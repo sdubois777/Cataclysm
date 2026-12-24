@@ -56,7 +56,7 @@ LOOKS = {
     "basic_fist": {"back": (), "front": ({"tall": 0.04, "tongue": 0.014},), "sparks": 8, "spread": 0.35, "haze": (0.07, 0.020, 0.010)},
     "basic_greataxe": {"torn": 0.6, "back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.6, 0.6)},), "ramp": fire.BLOOD, "sparks": 24, "spread": 0.3, "haze": (0.07, 0.014, 0.008)},
     # Greatsword, Spear, Staff, Sword
-    "unbroken": {"back": (), "sparks": 10, "spread": 0.35, "haze": (0.08, 0.018, 0.008)},
+    "unbroken": {"back": ({"tall": 0.05, "tongue": 0.018},), "torn": 0.5, "sparks": 14, "spread": 0.35, "haze": (0.08, 0.018, 0.008)},
     "backswing": {"torn": 0.55, "back": ({"tall": 0.12, "tongue": 0.025, "way": (-0.6, 0.8)},), "sparks": 30, "spread": 0.6},
     "the_whole_weight": {"back": ({"tall": 0.34, "tongue": 0.045}, {"tall": 0.16, "tongue": 0.025}), "front": ({"tall": 0.12, "tongue": 0.022, "thin": 0.4},), "sparks": 70},
     "inexorable": {"back": ({"tall": 0.36, "tongue": 0.05, "base": 0.3},), "sparks": 70, "light": 0.95},
@@ -73,9 +73,9 @@ LOOKS = {
     "summon_imp": {"back": ({"tall": 0.34, "tongue": 0.05},), "ramp": fire.BLOOD, "smoke": {"tall": 0.5, "tongue": 0.1, "base": 0.3}, "sparks": 24, "spread": 0.45, "haze": (0.10, 0.010, 0.005)},
     "ashen_edge": {"back": (), "sparks": 0, "spread": 0.4, "haze": (0.05, 0.030, 0.022)},
     "quench": {"back": ({"tall": 0.12, "tongue": 0.022, "way": (0.2, 1)},), "torn": 0.5, "mist": ((0.42, 0.44, 0.46), 0.34, 0.07, 0.16), "sparks": 20, "spread": 0.4, "haze": (0.08, 0.030, 0.020)},
-    "extinction": {"back": ({"tall": 0.05, "tongue": 0.018},), "ramp": ((0.0, (0, 0, 0)), (0.3, (0.16, 0.12, 0.10)), (0.6, (0.85, 0.74, 0.64)), (1.0, (3.0, 2.8, 2.6))), "sparks": 0, "spread": 0.6, "haze": (0.016, 0.014, 0.014)},
-    "flashpoint": {"back": ({"tall": 0.10, "tongue": 0.022, "way": (-1, 0.15)},), "line": 1.2, "sparks": 30},
-    "touch_off": {"back": ({"tall": 0.07, "tongue": 0.02},), "front": ({"tall": 0.06, "tongue": 0.018},), "line": 1.4, "sparks": 20, "spread": 0.4, "haze": (0.08, 0.018, 0.008)},
+    "extinction": {"torn": 0.45, "back": ({"tall": 0.09, "tongue": 0.022},), "ramp": ((0.0, (0, 0, 0)), (0.3, (0.16, 0.12, 0.10)), (0.6, (0.85, 0.74, 0.64)), (1.0, (3.0, 2.8, 2.6))), "sparks": 0, "spread": 0.6, "haze": (0.016, 0.014, 0.014)},
+    "flashpoint": {"torn": 0.55, "back": ({"tall": 0.10, "tongue": 0.022, "way": (-1, 0.15)},), "line": 1.2, "sparks": 30},
+    "touch_off": {"torn": 0.4, "back": ({"tall": 0.10, "tongue": 0.022},), "front": ({"tall": 0.06, "tongue": 0.018},), "line": 1.4, "sparks": 20, "spread": 0.4, "haze": (0.08, 0.018, 0.008)},
     "basic_greatsword": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 3, "spread": 0.25, "haze": (0.07, 0.020, 0.010)},
     "basic_spear": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 5, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
     "basic_staff": {"back": ({"tall": 0.13, "tongue": 0.03, "way": (-0.9, 0.35)},), "front": ({"tall": 0.05, "tongue": 0.018},), "ramp": fire.BLOOD, "torn": 0.9, "smoke": {"tall": 0.50, "tongue": 0.10, "way": (-1.0, 0.3), "base": 0.5}, "sparks": 5, "spread": 0.35, "haze": (0.10, 0.012, 0.007)},
@@ -169,6 +169,34 @@ def sparks(shape, many, light, seed):
     return out
 
 
+def flying(shape, many, light, seed):
+    """The sparks of all pictures after the first twelve: most are small and some long; the head is bright, the tail thin and red, and each
+    leans a little as the air there moves. Before, all were the same short dash."""
+    rng = np.random.default_rng(seed)
+    n = shape[0]
+    out = np.zeros((*shape, 3), np.float32)
+    if not many:
+        return out
+    near = fire.blurred(light.sum(-1), n // 14).ravel().astype(float) + 1e-6
+    air = fire.layered(shape, n / 3, seed + 33, 2)
+    for spot in rng.choice(near.size, int(many * 1.15), p=near / near.sum()):
+        y, x = divmod(int(spot), shape[1])
+        lean = 0.30 + 0.75 * float(air[y, x]) + rng.uniform(-0.12, 0.12)
+        y -= int(rng.uniform(0, 0.14) * n)
+        big = rng.random() ** 4
+        long, r, bent = (0.003 + 0.040 * big) * n, (0.0011 + 0.0020 * big + 0.0006 * rng.random()) * n, rng.uniform(-0.5, 0.5)
+        hot = rng.uniform(0.35, 1.0)
+        for t in np.linspace(0, 1, 26):
+            a = lean + bent * t
+            cy, cx, w = y + t * long * np.cos(a), x - t * long * np.sin(a), r * (1 - 0.75 * t)
+            i0, j0, m = int(cy - 3 * w), int(cx - 3 * w), int(6 * w) + 2
+            i, j = np.mgrid[i0:i0 + m, j0:j0 + m]
+            ok = (i >= 0) & (j >= 0) & (i < n) & (j < shape[1])
+            shine = np.exp(-(((i - cy) ** 2 + (j - cx) ** 2) / (w * w)))[ok] * hot * (1 - 0.8 * t)
+            np.maximum.at(out, (i[ok], j[ok]), shine[:, None] * np.array((3.6, 1.15 * (1 - 0.6 * t), 0.20 * (1 - t)), np.float32))
+    return out
+
+
 def toned(light):
     """Straight light to what a screen shows. Each colour fills up by itself, so what glows goes from red over orange and yellow to white, as hot
     things do; half of the light keeps its colour to the end."""
@@ -215,7 +243,7 @@ def finish(name, folder):
     light = light + burning + line
     # WHERE THE KEY IS WRITTEN no spark may lie; the first twelve were approved with theirs and keep them.
     here = np.clip((0.31 - y) / 0.05, 0, 1) * np.clip((0.44 - np.abs(x - 0.5)) / 0.08, 0, 1)
-    light = light + sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed) * (1 if name in SAMPLE else 1 - here[..., None])
+    light = light + (sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed) if name in SAMPLE else flying((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed) * (1 - here[..., None]))
     bright = np.minimum(np.maximum(light - 0.55, 0), 6)
     for r, share in ((0.012, 0.30), (0.035, 0.22), (0.10, 0.16)):
         light = light + fire.blurred(bright, r * n) * share * look["spread"]

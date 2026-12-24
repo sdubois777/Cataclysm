@@ -64,31 +64,25 @@ def chain(points, thick, material, fuel=0.0):
 
 
 def unbroken():
-    """Two legs set wide; dark stone with thin glowing cracks has grown up over them from the ground."""
-    things, _ = person("wide", _rotation((0, 0, 12)))
-    stone = s.charred(8.5, 6, 0.06, (0.036, 0.032, 0.030), (0.19, 0.165, 0.15), "hot", 0.46)
+    """Someone stands with the feet wide; broken dark stone with glowing cracks has grown up from the ground over legs and hips."""
+    things, grips = person("wide", _rotation((0, 0, 14)))
+    blade(shapes.greatsword(), *grips["r"], 0.95, bright=2.6)
+    stone = s.charred(9.5, 7, 0.07, (0.040, 0.035, 0.033), (0.21, 0.185, 0.17), "hot", 0.46)
     rng = np.random.default_rng(11)
-    legs = []
-    for thing in things:
-        c = s.as_it_is(thing)
-        if c[:, 2].min() < 58 and not thing.name.startswith(("skirt", "coat", "belt")):
-            legs.append(c[(c[:, 2] < 64)])
-            if c[:, 2].max() < 70:
-                thing.data.materials.clear()
-                thing.data.materials.append(stone)
-                s.known_there(thing, hot=np.clip(1.1 - c[:, 2] / 75, 0, 1))
-    at = np.concatenate(legs)
-    # THE CRUST: broken plates laid on the legs, large at the foot and small above.
-    for spot in at[rng.choice(len(at), 150)]:
-        size = np.interp(spot[2], (0, 62), (6.0, 2.0)) * rng.uniform(0.7, 1.25)
-        corners, faces = s.rock(rng, size, (1.0, 0.75, 1.35), 0.8)
-        thing = kit.new_mesh("crust", corners @ _rotation(rng.uniform(-35, 35, 3)).T + spot, faces, smooth=False)
+    at = np.concatenate([c[c[:, 2] < 92] for c in map(s.as_it_is, things)])
+    # LARGE BLOCKS at the feet, small ones at the belt: together a heap that holds the legs.
+    for spot in at[rng.choice(len(at), 330)]:
+        high = spot[2] / 92
+        out = np.array((spot[0], spot[1], 0)) * 0.30 * (1 - high) ** 2
+        corners, faces = s.rock(rng, np.interp(high, (0, 0.5, 1), (13.0, 8.0, 3.2)) * rng.uniform(0.6, 1.2), (1.0, 0.8, 1.35), 0.75)
+        thing = kit.new_mesh("crust", corners @ _rotation(rng.uniform(-35, 35, 3)).T + spot + out, faces, smooth=False)
         thing.data.materials.append(stone)
-        s.known_there(thing, hot=np.full(len(corners), np.clip(1.0 - spot[2] / 80, 0.1, 1)))
-    stone_floor((0, 0), (120, 80), -1.0, 6, 1.1, lambda x, y, b: np.clip(1 - b / 0.7, 0, 1) * np.exp(-np.hypot(x, y) / 24) * 0.8, 0.7, 22.0)
-    light((0, -20, 8), 6e4, 10)
-    s.lights((0, 0, 50), 95, 0.6, key=1.7)
-    s.straight_view(118, (0, 0, 46), 9)
+        s.known_there(thing, hot=np.full(len(corners), np.clip(1.15 - 0.85 * high, 0.15, 1)))
+    stone_floor((0, 0), (150, 110), -1.0, 6, 1.1, lambda x, y, b: np.clip(1 - b / 0.7, 0, 1) * np.exp(-np.hypot(x, y) / 42) * 0.9, 0.9, 24.0)
+    for x in (-34, 34):
+        light((x, -34, 14), 1.1e5, 10)
+    s.lights((0, 0, 90), 150, 0.6, key=1.7)
+    s.straight_view(212, (0, 0, 92), 7)
 
 
 def backswing():
@@ -106,9 +100,13 @@ def backswing():
         thing.matrix_world = kit.Matrix.Translation(tuple(move)) @ thing.matrix_world
     only_near(things, place + (-14, 0, -2), 30)
     blade(shapes.greatsword(), frame(way, (0.45, -0.62, -0.42)), place, 0.80, glow=glow, heat=13, fuel=lambda c: (0.9 * np.clip((c[:, 2] - 70) / 50, 0, 1), 0 * c[:, 0]), steel=s.hot_iron(1.5))
-    for k in range(9):
-        # ONE WIDE ARC OF FIRE that the blade has drawn from low on the right up to its point.
-        arc((-24, 14, -14), 73 - 2.1 * k, -62 - 3 * k, 41, (0.25, 1.9 - 0.16 * k), back=0.85 - 0.05 * k, line=0.10 if k else 0.45)
+    rng = np.random.default_rng(5)
+    arc((-24, 14, -14), 73, -62, 41, (0.25, 1.5), back=0.85, line=0.40)
+    for _ in range(34):
+        # ONE WIDE ARC OF FIRE that the blade has drawn from low on the right up to its point: many threads that begin and end unequally.
+        inner = 17 * rng.uniform(0, 1) ** 1.4
+        first = rng.uniform(-70, 5)
+        arc((-24, 14, -14), 72.5 - inner, first, min(41, first + rng.uniform(35, 100)), (0.08, rng.uniform(0.35, 1.25) * (1 - 0.035 * inner)), back=0.75 - 0.025 * inner, line=0.05)
     light(place + way * 92 + (0, -14, 0), 6e4, 6)
     s.lights((0, 0, 0), 75, 0.7, key=1.4)
     s.straight_view(116, (-6, 0, -4))
@@ -307,44 +305,60 @@ def compel():
     s.straight_view(112, (3, 0, 4))
 
 
+def round_body(at, high, lean, off=1.6, many=72):
+    """A line laid tight round a body at a height, tilted; it goes straight over hollows, as a chain does."""
+    a = np.linspace(0, 2 * np.pi, many)
+    slope = np.tan(np.radians(lean))
+    near = at[np.abs(at[:, 2] - high - slope * at[:, 0]) < 5][:, :2]
+    middle = near.mean(0)
+    ways = np.stack((np.cos(a), np.sin(a)), 1)
+    far = ((near - middle) @ ways.T).max(0)
+    turn = np.cos(a[:, None] - a)
+    r = np.where(turn > 0.17, far / np.maximum(turn, 0.17), 1e9).min(1) + off
+    p = middle + ways * r[:, None]
+    return np.stack((p[:, 0], p[:, 1], high + slope * p[:, 0]), 1)
+
+
 def subjugate():
-    """A demon bound by burning chains, its head forced down."""
-    big, turn = 1.0, _rotation((0, 0, 14))
-    imp("bound", turn, (0, 0, 0), big)
-    hot = s.charred(2.2, 3.0, 0.10, (0.045, 0.018, 0.014), (0.34, 0.10, 0.06), None, 0.50)
-    for k, (high, wide, deep, lean) in enumerate(((72, 21, 16, 10), (58, 19, 17, -14), (44, 20, 18, 12))):
-        a = np.linspace(0, 2 * np.pi, 60)
-        p = np.stack((wide * np.cos(a), deep * np.sin(a) - 4, high + np.tan(np.radians(lean)) * wide * np.cos(a)), 1)
-        chain(p, 1.35, hot, 0.28 if k == 1 else 0.12)
-    for x, z in ((-78, 128), (80, 118), (-74, 8), (76, 2)):
-        start = np.array((np.sign(x) * 18, -10, 60 + 0.12 * (z - 60)))
+    """A demon wrapped round and round in burning chains, its head forced down; two of their ends are drawn tight to the upper left."""
+    turn = _rotation((0, 0, 14))
+    at = np.concatenate([s.as_it_is(k) for k in imp("bound", turn, (0, 0, 0), 1.0)])
+    hot = s.charred(2.2, 6.0, 0.10, (0.045, 0.018, 0.014), (0.36, 0.10, 0.06), None, 0.50)
+    for k, (high, lean) in enumerate(((80, 9), (70, -13), (59, 11), (48, -8), (37, 14))):
+        chain(round_body(at, high, lean), 1.55, hot, 0.45 if k % 2 else 0.25)
+    for high, goal in ((80, (-70, -34, 136)), (59, (-76, -30, 104))):
+        p = round_body(at, high, 10)
+        start = p[p[:, 0].argmin()]
         t = np.linspace(0, 1, 30)[:, None]
-        chain(start + (np.array((x, 4, z)) - start) * t - np.array((0, 0, 5)) * np.sin(np.pi * t), 1.35, hot, 0.12)
-    light((0, -40, 60), 1.0e5, 10, BLOOD_RED)
-    s.lights((0, 0, 60), 95, 0.6, key=1.15)
-    s.straight_view(122, (0, 0, 62), 4)
+        chain(start + (np.array(goal) - start) * t - np.array((0, 0, 3)) * np.sin(np.pi * t), 1.75, hot, 0.30)
+    light((0, -44, 62), 1.2e5, 10, BLOOD_RED)
+    s.lights((0, 0, 70), 95, 0.75, key=1.5)
+    s.straight_view(114, (-3, 0, 72), 4)
 
 
 def vesselstep():
-    """A narrow column of dark fire on the ground, and in it someone who is already nearly gone."""
-    things, _ = person("stands", _rotation((0, 0, 0)))
-    for thing in things:
-        c = s.as_it_is(thing)
-        thing.data.materials.clear()
-        thing.data.materials.append(s.charred(9, 7, 0.10, (0.010, 0.006, 0.005), (0.05, 0.02, 0.014), "hot", 0.6))
-        s.known_there(thing, hot=np.clip((95 - c[:, 2]) / 80, 0, 1), fuel_back=np.zeros(len(c)), fuel_front=0.7 * (c[:, 2] < 40))
+    """Two columns of dark fire on burning ground: in the left one someone, in the right one a demon, both nearly gone."""
+    burnt = s.charred(9, 7, 0.10, (0.014, 0.009, 0.007), (0.070, 0.030, 0.020), "hot", 0.6)
     rng = np.random.default_rng(3)
-    for k, x in enumerate(np.linspace(-44, 44, 15)):
-        # WHERE IT BURNS is thin threads of unequal height that wind; the flames between them do the rest.
-        t = np.linspace(0, 1, 50)
-        tall = rng.uniform(60, 178) * (1 - 0.35 * (x / 44) ** 2)
-        s.fuel_tube(np.stack((x * (1 - 0.35 * t) + 5 * np.sin(5 * t + 1.7 * k), 24 + 0 * t, 2 + tall * t), 1), np.interp(t, (0, 0.5, 1), (4.6, 3.0, 0.3)), back=0.95)
+    spots = (-40.0, 40.0)
+    for things, high in ((person("stands", _rotation((0, 0, 14)) * 0.62, (spots[0], 0, 0))[0], 112), (imp("stands", _rotation((0, 0, -18)), (spots[1], 0, 0), 0.84), 104)):
+        for thing in things:
+            c = s.as_it_is(thing)
+            thing.data.materials.clear()
+            thing.data.materials.append(burnt)
+            s.known_there(thing, hot=np.clip((0.62 * high - c[:, 2]) / (0.55 * high), 0, 1), fuel_back=np.zeros(len(c)), fuel_front=0.7 * (c[:, 2] < 24))
     a = np.linspace(0, 2 * np.pi, 80)
-    s.fuel_tube(np.stack((50 * np.cos(a), 34 * np.sin(a), 2 + 0 * a), 1), 2.2 + 0 * a, front=0.8, line=0.4)
-    stone_floor((0, 0), (150, 110), 0, 17, 0.8, lambda x, y, b: np.clip(1 - np.abs(np.hypot(x, y * 1.45) - 50) / 7, 0, 1), 1.0, 22.0)
-    light((0, -30, 18), 3e5, 14, BLOOD_RED)
-    s.lights((0, 0, 90), 150, 0.8, key=0.8)
-    s.straight_view(214, (0, 0, 92), 14)
+    for middle in spots:
+        for k, x in enumerate(np.linspace(-25, 25, 11)):
+            # WHERE IT BURNS is thin threads of unequal height that wind; the flames between them do the rest.
+            t = np.linspace(0, 1, 50)
+            tall = rng.uniform(62, 128) * (1 - 0.35 * (x / 25) ** 2)
+            s.fuel_tube(np.stack((middle + x * (1 - 0.35 * t) + 3.5 * np.sin(5 * t + 1.7 * k), 18 + 0 * t, 2 + tall * t), 1), np.interp(t, (0, 0.5, 1), (3.2, 2.1, 0.25)), back=0.95)
+        s.fuel_tube(np.stack((middle + 29 * np.cos(a), 21 * np.sin(a), 2 + 0 * a), 1), 1.4 + 0 * a, front=0.8, line=0.4)
+        light((middle, -26, 14), 1.5e5, 10, BLOOD_RED)
+    stone_floor((0, 0), (130, 90), 0, 17, 0.8, lambda x, y, b: sum(np.clip(1 - np.abs(np.hypot(x - i, y * 1.38) - 29) / 5, 0, 1) for i in spots), 0.9, 19.0)
+    s.lights((0, 0, 60), 120, 0.8, key=1.1)
+    s.straight_view(166, (0, 0, 66), 13)
 
 
 def summon_imp():
@@ -433,21 +447,30 @@ def quench():
     s.straight_view(118, (2, 0, 0))
 
 
+def burst(middle, size, rng, many, thick, **fuel):
+    """Fire that bursts out of a body: bunches of bent threads of unequal length, longer upward. Even rays would look like a printed star."""
+    bunches = np.sort(rng.uniform(-0.6, np.pi + 0.6, 7))
+    for k in range(many):
+        a = rng.choice(bunches) + rng.normal(0, 0.16) if k % 3 else rng.uniform(0, 2 * np.pi)
+        t = np.linspace(0, 1, 16)
+        reach = size * (0.25 + 1.0 * rng.uniform(0, 1) ** 2) * (1.0 if np.sin(a) > -0.3 else 0.5)
+        turned = a + rng.normal(0, 0.45) * t**1.5
+        way = np.stack((np.cos(turned), np.full(16, rng.uniform(-0.3, 0.3)), np.sin(turned)), 1)
+        s.fuel_tube(middle + way * (0.08 * size + reach * t)[:, None], thick * rng.uniform(0.35, 1.25) * np.interp(t, (0, 0.35, 1), (0.8, 0.6, 0.03)), **fuel)
+
+
 def extinction():
     """All is dark; a sword points straight down, and to both sides demons burst white."""
     dark = s.charred(4, 0, 0.05, (0.010, 0.009, 0.009), (0.05, 0.044, 0.042))
     way = np.array((0.03, -0.10, -1.0))
     blade(shapes.sword(), frame(way, (0.93, -0.36, 0)), np.array((-1.0, -24, 47.0)), 1.02, bright=2.8)
     rng = np.random.default_rng(8)
-    for x, y, big, turn in ((-37, 26, 0.50, 30), (37, 26, 0.50, -30), (0, 78, 0.40, 0)):
+    for x, y, big, turn in ((-36, 26, 0.56, 30), (37, 30, 0.50, -30), (-15, 92, 0.36, 10), (17, 80, 0.38, -10)):
         for thing in imp("stands", _rotation((0, 0, turn)), np.array((x, y, -44.0)), big):
             thing.data.materials.clear()
             thing.data.materials.append(dark)
         middle = np.array((x, y + 6, -44 + 62 * big))
-        for a in np.radians(np.arange(0, 360, 6) + rng.uniform(-5, 5, 60)):
-            t = np.linspace(0, 1, 10)[:, None]
-            reach = (9 + 24 * rng.uniform(0, 1) ** 2) * big / 0.5
-            s.fuel_tube(middle + np.array((np.cos(a), 0, np.sin(a))) * (3 + reach * t), np.interp(t[:, 0], (0, 0.3, 1), (0.9, 0.55, 0.03)) * rng.uniform(0.4, 1.2), back=0.8, front=0.10, line=0.0)
+        burst(middle, 27 * big / 0.5, rng, 70, 1.0, back=0.9, front=0.10)
         light(middle + (0, 6, 0), 1.6e5 * big, 6, (1.0, 0.93, 0.85))
     s.lights((0, 0, 0), 85, 0.0, key=0.9)
     s.straight_view(112, (0, 0, -2))
@@ -465,9 +488,13 @@ def flashpoint():
     x = 26 - 118 * t
     at = np.stack((x, rng.normal(4, 5, many), place[2] + 0.17 * (x - place[0]) + rng.normal(0, 1, many) * (2.0 + 12 * t)), 1)
     s.flakes(at, rng.uniform(0.25, 1.15, many) * (1.1 - 0.5 * t), s.light_itself((1.0, 0.17, 0.014), 7), 4)
-    for k in range(6):
-        q = np.linspace(0, 1, 26)
-        s.fuel_tube(np.stack((20 - (62 + 9 * k) * q, 8 + 0 * q, place[2] + 6 + (k - 2.5) * (1.0 + 5.2 * q) - 10 * q), 1), np.interp(q, (0, 0.2, 1), (0.3, 1.1, 0.05)), back=0.5, line=0.35)
+    for k in range(20):
+        # UNEQUAL THREADS behind the thrust: each begins and ends elsewhere, thin at both ends.
+        q = np.linspace(0, 1, 40)
+        side, first, long = rng.normal(0, 1.25), rng.uniform(-22, 24), rng.uniform(22, 92)
+        x = first - long * q
+        u = (24 - x) / 90
+        s.fuel_tube(np.stack((x, 8 + 0 * q, place[2] + 6 + side * (1.0 + 8.5 * u) - 10 * u + 0.5 * np.sin(5 * q + k)), 1), rng.uniform(0.22, 0.95) * np.interp(q, (0, 0.25, 1), (0.05, 1, 0.03)), back=0.55, line=0.35)
     light(place + way * 60 + (0, -8, 0), 2.4e4, 4)
     s.lights((0, 0, 0), 65, 0.5, key=1.35)
     s.straight_view(96, (0, 0, -4))
@@ -493,9 +520,7 @@ def touch_off():
         at = base[rng.integers(1, 13, 34)] + rng.normal(0, 1, (34, 3)) * (2.4, 2.4, 1.6) + (0, 0, 2.2)
         s.flakes(at, rng.uniform(0.15, 0.50, 34), s.light_itself((1.0, 0.25, 0.03), 9), k)
         imp("stands", _rotation((0, 0, 40 if x < 0 else -40)), goal - (0, 0, 1), 0.27)
-        for b in rng.uniform(-0.25, np.pi + 0.25, 46):
-            out = np.array((np.cos(b), rng.uniform(-0.3, 0.3), np.sin(b)))
-            s.fuel_tube(goal + (0, 5, 15) + np.outer(np.linspace(0.25, 1, 8) * (7 + 19 * rng.uniform(0, 1) ** 2), out), np.linspace(0.65, 0.04, 8) * rng.uniform(0.4, 1.3), back=0.9, line=0.12)
+        burst(goal + (0, 5, 13), 20, rng, 60, 0.8, back=0.95, front=0.05, line=0.08)
         light(goal + (0, 7, 16), 3.5e4, 5)
     drops(rng, foot, [np.array((np.cos(a), -0.3, abs(np.sin(a)) + 0.15)) for a in rng.uniform(0, np.pi, 18)], rng.uniform(0.18, 0.5, 18), rng.uniform(5, 20, 18), s.light_itself((1.0, 0.42, 0.09), 13), 0.01)
     light(foot + (0, -6, 6), 2.4e4, 3)
