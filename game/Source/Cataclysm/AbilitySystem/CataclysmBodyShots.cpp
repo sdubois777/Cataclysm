@@ -221,6 +221,8 @@ namespace CataclysmBodyShots
 		bool bOneAlone = false;
 		/** From when on one the player raised is struck, once, as soon as it neither rises nor strikes; never when this is below nought. */
 		float StruckAt = -1.0f;
+		/** Above nought: only when it has walked for so long without a stop. A walk begins when its own brain sees the enemy, and no figure here says when. */
+		float StruckWalkingFor = 0.0f;
 		/** How long a fight is filmed, and when those in it end. */
 		float Seconds = FightSeconds;
 		float EndsAt = FightEndsAtSeconds;
@@ -314,13 +316,13 @@ namespace CataclysmBodyShots
 		GuardRisesLeft.At = FVector2D(220, -200);
 		FCast HuskRisesRight = Raises[1];
 		HuskRisesRight.At = FVector2D(220, 200);
-		const auto WalksAndIsStruck = [](const TCHAR* Name, const FStand& Who, FCast Rises, float StruckAt, float Seconds)
+		const auto WalksAndIsStruck = [](const TCHAR* Name, const FStand& Who, FCast Rises, float EnemyComesAt, float Seconds)
 		{
 			Rises.At = FVector2D(200, -420);
 			// NOBODY DIES, so that no film ends with an empty floor.
 			return FScene{.Name = Name, .Stands = {Who}, .CameraCm = 600.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-						  .Casts = {Rises}, .bOneAlone = true, .StruckAt = StruckAt, .Seconds = Seconds, .EndsAt = Seconds + 100.0f,
-						  .Creatures = {{ECreature::Imp, 0, FVector2D(200, 420), -90.0f}}};
+						  .Casts = {Rises}, .bOneAlone = true, .StruckAt = 0.0f, .StruckWalkingFor = 0.3f, .Seconds = Seconds, .EndsAt = Seconds + 100.0f,
+						  .Creatures = {{ECreature::Imp, 0, FVector2D(200, 480), -90.0f, EnemyComesAt}}};
 		};
 		// FIVE COME OUT OF THE GROUND AND RUN AT THE PLAYER; one blow kills them all.
 		FScene Voidlings{.Name = TEXT("voidlings"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .bTheirOwnBrains = true,
@@ -396,9 +398,10 @@ namespace CataclysmBodyShots
 				 .Casts = {GuardRisesLeft, HuskRisesRight}, .bOneAlone = true, .StruckAt = 3.4f, .Seconds = 9.1f, .EndsAt = 6.7f,
 				 .Creatures = {{ECreature::Imp, 0, FVector2D(50, -380), 45.0f}, {ECreature::Imp, 1, FVector2D(50, 380), -45.0f}}},
 				// A BLOW TAKEN AT A WALK: each goes eight metres across the picture and is struck on the way.
-				WalksAndIsStruck(TEXT("guard_walks_struck"), Servants[0], GuardRises, 2.3f, 4.6f),
-				WalksAndIsStruck(TEXT("husk_walks_struck"), Servants[2], HuskRises, 2.2f, 4.6f),
-				WalksAndIsStruck(TEXT("reaper_walks_struck"), Servants[1], ReaperRises, 2.9f, 5.4f),
+				WalksAndIsStruck(TEXT("guard_walks_struck"), Servants[0], GuardRises, -1.0f, 4.0f),
+				WalksAndIsStruck(TEXT("husk_walks_struck"), Servants[2], HuskRises, -1.0f, 4.0f),
+				// HE RISES BESIDE AN ENEMY THAT IS THERE, and would not walk: his comes when he stands.
+				WalksAndIsStruck(TEXT("reaper_walks_struck"), Servants[1], ReaperRises, 2.0f, 6.5f),
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
 				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 11.7f, .EndsAt = 9.0f,
@@ -445,6 +448,8 @@ namespace CataclysmBodyShots
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<AActor>> Staged;
+		/** For how many frames one of the raised has walked without a stop, in this scene. */
+		int32 WalkedFrames = 0;
 		TWeakObjectPtr<ACataclysmEnemyCharacter> Enemy;
 		/** The enemies of the scene, each at its own place in the list; empty where it has not come yet. And which of them were killed. */
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Creatures;
@@ -877,6 +882,8 @@ namespace CataclysmBodyShots
 				{
 					// IT IS THERE TO BE STRUCK MORE THAN ONCE.
 					Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e6f);
+					// A CREATURE HAS NO ATTACK DAMAGE until a floor gives it some, and a blow without any lands on nobody: until 2026-12-24 no `StruckAt` shook anyone.
+					Run.Creatures[Which]->SetAttackDamage(100.0f);
 				}
 				if (ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Run.Creatures[Which].Get()); Imp && One.ComesAt >= 0.0f)
 				{
@@ -1189,6 +1196,7 @@ namespace CataclysmBodyShots
 		{
 			// STAGED ANEW with every file at hand, so that their opening is filmed too.
 			Stage(Run, Scene);
+			Run.WalkedFrames = 0;
 			if (!Scene.Casts.IsEmpty())
 			{
 				ClearTheStage(Run);
@@ -1247,10 +1255,17 @@ namespace CataclysmBodyShots
 			{
 				// THEIR OWN BRAINS DO THE REST.
 				const UCataclysmMinionBodyComponent* const Shown = UCataclysmMinionBodyComponent::Of(Minion);
-				if (Scene.StruckAt >= 0.0f && Since >= FMath::RoundToInt(Scene.StruckAt * FramesPerSecond) && Shown && Shown->LastFlinchedAt() < 0.0
+				Run.WalkedFrames = Minion->GetVelocity().Size2D() > 300.0 ? Run.WalkedFrames + 1 : 0;
+				if (Scene.StruckAt >= 0.0f && Run.WalkedFrames >= FMath::RoundToInt(Scene.StruckWalkingFor * FramesPerSecond) && Since >= FMath::RoundToInt(Scene.StruckAt * FramesPerSecond) && Shown && Shown->LastFlinchedAt() < 0.0
 					&& Shown->GetSkeletal() && !UCataclysmCreatureAnimInstance::PlaysAOneShot(Shown->GetSkeletal())
 					&& !Run.Creatures.IsEmpty() && Run.Creatures[0].IsValid())
 				{
+					if (UAbilitySystemComponent* const Its = Minion->GetAbilitySystemComponent())
+					{
+						// NO BLOW HERE MAY KILL IT: when it ends is the scene's word.
+						Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e6f);
+						FillTheHealthOf(Minion);
+					}
 					UCataclysmSkillEffects::ApplyHit(Run.Creatures[0].Get(), Minion, 20.0f);
 					UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: struck %.2f s after the beginning, at %.0f cm/s: %s"), Since / static_cast<float>(FramesPerSecond),
 						   Minion->GetVelocity().Size2D(), Shown->LastFlinchedAt() >= 0.0 ? TEXT("it flinches") : TEXT("no flinch"));

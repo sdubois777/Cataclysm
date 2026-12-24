@@ -47,8 +47,9 @@ def test_a_servant_has_its_six(servant, clips):
 
 
 @pytest.mark.parametrize("name", dead.CLIPS)
-def test_a_clip_ends_on_one_of_its_sixty_pictures_a_second(name):
-    frames = dead.CLIPS[name]["seconds"] * 60
+def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
+    """Unreal packs a clip in thirtieths and breaks off at any other end (`AnimCompressionTypes.cpp`, 2026-12-24, a clip of 0.25 seconds)."""
+    frames = dead.CLIPS[name]["seconds"] * 30
     assert frames == pytest.approx(round(frames), abs=1e-6)
 
 
@@ -108,8 +109,8 @@ def test_what_is_not_a_walk_goes_out_from_the_stance_and_back_to_it(servant):
 def test_a_flinch_throws_head_and_shoulders_aside_and_leaves_hips_and_legs(servant):
     """The game lays it over the trunk alone (`UCataclysmMinionBodyComponent::FlinchesFromBone`), so what moves below it would never be seen."""
     name, big = f"AS_{servant}_Flinches", dead.HEIGHTS[servant] / 180.0
-    assert dead.CLIPS[name]["seconds"] == pytest.approx(0.25)
-    first, struck, held, later = (dead.pose(BASE, PARENTS, name, second) for second in (0.0, 0.06, 0.10, 0.115))
+    assert dead.CLIPS[name]["seconds"] == pytest.approx(8 / 30)
+    first, struck, held, later = (dead.pose(BASE, PARENTS, name, second) for second in (0.0, 2 / 30, 0.11, 0.12))
 
     def went(bone):
         return [big * one for one in own.less(struck[bone][0], first[bone][0])]
@@ -136,7 +137,7 @@ def test_a_flinch_throws_head_and_shoulders_aside_and_leaves_hips_and_legs(serva
 def test_no_arm_jumps_in_a_flinch(servant):
     """AN ELBOW MAY LIE ON EITHER SIDE OF ITS LINE, and a hand that holds a thing goes over from one to the other at once. The game lays the turnings over a walk, and what the
     hand holds goes with them: the Bone Reaper's scythe jumped by a third of a right angle between two pictures (seen in a drawing of 2026-12-24)."""
-    pictures = [own.local(dead.pose(BASE, PARENTS, f"AS_{servant}_Flinches", frame / 60.0), PARENTS) for frame in range(16)]
+    pictures = [own.local(dead.pose(BASE, PARENTS, f"AS_{servant}_Flinches", frame / 60.0), PARENTS) for frame in range(17)]
     for bone in (f"{part}_{side}" for part in ("upperarm", "lowerarm", "hand") for side in "lr"):
         for frame, (was, now) in enumerate(zip(pictures, pictures[1:], strict=False)):
             turns = math.degrees(2.0 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(was[bone][1], now[bone][1], strict=True))))))
@@ -148,7 +149,7 @@ def test_the_mages_staff_stands_still_while_he_is_shaken_and_his_hand_stays_on_i
         return own.add(at[bone][0], own.turned(at[bone][1], dead.STAFF_GRIP))
 
     first = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Flinches", 0.0)
-    for frame in range(16):
+    for frame in range(17):
         at = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Flinches", frame / 60.0)
         assert dead.far(at[dead.WEAPON_BONE][0], first[dead.WEAPON_BONE][0]) < 0.05
         assert dead.far(grip(at, "hand_r"), grip(at, dead.WEAPON_BONE)) < 1.0

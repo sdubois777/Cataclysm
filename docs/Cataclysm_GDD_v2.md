@@ -6556,7 +6556,7 @@ finishes each one.
 already showing what happened to it.
 
 **The player's own dead flinch too**, the same blows shaking a Barrow Guard, a
-Husk, a Bone Reaper or a Skeletal Mage for 0.25 seconds, at most once in 1.5
+Husk, a Bone Reaper or a Skeletal Mage for 0.27 seconds, at most once in 1.5
 seconds and never while it rises or strikes. Only its trunk, skull and arms move,
 so one that walks walks on, and nothing it does is delayed. Ruled 2026-12-24.
 

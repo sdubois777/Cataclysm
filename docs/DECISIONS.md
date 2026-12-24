@@ -7,11 +7,11 @@ Decisions made outside the Google Drive documents, newest first.
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
 
 **RULED** by the coordinating session, 2026-12-24, for the player's own dead: Barrow Guard, Husk, Bone Reaper and Skeletal Mage.
-- **A landed blow shakes one of them for 0.25 seconds.** Only its trunk, skull and arms move, laid over what it does, so one that walks walks on. It is a picture:
+- **A landed blow shakes one of them for 0.27 seconds.** Only its trunk, skull and arms move, laid over what it does, so one that walks walks on. It is a picture:
   nothing the servant does is stopped or delayed by it. The blows that count are those that make an enemy flinch: no tick of damage over time, none that
   was evaded or mitigated to nothing.
-- **Head and shoulders go aside**, 25 centimetres at the skull and 37 on the Bone Reaper, and the far shoulder drops. A first one of 10 to 20 centimetres, mostly backward,
-  could not be made out from the game's camera.
+- **Head and shoulders go aside**, 25 centimetres at the skull and 37 on the Bone Reaper, and the far shoulder drops. A first one went 10 to 20 centimetres, mostly backward,
+  along the line on which the game's camera looks.
 - **Never while it rises or strikes, and at most once in 1.5 seconds.** One that begins to strike ends it at once. A Barrow Guard strikes every 1.1 seconds with a movement of
   1.0, so in a fight it is hardly ever seen on him; on one that walks it is.
 - **The bones of one that falls lie for a second and then sink into the floor in half a second.** They were gone a tenth of a second after they lay, which looked like
