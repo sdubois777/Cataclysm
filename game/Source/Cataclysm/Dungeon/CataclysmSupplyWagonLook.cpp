@@ -40,7 +40,8 @@ namespace
 		{TEXT("cloth"), WagonWholeOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
 		{TEXT("body_damaged"), WagonDamagedOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
 		{TEXT("cloth_damaged"), WagonDamagedOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
-		{TEXT("ropes"), WagonWhileItDrives, FVector::ZeroVector, FVector(-5.2, 5.4, 14.5), 0.0f},
+		{TEXT("rope_right"), WagonWhileItDrives, FVector(189.0, 0.5, 60.0), FVector(183.8, 5.9, 74.3), 0.0f, 0},
+		{TEXT("rope_left"), WagonWhileItDrives, FVector(189.0, -4.5, 60.0), FVector(183.8, 1.0, 74.7), 0.0f, 1},
 		{TEXT("wheel_back_left"), WagonWhileItDrives, FVector(-84.0, -78.0, 52.0), FVector(-88.0, -73.8, 51.7), 52.0f},
 		{TEXT("wheel_back_right"), WagonWholeOnly, FVector(-84.0, 78.0, 52.0), FVector::ZeroVector, 52.0f},
 		// IT HAS LOST A THIRD OF ITS RIM, so it is dragged and does not turn.
@@ -52,12 +53,11 @@ namespace
 	};
 
 	/**
-	 * THE BODY OF THE TWO WHO PULL: the Legionary's man in his winter skin and not in the golden armour the enemy wears, so
-	 * that nobody takes them for enemies. A judgement, to be looked at. It is a mesh of the same skeleton
-	 * (`game/docs/enemy-source-assets.md` names it as the Legionary's second choice), so the same clips play on it.
+	 * THE BODY OF THE TWO WHO PULL: the Legionary's man in the pack's plain skin and not in the golden armour the enemy wears,
+	 * so that nobody takes them for enemies. The winter skin was a Christmas costume: green skin, snow and a glowing blade.
 	 */
 	const TCHAR* const WagonSoldierBody =
-		TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Skins/Tier_1/Winter2016/Meshes/FengMaoWinter.FengMaoWinter");
+		TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Meshes/FengMao_GDC.FengMao_GDC");
 	const TCHAR* const WagonSoldierWalks =
 		TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Jog_Fwd.Jog_Fwd");
 	const TCHAR* const WagonSoldierStands = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Idle.Idle");
@@ -69,11 +69,19 @@ namespace
 
 	/** The second soldier's steps are this share of a clip behind the first's, so that the two do not move as one. */
 	constexpr float WagonSoldierBehindShare = 0.4f;
+
+	/** The outer shoulder of each: the first pulls on the right, the second on the left. */
+	const FName WagonSoldierShoulders[] = {TEXT("upperarm_r"), TEXT("upperarm_l")};
 }
+
+const FName UCataclysmSupplyWagonLook::SoldiersWeapon(TEXT("weapon"));
 
 UCataclysmSupplyWagonLook::UCataclysmSupplyWagonLook()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	// ONLY WHILE TWO SOLDIERS PULL IT, and after their step of this frame.
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+	PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 	SetMobility(EComponentMobility::Movable);
 
 	StandIn = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StandIn"));
@@ -108,7 +116,7 @@ FTransform UCataclysmSupplyWagonLook::PlaceOf(const FCataclysmWagonPart& Part, E
 	const FQuat Turned = Part.WheelRadiusCm > 0.0f
 		? FQuat(FVector::YAxisVector, FMath::Fmod(static_cast<double>(RolledCm) / Part.WheelRadiusCm, UE_DOUBLE_TWO_PI))
 		: FQuat::Identity;
-	// BODY AND CANVAS WERE MADE LEANING. The ropes and the wheels were not, and the ropes come with a place alone.
+	// BODY AND CANVAS WERE MADE LEANING. The wheels were not; a rope is turned to a shoulder, by `DrawTheRopes`.
 	const bool bLeans = bDamaged && Part.Damaged != FVector::ZeroVector && Part.Whole != FVector::ZeroVector;
 	const bool bBrokenWheel = bDamaged && Part.SeenIn == WagonDamagedOnly && Part.Damaged != FVector::ZeroVector;
 	return FTransform((bLeans || bBrokenWheel ? WagonLeans.Quaternion() : FQuat::Identity) * Turned,
@@ -117,8 +125,39 @@ FTransform UCataclysmSupplyWagonLook::PlaceOf(const FCataclysmWagonPart& Part, E
 
 FVector UCataclysmSupplyWagonLook::PlaceOfSoldier(int32 Which)
 {
-	// THE MIDDLE OF EACH ROPE'S LOOP, on the ground. The right one stands a little further back.
-	return Which == 0 ? FVector(233.0, 45.0, 0.0) : FVector(244.0, -48.0, 0.0);
+	// SO FAR AHEAD THAT THE ROPES ARE SEEN between them and the wagon. The right one stands a little further back.
+	return Which == 0 ? FVector(275.0, 45.0, 0.0) : FVector(286.0, -48.0, 0.0);
+}
+
+FVector UCataclysmSupplyWagonLook::ShoulderOf(int32 Which) const
+{
+	const USkeletalMeshComponent* Man = Soldier(Which);
+	const FName Shoulder = WagonSoldierShoulders[FMath::Clamp(Which, 0, Soldiers - 1)];
+	return Man && Man->GetBoneIndex(Shoulder) != INDEX_NONE
+		? Man->GetBoneLocation(Shoulder)
+		: GetComponentTransform().TransformPosition(PlaceOfSoldier(Which) + FVector(15.0, 0.0, 138.0));
+}
+
+void UCataclysmSupplyWagonLook::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	DrawTheRopes();
+}
+
+void UCataclysmSupplyWagonLook::DrawTheRopes()
+{
+	for (int32 Which = 0; Which < Parts.Num(); ++Which)
+	{
+		const FCataclysmWagonPart& Part = AllParts()[Which];
+		if (Part.PulledBy == INDEX_NONE || !Parts[Which]->IsVisible())
+		{
+			continue;
+		}
+		const FVector From = PlaceOf(Part, Condition, Rolled).GetLocation();
+		const FVector Way = GetComponentTransform().InverseTransformPosition(ShoulderOf(Part.PulledBy)) - From;
+		Parts[Which]->SetRelativeTransform(
+			FTransform(Way.ToOrientationQuat(), From, FVector(FMath::Max(Way.Size(), 1.0) / RopeLongCm, 1.0, 1.0)));
+	}
 }
 
 void UCataclysmSupplyWagonLook::Begin()
@@ -162,8 +201,11 @@ void UCataclysmSupplyWagonLook::Begin()
 		// The pack's front is +Y: the same -90 degrees every creature of it is turned by.
 		Drawn->SetRelativeLocationAndRotation(PlaceOfSoldier(Which), FRotator(0.0f, -90.0f, 0.0f));
 		Drawn->RegisterComponent();
+		// THEY PULL, so there is no weapon in their hands.
+		Drawn->HideBoneByName(SoldiersWeapon, PBO_None);
 		Pullers.Add(Drawn);
 	}
+	SetComponentTickEnabled(!Pullers.IsEmpty());
 	PlaySoldiersClip();
 	Draw();
 }
@@ -232,4 +274,5 @@ void UCataclysmSupplyWagonLook::Draw()
 			Parts[Which]->SetRelativeTransform(PlaceOf(Part, Condition, Rolled));
 		}
 	}
+	DrawTheRopes();
 }

@@ -66,7 +66,9 @@
  * once in the sun and once in a wall's shade, from the game's own camera with the player beside it, and from three metres.
  * `tools/placed_thing_shots.py` starts it. With `-CataclysmPlacedCost` it measures instead what thirty of them cost. With
  * `-CataclysmPlacedRules` it shows the three rules that count at the stairs of real floors, as the game mode shows them, and
- * two creatures that run with a quarter of the seal on their backs, and logs how the iron fits each of them.
+ * two creatures that run with a quarter of the seal on their backs, and logs how the iron fits each of them; with
+ * `-CataclysmPlacedBlood` beside it only the blood from four sides and one such creature. `-CataclysmPlacedOnly=<name>` shows
+ * only the things whose name begins so.
  *
  * A THING THAT HAS A ROW IS SHOWN AS THE GAME SHOWS IT, by `UCataclysmPlacedThingLook`. One whose rule does not show its
  * model yet is put together from `tools/models/object_places.json`, and the log says so.
@@ -906,6 +908,20 @@ namespace CataclysmPlacedThingShots
 					   /*bIsATest=*/false, /*bNoCheck=*/true);
 	}
 
+	/** The bearers of the seal among the creatures that were put there. THEIR RUNG DRAWS EACH A MODIFIER, and one of them, the
+	 * Infernal Sacrifice, kills the other bearers before they are photographed: so none keeps its own. */
+	void ChooseTheBearers(FRun& Run)
+	{
+		ModeOf(Run)->ChooseTheSealBearers();
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& One : Run.Slayable)
+		{
+			if (One.IsValid())
+			{
+				One->ModifierRows.Reset();
+			}
+		}
+	}
+
 	void Slay(FRun& Run, const TArray<int32>& Which)
 	{
 		for (const int32 Index : Which)
@@ -1000,6 +1016,43 @@ namespace CataclysmPlacedThingShots
 			// NOT ITS OWNER: the floor takes it away.
 			Run.Shown.Reset();
 			return true;
+		};
+	}
+
+	/** The model of a rule from the game camera's height and distance, but from four sides: which of them mirrors the sun? */
+	FStage ShowFromFourSides(const FString& Name, FName Rule, double AimUpCm)
+	{
+		return [Name, Rule, AimUpCm](FRun& Run, int32 Frame)
+		{
+			const ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+			const ACataclysmRuleModel* Model = Mode ? Mode->RuleModelNow(Rule) : nullptr;
+			if (!Model)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: %s: the floor has no model of the rule"), *Name);
+				++Run.Missing;
+				return true;
+			}
+			constexpr int32 Each = FramesBefore + FramesAfter;
+			const int32 Side = Frame / Each;
+			if (Side >= 4)
+			{
+				LookFrom(Run, Run.Player.Get());
+				return true;
+			}
+			if (Frame % Each == 0)
+			{
+				// THE PLAYER AWAY FROM IT, so that nobody's shadow lies on it.
+				PutThePlayer(Run, Run.Room->EntranceWorld());
+				const FRotator Looks(-60.0f, 90.0f * Side, 0.0f);
+				Run.Camera->SetActorLocationAndRotation(
+					Model->GetActorLocation() + FVector(0.0, 0.0, AimUpCm) - Looks.Vector() * 800.0, Looks);
+				LookFrom(Run, Run.Camera.Get());
+			}
+			if (Frame % Each == FramesBefore)
+			{
+				Save(Run, FString::Printf(TEXT("%s_stairs_side_%d"), *Name, Side + 1));
+			}
+			return false;
 		};
 	}
 
@@ -1364,7 +1417,7 @@ namespace CataclysmPlacedThingShots
 		Out.Add(Do([Imp, Sentinel](FRun& Run)
 		{
 			PutCreatures(Run, {Imp, Sentinel, Imp, Imp});
-			ModeOf(Run)->ChooseTheSealBearers();
+			ChooseTheBearers(Run);
 		}));
 		Out.Add(Wait(FramesForARule));
 		const TCHAR* const Bearers[] = {TEXT("BearerUpright"), TEXT("BearerSentinel")};
@@ -1411,7 +1464,7 @@ namespace CataclysmPlacedThingShots
 		Out.Add(Do([Imp](FRun& Run)
 		{
 			PutCreatures(Run, {Imp, Imp, Imp, Imp});
-			ModeOf(Run)->ChooseTheSealBearers();
+			ChooseTheBearers(Run);
 		}));
 		Out.Add(Wait(FramesForARule));
 		Out.Add(Do([](FRun& Run) { Slay(Run, {1}); }));
@@ -1420,6 +1473,43 @@ namespace CataclysmPlacedThingShots
 		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 2, 3}); }));
 		Out.Add(Wait(2 * FramesForARule));
 		Out.Add(ShowARule(TEXT("SealOnGates_2_open"), Seal));
+		return Out;
+	}
+
+	/** Only what was corrected on 2026-12-24: the blood from every side, and one Sentinel with its quarter. */
+	TArray<FStage> TheBlood()
+	{
+		using Effects = UCataclysmDungeonModifierEffects;
+		const FName Altar(Effects::BloodAltarKey);
+		const FName Gates(Effects::BloodGatesKey);
+		UClass* const Imp = ACataclysmImpCharacter::StaticClass();
+		constexpr double BasinCm = 96.0;
+		TArray<FStage> Out;
+		Out.Add(EnterAFloorOf(Altar.ToString() + TEXT(",") + Gates.ToString()));
+		Out.Add(Do([Imp](FRun& Run) { PutCreatures(Run, {Imp, Imp, Imp, Imp, Imp, Imp, Imp, Imp}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 1}); FeedTheAltarTo(Run, Effects::BloodAltarDeathsToCeiling / 2); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("BloodAltar_2_half"), Altar));
+		Out.Add(ShowFromFourSides(TEXT("BloodAltar_2_half"), Altar, BasinCm));
+		Out.Add(ShowFromFourSides(TEXT("BloodGates_2_half"), Gates, 0.0));
+		Out.Add(Do([](FRun& Run) { FeedTheAltarTo(Run, Effects::BloodAltarDeathsToCeiling); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("BloodAltar_3_full"), Altar));
+		Out.Add(ShowFromFourSides(TEXT("BloodAltar_3_full"), Altar, BasinCm));
+
+		Out.Add(EnterAFloorOf(FString(Effects::InfernalSealsKey)));
+		Out.Add(Do([Imp](FRun& Run)
+		{
+			PutCreatures(Run, {Imp, ACataclysmCorruptedSentinelCharacter::StaticClass(), Imp, Imp});
+			ChooseTheBearers(Run);
+		}));
+		Out.Add(Wait(FramesForARule));
+		const TSharedRef<FFit> Fit = MakeShared<FFit>();
+		Out.Add(ShowABearer(TEXT("BearerSentinel_1_stands_run"), 1, EEye::Behind, /*bRuns=*/false, Fit));
+		Out.Add(ShowABearer(TEXT("BearerSentinel_2_runs_run"), 1, EEye::Behind, /*bRuns=*/true, Fit));
+		Out.Add(Do([Fit](FRun&) { SayTheFit(TEXT("BearerSentinel as it runs"), *Fit); }));
+		Out.Add(ShowARule(TEXT("InfernalSeal_1_empty"), FName(Effects::InfernalSealsKey)));
 		return Out;
 	}
 
@@ -1482,7 +1572,13 @@ namespace CataclysmPlacedThingShots
 			Near->SetConstraintAspectRatio(Its->bConstrainAspectRatio);
 			Near->PostProcessSettings = Its->PostProcessSettings;
 			Run.Shows = Run.bRules ? TArray<FShow>() : EverythingToShow();
-			Run.Stages = Run.bRules ? TheRules() : TArray<FStage>();
+			Run.Stages = !Run.bRules ? TArray<FStage>()
+				: FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlacedBlood")) ? TheBlood() : TheRules();
+			FString Only;
+			if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmPlacedOnly="), Only) && !Only.IsEmpty())
+			{
+				Run.Shows.RemoveAll([&Only](const FShow& Show) { return !Show.Name.StartsWith(Only); });
+			}
 			Run.bReady = true;
 			return true;
 		}

@@ -12,6 +12,7 @@ import sys
 import types
 from unittest import mock
 
+import numpy as np
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -186,7 +187,7 @@ def test_a_bearers_quarter_is_held_by_its_middle():
 
 
 def test_the_wagons_parts_are_where_the_model_has_them():
-    table = re.findall(rf'{{TEXT\("(\w+)"\), \w+, FVector(?:{THREE}|::ZeroVector), FVector(?:{THREE}|::ZeroVector), {NUMBER}}}', WAGON)
+    table = re.findall(rf'{{TEXT\("(\w+)"\), \w+, FVector(?:{THREE}|::ZeroVector), FVector(?:{THREE}|::ZeroVector), {NUMBER}(?:, \d)?}}', WAGON)
     wagon = PLACES["War_SupplyWagon"]
     assert {part for part, *_ in table} == {part for state in wagon.values() for part in state["parts"]}
     for part, *numbers, _ in table:
@@ -256,7 +257,7 @@ def test_the_import_makes_every_model_the_game_asks_for(imports):
     asked = {f"/Game/Models/DemonicThings/SM_Demonic_{thing}_{part}" for thing in STATES for part in parts_of(thing)}
     asked |= {f"/Game/Models/DemonicThings/SM_Demonic_{thing}_{part}" for thing in ("BloodAltar", "BloodGates", "InfernalSeal") for part in models_of(thing)}
     asked |= {f"/Game/Models/WarThings/SM_War_SupplyWagon_{part}" for part in re.findall(r'{TEXT\("(\w+)"\), Wagon', WAGON)}
-    assert len(asked) == 45
+    assert len(asked) == 46
     assert asked <= imports.there
     assert "/Game/Models/%sThings/SM_%s_%s_" in ROWS and "/Game/Models/WarThings/%s.%s" in WAGON
 
@@ -307,3 +308,21 @@ def test_the_sign_of_life_has_the_name_and_the_place_the_code_sets(imports):
     code = (DUNGEON / "CataclysmPlacedThingLook.h").read_text(encoding="utf-8")
     assert f'LifeParameter = TEXT("{imports.LIFE_PARAMETER}")' in code
     assert f"LifeDataIndex = {imports.LIFE_INDEX};" in code
+
+
+def test_blood_is_red_where_the_games_camera_sees_it_mirror_the_sun():
+    """The altar's full basin was white there, and half full light brown: a flat pool, and the camera stands where it throws the sun back."""
+    import demon_surfaces
+
+    texts = [(MODELS / name).read_text(encoding="utf-8") for name in ("object_import.py", "object_models.py")]
+    found = [re.search(r"^BLOOD_ROUGHER, WET_SMOOTHER, BLOOD_TAKES, WET_GIVES_BACK = (.+)$", text, re.M) for text in texts]
+    assert all(found) and found[0][1] == found[1][1], "the game and the preview show the same blood"
+    rougher, smoother, takes, back = ast.literal_eval(found[0][1])
+    colour, _, rough, _ = demon_surfaces.blood()
+    red, green = float(np.median(colour[..., 0])), float(np.median(colour[..., 1]))
+    for wet in (0.0, 1.0):
+        # Per unit of sunlight, straight in the mirrored ray: the base colour's share, and Unreal's highlight (GGX, 0.08 times the specular).
+        width = (float(rough.min()) + rougher - wet * smoother) ** 2
+        mirrored = 0.08 * (0.5 - takes * (1.0 - wet * back)) / (math.pi * width**2) / 4
+        seen = [share / math.pi + mirrored for share in (red, green)]
+        assert seen[0] > 3 * seen[1], f"wetness {wet}: {seen}"

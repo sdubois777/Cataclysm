@@ -65,7 +65,7 @@ def test_a_broken_board_ends_in_uneven_splinters_and_a_sawn_one_does_not():
 
 def test_the_wagon_has_the_size_of_the_page_of_looks(wagon):
     # 3.5 m long without the ropes that the soldiers hold, 1.8 m wide, 2.2 m high.
-    size = np.ptp(corners_of(wagon["whole"], ("ropes",)), axis=0)
+    size = np.ptp(corners_of(wagon["whole"], ("rope_right", "rope_left")), axis=0)
     assert size == pytest.approx((350, 180, 215), abs=12)
 
 
@@ -91,10 +91,14 @@ def test_the_damaged_wagon_stands_on_three_wheels_and_its_fourth_hangs_in_the_ai
 
 @pytest.mark.parametrize("state, body", [("whole", "body"), ("damaged", "body_damaged")])
 def test_the_ropes_are_tied_to_the_drawbar(wagon, state, body):
-    ropes, at, _ = wagon[state]["ropes"]
-    ends = np.vstack(ropes.corners) + at
     body = np.vstack(wagon[state][body][0].corners)
-    assert min(np.linalg.norm(body - one, axis=1).min() for one in ends) < 4
+    for side in ("right", "left"):
+        rope, at, _ = wagon[state][f"rope_{side}"]
+        assert np.linalg.norm(body - at, axis=1).min() < 4, side
+        # AND THICK ENOUGH TO BE SEEN from the game's camera: at least 3 cm all along.
+        corners = np.vstack(rope.corners)
+        assert corners[:, 0].max() == pytest.approx(wagon_shapes.ROPE_LONG, abs=1.5)
+        assert min(np.ptp(corners[abs(corners[:, 0] - x) < 6][:, 2]) for x in range(20, 110, 10)) > 3, side
 
 
 def test_each_wheel_is_a_part_of_its_own_and_turns_about_its_middle(wagon):

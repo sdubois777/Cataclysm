@@ -42,6 +42,10 @@ MATERIALS = {"war_things": "M_War_Relics", "demon": "M_Demonic_Things", "rift": 
 LIFE_PARAMETER, LIFE_INDEX = "Life", 0
 #: How bright full heat is, how much of that comes and goes, and in how many seconds.
 GLOW, SWELL, SWELL_SECONDS = 3.0, 0.14, 4.5
+#: Fresh blood lies FLAT, and the game's camera looks at it where it mirrors the sun: as smooth as water it was light brown there, and
+#: white where it was wettest. So it is rougher than its picture by the first, wet blood smoother by the second; the third is how much of
+#: the light it takes in and the fourth how much of that the wettest gives back. `object_models.py` has the same four.
+BLOOD_ROUGHER, WET_SMOOTHER, BLOOD_TAKES, WET_GIVES_BACK = 0.13, 0.02, 0.46, 0.03
 #: How far a torn rag's free end swings, in cm.
 CLOTH_SWINGS_CM = 5.0
 #: How many of its triangles a model keeps at each level. The engine sets the distances so that no change is seen.
@@ -138,7 +142,7 @@ def material(first, place, made):
         # FRESH BLOOD is far redder than green in the picture. Wet, it is smoother and not worn.
         fresh = m.share(m.two("Subtract", colour, m.times(colour, 4.0, "G"), "R"), 0.002, 0.010)
         wet = m.two("Multiply", worn, fresh)
-        rough = m.two("Subtract", rough, m.times(wet, 0.14))
+        rough = m.two("Subtract", m.two("Add", rough, m.times(fresh, BLOOD_ROUGHER)), m.times(wet, WET_SMOOTHER))
         worn = m.two("Multiply", worn, m.less(fresh))
     # WORN EDGES RUBBED BRIGHT, in patches.
     worn = m.two("Multiply", worn, m.share(patches, 0.42, 0.62))
@@ -150,9 +154,9 @@ def material(first, place, made):
         dried = m.times(m.share(m.two("Add", m.times(corner, 1.0, "R"), m.times(m.two("Subtract", patches, m.number(0.5)), 0.6)), 0.30, 0.62), 0.90)
         skin = m.between(skin, m.colour(0.0135, 0.0040, 0.0032), dried)
         rough = m.between(rough, m.number(0.90), dried)
-        # BLOOD TAKES THE LIGHT IN, and wet blood reflects some of it.
-        takes = m.two("Subtract", m.two("Max", dried, fresh), m.times(wet, 0.4))
-        m.end(m.two("Subtract", m.number(0.5), m.times(takes, 0.42)), "", "SPECULAR")
+        # BLOOD TAKES THE LIGHT IN, and wet blood reflects a little of it.
+        takes = m.two("Subtract", m.two("Max", dried, fresh), m.times(wet, WET_GIVES_BACK))
+        m.end(m.two("Subtract", m.number(0.5), m.times(takes, BLOOD_TAKES)), "", "SPECULAR")
     m.end(skin, "", "BASE_COLOR")
     m.end(metal, "", "METALLIC")
     m.end(rough, "", "ROUGHNESS")

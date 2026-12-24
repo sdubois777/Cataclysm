@@ -72,6 +72,10 @@ SECOND = {"wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_se
 #: Picture sets without metal, whose third picture's blue is their cover: 0 where cloth has a hole.
 COVERED = ("death_reach",)
 
+#: Fresh blood as `object_import.py` has it, which says why: rougher than its picture, wet blood smoother, how much of the light it
+#: takes in, and how much of that the wettest gives back.
+BLOOD_ROUGHER, WET_SMOOTHER, BLOOD_TAKES, WET_GIVES_BACK = 0.13, 0.02, 0.46, 0.03
+
 #: What the player stands ON, and where: in the pictures the figure stands there and not beside it.
 STOOD_ON = {"darkseal": (-62, -42, 3)}
 
@@ -160,9 +164,9 @@ def wears(folder, first, both_sides=False, life=1.0):
     if first == "demon":
         red, green = split(shown("colour", False))[:2]
         fresh = n.fit(n.math("SUBTRACT", red, n.math("MULTIPLY", green, 4.0)), 0.002, 0.010)
-        # WET BLOOD is not worn: it is as red as before, smoother, and reflects more, so that the light lies on it as one bright place that moves.
+        # WET BLOOD is not worn: it is as red as before and a little smoother. It lies flat and must not mirror the sun.
         wet = n.math("MULTIPLY", worn, fresh)
-        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", wet, 0.14))
+        rough = n.math("SUBTRACT", n.math("ADD", rough, n.math("MULTIPLY", fresh, BLOOD_ROUGHER)), n.math("MULTIPLY", wet, WET_SMOOTHER))
         worn = n.math("MULTIPLY", worn, n.math("SUBTRACT", 1.0, fresh))
     wear = n.math("MULTIPLY", worn, n.fit(n.noise(5, 4), 0.42, 0.62))
     bright = n.mix((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
@@ -173,8 +177,8 @@ def wears(folder, first, both_sides=False, life=1.0):
         skin = n.mix(skin, (0.0135, 0.0040, 0.0032), dried)
         dull = n.math("ADD", n.math("MULTIPLY", dull, n.math("SUBTRACT", 1.0, dried)), n.math("MULTIPLY", dried, 0.90))
         # IT TAKES THE LIGHT IN: without this its own skin is lighter than its colour.
-        # FRESH BLOOD reflects little of the sky too, wet blood half as much as water does.
-        n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", n.math("MAXIMUM", dried, fresh), n.math("MULTIPLY", wet, 0.4)), 0.42)))
+        # FRESH BLOOD reflects little of the sky too, and wet blood hardly more.
+        n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", n.math("MAXIMUM", dried, fresh), n.math("MULTIPLY", wet, WET_GIVES_BACK)), BLOOD_TAKES)))
     n.set(Base_Color=skin, Metallic=metal, Roughness=dull,
           Emission_Color=(0.78, 0.86, 1.0) if first.startswith("void") else n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
     turned = split(shown("normal", True))
