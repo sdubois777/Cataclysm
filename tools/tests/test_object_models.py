@@ -47,6 +47,22 @@ def test_no_state_of_the_wagon_has_more_triangles_than_the_order_allows(wagon):
         assert sum(pile.triangles() for pile, *_ in parts.values()) <= wagon_shapes.MOST, name
 
 
+def test_a_broken_board_ends_in_uneven_splinters_and_a_sawn_one_does_not():
+    ends = []
+    for place in range(6):
+        pile = wagon_parts.Stack(5)
+        pile.board((0, 20.0 * place, 0), (100, 20.0 * place, 0), 18, 3, torn=(0, 12))
+        # THE BOARD ITSELF is added last, after its splinters.
+        reach = [c[:, 0].max() - 100 for c in pile.corners[:-1]]
+        ends.append(np.array(reach))
+        assert np.vstack(pile.corners)[:, 0].min() > -3, "the other end is sawn"
+        # A LONG ONE stands out, at most twice as far as asked; the others lie well apart from it and from each other.
+        assert 1.2 * 12 - 1 < max(reach) <= 2 * 12 + 1
+        assert np.ptp(reach) > 6
+    # NO TWO BOARDS break alike.
+    assert len({tuple(np.round(np.sort(one), 1)) for one in ends}) == 6
+
+
 def test_the_wagon_has_the_size_of_the_page_of_looks(wagon):
     # 3.5 m long without the ropes that the soldiers hold, 1.8 m wide, 2.2 m high.
     size = np.ptp(corners_of(wagon["whole"], ("ropes",)), axis=0)

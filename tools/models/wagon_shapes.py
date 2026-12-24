@@ -62,7 +62,14 @@ def bed(p, back=BACK, front=FRONT, torn=(0.0, 0.0), sides=("whole", "whole"), ho
     for k in range(5):
         y, wide = (k - 2) * 2 * HALF / 5, 2 * HALF / 5
         ends = [t * rng.uniform(0.5, 1.4) for t in torn]
-        p.board((back + rng.uniform(-5, 3) + (torn[0] > 0) * rng.uniform(-13, 16), y, FLOOR - 2), (front + rng.uniform(-3, 5) + (torn[1] > 0) * rng.uniform(-16, 13), y, FLOOR - 2), wide - rng.uniform(0.5, 1.5), 3.6, torn=ends)
+        # SOME ARE ONLY CRACKED, from the break far back along the grain.
+        make = p.split_board if any(torn) and k in (1, 4) else p.board
+        if any(torn) and k == 4:
+            ends = [0.0, 0.0]
+        turned = make == p.split_board and torn[0] > 0
+        ways = [(back + rng.uniform(-5, 3) + (torn[0] > 0) * rng.uniform(-13, 16), y, FLOOR - 2), (front + rng.uniform(-3, 5) + (torn[1] > 0) * rng.uniform(-16, 13), y, FLOOR - 2)]
+        # A SPLIT runs from its second end.
+        make(*(ways[::-1] if turned else ways), wide - rng.uniform(0.5, 1.5), 3.6, torn=ends[::-1] if turned else ends)
         if tail or torn[0]:
             for x in (-124, -46):
                 if here(x) and not (tail and x == -46):

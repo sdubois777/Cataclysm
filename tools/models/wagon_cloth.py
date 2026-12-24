@@ -73,7 +73,7 @@ HEM, APART = 3.6, 19.0
 #: Two ropes over the top: where each begins at the right side and ends at the left one, and how deep it presses.
 ROPES = ((76.0, 66.0, 13.0), (10.0, -18.0, 13.5))
 #: The rain: how many streaks run down each side, and how much of the hem stays wet, in cm.
-RAIN, WET = 74, 29.0
+RAIN, WET = 74, 38.0
 #: Behind each wheel, from its foremost place on the cloth on, the road throws dirt up at the cover (along the cloth, and how far up).
 THROWN = ((44.0, 84.0), (200.0, 72.0))
 #: The patches: where, how large, how much turned, and which cloth.
@@ -580,11 +580,11 @@ def rained(sheet):
             dark[box] = np.maximum(dark[box], runs * np.exp(-(((off - 1.0) / 0.42) ** 2)))
             pale[box] = np.maximum(pale[box], runs * np.exp(-((off / 0.70) ** 2)) * (wide > 0.6))
     sheet.colour = sheet.colour * (1 + 0.24 * pale)[..., None]
-    sheet.colour = mix(sheet.colour, (0.026, 0.021, 0.016), 0.62 * dark)
+    sheet.colour = mix(sheet.colour, (0.026, 0.021, 0.016), 0.74 * dark)
     # THE HEM hangs in the wet: its upper edge is uneven, drawn up a little where a streak comes down.
     fine = sheet.n(1.6, 82, 3)
     wet = step(WET + 4.5 * sheet.n(13, 83, 3) + 4.0 * dark + 0.8 * fine - up, -4.0, 4.0)
-    sheet.colour = sheet.colour * (1 - 0.56 * wet)[..., None]
+    sheet.colour = sheet.colour * (1 - 0.66 * wet)[..., None]
     # DIRT from the road: thick below, single splashes further up, thrown backwards.
     thrown = np.zeros_like(s)
     for first, high in THROWN:

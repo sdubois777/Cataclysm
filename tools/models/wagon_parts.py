@@ -118,7 +118,8 @@ class Stack(Pile):
     # wood --------------------------------------------------------------------------------------------------------
 
     def board(self, a, b, wide, high, up=UP, torn=(0.0, 0.0), bow=0.6, rows=2, surface="oak", cut=0.45, uneven=0.7, aside=None):
-        """A plank from a to b, its edges rubbed round, its ends sawn by hand and so never square. An end that is `torn` runs out in splinters.
+        """A plank from a to b, its edges rubbed round, its ends sawn by hand and so never square. An end that is `torn` runs out in splinters
+        up to twice as long as that number.
 
         `aside`: how far its middle line lies to the side at each row."""
         a, b = np.asarray(a, float), np.asarray(b, float)
@@ -142,11 +143,46 @@ class Stack(Pile):
                 # A BREAK RUNS ASLANT, or leaves a notch: with its point in the middle it looked like a fence's pale.
                 sides = rng.permutation((-0.9, 1.0)) if rng.uniform() < 0.65 else rng.uniform(0.4, 1.0, 2)
                 reach = np.interp(s, (-1, 0, 1), (sides[0], min(sides) - rng.uniform(-0.3, 0.5), sides[1])) * deep * rng.uniform(0.7, 1.15, many) - 0.1 * deep * t
+                if deep >= 8:
+                    # THE STUMP itself is short and only a little uneven: the splinters before it make the break.
+                    reach *= 0.22
+                    self.splinters(b if sign > 0 else a, ahead * sign, side, top, wide, high, deep, surface)
             else:
                 reach = uneven * (rng.uniform(-1, 1) * s + 0.4 * rng.uniform(-1, 1) * t + rng.uniform(-0.8, 0.5)) + rng.uniform(-0.12, 0.12, many)
             rings[ring] += sign * ahead * reach[:, None]
         narrow = [bool(np.linalg.norm(section[k, 2:] - section[(k + 1) % many, 2:]) > 1.2 and (section[k, :2] == section[(k + 1) % many, :2]).all()) for k in range(many)]
         self.loft(rings, surface, "oak_end" if surface in ("oak", "mud") and not any(torn) else surface, own_sides=True, wear=[0.8 if n else 0.15 for n in narrow])
+
+    def splinters(self, end, out, side, top, wide, high, deep, surface):
+        """Wood breaks along its grain: from the end of a board single fibres stand out, long ones beside short ones, each with its own slant, some only half as thick as the board."""
+        # ITS OWN NUMBERS, drawn from its place, so that nothing else of the wagon moves by them.
+        rng, count = np.random.default_rng(np.abs(np.round(np.append(end, wide) * 10)).astype(int)), int(np.clip(round(wide / 3.4), 2, 6))
+        # WIDE WEDGES beside thin fibres.
+        cuts = np.concatenate(([0], np.cumsum(rng.dirichlet(np.full(count, 1.6))))) - 0.5
+        long_one, slant = rng.integers(count), rng.uniform(-0.6, 0.6)
+        for k, (low, up) in enumerate(zip(cuts[:-1], cuts[1:], strict=True)):
+            middle, half = (low + up) / 2 * wide * 0.98, (up - low) / 2 * wide * 0.98
+            blunt = k != long_one and rng.uniform() < 0.45
+            long = deep * (rng.uniform(1.2, 2.0) if k == long_one else rng.uniform(0.08, 0.35) if blunt else 0.55 + slant * (low + up) + rng.uniform(-0.2, 0.4))
+            # ONE SIDE of it runs straight along the grain, the other comes to it aslant; a blunt one has snapped across.
+            to, tip = rng.choice((-1, 1)) * half, rng.uniform(0.5, 0.9) if blunt else min(1.0, 0.35 / half)
+            thick, off = (high * 0.94, 0.0) if rng.uniform() < 0.55 else (high * rng.uniform(0.35, 0.6), high * rng.choice((-0.2, 0.2)))
+            bends = rng.uniform(-0.05, 0.09) * long
+            first, then = rng.uniform(0.12, 0.45), rng.uniform(0.6, 0.85)
+            rings = []
+            for share, broad, tall in ((-1, 1.0, 1.0), (first, 1 - (1 - tip) * first * rng.uniform(0.3, 1.0), 0.97), (then, 1 - (1 - tip) * then * rng.uniform(0.75, 1.0), 0.75), (1.0, tip, 0.65 if blunt else 0.2)):
+                far = -min(4.0, 0.6 * deep) if share < 0 else share * long
+                place = end + out * far + side * (middle + to * (1 - broad)) + top * (off + bends * max(share, 0) ** 2)
+                # BLUNT ENDS are not square either.
+                rings.append([place + side * s * half * broad + top * t * thick / 2 * tall + out * (s * rng.uniform(-0.5, 0.5) if share > 0 else 0) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            rings = np.array(rings)
+            # COUNTERCLOCKWISE seen from its far end.
+            if np.cross(side, top) @ out < 0:
+                rings = rings[:, ::-1]
+            keep = self.rng
+            self.rng = rng
+            self.loft(rings, surface, surface, own_sides=True, wear=(0.5, 0.5, 0.5, 0.5))
+            self.rng = keep
 
     def split_board(self, a, b, wide, high, up=UP, at=0.55, open_=2.6, rows=6, **more):
         """A plank that has split from its end b on, as far back as `at`: two halves that part."""
