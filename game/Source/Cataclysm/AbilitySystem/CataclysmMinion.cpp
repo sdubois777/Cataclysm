@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "Misc/ScopeExit.h"
 // For the owner's ailment rule, asked of a trap's damage over time. Traps layer 4, 2026-10-21 (a tenth of maximum
@@ -1979,6 +1980,8 @@ void ACataclysmMinion::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		EndItsAura();
+		// TAKEN AWAY IN THE MIDDLE OF A CHARGE: a look that is an actor of its own would stay behind.
+		FCataclysmSkillVisuals::EndLasting(ChargeLooks);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -3619,6 +3622,8 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 			Bolt->CarriesAMachinesBlow(this, AimedAt, Figures, Factor);
 			Bolt->JoinsAUse(Shot, Number);
 			BoltsOfTheLastShot.Add(Bolt);
+			// DRESSED FIRST, so that what it wears begins at the body's hand or mouth with the rest of the shot.
+			FCataclysmDeathLooks::DressABolt(*this, *Bolt);
 			UCataclysmMinionBodyComponent::Throws(*this, *Bolt);
 		}
 		return Bolt;
@@ -3938,6 +3943,8 @@ void ACataclysmMinion::HandleDeath()
 		return;
 	}
 	EndItsAura();
+	// NOR DOES A BODY THAT DIED IN THE MIDDLE OF A CHARGE GO ON SHOWING IT.
+	FCataclysmSkillVisuals::EndLasting(ChargeLooks);
 
 	// A MINION KILLED IS SAID, ONCE, with what it was and what killed it. The coordinating session, 2026-12-20: the
 	// owner's tier 2 play logged no minion's death, so the cause could only be guessed from the blows. Here, after
@@ -6983,6 +6990,11 @@ void ACataclysmMinion::BeginMinionCharge(const FVector& ToPoint, float SpeedCmPe
 	MetThisCharge.Reset();
 	bMinionCharging = true;
 	++MinionChargesBegun;
+	FCataclysmSkillVisuals::EndLasting(ChargeLooks);
+	if (const UCataclysmSummonSkill* const Raiser = SummonedBy.Get())
+	{
+		ChargeLooks = Raiser->ShowACharge(*this);
+	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charges from %s to %s at %.0f cm/s."), *GetName(),
 		   *MinionChargeStart.ToCompactString(), *MinionChargeEnd.ToCompactString(), SpeedCmPerSecond);
 }
@@ -7118,6 +7130,10 @@ void ACataclysmMinion::StepMinionCharge(float StepCm)
 			continue;
 		}
 		MetThisCharge.Add(Enemy);
+		if (const UCataclysmSummonSkill* const Raiser = SummonedBy.Get(); Raiser && MetThisCharge.Num() <= ACataclysmModelLook::MostEnemies)
+		{
+			Raiser->DrawWhomAChargeMet(*Enemy, Way);
+		}
 		if (MinionChargeLays == ECataclysmMinionChargeLays::ItsOwnBlow)
 		{
 			DeliverBlowTo(Enemy, /*DamageFactor=*/1.0f);
@@ -7143,6 +7159,7 @@ void ACataclysmMinion::EndMinionCharge()
 		return;
 	}
 	bMinionCharging = false;
+	FCataclysmSkillVisuals::EndLasting(ChargeLooks);
 	// OUT OF ANY ENEMY'S BODY IT ENDED IN, AND ANY FELLOW'S, back along the line it came.
 	StepOutOfBodiesAfterACharge();
 	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charged %.0f cm and met %d."), *GetName(), MinionChargeTravelledCm,

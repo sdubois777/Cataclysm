@@ -976,6 +976,52 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Within 6 seconds you may cast Open Grave again to leap back to where you started, leaving the pit behind | looks: a small heap of black earth marks where you sprang off, and falls flat as you land on it. |
 | Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | looks: a narrow grave breaks open under the feet of each enemy, and the husk in it holds its ankles. |
 
+### Death Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Your Grave Muster becomes one call: it Cripples every enemy within 8 meters by 40% for 4 seconds at once, and each minion within it carries the 25% increased damage for 8 seconds wherever it goes | looks: one ring of low mist rolls out and is gone, without gravestones; your minions' eyes stay bright for as long as the call helps them. |
+| Your Gravebell leaves a patch of grave-cold 3 meters across at your feet for 3-5 seconds | looks: a round patch of black, frozen earth lies there with a pale light deep in its cracks, and without rime, because it slows nobody. |
+| Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | looks: the greatsword hangs point down in the air and swings out through the line and back as a bell does, shedding rust. |
+| Your Barrow Guards charge the farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path | looks: the guards come out of their graves already running, shields first, and earth falls off them all the way. |
+| Hold Barrow Leap to sink into the barrow where you stand instead of leaping: for up to 2 seconds nothing can touch you, and when you let go you burst out with the landing's Cripple and detonations | looks: a grave slab closes over you and trembles more and more; then it breaks open from below and its pieces fly. |
+| Shades of your Wailing Host pass through enemies, striking each one they pass, instead of stopping at one | looks: each face flies into the chest and out at the back with a cold line behind it, and turns to the next enemy. |
+
+### Death Wand
+
+| Enchantment | What it changes |
+|---|---|
+| Your Soul Snare drags every snared enemy 3 meters toward where you aimed | looks: a thin grey rope runs from each enemy to one knot in the middle; the knot sinks into the floor and pulls them all. |
+| Your Soul Snare holds up to 6 of the wisps it frees instead of letting them loose; using Soul Snare again releases every held wisp at once where you aim | looks: each wisp it holds is a small cold light that hangs still at your wand; at the next snare all of them fly where you point. |
+| When its host dies, your Hungering Soul splits and flies into the 2 nearest enemies, up to 4 souls at once | looks: the face tears down the middle, and each half grows whole again on its way to its own host. |
+| With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | looks: the face comes back and waits behind your shoulder, until your next hit sends it into that enemy or its wait is over. |
+| Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each enemy once as it passes | looks: the ridge of black earth is narrow and runs on as far as the ring strikes, and reaches each enemy as the ring does. |
+| Returning leaves a new shade where you were, so you may return again within 8 seconds | looks: where you leave to return, a second grave opens with your pale shade in it, as the first one did. |
+| When you return to your Grave Return's shade, every enemy within 4 meters of where you left is dragged with you and dropped around the shade, inside its arrival burst | looks: a bone hook on a chain runs from you to each enemy you bring, and they are dropped round the bursting grave. |
+| Your Restless Spirits are loosed all at once in a ring around you | looks: the faces rise in one circle around you, look outward and leave together; none clings to your shoulders first. |
+
+### Death Staff
+
+| Enchantment | What it changes |
+|---|---|
+| Your Bone Choir calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds | looks: a low strip of mist and rime lies on the floor from one mage to the other and moves as they move, and rime climbs whoever steps into it. |
+| Your Grasping Dead drags every enemy it seizes to the centre before holding it | looks: a row of dead arms passes each enemy inward, one arm to the next, and it is gripped at the middle. |
+| Your Marrow Lance splinters where it ends into 5 shards in a fan, each dealing 40% of its damage | looks: the last bone breaks, and five short, thin rows of splinters come out of the floor in a fan. |
+| Every minion your Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those lances detonate no more minions | looks: out of each bursting minion a second lance grows along the floor, two thirds as thick, as far as it strikes. |
+| Your Wraithwalk drifts back to where it began once it stops, passing through everything again | looks: your body does not drop through the floor but lies on it, empty; the cloth turns, flies back, and you stand up where it lay. |
+| Your Grave Mouth opens in your staff instead of on the ground: for 4 seconds each of your hits lets a wisp out at the enemy struck, up to 8 | looks: no grave in the floor; the head of your staff is torn open on both sides with a cold light in it, and the lights slip out at the feet of whom you hit. |
+
+### Death Sword
+
+| Enchantment | What it changes |
+|---|---|
+| While Cold Blood lasts your kills give no Fervour; instead each adds 1 second to Cold Blood, up to 12 seconds | looks: the dead enemy's black blood runs over the floor to you, and as it arrives one more icicle freezes on the blade. |
+| Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost | looks: the dull line lies across the minion's own enemy, on the side of the minion; you only point the sword. |
+| Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss | same look, because it is a killing stroke like every other: the blade falls on the line, and the dead enemy's pale breath flows to you. |
+| Your minions dance with you: at each arrival one of your minions appears beside the enemy you struck | looks: a small black burial cloth opens where the minion now stands, and it steps out of it. |
+| Your Pale Stride swaps places with its target, cutting and Crippling it where you stood | looks: a black cloth opens at both places in the same moment, over you where the enemy stood and over the enemy where you stood. |
+| Your Death Warrant is signed on every enemy within 4 meters of its target, up to 4 | looks: one scratch in the floor, and each of the four has a narrow grave at its heels. |
+
 ### Death, every weapon's aura
 
 | Enchantment | What it changes |

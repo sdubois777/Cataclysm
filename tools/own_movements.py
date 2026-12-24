@@ -218,6 +218,12 @@ def pose(base, parents, keys, second, blade):
         for bone, (place, rotation) in body.at.items():
             if bone != "root":
                 body.at[bone] = (turned(whole, place), after(whole, rotation))
+    # AND MOVED OFF THE SPOT after that, for one that is not the user and stands beside them.
+    if any("stands" in one for one in keys):
+        beside = key("stands")
+        for bone, (place, rotation) in body.at.items():
+            if bone != "root":
+                body.at[bone] = (add(place, beside), rotation)
     return body.at
 
 

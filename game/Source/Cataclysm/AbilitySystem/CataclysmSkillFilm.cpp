@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -1099,6 +1100,11 @@ namespace CataclysmSkillFilm
 			Abilities->SetNumericAttributeBase(
 				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
+			if (Take.HuskAt && !UCataclysmDetonation::RaiseHuskAt(&Player, Spot(Run, *Take.HuskAt, 90.0f), Take.Seconds + 1.0f))
+			{
+				// THE OTHER SCENES GO ON without it.
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: no husk rose for %s"), Take.Name);
+			}
 		}
 		const TCHAR* const Own = static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1");
 		Set(TEXT("Cataclysm.SkillEffects"), Own);

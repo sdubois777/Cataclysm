@@ -1616,10 +1616,10 @@ public:
 
 	/**
 	 * Draws this skill's own effects of one moment, from `At` toward `Toward`, on `Body` when one is given. Nothing for
-	 * a skill with none. See `FCataclysmSkillVisuals`.
+	 * a skill with none. See `FCataclysmSkillVisuals`. `Seconds` is how long what it tells of lasts, for a moment that has a time.
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-						   const AActor* Body = nullptr, bool bByItself = false) const;
+						   const AActor* Body = nullptr, bool bByItself = false, float Seconds = 0.0f) const;
 
 	/**
 	 * Makes a movement of this skill's own, fitted to `FitSeconds` or as fast as it was made for nought. Nothing for a skill

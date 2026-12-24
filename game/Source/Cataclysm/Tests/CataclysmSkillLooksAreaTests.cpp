@@ -265,7 +265,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			// earlier: so these ends lie farther apart than the ground reaches.
 			const bool bTradesWithACreature = bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Swap && !Skill->Params.bSwapsWithEnemy;
 			const FVector Aim((bTradesWithACreature ? 13.0f : 6.0f) * M, 0.0f, 0.0f);
-			const bool bReturns = Row == FName(TEXT("Demonic_Dagger_Special"));
+			// ECHO AND GRAVE RETURN leave a mark first and strike round it at the second use.
+			const bool bReturns = bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Recall;
 			// FOUL WAKE SLIPS AWAY FROM THE AIM and strikes round where it was, where its ground burns too.
 			// A TRAP THAT STRIKES DOES SO ROUND THE ENEMY THAT SET IT OFF (ruled 2026-11-28), here one a meter beside it; one that pulls strikes from itself.
 			const bool bTrap = Skill->Params.bPlacesTrap;

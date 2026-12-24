@@ -356,6 +356,8 @@ void ACataclysmTether::Check()
 		return;
 	}
 
+	const TArray<TWeakObjectPtr<const AActor>> WereOnTheLine = MoveTemp(OnTheLine);
+	OnTheLine.Reset();
 	for (AActor* Touching : UCataclysmTargeting::FindEnemiesInLine(
 			GetWorld(), Caster.Get(), A->GetActorLocation(),
 			B->GetActorLocation(), LineHalfWidthCm))
@@ -379,6 +381,16 @@ void ACataclysmTether::Check()
 														 CrippleSeconds, CripplePercent, CrippleDamageType))
 			{
 				++LastCheckCrippled;
+			}
+			// SEEN AS IT STEPS ONTO THE LINE, not at each check while it stands there.
+			OnTheLine.Add(Touching);
+			if (!WereOnTheLine.Contains(Touching))
+			{
+				FCataclysmVisualPlace Place;
+				Place.At = Touching->GetActorLocation();
+				Place.Toward = Place.At + FVector::CrossProduct(B->GetActorLocation() - A->GetActorLocation(), FVector::UpVector).GetSafeNormal2D() * 100.0;
+				Place.Body = Touching;
+				FCataclysmSkillVisuals::Play(Caster.Get(), LooksAs, ECataclysmVisualMoment::Crossed, LooksDamageType, Place);
 			}
 			continue;
 		}

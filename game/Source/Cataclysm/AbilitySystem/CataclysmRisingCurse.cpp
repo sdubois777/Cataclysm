@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmRisingCurse.h"
 
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -171,6 +172,7 @@ ACataclysmMinion* UCataclysmRisingCurse::RaiseAt(AActor* Curser, const FVector& 
 	// "turns the enemies around it on itself", C3, once a second from the moment it rises.
 	Risen->RecordExplosionRadius(Figures.RadiusCm);
 	Risen->HasRisen();
+	FCataclysmDeathLooks::DressARisen(*Curser, *Risen, Figures.Kind);
 	UCataclysmCommand::HoldReserve(Curser, Risen, Reserve);
 	if (Figures.bTaunts)
 	{
@@ -217,6 +219,7 @@ void UCataclysmWispBank::EmptyOn(AActor* Curser)
 	if (UCataclysmWispBank* Bank = Find(Curser))
 	{
 		Bank->Banked.Reset();
+		FCataclysmDeathLooks::ShowHeldWisps(*Curser, 0);
 	}
 }
 
@@ -227,6 +230,10 @@ bool UCataclysmWispBank::Hold(const FCataclysmRiseFigures& Figures, int32 Most)
 		return false;
 	}
 	Banked.Add(Figures);
+	if (AActor* Curser = GetOwner())
+	{
+		FCataclysmDeathLooks::ShowHeldWisps(*Curser, Banked.Num());
+	}
 	return true;
 }
 
@@ -238,6 +245,10 @@ TArray<ACataclysmMinion*> UCataclysmWispBank::ReleaseAt(const FVector& Point)
 	const TArray<FCataclysmRiseFigures> Releasing = MoveTemp(Banked);
 	Banked.Reset();
 	const int32 Count = Releasing.Num();
+	if (Curser)
+	{
+		FCataclysmDeathLooks::ShowHeldWisps(*Curser, 0);
+	}
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		const float Yaw = 360.0f * static_cast<float>(Index) / static_cast<float>(Count);
@@ -245,6 +256,7 @@ TArray<ACataclysmMinion*> UCataclysmWispBank::ReleaseAt(const FVector& Point)
 		if (ACataclysmMinion* Risen = UCataclysmRisingCurse::RaiseAt(Curser, At, Releasing[Index],
 																	  TEXT("A held wisp was released")))
 		{
+			FCataclysmDeathLooks::ShowAHeldWispFly(*Curser, Risen->GetActorLocation());
 			Rose.Add(Risen);
 		}
 	}

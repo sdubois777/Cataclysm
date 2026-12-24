@@ -574,7 +574,8 @@ FString ACataclysmPlayerCharacter::WeaponTypeOf(const FCataclysmItem* Weapon)
 bool ACataclysmPlayerCharacter::BeginsAUse(ECataclysmMovementPart Part)
 {
 	return Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round
-		|| Part == ECataclysmMovementPart::FromAStance || Part == ECataclysmMovementPart::ForTheBasic
+		|| Part == ECataclysmMovementPart::FromAStance || Part == ECataclysmMovementPart::ByAnother
+		|| Part == ECataclysmMovementPart::ForTheBasic
 		|| Part == ECataclysmMovementPart::Otherwise;
 }
 

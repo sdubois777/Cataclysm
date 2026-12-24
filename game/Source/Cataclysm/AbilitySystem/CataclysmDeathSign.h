@@ -43,6 +43,30 @@ enum class ECataclysmDeathSign : uint8
 	Banner,
 	/** A starved pale face with torn linen behind it: it flies by itself and seeks an enemy. Long as it is asked for, linen and all. */
 	Soul,
+	// THE GREATSWORD'S AND THE WAND'S, placed by `FCataclysmDeathStones`.
+	/** A cracked iron bell, tall as a man, that swings through a blow behind the blade. */
+	Toll,
+	/** Leaning gravestones, three kinds. */
+	Stone,
+	/** A grave slab that closes over its user. */
+	Slab,
+	/** The same slab in ten pieces: it cracks under a weight, or bursts open from below. */
+	SlabBroken,
+	/** One ridge of black earth full of old bones that rolls outward on every side. */
+	Ridge,
+	/** The starved face with its jaw hanging open: two black holes and a mouth. It screams, or it bites. */
+	Shade,
+	// THE STAFF'S AND THE SWORD'S, placed by `FCataclysmDeathBelow`.
+	/** A dry grey arm of the dead that shoots up out of the floor and gropes. */
+	DeadArm,
+	/** The same arm with its hand closed round a leg. */
+	DeadHand,
+	/** Torn black burial cloth in the shape of a wearer, and nobody in it. */
+	Wraith,
+	/** A row of black icicles, frozen blood, along a blade. */
+	Icicles,
+	/** Half a skull that comes up out of a device as a gravestone does. */
+	Skull,
 	Count
 };
 

@@ -24,8 +24,10 @@
 #include "Character/CataclysmEnemyModifiers.h"
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
@@ -1440,7 +1442,17 @@ void ACataclysmProjectile::StrikeAsAMachinesBolt(AActor* Target)
 	Figures.OwnBlow = MachineOwnBlow;
 	Figures.CritChancePercent = MachineCritChancePercent;
 	Figures.CritMultiplierPercent = MachineCritMultiplierPercent;
-	Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
+	const TWeakObjectPtr<const ACataclysmMinion> Thrower(Machine);
+	const TWeakObjectPtr<const AActor> Struck(Target);
+	{
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmDeathLooks::BreaksABolt(*Machine), Target);
+		Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
+	}
+	// EITHER MAY HAVE GONE WITH THE BLOW.
+	if (Thrower.IsValid() && Struck.IsValid())
+	{
+		FCataclysmDeathLooks::ShowABoltBreak(*Thrower, *Struck, Direction);
+	}
 }
 
 void ACataclysmProjectile::HitOne(AActor* Target)

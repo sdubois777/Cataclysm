@@ -1629,6 +1629,9 @@ private:
 	/** Shows the wave as it sets out, for a skill with effects of its own: `Wave`, or a sweep as far as it comes. */
 	void DrawTheWave() const;
 
+	/** The same for any blow that travels outward: a wave, or a ring that rolls out (`StrikeRollsOutAsARingStat`). */
+	void DrawAWave(const FVector& Apex, const FVector& Facing, float ToCm, float Seconds, bool bAllRound) const;
+
 	/** One look of the wave: strike every enemy its edge has newly reached; end the use when it is out. */
 	void TravelTheWave();
 
@@ -1755,6 +1758,9 @@ private:
 
 	/** A figure of damage as a share of the way from the least a held swing lands for to the most, from 0 to 1. */
 	float ShareOfTheHold(float Percent) const;
+
+	/** The same for one that spends all Fervour: how far this much has brought it from its least damage to its most. */
+	float ShareOfTheStrongestByFervour(float Fervour) const;
 
 public:
 	virtual float SecondsItsWeaponHeats() const override;
@@ -2546,6 +2552,10 @@ public:
 	 *  shots in the air. Never for a skill that does not throw repeatedly. */
 	bool RingsAtOnce() const;
 
+	/** For a skill with a look for it (`ECataclysmVisualMoment::Cast`): one for each shot of the ring, at the user and toward where that will fly, until all leave
+	 *  together. Nothing without `RingsAtOnce`, nor for a use that waits for nobody's body. */
+	void ShowTheRingToCome();
+
 	/** How many projectiles the ring puts in the air: the rack's `Count` times the projectiles of one throw. */
 	int32 ProjectilesOfTheRing() const;
 
@@ -3315,6 +3325,9 @@ private:
 
 	/** Start the rack: throw the first and set the timer for the rest. */
 	void BeginEmptyingTheRack();
+
+	/** What sits on the user while a rack is emptied, for a skill whose shots wait on its shoulders (`Shoulders`). Ended with the use. */
+	TArray<TWeakObjectPtr<UObject>> RackLooks;
 
 	/** One throw of a rack at `Aim`: every projectile it has, fanned. The first of them, or null when none has a speed. */
 	ACataclysmProjectile* LooseOneThrow(AActor* Self, const FVector& From, const FVector& Aim);
@@ -4575,8 +4588,8 @@ public:
 	static void PassOnTheHealthOfTheEaten(const UAbilitySystemComponent* Eater, const AActor* Eaten, const FVector& Where,
 										  float Health);
 
-	/** A kill credited to the holder: add its seconds to this buff. See `BuffKillsAddSecondsNotFervourStat`. */
-	void LengthenForAKill();
+	/** A kill credited to the holder: add its seconds to this buff. See `BuffKillsAddSecondsNotFervourStat`. `Slain` is only drawn, and may be null. */
+	void LengthenForAKill(const AActor* Slain = nullptr);
 
 	/**
 	 * `buff_end_quick_short_grip_seconds`: "When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach
@@ -6905,6 +6918,9 @@ private:
 	 */
 	void PutTheCarriedBack();
 
+	/** Shows each of `EnemiesCarried` dragged along (`Dragged`), for a skill that has a look for that. Once the move is over. */
+	void DrawTheCarried() const;
+
 	/**
 	 * The direction a wearer of `movement_random_direction` is sent, along the ground and of length one.
 	 * `Cataclysm.MovementDirectionRoll` pins it for a test. @return false, and nothing written, with no row.
@@ -7285,6 +7301,9 @@ private:
 
 	/** Lets the sink go by itself when its seconds are up. */
 	FTimerHandle SinkTimer;
+
+	/** What lies over the place where the character sank (`Open`), until it rises. */
+	TArray<TWeakObjectPtr<UObject>> SinkEffects;
 
 	/** Ends the use when a leap's return window (`MovementReturnsWithinSecondsStat`) has run out unused. */
 	FTimerHandle ReturnWindowTimer;
@@ -7837,6 +7856,12 @@ public:
 	 * Public because the minion calls it; the effects are laid exactly as the press's own burst lays them.
 	 */
 	int32 LayItsEffectsFromAMinionsCharge(AActor* Target) const;
+
+	/** What a minion it raised shows while it charges (`Carried`). The minion ends it with its charge. */
+	TArray<TWeakObjectPtr<UObject>> ShowACharge(ACataclysmMinion& Charging) const;
+
+	/** Shows whom such a charge met, seen the way it ran (`Crossed`). */
+	void DrawWhomAChargeMet(const AActor& Met, const FVector& Way) const;
 
 	/** Each of `Risen` on its way when a row says so: the guards' charge or the shades' passes. See the two stats above. */
 	void SendWhatRoseOnItsWay(const TArray<ACataclysmMinion*>& Risen);
@@ -8943,6 +8968,9 @@ public:
 private:
 	/** Make the one call: the effects on the enemies in the radius, the increase on the minions in it. */
 	void CarryTheCall();
+
+	/** What each of `CarriedByMinions` shows meanwhile (`Sheltered`). */
+	TArray<TWeakObjectPtr<UObject>> CarriedLooks;
 
 	FTimerHandle CarriedTimer;
 

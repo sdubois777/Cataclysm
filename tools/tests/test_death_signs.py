@@ -15,6 +15,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 import death_ground_pictures as PITS  # noqa: E402, N812
 
 SCRIPT = (ROOT / "tools" / "generate_death_signs.py").read_text(encoding="utf-8")
+#: Where Death's effects are given to its skills.
+LOOKS = ("CataclysmDeathLookParts.h", "CataclysmDeathLookParts.cpp",
+         *sorted(path.name for path in (ROOT / "game/Source/Cataclysm/AbilitySystem").glob("CataclysmSkillVisualsDeath*.cpp")))
 
 
 def tables(name: str, **known):
@@ -38,18 +41,45 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
     assert [(name, model) for name, model, *_ in signs] == [
         ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
         ("String", "bone_necklace"), ("Grass", "grass_1"), ("Chain", "chain"), ("Coffin", "coffin_whole"), ("Bell", "husk_bell"), ("Earth", "burial_cloth"),
-        ("Banner", "linen"), ("Soul_Flies", "face")]
+        ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
+        ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
         # EVERY ONE SAYS where its corners go, which way they face, and what its skin has to know.
-        assert "return " in text and "Bent = " in text and "Told = float4(See, t, " in text, name
+        # AN ICICLE'S OWN TIME is not the row's: each freezes after the one before it.
+        assert "return " in text and "Bent = " in text and f"Told = float4(See, {'Came' if name == 'Icicles' else 't'}, " in text, name
         if name in ("Bones", "Linen"):
             assert "min(floor(Piece.y), 2)" in text
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
-        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies"))
+        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith"))
         assert f"{skin} = " + ('"""' if name in ("Hour", "Earth") else "DRY") in SCRIPT
-    assert SCRIPT.count("Of.b > 0.5") == 4, "linen, burial cloth, grass and the linen behind a soul are cut out by their picture"
+    assert SCRIPT.count("Of.b > 0.5") == 6, "linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
+
+
+def test_no_text_of_the_script_is_written_over_by_a_later_one_of_its_name():
+    """2026-12-24: two texts were called REACH, the arms' movement and the rime's height. The arm got the rime's, and its material did not compile."""
+    names = re.findall(r"^([A-Z][A-Z_0-9]*)(?:, [A-Z_0-9]+)* = ", SCRIPT, flags=re.MULTILINE)
+    assert len(names) > 40
+    assert not {name for name in names if names.count(name) > 1}
+
+
+def test_the_twelve_models_wear_their_own_pictures_and_their_pieces_are_counted_the_right_way():
+    signs = tables("generate_death_signs", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock())
+    brought = tables("import_death_models", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock(), generate_death_signs=signs)
+    # EVERY MODEL THAT IS BROUGHT IN is one sign's or stands beside one, and just those signs wear the new pictures.
+    whose = {model: name for name, (model, *_) in signs.SIGNS.items()} | {model: name for model, name in signs.OTHERS.values()}
+    assert {whose[f"SM_Death_{name}"] for name in brought.NAMES} == set(signs.WEARS)
+    assert {model for model, name in whose.items() if name in signs.WEARS} == {f"SM_Death_{name}" for name in brought.NAMES}
+    assert set(brought.SETS) == set(signs.WEARS.values()) == set(signs.THIRD) - {signs.PICTURES}
+    # THE THIRD PICTURE'S ORDER is changed in the one line that reads it, which every skin of theirs has.
+    for name in signs.WEARS:
+        assert signs.SIGNS[name][2].count("float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb") == 1, name
+    assert SCRIPT.count('.replace("float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb", "float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).grb")') == 1
+    # A PIECE'S NUMBER AS THE IMPORTER LEAVES IT, 1 minus what the file has, and as the material then reads it.
+    assert signs.UPRIGHT.strip() == "Piece.y = 1 - Piece.y;"
+    # ACROSS THE SLAB the file counts from its side at -Y, which the importer lays at +Y.
+    assert "(0.5 - frac(Piece.y) / 0.95) * 65.6" in signs.SIGNS["Slab_Broken"][1]
 
 
 def test_a_clocks_hand_cuts_when_it_stops_and_a_cloths_hem_reaches_as_far_as_it_cuts():
@@ -120,7 +150,9 @@ def test_death_has_no_fire_and_no_flash():
 def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake", "NS_Death_Mouth",
-                     "NS_Death_Pall", "NS_Death_Device_Holds"}
+                     "NS_Death_Pall", "NS_Death_Device_Holds", "NS_Death_Mist", "NS_Death_Sheds", "NS_Death_Splinter", "NS_Death_Gnaws", "NS_Death_Wisp",
+                     "NS_Death_Flakes", "NS_Death_Flare", "NS_Death_Sung_Bone", "NS_Death_Cold_Strip", "NS_Death_Dust_Ball", "NS_Death_Marrow",
+                     "NS_Death_Wraith", "NS_Death_Mouth_Edge", "NS_Death_Line", "NS_Death_Whirls", "NS_Death_Follows"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 
@@ -134,7 +166,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
-    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 8
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 11
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.
@@ -145,17 +177,17 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert f"(Now - RimeEnds) / {seconds['RimeGoes']})" in SCRIPT
     assert f"(Now - RotEnds) / {seconds['RotGoes'].rstrip('0').rstrip('.')})" in SCRIPT
     # EVERY SYSTEM IS IN A PICTURE OR BELONGS TO A SKILL, and none that is not made.
-    rows = "".join((folder / name).read_text(encoding="utf-8") for name in ("CataclysmSkillVisualsDeath.cpp", "CataclysmDeathGround.cpp"))
+    rows = "".join((folder / name).read_text(encoding="utf-8") for name in (*LOOKS, "CataclysmDeathGround.cpp"))
     assert set(re.findall(r'TEXT\("(/Game/[\w/]+)\.NS_', shots + rows)) == {f"{EFFECTS.FOLDER}/{name}" for name in DEATH.SYSTEMS}
 
 
 def test_a_row_says_the_size_its_effect_is_made_at():
     """What a skill strikes is drawn as wide as it strikes only when both say the same number."""
-    rows = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisualsDeath.cpp").read_text(encoding="utf-8")
+    rows = "".join((ROOT / "game/Source/Cataclysm/AbilitySystem" / name).read_text(encoding="utf-8") for name in LOOKS)
     systems = dict(re.findall(r'TCHAR\* (\w+) = TEXT\("[\w/]+/(\w+)\.', rows))
     sizes = {name: float(value) for name, value in re.findall(r"constexpr float (\w+Cm) = ([\d.]+)f;", rows)}
     drawn = re.findall(r'\{TEXT\("\w+"\), [\w:]+, (\w+), ESize::Radius, (\w+), ', rows)
-    assert len(drawn) >= 9
+    assert len(drawn) >= 15
     for effect, size in drawn:
         made, farthest = sizes[size], 0.0
         for spec in DEATH.SYSTEMS[systems[effect]].values():
@@ -190,6 +222,66 @@ def test_open_graves_pit_reaches_its_rim_and_is_as_deep_as_the_game_draws_it():
     assert re.findall(r'"Death_Greataxe_Movement"\), OpenGrave, ([\d.]+)f, 0,', rows) == [f"{deep:.1f}"] and radius == 500.0
     script = (ROOT / "tools/generate_death_grounds.py").read_text(encoding="utf-8")
     assert set(re.findall(r"MI_Death_Ground_(\w+)\.", rows)) == set(PITS.everything()) == set(re.findall(r'"(\w+)": \{"Spread"', script))
+
+
+def test_grave_returns_grave_is_as_long_as_a_body_and_as_deep_as_the_game_draws_it():
+    a, _, radius, deep = PITS.everything()["OneGrave"]
+    x, y = PITS.grid(a.shape[0])
+    hollow = a[..., 0] > 0.25
+    # LONGER THAN IT IS WIDE, along the way it faces, and inside its own square.
+    assert np.abs(x[hollow]).max() > 1.8 * np.abs(y[hollow]).max() and np.abs(x[hollow]).max() < 1.0
+    rows = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGround.cpp").read_text(encoding="utf-8")
+    assert re.findall(r'"Death_Wand_Movement"\), OneGrave, ([\d.]+)f, 0,', rows) == [f"{deep:.1f}"]
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.cpp").read_text(encoding="utf-8")
+    assert float(re.search(r"GraveHalfCm = ([\d.]+)f;", code)[1]) == radius
+
+
+def test_broken_earth_lies_over_the_rim_of_every_pit():
+    """The kind of ground that is the rim alone is drawn from an edge `Rim` inside its outline: there the pictures have to begin to fall."""
+    earth = SCRIPT.split('EARTH_SKIN = """')[1].split('"""')[0]
+    rim, long, across = (float(number) for number in re.search(r"abs\(In - ([\d.]+)\) / \(\(Long \? ([\d.]+) : ([\d.]+)\)", earth).groups())
+    pits = PITS.everything()
+    a = pits["OpenGrave"][0]
+    x, y = PITS.grid(a.shape[0])
+    begins = (a[..., 0] > 0.10) & (a[..., 0] < 0.25) & (np.hypot(x, y) > 0.75)
+    assert np.abs(1 - np.hypot(x, y)[begins] - rim).max() < across, "a part of the round pit's edge is bare"
+    a, _, radius, _ = pits["OneGrave"]
+    x, y = PITS.grid(a.shape[0])
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.cpp").read_text(encoding="utf-8")
+    half_long, half_wide = (float(re.search(rf"Rim{name}Cm = ([\d.]+)f;", code)[1]) / 2 for name in ("Long", "Wide"))
+    hollow = a[..., 0] > 0.10
+    for place, half in ((x, half_long), (y, half_wide)):
+        edge = np.abs(place[hollow]).max() * radius
+        assert abs((half - edge) / half_wide - rim) < long, f"the long grave's edge at {edge:.0f} cm is not under earth that ends at {half:.0f} cm"
+
+
+def test_the_slope_of_torn_earth_is_measured_for_every_dot():
+    """THE EDGE OF A SMALL GRAVE HAD STEPS TWO DOTS WIDE (seen 2026-12-24): the graphics card measures a slope once for two by two dots."""
+    earth = SCRIPT.split('EARTH_SKIN = """')[1].split('"""')[0]
+    assert "DDX(High" not in earth and "DDY(High" not in earth
+    assert "Highs[Step] = High;" in earth and "(Highs.y - Highs.x) * Ax + (Highs.z - Highs.x) * Bx" in earth
+    # EACH KIND THAT THE GAME ASKS FOR is drawn: 0 a grave, 1 frozen, 2 a heap, 3 hoarfrost, 4 dead ground, 5 a rim alone.
+    graves = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGraves.cpp").read_text(encoding="utf-8")
+    asked = {float(re.search(rf"{name} = ([\d.]+)f;", graves)[1]) for name in ("IsAHeap", "HasALightInItsCracks", "IsTheRimAlone")}
+    assert asked == {2.0, 4.0, 5.0} and "bool Alone = Kind > 4.5" in earth
+
+
+def test_the_bell_tolls_through_the_blows_own_angle_as_fast_as_its_rust_falls():
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.h").read_text(encoding="utf-8")
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.cpp").read_text(encoding="utf-8")
+    half, runs = re.search(r"const float Half = ([\d.]+), Runs = ([\d.]+);", SCRIPT).groups()
+    assert float(runs) == DEATH.TOLL_RUN == float(re.search(r"TollsInSeconds = ([\d.]+)f;", header)[1])
+    skills = (ROOT / "game/Data/WeaponSkills.csv").read_text(encoding="utf-8")
+    angle = float(re.search(r"^Death_Greatsword_Heavy,.*?Angle=(\d+)", skills, re.MULTILINE)[1])
+    assert float(half) == DEATH.TOLL_HALF and abs(DEATH.TOLL_HALF - np.radians(angle) / 2) < 0.001
+    # THE GAME TELLS THE BELL WHEN, through a parameter that only the bell has.
+    assert 'Tolls(TEXT("Tolls"))' in code and '"Toll": {"Tolls": ' in SCRIPT and "Tolls.x" in SCRIPT
+
+
+def test_requiems_ridge_is_a_shut_ring_of_as_many_pieces_as_the_game_lays():
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.h").read_text(encoding="utf-8")
+    pieces = int(re.search(r"RidgePieces = (\d+);", code)[1])
+    assert f"float Wide = 6.28318 * At / {pieces} / 240, " in SCRIPT and f"Around = (Seed + Is.y / 240 / {pieces}) * 6.28318;" in SCRIPT
 
 
 def test_the_pall_reaches_as_far_as_its_aura_and_hangs_as_a_banner():

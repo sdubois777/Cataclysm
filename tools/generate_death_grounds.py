@@ -19,7 +19,7 @@ import generate_effect_materials as fx  # noqa: E402
 from generate_ground_looks import replace  # noqa: E402
 
 #: What differs from the material's defaults. It gives way within a fifth of a second; `Char` turns the grey stone into black earth.
-LOOKS = {"OpenGrave": {"Spread": 0.2, "Steps": 48.0, "Char": 0.55}}
+LOOKS = {"OpenGrave": {"Spread": 0.2, "Steps": 48.0, "Char": 0.55}, "OneGrave": {"Spread": 0.12, "Steps": 32.0, "Char": 0.55}}
 
 
 def pictures() -> dict:

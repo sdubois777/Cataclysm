@@ -81,7 +81,8 @@ enum class ECataclysmVisualMoment : uint8
 	// An aura's ring is `While`, as wide as it reaches, round whoever carries it; a summon that strikes as it rises draws `Arrive`.
 	/**
 	 * On the user as its body does it, toward the place it is done to: a summon, a curse, a trap put down, an aura switched on.
-	 * FOR A STRIKE, where the strike will be, from the beginning of its swing until its blow falls or is given up (`Place.Seconds`).
+	 * FOR A STRIKE, where the strike will be, from the beginning of its swing until its blow falls or is given up (`Place.Seconds`). Not for one that is thrown.
+	 * FOR SHOTS LOOSED AT ONCE IN A RING, as long, once for each of them.
 	 */
 	Cast,
 	/** Where a minion, a trap or a gadget arrives, on its body. */

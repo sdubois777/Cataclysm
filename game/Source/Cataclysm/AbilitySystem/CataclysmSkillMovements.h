@@ -32,6 +32,8 @@ enum class ECataclysmMovementPart : uint8
 	SetsOff,
 	/** In place of `Start` while another skill holds the body in a stance: the same strike from the hips up, the feet where that stance set them. */
 	FromAStance,
+	/** In place of `Start`, 2026-12-24, for a strike that one of the user's creatures deals for them: the body only orders it. */
+	ByAnother,
 	/** In place of `Air` for a leap that a row makes plough the ground: it stays on its feet all the way (Shockwave Leap's skill enchantment). */
 	Ploughs,
 	/**
