@@ -32,6 +32,7 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Gorge:				return TEXT("Gorge");
 	case ECataclysmDungeonCreature::Splinterer:			return TEXT("Splinterer");
 	case ECataclysmDungeonCreature::Unburied:			return TEXT("Unburied");
+	case ECataclysmDungeonCreature::Pallbearer:			return TEXT("Pallbearer");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -157,6 +158,7 @@ int32 FCataclysmFloorPopulation::KindsPresent() const
 bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = false;
 bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = false;
 bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = false;
+bool FCataclysmFloorPopulator::bThePallbearerIsPlaced = false;
 
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()
 {
@@ -203,20 +205,33 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 	if (Cataclysm == ECataclysmType::Death)
 	{
 		static const TArray<FPackKind> DeathKinds = WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::Wraith);
-		// AND SINCE 2026-12-24 THE UNBURIED WHERE THE OTHERS HAVE THE IMPS, once its switch is on.
-		static const TArray<FPackKind> WithTheUnburied = []
+		// AND SINCE 2026-12-24 EACH OF ITS OWN CREATURES WHERE THE OTHERS HAVE A DEMON, once its switch is on: as many of
+		// them, as often. ONE LIST FOR EACH WAY THE SWITCHES CAN STAND, the first with all of them off.
+		using ECreature = ECataclysmDungeonCreature;
+		static const TPair<ECreature, ECreature> Instead[] = {
+			{ ECreature::Imp, ECreature::Unburied }, { ECreature::Brute, ECreature::Pallbearer } };
+		static const TArray<TArray<FPackKind>> WithThoseWhoWait = []
 		{
-			TArray<FPackKind> Kinds = DeathKinds;
-			for (FPackKind& Kind : Kinds)
+			TArray<TArray<FPackKind>> Every;
+			constexpr int32 Many = UE_ARRAY_COUNT(Instead);
+			for (int32 On = 0; On < (1 << Many); ++On)
 			{
-				if (Kind.Creature == ECataclysmDungeonCreature::Imp)
+				TArray<FPackKind>& Kinds = Every.Add_GetRef(DeathKinds);
+				for (FPackKind& Kind : Kinds)
 				{
-					Kind.Creature = ECataclysmDungeonCreature::Unburied;
+					for (int32 Which = 0; Which < Many; ++Which)
+					{
+						if ((On & (1 << Which)) != 0 && Kind.Creature == Instead[Which].Key)
+						{
+							Kind.Creature = Instead[Which].Value;
+							break;
+						}
+					}
 				}
 			}
-			return Kinds;
+			return Every;
 		}();
-		return bTheUnburiedIsPlaced ? WithTheUnburied : DeathKinds;
+		return WithThoseWhoWait[(bTheUnburiedIsPlaced ? 1 : 0) + (bThePallbearerIsPlaced ? 2 : 0)];
 	}
 	// THE VOID HAS THE RIFT DUELIST THERE, since 2026-12-21: the first of its three creatures, "and Demonic creatures fill
 	// the rest" (the Void plan the owner approved that day). ITS PLACE IN THE HELLHOUND'S GROUP is a judgement: it is

@@ -1,7 +1,7 @@
 """The C++ figures of the six creatures agreed to on 2026-12-24 must be the simulation's.
 
 `ARCHETYPES` and `ABILITIES` in `sim/cataclysm_sim` are authoritative; each creature's header hard-codes them. The Gorge,
-the Splinterer and the Unburied are here; the other three join as they are written.
+the Splinterer, the Unburied and the Pallbearer are here; the other two join as they are written.
 
 This reads the source, since continuous integration runs no automation test.
 """
@@ -27,8 +27,8 @@ from cataclysm_sim.enemy_abilities import (  # noqa: E402
 from cataclysm_sim.enemy_stats import archetype, stats_on_floor  # noqa: E402
 
 CHARACTERS = SOURCE / "Character"
-HEADER = {name: CHARACTERS / f"Cataclysm{name}Character.h" for name in ("Gorge", "Splinterer", "Unburied")}
-CATACLYSM = {"Gorge": "Void", "Splinterer": "Void", "Unburied": "Death"}
+HEADER = {name: CHARACTERS / f"Cataclysm{name}Character.h" for name in ("Gorge", "Splinterer", "Unburied", "Pallbearer")}
+CATACLYSM = {"Gorge": "Void", "Splinterer": "Void", "Unburied": "Death", "Pallbearer": "Death"}
 CPP = {name: CHARACTERS / f"Cataclysm{name}Character.cpp" for name in HEADER}
 
 
@@ -103,6 +103,21 @@ def test_the_unburieds_attacks_are_the_models():
     assert constant("DivesFromCm", header) > constant("GoesUnderBeyondCm", header)
 
 
+def test_the_pallbearers_attacks_are_the_models():
+    blow, fist = abilities("Pallbearer")
+    header = HEADER["Pallbearer"]
+    assert math.isclose(constant("CoffinHalfWidthCm", header), blow.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("CoffinCooldownSeconds", header), blow.cooldown)
+    assert math.isclose(constant("CoffinWindUpSeconds", header), warning_seconds(blow))
+    assert math.isclose(constant("DesignedMeleeReachCm", header), fist.params["Radius"] * CM_PER_METRE)
+    assert fist.params["Radius"] == ATTACK_REACH["Pallbearer"]
+    assert is_telegraphed(blow, "Pallbearer") and not is_telegraphed(fist, "Pallbearer")
+    assert constant("CoffinLaneCm", header) == 400.0 and "4 metres long" in blow.note
+    assert constant("CoffinLiesSeconds", header) == 2.0 and "on the floor for 2 seconds" in blow.note
+    assert constant("CoffinIsLiftedSeconds", header) == 0.9 and "lifts it in 0.9" in blow.note
+    assert constant("CarryingDamageTakenShare", header) == 0.5 and "all of a blow instead of half" in blow.note
+
+
 def test_three_unburied_round_one_player_can_be_walked_out_of():
     """BETWEEN TWO OF THREE CIRCLES that stand 120 degrees apart, the longest way out there is, the whole body as well."""
     header = HEADER["Unburied"]
@@ -117,6 +132,7 @@ def test_three_unburied_round_one_player_can_be_walked_out_of():
 @pytest.mark.parametrize(("name", "half_width", "seconds"), [
     ("Gorge", "BiteHalfWidthCm", "BiteWindUpSeconds"),
     ("Splinterer", "ShardRadiusCm", "ShardWindUpSeconds"),
+    ("Pallbearer", "CoffinHalfWidthCm", "CoffinWindUpSeconds"),
 ])
 def test_a_lane_can_be_stepped_out_of(name, half_width, seconds):
     """OUT OF ITS SIDE, the whole body as well, after the time it takes to notice."""

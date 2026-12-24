@@ -7,6 +7,8 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Dungeon/CataclysmFloorBrief.h"
+#include "Dungeon/CataclysmFloorPopulation.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
 /** One of the six creatures agreed to on 2026-12-24, in the Void Nexus's round room, 18 m to its wall. */
@@ -53,6 +55,26 @@ namespace CataclysmSixCreaturesTest
 		const float Before = Health();
 		UCataclysmSkillEffects::ApplyDirectDamage(Fight.Player, One, 100.0f, Delivery);
 		return Before - Health();
+	}
+
+	/** What twenty floors of a dungeon of `Whose` hold. */
+	inline TMap<ECataclysmDungeonCreature, int32> WhatFloorsHold(ECataclysmType Whose)
+	{
+		FCataclysmFloorBrief Brief;
+		Brief.Cataclysm = Whose;
+		TMap<ECataclysmDungeonCreature, int32> Held;
+		for (int32 Seed = 11; Seed < 31; ++Seed)
+		{
+			const FCataclysmFloorPlan Plan = CataclysmVoidNexusTest::NexusPlan(Seed, 2, ECataclysmFloorLayout::Halls);
+			if (Plan.IsBuilt())
+			{
+				for (const FCataclysmEnemyPlacement& Enemy : FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief).Enemies)
+				{
+					++Held.FindOrAdd(Enemy.Creature);
+				}
+			}
+		}
+		return Held;
 	}
 }
 

@@ -2,6 +2,23 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Pallbearer, Death's heavy fighter, is written and stands on no floor yet
+
+**SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind
+`FCataclysmFloorPopulator::bThePallbearerIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": two that take half of every blow while the coffin is on their back (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: as recommended there, with 15% resistance.
+
+**JUDGEMENT, this session's:**
+- **He takes half until the coffin strikes**, so a blow in its warning is halved too, and all of it from that moment until he has lifted it, 2.9 seconds.
+- **A stun does not take the coffin off his back**, and does not keep it on the floor longer.
+- **He turns at 180 degrees a second, as the Brute whose place he takes.** The agreed page says he turns slowly and names no number.
+- **He is slower than every class, as the Brute he stands in for is.** His answer to a player who walks away is a lane that reaches 4 metres.
+
+---
+
 ## 2026-12-24 — The Unburied, Death's swarm, are written and stand on no floor yet
 
 **SAID FIRST.** They have no body of their own, nobody has played them, and nothing here has been built or run in Unreal when this is written. They wait

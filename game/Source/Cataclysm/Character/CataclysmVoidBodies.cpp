@@ -250,3 +250,25 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Unburied()
 	}();
 	return Body;
 }
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Pallbearer()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE BARROW GUARD OF THE PLAYER'S OWN DEAD UNTIL HIS OWN IS MADE. It carries no coffin.
+		FCataclysmVoidBody One;
+		One.bStandsIn = true;
+		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_BarrowGuard.SK_BarrowGuard");
+		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
+		One.Idle = TEXT("AS_BarrowGuard_Waits");
+		One.Walk = TEXT("AS_BarrowGuard_Runs");
+		One.Death = TEXT("AS_BarrowGuard_FallsApart");
+		One.Attacks = {{TEXT("Coffin Blow"), TEXT("AS_BarrowGuard_Strikes"), 0.4f}};
+		One.Swings = {{TEXT("Fist"), TEXT("AS_BarrowGuard_Strikes"), 0.55f}};
+		One.MeshScale = 1.15f;
+		One.CapsuleRadiusCm = 50.0f;
+		One.CapsuleHalfHeightCm = 104.0f;
+		return One;
+	}();
+	return Body;
+}

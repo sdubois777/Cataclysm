@@ -56,7 +56,7 @@ ROWS = (
 
 #: The four archetype rows heavily armoured on 2026-11-28, which the code comment names.
 HEAVILY_ARMOURED_TODAY = {"Brute", "Corrupted_Sentinel", "Abyssal_Warden", "Gatekeeper", "Shieldbearer",
-                          "Centurion", "Gorge"}
+                          "Centurion", "Gorge", "Pallbearer"}
 
 
 def parse(text: str, shape: str) -> dict[str, str]:

@@ -6180,6 +6180,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Angler | 1.5 s | 1.2 m | **No**, for its basic attack |
 | Gorge | 2.0 s | 2.1 m | **No**, for its basic attack |
 | Unburied | 1.1 s | 0.5 m | **No**, for its basic attack |
+| Pallbearer | 1.8 s | 1.8 m | **No**, for its basic attack |
 | Splinterer | 2.5 s | 3.0 m | Yes: a lane 0.8 m wide |
 
   
@@ -6794,7 +6795,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's three creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer and the Unburied on 2026-12-24.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Pallbearer, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's four creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer, the Unburied and the Pallbearer on 2026-12-24.
 
   
 
@@ -7819,6 +7820,21 @@ A heap that is stunned, pinned, pulled or thrown comes up where it is, without i
 #### **Once it is up it is slow**
 
 On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 metres. When whom it wants is more than 4 metres away for half a second, it goes under again.
+
+### **The Pallbearer**
+
+**The Pallbearer is Death's heavy fighter, two together.** The project owner agreed to him on 2026-12-24. He is a broad dead man in rusted iron bands, his face wrapped in black cloth, and he carries a coffin on chains on his back. **No floor holds him until his own body is made** (`bThePallbearerIsPlaced`); then two take the two Brutes' group in a Death dungeon. His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Coffin Blow | Heavy | Strike | `Radius=0.7` | a 6 s cooldown | Yes: a lane for 1.2 s |
+| Fist | Basic | Strike | `Radius=1.3; Angle=90; MaxTargets=1` | his 1.8 s attack interval | No |
+
+#### **While he carries the coffin he takes half**
+
+As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide straight ahead of him, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then.
+
+Between those blows he pushes whoever stands before him with his forearm. He walks at 2.8 metres a second and turns at 180 degrees a second, as slowly as the Brute.
 
 ### **The Shieldbearer**
 

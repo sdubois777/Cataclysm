@@ -10,7 +10,6 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
-#include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Tests/CataclysmSixCreaturesFixture.h"
@@ -24,31 +23,12 @@ namespace CataclysmUnburiedTest
 	using CataclysmVoidNexusTest::LostTo;
 	using CataclysmSixCreaturesTest::StandOne;
 	using CataclysmSixCreaturesTest::Takes;
+	using CataclysmSixCreaturesTest::WhatFloorsHold;
 
 	/** Whether the player's search finds it where it stands. */
 	bool IsFound(const FNexusFight& Fight, FUnburied* One)
 	{
 		return UCataclysmTargeting::FindEnemiesInSphere(Fight.Room.World, Fight.Player, One->GetActorLocation(), 100.0f).Contains(One);
-	}
-
-	/** What twenty floors of a Death dungeon hold. */
-	TMap<ECataclysmDungeonCreature, int32> WhatDeathFloorsHold()
-	{
-		FCataclysmFloorBrief Brief;
-		Brief.Cataclysm = ECataclysmType::Death;
-		TMap<ECataclysmDungeonCreature, int32> Held;
-		for (int32 Seed = 11; Seed < 31; ++Seed)
-		{
-			const FCataclysmFloorPlan Plan = CataclysmVoidNexusTest::NexusPlan(Seed, 2, ECataclysmFloorLayout::Halls);
-			if (Plan.IsBuilt())
-			{
-				for (const FCataclysmEnemyPlacement& Enemy : FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief).Enemies)
-				{
-					++Held.FindOrAdd(Enemy.Creature);
-				}
-			}
-		}
-		return Held;
 	}
 }
 
@@ -290,12 +270,12 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedSwitchTest, "Cataclysm.Unburied.NoneIs
 	using namespace CataclysmUnburiedTest;
 	using ECreature = ECataclysmDungeonCreature;
 	TestFalse(TEXT("**it waits for its body**"), FCataclysmFloorPopulator::bTheUnburiedIsPlaced);
-	const TMap<ECreature, int32> Now = WhatDeathFloorsHold();
+	const TMap<ECreature, int32> Now = WhatFloorsHold(ECataclysmType::Death);
 	TestFalse(TEXT("**no Unburied**"), Now.Contains(ECreature::Unburied));
 	TestTrue(TEXT("CONTROL: the floors hold Imps"), Now.Contains(ECreature::Imp));
 	{
 		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bTheUnburiedIsPlaced, true);
-		TMap<ECreature, int32> Held = WhatDeathFloorsHold();
+		TMap<ECreature, int32> Held = WhatFloorsHold(ECataclysmType::Death);
 		TestTrue(TEXT("**switched on they take the Imps' place**"), Held.Contains(ECreature::Unburied) && !Held.Contains(ECreature::Imp));
 		int32 Swarm = 0;
 		Held.RemoveAndCopyValue(ECreature::Unburied, Swarm);

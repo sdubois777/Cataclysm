@@ -643,7 +643,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # SequenceLength on 2026-12-10, so each plays at its authored speed inside the interval.
             attack_interval=1.4,
             # 4.6, THE FASTEST CLASS'S OWN SPEED (judgement): a melee creature slower than every class could be walked
-            # away from and never fought, which `test_only_four_melee_enemies_cannot_catch_the_player` refuses for any
+            # away from and never fought, which `test_only_five_melee_enemies_cannot_catch_the_player` refuses for any
             # enemy without an answer of its own. A slow line that holds its ground belongs to the formation slice,
             # where a squad moves together; until then it walks as fast as the fastest player.
             move_speed=4.6,
@@ -711,7 +711,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # authored speed.
             attack_interval=1.6,
             # 4.6, THE FASTEST CLASS'S OWN SPEED, AND NOT THE PLAN'S 3.5, for the Shieldbearer's reason above:
-            # `test_only_four_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
+            # `test_only_five_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
             # Its sword throw and the appearance at the sword close ground as well; a leader that moves at its
             # squad's pace belongs to the formation slice.
             move_speed=4.6,
@@ -790,6 +790,16 @@ ARCHETYPES: dict[str, Archetype] = {
             health_share=0.35, damage_share=0.40, armor_share=0.0,
             attack_interval=1.1, move_speed=5.0, evasion=0.0,
             resistance=0.0, body_radius=0.30,
+        ),
+        # DEATH'S HEAVY FIGHTER. He takes half of every blow while his coffin is on his back, which no share here says. His turn is
+        # the Brute's, whose place he takes: the agreed page says only that he turns slowly.
+        Archetype(
+            name="Pallbearer",
+            cataclysm="Death",
+            role="Heavy fighter. Takes half damage while he carries his coffin, and all of it while it lies on the floor",
+            health_share=2.2, damage_share=1.7, armor_share=2.5,
+            attack_interval=1.8, move_speed=2.8, evasion=0.0,
+            resistance=15.0, body_radius=0.50, turn_rate_degrees=180.0,
         ),
     )
 }

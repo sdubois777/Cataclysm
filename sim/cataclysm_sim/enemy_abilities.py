@@ -1014,6 +1014,7 @@ ATTACK_REACH: dict[str, float] = {
     "Gorge": 1.3,
     "Splinterer": 14.0,
     "Unburied": 1.2,
+    "Pallbearer": 1.3,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -2205,6 +2206,28 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             slot="Basic",
             params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
             note="A quick swipe, once it is up. Not telegraphed.",
+        ),
+    ),
+    "Pallbearer": (
+        Ability(
+            name="Coffin Blow",
+            shape="Strike",
+            slot="Heavy",
+            # A lane 4 metres long, which a strike has no parameter for, and 1.4 metres wide.
+            params={"Radius": 0.7},
+            cooldown=6.0,
+            narrow_lane=True,
+            animation_seconds=1.2,
+            note="Brings the coffin down on a lane 4 metres long before him. It then lies on the floor for 2 seconds and he "
+                 "lifts it in 0.9; until it is on his back again he stands still and takes all of a blow instead of half.",
+        ),
+        Ability(
+            name="Fist",
+            shape="Strike",
+            slot="Basic",
+            params={"Radius": 1.3, "Angle": 90, "MaxTargets": 1},
+            unmarked_by_ruling=True,
+            note="A heavy push with the forearm. Not telegraphed.",
         ),
     ),
 }

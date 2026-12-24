@@ -1,0 +1,95 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmPallbearerCharacter.h"
+#include "Character/CataclysmVoidBodies.h"
+#include "Dungeon/CataclysmFloorPopulation.h"
+#include "Tests/CataclysmSixCreaturesFixture.h"
+
+/** Death's heavy fighter, in the Void Nexus's round room, 18 m to its wall. 2026-12-24. */
+namespace CataclysmPallbearerTest
+{
+	using FPallbearer = ACataclysmPallbearerCharacter;
+	using CataclysmVoidNexusTest::FNexusFight;
+	using CataclysmVoidNexusTest::LostTo;
+	using CataclysmSixCreaturesTest::StandOne;
+	using CataclysmSixCreaturesTest::Takes;
+	using CataclysmSixCreaturesTest::WhatFloorsHold;
+}
+
+#define CATACLYSM_PALLBEARER_TEST(TestClass, TestName) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, \
+		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
+	bool TestClass::RunTest(const FString& Parameters)
+
+CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerCoffinTest, "Cataclysm.Pallbearer.WhileHeCarriesTheCoffinHeTakesHalfAndWhileItLiesAllOfABlow")
+{
+	using namespace CataclysmPallbearerTest;
+	FNexusFight Fight(*this);
+	FPallbearer* One = StandOne<FPallbearer>(*this, Fight, 0.0, 0.0, /*bWithItsBrain=*/false);
+	if (!One)
+	{
+		return false;
+	}
+	Fight.PutThePlayer(0.0, 350.0);
+	TestTrue(TEXT("set-up: he carries it"), One->CarriesHisCoffin());
+	const float Carrying = Takes(Fight, One);
+	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
+	TestEqual(TEXT("**its lane is marked, though it is under two metres wide**"), One->OwnMarkers.Num(), 1);
+	TestTrue(TEXT("4 m long"), FMath::IsNearlyEqual(FVector::Dist2D(One->LaneFrom, One->LaneTo), 400.0, 1.0));
+	Fight.Pass(One, 1.0f);
+	TestTrue(TEXT("**in the warning he still takes half**"), FMath::IsNearlyEqual(Takes(Fight, One), Carrying, Carrying * 0.01f));
+
+	const float Lost = LostTo(Fight, [&] { One->UseEnemyAbility(FPallbearer::CoffinAbility, Fight.Player, One->LaneTo); });
+	TestTrue(TEXT("**who stands in the lane is struck**"), Lost > 1.0f);
+	TestEqual(TEXT("once"), One->LastBlowCaught, 1);
+	TestEqual(TEXT("the lane is gone"), One->OwnMarkers.Num(), 0);
+	TestTrue(TEXT("**while it lies he begins nothing else**"), One->IsChannellingItsOwnAttack());
+	const float Lying = Takes(Fight, One);
+	TestTrue(FString::Printf(TEXT("**and takes twice what he took: %.1f against %.1f**"), Lying, Carrying),
+			 FMath::IsNearlyEqual(Lying / Carrying, 2.0f, 0.02f));
+	Fight.Pass(One, 2.7f);
+	TestTrue(TEXT("**he takes all of it until he has lifted it**"), FMath::IsNearlyEqual(Takes(Fight, One), Lying, Lying * 0.01f));
+	Fight.Pass(One, 0.3f);
+	TestTrue(TEXT("**2.9 seconds after its blow it is on his back again**"), One->CarriesHisCoffin());
+	TestTrue(TEXT("and he takes half"), FMath::IsNearlyEqual(Takes(Fight, One), Carrying, Carrying * 0.01f));
+
+	// ONE WHO STEPS OUT OF IT: 0.7 m to the edge, the body's own half metre, and a step more.
+	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
+	Fight.PutThePlayer(45.0, 250.0);
+	TestEqual(TEXT("**who has left the lane is not struck**"),
+			  LostTo(Fight, [&] { One->UseEnemyAbility(FPallbearer::CoffinAbility, Fight.Player, One->LaneTo); }), 0.0f);
+	TestEqual(TEXT("CONTROL: the coffin did fall"), One->LastBlowCaught, 0);
+	return true;
+}
+
+CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerSwitchTest, "Cataclysm.Pallbearer.NoneIsOnAFloorWhileItsSwitchIsOff")
+{
+	using namespace CataclysmPallbearerTest;
+	using ECreature = ECataclysmDungeonCreature;
+	TestFalse(TEXT("**he waits for his body**"), FCataclysmFloorPopulator::bThePallbearerIsPlaced);
+	const TMap<ECreature, int32> Now = WhatFloorsHold(ECataclysmType::Death);
+	TestFalse(TEXT("**no Pallbearer**"), Now.Contains(ECreature::Pallbearer));
+	TestTrue(TEXT("CONTROL: the floors hold Brutes"), Now.Contains(ECreature::Brute));
+	{
+		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bThePallbearerIsPlaced, true);
+		TMap<ECreature, int32> Held = WhatFloorsHold(ECataclysmType::Death);
+		TestTrue(TEXT("**switched on they take the Brutes' place**"), Held.Contains(ECreature::Pallbearer) && !Held.Contains(ECreature::Brute));
+		int32 Many = 0;
+		Held.RemoveAndCopyValue(ECreature::Pallbearer, Many);
+		Held.Add(ECreature::Brute, Many);
+		TestTrue(TEXT("as many as there were, and nobody else's"), Held.OrderIndependentCompareEqual(Now));
+	}
+	TestTrue(TEXT("he has his class"),
+			 ACataclysmDungeonGameMode::ClassFor(ECreature::Pallbearer) == ACataclysmPallbearerCharacter::StaticClass());
+	TestNotNull(TEXT("and his blow a clip"), FCataclysmVoidBodies::Pallbearer().ClipOf(TEXT("Coffin Blow")));
+	return true;
+}
+
+#undef CATACLYSM_PALLBEARER_TEST
+
+#endif // WITH_AUTOMATION_TESTS
