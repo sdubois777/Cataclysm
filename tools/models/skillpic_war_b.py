@@ -11,7 +11,7 @@ import skillpic_scenes as s
 import skillpic_shapes as shapes
 from field import Ball, Cone, Field, Tube, _rotation, spline, tube_mesh
 from skillpic_demonic import drops, frame, kit, person
-from skillpic_demonic_b import blade, chain
+from skillpic_demonic_b import blade, chain, round_body
 from skillpic_shapes import Box, Drum
 from skillpic_void import body_points
 from skillpic_war import EDGE, streak
@@ -320,60 +320,50 @@ def proximity_mine():
 
 
 def entangle():
-    """A leather lash lies tight round hips and legs of an enemy, turn over turn; clods hang to it."""
-    f = Field((-34, -24, -52), (34, 26, 54), 0.8)
-    f.add(Ball((0, 2, 30), (25, 17, 19)), 0.2)
-    f.add(Cone((0, 2, 34), (0, 2, 62), 19, 24), 5)
-    for side in (-1, 1):
-        f.add(Cone((side * 11, 0, 24), (side * 8.5, -3, -14), 12.5, 9.5), 4)
-        f.add(Cone((side * 8.5, -3, -14), (side * 8, 4, -54), 9.0, 6.2), 3)
-    s.solid("legs", f, w.hide(1.6), (0.7, 6))
-    c, _ = kit.quads_of(f)
-    points = []
-    for a in np.linspace(0, 2 * np.pi * 7.3, 330):
-        z = 40 - 74 * a / (2 * np.pi * 7.3) + 2.6 * np.sin(a + 0.7)
-        near = c[np.abs(c[:, 2] - z) < 1.6]
-        way = np.array((np.cos(a), np.sin(a)))
-        points.append((*(way * (np.max((near[:, :2] - (0, 1)) @ way) + 1.4) + (0, 1)), z))
-    line, _ = w.put_lash(points, 2.5, 0.9, 700)
+    """An enemy whose hips and legs a leather lash holds together, turn over turn; clods hang to it, and it leads away, taut."""
+    turn = _rotation((0, 0, 16))
+    things = w.enemy("bound", turn, (0, 0, 0), 1.0, 1.6)
+    c = body_points(things)
+    rings = [round_body(c, z, lean, 1.8, 73)[:-1] for z, lean in ((66, 5), (57, -6), (48, 7), (39, -5), (30, 6), (21, -4))]
+    points = np.concatenate([(1 - q) * one + q * two for one, two in zip(rings, rings[1:] + rings[-1:], strict=True) for q in (np.linspace(0, 1, 72)[:, None],)])
+    line, _ = w.put_lash(points[::3], 2.7, 0.9, 900)
     start = line[0]
-    w.put_lash((start, start + (18, -16, 6), start + (44, -22, 12), start + (80, -26, 25)), 2.7, 1.0)
+    w.put_lash((start, start + (18, -14, 9), start + (44, -20, 20), start + (86, -24, 42)), 3.0, 1.0)
     rng = np.random.default_rng(3)
-    pick = rng.integers(20, 700, 95)
-    front = pick[line[pick, 1] < 6]
-    w.clods(rng, line[front] + rng.normal(0, 1.2, (len(front), 3)) - (0, 1.6, 1.5), rng.uniform(1.2, 4.0, len(front)), 1.9)
-    w.lights((0, 0, 0), 85, 1.35)
-    s.straight_view(108, (4, 0, 2))
+    pick = rng.integers(150, 900, 120)
+    front = pick[line[pick, 1] < line[:, 1].mean()]
+    w.clods(rng, line[front] + rng.normal(0, 1.2, (len(front), 3)) - (0, 1.8, 1.8), rng.uniform(1.4, 4.6, len(front)), 1.9)
+    w.ground((0, 0), (90, 60))
+    w.lights((0, 0, 55), 105, 1.45)
+    s.straight_view(140, (4, 0, 58), 7)
 
 
 def flaying_lash():
-    """The lash tears a strip of hide off a dark back and away through the air; the long cut is wet."""
-    f = Field((-50, -14, -50), (34, 34, 50), 0.8)
-    f.add(Ball((-20, 18, 0), (28, 24, 46)), 0.2)
-    f.add(Ball((-8, 12, 26), (22, 18, 20)), 8)
-    s.solid("back", f, w.hide(1.7), (0.9, 6))
+    """The lash has torn a strip off an enemy's back and pulls it away through the air; the long cut is dark and wet."""
+    c = body_points(w.enemy("stands", _rotation((0, 0, 160)), (-6, 0, -92), 1.18, 1.7))
     t = np.linspace(0, 1, 60)
-    c, _ = kit.quads_of(f)
-    cut = []
-    for x, z in zip(-34 + 38 * t, -24 + 52 * t, strict=True):
-        near = c[(np.abs(c[:, 0] - x) < 2) & (np.abs(c[:, 2] - z) < 2)]
-        cut.append((x, near[:, 1].min() + 0.6 if len(near) else 5, z))
+    cut, last = [], c[:, 1].min()
+    for x, z in zip(-24 + 38 * t, -26 + 46 * t, strict=True):
+        near = c[(np.abs(c[:, 0] - x) < 3) & (np.abs(c[:, 2] - z) < 3)]
+        last = near[:, 1].min() if len(near) else last
+        cut.append((x, last, z))
     cut = np.array(cut)
-    cc, ff, _ = tube_mesh(cut, 3.4 * np.sin(np.pi * np.clip(t, 0.03, 0.97)) ** 0.7, 14)
+    cut[:, 1] = np.convolve(np.pad(cut[:, 1], 5, mode="edge"), np.ones(11) / 11, "valid") - 0.4
+    cc, ff, _ = tube_mesh(cut, 2.7 * np.sin(np.pi * np.clip(t, 0.03, 0.97)) ** 0.7, 14)
     kit.new_mesh("cut", cc, ff).data.materials.append(w.blood())
     rng = np.random.default_rng(3)
-    for k in (12, 22, 33, 44):
+    for k in (12, 24, 41):
         q = np.linspace(0, 1, 12)
-        cc, ff, _ = tube_mesh(cut[k] - (0, 1.6, 0) - np.outer(q, (0, 0.4, rng.uniform(9, 22))), np.interp(q, (0, 0.7, 0.92, 1), (1.3, 0.6, 1.2, 0.1)), 9)
+        cc, ff, _ = tube_mesh(cut[k] - (0, 1.4, 0) - np.outer(q, (0, 0.4, rng.uniform(7, 16))), np.interp(q, (0, 0.7, 0.92, 1), (0.9, 0.45, 0.9, 0.1)), 9)
         kit.new_mesh("run", cc, ff).data.materials.append(w.blood())
     top = cut[-1]
     # THE STRIP hangs on the lash's end and flies off to the right.
-    w.streamer((top + (0, -2, 0), top + (13, -12, 9), top + (24, -16, 2), top + (38, -18, 9)), (7, 9, 5), 2, 0.4, s.leather((0.075, 0.022, 0.020), (0.24, 0.10, 0.085)), up=(-0.2, 0.3, 1))
-    end = top + (30, -18, 5)
-    w.put_lash((end, end + (6, -4, -8), end + (2, -6, -26), end + (14, -8, -48), end + (40, -10, -66)), 1.9, 0.6)
-    drops(rng, top + (8, -8, 4), w.fan(rng, 16, 10, 100), rng.uniform(0.6, 1.7, 16), rng.uniform(5, 26, 16), w.blood())
-    w.lights((0, 0, 0), 80, 1.35)
-    s.straight_view(102, (4, 0, 2))
+    w.streamer((top + (-2, 0, -2), top + (11, -10, 8), top + (22, -14, 2), top + (36, -16, 9)), (6, 8, 4), 2, 0.4, s.leather((0.028, 0.012, 0.011), (0.115, 0.060, 0.050)), up=(-0.2, 0.3, 1))
+    end = top + (32, -16, 7)
+    w.put_lash((end, end + (7, -4, -9), end + (3, -6, -27), end + (12, -8, -48), end + (34, -10, -64)), 2.1, 0.6)
+    drops(rng, top + (8, -8, 4), w.fan(rng, 9, 10, 100), rng.uniform(0.5, 1.2, 9), rng.uniform(5, 22, 9), w.blood())
+    w.lights((0, 0, 0), 85, 1.5)
+    s.straight_view(116, (6, 0, 0))
 
 
 def whirlwind_of_steel():
@@ -402,8 +392,8 @@ def whirlwind_of_steel():
         return sum(-6 * np.exp(-(((q - m - 6 * np.sin(b + k)) / 2.6) ** 2)) + 2.6 * np.exp(-(((q - m - 5.5 - 6 * np.sin(b + k)) / 2.4) ** 2)) for k, m in enumerate((56, 76, 94)))
     w.floor((0, 0), (150, 130), extra=ruts, step=0.7)
     foot = np.array((60.0, -76, 6))
-    w.spark_fan(rng, foot, w.fan(rng, 20, 10, 80), rng.uniform(12, 34, 20), 0.6)
-    w.spark_fan(rng, foot * (-1, 1, 1), w.fan(rng, 12, 10, 90), rng.uniform(8, 22, 12), 0.5)
+    w.spark_fan(rng, foot, w.fan(rng, 20, 10, 80), rng.uniform(7, 18, 20), 0.5)
+    w.spark_fan(rng, foot * (-1, 1, 1), w.fan(rng, 12, 10, 90), rng.uniform(6, 13, 12), 0.45)
     w.lights((0, 0, 70), 140, 1.4)
     s.straight_view(212, (0, 0, 70), 22)
 
@@ -764,45 +754,31 @@ def bolt_trap():
 
 
 def iron_skin():
-    """Riveted iron bands lie tight round a chest over blue-grey cloth; a blow only strikes sparks from them."""
-    f = Field((-44, -28, -46), (44, 28, 50), 0.8)
-    f.add(Ball((0, 0, 12), (28, 16, 24)), 0.2)
-    f.add(Cone((0, 1, 6), (0, 1, -42), 23, 19), 6)
-    for side in (-1, 1):
-        f.add(Ball((side * 12, -8, 17), (14, 10, 11)), 5)
-        f.add(Ball((side * 31, 1, 26), (12, 11.5, 12)), 5)
-        f.add(Cone((side * 34, 1, 22), (side * 39, 1, -14), 9.4, 7.8), 3)
-    f.add(Cone((0, 1, 30), (0, -1, 50), 9.5, 8.6), 5)
-    turn = _rotation((0, 0, 16))
-    s.solid("chest", f, w.banner(1.15), (0.6, 5), turn)
-    c, _ = kit.quads_of(f)
-    core = c[np.abs(c[:, 0]) < 29.5]
-    for z, tall, lean in ((25, 4.6, 5), (12.5, 4.8, -3), (0, 4.8, 4), (-12.5, 4.8, -4), (-25, 4.8, 3)):
-        a = np.linspace(0, 2 * np.pi, 91)
-        ring = []
-        for b in a:
-            way = np.array((np.cos(b), np.sin(b)))
-            near = core[np.abs(core[:, 2] - z) < 2.5][:, :2]
-            far = min(np.max(near @ way), 29.5)
-            ring.append((*(way * (far + 0.9)), z + np.tan(np.radians(lean)) * way[0] * far))
-        ring = np.array(ring)
-        ring[:, :2] = np.array([(ring[(k - 3) % 90, :2] + ring[(k - 1) % 90, :2] + ring[k % 90, :2] + ring[(k + 1) % 90, :2] + ring[(k + 3) % 90, :2]) / 5 for k in range(91)]) * 1.02
-        net = np.stack([ring + (0, 0, q * tall) for q in np.linspace(-1, 1, 5)], 1)
-        thing = g.sheet(net, w.steel(1.55, 0.7), 1.1, 0, 1)
-        thing.matrix_world = kit.Matrix([[*turn[k], 0] for k in range(3)] + [[0, 0, 0, 1]])
-        for k in range(48, 90, 5):
-            for q in (-0.55, 0.55):
-                at = ring[k] + (0, 0, q * tall)
-                cc, ff = s.rock(np.random.default_rng(k), 1.15, (1, 1, 1), 1)
-                kit.new_mesh("rivet", (cc * 0.9 + at * (1.025, 1.045, 1)) @ turn.T, ff).data.materials.append(w.steel(1.9))
+    """Riveted iron bands lie tight round the player's chest over blue-grey cloth; a blow only strikes sparks from them."""
+    things, _ = person("wide", _rotation((0, 0, 16)))
+    c = np.concatenate([k for k in map(s.as_it_is, things)])
+    c = c[(np.abs(c[:, 0]) < 21) & (c[:, 2] > 84) & (c[:, 2] < 150)]
+    for k, (z, lean) in enumerate(((137, 4), (126, -3), (115, 4), (104, -4), (93, 3))):
+        ring = round_body(c, z, lean, 1.2, 91)
+        for off, stuff, tall in ((-0.7, w.banner(1.35), 6.3), (0.5, w.steel(1.5, 0.7), 4.3)):
+            # CLOTH under the iron, and a little broader, so that its edge shows.
+            middle = ring.mean(0)
+            wider = ring + (ring - middle) * (1, 1, 0) / np.linalg.norm((ring - middle)[:, :2], axis=1)[:, None] * off
+            g.sheet(np.stack([wider + (0, 0, q * tall) for q in np.linspace(-1, 1, 5)], 1), stuff, 1.0, 0, k + 1)
+        for j in range(47, 90, 5):
+            for q in (-0.6, 0.6):
+                cc, ff = s.rock(np.random.default_rng(j), 1.0, (1, 1, 1), 1)
+                out = (ring[j] - ring.mean(0)) * (1, 1, 0)
+                kit.new_mesh("rivet", cc + ring[j] + out / np.linalg.norm(out) * 1.2 + (0, 0, q * 4.3), ff).data.materials.append(w.steel(1.9))
     rng = np.random.default_rng(3)
-    hit = np.array((13.0, -23, 9))
-    w.spark_fan(rng, hit, w.fan(rng, 28, -60, 160), rng.uniform(6, 20, 28), 0.34)
-    w.flash(hit + (2, -9, 2), 2.8e3, 3)
-    for side, z in ((-1, -34), (1, -34)):
-        w.streamer(((side * 16, -15, z), (side * 20, -18, z - 8), (side * 26, -16, z - 12), (side * 40, -14, z - 9)), (7, 8, 7), side + 3, 0.5)
-    w.lights((0, 0, 0), 80, 1.35)
-    s.straight_view(98, (0, 0, 1))
+    front = c[np.abs(c[:, 2] - 120) < 4]
+    hit = np.array((11.0, front[:, 1].min() - 3, 120))
+    w.spark_fan(rng, hit, w.fan(rng, 22, -50, 150), rng.uniform(5, 14, 22), 0.32)
+    w.flash(hit + (2, -9, 2), 2.4e3, 3)
+    for side in (-1, 1):
+        w.streamer(((side * 17, hit[1] + 6, 92), (side * 21, hit[1] + 2, 84), (side * 28, hit[1] + 4, 80), (side * 44, hit[1] + 6, 84)), (7, 8, 7), side + 3, 0.5)
+    w.lights((0, 0, 116), 90, 1.4)
+    s.straight_view(108, (0, 0, 117))
 
 
 def haymaker():
@@ -914,54 +890,41 @@ def bolas():
 
 
 def blood_and_iron():
-    """An iron-shod boot stamps, blue-grey cloth tied round the shin; gravel hops off the ground in a wide ring."""
-    f = Field((-16, -34, -2), (16, 20, 84), 0.55)
-    f.add(Cone((0, 3, 84), (0, 2, 40), 13, 11), 0.2)
-    f.add(Cone((0, 2, 40), (0, 4, 12), 11, 7.8), 2)
-    f.add(Ball((0, 8, 36), (9.6, 8, 14)), 4)
-    f.add(Cone((0, 4, 8), (0, -20, 6), 8.4, 7.0), 3)
-    f.add(Ball((0, -22, 6), (8.0, 8.6, 6.4)), 3)
-    f.cut(Box((0, 0, -5), (30, 50, 5.2), 0.1), 0.3)
-    turn = _rotation((0, 0, 40))
-    place = np.array((0.0, 0, 3))
-    s.solid("boot", f, w.leather(), (0.4, 4), turn, place)
-    iron = Field((-17, -36, -3), (17, 20, 80), 0.5)
-    iron.add(Box((0, -8, 0.5), (8.8, 22, 1.9), 1.4), 0.3)
-    iron.add(Ball((0, -22.5, 6.2), (8.9, 9.4, 7.2)), 1.0)
-    iron.cut(Box((0, -8, 8), (30, 7.0, 12), 0.1), 0.2)
-    for z in (30, 74):
-        iron.add(w.Shell((16, 18, 20), lambda x, q, z=z: np.maximum(np.abs(x) - 9.2, np.abs(q - z) - (9.5 if z > 40 else 10)), lambda x, q: -np.sqrt(np.clip(170 - x**2, 30, None)) + 1.6 + 0.02 * (62 - q), 1.4), 0.2)
-    s.solid("iron", iron, w.steel(1.45, 0.9), (0.12, 3), turn, place)
-    c, _ = kit.quads_of(f)
-    a = np.linspace(0, 2 * np.pi * 3.1, 190)
-    ring = []
-    for b in a:
-        z = 57 - 11 * b / a[-1] + 1.5 * np.sin(b)
-        near = c[np.abs(c[:, 2] - z) < 1.5][:, :2]
-        way = np.array((np.cos(b), np.sin(b)))
-        ring.append((*(way * (np.max(near @ way) + 2.4)), z))
-    ring = np.array(ring) @ turn.T + place
-    g.sheet(np.stack([ring + (0, 0, q) for q in np.linspace(-3, 3, 6)], 1), w.banner(1.45), 0.6, 0, 3)
-    for k, end in enumerate((ring[-1], ring[-6])):
-        w.streamer((end, end + (12, -6, -4), end + (24, -7, 3 - 6 * k), end + (39, -5, -7 - 6 * k)), (7, 9, 7), k + 5, 0.5)
+    """A war drum bound in iron, blue-grey cloth round it; at its beat gravel hops off the ground in a wide ring, and off its skin."""
+    staves, hoops = w.keg()
+    turn = _rotation((9, 5, 0)) @ np.diag((2.35, 2.35, 1.55))
+    place = np.array((0.0, 0, 30))
+    s.solid("staves", staves, w.oak(1.15), (0.3, 5), turn, place)
+    s.solid("hoops", hoops, w.steel(1.35), (0.10, 2), turn, place)
+    skin = Field((-14, -14, 13), (14, 14, 21), 0.3)
+    skin.add(Drum((0, 0, 15.6), (0, 0, 17.4), 10.6, 10.0), 0.6)
+    s.solid("skin", skin, s.leather((0.13, 0.105, 0.075), (0.42, 0.355, 0.265)), (0.12, 3), turn, place)
+    a = np.linspace(0, 2 * np.pi, 120)
+    ring = np.stack((13.0 * np.cos(a), 13.0 * np.sin(a), 0.5 * np.sin(3 * a) - 1), 1)
+    g.sheet(np.stack([(ring + (0, 0, q)) @ turn.T + place for q in np.linspace(-4, 4, 7)], 1), w.banner(1.45), 0.7, 0.1, 3)
+    end = np.array((26.0, -18, 29)) + (0, -2, 0)
+    for k in range(2):
+        w.streamer((end, end + (13, -6, -3), end + (26, -7, 4 - 7 * k), end + (44, -5, -7 - 7 * k)), (8, 10, 8), k + 5, 0.5)
     rng = np.random.default_rng(6)
-    many = 210
-    a, r = rng.uniform(0, 2 * np.pi, many), rng.uniform(26, 78, many)
-    loose_rocks(rng, np.stack((r * np.cos(a), 0.8 * r * np.sin(a), 3 + rng.uniform(0.3, 1, many) * 17 * np.exp(-(((r - 50) / 24) ** 2))), 1), rng.uniform(0.9, 3.6, many), w.stone(1.5))
-    w.ring_of_dust((0, 0, 3), 42, 5.5, 0.65, 0.35, 0.8)
-    w.ground((0, 0), (105, 85), extra=lambda x, y: -3 * np.exp(-((np.hypot(x, y) / 24) ** 4)))
-    w.lights((0, 0, 32), 95, 1.4)
-    s.straight_view(122, (0, 0, 33), 12)
+    many = 260
+    b, r = rng.uniform(0, 2 * np.pi, many), rng.uniform(34, 84, many)
+    loose_rocks(rng, np.stack((r * np.cos(b), 0.85 * r * np.sin(b), 2 + rng.uniform(0.2, 1, many) * 22 * np.exp(-(((r - 60) / 17) ** 2))), 1), rng.uniform(0.9, 3.8, many), w.stone(2.2))
+    b, r = rng.uniform(0, 2 * np.pi, 34), 20 * np.sqrt(rng.uniform(0, 1, 34))
+    loose_rocks(rng, np.stack((r * np.cos(b), r * np.sin(b), 60 + rng.uniform(0, 13, 34)), 1), rng.uniform(0.6, 1.8, 34), w.stone(2.2))
+    w.ring_of_dust((0, 0, 3), 56, 5.5, 0.65, 0.35, 0.85)
+    w.ground((0, 0), (110, 92))
+    w.lights((0, 0, 32), 100, 1.4)
+    s.straight_view(150, (4, 0, 31), 26)
 
 
 def basic_crossbow():
     """The crossbow has just loosed; a short steel bolt is on its way."""
-    way = unit((0.80, -0.56, 0.20))
+    way = unit((0.88, -0.42, 0.24))
     w.put_crossbow(aimed(way), (-24, 6, -13), 1.0, bolt=False, loosed=True, bright=1.6)
-    w.put_bolt(np.array((-24, 6, -9)) + way * 76, way, 26, 0.95, 1.0, 1.8)
+    w.put_bolt(np.array((-24, 6, -9)) + way * 72, way, 25, 1.25, 1.0, 1.8)
     streak(np.linspace(np.array((-24, 6, -9)) + way * 38, np.array((-24, 6, -9)) + way * 50, 12), 0.6, 0.5, 0.2)
     w.lights((0, 0, 0), 70, 1.4)
-    s.straight_view(92, (0, 0, -1), 12)
+    s.straight_view(80, (3, 0, 0), 12)
 
 
 def basic_2h_crossbow():
@@ -969,7 +932,7 @@ def basic_2h_crossbow():
     way = unit((0.40, -0.90, 0.06))
     w.put_crossbow(aimed(way), (-10, 20, -8), 0.86, heavy=True, bright=1.6)
     w.lights((0, 0, 0), 85, 1.45)
-    s.straight_view(104, (2, 0, -3), 20)
+    s.straight_view(78, (2, 0, -5), 20)
 
 
 PICTURES = {k.__name__: k for k in (phalanx_stance, impaler, iron_fortress, cavalry_charge, ballista, smoke_bomb, gut_wire, death_by_a_thousand_cuts, vanishing_trap, proximity_mine, entangle, flaying_lash, whirlwind_of_steel, whip_swing, snare_line,
