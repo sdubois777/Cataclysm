@@ -9799,6 +9799,24 @@ bool FCataclysmSkillStatedImmunityTest::RunTest(const FString&)
 										  /*DamageDealt=*/0.0f,
 										  /*bStunIsDesigned=*/true));
 
+	// "WHILE YOU STAND STILL": THE SAME HOLDER WALKING IS SHOVED, AND STANDING AGAIN IS NOT. 2026-12-23.
+	UPrimitiveComponent* Root = Cast<UPrimitiveComponent>(Immune.Actor->GetRootComponent());
+	if (!TestNotNull(TEXT("set-up: a root to move"), Root))
+	{
+		return false;
+	}
+	Root->ComponentVelocity = FVector(200.0f, 0.0f, 0.0f);
+	TestTrue(TEXT("**walking, the holder is shoved**"),
+		UCataclysmSkillEffects::ApplyKnockback(Attacker.Actor, Immune.Actor, /*DistanceCm=*/4 * M));
+	const float Shoved = static_cast<float>(Immune.Actor->GetActorLocation().X);
+	TestTrue(TEXT("**and has moved**"), Shoved > ImmuneWas + 1.0f);
+	TestTrue(TEXT("while the skill still runs"), Unbroken->IsActive());
+
+	Root->ComponentVelocity = FVector::ZeroVector;
+	TestFalse(TEXT("**standing again, the holder is not**"),
+		UCataclysmSkillEffects::ApplyKnockback(Attacker.Actor, Immune.Actor, /*DistanceCm=*/4 * M));
+	TestEqual(TEXT("and stays there"), static_cast<float>(Immune.Actor->GetActorLocation().X), Shoved, 1.0f);
+
 	return true;
 }
 

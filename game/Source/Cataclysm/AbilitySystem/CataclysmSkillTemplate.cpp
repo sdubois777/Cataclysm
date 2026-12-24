@@ -2722,6 +2722,14 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 			continue;
 		}
 
+		// "WHILE YOU STAND STILL YOU ... CANNOT BE STAGGERED": Unbroken's immunity rests while its holder walks, as its bonus
+		// falls, and is back when they stand. 2026-12-23.
+		const UCataclysmSelfBuffSkill* RunningBuff = Cast<UCataclysmSelfBuffSkill>(Running);
+		if (RunningBuff && RunningBuff->GrowsWhileStanding() && RunningBuff->HolderMoves())
+		{
+			continue;
+		}
+
 		// COMMA SEPARATED, LIKE `ForcedMovement` IS. A row writes
 		// `Immune=Stun, Knockdown` when it means two and `Immune=CrowdControl`
 		// when it means all of them.

@@ -3191,7 +3191,7 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 
   
 
-**Outright immunity to displacement still exists, as a skill effect rather than as a rule.** Living Pyre, Unstoppable Force and Forge Stance each state that their user cannot be knocked back, and Bull Rush and Cinder Rush grant immunity to all crowd control while charging. Those are unchanged.
+**Outright immunity to displacement still exists, as a skill effect rather than as a rule.** Living Pyre, Unstoppable Force and Forge Stance each state that their user cannot be knocked back, and Bull Rush and Cinder Rush grant immunity to all crowd control while charging. Those are unchanged. **Unbroken's holds only while its holder stands** (2026-12-23): walking, they can be staggered and knocked back, and standing again they cannot.
 
   
 

@@ -656,6 +656,42 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLostTest,
 	return true;
 }
 
+/**
+ * A LOAD AFTER THE WAGON'S END FINDS THE DUNGEON AS LOST AS IT WAS: no wagon is placed, the last floor's stairs, which would
+ * clear the dungeon, stay shut, and four seconds later it is over.
+ */
+CATACLYSM_WAGON_TEST(FCataclysmWagonLostAfterALoadTest,
+	"Cataclysm.SupplyWagon.AfterALoadADungeonThatLostItsWagonCannotBeCleared")
+{
+	using namespace CataclysmSupplyWagonTest;
+	FWagonScene Scene;
+	if (!EnterWagonDungeon(*this, Scene, /*Floors=*/2)
+		|| !TestTrue(TEXT("set-up: the last floor was reached"), Scene.Mode->GoToFloor(2))
+		|| !TestNotNull(TEXT("with the wagon"), Scene.Now()))
+	{
+		return false;
+	}
+	Scene.Mode->ClearFloorEnemies();
+	const int32 DungeonId = Scene.Mode->EmpireDungeonId;
+	if (!DestroyTheWagon(*this, Scene))
+	{
+		return false;
+	}
+	Scene.Mode->RestoreWalkState(Scene.Mode->WalkStateNow());
+	Scene.Mode->ClearFloorEnemies();
+	TestNull(TEXT("a load places no wagon"), Scene.Now());
+	TestEqual(TEXT("set-up: it had no health left"), Scene.Mode->SupplyWagonHealthNow(), 0.0f);
+	TestTrue(TEXT("**the stairs are shut**"), WagonHoldsTheStairs(Scene));
+
+	Scene.Beat();
+	TestTrue(TEXT("**and stay shut until the end**"), WagonHoldsTheStairs(Scene));
+	TestEqual(TEXT("CONTROL: the walk stands for a moment"), Scene.Mode->EmpireDungeonId, DungeonId);
+	CataclysmTestWorld::RunClock(Scene.World, ACataclysmDungeonGameMode::SupplyWagonLossSeconds + 0.5f);
+	TestEqual(TEXT("**then it is over**"), Scene.Mode->EmpireDungeonId, static_cast<int32>(INDEX_NONE));
+	TestNull(TEXT("**and the dungeon has resolved**"), Scene.Run->FindDungeon(DungeonId));
+	return true;
+}
+
 /** WITH NO DUNGEON OF THE EMPIRE BOUND NOTHING ENDS: the stairs open, and the next floor has no wagon. */
 CATACLYSM_WAGON_TEST(FCataclysmWagonLostNowhereTest,
 	"Cataclysm.SupplyWagon.WhereNoWalkCanEndADestroyedWagonHoldsNoStairs")

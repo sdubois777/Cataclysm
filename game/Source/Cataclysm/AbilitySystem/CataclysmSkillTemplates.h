@@ -3740,6 +3740,13 @@ public:
 	bool GrowsWhileStanding() const { return Params.MovingLosesMoreDamage > 0.0f; }
 
 	/**
+	 * Whether such a buff's holder moves, as far as its row minds: never without `Requires=Stationary`. ONE QUESTION FOR THE
+	 * BONUS AND FOR THE ROW'S IMMUNITY (`IsImmuneTo`), so that both begin and end together: "While you stand still you gain
+	 * ... and cannot be staggered". 2026-12-23.
+	 */
+	bool HolderMoves() const;
+
+	/**
 	 * A tenth of a second of such a buff (`StandingBeatSeconds`): the bonus rises by a tenth of `MoreDamagePer` while the
 	 * holder stands still, to `MostMoreDamage` and no further, and falls by a tenth of `MovingLosesMoreDamage` while they
 	 * move, to nought. A step no longer takes the whole bonus: the owner agreed to it on 2026-12-23 (issue #1171). A TENTH

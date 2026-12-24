@@ -8633,16 +8633,20 @@ void UCataclysmSelfBuffSkill::SecondPassed()
 	GrantIncrease();
 }
 
+bool UCataclysmSelfBuffSkill::HolderMoves() const
+{
+	// `Requires=Stationary` SAYS WHO LOSES BY MOVING, the same key that is judged once before the cast (`RequirementsAreMet`).
+	const AActor* Self = Avatar();
+	return Self && RequiresCondition(TEXT("Stationary")) && !Self->GetVelocity().IsNearlyZero();
+}
+
 void UCataclysmSelfBuffSkill::StandingBeat()
 {
-	const AActor* Self = Avatar();
-	if (!Self)
+	if (!Avatar())
 	{
 		return;
 	}
-	// `Requires=Stationary` SAYS WHO LOSES BY MOVING, the same key that is judged once before the cast (`RequirementsAreMet`).
-	const bool bMoves = RequiresCondition(TEXT("Stationary")) && !Self->GetVelocity().IsNearlyZero();
-	const float ASecond = bMoves ? -Params.MovingLosesMoreDamage : Params.MoreDamagePer;
+	const float ASecond = HolderMoves() ? -Params.MovingLosesMoreDamage : Params.MoreDamagePer;
 	const float Now = FMath::Clamp(GrownWhileStanding + ASecond * StandingBeatSeconds, 0.0f, Params.MostMoreDamage);
 	if (Now == GrownWhileStanding)
 	{

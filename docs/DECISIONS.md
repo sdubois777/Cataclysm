@@ -77,6 +77,9 @@ bonus falls by 10% every second."
 - **50% after four seconds of standing, held to the end of the ten.** It was 5% a second, so the whole 50% stood only at the tenth second, when the
   skill ended.
 - **Counted in tenths of a second**, up and down, so a short dodge costs what it lasted: half a second costs 5%.
+- **"Cannot be staggered" holds only while you stand**, as the sentence says. It held for the whole ten seconds, walking or not. Bonus and immunity now ask
+  the same question, so walking a step ends the immunity and standing again brings it back at once. A gadget's aura keeps it inside its circle; a trap's copy
+  loses it while the player walks. The coordinating session, 2026-12-23.
 - **The bonus is seen.** Every running skill of the player that gives more damage now shows its present size beside its seconds in the row of effects,
   not Unbroken alone: Burning Wrath's and Blood Hunger's sizes change while they last too.
 - **A gadget's aura** still loses nothing to a step inside its circle and all of it outside, and stops at the same 50%, now by the row's own figure. **A trap's

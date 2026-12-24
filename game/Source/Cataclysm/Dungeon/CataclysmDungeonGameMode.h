@@ -4442,7 +4442,7 @@ public:
 	/** Supply Lines, for the save and tests: what the wagon has left, 0 to 1. Nought once it is destroyed. */
 	float SupplyWagonHealthNow() const;
 
-	/** Supply Lines: whether the wagon is not yet where the stairs open. Asked by `StairsSealedBy`. */
+	/** Supply Lines: whether the wagon is not yet where the stairs open, or is destroyed and the dungeon lost. Asked by `StairsSealedBy`. */
 	bool SupplyWagonSealsTheStairs() const;
 
 	/**

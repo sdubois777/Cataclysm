@@ -13951,8 +13951,18 @@ void ACataclysmDungeonGameMode::PlaceTheWagon(const FCataclysmSavedWalk* Saved)
 
 bool ACataclysmDungeonGameMode::SupplyWagonSealsTheStairs() const
 {
+	if (!FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SupplyLinesKey)))
+	{
+		return false;
+	}
+	// ITS HEALTH BEFORE THE WAGON ITSELF, because a load places none that was destroyed. The dungeon is lost in a moment, and
+	// on the last floor its stairs would clear it until then. Where nothing ends, the stairs open.
+	if (SupplyWagonHealthNow() <= 0.0f)
+	{
+		return AWalkOfTheEmpireCanEndHere();
+	}
 	const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get();
-	if (!Wagon || !FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SupplyLinesKey)))
+	if (!Wagon)
 	{
 		return false;
 	}
@@ -13961,8 +13971,6 @@ bool ACataclysmDungeonGameMode::SupplyWagonSealsTheStairs() const
 	case ECataclysmWagonState::Delivered:
 	case ECataclysmWagonState::StandsAside:
 		return false;
-	case ECataclysmWagonState::Destroyed:
-		return AWalkOfTheEmpireCanEndHere(); // The dungeon is lost in a moment. Where nothing ends, the stairs open.
 	default:
 		// ON THE LAST FLOOR THEY OPEN WHEN IT IS DELIVERED, so nobody leaves its reward behind.
 		return IsOnTheLastFloor() || !Wagon->IsAtTheWayOut();
