@@ -18,6 +18,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Blueprint/UserWidget.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -69,7 +71,7 @@
  *
  * THE SCENES `servants` AND `servants_5m` ARE A REAL FIGHT, filmed: the player raises the four with the skills that raise them, by the keys
  * that cast them, so that nothing here can differ from the game; they run to an enemy, strike it by their own brains and fall apart. `mage` is
- * the same with one Skeletal Mage and nobody else. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
+ * the same with one Skeletal Mage and nobody else, `mage_3m` his throw from nearer than the game's camera comes, `three` the fight of the other three. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
  * (made for the run by generate_film_stone.py and not kept), the servants on that stone almost black. `-CataclysmBodyShotsFloor=` and
  * `-CataclysmBodyShotsWalls=` name its materials, as the films' own options do: no packaged game holds them.
  */
@@ -153,6 +155,11 @@ namespace CataclysmBodyShots
 		FVector2D EnemyAt = FVector2D(0, 300);
 		/** Of what has been raised only the first stays, so that it is seen alone. */
 		bool bOneAlone = false;
+		/** How long a fight is filmed, and when those in it end. */
+		float Seconds = FightSeconds;
+		float EndsAt = FightEndsAtSeconds;
+		/** Above nought: seen from so near, at the game's angle, with the first of the raised in the middle. The game's own camera stops at 5 m. */
+		float NearCm = 0.0f;
 	};
 
 	const TCHAR* const War = TEXT("War");
@@ -216,6 +223,13 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("mage"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(130, -500)}}, .bFilm = true, .bFight = true,
 				 .Stone = EStone::DarkStone, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, -500)}},
 				 .EnemyAt = FVector2D(130, 780), .bOneAlone = true},
+				// AND WITHIN HIS REACH, so that he throws as soon as he has risen.
+				{.Name = TEXT("mage_3m"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(130, -430)}}, .bFilm = true, .bFight = true,
+				 .Stone = EStone::DarkStone, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, -430)}},
+				 .EnemyAt = FVector2D(130, 380), .bOneAlone = true, .Seconds = 6.0f, .EndsAt = 5.0f, .NearCm = 300.0f},
+				// THE OTHER THREE: each strikes at least once and takes a few steps.
+				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone,
+				 .Casts = {Raises[0], Raises[1], Raises[2]}, .Seconds = 10.0f, .EndsAt = 9.0f},
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
 				{TEXT("worn_and_echo"),
 				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
@@ -229,6 +243,9 @@ namespace CataclysmBodyShots
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<AActor>> Staged;
 		TWeakObjectPtr<ACataclysmEnemyCharacter> Enemy;
+		/** The eye of a scene seen from nearer than the game's camera comes, and whether it has found the one it looks at. */
+		TWeakObjectPtr<ACameraActor> NearEye;
+		bool bNearEyeHasFound = false;
 		TWeakObjectPtr<ACataclysmDungeonFloor> Floor;
 		/** What the floor's parts wear in the game: the ground's and the walls'. */
 		TWeakObjectPtr<UMaterialInterface> OwnLooks[2];
@@ -658,6 +675,32 @@ namespace CataclysmBodyShots
 		System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(One.Slot), &Point);
 	}
 
+	/** Looks from near, the way the game's camera looks, at the first of the raised as soon as it is there, and at its place before that. */
+	void LookFromNear(FRun& Run, const FScene& Scene)
+	{
+		APlayerController* const Controller = Run.World->GetFirstPlayerController();
+		if (!Controller || Run.bNearEyeHasFound)
+		{
+			return;
+		}
+		if (!Run.NearEye.IsValid())
+		{
+			Run.NearEye = Run.World->SpawnActor<ACameraActor>();
+			if (!Run.NearEye.IsValid())
+			{
+				return;
+			}
+			Run.NearEye->GetCameraComponent()->SetConstraintAspectRatio(false);
+			Controller->SetViewTarget(Run.NearEye.Get());
+		}
+		const AActor* const Seen = Run.Staged.IsEmpty() ? nullptr : Run.Staged[0].Get();
+		Run.bNearEyeHasFound = Seen != nullptr;
+		const FVector At = (Seen ? FVector(Seen->GetActorLocation().X, Seen->GetActorLocation().Y, Run.Middle.Z)
+								 : Run.Middle + FVector(Scene.Stands[0].At, 0.0)) + FVector(0.0, 0.0, 100.0);
+		const FRotator Looks(-60.0, 0.0, 0.0);
+		Run.NearEye->SetActorLocationAndRotation(At - Looks.Vector() * Scene.NearCm, Looks);
+	}
+
 	/** One frame of the film. Answers false when it is over. */
 	bool FilmOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
@@ -698,6 +741,10 @@ namespace CataclysmBodyShots
 				}
 			}
 		}
+		if (Scene.NearCm > 0.0f)
+		{
+			LookFromNear(Run, Scene);
+		}
 		if (Scene.bFight && Since % FMath::RoundToInt(0.2f * FramesPerSecond) == 0)
 		{
 			SayWhatTheyDo(Run);
@@ -712,7 +759,7 @@ namespace CataclysmBodyShots
 			if (Scene.bFight)
 			{
 				// THEIR OWN BRAINS DO THE REST.
-				if (IsNow(FightEndsAtSeconds))
+				if (IsNow(Scene.EndsAt))
 				{
 					Minion->HandleDeath();
 				}
@@ -741,7 +788,7 @@ namespace CataclysmBodyShots
 			FScreenshotRequest::RequestScreenshot(Run.Folder / Scene.Name / FString::Printf(TEXT("%04d.png"), Since / FramesPerFilmPicture),
 												  /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 		}
-		return Since < FMath::RoundToInt((Scene.bFight ? FightSeconds : FilmSeconds) * FramesPerSecond);
+		return Since < FMath::RoundToInt((Scene.bFight ? Scene.Seconds : FilmSeconds) * FramesPerSecond);
 	}
 
 	/** One frame of the cost. Answers false when it is over, and logs it then. */
@@ -861,6 +908,12 @@ namespace CataclysmBodyShots
 			// ONLY FOR THE SCENE IT WAS PUT THERE FOR.
 			Run.Enemy->Destroy();
 		}
+		if (Run.NearEye.IsValid())
+		{
+			World->GetFirstPlayerController()->SetViewTarget(Run.Player.Get());
+			Run.NearEye->Destroy();
+		}
+		Run.bNearEyeHasFound = false;
 		if (++Run.Scene < Run.Scenes.Num())
 		{
 			return true;

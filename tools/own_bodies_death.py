@@ -467,7 +467,7 @@ def of_a_fall(body: Body, pieces, second, falls_with, sinks_from, sinks_by, ends
 # ---------------------------------------------------------------------------
 
 #: How it stands: broad, the left side and the stone lid toward the enemy, the sword's point toward the floor.
-GUARD = {"pelvis": (0.0, -7.0, -21.0), "hips_lean": 8.0, "hips_turn": -14.0, "hips_side": 0.0, "chest_turn": -24.0, "lean": 25.0, "chest_side": 0.0, "head_turn": 0.0, "nod": 12.0,
+GUARD = {"pelvis": (0.0, -7.0, -21.0), "hips_lean": 8.0, "hips_turn": -14.0, "hips_side": 0.0, "chest_turn": -24.0, "lean": 25.0, "chest_side": 0.0, "head_turn": 0.0, "nod": 0.0,
          "head_side": 0.0, "foot_l": (4.0, 17.0, 0.0), "foot_r": (-7.0, -19.0, 0.0), "heel_l": 0.0, "heel_r": 0.0, "sword_hand": (-14.0, 10.0, -46.0),
          "sword_elbow": (0.76, -0.54, -0.35), "sword": (-0.15, 0.82, -0.55), "shield_elbow": (0.28, 0.70, -0.66), "stone": (0.16, 1.0, 0.06),
          "crown": (0.0, -0.06, 1.0), "shrug": 0.0, "sunk": 0.0}
@@ -480,7 +480,7 @@ GUARD_RUNS = {
     "heel": 34.0, "gives": (2.0, 5.0), "shakes": (9.0, 14.0), "twists": (11.0, 13.0), "carried": ("stone", "crown", "shield_elbow", "sword_hand", "sword"),
     # THE LID IS STONE: its side sinks, and the chest goes with it.
     "drags": {"pelvis": (4.0, 0.0, -1.0), "chest_side": 9.0, "head_side": 6.0, "shrug": -12.0, "crown": (0.17, 0.0, 0.0)},
-    "holds": {**GUARD, "sword_elbow": (-0.6, -0.7, -0.2), "pelvis": (0.0, 3.0, -8.5), "hips_lean": 0.0, "hips_turn": -8.0, "chest_turn": -20.0, "lean": 17.0, "nod": 9.0, "sword_hand": (-16.0, -16.0, -45.0),
+    "holds": {**GUARD, "sword_elbow": (-0.6, -0.7, -0.2), "pelvis": (0.0, 3.0, -8.5), "hips_lean": 0.0, "hips_turn": -8.0, "chest_turn": -20.0, "lean": 17.0, "nod": -3.0, "sword_hand": (-16.0, -16.0, -45.0),
               "sword": (-0.25, -0.75, -0.45), "shield_elbow": (0.28, 0.70, -0.66), "stone": (0.10, 1.0, -0.04), "crown": (0.0, 0.04, 1.0)}}
 
 #: What it comes to pieces in: when each lets go, how fast it is then, how far it goes to the side and forward, how it turns, and how high its joint lies.
@@ -551,7 +551,7 @@ HUSK_PIECES = {
 MAGE = {"pelvis": (-3.5, -9.0, -9.5), "hips_lean": 14.0, "hips_turn": 10.0, "hips_side": -6.0, "chest_turn": -8.0, "lean": 31.0, "chest_side": -7.0, "head_turn": 10.0, "nod": 6.0,
         "head_side": 9.0, "foot_l": (5.0, 17.0, 0.0), "foot_r": (-5.0, -14.0, 0.0), "heel_l": 0.0, "heel_r": 14.0, "sunk": 0.0,
         "staff_foot": (-48.9, 41.4, 0.0), "staff": (0.05, -0.02, 1.0), "elbow_r": (-1.0, -0.2, -0.55), "closed_r": 47.0, "shrug_r": 10.0,
-        "claw_l": (1.0, 10.0, -52.0), "planted_l": 0.0, "spot_l": (0.0, 0.0, 0.0), "elbow_l": (0.30, -1.0, 0.0), "palm_l": (-0.7, -0.5, 0.0), "wrist_l": 22.0, "closed_l": 16.0, "shrug_l": 3.0}
+        "claw_l": (14.0, 22.0, -43.0), "planted_l": 0.0, "spot_l": (0.0, 0.0, 0.0), "elbow_l": (0.8, -0.7, -0.1), "palm_l": (-0.7, -0.5, 0.0), "wrist_l": 22.0, "closed_l": 16.0, "shrug_l": 2.0}
 
 #: IT LEANS ON THE STAFF AS IT WALKS: set down once in two steps, and everything above the hips drops onto it.
 MAGE_WALKS = {
@@ -560,7 +560,7 @@ MAGE_WALKS = {
     "staff": {"down": 0.0, "stays": 0.18, "drags": 0.14, "ahead": 60.0, "out": -46.0, "lifts": 12.0, "hand": (-40.0, 38.0, 106.0),
               "jolt": {"pelvis": (0.0, 0.0, -4.0), "lean": 7.0, "nod": 9.0, "chest_side": -4.0, "shrug_r": 9.0}},
     "holds": {**MAGE, "pelvis": (0.0, 0.0, -9.0), "hips_lean": 8.0, "hips_turn": 0.0, "hips_side": 0.0, "chest_turn": -4.0, "lean": 30.0, "chest_side": -4.0, "head_turn": 0.0, "nod": 4.0,
-              "head_side": 5.0, "claw_l": (8.0, 2.0, -51.0)}}
+              "head_side": 5.0, "claw_l": (15.0, 17.0, -45.0)}}
 
 #: It drops straight down into its own linen, the skull last.
 MAGE_PIECES = {
@@ -649,9 +649,9 @@ CLIPS = {
         {"at": 1.40, "head_turn": 0.0, "head_side": 0.0},
         {"at": 2.10, "shrug": 0.0, "stone": GUARD["stone"], "crown": GUARD["crown"], "chest_side": 0.0, "lean": GUARD["lean"], "shield_elbow": GUARD["shield_elbow"], "nod": GUARD["nod"]},
         # THE LID SLIPS A HAND'S WIDTH, hangs there, and is jerked up again.
-        {"at": 2.22, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.28, 0.58, -0.78), "nod": 16.0},
-        {"at": 2.50, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.28, 0.58, -0.78), "nod": 16.0},
-        {"at": 2.60, "shrug": 6.0, "stone": (0.16, 1.0, 0.1), "crown": (-0.04, -0.1, 1.0), "chest_side": -2.0, "lean": 24.0, "shield_elbow": (0.28, 0.70, -0.66), "nod": 2.0},
+        {"at": 2.22, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.28, 0.58, -0.78), "nod": 4.0},
+        {"at": 2.50, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.28, 0.58, -0.78), "nod": 4.0},
+        {"at": 2.60, "shrug": 6.0, "stone": (0.16, 1.0, 0.1), "crown": (-0.04, -0.1, 1.0), "chest_side": -2.0, "lean": 24.0, "shield_elbow": (0.28, 0.70, -0.66), "nod": -10.0},
         {"at": 2.70, "shrug": 0.0, "stone": GUARD["stone"], "crown": GUARD["crown"], "chest_side": 0.0, "lean": GUARD["lean"], "shield_elbow": GUARD["shield_elbow"], "nod": GUARD["nod"]},
         {"at": 3.0, **GUARD},
     ]},
@@ -744,7 +744,7 @@ CLIPS = {
         # IT STOPS THERE FOR A MOMENT, the staff alone and a hand.
         {"at": 0.30, "staff_foot": (-40.0, 34.0, -88.0), "sunk": 122.0, "shrug_r": 30.0},
         {"at": 0.52, "staff_foot": (-44.0, 38.0, 0.0), "sunk": 26.0, "staff": (0.03, 0.10, 1.0), "lean": 44.0, "nod": 30.0, "shrug_r": 34.0, "foot_l": (-3.0, 0.0, -5.0), "heel_l": 34.0, "foot_r": (3.0, -4.0, -6.0), "heel_r": 38.0,
-         "claw_l": (12.0, 22.0, -46.0), "chest_side": 8.0},
+         "claw_l": (14.0, 24.0, -42.0), "chest_side": 8.0},
         {"at": 0.62, "staff_foot": MAGE["staff_foot"], "sunk": 0.0, "pelvis": (-2.0, -9.0, -18.0), "foot_l": MAGE["foot_l"], "heel_l": 0.0, "foot_r": MAGE["foot_r"], "heel_r": 30.0},
         {"at": 0.70, "lean": 42.0, "nod": 24.0},
         {"at": 0.8, **MAGE},
@@ -753,8 +753,8 @@ CLIPS = {
     "AS_SkeletalMage_Waits": {"body": "SkeletalMage", "seconds": 3.0, "strike": None, "loops": True, "keys": [
         {"at": 0.0, **MAGE},
         {"at": 0.6, "pelvis": MAGE["pelvis"], "lean": MAGE["lean"], "chest_side": MAGE["chest_side"], "hips_side": MAGE["hips_side"], "shrug_r": MAGE["shrug_r"], "nod": MAGE["nod"], "closed_l": 16.0, "wrist_l": 22.0, "claw_l": MAGE["claw_l"]},
-        {"at": 0.70, "pelvis": (-6.0, -7.0, -14.5), "lean": 39.0, "chest_side": -15.0, "hips_side": -10.0, "shrug_r": 28.0, "nod": 21.0, "closed_l": 58.0, "wrist_l": 34.0, "claw_l": (4.0, 16.0, -48.0)},
-        {"at": 1.15, "pelvis": (-6.0, -7.0, -14.5), "lean": 39.0, "chest_side": -15.0, "hips_side": -10.0, "shrug_r": 28.0, "nod": 21.0, "closed_l": 58.0, "wrist_l": 34.0, "claw_l": (4.0, 16.0, -48.0)},
+        {"at": 0.70, "pelvis": (-6.0, -7.0, -14.5), "lean": 39.0, "chest_side": -15.0, "hips_side": -10.0, "shrug_r": 28.0, "nod": 21.0, "closed_l": 58.0, "wrist_l": 34.0, "claw_l": (15.0, 27.0, -40.0)},
+        {"at": 1.15, "pelvis": (-6.0, -7.0, -14.5), "lean": 39.0, "chest_side": -15.0, "hips_side": -10.0, "shrug_r": 28.0, "nod": 21.0, "closed_l": 58.0, "wrist_l": 34.0, "claw_l": (15.0, 27.0, -40.0)},
         {"at": 1.40, "pelvis": MAGE["pelvis"], "lean": MAGE["lean"], "chest_side": MAGE["chest_side"], "hips_side": MAGE["hips_side"], "shrug_r": MAGE["shrug_r"], "nod": MAGE["nod"], "closed_l": 16.0, "wrist_l": 22.0, "claw_l": MAGE["claw_l"]},
         {"at": 1.9, "head_side": MAGE["head_side"], "head_turn": MAGE["head_turn"], "nod": MAGE["nod"]},
         {"at": 2.0, "head_side": -28.0, "head_turn": -18.0, "nod": -12.0},
@@ -767,18 +767,18 @@ CLIPS = {
     "AS_SkeletalMage_Throws": {"body": "SkeletalMage", "seconds": 1.2, "strike": 0.6, "keys": [
         {"at": 0.0, **MAGE},
         # HE PULLS AND IT DOES NOT COME YET.
-        {"at": 0.16, "staff_foot": MAGE["staff_foot"], "staff": MAGE["staff"], "pelvis": (-4.0, -4.0, -17.0), "lean": 40.0, "nod": 22.0, "chest_turn": -8.0, "shrug_r": 4.0, "claw_l": (6.0, 14.0, -46.0)},
+        {"at": 0.16, "staff_foot": MAGE["staff_foot"], "staff": MAGE["staff"], "pelvis": (-4.0, -4.0, -17.0), "lean": 40.0, "nod": 22.0, "chest_turn": -8.0, "shrug_r": 4.0, "claw_l": (15.0, 25.0, -39.0)},
         {"at": 0.40, "staff_foot": (-50.0, 72.0, 44.0), "staff": (0.05, -0.62, 0.78), "pelvis": (0.0, -4.0, -10.0), "hips_lean": 0.0, "hips_turn": -12.0, "chest_turn": -34.0, "lean": -10.0, "chest_side": 0.0, "nod": -8.0, "head_turn": 0.0,
          "head_side": 0.0, "shrug_r": 14.0, "claw_l": (12.0, 40.0, -20.0), "elbow_l": (0.8, -0.2, -0.5), "palm_l": (-0.3, 0.5, -0.8), "wrist_l": -24.0, "closed_l": 30.0, "foot_l": MAGE["foot_l"], "foot_r": MAGE["foot_r"], "heel_r": MAGE["heel_r"]},
         {"at": 0.52, "staff_foot": (-50.0, 72.0, 46.0), "staff": (0.05, -0.68, 0.73), "pelvis": (0.0, -8.0, -12.0), "hips_turn": -14.0, "chest_turn": -38.0, "lean": -14.0, "nod": -12.0, "foot_l": MAGE["foot_l"], "claw_l": (12.0, 42.0, -18.0),
          "closed_l": 30.0},
         {"at": 0.56, "foot_l": (6.0, 30.0, 6.0)},
-        {"at": 0.6, "through": True, "staff_foot": (-46.0, -14.0, 48.0), "staff": (0.08, 0.72, 0.69), "pelvis": (0.0, 16.0, -18.0), "hips_turn": 10.0, "chest_turn": 10.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 32.0, "nod": 2.0, "foot_l": (7.0, 46.0, 0.0), "heel_r": 36.0,
+        {"at": 0.6, "through": True, "staff_foot": (-50.0, -14.0, 48.0), "staff": (0.09, 0.72, 0.69), "pelvis": (0.0, 16.0, -18.0), "hips_turn": 10.0, "chest_turn": 10.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 32.0, "nod": 2.0, "foot_l": (7.0, 46.0, 0.0), "heel_r": 36.0,
          "claw_l": (34.0, 26.0, -14.0), "wrist_l": -34.0, "closed_l": -10.0},
-        {"at": 0.68, "staff_foot": (-46.0, -16.0, 47.0), "staff": (0.10, 0.80, 0.60), "pelvis": (0.0, 19.0, -21.0), "chest_turn": 14.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 40.0, "nod": 8.0, "claw_l": (38.0, 20.0, -14.0), "closed_l": -10.0},
-        {"at": 0.86, "staff_foot": (-46.0, -16.0, 47.0), "staff": (0.10, 0.80, 0.60), "pelvis": (0.0, 19.0, -21.0), "hips_turn": 10.0, "chest_turn": 14.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 40.0, "nod": 8.0, "foot_l": (7.0, 46.0, 0.0), "heel_r": 36.0,
+        {"at": 0.68, "staff_foot": (-50.0, -16.0, 47.0), "staff": (0.06, 0.80, 0.60), "pelvis": (0.0, 19.0, -21.0), "chest_turn": 14.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 40.0, "nod": 8.0, "claw_l": (38.0, 20.0, -14.0), "closed_l": -10.0},
+        {"at": 0.86, "staff_foot": (-50.0, -16.0, 47.0), "staff": (0.06, 0.80, 0.60), "pelvis": (0.0, 19.0, -21.0), "hips_turn": 10.0, "chest_turn": 14.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 40.0, "nod": 8.0, "foot_l": (7.0, 46.0, 0.0), "heel_r": 36.0,
          "claw_l": (38.0, 20.0, -14.0), "elbow_l": (0.8, -0.2, -0.5), "palm_l": (-0.3, 0.5, -0.8), "wrist_l": -34.0, "closed_l": -10.0},
-        {"at": 1.02, "foot_l": (6.0, 30.0, 6.0), "staff_foot": (-46.0, 24.0, 16.0), "staff": (0.06, 0.40, 0.90), "pelvis": (0.0, 2.0, -14.0), "claw_l": (20.0, 18.0, -40.0)},
+        {"at": 1.02, "foot_l": (6.0, 30.0, 6.0), "staff_foot": (-50.0, 24.0, 16.0), "staff": (0.06, 0.40, 0.90), "pelvis": (0.0, 2.0, -14.0), "claw_l": (22.0, 21.0, -36.0)},
         # AND IT IS SET DOWN AGAIN, hard.
         {"at": 1.10, "staff_foot": MAGE["staff_foot"], "staff": MAGE["staff"], "foot_l": MAGE["foot_l"], "pelvis": (-3.0, -7.0, -15.0), "lean": 38.0, "nod": 18.0, "heel_r": MAGE["heel_r"]},
         {"at": 1.2, **MAGE},
