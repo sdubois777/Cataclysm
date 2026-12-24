@@ -72,6 +72,10 @@ HOLE, TEAR = (206.0, 62.0, 13.0), (4 * 18, 4 * 16)
 HEM, APART = 3.6, 19.0
 #: Two ropes over the top: where each begins at the right side and ends at the left one, and how deep it presses.
 ROPES = ((76.0, 66.0, 13.0), (10.0, -18.0, 13.5))
+#: The rain: how many streaks run down each side, and how much of the hem stays wet, in cm.
+RAIN, WET = 74, 29.0
+#: Behind each wheel, from its foremost place on the cloth on, the road throws dirt up at the cover (along the cloth, and how far up).
+THROWN = ((44.0, 84.0), (200.0, 72.0))
 #: The patches: where, how large, how much turned, and which cloth.
 PATCHES = ((92, 44, 34, 27, 7, 0), (160, 128, 26, 33, -11, 1), (232, 104, 30, 24, 16, 2))
 
@@ -515,15 +519,16 @@ CLOTHS = {0: ((0.046, 0.053, 0.063), (0.085, 0.095, 0.108)), 1: ((0.080, 0.066, 
 
 
 def draw_canvas(sheet, deep, cells_hot):
-    """Heavy sailcloth after years on the road: three lengths sewn together, greasy, water stains with a rim, soot round the burnt hole."""
+    """Heavy sailcloth after years on the road: three lengths sewn together, streaked by the rain, wet along its hem, dirt behind the wheels, soot round the burnt hole."""
     s, t = sheet.s, sheet.t
-    lies = sheet.weave(0.36, 0.030)
-    streaks = sheet.n(5, 10, 4, (1, 0.7))
-    colour = mix((0.056, 0.049, 0.038), (0.140, 0.124, 0.097), step(streaks + 0.6 * sheet.n(38, 11, 3), -0.8, 0.9))
-    colour = mix(colour, (0.074, 0.054, 0.035), 0.30 * step(sheet.n(24, 12), 0.05, 0.9))
+    # COARSE enough for its threads to be seen from 1.5 m, and for the picture to hold them: four dots for each.
+    lies = sheet.weave(0.60, 0.055, 0.5)
+    # NO CLOUDS: whatever changes its colour runs down it, as the rain does.
+    streaks = sheet.n(6, 10, 4, (0.10, 1))
+    colour = mix((0.064, 0.056, 0.043), (0.128, 0.113, 0.088), step(streaks + 0.35 * sheet.n(60, 11, 2), -0.9, 1.0))
     # A WIDE LENGTH of War's blue-grey was sewn in between two of sail.
     band = step(t, 116.0, 116.25) * (1 - step(t, 150.0, 150.25))
-    blue = mix((0.034, 0.040, 0.049), (0.078, 0.088, 0.101), step(streaks + 0.5 * sheet.n(20, 13), -0.7, 0.8))
+    blue = mix((0.034, 0.040, 0.049), (0.078, 0.088, 0.101), step(streaks, -0.9, 1.0))
     sheet.colour = mix(colour, blue, 0.93 * band)
     for seam in (56.0, 116.0, 150.0):
         sheet.high += 0.14 * step(t, seam - 1.5, seam - 1.35) * (1 - step(t, seam + 0.2, seam + 0.3))
@@ -537,14 +542,7 @@ def draw_canvas(sheet, deep, cells_hot):
         sheet.stitches(a, b, 0.95, 0.6, 0.12, seed=70)
     for number, (x, y, wide, tall, degrees, kind) in enumerate(PATCHES):
         patch(sheet, x, y, wide, tall, degrees, CLOTHS[kind], number)
-    grease = step(sheet.n(17, 14, 5), 0.10, 0.62)
-    sheet.colour = mix(sheet.colour, (0.022, 0.018, 0.015), 0.42 * grease)
-    stain = sheet.n(30, 15, 4)
-    # THE WATER left it paler inside and a darker rim, softly.
-    sheet.colour = sheet.colour * (1 + 0.16 * step(stain, 0.12, 0.45) - 0.16 * np.exp(-(((stain - 0.10) / 0.05) ** 2)))[..., None]
-    # WHERE HANDS AND THE ROAD reach it: dark along the sides, lighter on the top where the sun and the rain were.
-    side = np.clip(1 - np.minimum(s, WIDE - s) / 60, 0, 1)
-    sheet.colour = mix(sheet.colour, (0.030, 0.023, 0.016), np.clip(0.75 * side**1.4 * (0.8 + 0.5 * sheet.n(9, 16)), 0, 1))
+    wet = rained(sheet)
     x, y, reach = HOLE
     far = np.hypot(s - x, t - y) + 4 * sheet.n(6, 17)
     burnt = np.clip(1.9 - far / reach, 0, 1)
@@ -553,9 +551,50 @@ def draw_canvas(sheet, deep, cells_hot):
     for holes in (*cord_holes(), laced()[0]):
         for hx, hy in holes:
             eyelet(sheet, hx, hy)
-    fold_dirt(sheet, deep, lies, 0.16)
-    sheet.rough = 0.92 + 0.05 * lies - 0.26 * grease
+    fold_dirt(sheet, deep, lies, 0.24, 0.32)
+    sheet.rough = 0.92 + 0.05 * lies - 0.16 * wet
     del cells_hot
+
+
+def rained(sheet):
+    """What the weather and the road did to the cover: streaks that run down from the top, most of them beside the hoops, where the water gathers; a dark
+    wet hem, whose lower half the lacing draws under the boards; dirt thrown up behind the wheels. Gives back how wet it is."""
+    s, t = sheet.s, sheet.t
+    # How far down the cloth lies from the ridge, and how far from its lower edge.
+    down, up = np.abs(s - WIDE / 2), np.minimum(s, WIDE - s)
+    rng = np.random.default_rng(sheet.seed + 77)
+    dark, pale = np.zeros_like(s), np.zeros_like(s)
+    sway = 0.8 * sheet.n(16, 80, 2, (1, 0.15)) + 0.12 * sheet.n(3, 81, 2, (1, 0.3))
+    for side in (0, 1):
+        there = (s >= WIDE / 2) == bool(side)
+        for k in range(RAIN):
+            at = rng.choice(LIES[0][1:4]) + rng.choice((-1, 1)) * (1.5 + rng.exponential(5.0)) if k % 5 else rng.uniform(4, LONG - 4)
+            first = rng.uniform(4, 75)
+            last = first + rng.uniform(35, 150)
+            wide = rng.uniform(0.35, 1.0) if k % 4 else rng.uniform(1.2, 2.4)
+            box = np.abs(t[:, 0] - at) < 6 + 2 * wide
+            along = np.clip((down[box] - first) / (last - first), 0, 1)
+            off = np.abs(t[box] - at - sway[box] * (0.3 + along)) / (wide * (0.45 + 0.75 * along))
+            runs = there[box] * step(down[box], first, first + 14) * step(-down[box], -last, -last + 26) * rng.uniform(0.45, 1.0)
+            # WATER WASHES the middle of its way and leaves the dirt at both sides of it.
+            dark[box] = np.maximum(dark[box], runs * np.exp(-(((off - 1.0) / 0.42) ** 2)))
+            pale[box] = np.maximum(pale[box], runs * np.exp(-((off / 0.70) ** 2)) * (wide > 0.6))
+    sheet.colour = sheet.colour * (1 + 0.24 * pale)[..., None]
+    sheet.colour = mix(sheet.colour, (0.026, 0.021, 0.016), 0.62 * dark)
+    # THE HEM hangs in the wet: its upper edge is uneven, drawn up a little where a streak comes down.
+    fine = sheet.n(1.6, 82, 3)
+    wet = step(WET + 4.5 * sheet.n(13, 83, 3) + 4.0 * dark + 0.8 * fine - up, -4.0, 4.0)
+    sheet.colour = sheet.colour * (1 - 0.56 * wet)[..., None]
+    # DIRT from the road: thick below, single splashes further up, thrown backwards.
+    thrown = np.zeros_like(s)
+    for first, high in THROWN:
+        back = t - first - 0.45 * up
+        thrown = np.maximum(thrown, step(back, -12, 4) * step(-back, -62, -22) * np.clip(1.15 - up / high, 0, 1))
+    drops = 0.9 * sheet.n(4.5, 84, 3, (1, 0.6)) + 0.7 * fine + 0.55 * sheet.n(0.9, 85, 2)
+    mud = step(drops + 3.1 * thrown, 1.35, 1.8) * (thrown > 0)
+    sheet.colour = mix(sheet.colour, mix((0.034, 0.025, 0.017), (0.082, 0.063, 0.044), step(fine + 0.6 * sheet.n(6, 86), -1, 1)), 0.88 * mud * (1 - 0.45 * wet))
+    sheet.high += 0.05 * mud * (1 + 0.5 * fine)
+    return wet * (1 - 0.6 * mud)
 
 
 def patch(sheet, x, y, wide, tall, degrees, tones, number):
@@ -587,10 +626,10 @@ def eyelet(sheet, x, y):
     sheet.colour = mix(sheet.colour, (0.004, 0.003, 0.003), np.exp(-((far / 0.85) ** 4)) * near)
 
 
-def fold_dirt(sheet, deep, lies, thread):
+def fold_dirt(sheet, deep, lies, thread, dirt=0.70):
     """Dirt settles in the folds, their backs are rubbed paler; the threads show in the colour too."""
-    sheet.colour = mix(sheet.colour, (0.016, 0.012, 0.009), 0.70 * step(deep, 0.05, 1.1))
-    sheet.colour = sheet.colour * (1 + 0.32 * step(-deep, 0.05, 0.9))[..., None]
+    sheet.colour = mix(sheet.colour, (0.016, 0.012, 0.009), dirt * step(deep, 0.05, 1.1 if dirt > 0.5 else 2.2))
+    sheet.colour = sheet.colour * (1 + 0.32 * step(-deep, 0.05, 0.9) * min(1, dirt / 0.5))[..., None]
     sheet.colour = sheet.colour * (1 - thread + 2 * thread * lies)[..., None]
 
 

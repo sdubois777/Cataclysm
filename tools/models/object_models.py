@@ -1,6 +1,6 @@
 """The things that dungeon modifiers put into the world, in Blender: a look at them, and the files for the game.
 
-    blender --background --factory-startup -t 4 --python object_models.py -- look <pictures> <folder> <thing> ... [near|game|game_grey|five|five_grey|grey|close|alone] [<state> ...]
+    blender --background --factory-startup -t 4 --python object_models.py -- look <pictures> <folder> <thing> ... [near|game|room|room_grey|game_grey|five|five_grey|grey|close|alone] [<state> ...]
     blender --background --factory-startup -t 4 --python object_models.py -- export <pictures> <folder> [<thing> ...]
 
 `<pictures>` holds the three shared pictures of each Cataclysm: `war_surfaces.py` and `demon_surfaces.py` write them.
@@ -122,10 +122,15 @@ def wears(folder, first, both_sides=False, life=1.0):
     bright = n.mix((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
     skin, dull = n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16)))
     if first == "demon":
-        # OLD BLOOD has dried into the stone: its edge is uneven, and it is a little smoother than the stone.
+        # OLD BLOOD has dried into the stone: its edge is uneven, and it is as dull as the stone.
         dried = n.math("MULTIPLY", n.fit(n.math("ADD", old, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(9, 5), 0.5), 0.9)), 0.30, 0.62), 0.90)
         skin = n.mix(skin, (0.0080, 0.0021, 0.0018), dried)
-        dull = n.math("ADD", n.math("MULTIPLY", dull, n.math("SUBTRACT", 1.0, dried)), n.math("MULTIPLY", dried, 0.70))
+        dull = n.math("ADD", n.math("MULTIPLY", dull, n.math("SUBTRACT", 1.0, dried)), n.math("MULTIPLY", dried, 0.90))
+        # IT TAKES THE LIGHT IN: without this its own skin is lighter than its colour.
+        # FRESH BLOOD reflects little of the sky too: it is what is far redder than green in the picture.
+        red, green = split(shown("colour", False))[:2]
+        fresh = n.fit(n.math("SUBTRACT", red, n.math("MULTIPLY", green, 4.0)), 0.002, 0.010)
+        n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("MAXIMUM", dried, fresh), 0.42)))
     n.set(Base_Color=skin, Metallic=metal, Roughness=dull,
           Emission_Color=(0.78, 0.86, 1.0) if first.startswith("void") else n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
     turned = split(shown("normal", True))
@@ -288,6 +293,69 @@ def alone(pictures, folder, thing, only=()):
             kit.picture(folder / f"{thing}_piece_{name}_{'grey' if plain else 'colour'}.png", (1200, 900))
 
 
+#: The dungeon as the game lights it: its floor, a wall, its sun, its sky and its camera 8 m away, in metres. It is no file of this repository.
+ROOM = pathlib.Path("C:/dl_light/blender_room.blend")
+#: So far before the wall's shadow a row stands there, in centimetres.
+SUNNY = -150
+#: So bright, of 255, is that floor in the sun. A thing is seen on it when its lightest planes are 30 brighter, or its outline is clearly darker.
+SUNLIT, BRIGHTER, DARKER = 67, 30, 25
+
+
+def seen_in(groups, wide, high, step=4):
+    """Which group of objects the camera sees at every `step`th pixel, as numbers in rows from the picture's top; -1 is none of them."""
+    scene, graph = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
+    camera = scene.camera
+    corners = [camera.matrix_world @ c for c in camera.data.view_frame(scene=scene)]
+    right, low, left = corners[0], corners[1], corners[3]
+    of = {one.name: k for k, group in enumerate(groups) for one in group}
+    out = np.full((high // step, wide // step), -1)
+    for j in range(out.shape[0]):
+        for i in range(out.shape[1]):
+            spot = left + (right - left) * ((i + 0.5) * step / wide) + (low - right) * ((j + 0.5) * step / high)
+            hit, *_, one, _ = scene.ray_cast(graph, camera.location, spot - camera.location)
+            if hit:
+                out[j, i] = of.get(one.name, -1)
+    return out
+
+
+def in_the_room(pictures, folder, thing, states, plain=False, wide=2560, high=1080):
+    """Every state in a row in the game's own light, and how much of each stands out from the sunlit floor."""
+    _, module, _, first, apart, degrees = THINGS[thing]
+    under = getattr(importlib.import_module(module), "UNDER", ())
+    rows = [[name] for name in states] if len(states) * apart > 1.25 * IN_A_ROW else [list(states)]
+    for row in rows:
+        bpy.ops.wm.open_mainfile(filepath=str(ROOM))
+        for one in [o for o in bpy.data.objects if o.name.startswith("Grey ball")]:
+            bpy.data.objects.remove(one)
+        groups = []
+        for k, name in enumerate(row):
+            x = (k - (len(row) - 1) / 2) * apart
+            before = set(bpy.data.objects)
+            stand(pictures, first, name, *states[name], (x, SUNNY, 0), degrees, plain, under)
+            groups.append([o for o in bpy.data.objects if o not in before and o.type == "MESH"])
+            at = STOOD_ON.get(thing, (x - apart * (0.36 if len(row) > 1 else 0.56), -70, 0))
+            figure((at[0], at[1] + SUNNY, at[2]))
+            bpy.context.view_layer.update()
+            # CENTIMETRES into the room's metres.
+            for one in [o for o in bpy.data.objects if o not in before and o.parent is None]:
+                one.matrix_world = Matrix.Scale(0.01, 4) @ one.matrix_world
+        bpy.context.view_layer.update()
+        kit.use_graphics_card(64)
+        scene, path = bpy.context.scene, folder / f"{thing}_room{'_grey' if plain else ''}{'_' + row[0] if len(rows) > 1 else ''}.png"
+        scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = wide, high, 100
+        scene.render.image_settings.file_format, scene.render.filepath = "PNG", str(path)
+        bpy.ops.render.render(write_still=True)
+        picture = bpy.data.images.load(str(path))
+        picture.colorspace_settings.name = "Non-Color"
+        shown = np.array(picture.pixels[:]).reshape(high, wide, -1)[::-1, :, :3] @ (0.299, 0.587, 0.114) * 255
+        which = seen_in(groups, wide, high)
+        for k, name in enumerate(row):
+            light = shown[2::4, 2::4][: which.shape[0], : which.shape[1]][which == k]
+            if len(light):
+                print(f"OM2 seen {thing} {name}: half of it below {np.median(light):.0f}, its lightest twentieth above {np.percentile(light, 95):.0f}; "
+                      f"{np.mean(light >= SUNLIT + BRIGHTER):.0%} brighter and {np.mean(light <= SUNLIT - DARKER):.0%} darker than the floor in the sun")
+
+
 def look(pictures, folder, thing, how=("near", "game"), only=()):
     """From the game's camera on a dark and on a light floor with every state side by side, each state once from near, once in grey, and what it is made of from 1.5 m."""
     _, module, _, first, apart, degrees = THINGS[thing]
@@ -295,6 +363,9 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
     states = states_of(thing, only)
     if not states:
         raise SystemExit(f"{thing} has no state named {only}")
+    for plain in (False, True):
+        if ("room_grey" if plain else "room") in how:
+            in_the_room(pictures, folder, thing, states, plain)
     # A THING too wide for a row of all its states before the camera stands there state by state.
     one_each = len(states) * apart > IN_A_ROW
     if "game" in how and not only:
@@ -367,7 +438,7 @@ def main():
     if what == "export":
         export(pictures, folder, names)
     else:
-        kinds = ("near", "game", "game_grey", "five", "five_grey", "grey", "close", "alone")
+        kinds = ("near", "game", "room", "room_grey", "game_grey", "five", "five_grey", "grey", "close", "alone")
         how = [n for n in names if n in kinds] or ("near", "game")
         for thing in [n for n in names if n in THINGS]:
             only = [n for n in names if n not in (*kinds, *THINGS)]
