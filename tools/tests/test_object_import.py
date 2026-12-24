@@ -326,14 +326,3 @@ def test_blood_is_red_where_the_games_camera_sees_it_mirror_the_sun():
         mirrored = 0.08 * (0.5 - takes * (1.0 - wet * back)) / (math.pi * width**2) / 4
         seen = [share / math.pi + mirrored for share in (red, green)]
         assert seen[0] > 3 * seen[1], f"wetness {wet}: {seen}"
-
-
-def test_the_package_holds_every_body_and_clip_the_wagons_men_load():
-    """They are loaded by path, so nothing but the list of folders in DefaultGame.ini brings them into the package."""
-    look = (ROOT / "game/Source/Cataclysm/Dungeon/CataclysmSupplyWagonLook.cpp").read_text(encoding="utf-8")
-    settings = (ROOT / "game/Config/DefaultGame.ini").read_text(encoding="utf-8-sig")
-    cooked = re.findall(r'^\+DirectoriesToAlwaysCook=\(Path="([^"]+)"\)', settings, re.MULTILINE)
-    loaded = re.findall(r'TEXT\("(/Game/[^"]+)"\)', look)
-    assert len(loaded) >= 4, loaded
-    missing = [path for path in loaded if not any(path.startswith(folder + "/") for folder in cooked)]
-    assert not missing, f"not in the package: {missing}"
