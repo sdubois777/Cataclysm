@@ -30,7 +30,8 @@ namespace CataclysmFervourLogTest
 	/** The `LogCataclysm` lines written while it lives. */
 	struct FFervourLogCapture : public FOutputDevice
 	{
-		FFervourLogCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		/** Lines written before it was made can still wait to be handed out. They are, before it listens (2026-12-23). */
+		FFervourLogCapture() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FFervourLogCapture() { if (GLog) { GLog->RemoveOutputDevice(this); } }
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
 		{

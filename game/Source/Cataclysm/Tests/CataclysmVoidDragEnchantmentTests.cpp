@@ -1049,7 +1049,12 @@ bool FCataclysmVoidDarkStarSecondCentreTest::RunTest(const FString&)
 
 	const FVector Point = DragMetres(10.0f, 0.0f);
 	const FVector Second = DragMetres(10.0f, 10.0f);
-	FLastVoidFighter User(World, FVector::ZeroVector);
+	// A PLAYER CHARACTER: who stands round whom is asked for a character alone.
+	FStandPlayer User(World);
+	if (!TestTrue(TEXT("set-up: a player whose skills find its cursor"), User.IsReady()))
+	{
+		return false;
+	}
 	FLastVoidCreature AtTheBurst(World, Point);
 	FLastVoidCreature Crowded(World, Second);
 	FLastVoidCreature East(World, Second + DragMetres(2.5f, 0.0f));
@@ -1057,10 +1062,12 @@ bool FCataclysmVoidDarkStarSecondCentreTest::RunTest(const FString&)
 	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Greatsword_Special"));
 	if (!TestNotNull(TEXT("set-up: Dark Star is granted"), Skill)
 		|| !TestEqual(TEXT("set-up: the row gives one line"),
-					  DragWear(User, {DragStarCentreRow}, {{UCataclysmAreaStrikes::SecondCentreMetresStat, 12.0f}}), 1))
+					  WearVoidRowsOn(*User.System, {DragStarCentreRow},
+									 {{FName(UCataclysmAreaStrikes::SecondCentreMetresStat), 12.0f}}), 1))
 	{
 		return false;
 	}
+	User.Fill(/*Attack=*/100.0f);
 
 	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
 	LastVoidFlyEveryShot(World);

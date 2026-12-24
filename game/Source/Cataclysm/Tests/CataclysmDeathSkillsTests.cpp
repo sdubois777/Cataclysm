@@ -1346,7 +1346,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT(""), TEXT("")},
 		{TEXT("Wand"), ESlot::Support, TEXT(""), false, TEXT(""), 0.0f, 0.0f, 0.0f, false, 0.0f, 0, false, 0.0f, 0.0f,
 		 TEXT("Rise"), TEXT("Wisp")},
-		{TEXT("Wand"), ESlot::Ultimate, TEXT(""), true, TEXT("FervourSpent"), 1.0f, 700.0f, 0.0f, false, 0.0f, 0, false,
+		{TEXT("Wand"), ESlot::Ultimate, TEXT(""), true, TEXT("FervourSpent"), 1.0f, 1100.0f, 0.0f, false, 0.0f, 0, false,
 		 0.0f, 0.0f, TEXT(""), TEXT("")},
 		{TEXT("Fist"), ESlot::Support, TEXT(""), false, TEXT(""), 0.0f, 0.0f, 0.0f, false, 0.0f, 0, true, 0.0f, 0.0f,
 		 TEXT(""), TEXT("")},

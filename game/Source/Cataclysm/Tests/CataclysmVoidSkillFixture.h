@@ -20,6 +20,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -267,6 +268,10 @@ namespace CataclysmVoidLastSkillsTest
 	/**
 	 * A player character with the game's own controller, whose cursor a test can point. THE PLAYER STATE IS OWNED BY THE
 	 * CONTROLLER, or a skill finds no controller to ask for its aim (`CataclysmWhipAimTests.cpp`).
+	 *
+	 * ITS CONTROLLER COUNTS AS THE LOCAL ONE, as the game's does. A test world's does not by itself, and then the engine starts each
+	 * use twice, as it does for a player who is not at this machine: it is paid twice and one of the two never ends. AND ITS BODY
+	 * PLAYS NO CLIPS, as a player's in the other tests of skills: a blow then lands in the frame of its press.
 	 */
 	struct FStandPlayer
 	{
@@ -282,6 +287,11 @@ namespace CataclysmVoidLastSkillsTest
 				Controller->SetPlayerState(State);
 				Controller->Possess(Player);
 				System = State->GetCataclysmAbilitySystemComponent();
+				if (Player->GetMesh())
+				{
+					Player->GetMesh()->SetAnimInstanceClass(nullptr);
+				}
+				Controller->SetAsLocalPlayerController();
 			}
 		}
 
@@ -317,6 +327,19 @@ namespace CataclysmVoidLastSkillsTest
 				UCataclysmWeaponSkills::StampOnto(*Skill, Row);
 			}
 			return Skill;
+		}
+
+		/** Use `Skill` as a free start aimed at `Aim`, as `FLastVoidFighter::UseAimedAt` does. It pays nothing, waits not. */
+		bool UseAimedAt(UCataclysmSkillTemplate* Skill, const FVector& Aim) const
+		{
+			if (!Skill)
+			{
+				return false;
+			}
+			Skill->bFreeRepeat = true;
+			Skill->FreeRepeatAim = Aim;
+			Skill->FreeRepeatDamageShare = 1.0f;
+			return System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
 		}
 
 		/** Press the key of `Skill` with the cursor on the floor at `Aim`. */

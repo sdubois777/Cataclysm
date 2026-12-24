@@ -107,6 +107,7 @@ coordinating session ruled on what they found:
 - Dark Star's second strike, which the Singularity's Binary gives, drags to its own center as the first does.
 - A star that hangs drags as it would have when its user changes weapon while it hangs.
 - With the Singularity's Heaviest Body, Crush strikes where the enemies were drawn to, and Snatch still brings them to its user.
+- A shot of Shard Rain or Restless Spirits that pierces flies the skill's whole 12 meters. It ended at the nearest enemy, where "Spells pierce through all enemies in their path" did nothing.
 - The sentences of Swallow and Rip Away now say what a Boss does, as the page the owner approved said beside them.
 
 **FIFTEEN MORE ARE ABOUT THOSE A SKILL KILLS, WOUNDS, FRIGHTENS OR SILENCES.** Every stat is new. The second column is what the sentence

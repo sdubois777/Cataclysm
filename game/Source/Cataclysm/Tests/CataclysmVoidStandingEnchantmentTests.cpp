@@ -223,6 +223,8 @@ bool FCataclysmVoidLanceFromTheAxisTest::RunTest(const FString&)
 		{
 			return false;
 		}
+		// A PLAYER'S GROUND SAYS WHICH SKILL LEFT IT; this fighter has no player state, so it is written here.
+		LastVoidOnlyZoneOf(World, Each.Who->Actor)->SkillRowItWasLeftWith = FName(TEXT("Void_Spear_Ultimate"));
 	}
 	const auto Throw = [&](const FCase& Each, float& OutAhead, float& OutByTheAxis)
 	{
@@ -486,10 +488,11 @@ bool FCataclysmVoidAnchorThrowKillsTest::RunTest(const FString&)
 		&& Plain.UseAimedAt(PlainSkill, StandWithoutTheRow + StandMetres(10.0f, 0.0f)));
 	LastVoidFlyEveryShot(World);
 	TestTrue(TEXT("set-up: the throws kill"), First.IsDead() && PlainFirst.IsDead());
-	CataclysmTestWorld::RunClock(World, 0.1f);
+	// THE SKILL ASKS EVERY 0.05 SECONDS, first in the third step after the throw.
+	CataclysmTestWorld::RunClock(World, 0.2f);
 	TestTrue(TEXT("the next is held"), StandIsHeld(Next));
 	TestFalse(TEXT("control: without the row it is not"), StandIsHeld(PlainNext));
-	CataclysmTestWorld::RunClock(World, 1.7f);
+	CataclysmTestWorld::RunClock(World, 1.6f);
 	TestTrue(TEXT("1.8 seconds on it still is"), StandIsHeld(Next));
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestFalse(TEXT("2.3 seconds on it is free"), StandIsHeld(Next));
@@ -789,6 +792,8 @@ bool FCataclysmVoidCrushInTheWellTest::RunTest(const FString&)
 		{
 			return;
 		}
+		// A PLAYER'S GROUND SAYS WHICH SKILL LEFT IT; this fighter has no player state, so it is written here.
+		LastVoidOnlyZoneOf(World, Who.Actor)->SkillRowItWasLeftWith = FName(TEXT("Void_Staff_Support"));
 		const float Before = InTheWell.Lost();
 		TestTrue(FString::Printf(TEXT("%s: Crush is used"), What),
 				 Who.UseAimedAt(Crush, UserAt + Center + StandMetres(0.0f, NorthOfTheCenter)));
@@ -933,7 +938,9 @@ bool FCataclysmVoidBoundTogetherTest::RunTest(const FString&)
 			Struck += Each->Lost() > 0.0f ? 1 : 0;
 		}
 		TestEqual(TEXT("set-up: all eight are struck"), Struck, 8);
-		Who.Fill(/*Attack=*/1000.0f);
+		// A FIFTH OF WHAT THE HIT SENT, before what the one it struck makes of it, as every share of a hit is (`Notice.Sent`).
+		constexpr float Sent = 1000.0f;
+		Who.Fill(/*Attack=*/Sent);
 
 		/** How many of the others lose a fifth of a hit on `At`, or -1 when one of them loses anything else. */
 		const auto TakeAFifthOf = [&](const FLastVoidCreature& At)
@@ -954,9 +961,9 @@ bool FCataclysmVoidBoundTogetherTest::RunTest(const FString&)
 				{
 					continue;
 				}
-				if (!FMath::IsNearlyEqual(More, Whole * 0.2f, Whole * 0.005f))
+				if (!FMath::IsNearlyEqual(More, Sent * 0.2f, Sent * 0.005f))
 				{
-					AddError(FString::Printf(TEXT("creature %d loses %.1f of a hit of %.1f"), Index, More, Whole));
+					AddError(FString::Printf(TEXT("creature %d loses %.1f of a hit of %.1f"), Index, More, Sent));
 					return -1;
 				}
 				++Many;

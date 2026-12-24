@@ -182,16 +182,17 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNobodysBlowTest,
 		const FCataclysmLastBlow& ControlBlow = Control.AbilitySystem->GetLastBlow();
 		TestTrue(TEXT("control: the burn's tick is on record"), ControlBlow.IsOnRecord());
 		TestTrue(TEXT("control: and names the enemy as its attacker"), ControlBlow.Attacker.Get() == Enemy.Actor);
+		// DAMAGED AND NOT HIT: a tick is no hit since 2026-12-23, and the record of who damaged whom still has it.
 		TestTrue(TEXT("control: and the enemy is recorded as having struck the control"),
-			Control.AbilitySystem->WasHitBy(Enemy.AbilitySystem));
+			Control.AbilitySystem->SecondsSinceStruckBy(Enemy.AbilitySystem) >= 0.0f);
 
 		const FCataclysmLastBlow& OwnBlow = Masochist.AbilitySystem->GetLastBlow();
 		TestTrue(TEXT("set-up: the converted tick is on record as the Masochist's last blow"), OwnBlow.IsOnRecord());
 		TestTrue(TEXT("the converted tick names no attacker, so a death by it is credited to nobody"),
 			OwnBlow.Attacker.Get() == nullptr);
 		TestTrue(TEXT("and no dealer"), OwnBlow.DealtBy.Get() == nullptr);
-		TestFalse(TEXT("and the Masochist is not recorded as struck by itself"),
-			Masochist.AbilitySystem->WasHitBy(Masochist.AbilitySystem));
+		TestTrue(TEXT("and the Masochist is not recorded as struck by itself"),
+			Masochist.AbilitySystem->SecondsSinceStruckBy(Masochist.AbilitySystem) < 0.0f);
 	}
 
 	World->DestroyWorld(false);

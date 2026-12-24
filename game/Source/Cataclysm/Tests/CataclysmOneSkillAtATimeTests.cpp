@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -578,6 +579,11 @@ bool FCataclysmOneSkillSavedTapTest::RunTest(const FString&)
 			return false;
 		}
 		UCataclysmWeaponSkills::StampOnto(*Rain, Row);
+		// NO CLIPS, so that a shard is loosed in the frame its use starts.
+		if (P.Player->GetMesh())
+		{
+			P.Player->GetMesh()->SetAnimInstanceClass(nullptr);
+		}
 		TestEqual(TEXT("set-up: the enchantment gives its line"), CataclysmVoidLastSkillsTest::WearVoidRowOn(*P.System,
 			TEXT("Positive_Hold_Shard_Rain_and_its_shards_gather_around_you")), 1);
 
@@ -598,6 +604,8 @@ bool FCataclysmOneSkillSavedTapTest::RunTest(const FString&)
 			P.Release(ECataclysmAbilitySlot::Special);
 		}
 		TestTrue(TEXT("set-up: the press waits"), P.System->SavedPressHandle() == HandleOf(Rain) && !Rain->IsActive());
+		// PAST THE SPIN'S OWN SWING, whose time blocks as any swing's does. No timer runs here, so the spin itself goes on.
+		P.Wait(PastTheSwingSeconds);
 		P.System->CancelAbilityHandle(HandleOf(Spin));
 		P.Frame();
 		TestTrue(TEXT("the spin over, it is used"), P.HasUsed(ECataclysmAbilitySlot::Special));

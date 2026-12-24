@@ -141,7 +141,13 @@ bool FCataclysmTrapLandsOnItsEnemyTest::RunTest(const FString&)
 		}
 		TestTrue(FString::Printf(TEXT("%s: the trap casts it"), Each.Name), Trap->TriggerSkillTrap(Struck.Actor));
 		TrapCastLands(World);
-		TestTrue(FString::Printf(TEXT("**%s strikes the enemy that set it off**"), Each.Name), Struck.Lost() > 0.0f);
+		// GRAVITY WELL DEALS NO DAMAGE, it draws and slows: whom it reaches is slowed.
+		const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+		const bool bSlowsOnly = Each.Slot == ECataclysmAbilitySlot::Support;
+		const bool bReached = bSlowsOnly ? Cripple.IsValid() && Struck.System->HasMatchingGameplayTag(Cripple) : Struck.Lost() > 0.0f;
+		TestTrue(FString::Printf(TEXT("**%s reaches the enemy that set it off**"), Each.Name), bReached);
+		TestFalse(FString::Printf(TEXT("%s: and slows not the one a whole range farther"), Each.Name),
+				  bSlowsOnly && Beyond.System->HasMatchingGameplayTag(Cripple));
 		TestEqual(FString::Printf(TEXT("**%s leaves the one a whole range farther alone**"), Each.Name), Beyond.Lost(), 0.0f, 0.01f);
 		TestTrue(FString::Printf(TEXT("%s: and moves it nowhere"), Each.Name),
 				 Beyond.From(SetsItOff + TrapMetres(Each.RangeMetres, 0.0f)) < 1.0f);

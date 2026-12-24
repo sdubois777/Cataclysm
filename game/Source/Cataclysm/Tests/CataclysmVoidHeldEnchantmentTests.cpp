@@ -932,7 +932,7 @@ bool FCataclysmVoidHeldUnderTest::RunTest(const FString&)
 			TestTrue(TEXT("where they were"), HeldApart(User.Actor, Here) < 60.0f && Taken.From(Here) < 2.6f * LastVoidMetre);
 			continue;
 		}
-		CataclysmTestWorld::RunClock(World, 1.02f);
+		CataclysmTestWorld::RunClock(World, 1.0f);
 		TestEqual(TEXT("a second on the enemy has lost what 50% takes"), Taken.Lost(), Half, Half * 0.03f);
 		TestEqual(TEXT("control: and the boss nothing"), Boss.Lost(), 0.0f, 0.01f);
 		if (Each == EHow::LetGo)
@@ -1779,6 +1779,8 @@ bool FCataclysmVoidPiercingCrushInTheWellTest::RunTest(const FString&)
 		{
 			return false;
 		}
+		// A PLAYER'S GROUND SAYS WHICH SKILL LEFT IT; this fighter has no player state, so it is written here.
+		Zone->SkillRowItWasLeftWith = FName(TEXT("Void_Staff_Support"));
 		// THE FARTHEST PLACE EAST THAT THE WELL COVERS, less half a metre, whatever its shape is.
 		float East = 0.0f;
 		for (float Metres = 0.0f; Metres < 30.0f; Metres += 0.25f)

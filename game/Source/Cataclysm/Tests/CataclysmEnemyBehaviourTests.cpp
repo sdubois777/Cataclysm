@@ -609,6 +609,8 @@ bool FCataclysmImpChasesWhatItAttacksTest::RunTest(const FString&)
 	// It never turns on the character that made it, whatever else is nearby.
 	Monster.Actor->SetActorLocation(FVector(50 * M, 0, 0));
 	Summoner.Actor->SetActorLocation(Where + FVector(1 * M, 0, 0));
+	// ONCE IT HAS FORGOTTEN THE MONSTER: for five seconds it goes on after whom it noticed (2026-12-23).
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	// IT REPORTED `Idle` HERE UNTIL ISSUE #1517, AND THAT WAS THE DEFECT
 	// RATHER THAN THE BEHAVIOUR. An imp with nothing to fight stood where it
@@ -1802,6 +1804,8 @@ bool FCataclysmBruteChaseSpeedTakesEffectTest::RunTest(const FString&)
 	// AND IT GOES BACK WHEN THE CHASE ENDS, or a Brute that once saw the player
 	// would wander at chase speed for the rest of its life.
 	Player.Actor->SetActorLocation(FVector(30 * M, 0, 0));
+	// ONCE IT HAS FORGOTTEN THEM: for five seconds it goes on after whom it noticed (2026-12-23).
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 	TestNotEqual(TEXT("the player leaves and it stops chasing"),
 		static_cast<int32>(Brain->Think()),
 		static_cast<int32>(ECataclysmBrainAction::Chasing));
@@ -1812,6 +1816,8 @@ bool FCataclysmBruteChaseSpeedTakesEffectTest::RunTest(const FString&)
 	// AND CLEARING THE OVERRIDE RESTORES THE DESIGNED SPEED MID-CHASE, so that
 	// setting it back to zero while watching undoes it immediately.
 	Player.Actor->SetActorLocation(FVector(5 * M, 0, 0));
+	// ITS ABILITIES ARE READY AGAIN by now, and a rock throw is no chase.
+	SpendAbilities(World, Brain, 5 * M);
 	Brain->Think();
 	Brute.Actor->ApplyChaseSpeed();
 	TestEqual(TEXT("chasing again at the override"),

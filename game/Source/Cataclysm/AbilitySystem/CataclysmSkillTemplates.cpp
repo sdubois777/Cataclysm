@@ -7861,6 +7861,17 @@ ACataclysmProjectile* UCataclysmProjectileSkill::LooseOneThrow(AActor* Self, con
 	const bool bThrowShotguns = ShotsThisThrow > 1 && CanShotgun();
 	const TSharedPtr<FCataclysmStruckOnce> BlastsOfTheThrow =
 		ShotsThisThrow > 1 ? NewGroupRecord() : TSharedPtr<FCataclysmStruckOnce>();
+	// ONE THAT PIERCES FLIES THE SKILL'S WHOLE RANGE when each is thrown at the nearest enemy (Restless Spirits and Shard Rain, 2026-12-23).
+	// The owner, 2026-12-02: "Every straight-flying player projectile flies its full range in the aimed direction, piercing ones
+	// included". It ended at that enemy, with nobody nearer in its way, so "Spells pierce through all enemies in their path" did
+	// nothing for them. A skill that throws at every enemy in turn keeps its end: None Spared's row says "every enemy between you
+	// and the enemy each is loosed at".
+	FVector To = Aim;
+	if (PierceWithRows() > 0 && Params.TargetMode.Equals(TEXT("Nearest"), ESearchCase::IgnoreCase) && FliesItsWholeRangeWithRows())
+	{
+		const FVector Along = (Aim - From).GetSafeNormal2D();
+		To = Along.IsNearlyZero() ? Aim : FVector(From.X, From.Y, Aim.Z) + Along * ScaledRangeCm();
+	}
 	ACataclysmProjectile* Axe = nullptr;
 	for (int32 Index = 0; Index < ShotsThisThrow; ++Index)
 	{
@@ -7872,7 +7883,7 @@ ACataclysmProjectile* UCataclysmProjectileSkill::LooseOneThrow(AActor* Self, con
 		// ricochet 1-4 times" names no kind of projectile (ruled 2026-10-07). No designed rack states bounces, so nothing
 		// changes for a user with no row. AND IT SPLITS, if a row gives the skill a split (2026-12-09).
 		ACataclysmProjectile* Shot = FireOneOfTheUse(
-			Self, From, FanAim(From, Aim, FanDegreesFor(Index, ShotsThisThrow)), /*FlightSeconds=*/0.0f);
+			Self, From, FanAim(From, To, FanDegreesFor(Index, ShotsThisThrow)), /*FlightSeconds=*/0.0f);
 		if (!Shot)
 		{
 			// THE FIRST REFUSED IS THE THROW WITH NO SPEED, answered below; a later one the world refused to spawn, and
@@ -16512,7 +16523,10 @@ void UCataclysmMovementSkill::ComeOut()
 		return;
 	}
 	AActor* Host = HostOfTheStay.Get();
-	if (!IsValid(Host))
+	// ONE THAT DIED AND IS GONE ALREADY IS COME OUT OF AS ANY DEAD ONE: a creature without a death clip is taken out of the world in
+	// the frame after its death, before the stay's next look at it. One taken away alive, with its floor, is not.
+	const AActor* const Gone = HostOfTheStay.Get(/*bEvenIfPendingKill=*/true);
+	if (!IsValid(Host) && !(Gone && (UCataclysmSkillEffects::IsDead(Gone) || AtNoHealth(Gone))))
 	{
 		EndWhereItStands();
 		return;

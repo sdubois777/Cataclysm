@@ -313,10 +313,11 @@ CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasLineTest,
 	UCataclysmAbilitySystemComponent* Its =
 		Player ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)) : nullptr;
 	UCataclysmStrikeSkill* Skill = Its ? RowAreasStrike(Its, Player, RowAreasSkillTags) : nullptr;
-	// THE LINE IS 8 M LONG AND 2 M WIDE: a creature on it, one 1.6 m to its side, and one 2 m past its end.
+	// THE LINE IS 8 M LONG AND 2 M WIDE: a creature on it, one 1.6 m to its side, and one 3 m past its end,
+	// because a line's ends are round and as wide as it is.
 	ACataclysmEnemyCharacter* OnIt = RowAreasCreature(World, 4.0f, 0.0f);
 	ACataclysmEnemyCharacter* Beside = RowAreasCreature(World, 6.0f, 1.6f);
-	ACataclysmEnemyCharacter* Past = RowAreasCreature(World, 10.0f, 0.0f);
+	ACataclysmEnemyCharacter* Past = RowAreasCreature(World, 11.0f, 0.0f);
 	if (!TestTrue(TEXT("set-up: a player with a strike and three creatures"), Skill && OnIt && Beside && Past))
 	{
 		return false;
@@ -337,7 +338,7 @@ CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasLineTest,
 		TestEqual(FString::Printf(TEXT("**area %.0f%%: the creature 1.6 m beside the line is struck: %s**"), Case.AreaPercent,
 								  Case.bStrikesBeside ? TEXT("yes") : TEXT("no")),
 				  RowAreasHealth(Beside) < BesideHad, Case.bStrikesBeside);
-		TestEqual(FString::Printf(TEXT("area %.0f%%: the creature 2 m past its end is not"), Case.AreaPercent),
+		TestEqual(FString::Printf(TEXT("area %.0f%%: the creature 3 m past its end is not"), Case.AreaPercent),
 				  RowAreasHealth(Past), PastHad, 0.01f);
 	}
 	return true;
@@ -407,9 +408,10 @@ CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasBuffTest,
 	ACataclysmPlayerCharacter* Player = RowAreasPlayer(World);
 	UCataclysmAbilitySystemComponent* Its =
 		Player ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)) : nullptr;
-	// WAR SHOUT'S CELL, and an ally 15 metres away.
+	// WAR SHOUT'S CELL, and an ally 15 metres away. ITS DAMAGE ALONE: a grant on any other stat writes the character's stats again, and
+	// the area of effect set below with them.
 	UCataclysmSelfBuffSkill* Shout = Its ? RowAreasBuff(Its, Player,
-		TEXT("Duration=10; Grants=damage:increased:20,armor:increased:15; AllyRadius=10; AllySharePercent=50")) : nullptr;
+		TEXT("Duration=10; Grants=damage:increased:20; AllyRadius=10; AllySharePercent=50")) : nullptr;
 	ACataclysmEnemyCharacter* Ally = RowAreasCreature(World, 15.0f, 0.0f);
 	if (!TestTrue(TEXT("set-up: a player with a shout, and an ally"), Shout && Ally))
 	{

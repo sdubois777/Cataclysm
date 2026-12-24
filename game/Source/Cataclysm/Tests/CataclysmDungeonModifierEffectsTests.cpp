@@ -37190,8 +37190,12 @@ bool FCataclysmRiftsHuntTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("its brain chases the player"), ThinksOnce(Brain), static_cast<int32>(ECataclysmBrainAction::Chasing));
 	TestTrue(TEXT("whom it has taken for its target"), Brain->CurrentTarget.Get() == Player.Character);
 
-	// CONTROL: THE SAME HUNTER SEEING ONLY AS FAR AS ITS KIND DOES NOTICES NOBODY FROM THERE.
+	// CONTROL: THE SAME HUNTER SEEING ONLY AS FAR AS ITS KIND DOES NOTICES NOBODY FROM THERE, once it has forgotten the player: for
+	// five seconds it goes on after whom it noticed (2026-12-23).
 	Hunter->SightRadiusMultiplier = 1.0f;
+	World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1f;
+	// ONCE IT HAS FORGOTTEN THEM: for five seconds it goes on after whom it noticed (2026-12-23).
+	World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1;
 	TestNotEqual(TEXT("CONTROL: with its kind's sight it does not chase"), ThinksOnce(Brain),
 				 static_cast<int32>(ECataclysmBrainAction::Chasing));
 	Hunter->SightRadiusMultiplier = Effects::AbyssalRiftsHunterSightMultiplier;
@@ -38739,6 +38743,9 @@ namespace CataclysmDungeonModifierEffectsTest
 			Whom->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
 			return KillIt(Test, Player, Whom);
 		}
+		// NOTHING BY CHANCE: a Beguiling one charms the player, whose next blow is then nothing, and one may evade.
+		Whom->ModifierRows.Remove(FName(UCataclysmEnemyModifiers::BeguilingRow));
+		Whom->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Whom, 10.0f);
 		return Test.TestTrue(TEXT("it remembers the blow"), Whom->bStruckAsABearer);
 	}
@@ -38853,8 +38860,9 @@ bool FCataclysmProcessionWalksTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("nobody can hurt it"), Coffin->bCannotBeHurt);
 	TestTrue(TEXT("and nobody goes for it"), Coffin->IsNeverATarget());
+	// THE BOX THAT STANDS IN FOR ITS MODEL HANGS 1.2 METRES UP; one on the ground lies under 5 centimetres.
 	TestTrue(TEXT("it is carried above the ground"),
-			 Procession->CoffinDrawn()->Bounds.GetBox().Min.Z > Procession->GroundPlace().Z + 150.0);
+			 Procession->CoffinDrawn()->Bounds.GetBox().Min.Z > Procession->GroundPlace().Z + 80.0);
 	TestEqual(TEXT("the panel says so"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
 			  FString(TEXT("funereal procession: 6 bearers carry a coffin to the way out")));
 
@@ -38867,7 +38875,8 @@ bool FCataclysmProcessionWalksTest::RunTest(const FString& Parameters)
 			 UCataclysmFloorMap::ProcessionToMark(*Mode, After) && FVector2D::Distance(Before, After) > 1.0);
 
 	const float Rest = (Procession->WayLengthCm() - Procession->WalkedCm()) / ACataclysmFunerealProcession::WalkCmPerSecond;
-	WalkTheProcession(Procession, Rest + 30.0f);
+	// TWICE THE TIME: at a corner the coffin waits for its bearers.
+	WalkTheProcession(Procession, 2.0f * Rest + 30.0f);
 	TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
 	TestNull(TEXT("and are gone from this floor"), Procession->BearerAt(0));
 	TestFalse(TEXT("and from its map"), UCataclysmFloorMap::ProcessionToMark(*Mode, After));
@@ -39120,8 +39129,8 @@ bool FCataclysmProcessionDeadTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("from the beginning of their way"), Procession->WalkedCm(), 0.0f, 0.5f);
 
-	// AND A SAVE MADE AFTER THEY LEFT A FLOOR PUTS NOBODY BACK ON IT.
-	WalkTheProcession(Procession, Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond + 30.0f);
+	// AND A SAVE MADE AFTER THEY LEFT A FLOOR PUTS NOBODY BACK ON IT. Twice the time: at a corner the coffin waits for its bearers.
+	WalkTheProcession(Procession, 2.0f * Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond + 30.0f);
 	TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
 	Mode->RestoreWalkState(Mode->WalkStateNow());
 	TestNull(TEXT("**a load does not bring them back to this floor**"), Mode->FunerealProcessionNow());

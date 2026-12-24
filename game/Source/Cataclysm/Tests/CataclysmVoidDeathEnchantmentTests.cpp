@@ -32,6 +32,21 @@ namespace CataclysmVoidDeathEnchantmentTest
 
 	const FVector DeathWithoutTheRow(0.0f, 80.0f * LastVoidMetre, 0.0f);
 
+	/** A plain swing of `Cell` for the player `Who`, in the basic attack's slot. */
+	UCataclysmStrikeSkill* GrantDeathSwing(const FStandPlayer& Who, const FString& Cell)
+	{
+		const FGameplayAbilitySpecHandle Handle = Who.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::BasicAttack, /*Level=*/1, Who.Player);
+		FGameplayAbilitySpec* Spec = Who.System->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Swing = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Swing)
+		{
+			Swing->SkillName = TEXT("Swing");
+			Swing->Params = UCataclysmSkillShapes::ParseParams(Cell);
+		}
+		return Swing;
+	}
+
 	FVector DeathMetres(float East, float North) { return FVector(East * LastVoidMetre, North * LastVoidMetre, 0.0f); }
 
 	/** Kill `Who` by `By`'s hand, with no skill. */
@@ -780,10 +795,11 @@ bool FCataclysmVoidDreadWhisperDrawsTest::RunTest(const FString&)
 	TestTrue(TEXT("and still is after the user has moved"), UCataclysmFear::FleeDirectionFor(Struck.Actor).Y > 0.9f);
 	User.Actor->SetActorLocation(DeathMetres(8.0f, 1.2f));
 	TestTrue(TEXT("beside the user it stands"), UCataclysmFear::FleeDirectionFor(Struck.Actor).IsNearlyZero());
-	// AND ITS BRAIN WALKS IT THERE: on one that keeps its brain, struck by another fighter with the row.
-	FLastVoidFighter Caller(World, DeathWithoutTheRow * -1.0f);
-	FLastVoidCreature Walks(World, DeathWithoutTheRow * -1.0f + DeathMetres(8.0f, 0.0f), /*RarityStep=*/0,
-							/*bKeepsItsBrain=*/true);
+	// AND ITS BRAIN WALKS IT THERE: on one that keeps its brain, struck by another fighter with the row. IT STANDS IN THE MIDDLE OF
+	// THE WORLD, as in `Cataclysm.Fear.`: with no navigation in a test world the engine takes every goal for that middle, and
+	// refuses the walk of one that stands anywhere else.
+	FLastVoidFighter Caller(World, DeathMetres(0.0f, -8.0f));
+	FLastVoidCreature Walks(World, FVector::ZeroVector, /*RarityStep=*/0, /*bKeepsItsBrain=*/true);
 	UCataclysmDebuffSkill* CallerSkill = Caller.GrantRow<UCataclysmDebuffSkill>(TEXT("Void_Wand_Special"));
 	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Walks.Actor->GetController());
 	if (!TestTrue(TEXT("set-up: a third use, on one with a brain"), CallerSkill && Brain)
@@ -1277,17 +1293,21 @@ bool FCataclysmVoidAppetiteMawTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	FLastVoidFighter User(World, FVector::ZeroVector);
-	FLastVoidFighter Plain(World, DeathWithoutTheRow);
+	// PLAYER CHARACTERS: only a player's hit asks whether what it struck is eaten.
+	FStandPlayer User(World);
+	FStandPlayer Plain(World);
+	if (!TestTrue(TEXT("set-up: two players whose skills find their cursor"), User.IsReady() && Plain.IsReady()))
+	{
+		return false;
+	}
+	Plain.Player->SetActorLocation(DeathWithoutTheRow);
 	FLastVoidCreature Eaten(World, DeathMetres(2.0f, 0.0f));
 	FLastVoidCreature Next(World, DeathMetres(5.0f, 0.0f));
 	FLastVoidCreature PlainEaten(World, DeathWithoutTheRow + DeathMetres(2.0f, 0.0f));
 	FLastVoidCreature PlainNext(World, DeathWithoutTheRow + DeathMetres(5.0f, 0.0f));
 	const FString Swings(TEXT("Radius=3; Angle=90; MaxTargets=1"));
-	UCataclysmStrikeSkill* Swing =
-		User.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::BasicAttack, Swings, TEXT("Swing"));
-	UCataclysmStrikeSkill* PlainSwing =
-		Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::BasicAttack, Swings, TEXT("Swing"));
+	UCataclysmStrikeSkill* Swing = GrantDeathSwing(User, Swings);
+	UCataclysmStrikeSkill* PlainSwing = GrantDeathSwing(Plain, Swings);
 	UCataclysmSelfBuffSkill* Skill = User.GrantRow<UCataclysmSelfBuffSkill>(TEXT("Void_Fist_Support"));
 	const TArray<const TCHAR*> Row = {TEXT("Positive_When_Appetite_kills_an_enemy_the_health_it_stil")};
 	const TMap<FName, float> TheMaw = {{FName(UCataclysmEating::LimitPercentStat), 15.0f},
@@ -1298,7 +1318,9 @@ bool FCataclysmVoidAppetiteMawTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestTrue(TEXT("it takes the buff"), User.Use(Skill));
+	User.Fill(/*Attack=*/100.0f);
+	Plain.Fill(/*Attack=*/100.0f);
+	TestTrue(TEXT("it takes the buff"), User.UseAimedAt(Skill, DeathMetres(2.0f, 0.0f)));
 	Swing->SwingOnce();
 	const float Took = Eaten.Lost();
 	TestTrue(TEXT("set-up: a swing takes something and kills nobody"), Took > 0.0f && !Eaten.IsDead());
@@ -1395,7 +1417,12 @@ bool FCataclysmVoidDreadWhisperParanoiaTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	FLastVoidFighter User(World, FVector::ZeroVector);
+	// A PLAYER CHARACTER: who stands round whom is asked for a character alone.
+	FStandPlayer User(World);
+	if (!TestTrue(TEXT("set-up: a player whose skills find its cursor"), User.IsReady()))
+	{
+		return false;
+	}
 	FLastVoidCreature Struck(World, DeathMetres(8.0f, 0.0f));
 	FLastVoidCreature Near(World, DeathMetres(8.0f, 5.0f));
 	UCataclysmDebuffSkill* Skill = User.GrantRow<UCataclysmDebuffSkill>(TEXT("Void_Wand_Special"));
@@ -1406,12 +1433,13 @@ bool FCataclysmVoidDreadWhisperParanoiaTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	User.Fill(/*Attack=*/100.0f);
 	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, DeathMetres(8.0f, 0.0f)));
 	TestTrue(TEXT("set-up: it frightens the one and not the other"),
 			 UCataclysmFear::IsFeared(Struck.Actor) && !UCataclysmFear::IsFeared(Near.Actor));
-	UCataclysmMadnessFear::Step(User.Actor);
+	UCataclysmMadnessFear::Step(User.Player);
 	TestTrue(TEXT("Paranoia passes it on"), UCataclysmFear::IsFeared(Near.Actor));
-	const FVector ToTheUser = (User.Actor->GetActorLocation() - Near.Actor->GetActorLocation()).GetSafeNormal2D();
+	const FVector ToTheUser = (User.Player->GetActorLocation() - Near.Actor->GetActorLocation()).GetSafeNormal2D();
 	TestTrue(TEXT("and it leads to the user"),
 			 FVector::DotProduct(UCataclysmFear::FleeDirectionFor(Near.Actor), ToTheUser) > 0.9f);
 	return true;
