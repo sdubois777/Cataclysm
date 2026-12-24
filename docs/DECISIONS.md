@@ -12,6 +12,7 @@ warning.
 - **A blow** is 60 to 90 cm wide at the body: a star of light for 0.15 seconds, 11 pieces that fly away from whoever struck, dust for 0.4 seconds. The game
   now tells the effect where a blow came from; before, it said "up" for every blow, and the pieces flew all round.
 - **A swing** is a thin bright line in the outer 15 cm for 0.1 seconds, and only dust comes behind it.
+- **All of them are drawn before the red warnings on the floor**, so none covers one.
 - **An area** shows how far it reached: low dust and cracks run from the middle to its edge within a quarter of a second. They bend hard, narrow
   evenly from 10 cm to 2.5 and end in a point, and their edges are broken. Toward the sun the floor's edge is a little lighter than the floor, and on the
   other side lies its shadow. In the middle four slabs lie loose. A thin glow lies in the cracks' inner half for 0.15 seconds; all is gone after 0.8. The

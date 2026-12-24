@@ -71,6 +71,17 @@ def test_a_blow_is_found_at_once_and_its_pieces_fly_away_from_whoever_struck():
     assert on >= 2.0 * all_round, "the pieces fly all round and not away"
 
 
+def test_every_general_effect_is_drawn_before_the_warnings_on_the_floor():
+    """Seen in the pictures of 2026-12-24: a crack lay over a red warning. Each place in the game that starts one says it, before it starts it."""
+    folder = ROOT / "game/Source/Cataclysm/AbilitySystem"
+    for name, places in {"Impact": 1, "Ground": 2, "Strike": 1, "Cast": 1, "Projectile": 1}.items():
+        text = (folder / f"Cataclysm{name}Effect.cpp").read_text(encoding="utf-8")
+        starts = re.split(r"UNiagaraFunctionLibrary::SpawnSystem\w+\(", text)[1:]
+        assert len(starts) == places, name
+        for start in starts:
+            assert "SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);" in start.split("Component->Activate(")[0], name
+
+
 def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
     area = EFFECTS["NS_Impact_Ground"]
     assert max(spec["life"][1] for spec in area.values()) <= 0.8
