@@ -1,206 +1,55 @@
 """The supply wagon of War's dungeon modifier Supply Lines, as numbers only: no Blender in here.
 
-It wears the pictures of War's things (`war_things_surfaces.py`) and is put together from War's own parts (`war_parts.py`). Lengths are centimetres, z is up,
-the wagon drives toward +x and its zero lies on the floor in the middle of the bed.
+It is built from the pieces in `wagon_parts.py` in the pictures of `wagon_surfaces.py`; its canvas and its sacks are simulated cloth (`wagon_cloth.py`) with
+pictures of their own. Lengths are centimetres, z is up, the wagon drives toward +x and its zero lies on the floor in the middle of the bed.
 
 THREE STATES. `whole`: covered, loaded, four sound wheels. `damaged`: it still drives, but it leans on a wheel that has lost a third of its rim,
-the canvas is torn off its hoops and the load hangs over the side. `wreck`: broken in two, seven large pieces that stay where they fell.
-THE WHEELS ARE PARTS OF THEIR OWN: each turns about its own zero, round the axis y. `PLACES` of a state says where each part stands.
+the canvas is torn off its hoops and the load hangs over the side. `broken`: in two halves, seven large pieces that stay where they fell.
+THE WHEELS ARE PARTS OF THEIR OWN: each turns about its own zero, round the axis y. A state says where each of its parts stands.
 """
 
 from __future__ import annotations
 
-import numpy as np
-from war_parts import LONG_CM, Pile, turn, unit
-from war_things_surfaces import EDGE, STRIPS
+import functools
 
-AHEAD, LEFT, UP = np.eye(3)
+import numpy as np
+from wagon_cloth import BACK, FLOOR, FOOT, FOOT_UP, FRONT, HALF, HOOPS, ROUND, cord_holes, fallen, hoop_line, light, outward, rag, rope_ways, smooth_looks, spot
+from wagon_parts import AHEAD, LEFT, UP, Stack, wheel
+from war_parts import turn, unit
+
 NOWHERE = (0.0, 0.0, 0.0)
 #: The axles: how far ahead, and how large their wheels are. A wheel's middle runs `TRACK` beside the wagon's.
 AXLES = {"back": (-84.0, 52.0), "front": (80.0, 45.0)}
-TRACK = 76.0
-#: The bed: its floor's height, half its width there, and where it begins and ends.
-FLOOR, HALF, BACK, FRONT = 77.0, 55.0, -136.0, 124.0
-HOOPS = (-121.0, -46.0, 32.0, 108.0)
-#: How many triangles a state may have, all its parts together.
-MOST = 6000
+TRACK = 78.0
+#: How many triangles a state may have, all its parts together: one wagon in a dungeon, and the player walks beside it the whole way.
+MOST = 25000
 
 
-class Stack(Pile):
-    """War's `Pile` with what a wagon is made of. `piece` marks where a piece begins, so that it can be turned or moved as a whole afterwards."""
-
-    @staticmethod
-    def strip(surface):
-        low, high = STRIPS[surface]
-        return low + EDGE, (high - low - 2 * EDGE) * LONG_CM
-
-    def dirty(self, first=0, soot=(), least=0.0):
-        """What was built since `first` gets dark where smoke or a fire was: `soot` holds places and how far each reaches."""
-        start = sum(len(c) for c in self.corners[:first])
-        points = np.vstack(self.corners)
-        dark = np.ones(len(points))
-        for at, reach in soot:
-            dark = np.minimum(dark, np.clip(np.linalg.norm(points - at, axis=1) / reach - 0.25, least, 1))
-        for face, colour in zip(self.faces, self.colours, strict=True):
-            if min(face) >= start:
-                colour[:, 1:3] *= dark[list(face)][:, None]
-
-    def piece(self):
-        return len(self.corners)
-
-    def move(self, first, how):
-        """Every piece since `first` moved by a function of its corners."""
-        for k in range(first, len(self.corners)):
-            self.corners[k] = np.asarray(how(self.corners[k]), float)
-
-    def lay(self, first, axis=UP, degrees=0.0, to=(0, 0, 0), about=(0, 0, 0)):
-        self.move(first, lambda p: turn(p, axis, degrees, about) + np.asarray(to, float))
-
-    def board(self, a, b, wide, high, up=UP, torn=(0.0, 0.0), bow=0.8, rows=2, surface="oak"):
-        """A plank from a to b. An end that is `torn` runs out in splinters of about that length."""
-        a, b = np.asarray(a, float), np.asarray(b, float)
-        way = a + (b - a) * np.linspace(0, 1, rows)[:, None]
-        ahead, up = unit(b - a), np.asarray(up, float)
-        side = unit(np.cross(up, ahead))
-        top = np.cross(ahead, side)
-        section = np.array(((1, -1), (1, 1), (self.rng.uniform(-0.4, 0.4), 1), (-1, 1), (-1, -1), (self.rng.uniform(-0.4, 0.4), -1)), float)
-        rings = []
-        for k in range(rows):
-            off = top * bow * np.sin(np.pi * k / max(rows - 1, 1)) * self.rng.uniform(-1, 1) + self.rng.uniform(-0.3, 0.3) * side
-            size = np.array((wide, high)) / 2 * self.rng.uniform(0.96, 1.03)
-            rings.append(way[k] + off + (section[:, :1] * size[0]) * side + (section[:, 1:] * size[1]) * top + self.rng.uniform(-0.25, 0.25, (6, 3)))
-        rings = np.array(rings)
-        for ring, sign, deep in ((0, -1, torn[0]), (-1, 1, torn[1])):
-            # A BREAK RUNS ASLANT, or leaves a notch: with its point in the middle it looked like a fence's pale.
-            sides = self.rng.permutation((-0.9, 1.0)) if self.rng.uniform() < 0.65 else self.rng.uniform(0.4, 1.0, 2)
-            reach = np.array((sides[0], min(sides) - self.rng.uniform(-0.3, 0.5), sides[1])) * deep * self.rng.uniform(0.6, 1.2, 3) if deep else self.rng.uniform(-1.2, 1.2, 3)
-            rings[ring] += sign * ahead * np.array(reach)[[0, 0, 1, 2, 2, 1]][:, None]
-        self.loft(rings, surface, "oak_end" if surface == "oak" and not any(torn) else surface, own_sides=True, wear=(1, 0.6, 0.6, 1, 0.3, 0.3))
-
-    def box(self, middle, size, about=UP, degrees=0.0, surface="oak"):
-        """Twelve triangles: the inside of a crate, a batten, a block."""
-        x, y, z = np.asarray(size, float) / 2
-        rings = np.array([[(e * x, y, -z), (e * x, y, z), (e * x, -y, z), (e * x, -y, -z)] for e in (-1, 1)]) + self.rng.uniform(-0.3, 0.3, (2, 4, 3))
-        self.loft(turn(rings, about, degrees) + np.asarray(middle, float), surface, surface, own_sides=True, wear=(0.5,) * 4)
-
-    def barrel(self, foot, axis=UP, long=60.0, thick=21.0, around=9, open_=False):
-        """Staves with three iron hoops; its lid lies a little lower than its rim."""
-        bulge = [(0.0, 0.90), (0.2, 0.98), (0.5, 1.05), (0.8, 0.98), (1.0, 0.90), (1.0, 0.80), (0.05 if open_ else 0.95, 0.79)]
-        self.turned(foot, axis, [(s * long, r * thick) for s, r in bulge], "oak", around, 0.012, ends=True)
-        for s, high in ((0.07, 4.2), (0.30, 3.6), (0.92, 4.2)):
-            s += self.rng.uniform(-0.012, 0.012)
-            at = [s * long - high / 2, s * long + high / 2]
-            self.turned(foot, axis, [(k, np.interp(k / long, (0, 0.2, 0.5, 0.8, 1), (0.90, 0.98, 1.05, 0.98, 0.89)) * thick + 0.7) for k in at], "rust", around, 0.008, ends=False, wear=0.7)
-
-    def sack(self, at, along, long=62.0, thick=17.0, flat=0.72, floor=None, around=8):
-        """A full sack that lies: its neck is tied with rope and its cloth opens again behind the knot."""
-        first, along = self.piece(), unit(along)
-        k = self.rng.uniform(0.92, 1.08)
-        profile = [(0.0, 0.40), (0.06, 0.78), (0.30, 1.02), (0.60, 1.0 * k), (0.80, 0.74), (0.90, 0.30), (0.94, 0.26), (1.06, 0.50)]
-        self.turned(np.asarray(at, float) - along * long / 2, along, [(s * long, r * thick) for s, r in profile], "linen", around, 0.10)
-        middle = np.asarray(at, float)[2]
-        low = middle - thick * flat if floor is None else floor
-        self.move(first, lambda p: np.column_stack((p[:, :2], np.maximum(middle + (p[:, 2] - middle) * flat, low + 0.02 * np.abs(p[:, 0] - p[:, 1])))))
-        neck = np.asarray(at, float) + along * long * 0.42
-        self.turned(neck - along * 1.6, along, [(0, thick * 0.34), (3.2, thick * 0.34)], "rope", 6, 0.05, ends=False)
-
-    def crate(self, middle, size, degrees=0.0, lid=True):
-        """A box with battens at its edges. Without `lid` one looks into it."""
-        first = self.piece()
-        x, y, z = np.asarray(size, float) / 2
-        self.box((0, 0, 0 if lid else -z * 0.45), (2 * x - 3, 2 * y - 3, 2 * z - 3 if lid else z))
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                self.box((sx * (x - 2), sy * (y - 2), 0), (5.5, 5.5, 2 * z + self.rng.uniform(-1, 1)))
-        for sy in (-1, 1):
-            for up in (-z + 4, z - 4):
-                self.box((0, sy * (y - 0.6), up + self.rng.uniform(-1, 1)), (2 * x - 6, 2.6, 7), AHEAD, self.rng.uniform(-3, 3))
-        for sx in (-1, 1):
-            self.box((sx * (x - 0.6), 0, z - 4), (2.6, 2 * y - 6, 7), LEFT, self.rng.uniform(-3, 3))
-        for k in range(3) if lid else ():
-            self.box((0, (k - 1) * 2 * y / 3, z + self.rng.uniform(-0.3, 1)), (2 * x + 2, 2 * y / 3 - 1.2, 2.2), UP, self.rng.uniform(-1, 1))
-        self.lay(first, UP, degrees, middle)
-
-    def stuck_bolt(self, at, way, long=52.0):
-        """A bolt that hit the wood and stayed: `way` runs from its point to its end."""
-        at, way = np.asarray(at, float), unit(way)
-        self.board(at - way * 4, at + way * long, 2.2, 2.2, unit(np.cross(way, (0.2, 1, 0.3))), bow=0)
-        for degrees in (20, 140, 260):
-            out = turn(unit(np.cross(way, (0.3, 0.2, 1))), way, degrees)
-            self.board(at + way * (long - 15) + out * 2.4, at + way * (long - 1) + out * 2.8, 4.6, 0.6, np.cross(way, out), bow=0, surface="leather")
+# the bed ---------------------------------------------------------------------------------------------------------------------
 
 
-def ring_part(p, radius, wide, high, a0, a1, steps, surface, closed=False, rough=0.25, lift=None):
-    """A part of a wheel's rim round y: from the turn a0 to a1, `wide` from inside to outside, `high` along the axle."""
-    a = np.linspace(a0, a1, steps, endpoint=not closed)
-    r = np.full(len(a), float(radius)) + p.rng.uniform(-rough, rough, len(a)) + (0 if lift is None else np.interp(np.linspace(0, 1, len(a)), np.linspace(0, 1, len(lift)), lift))
-    out = np.stack((np.cos(a), 0 * a, np.sin(a)), 1)
-    section = ((1, 1), (1, -1), (-1, -1), (-1, 1))
-    rings = np.stack([out * (r + s * wide / 2)[:, None] + LEFT * (t * high / 2) + p.rng.uniform(-rough, rough, (len(a), 1)) * LEFT for s, t in section], 1)
-    before = len(p.faces)
-    p.loft(rings[:, ::-1], surface, None if closed else surface, own_sides=True, wear=(0.4, 0.4, 0.4, 0.4) if surface == "rust" else (0.2, 0.2, 0.4, 0.4), closed=closed)
-    if closed and surface == "rust":
-        # THE INNER SIDE OF A SOUND TYRE lies on the wood: nobody sees it.
-        for one in (p.faces, p.places, p.colours):
-            one[before:] = [face for k, face in enumerate(one[before:]) if k % 4]
+def post_y(z):
+    """The middle of the posts at the side boards, which lean outward."""
+    return FOOT + 0.16 * (z - FOOT_UP)
 
 
-def wheel(seed, radius, broken=False, spokes=8):
-    """One wheel, its middle at nought. `broken`: a third of the rim is gone, three spokes are stumps, and the tyre stands off, bent."""
-    p = Stack(seed)
-    rim, tau = radius - 6.2, 2 * np.pi
-    if broken:
-        # THE GAP is a good third of the turn, and at the end the wheel is put down on it. The tyre stands off the wood on both sides of it.
-        ring_part(p, rim, 9.0, 8.2, 2.72, 0.42 + tau, 14, "mud")
-        ring_part(p, radius - 0.6, 1.2, 8.8, 2.5, 0.62 + tau, 17, "rust", lift=(7, 1, 0, 0, 0, 0, 0, 0, 0, 2, 9))
-    else:
-        ring_part(p, rim, 9.0, 8.2, 0, tau, 18, "mud", closed=True)
-        ring_part(p, radius - 0.6, 1.2, 8.8, 0, tau, 18, "rust", closed=True)
-    for k in range(spokes):
-        a = tau * (k + p.rng.uniform(-0.05, 0.05)) / spokes
-        out = np.array((np.cos(a), 0, np.sin(a)))
-        gone = broken and 0.45 < a < 2.7
-        far = radius * p.rng.uniform(0.30, 0.43) if gone else rim - 3
-        lean = LEFT * (k % 2 - 0.5) * 3.0
-        side, end = unit(np.cross(LEFT, out)), 2.6 if not gone else 1.2
-        rings = [[out * r + lean * (1 - r / radius) + side * s * w + LEFT * t * w * 1.25 for s, t in ((1, -1), (1, 1), (-1, 1), (-1, -1))] for r, w in ((8, 3.3), (far, end))]
-        # MUD UP TO THE AXLES: every other spoke has shed its crust.
-        p.loft(np.array(rings), "mud" if k % 3 else "oak", "oak" if gone else None, own_sides=True, wear=(0.5,) * 4)
-    # THE HUB: a turned block with two irons on it and a pin through the axle's end.
-    p.turned(-LEFT * 11, LEFT, [(0, 7.2), (4, 8.6), (11, 11.0), (18, 8.6), (22, 6.8)], "mud", 8, 0.02)
-    for low, high, thick in ((1.0, 4.4, 9.0), (17.4, 21.0, 8.6)):
-        p.turned(-LEFT * 11, LEFT, [(low, thick), (high, thick)], "iron", 8, 0.015, ends=False, wear=0.5)
-    p.turned(LEFT * 10, LEFT, [(0, 4.4), (4.4, 4.0)], "iron", 5, 0.03)
-    if broken:
-        p.lay(0, LEFT, 180)
-    return p
+def board_y(z):
+    return HALF + 1 + 0.16 * (z - 78)
 
 
-#: No hoop is like the next: how high each stands, how far its top hangs over to one side, and how far it is bent out of its round.
-BENT = {"high": (0.93, 1.07, 0.95, 1.04), "aside": (-5.0, 4.0, -3.0, 6.0), "kink": (0.05, -0.035, 0.045, -0.04)}
-
-
-def hoop_line(x, count=17, lean=0.0):
-    """The way of a bent hoop from the right side over the top to the left one; between two hoops it is the mean of both."""
-    high, aside, kink = (np.interp(x, HOOPS, BENT[k]) for k in ("high", "aside", "kink"))
-    a = np.linspace(0, np.pi, count)
-    # FLATTER AT THE TOP than a round: green wood bent over a load.
-    far = 1 + kink * np.sin(3 * a + 0.6) * np.sin(a)
-    y, z = -(HALF + 6) * np.cos(a) * (1 + 0.06 * np.sin(a)) * far + aside * np.sin(a), 112 + 96 * high * np.sin(a) ** 0.75 * far
-    return np.stack((x + lean * np.sin(a), y, z), 1)
-
-
-def hoop(p, x, lean=0.0, start=0.0, end=1.0, count=17):
-    """A hoop, or what is left of it between two shares of its way."""
-    line = hoop_line(x, 40, lean)[int(start * 39) : int(end * 39) + 1]
-    line = line[np.linspace(0, len(line) - 1, max(3, round(count * (end - start)))).astype(int)]
+def hoop(p, x, start=0.0, end=1.0, count=22):
+    """A hoop of split ash, or what is left of it between two shares of its way."""
+    line = hoop_line(x, 120)[int(start * 119) : int(end * 119) + 1]
+    p.sides(FOOT, 0)
+    line = line[np.linspace(0, len(line) - 1, max(4, round(count * (end - start)))).astype(int)]
     ahead = unit(np.gradient(line, axis=0))
-    side = np.cross(AHEAD, ahead)
-    rings = np.stack([line + AHEAD * s * 2.6 + side * t * 1.1 for s, t in ((-1, 1), (-1, -1), (1, -1), (1, 1))], 1) + p.rng.uniform(-0.25, 0.25, (len(line), 4, 3))
-    for k, sign, whole in ((0, -1, start == 0), (-1, 1, end == 1)):
-        if not whole:
-            rings[k] += sign * ahead[k] * p.rng.permutation((-6, 0, 5, 9))[:, None]
-    p.loft(rings, "oak", "oak", own_sides=True, wear=(0.6,) * 4)
+    side = outward(line)
+    section = np.array(((0.8, 1), (1, 0.4), (1, -1), (-1, -1), (-1, 0.4), (-0.8, 1)))
+    rings = line[:, None] + (section[:, :1] * 2.5) * AHEAD + (section[:, 1] * 1.15)[None, :, None] * side[:, None] + p.rng.uniform(-0.07, 0.07, (len(line), 6, 3))
+    for k, sign, whole_ in ((0, -1, start == 0), (-1, 1, end == 1)):
+        if not whole_:
+            rings[k] += sign * ahead[k] * p.rng.permutation((-6, -2, 2, 5, 9, 4))[:, None]
+    p.loft(rings, "oak", "oak", own_sides=True, wear=(0.6, 0, 0, 0, 0.6, 0))
 
 
 def bed(p, back=BACK, front=FRONT, torn=(0.0, 0.0), sides=("whole", "whole"), hoops=(1, 1, 1, 1), tail=True):
@@ -209,43 +58,65 @@ def bed(p, back=BACK, front=FRONT, torn=(0.0, 0.0), sides=("whole", "whole"), ho
     `torn`: how far the splinters of a broken end reach. `sides`, right and left: "whole", or "open" where the upper board has been struck off."""
     rng, here = p.rng, lambda x: back - 1 <= x <= front + 1
     for y in (-33, 33):
-        p.beam([(back - 2, y, 66), (front + 3, y, 66)], 10, 13, cut=1.6, every=140, chips=0.4)
+        p.beam([(back - 2, y, 66), (front + 3, y, 66)], 10, 13, cut=1.2, every=140, rough=0.2, chips=0.3)
     for k in range(5):
-        y = (k - 2) * 2 * HALF / 5
-        p.board((back + rng.uniform(-5, 3) + (torn[0] > 0) * rng.uniform(-13, 16), y, FLOOR - 2), (front + rng.uniform(-3, 5) + (torn[1] > 0) * rng.uniform(-16, 13), y, FLOOR - 2), 2 * HALF / 5 - 0.9, 3.6, torn=[t * rng.uniform(0.4, 1.5) for t in torn])
+        y, wide = (k - 2) * 2 * HALF / 5, 2 * HALF / 5
+        ends = [t * rng.uniform(0.5, 1.4) for t in torn]
+        p.board((back + rng.uniform(-5, 3) + (torn[0] > 0) * rng.uniform(-13, 16), y, FLOOR - 2), (front + rng.uniform(-3, 5) + (torn[1] > 0) * rng.uniform(-16, 13), y, FLOOR - 2), wide - rng.uniform(0.5, 1.5), 3.6, torn=ends)
+        if tail or torn[0]:
+            for x in (-124, -46):
+                if here(x) and not (tail and x == -46):
+                    p.nails((x, y, FLOOR - 0.1), UP, LEFT, wide * 0.6, 1.0)
     for x in (-124, -46, 32, 110):
         if here(x):
-            p.board((x, -HALF - 3, 70.5), (x, HALF + 3, 70.5), 8, 5.5)
+            p.board((x, -HALF - 3, 70.5), (x, HALF + 3, 70.5), 8, 5.5, uneven=1.2)
     for sign, state in zip((-1, 1), sides, strict=True):
-        out = LEFT * sign
-        for row, (low, high) in enumerate(((79, 98), (99, 117))):
-            a, b, ends = back + rng.uniform(-3, 2), front + rng.uniform(-2, 3), list(torn)
+        out = unit(LEFT * sign + UP * -0.16)
+        for row, (low, high) in enumerate(((78.5, 97), (98.4, 116))):
+            a, b, ends = back + rng.uniform(-4, 2), front + rng.uniform(-2, 4), list(torn)
             if row == 1 and state == "open":
                 a, ends[0] = back + 0.62 * (front - back), 15.0
-            y = [sign * (HALF + 1 + 0.16 * (z - 78)) for z in (low, high)]
-            p.board((a, np.mean(y), (low + high) / 2), (b, np.mean(y), (low + high) / 2 + rng.uniform(-1.5, 1)), high - low, 3.0, unit(out + UP * -0.16), ends, 1.0, 3, "oak" if row else "mud")
+            z = (low + high) / 2
+            ways = (a, sign * board_y(z), z), (b, sign * board_y(z), z + rng.uniform(-0.9, 0.9))
+            if row == 1 and sign == -1 and state == "whole" and not any(torn):
+                # THIS ONE HAS SPLIT from its rear end, as dry oak does along its nails.
+                p.split_board(ways[1], ways[0], high - low, 2.6, out, 0.52, 3.2)
+            else:
+                p.board(*ways, high - low - rng.uniform(0, 0.8), 2.6, out, ends, 0.8, 3, "oak" if row else "mud", uneven=1.1)
         for k, x in enumerate(HOOPS):
             if not here(x):
                 continue
-            top = 122 if state == "whole" or k > 1 else rng.uniform(96, 104)
-            y0, y1 = sign * (HALF + 5), sign * (HALF + 5 + 0.16 * (top - 66))
-            p.board((x, y0, 66), (x + rng.uniform(-1, 1), y1, top), 7.5, 5.5, out)
-            for z in (88,):
-                p.rivet((x + rng.uniform(-1, 1), sign * (HALF + 7.6 + 0.16 * (z - 66)), z), out, 1.5, 3)
-    for x, whole in zip(HOOPS, hoops, strict=True):
-        if here(x) and whole:
-            start, end = (0.0, 1.0) if whole == 1 else whole
+            top = FOOT_UP + rng.uniform(0, 2) if state == "whole" or k > 1 else rng.uniform(96, 104)
+            p.board((x, sign * post_y(66), 66), (x + rng.uniform(-0.8, 0.8), sign * post_y(top), top), 7.5, 4.4, out, uneven=0.8)
+            for z in (87, 107)[: 2 if top > 108 else 1]:
+                p.nails((x, sign * (post_y(z) + 2.25), z), out, AHEAD, 3.8, 1.0)
+    for x, whole_ in zip(HOOPS, hoops, strict=True):
+        if here(x) and whole_:
+            start, end = (0.0, 1.0) if whole_ == 1 else whole_
             # UNDER THE CANVAS a hoop needs fewer bends.
-            hoop(p, x, rng.uniform(-4, 4), start, end, 9 if x == HOOPS[2] and tail else 17)
-    # THE FRONT BOARD stands; the tail board hangs down on two ropes and serves as a table.
+            hoop(p, x, start, end, 12 if tail and x in HOOPS[1:3] else 22)
+    # THE FRONT BOARDS stand; the tail board hangs down on two ropes and serves as a table.
     if front == FRONT:
-        for z, high in ((88, 19), (108, 18)):
-            p.board((FRONT - 1, -HALF - 2, z), (FRONT - 1, HALF + 2, z + rng.uniform(-1, 1)), high, 3, AHEAD, rows=3)
+        for z, high in ((88, 18.5), (107.6, 18)):
+            p.board((FRONT - 1, -HALF - 1, z), (FRONT - 1, HALF + 1, z + rng.uniform(-1, 1)), high, 2.8, AHEAD, rows=3, uneven=1.0)
+        for y in (-38, 38):
+            p.board((FRONT + 1.6, y, 80), (FRONT + 1.6, y + rng.uniform(-1, 1), 115), 6.5, 2.4, AHEAD)
+            for z in (87, 108):
+                p.nails((FRONT + 2.9, y, z), AHEAD, LEFT, 3.4, 0.9)
     if tail and back == BACK:
+        away = unit((-0.9, 0, 0.42))
         for k, out in enumerate((10, 26)):
-            p.board((BACK - 4 - out * 0.42, -HALF + 1, FLOOR - 4 - out * 0.9), (BACK - 4 - out * 0.42, HALF - 3, FLOOR - 4 - out * 0.9 + rng.uniform(-2, 2)), 15.5, 3, (-0.9, 0, 0.42), (0, 7.0 * k), rows=3)
+            z = FLOOR - 4 - out * 0.9
+            p.board((BACK - 4 - out * 0.42, -HALF + 1, z), (BACK - 4 - out * 0.42, HALF - 3, z + rng.uniform(-1.5, 1.5)), 15.5, 2.6, away, (0, 7.0 * k), rows=3, uneven=1.2)
+        for y in (-34, 30):
+            at = np.array((BACK - 4 - 18 * 0.42, y, FLOOR - 4 - 18 * 0.9))
+            down = np.cross(LEFT, away)
+            p.board(at - down * 16 - away * 1.9, at + down * 16 - away * 1.9, 6, 2.2, away)
+            for s in (-8.5, 8.5):
+                p.nails(at + down * s + away * 1.3, away, LEFT, 3.2, 0.9)
         for sign in (-1, 1):
-            p.rope([(BACK + 4, sign * (HALF + 7), 108), (BACK - 6, sign * (HALF + 3), 82), (BACK - 15, sign * (HALF - 4), 54)], 1.2, 4, count=4)
+            p.rope([(BACK + 4, sign * (HALF + 6), 108), (BACK - 6, sign * (HALF + 2), 82), (BACK - 15, sign * (HALF - 5), 54)], 1.1, 6, count=7)
+            p.turned((BACK - 15.4, sign * (HALF - 5), 53), (-0.9, 0, 0.42), [(0, 1.6), (1.6, 2.3), (3.2, 1.4)], "rope", 7, 0.08)
 
 
 def running_gear(p, front=True, back=True):
@@ -254,9 +125,10 @@ def running_gear(p, front=True, back=True):
         if not wanted:
             continue
         x, radius = AXLES[name]
-        p.beam([(x, -TRACK + 11, radius), (x, TRACK - 11, radius)], 11, 11, surface="mud", cut=1.8, every=160, chips=0.4)
-        p.board((x, -46, 58.5), (x, 46, 58.5), 13, max(5.0, 60 - radius))
-        p.band((x, -33, 60), LEFT, 14, 19, 5, 0.8, nailed=())
+        p.beam([(x, -TRACK + 11.5, radius), (x, TRACK - 11.5, radius)], 11, 11, surface="mud", cut=1.4, every=160, rough=0.2, chips=0.3)
+        p.board((x, -46, 58.5), (x, 46, 58.5), 13, max(5.0, 60 - radius), uneven=1.2)
+        for y in (-33, 33):
+            p.band((x, y, 60), LEFT, 14, 19, 5, 0.7, nailed=(2, 3) if y < 0 else ())
         for sign in (-1, 1):
             p.board((x, sign * 38, radius + 3), (x + (38 if name == "back" else -38), sign * 33, 62), 5, 4.5, LEFT, bow=0)
 
@@ -264,160 +136,204 @@ def running_gear(p, front=True, back=True):
 def drawbar(p):
     """A short pole between two braces, with an iron ring at its tip: two soldiers pull at it on ropes (`ropes`)."""
     x, z = AXLES["front"]
-    p.beam([(x - 8, 0, z + 6), (178, 2, 62)], (10, 7.5), (10, 7.5), cut=1.6, every=75, chips=0.4)
+    p.beam([(x - 8, 0, z + 6), (178, 2, 62)], (10, 7.5), (10, 7.5), cut=1.3, every=75, rough=0.2, chips=0.3)
     for sign in (-1, 1):
-        p.board((x - 4, sign * 34, z + 6), (142, sign * 6, 57), 7, 6)
-    p.band((172, 2, 61), (1, 0, 0.12), 8, 8, 5, 0.8, nailed=(2,))
-    a = np.arange(8) / 8 * 2 * np.pi
-    p.rope(np.column_stack((183 + 6.0 * np.cos(a), 2 + 1.8 * np.sin(a), 62 + 5.7 * np.sin(a))), 1.4, 3, surface="iron", closed=True)
+        p.board((x - 4, sign * 34, z + 6), (142, sign * 6, 57), 7, 6, uneven=0.5)
+    for at, wide in ((139, 9.2), (172, 8)):
+        p.band((at, 2 * (at - 72) / 106, z + 6 + (at - 72) * 0.105), (1, 0, 0.12), wide, wide, 4.5, 0.6, nailed=(0, 1, 2))
+    many = p.sides(7.4)
+    a = np.arange(many) / many * 2 * np.pi
+    p.rope(np.column_stack((184 + 6.4 * np.cos(a), 2 + 1.8 * np.sin(a), 62 + 6.0 * np.sin(a))), 1.4, 6, surface="iron", closed=True)
 
 
 #: Where the two ropes are tied to the drawbar, and where they end, at the hips of the two who pull: the game may put a rope of its own between the ring and their hands instead.
-RING = np.array((187.0, 2.0, 60.0))
+RING = np.array((189.0, 2.0, 60.0))
 HANDS = ((221.0, -36.0, 92.0), (232.0, 39.0, 90.0))
 
 
 def ropes(p, lying=False):
-    """The two ropes they pull on, each with a loop that goes over the shoulder. `lying`: dropped on the floor."""
+    """The two ropes they pull on: each knotted round the ring, and at its end laid back to a loop that goes over the shoulder, bound with cord. `lying`: dropped on the floor."""
     for k, hand in enumerate(HANDS):
-        hand = np.array(hand) * ((0.98, 1.1, 0) if lying else 1) + (0, 0, 1.6 if lying else 0)
-        start = np.array((187.0, 2, 4)) if lying else RING
-        mid = (start + hand) / 2 + ((0, 9 - 14 * k, 0) if lying else (0, 0, -5))
-        p.rope([start, mid, hand], 1.7, 3, count=5)
-        a = np.linspace(0, 2 * np.pi, 9)[:-1]
-        out = unit(hand - start) if not lying else np.array((0.8, 0.6 - k, 0))
-        across = unit(np.cross(UP, out)) if lying else unit(np.array((0.15, 0.2, -1.0)))
-        p.rope(hand + out * 15 + np.cos(a)[:, None] * out * 15 + np.sin(a)[:, None] * across * 9, 1.8, 4, closed=True)
+        hand = np.array(hand) * ((0.98, 1.1, 0) if lying else 1) + (0, 0, 1.9 if lying else 0)
+        start = np.array((189.0, 2, 4)) if lying else RING + (0, (k - 0.5) * 2.5, 0)
+        out = unit(hand - start) if not lying else unit((0.8, 0.6 - k, 0))
+        across = unit(np.cross(UP, out)) if lying else unit(np.array((0.15, 0.2, -1.0)) - out * (np.array((0.15, 0.2, -1.0)) @ out))
+        mid = (start + hand) / 2 + ((0, 9 - 14 * k, 0) if lying else (0, 0, -6))
+        # THE LOOP: a drop, narrow where it is bound and wide where the shoulder goes through.
+        a = np.linspace(0.0, 1.0, 13)[1:-1]
+        loop = [hand + out * (31 * np.sin(np.pi * s) ** 0.8 + 3) + across * (-10.5 * np.sin(2 * np.pi * s) * (0.55 + 0.45 * np.sin(np.pi * s)) - 1.5 + 3 * s) for s in a]
+        back = hand - out * 5 + across * 1.9
+        bound = hand - out * 6 - across * 1.4
+        p.rope([start + out * 1.5, mid, bound - out * 14 + across * 0.5, bound], 1.6, 7, every=8, soft=0.02)
+        p.rope([bound, hand - across * 1.5, *loop, hand + across * 1.6, back, hand - out * 11 + across * 2.0], 1.6, 8, every=2.4, soft=0.02)
+        # ITS END is tied off with thin cord, and beyond the cord the strands stand apart.
+        end, away = hand - out * 11 + across * 2.0, unit(across * 0.35 - out)
+        p.turned(end - away * 0.5, away, [(0, 1.7), (0.3, 2.0), (1.5, 2.0), (1.8, 1.7), (4.0, 2.3), (6.0, 2.9), (6.2, 1.0)], "strand", 8, 0.08)
+        p.seized(hand - out * 7, hand - out * 1.5, across, 0.42, 6, (3.3, 1.95))
+        # THE KNOT at the ring: three turns round it and over themselves.
+        if not lying:
+            p.coil(start - (1.8, 0, 0) - AHEAD * 1.2, AHEAD, 4.4, 2.0, 2.3, 1.25, 6, 8)
 
 
-#: The rows of the canvas from its front to behind, and between which two the faded stripe lies that was sewn on.
-ROWS, STRIPE = (121.0, 108, 98, 84, 70, 56, 42, 32, 18, -7, -32, -46, -200), (3, 6)
-STRIPE_WEARS, CANVAS = "banner", "sail"
+# the canvas and the sacks ------------------------------------------------------------------------------------------------------
 
 
-def cover(p, behind=-60.0, columns=17):
-    """The canvas over the front hoops: heavy, so it hangs deep between them; its rear edge is torn, and one tear runs far forward beside the top.
+def spread(p, name, lies, corners, cells, closed=False, thick=0.45, frayed=(), sway=None, wrap=0.0):
+    """A light cloth becomes faces: its places in the picture, its thickness along every edge, and loose threads where it was torn."""
+    rows, columns = corners.shape[:2]
+    spots = np.clip(spot(name, lies), 0, 1)
+    if closed:
+        spots = np.concatenate((spots, spot(name, lies[:, :1] + (wrap, 0))), 1)
+    look = smooth_looks(corners, closed, cells)
+    index = -np.ones((rows, columns), int)
+    faces, places, used, edges = [], [], [], {}
+    for i in range(rows - 1):
+        for j in range(columns if closed else columns - 1):
+            if cells[i, j]:
+                continue
+            k = (j + 1) % columns
+            four, wear = [(i, j), (i, k), (i + 1, k), (i + 1, j)], [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+            for c in four:
+                if index[c] < 0:
+                    index[c] = len(used)
+                    used.append(c)
+            faces.append(tuple(index[c] for c in four))
+            places.append(np.array([spots[c] for c in wear]))
+            for n in range(4):
+                a, b = four[n], four[(n + 1) % 4]
+                if (b, a) in edges:
+                    del edges[(b, a)]
+                else:
+                    edges[(a, b)] = (spots[wear[n]], spots[wear[(n + 1) % 4]])
+    at = tuple(np.array(used).T)
+    out = look[at]
+    held = np.zeros(len(used)) if sway is None else sway[at]
+    shade = np.full(len(used), 0.55)
+    p.add(corners[at], faces, places, held, shade=shade)
+    p.looks.append(out)
+    if closed:
+        return
+    # ITS EDGE is as thick as a hem: a narrow band that turns inward.
+    lines = list(edges.items())
+    band, wears = [], []
+    for k, (_, (u, v)) in enumerate(lines):
+        band.append((4 * k, 4 * k + 1, 4 * k + 2, 4 * k + 3))
+        wears.append(np.array((u, v, v, u)))
+    p.add(np.array([(corners[b], corners[a], corners[a] - look[a] * thick, corners[b] - look[b] * thick) for (a, b), _ in lines]).reshape(-1, 3), band, [w[[1, 0, 3, 2]] for w in wears],
+          None if sway is None else np.array([(sway[b], sway[a], sway[a], sway[b]) for (a, b), _ in lines]).ravel(), shade=np.full(4 * len(lines), 0.35))
+    along = np.array([unit(np.cross(corners[b] - corners[a], look[a])) for (a, b), _ in lines])
+    p.looks.append(np.repeat(along, 4, 0))
+    # LOOSE THREADS hang out of what was torn or burnt, and not out of a hem.
+    rng, loose, spun = p.rng, [], []
+    for (a, b), (u, _) in lines:
+        if not any(test(lies[a]) for test in frayed):
+            continue
+        for _ in range(rng.integers(0, 4)):
+            foot = corners[a] + (corners[b] - corners[a]) * rng.uniform(0, 1)
+            away = unit(np.cross(corners[b] - corners[a], look[a]) + rng.normal(0, 0.45, 3)) + (0, 0, -0.35)
+            long, wide = rng.uniform(1.2, 5.5), unit(corners[b] - corners[a]) * 0.13
+            loose += [foot - wide, foot + wide, foot + away * long]
+            spun.append(np.array((u, u + 0.002, u + (0, 0.004))))
+    if loose:
+        p.add(loose, [(3 * k, 3 * k + 1, 3 * k + 2) for k in range(len(spun))], spun, shade=np.full(len(loose), 0.7))
+        p.looks.append(np.tile(UP, (len(loose), 1)))
 
-    A column of its corners runs along each bend of a hoop and a row along each hoop, so that no hoop comes through the cloth."""
-    rng = p.rng
-    t = np.linspace(0, 1, columns)
-    reach = behind + 14 * np.sin(t * 11 + 0.6) + rng.uniform(-17, 17, columns)
-    reach[[5, 6, 7]] += (30, 88, 38)
-    reach[[2, 3, 12]] -= (34, 20, 26)
-    rows = np.array(ROWS)
-    grid, held = np.empty((len(rows), columns, 3)), np.empty((len(rows), columns))
-    for j in range(columns):
-        x = np.maximum(rows, reach[j])
-        x[0] += rng.uniform(-3, 4)
-        for i, at in enumerate(x):
-            line = hoop_line(max(at, HOOPS[1]), columns)
-            out = unit(np.array((0, line[j, 1] / 1.4, line[j, 2] - 125)))
-            near = np.min(np.abs(at - np.array(HOOPS)))
-            # IT SAGS most beside the top, where water stood in it, and pulls tight toward the lacing.
-            sag = 21 * np.sin(np.pi / 2 * np.clip(near / 38, 0, 1)) ** 1.3 * np.sin(np.pi * t[j]) ** 0.7 * rng.uniform(0.8, 1.15)
-            grid[i, j] = line[j] * (0, 1, 1) + out * (4.4 - sag) + AHEAD * at
-        free = np.clip((-46 - x) / 50, 0, 1)
-        grid[:, j, 2] -= 34 * free**1.3 * np.sin(np.pi * t[j]) + 5 * free * rng.uniform(-1, 1)
-        held[:, j] = np.clip(np.linspace(0, 0.5, len(rows)) + 0.5 * free, 0, 1)
-    # THE HEM hangs over the side boards, drawn down where the rope holds it and slack between.
-    grid[:, [0, -1], 1], grid[:, [0, -1], 2] = (-HALF - 9.5, HALF + 9.5), 103 + 4.0 * np.where(np.arange(len(rows)) % 2, 1, -1)[:, None] + rng.uniform(-1.5, 1.5, (len(rows), 2))
-    line = hoop_line(70, columns)
-    far = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)))) + 3
-    low, tall = p.strip(CANVAS)
-    spots = np.stack(((ROWS[0] - grid[..., 0] + 60) / LONG_CM, np.broadcast_to(low + (tall - np.abs(far % (2 * tall) - tall)) / LONG_CM, grid.shape[:2])), -1)
-    # THE STRIPE runs across the wagon: the length of its cloth lies along the hoops.
-    low, tall = p.strip(STRIPE_WEARS)
-    across = np.clip((ROWS[STRIPE[0]] - np.array(ROWS)) / (ROWS[STRIPE[0]] - ROWS[STRIPE[1]]), 0, 1)
-    sewn = np.stack((np.broadcast_to(far / LONG_CM, grid.shape[:2]), np.broadcast_to((low + across * tall / LONG_CM)[:, None], grid.shape[:2])), -1)
-    faces, places = [], []
-    for i in range(len(rows) - 1):
-        for j in range(columns - 1):
-            # WHERE THE CLOTH ENDS two rows fall together: the face there is a triangle, or none.
-            four = [(i, j + 1), (i, j), (i + 1, j), (i + 1, j + 1)]
-            four = [c for c in four if c[0] == i or grid[i + 1, c[1], 0] < grid[i, c[1], 0] - 0.5]
-            if len(four) > 2:
-                faces.append(tuple(a * columns + b for a, b in four))
-                wears = sewn if STRIPE[0] <= i < STRIPE[1] and j not in (4, 5) else spots
-                places.append([wears[a, b] for a, b in four])
-    shade = np.clip(0.42 + 0.30 * np.sin(grid[..., 0] / 17 + 2) + rng.uniform(-0.2, 0.2, grid.shape[:2]), 0.05, 0.9)
-    p.add(grid.reshape(-1, 3), faces, places, held.ravel(), shade=shade.ravel())
-    p.dirty(soot=(((40, 40, 205), 62), ((112, -30, 190), 50)), least=0.1)
-    return grid
+
+@functools.cache
+def canvas_on():
+    return light("canvas")
 
 
-def lashings(p, hem):
-    """The rope that laces the canvas to the side boards, up through its hem and down round a peg; one more goes over the top."""
-    for sign, column in ((-1, 0), (1, -1)):
+def cover(p):
+    lies, corners, cells = canvas_on()
+    from wagon_cloth import HOLE, LONG, WIDE
+
+    near_hole = lambda c: np.hypot(c[0] - HOLE[0], c[1] - HOLE[1]) < 2 * HOLE[2]  # noqa: E731
+    behind = lambda c: c[1] > 0.55 * LONG and 6 < c[0] < WIDE - 6  # noqa: E731
+    sway = np.clip((-50 - corners[..., 0]) / 40, 0, 1)
+    spread(p, "canvas", lies, corners, cells, frayed=(near_hole, behind), sway=sway)
+
+
+def sack_on(p, number, how=lambda corners: corners):
+    """A sack as it was filled and laid down (`wagon_cloth.sack`), moved by `how`."""
+    lies, corners, cells = light(f"sack{number}")
+    corners = np.asarray(how(corners.reshape(-1, 3)), float).reshape(corners.shape)
+    spread(p, f"sack{number}", lies, corners, cells, closed=True, wrap=ROUND)
+
+
+def tied(p, number, how=lambda corners: corners, ends=True):
+    """The cord round a sack's neck, three turns and two loose ends."""
+    from wagon_cloth import SACK_EVERY, TIED
+
+    _, corners, _ = light(f"sack{number}")
+    corners = np.asarray(how(corners.reshape(-1, 3)), float).reshape(corners.shape)
+    neck, before = corners[TIED // SACK_EVERY].mean(0), corners[TIED // SACK_EVERY - 1].mean(0)
+    along = unit(neck - before)
+    wide = max(1.6, np.linalg.norm(corners[TIED // SACK_EVERY] - neck, axis=1).max() * 0.86)
+    p.coil(neck - along * 1.0, along, 1.6, wide, 1.6, 0.6, 4, 7)
+    side = unit(np.cross(along, UP))
+    for sign in (-1, 1) if ends else ():
+        foot = neck + side * wide * 0.6 * sign + UP * wide * 0.8
+        p.rope([foot, foot + side * 3 * sign + UP * 1.0, foot + side * 5.5 * sign - UP * 2.5 + along * 2], 0.5, 5, count=4)
+
+
+def lashings(p):
+    """The cord that laces the canvas to the side boards, through the holes in its hem and round a peg below each; and the two ropes over the top."""
+    from wagon_cloth import COLUMNS, ROWS, canvas
+
+    lies, fine, _ = canvas()
+    for sign, holes in zip((-1, 1), cord_holes(), strict=True):
         way = []
-        for k, at in enumerate(hem[:-1, column]):
-            if at[0] < -44:
-                break
-            way += [at + (0, sign * 1.2, 1.5), (at[0] - 5, sign * (HALF + 6.5), 88 + p.rng.uniform(-2, 2))][:: 1 if k % 2 else -1]
-        p.rope(np.array(way), 0.9, 3, count=len(way))
-    line = hoop_line(70, 9)
-    p.rope(line + unit(line - (70, 0, 125)) * (np.array((3, 1, -5, -13, -16, -13, -5, 1, 3))[:, None]) + np.column_stack((7 * np.sin(np.arange(9)), 0 * line[:, 1:])), 1.4, 4, count=9)
+        for s, t in holes:
+            i, j = divmod(int(np.argmin(((lies - (s, t)) ** 2).sum(-1))), COLUMNS)
+            assert 0 <= i < ROWS
+            at = fine[i, j]
+            peg = np.array((at[0] - 9.0, sign * (board_y(88) + 2.6), 88 + p.rng.uniform(-1.5, 1.5)))
+            way += [at + (0.7, sign * 0.7, 0.4), at + (-0.8, sign * 0.9, -0.4), peg + (1.2, 0, -0.8), peg + (-1.2, 0, -0.8)]
+            p.turned(peg - (0, sign * 2.6, 0), (0, sign, 0.25), [(0, 0.95), (3.4, 0.8)], "oak", 5, 0.04)
+        p.rope(np.array(way[:-2]), 0.62, 4, count=3 * len(holes))
+    for way, outs in rope_ways():
+        p.rope(way[2:-2] + outs[2:-2] * 1.0, 1.15, 6, count=21)
+        for end, sign in ((2, -1), (-3, 1)):
+            foot = np.array((way[end][0], sign * (board_y(90) + 3.0), 90.0))
+            p.rope([way[end] + outs[end] * 1.0, (way[end] + foot) / 2 + (0, sign * 1.2, 0), foot], 1.15, 6, count=4)
+            p.turned(foot - (0, 0, 2.2), (0.1, 0, 1), [(0, 1.4), (1.5, 2.3), (3.4, 2.2), (4.8, 1.3)], "rope", 7, 0.1)
 
 
-def shield(p, at, out, wide=31.0, spun=0.0, surface="banner"):
-    """A soldier's round shield: boards under painted hide, an iron boss, a rim that blows have bent."""
-    first = p.piece()
-    p.turned((0, 0, 0), UP, [(0, wide), (2.2, wide), (5.2, wide * 0.3)], surface, 11, 0.03)
-    p.turned((0, 0, 1.4), UP, [(1.6, wide + 1.0), (2.6, wide - 2.8)], "rust", 11, 0.03, ends=False)
-    p.turned((0, 0, 4.4), UP, [(0, 9.5), (3.5, 7.5), (6.0, 2.5)], "iron", 7, 0.05)
-    p.lay(first, UP, spun)
-    way = unit(out)
-    p.lay(first, np.cross(UP, way) + (1e-6, 0, 0), np.degrees(np.arccos(way[2])))
-    p.lay(first, to=at)
+# the load, and what soldiers hang on it ---------------------------------------------------------------------------------------
 
 
-def spare(p, at, out, spun=0.0, radius=40.0):
-    """A spare wheel, simpler than the ones it stands on."""
-    first = p.piece()
-    ring_part(p, radius - 5, 9, 7.5, 0, 2 * np.pi, 14, "mud", closed=True)
-    for k in range(6):
-        a = 2 * np.pi * (k + p.rng.uniform(-0.06, 0.06)) / 6
-        way = np.array((np.cos(a), 0, np.sin(a)))
-        side = np.cross(LEFT, way)
-        p.loft(np.array([[way * r + side * s * w + LEFT * t * w for s, t in ((1, -1), (1, 1), (-1, 1), (-1, -1))] for r, w in ((7, 3.0), (radius - 8, 2.3))]), "oak", None, own_sides=True, wear=(0.4,) * 4)
-    p.turned(-LEFT * 9, LEFT, [(0, 7), (9, 10), (18, 7)], "oak", 8, 0.03)
-    p.lay(first, LEFT, spun)
-    way = unit(out)
-    p.lay(first, np.cross(LEFT, way) + (1e-6, 0, 0), np.degrees(np.arccos(np.clip(way[1], -1, 1))))
-    p.lay(first, to=at)
+def load(p, cloth):
+    """What the soldiers wait for: barrels at the back where the canvas is torn, a crate, and sacks right to the front."""
+    p.barrel((-109, 27, FLOOR), (0.02, 0.03, 1), 58, 22, hoops=(0.31, 0.90))
+    p.barrel((-105, -24, FLOOR), (-0.04, -0.02, 1), 52, 20, hoops=(0.31, 0.90))
+    p.crate((-57, 22, FLOOR + 20), (46, 50, 40), 0)
+    for k in range(3):
+        sack_on(cloth, k)
+        if k < 2:  # the neck of the third lies in the dark, under the canvas
+            tied(p, k, ends=k == 0)
 
 
 def war_things(p, lost=False):
-    """What a road through a war leaves on a wagon: shields and a spare wheel tied to its sides, a board nailed over a hole, mud, soot.
+    """What a road through a war leaves on a wagon: a shield tied to each side, a board nailed over a hole, mud, soot.
 
-    `lost`: the spare wheel is gone and one shield hangs by a corner."""
-    if not lost:
-        spare(p, (-6, -HALF - 17, 88), (0.03, -1, 0.17), 11)
-        p.rope([(-20, -HALF - 5, 118), (-14, -HALF - 25, 112), (-9, -HALF - 24, 92)], 1.1, 3, count=4)
-    shield(p, (72, -HALF - 15, 98), (0.06, -1, 0.20) if not lost else (0.25, -1, -0.12), 27, 20)
-    shield(p, (-6, HALF + 15, 97), (0, 1, 0.17), 31, 70, "leather")
-    p.board((-112, -HALF - 6.5, 80), (-58, -HALF - 9.5, 108), 13, 2.2, (0, -1, 0.16), (5, 0), 0.3, 2)
-    for x, z in ((-104, 86), (-64, 103)):
-        p.rivet((x, -HALF - 10.2 + (z < 90) * 1.5, z), (0, -1, 0.16), 1.8, 3)
-    for x, y, z, size in ((-84, -58, 45, 8),):
+    `lost`: one shield hangs by a corner."""
+    p.shield((-9, -HALF - 21, 84), (0.05, -1, 0.10) if not lost else (0.25, -1, -0.12), 31, 20, dented=0.05)
+    p.shield((2, HALF + 21, 86), (0, 1, 0.10), 31, 70, "leather")
+    for x, sign in ((-9, -1), (2, 1)):
+        p.rope([(x - 11, sign * (HALF + 9), 97), (x, sign * (HALF + 17), 113), (x + 9, sign * (HALF + 9), 98)], 0.7, 5, count=7)
+    # A BOARD over a hole, put on in a hurry: aslant, two nails at each end.
+    a, b, out = np.array((-111, -board_y(82) - 2.4, 82)), np.array((-57, -board_y(107) - 2.6, 107)), unit((0, -1, 0.16))
+    p.board(a, b, 12, 2.0, out, (5, 0), 0.3, 2)
+    for at in (a + (b - a) * 0.14, a + (b - a) * 0.93):
+        p.nails(at + out * 1.0, out, np.cross(out, b - a), 7, 1.05)
+    for x, y, z, size in ((-84, -58, 45, 7),):
         p.clod((x, y, z), size, "mud")
 
 
 SOOT = (((112, -50, 118), 58), ((-40, 58, 112), 40), ((-136, 20, 90), 36))
-
-
-def load(p):
-    """What the soldiers wait for: barrels at the back where the canvas is torn, a crate, and sacks right to the front."""
-    p.barrel((-108, 27, FLOOR), (0.02, 0.03, 1), 58, 22)
-    p.barrel((-104, -23, FLOOR), (-0.04, -0.02, 1), 52, 20)
-    p.crate((-57, 22, FLOOR + 20), (44, 50, 40), 6)
-    p.sack((-57, 24, FLOOR + 52), (0.35, 1, 0), 60, 16, 0.70)
-    p.sack((-60, -28, FLOOR + 13), (1, 0.12, 0), 62, 18, 0.70)
-    p.sack((82, -4, FLOOR + 15), (-0.2, 1, 0), 72, 21, 0.72)
-
-
-def small_things(p):
-    """A bucket under the tail, so that somebody seems to have packed it."""
-    p.turned((-120, -20, 44), UP, [(0, 9.0), (18, 11.5), (16, 9.5)], "oak", 7, 0.02)
+#: Where iron on the wagon is rubbed bright: the ring at the drawbar's tip, the shields' bosses.
+RUBBED = (((186, 2, 62), 12), ((-9, -80, 85), 14), ((2, 80, 87), 14))
 
 
 def wheels_of(state_seed, places, broken=()):
@@ -426,22 +342,34 @@ def wheels_of(state_seed, places, broken=()):
         x, radius = AXLES[name.split("_")[0]]
         middle = np.array((x, TRACK * (1 if name.endswith("left") else -1), radius))
         at, tilt = places(middle)
-        parts[f"wheel_{name}" + ("_broken" if name in broken else "")] = (wheel(state_seed + k, radius, name in broken), at, tilt)
+        made = wheel(state_seed + k, radius, name in broken, patched=PATCHED.get(name))
+        if name.endswith("right"):
+            # THE AXLE'S END looks outward.
+            made.lay(0, UP, 180)
+        parts[f"wheel_{name}" + ("_broken" if name in broken else "")] = (made, at, tilt)
     return parts
 
 
+#: Which spoke of which wheel is a branch.
+PATCHED = {"front_right": 2, "back_left": 6}
+
+
 def whole():
-    body, canvas, pull = Stack(711), Stack(712), Stack(713)
+    body, cloth, pull = Stack(711), Stack(712), Stack(713)
     bed(body)
     running_gear(body)
     drawbar(body)
-    load(body)
+    load(body, cloth)
     war_things(body)
-    small_things(body)
-    lashings(body, cover(canvas))
+    sacks = len(cloth.faces)
+    cover(cloth)
+    cloth.drop_unseen(body, until=sacks)
+    lashings(body)
     body.dirty(soot=SOOT, least=0.1)
+    body.rubbed(*RUBBED)
+    body.drop_unseen(cloth)
     ropes(pull)
-    return {"body": (body, NOWHERE, NOWHERE), "ropes": (pull, NOWHERE, NOWHERE), "cloth": (canvas, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (at, NOWHERE))}
+    return {"body": (body, NOWHERE, NOWHERE), "ropes": (pull, NOWHERE, NOWHERE), "cloth": (cloth, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (at, NOWHERE))}
 
 
 #: The damaged wagon has tipped over the line between its front right and its back left wheel, onto what is left of the wheel at its right behind:
@@ -461,32 +389,41 @@ def leaning_turn():
     return tuple(float(np.degrees(k)) for k in (np.arctan2(left[2], up[2]), np.arcsin(-ahead[2]), np.arctan2(ahead[1], ahead[0])))
 
 
+def moved(number, axis, degrees, to, spun=0.0):
+    """A sack taken from where it lay on the sound wagon: turned about its middle, and put so that its middle is at `to`."""
+    middle = light(f"sack{number}")[1].reshape(-1, 3).mean(0)
+    return lambda corners: turn(turn(corners, UP, spun, middle), axis, degrees, middle) + np.asarray(to, float) - middle
+
+
 def damaged():
-    body, rags, pull = Stack(741), Stack(742), Stack(713)
+    body, cloth, pull = Stack(741), Stack(742), Stack(713)
     bed(body, sides=("open", "whole"), hoops=((0.0, 0.34), (0.42, 1.0), 1, 1), tail=False)
     running_gear(body)
     drawbar(body)
     # THE LOAD has slipped to the low side: a barrel hangs over it, a crate is open, a sack has fallen half out.
-    body.barrel((-116, -30, FLOOR + 24), (0.30, -0.93, 0.10), 58, 22)
+    body.barrel((-116, -30, FLOOR + 24), (0.30, -0.93, 0.10), 58, 22, floor=True)
     body.barrel((-106, 28, FLOOR), (0.10, -0.14, 1), 52, 20, open_=True)
     body.crate((-52, 14, FLOOR + 21), (44, 50, 40), 24, lid=False)
-    body.sack((-58, -50, FLOOR + 27), (0.35, -1, -0.55), 62, 17, 0.8, FLOOR - 16)
-    body.sack((-12, -30, FLOOR + 13), (1, 0.5, 0), 62, 18, 0.70)
     body.crate((20, 22, FLOOR + 19), (46, 48, 38), -11)
-    body.sack((76, -24, FLOOR + 14), (-0.2, 1, 0), 66, 19, 0.70)
-    body.sack((84, 24, FLOOR + 14), (0.1, -1, 0), 60, 18, 0.72)
+    for number, how in ((0, moved(0, AHEAD, 32, (-58, -58, FLOOR + 26), 160)), (1, moved(1, UP, 0, (-12, -30, FLOOR + 7), -40)), (2, moved(2, UP, 0, (84, 0, FLOOR + 7)))):
+        sack_on(cloth, number, how)
+        tied(body, number, how)
     for at, way in (((-20, HALF + 8, 92), (-0.3, 1, 0.45)), ((58, HALF + 8, 104), (0.25, 1, 0.55)), ((96, -HALF - 8, 96), (0.2, -1, 0.5)), ((21, 26, FLOOR + 39), (-0.5, 0.35, 1)), ((FRONT + 1, 14, 100), (1, 0.3, 0.6))):
         body.stuck_bolt(at, way)
     war_things(body, True)
     body.dirty(soot=(*SOOT, ((-40, 0, 100), 45)), least=0.05)
+    body.rubbed(*RUBBED)
     body.move(0, leaning)
+    body.drop_unseen()
     # OF THE CANVAS there are rags on the hoops, longest at the front.
-    for x, y0, y1, long, strips in ((108, -58, -14, 58, 4), (107, 10, 56, 44, 4), (33, 14, 60, 50, 3), (32, -60, -36, 34, 2), (-46, 34, 60, 40, 2)):
-        ends = [np.array((x, y, np.interp(y, *hoop_line(x, 40)[:, 1:].T) + 1.5)) for y in (y0, y1)]
-        rags.cloth(*ends, long, strips, 5, 3.0, 4.0, 0.6, "banner" if x == 33 else "sail")
-    rags.move(0, leaning)
+    for k, (x, y0, y1, long) in enumerate(((108, -40, 2, 78), (108, 14, 50, 56), (32, -8, 38, 72), (32, -46, -20, 44), (-46, 12, 46, 58))):
+        lies, corners, cells = rag(x, y0, y1, long, 60 + k)
+        sway = np.broadcast_to(np.linspace(0, 1, len(corners))[:, None], corners.shape[:2])
+        spread(cloth, "canvas", lies, corners, cells, frayed=(lambda _: True,), sway=sway)
+    cloth.move(0, leaning)
+    cloth.looks = [leaning(one) - leaning(np.zeros((1, 3))) for one in cloth.looks]
     ropes(pull)
-    return {"body_damaged": (body, NOWHERE, NOWHERE), "ropes": (pull, tuple(leaning(RING[None])[0] - RING), NOWHERE), "cloth_damaged": (rags, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (leaning(at[None])[0], leaning_turn()), ("back_right",))}
+    return {"body_damaged": (body, NOWHERE, NOWHERE), "ropes": (pull, tuple(leaning(RING[None])[0] - RING), NOWHERE), "cloth_damaged": (cloth, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (leaning(at[None])[0], leaning_turn()), ("back_right",))}
 
 
 def on_floor(p, first, deep=1.0):
@@ -495,21 +432,10 @@ def on_floor(p, first, deep=1.0):
     p.lay(first, to=(0, 0, -low - deep))
 
 
-def crumpled(p, middle, size, degrees, high=9.0, rows=11, columns=9, surface="sail"):
-    """Canvas that fell: folds that run mostly one way, a ragged outline, its rim on the floor."""
-    rng = p.rng
-    a, b = np.meshgrid(np.linspace(-1, 1, rows), np.linspace(-1, 1, columns), indexing="ij")
-    ragged = 1 + rng.uniform(-0.16, 0.16, a.shape)
-    x, y = a * size[0] / 2 * ragged, b * size[1] / 2 * ragged * (1 - 0.2 * a)
-    rim = np.clip(1.15 - np.maximum(np.abs(a), np.abs(b)) ** 3, 0, 1)
-    z = high * rim * (0.42 + 0.34 * np.sin(b * 6.5 + 1.8 * a + 1) + 0.24 * np.sin(b * 11 - 3 * a)) + 1.2
-    grid = turn(np.stack((x, y, z), -1).reshape(-1, 3), UP, degrees) + middle
-    low, tall = p.strip(surface)
-    v = low + (tall - np.abs((y + size[1]) % (2 * tall) - tall)) / LONG_CM
-    u = (x + rng.uniform(0, 100)) / LONG_CM
-    faces = [(i * columns + j, (i + 1) * columns + j, (i + 1) * columns + j + 1, i * columns + j + 1) for i in range(rows - 1) for j in range(columns - 1) if (i, j) not in {(3, 5), (7, 1)}]
-    spot = np.stack((u, v), -1).reshape(-1, 2)
-    p.add(grid, faces, [spot[list(f)] for f in faces], shade=np.clip(0.35 + 0.6 * z / high, 0, 1).ravel())
+def laid_down(number, at, degrees=0.0):
+    """A sack on the floor: as it lay on the bed, and turned."""
+    middle = light(f"sack{number}")[1].reshape(-1, 3).mean(0)
+    return lambda corners: turn(corners, UP, degrees, middle) + (at[0] - middle[0], at[1] - middle[1], -FLOOR - 0.4 + (at[2] if len(at) > 2 else 0))
 
 
 def wreck():
@@ -517,7 +443,6 @@ def wreck():
     # 1, THE BACK HALF lies on its right side boards, its broken end up.
     bed(p, BACK, -14, (0, 17), ("whole", "open"), (1, (0.55, 1.0), 0, 0), tail=False)
     running_gear(p, front=False)
-    p.sack((-70, -20, FLOOR + 13), (1, 0.3, 0), 62, 18, 0.7)
     p.lay(0, AHEAD, 38, about=(0, -HALF, FLOOR))
     p.lay(0, LEFT, -9)
     p.lay(0, UP, 14)
@@ -534,57 +459,92 @@ def wreck():
     p.lay(first, to=(16, -8, 0))
     on_floor(p, first, 2.5)
     first = p.piece()
-    p.beam([(120, 30, 5), (196, 6, 6)], (9, 6.5), (9, 6.5), cut=1.5, every=75, chips=0.4)
-    p.beam([(178, -38, 13), (184, 48, 5)], (5.5, 5), (5.5, 5), cut=1.3, every=50)
+    p.beam([(120, 30, 5), (196, 6, 6)], (9, 6.5), (9, 6.5), cut=1.2, every=75, rough=0.2, chips=0.3)
+    p.beam([(178, -38, 13), (184, 48, 5)], (5.5, 5), (5.5, 5), cut=1.0, every=50, rough=0.2)
     p.board((112, -34, 4), (158, -62, 3), 8, 7, torn=(9, 11))
     on_floor(p, first)
     # 3 to 6: a barrel burst open, another that rolled away, two sacks and boards of the sides.
     first = p.piece()
-    p.barrel((-120, -92, 20), (0.8, 0.6, 0.05), 58, 22, open_=True)
+    p.barrel((-120, -92, 20), (0.8, 0.6, 0.05), 58, 22, open_=True, lost=(3, 4, 9))
     on_floor(p, first)
     first = p.piece()
     p.barrel((44, 104, 0), (0.1, 0.05, 1), 52, 20)
-    p.lay(first, UP, 0)
     on_floor(p, first)
-    p.sack((-38, -96, 13), (0.7, 1, 0), 64, 18, 0.66, 0.0)
-    p.sack((2, -76, 12), (1, -0.35, 0), 58, 17, 0.66, 0.0)
-    for a, b, wide in (((-18, 74, 2.0), (70, 60, 2.6), 18), ((-150, 40, 2.2), (-178, -44, 3.6), 19), ((60, -92, 2.0), (118, -84, 2.0), 17)):
-        p.board(a, b, wide, 3.0, torn=(12, 9), rows=3)
+    for number, how in ((1, laid_down(1, (-46, -104), 50)), (2, laid_down(2, (24, -78), -64))):
+        sack_on(cloth, number, how)
+        tied(p, number, how)
+    for a, b, wide in (((-18, 74, 2.0), (70, 60, 2.6), 18), ((-150, 40, 2.2), (-178, -44, 3.6), 17), ((60, -92, 2.0), (118, -84, 2.0), 17)):
+        p.board(a, b, wide, 2.8, torn=(12, 9), rows=3)
     # THE AXLE broke, and that is why it lies here: its two ends, splintered.
     first = p.piece()
-    p.board((-16, -52, 6), (-24, 8, 7), 11, 11, torn=(0, 17))
-    p.board((-34, 62, 6), (-6, 20, 9), 11, 11, torn=(0, 15))
+    p.board((-16, -52, 6), (-24, 8, 7), 11, 11, torn=(0, 17), cut=1.2)
+    p.board((-34, 62, 6), (-6, 20, 9), 11, 11, torn=(0, 15), cut=1.2)
     on_floor(p, first)
-    crumpled(cloth, (18, 84, 0), (150, 92), 14, 12.0)
-    crumpled(cloth, (40, -118, 0), (96, 62), -24, 9.0, 8, 7, "banner")
-    flat = {"back_right": ((-150, -58, 5), (88, 0, 30)), "back_left": ((-104, 92, 5.0), (86, 0, 100)), "front_right": ((132, -92, 4.6), (91, 0, 10)), "front_left": ((40, 40, 0), None)}
-    parts = {}
-    for k, name in enumerate(flat):
-        at, tilt = flat[name]
-        if tilt is None:
-            continue
-        parts[name] = (wheel(720 + k, AXLES[name.split("_")[0]][1], name != "back_left"), at, tilt)
+    for middle, size, degrees, seed, over in (((10, 88, 0), (210, 150), 14, 71, (((26, 67, 2), (90, 18, 5)), ((-14, 40, 5), (24, 30, 12)))), ((46, -124, 0), (150, 110), -24, 72, ())):
+        spread(cloth, "canvas", *fallen(middle, size, degrees, seed, over), frayed=(lambda _: True,))
+    flat = {"back_right": ((-150, -58, 5), (88, 0, 30)), "back_left": ((-104, 92, 5.0), (86, 0, 100)), "front_right": ((132, -92, 4.6), (91, 0, 10))}
+    # A WRECK DOES NOT MOVE: its wheels lie in the same file as everything else.
+    for k, (name, (at, tilt)) in enumerate(flat.items()):
+        first = p.piece()
+        p.join(wheel(720 + k, AXLES[name.split("_")[0]][1], name != "back_left", patched=PATCHED.get(name)), lambda c, tilt=tilt, at=at: turn(turn(c, AHEAD, tilt[0]), UP, tilt[2]) + np.asarray(at, float) * (1, 1, 0))
+        on_floor(p, first)
     first = p.piece()
-    shield(p, (58, 128, 0), (0.1, 0.12, 1), 31, 40)
-    shield(p, (-62, -126, 0), (-0.14, 0.1, 1), 27, 10, "leather")
+    p.shield((98, 138, 0), (0.1, 0.12, 1), 31, 40)
+    p.shield((-112, -132, 0), (-0.14, 0.1, 1), 31, 10, "leather")
     on_floor(p, first)
     p.dirty(soot=(((-60, 0, 40), 75), ((90, 20, 60), 55)), least=0.05)
-    # A WRECK DOES NOT MOVE: its wheels lie in the same file as everything else.
-    for piece, at, tilt in parts.values():
-        first = p.piece()
-        for corners, faces, places, colours in [piece.done()]:
-            p.faces += [tuple(j + p.count for j in f) for f in faces]
-            p.places += places
-            p.colours += colours
-            p.corners.append(corners)
-            p.count += len(corners)
-        p.move(first, lambda c, tilt=tilt, at=at: turn(turn(c, AHEAD, tilt[0]), UP, tilt[2]) + np.asarray(at, float) * (1, 1, 0))
-        on_floor(p, first)
+    p.rubbed(((98, 138, 6), 14))
+    p.drop_unseen()
     return {"broken": (p, NOWHERE, NOWHERE), "cloth_broken": (cloth, NOWHERE, NOWHERE)}
 
 
 #: Each state: what makes its parts, and how much life the material shows (War has none).
 STATES = {"whole": (whole, 0.0), "damaged": (damaged, 0.0), "broken": (wreck, 0.0)}
+
+def piece(build, cloth=False):
+    """One kind of thing by itself, on the floor at nought."""
+
+    def make():
+        p = Stack(799)
+        build(p)
+        p.rubbed()
+        return {"cloth" if cloth else "body": (p, NOWHERE, NOWHERE)}
+
+    return make
+
+
+def some_boards(p):
+    bed(p, BACK, FRONT, hoops=(1, 0, 0, 0))
+    p.lay(0, to=(110, 55, -60))
+
+
+def a_sack(p):
+    middle = light("sack1")[1].reshape(-1, 3).mean(0)
+    sack_on(p, 1, lambda c: c - (middle[0], middle[1], FLOOR))
+
+
+def a_wheel(p):
+    p.join(wheel(722, AXLES["front"][1], patched=PATCHED["front_right"]))
+    p.lay(0, UP, 180, (0, 0, AXLES["front"][1]))
+
+
+def a_rope(p):
+    ropes(p)
+    p.lay(0, to=(-215, 30, -60))
+
+
+#: What is looked at by itself from 1.5 m: what makes it, the place looked at, and from which side.
+PIECES = {
+    "cover_side": (piece(cover, True), (40, -50, 160), (-0.35, -1, 0.75)),
+    "cover_hole": (piece(cover, True), (62, 40, 185), (0.1, 0.8, 1.0)),
+    "cover_rear": (piece(cover, True), (-45, -20, 165), (-1, -0.5, 0.7)),
+    "sack": (piece(a_sack, True), (0, 0, 10), (0.6, -0.9, 0.9)),
+    "barrel": (piece(lambda p: p.barrel((0, 0, 0), (0.02, 0.03, 1), 58, 22)), (0, 0, 34), (0.3, -1, 0.9)),
+    "wheel": (piece(a_wheel), (0, 0, 45), (0.45, -1, 0.35)),
+    "shield": (piece(lambda p: p.shield((0, 0, 34), (0.1, -1, 0.25), 31, 20)), (0, 0, 34), (0.35, -1, 0.35)),
+    "rope": (piece(a_rope), (14, -8, 30), (0.2, -1, 0.7)),
+    "boards": (piece(some_boards), (10, -8, 42), (-0.35, -1, 0.35)),
+}
 
 if __name__ == "__main__":
     for name, (make, _) in STATES.items():
@@ -593,3 +553,6 @@ if __name__ == "__main__":
         low = np.min([p.size()[0] + at for p, at, _ in parts.values()], 0)
         high = np.max([p.size()[1] + at for p, at, _ in parts.values()], 0)
         print(name, sum(each.values()), each, "from", low.round(), "to", high.round())
+
+
+__all__ = ["AXLES", "LEAN", "MOST", "RING", "STATES", "TRACK", "leaning", "outward", "turn"]

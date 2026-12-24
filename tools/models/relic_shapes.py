@@ -8,14 +8,24 @@ Each relic is `whole` until it is used and `broken` afterwards. A small oil lamp
 from __future__ import annotations
 
 import numpy as np
-from wagon_shapes import AHEAD, LEFT, NOWHERE, UP, Stack
+from wagon_parts import Stack
+from war_surfaces import EDGE, LONG_CM
+from war_things_surfaces import STRIPS
 
-MOST = 6000
+AHEAD, LEFT, UP = np.eye(3)
+NOWHERE = (0.0, 0.0, 0.0)
+
+MOST = 8000
 #: What the drum is covered with: the name of a strip in War's pictures.
 SKIN = "linen"
 
 
 class Relic(Stack):
+    @staticmethod
+    def strip(surface):
+        low, high = STRIPS[surface]
+        return low + EDGE, (high - low - 2 * EDGE) * LONG_CM
+
     def lamp(self, at, fallen=False):
         """A clay lamp as large as a fist with a blackened spout. Fallen it lies on its side: its light has gone out."""
         first = self.piece()

@@ -1,6 +1,6 @@
 """The things that dungeon modifiers put into the world, in Blender: a look at them, and the files for the game.
 
-    blender --background --factory-startup -t 4 --python object_models.py -- look <pictures> <folder> <thing> ... [near|game|grey|close] [<state> ...]
+    blender --background --factory-startup -t 4 --python object_models.py -- look <pictures> <folder> <thing> ... [near|game|game_grey|five|five_grey|grey|close|alone] [<state> ...]
     blender --background --factory-startup -t 4 --python object_models.py -- export <pictures> <folder> [<thing> ...]
 
 `<pictures>` holds the three shared pictures of each Cataclysm: `war_surfaces.py` and `demon_surfaces.py` write them.
@@ -28,7 +28,7 @@ bpy = kit.bpy
 #: how far apart its states stand in the picture from the game's camera, and how they are turned there.
 #: Each state is what makes its parts and how much LIFE it shows, 0 to 1. A part with the same name in two states is the same model.
 THINGS = {
-    "wagon": ("War_SupplyWagon", "wagon_shapes", "STATES", "war_things", 390, -68),
+    "wagon": ("War_SupplyWagon", "wagon_shapes", "STATES", "wagon", 390, -68),
     "rift": ("Demonic_RiftAltar", "altar_shapes", "RIFT", "demon", 390, -70),
     "pact": ("Demonic_PactAltar", "altar_shapes", "PACT", "demon", 340, -70),
     "blood": ("Demonic_BloodAltar", "altar_shapes", "BLOOD", "demon", 340, -58),
@@ -40,6 +40,8 @@ THINGS = {
     "haste": ("War_RelicHaste", "relic_shapes", "HASTE", "war_things", 340, -75),
     "bulwark": ("War_RelicBulwark", "relic_shapes", "BULWARK", "war_things", 340, -75),
     "anchor": ("Demonic_SoulAnchor", "psyker_shapes", "ANCHOR", "demon", 390, -80),
+    "darkseal": ("Void_dark_seal", "dark_seal", "STATES", "void_seal", 480, -90),
+    "threads": ("Void_stair_threads", "stair_threads", "STATES", "void_threads", 560, -70),
     "conduit": ("Demonic_PsychicConduit", "psyker_shapes", "CONDUIT", "demon", 390, -80),
     "pillar": ("Demonic_StonePillar", "psyker_shapes", "PILLAR", "demon", 340, -80),
 }
@@ -54,8 +56,15 @@ CLOSE = {
     "abyss": {"wide": (((40, 130, 150), (1, -0.6, 0.5)),)},
 }
 
-#: What a thing may have in one state, all its parts together (the order of 2026-12-23).
-MOST = 6000
+#: What a thing may have in one state, all its parts together (the coordinator's limits of 2026-12-23, 18:02): one wagon walks through a dungeon, the others
+#: stand once or twice on a floor.
+MOST, MORE = 15000, {"wagon": 25000}
+
+#: Which pictures have a second set beside them: the word in a part's name that says it wears that one, and how its files begin.
+SECOND = {"wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye")}
+
+#: What the player stands ON, and where: in the pictures the figure stands there and not beside it.
+STOOD_ON = {"darkseal": (-62, -42, 3)}
 
 #: So many centimetres of the floor the game's camera sees from side to side, 8 m away.
 IN_A_ROW = 1580
@@ -79,6 +88,9 @@ def wears(folder, first, both_sides=False, life=1.0):
     blue the part's own shade. Where alpha is below 1 the third picture's blue is heat instead of metal, and it glows by 1 minus alpha, times `life`:
     the one number that the game sets for each thing."""
     n = kit.Nodes(first + ("_cloth" if both_sides else ""))
+    war = first.startswith(("war", "wagon"))
+    if both_sides:
+        first = SECOND.get(first, ("", first))[1]
 
     def shown(name, plain):
         node = n.tree.nodes.new("ShaderNodeTexImage")
@@ -97,16 +109,16 @@ def wears(folder, first, both_sides=False, life=1.0):
     _, rough, metal = split(shown("orm", True))[:3]
     cold = corner.outputs["Alpha"]
     heat, metal = n.math("MULTIPLY", n.math("MULTIPLY", metal, n.math("SUBTRACT", 1.0, cold)), life), n.math("MULTIPLY", metal, cold)
-    lit = n.mix((0.62, 0.62, 0.64), (1.22, 1.18, 1.12), shade) if first.startswith("war") else n.mix((0.22, 0.22, 0.23), (1.35, 1.30, 1.26), shade)
+    lit = n.mix((0.62, 0.62, 0.64), (1.22, 1.18, 1.12), shade) if war else n.mix((0.22, 0.22, 0.23), (1.35, 1.30, 1.26), shade)
     multiply = n.tree.nodes.new("ShaderNodeMix")
     multiply.data_type, multiply.blend_type = "RGBA", "MULTIPLY"
     for k, v in ((0, 1.0), (6, shown("colour", False)), (7, lit)):
         n.put(multiply.inputs[k], v)
     wear = n.math("MULTIPLY", worn, n.fit(n.noise(5, 4), 0.42, 0.62))
-    bright = n.mix((0.165, 0.128, 0.092) if first.startswith("war") else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
+    bright = n.mix((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
     n.set(Base_Color=n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), Metallic=metal,
           Roughness=n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16))),
-          Emission_Color=n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
+          Emission_Color=(0.78, 0.86, 1.0) if first.startswith("void") else n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
     turned = split(shown("normal", True))
     back = n.tree.nodes.new("ShaderNodeCombineColor")
     for k, v in enumerate((turned[0], n.math("SUBTRACT", 1.0, turned[1]), turned[2])):
@@ -118,7 +130,7 @@ def wears(folder, first, both_sides=False, life=1.0):
 
 
 #: What is forged or plaited: there the light runs over an edge up to `ROUNDED` degrees sharp, so that a cut edge looks filed round and not folded.
-FORGED, ROUNDED = ("iron", "worn", "rust", "steel", "rope", "leather", "horn"), 62
+FORGED, ROUNDED = ("iron", "worn", "rust", "steel", "rope", "leather", "horn", "oak", "mud", "tyre", "strand", "paint", "bark"), 62
 
 
 def edges_rounded(mesh, pile, places):
@@ -151,20 +163,24 @@ def built(name, pile, material, sharp=38):
     layer = mesh.color_attributes.new("Color", "BYTE_COLOR", "CORNER")
     # Blender keeps these as sRGB; the numbers are meant as they are.
     layer.data.foreach_set("color_srgb", np.vstack(colours).astype(np.float32).ravel())
-    if "cloth" in name:
+    looks = getattr(pile, "looks", ())
+    if "cloth" in name and not looks:
         work = bmesh.new()
         work.from_mesh(mesh)
         bmesh.ops.remove_doubles(work, verts=work.verts, dist=0.02)
         work.to_mesh(mesh)
         work.free()
     mesh.shade_smooth()
-    mesh.set_sharp_from_angle(angle=np.radians(sharp))
+    if looks:
+        mesh.normals_split_custom_set_from_vertices(np.vstack(looks).tolist())
+    else:
+        mesh.set_sharp_from_angle(angle=np.radians(sharp))
     if "cloth" not in name:
         edges_rounded(mesh, pile, places)
     thing = bpy.data.objects.new(name, mesh)
     thing.data.materials.append(material)
     bpy.context.scene.collection.objects.link(thing)
-    if "cloth" not in name:
+    if "cloth" not in name and not looks:
         # BIG FACES STAY FLAT and only the narrow ones between them bend the light.
         change = thing.modifiers.new("light", "WEIGHTED_NORMAL")
         change.keep_sharp, change.weight = True, 60
@@ -173,9 +189,11 @@ def built(name, pile, material, sharp=38):
     return thing
 
 
-def grey(folder, first):
+def grey(folder, first, cloth=False):
     """The fine surface without its colours, its metal and its heat: whether a FORM is right is seen on this."""
     n = kit.Nodes("grey")
+    if cloth:
+        first = SECOND.get(first, ("", first))[1]
     node = n.tree.nodes.new("ShaderNodeTexImage")
     node.image = bpy.data.images.load(str(folder / f"{first}_normal.png"), check_existing=True)
     node.image.colorspace_settings.name = "Non-Color"
@@ -188,45 +206,114 @@ def grey(folder, first):
     return n.material
 
 
-def stand(pictures, first, name, parts, life=1.0, place=(0, 0, 0), degrees=0.0, plain=False):
-    """One state of a thing with all its parts where they belong. `plain`: in grey, to judge its form."""
+def kept_within(material, middle, radius):
+    """The same material, but not drawn further than `radius` from the object `middle`: for what slides under a ring and would come out beyond it.
+
+    In Unreal: the opacity mask, by the distance to the actor's position."""
+    material = material.copy()
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    where, flat, far, near = (nodes.new(f"ShaderNode{kind}") for kind in ("TexCoord", "VectorMath", "VectorMath", "Math"))
+    where.object = middle
+    flat.operation, flat.inputs[1].default_value = "MULTIPLY", (1, 1, 0)
+    far.operation, near.operation, near.inputs[1].default_value = "LENGTH", "LESS_THAN", radius
+    links.new(where.outputs["Object"], flat.inputs[0])
+    links.new(flat.outputs[0], far.inputs[0])
+    links.new(far.outputs["Value"], near.inputs[0])
+    links.new(near.outputs[0], next(one for one in nodes if one.type == "BSDF_PRINCIPLED").inputs["Alpha"])
+    return material
+
+
+def stand(pictures, first, name, parts, life=1.0, place=(0, 0, 0), degrees=0.0, plain=False, under=()):
+    """One state of a thing with all its parts where they belong. `plain`: in grey, to judge its form. `under`: blocks of the game that it stands on."""
     whole = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(whole)
-    wood, cloth = (grey(pictures, first),) * 2 if plain else (wears(pictures, first, life=life), wears(pictures, first, True, life))
+    wood, cloth = (grey(pictures, first), grey(pictures, first, True)) if plain else (wears(pictures, first, life=life), wears(pictures, first, True, life))
     for part, (pile, at, tilt, *size) in parts.items():
-        thing = built(f"{name}_{part}", pile, cloth if "cloth" in part else wood)
+        skin = cloth if SECOND.get(first, ("cloth",))[0] in part else wood
+        if getattr(pile, "within", None):
+            skin = kept_within(skin, whole, pile.within)
+        thing = built(f"{name}_{part}", pile, skin)
         thing.location, thing.rotation_euler, thing.parent = at, np.radians(tilt), whole
         thing.scale = size[0] if size else (1, 1, 1)
+    for low, high in under:
+        spots = np.array([(x, y, z) for z in (low[2], high[2]) for x, y in ((low[0], low[1]), (high[0], low[1]), (high[0], high[1]), (low[0], high[1]))], float)
+        block = kit.new_mesh("block", spots, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+        for face in block.data.polygons:
+            face.use_smooth = False
+        block.data.materials.append(kit.plain("block", (0.075, 0.072, 0.070), 0.85))
+        block.parent = whole
     whole.location, whole.rotation_euler = place, (0, 0, np.radians(degrees))
     return whole
 
 
+def figure(place):
+    """The player's size beside a thing: round, dark grey and without a face, so that the eye goes to the thing."""
+    material = kit.plain("figure", (0.034, 0.034, 0.036), 0.85)
+    for a, b, low, high in (((-9, 0, 92), (-11, 0, 7), 9, 6), ((9, 0, 92), (11, 0, 7), 9, 6), ((0, 0, 100), (0, 0, 132), 14, 17), ((-20, 0, 140), (-27, 0, 88), 6.5, 5), ((20, 0, 140), (27, 0, 88), 6.5, 5), ((0, 0, 163), (0, 0, 169), 10, 10.5)):
+        a, b = np.array(a, float), np.array(b, float)
+        ahead = (b - a) / np.linalg.norm(b - a)
+        turn = np.linspace(0, np.pi / 2, 8)
+        # BOTH ENDS ARE HALF BALLS.
+        rows = [(a - ahead * low * np.cos(t), low * np.sin(t)) for t in turn] + [(b + ahead * high * np.sin(t), high * np.cos(t)) for t in turn]
+        one = np.cross(ahead, (0, 1, 0))
+        one /= np.linalg.norm(one)
+        round_ = np.linspace(0, 2 * np.pi, 28, endpoint=False)
+        ring = np.cos(round_)[:, None] * one + np.sin(round_)[:, None] * np.cross(ahead, one)
+        corners = np.vstack([at + max(r, 0.01) * ring for at, r in rows])
+        faces = [(i * 28 + j, i * 28 + (j + 1) % 28, (i + 1) * 28 + (j + 1) % 28, (i + 1) * 28 + j) for i in range(len(rows) - 1) for j in range(28)]
+        part = kit.new_mesh("figure", corners, faces)
+        part.data.materials.append(material)
+        part.location = place
+
+
+def alone(pictures, folder, thing, only=()):
+    """Each piece of a thing by itself, from 1.5 m: in grey and in its colours. The thing's own file has the table `PIECES`: what makes a piece, which place is looked at, from where."""
+    _, module, _, first, *_ = THINGS[thing]
+    for name, (make, at, way) in importlib.import_module(module).PIECES.items():
+        if only and name not in only:
+            continue
+        parts = make()
+        print("OM2 piece", thing, name, sum(one[0].triangles() for one in parts.values()))
+        for plain in (True, False):
+            skill_models.stage(False)
+            stand(pictures, first, name, parts, plain=plain)
+            spot, seen = Vector(at), Vector(way).normalized()
+            kit.lamp(spot + seen * 200 + Vector((-190, -60, 170)), spot, 90, 120, (1.0, 0.93, 0.85)).data.shape = "DISK"
+            kit.camera(spot + seen * 150, spot, 50)
+            kit.picture(folder / f"{thing}_piece_{name}_{'grey' if plain else 'colour'}.png", (1200, 900))
+
+
 def look(pictures, folder, thing, how=("near", "game"), only=()):
     """From the game's camera on a dark and on a light floor with every state side by side, each state once from near, once in grey, and what it is made of from 1.5 m."""
-    *_, first, apart, degrees = THINGS[thing]
+    _, module, _, first, apart, degrees = THINGS[thing]
+    if not states:
+        raise SystemExit(f"{thing} has no state named {only}")
+    under = getattr(importlib.import_module(module), "UNDER", ())
     states = states_of(thing, only)
     # A THING too wide for a row of all its states before the camera stands there state by state.
-    alone = len(states) * apart > IN_A_ROW
+    one_each = len(states) * apart > IN_A_ROW
     if "game" in how and not only:
         # WHERE EACH STATE STANDS in the row, for `object_sheet.py`.
-        (folder / f"{thing}_game.json").write_text(json.dumps([list(states), 0 if alone else apart]), encoding="utf-8")
-    for floor in ("dark", "light") if "game" in how else ():
-        for row in [[name] for name in states] if alone else [list(states)]:
+        (folder / f"{thing}_game.json").write_text(json.dumps([list(states), 0 if one_each else apart]), encoding="utf-8")
+    views = [("game", floor, 800, False) for floor in ("dark", "light") if "game" in how]
+    views += [(way, "dark", 500 if "five" in way else 800, "grey" in way) for way in ("game_grey", "five", "five_grey") if way in how]
+    for way, floor, far, plain in views:
+        for row in [[name] for name in states] if one_each or far < 800 else [list(states)]:
             skill_models.stage(floor == "light")
             for k, name in enumerate(row):
                 x = (k - (len(row) - 1) / 2) * apart
-                stand(pictures, first, name, *states[name], (x, 0, 0), degrees)
-                kit.person(place=(x - apart * (0.56 if alone else 0.36), -70, 0))
+                stand(pictures, first, name, *states[name], (x, 0, 0), degrees, plain, under)
+                figure(STOOD_ON.get(thing, (x - apart * (0.36 if len(row) > 1 else 0.56), -70, 0)))
                 # LAMPS ALONG THE ROW, so that the outer states are lit as the middle one is.
                 kit.lamp((x - 200, -260, 620), (x, 0, 40), 90, 230, (1.0, 0.95, 0.9)).data.shape = "DISK"
-            kit.game_camera(800, (0, 0, 60))
-            kit.picture(folder / f"{thing}_game_{floor}{'_' + row[0] if alone else ''}.png", (2560, 1440), (0.02, 0.16, 0.98, 0.94 if alone else 0.84))
+            kit.game_camera(far, (0, 0, 60))
+            kit.picture(folder / f"{thing}_{way}_{floor}{'_' + row[0] if len(row) == 1 else ''}.png", (2560, 1440), (0.02, 0.16, 0.98, 0.94 if len(row) == 1 else 0.84))
     for name, (parts, life) in states.items() if "close" in how else ():
         # WHAT IT IS MADE OF, from 1.5 m: in its colours and in grey.
         for k, (at, way) in enumerate(CLOSE.get(thing, {}).get(name, ())):
             for plain in (False, True):
                 skill_models.stage(False)
-                whole = stand(pictures, first, name, parts, life, degrees=degrees, plain=plain)
+                whole = stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under)
                 bpy.context.view_layer.update()
                 spot, seen = whole.matrix_world @ Vector(at), (whole.matrix_world.to_3x3() @ Vector(way)).normalized()
                 kit.lamp(spot + seen * 260 + Vector((-160, 0, 160)), spot, 90, 90, (1.0, 0.93, 0.85)).data.shape = "DISK"
@@ -235,8 +322,8 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
     for name, plain in [(name, plain) for name in states for plain in (False, True) if ("grey" if plain else "near") in how]:
         parts, life = states[name]
         skill_models.stage(False)
-        stand(pictures, first, name, parts, life, degrees=degrees, plain=plain)
-        kit.person(place=(-190, 30, 0))
+        stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under)
+        figure(STOOD_ON.get(thing, (-190, 30, 0)))
         kit.lamp((-380, -420, 520), (0, 0, 60), 160, 700, (1.0, 0.93, 0.85)).data.shape = "DISK"
         far = max(250.0, *np.ptp(np.vstack([np.vstack(p.corners) + at for p, at, *_ in parts.values()]), axis=0))
         high = max((np.vstack(p.corners) + at)[:, 2].max() for p, at, *_ in parts.values())
@@ -252,8 +339,8 @@ def export(pictures, folder, things):
         name, _, _, first, *_ = THINGS[thing]
         done = set()
         for state, (parts, life) in states_of(thing).items():
-            if sum(one[0].triangles() for one in parts.values()) > MOST:
-                raise SystemExit(f"{thing} {state} has more than {MOST} triangles: nothing of it is written")
+            if sum(one[0].triangles() for one in parts.values()) > MORE.get(thing, MOST):
+                raise SystemExit(f"{thing} {state} has more than {MORE.get(thing, MOST)} triangles: nothing of it is written")
             for part, (pile, at, tilt, *size) in parts.items():
                 print("OM2 place", state, "life", life, f"{name}_{part}", np.round(at, 1).tolist(), "turned", np.round(tilt, 1).tolist(), *(("size", size[0]) if size else ()))
                 if part in done:
@@ -273,9 +360,14 @@ def main():
     if what == "export":
         export(pictures, folder, names)
     else:
-        how = [n for n in names if n in ("near", "game", "grey", "close")] or ("near", "game")
+        kinds = ("near", "game", "game_grey", "five", "five_grey", "grey", "close", "alone")
+        how = [n for n in names if n in kinds] or ("near", "game")
         for thing in [n for n in names if n in THINGS]:
-            look(pictures, folder, thing, how, [n for n in names if n not in ("near", "game", "grey", "close", *THINGS)])
+            only = [n for n in names if n not in (*kinds, *THINGS)]
+            if "alone" in how:
+                alone(pictures, folder, thing, only)
+            if set(how) - {"alone"}:
+                look(pictures, folder, thing, how, only)
 
 
 if __name__ == "__main__":

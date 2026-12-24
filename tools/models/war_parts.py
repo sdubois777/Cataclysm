@@ -10,6 +10,7 @@ is held (cloth and rope sway by it), green 1 on a worn edge, blue the part's own
 from __future__ import annotations
 
 import numpy as np
+from field import sides_for
 from war_surfaces import EDGE, LONG_CM, STRIPS
 
 
@@ -54,9 +55,20 @@ CUT_WEAR = (0, 1, 0, 1, 0, 1, 0, 1)
 
 
 class Pile:
+    #: Whether what is round keeps to the owner's rule: no edge further than 2 mm from the true circle (`field.sides_for`).
+    fine = False
+
     def __init__(self, seed):
         self.rng = np.random.default_rng(seed)
+        #: Every round thing in here: its radius and how many sides a full circle of it has. A test reads this.
+        self.circles = []
         self.corners, self.faces, self.places, self.colours, self.count = [], [], [], [], 0
+
+    def sides(self, radius, wanted=0):
+        """How many sides a circle of this radius gets, and the note of it for the test."""
+        many = max(wanted, sides_for(radius)) if self.fine else wanted
+        self.circles.append((float(radius), many))
+        return many
 
     # the ground of everything ------------------------------------------------------------------------------------
 
@@ -83,6 +95,79 @@ class Pile:
     def size(self):
         c = np.vstack(self.corners)
         return c.min(0), c.max(0)
+
+    # what no one can see -----------------------------------------------------------------------------------------
+
+    def samples(self, step=1.2):
+        """Points strewn over every face: where they lie, which way the face looks, and whose they are."""
+        points, whose, corners = [], [], np.vstack(self.corners)
+        for number, face in enumerate(self.faces):
+            for k in range(1, len(face) - 1):
+                whose.append(number)
+                points.append((face[0], face[k], face[k + 1]))
+        three, whose = corners[np.array(points)], np.array(whose)
+        # ITS LONGEST SIDE FIRST: rows of points along it, and as many rows as the triangle is high.
+        sides = np.linalg.norm(np.roll(three, -1, 1) - three, axis=2)
+        first = sides.argmax(1)
+        three = three[np.arange(len(three))[:, None], (first[:, None] + (0, 1, 2)) % 3]
+        normal = np.cross(three[:, 1] - three[:, 0], three[:, 2] - three[:, 0])
+        double = np.linalg.norm(normal, axis=1)
+        normal /= double[:, None] + 1e-9
+        along = np.clip(np.ceil(sides.max(1) / step).astype(int), 1, 400)
+        high = np.clip(np.ceil(double / (sides.max(1) + 1e-9) / step).astype(int), 1, 200)
+        at, look, owner = [], [], []
+        for n, m in np.unique(np.column_stack((along, high)), axis=0):
+            of = np.flatnonzero((along == n) & (high == m))
+            s, up = ((np.arange(k) + 0.5) / k for k in (n, m))
+            s, up = (one.ravel() for one in np.meshgrid(s, up, indexing="ij"))
+            a, b, c = (three[of, k][:, None] for k in range(3))
+            at.append(((1 - up)[None, :, None] * (a + s[None, :, None] * (b - a)) + up[None, :, None] * c).reshape(-1, 3))
+            look.append(np.repeat(normal[of], len(s), 0))
+            owner.append(np.repeat(whose[of], len(s)))
+        return np.concatenate(at), np.concatenate(look), np.concatenate(owner)
+
+    def drop_unseen(self, *others, step=1.2, until=None):
+        """Faces that nobody can see from the side or from above are left out: the underside of a floor, the back of a board that lies on another.
+
+        It looks at the pile from 56 sides, from a little above it to right over it. `others` stand before it and hide it too. Whatever is in doubt stays. With `until` only the faces before that one can go."""
+        at, look, owner = self.samples(step)
+        views, points = np.zeros(len(self.faces)), np.bincount(owner, minlength=len(self.faces))
+        cover = np.concatenate([at, *(one.samples(step)[0] for one in others)])
+        for up, many in ((10, 16), (25, 14), (42, 12), (62, 8), (82, 6)):
+            for turned in np.arange(many) / many * 2 * np.pi + np.radians(up):
+                e = np.radians(up)
+                way = np.array((np.cos(turned) * np.cos(e), np.sin(turned) * np.cos(e), np.sin(e)))
+                one = np.array((-np.sin(turned), np.cos(turned), 0.0))
+                two = np.cross(way, one)
+                flat = np.stack((cover @ one, cover @ two), 1)
+                low = flat.min(0)
+                cell = ((flat - low) / step).astype(int)
+                wide = cell[:, 0].max() + 1
+                cell = cell[:, 0] + cell[:, 1] * wide
+                near = np.full(cell.max() + 1, -np.inf)
+                deep = cover @ way
+                np.maximum.at(near, cell, deep)
+                facing = look @ way
+                # A FACE seen aslant reaches through many depths inside one cell.
+                slack = 0.5 + 1.5 * step * np.sqrt(1 - np.minimum(facing, 1) ** 2) / np.maximum(facing, 0.12)
+                good = (facing > 0.03) & (deep[: len(at)] > near[cell[: len(at)]] - slack)
+                views += np.bincount(owner[good], minlength=len(self.faces))
+        # A GLIMPSE of less than a twelfth of a face, from two or three of the 56 sides, is not worth its triangles.
+        seen = views > np.maximum(1, 0.2 * points)
+        if until is not None:
+            seen[until:] = True
+        for name in ("faces", "places", "colours"):
+            setattr(self, name, [one for one, keep in zip(getattr(self, name), seen, strict=True) if keep])
+        if getattr(self, "round", None):
+            number = np.cumsum(seen) - 1
+            self.round = {int(number[k]) for k in self.round if seen[k]}
+        used = np.unique([j for face in self.faces for j in face])
+        new = np.zeros(self.count, int)
+        new[used] = np.arange(len(used))
+        self.faces = [tuple(int(new[j]) for j in face) for face in self.faces]
+        self.corners, self.count = [np.vstack(self.corners)[used]], len(used)
+        if getattr(self, "looks", None):
+            self.looks = [np.vstack(self.looks)[used]]
 
     @staticmethod
     def strip(surface):
@@ -198,6 +283,7 @@ class Pile:
 
     def rivet(self, at, out, radius=1.1, sides=5):
         out = unit(out)
+        sides = self.sides(radius, sides)
         one = unit(np.cross(out, (0.3, 0.5, 0.81)))
         a = np.arange(sides) / sides * 2 * np.pi + self.rng.uniform(0, 1)
         ring = np.cos(a)[:, None] * one + np.sin(a)[:, None] * np.cross(out, one)
@@ -234,6 +320,7 @@ class Pile:
         axis = unit(axis)
         one = unit(np.cross(axis, (0, 0, 1) if abs(axis[2]) < 0.9 else (0, 1, 0)))
         two = np.cross(axis, one)
+        around = self.sides(max(thick for _, thick in profile), around)
         a = np.arange(around) / around * 2 * np.pi
         lean = self.rng.uniform(0, 7, 4)
         rings = []
@@ -247,6 +334,7 @@ class Pile:
         """A flat iron ring: `wide` from inside to outside, `high` along its axis."""
         axis = unit(axis)
         one = unit(np.cross(axis, (0, 1, 0) if abs(axis[1]) < 0.9 else (1, 0, 0)))
+        around = self.sides(radius + wide / 2, around)
         a = -np.arange(around) / around * 2 * np.pi
         out = np.cos(a)[:, None] * one + np.sin(a)[:, None] * np.cross(axis, one)
         c = min(wide, high) * 0.22
@@ -268,6 +356,7 @@ class Pile:
         for d in ahead[1:]:
             side.append(unit(side[-1] - d * (side[-1] @ d)))
         side = np.array(side)
+        around = self.sides(radius, around)
         a = np.arange(around) / around * 2 * np.pi
         r = radius * (1 + self.rng.uniform(-soft, soft, (len(way), around)))
         rings = way[:, None] + (np.cos(a) * r)[..., None] * side[:, None] + (np.sin(a) * r)[..., None] * np.cross(ahead, side)[:, None]
@@ -276,6 +365,8 @@ class Pile:
 
     def coil(self, start, axis, long, radius, turns, thick=1.3, around=5, steps=10, wide=None, up=(0, 0, 1)):
         """Rope wound round a post or a drum. With `wide` (two numbers) it lies round a beam of that size, `up` being the beam's own up."""
+        if not wide:
+            steps = self.sides(radius + thick, steps)
         axis = unit(axis)
         side = unit(np.cross(up if abs(unit(up) @ axis) < 0.9 else (0, 1, 0), axis))
         top = np.cross(axis, side)
