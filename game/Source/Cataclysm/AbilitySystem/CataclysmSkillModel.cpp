@@ -13,6 +13,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -392,7 +393,7 @@ bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 	}
 	// ITS CRACKS GLOW for as long as it is worn.
 	Paint->SetScalarParameterValue(TEXT("Glows"), 0.42f);
-	FloorZ = static_cast<float>(User.GetActorLocation().Z) - User.GetSimpleCollisionHalfHeight();
+	FindTheFloor(User);
 	const FVector Ahead = User.GetActorForwardVector();
 	for (int32 Index = 0; Index < MostPlates; ++Index)
 	{
@@ -432,6 +433,11 @@ bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 	return true;
 }
 
+void ACataclysmSkillModel::FindTheFloor(const AActor& User)
+{
+	FloorZ = static_cast<float>(User.GetActorLocation().Z) - User.GetSimpleCollisionHalfHeight();
+}
+
 void ACataclysmSkillModel::WearPlates(int32 Count)
 {
 	for (; PlatesWorn < Count; ++PlatesWorn)
@@ -462,6 +468,12 @@ void ACataclysmSkillModel::BreakOff(int32 Index, bool bShatters)
 {
 	UStaticMeshComponent* const Plate = Plates[Index];
 	FPlate& State = PlateStates[Index];
+	// IT FALLS ON THE FLOOR THE USER STANDS ON NOW, which is another one after the stairs. In a leap it is still the one the leap left.
+	const ACharacter* const Wearer = Legs.IsValid() ? Cast<ACharacter>(Legs->GetOwner()) : nullptr;
+	if (Wearer && Wearer->GetCharacterMovement() && !Wearer->GetCharacterMovement()->IsFalling() && !Wearer->GetCharacterMovement()->IsFlying())
+	{
+		FindTheFloor(*Wearer);
+	}
 	const FVector Out = Plate->GetUpVector();
 	Plate->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	State.FlownSeconds = 0.0f;

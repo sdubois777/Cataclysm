@@ -5,6 +5,7 @@
 
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "Animation/AnimSequence.h"
@@ -233,6 +234,19 @@ TArray<TWeakObjectPtr<UPrimitiveComponent>> FCataclysmSkillBodies::Hide(const AC
 {
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> Hidden;
 	TInlineComponentArray<UMeshComponent*> Parts(&Body);
+	// AND THE STONE A SKILL HAS GROWN ON IT, which is an actor of its own whose plates hang on the body's bones (Unbroken).
+	if (Body.GetMesh())
+	{
+		TArray<USceneComponent*> OnItsBones;
+		Body.GetMesh()->GetChildrenComponents(/*bIncludeAllDescendants=*/true, OnItsBones);
+		for (USceneComponent* const One : OnItsBones)
+		{
+			if (UMeshComponent* const Plate = Cast<UMeshComponent>(One); Plate && Cast<ACataclysmSkillModel>(Plate->GetOwner()))
+			{
+				Parts.Add(Plate);
+			}
+		}
+	}
 	for (UMeshComponent* Part : Parts)
 	{
 		// WHAT SOMETHING ELSE HAS HIDDEN IS LEFT ALONE, so that showing the rest again never shows it. A hand that has just thrown its weapon
