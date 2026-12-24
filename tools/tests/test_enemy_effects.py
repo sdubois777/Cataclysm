@@ -3,6 +3,7 @@
 What the effects look like is judged in the camera's pictures (`tools/enemy_film.py`).
 """
 import importlib.util
+import math
 import re
 import sys
 from pathlib import Path
@@ -110,9 +111,17 @@ def test_what_burns_in_the_hand_is_gone_a_tenth_of_a_second_after_the_throw():
 def test_the_mortar_leaves_nothing_burning():
     """The approved page: a black ball of burning pitch, one pale yellow flash, thick smoke."""
     strike, flight = ENEMIES.SYSTEMS["NS_Mortar_Strike"], ENEMIES.SYSTEMS["NS_Mortar_Flight"]
-    dark = (ENEMIES.SOOT, ENEMIES.PITCH)
-    assert max(spec["life"][1] for spec in strike.values() if spec["colour"] not in dark) <= 0.25
+    dark = (ENEMIES.SOOT, ENEMIES.PITCH, ENEMIES.PITCH_SMOKE)
+    assert max(spec["life"][1] for spec in strike.values() if not spec["colour"].startswith(dark)) <= 0.25
     assert not [name for name, spec in strike.items() if spec.get("floor") or "rate" in spec]
+    # THICK: many clouds over each other in a ball of smoke, at most 1.2 m high and gone 0.8 seconds after the strike.
+    ball = strike["Smoke"]
+    assert ball["burst"] >= 25 and ball["after"] + ball["life"][1] <= 0.8 and "rand(80.0)" in ball["at"]
+    highest = 16.0 + 24.0 + (20.0 + 25.0) / ball["drag"]
+    assert "16.0 + rand(24.0)" in ball["at"] and "20.0 + rand(25.0)" in ball["speed"]
+    leaning = math.radians(ball["tilt"])
+    half = math.hypot(ball["wide"][1] / 2.0 * math.sin(leaning), ball["tall"][1] / 2.0 * math.cos(leaning)) * 1.05
+    assert highest + half <= 120.0
     assert flight["Pitch"]["colour"] == ENEMIES.PITCH and flight["Shadow"]["floor"] and "User.Floor" in flight["Shadow"]["size"]
 
 

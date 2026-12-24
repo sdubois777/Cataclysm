@@ -18,6 +18,7 @@ warning.
   4 cm wide, bright in about a third of them. The edge is broken off unevenly, up to 28 cm inside the true edge and never outside it, and closed all round.
   Demonic's is dark orange.
 - **All smoke is soft and half see-through** (`MI_FX_Billow`), and gone after about half a second. Where a shot strikes it stays below the knee.
+  The mortar is the exception, by its approved line "thick smoke": a dense ball where it strikes, at most 1.2 m high and gone after 0.8 seconds.
 - **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm that glows bright orange between plates of dark crust, and
   throws 16 glowing splashes on the floor that are dark within a second.
 

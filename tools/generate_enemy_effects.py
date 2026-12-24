@@ -223,6 +223,8 @@ MORTAR_FLIGHT = {
     "Seams": {"material": "MI_FX_FlameDeep", "rate": 34, "life": (0.1, 0.18), "wide": (12, 22), "tall": (16, 32), "at": f"{ACROSS} * rand(17.0) - float3(rand(14.0), 0, 0)",
               "follows": True, "tilt": 180, "colour": f"{DEEP} * 1.1", "alpha": "0.6 * sin({age} * 3.14159)", "grow": "1.0"},
 }
+#: Pitch burns with a smoke that is grey without a trace of red: some clouds paler, so that the ball is round on a dark floor too.
+PITCH_SMOKE = "float3(0.013, 0.0125, 0.012)"
 #: ONE PALE YELLOW FLASH AND THICK SMOKE over the circle it strikes, made for a radius of 300 cm. Lumps of pitch fly and fall; nothing stays burning.
 MORTAR_STRIKE = {
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (520, 520), "tall": (420, 420), "at": "float3(0, 0, 40)",
@@ -234,13 +236,14 @@ MORTAR_STRIKE = {
               "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
     "Pitch": {"material": "MI_FX_Chunk", "burst": 20, "life": (0.5, 0.9), "wide": (12, 32), "tall": (16, 40), "at": f"{OUT} * rand(30.0) + float3(0, 0, 20)",
               "speed": f"{OUT} * (60.0 + rand(260.0)) + float3(0, 0, 180.0 + rand(260.0))", "drag": 0.5, "falls": -980, "tilt": 180, "spin": 540,
-              "colour": PITCH, "alpha": "1.0 - pow({age}, 5.0)", "grow": "1.0 - 0.2 * {age}"},
+              "colour": PITCH, "alpha": "1.0 - 0.0 * {age}", "grow": "1.0 - pow({age}, 5.0)"},
     "Roll": {"material": "MI_FX_Billow", "burst": 34, "after": 0.03, "life": (0.45, 0.65), "wide": (130, 200), "tall": (50, 76), "at": f"{OUT} * (20.0 + rand(60.0)) + {LOW}",
              "speed": f"{OUT} * (260.0 + rand(420.0)) + float3(0, 0, 10.0 + rand(30.0))", "drag": 3.2, "tilt": 20, "colour": SOOT,
              "alpha": "1.0 - {age}", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
-    "Smoke": {"material": "MI_FX_Billow", "burst": 14, "after": 0.06, "life": (0.45, 0.7), "wide": (150, 230), "tall": (120, 180), "at": f"{OUT} * rand(80.0) + float3(0, 0, 40)",
-              "speed": f"{OUT} * rand(60.0) + float3(0, 0, 90.0 + rand(130.0))", "drag": 1.0, "tilt": 180, "colour": SOOT,
-              "alpha": "1.0 - {age}", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
+    # A DENSE BALL where it strikes: each cloud is half see-through, and many lie over each other. Never higher than 1.2 m, gone after 0.8 s.
+    "Smoke": {"material": "MI_FX_Billow", "burst": 40, "after": 0.03, "life": (0.6, 0.75), "wide": (110, 150), "tall": (70, 100),
+              "at": f"{OUT} * rand(80.0) + {skills.on_the_floor('16.0 + rand(24.0)')}", "speed": f"{OUT} * (40.0 + rand(130.0)) + float3(0, 0, 20.0 + rand(25.0))",
+              "drag": 2.5, "tilt": 25, "colour": f"{PITCH_SMOKE} * (0.5 + rand(1.5))", "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.5 + 0.55 * {EASE}", "behind": True},
 }
 #: THE BARREL BURSTS in the Sentinel's death `Death_Backfires`: a coal swells in the mouth, and at 0.55 s of the movement slag is thrown out of it.
 #: The smoke that follows comes out where the torn mouth is by then. Nothing lies on the floor, and all is gone two seconds after the burst.
