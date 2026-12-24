@@ -262,10 +262,12 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		constexpr double Pins = 18.0;
 		constexpr double Upright = 90.0;
 		constexpr double Opened = 183.0;
+		// AND BREAKS INTO THE FLOOR, which hides its lower part: iron as thick as a shin would hide the feet of who walks over it.
+		constexpr double Sunk = 21.0;
 		const auto Swings = [](double Way, int32 Sign)
 		{
 			// TWO TURNS, because one of more than half a circle would go round the other way.
-			FMove Further = Move(EBy::Gone, 1.2f, PinnedAt(Pins, Way * Opened) - PinnedAt(Pins, Way * Upright),
+			FMove Further = Move(EBy::Gone, 1.2f, PinnedAt(Pins, Way * Opened) - PinnedAt(Pins, Way * Upright) - FVector(0.0, 0.0, Sunk),
 								 ModelTurned(Way * (Opened - Upright), 0.0, 0.0));
 			Further.OnSign = Sign;
 			return TArray<FMove>{Move(EBy::Gone, 1.2f, PinnedAt(Pins, Way * Upright), ModelTurned(Way * Upright, 0.0, 0.0)), Further};

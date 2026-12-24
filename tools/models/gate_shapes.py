@@ -269,6 +269,8 @@ STAIRS = tuple(((-half, -half, 0), (half, half, high)) for half, high in ((200, 
 UNDER = {"open": STAIRS, "walled": STAIRS, "split": STAIRS}
 #: How high over a wing's zero the pins of its hinges are, and how far it falls open.
 PINS, OPENED = 18.0, 183.0
+#: So far a wing that falls open breaks into the floor, which hides its lower part: it has no collision, and who walks over it is not to stand in iron.
+SUNK = 21.0
 
 
 def on_wing(points, sign):
@@ -449,7 +451,7 @@ def gates(level, open_=False):
             # OPEN IT LIES ON ITS BACK like the door of a cellar, its hinges on the frame and its far edge on the floor; where a
             # wall is in the way it stands upright (`walled`, the right one).
             degrees = {False: 0.0, True: OPENED, "walled": 90.0 if sign > 0 else OPENED}[open_]
-            at, tilt = at + pinned(sign * degrees), (sign * degrees, 0.0, 0.0)
+            at, tilt = at + pinned(sign * degrees) - (0, 0, SUNK if degrees == OPENED else 0.0), (sign * degrees, 0.0, 0.0)
             parts[f"wing_{name}"] = (wing(970 + (sign < 0), sign), at, tilt)
             if not open_:
                 parts[f"blood_{name}"] = (blood_in_the_sign(sign), at + (0, 0, level), NOWHERE)

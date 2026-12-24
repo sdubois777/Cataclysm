@@ -287,7 +287,7 @@ def test_the_blood_of_the_gates_is_hidden_first_and_runs_from_the_signs_outer_en
         assert (full > gate_shapes.BOTTOM + 0.5).all() and full.max() < gate_shapes.TOP - 1.3, "a dark edge of iron is left above it"
 
 
-def test_an_open_wing_of_the_gates_lies_on_its_frame_and_on_the_floor_and_an_upright_one_keeps_out_of_the_wall():
+def test_an_open_wing_of_the_gates_lies_low_enough_to_walk_over_and_an_upright_one_keeps_out_of_the_wall():
     frame = np.vstack(gate_shapes.sill().corners)[:, 2].max()
     for state, wing, sign in (("open", "wing_left", 1), ("open", "wing_right", -1), ("walled", "wing_right", -1)):
         pile, at, tilt = gate_shapes.GATES[state][0]()[wing]
@@ -296,10 +296,20 @@ def test_an_open_wing_of_the_gates_lies_on_its_frame_and_on_the_floor_and_an_upr
         out = sign * (points[:, 1] * np.cos(turn) - points[:, 2] * np.sin(turn) + at[1])
         high = points[:, 1] * np.sin(turn) + points[:, 2] * np.cos(turn) + at[2]
         if state == "open":
-            # NOTHING OF IT STANDS higher than a knee, it leaves the stairs free, and its far part touches the floor.
-            assert high.max() < 40 and out.min() > 185
-            assert -1 < high.min() < 3 and out[high.argmin()] > 320
-            assert high[out < 212].min() > frame - 3
+            # IT LEAVES THE STAIRS FREE, and its hinges are seen over the frame.
+            assert out.min() > 185 and high[out < 230].max() > frame + 2
+            # WHO WALKS OVER IT stands in 15 cm of iron at most, and that only at its edges; and it is seen everywhere.
+            assert high.max() < 16
+            corners = np.vstack(pile.corners)
+            faces = np.array([(face[0], face[k], face[k + 1]) for face in pile.faces for k in range(1, len(face) - 1)])
+            shares = np.array([(i, j, 16 - i - j) for i in range(17) for j in range(17 - i)]) / 16
+            on_it = np.einsum("sk,fkx->sfx", shares, corners[faces]).reshape(-1, 3)
+            far = sign * (on_it[:, 1] * np.cos(turn) - on_it[:, 2] * np.sin(turn) + at[1])
+            up = on_it[:, 1] * np.sin(turn) + on_it[:, 2] * np.cos(turn) + at[2]
+            for near in range(230, 390, 10):
+                for across in range(-120, 121, 40):
+                    here = up[(np.abs(far - near) < 6) & (np.abs(on_it[:, 0] - across) < 12)]
+                    assert 0 < here.max() < 15.5, (near, across)
         else:
             # A CELL IS 4 m, so a wall beside the stairs begins 2 m from their middle; its stones are rougher than 10 cm.
             assert out.max() < 210 and high.max() > 200

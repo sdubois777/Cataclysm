@@ -130,6 +130,7 @@ def test_the_wings_of_the_blood_gates_lie_fill_and_open_as_the_model_does():
         turned = way * constant("BloodGates", degrees)
         assert states[state]["parts"][wing]["turned"] == [turned, 0, 0]
         at = [0, side * hinge + high * math.sin(math.radians(turned)), high * (1 - math.cos(math.radians(turned)))]
+        at[2] -= constant("BloodGates", "Sunk") if degrees == "Opened" else 0
         assert states[state]["parts"][wing]["at"] == pytest.approx(at, abs=0.06)
     # WHAT IS MADE IN ITS PLACE needs none: what the row moves it by brings it to nought.
     assert states["open"]["parts"]["bolts_burst"]["at"] == [0, 0, 0]

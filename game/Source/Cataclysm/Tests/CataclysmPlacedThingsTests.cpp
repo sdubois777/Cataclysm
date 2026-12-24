@@ -1954,7 +1954,7 @@ bool FCataclysmPlacedThingsBloodGatesTest::RunTest(const FString& Parameters)
 	for (const int32 Wing : {1, 2})
 	{
 		TestTrue(TEXT("a wing with ground beside it lies open on the floor"), FarEdge(Wing).Y < -0.99 && FarEdge(Wing).Z < 0.0);
-		TestEqual(TEXT("on its frame"), HeightOf(Gates, Wing), 36.0f, 0.1f);
+		TestEqual(TEXT("21 cm of it in the floor"), HeightOf(Gates, Wing), 15.0f, 0.1f);
 	}
 	Gates->Look->SetSigns(1);
 	Gates->Look->Advance(5.0f);
