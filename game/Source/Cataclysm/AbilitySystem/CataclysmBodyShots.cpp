@@ -1397,12 +1397,13 @@ namespace CataclysmBodyShots
 		GRun->Table = WithTheRest();
 		GRun->Shown.Emplace(GRun->Table);
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBodyShots="), GRun->Folder);
-		// ONLY THE SCENES NAMED, when some are: `-Scenes=five+film`.
+		// ONLY THE SCENES NAMED, AND IN THAT ORDER, when some are: `-Scenes=five+film`.
 		FString Named;
 		TArray<FString> Only;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-Scenes="), Named) && Named.ParseIntoArray(Only, TEXT("+")) > 0)
 		{
 			GRun->Scenes.RemoveAll([&Only](const FScene& One) { return !Only.Contains(One.Name); });
+			GRun->Scenes.StableSort([&Only](const FScene& A, const FScene& B) { return Only.Find(A.Name) < Only.Find(B.Name); });
 		}
 		// A FOLDER OF ITS OWN, because the game saves this run as play does, and those files must not join the player's.
 		FString UserFolder;
