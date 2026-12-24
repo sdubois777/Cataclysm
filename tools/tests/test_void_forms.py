@@ -203,8 +203,8 @@ def test_what_comes_out_fast_stands_still_with_its_corners():
 
 
 def test_no_strand_is_thinner_than_three_drawn_pixels_or_three_centimetres():
-    assert "max(Fat, max(1.5, 1.5 / Drawn))" in _text("PULL")
-    assert SCRIPT.count("1.5 / Drawn") == 2, "the threads and the arm"
+    assert "max(1.9 * Fat, max(3.5, 3.5 / Drawn))" in _text("PULL"), "seven centimetres and seven pixels: thinner, they broke up into grains"
+    assert SCRIPT.count("1.5 / Drawn") == 1, "the arm"
 
 
 def test_the_game_and_the_material_mean_the_same_bundle_of_shards():
@@ -297,3 +297,11 @@ def test_the_slime_on_the_hands_is_told_only_what_its_material_reads():
     # HOW LONG IT TAKES TO DRAW BACK is said on both sides.
     goes = re.search(r"GoesSeconds = ([\d.]+)f;", header)[1]
     assert f"saturate((ClosesAt + {goes} - Now) / {goes})" in SCRIPT
+
+
+def test_the_eye_opens_toward_the_camera_above_it_and_its_ball_never_leaves_its_lids():
+    """The camera stands up to 35 degrees above where the eye is turned, and at the model's own 1 the upper lid stops at 19 (2026-12-24)."""
+    lids = _text("LIDS")
+    assert float(re.search(r"return ([\d.]+) \* smoothstep", lids).group(1)) >= 2
+    sways, up = map(float, re.search(r"\* float2\((\d+), \d+\) \+ float2\((\d+), 0\)", lids).groups())
+    assert 10 <= up and up + sways / 2 <= 25, "the model's own text allows 25 degrees up"

@@ -238,7 +238,8 @@ if (Which < 3.5)
     Fat *= Shape.y * (1 + 0.3 * Lot.z);
     // NEVER UNDER THREE DRAWN PIXELS, or three centimetres: `Drawn` is how many pixels a centimetre has there. TOGETHER AT BOTH ENDS, or one looks
     // into a cut pipe; pointed while it flies.
-    Fat = max(Fat, max(1.5, 1.5 / Drawn)) * (Shot < 1 ? sqrt(saturate(Before / 30)) : saturate(Before / 2 + 0.15)) * saturate(Past / 4 + 0.15) * (Past < 0 || Before < 0 ? 0 : 1) * Goes;
+    // AND TWICE AS THICK, or the engine's edge smoothing mixes the floor of the picture before into a strand that moves (2026-12-24).
+    Fat = max(1.9 * Fat, max(3.5, 3.5 / Drawn)) * (Shot < 1 ? sqrt(saturate(Before / 30)) : saturate(Before / 2 + 0.15)) * saturate(Past / 4 + 0.15) * (Past < 0 || Before < 0 ? 0 : 1) * Goes;
     Bent = float3(0, cos(About), sin(About));
     To += Bent * Fat;
     Told.w = Fat;
@@ -291,6 +292,9 @@ if (!Crater)
     Beside = Rolled;
 }
 float Long = Crater ? 1 : Nth < 0.5 ? 1.25 + 0.4 * Lot.z : 0.5 + 0.45 * Lot.z, Wide = Crater ? 0.95 : Nth < 0.5 ? 1.75 + 0.4 * Lot.y : 1.15 + 0.5 * Lot.y;
+// A THIRD LARGER, or it was not recognised as glass from the game's camera (2026-12-24).
+Long *= Crater ? 1 : 1.33;
+Wide *= Crater ? 1 : 1.33;
 // IT BREAKS OUT FROM ITS ROOT, and its corners stand still while it does: only where its point has passed has it any thickness.
 float There = Crater ? 1 : saturate((In * 1.35 - (P.x + 9) / 43) / 0.35);
 float3 To = Root + D * (P.x * Long + (Crater ? 2.5 : 0)) * Big + (Beside * P.y + Above * P.z) * Wide * Big * There;
@@ -383,7 +387,9 @@ else if (Told.z > 9.5)
 {
     // PIECES OF THE FLOOR: dry stone, and nothing of the slime's light.
     Skin = normalize(Nn + 0.35 * (Skin - Nn));
-    Skins = float3(0.105, 0.098, 0.088) * (0.55 + 0.75 * Deep);
+    // AS DARK AND AS GREY AS THE STONE BESIDE THEM: they were up to 60 steps of 255 lighter and read as cardboard (2026-12-24). With its grain, and
+    // darker where it broke (`On.y` runs up its broken side and is 2 on its top).
+    Skins = float3(0.049, 0.047, 0.043) * (0.42 + 1.00 * Deep) * (On.y < 1.5 ? 0.5 : 1);
     Glow = 0;
     Rough = 0.9;
     Spec = 0.25;
@@ -478,7 +484,7 @@ Rough = 0.34;
 Spec = 0.2;
 float Light = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
 float Edges = smoothstep(1 - min((abs(DDX(Way)) + abs(DDY(Way))) * 1.6 + 0.04, 0.24), 1.0, Beside) * smoothstep(0.60, 0.76, HIGH(float2(Told.z * 0.13 + Face * 0.31, On.y * 0.7)) / 1.5 + 0.12);
-Glow = float3(0.80, 0.84, 0.95) * (0.13 * pow(Light, 24) + 0.03 * pow(Light, 3) + 0.012 * Own + 0.27 * Edges) * Sheen;
+Glow = float3(0.80, 0.84, 0.95) * (0.13 * pow(Light, 24) + 0.03 * pow(Light, 3) + 0.012 * Own + 0.54 * Edges) * Sheen;
 return float3(0.004, 0.004, 0.006) + 0.004 * Own;
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False),
@@ -498,9 +504,11 @@ Told = float4(See, t, saturate(t / 0.2), Left);
 float Beat = Now * 1.4 + Seed * 31, Whole = floor(Beat);
 float2 Last = frac(sin(float2(Whole * 12.9, Whole * 39.3) + Seed * 7) * 43758.5453) - 0.5;
 float2 Next = frac(sin(float2((Whole + 1) * 12.9, (Whole + 1) * 39.3) + Seed * 7) * 43758.5453) - 0.5;
-Look = lerp(Last, Next, smoothstep(0.88, 1.0, Beat - Whole)) * float2(16, 26);
+// UP TOWARD THE CAMERA, which stands up to 35 degrees above where the eye is turned.
+Look = lerp(Last, Next, smoothstep(0.88, 1.0, Beat - Whole)) * float2(16, 26) + float2(16, 0);
 LooksUp = 0;
-return smoothstep(0.08, 0.34, t) * smoothstep(0.1, 0.24, Left);
+// WIDER THAN THE MODEL'S OWN 1: there the upper lid stops 19 degrees above the middle, and from the camera it hid the iris (2026-12-24).
+return 2.2 * smoothstep(0.08, 0.34, t) * smoothstep(0.1, 0.24, Left);
 """
 #: The size of what has a model of its own, after its text has opened it. `Shape` is its depth and its width; the mouth's model is 220 cm deep
 #: and 200 wide, the eye's 100 all round.
@@ -714,6 +722,9 @@ def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: d
 
 def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     made, g, has = begun(name, both_sides)
+    if name in ("Threads", "Drips"):
+        # THE SMOOTHING TAKES WHAT IS THIN AND MOVES FOR FLICKER and calms it away, unless it is told that the pixels themselves move.
+        fx.set_and_check(made, "has_pixel_animation", True)
     if name == "Arm":
         # HOW UPRIGHT IT STANDS: what is up on the model, seen in the world.
         up = turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0.0, 0.0, 1.0, 0.0)), True)
