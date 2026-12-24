@@ -258,7 +258,8 @@ namespace CataclysmSkillVisualsDeathStaffFile
 
 		// Wraithwalk.
 		{TEXT("Death_Staff_Movement"), EMoment::Carried, DeathWraith, ESize::Body, BodyCm, 3},
-		{TEXT("Death_Staff_Movement"), EMoment::Crossed, DeathRimeOn, ESize::Body, BodyCm, StruckAtOnce},
+		// ON WHOM IT PASSES THROUGH: a walked charge asks for `Hit` once for each of them. `Crossed` is a flight's.
+		{TEXT("Death_Staff_Movement"), EMoment::Hit, DeathRimeOn, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Staff_Movement"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Grave Mouth. As it closes each of its lights bursts as every one of the user's own dead does.
@@ -291,7 +292,7 @@ namespace CataclysmSkillVisualsDeathStaffFile
 		{TEXT("Death_Staff_Movement"), EMoment::Leave, &EmptyCoat},
 		{TEXT("Death_Staff_Movement"), EMoment::Mark, &EmptyBodyLies},
 		{TEXT("Death_Staff_Movement"), EMoment::Carried, &HeadlessCloth, ESign::Wraith},
-		{TEXT("Death_Staff_Movement"), EMoment::Crossed, &RimeOfTheWraith, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
+		{TEXT("Death_Staff_Movement"), EMoment::Hit, &RimeOfTheWraith, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Staff_Special"), EMoment::Open, &GraveTearsOpen},
 		{TEXT("Death_Staff_Special"), EMoment::Weapon, &StaffGapes, ESign::Earth},
 		{TEXT("Death_Staff_Special"), EMoment::Stands, &NothingButTheLight},

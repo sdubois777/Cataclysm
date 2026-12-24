@@ -50,11 +50,13 @@ namespace CataclysmSkillVisualsDeathSwordFile
 	constexpr EMoment LineAcrossIt = EMoment::Fester;
 	constexpr EMoment AtItsHeels = EMoment::Fester;
 
-	/** Begins an effect of the skill's own on a body and turns it as asked, once: it goes along and turns with that from there. */
+	/** Begins an effect of the skill's own on a body and turns it as asked, once: it goes along and turns with that from there.
+	 *  AS LARGE AS THE ONE IT HANGS ON, who is therefore named as its user: a tall enemy's is not sized by the player. */
 	TSharedRef<FLooks> BeginTurned(const FScene& Scene, EMoment Moment, USceneComponent& On, const FVector& At, const FQuat& Turned, bool bTurnsWithIt)
 	{
+		AActor* Holder = On.GetOwner() ? On.GetOwner() : const_cast<AActor*>(&Scene.User);
 		const TSharedRef<FLooks> Begun = MakeShared<FLooks>(FCataclysmSkillVisuals::BeginLasting(
-			const_cast<AActor*>(&Scene.User), Scene.SkillRow, Death, Moment, &On, NAME_None, On.GetComponentTransform().InverseTransformPosition(At)));
+			Holder, Scene.SkillRow, Death, Moment, &On, NAME_None, On.GetComponentTransform().InverseTransformPosition(At)));
 		for (const TWeakObjectPtr<UObject>& One : *Begun)
 		{
 			if (USceneComponent* Drawn = Cast<USceneComponent>(One.Get()))
@@ -253,8 +255,15 @@ namespace CataclysmSkillVisualsDeathSwordFile
 
 	// ---------------------------------------------------------------- Death Warrant
 
+	/** At the heels of a body of `BodyCm`, and larger with a taller one, as the earth that crumbles into it is. */
 	constexpr float GraveLongCm = 150.0f;
 	constexpr float GraveWideCm = 46.0f;
+
+	/** How much of the way to where it should be it goes in this time. THE SAME WAY IN THE SAME TIME, in however many steps. */
+	double EasesBy(double Seconds, double HowFast)
+	{
+		return 1.0 - FMath::Exp(-Seconds * HowFast);
+	}
 
 	/** A narrow grave follows at the enemy's heels, and lies ready under it as it dies. IT LAGS AND NEVER JUMPS: its place and its way are eased. */
 	void GraveAtItsHeels(const FScene& Scene)
@@ -262,8 +271,10 @@ namespace CataclysmSkillVisualsDeathSwordFile
 		constexpr float EachFrameSeconds = 1.0f / 60.0f;
 		/** Its middle lies so far behind the enemy, which stands at its front edge. */
 		constexpr double BehindCm = GraveLongCm * 0.5 + 6.0;
-		constexpr float PlaceEases = 9.0f;
-		constexpr float TurnEases = 4.0f;
+		constexpr double PlaceEases = 9.0;
+		constexpr double TurnEases = 4.0;
+		/** Slower than this it counts as standing. */
+		constexpr double WalksCmPerSecond = 30.0;
 		USceneComponent* On = Scene.Shown.On();
 		const AActor* Holder = On ? On->GetOwner() : nullptr;
 		if (!Holder)
@@ -271,29 +282,39 @@ namespace CataclysmSkillVisualsDeathSwordFile
 			return;
 		}
 		const float Began = static_cast<float>(Holder->GetActorRotation().Yaw);
-		const auto Behind = [](const FVector& Is, float Yaw) { return Is - FRotator(0.0f, Yaw, 0.0f).Vector() * BehindCm; };
+		const float Larger = static_cast<float>(HeightOf(Holder)) / BodyCm;
+		const auto Behind = [Larger](const FVector& Is, float Yaw) { return Is - FRotator(0.0f, Yaw, 0.0f).Vector() * BehindCm * Larger; };
 		const FVector First = Behind(Holder->GetActorLocation(), Began);
 		const TWeakObjectPtr<ACataclysmModelLook> Grave =
-			FCataclysmDeathGraves::Earth(Scene.User, First, First + Holder->GetActorForwardVector(), GraveLongCm, GraveWideCm, /*bFrozen=*/false, 0.0f);
+			FCataclysmDeathGraves::Earth(Scene.User, First, First + Holder->GetActorForwardVector(), GraveLongCm * Larger, GraveWideCm * Larger, /*bFrozen=*/false, 0.0f);
 		const TSharedRef<FLooks> Crumbles = BeginTurned(Scene, AtItsHeels, *On, Holder->GetActorLocation(), FRotator(0.0f, Began, 0.0f).Quaternion(), /*bTurnsWithIt=*/false);
 		Scene.Shown.Add(Grave.Get());
-		Scene.Shown.Every(EachFrameSeconds, [Grave, Crumbles, Behind, Began, Lies = First, Yaw = Began, Was = Holder->GetActorLocation()](ACataclysmDeathShown& Shown) mutable
+		Scene.Shown.Every(EachFrameSeconds, [Grave, Crumbles, Behind, Began, Lies = First, Yaw = Began, Was = Holder->GetActorLocation(),
+												  LastRan = Scene.World.GetTimeSeconds()](ACataclysmDeathShown& Shown) mutable
 		{
 			const AActor* Its = Shown.On() ? Shown.On()->GetOwner() : nullptr;
 			if (!Its)
 			{
 				return;
 			}
-			const float Passed = Its->GetWorld()->GetDeltaSeconds();
+			// BY THE WORLD'S CLOCK and not by the length of a frame: this may run once in several frames, or several times in one.
+			const double Now = Its->GetWorld()->GetTimeSeconds();
+			const double Passed = Now - LastRan;
+			if (Passed <= 0.0)
+			{
+				return;
+			}
+			LastRan = Now;
 			const FVector Is = Its->GetActorLocation();
 			const FVector Went = Is - Was;
 			Was = Is;
 			// THE WAY IT GOES, and the last one while it stands.
-			if (Went.Size2D() > 0.5)
+			if (Went.Size2D() > WalksCmPerSecond * Passed)
 			{
-				Yaw = static_cast<float>(FMath::RInterpTo(FRotator(0.0f, Yaw, 0.0f), FRotator(0.0, Went.Rotation().Yaw, 0.0), Passed, TurnEases).Yaw);
+				const double Turns = FRotator::NormalizeAxis(Went.Rotation().Yaw - Yaw);
+				Yaw = static_cast<float>(FRotator::NormalizeAxis(Yaw + Turns * EasesBy(Passed, TurnEases)));
 			}
-			Lies = FMath::VInterpTo(Lies, Behind(Is, Yaw), Passed, PlaceEases);
+			Lies = FMath::Lerp(Lies, Behind(Is, Yaw), EasesBy(Passed, PlaceEases));
 			if (Grave.IsValid())
 			{
 				Grave->MoveTo(Lies);
@@ -360,7 +381,8 @@ namespace CataclysmSkillVisualsDeathSwordFile
 	const FCataclysmDeathLook Signs[] = {
 		{TEXT("Death_Sword_Support"), EMoment::Weapon, &BloodFreezesOnTheBlade, ESign::Icicles},
 		{TEXT("Death_Sword_Support"), EMoment::Eaten, &OneMoreIcicle, ESign::Count, nullptr, nullptr, 0.5f},
-		{TEXT("Death_Sword_Heavy"), EMoment::Cast, &LineFromShoulderToHip},
+		// THE SECONDS ARE A TRAP'S OR A GADGET'S, whose blow falls at once. The line of the user's own swing goes with its blow.
+		{TEXT("Death_Sword_Heavy"), EMoment::Cast, &LineFromShoulderToHip, ESign::Count, nullptr, nullptr, 0.25f},
 		{TEXT("Death_Sword_Heavy"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Sword_Ultimate"), EMoment::Way, &ClothAtTheArrival, ESign::Cloth, nullptr, nullptr, 0.8f},
 		{TEXT("Death_Sword_Ultimate"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},

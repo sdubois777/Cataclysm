@@ -18844,6 +18844,12 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 		return;
 	}
 
+	// WHO DIES WITHOUT THEIR BODY IS SEEN TO FALL: a death ends no skill that runs, and this one hides the body until it is over.
+	if (!HiddenForTheFlight.IsEmpty() && UCataclysmSkillEffects::IsDead(Self))
+	{
+		BeABodyAgain();
+	}
+
 	// WHERE THE CHARACTER WAS WHEN THIS LAST RAN, AND WHERE IT IS NOW. The
 	// movement component has been moving it every frame in between; this asks how
 	// far it got rather than deciding it. See the header.

@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -162,6 +163,17 @@ namespace CataclysmDeathBelowTest
 			}
 		}
 		return All;
+	}
+
+	/** How many of Death's looks are shown and not ending. */
+	int32 ShownIn(UWorld* World)
+	{
+		int32 Shown = 0;
+		for (TActorIterator<ACataclysmDeathShown> It(World); It; ++It)
+		{
+			Shown += It->IsEnding() ? 0 : 1;
+		}
+		return Shown;
 	}
 
 	const UInstancedStaticMeshComponent* PiecesOf(const ACataclysmModelLook* Look, ESign Sign)
@@ -397,6 +409,210 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowWraithTest, "Cataclysm.DeathBelow
 		}
 		TestFalse(TEXT("set-up: it is over") + With, Walk->IsActive());
 		TestTrue(TEXT("**AND THE BODY IS THERE AGAIN**") + With, IsSeen(*User.Character));
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowPassedThroughTest, "Cataclysm.DeathBelow.WhoeverAWraithPassesThroughWearsRimeOnceAndItCracksOffAsTheSlowEnds")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Staff_Movement");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+	const FUser User(World, TEXT("Staff"));
+	UCataclysmMovementSkill* Walk = User.Learn<UCataclysmMovementSkill>(Row);
+	const ACataclysmEnemyCharacter* InTheWay = EnemyAt(World, FVector(5.0f * M, 0.0f, 0.0f));
+	const ACataclysmEnemyCharacter* Aside = EnemyAt(World, FVector(5.0f * M, 6.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: Wraithwalk and two enemies"), Walk && InTheWay && Aside)
+		|| !TestTrue(TEXT("set-up: used"), User.UseAimedAt(*Walk, FVector(12.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	// NO MOVEMENT COMPONENT RUNS IN THIS WORLD, so the walk's own steps are given the ground here.
+	for (int32 Step = 0; Step < 40 && Walk->IsActive(); ++Step)
+	{
+		User.Character->SetActorLocation(FVector(FMath::Min(12.0 * M, 60.0 * (Step + 1)), 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
+		CataclysmTestWorld::RunClock(World, 0.05f);
+	}
+	TestFalse(TEXT("set-up: it is over"), Walk->IsActive());
+	const TArray<FAsked> Rime = AskedAt(Answer, Row, EMoment::Hit, TEXT("NS_Death_Rime_On"));
+	if (TestEqual(TEXT("**RIME ONCE ON THE ONE IT PASSED THROUGH**"), Rime.Num(), 1))
+	{
+		TestTrue(TEXT("and not on the one aside"), Rime[0].Body.Get() == InTheWay);
+	}
+	const auto CrackedOff = [&Answer, Row]
+	{
+		return Answer.Asked.FilterByPredicate([Row](const FAsked& One) { return One.SkillRow == Row && One.Path && FString(One.Path).Contains(TEXT("NS_Death_Rime_Off")); });
+	};
+	TestEqual(TEXT("**IT STAYS WHILE THE SLOW LASTS**"), CrackedOff().Num(), 0);
+	CataclysmTestWorld::RunClock(World, 4.0f);
+	const TArray<FAsked> Off = CrackedOff();
+	TestTrue(TEXT("**AND CRACKS OFF ONCE AS IT ENDS**"), Off.Num() == 1 && Off[0].Body.Get() == InTheWay);
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowCutShortTest, "Cataclysm.DeathBelow.AWraithsBodyIsSeenAgainAfterAWeaponChangeANewFloorOrADeath")
+{
+	using namespace CataclysmDeathBelowTest;
+	enum class EWay { WeaponChange, NewFloor, Death };
+	for (const EWay Way : {EWay::WeaponChange, EWay::NewFloor, EWay::Death})
+	{
+		const FString With = Way == EWay::WeaponChange ? TEXT(", the weapon changed") : Way == EWay::NewFloor ? TEXT(", on another floor") : TEXT(", dead");
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		const FUser User(World, TEXT("Staff"));
+		UCataclysmMovementSkill* Walk = User.Learn<UCataclysmMovementSkill>(TEXT("Death_Staff_Movement"));
+		if (!TestTrue(TEXT("set-up: used") + With, Walk && User.UseAimedAt(*Walk, FVector(12.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 0.3f);
+		TestFalse(TEXT("set-up: hidden on the way") + With, IsSeen(*User.Character));
+		switch (Way)
+		{
+		case EWay::WeaponChange:
+			// AS `UCataclysmWeaponSlotsComponent::UnequipWeapon` takes away what a weapon gave.
+			User.System->ClearAbility(Walk->GetCurrentAbilitySpecHandle());
+			TestTrue(TEXT("**SEEN AT ONCE**") + With, IsSeen(*User.Character));
+			break;
+		case EWay::NewFloor:
+			// AS THE NEXT FLOOR PLACES THEM: the skill runs on for what is left of its second.
+			User.Character->TeleportTo(FVector(90.0f * M, 40.0f * M, 0.0f), FRotator::ZeroRotator, /*bIsATest=*/false, /*bNoCheck=*/true);
+			CataclysmTestWorld::RunClock(World, 1.0f);
+			TestTrue(TEXT("**SEEN AS THE STEP IS OVER**") + With, IsSeen(*User.Character));
+			break;
+		case EWay::Death:
+			User.Character->HandleDeath();
+			CataclysmTestWorld::RunClock(World, 0.15f);
+			TestTrue(TEXT("**SEEN TO FALL**, before the skill is over") + With, Walk->IsActive() && IsSeen(*User.Character));
+			break;
+		}
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowSizedTest, "Cataclysm.DeathBelow.WhatHangsOnAnEnemyIsAsLargeAsThatEnemy")
+{
+	using namespace CataclysmDeathBelowTest;
+	for (const float HalfHighCm : {90.0f, 180.0f})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+		ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up"), User && Enemy && Enemy->GetCapsuleComponent()))
+		{
+			return false;
+		}
+		Enemy->GetCapsuleComponent()->SetCapsuleSize(40.0f, HalfHighCm);
+		const float HighCm = Enemy->GetSimpleCollisionHalfHeight() * 2.0f;
+		TestEqual(TEXT("set-up: it is as tall as this"), HighCm, HalfHighCm * 2.0f, 1.0f);
+		FCataclysmVisualPlace Place;
+		Place.Body = Enemy;
+		Place.At = User->GetActorLocation();
+		Place.Toward = Enemy->GetActorLocation();
+		FCataclysmDeathLooks::Look.Play(*User, TEXT("Death_Sword_Heavy"), EMoment::Cast, TEXT("Death"), Place);
+		FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Sword_Special"), EMoment::Cursed, TEXT("Death"), FCataclysmVisualPlace(), Enemy->GetRootComponent());
+		for (const TCHAR* const Row : {TEXT("Death_Sword_Heavy"), TEXT("Death_Sword_Special")})
+		{
+			const TArray<FAsked> Hangs = AskedAt(Answer, Row, EMoment::Fester, TEXT("NS_Death_"));
+			if (TestEqual(FString(TEXT("one: ")) + Row, Hangs.Num(), 1))
+			{
+				TestEqual(FString::Printf(TEXT("**%s IS AS LARGE AS AN ENEMY OF %.0f cm**, not as the player"), Row, HighCm), Hangs[0].DrawnCm, HighCm, 1.0f);
+			}
+		}
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowMercyTrapTest, "Cataclysm.DeathBelow.MercyStrokesLineGoesWithTheBlowOfTheUserAndOfATrap")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Sword_Heavy");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+	const FUser User(World, TEXT("Sword"));
+	UCataclysmStrikeSkill* Mercy = User.Learn<UCataclysmStrikeSkill>(Row);
+	const ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(1.6f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Mercy Stroke and an enemy"), Mercy && Enemy))
+	{
+		return false;
+	}
+	// A TRAP'S OR A GADGET'S BLOW FALLS AT ONCE, so nothing says when its line ends but the row.
+	FCataclysmVisualPlace Trap;
+	Trap.Body = Enemy;
+	Trap.At = FVector(0.5f * M, 0.0f, 0.0f);
+	Trap.Toward = Enemy->GetActorLocation();
+	Trap.bFromADevice = true;
+	FCataclysmSkillVisuals::Play(User.Character, Row, EMoment::Cast, TEXT("Death"), Trap);
+	TestEqual(TEXT("set-up: a trap's line"), ShownIn(World), 1);
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	TestEqual(TEXT("**A TRAP'S LINE IS GONE A QUARTER OF A SECOND AFTER ITS BLOW**"), ShownIn(World), 0);
+
+	TestTrue(TEXT("set-up: used"), User.UseAimedAt(*Mercy, FVector(2.0f * M, 0.0f, 0.0f)));
+	for (int32 Step = 0; Step < 100 && AskedAt(Answer, Row, EMoment::Hit, TEXT("Reaped")).IsEmpty(); ++Step)
+	{
+		TestEqual(TEXT("**THE USER'S OWN STAYS UNTIL THE BLOW**"), ShownIn(World), 1);
+		CataclysmTestWorld::RunClock(World, 0.02f, 0.02f);
+	}
+	TestEqual(TEXT("set-up: and it has struck"), AskedAt(Answer, Row, EMoment::Hit, TEXT("Reaped")).Num(), 1);
+	// WHAT WATCHES WHETHER THE BLOW KILLED goes after half a second.
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestEqual(TEXT("**AND GOES WITH IT**"), ShownIn(World), 0);
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowFrameRateTest, "Cataclysm.DeathBelow.TheGraveFollowsAsFastAtThirtyFramesASecondAsAtAHundredAndTwenty")
+{
+	using namespace CataclysmDeathBelowTest;
+	constexpr double WalksCmPerSecond = 300.0;
+	TArray<double> LagsCm, Turns;
+	for (const int32 Frames : {30, 60, 120})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+		const ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(-900.0, 0.0, 0.0), FRotator::ZeroRotator);
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector::ZeroVector);
+		if (!User || !Enemy)
+		{
+			return false;
+		}
+		FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Sword_Special"), EMoment::Cursed, TEXT("Death"), FCataclysmVisualPlace(), Enemy->GetRootComponent());
+		const TArray<ACataclysmModelLook*> Graves = LooksIn(World);
+		if (!TestEqual(TEXT("set-up: one grave"), Graves.Num(), 1))
+		{
+			return false;
+		}
+		const double LayCm = Enemy->GetActorLocation().X - Graves[0]->GetActorLocation().X;
+		const auto Walks = [&](const FVector& Way, double Seconds)
+		{
+			for (int32 Frame = 0; Frame < FMath::RoundToInt(Seconds * Frames); ++Frame)
+			{
+				Enemy->SetActorLocation(Enemy->GetActorLocation() + Way * (WalksCmPerSecond / Frames), false, nullptr, ETeleportType::TeleportPhysics);
+				CataclysmTestWorld::RunClock(World, 1.0f / Frames, 1.0f / Frames);
+			}
+		};
+		Walks(FVector::ForwardVector, 1.0);
+		LagsCm.Add(Enemy->GetActorLocation().X - Graves[0]->GetActorLocation().X - LayCm);
+		const double Yaw = Graves[0]->GetActorRotation().Yaw;
+		Walks(FVector::RightVector, 0.25);
+		Turns.Add(FMath::Abs(FRotator::NormalizeAxis(Graves[0]->GetActorRotation().Yaw - Yaw)));
+	}
+	for (int32 Index = 0; Index < LagsCm.Num(); ++Index)
+	{
+		// 300 cm a second eased at 9 a second lags 33 cm. By the length of a frame it was 60 at 120 frames.
+		TestTrue(*FString::Printf(TEXT("**AS FAR BEHIND AT EVERY FRAME RATE**: %.1f cm"), LagsCm[Index]), LagsCm[Index] > 24.0 && LagsCm[Index] < 40.0);
+		// 90 degrees eased at 4 a second for a quarter of a second are 57 of them.
+		TestTrue(*FString::Printf(TEXT("**AND TURNED AS FAR**: %.1f degrees"), Turns[Index]), Turns[Index] > 48.0 && Turns[Index] < 63.0);
 	}
 	return true;
 }
