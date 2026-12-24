@@ -119,8 +119,10 @@ namespace CataclysmVoidLooksPlayedTest
 	 *  and one that dies without a clip leaves the world in the next frame, before any mouth has closed over it. */
 	bool WearsABodyThatDies(ACataclysmEnemyCharacter& Enemy)
 	{
+		// LOADED FIRST AND COUNTED AFTER: in one comparison the compiler may ask how many there are before they are loaded.
+		const int32 Loaded = ACataclysmPlayerCharacter::LoadTheMannequinsDeathClips(Enemy.DeathAnimations);
 		return ACataclysmPlayerCharacter::WearTheMannequinsBody(Enemy.GetMesh(), Enemy.GetSimpleCollisionHalfHeight())
-			&& ACataclysmPlayerCharacter::LoadTheMannequinsDeathClips(Enemy.DeathAnimations) == Enemy.DeathAnimations.Num();
+			&& Loaded > 0 && Loaded == Enemy.DeathAnimations.Num();
 	}
 
 	/** What was asked for at this moment of this skill on this body, by the forms alone or by the effects of slime alone. */
