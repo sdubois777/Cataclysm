@@ -1102,6 +1102,12 @@ public:
 	/** See `IsOnlySeen`. */
 	bool bOnlySeen = false;
 
+	/** Where the blast of a shot that stops struck (`Finish`), or unset for one that ends with none: one that pierces, was consumed or was sent back. */
+	TOptional<FVector> BurstAt;
+
+	/** Whether that blast landed on anybody: not on one that evaded it, nor on one the shot had glanced from before. */
+	bool bItsBurstLanded = false;
+
 	/** See `PointsAlongItsFlight`. */
 	bool bPointsAlongItsFlight = false;
 
@@ -1665,12 +1671,6 @@ private:
 
 	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
 	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
-
-	/** Where the blast of a shot that stops struck (`Finish`), or unset for one that ends with none: one that pierces, was consumed or was sent back. */
-	TOptional<FVector> BurstAt;
-
-	/** Whether that blast landed on anybody: not on one that evaded it, nor on one the shot had glanced from before. */
-	bool bItsBurstLanded = false;
 
 	/** What a projectile fired because `Parent` stopped takes from it: the figures `Parent` was fired with, and its use. */
 	void CarriesWhatWasFiredWith(const ACataclysmProjectile& Parent);
