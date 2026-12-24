@@ -63,6 +63,8 @@ namespace CataclysmEverySkillAnswersTest
 		/** The key stays down for a second after the break; otherwise it comes up two frames after it went down. */
 		bool bHeld = false;
 		bool bNoTarget = false;
+		/** The break puts gear on or takes it off. */
+		bool bChangesGear = false;
 		/** Pressed first, so that the skill's own press is saved, and the key is up again before it is used. */
 		bool bSaved = false;
 		/** A row worn, and the shape it is for. */
@@ -129,6 +131,32 @@ namespace CataclysmEverySkillAnswersTest
 	bool EveryWeaponIsAway(const FKeyedPlayer& Keys)
 	{
 		return ACataclysmPlantedWeapon::HeldBy(Keys.Player) != nullptr;
+	}
+
+	/** Every skill granted now. */
+	TSet<FGameplayAbilitySpecHandle> EveryGranted(const FKeyedPlayer& Keys)
+	{
+		TSet<FGameplayAbilitySpecHandle> Granted;
+		for (const FGameplayAbilitySpec& Spec : Keys.System->GetActivatableAbilities())
+		{
+			Granted.Add(Spec.Handle);
+		}
+		return Granted;
+	}
+
+	/** Every skill in use but `Than`, each with what it waits for. */
+	FString EveryOtherInUse(const FKeyedPlayer& Keys, const FGameplayAbilitySpecHandle Than)
+	{
+		TArray<FString> Lines;
+		for (const FGameplayAbilitySpec& Spec : Keys.System->GetActivatableAbilities())
+		{
+			const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Spec.Handle != Than && Spec.IsActive())
+			{
+				Lines.Add(Skill ? Skill->PressUnansweredLine() : GetNameSafe(Spec.Ability));
+			}
+		}
+		return Lines.IsEmpty() ? FString(TEXT("no other runs, so a swing's time has not passed")) : FString::Join(Lines, TEXT(" | "));
 	}
 
 	/** Every built skill, used and broken into as `Way` says, during the wind-up and after the blow. */
@@ -243,7 +271,9 @@ namespace CataclysmEverySkillAnswersTest
 			++Started;
 
 			FEveryUse Use{*Keys, Skill, Enemy, Row.RowName, FGameplayAbilitySpecHandle()};
+			const TSet<FGameplayAbilitySpecHandle> GrantedBefore = EveryGranted(*Keys);
 			Way.Breaks(Use);
+			const TSet<FGameplayAbilitySpecHandle> GrantedByTheBreak = EveryGranted(*Keys).Difference(GrantedBefore);
 			if (Way.bHeld)
 			{
 				Keys->Frames(60);
@@ -290,6 +320,18 @@ namespace CataclysmEverySkillAnswersTest
 			{
 				EveryLetPass(*Keys, 0.1f);
 			}
+			if (EveryRuns(*Keys, Use.Also))
+			{
+				Test.AddInfo(What + TEXT(": the skill that broke in still runs after twenty seconds: ") + EveryOtherInUse(*Keys, Handle));
+			}
+
+			// NO OTHER SKILL KEEPS THIS ONE WAITING, asked before anything is taken away: "will stop working until I
+			// unequip/requip my weapon" (the owner, 2026-12-24) is what such a skill would look like. A swing's time may pass first.
+			EveryLetPassWhile(*Keys, [&]() { return Keys->System->ASkillInUseBlocks(Handle); });
+			if (Keys->System->ASkillInUseBlocks(Handle))
+			{
+				Test.AddError(What + TEXT(": another skill in use keeps it waiting for ever: ") + EveryOtherInUse(*Keys, Handle));
+			}
 			Keys->Player->SetActorLocation(FVector::ZeroVector);
 			Keys->Fill();
 			Keys->Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
@@ -301,18 +343,15 @@ namespace CataclysmEverySkillAnswersTest
 			{
 				Enemy = MakeUnique<FLastVoidCreature>(Keys->World, FVector(150.0f, 0.0f, 0.0f));
 			}
-			// A CHANGE OF GEAR GRANTS THE WORN WEAPON'S OWN SKILLS ANEW, beside the one asked here, and the key would start those.
-			TArray<FGameplayAbilitySpecHandle> Others;
-			for (const FGameplayAbilitySpec& Granted : Keys->System->GetActivatableAbilities())
+			// A CHANGE OF GEAR GRANTS THE WORN WEAPON'S OWN SKILLS ANEW, beside the one asked here, and the key would start the one
+			// on it. IN THE GAME A KEY HOLDS ONE: there the skill asked would be the worn weapon's and be granted anew itself.
+			// Only what the break granted is taken away, and only after the question above.
+			if (Way.bChangesGear)
 			{
-				if (Granted.Handle != Handle)
+				for (const FGameplayAbilitySpecHandle& Of : GrantedByTheBreak)
 				{
-					Others.Add(Granted.Handle);
+					Keys->System->ClearAbility(Of);
 				}
-			}
-			for (const FGameplayAbilitySpecHandle& Of : Others)
-			{
-				Keys->System->ClearAbility(Of);
 			}
 			const int32 Before = Keys->StartsOf(Skill);
 			const bool bRunsOn = EveryRuns(*Keys, Handle);
@@ -414,6 +453,7 @@ bool FCataclysmEverySkillRingTest::RunTest(const FString&)
 	using namespace CataclysmEverySkillAnswersTest;
 	FEveryWay Way;
 	Way.Breaks = EveryWearARing;
+	Way.bChangesGear = true;
 	return EverySkillAnswers(*this, Way);
 }
 
