@@ -28,6 +28,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
@@ -860,6 +861,7 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 			++Chasms;
 		}
 		const int32 AreasBefore = CataclysmFloorAreaCount(Left);
+		const FCataclysmFloorPlan WithoutThings = Left;
 		int32 Lost = 0;
 		for (int32 Index = 0; Index < Left.Cells.Num(); ++Index)
 		{
@@ -881,6 +883,16 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 		TestTrue(Which + TEXT("the way in is free"), Left.IsFloor(Left.Entrance));
 		TestTrue(Which + TEXT("the stairs are free"), Left.IsFloor(Left.Exit));
 		TestTrue(Which + TEXT("everything left is one area"), CataclysmFloorAreaCount(Left) <= AreasBefore);
+		for (const FCataclysmFieldTrench& Trench : Left.Field.Trenches)
+		{
+			for (const int32 Way : Trench.Ways)
+			{
+				const FIntPoint Lanes[] = {FIntPoint(Trench.X, Way), FIntPoint(Trench.X, Way + 1)};
+				TestTrue(Which + FString::Printf(TEXT("the way over the trench at %d, %d has a lane"), Trench.X, Way),
+						 Left.IsFloor(Lanes[0]) || Left.IsFloor(Lanes[1])
+							 || (!WithoutThings.IsFloor(Lanes[0]) && !WithoutThings.IsFloor(Lanes[1])));
+			}
+		}
 	}
 	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look, and %d of %d on towns and fields"), Solid, Placed,
 							OpenSolid, OpenPlaced));
@@ -888,6 +900,87 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("things were placed"), Placed >= 50);
 	TestTrue(TEXT("and chasms among them"), Chasms >= 50);
 	TestEqual(TEXT("and each found a place where it closes no way"), Solid, Placed);
+	return true;
+}
+
+// ON THE VOID'S TOWN AND WAR'S FIELD NO SINGLE WAY IS CLOSED EITHER, though others lead on: each of the three over a trench, and
+// a street that is one of two. NOR IS A SQUAD'S PLACE BUILT ON.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsOpenEdgeTest,
+								 "Cataclysm.PlacedThings.NoWayOverATrenchAndNoStreetIsClosed",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsOpenEdgeTest::RunTest(const FString& Parameters)
+{
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	constexpr float Cell = 400.0f;
+	constexpr float Walker = FRoom::WidestCreatureRadiusCm / Cell;
+	const auto Thing = [](float X, float Y, float WidthCm) { return FVector(X, Y, 0.5f * WidthCm / Cell); };
+
+	int32 Ways = 0;
+	int32 WithAnother = 0;
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = Seed;
+		Request.FloorNumber = 1;
+		Request.Layout = ECataclysmFloorLayout::WarField;
+		Request.bExitAlongTheWalk = true;
+		const FCataclysmFloorPlan Field = FCataclysmFloorGenerator::Generate(Request);
+		for (const FCataclysmFieldTrench& Trench : Field.Field.Trenches)
+		{
+			for (const int32 Way : Trench.Ways)
+			{
+				++Ways;
+				const FString Which = FString::Printf(TEXT("seed %d, trench at %d, way at %d: "), Seed, Trench.X, Way);
+				const FVector One = Thing(Trench.X, Way, 100.0f);
+				const FVector Other = Thing(Trench.X, Way + 1, 100.0f);
+				TestTrue(Which + TEXT("the widest thing in one of its two lanes"),
+						 FRoom::EveryWayStaysOpenBesideBarriers(Field, {}, {Thing(Trench.X, Way, 450.0f)}, Walker));
+				WithAnother += FRoom::EveryWayStaysOpen(Field, {One, Other}, Walker) ? 1 : 0;
+				TestFalse(Which + TEXT("it is not closed"),
+						  FRoom::EveryWayStaysOpenBesideBarriers(Field, {}, {One, Other}, Walker));
+				TestFalse(Which + TEXT("nor by one thing between the lanes"),
+						  FRoom::EveryWayStaysOpenBesideBarriers(Field, {}, {Thing(Trench.X, Way + 0.5f, 100.0f)}, Walker));
+			}
+		}
+		TestTrue(TEXT("a field has squads' places"), Field.Field.Squads.Num() > 0);
+		for (const FIntRect& Place : Field.Field.Squads)
+		{
+			const float Y = Place.Min.Y + 2;
+			TestTrue(TEXT("in a squad's place"), FRoom::OnASquadsPlace(Field, Thing(Place.Min.X + 2, Y, 100.0f)));
+			TestTrue(TEXT("a wide one beside it"), FRoom::OnASquadsPlace(Field, Thing(Place.Max.X, Y, 450.0f)));
+			TestFalse(TEXT("a narrow one beside it"), FRoom::OnASquadsPlace(Field, Thing(Place.Max.X, Y, 100.0f)));
+			TestFalse(TEXT("or before it"), FRoom::OnASquadsPlace(Field, Thing(Place.Min.X - 1, Y, 100.0f)));
+		}
+	}
+	TestTrue(TEXT("every way of four trenches or more"), Ways >= 10 * 4 * 3);
+	// NOT OF EACH: behind stakes and a gun pit a piece of ground may hang on one way alone.
+	TestTrue(TEXT("and most could be closed with the floor still one"), WithAnother > Ways / 2);
+
+	// A STREET TWO CELLS WIDE ROUND A BLOCK OF HOUSES. Closed in one place it is still walked, the other way round.
+	FCataclysmFloorPlan Street;
+	Street.Reset(14, 14);
+	for (int32 Index = 0; Index < Street.Cells.Num(); ++Index)
+	{
+		const FIntPoint At = Street.CellAt(Index);
+		const int32 In = FMath::Min(FMath::Min(At.X, At.Y), FMath::Min(13 - At.X, 13 - At.Y));
+		if (In == 1 || In == 2)
+		{
+			Street.Carve(At);
+		}
+	}
+	Street.Entrance = FIntPoint(1, 1);
+	Street.Exit = FIntPoint(12, 12);
+	const TArray<FVector> Across = {Thing(7, 1, 100.0f), Thing(7, 2, 100.0f)};
+	Street.Layout = ECataclysmFloorLayout::VoidTown;
+	TestTrue(TEXT("one thing in a street"), FRoom::EveryWayStaysOpenBesideBarriers(Street, {}, {Across[0]}, Walker));
+	TestFalse(TEXT("two across it"), FRoom::EveryWayStaysOpenBesideBarriers(Street, {}, Across, Walker));
+	TestTrue(TEXT("two that leave a lane each"),
+			 FRoom::EveryWayStaysOpenBesideBarriers(Street, {}, {Across[0], Thing(10, 2, 100.0f)}, Walker));
+	Street.Layout = ECataclysmFloorLayout::Halls;
+	TestTrue(TEXT("in halls one of two ways may be closed, as before"),
+			 FRoom::EveryWayStaysOpenBesideBarriers(Street, {}, Across, Walker));
 	return true;
 }
 
