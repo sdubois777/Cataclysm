@@ -11,7 +11,7 @@ import numpy as np
 from demon_parts import AHEAD, LEFT, UP, Block, Crack, Dark, Drum, Rock
 from altar_heads import head as carved_head
 from field import Ball, Cone, Tube
-from war_parts import turn, unit
+from war_parts import smooth_way, turn, unit
 
 NOWHERE = (0.0, 0.0, 0.0)
 #: How many triangles a state may have, all its parts together.
@@ -275,8 +275,8 @@ def ahead_of(palm, looks, arm):
     return unit(way - unit(looks) * (way @ unit(looks)))
 
 
-def hand(palm, looks, arm, size, closed, seed, left):
-    """A hand of black iron in plates, its palm up: a rock of its own in place. `closed`: a fist, its fingers drawn over the palm."""
+def hand(palm, looks, arm, size, seed, left):
+    """An open hand of black iron, its palm up: a rock of its own in place."""
     rng = np.random.default_rng(seed)
     palm, looks = np.asarray(palm, float), unit(looks)
     ahead = ahead_of(palm, looks, arm)
@@ -292,10 +292,10 @@ def hand(palm, looks, arm, size, closed, seed, left):
     rock.field.add(Cone(at(-5, -4.0, -4.8), at(-3, 4.0, -4.8), 3.6 * size, 3.6 * size), 1.0)
     # FOUR FINGERS and a thumb, bony: thin between the joints, thick at them, a pointed claw at the end.
     for k, s in enumerate((-9.6, -3.2, 3.2, 9.4)):
-        long = (0.98, 1.16, 1.08, 0.86)[k] * (0.84 if closed else 1.0) * rng.uniform(0.94, 1.06)
-        spread, bend = s * (0.020 if closed else 0.058), np.array((68, 158, 238) if closed else (16, 52, 88)) + rng.uniform(-11, 11, 3)
+        long = (0.98, 1.16, 1.08, 0.86)[k] * rng.uniform(0.94, 1.06)
+        spread, bend = s * 0.058, np.array((16, 52, 88)) + rng.uniform(-11, 11, 3)
         here = at(10, s, -1.6)
-        for part, (length, thick) in enumerate(((12.0, 3.1), (9.6, 2.9), (9.4, 2.4)) if closed else ((12.0, 2.5), (9.6, 2.15), (9.4, 1.9))):
+        for part, (length, thick) in enumerate(((12.0, 2.5), (9.6, 2.15), (9.4, 1.9))):
             b = np.radians(bend[part])
             way = unit(np.cos(b) * (ahead + spread * side) + np.sin(b) * looks)
             there = here + way * length * long * size
@@ -303,7 +303,7 @@ def hand(palm, looks, arm, size, closed, seed, left):
             rock.field.add(Cone(here, there, thick * size, thick * (0.80 if part < 2 else 0.20) * size), 0.6)
             here = there
     here = at(-3, -8.5, -1.6)
-    for length, thick, way in ((11, 2.9, (0.35, -0.95, 0.30)) if not closed else (9, 2.9, (0.55, -0.35, 0.8)), (9.5, 2.4, (0.55, -0.60, 0.70)) if not closed else (9.5, 2.4, (0.55, 0.75, 0.40)), (8.5, 2.0, (0.55, 0.0, 0.95)) if not closed else (7, 2.0, (0.15, 1.0, 0.05))):
+    for length, thick, way in ((11, 2.9, (0.35, -0.95, 0.30)), (9.5, 2.4, (0.55, -0.60, 0.70)), (8.5, 2.0, (0.55, 0.0, 0.95))):
         way = unit(way[0] * ahead + way[1] * side + way[2] * looks)
         there = here + way * length * size
         rock.field.add(Ball(here, (thick * 1.25 * size,) * 3), 0.6)
@@ -312,15 +312,86 @@ def hand(palm, looks, arm, size, closed, seed, left):
     return rock
 
 
+#: How far each wrist bends as its hand closes, in degrees, and which way each part of a finger then points: 0 ahead, 90 out of the palm, 180 back to the wrist.
+WRISTS, FOLDS = (16, 26, 20), (84, 182, 262)
+#: Where the four knuckles of a fist lie across the hand, and how long each finger is beside the others.
+KNUCKLES, FINGERS_LONG = (-9.3, -3.1, 3.1, 9.0), (0.96, 1.08, 1.02, 0.86)
+
+
+def fist(palm, looks, arm, size, seed, left, bend):
+    """The same hand closed: every finger bent at all three joints, the thumb over the first two, the wrist bent. The rock and a line for the last of the light."""
+    rng = np.random.default_rng(seed)
+    palm, looks = np.asarray(palm, float), unit(looks)
+    ahead = ahead_of(palm, looks, arm)
+    side = np.cross(looks, ahead) * (1 if left else -1)
+    # THE FOREARM STAYS where the open hand has it, and the hand turns about the wrist.
+    wrist, b = palm - size * (12 * ahead + 5 * looks), np.radians(bend)
+    below = [palm + size * (-15 * ahead + s * 0.9 * side - 20 * looks) for s in (-3.0, 3.0)]
+    ahead, looks = np.cos(b) * ahead + np.sin(b) * looks, np.cos(b) * looks - np.sin(b) * ahead
+    middle = wrist + size * (12.5 * ahead + 2.5 * looks)
+    at = lambda a, s, u: middle + size * (a * ahead + s * side + u * looks)  # noqa: E731
+    rock = Rock(middle - 32 * size, middle + 32 * size, 1.0, seed)
+
+    def egg(where, along, across, high, soft):
+        one = Ball(where, np.array((along, across, high)) * size)
+        one.m = np.stack((ahead, side, looks), 1)
+        rock.field.add(one, soft)
+
+    for s, foot in zip((-3.0, 3.0), below, strict=True):
+        rock.field.add(Tube([foot, wrist + size * (s * side - 2 * looks), at(-6, s, -3.0)], [2.5 * size, 2.9 * size, 2.7 * size]), 0.5)
+    # THE PALM AND ITS BACK, one bar behind each finger, and what the fingers are pressed into.
+    for s in KNUCKLES:
+        rock.field.add(Cone(at(-9, s * 0.62, -2.8), at(8.5, s, -1.8), 2.9 * size, 2.9 * size), 0.8)
+    rock.field.add(Cone(at(-5, -4.0, -3.4), at(-3, 4.0, -3.4), 4.0 * size, 4.0 * size), 1.2)
+    egg(at(1, 0, 1.6), 9.5, 9.6, 4.6, 1.0)
+    egg(at(-5.5, 6.0, 1.0), 6, 4.2, 4, 1.5)
+    ways = []
+    for k, s in enumerate(KNUCKLES):
+        folds = np.radians(np.array(FOLDS) + rng.uniform(-4, 4, 3))
+        here = at(10.0 + (0, 1.0, 0.5, -1.0)[k], s, -1.8)
+        way = [here]
+        # A KNUCKLE stands out ahead and above, and leaves a groove to the next one.
+        egg(here, 3.8, 2.95, 3.8, 0.4)
+        for part, (length, thick) in enumerate(((11.2, 2.85), (9.8, 2.75), (8.6, 2.4))):
+            there = here + size * FINGERS_LONG[k] * length * (np.cos(folds[part]) * ahead + np.sin(folds[part]) * looks)
+            if part:
+                egg(here, 3.2, 2.9, 3.2, 0.5)
+            rock.field.add(Cone(here, there, thick * size, thick * (0.94 if part < 2 else 0.4) * size), 0.4)
+            way.append(there)
+            here = there
+        ways.append(way)
+    # THE THUMB comes up beside the first finger and lies over it and the second.
+    thumb = [at(-6, -8.2, -0.4), at(1.5, -13.0, 5.6), at(5.6, -9.6, 13.4), at(4.4, -1.2, 14.4)]
+    egg(thumb[0], 5.6, 4.2, 4.2, 1.4)
+    for k, (thick, end, joint) in enumerate(((3.7, 3.0, 0), (3.0, 2.7, 3.4), (2.75, 1.35, 3.1))):
+        if joint:
+            rock.field.add(Ball(thumb[k], (joint * size,) * 3), 0.5)
+        rock.field.add(Cone(thumb[k], thumb[k + 1], thick * size, end * size), 0.4)
+    # BETWEEN THE SECOND FINGER AND THE THIRD, a little out from the bones' middle.
+    out = (ahead * 0.7 - looks * 0.4, ahead * 0.75 + looks * 0.75, looks * 0.7 - ahead * 0.8)
+    line = [(a + b) / 2 + o * size for a, b, o in zip(ways[1], ways[2], out, strict=False)]
+    return rock, line
+
+
 def hands(closed):
     p = Dark(402 + closed)
     for k, (root, palm, looks, size) in enumerate(HANDS):
         p.sunk = False
-        rock = hand(palm, looks, root, size, closed, 420 + k, k != 0)
+        rock, line = fist(palm, looks, root, size, 420 + k, k != 0, WRISTS[k]) if closed else (hand(palm, looks, root, size, 420 + k, k != 0), ())
         root, palm, up, ahead = np.asarray(root, float), np.asarray(palm, float), unit(looks), ahead_of(palm, looks, root)
-        # THE FLAME'S LIGHT on the inside of the fingers; on a fist only the knuckles still glow, as iron does that was just let go.
-        light = ((palm + ahead * 5 * size + up * 7 * size, 24 * size, 0.62),) if not closed else ((palm + ahead * 19 * size + up * 1.5 * size, 11 * size, 0.55),)
-        p.stone(rock, 830, rough=0.22, chips=3.0, ash=0.35, surface="iron", shone=light)
+        # THE FLAME'S LIGHT on the inside of the fingers.
+        light = () if closed else ((palm + ahead * 5 * size + up * 7 * size, 24 * size, 0.62),)
+        p.stone(rock, 2300 if closed else 830, rough=0.13 if closed else 0.22, chips=3.0, ash=0.35, surface="iron", shone=light)
+        if closed:
+            # NO LIGHT IS LEFT but one dull red line between two fingers: what the hand took still burns in it.
+            first = len(p.faces)
+            way = smooth_way(line, 11)
+            p.rope(way, 0.70 * size, 5, count=11, surface="iron", soft=0.0)
+            points = np.vstack(p.corners)
+            for face, colour in zip(p.faces[first:], p.colours[first:], strict=True):
+                # IT DIES AWAY toward both its ends.
+                along = np.linalg.norm(points[list(face)][:, None] - way, axis=-1).argmin(1) / 10
+                colour[:, 3] = 1 - 0.95 * np.sin(np.pi * np.clip(along, 0.06, 0.94)) ** 0.8
         # THE ARM rises steeply out of the stone: two forged bars like the bones of a forearm, a torn cuff where they end in the wrist.
         side = unit(np.cross(up, ahead))
         wrist = palm - ahead * 15 * size - up * 19 * size
@@ -357,7 +428,7 @@ def pact_taken():
     return {"stone": (pact_base(), NOWHERE, NOWHERE), "hands_closed": (hands(True), NOWHERE, NOWHERE)}
 
 
-PACT = {"offering": (pact_offering, 1.0), "taken": (pact_taken, 0.0)}
+PACT = {"offering": (pact_offering, 1.0), "taken": (pact_taken, 0.15)}
 
 
 # the Blood Altar -------------------------------------------------------------------------------------------------------------

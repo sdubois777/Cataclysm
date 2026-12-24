@@ -346,6 +346,20 @@ def test_the_pact_altar_holds_out_as_many_hands_as_the_game_offers_pacts():
     assert all(altar_shapes.unit(looks)[2] > 0.9 for _, _, looks, _ in altar_shapes.HANDS)
 
 
+def test_a_closed_hand_is_a_fist():
+    for k, (root, palm, looks, size) in enumerate(altar_shapes.HANDS):
+        opened = altar_shapes.hand(palm, looks, root, size, 420 + k, k != 0)
+        rock, line = altar_shapes.fist(palm, looks, root, size, 420 + k, k != 0, altar_shapes.WRISTS[k])
+        ahead, looks = altar_shapes.ahead_of(palm, looks, root), altar_shapes.unit(looks)
+        # ITS FINGERTIPS lie in the palm: no part of it reaches half as far ahead as the open hand does.
+        reach = [((one.points[one.field.d < 0] - palm) @ ahead).max() / size for one in (opened, rock)]
+        assert reach[1] < 0.62 * reach[0]
+        # THE THUMB lies on top of the fingers, and nothing stands up beyond it.
+        assert 14 < ((rock.points[rock.field.d < 0] - palm) @ looks).max() / size < 24
+        # THE LAST LIGHT lies in the groove between two fingers: at the iron, neither buried in it nor standing off it.
+        assert (np.abs(rock.field.at(np.array(line)) - 0.8) < 1).all()
+
+
 def test_the_blood_runs_over_the_outside_of_the_table_and_stands_two_metres_wide_on_the_floor():
     rock, over = altar_shapes.blood_stone(step=COARSE), demon_parts.Dark(1)
     altar_shapes.overflow(over, rock)

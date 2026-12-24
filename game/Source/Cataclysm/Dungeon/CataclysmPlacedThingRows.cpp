@@ -176,9 +176,10 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Add(Out, Row);
 	}
 	{
+		// ITS THREE HANDS CLOSE TO FISTS when a pact is taken, and one dull red line between two fingers is all that still glows.
 		FRow Row(Of, TEXT("PactAltar"), 180.0f, 205.0f);
 		Row.Thing.Rule = FName(Effects::PactOfTemptationKey);
-		Row.Life(1.0f, 1.0f, 1.0f, 0.0f)
+		Row.Life(1.0f, 1.0f, 1.0f, 0.15f)
 			.Part(TEXT("stone"), Always)
 			.Part(TEXT("hands_open"), Standing)
 			.Part(TEXT("hands_closed"), Gone);

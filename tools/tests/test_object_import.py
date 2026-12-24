@@ -61,6 +61,13 @@ def test_every_part_begins_where_the_model_has_it(thing):
             assert three(re.match(rf", ModelAt{THREE}", text)) == first[part]["at"], part
 
 
+@pytest.mark.parametrize("thing", STATES)
+def test_a_thing_glows_as_much_unused_and_used_up_as_the_model_was_judged_with(thing):
+    unused, _, _, gone = (float(number) for number in re.search(rf"\.Life\({NUMBER}, {NUMBER}, {NUMBER}, {NUMBER}\)", row(thing)).groups())
+    states = PLACES[f"Demonic_{thing}"]
+    assert (unused, gone) == (states[STATES[thing][0]]["life"], states[STATES[thing][-1]]["life"])
+
+
 def test_the_altars_heads_hang_where_the_model_has_them_and_one_falls():
     whole, broken = (PLACES["Demonic_RiftAltar"][state]["parts"] for state in ("whole", "broken"))
     text, parts = row("RiftAltar"), parts_of("RiftAltar")

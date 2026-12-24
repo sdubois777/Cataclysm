@@ -1086,7 +1086,7 @@
    }
   },
   "taken": {
-   "life": 0.0,
+   "life": 0.15,
    "parts": {
     "stone": {
      "at": [
@@ -1122,7 +1122,7 @@
       1,
       1
      ],
-     "triangles": 4472
+     "triangles": 9268
     }
    }
   }
