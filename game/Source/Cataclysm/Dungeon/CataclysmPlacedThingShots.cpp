@@ -803,10 +803,13 @@ namespace CataclysmPlacedThingShots
 		FScreenshotRequest::RequestScreenshot(Run.Folder / Name + TEXT(".png"), /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 	}
 
-	/** The next floor with these rules and no creature of its own, whose stairs the game's camera sees. */
-	FStage EnterAFloorOf(const FString& Rules)
+	/**
+	 * The next floor with these rules and no creature of its own, whose stairs the game's camera sees. `bAWingAtAWall`: and where
+	 * one of the two wings of the Blood Gates has no ground to fall open on.
+	 */
+	FStage EnterAFloorOf(const FString& Rules, bool bAWingAtAWall = false)
 	{
-		return [Rules](FRun& Run, int32 Frame)
+		return [Rules, bAWingAtAWall](FRun& Run, int32 Frame)
 		{
 			ACataclysmDungeonGameMode* Mode = ModeOf(Run);
 			if (Frame == 0)
@@ -827,12 +830,14 @@ namespace CataclysmPlacedThingShots
 				{
 					Ground += Plan.IsFloor(Mode->CurrentFloor->CellOfWorld(Stairs + Way)) ? 1 : 0;
 				}
-				const bool bSeen = Ground >= 3 && !IsBarred(Run, Aim, NearCameraAt(Aim, 230.0))
+				const ACataclysmRuleModel* Gates = Mode->RuleModelNow(FName(UCataclysmDungeonModifierEffects::BloodGatesKey));
+				const bool bRight = !bAWingAtAWall ? Ground >= 3 : Gates && Mode->WingsWithGround(*Gates) != 3;
+				const bool bSeen = bRight && !IsBarred(Run, Aim, NearCameraAt(Aim, 230.0))
 					&& !IsBarred(Run, Aim, Stairs - FRotator(-60.0f, 0.0f, 0.0f).Vector() * 800.0);
 				if (bSeen || Run.FloorsTried >= MostFloorsTried)
 				{
 					UE_LOG(LogCataclysm, Display, TEXT("PLACED THING SHOTS: %s on floor %d of seed %d, the %d. tried%s"), *Rules,
-						   Run.FloorOfTheRules, Run.SeedOfTheRules, Run.FloorsTried, bSeen ? TEXT("") : TEXT("; A WALL IS BEFORE A CAMERA"));
+						   Run.FloorOfTheRules, Run.SeedOfTheRules, Run.FloorsTried, bSeen ? TEXT("") : TEXT("; A WALL IS BEFORE A CAMERA, OR THE GROUND IS NOT AS ASKED"));
 					Run.Room = Mode->CurrentFloor;
 					return true;
 				}
@@ -893,6 +898,12 @@ namespace CataclysmPlacedThingShots
 			Mode->FloorEnemies.Add(One);
 			Run.Slayable.Add(One);
 		}
+	}
+
+	void PutACreature(ACataclysmEnemyCharacter& Who, const FVector& OnTheGround)
+	{
+		Who.TeleportTo(OnTheGround + FVector(0.0, 0.0, Who.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), FRotator::ZeroRotator,
+					   /*bIsATest=*/false, /*bNoCheck=*/true);
 	}
 
 	void Slay(FRun& Run, const TArray<int32>& Which)
@@ -989,6 +1000,46 @@ namespace CataclysmPlacedThingShots
 			// NOT ITS OWNER: the floor takes it away.
 			Run.Shown.Reset();
 			return true;
+		};
+	}
+
+	/** The player and a creature standing where a wing of the open gates lies, for it has no collision: how deep are they in it? */
+	FStage ShowTheTwoOnAWing(const FString& Name, int32 Which)
+	{
+		return [Name, Which](FRun& Run, int32 Frame)
+		{
+			const ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+			const ACataclysmRuleModel* Gates = Mode ? Mode->RuleModelNow(FName(UCataclysmDungeonModifierEffects::BloodGatesKey)) : nullptr;
+			const uint32 Lies = Gates ? Mode->WingsWithGround(*Gates) : 0;
+			ACataclysmEnemyCharacter* Who = Run.Slayable.IsValidIndex(Which) ? Run.Slayable[Which].Get() : nullptr;
+			if (Lies == 0 || !Who)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: %s: no wing lies on the floor, or there is no creature"), *Name);
+				++Run.Missing;
+				return true;
+			}
+			constexpr int32 Each = FramesBefore + FramesAfter;
+			// THE LEFT WING, sign 0, is part 1; each lies from 2 m to 4 m from the stairs' middle.
+			const FVector Out = Gates->Look->GetComponentTransform().TransformVectorNoScale(
+				FVector(0.0, (Lies & 1u) != 0 ? -1.0 : 1.0, 0.0));
+			const FVector Along(-Out.Y, Out.X, 0.0);
+			const FVector Middle = Gates->GetActorLocation() + Out * 300.0;
+			if (Frame == 0)
+			{
+				PutThePlayer(Run, Middle - Along * 60.0);
+				PutACreature(*Who, Middle + Along * 60.0);
+				LookFrom(Run, Run.Player.Get());
+			}
+			if (Frame == Each)
+			{
+				Run.Camera->SetActorLocationAndRotation(NearCameraAt(Middle + FVector(0.0, 0.0, 60.0), 0.0), FRotator(NearLooksDown, 0.0f, 0.0f));
+				LookFrom(Run, Run.Camera.Get());
+			}
+			if (Frame == FramesBefore || Frame == Each + FramesBefore)
+			{
+				Save(Run, Name + (Frame < Each ? TEXT("_stairs_game") : TEXT("_stairs_near")));
+			}
+			return Frame >= 2 * Each;
 		};
 	}
 
@@ -1157,12 +1208,6 @@ namespace CataclysmPlacedThingShots
 		return Run.Runway;
 	}
 
-	void PutACreature(ACataclysmEnemyCharacter& Who, const FVector& OnTheGround)
-	{
-		Who.TeleportTo(OnTheGround + FVector(0.0, 0.0, Who.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), FRotator::ZeroRotator,
-					   /*bIsATest=*/false, /*bNoCheck=*/true);
-	}
-
 	/** One bearer from behind with one eye: standing, or in four moments of its run, while its iron's fit is measured. */
 	FStage ShowABearer(const FString& Name, int32 Which, EEye Eye, bool bRuns, TSharedRef<FFit> Fit)
 	{
@@ -1223,10 +1268,59 @@ namespace CataclysmPlacedThingShots
 		};
 	}
 
+	/** The Sentinel with a quarter on its back shoots one Siege Bolt at the player: four moments of it. */
+	FStage ShowAShot(const FString& Name, int32 Which, EEye Eye, TSharedRef<FFit> Fit)
+	{
+		return [Name, Which, Eye, Fit](FRun& Run, int32 Frame)
+		{
+			using FSentinel = ACataclysmCorruptedSentinelCharacter;
+			FSentinel* Who = Run.Slayable.IsValidIndex(Which) ? Cast<FSentinel>(Run.Slayable[Which].Get()) : nullptr;
+			const UStaticMeshComponent* Iron = Who ? ACataclysmRuleModel::OnTheBackOf(*Who) : nullptr;
+			if (!Iron)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: %s carries no quarter"), *Name);
+				++Run.Missing;
+				return true;
+			}
+			const FVector Middle = ARunwayOnce(Run);
+			if (Frame == 0)
+			{
+				PutACreature(*Who, Middle);
+				PutThePlayer(Run, Middle + FVector(420.0, 0.0, 0.0));
+				LookFrom(Run, Eye == EEye::Game ? static_cast<AActor*>(Run.Player.Get()) : Run.Camera.Get());
+			}
+			if (Eye != EEye::Game)
+			{
+				const FRotator Looks = Eye == EEye::Behind ? FRotator(-24.0f, 0.0f, 0.0f) : FRotator(-10.0f, 80.0f, 0.0f);
+				Run.Camera->SetActorLocationAndRotation(Iron->Bounds.Origin - Looks.Vector() * 260.0, Looks);
+			}
+			const int32 Leaves = FramesBefore + FMath::RoundToInt32(FSentinel::SiegeBoltWindUpSeconds * FramesPerSecond);
+			if (Frame == FramesBefore)
+			{
+				Who->BeginEnemyAbilityWindUp(FSentinel::SiegeBoltAbility, Run.Player.Get());
+			}
+			if (Frame == Leaves)
+			{
+				Who->UseEnemyAbility(FSentinel::SiegeBoltAbility, Run.Player.Get(), Run.Player->GetActorLocation());
+			}
+			if (Frame >= FramesBefore)
+			{
+				MeasureTheFit(*Who, *Fit);
+			}
+			constexpr int32 Every = 12;
+			const int32 Since = Frame - FramesBefore;
+			if (Since > 0 && Since % Every == 0 && Since / Every <= RunPictures)
+			{
+				Save(Run, FString::Printf(TEXT("%s_%s_%d"), *Name, EyeNames[static_cast<int32>(Eye)], Since / Every));
+			}
+			return Since > RunPictures * Every + FramesAfter;
+		};
+	}
+
 	void SayTheFit(const FString& Who, const FFit& Fit)
 	{
 		UE_LOG(LogCataclysm, Display,
-			   TEXT("PLACED THING SHOTS: the quarter on %s over %d frames of its run, in cm: the body at most %.1f past the iron's underside and %.1f "
+			   TEXT("PLACED THING SHOTS: the quarter on %s over %d frames, in cm: the body at most %.1f past the iron's underside and %.1f "
 					"out of its face; between iron and skin at most %.1f at the nearest place and %.1f under the middle; the iron is %.1f thick"),
 			   *Who, Fit.Frames, Fit.MostIn, Fit.MostThrough, Fit.MostGap, Fit.MostGapInTheMiddle, Fit.Thick);
 	}
@@ -1255,6 +1349,15 @@ namespace CataclysmPlacedThingShots
 		Out.Add(Wait(FramesForARule));
 		Out.Add(ShowARule(TEXT("BloodAltar_3_full"), Altar));
 		Out.Add(ShowARule(TEXT("BloodGates_3_open"), Gates));
+		Out.Add(ShowTheTwoOnAWing(TEXT("BloodGates_4_two_on_a_wing"), 4));
+
+		// AND WHERE A WALL IS IN A WING'S WAY.
+		Out.Add(EnterAFloorOf(Gates.ToString(), /*bAWingAtAWall=*/true));
+		Out.Add(Do([Imp](FRun& Run) { PutCreatures(Run, {Imp, Imp, Imp, Imp, Imp, Imp, Imp, Imp}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 1, 2, 3}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("BloodGates_5_at_a_wall"), Gates));
 
 		// THE SEAL ALONE, and two of its bearers before they die.
 		Out.Add(EnterAFloorOf(Seal.ToString()));
@@ -1274,9 +1377,21 @@ namespace CataclysmPlacedThingShots
 				Out.Add(ShowABearer(Who + TEXT("_1_stands_run"), Which, Eye, /*bRuns=*/false, Fit));
 				Out.Add(ShowABearer(Who + TEXT("_2_runs_run"), Which, Eye, /*bRuns=*/true, Fit));
 			}
-			Out.Add(Do([Who, Fit, Which](FRun& Run)
+			const TSharedRef<FFit> Shooting = MakeShared<FFit>();
+			if (Which == 1)
 			{
-				SayTheFit(Who, *Fit);
+				for (const EEye Eye : {EEye::Game, EEye::Behind, EEye::Side})
+				{
+					Out.Add(ShowAShot(Who + TEXT("_3_shoots_run"), Which, Eye, Shooting));
+				}
+			}
+			Out.Add(Do([Who, Fit, Shooting, Which](FRun& Run)
+			{
+				SayTheFit(Who + TEXT(" as it runs"), *Fit);
+				if (Shooting->Frames > 0)
+				{
+					SayTheFit(Who + TEXT(" as it shoots"), *Shooting);
+				}
 				if (ACataclysmEnemyCharacter* Done = Run.Slayable.IsValidIndex(Which) ? Run.Slayable[Which].Get() : nullptr)
 				{
 					PutACreature(*Done, Run.Room->EntranceWorld());
