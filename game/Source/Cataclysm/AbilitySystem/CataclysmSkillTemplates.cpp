@@ -13868,6 +13868,7 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 		}
 	}
 	Self->FlyTheBodyHereFrom(From, Seconds, (bCharges || Ploughs()) ? 0.0f : LeapHighestCm);
+	HangOnTheSpear(RunsOnWith, From, To, Seconds);
 	if (bCharges && FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::Held, 0))
 	{
 		// A CHARGE IS RUN, as a walked one is: into it, and round and round for as long as the way is. The movement such a skill has for the
@@ -13898,6 +13899,68 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 	// A TIMER `EndAbility` CLEARS BY NAME, so a leap that is cut short strikes nothing, as every other move cut short.
 	World->GetTimerManager().SetTimer(StopTimer, this, &UCataclysmMovementSkill::LandTheLeap, Seconds, /*bLoop=*/false);
 	return true;
+}
+
+void UCataclysmMovementSkill::HangOnTheSpear(AActor* First, const FVector& From, const FVector& To, float Seconds)
+{
+	OnTheSpear.Reset();
+	const AActor* const Self = Avatar();
+	const FVector Way = (LeapLandsAt - From) * FVector(1.0, 1.0, 0.0);
+	const double WayCm = Way.Size();
+	if (!Self || !First || WayCm < 1.0 || Params.MaxTargets <= 0 || !ForcedMovementNames(TEXT("Drag")))
+	{
+		return;
+	}
+	// WHOM THE END OF THE RUN WILL STRIKE, the one it runs on with first.
+	TArray<AActor*> Carried = {First};
+	for (AActor* const One : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Self, From, To, ScaledRadiusCm(), Params.MaxTargets))
+	{
+		if (Carried.Num() < Params.MaxTargets && MayBeCarriedOn(One))
+		{
+			Carried.AddUnique(One);
+		}
+	}
+	const FVector Ahead = Way / WayCm;
+	const double Floor = LeapLandsAt.Z - Self->GetSimpleCollisionHalfHeight();
+	// NOT INTO A WALL that stands where the run ends.
+	constexpr double LooksForAWallCm = 500.0;
+	FHitResult Wall;
+	const bool bAWallAhead = GetWorld()->LineTraceSingleByObjectType(Wall, LeapLandsAt, LeapLandsAt + Ahead * LooksForAWallCm,
+																	 FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(OnTheSpear), false));
+	const double OpenCm = bAWallAhead ? FVector::Dist2D(LeapLandsAt, Wall.ImpactPoint) : LooksForAWallCm;
+	double AheadCm = SpearHoldsAheadCm;
+	for (AActor* const One : Carried)
+	{
+		// AHEAD OF THE RUNNER, one behind another, from the moment in which the spear is there.
+		AheadCm += One->GetSimpleCollisionRadius();
+		const FVector Stands = One->GetActorLocation();
+		const double MetAt = FMath::Clamp((((Stands - From) | Ahead) - AheadCm) / WayCm, 0.0, 0.95);
+		FVector Hangs = LeapLandsAt + Ahead * FMath::Clamp(OpenCm - One->GetSimpleCollisionRadius(), 0.0, AheadCm);
+		Hangs.Z = Floor + One->GetSimpleCollisionHalfHeight();
+		const float After = static_cast<float>(MetAt) * Seconds;
+		FCataclysmBodySlide::HangOnASpear(One, Hangs - Stands, After, Seconds - After);
+		// RUN THROUGH as it is reached, and not again where the run ends.
+		ShowLater(After, [this, Speared = TWeakObjectPtr<AActor>(One)]()
+		{
+			if (AActor* const Reached = Speared.Get())
+			{
+				const FVector There = FCataclysmBodySlide::SeenAt(*Reached);
+				DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There, Reached);
+			}
+		});
+		OnTheSpear.Add(One);
+		AheadCm += One->GetSimpleCollisionRadius() * 0.4;
+	}
+}
+
+void UCataclysmMovementSkill::LetGoOfTheSpear()
+{
+	// WHOEVER THE BLOW HAS MOVED hangs there no longer, and is not touched by this.
+	for (const TWeakObjectPtr<AActor>& One : OnTheSpear)
+	{
+		FCataclysmBodySlide::LetGo(One.Get());
+	}
+	OnTheSpear.Reset();
 }
 
 void UCataclysmMovementSkill::LandTheLeap()
@@ -16217,6 +16280,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 		const FVector Ahead = (ArrivedAt - Start).GetSafeNormal2D() * BitesAheadCm;
 		DrawItsOwnEffects(ECataclysmVisualMoment::AtAPlace, ArrivedAt + Ahead, ArrivedAt + Ahead * 2.0, Self);
 	}
+	if (!OnTheSpear.IsEmpty())
+	{
+		// OVER ITS HEAD AND DOWN: the rules lay them at its feet on the side they came from, and it turns to them as it heaves.
+		Self->SetActorRotation(FRotator(0.0, (Start - ArrivedAt).Rotation().Yaw, 0.0));
+	}
 	if (BootsLandIn <= 0.0f)
 	{
 		MakeItsOwnMovement(ECataclysmMovementPart::End);
@@ -16475,6 +16543,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 	if (BootsLandIn > 0.0f)
 	{
 		LandTheSwing(BootsLandIn, Targets);
+	}
+	else if (!OnTheSpear.IsEmpty())
+	{
+		// WHOM IT CARRIED was seen run through as the spear reached it.
+		DrawOnWhomItLanded(Targets.FilterByPredicate([this](const AActor* One) { return !OnTheSpear.Contains(One); }), End);
 	}
 	else if (RunsOnWith && IsValid(RunsOnWith) && BlowLandedOn(RunsOnWith))
 	{
@@ -19258,6 +19331,7 @@ void UCataclysmMovementSkill::EndAbility(
 	}
 	bFlying = false;
 	BeABodyAgain();
+	LetGoOfTheSpear();
 	// AND SO DOES ONE THAT WAS LEAPING ON, whose body is seen where the character stands.
 	if (bLeapsOnInTheAir)
 	{

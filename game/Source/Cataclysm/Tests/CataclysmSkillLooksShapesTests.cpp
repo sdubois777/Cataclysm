@@ -2251,6 +2251,61 @@ bool FCataclysmLooksNailDownTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksNailDownCarriesTest, "Cataclysm.SkillLooksShapes.WhomNailDownCarriesHangsOnTheSpearUntilTheRunEnds")
+
+/** Its enemy 4 m ahead, a run of 12 m. HALF WAY THROUGH THE RUN the body is seen ahead of the runner, and the rules have it where it stood. CONTROL: a Boss stays. */
+bool FCataclysmLooksNailDownCarriesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bBoss : {false, true})
+	{
+		FSkillInUse Scene(TEXT("Spear"), TEXT("Demonic_Spear_Movement"));
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(4.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Nail Down and an enemy"), Scene.Its && Enemy))
+		{
+			return false;
+		}
+		if (bBoss)
+		{
+			Enemy->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+		}
+		const FVector Stood = Enemy->GetActorLocation();
+		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Stood)))
+		{
+			return false;
+		}
+		// THE RUN TAKES 0.3 s OR SO: look until the runner is past where the enemy stood and not yet there.
+		bool bSeenOnTheWay = false;
+		double Farthest = 0.0;
+		for (int32 Step = 0; Step < 40 && Scene.Its->IsActive(); ++Step)
+		{
+			CataclysmTestWorld::RunClock(Scene.World, 0.02f, 0.02f);
+			const double Seen = FCataclysmBodySlide::SeenAt(*Enemy).X;
+			// THE CLOCK RUNS TIMERS ONLY, and a player's body is moved in the player's own tick.
+			ACataclysmPlayerCharacter* const Runner = Scene.User.Character;
+			Runner->Tick(0.02f);
+			const double RunnerSeen = Runner->GetMesh()->GetComponentLocation().X;
+			if (FVector::Dist(Enemy->GetActorLocation(), Stood) < 1.0)
+			{
+				Farthest = FMath::Max(Farthest, Seen - Stood.X);
+				bSeenOnTheWay |= Seen > Stood.X + 2.0 * M && Seen < Stood.X + 7.0 * M && Seen > RunnerSeen + 0.5 * M && Seen < RunnerSeen + 2.5 * M;
+			}
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f, 0.025f);
+		TestEqual(*FString::Printf(TEXT("%s (it was seen %.0f cm from its place)"),
+								   bBoss ? TEXT("CONTROL: a Boss hangs on no spear") : TEXT("**ON THE WAY IT HANGS AHEAD OF THE RUNNER**"), Farthest),
+				  bSeenOnTheWay, !bBoss);
+		if (!bBoss)
+		{
+			TestTrue(TEXT("the rules carried it"), Enemy->GetActorLocation().X > Stood.X + 5.0 * M);
+			const auto Hits = Scene.At(EMoment::Hit);
+			TestTrue(TEXT("**RUN THROUGH WHERE IT STOOD, ONCE**"), Hits.Num() == 1 && FVector::Dist2D(Hits[0].At, Stood) < 1.0f * M);
+		}
+		TestTrue(TEXT("**AND AT THE END IT IS SEEN WHERE IT IS**"), FCataclysmBodySlide::OffsetNow(Enemy).IsNearlyZero(0.1) && !FCataclysmBodySlide::HangsOnASpear(Enemy));
+	}
+	return true;
+}
+
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksFlashpointGoesOnTest, "Cataclysm.SkillLooksShapes.FlashpointGoingOnIsSeenAsItsFirstDashIs")
 
 /** "Flashpoint carries on through enemies to the next burning enemy": one 4 m ahead, the next 4 m to the side of that one. CONTROL: without the row, one. */

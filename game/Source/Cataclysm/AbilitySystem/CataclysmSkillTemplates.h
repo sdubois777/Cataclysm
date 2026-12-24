@@ -7308,6 +7308,15 @@ private:
 	/** Whether that enemy is carried on to the end of the run (Nail Down, Cavalry Charge): decided at the press as well. */
 	bool bRunsOnWithWhomItCharges = false;
 
+	/**
+	 * WHOM A CHARGE CARRIES ON HANGS ON ITS SPEAR WHILE IT RUNS (Nail Down, Cavalry Charge, 2026-12-24): each from the moment in which the runner reaches it, ahead of
+	 * the runner and one behind another. Only their drawn bodies: the rules move them where the run ends. `First` is the one it runs on with.
+	 */
+	void HangOnTheSpear(AActor* First, const FVector& From, const FVector& To, float Seconds);
+	void LetGoOfTheSpear();
+	TArray<TWeakObjectPtr<AActor>> OnTheSpear;
+	static constexpr float SpearHoldsAheadCm = 70.0f;
+
 	/** Who burned on the way of a charge as it was pressed, for one that uses burns up: a fire that goes out while it runs was paid for. */
 	TArray<TWeakObjectPtr<AActor>> BurnedAtThePress;
 
