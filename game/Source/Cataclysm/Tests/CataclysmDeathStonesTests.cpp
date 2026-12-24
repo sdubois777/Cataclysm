@@ -424,7 +424,9 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesRingTest, "Cataclysm.DeathStone
 		Together += Out;
 		TestTrue(TEXT("**it rose**"), High[Index].GetLocation().Z > Low[Index].GetLocation().Z + 50.0);
 		TestEqual(TEXT("**as far from the user as the others, who walked**"), FVector::Dist2D(High[Index].GetLocation(), Middle), 78.0, 4.0);
-		TestTrue(TEXT("**and looks outward**"), FVector::DotProduct(High[Index].GetRotation().GetForwardVector(), Out) > 0.99);
+		const FVector Gaze = High[Index].GetRotation().GetForwardVector();
+		TestTrue(TEXT("**and looks outward**"), FVector::DotProduct(Gaze.GetSafeNormal2D(), Out) > 0.99);
+		TestTrue(TEXT("**and a little up**, so that the face is seen from above"), Gaze.Z > 0.3 && Gaze.Z < 0.6);
 	}
 	TestTrue(TEXT("**on every side alike**"), Together.Size() < 0.1);
 	for (AActor* Look : Looks)
