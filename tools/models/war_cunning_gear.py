@@ -48,14 +48,15 @@ def wound_lash(seed=711):
     """ENTANGLE: dark leather wound round both legs from the ankles to the thighs. Zero is on the floor between the feet. ONE LASH in three bundles (`war_windings.py`): three
     turns at the ankles, three and a half at the knees, two at the thighs, and one strand aslant between them. Pieces 0 to 3 go round, from below; 4 is its loose end."""
     p = Pieces(seed)
-    lash = Windings(p, 3.6, 1.0, 0.07)
-    way, ahead, out = lash.way(3, [(0, 13), (3, 20), (0.6, 42), (3.4, 51.5), (0.65, 75), (2.1, 80.5)])
+    sides = 34
+    lash = Windings(p, 3.4, 1.0, 0.07, sides, tilt=1.2)
+    way, ahead, out = lash.way(5, [(0, 13), (3.2, 19.5), (0.6, 41), (3.6, 50), (0.6, 71), (2.3, 75.5)])
     rings = lash.strap(way, ahead, out)
-    cuts = [0] + [round(turns * SIDES) for turns in (3.0, 5.3, 8.0)] + [len(rings) - 1]
+    cuts = [0] + [round(turns * sides) for turns in (3.2, 5.6, 7.7)] + [len(rings) - 1]
     for k in range(4):
         mine = rings[cuts[k]: cuts[k + 1] + 1]
         p.piece(k, (0, 0, mine[..., 2].mean()), 26)
-        p.loft(mine, "leather", None, wear=[0.5, 0.5, 1, 1])
+        p.loft(mine, "leather", "leather" if k == 0 else None, wear=[0.2, 0.2, 0.55, 0.55])
     end, off = way[-1], unit(out[-1] * (1, 1, 0))
     p.piece(4, end, 26, np.degrees(np.arctan2(off[1], off[0])))
     s = np.linspace(0, 1, 9)
@@ -63,7 +64,10 @@ def wound_lash(seed=711):
     loose = end + np.outer(7.5 * (1 - (1 - s) ** 2), ahead[-1]) + np.outer(2.6 * np.sin(2.6 * s), off) + np.outer(-22 * s**1.7, UP)
     along = unit(np.gradient(loose, axis=0))
     away = unit(off - along * (along @ off)[:, None])
-    p.loft(lash.strap(loose, along, away, 1 - 0.75 * s**2), "leather", "leather", wear=[0.5, 0.5, 1, 1])
+    tail = lash.strap(loose, along, away, 1 - 0.75 * s**2)
+    # AND WITHOUT A STEP where it leaves the last turn.
+    tail[0] = rings[-1]
+    p.loft(tail, "leather", "leather", wear=[0.2, 0.2, 0.55, 0.55])
     return {"WoundLash": (p, ZERO)}
 
 
@@ -120,7 +124,7 @@ def gear():
 
 
 #: The most triangles each may have. One player has one of each; of the wound lash there may be twelve.
-MOST = {"ClayPot": 1400, "LyingSmoke": 5000, "WoundLash": 2200, "BladedLash": 3000, "Hook": 1200}
+MOST = {"ClayPot": 1400, "LyingSmoke": 5000, "WoundLash": 3600, "BladedLash": 3000, "Hook": 1200}
 #: From how many degrees an edge is drawn sharp, where that is not 38.
 SHARP = {"ClayPot": 62, "WoundLash": 40, "Hook": 62}
 CLOTHED = ("ClayPot",)

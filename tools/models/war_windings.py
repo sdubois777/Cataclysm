@@ -5,6 +5,8 @@ Used by the lash of Entangle (`war_cunning_gear.py`) and the cords of Bolas (`wa
 
 from __future__ import annotations
 
+import functools
+
 import numpy as np
 from war_parts import unit
 
@@ -24,8 +26,9 @@ def round_both(a, at):
     return np.where(thick * s <= apart * c, thick / np.maximum(c, 1e-6), apart * s + np.sqrt(np.maximum(thick**2 - (apart * c) ** 2, 0)))
 
 
-def corners_of_a_turn():
-    """AT WHICH ANGLES a turn is cut: mostly where it bends round a leg's outer side, and seldom where it runs straight from leg to leg. And how much of the turn has
+@functools.lru_cache
+def corners_of_a_turn(sides):
+    """AT WHICH ANGLES a turn of so many pieces is cut: mostly where it bends round a leg's outer side, and seldom where it runs straight from leg to leg. And how much of the turn has
     been laid at each, so that leather that climbs climbs evenly."""
     a = np.linspace(0, 2 * np.pi, 1441)
     r = round_both(a, np.full(1441, 45.0))
@@ -34,34 +37,34 @@ def corners_of_a_turn():
     turned = np.abs(np.diff(np.unwrap(np.arctan2(ahead[:, 1], ahead[:, 0]))))
     long = np.linalg.norm(ahead, axis=1)
     share = np.concatenate(([0], np.cumsum(0.65 * np.append(turned, 0) / turned.sum() + 0.35 * long / long.sum())))
-    angles = np.interp(np.arange(SIDES) / SIDES, share / share[-1], a)
+    angles = np.interp(np.arange(sides) / sides, share / share[-1], a)
     return angles, np.interp(angles, a, np.concatenate(([0], np.cumsum(long) / long.sum())))
-
-
-CORNERS, LAID = corners_of_a_turn()
 
 
 class Windings:
     """What is wound on, turn after turn. Each turn lies on those under it."""
 
-    def __init__(self, p, wide, thick, room):
-        self.p, self.wide, self.thick, self.room = p, wide, thick, room
-        self.under = [[] for _ in range(SIDES)]
+    def __init__(self, p, wide, thick, room, sides=SIDES, tilt=0.0):
+        """`tilt`: by how many cm a turn is higher on one side than on the other. The high side wanders round, so that the turns cross."""
+        self.p, self.wide, self.thick, self.room, self.sides, self.tilt = p, wide, thick, room, sides, tilt
+        self.under = [[] for _ in range(sides)]
 
     def way(self, first, plan):
         """`plan`: (turns, height at their end) one after another; the first is (0, height). Answers the middle of the leather and which way is out."""
+        sides, (corners, laid) = self.sides, corners_of_a_turn(self.sides)
         turns, heights = np.cumsum([one[0] for one in plan]), [one[1] for one in plan]
-        many = round(turns[-1] * SIDES)
+        many = round(turns[-1] * sides)
         index = np.arange(many + 1)
-        on = LAID[(first + index) % SIDES] + (first + index) // SIDES
+        on = laid[(first + index) % sides] + (first + index) // sides
         on = (on - on[0]) * turns[-1] / (on[-1] - on[0])
-        a = CORNERS[(first + index) % SIDES] + (first + index) // SIDES * 2 * np.pi
+        a = corners[(first + index) % sides] + (first + index) // sides * 2 * np.pi
         phase = self.p.rng.uniform(0, 7, 2)
         # NO TWO TURNS RUN LEVEL WITH EACH OTHER.
         at = np.interp(on, turns, heights) + self.wide * (0.20 * np.sin(1.31 * a + phase[0]) + 0.13 * np.sin(0.43 * a + phase[1]))
+        at = at + self.tilt * np.sin(1.23 * a + phase[1])
         lifts = np.zeros(many + 1)
         for i in index:
-            below = self.under[(first + i) % SIDES]
+            below = self.under[(first + i) % sides]
             for high, lift in below:
                 # WHERE IT COVERS MORE THAN A THIRD of an earlier turn it lies on that; beside it, on the leg.
                 lifts[i] = max(lifts[i], (lift + self.thick * 1.02) * np.clip((self.wide * 0.98 - abs(at[i] - high)) / (self.wide * 0.35), 0, 1))
