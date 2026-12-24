@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
@@ -579,6 +580,8 @@ int32 UCataclysmRemains::Detonate(AActor* Caster, ACataclysmRemainsMarker* Remai
 			HealthBefore.Add(RemainsHealthOf(Enemy));
 			ShieldBefore.Add(RemainsShieldOf(Enemy));
 		}
+		// AND IT IS SEEN TO BURST, as wide as it strikes (2026-12-23). Each enemy it strikes shows its own mark.
+		FCataclysmDeathLooks::ShowRemainsBurst(*Caster, At, DetonationRadiusCm);
 		// AS ONE BLOW OF THE CASTER'S, sized by `Damage` at 100 per cent, unscaled by its increases: The Ferryman's
 		// burst's shape, a detonation sized by the dead creature's health.
 		Sent = UCataclysmSkillEffects::ExplodeForOverkill(Caster, /*Victim=*/nullptr, At, Damage, 100.0f,

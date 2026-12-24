@@ -48,6 +48,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -7404,6 +7405,13 @@ void UCataclysmAbilitySystemComponent::RemovePlacedStack(FName Key)
 	PlacedStacks.Remove(Key);
 }
 
+int32 UCataclysmAbilitySystemComponent::PlacedStacksNow(FName Key) const
+{
+	const UWorld* World = GetWorld();
+	const FPlacedStack* const Held = World ? PlacedStacks.Find(Key) : nullptr;
+	return Held && World->GetTimeSeconds() - Held->GrantedAtSeconds <= Held->WindowSeconds ? Held->Count : 0;
+}
+
 float UCataclysmAbilitySystemComponent::RetaliationTakenPercentNow() const
 {
 	// NO CEILING: Thornwall's cap of ten stacks is the row's, held where a stack is placed. Never below nought.
@@ -7690,6 +7698,9 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillEnded()
 
 	// JAWS FIRST OF THE MAW'S TREE EATS WHERE IT ENDED (2026-12-22), and then the rows hear that it did.
 	UCataclysmMawPrey::NoteMovementSkillEnded(this);
+
+	// AND FLAMES STREAM OFF THE USER for the second in which each hit counts as from behind (Slipstream's skill enchantment, 2026-12-23).
+	UCataclysmSelfBuffSkill::ShowItStrikesFromBehindNow(GetAvatarActor());
 
 	ActOnEvent(FName(TEXT("movement_skill_ends")));
 }
@@ -8964,7 +8975,7 @@ void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor*
 
 void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
 															const FGameplayTagContainer* EventTags,
-															float PassesOnWithinCm)
+															const UCataclysmSkillTemplate* SeenAs, float PassesOnWithinCm)
 {
 	const UWorld* World = GetWorld();
 	if (!World || !Target || Share <= 0.0f)
@@ -8977,6 +8988,7 @@ void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target,
 	Echo.SentShare = Share;
 	Echo.bCritical = HitBeingAnnouncedCritical == 1;
 	Echo.CritMultiplier = Echo.bCritical ? HitBeingAnnouncedCritMultiplier : 0.0f;
+	Echo.SeenAs = SeenAs;
 	if (EventTags)
 	{
 		Echo.Tags = *EventTags;
@@ -8999,7 +9011,7 @@ void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, 
 		if (Running && Running->Shape() == ECataclysmSkillShape::SelfBuff && Running->Params.HitsAgainPercent > 0.0f)
 		{
 			HoldAnEchoOfThisHit(Target, HitBeingAnnouncedSent * Running->Params.HitsAgainPercent / 100.0f,
-								Running->Params.HitsAgainAfterSeconds, EventTags,
+								Running->Params.HitsAgainAfterSeconds, EventTags, /*SeenAs=*/nullptr,
 								Running->FromWornRows(UCataclysmSelfBuffSkill::HitsAgainPassesOnWithinMetresStat) * 100.0f);
 		}
 	}
@@ -9103,6 +9115,12 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		// AT DEPTH ONE, SO THE HIT IT RAISES FIRES NO ROW, and marked, so the hit notice pays no Fervour for it.
 		TGuardValue<int32> NoRows(PoolActionDepth, PoolActionDepth + 1);
 		TGuardValue<bool> Echoing(bStrikingAnEcho, true);
+		// A SKILL'S OWN SECOND BLOW, Shield Bash's and Flaying Lash's, is seen as its first was: the clang, the crack (the coordinating session,
+		// 2026-12-23). Any other echo is THE GHOST OF A BLADE, where the damage type has one, in place of the general burst.
+		const UCataclysmSkillTemplate* const Again = Due[Index].SentShare > 0.0f ? Due[Index].SeenAs.Get() : nullptr;
+		const bool bAsItsSkill = Again && Again->ShowsWhomItStrikes();
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bAsItsSkill || FCataclysmSkillVisuals::PlayForAnyStrike(
+			Self, ECataclysmVisualMoment::Phantom, Target->GetActorLocation(), Self->GetActorLocation(), 0.0f, Target), Target);
 		FCataclysmHitDelivery Echo;
 		Echo.bIsARowsAnswerToAnEvent = true;
 		// AN `echo_hit_later`: THE SHARE OF WHAT ITS HIT SENT, AS A DIRECT BLOW. Flaying Lash's second crack (WAR-WHP-H-4,
@@ -9122,7 +9140,12 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 			Echo.CarriedCritMultiplier = Due[Index].bCritical ? Due[Index].CritMultiplier : 0.0f;
 			Echo.bCannotCriticallyStrike = !Due[Index].bCritical;
 			Echo.SkillTagsWithNoSkill = &Due[Index].Tags;
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Due[Index].SentShare, Echo);
+			FCataclysmDamageResult Resolved;
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Due[Index].SentShare, Echo, &Resolved);
+			if (bAsItsSkill && Resolved.Landed() > 0.0f)
+			{
+				Again->DrawWhomAnAddedStrikeHit({Target}, Self->GetActorLocation());
+			}
 			continue;
 		}
 		UCataclysmSkillEffects::ApplyHit(Self, Target, Due[Index].Percent, Due[Index].Tags, Echo);
@@ -10906,6 +10929,10 @@ int32 UCataclysmAbilitySystemComponent::RepeatFromDevices(const FCataclysmPoolAc
 		return ToA != ToB ? ToA < ToB : A.SpawnOrder < B.SpawnOrder;
 	});
 	int32 Repeated = 0;
+	// EACH DEVICE IS SEEN TO DO IT, a flash and sparks that leave it toward the enemy, with one mark on that in place of a general burst for
+	// each (2026-12-23).
+	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(!Devices.IsEmpty() && FCataclysmSkillVisuals::PlayForAnyStrike(
+		Self, ECataclysmVisualMoment::StruckAgain, At, Devices[0]->GetActorLocation(), 0.0f, Struck), Struck);
 	for (const ACataclysmMinion* Device : Devices)
 	{
 		if (Repeated >= CrossfireMostDevices || UCataclysmSkillEffects::IsDead(Struck))
@@ -10916,6 +10943,9 @@ int32 UCataclysmAbilitySystemComponent::RepeatFromDevices(const FCataclysmPoolAc
 		FCataclysmHitDelivery Delivery;
 		Delivery.bStruckFromAPoint = true;
 		Delivery.StruckFromPoint = Device->GetActorLocation();
+		FCataclysmSkillVisuals::PlayForADevice(
+			Self, ECataclysmVisualMoment::DeviceStrikes,
+			Device->GetActorLocation() + FVector(0.0, 0.0, Device->GetSimpleCollisionHalfHeight() * 0.5), At);
 		UCataclysmSkillEffects::ApplyDirectDamage(Self, const_cast<AActor*>(Struck), Share, Delivery);
 		++Repeated;
 	}
@@ -11973,7 +12003,7 @@ void UCataclysmAbilitySystemComponent::StartWhatFollowsTheUse()
 												 Next.DamageShare, Next.bPaysCost, Next.bWithoutTheBody ? &From : nullptr,
 												 /*CastBy=*/nullptr, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr,
 												 /*Facing=*/nullptr, 0.5f / FMath::Max(1, FollowersSharingTheUse),
-												 /*bMadeByAFigure=*/Body != nullptr);
+												 /*bMadeByAFigure=*/Body != nullptr, /*FigureWithinSeconds=*/0.0f, Next.bRepeatsTheUse);
 		if (Body && bLastFollowerStarted)
 		{
 			FCataclysmSkillBodies::Ghost(*Body, From + Next.Aim, Next.Skill.RowName, FName(Next.Skill.DamageType));
@@ -12612,9 +12642,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				}
 				else
 				{
-					UCataclysmSkillEffects::DealRemainingDamageOverTime(
-						Self, const_cast<AActor*>(EventTarget), Action.Percent,
-						Action.Ailment, /*bEndEach=*/false);
+					// AND SEEN (2026-12-23): what it still had to suffer bursts out of it.
+					const FVector Stood = EventTarget->GetActorLocation();
+					if (UCataclysmSkillEffects::DealRemainingDamageOverTime(
+							Self, const_cast<AActor*>(EventTarget), Action.Percent, Action.Ailment, /*bEndEach=*/false) > 0)
+					{
+						FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+					}
 				}
 				NoteTriggerFired(Action);
 			}
@@ -12786,6 +12820,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				// own hit, so each rolls its own critical strike and pays its own leech; the struck may die between.
 				const int32 Strikes = Action.bStrikeNearestNear ? FMath::Clamp(FMath::RoundToInt32(Action.EventValue), 1, 10)
 																: 1;
+				// SEEN AS THE SKILL THE ROW NAMES, and then without the general burst: the Lunge enchantment's second step.
+				const UCataclysmSkillTemplate* const SeenAs = Action.bDashToStrongestAndStrike ? SkillARowNames(Action) : nullptr;
+				const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(SeenAs && SeenAs->ShowsWhomItStrikes(), Struck);
 				for (int32 Strike = 0; Strike < Strikes && !UCataclysmSkillEffects::IsDead(Struck); ++Strike)
 				{
 					UCataclysmSkillEffects::ApplyHit(Self, Struck, Action.Percent, FGameplayTagContainer(), Delivery);
@@ -12794,13 +12831,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					UCataclysmAilments::ClearChanceSetBy(this);
 				}
-				// AND SEEN AS THE SKILL THE ROW NAMES: the Lunge enchantment's second step.
-				if (Action.bDashToStrongestAndStrike && IsValid(Struck))
+				if (SeenAs && IsValid(Struck))
 				{
-					if (const UCataclysmSkillTemplate* const Skill = SkillARowNames(Action))
-					{
-						Skill->DrawAnAddedStep(StepsFrom, *Struck);
-					}
+					SeenAs->DrawAnAddedStep(StepsFrom, *Struck);
 				}
 			}
 			continue;
@@ -13114,7 +13147,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				HoldAnEchoOfThisHit(EventTarget, Share, Action.EventValue, EventTags);
+				HoldAnEchoOfThisHit(EventTarget, Share, Action.EventValue, EventTags, SkillARowNames(Action));
 			}
 			continue;
 		}
@@ -15335,15 +15368,23 @@ const UCataclysmSkillTemplate* UCataclysmAbilitySystemComponent::SkillARowNames(
 	{
 		return nullptr;
 	}
+	// THE ONE USED LAST, when more than one has what the row asks for: what a row adds follows a use, and that is the use it follows. The
+	// first in the list was taken until 2026-12-23, so a strike could be drawn as a skill that lay on another key.
+	const UCataclysmSkillTemplate* First = nullptr;
 	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
 	{
 		const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
-		if (Skill && Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		if (!Skill || !Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		{
+			continue;
+		}
+		if (IsTheLastSkillUsed(Spec.Handle))
 		{
 			return Skill;
 		}
+		First = First ? First : Skill;
 	}
-	return nullptr;
+	return First;
 }
 
 void UCataclysmAbilitySystemComponent::DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At,
@@ -15379,6 +15420,9 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 	{
 		return;
 	}
+	// WHOM ITS BLOWS LAND ON SHOWS THE HIT OF THE SKILL THE ROW NAMES, or the mark of its damage type, and then not the general burst as well.
+	const UCataclysmSkillTemplate* const SeenAs = SkillARowNames(Action);
+	const bool bOwnLook = SeenAs && SeenAs->ShowsWhomItStrikes();
 	// AND ONE ALONG A LINE, sized the same way: Seismic Slam (the War trees' engine slice E2, 2026-11-27). Its own search,
 	// from the wearer along the way it faces, 2 metres wide; nothing below is asked of it.
 	if (Action.Nearby == ECataclysmNearbyAction::SmiteLineByHit)
@@ -15394,9 +15438,20 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		// DELIVERED AS A SHARE OF A BLOW, so what the first hit already counted is not counted again. See
 		// `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 		const FCataclysmHitDelivery NotTheWeaponsOwnBlow = ActOnNearbyNotTheWeaponsOwnBlowDelivery();
+		TArray<AActor*> SeenStruck;
 		for (AActor* Other : UCataclysmTargeting::FindEnemiesInLine(World, Self, Start, End, /*HalfWidthCm=*/100.0f * Area))
 		{
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, NotTheWeaponsOwnBlow);
+			const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Other);
+			FCataclysmDamageResult Resolved;
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, NotTheWeaponsOwnBlow, &Resolved);
+			if (bOwnLook && Resolved.Landed() > 0.0f)
+			{
+				SeenStruck.Add(Other);
+			}
+		}
+		if (bOwnLook)
+		{
+			SeenAs->DrawWhomAnAddedStrikeHit(SeenStruck, Start);
 		}
 		return;
 	}
@@ -15435,14 +15490,31 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		DrawAnAddedStrikeOf(Action, Here, Here + Self->GetActorForwardVector() * RadiusCm, RadiusCm, /*bAlongALine=*/false);
 	}
 
+	TArray<AActor*> SeenStruck;
+	ON_SCOPE_EXIT
+	{
+		if (!SeenStruck.IsEmpty())
+		{
+			SeenAs->DrawWhomAnAddedStrikeHit(SeenStruck, Self->GetActorLocation());
+		}
+	};
 	for (AActor* Other : Nearby)
 	{
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Other);
+		FCataclysmDamageResult Resolved;
+		ON_SCOPE_EXIT
+		{
+			if (bOwnLook && Resolved.Landed() > 0.0f)
+			{
+				SeenStruck.Add(Other);
+			}
+		};
 		if (bByRecentDamage)
 		{
 			// A DIRECT BLOW OF THE SHARE OF DAMAGE TAKEN ON EACH ONE, as the maximum health one below. War trees E3.
 			// NOT THE WEAPON'S OWN BLOW. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 			UCataclysmSkillEffects::ApplyDirectDamage(
-				Self, Other, ByRecentDamage, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
+				Self, Other, ByRecentDamage, ActOnNearbyNotTheWeaponsOwnBlowDelivery(), &Resolved);
 			continue;
 		}
 		if (bByMaximumHealth)
@@ -15450,7 +15522,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// A DIRECT BLOW OF THE SHARE OF MAXIMUM HEALTH ON EACH ONE, as the hit-sized one below. War trees E2.
 			// NOT THE WEAPON'S OWN BLOW. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 			UCataclysmSkillEffects::ApplyDirectDamage(
-				Self, Other, ByMaximumHealth, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
+				Self, Other, ByMaximumHealth, ActOnNearbyNotTheWeaponsOwnBlowDelivery(), &Resolved);
 			continue;
 		}
 		if (bByHit)
@@ -15459,7 +15531,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// struck one included: "all enemies within". ACT ON EVENT IS DEPTH ONE, so these blows fire none of the
 			// wearer's own rows, this one included.
 			// DELIVERED AS A SHARE OF A BLOW, as the line above is. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit, ActOnNearbyNotTheWeaponsOwnBlowDelivery(), &Resolved);
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::ArmourRemoved)
@@ -15480,7 +15552,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// is: "Smite ... a nova at 100% of weapon damage", the judgement of
 			// 2026-09-11. ACT ON EVENT IS DEPTH ONE, so these hits fire none of
 			// the wearer's own `hit_dealt` or `critical_strike` rows.
-			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent, FGameplayTagContainer(), ARowsAnswerDelivery());
+			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent, FGameplayTagContainer(), ARowsAnswerDelivery(), &Resolved);
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::SmiteByArmour)
@@ -15498,7 +15570,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 				* UCataclysmSkillEffects::KeptUnderWitheredTouch(Self);
 			if (Amount > 0.0f)
 			{
-				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount, ARowsAnswerDelivery());
+				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount, ARowsAnswerDelivery(), &Resolved);
 			}
 			continue;
 		}

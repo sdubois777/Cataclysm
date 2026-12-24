@@ -263,6 +263,8 @@ namespace CataclysmGadgetCopiesSkillTest
 				TEXT("set-up: DT_MinionTypes could not supply the %s row. Run tools/generate_datatable_assets.py"), Type));
 			return nullptr;
 		}
+		// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+		Made->StandsReady();
 		return Made;
 	}
 

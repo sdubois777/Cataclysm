@@ -469,10 +469,18 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	{
 		TestEqual(*FString::Printf(TEXT("the effect %s"), Visual.Path), Files.Contains(Visual.Path), Daggers.Contains(Visual.Path));
 	}
+	// AND SO MAY A MOVEMENT: Death's dagger moves with some of the Demonic dagger's.
+	TSet<FString> Moves;
 	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
 	{
-		TestEqual(*FString::Printf(TEXT("the movement %s"), Movement.Path), Files.Contains(Movement.Path),
-				  FString(Movement.SkillRow).StartsWith(TEXT("Demonic_Dagger_")));
+		if (FString(Movement.SkillRow).StartsWith(TEXT("Demonic_Dagger_")))
+		{
+			Moves.Add(Movement.Path);
+		}
+	}
+	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
+	{
+		TestEqual(*FString::Printf(TEXT("the movement %s"), Movement.Path), Files.Contains(Movement.Path), Moves.Contains(Movement.Path));
 	}
 	TestTrue(TEXT("the material a body falls to ash with"), Files.Contains(FCataclysmSkillBodies::EmbersPath));
 	TestTrue(TEXT("the outline"), Files.Contains(FCataclysmSkillBodies::HeatPath));
@@ -486,7 +494,8 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 		TestTrue(*FString::Printf(TEXT("the table %s is there"), *File),
 				 !File.StartsWith(TEXT("/Game/Data/")) || FSoftObjectPath(File).TryLoad() != nullptr);
 	}
-	const FName Undrawn[] = {TEXT("War_Sword_Heavy"), NAME_None};
+	// NO SKILL THERE IS, because each gets its looks one day.
+	const FName Undrawn[] = {TEXT("Nobody_Nothing_Heavy"), NAME_None};
 	TestEqual(TEXT("a skill without looks of its own asks for none"), FCataclysmSkillVisuals::FilesOf(Undrawn).Num(), 0);
 	return true;
 }
@@ -813,10 +822,15 @@ bool FCataclysmSkillVisualsTwelveTest::RunTest(const FString&)
 	TestEqual(TEXT("FULL OF THIS BLOW'S, THE NEW ONE IS LEFT OUT"), End({9, 9, 9}, 3), static_cast<int32>(INDEX_NONE));
 	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
-		// THE TWO WHOSE HIT IS NOT ON MANY: one enemy at a time, and the user's own body.
+		// THOSE WHOSE HIT IS NOT ON MANY: one enemy at a time (Subjugate too, by its row's MaxTargets=1), the user's own body, and the one
+		// enemy that Blood and Iron strikes.
 		const FString Row(Visual.SkillRow);
+		if (Row == TEXT("War_All_Aura"))
+		{
+			continue;
+		}
 		if ((Visual.Moment == EMoment::Hit || Visual.Moment == EMoment::Wound) && Row != TEXT("Demonic_Dagger_Ultimate")
-			&& Row != TEXT("Demonic_Dagger_Support"))
+			&& Row != TEXT("Demonic_Dagger_Support") && Row != TEXT("Demonic_Staff_Ultimate"))
 		{
 			TestEqual(*(Row + TEXT(": twelve at once")), Visual.MostAtOnce, 12);
 		}

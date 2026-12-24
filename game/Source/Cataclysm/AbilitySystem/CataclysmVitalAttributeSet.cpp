@@ -4018,11 +4018,17 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 		return;
 	}
 
-	// A SKILL WITH EFFECTS OF ITS OWN SHOWS ITS BLOWS WITH THOSE (2026-12-22). This one's wide pale rings lay over them.
+	// A SKILL WITH A LOOK OF ITS OWN FOR ITS BLOW SHOWS IT WITH THAT (2026-12-22). This one's wide pale rings lay over it. ONE WITH OTHER
+	// LOOKS ALONE leaves the small mark of its damage type, and this burst when there is no such mark (2026-12-23).
 	const UCataclysmSkillTemplate* Skill =
 		Cast<UCataclysmSkillTemplate>(Data.EffectSpec.GetContext().GetAbilityInstance_NotReplicated());
-	if (Skill && Skill->DrawsItsOwnEffects())
+	if (UCataclysmImpactEffect::IsDrawnOtherwise(Struck))
 	{
+		return;
+	}
+	if (Skill && Skill->ShowsWhomItStrikes())
+	{
+		Skill->DrawAMarkOn(*Struck);
 		return;
 	}
 

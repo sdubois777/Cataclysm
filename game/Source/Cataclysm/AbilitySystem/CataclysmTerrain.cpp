@@ -904,8 +904,11 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float Bl
 	const double LongCm = bShorter ? BlowReachCm : FMath::Max(Along.Size(), static_cast<double>(BlowReachCm));
 	Place.Toward = Place.At + (bRing ? FVector::ForwardVector * 100.0 : Along.GetSafeNormal() * LongCm);
 	Place.RadiusCm = bRing ? RingRadiusCm : bShorter ? BlowReachCm : FMath::Max(RadiusCm, BlowReachCm);
-	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : ECataclysmVisualMoment::Ground, DamageType,
-								 Place);
+	// ALONG A LINE THAT IS LONGER THAN IT IS WIDE, for a skill whose circle is another picture (Thicket's wall).
+	const bool bAlong = !bRing && Along.Size() > RadiusCm * 2.0f && FCataclysmSkillVisuals::HasFor(SkillRow, ECataclysmVisualMoment::LineAhead);
+	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : bAlong ? ECataclysmVisualMoment::LineAhead
+																							   : ECataclysmVisualMoment::Ground, DamageType, Place);
+	StandingLooks = FCataclysmSkillVisuals::BeginStanding(*User, SkillRow, DamageType, ECataclysmVisualMoment::Open, Place);
 }
 
 void ACataclysmTerrain::PaintAndShow(UStaticMeshComponent* Drawing)
@@ -1129,6 +1132,36 @@ float ACataclysmTerrain::ShelterLessPercentFor(const AActor* Defender, const FVe
 	return Most;
 }
 
+void ACataclysmTerrain::HoldWhatSticksFor(FName SkillRow, FName DamageType, float SeenToCm)
+{
+	SticksForRow = SkillRow;
+	SticksAsType = DamageType;
+	SticksUpToCm = SeenToCm;
+}
+
+void ACataclysmTerrain::LetItStick(const FVector& At, const FVector& CameFrom)
+{
+	const AActor* const User = GetOwner();
+	if (!User || SticksForRow.IsNone() || Kind != ECataclysmTerrainKind::Wall
+		|| !FCataclysmSkillVisuals::HasFor(SticksForRow, ECataclysmVisualMoment::Stuck))
+	{
+		return;
+	}
+	const FVector Near = GetActorLocation();
+	FCataclysmVisualPlace Place;
+	Place.At = RingRadiusCm > 0.0f
+		? Near + (At - Near).GetSafeNormal2D() * RingRadiusCm
+		: FMath::ClosestPointOnSegment(FVector(At.X, At.Y, Near.Z), Near, FVector(FarEnd.X, FarEnd.Y, Near.Z));
+	Place.At.Z = FMath::Clamp(At.Z, Near.Z, Near.Z + SticksUpToCm);
+	Place.Toward = Place.At + (CameFrom - At).GetSafeNormal() * 100.0;
+	while (StuckInIt.Num() >= MostThatStick)
+	{
+		FCataclysmSkillVisuals::EndLasting(StuckInIt[0]);
+		StuckInIt.RemoveAt(0);
+	}
+	StuckInIt.Add(FCataclysmSkillVisuals::BeginStanding(*User, SticksForRow, SticksAsType, ECataclysmVisualMoment::Stuck, Place));
+}
+
 void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// A RING'S SIDE STOPS IGNORING IT, so no body keeps a gone ring in its list.
@@ -1144,6 +1177,11 @@ void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// WHAT IT WAS DRAWN AS CLOSES AFTER IT. When the floor is swept it is gone already: `UCataclysmFloorContents::ClearTheFloor` takes it first.
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
+		for (TArray<TWeakObjectPtr<UObject>>& One : StuckInIt)
+		{
+			FCataclysmSkillVisuals::EndLasting(One);
+		}
+		StuckInIt.Reset();
 		for (const TWeakObjectPtr<ACataclysmGroundLook>& One : Looks)
 		{
 			if (ACataclysmGroundLook* Look = One.Get())
@@ -1151,6 +1189,7 @@ void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 				Look->Close();
 			}
 		}
+		FCataclysmSkillVisuals::EndLasting(StandingLooks);
 	}
 
 	// OUT OF THE REGISTER, and any entry already gone with it, so it never grows past what stands.

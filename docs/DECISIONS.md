@@ -2,6 +2,267 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — What each of the Void's 59 skill enchantments adds to the picture of its skill
+
+**SAID FIRST.** None of it is drawn when this is written, and nobody has seen it.
+
+**RULED by the owner** ("Yes, all six", to a page with 59 lines and three picks). The lines are in `docs/Skill_Looks.md`, "What the Void's skill
+enchantments change".
+- **All 59 as written.** One for each of the 41 skills is drawn first, each together with its weapon. The other 18 come later.
+- **Rip Away leaves a dark hole in the face of the enemy it maddens, for 3 seconds**: black slime and no blood. It shows which enemy is mad. The milder
+  way, only a violet eye in the player's hand, was not taken.
+- **Small eyes show that Fall Inward and Trade Places can be used again**, because the player's own eyes are on the fight then and not on the skill bar.
+
+**An enchantment does not drop before its look is in the game.** That is the older rule and is unchanged.
+
+---
+
+## 2026-12-23 — The Demonic Wand, the Whip and the aura have effects and movements of their own, which completes the Demonic Cataclysm's eleven weapons
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons and the aura with the first three points here.
+
+**RULED by the coordinating session:**
+- **A trap or a gadget swings nothing and lifts no arm**, so what begins the look comes out of the device: Whisper's thread of smoke runs from the device
+  to the enemy.
+- **What stays on the player's own body is strong for half a second and then quiet**: Coil of Embers' two coils and Conflagration's ring. The ring's flames
+  never stand in front of an enemy's warning.
+- **The whip's lash is as long as it strikes** at any attack range.
+- **A sign of a condition stays for as long as the enemy carries that condition**, whoever laid it, and no other condition keeps it. **What belongs to
+  one skill** (the hex's letter, Anathema's brand, Conflagration's flames at the feet) **stays exactly as long as that skill's own curse or fire**,
+  though another skill keeps one of the same kind on the enemy. A new use begins it anew. This holds for all four Cataclysms.
+- **Up to 24 of Tether's chains are seen at once**, and one that found no room is drawn as soon as there is some. Before, a second use of the enchanted
+  Tether took the chains off the first, whose enemies were still held. **Two enemies that are bound twice show one chain**: Tether binds those
+  nearest its user, so a second use from the same place would lay its chains on those already seen.
+- **A charge that is walked shows its blow on each enemy as it strikes them, and its arrival once**, at the end of the way out (Cinder Rush, Inexorable,
+  War's Shield Charge). Before, nobody it struck showed anything.
+
+**JUDGED by the session that builds the effects:**
+- **On the way back of a charge that drifts back, whoever is struck shows it as on the way out**, because the general burst is off for such a skill.
+- **An aura's ring grows and shrinks with its reach while it is on.** Before, it kept the size it had when the aura was switched on.
+- **Six moments are new for every damage type**: a line held between two bodies, a curse handed on, a burn that splashes, a buff that throws an enemy
+  out, a shot caught by a buff, and a decoy that stands. Demonic is the only type with looks for them so far.
+- **The Wand's fire is the dark red of a curse, and its letters stand for no alphabet and no known symbol.**
+- **Searing Lash is not drawn wider with area of effect**, because area of effect changes nothing about what it strikes. Attack range does.
+- **The Gathering's heap is drawn as large as the heap is**, about two metres, and not as wide as the 14 metres it gathers from.
+- **Foul Wake's after-image looks like the player made of embers**, in the pose in which the player left. Without the enchantment that figure falls to ash.
+- **The Whip's basic attack uses the two cracks the Void's looks already made**, because the owner approved the same two movements for both.
+
+---
+
+## 2026-12-23 — The Demonic Staff and Sword have effects and movements of their own, and a fire that is taken, sent on or obeyed is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with the first three points here.
+
+**RULED by the coordinating session:**
+- **A thrall that its old pack still takes for one of its own shows it**: the chains stay dark for those 8 seconds and begin to glow after them.
+- **Extinction's dark blink takes away the light of the enemies' fires alone**, never the screen's and never a warning's.
+- **The Staff's ball is not the Succubus' Soulfire**: 22 centimetres, closed and round, dark red without white, slow, and it ends in a soft puff.
+- **What Compel orders is seen when it lands**: the fire comes with the blow of the thrall or minion, not with the order. A blow that is dropped,
+  evaded or never made shows none.
+- **The general burst stays away only from a skill with a look for its blow.** One with other looks alone shows its blows too (next list).
+
+**JUDGED by the session that builds the effects:**
+- **Four moments are new for every damage type**: an enemy's fire is taken from it, fire goes from one enemy to others, a creature strikes by the
+  player's order, and a creature belongs to the player from now on. Demonic is the only type with looks for them so far.
+- **The Staff's fire is darker and redder than the other weapons', with black smoke**, because it curses and calls and does not cut.
+- **Ashen Edge's blade is ash with a glowing edge**, and not hot metal; the edge alone flares when a third hit takes a fire.
+- **The imp comes out of a flat burning slit.** An open cleft belongs to the Warhammer. The imp's own climbing waits for a clip on its body.
+- **Subjugate's chains are flat links of fire** that the effect draws, not a model.
+- **A skill with looks of its own and none for its blow leaves the small mark of its damage type** on whom it strikes, as an extra strike does. A type
+  without such a mark keeps the general burst. Held Fast, whose enchantment strikes everybody within 5 metres, is one such skill.
+- **Twelve taken creatures show whose they are.** A thirteenth waits until one of them is gone, and takes it from nobody.
+- **A creature taken by Dominion shows nothing yet.** Its look is one of the class trees' looks, which the owner sees on a page of their own.
+- **A Staff's ball that strikes nobody goes out with its puff** where its way ended. No other basic attack shows that.
+
+---
+
+## 2026-12-23 — The Demonic Greatsword and Spear have effects, movements and models of their own, and Demonic madness is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with four corrections, which are the first four
+points here.
+
+**RULED by the coordinating session:**
+- **Unbroken's stone grows and falls with its rule**: plate after plate up the legs while the user stands, one after another breaks off while the user
+  walks, and what is left shatters at the end as strongly as it was. The line in `docs/Skill_Looks.md` says so now. The new rule itself is another change.
+- **The Whole Weight and Nail Down break the floor flat**: cracks and burns alone. Raised rock, pits and open clefts belong to the Warhammer and to
+  Infernal Plunge.
+- **Madness that a Demonic skill causes has one look**, whichever skill it is: red smoke out of the enemy's eyes. Impale's enchantment is the first to
+  show it. Madness of another damage type shows what it showed before.
+- **Thicket's glow is strong only while a spear breaks out**, and dark embers after that.
+
+**JUDGED by the session that builds the effects:**
+- **The spear is in the hand again** once the movement of Impale, Nail Down or Skewer is over, though one stands where it struck: the player goes on
+  fighting with it. The one that is left is a second likeness.
+- **Unbroken's cuts are made from the hips up**: the basic attack has two clips of its own for a user who stands in it, and the feet stay.
+- **What is held grows**: the blade heats over the whole time a swing can be held, the arc is as strong as the hold was, and Buried Fire's column as
+  strong as the sword stood long.
+- **Inexorable's wall is half as bright as it can get after the skill's own 14 metres**, so that its enchantment's 28 metres are seen to go on growing.
+- **A thicket has at most forty spears**, however large it is. None of a round one stands nearer than 1.7 metres to its user; its skill enchantment's wall has no such rule.
+- **The hand is empty after a throw** (Skewer, Carom, Harrower) and after Impale, from the blow until the movement is over. Emberhurl and Butcher's Bill keep the weapon in the hand: they throw many, one after the other.
+- **A line shorter than 30 centimetres is not drawn**: a sword called back by a user who stands where it stood shows its landing and no way.
+- **Neither weapon has a clip of its own for a strike that an enchantment widens to half a circle**: both take the Greataxe's level swing.
+
+---
+
+## 2026-12-23 — The Demonic Axe and Fist have effects, movements and burning ground of their own, and every skill of the five Demonic weapons built so far has an enchantment that is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session ordered the two weapons and that each enchantment has its line before it is built.
+
+**JUDGED by the session that builds the effects:**
+- **Blood Pyre is no bottle any more.** The model of 2026-12-05 gives way to the approved look: a gout of dark burning blood. Bile Flask keeps the bottle.
+- **The three axes that are thrown turn as they fly**, as Emberhurl does, and Butcher's Bill's is the lightest of them because thirty are in the air.
+- **A weapon left in an enemy has its striking part in the body**: an axe's haft leans down and back out of it, a blade's hilt up and back. Until now the
+  grip was at the wound. This holds for Gravepoint's dagger too.
+- **Butcher's Bill's enchantment that has no rack burns hotter the longer the key is held**: half as hot as it ever gets after 15 axes. The ordinary
+  rack always looks as it does at the start.
+- **Seven enchantments of the Dagger, the Greataxe and the Warhammer that looked like their skill without them have a look now**, by the coordinating
+  session's rule that every skill needs at least one. They are in the tables of `docs/Skill_Looks.md`.
+- **A critical strike that makes damage over time pay at once is seen as a burst**, whatever skill or damage type it is.
+- **An aimed place in stead of an enemy shows stone**, and never a wound.
+
+**MEASURED FIRST, by order:** Butcher's Bill with thirty axes in the air and twelve enemies struck may cost 0.5 ms of the graphics card at 2560x1440
+and 1.0 ms of the game thread in one frame. Not measured when this is written.
+
+---
+
+## 2026-12-23 — A look that lasts can grow, a glancing shot's blow grows with each glance, and a weapon left in an enemy is seen in it and hangs on its body
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. No effect uses it yet:
+the Demonic Axe and Fist are the first, and War's axes and Death's fist wait for the same three things.
+
+**WHAT WAS MISSING.** A buff looked the same with an empty and with a full store, and an aura the same after one blow and after ten. The picture of a
+blow did not know how often the shot had glanced. The axe of Harrower stood in an enemy without any fire of its own, leapt to the next unseen, and hung
+on the middle of the creature, which stays upright while its drawn body is thrown down.
+
+**JUDGED by the session that builds the effects**; that the weapon belongs to the enemy's body was ordered by the coordinating session the same day:
+- **One figure from 0 to 1 says how full a look is.** A store is a share of the most it may hold. A count of kills or of enemies is full at eight, which
+  is where the fire on a weapon already stopped growing, and Fervour at a hundred. An aura that burns hotter with every blow and has no cap is half as
+  high as it gets after eight blows and never quite reaches the top, so there is always something left to see.
+- **A shot's blow is drawn 15 percent larger with each glance**, up to the fourth. It is the picture alone.
+- **A weapon left in an enemy hangs on the nearest bone** of its drawn body: it goes with it when it is dragged, thrown or falls, and is gone with it.
+  This holds for Gravepoint's dagger too.
+- **When it tears free, a line is drawn from the body it leaves to the next**, and its blow is seen there. A leap that is evaded shows the line alone.
+
+---
+
+## 2026-12-23 — A clone and an afterimage make their own swing, a creature in the player's body makes the player's movements, and explosions and repeated strikes are seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage and no reach. **It changes when two things
+strike**: a clone's and an afterimage's attack fell in the frame it began, and falls now when the figure's weapon lands, for a skill that has effects
+and a movement of its own. No attack is lost by it.
+
+**WHAT WAS MISSING.** A clone copied its maker's pose, so arcs of fire appeared before a body that stood or walked. An afterimage was gone in the frame
+in which its attack appeared. The corrupted double and the Corrupted Stalkers used the player's skills with the player's effects and an unarmed punch.
+Explosions that rows cause were not drawn at all; only the enemies they struck showed the general pale burst.
+
+**JUDGED by the session that builds the effects**; that the double takes the player's movements was ruled by the coordinating session the same day:
+- **An afterimage's attack is made by a figure of embers** where the image stood, as the copy an Echo Chamber makes. **A clone's is made by a figure
+  that looks as the player does**, and the clone is not drawn while it swings. That figure has the time between two of the clone's swings and no more,
+  so a clone strikes as often as before. When the clone walks on, the figure is gone.
+- **A creature that wears the player's body** plays the skill's own clip and its blow waits for that clip. Always with the right hand, also with a
+  weapon in each.
+- **Flurry of the Dead**: all strikes are dealt at once, as before, and shown 0.06 seconds apart, five at most.
+- **Phantom Blades**: the ghost of a blade is seen to cut the enemy as the echo strikes.
+- **Explosions** (a slain enemy's, overkill, an ailment's end, a contagion's end, both ends of a movement) burst as wide as they strike, with a small
+  mark on each enemy struck. **Crossfire**: a flash and sparks leave each device toward the enemy, and that shows one mark, not fifteen.
+- **Each stands in place of the general pale burst and never beside it.** A damage type without a look for one of these shows what it showed before.
+  Only Demonic has them. They use effects that were made already.
+- **Remains that burst** get only the marks on those struck: their look belongs to Death's.
+
+---
+
+## 2026-12-23 — A skill a gadget holds round itself has a look of its own, and its buff is seen to arrive; a strike an item adds is drawn as the skill that was used
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this is written. It changes no damage, no reach and no time.
+
+**WHAT WAS MISSING.** A gadget that holds Slipstream or Unbroken, or Touch Off while it waits for a fire, showed only the plain ring that marks an area.
+A player who walked into the circle of Slipstream or Unbroken saw nothing of the buff they were given.
+
+**JUDGED by the session that builds the effects**, within the coordinating session's rulings on devices of the same day:
+- **The circle is a thin line of embers in the floor** where the aura ends, with small dark flames on it, and a faint ring that runs out to it from the
+  gadget every two seconds. It is low and dark because it may lie there for a whole fight. It hangs on the gadget and goes where that goes.
+- **Each time the player comes into the circle**, a line of fire runs from the gadget to them and the buff's arrival is seen on the body once, as for any
+  buff a device gives. Nothing more is drawn on the body. That the circle is left is seen by the circle.
+- **Echo needs none of it**: its burning image and its burning ground show where it is.
+- Only the Demonic look is made. A damage type without one goes on showing the plain ring.
+
+**A STRIKE THAT AN ENCHANTMENT ADDS** is drawn as the skill that was used last, when two skills have all that the enchantment names. The first in the
+list was taken before, so the strike could wear the look of a skill on another key. Which skill deals the damage, and how much, was never in question.
+
+---
+
+## 2026-12-23 — What the player summons strikes for the first time when it has finished rising or unfolding, and lives as much longer
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written.
+
+**RULED by the coordinating session**, not by the owner, asked by the session that gives the player's servants and machines their bodies. A film showed
+a Skeletal Mage throwing its first bolt while it was still half in the floor. Until then a summon acted at the first thought after it was made.
+- **The first strike or shot comes when it stands, and its time begins then.** Until then it does not walk, a machine fires no volley, and no rule can
+  order it to strike. It can be struck. From then on the interval runs as before.
+- **Its life is longer by the same seconds**, so nobody loses damage: "as strong as today" is the owner's word. One that stands until it is destroyed
+  has nothing added. A life given again by Rekindled is the stated one, for nothing rises a second time.
+- **The seconds**: Barrow Guard 0.9, Husk 0.8 and 0.6 for one that a rule raises, Bone Reaper 1.2, Skeletal Mage 0.8, Ballista 0.44, Bolt Turret 0.42.
+  They are the lengths of the movements that were made for these bodies. The rule states them and a test holds the bodies to it, so that no picture
+  decides how the game plays.
+- **One put back by a save does not rise** and acts at once.
+- **A row whose own text says otherwise keeps its text.** Two do: Iron Fortress, "fully armed immediately", and the enchantment that sends Barrow
+  Guards to charge "as they rise".
+
+**NOT IN IT**, as judged while building: imps, wisps, shades, motes and the Effigy, which do not rise or unfold; traps, which have their arming time; and
+the gadget that casts one of the player's own skills, whose first cast is that skill's.
+
+---
+
+## 2026-12-23 — Death with the Dagger and the Greataxe, and Pall of Ending, have effects and movements of their own, and twelve signs that mean one thing each
+
+**SAID FIRST.** Nobody has played it, and when this is written the skills have been read by the compiler and not run. Of the signs, eight were seen in
+pictures once, were found hard to see from the game's distance, and were made anew; the new ones have not been seen. No damage, reach or price changes.
+
+**RULED by the project owner**, who approved Death's page in `docs/Skill_Looks.md` line by line, with three answers: the user's own body looks dead only in
+Pale Stride, Wraithwalk, Grave Return and Effigy; the user's own dead are bare bones without glow, but for the eyes; the floor has real depth only in Open
+Grave, Grave Mouth and Grave Return.
+
+**RULED by the coordinating session:**
+- **The blow, and whatever climbs out with it, comes when the body strikes.** From the press, with no attack speed: Wraith Knife 0.26 seconds, Shallow
+  Graves 0.32, Gravepoint 0.36, Death Rattle 0.36, Exhume 0.42, Grim Swath 0.48, Reaping Hour 0.9. Open Grave's blow comes 0.1 seconds after its leap has
+  landed. Attack speed shortens all of them. **From a trap or a gadget nothing is late.**
+- **Whoever is slowed by a skill of Death wears rime**, laid on by the skill and not by Cripple, so that a slow of another damage type shows none.
+- **A trap or a gadget strikes with a bony arm** that holds a rusted copy of the weapon: through the open middle of the iron jaw, or out of the floor at the
+  foot of the lantern staff. Nothing is drawn on the player then.
+- **At most twelve enemies show a use**, the nearest first.
+- **A sign that says something general of an enemy stays for as long as that is true of it**, whoever made it so, and nothing else keeps it: rime while it
+  is slowed, rot while it carries Necrosis, linen while it is weakened, the soul half out while its resistance is shredded. A skill of Death lays the sign;
+  it does not end with that skill's blow. **What belongs to one skill ends with that skill's own effect**: Death Rattle's string of bones hangs only while
+  the enemy would rise as a husk.
+- **Reaping Hour's shadows turn while the user turns** and stop as the blow falls, under the twelve enemies nearest to it. An enemy that walked out is not
+  cut and loses its shadow; one that came near is cut by a shadow that did not turn. From a trap or a gadget they only cut.
+- **Gravepoint's pale second hand belongs to the second blow of one use** and is never seen because the key was pressed twice.
+- **A Bone Reaper that comes back by itself has its grave and no chain**: nobody hauls it up.
+
+**JUDGED while building:**
+- **Linen hangs toward the camera and not straight down.** The game's camera looks steeply down, and a strip that hangs straight down is behind the arm
+  that carries it: in the first pictures no linen was seen.
+- **Linen and hoarfrost of all enemies are one thing** (`ACataclysmDeathWorn`) that moves them each frame, and not two for each enemy. Twelve enemies at
+  once had taken 2.3 to 3.2 milliseconds of one frame. What it takes now is not measured yet; the limit is 1.0.
+- **Rime stands out of the body** as a crust with points of 4 to 11 centimetres and a thin pale blue upper border. How high that border lies is what tells a
+  slow of 20, 40 and 50 percent apart. Hoarfrost lies on the floor under the feet and goes along.
+- **What a repeat of Gravepoint shows** is a pale hand with a pale copy of the dagger, which stabs beside the user's, and a second wound beside the first. A
+  trap or a gadget shows the wound only, because it strikes with an arm of its own.
+- **The husk's hands hold the ankles** of an enemy that Shallow Graves pins, for as long as the enemy is pinned.
+- **A blow that no key was pressed for** shows, with a Death weapon: a small pale cut and dust for a strike that repeats; one long thin pale cut through the
+  middle of the body, with dry dust along it, for a phantom blade; bone splinters and dust as far as it strikes for whatever bursts because of a row.
+- **Remains that a skill detonates burst as the user's own dead do**, 3 meters wide, which is how far they strike. Until now nothing was seen where they lay.
+- **The circle of a gadget that holds a Death skill** is a thin line of torn black earth with low cold breath over it, and dust that creeps out to it.
+
+**NOT DRAWN YET:** the smaller bodies of Exhume's enchantment with their broken blades; and Pall of Ending does not dull a weapon that is part of a
+minion's own body.
+
+---
+
 ## 2026-12-23 — The crossbows are held at the trigger, the shield on the arm and the spear along its shaft (#1131)
 
 **SAID FIRST.** Nobody has played it. It was judged from pictures of the character standing and running, not attacking, and the Two-Handed Crossbow was not
@@ -437,6 +698,10 @@ War Banner, the three Battlefield Relics and the Portal.
 - **On the Void's town and War's battlefield that holds for every single way**, though another leads on: each of the three over a trench, each bridge and
   each street. The coordinating session, 2026-12-23. Nothing solid stands on the ground kept free for a squad either. On every other floor one of two
   ways may still be closed, and obstacles that a rule raises in a fight may close one of several ways on every floor.
+- **Nothing solid stands in the way of the wagon of Supply Lines or of Funereal Procession.** The coordinating session, 2026-12-23. A floor's things are
+  placed first and the two ways are planned after them, so the ways lead round the things. On a floor with one of these two modifiers no thing narrows a
+  way two cells across that is the only one, because six bearers side by side need both cells. A thing that is placed later keeps off what is left of
+  the two ways. A broken thing does not change them, so a loaded floor has the way its saved distance belongs to.
 - **Nothing moves what a modifier or a boss sets down**: no push, pull, drag, knockdown or exchange of places, whether it has its model yet or not, so
   that a player need not know which has one. It does not count as a moved enemy. Exceptions are only things whose own words say that they walk or are
   carried; none of the eighteen kinds that exist today does.
@@ -866,7 +1131,8 @@ device looked like one the player had cast, a trap's pull and the shockwave that
 - **Nothing of a device's cast shows on the player's own body, blade or hands.** The body effects, the glow of the weapon and the side the blade came
   from belong to the player's own cast only. A wound sits on the side of the enemy that faces the device.
 - **The device is seen to do it**: a flash and sparks leave it toward the enemy when the skill draws nothing on the way itself.
-- **A buff a gadget holds round itself** (Slipstream and Unbroken, 2026-12-23) shows nothing on the player yet; the gadget's ring shows where it holds.
+- **A buff a gadget holds round itself** (Slipstream and Unbroken, 2026-12-23) shows its arrival on the player each time they come into its circle.
+  This said that it showed nothing until the entry on the circle above was written the same day.
 - **A buff given by a device** is stamped out of the ground at the device, runs to the player, and shows its arrival on the body once. That is
   the only thing on the body.
 - **A shot of at least one and a half times its damage** is drawn 1.7 times as large on what it strikes, with a column of fire at the gadget and there.

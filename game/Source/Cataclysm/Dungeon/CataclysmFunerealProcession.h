@@ -169,6 +169,9 @@ public:
 	/** The cells they have yet to walk over, wide enough for all six: none once they are past walking. For obstacles. */
 	TSet<FIntPoint> CellsStillToWalk() const;
 
+	/** How near `Where` comes to the way they have yet to walk; the largest float once they are past walking. For solid things. */
+	float NearestToTheirWayCm(const FVector& Where) const;
+
 	/** Where the coffin is, on the ground: what the floor map marks. */
 	FVector GroundPlace() const { return Ground; }
 
@@ -179,6 +182,12 @@ public:
 	const UStaticMeshComponent* CoffinDrawn() const { return CoffinLook; }
 
 private:
+	/** The lowest point of a model, from its nought and at its own size. */
+	static float LowestOf(const UStaticMesh& Model);
+
+	/** Whether they walk, or will again: they carry, fight or go back to the coffin. */
+	bool HasAWayToGo() const;
+
 	/** Where the bearer in `Slot` of `Standing` belongs with the coffin's middle there and facing that way. */
 	FVector SlotAt(const FVector& Middle, float Facing, int32 Slot, int32 Standing) const;
 	void SetPhase(ECataclysmProcessionPhase NewPhase);

@@ -413,6 +413,7 @@ void UCataclysmMinionBodyComponent::MakeSkeletal()
 		// A CLIP NEVER MOVES THE MINION: where it goes is its brain's.
 		Plays->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
 	}
+	UCataclysmCreatureAnimInstance::LetTheHandKeepItsWeapon(Skeletal);
 	PlayWhatItDoes();
 	UAnimSequence* const Rises = Clip(Body->Clips.Rises);
 	if (Rises && Pose.PlacedAt != FCataclysmBodyPose::Never)

@@ -848,7 +848,16 @@ public:
 	 *                      fast as it was made
 	 * @return whether one began
 	 */
-	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
+	virtual bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f) override;
+	virtual bool MakesSkillMovements() const override { return true; }
+
+	/**
+	 * What that and a creature in the player's body do alike: plays `Movement` on `Mesh`, in the left hand's slot with `bLeft`. For a part a
+	 * use begins with, `OutConnectsInSeconds` is set to when the swing connects, and is left alone for every other.
+	 */
+	static bool PlayTheMovementOn(USkeletalMeshComponent* Mesh, const FCataclysmSkillMovement* Movement, float SwingSeconds, float UseTime,
+								  bool bLeft, float& OutConnectsInSeconds);
+	static bool BeginsAUse(ECataclysmMovementPart Part);
 
 	/**
 	 * Stops the swing now playing with the weapon raised and lets it go on `Seconds` later, for a blow that a worn row delays by as much
@@ -866,6 +875,9 @@ public:
 
 	/** @return whether the body was in it, and in no other movement, as it was let go of */
 	bool LetGoOfSkillMovement(FName SkillRow);
+
+	/** The movement last begun, a row of the table, or null. Read by tests. */
+	const FCataclysmSkillMovement* LastMovementBegun() const { return LastSkillMovement; }
 
 	/** The skill whose movement the body is held in now, or none. Read by tests. */
 	FName HeldInTheMovementOf() const { return HeldMovements.IsEmpty() ? NAME_None : HeldMovements.Last(); }
@@ -904,10 +916,10 @@ public:
 	static float HeightInTheAir(float Share);
 
 	/** Whether the last movement's clip cuts from the left as it was made, when that was one of `SkillRow`'s. */
-	bool BladeCameFromTheLeft(FName SkillRow) const;
+	virtual bool BladeCameFromTheLeft(FName SkillRow) const override;
 
 	/** Whether that movement was made with the left hand, so that everything about it is the other way round. */
-	bool StruckWithTheLeft(FName SkillRow) const;
+	virtual bool StruckWithTheLeft(FName SkillRow) const override;
 
 	/**
 	 * Whether the left hand is the one that makes this skill's blow: as its movement went, and for a skill without one the left hand when
@@ -1181,6 +1193,14 @@ protected:
 
 	/** Whether that one was made with the left hand. */
 	bool bLastMovementWasTheLefts = false;
+
+	/** The hand whose weapon that movement lets go of (`FCataclysmSkillMovement::bLetsGo`), the movement as it plays, and when in it. */
+	TWeakObjectPtr<UStaticMeshComponent> HandThatLetsGo;
+	TWeakObjectPtr<class UAnimMontage> LetsGoIn;
+	float LetsGoAtSeconds = 0.0f;
+	FTimerHandle HandTimer;
+	void KeepTheHandEmpty();
+	void FillTheHand();
 
 	/** The skills that hold the body in a movement, the last one seen, and the clip one of them plays now. */
 	TArray<FName> HeldMovements;

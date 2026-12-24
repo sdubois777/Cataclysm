@@ -16801,6 +16801,11 @@ namespace CataclysmStatExemptionTest
 					? ACataclysmMinion::Spawn(Summoners[Index], At, /*Lifetime=*/600.0f, /*bBurns=*/false,
 											  TEXT("BoltTurret"))
 					: nullptr;
+				if (Turrets[Index])
+				{
+					// IT ACTS FROM THE FIRST MOMENT: how it unfolds is no matter of these tests.
+					Turrets[Index]->StandsReady();
+				}
 				Near[Index] = Stand(At + FVector(3.0f * M, 0.0f, 0.0f), ECataclysmTeam::Monsters, NearHealth);
 				Far[Index] = Stand(At + FVector(6.0f * M, 0.0f, 0.0f), ECataclysmTeam::Monsters, FarHealth);
 			}
@@ -18905,6 +18910,7 @@ namespace CataclysmStatExemptionTest
 		Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
 		Its->SetNumericAttributeBase(Vital::GetHealthAttribute(), 9000.0f);
 
+		Turret->StandsReady();
 		ACataclysmMinion::GadgetStep(Turret);
 		Test.TestEqual(TEXT("control: the turret of a summoner holding no flag casts no copy"), Turret->SkillCopiesMade, 0);
 		Test.TestEqual(TEXT("control: and its enemy keeps its health"),

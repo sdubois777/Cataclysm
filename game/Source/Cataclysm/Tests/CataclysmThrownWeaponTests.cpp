@@ -696,8 +696,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownWeaponSpinRowsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Each row name in `SpinningThrowRows` is a row of DT_WeaponSkills, a projectile, and its description says "spinning".
- * A renamed or reworded row fails here rather than quietly stopping the spin. Needs no art.
+ * Each row name in `SpinningThrowRows` is a row of DT_WeaponSkills and a projectile. Two of them say "spinning" in their description, so a
+ * reworded row fails here rather than quietly stopping the spin. THE AXE'S THREE SPIN BY THEIR LOOKS (docs/Skill_Looks.md, approved by the owner):
+ * Carom "spins sharply from enemy to enemy" and Butcher's Bill's axes fly "turning". Harrower's line does not say; it turns as the other two do, a
+ * judgement. Needs no art.
  */
 bool FCataclysmThrownWeaponSpinRowsTest::RunTest(const FString&)
 {
@@ -708,7 +710,9 @@ bool FCataclysmThrownWeaponSpinRowsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("two rows spin"), UCataclysmProjectileSkill::SpinningThrowRows().Num(), 2);
+	const TSet<FName> ByTheApprovedLook = {TEXT("Demonic_Axe_Heavy"), TEXT("Demonic_Axe_Ultimate"), TEXT("Demonic_Axe_Special")};
+	int32 BySaying = 0;
+	int32 ByLook = 0;
 	for (const FName& RowName : UCataclysmProjectileSkill::SpinningThrowRows())
 	{
 		const FCataclysmWeaponSkillRow* Row =
@@ -718,10 +722,18 @@ bool FCataclysmThrownWeaponSpinRowsTest::RunTest(const FString&)
 			continue;
 		}
 		TestEqual(FString::Printf(TEXT("%s is a projectile"), *RowName.ToString()), Row->Shape, FString(TEXT("Projectile")));
+		if (ByTheApprovedLook.Contains(RowName))
+		{
+			++ByLook;
+			continue;
+		}
+		++BySaying;
 		TestTrue(FString::Printf(TEXT("%s (%s) says its weapon is hurled spinning: \"%s\""), *RowName.ToString(),
 				*Row->SkillName, *Row->SkillDescription),
 			SaysSpinning(*Row));
 	}
+	TestEqual(TEXT("two rows spin because they say so"), BySaying, 2);
+	TestEqual(TEXT("and the axe's three by their looks"), ByLook, 3);
 	return true;
 }
 

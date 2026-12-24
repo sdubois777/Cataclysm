@@ -6,6 +6,9 @@
 #include "AbilitySystem/CataclysmMovement.h"
 #include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmWeaponMeshes.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
 #include "Items/CataclysmEquipmentComponent.h"
@@ -134,6 +137,10 @@ ACataclysmPlantedWeapon* ACataclysmPlantedWeapon::HeldBy(const AActor* Who)
 void ACataclysmPlantedWeapon::GrowHotter()
 {
 	++SecondsStood;
+	if (LooksFullAtSeconds > 0.0f)
+	{
+		FCataclysmSkillVisuals::SetStrength(Looks, SecondsStood / LooksFullAtSeconds);
+	}
 
 	ACataclysmGroundZone* Patch = Fire.Get();
 	if (!IsValid(Patch) || MorePerSecond <= 0.0f || FireStartedAt <= 0.0f)
@@ -229,7 +236,40 @@ int32 ACataclysmPlantedWeapon::ReturnEveryWeaponWaitingToBeFetched(UWorld& World
 	return Doomed.Num();
 }
 
-bool ACataclysmPlantedWeapon::DrawLying(const FGameplayTagContainer& InSkillTags, const FVector& CameFrom)
+void ACataclysmPlantedWeapon::ShowAs(const FGameplayTagContainer& InSkillTags, FName SkillRow, FName DamageType, float RadiusCm,
+									 float FullAtSeconds)
+{
+	const AActor* const Whose = Caster.Get();
+	if (!Whose)
+	{
+		return;
+	}
+	float Scale = 1.0f;
+	const FName Base = MakeItsModel(InSkillTags, Scale);
+	if (!Base.IsNone())
+	{
+		// WITH ITS POINT IN THE FLOOR before the user, where both hands have driven it, and its hilt leaning back a little.
+		const FVector Ahead = Whose->GetActorForwardVector().GetSafeNormal2D();
+		FVector Where = GetActorLocation() + Ahead * InTheGroundAheadCm;
+		float FloorZ = 0.0f;
+		Where.Z = CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Where, FloorZ) ? FloorZ
+																						 : Where.Z - Whose->GetSimpleCollisionHalfHeight();
+		Where.Z -= InTheGroundDeepCm;
+		const FBoxSphereBounds Its = DrawnWeapon->GetStaticMesh()->GetBounds();
+		DrawnWeapon->SetWorldTransform(UCataclysmWeaponMeshes::LodgedFor(UCataclysmWeaponMeshes::LoadTable(), Base, Its, Scale, Where, Ahead));
+		FCataclysmSkillBodies::HeatAModel(*DrawnWeapon, UCataclysmWeaponMeshes::StrikingPart(UCataclysmWeaponMeshes::LoadTable(), Base, Its),
+										  /*Part=*/1.0f, /*White=*/1.0f, DamageType, FullAtSeconds);
+	}
+	LooksFullAtSeconds = FullAtSeconds;
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = GetActorLocation();
+	Place.RadiusCm = RadiusCm;
+	Place.Strength = 0.0f;
+	Looks = FCataclysmSkillVisuals::BeginStanding(*Whose, SkillRow, DamageType, ECataclysmVisualMoment::Open, Place);
+	FCataclysmSkillVisuals::SetStrength(Looks, 0.0f);
+}
+
+FName ACataclysmPlantedWeapon::MakeItsModel(const FGameplayTagContainer& InSkillTags, float& OutScale)
 {
 	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, for the reason
 	// `UCataclysmBuriedWeapon::DrawWeaponIn` gives: `MeshFor` warns each time.
@@ -237,21 +277,20 @@ bool ACataclysmPlantedWeapon::DrawLying(const FGameplayTagContainer& InSkillTags
 	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(InSkillTags);
 	if (Base.IsNone() || BasesWithNoMesh.Contains(Base) || !Anchor)
 	{
-		return false;
+		return NAME_None;
 	}
-	float Scale = 1.0f;
-	UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(UCataclysmWeaponMeshes::LoadTable(), Base, Scale);
+	UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(UCataclysmWeaponMeshes::LoadTable(), Base, OutScale);
 	if (!Mesh)
 	{
 		BasesWithNoMesh.Add(Base);
-		return false;
+		return NAME_None;
 	}
 	if (!DrawnWeapon)
 	{
 		DrawnWeapon = NewObject<UStaticMeshComponent>(this, NAME_None);
 		if (!DrawnWeapon)
 		{
-			return false;
+			return NAME_None;
 		}
 		// NO COLLISION: a picture of an axe, which the cursor, a shot and a body pass, as a buried one is.
 		DrawnWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -260,6 +299,16 @@ bool ACataclysmPlantedWeapon::DrawLying(const FGameplayTagContainer& InSkillTags
 		DrawnWeapon->SetStaticMesh(Mesh);
 		DrawnWeapon->SetupAttachment(Anchor);
 		DrawnWeapon->RegisterComponent();
+	}
+	return Base;
+}
+
+bool ACataclysmPlantedWeapon::DrawLying(const FGameplayTagContainer& InSkillTags, const FVector& CameFrom)
+{
+	float Scale = 1.0f;
+	if (MakeItsModel(InSkillTags, Scale).IsNone())
+	{
+		return false;
 	}
 	// LYING FLAT, ITS MESH'S FORWARD AXIS THE WAY IT FLEW. How it lies is a judgement of the building session, made
 	// without seeing the mesh; the owner is asked to look.
@@ -291,6 +340,7 @@ void ACataclysmPlantedWeapon::EndPlay(const EEndPlayReason::Type Reason)
 		World->GetTimerManager().ClearTimer(CountTimer);
 		World->GetTimerManager().ClearTimer(ReturnTimer);
 	}
+	FCataclysmSkillVisuals::EndLasting(Looks);
 
 	// THE HANDS ARE FILLED AGAIN WHATEVER ENDED THIS. See the header: a sword
 	// destroyed by something the skill never hears about still has to leave the

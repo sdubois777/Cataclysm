@@ -15,6 +15,7 @@
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
@@ -1100,6 +1101,12 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 	// walked to. Nothing for a gadget whose summoner holds no reach.
 	Gadget->WalkAfterSummoner(DeviceStepSeconds);
 
+	// NOTHING IS FIRED BY A MACHINE THAT STILL UNFOLDS: see `SecondsToRise`.
+	if (Gadget->IsStillRising())
+	{
+		return;
+	}
+
 	// THE COPY OF THE SUMMONER'S LAST SKILL, ON ITS OWN CLOCK, BEFORE THE VOLLEY, which returns early for a gadget
 	// whose summoner holds no volley row. Ruled 2026-10-14. A copy's blows are the summoner's and do not come back on
 	// the gadget, but a gadget a copy has somehow ended fires no volley on this step.
@@ -1908,6 +1915,29 @@ void ACataclysmMinion::ShowAurasImage(const FCataclysmWeaponSkill& Skill)
 
 void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float WithinCm)
 {
+	if (bAurasLooksBegun)
+	{
+		return;
+	}
+	// ITS DAMAGE TYPE'S OWN LOOK, which hangs on the gadget and so goes where that goes (2026-12-23).
+	const FName Type = TypeDrawnFor(Summoner.Get(), Skill);
+	const FName Row = FCataclysmSkillVisuals::ForType(TEXT("Device"), Type);
+	if (FCataclysmSkillVisuals::HasFor(Row, ECataclysmVisualMoment::DeviceHolds))
+	{
+		AurasLooks = FCataclysmSkillVisuals::BeginLasting(this, Row, Type, ECataclysmVisualMoment::DeviceHolds, /*On=*/nullptr, NAME_None,
+														  FVector::ZeroVector, WithinCm, /*bFromADevice=*/true);
+		// WITH TOO MANY THERE ALREADY NONE BEGINS, and the plain ring stands until one does.
+		bAurasLooksBegun = FCataclysmSkillVisuals::AnyBegan(AurasLooks);
+		if (bAurasLooksBegun)
+		{
+			if (ACataclysmTelegraphMarker* const Plain = AurasRing.Get())
+			{
+				Plain->Dismiss();
+				AurasRing.Reset();
+			}
+			return;
+		}
+	}
 	const FVector Lies = CataclysmEffectPlacement::OnTheFloor(GetWorld(), GetActorLocation());
 	if (ACataclysmTelegraphMarker* const Ring = AurasRing.Get())
 	{
@@ -1916,7 +1946,7 @@ void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float W
 	}
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	const FString Hex = UCataclysmElementVisuals::ColoursFor(TypeDrawnFor(Summoner.Get(), Skill), Primary, Secondary)
+	const FString Hex = UCataclysmElementVisuals::ColoursFor(Type, Primary, Secondary)
 		? Primary.ToFColor(/*bSRGB=*/true).ToHex().Left(6)
 		: FString(TEXT("FF7A1A"));
 	AurasRing = ACataclysmTelegraphMarker::ShowAuraRing(this, Lies, WithinCm, *Hex);
@@ -1939,6 +1969,8 @@ void ACataclysmMinion::EndItsAura()
 	AurasGround.Reset();
 	AurasImage.Reset();
 	AurasRing.Reset();
+	FCataclysmSkillVisuals::EndLasting(AurasLooks);
+	bAurasLooksBegun = false;
 }
 
 void ACataclysmMinion::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -2471,6 +2503,61 @@ bool ACataclysmMinion::StepNoDamageAndDrain()
 	return false;
 }
 
+float ACataclysmMinion::SecondsToRise(const FString& TypeName, bool bRaisedByARule)
+{
+	struct FRises
+	{
+		const TCHAR* Type;
+		float Seconds;
+		/** For one that a rule raised. */
+		float Raised;
+	};
+	static constexpr FRises Known[] = {
+		{TEXT("BarrowGuard"), 0.9f, 0.9f}, {TEXT("Husk"), 0.8f, 0.6f},		{TEXT("BoneReaper"), 1.2f, 1.2f},
+		{TEXT("SkeletalMage"), 0.8f, 0.8f}, {TEXT("Ballista"), 0.44f, 0.44f}, {TEXT("BoltTurret"), 0.42f, 0.42f},
+	};
+	for (const FRises& Each : Known)
+	{
+		if (TypeName == Each.Type)
+		{
+			return bRaisedByARule ? Each.Raised : Each.Seconds;
+		}
+	}
+	return 0.0f;
+}
+
+bool ACataclysmMinion::IsStillRising() const
+{
+	const UWorld* const World = GetWorld();
+	return World && World->GetTimeSeconds() < ActsFrom;
+}
+
+void ACataclysmMinion::StandsReady()
+{
+	const UWorld* const World = GetWorld();
+	const float Left = World ? ActsFrom - World->GetTimeSeconds() : 0.0f;
+	if (Left > 0.0f && GetLifeSpan() > Left)
+	{
+		SetLifeSpan(GetLifeSpan() - Left);
+	}
+	ActsFrom = 0.0f;
+}
+
+void ACataclysmMinion::HasRisen()
+{
+	const UWorld* const World = GetWorld();
+	RisenAtSeconds = World ? World->GetTimeSeconds() : 0.0f;
+	const float Sooner = SecondsToRise(TypeName) - SecondsToRise(TypeName, /*bRaisedByARule=*/true);
+	if (Sooner > 0.0f && ActsFrom > 0.0f)
+	{
+		ActsFrom -= Sooner;
+		if (GetLifeSpan() > Sooner)
+		{
+			SetLifeSpan(GetLifeSpan() - Sooner);
+		}
+	}
+}
+
 ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Location,
 										  float Lifetime, bool bBurns,
 										  const FString& InTypeName,
@@ -2690,7 +2777,10 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	const float DurationMultiplier =
 		UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_duration"), Minion->TypeTags);
 	const float Duration = Lifetime * DurationMultiplier;
-	Minion->SetLifeSpan(Duration > 0.0f ? Duration : Lifetime);
+	// AND ITS TIME BEGINS WHEN IT HAS RISEN: see `SecondsToRise`.
+	const float Rises = SecondsToRise(Minion->TypeName);
+	Minion->ActsFrom = Rises > 0.0f ? World->GetTimeSeconds() + Rises : 0.0f;
+	Minion->SetLifeSpan((Duration > 0.0f ? Duration : Lifetime) + Rises);
 	// AND REMEMBERED, because it is what Rekindled gives again when the time runs out. The demonic tree rework of
 	// 2026-11-24; see `LifeSpanExpired`.
 	Minion->GrantedLifetimeSeconds = Duration > 0.0f ? Duration : Lifetime;
@@ -3056,6 +3146,11 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			   *TypeName, *GetName(), *GetNameSafe(Target), Damage, Resolved.Landed(), Resolved.DealtToHealth,
 			   Resolved.bEvaded ? TEXT(", evaded") : TEXT(""),
 			   Resolved.bRefusedByImmunityToAttacker ? TEXT(", refused by immunity") : TEXT(""));
+		// AND AN ORDERED ONE IS SEEN, once: not the same blow struck again.
+		if (Resolved.Landed() > 0.0f && !bStrikingAgain)
+		{
+			ShowTheObeyedBlow(Target);
+		}
 		// AND THE SAME BLOW, ON A CREATURE, FOR THE FLOOR'S COMBAT SUMMARY (`CataclysmCombatSummary`), 2026-12-20.
 		if (Cast<ACataclysmEnemyCharacter>(Target))
 		{
@@ -3986,9 +4081,9 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 	const float Percent = DetonatedPercentOfWeaponDamage
 		* UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_explosion_damage"), TypeTags)
 		* UCataclysmDetonation::DamageMultiplierFor(this) * FMath::Max(0.0f, ShareOfFigure);
-	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
-		GetWorld(), this, GetActorLocation(),
-		ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this) * UCataclysmDetonation::AreaMultiplierFor(this));
+	const float BlastCm = ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this) * UCataclysmDetonation::AreaMultiplierFor(this);
+	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, GetActorLocation(), BlastCm);
+	FCataclysmDeathLooks::ShowABurst(*this, TypeName, GetActorLocation(), BlastCm);
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
 	Delivery.Skill = SetOffBy;
@@ -4099,6 +4194,7 @@ float ACataclysmMinion::BurstOfItsOwn(float DamageMultiplier, float AreaMultipli
 
 		const TArray<AActor*> Caught =
 			UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, GetActorLocation(), BlastCm);
+		FCataclysmDeathLooks::ShowABurst(*this, TypeName, GetActorLocation(), BlastCm);
 
 		// IT CREDITS NO SKILL. Every explosion is one a passive sets off -- `minion_explodes_on_death`, a death blast --
 		// and damage a passive adds on top credits nothing (issue #2764, judgement 2). Summon Imp's cap explosion, the one
@@ -6676,7 +6772,7 @@ bool ACataclysmMinion::CanFireAShot() const
 {
 	// A TRAP, AN IMP AND A MOTE ARE NO GADGET. STANDING AND ABLE TO ACT, for either kind.
 	if (!IsGadget() || IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(this)
-		|| UCataclysmSkillEffects::CannotAct(this))
+		|| UCataclysmSkillEffects::CannotAct(this) || IsStillRising())
 	{
 		return false;
 	}
@@ -6754,7 +6850,7 @@ ACataclysmMinion* ACataclysmMinion::GadgetThatCanFireNearestTo(const AActor* Pla
 bool ACataclysmMinion::AnswerWithItsOwnBlow(AActor* Enemy, float DamageMultiplier)
 {
 	if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(this)
-		|| UCataclysmSkillEffects::CannotAct(this))
+		|| UCataclysmSkillEffects::CannotAct(this) || IsStillRising())
 	{
 		return false;
 	}
@@ -6846,6 +6942,12 @@ void ACataclysmMinion::BeginMinionCharge(const FVector& ToPoint, float SpeedCmPe
 	{
 		return;
 	}
+	// ONE SENT TO CHARGE AS IT RISES IS UP AT ONCE, "as they rise" (Barrow Guard's skill enchantment, DTH-GS-U-4).
+	if (IsStillRising())
+	{
+		StandsReady();
+		UCataclysmMinionBodyComponent::StandsAlready(*this);
+	}
 	MinionChargeStart = GetActorLocation();
 	MinionChargeEnd = FVector(ToPoint.X, ToPoint.Y, MinionChargeStart.Z);
 	MinionChargeSpeedCmPerSecond = SpeedCmPerSecond;
@@ -6874,7 +6976,7 @@ void ACataclysmMinion::BeginPassesThroughEnemies(float SpeedCmPerSecond, float B
 bool ACataclysmMinion::BeginNextPass()
 {
 	UWorld* World = GetWorld();
-	if (!World || UCataclysmSkillEffects::IsDead(this))
+	if (!World || UCataclysmSkillEffects::IsDead(this) || IsStillRising())
 	{
 		return false;
 	}

@@ -1574,6 +1574,9 @@ public:
 	 */
 	virtual bool AttackReachIsAContactReach() const { return true; }
 
+	/** Whether nothing shows it standing on feet: stunned without a kneeling clip it then sinks as well as leaning (`FCataclysmKneel`). */
+	virtual bool FloatsOrWearsARobe() const { return false; }
+
 	/**
 	 * How much this creature's body has grown past its designed size, in centimetres: `max(0, its capsule's scaled
 	 * radius - its unscaled radius)`. Nought for a Common creature (scale 1) and for one with no capsule.
@@ -2244,6 +2247,9 @@ public:
 	 * (`UCataclysmSummonSkill::ThrallIgnoredByOldPackSecondsStat`). Read by `OldPackPassesOver`. Not saved.
 	 */
 	double IgnoredByOldPackUntilSeconds = -1.0;
+
+	/** Whose creature its body shows it to be now, or null (`FCataclysmSkillVisuals::BeginOnTheCommanded`, which alone writes it). Not saved. */
+	TWeakObjectPtr<const AActor> ShownAsCommandedBy;
 
 	/**
 	 * Whether `Searcher`, choosing whom to attack, passes over `Candidate` because the candidate is a thrall its old pack
@@ -3436,6 +3442,12 @@ private:
 	/** What the waiting ordinary blow will strike. Weak, so a target destroyed
 	 *  in the gap is simply not hit. Issue #783. */
 	TWeakObjectPtr<AActor> PendingBasicAttackTarget;
+
+	/** The skill whose order that blow obeys, or null (`StrikesByOrderOf`). */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> PendingBasicAttackByOrderOf;
+
+	/** The same for an ordered attack that is an ability, from the order until it is made (`UseOrdinaryAttackOn`). */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> OrderedAttackByOrderOf;
 
 	/**
 	 * Whether the waiting blow misses a target that has left this creature's

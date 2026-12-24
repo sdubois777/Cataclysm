@@ -10,6 +10,8 @@
 #include "Components/SkeletalMeshComponent.h"
 
 const FName UCataclysmCreatureAnimInstance::SlotName(TEXT("DefaultSlot"));
+const FName UCataclysmCreatureAnimInstance::HandBone(TEXT("hand_r"));
+const FName UCataclysmCreatureAnimInstance::WeaponBone(TEXT("ik_hand_gun"));
 int32 UCataclysmCreatureAnimInstance::AdditiveClipsRefused = 0;
 
 /**
@@ -31,7 +33,16 @@ protected:
 		Loop = Instance->LoopClip;
 		LoopRate = Instance->LoopRate;
 		bLoopLooping = Instance->bLoopLooping;
+		if (Held != Instance->HeldClip)
+		{
+			Held = Instance->HeldClip;
+			HeldTime = 0.0f;
+			HeldShare = 0.0f;
+		}
+		bHeld = Instance->bHeld;
+		HeldBlendSeconds = Instance->HeldBlendSeconds;
 		bBonesLeaveTheirPlaces = Instance->bBonesLeaveTheirPlaces;
+		bHandKeepsItsWeapon = Instance->bHandKeepsItsWeapon;
 		if (Instance->LoopRequests != LoopRequestsSeen)
 		{
 			LoopRequestsSeen = Instance->LoopRequests;
@@ -53,6 +64,16 @@ protected:
 		GetSlotWeight(UCataclysmCreatureAnimInstance::SlotName, SlotNodeWeight, SourceWeight, TotalNodeWeight);
 		UpdateSlotNodeWeight(UCataclysmCreatureAnimInstance::SlotName, SlotNodeWeight, InContext.GetFinalBlendWeight());
 
+		// THE CLIP HELD OVER ALL, on a clock of its own. It carries no notifies, so it needs no tick record.
+		if (Held)
+		{
+			const float Step = InContext.GetDeltaTime();
+			HeldShare = FMath::Clamp(HeldShare + (bHeld ? Step : -Step) / FMath::Max(HeldBlendSeconds, UE_KINDA_SMALL_NUMBER),
+									 0.0f, 1.0f);
+			HeldTime = HeldShare > 0.0f ? FMath::Fmod(HeldTime + Step, FMath::Max(Held->GetPlayLength(), UE_KINDA_SMALL_NUMBER))
+										: 0.0f;
+		}
+
 		// THE LOOP, TICKED AS THE ENGINE'S SINGLE-NODE PLAYER TICKS A SEQUENCE: through a tick record, which advances
 		// its time, wraps or holds it, and fires its notifies.
 		if (Loop)
@@ -67,7 +88,19 @@ protected:
 
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
-		if (bBonesLeaveTheirPlaces)
+		MixWhatPlays(Output);
+		if (bHandKeepsItsWeapon)
+		{
+			// LAST OF ALL, when nothing moves the hand any more.
+			PutTheWeaponIntoTheHand(Output);
+		}
+		return true;
+	}
+
+	bool MixWhatPlays(FPoseContext& Output)
+	{
+		// WHERE A CLIP PUTS THE WEAPON is a place and no turning, so it too needs the places out of the clip.
+		if (bBonesLeaveTheirPlaces || bHandKeepsItsWeapon)
 		{
 			// EACH TIME: the engine clears this whenever it makes its list of bones anew, as at a change of detail.
 			GetRequiredBones().SetDisableRetargeting(true);
@@ -76,6 +109,7 @@ protected:
 		if (SlotNodeWeight <= ZERO_ANIMWEIGHT_THRESH)
 		{
 			EvaluateLoop(Output);
+			LayHeldOver(Output);
 			return true;
 		}
 
@@ -92,6 +126,7 @@ protected:
 		FAnimationPoseData OutputPoseData(Output);
 		SlotEvaluatePose(UCataclysmCreatureAnimInstance::SlotName, SourcePoseData, SourceWeight, OutputPoseData,
 						 SlotNodeWeight, TotalNodeWeight);
+		LayHeldOver(Output);
 		return true;
 	}
 
@@ -99,9 +134,74 @@ protected:
 	{
 		FAnimInstanceProxy::PostUpdate(InAnimInstance);
 		CastChecked<UCataclysmCreatureAnimInstance>(InAnimInstance)->LoopTimeSeconds = LoopTime;
+		CastChecked<UCataclysmCreatureAnimInstance>(InAnimInstance)->HeldShareNow = HeldShare;
 	}
 
 private:
+	/** Blends the held clip over what the loop and the slot made. */
+	void LayHeldOver(FPoseContext& Output) const
+	{
+		if (!Held || HeldShare <= 0.0f)
+		{
+			return;
+		}
+		FPoseContext Over(Output);
+		FAnimationPoseData OverData(Over);
+		Held->GetAnimationPose(OverData, FAnimExtractContext(static_cast<double>(HeldTime), /*bInExtractRootMotion=*/false,
+															 FDeltaTimeRecord(), /*bInLooping=*/true));
+		const float Share = FMath::SmoothStep(0.0f, 1.0f, HeldShare);
+		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+		{
+			Output.Pose[Bone].BlendWith(Over.Pose[Bone], Share);
+		}
+	}
+
+	/** Where a bone is in the space of the mesh. */
+	template <typename PoseOfBone>
+	static FTransform InTheMesh(const FBoneContainer& Bones, FCompactPoseBoneIndex Bone, const PoseOfBone& Pose)
+	{
+		FTransform There = Pose(Bone);
+		for (FCompactPoseBoneIndex Above = Bones.GetParentBoneIndex(Bone); Above.IsValid(); Above = Bones.GetParentBoneIndex(Above))
+		{
+			There *= Pose(Above);
+		}
+		return There;
+	}
+
+	/** See `LetTheHandKeepItsWeapon`. What the clips moved the weapon's bone by, from its place at rest, it is moved by in the hand. */
+	void PutTheWeaponIntoTheHand(FPoseContext& Output)
+	{
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		if (BonesSeen != Bones.GetSerialNumber())
+		{
+			// THE ENGINE MAKES ITS LIST OF BONES ANEW, as at a change of detail, and a mesh may do without either of the two.
+			BonesSeen = Bones.GetSerialNumber();
+			const auto Named = [&Bones](FName Name)
+			{
+				const int32 InMesh = Bones.GetPoseBoneIndexForBoneName(Name);
+				return InMesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(InMesh));
+			};
+			Hand = Named(UCataclysmCreatureAnimInstance::HandBone);
+			Weapon = Named(UCataclysmCreatureAnimInstance::WeaponBone);
+			if (Hand.IsValid() && Weapon.IsValid())
+			{
+				const auto AtRest = [&Bones](FCompactPoseBoneIndex Bone) -> const FTransform& { return Bones.GetRefPoseTransform(Bone); };
+				WeaponAtRest = InTheMesh(Bones, Weapon, AtRest);
+				HeldAtRest = WeaponAtRest.GetRelativeTransform(InTheMesh(Bones, Hand, AtRest));
+			}
+		}
+		if (!Hand.IsValid() || !Weapon.IsValid())
+		{
+			return;
+		}
+		const auto Now = [&Output](FCompactPoseBoneIndex Bone) -> const FTransform& { return Output.Pose[Bone]; };
+		FTransform There = InTheMesh(Bones, Weapon, Now).GetRelativeTransform(WeaponAtRest) * HeldAtRest * InTheMesh(Bones, Hand, Now);
+		const FCompactPoseBoneIndex Above = Bones.GetParentBoneIndex(Weapon);
+		There = Above.IsValid() ? There.GetRelativeTransform(InTheMesh(Bones, Above, Now)) : There;
+		There.NormalizeRotation();
+		Output.Pose[Weapon] = There;
+	}
+
 	/** The loop's pose; the reference pose with none, as a creature with no clip stands. Never additive (refused). */
 	void EvaluateLoop(FPoseContext& Output) const
 	{
@@ -120,10 +220,22 @@ private:
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
 	bool bBonesLeaveTheirPlaces = false;
+	bool bHandKeepsItsWeapon = false;
+	int32 BonesSeen = INDEX_NONE;
+	FCompactPoseBoneIndex Hand = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex Weapon = FCompactPoseBoneIndex(INDEX_NONE);
+	FTransform WeaponAtRest = FTransform::Identity;
+	FTransform HeldAtRest = FTransform::Identity;
 	int32 LoopRequestsSeen = 0;
 	float LoopTime = 0.0f;
 	FDeltaTimeRecord DeltaTimeRecord;
 	FMarkerTickRecord MarkerTickRecord;
+
+	UAnimSequence* Held = nullptr;
+	bool bHeld = false;
+	float HeldBlendSeconds = 0.0f;
+	float HeldTime = 0.0f;
+	float HeldShare = 0.0f;
 
 	FGraphTraversalCounter SlotRegistration;
 	float SlotNodeWeight = 0.0f;
@@ -134,6 +246,14 @@ private:
 FAnimInstanceProxy* UCataclysmCreatureAnimInstance::CreateAnimInstanceProxy()
 {
 	return new FCataclysmCreatureAnimInstanceProxy(this);
+}
+
+void UCataclysmCreatureAnimInstance::LetTheHandKeepItsWeapon(USkeletalMeshComponent* Mesh)
+{
+	if (UCataclysmCreatureAnimInstance* const Instance = On(Mesh))
+	{
+		Instance->bHandKeepsItsWeapon = true;
+	}
 }
 
 void UCataclysmCreatureAnimInstance::LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh)
@@ -276,6 +396,28 @@ void UCataclysmCreatureAnimInstance::StopOneShots(USkeletalMeshComponent* Mesh, 
 	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))
 	{
 		Instance->StopSlotAnimation(BlendOutSeconds, SlotName);
+	}
+}
+
+bool UCataclysmCreatureAnimInstance::HoldOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, float BlendSeconds)
+{
+	UCataclysmCreatureAnimInstance* Instance = On(Mesh);
+	if (!Instance || !Clip || Clip->IsValidAdditive())
+	{
+		return false;
+	}
+	Instance->HeldClip = Clip;
+	Instance->HeldBlendSeconds = BlendSeconds;
+	Instance->bHeld = true;
+	return true;
+}
+
+void UCataclysmCreatureAnimInstance::LetGo(USkeletalMeshComponent* Mesh, float BlendSeconds)
+{
+	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))
+	{
+		Instance->HeldBlendSeconds = BlendSeconds;
+		Instance->bHeld = false;
 	}
 }
 

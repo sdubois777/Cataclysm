@@ -28,16 +28,30 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** A copy of `Of` that stands with its middle at `At` and falls to ash within `AshSeconds`. Null as `StandIn`. */
 	static AActor* FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType);
 
+	/** Whether the user of this skill is pulled into the floor where it leaves (the Void Whip's Dragged Under). */
+	static bool SinksAway(FName SkillRow);
+
+	/**
+	 * A copy of `Of` as it looks and stands now, with what it holds, its middle at `At`, that is pulled straight down through the floor within
+	 * `SinkSeconds`, faster and faster. It meets nothing and strikes nothing. Null when the body has no mesh.
+	 */
+	static AActor* SinkAway(const ACharacter& Of, const FVector& At);
+	static constexpr float SinkSeconds = 0.45f;
+
 	/**
 	 * A FIGURE OF EMBERS THAT MAKES THE USER'S OWN MOVEMENT FOR THIS SKILL TOWARD ANOTHER PLACE, where the user stands, and falls to ash as
 	 * it ends: the copy a dungeon's Echo Chamber makes of a skill (2026-12-23). The user's body neither turns nor moves for it.
 	 * Null when the body has no mesh or the skill no clip.
+	 * AND A SHADOW'S OWN ATTACK (`ACataclysmShadowImage`), at the place where that stands: `At`. Not `bOfEmbers`, it looks as the user does.
+	 * `WithinSeconds` when it has less time than `GhostSeconds`: a clone swings as often as its maker, and is done before it swings again.
 	 */
-	static AActor* Ghost(const class ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType);
+	static AActor* Ghost(const class ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType,
+						 const FVector* At = nullptr, bool bOfEmbers = true, float WithinSeconds = 0.0f);
 	static constexpr float GhostSeconds = 0.9f;
+	static float GhostStandsFor(float WithinSeconds);
 
 	/** How long after such a figure appears it strikes, so that the copy's blow falls then. Nought when there is none to strike. */
-	static float GhostStrikesInSeconds(const class ACataclysmPlayerCharacter& Of, FName SkillRow);
+	static float GhostStrikesInSeconds(const class ACataclysmPlayerCharacter& Of, FName SkillRow, float WithinSeconds = 0.0f);
 
 	/** Whether the user is drawn. A blink that flies hides what it wears and holds, and shows it again: only what was drawn before. */
 	static TArray<TWeakObjectPtr<UPrimitiveComponent>> Hide(const ACharacter& Body);
@@ -67,15 +81,32 @@ struct CATACLYSM_API FCataclysmSkillBodies
 		float Part;
 		/** Whether it stays hot for as long as the skill lasts and is then ended by the skill. */
 		bool bForAsLongAsItLasts;
+		/** From the middle of the blade to its edge in cm, for a blade that is turned to ash and glows along its edges alone. Nought is hot metal. */
+		float AshCm = 0.0f;
 	};
 	static const FWeaponHeat* WeaponHeatOf(FName SkillRow);
 
 	/**
 	 * The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand.
 	 * A GLOW THAT LASTS AS LONG AS ITS SKILL COMES BACK when a shorter one laid over it has cooled (Molten Cleave during Burning Wrath).
+	 * `HeldFor` is the skill whose hand holds the weapon, when that is another than the row that says how hot it gets (`AnyStrike`).
 	 * @return the glow. For one that lasts THE CALLER KEEPS IT ALIVE until it cools it: while another lies over it nothing else holds it.
 	 */
-	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
+	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds,
+													  FName HeldFor = NAME_None);
+
+	/**
+	 * The same glow on the model of a weapon that is in nobody's hand: one that stands in the ground or in an enemy. `StrikingPart` is where that
+	 * lies in the model's own space (`UCataclysmWeaponMeshes::StrikingPart`), and `Part` how much of its length glows. The model keeps it.
+	 */
+	static class UMaterialInstanceDynamic* HeatAModel(UStaticMeshComponent& Model, const FVector& StrikingPart, float Part, float White,
+													  FName DamageType, float HottestInSeconds);
+
+	/** The edges of a blade of ash flare up now and fade within half a second. `Glow` is what `HeatWeapon` gave back. */
+	static void FlareUp(class UMaterialInstanceDynamic& Glow, const UWorld& World);
+
+	/** What `HeatAModel` laid on it cools from now on. */
+	static void CoolAModel(const UStaticMeshComponent& Model);
 
 	/**
 	 * What glows in either hand cools now: a skill that lasted has ended, or its blow has been given up. With `Only`, that glow and no

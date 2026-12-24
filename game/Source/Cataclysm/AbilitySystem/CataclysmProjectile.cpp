@@ -31,6 +31,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Null Emperor ten-piece's aura, which consumes an enemy's shot in flight, and the word it shows.
@@ -386,6 +387,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	Projectile->FurthestReached = From;
 	Projectile->Direction = Along / RangeCm;
 	Projectile->RadiusCm = InRadiusCm;
+	if (const ACataclysmCharacterBase* const Shooter = Cast<ACataclysmCharacterBase>(Instigator))
+	{
+		Projectile->ByOrderOf = Shooter->StrikesByOrderOf;
+	}
 
 	// REPLACED BELOW FOR A LOB, which works its ground speed out from its
 	// flight time instead and does not use InSpeed at all.
@@ -1561,6 +1566,15 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		bFirstLandingOfItsUse = !bPaidManaOnHit && (!LandedOnInItsUse.IsValid() || LandedOnInItsUse->Num() == 0);
 		++LandedContacts;
+		// AND ONE SHOT BY ORDER IS SEEN AS ITS ORDER'S BLOW, on the first it lands on.
+		if (const UCataclysmSkillTemplate* const Order = LandedContacts == 1 ? ByOrderOf.Get() : nullptr; Order && Firer)
+		{
+			Order->DrawAnObeyedBlow(*Firer, *Target);
+		}
+		if (MoreDamagePerEnemyPiercedPercent > 0.0f)
+		{
+			FCataclysmSkillVisuals::SetStrength(FlightLooks, static_cast<float>(LandedContacts) / MostEnemiesPiercedCounted);
+		}
 		// AND THE FIRST ENEMY IT LANDED ON, kept for a firing skill that orders something on it when the shot finishes
 		// (Gravebell's thrown return, DTH-GS-H-2, 2026-12-14). Set once.
 		if (!FirstLandedOn.IsValid() && LandedContacts == 1)
@@ -1709,8 +1723,9 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 					}
 
 					// AND WHAT THE BLOW LOOKS LIKE, by the same test: a swing shows it as it strikes, and a shot here. FROM WHERE THE SHOT
-					// CAME, so that the look and the wound are on the side that was struck.
-					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid());
+					// CAME, so that the look and the wound are on the side that was struck. `BouncesMade` counts the glances BEFORE this blow.
+					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid(),
+												BouncesMade + BouncesLeft > 0 ? BouncesMade : INDEX_NONE);
 
 					// AND THE FERVOUR THE FIRING ROW PAYS FOR EACH ENEMY ITS SHOT LANDS ON, TO ITS CAP A CAST. Issue #2885,
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
@@ -2531,10 +2546,17 @@ void ACataclysmProjectile::CarryBy(const FVector& Delta)
 	}
 }
 
+bool ACataclysmProjectile::HasComeBack() const
+{
+	return bFinished
+		&& (StopReason == CataclysmProjectileStopReasons::CameBack || StopReason == CataclysmProjectileStopReasons::RecalledToTheHand);
+}
+
 void ACataclysmProjectile::SetDownWhatItCarries()
 {
 	AActor* Firer = Carried.Get();
 	Carried.Reset();
+	FCataclysmSkillVisuals::EndLasting(CarriedLooks);
 	if (!Firer)
 	{
 		return;
@@ -2586,6 +2608,15 @@ void ACataclysmProjectile::Finish()
 		OnFinished.Broadcast(this);
 		SetLifeSpan(CataclysmProjectileLingerSeconds);
 		return;
+	}
+	// A WALL A SKILL RAISED MAY KEEP WHAT STOPPED IN IT IN SIGHT. By the reason and not by `bBlockedByGeometry`, which may be left from earlier in
+	// the flight.
+	if (StopReason == CataclysmProjectileStopReasons::Blocked)
+	{
+		if (ACataclysmTerrain* const Wall = Cast<ACataclysmTerrain>(BlockedBy.Get()))
+		{
+			Wall->LetItStick(GetActorLocation(), GetActorLocation() - Direction * 100.0f);
+		}
 	}
 
 	// A PROJECTILE THAT DOES NOT PIERCE DETONATES WHERE IT STOPPED, and where it
@@ -2643,6 +2674,9 @@ void ACataclysmProjectile::Finish()
 				StrikeTheWearerInItsBlast(Wearer, LandedBefore);
 			}
 			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
+			// WHERE THE FIRING SKILL DRAWS IT (`UCataclysmProjectileSkill::DrawWhereAShotBurst`).
+			BurstAt = BurstsAt;
+			bItsBurstLanded = bAnyLanded;
 
 			// AND IT BOUNCES ON TO THE NEAREST ENEMY NO VIAL OF ITS THROW HAS BROKEN ON, WHEN A ROW SAYS SO (DTH-FST-S-2,
 			// 2026-12-14). See `BreakBounces`. Only chosen here; the firing skill flies it (`OnSplit` below).

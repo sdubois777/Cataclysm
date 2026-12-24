@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTether.h"
 #include "Cataclysm.h"
@@ -151,7 +152,8 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 		if (Passed && LaidBy.IsValid())
 		{
 			Passed->LaidBy = LaidBy;
-			LaidBy->DrawItsCurseOn(Next[0]);
+			LaidBy->DrawItsCurseOn(Next[0], LaidBy->SecondsOfACopyOn(Next[0]));
+			LaidBy->DrawItsOwnEffects(ECataclysmVisualMoment::TornFree, Dying->GetActorLocation(), Next[0]->GetActorLocation(), Next[0]);
 		}
 
 		UE_LOG(LogCataclysm, Verbose,
@@ -229,7 +231,7 @@ AActor* UCataclysmCursePassedOn::PassFromDying(AActor* Dying)
 }
 
 void UCataclysmSupportCurses::Note(AActor* Target, AActor* Caster, const FString& SkillName, const TArray<FGameplayTag>& Lays,
-								   ACataclysmTether* Tie, float SecondsAdded)
+								   ACataclysmTether* Tie, float SecondsAdded, FName LooksAs)
 {
 	const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Target);
 	if (!Theirs || !IsValid(Caster) || UCataclysmSkillEffects::IsDead(Target))
@@ -255,6 +257,7 @@ void UCataclysmSupportCurses::Note(AActor* Target, AActor* Caster, const FString
 	Its->Lays = Lays;
 	Its->Tie = Tie;
 	Its->SecondsAdded = SecondsAdded;
+	Its->LooksAs = LooksAs;
 	Its->Effects.Reset();
 	for (const FGameplayTag& Each : Lays)
 	{
@@ -290,7 +293,7 @@ void UCataclysmSupportCurses::PassOn(const AActor* Dying, AActor* Next, const FS
 		});
 		if (bStillThere && (OnlySkill.IsEmpty() || Each.SkillName == OnlySkill))
 		{
-			Note(Next, Each.Caster.Get(), Each.SkillName, Each.Lays, nullptr, Each.SecondsAdded);
+			Note(Next, Each.Caster.Get(), Each.SkillName, Each.Lays, nullptr, Each.SecondsAdded, Each.LooksAs);
 		}
 	}
 }
@@ -339,6 +342,7 @@ void UCataclysmSupportCurses::LengthenAllOf(const AActor* Caster, float Seconds,
 				continue;
 			}
 			Each.SecondsAdded += Adds;
+			FCataclysmSkillVisuals::LengthenMarks(*Caster, *Enemy, Each.LooksAs, Adds);
 			Theirs->LengthenHexThatSplashesBurnTicks(Caster, Each.Lays, Adds);
 			UCataclysmCursePassedOn* Mark = Enemy->FindComponentByClass<UCataclysmCursePassedOn>();
 			if (Mark && Mark->Holds() && Mark->Curse.Caster.Get() == Caster && Mark->Curse.SkillName == Each.SkillName)

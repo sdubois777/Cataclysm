@@ -682,7 +682,7 @@ bool FCataclysmGravepointLodgesTest::RunTest(const FString&)
 	{
 		TestTrue(TEXT("and the dagger is drawn in the enemy, attached to it"),
 				 Lodged->DrawnWeapon->GetOwner() == Enemy.Actor
-					 && Lodged->DrawnWeapon->GetAttachParent() == Enemy.Actor->GetRootComponent());
+					 && Lodged->DrawnWeapon->GetAttachParent() && Lodged->DrawnWeapon->GetAttachParent()->GetOwner() == Enemy.Actor);
 	}
 	else
 	{

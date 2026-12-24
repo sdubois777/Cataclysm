@@ -90,7 +90,8 @@ bool UCataclysmTriggeredSkill::FindSkillRowNamed(FName Named, const FString& Dam
 bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 									   float DamageShare, bool bPaysCost, const FVector* CastFrom, AActor* CastBy,
 									   float RadiusShare, const FCataclysmUseFigures* LaterBlowOf,
-									   const FVector* Facing, float TimeShare, bool bMadeByAFigure)
+									   const FVector* Facing, float TimeShare, bool bMadeByAFigure, float FigureWithinSeconds,
+									   bool bRepeatsTheUse)
 {
 	UCataclysmAbilitySystemComponent* System =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
@@ -135,6 +136,8 @@ bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeapon
 	// `UCataclysmSkillTemplate::FreeRepeatCastBy`.
 	Template->FreeRepeatCastBy = CastBy;
 	Template->bMadeByAFigure = bMadeByAFigure;
+	Template->FigureWithinSeconds = FigureWithinSeconds;
+	Template->bRepeatsTheUse = bRepeatsTheUse;
 	// AND THE USE IT IS A LATER BLOW OF, when the caller gives that use's figures (Fault's second blow, 2026-12-21). WHO
 	// CAST IT COMES WITH THEM, held weakly, so a trap used up in between is still named as the caster it was.
 	if (LaterBlowOf)
@@ -198,13 +201,14 @@ int32 UCataclysmTriggeredSkill::EndDevicesStrikes(UWorld& World)
 
 /** Hands a skill to the list of what follows the character's use. See `UCataclysmAbilitySystemComponent::CastAfterTheUse`. */
 static bool CastAfterTheUse(UCataclysmAbilitySystemComponent& System, const FCataclysmWeaponSkill& Skill,
-							const FVector& Aim, float DamageShare = 1.0f, bool bPaysCost = false)
+							const FVector& Aim, float DamageShare = 1.0f, bool bPaysCost = false, bool bRepeatsTheUse = false)
 {
 	UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
 	Next.Skill = Skill;
 	Next.Aim = Aim;
 	Next.DamageShare = DamageShare;
 	Next.bPaysCost = bPaysCost;
+	Next.bRepeatsTheUse = bRepeatsTheUse;
 	return System.CastAfterTheUse(MoveTemp(Next));
 }
 
@@ -226,7 +230,7 @@ bool UCataclysmTriggeredSkill::MakePendingRepeat(AActor* Character)
 	// THE SAME LOOKUP THE CASTS BOUGHT WITH KEPT STACKS MAKE, in one place since 2026-10-12: `FindTheSkillUsed`.
 	FCataclysmWeaponSkill Skill;
 	return FindTheSkillUsed(Character, Named, Skill) && RepeatsFromARow(Skill)
-		&& CastAfterTheUse(*System, Skill, Aim, Share);
+		&& CastAfterTheUse(*System, Skill, Aim, Share, /*bPaysCost=*/false, /*bRepeatsTheUse=*/true);
 }
 
 int32 UCataclysmTriggeredSkill::MakePendingKeptStackCasts(AActor* Character)

@@ -65,7 +65,7 @@ def write(name, base, parents, skeleton, mesh):
     wanted = dead.CLIPS[name]
     clip = clip_named(name, skeleton, mesh)
     frames = round(wanted["seconds"] * PER_SECOND)
-    whole = [dead.pose(base, parents, name, frame / PER_SECOND) for frame in range(frames + 1)]
+    whole = [dead.as_a_clip_keeps_it(dead.pose(base, parents, name, frame / PER_SECOND), base, parents) for frame in range(frames + 1)]
     against = [own_movements.local(one, parents) for one in whole]
     control = clip.get_editor_property("controller")
     control.open_bracket("a servant's movement", False)

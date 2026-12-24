@@ -1083,6 +1083,16 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// WHAT THE PLAYER SUMMONED DOES NOTHING UNTIL IT HAS RISEN OR UNFOLDED, 2026-12-23 (`ACataclysmMinion::SecondsToRise`): no
+	// walk, or it would slide over the floor while it is still half in it.
+	if (const ACataclysmMinion* Rising = Cast<ACataclysmMinion>(Driven); Rising && Rising->IsStillRising())
+	{
+		CurrentTarget = nullptr;
+		StopMovement();
+		LastAction = ECataclysmBrainAction::Idle;
+		return LastAction;
+	}
+
 	// A FLOOR RULE'S GUIDE WALKS WHERE THE RULE SENDS IT AND DOES NOTHING ELSE. Issues #1820 and #41, Demonic
 	// Guide. After death and a stun, which still stop it; before the charge, the wind-up and the choice of a target,
 	// so it notices nobody and starts no ability. The walk is the roam's request: the same acceptance radius and the
@@ -1794,7 +1804,12 @@ ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACatacly
 	if (!bHasAttacked || Now - LastAttackTime >= Interval)
 	{
 		// AS OF WHEN IT WAS DUE, IF THIS IS THE FIRST THOUGHT SINCE. See `LateByAThought`.
-		LastAttackTime = Now - (bHasAttacked ? LateByAThought(LastAttackTime + Interval, Now) : 0.0f);
+		// THE FIRST BLOW OF A SUMMON IS DUE WHEN IT HAS RISEN, so none of its time is lost to the thoughts' quarter seconds.
+		const ACataclysmMinion* const Summon = Cast<ACataclysmMinion>(Driven);
+		const float FirstDueAt = Summon ? Summon->ActsFromSeconds() : 0.0f;
+		LastAttackTime = Now
+			- (bHasAttacked ? LateByAThought(LastAttackTime + Interval, Now)
+							: FirstDueAt > 0.0f ? LateByAThought(FirstDueAt, Now) : 0.0f);
 		bHasAttacked = true;
 		// SEEN AS IT SWINGS: Death's Shadow Step, "Become invisible when not attacking", 2026-11-24. Before the swing,
 		// so a blow that lands at once is struck by a creature already seen.

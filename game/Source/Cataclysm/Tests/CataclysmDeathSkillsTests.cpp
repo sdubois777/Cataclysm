@@ -3106,6 +3106,8 @@ bool FCataclysmDeathSkillsBoneChoirFollowTest::RunTest(const FString&)
 		TestEqual(TEXT("set-up: of the SkeletalMage kind"), Mage->TypeName, FString(TEXT("SkeletalMage")));
 		TestFalse(TEXT("**a mage walks: it is not something that stays where it is put**"), Mage->StaysWhereItIsPut());
 		TestTrue(TEXT("**and it ticks, so its walking speed is refreshed every frame**"), Mage->IsActorTickEnabled());
+		// UP AT ONCE, for its orders are asked for below in the frame it rose in.
+		Mage->StandsReady();
 		Mage->RefreshWalkSpeed();
 		TestEqual(FString::Printf(TEXT("**a mage walks at 1.25 times its summoner's %.0f cm/s**"),
 								  SummonerMovement->MaxWalkSpeed),
@@ -3856,7 +3858,8 @@ bool FCataclysmDeathSkillsRisingCurseTest::RunTest(const FString&)
 	}
 	ACataclysmMinion* Husk = Risen[0];
 	TestTrue(TEXT("where the creature fell"), FVector::Dist2D(Husk->GetActorLocation(), DiedAt) < 1.0f);
-	TestEqual(TEXT("lasting Shallow Graves' 8 s"), Husk->GetLifeSpan(), 8.0f, DeathSkillAllowance);
+	TestEqual(TEXT("lasting Shallow Graves' 8 s after it has risen"), Husk->GetLifeSpan(),
+			  8.0f + ACataclysmMinion::SecondsToRise(TEXT("Husk"), /*bRaisedByARule=*/true), DeathSkillAllowance);
 	TestEqual(TEXT("reserving its 3 Fervour"), Husk->ReservedFervour, 3.0f, DeathSkillAllowance);
 	TestEqual(TEXT("taunting within its 4 m"), Husk->TauntRadiusCm, 4.0f * DeathSkillMetre, DeathSkillAllowance);
 	TestTrue(TEXT("so the creature 2 m beyond turns on it"), UCataclysmTaunt::TaunterOf(Beyond.Actor) == Husk);
@@ -4448,7 +4451,8 @@ bool FCataclysmDeathSkillsDeathRattleTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("where the creature fell"), FVector::Dist2D(Husks[0]->GetActorLocation(), DiedAt) < 1.0f);
-	TestEqual(TEXT("lasting 8 seconds"), Husks[0]->GetLifeSpan(), 8.0f, DeathSkillAllowance);
+	TestEqual(TEXT("lasting 8 seconds after it has risen"), Husks[0]->GetLifeSpan(),
+			  8.0f + ACataclysmMinion::SecondsToRise(TEXT("Husk"), /*bRaisedByARule=*/true), DeathSkillAllowance);
 	TestEqual(TEXT("reserving Shallow Graves' 3 Fervour"), Husks[0]->ReservedFervour, 3.0f, DeathSkillAllowance);
 	TestEqual(TEXT("and taunting within its 4 m"), Husks[0]->TauntRadiusCm, 4.0f * DeathSkillMetre, DeathSkillAllowance);
 	return true;

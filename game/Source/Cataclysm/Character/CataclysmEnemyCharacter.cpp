@@ -41,6 +41,7 @@
 #include "Character/CataclysmEnemyDeath.h"
 // For the line that says a creature died, and who struck it last. Issue #2874.
 #include "Character/CataclysmHitLog.h"
+#include "Character/CataclysmKneel.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmAbyssalWardenBossCharacter.h"
@@ -237,6 +238,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		// to run twice.
 		return;
 	}
+
+	// STUNNED OR NOT, IT FALLS NOW: the knee fades under the clip of its death.
+	FCataclysmKneel::Refresh(this);
 
 	// AND THE LOG SAYS THE CREATURE DIED, which it did not until issue #2874. On 2026-11-24 a Boss Brute's swing killed
 	// the owner 0.36 s after the owner's 438 critical on it, and nothing could say whether the Brute was already dead.
@@ -1150,6 +1154,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	}
 
 	PendingBasicAttackTarget = Target;
+	PendingBasicAttackByOrderOf = StrikesByOrderOf;
 	PendingBasicAttackLandsAtSeconds = World->GetTimeSeconds() + DelaySeconds;
 
 	// IN REACH NOW MEANS IT MUST STILL BE IN REACH THEN. The same test the brain
@@ -1171,6 +1176,7 @@ void ACataclysmEnemyCharacter::StrikeAsARuleOrders(AActor* Target)
 	{
 		Brain->CancelWindUp();
 	}
+	OrderedAttackByOrderOf = StrikesByOrderOf;
 
 	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY makes that one: its `AttackTarget` does nothing. Until 2026-12-23 an order
 	// did nothing at all for these.
@@ -1208,17 +1214,26 @@ void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
 	const UCataclysmAbilitySystemComponent* Struck =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
 	const uint32 Before = Struck ? Struck->GetResolvedHitStamp() : 0;
+	// THE ORDER GOES WITH IT, so that its blow is seen as the ordering skill's when it lands. A shot takes it along (`ACataclysmProjectile`).
+	const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(StrikesByOrderOf, OrderedAttackByOrderOf);
+	OrderedAttackByOrderOf = nullptr;
 
 	// A SHOT FLIES TO WHERE IT IS AIMED, however far that is, and a wall stops it.
 	UseEnemyAbility(Index, Target, Target->GetActorLocation());
 
 	// A SWEEP REACHES ONLY WHAT STANDS ROUND THE CREATURE. An enemy it did not reach takes its one blow all the same, as an
 	// ordered swing lands wherever its target stands.
-	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile
-		&& (!Struck || Struck->GetResolvedHitStamp() == Before))
+	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile)
 	{
-		UCataclysmSkillEffects::ApplyHit(this, Target, Abilities[Index].DamagePercent,
-										 UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		if (!Struck || Struck->GetResolvedHitStamp() == Before)
+		{
+			UCataclysmSkillEffects::ApplyHit(this, Target, Abilities[Index].DamagePercent,
+											 UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		}
+		if (Struck && Struck->GetResolvedHitStamp() != Before && Struck->GetLastResolvedHit().Landed() > 0.0f)
+		{
+			ShowTheObeyedBlow(Target);
+		}
 	}
 }
 
@@ -1261,6 +1276,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 
 	AActor* Target = PendingBasicAttackTarget.Get();
 	const bool bMustStayInReach = bPendingBasicAttackMustStayInReach;
+	const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(StrikesByOrderOf, PendingBasicAttackByOrderOf);
 	ForgetPendingBasicAttack();
 
 	if (!Target)
@@ -1288,6 +1304,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 void ACataclysmEnemyCharacter::ForgetPendingBasicAttack()
 {
 	PendingBasicAttackTarget = nullptr;
+	PendingBasicAttackByOrderOf = nullptr;
 	PendingBasicAttackLandsAtSeconds = -1.0f;
 	bPendingBasicAttackMustStayInReach = false;
 }
@@ -3329,9 +3346,14 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	{
 		AbilitySystemComponent->SetAttacksFirstHitPending(true);
 	}
+	FCataclysmDamageResult Resolved;
 	UCataclysmSkillEffects::ApplyHit(
 		this, Target, AttackPercentOfOwnDamage,
-		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags), FCataclysmHitDelivery(), &Resolved);
+	if (Resolved.Landed() > 0.0f)
+	{
+		ShowTheObeyedBlow(Target);
+	}
 	UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 }
 
@@ -3434,6 +3456,9 @@ void ACataclysmEnemyCharacter::InitAbilityActorInfo()
 	}
 
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+	// STUNNED, IT DROPS TO ONE KNEE, whoever stunned it. The owner, 2026-12-23.
+	FCataclysmKneel::Watch(this);
 
 	// Now that the attribute sets are registered, whatever health and attack
 	// damage a spawner asked for before this point can finally be written.

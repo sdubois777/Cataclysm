@@ -26180,6 +26180,8 @@ namespace CataclysmNineMoreRowsTest
 				"tools/generate_datatable_assets.py"), Who));
 			return nullptr;
 		}
+		// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+		Made->StandsReady();
 		return Test.TestTrue(*FString::Printf(TEXT("set-up, %s: the Bolt Turret is a gadget"), Who), Made->IsGadget())
 			? Made : nullptr;
 	}

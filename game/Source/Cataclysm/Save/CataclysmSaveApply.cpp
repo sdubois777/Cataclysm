@@ -686,6 +686,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	Minion->SetActorScale3D(Saved.Scale);
 	Minion->TypeTags = TagsNamed(Saved.TypeTags);
 
+	// IT DOES NOT RISE AGAIN: it strikes at once.
+	Minion->StandsReady();
 	// THE LIFE IT HAD LEFT, and nought for one that never expires: not lengthened again by the player's rows.
 	Minion->SetLifeSpan(FMath::Max(0.0f, Saved.LifeSecondsLeft));
 	Minion->GrantedLifetimeSeconds = Saved.GrantedLifetimeSeconds;

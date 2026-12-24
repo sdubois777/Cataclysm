@@ -55,6 +55,9 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	static bool EveryWayStaysOpenBesideBarriers(const FCataclysmFloorPlan& Plan, const TArray<FIntPoint>& ClosedBarriers,
 												const TArray<FVector>& Things, float WalkerRadius);
 
+	/** The cells in whose middle a walker `WalkerRadius` wide to each side cannot stand for `Things`, all in cells. */
+	static TSet<FIntPoint> CellsTakenBy(const TArray<FVector>& Things, float WalkerRadius);
+
 	/** The widest creature's radius in this floor's cells. */
 	static float WidestWalkerOn(const ACataclysmDungeonFloor& Floor);
 
@@ -78,6 +81,10 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	 * Whether a thing of `Row` may stand at `Where` beside `Others`. Yes for a row without its models, which is not solid.
 	 * NO WAY MAY LEAD OVER A CHASM of Those in the Dark, nor end at a section barrier that will open. AND NONE STANDS ON A
 	 * SQUAD'S PLACE of a War field, which that floor keeps free (`OnASquadsPlace`).
+	 *
+	 * NOR IN THE WAY OF SUPPLY LINES' WAGON OR OF FUNEREAL PROCESSION. The coordinating session, 2026-12-23. Their ways are
+	 * planned after a floor's things are placed and lead round them (`ACataclysmDungeonGameMode::PlanForTheProcession`), so a
+	 * thing placed before leaves every way two cells across as it is, and one placed after keeps off the way that is left.
 	 */
 	static bool MayStandAt(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedRow& Row, const FVector& Where,
 						   const TArray<FVector>& Others);

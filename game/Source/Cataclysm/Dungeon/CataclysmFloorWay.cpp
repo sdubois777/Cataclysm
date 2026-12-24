@@ -20,6 +20,24 @@ namespace
 			&& Plan.IsFloor(Corner + FIntPoint(1, 1));
 	}
 
+	/** The four corners round a cell, as steps from it: a corner is named by the cell before it. */
+	const FIntPoint FloorWayCornersOfACell[4] = {FIntPoint(0, 0), FIntPoint(-1, 0), FIntPoint(0, -1), FIntPoint(-1, -1)};
+
+	/** `Plan`'s open corners as a plan of their own: a corner is walkable there when it is open. */
+	FCataclysmFloorPlan FloorWayOpenCorners(const FCataclysmFloorPlan& Plan)
+	{
+		FCataclysmFloorPlan Out;
+		Out.Reset(Plan.Width, Plan.Height);
+		for (int32 Index = 0; Index < Out.Cells.Num(); ++Index)
+		{
+			if (FloorWayCornerOpen(Plan, Out.CellAt(Index)))
+			{
+				Out.Carve(Out.CellAt(Index));
+			}
+		}
+		return Out;
+	}
+
 	bool FloorWayClearAt(const FCataclysmFloorPlan& Plan, const FVector2D& Point)
 	{
 		for (int32 Y = -1; Y <= 1; ++Y)
@@ -59,7 +77,6 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 	}
 
 	// THE SHORTEST WAY OVER THE OPEN CORNERS, in eight directions, searched from the way out.
-	const FIntPoint AroundACell[4] = {FIntPoint(0, 0), FIntPoint(-1, 0), FIntPoint(0, -1), FIntPoint(-1, -1)};
 	struct FReached
 	{
 		float Cost = 0.0f;
@@ -71,7 +88,7 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 	Cost.Init(TNumericLimits<float>::Max(), Plan.Cells.Num());
 	Next.Init(INDEX_NONE, Plan.Cells.Num());
 	TArray<FReached> Heap;
-	for (const FIntPoint& Around : AroundACell)
+	for (const FIntPoint& Around : FloorWayCornersOfACell)
 	{
 		const FIntPoint Corner = Plan.Exit + Around;
 		if (FloorWayCornerOpen(Plan, Corner))
@@ -114,7 +131,7 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 	}
 
 	int32 At = INDEX_NONE;
-	for (const FIntPoint& Around : AroundACell)
+	for (const FIntPoint& Around : FloorWayCornersOfACell)
 	{
 		const FIntPoint Corner = From + Around;
 		if (FloorWayCornerOpen(Plan, Corner)
@@ -171,6 +188,55 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 	return Out;
 }
 
+bool FCataclysmFloorWay::StaysWide(const FCataclysmFloorPlan& Before, const FCataclysmFloorPlan& After)
+{
+	// WHICH OPEN CORNERS LEAD TO THE EXIT, from any of the four round it, as `ToTheExit` searches.
+	const auto LeadThere = [&Before](const FCataclysmFloorPlan& Open)
+	{
+		TArray<bool> Out;
+		Out.Init(false, Open.Cells.Num());
+		for (const FIntPoint& Around : FloorWayCornersOfACell)
+		{
+			const FIntPoint Corner = Before.Exit + Around;
+			if (Open.IsFloor(Corner) && !Out[Open.IndexOf(Corner)])
+			{
+				const TArray<int32> Steps = CataclysmFloorDistancesFrom(Open, Corner);
+				for (int32 Index = 0; Index < Out.Num(); ++Index)
+				{
+					Out[Index] |= Steps[Index] != INDEX_NONE;
+				}
+			}
+		}
+		return Out;
+	};
+	const auto AtTheEntrance = [&Before](const TArray<bool>& Leads)
+	{
+		for (const FIntPoint& Around : FloorWayCornersOfACell)
+		{
+			const int32 Index = Before.IndexOf(Before.Entrance + Around);
+			if (Index != INDEX_NONE && Leads[Index])
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	const FCataclysmFloorPlan Open = FloorWayOpenCorners(After);
+	const TArray<bool> Led = LeadThere(FloorWayOpenCorners(Before));
+	const TArray<bool> Leads = LeadThere(Open);
+
+	// WHAT IS CLOSED ITSELF IS NOT MISSED, only a corner that is still open and leads there no longer. NOR MAY THE PLACE
+	// WHERE THE PLAYER ARRIVES BE LOST, for a wagon begins there.
+	for (int32 Index = 0; Index < Led.Num(); ++Index)
+	{
+		if (Led[Index] && !Leads[Index] && Open.Cells[Index] == ECataclysmFloorCell::Floor)
+		{
+			return false;
+		}
+	}
+	return Leads.Contains(true) == Led.Contains(true) && AtTheEntrance(Leads) == AtTheEntrance(Led);
+}
+
 void FCataclysmFloorWay::Set(const TArray<FVector>& InPoints, const TSet<FIntPoint>& InMayBeShut,
 							 const ACataclysmDungeonFloor* InFloor)
 {
@@ -199,6 +265,27 @@ FVector FCataclysmFloorWay::At(float AlongCm) const
 		}
 	}
 	return Points.IsEmpty() ? FVector::ZeroVector : Points.Last();
+}
+
+float FCataclysmFloorWay::NearestCm(const FVector& Where, float FromCm) const
+{
+	if (Points.IsEmpty())
+	{
+		return TNumericLimits<float>::Max();
+	}
+	const FVector Flat(Where.X, Where.Y, 0.0);
+	FVector Before = At(FromCm) * FVector(1.0, 1.0, 0.0);
+	double Nearest = FVector::Dist2D(Before, Flat);
+	for (int32 Index = 0; Index < Points.Num(); ++Index)
+	{
+		if (Along[Index] > FromCm)
+		{
+			const FVector Next(Points[Index].X, Points[Index].Y, 0.0);
+			Nearest = FMath::Min(Nearest, FMath::PointDistToSegment(Flat, Before, Next));
+			Before = Next;
+		}
+	}
+	return static_cast<float>(Nearest);
 }
 
 void FCataclysmFloorWay::AddCellsAt(float AlongCm, TSet<FIntPoint>& Out) const

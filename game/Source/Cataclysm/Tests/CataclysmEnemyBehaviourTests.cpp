@@ -821,6 +821,9 @@ bool FCataclysmDeployableDoesNotFollowTest::RunTest(const FString&)
 		return false;
 	}
 
+	// UNFOLDED ALREADY, so that what it does below is its own decision.
+	Ballista->StandsReady();
+
 	// THE CONTROL FIRST. Ten metres from the same deployer, in the same world,
 	// on the same pass -- so an `Idle` below cannot be following having failed
 	// for everything.

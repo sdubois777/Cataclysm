@@ -31,7 +31,7 @@ import generate_ground_looks as ground  # noqa: E402
 
 #: The defaults. `FallsAt` lies so far ahead that a body nobody lets fall stands.
 SCALARS = {"FallsAt": 1.0e8, "FallsIn": 1.0, "FloorZ": 0.0, "StartedAt": -100.0, "Strong": 3.0, "Thin": 1.7, "EndZ": 50.0, "HotCm": 25.0, "White": 0.0,
-           "HottestAt": -99.0, "CoolsAt": 1.0e8}
+           "HottestAt": -99.0, "CoolsAt": 1.0e8, "AshCm": 0.0, "FlaredAt": -100.0}
 BODY_CM = 190.0
 
 
@@ -122,6 +122,17 @@ float Lines = 1 - abs(2 * Noise.Sample(NoiseSampler, P.xz / 15 + 0.31).r - 1), O
 float Wide = Heat * (0.55 + 0.45 * exp(-9 * max(Now - HottestAt, 0)));
 float Line = max(smoothstep(0.93 - 0.22 * Wide, 0.99, Lines), 0.8 * smoothstep(0.94 - 0.18 * Wide, 0.99, Others)) * Here;
 float Faces = saturate(dot(normalize(N), normalize(V)));
+if (AshCm > 0)
+{
+	// ASHEN EDGE: THE BLADE IS ASH, grey and crumbling, with cinders in its cracks and embers along both edges, `AshCm` from its middle. The edges
+	// flare white as it takes a fire (`FlaredAt`).
+	float Edge = smoothstep(0.6, 0.95, length(P.xy) / AshCm + 0.35 * (Rough - 0.5)) * Here;
+	float Flare = exp(-5 * max(Now - FlaredAt, 0));
+	float Cinder = max(smoothstep(0.93, 0.99, Lines), smoothstep(0.95, 0.99, Others)) * Here * (0.35 + 0.3 * sin(Now * 2.1 + P.z * 0.4));
+	Cover = saturate(max(Here * 0.94, Edge));
+	float3 Ash = lerp(float3(0.012, 0.011, 0.010), float3(0.095, 0.092, 0.088), smoothstep(0.3, 0.7, Rough)) * (0.45 + 0.55 * Faces);
+	return Ash + Colour * (1.5 * Cinder + (1.4 + Rough) * Edge * (1 + 2 * Flare)) + float3(1.0, 0.8, 0.55) * 7.0 * White * Flare * Edge;
+}
 Cover = saturate(max(Here * 0.55, Line));
 float3 Iron = float3(0.010, 0.009, 0.009) * (0.4 + Rough) + Colour * Colour * 0.35 * Here * (1 - Faces);
 return lerp(Iron, Colour * (0.6 + 3.2 * Line) + float3(1.0, 0.7, 0.35) * 2.2 * White * smoothstep(0.7, 1.0, Line) * Wide, Line);
@@ -141,7 +152,7 @@ def weapon(noise) -> None:
              "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
                              sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}
     asked |= {"N": g.node(unreal.MaterialExpressionPixelNormalWS), "V": g.node(unreal.MaterialExpressionCameraVectorWS)}
-    asked |= {name: g.scalar(name) for name in ("StartedAt", "HottestAt", "CoolsAt", "EndZ", "HotCm", "White")}
+    asked |= {name: g.scalar(name) for name in ("StartedAt", "HottestAt", "CoolsAt", "EndZ", "HotCm", "White", "AshCm", "FlaredAt")}
     its = ground.code(g, WEAPON, asked, ground.THREE, (("Cover", ground.ONE),))
     g.out((its, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out((its, "Cover"), unreal.MaterialProperty.MP_OPACITY)

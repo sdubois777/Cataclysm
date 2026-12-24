@@ -1422,6 +1422,8 @@ public:
 		bool bWithoutTheBody = false;
 		/** Let go when the one before it in the list did not start: the later casts one row's kept stacks buy. */
 		bool bOnlyAfterTheOneBefore = false;
+		/** It makes the use before it a second time ("applies its effect twice"), which only its look reads. */
+		bool bRepeatsTheUse = false;
 		/** Told once whether it started: false when it refused itself, or when the blow it waited behind was given up. */
 		TFunction<void(bool bStarted)> Then;
 	};
@@ -1712,6 +1714,9 @@ public:
 	 * at the cast when it ends, however it ends, as it takes back the damage modifier it laid beside them.
 	 */
 	void RemovePlacedStack(FName Key);
+
+	/** How many stacks one row has on this character now, by the key they were placed under; nought once its window is over. */
+	int32 PlacedStacksNow(FName Key) const;
 
 	/**
 	 * How much more armour this character has now from the `ArmourIncreased` stacks placed on it, in per cent, summed;
@@ -2834,6 +2839,9 @@ public:
 	 * again for these two on 2026-10-01: one radius, shared by both kinds.
 	 */
 	static constexpr float NearbyActionRadiusCm = 500.0f;
+
+	/** How wide the burst is drawn when an enemy pays all its damage over time at once, in cm: about its body. */
+	static constexpr float PaidAtOnceSeenCm = 150.0f;
 
 	/**
 	 * Raise `energy_shield_broken`: a blow has just taken the energy shield from
@@ -8950,6 +8958,8 @@ protected:
 		/** And the multiplier that hit was dealt at, which its echo is struck at. Nought when not critical. #3258. */
 		float CritMultiplier = 0.0f;
 		FGameplayTagContainer Tags;
+		/** For an `echo_hit_later`: the skill whose blow it is, so that the second one is seen as the first was. */
+		TWeakObjectPtr<const class UCataclysmSkillTemplate> SeenAs;
 		/** How far from where its target was last seen alive it finds another when that one has died, in centimetres: nought for
 		 *  one that is then dropped. Hollow Edge's skill enchantment, VOI-DAG-P-1, 2026-12-23. */
 		float PassesOnWithinCm = 0.0f;
@@ -8960,7 +8970,8 @@ protected:
 
 	/** Record the hit being announced to land again after `AfterSeconds` for `Share` of what a hit sends. */
 	void HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-							 const FGameplayTagContainer* EventTags, float PassesOnWithinCm = 0.0f);
+							 const FGameplayTagContainer* EventTags, const class UCataclysmSkillTemplate* SeenAs = nullptr,
+							 float PassesOnWithinCm = 0.0f);
 
 	/** Strike every echo whose time has come; drop those whose target is gone or dead, unless a row passes them on to the
 	 *  nearest living enemy. Run by `StepTimedGrants`. */

@@ -10,10 +10,14 @@
 #include "Character/CataclysmVoidModifiers.h"
 #include "CataclysmCharacterBase.generated.h"
 
+enum class ECataclysmMovementPart : uint8;
+struct FCataclysmSkillMovement;
+
 class FCataclysmTimerSpread;
 class UAttributeSet;
 class UCataclysmAbilitySet;
 class UCataclysmAbilitySystemComponent;
+class UCataclysmSkillTemplate;
 
 /**
  * One thing an enemy can do, described so the brain can choose between them.
@@ -671,6 +675,15 @@ public:
 	virtual void AttackTarget(AActor* Target) {}
 
 	/**
+	 * THE SKILL WHOSE ORDER THE STRIKE BEING MADE NOW OBEYS, or null: Compel's, set round `AttackTarget` alone. A strike whose blow waits for
+	 * its swing keeps it with the blow and sets it again round that. `ShowTheObeyedBlow` reads it.
+	 */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> StrikesByOrderOf;
+
+	/** Called for each blow of this creature's that LANDED on whom it attacks. Shows it as its order's skill does; nothing for its own strike. */
+	void ShowTheObeyedBlow(const AActor* Struck) const;
+
+	/**
 	 * The attack the controller makes when its swing is due: `AttackTarget` here, for every creature. A minion that
 	 * fires its shot as a bolt overrides it (`ACataclysmMinion::AttackChosenByItsBrain`). Ballista's fan, ruled by the
 	 * coordinating session 2026-12-10: only this call fires a bolt, and every other caller of `AttackTarget` keeps the
@@ -721,6 +734,19 @@ public:
 	 * had no skeleton to play anything on.
 	 */
 	virtual void PlayAttackAnimation() {}
+
+	/**
+	 * Whether this body makes the movements that skills have of their own (`FCataclysmSkillMovements`): the player's, and since 2026-12-23
+	 * that of a creature that wears the player's body and uses the player's skills.
+	 */
+	virtual bool MakesSkillMovements() const { return false; }
+
+	/** Makes one of them; see `ACataclysmPlayerCharacter::PlaySkillMovement`. */
+	virtual bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f) { return false; }
+
+	/** Whether the last of them, when it was one of `SkillRow`'s, cuts from the left as it was made, and whether the left hand made it. */
+	virtual bool BladeCameFromTheLeft(FName SkillRow) const { return false; }
+	virtual bool StruckWithTheLeft(FName SkillRow) const { return false; }
 
 	/**
 	 * How long from now until the swing just started lands its blow.
