@@ -373,7 +373,10 @@ def test_the_halves_of_the_split_seal_break_along_the_same_crooked_line():
 
 
 @pytest.mark.parametrize("name, high", [("FURY", 240), ("HASTE", 150), ("BULWARK", 220)])
-def test_a_relic_of_war_has_the_height_of_the_page_and_falls_below_the_whole_one(name, high):
+def test_a_relic_of_war_has_the_height_of_the_page_and_falls_below_the_whole_one(monkeypatch, name, high):
+    # ONLY BLENDER can make a stone or a heap of a lump. What is made of them is counted when the files are written.
+    monkeypatch.setattr(relic_shapes.Relic, "stone", lambda pile, *_, **__: pile)
+    monkeypatch.setattr(relic_shapes.Relic, "patched", lambda *_: None)
     whole, broken = (next(iter(getattr(relic_shapes, name)[state][0]().values()))[0] for state in ("whole", "broken"))
     for pile in (whole, broken):
         assert pile.triangles() <= relic_shapes.MOST
@@ -693,3 +696,65 @@ def test_the_threads_span_the_stairs_and_lie_on_them_once_torn():
     over = corners[np.abs(corners[:, 0]) < 80]
     # Nine tenths of it lie on them; what is left bridges the edge of a step.
     assert np.quantile(over[:, 2] - stair_threads.ground(over), 0.9) < 8
+
+
+def test_the_swords_block_is_one_stone_and_the_split_parts_it_in_two():
+    whole = relic_shapes.block()
+    inside = whole.field.d < 0
+    for side in (inside[0], inside[-1], inside[:, 0], inside[:, -1], inside[..., -1]):
+        assert not side.any(), "it reaches the box it is worked out in and would be cut off there"
+    halves = [(whole.piece((relic_shapes.SPLIT, sign)).field.d < 0).sum() / inside.sum() for sign in (1, -1)]
+    assert min(halves) > 0.3
+    # THE BLADE STANDS IN THE SPLIT: in its middle the cracked block is open, and beside it there is stone.
+    split = relic_shapes.block().crack(relic_shapes.SPLIT)
+    assert split.field.at(np.array([(0.0, 0.0, 52.0)]))[0] > 0
+    assert (split.field.at(np.array([(-20.0, 0.0, 45.0), (20.0, 0.0, 45.0)])) < 0).all()
+
+
+def test_the_blade_has_notches_deep_enough_to_be_seen_from_three_metres():
+    pile = relic_shapes.Relic(1)
+    relic_shapes.great_blade(pile, 38, 178)
+    corners = np.vstack(pile.corners)
+    for side, at, deep, _ in relic_shapes.NOTCHES:
+        edge = corners[np.sign(corners[:, 1]) == side]
+        full = np.interp(at, (40, 78, 176), (17, 23, 28)) / 2
+        near = edge[np.abs(edge[:, 2] - at) < 1.5]
+        rings = [np.abs(near[near[:, 2] == z][:, 1]).max() for z in np.unique(near[:, 2])]
+        assert full - min(rings) > 0.65 * deep, at
+    assert sum(deep >= 3 for _, _, deep, _ in relic_shapes.NOTCHES) >= 4
+
+
+def test_the_drums_hide_is_worn_round_and_nothing_of_it_is_drawn_out():
+    pile = relic_shapes.Relic(1)
+    relic_shapes.drum(pile)
+    low, high = war_things_surfaces.STRIPS["hide"]
+    many = 0
+    corners = np.vstack(pile.corners)
+    for face, spot in zip(pile.faces, pile.places, strict=True):
+        if not (spot[:, 1] > low).all() or not (spot[:, 1] < high).all():
+            continue
+        many += 1
+        at = corners[list(face)]
+        # ONCE ROUND is the whole picture: no face spans more than its own share of it, at the picture's end neither.
+        assert np.ptp(spot[:, 0]) < 1.6 / 36
+        r = np.hypot(at[:, 1], at[:, 2])
+        if r.max() < 46:
+            wanted = r / war_things_surfaces.HIDE_CM * (high - low - 2 * war_things_surfaces.EDGE) + low + war_things_surfaces.EDGE
+            assert spot[:, 1] == pytest.approx(wanted, abs=1e-6)
+    assert many == 2 * 6 * 36
+
+
+def test_a_patch_of_stone_or_earth_wears_its_picture_at_its_true_size():
+    pile = relic_shapes.Relic(1)
+    n = 13
+    x, y = np.meshgrid(np.linspace(0, 120, n), np.linspace(0, 120, n))
+    corners = np.column_stack((x.ravel(), y.ravel(), 0 * x.ravel()))
+    faces = [f for i in range(n - 1) for j in range(n - 1) for f in ((i * n + j, i * n + j + 1, i * n + n + j), (i * n + j + 1, i * n + n + j + 1, i * n + n + j))]
+    pile.add(corners, faces, np.zeros((len(faces), 3, 2)))
+    pile.patched(0, "earth")
+    low, high = war_things_surfaces.STRIPS["earth"]
+    for face, spot in zip(pile.faces, pile.places, strict=True):
+        assert low <= spot[:, 1].min() and spot[:, 1].max() <= high
+        a, b = corners[list(face)][1] - corners[list(face)][0], (spot[1] - spot[0]) * war_things_surfaces.LONG_CM
+        # A PATCH TALLER THAN ITS STRIP is made a little smaller, never larger.
+        assert 0.55 < np.linalg.norm(b) / np.linalg.norm(a) <= 1.001

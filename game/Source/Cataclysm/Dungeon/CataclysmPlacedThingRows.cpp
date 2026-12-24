@@ -189,20 +189,31 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Add(Out, Row);
 	}
 	{
-		// THREE HORNS THAT COME UP THROUGH THE FLOOR and fall outward.
+		// THREE HORNS THAT COME UP THROUGH THE FLOOR and fall outward, each its own way. The floor breaks before they come and stays broken.
+		constexpr double Buried = 300.0;
+		struct FHorn
+		{
+			const TCHAR* Name;
+			FVector At;
+			double Faces;
+			double Falls;
+			double FallsToward;
+		};
+		const FHorn Horns[] = {{TEXT("horn1"), ModelAt(-6.1, 69.7, 0.0), 95.0, 88.0, 104.0},
+							   {TEXT("horn2"), ModelAt(-64.5, -40.3, 0.0), 212.0, 84.5, 198.0},
+							   {TEXT("horn3"), ModelAt(59.7, -30.4, 0.0), 333.0, 83.6, 344.0}};
 		FRow Row(Of, TEXT("PsychicConduit"), 200.0f, 300.0f);
 		Row.Thing.Creature = TEXT("CataclysmPsychicConduitCharacter");
 		Row.Life(1.0f, 1.0f, 0.6f, 0.0f);
-		const TCHAR* const Horns[] = {TEXT("horn1"), TEXT("horn2"), TEXT("horn3")};
-		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Horns); ++Index)
+		Row.Part(TEXT("floor"), Always, FVector(0.0, 0.0, -30.0), {Move(EBy::Arriving, 0.3f, FVector(0.0, 0.0, 30.0))});
+		for (const FHorn& Horn : Horns)
 		{
-			const FVector Outward = FRotator(0.0f, 120.0f * Index, 0.0f).Vector();
-			Row.Part(Horns[Index], Always, Outward * 70.0f - FVector(0.0f, 0.0f, 300.0f),
-					 {Move(EBy::Arriving, 1.0f, FVector(0.0f, 0.0f, 300.0f)),
-					  Move(EBy::Gone, 0.8f, FVector::ZeroVector, Tipped(Outward, 82.0f))});
+			const FQuat Stands = ModelTurned(0.0, 0.0, Horn.Faces);
+			Row.Part(Horn.Name, Always, Horn.At - FVector(0.0, 0.0, Buried),
+					 {Move(EBy::Arriving, 1.0f, FVector(0.0, 0.0, Buried)),
+					  Move(EBy::Gone, 0.8f, FVector(0.0, 0.0, 20.0), ModelTurned(0.0, Horn.Falls, Horn.FallsToward) * Stands.Inverse())}, Stands);
 		}
-		Row.Part(TEXT("ember"), Standing, FVector(0.0f, 0.0f, -120.0f),
-				 {Move(EBy::Arriving, 1.0f, FVector(0.0f, 0.0f, 300.0f))});
+		Row.Part(TEXT("ember"), Standing, ModelAt(3.0, -4.0, 178.0 - Buried), {Move(EBy::Arriving, 1.0f, FVector(0.0, 0.0, Buried))});
 		Add(Out, Row);
 	}
 	{
