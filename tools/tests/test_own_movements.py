@@ -50,8 +50,8 @@ def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
 #: WHAT A CLIP SAYS OF ITSELF, beside its seconds, so that each damage type's file names its own exceptions:
 #: `comes_from_another`: it begins in the middle of a movement, as the user lands or out of a turn. `goes_on`: it ends in one.
 #: `lands_with`: it is a leap's way through the air, and that clip is its landing. `both_feet`: it lifts the left foot as well.
-#: `lifts`: how high a foot goes at most, in cm. `upright`: the weapon is not held as a shaft that points at what is struck.
-SAYS = {"seconds", "strike", "keys", "comes_from_another", "goes_on", "lands_with", "both_feet", "lifts", "upright"}
+#: `drags`: that way goes along the ground, on the feet. `lifts`: how high a foot goes at most, in cm. `upright`: the weapon is not held as a shaft that points at what is struck.
+SAYS = {"seconds", "strike", "keys", "comes_from_another", "goes_on", "lands_with", "both_feet", "drags", "lifts", "upright"}
 LEAPS = {name: clip["lands_with"] for name, clip in CLIPS.items() if "lands_with" in clip}
 TWO_HANDED = sorted(name for name in CLIPS if "_Hammer_" in name or "_Axe_" in name)
 
@@ -167,6 +167,8 @@ def test_a_leap_ends_in_the_pose_its_landing_strikes_in(name):
     first = own.pose(base, parents, lands["keys"], lands["strike"], BLADE)
     for bone in base:
         assert own.size(own.less(last[bone][0], first[bone][0])) < 0.5, bone
+    if air.get("drags"):
+        return
     top = own.pose(base, parents, air["keys"], 0.2, BLADE)
     assert top["foot_l"][0][2] - base["foot_l"][0][2] > 25.0, "the legs hang down in the air"
 

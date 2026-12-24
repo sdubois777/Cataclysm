@@ -22,6 +22,7 @@ namespace CataclysmSkillVisualsWarFile
 	constexpr const TCHAR* DeviceBurst = TEXT("/Game/Effects/Systems/Skills/NS_War_Device_Burst.NS_War_Device_Burst");
 	constexpr const TCHAR* DeviceGives = TEXT("/Game/Effects/Systems/Skills/NS_War_Device_Gives.NS_War_Device_Gives");
 	constexpr const TCHAR* DeviceGiven = TEXT("/Game/Effects/Systems/Skills/NS_War_Device_Given.NS_War_Device_Given");
+	constexpr const TCHAR* DeviceHolds = TEXT("/Game/Effects/Systems/Skills/NS_War_Device_Holds.NS_War_Device_Holds");
 	constexpr const TCHAR* SweepHalf = TEXT("/Game/Effects/Systems/Skills/NS_War_Half.NS_War_Half");
 	constexpr const TCHAR* SweepRound = TEXT("/Game/Effects/Systems/Skills/NS_War_Round.NS_War_Round");
 	constexpr const TCHAR* Cut = TEXT("/Game/Effects/Systems/Skills/NS_War_Cut.NS_War_Cut");
@@ -62,6 +63,7 @@ namespace CataclysmSkillVisualsWarFile
 	constexpr float BeatRadiusCm = 1000.0f;
 	constexpr float ShedRadiusCm = 600.0f;
 	constexpr float AheadLengthCm = 600.0f;
+	constexpr float HoldsRadiusCm = 800.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// THE SWORD, a trained hand. Its basic attack is seen several times a second: a narrow, bright arc and a few white sparks.
@@ -122,7 +124,7 @@ namespace CataclysmSkillVisualsWarFile
 
 		// BLOOD AND IRON: two stamps, and then the floor jumps out to its whole reach.
 		{TEXT("War_All_Aura"), EMoment::Cast, Jump, ESize::Radius, JumpRadiusCm, 2},
-		{TEXT("War_All_Aura"), EMoment::While, Beat, ESize::Radius, BeatRadiusCm, 6},
+		{TEXT("War_All_Aura"), EMoment::While, Beat, ESize::Radius, BeatRadiusCm, StruckAtOnce},
 		{TEXT("War_All_Aura"), EMoment::Hit, Slam, ESize::Body, BodyCm, 3},
 
 		// WHAT ANY TRAP OR GADGET SHOWS ITSELF, whatever War skill it holds.
@@ -133,8 +135,14 @@ namespace CataclysmSkillVisualsWarFile
 		{TEXT("War_Device"), EMoment::DeviceBursts, DeviceBurst, ESize::Radius, BurstRadiusCm, 6},
 		{TEXT("War_Device"), EMoment::DeviceGives, DeviceGives, ESize::Length, GivesLengthCm, 4},
 		{TEXT("War_Device"), EMoment::DeviceGiven, DeviceGiven, ESize::Body, BodyCm, 3},
+		{TEXT("War_Device"), EMoment::DeviceHolds, DeviceHolds, ESize::Radius, HoldsRadiusCm, 12},
 		{TEXT("War_AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 6},
 		{TEXT("War_AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 6},
+
+		// WHAT FOLLOWS A BLOW WITHOUT A SKILL OF ITS OWN: a second glint of steel, a cut that tears open where no blade is, and a charge of powder.
+		{TEXT("War_AnyStrike"), EMoment::StruckAgain, Nick, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_AnyStrike"), EMoment::Phantom, Torn, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_AnyStrike"), EMoment::Blast, DeviceBurst, ESize::Radius, BurstRadiusCm, 6},
 	};
 }
 

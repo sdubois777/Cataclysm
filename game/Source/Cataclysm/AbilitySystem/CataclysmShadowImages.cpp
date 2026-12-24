@@ -6,12 +6,16 @@
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
@@ -20,6 +24,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
 
 const TCHAR* UCataclysmShadowImages::AfterimageStat = TEXT("afterimage_repeats_your_next_attack");
 const TCHAR* UCataclysmShadowImages::CloneEveryEliteKillsStat = TEXT("shadow_clone_every_elite_kills");
@@ -90,9 +95,27 @@ void ACataclysmShadowImage::TakeTheMakersPose()
 	Look->CopyPoseFromSkeletalComponent(Theirs);
 }
 
+const ACataclysmPlayerCharacter* ACataclysmShadowImage::WhoseMovementItMakes(const FCataclysmWeaponSkill& Skill) const
+{
+	// FOR A SKILL THAT HAS EFFECTS AND A MOVEMENT OF ITS OWN, as the copy an Echo Chamber makes: the others strike at once, as before.
+	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Maker.Get());
+	const FName Row = LooksNameOf(Skill);
+	return Player && FCataclysmSkillVisuals::HasOwn(Row) && FCataclysmSkillBodies::GhostStrikesInSeconds(*Player, Row) > 0.0f ? Player : nullptr;
+}
+
+FName ACataclysmShadowImage::LooksNameOf(const FCataclysmWeaponSkill& Skill)
+{
+	return Skill.RowName.IsNone() ? Skill.LooksName : Skill.RowName;
+}
+
 void ACataclysmShadowImage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Look)
+	{
+		// ONE BODY OF A CLONE IS SEEN AT A TIME: the one that swings, as long as it does.
+		Look->SetHiddenInGame(Swinging.IsValid());
+	}
 	const double Now = CataclysmShadowImagesState::NowIn(GetWorld());
 	if (Kind == ECataclysmShadowImageKind::Clone)
 	{
@@ -100,7 +123,7 @@ void ACataclysmShadowImage::Tick(float DeltaSeconds)
 		return;
 	}
 	// AN AFTERIMAGE NOBODY GAVE AN ATTACK IS GONE AT ITS TIME. One holding an attack is spent on the tick after the use.
-	if (!bHoldsAnAttack && HasExpired(Now))
+	if (!bHoldsAnAttack && !bSpent && HasExpired(Now))
 	{
 		Destroy();
 	}
@@ -171,6 +194,12 @@ bool ACataclysmShadowImage::CloneStep(double NowSeconds)
 									  Nearest - ReachCm);
 		if (Walk > 0.0f)
 		{
+			// A FIGURE STANDS WHERE IT SWUNG, and the clone is seen again as it goes.
+			if (AActor* const Swung = Swinging.Get())
+			{
+				Swung->Destroy();
+				Swinging.Reset();
+			}
 			UCataclysmMovement::MoveWithoutSticking(this, Toward.GetSafeNormal2D() * Walk);
 		}
 		return false;
@@ -183,10 +212,22 @@ bool ACataclysmShadowImage::CloneStep(double NowSeconds)
 		return false;
 	}
 	const FVector From = GetActorLocation();
+	const ACataclysmPlayerCharacter* const Swings = WhoseMovementItMakes(*Basic);
 	if (!UCataclysmTriggeredSkill::Trigger(Player, *Basic, Target->GetActorLocation(), /*DamageShare=*/1.0f,
-										   /*bPaysCost=*/false, &From, /*CastBy=*/this))
+										   /*bPaysCost=*/false, &From, /*CastBy=*/this, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr,
+										   /*Facing=*/nullptr, /*TimeShare=*/1.0f, /*bMadeByAFigure=*/Swings != nullptr,
+										   /*FigureWithinSeconds=*/Interval))
 	{
 		return false;
+	}
+	if (Swings)
+	{
+		// ITS OWN CUT (2026-12-23). It copies its maker's pose otherwise, so arcs of fire appeared before a body that stood or walked.
+		if (AActor* const Before = Swinging.Get())
+		{
+			Before->Destroy();
+		}
+		Swinging = FCataclysmSkillBodies::Ghost(*Swings, Target->GetActorLocation(), LooksNameOf(*Basic), NAME_None, &From, /*bOfEmbers=*/false, Interval);
 	}
 	LastSwingAtSeconds = NowSeconds;
 	++AttacksStarted;
@@ -202,8 +243,14 @@ bool ACataclysmShadowImage::RepeatTheAttack()
 	if (bHeld && IsValid(Player) && !UCataclysmSkillEffects::IsDead(Player))
 	{
 		const FVector From = GetActorLocation();
+		const ACataclysmPlayerCharacter* const Swings = WhoseMovementItMakes(AttackToRepeat);
 		bStarted = UCataclysmTriggeredSkill::Trigger(Player, AttackToRepeat, AttackAim, /*DamageShare=*/1.0f,
-													 /*bPaysCost=*/false, &From, /*CastBy=*/this);
+													 /*bPaysCost=*/false, &From, /*CastBy=*/this, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr,
+													 /*Facing=*/nullptr, /*TimeShare=*/1.0f, /*bMadeByAFigure=*/Swings != nullptr);
+		if (bStarted && Swings)
+		{
+			Swinging = FCataclysmSkillBodies::Ghost(*Swings, AttackAim, LooksNameOf(AttackToRepeat), FName(*AttackToRepeat.DamageType), &From);
+		}
 		if (bStarted)
 		{
 			++AttacksStarted;
@@ -212,8 +259,18 @@ bool ACataclysmShadowImage::RepeatTheAttack()
 			   *GetNameSafe(Player), *AttackToRepeat.Name, From.X, From.Y, From.Z,
 			   bStarted ? TEXT("started") : TEXT("refused"));
 	}
-	// SPENT EITHER WAY: one attack is what it repeats.
-	Destroy();
+	// SPENT EITHER WAY: one attack is what it repeats. WITH A FIGURE THAT MAKES IT the shadow is not drawn any more and goes with that,
+	// because the blow falls as the figure strikes and names this shadow as who struck it.
+	if (Swinging.IsValid())
+	{
+		bSpent = true;
+		SetActorHiddenInGame(true);
+		SetLifeSpan(FCataclysmSkillBodies::GhostSeconds);
+	}
+	else
+	{
+		Destroy();
+	}
 	return bStarted;
 }
 
@@ -251,7 +308,7 @@ ACataclysmShadowImage* UCataclysmShadowImages::StandingAfterimageOf(const AActor
 	{
 		ACataclysmShadowImage* Image = *It;
 		if (IsValid(Image) && Image->Maker.Get() == Character && Image->Kind == ECataclysmShadowImageKind::Afterimage
-			&& !Image->bHoldsAnAttack && !Image->HasExpired(Now))
+			&& !Image->bHoldsAnAttack && !Image->bSpent && !Image->HasExpired(Now))
 		{
 			return Image;
 		}
@@ -502,5 +559,35 @@ int32 UCataclysmShadowImages::StrikeAgain(AActor* Instigator, AActor* Target, fl
 		UCataclysmSkillEffects::ApplyHit(Instigator, Target, DamagePercent, SkillTags, Again);
 		++Dealt;
 	}
+	ShowEachStrikeAgain(*Instigator, *Target, Dealt, Cast<UCataclysmSkillTemplate>(Delivery.Skill));
 	return Dealt;
+}
+
+void UCataclysmShadowImages::ShowEachStrikeAgain(const AActor& Instigator, AActor& Target, int32 Strikes, const UCataclysmSkillTemplate* Skill)
+{
+	// THE DAMAGE FALLS AT ONCE; WHAT IS SEEN FOLLOWS ONE AFTER ANOTHER, or ten strikes look like one (2026-12-23). For a skill with effects of
+	// its own: every other one draws the general burst for each.
+	UWorld* const World = Target.GetWorld();
+	if (!World || !Skill || !Skill->DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FName Type = Skill->TypeItsEffectsAreDrawnAs();
+	for (int32 Strike = 0; Strike < FMath::Min(Strikes, MostStrikesAgainShown); ++Strike)
+	{
+		// AT ANOTHER PLACE OF THE BODY EACH TIME.
+		const FVector Off(0.0, Strike % 2 == 0 ? 14.0 : -14.0, 34.0 - 17.0 * Strike);
+		FTimerHandle Shown;
+		World->GetTimerManager().SetTimer(
+			Shown,
+			FTimerDelegate::CreateWeakLambda(&Target, [&Target, Off, Type, Who = TWeakObjectPtr<const AActor>(&Instigator)]()
+			{
+				if (Who.IsValid())
+				{
+					FCataclysmSkillVisuals::PlayForAnyStrike(Who.Get(), ECataclysmVisualMoment::StruckAgain, Target.GetActorLocation() + Off,
+															 Who->GetActorLocation(), 0.0f, &Target, Type);
+				}
+			}),
+			SecondsBetweenStrikesAgain * (Strike + 1), /*bLoop=*/false);
+	}
 }

@@ -34,6 +34,8 @@ namespace CataclysmCreatureGroundTest
 	{
 		explicit FStanding(UWorld* InWorld) : World(InWorld)
 		{
+			// THE ENGINE LETS NOBODY FALL IN A WORLD'S FIRST SECOND IN THE EDITOR (`UCharacterMovementComponent::StartFalling`).
+			CataclysmTestWorld::RunClock(World, 1.1f);
 			FCataclysmFloorRequest Request;
 			Request.DungeonSeed = 1;
 			Request.FloorNumber = 1;
@@ -128,8 +130,8 @@ bool FCataclysmCreatureGroundKeptTest::RunTest(const FString&)
 		return false;
 	}
 	const int32 Was = Switch->GetInt();
-	Switch->Set(0, ECVF_SetByCode);
-	ON_SCOPE_EXIT { Switch->Set(Was, ECVF_SetByCode); };
+	Switch->Set(0, ECVF_SetByConsole);
+	ON_SCOPE_EXIT { Switch->Set(Was, ECVF_SetByConsole); };
 	Before = Standing.Movement->GroundSearchCount();
 	Standing.Frames(10);
 	TestEqual(TEXT("CONTROL: with the switch off, ten searches"), Standing.Movement->GroundSearchCount() - Before, 10);
@@ -158,7 +160,12 @@ bool FCataclysmCreatureGroundTakenTest::RunTest(const FString&)
 		{TEXT("the whole floor no longer solid"),
 		 [](ACataclysmDungeonFloor& Floor) { Floor.SetActorEnableCollision(false); }},
 		{TEXT("the ground no longer in a creature's way"),
-		 [](ACataclysmDungeonFloor& Floor) { Floor.Ground->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); }},
+		 [](ACataclysmDungeonFloor& Floor)
+		 {
+			 Floor.Ground->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			 // THE ENGINE TELLS ONLY THE COMPONENT, not the bodies of the tiles that stand already: they are made again to answer so.
+			 Floor.Ground->RecreatePhysicsState();
+		 }},
 	};
 	for (const FWay& Way : Ways)
 	{

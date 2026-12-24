@@ -338,6 +338,66 @@ def shield_wall(seed=331):
     return parts
 
 
+#: SHIELD WALL AS A HALF CIRCLE (WAR-SHD-S-3) is 8 meters long and bends round the caster, who stands at 0, 0 and looks along +x.
+ROUND_CM = 800.0 / np.pi
+PANELS = 3
+#: From the shield's edge to the open end, for each side.
+FIRST = float(np.degrees(np.arcsin(36.0 / ROUND_CM)))
+STEP = (90.0 - FIRST) / PANELS
+PANEL_CM = float(2.0 * ROUND_CM * np.sin(np.radians(STEP / 2.0)))
+
+
+def hinges(side):
+    """Where each panel's hinge stands and which way the panel lies, in degrees from +y (or -y) round the z axis, when it is open."""
+    corner = [np.radians(side * (FIRST + STEP * k)) for k in range(PANELS + 1)]
+    at = [np.array((np.cos(a), np.sin(a))) * ROUND_CM for a in corner]
+    lies = []
+    for k in range(PANELS):
+        way = at[k + 1] - at[k]
+        lies.append(float(np.degrees(np.arctan2(way[1], way[0])) - side * 90.0))
+    return at[:PANELS], lies
+
+
+def panel(seed, side):
+    """One panel, its hinge at 0, 0, lying along +y (or -y): boards of uneven height with two iron bands, no struts, since the bend holds it up."""
+    wall = Pile(seed)
+    y = 2.0
+    while y < PANEL_CM - 2:
+        wide = min(wall.rng.uniform(19, 28), PANEL_CM - y)
+        if PANEL_CM - y - wide < 8:
+            wide = PANEL_CM - y
+        top, lean = wall.rng.uniform(117, 134), wall.rng.uniform(-1.5, 1.5)
+        middle = side * (y + wide / 2)
+        wall.beam([(0, middle, 1), (wall.rng.uniform(-0.8, 0.8), middle + lean * 0.5, 60), (0, middle + lean, top)], wide - 0.8, 5.0, AHEAD, cut=1.0, every=60,
+                  rough=0.5, chips=0.5)
+        y += wide
+    for z in (27, 98):
+        wall.iron([(3.2, side * 1, z), (3.2, side * PANEL_CM / 2, z + 1), (3.2, side * (PANEL_CM - 1), z)], 7, 1.2, AHEAD, 0.4, 60)
+        for k in range(3):
+            wall.rivet((3.9, side * (10 + (PANEL_CM - 20) / 2 * k), z + 0.4), AHEAD, 1.8, 3)
+        wall.beam([(-4.8, side * 5, z), (-4.8, side * (PANEL_CM - 4), z)], 8, 4.4, AHEAD, cut=1.0, every=60, chips=0.4)
+    wall.turned((-2, 0, 18), UP, [(0, 2.8), (92, 2.8)], around=7)
+    return wall
+
+
+def put(pile, at, degrees=0.0):
+    """The whole pile turned round the z axis and set down there."""
+    a = np.radians(degrees)
+    turned = np.array(((np.cos(a), np.sin(a), 0), (-np.sin(a), np.cos(a), 0), (0, 0, 1)))
+    pile.corners = [corners @ turned + np.asarray(at, float) for corners in pile.corners]
+    return pile
+
+
+def shield_wall_round(seed=331):
+    """The same iron shield in the middle and three panels of boards on each side, hinge after hinge."""
+    parts = {"shield": (put(shield_wall(seed)["shield"][0], (ROUND_CM, 0, 0)), (ROUND_CM + 8, 0, 0))}
+    for side, name in ((1, "left"), (-1, "right")):
+        for k, (at, lies) in enumerate(zip(*hinges(side), strict=True)):
+            hinge = (*at, 0)
+            parts[f"{name}{k + 1}"] = (put(panel(seed + 6 + k + (10 if side < 0 else 0), side), hinge, lies), hinge)
+    return parts
+
+
 def dropped_axe(seed=351):
     """The axe where it fell. The loose leather strap on its shaft moves, so that the player finds it again."""
     axe, strap = Pile(seed), Pile(seed + 1)
@@ -415,7 +475,7 @@ def trap_lid(seed=391):
 
 
 MORE = {"BoltTurret": bolt_turret, "SpikePost": spike_post, "StakePlate": stake_plate, "GutWire": gut_wire, "Mine": mine, "Winch": winch,
-        "TripMine": trip_mine, "TailMine": tail_mine, "BoltTrap": bolt_trap, "StandingSword": standing_sword, "ShieldWall": shield_wall,
+        "TripMine": trip_mine, "TailMine": tail_mine, "BoltTrap": bolt_trap, "StandingSword": standing_sword, "ShieldWall": shield_wall, "ShieldWallRound": shield_wall_round,
         "DroppedAxe": dropped_axe, "WhipPost": whip_post, "TrapLid": trap_lid}
 MOST_OF_MORE = {"BoltTurret": 5000, "SpikePost": 3000, "StakePlate": 3000, "GutWire": 3000, "Mine": 3000, "Winch": 6000, "TripMine": 3000,
-                "TailMine": 1200, "BoltTrap": 3000, "StandingSword": 5000, "ShieldWall": 8000, "DroppedAxe": 3000, "WhipPost": 4000, "TrapLid": 3000}
+                "TailMine": 1200, "BoltTrap": 3000, "StandingSword": 5000, "ShieldWall": 8000, "ShieldWallRound": 8000, "DroppedAxe": 3000, "WhipPost": 4000, "TrapLid": 3000}

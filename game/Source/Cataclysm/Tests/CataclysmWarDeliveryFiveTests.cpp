@@ -7,6 +7,8 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -19,6 +21,8 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Controller.h"
@@ -761,6 +765,56 @@ bool FCataclysmWarDeliveryFiveShieldWallTest::RunTest(const FString&)
 		TestTrue(TEXT("ROUND THE USER"), FVector::Dist2D(Raised->GetActorLocation(), Here) < 1.0f);
 		TestFalse(TEXT("IT LETS NOBODY THROUGH, ITS RAISER INCLUDED"), Raised->LetsThrough(User));
 		TestEqual(TEXT("AND SHELTERS FROM A BLOW FROM THE FRONT, ASIDE"), FromFrontAside, 50.0f, 0.01f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDeliveryFiveBentWallBodyTest,
+	"Cataclysm.WarDeliveryFive.TheBentShieldWallIsSeenAsItsOwnModelAndAsItsBlocksWhereItHasNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Bent both times: once where only the straight wall has a model, and once where the bent one has. ONLY THE LOOK DIFFERS. */
+bool FCataclysmWarDeliveryFiveBentWallBodyTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarDeliveryFiveTest;
+	const TCHAR* const Cube = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TStrongObjectPtr<UStaticMesh> Here(LoadObject<UStaticMesh>(nullptr, Cube));
+	const FCataclysmBodyPart Parts[] = {{.Mesh = Cube}};
+	for (const bool bHasOne : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FCataclysmMinionBody Bodies[] = {
+			{.SkillRow = TEXT("War_Shield_Special"), .TypeName = bHasOne ? FCataclysmMinionBodies::ShieldWallRound : FCataclysmMinionBodies::ShieldWall,
+			 .Parts = Parts}};
+		const FCataclysmMinionBodies::FScopedRows Scoped(Bodies);
+		ACataclysmEnemyCharacter* const User = UserAt(World, FVector::ZeroVector);
+		Carry(User, {{UCataclysmSkillTemplate::WallBendsIntoHalfRingMetresStat, 8.0f, ShieldWallRowTags}});
+		UCataclysmSelfBuffSkill* const Skill =
+			Grant<UCataclysmSelfBuffSkill>(User, ECataclysmAbilitySlot::Special, ShieldWallCell, ShieldWallTags, TEXT("Shield Wall"));
+		if (!TestNotNull(TEXT("set-up: the skill"), Skill))
+		{
+			return false;
+		}
+		Skill->SkillRow = TEXT("War_Shield_Special");
+		ACataclysmTerrain* const Wall = Use(User, Skill) ? Skill->WallRaisedThisCast() : nullptr;
+		const UInstancedStaticMeshComponent* const Blocks = Wall ? Wall->FindComponentByClass<UInstancedStaticMeshComponent>() : nullptr;
+		if (!TestTrue(TEXT("set-up: a bent wall stands"), Blocks && Wall->RingRadiusCm > 0.0f))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 0.1f);
+		const UCataclysmMinionBodyComponent* const Shown = UCataclysmMinionBodyComponent::Of(Wall);
+		const bool bShown = Shown && Shown->GetBody();
+		TestEqual(FString::Printf(TEXT("with a model %d: it is seen as that"), bHasOne), bShown, bHasOne);
+		TestEqual(FString::Printf(TEXT("with a model %d: its blocks are seen"), bHasOne), Blocks->IsVisible(), !bHasOne);
+		TestEqual(FString::Printf(TEXT("with a model %d: they stop everything"), bHasOne), static_cast<int32>(Blocks->GetCollisionEnabled()),
+				  static_cast<int32>(ECollisionEnabled::QueryAndPhysics));
+		if (bShown && bHasOne)
+		{
+			TestTrue(TEXT("it stands where the caster stood"), FVector::Dist2D(Shown->GetStand()->GetComponentLocation(), User->GetActorLocation()) < 1.0);
+			TestTrue(TEXT("facing what the wall faces"), Shown->GetStand()->GetForwardVector().Equals(Wall->ShelterFront, 0.01));
+		}
 	}
 	return true;
 }

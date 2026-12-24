@@ -188,6 +188,17 @@ SYSTEMS = {
                        (4, 8), follows=True, falls=-260),
         "Sparks": sparks(8, "float3(0.0, 0.0, 10.0)", f"{OUT} * (100.0 + rand(160.0)) + float3(0.0, 0.0, 40.0 + rand(120.0))", follows=True),
     },
+    # A SKILL HELD ROUND A GADGET as an aura, 800 cm: where it ends, dust and gravel tremble on the floor for as long as it is held, and hop every two seconds.
+    # That is what the player has to see, so it never goes out between two hops. LOW AND BROWN, because it may lie there for a whole fight. NO LINE.
+    "NS_War_Device_Holds": {
+        "Creeps": {"material": "MI_FX_Dust", "rate": 84, "life": (0.9, 1.4), "wide": (70, 130), "tall": (26, 46), "at": f"{OUT} * (764.0 + rand(40.0)) + " + on_the_floor("10.0"), "follows": True,
+                   "size": THICK, "speed": f"{BESIDE} * ((rand(2.0) - 1.0) * 26.0) + float3(0.0, 0.0, 6.0 + rand(10.0))", "tilt": 14, "colour": f"{DUST} * 1.1",
+                   # EACH HOP IS IN THE TIME and not in the particle, as the aura's beat is.
+                   "alpha": "(0.42 + 0.4 * exp(-4.0 * 2.0 * frac(Engine.System.Age / 2.0))) * sin({age} * 3.14159)", "grow": "0.8 + 0.4 * {age}"},
+        "Hops": {"material": "MI_FX_Chunk", "rate": 120, "life": (0.35, 0.6), "wide": (6, 12), "tall": (7, 14), "at": f"{OUT} * (768.0 + rand(32.0)) + " + on_the_floor("4.0"), "follows": True,
+                 "size": THICK, "speed": "float3(0.0, 0.0, 70.0 + rand(90.0))", "falls": -420, "tilt": 180, "spin": 300, "colour": f"{EARTH} * 1.6",
+                 "alpha": "(0.55 + 0.45 * exp(-5.0 * 2.0 * frac(Engine.System.Age / 2.0))) * (1.0 - {age} * {age} * {age})", "grow": "1.0 - 0.2 * {age}"},
+    },
     # ------------------------------------------------------------------------------------------------ ANY STRIKE THAT IS WIDENED
     "NS_War_Half": {
         **steel_arc(236.0, 1.5708, 0.1, 34, 15.0),

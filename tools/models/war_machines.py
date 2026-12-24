@@ -430,7 +430,8 @@ STAND = {
     "StakePlate": ((-10, 20), -70, "second"), "Mine": ((110, -20), 0, "second"), "Winch": ((230, 50), -60, "second"), "TripMine": ((-180, -90), -40, "second"),
     "TailMine": ((-70, -90), 0, "second"), "BoltTrap": ((60, -110), -60, "second"), "TrapLid": ((180, -90), -80, "second"),
     "PlatedBallista": ((-250, 60), -62, "third"), "ShieldWall": ((120, 40), -90, "third"), "StandingSword": ((60, -120), -150, "third"),
-    "DroppedAxe": ((-120, -110), -50, "third"), "GutWire": ((-220, -150), -90, "third"), "WhipPost": ((-330, -60), 60, "third")}
+    "DroppedAxe": ((-120, -110), -50, "third"), "GutWire": ((-220, -150), -90, "third"), "WhipPost": ((-330, -60), 60, "third"),
+    "ShieldWallRound": ((-40, 60), -90, "fourth")}
 
 
 def main():

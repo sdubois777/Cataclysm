@@ -27,7 +27,7 @@ MESHES = "/Game/Effects/Meshes"
 FIRE = (1.0, 0.194618, 0.027321)
 NEVER = 1.0e9
 ROCK = "T_Ground_Rock"
-#: The stones, and how far each reaches at its longest, in cm: six that fly, six slabs that lay in the floor, five tall ones for a ridge.
+#: The stones, and about how far each reaches at its longest, in cm (they are broken at random, so one may be a quarter shorter): six that fly, six slabs that lay in the floor, five tall ones for a ridge.
 #: `CataclysmGroundLooksDemonic.cpp` names them.
 STONES = {"Flying_1": 11, "Flying_2": 15, "Flying_3": 20, "Flying_4": 26, "Flying_5": 33, "Flying_6": 40,
           "Slab_1": 42, "Slab_2": 60, "Slab_3": 78, "Slab_4": 100, "Slab_5": 128, "Slab_6": 158,
@@ -42,8 +42,11 @@ SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "HotAt": 0.0, "Clo
 #: `Char` blackens the broken stone. `Stays` is what is left of the heat for as long as the ground is open, `Cools` how fast it gets there.
 #: `HotAt`: when a later blow made it hot again. `Even`: as hot at the rim as in the middle. `Shines`: how brightly the lava's shore glows.
 #: Each look: its spread, its steps, and how deep the lava stands in it that rises from its bottom, as a part of its depth; 0 is none.
-LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0}, "Bowl": {"Spread": 0.35, "Steps": 32.0}, "Crack": {"Spread": 0.1, "Steps": 20.0},
-         "Crack_2": {"Spread": 0.1, "Steps": 20.0}, "Crack_3": {"Spread": 0.1, "Steps": 20.0},
+#: FIRE SHOWS BETWEEN BREAK THE WORLD'S SLABS FOR ALL ITS 12 SECONDS, Groundbreaker's crack keeps glowing edges and Crater glowing stone below, as
+#: `docs/Skill_Looks.md` says: at the 0.14 they had until the film of 2026-12-23 all three were dark after two seconds, and at half of these a dull red.
+LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0, "Stays": 0.65}, "Bowl": {"Spread": 0.35, "Steps": 32.0, "Stays": 0.85},
+         "Crack": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7}, "Crack_2": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7},
+         "Crack_3": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7},
          "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42, "Stays": 0.7, "Cools": 0.5, "Shines": 0.5},
          "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35, "Stays": 0.3, "Cools": 1.0, "Even": 1.0, "Shines": 0.0},
          "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0}}
@@ -106,9 +109,13 @@ A.GetDimensions(Wide, High_);
 float Soft = 4.6 + log2(Wide / 1024);
 float Around = saturate((A.SampleLevel(ASampler, Q, Soft).g + A.SampleLevel(ASampler, Q, Soft + 1).g) * 1.6) * (Even > 0 ? 0.6 : 1);
 float Soot = 0.72 * smoothstep(0.03, 0.45, Around) * smoothstep(0.0, 0.2, Age) * (1 - smoothstep(1.5, 3.3, Closing));
-float Own = a.a * lerp(lerp(0.38, 0.9, smoothstep(0.04, 0.35, High)), 0.22, Top) * saturate(Still * 3);
-float Dim = lerp(1, (0.14 + 0.86 * b.b) * (1 - lerp(0.85, 0.4, Top) * smoothstep(0.12, 0.92, High)) * (1 - 0.28 * a.a), Still);
+// WHERE THE OLD FLOOR'S TOP STILL LIES, THE FLOOR ITSELF IS SEEN, only shaded: with a grey of ours over it a slab looked like a sheet of glass.
+float Own = a.a * lerp(0.38, 0.9, smoothstep(0.04, 0.35, High)) * (1 - Top) * saturate(Still * 3);
+float Dim = lerp(1, (0.14 + 0.86 * b.b) * (1 - lerp(0.85, 0.4, Top) * smoothstep(0.12, 0.92, High)) * (1 - 0.28 * a.a * (1 - Top)), Still);
 Dim = lerp(1, Dim, saturate(a.a * 1.5));
+// A SLAB THAT LEANS AWAY FROM THE LIGHT IS DARKER: what is drawn into a floor bends its light only as far as it covers it.
+float2 Leans = (b.rg - 0.5) * 16 * Deep / RadiusCm * Still;
+Dim *= lerp(1, clamp(dot(normalize(float3(Leans.x * Across + Leans.y * Down, 1)), float3(-0.5, 0.45, 0.74)) / 0.74, 0.45, 1), Top * a.a);
 // THE FLOOR'S OWN COLOUR SHOWS THROUGH, darker; the broken stone is a plain dark grey, hardly warmer.
 float Light = (0.6 + 0.6 * Lot) * (0.35 + 0.95 * q.b * (0.55 + 0.45 * q2.b));
 float3 Stone = float3(0.088, 0.083, 0.078) * Light * (1 - Char) * (1 - 0.8 * Soot);
@@ -131,7 +138,9 @@ if (Lava > 0)
     float Hot = smoothstep(0.36, 0.78, n), Rim = 1 - smoothstep(0.0, 0.07, Shore - Level);
     float Melt = 0.003 + smoothstep(0.12, 0.75, c.g) * (0.3 + 1.1 * Hot) + smoothstep(0.3, 0.9, c2.g) * 0.5 * Hot * Hot + Shines * Rim * Rim
         + 0.25 * smoothstep(0.6, 0.88, Hot * (1.1 - c.b));
-    Melt = lerp(saturate(0.35 + c.b * c2.b), Melt, smoothstep(0.1, 0.5, Age));
+    // SLAG HAS ITS DARK CRUST FROM THE FIRST PICTURE and begins orange-red: all yellow it was one flat shape.
+    float First = lerp(saturate(0.35 + c.b * c2.b), 0.07 + 0.62 * smoothstep(0.08, 0.55, 0.7 * c.g + 0.5 * c2.g + 0.3 * Hot), Even);
+    Melt = lerp(First, Melt, smoothstep(0.1, 0.5, Age));
     T = lerp(T * Shines, saturate(Melt) * Left, Pool);
     Base = lerp(Base, float3(0.016, 0.013, 0.012) * (0.15 + 1.2 * c.b * (0.5 + 0.5 * c2.b)), Pool * Still);
     Cover = max(Cover, Pool * Still);
@@ -371,7 +380,8 @@ def stone(name: str, long: int, look) -> None:
     unreal.log(f"STONE| {name}: {made.get_num_triangles(0)} triangles, {size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} cm, from {box.min.z:.0f}")
     # A TALL ONE STANDS UP and 40 cm of it are below the floor; a slab lies, with the floor's old top at nought.
     lies_wrong = {"T": size[2] < max(size[:2]) or not -48 < box.min.z < -32, "S": size[2] > min(size[:2]) or abs(box.max.z) > 8, "F": False}
-    if not 0.85 * long < max(size) < 1.15 * long or lies_wrong[name[0]]:
+    # WIDE, for it is to find a wrong unit and not a small stone: the third is 16 cm long and not 20.
+    if not 0.7 * long < max(size) < 1.3 * long or lies_wrong[name[0]]:
         fx.stop(f"{name} is {size} and lies from {box.min} to {box.max}")
     fx.save(made)
 

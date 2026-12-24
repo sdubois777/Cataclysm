@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/MeshComponent.h"
@@ -131,7 +132,7 @@ namespace CataclysmSkillBodiesFile
 		float Rate = 1.0f;
 	};
 
-	FGhostsClip GhostsClip(const ACataclysmPlayerCharacter& Of, FName SkillRow)
+	FGhostsClip GhostsClip(const ACataclysmPlayerCharacter& Of, FName SkillRow, float WithinSeconds)
 	{
 		FGhostsClip Plays;
 		const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Start, 0);
@@ -140,15 +141,20 @@ namespace CataclysmSkillBodiesFile
 		{
 			Plays.From = Movement ? Movement->From : 0.0f;
 			Plays.Until = Movement && Movement->Until > 0.0f ? Movement->Until : Plays.Clip->GetPlayLength();
-			Plays.Rate = FMath::Max(1.0f, (Plays.Until - Plays.From) / FCataclysmSkillBodies::GhostSeconds);
+			Plays.Rate = FMath::Max(1.0f, (Plays.Until - Plays.From) / FCataclysmSkillBodies::GhostStandsFor(WithinSeconds));
 		}
 		return Plays;
 	}
 }
 
-float FCataclysmSkillBodies::GhostStrikesInSeconds(const ACataclysmPlayerCharacter& Of, FName SkillRow)
+float FCataclysmSkillBodies::GhostStandsFor(float WithinSeconds)
 {
-	const CataclysmSkillBodiesFile::FGhostsClip Plays = CataclysmSkillBodiesFile::GhostsClip(Of, SkillRow);
+	return WithinSeconds > 0.0f ? FMath::Min(WithinSeconds, GhostSeconds) : GhostSeconds;
+}
+
+float FCataclysmSkillBodies::GhostStrikesInSeconds(const ACataclysmPlayerCharacter& Of, FName SkillRow, float WithinSeconds)
+{
+	const CataclysmSkillBodiesFile::FGhostsClip Plays = CataclysmSkillBodiesFile::GhostsClip(Of, SkillRow, WithinSeconds);
 	if (!Plays.Clip || !Of.GetMesh() || !Of.GetMesh()->GetSkeletalMeshAsset() || !CataclysmSkillBodiesFile::Embers())
 	{
 		return 0.0f;
@@ -158,12 +164,15 @@ float FCataclysmSkillBodies::GhostStrikesInSeconds(const ACataclysmPlayerCharact
 		Plays.Until - Plays.From, Marked >= Plays.From && Marked <= Plays.Until ? Marked - Plays.From : -1.0f, Plays.Rate, 0.0f);
 }
 
-AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType)
+AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType,
+									 const FVector* At, bool bOfEmbers, float WithinSeconds)
 {
+	const float Stays = GhostStandsFor(WithinSeconds);
+	const FVector Stands = At ? *At : Of.GetActorLocation();
 	UWorld* World = Of.GetWorld();
 	const USkeletalMeshComponent* Theirs = Of.GetMesh();
 	UMaterialInterface* Material = CataclysmSkillBodiesFile::Embers();
-	const CataclysmSkillBodiesFile::FGhostsClip Plays = CataclysmSkillBodiesFile::GhostsClip(Of, SkillRow);
+	const CataclysmSkillBodiesFile::FGhostsClip Plays = CataclysmSkillBodiesFile::GhostsClip(Of, SkillRow, WithinSeconds);
 	if (!World || !Theirs || !Theirs->GetSkeletalMeshAsset() || !Material || !Plays.Clip)
 	{
 		return nullptr;
@@ -176,23 +185,23 @@ AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const 
 	USceneComponent* Root = NewObject<USceneComponent>(Figure);
 	Figure->SetRootComponent(Root);
 	Root->RegisterComponent();
-	const FVector Way = (Toward - Of.GetActorLocation()).GetSafeNormal2D();
-	Figure->SetActorLocationAndRotation(Of.GetActorLocation(), Way.IsNearlyZero() ? Of.GetActorRotation() : Way.Rotation());
-	Figure->SetLifeSpan(GhostSeconds);
+	const FVector Way = (Toward - Stands).GetSafeNormal2D();
+	Figure->SetActorLocationAndRotation(Stands, Way.IsNearlyZero() ? Of.GetActorRotation() : Way.Rotation());
+	Figure->SetLifeSpan(Stays);
 
 	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Figure);
 	CataclysmSkillBodiesFile::Colour(*Paint, DamageType);
 	const float Half = Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
-	Paint->SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(Of.GetActorLocation().Z) - Half);
-	Paint->SetScalarParameterValue(TEXT("FallsAt"), static_cast<float>(World->GetTimeSeconds()) + GhostSeconds * 0.55f);
-	Paint->SetScalarParameterValue(TEXT("FallsIn"), GhostSeconds * 0.45f);
-	const auto Dress = [Paint](UMeshComponent& Part)
+	Paint->SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(Stands.Z) - Half);
+	Paint->SetScalarParameterValue(TEXT("FallsAt"), static_cast<float>(World->GetTimeSeconds()) + Stays * 0.55f);
+	Paint->SetScalarParameterValue(TEXT("FallsIn"), Stays * 0.45f);
+	const auto Dress = [Paint, bOfEmbers](UMeshComponent& Part)
 	{
 		Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part.SetCanEverAffectNavigation(false);
 		Part.SetCastShadow(false);
 		Part.RegisterComponent();
-		for (int32 Slot = 0; Slot < Part.GetNumMaterials(); ++Slot)
+		for (int32 Slot = 0; bOfEmbers && Slot < Part.GetNumMaterials(); ++Slot)
 		{
 			Part.SetMaterial(Slot, Paint);
 		}
@@ -215,9 +224,8 @@ AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const 
 			Dress(*Copied);
 		}
 	}
-	Look->PlayAnimation(Plays.Clip, /*bLooping=*/false);
-	Look->SetPosition(Plays.From, /*bFireNotifies=*/false);
-	Look->SetPlayRate(Plays.Rate);
+	// THROUGH THE ONE HELPER, which refuses a clip that is only laid over another: played alone it would show the bare rest pose.
+	UCataclysmCreatureAnimInstance::PlayOneShot(Look, Plays.Clip, Plays.Rate, /*BlendInSeconds=*/0.0f, /*BlendOutSeconds=*/0.0f, Plays.From);
 	return Figure;
 }
 
@@ -292,6 +300,7 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 		{TEXT("Demonic_Greataxe_Movement"), 0.35f, 0.5f, false},
 		{TEXT("Demonic_Greataxe_Ultimate"), 0.2f, 0.6f, true},
 		{TEXT("Demonic_Greataxe_Support"), 0.0f, 0.6f, true},
+		{TEXT("Demonic_Axe_Support"), 0.0f, 0.6f, true},
 	};
 	for (const FWeaponHeat& Row : Rows)
 	{

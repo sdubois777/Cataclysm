@@ -14,7 +14,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from war_machines_more import around  # noqa: E402
+from war_machines_more import around, bolt_model  # noqa: E402
 from war_parts import LONG_CM, unit  # noqa: E402
 from war_signs import AHEAD, LEFT, UP, ZERO, Pieces, hanging, told_apart  # noqa: E402
 
@@ -108,6 +108,19 @@ def dented_shield(p, foot, out, wide, high):
         p.rivet(foot + side * a * wide / 2 + np.array(UP) * high * b - out * 1.6, out, 1.8, 4)
 
 
+def stuck_bolt(seed=531):
+    """SHIELD WALL: what is seen of a shot that stopped in the boards. Zero is where it goes into the wood; it points toward +x and is one piece."""
+    p = Pieces(seed)
+    p.piece(0, ZERO, 40)
+    bolt_model(p, (-40, 0, 0), (5, 0, 0), thick=3.0, head=9)
+    # THE WOOD IT SPLIT, standing out round it.
+    for k in range(3):
+        out = around(120 * k + 40 + p.rng.uniform(-15, 15), 1)[[2, 0, 1]]
+        root = out * 2.2
+        p.beam([root, root + out * p.rng.uniform(2, 4) - np.array(AHEAD) * p.rng.uniform(3, 7)], (1.6, 0.5), 0.7, np.cross(AHEAD, out), cut=0.15, every=30, rough=0.1)
+    return {"StuckBolt": (p, ZERO)}
+
+
 def ring_of_shields(seed=541):
     """FORTRESS: eight dented shields round the player, rim over rim, hip-high, on a circle 1.6 m wide. Each is a piece and hangs at its foot."""
     p = Pieces(seed)
@@ -161,11 +174,11 @@ def heap(seed=561):
 
 
 def gear():
-    return round_shield() | thrown_sword() | ring_of_shields() | heap()
+    return round_shield() | thrown_sword() | stuck_bolt() | ring_of_shields() | heap()
 
 
-#: The most triangles each may have. One player carries one of each; of the thrown sword there may be twelve.
-MOST = {"RoundShield": 1100, "ThrownSword": 500, "RingOfShields": 3600, "Heap": 7200}
+#: The most triangles each may have. One player carries one of each; of the thrown sword and of the stuck bolt there may be twelve.
+MOST = {"RoundShield": 1100, "ThrownSword": 500, "StuckBolt": 400, "RingOfShields": 3600, "Heap": 7200}
 CLOTHED = ("RoundShield",)
 
 
@@ -185,7 +198,7 @@ def main():
     fresh_scene()
     war, cloth = machines.surface(folder), machines.surface(folder, True)
     # WHERE EACH STANDS IN THE PICTURE: it, and the figure that carries it.
-    places = {"RoundShield": (-300, -26, 118), "ThrownSword": (-120, -14, 62), "RingOfShields": (80, 0, 0), "Heap": (290, -42, 0)}
+    places = {"RoundShield": (-300, -26, 118), "ThrownSword": (-120, -14, 62), "StuckBolt": (-200, -30, 90), "RingOfShields": (80, 0, 0), "Heap": (290, -42, 0)}
     for name, (pile, middle) in gear().items():
         look = cloth if name in CLOTHED else war
         thing = machines.build(name, pile, np.asarray(middle, float), look, 38)

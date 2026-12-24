@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBodyLayers.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystemGlobals.h"
 #include "AnimationRuntime.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -101,7 +102,7 @@ bool FCataclysmWarPaint::Stripe(const AActor& On, const float Seconds)
 		return false;
 	}
 	const TOptional<FStripe> Its = StripeFor(Model->GetRefSkeleton());
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, StripePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(StripePath);
 	if (!Its || !Material)
 	{
 		return false;
@@ -143,7 +144,7 @@ int32 FCataclysmWarPaint::Dent(const AActor& Bearer)
 {
 	using namespace CataclysmWarPaintFile;
 	UStaticMeshComponent* Shield = ShieldOf(Bearer);
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, DentsPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(DentsPath);
 	if (!Shield || !Material)
 	{
 		return 0;

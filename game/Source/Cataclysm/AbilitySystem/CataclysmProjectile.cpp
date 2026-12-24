@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Null Emperor ten-piece's aura, which consumes an enemy's shot in flight, and the word it shows.
@@ -1619,8 +1620,9 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 					}
 
 					// AND WHAT THE BLOW LOOKS LIKE, by the same test: a swing shows it as it strikes, and a shot here. FROM WHERE THE SHOT
-					// CAME, so that the look and the wound are on the side that was struck.
-					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid());
+					// CAME, so that the look and the wound are on the side that was struck. `BouncesMade` counts the glances BEFORE this blow.
+					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid(),
+												BouncesMade + BouncesLeft > 0 ? BouncesMade : INDEX_NONE);
 
 					// AND THE FERVOUR THE FIRING ROW PAYS FOR EACH ENEMY ITS SHOT LANDS ON, TO ITS CAP A CAST. Issue #2885,
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
@@ -2379,10 +2381,17 @@ void ACataclysmProjectile::CarryBy(const FVector& Delta)
 	}
 }
 
+bool ACataclysmProjectile::HasComeBack() const
+{
+	return bFinished
+		&& (StopReason == CataclysmProjectileStopReasons::CameBack || StopReason == CataclysmProjectileStopReasons::RecalledToTheHand);
+}
+
 void ACataclysmProjectile::SetDownWhatItCarries()
 {
 	AActor* Firer = Carried.Get();
 	Carried.Reset();
+	FCataclysmSkillVisuals::EndLasting(CarriedLooks);
 	if (!Firer)
 	{
 		return;
@@ -2414,6 +2423,15 @@ void ACataclysmProjectile::Finish()
 		OnFinished.Broadcast(this);
 		SetLifeSpan(CataclysmProjectileLingerSeconds);
 		return;
+	}
+	// A WALL A SKILL RAISED MAY KEEP WHAT STOPPED IN IT IN SIGHT. By the reason and not by `bBlockedByGeometry`, which may be left from earlier in
+	// the flight.
+	if (StopReason == CataclysmProjectileStopReasons::Blocked)
+	{
+		if (ACataclysmTerrain* const Wall = Cast<ACataclysmTerrain>(BlockedBy.Get()))
+		{
+			Wall->LetItStick(GetActorLocation(), GetActorLocation() - Direction * 100.0f);
+		}
 	}
 
 	// A PROJECTILE THAT DOES NOT PIERCE DETONATES WHERE IT STOPPED, and where it

@@ -1042,6 +1042,8 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneSummonInsideTest, "Cataclysm.OneOnOn
 	}
 
 	TestTrue(TEXT("Summon Imp is used"), OneOnOnePress(Player.System, Summon));
+	// IT RISES AS THE USER'S BODY STRIKES.
+	CataclysmTestWorld::RunClock(World, 2.0f);
 	ACataclysmMinion* Imp = Summon->LivingMinionCount() > 0 ? Summon->Minions.Last().Get() : nullptr;
 	if (!TestNotNull(TEXT("an imp rose"), Imp))
 	{

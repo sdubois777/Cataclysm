@@ -649,6 +649,8 @@ bool FCataclysmSkillUseSlowNoSlowForGadgetsTest::RunTest(const FString&)
 	TestEqual(TEXT("**a self buff's press does not slow**"), Player.Walk(), Before, 0.01f);
 	TestFalse(TEXT("**and nothing is counted on the player for it**"), Player.System->IsSlowedBySkillUse());
 
+	// THE IMP RISES AS THE USER'S BODY STRIKES.
+	CataclysmTestWorld::RunClock(World, 2.0f);
 	TestEqual(TEXT("CONTROL: the presses happened, so the player commands the turret and the imp"),
 			  UCataclysmCommand::ThingsCommandedBy(Player.Character).Num(), 2);
 	TestTrue(TEXT("CONTROL: and the buff is active"), Buff->IsActive());

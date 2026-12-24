@@ -25,9 +25,9 @@ REACH = 1.25
 #: `main` breaks run outward, `wide` cm in half at their widest and as long as `long` says, in radii. Pieces are `small` where the hammer
 #: hit and `large` at the edge. Without a `pit` the ground only cracks and settles.
 LOOKS = {
-    "crater": {"seed": 4, "radius": 500.0, "deep": 80.0, "size": 2048, "main": 8, "long": (0.88, 1.07), "wide": 14.0, "crushed": 85.0,
+    "crater": {"seed": 4, "radius": 500.0, "deep": 80.0, "size": 2048, "main": 8, "long": (0.88, 1.10), "wide": 14.0, "crushed": 85.0,
                "small": 42.0, "large": 230.0, "hairs": 45, "rubble": 6000, "forks": 5, "pit": True},
-    "bowl": {"seed": 11, "radius": 1200.0, "deep": 110.0, "size": 2048, "main": 9, "long": (0.90, 1.03), "wide": 22.0, "crushed": 170.0,
+    "bowl": {"seed": 11, "radius": 1200.0, "deep": 110.0, "size": 2048, "main": 9, "long": (0.90, 1.10), "wide": 22.0, "crushed": 170.0,
              "small": 48.0, "large": 380.0, "hairs": 60, "rubble": 15000, "forks": 8, "pit": True},
 }
 for _k, _main in enumerate((5, 4, 6)):
@@ -148,6 +148,8 @@ class Ground:
             self.breaks.append((start, line, long))
             half = wide * self.rng.uniform(0.6, 1.15) * np.clip(1 - self.out / long, 0, 1) ** 0.8 + 0.35 * (self.out < long) - 3.0 * (self.out >= long)
             half = half * (0.75 + 0.4 * noise(self.out, self.out * 0, 40, int(1e3 * (start + 4))))
+            # OUTSIDE WHAT THE BLOW STRIKES it is a hair: what is drawn is what is hit.
+            half = np.where(self.out > self.radius, np.minimum(half, 0.8), half)
             near = np.abs(beside) * flat < 60
             self.gap(everywhere[near.ravel()], (np.abs(beside) * flat)[near], half[near])
             sector += beside > 0
@@ -197,7 +199,9 @@ class Ground:
                 turn = np.where(turn < 0, turn + 2 * np.pi, turn)
             aside, flat = line(turn * self.radius)
             beside = out[where] - base - aside
-            self.gap(where, np.abs(beside) * flat, 1.2)
+            # NO LINE ALL ROUND: along about half of the edge the stone still hangs together.
+            whole = smooth(-0.35, -0.1, noise(x[where], y[where], 0.3 * self.radius, self.seed * 100 + 61))
+            self.gap(where, np.abs(beside) * flat, 1.2 - 2.4 * whole)
             self.inside.append(where[beside <= 0])
             self.edge[where] = base + aside
             outer, turn = where[beside > 0], turn[beside > 0]
@@ -206,7 +210,7 @@ class Ground:
                 aside, flat = line(turn * self.radius)
                 beside = out[outer] - 0.96 * self.radius - aside
                 # HERE AND THERE A SLAB STILL HANGS ON THE FLOOR, without a crack: one line all round is a drawn ring.
-                hangs = smooth(-0.05, 0.25, noise(x[outer], y[outer], 0.34 * self.radius, self.seed * 100 + 60))
+                hangs = smooth(-0.4, -0.1, noise(x[outer], y[outer], 0.34 * self.radius, self.seed * 100 + 60))
                 self.held[outer] = hangs * smooth(-0.22 * self.radius, 0, beside)
                 self.gap(outer, np.abs(beside) * flat, 1.1 - 2.2 * hangs)
                 self.around.append(outer[beside <= 0])
@@ -248,6 +252,10 @@ class Ground:
             beside = dx * across[0] + dy * across[1] - aside
             half = self.rng.choice((0.25, 0.7, 1.6, 3.4), p=(0.34, 0.33, 0.22, 0.11)) * np.clip(1.25 - out[where] / self.radius, 0.0, 1) * wide / 11
             half = np.where(out[where] > self.radius, -0.5, half)
+            if not self.pit:
+                # NO SHEETS WITH A LINE ALL ROUND THEM: away from the blow such a break shows only here and there, and is wider where it does.
+                shown = smooth(-0.1, 0.2, noise(x[where], y[where], 0.16 * self.radius, self.seed * 100 + 62) + 0.5 - 1.1 * out[where] / self.radius)
+                half = half * (0.7 + 1.2 * shown) - 2.2 * (1 - shown)
             self.gap(where, np.abs(beside) * flat, half)
             waiting += [(where[beside > 0], sinks), (where[beside <= 0], sinks)]
         flat = self.piece.ravel()
@@ -279,6 +287,9 @@ class Ground:
         """
         self.high = np.zeros(self.x.size, np.float32)
         out = self.out.ravel()
+        # THE RIM COMES APART: the further out a slab lies, the likelier it is still the old floor, with only cracks round it. By numbers of its
+        # own, so that nothing else of the ground changes.
+        lot = np.random.default_rng(self.seed + 500)
         for where, sinks, dx, dy, middle, far, size in self.slabs():
             if not sinks:
                 continue
@@ -288,6 +299,11 @@ class Ground:
                 self.down[where] *= 1 - self.held[where]
                 continue
             share, inward = far / self.radius, -middle / max(far, 1)
+            if lot.random() < 0.62 * smooth(0.52, 0.86, share):
+                way = lot.uniform(0, 2 * np.pi)
+                # AT THE FLOOR'S OWN HEIGHT and not a centimetre lower, or the picture replaces it.
+                self.down[where] = np.clip((dx * np.cos(way) + dy * np.sin(way)) * 0.006 - 0.3, 0, 0.18)
+                continue
             bowl = self.deep * (0.62 * (1 - share**1.7) + 0.14) + self.rng.uniform(-0.12, 0.12) * self.deep * min(1.0, size / 50)
             dip = dx * inward[0] + dy * inward[1]
             way, steep = self.rng.uniform(0, 2 * np.pi), np.tan(np.radians(self.rng.uniform(4, 15))) * min(1.0, 120 / size)
@@ -310,8 +326,16 @@ class Ground:
     def settle(self):
         """No pit: near the blow the pieces sank a few centimetres and lean toward the cracks."""
         self.high = np.zeros(self.x.shape, np.float32)
-        for where, _, dx, dy, middle, far, _ in self.slabs():
+        lot, tilted = np.random.default_rng(self.seed + 500), 0
+        for where, _, dx, dy, middle, far, size in self.slabs():
             share, inward = far / self.radius, -middle / max(far, 1)
+            if share > 0.24:
+                # THE OLD FLOOR STAYS WHOLE BETWEEN THE CRACKS; only two plates really tilt, their far side level with the floor.
+                if tilted < 2 and 0.15 * self.radius < size < 0.42 * self.radius and share < 0.6 and lot.random() < 0.6:
+                    tilted += 1
+                    dip = dx * inward[0] + dy * inward[1]
+                    self.lay(where, (dip - dip.min()) * lot.uniform(0.2, 0.3), 1.0)
+                continue
             strong = smooth(0.85, 0.12, share)
             if strong < 0.03:
                 continue

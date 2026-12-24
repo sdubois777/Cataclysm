@@ -2551,6 +2551,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool ThrowsRepeatedly() const;
 
+	/** After how many throws of a held rack its shots burn half as hot as they ever do. */
+	static constexpr int32 HeldThrowsHalfAsHot = 15;
+
+	/** How long the body takes over one throw of a rack at most, in seconds, and how far each may run into the next. */
+	static constexpr float OneThrowTakesSeconds = 0.4f;
+	static constexpr float OneThrowRunsIntoTheNext = 1.5f;
+
 	/**
 	 * Throw one, at whoever this skill's `TargetMode` picks.
 	 *
@@ -3355,6 +3362,9 @@ public:
 	/** How near the caster a cut is taken: one capsule step round the mark. A judgement of the proposal (2026-12-18). */
 	static constexpr float CutPickUpCm = 150.0f;
 
+	/** How large the cut itself is drawn inside that ring, in cm: a body's length, so that several do not become one fire. */
+	static constexpr float CutDrawnCm = 100.0f;
+
 	/** How often the kept cuts are looked at while any is kept. */
 	static constexpr float CutCheckEverySeconds = 0.1f;
 
@@ -4029,6 +4039,9 @@ public:
 	/** Whether a buff running on `Attacker` counts a hit it lands now as from behind. See the stat above. */
 	static bool StrikesFromBehindAfterMoving(const AActor* Attacker);
 
+	/** Draws on `User`, as a movement skill of theirs ends, what shows that each hit now counts as from behind. Nothing without such a buff. */
+	static void ShowItStrikesFromBehindNow(const AActor* User);
+
 	/**
 	 * `buff_gadgets_volley_metres`: "Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
@@ -4257,6 +4270,8 @@ public:
 	 * shield firmly in the ground", a JUDGEMENT of slice WS4d (the WS4 plan's 1 m in front, ruled with the plan).
 	 */
 	static constexpr float WallStandsOffCm = 100.0f;
+	/** How high the models of the wall stand, chest-high: what stops above it is seen stuck this high. Its blocks stand 4 metres. */
+	static constexpr float WallIsSeenToCm = 110.0f;
 
 	/**
 	 * How far behind its wall a self buff's shelter reaches, in centimetres: 5 m. Shield Wall's "all allies behind it", a
@@ -4572,6 +4587,12 @@ private:
 	static float FlameSizeFor(int32 Units);
 	void SizeItsFlames();
 
+	/**
+	 * Shows its looks as full as what it holds (`FCataclysmSkillVisuals::SetStrength`): the store, as a share of the most it may hold, or the
+	 * units counted for its bonus, full at eight as the flames are, and at a hundred for Fervour. Nothing for a buff that holds and counts nothing.
+	 */
+	void ShowHowFullItIs() const;
+
 	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
 	int32 UnitsGranted = 0;
 
@@ -4630,6 +4651,8 @@ private:
 		double GoesAt = 0.0;
 		/** The ring drawn where it lies, taken away with it. */
 		TWeakObjectPtr<ACataclysmTelegraphMarker> Mark;
+		/** The burning cut drawn inside it, taken away with it too. */
+		TArray<TWeakObjectPtr<UObject>> Look;
 	};
 
 	/** This use's cuts not yet taken and not yet gone. Emptied as the buff ends. */
@@ -4725,6 +4748,12 @@ class CATACLYSM_API UCataclysmMovementSkill : public UCataclysmSkillTemplate
 public:
 	/** How far before the body that came out the line of its own effect ends: two fifths of the way when that is less. */
 	static constexpr double StopsShortOfTheBodyCm = 110.0;
+
+	/** From how many times its row's range a leap trails fire through the air: only an enchantment makes one so long. */
+	static constexpr float SeenAsALongLeap = 1.3f;
+
+	/** How far ahead of where a charge stopped the thing it threw is seen to have struck, in cm. */
+	static constexpr double BitesAheadCm = 90.0;
 
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Movement; }
 
@@ -6485,11 +6514,15 @@ private:
 
 	/**
 	 * WHOM A CHARGE UNDER WAY GOES TO, for a row that goes to an enemy (`RequiredEnemyFrom`), chosen at the press. The arrival strikes that
-	 * enemy although it has walked on meanwhile, before all others, unless it is dead, out of sight, or farther from where the charge ends
-	 * than the skill's radius and `MayHaveWalkedOnCm`: carried off by something else.
+	 * enemy although it has walked on meanwhile, before all others, unless it is dead, out of sight, or farther from where the user stands
+	 * then than the skill's radius and `MayHaveWalkedOnCm`: carried off by something else. FOR A ROW THAT GOES TO NOBODY it is whoever
+	 * stopped it on its way, so that one who steps in behind the runner is not struck in its place.
 	 */
 	TWeakObjectPtr<AActor> ChargesAt;
 	static constexpr float MayHaveWalkedOnCm = 300.0f;
+
+	/** Who burned on the way of a charge as it was pressed, for one that uses burns up: a fire that goes out while it runs was paid for. */
+	TArray<TWeakObjectPtr<AActor>> BurnedAtThePress;
 
 	/** Where the leap under way put the character, and whether a wall stopped it before the point aimed at. */
 	FVector LeapLandsAt = FVector::ZeroVector;
@@ -7489,6 +7522,9 @@ private:
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
 	/** The ring where the enemy it was set on died. */
 	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
+
+	/** Shows the rings as strong as the blows counted make the pulse, for a row that counts them: half at eight, because it has no highest figure. */
+	void ShowHowHotItIs() const;
 
 	/**
 	 * Shows the aura on the enemies it has hold of (`Cursed`) and on its own side (`Sheltered`), for a skill with a look for either, and

@@ -46,6 +46,10 @@ CLOSED = {
     "Banner": {"pole": (((0, 0, 90), (0, 0, 0), 1.0), (0.0, 0.1)), "cloth": (((0, 0, 90), (0, 0, 0), 0.3), (0.0, 0.3))},
     "ShieldWall": {"shield": (((0, 0, 30), (0, 0, 0), 1.0), (0.0, 0.1)), "left": (((0, 0, 0), (0, 0, 88), 1.0), (0.1, 0.25)),
                    "right": (((0, 0, 0), (0, 0, -88), 1.0), (0.14, 0.25))},
+    # EACH PANEL LIES FOLDED ON THE ONE BEFORE IT, and so small that nobody sees it until its turn comes.
+    "ShieldWallRound": {"shield": (((0, 0, 30), (0, 0, 0), 1.0), (0.0, 0.1))} | {
+        f"{name}{k + 1}": (((0, 0, 0), (0, 0, side * (152.7 if k else 88)), 0.1 if k else 1.0), (0.08 + 0.14 * k, 0.14))
+        for side, name in ((1, "left"), (-1, "right")) for k in range(3)},
     "StandingSword": {"rut": (((0, 0, -8), (0, 0, 0), 1.0), (0.0, 0.1)), "splinters": (((0, 0, -30), (0, 0, 0), 1.0), (0.05, 0.15))},
     "WhipPost": {"post": (((0, 0, 40), (0, 0, 0), 1.0), (0.0, 0.08)), "lash": (((0, 0, 0), (0, 0, 0), 0.15), (0.06, 0.2))},
     "DroppedAxe": {},
@@ -71,7 +75,7 @@ DOES = {
     "TrapLid": {"bolts": "armed: open, as it stands. Before that and after it, closed", "lid": "set off: flies open round y by -115 degrees in 0.08 s, falls back after 0.5 s"},
     "Gadget": {"arm": "head: turns to the enemy; for each cast it swings round y from -50 to +35 degrees in 0.15 s", "weapon": "with the arm. THE PLAYER'S OWN WEAPON MODEL TAKES ITS PLACE when there is one"},
     "Banner": {"cloth": "moves by its material (red of the corner colour = how far from the pole)"},
-    "ShieldWall": {"shield": "the player's own shield model may take its place"},
+    "ShieldWall": {"shield": "the player's own shield model may take its place"}, "ShieldWallRound": {"shield": "as the straight wall's"},
     "StandingSword": {"sword": "THE PLAYER'S OWN GREATSWORD TAKES ITS PLACE when it has a model; there from the first moment, leaves for the hand after 5 s"},
     "WhipPost": {"lash": "turns about z, one turn for each lash"},
     "DroppedAxe": {"axe": "the player's own axe model takes its place, as today", "strap": "moves by its material; always shown, laid on the grip"},
@@ -82,7 +86,7 @@ FOR = {
     "StakePlate": "War_Spear, Impaler", "GutWire": "War_Dagger, Gut Wire", "Mine": "War_Dagger, Proximity Mine", "KnifePot": "War_Dagger, Death by a Thousand Cuts: five",
     "BladeTrap": "War_Dagger, Vanishing Trap", "Winch": "War_Whip, Snare Line", "TripMine": "War_Crossbow, Grapple", "TailMine": "War_Crossbow, Artillery Barrage: eighteen or more",
     "BoltTurret": "War_Crossbow, Bolt Turret", "BoltTrap": "War_2H_Crossbow, Bolt Trap", "StandingSword": "War_Greatsword, Sundering Throw",
-    "ShieldWall": "War_Shield, Shield Wall", "Banner": "War_Greatsword, War Shout with its enchantment", "DroppedAxe": "War_Axe, Cleaving Blow with its enchantment",
+    "ShieldWall": "War_Shield, Shield Wall", "ShieldWallRound": "War_Shield, Shield Wall with the enchantment that bends it round the caster", "Banner": "War_Greatsword, War Shout with its enchantment", "DroppedAxe": "War_Axe, Cleaving Blow with its enchantment",
     "WhipPost": "War_Whip, Whirlwind of Steel with its enchantment", "TrapLid": "any skill turned into a trap", "Gadget": "any skill turned into a gadget",
 }
 

@@ -546,6 +546,10 @@ bool FCataclysmSkillMovementsHeldTest::RunTest(const FString&)
 	Pass(0.3f);
 	TestTrue(TEXT("and the older one comes back"), Playing() == Held);
 
+	TestTrue(TEXT("set-up: a second skill holds the same one"), Player->HoldSkillMovement(Stance));
+	TestFalse(TEXT("**ONE OF TWO LETS GO, AND THE BODY STAYS IN IT**"), Player->LetGoOfSkillMovement(Stance));
+	Pass(0.3f);
+	TestTrue(TEXT("for the other"), Playing() == Held);
 	TestTrue(TEXT("let go of, it was the one seen"), Player->LetGoOfSkillMovement(Stance));
 	Pass(0.5f);
 	TestNull(TEXT("**AND THE BODY IS FREE**"), Playing());

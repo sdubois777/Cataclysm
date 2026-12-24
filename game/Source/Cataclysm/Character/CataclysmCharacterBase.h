@@ -10,6 +10,9 @@
 #include "Character/CataclysmVoidModifiers.h"
 #include "CataclysmCharacterBase.generated.h"
 
+enum class ECataclysmMovementPart : uint8;
+struct FCataclysmSkillMovement;
+
 class FCataclysmTimerSpread;
 class UAttributeSet;
 class UCataclysmAbilitySet;
@@ -718,6 +721,19 @@ public:
 	 * had no skeleton to play anything on.
 	 */
 	virtual void PlayAttackAnimation() {}
+
+	/**
+	 * Whether this body makes the movements that skills have of their own (`FCataclysmSkillMovements`): the player's, and since 2026-12-23
+	 * that of a creature that wears the player's body and uses the player's skills.
+	 */
+	virtual bool MakesSkillMovements() const { return false; }
+
+	/** Makes one of them; see `ACataclysmPlayerCharacter::PlaySkillMovement`. */
+	virtual bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f) { return false; }
+
+	/** Whether the last of them, when it was one of `SkillRow`'s, cuts from the left as it was made, and whether the left hand made it. */
+	virtual bool BladeCameFromTheLeft(FName SkillRow) const { return false; }
+	virtual bool StruckWithTheLeft(FName SkillRow) const { return false; }
 
 	/**
 	 * How long from now until the swing just started lands its blow.

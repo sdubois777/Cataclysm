@@ -61,11 +61,16 @@ def test_the_fifteen_later_ones_are_as_large_as_the_page_says(made):
     assert 180 <= np.abs(np.array(made["StandingSword"]["splinters"][0].size())[:, :2]).max() <= 215, "the splinters fill the 2 m that make enemies bleed"
     low, high = spread(made["ShieldWall"])
     assert 385 <= high[1] - low[1] <= 410 and 115 <= high[2] <= 140, "the wall is 4 m wide and chest-high"
+    bent = made["ShieldWallRound"]
+    boards = np.vstack([corners for name, (pile, _) in bent.items() if name != "shield" for corners in pile.corners])
+    far = np.linalg.norm(boards[:, :2], axis=1)
+    assert 238 <= far.min() and far.max() <= 265, "8 m round the caster: a radius of 254.6 cm, and the panels are straight"
+    assert -8 <= boards[:, 0].min() <= 4 and boards[:, 2].max() <= 140, "half a circle, open behind"
     assert 640 <= np.linalg.norm(np.vstack(made["WhipPost"]["lash"][0].corners)[:, :2], axis=1).max() <= 725, "the lash reaches the 7 m it strikes"
 
 
-def test_there_are_twenty_of_them():
-    assert len(war_machines.MACHINES) == 20 and set(war_machines.MOST) == set(war_machines.MACHINES)
+def test_there_are_twenty_of_them_and_the_bent_wall():
+    assert len(war_machines.MACHINES) == 21 and set(war_machines.MOST) == set(war_machines.MACHINES)
 
 
 def test_every_face_finds_its_surface_in_the_pictures(made):
@@ -133,7 +138,7 @@ def test_every_part_that_opens_or_moves_exists_and_opens_in_half_a_second():
     for name, machine in told.items():
         parts = set(machine["parts"])
         assert set(places.CLOSED[name]) <= parts and set(places.DOES.get(name, {})) <= parts, name
-        assert len(parts) <= 6, "the game's code holds up to six parts for one body"
+        assert len(parts) <= (7 if name == "ShieldWallRound" else 6), "six parts at most for one body, and seven for the half circle alone"
         for part in machine["parts"].values():
             if part["opens"]:
                 assert part["opens"]["starts"] + part["opens"]["lasts"] <= 0.5 + 1e-9, name

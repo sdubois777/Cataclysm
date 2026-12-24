@@ -136,7 +136,7 @@ def test_no_other_pull_measures_the_gap_and_skips(bodies):
     """A caller that shortens a pull to a gap less a constant, or to how much too far off the enemy stands, is one that may
     skip somebody. Each is named above."""
     callers = {name for name, body in bodies.items()
-               if re.search(r"\bApplyPull(?:From)?\([^;]*\b(?:\w*Gap\w*\s*-|TooFar\w*\s*[,)])", body)}
+               if re.search(r"\b(?:ApplyPull(?:From)?|PullAndShowIt)\([^;]*\b(?:\w*Gap\w*\s*-|TooFar\w*\s*[,)])", body)}
     assert callers == set(LEAVES_ONE_ALREADY_THERE) - {"UCataclysmSkillEffects::ApplyPullFrom"}, sorted(callers)
 
 
