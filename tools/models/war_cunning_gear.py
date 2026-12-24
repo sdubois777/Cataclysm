@@ -50,20 +50,22 @@ def legs(at):
 
 def wound_lash(seed=711):
     """ENTANGLE: dark leather wound round hips and legs from 16 to 96 cm. Zero is on the floor between the feet. Four windings (pieces 0 to 3, from below), and
-    the lash's end that hangs from the uppermost (4). EACH WINDING RUNS ASLANT, twice round and across itself, and no two alike: level rings looked like a wire spring."""
+    the lash's end that hangs from the uppermost (4). ONE LASH: each winding goes on where the one below it ends, twice round, aslant and across itself. Level
+    rings looked like a wire spring, and windings with ends of their own like four hoops."""
     p = Pieces(seed)
-    for k, (middle, turns, first, leans, climbs) in enumerate(((25, 2.1, 20, 6.5, 4), (46, 2.0, 200, -8.0, 5), (66, 2.0, 330, 8.0, 4), (87, 2.15, 80, -6.0, 5))):
-        a = np.radians(first) + np.linspace(0, turns * 2 * np.pi, 33)
-        on = np.linspace(-1, 1, 33)
+    joints, turn_on = (18, 37, 57, 77, 92), np.radians(200)
+    for k, (turns, leans) in enumerate(((2.15, 7.0), (1.9, -8.5), (2.1, 8.5), (2.1, -6.5))):
+        a = turn_on + np.linspace(0, turns * 2 * np.pi, 33)
+        turn_on, on, middle = a[-1], np.linspace(-1, 1, 33), (joints[k] + joints[k + 1]) / 2
         # THE SECOND TIME ROUND LEANS THE OTHER WAY, and lies on the first where they cross.
-        at = middle + climbs * on + leans * np.cos(a) * np.tanh(-2.5 * on)
+        at = middle + (joints[k + 1] - joints[k]) / 2 * on - leans * np.cos(a) * np.sin(np.pi * on)
         p.piece(k, (0, 0, middle), 26)
         # TIGHT ROUND TWO LEGS BELOW AND THE HIPS ABOVE: round each leg's outer side, and straight over the gap between them.
         thick, apart = legs(at)
         c, s = np.abs(np.cos(a)), np.abs(np.sin(a))
         r = np.where(thick * s <= apart * c, thick / np.maximum(c, 1e-6), apart * s + np.sqrt(np.maximum(thick**2 - (apart * c) ** 2, 0)))
         # WITH ROOM for the five times it is drawn tighter, and for what a soldier wears.
-        r += 2.9 + 1.1 * (1 + np.tanh(3 * on))
+        r += 2.7 + 2.2 * np.exp(-(((on - 0.35) / 0.35) ** 2))
         way = np.column_stack((np.cos(a) * r, np.sin(a) * r, at))
         # FLAT ON THE BODY: 5 cm of plaited leather, 2 thick, its edges rounded.
         ahead = unit(np.gradient(way, axis=0))
@@ -105,7 +107,7 @@ def hook(seed=731):
     p.piece(0, ZERO, 36)
     # ONE SWEEP from its point, up and over, down into the shank: smooth, thickest over the bend.
     way = [(0, 0, 0), (0.5, 0, 5.2), (4.2, 0, 11.0), (10.2, 0, 13.2), (16.2, 0, 11.2), (20.4, 0, 6.2), (24.6, 0, 1.6), (30.2, 0, 0)]
-    thick = (0.4, 2.0, 3.2, 3.7, 3.5, 3.0, 2.7, 2.6)
+    thick = (1.1, 2.0, 3.2, 3.7, 3.5, 3.0, 2.7, 2.6)
     p.iron(way, thick, thick, (0, 1, 0), 0.7, 2.7, 0.06)
     # A BARB, split off its inner side behind the point and leaning back.
     p.blade([(0.1, 0, 1.2), (1.3, 0, 3.4), (4.4, 0, 5.6)], (0.8, 2.0, 0.2), 1.3, (1, 0, -1), 5, nicks=0.02, surface="steel")
@@ -135,7 +137,7 @@ def gear():
 #: The most triangles each may have. One player has one of each; of the wound lash there may be twelve.
 MOST = {"ClayPot": 1400, "LyingSmoke": 5000, "WoundLash": 1800, "BladedLash": 3000, "Hook": 1200}
 #: From how many degrees an edge is drawn sharp, where that is not 38: a lash of six sides is round, not square.
-SHARP = {"ClayPot": 62, "WoundLash": 65}
+SHARP = {"ClayPot": 62, "WoundLash": 65, "Hook": 62}
 CLOTHED = ("ClayPot",)
 
 
