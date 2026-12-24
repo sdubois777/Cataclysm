@@ -30,11 +30,13 @@ SHONE = 0.40
 class Dark(Strip):
     """War's strip at another place and with luck of its own."""
 
+    strips, luck = STRIPS, 5000
+
     def __init__(self, name):
-        low, high = STRIPS[name]
+        low, high = self.strips[name]
         self.first, self.last = round(low * SIZE), round(high * SIZE)
         self.u, self.v = np.meshgrid(np.arange(SIZE) * CM, np.arange(self.last - self.first) * CM)
-        self.seed = 5000 + 100 * list(STRIPS).index(name)
+        self.seed = self.luck + 100 * list(self.strips).index(name)
 
     def lines(self, how_many, long, wide, seed, tilt=0.0):
         """War's lines, worked out for this picture's own size: thin splits that start and end in a point."""
@@ -169,36 +171,39 @@ def horn():
 SURFACES = {"stone": stone, "lit": lambda: stone("lit"), "iron": lambda: forged("iron"), "worn": lambda: forged("worn"), "coal": coal, "blood": blood, "skin": skin, "horn": horn}
 
 
-def pictures(only=()):
+def pictures(only=(), surfaces=SURFACES, strips=STRIPS):
     """Colour, normal and open/rough/metal-or-heat between 0 and 1, the first row at the bottom."""
     colour, normal, orm = (np.zeros((SIZE, SIZE, 3)) for _ in range(3))
     with concurrent.futures.ThreadPoolExecutor(3) as workers:
-        made = dict(workers.map(lambda name: (name, SURFACES[name]()), only or SURFACES))
-    for name, (paint, high, rough, metal) in made.items():
-        rows = slice(round(STRIPS[name][0] * SIZE), round(STRIPS[name][1] * SIZE))
+        made = dict(workers.map(lambda name: (name, surfaces[name]()), only or surfaces))
+    for name, (paint, high, rough, metal, *known) in made.items():
+        rows = slice(round(strips[name][0] * SIZE), round(strips[name][1] * SIZE))
         n = np.stack((-(np.roll(high, -1, 1) - np.roll(high, 1, 1)) / (2 * CM), -np.gradient(high, CM, axis=0), np.ones_like(high)), -1)
         around = sum(np.roll(high, by, 1) for by in (-12, -6, 6, 12)) / 4
+        # A SURFACE TAKEN OVER from another model brings a slope and an openness of its own, both between 0 and 1.
+        slope, open_ = known or (0, 1)
+        n = n + slope
         colour[rows], normal[rows] = paint, n / np.linalg.norm(n, axis=-1, keepdims=True)
-        orm[rows] = np.stack((1 - np.clip((around - high) / 0.5, 0, 0.75), np.clip(rough, 0.05, 1), np.clip(metal, 0, 1)), -1)
+        orm[rows] = np.stack((open_ * (1 - np.clip((around - high) / 0.5, 0, 0.75)), np.clip(rough, 0.05, 1), np.clip(metal, 0, 1)), -1)
     return {"colour": stored(colour), "normal": normal * (0.5, -0.5, 0.5) + 0.5, "orm": orm}
 
 
-def main():
+def main(first="demon", surfaces=SURFACES, strips=STRIPS):
     from PIL import Image  # Blender reads this file for the strips and has no Pillow.
 
     folder = pathlib.Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
     only = sys.argv[2:]
-    for name, made in pictures(only).items():
+    for name, made in pictures(only, surfaces, strips).items():
         made = (np.clip(made, 0, 1) * 255 + 0.5).astype(np.uint8)
         if only:
-            old = np.array(Image.open(folder / f"demon_{name}.png"))[::-1].copy()
-            for low, high in (STRIPS[one] for one in only):
+            old = np.array(Image.open(folder / f"{first}_{name}.png"))[::-1].copy()
+            for low, high in (strips[one] for one in only):
                 rows = slice(round(low * SIZE), round(high * SIZE))
                 old[rows] = made[rows]
             made = old
-        Image.fromarray(made[::-1]).save(folder / f"demon_{name}.png")
-        print("wrote", folder / f"demon_{name}.png")
+        Image.fromarray(made[::-1]).save(folder / f"{first}_{name}.png")
+        print("wrote", folder / f"{first}_{name}.png")
 
 
 __all__ = ["EDGE", "LONG_CM", "STRIPS", "pictures"]

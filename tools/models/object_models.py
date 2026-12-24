@@ -39,6 +39,8 @@ THINGS = {
     "fury": ("War_RelicFury", "relic_shapes", "FURY", "war_things", 340, -75),
     "haste": ("War_RelicHaste", "relic_shapes", "HASTE", "war_things", 340, -75),
     "bulwark": ("War_RelicBulwark", "relic_shapes", "BULWARK", "war_things", 340, -75),
+    "arms": ("Death", "death_arms_shapes", "STATES", "death_arms", 210, -60),
+    "reach": ("Death", "death_reach_shapes", "STATES", "death_reach", 210, -50),
     "anchor": ("Demonic_SoulAnchor", "psyker_shapes", "ANCHOR", "demon", 390, -80),
     "darkseal": ("Void_dark_seal", "dark_seal", "STATES", "void_seal", 480, -90),
     "threads": ("Void_stair_threads", "stair_threads", "STATES", "void_threads", 560, -70),
@@ -54,6 +56,7 @@ CLOSE = {
     "gates": {"full": (((8, 58, 28), (0.9, 0.2, 1)), ((-120, 10, 30), (0.8, 0.6, 1)))},
     "seal": {"four": (((95, 95, 24), (0.9, 0.5, 0.9)), ((30, 60, 24), (0.7, 0.2, 1)))},
     "abyss": {"wide": (((40, 130, 150), (1, -0.6, 0.5)),)},
+    "reach": {"dead_arm": (((2, 0, 48), (1, -0.35, 0.45)),), "dead_arm_shut": (((-12, 0, 25), (0.7, -0.8, 0.7)),), "wraith": (((8, 0, 132), (1, -0.4, 0.55)),), "icicles": (((-22, 0, 94), (0.2, -1, 0.35)),)},
 }
 
 #: What a thing may have in one state, all its parts together (the coordinator's limits of 2026-12-23, 18:02): one wagon walks through a dungeon, the others
@@ -61,9 +64,11 @@ CLOSE = {
 MOST, MORE = 15000, {"wagon": 25000}
 
 #: Of these things only these states are written to files; the others are for the pictures.
-WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",)}
+WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",), "arms": ("bell", "stone1", "stone2", "stone3", "ridge", "slab", "slab_broken")}
 #: Which pictures have a second set beside them: the word in a part's name that says it wears that one, and how its files begin.
 SECOND = {"wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye")}
+#: Picture sets without metal, whose third picture's blue is their cover: 0 where cloth has a hole.
+COVERED = ("death_reach",)
 
 #: What the player stands ON, and where: in the pictures the figure stands there and not beside it.
 STOOD_ON = {"darkseal": (-62, -42, 3)}
@@ -111,6 +116,10 @@ def wears(folder, first, both_sides=False, life=1.0):
     corner.layer_name = "Color"
     old, worn, shade = split(corner.outputs[0])[:3]
     _, rough, metal = split(shown("orm", True))[:3]
+    if first in COVERED:
+        # NOTHING OF THIS SET IS METAL: its blue says where there is cloth and where it has a hole.
+        n.set(Alpha=n.math("GREATER_THAN", metal, 0.5))
+        metal = n.math("MULTIPLY", metal, 0.0)
     cold = corner.outputs["Alpha"]
     heat, metal = n.math("MULTIPLY", n.math("MULTIPLY", metal, n.math("SUBTRACT", 1.0, cold)), life), n.math("MULTIPLY", metal, cold)
     lit = n.mix((0.62, 0.62, 0.64), (1.22, 1.18, 1.12), shade) if war else n.mix((0.22, 0.22, 0.23), (1.35, 1.30, 1.26), shade)
@@ -174,6 +183,10 @@ def built(name, pile, material, sharp=38):
     if len(mesh.polygons) != len(faces):
         raise RuntimeError(f"{name}: Blender dropped a face, so its picture places no longer fit")
     mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", np.vstack(places).astype(np.float32).ravel())
+    if getattr(pile, "second", None) is not None:
+        # HOW FAR FROM ITS FIXED END and the number of its piece, for a material that moves the pieces.
+        mesh.uv_layers.new(name="Piece").data.foreach_set("uv", pile.second[np.concatenate([list(f) for f in faces])].astype(np.float32).ravel())
+        mesh.uv_layers.active_index = 0
     layer = mesh.color_attributes.new("Color", "BYTE_COLOR", "CORNER")
     # Blender keeps these as sRGB; the numbers are meant as they are.
     layer.data.foreach_set("color_srgb", np.vstack(colours).astype(np.float32).ravel())
@@ -208,6 +221,13 @@ def grey(folder, first, cloth=False):
     n = kit.Nodes("grey")
     if cloth:
         first = SECOND.get(first, ("", first))[1]
+    if first in COVERED:
+        holes = n.tree.nodes.new("ShaderNodeTexImage")
+        holes.image = bpy.data.images.load(str(folder / f"{first}_orm.png"), check_existing=True)
+        holes.image.colorspace_settings.name = "Non-Color"
+        blue = n.tree.nodes.new("ShaderNodeSeparateColor")
+        n.put(blue.inputs[0], holes.outputs[0])
+        n.set(Alpha=n.math("GREATER_THAN", blue.outputs[2], 0.5))
     node = n.tree.nodes.new("ShaderNodeTexImage")
     node.image = bpy.data.images.load(str(folder / f"{first}_normal.png"), check_existing=True)
     node.image.colorspace_settings.name = "Non-Color"
@@ -360,6 +380,8 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
     """From the game's camera on a dark and on a light floor with every state side by side, each state once from near, once in grey, and what it is made of from 1.5 m."""
     _, module, _, first, apart, degrees = THINGS[thing]
     under = getattr(importlib.import_module(module), "UNDER", ())
+    if "paint" in how:
+        importlib.import_module(module).main(pictures)
     states = states_of(thing, only)
     if not states:
         raise SystemExit(f"{thing} has no state named {only}")

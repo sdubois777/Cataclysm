@@ -151,6 +151,8 @@ class Rock:
 class Dark(Pile):
     #: What is round keeps to 2 mm (`field.sides_for`).
     fine = True
+    #: Where its surfaces lie in its pictures.
+    strips = STRIPS
 
     def __init__(self, seed):
         super().__init__(seed)
@@ -159,9 +161,9 @@ class Dark(Pile):
         #: How each corner looks outward, where a fine shape was photographed onto a light one (`altar_heads.py`).
         self.looks = []
 
-    @staticmethod
-    def strip(surface):
-        low, high = STRIPS[surface]
+    @classmethod
+    def strip(cls, surface):
+        low, high = cls.strips[surface]
         return low + EDGE, (high - low - 2 * EDGE) * LONG_CM
 
     def add(self, corners, faces, places, held=None, wear=None, shade=None, burn=None):
@@ -178,7 +180,7 @@ class Dark(Pile):
         bright = np.full(len(points), least)
         for at, reach in places:
             bright = np.maximum(bright, np.clip(1.4 - np.linalg.norm(points - at, axis=1) / reach, 0, 1))
-        low, high = STRIPS["iron"]
+        low, high = self.strips["iron"]
         for face, places_, colour in zip(self.faces, self.places, self.colours, strict=True):
             if low < places_[:, 1].mean() < high:
                 colour[:, 1] *= bright[list(face)]
@@ -367,7 +369,7 @@ class Dark(Pile):
         lit = ~burns & (light[faces].mean(1) > 0.04) & (surface == "stone")
         for own, name in ((burns, "coal"), (lit, "lit"), (~burns & ~lit, surface)):
             if own.any():
-                low, high = STRIPS[name]
+                low, high = self.strips[name]
                 places[own] = kit.laid(corners, faces[own], uv[own], (0.0, low + EDGE, 1.0, high - low - 2 * EDGE), 1 / CM, SIZE)
         open_ = rock.field.shade(corners + 0.6 * away, away, (3.0, 7.0, 15.0))
         # EDGES ARE RUBBED LIGHT where little stone lies behind them; ash and dust lie on what looks up.
