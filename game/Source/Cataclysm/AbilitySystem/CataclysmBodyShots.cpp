@@ -25,6 +25,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmImpBodies.h"
@@ -218,7 +219,7 @@ namespace CataclysmBodyShots
 		FVector2D EnemyAt = FVector2D(0, 300);
 		/** Of each kind that has been raised only the first stays, so that it is seen alone. */
 		bool bOneAlone = false;
-		/** When those the player raised are struck, in a fight; never when this is below nought. */
+		/** From when on one the player raised is struck, once, as soon as it neither rises nor strikes; never when this is below nought. */
 		float StruckAt = -1.0f;
 		/** How long a fight is filmed, and when those in it end. */
 		float Seconds = FightSeconds;
@@ -306,6 +307,9 @@ namespace CataclysmBodyShots
 		FCast HuskRises = Raises[1];
 		HuskRises.Seconds = 0.3f;
 		HuskRises.At = FVector2D(200, -90);
+		FCast ReaperRises = RaisesAtAPoint;
+		ReaperRises.Seconds = 0.3f;
+		ReaperRises.At = FVector2D(200, -90);
 		FCast GuardRisesLeft = GuardRises;
 		GuardRisesLeft.At = FVector2D(220, -200);
 		FCast HuskRisesRight = Raises[1];
@@ -375,15 +379,17 @@ namespace CataclysmBodyShots
 				// THE BARROW GUARD AND THE HUSK, each seen half from the side: up from the ground, two blows, a blow taken, and dead. The Imp before them
 				// stands from the beginning and does not die.
 				{.Name = TEXT("guard_5m"), .Stands = {Servants[0]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {GuardRises}, .bOneAlone = true, .StruckAt = 5.0f, .Seconds = 6.6f, .EndsAt = 5.6f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -270), 45.0f}}},
+				 .Casts = {GuardRises}, .bOneAlone = true, .StruckAt = 2.0f, .Seconds = 8.0f, .EndsAt = 5.6f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -270), 45.0f}}},
 				{.Name = TEXT("husk_5m"), .Stands = {Servants[2]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {HuskRises}, .bOneAlone = true, .StruckAt = 5.2f, .Seconds = 6.8f, .EndsAt = 5.8f, .Creatures = {{ECreature::Imp, 1, FVector2D(30, -270), 45.0f}}},
+				 .Casts = {HuskRises}, .bOneAlone = true, .StruckAt = 3.4f, .Seconds = 8.2f, .EndsAt = 5.8f, .Creatures = {{ECreature::Imp, 1, FVector2D(30, -270), 45.0f}}},
+				{.Name = TEXT("reaper_5m"), .Stands = {Servants[1]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+				 .Casts = {ReaperRises}, .bOneAlone = true, .StruckAt = 3.6f, .Seconds = 10.4f, .EndsAt = 7.7f, .Creatures = {{ECreature::Imp, 0, FVector2D(10, -330), 45.0f}}},
 				{.Name = TEXT("guard_and_husk"), .Stands = {Servants[0], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {GuardRisesLeft, HuskRisesRight}, .bOneAlone = true, .StruckAt = 6.2f, .Seconds = 7.6f, .EndsAt = 6.7f,
+				 .Casts = {GuardRisesLeft, HuskRisesRight}, .bOneAlone = true, .StruckAt = 3.4f, .Seconds = 9.1f, .EndsAt = 6.7f,
 				 .Creatures = {{ECreature::Imp, 0, FVector2D(50, -380), 45.0f}, {ECreature::Imp, 1, FVector2D(50, 380), -45.0f}}},
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 10.0f, .EndsAt = 9.0f,
+				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 11.7f, .EndsAt = 9.0f,
 				 .Creatures = {{ECreature::Imp, 0, FVector2D(60, 420), -90.0f}}},
 				// ONE VOIDLING, each movement once in one go, seen from 3 m, its mouth to the camera and the player outside the picture.
 				{.Name = TEXT("voidling_3m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 14.6f, .NearCm = 300.0f,
@@ -1228,7 +1234,10 @@ namespace CataclysmBodyShots
 			if (Scene.bFight)
 			{
 				// THEIR OWN BRAINS DO THE REST.
-				if (Scene.StruckAt >= 0.0f && IsNow(Scene.StruckAt) && !Run.Creatures.IsEmpty() && Run.Creatures[0].IsValid())
+				const UCataclysmMinionBodyComponent* const Shown = UCataclysmMinionBodyComponent::Of(Minion);
+				if (Scene.StruckAt >= 0.0f && Since >= FMath::RoundToInt(Scene.StruckAt * FramesPerSecond) && Shown && Shown->LastFlinchedAt() < 0.0
+					&& Shown->GetSkeletal() && !UCataclysmCreatureAnimInstance::PlaysAOneShot(Shown->GetSkeletal())
+					&& !Run.Creatures.IsEmpty() && Run.Creatures[0].IsValid())
 				{
 					UCataclysmSkillEffects::ApplyHit(Run.Creatures[0].Get(), Minion, 20.0f);
 				}
