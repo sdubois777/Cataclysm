@@ -28,14 +28,14 @@ import voidling_import as shared  # noqa: E402
 HERE = "/Game/Models/Imp"
 
 
-def material(made):
-    graph = creature.Graph("M_Imp")
+def material(made, name="M_Imp", tone=(1, 1, 1)):
+    graph = creature.Graph(name)
     graph.corner("Corner")
     lower = graph.places(imp_skin.BARE)
     for name, kind, what in (("colour", "COLOR", "Colour"), ("normal", "NORMAL", "Normal"), ("rough_shade_heat", "MASKS", "Rest")):
         graph.picture(f"Crust{what}", made[name], kind)
         graph.picture(f"Bare{what}", made[name], kind, lower)
-    graph.inputs["Tone"] = graph.node("VectorParameter", parameter_name=imp_skin.TONE, default_value=unreal.LinearColor(1, 1, 1, 1)), ""
+    graph.inputs["Tone"] = graph.node("VectorParameter", parameter_name=imp_skin.TONE, default_value=unreal.LinearColor(*tone, 1)), ""
     for name, value in ((imp_skin.BURN, 1.0), (imp_skin.SERVED, 0.0), (imp_skin.STRENGTH, 8.0)):
         graph.number(name, value)
     return graph.finish(imp_skin.CODE, imp_skin.ANSWERS)

@@ -121,7 +121,7 @@ def at_time(h, lines, t):
     return pose, np.array((x, y)) + way * speed * (t - begins), turn, burn
 
 
-def in_the_room(folder, only=(), every=1, size=(1280, 720), dots=32):
+def in_the_room(folder, only=(), every=1, size=(1280, 720), dots=20):
     """The film's pictures, named by their number. `only`: which parts; `every`: only each so-manieth picture."""
     bpy.ops.wm.open_mainfile(filepath=models.ROOM)
     scene, there = bpy.context.scene, set(bpy.data.objects)
