@@ -25,7 +25,6 @@ MAY_WAIT = {
     "CataclysmSkillFilm.cpp": "takes the films; nobody plays it",
     "CataclysmModelLookShots.cpp": "takes pictures of looks made of models; nobody plays it",
     "CataclysmKneelShots.cpp": "takes pictures of the kneeling soldiers; nobody plays it",
-    "CataclysmArmourShots.cpp": "takes pictures of two bodies in every armour; nobody plays it",
     "CataclysmParticleEffect.cpp": "what creatures and the floor wear, as they are made",
     "CataclysmSplineEffect.cpp": "the Grave Gatekeeper's beam, asked for early as the boss comes onto the floor",
     "CataclysmTelegraphMarker.cpp": "an enemy's warning must never be missing; its material is asked for early",

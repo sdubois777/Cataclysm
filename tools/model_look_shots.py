@@ -67,8 +67,6 @@ KINDS = {
                  "spike": 6.8, "cut_small": 6.8, "plates_three": 6.8, "stripe": 10.2, "knee": 10.2}),
     # Four soldiers of War twice, the pack's own kneeling loop left and ours right, from 0.2 to 4.2 seconds.
     "Knee": Kind((0.27, 0.4, 0.6, 1.0, 2.0, 3.0, 4.1, 4.3, 4.7), {}),
-    # The Gunner and the Shieldbearer in every armour of their packs: all from the game's camera, then three groups of them near.
-    "Armours": Kind((2.4, 4.4, 6.4, 8.4), {}),
 }
 #: A place counts as changed when its brightness moved by more than this, of 255.
 SEEN = 12
