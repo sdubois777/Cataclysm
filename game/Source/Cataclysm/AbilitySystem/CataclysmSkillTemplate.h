@@ -43,6 +43,28 @@ struct FCataclysmUseStart
 };
 
 /**
+ * WHAT A RUNNING USE OF A SKILL HAS UNDER WAY, by name: what will end it, and what only runs beside that. Filled by
+ * `UCataclysmSkillTemplate::TellWhatRuns`.
+ */
+struct FCataclysmWhatRuns
+{
+	explicit FCataclysmWhatRuns(const UWorld& InWorld) : World(InWorld) {}
+
+	/** A timer after which the use ends, or goes on to what ends it. Nothing when it does not run. */
+	void EndsIt(const TCHAR* Name, const FTimerHandle& Timer);
+	/** Anything else the use will end by. Nothing when `bSo` is false. */
+	void EndsIt(const TCHAR* Name, bool bSo);
+	/** A timer that repeats until something else ends the use. */
+	void AlsoRuns(const TCHAR* Name, const FTimerHandle& Timer);
+
+	const UWorld& World;
+	TArray<FString> EndingIt;
+	TArray<FString> Beside;
+	/** Shots of the use that have not stopped. */
+	int32 ShotsInTheAir = 0;
+};
+
+/**
  * WHAT ONE USE OF A SKILL HOLDS FOR EVERY BLOW IT DEALS, kept for a blow of that same use which lands after the use has
  * ended: the second blow of a strike stating `StrikesAgainAfter`, the Void Warhammer's Fault (2026-12-21).
  *
@@ -1378,6 +1400,14 @@ public:
 	 */
 	bool NeverWaitsForAnotherSkill() const;
 
+	/**
+	 * Whether only a key that has JUST GONE DOWN is a press of this skill, so that a held key neither starts nor ends it. An
+	 * aura, and a buff a row holds as an aura: a press switches one on or off, and the binding presses again on every frame
+	 * the key is held. The owner, 2026-12-24: "you can't toggle the auras on/off". Every other skill may be cast again and
+	 * again by a held key. Asked by `UCataclysmAbilitySystemComponent::ProcessAbilityInput` of `AbilitySystem`'s own skill.
+	 */
+	virtual bool AnswersOnlyAFreshPress(const UAbilitySystemComponent* AbilitySystem) const { return false; }
+
 	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
 	virtual bool PlacesAGadget() const { return false; }
 
@@ -2030,6 +2060,27 @@ public:
 	 * lock; whether it cannot act, is feared, or has a weapon planted.
 	 */
 	FString PressRefusalLine(const UAbilitySystemComponent* AbilitySystem) const;
+
+	/**
+	 * Says what this use has under way. EVERY SHAPE NAMES EVERY WAY ITS USE STAYS OPEN: a way nobody names here is taken for
+	 * a use that will never end, and the next press after a second ends it (`NothingWillEndThisUse`).
+	 */
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const;
+
+	/**
+	 * Whether this use has run for more than a second with nothing left that will end it, so that every press of its key
+	 * would do nothing until the weapon is taken off. The owner, 2026-12-24: "sometimes my heavy attack will stop working
+	 * until I unequip/requip my weapon". Asked by `UCataclysmAbilitySystemComponent::EndAUseNothingWillEnd`.
+	 *
+	 * BY WHAT RUNS AND NOT BY THE ROW'S SECONDS, because deaths and worn rows lengthen a use past them.
+	 */
+	bool NothingWillEndThisUse() const;
+
+	/** The seconds since this use began. Nought when it does not run. */
+	float SecondsOfThisUse() const;
+
+	/** "Compel in Slot.Heavy has run 12.3 s and nothing is left that will end it (beside it: none; shots in the air: 0)". */
+	FString PressUnansweredLine() const;
 
 	/**
 	 * "Fervour 40.0 of 50 (ceiling 40 of 100; reserved 60: 2 thralls 60, 0 Imp 0)": the class resource held against
@@ -4164,6 +4215,9 @@ protected:
 	FTimerHandle SwingTimer;
 
 private:
+	/** The world's time when this use began. */
+	double UseBeganAtSeconds = 0.0;
+
 	/**
 	 * The parameters as stamped, and what `PreActivate` last wrote into `Params`. Issue #3098.
 	 *

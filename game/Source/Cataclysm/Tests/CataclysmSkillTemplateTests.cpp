@@ -2911,13 +2911,8 @@ bool FCataclysmAuraTogglesTest::RunTest(const FString&)
 		return false;
 	}
 
-	// THE KEY COMES UP BEFORE IT GOES DOWN AGAIN, WHICH THIS TEST USED TO SKIP.
-	// Issue #1114. A second press in the running game is always preceded by a
-	// release, and the aura now requires one: without it, a "press" is another
-	// frame of the press that started the aura, because
-	// `ACataclysmPlayerController::Input_AbilitySlotPressed` fires every frame
-	// the key is held. Leaving the release out made this test describe an input
-	// sequence a player cannot produce.
+	// THE KEY COMES UP BEFORE IT GOES DOWN AGAIN, as in play. Issue #1114. That a held key is no second press is
+	// `Cataclysm.AuraKey.`'s.
 	Caster.AbilitySystem->AbilitySpecInputReleased(*Spec);
 
 	// The aura slot has NO COOLDOWN, so nothing else would stop the key being
@@ -2983,9 +2978,15 @@ bool FCataclysmAuraHeldKeyDoesNotRestartItTest::RunTest(const FString&)
 	Caster.Set(UCataclysmVitalAttributeSet::GetManaAttribute(), 1'000.0f);
 	Aura->ManaCostOverride = 1.0f;
 
-	TestTrue(TEXT("the key goes down and the aura comes on"),
-			 Activate(Caster, Aura));
-	TestTrue(TEXT("and it is held"), Aura->IsHeld());
+	// THROUGH THE KEY, FRAME BY FRAME: which press is a new one is the ability system's to say
+	// (`UCataclysmSkillTemplate::AnswersOnlyAFreshPress`), so nothing here may tell the skill itself.
+	const auto KeyDownFrame = [&Caster]()
+	{
+		Caster.AbilitySystem->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Aura));
+		Caster.AbilitySystem->ProcessAbilityInput();
+	};
+	KeyDownFrame();
+	TestTrue(TEXT("the key goes down and the aura comes on, and it is held"), Aura->IsHeld());
 
 	// ONE ACTIVATION, ONE COST. This is the baseline the repeats below are
 	// measured against.
@@ -2993,21 +2994,13 @@ bool FCataclysmAuraHeldKeyDoesNotRestartItTest::RunTest(const FString&)
 	TestEqual(TEXT("one activation charged fifteen per cent"), AfterOnePress,
 			  850.0f, 0.01f);
 
-	FGameplayAbilitySpec* Spec = Caster.AbilitySystem->FindAbilitySpecFromHandle(
-		Aura->GetCurrentAbilitySpecHandle());
-	if (!Spec)
-	{
-		AddError(TEXT("The aura's spec disappeared."));
-		return false;
-	}
-
 	// TEN MORE FRAMES OF THE SAME PRESS, WITH NO RELEASE BETWEEN THEM. This is
 	// what holding the key looks like from the ability's side. Ten rather than
 	// two, because the fault compounded: five frames was enough to kill a
 	// character with 1,449 health left.
 	for (int32 Frame = 0; Frame < 10; ++Frame)
 	{
-		Caster.AbilitySystem->AbilitySpecInputPressed(*Spec);
+		KeyDownFrame();
 	}
 
 	TestTrue(TEXT("the aura is still on after ten held frames"), Aura->IsHeld());
@@ -3017,8 +3010,9 @@ bool FCataclysmAuraHeldKeyDoesNotRestartItTest::RunTest(const FString&)
 	// AND THE TOGGLE STILL WORKS, which is the half that stops this being a fix
 	// that simply disables the feature. Issue #36 requires the aura to switch
 	// off on a second press.
-	Caster.AbilitySystem->AbilitySpecInputReleased(*Spec);
-	Caster.AbilitySystem->AbilitySpecInputPressed(*Spec);
+	Caster.AbilitySystem->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Aura));
+	Caster.AbilitySystem->ProcessAbilityInput();
+	KeyDownFrame();
 
 	TestFalse(TEXT("a press after a release switches it off"), Aura->IsHeld());
 	TestFalse(TEXT("and not for lack of mana"), Aura->bEndedForLackOfMana);

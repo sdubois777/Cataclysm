@@ -1257,9 +1257,9 @@ void ACataclysmHUD::DrawSkillBar()
 		// the health bars use and for the reason recorded on `DrawBar`: the
 		// contrast becomes a property of the box rather than of whatever the
 		// player happens to be standing on.
-		DrawRect(Edge, At.X - Px(BarBackingInsetPx), At.Y - Px(BarBackingInsetPx),
-				 Size + Px(BarBackingInsetPx) * 2.0f,
-				 Size + Px(BarBackingInsetPx) * 2.0f);
+		const float EdgeDeep = Box.bAuraOn
+			? (UCataclysmSkillBar::AuraBorderPx + UCataclysmSkillBar::AuraEdgePx) * Scale : Px(BarBackingInsetPx);
+		DrawRect(Edge, At.X - EdgeDeep, At.Y - EdgeDeep, Size + EdgeDeep * 2.0f, Size + EdgeDeep * 2.0f);
 
 		// THE SKILL'S PICTURE, or the plain box for a skill without one and while its picture loads: no frame waits for it.
 		const UTexture2D* const Picture =
@@ -1301,6 +1301,18 @@ void ACataclysmHUD::DrawSkillBar()
 			DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmExperienceBar::FillHex), At.X,
 					 At.Y + Size - UCataclysmSkillBar::LevelBarPx * Scale,
 					 Size * FMath::Clamp(Box.SkillLevelFraction, 0.0f, 1.0f), UCataclysmSkillBar::LevelBarPx * Scale);
+		}
+
+		// AN AURA THAT IS ON: a border round its box and a glow over the picture's rim, under every word of the box. By real
+		// time, so it breathes while the game is paused too. 2026-12-24.
+		if (Box.bAuraOn)
+		{
+			for (const FCataclysmBoxGlowPart& Part :
+				 UCataclysmSkillBar::AuraBorderFor(At, Scale, Pawn->GetWorld()->GetRealTimeSeconds()))
+			{
+				const FVector2D Wide = Part.Where.GetSize();
+				DrawRect(Box.AuraColour.CopyWithNewOpacity(Part.Strength), Part.Where.Min.X, Part.Where.Min.Y, Wide.X, Wide.Y);
+			}
 		}
 
 		if (UCataclysmSkillBar::LockIsDrawn(Box))

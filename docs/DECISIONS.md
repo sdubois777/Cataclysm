@@ -92,6 +92,45 @@ accepted the plan for both weapons, the wide swings of Unchained Fury included.
 
 ---
 
+## 2026-12-24 — An aura goes on and off by a fresh press and its box has a border while it is on; a press always gets a skill going again; a key gets its skill back with the weapon
+
+**SAID FIRST.** Nobody has played it. Why the owner's heavy attacks stopped answering is **not proved**: two causes were found and corrected, and neither is
+shown to be theirs.
+
+**THE OWNER'S WORDS, 2026-12-24:** "I've noticed in game sometimes my heavy attack will stop working until I unequip/requip my weapon, and you can't toggle
+the auras on/off. They're permanently on unless you unequip the weapon. Aura should have a border or something that shows when they're active as well." Asked
+whether it was always Restless Spirits: "Others too".
+
+**RULED BY THE COORDINATING SESSION**, 2026-12-24, and not by the owner:
+
+- **An aura goes on or off only by a key that has just gone down.** A held key does neither, however long it is held. A press kept for a leap's landing counts
+  as one fresh press. The same for a buff that a row holds as an aura, on every key. Until now a held key pressed again in every frame, so the press that
+  switched an aura off switched it on one frame later.
+- **While it is on, its box has a closed border of 3 pixels** at 100% interface size in its damage type's colour, made lighter until it stands out, and a glow
+  of 6 pixels inward; both go between 75% and 100% of their strength in 2 seconds. It goes with the skill and not with the key. Nothing else has it: not a
+  buff that runs for its time, nor an aura that does.
+- **A key whose skill left with a weapon gets it back when the weapon comes back**, if what the game put there in its place came from a weapon that was
+  already worn then, or is gone itself. The owner's shield had put Fortress on the Ultimate key while the wand was off for 1.3 seconds, and Requiem had to be
+  put back by hand. **A skill of a weapon put on later keeps its key as long as that weapon is worn**, and so does one the player has put there by hand
+  meanwhile: the owner's rule of issue 837, "the keys stay as they are", stays for both. What the player chose by hand returned already.
+- **A use that nothing will end any more is ended by the next press, which starts the skill.** So a weapon never has to come off for it, whatever the cause.
+  It is looked for when a key is pressed, for that skill and for every skill the press would wait for.
+
+**JUDGED WHILE BUILDING, to be objected to:** a use is over its time when it has run for a second and no timer and no shot in flight is left that
+will end it. Its row's seconds are not asked, because kills and worn rows lengthen a use. A load forgets which skill left with a weapon.
+
+**THE TWO CAUSES CORRECTED.** A shot taken out of the world in flight never told its skill, whose use then waited for ever. And since #3511, with two attack
+keys held, one no longer wipes the other's saved press; that is not in the build the owner played. In their logs it left the heavy attack without an answer 58
+times for a second or more.
+
+**THE LOG SAYS** "PRESS UNANSWERED: ..." with what the use waits for when the second rule above acts, an error in a test and a warning in play, and "PRESS TO A
+SCREEN: ..." once when a press goes to an open screen.
+
+**TESTS.** `Cataclysm.AuraKey.`, `Cataclysm.AuraBorder.`, `Cataclysm.EverySkillAnswers.` and `Cataclysm.SkillDefaults.AKeyGetsItsSkillBackWithTheWeaponThatTookIt`
+and `Cataclysm.SkillDefaults.AWeaponPutOnLaterKeepsItsKeysWhenTheOldOneComesBackInTheOtherHand`
+
+---
+
 ## 2026-12-24 — Motion blur is off in the whole game
 
 **SAID FIRST.** Nobody has played it. It was judged from pictures.

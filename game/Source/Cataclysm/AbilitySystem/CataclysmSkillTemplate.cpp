@@ -2414,6 +2414,8 @@ void UCataclysmSkillTemplate::PreActivate(const FGameplayAbilitySpecHandle Handl
 	Params = UCataclysmShapeParamRows::ParamsFor(StampedParams, Shape(), SkillTags, RowOwnerIn(ActorInfo));
 	LastRebuiltParams = Params;
 	bParamsRebuilt = true;
+	const UWorld* const Playing = GetWorld();
+	UseBeganAtSeconds = Playing ? Playing->GetTimeSeconds() : 0.0;
 	Super::PreActivate(Handle, ActorInfo, ActivationInfo, OnGameplayAbilityEndedDelegate, TriggerEventData);
 }
 
@@ -2703,6 +2705,67 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 						   *ChargesPart, YesNo(bLocked), YesNo(Who && UCataclysmSkillEffects::CannotAct(Who)),
 						   YesNo(Who && UCataclysmFear::IsFeared(Who)),
 						   YesNo(Who && ACataclysmPlantedWeapon::HeldBy(Who) != nullptr), *TrapPart, *RepeatPart);
+}
+
+void FCataclysmWhatRuns::EndsIt(const TCHAR* const Name, const FTimerHandle& Timer)
+{
+	if (World.GetTimerManager().IsTimerActive(Timer))
+	{
+		EndingIt.Add(Name);
+	}
+}
+
+void FCataclysmWhatRuns::EndsIt(const TCHAR* const Name, const bool bSo)
+{
+	if (bSo)
+	{
+		EndingIt.Add(Name);
+	}
+}
+
+void FCataclysmWhatRuns::AlsoRuns(const TCHAR* const Name, const FTimerHandle& Timer)
+{
+	if (World.GetTimerManager().IsTimerActive(Timer))
+	{
+		Beside.Add(Name);
+	}
+}
+
+void UCataclysmSkillTemplate::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Runs.EndsIt(TEXT("the swing"), SwingTimer);
+}
+
+float UCataclysmSkillTemplate::SecondsOfThisUse() const
+{
+	const UWorld* const World = GetWorld();
+	return World && IsActive() ? static_cast<float>(World->GetTimeSeconds() - UseBeganAtSeconds) : 0.0f;
+}
+
+bool UCataclysmSkillTemplate::NothingWillEndThisUse() const
+{
+	const UWorld* const World = GetWorld();
+	if (!World || SecondsOfThisUse() <= 1.0f)
+	{
+		return false;
+	}
+	FCataclysmWhatRuns Runs(*World);
+	TellWhatRuns(Runs);
+	return Runs.EndingIt.IsEmpty();
+}
+
+FString UCataclysmSkillTemplate::PressUnansweredLine() const
+{
+	const UWorld* const World = GetWorld();
+	if (!World)
+	{
+		return SkillName;
+	}
+	FCataclysmWhatRuns Runs(*World);
+	TellWhatRuns(Runs);
+	return FString::Printf(TEXT("%s in %s has run %.1f s and nothing is left that will end it (beside it: %s; shots in the air: %d)"),
+						   *SkillName, *CataclysmAbilitySlots::Tag(Slot).ToString(), SecondsOfThisUse(),
+						   Runs.Beside.IsEmpty() ? TEXT("none") : *FString::Join(Runs.Beside, TEXT(", ")), Runs.ShotsInTheAir);
 }
 
 bool UCataclysmSkillTemplate::CanActivateAbility(

@@ -63,6 +63,8 @@ class CATACLYSM_API UCataclysmStrikeSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Strike; }
 
 	/** Once round for one that an enchantment or a node lets strike on every side, a level sweep for half a circle. */
@@ -1825,6 +1827,8 @@ class CATACLYSM_API UCataclysmProjectileSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Projectile; }
 
 	/** One that pierces strikes a line and not an area. One that does not lands where it was aimed. */
@@ -3422,6 +3426,15 @@ private:
 	void OnProjectileFinished(ACataclysmProjectile* Projectile);
 
 	/**
+	 * Called when one of this skill's shots is taken out of the world before it stopped (`ACataclysmProjectile::OnRemoved`):
+	 * the use waits for it no longer, and ends if it waited for nothing else. Nothing lands and nothing is left.
+	 */
+	void OnShotRemoved(ACataclysmProjectile* Shot);
+
+	/** A shot in the air for longer than this is waited for no more (`TellWhatRuns`): far above every row's flight. */
+	static constexpr double LongestFlightSeconds = 30.0;
+
+	/**
 	 * Called when a projectile a rack threw stops: what `FinishOneShot` leaves, and nothing about the use, which the rack's
 	 * count or its time ends. Issue #3098: until 2026-12-05 nothing was hooked to a rack's axe, so each skipped its ground,
 	 * its zone, the minions it detonates, the curses it spreads, the line it binds and the weapon it buries.
@@ -3536,6 +3549,8 @@ class CATACLYSM_API UCataclysmSelfBuffSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::SelfBuff; }
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
@@ -3830,6 +3845,12 @@ public:
 
 	/** A buff a row holds as an aura is only switched on (Burning Wrath's enchantment): no cost, no cooldown. See the base. */
 	virtual bool OnlySwitchesOn() const override;
+
+	/** On the key that holds it as an aura, whether it is on or off. See the base. */
+	virtual bool AnswersOnlyAFreshPress(const UAbilitySystemComponent* AbilitySystem) const override
+	{
+		return bHeldAsAura || HeldAsAuraWithRows(AbilitySystem);
+	}
 
 	virtual bool ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const override;
 	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const override;
@@ -5217,9 +5238,6 @@ private:
 	/** True while this buff holds a reservation on its holder's ability system, so its end gives it back. */
 	bool bTookAuraReservation = false;
 
-	/** True once the key that turned the held aura on has come up, so the next press turns it off. Issue #1114. */
-	bool bKeyReleasedSinceHeld = false;
-
 	/** Takes the count of burning enemies again every `HeldRecountEverySeconds` while the buff is held as an aura. */
 	FTimerHandle HeldRecountTimer;
 
@@ -5248,6 +5266,8 @@ class CATACLYSM_API UCataclysmMovementSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	/** How far before the body that came out the line of its own effect ends: two fifths of the way when that is less. */
 	static constexpr double StopsShortOfTheBodyCm = 110.0;
 
@@ -7489,6 +7509,8 @@ class CATACLYSM_API UCataclysmSummonSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Summon; }
 
 	/**
@@ -8113,6 +8135,8 @@ class CATACLYSM_API UCataclysmDeployableSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override
 	{
 		return ECataclysmSkillShape::Deployable;
@@ -8301,6 +8325,8 @@ class CATACLYSM_API UCataclysmAuraSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	UCataclysmAuraSkill();
 
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Aura; }
@@ -8339,6 +8365,15 @@ public:
 
 	/** One with no duration, no cooldown and no price of its own is only switched on. See the base. */
 	virtual bool OnlySwitchesOn() const override;
+
+	/**
+	 * An aura that is switched on and off, always. One with a duration of its own (Living Pyre) is cast again by a held key as
+	 * any skill is, and only a fresh press ends it before its time. See the base.
+	 */
+	virtual bool AnswersOnlyAFreshPress(const UAbilitySystemComponent* AbilitySystem) const override
+	{
+		return Params.Duration <= 0.0f || IsActive();
+	}
 
 	/** Whether this aura, switched on, would hold a reservation: toggled, and its slot reserves something. */
 	bool Reserves(const UAbilitySystemComponent* AbilitySystem) const;
@@ -8403,29 +8438,6 @@ public:
 	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle,
 							  const FGameplayAbilityActorInfo* ActorInfo,
 							  const FGameplayAbilityActivationInfo ActivationInfo) override;
-
-	/**
-	 * The key came up. Nothing happens here except arming the switch-off above.
-	 *
-	 * WHY A TOGGLE HAS TO WATCH FOR THE RELEASE. Issue #1114.
-	 * `ACataclysmPlayerController::Input_AbilitySlotPressed` is bound to
-	 * `ETriggerEvent::Triggered`, which fires EVERY FRAME the key is held -- its
-	 * own comment says so, from issue #1016 -- and that is right for a skill
-	 * with a cooldown, where holding the button keeps casting.
-	 *
-	 * THE AURA SLOT HAS NO COOLDOWN, so nothing rate-limited it. Holding the key
-	 * activated the aura on one frame, switched it off on the next, activated it
-	 * again on the third, and every activation paid a full health cost. The
-	 * project owner pressed the key once on 2026-08-31 and the log recorded five
-	 * costs of about 253 health inside 117 milliseconds, which killed them.
-	 *
-	 * SO THE SWITCH-OFF NOW NEEDS A RELEASE FIRST. A press arriving while the
-	 * key was never let go is a repeat frame of the press that started the aura,
-	 * and does nothing.
-	 */
-	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle,
-							   const FGameplayAbilityActorInfo* ActorInfo,
-							   const FGameplayAbilityActivationInfo ActivationInfo) override;
 
 	/** One pulse: burn everything inside. No mana since 2026-11-27. Driven by tests too. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
@@ -8761,18 +8773,6 @@ private:
 
 	/** The world's time when this use began, for `StrikesFromBehindAsItBegins`. */
 	double BeganAtSeconds = 0.0;
-
-	/**
-	 * Whether the key has come up since this activation started.
-	 *
-	 * FALSE UNTIL `InputReleased` ARRIVES, which is what makes the switch-off
-	 * need a second, separate press rather than the next frame of the first
-	 * one. Issue #1114. Reset in `ActivateAbility` rather than in `EndAbility`,
-	 * because the aura also ends for reasons that are not a key press -- running
-	 * out of mana, or a duration expiring -- and a fresh activation is the only
-	 * moment at which "the key has not been let go yet" is true again.
-	 */
-	bool bKeyReleasedSinceActivation = false;
 
 	/**
 	 * Every ally currently carrying this aura's bonus, and the handle to take

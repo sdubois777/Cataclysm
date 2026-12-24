@@ -242,6 +242,20 @@ namespace
 // Strike -- Molten Cleave, Searing Hook, Pyroclasm
 // ==========================================================================
 
+void UCataclysmStrikeSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the hold"), HoldTimer);
+	Runs.EndsIt(TEXT("the spin's end"), FinishTimer);
+	Runs.EndsIt(TEXT("the planted weapon's time"), WindowTimer);
+	// EACH OF THESE COUNTS ITS OWN BEATS AND ENDS THE USE AFTER THE LAST.
+	Runs.EndsIt(TEXT("the ring"), RingTimer);
+	Runs.EndsIt(TEXT("the hauls"), HaulTimer);
+	Runs.EndsIt(TEXT("the bowls"), BowlTimer);
+	Runs.EndsIt(TEXT("the wave"), WaveTimer);
+	Runs.AlsoRuns(TEXT("the spin"), RepeatTimer);
+}
+
 void UCataclysmStrikeSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -5882,6 +5896,7 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	Shot->CastBy = FreeRepeatCastBy;
 	Shot->StartedFrom = StartsFrom.Body;
 	Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
+	Shot->OnRemoved.AddUObject(this, &UCataclysmProjectileSkill::OnShotRemoved);
 
 	// AND COLLAPSING STAR'S ONE PULL OF THE USE GOES WITH ITS FIRST SHOT, which makes it where it bursts (2026-12-22).
 	Shot->bMakesTheCollapse = Shot->bStrikesAnArea && bCollapseIsDue;
@@ -6405,6 +6420,45 @@ void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
 		/*bInKeepsItsBlast=*/Params.Bounces <= 0);
 }
 
+void UCataclysmProjectileSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the cast's delay"), CastDelayTimer);
+	Runs.EndsIt(TEXT("the rack's time"), RackTimer);
+	Runs.EndsIt(TEXT("the lance's stay"), LanceStays);
+	Runs.EndsIt(TEXT("the spear's stay"), SpearStays);
+	for (const FTimerHandle& Each : EruptionTimers)
+	{
+		Runs.EndsIt(TEXT("an eruption"), Each);
+	}
+	// THROWN OR GATHERED UNTIL THE KEY COMES UP, OR UNTIL A STATED NUMBER IS OUT.
+	Runs.EndsIt(TEXT("the key"), (bHeldRackThisUse || bGathering) && Runs.World.GetTimerManager().IsTimerActive(ThrowTimer));
+	Runs.EndsIt(TEXT("the second bursts"), bWaitingForItsBolts && SecondBurstsPending > 0);
+	Runs.AlsoRuns(TEXT("the throws"), ThrowTimer);
+
+	// A SHOT THIS USE WAITS FOR, WHICH STOPS AT ITS RANGE, and none that has flown for longer than any row states.
+	const auto Count = [&Runs](const ACataclysmProjectile* const Shot)
+	{
+		if (IsValid(Shot) && !Shot->bFinished)
+		{
+			++Runs.ShotsInTheAir;
+			Runs.EndsIt(TEXT("a shot in the air"), Shot->GetGameTimeSinceCreation() < LongestFlightSeconds);
+		}
+	};
+	Count(InFlight);
+	for (const ACataclysmProjectile* const Each : AlsoInFlight)
+	{
+		Count(Each);
+	}
+	if (bWaitingForItsBolts)
+	{
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Each : RackShotsOfThisUse)
+		{
+			Count(Each.Get());
+		}
+	}
+}
+
 void UCataclysmProjectileSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -6419,6 +6473,9 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	bLanceStands = false;
 	bRecalling = false;
 	Recalls = 0;
+	// AND IT WAITS FOR NO SHOT OF AN EARLIER USE, which was cut short with one still in the air.
+	InFlight = nullptr;
+	AlsoInFlight.Reset();
 	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
 	{
 		return;
@@ -7904,6 +7961,44 @@ void UCataclysmProjectileSkill::OnRackShotFinished(ACataclysmProjectile* Project
 		bWaitingForItsBolts = false;
 		StopThrowing();
 	}
+}
+
+void UCataclysmProjectileSkill::OnShotRemoved(ACataclysmProjectile* Shot)
+{
+	// A RACK THAT WAITED FOR ITS BOLTS, as `OnRackShotFinished` ends it.
+	RackShotsOfThisUse.Remove(Shot);
+	if (bWaitingForItsBolts && IsActive() && RackShotsInTheAir() == 0 && SecondBurstsPending <= 0)
+	{
+		bWaitingForItsBolts = false;
+		StopThrowing();
+		return;
+	}
+
+	// ONE THIS USE DOES NOT WAIT FOR changes nothing: an earlier use's, or a rack's that throws on.
+	if (!Shot || (Shot != InFlight && !AlsoInFlight.Contains(Shot)))
+	{
+		return;
+	}
+	AlsoInFlight.Remove(Shot);
+	if (Shot == InFlight)
+	{
+		InFlight = nullptr;
+		if (!AlsoInFlight.IsEmpty())
+		{
+			InFlight = AlsoInFlight[0];
+			AlsoInFlight.RemoveAt(0);
+		}
+	}
+	if (InFlight || !IsActive())
+	{
+		return;
+	}
+	if (EruptionsPending > 0)
+	{
+		bWaitingForEruptions = true;
+		return;
+	}
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
 }
 
 void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
@@ -9761,6 +9856,17 @@ void UCataclysmProjectileSkill::Return()
 // SelfBuff -- Burning Wrath, Martyr's Ember
 // ==========================================================================
 
+void UCataclysmSelfBuffSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("its next press"), bHeldAsAura);
+	Runs.EndsIt(TEXT("its time"), FinishTimer);
+	Runs.EndsIt(TEXT("the caster's next step"), MovedCheckTimer);
+	Runs.EndsIt(TEXT("its gadget"), GadgetHoldTimer);
+	Runs.AlsoRuns(TEXT("its beat"), RepeatTimer);
+	Runs.AlsoRuns(TEXT("its seconds"), SecondTimer);
+}
+
 void UCataclysmSelfBuffSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -10085,7 +10191,6 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		else if (bHoldsAsAura)
 		{
 			bHeldAsAura = true;
-			bKeyReleasedSinceHeld = false;
 			bTookAuraReservation = false;
 			if (UCataclysmAbilitySystemComponent* Reserving = Cast<UCataclysmAbilitySystemComponent>(
 					ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
@@ -12335,12 +12440,6 @@ void UCataclysmSelfBuffSkill::InputReleased(const FGameplayAbilitySpecHandle Han
 {
 	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
 	bKeyReleasedThisUse = true;
-	// AND FOR A BUFF HELD AS AN AURA, the release its next press needs before it turns the aura off (Burning Wrath's
-	// skill enchantment, DEM-GAX-P-5, 2026-12-19).
-	if (bHeldAsAura)
-	{
-		bKeyReleasedSinceHeld = true;
-	}
 }
 
 void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
@@ -12349,17 +12448,12 @@ void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Hand
 {
 	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
 
-	// A BUFF HELD AS AN AURA: THE NEXT PRESS TURNS IT OFF, AND ONLY AFTER A RELEASE, for the reason
-	// `UCataclysmAuraSkill::InputPressed` gives (issue #1114): the press arrives every frame the key is held. AND THAT
-	// PRESS DOES NOTHING ELSE: a press of a held aura never also strikes as Battle Rage's row would (ruled by the
-	// coordinating session, 2026-12-19, when Demonic batch 4 and War batch 3 each overrode this function and the merge
-	// joined them). Burning Wrath's skill enchantment, DEM-GAX-P-5.
+	// A BUFF HELD AS AN AURA: THE NEXT PRESS TURNS IT OFF, and only a key that has just gone down comes here
+	// (`AnswersOnlyAFreshPress`). AND THAT PRESS DOES NOTHING ELSE: a press of a held aura never also strikes as Battle
+	// Rage's row would (ruled by the coordinating session, 2026-12-19). Burning Wrath's skill enchantment, DEM-GAX-P-5.
 	if (bHeldAsAura)
 	{
-		if (bKeyReleasedSinceHeld)
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
-		}
+		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
 		return;
 	}
 
@@ -15366,6 +15460,21 @@ bool UCataclysmMovementSkill::CarriesOnWhomItReachesFirst() const
 {
 	return Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies && Params.MaxTargets > 0
 		&& ForcedMovementNames(TEXT("Drag")) && !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"));
+}
+
+void UCataclysmMovementSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the way's end"), StopTimer);
+	Runs.EndsIt(TEXT("the return's window"), ReturnWindowTimer);
+	Runs.EndsIt(TEXT("the next rush"), RushTimer);
+	Runs.EndsIt(TEXT("the sink"), SinkTimer);
+	Runs.EndsIt(TEXT("the hang"), HangTimer);
+	Runs.EndsIt(TEXT("the time under the floor"), UnderTimer);
+	Runs.EndsIt(TEXT("the time inside an enemy"), StayTimer);
+	// A CHAIN FROM ENEMY TO ENEMY COUNTS ITS OWN STEPS AND ENDS THE USE AFTER THE LAST.
+	Runs.EndsIt(TEXT("the arrivals"), FlickerTimer);
+	Runs.AlsoRuns(TEXT("the walk"), AdvanceTimer);
 }
 
 void UCataclysmMovementSkill::ActivateAbility(
@@ -20338,6 +20447,12 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 	return Machine;
 }
 
+void UCataclysmDeployableSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the gadgets standing"), RecallCheckTimer);
+}
+
 void UCataclysmDeployableSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -21421,6 +21536,13 @@ ACataclysmMinion* UCataclysmSummonSkill::RaiseOneMoreIfRolled(const ACataclysmMi
 	return More;
 }
 
+void UCataclysmSummonSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the rift's end"), CollapseTimer);
+	Runs.AlsoRuns(TEXT("what rises"), SpawnTimer);
+}
+
 void UCataclysmSummonSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -22034,38 +22156,24 @@ void UCataclysmAuraSkill::InputPressed(
 	// there is nothing to wait for on a toggle -- so this is the only thing
 	// stopping the key from being pressed to no effect while it runs.
 	//
-	// AND IT NEEDS A RELEASE FIRST, WHICH IS THE WHOLE OF ISSUE #1114. The press
-	// this reacts to arrives EVERY FRAME the key is held, because
-	// `ACataclysmPlayerController::Input_AbilitySlotPressed` is bound to
-	// `ETriggerEvent::Triggered`. Without waiting for a release, holding the key
-	// switched the aura off on one frame and
-	// `UCataclysmAbilitySystemComponent::ProcessAbilityInput` started it again
-	// on the next, and every start paid a full health cost. One press by the
-	// project owner on 2026-08-31 charged five costs of about 253 health inside
-	// 117 milliseconds and killed them.
-	//
-	// EVERY OTHER SLOT WAS SAFE FROM THIS BECAUSE IT HAS A COOLDOWN. Holding a
-	// key on those repeats the cast, which issue #1016's comment says is wanted,
-	// and the cooldown decides how often. The aura is the only slot with none.
-	if (bHeld && bKeyReleasedSinceActivation)
+	// ONLY A KEY THAT HAS JUST GONE DOWN COMES HERE. The binding presses on EVERY FRAME a key is held
+	// (`ETriggerEvent::Triggered`), and `UCataclysmAbilitySystemComponent::ProcessAbilityInput` tells an aura of the first alone
+	// (`AnswersOnlyAFreshPress`). Issue #1114, 2026-08-31: one held press switched an aura on and off again and again and paid
+	// five times. The owner, 2026-12-24, "you can't toggle the auras on/off": the press that ended one started it again a frame
+	// later, for the check stood here and asked only whether the key had come up since the start.
+	if (bHeld)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo,
 				   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
 	}
 }
 
-void UCataclysmAuraSkill::InputReleased(
-	const FGameplayAbilitySpecHandle Handle,
-	const FGameplayAbilityActorInfo* ActorInfo,
-	const FGameplayAbilityActivationInfo ActivationInfo)
+void UCataclysmAuraSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
 {
-	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
-
-	// THE RELEASE ENDS NOTHING, AND ARMS THE SWITCH-OFF. A toggle stays on when
-	// the key comes up; that is what makes it a toggle rather than a hold. What
-	// the release changes is that the NEXT press is a new press rather than
-	// another frame of the one that started the aura.
-	bKeyReleasedSinceActivation = true;
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("its next press"), Params.Duration <= 0.0f);
+	Runs.EndsIt(TEXT("its time"), FinishTimer);
+	Runs.AlsoRuns(TEXT("its beat"), PulseTimer);
 }
 
 void UCataclysmAuraSkill::ActivateAbility(
@@ -22128,13 +22236,6 @@ void UCataclysmAuraSkill::ActivateAbility(
 			SomeoneDiedHandle = Events->OnDeath.AddUObject(this, &UCataclysmAuraSkill::OnSomeoneDied);
 		}
 	}
-
-	// AND THE KEY COUNTS AS STILL DOWN UNTIL A RELEASE ARRIVES. Issue #1114.
-	// Cleared here rather than in `EndAbility`, because the aura also ends for
-	// reasons that are not a key press -- no longer fitting its holder's mana, or
-	// a duration expiring -- and a fresh activation is the only moment at which
-	// "the key has not been let go yet" is true again.
-	bKeyReleasedSinceActivation = false;
 
 	// AND A TOGGLED AURA HOLDS ITS RESERVATION FROM NOW UNTIL IT ENDS, ruled 2026-11-27 under the owner's choice
 	// "Reserve, don't drain". `CheckCost` has already found the room. NOT FIXED: the holder's ability system asks it

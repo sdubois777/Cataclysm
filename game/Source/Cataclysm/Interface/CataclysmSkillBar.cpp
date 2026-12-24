@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -1102,6 +1103,46 @@ bool UCataclysmSkillBar::Enabled()
 	return CVarCataclysmShowSkillBar.GetValueOnAnyThread() != 0;
 }
 
+float UCataclysmSkillBar::AuraBreathAt(const double Seconds)
+{
+	const float Up = 0.5f + 0.5f * static_cast<float>(FMath::Cos(UE_DOUBLE_TWO_PI * FMath::Fmod(Seconds, AuraBreathSeconds) / AuraBreathSeconds));
+	return FMath::Lerp(AuraBreathLeast, 1.0f, Up);
+}
+
+FLinearColor UCataclysmSkillBar::AuraBorderColour(const FLinearColor& Primary)
+{
+	const float Light = 0.2126f * Primary.R + 0.7152f * Primary.G + 0.0722f * Primary.B;
+	const float White = Light >= AuraColourLeastLight ? 0.0f : (AuraColourLeastLight - Light) / (1.0f - Light);
+	FLinearColor Out = FMath::Lerp(Primary, FLinearColor::White, White);
+	Out.A = 1.0f;
+	return Out;
+}
+
+TArray<FCataclysmBoxGlowPart> UCataclysmSkillBar::AuraBorderFor(const FVector2D& Origin, const float Scale, const double Seconds)
+{
+	TArray<FCataclysmBoxGlowPart> Parts;
+	// A CLOSED RING `Deep` THICK WHOSE OUTER EDGE LIES `Out` OUTSIDE THE BOX. The upper and lower strips have the corners, so
+	// that a strip seen through is nowhere drawn twice.
+	const auto Ring = [&](const float Out, const float Deep, const float Strength)
+	{
+		const FVector2D Min = Origin - FVector2D(Out * Scale, Out * Scale);
+		const FVector2D Max = Origin + FVector2D((BoxSizePx + Out) * Scale, (BoxSizePx + Out) * Scale);
+		const double D = Deep * Scale;
+		Parts.Add({FBox2D(Min, FVector2D(Max.X, Min.Y + D)), Strength});
+		Parts.Add({FBox2D(FVector2D(Min.X, Max.Y - D), Max), Strength});
+		Parts.Add({FBox2D(FVector2D(Min.X, Min.Y + D), FVector2D(Min.X + D, Max.Y - D)), Strength});
+		Parts.Add({FBox2D(FVector2D(Max.X - D, Min.Y + D), FVector2D(Max.X, Max.Y - D)), Strength});
+	};
+	const float Breath = AuraBreathAt(Seconds);
+	Ring(AuraBorderPx, AuraBorderPx, Breath);
+	const int32 Rings = FMath::RoundToInt(AuraGlowPx);
+	for (int32 Inward = 0; Inward < Rings; ++Inward)
+	{
+		Ring(static_cast<float>(-Inward), 1.0f, Breath * 0.6f * (1.0f - static_cast<float>(Inward) / Rings));
+	}
+	return Parts;
+}
+
 TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bool bWithThePopupsFacts)
 {
 	TArray<FCataclysmSkillBarSlot> Bar;
@@ -1232,6 +1273,21 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 			{
 				Box.bAffordable = Box.bAffordable && (Buff->IsHeldAsAura() || Buff->HasRoomToHoldAsAnAura(Abilities));
 			}
+		}
+
+		// AND WHETHER IT IS AN AURA THAT IS ON until a press ends it: the box gets its border. Not one that ends by itself, nor
+		// a buff that does. 2026-12-24.
+		const UCataclysmAuraSkill* const AuraSkill = Cast<UCataclysmAuraSkill>(Ability);
+		const UCataclysmSelfBuffSkill* const BuffSkill = Cast<UCataclysmSelfBuffSkill>(Ability);
+		if (Ability->IsInstantiated() && Ability->IsActive()
+			&& ((AuraSkill && AuraSkill->IsHeld() && AuraSkill->Params.Duration <= 0.0f) || (BuffSkill && BuffSkill->IsHeldAsAura())))
+		{
+			FLinearColor Primary = FLinearColor::White;
+			FLinearColor Secondary;
+			UCataclysmElementVisuals::ColoursFor(CastChecked<UCataclysmSkillTemplate>(Ability)->TypeItsEffectsAreDrawnAs(),
+												 Primary, Secondary);
+			Box.bAuraOn = true;
+			Box.AuraColour = AuraBorderColour(Primary);
 		}
 
 		// THE LOCK IS ASKED PER BOX, WITH THIS SKILL'S OWN TAGS. Issue #1810.

@@ -1,0 +1,884 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Dungeon/CataclysmFloorContents.h"
+#include "Engine/DataTable.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmInventoryComponent.h"
+#include "Items/CataclysmItem.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Items/CataclysmWearing.h"
+#include "Misc/ScopeExit.h"
+#include "Tests/CataclysmKeyedPlayer.h"
+#include "Tests/CataclysmVoidSkillFixture.h"
+
+/**
+ * EVERY BUILT SKILL ANSWERS ITS KEY AGAIN, WHATEVER BROKE INTO ITS USE. The owner, 2026-12-24: "I've noticed in game sometimes
+ * my heavy attack will stop working until I unequip/requip my weapon", and of which attacks: "Others too".
+ *
+ * A PRESS OF A SKILL WHOSE USE NEVER ENDS DOES NOTHING, and taking the weapon off ends it, because that takes the skill away. So
+ * each test here uses every skill of game/Data/WeaponSkills.csv that is built, by its own key, breaks into the use in one way,
+ * lets the longest time pass, and asks two things: that the use is over, and that a fresh press starts the skill.
+ *
+ * EACH BREAK IS MADE TWICE, during the wind-up of the blow and after it. A test's player plays no clips, so its blows land in the
+ * frame of the press; the wind-up is given by the row that delays a blow, `blow_delay_seconds`.
+ *
+ * ONE TEST FOR EACH WAY, so that a failure names the way, and no test runs over half a minute.
+ */
+namespace CataclysmEverySkillAnswersTest
+{
+	using CataclysmKeyedPlayer::FKeyedPlayer;
+	using CataclysmKeyedPlayer::KeyedFrameSeconds;
+	using CataclysmVoidLastSkillsTest::FLastVoidCreature;
+
+	/** Uses of a skill after which it is no longer waited for. */
+	constexpr float EveryLongestUseSeconds = 45.0f;
+	constexpr float EveryWindUpSeconds = 0.5f;
+
+	/** One skill in the middle of its use. */
+	struct FEveryUse
+	{
+		FKeyedPlayer& Keys;
+		UCataclysmSkillTemplate* Skill = nullptr;
+		TUniquePtr<FLastVoidCreature>& Enemy;
+		FName Row;
+		/** Another skill that broke in and may run on after this one: the fresh press waits for it too. */
+		FGameplayAbilitySpecHandle Also;
+	};
+
+	struct FEveryWay
+	{
+		/** What breaks in. */
+		TFunction<void(FEveryUse&)> Breaks = [](FEveryUse&) {};
+		/** The key stays down for a second after the break; otherwise it comes up two frames after it went down. */
+		bool bHeld = false;
+		bool bNoTarget = false;
+		/** Pressed first, so that the skill's own press is saved, and the key is up again before it is used. */
+		bool bSaved = false;
+		/** A row worn, and the shape it is for. */
+		const TCHAR* Stat = nullptr;
+		float Value = 0.0f;
+		ECataclysmSkillShape Only = ECataclysmSkillShape::None;
+		/** Without the uses that are broken into during the wind-up. */
+		bool bOnlyAfterTheBlow = false;
+		/** Which skills are asked; every one unless this says otherwise. */
+		TFunction<bool(const FCataclysmWeaponSkill&)> Asks;
+	};
+
+	TArray<FCataclysmWeaponSkill> EveryBuiltRow()
+	{
+		TArray<FCataclysmWeaponSkill> Built;
+		const UDataTable* const Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+		if (Table)
+		{
+			for (const FName& Name : Table->GetRowNames())
+			{
+				FCataclysmWeaponSkill Row;
+				if (UCataclysmWeaponSkills::SkillOfRow(Table, Name, Row) && UCataclysmWeaponSkills::IsBuilt(Row))
+				{
+					Built.Add(Row);
+				}
+			}
+		}
+		return Built;
+	}
+
+	bool EveryRuns(const FKeyedPlayer& Keys, const FGameplayAbilitySpecHandle Handle)
+	{
+		const FGameplayAbilitySpec* const Spec = Keys.System->FindAbilitySpecFromHandle(Handle);
+		return Spec && Spec->IsActive();
+	}
+
+	/** `Seconds` of play in steps of a tenth: the clock, the shots and the controller. */
+	void EveryLetPass(const FKeyedPlayer& Keys, float Seconds)
+	{
+		constexpr float Step = 0.1f;
+		const int32 Steps = FMath::Max(1, FMath::RoundToInt(Seconds / Step));
+		for (int32 Index = 0; Index < Steps; ++Index)
+		{
+			CataclysmTestWorld::RunClock(Keys.World, Step, Step);
+			for (TActorIterator<ACataclysmProjectile> Shot(Keys.World); Shot; ++Shot)
+			{
+				Shot->Step(Step);
+			}
+			Keys.Controller->TickActor(Step, LEVELTICK_All, Keys.Controller->PrimaryActorTick);
+		}
+	}
+
+	/** Every built skill, used and broken into as `Way` says, during the wind-up and after the blow. */
+	bool EverySkillAnswers(FAutomationTestBase& Test, const FEveryWay& Way)
+	{
+		const TArray<FCataclysmWeaponSkill> Rows = EveryBuiltRow();
+		if (!Test.TestTrue(TEXT("set-up: the game's table holds more than two hundred built skills"), Rows.Num() > 200))
+		{
+			return false;
+		}
+
+		int32 Asked = 0;
+		int32 Started = 0;
+		TArray<FString> NeverStarted;
+		TUniquePtr<FKeyedPlayer> Keys;
+		int32 InThisWorld = 0;
+		for (int32 Index = 0; Index < Rows.Num() * 2; ++Index)
+		{
+			const FCataclysmWeaponSkill& Row = Rows[Index / 2];
+			const bool bInTheWindUp = Index % 2 == 0;
+			if ((Way.Only != ECataclysmSkillShape::None && Row.Shape != Way.Only) || (Way.Asks && !Way.Asks(Row))
+				|| (Way.bOnlyAfterTheBlow && bInTheWindUp))
+			{
+				continue;
+			}
+			++Asked;
+			const FString What = FString::Printf(TEXT("%s (%s), %s"), *Row.Name, *Row.RowName.ToString(),
+												 bInTheWindUp ? TEXT("in the wind-up") : TEXT("after the blow"));
+
+			// A NEW WORLD EVERY FORTY-EIGHT USES, so what one skill leaves behind reaches few others.
+			if (!Keys || ++InThisWorld >= 48)
+			{
+				Keys.Reset();
+				Keys = MakeUnique<FKeyedPlayer>();
+				InThisWorld = 0;
+				if (!Test.TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys->Describe()),
+								   Keys->IsUsable()))
+				{
+					return false;
+				}
+			}
+			Keys->System->ClearAllAbilities();
+			UCataclysmFloorContents::ClearTheFloor(*Keys->World);
+			Keys->Player->SetActorLocation(FVector::ZeroVector);
+			Keys->Fill();
+			{
+				TMap<FName, FCataclysmStatInputs> Worn;
+				const auto Wear = [&Worn](const TCHAR* Stat, float Value)
+				{
+					FCataclysmStatModifier Line;
+					Line.Bucket = ECataclysmStatBucket::Flat;
+					Line.Source = ECataclysmModifierSource::Enchantment;
+					Line.Value = Value;
+					Worn.FindOrAdd(FName(Stat)).Modifiers.Add(Line);
+				};
+				if (bInTheWindUp)
+				{
+					Wear(UCataclysmSkillTemplate::BlowDelaySecondsStat, EveryWindUpSeconds);
+				}
+				if (Way.Stat)
+				{
+					Wear(Way.Stat, Way.Value);
+				}
+				Keys->System->SetStatInputs(MoveTemp(Worn));
+			}
+			TUniquePtr<FLastVoidCreature> Enemy;
+			if (!Way.bNoTarget)
+			{
+				Enemy = MakeUnique<FLastVoidCreature>(Keys->World, FVector(150.0f, 0.0f, 0.0f));
+			}
+			ON_SCOPE_EXIT { Enemy.Reset(); };
+
+			const ECataclysmAbilitySlot Slot = UCataclysmWeaponSkills::DesignedSlotOf(Row);
+			const FGameplayAbilitySpecHandle Handle =
+				Keys->System->GiveAbilityInSlot(UCataclysmWeaponSkills::TemplateFor(Row.Shape), Slot, /*Level=*/1, Keys->Player);
+			FGameplayAbilitySpec* const Spec = Keys->System->FindAbilitySpecFromHandle(Handle);
+			UCataclysmSkillTemplate* const Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Skill)
+			{
+				Test.AddError(What + TEXT(": was not granted"));
+				continue;
+			}
+			UCataclysmWeaponSkills::StampOnto(*Skill, Row);
+			Skill->CooldownOverride = 0.0f;
+			Skill->FervourCostOverride = 0.0f;
+
+			// ANOTHER SKILL FIRST, so that the press of this one is saved, and its key is up when it is used.
+			const ECataclysmAbilitySlot Other =
+				Slot == ECataclysmAbilitySlot::Special ? ECataclysmAbilitySlot::Support : ECataclysmAbilitySlot::Special;
+			if (Way.bSaved)
+			{
+				Keys->Grant<UCataclysmStrikeSkill>(Other, TEXT("Range=3; Radius=1"));
+				Keys->Press(Other, 2);
+			}
+
+			Keys->Down(Slot);
+			Keys->Frames(2);
+			if (!Way.bHeld)
+			{
+				Keys->Up(Slot);
+			}
+			Keys->Frames(Way.bSaved ? 45 : 13);
+			if (Keys->StartsOf(Skill) == 0)
+			{
+				Keys->Up(Slot);
+				NeverStarted.Add(What);
+				continue;
+			}
+			++Started;
+
+			FEveryUse Use{*Keys, Skill, Enemy, Row.RowName, FGameplayAbilitySpecHandle()};
+			Way.Breaks(Use);
+			if (Way.bHeld)
+			{
+				Keys->Frames(60);
+				Keys->Up(Slot);
+			}
+
+			// UNTIL IT IS OVER. A skill a press switches off, and one whose gadgets stand, run on by design.
+			bool bNothingLeft = false;
+			const auto RunsOnByDesign = [&]()
+			{
+				return Skill->AnswersOnlyAFreshPress(Keys->System) || Row.Shape == ECataclysmSkillShape::Deployable;
+			};
+			for (float Passed = 0.0f; Passed < EveryLongestUseSeconds && EveryRuns(*Keys, Handle); Passed += 0.1f)
+			{
+				EveryLetPass(*Keys, 0.1f);
+				if (EveryRuns(*Keys, Handle) && Skill->NothingWillEndThisUse())
+				{
+					bNothingLeft = true;
+					break;
+				}
+				if (Passed >= 1.5f && RunsOnByDesign())
+				{
+					break;
+				}
+			}
+			if (!Keys->System->FindAbilitySpecFromHandle(Handle))
+			{
+				Test.AddError(What + TEXT(": is no longer granted"));
+				continue;
+			}
+			if (bNothingLeft || (EveryRuns(*Keys, Handle) && !RunsOnByDesign()))
+			{
+				Test.AddError(FString::Printf(TEXT("%s: its use is not over: %s"), *What, *Skill->PressUnansweredLine()));
+				continue;
+			}
+
+			// AND A FRESH PRESS STARTS IT, with the player alive and able to act, and an enemy in reach.
+			if (Keys->Player->IsAwaitingRespawn())
+			{
+				Keys->Player->Revive();
+			}
+			for (int32 Try = 0; Try < 100 && UCataclysmSkillEffects::IsStunned(Keys->Player); ++Try)
+			{
+				EveryLetPass(*Keys, 0.1f);
+			}
+			for (float Passed = 0.0f; Passed < 20.0f && EveryRuns(*Keys, Use.Also); Passed += 0.1f)
+			{
+				EveryLetPass(*Keys, 0.1f);
+			}
+			Keys->Player->SetActorLocation(FVector::ZeroVector);
+			Keys->Fill();
+			Keys->Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+			if (Enemy)
+			{
+				Enemy->Actor->SetActorLocation(FVector(150.0f, 0.0f, 0.0f));
+			}
+			else if (!Way.bNoTarget)
+			{
+				Enemy = MakeUnique<FLastVoidCreature>(Keys->World, FVector(150.0f, 0.0f, 0.0f));
+			}
+			const int32 Before = Keys->StartsOf(Skill);
+			const bool bRunsOn = EveryRuns(*Keys, Handle);
+			if (bRunsOn)
+			{
+				Keys->Press(Slot, 3); // This one switches it off.
+			}
+			// HELD UNTIL IT STARTS, two seconds at most: what is left of its own swing, or of another skill's, comes first.
+			Keys->Down(Slot);
+			Keys->Frames(1);
+			for (int32 Tenth = 0; Tenth < 20 && Keys->StartsOf(Skill) == Before; ++Tenth)
+			{
+				EveryLetPass(*Keys, 0.1f);
+			}
+			Keys->Up(Slot);
+			if (Keys->StartsOf(Skill) == Before && !(bRunsOn && Row.Shape == ECataclysmSkillShape::Deployable))
+			{
+				Test.AddError(What + TEXT(": a fresh press, held for two seconds, did not start it"));
+			}
+			Test.TestEqual(*(What + TEXT(": presses found nothing left to end the use")), Keys->System->PressesUnansweredCount(), 0);
+		}
+
+		Test.AddInfo(FString::Printf(TEXT("%d uses asked for, %d started. Not started: %s"), Asked, Started,
+									 *FString::Join(NeverStarted, TEXT("; "))));
+		Test.TestTrue(TEXT("set-up: some use was asked for"), Asked > 0);
+		if (!Way.bNoTarget && Way.Only == ECataclysmSkillShape::None)
+		{
+			Test.TestTrue(*FString::Printf(TEXT("set-up: at least three quarters of the uses started, and %d of %d did"), Started, Asked),
+						  Started * 4 >= Asked * 3);
+		}
+		return true;
+	}
+
+	/** A ring worn from the bag by the inventory's own right click. */
+	void EveryWearARing(FEveryUse& Use)
+	{
+		UCataclysmInventoryComponent* const Bag = Use.Keys.Player->GetInventory();
+		FCataclysmItem Ring;
+		Ring.Base = FName(TEXT("Ring_Band"));
+		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+		UCataclysmWearing::WearFromCarried(Bag, Use.Keys.Player->GetEquipment(), Bag->AddItem(Ring), Went);
+	}
+}
+
+/** Nothing breaks in: the control of every test below. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillNothingBreaksInTest,
+	"Cataclysm.EverySkillAnswers.WhenNothingBreaksIn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillNothingBreaksInTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	return EverySkillAnswers(*this, Way);
+}
+
+/** No enemy is there. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillNoTargetTest,
+	"Cataclysm.EverySkillAnswers.WithNoEnemyInReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillNoTargetTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.bNoTarget = true;
+	return EverySkillAnswers(*this, Way);
+}
+
+/** The enemy it was aimed at dies, and is gone the frame after. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillTargetDiesTest,
+	"Cataclysm.EverySkillAnswers.WhenItsTargetDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillTargetDiesTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		if (Use.Enemy)
+		{
+			Use.Enemy->Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+			Use.Keys.Frames(1);
+			Use.Enemy.Reset();
+		}
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** A ring goes on from the bag by the inventory's right click. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillRingTest,
+	"Cataclysm.EverySkillAnswers.WhenARingIsPutOnByTheRightClick",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillRingTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = EveryWearARing;
+	return EverySkillAnswers(*this, Way);
+}
+
+/** The key stays down for a second and more. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillHeldTest,
+	"Cataclysm.EverySkillAnswers.WhenItsKeyIsHeldThroughout",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillHeldTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.bHeld = true;
+	return EverySkillAnswers(*this, Way);
+}
+
+/** Its press is saved behind another skill's, and its key is up when it is used. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillSavedTest,
+	"Cataclysm.EverySkillAnswers.WhenItsPressWasSavedAndItsKeyIsUp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillSavedTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.bSaved = true;
+	return EverySkillAnswers(*this, Way);
+}
+
+/** Its user is stunned for a second. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillStunTest,
+	"Cataclysm.EverySkillAnswers.WhenItsUserIsStunned",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillStunTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		UCataclysmSkillEffects::ApplyStun(Use.Enemy ? Use.Enemy->Actor : nullptr, Use.Keys.Player, 1.0f, 0.0f, /*bStunIsDesigned=*/true);
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** Its user is frightened for a second. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillFearTest,
+	"Cataclysm.EverySkillAnswers.WhenItsUserIsFeared",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillFearTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		UCataclysmFear::ApplyFear(Use.Enemy ? Use.Enemy->Actor : nullptr, Use.Keys.Player, 1.0f, FVector(300.0f, 0.0f, 0.0f));
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** Its user is shoved four metres. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillShoveTest,
+	"Cataclysm.EverySkillAnswers.WhenItsUserIsShoved",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillShoveTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		UCataclysmSkillEffects::ApplyKnockback(Use.Enemy ? Use.Enemy->Actor : nullptr, Use.Keys.Player, 400.0f);
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** Its user dies and comes back a second later. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillDeathTest,
+	"Cataclysm.EverySkillAnswers.WhenItsUserDiesAndComesBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillDeathTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		Use.Keys.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+		Use.Keys.Player->HandleDeath();
+		EveryLetPass(Use.Keys, 1.0f);
+		Use.Keys.Player->Revive();
+		Use.Keys.Fill();
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** Its user's attack speed falls to a third of what it was and then goes to three times it. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillSpeedTest,
+	"Cataclysm.EverySkillAnswers.WhenItsAttackSpeedChanges",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillSpeedTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		Use.Keys.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 0.7f);
+		Use.Keys.Frames(6);
+		Use.Keys.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 6.0f);
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** The floor is cleared as a change of floor clears it, and its user stands elsewhere. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillFloorTest,
+	"Cataclysm.EverySkillAnswers.WhenTheFloorChanges",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillFloorTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		Use.Enemy.Reset();
+		UCataclysmFloorContents::ClearTheFloor(*Use.Keys.World, /*bCarryFollowers=*/true);
+		Use.Keys.Player->SetActorLocation(FVector(3000.0f, 0.0f, 0.0f));
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** The game is paused for half a second. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillPauseTest,
+	"Cataclysm.EverySkillAnswers.WhenTheGameIsPaused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillPauseTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		Use.Keys.Controller->SetPause(true);
+		Use.Keys.Frames(30);
+		Use.Keys.Controller->SetPause(false);
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/** Another skill is pressed in the middle of it, whose movement cuts its own off. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillOtherTest,
+	"Cataclysm.EverySkillAnswers.WhenAnotherSkillIsPressed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillOtherTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FEveryWay Way;
+	Way.Breaks = [](FEveryUse& Use)
+	{
+		const ECataclysmAbilitySlot Other =
+			Use.Skill->Slot == ECataclysmAbilitySlot::Special ? ECataclysmAbilitySlot::Support : ECataclysmAbilitySlot::Special;
+		Use.Keys.Grant<UCataclysmStrikeSkill>(Other, TEXT("Range=3; Radius=1"));
+		Use.Keys.Press(Other, 3);
+	};
+	return EverySkillAnswers(*this, Way);
+}
+
+/**
+ * EVERY HEAVY WITH EVERY ULTIMATE OF ITS WEAPON, of all damage types: the Ultimate is pressed while the Heavy's blow or its shot is
+ * still on its way. Asked for by the coordinating session on 2026-12-24, for the owner's Null Bolt and Silence of 2026-12-22.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryHeavyWithEveryUltimateTest,
+	"Cataclysm.EverySkillAnswers.EveryHeavyWhenAnUltimateOfItsWeaponBegins",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEveryHeavyWithEveryUltimateTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	const auto WeaponOf = [](const FName Row)
+	{
+		TArray<FString> Cells;
+		Row.ToString().ParseIntoArray(Cells, TEXT("_"));
+		return Cells.Num() >= 3 ? Cells[1] : FString();
+	};
+	TMap<FString, TArray<FCataclysmWeaponSkill>> Ultimates;
+	int32 Most = 0;
+	for (const FCataclysmWeaponSkill& Row : EveryBuiltRow())
+	{
+		if (UCataclysmWeaponSkills::DesignedSlotOf(Row) == ECataclysmAbilitySlot::Ultimate)
+		{
+			TArray<FCataclysmWeaponSkill>& OfTheWeapon = Ultimates.FindOrAdd(WeaponOf(Row.RowName));
+			OfTheWeapon.Add(Row);
+			Most = FMath::Max(Most, OfTheWeapon.Num());
+		}
+	}
+	if (!TestTrue(TEXT("set-up: some weapon has several Ultimates"), Most > 1))
+	{
+		return false;
+	}
+	int32 Asked = 0;
+	int32 Begun = 0;
+	int32 WhileItRan = 0;
+	for (int32 Which = 0; Which < Most; ++Which)
+	{
+		const auto TheUltimateFor = [&](const FName Heavy) -> const FCataclysmWeaponSkill*
+		{
+			const TArray<FCataclysmWeaponSkill>* const OfTheWeapon = Ultimates.Find(WeaponOf(Heavy));
+			return OfTheWeapon && OfTheWeapon->IsValidIndex(Which) ? &(*OfTheWeapon)[Which] : nullptr;
+		};
+		FEveryWay Way;
+		Way.Asks = [&](const FCataclysmWeaponSkill& Row)
+		{
+			return UCataclysmWeaponSkills::DesignedSlotOf(Row) == ECataclysmAbilitySlot::Heavy && TheUltimateFor(Row.RowName);
+		};
+		Way.Breaks = [&](FEveryUse& Use)
+		{
+			const FCataclysmWeaponSkill& Row = *TheUltimateFor(Use.Row);
+			Use.Also = Use.Keys.System->GiveAbilityInSlot(UCataclysmWeaponSkills::TemplateFor(Row.Shape),
+														   ECataclysmAbilitySlot::Ultimate, /*Level=*/1, Use.Keys.Player);
+			FGameplayAbilitySpec* const Spec = Use.Keys.System->FindAbilitySpecFromHandle(Use.Also);
+			UCataclysmSkillTemplate* const Ultimate = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Ultimate)
+			{
+				AddError(FString::Printf(TEXT("%s was not granted"), *Row.RowName.ToString()));
+				return;
+			}
+			UCataclysmWeaponSkills::StampOnto(*Ultimate, Row);
+			Ultimate->CooldownOverride = 0.0f;
+			Ultimate->FervourCostOverride = 0.0f;
+			// HELD UNTIL IT BEGINS, as soon as the game lets it: the Heavy's own swing comes first.
+			Use.Keys.Down(ECataclysmAbilitySlot::Ultimate);
+			for (int32 Frame = 0; Frame < 90 && Use.Keys.StartsOf(Ultimate) == 0; ++Frame)
+			{
+				Use.Keys.Frames(1);
+			}
+			Use.Keys.Up(ECataclysmAbilitySlot::Ultimate);
+			Use.Keys.Frames(1);
+			++Asked;
+			Begun += Use.Keys.StartsOf(Ultimate) > 0 ? 1 : 0;
+			WhileItRan += Use.Keys.StartsOf(Ultimate) > 0 && Use.Skill->IsActive() ? 1 : 0;
+		};
+		EverySkillAnswers(*this, Way);
+	}
+	AddInfo(FString::Printf(TEXT("%d of %d Ultimates began, %d of them while the Heavy's use still ran"), Begun, Asked, WhileItRan));
+	TestTrue(TEXT("set-up: some Ultimate began while the Heavy's use still ran"), WhileItRan > 0);
+	return TestTrue(TEXT("set-up: at least three quarters of the Ultimates began"), Begun * 4 >= Asked * 3);
+}
+
+/**
+ * THE ROWS THAT KEEP A USE OPEN LONGER THAN ITS OWN NUMBERS, each worn by every skill of the shape it is for, with nothing
+ * breaking in and with the floor changing in the middle: a shot and what it left are gone then, and the use must not wait for them.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillOpenRowsTest,
+	"Cataclysm.EverySkillAnswers.WithEachRowThatKeepsAUseOpen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillOpenRowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	struct FOpenRow
+	{
+		const TCHAR* Stat;
+		float Value;
+		ECataclysmSkillShape Shape;
+	};
+	const FOpenRow OpenRows[] = {
+		{UCataclysmProjectileSkill::RackThrowsAddedByKillsStat, 3.0f, ECataclysmSkillShape::Projectile},
+		{UCataclysmProjectileSkill::ProjectileRackBurstsTwicePercentStat, 50.0f, ECataclysmSkillShape::Projectile},
+		{UCataclysmProjectileSkill::RackHeldManaPerThrowStat, 1.0f, ECataclysmSkillShape::Projectile},
+		{UCataclysmProjectileSkill::RackGathersWhileHeldStat, 1.0f, ECataclysmSkillShape::Projectile},
+		{UCataclysmProjectileSkill::ProjectileStaysSecondsStat, 3.0f, ECataclysmSkillShape::Projectile},
+		{UCataclysmProjectileSkill::ProjectileRecastGoesToItStat, 1.0f, ECataclysmSkillShape::Projectile},
+		{UCataclysmProjectileSkill::HangsBeforeItBurstsSecondsStat, 1.0f, ECataclysmSkillShape::Projectile},
+		{UCataclysmStrikeSkill::StrikeLashesAddedByDeathsStat, 1.0f, ECataclysmSkillShape::Strike},
+		{UCataclysmStrikeSkill::StrikeStaysSecondsStat, 2.0f, ECataclysmSkillShape::Strike},
+		{UCataclysmStrikeSkill::StrikeThrownMetresStat, 8.0f, ECataclysmSkillShape::Strike},
+		{UCataclysmMovementSkill::MovementRushesWhileHeldStat, 1.0f, ECataclysmSkillShape::Movement},
+		{UCataclysmMovementSkill::LeapHeldSinkSecondsStat, 1.0f, ECataclysmSkillShape::Movement},
+		{UCataclysmMovementSkill::LeapHeldHangSecondsStat, 1.0f, ECataclysmSkillShape::Movement},
+		{UCataclysmMovementSkill::BlinkHeldUnderSecondsStat, 1.0f, ECataclysmSkillShape::Movement},
+	};
+	for (const FOpenRow& Open : OpenRows)
+	{
+		FEveryWay Way;
+		Way.Stat = Open.Stat;
+		Way.Value = Open.Value;
+		Way.Only = Open.Shape;
+		Way.bOnlyAfterTheBlow = true;
+		EverySkillAnswers(*this, Way);
+		Way.Breaks = [](FEveryUse& Use)
+		{
+			Use.Enemy.Reset();
+			UCataclysmFloorContents::ClearTheFloor(*Use.Keys.World, /*bCarryFollowers=*/true);
+		};
+		EverySkillAnswers(*this, Way);
+	}
+	return true;
+}
+
+/**
+ * WITH THE GAME'S OWN WEAPONS: each weapon of each damage type in the hands, its Heavy pressed, and the weapon taken off and put
+ * on again in the middle of the use. The Heavy of the weapon in the hands then answers its key.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEverySkillWeaponChangedTest,
+	"Cataclysm.EverySkillAnswers.TheHeavyOfEveryWeaponWhenTheWeaponGoesOffAndOnInItsUse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEverySkillWeaponChangedTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	int32 Asked = 0;
+	for (const FCataclysmWeaponSkill& Row : EveryBuiltRow())
+	{
+		if (UCataclysmWeaponSkills::DesignedSlotOf(Row) != ECataclysmAbilitySlot::Heavy)
+		{
+			continue;
+		}
+		TArray<FString> Cells;
+		Row.RowName.ToString().ParseIntoArray(Cells, TEXT("_"));
+		FKeyedPlayer Keys;
+		UCataclysmWeaponSlotsComponent* const Slots = Keys.Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+		if (!TestTrue(TEXT("set-up: a key reaches a skill, and the player holds weapons"), Keys.IsUsable() && Slots && Cells.Num() >= 3))
+		{
+			return false;
+		}
+		const FString Weapon = Cells[1];
+		Slots->SetDamageType(Cells[0]);
+		const auto TheHeavy = [&Keys]() -> UCataclysmSkillTemplate*
+		{
+			for (const FGameplayAbilitySpec& Spec : Keys.System->GetActivatableAbilities())
+			{
+				UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+				if (Skill && Skill->Slot == ECataclysmAbilitySlot::Heavy)
+				{
+					return Skill;
+				}
+			}
+			return nullptr;
+		};
+		Slots->EquipWeaponType(Weapon);
+		UCataclysmSkillTemplate* const First = TheHeavy();
+		if (!First)
+		{
+			continue; // A row of a weapon the player cannot hold.
+		}
+		++Asked;
+		Keys.Fill();
+		const FLastVoidCreature Enemy(Keys.World, FVector(150.0f, 0.0f, 0.0f));
+		Keys.Down(ECataclysmAbilitySlot::Heavy);
+		Keys.Frames(6);
+		Slots->UnequipWeapon();
+		Keys.Frames(6);
+		Slots->EquipWeaponType(Weapon);
+		Keys.Frames(6);
+		Keys.Up(ECataclysmAbilitySlot::Heavy);
+		EveryLetPass(Keys, 5.0f);
+
+		UCataclysmSkillTemplate* const Again = TheHeavy();
+		if (!TestNotNull(*FString::Printf(TEXT("%s: the Heavy is back with its weapon"), *Row.RowName.ToString()), Again))
+		{
+			continue;
+		}
+		Keys.Fill();
+		const int32 Before = Keys.StartsOf(Again);
+		Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+		TestTrue(*FString::Printf(TEXT("%s: a fresh press starts it"), *Row.RowName.ToString()), Keys.StartsOf(Again) > Before);
+	}
+	return TestTrue(TEXT("set-up: more than twenty weapons' Heavies were asked"), Asked > 20);
+}
+
+/**
+ * THE SAFETY NET ITSELF, made to act: a use whose every timer is taken away. Its next press ends it, says so once, and starts the
+ * skill; and so does a press of another skill that would wait for it. In a test the line is an error, expected here.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnansweredPressTest,
+	"Cataclysm.EverySkillAnswers.AUseNothingWillEndEndsAtTheNextPressAndIsNamed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmUnansweredPressTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	AddExpectedError(TEXT("PRESS UNANSWERED: A Skill Of A Key"), EAutomationExpectedErrorFlags::Contains, 2);
+
+	FKeyedPlayer Keys;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* const Spin = Keys.Grant<UCataclysmStrikeSkill>(
+		ECataclysmAbilitySlot::Heavy, TEXT("Range=3; Radius=3; Duration=2; Interval=0.5"));
+	UCataclysmStrikeSkill* const Other = Keys.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Special, TEXT("Range=3; Radius=1"));
+	if (!TestTrue(TEXT("set-up: both skills are granted"), Spin && Other))
+	{
+		return false;
+	}
+	const auto LoseItsTimers = [&]()
+	{
+		Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+		Keys.World->GetTimerManager().ClearAllTimersForObject(Spin);
+		Keys.Seconds(5.0f);
+		return Spin->IsActive();
+	};
+
+	TestTrue(TEXT("set-up: with its timers gone its use never ends"), LoseItsTimers());
+	const int32 Before = Keys.StartsOf(Spin);
+	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+	TestEqual(TEXT("its next press starts it"), Keys.StartsOf(Spin), Before + 1);
+	TestEqual(TEXT("and is said once"), Keys.System->PressesUnansweredCount(), 1);
+	Keys.Seconds(5.0f);
+	TestFalse(TEXT("and that use ends by itself"), Spin->IsActive());
+
+	TestTrue(TEXT("set-up: and again its use never ends"), LoseItsTimers());
+	Keys.Press(ECataclysmAbilitySlot::Special, 3);
+	TestEqual(TEXT("a press of another skill, which would wait for it, starts that one"), Keys.StartsOf(Other), 1);
+	TestFalse(TEXT("and the use is over"), Spin->IsActive());
+	TestEqual(TEXT("said once more"), Keys.System->PressesUnansweredCount(), 2);
+
+	// CONTROL: A USE THAT RUNS AS IT SHOULD IS LEFT ALONE by its own presses, however long it has run.
+	Keys.Seconds(3.0f);
+	Spin->Params.Duration = 6.0f;
+	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+	Keys.Seconds(3.0f);
+	const int32 Running = Keys.StartsOf(Spin);
+	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+	TestTrue(TEXT("a spin of six seconds still runs after three"), Spin->IsActive());
+	TestEqual(TEXT("and a press then starts nothing"), Keys.StartsOf(Spin), Running);
+	TestEqual(TEXT("and says nothing"), Keys.System->PressesUnansweredCount(), 2);
+	return true;
+}
+
+/** A shot the floor's change removes in flight ends the use that waits for it, one throw and a rack alike. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemovedShotTest,
+	"Cataclysm.EverySkillAnswers.AShotRemovedInFlightEndsTheUseThatWaitsForIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRemovedShotTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FKeyedPlayer Keys;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmProjectileSkill* const Throw = Keys.Grant<UCataclysmProjectileSkill>(
+		ECataclysmAbilitySlot::Heavy, TEXT("Range=30; Speed=10; Radius=0.5"));
+	if (!TestNotNull(TEXT("set-up: the skill is granted"), Throw))
+	{
+		return false;
+	}
+	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+	int32 Flying = 0;
+	for (TActorIterator<ACataclysmProjectile> Shot(Keys.World); Shot; ++Shot)
+	{
+		++Flying;
+	}
+	if (!TestTrue(TEXT("set-up: its shot flies and its use waits for it"), Flying == 1 && Throw->IsActive()))
+	{
+		return false;
+	}
+	UCataclysmFloorContents::ClearTheFloor(*Keys.World, /*bCarryFollowers=*/true);
+	Keys.Frames(2);
+	TestFalse(TEXT("the shot gone, the use is over"), Throw->IsActive());
+	Keys.Seconds(1.0f);
+	const int32 Before = Keys.StartsOf(Throw);
+	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+	TestEqual(TEXT("and a fresh press throws again"), Keys.StartsOf(Throw), Before + 1);
+	TestEqual(TEXT("without the safety net"), Keys.System->PressesUnansweredCount(), 0);
+	return true;
+}
+
+/** A press of the Heavy's mouse button over an open screen starts nothing and is said once, however long it is held. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPressToAScreenTest,
+	"Cataclysm.EverySkillAnswers.APressThatGoesToAScreenIsSaidOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPressToAScreenTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FKeyedPlayer Keys;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* const Heavy = Keys.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, TEXT("Range=3; Radius=1"));
+	Keys.Controller->SetCursorOverInterfaceForTest(true);
+	Keys.Press(ECataclysmAbilitySlot::Heavy, 20);
+	TestEqual(TEXT("over a screen it starts nothing"), Keys.StartsOf(Heavy), 0);
+	TestEqual(TEXT("and one press is said once"), Keys.Controller->PressesToAScreenSeen(), 1);
+	Keys.Controller->SetCursorOverInterfaceForTest(false);
+	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+	TestEqual(TEXT("the screen gone, the next press starts it"), Keys.StartsOf(Heavy), 1);
+	TestEqual(TEXT("and nothing more is said"), Keys.Controller->PressesToAScreenSeen(), 1);
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

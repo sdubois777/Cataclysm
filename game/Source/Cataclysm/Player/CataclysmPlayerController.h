@@ -539,6 +539,8 @@ public:
 	int32 AbilityPressesSeen() const { return AbilityPressesCount; }
 	int32 InventoryLeftPressesSeen() const { return InventoryLeftPressesCount; }
 	int32 InventoryRightPressesSeen() const { return InventoryRightPressesCount; }
+	/** Presses of a slot's mouse button that went to a screen and started no skill, each counted once. */
+	int32 PressesToAScreenSeen() const { return PressesToAScreen; }
 
 	/**
 	 * How many input frames `PostProcessInput` was told the game was paused, read by tests. A test that advances the
@@ -1681,6 +1683,9 @@ private:
 	 * and only one of them may be over the screen.
 	 */
 	TSet<FGameplayTag> SlotsAlreadyPressedOnTheInventory;
+
+	/** See `PressesToAScreenSeen`. */
+	int32 PressesToAScreen = 0;
 
 	/**
 	 * True while the stand-still modifier is held. Suppresses movement only.
