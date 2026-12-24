@@ -240,9 +240,10 @@ namespace CataclysmModelLookShots
 		if (Run.List.bInTheDungeonsLight && Run.Room.IsValid())
 		{
 			WearTheDungeonsLight(Run.World.Get());
-			// THE STONE ITSELF, when somebody has copied `Content/Film` here: it is not in git.
-			UMaterialInterface* const Stone[] = {LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Film/M_Film_Floor.M_Film_Floor")),
-												 LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Film/M_Film_Wall.M_Film_Wall"))};
+			// THE STONE ITSELF, when somebody has copied `Content/Models/Dungeon` here: it is not in this branch (2026-12-24). `Content/Film` holds an
+			// older one with larger, paler slabs, on which the sunlit floor is at 102 of 255 instead of 60 to 75.
+			UMaterialInterface* const Stone[] = {LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Models/Dungeon/M_Dungeon_Floor.M_Dungeon_Floor")),
+												 LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Models/Dungeon/M_Dungeon_Wall.M_Dungeon_Wall"))};
 			UInstancedStaticMeshComponent* const Parts[2][2] = {{Run.Room->Ground.Get(), Run.Room->ChamberGround.Get()},
 																{Run.Room->Walls.Get(), Run.Room->ChamberWalls.Get()}};
 			if (Stone[0] && Stone[1])
@@ -259,7 +260,7 @@ namespace CataclysmModelLookShots
 				}
 				return;
 			}
-			UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS: the film's stone is not there, so the floor is plain"));
+			UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS: the dungeon's own stone is not there, so the floor is plain"));
 		}
 		UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/Materials/M_FX_TestFloor.M_FX_TestFloor"));
 		if (!Floor.ColourHex || !Look || !Run.Room.IsValid())

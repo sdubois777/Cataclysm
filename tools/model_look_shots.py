@@ -57,9 +57,11 @@ KINDS = {
                   8.1, 8.5, 9.4, 9.7, 9.8, 10.0, 10.5, 10.87, 11.0),
                  {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8,
                   "mouth": 7.1, "eye": 7.1, "hands": 9.4, "hold": 9.4, "ring": 9.4, "swallowed": 9.8, "whole_body": 11.0}),
-    # An arm at 0.2, one held and one slowed at 2.4, ropes at 5.2, glass at 6.6, a tear at 8.8, the slime at 10.2.
-    "VoidNear": Kind((0.27, 0.4, 1.2, 2.53, 2.8, 3.6, 5.27, 5.33, 5.8, 6.67, 6.8, 7.4, 8.87, 9.0, 9.2, 10.27, 10.4, 10.53),
-                     {"arm": 1.2, "held": 3.6, "slowed": 3.6, "threads": 5.4, "shards": 7.4, "shards_other": 7.4, "tear": 9.2, "whole_body": 10.53},
+    # An arm at 0.2, one held and one slowed at 2.4, ropes at 5.2, glass at 6.6, a tear at 8.8, the slime at 10.2, a hole at 11.6, a mouth and an eye at 13.4.
+    "VoidNear": Kind((0.27, 0.4, 1.2, 2.53, 2.8, 3.6, 5.27, 5.33, 5.8, 6.67, 6.8, 7.4, 8.87, 9.0, 9.2, 10.27, 10.4, 10.53, 11.67, 11.8, 12.4,
+                      13.5, 13.8, 14.2),
+                     {"arm": 1.2, "held": 3.6, "slowed": 3.6, "threads": 5.4, "shards": 7.4, "shards_other": 7.4, "tear": 9.2, "whole_body": 10.53,
+                      "hole": 12.4, "mouth": 13.8, "eye": 13.8},
                      floors=DUNGEON),
     # THE SAME TIMES AS THE LIST `Moments` in `CataclysmDeathSignShots.cpp`: each sign alone, on the pale and the dark body at once.
     "Death": Kind((0.4, 0.5, 0.7, 1.4, 1.7, 1.8, 2.4, 3.2, 3.9, 4.8, 5.6, 6.4, 7.0, 7.8, 8.6, 9.6, 10.2, 10.8, 12.1, 12.7, 13.3, 14.2, 14.4, 14.6,

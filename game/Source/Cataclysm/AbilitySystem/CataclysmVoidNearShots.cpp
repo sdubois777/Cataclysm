@@ -134,6 +134,25 @@ namespace CataclysmVoidNearShots
 		Stage.SayWhere(TEXT("whole_body"), Stage.Spot(FVector2D(-30.0, -45.0)), Stage.Spot(FVector2D(30.0, 45.0), 185.0f));
 	}
 
+	void OneHole(FStage& Stage)
+	{
+		const FVector At = Stage.Spot(FVector2D(-60.0, 130.0));
+		Stage.Expect(FCataclysmVoidForms::Show(*Stage.Player, {Ask(ECataclysmVoidForm::Hole, At, At, 420.0f, 220.0f, 1.5f)}), TEXT("the hole"));
+		Stage.SayWhere(TEXT("hole"), At - FVector(110.0, 110.0, 0.0), At + FVector(110.0, 110.0, 0.0));
+	}
+
+	void MouthAndEye(FStage& Stage)
+	{
+		const FVector Mouth = Stage.Spot(FVector2D(40.0, 45.0), 105.0f);
+		const FVector Bitten = Stage.Spot(EnemiesAt[0], 90.0f);
+		const FVector Eye = Stage.Spot(FVector2D(-20.0, -170.0), 130.0f);
+		Stage.Expect(FCataclysmVoidForms::Show(*Stage.Player, {Ask(ECataclysmVoidForm::Mouth, Mouth, Bitten, 190.0f, 170.0f, 1.0f),
+															   Ask(ECataclysmVoidForm::Eye, Eye, Stage.Spot(EnemiesAt[1], 90.0f), 0.0f, 80.0f, 1.3f)}),
+					 TEXT("the mouth and the eye"));
+		Stage.SayWhere(TEXT("mouth"), Mouth - FVector(40.0, 60.0, 20.0), Bitten + FVector(40.0, 60.0, 90.0));
+		Stage.SayWhere(TEXT("eye"), Eye - FVector(0.0, 45.0, 45.0), Eye + FVector(0.0, 45.0, 45.0));
+	}
+
 	void TwelveArms(FStage& Stage)
 	{
 		TArray<FCataclysmVoidFormAsk> Asks;
@@ -153,14 +172,16 @@ namespace CataclysmVoidNearShots
 
 	TArray<FString> Files()
 	{
-		TArray<FString> Every = FCataclysmVoidForms::FilesOf({ECataclysmVoidForm::Arm, ECataclysmVoidForm::Threads, ECataclysmVoidForm::Shards, ECataclysmVoidForm::Tear});
+		TArray<FString> Every = FCataclysmVoidForms::FilesOf({ECataclysmVoidForm::Arm, ECataclysmVoidForm::Threads, ECataclysmVoidForm::Shards, ECataclysmVoidForm::Tear,
+															   ECataclysmVoidForm::Hole, ECataclysmVoidForm::Mouth, ECataclysmVoidForm::Eye});
 		Every.Append(FCataclysmSkillVisuals::FilesOf({FName(GraspingDark), FName(Pounce)}));
 		return Every;
 	}
 
-	const FMoment Moments[] = {{0.2f, &OneArm}, {2.4f, &Gripped}, {4.0f, &NoLongerSlowed}, {5.2f, &Ropes}, {6.6f, &Glass}, {8.8f, &OneTear}, {10.2f, &TheWholeBody}};
+	const FMoment Moments[] = {{0.2f, &OneArm}, {2.4f, &Gripped}, {4.0f, &NoLongerSlowed}, {5.2f, &Ropes}, {6.6f, &Glass}, {8.8f, &OneTear}, {10.2f, &TheWholeBody},
+								{11.6f, &OneHole}, {13.4f, &MouthAndEye}};
 
-	const FAdds TheVoidsNear(FList{TEXT("VoidNear"), &Files, Moments, 11.2f, &TwelveArms, TEXT("twelve arms"), &TwoArmsThatGrip, TEXT("two arms that grip"),
+	const FAdds TheVoidsNear(FList{TEXT("VoidNear"), &Files, Moments, 15.0f, &TwelveArms, TEXT("twelve arms"), &TwoArmsThatGrip, TEXT("two arms that grip"),
 								   /*WhoStandsAt=*/nullptr, /*bInTheDungeonsLight=*/true});
 }
 
