@@ -855,6 +855,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
+	Place.Seconds = AtMostSeconds;
 	USceneComponent* On = Struck.GetRootComponent();
 	FName Bone;
 	if (Moment == ECataclysmVisualMoment::Mad)
@@ -905,7 +906,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 			continue;
 		}
 		Lasting.Add(Component);
-		EndWithWhatKeepsIt(*Component, *World, Struck, KeptBy, AtMostSeconds, [Component]() { Component->Deactivate(); });
+		EndWithWhatKeepsIt(*Component, *World, Struck, WhatKeeps(Visual, KeptBy), AtMostSeconds, [Component]() { Component->Deactivate(); });
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, User.GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
 	{
@@ -1030,7 +1031,7 @@ void FCataclysmSkillVisuals::BeginHeldLine(const AActor& User, TConstArrayView<A
 	Lasting.RemoveAll([](const TWeakObjectPtr<UObject>& One) { return !One.IsValid(); });
 	if (!Lasting.IsEmpty())
 	{
-		CataclysmSkillVisualsFile::EndWithWhatKeepsIt(*Lasting[0], *World, *First, KeptBy, [Lasting]()
+		CataclysmSkillVisualsFile::EndWithWhatKeepsIt(*Lasting[0], *World, *First, KeptBy, /*AtMostSeconds=*/0.0f, [Lasting]()
 		{
 			TArray<TWeakObjectPtr<UObject>> Its = Lasting;
 			EndLasting(Its);
@@ -1051,6 +1052,13 @@ bool FCataclysmSkillVisuals::IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& La
 		const UFXSystemComponent* const Effect = Cast<UFXSystemComponent>(Shown);
 		return Shown && (!Effect || Effect->IsActive());
 	});
+}
+
+TArray<FGameplayTag> FCataclysmSkillVisuals::WhatKeeps(const FCataclysmSkillVisual& Visual, TConstArrayView<FGameplayTag> KeptBy)
+{
+	// A TAG THAT DOES NOT EXIST IS CARRIED BY NOBODY, so a misspelt one shows nothing for longer than a moment.
+	return Visual.KeptByTag ? TArray<FGameplayTag>{FGameplayTag::RequestGameplayTag(FName(Visual.KeptByTag), /*ErrorIfNotFound=*/false)}
+							: TArray<FGameplayTag>(KeptBy);
 }
 
 void FCataclysmSkillVisuals::Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times)

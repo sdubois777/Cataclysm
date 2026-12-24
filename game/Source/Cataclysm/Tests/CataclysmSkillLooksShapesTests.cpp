@@ -3443,6 +3443,13 @@ bool FCataclysmLooksOwnCurseEndsTest::RunTest(const FString&)
 		float LastsSeconds;
 	};
 	const FGameplayTag Shred = UCataclysmSkillShapes::StatusTagFor(TEXT("Shred"));
+	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+	const FString ShredsName = Shred.ToString();
+	FCataclysmSkillVisual OfOne = {TEXT("War_Sword_Heavy"), EMoment::Wound, TEXT("/Game/None.None"), ESize::Body, 100.0f, 12};
+	TestEqual(TEXT("one that names no condition stays with everything its skill leaves"), FCataclysmSkillVisuals::WhatKeeps(OfOne, {Burn, Shred}).Num(), 2);
+	OfOne.KeptByTag = *ShredsName;
+	const TArray<FGameplayTag> Keeps = FCataclysmSkillVisuals::WhatKeeps(OfOne, {Burn, Shred});
+	TestTrue(TEXT("**AND ONE THAT NAMES ITS CONDITION WITH THAT ALONE**"), Keeps.Num() == 1 && Keeps[0] == Shred);
 	for (const FCase& Case : {FCase{TEXT("Demonic_Wand_Support"), EMoment::Cursed, 6.0f}, FCase{TEXT("Demonic_Wand_Ultimate"), EMoment::Wound, 10.0f}})
 	{
 		Signs = FSigns();
@@ -3467,6 +3474,9 @@ bool FCataclysmLooksOwnCurseEndsTest::RunTest(const FString&)
 			return false;
 		}
 		const TWeakObjectPtr<AActor> Its = Signs.Lasting[0];
+		TestTrue(*(Name + TEXT(": **AND IS TOLD HOW LONG THAT IS**")),
+				 Scene.Answer.Asked.ContainsByPredicate([&Case](const FCataclysmSkillVisuals::FAsked& One)
+				 { return !One.Path && One.Moment == Case.Moment && FMath::IsNearlyEqual(One.Seconds, Case.LastsSeconds, 0.01f); }));
 		CataclysmTestWorld::RunClock(Scene.World, 0.5f);
 		TestTrue(TEXT("set-up: something else lays Shred as well"),
 				 UCataclysmSkillEffects::ApplyNamedEffect(Scene.User.Character, Enemy, Shred, 30.0f, 10.0f, TEXT("Demonic")));

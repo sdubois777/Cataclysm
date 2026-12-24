@@ -195,6 +195,11 @@ struct FCataclysmSkillVisual
 	float MadeSizeCm;
 	/** How many of it may play at once, over every user. The oldest ends when one more begins. */
 	int32 MostAtOnce;
+	/**
+	 * FOR ONE THAT STAYS ON A STRUCK ENEMY AS THE SIGN OF ONE CONDITION: that condition's tag, and it ends as soon as the enemy carries that no
+	 * more, whatever else the skill has left on it. Null for one that stays as long as anything the skill leaves.
+	 */
+	const TCHAR* KeptByTag = nullptr;
 };
 
 /** Where one moment of a use happens, and the figures its effects are sized by. All in centimetres. */
@@ -215,7 +220,8 @@ struct FCataclysmVisualPlace
 	float TimesAsLarge = 1.0f;
 	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
 	bool bFromADevice = false;
-	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. */
+	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. For what belongs to one skill's curse
+	 *  (`BeginWound`): how long that curse lasts. */
 	float Seconds = 0.0f;
 	/**
 	 * HOW FULL WHAT THE EFFECT SHOWS IS, from 0 to 1: a store, a count of kills or of blows taken, how often a shot has glanced. An effect
@@ -444,6 +450,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * ASKS FOR IS NEVER MADE, so it counts as seen, unless the test brought looks of its own (`InPlaceOfTheOtherLooks`).
 	 */
 	static bool IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& Lasting);
+
+	/** What keeps one of these on an enemy: its own condition when its row names one, else `KeptBy`. */
+	static TArray<FGameplayTag> WhatKeeps(const FCataclysmSkillVisual& Visual, TConstArrayView<FGameplayTag> KeptBy);
 
 	/** Draws looks that last this many times as large as they are now. */
 	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);
