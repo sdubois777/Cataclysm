@@ -389,6 +389,7 @@ namespace CataclysmEnemyFilm
 			return nullptr;
 		}
 		Drawn->SetAllowScalability(false);
+		Drawn->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 		Drawn->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColour, Bright);
 		Drawn->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColourDark, Dark);
 		Drawn->SetVariableFloat(CataclysmEffectParameterNames::Scale, Scale);

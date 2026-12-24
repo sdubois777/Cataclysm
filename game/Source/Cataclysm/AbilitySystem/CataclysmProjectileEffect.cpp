@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -186,6 +187,7 @@ UNiagaraComponent* UCataclysmProjectileEffect::AttachTo(
 	{
 		return nullptr;
 	}
+	Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 	if (!Look.bMayBeCulled)
 	{
 		Component->SetAllowScalability(false);

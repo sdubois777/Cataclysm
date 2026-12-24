@@ -71,6 +71,28 @@ def test_a_blow_is_found_at_once_and_its_pieces_fly_away_from_whoever_struck():
     assert on >= 2.0 * all_round, "the pieces fly all round and not away"
 
 
+def test_the_pieces_of_a_blow_are_dark_and_no_two_alike():
+    """The coordinating session, 2026-12-24: pale and pink they were petals. At most about 55 of 255, a third smaller, each of its own size."""
+    chips = EFFECTS["NS_Impact_Point"]["Chips"]
+    assert chips["colour"] == GENERAL.SHARD and "ElementColourDark" not in chips["colour"], "a type's dark colour made them pink"
+    parts = [tuple(map(float, one.split(", "))) for one in re.findall(r"float3\((0\.\d+, 0\.\d+, 0\.\d+)\)", GENERAL.SHARD)]
+    assert len(parts) == 2 and all(max(one) <= 0.24 and one[0] >= one[1] >= one[2] for one in parts)
+    sizes = {(round(n * 0.618034 % 1, 2), round((n * 0.7548777 + 0.3) % 1, 2)) for n in range(chips["burst"])}
+    assert len(sizes) == chips["burst"] and "0.618034" in chips["size"] and "0.7548777" in chips["size"]
+    assert chips["wide"][1] * 1.5 <= 10.5 and chips["tall"][1] * 1.7 <= 17.0
+
+
+def test_every_general_effect_is_drawn_before_the_warnings_on_the_floor():
+    """Seen in the pictures of 2026-12-24: a crack lay over a red warning. Each place in the game that starts one says it, before it starts it."""
+    folder = ROOT / "game/Source/Cataclysm/AbilitySystem"
+    for name, places in {"Impact": 1, "Ground": 2, "Strike": 1, "Cast": 1, "Projectile": 1}.items():
+        text = (folder / f"Cataclysm{name}Effect.cpp").read_text(encoding="utf-8")
+        starts = re.split(r"UNiagaraFunctionLibrary::SpawnSystem\w+\(", text)[1:]
+        assert len(starts) == places, name
+        for start in starts:
+            assert "SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);" in start.split("Component->Activate(")[0], name
+
+
 def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
     area = EFFECTS["NS_Impact_Ground"]
     assert max(spec["life"][1] for spec in area.values()) <= 0.8
@@ -104,8 +126,12 @@ def test_a_swings_light_is_a_thin_line_in_its_outer_fifteen_centimetres():
     """At every size: the outer side of its edge is the radius, and what lies behind it stays inside."""
     arc = EFFECTS["NS_Strike_Arc"]
     assert arc["Edge"]["wide"] == (15, 15) and "100.0 * User.Scale - 7.5 * pow(User.Scale, 0.4)" in arc["Edge"]["at"]
-    assert arc["Edge"]["life"][1] == pytest.approx(0.1 + GENERAL.RUN) and "/ 0.1)" in arc["Edge"]["alpha"]
+    assert arc["Edge"]["life"][1] == pytest.approx(0.1 + GENERAL.RUN)
     assert [name for name, spec in arc.items() if spec["material"] != "MI_FX_Billow"] == ["Edge"]
+    # NO DASHES: a stroke that shrinks goes out while it still touches the next one.
+    goes_out = float(re.search(r"step\((0\.\d+), " + re.escape(GENERAL.LEFT), arc["Edge"]["alpha"])[1])
+    assert arc["Edge"]["grow"].startswith(GENERAL.LEFT)
+    assert goes_out * arc["Edge"]["tall"][0] >= 2.0 * 100.0 * 2 * GENERAL.HALF / (GENERAL.STROKES - 1)
     near, spread = map(float, re.search(r"\((\d+\.\d) \+ rand\((\d+\.\d)\)\) \* User\.Scale", arc["Dust"]["at"]).groups())
     assert near + spread + arc["Dust"]["wide"][1] / 2 <= 111.0
     # A third of a turn, as wide as one of the three in which the game draws a blow all round.

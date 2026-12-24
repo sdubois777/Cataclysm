@@ -258,19 +258,20 @@ LIT = "(float3(0.40, 0.36, 0.33) * (0.8 + rand(0.4)))"
 PUFF = f"float3(45.0 - 18.0 * {NUMBER}, 44.0 * cos(2.5 * {NUMBER} + 0.5), 10.0 * sin(1.9 * {NUMBER}))"
 #: The fourth stands in the middle and goes last: the ball thins from outside inward.
 ENDS = f"(1.2 - 0.2 * min(1.0, abs({NUMBER} - 3.0)))"
-#: ONE FILLED FLASH, pale yellow, two thirds of the marked circle wide and gone after 0.08 s, by the approved page ("One pale yellow flash, thick
-#: smoke; nothing stays burning."), and under it from the first moment ONE DENSE BALL OF BLACK SMOKE: 2.2 m across when the flash ends, 3 m after
-#: 0.6 s, not seen through; it thins from then on and is gone after 1.2. Its middle comes to 80 to 100 cm above the floor, so that it hides the legs of whoever stands in it. Made for
+#: ONE FILLED FLASH, pale yellow with its folds seen and white only in its middle third, 2.75 m wide; it goes out from 0.05 to 0.1 s, by the approved
+#: page ("One pale yellow flash, thick smoke; nothing stays burning."). Under it from the first moment ONE DENSE BALL OF BLACK SMOKE nearly as wide:
+#: a flash twice as wide as its smoke was seen to jump (2026-12-24). 2.7 m when the flash ends, 3 m after 0.6 s, not seen through; it thins from then on and is gone after 1.2. Its middle comes to 80 to 100 cm above the floor, so that it hides the legs of whoever stands in it. Made for
 #: a radius of 300 cm.
 MORTAR_STRIKE = {
-    "Flash": {"material": "M_FX_Puff", "burst": 2, "life": (0.08, 0.08), "wide": (540, 570), "tall": (480, 510), "at": f"{OUT} * 14.0 + float3(0, 0, 40)",
-              "colour": f"{PALE} * 7.0", "alpha": "1.0 - 0.3 * {age}", "grow": "0.85 + 0.15 * {age}"},
+    "Flash": {"material": "M_FX_Puff", "burst": 2, "life": (0.1, 0.1), "wide": (415, 415), "tall": (400, 400), "at": f"{OUT} * 14.0 * {NUMBER} + float3(0, 0, 14)",
+              "size": f"{skills.S} * (1.0 - 0.45 * {NUMBER})", "colour": f"{PALE} * (2.4 + 2.6 * {NUMBER})",
+              "alpha": f"(1.0 - 0.42 * {NUMBER}) * saturate((1.0 - {{age}}) / 0.5)", "grow": "0.92 + 0.08 * {age}"},
     "Light": {"light": 230.0, "burst": 1, "life": (0.08, 0.08), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 50)", "colour": f"{PALE} * 5.0",
               "alpha": "1.0 - 0.5 * {age}", "grow": "1.0"},
-    "Smoke": {"material": "M_FX_Puff", "burst": 6, "life": (1.2, 1.2), "wide": (255, 285), "tall": (255, 285), "at": f"{PUFF} * 0.35 + {skills.on_the_floor('46.0')}",
-              "speed": f"{PUFF} * 3.2 + float3(0, 0, 186.0)", "drag": 3.0, "colour": "float3(0.062, 0.0605, 0.059) * (0.85 + rand(0.3))",
+    "Smoke": {"material": "M_FX_Puff", "burst": 6, "life": (1.2, 1.2), "wide": (255, 285), "tall": (255, 285), "at": f"{PUFF} * 0.75 + {skills.on_the_floor('46.0')}",
+              "speed": f"{PUFF} * 1.75 + float3(0, 0, 186.0)", "drag": 3.0, "colour": "float3(0.062, 0.0605, 0.059) * (0.85 + rand(0.3))",
               "alpha": f"saturate(({ENDS} - Particles.Age) / 0.4) + 0.0 * {{age}}",
-              "grow": "0.68 + 0.32 * (1.0 - pow(1.0 - {age}, 12.0))", "behind": True},
+              "grow": "0.86 + 0.14 * (1.0 - pow(1.0 - {age}, 12.0))", "behind": True},
     "Lumps": THROWN | {"material": "MI_FX_Chunk", "life": (0.8, 0.8), "colour": LIT, "alpha": "1.0 - 0.0 * {age}", "grow": f"step(Particles.Age, {LANDS})"},
     # ONE BOUNCE. IT IS THERE FROM THE START AND NOT SEEN before the lump has landed: a particle can only begin at one time for all of them.
     "Hops": THROWN | {"material": "MI_FX_Chunk", "life": (1.1, 1.1), "colour": LIT, "at": f"{OUT} * (14.0 + {OUTWARD} * 0.6 * {LANDS}) + {ON_FLOOR} - float3(0, 0, 1.3 * {UP} * {LANDS})",

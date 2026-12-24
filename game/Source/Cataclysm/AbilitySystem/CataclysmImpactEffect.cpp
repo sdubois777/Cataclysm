@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
@@ -165,6 +166,7 @@ UNiagaraComponent* UCataclysmImpactEffect::SpawnAt(
 	{
 		return nullptr;
 	}
+	Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 
 	FLinearColor Primary;
 	FLinearColor Secondary;

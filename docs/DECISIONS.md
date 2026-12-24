@@ -66,9 +66,10 @@ weapon's own figure, and `tools/weapon_grip_pictures.py` can show a weapon in an
 **RULED by the coordinating session**, not by the owner, after the first pictures from the game: a blow could hardly be seen, a swing's edge was almost
 lost, an area showed three short cracks, smoke looked like splashed paint, and ground that hurts was a flat disc of colour, Demonic's nearly the red of a
 warning.
-- **A blow** is 60 to 90 cm wide at the body: a star of light for 0.15 seconds, 11 pieces that fly away from whoever struck, dust for 0.4 seconds. The game
+- **A blow** is 60 to 90 cm wide at the body: a star of light for 0.15 seconds, 11 dark pieces (black-brown or grey-brown) that fly away from whoever struck, dust for 0.4 seconds. The game
   now tells the effect where a blow came from; before, it said "up" for every blow, and the pieces flew all round.
-- **A swing** is a thin bright line in the outer 15 cm for 0.1 seconds, and only dust comes behind it.
+- **A swing** is a thin bright line in the outer 15 cm for 0.1 seconds, and only dust comes behind it. It ends thinner and darker from its tail, without gaps.
+- **All of them are drawn before the red warnings on the floor**, so none covers one.
 - **An area** shows how far it reached: low dust and cracks run from the middle to its edge within a quarter of a second. They bend hard, narrow
   evenly from 10 cm to 2.5 and end in a point, and their edges are broken. Toward the sun the floor's edge is a little lighter than the floor, and on the
   other side lies its shadow. In the middle four slabs lie loose. A thin glow lies in the cracks' inner half for 0.15 seconds; all is gone after 0.8. The
@@ -81,9 +82,10 @@ warning.
   Demonic's is dark orange.
 - **All smoke is soft and half see-through** (`MI_FX_Billow`), and gone after about half a second. Where a shot strikes it stays below the knee.
   Dust is never lighter than the sunlit floor, at most 90 of 255. The mortar is the exception, by its approved line "thick smoke": one dense black ball of
-  six large puffs lit from one side (`M_FX_Puff`), 2.2 m across when the flash ends and 3 m after 0.6 seconds, its middle 80 to 100 cm above the floor, that thins
+  six large puffs lit from one side (`M_FX_Puff`), 2.7 m across when the flash ends and 3 m after 0.6 seconds, its middle 80 to 100 cm above the floor, that thins
   from then on, outside first, and is gone after 1.2. Ten lumps of crust at most fly out of it. Its flash is pale yellow, as its approved line says,
-  filled, about two thirds of the marked circle wide and gone after 0.08 seconds.
+  filled, about 2.8 m wide with a brighter middle, and it dims from 0.05 to 0.1 seconds while the smoke already stands in it: a flash twice as wide as the
+  smoke was seen to jump into it.
 - **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm, two thirds of it dark crust in large
   plates, orange in the cracks between them and white-hot only in a small spot in front. It throws 24 drops on the floor, away from whoever shot, that go dark
   through brown-red within a second. On the floor they have nine shapes, are 4 to 25 cm long and lie closest where it struck; in the air a third are round lumps, a third threads and a third torn blobs.

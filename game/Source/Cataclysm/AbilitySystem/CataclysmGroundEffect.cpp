@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "NiagaraComponent.h"
@@ -200,6 +201,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 			{
 				continue;
 			}
+			Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 			FLinearColor Bright;
 			FLinearColor Dark;
 			if (UCataclysmElementVisuals::ColoursFor(DamageType, Bright, Dark))
@@ -255,6 +257,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 		{
 			continue;
 		}
+		Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 
 		if (bTyped)
 		{
