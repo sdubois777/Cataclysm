@@ -932,8 +932,9 @@ bool FCataclysmVoidHeldUnderTest::RunTest(const FString&)
 			TestTrue(TEXT("where they were"), HeldApart(User.Actor, Here) < 60.0f && Taken.From(Here) < 2.6f * LastVoidMetre);
 			continue;
 		}
-		CataclysmTestWorld::RunClock(World, 1.0f);
-		TestEqual(TEXT("a second on the enemy has lost what 50% takes"), Taken.Lost(), Half, Half * 0.03f);
+		// 21 STEPS OF 0.05 s: the hold strikes for the time that passed, and it does so for the second time at 1.05 seconds.
+		CataclysmTestWorld::RunClock(World, 1.02f);
+		TestEqual(TEXT("1.05 seconds on the enemy has lost what 50% a second takes"), Taken.Lost(), Half * 1.05f, Half * 0.01f);
 		TestEqual(TEXT("control: and the boss nothing"), Boss.Lost(), 0.0f, 0.01f);
 		if (Each == EHow::LetGo)
 		{

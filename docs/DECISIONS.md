@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-23 — A trap's cast comes down on the enemy that set it off
 
-**SAID FIRST.** Nobody has played it, and its Unreal tests have not run yet.
+**SAID FIRST.** Nobody has played it. What its Unreal tests said stands in the pull request.
 
 **THE COORDINATING SESSION, 2026-12-23:** a cast that is given a place to start from, and is aimed at that same place, lands on it. A trap's
 sentence says "centered on the triggering enemy", and the code sent a skill that is placed at a point its whole range past that enemy: Snatch
@@ -51,7 +51,7 @@ the Void's lines.
 
 ## 2026-12-23 — 59 enchantments for single Void skills are approved and written
 
-**SAID FIRST.** Nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET.
+**SAID FIRST.** Nobody has played them. What their Unreal tests said stands in the pull request.
 
 **THE OWNER, 2026-12-23**, after reading all 59 lines with three questions: "void enchantments looks good". No line was
 changed, so the recommendation on each question stands: Under Its Skin's steering of the enemy is built, last of all; Dread

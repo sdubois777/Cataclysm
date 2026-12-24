@@ -1035,7 +1035,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDarkStarSecondCentreTest,
 /**
  * "To its own center instead of toward you" for a player with the Singularity's Binary, whose area skills strike round a second
  * enemy as well. The star bursts 10 m ahead. The most crowded enemy within 12 m of it stands 10 m north of that point with two
- * others 2.5 m east and west of it. Both end beside it.
+ * others 1.8 m east and west of it, near enough to crowd it (`UCataclysmNeighbours::NeighbourMetres`). Both end beside it.
  */
 bool FCataclysmVoidDarkStarSecondCentreTest::RunTest(const FString&)
 {
@@ -1057,8 +1057,8 @@ bool FCataclysmVoidDarkStarSecondCentreTest::RunTest(const FString&)
 	}
 	FLastVoidCreature AtTheBurst(World, Point);
 	FLastVoidCreature Crowded(World, Second);
-	FLastVoidCreature East(World, Second + DragMetres(2.5f, 0.0f));
-	FLastVoidCreature West(World, Second - DragMetres(2.5f, 0.0f));
+	FLastVoidCreature East(World, Second + DragMetres(1.8f, 0.0f));
+	FLastVoidCreature West(World, Second - DragMetres(1.8f, 0.0f));
 	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Greatsword_Special"));
 	if (!TestNotNull(TEXT("set-up: Dark Star is granted"), Skill)
 		|| !TestEqual(TEXT("set-up: the row gives one line"),
