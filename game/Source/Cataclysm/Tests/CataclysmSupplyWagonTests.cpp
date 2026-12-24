@@ -15,10 +15,13 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmSupplyWagon.h"
+#include "Dungeon/CataclysmSupplyWagonLook.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Engine/World.h"
@@ -31,6 +34,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestRun.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -632,7 +636,7 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLostTest,
 	{
 		return false;
 	}
-	TestTrue(TEXT("a wreck lies there"), Scene.Now()->Drawn()->Bounds.BoxExtent.Z < 60.0);
+	TestTrue(TEXT("a wreck lies there"), Scene.Now()->Drawn()->ConditionNow() == ECataclysmWagonCondition::Broken);
 	TestTrue(TEXT("the stairs are shut"), WagonHoldsTheStairs(Scene));
 
 	Scene.Beat();
@@ -708,6 +712,131 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonDeliveredTest,
 	Scene.Beat();
 	TestTrue(TEXT("a load finds it delivered"), Scene.Now() && Scene.Now()->StateNow() == ECataclysmWagonState::Delivered);
 	TestEqual(TEXT("**and pays nothing again**"), WagonRewardLying(Scene.World), 2);
+	return true;
+}
+
+/**
+ * THE WHEELS TURN AS FAR AS THE WAGON ROLLS, FORWARD, and each condition has its own parts: the files' names are those
+ * `tools/models/wagon_shapes.py` makes. No file is needed for it.
+ */
+CATACLYSM_WAGON_TEST(FCataclysmWagonPartsTest,
+	"Cataclysm.SupplyWagon.ItsWheelsTurnAsFarAsItRollsAndEachConditionHasItsOwnParts")
+{
+	using Look = UCataclysmSupplyWagonLook;
+	using ECondition = ECataclysmWagonCondition;
+	const auto SeenIn = [](ECondition Condition)
+	{
+		TArray<FString> Names;
+		for (const FCataclysmWagonPart& Part : Look::AllParts())
+		{
+			if (Part.SeenIn & (1u << static_cast<uint8>(Condition)))
+			{
+				Names.Add(Part.Name);
+			}
+		}
+		return FString::Join(Names, TEXT(" "));
+	};
+	TestEqual(TEXT("whole"), SeenIn(ECondition::Whole),
+			  FString(TEXT("body cloth ropes wheel_back_left wheel_back_right wheel_front_left wheel_front_right")));
+	TestEqual(TEXT("damaged"), SeenIn(ECondition::Damaged),
+			  FString(TEXT("body_damaged cloth_damaged ropes wheel_back_left wheel_back_right_broken wheel_front_left wheel_front_right")));
+	TestEqual(TEXT("broken"), SeenIn(ECondition::Broken), FString(TEXT("broken cloth_broken")));
+
+	int32 Wheels = 0;
+	for (const FCataclysmWagonPart& Part : Look::AllParts())
+	{
+		const FString Name(Part.Name);
+		TestEqual(*(Name + TEXT(": its file")), Look::PathOf(Part),
+				  FString::Printf(TEXT("/Game/Models/WarThings/SM_War_SupplyWagon_%s.SM_War_SupplyWagon_%s"), Part.Name, Part.Name));
+		if (Name.Contains(TEXT("left")) || Name.Contains(TEXT("right")))
+		{
+			// LEFT IS -Y IN THE ENGINE.
+			const double Side = Part.Whole.Y != 0.0 ? Part.Whole.Y : Part.Damaged.Y;
+			TestTrue(*(Name + TEXT(": on its side")), Name.Contains(TEXT("left")) ? Side < 0.0 : Side > 0.0);
+		}
+		if (Part.WheelRadiusCm <= 0.0f)
+		{
+			TestTrue(*(Name + TEXT(": does not turn")), Look::PlaceOf(Part, ECondition::Whole, 100.0f).GetRotation().Equals(
+														   Look::PlaceOf(Part, ECondition::Whole, 0.0f).GetRotation()));
+			continue;
+		}
+		++Wheels;
+		// A QUARTER OF ITS RIM ROLLED: what was its top is in front.
+		const float Quarter = UE_PI * 0.5f * Part.WheelRadiusCm;
+		TestTrue(*(Name + TEXT(": **its top goes forward**")),
+				 Look::PlaceOf(Part, ECondition::Whole, Quarter).GetRotation().RotateVector(FVector::UpVector)
+					 .Equals(FVector::ForwardVector, 0.001));
+		TestEqual(*(Name + TEXT(": it stands on the floor")), Look::PlaceOf(Part, ECondition::Whole, Quarter).GetLocation().Z,
+				  static_cast<double>(Part.WheelRadiusCm), 0.001);
+	}
+	TestEqual(TEXT("four wheels"), Wheels, 4);
+	return true;
+}
+
+/**
+ * IT LOOKS DAMAGED BELOW HALF ITS HEALTH and whole again above it, and of a floor's wagon only what belongs to its condition
+ * is seen: the model where its files are, a box where they are not.
+ */
+CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
+	"Cataclysm.SupplyWagon.ItLooksDamagedBelowHalfItsHealthAndItsSoldiersFallWithIt")
+{
+	using namespace CataclysmSupplyWagonTest;
+	FWagonScene Scene;
+	if (!BuildWagonFloor(*this, Scene))
+	{
+		return false;
+	}
+	const auto LooksAt = [&](float Share)
+	{
+		SetTheWagonsShare(Scene, Share);
+		RollTheWagon(Scene, 0.1f);
+		return Scene.Now()->Drawn()->ConditionNow();
+	};
+	TestTrue(TEXT("CONTROL: whole at 51%"), LooksAt(0.51f) == ECataclysmWagonCondition::Whole);
+	TestTrue(TEXT("**damaged at 49%**"), LooksAt(0.49f) == ECataclysmWagonCondition::Damaged);
+	TestTrue(TEXT("whole again once it has mended"), LooksAt(0.8f) == ECataclysmWagonCondition::Whole);
+
+	const UCataclysmSupplyWagonLook* Look = Scene.Now()->Drawn();
+	TestEqual(TEXT("a box is seen where the model is not"), Look->StandInBox()->IsVisible(), !Look->HasItsModel());
+	const auto OnlyItsOwnParts = [&](ECataclysmWagonCondition Condition)
+	{
+		for (int32 Which = 0; Which < UCataclysmSupplyWagonLook::AllParts().Num(); ++Which)
+		{
+			const FCataclysmWagonPart& Part = UCataclysmSupplyWagonLook::AllParts()[Which];
+			const bool bExpected = (Part.SeenIn & (1u << static_cast<uint8>(Condition))) != 0;
+			TestTrue(*FString::Printf(TEXT("%s is seen or not, as its condition says"), Part.Name),
+					 Look->PartMesh(Which) && Look->PartMesh(Which)->IsVisible() == bExpected);
+		}
+	};
+	if (Look->HasItsModel())
+	{
+		OnlyItsOwnParts(ECataclysmWagonCondition::Whole);
+	}
+	if (!DestroyTheWagon(*this, Scene))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**a heap once it is destroyed**"), Look->ConditionNow() == ECataclysmWagonCondition::Broken);
+	if (!Look->HasItsModel())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the wagon's model is not in this checkout, so its parts and its "
+														  "soldiers are not checked"));
+		return true;
+	}
+	OnlyItsOwnParts(ECataclysmWagonCondition::Broken);
+	if (!Look->Soldier(0))
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonFengMao pack is absent, so the two soldiers are not "
+														  "checked"));
+		return true;
+	}
+	for (int32 Which = 0; Which < UCataclysmSupplyWagonLook::Soldiers; ++Which)
+	{
+		TestTrue(TEXT("a soldier has a body"), Look->Soldier(Which) && Look->Soldier(Which)->GetSkeletalMeshAsset());
+		TestTrue(TEXT("**and can be struck by nothing**"),
+				 Look->Soldier(Which)
+					 && Look->Soldier(Which)->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+	}
 	return true;
 }
 

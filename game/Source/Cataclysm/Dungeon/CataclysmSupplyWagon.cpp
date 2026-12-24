@@ -11,19 +11,13 @@
 #include "Cataclysm.h"
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmSupplyWagonLook.h"
 #include "Engine/OverlapResult.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-	/** The stand-in's size while the wagon's own model is being made: a box as long and as wide as it, and a flat one. */
-	const FVector WagonStandInCm(350.0f, 180.0f, 160.0f);
-	const FVector WagonWreckStandInCm(350.0f, 180.0f, 50.0f);
-
 	/** It looks this far ahead of its front for what stands there, and turns no faster than this. */
 	constexpr float WagonLookAheadCm = 40.0f;
 	constexpr float WagonTurnDegreesPerSecond = 60.0f;
@@ -86,19 +80,8 @@ ACataclysmSupplyWagon::ACataclysmSupplyWagon()
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Root->SetMobility(EComponentMobility::Movable);
 	RootComponent = Root;
-	Look = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Look"));
+	Look = CreateDefaultSubobject<UCataclysmSupplyWagonLook>(TEXT("Look"));
 	Look->SetupAttachment(Root);
-	Look->SetMobility(EComponentMobility::Movable);
-	Look->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Look->SetCanEverAffectNavigation(false);
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	if (Cube.Succeeded())
-	{
-		Look->SetStaticMesh(Cube.Object);
-	}
-	Look->SetRelativeScale3D(WagonStandInCm / ACataclysmCharacterBase::BasicShapeSize);
-	Look->SetRelativeLocation(FVector(0.0, 0.0, WagonStandInCm.Z * 0.5));
 }
 
 void ACataclysmSupplyWagon::Begin(const FCataclysmFloorWay& InWay, ACataclysmSupplyWagonCharacter* InBody, float AlongCm,
@@ -111,6 +94,7 @@ void ACataclysmSupplyWagon::Begin(const FCataclysmFloorWay& InWay, ACataclysmSup
 	Along = FMath::Clamp(AlongCm, 0.0f, Way.LengthCm());
 	const FVector Ahead = Way.At(Along + WagonAimsAheadCm) - Way.At(Along);
 	Yaw = Ahead.IsNearlyZero(1.0) ? 0.0f : static_cast<float>(Ahead.Rotation().Yaw);
+	Look->Begin();
 	PutAt(Along, 0.0f);
 	State = bAside ? ECataclysmWagonState::StandsAside : ECataclysmWagonState::WaitsForThePlayer;
 	if (Body.IsValid())
@@ -138,6 +122,8 @@ void ACataclysmSupplyWagon::Step(float Seconds, const AActor* Escort)
 		SetState(ECataclysmWagonState::Destroyed);
 		return;
 	}
+	Look->SetCondition(HealthShare() < UCataclysmSupplyWagonLook::DamagedBelow ? ECataclysmWagonCondition::Damaged
+																			   : ECataclysmWagonCondition::Whole);
 	if (State == ECataclysmWagonState::Delivered || State == ECataclysmWagonState::StandsAside)
 	{
 		return;
@@ -318,6 +304,7 @@ void ACataclysmSupplyWagon::PutAt(float AtCm, float Seconds)
 		Yaw = FMath::FixedTurn(Yaw, static_cast<float>(Ahead.Rotation().Yaw), WagonTurnDegreesPerSecond * Seconds);
 	}
 	SetActorLocationAndRotation(Ground, FRotator(0.0f, Yaw, 0.0f));
+	Look->SetRolled(Along);
 	if (Body.IsValid())
 	{
 		Body->SetActorLocationAndRotation(
@@ -339,10 +326,10 @@ void ACataclysmSupplyWagon::SetState(ECataclysmWagonState NewState)
 		Body->SetSafe(NewState == ECataclysmWagonState::WaitsForTheBoss || NewState == ECataclysmWagonState::Delivered
 					  || NewState == ECataclysmWagonState::StandsAside);
 	}
+	Look->SetRolling(NewState == ECataclysmWagonState::Rolling);
 	if (NewState == ECataclysmWagonState::Destroyed)
 	{
 		// THE WRECK LIES THERE UNTIL THE FLOOR IS LEFT.
-		Look->SetRelativeScale3D(WagonWreckStandInCm / ACataclysmCharacterBase::BasicShapeSize);
-		Look->SetRelativeLocation(FVector(0.0, 0.0, WagonWreckStandInCm.Z * 0.5));
+		Look->SetCondition(ECataclysmWagonCondition::Broken);
 	}
 }

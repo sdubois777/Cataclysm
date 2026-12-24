@@ -9,8 +9,7 @@
 #include "CataclysmSupplyWagon.generated.h"
 
 class ACataclysmDungeonFloor;
-class UStaticMesh;
-class UStaticMeshComponent;
+class UCataclysmSupplyWagonLook;
 struct FCataclysmDamageResult;
 
 /**
@@ -167,8 +166,8 @@ public:
 	/** Where it is, on the ground: what the floor map marks. */
 	FVector GroundPlace() const { return Ground; }
 
-	/** What draws it. For tests. */
-	const UStaticMeshComponent* Drawn() const { return Look; }
+	/** What draws it. */
+	const UCataclysmSupplyWagonLook* Drawn() const { return Look; }
 
 private:
 	/** How far it may roll now: to the end of its way, or to where it waits for the boss. */
@@ -185,7 +184,7 @@ private:
 	void SetState(ECataclysmWagonState NewState);
 
 	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> Look;
+	TObjectPtr<UCataclysmSupplyWagonLook> Look;
 
 	TWeakObjectPtr<ACataclysmSupplyWagonCharacter> Body;
 	FCataclysmFloorWay Way;

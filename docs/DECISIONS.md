@@ -4,8 +4,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-23 — Supply Lines: a wagon rolls to the way out while the player is with it, and the dungeon is lost with it
 
-**SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written. What is drawn is a plain box: the wagon's own model and the
-two soldiers who pull it are being made. It was the last row of the dungeon modifiers without a rule.
+**SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written. Nobody has seen it in the game either: it
+is a plain box until the files of its model are in the project. It was the last row of the dungeon modifiers without a rule.
 
 The row: "A supply cart must be escorted to the end of the dungeon. If the cart is destroyed, you lose." Ordered on 2026-12-23 by the coordinating session,
 which set the figures; the owner chose the wagon and, on the page of enemy looks, the two soldiers on ropes.
@@ -30,6 +30,10 @@ results alone and not by pages read: success hangs on something that cannot defe
 | A Horde arena, a Cataclysm boss's floor | it stands at the edge, nobody can hurt it, and it holds no stairs |
 | The dark floor under a chasm | it is not there. It is on the next floor again |
 
+- **How it looks** (`UCataclysmSupplyWagonLook`): our own model with wheels that turn as far as it rolls; below half its health it leans on a broken
+  wheel and its canvas is torn; destroyed it is a heap. Two soldiers walk before it in the loops of its ropes, stand when it stands and fall when it is
+  destroyed. They are a picture: no health, no target, nothing walks into them. They wear Feng Mao's winter skin and not the golden armour of the
+  Legionary, an enemy. That skin and the pace of their steps are guesses to be looked at.
 - **"You lose" is read as the dungeon and not the run**, and without what a death costs the player. That reading is the coordinating session's.
 - **A player who dies in the same four seconds has died**, with everything a death costs.
 - **A walk with no dungeon of the empire, and the playtest switch that keeps the player in a dungeon after a death:** nothing ends, and the stairs open.
