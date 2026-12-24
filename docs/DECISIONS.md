@@ -20,16 +20,30 @@ Decisions made outside the Google Drive documents, newest first.
 
 ---
 
+## 2026-12-24 — The Voidling wears its eight bodies of our own in play
+
+**SAID FIRST.** Nobody has played it with them. The project owner has had a film of its movements since the morning and has not yet said what they think of them: they
+judge them in play.
+
+**RULED** by the coordinating session, 2026-12-24, 13:36, on the project owner's request of the same hour: "Ok, my only request is I get a fresh build with all of
+the new stuff we have in it before we run out of our limit".
+- **A Voidling made from now on wears one of the eight**, each the next (`Cataclysm.OwnBodies` is 1). With that number at 0 it wears the art pack's body, as it did until
+  this day, and so it does where the files of its own are absent.
+- **Its letting go of the player has corrected forearms**, in the one movement `Cling_LetGo`.
+- Nothing of its rules changes: its health, its speed, its blow and how it clings are as they were.
+
+---
+
 ## 2026-12-24 — A blow shakes Death's four servants, their bones lie for a second before they sink, and the Bone Reaper has his body
 
-**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+**SAID FIRST.** Nobody has played it. It has been seen only in films taken in the game, on 2026-12-24.
 
 **RULED** by the coordinating session, 2026-12-24, for the player's own dead: Barrow Guard, Husk, Bone Reaper and Skeletal Mage.
 - **A landed blow shakes one of them for 0.27 seconds.** Only its trunk, skull and arms move, laid over what it does, so one that walks walks on. It is a picture:
   nothing the servant does is stopped or delayed by it. The blows that count are those that make an enemy flinch: no tick of damage over time, none that
   was evaded or mitigated to nothing.
-- **Head and shoulders go aside**, 25 centimetres at the skull and 37 on the Bone Reaper, and the far shoulder drops. A first one went 10 to 20 centimetres, mostly backward,
-  along the line on which the game's camera looks.
+- **Head and shoulders go aside**, 23 to 25 centimetres at the skull and 37 on the Bone Reaper, and the far shoulder drops. A first one went 10 to 20 centimetres, mostly backward,
+  along the line on which the game's camera looks. Of films of both, on servants that walk, this one was picked: only in it the blow is seen.
 - **Never while it rises or strikes, and at most once in 1.5 seconds.** One that begins to strike ends it at once. A Barrow Guard strikes every 1.1 seconds with a movement of
   1.0, so in a fight it is hardly ever seen on him; on one that walks it is.
 - **The bones of one that falls lie for a second and then sink into the floor in half a second.** They were gone a tenth of a second after they lay, which looked like

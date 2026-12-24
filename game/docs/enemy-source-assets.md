@@ -101,7 +101,8 @@ so that nobody takes them for the golden Legionary, an enemy. They are a picture
 skin its mesh is saved with, the third of the pack's three; nobody has chosen between them. 93 bones, a sword in each
 hand, 187.6 cm tall; its triangles were not counted. Its section below says how it was read.
 
-**The Void's Voidling wears `Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk`** (step 5b of the Void plan, 2026-12-21), the
+**The Void's Voidling wears bodies of our own in play, and `Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk` while
+`Cataclysm.OwnBodies` is 0** (step 5b of the Void plan, 2026-12-21), the
 pack's Dusk version of the minion the Imp wore until 2026-12-23, at 0.7 of the size it was authored. No other creature wears a Dusk minion.
 Its triangles and bones were not counted.
 
@@ -686,7 +687,7 @@ and the movements were made for them. So did the capsule, 60 cm across and 175.9
 
 ### The melee lane minion, which the Imp wore until 2026-12-23
 
-**The Voidling still plays these clips.** What follows was measured for the Imp.
+**The Voidling plays these clips in the pack's body.** What follows was measured for the Imp.
 
 Under `ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee/`.
 
@@ -1252,6 +1253,8 @@ low, and the creature runs at 500, so its feet may slide. It plays as authored, 
 (4.000).
 
 ### The Voidling — the melee lane minion in its Dusk colours (the Void)
+
+**It is worn only while `Cataclysm.OwnBodies` is 0, or without the files of the bodies of our own**, which are worn in play.
 
 **Read 2026-12-21 without the editor**, for the Void's second creature of its own. `Minion_Lane_Melee_Dusk` names the
 skeleton the Imp's clips are made for, `Minion_Lane_Core_Skeleton`, and the pack ships no animations under

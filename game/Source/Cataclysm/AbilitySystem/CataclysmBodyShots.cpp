@@ -26,6 +26,7 @@
 #include "Camera/CameraComponent.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
+#include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
@@ -139,6 +140,8 @@ namespace CataclysmBodyShots
 		const TCHAR* Skill = nullptr;
 		const TCHAR* Name = nullptr;
 		FVector2D At = FVector2D::ZeroVector;
+		/** Which way one of the player's dead looks in a still picture: 0 is up the picture, 180 is into the camera. */
+		float Yaw = 0.0f;
 	};
 
 	enum class EStone : uint8
@@ -157,6 +160,7 @@ namespace CataclysmBodyShots
 		Imp,
 		Sentinel,
 		Hellhound,
+		Lich,
 	};
 
 	/** An enemy of a scene. */
@@ -397,6 +401,10 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
 				{.Name = TEXT("room_dark"), .Stands = Five, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::NewLight},
+				// TWO OF OUR OWN DEAD BESIDE THE GAME'S LICH, who is their measure. His files are in no checkout but the main one: `beside_the_lich.sh` lends them.
+				{.Name = TEXT("beside_the_lich"), .Stands = {{EMade::Minion, nullptr, TEXT("BoneReaper"), FVector2D(20, -330), 125.0f},
+															 {EMade::Minion, nullptr, TEXT("Husk"), FVector2D(-40, -130), 165.0f}},
+				 .CameraCm = 500.0f, .Stone = EStone::NewLight, .Creatures = {{ECreature::Lich, 0, FVector2D(40, 260), 200.0f}}},
 				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				// THE MAGE ALONE, against an Imp that only stands. He throws from 9 m, so one farther away makes him walk first, and he comes toward
@@ -752,6 +760,7 @@ namespace CataclysmBodyShots
 			if (Minion)
 			{
 				Minion->SummoningSkillRow = FName(Stand.Skill);
+				Minion->SetActorRotation(FRotator(0.0, Stand.Yaw, 0.0));
 			}
 			return Minion;
 		}
@@ -802,6 +811,9 @@ namespace CataclysmBodyShots
 		case ECreature::Hellhound:
 			Made = Spawn(static_cast<ACataclysmHellhoundCharacter*>(nullptr), ACataclysmHellhoundCharacter::HellhoundCapsuleHalfHeight,
 						 [&One](ACataclysmHellhoundCharacter& It) { It.ChooseItsBody(One.Body); });
+			break;
+		case ECreature::Lich:
+			Made = Spawn(static_cast<ACataclysmLichCharacter*>(nullptr), ACataclysmLichCharacter::LichCapsuleHalfHeight, [](ACataclysmLichCharacter&) {});
 			break;
 		}
 		UE_CLOG(!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset(), LogCataclysm, Error,
