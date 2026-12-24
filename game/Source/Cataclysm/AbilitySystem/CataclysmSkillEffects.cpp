@@ -59,6 +59,7 @@
 // For the Saboteur's Fervour on a skill gadget's or skill trap's landed blow. Slice C of plan_death_and_war.md.
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTraceParts.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 // For a wound that bursts as its bearer dies, from `MarkDead`. Issue #2885, the Death draft's N14, slice DS5.
 #include "AbilitySystem/CataclysmWoundBurst.h"
@@ -1103,6 +1104,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 									   const FCataclysmHitDelivery& Delivery,
 									   FCataclysmDamageResult* OutResolved)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBlow);
+	FCataclysmTraceParts Parts;
+	CATACLYSM_TRACE_PART(Parts, "CataclysmBlowPriced");
 	// CLEARED FIRST, SO EVERY EARLY RETURN BELOW REPORTS "NOTHING LANDED"
 	// WITHOUT HAVING TO SAY SO. Issue #1156. There are five of them -- no
 	// damage percent, a missing ability system on either side, an untargetable
@@ -1781,7 +1785,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		Arrived.SkillRowToCredit = CataclysmSkillEffectsLevels::RowToCredit(Instigator, Target, Arrived, bAShareOnAnAlly);
 		FCataclysmDamageResult ThrallsOwnResult;
 		FCataclysmDamageResult* const Landed = OutResolved ? OutResolved : &ThrallsOwnResult;
+		Parts.End();
 		const bool bDealt = ApplyDirectDamage(Instigator, Target, Sent, Arrived, Landed);
+		CATACLYSM_TRACE_PART(Parts, "CataclysmBlowFollows");
 		// AND THE HIT ON A BURNING ENEMY IS COUNTED NOW THAT IT HAS LANDED, or puts the fire out when it was the third
 		// (DEM-SW-P-1). BEFORE THE CALLER'S OWN BURN, which a skill stating `Burn=1` lays after this returns: that is a new
 		// fire. Before Flurry's extra strikes below too, each of which is a hit of its own.
@@ -1938,7 +1944,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// #2764, slice 2a: the design document's earning row shares a kill "among the skills that hurt it", and this cast is
 	// that skill's damage, so its skill is paid in full. Until slice 2a nothing was credited here.
 	Arrived.SkillRowToCredit = CataclysmSkillEffectsLevels::RowToCredit(Instigator, Target, Arrived, bAShareOnAnAlly);
+	Parts.End();
 	const bool bDealt = ApplyDirectDamage(Instigator, Target, Sent, Arrived, Result);
+	CATACLYSM_TRACE_PART(Parts, "CataclysmBlowFollows");
 	// A SKILL TRAP'S EVENT CARRIES WHAT ITS BLOW TOOK FROM HEALTH (traps layer 3, 2026-10-21), so a status row on it
 	// meets the owner's ailment rule with the blow's own figure (a tenth of maximum health, #917, until the ruling of
 	// 2026-11-26; more than nought since, and health reached for a bleed): "Traps cause a bleed of 1-2 times normal
@@ -2124,6 +2132,7 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 											   const FCataclysmHitDelivery& Delivery,
 											   FCataclysmDamageResult* OutResolved)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBlowDealt);
 	if (Damage <= 0.0f)
 	{
 		return false;
@@ -4655,6 +4664,7 @@ bool UCataclysmSkillEffects::ApplyBurn(AActor* Instigator, AActor* Target,
 									   const FGameplayTagContainer* SkillTagsWithNoSkill,
 									   FName SkillRowWithNoSkill, float LevelFactor)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBurn);
 	const FCataclysmStatusEffectNumbers Burn = BurnNumbers();
 	if (!Burn.bUsable)
 	{

@@ -130,6 +130,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "TimerManager.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace
 {
@@ -19003,6 +19004,7 @@ int32 UCataclysmAuraSkill::StrikesThisFrame(int32 Left, float SinceTheBeat, floa
 
 int32 UCataclysmAuraSkill::BeginTheBeat(bool bByItsClock)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmAuraBeatBegins);
 	AActor* Self = Avatar();
 	if (!Self)
 	{
@@ -19107,6 +19109,7 @@ void UCataclysmAuraSkill::StrikeNextOfTheBeat()
 
 void UCataclysmAuraSkill::StrikeOfTheBeat(int32 AtMost)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmAuraBeatStrikes);
 	// TAKEN OUT WHILE IT STRIKES, so a blow that ends this aura finds no beat to strike the rest of (`EndAbility`): the rest
 	// is struck here, all of it.
 	const TSharedPtr<FCataclysmAuraBeat> Now = MoveTemp(Beat);
@@ -19233,6 +19236,7 @@ void UCataclysmAuraSkill::StrikeOfTheBeat(int32 AtMost)
 
 void UCataclysmAuraSkill::EndTheBeat(const FCataclysmAuraBeat& Over)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmAuraBeatEnds);
 	TArray<AActor*> Struck;
 	for (const TWeakObjectPtr<AActor>& Each : Over.Inside)
 	{

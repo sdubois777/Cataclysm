@@ -107,6 +107,7 @@
 #include "Items/CataclysmItem.h"
 #include "HAL/IConsoleManager.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 /**
  * A character's health as a share of its maximum, for the War weapon skills' gated stagger (Executioner's Arc, issue
@@ -558,6 +559,7 @@ namespace
 void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 												const AActor* Body) const
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmSkillDrawn);
 	// NOTHING AT THE PLAYER'S BODY FOR A BUFF A GADGET HOLDS ROUND ITSELF, which its ring shows.
 	if (Params.bHeldByItsGadget)
 	{
@@ -764,6 +766,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmSkillBegins);
 	// CommitAbility is what runs ApplyCost and ApplyCooldown. Issue #155 wrote
 	// both and nothing called them, because the only ability in the project was
 	// the placeholder, which ends immediately and commits nothing.
@@ -3519,6 +3522,7 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 												  float DurationScale,
 												  const TOptional<bool>& BlowWasCritical) const
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmNamedEffects);
 	if (!IsValid(Target) || DurationScale <= 0.0f)
 	{
 		return 0;
@@ -5318,6 +5322,7 @@ FCataclysmAttackInHand UCataclysmSkillTemplate::TakeAttack(const FCataclysmAttac
 
 bool UCataclysmSkillTemplate::BeginTheBlows(const TArray<AActor*>& Targets, float DamagePercent, FCataclysmBlowsInHand& Out)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBlowsBegin);
 	AActor* Self = Avatar();
 	if (!Self || Targets.IsEmpty())
 	{
@@ -5454,6 +5459,7 @@ bool UCataclysmSkillTemplate::BeginTheBlows(const TArray<AActor*>& Targets, floa
 
 int32 UCataclysmSkillTemplate::StrikeNext(FCataclysmBlowsInHand& Blows, int32 AtMost)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBlowsStrike);
 	AActor* Self = Avatar();
 	if (!Self)
 	{
@@ -5694,6 +5700,7 @@ int32 UCataclysmSkillTemplate::StrikeNext(FCataclysmBlowsInHand& Blows, int32 At
 
 float UCataclysmSkillTemplate::FinishTheBlows(FCataclysmBlowsInHand& Blows)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBlowsFinish);
 	const TArray<AActor*> Together = Blows.Together();
 	TGuardValue<const TArray<AActor*>*> StrikingTogether(TargetsBeingStruck, &Together);
 

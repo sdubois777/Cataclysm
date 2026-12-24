@@ -99,6 +99,7 @@
 // For the effect rows a random buff wears, found in the loaded effect table. Issue #2538, batch 2.
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 UCataclysmAbilitySystemComponent::UCataclysmAbilitySystemComponent()
 {
@@ -334,6 +335,7 @@ float UCataclysmAbilitySystemComponent::TakeNextDisplacementShare()
 
 void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& InputTag, const FVector* AimAt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmKeyPressed);
 	if (!InputTag.IsValid())
 	{
 		return;
@@ -12156,6 +12158,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 	FName Event, const FGameplayTagContainer* EventTags, float EventAmount,
 	bool bLanded, const AActor* EventTarget, const TCHAR* OnlyRowsWhoseKeyBegins)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmEvent);
 	// ANNOUNCED FIRST, before either early return below. Issue #1821: a
 	// listener asking again for a cached stat needs every event, and most
 	// characters carry no action to fire.

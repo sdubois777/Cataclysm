@@ -81,6 +81,7 @@
 #include "AbilitySystem/CataclysmRemains.h"
 // For the stack that taking damage builds. Issue #1003.
 #include "AbilitySystem/CataclysmStacks.h"
+#include "AbilitySystem/CataclysmTraceParts.h"
 #include "Character/CataclysmCharacterBase.h"
 // For the difficulty tier a hit resolves at. It lives on the game mode because
 // nothing smaller holds one and the design's own home for it, the dungeon, does
@@ -524,6 +525,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 
 		if (LocalDamage > 0.0f)
 		{
+			FCataclysmTraceParts Parts;
+			CATACLYSM_TRACE_PART(Parts, "CataclysmBlowGathered");
 			// The whole order lives in UCataclysmDamageCalculation, so it can be
 			// tested by passing numbers in rather than by building an effect
 			// spec for every case.
@@ -1150,6 +1153,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Cast<ACataclysmEnemyCharacter>(Instigator->GetAvatarActor()));
 			}
 
+			CATACLYSM_TRACE_PART(Parts, "CataclysmStrikerAsked");
 			if (const UAbilitySystemComponent* Attacker =
 					Data.EffectSpec.GetContext().GetInstigatorAbilitySystemComponent())
 			{
@@ -1734,6 +1738,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				? CataclysmChanceRolls::WorseOfTwo(CritRolledFor,
 												   CritPin >= 0.0f ? CritPin : CataclysmPercentDraw::Draw())
 				: CritPin;
+			CATACLYSM_TRACE_PART(Parts, "CataclysmBlowResolved");
 			FCataclysmDamageResult Resolved =
 				UCataclysmDamageCalculation::Resolve(
 					Hit, GetOwningAbilitySystemComponent(),
@@ -2360,6 +2365,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				Resolved.Overkill = 0.0f;
 			}
 
+			CATACLYSM_TRACE_PART(Parts, "CataclysmBlowOnTheStruck");
 			// EVERYTHING BELOW READS THIS, so the second check reaches the health
 			// write, the floating number, the leech and everything else that asks
 			// what the blow dealt.
@@ -3013,6 +3019,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// AND THE MAW'S, THE SAME WAY, BESIDE THE TWO: an enemy that the hit leaves below the striker's eating limit is
 			// eaten (2026-12-22). See `UCataclysmEating::AskToEat`.
 			const FCataclysmEatAsked EatBeforeThisHit = UCataclysmEating::TakeAsked(Executable);
+			CATACLYSM_TRACE_PART(Parts, "CataclysmBlowNoted");
 			UCataclysmCombatEvents::NoteBlow(
 				Data, Hit, Outcome, AssetTags,
 				/*bLethal=*/bWouldKill && !bHeldAlive, bFirstFromAttacker);
@@ -3048,6 +3055,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			TOptional<FCataclysmEatenIfItDies> EatenIfItDies;
 			EatenIfItDies.Emplace(Executable, EatByThisHit.IsAsked() ? EatByThisHit.By.Get() : nullptr);
 
+			CATACLYSM_TRACE_PART(Parts, "CataclysmHealthWritten");
 			if (ToHealth > 0.0f)
 			{
 				SetHealth(FMath::Clamp(GetHealth() - ToHealth,
@@ -3162,6 +3170,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			const float ShieldLostToTheBlow = FMath::Max(0.0f, Outcome.AbsorbedByShield);
 			const float BarrierLostToTheBlow = FMath::Max(0.0f, Outcome.AbsorbedByTemporary);
 			const float LostToTheBlow = HealthLostToTheBlow + ShieldLostToTheBlow + BarrierLostToTheBlow;
+			CATACLYSM_TRACE_PART(Parts, "CataclysmBlowAnswered");
 			if (!bShareOfAnAllysDamage && LostToTheBlow > 0.0f)
 			{
 				UCataclysmFervour::GainFromDamage(GetOwningAbilitySystemComponent(), LostToTheBlow, AssetTags);
@@ -3300,6 +3309,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				}
 			}
 
+			CATACLYSM_TRACE_PART(Parts, "CataclysmBlowTold");
 			// AND TWO MORE WINDOWS ON THE SAME RESOLVED BLOW. Issue #1815.
 			// "When you dodge an attack gain 15%-30% increased damage for 3
 			// seconds" and "Taking a hit reduces your damage by 5%-10% for 3
@@ -3860,6 +3870,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Outcome.DealtToHealth + Outcome.AbsorbedByShield + Outcome.AbsorbedByTemporary);
 			}
 
+			CATACLYSM_TRACE_PART(Parts, "CataclysmBlowShown");
 			// AND A CREATURE STRUCK BY A BLOW FLINCHES AWAY FROM IT. Issue #745, ruled 2026-11-02.
 			//
 			// ON A LANDED HIT, AND NEVER ON A TICK, ruling (d). `Hit.bIsDamageOverTime` is read off the effect's asset
