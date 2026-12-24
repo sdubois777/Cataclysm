@@ -192,9 +192,10 @@ def test_the_game_plays_only_systems_the_script_builds():
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
 
 
-def test_one_editor_makes_five_effects_and_says_that_more_are_to_come(monkeypatch):
-    """Thirteen are missing: three starts, and only the last says nothing."""
-    there = set(list(EFFECTS.SYSTEMS)[13:])
+def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_left(monkeypatch):
+    """Ten are missing and the sixth has seven emitters: it is made alone, and only the last start says nothing."""
+    systems = {f"NS_{number}": dict.fromkeys(range(7 if number == 5 else 6)) for number in range(12)}
+    there = {"NS_10", "NS_11"}
     said, swept = [], []
 
     class Made:
@@ -210,20 +211,21 @@ def test_one_editor_makes_five_effects_and_says_that_more_are_to_come(monkeypatc
         def save(self):
             there.add(self.name)
 
+    monkeypatch.setattr(EFFECTS, "SYSTEMS", systems)
     monkeypatch.setattr(EFFECTS, "System", Made)
     monkeypatch.setattr(EFFECTS, "tool", lambda *_, **__: None)
     monkeypatch.setattr(EFFECTS, "unreal", types.SimpleNamespace(
-        log=said.append, SystemLibrary=types.SimpleNamespace(collect_garbage=lambda: swept.append(1)),
+        log=said.append, SystemLibrary=types.SimpleNamespace(execute_console_command=lambda _, said: swept.append(said)),
         EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda path: path.rsplit("/", 1)[1] in there)))
     counts, more = [], []
-    for _ in range(3):
+    for _ in range(4):
         before = len(there)
         said.clear()
         EFFECTS.build()
         counts.append(len(there) - before)
         more.append([line.removeprefix(EFFECTS.GOES_ON) for line in said if line.startswith(EFFECTS.GOES_ON)])
-    assert counts == [5, 5, 3] and more == [["8"], ["3"], []]
-    assert len(swept) == 13
+    assert counts == [4, 1, 1, 4] and more == [["6"], ["5"], ["4"], []]
+    assert swept == ["obj gc"] * 10
 
 
 def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():
