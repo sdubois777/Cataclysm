@@ -243,7 +243,9 @@ void FCataclysmKneel::Refresh(ACharacter* Enemy)
 		return;
 	}
 	const double* const Waits = CataclysmKneelFile::GoesDownAt().Find(Enemy);
-	const bool bDown = Kneels(Enemy) && !(Waits && Enemy->GetWorld() && Enemy->GetWorld()->GetTimeSeconds() < *Waits);
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Enemy);
+	const bool bDown = Kneels(Enemy) && !(Creature && Creature->ShowsItsOwnStun())
+		&& !(Waits && Enemy->GetWorld() && Enemy->GetWorld()->GetTimeSeconds() < *Waits);
 	UAnimSequence* Clip = bDown ? ClipFor(Mesh->GetSkeletalMeshAsset()) : nullptr;
 	CataclysmKneelFile::Sag(*Enemy, bDown && !Clip);
 

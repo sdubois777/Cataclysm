@@ -110,6 +110,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmRiftDuelistCharacter.h"
+#include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
@@ -1930,6 +1931,17 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	// (`docs/Proposal_Death_Cataclysm_Boss.md`). The ARENA'S Cataclysm, arena N on floor N, and not the one that sent
 	// the dungeon: the two differ whenever several Cataclysms are active.
 	Dungeon.ArenaCataclysm = Dungeon.bCataclysmArenas ? CataclysmTheBossBelongsTo() : ECataclysmType::None;
+	// AND ON A CARVED DUNGEON THAT IS NOT MADE OF HALLS no rule draws a floor a row that needs them: it would do nothing
+	// there and still be named and paid for. 2026-12-23. A town's, a field's and a
+	// Cataclysm dungeon's pools were narrowed when they were filled.
+	const ECataclysmFloorLayout Carved = FCataclysmDungeonFloorRules::LayoutFor(Dungeon, 1);
+	if (BoundDungeon() != nullptr
+		&& (Carved == ECataclysmFloorLayout::Caverns || Carved == ECataclysmFloorLayout::Arena))
+	{
+		const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::RowsThatNeedHalls();
+		Dungeon.ModifierPool = UCataclysmDungeonModifierRules::PoolWithout(Dungeon.ModifierPool, LeftOut);
+		Dungeon.EveryBuiltModifier = UCataclysmDungeonModifierRules::PoolWithout(Dungeon.EveryBuiltModifier, LeftOut);
+	}
 	return Dungeon;
 }
 
@@ -3168,8 +3180,15 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	// groups' middles are kept below. 2026-12-03.
 	if (!SiegeLineGaps.IsEmpty() && CurrentFloor)
 	{
+		// ON WAR'S FIELD A GAP IS A WAY TWO CELLS WIDE, held by one group: the first cell of each pair is asked for.
+		const bool bAField = CurrentFloor->GetPlan().Layout == ECataclysmFloorLayout::WarField;
+		TArray<FIntPoint> HeldGaps;
+		for (int32 Gap = 0; Gap < SiegeLineGaps.Num(); Gap += bAField ? FCataclysmFieldMaker::WayWide : 1)
+		{
+			HeldGaps.Add(SiegeLineGaps[Gap]);
+		}
 		SiegeLineGroupAtGap = UCataclysmDungeonModifierEffects::SiegeLinesHoldTheGaps(
-			Population, CurrentFloor->GetPlan(), FloorSections, SiegeLineGaps);
+			Population, CurrentFloor->GetPlan(), bAField ? SiegeLineStrips : FloorSections, HeldGaps);
 	}
 
 	// AND ITS GROUPS, NUMBERED AFTER EVERY GROUP PLACED BEFORE, for Morale Break. Issues #1820 and #41.
@@ -3685,6 +3704,13 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	// height already accounts for its size. Its own comment says so.
 	Enemy->SetActorLocation(CurrentFloor->WorldOfCell(Placement.Cell)
 		+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOf(Enemy)));
+
+	// AND TURNED AWAY FROM A WALL BEHIND IT, for a creature whose body reaches far behind it: it stands as it was set down until
+	// it notices somebody. Nothing changes for one that needs no room there. Ruled 2026-12-24.
+	if (Enemy->NeedsRoomBehindCm > 0.0f)
+	{
+		Enemy->SetActorRotation(Enemy->FacingWithRoomBehind(Facing));
+	}
 
 	// AND WHAT THIS FLOOR LETS IT NOTICE FROM. One everywhere but a Horde
 	// dungeon, where it is what makes the wave run at the player from the
@@ -6417,6 +6443,13 @@ bool ACataclysmDungeonGameMode::InfestedVeinsCellIsBesideAWall(const FCataclysmF
 	if (!Plan.IsFloor(Cell))
 	{
 		return false;
+	}
+	// ON OPEN GROUND ONLY WHERE SOMETHING SOLID STANDS: a vein or a statue needs a house, a tent or a palisade at its back,
+	// and a town's edge and a trench are neither. 2026-12-23.
+	if (Plan.HasOpenEdge())
+	{
+		return Plan.HasASolidOn(Cell + FIntPoint(1, 0)) || Plan.HasASolidOn(Cell + FIntPoint(-1, 0))
+			|| Plan.HasASolidOn(Cell + FIntPoint(0, 1)) || Plan.HasASolidOn(Cell + FIntPoint(0, -1));
 	}
 	// `IsFloor` answers false off the plan, so a floor cell on the plan's edge is beside a wall.
 	return !Plan.IsFloor(Cell + FIntPoint(1, 0)) || !Plan.IsFloor(Cell + FIntPoint(-1, 0))
@@ -11212,14 +11245,16 @@ void ACataclysmDungeonGameMode::RaiseTheSiegeLines()
 
 	// ONCE A FLOOR: a floor populated again keeps the barricades it raised, and `ForgetTheSections` takes them down
 	// when the floor is built again.
-	if (!CurrentFloor || !SiegeLineCells.IsEmpty() || FloorSections.Boundaries.IsEmpty()
+	const bool bAField = CurrentFloor && CurrentFloor->GetPlan().Layout == ECataclysmFloorLayout::WarField;
+	if (!CurrentFloor || !SiegeLineCells.IsEmpty() || (FloorSections.Boundaries.IsEmpty() && !bAField)
 		|| !FloorBrief.Modifiers.Contains(FName(Effects::SiegeLinesKey)))
 	{
 		return;
 	}
 	TArray<FIntPoint> Barricaded;
 	TArray<FIntPoint> Gaps;
-	const int32 Lines = Effects::SiegeLinesFor(FloorSections, Barricaded, Gaps);
+	const int32 Lines = bAField ? Effects::SiegeLinesOnAField(CurrentFloor->GetPlan(), {}, Barricaded, Gaps, SiegeLineStrips)
+								: Effects::SiegeLinesFor(FloorSections, Barricaded, Gaps);
 
 	// NOTHING IS RAISED THAT WOULD CUT THE FLOOR OR CLOSE A SHORTCUT'S GATE, which opens and shuts by its own rule. Every
 	// line keeps a gap, so this refuses only a floor the gaps do not join; it is asked once, of every barricade
@@ -11274,6 +11309,7 @@ void ACataclysmDungeonGameMode::ForgetTheSections()
 	SiegeLineCells.Reset();
 	SiegeLineGaps.Reset();
 	SiegeLineGroupAtGap.Reset();
+	SiegeLineStrips = FCataclysmFloorSections();
 	SiegeLineBarricades = 0;
 	FloorSections = FCataclysmFloorSections();
 	LightforgedWallsPanelSection = INDEX_NONE;
@@ -12888,6 +12924,10 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
 			}
 		}
+	}
+	for (ACataclysmEnemyCharacter* const Risen : Swarm)
+	{
+		LetAnImpClawOut(Risen);
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d creature(s) rose beside it"),
 		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Swarm.Num());
@@ -15381,6 +15421,20 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 		}
 	}
 
+	// ON OPEN GROUND THE CHAMBER IS SEEN ONLY FROM INSIDE. In halls rock hides it; past a town's edge it would stand in
+	// plain view, and a hidden area one can see is none. 2026-12-23.
+	const auto ShowItFromInside = [this, Player]()
+	{
+		const bool bSeen = !CurrentFloor->HasOpenEdge()
+			|| CurrentFloor->IsAHiddenChamberCell(CurrentFloor->CellOfWorld(Player->GetActorLocation()));
+		CurrentFloor->ShowHiddenChamber(bSeen);
+		if (ACataclysmGroundZone* Inside = RealityChamberInsideZone.Get())
+		{
+			Inside->SetActorHiddenInGame(!bSeen);
+		}
+	};
+	ShowItFromInside();
+
 	const FVector Feet = Player->GetActorLocation();
 	const ACataclysmGroundZone* FloorEndZone = RealityChamberRiftZone.Get();
 	const ACataclysmGroundZone* ChamberEndZone = RealityChamberInsideZone.Get();
@@ -15413,6 +15467,7 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 
 	// AN INSTANT RELOCATION, not ground walked. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Player, Was);
+	ShowItFromInside();
 	bRealityChamberRiftArmed = false;
 	UE_LOG(LogCataclysm, Log, TEXT("Reality Rifts: the player carried %s the hidden chamber on floor %d"),
 		   bAtTheFloorEnd ? TEXT("into") : TEXT("out of"), FloorNumber);
@@ -16832,6 +16887,14 @@ int32 ACataclysmDungeonGameMode::TakeTheVoidlingsOff(const TCHAR* Why)
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("Voidlings: %s took %d off the player on floor %d"), Why, Off, FloorNumber);
 		VoidParasiteStacks = 0;
+		// THE BODIES DRAWN ON THE PLAYER let go. Where the count goes to nought without this, they are gone at once.
+		for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+		{
+			if (It->ClingingVoidlings)
+			{
+				It->ClingingVoidlings->LetGo();
+			}
+		}
 	}
 	return Off;
 }
@@ -18996,6 +19059,12 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 	for (ACataclysmVoidlingCharacter* Voidling : Clinging)
 	{
 		VoidParasiteStacks = Effects::VoidParasiteStacksAfterAttaching(VoidParasiteStacks);
+		// SEEN TO SPRING FROM WHERE IT STOOD, by a body that is only drawn.
+		if (Player->ClingingVoidlings && Voidling->IsInItsOwnBody())
+		{
+			Player->ClingingVoidlings->Springs(Voidling->GetMesh()->GetComponentTransform(),
+											   Voidling->GetMesh()->GetSkeletalMeshAsset());
+		}
 		Voidling->Destroy();
 		UE_LOG(LogCataclysm, Log, TEXT("Voidlings: one clings to the player on floor %d; %d cling"), FloorNumber,
 			   VoidParasiteStacks);
@@ -21136,6 +21205,11 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 		DungeonEveryBuiltModifier =
 			UCataclysmDungeonModifierRules::HollowPoolFor(DungeonEveryBuiltModifier, Run.DifficultyTier);
 	}
+
+	// NOR A ROW THAT DOES NOTHING ON THIS DUNGEON'S FLOORS, whichever rule draws it for a floor. 2026-12-23.
+	const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::LeftOutOf(Dungeon);
+	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolWithout(DungeonModifierPool, LeftOut);
+	DungeonEveryBuiltModifier = UCataclysmDungeonModifierRules::PoolWithout(DungeonEveryBuiltModifier, LeftOut);
 }
 
 bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor, bool bOnTheDarkFloorSaved,
@@ -23250,13 +23324,9 @@ void ACataclysmDungeonGameMode::StepInfernalRain(
 	// Path of Exile 2's players complain about exactly this in its own
 	// burning-ground modifier -- a patch that damages instantly on appearing.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(
-		UCataclysmDungeonModifierEffects::InfernalRainRadiusCm + 1.0f,
+	const FVector Where = UCataclysmMovement::GroundRound(
+		World, Centre, UCataclysmDungeonModifierEffects::InfernalRainRadiusCm + 1.0f,
 		UCataclysmDungeonModifierEffects::InfernalRainFallsWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
 
 	// THE SOURCE IS MADE LAST, because `ForFloor` spawns one when the floor has
 	// none and everything that could refuse has now been asked.
@@ -23521,12 +23591,8 @@ void ACataclysmDungeonGameMode::StepSingularityWells(
 	// slows on arrival is worse than a patch that burns on arrival, because the
 	// player cannot step out as quickly.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(Effects::SingularityWellsRadiusCm + 1.0f,
-										 Effects::SingularityWellsFallsWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
+	const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::SingularityWellsRadiusCm + 1.0f,
+		Effects::SingularityWellsFallsWithinCm);
 
 	// PLACED AS A TEST PLACES ONE, through `PlaceASingularityWellAt`.
 	if (!PlaceASingularityWellAt(Where, PerSecond))
@@ -25051,11 +25117,7 @@ void ACataclysmDungeonGameMode::StepArtilleryStrike(
 	// only ever appears on top of somebody is not a thing to walk out of, and
 	// the warning this rule spends three seconds on would buy nothing.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(0.0f, Effects::ArtilleryStrikeLandsWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
+	const FVector Where = UCataclysmMovement::GroundRound(World, Centre, 0.0f, Effects::ArtilleryStrikeLandsWithinCm);
 
 	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 	if (!Source)
@@ -25118,6 +25180,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 			UCataclysmSkillShapes::StatusTagFor(TEXT("Commander"));
 		if (Empowered.IsValid())
 		{
+			// EACH CREATURE ONCE IN A BEAT, HOWEVER MANY CRATERS IT STANDS IN. Issue #3032.
+			TSet<const AActor*> Renewed;
 			for (const TWeakObjectPtr<ACataclysmGroundZone>& Crater :
 					HallowedGroundfallCratersBurning)
 			{
@@ -25135,9 +25199,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 
 				for (AActor* Creature : Standing)
 				{
-					UCataclysmSkillEffects::ApplyTagForDuration(
-						Creature, Creature, Empowered,
-						Effects::HallowedGroundfallEmpowerSeconds);
+					RenewTheCommanderBuffOnce(Renewed, Creature, Creature, Empowered,
+											  Effects::HallowedGroundfallEmpowerSeconds);
 				}
 			}
 		}
@@ -25156,12 +25219,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 		const FVector Standing = Player->GetActorLocation();
 		for (int32 Which = 0; Which < Effects::HallowedGroundfallCraters; ++Which)
 		{
-			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-			const float Away = FMath::FRandRange(
-				Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
-				Effects::HallowedGroundfallFallsWithinCm);
-			HallowedGroundfallChosen.Add(FVector(Standing.X + Away * FMath::Cos(Angle),
-												 Standing.Y + Away * FMath::Sin(Angle), Standing.Z));
+			HallowedGroundfallChosen.Add(UCataclysmMovement::GroundRound(World, Standing,
+				Effects::HallowedGroundfallCraterRadiusCm + 1.0f, Effects::HallowedGroundfallFallsWithinCm));
 		}
 		if (ACataclysmFloorHazardSource* Falling = ACataclysmFloorHazardSource::ForFloor(World))
 		{
@@ -25219,13 +25278,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 		}
 		else
 		{
-			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-			const float Away = FMath::FRandRange(
-				Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
+			Where = UCataclysmMovement::GroundRound(World, Centre, Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
 				Effects::HallowedGroundfallFallsWithinCm);
-			Where = FVector(Centre.X + Away * FMath::Cos(Angle),
-							Centre.Y + Away * FMath::Sin(Angle),
-							Centre.Z);
 		}
 
 		// A REAL DAMAGE, UNLIKE THE ARTILLERY STRIKE'S CIRCLE. That rule's circle
@@ -25365,12 +25419,8 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// tentacle that could grab on the beat it appeared is the case the ordering
 	// above exists to prevent.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(Effects::GraspingTentaclesReachCm + 1.0f,
-										 Effects::GraspingTentaclesAppearWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
+	const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::GraspingTentaclesReachCm + 1.0f,
+		Effects::GraspingTentaclesAppearWithinCm);
 
 	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 	if (!Source)
@@ -26187,11 +26237,8 @@ void ACataclysmDungeonGameMode::StepJudgmentZones(
 	if (Effects::JudgmentZoneIsDue(JudgmentZonesSecondsSinceLastZone, JudgmentZones.Num()))
 	{
 		const FVector Centre = Player->GetActorLocation();
-		const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-		const float Away = FMath::FRandRange(Effects::JudgmentZonesRadiusCm + 1.0f,
-											 Effects::JudgmentZonesFallsWithinCm);
-		const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-							Centre.Y + Away * FMath::Sin(Angle), Centre.Z);
+		const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::JudgmentZonesRadiusCm + 1.0f,
+			Effects::JudgmentZonesFallsWithinCm);
 
 		// THE SOURCE IS MADE LAST, because `ForFloor` spawns one when the floor has none
 		// and everything that could refuse has now been asked. `StepInfernalRain` gives
@@ -26869,6 +26916,22 @@ void ACataclysmDungeonGameMode::StepMarchOfProgress(
 	}
 }
 
+void ACataclysmDungeonGameMode::RenewTheCommanderBuffOnce(TSet<const AActor*>& Renewed, AActor* Giver, AActor* Creature,
+														 const FGameplayTag& Empowered, float Seconds)
+{
+	if (Renewed.Contains(Creature))
+	{
+		return;
+	}
+	++CommanderBuffRenewals;
+
+	// ONLY A GRANT THAT WAS TAKEN COUNTS, so one that was refused leaves the creature to the next giver, as before.
+	if (UCataclysmSkillEffects::ApplyTagForDuration(Giver, Creature, Empowered, Seconds))
+	{
+		Renewed.Add(Creature);
+	}
+}
+
 void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -26899,6 +26962,7 @@ void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Pl
 	// `IsHostileTo` also turns away the dead, and the player's minions are
 	// `ACataclysmMinion`, which this never iterates.
 	int32 Commanders = 0;
+	TSet<const AActor*> Renewed;
 	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 	{
 		ACataclysmEnemyCharacter* Commander = *It;
@@ -26922,6 +26986,9 @@ void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Pl
 
 		for (AActor* Ally : Allies)
 		{
+			// EACH ALLY ONCE IN A BEAT, HOWEVER MANY COMMANDERS STAND NEAR IT. Issue #3032. See
+			// `RenewTheCommanderBuffOnce` for why the second commander changes nothing.
+			//
 			// REFRESHED RATHER THAN STACKED. `ApplyTagForDuration` keeps one effect per
 			// tag, so a creature standing between two commanders -- or in a Hallowed
 			// Groundfall crater as well -- is 20% faster and not 44%.
@@ -26932,8 +26999,7 @@ void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Pl
 			// order apart. `ACataclysmSuccubusCharacter::PulseDominion` is the one that
 			// does: it passes `this, Ally`. Written the other way round this buffs the
 			// commander and nothing else, which compiles and looks right.
-			UCataclysmSkillEffects::ApplyTagForDuration(
-				Commander, Ally, Empowered, Effects::CommandersAuraGrantSeconds);
+			RenewTheCommanderBuffOnce(Renewed, Commander, Ally, Empowered, Effects::CommandersAuraGrantSeconds);
 		}
 	}
 
@@ -27013,11 +27079,8 @@ void ACataclysmDungeonGameMode::StepAntiMagicZones(
 			// near, or nobody meets it; past the radius, because ground that refuses a
 			// spell the instant it appears under the player is not ground to walk out of.
 			const FVector Centre = Player->GetActorLocation();
-			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-			const float Away = FMath::FRandRange(Effects::AntiMagicZonesRadiusCm + 1.0f,
-												 Effects::AntiMagicZonesFallsWithinCm);
-			const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-								Centre.Y + Away * FMath::Sin(Angle), Centre.Z);
+			const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::AntiMagicZonesRadiusCm + 1.0f,
+				Effects::AntiMagicZonesFallsWithinCm);
 
 			// THE SOURCE IS MADE LAST, because `ForFloor` spawns one when the floor has
 			// none. Declared in this exact form for
@@ -28995,6 +29058,9 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	{
 		Counting.Add(SiegeRow, SiegeLineCells.IsEmpty()
 								   ? FString(TEXT("siege lines: none on this floor"))
+								   : CurrentFloor && CurrentFloor->GetPlan().Layout == ECataclysmFloorLayout::WarField
+								   ? FString::Printf(TEXT("siege lines: %d trenches, each with one way open"),
+													 SiegeLineBarricades)
 								   : FString::Printf(TEXT("siege lines: %d barricades, each with one gap"),
 													 SiegeLineBarricades));
 	}
@@ -30663,7 +30729,9 @@ bool ACataclysmDungeonGameMode::CellSeesCell(const FCataclysmFloorPlan& Plan, FI
 	for (int32 Step = 0; Step <= Samples; ++Step)
 	{
 		const FVector2D At = FMath::Lerp(Start, End, static_cast<double>(Step) / Samples);
-		if (!Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y))))
+		const FIntPoint Crossed(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y));
+		// OVER A TRENCH OR A TOWN'S DEPTH ONE SEES THE OTHER SIDE: on open ground only what stands there hides. 2026-12-23.
+		if (Plan.HasOpenEdge() ? Plan.HasASolidOn(Crossed) : !Plan.IsFloor(Crossed))
 		{
 			return false;
 		}
@@ -30713,6 +30781,15 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::GraveTideCellsFor(const ACataclysmD
 		Farthest.Add(One.Value);
 	}
 	return Farthest;
+}
+
+void ACataclysmDungeonGameMode::LetAnImpClawOut(ACataclysmEnemyCharacter* Risen) const
+{
+	ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Risen);
+	if (Imp && CurrentFloor)
+	{
+		Imp->ClawOutOfTheGround(CurrentFloor->WorldOfCell(CurrentFloor->CellOfWorld(Imp->GetActorLocation())).Z);
+	}
 }
 
 void ACataclysmDungeonGameMode::StepGraveTide(ACataclysmPlayerCharacter* Player)
@@ -30782,6 +30859,8 @@ void ACataclysmDungeonGameMode::StepGraveTide(ACataclysmPlayerCharacter* Player)
 				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
 			}
 		}
+
+		LetAnImpClawOut(Risen);
 
 		// THE WAVE'S OWN STRENGTH, SET ONCE. Ravenous Hoard writes the other multiplier
 		// every beat, and neither touches the other's.

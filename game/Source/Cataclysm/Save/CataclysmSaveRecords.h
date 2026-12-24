@@ -418,6 +418,14 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float LowestHealthNotedForFeedingDark = 100.0f;
+
+	/**
+	 * WHICH OF ITS KIND'S BODIES IT WEARS (`ACataclysmEnemyCharacter::WhichBody`), so that the Imp a player fought is the same Imp
+	 * after a load. -1, none chosen, IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP, as `bInCurrentWave` above: a creature of a
+	 * file without it is given a body as a new one is. 2026-12-23.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WhichBody = -1;
 };
 
 /**
@@ -1587,6 +1595,14 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float ReserveSharedBetween = 1.0f;
+
+	/**
+	 * What chose its body among several that fit it alike (`ACataclysmMinion::BodyNumber`), so that it wears the same one after a
+	 * load. NO VERSION OF ITS OWN: a file written before it (2026-12-23) reads as 0, which no minion has, and `SpawnOrder` above is
+	 * the number its body was chosen by then.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int64 BodyNumber = 0;
 };
 
 USTRUCT(BlueprintType)

@@ -364,6 +364,9 @@ namespace CataclysmDeathSkillsTest
 		if (Minion)
 		{
 			Minion->RecordExplosionRadius(3.0f * DeathSkillMetre);
+			// UP AT ONCE: one that still rises takes no order (`ACataclysmMinion::SecondsToRise`), and these are ordered in the
+			// frame they are made in.
+			Minion->StandsReady();
 		}
 		return Minion;
 	}
@@ -1748,7 +1751,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsPermanentRaiseTest,
  * N1 (`Permanent=1`, read in `UCataclysmSummonSkill::RecordTheSkillOn`): a summon stating it raises an imp with no
  * lifespan, which the engine reads as one that never expires, and a replacement of it (`SummonReplacementAt`, the route
  * a re-summon and a spawn at a kill take) has none either; the raise holds its reserve while it stands.
- * THE CONTROL: the same cell stating `Duration=8` and no `Permanent` raises an imp with its 8 seconds to live.
+ * THE CONTROL: the same cell stating `Duration=8` and no `Permanent` raises an imp with its 8 seconds to live once it has
+ * risen.
  */
 bool FCataclysmDeathSkillsPermanentRaiseTest::RunTest(const FString&)
 {
@@ -1791,8 +1795,8 @@ bool FCataclysmDeathSkillsPermanentRaiseTest::RunTest(const FString&)
 			  DeathSkillAllowance);
 	TestEqual(TEXT("and neither has a replacement of it"), Replacement->GetLifeSpan(), 0.0f, DeathSkillAllowance);
 	TestTrue(TEXT("and it holds its reserve while it stands"), Stays->ReservedFervour > 0.0f);
-	TestEqual(TEXT("control: a raise without the key has its row's 8 seconds"), Passes->GetLifeSpan(), 8.0f,
-			  DeathSkillAllowance);
+	TestEqual(TEXT("control: a raise without the key has its row's 8 seconds after it has risen"), Passes->GetLifeSpan(),
+			  8.0f + ACataclysmMinion::SecondsToRise(TEXT("Imp")), DeathSkillAllowance);
 	return true;
 }
 

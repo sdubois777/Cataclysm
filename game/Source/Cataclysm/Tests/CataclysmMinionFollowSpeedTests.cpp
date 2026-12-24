@@ -32,7 +32,7 @@
  * Issue #2793, from the owner's playtest of 2026-11-20: "Corrupted sentinels don't seem to follow you when subjugated.
  * Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." Ruled by the coordinating
  * session the same day: EQUAL, not the faster of the two; a thrall's own hastes and slows still multiply it; a summoned
- * minion gets no such path; the Sentinel's jog plays at an unmeasured 1.0.
+ * minion gets no such path. The Sentinel's walk is its own since 2026-12-23 and is played for the speed it walks at.
  *
  * THE SENTINEL'S FAULT WAS ITS SPEED. Its brain ordered it to follow, and `RefreshWalkSpeed` refused every creature
  * designed at nought, so the order moved it nowhere.
@@ -523,10 +523,10 @@ bool FCataclysmFollowSpeedJogRateTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// T9. A taken Sentinel jogs while it walks and stands rooted when it stops. Needs the Paragon Minions pack.
+// T9. A taken Sentinel walks as fast as it follows and stands when it stops. Needs its own files.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowSpeedSentinelJogsTest,
-	"Cataclysm.MinionFollowSpeed.ATakenSentinelJogsWhileItWalksAndStandsRootedWhenItStops",
+	"Cataclysm.MinionFollowSpeed.ATakenSentinelWalksAsFastAsItFollowsAndStandsWhenItStops",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmFollowSpeedSentinelJogsTest::RunTest(const FString&)
@@ -549,30 +549,32 @@ bool FCataclysmFollowSpeedSentinelJogsTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("the jog's play rate is the registered, unmeasured 1.0"),
-			  ACataclysmCorruptedSentinelCharacter::UnmeasuredJogPlayRate, 1.0f);
+	Taken->RefreshWalkSpeed();
+	const float Follows = Taken->GetCharacterMovement()->MaxWalkSpeed;
+	TestEqual(TEXT("set-up: it follows at 1.25 times the player's speed"), Follows, CommandedAtDesigned, 0.01f);
 
 	USkeletalMeshComponent* MeshComponent = Taken->GetMesh();
 	if (!Taken->JogAnimation || !Taken->IdleAnimation || !MeshComponent)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so the jog and the rooted idle were not loaded, and which "
-				 "clip a walking and a standing taken Sentinel plays is NOT checked; the registered rate is."));
+			TEXT("the Sentinel's own files are not present, so which movement a walking and a standing taken Sentinel "
+				 "plays, and how fast, is NOT checked."));
 		return true;
 	}
 
 	// WALKING: faster across the ground than the threshold, which is what following looks like to it.
 	Taken->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
 	Taken->UpdateLoopingAnimation();
-	TestTrue(TEXT("walking, it plays the standing jog"), Taken->CurrentLoopingAnimation == Taken->JogAnimation);
+	TestTrue(TEXT("walking, it plays its walk"), Taken->CurrentLoopingAnimation == Taken->JogAnimation);
 	// THE LOOP'S RATE ON EITHER PLAYBACK: the Sentinel plays on `UCataclysmCreatureAnimInstance` since issue #2976 slice 2.
-	TestEqual(TEXT("at the unmeasured rate"), UCataclysmCreatureAnimInstance::LoopPlayRate(MeshComponent),
-			  ACataclysmCorruptedSentinelCharacter::UnmeasuredJogPlayRate);
+	TestEqual(TEXT("**AS MUCH FASTER AS IT FOLLOWS FASTER THAN IT WAS MADE TO WALK**"),
+			  UCataclysmCreatureAnimInstance::LoopPlayRate(MeshComponent),
+			  Follows / ACataclysmCorruptedSentinelCharacter::DesignedWalkSpeedCmPerSecond, 0.001f);
 
-	// STOPPED: back to the rooted pose.
+	// STOPPED.
 	Taken->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	Taken->UpdateLoopingAnimation();
-	TestTrue(TEXT("stopped, it stands rooted again"), Taken->CurrentLoopingAnimation == Taken->IdleAnimation);
+	TestTrue(TEXT("stopped, it stands again"), Taken->CurrentLoopingAnimation == Taken->IdleAnimation);
 	TestEqual(TEXT("at a rate of 1"), UCataclysmCreatureAnimInstance::LoopPlayRate(MeshComponent), 1.0f);
 	return true;
 }

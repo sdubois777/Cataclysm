@@ -787,18 +787,20 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSummonImpDurationWorldTest,
 
 /**
  * `shape_duration` IN PLAY. Worn, Summon Imp pressed once: at 11.5 s both imps stand, and by 12.5 s neither does. THE
- * CONTROL, unworn: its one imp still stands at 12.5 s, inside its row's 20 seconds.
+ * CONTROL, unworn: its one imp still stands at 12.5 s, inside its row's 20 seconds. ALL COUNTED FROM WHEN THEY HAVE RISEN,
+ * for their time begins then (`ACataclysmMinion::SecondsToRise`).
  */
 bool FCataclysmSummonImpDurationWorldTest::RunTest(const FString&)
 {
 	using namespace CataclysmDemonicDataOnlyTest;
+	const float Rises = ACataclysmMinion::SecondsToRise(TEXT("Imp"));
 	int32 WornLater = -1;
-	const int32 WornEarly = ImpsStanding(*this, /*bWorn=*/true, 11.5f, 1.0f, WornLater);
+	const int32 WornEarly = ImpsStanding(*this, /*bWorn=*/true, Rises + 11.5f, 1.0f, WornLater);
 	TestEqual(TEXT("WORN, AT 11.5 S BOTH IMPS STAND"), WornEarly, 2);
 	TestEqual(TEXT("WORN, BY 12.5 S NEITHER DOES"), WornLater, 0);
 	int32 Unused = -1;
 	TestEqual(TEXT("CONTROL: unworn, its imp stands at 12.5 s"),
-			  ImpsStanding(*this, /*bWorn=*/false, 12.5f, 0.0f, Unused), 1);
+			  ImpsStanding(*this, /*bWorn=*/false, Rises + 12.5f, 0.0f, Unused), 1);
 	return true;
 }
 

@@ -52,6 +52,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Components/CapsuleComponent.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
@@ -537,6 +538,15 @@ float UCataclysmCombatOverlay::AnchorHeightFor(const AActor* Actor)
 	if (!Actor)
 	{
 		return AnchorMarginCm;
+	}
+
+	// ONE WHOSE BODY IS LOWER THAN ITS CAPSULE SAYS SO ITSELF, for the capsule is among the bounds below: over the Imp's own body,
+	// 1.1 m high in a capsule of 1.76 m, the bar would hang in the air.
+	const ACataclysmCharacterBase* const Character = Cast<ACataclysmCharacterBase>(Actor);
+	if (Character && Character->SeenHeightCm() > 0.0f && Character->GetCapsuleComponent())
+	{
+		const UCapsuleComponent& Capsule = *Character->GetCapsuleComponent();
+		return Character->SeenHeightCm() * Capsule.GetShapeScale() - Capsule.GetScaledCapsuleHalfHeight() + AnchorMarginCm;
 	}
 
 	// bOnlyCollidingComponents IS FALSE ON PURPOSE. The placeholder body every

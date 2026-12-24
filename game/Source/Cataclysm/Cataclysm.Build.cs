@@ -127,6 +127,13 @@ public class Cataclysm : ModuleRules
 			// not list it. The include paths did not change. Private for Niagara's reason above: only .cpp files
 			// include them.
 			"CascadeRuntime",
+
+			// A character's body parts, asked by a search with the engine's own shape tests: `CataclysmBodyParts`, issue
+			// #3032. Private for Niagara's reason above: its header names no type of them. ChaosCore holds the boxes that the
+			// shapes are made of; without it the editor's build compiles and does not link.
+			"Chaos",
+			"ChaosCore",
+			"PhysicsCore",
 		});
 	}
 }

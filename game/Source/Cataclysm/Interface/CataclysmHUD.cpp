@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "Items/CataclysmMawGear.h"
+#include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -29,6 +30,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmNexusSeal.h"
+#include "BatchedElements.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -80,6 +82,21 @@ namespace
 							 TConstArrayView<FVector2D> InOffsets)
 			: FCanvasTextStringViewItem(At, InText, InFont, Colour), Offsets(InOffsets)
 		{
+			BatchedElements = nullptr; // The engine sets it when it draws the first letter, and not before.
+		}
+
+		/**
+		 * Reserve room for this many corners, in all, in the buffer this text was drawn into. False when it was drawn into none,
+		 * being spaces alone. ONLY AFTER IT IS DRAWN: until then there is no buffer to ask.
+		 */
+		bool ReserveCorners(int32 Corners)
+		{
+			if (!BatchedElements)
+			{
+				return false;
+			}
+			BatchedElements->ReserveVertices(Corners);
+			return true;
 		}
 
 	protected:
@@ -179,6 +196,8 @@ void ACataclysmHUD::DrawHUD()
 		DrawOverheadBars(Overheads);
 	}
 
+	// ONE STRETCH OF TEXTS FROM HERE TO THE DAMAGE NUMBERS, with no box between them: see `FCataclysmTextStretch`.
+	LongStretch.Begin();
 	if (UCataclysmCombatOverlay::RarityNamesEnabled())
 	{
 		DrawRarityNames(Overheads);
@@ -191,6 +210,7 @@ void ACataclysmHUD::DrawHUD()
 	}
 
 	DrawDamageNumbers();
+	LongStretch.End();
 	DrawDropNames();
 	DrawFloorObjectNames();
 	{
@@ -575,6 +595,14 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	FCataclysmTextCopies Around(At, Text, Font, Outline, Offsets);
 	Around.Scale = FVector2D(Sized, Sized);
 	Canvas->DrawItem(Around);
+
+	// THE ROOM FOR THE REST OF THE LONG STRETCH, once its first text has given it a buffer.
+	LongStretch.Count(Text);
+	const int32 Corners = LongStretch.CornersToReserve();
+	if (Corners > 0 && Around.ReserveCorners(Corners))
+	{
+		LongStretch.Reserved();
+	}
 
 	FCanvasTextStringViewItem Words(At, Text, Font, Colour);
 	Words.Scale = FVector2D(Sized, Sized);
@@ -1856,16 +1884,28 @@ const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const
 	Creatures.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
 
 	FHitResult Hit;
-	if (!Player->GetHitResultUnderCursorForObjects(
-			Creatures, /*bTraceComplex=*/false, Hit))
+	const bool bCapsule = Player->GetHitResultUnderCursorForObjects(
+		Creatures, /*bTraceComplex=*/false, Hit);
+	AActor* Under = bCapsule ? Hit.GetActor() : nullptr;
+
+	// AND A BODY PART THAT IS NEARER THAN THAT CAPSULE. Issue #3032: the parts are in no physics scene, so the same ray
+	// asks them here, only as far as the capsule it met. The player's own are asked too, because they cover the creature
+	// behind them, as they always did. A minion covers it with its capsule alone.
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	FVector From;
+	FVector Toward;
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld());
+	if (Parts && Player->GetMousePosition(MouseX, MouseY)
+		&& Player->DeprojectScreenPositionToWorld(MouseX, MouseY, From, Toward))
 	{
-		return nullptr;
+		Under = Parts->NearerOf(bCapsule ? Hit : FHitResult(), From, Toward, Player->HitResultTraceDistance);
 	}
 
 	// A MINION AND THE PLAYER ARE PAWNS TOO, and neither is described here: a
 	// minion has no rarity and no archetype, and the player's own health is on
 	// the frame already. The cast is what excludes them.
-	return Cast<ACataclysmEnemyCharacter>(Hit.GetActor());
+	return Cast<ACataclysmEnemyCharacter>(Under);
 }
 
 void ACataclysmHUD::DrawCreaturePanel()

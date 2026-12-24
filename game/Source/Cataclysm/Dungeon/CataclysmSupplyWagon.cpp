@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmBodyParts.h"
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmSupplyWagonLook.h"
@@ -270,11 +271,24 @@ bool ACataclysmSupplyWagon::IsClearOf(const FVector& Middle, float RadiusCm) con
 	// OR A BODY THAT IS NOT OF THE PLAYER'S SIDE. The player and theirs stand in the wagon's way without stopping it.
 	TArray<FOverlapResult> There;
 	World->OverlapMultiByObjectType(There, Middle, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), Ball, Query);
-	return !There.ContainsByPredicate([](const FOverlapResult& One)
+	const auto IsInTheWay = [](const ACataclysmCharacterBase* Who)
 	{
-		const ACataclysmCharacterBase* Who = Cast<ACataclysmCharacterBase>(One.GetActor());
 		return Who && !UCataclysmSkillEffects::IsDead(Who) && !Who->PassesThroughEveryBody()
 			&& Who->GetGenericTeamId() != UCataclysmTeams::IdFor(ECataclysmTeam::Players);
+	};
+	if (There.ContainsByPredicate([&IsInTheWay](const FOverlapResult& One)
+		{
+			return IsInTheWay(Cast<ACataclysmCharacterBase>(One.GetActor()));
+		}))
+	{
+		return false;
+	}
+
+	// AND ITS ARMS, LEGS AND TAIL, which are in no physics scene. Issue #3032.
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(World);
+	return !Parts || !Parts->MayReachInto(Middle, RadiusCm).ContainsByPredicate([&](const UCataclysmBodyParts::FNear& Near)
+	{
+		return Near.Character != Body.Get() && IsInTheWay(Near.Character) && Parts->Touches(Near, Middle, RadiusCm);
 	});
 }
 

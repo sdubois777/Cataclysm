@@ -76,6 +76,16 @@ def test_pictures_are_given_up_at_once_when_somebody_plays():
     assert waited(plays_from=30.0) == (False, 30.0)
 
 
+def test_only_a_run_of_nothing_but_costs_plays_the_packed_clips():
+    assert body_shots.measures_like_a_package("cost_imps+cost_mages")
+    assert not body_shots.measures_like_a_package("cost_imps+imps_wait")
+    assert not body_shots.measures_like_a_package("")
+    word = "CataclysmMeasureLikeAPackage"
+    source = (ROOT / "game/Source/Cataclysm/Character/CataclysmCreatureAnimInstance.cpp").read_text(encoding="utf-8")
+    assert f'TEXT("{word}")' in source, "the game no longer asks for the start word the tool gives it"
+    assert f'" -{word}"' in pathlib.Path(body_shots.__file__).read_text(encoding="utf-8")
+
+
 def an_fbx(corners: list[tuple[float, float, float]]) -> bytes:
     """A binary .fbx file with one mesh inside another node, as Blender writes it."""
 

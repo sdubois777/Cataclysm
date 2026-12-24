@@ -240,6 +240,8 @@ namespace CataclysmDeathDeliveryTest
 		if (Imp)
 		{
 			Imp->RecordExplosionRadius(3.0f * M);
+			// UP ALREADY, for one that still climbs out of the ground is not ordered to strike.
+			Imp->StandsReady();
 		}
 		return Imp;
 	}
