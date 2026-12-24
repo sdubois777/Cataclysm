@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "Misc/ScopeExit.h"
 // For the owner's ailment rule, asked of a trap's damage over time. Traps layer 4, 2026-10-21 (a tenth of maximum
@@ -6936,6 +6937,11 @@ void ACataclysmMinion::BeginMinionCharge(const FVector& ToPoint, float SpeedCmPe
 	MetThisCharge.Reset();
 	bMinionCharging = true;
 	++MinionChargesBegun;
+	FCataclysmSkillVisuals::EndLasting(ChargeLooks);
+	if (const UCataclysmSummonSkill* const Raiser = SummonedBy.Get())
+	{
+		ChargeLooks = Raiser->ShowACharge(*this);
+	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charges from %s to %s at %.0f cm/s."), *GetName(),
 		   *MinionChargeStart.ToCompactString(), *MinionChargeEnd.ToCompactString(), SpeedCmPerSecond);
 }
@@ -7071,6 +7077,10 @@ void ACataclysmMinion::StepMinionCharge(float StepCm)
 			continue;
 		}
 		MetThisCharge.Add(Enemy);
+		if (const UCataclysmSummonSkill* const Raiser = SummonedBy.Get(); Raiser && MetThisCharge.Num() <= ACataclysmModelLook::MostEnemies)
+		{
+			Raiser->DrawWhomAChargeMet(*Enemy, Way);
+		}
 		if (MinionChargeLays == ECataclysmMinionChargeLays::ItsOwnBlow)
 		{
 			DeliverBlowTo(Enemy, /*DamageFactor=*/1.0f);
@@ -7096,6 +7106,7 @@ void ACataclysmMinion::EndMinionCharge()
 		return;
 	}
 	bMinionCharging = false;
+	FCataclysmSkillVisuals::EndLasting(ChargeLooks);
 	// OUT OF ANY ENEMY'S BODY IT ENDED IN, AND ANY FELLOW'S, back along the line it came.
 	StepOutOfBodiesAfterACharge();
 	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charged %.0f cm and met %d."), *GetName(), MinionChargeTravelledCm,

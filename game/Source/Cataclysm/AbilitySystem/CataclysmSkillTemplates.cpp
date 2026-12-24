@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmFreefall.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 // The bodies a trade fits into each other's places. Issue #2792.
@@ -1455,9 +1456,13 @@ void UCataclysmStrikeSkill::BeginTheRing()
 	RingFullReachCm = RingReachCm * FMath::Max(0.0f, Grown);
 	bRingTravelling = true;
 
-	// THE STRIKE'S OWN EFFECT, ONCE, AT THE RING'S FULL REACH: no new art for the ring. A judgement of the building
-	// session.
-	if (AActor* Self = Avatar())
+	// A SKILL WITH LOOKS OF ITS OWN SHOWS A RING AS IT SHOWS A WAVE, from its middle out, 2026-12-23. For any other the strike's own effect,
+	// once, at the ring's full reach.
+	if (DrawsItsOwnEffects())
+	{
+		DrawAWave(RingCentre, AimDirection(), RingFullReachCm, RingSeconds, /*bAllRound=*/true);
+	}
+	else if (AActor* Self = Avatar())
 	{
 		UCataclysmStrikeEffect::PlayAt(Self, RingCentre, AimDirection(),
 									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), RingFullReachCm);
@@ -1503,6 +1508,7 @@ void UCataclysmStrikeSkill::TravelTheRing()
 		TGuardValue<bool> ForTheRing(bStrikingForTheRing, true);
 		const TArray<AActor*> Consumed = ConsumeBurnFrom(Reached);
 		HitScaledSharingWithAllies(Reached, Consumed, TArray<AActor*>());
+		DrawOnWhomItLanded(Reached, RingCentre);
 		IgniteAroundConsumed(Consumed);
 		for (AActor* Target : Reached)
 		{
@@ -2386,7 +2392,20 @@ void UCataclysmStrikeSkill::BeginTheWave(const FVector& Apex, const FVector& Fac
 		   WaveFromCm, WaveToCm, WavePercent);
 }
 
+float UCataclysmStrikeSkill::ShareOfTheStrongestByFervour(float Fervour) const
+{
+	const float Least = ScaledDamagePercent(0.0f);
+	return Params.MaxDamagePercent > Least
+		? FMath::Clamp((ScaledDamagePercent(Fervour) - Least) / (Params.MaxDamagePercent - Least), 0.0f, 1.0f)
+		: 1.0f;
+}
+
 void UCataclysmStrikeSkill::DrawTheWave() const
+{
+	DrawAWave(WaveApex, WaveFacing, WaveToCm, FMath::Max(0.0f, WaveToCm - WaveFromCm) / WaveSpeedCmPerSecond, /*bAllRound=*/WaveArcDegrees > 180.0f);
+}
+
+void UCataclysmStrikeSkill::DrawAWave(const FVector& Apex, const FVector& Facing, float ToCm, float Seconds, bool bAllRound) const
 {
 	if (!Avatar() || !DrawsItsOwnEffects())
 	{
@@ -2396,17 +2415,18 @@ void UCataclysmStrikeSkill::DrawTheWave() const
 	const FName Row = FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Wave)
 		? LooksAs()
 		: FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type);
-	const FVector Toward = WaveApex + WaveFacing.GetSafeNormal2D() * WaveToCm;
+	const FVector Toward = Apex + Facing.GetSafeNormal2D() * ToCm;
 	if (!FCataclysmSkillVisuals::HasFor(Row, ECataclysmVisualMoment::Wave))
 	{
-		DrawASweep(WaveApex, Toward, WaveToCm, /*bAllRound=*/WaveArcDegrees > 180.0f);
+		DrawASweep(Apex, Toward, ToCm, bAllRound);
 		return;
 	}
 	FCataclysmVisualPlace Place;
-	Place.At = WaveApex;
+	Place.At = Apex;
 	Place.Toward = Toward;
-	Place.RadiusCm = WaveToCm;
-	Place.Seconds = FMath::Max(0.0f, WaveToCm - WaveFromCm) / WaveSpeedCmPerSecond;
+	Place.RadiusCm = ToCm;
+	Place.Seconds = Seconds;
+	Place.Strength = HowFullItsBlowIs();
 	Place.bFromADevice = CastingDevice() != nullptr;
 	FCataclysmSkillVisuals::Play(Avatar(), Row, ECataclysmVisualMoment::Wave, Type, Place);
 }
@@ -4457,7 +4477,12 @@ float UCataclysmStrikeSkill::HowFullItsBlowIs() const
 	if (Params.ChargeTime <= 0.0f)
 	{
 		// THE SECOND BLOW OF A HELD SWING was held as long as the first.
-		return bLaterBlowOfAUse ? FirstBlowsFigures.HowFullItWas : Super::HowFullItsBlowIs();
+		if (bLaterBlowOfAUse)
+		{
+			return FirstBlowsFigures.HowFullItWas;
+		}
+		// OR AS FULL AS ALL THE FERVOUR IT SPENT MAKES IT STRONG (Requiem).
+		return Params.bSpendsAllFervour ? ShareOfTheStrongestByFervour(FervourSpentThisUse) : Super::HowFullItsBlowIs();
 	}
 	return ShareOfTheHold(bHolding ? ChargedDamagePercent(SecondsOfHoldSoFar()) : ReleasedAtPercent);
 }
@@ -14353,7 +14378,8 @@ void UCataclysmMovementSkill::LeaveMarkAt(const FVector& At)
 	// A SKILL WITH LOOKS OF ITS OWN LEAVES A BURNING IMAGE OF ITS USER AND NO DISC, 2026-12-22, in the pose it has now.
 	if (ACataclysmRecallMarker* const Mark = DrawnMarkActor.Get(); Mark && Body && DrawsItsOwnEffects())
 	{
-		if (FCataclysmSkillBodies::StandIn(*Mark, *Body, TypeItsEffectsAreDrawnAs()) && Mark->Disc)
+		// OR THE FIGURE THE SKILL'S OWN LOOK OF THE MARK SHOWS, 2026-12-23.
+		if ((FCataclysmSkillBodies::LeavesItsOwnFigure(LooksAs()) || FCataclysmSkillBodies::StandIn(*Mark, *Body, TypeItsEffectsAreDrawnAs())) && Mark->Disc)
 		{
 			Mark->Disc->SetVisibility(false);
 		}
@@ -14628,6 +14654,26 @@ void UCataclysmMovementSkill::ChangeTheTwoPlaces(const FVector& Left, const FVec
 		++Changed;
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' changed the places of %d of %d enemies."), *SkillName, Changed, Going.Num());
+}
+
+void UCataclysmMovementSkill::DrawTheCarried() const
+{
+	TArray<AActor*> Drawn;
+	for (const TWeakObjectPtr<AActor>& One : EnemiesCarried)
+	{
+		if (One.IsValid())
+		{
+			Drawn.Add(One.Get());
+		}
+	}
+	for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Drawn, ArrivedAt, CataclysmSkillVisualRows::StruckAtOnce))
+	{
+		const int32 Index = EnemiesCarried.IndexOfByPredicate([One](const TWeakObjectPtr<AActor>& Each) { return Each.Get() == One; });
+		if (CarriedFrom.IsValidIndex(Index))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Dragged, CarriedFrom[Index], One->GetActorLocation(), One);
+		}
+	}
 }
 
 void UCataclysmMovementSkill::PutTheCarriedBack()
@@ -15650,6 +15696,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		DrawTheWay(Start, ArrivedAt);
 	}
+	DrawTheCarried();
 	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
 	if (Params.MovementMode == ECataclysmMovementMode::Charge && RequiresCondition(TEXT("Target")) && Targets.IsEmpty())
 	{
@@ -16791,6 +16838,12 @@ void UCataclysmMovementSkill::BeginTheSink()
 	// The timer below bounds it to the row's seconds. HIDDEN WHILE SUNK (Q17): the placeholder for a body lowered into
 	// the ground, which the art can replace.
 	HideUntouchable();
+	// AND WHAT CLOSES OVER IT, for a skill that has a look for that, until it bursts out.
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Open))
+	{
+		SinkEffects = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Open,
+															Self->GetActorLocation(), ScaledRadiusCm());
+	}
 
 	World->GetTimerManager().SetTimer(SinkTimer, this, &UCataclysmMovementSkill::BurstFromTheSink, Seconds,
 									  /*bLoop=*/false);
@@ -17430,6 +17483,7 @@ void UCataclysmMovementSkill::BurstFromTheSink()
 
 void UCataclysmMovementSkill::RiseFromTheSink()
 {
+	FCataclysmSkillVisuals::EndLasting(SinkEffects);
 	AActor* Self = Avatar();
 	if (Self)
 	{
@@ -20817,6 +20871,19 @@ int32 UCataclysmSummonSkill::LayItsEffectsFromAMinionsCharge(AActor* Target) con
 	return IsValid(Target) && !UCataclysmSkillEffects::IsDead(Target) ? ApplyNamedEffectsTo(Target) : 0;
 }
 
+TArray<TWeakObjectPtr<UObject>> UCataclysmSummonSkill::ShowACharge(ACataclysmMinion& Charging) const
+{
+	return FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Carried)
+		? FCataclysmSkillVisuals::BeginLasting(&Charging, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Carried)
+		: TArray<TWeakObjectPtr<UObject>>();
+}
+
+void UCataclysmSummonSkill::DrawWhomAChargeMet(const AActor& Met, const FVector& Way) const
+{
+	const FVector There = Met.GetActorLocation();
+	DrawItsOwnEffects(ECataclysmVisualMoment::Crossed, There, There + Way.GetSafeNormal2D() * 100.0, &Met);
+}
+
 void UCataclysmSummonSkill::SendWhatRoseOnItsWay(const TArray<ACataclysmMinion*>& Risen)
 {
 	ChargedAtLastUse.Reset();
@@ -22747,16 +22814,31 @@ void UCataclysmAuraSkill::CarryTheCall()
 	// A CALL MADE AGAIN BEFORE THE LAST ONE'S INCREASE RAN OUT REPLACES IT, so a minion never carries two.
 	LetTheCarriedGo();
 
+	// IT IS SEEN TO GO OUT, for a skill that has a look for that: `Wave`, as an aura makes no blow whose wave it could be.
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Wave))
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Wave, Self->GetActorLocation(), Self->GetActorLocation(), Self);
+	}
+
 	// THE ENEMIES IN THE RADIUS, ONCE, at the row's figure for the row's seconds, through the aura's own named effects.
 	{
 		TGuardValue<float> Stronger(Params.EffectMagnitude, OneCallEffectPercent);
 		TGuardValue<float> ForSeconds(Params.EffectDuration, OneCallEffectSeconds);
+		TArray<AActor*> Called;
 		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, Self->GetActorLocation(),
 																		ScaledRadiusCm()))
 		{
 			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
 			{
 				ApplyNamedEffectsTo(Enemy);
+				Called.Add(Enemy);
+			}
+		}
+		if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+		{
+			for (AActor* Enemy : ACataclysmModelLook::NearestOf(Called, Self->GetActorLocation()))
+			{
+				DrawItsCurseOn(Enemy, /*Seconds=*/0.0f);
 			}
 		}
 	}
@@ -22788,6 +22870,11 @@ void UCataclysmAuraSkill::CarryTheCall()
 			if (const int32 Handle = Abilities->AddStatModifier(Modifier); Handle != 0)
 			{
 				CarriedByMinions.Add(Ally, Handle);
+				if (CarriedByMinions.Num() <= CataclysmSkillVisualRows::StruckAtOnce
+					&& FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Sheltered))
+				{
+					CarriedLooks.Append(FCataclysmSkillVisuals::BeginLasting(Ally, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Sheltered));
+				}
 			}
 		}
 	}
@@ -22805,8 +22892,9 @@ void UCataclysmAuraSkill::CarryTheCall()
 		TArray<TPair<TWeakObjectPtr<AActor>, int32>> Given = CarriedByMinions.Array();
 		World->GetTimerManager().SetTimer(
 			CarriedTimer,
-			FTimerDelegate::CreateLambda([WeakSkill = TWeakObjectPtr<UCataclysmAuraSkill>(this), Given]()
+			FTimerDelegate::CreateLambda([WeakSkill = TWeakObjectPtr<UCataclysmAuraSkill>(this), Given, Looks = CarriedLooks]() mutable
 			{
+				FCataclysmSkillVisuals::EndLasting(Looks);
 				for (const TPair<TWeakObjectPtr<AActor>, int32>& Carried : Given)
 				{
 					if (UCataclysmAbilitySystemComponent* Abilities = Cast<UCataclysmAbilitySystemComponent>(
@@ -22841,6 +22929,7 @@ void UCataclysmAuraSkill::LetTheCarriedGo()
 		}
 	}
 	CarriedByMinions.Reset();
+	FCataclysmSkillVisuals::EndLasting(CarriedLooks);
 }
 
 void UCataclysmAuraSkill::StopHelpingEveryone()

@@ -3468,6 +3468,9 @@ protected:
 	double WireLastLookedAtSeconds = -1.0;
 
 	bool bMinionCharging = false;
+
+	/** What it shows while it charges, from the skill that raised it (`UCataclysmSummonSkill::ShowACharge`). */
+	TArray<TWeakObjectPtr<UObject>> ChargeLooks;
 	bool bMakesPasses = false;
 	bool bMinionChargeThroughBodies = false;
 	ECataclysmMinionChargeLays MinionChargeLays = ECataclysmMinionChargeLays::TheSummonsEffects;

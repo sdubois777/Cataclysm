@@ -22,6 +22,9 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** Echo: `On` shows a copy of `Of` made of embers, in the pose it has now. Null when the body has no mesh. */
 	static UPoseableMeshComponent* StandIn(AActor& On, const ACharacter& Of, FName DamageType);
 
+	/** Whether this skill's own look of the mark it leaves (`Mark`) shows the user itself, so that no copy of embers stands there. */
+	static bool LeavesItsOwnFigure(FName SkillRow);
+
 	/** Whether the user of this skill falls to ash where it leaves. */
 	static bool FallsToAsh(FName SkillRow);
 

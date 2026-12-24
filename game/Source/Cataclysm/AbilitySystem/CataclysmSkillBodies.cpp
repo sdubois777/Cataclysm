@@ -96,6 +96,11 @@ UPoseableMeshComponent* FCataclysmSkillBodies::StandIn(AActor& On, const ACharac
 	return CataclysmSkillBodiesFile::Copy(On, Of, DamageType, /*FallsIn=*/0.0f);
 }
 
+bool FCataclysmSkillBodies::LeavesItsOwnFigure(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Wand_Movement");
+}
+
 bool FCataclysmSkillBodies::FallsToAsh(FName SkillRow)
 {
 	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate") || SkillRow == TEXT("Demonic_Wand_Movement");
