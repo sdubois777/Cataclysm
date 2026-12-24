@@ -14,7 +14,7 @@ shots = importlib.import_module("model_look_shots")
 
 def test_a_look_outside_the_picture_is_left_out_and_said(capsys):
     """The whole reading stopped at one in the turn of 2026-12-23, after all its pictures had been taken."""
-    log = "MODEL LOOK AT: today ring 2019 718 2006 484\nMODEL LOOK AT: today arm 1075 537 1145 356\n"
+    log = "MODEL LOOK AT: today ring 2659 718 2646 484\nMODEL LOOK AT: today arm 1075 537 1145 356\n"
     assert shots.boxes(log) == {("today", "arm"): (1035, 326, 1185, 567)}
     assert "today: ring stands outside the picture" in capsys.readouterr().out
 
