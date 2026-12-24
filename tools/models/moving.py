@@ -33,6 +33,14 @@ def _rest_bend(upper, lower):
     return _unit(upper - whole * (upper @ whole))
 
 
+def bent_along(upper, lower, way, frame=None):
+    """Where the middle joint points when the limb is swung from how it was built to `way` by the shortest turn, so it never turns over. `frame`: how the body it hangs from is turned."""
+    frame = np.eye(3) if frame is None else frame
+    built, bend, way = frame @ _unit(upper + lower), frame @ _rest_bend(upper, lower), _unit(np.asarray(way, float))
+    # the shortest turn from one direction to another, applied to the bend; only a limb that points exactly the other way has none
+    return bend - (built + way) * (bend @ (built + way)) / max(1 + built @ way, 1e-3) + 2 * way * (bend @ built)
+
+
 def limb(start, target, upper, lower, points):
     """The turn of a limb's two bones so that its end is at `target` and its middle joint points along `points`. A place too far away is reached for."""
     a, b = np.linalg.norm(upper), np.linalg.norm(lower)
@@ -92,3 +100,20 @@ def stepping(share, lands, reach, under, high, distance):
     h = ((1 + 2 * q) * (1 - q) ** 2, q * (1 - q) ** 2, q * q * (3 - 2 * q), q * q * (q - 1))
     ahead = h[0] * (y + reach / 2) + h[1] * rate + h[2] * (y - reach / 2) + h[3] * rate
     return np.array((x * (1 - 0.12 * np.sin(np.pi * q)), ahead, high * np.sin(np.pi * q) ** 1.2)), float(np.sin(np.pi * q))
+
+
+def as_row(pose):
+    """Every number of a pose (a dataclass of numbers and of rows of numbers) one behind the other."""
+    return np.concatenate([np.ravel(np.asarray(getattr(pose, name), float)) for name in pose.__dataclass_fields__])
+
+
+def along(keys, t):
+    """Through poses at set times: [(time, pose), ...]."""
+    row, first, out, at = through([k[0] for k in keys], [as_row(k[1]) for k in keys], t), keys[0][1], {}, 0
+    for name in first.__dataclass_fields__:
+        shape = np.shape(getattr(first, name))
+        many = int(np.prod(shape, dtype=int))
+        part = row[at : at + many]
+        out[name] = float(part[0]) if not shape else tuple(map(tuple, part.reshape(shape))) if len(shape) == 2 else tuple(part)
+        at += many
+    return type(first)(**out)

@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import imp_pictures as imp  # noqa: E402
 from field import noise, ridges  # noqa: E402
-from imp_pictures import ASLANT, BROKEN, CRUST, FINE, SIZE, mix, step  # noqa: E402
+from imp_pictures import ASLANT, BROKEN, CALM, CRUST, FINE, SIZE, mix, step  # noqa: E402
 
 
 def sheet(wide, high):
@@ -55,11 +55,22 @@ def muscle(wide, high):
     return lift, colour, np.clip(0.42 + 0.10 * fine + 0.25 * dried, 0.25, 1), np.clip(1 - 0.6 * gaps, 0, 1), 0 * fine
 
 
+def bone(wide, high):
+    """What is under the crust of the forehead and along the muzzle: bone that has lain in fire, brown and black, with long splits and pores."""
+    p, long = sheet(wide, high)
+    fine, pores = 0.6 * noise(p, 0.8, 631) + 0.4 * noise(p, 0.3, 632), step(noise(p, 0.45, 633), 0.45, 0.75)
+    split = step(ridges(long, 1.9, 634, 1), 0.955, 0.985) * step(noise(p, 5, 635), -0.2, 0.2)
+    charred = step(noise(p, 5, 636) + 0.4 * noise(p, 1.6, 637), 0.0, 0.7)
+    colour = mix((0.300, 0.215, 0.140), (0.175, 0.105, 0.062), step(noise(long, 1.6, 638) + 0.4 * fine, -0.5, 0.6))
+    colour = mix(mix(colour, (0.030, 0.020, 0.016), 0.85 * charred), (0.016, 0.009, 0.007), np.maximum(split, 0.6 * pores))
+    return 0.05 * fine - 0.20 * split - 0.05 * pores, colour, np.clip(0.55 + 0.12 * fine + 0.2 * charred, 0.3, 1), np.clip(1 - 0.6 * split - 0.3 * pores, 0, 1), 0 * fine
+
+
 def pictures():
     colour, normal, third = imp.pictures()
     x, y, wide, high = (round(k * SIZE) for k in BROKEN)
     below = round((CRUST[1] - imp.BARE) * SIZE)
-    for (left, low, w), one in (((x, y, wide), hide), ((0, below, SIZE), muscle)):
+    for (left, low, w), one in (((x, y, wide), hide), ((0, below, SIZE), muscle), ((0, below, round(CALM[2] * SIZE)), bone)):
         lift, tint, rough, shade, heat = (k.reshape(high, w, *k.shape[1:]) for k in one(w, high))
         here = slice(low, low + high), slice(left, left + w)
         colour[here], normal[here], third[here] = tint, imp.normal_of(lift, FINE), np.stack((rough, shade, heat), -1)
