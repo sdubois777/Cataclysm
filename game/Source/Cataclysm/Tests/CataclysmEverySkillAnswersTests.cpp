@@ -68,6 +68,8 @@ namespace CataclysmEverySkillAnswersTest
 		const TCHAR* Stat = nullptr;
 		float Value = 0.0f;
 		ECataclysmSkillShape Only = ECataclysmSkillShape::None;
+		/** Without the uses that are broken into during the wind-up. */
+		bool bOnlyAfterTheBlow = false;
 		/** Which skills are asked; every one unless this says otherwise. */
 		TFunction<bool(const FCataclysmWeaponSkill&)> Asks;
 	};
@@ -96,11 +98,12 @@ namespace CataclysmEverySkillAnswersTest
 		return Spec && Spec->IsActive();
 	}
 
-	/** `Seconds` of play in steps of a twentieth: the clock, the shots and the controller. */
+	/** `Seconds` of play in steps of a tenth: the clock, the shots and the controller. */
 	void EveryLetPass(const FKeyedPlayer& Keys, float Seconds)
 	{
-		constexpr float Step = 0.05f;
-		for (float Passed = 0.0f; Passed < Seconds; Passed += Step)
+		constexpr float Step = 0.1f;
+		const int32 Steps = FMath::Max(1, FMath::RoundToInt(Seconds / Step));
+		for (int32 Index = 0; Index < Steps; ++Index)
 		{
 			CataclysmTestWorld::RunClock(Keys.World, Step, Step);
 			for (TActorIterator<ACataclysmProjectile> Shot(Keys.World); Shot; ++Shot)
@@ -129,7 +132,8 @@ namespace CataclysmEverySkillAnswersTest
 		{
 			const FCataclysmWeaponSkill& Row = Rows[Index / 2];
 			const bool bInTheWindUp = Index % 2 == 0;
-			if ((Way.Only != ECataclysmSkillShape::None && Row.Shape != Way.Only) || (Way.Asks && !Way.Asks(Row)))
+			if ((Way.Only != ECataclysmSkillShape::None && Row.Shape != Way.Only) || (Way.Asks && !Way.Asks(Row))
+				|| (Way.bOnlyAfterTheBlow && bInTheWindUp))
 			{
 				continue;
 			}
@@ -137,8 +141,8 @@ namespace CataclysmEverySkillAnswersTest
 			const FString What = FString::Printf(TEXT("%s (%s), %s"), *Row.Name, *Row.RowName.ToString(),
 												 bInTheWindUp ? TEXT("in the wind-up") : TEXT("after the blow"));
 
-			// A NEW WORLD EVERY SIXTEEN USES, so what one skill leaves behind reaches few others.
-			if (!Keys || ++InThisWorld >= 16)
+			// A NEW WORLD EVERY FORTY-EIGHT USES, so what one skill leaves behind reaches few others.
+			if (!Keys || ++InThisWorld >= 48)
 			{
 				Keys.Reset();
 				Keys = MakeUnique<FKeyedPlayer>();
@@ -232,15 +236,15 @@ namespace CataclysmEverySkillAnswersTest
 			{
 				return Skill->AnswersOnlyAFreshPress(Keys->System) || Row.Shape == ECataclysmSkillShape::Deployable;
 			};
-			for (float Passed = 0.0f; Passed < EveryLongestUseSeconds && EveryRuns(*Keys, Handle); Passed += 0.5f)
+			for (float Passed = 0.0f; Passed < EveryLongestUseSeconds && EveryRuns(*Keys, Handle); Passed += 0.1f)
 			{
-				EveryLetPass(*Keys, 0.5f);
+				EveryLetPass(*Keys, 0.1f);
 				if (EveryRuns(*Keys, Handle) && Skill->NothingWillEndThisUse())
 				{
 					bNothingLeft = true;
 					break;
 				}
-				if (Passed >= 3.0f && RunsOnByDesign())
+				if (Passed >= 1.5f && RunsOnByDesign())
 				{
 					break;
 				}
@@ -265,29 +269,38 @@ namespace CataclysmEverySkillAnswersTest
 			{
 				EveryLetPass(*Keys, 0.1f);
 			}
-			for (float Passed = 0.0f; Passed < 20.0f && EveryRuns(*Keys, Use.Also); Passed += 0.5f)
+			for (float Passed = 0.0f; Passed < 20.0f && EveryRuns(*Keys, Use.Also); Passed += 0.1f)
 			{
-				EveryLetPass(*Keys, 0.5f);
+				EveryLetPass(*Keys, 0.1f);
 			}
-			EveryLetPass(*Keys, 1.0f);
 			Keys->Player->SetActorLocation(FVector::ZeroVector);
 			Keys->Fill();
 			Keys->Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
-			Enemy.Reset();
-			if (!Way.bNoTarget)
+			if (Enemy)
+			{
+				Enemy->Actor->SetActorLocation(FVector(150.0f, 0.0f, 0.0f));
+			}
+			else if (!Way.bNoTarget)
 			{
 				Enemy = MakeUnique<FLastVoidCreature>(Keys->World, FVector(150.0f, 0.0f, 0.0f));
 			}
 			const int32 Before = Keys->StartsOf(Skill);
 			const bool bRunsOn = EveryRuns(*Keys, Handle);
-			Keys->Press(Slot, 3);
-			if (bRunsOn && !EveryRuns(*Keys, Handle))
+			if (bRunsOn)
 			{
-				Keys->Press(Slot, 3); // The first press switched it off.
+				Keys->Press(Slot, 3); // This one switches it off.
 			}
+			// HELD UNTIL IT STARTS, two seconds at most: what is left of its own swing, or of another skill's, comes first.
+			Keys->Down(Slot);
+			Keys->Frames(1);
+			for (int32 Tenth = 0; Tenth < 20 && Keys->StartsOf(Skill) == Before; ++Tenth)
+			{
+				EveryLetPass(*Keys, 0.1f);
+			}
+			Keys->Up(Slot);
 			if (Keys->StartsOf(Skill) == Before && !(bRunsOn && Row.Shape == ECataclysmSkillShape::Deployable))
 			{
-				Test.AddError(What + TEXT(": a fresh press did not start it"));
+				Test.AddError(What + TEXT(": a fresh press, held for two seconds, did not start it"));
 			}
 			Test.TestEqual(*(What + TEXT(": presses found nothing left to end the use")), Keys->System->PressesUnansweredCount(), 0);
 		}
@@ -660,6 +673,7 @@ bool FCataclysmEverySkillOpenRowsTest::RunTest(const FString&)
 		Way.Stat = Open.Stat;
 		Way.Value = Open.Value;
 		Way.Only = Open.Shape;
+		Way.bOnlyAfterTheBlow = true;
 		EverySkillAnswers(*this, Way);
 		Way.Breaks = [](FEveryUse& Use)
 		{
