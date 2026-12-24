@@ -49,6 +49,9 @@ HARMLESS = {
                                 "has never been placed by the plan (it was drawn at a random angle and distance before "
                                 "this list existed), so a crater on an obstacle's cell is what an unchosen crater could "
                                 "already be; nothing is routed from it",
+    "CellsTakenBeforeTheWays": "the cells this floor's solid things took when it was built, kept so that a loaded floor "
+                               "finds the same way for the procession and the wagon; both ways go ROUND them, so none "
+                               "of them has to stay open",
 }
 
 POSITION_FIELD = re.compile(r"\bFVector\s+\w*(Location|Where|At|Point|Middle)\b")
