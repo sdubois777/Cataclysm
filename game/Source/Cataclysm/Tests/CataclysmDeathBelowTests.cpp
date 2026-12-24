@@ -286,11 +286,15 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowLanceTest, "Cataclysm.DeathBelow.
 					continue;
 				}
 				// THE SHAFT AND ITS SPLINTERS ARE TWO COMPONENTS when only the shaft is high enough to cast a shadow, and
-				// `DrawnWith` answers the first alone.
-				TInlineComponentArray<const UInstancedStaticMeshComponent*> Parts(Look);
-				for (const UInstancedStaticMeshComponent* Bones : Parts)
+				// `DrawnWith` answers the first alone. IT IS STILL ASKED, because it draws a look that waits for its turn. THE PARTS BELONG TO
+				// THE WORLD'S STORE and are only attached to the look, so that the look's own components are none of them.
+				Look->DrawnWith(TEXT(""));
+				TArray<USceneComponent*> Parts;
+				Look->GetRootComponent()->GetChildrenComponents(/*bIncludeAllDescendants=*/true, Parts);
+				for (const USceneComponent* Part : Parts)
 				{
-					for (int32 Index = 0; Index < Bones->GetInstanceCount(); ++Index)
+					const UInstancedStaticMeshComponent* Bones = Cast<UInstancedStaticMeshComponent>(Part);
+					for (int32 Index = 0; Bones && Index < Bones->GetInstanceCount(); ++Index)
 					{
 						FTransform Stands;
 						Bones->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
