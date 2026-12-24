@@ -240,13 +240,14 @@ namespace CataclysmOpenGroundFixture
 			}
 		}
 
-		/** A leap takes 0.3 seconds, and no test here runs the clock: one still in the air is ended before its world is, or the
-		 *  engine reports a skill that was still in use as that world goes. */
+		/** THE LEAP IS REMOVED BEFORE ITS WORLD IS DESTROYED, or the engine reports a skill still in use as that world goes: with
+		 *  the player state owned by its controller the skill counts as in use after it has ended, and ending it once more
+		 *  changes nothing. `ObserveEachSwingThenRemoveTheStrikes` (CataclysmWhipAimTests.cpp) says what is known of it. */
 		~FLeapingPlayer()
 		{
-			if (System && Leap && Leap->IsActive())
+			if (System && Leap)
 			{
-				System->CancelAbilityHandle(Leap->GetCurrentAbilitySpecHandle());
+				System->ClearAbility(Leap->GetCurrentAbilitySpecHandle());
 			}
 		}
 		FLeapingPlayer(const FLeapingPlayer&) = delete;
