@@ -2,6 +2,21 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — Motion blur is off in the whole game
+
+**SAID FIRST.** Nobody has played it, and no picture with and without it had been compared when this was written.
+
+**THE COORDINATING SESSION DECIDED IT** on 2026-12-24. The owner is told and may object.
+
+Nobody had chosen motion blur: the engine turns it on by itself, with an amount of 0.5 worked out for 30 frames a second. That smears about 17 ms of
+movement at any frame rate, by the coordinating session's figure about 8 cm of floor while the player runs, and narrow, fast effects fall into grains.
+`r.DefaultFeature.MotionBlur=False` in `game/Config/DefaultEngine.ini` turns it off. A camera or a volume that sets a blur of its own could still turn it on;
+the test looks for one in the game's code.
+
+**TEST.** `tools/tests/test_motion_blur_is_off.py`
+
+---
+
 ## 2026-12-23 — The dungeons with walls wear our own stone in a darker light from the side
 
 **SAID FIRST.** Nobody has played it. It was judged from pictures of the running game.
