@@ -6,7 +6,6 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBodyRemains.h"
-#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
@@ -1453,8 +1452,6 @@ bool FCataclysmBodiesFlinch::RunTest(const FString&)
 		UAbilitySystemComponent* const Its = One->GetAbilitySystemComponent();
 		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
 		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
-		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
-		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
 	}
 	const auto Blow = [this, Enemy](ACataclysmMinion& At)
 	{

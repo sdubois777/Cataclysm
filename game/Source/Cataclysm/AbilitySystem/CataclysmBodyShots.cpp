@@ -314,6 +314,14 @@ namespace CataclysmBodyShots
 		GuardRisesLeft.At = FVector2D(220, -200);
 		FCast HuskRisesRight = Raises[1];
 		HuskRisesRight.At = FVector2D(220, 200);
+		const auto WalksAndIsStruck = [](const TCHAR* Name, const FStand& Who, FCast Rises, float StruckAt, float Seconds)
+		{
+			Rises.At = FVector2D(200, -420);
+			// NOBODY DIES, so that no film ends with an empty floor.
+			return FScene{.Name = Name, .Stands = {Who}, .CameraCm = 600.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+						  .Casts = {Rises}, .bOneAlone = true, .StruckAt = StruckAt, .Seconds = Seconds, .EndsAt = Seconds + 100.0f,
+						  .Creatures = {{ECreature::Imp, 0, FVector2D(200, 420), -90.0f}}};
+		};
 		// FIVE COME OUT OF THE GROUND AND RUN AT THE PLAYER; one blow kills them all.
 		FScene Voidlings{.Name = TEXT("voidlings"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .bTheirOwnBrains = true,
 						 .Deeds = {{EDeed::Dies, 5.0f, 0.0f, INDEX_NONE}}};
@@ -387,6 +395,10 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("guard_and_husk"), .Stands = {Servants[0], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
 				 .Casts = {GuardRisesLeft, HuskRisesRight}, .bOneAlone = true, .StruckAt = 3.4f, .Seconds = 9.1f, .EndsAt = 6.7f,
 				 .Creatures = {{ECreature::Imp, 0, FVector2D(50, -380), 45.0f}, {ECreature::Imp, 1, FVector2D(50, 380), -45.0f}}},
+				// A BLOW TAKEN AT A WALK: each goes eight metres across the picture and is struck on the way.
+				WalksAndIsStruck(TEXT("guard_walks_struck"), Servants[0], GuardRises, 2.3f, 4.6f),
+				WalksAndIsStruck(TEXT("husk_walks_struck"), Servants[2], HuskRises, 2.2f, 4.6f),
+				WalksAndIsStruck(TEXT("reaper_walks_struck"), Servants[1], ReaperRises, 2.9f, 5.4f),
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
 				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 11.7f, .EndsAt = 9.0f,
@@ -1240,6 +1252,8 @@ namespace CataclysmBodyShots
 					&& !Run.Creatures.IsEmpty() && Run.Creatures[0].IsValid())
 				{
 					UCataclysmSkillEffects::ApplyHit(Run.Creatures[0].Get(), Minion, 20.0f);
+					UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: struck %.2f s after the beginning, at %.0f cm/s: %s"), Since / static_cast<float>(FramesPerSecond),
+						   Minion->GetVelocity().Size2D(), Shown->LastFlinchedAt() >= 0.0 ? TEXT("it flinches") : TEXT("no flinch"));
 				}
 				if (IsNow(Scene.EndsAt))
 				{
