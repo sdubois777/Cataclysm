@@ -1506,8 +1506,11 @@ namespace CataclysmPlacedThingShots
 		}));
 		Out.Add(Wait(FramesForARule));
 		const TSharedRef<FFit> Fit = MakeShared<FFit>();
-		Out.Add(ShowABearer(TEXT("BearerSentinel_1_stands_run"), 1, EEye::Behind, /*bRuns=*/false, Fit));
-		Out.Add(ShowABearer(TEXT("BearerSentinel_2_runs_run"), 1, EEye::Behind, /*bRuns=*/true, Fit));
+		for (const EEye Eye : {EEye::Behind, EEye::Game})
+		{
+			Out.Add(ShowABearer(TEXT("BearerSentinel_1_stands_run"), 1, Eye, /*bRuns=*/false, Fit));
+			Out.Add(ShowABearer(TEXT("BearerSentinel_2_runs_run"), 1, Eye, /*bRuns=*/true, Fit));
+		}
 		Out.Add(Do([Fit](FRun&) { SayTheFit(TEXT("BearerSentinel as it runs"), *Fit); }));
 		Out.Add(ShowARule(TEXT("InfernalSeal_1_empty"), FName(Effects::InfernalSealsKey)));
 		return Out;

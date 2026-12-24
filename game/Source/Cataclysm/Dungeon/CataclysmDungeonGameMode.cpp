@@ -20664,8 +20664,6 @@ void ACataclysmDungeonGameMode::ShowTheSealsQuartersOnTheirBearers()
 	{
 		return;
 	}
-	// A QUARTER'S OWN MIDDLE, 80 cm from the seal's: `QUARTER` in `tools/models/gate_shapes.py`.
-	const FVector Middle(56.6, -56.6, 17.0);
 	for (int32 Index = 0; Index < InfernalSealBearers.Num(); ++Index)
 	{
 		ACataclysmEnemyCharacter* Bearer = InfernalSealBearers[Index].Get();
@@ -20677,7 +20675,7 @@ void ACataclysmDungeonGameMode::ShowTheSealsQuartersOnTheirBearers()
 			Row->Parts.FindByPredicate([Index](const FCataclysmPlacedPart& Part) { return Part.Sign == Index; });
 		if (Quarter && InfernalSealBearerGave.IsValidIndex(Index) && !InfernalSealBearerGave[Index])
 		{
-			ACataclysmRuleModel::PutOnTheBack(*Bearer, Quarter->Path, Middle);
+			ACataclysmRuleModel::PutOnTheBack(*Bearer, Quarter->Path, ACataclysmRuleModel::SealQuartersMiddle);
 		}
 		else
 		{

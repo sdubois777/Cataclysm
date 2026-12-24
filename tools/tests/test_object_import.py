@@ -174,8 +174,8 @@ def test_a_relic_of_war_has_the_two_models_the_game_asks_for(relic):
 
 
 def test_a_bearers_quarter_is_held_by_its_middle():
-    game = (DUNGEON / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8")
-    x, y, z = three(re.search(rf"const FVector Middle{THREE};", game))
+    game = (DUNGEON / "CataclysmRuleModel.h").read_text(encoding="utf-8")
+    x, y, z = three(re.search(rf"SealQuartersMiddle = FVector{THREE};", game))
     sys.path.insert(0, str(MODELS))
     import gate_shapes
     import numpy as np

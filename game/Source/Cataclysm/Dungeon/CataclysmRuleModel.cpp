@@ -3,6 +3,7 @@
 #include "Dungeon/CataclysmRuleModel.h"
 
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AnimationRuntime.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmBodyBones.h"
 #include "Components/CapsuleComponent.h"
@@ -10,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -23,6 +25,46 @@ namespace CataclysmRuleModelFile
 	constexpr double UpTheBack = 0.06;
 	/** How far behind the chest bone a back is, in the body's radius. */
 	constexpr double BehindTheChest = 0.5;
+
+	/** The Sentinel's gun, along from its bone to its mouth, and out from its middle. */
+	const FName GunBone(TEXT("gun"));
+	const FName GunsMouth(TEXT("Muzzle"));
+	constexpr double AlongTheGunCm = 30.0;
+	constexpr double OverTheGunCm = 32.0;
+
+	/** Its broad edge toward `Broad` and its top toward `Face`: from the file's zero to its middle becomes `Broad`. */
+	FQuat TurnedTo(const FVector& Broad, const FVector& Face, const FVector& Middle)
+	{
+		return FRotationMatrix::MakeFromXZ(Broad, Face).ToQuat() * FQuat(FVector::UpVector, -FMath::Atan2(Middle.Y, Middle.X));
+	}
+
+	/**
+	 * Where it lies on the gun, from the gun's bone; nothing on a body without one. FROM THE BODY'S FILE and not from how it
+	 * stands now, so that it is the same whatever the tail does. In the file the tail lies straight behind it: arched over the
+	 * back, as in all it does standing, the gun's lower side is on top.
+	 */
+	TOptional<FTransform> OnTheGun(const USkeletalMeshComponent* Skin, const FVector& Middle, double Size)
+	{
+		const USkeletalMesh* Body = Skin ? Skin->GetSkeletalMeshAsset() : nullptr;
+		if (!Body)
+		{
+			return {};
+		}
+		const FReferenceSkeleton& Bones = Body->GetRefSkeleton();
+		const int32 Gun = Bones.FindBoneIndex(GunBone);
+		const int32 Mouth = Bones.FindBoneIndex(GunsMouth);
+		if (Gun == INDEX_NONE || Mouth == INDEX_NONE)
+		{
+			return {};
+		}
+		const FTransform At = FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Gun);
+		const FVector Along = (FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Mouth).GetLocation() - At.GetLocation())
+								  .GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		const FVector Out = -(FVector::UpVector - Along * Along.Z).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		const FQuat Turned = TurnedTo(Along, Out, Middle);
+		const FVector Where = At.GetLocation() + Along * AlongTheGunCm + Out * OverTheGunCm - Turned.RotateVector(Middle * Size);
+		return FTransform(Turned, Where, FVector(Size)).GetRelativeTransform(At);
+	}
 }
 
 ACataclysmRuleModel::ACataclysmRuleModel()
@@ -120,9 +162,8 @@ void ACataclysmRuleModel::PutOnTheBack(AActor& Who, const FString& Model, const 
 	const FVector Broad = (Spine - Face * (Spine | Face)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 
 	const double Size = OnABackShare * FMath::Clamp(High / OnABackForHeightCm, 0.6, 1.6);
-	// ITS BROAD EDGE UP: from the file's zero to its middle becomes "up the back", and its top the side one sees.
-	const FQuat FirstAlongX = FQuat(FVector::UpVector, -FMath::Atan2(Middle.Y, Middle.X));
-	const FQuat Turned = FRotationMatrix::MakeFromXZ(Broad, Face).ToQuat() * FirstAlongX;
+	// ITS BROAD EDGE UP THE BACK, and its top the side one sees.
+	const FQuat Turned = TurnedTo(Broad, Face, Middle);
 	const FVector At = ChestAt + Back * (BehindTheChest * RadiusCm) + Spine * (UpTheBack * High)
 		- Turned.RotateVector(Middle * Size);
 
@@ -134,8 +175,16 @@ void ACataclysmRuleModel::PutOnTheBack(AActor& Who, const FString& Model, const 
 	Carried->SetCanEverAffectNavigation(false);
 	Carried->SetReceivesDecals(false);
 	Carried->SetCustomPrimitiveDataFloat(UCataclysmPlacedThingLook::LifeDataIndex, 1.0f);
-	Carried->SetWorldTransform(FTransform(Turned, At, FVector(Size)));
-	Carried->AttachToComponent(bBones ? static_cast<USceneComponent*>(Skin) : Who.GetRootComponent(),
-							   FAttachmentTransformRules::KeepWorldTransform, bBones ? Chest : NAME_None);
+	if (const TOptional<FTransform> OnGun = OnTheGun(Skin, Middle, OnABackShare); OnGun.IsSet())
+	{
+		Carried->SetupAttachment(Skin, GunBone);
+		Carried->SetRelativeTransform(OnGun.GetValue());
+	}
+	else
+	{
+		Carried->SetWorldTransform(FTransform(Turned, At, FVector(Size)));
+		Carried->AttachToComponent(bBones ? static_cast<USceneComponent*>(Skin) : Who.GetRootComponent(),
+								   FAttachmentTransformRules::KeepWorldTransform, bBones ? Chest : NAME_None);
+	}
 	Carried->RegisterComponent();
 }
