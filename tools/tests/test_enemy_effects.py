@@ -133,7 +133,7 @@ def test_no_smoke_hides_a_person():
              if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "M_FX_Puff")}
     # THE MORTAR'S BALL IS THE EXCEPTION, by its approved line "thick smoke" (`test_the_mortar_leaves_nothing_burning`).
     assert smoke.pop(("NS_Mortar_Strike", "Smoke"))["material"] == "M_FX_Puff"
-    assert smoke.pop(("NS_Mortar_Strike", "Flash"))["life"][1] <= 0.08, "a flash wears the same cloud and is no smoke"
+    assert smoke.pop(("NS_Mortar_Strike", "Flash"))["life"][1] <= 0.1, "a flash wears the same cloud and is no smoke"
     assert {spec["material"] for spec in smoke.values()} == {"MI_FX_Billow"} and MATTER.INSTANCES["MI_FX_Billow"][2]["Cover"] <= 0.6
     assert {at: spec["life"][1] for at, spec in smoke.items() if spec["life"][1] > 0.8} == {}
     for at in (("NS_Soulfire_Strike", "Smoke"), ("NS_SiegeBolt_Strike", "Dust")):
@@ -170,20 +170,21 @@ def test_the_drops_of_slag_are_of_three_kinds_and_3_to_25_cm_long():
 
 
 def test_the_mortar_leaves_nothing_burning():
-    """The approved page: "One pale yellow flash, thick smoke; nothing stays burning." The coordinating session, 2026-12-24: filled, 0.08 s at most, 60 to
-    70% of the marked circle wide, no wreath of flames, and after it only smoke and a few glowing lumps."""
+    """The approved page: "One pale yellow flash, thick smoke; nothing stays burning." The coordinating session, 2026-12-24: filled, 0.1 s at most and
+    dimming in its second half, hardly wider than the smoke that stands in it, no wreath of flames, and after it only smoke and a few glowing lumps."""
     strike, flight = ENEMIES.SYSTEMS["NS_Mortar_Strike"], ENEMIES.SYSTEMS["NS_Mortar_Flight"]
     assert set(strike) == {"Flash", "Light", "Smoke", "Lumps", "Hops", "Cracks"}
-    assert max(strike[name]["life"][1] for name in ("Flash", "Light")) <= 0.08 and strike["Cracks"]["life"][1] <= 0.3
+    assert max(strike[name]["life"][1] for name in ("Flash", "Light")) <= 0.1 and strike["Cracks"]["life"][1] <= 0.3
     assert not [name for name, spec in strike.items() if spec.get("floor") or "rate" in spec]
     # Made for a radius of 300 cm; of a puff's picture the cloud fills 0.68.
-    assert strike["Flash"]["material"] == "M_FX_Puff" and strike["Flash"]["colour"].startswith(ENEMIES.PALE)
-    assert 0.6 <= 0.68 * min(strike["Flash"]["wide"]) / 600.0 <= 0.68 * max(strike["Flash"]["wide"]) / 600.0 <= 0.7
+    assert strike["Flash"]["material"] == "M_FX_Puff" and strike["Flash"]["colour"].startswith(f"{ENEMIES.PALE} * (2.4 + ")
+    assert strike["Flash"]["alpha"].endswith("* saturate((1.0 - {age}) / 0.5)") and 265.0 <= 0.68 * max(strike["Flash"]["wide"]) <= 285.0
+    assert "(1.0 - 0.45 * " in strike["Flash"]["size"], "its second cloud is the brighter middle"
     assert flight["Pitch"]["colour"] == ENEMIES.PITCH and flight["Shadow"]["floor"] and "User.Floor" in flight["Shadow"]["size"]
 
 
 def test_the_mortars_smoke_is_one_dense_ball_that_hides_the_legs():
-    """2.2 m across when the flash ends and 3 m after 0.6 s, its middle 80 to 100 cm above the floor; whole until then and gone after 1.2."""
+    """2.7 m across when the flash ends and 3 m after 0.6 s, its middle 80 to 100 cm above the floor; whole until then and gone after 1.2."""
     ball = ENEMIES.SYSTEMS["NS_Mortar_Strike"]["Smoke"]
     assert 5 <= ball["burst"] <= 7 and "after" not in ball and ball["life"] == (1.2, 1.2)
     assert "tilt" not in ball and "spin" not in ball and "along" not in ball, "the light is drawn into its picture"
@@ -195,9 +196,9 @@ def test_the_mortars_smoke_is_one_dense_ball_that_hides_the_legs():
         for number in range(ball["burst"]):
             at, speed = at_number(ball["at"], number), at_number(ball["speed"], number)
             x, y, z = (a + v * gone for a, v in zip(at, speed, strict=True))
-            yield (x, y, z + 100.0), 0.72 * size * (0.68 + 0.32 * (1.0 - (1.0 - age / 1.2) ** 12))
+            yield (x, y, z + 100.0), 0.72 * size * (0.86 + 0.14 * (1.0 - (1.0 - age / 1.2) ** 12))
 
-    for age, least, most in ((0.08, 205.0, 235.0), (0.6, 285.0, 315.0)):
+    for age, least, most in ((0.1, 255.0, 285.0), (0.6, 285.0, 315.0)):
         there = list(puffs(age))
         assert least <= max(y + wide / 2 for (_, y, _), wide in there) - min(y - wide / 2 for (_, y, _), wide in there) <= most, age
         # NO FLOOR IN THE MIDDLE: every place within a third of it lies in a puff.
