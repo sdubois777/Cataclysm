@@ -175,6 +175,7 @@ namespace CataclysmSkillVisualsFile
 				One.bMirrored = Place.bMirrored;
 				One.Body = Place.Body;
 				One.Seconds = Place.Seconds;
+				One.LaidSeconds = Place.LaidSeconds;
 				if (TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
 				{
 					continue;
@@ -840,7 +841,7 @@ TArray<const AActor*> CataclysmSkillVisualRows::NearestOf(TConstArrayView<AActor
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
-	ECataclysmVisualMoment Moment, float AtMostSeconds)
+	ECataclysmVisualMoment Moment, float AtMostSeconds, float LaidSeconds)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UObject>> Lasting;
@@ -856,6 +857,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
 	Place.Seconds = AtMostSeconds;
+	Place.LaidSeconds = LaidSeconds;
 	USceneComponent* On = Struck.GetRootComponent();
 	FName Bone;
 	if (Moment == ECataclysmVisualMoment::Mad)

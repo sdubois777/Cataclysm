@@ -223,6 +223,8 @@ struct FCataclysmVisualPlace
 	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. For what belongs to one skill's curse
 	 *  (`BeginWound`): how long that curse lasts. */
 	float Seconds = 0.0f;
+	/** For a `Wound`: how long this use's own named effects last, nought for none. IT ENDS NOTHING BY ITSELF, unlike the seconds above. */
+	float LaidSeconds = 0.0f;
 	/**
 	 * HOW FULL WHAT THE EFFECT SHOWS IS, from 0 to 1: a store, a count of kills or of blows taken, how often a shot has glanced. An effect
 	 * that asks for it reads `User.Strength`; every other is drawn the same. 1 where nobody counts anything.
@@ -382,11 +384,12 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 *
 	 * `AtMostSeconds` IS FOR WHAT BELONGS TO ONE SKILL (a hex's letter, a brand): it ends then, though something else's curse of the same kind
 	 * stands on. A new use begins it anew. NONE FOR A SIGN OF A CONDITION, which stays while the enemy carries that, whoever laid it.
+	 * `LaidSeconds` only tells a look made of models how long the use's own effects last (`FCataclysmVisualPlace::LaidSeconds`).
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
 													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
-													  float AtMostSeconds = 0.0f);
+													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f);
 
 	/**
 	 * Puts a skill's `HeldLine` effects from the first of these to the last, and takes them off once the first carries none of `KeptBy` any
@@ -483,6 +486,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TWeakObjectPtr<const AActor> Body;
 		float Seconds = 0.0f;
 		float Strength = 1.0f;
+		float LaidSeconds = 0.0f;
 	};
 
 	/**

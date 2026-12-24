@@ -3506,6 +3506,25 @@ bool FCataclysmLooksOwnCurseEndsTest::RunTest(const FString&)
 		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
 		TestFalse(TEXT("and no longer"), Signs.Lasting.Last().IsValid());
 	}
+
+	// A SKILL WITH NO LOOK FOR ITS CURSE: its sign has no latest end, and is told how long the skill's own effects last all the same.
+	const TCHAR* const Lash = TEXT("Demonic_Whip_Heavy");
+	Signs = FSigns();
+	WornAt = {{FName(Lash), EMoment::Wound}};
+	ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+	FSkillInUse Scene(TEXT("Whip"), Lash);
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Searing Lash and an enemy"), Scene.Its && Enemy))
+	{
+		return false;
+	}
+	Scene.Its->Params.Effect = TEXT("Shred");
+	Scene.Its->Params.EffectDuration = 7.0f;
+	Scene.Its->DrawItsWoundOn(*Enemy, FVector::ZeroVector);
+	const auto Told = Scene.At(EMoment::Wound);
+	TestTrue(TEXT("**ITS SIGN HAS NO LATEST END AND KNOWS ITS SKILL'S SECONDS**"),
+			 Told.Num() == 1 && Told[0].Seconds == 0.0f && FMath::IsNearlyEqual(Told[0].LaidSeconds, 7.0f, 0.01f));
 	return true;
 }
 

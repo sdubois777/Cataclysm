@@ -775,7 +775,7 @@ void UCataclysmSkillTemplate::DrawItsWoundOn(AActor& Struck, const FVector& Stru
 	// the blow leaves, and stays for as long as the enemy carries that.
 	const TArray<FGameplayTag> Laid = FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed) ? NamedEffectTags() : TArray<FGameplayTag>();
 	FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, Laid.IsEmpty() ? WhatItsBlowsLeave() : Laid,
-									   ECataclysmVisualMoment::Wound, Laid.IsEmpty() ? 0.0f : LongestAppliedEffectSeconds());
+									   ECataclysmVisualMoment::Wound, Laid.IsEmpty() ? 0.0f : LongestAppliedEffectSeconds(), LongestAppliedEffectSeconds());
 }
 
 float UCataclysmSkillTemplate::LongestAppliedEffectSeconds() const
