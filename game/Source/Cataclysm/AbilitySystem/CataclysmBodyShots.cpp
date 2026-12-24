@@ -392,7 +392,10 @@ namespace CataclysmBodyShots
 		}
 		if (Stand.Made == EMade::Minion)
 		{
-			ACataclysmMinion* const Minion = ACataclysmMinion::Spawn(Player, Foot, /*Lifetime=*/600.0f, /*bBurns=*/false, Stand.Name);
+			// AT THE HEIGHT OF ITS SUMMONER'S MIDDLE, as every summon of the game is: put with its middle on the floor, the Bone Reaper and
+			// the Mage stayed half in the ground, so he could not walk and its bolts ended there (the films of 2026-12-23).
+			const FVector Middle(Foot.X, Foot.Y, Foot.Z + Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+			ACataclysmMinion* const Minion = ACataclysmMinion::Spawn(Player, Middle, /*Lifetime=*/600.0f, /*bBurns=*/false, Stand.Name);
 			if (Minion)
 			{
 				Minion->SummoningSkillRow = FName(Stand.Skill);
