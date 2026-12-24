@@ -1,4 +1,4 @@
-"""Death's own clips (`tools/own_movements_death.py`), on the body of straight limbs that `test_own_movements.py` bends.
+"""Death's own clips (`tools/own_movements_death.py` and `own_movements_death_2.py`), on the body of straight limbs that `test_own_movements.py` bends.
 
 WHAT HOLDS FOR EVERY CLIP is tested there, Death's included; here stands what only these have to do."""
 from __future__ import annotations
@@ -14,9 +14,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import own_movements as own  # noqa: E402
 import own_movements_death as death  # noqa: E402
+import own_movements_death_2 as second_file  # noqa: E402
 from test_own_movements import BLADE, body  # noqa: E402
 
-CLIPS = death.CLIPS
+CLIPS = {**death.CLIPS, **second_file.CLIPS}
 
 
 def frames(name):
@@ -69,6 +70,23 @@ def test_the_axe_is_where_it_strikes(name, second, end, low, high):
     hand, blade = (own.between(CLIPS[name]["keys"], what, second) for what in ("hand_r", "blade"))
     height = hand[2] + end * own.unit(blade)[2]
     assert low <= height <= high, f"{height:.1f} cm"
+
+
+@pytest.mark.parametrize(("name", "second", "low", "high"), [
+    # WHERE THE GREATSWORD'S POINT IS: planted for Barrow Guard, in the floor on its way round for Wailing Host, hanging free above it for Gravebell.
+    ("PM_Own_Greatsword_Barrow", 0.5, -40.0, -10.0), ("PM_Own_Greatsword_Drag", 0.2, -20.0, 0.0), ("PM_Own_Greatsword_Drag", 0.36, -20.0, 0.0),
+    ("PM_Own_Greatsword_Toll", 0.18, 1.0, 20.0), ("PM_Own_Greatsword_Toll", 0.62, 60.0, 110.0)])
+def test_the_greatswords_point_is_where_it_belongs(name, second, low, high):
+    hand, blade = (own.between(CLIPS[name]["keys"], what, second) for what in ("hand_r", "blade"))
+    height = hand[2] + second_file.SWORD_POINT_CM * own.unit(blade)[2]
+    assert low <= height <= high, f"{height:.1f} cm"
+
+
+def test_requiem_sings_with_the_head_back_and_then_sinks():
+    """The wave goes out with the breath: the chest leans back at the blow and not yet a fifth of a second before it."""
+    keys, strike = CLIPS["PM_Own_Wand_Requiem"]["keys"], CLIPS["PM_Own_Wand_Requiem"]["strike"]
+    assert own.between(keys, "lean", strike) < -20.0 and own.between(keys, "lean", strike - 0.2) > 0.0
+    assert own.between(keys, "pelvis", 1.5)[2] < -45.0
 
 
 @pytest.mark.parametrize("name", [name for name in CLIPS if "_Axe_" in name and name != "PM_Own_Axe_Shake"])
