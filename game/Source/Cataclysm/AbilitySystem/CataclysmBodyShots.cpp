@@ -275,6 +275,9 @@ namespace CataclysmBodyShots
 									  {1.9f, TEXT("Greataxe"), ECataclysmAbilitySlot::Special, FVector2D(-120, -300)},
 									  {3.5f, TEXT("Greataxe"), ECataclysmAbilitySlot::Ultimate, FVector2D(0, 300), /*bAtTheEnemy=*/true},
 									  {5.1f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(120, -330)}};
+		// THE SAME WHERE THE ENEMY IS ONE OF THE SCENE'S OWN.
+		FCast RaisesAtAPoint = Raises[2];
+		RaisesAtAPoint.bAtTheEnemy = false;
 		// FIVE COME OUT OF THE GROUND AND RUN AT THE PLAYER; one blow kills them all.
 		FScene Voidlings{.Name = TEXT("voidlings"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .bTheirOwnBrains = true,
 						 .Deeds = {{EDeed::Dies, 5.0f, 0.0f, INDEX_NONE}}};
@@ -328,17 +331,18 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
-				// THE MAGE ALONE: he throws from 9 m, so an enemy 12.8 m away makes him walk first.
-				{.Name = TEXT("mage"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(130, -500)}}, .bFilm = true, .bFight = true,
-				 .Stone = EStone::DarkStone, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, -500)}},
-				 .EnemyAt = FVector2D(130, 780), .bOneAlone = true},
+				// THE MAGE ALONE, against an Imp that only stands: he throws from 9 m, so one 12 m away makes him walk first.
+				{.Name = TEXT("mage"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(280, -450)}}, .bFilm = true, .bFight = true,
+				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(280, -450)}}, .bOneAlone = true,
+				 .Creatures = {{ECreature::Imp, 0, FVector2D(280, 740), -90.0f}}},
 				// AND WITHIN HIS REACH, so that he throws as soon as he has risen.
 				{.Name = TEXT("mage_3m"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(130, -430)}}, .bFilm = true, .bFight = true,
-				 .Stone = EStone::DarkStone, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, -430)}},
-				 .EnemyAt = FVector2D(130, 380), .bOneAlone = true, .Seconds = 6.0f, .EndsAt = 5.0f, .NearCm = 300.0f},
+				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, -430)}}, .bOneAlone = true,
+				 .Seconds = 6.0f, .EndsAt = 5.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(130, 380), -90.0f}}},
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
-				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone,
-				 .Casts = {Raises[0], Raises[1], Raises[2]}, .Seconds = 10.0f, .EndsAt = 9.0f},
+				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 10.0f, .EndsAt = 9.0f,
+				 .Creatures = {{ECreature::Imp, 0, FVector2D(60, 420), -90.0f}}},
 				// ONE VOIDLING, each movement once, seen from 3 m.
 				{.Name = TEXT("voidling_3m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 13.0f, .NearCm = 300.0f,
 				 .Creatures = {{ECreature::Voidling, 0, FVector2D(330, -320), 180.0f, 0.1f}},
@@ -355,6 +359,8 @@ namespace CataclysmBodyShots
 				AllImps,
 				ImpsNear,
 				Imps,
+				// TWENTY OF ONE KIND, so that a dear body is told from what every body costs.
+				{TEXT("cost_guards"), {{EMade::Minion, nullptr, TEXT("BarrowGuard")}}, 1200.0f, false, /*bCost=*/true},
 				{TEXT("cost_imps"), {{EMade::Minion, TEXT("Demonic_Staff_Special"), TEXT("Imp")}}, 1200.0f, false, /*bCost=*/true},
 				// THE SENTINEL beside an Imp and the player; the player as close before its head as it lets them; and its back to a wall.
 				{.Name = TEXT("sentinel_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
@@ -409,6 +415,8 @@ namespace CataclysmBodyShots
 		double GpuMs[2] = {0.0, 0.0};
 		double GameMs[2] = {0.0, 0.0};
 		int32 Counted[2] = {0, 0};
+		/** The game thread's milliseconds of every frame counted, for the median: one build of somebody else's can double a mean. */
+		TArray<float> GameEach[2];
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -1088,7 +1096,7 @@ namespace CataclysmBodyShots
 		}
 		const AActor* const Seen = Run.Staged.IsEmpty() ? nullptr : Run.Staged[0].Get();
 		Run.bNearEyeHasFound = Seen != nullptr;
-		if (!Scene.Creatures.IsEmpty())
+		if (!Scene.Creatures.IsEmpty() && Scene.Casts.IsEmpty())
 		{
 			// ONE ENEMY ALONE IS FOLLOWED, a third of the picture high.
 			Run.bNearEyeHasFound = false;
@@ -1198,6 +1206,12 @@ namespace CataclysmBodyShots
 		return Since < FMath::RoundToInt((Scene.bFight || !Scene.Creatures.IsEmpty() ? Scene.Seconds : FilmSeconds) * FramesPerSecond);
 	}
 
+	float MiddleOf(TArray<float> Of)
+	{
+		Of.Sort();
+		return Of.IsEmpty() ? 0.0f : Of[Of.Num() / 2];
+	}
+
 	/** One frame of the cost. Answers false when it is over, and logs it then. */
 	bool MeasureOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
@@ -1217,6 +1231,15 @@ namespace CataclysmBodyShots
 				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s, %d minions in a fight with %s: graphics %.1f us, game thread %.1f us, over %d frames"),
 					   *Scene.Name, CostMinions, On ? TEXT("their bodies") : TEXT("the plain cone"), 1000.0 * Run.GpuMs[On] / Frames,
 					   1000.0 * Run.GameMs[On] / Frames, Run.Counted[On]);
+				FString Turns;
+				for (int32 First = 0; First < Run.GameEach[On].Num(); First += CostFrames - CostFramesLeftOut)
+				{
+					Turns += FString::Printf(TEXT(" %.0f"), 1000.0f * MiddleOf(TArray<float>(MakeArrayView(Run.GameEach[On]).Slice(
+						First, FMath::Min(CostFrames - CostFramesLeftOut, Run.GameEach[On].Num() - First)))));
+				}
+				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s with %s: game thread's median %.1f us; of each turn%s"), *Scene.Name,
+					   On ? TEXT("their bodies") : TEXT("the plain cone"), 1000.0f * MiddleOf(Run.GameEach[On]), *Turns);
+				Run.GameEach[On].Reset();
 				Run.GpuMs[On] = Run.GameMs[On] = 0.0;
 				Run.Counted[On] = 0;
 			}
@@ -1248,6 +1271,7 @@ namespace CataclysmBodyShots
 			{
 				Run.GpuMs[On] += Times->RawGPUFrameTime[0];
 				Run.GameMs[On] += Times->RawGameThreadTime;
+				Run.GameEach[On].Add(Times->RawGameThreadTime);
 				++Run.Counted[On];
 			}
 		}
