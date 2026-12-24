@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmBodyPlaces.h"
+#include "Character/CataclysmEnemyCharacter.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -69,7 +70,8 @@ FCataclysmBodyPoint FCataclysmBodyPlaces::On(const ACharacter& Creature, ECatacl
 	}
 	const UCapsuleComponent* const Capsule = Creature.GetCapsuleComponent();
 	const FVector Share = ShareOfTheBody(Place);
-	const double Wide = Capsule->GetUnscaledCapsuleRadius();
+	// THE RADIUS AS DESIGNED: the root's own scale is applied to the place again. Growth has one definition, so it is asked for here.
+	const double Wide = Capsule->GetScaledCapsuleRadius() - ACataclysmEnemyCharacter::CapsuleGrowthCm(Capsule);
 	return {Creature.GetRootComponent(), NAME_None,
 			FVector(Share.X * Wide, Share.Y * Wide, Share.Z * Capsule->GetUnscaledCapsuleHalfHeight())};
 }

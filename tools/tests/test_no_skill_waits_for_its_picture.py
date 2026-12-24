@@ -22,6 +22,7 @@ MAY_WAIT = {
     "CataclysmReadyAssets.cpp": "for a game that draws nothing, and for the films, which ask for it",
     "CataclysmEffectShots.cpp": "takes pictures of effects; nobody plays it",
     "CataclysmSkillFilm.cpp": "takes the films; nobody plays it",
+    "CataclysmEnemyFilm.cpp": "takes the films of the enemies, and does nothing without its own argument; nobody plays it",
     "CataclysmParticleEffect.cpp": "what creatures and the floor wear, as they are made",
     "CataclysmSplineEffect.cpp": "the Grave Gatekeeper's beam, a boss's and not a player's",
     "CataclysmTelegraphMarker.cpp": "an enemy's warning must never be missing; its material is asked for early",
