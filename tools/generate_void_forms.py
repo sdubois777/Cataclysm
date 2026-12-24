@@ -468,7 +468,7 @@ Rough = 0.34;
 Spec = 0.2;
 float Light = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
 float Edges = smoothstep(1 - min((abs(DDX(Way)) + abs(DDY(Way))) * 1.6 + 0.04, 0.24), 1.0, Beside) * smoothstep(0.60, 0.76, HIGH(float2(Told.z * 0.13 + Face * 0.31, On.y * 0.7)) / 1.5 + 0.12);
-Glow = float3(0.80, 0.84, 0.95) * (0.13 * pow(Light, 24) + 0.03 * pow(Light, 3) + 0.012 * Own + 0.40 * Edges) * Sheen;
+Glow = float3(0.80, 0.84, 0.95) * (0.13 * pow(Light, 24) + 0.03 * pow(Light, 3) + 0.012 * Own + 0.27 * Edges) * Sheen;
 return float3(0.004, 0.004, 0.006) + 0.004 * Own;
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False),
@@ -517,9 +517,9 @@ float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
 float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
 Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
 Rough = lerp(max(Of.r, 0.42), Of.r, Wide);
-Spec = lerp(0.3, 0.6, Wide);
+Spec = lerp(0.16, 0.6, Wide);
 float Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
-float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough);
+float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough) * lerp(0.4, 1, Wide);
 Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * Of.g
     + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 2.4) * saturate(1.2 - 2 * Rough) * Of.g * 0.16;
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
