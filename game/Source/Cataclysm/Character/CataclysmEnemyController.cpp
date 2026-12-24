@@ -2280,8 +2280,19 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	}
 	// ON WHAT IT SWUNG AT, where a basic attack began on what stood in its reach rather than its target.
 	AActor* LandsOn = WindUpStruckInstead.IsValid() ? WindUpStruckInstead.Get() : CurrentTarget.Get();
+	// AND ONE A RULE ORDERED GOES TO WHERE ITS ENEMY STANDS NOW, if that enemy is still there. See `StrikeAsARuleOrders`.
+	ACataclysmEnemyCharacter* Ordered =
+		bWindUpOrderedByARule && WindUpStruckInstead.IsValid() ? Cast<ACataclysmEnemyCharacter>(Driven) : nullptr;
+	bWindUpOrderedByARule = false;
 	WindUpStruckInstead.Reset();
-	Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
+	if (Ordered)
+	{
+		Ordered->UseOrdinaryAttackOn(Landing, LandsOn);
+	}
+	else
+	{
+		Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
+	}
 	if (LobWarning)
 	{
 		HandLobWarningToItsShot(Driven, LobWarning, ShotsBefore);
@@ -2708,43 +2719,9 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		WindUpCooldownLateSeconds = Abilities[Chosen].CooldownSeconds > 0.0f
 			? LateByAThought(AbilityLastUsedAt[Chosen] + Abilities[Chosen].CooldownSeconds, Now)
 			: 0.0f;
-		// ON THE FLOOR, NOT AT THE TARGET'S MIDDLE. Issue #471. A character's
-		// actor location is its capsule centre, which for the player is 96 cm
-		// up, and this value is BOTH what the marker is drawn at and what the
-		// shot is aimed at. Left unflattened, every marker flattened it for
-		// itself and the shot did not, so the Brute's lobbed rock ended its
-		// flight a metre above the circle it had drawn. `docs/DECISIONS.md`
-		// records the rule it broke: a telegraphed attack that marks a place
-		// must arrive at that place.
-		WindUpAimedAt = AimPointFor(Driven, Target, Abilities[Chosen]);
 		WindUpStruckInstead = bChoosingTheBasicAttackOnly ? Target : nullptr;
-
-		// DRAWN BEFORE THE ANIMATION STARTS, AND AFTER WindUpAimedAt IS FIXED.
-		// After, because a lane marker runs to the point the shot was aimed at
-		// and would otherwise be drawn to last pass's aim. Before the character
-		// hook, because that hook is where a subclass does its own thing and
-		// this must not depend on what it does. Issue #396.
-		ShowWindUpMarker(Driven, Abilities[Chosen]);
-
-		// SEEN AS ITS WIND-UP BEGINS, beside the marker: Death's Shadow Step, 2026-11-24.
-		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
-		// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
-		UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
-		// ONE WARNING FOR ONE ATTACK. A creature that marks its own attack does it here, and the marker announces itself;
-		// the cast is announced only for an attack that marked nothing. 2026-12-21.
-		const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
-		const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
-		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
-		if (Events && Abilities[Chosen].bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
-		{
-			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
-		}
-		// AND THE ATTACK ITSELF, whatever it marked: its voice begins now and not when it lands. 2026-12-22.
-		UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
-		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
-		UE_LOG(LogCataclysm, Log, TEXT("%s"),
-			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,
-												   Abilities[Chosen].WindUpSeconds));
+		bWindUpOrderedByARule = false;
+		BeginTheWindUp(Driven, Target, Chosen, Abilities[Chosen]);
 
 		LastAction = ECataclysmBrainAction::WindingUp;
 		return LastAction;
@@ -2779,6 +2756,74 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 
 	LastAction = ECataclysmBrainAction::Attacking;
 	return LastAction;
+}
+
+void ACataclysmEnemyController::BeginTheWindUp(ACataclysmCharacterBase* Driven, AActor* Target, int32 Chosen,
+											   const FCataclysmEnemyAbility& Ability)
+{
+	// ON THE FLOOR, NOT AT THE TARGET'S MIDDLE. Issue #471. A character's
+	// actor location is its capsule centre, which for the player is 96 cm
+	// up, and this value is BOTH what the marker is drawn at and what the
+	// shot is aimed at. Left unflattened, every marker flattened it for
+	// itself and the shot did not, so the Brute's lobbed rock ended its
+	// flight a metre above the circle it had drawn. `docs/DECISIONS.md`
+	// records the rule it broke: a telegraphed attack that marks a place
+	// must arrive at that place.
+	WindUpAimedAt = AimPointFor(Driven, Target, Ability);
+
+	// DRAWN BEFORE THE ANIMATION STARTS, AND AFTER WindUpAimedAt IS FIXED.
+	// After, because a lane marker runs to the point the shot was aimed at
+	// and would otherwise be drawn to last pass's aim. Before the character
+	// hook, because that hook is where a subclass does its own thing and
+	// this must not depend on what it does. Issue #396.
+	ShowWindUpMarker(Driven, Ability);
+
+	// SEEN AS ITS WIND-UP BEGINS, beside the marker: Death's Shadow Step, 2026-11-24.
+	UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
+	// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
+	UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
+	// ONE WARNING FOR ONE ATTACK. A creature that marks its own attack does it here, and the marker announces itself;
+	// the cast is announced only for an attack that marked nothing. 2026-12-21.
+	const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
+	const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
+	Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+	if (Events && Ability.bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
+	{
+		UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
+	}
+	// AND THE ATTACK ITSELF, whatever it marked: its voice begins now and not when it lands. 2026-12-22.
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
+	// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
+	UE_LOG(LogCataclysm, Log, TEXT("%s"),
+		   *FCataclysmHitLog::AbilityStartLine(Driven, Ability.Name, Target,
+											   Ability.WindUpSeconds));
+}
+
+bool ACataclysmEnemyController::BeginOrderedAttack(int32 Index, AActor* Target)
+{
+	ACataclysmCharacterBase* Driven = Cast<ACataclysmCharacterBase>(GetPawn());
+	const UWorld* World = GetWorld();
+	const TArray<FCataclysmEnemyAbility> Abilities =
+		Driven ? Driven->EnemyAbilities() : TArray<FCataclysmEnemyAbility>();
+	if (!World || !Target || !Abilities.IsValidIndex(Index) || Abilities[Index].WindUpSeconds <= 0.0f)
+	{
+		return false;
+	}
+
+	// IN THE PLACE OF WHAT IT WAS ABOUT TO DO, and whatever its cooldown, its attack interval and the distance say. Neither
+	// clock is late, so both are counted from the moment it lands.
+	CancelWindUp();
+	StopMovement();
+	FaceTarget(Driven, Target);
+	WindingUpAbility = Index;
+	WindUpLandsAt = World->GetTimeSeconds() + Abilities[Index].WindUpSeconds;
+	WindUpIntervalLateSeconds = 0.0f;
+	WindUpCooldownLateSeconds = 0.0f;
+	WindUpStruckInstead = Target;
+	bWindUpOrderedByARule = true;
+	BeginTheWindUp(Driven, Target, Index, Abilities[Index]);
+	LastAction = ECataclysmBrainAction::WindingUp;
+	return true;
 }
 
 float ACataclysmEnemyController::ReachAgainstCm(const ACataclysmCharacterBase* Attacker,

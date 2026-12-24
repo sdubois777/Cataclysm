@@ -1159,10 +1159,61 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 
 void ACataclysmEnemyCharacter::StrikeAsARuleOrders(AActor* Target)
 {
+	// WHAT IT WAS ABOUT TO DO IS DROPPED, so an order is never a second attack beside one already begun.
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (Brain)
+	{
+		Brain->CancelWindUp();
+	}
+
+	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY makes that one: its `AttackTarget` does nothing. Until 2026-12-23 an order
+	// did nothing at all for these.
+	const int32 Ordinary = OrdinaryAttackAbility();
+	if (Ordinary != INDEX_NONE)
+	{
+		if (!Brain || !Brain->BeginOrderedAttack(Ordinary, Target))
+		{
+			UseOrdinaryAttackOn(Ordinary, Target);
+		}
+		return;
+	}
+
 	// THE VIRTUAL, so the creature's own swing plays and its own strike times
 	// the blow. The flag is put back however `AttackTarget` returns.
 	TGuardValue<bool> OrderedByARule(bStrikeOrderedByARule, true);
 	AttackTarget(Target);
+}
+
+int32 ACataclysmEnemyCharacter::OrdinaryAttackAbility() const
+{
+	return EnemyAbilities().IndexOfByPredicate([](const FCataclysmEnemyAbility& Ability)
+	{
+		return Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f;
+	});
+}
+
+void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
+{
+	const TArray<FCataclysmEnemyAbility> Abilities = EnemyAbilities();
+	if (!Target || !Abilities.IsValidIndex(Index))
+	{
+		return;
+	}
+	const UCataclysmAbilitySystemComponent* Struck =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	const uint32 Before = Struck ? Struck->GetResolvedHitStamp() : 0;
+
+	// A SHOT FLIES TO WHERE IT IS AIMED, however far that is, and a wall stops it.
+	UseEnemyAbility(Index, Target, Target->GetActorLocation());
+
+	// A SWEEP REACHES ONLY WHAT STANDS ROUND THE CREATURE. An enemy it did not reach takes its one blow all the same, as an
+	// ordered swing lands wherever its target stands.
+	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile
+		&& (!Struck || Struck->GetResolvedHitStamp() == Before))
+	{
+		UCataclysmSkillEffects::ApplyHit(this, Target, Abilities[Index].DamagePercent,
+										 UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+	}
 }
 
 bool ACataclysmEnemyCharacter::EchoStandsWithinItsStrike() const
@@ -3268,15 +3319,14 @@ void ACataclysmEnemyCharacter::StrikeItself()
 {
 	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY, a shot for example, cannot aim it at itself: what one blow of it deals lands at
 	// once. Every other one makes its swing, and the blow lands when the swing connects.
-	for (const FCataclysmEnemyAbility& Ability : EnemyAbilities())
+	const int32 Ordinary = OrdinaryAttackAbility();
+	if (Ordinary != INDEX_NONE)
 	{
-		if (Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f)
-		{
-			PlayAttackAnimation();
-			UCataclysmSkillEffects::ApplyHit(this, this, Ability.DamagePercent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
-			UCataclysmMadness::NoteAttackConnects(this, Ability.DamagePercent);
-			return;
-		}
+		const float Percent = EnemyAbilities()[Ordinary].DamagePercent;
+		PlayAttackAnimation();
+		UCataclysmSkillEffects::ApplyHit(this, this, Percent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		UCataclysmMadness::NoteAttackConnects(this, Percent);
+		return;
 	}
 	AttackTarget(this);
 }

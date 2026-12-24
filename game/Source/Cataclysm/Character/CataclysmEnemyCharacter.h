@@ -2964,8 +2964,21 @@ public:
 	 * the coordinating session ruled on 2026-11-18 that its swing is measured
 	 * when it lands, as every creature's ordinary attack is: the game mode calls
 	 * `AttackTarget` itself.
+	 *
+	 * A CREATURE WHOSE ORDINARY ATTACK IS AN ABILITY MAKES THAT ONE (`OrdinaryAttackAbility`): the Archer's arrow, the Lich's
+	 * bolt, the Gatekeeper's sweep. Their `AttackTarget` does nothing, so until 2026-12-23 an order did nothing either.
+	 * Ruled that day: at once, whatever its cooldown and the distance, and what it was about to do is dropped.
 	 */
 	void StrikeAsARuleOrders(AActor* Target);
+
+	/** The first of `EnemyAbilities` that is this creature's ordinary attack and deals damage, or INDEX_NONE: it swings. */
+	int32 OrdinaryAttackAbility() const;
+
+	/**
+	 * Lands the ordinary attack at `Index` on `Target` wherever it stands: a shot is aimed at it and flies as far as that is;
+	 * a sweep that does not reach it deals it the one blow besides. For a strike a rule ordered.
+	 */
+	void UseOrdinaryAttackOn(int32 Index, AActor* Target);
 
 	/** Whether an ordinary attack's blow is waiting to land. */
 	bool HasPendingBasicAttack() const { return PendingBasicAttackLandsAtSeconds >= 0.0f; }

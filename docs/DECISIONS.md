@@ -2,6 +2,26 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Compel makes a taken creature whose ordinary attack is a shot fire it; until now it did nothing
+
+**SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.
+
+Compel: "Everything you command strikes that same enemy at once, wherever it happens to be standing." Its order calls a creature's swing, and six kinds
+have none: the Archer, the Gunner, the Lich, the Succubus, the Corrupted Sentinel and the Gatekeeper. Ordered, they did nothing. Ruled by the
+coordinating session:
+
+- **Such a creature makes its ordinary attack on that enemy at once**, whatever its cooldown and the distance. The shot flies as far as it needs, and a
+  wall stops it as always. The ordinary attack is the first of its abilities marked as one that deals damage; for the Gatekeeper that is Dread Cleave.
+- **It is not a second attack.** What the creature was about to do is dropped, and its next attack waits its interval from this one. A creature that
+  swings drops what it was winding up too.
+- **A judgement: the shot leaves after its usual half second of aiming**, so its movement is seen, as an ordered swing lands when the swing connects. It
+  is aimed at where the enemy stands as it leaves.
+- **A judgement: a sweep that does not reach the enemy deals it its one blow all the same.** Only the Gatekeeper needs this of the creatures a player can
+  take; otherwise "wherever it happens to be standing" would not hold for it.
+- **One test asks every creature class the game has**, found through the engine, so a new one cannot be left out.
+
+---
+
 ## 2026-12-23 — Foul Wake slips backward, as its text says
 
 **SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.
