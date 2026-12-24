@@ -62547,7 +62547,7 @@ bool FCataclysmFragmentedRealityLeavingTest::RunTest(const FString& Parameters)
 //
 // A QUEST DUNGEON, ON PURPOSE, ruled 2026-10-15. The dungeon's type was the run's roll, and since 2026-10-13 a death
 // makes an ordinary dungeon hit its city and leave the map, so "the dungeon is still on the map" held only on the
-// rolls that came out Quest. A Quest dungeon does not resolve on a death and stays on the map. What a death does to
+// rolls that came out Quest. A Quest dungeon stays on the map when a death resolves it. What a death does to
 // an ordinary dungeon is tested by `Cataclysm.EmpireRun.ADeathMakesAnOrdinaryDungeonHitItsCityOnceAndLeaveTheMap`.
 //
 // An empire dungeon thirty floors deep carrying Those in the Dark, in a Standard run. One character, the player,

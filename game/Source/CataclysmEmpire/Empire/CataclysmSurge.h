@@ -371,21 +371,6 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 HollowFrom = 0;
 
-	/**
-	 * How many of its floors the player has finished, for a Hollow: those whose seal has been lit. It is entered at the
-	 * floor after them, so a death does not take a lit seal away. Nought on every other dungeon, and in a file written
-	 * before 2026-12-23.
-	 */
-	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 HollowFloorsFinished = 0;
-
-	/**
-	 * The deepest floor of a Hollow on which the light going out has added a Void stack to its city, or nought. A floor
-	 * costs one stack at most, over any number of deaths. See `UCataclysmEmpireRun::HollowsLightWentOut`.
-	 */
-	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 HollowLastFloorThatCostAStack = 0;
-
 	/** Days from spawning until it resolves undefeated, jitter included. */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float ResolveDays = 0.0f;
@@ -721,12 +706,6 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 HollowStacksOnto(int32 CityStacks, int32 Hit) const;
 
 	/**
-	 * The floor a walk of it begins on: 1, but the first unfinished one for a Hollow, since 2026-12-23. The days of the
-	 * floors above are not paid again (`UCataclysmEmpireRun::WalkDaysForFloor` charges each floor as it is reached).
-	 */
-	int32 FirstFloorToWalk() const;
-
-	/**
 	 * How many Void stacks CLEARING this dungeon takes off the city it stands
 	 * on: `UCataclysmSurgeScheduler::VoidStacksAClearRemoves` for an ordinary
 	 * dungeon the Void sent, `VoidStacksAHollowsClearRemoves` for a Hollow, and
@@ -788,11 +767,16 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * HAPPENS. A Quest dungeon's timer is MEANT to run out, and since
 	 * 2026-10-19 it comes from the depth like any dungeon's -- see
 	 * `MakeDungeon`. When it does the host is hit, the timer refreshes and
-	 * the dungeon may move to an adjacent city. Issue #1324 slice 4. What this
-	 * also still decides is a death: dying in a dungeon resolves it only when
-	 * this answers true.
+	 * the dungeon may move to an adjacent city. Issue #1324 slice 4.
 	 */
 	bool Resolves() const { return Type == ECataclysmDungeonType::Basic; }
+
+	/**
+	 * Whether the player's death inside it does at once what its timer running out does: an ordinary dungeon, and a Quest
+	 * dungeon since 2026-12-23. The owner, that day: "also, dying causes the dungeon to resolve". A Dungeon City has no
+	 * timer, and a death in the Cataclysm's own dungeon loses the run.
+	 */
+	bool ResolvesOnDeath() const { return Resolves() || Type == ECataclysmDungeonType::Quest; }
 };
 
 /**

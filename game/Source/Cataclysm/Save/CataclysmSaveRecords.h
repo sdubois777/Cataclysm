@@ -2965,6 +2965,11 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TArray<int32> LastDeathFallenCityIds;
 
+	/** `UCataclysmEmpireRun::LastDeathCityTook`, since 2026-12-23. No version was raised: a file without it loads as empty,
+	 *  and the line then says that no city fell, as it did. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	FString LastDeathCityTook;
+
 	/**
 	 * The run's Cataclysm boss dungeon: whether it has opened, the day it opened, and the floors it rolled before any
 	 * ordinary dungeon's floor was added. `UCataclysmEmpireRun::bCataclysmDungeonOpened` and the two beside it; issue

@@ -587,10 +587,9 @@ class TuningConfig:
     # its city exactly as when its timer runs out, the player leaves the
     # dungeon, and `death_day_cost` days are then charged. What becomes of the
     # dungeon is the setting above: it leaves the map, in this model since
-    # 2026-10-12 and in the game since 2026-10-13. A Quest dungeon and a
-    # Fallen City dungeon never
-    # resolve, so a
-    # death in one costs the days and takes nothing from any city. A death in
+    # 2026-10-12 and in the game since 2026-10-13. A Quest dungeon is the
+    # setting below. A death in a Fallen City dungeon, which has no timer, costs
+    # the days and takes nothing from any city. A death in
     # the Cataclysm dungeon ends the run whatever this is set to.
     #
     # False is the model as it was before 2026-10-12: a death cost days and
@@ -600,6 +599,16 @@ class TuningConfig:
     # Whether the resolved dungeon then stays is the setting above and not this
     # one. The two are separate so they can be measured apart.
     death_resolves_dungeon: bool = True
+
+    # And does dying inside a Quest dungeon? THE OWNER, 2026-12-23, VERBATIM:
+    # "also, dying causes the dungeon to resolve. You don't get progress points
+    # if you die". What resolving means for one they said on 2026-10-08
+    # (`Simulation._quest_hit`), so the death is exactly its timer running out:
+    # its city is hit, its timer is full again and it may move. Read only with
+    # the setting above on. False is the rule from 2026-10-09 until that day, a
+    # judgement under the owner's delegation: such a death cost only the days.
+    # EVERY CAMPAIGN FIGURE RECORDED BEFORE 2026-12-23 WAS MEASURED THAT WAY.
+    death_resolves_quest_dungeon: bool = True
 
     # Do the days a walk spends run as the walk goes, or all at once when the
     # player leaves the dungeon?

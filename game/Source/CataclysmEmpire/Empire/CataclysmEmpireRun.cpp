@@ -169,6 +169,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	LastDeathWalkDays = 0;
 	LastDeathDaysCost = 0;
 	LastDeathFallenCityIds.Reset();
+	LastDeathCityTook.Reset();
 	// AND NO CLEAR YET. Issue #2733 slice 3.
 	LastClearDay = INDEX_NONE;
 	LastClearDungeonName.Reset();
@@ -1334,37 +1335,15 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 	}
 }
 
-bool UCataclysmEmpireRun::HollowsLightWentOut(int32 DungeonId, int32 Floor)
+int32 UCataclysmEmpireRun::FloorOfAnOldHollow(int32 FloorWalked, int32 FloorsItHad)
 {
-	FCataclysmDungeon* Dungeon = Dungeons.FindByPredicate(
-		[DungeonId](const FCataclysmDungeon& Standing) { return Standing.DungeonId == DungeonId; });
-	if (Map == nullptr || Dungeon == nullptr || !Dungeon->IsHollow() || Floor <= Dungeon->HollowLastFloorThatCostAStack)
-	{
-		return false;
-	}
-	const FCataclysmCity* City = Map->Find(Dungeon->CityId);
-	if (City == nullptr || City->bFallen || City->VoidStacks >= UCataclysmEmpireMap::VoidStacksToErase - 1)
-	{
-		return false;
-	}
-	Dungeon->HollowLastFloorThatCostAStack = Floor;
-	// IT CANNOT FELL THE CITY: the check above leaves room for one.
-	Map->AddVoidStacks(Dungeon->CityId, 1);
-	return true;
+	// NEVER PAST THE FOURTH: the last floor holds the boss, and the player has not beaten it.
+	constexpr int32 NewFloors = UCataclysmSurgeScheduler::HollowFloors;
+	const int32 Had = FMath::Max(1, FloorsItHad);
+	return FMath::Min(NewFloors - 1, NewFloors * FMath::Clamp(FloorWalked - 1, 0, Had) / Had) + 1;
 }
 
-void UCataclysmEmpireRun::FinishHollowFloor(int32 DungeonId, int32 Floor)
-{
-	FCataclysmDungeon* Dungeon = Dungeons.FindByPredicate(
-		[DungeonId](const FCataclysmDungeon& Standing) { return Standing.DungeonId == DungeonId; });
-	if (Dungeon != nullptr && Dungeon->IsHollow())
-	{
-		Dungeon->HollowFloorsFinished =
-			FMath::Clamp(Floor, Dungeon->HollowFloorsFinished, FMath::Max(1, Dungeon->Floors));
-	}
-}
-
-TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors(int32 FloorWalked)
+TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors()
 {
 	TArray<int32> Changed;
 	if (Clock == nullptr)
@@ -1378,12 +1357,6 @@ TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors(int32 FloorWalked)
 		if (!Dungeon.IsHollow() || Dungeon.HollowFrom <= 0)
 		{
 			continue;
-		}
-		if (Dungeon.DungeonId == Clock->CurrentDungeonId)
-		{
-			// NEVER ALL FOUR: the last floor holds the boss, and the player has not beaten it.
-			const int32 Done = FMath::Clamp(FloorWalked - 1, 0, FMath::Max(1, Dungeon.Floors));
-			Dungeon.HollowFloorsFinished = FMath::Min(NewFloors - 1, NewFloors * Done / FMath::Max(1, Dungeon.Floors));
 		}
 		Dungeon.HollowFrom = 0;
 		Dungeon.Floors = NewFloors;
@@ -3308,12 +3281,9 @@ FCataclysmDayReport UCataclysmEmpireRun::ResolveDungeonOnDeath(int32 DungeonId)
 	Report.Day = Clock->Day;
 
 	const FCataclysmDungeon* Dungeon = FindDungeon(DungeonId);
-	if (Dungeon == nullptr || !Dungeon->Resolves())
+	if (Dungeon == nullptr || !Dungeon->ResolvesOnDeath())
 	{
-		// NOT THERE, OR A KIND THAT DOES NOT RESOLVE. Nothing is touched, and
-		// `ResolveDungeon` is deliberately not called: for a Quest dungeon it
-		// runs the relocation, which belongs to the timer running out and draws
-		// from the run's chance. See the header.
+		// NOT THERE, OR A DUNGEON CITY OR THE CATACLYSM'S OWN. Nothing is touched.
 		return Report;
 	}
 
@@ -3325,43 +3295,27 @@ FCataclysmDayReport UCataclysmEmpireRun::ResolveDungeonOnDeath(int32 DungeonId)
 
 	Report.Resolved.Add(DungeonId);
 
-	// THE SAME FUNCTION A TIMER RUNNING OUT REACHES, so the consequence, the
-	// count and a city falling are one rule and not two.
-	//
-	// `Dungeon` IS NOT READ AGAIN BELOW. A resolve can fell the city, and
-	// `CityFell` removes every dungeon standing on it from `Dungeons`, this one
-	// included, so the pointer may no longer point at anything.
-	ResolveDungeon(DungeonId, Report);
-
-	// AND STIMULUS PACKAGE'S CHECK, AFTER THE DEATH'S BITE (issue #2741 slice 6b, B2).
-	NotePopulationAgainstHalf();
-
-	// THE REFILL, KEPT FOR THE ONE CASE IT STILL SERVES. Since 2026-10-13 an
-	// ordinary dungeon that hits its city leaves the map inside
-	// `ResolveDungeon`, timer and all, and one whose hit fells the city is
-	// absorbed there. In both cases no timer is found here and this does
-	// nothing, which is the right answer for a dungeon that is gone.
-	//
-	// THE CASE LEFT IS AN ORDINARY DUNGEON STANDING ON A CITY THAT HAD ALREADY
-	// FALLEN. `ResolveDungeon` returns for it before any damage and before the
-	// removal, so it stays on the map, and its timer is set back to full here
-	// exactly as `UCataclysmDayClock::AdvanceDay` leaves a timer that ran out.
-	// Without that the days a death costs would be counted against whatever
-	// the timer had left. A test places such a dungeon by hand; whether play
-	// can put one there was not established. Kept by ruling, 2026-10-13.
-	//
-	// LOOKED UP NOW AND NOT BEFORE THE RESOLVE, for the reason above.
-	FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
-		[DungeonId](const FCataclysmDungeonTimer& Candidate)
-		{
-			return Candidate.DungeonId == DungeonId;
-		});
-
-	if (Timer != nullptr)
+	// COUNTED AND FULL AGAIN BEFORE IT IS ACTED ON, as `UCataclysmDayClock::AdvanceDay` leaves a timer that ran out: a
+	// Hollow's hit is sized by how often its timer has resolved. Until 2026-12-23 this came after the resolve, when only
+	// an ordinary dungeon got here, whose timer leaves the clock with it. One whose city had already fallen stays, and
+	// keeps the full timer, so the days a death costs are not counted against what the timer had left.
+	if (FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
+			[DungeonId](const FCataclysmDungeonTimer& Candidate) { return Candidate.DungeonId == DungeonId; }))
 	{
 		++Timer->TimesResolved;
 		Timer->DaysUntilResolve = Timer->ResolveDays;
 	}
+
+	// THE SAME FUNCTION A TIMER RUNNING OUT REACHES, so the consequence, the
+	// count, a city falling and a Quest dungeon's move are one rule and not two.
+	//
+	// `Dungeon` IS NOT READ AGAIN BELOW. A resolve can fell the city, and
+	// `CityFell` removes dungeons from `Dungeons`, so the pointer may no longer
+	// point at anything.
+	ResolveDungeon(DungeonId, Report);
+
+	// AND STIMULUS PACKAGE'S CHECK, AFTER THE DEATH'S BITE (issue #2741 slice 6b, B2).
+	NotePopulationAgainstHalf();
 
 	Report.bPillarExposed = Map->IsPillarExposed();
 
@@ -3451,13 +3405,14 @@ void UCataclysmEmpireRun::NoteClear(int32 Day, const FString& DungeonName, int32
 }
 
 void UCataclysmEmpireRun::NoteDeath(int32 Day, const FString& DungeonName, int32 WalkDays, int32 DaysCost,
-									const TArray<int32>& FallenCityIds)
+									const TArray<int32>& FallenCityIds, const FString& CityTook)
 {
 	LastDeathDay = Day;
 	LastDeathDungeonName = DungeonName;
 	LastDeathWalkDays = WalkDays;
 	LastDeathDaysCost = DaysCost;
 	LastDeathFallenCityIds = FallenCityIds;
+	LastDeathCityTook = CityTook;
 
 	// AND RELENTLESS PURSUIT'S CLEARS IN A ROW END HERE, at every death the run hears of (D5). Issue #2741 slice 5b.
 	ClearsSinceLastDeath = 0;

@@ -582,16 +582,16 @@ public:
 	 * busy reviving." `docs/Cataclysm_GDD_v2.md`, Dungeon Basics, has the rule
 	 * and the days: 5 in Standard, 10 in Hardcore, 15 in Heretic.
 	 *
-	 * WHAT IT DOES, BY WHERE THE PLAYER DIED. Each row below the first is a
-	 * labelled judgement by the coordinating session under the owner's
-	 * delegation, 2026-10-09; `docs/DECISIONS.md` has them.
+	 * WHAT IT DOES, BY WHERE THE PLAYER DIED. The Quest row is the owner's of
+	 * 2026-12-23 ("also, dying causes the dungeon to resolve"), which replaced a
+	 * judgement of 2026-10-09; the rows after it are labelled judgements under
+	 * the owner's delegation. `docs/DECISIONS.md` has them.
 	 *
 	 *   an ordinary dungeon   it resolves at once, the walk ends, the days are
 	 *                         charged
-	 *   a Quest dungeon       nothing resolves and its city pays nothing, the
-	 *                         walk ends, the days are charged. Its relocation
-	 *                         clock is not touched by the death and runs on as
-	 *                         the days pass
+	 *   a Quest dungeon       exactly its timer running out: its city is hit,
+	 *                         its timer is full again and it may move; the walk
+	 *                         ends with nothing of it kept, the days are charged
 	 *   a Dungeon City        nothing resolves, the walk ends, the days are
 	 *                         charged
 	 *   the Cataclysm's own   THE RUN IS LOST, since issue #3034: nothing

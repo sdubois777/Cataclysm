@@ -553,7 +553,8 @@ FString UCataclysmEmpireMapLayout::LastDeathLine(const UCataclysmEmpireRun* Run)
 	FString FellPart;
 	if (Names.IsEmpty())
 	{
-		FellPart = TEXT("no city fell");
+		// AND WHAT THE CITY TOOK, when the death's resolve hit it. The coordinating session, 2026-12-23.
+		FellPart = Run->LastDeathCityTook.IsEmpty() ? FString(TEXT("no city fell")) : Run->LastDeathCityTook;
 	}
 	else if (Names.Num() == 1)
 	{

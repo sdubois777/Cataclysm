@@ -19807,9 +19807,7 @@ bool ACataclysmDungeonGameMode::EnterEmpireDungeon(int32 DungeonId)
 	{
 		TimedClock.Begin();
 	}
-	// AT ITS FIRST FLOOR, BUT A HOLLOW AT ITS FIRST UNFINISHED ONE, 2026-12-23. READ FROM THE RUN AGAIN: `Dungeon` is the
-	// run's own record and nothing above moved it.
-	GoToFloor(Dungeon->FirstFloorToWalk());
+	GoToFloor(1);
 
 	// AND ITS TIMER STOPS. The one dungeon the player is standing in does not
 	// count down; every other one does. See
@@ -30498,10 +30496,10 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// THE DAY OF THE DEATH IS THE DAY THE WALK HAS REACHED, the run's day and
 	// the days the walk owes, since 2026-10-24: the run's own day does not move
 	// while the player is inside.
-	const bool bItResolves = DungeonDiedIn != nullptr && DungeonDiedIn->Resolves();
+	const bool bItResolves = DungeonDiedIn != nullptr && DungeonDiedIn->ResolvesOnDeath();
 
 	// AND WHETHER IT WAS A RIFT, read here for the same reason: a death in one brings a surge after the walk's days
-	// (step 2b). A Rift is a Quest dungeon, which nothing resolves, but its city can fall in those days. Issue #51.
+	// (step 2b), and its own resolve can move it or fell its city. Issue #51.
 	const bool bDiedInARift = DungeonDiedIn != nullptr && DungeonDiedIn->IsARift();
 	const int32 DaysTheWalkOwed = Run->DaysOwed();
 	const int32 DayOfTheDeath = Run->Day() + DaysTheWalkOwed;
@@ -30518,12 +30516,32 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	const int32 FloorsOfTheWalk = EmpireDungeonFloors();
 	const TMap<int32, FString> NamesBeforeTheDays = FCataclysmPlayLoopLog::NamesStanding(Run);
 
+	// ITS CITY AS IT STANDS, so the death's line can say what the resolve took from it.
+	const FCataclysmCity* ItsCity =
+		DungeonDiedIn != nullptr && Run->Map != nullptr ? Run->Map->Find(DungeonDiedIn->CityId) : nullptr;
+	const float DefenceBefore = ItsCity ? Run->Map->DefenceOf(*ItsCity) : 0.0f;
+	const float PeopleBefore = ItsCity ? Run->Map->PopulationOf(*ItsCity) : 0.0f;
+	const int32 StacksBefore = ItsCity ? ItsCity->VoidStacks : 0;
+
 	// 1. IT RESOLVES, IF IT IS THE KIND THAT DOES, WHILE THE PLAYER IS STILL
 	// INSIDE. Every part of that is the empire's: the consequence on the city,
-	// the dungeon leaving the map after it, and doing nothing at all for a
-	// Quest dungeon or a Dungeon City.
+	// an ordinary dungeon leaving the map after it, a Quest dungeon's full
+	// timer and its move, and doing nothing at all for a Dungeon City.
 	const FCataclysmDayReport WhatTheDeathResolved =
 		Run->ResolveDungeonOnDeath(DiedInDungeon);
+
+	FString WhatItsCityTook;
+	if (ItsCity)
+	{
+		const float Defence = DefenceBefore - Run->Map->DefenceOf(*ItsCity);
+		const float People = PeopleBefore - Run->Map->PopulationOf(*ItsCity);
+		const int32 Stacks = ItsCity->VoidStacks - StacksBefore;
+		WhatItsCityTook = Stacks > 0
+			? FString::Printf(TEXT("%s took %d Void stack%s"), *ItsCity->Name, Stacks, Stacks == 1 ? TEXT("") : TEXT("s"))
+			: Defence > 0.0f || People > 0.0f
+			? FString::Printf(TEXT("%s lost %.0f defence and %.0f people"), *ItsCity->Name, Defence, People)
+			: FString();
+	}
 
 	// 2. THE WALK ENDS, as clearing the last floor ends it, AND THE DAYS IT
 	// SPENT RUN, in order, after the resolve and before the death's own days.
@@ -30531,8 +30549,9 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// decision that a walk's days run when the player leaves. An ordinary
 	// dungeon is off the map already: it hit its city in step 1 and left, and
 	// the empire told the clock the player was out of it. A Quest dungeon or a
-	// Dungeon City is still on the map; its timer stays paused through the
-	// walk's days, which were spent inside it, and counts again from here.
+	// Dungeon City is still on the map; its timer, full since step 1 for a
+	// Quest dungeon, stays paused through the walk's days, which were spent
+	// inside it, and counts again from here.
 	LastWalksDays.Reset();
 	LeaveEmpireDungeon();
 
@@ -30553,8 +30572,7 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// the map in step 1. Until 2026-10-13 it stayed with a full timer, and on
 	// Heretic a dungeon of three floors or fewer resolved a second time inside
 	// the 15 days; that cannot happen now. A QUEST DUNGEON'S TIMER DOES RUN
-	// THROUGH THEM, untouched by the death, and hits its host city if it runs
-	// out inside them.
+	// THROUGH THEM, from the full it was given in step 1.
 	const int32 DaysTheDeathCost = Run->DeathDayCost();
 	const TArray<FCataclysmDayReport> DaysTheDeathRan = Run->AdvanceDays(DaysTheDeathCost);
 
@@ -30575,7 +30593,7 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// screen's line and the notice the player reads on standing up are both `UCataclysmEmpireMapLayout::
 	// LastDeathLine` of it. Issue #41, ruled by the coordinating session on 2026-11-02.
 	Run->NoteDeath(DayOfTheDeath, NameOfTheDungeon, DaysTheWalkOwed, DaysTheDeathCost,
-				   WhatTheDeathResolved.Fallen);
+				   WhatTheDeathResolved.Fallen, WhatItsCityTook);
 
 	// THE PLAY LOOP: the death, here; the days away, its resolve's among them, for the capital to say on arrival.
 	// Issue #2733 slice 4.

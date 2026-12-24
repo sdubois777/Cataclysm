@@ -900,15 +900,14 @@ bool FCataclysmCityScreenHollowLinesTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmCityScreenTest;
 
-	// THE VOID'S QUEST DUNGEON IS A HOLLOW. Its finished floors stay finished, and
-	// each hit adds more Void stacks than the last. A player choosing which dungeon
-	// to walk has to see both.
+	// THE VOID'S QUEST DUNGEON IS A HOLLOW. Each hit adds more Void stacks than the
+	// last. A player choosing which dungeon to walk has to see it.
 	UCataclysmEmpireRun* Run = MakeRun();
 
 	const int32 CityId = Run->Map->PillarId;
 
-	// THREE HOLLOWS: one untouched; one with two floors finished that has hit once;
-	// one that has hit five times. And a Horde, the control.
+	// THREE HOLLOWS: one untouched; one that has hit once; one that has hit five
+	// times. And a Horde, the control.
 	PlaceDungeon(*Run, CityId, /* DungeonId */ 720, /* Floors */ 4,
 				 /* ResolveDays */ 9.0f);
 	PlaceDungeon(*Run, CityId, /* DungeonId */ 721, /* Floors */ 4,
@@ -929,7 +928,6 @@ bool FCataclysmCityScreenHollowLinesTest::RunTest(const FString& Parameters)
 		Dungeon.SubType = (Dungeon.DungeonId == 723)
 			? ECataclysmDungeonSubType::Horde
 			: ECataclysmDungeonSubType::Hollow;
-		Dungeon.HollowFloorsFinished = (Dungeon.DungeonId == 721) ? 2 : 0;
 	}
 	for (FCataclysmDungeonTimer& Timer : Run->Clock->Timers)
 	{
@@ -946,8 +944,8 @@ bool FCataclysmCityScreenHollowLinesTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("an untouched Hollow says its first hit adds one"), Lines[0],
 			  FString(TEXT("Hollow Quest, 4 floors, walk 4 days, 9 days until it adds 1 Void stack")));
-	TestEqual(TEXT("one with two floors finished says so, and its second hit adds two"), Lines[1],
-			  FString(TEXT("Hollow Quest, 4 floors, 2 finished, walk 4 days, 25 days until it adds 2 Void stacks")));
+	TestEqual(TEXT("one that has hit once says its second hit adds two"), Lines[1],
+			  FString(TEXT("Hollow Quest, 4 floors, walk 4 days, 25 days until it adds 2 Void stacks")));
 	TestEqual(TEXT("one that has hit five times adds three"), Lines[2],
 			  FString(TEXT("Hollow Quest, 4 floors, walk 4 days, 31 days until it adds 3 Void stacks")));
 

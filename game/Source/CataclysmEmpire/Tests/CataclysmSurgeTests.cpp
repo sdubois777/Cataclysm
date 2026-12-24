@@ -5229,8 +5229,6 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 						TestTrue(TEXT("and the timer of four floors"),
 								 Made.ResolveDays >= UCataclysmDayClock::WholeDays(Four * (1.0f - Jitter))
 								 && Made.ResolveDays <= UCataclysmDayClock::WholeDays(Four * (1.0f + Jitter)));
-						TestEqual(TEXT("none is finished"), Made.HollowFloorsFinished, 0);
-						TestEqual(TEXT("so it is entered at floor 1"), Made.FirstFloorToWalk(), 1);
 						TestEqual(TEXT("and it took the draws nobody's Quest dungeon takes"),
 								  Stream.GetCurrentSeed(), Plain.GetCurrentSeed());
 					}
@@ -5251,7 +5249,7 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeHollowStacksTest,
-	"Cataclysm.Surge.AHollowsHitsAddOneThenTwoThenThreeAndItIsEnteredAtItsFirstUnfinishedFloor",
+	"Cataclysm.Surge.AHollowsHitsAddOneThenTwoThenThree",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSurgeHollowStacksTest::RunTest(const FString& Parameters)
@@ -5270,22 +5268,6 @@ bool FCataclysmSurgeHollowStacksTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("a hit nobody counted is read as the first"), Hollow.HollowStacksOnto(0, 0), 1);
 
-	// THE FLOOR A WALK BEGINS ON.
-	for (int32 Finished = 0; Finished <= 3; ++Finished)
-	{
-		Hollow.HollowFloorsFinished = Finished;
-		TestEqual(FString::Printf(TEXT("with %d finished it is entered on the next"), Finished),
-				  Hollow.FirstFloorToWalk(), Finished + 1);
-	}
-	Hollow.HollowFloorsFinished = 4;
-	TestEqual(TEXT("and never below its last"), Hollow.FirstFloorToWalk(), 4);
-
-	// THE CONTROL: the sub-type decides and not the field.
-	FCataclysmDungeon Horde = Hollow;
-	Horde.SubType = ECataclysmDungeonSubType::Horde;
-	Horde.Cataclysm = ECataclysmType::Death;
-	Horde.HollowFloorsFinished = 2;
-	TestEqual(TEXT("CONTROL: any other dungeon is entered at floor 1"), Horde.FirstFloorToWalk(), 1);
 	return true;
 }
 

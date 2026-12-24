@@ -371,7 +371,9 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 			Report.bStartedOnAHollowsNewFloor = Restored != nullptr && Restored->IsHollow() && AsWritten != nullptr
 				&& AsWritten->HollowFrom > 0;
 			ResumeFloor = Report.bStartedAtTheFirstArena ? 1
-				: Report.bStartedOnAHollowsNewFloor ? Restored->FirstFloorToWalk() : SavedRun->Floor.Floor;
+				: Report.bStartedOnAHollowsNewFloor
+					? UCataclysmEmpireRun::FloorOfAnOldHollow(SavedRun->Floor.Floor, AsWritten->Floors)
+					: SavedRun->Floor.Floor;
 			if (Report.bStartedOnAHollowsNewFloor)
 			{
 				UE_LOG(LogCataclysm, Log,

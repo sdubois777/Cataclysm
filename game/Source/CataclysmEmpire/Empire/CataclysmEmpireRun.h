@@ -1442,7 +1442,7 @@ public:
 	 *
 	 * KEPT THE WAY THE LAST HIT IS KEPT, and for the same reason: until this nothing on screen said what a death
 	 * cost, and `ACataclysmDungeonGameMode::EndTheDungeonForADeath` worked out every figure and only logged it.
-	 * `NoteDeath` writes all five fields at once, with what that function computed and nothing else.
+	 * `NoteDeath` writes all six fields at once, with what that function computed and nothing else.
 	 * `UCataclysmEmpireMapLayout::LastDeathLine` turns them into a line, which the empire screen shows while the
 	 * death is the most recent thing it has a line for and the heads-up display shows when the player stands up.
 	 *
@@ -1474,13 +1474,20 @@ public:
 
 	/**
 	 * The cities the death's resolve felled, in the order the resolve reported them: `FCataclysmDayReport::Fallen`
-	 * of `ResolveDungeonOnDeath`. Empty when none fell, which is every death in a Quest dungeon or a Dungeon City.
+	 * of `ResolveDungeonOnDeath`. Empty when none fell, which is every death in a Dungeon City.
 	 *
 	 * NOT A CITY THE DAYS AFTERWARDS FELLED. Those are each day's own report's, and the last hit's line if a hit
 	 * felled nothing; the ruling counts the cities that fell as a result of the death.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<int32> LastDeathFallenCityIds;
+
+	/**
+	 * What the death's resolve took from the dungeon's city, as the line says it: "Outpost (-3,0) lost 45 defence and 30
+	 * people", or "Outpost (-3,0) took 2 Void stacks". Empty when it took nothing. Since 2026-12-23.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	FString LastDeathCityTook;
 
 	/**
 	 * The day of the player's last clear of a dungeon of the empire, or `INDEX_NONE` when there has been none this run.
@@ -2236,33 +2243,22 @@ public:
 	bool ClearDungeon(int32 DungeonId);
 
 	/**
-	 * The player's light went out on this floor of a Hollow: its city takes one Void stack, once a floor however often
-	 * the light goes out there and however often the player dies and comes back. Since 2026-12-23.
-	 *
-	 * NEVER THE TENTH: a city one short of `UCataclysmEmpireMap::VoidStacksToErase` takes nothing, so walking the dungeon
-	 * that protects a city cannot erase it. Nor does a fallen city. The floor is then not marked as having cost one.
-	 *
-	 * @return whether a stack was added.
-	 */
-	bool HollowsLightWentOut(int32 DungeonId, int32 Floor);
-
-	/** The player finished this floor of a Hollow, and every floor above it. Never takes a finished floor back. */
-	void FinishHollowFloor(int32 DungeonId, int32 Floor);
-
-	/**
 	 * Turns every Hollow of a run saved before 2026-12-23 (`FCataclysmDungeon::HollowFrom` above nought) into one of
 	 * `UCataclysmSurgeScheduler::HollowFloors` floors. Called once, by a load.
 	 *
 	 * ITS TIMER keeps the days it has left, but no more than a dungeon of four floors is given, and refills to no more
 	 * than that. HOW OFTEN IT HAS HIT is the timer's own count and stays, so its next hit is worked out from it.
 	 *
-	 * THE ONE THE PLAYER WAS INSIDE goes on at the matching floor: the floors finished are four times the floors done
-	 * over the floors it had, rounded down, and never all four. The days the walk owes are not touched.
+	 * THE ONE THE PLAYER WAS INSIDE goes on at the matching floor, `FloorOfAnOldHollow`, which the load asks. The days
+	 * the walk owes are not touched.
 	 *
-	 * @param FloorWalked the floor of `Clock->CurrentDungeonId` the player was saved on; read for that dungeon only.
 	 * @return the identifiers of those it changed.
 	 */
-	TArray<int32> GiveOldHollowsFourFloors(int32 FloorWalked);
+	TArray<int32> GiveOldHollowsFourFloors();
+
+	/** The floor of four that matches floor `FloorWalked` of an old Hollow's `FloorsItHad`: four times the floors done over
+	 *  the floors it had, rounded down, and one more. */
+	static int32 FloorOfAnOldHollow(int32 FloorWalked, int32 FloorsItHad);
 
 	// ----------------------------------------------------------------------
 	// Empire upgrade points a defeat earns -- issue #52, the first slice
@@ -2354,8 +2350,7 @@ public:
 	 * despawn." THAT IS BUILT IN `ResolveDungeon` SINCE 2026-10-13, which both
 	 * resolve paths reach, this one and the timer's.
 	 *
-	 * WHAT IT DOES FOR AN ORDINARY DUNGEON, the only kind whose
-	 * `FCataclysmDungeon::Resolves` answers true:
+	 * WHAT IT DOES FOR AN ORDINARY DUNGEON:
 	 *
 	 *   1. Its consequence lands on its city through `ResolveDungeon`, the same
 	 *      function a timer running out reaches, so the points, the count in
@@ -2371,12 +2366,15 @@ public:
 	 *
 	 * IT DOES NOT STAY ON THE MAP, except in case 3.
 	 *
-	 * WHAT IT DOES FOR EVERY OTHER KIND: NOTHING AT ALL. A Quest dungeon, a
-	 * Dungeon City and the Cataclysm's own dungeon do not resolve, so no city is
-	 * touched, no timer is moved and nothing is drawn from the run's chance.
-	 * **IT DOES NOT CALL `ResolveDungeon` FOR THEM, AND THAT IS DELIBERATE**:
-	 * for a Quest dungeon that function runs the relocation, which belongs to
-	 * its timer running out and not to a death.
+	 * A QUEST DUNGEON TOO, since 2026-12-23: the owner, "also, dying causes the
+	 * dungeon to resolve. You don't get progress points if you die". Exactly
+	 * its timer running out: its count of resolves goes up by one, its timer is
+	 * full again, its city is hit (a Hollow adds its Void stacks), and it may
+	 * move. `Resolved` names it, as a day's report names a Quest timer. Until
+	 * then, by a judgement of 2026-10-09, a death touched none.
+	 *
+	 * WHAT IT DOES FOR EVERY OTHER KIND: NOTHING. A Dungeon City and the
+	 * Cataclysm's own dungeon have no timer that resolves them.
 	 *
 	 * NO DAY PASSES. The days a death costs are charged by the caller, after it
 	 * has left the dungeon, through `AdvanceDays` and `DeathDayCost` below.
@@ -2486,7 +2484,7 @@ public:
 	void NoteClear(int32 Day, const FString& DungeonName, int32 WalkDays);
 
 	void NoteDeath(int32 Day, const FString& DungeonName, int32 WalkDays, int32 DaysCost,
-				   const TArray<int32>& FallenCityIds);
+				   const TArray<int32>& FallenCityIds, const FString& CityTook = FString());
 
 	// ----------------------------------------------------------------------
 	// City upgrades
@@ -2817,7 +2815,7 @@ private:
 	 *
 	 * **NO CITY FALLS WHILE THE PLAYER IS INSIDE A DUNGEON**, since 2026-10-24: the days a walk spends are run when
 	 * the player leaves, `SettleDaysOwed`. So this never meets a dungeon the player is still walking in play. A
-	 * Quest dungeon whose death left it on the map moves like any other in the days settled after the death.
+	 * Quest dungeon that a death resolved stays on the map and moves like any other in the days settled after the death.
 	 *
 	 * THE MOVES' DRAWS COME BEFORE THE DUNGEON CITY AND THE FALL'S SURGE, the
 	 * order `Simulation._fall` takes them in.

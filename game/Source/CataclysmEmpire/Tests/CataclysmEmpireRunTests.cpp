@@ -4348,7 +4348,7 @@ bool FCataclysmEmpireRunDeathResolvesTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunDeathSparesOtherKindsTest,
-	"Cataclysm.EmpireRun.ADeathResolvesNothingInAQuestDungeonADungeonCityOrADungeonThatIsNotThere",
+	"Cataclysm.EmpireRun.ADeathResolvesNothingInADungeonCityOrADungeonThatIsNotThere",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parameters)
@@ -4357,27 +4357,20 @@ bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parame
 
 	const int32 DiedIn = 9001;
 
-	// EACH KIND THAT DOES NOT RESOLVE, ON A STANDING CITY, CARRYING DAMAGE. A
-	// Quest dungeon, a Dungeon City and the Cataclysm's own dungeon carry none
-	// in the game; here each is given 100 and 40 so a mistaken resolve shows.
+	// EACH KIND A DEATH DOES NOT RESOLVE, ON A STANDING CITY, CARRYING DAMAGE. A
+	// Dungeon City and the Cataclysm's own dungeon carry none in the game; here
+	// each is given 100 and 40 so a mistaken resolve shows. A Quest dungeon was
+	// the third until 2026-12-23; the next test is its own.
 	//
-	// THREE DAYS LEFT ON A TIMER OF TWENTY-FIVE, which was a Quest dungeon's
-	// flat timer until 2026-10-19; since then the game draws a Quest timer from
-	// the depth, and twenty-five here is only a figure longer than the days
-	// left. Since 2026-10-13 that timer hits the host city when it runs out;
-	// it does so in both passes alike, so the comparison below is unchanged.
-	// Each kind is then run on for five days twice, once
-	// after the call and once without it, and the two must agree: the call
-	// moved no timer and drew nothing from the run's chance, so the move a
-	// Quest dungeon makes when its clock runs out comes out the same.
-	const ECataclysmDungeonType Kinds[3] = {
-		ECataclysmDungeonType::Quest,
+	// THREE DAYS LEFT ON A TIMER OF TWENTY-FIVE. Each kind is run on for five
+	// days twice, once after the call and once without it, and the two must
+	// agree: the call moved no timer and drew nothing from the run's chance.
+	const ECataclysmDungeonType Kinds[2] = {
 		ECataclysmDungeonType::FallenCity,
 		ECataclysmDungeonType::Cataclysm};
-	const TCHAR* const KindNames[3] = {
-		TEXT("Quest dungeon"), TEXT("Dungeon City"), TEXT("Cataclysm dungeon")};
+	const TCHAR* const KindNames[2] = {TEXT("Dungeon City"), TEXT("Cataclysm dungeon")};
 
-	for (int32 Index = 0; Index < 3; ++Index)
+	for (int32 Index = 0; Index < 2; ++Index)
 	{
 		const TCHAR* const Kind = KindNames[Index];
 
@@ -4484,7 +4477,7 @@ bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parame
 	}
 
 	// THE CONTROL THAT THE DAMAGE WAS REAL. The same dungeon as an ordinary one
-	// does cost its city, so the three kinds above were spared by their kind.
+	// does cost its city, so the two kinds above were spared by their kind.
 	{
 		UCataclysmEmpireRun* Run = MakeEmptyRun(1);
 		const int32 CityId = FirstStandingOutpost(*Run);
@@ -4509,6 +4502,95 @@ bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parame
 				  Run->DungeonsDetonated, 1);
 	}
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunDeathInAQuestDungeonTest,
+	"Cataclysm.EmpireRun.ADeathInAQuestDungeonIsItsTimerRunningOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner, 2026-12-23: "also, dying causes the dungeon to resolve". A Hollow's first death adds one Void stack and its
+ * second two, as its timer's hits do; a Horde's takes defence and people; the timer is full again each time, the dungeon
+ * stays on the map, and over forty runs it sometimes moves and sometimes does not. One whose hit fells its city moves on.
+ * CONTROL: an ordinary dungeon, after the same death, is off the map.
+ */
+bool FCataclysmEmpireRunDeathInAQuestDungeonTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEmpireRunTest;
+
+	const int32 DiedIn = 9001;
+	int32 Moved = 0;
+	int32 Stayed = 0;
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		for (const bool bHollow : { true, false })
+		{
+			UCataclysmEmpireRun* Run = MakeEmptyRun(Seed);
+			const int32 CityId = FirstStandingOutpost(*Run);
+			if (CityId == INDEX_NONE)
+			{
+				AddError(TEXT("set-up: the map has no Outpost"));
+				return false;
+			}
+			PlaceDungeon(*Run, DiedIn, ECataclysmDungeonType::Quest,
+						 bHollow ? ECataclysmDungeonSubType::Hollow : ECataclysmDungeonSubType::Horde,
+						 *Run->Map->Find(CityId), 25.0f);
+			for (int32 Death = 1; Death <= 2; ++Death)
+			{
+				Run->Clock->EnterDungeon(DiedIn);
+				GiveDamageAndDaysLeft(*Run, DiedIn, 0.0f, 0.0f, 3.0f);
+				const int32 Host = Run->FindDungeon(DiedIn)->CityId;
+				const FCataclysmCity Before = *Run->Map->Find(Host);
+				const int32 DayBefore = Run->Day();
+				const FCataclysmDayReport Report = Run->ResolveDungeonOnDeath(DiedIn);
+				const FCataclysmCity& After = *Run->Map->Find(Host);
+				const FCataclysmDungeon* Still = Run->FindDungeon(DiedIn);
+				const FCataclysmDungeonTimer* Timer = Run->Clock->FindTimer(DiedIn);
+				if (Still == nullptr || Timer == nullptr)
+				{
+					AddError(TEXT("a Quest dungeon left the map at a death"));
+					return false;
+				}
+				const FString Which = FString::Printf(TEXT("seed %d, %s, death %d: "), Seed,
+													  bHollow ? TEXT("Hollow") : TEXT("Horde"), Death);
+				TestEqual(*(Which + TEXT("**Void stacks added**")), After.VoidStacks - Before.VoidStacks,
+						  bHollow ? Death : 0);
+				TestTrue(*(Which + TEXT("**defence and people taken**")),
+						 bHollow ? After.Defence == Before.Defence && After.Population == Before.Population
+								 : After.Defence < Before.Defence && After.Population < Before.Population);
+				TestEqual(*(Which + TEXT("**its timer is full**")), Timer->DaysUntilResolve, 25.0f, 0.001f);
+				TestEqual(*(Which + TEXT("counted once more")), Timer->TimesResolved, Death);
+				TestTrue(*(Which + TEXT("the report names it")), Report.Resolved.Contains(DiedIn));
+				TestEqual(*(Which + TEXT("no day passed")), Run->Day(), DayBefore);
+				++(Still->CityId == Host ? Stayed : Moved);
+			}
+			TestEqual(TEXT("two deaths are two hits"), Run->QuestHits, 2);
+			TestEqual(TEXT("and none is an ordinary dungeon's"), Run->DungeonsDetonated, 0);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("QUEST DEATHS: moved %d, stayed %d"), Moved, Stayed));
+	TestTrue(TEXT("**it sometimes moves**"), Moved > 0);
+	TestTrue(TEXT("**and sometimes stays**"), Stayed > 0);
+
+	// THE HIT THAT FELLS ITS CITY: the same fall a timer's hit brings, and the dungeon moves on.
+	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
+	const int32 CityId = FirstStandingOutpost(*Run);
+	Run->Map->FindMutable(CityId)->Defence = 1.0f;
+	PlaceDungeon(*Run, DiedIn, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Horde, *Run->Map->Find(CityId), 25.0f);
+	const FCataclysmDayReport Fell = Run->ResolveDungeonOnDeath(DiedIn);
+	TestTrue(TEXT("**the city fell**"), Run->Map->Find(CityId)->bFallen && Fell.Fallen.Contains(CityId));
+	const FCataclysmDungeon* MovedOn = Run->FindDungeon(DiedIn);
+	if (TestNotNull(TEXT("the Quest dungeon stands"), MovedOn))
+	{
+		TestNotEqual(TEXT("**on another city**"), MovedOn->CityId, CityId);
+	}
+
+	UCataclysmEmpireRun* Ordinary = MakeEmptyRun(1);
+	PlaceDungeon(*Ordinary, DiedIn, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None,
+				 *Ordinary->Map->Find(FirstStandingOutpost(*Ordinary)), 25.0f);
+	Ordinary->ResolveDungeonOnDeath(DiedIn);
+	TestNull(TEXT("CONTROL: an ordinary dungeon has left the map"), Ordinary->FindDungeon(DiedIn));
 	return true;
 }
 
@@ -7685,72 +7767,12 @@ bool FCataclysmEmpireRunHollowKeepsItsFloorsTest::RunTest(const FString& Paramet
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunHollowLightTest,
-	"Cataclysm.EmpireRun.AHollowsLightGoingOutCostsItsCityOneStackAFloorAndNeverTheTenth",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `HollowsLightWentOut` and `FinishHollowFloor`. The first time on a floor adds one stack; the second time on it, and a
- * floor above it, add none; the next floor adds one. CONTROLS: a city at nine takes none and the floor is not used up,
- * so it costs one once the city is lower; a fallen city, a Horde and an unknown dungeon take none.
- */
-bool FCataclysmEmpireRunHollowLightTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmEmpireRunTest;
-
-	const int32 HollowId = 9953;
-	const int32 HordeId = 9954;
-	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
-	const TArray<int32> Outposts = StandingOutposts(*Run, 2);
-	if (!TestEqual(TEXT("set-up: the map has two Outposts standing"), Outposts.Num(), 2))
-	{
-		return false;
-	}
-	PlaceHollow(*Run, HollowId, *Run->Map->Find(Outposts[0]), 60.0f, 0);
-	PlaceDungeon(*Run, HordeId, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Horde,
-				 *Run->Map->Find(Outposts[1]), 60.0f);
-	FCataclysmCity* City = Run->Map->FindMutable(Outposts[0]);
-
-	TestTrue(TEXT("the first time on floor 2 costs a stack"), Run->HollowsLightWentOut(HollowId, 2));
-	TestEqual(TEXT("which the city carries"), City->VoidStacks, 1);
-	TestFalse(TEXT("**a second time there costs none**"), Run->HollowsLightWentOut(HollowId, 2));
-	TestFalse(TEXT("nor does the floor above"), Run->HollowsLightWentOut(HollowId, 1));
-	TestEqual(TEXT("the city still carries one"), City->VoidStacks, 1);
-
-	// NEVER THE TENTH, AND THE FLOOR IS NOT USED UP BY IT.
-	City->VoidStacks = 9;
-	TestFalse(TEXT("**a city at nine takes none**"), Run->HollowsLightWentOut(HollowId, 3));
-	TestEqual(TEXT("and stays at nine"), City->VoidStacks, 9);
-	TestFalse(TEXT("and stands"), City->bFallen);
-	City->VoidStacks = 8;
-	TestTrue(TEXT("CONTROL: at eight the same floor costs one"), Run->HollowsLightWentOut(HollowId, 3));
-	TestEqual(TEXT("CONTROL: and brings it to nine"), City->VoidStacks, 9);
-
-	TestFalse(TEXT("CONTROL: a Horde has no light"), Run->HollowsLightWentOut(HordeId, 1));
-	TestFalse(TEXT("CONTROL: nor has a dungeon nobody made"), Run->HollowsLightWentOut(424242, 1));
-
-	// THE FLOORS FINISHED, WHICH NEVER GO BACK.
-	Run->FinishHollowFloor(HollowId, 2);
-	TestEqual(TEXT("finishing floor 2 is two finished"), Run->FindDungeon(HollowId)->HollowFloorsFinished, 2);
-	Run->FinishHollowFloor(HollowId, 1);
-	TestEqual(TEXT("finishing floor 1 again takes nothing back"), Run->FindDungeon(HollowId)->HollowFloorsFinished, 2);
-	Run->FinishHollowFloor(HordeId, 2);
-	TestEqual(TEXT("CONTROL: a Horde counts none"), Run->FindDungeon(HordeId)->HollowFloorsFinished, 0);
-
-	City->VoidStacks = 0;
-	if (TestTrue(TEXT("set-up: the city falls"), Run->Map->Fall(Outposts[0])))
-	{
-		TestFalse(TEXT("CONTROL: a fallen city takes none"), Run->HollowsLightWentOut(HollowId, 4));
-	}
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunOldHollowsTest,
 	"Cataclysm.EmpireRun.AHollowOfAnOldRunIsGivenFourFloorsAndTheWalkGoesOnAtTheMatchingOne",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `GiveOldHollowsFourFloors`, worked out by hand. One walked on floor 11 of 20: ten done, so two of four finished. One
+ * `GiveOldHollowsFourFloors`, worked out by hand. Floor 11 of 20: ten done, so it goes on at floor 3 of four. One
  * nobody is in, with 3 days left of 60: it keeps its 3 and refills to 16. CONTROLS: a Hollow made today, and a Horde
  * carrying the old field, are as they were; asked again, nothing changes.
  */
@@ -7793,7 +7815,7 @@ bool FCataclysmEmpireRunOldHollowsTest::RunTest(const FString& Parameters)
 	Run->Clock->EnterDungeon(WalkedId);
 	Run->OwedDays = 10;
 
-	const TArray<int32> Changed = Run->GiveOldHollowsFourFloors(11);
+	const TArray<int32> Changed = Run->GiveOldHollowsFourFloors();
 	TestTrue(TEXT("the two old ones are changed and no other"),
 			 Changed.Num() == 2 && Changed.Contains(WalkedId) && Changed.Contains(WaitingId));
 
@@ -7811,22 +7833,17 @@ bool FCataclysmEmpireRunOldHollowsTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("the walked one had 60 days left and has 16"), Timer(WalkedId)->DaysUntilResolve, 16.0f, 0.001f);
 	TestEqual(TEXT("**the other had 3 and keeps them**"), Timer(WaitingId)->DaysUntilResolve, 3.0f, 0.001f);
-	TestEqual(TEXT("**ten of twenty floors done is two of four finished**"),
-			  Run->FindDungeon(WalkedId)->HollowFloorsFinished, 2);
-	TestEqual(TEXT("so the walk goes on at floor 3"), Run->FindDungeon(WalkedId)->FirstFloorToWalk(), 3);
-	TestEqual(TEXT("one nobody walked has none finished"), Run->FindDungeon(WaitingId)->HollowFloorsFinished, 0);
+	TestEqual(TEXT("**ten of twenty floors done goes on at floor 3 of four**"),
+			  UCataclysmEmpireRun::FloorOfAnOldHollow(11, 20), 3);
+	TestEqual(TEXT("the first floor is the first"), UCataclysmEmpireRun::FloorOfAnOldHollow(1, 50), 1);
+	TestEqual(TEXT("the last floor is the last"), UCataclysmEmpireRun::FloorOfAnOldHollow(20, 20), 4);
+	TestEqual(TEXT("**and none is past the last**"), UCataclysmEmpireRun::FloorOfAnOldHollow(5, 1), 4);
 	TestEqual(TEXT("the days the walk owes are untouched"), Run->OwedDays, 10);
 
 	TestEqual(TEXT("CONTROL: a Hollow made today keeps its timer"), Timer(NewId)->ResolveDays, 60.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: a Horde carrying the field keeps its floors"), Run->FindDungeon(HordeId)->Floors, 20);
-	TestEqual(TEXT("asked again it changes nothing"), Run->GiveOldHollowsFourFloors(11).Num(), 0);
+	TestEqual(TEXT("asked again it changes nothing"), Run->GiveOldHollowsFourFloors().Num(), 0);
 
-	// ON THE LAST OLD FLOOR, THE BOSS STILL STANDS: never all four finished.
-	FCataclysmDungeon* Last = Arrange(*Run, WalkedId);
-	Last->HollowFrom = 26;
-	Last->Floors = 1;
-	Run->GiveOldHollowsFourFloors(5);
-	TestEqual(TEXT("**at most three of four are finished**"), Run->FindDungeon(WalkedId)->HollowFloorsFinished, 3);
 	return true;
 }
 

@@ -82,8 +82,8 @@ ARENA_SCORED_AS_FLOORS = 125
 #: The members of a saved dungeon and a saved timer, in the game's order. A save holding any other set is refused.
 DUNGEON_KEYS = (
     "DungeonId", "Type", "SubType", "Cataclysm", "Arenas", "CityId", "CityTier", "Floors", "UpgradeFloors",
-    "HollowFrom", "HollowFloorsFinished", "HollowLastFloorThatCostAStack", "ResolveDays", "WalkDays",
-    "Bosses", "DefenceDamage", "PopulationDamage", "SpawnedDay", "ArrivedDay", "CitiesFallenBefore", "Modifiers", "ModifierScore", "bBonus",
+    "HollowFrom", "ResolveDays", "WalkDays", "Bosses", "DefenceDamage", "PopulationDamage", "SpawnedDay",
+    "ArrivedDay", "CitiesFallenBefore", "Modifiers", "ModifierScore", "bBonus",
 )
 TIMER_KEYS = ("DungeonId", "Floors", "DaysUntilResolve", "ResolveDays", "TimesResolved")
 
@@ -265,8 +265,7 @@ def open_bosses_text(text: str, tier: int, bosses: list[str], modifiers: dict[st
         dungeons.append({
             "DungeonId": next_id + offset, "Type": "Cataclysm", "SubType": "None", "Cataclysm": boss,
             "Arenas": [boss], "CityId": -1, "CityTier": "Pillar", "Floors": ARENA_SCORED_AS_FLOORS,
-            "UpgradeFloors": 0, "HollowFrom": 0, "HollowFloorsFinished": 0,
-            "HollowLastFloorThatCostAStack": 0, "ResolveDays": NEVER_RESOLVE_DAYS, "WalkDays": 1, "Bosses": 1,
+            "UpgradeFloors": 0, "HollowFrom": 0, "ResolveDays": NEVER_RESOLVE_DAYS, "WalkDays": 1, "Bosses": 1,
             "DefenceDamage": 0, "PopulationDamage": 0, "SpawnedDay": day, "ArrivedDay": -1,
             "CitiesFallenBefore": 0, "Modifiers": list(modifiers[boss]),
             "ModifierScore": int(score) if float(score).is_integer() else score, "bBonus": False,

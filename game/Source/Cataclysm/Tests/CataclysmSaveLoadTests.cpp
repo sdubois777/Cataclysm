@@ -1518,7 +1518,6 @@ bool FCataclysmSaveLoadOldHollowTest::RunTest(const FString&)
 			Dungeon->Cataclysm = ECataclysmType::Void;
 			Dungeon->Floors = Floors;
 			Dungeon->HollowFrom = MadeWith;
-			Dungeon->HollowFloorsFinished = MadeWith > 0 ? 0 : 1;
 			// AND A GOLD PILE OF 77 ON THE FLOOR, which the load must find again.
 			FCataclysmSavedGroundItem Pile;
 			Pile.Gold = 77;
@@ -1554,11 +1553,11 @@ bool FCataclysmSaveLoadOldHollowTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		AddInfo(FString::Printf(TEXT("HOLLOW LOAD: %s: %s (%s), floor %d of %d, %d finished, %d restored, on another "
+		AddInfo(FString::Printf(TEXT("HOLLOW LOAD: %s: %s (%s), floor %d of %d, %d restored, on another "
 									 "floor %s, put where saved %s"),
 								bOld ? TEXT("saved on floor 11 of 20") : TEXT("control, saved on floor 2 of 4"),
 								FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Scene.Mode->FloorNumber,
-								Dungeon->Floors, Dungeon->HollowFloorsFinished, Report.CreaturesRestored,
+								Dungeon->Floors, Report.CreaturesRestored,
 								Report.bStartedOnAHollowsNewFloor ? TEXT("yes") : TEXT("no"),
 								Report.bPutWhereSaved ? TEXT("yes") : TEXT("no")));
 		TestTrue(TEXT("set-up: the saved floor had creatures"), Saved.CreaturesSaved > 0);
@@ -1568,7 +1567,6 @@ bool FCataclysmSaveLoadOldHollowTest::RunTest(const FString&)
 		{
 			TestTrue(TEXT("**the load says it is another floor**"), Report.bStartedOnAHollowsNewFloor);
 			TestEqual(TEXT("**floor 3**"), Scene.Mode->FloorNumber, 3);
-			TestEqual(TEXT("with two finished"), Dungeon->HollowFloorsFinished, 2);
 			TestEqual(TEXT("and none of the saved creatures"), Report.CreaturesRestored, 0);
 			TestFalse(TEXT("and the character is not put where it stood"), Report.bPutWhereSaved);
 			int32 PilesAtTheEntrance = 0;

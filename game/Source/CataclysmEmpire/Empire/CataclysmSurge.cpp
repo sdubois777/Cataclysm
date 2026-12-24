@@ -124,11 +124,6 @@ int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks, int32 Hit) const
 	return FMath::Max(0, Stacks);
 }
 
-int32 FCataclysmDungeon::FirstFloorToWalk() const
-{
-	return IsHollow() ? FMath::Clamp(HollowFloorsFinished + 1, 1, FMath::Max(1, Floors)) : 1;
-}
-
 int32 FCataclysmDungeon::VoidStacksItsClearRemoves() const
 {
 	if (IsHollow())

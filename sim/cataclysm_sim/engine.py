@@ -1984,7 +1984,7 @@ class Simulation:
         self.crafting = False
 
     def _resolve_on_death(self, d: Dungeon) -> None:
-        """The player died inside `d`: an ordinary dungeon resolves at once.
+        """The player died inside `d`: an ordinary or a Quest dungeon resolves at once.
 
         THE GAME'S RULE, COPIED. `UCataclysmEmpireRun::ResolveDungeonOnDeath`
         is the other half, built for issue #41 on 2026-10-10. The owner's
@@ -1997,12 +1997,14 @@ class Simulation:
         a timer running out makes them, because it is the same call. No
         arithmetic is repeated here.
 
-        THE KIND IS ASKED FIRST, AND THAT IS NOT A SHORT CUT. For a Quest
-        dungeon `_resolve` runs the relocation, which belongs to its timer and
-        draws from the campaign's random stream; for a Fallen City dungeon it
-        refills the timer and counts a resolve. A death does neither: the game
-        returns before its own resolve for every kind but the ordinary one. The
-        Cataclysm dungeon is stopped by the same question.
+        A QUEST DUNGEON TOO, since 2026-12-23. The owner: "also, dying causes
+        the dungeon to resolve". So a death in one is its timer running out: it
+        hits its city, its timer is full again and it may move, with the draws
+        that takes. `cfg.death_resolves_quest_dungeon` gives back the rule before.
+
+        THE KIND IS ASKED FIRST, AND THAT IS NOT A SHORT CUT. For a Fallen City
+        dungeon `_resolve` refills the timer and counts a resolve, and a death
+        does neither. The Cataclysm dungeon is stopped by the same question.
 
         A DUNGEON NO LONGER ON THE MAP RESOLVES NOTHING. With
         `timer_ticks_while_running` on and `dungeon_persists_after_resolve` off,
@@ -2017,7 +2019,8 @@ class Simulation:
         removed here. It is the one line in this function that `_resolve` does
         not already do.
         """
-        if not d.resolves or d.did not in self.dungeons:
+        quest = d.dtype is DungeonType.QUEST and self.cfg.death_resolves_quest_dungeon
+        if not (d.resolves or quest) or d.did not in self.dungeons:
             return
 
         city = self.empire.cities[d.city_id]
@@ -2025,7 +2028,8 @@ class Simulation:
 
         self._resolve(d)
 
-        if stood and city.fallen:
+        # A QUEST DUNGEON HAS MOVED ON from the city it felled, as at its timer.
+        if stood and city.fallen and not quest:
             self.dungeons.pop(d.did, None)
 
     def _finish_current(self) -> None:

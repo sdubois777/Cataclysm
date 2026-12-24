@@ -1159,54 +1159,6 @@ bool FCataclysmSaveWriterGathersVoidStacks::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveWriterGathersAHollow,
-	"Cataclysm.SaveWriter.AGatheredRunRecordCarriesWhatIsFinishedOfAHollow",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSaveWriterGathersAHollow::RunTest(const FString&)
-{
-	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
-	UCataclysmRunSave* Record = NewObject<UCataclysmRunSave>();
-
-	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten5; // Issue #2928: the Cataclysms this run faces are named.
-	Run->Begin(1);
-	Run->AdvanceDay();
-	if (!TestTrue(TEXT("the first wave put a dungeon on the map"), Run->Dungeons.Num() >= 1))
-	{
-		return false;
-	}
-
-	// THE FIRST IS MADE A HOLLOW BY HAND, two floors finished, the light gone out on the third.
-	FCataclysmDungeon& Made = Run->Dungeons[0];
-	Made.Type = ECataclysmDungeonType::Quest;
-	Made.SubType = ECataclysmDungeonSubType::Hollow;
-	Made.Cataclysm = ECataclysmType::Void;
-	Made.Floors = UCataclysmSurgeScheduler::HollowFloors;
-	const int32 HollowId = Made.DungeonId;
-	Run->FinishHollowFloor(HollowId, 2);
-	if (!TestTrue(TEXT("set-up: the light going out cost a stack"), Run->HollowsLightWentOut(HollowId, 3)))
-	{
-		return false;
-	}
-
-	FString Why;
-	if (!TestTrue(TEXT("a run that has begun is gathered"), FCataclysmSaveGather::DungeonsFrom(*Run, *Record, Why)))
-	{
-		AddError(FString::Printf(TEXT("it said: %s"), *Why));
-		return false;
-	}
-	const FCataclysmDungeon* Hollow = Record->Dungeons.FindByPredicate(
-		[HollowId](const FCataclysmDungeon& Dungeon) { return Dungeon.DungeonId == HollowId; });
-	if (!TestNotNull(TEXT("the record carries the Hollow"), Hollow))
-	{
-		return false;
-	}
-	TestTrue(TEXT("as a Hollow"), Hollow->IsHollow());
-	TestEqual(TEXT("with its two finished floors"), Hollow->HollowFloorsFinished, 2);
-	TestEqual(TEXT("and the floor that has cost its stack"), Hollow->HollowLastFloorThatCostAStack, 3);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveWriterWritesTheCities,
 	"Cataclysm.SaveWriter.AWrittenRunRecordCarriesTheCitiesThroughTheFile",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
