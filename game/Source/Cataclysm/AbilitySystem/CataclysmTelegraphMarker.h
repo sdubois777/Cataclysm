@@ -401,39 +401,38 @@ public:
 	 * colour is darker and more saturated where the pattern is dim, and the smoke is gone: the smoke system's colour is
 	 * a curve the game cannot retint in a packaged build (docs/DECISIONS.md). Each reason below is a judgement, labelled as one.
 	 *
-	 * CHANGED ON 2026-12-23: the pattern was a bought pack's flames and is now our own: a scorched crust, and cracks
-	 * in which the type's colour moves slowly. The numbers are the same; what each does to the new pattern is below.
+	 * CHANGED ON 2026-12-23: the pattern was a bought pack's flames and is now our own. AND ON 2026-12-24, by the coordinating
+	 * session after the first pictures, in which it was a flat film of colour: the STONE ITSELF is burnt, frozen or rotten and
+	 * broken into pieces that do not lie equally high; the glow is only deep in the cracks; the outer edge is broken off
+	 * unevenly and closed all round; and Demonic's is dark orange, never the red of the warnings.
 	 *
 	 * Material (its parameters are documented in the generator):
-	 *   HazardIntensity 4       the type's colour times four as emissive where a crack is hottest. Unlit and
-	 *                           above one, so the cracks glow on a dark floor whatever the room's light.
+	 *   HazardIntensity 1.3     the type's colour times so much as emissive where a crack is hottest. Unlit and above one, so
+	 *                           the cracks glow on a dark floor whatever the room's light. At 4 they were white.
 	 *                           ElementVisuals' EmissiveMultiplier is 1 in every row and still unread.
-	 *   HazardDimIntensity 0.3  how much of the colour the crust between the cracks takes. BELOW ONE ON PURPOSE: it
-	 *                           darkens and tints a light floor rather than lightening it, which is what a pale colour
-	 *                           on a light floor needs to be seen.
-	 *   HazardSaturation 1.5    the colour pushed half as far again from its own grey. Death's pale blue
-	 *                           (0.27, 0.69, 0.84) becomes about (0.11, 0.73, 0.96), a stronger blue.
-	 *   HazardOpacity 0.75      how much of the floor the crust hides, everywhere up to the edge. The first build's 0.45
-	 *                           was faint; the coordinating session's figure.
-	 *   HazardFloor 0.4         the least a crack shines, as a fraction of its brightest, so none goes out and the area
-	 *                           stays readable at a glance; the coordinating session's figure.
-	 *   HazardGain 3            pushes the product of the two sliding noises, which is mostly dark, up to full heat in places.
+	 *   HazardDimIntensity 0.3  how brightly the broken stone is drawn. BELOW ONE ON PURPOSE: it darkens a light floor
+	 *                           rather than lightening it, which is what a pale colour on a light floor needs to be seen.
+	 *   HazardSaturation 1.5    the colour pushed half as far again from its own grey, before its glow is made paler again
+	 *                           where it is hottest.
+	 *   HazardOpacity 0.96      how much of the floor the broken stone hides. The first build's 0.45 was faint and the 0.75
+	 *                           after it let the floor's own joints through, so that it looked like a film.
+	 *   HazardFloor 0.45        the least a crack shines, as a fraction of its brightest, before it is squared: none goes out.
+	 *   HazardGain 3            pushes the product of the two sliding noises, which is mostly dark, up to full heat in about a third.
 	 *   HazardPanSpeed 0.08     widths of the picture a second: the heat wanders in the cracks, which stand still.
-	 *   HazardTileCm 200        the picture covers 2 m of floor, so a 1 m patch shows a few plates and a 7 m one many,
-	 *                           rather than fine noise.
-	 *   HazardFadeStart 0.9     the ground fades only over the outer 10% of the way to the edge. With no ring, the
-	 *                           scorched ground itself has to show where the edge is, so it holds near full strength to there.
-	 *                           A wedge of ground does not fade at all.
+	 *   HazardTileCm 200        the picture covers 2 m of floor, so a 1 m patch shows a few plates and a 7 m one many. Its
+	 *                           cracks are then 2 to 4 cm wide.
+	 *   HazardUnevenCm 28       how far inside the true edge the stone can be broken off, and never more than a fifth of the
+	 *                           way to the middle. NEVER OUTSIDE IT. A wedge of ground is not broken off.
 	 */
-	static constexpr float HazardIntensity = 4.0f;
+	static constexpr float HazardIntensity = 1.3f;
 	static constexpr float HazardDimIntensity = 0.3f;
 	static constexpr float HazardSaturation = 1.5f;
-	static constexpr float HazardOpacity = 0.75f;
-	static constexpr float HazardFloor = 0.4f;
+	static constexpr float HazardOpacity = 0.96f;
+	static constexpr float HazardFloor = 0.45f;
 	static constexpr float HazardGain = 3.0f;
 	static constexpr float HazardPanSpeed = 0.08f;
 	static constexpr float HazardTileCm = 200.0f;
-	static constexpr float HazardFadeStart = 0.9f;
+	static constexpr float HazardUnevenCm = 28.0f;
 
 	/** The material the look is drawn with. It can be pointed elsewhere for one session with
 	 *  `Cataclysm.HazardGround.Material`, which is how a test makes it missing. */

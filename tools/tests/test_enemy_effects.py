@@ -27,6 +27,9 @@ def tables(name, **beside):
 
 
 MATERIALS = tables("generate_effect_materials")
+MATTER = tables("generate_matter_materials")
+#: Every material an emitter can wear.
+WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES}
 SKILLS = tables("generate_skill_effects")
 ENEMIES = tables("generate_enemy_effects", generate_skill_effects=SKILLS)
 EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()]
@@ -34,7 +37,7 @@ EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in EN
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_is_one_the_builder_can_make(spec):
-    assert spec.get("material") in MATERIALS.INSTANCES if "light" not in spec else "material" not in spec
+    assert spec.get("material") in WORN if "light" not in spec else "material" not in spec
     assert ("burst" in spec) != ("rate" in spec)
     assert "{age}" in spec["alpha"] and ("{age}" in spec["grow"] or "light" in spec or "speed" in spec or "spin" in spec or "rate" in spec)
 
@@ -56,12 +59,38 @@ def test_the_table_names_each_effect_the_script_builds():
 def test_the_two_fireballs_can_be_told_apart():
     """The owner's pick of 2026-12-23: the Succubus's is dark red with black smoke, the Sentinel's a bright orange lump."""
     soulfire, siege = ENEMIES.SYSTEMS["NS_Soulfire_Flight"], ENEMIES.SYSTEMS["NS_SiegeBolt_Flight"]
-    assert soulfire["Smoke"]["colour"] == ENEMIES.SOOT and not [name for name, spec in siege.items() if spec.get("material") == "MI_FX_Smoke"]
+    assert soulfire["Smoke"]["colour"] == ENEMIES.SOOT and not [name for name, spec in siege.items() if spec.get("material") == "MI_FX_Billow"]
     # A THIN YELLOW RIM round the white heart is all of it that is not dark red.
     assert [name for name, spec in soulfire.items() if ENEMIES.FIRE in spec["colour"].replace(ENEMIES.DEEP, "").replace(ENEMIES.WHITE, "")] == ["Rim"]
     assert soulfire["Rim"]["wide"][1] < 80 and soulfire["Heart"]["wide"][1] < 50
     assert not [name for name, spec in siege.items() if ENEMIES.DEEP in spec["colour"]]
-    assert siege["Melt"]["material"] == "MI_FX_Chunk" and ENEMIES.SLAG in siege["Melt"]["colour"] and "falls" in siege["Drops"]
+    # THE LUMP IS 45 CM: its picture reaches 0.8 of its half width on the average.
+    assert siege["Lump"]["material"] == "MI_FX_Slag" and ENEMIES.SLAG in siege["Lump"]["colour"] and "falls" in siege["Drops"]
+    assert 43.0 <= 0.8 * siege["Lump"]["wide"][1] <= 47.0
+
+
+def test_siege_bolt_splashes_and_its_splashes_are_dark_within_a_second():
+    """The coordinating session, 2026-12-24: 10 to 20 glowing splashes on the floor, in place of a black cloud."""
+    strike = ENEMIES.SYSTEMS["NS_SiegeBolt_Strike"]
+    assert strike["Spots"]["material"] == "MI_FX_Splash" and strike["Spots"]["floor"]
+    assert 10 <= strike["Spots"]["burst"] <= 20 and strike["Spots"]["life"][1] < 1.0
+    assert not [name for name, spec in strike.items() if spec["colour"] == ENEMIES.SOOT]
+
+
+def test_no_smoke_hides_a_person():
+    """Soft, half see-through and gone after about half a second; where a shot strikes, below the knee, which is 50 cm high (2026-12-24)."""
+    smoke = {(system, name): spec for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()
+             if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust")}
+    assert {spec["material"] for spec in smoke.values()} == {"MI_FX_Billow"} and MATTER.INSTANCES["MI_FX_Billow"][2]["Cover"] <= 0.6
+    assert {at: spec["life"][1] for at, spec in smoke.items() if spec["life"][1] > 0.8} == {}
+    for at in (("NS_Soulfire_Strike", "Smoke"), ("NS_SiegeBolt_Strike", "Dust")):
+        assert ENEMIES.LOW in smoke[at]["at"] and 16.0 + smoke[at]["tall"][1] / 2.0 <= 50.0, at
+
+
+def test_soulfires_light_on_the_floor_is_a_third_of_the_first_films():
+    """9, 7 and 14 were the films' of 2026-12-24, in which the floor under it was red like a warning."""
+    for system, before in (("NS_Soulfire_Gather", 9.0), ("NS_Soulfire_Flight", 7.0), ("NS_Soulfire_Strike", 14.0)):
+        assert float(re.search(r"\* (\d+\.\d+)$", ENEMIES.SYSTEMS[system]["Light"]["colour"])[1]) <= before / 3.0, system
 
 
 def test_no_shot_wears_a_lamp_and_no_light_reddens_the_floor():

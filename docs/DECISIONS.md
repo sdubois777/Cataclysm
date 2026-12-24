@@ -2,6 +2,29 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The general effects after their first pictures: found at once, soft smoke, and ground that is broken stone
+
+**SAID FIRST.** Not built when this is written, and nobody has seen it in the game. The entry below this one is what it changes.
+
+**RULED by the coordinating session**, not by the owner, after the first pictures from the game: a blow could hardly be seen, a swing's edge was almost
+lost, an area showed three short cracks, smoke looked like splashed paint, and ground that hurts was a flat disc of colour, Demonic's nearly the red of a
+warning.
+- **A blow** is 60 to 90 cm wide at the body: a star of light for 0.15 seconds, 11 pieces that fly away from whoever struck, dust for 0.4 seconds. The game
+  now tells the effect where a blow came from; before, it said "up" for every blow, and the pieces flew all round.
+- **A swing** is a thin bright line in the outer 15 cm for 0.1 seconds, and only dust comes behind it.
+- **An area** shows how far it reached: a front of dust and eleven cracks run from the middle to its edge within a quarter of a second.
+- **A wind-up** draws flames into the hand, or splinters when the damage type's colour is a cold one. Its core is as large as a fist.
+- **Ground that hurts the player** is the stone itself, burnt, frozen or rotten and broken into pieces of different height. The colour is only deep in cracks 2 to
+  4 cm wide, bright in about a third of them. The edge is broken off unevenly, up to 28 cm inside the true edge and never outside it, and closed all round.
+  Demonic's is dark orange.
+- **All smoke is soft and half see-through** (`MI_FX_Billow`), and gone after about half a second. Where a shot strikes it stays below the knee.
+- **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm that glows bright orange between plates of dark crust, and
+  throws 16 glowing splashes on the floor that are dark within a second.
+
+The four new pictures and their materials are made by `tools/generate_matter_materials.py`.
+
+---
+
 ## 2026-12-23 — The general effects are made anew from our own pictures, and no file of ours names a bought pack
 
 **SAID FIRST.** Not built when this is written, not measured, and nobody has seen them in the game.

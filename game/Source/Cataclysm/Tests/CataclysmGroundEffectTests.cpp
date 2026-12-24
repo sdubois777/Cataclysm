@@ -1387,8 +1387,8 @@ bool FCataclysmHarmlessGroundIsNotMarked::RunTest(const FString& Parameters)
  * dark outline band, middle ring and inner line are all hidden, and the material is told a stronger look.
  *
  * The look itself cannot be seen under -nullrhi, so what is checked is what the material was told. Every expected
- * figure is written out: `HazardSaturation` 1.5, `HazardIntensity` 4, `HazardDimIntensity` 0.3, `HazardOpacity` 0.75,
- * `HazardFloor` 0.4, `HazardFadeStart` 0.9, and the 50-unit half size of the engine's basic shapes.
+ * figure is written out: `HazardSaturation` 1.5, `HazardIntensity` 1.3, `HazardDimIntensity` 0.3, `HazardOpacity` 0.96,
+ * `HazardFloor` 0.45, `HazardUnevenCm` 28, and the 50-unit half size of the engine's basic shapes.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHurtingGroundHasItsOwnLook,
 	"Cataclysm.Effects.GroundThatCanHurtThePlayerIsDrawnWithTheHazardLook",
@@ -1431,14 +1431,14 @@ bool FCataclysmHurtingGroundHasItsOwnLook::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**blue**"), Colour.B, 0.838799f, 0.0001f);
 	TestEqual(TEXT("**pushed 1.5 times as far from its grey**"), ScalarOf(Circle->GetPatch(), TEXT("Saturation")), 1.5f,
 			  0.0001f);
-	TestEqual(TEXT("**driven to an intensity of 4 where brightest**"), ScalarOf(Circle->GetPatch(), TEXT("Intensity")),
-			  4.0f, 0.0001f);
+	TestEqual(TEXT("**driven to an intensity of 1.3 where brightest**"), ScalarOf(Circle->GetPatch(), TEXT("Intensity")),
+			  1.3f, 0.0001f);
 	TestEqual(TEXT("**and 0.3 where dimmest, darker than a light floor**"),
 			  ScalarOf(Circle->GetPatch(), TEXT("DimIntensity")), 0.3f, 0.0001f);
-	TestEqual(TEXT("**at an opacity of 0.75 where brightest**"), ScalarOf(Circle->GetPatch(), TEXT("Opacity")), 0.75f,
+	TestEqual(TEXT("**so opaque that the floor's own joints do not show through**"), ScalarOf(Circle->GetPatch(), TEXT("Opacity")), 0.96f,
 			  0.0001f);
-	TestEqual(TEXT("**and a least of 0.4 of that, 0.3**"), ScalarOf(Circle->GetPatch(), TEXT("Floor")), 0.4f, 0.0001f);
-	TestEqual(TEXT("**fading only over the outer tenth**"), ScalarOf(Circle->GetPatch(), TEXT("FadeStart")), 0.9f,
+	TestEqual(TEXT("**and no crack goes out**"), ScalarOf(Circle->GetPatch(), TEXT("Floor")), 0.45f, 0.0001f);
+	TestEqual(TEXT("**broken off by 28 cm at the most**"), ScalarOf(Circle->GetPatch(), TEXT("UnevenCm")), 28.0f,
 			  0.0001f);
 	const FLinearColor RoundEdge = VectorOf(Circle->GetPatch(), TEXT("EdgeScale"));
 	TestEqual(TEXT("**its edge is measured round it: X over 50**"), RoundEdge.R, 0.02f, 0.00001f);

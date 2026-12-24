@@ -10,6 +10,7 @@ FROM OUR OWN MATERIALS ONLY, since 2026-12-23. Until then they drew with parts o
 sellers forbid use with AI. `tools/tests/test_no_file_names_a_bought_pack.py` keeps them out.
 
 MATTER FIRST: dust, chips and smoke, and the damage type's colour only thin and in the heart, because one effect serves all eight types.
+The smoke, the dust and the cracks are `generate_matter_materials.py`'s, which has to have run.
 
 HOW LARGE. The game starts them unscaled and says the size in `User.Scale`, a radius in metres, so every place, size and speed here is
 for a radius of 100 cm. What must not grow with it says so in `size`.
@@ -40,63 +41,81 @@ ACROSS = f"float3(0.0, cos({ROUND}), sin({ROUND}))"
 #: ON ALONG THE BLOW: away from the side it struck. Nought when the game does not know that side and says "up", and then all goes round.
 ON = "float3(-User.ImpactNormal.x, -User.ImpactNormal.y, 0.0)"
 #: Smoke that is black and not grey, with a breath of the type's dark colour.
-SOOT = f"({ASH} * 0.5 + 0.004)"
+SOOT = f"({ASH} * 0.15 + 0.003)"
 #: BROKEN STONE as `MI_FX_Chunk` draws it: nearly black, with one side that catches the light. At `DARK_STONE` it was black all over.
 STONE = "(float3(0.46, 0.43, 0.4) * (0.7 + rand(0.5)))"
 
-#: A BLOW LANDS ON A BODY, at most 45 cm wide to each side and over in 0.35 seconds: seventy of these were counted at once. DRAWN `toward`
-#: THE CAMERA, because most blows are placed in the middle of the body, where it would hide them, and the heart before the chips, which hid it.
+#: A BLOW LANDS ON A BODY: 90 cm wide at the most, a star of light for 0.15 seconds, and pieces that fly away from whoever struck. The dust
+#: stays for 0.4. Seventy of these were counted at once. DRAWN `toward` THE CAMERA, because most blows are placed in the middle of the body,
+#: where it would hide them, and the heart before the chips, which hid it.
 IMPACT_POINT = {
-    "Dust": {"material": "MI_FX_Dust", "burst": 6, "life": (0.26, 0.35), "wide": (38, 48), "tall": (36, 46), "at": f"{AROUND} * 7.0",
-             "speed": f"{ON} * 44.0 + {AROUND} * 20.0 + float3(0, 0, 20.0)", "drag": 3.0, "tilt": 180, "colour": f"{DUST_COLOUR} * 1.5",
-             "alpha": "1.0 - {age}", "grow": f"0.7 + 0.35 * {EASE}", "behind": True, "toward": 50.0},
-    "Chips": {"material": "MI_FX_Chunk", "burst": 12, "life": (0.24, 0.35), "wide": (6, 10), "tall": (9, 17), "at": f"{AROUND} * rand(3.0)",
-              "speed": f"{ON} * (60.0 + rand(50.0)) + {AROUND} * (45.0 + rand(40.0)) + float3(0, 0, 25.0 + rand(40.0))", "drag": 3.2, "falls": -420,
-              "tilt": 180, "spin": 420, "colour": f"{STONE} * 1.4 + {ASH} * 3.0", "alpha": "1.0 - 0.6 * pow({age}, 4.0)",
-              "grow": "1.0 - 0.5 * {age}", "toward": 55.0},
-    "Heart": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (48, 48), "tall": (48, 48), "at": "float3(0, 0, 0)",
-              "colour": f"{FIRE} * 8.0 + 0.3", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.4 * {age}", "toward": 80.0},
+    "Dust": {"material": "MI_FX_Billow", "burst": 6, "life": (0.34, 0.42), "wide": (34, 44), "tall": (30, 40), "at": f"{AROUND} * 6.0",
+             "speed": f"{ON} * 50.0 + {AROUND} * 20.0 + float3(0, 0, 14.0)", "drag": 3.0, "tilt": 180, "colour": f"{DUST_COLOUR} * 1.5",
+             "alpha": "1.0 - {age}", "grow": f"0.6 + 0.4 * {EASE}", "behind": True, "toward": 50.0},
+    "Chips": {"material": "MI_FX_Chunk", "burst": 11, "life": (0.3, 0.42), "wide": (4, 10), "tall": (7, 16), "at": f"{AROUND} * rand(6.0)",
+              "speed": f"{ON} * (210.0 + rand(170.0)) + {AROUND} * (70.0 + rand(110.0)) + float3(0, 0, 40.0 + rand(60.0))", "drag": 2.4, "falls": -620,
+              "tilt": 180, "spin": 420, "colour": f"{STONE} * 1.5 + {ASH} * 3.0", "alpha": "1.0 - 0.1 * {age}",
+              "grow": "1.0 - 0.7 * pow({age}, 3.0)", "toward": 55.0},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 7, "life": (0.1, 0.17), "wide": (4, 7), "tall": (24, 44), "at": f"{AROUND} * 8.0",
+               "speed": f"{ON} * (260.0 + rand(200.0)) + {AROUND} * (170.0 + rand(130.0))", "drag": 5.0, "along": True, "colour": f"{FIRE} * 5.0 + 0.5",
+               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}", "toward": 70.0},
+    # THREE NARROW STREAKS OF LIGHT ACROSS EACH OTHER: a star with points of its own each time, where one round spot looked like a lamp.
+    "Heart": {"material": "MI_FX_Glow", "burst": 3, "life": (0.15, 0.15), "wide": (30, 38), "tall": (72, 90), "at": "float3(0, 0, 0)", "tilt": 180,
+              "colour": f"{FIRE} * 7.0 + 0.8", "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.45 * {age}", "toward": 80.0},
 }
-#: AN AREA LANDS ON THE FLOOR, and is gone in half a second. It starts ON the floor, and `Dust` stands exactly on the edge.
+#: AN AREA LANDS ON THE FLOOR. The cracks and a front of dust run out from the middle and reach the edge of what was struck within a quarter of
+#: a second; that is where both stop. `MI_FX_Break`: the alpha is how far the cracks have come. It starts ON the floor.
 IMPACT_GROUND = {
-    "Cracks": {"material": "MI_FX_Scorch", "burst": 1, "life": (0.5, 0.5), "wide": (230, 230), "tall": (230, 230),
-               "at": f"float3(0, 0, (User.Floor + 2.0) / {SIZE})", "floor": True, "tilt": 180, "colour": f"{FIRE} * 1.1",
-               "alpha": "0.52 * (1.0 - {age} * {age})", "grow": f"0.6 + 0.4 * {EASE}", "behind": True},
-    "Dust": {"material": "MI_FX_Dust", "burst": 34, "life": (0.36, 0.5), "wide": (36, 50), "tall": (22, 32),
-             "at": f"{OUT} * (60.0 + rand(8.0)) + float3(0, 0, 9.0)", "speed": f"{OUT} * (46.0 + rand(30.0)) + float3(0, 0, 12.0 + rand(22.0))", "drag": 2.6,
-             "tilt": 30, "colour": DUST_COLOUR, "alpha": "1.0 - {age}", "grow": f"0.5 + 0.6 * {EASE}"},
-    "Stones": {"material": "MI_FX_Chunk", "burst": 9, "life": (0.3, 0.5), "wide": (6, 12), "tall": (8, 15), "size": THICK,
-               "at": f"{OUT} * (12.0 + rand(45.0)) + float3(0, 0, 6.0)", "speed": f"({OUT} * (20.0 + rand(50.0)) + float3(0, 0, 110.0 + rand(90.0))) / {THICK}",
-               "falls": -560, "tilt": 180, "spin": 300, "colour": STONE, "alpha": "1.0 - 0.6 * pow({age}, 6.0)",
-               "grow": "1.0 - 0.3 * {age}"},
+    "Cracks": {"material": "MI_FX_Break", "burst": 1, "life": (0.65, 0.65), "wide": (208, 208), "tall": (208, 208),
+               "at": f"float3(0, 0, (User.Floor + 2.0) / {SIZE})", "floor": True, "tilt": 180, "colour": f"{FIRE} * 0.9 + 0.03",
+               "alpha": "min(1.0, 0.3 + {age} * 1.9) * (1.0 - pow({age}, 4.0))", "grow": "1.0", "behind": True},
+    # THE FRONT ITSELF, thin, broken and the colour of dust: a ring in the type's colour would look like a warning.
+    "Front": {"material": "MI_FX_Ring", "burst": 1, "life": (0.34, 0.34), "wide": (244, 244), "tall": (244, 244),
+              "at": f"float3(0, 0, (User.Floor + 3.0) / {SIZE})", "floor": True, "tilt": 180, "colour": f"{DUST_COLOUR} * 1.8 + {FIRE} * 0.05",
+              "alpha": "0.62 - 0.62 * {age} * {age}", "grow": "0.12 + 0.88 * min(1.0, {age} * 1.4) * (2.0 - min(1.0, {age} * 1.4))", "behind": True},
+    "Dust": {"material": "MI_FX_Billow", "burst": 38, "life": (0.4, 0.55), "wide": (34, 50), "tall": (24, 36),
+             "at": f"{OUT} * (12.0 + rand(8.0)) + float3(0, 0, 9.0)", "speed": f"{OUT} * (640.0 + rand(90.0)) + float3(0, 0, 14.0 + rand(26.0))", "drag": 9.0,
+             "tilt": 30, "colour": f"{DUST_COLOUR} * 1.2", "alpha": "1.0 - {age}", "grow": f"0.45 + 0.65 * {EASE}"},
+    "Stones": {"material": "MI_FX_Chunk", "burst": 12, "life": (0.35, 0.55), "wide": (6, 12), "tall": (8, 15), "size": THICK,
+               "at": f"{OUT} * (12.0 + rand(55.0)) + float3(0, 0, 6.0)", "speed": f"({OUT} * (30.0 + rand(60.0)) + float3(0, 0, 120.0 + rand(110.0))) / {THICK}",
+               "falls": -560, "tilt": 180, "spin": 300, "colour": STONE, "alpha": "1.0 - 0.1 * {age}",
+               "grow": "1.0 - 0.8 * pow({age}, 4.0)"},
 }
 #: A SHOT IN THE AIR flies along its own X: a dark core with a small hot heart, and rags that stream back from it. A quick cast's trail is
 #: `User.Intensity` times as dense, and its colour brighter.
 PROJ_BODY = {
-    "Smoke": {"material": "MI_FX_Smoke", "rate": 45, "denser": True, "life": (0.14, 0.26), "wide": (90, 150), "tall": (90, 150), "at": f"{AROUND} * rand(30.0)",
-              "speed": f"{AROUND} * rand(40.0) + float3(0, 0, 30.0)", "drag": 1.0, "tilt": 180, "colour": SOOT, "alpha": "1.0 - {age}",
+    "Smoke": {"material": "MI_FX_Billow", "rate": 45, "denser": True, "life": (0.14, 0.26), "wide": (90, 150), "tall": (90, 150), "at": f"{AROUND} * rand(30.0)",
+              "speed": f"{AROUND} * rand(40.0) + float3(0, 0, 30.0)", "drag": 1.0, "tilt": 180, "colour": SOOT, "alpha": "0.9 * (1.0 - {age})",
               "grow": f"0.6 + 0.5 * {EASE}", "behind": True},
     "Frayed": {"material": "MI_FX_FlameDeep", "rate": 45, "denser": True, "life": (0.08, 0.24), "wide": (36, 72), "tall": (90, 210),
                "at": f"({ACROSS} * rand(46.0) + float3(-20.0 - rand(40.0), 0, 0)) * {SIZE}",
                "speed": f"(float3(-150.0 - rand(520.0), 0, 0) + {ACROSS} * rand(90.0)) * {THICK}", "follows": True, "along": True,
                "colour": f"{FIRE} * (0.08 + rand(0.22)) + {ASH} * 0.5", "alpha": "1.0 - {age}", "grow": "1.0 - 0.65 * {age}", "behind": True},
-    "Core": {"material": "MI_FX_Smoke", "rate": 40, "life": (0.1, 0.16), "wide": (150, 190), "tall": (150, 190), "at": f"{ACROSS} * rand(14.0) * {SIZE}",
+    "Core": {"material": "MI_FX_Billow", "rate": 40, "life": (0.1, 0.16), "wide": (150, 190), "tall": (150, 190), "at": f"{ACROSS} * rand(14.0) * {SIZE}",
              "follows": True, "tilt": 180, "colour": SOOT, "alpha": "sin({age} * 3.14159)", "grow": "0.85 + 0.3 * {age}"},
-    "Heart": {"material": "MI_FX_Glow", "rate": 30, "life": (0.08, 0.12), "wide": (84, 100), "tall": (84, 100), "at": f"({ACROSS} * rand(8.0) + float3(12.0, 0, 0)) * {SIZE}",
+    "Heart": {"material": "MI_FX_Glow", "rate": 30, "life": (0.08, 0.12), "tilt": 180, "wide": (46, 60), "tall": (90, 116), "at": f"({ACROSS} * rand(8.0) + float3(12.0, 0, 0)) * {SIZE}",
               "follows": True, "colour": f"{FIRE} * 6.0 + 0.2", "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
 }
 #: A SKILL OR A SHOT BEGINS. It starts in the middle of the body and says nothing of the hand, so all of it gathers half an arm before the chest.
-#: SEEN FROM THE FIRST MOMENT: the smoke stands widest then, and the heart is there before it grows.
+#: SEEN FROM THE FIRST MOMENT: all of it stands widest then. THE CORE IS NO LARGER THAN A FIST, or it is a plain ball of light. What is drawn
+#: INTO the hand says the damage type as far as a colour can: a warm one's are tongues of flame, a cold one's splinters.
 HAND = f"float3(46.0 + 6.0 * {SIZE}, 0.0, 22.0)"
+WARM = "step(User.ElementColour.b * 1.5, User.ElementColour.r)"
 CAST_WINDUP = {
-    "Smoke": {"material": "MI_FX_Smoke", "burst": 16, "life": (0.3, 0.44), "wide": (34, 56), "tall": (34, 56), "size": THICK,
+    "Smoke": {"material": "MI_FX_Billow", "burst": 9, "life": (0.3, 0.44), "wide": (30, 48), "tall": (30, 48), "size": THICK,
               "at": f"{HAND} + {AROUND} * (34.0 + rand(16.0)) * {THICK}", "speed": f"{AROUND} * (-86.0 - rand(24.0)) * {THICK}", "follows": True, "tilt": 180,
-              "colour": SOOT, "alpha": "min(1.0, 0.5 + {age} * 2.0) * (1.0 - pow({age}, 8.0))", "grow": "1.0 - 0.6 * {age}", "behind": True},
-    "Drawn": {"material": "MI_FX_Ember", "burst": 14, "life": (0.18, 0.4), "wide": (4, 7), "tall": (20, 38), "size": THICK,
+              "colour": SOOT, "alpha": "min(1.0, 0.5 + {age} * 2.0) * (1.0 - pow({age}, 8.0))", "grow": "1.0 - 0.7 * {age}", "behind": True},
+    "Flames": {"material": "MI_FX_FlameDeep", "burst": 15, "life": (0.2, 0.43), "wide": (12, 20), "tall": (34, 60), "size": THICK,
+               "at": f"{HAND} + {AROUND} * (44.0 + rand(14.0)) * {THICK}", "speed": f"{AROUND} * (-104.0 - rand(22.0)) * {THICK}", "follows": True, "along": True,
+               "colour": f"{FIRE} * (0.9 + rand(0.7))", "alpha": f"{WARM} * min(1.0, 0.45 + {{age}} * 2.5) * (1.0 - pow({{age}}, 6.0))", "grow": "1.0 - 0.65 * {age}"},
+    "Splinters": {"material": "MI_FX_Chunk", "burst": 17, "life": (0.2, 0.43), "wide": (5, 9), "tall": (18, 36), "size": THICK,
+                  "at": f"{HAND} + {AROUND} * (44.0 + rand(14.0)) * {THICK}", "speed": f"{AROUND} * (-104.0 - rand(22.0)) * {THICK}", "follows": True, "along": True,
+                  "colour": f"{FIRE} * 1.8 + 0.12", "alpha": f"(1.0 - {WARM}) * (1.0 - pow({{age}}, 8.0))", "grow": "1.0 - 0.6 * {age}"},
+    "Drawn": {"material": "MI_FX_Ember", "burst": 9, "life": (0.18, 0.4), "wide": (3, 5), "tall": (14, 26), "size": THICK,
               "at": f"{HAND} + {AROUND} * (46.0 + rand(14.0)) * {THICK}", "speed": f"{AROUND} * (-118.0 - rand(20.0)) * {THICK}", "follows": True, "along": True,
-              "colour": f"{FIRE} * (0.9 + rand(1.4))", "alpha": "min(1.0, 0.4 + {age} * 3.0) * (1.0 - pow({age}, 6.0))", "grow": "1.0 - 0.6 * {age}"},
-    "Heart": {"material": "MI_FX_Glow", "burst": 1, "life": (0.44, 0.44), "wide": (50, 50), "tall": (50, 50), "size": THICK, "at": HAND, "follows": True,
-              "colour": f"{FIRE} * 4.0 + 0.1", "alpha": "1.0 - pow({age}, 10.0)", "grow": f"0.35 + 0.65 * {EASE}"},
+              "colour": f"{FIRE} * (1.6 + rand(2.0))", "alpha": "min(1.0, 0.4 + {age} * 3.0) * (1.0 - pow({age}, 6.0))", "grow": "1.0 - 0.6 * {age}"},
+    "Heart": {"material": "MI_FX_Glow", "burst": 1, "life": (0.44, 0.44), "wide": (24, 24), "tall": (24, 24), "size": THICK, "at": HAND, "follows": True,
+              "colour": f"{FIRE} * 6.0 + 0.3", "alpha": "1.0 - pow({age}, 10.0)", "grow": f"0.35 + 0.65 * {EASE}"},
 }
 #: A WEAPON SWEEPS. 120 degrees, as wide as one of the three turns in which `DirectionOfSwing` draws a blow all round.
 STROKES, HALF, RUN = 22, 1.05, 0.04
@@ -115,19 +134,16 @@ def on_at(turn: str) -> str:
     return f"float3(sin({turn}), -cos({turn}), 0.0)"
 
 
+#: THE LIGHT IS ONLY THE EDGE: a thin line in the outer 15 cm, gone a tenth of a second after the weapon. Dust is all that comes behind it.
 STRIKE_ARC = {
-    "Dust": {"material": "MI_FX_Dust", "burst": 20, "life": (0.22, 0.38), "wide": (28, 42), "tall": (48, 76), "at": f"{out_at(LATER)} * (62.0 + rand(26.0)) * {SIZE}",
-             "speed": f"{on_at(LATER)} * (60.0 + rand(60.0)) * {SIZE}", "follows": True, "along": True, "drag": 3.0, "colour": f"{DUST_COLOUR} * 0.9",
-             "alpha": f"{PASSED} * (0.85 - 0.85 * {{age}})", "grow": f"0.6 + 0.4 * {EASE}", "behind": True},
-    # THE AIR ITSELF, TORN: dark rags close behind the edge, without any light.
-    "Torn": {"material": "MI_FX_Smoke", "burst": 16, "life": (0.1, 0.2), "wide": (9, 16), "tall": (44, 80), "at": f"{out_at(LATER)} * (78.0 + rand(14.0)) * {SIZE}",
-             "speed": f"{on_at(LATER)} * (90.0 + rand(90.0)) * {SIZE}", "follows": True, "along": True, "drag": 3.0, "colour": SOOT,
-             "alpha": f"{PASSED} * 0.8 * (1.0 - {{age}})", "grow": "1.0 - 0.3 * {age}", "behind": True},
+    "Dust": {"material": "MI_FX_Billow", "burst": 22, "life": (0.24, 0.4), "wide": (26, 40), "tall": (48, 76), "at": f"{out_at(LATER)} * (62.0 + rand(26.0)) * {SIZE}",
+             "speed": f"{on_at(LATER)} * (60.0 + rand(60.0)) * {SIZE}", "follows": True, "along": True, "drag": 3.0, "colour": f"{DUST_COLOUR} * 1.3",
+             "alpha": f"{PASSED} * (0.9 - 0.9 * {{age}})", "grow": f"0.6 + 0.4 * {EASE}", "behind": True},
     # ITS OUTER SIDE IS WHERE THE BLOW STOPS REACHING.
-    "Edge": {"material": "MI_FX_Slash", "burst": STROKES, "life": (0.13, 0.13), "wide": (8, 8), "tall": (46, 46),
-             "size": f"float2({THICK} * (0.25 + 0.75 * sin({SHARE} * 2.9 + 0.12)), {SIZE})", "at": f"{out_at(TURN)} * (100.0 * {SIZE} - 3.0 * {THICK})",
-             "speed": f"{on_at(TURN)} * 5.0", "follows": True, "along": True, "colour": f"{FIRE} * 4.0 + 0.6",
-             "alpha": f"step({SHARE} * {RUN}, Particles.Age) * saturate(1.0 - (Particles.Age - {SHARE} * {RUN}) / 0.09) * (1.0 - 0.1 * {{age}})",
+    "Edge": {"material": "MI_FX_Ember", "burst": STROKES, "life": (0.14, 0.14), "wide": (15, 15), "tall": (40, 40),
+             "size": f"float2({THICK} * (0.3 + 0.7 * sin({SHARE} * 2.9 + 0.12)), {SIZE})", "at": f"{out_at(TURN)} * (100.0 * {SIZE} - 7.5 * {THICK})",
+             "speed": f"{on_at(TURN)} * 5.0", "follows": True, "along": True, "colour": f"{FIRE} * 2.4 + 0.5",
+             "alpha": f"step({SHARE} * {RUN}, Particles.Age) * saturate(1.0 - (Particles.Age - {SHARE} * {RUN}) / 0.1) * (1.0 - 0.1 * {{age}})",
              "grow": "1.0 - 0.15 * {age}"},
 }
 

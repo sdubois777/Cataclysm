@@ -77,7 +77,7 @@ def test_the_defaults_the_game_sets_are_the_materials_defaults() -> None:
         "HazardGain": "DEFAULT_GAIN",
         "HazardPanSpeed": "DEFAULT_PAN_SPEED",
         "HazardTileCm": "DEFAULT_TILE_CM",
-        "HazardFadeStart": "DEFAULT_FADE_START",
+        "HazardUnevenCm": "DEFAULT_UNEVEN_CM",
     }
     for constant, default in pairs.items():
         found = re.search(rf"static constexpr float {constant} = ([0-9.]+)f;", header)
@@ -108,10 +108,11 @@ def test_the_defaults_are_easy_to_see_on_a_light_floor_and_a_dark_one() -> None:
     assert header_float("HazardSaturation") > 1.0, "a saturation of one or less leaves a pale colour pale"
 
 
-def test_the_pattern_holds_to_the_edge_because_there_is_no_ring() -> None:
-    """The owner asked for "the rings on the outside" to go, so the pattern itself has to show where the edge is."""
-    assert header_float("HazardFadeStart") >= 0.85, "a pattern that fades from further in leaves no visible edge"
+def test_the_edge_is_uneven_and_never_outside_the_true_one() -> None:
+    """20 to 30 cm, by the coordinating session's order of 2026-12-24. The owner asked for "the rings on the outside" to go."""
+    assert 20.0 <= header_float("HazardUnevenCm") <= 30.0
     constants = generator_constants()
+    assert "float In = (1 - Where) * ReachCm - Torn;" in constants["LOOK"] and "saturate(0.9 - 0.75 * A.r" in constants["LOOK"]
     assert not any(name.startswith("RIM_") for name in constants), "the generator still builds a ring"
 
 

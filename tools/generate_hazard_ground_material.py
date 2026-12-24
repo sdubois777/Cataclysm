@@ -9,15 +9,16 @@ records why. `run_editor_python.ALLOW_RENDERING` says why it needs a renderer.
 WHY IT EXISTS. The owner played the build in which ground that can hurt the player was marked with the telegraph's flat fill
 and said, on 2026-12-12: ".... well it looks awful. They're just blue circles on the ground, no effects or anything."
 
-WHAT IT SHOWS SINCE 2026-12-23: SCORCHED, CRACKED GROUND, with the damage type's colour moving slowly deep in the cracks. The
-coordinating session's ruling; until then two copies of a bought pack's flames slid over each other. The cracks are our own picture
-`T_Ground_Rock`, which the Warhammer's lava wears (`generate_ground_looks.py`), and what moves in them is `T_FX_Noise`.
+WHAT IT SHOWS SINCE 2026-12-24: THE STONE ITSELF, burnt, frozen or rotten and broken into pieces of different height, with the damage type's
+colour only deep in the cracks. The coordinating session's ruling, after a first build in which it was a flat film of colour; before that two
+copies of a bought pack's flames slid over each other. The pieces are our own picture `T_Ground_Rock`, which the Warhammer's lava wears
+(`generate_ground_looks.py`), and what moves in the cracks is `T_FX_Noise`.
 
 WHY THERE IS NO RING. The first build had a thin bright ring at the edge. The owner played it and said, on 2026-12-12: "These look a
-little better, but I think we can get rid of the rings on the outside and make them a bit easier to see". So the scorched ground holds
-to within a tenth of the edge, and the cracks run up to it.
+little better, but I think we can get rid of the rings on the outside and make them a bit easier to see". So the stone is whole up to its
+edge, which is broken off unevenly, by 28 cm at the most and never outside the true edge, and a crack like the others closes it all round.
 
-READABLE ON EVERY FLOOR: the crust darkens a light floor, the cracks shine on a dark one. Unlit, and the cracks above one, for the
+READABLE ON EVERY FLOOR: the dark stone shows on a light floor and the cracks shine on a dark one. Unlit, for the
 reason `generate_telegraph_material.py` gives: brightness that comes from the material does not depend on the room's lighting.
 
 EVERY VALUE IS A PARAMETER, and `ACataclysmTelegraphMarker` sets every one of them on its own dynamic instance, so the defaults here are
@@ -26,14 +27,14 @@ only what the asset looks like opened on its own. They are kept equal to the gam
   Colour       vector   the damage type's primary colour
   Saturation   scalar   how far the colour is pushed away from its own grey; 1 leaves it as it is
   Intensity    scalar   how far above one the cracks shine where they are hottest
-  DimIntensity scalar   how brightly the crust takes the colour; below one, so it darkens a light floor
-  Opacity      scalar   how much of the floor the crust hides
+  DimIntensity scalar   how brightly the broken stone is drawn; below one, so it darkens a light floor
+  Opacity      scalar   how much of the floor it hides
   Floor        scalar   the least a crack ever shines, as a fraction of its brightest, so none goes out
   Gain         scalar   how hard the two sliding noises' product is pushed toward full heat
   PanSpeed     scalar   how fast the heat wanders, in the picture's widths a second
   TileCm       scalar   how many centimetres of floor the picture covers, from WORLD position, so a lane does not stretch it
   EdgeScale    vector   one over the distance from the mesh's middle to its edge on each axis, or zero on an axis without an edge
-  FadeStart    scalar   how far out, as a fraction of the way to the edge, it starts to fade
+  UnevenCm     scalar   how far inside the true edge the stone can be broken off, in cm
   Pattern      texture  T_Ground_Rock: R how high a plate stands, G the cracks between, B its rough surface
 """
 from __future__ import annotations
@@ -67,21 +68,21 @@ GAIN_PARAMETER_NAME = "Gain"
 PAN_SPEED_PARAMETER_NAME = "PanSpeed"
 TILE_PARAMETER_NAME = "TileCm"
 EDGE_SCALE_PARAMETER_NAME = "EdgeScale"
-FADE_START_PARAMETER_NAME = "FadeStart"
+UNEVEN_PARAMETER_NAME = "UnevenCm"
 PATTERN_PARAMETER_NAME = "Pattern"
 
 #: The defaults, equal to the game's `ACataclysmTelegraphMarker::Hazard*`
 #: constants. The reasons for each are written there, in one place.
 DEFAULT_COLOUR = (0.274677, 0.686685, 0.838799)  # Death's primary, the first type the owner saw
 DEFAULT_SATURATION = 1.5
-DEFAULT_INTENSITY = 4.0
+DEFAULT_INTENSITY = 1.3
 DEFAULT_DIM_INTENSITY = 0.3
-DEFAULT_OPACITY = 0.75
-DEFAULT_FLOOR = 0.4
+DEFAULT_OPACITY = 0.96
+DEFAULT_FLOOR = 0.45
 DEFAULT_GAIN = 3.0
 DEFAULT_PAN_SPEED = 0.08
 DEFAULT_TILE_CM = 200.0
-DEFAULT_FADE_START = 0.9
+DEFAULT_UNEVEN_CM = 28.0
 
 #: A circle of the engine's basic cylinder: 50 units from the middle to the rim
 #: on both flat axes, and no edge on the vertical one.
@@ -90,20 +91,35 @@ DEFAULT_EDGE_SCALE = (1.0 / 50.0, 1.0 / 50.0, 0.0)
 #: The directions the two copies of the noise slide in. Different ones, so that the heat wanders and is not one sheet that slides.
 PAN_A = (0.5, 0.3)
 PAN_B = (-0.35, 0.22)
+#: Two and a half centimetres toward where the dungeons' sunlight comes from (`dungeon_light.py`, `SUN_YAW`), in the picture's widths.
+TOWARD_THE_SUN = (0.011, -0.007)
 
 LOOK = """
-// THE CRACKS: the picture's own, and between them finer ones.
-float Vein = saturate(smoothstep(0.08, 0.6, A.g) + 0.3 * smoothstep(0.35, 0.9, B.g));
-// THE COLOUR WANDERS in them, and none goes out.
-float Lot = lerp(Floor, 1, smoothstep(0.25, 0.85, saturate(NoiseA * NoiseB * Gain)));
+// HOW FAR INSIDE THE EDGE, in cm. `Where` is 0 in the middle and 1 at the edge; how fast it grows over the floor says how large the ground is.
+float2 AcrossX = ddx(Across) * TileCm, AcrossY = ddy(Across) * TileCm;
+float Turned = AcrossX.x * AcrossY.y - AcrossX.y * AcrossY.x;
+float2 Grows = float2(ddx(Where) * AcrossY.y - ddy(Where) * AcrossX.y, ddy(Where) * AcrossX.x - ddx(Where) * AcrossY.x) / (abs(Turned) < 1e-9 ? 1e-9 : Turned);
+float ReachCm = 1 / max(length(Grows), 1e-5);
+// THE EDGE IS BROKEN OFF piece by piece, a low piece further in than a high one.
+float Torn = min(UnevenCm, 0.2 * ReachCm) * saturate(0.9 - 0.75 * A.r + 0.5 * (Edge - 0.5));
+float In = (1 - Where) * ReachCm - Torn;
+// THE COLOUR WANDERS in the cracks: about a third of them are hot, and none goes out.
+float Lot = lerp(Floor, 1, smoothstep(0.6, 0.95, saturate(NoiseA * NoiseB * Gain)));
+// ONE MORE CRACK FOLLOWS THE EDGE, seven centimetres inside it: it closes the ground all round. No ring: it is as uneven as the edge is.
+float Close = (In - 7) / 1.7, Beside = (In - 7) / 4;
+float Vein = max(smoothstep(0.25, 0.8, A.g), (0.35 + 0.4 * Lot) * exp(-Close * Close));
+float Wall = max(smoothstep(0.0, 0.3, A.g), exp(-Beside * Beside));
 float Heat = Vein * Lot;
-float3 Deep = max(lerp(dot(Colour, 1.0 / 3.0).xxx, Colour, Saturation), 0);
-// THE CRUST is nearly black and rough. A breath of the colour lies only close round a hot crack: spread wider it made a flat coloured disc,
-// and Demonic's looked like the red warning (2026-12-24).
-float Rough = 0.35 + 0.78 * A.b * (0.55 + 0.45 * B.b);
-float Round = smoothstep(0.3, 0.9, Soft.g);
-Seen = saturate(max(Opacity * lerp(1.15, 1.3, Rough), Heat * 1.4)) * (1 - saturate((Where - FadeStart) / max(1 - FadeStart, 0.0001)));
-return Deep * (DimIntensity * (0.01 + 0.04 * Rough * (0.3 + A.r) + 0.25 * Round * Lot * Lot) + Intensity * Heat * Heat);
+// EACH PIECE STANDS AT A HEIGHT OF ITS OWN: the side toward the dungeon's sun is light, the one behind a higher piece dark, and the walls
+// of a crack darker still.
+float Lit = saturate(0.45 + (A.r - Toward.r) * 5);
+float Rough = 0.3 + A.b * (0.45 + 0.55 * B.b);
+float Stone = lerp(0.45, 1.35, A.r) * (0.3 + 1.4 * Lit) * Rough * (1 - 0.8 * Wall) * (1 + 0.9 * (1 - smoothstep(0, 4, In)));
+float Grey = dot(Colour, 1.0 / 3.0);
+// THE SATURATED COLOUR ALONE MADE DEMONIC'S RED LIKE A WARNING: half of it is the paler one that a hotter fire has, which is orange.
+float3 Hot = lerp(max(lerp(Grey.xxx, Colour, Saturation), 0), sqrt(Colour), 0.55);
+Seen = saturate(max(Opacity, Heat)) * smoothstep(0, 1.5, In);
+return lerp(Grey.xxx, Colour, 0.3) * (DimIntensity * 0.32 * Stone) + Hot * (Intensity * Heat * Heat * Vein + DimIntensity * 0.35 * Wall * Lot * Lot);
 """
 
 
@@ -151,13 +167,12 @@ def build() -> None:
     g.wire(here, out, "")
     look = code(g, LOOK, {
         "A": cracks(across), "B": cracks(g.add(g.times(across, 1.9), 0.37)),
-        # THE SAME PICTURE SMALL AND SOFT: what the cracks shine on.
-        "Soft": cracks(across, mip_value_mode=unreal.TextureMipValueMode.TMVM_MIP_LEVEL, const_mip_value=3),
-        "NoiseA": sliding(0.45, PAN_A, 0.0), "NoiseB": sliding(0.77, PAN_B, 0.4), "Where": out, "Colour": vector(COLOUR_PARAMETER_NAME, DEFAULT_COLOUR),
+        "Toward": cracks(g.add(across, g.pair(*TOWARD_THE_SUN))), "Across": across, "TileCm": scalar(TILE_PARAMETER_NAME, DEFAULT_TILE_CM),
+        "Edge": sliding(1.3, (0.0, 0.0), 0.0), "NoiseA": sliding(0.45, PAN_A, 0.0), "NoiseB": sliding(0.77, PAN_B, 0.4), "Where": out, "Colour": vector(COLOUR_PARAMETER_NAME, DEFAULT_COLOUR),
         "Saturation": scalar(SATURATION_PARAMETER_NAME, DEFAULT_SATURATION), "Intensity": scalar(INTENSITY_PARAMETER_NAME, DEFAULT_INTENSITY),
         "DimIntensity": scalar(DIM_INTENSITY_PARAMETER_NAME, DEFAULT_DIM_INTENSITY), "Opacity": scalar(OPACITY_PARAMETER_NAME, DEFAULT_OPACITY),
         "Floor": scalar(FLOOR_PARAMETER_NAME, DEFAULT_FLOOR), "Gain": scalar(GAIN_PARAMETER_NAME, DEFAULT_GAIN),
-        "FadeStart": scalar(FADE_START_PARAMETER_NAME, DEFAULT_FADE_START)}, THREE, (("Seen", ONE),))
+        "UnevenCm": scalar(UNEVEN_PARAMETER_NAME, DEFAULT_UNEVEN_CM)}, THREE, (("Seen", ONE),))
     g.out((look, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out((look, "Seen"), unreal.MaterialProperty.MP_OPACITY)
     fx.LIBRARY.recompile_material(material)

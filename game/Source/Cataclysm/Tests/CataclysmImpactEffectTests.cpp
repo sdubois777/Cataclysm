@@ -105,11 +105,11 @@ bool FCataclysmGeneralEffectsDrawOurOwnMatter::RunTest(const FString& Parameters
 		TArray<FName> Emitters;
 	};
 	const FParts Expected[] = {
-		{ UCataclysmImpactEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Chips"), TEXT("Heart") } },
-		{ UCataclysmGroundEffect::SystemAssetPath, { TEXT("Cracks"), TEXT("Dust"), TEXT("Stones") } },
+		{ UCataclysmImpactEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Chips"), TEXT("Sparks"), TEXT("Heart") } },
+		{ UCataclysmGroundEffect::SystemAssetPath, { TEXT("Cracks"), TEXT("Front"), TEXT("Dust"), TEXT("Stones") } },
 		{ UCataclysmProjectileEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Frayed"), TEXT("Core"), TEXT("Heart") } },
-		{ UCataclysmCastEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Drawn"), TEXT("Heart") } },
-		{ UCataclysmStrikeEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Torn"), TEXT("Edge") } },
+		{ UCataclysmCastEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Flames"), TEXT("Splinters"), TEXT("Drawn"), TEXT("Heart") } },
+		{ UCataclysmStrikeEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Edge") } },
 	};
 	for (const FParts& One : Expected)
 	{
@@ -441,6 +441,14 @@ bool FCataclysmImpactIsPlacedOnWhatWasHit::RunTest(const FString& Parameters)
 	TestEqual(TEXT("no hit result at all places the effect on the damaged actor"),
 		UCataclysmImpactEffect::ImpactLocationFor(nullptr, Struck, Normal),
 		Somewhere);
+
+	// 2b. The blow came from 3 m to the side and 2 m higher: the effect faces that place, flat along the floor.
+	const FVector CameFrom = Somewhere + FVector(0.0f, 300.0f, 200.0f);
+	TestEqual(TEXT("a blow whose side is known still lands on the damaged actor"),
+		UCataclysmImpactEffect::ImpactLocationFor(&NeverHitAnything, Struck, Normal, &CameFrom), Somewhere);
+	TestEqual(TEXT("**and faces where it came from, along the floor**"), Normal, FVector(0.0f, 1.0f, 0.0f));
+	UCataclysmImpactEffect::ImpactLocationFor(nullptr, Struck, Normal, &Somewhere);
+	TestEqual(TEXT("a blow from the same spot has no side, so it faces up"), Normal, FVector::UpVector);
 
 	// 3. A real blocking hit is used, which is the case that already worked and
 	// must keep working. Without this the guard could be satisfied by ignoring

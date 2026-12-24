@@ -3,7 +3,7 @@ import math
 import re
 
 import pytest
-from test_enemy_effects import MATERIALS, ROOT, SKILLS, SOURCE, tables
+from test_enemy_effects import ROOT, SKILLS, SOURCE, WORN, tables
 
 GENERAL = tables("generate_general_effects", generate_skill_effects=SKILLS)
 EFFECTS = {name: emitters for systems in GENERAL.SYSTEMS.values() for name, (_, emitters) in systems.items()}
@@ -12,7 +12,7 @@ EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in EF
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_is_one_the_builder_can_make(spec):
-    assert spec["material"] in MATERIALS.INSTANCES
+    assert spec["material"] in WORN
     assert ("burst" in spec) != ("rate" in spec)
     assert "{age}" in spec["alpha"]
     words = [text for text in spec.values() if isinstance(text, str)]
@@ -55,35 +55,46 @@ def most(text):
 def reach(spec):
     """Where the outer side of a piece is at its end, in centimetres: the air slows it as Niagara does."""
     life, drag = spec["life"][1], spec["drag"]
-    return most(spec["at"]) + most(spec["speed"]) * (1.0 - math.exp(-drag * life)) / drag + (spec["wide"][1] / 2.0 if spec["material"] == "MI_FX_Dust" else 0.0)
+    return most(spec["at"]) + most(spec["speed"]) * (1.0 - math.exp(-drag * life)) / drag + spec["wide"][1] / 2.0
 
 
-def test_a_blow_is_small_and_soon_over_and_lays_nothing_on_the_floor():
+def test_a_blow_is_found_at_once_and_its_pieces_fly_away_from_whoever_struck():
+    """The coordinating session's measures of 2026-12-24: 60 to 90 cm wide, a bright core for 0.15 s, 8 to 12 pieces, dust for 0.4 s."""
     blow = EFFECTS["NS_Impact_Point"]
-    assert max(spec["life"][1] for spec in blow.values()) <= 0.35 and blow["Heart"]["life"] == (0.1, 0.1)
-    assert 8 <= blow["Chips"]["burst"] <= 14
+    assert blow["Heart"]["life"] == (0.15, 0.15) and 60 <= blow["Heart"]["tall"][1] <= 90
+    assert 8 <= blow["Chips"]["burst"] <= 12 and 0.4 <= blow["Dust"]["life"][1] <= 0.45
+    assert max(spec["life"][1] for spec in blow.values()) <= 0.45
     assert not [name for name, spec in blow.items() if spec.get("floor")]
     assert min(spec["toward"] for spec in blow.values()) >= 50.0, "most blows are placed in the middle of a body, which would hide them"
-    for name in ("Chips", "Dust"):
-        assert reach(blow[name]) <= 45.0, (name, reach(blow[name]))
+    assert reach(blow["Dust"]) <= 45.0
+    on, all_round = (float(re.search(rf"{re.escape(way)} \* \((\d+\.\d)", blow["Chips"]["speed"])[1]) for way in (GENERAL.ON, GENERAL.AROUND))
+    assert on >= 2.0 * all_round, "the pieces fly all round and not away"
 
 
-def test_an_area_is_as_wide_as_it_is_told_and_gone_in_half_a_second():
+def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
     area = EFFECTS["NS_Impact_Ground"]
-    assert max(spec["life"][1] for spec in area.values()) == 0.5
-    assert area["Cracks"]["floor"] and "User.Floor" in area["Cracks"]["at"], "it starts on the floor, not at a body's middle"
-    # The picture of the cracks reaches 0.85 of its half width, which is written at MI_FX_Scorch's own picture.
-    assert 0.9 <= 0.85 * area["Cracks"]["wide"][1] / 200.0 <= 1.0
+    assert max(spec["life"][1] for spec in area.values()) <= 0.65
+    for name in ("Cracks", "Front"):
+        assert area[name]["floor"] and "User.Floor" in area[name]["at"], "it starts on the floor, not at a body's middle"
+    # The cracks' picture reaches 0.96 of its half width and the ring's 0.8 to 0.85.
+    assert 0.95 <= 0.96 * area["Cracks"]["wide"][1] / 200.0 <= 1.0 and 0.95 <= 0.82 * area["Front"]["wide"][1] / 200.0 <= 1.02
+    begins, runs = map(float, re.match(r"min\(1\.0, (\d\.\d+) \+ \{age\} \* (\d\.\d+)\)", area["Cracks"]["alpha"]).groups())
+    assert (1.0 - begins) / runs * area["Cracks"]["life"][1] <= 0.25
+    faster = float(re.search(r"min\(1\.0, \{age\} \* (\d\.\d+)\)", area["Front"]["grow"])[1])
+    assert area["Front"]["life"][1] / faster <= 0.25
+    # The dust runs with them: slowed by the air, it is within 15 cm of the edge by then.
+    dust = area["Dust"]
+    assert 85.0 <= 12.0 + 640.0 * (1.0 - math.exp(-dust["drag"] * 0.25)) / dust["drag"] + dust["wide"][0] / 2.0 <= 115.0
 
 
-def test_an_arc_ends_where_the_blow_stops_reaching():
+def test_a_swings_light_is_a_thin_line_in_its_outer_fifteen_centimetres():
     """At every size: the outer side of its edge is the radius, and what lies behind it stays inside."""
     arc = EFFECTS["NS_Strike_Arc"]
-    assert arc["Edge"]["life"][1] <= 0.13 and arc["Edge"]["wide"][1] <= 8
-    assert "100.0 * User.Scale - 3.0 * pow(User.Scale, 0.4)" in arc["Edge"]["at"]
-    for name in ("Dust", "Torn"):
-        near, spread = map(float, re.search(r"\((\d+\.\d) \+ rand\((\d+\.\d)\)\) \* User\.Scale", arc[name]["at"]).groups())
-        assert near + spread + arc[name]["wide"][1] / 2 <= 111.0, name
+    assert arc["Edge"]["wide"] == (15, 15) and "100.0 * User.Scale - 7.5 * pow(User.Scale, 0.4)" in arc["Edge"]["at"]
+    assert arc["Edge"]["life"][1] == pytest.approx(0.1 + GENERAL.RUN) and "/ 0.1)" in arc["Edge"]["alpha"]
+    assert [name for name, spec in arc.items() if spec["material"] != "MI_FX_Billow"] == ["Edge"]
+    near, spread = map(float, re.search(r"\((\d+\.\d) \+ rand\((\d+\.\d)\)\) \* User\.Scale", arc["Dust"]["at"]).groups())
+    assert near + spread + arc["Dust"]["wide"][1] / 2 <= 111.0
     # A third of a turn, as wide as one of the three in which the game draws a blow all round.
     assert GENERAL.HALF * 2 == pytest.approx(2.094, abs=0.02)
 
@@ -103,5 +114,10 @@ def test_what_follows_is_sized_in_its_own_words():
 
 def test_a_beginning_is_seen_from_its_first_moment():
     begins = EFFECTS["NS_Cast_Windup"]
+    # NO PLAIN BALL OF LIGHT: of a soft light a little less than half its width is seen, which is a fist's.
+    assert begins["Heart"]["wide"][1] <= 24
+    # DRAWN INTO THE HAND: flames in a warm colour's, splinters in a cold one's, and never both.
+    assert begins["Flames"]["alpha"].startswith(GENERAL.WARM) and begins["Splinters"]["alpha"].startswith(f"(1.0 - {GENERAL.WARM})")
+    assert not [name for name in ("Smoke", "Flames", "Splinters", "Drawn") if f"{GENERAL.AROUND} * (-" not in begins[name]["speed"]]
     assert begins["Smoke"]["alpha"].startswith("min(1.0, 0.5 +") and begins["Heart"]["grow"].startswith("0.35 +")
     assert max(spec["life"][1] for spec in begins.values()) <= 0.45

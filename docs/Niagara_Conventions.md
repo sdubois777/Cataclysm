@@ -999,8 +999,12 @@ transparency.
 that rises through the shape, so the thin parts go first and the brightest last. A flame that fades looks like a picture of
 a flame being turned down.
 
-**How the project's own effects are built.** Three scripts, each of which only builds from nothing:
-`tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials, and
+**Smoke and dust are the exception, since 2026-12-24.** Eaten away, a soft cloud gets a hard, grainy edge, and from eight metres it
+looked like splashed paint. `MI_FX_Billow` thins out instead: its edge is as wide as the whole shape (`Softness` 1).
+
+**How the project's own effects are built.** Four scripts, each of which only builds from nothing:
+`tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials,
+`tools/generate_matter_materials.py` four more of each (soft smoke, slag, splashes, cracks), and
 `tools/generate_skill_effects.py` the systems, whose numbers can be read and changed there. The last one runs the
 engine's own Niagara tools from a script, without the open editor.
 

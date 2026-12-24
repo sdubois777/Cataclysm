@@ -543,6 +543,16 @@ namespace CataclysmEnemyFilm
 		return Of.IsEmpty() ? -1.0f : Of[Of.Num() / 2];
 	}
 
+	float Mean(const TArray<float>& Of)
+	{
+		double Sum = 0.0;
+		for (const float One : Of)
+		{
+			Sum += One;
+		}
+		return Of.IsEmpty() ? -1.0f : static_cast<float>(Sum / Of.Num());
+	}
+
 	/** The middle of each stretch a phase was measured in, in turn: how far they lie apart says what the figure is worth. */
 	FString Each(const TArray<float>& Of, int32 Stretches)
 	{
@@ -581,8 +591,8 @@ namespace CataclysmEnemyFilm
 			const int32 Stretches = FMath::Max(FMath::RoundToInt(Seconds / (PhaseSeconds * UE_ARRAY_COUNT(Phases))), 1);
 			UE_LOG(LogCataclysm, Display, TEXT("ENEMY FILM COST: %s: each stretch: game thread %s, graphics card %s"), Phases[Index],
 				   *Each(Its.Game, Stretches), *Each(Its.Graphics, Stretches));
-			UE_LOG(LogCataclysm, Display, TEXT("ENEMY FILM COST: %s: in the middle %.3f ms of the game thread and %.3f ms of the graphics card, %d frames, %s round"),
-				   Phases[Index], Middling(Its.Game), Middling(Its.Graphics), Frames, Run.bFilming ? TEXT("second") : TEXT("first"));
+			UE_LOG(LogCataclysm, Display, TEXT("ENEMY FILM COST: %s: in the middle %.3f ms of the game thread and %.3f ms of the graphics card, on the average %.3f and %.3f, %d frames, %s round"),
+				   Phases[Index], Middling(Its.Game), Middling(Its.Graphics), Mean(Its.Game), Mean(Its.Graphics), Frames, Run.bFilming ? TEXT("second") : TEXT("first"));
 			Its = FTimes();
 		}
 		Set(TEXT("Cataclysm.EnemyEffects"), TEXT("1"));
