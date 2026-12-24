@@ -107,6 +107,8 @@
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmVoidlingCharacter.h"
+#include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmWatcherCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmChampionCharacter.h"
@@ -2436,6 +2438,8 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmRiftDuelistCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Voidling:
 		return ACataclysmVoidlingCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Angler:
+		return ACataclysmAnglerCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2588,6 +2592,11 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	// AND ITS SECOND, step 5b (2026-12-21): no armour, as the Imp, whose figures it has.
 	case ECataclysmDungeonCreature::Voidling:
 		Build(VoidlingRarityStep, VoidlingHealth, VoidlingAttackDamage, nullptr);
+		break;
+
+	// AND ITS ESCORT, 2026-12-23.
+	case ECataclysmDungeonCreature::Angler:
+		Build(AnglerRarityStep, AnglerHealth, AnglerAttackDamage, &AnglerArmour);
 		break;
 
 	default:
@@ -3270,7 +3279,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		TEXT("Put %d creatures on the dungeon floor now and %d more arrive over "
 			 "the next %d frames, %d in all, in %d groups: %d Imps, %d "
 			 "Hellhounds, %d Brutes, %d Abyssal Wardens, %d Corrupted Sentinels, "
-			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists and %d Voidlings. The floor has %d "
+			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists, %d Voidlings and %d Anglers. The floor has %d "
 			 "walkable cells and the density asked for %d. No creature stands within %d cells of "
 			 "where the player arrives. It is %s, and its modifiers are worth "
 			 "%.1f. It is wave %d of this arena, it notices from %.1f times the "
@@ -3289,6 +3298,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::Lich),
 		Population.HowMany(ECataclysmDungeonCreature::RiftDuelist),
 		Population.HowMany(ECataclysmDungeonCreature::Voidling),
+		Population.HowMany(ECataclysmDungeonCreature::Angler),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
 		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn
@@ -3473,6 +3483,30 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassAtRung(TSu
 	return Kind;
 }
 
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassAtRungHere(TSubclassOf<ACataclysmEnemyCharacter> Kind,
+																				  int32 Rung) const
+{
+	if (Rung >= ACataclysmEnemyCharacter::FirstBossRarityStep && Kind == ACataclysmGatekeeperCharacter::StaticClass()
+		&& DungeonCataclysm == ECataclysmType::Void && !IsTheCataclysmBossFloor() && !IsALair())
+	{
+		return ACataclysmWatcherCharacter::StaticClass();
+	}
+	return ClassAtRung(Kind, Rung);
+}
+
+bool ACataclysmDungeonGameMode::APullMayBegin() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() >= NoPullBeforeSeconds;
+}
+
+void ACataclysmDungeonGameMode::NoteAPull(float Seconds)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		NoPullBeforeSeconds = World->GetTimeSeconds() + Seconds;
+	}
+}
+
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
 	int32 FixedRung)
@@ -3491,7 +3525,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
 		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
-		: ClassAtRung(ClassFor(Placement.Creature), FixedRung);
+		: ClassAtRungHere(ClassFor(Placement.Creature), FixedRung);
 	if (!Class)
 	{
 		return nullptr;
@@ -7844,7 +7878,8 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(
 	}
 	// AND A CREATURE WHOSE KIND HAS A BOSS OF ITS OWN, BY ITS RUNG, as `SpawnPlacedCreature` chose its class.
 	const TSubclassOf<ACataclysmEnemyCharacter> Kind = FCataclysmSaveApply::ClassForArchetype(Saved.ArchetypeRow);
-	const TSubclassOf<ACataclysmEnemyCharacter> AtItsRung = ClassAtRung(Kind, Saved.RarityStep);
+	const TSubclassOf<ACataclysmEnemyCharacter> AtItsRung =
+		Saved.bRisenFromTheDead ? ClassAtRung(Kind, Saved.RarityStep) : ClassAtRungHere(Kind, Saved.RarityStep);
 	return AtItsRung != Kind ? AtItsRung : nullptr;
 }
 

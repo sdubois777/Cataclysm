@@ -84,6 +84,12 @@ enum class ECataclysmDungeonCreature : uint8
 	 */
 	Voidling,
 
+	/**
+	 * The Void's caster, 2026-12-23, which pulls the player into company: the Void's escort in place of the Succubus
+	 * (`FCataclysmFloorPopulator::EscortFor`). After the Voidling, for the same reason.
+	 */
+	Angler,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };
@@ -386,8 +392,8 @@ public:
 
 	/**
 	 * The creature that escorts one group in `SuccubusEscortsOnePackIn` on a floor of this Cataclysm's dungeon: the
-	 * Lich for Death, which raises what the player kills beside the group it escorts, and the Succubus for every other
-	 * Cataclysm. The owner's ruling of 2026-11-26: "the Lich replaces the Succubus as the escort that joins one group in
+	 * Lich for Death, which raises what the player kills beside the group it escorts, the Angler for the Void
+	 * (2026-12-23), and the Succubus for every other Cataclysm. The owner's ruling of 2026-11-26: "the Lich replaces the Succubus as the escort that joins one group in
 	 * four". The escort is placed inside the same cells either way (`CataclysmPopulationSuccubusAuraCells`, 8 m), which
 	 * a raiser needs as much as a buffer: the deaths it raises are the group's.
 	 */

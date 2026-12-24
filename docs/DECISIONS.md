@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Void has its own floor boss, the Watcher, and its own caster, the Angler
+
+**NEITHER GOES INTO A BUILD FOR THE OWNER BEFORE ITS OWN BODY IS THERE AND SEEN.** The fights are written; the Watcher wears the Gatekeeper's body and the Angler
+the Succubus's, and nobody has played either. Everything that depends on a body stands in `CataclysmVoidBodies.cpp`, which the new bodies fill.
+
+**THE OWNER, 2026-12-23**, chose the Watcher out of three bosses for the Void's ordinary dungeons and agreed to the Angler, both by a yes to the coordinating
+session's page. The coordinating session accepted the numbers the same day. The fights are in `docs/Cataclysm_GDD_v2.md`: "The bosses of the last floors" and
+"The Angler".
+
+**THE WATCHER IS A GATEKEEPER BY ITS ROW.** A boss floor is as strong as it was, and every rule that asks for a floor's boss finds it. The dungeon game mode makes a
+Gatekeeper at the Boss rung the Watcher in a dungeon the Void sent, when it is placed and when a save is loaded. A Hollow's sleeps, as its boss did.
+
+**JUDGEMENTS OF THE WRITING SESSION**, accepted by the coordinating session the same day:
+- **Stare begins only at somebody an eye already sees**, within 22.5 degrees of its look. Waiting until it had turned, as a shot does, would stop every attack of its
+  while the player runs round it. **Running round it is a full answer to one eye, and at half health, with three eyes, no longer a full one: that is the idea of
+  the fight.**
+- **The Gatekeeper's 3 seconds between attacks in the first half, and 2 seconds from half health on**, when the two other eyes open; each blow's damage stays. The 2
+  seconds are the coordinating session's addition: the owner's boss fights last 22 to 56 seconds, which at one attack every 4.4 seconds is 5 to 12 attacks. Dropping an eye takes no attack's place. It walks until it is 5 m away, and Stamp reaches 6 m.
+- **An Angler does not pull where a wall would stop the drag**, and 4 seconds pass after a pull before the next on that floor.
+- **What that makes of its damage**, worked out and not measured, for somebody within 5 m whom every blow hits, in shares of the ordinary hit a second. Watcher: 0.34
+  with one eye and 0.41 with three, an attack every 4.4 and 3.4 seconds; the dropped eyes add 0.13. Gatekeeper: 0.29 above 30% health, 0.40 below it, which is about
+  0.35 over his second half; his burning ground is not in it. So without its eyes the Watcher deals 18% more than he does in the first half and
+  16% more in the second, and with them about 62% and 51% more.
+- **The Angler is not counted yet in the share of heavily armoured creatures** the player's skills are weighed by: no build has it before its body. Counted, the share
+  is 5 of 17 instead of 5 of 16, and Sundering Arc goes from 309% to 310%; no other skill moves. **It is counted again
+  once, when the new creatures of Death and the Void are all in**, so that Sundering Arc does not change with each of them.
+
+**SPECIFIC TO THIS GAME, read off no other**: the wedge that burns where an eye looks with gaps between three of them, the dropped eyes, and a pull towards the nearest
+group. That one pull runs at a time is the fairness the owner's page promised.
+
+---
+
 ## 2026-12-23 — The Void's Quest dungeon is four floors, and the player holds two seals on each
 
 **SAID FIRST.** Nobody has played it. The seals are plain shapes until their models are made, and nothing is drawn over the closed stairs. The console variable

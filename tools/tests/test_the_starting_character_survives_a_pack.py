@@ -936,7 +936,8 @@ def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type
 
     `escorts` JOINS ONE GROUP IN FOUR TO ITS CATACLYSM'S ESCORT, last in the list, as `FCataclysmFloorPopulator` places
     it: the game draws a 1 in `SuccubusEscortsOnePackIn` chance for each group, and the escort is a Lich on a Death
-    floor and a Succubus otherwise (`EscortFor`), at a rarity drawn on its own. A War floor places squads and no
+    floor and a Succubus otherwise, at a rarity drawn on its own. ON A VOID FLOOR THE GAME'S ESCORT IS THE ANGLER SINCE
+    2026-12-23 (`EscortFor`); the Succubus stands in for it here, as Demonic's groups do for the Void's. A War floor places squads and no
     escort. From streams of their own, so the group is the same with and without escorts. The game places the escort
     only where a cell stands within its aura of the group; every group here is given that cell."""
     rng = random.Random(key)

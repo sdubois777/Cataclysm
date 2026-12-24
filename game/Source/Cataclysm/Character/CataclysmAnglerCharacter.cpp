@@ -1,0 +1,222 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Character/CataclysmAnglerCharacter.h"
+
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmVoidBodies.h"
+#include "Components/CapsuleComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameplayTagContainer.h"
+
+// THE LICH'S BOLT'S, a spell that flies. The pull strikes an area at once, from afar, as the Void Nexus's Devour.
+const TCHAR* ACataclysmAnglerCharacter::BoltTags = TEXT("Type.Spell, Type.Projectile");
+const TCHAR* ACataclysmAnglerCharacter::PullTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+
+ACataclysmAnglerCharacter::ACataclysmAnglerCharacter()
+{
+	ArchetypeRow = TEXT("Angler");
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Angler();
+	CreatureLabel = TEXT("Angler");
+	BodyMeshPath = Body.MeshPath;
+	AnimationFolder = Body.AnimationFolder;
+	IdleClipName = Body.Idle;
+	JogClipName = Body.Walk;
+	DeathClipNames = {Body.Death};
+	for (const TCHAR* Attack : {TEXT("Pull"), TEXT("Bolt")})
+	{
+		const FCataclysmVoidClip* Clip = Body.ClipOf(Attack);
+		AbilityClipNames.Add(Clip ? Clip->Clip : nullptr);
+		AbilityReleaseSeconds.Add(Clip ? Clip->StrikeSeconds : 0.0f);
+	}
+	AbilitiesItStandsFor = {PullAbility, BoltAbility};
+	BodyScale = Body.MeshScale;
+	CapsuleHalfHeightCm = Body.CapsuleHalfHeightCm;
+	SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
+
+	MeleeReachCm = BoltRangeCm;
+	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
+	ResistancePercent = DesignedResistancePercent;
+	CritChancePercent = DesignedCritChancePercent;
+	CritMultiplierPercent = DesignedCritMultiplierPercent;
+	EvasionPercent = DesignedEvasionPercent;
+	EnergyShieldFraction = DesignedEnergyShieldFraction;
+	NoticeRadiusCm = AnglerNoticeRadiusCm;
+	GetCapsuleComponent()->InitCapsuleSize(Body.CapsuleRadiusCm, Body.CapsuleHalfHeightCm);
+	GetCharacterMovement()->MaxWalkSpeed = DesignedWalkSpeedCmPerSecond;
+	GetCharacterMovement()->RotationRate = FRotator(0.0f, DesignedTurnRateDegreesPerSecond, 0.0f);
+}
+
+TArray<FCataclysmEnemyAbility> ACataclysmAnglerCharacter::EnemyAbilities() const
+{
+	FCataclysmEnemyAbility Pull;
+	Pull.Name = TEXT("Pull");
+	Pull.MaxRangeCm = PullRangeCm;
+	Pull.CooldownSeconds = PullCooldownSeconds;
+	Pull.WindUpSeconds = PullWindUpSeconds;
+	Pull.DamagePercent = PullDamagePercent;
+	Pull.Shape = ECataclysmSkillShape::Strike;
+	Pull.MarkerRadiusCm = PullRadiusCm;
+	// IT DRAWS ITS OWN, because the circle lies neither round itself nor round its target.
+	Pull.bDrawsNoMarker = true;
+
+	// HELD BACK, by a phase no fight reaches, while another pull is on this floor and where a wall would stop the drag.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr)
+	{
+		const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld());
+		FVector Place;
+		// THE SEARCH FOR A PLACE LAST, and for nobody out of its range: it asks every creature of the floor.
+		const bool bNear = FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) <= PullRangeCm;
+		if ((Mode && !Mode->APullMayBegin()) || (bNear && !FindsAPlaceFor(*Target, Place)))
+		{
+			Pull.Phase = PhaseNeverReached;
+		}
+	}
+
+	FCataclysmEnemyAbility Bolt;
+	Bolt.Name = TEXT("Bolt");
+	Bolt.MaxRangeCm = BoltRangeCm;
+	Bolt.WindUpSeconds = BoltWindUpSeconds;
+	Bolt.DamagePercent = BoltDamagePercent;
+	Bolt.Shape = ECataclysmSkillShape::Projectile;
+	Bolt.bArcsOntoItsTarget = false;
+	Bolt.MarkerRadiusCm = BoltRadiusCm;
+	// A QUICK CAST, as the Lich's: the bolt in flight is the warning.
+	Bolt.bDrawsNoMarker = true;
+	Bolt.bIsBasicAttack = true;
+	return {Pull, Bolt};
+}
+
+bool ACataclysmAnglerCharacter::FindsAPlaceFor(const AActor& Target, FVector& OutPlace) const
+{
+	// THE GROUP NEAREST TO WHOM IT PULLS, by the middle of those of it that live. ITSELF WHEN THERE IS NONE.
+	const FVector From = FeetOf(&Target);
+	FVector To = FeetOf(this);
+	if (const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld()))
+	{
+		TMap<int32, TPair<FVector, int32>> Groups;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& One : Mode->FloorEnemies)
+		{
+			if (IsValid(One) && One->PackGroup != INDEX_NONE && !One->IsA<ACataclysmAnglerCharacter>()
+				&& One->GetGenericTeamId() == GetGenericTeamId() && !One->TakesNoHostileAction()
+				&& !UCataclysmSkillEffects::IsDead(One))
+			{
+				TPair<FVector, int32>& Group = Groups.FindOrAdd(One->PackGroup, {FVector::ZeroVector, 0});
+				Group.Key += One->GetActorLocation();
+				++Group.Value;
+			}
+		}
+		double Nearest = TNumericLimits<double>::Max();
+		for (const TPair<int32, TPair<FVector, int32>>& Group : Groups)
+		{
+			const FVector Middle = Group.Value.Key / Group.Value.Value;
+			if (const double Away = FVector::Dist2D(Middle, From); Away < Nearest)
+			{
+				Nearest = Away;
+				To = Middle;
+			}
+		}
+	}
+	const FVector Way(To.X - From.X, To.Y - From.Y, 0.0);
+	// NOT PAST THEM, when they stand nearer than that already.
+	const float Along = static_cast<float>(FMath::Min(Way.Size(), static_cast<double>(PullMiddleFromThePlayerCm)));
+	OutPlace = From + Way.GetSafeNormal() * Along;
+	return ACataclysmDungeonFloor::FloorAlong(GetWorld(), From, Way, Along) >= Along;
+}
+
+void ACataclysmAnglerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
+{
+	Super::BeginEnemyAbilityWindUp(Index, Target);
+	if (Index != PullAbility || !Target)
+	{
+		return;
+	}
+	FindsAPlaceFor(*Target, PullPlace);
+	PullPlace = ACataclysmEnemyController::FloorUnder(this, PullPlace);
+	if (ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld()))
+	{
+		// ONE THAT IS STOPPED, by its death or a stun, still takes its time from the others.
+		Mode->NoteAPull(PullWindUpSeconds + DragSeconds + RestAfterAPullSeconds);
+	}
+	MarkUntilTheStrike(PullAbility, ACataclysmTelegraphMarker::ShowCircle(
+		this, PullPlace, PullRadiusCm, PullWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
+}
+
+void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	if (Index == BoltAbility)
+	{
+		LastShotFired = ACataclysmProjectile::Fire(
+			this, GetActorLocation() + FVector(0.0, 0.0, FCataclysmVoidBodies::Angler().ShotAboveMiddleCm), AimedAt,
+			BoltRadiusCm, BoltSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, BoltDamagePercent,
+			UCataclysmSkillShapes::TagsFromCell(BoltTags), /*bInBurns=*/false, /*InBodyMesh=*/nullptr,
+			/*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f,
+			/*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
+		return;
+	}
+	if (Index != PullAbility)
+	{
+		return;
+	}
+	if (OwnMarkersAbility != PullAbility)
+	{
+		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack: where it was aimed.
+		PullPlace = AimedAt;
+	}
+	DismissOwnMarkers();
+	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(PullTags);
+	BeingDragged.Reset();
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(World, this, PullPlace + FVector(0.0, 0.0, 90.0),
+																PullRadiusCm))
+	{
+		UCataclysmSkillEffects::ApplyHit(this, One, PullDamagePercent, HitTags);
+		BeingDragged.Add(One);
+	}
+	DragBeganAtSeconds = DraggedLastAtSeconds = World->GetTimeSeconds();
+}
+
+void ACataclysmAnglerCharacter::StepItsOwnRules()
+{
+	const UWorld* World = GetWorld();
+	if (!World || BeingDragged.IsEmpty())
+	{
+		return;
+	}
+	// FAST ENOUGH FROM THE CIRCLE'S EDGE, and never longer than the drag lasts, however long this frame was.
+	const double Now = FMath::Min(World->GetTimeSeconds(), DragBeganAtSeconds + DragSeconds);
+	const float Step = static_cast<float>(Now - DraggedLastAtSeconds) * PullRadiusCm / DragSeconds;
+	DraggedLastAtSeconds = Now;
+	for (const TWeakObjectPtr<AActor>& One : BeingDragged)
+	{
+		if (One.IsValid() && !UCataclysmSkillEffects::IsDead(One.Get()))
+		{
+			UCataclysmSkillEffects::DrawSteadily(this, One.Get(), PullPlace, Step);
+		}
+	}
+	if (World->GetTimeSeconds() >= DragBeganAtSeconds + DragSeconds)
+	{
+		BeingDragged.Reset();
+	}
+}
+
+void ACataclysmAnglerCharacter::HandleDeath()
+{
+	Super::HandleDeath();
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		BeingDragged.Reset();
+	}
+}

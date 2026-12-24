@@ -1489,6 +1489,21 @@ public:
 	 */
 	static TSubclassOf<ACataclysmEnemyCharacter> ClassAtRung(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung);
 
+	/**
+	 * `ClassAtRung` for a creature of the dungeon being walked: a Gatekeeper at the Boss rung is the Watcher in a dungeon the
+	 * Void sent. Not on a Cataclysm Boss's own floor, whose boss `CataclysmBossClassFor` names, and not in an Abomination
+	 * lair. 2026-12-23.
+	 */
+	TSubclassOf<ACataclysmEnemyCharacter> ClassAtRungHere(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung) const;
+
+	/**
+	 * ONE ANGLER'S PULL AT A TIME: whether one may begin now, and that one has begun, which keeps every other from beginning
+	 * for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23.
+	 */
+	bool APullMayBegin() const;
+	void NoteAPull(float Seconds);
+	double NoPullBeforeSeconds = 0.0;
+
 	// ----------------------------------------------------------------------
 	// The stairs down
 	// ----------------------------------------------------------------------

@@ -750,6 +750,17 @@ ARCHETYPES: dict[str, Archetype] = {
             resistance=0.0,
             body_radius=0.30,
         ),
+        # THE VOID'S ESCORT, in place of the Succubus as the Lich is Death's. The owner agreed to it on 2026-12-23. Its
+        # damage per second is a third below those two's, which is the price of its pull. Every figure is a judgement.
+        Archetype(
+            name="Angler",
+            cataclysm="Void",
+            role="Ranged caster. Shoots, and drags the player into the nearest group",
+            health_share=1.0, damage_share=0.60, armor_share=0.20,
+            attack_interval=1.5, crit_chance=10.0, crit_multiplier=200.0,
+            move_speed=3.0, evasion=0.0, energy_shield_fraction=0.30,
+            resistance=15.0,
+        ),
     )
 }
 

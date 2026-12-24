@@ -9,6 +9,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
+#include "Character/CataclysmWatcherCharacter.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 #include "UObject/UObjectIterator.h"
 
@@ -218,8 +219,9 @@ bool FCataclysmFightCameraOthersTest::RunTest(const FString& Parameters)
 			WithADistance.Add(It->GetName());
 		}
 	}
-	TestEqual(TEXT("**one creature has a distance of its own**"), FString::Join(WithADistance, TEXT(", ")),
-			  FNexus::StaticClass()->GetName());
+	WithADistance.Sort();
+	TestEqual(TEXT("**the Void's two bosses have a distance of their own**"), FString::Join(WithADistance, TEXT(", ")),
+			  FNexus::StaticClass()->GetName() + TEXT(", ") + ACataclysmWatcherCharacter::StaticClass()->GetName());
 
 	FNexusFight Fight(*this);
 	ACataclysmPsykerCharacter* Boss = Fight.Player ? Fight.Stand<ACataclysmPsykerCharacter>() : nullptr;

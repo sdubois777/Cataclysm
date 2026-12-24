@@ -1232,6 +1232,29 @@ int32 ACataclysmDungeonFloor::RevealAround(FIntPoint Cell)
 	return Newly;
 }
 
+float ACataclysmDungeonFloor::FloorAlong(const UWorld* World, const FVector& From, const FVector& Way, float MostCm)
+{
+	const TActorIterator<ACataclysmDungeonFloor> Found(World);
+	const ACataclysmDungeonFloor* Floor = Found ? *Found : nullptr;
+	if (!Floor || !Floor->IsBuilt())
+	{
+		return MostCm;
+	}
+	constexpr float StepCm = 25.0f;
+	const FVector Along = Way.GetSafeNormal2D();
+	float Gone = 0.0f;
+	while (Gone < MostCm)
+	{
+		const float Next = FMath::Min(Gone + StepCm, MostCm);
+		if (!Floor->GetPlan().IsFloor(Floor->CellOfWorld(From + Along * Next)))
+		{
+			break;
+		}
+		Gone = Next;
+	}
+	return Gone;
+}
+
 FVector2D ACataclysmDungeonFloor::CellPositionOfWorld(FVector World) const
 {
 	// `CellOfWorld` WITHOUT THE ROUNDING, and the same arithmetic, so the two cannot disagree about which cell.

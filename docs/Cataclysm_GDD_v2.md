@@ -6165,6 +6165,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Centurion | 1.6 s | 1.4 m | **No**, for its basic attack |
 | Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
 | Voidling | 0.9 s | 0.2 m | **No** |
+| Angler | 1.5 s | 1.2 m | **No**, for its basic attack |
 
   
 
@@ -6297,6 +6298,7 @@ Three conditions follow, and `sim/cataclysm_sim/enemy_abilities.py` checks all t
 | The Archer's Arrow | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Gunner's Spread Shot | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Psyker's Psychic Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
+| The Angler's Bolt | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
 
   
 
@@ -6777,7 +6779,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's two. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23.
 
   
 
@@ -6975,7 +6977,7 @@ The ring behaviour is not scripted. It is what crowd avoidance produces when twe
 
 **A modifier belonging to a different Cataclysm is not a clash**, because that enemy can never roll it. Two Demonic modifiers, Abyssal Aura and Infernal Brand, are also named in the effect table and are therefore closed to Demonic enemies as innate abilities. Nothing else is.
 
-**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist and Voidling.
+**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist and Voidling. Since 2026-12-23 the Void has no Succubus either: the Angler escorts in its place.
 
   
 
@@ -7992,6 +7994,21 @@ It clings from further off than it bites, so what it bites is mostly the player'
 
   
 
+### **The Angler**
+
+**The Angler is the Void's caster, and it pulls the player into company.** The project owner agreed to it on 2026-12-23. It is tall, thin and bent, black and wet, with one closed eye for a face and one arm far too long, from which threads hang. **It escorts one group in four on every floor of a Void dungeon, in the Succubus's place.** It wears the Succubus's body until its own is made. Its damage each second is a third below the Succubus's, which is the price of its pull; every figure here is a judgement, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Pull | Special | Strike | `Radius=5.0; Angle=360` | a 10 s cooldown | Yes: a circle for 1.3 s |
+| Bolt | Basic | Projectile | `Range=8; Radius=0.5; Speed=1200` | its 1.5 s attack interval | No: a quick cast, 0.5 s |
+
+#### **It drags the player to the nearest group**
+
+It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. With no group on the floor it pulls towards itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
+
+**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop.
+
 # **XI. Cataclysm Quest Mechanics**
 
 Each Cataclysm has a unique world mechanic that layers onto the standard dungeon defense gameplay. These mechanics define the strategic challenge of each run and must be addressed to unlock the Cataclysm boss dungeon.
@@ -8088,6 +8105,19 @@ Four Unburied come with him, and four more at the phase change. **At 40% health*
 | Throw | Second phase only: one of its own dead, who then gets up and fights. A circle of 2.5 metres, 1.1 seconds, every 8 seconds, 150% |
 
 **At half health** it rises and walks upright; from then on it throws, and Feed takes five.
+
+**The Watcher: ordinary Void dungeons.** One wet violet eye, taller than the player, between rings of teeth of bone, on six thick black arms. The player stands where it does not look. It turns only 50 degrees a second, so somebody close to it can run round it faster than it turns. It wears the Gatekeeper's body until its own is made.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Stamp | A circle of 3 metres where the player stands, 1.26 seconds, its ordinary attack, 100% |
+| Stare | A wedge of 45 degrees and 12 metres, 1.5 seconds, every 6 seconds at most, 150%. It begins one only at somebody an eye of its already sees |
+| Snap | A circle of 5 metres round itself, 1.5 seconds, every 10 seconds, when the player is that near, 200% |
+| Dropped Eye | Every 12 seconds an eye falls beside it, two at most. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing |
+
+- **At half health it opens two more eyes**, a third of a circle apart. All three wedges warn and strike at the same moment; the player stands in one of the gaps between them. From then on 2 seconds pass between its attacks instead of 3.
+- **Its eyes die with it**, and dropping one takes no attack's place. The fight is seen from 12 metres.
+- **In a Hollow it sleeps** until the last seal is shut.
 
 **The Champion: ordinary War dungeons.** He keeps the Centurion's greatsword, throw and return, and his guard. His swords in the ground say where he will be next.
 

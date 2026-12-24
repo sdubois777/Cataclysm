@@ -28,6 +28,7 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Centurion:			return TEXT("Centurion");
 	case ECataclysmDungeonCreature::RiftDuelist:		return TEXT("RiftDuelist");
 	case ECataclysmDungeonCreature::Voidling:			return TEXT("Voidling");
+	case ECataclysmDungeonCreature::Angler:				return TEXT("Angler");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -42,7 +43,15 @@ int32 FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout L
 
 ECataclysmDungeonCreature FCataclysmFloorPopulator::EscortFor(ECataclysmType Cataclysm)
 {
-	return Cataclysm == ECataclysmType::Death ? ECataclysmDungeonCreature::Lich : ECataclysmDungeonCreature::Succubus;
+	switch (Cataclysm)
+	{
+	case ECataclysmType::Death:
+		return ECataclysmDungeonCreature::Lich;
+	case ECataclysmType::Void:
+		return ECataclysmDungeonCreature::Angler;
+	default:
+		return ECataclysmDungeonCreature::Succubus;
+	}
 }
 
 FCataclysmFloorPopulator::FWarSquadShape FCataclysmFloorPopulator::WarSquadShapeFor(int32 SquadRung)
@@ -828,7 +837,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		{
 			FCataclysmEnemyPlacement Escort;
 			Escort.Cell = Plan.CellAt(Nearby[Spare].Value);
-			// THE SENDING CATACLYSM'S ESCORT: the Lich for Death, the Succubus otherwise. 2026-11-26.
+			// THE SENDING CATACLYSM'S ESCORT: `EscortFor`. 2026-11-26.
 			Escort.Creature = EscortFor(Brief.Cataclysm);
 			Escort.Pack = Pack;
 

@@ -434,6 +434,12 @@ public:
 	/** Whether `Build` has run and produced ground to stand on. */
 	bool IsBuilt() const;
 
+	/**
+	 * How far one can go straight from `From` along `Way` over this world's floor before it ends, `MostCm` at most. All of
+	 * it in a world with no built floor, which has no walls to ask about. To a quarter of a metre.
+	 */
+	static float FloorAlong(const UWorld* World, const FVector& From, const FVector& Way, float MostCm);
+
 	// ----------------------------------------------------------------------
 	// What the player has seen of it. Issue #2805
 	// ----------------------------------------------------------------------
