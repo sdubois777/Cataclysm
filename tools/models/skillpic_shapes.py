@@ -96,6 +96,101 @@ def hammer():
     return head, iron, shaft
 
 
+class AxeBlade:
+    """One broad axe blade in the XZ plane, its edge toward `side` X: `x` and `up`/`down` say how high it reaches above and below at how far out."""
+
+    def __init__(self, x, up, down, edge, bow, middle, thick=1.5, side=1):
+        self.x, self.up, self.down = np.array(x, float), up, down
+        self.edge, self.bow, self.middle, self.thick, self.side = edge, bow, middle, thick, side
+
+    def box(self):
+        low, high = min(self.down) - 1, max(self.up) + 1
+        a, b = sorted((self.x[0] * self.side, (self.edge + 1) * self.side))
+        return np.array((a, -self.thick - 0.5, low)), np.array((b, self.thick + 0.5, high))
+
+    def __call__(self, p):
+        x, y, z = p[..., 0] * self.side, np.abs(p[..., 1]), p[..., 2]
+        # THE EDGE is a part of a wide circle.
+        to_edge = self.edge - self.bow * ((z - self.middle) / max(self.up[-1] - self.middle, 1)) ** 2 - x
+        flat = np.maximum(np.maximum(-to_edge, self.x[0] - x), np.maximum(z - np.interp(x, self.x, self.up), np.interp(x, self.x, self.down) - z) * 0.8)
+        t = np.interp(to_edge, (0, 0.5, 2.6, 3.0, 9.0, 18.0), (0.03, 0.16, 0.50, 0.62, 0.80, self.thick))
+        return np.maximum(flat, y - t)
+
+
+class Lifted:
+    """A shape that stands `up` higher."""
+
+    def __init__(self, up, shape):
+        self.shape, self.up = shape, np.array((0, 0, up), float)
+
+    def box(self):
+        low, high = self.shape.box()
+        return low + self.up, high + self.up
+
+    def __call__(self, p):
+        return self.shape(p - self.up)
+
+
+def bearded(side=1):
+    """The outline of the one-handed axe's blade: narrow at the shaft, broad at the edge, and drawn down into a beard."""
+    return AxeBlade((0, 2.5, 6, 10, 14, 18.5), (3.2, 3.0, 3.6, 5.6, 8.6, 11.8), (-3.2, -3.0, -3.8, -8.0, -12.2, -15.5), 18.2, 4.6, -1.5, 1.7, side)
+
+
+def axe():
+    """Fields for the blade, the iron on the shaft, and the shaft. The hand holds the origin; the blade looks to +X, about 44 cm above."""
+    up = 44.0
+    head = Field((-12, -3.4, up - 19), (20, 3.4, up + 15), 0.16)
+    head.add(Lifted(up, bearded()), 0.1)
+    head.add(Box((-0.2, 0, up), (3.0, 2.5, 4.0), 0.7), 0.9)
+    # A SHORT BENT SPIKE at the back.
+    back = spline(((-2, 0, up), (-6, 0, up + 0.5), (-10.5, 0, up - 1.6)), 10)
+    head.add(Tube(back, np.interp(np.linspace(0, 1, 10), (0, 0.4, 1), (2.6, 1.7, 0.15))), 1.0)
+    for z, out, r in ((up + 7.5, 16.5, 0.8), (up - 3.5, 18.4, 0.7), (up - 9.8, 16.6, 0.95), (up + 2.2, 18.6, 0.5), (up - 13.2, 14.6, 0.6)):
+        head.cut(Ball((out, 0, z), (r, 2, r * 0.8), (0, 25, 0)), 0.15)
+    iron = Field((-4, -4, up - 14), (4, 4, up + 8), 0.12)
+    iron.add(Tube(((0, 0, up - 4.5), (0, 0, up + 5.5)), (2.5, 2.2)), 0.1)
+    for y in (-1, 1):
+        iron.add(Box((0, y * 1.75, up - 8.5), (1.0, 0.35, 4.6), 0.25), 0.2)
+        for z in (up - 11.6, up - 7.6):
+            iron.add(Ball((0, y * 2.15, z), (0.6, 0.45, 0.6)), 0.15)
+    iron.add(Cone((0, 0, up + 5.4), (0, 0, up + 7.4), 2.1, 1.3), 0.3)
+    shaft = Field((-4, -4, -20), (4, 4, up + 4), 0.14)
+    shaft.add(Tube(spline(((0.8, 0, -17), (0.1, 0, -8), (0, 0, 6), (-0.4, 0, 20), (0, 0, up + 3)), 24), np.interp(np.linspace(0, 1, 24), (0, 0.15, 0.5, 1), (1.95, 1.45, 1.5, 1.75))), 0.1)
+    shaft.add(Ball((0.9, 0, -17.3), (2.5, 2.2, 1.6)), 0.6)
+    turns = np.linspace(0, 1, 240)
+    a = turns * 2 * np.pi * 14
+    shaft.add(Tube(np.stack((0.1 + 1.45 * np.cos(a), 1.45 * np.sin(a), -12 + 26 * turns), 1), 0.42), 0.15)
+    return head, iron, shaft
+
+
+def greataxe():
+    """The same for the greataxe: a blade on both sides, 88 cm above the hand, on a shaft of 170 cm."""
+    up = 88.0
+    head = Field((-31, -4, up - 27), (31, 4, up + 27), 0.24)
+    for side in (-1, 1):
+        head.add(Lifted(up, AxeBlade((0, 4, 9, 15, 21, 28.5), (4.6, 4.2, 6.0, 11.5, 17.0, 23.5), (-4.6, -4.2, -6.4, -12.5, -18.5, -24.5), 28.0, 7.5, -0.5, 2.2, side)), 0.1)
+        # EACH BLADE is cut open once behind its edge, and chipped.
+        head.cut(Ball((side * 12.5, 0, up - 0.5), (3.6, 5, 4.6)), 0.3)
+        for z, out, r in ((up + 12, 26.4, 1.2), (up - 4, 28.6, 0.9), (up - 15.5, 25.0, 1.3), (up + 4.5, 28.4, 0.7)):
+            head.cut(Ball((side * out, 0, z * 1.0 + side * 1.5), (r, 3, r * 0.8), (0, 25, 0)), 0.2)
+    head.add(Box((0, 0, up), (4.0, 3.2, 5.4), 0.9), 0.9)
+    iron = Field((-5, -5, up - 24), (5, 5, up + 19), 0.18)
+    iron.add(Tube(((0, 0, up - 7), (0, 0, up + 7.5)), (3.3, 3.0)), 0.1)
+    iron.add(Cone((0, 0, up + 7), (0, 0, up + 17.5), 2.5, 0.12), 0.5)
+    for y in (-1, 1):
+        iron.add(Box((0, y * 2.2, up - 14.5), (1.25, 0.45, 8.0), 0.3), 0.2)
+        for z in (up - 20.5, up - 15, up - 9.5):
+            iron.add(Ball((0, y * 2.75, z), (0.75, 0.55, 0.75)), 0.15)
+    shaft = Field((-4, -4, -84), (4, 4, up + 6), 0.2)
+    shaft.add(Tube(((0, 0, -80), (0, 0, -30), (0, 0, 20), (0, 0, up + 5)), (1.9, 1.75, 1.85, 2.2)), 0.1)
+    for low, high in ((-34, -6), (22, 50)):
+        turns = np.linspace(0, 1, 240)
+        a = turns * 2 * np.pi * 13
+        shaft.add(Tube(np.stack((1.75 * np.cos(a), 1.75 * np.sin(a), low + (high - low) * turns), 1), 0.55), 0.2)
+    shaft.add(Cone((0, 0, -78), (0, 0, -83), 2.6, 1.3), 0.4)
+    return head, iron, shaft
+
+
 def gloved_hand(step=0.13):
     """A right hand closed around a grip along Z, its arm going away toward -X. Fields for the glove, the plates on it, and the sleeve."""
     glove = Field((-24, -7.5, -9.5), (8, 9, 9.5), step)

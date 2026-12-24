@@ -26,6 +26,8 @@ POSES = {
     # RUN THROUGH from its right side to its left: thrown up from the floor, the back arched, the head torn back, the arms wide.
     "pierced": rig.Pose(body=(0, 10, 58), lean=(-8, 0, 8), back=(-26, 0, 0), head=(-10, 6, -14), jaw=34, hand_l=(48, -20, 50), hand_r=(-46, -34, 38), foot_l=(16, 2, 0), foot_r=(-17, 22, 0), hands=(-20, -10), claws=(20, 25), feet=(10, 30),
                         tail=(20, 0, -20, 20, 30, 30)),
+    # IT STANDS upright, turned to us, the head pulled aside from what struck its right shoulder.
+    "stands": rig.changed(rig.STAND, lean=(12, 6, 0), back=(4, 6, 0), head=(-14, 16, 18), jaw=34),
     # IT CROUCHES and does not know what comes down on it.
     "crouches": rig.changed(rig.STAND, lean=(34, 0, 0), back=(8, 0, 0), head=(-52, 0, -4), jaw=22),
 }

@@ -844,10 +844,12 @@ def main():
     folder, size, samples, *names = sys.argv[sys.argv.index("--") + 1:]
     folder, size = pathlib.Path(folder), int(size)
     folder.mkdir(parents=True, exist_ok=True)
+    import skillpic_demonic
+    pictures = PICTURES | skillpic_demonic.PICTURES
     for name in names:
         kit.fresh_scene()
         kit.use_graphics_card(int(samples))
-        PICTURES[name]()
+        pictures[name]()
         scene = bpy.context.scene
         only = [k for k in scene.objects if k.get("fuel_only")]
         for k in only:

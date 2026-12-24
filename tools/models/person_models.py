@@ -70,6 +70,10 @@ POSES = {
     "across": {"armed": False, "at": (0, 0, -5), "pelvis": (0, 0, 0), "belly": (-3, 0, 0), "chest": (-5, 0, 0), "neck": (-4, 0, 0), "head": (-8, 0, 0),
                "upperarm_l": (0.62, -0.42, -0.52), "forearm_l": (-0.30, -0.62, 0.72), "hand_l": (-0.35, -0.55, 0.75), "upperarm_r": (-0.55, -0.12, -0.82), "forearm_r": (0.28, -0.95, 0.16), "hand_r": (0.35, -0.92, 0.15),
                "leg_l": ((20, -8, 10), (0.4, -1, 0), 20, 0, 4), "leg_r": ((-20, 8, 10), (-0.4, -1, 0), -20, 0, 4), "fists": (1.0, 1.0)},
+    # THE RIGHT FIST raised upright beside the head, the left one low.
+    "raises": {"armed": False, "at": (0, 0, -6), "pelvis": (0, 0, 8), "belly": (-2, 0, 4), "chest": (-4, 0, 8), "neck": (4, 0, -6), "head": (6, 0, -10),
+               "upperarm_l": (0.45, 0.10, -0.90), "forearm_l": (0.10, -0.80, -0.55), "hand_l": (0.0, -0.8, -0.5), "upperarm_r": (-0.72, -0.55, -0.42), "forearm_r": (0.02, -0.28, 1), "hand_r": (0.05, -0.20, 1),
+               "leg_l": ((20, -14, 10), (0.4, -1, 0), 18, 0, 4), "leg_r": ((-20, 12, 10), (-0.4, -1, 0), -24, 0, 4), "fists": (0.95, 1.0)},
     # THE ARMS CROSSED over the chest, pulled tight, the head bent.
     "crossed": {"armed": False, "at": (0, 0, -4), "pelvis": (2, 0, 0), "belly": (6, 0, 0), "chest": (8, 0, 0), "neck": (10, 0, 0), "head": (12, 0, 0),
                 "upperarm_l": (0.28, -0.62, -0.74), "forearm_l": (-0.78, -0.12, 0.62), "hand_l": (-0.75, 0.05, 0.66), "upperarm_r": (-0.28, -0.34, -0.90), "forearm_r": (0.80, -0.16, 0.58), "hand_r": (0.76, 0.05, 0.64),
@@ -1267,6 +1271,10 @@ def assemble(folder, name, plain=False):
     for thing in list(bpy.context.scene.collection.objects):
         bpy.context.scene.collection.objects.unlink(thing)
         group.objects.link(thing)
+    # THE COLLECTION KNOWS where each fist holds a weapon: nine numbers of the turn, row by row, and the place.
+    for side in ("l", "r"):
+        turn, at = grip_of(turns, side)
+        group[f"grip_{side}"] = [float(k) for k in (*turn.ravel(), *(at - (0, 0, lowest)))]
     return group
 
 

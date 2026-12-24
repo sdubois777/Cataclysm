@@ -33,6 +33,27 @@ LOOKS = {
     "crater": {"front": ({"tall": 0.20, "tongue": 0.03, "thin": 0.3},), "sparks": 110},
     "upthrust": {"back": ({"tall": 0.22, "tongue": 0.035},), "front": ({"tall": 0.12, "tongue": 0.026},), "sparks": 60},
     "conflagration": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.35},), "front": ({"tall": 0.26, "tongue": 0.045, "base": 0.3},), "light": 0.8, "at": (0.5, 0.62, 0.40)},
+    # Axe, Fist, Greataxe
+    "carom": {"back": ({"tall": 0.10, "tongue": 0.022},), "line": 1.5, "sparks": 40, "spread": 0.4},
+    "harrower": {"back": (), "front": ({"tall": 0.11, "tongue": 0.02},), "sparks": 14, "spread": 0.35, "haze": (0.10, 0.018, 0.006)},
+    "butchers_heat": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.3},), "ramp": fire.BLOOD, "smoke": {"tall": 0.55, "tongue": 0.10, "base": 0.4}, "sparks": 6, "haze": (0.10, 0.008, 0.004), "spread": 0.3},
+    "butchers_bill": {"back": ({"tall": 0.12, "tongue": 0.03},), "sparks": 70},
+    "emberhaul": {"back": ({"tall": 0.09, "tongue": 0.018},), "line": 1.7, "sparks": 30, "spread": 0.45, "haze": (0.12, 0.022, 0.006)},
+    "searing_hook": {"back": ({"tall": 0.22, "tongue": 0.035}, {"tall": 0.12, "tongue": 0.02, "way": (-0.8, 0.5)}), "sparks": 60},
+    "blood_pyre": {"back": ({"tall": 0.13, "tongue": 0.022},), "line": 1.0, "sparks": 16, "spread": 0.35, "haze": (0.10, 0.010, 0.005)},
+    "martyrs_ember": {"back": (), "front": ({"tall": 0.10, "tongue": 0.02},), "sparks": 10, "spread": 0.4, "haze": (0.05, 0.010, 0.004)},
+    "living_pyre": {"back": ({"tall": 0.55, "tongue": 0.055, "base": 0.35}, {"tall": 0.30, "tongue": 0.03}), "front": ({"tall": 0.22, "tongue": 0.03, "thin": 0.35},), "sparks": 90, "light": 0.9},
+    "cinder_rush": {"back": ({"tall": 0.20, "tongue": 0.03, "way": (-1.0, 0.25)},), "smoke": {"tall": 0.45, "tongue": 0.08, "way": (-1.0, 0.35), "base": 0.4}, "line": 1.2, "sparks": 40, "spread": 0.4, "haze": (0.10, 0.018, 0.006)},
+    "molten_cleave": {"back": (), "front": ({"tall": 0.05, "tongue": 0.016},), "sparks": 34, "spread": 0.35},
+    "emberhurl": {"back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.7, -0.2)},), "line": 1.4, "sparks": 30, "spread": 0.35, "haze": (0.12, 0.022, 0.006)},
+    "burning_wrath": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.3},), "ramp": fire.BLOOD, "smoke": {"tall": 0.50, "tongue": 0.10, "base": 0.35}, "sparks": 16, "haze": (0.10, 0.008, 0.004), "spread": 0.35},
+    "pyroclasm": {"back": ({"tall": 0.12, "tongue": 0.03, "way": (0.1, 1)},), "sparks": 90},
+    "infernal_plunge": {"back": ({"tall": 0.32, "tongue": 0.045},), "front": ({"tall": 0.06, "tongue": 0.02},), "sparks": 50, "spread": 0.45},
+    "basic_dagger": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 9, "spread": 0.25, "haze": (0.07, 0.020, 0.010)},
+    "basic_warhammer": {"back": (), "smoke": {"tall": 0.20, "tongue": 0.07, "base": 0.4}, "sparks": 5, "spread": 0.2, "haze": (0.05, 0.022, 0.014)},
+    "basic_axe": {"back": ({"tall": 0.06, "tongue": 0.02, "way": (0.3, 1)},), "sparks": 26, "spread": 0.3, "haze": (0.08, 0.020, 0.008)},
+    "basic_fist": {"back": (), "front": ({"tall": 0.04, "tongue": 0.014},), "sparks": 8, "spread": 0.35, "haze": (0.07, 0.020, 0.010)},
+    "basic_greataxe": {"back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.6, 0.6)},), "ramp": fire.BLOOD, "sparks": 24, "spread": 0.3, "haze": (0.07, 0.014, 0.008)},
     "pall_of_ending": {"back": (), "front": (), "light": 1.1, "haze": (0.030, 0.060, 0.082), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
 }
 
@@ -104,6 +125,13 @@ def finish(name, folder):
     haze = np.exp(-(((x - ax) ** 2 + (y - ay) ** 2) / wide**2) * 1.6) * smoke
     light = np.array((0.0060, 0.0052, 0.0055), np.float32) + haze[..., None] * np.array(look["haze"], np.float32) * 0.55
     light = light + fires(fuel[..., 0], look["back"], n, seed, look["ramp"])
+    if "smoke" in look:
+        # BLACK SMOKE behind the form: it rises where the first layer burns and is only a little lighter than the ground.
+        want = {**look["smoke"], "tall": look["smoke"]["tall"] * n, "tongue": look["smoke"]["tongue"] * n, "lump": 0.12 * n}
+        thick = fire.blurred(fire.burn(fire.blurred(fuel[..., 0], max(1, n // 60)), seed=seed + 90, streaks=0.1, steps=70, **want), n // 170) * np.clip(0.45 + 0.75 * fire.layered((n, n), n / 9, seed + 91, 4), 0, 1)
+        thick = np.clip(thick * 1.5, 0, 0.92)[..., None]
+        fold = np.clip(0.5 + 0.9 * fire.layered((n, n), n / 14, seed + 92, 4), 0, 1)[..., None]
+        light = light * (1 - thick) + (np.array((0.011, 0.009, 0.009), np.float32) * (1 - fold) + np.array((0.085, 0.066, 0.058), np.float32) * fold) * thick
     cover = np.clip(form[..., 3:], 0, 1)
     light = light * (1 - cover) + form[..., :3] * look["light"]
     if "mist" in look:
