@@ -137,35 +137,20 @@ def whisper_of_madness():
     """A demon's head from the side; a thread of red smoke winds into its ear, and smoke comes from its eyes."""
     things = imp("stands", _rotation((0, 0, 66)), (0, 0, 0), 1.0)
     head = top_of(things, (18.0, 0), 5.0) + (-4, 0, -9)
-    t = np.linspace(0, 1, 120)
-    p = np.stack((head[0] - 60 + 58 * t, head[1] - 16 + 0 * t, head[2] + 30 * (1 - t) ** 1.2 * np.cos(9 * t) - 8 * (1 - t)), 1)
+    ear = head + (15, -9, -4)
     rng = np.random.default_rng(6)
-    for k in range(9):
-        # SMOKE is many thin threads that wind round each other and meet in the ear.
-        off = np.stack((0 * t, 0 * t, np.sin(11 * t + k) + 0.6 * np.sin(23 * t + 2 * k)), 1) * (3.6 * (1 - t) ** 0.8)[:, None]
-        s.fuel_tube(p + off, rng.uniform(0.35, 1.1) * np.interp(t, (0, 0.6, 1), (1.3, 1.0, 0.5)), front=rng.uniform(0.4, 0.8), back=0.4, line=0.05)
-    s.fuel_tube(head + np.array((7, -8, 3)) + np.linspace(-1, 1, 6)[:, None] * (2, 0, 0), np.full(6, 1.6), front=0.8, back=0.9)
-    light(head + (-18, -24, 4), 4e4, 8, BLOOD_RED)
-    s.lights(head, 75, 0.9, key=1.3)
-    s.straight_view(88, head + (-12, 0, 2))
-
-
-def basic_wand():
-    """A small thin spark of dark fire flies off, a short thread of smoke behind it; the wand below."""
-    tip = np.array((-13.0, 0, -13))
-    way = np.array((0.70, -0.10, 0.62))
-    turn = frame(way, (0.6, -0.6, 0))
-    put_wand(turn, tip - turn @ np.array((0, 0, 31)), 1.0, coal=9)
-    t = np.linspace(0, 1, 24)
-    spark = np.array((21.0, 0, 18))
-    s.fuel_tube(spark - way * (13 * (1 - t))[:, None], np.interp(t, (0, 0.85, 1), (0.1, 1.3, 0.3)), back=0.9, line=0.8)
-    s.fuel_tube(spark - way * (30 * (1 - t))[:, None] + (0, 3, 0), np.interp(t, (0, 1), (0.3, 1.1)), back=0.45)
-    light(spark, 1.0e4, 2, BLOOD_RED)
-    s.lights((0, 0, 0), 55, 0.4, key=1.5)
-    s.straight_view(66)
-
-
-# the whip -------------------------------------------------------------------------------------------------------------------------------------
+    t = np.linspace(0, 1, 150)
+    for k in range(44):
+        # SMOKE is many thin threads: far apart on the left, they wind round each other and all end in the ear.
+        far, turn = rng.normal(0, 1), rng.uniform(0, 6)
+        p = np.stack((ear[0] - 66 * (1 - t) ** 0.9 + 3 * np.sin(9 * t + turn) * (1 - t), ear[1] - 6 * np.sin(np.pi * t) + 0 * t,
+                      ear[2] + 17 * (1 - t) + 9 * np.sin(6.4 * t + 0.35 * far) * (1 - t) ** 0.8 + 7.5 * far * (1 - t) ** 1.3 + 1.6 * np.sin(15 * t + turn) * (1 - t)), 1)
+        first = int(rng.uniform(0, 60))
+        s.fuel_tube(p[first:], rng.uniform(0.15, 0.62) * np.interp(np.linspace(0, 1, 150 - first), (0, 0.2, 0.8, 1), (0.05, 1, 0.8, 0.35)), front=rng.uniform(0.25, 0.6), back=0.25, line=rng.uniform(0, 0.12))
+    s.fuel_tube(head + np.array((29, -10, -5)) + np.linspace(-1, 1, 6)[:, None] * (1.5, 0, 0), np.full(6, 1.3), front=0.6, back=0.9)
+    light(ear + (-6, -14, 2), 3.5e4, 6, BLOOD_RED)
+    s.lights(head, 75, 0.9, key=1.45)
+    s.straight_view(92, head + (6, 0, -4))
 
 
 def coil_of_embers():
