@@ -154,11 +154,12 @@ public:
 														 int32 DifficultyTier);
 
 	/**
-	 * The pool a Hollow of this tier draws from: `Pool` without the rows that hold the player up longer than the light
-	 * burns, or do nothing there. LIGHTFORGED WALLS shut the way until every enemy of a section is dead; THOSE IN THE
-	 * DARK opens chasms, which would skip a floor's seal and so are not opened there; THE DEMONIC GUIDE at
-	 * `RiftWithoutTheGuideUpToTier` and below, as for a Rift (`RiftPoolFor`), because a way round to a light costs health
-	 * under it. The coordinating session, 2026-12-23. The model's `HOLLOW_NEVER_DRAWS`.
+	 * The pool a Hollow of this tier draws from: `Pool` without the rows that keep the player from its seals, or do nothing
+	 * there. LIGHTFORGED WALLS shut the way between the seals until every enemy of a section is dead; THOSE IN THE DARK opens
+	 * chasms, which would skip a floor's seals and so are not opened there; SUPPLY LINES has a cart to walk beside, which
+	 * nobody can who holds a seal; THE DEMONIC GUIDE at `RiftWithoutTheGuideUpToTier` and below, as for a Rift
+	 * (`RiftPoolFor`), because a place to stand on away from the guide costs health. The coordinating session, 2026-12-23.
+	 * The model's `HOLLOW_NEVER_DRAWS`.
 	 */
 	static TArray<FCataclysmDungeonModifier> HollowPoolFor(const TArray<FCataclysmDungeonModifier>& Pool,
 														   int32 DifficultyTier);

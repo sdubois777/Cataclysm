@@ -1046,8 +1046,8 @@ public:
 
 	/**
 	 * How many floors a Hollow has, whatever the city's floor upgrades and the empire tree would add, as a Rift's
-	 * `RiftFloors`. The owner, 2026-12-23, "Your picks work", on the page that offered four floors with the light in
-	 * place of 20 to 50 that shrank by one a day. `config.hollow_floors`.
+	 * `RiftFloors`. The owner, 2026-12-23, "Your picks work", on the page that offered four floors in place of
+	 * 20 to 50 that shrank by one a day. `config.hollow_floors`.
 	 *
 	 * A COPY, AND THE SIMULATION IS THE ORIGINAL, as are the two below.
 	 * `tools/tests/test_the_hollow_in_the_model_and_in_the_game.py` compares all three with the model's.

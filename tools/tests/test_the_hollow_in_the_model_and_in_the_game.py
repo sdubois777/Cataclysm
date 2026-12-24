@@ -1,7 +1,7 @@
 """The Hollow, the Void's Quest dungeon, in the model and in the game.
 
 The owner, 2026-12-23, "Your picks work", on the page that offered four floors
-with the light in place of 20 to 50 that shrank by one a day; and 2026-10-16, on
+in place of 20 to 50 that shrank by one a day; and 2026-10-16, on
 its hits, "So, maybe Hollow works, but we shouldn't just flat out erase a city if
 they player can't get to it in time."
 
@@ -153,3 +153,39 @@ def test_the_rows_a_hollow_never_draws_are_the_same() -> None:
         names = {row["Name"].lstrip("\ufeff"): row["ModifierName"] for row in csv.DictReader(handle)}
     assert [names[key] for key in keys] == list(HOLLOW_NEVER_DRAWS)
     assert "return RiftPoolFor(Pool, DifficultyTier).FilterByPredicate(" in code, "the Guide's rule is the Rift's"
+
+
+def seal_sentences(header: str) -> list[str]:
+    """What the design document must say, built from the numbers the game holds."""
+    def number(name: str) -> float:
+        return float(re.search(rf"constexpr \w+ {name} = ([0-9.]+)f?;", header).group(1))
+
+    waves = [tuple(map(int, wave)) for wave in
+             re.findall(r"\{(\d+), (\d+), (\d+), (\d+)\}", re.search(r"TheWaves\[WavesASeal\] = \{(.*)\};", header).group(1))]
+    assert len(waves) == number("WavesASeal") == 4
+    hold, every = number("FullHoldSeconds"), number("FullHoldSeconds") / 4
+    assert waves[3][3] == 1 and not any(wave[3] for wave in waves[:3]) and waves[0][2] == 0
+    assert number("SealsAFloor") == 2 and number("VoidlingsAtMost") == 10 and number("SecondsBetweenVoidlings") == 1
+    return [
+        f"A seal is a circle {2 * number('RadiusCm') / 100:g} meters across",
+        f"{hold:g} seconds of standing on it shut it",
+        f"{waves[0][0]} creatures as it is first stepped on, {waves[1][0]} at {every:g} seconds of progress with at least"
+        f" {waves[1][2]} Heralds, {waves[2][0]} at {2 * every:g} seconds with at least {waves[2][2]} Heralds, and"
+        f" {waves[3][0]} at {3 * every:g} seconds with at least {waves[3][2]} Heralds and one Boss",
+        f"out of {waves[0][1]}, {waves[1][1]}, {waves[2][1]} and {waves[3][1]} cracks that open"
+        f" {number('RiseNearestCm') / 100:g} to {number('RiseFarthestCm') / 100:g} meters from the seal",
+        f"At most {number('MostAlive'):g} creatures of the waves are alive at once",
+        "a voidling rises every second, never more than ten alive at once",
+    ]
+
+
+def test_the_design_document_states_the_seals_numbers() -> None:
+    """CONTROL: another number in the header asks for a sentence the document does not hold."""
+    header = read(REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmHollowSeals.h")
+    document = read(REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md")
+    for sentence in seal_sentences(header):
+        assert sentence in document, sentence
+    for changed in (header.replace("FullHoldSeconds = 120.0f", "FullHoldSeconds = 60.0f"),
+                    header.replace("{40, 8, 4, 0}", "{41, 8, 4, 0}")):
+        assert changed != header
+        assert not all(sentence in document for sentence in seal_sentences(changed))

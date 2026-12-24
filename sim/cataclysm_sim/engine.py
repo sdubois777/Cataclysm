@@ -570,7 +570,7 @@ class Simulation:
         # from the pool without that row; above the tier, from the whole pool.
         if a_rift and cfg.tier <= cfg.rift_without_the_guide_up_to_tier:
             pool = [row for row in pool if row[0] != DEMONIC_GUIDE]
-        # NOR A HOLLOW THE ROWS THAT KEEP THE PLAYER FROM ITS LIGHTS, 2026-12-23.
+        # NOR A HOLLOW THE ROWS THAT KEEP THE PLAYER FROM ITS SEALS, 2026-12-23.
         a_hollow = dtype is DungeonType.QUEST and subtype == "Hollow"
         if a_hollow:
             pool = [row for row in pool if row[0] not in HOLLOW_NEVER_DRAWS

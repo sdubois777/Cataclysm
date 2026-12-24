@@ -1470,12 +1470,12 @@ bool FCataclysmDungeonModifierRiftGuideTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModifierHollowPoolTest,
-	"Cataclysm.DungeonModifiers.AHollowsPoolLeavesOutWhatKeepsThePlayerFromALight",
+	"Cataclysm.DungeonModifiers.AHollowsPoolLeavesOutWhatKeepsThePlayerFromASeal",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `UCataclysmDungeonModifierRules::HollowPoolFor`: without Lightforged Walls and Those in the Dark at every tier, and
- * without the Demonic Guide at tier 1. CONTROL: the other rows stay, in their order.
+ * `UCataclysmDungeonModifierRules::HollowPoolFor`: without Lightforged Walls, Those in the Dark and Supply Lines at every
+ * tier, and without the Demonic Guide at tier 1. CONTROL: the other rows stay, in their order.
  */
 bool FCataclysmDungeonModifierHollowPoolTest::RunTest(const FString& Parameters)
 {
@@ -1488,12 +1488,13 @@ bool FCataclysmDungeonModifierHollowPoolTest::RunTest(const FString& Parameters)
 	Pool.Add(Make(TEXT("Void_Those_in_the_Dark"), ECataclysmType::Void, 20.0f));
 	Pool.Add(Make(TEXT("Celestial_Lightforged_Walls"), ECataclysmType::Celestial, 10.0f));
 	Pool.Add(Make(TEXT("Void_Shadowy_Enemies"), ECataclysmType::Void, 10.0f));
+	Pool.Add(Make(TEXT("War_Supply_Lines"), ECataclysmType::War, 20.0f));
 
 	const TArray<FCataclysmDungeonModifier> First = Rules::HollowPoolFor(Pool, 1);
-	TestTrue(TEXT("at tier 1 three rows go and the others keep their order"),
+	TestTrue(TEXT("at tier 1 four rows go and the others keep their order"),
 			 First.Num() == 2 && First[0].RowKey == Pool[0].RowKey && First[1].RowKey == Pool[4].RowKey);
 	const TArray<FCataclysmDungeonModifier> Second = Rules::HollowPoolFor(Pool, 2);
-	TestTrue(TEXT("at tier 2 the Guide stays and the two still go"),
+	TestTrue(TEXT("at tier 2 the Guide stays and the three still go"),
 			 Second.Num() == 3 && Second[1].RowKey == Rules::DemonicGuideKey() && Second[2].RowKey == Pool[4].RowKey);
 	return true;
 }

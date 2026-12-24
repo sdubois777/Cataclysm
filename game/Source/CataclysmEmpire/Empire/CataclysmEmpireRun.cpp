@@ -340,7 +340,7 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 	TArray<FCataclysmDungeonModifier> Pool =
 		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms());
 
-	// A HOLLOW'S HOLDS NO ROW THAT KEEPS THE PLAYER FROM ITS LIGHTS (`HollowPoolFor`), 2026-12-23.
+	// A HOLLOW'S HOLDS NO ROW THAT KEEPS THE PLAYER FROM ITS SEALS (`HollowPoolFor`), 2026-12-23.
 	if (Dungeon.IsHollow())
 	{
 		Pool = UCataclysmDungeonModifierRules::HollowPoolFor(Pool, DifficultyTier);

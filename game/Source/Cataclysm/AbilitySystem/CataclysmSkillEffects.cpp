@@ -4868,7 +4868,10 @@ bool UCataclysmSkillEffects::CannotAct(const AActor* Actor)
 	//
 	// A PIN IS NOT HERE. It stops movement and leaves everything else, which is
 	// the whole difference between the two groups.
-	return IsStunned(Actor) || IsKnockedDown(Actor);
+	//
+	// AND A BOSS ASLEEP FOR ITS FLOOR'S RULE, a Hollow's, 2026-12-23: no effect lies on it, and it does nothing.
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Actor);
+	return IsStunned(Actor) || IsKnockedDown(Actor) || (Creature && Creature->bAsleepForTheFloorRule);
 }
 
 bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,

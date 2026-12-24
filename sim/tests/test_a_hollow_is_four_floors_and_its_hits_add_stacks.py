@@ -1,7 +1,7 @@
 """The Hollow, the Void's Quest dungeon: four floors, and hits that add 1, 2 and then 3 void stacks.
 
 The owner, 2026-12-23, "Your picks work", on the page that offered four floors
-with the light in place of 20 to 50 that shrank by one a day. No single hit
+in place of 20 to 50 that shrank by one a day. No single hit
 erases a city below 8 stacks: the owner, 2026-10-16, "So, maybe Hollow works, but
 we shouldn't just flat out erase a city if they player can't get to it in time."
 
@@ -158,17 +158,17 @@ def test_with_the_stacks_off_a_hollow_hits_as_any_quest_dungeon() -> None:
     assert a.defense < before and a.void_stacks == 0
 
 
-def test_it_never_draws_a_row_that_keeps_the_player_from_a_light() -> None:
+def test_it_never_draws_a_row_that_keeps_the_player_from_a_seal() -> None:
     """Every row of the pool drawn at once. CONTROLS: the Void's ordinary
     dungeon draws the chasms' row, and above tier 1 the Guide is drawn."""
     from cataclysm_sim.modifiers import MODIFIERS
 
-    pool = [row for name in ("Demonic", "Void", "Celestial") for row in MODIFIERS[name]]
+    pool = [row for name in ("Demonic", "Void", "Celestial", "War") for row in MODIFIERS[name]]
     for tier, guide in ((1, False), (2, True)):
         sim = simulation(tier=tier, modifiers_per_tier=len(pool))
         sim.modifier_pool = pool
         names = set(hollow(sim, outposts(sim)[0]).modifier_names)
-        assert len(names) >= len(pool) - 3
+        assert len(names) >= len(pool) - 4
         assert not names & set(HOLLOW_NEVER_DRAWS)
         assert (DEMONIC_GUIDE in names) is guide
         ordinary = made_for(sim, "Void", DungeonType.BASIC, outposts(sim)[1])

@@ -2,6 +2,55 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Void's Quest dungeon is four floors, and the player holds two seals on each
+
+**SAID FIRST.** Nobody has played it. The seals are plain shapes until their models are made, and nothing is drawn over the closed stairs. The console variable
+`Cataclysm.HollowSealSeconds` changes the 120 seconds for a try in play; every other number stands beside it in `FCataclysmHollowSeal`.
+
+**THE OWNER, 2026-12-23**, chose the seals over the light, on a page that offered carrying a light or holding seals and recommended the light, verbatim: "I think I
+like the idea of having to find and hold seals while waves of enemies come at you. The seals should be pretty small so you have to remain on them, like 4m and
+then your progress drains while you're off of it." Then: "Let's make it so you have to hold the seals for 2 minutes each and send a wave every 30 seconds that
+gets progressively stronger. If they step off and come back on below a previous wave threshold it doesn't trigger it again." On first sizes of 5 to 11 creatures:
+"lol you baby the player. Didn't you measure the number of enemies I kill in a minute around 40?" And: "also, dying causes the dungeon to resolve. You don't get
+progress points if you die", "and I agree, 2 seals". The light was not built into the game.
+
+**RULED by the coordinating session the same day**, where the owner stated no number:
+- Off a seal the progress falls as fast as it rises. Either order. A save in the middle of a walk keeps everything.
+- **The waves are 20, 30, 40 and 50 creatures**, the later three with at least 2, 4 and 4 Heralds and the last with one Boss, out of 4, 6, 8 and 10 cracks. The
+  sizes are what the owner kills: the "DIED" lines of the packaged game's log of 2026-12-23 hold 7,278 kills in 119 minutes with a kill, which is 61 a minute,
+  72 for each minute of fighting, and 31 in the middle one of all 30-second spans.
+- At most 60 of them alive at once, the rest waiting below and none lost. Voidlings, one a second and ten at most, only while no creature of a wave is left.
+- **Half of an ordinary floor's creatures on the floor, the waves on top**, with ordinary loot and experience.
+- **A shut seal is a light** like the floor's others, and each seal lies 10 to 16 m from one of them where the floor has the room.
+- On the last floor the boss sleeps until 2 seconds after the last seal.
+- The city takes nothing when the player steps off or leaves.
+- **The timer's hits are 1, 2, then 3 stacks**, by which hit it is. They grew with the floors lost until now, and the floors no longer shrink.
+- **A saved Hollow of 20 to 50 floors becomes one of four** when the save is loaded. Its days left stay, but at most those of four floors. A player inside one
+  goes on at the matching floor, built new; items that lay on the saved floor lie at its entrance, its creatures are gone.
+- **Each finished floor but the last pays one item, one rarity below the tier's best**, and so does each floor of a Rift: "ONE rule for every Quest dungeon with
+  floors that are finished one by one". A Rift entered again after a death has its altars again and pays for them again, as its floor bosses do.
+
+**HOW OTHER GAMES DO IT.** [Diablo IV's local events](https://maxroll.gg/d4/resources/local-events) have a circle to stay in for a minute while waves come from
+all sides, four plates to stand on while monsters attack, and one event that stops when the player leaves its circle. Two minutes are longer than anything found
+there and are the owner's. In [Team Fortress 2](https://wiki.teamfortress.com/wiki/Control_point_timing) a point's progress falls while nobody stands on it, on
+neutral points as fast as it is gained. Ours alone: the 4 meters, the two minutes and a stronger wave every 30 seconds, which are the owner's; the seal's lids as
+the progress, voidlings only between the waves, the shut seal as a light, and the sleeping boss.
+
+**JUDGEMENTS OF THE WRITING SESSION:**
+- **The 60 are counted over the whole floor**, not for each seal, because those one seal sent follow the player to the next. So are the ten voidlings, and none
+  rises while a creature of either seal's waves is left. No voidling rises while nobody stands on a seal.
+- A wave's kinds are read group by group from a second drawing of the floor. Its creatures belong to none of the floor's groups, as no creature does that a rule sends.
+- When a wave has fewer Heralds than the table asks, its highest creatures are raised, a voidling only when nothing else is left. The Boss is raised first.
+- **The Boss of a wave ends what a boss's death ends**: the stacks of Raw Sewage, Wasting Sickness and the other modifiers that name a boss. It is not the floor's
+  boss, holds no stairs and drops what a creature of its rung drops.
+- Creatures still under a mark when the game is saved climb out after the load.
+- Where a floor has no two places 8 cells apart with room round them, the lights are given up first, then the distance is halved, then the room; a test prints
+  how often on 200 floors of each kind.
+- **Four modifiers are never drawn for a Hollow**, chosen after reading every one of them: Lightforged Walls, Those in the Dark, Supply Lines and, at tier 1, the
+  Demonic Guide. Forced March and the Edict of Vigil, which punish standing still, stay: there is room to move inside 4 meters.
+
+---
+
 ## 2026-12-23 — A death in a Quest dungeon resolves it, exactly as its timer does
 
 **SAID FIRST.** Nobody has played it. The figures are from the simulation, which plays by a simple plan, and a row of 4,000 campaigns varies by about 0.8 points

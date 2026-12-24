@@ -10,6 +10,7 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
+#include "Dungeon/CataclysmHollowSeals.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Dungeon/CataclysmTimedClock.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -3373,6 +3374,93 @@ public:
 	 */
 	bool IsARift() const;
 
+	// ----------------------------------------------------------------------
+	// A Hollow's seals: the Void's Quest dungeon, since 2026-12-23
+	// ----------------------------------------------------------------------
+
+	/** Whether the dungeon being walked is a Hollow: `FCataclysmDungeon::IsHollow`. False with nothing bound, as `IsARift`. */
+	bool IsAHollow() const;
+
+	/** One seal of a Hollow's floor: its rules, its cell and what is seen of it. */
+	struct FHollowSealHere
+	{
+		FCataclysmHollowSeal Rules;
+		FIntPoint Cell = FIntPoint(INDEX_NONE, INDEX_NONE);
+		TWeakObjectPtr<ACataclysmHollowSeal> Body;
+		/** Who comes in its waves, in order, each with its rung. Drawn from the floor's seed, so a load draws the same. */
+		TArray<FCataclysmEnemyPlacement> Roster;
+		/** The cracks of one of its waves, and of which. */
+		TArray<FIntPoint> Cracks;
+		int32 CracksOfWave = INDEX_NONE;
+	};
+
+	/** This floor's seals, in the order they were placed. Empty outside a Hollow. */
+	const TArray<FHollowSealHere>& HollowSealsNow() const { return HollowSeals; }
+
+	/** How many of them are shut. */
+	int32 HollowSealsShut() const;
+
+	/**
+	 * Whether this floor's seals hold the stairs: until the last is shut. False where none could be placed, so a floor is not
+	 * shut for ever.
+	 */
+	bool HollowSealsSealTheStairs() const;
+
+	/** Whether the last floor's boss sleeps: until every seal is shut and `FCataclysmHollowSeal::BossWakesSeconds` more. */
+	bool HollowsBossSleeps() const;
+
+	/** The cells kept free round the seals: each one's 3 by 3. */
+	TSet<FIntPoint> CellsRoundTheHollowsSeals() const;
+
+	/** How many creatures and voidlings are still to rise from a mark on the floor. */
+	int32 HollowStillToRise() const { return HollowRising.Num(); }
+
+	/** How many creatures of the seals' waves are alive on this floor. */
+	int32 HollowWaveCreaturesAlive() const;
+
+	/** And how many are still to come: under a mark, or waiting below for room or for their turn. */
+	int32 HollowWaveCreaturesToCome() const;
+
+	/**
+	 * What `StairsSealedBy` names while a seal is open, and the key the floor panel lists a Hollow's line by
+	 * (`UCataclysmFloorModifierPanelLayout::HollowKey` is the same text). Not a row of the modifier table.
+	 */
+	static constexpr const TCHAR* HollowSealKey = TEXT("Hollow_Seal");
+
+	/** The line over the game: how many seals are shut, or nothing once all are and the boss is awake. */
+	FString HollowGoalLine() const;
+
+	/** What to do, until the first seal of the dungeon's first floor is shut; and that the boss sleeps, on its floor. */
+	FString HollowHelpLine() const;
+
+	/** The seal the bar shows: the one stood on, or the one furthest on. Null while none is neither open nor shut. */
+	const FCataclysmHollowSeal* HollowSealOnTheBar() const;
+
+	// ----------------------------------------------------------------------
+	// A finished floor of a Quest dungeon, since 2026-12-23
+	// ----------------------------------------------------------------------
+	//
+	// THE COORDINATING SESSION, 2026-12-23: "ONE rule for every Quest dungeon with floors that are finished one by one: each
+	// finished floor drops one item, one rarity below the tier's best, where it was finished. So the Hollow's seals, the
+	// Rift's altars, and later War's siege floors. Not Death's, which is one fight."
+
+	/**
+	 * Whether this floor's own quest is done: a Rift's altars placed here all fallen, or a Hollow's seals shut; and in both no
+	 * boss standing that holds the stairs. False on a floor that asks nothing, a Rift's without an altar among them.
+	 */
+	bool IsTheQuestFloorDone() const;
+
+	/** Whether it was done and paid for. Saved with the floor, so a load does not pay a second time. */
+	bool IsTheQuestFloorFinished() const { return bQuestFloorFinished; }
+
+	/** Mixed into the floor's seed for the finished floor's item. The letters "done". */
+	static constexpr int32 QuestFloorDropsSalt = 0x646F6E65;
+
+	/** Mixed into the floor's seed for a seal's waves, and where their places among the floor's placements begin. */
+	static constexpr int32 HollowWavesSalt = 0x77617665;
+	static constexpr int32 HollowPlacesFrom = 100000;
+	static constexpr int32 HollowPlacesASeal = 1000;
+
 	/**
 	 * THE LICH'S RAISE THE FALLEN, 2026-11-26: how many of this floor's deaths it could raise lie within `RadiusCm` of
 	 * `At`, and raising up to `Most` of them, the most recent first. Each comes back where it fell as a Common of its own
@@ -4854,6 +4942,39 @@ private:
 	 * seals need no notice -- `RiftAltarsStandingNow` and `RiftBossNow` read the creatures -- so they open without one.
 	 */
 	void NoteDeathForTheRift(const struct FCataclysmDeathNotice& Notice);
+
+	/** A Hollow's seals, placed where a new floor is populated, after every other object of it. */
+	void PlaceTheHollow();
+
+	/** The seals destroyed, and everything of them forgotten. */
+	void ForgetTheHollow();
+
+	/** Who comes in each seal's waves: the floor's own kinds in their groups, drawn a second time for each seal. */
+	void DrawTheHollowsWaves();
+
+	/** A Hollow's beat: the seals held or draining, what rises, and the boss asleep or awake. */
+	void StepTheHollow(class ACataclysmPlayerCharacter* Player);
+
+	/** Those of the called waves whose turn it is and for whom there is room go under their marks. */
+	void SendTheHollowsWaves();
+
+	/** A mark on the floor where a voidling rises `FCataclysmHollowSeal::RiseWarningSeconds` later. */
+	void BeginAHollowVoidling(int32 SealIndex);
+
+	/** A shut seal is a light like the floor's others. */
+	void MakeALightOfTheShutSeal(int32 SealIndex);
+
+	/** One mark for each crack, in the Void's colour, that goes as its last creature has risen. It does no damage. */
+	void MarkWhereItRises(FIntPoint Cell);
+
+	/** Those whose mark is over come. */
+	void RaiseTheHollowsWaiting();
+
+	/** The floor's boss asleep or awake, as `HollowsBossSleeps` says. */
+	void SettleTheHollowsBoss();
+
+	/** A Quest floor's beat: the first one that finds it done pays its item and tells the run. */
+	void StepTheQuestFloor();
 
 	/** The starvation curse, as a floor carrying it begins: one more stack of one kind. */
 	void AddAStarvationCurse();
@@ -7456,6 +7577,29 @@ private:
 	 */
 	TWeakObjectPtr<ACataclysmEnemyCharacter> RiftBoss;
 	bool bRiftBossPlaced = false;
+
+	/** A Hollow's seals, and the marks on their cracks. */
+	TArray<FHollowSealHere> HollowSeals;
+	TMap<FIntPoint, TWeakObjectPtr<ACataclysmGroundZone>> HollowMarks;
+
+	/** One creature that rises when its mark is over. */
+	struct FHollowRiser
+	{
+		float SecondsLeft = 0.0f;
+		int32 SealIndex = INDEX_NONE;
+		/** Its place in the seal's list, or INDEX_NONE for a voidling. */
+		int32 Place = INDEX_NONE;
+		FIntPoint Cell = FIntPoint(INDEX_NONE, INDEX_NONE);
+	};
+	TArray<FHollowRiser> HollowRising;
+
+	/** Which seal the player stood on at the last beat, and how long ago the last one was shut. Neither is saved. */
+	int32 HollowSealStoodOn = INDEX_NONE;
+	float HollowSecondsSinceAllShut = 0.0f;
+
+	/** Whether this floor's quest was done and paid, and where its last part fell or was lit, once known. 2026-12-23. */
+	bool bQuestFloorFinished = false;
+	TOptional<FVector> QuestFloorLastPartAt;
 
 	/** Pestilent Empowerment: one beacon, and whether it has been counted, so a Horde arena's counts once. */
 	struct FPlagueBeacon

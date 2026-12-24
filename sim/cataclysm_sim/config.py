@@ -1528,9 +1528,8 @@ class TuningConfig:
     # and it cannot take a city below `hollow_hit_cannot_erase_below` stacks to
     # the erase count in one hit. The owner, 2026-10-16, on the Void's Quest
     # dungeons: "So, maybe Hollow works, but we shouldn't just flat out erase a
-    # city if they player can't get to it in time." NOT MODELLED: the light the
-    # player carries, the stack its going out adds, and that a death keeps the
-    # finished floors. Until 2026-12-23 it had 20 to 50 floors and lost one a day.
+    # city if they player can't get to it in time." NOT MODELLED: the
+    # two seals the player holds on each of its floors. Until 2026-12-23 it had 20 to 50 floors and lost one a day.
     # THE ASCENDANT, CELESTIAL'S QUEST DUNGEON, APPROXIMATED, since 2026-10-19,
     # as the plan the coordinating session accepted on 2026-10-16 has it. Its
     # design is that each floor adds one more active Edict, up to 4; the model

@@ -1645,13 +1645,14 @@ public:
 	 * - An echo of the past: issue #3033, the owner, 2026-12-02, "make sure minions can't target them either". It still
 	 *   strikes the player: its one strike is the game mode's own call, which asks only of its target.
 	 * - Obsidian Sarcophagi's coffin answers true in its own class (issue #2996).
+	 * - A Hollow's boss while it sleeps (`bAsleepForTheFloorRule`), 2026-12-23.
 	 *
 	 * The Reaper, a rift and the floor's other objects that cannot be hurt are still found and struck for nothing, as
 	 * their own rulings have them.
 	 */
 	virtual bool IsNeverATarget() const override
 	{
-		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast;
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast || bAsleepForTheFloorRule;
 	}
 
 	/**
@@ -2380,7 +2381,23 @@ public:
 	 * resolved blow. Its health clamp asks the fields apart, because the Reaper is held at its maximum and a
 	 * shrouded or phased creature where it is.
 	 */
-	bool TakesNoDamage() const { return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f; }
+	bool TakesNoDamage() const
+	{
+		return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f || bAsleepForTheFloorRule;
+	}
+
+	/**
+	 * Whether it sleeps for a floor's rule: the boss of a Hollow's last floor, until the floor's seals are shut. It does
+	 * nothing (`UCataclysmSkillEffects::CannotAct`), is nobody's target and takes no damage. The coordinating session,
+	 * 2026-12-23. A FIELD OF ITS OWN and not `bCannotBeHurt`, for the reason `bShrouded` is. Written by the dungeon game mode
+	 * (`SettleTheHollowsBoss`) on every beat, and by nothing else. Not saved: the seals are, and they decide it.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bAsleepForTheFloorRule = false;
+
+	/** Whether it came in a wave of a Hollow's seal. Written as it rises and by a load; the game mode counts them. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bFromAHollowsWave = false;
 
 	/**
 	 * Whether this creature's death is to pay nothing: a Blood Bond's elite, which dies because

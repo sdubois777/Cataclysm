@@ -101,9 +101,10 @@ def test_the_search_refuses_nobodys_target_on_every_side() -> None:
 
 def test_the_guide_is_nobodys_target_and_a_blow_at_it_is_refused() -> None:
     enemy = squeeze(code(ENEMY_H))
-    # AND BLOOD BOND'S BONDED ELITE AND AN ECHO OF THE PAST since issues #3029 and #3033.
+    # AND BLOOD BOND'S BONDED ELITE AND AN ECHO OF THE PAST since issues #3029 and #3033, and a Hollow's sleeping boss,
+    # 2026-12-23.
     assert ("virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule || bBloodBonded "
-            "|| bIsAnEchoOfThePast; }"
+            "|| bIsAnEchoOfThePast || bAsleepForTheFloorRule; }"
             in enemy), "Demonic Guide's guide is no longer the character that is nobody's target"
     base = squeeze(code(BASE_H))
     assert "virtual bool IsNeverATarget() const { return false; }" in base, (

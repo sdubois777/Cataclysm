@@ -2918,6 +2918,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		ForgetTheRiftAltars();
 		PlaceTheRiftAltars();
 
+		// AND A HOLLOW'S SEALS FORGOTTEN, before any object below asks which cells are held; they are placed after
+		// the last of those objects. 2026-12-23.
+		ForgetTheHollow();
+
 		// AND PESTILENT EMPOWERMENT'S BEACONS, FOR THE SAME REASON. The last floor's were counted in
 		// `GoToFloor` before its creatures were cleared. Issues #1820 and #41.
 		ForgetTheBeacons();
@@ -3021,6 +3025,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		ForgetTheAngelicStatues();
 		PlaceTheAngelicStatues();
 
+		// AND A HOLLOW'S SEALS, after every object above, so that none of them stands on one or beside it. A rebuilt floor
+		// holds the same cells, so its seals lie where they lay. 2026-12-23.
+		PlaceTheHollow();
+
 		// AND THOSE IN THE DARK'S CHASMS, AFTER EVERY OBJECT OF THE ARENA, THE STATUES INCLUDED, so every cell another
 		// rule holds is already held and no chasm is put on it, and a standing statue's cell is Solid and is not a
 		// candidate. Before the creatures below, which may stand on a chasm: creatures do not fall. Forgotten above,
@@ -3085,6 +3093,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	ArrivingPackGroupBase = PackGroupsPlaced;
 	PackGroupsPlaced += Population.PackCount;
 	ArrivingPackSites = Population.PackSites;
+
+	// WHO COMES IN A HOLLOW'S WAVES, on top of the half floor above. 2026-12-23.
+	DrawTheHollowsWaves();
 
 	// THIS WAVE'S OWN CREATURES, EMPTIED BEFORE IT ARRIVES. What is left of the
 	// wave before stays in `FloorEnemies` and stops being counted here, which is
@@ -3164,6 +3175,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 				else if (Placement.bFloorBoss && FloorBrief.bBossAtTheExit)
 				{
 					FloorBoss = Enemy;
+					SettleTheHollowsBoss();
 				}
 
 				// AND THE BOSS OF A RIFT'S LAST FLOOR, the one Gatekeeper the population places there (at the exit, at
@@ -7622,6 +7634,7 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	// #3047 B-2.
 	FloorBoss = nullptr;
 	RefreshFloorModifierPanel();
+	QuestFloorLastPartAt = Boss->GetActorLocation();
 
 	// AND THE LAST FLOOR'S BOSS STOPS A TIMED DUNGEON'S CLOCK, so its loot is picked up in the player's own time. The time
 	// left at that moment is read first: it adds to the items below.
@@ -8112,6 +8125,7 @@ void ACataclysmDungeonGameMode::NoteDeathForTheRift(const FCataclysmDeathNotice&
 	{
 		return;
 	}
+	QuestFloorLastPartAt = Notice.Victim->GetActorLocation();
 	UE_LOG(LogCataclysm, Log, TEXT("Rift: %s fell on floor %d; %d of %d altars fallen"),
 		   bAnAltar ? TEXT("an altar") : TEXT("its boss"), FloorNumber, RiftAltarsFallen(),
 		   FCataclysmDungeonFloorRules::RiftAltars);
@@ -8169,6 +8183,445 @@ void ACataclysmDungeonGameMode::PlaceTheRiftAltars()
 		   RiftAltarsHere.Num(), Count, FloorNumber,
 		   FCataclysmDungeonFloorRules::RiftAltarsAboveFloor(EmpireDungeonFloors(), ChooseFloorNumber()),
 		   FCataclysmDungeonFloorRules::RiftAltars);
+	RefreshFloorModifierPanel();
+}
+
+bool ACataclysmDungeonGameMode::IsAHollow() const
+{
+	// THE BOUND DUNGEON'S OWN ANSWER, READ LIVE, as `IsARift`.
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	return Dungeon != nullptr && Dungeon->IsHollow();
+}
+
+int32 ACataclysmDungeonGameMode::HollowSealsShut() const
+{
+	int32 Shut = 0;
+	for (const FHollowSealHere& One : HollowSeals)
+	{
+		Shut += One.Rules.IsShut() ? 1 : 0;
+	}
+	return Shut;
+}
+
+bool ACataclysmDungeonGameMode::HollowSealsSealTheStairs() const
+{
+	return IsAHollow() && HollowSealsShut() < HollowSeals.Num();
+}
+
+bool ACataclysmDungeonGameMode::HollowsBossSleeps() const
+{
+	return IsAHollow() && !HollowSeals.IsEmpty()
+		&& (HollowSealsSealTheStairs() || HollowSecondsSinceAllShut < FCataclysmHollowSeal::BossWakesSeconds);
+}
+
+TSet<FIntPoint> ACataclysmDungeonGameMode::CellsRoundTheHollowsSeals() const
+{
+	TSet<FIntPoint> Cells;
+	for (const FHollowSealHere& One : HollowSeals)
+	{
+		for (int32 Y = -1; Y <= 1; ++Y)
+		{
+			for (int32 X = -1; X <= 1; ++X)
+			{
+				Cells.Add(One.Cell + FIntPoint(X, Y));
+			}
+		}
+	}
+	return Cells;
+}
+
+FString ACataclysmDungeonGameMode::HollowGoalLine() const
+{
+	return HollowSealsSealTheStairs()
+		? FString::Printf(TEXT("Seals shut: %d of %d"), HollowSealsShut(), HollowSeals.Num())
+		: FString();
+}
+
+FString ACataclysmDungeonGameMode::HollowHelpLine() const
+{
+	if (!HollowSealsSealTheStairs())
+	{
+		return FString();
+	}
+	if (FloorBossNow() != nullptr)
+	{
+		return FString(TEXT("The boss sleeps until the last seal is shut."));
+	}
+	return HollowSealsShut() == 0 && FloorNumber == 1
+		? FString(TEXT("Stand on the seal until it shuts."))
+		: FString();
+}
+
+const FCataclysmHollowSeal* ACataclysmDungeonGameMode::HollowSealOnTheBar() const
+{
+	const FCataclysmHollowSeal* Shown = nullptr;
+	for (int32 Index = 0; Index < HollowSeals.Num(); ++Index)
+	{
+		const FCataclysmHollowSeal& One = HollowSeals[Index].Rules;
+		if (One.IsShut() || One.Progress() <= 0.0f)
+		{
+			continue;
+		}
+		if (Index == HollowSealStoodOn)
+		{
+			return &One;
+		}
+		Shown = !Shown || One.Progress() > Shown->Progress() ? &One : Shown;
+	}
+	return Shown;
+}
+
+int32 ACataclysmDungeonGameMode::HollowWaveCreaturesAlive() const
+{
+	int32 Alive = 0;
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
+	{
+		Alive += IsValid(Enemy) && Enemy->bFromAHollowsWave && !UCataclysmSkillEffects::IsDead(Enemy) ? 1 : 0;
+	}
+	return Alive;
+}
+
+int32 ACataclysmDungeonGameMode::HollowWaveCreaturesToCome() const
+{
+	int32 ToCome = 0;
+	for (const FHollowSealHere& Seal : HollowSeals)
+	{
+		ToCome += Seal.Rules.Waiting();
+	}
+	for (const FHollowRiser& Riser : HollowRising)
+	{
+		ToCome += Riser.Place != INDEX_NONE ? 1 : 0;
+	}
+	return ToCome;
+}
+
+void ACataclysmDungeonGameMode::ForgetTheHollow()
+{
+	for (const FHollowSealHere& One : HollowSeals)
+	{
+		if (ACataclysmHollowSeal* Body = One.Body.Get())
+		{
+			Body->Destroy();
+		}
+	}
+	HollowSeals.Reset();
+	HollowMarks.Reset();
+	HollowRising.Reset();
+	HollowSealStoodOn = INDEX_NONE;
+	HollowSecondsSinceAllShut = 0.0f;
+
+	// AND A QUEST FLOOR'S RECORD, a Rift's too: this runs wherever a new floor is populated and as a dungeon is left.
+	bQuestFloorFinished = false;
+	QuestFloorLastPartAt.Reset();
+}
+
+void ACataclysmDungeonGameMode::PlaceTheHollow()
+{
+	if (!IsAHollow() || !CurrentFloor || !CurrentFloor->IsBuilt())
+	{
+		return;
+	}
+	// NOT ON A LIGHT NOR BESIDE ONE: `CellsHeldOrWarned` names their cells, and `Cells` asks for a free surround. NEAR ONE
+	// WHERE THE FLOOR HAS THE ROOM, so that the voidlings are shaken off without losing much of the seal; a boss's light at the
+	// stairs is not one of those, since he lies there.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	TArray<FIntPoint> Lights;
+	for (const FVector& Light : LightsOfThisFloor())
+	{
+		if (const FIntPoint Cell = CurrentFloor->CellOfWorld(Light); Cell != Plan.Exit)
+		{
+			Lights.Add(Cell);
+		}
+	}
+	FCataclysmHollowSeal::FLaid Laid;
+	for (const FIntPoint& Cell : FCataclysmHollowSeal::Cells(Plan, CellsHeldOrWarned(), Lights, Laid))
+	{
+		FHollowSealHere& Seal = HollowSeals.AddDefaulted_GetRef();
+		Seal.Cell = Cell;
+		Seal.Body = ACataclysmHollowSeal::Raise(GetWorld(), CurrentFloor->WorldOfCell(Cell));
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Hollow: floor %d of %d; %d seals, %d cells apart, %s, %d of them near a light"), FloorNumber,
+		   EmpireDungeonFloors(), HollowSeals.Num(), Laid.Apart,
+		   Laid.bRoom ? TEXT("each with room round it") : TEXT("without room round them"), Laid.NearALight);
+	RefreshFloorModifierPanel();
+}
+
+void ACataclysmDungeonGameMode::DrawTheHollowsWaves()
+{
+	// A FLOOR EMPTIED BY HAND, for a test or a look at it, sends nobody.
+	if (HollowSeals.IsEmpty() || !CurrentFloor || ChooseEnemyScale() <= 0.0f)
+	{
+		return;
+	}
+	using FSeal = FCataclysmHollowSeal;
+	const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
+	FCataclysmFloorBrief Brief = FloorBrief;
+	Brief.bBossAtTheExit = false;
+	for (int32 SealIndex = 0; SealIndex < HollowSeals.Num(); ++SealIndex)
+	{
+		// AN ORDINARY FLOOR'S GROUPS, drawn once more under a seed of the seal's own and read group by group.
+		FCataclysmFloorPlan Plan = PlanWithSectionBarriersOpen();
+		Plan.Seed = FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, HollowWavesSalt + SealIndex);
+		const FCataclysmFloorPopulation Drawn = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
+		TArray<FCataclysmEnemyPlacement>& Roster = HollowSeals[SealIndex].Roster;
+		Roster.Reset();
+		if (Drawn.Enemies.IsEmpty())
+		{
+			continue;
+		}
+		for (int32 Wave = 0; Wave < FSeal::WavesASeal; ++Wave)
+		{
+			TArray<int32> Rungs;
+			TArray<bool> bIsAVoidling;
+			const int32 First = Roster.Num();
+			for (int32 Place = 0; Place < FSeal::TheWaves[Wave].Creatures; ++Place)
+			{
+				// A SMALL FLOOR'S LIST FROM THE BEGINNING AGAIN.
+				FCataclysmEnemyPlacement& One = Roster.Add_GetRef(Drawn.Enemies[Roster.Num() % Drawn.Enemies.Num()]);
+				FRandomStream Rarity = RarityStreamForPlacement(HollowPlacesFrom + SealIndex * HollowPlacesASeal + First + Place);
+				Rungs.Add(One.Rung != INDEX_NONE ? One.Rung : UCataclysmEnemyRarity::RollRarityStep(Rarities, Rarity));
+				bIsAVoidling.Add(One.Creature == ECataclysmDungeonCreature::Voidling);
+				// NOT ONE OF THE FLOOR'S GROUPS, as no creature is that a rule sends.
+				One.Pack = INDEX_NONE;
+			}
+			FSeal::RaiseToTheTable(Wave, Rungs, bIsAVoidling);
+			for (int32 Place = 0; Place < Rungs.Num(); ++Place)
+			{
+				Roster[First + Place].Rung = Rungs[Place];
+			}
+		}
+	}
+}
+
+void ACataclysmDungeonGameMode::MarkWhereItRises(FIntPoint Cell)
+{
+	// ONE FOR EACH CRACK, kept for as long as creatures climb out of it.
+	TWeakObjectPtr<ACataclysmGroundZone>& Mark = HollowMarks.FindOrAdd(Cell);
+	if (!Mark.IsValid())
+	{
+		if (ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(GetWorld()))
+		{
+			const FVector Where = CurrentFloor->WorldOfCell(Cell);
+			Mark = ACataclysmGroundZone::SpawnForTheFloor(
+				Source, Where, Where, UCataclysmDungeonModifierEffects::GraveTideRiseMarkRadiusCm, 0.0f,
+				/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Void")));
+		}
+	}
+	if (ACataclysmGroundZone* Zone = Mark.Get())
+	{
+		Zone->SetLifeSpan(FCataclysmHollowSeal::RiseWarningSeconds);
+	}
+}
+
+void ACataclysmDungeonGameMode::SendTheHollowsWaves()
+{
+	using FSeal = FCataclysmHollowSeal;
+	int32 Room = FSeal::MostAlive - HollowWaveCreaturesAlive();
+	for (const FHollowRiser& Riser : HollowRising)
+	{
+		Room -= Riser.Place != INDEX_NONE ? 1 : 0;
+	}
+	for (int32 SealIndex = 0; SealIndex < HollowSeals.Num(); ++SealIndex)
+	{
+		FHollowSealHere& Seal = HollowSeals[SealIndex];
+		if (Seal.Roster.IsEmpty())
+		{
+			Seal.Rules.LetNobodyWait();
+			continue;
+		}
+		for (const int32 Place : Seal.Rules.TakeNext(BeatSeconds, Room))
+		{
+			int32 InTheWave = 0;
+			const int32 Wave = FSeal::WaveOf(Place, InTheWave);
+			if (Seal.CracksOfWave != Wave)
+			{
+				// FROM THE FLOOR'S SEED, so after a load the rest of a wave comes out of the same cracks.
+				FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(
+					CurrentFloor->GetPlan().Seed, HollowWavesSalt + 100 + SealIndex * FSeal::WavesASeal + Wave));
+				Seal.Cracks = FSeal::CrackCells(CurrentFloor->GetPlan(), Seal.Cell, FSeal::TheWaves[Wave].Cracks, Stream);
+				Seal.CracksOfWave = Wave;
+			}
+			FHollowRiser& Riser = HollowRising.AddDefaulted_GetRef();
+			Riser.SecondsLeft = FSeal::RiseWarningSeconds;
+			Riser.SealIndex = SealIndex;
+			Riser.Place = Place;
+			Riser.Cell = Seal.Cracks.IsEmpty() ? Seal.Cell : Seal.Cracks[InTheWave % Seal.Cracks.Num()];
+			MarkWhereItRises(Riser.Cell);
+			--Room;
+		}
+	}
+}
+
+void ACataclysmDungeonGameMode::BeginAHollowVoidling(int32 SealIndex)
+{
+	FRandomStream Stream(FMath::Rand());
+	for (const FIntPoint& Cell :
+		 FCataclysmHollowSeal::CrackCells(CurrentFloor->GetPlan(), HollowSeals[SealIndex].Cell, 1, Stream))
+	{
+		FHollowRiser& Riser = HollowRising.AddDefaulted_GetRef();
+		Riser.SecondsLeft = FCataclysmHollowSeal::RiseWarningSeconds;
+		Riser.SealIndex = SealIndex;
+		Riser.Cell = Cell;
+		MarkWhereItRises(Cell);
+	}
+}
+
+void ACataclysmDungeonGameMode::RaiseTheHollowsWaiting()
+{
+	TArray<FHollowRiser> Now;
+	for (int32 Index = 0; Index < HollowRising.Num();)
+	{
+		HollowRising[Index].SecondsLeft -= BeatSeconds;
+		if (HollowRising[Index].SecondsLeft > 0.0f)
+		{
+			++Index;
+			continue;
+		}
+		// IN THEIR ORDER, which a save counts by.
+		Now.Add(HollowRising[Index]);
+		HollowRising.RemoveAt(Index);
+	}
+	for (const FHollowRiser& Riser : Now)
+	{
+		if (Riser.Place == INDEX_NONE)
+		{
+			RaiseAVoidling(CurrentFloor->WorldOfCell(Riser.Cell));
+			continue;
+		}
+
+		// ONE OF THE FLOOR'S KINDS, on the rung drawn for its place, its modifiers from the same place, paid as any other.
+		// NOTICING FROM ANYWHERE ON THE FLOOR, so it comes for the player from the moment it rises.
+		const int32 Index = HollowPlacesFrom + Riser.SealIndex * HollowPlacesASeal + Riser.Place;
+		FCataclysmEnemyPlacement Placement = HollowSeals[Riser.SealIndex].Roster[Riser.Place];
+		Placement.Cell = Riser.Cell;
+		const FRandomStream Rarity = RarityStreamForPlacement(Index);
+		TGuardValue<const FRandomStream*> FromTheFloor(RarityStreamNow, &Rarity);
+		TGuardValue<int32> ModifiersFromTheFloor(ModifierSeedNow, ModifierSeedForPlacement(Index, ModifiersFromTheFloorSalt));
+		ACataclysmEnemyCharacter* Risen = SpawnPlacedCreature(
+			Placement, UCataclysmDungeonModifierEffects::GraveTideSightMultiplier, Placement.Rung);
+		if (!Risen)
+		{
+			continue;
+		}
+		// A STEP FROM THE CRACK'S MIDDLE, another way each time, so that five do not stand in one another.
+		const FVector Aside = FRotator(0.0, 72.0 * (Riser.Place % 5) + 40.0 * (Riser.Place % 9), 0.0).Vector() * 110.0;
+		Risen->SetActorLocation(Risen->GetActorLocation() + Aside);
+		Risen->bFromAHollowsWave = true;
+		FloorEnemies.Add(Risen);
+	}
+}
+
+void ACataclysmDungeonGameMode::MakeALightOfTheShutSeal(int32 SealIndex)
+{
+	// LIKE THE FLOOR'S OTHERS: drawn, reached and shown off the screen as they are (`StepVoidParasite`, `StandsInALight`).
+	VoidlingLightCells.AddUnique(HollowSeals[SealIndex].Cell);
+}
+
+void ACataclysmDungeonGameMode::SettleTheHollowsBoss()
+{
+	if (ACataclysmEnemyCharacter* Boss = FloorBossNow(); Boss && IsAHollow())
+	{
+		Boss->bAsleepForTheFloorRule = HollowsBossSleeps();
+	}
+}
+
+void ACataclysmDungeonGameMode::StepTheHollow(ACataclysmPlayerCharacter* Player)
+{
+	if (!IsValid(Player) || UCataclysmSkillEffects::IsDead(Player) || !CurrentFloor)
+	{
+		return;
+	}
+	// THOSE WHOSE MARK IS OVER FIRST, so that a mark laid on this beat lies its whole time.
+	RaiseTheHollowsWaiting();
+	if (HollowSealsSealTheStairs())
+	{
+		// THE MIDDLE OF THE PLAYER'S BODY, FLAT, so a leap over the seal holds it. Nobody else's: no minion, trap or gadget.
+		const FVector At = Player->GetActorLocation();
+		// COUNTED OVER THE WHOLE FLOOR: the creatures and voidlings another seal sent come for the player here too.
+		bool bWaveLeft = HollowWaveCreaturesAlive() + HollowWaveCreaturesToCome() > 0;
+		HollowSealStoodOn = INDEX_NONE;
+		for (int32 Index = 0; Index < HollowSeals.Num(); ++Index)
+		{
+			FHollowSealHere& Seal = HollowSeals[Index];
+			const FVector Middle = CurrentFloor->WorldOfCell(Seal.Cell);
+			const bool bOnIt = FVector::Dist2D(At, Middle) <= FCataclysmHollowSeal::RadiusCm;
+			HollowSealStoodOn = bOnIt ? Index : HollowSealStoodOn;
+			int32 Standing = Voidlings.Num();
+			for (const FHollowRiser& Riser : HollowRising)
+			{
+				Standing += Riser.Place == INDEX_NONE ? 1 : 0;
+			}
+			const FCataclysmHollowSeal::FAsked Asked = Seal.Rules.Step(bOnIt, BeatSeconds, bWaveLeft, Standing);
+			if (Asked.WavesCalled > 0)
+			{
+				bWaveLeft = true;
+				// NO VOIDLING RISES BESIDE A WAVE: those still under their marks do not come.
+				HollowRising.RemoveAll([](const FHollowRiser& Riser) { return Riser.Place == INDEX_NONE; });
+				UE_LOG(LogCataclysm, Log, TEXT("Hollow: wave %d of seal %d on floor %d; %d of its creatures are to come"),
+					   Seal.Rules.WavesCome(), Index + 1, FloorNumber, Seal.Rules.Waiting());
+			}
+			if (Asked.bVoidling)
+			{
+				BeginAHollowVoidling(Index);
+			}
+			if (ACataclysmHollowSeal* Body = Seal.Body.Get())
+			{
+				Body->ShowProgress(Seal.Rules.Progress());
+			}
+			if (Asked.bShutNow)
+			{
+				QuestFloorLastPartAt = Middle;
+				MakeALightOfTheShutSeal(Index);
+				TakeTheVoidlingsOff(TEXT("a shut seal"));
+				UE_LOG(LogCataclysm, Log, TEXT("Hollow: seal %d is shut, %d of %d on floor %d"), Index + 1, HollowSealsShut(),
+					   HollowSeals.Num(), FloorNumber);
+				RefreshFloorModifierPanel();
+			}
+		}
+	}
+	else if (HollowSecondsSinceAllShut < FCataclysmHollowSeal::BossWakesSeconds)
+	{
+		HollowSealStoodOn = INDEX_NONE;
+		HollowSecondsSinceAllShut += BeatSeconds;
+		if (!HollowsBossSleeps())
+		{
+			RefreshFloorModifierPanel();
+		}
+	}
+	// THE REST OF A WAVE COMES THOUGH ITS SEAL IS SHUT: none is lost.
+	SendTheHollowsWaves();
+	SettleTheHollowsBoss();
+}
+
+bool ACataclysmDungeonGameMode::IsTheQuestFloorDone() const
+{
+	const bool bItsOwnPart = IsARift() ? RiftAltarsPlacedHere() > 0 && RiftAltarsStandingNow().IsEmpty()
+									   : IsAHollow() && !HollowSeals.IsEmpty() && !HollowSealsSealTheStairs();
+	return bItsOwnPart && !RiftBossSealsTheStairs() && !FloorBossSealsTheStairs();
+}
+
+void ACataclysmDungeonGameMode::StepTheQuestFloor()
+{
+	if (bQuestFloorFinished || !CurrentFloor || !IsTheQuestFloorDone())
+	{
+		return;
+	}
+	bQuestFloorFinished = true;
+
+	// THE LAST FLOOR'S BOSS PAYS FOR IT with the items the last boss of any dungeon is sure to drop.
+	if (IsOnTheLastFloor())
+	{
+		return;
+	}
+
+	// ONE ITEM, ONE RARITY BELOW THE TIER'S BEST: what a Boss drops on a floor that is not the last. WHERE THE FLOOR WAS
+	// FINISHED, or at its stairs when that was before a load of a file that did not say it had been paid.
+	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, QuestFloorDropsSalt));
+	const int32 Dropped = UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(
+		GetWorld(), EmpireDungeonFloors(), /*bLastFloor=*/false,
+		QuestFloorLastPartAt.Get(CurrentFloor->ExitWorld()), Stream, /*bMarked=*/false, /*MoreOneRungBelow=*/0);
+	UE_LOG(LogCataclysm, Log, TEXT("Quest: floor %d of %d is finished; %d item(s) dropped"), FloorNumber,
+		   EmpireDungeonFloors(), Dropped);
 	RefreshFloorModifierPanel();
 }
 
@@ -10950,8 +11403,9 @@ FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanWithSectionBarriersOpen() con
 FCataclysmFloorPopulation ACataclysmDungeonGameMode::FloorPopulationNow(const TSet<FIntPoint>& NoCreatureOn) const
 {
 	// THE ONE CALL OF THE POPULATOR IN THIS FILE. See the declaration.
-	return FCataclysmFloorPopulator::Populate(PlanWithSectionBarriersOpen(), ChooseEnemyScale(), FloorBrief,
-											  NoCreatureOn);
+	// HALF AS MANY ON A HOLLOW'S FLOOR, whose seals' waves come on top of them. 2026-12-23.
+	const float Scale = ChooseEnemyScale() * (IsAHollow() ? FCataclysmHollowSeal::FloorsOwnShare : 1.0f);
+	return FCataclysmFloorPopulator::Populate(PlanWithSectionBarriersOpen(), Scale, FloorBrief, NoCreatureOn);
 }
 
 // ---------------------------------------------------------------------------
@@ -11344,6 +11798,14 @@ void ACataclysmDungeonGameMode::PlaceTheChasms()
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("Those in the Dark: no chasms on floor %d (a Rift's altar stands on it)"),
 			   FloorNumber);
+		return;
+	}
+
+	// NOR ON ANY FLOOR OF A HOLLOW, for the same reason: a fall would pass its seals. The row is not in a Hollow's pool
+	// (`UCataclysmDungeonModifierRules::HollowPoolFor`); this holds for a floor given it another way. 2026-12-23.
+	if (IsAHollow())
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("Those in the Dark: no chasms on floor %d (a Hollow's seals lie on it)"), FloorNumber);
 		return;
 	}
 
@@ -12035,6 +12497,16 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 	Held.Append(SiegeLineGaps);
 	Held.Append(SiegeLineCells);
 	Held.Append(VoidlingLightCells);
+	Held.Append(CellsRoundTheHollowsSeals());
+	// AND THE CRACKS OF A WAVE STILL COMING, and those a mark lies on.
+	for (const FHollowSealHere& Seal : HollowSeals)
+	{
+		Held.Append(Seal.Cracks);
+	}
+	for (const FHollowRiser& Riser : HollowRising)
+	{
+		Held.Add(Riser.Cell);
+	}
 	for (const FVector& Mark : RawSewageMarkPoints)
 	{
 		HoldWhere(Mark);
@@ -15636,12 +16108,16 @@ void ACataclysmDungeonGameMode::PlaceTheVoidlingLights()
 		return;
 	}
 
+	// A HOLLOW'S FLOOR KEEPS ITS THREE WITH THE ROW TOO, since 2026-12-23: they take off the voidlings the seals send.
+	const bool bAsAVoidFloor = bVoidFloor && (!bRow || IsAHollow());
+
 	// AS MANY ON A HORDE ARENA, KEPT, at least `EternalChorusApartCm` from the entrance and from each other by Eternal
 	// Chorus's picker, so a player does not start the floor standing in one.
 	VoidlingLightCells = EternalChorusCells(
-		*CurrentFloor, bRow ? Effects::VoidParasiteLightZonesPerFloor : Effects::VoidFloorLightZonesPerFloor,
+		*CurrentFloor,
+		bAsAVoidFloor ? Effects::VoidFloorLightZonesPerFloor : Effects::VoidParasiteLightZonesPerFloor,
 		Effects::VoidParasiteCellsSalt);
-	if (!bRow && FloorBrief.bBossAtTheExit)
+	if (bAsAVoidFloor && FloorBrief.bBossAtTheExit)
 	{
 		VoidlingLightCells.Add(CurrentFloor->GetPlan().Exit);
 	}
@@ -19340,6 +19816,11 @@ TArray<FName> ACataclysmDungeonGameMode::StairsSealedBy() const
 	{
 		Sealing.Add(FName(RiftBossSealKey));
 	}
+	// AND A HOLLOW'S SEALS, WHICH HOLD ITS FLOOR'S STAIRS UNTIL THE LAST IS SHUT. 2026-12-23.
+	if (HollowSealsSealTheStairs())
+	{
+		Sealing.Add(FName(HollowSealKey));
+	}
 	// AND A BOSS FLOOR'S PLACED BOSS, WHICH SEALS ITS FLOOR'S STAIRS WHILE IT STANDS: every floor of an Elite dungeon and
 	// the last floor of any other, never a Horde. Issue #3047 B-2, the owner's ruling of 2026-12-02.
 	if (FloorBossSealsTheStairs())
@@ -20298,6 +20779,7 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 		&& !Saved.bRisenFromTheDead && Saved.RaisedBy == NAME_None)
 	{
 		FloorBoss = &Creature;
+		SettleTheHollowsBoss();
 	}
 
 	// AND A CLOSED SOUL CHAINS GATE'S BEARER, back on its gate, which then has bearers again. Issue #753, Group 3c-1.
@@ -20353,6 +20835,7 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 	Creature.PackMiddleCell = Saved.PackMiddleCell;
 	Creature.bIsMoraleLeader = Saved.bIsMoraleLeader;
 	Creature.bIsPanicked = Saved.bIsPanicked;
+	Creature.bFromAHollowsWave = Saved.bFromAHollowsWave;
 	// - A PLAGUE HARBINGER AND ITS TRAIL: the rebuild's trails, whose Harbingers the load destroyed, forgotten first; then
 	//   this one's patches drawn again at the burn charged (QA), each burning once a second as the row's.
 	PlagueHarbingerTrails.RemoveAll([](const FPlagueHarbingerTrail& Trail) { return !IsValid(Trail.Harbinger.Get()); });
@@ -20734,6 +21217,7 @@ void ACataclysmDungeonGameMode::CreatureRolesInto(const ACataclysmEnemyCharacter
 	Record.PackMiddleCell = Creature.PackMiddleCell;
 	Record.bIsMoraleLeader = Creature.bIsMoraleLeader;
 	Record.bIsPanicked = Creature.bIsPanicked;
+	Record.bFromAHollowsWave = Creature.bFromAHollowsWave;
 	for (const FPlagueHarbingerTrail& Trail : PlagueHarbingerTrails)
 	{
 		if (Trail.Harbinger.Get() != Mutable || !Creature.bPlagueHarbinger)
@@ -20856,6 +21340,22 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 			Out.RiftAltarsDestroyed.Add(Index);
 		}
 	}
+	// A HOLLOW'S SEALS: how long each was held, how many of its waves came and how many of their creatures rose, and whether
+	// it is shut. THOSE STILL UNDER A MARK ARE SAVED AS WAITING, so they climb out after the load. And whether this floor of a
+	// Quest dungeon was finished and paid. 2026-12-23.
+	for (int32 Index = 0; Index < HollowSeals.Num(); ++Index)
+	{
+		int32 Risen = HollowSeals[Index].Rules.Taken();
+		for (const FHollowRiser& Riser : HollowRising)
+		{
+			Risen -= Riser.SealIndex == Index && Riser.Place != INDEX_NONE ? 1 : 0;
+		}
+		Out.HollowSealSecondsHeld.Add(HollowSeals[Index].Rules.SecondsHeld());
+		Out.HollowSealWaves.Add(HollowSeals[Index].Rules.WavesCome());
+		Out.HollowSealRisen.Add(Risen);
+		Out.HollowSealShut.Add(HollowSeals[Index].Rules.IsShut());
+	}
+	Out.bQuestFloorFinished = bQuestFloorFinished;
 	Out.bQuarantineBroken = bQuarantineBroken;
 	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : QuarantinePatches)
 	{
@@ -21209,6 +21709,32 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 			}
 		}
 	}
+
+	// A HOLLOW'S SEALS AS THEY WERE, EACH BY ITS PLACE: the rebuilt floor laid them where they lay. A file without the fields
+	// leaves them open. A boss that was awake is awake at once. 2026-12-23.
+	for (int32 Index = 0; Index < HollowSeals.Num(); ++Index)
+	{
+		if (State.HollowSealSecondsHeld.IsValidIndex(Index) && State.HollowSealWaves.IsValidIndex(Index)
+			&& State.HollowSealRisen.IsValidIndex(Index) && State.HollowSealShut.IsValidIndex(Index))
+		{
+			HollowSeals[Index].Rules.Restore(State.HollowSealSecondsHeld[Index], State.HollowSealWaves[Index],
+											 State.HollowSealRisen[Index], State.HollowSealShut[Index]);
+			if (HollowSeals[Index].Rules.IsShut())
+			{
+				MakeALightOfTheShutSeal(Index);
+			}
+			if (ACataclysmHollowSeal* Body = HollowSeals[Index].Body.Get())
+			{
+				Body->ShowProgress(HollowSeals[Index].Rules.Progress());
+			}
+		}
+	}
+	if (!HollowSealsSealTheStairs())
+	{
+		HollowSecondsSinceAllShut = FCataclysmHollowSeal::BossWakesSeconds;
+	}
+	SettleTheHollowsBoss();
+	bQuestFloorFinished = State.bQuestFloorFinished;
 
 	// QUARANTINE BREACH BROKEN, and each patch drawn again at the burn it was charged at (Q4). The released creatures
 	// are the floor's and came back with it.
@@ -21715,6 +22241,7 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	// AND A RIFT'S ALTARS AND ITS BOSS'S RECORD, which belong to the floor left. Issue #51 slice B1.
 	ForgetTheRiftAltars();
 	ForgetTheRiftBoss();
+	ForgetTheHollow();
 
 	// AND PESTILENT EMPOWERMENT'S BEACONS AND THE COUNT CARRIED BETWEEN FLOORS, beside Echoes' reset:
 	// no beacon of this dungeon strengthens the next one. Issues #1820 and #41.
@@ -22608,6 +23135,9 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	// AND OBSIDIAN SARCOPHAGI, ON EVERY FLOOR CARRYING IT, HORDE WAVES INCLUDED. Issues #1820 and #41.
 	const bool bObsidianSarcophagi = FloorBrief.Modifiers.Contains(
 		FName(UCataclysmDungeonModifierEffects::ObsidianSarcophagiKey));
+	// AND A HOLLOW, FOR ITS SEALS, AND A RIFT'S FLOOR UNTIL IT IS FINISHED. 2026-12-23.
+	const bool bHollow = !HollowSeals.IsEmpty();
+	const bool bQuestFloor = bHollow || (IsARift() && !bQuestFloorFinished);
 	const bool bTrickOrTreat = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::TrickOrTreatKey))
 		|| TrickOrTreatHasteApplied > 0.0f || TrickOrTreatHasteUntilSeconds >= 0.0f;
@@ -22642,6 +23172,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		&& !bRawSewage
 		&& !bDemonicGuide
 		&& !bPestilentEmpowerment && !bInfestedVeins && !bCarrionFeast && !bTrialOfEndurance && !bVoidParasite
+		&& !bQuestFloor
 		&& !bVision
 		&& !bGrimTotems
 		&& !bBattlefieldRelics
@@ -23118,6 +23649,17 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	if (bVoidParasite)
 	{
 		StepVoidParasite(Player, AbilitySystem);
+	}
+
+	// AND A HOLLOW'S SEALS, AND THEN WHETHER A QUEST DUNGEON'S FLOOR IS DONE, so that the beat that shuts the last one pays.
+	// 2026-12-23.
+	if (bHollow)
+	{
+		StepTheHollow(Player);
+	}
+	if (bQuestFloor)
+	{
+		StepTheQuestFloor();
 	}
 
 	// AND GRIM TOTEMS, WHICH DRAWS ITS TOTEMS' ZONES AND TIMES AN EMBRACE. Issues #1820 and #41.
@@ -26373,6 +26915,12 @@ TArray<FName> ACataclysmDungeonGameMode::RowsTheFloorPanelLists() const
 		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::RiftAltarsKey));
 	}
 
+	// AND A HOLLOW'S LINE, ON EVERY FLOOR OF ONE: not a row, named by its own line. 2026-12-23.
+	if (IsAHollow())
+	{
+		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::HollowKey));
+	}
+
 	// AND A BOSS FLOOR'S PLACED BOSS, LAST: not a row, named by its own line
 	// (`UCataclysmFloorModifierPanelLayout::FloorBossKey`) with whether it still seals the stairs. Issue #3047 B-2: every
 	// system has a basic screen, and a sealed staircase with no line would read as a broken one.
@@ -27274,6 +27822,29 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 			Line = Count + TEXT("; the Rift is sealed when the boss of its last floor dies");
 		}
 		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::RiftAltarsKey), Line);
+	}
+
+	// AND A HOLLOW: which of its floors this is, and what is still to do on it. NOT HOW FAR A SEAL IS, which is over the game
+	// (`ACataclysmHUD::DrawTheHollowsSeals`): this line is written again only when something changes. 2026-12-23.
+	if (IsAHollow())
+	{
+		FString Line = FString::Printf(TEXT("floor %d of %d: "), FloorNumber, EmpireDungeonFloors());
+		if (HollowSealsSealTheStairs())
+		{
+			Line += FString::Printf(TEXT("%d of %d seals shut. Stand on each for %.0f seconds; off it, it opens again as fast. "
+										 "The last one opens "),
+									HollowSealsShut(), HollowSeals.Num(), FCataclysmHollowSeal::HoldSeconds());
+			Line += FloorBossNow() ? TEXT("the eyes of the boss, who sleeps until then") : TEXT("the stairs");
+		}
+		else if (FloorBossSealsTheStairs())
+		{
+			Line += TEXT("every seal is shut; the boss must die as well");
+		}
+		else
+		{
+			Line += TEXT("every seal is shut; the stairs are open");
+		}
+		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::HollowKey), Line);
 	}
 
 	// AND CHAOS TOUCHED: the stacks of all eight kinds. Issues #1820 and #41.
