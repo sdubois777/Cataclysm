@@ -97,8 +97,7 @@ bool UCataclysmDayClock::SetFloors(int32 DungeonId, int32 Floors)
 		return false;
 	}
 
-	// THE FLOORS AND NOT THE TIMER. See the header: a Hollow that shrinks
-	// still bites on the day it was always going to.
+	// THE FLOORS AND NOT THE TIMER. See the header.
 	Timer->Floors = FMath::Max(1, Floors);
 
 	return true;

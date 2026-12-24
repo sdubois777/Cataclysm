@@ -612,7 +612,7 @@ class TuningConfig:
     # still costs its days, one a floor to begin with, but nothing happens in
     # the empire while it lasts; when it ends the clear is credited (or a death
     # resolves) and then the walk's days run in order, with the walked
-    # dungeon's own timer and its Hollow shrink still paused through them. A
+    # dungeon's own timer still paused through them. A
     # death's own `death_day_cost` days come after. The game does the same:
     # `UCataclysmEmpireRun::SettleDaysOwed`.
     #
@@ -1511,17 +1511,17 @@ class TuningConfig:
     void_stacks_a_clear_removes: int = 1
     void_stacks_a_hollows_clear_removes: int = 3
 
-    # THE HOLLOW, THE VOID'S QUEST DUNGEON, since 2026-10-18, as the plan the
-    # coordinating session accepted on 2026-10-16 has it. From the day after it
-    # is made it loses `hollow_floors_lost_per_day` floors a day, down to
-    # `hollow_floor_share_kept` of the natural floors it was made with (rounded
-    # up); its walk and its reward shrink with it, and its timer does not. Its
-    # hit adds void stacks instead of damage: 1 at its full depth, rising
-    # evenly to 3 at its smallest (`Simulation._hollow_stacks_for`), and it
-    # cannot take a city below `hollow_hit_cannot_erase_below` stacks to the
-    # erase count in one hit. The owner, 2026-10-16, on the Void's Quest
+    # THE HOLLOW, THE VOID'S QUEST DUNGEON. The owner, 2026-12-23, "Your picks
+    # work": `hollow_floors` floors, whatever the tree adds, as a Rift's; its
+    # timer and its reward are those floors'. Its hit adds void stacks instead of
+    # damage: 1 the first time its timer runs out, 2 the second,
+    # `hollow_most_stacks_a_hit` from the third (`Simulation.hollow_hit_stacks`),
+    # and it cannot take a city below `hollow_hit_cannot_erase_below` stacks to
+    # the erase count in one hit. The owner, 2026-10-16, on the Void's Quest
     # dungeons: "So, maybe Hollow works, but we shouldn't just flat out erase a
-    # city if they player can't get to it in time."
+    # city if they player can't get to it in time." NOT MODELLED: the light the
+    # player carries, the stack its going out adds, and that a death keeps the
+    # finished floors. Until 2026-12-23 it had 20 to 50 floors and lost one a day.
     # THE ASCENDANT, CELESTIAL'S QUEST DUNGEON, APPROXIMATED, since 2026-10-19,
     # as the plan the coordinating session accepted on 2026-10-16 has it. Its
     # design is that each floor adds one more active Edict, up to 4; the model
@@ -1533,8 +1533,8 @@ class TuningConfig:
     # leaves on its city after a hit are not modelled. 0 turns it off.
     ascendant_extra_modifiers_cap: int = 4
 
-    hollow_floors_lost_per_day: int = 1
-    hollow_floor_share_kept: float = 0.5
+    hollow_floors: int = 4
+    hollow_most_stacks_a_hit: int = 3
     hollow_hit_cannot_erase_below: int = 8
 
     tree: EmpireTree = field(default_factory=EmpireTree)

@@ -2079,8 +2079,8 @@ public:
 	 * this runs nothing after a win: the walk's owed days are not run, the coordinating session's ruling R6 of
 	 * 2026-11-02 (issue #1324 slice 6e).
 	 *
-	 * CALLED BEFORE THE CLOCK IS TOLD THE PLAYER HAS LEFT, so the dungeon walked keeps its timer paused and a Hollow
-	 * walked keeps its floors through these days, which were spent inside it. A cleared dungeon is off the clock
+	 * CALLED BEFORE THE CLOCK IS TOLD THE PLAYER HAS LEFT, so the dungeon walked keeps its timer paused through
+	 * these days, which were spent inside it. A cleared dungeon is off the clock
 	 * already.
 	 *
 	 * @return one report per day run, oldest first. Empty when nothing was owed.
@@ -2234,6 +2234,35 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Empire")
 	bool ClearDungeon(int32 DungeonId);
+
+	/**
+	 * The player's light went out on this floor of a Hollow: its city takes one Void stack, once a floor however often
+	 * the light goes out there and however often the player dies and comes back. Since 2026-12-23.
+	 *
+	 * NEVER THE TENTH: a city one short of `UCataclysmEmpireMap::VoidStacksToErase` takes nothing, so walking the dungeon
+	 * that protects a city cannot erase it. Nor does a fallen city. The floor is then not marked as having cost one.
+	 *
+	 * @return whether a stack was added.
+	 */
+	bool HollowsLightWentOut(int32 DungeonId, int32 Floor);
+
+	/** The player finished this floor of a Hollow, and every floor above it. Never takes a finished floor back. */
+	void FinishHollowFloor(int32 DungeonId, int32 Floor);
+
+	/**
+	 * Turns every Hollow of a run saved before 2026-12-23 (`FCataclysmDungeon::HollowFrom` above nought) into one of
+	 * `UCataclysmSurgeScheduler::HollowFloors` floors. Called once, by a load.
+	 *
+	 * ITS TIMER keeps the days it has left, but no more than a dungeon of four floors is given, and refills to no more
+	 * than that. HOW OFTEN IT HAS HIT is the timer's own count and stays, so its next hit is worked out from it.
+	 *
+	 * THE ONE THE PLAYER WAS INSIDE goes on at the matching floor: the floors finished are four times the floors done
+	 * over the floors it had, rounded down, and never all four. The days the walk owes are not touched.
+	 *
+	 * @param FloorWalked the floor of `Clock->CurrentDungeonId` the player was saved on; read for that dungeon only.
+	 * @return the identifiers of those it changed.
+	 */
+	TArray<int32> GiveOldHollowsFourFloors(int32 FloorWalked);
 
 	// ----------------------------------------------------------------------
 	// Empire upgrade points a defeat earns -- issue #52, the first slice
@@ -2771,29 +2800,6 @@ private:
 	 * (Recommended)".
 	 */
 	void ApplySiegeDamage(FCataclysmDayReport& OutReport);
-
-	/**
-	 * Every Hollow made before today loses a floor, down to its minimum.
-	 *
-	 * A PORT OF `Simulation._hollow_shrink`, since 2026-10-22, called where
-	 * `Simulation.step` calls it: after the day's Siege bites and before any
-	 * timer is acted on. `UCataclysmSurgeScheduler::HollowFloorsLostPerDay` a
-	 * day, never past `FCataclysmDungeon::HollowFloorsLeftToLose`.
-	 *
-	 * ITS WALK SHRINKS WITH IT AND ITS TIMER DOES NOT. `WalkDays` comes down by
-	 * what the lost floors cost, never below one day, ruled by the
-	 * coordinating session that day. The clock's copy of its floors follows,
-	 * `UCataclysmDayClock::SetFloors`; its timer is left alone, so a Hollow
-	 * bites on the schedule its first depth gave it. Depth and reward are one
-	 * axis and shrink together.
-	 *
-	 * NOT ON THE DAY IT WAS MADE, and NOT WHILE THE PLAYER IS INSIDE IT
-	 * (`UCataclysmDayClock::CurrentDungeonId`): the walk was fixed when the
-	 * player went in, a judgement the model makes and the game copies. It
-	 * resumes the day after the player leaves. A Hollow that has moved, or
-	 * stands on a fallen city, goes on shrinking.
-	 */
-	void ShrinkHollows(int32 Today);
 
 	/**
 	 * A city fell: its ordinary dungeons are absorbed into the one it becomes,

@@ -362,26 +362,29 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 UpgradeFloors = 0;
 
 	/**
-	 * A Hollow's natural floors when it was made, which its shrinking is
-	 * measured from; nought on every other dungeon.
+	 * Nought on every dungeon made since 2026-12-23. Above nought only in a run saved before that day, where it is the
+	 * depth an old Hollow was made with: 20 to 50 floors, shrinking by one a day.
 	 *
-	 * A PORT OF `Dungeon.hollow_from`, since 2026-10-22. `MakeDungeon` sets it
-	 * to the floors it rolled -- `Floors` less `UpgradeFloors` -- once the
-	 * sub-type is fixed, and only for a Hollow. THE PLAIN ROLL: the model's
-	 * depth is the row times the Void's 1.25 depth multiplier, which is not
-	 * ported (#53), as `VoidStacksItAdds` says.
-	 *
-	 * NOTHING MOVES IT AFTER THAT. `Floors` comes down by one a day, and the
-	 * minimum and the stacks a hit adds are read from this and from how far
-	 * the natural floors have come down; see `HollowMinimum` and
-	 * `HollowStacksOnto`. A Hollow built by hand with nought here never
-	 * shrinks, as the model's `_hollow_shrink` skips one.
-	 *
-	 * SAVED WITH THE DUNGEON, and put back by `FCataclysmSaveApply::RunInto`.
-	 * Until issue #2741 slice 3a this said nothing loaded it back.
+	 * KEPT TO RECOGNISE SUCH A HOLLOW ON LOADING, AND FOR NOTHING ELSE. `UCataclysmEmpireRun::GiveOldHollowsFourFloors`
+	 * turns it into one of four floors and sets this to nought.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 HollowFrom = 0;
+
+	/**
+	 * How many of its floors the player has finished, for a Hollow: those whose seal has been lit. It is entered at the
+	 * floor after them, so a death does not take a lit seal away. Nought on every other dungeon, and in a file written
+	 * before 2026-12-23.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 HollowFloorsFinished = 0;
+
+	/**
+	 * The deepest floor of a Hollow on which the light going out has added a Void stack to its city, or nought. A floor
+	 * costs one stack at most, over any number of deaths. See `UCataclysmEmpireRun::HollowsLightWentOut`.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 HollowLastFloorThatCostAStack = 0;
 
 	/** Days from spawning until it resolves undefeated, jitter included. */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -450,8 +453,7 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * THE OWNER, 2026-12-17: "You can still lower the amount of floors below that, but not the run time. So you can
 	 * lower it down to 1 floor and it would still take 25 days to run." And Tactical Entry: "it's reduced to half
 	 * before any floor addition/subtractions." So the base is what the minimum walk is half of, and floors a city
-	 * upgrade or the tree removes later never lower it. A Hollow's own shrinking does lower it: that is the dungeon
-	 * becoming shallower by its nature, not a modifier of the player's.
+	 * upgrade or the tree removes later never lower it.
 	 *
 	 * A BOSS DUNGEON IS ITS ARENAS, the coordinating session's ruling of 2026-12-17: it is 125 floors deep and walks
 	 * one arena, so half its depth would be a 63-day minimum for a one-floor walk.
@@ -703,60 +705,26 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 WalkSeed(int32 RunMask) const;
 
 	/**
-	 * The fewest natural floors this Hollow shrinks to: half of `HollowFrom`,
-	 * rounded up, and never below one.
+	 * How many Void stacks this Hollow's hit adds to a city carrying `CityStacks`, when it is the `Hit`th time its timer
+	 * has run out: 1 the first time, 2 the second, `UCataclysmSurgeScheduler::HollowMostStacksAHit` from the third on.
+	 * `Hit` is `FCataclysmDungeonTimer::TimesResolved`, which at the hit already counts it. Below one is read as one.
 	 *
-	 * A PORT OF `Simulation.hollow_floor_minimum`, `max(1, ceil(hollow_from x
-	 * hollow_floor_share_kept))`; the share is
-	 * `UCataclysmSurgeScheduler::HollowShareKept`. A Hollow made with 20 floors
-	 * stops at 10, one made with 21 at 11, and one made with 1 at 1.
+	 * HELD so that a city below `UCataclysmSurgeScheduler::HollowCannotEraseBelow` stacks is left one short of erasure.
+	 * THE OWNER, 2026-10-16, ON THE VOID'S QUEST DUNGEONS, VERBATIM: "So, maybe Hollow works, but we shouldn't just flat
+	 * out erase a city if they player can't get to it in time." A city at 8 or 9 is not held, and the hit can erase it.
+	 * Never below nought.
+	 *
+	 * A PORT OF `Simulation.hollow_hit_stacks`. Until 2026-12-23 the stacks rose with how far the Hollow had shrunk.
+	 *
+	 * NOT `VoidStacksItAdds`, which an ordinary Void dungeon adds by the thirds of its row.
 	 */
-	int32 HollowMinimum() const;
+	int32 HollowStacksOnto(int32 CityStacks, int32 Hit) const;
 
 	/**
-	 * How many more floors this Hollow will lose before it stops shrinking.
-	 *
-	 * ITS NATURAL FLOORS LESS ITS MINIMUM, AND NEVER SO MANY THAT IT WOULD BE
-	 * LEFT WITH NONE: the model's `min(natural - minimum, floors - 1)` in
-	 * `Simulation._hollow_shrink`. A city whose upgrade took floors off leaves
-	 * a Hollow shallower than its natural depth, and a dungeon of no floors
-	 * cannot be walked. Nought for anything that is not a Hollow, and for a
-	 * Hollow with no `HollowFrom`.
-	 *
-	 * SO `Floors` LESS THIS IS WHERE IT STOPS, which the city screen names.
+	 * The floor a walk of it begins on: 1, but the first unfinished one for a Hollow, since 2026-12-23. The days of the
+	 * floors above are not paid again (`UCataclysmEmpireRun::WalkDaysForFloor` charges each floor as it is reached).
 	 */
-	int32 HollowFloorsLeftToLose() const;
-
-	/**
-	 * How many Void stacks this Hollow's hit adds to a city carrying
-	 * `CityStacks`: 1 at its full depth, rising evenly to 3 at its minimum,
-	 * and held so that a city below
-	 * `UCataclysmSurgeScheduler::HollowCannotEraseBelow` stacks is left one
-	 * short of erasure.
-	 *
-	 * A PORT OF `Simulation._hollow_stacks_for` AND
-	 * `Simulation.hollow_hit_stacks`, since 2026-10-22: `1 + 2 x lost / span`,
-	 * rounded half up, where `span` is `HollowFrom` less the minimum and `lost`
-	 * is how far its natural floors have come down from `HollowFrom`, held
-	 * between nought and `span`. 3 for a Hollow that cannot shrink at all.
-	 *
-	 * THE OWNER, 2026-10-16, ON THE VOID'S QUEST DUNGEONS, VERBATIM: "So, maybe
-	 * Hollow works, but we shouldn't just flat out erase a city if they player
-	 * can't get to it in time." So a city carrying fewer than
-	 * `HollowCannotEraseBelow` stacks takes at most enough to reach one short of
-	 * `UCataclysmEmpireMap::VoidStacksToErase`. A city at 8 or 9 is not held,
-	 * and the hit can erase it. Never below nought.
-	 *
-	 * NOT `VoidStacksItAdds`, which an ordinary Void dungeon adds by the thirds
-	 * of its row. A Hollow is a Quest dungeon and its hit is not sized by a row.
-	 *
-	 * THE NAME DOES NOT SAY "FLOORS" ON PURPOSE.
-	 * `tools/tests/test_a_quest_dungeons_timer_hits_in_the_model_and_in_the_game.py`
-	 * forbids that word in the Quest block of `ResolveDungeon`, which calls
-	 * this, because a Quest hit is not sized by depth. A Hollow's is, by
-	 * ruling, and only through here.
-	 */
-	int32 HollowStacksOnto(int32 CityStacks) const;
+	int32 FirstFloorToWalk() const;
 
 	/**
 	 * How many Void stacks CLEARING this dungeon takes off the city it stands
@@ -1093,21 +1061,17 @@ public:
 	static constexpr float VoidTargetPullAtFull = 1.0f;
 
 	/**
-	 * The share of its natural floors a Hollow keeps: it shrinks to half of
-	 * what it was made with, rounded up. `config.hollow_floor_share_kept`.
+	 * How many floors a Hollow has, whatever the city's floor upgrades and the empire tree would add, as a Rift's
+	 * `RiftFloors`. The owner, 2026-12-23, "Your picks work", on the page that offered four floors with the light in
+	 * place of 20 to 50 that shrank by one a day. `config.hollow_floors`.
 	 *
 	 * A COPY, AND THE SIMULATION IS THE ORIGINAL, as are the two below.
-	 * `tools/tests/test_the_hollow_in_the_model_and_in_the_game.py` reads all
-	 * three back out of this header and compares them with the model's.
+	 * `tools/tests/test_the_hollow_in_the_model_and_in_the_game.py` compares all three with the model's.
 	 */
-	static constexpr float HollowShareKept = 0.5f;
+	static constexpr int32 HollowFloors = 4;
 
-	/**
-	 * How many floors a Hollow loses a day, until it reaches its minimum.
-	 * `config.hollow_floors_lost_per_day`. See
-	 * `UCataclysmEmpireRun::ShrinkHollows`.
-	 */
-	static constexpr int32 HollowFloorsLostPerDay = 1;
+	/** The most Void stacks one hit of a Hollow adds: 1, then 2, then this. `config.hollow_most_stacks_a_hit`. */
+	static constexpr int32 HollowMostStacksAHit = 3;
 
 	/**
 	 * Below this many Void stacks a Hollow's hit cannot erase a city: it adds
@@ -2052,9 +2016,7 @@ public:
 	 * a Cataclysm that `QuestSubTypeFor` names one for takes that sub-type
 	 * rather than what it rolled -- a Famine Quest dungeon is Sacrificial, a
 	 * Death one a Horde. The draw is still taken and its answer discarded, so
-	 * the stream moves exactly as it did; see the implementation. A Hollow,
-	 * the Void's, also records the floors it rolled in `HollowFrom`, since
-	 * 2026-10-22, and takes no draw for it.
+	 * the stream moves exactly as it did; see the implementation.
 	 *
 	 * @param bSiegeAllowed whether this city may take a Siege. Passed straight
 	 *                      to `RollSubType`; see there. It defaults to allowing

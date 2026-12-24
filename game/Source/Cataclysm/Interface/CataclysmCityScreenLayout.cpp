@@ -281,23 +281,18 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 		// AND THEN WHAT A QUEST DUNGEON'S CLEAR TAKES OFF THE LAST BOSS.
 		const FString Removes = CityScreenStacksAClearRemoves(*City, *Dungeon) + CityScreenWeakensTheBoss(*Dungeon);
 
-		// A HOLLOW SAYS WHETHER IT IS STILL SHRINKING AND TO WHAT, since
-		// 2026-10-22. It loses a floor a day down to half its natural depth,
-		// and a player choosing which dungeon to walk wants to know how deep
-		// it will be when they get there. The figure is the floors at which it
-		// stops, `Floors` less what it has left to lose. Every other dungeon's
-		// line is as it was.
+		// A HOLLOW SAYS HOW MANY OF ITS FLOORS ARE FINISHED, once one is, and what its next hit adds to its city, since
+		// 2026-12-23: both change between one look and the next. Every other dungeon's line is as it was.
 		if (Dungeon->IsHollow())
 		{
-			const int32 LeftToLose = Dungeon->HollowFloorsLeftToLose();
-			const FString Shrinking = LeftToLose > 0
-				? FString::Printf(TEXT("shrinking by one a day to %d"),
-								  Dungeon->Floors - LeftToLose)
-				: FString(TEXT("no longer shrinking"));
-
-			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %s, %.0f days until it bites%s"),
-									  *Marked, Dungeon->Floors, *Shrinking, *Walk,
-									  Run->Clock->DaysUntilResolveFor(DungeonId), *Removes));
+			const FString Finished = Dungeon->HollowFloorsFinished > 0
+				? FString::Printf(TEXT(", %d finished"), Dungeon->HollowFloorsFinished) : FString();
+			const FCataclysmDungeonTimer* Timer = Run->Clock->FindTimer(DungeonId);
+			const int32 Adds = Dungeon->HollowStacksOnto(City->VoidStacks, Timer ? Timer->TimesResolved + 1 : 1);
+			Lines.Add(FString::Printf(TEXT("%s%d floors%s, %s, %.0f days until it adds %d Void stack%s%s"),
+									  *Marked, Dungeon->Floors, *Finished, *Walk,
+									  Run->Clock->DaysUntilResolveFor(DungeonId), Adds, Adds == 1 ? TEXT("") : TEXT("s"),
+									  *Removes));
 			continue;
 		}
 

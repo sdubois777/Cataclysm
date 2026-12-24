@@ -253,10 +253,9 @@ public:
 	 * #2800 (ruled 2026-11-21): "Elite Quest, 22 floors, 7 days until it bites",
 	 * or "Quest, ..." with no sub-type. No other kind is named.
 	 *
-	 * A HOLLOW SAYS WHETHER IT IS STILL SHRINKING, since 2026-10-22: "Hollow,
-	 * 14 floors, shrinking by one a day to 10, 9 days until it bites", or at
-	 * its minimum "Hollow, 10 floors, no longer shrinking, 9 days until it
-	 * bites". The figure is the floors at which it stops.
+	 * A HOLLOW SAYS WHAT IS FINISHED AND WHAT ITS NEXT HIT ADDS, since
+	 * 2026-12-23: "Hollow Quest, 4 floors, 2 finished, walk 4 days, 9 days until
+	 * it adds 2 Void stacks". With no floor finished that part is left out.
 	 *
 	 * AN ASCENDANT SAYS WHAT IT HOLDS, since 2026-10-22: "Ascendant, 30
 	 * floors, 2 Edicts by its last floor and a Heavenly Core, 9 days until it

@@ -311,7 +311,9 @@ class TestThenItRefreshesAndMayMove:
         assert sim.resolved == 0, (
             "`resolved` counts ordinary dungeons; a Quest dungeon's hit is "
             "counted in `quest_hits`")
-        assert d.times_resolved == 0
+        # COUNTED ON THE DUNGEON SINCE 2026-12-23, as the game's clock counts it:
+        # a Hollow's hit is sized by which one it is.
+        assert d.times_resolved == 2
 
     def test_over_two_timers_it_hits_twice_where_an_ordinary_one_hits_once(
             self):

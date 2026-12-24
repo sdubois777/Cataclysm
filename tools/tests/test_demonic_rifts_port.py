@@ -128,8 +128,8 @@ def test_a_rift_is_exactly_its_floors_with_the_timer_of_those_floors_in_both() -
     in_order(game, ["const bool bARift = Kind == ECataclysmDungeonType::Quest && Cataclysm == ECataclysmType::Demonic;",
                     "if (bARift) { Spec.LeastFloors = RiftFloors; Spec.MostFloors = RiftFloors; }",
                     "Dungeon.Floors = FMath::Max(1, Stream.RandRange(Spec.LeastFloors, Spec.MostFloors));",
-                    "const int32 Deeper = bARift ? 0 :",
-                    "const int32 Shallower = bARift ? 0 :",
+                    "const int32 Deeper = bFixedFloors ? 0 :",
+                    "const int32 Shallower = bFixedFloors ? 0 :",
                     "Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;",
                     "UCataclysmDayClock::ResolveDaysFor(Dungeon.Floors)"], "MakeDungeon")
     from cataclysm_sim.engine import Simulation

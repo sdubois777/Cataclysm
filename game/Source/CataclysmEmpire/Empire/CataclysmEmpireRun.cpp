@@ -336,8 +336,14 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 
 	// THE CATACLYSMS STILL ACTIVE: a stopped one's modifiers leave the pool (the owner's ruling of 2026-12-06), as the
 	// model's `_stop_cataclysm` rebuilds `modifier_pool`.
-	const TArray<FCataclysmDungeonModifier> Pool =
+	TArray<FCataclysmDungeonModifier> Pool =
 		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms());
+
+	// A HOLLOW'S HOLDS NO ROW THAT KEEPS THE PLAYER FROM ITS LIGHTS (`HollowPoolFor`), 2026-12-23.
+	if (Dungeon.IsHollow())
+	{
+		Pool = UCataclysmDungeonModifierRules::HollowPoolFor(Pool, DifficultyTier);
+	}
 
 	const int32 Count = UCataclysmDungeonModifierRules::CountFor(
 		DifficultyTier, Dungeon.SubType);
@@ -743,10 +749,6 @@ FCataclysmDayReport UCataclysmEmpireRun::AdvanceDay()
 	// resolves below on the city it was moved to, as the model's does.
 	ApplySiegeDamage(Report);
 
-	// A HOLLOW LOSES ITS FLOOR FOR THE DAY, before its timer is acted on, which
-	// is where `Simulation.step` calls `_hollow_shrink`. Since 2026-10-22.
-	ShrinkHollows(Today);
-
 	for (const int32 DungeonId : Resolved)
 	{
 		// A SCOUT PARTIES BONUS DUNGEON LEAVES INSTEAD, with no consequence (issue #2741 slice 9, V16).
@@ -1126,7 +1128,7 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 
 				// A HOLLOW ADDS VOID STACKS INSTEAD, since 2026-10-22, and takes
 				// no defence and no people: the Void's Quest dungeon, whose hit
-				// adds 1 to 3 by how far it has shrunk and never erases a city
+				// adds 1, then 2, then 3 (`HollowStacksOnto`) and never erases a city
 				// below eight. `Simulation._quest_hit` makes the same choice in
 				// the same place. SO ITS TWO FIGURES ARE NOUGHT, put through the
 				// very `Damage` call every Quest hit makes, and its stacks are
@@ -1134,8 +1136,10 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 				// something. It is still counted, reported and refreshed below
 				// exactly as any Quest hit is.
 				const bool bHollow = Dungeon->IsHollow();
-				const int32 HollowStacks =
-					bHollow ? Dungeon->HollowStacksOnto(Host->VoidStacks) : 0;
+				const FCataclysmDungeonTimer* HollowTimer = bHollow ? Clock->FindTimer(DungeonId) : nullptr;
+				const int32 HollowStacks = bHollow
+					? Dungeon->HollowStacksOnto(Host->VoidStacks, HollowTimer != nullptr ? HollowTimer->TimesResolved : 1)
+					: 0;
 				if (bHollow)
 				{
 					Ordinary.DefenceDamage = 0.0f;
@@ -1330,51 +1334,78 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 	}
 }
 
-void UCataclysmEmpireRun::ShrinkHollows(int32 Today)
+bool UCataclysmEmpireRun::HollowsLightWentOut(int32 DungeonId, int32 Floor)
 {
+	FCataclysmDungeon* Dungeon = Dungeons.FindByPredicate(
+		[DungeonId](const FCataclysmDungeon& Standing) { return Standing.DungeonId == DungeonId; });
+	if (Map == nullptr || Dungeon == nullptr || !Dungeon->IsHollow() || Floor <= Dungeon->HollowLastFloorThatCostAStack)
+	{
+		return false;
+	}
+	const FCataclysmCity* City = Map->Find(Dungeon->CityId);
+	if (City == nullptr || City->bFallen || City->VoidStacks >= UCataclysmEmpireMap::VoidStacksToErase - 1)
+	{
+		return false;
+	}
+	Dungeon->HollowLastFloorThatCostAStack = Floor;
+	// IT CANNOT FELL THE CITY: the check above leaves room for one.
+	Map->AddVoidStacks(Dungeon->CityId, 1);
+	return true;
+}
+
+void UCataclysmEmpireRun::FinishHollowFloor(int32 DungeonId, int32 Floor)
+{
+	FCataclysmDungeon* Dungeon = Dungeons.FindByPredicate(
+		[DungeonId](const FCataclysmDungeon& Standing) { return Standing.DungeonId == DungeonId; });
+	if (Dungeon != nullptr && Dungeon->IsHollow())
+	{
+		Dungeon->HollowFloorsFinished =
+			FMath::Clamp(Floor, Dungeon->HollowFloorsFinished, FMath::Max(1, Dungeon->Floors));
+	}
+}
+
+TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors(int32 FloorWalked)
+{
+	TArray<int32> Changed;
 	if (Clock == nullptr)
 	{
-		return;
+		return Changed;
 	}
-
-	// THE ONE THE PLAYER IS INSIDE IS LEFT AS IT IS. Its walk was fixed when
-	// the player went in, and the game mode read its floors then.
-	const int32 Inside = Clock->CurrentDungeonId;
-
+	constexpr int32 NewFloors = UCataclysmSurgeScheduler::HollowFloors;
+	const float Longest = UCataclysmDayClock::WholeDays(UCataclysmDayClock::ResolveDaysFor(NewFloors));
 	for (FCataclysmDungeon& Dungeon : Dungeons)
 	{
-		// NOT ON THE DAY IT WAS MADE: a Hollow a surge landed this morning
-		// starts shrinking tomorrow, as the model's does.
-		if (!Dungeon.IsHollow() || Dungeon.SpawnedDay >= Today
-			|| Dungeon.DungeonId == Inside)
+		if (!Dungeon.IsHollow() || Dungeon.HollowFrom <= 0)
 		{
 			continue;
 		}
-
-		const int32 Lose = FMath::Min(
-			UCataclysmSurgeScheduler::HollowFloorsLostPerDay,
-			Dungeon.HollowFloorsLeftToLose());
-
-		if (Lose <= 0)
+		if (Dungeon.DungeonId == Clock->CurrentDungeonId)
 		{
-			continue;
+			// NEVER ALL FOUR: the last floor holds the boss, and the player has not beaten it.
+			const int32 Done = FMath::Clamp(FloorWalked - 1, 0, FMath::Max(1, Dungeon.Floors));
+			Dungeon.HollowFloorsFinished = FMath::Min(NewFloors - 1, NewFloors * Done / FMath::Max(1, Dungeon.Floors));
 		}
+		Dungeon.HollowFrom = 0;
+		Dungeon.Floors = NewFloors;
+		Dungeon.UpgradeFloors = 0;
 
-		Dungeon.Floors -= Lose;
+		// THE WALK AS `MakeDungeon` GIVES IT: a day a floor, less what the city's upgrade takes off, never below one.
+		const FCataclysmCity* City = Map != nullptr ? Map->Find(Dungeon.CityId) : nullptr;
+		const float Quicker =
+			City != nullptr ? City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer) : 0.0f;
+		Dungeon.WalkDays = FMath::Max(1.0f, NewFloors * UCataclysmDayClock::DaysPerFloor - Quicker);
 
-		// THE WALK COMES DOWN BY WHAT THOSE FLOORS COST, AND NEVER BELOW A DAY.
-		// NOUGHT MEANS NOBODY SET IT, and then the walk already follows the
-		// floors -- see `EffectiveWalkDaysFor` -- so it is left
-		// at nought rather than turned into a figure nobody chose.
-		if (Dungeon.WalkDays > 0.0f)
+		Dungeon.ResolveDays = FMath::Min(Dungeon.ResolveDays, Longest);
+		Clock->SetFloors(Dungeon.DungeonId, NewFloors);
+		if (FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
+				[Id = Dungeon.DungeonId](const FCataclysmDungeonTimer& One) { return One.DungeonId == Id; }))
 		{
-			Dungeon.WalkDays = FMath::Max(
-				1.0f, Dungeon.WalkDays - Lose * UCataclysmDayClock::DaysPerFloor);
+			Timer->ResolveDays = FMath::Min(Timer->ResolveDays, Longest);
+			Timer->DaysUntilResolve = FMath::Min(Timer->DaysUntilResolve, Longest);
 		}
-
-		// AND THE CLOCK'S COPY OF ITS FLOORS, NOT ITS TIMER.
-		Clock->SetFloors(Dungeon.DungeonId, Dungeon.Floors);
+		Changed.Add(Dungeon.DungeonId);
 	}
+	return Changed;
 }
 
 void UCataclysmEmpireRun::RelocateQuestDungeon(int32 DungeonId,

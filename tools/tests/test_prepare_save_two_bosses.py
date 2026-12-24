@@ -65,7 +65,8 @@ def character_text(worn=(("Head_Circlet", 4), ("Weapon_Wand", 5)), carried=(("Ri
 def _dungeon(dungeon_id: int, kind: str, cataclysm: str, resolve: str = "52.482868194580078") -> list[str]:
     values = [("DungeonId", dungeon_id), ("Type", f'"{kind}"'), ("SubType", '"Horde"'), ("Cataclysm", f'"{cataclysm}"'),
               ("Arenas", "[]"), ("CityId", 3), ("CityTier", '"Outpost"'), ("Floors", 8), ("UpgradeFloors", 0),
-              ("HollowFrom", 0), ("ResolveDays", resolve), ("WalkDays", 8), ("Bosses", 1), ("DefenceDamage", 0),
+              ("HollowFrom", 0), ("HollowFloorsFinished", 0),
+              ("HollowLastFloorThatCostAStack", 0), ("ResolveDays", resolve), ("WalkDays", 8), ("Bosses", 1), ("DefenceDamage", 0),
               ("PopulationDamage", 0), ("SpawnedDay", 0), ("ArrivedDay", -1), ("CitiesFallenBefore", 0)]
     lines = ["\t\t{"] + [f'\t\t\t"{k}": {v},' for k, v in values]
     lines += ['\t\t\t"Modifiers": [', '\t\t\t\t"Demonic_Blood_Bond",', '\t\t\t\t"War_Forced_March"', "\t\t\t],",
@@ -173,11 +174,13 @@ def test_each_boss_dungeon_is_made_as_the_game_opens_one():
     assert bosses == [
         {"DungeonId": 111, "Type": "Cataclysm", "SubType": "None", "Cataclysm": "War", "Arenas": ["War"],
          "CityId": -1, "CityTier": "Pillar", "Floors": 125, "UpgradeFloors": 0, "HollowFrom": 0,
+         "HollowFloorsFinished": 0, "HollowLastFloorThatCostAStack": 0,
          "ResolveDays": 1000000000, "WalkDays": 1, "Bosses": 1, "DefenceDamage": 0, "PopulationDamage": 0,
          "SpawnedDay": 220, "ArrivedDay": -1, "CitiesFallenBefore": 0,
          "Modifiers": ["War_Royal_Guard", "War_War_Banner"], "ModifierScore": 20, "bBonus": False},
         {"DungeonId": 112, "Type": "Cataclysm", "SubType": "None", "Cataclysm": "Death", "Arenas": ["Death"],
          "CityId": -1, "CityTier": "Pillar", "Floors": 125, "UpgradeFloors": 0, "HollowFrom": 0,
+         "HollowFloorsFinished": 0, "HollowLastFloorThatCostAStack": 0,
          "ResolveDays": 1000000000, "WalkDays": 1, "Bosses": 1, "DefenceDamage": 0, "PopulationDamage": 0,
          "SpawnedDay": 220, "ArrivedDay": -1, "CitiesFallenBefore": 0,
          "Modifiers": ["Death_Grave_Tide", "Death_Soul_Chains"], "ModifierScore": 20, "bBonus": False},

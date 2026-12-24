@@ -1074,6 +1074,17 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 		}
 	}
 
+	// (c) A HOLLOW MADE BEFORE 2026-12-23, of 20 to 50 floors, IS GIVEN ITS FOUR. A no version raise as above, and a file
+	// written since holds none. After the clock, the cities and the dungeons, which it reads.
+	for (const int32 HollowId : Run.GiveOldHollowsFourFloors(Record.Floor.Floor))
+	{
+		const FCataclysmDungeon* Now = Run.FindDungeon(HollowId);
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Save: Hollow %d was saved with the floors it had before 2026-12-23. It has %d now, %d of them finished, "
+					"and %.0f days until it bites."),
+			   HollowId, Now->Floors, Now->HollowFloorsFinished, Run.Clock->DaysUntilResolveFor(HollowId));
+	}
+
 	OutWhy.Reset();
 	return true;
 }

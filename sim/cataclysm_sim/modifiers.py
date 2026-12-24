@@ -228,3 +228,10 @@ CORRUPTED_STALKER: tuple[str, float] = MODIFIERS[GENERIC][0]
 #: exclusion matching nothing.
 DEMONIC_GUIDE = 'Demonic Guide'
 assert any(name == DEMONIC_GUIDE for name, _ in MODIFIERS['Demonic']), DEMONIC_GUIDE
+
+#: The rows a Hollow never draws, since 2026-12-23: the first shuts the way for
+#: longer than the player's light burns, the second opens chasms that would skip
+#: a floor's seal. The game's `UCataclysmDungeonModifierRules::HollowPoolFor`.
+HOLLOW_NEVER_DRAWS = ('Lightforged Walls', 'Those in the Dark')
+assert any(name == HOLLOW_NEVER_DRAWS[0] for name, _ in MODIFIERS['Celestial'])
+assert any(name == HOLLOW_NEVER_DRAWS[1] for name, _ in MODIFIERS['Void'])

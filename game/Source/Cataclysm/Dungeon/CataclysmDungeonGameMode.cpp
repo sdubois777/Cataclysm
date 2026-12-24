@@ -19807,7 +19807,9 @@ bool ACataclysmDungeonGameMode::EnterEmpireDungeon(int32 DungeonId)
 	{
 		TimedClock.Begin();
 	}
-	GoToFloor(1);
+	// AT ITS FIRST FLOOR, BUT A HOLLOW AT ITS FIRST UNFINISHED ONE, 2026-12-23. READ FROM THE RUN AGAIN: `Dungeon` is the
+	// run's own record and nothing above moved it.
+	GoToFloor(Dungeon->FirstFloorToWalk());
 
 	// AND ITS TIMER STOPS. The one dungeon the player is standing in does not
 	// count down; every other one does. See
@@ -19933,6 +19935,11 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 	// run's own `GiveModifiersFrom` draws from them.
 	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolFor(
 		Run.ModifierPool, Run.LivingCataclysms());
+	// NOR A ROW THAT KEEPS THE PLAYER FROM A HOLLOW'S LIGHTS, WHICHEVER RULE DRAWS IT. 2026-12-23.
+	if (Dungeon.IsHollow())
+	{
+		DungeonModifierPool = UCataclysmDungeonModifierRules::HollowPoolFor(DungeonModifierPool, Run.DifficultyTier);
+	}
 
 	// AND EVERY ROW THAT DOES SOMETHING IN PLAY, OF ANY CATACLYSM, for Reality Twister, which draws "from any
 	// Cataclysm". Built and partly built: a partly built row still acts, and a row with no rule does nothing. Issues
@@ -19944,6 +19951,11 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 		{
 			DungeonEveryBuiltModifier.Add(Row);
 		}
+	}
+	if (Dungeon.IsHollow())
+	{
+		DungeonEveryBuiltModifier =
+			UCataclysmDungeonModifierRules::HollowPoolFor(DungeonEveryBuiltModifier, Run.DifficultyTier);
 	}
 }
 
@@ -21626,8 +21638,8 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 		// own days. `Cataclysm.LeaveDungeon` was a third until issue #2733 slice 3 made it refuse mid-walk; a walk left
 		// for another by `EnterEmpireDungeon` is the one way left, which no player's door reaches.
 		//
-		// BEFORE THE CLOCK IS TOLD, so the dungeon walked keeps its timer paused and a Hollow walked keeps its
-		// floors through days that were spent inside it. Ruled by the coordinating session, 2026-10-24.
+		// BEFORE THE CLOCK IS TOLD, so the dungeon walked keeps its timer paused through days
+		// that were spent inside it. Ruled by the coordinating session, 2026-10-24.
 		LastWalksDays = Run->SettleDaysOwed(); // A walk's end: its days' reports, for the summary of the days away.
 		DaysSpentWalking.Append(LastWalksDays);
 

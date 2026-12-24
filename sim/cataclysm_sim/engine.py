@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from . import combat, scoring
 from .config import CityTier, DungeonType, SurgeMode, TuningConfig
-from .modifiers import CORRUPTED_STALKER, DEMONIC_GUIDE, pool_for
+from .modifiers import CORRUPTED_STALKER, DEMONIC_GUIDE, HOLLOW_NEVER_DRAWS, pool_for
 from .patterns import DEFAULT as PATTERN_DEFAULT, PATTERNS
 from .world import City, Empire, build_empire
 
@@ -167,9 +167,6 @@ class Dungeon:
     #: removed floors. Set once by `Simulation._make_dungeon`; 0 for a
     #: dungeon built by hand and for a campaign with no tree.
     tree_floors: int = 0
-    #: A Hollow's natural floors when it was made, which its shrinking is
-    #: measured from; 0 for every other dungeon. Set by `_make_dungeon`.
-    hollow_from: int = 0
     #: The day this dungeon reached the city it stands on now. None until it
     #: first moves, and then `spawned_day` is that day.
     arrived_day: int | None = None
@@ -409,7 +406,7 @@ class Simulation:
         self.owed_days = 0
         #: The dungeon whose walk's days are running, while `_settle_owed`
         #: runs them: it still counts as the one the player is inside, so its
-        #: timer and its Hollow shrink stay paused. `None` otherwise.
+        #: timer stays paused. `None` otherwise.
         self.settling_inside: int | None = None
 
         # Active Cataclysms pool their modifiers together, plus the Generic
@@ -573,6 +570,12 @@ class Simulation:
         # from the pool without that row; above the tier, from the whole pool.
         if a_rift and cfg.tier <= cfg.rift_without_the_guide_up_to_tier:
             pool = [row for row in pool if row[0] != DEMONIC_GUIDE]
+        # NOR A HOLLOW THE ROWS THAT KEEP THE PLAYER FROM ITS LIGHTS, 2026-12-23.
+        a_hollow = dtype is DungeonType.QUEST and subtype == "Hollow"
+        if a_hollow:
+            pool = [row for row in pool if row[0] not in HOLLOW_NEVER_DRAWS
+                    and (row[0] != DEMONIC_GUIDE
+                         or cfg.tier > cfg.rift_without_the_guide_up_to_tier)]
         picked: list[tuple[str, float]] = []
         if pool and n_mods > 0:
             k = min(n_mods, len(pool))
@@ -623,6 +626,14 @@ class Simulation:
                 resolve = short * jitter + cfg.tree.resolve_bonus_days
             floors = cfg.rift_floors
 
+        # A HOLLOW THE SAME WAY, since 2026-12-23: exactly `hollow_floors`, with
+        # the timer and the enemies of those floors, and no draw added.
+        if a_hollow:
+            shortened = True
+            floors = cfg.hollow_floors
+            resolve = ((cfg.resolve_base_days + floors * cfg.resolve_floor_ratio)
+                       * jitter + cfg.tree.resolve_bonus_days)
+
         d = Dungeon(
             did=self._next_did,
             dtype=dtype,
@@ -645,8 +656,6 @@ class Simulation:
         )
         if shortened:
             d.tree_floors = 0
-        if subtype == "Hollow":
-            d.hollow_from = natural
         # AN ABOMINATION LAIR COUNTS THE CITIES FALLEN AS IT APPEARS (issue #51
         # slice B5). Read here, where the Cataclysm making it is known, and not
         # by the caller. NO DRAW.
@@ -1393,6 +1402,10 @@ class Simulation:
         # different number of days and over a different list, so the whole
         # stream diverges from the day the first quest timer fires.
         if d.dtype is DungeonType.QUEST:
+            # COUNTED BEFORE THE HIT, as the game's clock counts it, since
+            # 2026-12-23: a Hollow's hit is sized by which one it is. Until then
+            # only the kinds below were counted, and nothing read a Quest's.
+            d.times_resolved += 1
             # THE HIT FIRST. A city already fallen is hit by nothing, as for
             # an ordinary dungeon.
             if cfg.quest_timer_hits_city and not city.fallen:
@@ -1648,9 +1661,9 @@ class Simulation:
         self.quest_hits += 1
 
         # A HOLLOW ADDS VOID STACKS INSTEAD, since 2026-10-18
-        # (`TuningConfig.hollow_floors_lost_per_day` says the rule).
+        # (`TuningConfig.hollow_floors` says the rule).
         if self._hollow_adds_stacks(d):
-            added = self.hollow_hit_stacks(d, city)
+            added = self.hollow_hit_stacks(d, city, d.times_resolved)
             city.void_stacks += added
             self.void_stacks_added += added
             erased = city.void_stacks >= cfg.void_stacks_to_erase
@@ -1674,50 +1687,18 @@ class Simulation:
         return (self.cfg.void_dungeons_add_stacks
                 and d.dtype is DungeonType.QUEST and d.subtype == "Hollow")
 
-    def hollow_floor_minimum(self, d: Dungeon) -> int:
-        """The fewest natural floors a Hollow shrinks to: half of what it was
-        made with, rounded up."""
-        return max(1, math.ceil(d.hollow_from * self.cfg.hollow_floor_share_kept))
-
-    def _hollow_stacks_for(self, d: Dungeon) -> int:
-        """1 at the Hollow's full depth, rising evenly to 3 at its smallest:
-        `1 + 2 x lost / (made with - minimum)`, rounded half up. 3 for one that
-        cannot shrink at all."""
-        span = d.hollow_from - self.hollow_floor_minimum(d)
-        if span <= 0:
-            return 3
-        lost = max(0, min(span, d.hollow_from - d.natural_floors))
-        return int(1.0 + 2.0 * lost / span + 0.5)
-
-    def hollow_hit_stacks(self, d: Dungeon, city: City) -> int:
-        """What this Hollow's next hit adds to `city`: `_hollow_stacks_for`,
-        held so that a city below `hollow_hit_cannot_erase_below` stacks ends
-        the hit at most one short of the erase count."""
+    def hollow_hit_stacks(self, d: Dungeon, city: City, hit: int | None = None) -> int:
+        """What a Hollow's `hit`th hit adds to `city`, its next one when not
+        given: 1, 2, then 3 from the third on, held so that a city below
+        `hollow_hit_cannot_erase_below` stacks ends the hit at most one short of
+        the erase count."""
         cfg = self.cfg
-        added = self._hollow_stacks_for(d)
+        if hit is None:
+            hit = d.times_resolved + 1
+        added = max(1, min(hit, cfg.hollow_most_stacks_a_hit))
         if city.void_stacks < cfg.hollow_hit_cannot_erase_below:
             added = min(added, cfg.void_stacks_to_erase - 1 - city.void_stacks)
         return max(0, added)
-
-    def _hollow_shrink(self) -> None:
-        """Every Hollow made before today loses its floors for the day, down
-        to its minimum. The one the player is inside does not: the walk was
-        fixed when the player went in (a judgement of this layer)."""
-        cfg = self.cfg
-        for d in self.dungeons.values():
-            if d.subtype != "Hollow" or not d.hollow_from or self.day <= d.spawned_day:
-                continue
-            if d.did == self._inside_did():
-                continue
-            # NEVER BELOW ONE FLOOR: a tree that removes floors leaves a Hollow
-            # fewer floors than its natural depth, and a dungeon of none
-            # divides by zero in `scoring.enemy_scores`.
-            lose = min(cfg.hollow_floors_lost_per_day,
-                       d.natural_floors - self.hollow_floor_minimum(d),
-                       d.floors - 1)
-            if lose > 0:
-                d.floors -= lose
-                d.run_days = self._walk_days(d.floors, d.subtype)
 
     def _apply_siege_damage(self) -> None:
         """Every standing Siege takes its daily share of the city it sits on.
@@ -2728,7 +2709,7 @@ class Simulation:
         self._player_day(policy)
 
     def _empire_day(self) -> None:
-        """One day in the empire: surges, sieges, Hollows, timers, resolves,
+        """One day in the empire: surges, sieges, timers, resolves,
         the Last Stand and the empty-board surge, in that order."""
         cfg = self.cfg
         self.day += 1
@@ -2740,9 +2721,6 @@ class Simulation:
         # order `UCataclysmEmpireRun::AdvanceDay` uses. A Siege that arrived
         # today deals the flat share alone; each later day adds its growth.
         self._apply_siege_damage()
-
-        # A HOLLOW LOSES ITS FLOORS FOR THE DAY, before its timer is acted on.
-        self._hollow_shrink()
 
         # Timers tick. Whether the dungeon the player is currently inside also
         # ticks is a rules question with real design weight -- see config.

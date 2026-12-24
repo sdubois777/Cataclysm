@@ -1488,6 +1488,108 @@ bool FCataclysmSaveLoadDeeperThanTheArenasTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A character saved on floor 11 of a Hollow of 20 floors, as every run saved before 2026-12-23 holds one, comes back on
+ * floor 3 of its four: none of the saved floor's creatures, the items that lay there at the entrance, and the next write
+ * holds the new floor. THE CONTROL: a Hollow of four floors saved on floor 2 comes back on floor 2 where it was saved.
+ * Prints "HOLLOW LOAD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadOldHollowTest,
+	"Cataclysm.SaveLoad.AWalkSavedInAHollowOfTwentyFloorsGoesOnAtTheMatchingFloorOfFour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadOldHollowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	auto MakeItAHollow = [](int32 Floors, int32 MadeWith) -> TFunction<bool(FDungeonScene&)>
+	{
+		return [Floors, MadeWith](FDungeonScene& Scene)
+		{
+			UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.Base.World);
+			FCataclysmDungeon* Dungeon = Run == nullptr ? nullptr : Run->Dungeons.FindByPredicate(
+				[&Scene](const FCataclysmDungeon& One) { return One.DungeonId == Scene.Mode->EmpireDungeonId; });
+			if (Dungeon == nullptr || !Run->Clock->SetFloors(Dungeon->DungeonId, Floors))
+			{
+				return false;
+			}
+			Dungeon->Type = ECataclysmDungeonType::Quest;
+			Dungeon->SubType = ECataclysmDungeonSubType::Hollow;
+			Dungeon->Cataclysm = ECataclysmType::Void;
+			Dungeon->Floors = Floors;
+			Dungeon->HollowFrom = MadeWith;
+			Dungeon->HollowFloorsFinished = MadeWith > 0 ? 0 : 1;
+			// AND A GOLD PILE OF 77 ON THE FLOOR, which the load must find again.
+			FCataclysmSavedGroundItem Pile;
+			Pile.Gold = 77;
+			Pile.Location = Scene.Base.Character->GetActorLocation();
+			return FCataclysmSaveApply::GroundItemInto(*Scene.Base.World, Pile) != nullptr;
+		};
+	};
+
+	for (const bool bOld : { false, true })
+	{
+		FSavedInADungeon Saved;
+		ON_SCOPE_EXIT { Saved.Forget(); };
+		if (!SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/bOld ? 11 : 2, Saved,
+							ECataclysmType::None, bOld ? MakeItAHollow(20, 26) : MakeItAHollow(4, 0)))
+		{
+			return false;
+		}
+		FDungeonScene Scene = MakeDungeonScene();
+		if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+		{
+			if (Scene.Base.World)
+			{
+				Scene.Base.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																				 Saved.CharacterId);
+		const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.Base.World);
+		const FCataclysmDungeon* Dungeon = Run ? Run->FindDungeon(Saved.DungeonId) : nullptr;
+		if (!TestNotNull(TEXT("the Hollow is on the loaded map"), Dungeon))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("HOLLOW LOAD: %s: %s (%s), floor %d of %d, %d finished, %d restored, on another "
+									 "floor %s, put where saved %s"),
+								bOld ? TEXT("saved on floor 11 of 20") : TEXT("control, saved on floor 2 of 4"),
+								FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Scene.Mode->FloorNumber,
+								Dungeon->Floors, Dungeon->HollowFloorsFinished, Report.CreaturesRestored,
+								Report.bStartedOnAHollowsNewFloor ? TEXT("yes") : TEXT("no"),
+								Report.bPutWhereSaved ? TEXT("yes") : TEXT("no")));
+		TestTrue(TEXT("set-up: the saved floor had creatures"), Saved.CreaturesSaved > 0);
+		TestTrue(TEXT("the walk was resumed"), Report.bResumedAWalk);
+		TestEqual(TEXT("the Hollow has four floors"), Dungeon->Floors, 4);
+		if (bOld)
+		{
+			TestTrue(TEXT("**the load says it is another floor**"), Report.bStartedOnAHollowsNewFloor);
+			TestEqual(TEXT("**floor 3**"), Scene.Mode->FloorNumber, 3);
+			TestEqual(TEXT("with two finished"), Dungeon->HollowFloorsFinished, 2);
+			TestEqual(TEXT("and none of the saved creatures"), Report.CreaturesRestored, 0);
+			TestFalse(TEXT("and the character is not put where it stood"), Report.bPutWhereSaved);
+			int32 PilesAtTheEntrance = 0;
+			for (TActorIterator<ACataclysmDroppedItem> It(Scene.Base.World); It; ++It)
+			{
+				PilesAtTheEntrance += It->Gold == 77 && Scene.Mode->CurrentFloor
+					&& FVector::Dist2D(It->GetActorLocation(), Scene.Mode->CurrentFloor->EntranceWorld()) < 1000.0f ? 1 : 0;
+			}
+			TestEqual(TEXT("**the gold pile lies at the entrance**"), PilesAtTheEntrance, 1);
+		}
+		else
+		{
+			TestFalse(TEXT("CONTROL: it is the saved floor"), Report.bStartedOnAHollowsNewFloor);
+			TestEqual(TEXT("CONTROL: floor 2"), Scene.Mode->FloorNumber, 2);
+			TestEqual(TEXT("CONTROL: with its creatures"), Report.CreaturesRestored, Saved.CreaturesSaved);
+			TestTrue(TEXT("CONTROL: and the character where it stood"), Report.bPutWhereSaved);
+		}
+	}
+	return true;
+}
+
 namespace CataclysmSaveLoadTest
 {
 	/**
@@ -11836,8 +11938,8 @@ bool FCataclysmFirstSurgeLoadedTest::RunTest(const FString&)
 		return false;
 	}
 	// WHAT CAME BACK, READ BEFORE ANYTHING IS ASKED OF IT OR ANY DAY PASSES -- the dungeons too, copied whole. UNTIL
-	// ISSUE #2733 SLICE 2 THE DUNGEONS WERE READ AFTER THE FIRST DAY BELOW, and a Hollow loses a floor a day
-	// (`HollowFloorsLostPerDay`), so the test failed whenever the new character's run, seeded from the clock, drew a
+	// ISSUE #2733 SLICE 2 THE DUNGEONS WERE READ AFTER THE FIRST DAY BELOW, and a Hollow lost a floor a day
+	// (until 2026-12-23), so the test failed whenever the new character's run, seeded from the clock, drew a
 	// Hollow into its opening wave: window capital-w1, 2026-11-17, "dungeon 5 as deep: expected 23, was 22".
 	const TArray<FCataclysmDungeon> LoadedDungeons = Run->Dungeons;
 	const int32 LoadedDay = Run->Day();
