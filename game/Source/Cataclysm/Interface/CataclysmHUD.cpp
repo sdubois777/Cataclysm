@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmPotions.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmRemains.h"
@@ -36,8 +37,10 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "SceneTypes.h"
 #include "Interface/CataclysmBossBar.h"
 #include "Interface/CataclysmOffScreenArrow.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
@@ -1231,7 +1234,7 @@ void ACataclysmHUD::DrawSkillBar()
 		return;
 	}
 
-	const TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn, /*bWithThePopupsFacts=*/false);
+	TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn, /*bWithThePopupsFacts=*/false);
 	if (Slots.Num() == 0)
 	{
 		return;
@@ -1246,7 +1249,7 @@ void ACataclysmHUD::DrawSkillBar()
 
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
-		const FCataclysmSkillBarSlot& Box = Slots[Index];
+		FCataclysmSkillBarSlot& Box = Slots[Index];
 		const FVector2D At = UCataclysmSkillBar::BoxOriginFor(
 			Index, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale);
 
@@ -1258,7 +1261,23 @@ void ACataclysmHUD::DrawSkillBar()
 				 Size + Px(BarBackingInsetPx) * 2.0f,
 				 Size + Px(BarBackingInsetPx) * 2.0f);
 
-		DrawRect(UCataclysmSkillBar::TintFor(Box), At.X, At.Y, Size, Size);
+		// THE SKILL'S PICTURE, or the plain box for a skill without one and while its picture loads: no frame waits for it.
+		const UTexture2D* const Picture =
+			Box.PicturePath.IsEmpty() ? nullptr : FCataclysmReadyAssets::Get<UTexture2D>(*Box.PicturePath);
+		if (Picture && Picture->GetResource())
+		{
+			FCanvasTileItem Tile(At, Picture->GetResource(), FVector2D(Size, Size), UCataclysmSkillBar::PictureTintFor(Box));
+			// THE ENGINE'S OWN GREY for a locked one: red, green and blue (1 + 2 + 4) made one brightness (16). It is the
+			// mode the texture editor shows a picture's channels with, and needs no material.
+			Tile.BlendMode = Box.bLocked ? static_cast<ESimpleElementBlendMode>(SE_BLEND_RGBA_MASK_START + 1 + 2 + 4 + 16)
+										 : SE_BLEND_Opaque;
+			Canvas->DrawItem(Tile);
+		}
+		else
+		{
+			Box.PicturePath.Reset();
+			DrawRect(UCataclysmSkillBar::TintFor(Box), At.X, At.Y, Size, Size);
+		}
 
 		// THE WAIT IS A DARK SWEEP THAT DRAINS FROM THE TOP, so the box uncovers
 		// itself as the wait runs down and a glance says how much is left without
@@ -1282,6 +1301,22 @@ void ACataclysmHUD::DrawSkillBar()
 			DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmExperienceBar::FillHex), At.X,
 					 At.Y + Size - UCataclysmSkillBar::LevelBarPx * Scale,
 					 Size * FMath::Clamp(Box.SkillLevelFraction, 0.0f, 1.0f), UCataclysmSkillBar::LevelBarPx * Scale);
+		}
+
+		if (UCataclysmSkillBar::LockIsDrawn(Box))
+		{
+			const FCataclysmSkillBoxLock Lock = UCataclysmSkillBar::LockFor(At, Scale);
+			const auto Fill = [this](const FLinearColor& Colour, const FBox2D& Part)
+			{ DrawRect(Colour, Part.Min.X, Part.Min.Y, Part.GetSize().X, Part.GetSize().Y); };
+			for (const FBox2D& Part : Lock.Iron)
+			{
+				Fill(Edge, Part.ExpandBy(Scale));
+			}
+			for (const FBox2D& Part : Lock.Iron)
+			{
+				Fill(UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::LockIronHex), Part);
+			}
+			Fill(Edge, Lock.Hole);
 		}
 
 		// EVERY PIECE OF TEXT IN A MEASURED PLACE OF ITS OWN, 2026-12-16: the key along the top, the seconds left in

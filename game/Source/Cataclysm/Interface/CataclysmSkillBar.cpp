@@ -22,6 +22,7 @@
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCombatOverlay.h"
+#include "Interface/CataclysmSkillPictures.h"
 #include "Player/CataclysmPlayerController.h"
 // For each box's skill level. Issue #2764.
 #include "Character/CataclysmSkillLevels.h"
@@ -36,6 +37,8 @@ const TCHAR* UCataclysmSkillBar::UnaffordableHex = TEXT("3A1F22FF");
 // from every other state here or the bar would have two states drawn the same.
 // `ALockedBoxLooksDifferentFromEveryOtherState` is what holds that.
 const TCHAR* UCataclysmSkillBar::LockedHex = TEXT("1B2430FF");
+const TCHAR* UCataclysmSkillBar::UnaffordablePictureHex = TEXT("6B7A9EFF");
+const TCHAR* UCataclysmSkillBar::LockIronHex = TEXT("C9CED6FF");
 
 // THE WORDS ARE NOT WHITE, so they are not read as another skill name. A pale
 // blue against the dark boxes below them.
@@ -447,6 +450,30 @@ FCataclysmPlacedText UCataclysmSkillBar::PlaceIn(const FString& Text, const FStr
 	return Placed;
 }
 
+bool UCataclysmSkillBar::NameIsWritten(const FCataclysmSkillBarSlot& Box)
+{
+	return Box.PicturePath.IsEmpty() || Box.bIsASkillGadget || Box.bIsASkillTrap;
+}
+
+bool UCataclysmSkillBar::LockIsDrawn(const FCataclysmSkillBarSlot& Box)
+{
+	return Box.bFilled && Box.bLocked && !Box.PicturePath.IsEmpty();
+}
+
+FCataclysmSkillBoxLock UCataclysmSkillBar::LockFor(const FVector2D& Origin, float Scale)
+{
+	// IN PIXELS OF A BOX OF 56, from its left edge and its foot: 12 wide and 12 tall, clear of the level bar.
+	const auto Part = [&Origin, Scale](double Left, double Top, double Wide, double Tall)
+	{
+		const FVector2D At = Origin + FVector2D(Left, BoxSizePx - Top) * Scale;
+		return FBox2D(At, At + FVector2D(Wide, Tall) * Scale);
+	};
+	FCataclysmSkillBoxLock Lock;
+	Lock.Iron = {Part(6, 18, 8, 2), Part(6, 16, 2, 3), Part(12, 16, 2, 3), Part(4, 13, 12, 7)};
+	Lock.Hole = Part(9, 11, 2, 3);
+	return Lock;
+}
+
 FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,
 													  FCataclysmMeasureText Measure, float Scale)
 {
@@ -465,7 +492,7 @@ FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSl
 	Text.Wait = PlaceIn(CooldownTextFor(Box.CooldownRemaining), WaitReference, WaitScaleMost * Scale,
 						FBox2D(FVector2D(Left, Top + Line), FVector2D(Right, Bottom - Line)), ECataclysmTextAlign::Centre,
 						Measure);
-	if (Box.SkillLevel > 0)
+	if (Box.SkillLevel > 0 && !LockIsDrawn(Box))
 	{
 		Text.Level = PlaceIn(FString::FromInt(Box.SkillLevel), LevelReference, EdgeScaleMost * Scale,
 							 FBox2D(FVector2D(Left, Bottom - Line), FVector2D(Middle, Bottom)), ECataclysmTextAlign::Left,
@@ -480,6 +507,10 @@ FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSl
 						FBox2D(FVector2D(Middle, Bottom - Line), FVector2D(Right, Bottom)), ECataclysmTextAlign::Right,
 						Measure);
 
+	if (!NameIsWritten(Box))
+	{
+		return Text;
+	}
 	const float NameScale = NameScaleFor(Measure, Scale);
 	double LineTop = Origin.Y + Size + NameGapPx * Scale;
 	for (const FString& Words : NameLinesFor(Box.Name, NameWidthPx(Scale), NameScale, Measure))
@@ -1057,6 +1088,15 @@ FLinearColor UCataclysmSkillBar::TintFor(const FCataclysmSkillBarSlot& Slot)
 	return UCataclysmCombatOverlay::ColourFromHex(ReadyHex);
 }
 
+FLinearColor UCataclysmSkillBar::PictureTintFor(const FCataclysmSkillBarSlot& Slot)
+{
+	if (Slot.bLocked)
+	{
+		return FLinearColor(LockedPictureShare, LockedPictureShare, LockedPictureShare, 1.0f);
+	}
+	return Slot.bAffordable ? FLinearColor::White : UCataclysmCombatOverlay::ColourFromHex(UnaffordablePictureHex);
+}
+
 bool UCataclysmSkillBar::Enabled()
 {
 	return CVarCataclysmShowSkillBar.GetValueOnAnyThread() != 0;
@@ -1114,6 +1154,12 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		if (Box.Name.IsEmpty())
 		{
 			Box.Name = NameForEmptySlot(Slot);
+		}
+
+		// ITS PICTURE, by its row. Read before a conversion below, which changes the name and not the skill. 2026-12-24.
+		if (const UCataclysmSkillTemplate* Drawn = Cast<UCataclysmSkillTemplate>(Ability))
+		{
+			Box.PicturePath = FCataclysmSkillPictures::PathForRow(Drawn->SkillRow);
 		}
 
 		// WHAT THIS CHARACTER PAYS, NOT WHAT THE SLOT STATES. Issue #1815. The
