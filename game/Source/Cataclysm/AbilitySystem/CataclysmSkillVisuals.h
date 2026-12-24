@@ -397,6 +397,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
 													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
 													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f);
+	/** REFUSED BY THE COMPILER: a yes or no where the seconds belong, which it would otherwise take as one second or none and say nothing. */
+	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
+													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
+													  ECataclysmVisualMoment Moment, bool, bool = false) = delete;
 
 	/**
 	 * Puts a skill's `HeldLine` effects from the first of these to the last, and takes them off once the first carries none of `KeptBy` any
