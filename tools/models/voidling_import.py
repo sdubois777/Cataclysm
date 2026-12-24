@@ -29,7 +29,15 @@ def say(text):
     unreal.log(f"VOIDLING IMPORT: {text}")
 
 
-def bring(source, name, options=None, factory=None, folder=HERE):
+def editor_tool(kind):
+    """An editor subsystem. A script run of Unreal 5.9 has no instance of the two for meshes, whose module is loaded too late: the class's own
+    object answers instead, and the functions used here need no instance (found by void-looks on 2026-12-23)."""
+    return unreal.get_editor_subsystem(kind) or unreal.get_default_object(kind)
+
+
+def bring(source, name, options=None, factory=None, folder=None):
+    """Into `folder`, or into `HERE` AS IT IS WHEN THIS IS CALLED: a script for another creature sets that to its own."""
+    folder = folder or HERE
     task = unreal.AssetImportTask()
     task.filename, task.destination_path, task.destination_name = source, folder, name
     task.automated = task.replace_existing = task.save = True
@@ -44,12 +52,12 @@ def bring(source, name, options=None, factory=None, folder=HERE):
     return made
 
 
-def pictures(thing="voidling", title="Voidling"):
+def pictures(thing="voidling", title="Voidling", third="rough_shade_glow"):
     out = {}
-    for name in ("colour", "normal", "rough_shade_glow"):
+    for name in ("colour", "normal", third):
         made = bring(f"{FOLDER}/{thing}_{name}.png", f"T_{title}_{name}")
         made.set_editor_property("srgb", name == "colour")
-        kind = {"normal": unreal.TextureCompressionSettings.TC_NORMALMAP, "rough_shade_glow": unreal.TextureCompressionSettings.TC_MASKS}
+        kind = {"normal": unreal.TextureCompressionSettings.TC_NORMALMAP, third: unreal.TextureCompressionSettings.TC_MASKS}
         made.set_editor_property("compression_settings", kind.get(name, unreal.TextureCompressionSettings.TC_DEFAULT))
         assets.save_loaded_asset(made)
         out[name] = made
@@ -188,7 +196,7 @@ def body(seed, wears, skeleton, parts):
     made.set_editor_property("materials", [slot])
     if parts:
         made.set_editor_property("physics_asset", parts)
-    meshes = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    meshes = editor_tool(unreal.SkeletalMeshEditorSubsystem)
     meshes.regenerate_lod(made, 3, False, False)
     assets.save_loaded_asset(made)
     if skeleton and made.skeleton != skeleton:

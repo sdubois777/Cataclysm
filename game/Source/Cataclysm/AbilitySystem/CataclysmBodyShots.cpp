@@ -216,8 +216,10 @@ namespace CataclysmBodyShots
 		TArray<FCast> Casts;
 		/** Where the enemy of a fight stands from the player. */
 		FVector2D EnemyAt = FVector2D(0, 300);
-		/** Of what has been raised only the first stays, so that it is seen alone. */
+		/** Of each kind that has been raised only the first stays, so that it is seen alone. */
 		bool bOneAlone = false;
+		/** When those the player raised are struck, in a fight; never when this is below nought. */
+		float StruckAt = -1.0f;
 		/** How long a fight is filmed, and when those in it end. */
 		float Seconds = FightSeconds;
 		float EndsAt = FightEndsAtSeconds;
@@ -227,8 +229,10 @@ namespace CataclysmBodyShots
 		TArray<FCreature> Creatures;
 		bool bTheirOwnBrains = false;
 		TArray<FDeed> Deeds;
-		/** The scene stands before a wall that is behind it in the picture. */
+		/** The scene stands before a wall that is behind it in the picture, and its enemies one metre from that wall. */
 		bool bAtAWall = false;
+		/** Where the player stands from the scene's middle. */
+		FVector2D PlayerAt = FVector2D::ZeroVector;
 	};
 
 	const TCHAR* const War = TEXT("War");
@@ -237,7 +241,22 @@ namespace CataclysmBodyShots
 	constexpr double HalfACellCm = 200.0;
 	const TCHAR* const AnySkill = TEXT("War_Any_Skill");
 
+	TArray<FScene> AllScenes();
+
 	TArray<FScene> Scenes()
+	{
+		TArray<FScene> All = AllScenes();
+		for (FScene& Each : All)
+		{
+			for (FCreature& One : Each.Creatures)
+			{
+				One.At.X = Each.bAtAWall ? HalfACellCm - 100.0 : One.At.X;
+			}
+		}
+		return All;
+	}
+
+	TArray<FScene> AllScenes()
 	{
 		const FStand Ballista{EMade::Minion, TEXT("War_Spear_Special"), TEXT("Ballista"), FVector2D(170, -350)};
 		const FStand KnifePot{EMade::Trap, TEXT("War_Dagger_Ultimate"), War, FVector2D(150, -150)};
@@ -283,8 +302,14 @@ namespace CataclysmBodyShots
 		FCast RaisesAtAPoint = Raises[2];
 		RaisesAtAPoint.bAtTheEnemy = false;
 		FCast GuardRises = Raises[0];
-		GuardRises.At = FVector2D(280, -300);
-		GuardRises.bAtTheEnemy = false;
+		GuardRises.At = FVector2D(200, -90);
+		FCast HuskRises = Raises[1];
+		HuskRises.Seconds = 0.3f;
+		HuskRises.At = FVector2D(200, -90);
+		FCast GuardRisesLeft = GuardRises;
+		GuardRisesLeft.At = FVector2D(220, -200);
+		FCast HuskRisesRight = Raises[1];
+		HuskRisesRight.At = FVector2D(220, 200);
 		// FIVE COME OUT OF THE GROUND AND RUN AT THE PLAYER; one blow kills them all.
 		FScene Voidlings{.Name = TEXT("voidlings"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .bTheirOwnBrains = true,
 						 .Deeds = {{EDeed::Dies, 5.0f, 0.0f, INDEX_NONE}}};
@@ -347,11 +372,15 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("mage_3m"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(280, -300)}}, .bFilm = true, .bFight = true,
 				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(280, -300)}}, .bOneAlone = true,
 				 .Seconds = 6.0f, .EndsAt = 5.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(-330, -260), 0.0f}}},
-				// THE BARROW GUARD, as the game shows him and from near: he comes out of the ground, takes two steps and strikes.
-				{.Name = TEXT("guard"), .Stands = {Servants[0]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight, .Casts = {GuardRises}, .bOneAlone = true,
-				 .Seconds = 7.0f, .EndsAt = 6.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -300), 0.0f}}},
-				{.Name = TEXT("guard_3m"), .Stands = {Servants[0]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight, .Casts = {GuardRises}, .bOneAlone = true,
-				 .Seconds = 7.0f, .EndsAt = 6.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -300), 0.0f}}},
+				// THE BARROW GUARD AND THE HUSK, each seen half from the side: up from the ground, two blows, a blow taken, and dead. The Imp before them
+				// stands from the beginning and does not die.
+				{.Name = TEXT("guard_5m"), .Stands = {Servants[0]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+				 .Casts = {GuardRises}, .bOneAlone = true, .StruckAt = 5.0f, .Seconds = 6.6f, .EndsAt = 5.6f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -270), 45.0f}}},
+				{.Name = TEXT("husk_5m"), .Stands = {Servants[2]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+				 .Casts = {HuskRises}, .bOneAlone = true, .StruckAt = 5.2f, .Seconds = 6.8f, .EndsAt = 5.8f, .Creatures = {{ECreature::Imp, 1, FVector2D(30, -270), 45.0f}}},
+				{.Name = TEXT("guard_and_husk"), .Stands = {Servants[0], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+				 .Casts = {GuardRisesLeft, HuskRisesRight}, .bOneAlone = true, .StruckAt = 6.2f, .Seconds = 7.6f, .EndsAt = 6.7f,
+				 .Creatures = {{ECreature::Imp, 0, FVector2D(50, -380), 45.0f}, {ECreature::Imp, 1, FVector2D(50, 380), -45.0f}}},
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
 				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 10.0f, .EndsAt = 9.0f,
@@ -376,13 +405,14 @@ namespace CataclysmBodyShots
 				{TEXT("cost_husks"), {{EMade::Minion, nullptr, TEXT("Husk")}}, 1200.0f, false, /*bCost=*/true},
 				{TEXT("cost_guards"), {{EMade::Minion, nullptr, TEXT("BarrowGuard")}}, 1200.0f, false, /*bCost=*/true},
 				{TEXT("cost_imps"), {{EMade::Minion, TEXT("Demonic_Staff_Special"), TEXT("Imp")}}, 1200.0f, false, /*bCost=*/true},
-				// THE SENTINEL beside an Imp and the player; the player as close before its head as it lets them; and its back to a wall.
+				// THE SENTINEL beside an Imp and the player; the player as close before its head as it lets them; and it alone with
+				// a wall one metre behind it: it walks on until its tail has room, and fires.
 				{.Name = TEXT("sentinel_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
 				 .Creatures = {{ECreature::Sentinel, 0, FVector2D(110, -230), 160.0f}, {ECreature::Imp, 0, FVector2D(60, 170), 180.0f}}},
 				{.Name = TEXT("sentinel_head"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
 				 .Creatures = {{ECreature::Sentinel, 0, FVector2D(0, -(ACataclysmCorruptedSentinelCharacter::SentinelCapsuleRadius + PlayerRadiusCm + 1.0)), 90.0f}}},
-				{.Name = TEXT("sentinel_wall"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
-				 .Creatures = {{ECreature::Sentinel, 0, FVector2D(0, 170), 180.0f}}, .bAtAWall = true},
+				{.Name = TEXT("sentinel_wall"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 2.5f, .NearCm = 700.0f,
+				 .Creatures = {{ECreature::Sentinel, 0, FVector2D::ZeroVector, 180.0f}}, .bTheirOwnBrains = true, .bAtAWall = true, .PlayerAt = FVector2D(-380, 0)},
 				SentinelNear,
 				Sentinel,
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
@@ -825,6 +855,11 @@ namespace CataclysmBodyShots
 			if (Since == FMath::RoundToInt(FMath::Max(0.0f, One.ComesAt) * FramesPerSecond))
 			{
 				Run.Creatures[Which] = MakeTheCreature(Run, One, Scene.bTheirOwnBrains);
+				if (UAbilitySystemComponent* const Its = Scene.bFight && Scene.Deeds.IsEmpty() ? UCataclysmTargeting::AbilitySystemOf(Run.Creatures[Which].Get()) : nullptr)
+				{
+					// IT IS THERE TO BE STRUCK MORE THAN ONCE.
+					Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e6f);
+				}
 				if (ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Run.Creatures[Which].Get()); Imp && One.ComesAt >= 0.0f)
 				{
 					Imp->ClawOutOfTheGround(Run.Middle.Z);
@@ -959,7 +994,7 @@ namespace CataclysmBodyShots
 		ClearTheStage(Run);
 		ACataclysmPlayerCharacter& Player = *Run.Player;
 		// WHAT IS PLACED LOOKS THE WAY THE PLAYER DOES: a little toward the camera, so that its front is seen.
-		Player.TeleportTo(Run.Middle + FVector(0, 0, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
+		Player.TeleportTo(Run.Middle + FVector(Scene.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0, -150.0, 0.0), /*bIsATest=*/false, /*bNoCheck=*/true);
 		Player.AddCameraZoom((Player.GetTargetCameraDistance() - Scene.CameraCm) / 100.0f);
 		PaintThePlayer(Player, Scene.Stone == EStone::DarkStone || Scene.Stone == EStone::NewLight);
@@ -967,13 +1002,7 @@ namespace CataclysmBodyShots
 		ACataclysmVoidlingCharacter::bNoneClings = true;
 		for (const FCreature& One : Scene.Creatures)
 		{
-			FCreature Stands = One;
-			if (Scene.bAtAWall)
-			{
-				// WITH ITS BACK AS CLOSE TO THE WALL AS IT CAN STAND.
-				Stands.At.X = HalfACellCm - ACataclysmCorruptedSentinelCharacter::SentinelCapsuleRadius - 1.0;
-			}
-			Run.Creatures.Add(MakeTheCreature(Run, Stands, /*bItsOwnBrain=*/false));
+			Run.Creatures.Add(MakeTheCreature(Run, One, /*bItsOwnBrain=*/false));
 		}
 		for (const FStand& One : Scene.Stands)
 		{
@@ -1169,7 +1198,9 @@ namespace CataclysmBodyShots
 			Run.Staged.Reset();
 			for (TActorIterator<ACataclysmMinion> Risen(Run.World.Get()); Risen; ++Risen)
 			{
-				if (Scene.bOneAlone && !Run.Staged.IsEmpty())
+				const bool bAnotherIsThere = Run.Staged.ContainsByPredicate([&Risen](const TWeakObjectPtr<AActor>& There)
+																			 { return CastChecked<ACataclysmMinion>(There.Get())->TypeName == Risen->TypeName; });
+				if (Scene.bOneAlone && bAnotherIsThere)
 				{
 					Risen->Destroy();
 				}
@@ -1197,6 +1228,10 @@ namespace CataclysmBodyShots
 			if (Scene.bFight)
 			{
 				// THEIR OWN BRAINS DO THE REST.
+				if (Scene.StruckAt >= 0.0f && IsNow(Scene.StruckAt) && !Run.Creatures.IsEmpty() && Run.Creatures[0].IsValid())
+				{
+					UCataclysmSkillEffects::ApplyHit(Run.Creatures[0].Get(), Minion, 20.0f);
+				}
 				if (IsNow(Scene.EndsAt))
 				{
 					Minion->HandleDeath();

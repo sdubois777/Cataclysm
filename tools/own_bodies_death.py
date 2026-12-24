@@ -510,18 +510,19 @@ GUARD_PIECES = {
 # The Husk
 # ---------------------------------------------------------------------------
 
-#: How it stands: bent, the arms hanging before it, the skull on its left shoulder.
-HUSK = {"pelvis": (0.0, -6.0, -13.0), "hips_lean": 0.0, "hips_turn": 6.0, "hips_side": 0.0, "chest_turn": 10.0, "lean": 44.0, "chest_side": 0.0, "head_turn": 0.0, "nod": 22.0,
+#: How it stands: bent in the back with the face up, the skull on its left shoulder, the long claws open beside its knees, where they are seen from above. The pose its body
+#: was built and accepted in on 2026-12-24.
+HUSK = {"pelvis": (0.0, -6.0, -13.0), "hips_lean": 0.0, "hips_turn": 6.0, "hips_side": 0.0, "chest_turn": 10.0, "lean": 44.0, "chest_side": 0.0, "head_turn": 0.0, "nod": -12.0,
         "head_side": 24.0, "foot_l": (3.0, -8.0, 0.0), "foot_r": (-4.0, 10.0, 0.0), "heel_l": 0.0, "heel_r": 0.0, "sunk": 0.0,
-        "claw_l": (4.0, 14.0, -50.0), "claw_r": (-5.0, 18.0, -49.0), "planted_l": 0.0, "planted_r": 0.0, "spot_l": (22.0, 34.0, 5.0), "spot_r": (-24.0, 40.0, 5.0),
-        "elbow_l": (0.8, -0.6, 0.1), "elbow_r": (-0.8, -0.6, 0.1), "palm_l": (-0.5, -0.8, 0.0), "palm_r": (0.5, -0.8, 0.0), "wrist_l": 24.0, "wrist_r": 30.0,
+        "claw_l": (8.0, 20.0, -48.0), "claw_r": (-9.0, 26.0, -46.0), "planted_l": 0.0, "planted_r": 0.0, "spot_l": (22.0, 34.0, 5.0), "spot_r": (-24.0, 40.0, 5.0),
+        "elbow_l": (0.8, -0.6, 0.1), "elbow_r": (-0.8, -0.6, 0.1), "palm_l": (-0.6, 0.2, -0.7), "palm_r": (0.6, 0.2, -0.7), "wrist_l": -15.0, "wrist_r": -15.0,
         "closed_l": 16.0, "closed_r": 20.0, "shrug_l": 0.0, "shrug_r": 6.0}
 #: Flat on its face, the legs stretched out behind it.
 HUSK_LIES = {"pelvis": (0.0, -36.0, -82.0), "hips_lean": 86.0, "lean": 90.0, "nod": 74.0, "head_side": 0.0, "foot_l": (4.0, -122.0, 0.0), "foot_r": (-6.0, -118.0, 0.0), "heel_l": 86.0, "heel_r": 86.0,
              "claw_l": (6.0, 30.0, 0.0), "claw_r": (-6.0, 32.0, 0.0), "palm_l": (0.0, 1.0, 0.0), "palm_r": (0.0, 1.0, 0.0), "wrist_l": 10.0, "wrist_r": 0.0, "closed_l": 4.0, "closed_r": 2.0}
 #: Its weight on the one leg and on the other.
-HUSK_LEFT = {"pelvis": (9.0, -6.0, -14.0), "hips_side": -6.0, "chest_side": 13.0, "claw_l": (10.0, 16.0, -48.0), "claw_r": (4.0, 18.0, -50.0)}
-HUSK_RIGHT = {"pelvis": (-9.0, -4.0, -15.0), "hips_side": 6.0, "chest_side": -13.0, "claw_l": (-4.0, 16.0, -50.0), "claw_r": (-13.0, 20.0, -46.0)}
+HUSK_LEFT = {"pelvis": (9.0, -6.0, -14.0), "hips_side": -6.0, "chest_side": 13.0, "claw_l": (14.0, 22.0, -46.0), "claw_r": (0.0, 26.0, -47.0)}
+HUSK_RIGHT = {"pelvis": (-9.0, -4.0, -15.0), "hips_side": 6.0, "chest_side": -13.0, "claw_l": (0.0, 22.0, -48.0), "claw_r": (-17.0, 28.0, -43.0)}
 
 HUSK_LURCHES = {
     "steps": (190.0, 130.0), "stands": (0.15, 0.2), "ahead": 0.47, "narrower": 0.0, "lifts": (8.0, 12.0), "swings_out": (10.0, 4.0), "rolls": 9.0,
@@ -529,7 +530,7 @@ HUSK_LURCHES = {
     # IT THROWS ITSELF ON THE RIGHT LEG, and the claws with it.
     "drags": {"pelvis": (-6.0, 6.0, -7.0), "chest_side": -12.0, "lean": 16.0, "head_side": -14.0, "claw_r": (0.0, 12.0, 14.0), "claw_l": (0.0, -10.0, 4.0)},
     # SEEN FROM ABOVE: the skull in front and up, the spine open to the camera, both hands before it.
-    "holds": {**HUSK, "pelvis": (0.0, -8.0, -15.0), "hips_lean": 8.0, "lean": 58.0, "nod": -20.0, "head_side": 8.0, "claw_l": (4.0, 40.0, -34.0), "claw_r": (-2.0, 47.0, -24.0), "wrist_l": 8.0, "wrist_r": 4.0, "closed_l": 22.0, "closed_r": 26.0}}
+    "holds": {**HUSK, "pelvis": (0.0, -8.0, -15.0), "hips_lean": 8.0, "lean": 58.0, "nod": -20.0, "head_side": 8.0, "claw_l": (4.0, 40.0, -34.0), "claw_r": (-2.0, 47.0, -24.0), "palm_l": (-0.5, -0.8, 0.0), "palm_r": (0.5, -0.8, 0.0), "wrist_l": 8.0, "wrist_r": 4.0, "closed_l": 22.0, "closed_r": 26.0}}
 
 #: It falls on its face: the trunk goes over in one piece, because skin holds it together.
 HUSK_PIECES = {
@@ -705,10 +706,10 @@ CLIPS = {
         {"at": 0.4, **{figure: HUSK[figure] for figure in HUSK_LEFT}},
         {"at": 0.58, "pelvis": HUSK_LEFT["pelvis"], "hips_side": HUSK_LEFT["hips_side"], "chest_side": HUSK_LEFT["chest_side"]},
         {"at": 0.68, "claw_l": HUSK_LEFT["claw_l"], "claw_r": HUSK_LEFT["claw_r"]},
-        {"at": 1.0, "head_side": 24.0, "nod": 22.0, "head_turn": 0.0},
-        {"at": 1.08, "head_side": -8.0, "nod": -8.0, "head_turn": -20.0},
-        {"at": 1.3, "head_side": -8.0, "nod": -8.0, "head_turn": -20.0},
-        {"at": 1.4, "head_side": 24.0, "nod": 22.0, "head_turn": 0.0},
+        {"at": 1.0, "head_side": HUSK["head_side"], "nod": HUSK["nod"], "head_turn": 0.0},
+        {"at": 1.08, "head_side": -8.0, "nod": -26.0, "head_turn": -20.0},
+        {"at": 1.3, "head_side": -8.0, "nod": -26.0, "head_turn": -20.0},
+        {"at": 1.4, "head_side": HUSK["head_side"], "nod": HUSK["nod"], "head_turn": 0.0},
         {"at": 1.7, **HUSK_LEFT},
         {"at": 1.88, "pelvis": HUSK_RIGHT["pelvis"], "hips_side": HUSK_RIGHT["hips_side"], "chest_side": HUSK_RIGHT["chest_side"]},
         {"at": 1.98, "claw_l": HUSK_RIGHT["claw_l"], "claw_r": HUSK_RIGHT["claw_r"]},
