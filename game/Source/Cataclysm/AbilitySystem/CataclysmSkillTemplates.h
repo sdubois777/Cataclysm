@@ -308,6 +308,9 @@ public:
 	/** Shows where the blow of a swing that begins now will fall (`ECataclysmVisualMoment::Cast`), until it falls. */
 	void ShowTheStrikeToCome();
 
+	/** What shows the place a strike is made from that a row has fixed, until the use ends (`ECataclysmVisualMoment::HoldsAPlace`). */
+	TArray<TWeakObjectPtr<UObject>> PointItStrikesFrom;
+
 	/** Whether the last swing was centred on an enemy rather than on where it was cast from. Read by tests. */
 	bool bCentredOnAnEnemy = false;
 
@@ -7159,6 +7162,12 @@ private:
 	FTimerHandle UnderTimer;
 	FTimerHandle UnderHurtsTimer;
 
+	/** Where the blink would end if the key were let go now: at the aim, or before the wall on the way there. For what shows it. */
+	FVector WhereItWouldComeUp() const;
+	/** What shows that (`ECataclysmVisualMoment::Under`), moved in every frame while the character is under the floor. */
+	TArray<TWeakObjectPtr<UObject>> ShowsWhereItComesUp;
+	FTimerHandle UnderFollowsTimer;
+
 	/** True while `ComeUp` runs the use again, which then neither commits nor pays and goes under no more. */
 	bool bComingUp = false;
 
@@ -8708,6 +8717,14 @@ public:
 	TArray<FVector> GrownAt;
 
 private:
+
+	/** Shows the arms at each of those places, as wide as they reach (`ECataclysmVisualMoment::HoldsAPlace`). Asked as one grows and after every pulse. */
+	void ShowWhereItGrew();
+	/** Nothing has grown any more, and nothing shows it. */
+	void EndWhatGrew();
+	/** What shows them, in the order of `GrownAt`, and how wide it is drawn. */
+	TArray<TArray<TWeakObjectPtr<UObject>>> ShownWhereItGrew;
+	float GrownDrawnCm = 0.0f;
 
 	/** Restore `Amount` of the holder's health as a healing skill's; the health that arrived. */
 	float RestoreAsAHealingSkill(UAbilitySystemComponent& AbilitySystem, float Amount);

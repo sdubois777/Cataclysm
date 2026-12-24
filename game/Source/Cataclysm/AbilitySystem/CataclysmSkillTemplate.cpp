@@ -638,6 +638,10 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	Place.bByItself = bByItself;
 	Place.bFromACopy = bFreeRepeatHasOrigin && !Device;
 	Place.TimesAsLarge = bGreater && Moment == ECataclysmVisualMoment::Hit ? GreaterShotIsLargerBy : 1.0f;
+	// RIP AWAY'S EYE (VOI-FST-S-1): torn out by a blow that is certain to madden, which is all its row states. A BOSS LOSES ONE TOO, though it
+	// does not go mad: a judgement, because the sentence says the eye first and leaves only the madness off.
+	Place.bTearsSomethingOut = Moment == ECataclysmVisualMoment::Hit && Body && Body != Avatar()
+		&& FromWornRows(TEXT("madness_chance")) >= 100.0f;
 	// NOR DOES ONE A CLONE, A SHADOW OR A FIGURE MAKES: only the player's own movement tells which side the blade came from.
 	const ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
@@ -769,6 +773,19 @@ bool UCataclysmSkillTemplate::PullAndShowIt(AActor* Puller, AActor* Pulled, cons
 		DrawItsOwnEffects(ECataclysmVisualMoment::Dragged, Stood, Pulled->GetActorLocation(), Pulled);
 	}
 	return bPulled;
+}
+
+void UCataclysmSkillTemplate::DrawTheWayItWasDragged(const AActor& User, FName LooksAs, FName Type, const FVector& Stood,
+													 const AActor& Moved)
+{
+	FCataclysmVisualPlace Place;
+	Place.At = Stood;
+	Place.Toward = Moved.GetActorLocation();
+	Place.Body = &Moved;
+	if (FVector::Dist2D(Place.At, Place.Toward) > SeenAsDraggedCm)
+	{
+		FCataclysmSkillVisuals::Play(&User, LooksAs, ECataclysmVisualMoment::Dragged, Type, Place);
+	}
 }
 
 void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces) const
@@ -1890,7 +1907,8 @@ void UCataclysmSkillTemplate::StrikeOnceMoreLater(const FCataclysmWeaponSkill& A
 
 	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL: the engine clears every timer an ability holds as the ability
 	// ends, and this use ends with its swing. AND IT GOES WITH ITS FLOOR: its place is a place of that floor (2026-12-23).
-	FCataclysmUntilOver::Ask(*Mine, *World, Seconds, [Striker, Again, Figures, Where, Aim, AreaShare, How]()
+	FCataclysmUntilOver::Ask(*Mine, *World, Seconds, [Striker, Again, Figures, Where, Aim, AreaShare, How, ItsRow = LooksAs(),
+												  ItsType = TypeItsEffectsAreDrawnAs()]()
 	{
 		AActor* const Player = Striker.Get();
 		if (!Player || UCataclysmSkillEffects::IsDead(Player))
@@ -1907,11 +1925,16 @@ void UCataclysmSkillTemplate::StrikeOnceMoreLater(const FCataclysmWeaponSkill& A
 		}
 		if (How.DragsWithinCm > 0.0f && How.DragsCm > 0.0f)
 		{
+			const auto ShowsIt = [Player, &ItsRow, &ItsType](const FVector& Stood, AActor& One)
+			{
+				DrawTheWayItWasDragged(*Player, ItsRow, ItsType, Stood, One);
+			};
 			// AND WHERE HEAVIEST BODY TAKES THEM TO THE STRONGEST ENEMY INSTEAD, IT STRIKES THERE, as Crush does.
 			const AActor* const Heaviest = UCataclysmEnemyMoves::HeaviestNear(Player, Lands);
 			const FVector There = Heaviest ? Heaviest->GetActorLocation() : Lands;
 			const TArray<AActor*> Dragged = DragTowardFor(Player, Lands, How.DragsWithinCm, How.DragsCm,
-														  /*bBeforeTheStrike=*/true, [](const AActor*) { return false; });
+														  /*bBeforeTheStrike=*/true, [](const AActor*) { return false; },
+														  /*bOutsideTheHalving=*/false, ShowsIt);
 			if (Heaviest && Dragged.ContainsByPredicate([Heaviest](const AActor* Each) { return Each != Heaviest; }))
 			{
 				Lands = There;
@@ -6320,9 +6343,12 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	if (ThrowsThisBlowCm > 0.0f)
 	{
 		const FVector Toward = KnockbackTowardAimDirection(Self, Target);
-		UCataclysmSkillEffects::ApplyKnockbackFrom(
-			Self, Target, Toward.IsNearlyZero() ? CastOrigin() : Target->GetActorLocation() - Toward * 100.0f,
-			ThrowsThisBlowCm);
+		const FVector Stood = Target->GetActorLocation();
+		if (UCataclysmSkillEffects::ApplyKnockbackFrom(
+				Self, Target, Toward.IsNearlyZero() ? CastOrigin() : Stood - Toward * 100.0f, ThrowsThisBlowCm))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::ThrownOut, CastOrigin(), Stood, Target);
+		}
 	}
 
 	// AND A BODY THE KNOCKBACK MOVED IS THROWN INTO THE ENEMIES ON ITS PATH, for a row of
@@ -6694,6 +6720,8 @@ void UCataclysmSkillTemplate::PassTheHealthLeftOn(AActor* Self, const AActor* Ki
 		{
 			continue;
 		}
+		// SHOWN BEFORE IT IS DEALT, while the next one is still there.
+		DrawItsOwnEffects(ECataclysmVisualMoment::HandedOn, Where, Near->GetActorLocation(), Near);
 		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::NotAHit(FName(*SkillName));
 		Delivery.Skill = this;
 		UCataclysmSkillEffects::ApplyDirectDamage(Self, Near, Health, Delivery);
@@ -7189,13 +7217,21 @@ TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float
 													TFunctionRef<bool(const AActor*)> LeavesOut,
 													bool bOutsideTheHalving) const
 {
-	return DragTowardFor(Avatar(), Toward, WithinCm, MostCm, bBeforeTheStrike, LeavesOut, bOutsideTheHalving);
+	return DragTowardFor(Avatar(), Toward, WithinCm, MostCm, bBeforeTheStrike, LeavesOut, bOutsideTheHalving,
+						 [this](const FVector& Stood, AActor& One)
+	{
+		if (FVector::Dist2D(Stood, One.GetActorLocation()) > SeenAsDraggedCm)
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Dragged, Stood, One.GetActorLocation(), &One);
+		}
+	});
 }
 
 TArray<AActor*> UCataclysmSkillTemplate::DragTowardFor(AActor* Self, const FVector& Toward, float WithinCm, float MostCm,
 													   bool bBeforeTheStrike,
 													   TFunctionRef<bool(const AActor*)> LeavesOut,
-													   bool bOutsideTheHalving)
+													   bool bOutsideTheHalving,
+													   TFunctionRef<void(const FVector& Stood, AActor& One)> Moved)
 {
 	TArray<AActor*> Dragged;
 	if (!Self || WithinCm <= 0.0f)
@@ -7214,7 +7250,12 @@ TArray<AActor*> UCataclysmSkillTemplate::DragTowardFor(AActor* Self, const FVect
 		// A PULL CAN KILL, through what the Singularity's tree makes a move deal, so each is asked again.
 		if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
 		{
+			const FVector Stood = Each->GetActorLocation();
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Each, Toward, MostCm, Rules);
+			if (IsValid(Each))
+			{
+				Moved(Stood, *Each);
+			}
 		}
 	}
 	return Dragged;
@@ -7398,12 +7439,12 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		// THERE, so a star thrown with the row keeps it when the row is taken off before it bursts.
 		if (ItsShotBurstsAt.IsSet())
 		{
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, ItsShotBurstsAt.GetValue(), /*DistanceCm=*/0.0f, Rules);
+			PullAndShowIt(Self, Target, ItsShotBurstsAt.GetValue(), /*DistanceCm=*/0.0f, Rules);
 		}
 		// AND SNATCH'S, TO WHERE THE USE IS CAST FROM (`PullsToItsUserStat`).
 		else if (Params.bPullsToLandingPoint && FromWornRows(PullsToItsUserStat) > 0.0f)
 		{
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(), Params.ForcedMovementDistanceCm, Rules);
+			PullAndShowIt(Self, Target, CastOrigin(), Params.ForcedMovementDistanceCm, Rules);
 		}
 		// TO THE POINT THIS USE NAMED, before every other (`PullsThisUseToward`: the Void Spear's Vanishing Point,
 		// 2026-12-21). THE ENEMY PASSES THE USER'S OWN BODY on the way: it stands between when the enemy is on its far side.
