@@ -197,16 +197,20 @@ def skinned(pose, step=STEP):
     hinge = unit(np.cross(upper, fore))
     front = unit(np.cross(hinge, fore))
     f.add(solid["arm_humerus"], 0.3)
-    # FOUR SHRUNKEN CORDS lie close round its bone, so that the skin over them is one hollow-sided limb.
+    # WHAT IS LEFT OF ITS MUSCLES: one cord in front and one behind, thick half-way and thin at the elbow, and a ridge of skin down each side that widens to the
+    # two knobs of the bone. Between them the skin sinks to the bone. Each place: how far above the elbow, how far to the front, how far to the side.
     across = np.cross(hinge, upper)
-    for way, off, end, thick in ((across, 1.35, elbow + fore * 2.5 + front * 0.9, (1.4, 1.55, 1.45, 1.1, 0.80)), (-across, 1.35, elbow - upper * 0.5 - front * 0.9, (1.4, 1.5, 1.35, 1.1, 0.85)),
-                                 (hinge, 1.2, elbow + hinge * 1.6, (1.2, 1.2, 1.05, 0.8, 0.7)), (-hinge, 1.2, elbow - hinge * 1.6, (1.2, 1.2, 1.05, 0.8, 0.7))):
-        f.add(sinew(shoulder - upper * 20 + way * off, end, thick), 2.0)
+    for places, thick in ((((50, 1.0, 0.2), (24, 1.45, 0.4), (13, 1.4, 0.4), (5, 1.25, 0.1), (-3, 1.2, -0.2)), (1.0, 1.30, 1.05, 0.50, 0.40)),
+                         (((50, -1.2, 0), (24, -1.8, -0.3), (13, -1.7, -0.2), (5, -1.5, 0), (0.5, -1.7, 0)), (1.0, 1.15, 0.95, 0.60, 0.65)),
+                         (((50, 0, 1.0), (22, 0, 1.0), (10, 0.1, 1.2), (3, 0, 2.2), (0, 0, 2.5)), (0.7, 0.55, 0.50, 0.70, 0.75)),
+                         (((50, 0, -1.0), (22, 0, -1.0), (10, 0.2, -1.3), (3, 0.2, -2.1), (0, 0.2, -2.4)), (0.7, 0.55, 0.50, 0.75, 0.80))):
+        f.add(Tube([elbow - upper * up + across * ahead + hinge * aside for up, ahead, aside in places], thick), 1.7)
     f.add(solid["arm_ulna"], 1.6)
     f.add(solid["arm_radius"], 1.9)
     palm = unit(np.cross(middle - wrist, over)) * (1 if side == "r" else -1)
-    for start, end, thick in ((hinge * 2.4 + front * 0.5, over * -1.5 + palm * 0.9, (0.9, 1.35, 1.0, 0.42, 0.34)), (hinge * -2.3 + front * 0.3, over * 1.6 + palm * 0.9, (0.9, 1.2, 0.9, 0.40, 0.34)),
-                              (hinge * 1.6 - front * 0.9, palm * -0.9, (0.8, 1.05, 0.75, 0.36, 0.32)), (hinge * -0.8 + front * 1.2, palm * 1.25, (0.8, 1.1, 0.8, 0.36, 0.32))):
+    # THEY BEGIN ABOVE THE ELBOW, thin, at the bone's two knobs: begun at the elbow itself they stood out like the edge of a sleeve.
+    for start, end, thick in ((hinge * 2.2 + front * 0.3 - upper * 3.0, over * -1.5 + palm * 0.9, (0.45, 1.25, 1.0, 0.42, 0.34)), (hinge * -2.1 + front * 0.2 - upper * 4.0, over * 1.6 + palm * 0.9, (0.45, 1.15, 0.9, 0.40, 0.34)),
+                              (hinge * 1.4 - front * 0.8 - upper * 1.0, palm * -0.9, (0.45, 0.95, 0.75, 0.36, 0.32)), (hinge * -0.7 + front * 0.9 - upper * 1.0, palm * 1.25, (0.45, 1.0, 0.8, 0.36, 0.32))):
         f.add(sinew(elbow + start, wrist - fore * 0.4 + end, thick), 1.3)
     # THE HAND as far as the knuckles is one web of skin with five sinews on its back.
     f.add(solid["hand_center"], 1.2)

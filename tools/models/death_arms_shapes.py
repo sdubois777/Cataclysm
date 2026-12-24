@@ -280,7 +280,7 @@ def ridge():
         x = side * rng.uniform(10, 40)
         size = rng.uniform(9, 17)
         rock.add(Block((x, y, max(2.0, 46 * (1 - abs(x) / 44))), (size, size * rng.uniform(0.8, 1.4), size * 0.8), unit(rng.normal(size=3)), rng.uniform(0, 90), (0.7, 0.7), 8, 300 + k, 0.3), soft=2.5)
-    p.stone(rock, 1150, rough=0.8, chips=5.0, ash=0.0, surface="earth", pale=-0.10)
+    p.stone(rock, 1110, rough=0.8, chips=5.0, ash=0.0, surface="earth", pale=-0.10)
     p.corners = [joined(c) for c in p.corners]
     # TWO PIECES OF THE FLOOR that it lifted, one on each side.
     for k, (at, size, axis, degrees) in enumerate((((36, -62, 14), (34, 44, 6.5), (0.15, 1, 0), -48), ((-36, 47, 12), (30, 36, 6.0), (0.1, 1, 0.1), 57))):
