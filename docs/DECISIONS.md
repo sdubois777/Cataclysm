@@ -2,6 +2,36 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — Eighteen corrections to the six new creatures before any of them stands on a floor
+
+**SAID FIRST.** Two readers found these in the code of the six; nothing here has been built or run in Unreal when this is written, and all six still
+wait behind their switches.
+
+**RULED by the coordinating session**, on the readers' findings:
+- **What is marked is what is struck, and a body counts when its middle is inside.** A lane used to strike half a circle past either end. The one search for
+  it is `UCataclysmTargeting::FindEnemiesInMarkedLane`, used by the four new lanes and by three older ones: the Abyssal Warden boss's Split the Floor, the
+  Champion's run between his swords and the Dropped Eye's lane. The sweep of a charge and the player's skills keep their round ends.
+- **A lane goes from the creature's feet to where the player stands as the warning begins**, and the body turns there in the first moments. A brain lets an
+  attack begin up to 10 degrees off, which is 1.4 metres aside at 8 metres.
+- **An attack that must be aimed says so by a flag of its own** (`bTurnsFirst`), and not by calling itself a movement: Long Horizon, which keeps a creature
+  from moving itself, took the Pallbearer's coffin and both attacks of the Walking Grave away.
+- **The Splinterer's step away is no attack** (`bIsNoAttack`) and does not wait for the 2.5 seconds after a shard.
+- **A Horde wave does not halve a kind that has lost its second group already**, nor a pair of two kinds. With both creatures of the Void on, a wave holds 69 of
+  every 100 creatures that are counted for it; 46 before this ruling, and 50 today with neither, escorts left out.
+- **A Gorge whose flight ends anywhere but near the end of its lane bites nobody and opens no mouth**, and a flight that is not over a quarter of a second late
+  has been stopped.
+- **A Gorge's slap reaches 2 metres from its middle**, which is 1.3 from the edge of its body. The campaign's simulation reads no reach, so no win moves; in
+  the fights of `sim/analyse_six_new_creatures.py` only the player with half the pace of kills notices: the Void's groups take 2.9% of a life a second and not 2.4%.
+
+**JUDGEMENT, this session's:**
+- **Fear is one more thing that fetches an Unburied up**, as a heap and while it is deep, and it ends a Nailer's movement as a stun does.
+- **The Gorge's lane is laid towards the player as well**, though the finding named only the other two: it had the same fault.
+- **The Nailer's throw does not say that it lets a shot fly** (`bLetsAShotFly`), as the Splinterer's does. His first nail strikes in the moment of the order, so
+  an ordered one was never dealt twice.
+- **An echo of the past whose last attack was a claw bursts out**, and one of a Walking Grave that never attacked falls.
+
+---
+
 ## 2026-12-24 — The Walking Grave, Death's large one, is written and stands on no floor yet
 
 **SAID FIRST.** It has no body of its own, nobody has played it, and nothing here has been built or run in Unreal when this is written. It waits behind

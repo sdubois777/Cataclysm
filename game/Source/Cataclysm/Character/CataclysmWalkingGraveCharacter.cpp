@@ -51,8 +51,9 @@ TArray<FCataclysmEnemyAbility> ACataclysmWalkingGraveCharacter::EnemyAbilities()
 	Falls.CooldownSeconds = FallCooldownSeconds;
 	Falls.WindUpSeconds = FallWindUpSeconds;
 	Falls.DamagePercent = FallDamagePercent;
-	// SO ITS BRAIN TURNS IT TO ITS TARGET FIRST: both attacks lie straight ahead of it. It does not leave its place.
-	Falls.Shape = ECataclysmSkillShape::Movement;
+	// ITS BRAIN TURNS IT TO ITS TARGET FIRST, for both. It does not leave its place.
+	Falls.Shape = ECataclysmSkillShape::Strike;
+	Falls.bTurnsFirst = true;
 	Falls.MarkerRadiusCm = FallRadiusCm;
 	// IT MARKS THEM ITSELF: the circle lies ahead of it, and a brain marks no lane narrower than two metres.
 	Falls.bDrawsNoMarker = true;
@@ -64,7 +65,8 @@ TArray<FCataclysmEnemyAbility> ACataclysmWalkingGraveCharacter::EnemyAbilities()
 	Grave.CooldownSeconds = GraveCooldownSeconds;
 	Grave.WindUpSeconds = GraveWindUpSeconds;
 	Grave.DamagePercent = GraveDamagePercent;
-	Grave.Shape = ECataclysmSkillShape::Movement;
+	Grave.Shape = ECataclysmSkillShape::Strike;
+	Grave.bTurnsFirst = true;
 	Grave.MarkerRadiusCm = GraveHalfWidthCm;
 	Grave.bDrawsNoMarker = true;
 	return {Falls, Grave};
@@ -85,14 +87,6 @@ void ACataclysmWalkingGraveCharacter::FindTheCircle()
 	FallAt = Feet + Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), Feet, Way, FallAheadCm);
 }
 
-void ACataclysmWalkingGraveCharacter::FindTheLane()
-{
-	LaneFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
-	const FVector Way = GetActorForwardVector().GetSafeNormal2D();
-	// TO THE WALL AND NOT THROUGH IT.
-	LaneTo = LaneFrom + Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), LaneFrom, Way, GraveLaneCm);
-}
-
 void ACataclysmWalkingGraveCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
 {
 	Super::BeginEnemyAbilityWindUp(Index, Target);
@@ -104,7 +98,7 @@ void ACataclysmWalkingGraveCharacter::BeginEnemyAbilityWindUp(int32 Index, AActo
 	}
 	else if (Index == GraveAbility)
 	{
-		FindTheLane();
+		LayALane(Target, GraveLaneCm, LaneFrom, LaneTo);
 		MarkUntilTheStrike(GraveAbility, ACataclysmTelegraphMarker::ShowNarrowLine(
 			this, LaneFrom, LaneTo, GraveHalfWidthCm, GraveWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 	}
@@ -121,7 +115,7 @@ void ACataclysmWalkingGraveCharacter::UseEnemyAbility(int32 Index, AActor* /*Tar
 	if (OwnMarkersAbility != Index)
 	{
 		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack.
-		bFalls ? FindTheCircle() : FindTheLane();
+		bFalls ? FindTheCircle() : LayALane(nullptr, GraveLaneCm, LaneFrom, LaneTo);
 	}
 	DismissOwnMarkers();
 	BusyUntilSeconds = World->GetTimeSeconds() + (bFalls ? GetsUpSeconds : GraveClosesSeconds);
@@ -129,12 +123,21 @@ void ACataclysmWalkingGraveCharacter::UseEnemyAbility(int32 Index, AActor* /*Tar
 	const FVector Up(0.0, 0.0, 90.0);
 	const TArray<AActor*> Struck = bFalls
 		? UCataclysmTargeting::FindEnemiesInSphere(World, this, FallAt + Up, FallRadiusCm)
-		: UCataclysmTargeting::FindEnemiesInLine(World, this, LaneFrom + Up, LaneTo + Up, GraveHalfWidthCm);
+		: UCataclysmTargeting::FindEnemiesInMarkedLane(World, this, LaneFrom + Up, LaneTo + Up, GraveHalfWidthCm);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(bFalls ? FallTags : GraveTags);
 	LastBlowCaught = Struck.Num();
 	for (AActor* One : Struck)
 	{
 		UCataclysmSkillEffects::ApplyHit(this, One, bFalls ? FallDamagePercent : GraveDamagePercent, HitTags);
+	}
+}
+
+void ACataclysmWalkingGraveCharacter::AttackTarget(AActor* Target)
+{
+	// ONE THAT DIED BEFORE IT HAD ATTACKED leaves an echo with no attack to repeat: it falls.
+	if (bIsAnEchoOfThePast && Target)
+	{
+		UseEnemyAbility(FallAbility, Target, FeetOf(Target));
 	}
 }
 

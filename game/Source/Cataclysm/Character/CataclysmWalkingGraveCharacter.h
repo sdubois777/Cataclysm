@@ -68,8 +68,8 @@ class CATACLYSM_API ACataclysmWalkingGraveCharacter : public ACataclysmDressedCr
 public:
 	ACataclysmWalkingGraveCharacter();
 
-	/** IT HAS ITS TWO ATTACKS AND NOTHING ELSE. */
-	virtual void AttackTarget(AActor* Target) override {}
+	/** IT HAS ITS TWO ATTACKS AND NOTHING ELSE; only an echo of the past is ordered this one, and falls. */
+	virtual void AttackTarget(AActor* Target) override;
 	virtual bool HasAnOrdinaryAttack() const override { return false; }
 	virtual float DesignedSecondsBetweenAttacks() const override { return DesignedAttackIntervalSeconds; }
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
@@ -133,7 +133,6 @@ protected:
 
 private:
 	void FindTheCircle();
-	void FindTheLane();
 	void DropACoffin();
 
 	double BusyUntilSeconds = -1.0;

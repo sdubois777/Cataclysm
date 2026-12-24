@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmUnburiedCharacter.h"
 
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -87,8 +88,9 @@ TArray<FCataclysmEnemyAbility> ACataclysmUnburiedCharacter::EnemyAbilities() con
 
 bool ACataclysmUnburiedCharacter::IsStoppedByAnother() const
 {
+	FVector FleeSource;
 	return UCataclysmSkillEffects::CannotAct(this) || UCataclysmSkillEffects::IsPinned(this)
-		|| ACataclysmTerrain::IsHeldInAPit(this);
+		|| ACataclysmTerrain::IsHeldInAPit(this) || UCataclysmFear::FleeSourceOf(this, FleeSource);
 }
 
 bool ACataclysmUnburiedCharacter::IsChannellingItsOwnAttack() const
@@ -297,7 +299,7 @@ void ACataclysmUnburiedCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*
 	if (Is == EIs::Heap)
 	{
 		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack.
-		ComesUpAt = AimedAt;
+		ComesUpAt = ACataclysmEnemyController::FloorUnder(this, AimedAt);
 	}
 	DismissOwnMarkers();
 	Become(EIs::Up);
@@ -321,6 +323,11 @@ void ACataclysmUnburiedCharacter::AttackTarget(AActor* Target)
 	if (Is == EIs::Up)
 	{
 		PlaySwingAt(Target);
+	}
+	else if (Is == EIs::Heap && bIsAnEchoOfThePast && Target)
+	{
+		// AN ECHO WHOSE LAST ATTACK WAS A CLAW stands there as a heap, and has one strike: it bursts out.
+		UseEnemyAbility(ComesUpAbility, Target, FeetOf(Target));
 	}
 }
 

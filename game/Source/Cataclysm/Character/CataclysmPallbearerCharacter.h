@@ -67,7 +67,6 @@ public:
 	int32 LastBlowCaught = -1;
 
 private:
-	void FindTheLane();
 
 	double CoffinFellAtSeconds = -1.0;
 };

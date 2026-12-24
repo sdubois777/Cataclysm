@@ -7834,7 +7834,7 @@ On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 
 
 #### **While he carries the coffin he takes half**
 
-As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide straight ahead of him, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then.
+As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide towards the player, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then.
 
 Between those blows he pushes whoever stands before him with his forearm. He walks at 2.8 metres a second and turns at 180 degrees a second, as slowly as the Brute.
 
@@ -8106,13 +8106,13 @@ It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
 | Bite | Heavy | Movement | `Mode=Charge; Range=5; Radius=0.8` | a 5 s cooldown | Yes: a lane for 1.3 s |
-| Slap | Basic | Strike | `Radius=1.3; Angle=90; MaxTargets=1` | its 2.0 s attack interval | No |
+| Slap | Basic | Strike | `Radius=2; Angle=90; MaxTargets=1` | its 2.0 s attack interval | No |
 
 #### **It is soft while its mouth is open**
 
-It marks a lane 5 metres long and 1.6 metres wide straight ahead of it and draws back. Then it throws itself down the lane in 0.35 seconds and bites whoever stands in it as it arrives, for 300% of its damage. After that its mouth stays open for 1.5 seconds and shuts in 0.4. Until it is shut it stands still, begins nothing and takes half as much damage again, from every side. It bites every 5 seconds. Stunned or pinned on its way, it bites nobody and its mouth does not open.
+It marks a lane 5 metres long and 1.6 metres wide towards the player and draws back. Then it throws itself down the lane in 0.35 seconds and bites whoever stands in it as it arrives, for 300% of its damage. After that its mouth stays open for 1.5 seconds and shuts in 0.4. Until it is shut it stands still, begins nothing and takes half as much damage again, from every side. It bites every 5 seconds. Stopped on its way, by a stun, a pin, fear, a wall or whatever holds it, it bites nobody and its mouth does not open.
 
-Between bites one arm comes down on whoever stands in front of it, then the other, 0.6 seconds after it is raised.
+Between bites one arm comes down on whoever stands in front of it, then the other, 0.6 seconds after it is raised. The arm reaches 1.3 metres from the edge of its body, which is 2 metres from its middle.
 
 ### **The Splinterer**
 
@@ -8129,11 +8129,11 @@ It must see the player within 14 metres. A second tear opens 3 metres from the p
 
 #### **Somebody near makes it leave**
 
-When somebody is within 4 metres it folds into its tear in half a second, is gone for half a second and unfolds in half a second out of a second tear 8 metres away, straight away from them where the floor allows. The second tear stands open while it is gone. While it folds and unfolds it stands still and can be struck, and stunned or pinned as it folds it stays where it is. While it is gone nothing strikes it; what already burns in it goes on. With less than 5 metres of free floor on every side it stays and shoots.
+When somebody is within 4 metres it does not wait for its next shot: it folds into its tear in half a second, is gone for half a second and unfolds in half a second out of a second tear 8 metres away, straight away from them where the floor allows. The second tear stands open while it is gone. While it folds and unfolds it stands still and can be struck, and stunned or pinned as it folds it stays where it is. While it is gone nothing strikes it; what already burns in it goes on. With less than 5 metres of free floor on every side it stays and shoots.
 
 #### **Where the two stand**
 
-With both bodies in the game no Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and two groups of three Voidlings the ten Imps'. Those two stand in one room, 16 to 24 metres apart along the way between them, one nearer to the entrance than the other where the room allows, so that the player wakes one and then the other. Where a room has no second spot only one group stands there.
+With both bodies in the game no Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and two groups of three Voidlings the ten Imps'. Those two stand in one room, 16 to 24 metres apart along the way between them, one nearer to the entrance than the other where the room allows, so that the player wakes one and then the other. Where a room has no second spot only one group stands there. A Horde wave, whose groups are half as large, has the pair as a pair and one whole group of three Voidlings.
 
 # **XI. Cataclysm Quest Mechanics**
 

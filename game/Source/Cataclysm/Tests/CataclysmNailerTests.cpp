@@ -161,6 +161,17 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerLeavesTest, "Cataclysm.Nailer.WhoHasLeftTh
 	TestEqual(TEXT("**and nothing is marked any more**"), One->OwnMarkers.Num(), 0);
 	Fight.Pass(One, 2.5f);
 	TestEqual(TEXT("**and no chains come**"), One->LastChainsCaught, -1);
+
+	if (!TestTrue(TEXT("set-up: he throws a third time"), WaitForHisNails(Fight, One) >= 0.0f))
+	{
+		return false;
+	}
+	Fight.PutThePlayer(270.0, 1200.0);
+	Fight.Pass(One, 1.2f);
+	TestTrue(TEXT("set-up: one nail stands"), One->NailsStanding == 1);
+	One->FleeFrom(Middle, Fight.Room.World->GetTimeSeconds() + 1.0f);
+	Fight.Pass(One, 0.1f);
+	TestTrue(TEXT("**frightened he ends it too**"), One->NailsStanding == 0 && One->OwnMarkers.IsEmpty() && One->DrawnNails.IsEmpty());
 	return true;
 }
 

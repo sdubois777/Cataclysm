@@ -45,7 +45,8 @@ public:
 	static constexpr float DesignedEvasionPercent = 0.0f;
 	static constexpr float DesignedWalkSpeedCmPerSecond = 280.0f;
 	static constexpr float DesignedTurnRateDegreesPerSecond = 480.0f;
-	static constexpr float DesignedMeleeReachCm = 130.0f;
+	/** FROM MIDDLE TO MIDDLE: an arm's 1.3 metres from the edge of its body, which is 70 cm wide to either side. */
+	static constexpr float DesignedMeleeReachCm = 200.0f;
 	static constexpr float GorgeNoticeRadiusCm = 1000.0f;
 	static constexpr float GorgeRoamRadiusCm = 600.0f;
 
@@ -53,6 +54,10 @@ public:
 	static constexpr float BiteHalfWidthCm = 80.0f;
 	static constexpr float BiteWindUpSeconds = 1.3f;
 	static constexpr float BiteFliesSeconds = 0.35f;
+	/** A flight that is not over so much later, held back by somebody, has been stopped. */
+	static constexpr float BiteFliesTooLongSeconds = 0.25f;
+	/** So near to the lane's end, past its own radius, it has arrived: a wall it comes to at a slant stops it before the end. */
+	static constexpr float ArrivesWithinCm = 30.0f;
 	static constexpr float BiteCooldownSeconds = 5.0f;
 	static constexpr float BiteDamagePercent = 300.0f;
 	/** It stays open for so long, and then shuts. Soft until it is shut. */
@@ -76,9 +81,9 @@ protected:
 	virtual bool StillStrikesInItsOwnMarkers() const override { return bFlies; }
 
 private:
-	void FindTheLane();
 	void BiteAsItArrives();
 
 	bool bFlies = false;
+	double FliesSinceSeconds = -1.0;
 	double MouthOpenedAtSeconds = -1.0;
 };

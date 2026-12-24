@@ -1871,8 +1871,9 @@ bool ACataclysmEnemyController::AbilityNeedsFacing(
 	// fixed when the wind-up starts and the creature travels down it, so a
 	// charge begun while turned away does not merely miss -- it carries the
 	// creature further from its target than it started. Issue #491.
+	// AND AN ABILITY THAT SAYS SO ITSELF (`bTurnsFirst`).
 	return Ability.Shape == ECataclysmSkillShape::Projectile
-		|| Ability.Shape == ECataclysmSkillShape::Movement;
+		|| Ability.Shape == ECataclysmSkillShape::Movement || Ability.bTurnsFirst;
 }
 
 float ACataclysmEnemyController::DegreesOffTarget(const AActor* Driven,
@@ -2756,12 +2757,13 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// ordinary swing has always been gated by this same interval.
 	// THE SAME SCALE THE ORDINARY SWING TAKES, so a hurried creature is not
 	// hurried for its swing and held back for its abilities. Measured above, before the choice is said.
-	if (bWaitingOnTheInterval)
+	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
+	// WHAT IS NO ATTACK DOES NOT WAIT FOR IT, and does not begin it anew either (`bIsNoAttack`).
+	if (bWaitingOnTheInterval && !(Abilities.IsValidIndex(Chosen) && Abilities[Chosen].bIsNoAttack))
 	{
 		return ECataclysmBrainAction::Idle;
 	}
 
-	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
 	if (AbilityLastUsedAt.Num() < Abilities.Num())
 	{
 		AbilityLastUsedAt.SetNum(Abilities.Num());

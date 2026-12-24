@@ -225,7 +225,39 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmGorgeStoppedTest, "Cataclysm.Gorge.StunnedOnI
 	TestFalse(TEXT("**and has no open mouth**"), Gorge->IsItsMouthOpen());
 	TestEqual(TEXT("its lane is gone"), Gorge->OwnMarkers.Num(), 0);
 
+	// FRIGHTENED, called back by its leash or caught at a corner, its charge ends where it is; and held back it never arrives.
+	for (const bool bHeldBack : {false, true})
+	{
+		Fight.Pass(Gorge, 1.0f);
+		const FVector Starts = FNexusFight::Standing(*Gorge, Fight.Room.At(0.0, 0.0, 0.0));
+		Gorge->SetActorLocation(Starts);
+		Gorge->LastBiteCaught = -1;
+		const float LostNow = LostTo(Fight, [&]
+		{
+			Gorge->BeginEnemyAbilityWindUp(FGorge::BiteAbility, Fight.Player);
+			Gorge->UseEnemyAbility(FGorge::BiteAbility, Fight.Player, Gorge->LaneTo);
+			Fight.Pass(Gorge, 0.1f);
+			TestTrue(TEXT("set-up: it flies"), Gorge->IsCharging());
+			if (!bHeldBack)
+			{
+				Gorge->CancelCharge();
+			}
+			Fight.Pass(Gorge, 0.7f, [&]
+			{
+				if (bHeldBack)
+				{
+					Gorge->SetActorLocation(Starts);
+				}
+			});
+		});
+		TestEqual(bHeldBack ? TEXT("**held back in its flight it bites nobody**") : TEXT("**ended short it bites nobody**"), LostNow, 0.0f);
+		TestEqual(TEXT("**it never arrived**"), Gorge->LastBiteCaught, -1);
+		TestTrue(TEXT("**no open mouth, no lane, and the flight is over**"), !Gorge->IsItsMouthOpen() && Gorge->OwnMarkers.IsEmpty()
+				 && !Gorge->IsCharging() && !Gorge->IsChannellingItsOwnAttack());
+	}
+
 	Gorge->SetActorLocation(FNexusFight::Standing(*Gorge, Fight.Room.At(0.0, 1500.0, 0.0)));
+	Fight.PutThePlayer(0.0, 1700.0);
 	Gorge->BeginEnemyAbilityWindUp(FGorge::BiteAbility, Fight.Player);
 	const double Long = FVector::Dist2D(Gorge->LaneFrom, Gorge->LaneTo);
 	TestTrue(FString::Printf(TEXT("**3 m from the wall its lane ends there: %.0f cm**"), Long), Long > 50.0 && Long < 450.0);
@@ -272,6 +304,12 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererShardTest, "Cataclysm.Splinterer.It
 		TestTrue(bStays ? TEXT("**who stays is struck**") : TEXT("**who steps aside is not**"), bStays ? Lost > 1.0f : Lost == 0.0f);
 	}
 
+	// ORDERED, as one that serves the player is: one blow, when the shard arrives, and none as it leaves the tear.
+	Fight.PutThePlayer(0.0, 0.0);
+	TestEqual(TEXT("**an ordered shard strikes nobody as it leaves**"),
+			  LostTo(Fight, [&] { One->UseOrdinaryAttackOn(FSplinterer::ShardAbility, Fight.Player); }), 0.0f);
+	TestTrue(TEXT("**but when it arrives**"), LostTo(Fight, [&] { Fight.Pass(One, 0.6f); }) > 1.0f);
+
 	// SEEN TO LEAVE THE TEAR HIGHER THAN IT STRIKES, whatever body the Splinterer wears.
 	Fight.PutThePlayer(90.0, 1500.0);
 	One->BeginEnemyAbilityWindUp(FSplinterer::ShardAbility, Fight.Player);
@@ -310,14 +348,23 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 	bool bWent = false;
 	Fight.Pass(One, 2.0f, [&] { Fight.Player->SetActorLocation(Far); bWent |= One->IsGone(); });
 	TestFalse(TEXT("**6 m from somebody it does not leave**"), bWent);
+	// UNTIL A SHARD HAS JUST LEFT, so that the next attack is 2.5 seconds away.
+	One->LastShotFired = nullptr;
+	for (int32 Steps = 0; Steps < 80 && !One->LastShotFired; ++Steps)
+	{
+		Fight.Pass(One, 0.05f, [&] { Fight.Player->SetActorLocation(Far); });
+	}
+	TestNotNull(TEXT("set-up: a shard has just left"), One->LastShotFired.Get());
 
 	Fight.PutThePlayer(180.0, 250.0);
 	const FVector Near = Fight.Player->GetActorLocation();
 	FVector Was = FVector::ZeroVector;
 	float FoldedFor = 0.0f;
 	float Smallest = 1.0f;
+	float BeganAfter = -1.0f;
 	for (int32 Steps = 0; Steps < 80 && !One->IsGone(); ++Steps)
 	{
+		BeganAfter = BeganAfter < 0.0f && One->Steps == FSplinterer::ESteps::GoesIn ? Steps * 0.05f : BeganAfter;
 		Was = One->GetActorLocation();
 		Fight.Pass(One, 0.05f, [&] { Fight.Player->SetActorLocation(Near); });
 		if (One->Steps == FSplinterer::ESteps::GoesIn)
@@ -331,6 +378,8 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 			}
 		}
 	}
+	TestTrue(FString::Printf(TEXT("**it begins within two thoughts, right after a shard: %.2f s**"), BeganAfter),
+			 BeganAfter >= 0.0f && BeganAfter <= 2.0f * ACataclysmEnemyController::ThinkIntervalSeconds + 0.06f);
 	TestTrue(FString::Printf(TEXT("**it folds for half a second: %.2f**"), FoldedFor), FMath::IsNearlyEqual(FoldedFor, 0.5f, 0.11f));
 	TestTrue(FString::Printf(TEXT("**and shrinks at the end: %.2f**"), Smallest), Smallest < 0.7f);
 	if (!TestTrue(TEXT("**2.5 m from somebody it leaves**"), One->IsGone()))
@@ -464,6 +513,32 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmVoidPairSwitchTest, "Cataclysm.VoidDungeon.Ne
 				 Held.FindRef(ECreature::Voidling) > Now.FindRef(ECreature::Voidling));
 		TestTrue(FString::Printf(TEXT("**no group is larger than three and none nearer to the other than 16 m: %s**"),
 								 *FString::Join(Wrong, TEXT("; "))), Wrong.IsEmpty());
+
+		// AND IN A HORDE WAVE, which halves groups: not the pair, and not the Voidlings that have lost their second group.
+		int32 PairsInAWave = 0;
+		int32 InAWave = 0;
+		int32 Three = 0;
+		for (int32 Seed = 11; Seed < 31; ++Seed)
+		{
+			const FCataclysmFloorPlan Plan = CataclysmVoidNexusTest::NexusPlan(Seed, 2, ECataclysmFloorLayout::Halls);
+			FCataclysmFloorBrief Wave;
+			Wave.Cataclysm = ECataclysmType::Void;
+			Wave.bWaveWalksIn = true;
+			Wave.bOneWave = true;
+			TMap<int32, TMap<ECreature, int32>> Packs;
+			for (const FCataclysmEnemyPlacement& Enemy : FCataclysmFloorPopulator::Populate(Plan, 1.0f, Wave).Enemies)
+			{
+				++Packs.FindOrAdd(Enemy.Pack).FindOrAdd(Enemy.Creature);
+				++InAWave;
+			}
+			for (const TPair<int32, TMap<ECreature, int32>>& Pack : Packs)
+			{
+				PairsInAWave += Pack.Value.Contains(ECreature::Gorge) && Pack.Value.Contains(ECreature::Splinterer) ? 1 : 0;
+				Three += Pack.Value.FindRef(ECreature::Voidling) == 3 ? 1 : 0;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("**in twenty waves of %d creatures %d groups are one of each**"), InAWave, PairsInAWave), PairsInAWave > 0);
+		TestTrue(FString::Printf(TEXT("**and %d are of three Voidlings**"), Three), Three > 0);
 	}
 	TestTrue(TEXT("the Gorge has its class"),
 			 ACataclysmDungeonGameMode::ClassFor(ECreature::Gorge) == ACataclysmGorgeCharacter::StaticClass());

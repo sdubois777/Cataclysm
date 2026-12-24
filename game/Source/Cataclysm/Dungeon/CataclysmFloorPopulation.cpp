@@ -932,7 +932,10 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// ROUNDED DOWN, AND NEVER BELOW ONE. The roster's packs are 10, 3, 2, 1 and 1, drawn with equal weight; the two
 		// packs of one cannot be halved, so rounding the others down gives 5, 1, 1, 1 and 1, nine of seventeen, where
 		// rounding half up would give ten of seventeen. Down is the nearer to half.
-		const int32 HowManyHere = bHalvePacks
+		// NOT ONE THAT HAS LOST HALF OF ITSELF ALREADY, its second group, nor a pair of two kinds, which would be one of them:
+		// the coordinating session's ruling of 2026-12-24.
+		const bool bHalved = bHalvePacks && (Kind.Groups == 1 || bSpreadOut) && Kind.LastOne == ECataclysmDungeonCreature::Count;
+		const int32 HowManyHere = bHalved
 			? FMath::Max(1, FMath::FloorToInt(static_cast<float>(FullHere) * FCataclysmFloorBrief::HordeWavePackShare))
 			: FullHere;
 		Budget += FullHere;
@@ -944,7 +947,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		{
 			FCataclysmEnemyPlacement Placement;
 			Placement.Cell = Plan.CellAt(Nearby[Member].Value);
-			// THE OTHER KIND ONLY IN A WHOLE GROUP: one that is trimmed or halved is of the first alone.
+			// THE OTHER KIND ONLY IN A WHOLE GROUP: one that is trimmed is of the first alone.
 			Placement.Creature = Kind.LastOne != ECataclysmDungeonCreature::Count && Member == Kind.Count - 1
 				? Kind.LastOne
 				: Kind.Creature;

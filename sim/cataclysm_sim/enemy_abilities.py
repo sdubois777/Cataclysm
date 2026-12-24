@@ -1011,7 +1011,8 @@ ATTACK_REACH: dict[str, float] = {
     "Angler": 8.0,
 
     # An arm's reach, and how far the Splinterer sees the player it shoots at. 2026-12-24.
-    "Gorge": 1.3,
+    # THE GORGE'S IS FROM MIDDLE TO MIDDLE: 1.3 metres of arm from the edge of a body 0.7 metres to either side.
+    "Gorge": 2.0,
     "Splinterer": 14.0,
     "Unburied": 1.2,
     "Pallbearer": 1.3,
@@ -2161,7 +2162,7 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             name="Slap",
             shape="Strike",
             slot="Basic",
-            params={"Radius": 1.3, "Angle": 90, "MaxTargets": 1},
+            params={"Radius": 2.0, "Angle": 90, "MaxTargets": 1},
             unmarked_by_ruling=True,
             note="One arm comes down, then the other. Not telegraphed.",
         ),

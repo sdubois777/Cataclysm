@@ -1680,6 +1680,8 @@ public:
 	 * and ignore the marker". Making a ring wait to be faced would hand that
 	 * answer straight back, so a Strike must never require facing.
 	 *
+	 * ONE THAT LAYS ITS LANE OR ITS CIRCLE AHEAD OF ITSELF says so (`FCataclysmEnemyAbility::bTurnsFirst`). 2026-12-24.
+	 *
 	 * Public and static so a test can ask the question without a world.
 	 */
 	static bool AbilityNeedsFacing(const FCataclysmEnemyAbility& Ability);

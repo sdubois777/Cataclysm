@@ -4,9 +4,12 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmNailerCharacter.h"
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmWalkingGraveCharacter.h"
+#include "Dungeon/CataclysmFloorContents.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Tests/CataclysmSixCreaturesFixture.h"
 
@@ -65,10 +68,32 @@ CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveAttacksTest, "Cataclysm.WalkingGrave.
 	Fight.Pass(One, 0.2f);
 	TestFalse(TEXT("**and is up again**"), One->IsChannellingItsOwnAttack());
 
-	TestTrue(TEXT("**its lane reaches 7.9 m**"), Struck(FGrave::GraveAbility, 790.0, 0.0));
-	TestFalse(TEXT("not 8.6 m"), Struck(FGrave::GraveAbility, 860.0, 0.0));
-	TestTrue(TEXT("a body that touches it is struck"), Struck(FGrave::GraveAbility, 600.0, 90.0));
-	TestFalse(TEXT("**and 1.3 m beside its middle nobody**"), Struck(FGrave::GraveAbility, 600.0, 130.0));
+	// MARKED FOR ONE WHO STANDS STRAIGHT AHEAD, and who is somewhere else when it strikes.
+	const auto StruckAfterGoingTo = [&](double Ahead, double Right)
+	{
+		PutThePlayerBefore(Fight, One, 600.0, 0.0);
+		One->BeginEnemyAbilityWindUp(FGrave::GraveAbility, Fight.Player);
+		PutThePlayerBefore(Fight, One, Ahead, Right);
+		return LostTo(Fight, [&] { One->UseEnemyAbility(FGrave::GraveAbility, Fight.Player, Fight.Player->GetActorLocation()); }) > 1.0f;
+	};
+	TestTrue(TEXT("**its lane reaches 7.9 m**"), StruckAfterGoingTo(790.0, 0.0));
+	TestFalse(TEXT("**not 8.6 m: nothing past its marked end is struck**"), StruckAfterGoingTo(860.0, 0.0));
+	TestTrue(TEXT("whose middle is in it is struck"), StruckAfterGoingTo(600.0, 60.0));
+	TestFalse(TEXT("**and whose middle is beside it is not**"), StruckAfterGoingTo(600.0, 90.0));
+	// 10 DEGREES OFF, as a brain lets it begin.
+	TestTrue(TEXT("**its lane goes to the player and not where its body still faces**"), Struck(FGrave::GraveAbility, 750.0, 132.0));
+
+	const TArray<FCataclysmEnemyAbility> Both = One->EnemyAbilities();
+	for (const FCataclysmEnemyAbility& Ability : Both)
+	{
+		TestTrue(TEXT("**its brain turns it first**"), ACataclysmEnemyController::AbilityNeedsFacing(Ability));
+		TestFalse(TEXT("**and who may not move itself may still do it**"), Ability.Shape == ECataclysmSkillShape::Movement);
+	}
+	Fight.Pass(One, 1.5f);
+	PutThePlayerBefore(Fight, One, 200.0, 0.0);
+	TestEqual(TEXT("CONTROL: it has no plain blow"), LostTo(Fight, [&] { One->AttackTarget(Fight.Player); }), 0.0f);
+	One->bIsAnEchoOfThePast = true;
+	TestTrue(TEXT("**an echo that never attacked falls**"), LostTo(Fight, [&] { One->AttackTarget(Fight.Player); }) > 1.0f);
 	return true;
 }
 
@@ -158,6 +183,24 @@ CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveCoffinsTest, "Cataclysm.WalkingGrave.
 	LeaveIt(Loaded, 0.2f);
 	Fight.Pass(Loaded, 0.1f);
 	TestEqual(TEXT("and the third falls"), Loaded->FallenCoffins.Num(), 1);
+	return true;
+}
+
+CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveLeftBehindTest, "Cataclysm.WalkingGrave.NoCoffinAndNoNailOfAFloorIsLeftOnTheNextOne")
+{
+	using namespace CataclysmWalkingGraveTest;
+	FNexusFight Fight(*this);
+	if (!Fight.Player)
+	{
+		return false;
+	}
+	const FVector Middle = Fight.Room.At(0.0, 0.0, 0.0);
+	const TWeakObjectPtr<ACataclysmGravesCoffin> Coffin = ACataclysmGravesCoffin::Fall(Fight.Room.World, Middle, FVector::ForwardVector);
+	const TWeakObjectPtr<ACataclysmNailersNail> Nail = ACataclysmNailersNail::Throw(Fight.Room.World, Middle + FVector(0.0, 0.0, 200.0), Middle);
+	TestTrue(TEXT("set-up: a coffin that is falling and a nail"), Coffin.IsValid() && Nail.IsValid());
+	UCataclysmFloorContents::ClearTheFloor(*Fight.Room.World);
+	TestFalse(TEXT("**the coffin is gone, so nobody climbs out on the new floor**"), Coffin.IsValid());
+	TestFalse(TEXT("**and the nail**"), Nail.IsValid());
 	return true;
 }
 

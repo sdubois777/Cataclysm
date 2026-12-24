@@ -128,6 +128,9 @@ public:
 	 */
 	float JogPlayRateNow() const;
 
+	/** How fast it is designed to go while its jog plays: its class's own walk, unless its body goes another way. */
+	virtual float DesignedJogSpeedCmPerSecond() const;
+
 	/** The circles it drew itself for the wind-up under way and has not yet taken away. For the tests. */
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> OwnMarkers;
 
@@ -242,6 +245,13 @@ protected:
 
 	/** Keeps `Marker`, a circle this creature drew for `Ability`'s wind-up, until the blow lands or the wind-up ends. */
 	void MarkUntilTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker);
+
+	/**
+	 * Lays a lane from its feet towards where `Target` stands now, `LengthCm` long and ending at a wall. THE WAY TO THE TARGET
+	 * AND NOT ITS FACING, because a brain lets it begin up to 10 degrees off and turns it on in the first moments of the
+	 * warning. With no target, an echo's, the way it faces.
+	 */
+	void LayALane(const AActor* Target, float LengthCm, FVector& OutFrom, FVector& OutTo) const;
 
 	/** Takes away every circle it drew itself. Called by a subclass as its blow lands. */
 	void DismissOwnMarkers();

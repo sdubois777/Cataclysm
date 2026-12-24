@@ -39,6 +39,10 @@ public:
 	virtual bool IsChannellingItsOwnAttack() const override;
 	virtual void HandleDeath() override;
 	virtual void RefreshWalkSpeed() override;
+	/** A HEAP HAS NO CLAWS, so while it waits for its turn beside the player its interval is not begun anew. */
+	virtual bool HasAnOrdinaryAttack() const override { return Is == EIs::Up; }
+	/** ITS JOG IS THE CRAWL: as a heap its body is not seen. */
+	virtual float DesignedJogSpeedCmPerSecond() const override { return CrawlSpeedCmPerSecond; }
 
 	enum : int32 { ComesUpAbility = 0 };
 	static constexpr int32 PhaseNeverReached = 1000;

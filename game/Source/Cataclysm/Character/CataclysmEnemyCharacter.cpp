@@ -1303,7 +1303,7 @@ void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
 
 	// A SWEEP REACHES ONLY WHAT STANDS ROUND THE CREATURE. An enemy it did not reach takes its one blow all the same, as an
 	// ordered swing lands wherever its target stands.
-	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile)
+	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile && !Abilities[Index].bLetsAShotFly)
 	{
 		if (!Struck || Struck->GetResolvedHitStamp() == Before)
 		{

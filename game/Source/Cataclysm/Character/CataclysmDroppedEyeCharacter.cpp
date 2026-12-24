@@ -118,7 +118,7 @@ void ACataclysmDroppedEyeCharacter::UseEnemyAbility(int32 Index, AActor* Target,
 	// AT THE HEIGHT OF A BODY'S MIDDLE, where a search along the floor itself can miss one.
 	const FVector Up(0.0, 0.0, 90.0);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(LaneTags);
-	for (AActor* One : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), this, LaneFrom + Up, LaneTo + Up, LaneHalfWidthCm))
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInMarkedLane(GetWorld(), this, LaneFrom + Up, LaneTo + Up, LaneHalfWidthCm))
 	{
 		UCataclysmSkillEffects::ApplyHit(this, One, LaneDamagePercent, HitTags);
 	}

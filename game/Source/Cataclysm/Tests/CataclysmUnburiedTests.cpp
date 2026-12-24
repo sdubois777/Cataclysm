@@ -78,6 +78,7 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedComesUpTest, "Cataclysm.Unburied.ItIsN
 	TestTrue(TEXT("for half a second it does nothing else"), One->IsChannellingItsOwnAttack());
 	Fight.Pass(One, 0.6f);
 	TestFalse(TEXT("and then it may"), One->IsChannellingItsOwnAttack());
+	TestTrue(TEXT("**and its crawl plays as fast as it was made for**"), One->DesignedJogSpeedCmPerSecond() == FUnburied::CrawlSpeedCmPerSecond);
 	TestTrue(TEXT("**on its arms it crawls**"),
 			 FMath::IsNearlyEqual(One->GetCharacterMovement()->MaxWalkSpeed, FUnburied::CrawlSpeedCmPerSecond, 1.0f));
 
@@ -107,7 +108,8 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedStoppedTest, "Cataclysm.Unburied.Stunn
 	FUnburied* Pulled = StandOne<FUnburied>(*this, Fight, 90.0, 900.0, /*bWithItsBrain=*/false);
 	FUnburied* Below = StandOne<FUnburied>(*this, Fight, 270.0, 400.0, /*bWithItsBrain=*/false);
 	FUnburied* Alone = StandOne<FUnburied>(*this, Fight, 0.0, 400.0, /*bWithItsBrain=*/false);
-	if (!Stunned || !Pulled || !Below || !Alone)
+	FUnburied* Feared = StandOne<FUnburied>(*this, Fight, 45.0, 400.0, /*bWithItsBrain=*/false);
+	if (!Stunned || !Pulled || !Below || !Alone || !Feared)
 	{
 		return false;
 	}
@@ -139,6 +141,15 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedStoppedTest, "Cataclysm.Unburied.Stunn
 	TestEqual(TEXT("**and strikes nobody**"), Lost, 0.0f);
 	TestEqual(TEXT("it never burst out"), Below->LastBurstCaught, -1);
 
+	Feared->BeginEnemyAbilityWindUp(FUnburied::ComesUpAbility, Fight.Player);
+	Fight.Pass(Feared, 0.3f);
+	const FVector WentIn = Feared->GetActorLocation();
+	TestTrue(TEXT("set-up: it is deep"), Feared->WhatItIs() == EIs::Deep);
+	Feared->FleeFrom(Middle, Fight.Room.World->GetTimeSeconds() + 2.0f);
+	Fight.Pass(Feared, 0.1f);
+	TestTrue(TEXT("**and one that is frightened comes up where it is**"), Feared->WhatItIs() == EIs::Up && !Feared->IsNowhere()
+			 && FVector::Dist2D(Feared->GetActorLocation(), WentIn) < 10.0);
+
 	// AND ONE WHOSE BRAIN GIVES THE ATTACK UP IS NOT LEFT DOWN THERE.
 	Alone->BeginEnemyAbilityWindUp(FUnburied::ComesUpAbility, Fight.Player);
 	Fight.Pass(Alone, 1.3f);
@@ -151,49 +162,73 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedStoppedTest, "Cataclysm.Unburied.Stunn
 CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedThreeTest, "Cataclysm.Unburied.AtMostThreeComeUpAtOnceAndEachOnASideOfItsOwn")
 {
 	using namespace CataclysmUnburiedTest;
-	FNexusFight Fight(*this);
-	TArray<FUnburied*> Group;
-	for (int32 Index = 0; Index < 8; ++Index)
+	// ALL ON ONE SIDE AND OUT OF REACH OF THEIR CLAWS; then all round the player and within it, where those who wait stand in play.
+	for (const bool bClose : {false, true})
 	{
-		if (FUnburied* One = StandOne<FUnburied>(*this, Fight, 150.0 + Index * 8.0, 600.0, /*bWithItsBrain=*/true))
+		FNexusFight Fight(*this);
+		TArray<FUnburied*> Group;
+		for (int32 Index = 0; Index < 8; ++Index)
 		{
-			Group.Add(One);
-		}
-	}
-	if (!TestEqual(TEXT("set-up: eight of them, all on one side"), Group.Num(), 8))
-	{
-		return false;
-	}
-	Fight.PutThePlayer(0.0, 0.0);
-	const FVector Stays = Fight.Player->GetActorLocation();
-	int32 Most = 0;
-	double Nearest = TNumericLimits<double>::Max();
-	TSet<FUnburied*> CameUp;
-	Fight.Pass(nullptr, 6.0f, [&]
-	{
-		Fight.Player->SetActorLocation(Stays);
-		TArray<FVector> Places;
-		for (FUnburied* One : Group)
-		{
-			One->Tick(0.05f);
-			if (One->WhatItIs() == EIs::Deep)
+			if (FUnburied* One = StandOne<FUnburied>(*this, Fight, 150.0 + Index * (bClose ? 45.0 : 8.0), bClose ? 115.0 : 450.0,
+													 /*bWithItsBrain=*/true))
 			{
-				for (const FVector& Place : Places)
+				Group.Add(One);
+			}
+		}
+		if (!TestEqual(TEXT("set-up: eight of them"), Group.Num(), 8))
+		{
+			return false;
+		}
+		Fight.PutThePlayer(0.0, 0.0);
+		const FVector Stays = Fight.Player->GetActorLocation();
+		int32 Most = 0;
+		double Nearest = TNumericLimits<double>::Max();
+		TSet<FUnburied*> CameUp;
+		TMap<FUnburied*, double> WentDownAt;
+		int32 StruckAtNothing = 0;
+		Fight.Pass(nullptr, 6.0f, [&]
+		{
+			Fight.Player->SetActorLocation(Stays);
+			TArray<FVector> Places;
+			for (FUnburied* One : Group)
+			{
+				One->Tick(0.05f);
+				const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(One->GetController());
+				StruckAtNothing += One->LastBurstCaught < 0 && Brain && Brain->AttacksOrdered > 0 ? 1 : 0;
+				if (One->WhatItIs() == EIs::Deep)
 				{
-					Nearest = FMath::Min(Nearest, FVector::Dist2D(Place, One->ComesUpAt));
+					if (!WentDownAt.Contains(One))
+					{
+						WentDownAt.Add(One, Fight.Room.World->GetTimeSeconds());
+					}
+					for (const FVector& Place : Places)
+					{
+						Nearest = FMath::Min(Nearest, FVector::Dist2D(Place, One->ComesUpAt));
+					}
+					Places.Add(One->ComesUpAt);
 				}
-				Places.Add(One->ComesUpAt);
+				if (One->LastBurstCaught >= 0)
+				{
+					CameUp.Add(One);
+				}
 			}
-			if (One->LastBurstCaught >= 0)
-			{
-				CameUp.Add(One);
-			}
+			Most = FMath::Max(Most, Places.Num());
+		});
+		TestEqual(TEXT("**three at once and never more**"), Most, FUnburied::MostAtOnce);
+		TestTrue(FString::Printf(TEXT("**no two on one place: %.0f cm**"), Nearest), Nearest >= FUnburied::ApartCm - 1.0);
+		TestEqual(TEXT("**and in the end every one has come up**"), CameUp.Num(), 8);
+		TestEqual(TEXT("**one that waits orders no blow of the claws it has not**"), StruckAtNothing, 0);
+		TArray<double> When;
+		WentDownAt.GenerateValueArray(When);
+		When.Sort();
+		for (int32 Which = FUnburied::MostAtOnce; Which < When.Num(); ++Which)
+		{
+			// A SECOND FOR THE ONE BEFORE, and a thought each: the brain that lands its blow and the brain that sees the place free.
+			const double Waited = When[Which] - When[Which - FUnburied::MostAtOnce];
+			TestTrue(FString::Printf(TEXT("**a place is taken as soon as it is free: %.2f s**"), Waited),
+					 Waited <= FUnburied::ComesUpWindUpSeconds + 2.0 * ACataclysmEnemyController::ThinkIntervalSeconds + 0.11);
 		}
-		Most = FMath::Max(Most, Places.Num());
-	});
-	TestEqual(TEXT("**three at once and never more**"), Most, FUnburied::MostAtOnce);
-	TestTrue(FString::Printf(TEXT("**no two on one place: %.0f cm**"), Nearest), Nearest >= FUnburied::ApartCm - 1.0);
-	TestEqual(TEXT("**and in the end every one has come up**"), CameUp.Num(), 8);
+	}
 	return true;
 }
 
@@ -262,6 +297,23 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedMinionTest, "Cataclysm.Unburied.AMinio
 	TestTrue(TEXT("**while it is deep the minion takes the other**"), Brain->ChooseTarget() == Other);
 	Marked->UseEnemyAbility(FUnburied::ComesUpAbility, Fight.Player, FVector::ZeroVector);
 	TestTrue(TEXT("**and once it is up the order holds again**"), Brain->ChooseTarget() == Marked);
+	return true;
+}
+
+CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedEchoTest, "Cataclysm.Unburied.AnEchoWhoseLastAttackWasAClawBurstsOut")
+{
+	using namespace CataclysmUnburiedTest;
+	FNexusFight Fight(*this);
+	FUnburied* One = StandOne<FUnburied>(*this, Fight, 180.0, 120.0, /*bWithItsBrain=*/false);
+	if (!One)
+	{
+		return false;
+	}
+	Fight.PutThePlayer(0.0, 0.0);
+	TestEqual(TEXT("CONTROL: a heap that is no echo does nothing"), LostTo(Fight, [&] { One->AttackTarget(Fight.Player); }), 0.0f);
+	One->bIsAnEchoOfThePast = true;
+	TestTrue(TEXT("**an echo strikes**"), LostTo(Fight, [&] { One->AttackTarget(Fight.Player); }) > 1.0f);
+	TestTrue(TEXT("and is seen as a body"), One->WhatItIs() == EIs::Up);
 	return true;
 }
 

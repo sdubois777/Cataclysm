@@ -58,12 +58,23 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerCoffinTest, "Cataclysm.Pallbearer.
 	TestTrue(TEXT("**2.9 seconds after its blow it is on his back again**"), One->CarriesHisCoffin());
 	TestTrue(TEXT("and he takes half"), FMath::IsNearlyEqual(Takes(Fight, One), Carrying, Carrying * 0.01f));
 
+	const FCataclysmEnemyAbility Blow = One->EnemyAbilities()[FPallbearer::CoffinAbility];
+	TestTrue(TEXT("**his brain turns him first, and one who may not move himself may still strike**"),
+			 ACataclysmEnemyController::AbilityNeedsFacing(Blow) && Blow.Shape != ECataclysmSkillShape::Movement);
+
 	// ONE WHO STEPS OUT OF IT: 0.7 m to the edge, the body's own half metre, and a step more.
 	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
 	Fight.PutThePlayer(45.0, 250.0);
 	TestEqual(TEXT("**who has left the lane is not struck**"),
 			  LostTo(Fight, [&] { One->UseEnemyAbility(FPallbearer::CoffinAbility, Fight.Player, One->LaneTo); }), 0.0f);
 	TestEqual(TEXT("CONTROL: the coffin did fall"), One->LastBlowCaught, 0);
+
+	// AND STRAIGHT BACK, past its end.
+	Fight.PutThePlayer(0.0, 350.0);
+	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
+	Fight.PutThePlayer(0.0, 440.0);
+	TestEqual(TEXT("**nor who has left it by its end**"),
+			  LostTo(Fight, [&] { One->UseEnemyAbility(FPallbearer::CoffinAbility, Fight.Player, One->LaneTo); }), 0.0f);
 	return true;
 }
 

@@ -10,7 +10,6 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
-#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
@@ -43,7 +42,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGorgeCharacter::EnemyAbilities() const
 	Bite.CooldownSeconds = BiteCooldownSeconds;
 	Bite.WindUpSeconds = BiteWindUpSeconds;
 	Bite.DamagePercent = BiteDamagePercent;
-	// SO ITS BRAIN TURNS IT TO ITS TARGET FIRST: the lane lies straight ahead of it.
+	// IT CARRIES ITSELF DOWN THE LANE, and its brain turns it to its target first.
 	Bite.Shape = ECataclysmSkillShape::Movement;
 	Bite.MarkerRadiusCm = BiteHalfWidthCm;
 	// IT DRAWS ITS OWN: its brain marks no lane narrower than two metres, and would mark one through a wall.
@@ -63,14 +62,6 @@ bool ACataclysmGorgeCharacter::IsItsMouthOpen() const
 		&& World->GetTimeSeconds() < MouthOpenedAtSeconds + MouthStaysOpenSeconds + MouthShutsSeconds;
 }
 
-void ACataclysmGorgeCharacter::FindTheLane()
-{
-	LaneFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
-	const FVector Way = GetActorForwardVector().GetSafeNormal2D();
-	// TO THE WALL AND NOT THROUGH IT.
-	LaneTo = LaneFrom + Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), LaneFrom, Way, BiteLengthCm);
-}
-
 void ACataclysmGorgeCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
 {
 	Super::BeginEnemyAbilityWindUp(Index, Target);
@@ -78,7 +69,7 @@ void ACataclysmGorgeCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Targ
 	{
 		return;
 	}
-	FindTheLane();
+	LayALane(Target, BiteLengthCm, LaneFrom, LaneTo);
 	MarkUntilTheStrike(BiteAbility, ACataclysmTelegraphMarker::ShowNarrowLine(
 		this, LaneFrom, LaneTo, BiteHalfWidthCm,
 		BiteWindUpSeconds + BiteFliesSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
@@ -93,12 +84,13 @@ void ACataclysmGorgeCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, 
 	if (OwnMarkersAbility != BiteAbility)
 	{
 		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack.
-		FindTheLane();
+		LayALane(nullptr, BiteLengthCm, LaneFrom, LaneTo);
 	}
 	LastBiteCaught = -1;
 	// IT ONLY CARRIES THE BODY, and touches nobody on the way: the lane is struck once, as it arrives.
 	BeginCharge(LaneTo, BiteLengthCm / BiteFliesSeconds, BiteHalfWidthCm, /*DamagePercent=*/0.0f);
 	bFlies = IsCharging();
+	FliesSinceSeconds = GetWorld()->GetTimeSeconds();
 	if (!bFlies)
 	{
 		// REFUSED: held in a pit, or by Long Horizon, since the warning began.
@@ -118,7 +110,7 @@ void ACataclysmGorgeCharacter::BiteAsItArrives()
 	const FVector Up(0.0, 0.0, 90.0);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(BiteTags);
 	LastBiteCaught = 0;
-	for (AActor* One : UCataclysmTargeting::FindEnemiesInLine(World, this, LaneFrom + Up, LaneTo + Up, BiteHalfWidthCm))
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInMarkedLane(World, this, LaneFrom + Up, LaneTo + Up, BiteHalfWidthCm))
 	{
 		UCataclysmSkillEffects::ApplyHit(this, One, BiteDamagePercent, HitTags);
 		++LastBiteCaught;
@@ -138,9 +130,14 @@ void ACataclysmGorgeCharacter::StepItsOwnRules()
 	{
 		return;
 	}
-	if (UCataclysmSkillEffects::CannotAct(this) || UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself())
+	const bool bTooLong = GetWorld()->GetTimeSeconds() > FliesSinceSeconds + BiteFliesSeconds + BiteFliesTooLongSeconds;
+	// FEAR, A LEASH AND A CORNER BESIDE ITS LANE end the charge themselves, wherever it is then.
+	const bool bEndedShort = !IsCharging()
+		&& FVector::Dist2D(GetActorLocation(), LaneTo) > GetSimpleCollisionRadius() + ArrivesWithinCm;
+	if (UCataclysmSkillEffects::CannotAct(this) || UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself()
+		|| (IsCharging() ? bTooLong : bEndedShort))
 	{
-		// STOPPED ON ITS WAY: `AdvanceCharge` has ended the charge for the same reasons.
+		// STOPPED ON ITS WAY, it bites nobody and opens no mouth.
 		bFlies = false;
 		CancelCharge();
 		DismissOwnMarkers();

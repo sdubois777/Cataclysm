@@ -12,6 +12,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -246,12 +247,26 @@ bool ACataclysmDressedCreatureCharacter::WalksOutOfTheClip() const
 	return bStandsForIt && (!Brain || Brain->WindingUpAbility == INDEX_NONE);
 }
 
-float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
+float ACataclysmDressedCreatureCharacter::DesignedJogSpeedCmPerSecond() const
 {
-	// THE SPEED IT IS DESIGNED TO WALK AT is its class's own, before any rule changed this one's.
+	// ITS CLASS'S OWN, before any rule changed this one's.
 	const ACataclysmDressedCreatureCharacter* AsDesigned = GetClass()->GetDefaultObject<ACataclysmDressedCreatureCharacter>();
 	const UCharacterMovementComponent* Movement = AsDesigned ? AsDesigned->GetCharacterMovement() : nullptr;
-	const float DesignedSpeed = Movement ? Movement->MaxWalkSpeed : 0.0f;
+	return Movement ? Movement->MaxWalkSpeed : 0.0f;
+}
+
+void ACataclysmDressedCreatureCharacter::LayALane(const AActor* Target, float LengthCm, FVector& OutFrom, FVector& OutTo) const
+{
+	OutFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	const FVector Ahead = GetActorForwardVector().GetSafeNormal2D();
+	const FVector Way = Target ? (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, Ahead) : Ahead;
+	// TO THE WALL AND NOT THROUGH IT.
+	OutTo = OutFrom + Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), OutFrom, Way, LengthCm);
+}
+
+float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
+{
+	const float DesignedSpeed = DesignedJogSpeedCmPerSecond();
 	// A SMALLER BODY TAKES A SHORTER STRIDE, so its feet need a higher rate for the same ground.
 	const float Stride = AuthoredJogSpeedCmPerSecond * BodyScale;
 	if (Stride <= 0.0f || DesignedSpeed <= 0.0f)

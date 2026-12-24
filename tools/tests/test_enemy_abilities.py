@@ -3017,6 +3017,8 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "It marks a lane {n} metres long",),
     ("Gorge", "Gorge", "Bite", "cooldown"): (
         "It bites every {n} seconds",),
+    ("Gorge", "Gorge", "Slap", "Radius"): (
+        "which is {n} metres from its middle",),
     ("Splinterer", "Splinterer", "Shard", "Range"): (
         "a lane {n} metres long",),
     ("Splinterer", "Splinterer", "Step Through", "Range"): (

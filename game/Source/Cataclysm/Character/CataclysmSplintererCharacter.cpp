@@ -52,6 +52,8 @@ TArray<FCataclysmEnemyAbility> ACataclysmSplintererCharacter::EnemyAbilities() c
 	// faces; what keeps a creature from moving itself is asked below.
 	Step.Shape = ECataclysmSkillShape::Strike;
 	Step.bDrawsNoMarker = true;
+	// AT ONCE, and not when its next shard would be due.
+	Step.bIsNoAttack = true;
 
 	FCataclysmEnemyAbility Shard;
 	Shard.Name = TEXT("Shard");
@@ -63,6 +65,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmSplintererCharacter::EnemyAbilities() c
 	// ITS LANE BEGINS BESIDE ITS TARGET and not at itself, so it marks it itself.
 	Shard.bDrawsNoMarker = true;
 	Shard.bIsBasicAttack = true;
+	Shard.bLetsAShotFly = true;
 
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	if (const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr)
@@ -146,12 +149,14 @@ void ACataclysmSplintererCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 		this, TearAt, LaneTo, ShardRadiusCm, ShardWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
 
-void ACataclysmSplintererCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
+void ACataclysmSplintererCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& Aimed)
 {
 	if (!GetWorld())
 	{
 		return;
 	}
+	// AN ORDER AND AN ECHO AIM AT A BODY'S MIDDLE.
+	const FVector AimedAt = ACataclysmEnemyController::FloorUnder(this, Aimed);
 	if (Index == StepAbility)
 	{
 		if (FindsAWayOut(Target ? FeetOf(Target) : AimedAt, ComesOutAt))

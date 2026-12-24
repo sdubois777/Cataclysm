@@ -8,7 +8,6 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
-#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
@@ -41,8 +40,9 @@ TArray<FCataclysmEnemyAbility> ACataclysmPallbearerCharacter::EnemyAbilities() c
 	Blow.CooldownSeconds = CoffinCooldownSeconds;
 	Blow.WindUpSeconds = CoffinWindUpSeconds;
 	Blow.DamagePercent = CoffinDamagePercent;
-	// SO HIS BRAIN TURNS HIM TO HIS TARGET FIRST: the lane lies straight ahead of him. He does not leave his place.
-	Blow.Shape = ECataclysmSkillShape::Movement;
+	// HIS BRAIN TURNS HIM TO HIS TARGET FIRST. He does not leave his place.
+	Blow.Shape = ECataclysmSkillShape::Strike;
+	Blow.bTurnsFirst = true;
 	Blow.MarkerRadiusCm = CoffinHalfWidthCm;
 	// HE DRAWS HIS OWN: his brain marks no lane narrower than two metres.
 	Blow.bDrawsNoMarker = true;
@@ -61,14 +61,6 @@ float ACataclysmPallbearerCharacter::DamageTakenShareFromItsOwnMechanics() const
 	return Super::DamageTakenShareFromItsOwnMechanics() * (CarriesHisCoffin() ? CarryingDamageTakenShare : 1.0f);
 }
 
-void ACataclysmPallbearerCharacter::FindTheLane()
-{
-	LaneFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
-	const FVector Way = GetActorForwardVector().GetSafeNormal2D();
-	// TO THE WALL AND NOT THROUGH IT.
-	LaneTo = LaneFrom + Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), LaneFrom, Way, CoffinLaneCm);
-}
-
 void ACataclysmPallbearerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
 {
 	Super::BeginEnemyAbilityWindUp(Index, Target);
@@ -76,7 +68,7 @@ void ACataclysmPallbearerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 	{
 		return;
 	}
-	FindTheLane();
+	LayALane(Target, CoffinLaneCm, LaneFrom, LaneTo);
 	MarkUntilTheStrike(CoffinAbility, ACataclysmTelegraphMarker::ShowNarrowLine(
 		this, LaneFrom, LaneTo, CoffinHalfWidthCm, CoffinWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
@@ -91,7 +83,7 @@ void ACataclysmPallbearerCharacter::UseEnemyAbility(int32 Index, AActor* /*Targe
 	if (OwnMarkersAbility != CoffinAbility)
 	{
 		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack.
-		FindTheLane();
+		LayALane(nullptr, CoffinLaneCm, LaneFrom, LaneTo);
 	}
 	DismissOwnMarkers();
 	// OFF HIS BACK BEFORE IT STRIKES, so what whom he strikes gives back he takes whole.
@@ -99,7 +91,7 @@ void ACataclysmPallbearerCharacter::UseEnemyAbility(int32 Index, AActor* /*Targe
 	LastBlowCaught = 0;
 	const FVector Up(0.0, 0.0, 90.0);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(CoffinTags);
-	for (AActor* One : UCataclysmTargeting::FindEnemiesInLine(World, this, LaneFrom + Up, LaneTo + Up, CoffinHalfWidthCm))
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInMarkedLane(World, this, LaneFrom + Up, LaneTo + Up, CoffinHalfWidthCm))
 	{
 		UCataclysmSkillEffects::ApplyHit(this, One, CoffinDamagePercent, HitTags);
 		++LastBlowCaught;

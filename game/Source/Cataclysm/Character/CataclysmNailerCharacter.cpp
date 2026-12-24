@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmNailerCharacter.h"
 
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -164,7 +165,7 @@ void ACataclysmNailerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	if (!IsThrowing())
 	{
 		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack: one nail, and no chains.
-		NailAt[0] = AimedAt;
+		NailAt[0] = ACataclysmEnemyController::FloorUnder(this, AimedAt);
 		Land(0);
 		End(/*bNailsGo=*/false);
 		return;
@@ -210,7 +211,8 @@ void ACataclysmNailerCharacter::StepItsOwnRules()
 	}
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	const bool bGivenUp = NailsStanding == 0 && (!Brain || Brain->WindingUpAbility != NailsAbility);
-	if (bGivenUp || UCataclysmSkillEffects::CannotAct(this))
+	FVector FleeSource;
+	if (bGivenUp || UCataclysmSkillEffects::CannotAct(this) || UCataclysmFear::FleeSourceOf(this, FleeSource))
 	{
 		End(/*bNailsGo=*/true);
 		return;
