@@ -21,7 +21,7 @@ start and randomly picks one that would be good. Shortest/mid/longest type of de
 
 - **How they are found** (`FCataclysmFloorWay::WaysToTheExit`): the search for the shortest way is made again with a square of 5 by 5 cells closed on the way
   already found, for every fourth cell of it, and once more on the ways that this gave, 80 searches at most. Each answer is therefore the shortest way of a
-  slightly smaller floor and has no dead end in it. There may be a longer way that this does not find.
+  slightly smaller floor and has no dead end in it. The longest is the longest one that this finds.
 - **No way is refused for a barrier of Lightforged Walls.** The sections of a floor lie in a row and each barrier opens when the section before it is cleared,
   so the player can open every barrier that any way meets.
 - **Funereal Procession keeps the shortest way.**

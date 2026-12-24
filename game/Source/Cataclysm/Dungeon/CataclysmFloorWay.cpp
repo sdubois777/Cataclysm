@@ -273,7 +273,8 @@ double FCataclysmFloorWay::LengthOf(const TArray<FVector2D>& Way)
 	return Length;
 }
 
-bool FCataclysmFloorWay::AreDifferentWays(const TArray<FVector2D>& One, const TArray<FVector2D>& Other)
+bool FCataclysmFloorWay::AreDifferentWays(const TArray<FVector2D>& One, const TArray<FVector2D>& Other, double Share,
+										  double BeyondCells)
 {
 	const bool bOneIsLonger = LengthOf(One) >= LengthOf(Other);
 	const TArray<FVector2D>& Shorter = bOneIsLonger ? Other : One;
@@ -281,9 +282,9 @@ bool FCataclysmFloorWay::AreDifferentWays(const TArray<FVector2D>& One, const TA
 	int32 Apart = 0;
 	for (const FVector2D& Place : Places)
 	{
-		Apart += FloorWayDistanceTo(Shorter, Place) > DiffersBeyondCells ? 1 : 0;
+		Apart += FloorWayDistanceTo(Shorter, Place) > BeyondCells ? 1 : 0;
 	}
-	return !Places.IsEmpty() && Apart >= DiffersByShare * Places.Num();
+	return !Places.IsEmpty() && Apart >= Share * Places.Num();
 }
 
 bool FCataclysmFloorWay::PassesAPlaceTwice(const TArray<FVector2D>& Way)
@@ -304,7 +305,8 @@ bool FCataclysmFloorWay::PassesAPlaceTwice(const TArray<FVector2D>& Way)
 	return false;
 }
 
-TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From)
+TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From, double Share,
+															 double BeyondCells)
 {
 	TArray<FCataclysmWayFound> Out;
 	const TArray<FVector2D> Shortest = ToTheExit(Plan, From);
@@ -371,13 +373,13 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 				continue;
 			}
 			Looked.Add(Corners);
-			if (!AreDifferentWays(Corners, Shortest))
+			if (!AreDifferentWays(Corners, Shortest, Share, BeyondCells))
 			{
 				continue;
 			}
 			One.Points = FloorWayMadeStraight(Plan, Corners);
 			One.Length = LengthOf(One.Points);
-			if (One.Length <= LongestIsAtMost * Least && AreDifferentWays(One.Points, Shortest)
+			if (One.Length <= LongestIsAtMost * Least && AreDifferentWays(One.Points, Shortest, Share, BeyondCells)
 				&& !PassesAPlaceTwice(One.Points))
 			{
 				Others.Add(MoveTemp(One));
@@ -390,7 +392,8 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 	TArray<FOther> Seeds;
 	for (const FOther& One : Others)
 	{
-		if (!Seeds.ContainsByPredicate([&One](const FOther& Seed) { return !AreDifferentWays(One.Points, Seed.Points); }))
+		if (!Seeds.ContainsByPredicate([&](const FOther& Seed)
+									   { return !AreDifferentWays(One.Points, Seed.Points, Share, BeyondCells); }))
 		{
 			Seeds.Add(One);
 		}
@@ -411,7 +414,7 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 	for (const FOther& One : Others)
 	{
 		if ((!Between || FMath::Abs(One.Length - Middle) < FMath::Abs(Between->Length - Middle))
-			&& AreDifferentWays(One.Points, Longest.Points))
+			&& AreDifferentWays(One.Points, Longest.Points, Share, BeyondCells))
 		{
 			Between = &One;
 		}
