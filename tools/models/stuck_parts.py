@@ -5,7 +5,7 @@ part: the owner saw it on the boss of the Void, "shifting through his skin". `he
 ones, whole within one and a half times the foot's radius and gone at three times. `slides` measures it: how far the skin round each foot leaves the part, and how far
 the part bends. Nothing in here needs Blender except the table over whole creatures:
 
-    python blender_slot.py --geometry --background --factory-startup -t 4 --python hard_parts.py -- <hound|imp|sentinel> [before]
+    python blender_slot.py --geometry --background --factory-startup -t 4 --python stuck_parts.py -- <hound|imp|sentinel> [before]
 """
 
 from __future__ import annotations
@@ -252,7 +252,7 @@ def main():
 
     creature, *rest = sys.argv[sys.argv.index("--") + 1 :]
     if "before" in rest:
-        hound_models.hard_parts.held = lambda corners, faces, share, *_: share
+        hound_models.stuck_parts.held = lambda corners, faces, share, *_: share
     for shapes in [export.Hound(k) for k in hound_pack.HOUNDS] if creature == "hound" else [{"imp": export.imp_shapes, "sentinel": export.sentinel_shapes}[creature]]:
         poses = [(name, pose) for name, clip in export.all_clips(creature, shapes).items() if not name.endswith("_HeavyL") for pose in export.pictures(*clip)[::2]]
         for body, made in export.all_bodies(creature, shapes).items():

@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
-import hard_parts  # noqa: E402
+import stuck_parts  # noqa: E402
 import hound_rig as rig  # noqa: E402
 import hound_shapes as shapes  # noqa: E402
 from hound_pack import HOUNDS  # noqa: E402
@@ -99,7 +99,7 @@ def body(name):
         count["bone"] = count.get("bone", 0) + sum(len(q) - 2 for q in quads)
     print("SM1 hound", name, "triangles", count, "together", sum(count.values()), flush=True)
     corners = np.vstack(rows[0])
-    share = hard_parts.held(corners, rows[1], np.vstack(rows[4]), [k for k, bone in enumerate(shapes.BONES) if bone.split("_")[0] in ("head", "jaw", "claws", "toes")], [shapes.BONES.index(k) for k in ("pelvis", "loin", "waist", "chest")])
+    share = stuck_parts.held(corners, rows[1], np.vstack(rows[4]), [k for k, bone in enumerate(shapes.BONES) if bone.split("_")[0] in ("head", "jaw", "claws", "toes")], [shapes.BONES.index(k) for k in ("pelvis", "loin", "waist", "chest")])
     return (corners, rows[1], rows[2], np.vstack(rows[3]), share), m.joints
 
 

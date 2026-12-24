@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
-import hard_parts  # noqa: E402
+import stuck_parts  # noqa: E402
 from moving import turned  # noqa: E402
 
 NAMES, ROUND, LONG = ("hips", "chest", "leg"), 24, 41
@@ -45,28 +45,28 @@ POSES = [("bent", {"hips": (np.eye(3), np.zeros(3)), "chest": (turned(25, 0, 10)
 
 def test_a_spine_on_one_bone_slides_and_a_held_one_does_not():
     corners, faces, share = body()
-    before = hard_parts.slides(corners, faces, share, NAMES, JOINTS, POSES)
+    before = stuck_parts.slides(corners, faces, share, NAMES, JOINTS, POSES)
     assert len(before) == 1
-    assert before[0][3] > hard_parts.SLIDES
-    after = hard_parts.slides(corners, faces, hard_parts.held(corners, faces, share, (), (0, 1)), NAMES, JOINTS, POSES)
+    assert before[0][3] > stuck_parts.SLIDES
+    after = stuck_parts.slides(corners, faces, stuck_parts.held(corners, faces, share, (), (0, 1)), NAMES, JOINTS, POSES)
     assert after[0][3] < 0.3
-    assert after[0][5] < hard_parts.BENDS
+    assert after[0][5] < stuck_parts.BENDS
 
 
 def test_a_claw_keeps_its_bone_and_the_skin_goes_with_it():
     corners, faces, share = body()
-    out = hard_parts.held(corners, faces, share, (1,), (0, 1))
-    skin, (spine,) = hard_parts.parts(corners, faces)
+    out = stuck_parts.held(corners, faces, share, (1,), (0, 1))
+    skin, (spine,) = stuck_parts.parts(corners, faces)
     assert np.allclose(out[spine.corners], (0, 1, 0))
     assert np.allclose(out[spine.feet[0][3]], (0, 1, 0))
-    far = np.linalg.norm(corners[:skin] - spine.feet[0][1], axis=1) > hard_parts.GONE * spine.feet[0][2]
+    far = np.linalg.norm(corners[:skin] - spine.feet[0][1], axis=1) > stuck_parts.GONE * spine.feet[0][2]
     assert np.array_equal(out[:skin][far], share[:skin][far])
 
 
 @pytest.mark.parametrize("stays", [(), (1,)])
 def test_every_corner_still_hangs_wholly_on_at_most_four_bones(stays):
     corners, faces, share = body()
-    out = hard_parts.held(corners, faces, share, stays, (0, 1))
+    out = stuck_parts.held(corners, faces, share, stays, (0, 1))
     assert np.allclose(out.sum(1), 1)
     assert (out > 0).sum(1).max() <= 4
 
@@ -78,12 +78,12 @@ def test_skin_that_is_near_but_not_joined_does_not_follow():
     joined = np.vstack((leg, corners))
     shares = np.vstack((np.tile((0.0, 0, 1), (many, 1)), share))
     faces = more + [tuple(k + many for k in f) for f in faces]
-    skin, (spine,) = hard_parts.parts(joined, faces)
+    skin, (spine,) = stuck_parts.parts(joined, faces)
     assert skin == many + ROUND * LONG
     _, place, wide, near = spine.feet[0]
-    assert np.linalg.norm(leg - place, axis=1).min() < hard_parts.GONE * wide  # near enough that it would follow if nearness alone counted
+    assert np.linalg.norm(leg - place, axis=1).min() < stuck_parts.GONE * wide  # near enough that it would follow if nearness alone counted
     assert near.min() >= many
-    out = hard_parts.held(joined, faces, shares, (), (0, 1))
+    out = stuck_parts.held(joined, faces, shares, (), (0, 1))
     assert np.array_equal(out[:many], shares[:many])
     assert not np.array_equal(out[many:skin], shares[many:skin])
 
@@ -94,9 +94,9 @@ def test_a_horn_of_many_corners_is_still_a_hard_part():
     rings = np.linspace(7, 22, 40)
     a = np.arange(8) / 8 * 2 * np.pi
     horn = np.array([((2.4 - z / 11) * np.cos(k), 3 + (2.4 - z / 11) * np.sin(k), z) for z in rings for k in a])
-    assert len(horn) >= hard_parts.LARGE
+    assert len(horn) >= stuck_parts.LARGE
     faces = [f for f in faces if max(f) < trunk] + [(trunk + i * 8 + k, trunk + i * 8 + (k + 1) % 8, trunk + (i + 1) * 8 + (k + 1) % 8, trunk + (i + 1) * 8 + k) for i in range(39) for k in range(8)]
     corners, share = np.vstack((corners[:trunk], horn)), np.vstack((share[:trunk], np.tile((0.0, 1, 0), (len(horn), 1))))
-    out = hard_parts.held(corners, faces, share, (), (0, 1))
+    out = stuck_parts.held(corners, faces, share, (), (0, 1))
     assert not np.allclose(out[trunk:], (0, 1, 0))
-    assert hard_parts.slides(corners, faces, out, NAMES, JOINTS, POSES)[0][3] < 0.3
+    assert stuck_parts.slides(corners, faces, out, NAMES, JOINTS, POSES)[0][3] < 0.3
