@@ -2099,7 +2099,8 @@ public:
 	 * The same row on War's field (`ECataclysmFloorLayout::WarField`), ruled 2026-12-23: AT EVERY TRENCH BARRICADES CLOSE
 	 * TWO OF ITS THREE WAYS AND A SQUAD HOLDS THE THIRD. Which one stays open is drawn from the floor's seed, trench by
 	 * trench; a way the great sword lies over stays open, so nothing stands in the sword. A trench where no two ways can
-	 * close without cutting off ground, or without closing a cell of `Held`, keeps all three.
+	 * close without cutting off ground, for a body two cells wide too, or without closing a cell of `Held`, keeps all three:
+	 * 61 of 902 trenches on 200 fields, because there the ground beside the trench is one only over two of its ways.
 	 *
 	 * `OutBarricaded` is every cell that holds a pillar, `OutGaps` the two cells of each open way, a pair a trench, and
 	 * `OutStrips` the ground between the trenches as sections, 0 the arrival's, with no boundary: `SiegeLinesHoldTheGaps`
