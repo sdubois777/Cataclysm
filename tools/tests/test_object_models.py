@@ -233,12 +233,35 @@ def test_the_blood_runs_over_the_outside_of_the_table_and_stands_two_metres_wide
     assert all(pool[:, 2].max() < 3 for pool in pools)
 
 
-def test_each_side_of_the_rifts_altar_has_a_face_and_one_eye_that_still_burns():
-    rock = altar_shapes.altar_stone(step=COARSE)
-    assert len(rock.carved) == len(rock.eyes) == len(altar_shapes.FACES) == 4
-    for (at, _), (degrees, *_) in zip(rock.carved, altar_shapes.FACES, strict=True):
-        off = np.degrees(np.arctan2(at[1], at[0])) - degrees
-        assert abs((off + 180) % 360 - 180) < 12, degrees
+def test_the_rifts_altar_has_two_horned_heads_on_its_front_corners_that_look_up_at_the_camera():
+    heads = altar_shapes.heads(step=2.6)
+    assert len(heads) == 2 and {np.sign(head.middle[1]) for head in heads} == {-1, 1}
+    for head in heads:
+        # THE GAME turns a thing's front (+x) to its camera, which looks down at 60 degrees.
+        assert head.middle[0] > 45 and head.front @ altar_shapes.unit((1, 0, 1.73)) > 0.75
+        rock = head.rock()
+        spots = rock.points[rock.field.d < 0]
+        # ABOUT A THIRD OF THE ALTAR'S HEIGHT, chin to brow; the stump of a broken horn stands a little over that. A hand's breadth out of the block.
+        assert 38 < np.ptp((spots - head.middle) @ head.up) < 66
+        assert np.hypot(*spots[:, :2].T).max() > 95 + 10
+        # THE SOCKETS AND THE MOUTH ARE OPEN, and something burns behind each of them.
+        for at in ((-9, 2, 11), (9, 2, 11), (0, -17, 14)):
+            assert rock.field.at(head.at(*at)[None])[0] > 0, at
+        # Horns that reach far over the brow, on the head and not in the floor.
+        assert sum(1 for _ in head.horns()) == (1 if head.lost else 2)
+        for horn in head.horns():
+            tip = ((horn.points[horn.field.d < 0] - head.middle) @ head.up).max()
+            assert tip > 50
+
+
+def test_a_stream_of_blood_falls_from_the_tables_edge_and_does_not_follow_the_stone_inward():
+    rock, over = altar_shapes.blood_stone(step=COARSE), demon_parts.Dark(1)
+    altar_shapes.overflow(over, rock)
+    for stream, (_, sign, _) in zip(over.corners, altar_shapes.STREAMS, strict=False):
+        middle = stream.reshape(-1, 5, 3)[:, 2]
+        low = middle[middle[:, 2] < 60]
+        # UNDER THE OVERHANG it hung hidden at 40 cm from the middle once; the table's edge is at 58.
+        assert len(low) >= 4 and (low[:, 0] * sign).min() > 52
 
 
 def test_the_claws_of_the_rifts_altar_end_at_the_height_of_the_page_of_looks():

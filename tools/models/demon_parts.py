@@ -116,7 +116,7 @@ class Rock:
     def __init__(self, low, high, step=1.7, seed=0):
         self.field, self.seed, self.cracks, self.before = Field(low, high, step), seed, [], None
         #: Carved places (where, how wide): they are neither chipped nor thinned as the rest of the stone is.
-        self.carved, self.eyes = [], []
+        self.carved = []
         axes = [self.field.low[i] + step * np.arange(self.field.size[i]) for i in range(3)]
         self.points = np.stack(np.meshgrid(*axes, indexing="ij"), -1)
 
@@ -139,7 +139,7 @@ class Rock:
         """What lies on the given sides of cracks: (crack, 1 or -1) each. A new rock."""
         one = object.__new__(Rock)
         one.field, one.seed, one.cracks, one.points, one.before = object.__new__(Field), self.seed, [], self.points, None
-        one.carved, one.eyes = self.carved, self.eyes
+        one.carved = self.carved
         one.field.low, one.field.step, one.field.size, one.field.hung = self.field.low, self.field.step, self.field.size, []
         d = self.field.d
         for c, sign in sides:

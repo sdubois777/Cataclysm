@@ -1,19 +1,22 @@
 """One sheet for a group of things: what `object_models.py look` rendered, put together with a grey copy, for a person to judge.
 
     python object_sheet.py <folder of pictures> <sheet.png or .jpg> <title> <thing>[=<words>] [<thing> ...] [--owner]
+    python object_sheet.py <folder of pictures> <sheet.jpg> <title> <thing>:<state>[=<words>] [...] --phone
 
 For each thing: its states from the game's camera on the dark and on the light floor, both again in grey, and each state from near.
 With `--owner` the sheet is for the project's owner: each state large from near, then all of them from the game's camera on the dark floor over the whole width.
+With `--phone` each `<thing>:<state>` is one row to be read on a phone: that state from near, and beside it the same one as the player sees it.
 """
 
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-WIDE, GAP, INK, GROUND = 2400, 14, (225, 222, 215), (22, 22, 24)
+WIDE, PHONE, GAP, INK, GROUND = 2400, 1500, 14, (225, 222, 215), (22, 22, 24)
 
 
 def written(size):
@@ -54,13 +57,39 @@ def owners_rows(folder, thing):
     yield row([seen.crop((round(0.03 * seen.width), round(0.10 * seen.height), round(0.97 * seen.width), round(0.90 * seen.height)))], ["the same as the player sees it, 8 m away"])
 
 
+#: The picture from the game's camera is so many times as wide as one centimetre on the floor in its middle.
+ONE_CM = 1 / 1610
+
+
+def phone_row(folder, one):
+    """One state, twice: from near and cut out of the row that stands before the game's camera."""
+    one, _, words = one.partition("=")
+    thing, state = one.split(":")
+    states, apart = json.loads((folder / f"{thing}_game.json").read_text(encoding="utf-8"))
+    near, seen = Image.open(folder / f"{thing}_near_{state}.png").convert("RGB"), Image.open(folder / f"{thing}_game_dark.png").convert("RGB")
+    middle = 0.5 + (states.index(state) - (len(states) - 1) / 2) * apart * ONE_CM - 0.02
+    half, high = 0.155, 0.155 * seen.width / near.width * near.height
+    top = 0.50 * seen.height - high
+    seen = seen.crop((round((middle - half) * seen.width), round(top), round((middle + half) * seen.width), round(top + 2 * high)))
+    each = (PHONE - 3 * GAP) // 2
+    out = Image.new("RGB", (PHONE, 64 + round(each * near.height / near.width) + GAP), GROUND)
+    ImageDraw.Draw(out).text((GAP, 14), words or f"{thing}: {state}", INK, written(38))
+    for k, picture in enumerate((near, seen)):
+        out.paste(picture.resize((each, round(each * near.height / near.width)), Image.LANCZOS), (GAP + k * (each + GAP), 64))
+    return out
+
+
 def main():
-    owner = "--owner" in sys.argv
-    folder, target, title, *things = [a for a in sys.argv[1:] if a != "--owner"]
-    head = Image.new("RGB", (WIDE, 62), GROUND)
-    ImageDraw.Draw(head).text((GAP, 14), title, INK, written(30))
-    rows = [head] + [one for thing in things for one in (owners_rows if owner else rows_of)(pathlib.Path(folder), thing)]
-    sheet = Image.new("RGB", (WIDE, sum(r.height for r in rows)), GROUND)
+    how = next((a for a in sys.argv if a in ("--owner", "--phone")), None)
+    folder, target, title, *things = [a for a in sys.argv[1:] if a != how]
+    wide = PHONE if how == "--phone" else WIDE
+    head = Image.new("RGB", (wide, 74 if how == "--phone" else 62), GROUND)
+    ImageDraw.Draw(head).text((GAP, 14), title, INK, written(44 if how == "--phone" else 30))
+    if how == "--phone":
+        rows = [head] + [phone_row(pathlib.Path(folder), one) for one in things]
+    else:
+        rows = [head] + [one for thing in things for one in (owners_rows if how else rows_of)(pathlib.Path(folder), thing)]
+    sheet = Image.new("RGB", (wide, sum(r.height for r in rows)), GROUND)
     y = 0
     for one in rows:
         sheet.paste(one, (0, y))

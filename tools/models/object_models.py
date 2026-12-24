@@ -11,6 +11,7 @@ with the place it stands at and how it is turned there. NOTHING HERE USES AN ART
 from __future__ import annotations
 
 import importlib
+import json
 import pathlib
 import sys
 
@@ -146,6 +147,9 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
     *_, first, apart, degrees = THINGS[thing]
     states = states_of(thing, only)
     middle = (len(states) - 1) / 2
+    if "game" in how:
+        # WHERE EACH STATE STANDS in the row, for `object_sheet.py`.
+        (folder / f"{thing}_game.json").write_text(json.dumps([list(states), apart]), encoding="utf-8")
     for floor in ("dark", "light") if "game" in how else ():
         skill_models.stage(floor == "light")
         for k, (name, (parts, life)) in enumerate(states.items()):

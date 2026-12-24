@@ -36,18 +36,24 @@ def mound(p, seed, most, high=26):
     p.stone(rock, most)
 
 
-def bars(p, low, high, apart, twist, seed, gone=()):
-    """Four bars that part, wind round the soul and meet again: the stake split open."""
+def bars(p, low, high, apart, twist, seed, gone=(), bent=None):
+    """Four bars that part, wind round the soul and meet again: the stake split open.
+
+    `bent` says of a bar how far it was forced aside (degrees), how many times farther out, and after how many of its seven points it is torn off."""
     way = smooth_way(WAY, 60)
     where = lambda z: np.array([np.interp(z, way[:, 2], way[:, k]) for k in (0, 1)] + [z])  # noqa: E731
     rng = np.random.default_rng(seed)
     for k in range(4):
         points = []
+        aside, farther, _ = (bent or {}).get(k, (0, 1, 7))
         for s in np.linspace(0, 1, 7):
-            a = np.radians(90 * k + twist * s + rng.uniform(-5, 5))
-            out = 5.5 + apart * np.sin(np.pi * s) ** 0.8
+            forced = np.sin(np.pi * s) ** 0.8
+            a = np.radians(90 * k + twist * s + rng.uniform(-5, 5) + aside * forced)
+            out = 5.5 + apart * forced * farther
             points.append(where(low + (high - low) * s) + out * np.array((np.cos(a), np.sin(a), 0)))
         points = np.array(points)
+        if k in (bent or {}):
+            points = points[: bent[k][2]]
         if k in gone:
             points = points[:4]
             points[-1] += unit(points[-1] - (*SOUL[:2], points[-1][2])) * 15
@@ -62,7 +68,8 @@ def anchor_iron(p, cracked):
     low = [q for q in WAY if q[2] < 125]
     shaft(p, low, (25, 23, 18))
     shaft(p, WAY[4:], (17, 14, 7))
-    bars(p, 116, 226, 19, 75, 12, (1,) if cracked else ())
+    # CRACKED: the two bars before the soul were forced apart, one of them is torn off above, so that it lies open to the front.
+    bars(p, 116, 226, 19, 75, 12, bent={0: (52, 2.6, 5), 3: (-50, 2.4, 7)} if cracked else None)
     # RINGS hold the parted bars together above and below, and one lies loose over the stake's foot.
     for at, axis, radius in ((WAY[2] - (0, 0, 2), (0.1, 0.05, 1), 15.5), (WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14)):
         p.hoop(at, axis, radius, 5, 8, 12)
@@ -72,8 +79,11 @@ def anchor_iron(p, cracked):
         out = np.array((np.cos(a), np.sin(a), 0))
         root = WAY[4] * (1, 1, 0) + out * 13 + (0, 0, 226 - 5 * k)
         foot = out * far + (0, 0, 14)
-        if cracked and k == 1:
-            p.chain([root, root + out * 5 - (0, 0, 74)], 30, 2.9, bends=5)
+        if cracked and k in (0, 4):
+            # TORN: a short end hangs from the ring, the rest lies on the floor at its stake.
+            side = np.array((-out[1], out[0], 0)) * (30 if k == 0 else -34)
+            p.chain([root, root + out * 6 - (0, 0, 58)], 30, 2.9, bends=5)
+            p.chain([out * far + (0, 0, 9), out * far * 0.80 + side * 0.7 + (0, 0, 3), out * far * 0.58 + side * 1.5 + (0, 0, 3)], 30, 2.9, bends=5)
         else:
             p.chain([root, foot], 30, 2.9, bends=5, sag=9 + 3 * (k % 3))
         stake(p, foot[:2] + out[:2] * 4, out + (0, 0, 2.0), 20)
