@@ -115,6 +115,7 @@
 #include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmGorgeCharacter.h"
 #include "Character/CataclysmSplintererCharacter.h"
+#include "Character/CataclysmNailerCharacter.h"
 #include "Character/CataclysmPallbearerCharacter.h"
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
@@ -2522,6 +2523,8 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmUnburiedCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Pallbearer:
 		return ACataclysmPallbearerCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Nailer:
+		return ACataclysmNailerCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2689,12 +2692,15 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 		Build(SplintererRarityStep, SplintererHealth, SplintererAttackDamage, nullptr);
 		break;
 
-	// AND DEATH'S SWARM, the same day, who wears none either, and its heavy fighter.
+	// AND DEATH'S SWARM, the same day, who wears none either, its heavy fighter and its far shooter.
 	case ECataclysmDungeonCreature::Unburied:
 		Build(UnburiedRarityStep, UnburiedHealth, UnburiedAttackDamage, nullptr);
 		break;
 	case ECataclysmDungeonCreature::Pallbearer:
 		Build(PallbearerRarityStep, PallbearerHealth, PallbearerAttackDamage, &PallbearerArmour);
+		break;
+	case ECataclysmDungeonCreature::Nailer:
+		Build(NailerRarityStep, NailerHealth, NailerAttackDamage, &NailerArmour);
 		break;
 
 	default:
@@ -3399,7 +3405,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 			 "the next %d frames, %d in all, in %d groups: %d Imps, %d "
 			 "Hellhounds, %d Brutes, %d Abyssal Wardens, %d Corrupted Sentinels, "
 			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists, %d Voidlings, %d Anglers, "
-			 "%d Gorges, %d Splinterers, %d Unburied and %d Pallbearers. The floor has %d "
+			 "%d Gorges, %d Splinterers, %d Unburied, %d Pallbearers and %d Nailers. The floor has %d "
 			 "walkable cells and the density asked for %d. No creature stands within %d cells of "
 			 "where the player arrives. It is %s, and its modifiers are worth "
 			 "%.1f. It is wave %d of this arena, it notices from %.1f times the "
@@ -3423,6 +3429,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::Splinterer),
 		Population.HowMany(ECataclysmDungeonCreature::Unburied),
 		Population.HowMany(ECataclysmDungeonCreature::Pallbearer),
+		Population.HowMany(ECataclysmDungeonCreature::Nailer),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
 		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn

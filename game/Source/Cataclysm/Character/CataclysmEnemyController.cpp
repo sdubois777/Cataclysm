@@ -1805,6 +1805,13 @@ ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACatacly
 
 	LastAction = ECataclysmBrainAction::Attacking;
 
+	// ONE WITH NOTHING BUT ABILITIES WAITS FOR THEM, and its interval is not begun anew by a blow it does not strike.
+	const ACataclysmEnemyCharacter* const AsCreature = Cast<ACataclysmEnemyCharacter>(Driven);
+	if (AsCreature && !AsCreature->HasAnOrdinaryAttack())
+	{
+		return LastAction;
+	}
+
 	const UWorld* World = GetWorld();
 	const float Now = World ? World->GetTimeSeconds() : 0.0f;
 	// AND THE MARK MAKES THE ARMY SWING FASTER AT IT. Quarry grants "30%

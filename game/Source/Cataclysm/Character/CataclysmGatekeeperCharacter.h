@@ -20,7 +20,8 @@
  *
  * **IT HITS HARDEST AND LASTS LONGEST, AND THE ABYSSAL WARDEN IS STILL HARDER
  * TO HURT.** `health_share` 5.00 against the Warden's 3.50, `damage_share` 2.10
- * against its 1.90, the slowest attack interval in the roster at 3.0 seconds,
+ * against its 1.90, the slowest attack interval in the roster at 3.0 seconds
+ * but for Death's Nailer, whose three nails and chains fall within one,
  * the highest critical multiplier at 250%, and a mesh 3.11 metres tall -- which
  * is the design document's "towering" as a measurement rather than an
  * adjective.
@@ -132,7 +133,7 @@ public:
 	// ----------------------------------------------------------------------
 
 	/** Seconds between attacks. `attack_interval` is 3.0, **the slowest in the
-	 *  roster**. It is what makes a 2 metre telegraphed sweep legal: the rules
+	 *  roster** but for the Nailer's, within which several of its blows fall. It is what makes a 2 metre telegraphed sweep legal: the rules
 	 *  size a marker from half the cycle it runs on. */
 	static constexpr float DesignedAttackIntervalSeconds = 3.0f;
 

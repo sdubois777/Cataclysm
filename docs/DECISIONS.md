@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Nailer, Death's far shooter, is written and stands on no floor yet
+
+**SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind
+`FCataclysmFloorPopulator::bTheNailerIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": nails that stay in the floor, and chains between three of them that drag (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`, where a Nailer with a nail every 2 seconds died before
+his third: three nails in one movement at 0.8, 1.4 and 2.0 seconds, the chains 1.3 seconds after the last, then 4 seconds without nails; health 1.1, armour 1.0,
+20% resistance, nails 150%, chains 300%; one triangle at a time on a floor; without room for one, three nails and no chains.
+
+**JUDGEMENT, this session's:**
+- **The side the player walks to is asked 0.6 seconds in**, as the second nail is marked, and not when the movement begins.
+- **A body that touches the triangle is struck**, as in every other marked shape, and not only one whose middle is inside.
+- **A stun or his death ends the movement and takes the nails away**, so a stun after the third nail saves whoever is inside. A pin does not stop him.
+- **He shares the Angler's rule of one pull at a time.** Only one of the two creatures stands in any one Cataclysm's dungeon today.
+- **An echo of him throws one nail**, without chains.
+- **A creature may say that it has no ordinary attack** (`ACataclysmEnemyCharacter::HasAnOrdinaryAttack`). The brain ordered one of him whenever his nails
+  were held back; it struck nothing and began his 6.5 seconds anew, so a Nailer who had waited for another would have waited twice.
+
+---
+
 ## 2026-12-24 — The Pallbearer, Death's heavy fighter, is written and stands on no floor yet
 
 **SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind

@@ -3026,6 +3026,8 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "a circle {n} metres in radius is marked beside the player",),
     ("Pallbearer", "Pallbearer", "Coffin Blow", "cooldown"): (
         "He does this every {n} seconds",),
+    ("Nailer", "Nailer", "Coffin Nails", "Radius"): (
+        "in a marked circle {n} metre in radius",),
     ("Unburied", "Unburied", "Claw", "Radius"): (
         "claws at whoever is within {n} metres",),
     # The Abyssal Warden.

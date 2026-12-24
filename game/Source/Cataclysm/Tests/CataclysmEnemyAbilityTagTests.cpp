@@ -32,6 +32,7 @@
 #include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmGorgeCharacter.h"
 #include "Character/CataclysmSplintererCharacter.h"
+#include "Character/CataclysmNailerCharacter.h"
 #include "Character/CataclysmPallbearerCharacter.h"
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
@@ -178,6 +179,10 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmUnburiedCharacter::ComesUpTags },
 		{ TEXT("the Pallbearer's coffin"),
 		  ACataclysmPallbearerCharacter::CoffinTags },
+		{ TEXT("the Nailer's nail"),
+		  ACataclysmNailerCharacter::NailTags },
+		{ TEXT("the Nailer's chains"),
+		  ACataclysmNailerCharacter::ChainsTags },
 	};
 
 	/**
@@ -728,6 +733,10 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmUnburiedCharacter::ComesUpTags, false, false },
 		{ TEXT("the Pallbearer's coffin"),
 		  ACataclysmPallbearerCharacter::CoffinTags, false, false },
+		{ TEXT("the Nailer's nail"),
+		  ACataclysmNailerCharacter::NailTags, true, false },
+		{ TEXT("the Nailer's chains"),
+		  ACataclysmNailerCharacter::ChainsTags, false, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

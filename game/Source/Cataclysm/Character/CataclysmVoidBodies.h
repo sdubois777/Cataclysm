@@ -138,4 +138,5 @@ struct CATACLYSM_API FCataclysmVoidBodies
 	/** Death's, and here because one table is enough: the same day and the same rule. */
 	static const FCataclysmVoidBody& Unburied();
 	static const FCataclysmVoidBody& Pallbearer();
+	static const FCataclysmVoidBody& Nailer();
 };

@@ -272,3 +272,25 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Pallbearer()
 	}();
 	return Body;
 }
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Nailer()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE SKELETAL MAGE OF THE PLAYER'S OWN DEAD UNTIL HIS OWN IS MADE: tall and thin, as this one will be.
+		FCataclysmVoidBody One;
+		One.bStandsIn = true;
+		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_SkeletalMage.SK_SkeletalMage");
+		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
+		One.Idle = TEXT("AS_SkeletalMage_Waits");
+		One.Walk = TEXT("AS_SkeletalMage_Walks");
+		One.Death = TEXT("AS_SkeletalMage_FallsApart");
+		// WHEN THE NAIL STANDS: his hand opens at 0.6 seconds and it flies for 0.3.
+		One.Attacks = {{TEXT("Coffin Nails"), TEXT("AS_SkeletalMage_Throws"), 0.9f}};
+		One.MeshScale = 1.08f;
+		One.CapsuleRadiusCm = 38.0f;
+		One.CapsuleHalfHeightCm = 98.0f;
+		return One;
+	}();
+	return Body;
+}

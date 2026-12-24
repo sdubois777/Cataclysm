@@ -233,7 +233,7 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
 
 **Silent on purpose or for want of a sound:** the Imp, the Voidling and the Corrupted
 Sentinel (their pack has no sounds), the Rift Duelist (its pack has none either), the
-Wraith, the Lich and the Psyker (their packs have no voice), the Angler, the Gorge, the Splinterer, the Unburied and the Pallbearer (no voice
+Wraith, the Lich and the Psyker (their packs have no voice), the Angler, the Gorge, the Splinterer, the Unburied, the Pallbearer and the Nailer (no voice
 was made for them),
 damage taken, a skill or an attack of a follower's as it begins, class resource, ambience, loot, the empire and music.
 

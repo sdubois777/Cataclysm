@@ -22,3 +22,4 @@ Gorge,Gorge,"Heavy fighter. Throws itself forward to bite, and is soft while its
 Splinterer,Splinterer,"Far shooter. Its shard flies out of a tear beside the player, and it steps away through another",Void,1.0,0.6,0.0,2.5,5.0,150.0,3.5,0.0,0.0,0.35,0.48,480.0,20.0
 Unburied,Unburied,Swarm. Runs under the ground as a heap of earth and bursts out beside the player,Death,0.35,0.4,0.0,1.1,5.0,150.0,5.0,0.0,0.0,0.0,0.3,480.0,0.0
 Pallbearer,Pallbearer,"Heavy fighter. Takes half damage while he carries his coffin, and all of it while it lies on the floor",Death,2.2,1.7,2.5,1.8,5.0,150.0,2.8,0.0,0.0,0.0,0.5,180.0,15.0
+Nailer,Nailer,Far shooter. Throws three nails round the player and drags whoever stays between them to the middle,Death,1.1,0.55,1.0,6.5,5.0,150.0,3.0,0.0,0.0,0.0,0.48,480.0,20.0

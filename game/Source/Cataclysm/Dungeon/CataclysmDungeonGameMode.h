@@ -1498,8 +1498,8 @@ public:
 	TSubclassOf<ACataclysmEnemyCharacter> ClassAtRungHere(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung) const;
 
 	/**
-	 * ONE ANGLER'S PULL AT A TIME: whether one may begin now, and that one has begun, which keeps every other from beginning
-	 * for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23.
+	 * ONE PULL AT A TIME, an Angler's or a Nailer's chains: whether one may begin now, and that one has begun, which keeps
+	 * every other from beginning for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23; `ACataclysmNailerCharacter`.
 	 */
 	bool APullMayBegin() const;
 	void NoteAPull(float Seconds);

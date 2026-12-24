@@ -6181,6 +6181,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Gorge | 2.0 s | 2.1 m | **No**, for its basic attack |
 | Unburied | 1.1 s | 0.5 m | **No**, for its basic attack |
 | Pallbearer | 1.8 s | 1.8 m | **No**, for its basic attack |
+| Nailer | 6.5 s | 10.0 m | Yes: three circles of 1 m |
 | Splinterer | 2.5 s | 3.0 m | Yes: a lane 0.8 m wide |
 
   
@@ -6795,7 +6796,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Pallbearer, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's four creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer, the Unburied and the Pallbearer on 2026-12-24.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Nailer, the Pallbearer, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's five creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer, the Unburied, the Pallbearer and the Nailer on 2026-12-24.
 
   
 
@@ -7835,6 +7836,23 @@ On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 
 As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide straight ahead of him, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then.
 
 Between those blows he pushes whoever stands before him with his forearm. He walks at 2.8 metres a second and turns at 180 degrees a second, as slowly as the Brute.
+
+### **The Nailer**
+
+**The Nailer is Death's far shooter, one alone.** The project owner agreed to him on 2026-12-24. He is a tall, thin corpse wrapped in rusted chain, with coffin nails through his arms and shoulders. He walks stiffly, stops to throw and never runs away. **No floor holds him until his own body is made** (`bTheNailerIsPlaced`); then one takes the Corrupted Sentinel's place in a Death dungeon. His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Coffin Nails | Basic | Strike | `Radius=1; Angle=360` | his 6.5 s attack interval, counted from the first nail | Yes: a circle for each, 0.8 s |
+| Chains | Special | Strike | `Radius=2; Angle=360` | the third nail | Yes: the triangle, 1.3 s |
+
+#### **Three nails, and the ground between them**
+
+He throws from up to 14 metres and must see whom he throws at. In one movement three nails come down, 0.8, 1.4 and 2.0 seconds after it begins, each in a marked circle 1 metre in radius and each for 150% of his damage. The first stands where the player stood. The other two stand 3.5 metres from it and from each other, on the side the player is walking to, or on any side when they stand still, and always where the floor is free.
+
+Then the triangle between them is marked, and 1.3 seconds later chains jump from nail to nail. Whoever is still inside is struck for 300% of his damage and dragged to its middle, and the nails are gone. For 4 seconds after that he throws nothing. A stun or his death ends the movement and takes the nails away.
+
+**One triangle at a time on a floor.** Another Nailer waits with his nails until the first is done. Where a triangle finds no room he throws his three nails, no chains come, and the nails stay in the floor for 8 seconds.
 
 ### **The Shieldbearer**
 

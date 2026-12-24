@@ -98,11 +98,12 @@ enum class ECataclysmDungeonCreature : uint8
 	Splinterer,
 
 	/**
-	 * Death's swarm and its heavy fighter, 2026-12-24, on no floor until each has its own body
-	 * (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`, `bThePallbearerIsPlaced`).
+	 * Death's swarm, its heavy fighter and its far shooter, 2026-12-24, on no floor until each has its own body
+	 * (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`, `bThePallbearerIsPlaced`, `bTheNailerIsPlaced`).
 	 */
 	Unburied,
 	Pallbearer,
+	Nailer,
 
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
@@ -519,9 +520,10 @@ public:
 	static bool bTheGorgeIsPlaced;
 	static bool bTheSplintererIsPlaced;
 
-	/** On a Death floor ten Unburied take the ten Imps' group, and two Pallbearers the two Brutes'. */
+	/** On a Death floor ten Unburied take the ten Imps' group, two Pallbearers the two Brutes', a Nailer the Corrupted Sentinel's. */
 	static bool bTheUnburiedIsPlaced;
 	static bool bThePallbearerIsPlaced;
+	static bool bTheNailerIsPlaced;
 
 	/**
 	 * Every kind of group a floor draws from.

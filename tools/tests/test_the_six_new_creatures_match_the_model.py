@@ -1,7 +1,7 @@
 """The C++ figures of the six creatures agreed to on 2026-12-24 must be the simulation's.
 
 `ARCHETYPES` and `ABILITIES` in `sim/cataclysm_sim` are authoritative; each creature's header hard-codes them. The Gorge,
-the Splinterer, the Unburied and the Pallbearer are here; the other two join as they are written.
+the Splinterer, the Unburied, the Pallbearer and the Nailer are here; the last joins as it is written.
 
 This reads the source, since continuous integration runs no automation test.
 """
@@ -27,8 +27,8 @@ from cataclysm_sim.enemy_abilities import (  # noqa: E402
 from cataclysm_sim.enemy_stats import archetype, stats_on_floor  # noqa: E402
 
 CHARACTERS = SOURCE / "Character"
-HEADER = {name: CHARACTERS / f"Cataclysm{name}Character.h" for name in ("Gorge", "Splinterer", "Unburied", "Pallbearer")}
-CATACLYSM = {"Gorge": "Void", "Splinterer": "Void", "Unburied": "Death", "Pallbearer": "Death"}
+HEADER = {name: CHARACTERS / f"Cataclysm{name}Character.h" for name in ("Gorge", "Splinterer", "Unburied", "Pallbearer", "Nailer")}
+CATACLYSM = {"Gorge": "Void", "Splinterer": "Void", "Unburied": "Death", "Pallbearer": "Death", "Nailer": "Death"}
 CPP = {name: CHARACTERS / f"Cataclysm{name}Character.cpp" for name in HEADER}
 
 
@@ -118,6 +118,35 @@ def test_the_pallbearers_attacks_are_the_models():
     assert constant("CoffinLiesSeconds", header) == 2.0 and "on the floor for 2 seconds" in blow.note
     assert constant("CoffinIsLiftedSeconds", header) == 0.9 and "lifts it in 0.9" in blow.note
     assert constant("CarryingDamageTakenShare", header) == 0.5 and "all of a blow instead of half" in blow.note
+
+
+def test_the_nailers_attacks_are_the_models():
+    nails, chains = abilities("Nailer")
+    header = HEADER["Nailer"]
+    warns, apart = constant("NailWarnsSeconds", header), constant("NailsApartSeconds", header)
+    assert math.isclose(constant("NailRadiusCm", header), nails.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(warns, warning_seconds(nails))
+    assert math.isclose(constant("ChainsWarnSeconds", header), warning_seconds(chains))
+    assert math.isclose(constant("NailReachCm", header), ATTACK_REACH["Nailer"] * CM_PER_METRE)
+    assert is_telegraphed(nails, "Nailer") and is_telegraphed(chains, "Nailer")
+    assert [round(warns + apart * one, 2) for one in range(3)] == [0.8, 1.4, 2.0] and "0.8, 1.4 and 2.0" in nails.note
+    # THE TRIANGLE: 3.5 metres from nail to nail, a nail 2 metres from its middle and a side 1 metre.
+    side = constant("NailsApartCm", header) / CM_PER_METRE
+    assert side == 3.5 and "3.5 metres" in nails.note
+    assert side / math.sqrt(3) == pytest.approx(chains.params["Radius"], abs=0.05)
+    assert side / math.sqrt(12) == pytest.approx(chains.way_out_metres, abs=0.05)
+    # FOUR SECONDS WITHOUT NAILS after the chains, for an interval that begins at the first nail.
+    strikes = warns + 2 * apart + constant("ChainsWarnSeconds", header)
+    assert warns + constant("DesignedAttackIntervalSeconds", header) - strikes == pytest.approx(4.0)
+
+
+def test_the_nailers_triangle_can_be_walked_out_of():
+    """FROM ITS MIDDLE, the whole body as well, after the time it takes to notice."""
+    header = HEADER["Nailer"]
+    way_out = constant("NailsApartCm", header) / CM_PER_METRE / math.sqrt(12) + PLAYER_BODY_RADIUS
+    assert REACTION_ALLOWANCE + way_out / WALK_OUT_SPEED <= constant("ChainsWarnSeconds", header)
+    nail = constant("NailRadiusCm", header) / CM_PER_METRE + PLAYER_BODY_RADIUS
+    assert REACTION_ALLOWANCE + nail / WALK_OUT_SPEED <= constant("NailWarnsSeconds", header) + 0.01
 
 
 def test_three_unburied_round_one_player_can_be_walked_out_of():

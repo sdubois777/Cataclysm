@@ -801,6 +801,16 @@ ARCHETYPES: dict[str, Archetype] = {
             attack_interval=1.8, move_speed=2.8, evasion=0.0,
             resistance=15.0, body_radius=0.50, turn_rate_degrees=180.0,
         ),
+        # DEATH'S FAR SHOOTER. HIS INTERVAL COUNTS FROM THE FIRST NAIL, as the game counts it: with 0.8 seconds of warning before it,
+        # one movement begins every 7.3 seconds, 4 seconds after the chains of the one before.
+        Archetype(
+            name="Nailer",
+            cataclysm="Death",
+            role="Far shooter. Throws three nails round the player and drags whoever stays between them to the middle",
+            health_share=1.1, damage_share=0.55, armor_share=1.0,
+            attack_interval=6.5, move_speed=3.0, evasion=0.0,
+            resistance=20.0,
+        ),
     )
 }
 

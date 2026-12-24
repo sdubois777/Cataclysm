@@ -33,6 +33,7 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Splinterer:			return TEXT("Splinterer");
 	case ECataclysmDungeonCreature::Unburied:			return TEXT("Unburied");
 	case ECataclysmDungeonCreature::Pallbearer:			return TEXT("Pallbearer");
+	case ECataclysmDungeonCreature::Nailer:				return TEXT("Nailer");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -159,6 +160,7 @@ bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = false;
 bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = false;
 bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = false;
 bool FCataclysmFloorPopulator::bThePallbearerIsPlaced = false;
+bool FCataclysmFloorPopulator::bTheNailerIsPlaced = false;
 
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()
 {
@@ -209,7 +211,8 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 		// them, as often. ONE LIST FOR EACH WAY THE SWITCHES CAN STAND, the first with all of them off.
 		using ECreature = ECataclysmDungeonCreature;
 		static const TPair<ECreature, ECreature> Instead[] = {
-			{ ECreature::Imp, ECreature::Unburied }, { ECreature::Brute, ECreature::Pallbearer } };
+			{ ECreature::Imp, ECreature::Unburied }, { ECreature::Brute, ECreature::Pallbearer },
+			{ ECreature::CorruptedSentinel, ECreature::Nailer } };
 		static const TArray<TArray<FPackKind>> WithThoseWhoWait = []
 		{
 			TArray<TArray<FPackKind>> Every;
@@ -231,7 +234,7 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 			}
 			return Every;
 		}();
-		return WithThoseWhoWait[(bTheUnburiedIsPlaced ? 1 : 0) + (bThePallbearerIsPlaced ? 2 : 0)];
+		return WithThoseWhoWait[(bTheUnburiedIsPlaced ? 1 : 0) + (bThePallbearerIsPlaced ? 2 : 0) + (bTheNailerIsPlaced ? 4 : 0)];
 	}
 	// THE VOID HAS THE RIFT DUELIST THERE, since 2026-12-21: the first of its three creatures, "and Demonic creatures fill
 	// the rest" (the Void plan the owner approved that day). ITS PLACE IN THE HELLHOUND'S GROUP is a judgement: it is

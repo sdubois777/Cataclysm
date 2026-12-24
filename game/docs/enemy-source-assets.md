@@ -294,6 +294,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
 | Splinterer | 2.5 s | `Bolt` | 1.10 s | 1.00 | Passes as made; the Angler's clip, until its own body is made; no floor holds it before |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
+| Nailer | 6.5 s | `AS_SkeletalMage_Throws` | 1.20 s | 1.00 | Passes as made; played once for each of three nails; the clip of the player's own Skeletal Mage, until his own body is made; no floor holds him before |
 
 **None of the seven Demonic enemies needs any compression** since the Corrupted Sentinel has movements of its own
 (2026-12-23): its bolt runs for one second and leaves the barrel half a second in, as its wind-up ends. The art pack's clip

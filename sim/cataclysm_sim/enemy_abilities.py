@@ -1015,6 +1015,7 @@ ATTACK_REACH: dict[str, float] = {
     "Splinterer": 14.0,
     "Unburied": 1.2,
     "Pallbearer": 1.3,
+    "Nailer": 14.0,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -2229,6 +2230,31 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             params={"Radius": 1.3, "Angle": 90, "MaxTargets": 1},
             unmarked_by_ruling=True,
             note="A heavy push with the forearm. Not telegraphed.",
+        ),
+    ),
+    "Nailer": (
+        Ability(
+            name="Coffin Nails",
+            shape="Strike",
+            slot="Basic",
+            # Thrown from up to 14 metres, which a strike has no parameter for. The circle of each of the three.
+            params={"Radius": 1.0, "Angle": 360},
+            animation_seconds=0.8,
+            note="Three nails in one movement, standing 0.8, 1.4 and 2.0 seconds after it begins: the first where the player "
+                 "stands, the other two 3.5 metres from it and from each other, on the side they walk to.",
+        ),
+        Ability(
+            name="Chains",
+            shape="Strike",
+            slot="Special",
+            # A triangle with sides of 3.5 metres. A nail stands 2 metres from its middle, and its sides 1 metre.
+            params={"Radius": 2.0, "Angle": 360},
+            # NO COOLDOWN OF THEIR OWN: they follow the third nail, once in each movement.
+            cooldown=6.5,
+            way_out_metres=1.0,
+            animation_seconds=1.3,
+            note="Chains jump from nail to nail 1.3 seconds after the third stands. Whoever is still between them is struck and "
+                 "dragged to the middle. One triangle at a time on a floor, and none where there is no room for it.",
         ),
     ),
 }

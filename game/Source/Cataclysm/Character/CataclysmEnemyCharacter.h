@@ -1910,6 +1910,13 @@ public:
 	virtual bool SwingsAtWhatIsInReach() const { return false; }
 
 	/**
+	 * Whether it has an ordinary attack besides its abilities. One that says no only waits in reach until an ability is ready,
+	 * and that wait costs it nothing: its attack interval keeps counting from the last ability. The Nailer, 2026-12-24, whose
+	 * nails can be held back.
+	 */
+	virtual bool HasAnOrdinaryAttack() const { return true; }
+
+	/**
 	 * Where it runs next to get round to `Target`'s side before an attack it holds back until it is there; false, with
 	 * nothing written, when it is not circling. Asked by its brain once each thinking pass, after its abilities and
 	 * before it would swing or chase (`ACataclysmEnemyController::CircleRoundTo`). Only the Rift Duelist circles, since
