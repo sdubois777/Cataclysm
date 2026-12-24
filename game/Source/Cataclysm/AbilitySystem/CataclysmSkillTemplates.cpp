@@ -13646,7 +13646,7 @@ void UCataclysmMovementSkill::LandTheLeap()
 	}
 }
 
-void UCataclysmMovementSkill::DrawTheDeparture(const FVector& From, const FVector& To)
+void UCataclysmMovementSkill::DrawTheLeaving(const FVector& From, const FVector& To)
 {
 	const bool bADecoyWillStandThere = Params.MovementMode == ECataclysmMovementMode::Blink && DecoySecondsWithRows() > 0.0f
 		&& FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Stands);
@@ -13654,6 +13654,11 @@ void UCataclysmMovementSkill::DrawTheDeparture(const FVector& From, const FVecto
 	{
 		DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, To, Avatar());
 	}
+}
+
+void UCataclysmMovementSkill::DrawTheDeparture(const FVector& From, const FVector& To)
+{
+	DrawTheLeaving(From, To);
 	DrawTheWay(From, To);
 }
 
@@ -15641,8 +15646,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 
 	// ITS OWN EFFECTS, once it is known where it ended: at both places and between them (2026-12-22).
-	// ONLY AT THE END FOR A FLIGHT, which has drawn its beginning and its way as it flew. A CHARGE THAT RAN HAS DRAWN ITS BEGINNING ALONE.
-	if (!bLandingFromTheFlight || !bFlightIsDrawn)
+	// ONLY AT THE END FOR A FLIGHT, which has drawn its beginning and its way as it flew. A CHARGE THAT RAN HAS DRAWN ITS BEGINNING ALONE,
+	// and so has a stay under the floor, as it began (`GoUnder`).
+	if (bComingUp)
+	{
+		DrawTheWay(Start, ArrivedAt);
+	}
+	else if (!bLandingFromTheFlight || !bFlightIsDrawn)
 	{
 		DrawTheDeparture(Start, ArrivedAt);
 	}
@@ -17221,6 +17231,8 @@ bool UCataclysmMovementSkill::GoUnder()
 		UCataclysmTargeting::FindEnemiesInSphere(World, Self, Self->GetActorLocation(), ScaledRadiusCm());
 	bUnderTheFloor = true;
 	HoldTheBlowBack();
+	// SEEN AS IT GOES DOWN, while there is a body to see, and not when it comes up somewhere else.
+	DrawTheLeaving(Self->GetActorLocation(), Self->GetActorLocation() + Self->GetActorForwardVector() * 100.0);
 	HideUntouchable();
 	LetOtherBodiesPass(true);
 	if (const ACharacter* Character = Cast<ACharacter>(Self); Character && Character->GetCharacterMovement())
@@ -23225,7 +23237,7 @@ void UCataclysmDebuffSkill::ActivateAbility(
 			const TArray<FGameplayTag> Named = NamedEffectTags();
 			for (AActor* Target : Targets)
 			{
-				UCataclysmSupportCurses::Note(Target, Caster, SkillName, Named, TieHeldBy.FindRef(Target));
+				UCataclysmSupportCurses::Note(Target, Caster, SkillName, Named, TieHeldBy.FindRef(Target), /*SecondsAdded=*/0.0f, LooksAs());
 			}
 		}
 

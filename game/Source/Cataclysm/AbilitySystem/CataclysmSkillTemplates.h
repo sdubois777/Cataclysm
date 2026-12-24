@@ -7152,6 +7152,9 @@ private:
 	/** What is drawn where a move began and along its way. Where a decoy will stand nothing falls to ash: it stands there. */
 	void DrawTheDeparture(const FVector& From, const FVector& To);
 
+	/** The first of the two alone: a stay under the floor draws it as it begins, and the way when it comes up. */
+	void DrawTheLeaving(const FVector& From, const FVector& To);
+
 	/** The decoy looks like the user made of embers and burns brighter until it bursts, for a skill with a look for it (`Stands`). */
 	void ShowTheDecoy(ACataclysmMinion& Decoy) const;
 

@@ -3537,6 +3537,90 @@ bool FCataclysmLooksOwnCurseEndsTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksLongerCurseTest,
+							"Cataclysm.SkillLooksShapes.ACurseThatIsMadeLongerKeepsItsMarkAndAnotherSkillsMarkGoesAtItsOwnTime")
+
+/** The hex lasts six seconds. A death in the user's aura makes it two longer (`LengthenAllOf`): its mark goes with it, at eight. */
+bool FCataclysmLooksLongerCurseTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Hex = TEXT("Demonic_Wand_Support");
+	Signs = FSigns();
+	WornAt = {{FName(Hex), EMoment::Cursed}, {TheSkill, EMoment::Cursed}};
+	ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+	FSkillInUse Scene(TEXT("Wand"), Hex);
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: the hex and an enemy"), Scene.Its && Enemy)
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	for (float Waited = 0.0f; Signs.Lasting.IsEmpty() && Waited < 3.0f; Waited += 0.05f)
+	{
+		CataclysmTestWorld::RunClock(Scene.World, 0.05f);
+	}
+	const FGameplayTag Shred = UCataclysmSkillShapes::StatusTagFor(TEXT("Shred"));
+	FCataclysmSkillVisuals::BeginWound(*Scene.User.Character, *Enemy, TheSkill, TEXT("Demonic"), FVector::ZeroVector, MakeArrayView(&Shred, 1),
+									   EMoment::Cursed, 6.0f);
+	if (!TestEqual(TEXT("set-up: the hex's mark and another skill's"), Signs.Lasting.Num(), 2))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<AActor> Its = Signs.Lasting[0];
+	const TWeakObjectPtr<AActor> Another = Signs.Lasting[1];
+	CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+	UCataclysmSupportCurses::LengthenAllOf(Scene.User.Character, 2.0f, 8.0f);
+	CataclysmTestWorld::RunClock(Scene.World, 5.6f);
+	TestTrue(TEXT("CONTROL: the enemy is still cursed after 6.6 seconds"), UCataclysmSkillEffects::HasTag(Enemy, Shred));
+	TestTrue(TEXT("**AND STILL SHOWS IT**"), Its.IsValid());
+	TestFalse(TEXT("CONTROL: another skill's mark went after its six"), Another.IsValid());
+	CataclysmTestWorld::RunClock(Scene.World, 2.0f);
+	TestFalse(TEXT("**AND THE HEX'S AFTER EIGHT**"), Its.IsValid());
+	return true;
+}
+
+namespace CataclysmSkillLooksShapesTest
+{
+	TArray<TWeakObjectPtr<AActor>> Anew;
+
+	/** One that is begun anew when its reach changes, as Pall of Ending's grey floor is. */
+	const FCataclysmOtherLook AnewLook = {
+		[](FName, TOptional<EMoment>) { return false; }, [](FName) { return TArray<FString>(); },
+		[](const AActor&, FName, EMoment, FName, const FCataclysmVisualPlace&) {}, &MakeOne,
+		[](AActor& Shown) { return Anew.Contains(&Shown) && Shown.Destroy(); }, /*SetStrength=*/nullptr, /*bBeginsAnewToResize=*/true};
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksResizeAllTest, "Cataclysm.SkillLooksShapes.WhenOneOfAnAurasLooksBeginsAnewToGrowTheOthersEndWithIt")
+
+/** The skill begins its looks again only when none is seen, so what stays would keep the ended one away for good. */
+bool FCataclysmLooksResizeAllTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	Signs = FSigns();
+	ON_SCOPE_EXIT { Signs = FSigns(); Anew.Reset(); };
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks.Add(&SignsLook);
+	Answer.InPlaceOfTheOtherLooks.Add(&AnewLook);
+	const auto Stands = [World]() { return World->SpawnActor<ATargetPoint>(FVector::ZeroVector, FRotator::ZeroRotator); };
+
+	AActor* const Grows = Stands();
+	Signs.Lasting.Add(Grows);
+	FCataclysmSkillVisuals::Resize({Grows}, 1.5f);
+	TestTrue(TEXT("CONTROL: alone, one that can grow does"), IsValid(Grows) && Signs.Ended.IsEmpty()
+			 && FMath::IsNearlyEqual(Grows->GetRootComponent()->GetRelativeScale3D().X, 1.5, 0.001));
+
+	AActor* const Floor = Stands();
+	Anew.Add(Floor);
+	const TArray<TWeakObjectPtr<UObject>> Both = {Grows, Floor};
+	FCataclysmSkillVisuals::Resize(Both, 1.5f);
+	TestEqual(TEXT("**THE OTHER ENDS WITH THE ONE THAT BEGINS ANEW**"), Signs.Ended.Num(), 1);
+	TestFalse(TEXT("**SO THAT NONE IS SEEN AND THE SKILL BEGINS BOTH AGAIN**"), FCataclysmSkillVisuals::IsAnySeen(Both));
+	return true;
+}
+
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksOwnFireTest,
 							"Cataclysm.SkillLooksShapes.ConflagrationsFlamesGoWithItsOwnFireThoughAnothersBurnStandsOn")
 

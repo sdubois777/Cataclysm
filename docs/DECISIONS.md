@@ -263,10 +263,6 @@ minion's own body.
 
 ---
 
-
-
----
-
 ## 2026-12-23 — A trap's cast comes down on the enemy that set it off
 
 **SAID FIRST.** Nobody has played it. What its Unreal tests said stands in the pull request.
