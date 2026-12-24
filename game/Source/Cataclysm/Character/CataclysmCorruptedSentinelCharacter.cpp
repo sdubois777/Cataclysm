@@ -132,6 +132,7 @@ ACataclysmCorruptedSentinelCharacter::ACataclysmCorruptedSentinelCharacter()
 	EvasionPercent = DesignedEvasionPercent;
 	EnergyShieldFraction = DesignedEnergyShieldFraction;
 	NoticeRadiusCm = SentinelNoticeRadiusCm;
+	NeedsRoomBehindCm = SentinelNeedsRoomBehindCm;
 
 	GetCapsuleComponent()->InitCapsuleSize(SentinelCapsuleRadius,
 										   SentinelCapsuleHalfHeight);

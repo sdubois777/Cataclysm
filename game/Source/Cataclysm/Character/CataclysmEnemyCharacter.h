@@ -1552,6 +1552,18 @@ public:
 	//~ Driven by ACataclysmEnemyController
 	virtual float AttackReachCm() const override { return MeleeReachCm; }
 	virtual float SightRadiusCm() const override { return NoticeRadiusCm; }
+
+	/**
+	 * How far it is from this creature's middle to the first wall towards `Way`, and at most `UpToCm`. A wall is whatever a walking
+	 * body cannot pass; other creatures and the player are none.
+	 */
+	float RoomToward(const FVector& Way, float UpToCm) const;
+
+	/** How much of `NeedsRoomBehindCm`, at the size it has, is missing behind it while it faces `Way`. 0 when none is. */
+	float RoomMissingBehindCm(const FVector& Way) const;
+
+	/** Where it is best set down facing: `Wished` when it has its room behind it there, else the nearest facing with the most. */
+	FRotator FacingWithRoomBehind(const FRotator& Wished) const;
 	virtual void AttackTarget(AActor* Target) override;
 
 	/** Its ordinary attack, made on itself: Turned Inward of the Avatar of Madness (2026-12-22). Ordered by its controller. */
@@ -3090,6 +3102,14 @@ public:
 	/** How far it notices something to attack, in centimetres. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.0"))
 	float NoticeRadiusCm = 1500.0f;
+
+	/**
+	 * How much free floor it needs behind its middle to stand and attack, in centimetres, for a creature whose body reaches far
+	 * behind it: with less, that part of it stands in the wall. 0 asks for nothing, and is every creature's but the Corrupted
+	 * Sentinel's. The coordinating session's ruling of 2026-12-24.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.0"))
+	float NeedsRoomBehindCm = 0.0f;
 
 	/** Seconds between its attacks. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.01"))

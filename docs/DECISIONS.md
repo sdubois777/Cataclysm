@@ -2,6 +2,25 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED** by the coordinating session, 2026-12-24. With its new body the Sentinel's back half stood in the wall behind it, because only its capsule of 70
+centimetres is held off a wall and its tail reaches 160 behind its middle. It turns to the player wherever it stands, so moving it once would not do.
+- **It needs 165 centimetres of free floor behind its middle**, at the size it has; a rarer and larger one needs as much more. With less, it walks towards its
+  target by its ordinary walk until it has them, and then fires. It stands 70 at least, its own radius, so a Common one
+  walks 95 at most, 0.4 seconds at its 2.5 metres per second.
+- **It stays where it is** while a wind-up runs, while it is pinned or held, and where less floor lies ahead, up to a wall or to its target, than is missing
+  behind. So it never goes to and fro, and in a passage too short for it its tail is in the wall, as before.
+- **Only walls count**, and whatever else a walking body cannot pass. Other creatures do not.
+- **Where a floor is filled it is set down with its back to the most room**, as near as that allows to facing the entrance.
+- **It is a number of the kind of creature, 0 for every other** (`NeedsRoomBehindCm`), and nothing changes for those.
+
+Refused: a second, invisible part behind it that only walls stop, because it can catch on corners; and leaving it as it was.
+
+---
+
 ## 2026-12-23 — The Imps the Gatekeeper calls claw their way out of the ground and do nothing before they stand
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.

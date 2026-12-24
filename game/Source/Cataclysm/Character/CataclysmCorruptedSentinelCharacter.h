@@ -248,6 +248,12 @@ public:
 	 */
 	static constexpr float BodyLiesBackCm = 40.0f;
 
+	/**
+	 * The free floor it needs behind its middle: 160 cm for its tail, and 5 to spare. With less behind it, it walks on towards its
+	 * target before it fires. Ruled 2026-12-24.
+	 */
+	static constexpr float SentinelNeedsRoomBehindCm = 165.0f;
+
 	/** Its height for its health bar, which hangs `UCataclysmCombatOverlay::AnchorMarginCm` above it: 2.45 m over the floor. */
 	static constexpr float BarHangsOverCm = 215.0f;
 

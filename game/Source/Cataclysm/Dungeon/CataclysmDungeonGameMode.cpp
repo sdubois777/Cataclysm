@@ -3687,6 +3687,13 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	Enemy->SetActorLocation(CurrentFloor->WorldOfCell(Placement.Cell)
 		+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOf(Enemy)));
 
+	// AND TURNED AWAY FROM A WALL BEHIND IT, for a creature whose body reaches far behind it: it stands as it was set down until
+	// it notices somebody. Nothing changes for one that needs no room there. Ruled 2026-12-24.
+	if (Enemy->NeedsRoomBehindCm > 0.0f)
+	{
+		Enemy->SetActorRotation(Enemy->FacingWithRoomBehind(Facing));
+	}
+
 	// AND WHAT THIS FLOOR LETS IT NOTICE FROM. One everywhere but a Horde
 	// dungeon, where it is what makes the wave run at the player from the
 	// far side of the arena instead of standing where it spawned.
