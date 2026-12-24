@@ -31,8 +31,11 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmFloorWay.h"
+#include "Dungeon/CataclysmFunerealProcession.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Engine/DataTable.h"
@@ -983,6 +986,233 @@ bool FCataclysmPlacedThingsOpenEdgeTest::RunTest(const FString& Parameters)
 	Street.Layout = ECataclysmFloorLayout::Halls;
 	TestTrue(TEXT("in halls one of two ways may be closed, as before"),
 			 FRoom::EveryWayStaysOpenBesideBarriers(Street, {}, Across, Walker));
+	return true;
+}
+
+// NOTHING SOLID STANDS IN THE WAY OF SUPPLY LINES' WAGON OR OF FUNEREAL PROCESSION, on every kind of floor that has a walk to the
+// stairs. Their ways are planned round what the floor holds, and no thing had narrowed a way two cells across; a floor loaded
+// after the things were broken has the ways it had; and a thing placed later keeps off what is left of them.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsWaysOfOthersTest,
+								 "Cataclysm.PlacedThings.NoneStandsInTheWayOfTheWagonOrTheProcession",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsWaysOfOthersTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	const auto Wide = [](FCataclysmPlacedThing Row, const TCHAR* Rule, const TCHAR* Creature, float WidthCm)
+	{
+		Row.Rule = Rule ? FName(Rule) : NAME_None;
+		Row.Creature = Creature ? FName(Creature) : NAME_None;
+		Row.WidthCm = WidthCm;
+		return Row;
+	};
+	const FCataclysmPlacedThings::FScopedRows Rows({
+		Wide(AThing(TEXT("Late")), TEXT("ARuleOfThisTest"), nullptr, 180.0f),
+		Wide(AThing(TEXT("Totem")), Effects::GrimTotemsKey, nullptr, 80.0f),
+		Wide(AThing(TEXT("Tithe")), Effects::ForcedTithesKey, nullptr, 180.0f),
+		Wide(AThing(TEXT("Rift")), nullptr, TEXT("CataclysmRiftCharacter"), 450.0f),
+		Wide(AThing(TEXT("Portal")), nullptr, TEXT("CataclysmPortalCharacter"), 300.0f),
+		Wide(AThing(TEXT("Coffin")), nullptr, TEXT("CataclysmSarcophagusCharacter"), 260.0f)});
+	const FCataclysmPlacedRow Late = FCataclysmPlacedThings::All()[0];
+	const TArray<FName> Rules = {FName(Effects::GrimTotemsKey), FName(Effects::ForcedTithesKey),
+								 FName(Effects::AbyssalRiftsKey), FName(Effects::ObsidianSarcophagiKey),
+								 FName(Effects::PortalUnleashingKey), FName(Effects::FunerealProcessionKey),
+								 FName(Effects::SupplyLinesKey)};
+	/** A way is looked at from step to step when it is drawn straight, so it may come this much nearer than it asks. */
+	constexpr float StepCm = 25.0f;
+
+	int32 Solid = 0;
+	int32 Placed = 0;
+	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns,
+											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
+	{
+		for (int32 Seed = 1; Seed <= 4; ++Seed)
+		{
+			FPlacedThingsScene Scene(*this, Rules, Seed, /*EnemyScale=*/0.0f, Layout);
+			if (!Scene.bReady)
+			{
+				return false;
+			}
+			const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+			const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+			const FString Which = FString::Printf(TEXT("%s, seed %d: "), *UEnum::GetValueAsString(Layout), Seed);
+			const ACataclysmSupplyWagon* Wagon = Scene.Mode->SupplyWagonNow();
+			const ACataclysmFunerealProcession* Procession = Scene.Mode->FunerealProcessionNow();
+			if (!TestTrue(Which + TEXT("set-up: it is the floor that was asked for"), Plan.Layout == Layout)
+				|| !TestNotNull(Which + TEXT("set-up: the wagon has a way"), Wagon)
+				|| !TestNotNull(Which + TEXT("set-up: the procession has one"), Procession))
+			{
+				continue;
+			}
+
+			// WHAT THE FLOOR HOLDS.
+			TArray<AActor*> Things;
+			for (TActorIterator<AActor> It(Scene.World); It; ++It)
+			{
+				if (IsValid(*It) && !It->IsA<ACataclysmPlacedWreck>() && UCataclysmPlacedThingLook::Of(*It))
+				{
+					++Placed;
+					if (FRoom::SolidRadiusOf(*It) > 0.0f)
+					{
+						Things.Add(*It);
+					}
+				}
+			}
+			Solid += Things.Num();
+			for (const AActor* Thing : Things)
+			{
+				const float Needs = FRoom::SolidRadiusOf(Thing) + FRoom::WidestCreatureRadiusCm - StepCm;
+				const FString Whose = Which + UCataclysmPlacedThingLook::Of(Thing)->Row()->Name.ToString();
+				const FVector Where = Thing->GetActorLocation();
+				TestTrue(Whose + TEXT(" leaves the wagon its way"), Wagon->NearestToItsWayCm(Where) >= Needs);
+				TestTrue(Whose + TEXT(" leaves the procession its way"), Procession->NearestToTheirWayCm(Where) >= Needs);
+			}
+			const TArray<FVector> Solids = FRoom::SolidOn(Floor);
+			FCataclysmFloorPlan Round = Plan;
+			for (const FIntPoint& Cell : FRoom::CellsTakenBy(Solids, FRoom::WidestWalkerOn(Floor)))
+			{
+				Round.Fill(Cell);
+			}
+			TestTrue(Which + TEXT("no way two cells across was narrowed"), FCataclysmFloorWay::StaysWide(Plan, Round));
+
+			// A THING PLACED NOW: never on what they have yet to go, though no way on the floor would be closed.
+			int32 Refused = 0;
+			int32 Taken = 0;
+			for (int32 Index = 0; Index < Plan.Cells.Num() && (Refused < 5 || Taken < 5); ++Index)
+			{
+				const FIntPoint Cell = Plan.CellAt(Index);
+				if (!Plan.IsFloor(Cell) || Cell == Plan.Entrance || Cell == Plan.Exit)
+				{
+					continue;
+				}
+				const FVector Where = Floor.WorldOfCell(Cell);
+				const bool bInTheWay = Scene.Mode->NearestToAWayAheadCm(Where)
+					< FRoom::RadiusOf(*Late) + FRoom::WidestCreatureRadiusCm;
+				if (bInTheWay ? Refused >= 5 : Taken >= 5)
+				{
+					continue;
+				}
+				TArray<FVector> WithIt = Solids;
+				WithIt.Add(FRoom::InCells(Floor, *Late, Where));
+				if (FRoom::OnASquadsPlace(Plan, WithIt.Last())
+					|| !FRoom::EveryWayStaysOpenBesideBarriers(Plan, {}, WithIt, FRoom::WidestWalkerOn(Floor)))
+				{
+					continue;
+				}
+				const bool bMayStand = FRoom::MayStandAt(Floor, Late, Where, Solids);
+				++(bInTheWay ? Refused : Taken);
+				TestEqual(Which + (bInTheWay ? TEXT("none is placed later in their way") : TEXT("and one beside it may stand")),
+						  bMayStand, !bInTheWay);
+			}
+			TestTrue(Which + TEXT("both were asked"), Refused > 0 && Taken > 0);
+
+			// THE THINGS BROKEN AND THE FLOOR LOADED: the ways are as they were, for the saved distances belong to them.
+			TArray<FVector> Places;
+			for (AActor* Thing : Things)
+			{
+				Places.Add(Thing->GetActorLocation());
+				Thing->Destroy();
+			}
+			const float WagonsWay = Wagon->WayLengthCm();
+			const float TheirWay = Procession->WayLengthCm();
+			Scene.Mode->RestoreWalkState(Scene.Mode->WalkStateNow());
+			Wagon = Scene.Mode->SupplyWagonNow();
+			Procession = Scene.Mode->FunerealProcessionNow();
+			if (TestNotNull(Which + TEXT("the loaded floor has the wagon"), Wagon)
+				&& TestNotNull(Which + TEXT("and the procession"), Procession))
+			{
+				TestEqual(Which + TEXT("the wagon's way is as long as it was"), Wagon->WayLengthCm(), WagonsWay, 1.0f);
+				TestEqual(Which + TEXT("and theirs"), Procession->WayLengthCm(), TheirWay, 1.0f);
+				for (const FVector& Where : Places)
+				{
+					TestTrue(Which + TEXT("and leads round where a thing stood"),
+							 FMath::Min(Wagon->NearestToItsWayCm(Where), Procession->NearestToTheirWayCm(Where))
+								 >= FRoom::WidestCreatureRadiusCm);
+				}
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look beside the two ways"), Solid, Placed));
+	TestTrue(TEXT("most things found a place"), Placed >= 50 && Solid * 2 > Placed);
+
+	// ONCE THE WAGON GOES NOWHERE, ITS WAY IS GROUND AS ANY OTHER.
+	FPlacedThingsScene Alone(*this, {FName(Effects::SupplyLinesKey)});
+	ACataclysmSupplyWagon* Rolling = Alone.bReady ? Alone.Mode->SupplyWagonNow() : nullptr;
+	if (!TestNotNull(TEXT("set-up: a wagon"), Rolling))
+	{
+		return false;
+	}
+	const FVector OnItsWay = Rolling->GroundPlace();
+	TestTrue(TEXT("it stands on its way"), Alone.Mode->NearestToAWayAheadCm(OnItsWay) < 1.0f);
+	Rolling->Deliver();
+	TestTrue(TEXT("delivered it has none"), Alone.Mode->NearestToAWayAheadCm(OnItsWay) > 1.0e6f);
+	return true;
+}
+
+// A CORRIDOR TWO CELLS ACROSS STAYS SO for what is wide, unless another as wide leads on; and what never was wide is not asked.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsWideWaysTest,
+								 "Cataclysm.PlacedThings.AWideWayIsNotNarrowed",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsWideWaysTest::RunTest(const FString& Parameters)
+{
+	// A RING OF CORRIDOR ROUND A BLOCK, `Across` cells wide, with a room in each of two corners.
+	const auto Ring = [](int32 Across, bool bOneSideOnly)
+	{
+		FCataclysmFloorPlan Plan;
+		Plan.Reset(16, 16);
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint At = Plan.CellAt(Index);
+			const int32 In = FMath::Min(FMath::Min(At.X, At.Y), FMath::Min(15 - At.X, 15 - At.Y));
+			const bool bRoom = (At.X >= 1 && At.X <= 4 && At.Y >= 1 && At.Y <= 4)
+				|| (At.X >= 11 && At.X <= 14 && At.Y >= 11 && At.Y <= 14);
+			const bool bOtherSide = At.X < At.Y;
+			if (bRoom || (In >= 1 && In <= Across && !(bOneSideOnly && bOtherSide)))
+			{
+				Plan.Carve(At);
+			}
+		}
+		Plan.Entrance = FIntPoint(2, 2);
+		Plan.Exit = FIntPoint(13, 13);
+		return Plan;
+	};
+	const auto Without = [](FCataclysmFloorPlan Plan, const TArray<FIntPoint>& Cells)
+	{
+		for (const FIntPoint& Cell : Cells)
+		{
+			Plan.Fill(Cell);
+		}
+		return Plan;
+	};
+	const FCataclysmFloorPlan One = Ring(2, /*bOneSideOnly=*/true);
+	const FCataclysmFloorPlan Two = Ring(2, /*bOneSideOnly=*/false);
+	const FCataclysmFloorPlan Narrow = Ring(1, /*bOneSideOnly=*/true);
+	const FIntPoint InTheCorridor(8, 1);
+	TestTrue(TEXT("nothing closed"), FCataclysmFloorWay::StaysWide(One, One));
+	TestFalse(TEXT("one lane of the only corridor"), FCataclysmFloorWay::StaysWide(One, Without(One, {InTheCorridor})));
+	TestTrue(TEXT("a corner of a room"), FCataclysmFloorWay::StaysWide(One, Without(One, {FIntPoint(1, 4)})));
+	TestTrue(TEXT("one lane of one of two corridors"),
+			 FCataclysmFloorWay::StaysWide(Two, Without(Two, {InTheCorridor})));
+	TestFalse(TEXT("one lane of each"),
+			  FCataclysmFloorWay::StaysWide(Two, Without(Two, {InTheCorridor, FIntPoint(1, 8)})));
+	TestTrue(TEXT("a corridor one cell wide was never wide"),
+			 FCataclysmFloorWay::StaysWide(Narrow, Without(Narrow, {FIntPoint(1, 4)})));
+	TestFalse(TEXT("the middle of the room at the exit, all four corners of it"),
+			  FCataclysmFloorWay::StaysWide(One, Without(One, {FIntPoint(12, 13), FIntPoint(14, 13)})));
+	TestFalse(TEXT("nor where the player arrives"),
+			  FCataclysmFloorWay::StaysWide(One, Without(One, {FIntPoint(1, 2), FIntPoint(3, 2)})));
+
+	// AND HOW NEAR A PLACE IS TO THE REST OF A WAY.
+	FCataclysmFloorWay Way;
+	TestTrue(TEXT("no way is near to nothing"), Way.NearestCm(FVector::ZeroVector, 0.0f) > 1.0e6f);
+	Way.Set({FVector(0.0, 0.0, 50.0), FVector(1000.0, 0.0, 50.0), FVector(1000.0, 1000.0, 50.0)}, {}, nullptr);
+	TestEqual(TEXT("beside its first leg"), Way.NearestCm(FVector(500.0, 200.0, 0.0), 0.0f), 200.0f, 0.1f);
+	TestEqual(TEXT("which is behind it now"), Way.NearestCm(FVector(100.0, 0.0, 0.0), 600.0f), 500.0f, 0.1f);
+	TestEqual(TEXT("beside its second leg"), Way.NearestCm(FVector(1300.0, 700.0, 0.0), 1200.0f), 300.0f, 0.1f);
+	TestEqual(TEXT("at its end"), Way.NearestCm(FVector(1000.0, 1400.0, 0.0), 2000.0f), 400.0f, 0.1f);
 	return true;
 }
 

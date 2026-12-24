@@ -4554,6 +4554,15 @@ public:
 	/** Supply Lines, for the panel, the floor map and tests: this floor's wagon, or null. */
 	class ACataclysmSupplyWagon* SupplyWagonNow() const;
 
+	/**
+	 * Whether this floor's things are being placed and Funereal Procession or Supply Lines will plan its way round them: a
+	 * thing then leaves the wide ways as they are (`FCataclysmFloorWay::StaysWide`).
+	 */
+	bool AWayIsYetToBePlanned() const;
+
+	/** How near `Where` comes to what the procession and the wagon have yet to go; the largest float where neither goes. */
+	float NearestToAWayAheadCm(const FVector& Where) const;
+
 	/** Supply Lines: a whole wagon's health here, `ACataclysmSupplyWagon::SecondsTheyNeed` of three ordinary enemies. */
 	float SupplyWagonFullHealth() const;
 
@@ -5445,7 +5454,8 @@ private:
 	 * Funereal Procession: the floor its start and its way are chosen on, THE SAME WHENEVER IT IS ASKED, so that a loaded
 	 * floor gives the way the saved distance belongs to. Every section barrier's cell is open, because the player opens it on
 	 * the way to the stairs, and `OutMayBeShut` names them. EVERY SHORTCUT GATE'S CELL IS ROCK, OPEN OR SHUT: some stay shut
-	 * for the whole floor, and there is always a way round a shortcut. So is every statue's, woken or not, and every chasm's.
+	 * for the whole floor, and there is always a way round a shortcut. So is every statue's, woken or not, and every chasm's,
+	 * and every cell that a solid thing took when the floor was built, broken since or not (`CellsTakenBeforeTheWays`).
 	 * A pillar or pit raised during play is not there, and none is raised on the way (`CellsHeldOrWarned`).
 	 */
 	struct FCataclysmFloorPlan PlanForTheProcession(TSet<FIntPoint>& OutMayBeShut) const;
@@ -7809,6 +7819,9 @@ private:
 	 * last showed. The dead stay dead: the owner, "so the player can only claim the loot once". Issue #3025.
 	 */
 	TWeakObjectPtr<class ACataclysmFunerealProcession> FunerealProcession;
+
+	/** For the procession's way and the wagon's: the cells this floor's solid things took when they had all been placed. */
+	TSet<FIntPoint> CellsTakenBeforeTheWays;
 	int32 ProcessionBearersLeft = 6;
 	int32 ProcessionPanelKey = -1;
 
