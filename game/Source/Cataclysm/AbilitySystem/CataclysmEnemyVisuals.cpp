@@ -452,6 +452,8 @@ void FCataclysmEnemyVisuals::KeepItsSize(USceneComponent& Effect, const FVector&
 {
 	Effect.SetUsingAbsoluteScale(true);
 	Effect.SetWorldScale3D(Size);
+	// IT WAS SPAWNED WITH THIS SIZE ALREADY, so the line above changes nothing and the engine works nothing out again by itself.
+	Effect.UpdateComponentToWorld();
 }
 
 void FCataclysmEnemyVisuals::PlayOnTheBody(const ACataclysmCharacterBase& Creature, FName Attack, ECataclysmEnemyMoment Moment, FName Owner)

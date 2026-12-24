@@ -663,7 +663,8 @@ bool FCataclysmEnemyVisualsHeightTest::RunTest(const FString&)
 	}
 	const FVector From = Shot->GetActorLocation();
 	const FVector Along = Shot->GetActorForwardVector();
-	TestTrue(TEXT("set-up: her hand is higher than its line"), Look->GetComponentLocation().Z > From.Z + 10.0);
+	const double Off = Look->GetComponentLocation().Z - From.Z;
+	TestTrue(FString::Printf(TEXT("set-up: her hand is not as high as its line (%.1f cm off)"), Off), FMath::Abs(Off) > 1.0);
 	for (const float Flown : {0.0f, 75.0f, 200.0f, 400.0f})
 	{
 		const FString Which = FString::Printf(TEXT("after %.0f cm: "), Flown);

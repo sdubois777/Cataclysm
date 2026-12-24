@@ -98,11 +98,12 @@ float Vein = saturate(smoothstep(0.08, 0.6, A.g) + 0.3 * smoothstep(0.35, 0.9, B
 float Lot = lerp(Floor, 1, smoothstep(0.25, 0.85, saturate(NoiseA * NoiseB * Gain)));
 float Heat = Vein * Lot;
 float3 Deep = max(lerp(dot(Colour, 1.0 / 3.0).xxx, Colour, Saturation), 0);
-// THE CRUST is nearly black and rough, and takes a breath of the colour round each crack.
+// THE CRUST is nearly black and rough. A breath of the colour lies only close round a hot crack: spread wider it made a flat coloured disc,
+// and Demonic's looked like the red warning (2026-12-24).
 float Rough = 0.35 + 0.78 * A.b * (0.55 + 0.45 * B.b);
-float Round = pow(saturate(Soft.g * 2.2), 1.5);
-Seen = saturate(max(Opacity * lerp(1, 1.12, Rough), Heat * 1.4)) * (1 - saturate((Where - FadeStart) / max(1 - FadeStart, 0.0001)));
-return Deep * (DimIntensity * (0.03 + 0.16 * Rough * (0.3 + A.r) + 0.6 * Round * Lot) + Intensity * Heat * Heat);
+float Round = smoothstep(0.3, 0.9, Soft.g);
+Seen = saturate(max(Opacity * lerp(1.15, 1.3, Rough), Heat * 1.4)) * (1 - saturate((Where - FadeStart) / max(1 - FadeStart, 0.0001)));
+return Deep * (DimIntensity * (0.01 + 0.04 * Rough * (0.3 + A.r) + 0.25 * Round * Lot * Lot) + Intensity * Heat * Heat);
 """
 
 
@@ -151,7 +152,7 @@ def build() -> None:
     look = code(g, LOOK, {
         "A": cracks(across), "B": cracks(g.add(g.times(across, 1.9), 0.37)),
         # THE SAME PICTURE SMALL AND SOFT: what the cracks shine on.
-        "Soft": cracks(across, mip_value_mode=unreal.TextureMipValueMode.TMVM_MIP_LEVEL, const_mip_value=5),
+        "Soft": cracks(across, mip_value_mode=unreal.TextureMipValueMode.TMVM_MIP_LEVEL, const_mip_value=3),
         "NoiseA": sliding(0.45, PAN_A, 0.0), "NoiseB": sliding(0.77, PAN_B, 0.4), "Where": out, "Colour": vector(COLOUR_PARAMETER_NAME, DEFAULT_COLOUR),
         "Saturation": scalar(SATURATION_PARAMETER_NAME, DEFAULT_SATURATION), "Intensity": scalar(INTENSITY_PARAMETER_NAME, DEFAULT_INTENSITY),
         "DimIntensity": scalar(DIM_INTENSITY_PARAMETER_NAME, DEFAULT_DIM_INTENSITY), "Opacity": scalar(OPACITY_PARAMETER_NAME, DEFAULT_OPACITY),
