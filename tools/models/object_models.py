@@ -351,7 +351,9 @@ def export(pictures, folder, things):
                     continue
                 done.add(part)
                 kit.fresh_scene()
-                one = built(f"{name}_{part}", pile, kit.plain(first + ("_cloth" if "cloth" in part else ""), (0.1, 0.1, 0.1)))
+                # ITS MATERIAL SLOT is named after the pictures it wears.
+                word, second = SECOND.get(first, ("cloth", f"{first}_cloth"))
+                one = built(f"{name}_{part}", pile, kit.plain(second if word in part else first, (0.1, 0.1, 0.1)))
                 one.select_set(True)
                 bpy.ops.export_scene.fbx(filepath=str(folder / f"{one.name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False,
                                          mesh_smooth_type="FACE", colors_type="LINEAR", apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE")
