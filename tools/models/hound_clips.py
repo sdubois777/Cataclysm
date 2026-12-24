@@ -349,9 +349,9 @@ def moved(h, pose, **by):
 
 def lying(h, t, whole=1.1):
     """It lies on its side and kicks, and cannot find the floor."""
-    a = 2 * np.pi * t / whole
+    a, short = 2 * np.pi * t / whole, 2 * (1 - h.breast / 59)  # a short leg kicks further from its shoulder, or it would fold too far
     return moved(h, on_its_side(h), body=(np.sin(a), np.sin(a), 0.6 * np.sin(2 * a)), lean=(2 * np.sin(a) - 5 * np.sin(a + 0.4), 3 * np.sin(2 * a), 0), **spine(11 * h.breast / 59 * np.sin(a + 0.4)), neck=(4 * np.sin(a), 0, 9 * max(np.sin(a), 0)), head=(0, 0, 9 * max(np.sin(a - 0.4), 0)), jaw=6 * np.sin(2 * a),
-                 hand_l=(5 * np.cos(a), -15 * np.sin(a), 3 * np.cos(a)), hand_r=(0, 9 * np.sin(a + 0.8), 0), foot_l=(4 * np.sin(a), 15 * np.sin(a + 0.5), 3 * np.cos(a)), foot_r=(0, -9 * np.sin(a + 1.2), 0))
+                 hand_l=(8 * short + 5 * np.cos(a), -7 * short - 15 * np.sin(a), 3 * np.cos(a)), hand_r=(0, 9 * np.sin(a + 0.8), 0), foot_l=(4 * np.sin(a), 15 * np.sin(a + 0.5), 3 * np.cos(a)), foot_r=(0, -9 * np.sin(a + 1.2), 0))
 
 
 def falling(h, t, whole=0.35):
@@ -409,10 +409,10 @@ def goes_on(h, t, whole=1.3):
 def thrown(h, t, whole=1.2):
     """The blow lifts it off its paws and throws it on its side; the upper legs run on for a moment and sink."""
     down = on_its_side(h)
-    lifted = replace(STAND, body=(-2, 8, 13), lean=(9, -26, -6), **spine(-22, 24, -16), neck=(-16, 8, 8), nape=(-10, 8, 10), head=(8, 14, 12), jaw=20, hand_l=(8, -16, 24), hand_r=(4, -12, 14), foot_l=(8, 2, 10), foot_r=(4, -3, 0), heels=(40, 40, 22, 14), limp=0.3, tail=((-16, 0, -10),) * 4)
+    lifted = replace(STAND, body=(-2, 8, 13), lean=(9, -26, -6), **spine(-22, 24, -16), neck=(-16, 8, 8), nape=(-10, 8, 10), head=(8, 14, 12), jaw=20, hand_l=(8, -16, 24), hand_r=(4, -12, 14), foot_l=(8, 2, 10), foot_r=(4 + 28 * (1 - h.breast / 59), -3, 0), heels=(40, 40, 22, 14), limp=0.3, tail=((-16, 0, -10),) * 4)
     lands = moved(h, down, body=(0, 10, 2), lean=(4, -4, 0), **spine(-15 * h.breast / 59), neck=(-14, 0, -3), jaw=12, hand_l=(0, -14, 12), foot_l=(0, 12, 12))
-    kicks = moved(h, down, body=(0, 10, 0), **spine(13), neck=(-6, 0, 6), jaw=8, hand_l=(4, 8, 2), foot_l=(4, -12, 2))
-    rests = moved(h, down, body=(0, 10, 0), neck=(4, 0, -2), nape=(2, 0, -2), head=(0, 0, -2), jaw=2, hand_l=(5, -8, -1.0 * h.chest), foot_l=(5, 4, -1.1 * h.hip))
+    kicks = moved(h, down, body=(0, 10, 0), **spine(13), neck=(-6, 0, 6), jaw=8, hand_l=(4 + 16 * (1 - h.breast / 59), 8 - 16 * (1 - h.breast / 59), 2), foot_l=(4, -12, 2))
+    rests = moved(h, down, body=(0, 10, 0), neck=(4, 0, -2), nape=(2, 0, -2), head=(0, 0, -2), jaw=2, hand_l=(5 + 16 * (1 - h.breast / 59), -8, -1.0 * h.chest), foot_l=(5, 4, -1.1 * h.hip))
     return along([(0.0, STAND), (0.16, lifted), (0.38, lands), (0.58, kicks), (0.92, rests), (whole, rests)], t)
 
 
