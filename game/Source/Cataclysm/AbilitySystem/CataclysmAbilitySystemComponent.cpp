@@ -9000,7 +9000,7 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		TGuardValue<bool> Echoing(bStrikingAnEcho, true);
 		// THE GHOST OF A BLADE is seen to strike it, where the damage type has one, in place of the general burst (2026-12-23).
 		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
-			Self, ECataclysmVisualMoment::Phantom, Target->GetActorLocation(), Self->GetActorLocation(), 0.0f, Target));
+			Self, ECataclysmVisualMoment::Phantom, Target->GetActorLocation(), Self->GetActorLocation(), 0.0f, Target), Target);
 		FCataclysmHitDelivery Echo;
 		Echo.bIsARowsAnswerToAnEvent = true;
 		// AN `echo_hit_later`: THE SHARE OF WHAT ITS HIT SENT, AS A DIRECT BLOW. Flaying Lash's second crack (WAR-WHP-H-4,
@@ -10807,7 +10807,7 @@ int32 UCataclysmAbilitySystemComponent::RepeatFromDevices(const FCataclysmPoolAc
 	// EACH DEVICE IS SEEN TO DO IT, a flash and sparks that leave it toward the enemy, with one mark on that in place of a general burst for
 	// each (2026-12-23).
 	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(!Devices.IsEmpty() && FCataclysmSkillVisuals::PlayForAnyStrike(
-		Self, ECataclysmVisualMoment::StruckAgain, At, Devices[0]->GetActorLocation(), 0.0f, Struck));
+		Self, ECataclysmVisualMoment::StruckAgain, At, Devices[0]->GetActorLocation(), 0.0f, Struck), Struck);
 	for (const ACataclysmMinion* Device : Devices)
 	{
 		if (Repeated >= CrossfireMostDevices || UCataclysmSkillEffects::IsDead(Struck))

@@ -6321,11 +6321,11 @@ void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Perce
 	UWorld* World = GetWorld();
 	if (Self && World && IsActive())
 	{
-		// ITS SPLASH RISES AGAIN, whoever is there.
-		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Point, Point);
 		// EVERY ENEMY NOW WITHIN THE RADIUS: a repeat in time strikes whatever is there (ruled 2026-12-19). BUT ONE SHOT'S
 		// ERUPTIONS ONLY, unless the skill can shotgun: copies in space are instances.
 		Point = GatherBeforeTheStrike(Point);
+		// ITS SPLASH RISES AGAIN, whoever is there, and where it now strikes. A skill without one draws the burst.
+		DrawTheLandingAt(Point, FVector::ForwardVector);
 		TArray<AActor*> Again =
 			UCataclysmTargeting::FindEnemiesInSphere(World, Self, Point, ScaledRadiusCm(), Params.MaxTargets);
 		if (!CanShotgun())
@@ -6357,8 +6357,6 @@ void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Perce
 		}
 		++EruptionsThisUse;
 		EruptionBlowsThisUse += Again.Num();
-		UCataclysmStrikeEffect::PlayAt(Self, Point, FVector::ForwardVector,
-									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), ScaledRadiusCm());
 	}
 
 	// THE LAST ERUPTION A FINISHED USE WAITED FOR ENDS IT. A blow above may have ended it already.
@@ -6563,7 +6561,7 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 	ACataclysmProjectile* Projectile)
 {
 	// THE HAND CATCHES WHAT CAME BACK TO IT, unless its body already does something else for a later use.
-	if (Projectile && Projectile->HasComeBack() && !CastingDevice() && IsActive() && (Projectile == InFlight || AlsoInFlight.Contains(Projectile)))
+	if (Projectile && Projectile->HasComeBack() && ItsBodyIsFree() && IsActive() && (Projectile == InFlight || AlsoInFlight.Contains(Projectile)))
 	{
 		MakeItsOwnMovement(ECataclysmMovementPart::End);
 	}
@@ -7196,8 +7194,9 @@ bool UCataclysmProjectileSkill::ThrowOne()
 	++ThrowsMade;
 	++Landings;
 
-	// AND THE BODY THROWS IT (2026-12-23): in the time to the next at most, so that a faster rack is thrown faster.
-	if (!CastingDevice())
+	// AND THE BODY THROWS IT (2026-12-23): in the time to the next at most, so that a faster rack is thrown faster. NOT WHILE ANOTHER SKILL IS
+	// IN USE: a rack keeps none waiting, and each of its throws would cut that one's movement short.
+	if (ItsBodyIsFree())
 	{
 		MakeItsOwnMovement(ECataclysmMovementPart::Again, FMath::Min(SecondsBetweenThrows() * OneThrowRunsIntoTheNext, OneThrowTakesSeconds));
 	}

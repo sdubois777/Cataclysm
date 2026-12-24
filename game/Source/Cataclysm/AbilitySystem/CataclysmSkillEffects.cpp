@@ -2264,7 +2264,6 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 
 	// WHAT EACH ONE STRUCK SHOWS, when the damage type has a look for it: a small mark in place of the general burst (2026-12-23).
 	const bool bOwnLook = FCataclysmSkillVisuals::HasForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain);
-	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook);
 	int32 Struck = 0;
 	for (AActor* Target : Caught)
 	{
@@ -2280,6 +2279,7 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 			continue;
 		}
 		FCataclysmDamageResult Resolved;
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (ApplyDirectDamage(Killer, Target, Damage, Delivery, OutLanded ? &Resolved : nullptr))
 		{
 			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
@@ -2382,8 +2382,8 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 	Delivery.DamageType = DamageType;
 
 	// THE BURST IS SEEN where the ailment ended, as wide as it strikes, and a small mark on each one struck in place of the general burst.
-	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
-		Applier, ECataclysmVisualMoment::Blast, At, At, ExplosionAtAnAilmentsEndRadiusCm, nullptr, DamageType));
+	const bool bOwnLook = FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::Blast, At, At,
+																   ExplosionAtAnAilmentsEndRadiusCm, nullptr, DamageType);
 	int32 Struck = 0;
 	for (AActor* Target : Caught)
 	{
@@ -2392,6 +2392,7 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 		{
 			continue;
 		}
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (ApplyDirectDamage(Applier, Target, Damage, Delivery))
 		{
 			FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target,

@@ -16,12 +16,15 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -676,6 +679,7 @@ bool FCataclysmLooksShotsTwelveTest::RunTest(const FString&)
 		Skill->DrawWhatAShotStruck(Enemy, FVector::ZeroVector, /*bFromADevice=*/false);
 	}
 	TestEqual(TEXT("**TWELVE OF FIFTEEN IN ONE FRAME**"), AskedAt(Answer, EMoment::Hit).Num(), 12);
+	TestEqual(TEXT("**AND AT ITS FULL STRENGTH**, for a shot that cannot glance"), Answer.Asked.Last().Strength, 1.0f);
 	CataclysmTestWorld::RunClock(World, 0.1f);
 	Skill->DrawWhatAShotStruck(Enemy, FVector::ZeroVector, /*bFromADevice=*/false);
 	TestEqual(TEXT("and the next shot is seen again"), AskedAt(Answer, EMoment::Hit).Num(), 13);
@@ -1504,6 +1508,79 @@ bool FCataclysmLooksHeldRackTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksRackBesideAnotherTest, "Cataclysm.SkillLooksShapes.ARackThrowsOnWithoutTakingTheBodyFromAnotherSkill")
+
+/** Butcher's Bill keeps no other skill waiting, so one may be swinging as the next axe goes. */
+bool FCataclysmLooksRackBesideAnotherTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	FUser User(World, TEXT("Axe"));
+	UCataclysmProjectileSkill* Rack = User.System ? Cast<UCataclysmProjectileSkill>(User.Learn(TEXT("Demonic_Axe_Ultimate"))) : nullptr;
+	UCataclysmSkillTemplate* Other = Rack ? User.Learn(TEXT("Demonic_Axe_Heavy")) : nullptr;
+	if (!TestTrue(TEXT("set-up: Butcher's Bill, Carom and an enemy"), Other && EnemyAt(World, FVector(6.0f * M, 0.0f, 0.0f)))
+		|| !TestTrue(TEXT("set-up: the rack is thrown"), User.UseAimedAt(*Rack, FVector(6.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestTrue(TEXT("alone, the body is the rack's"), Rack->ItsBodyIsFree());
+	User.System->NoteSkillUseBegan(Other->GetCurrentAbilitySpecHandle(), /*SwingSeconds=*/1.0f, /*bWholeRunBlocks=*/false);
+	TestFalse(TEXT("**NOT WHILE ANOTHER SKILL SWINGS**"), Rack->ItsBodyIsFree());
+	TestTrue(TEXT("which has the body to itself"), Other->ItsBodyIsFree());
+
+	const FName Carom(TEXT("Demonic_Axe_Heavy"));
+	const UAnimInstance* const Body = User.Character->GetMesh() ? User.Character->GetMesh()->GetAnimInstance() : nullptr;
+	const int32 Before = Rack->ThrowsMade;
+	if (!Body || !User.Character->PlaySkillMovement(Carom, ECataclysmMovementPart::Start))
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Axe's clips or the Mannequin are not here"));
+	}
+	else
+	{
+		const UAnimMontage* const Swings = Body->GetCurrentActiveMontage();
+		TestTrue(TEXT("set-up: another axe goes"), Rack->ThrowOne() && Rack->ThrowsMade > Before);
+		TestTrue(TEXT("**AND THE SWING GOES ON**"), Swings && Body->GetCurrentActiveMontage() == Swings);
+	}
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestTrue(TEXT("and once that is over the body throws again"), Rack->ItsBodyIsFree());
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksEruptionsTest, "Cataclysm.SkillLooksShapes.EachEruptionIsTheSkillsSplashAndNotTheBurstBesides")
+
+/** Blood Pyre, with the row that makes it erupt again where it landed. */
+bool FCataclysmLooksEruptionsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Pyre = TEXT("Demonic_Fist_Special");
+	FUser User(World, TEXT("Fist"));
+	if (User.System)
+	{
+		Wears(User, {{UCataclysmProjectileSkill::ImpactEruptsAgainPercentStat, 50.0f}});
+	}
+	UCataclysmProjectileSkill* Skill = User.System ? Cast<UCataclysmProjectileSkill>(User.Learn(Pyre)) : nullptr;
+	if (!TestTrue(TEXT("set-up: Blood Pyre is used"), Skill && User.UseAimedAt(*Skill, FVector(6.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	const int32 Bursts = UCataclysmStrikeEffect::TimesAsked;
+	Fly(World, 2.0f);
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	if (!TestTrue(TEXT("set-up: it erupted again"), Skill->EruptionsThisUse > 0))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**A SPLASH AS IT LANDS AND ONE FOR EACH ERUPTION**"), AskedOf(Answer, Pyre, EMoment::Arrive).Num(), 1 + Skill->EruptionsThisUse);
+	TestEqual(TEXT("**AND NOT ONE GENERAL BURST BESIDES**"), UCataclysmStrikeEffect::TimesAsked, Bursts);
+	return true;
+}
+
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksAtAPlaceTest, "Cataclysm.SkillLooksShapes.AnAxeThrownAtAPlaceStrikesStoneAndOneThrownAtAnEnemyStrikesThat")
 
 /** Emberhaul, with the row that lets it go to the aimed place, and an enemy in reach or none. */
@@ -1699,11 +1776,16 @@ bool FCataclysmLooksWaveAloneTest::RunTest(const FString&)
 			Wears(User, {{UCataclysmMovementSkill::MovementSendsAWaveStat, 1.0f}});
 		}
 		UCataclysmMovementSkill* Skill = User.System ? Cast<UCataclysmMovementSkill>(User.Learn(Rush)) : nullptr;
-		if (!TestTrue(TEXT("set-up: Cinder Rush is used"), Skill && User.UseAimedAt(*Skill, FVector(10.0f * M, 0.0f, 0.0f))))
+		// SIDEWAYS, along the world's Y: along X a wedge that never turned would look right.
+		if (!TestTrue(TEXT("set-up: Cinder Rush is used"), Skill && User.UseAimedAt(*Skill, FVector(0.0f, 10.0f * M, 0.0f))))
 		{
 			return false;
 		}
 		CataclysmTestWorld::RunClock(World, 0.3f);
+		for (const FCataclysmSkillVisuals::FAsked& Wedge : AskedOf(Answer, Rush, EMoment::Flight))
+		{
+			TestEqual(TEXT("**AND ITS POINT IS WHERE IT FLIES**"), Wedge.Yaw, 90.0f, 1.0f);
+		}
 		TestEqual(bSent ? TEXT("**THE WEDGE FLIES**") : TEXT("nothing flies"), AskedOf(Answer, Rush, EMoment::Flight).Num(), bSent ? 1 : 0);
 		TestEqual(bSent ? TEXT("and none is before the body") : TEXT("**THE WEDGE IS BEFORE THE BODY**"), AskedOf(Answer, Rush, EMoment::Carried).Num(), bSent ? 0 : 1);
 	}

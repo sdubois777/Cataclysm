@@ -182,16 +182,20 @@ public:
 	 */
 	static FName LastDamageTypeAsked;
 
-	/** While one of these lives, a blow asks for no burst: whoever deals it draws what it looks like itself (2026-12-23). */
+	/**
+	 * While one of these lives, a blow ON THIS ONE asks for no burst: whoever deals it draws what it looks like itself (2026-12-23). A blow on
+	 * another, which an answer to the first may deal meanwhile, keeps its burst.
+	 */
 	struct FDrawnOtherwise
 	{
-		explicit FDrawnOtherwise(bool bIs) : Guard(bDrawnOtherwise, bDrawnOtherwise || bIs) {}
+		FDrawnOtherwise(bool bIs, const AActor* Struck) : Guard(DrawnOtherwiseOn, bIs ? Struck : DrawnOtherwiseOn) {}
 
 	private:
-		TGuardValue<bool> Guard;
+		TGuardValue<const AActor*> Guard;
 	};
-	static bool IsDrawnOtherwise() { return bDrawnOtherwise; }
+	static bool IsDrawnOtherwise(const AActor* Struck) { return Struck && Struck == DrawnOtherwiseOn; }
 
 private:
-	static bool bDrawnOtherwise;
+	/** Compared and never read. */
+	static const AActor* DrawnOtherwiseOn;
 };
