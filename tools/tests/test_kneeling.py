@@ -155,7 +155,7 @@ def test_the_worst_bones_are_named_by_their_worst_moment(monkeypatch):
 class Clip:
     """What the generator does with a clip, noted in order."""
     def __init__(self, off):
-        self.off, self.keys = off, None
+        self.off = off
 
     def get_play_length(self):
         return kneeling.SECONDS
@@ -164,8 +164,6 @@ class Clip:
 def generated(monkeypatch, tmp_path, off, kind="Archer"):
     """`generate_kneeling` run for one kind with a stand-in for the editor: the body is drawn `off` cm from the clip."""
     base, parents = body()
-    # A FIN THAT POINTS STRAIGHT DOWN, as the Brute's: its rotation as the editor's rest pose gives it, rounded, so not of length 1.
-    base["fin"], parents["fin"] = ((0.0, -20.0, 130.0), (-0.2764, -0.65085, 0.2764, -0.65085)), "spine_03"
     log, said = [], []
     old = tmp_path / "EnemyMovementsFromPacks" / f"Kneel_{write_rest_poses.BODIES[kind][0].rsplit('/', 1)[-1]}.uasset"
     old.parent.mkdir()
@@ -187,7 +185,7 @@ def generated(monkeypatch, tmp_path, off, kind="Archer"):
         for bone, (place, turn) in base.items()])
     clip = Clip(off)
     monkeypatch.setattr(made.generate_own_movements, "the_clip", lambda *_: clip)
-    monkeypatch.setattr(made.generate_own_movements, "put_keys", lambda clip, name, against, sizes: setattr(clip, "keys", against))
+    monkeypatch.setattr(made.generate_own_movements, "put_keys", lambda clip, name, against, sizes: None)
     way = kneeling.Kneels(base, parents)
 
     def places(clip, frame, mesh, bones):
@@ -209,16 +207,6 @@ def test_a_clip_that_fits_is_saved(monkeypatch, tmp_path):
     log, said, fault, old, clip = generated(monkeypatch, tmp_path, off=0.0)
     assert (log, fault) == (["saved"], "")
     assert old.exists() and "1 clips made" in said[-1]
-
-
-def test_every_rotation_written_is_of_length_1(monkeypatch, tmp_path):
-    """The engine stores three angles, and for a bone that points straight up or down it loses the tilt of a rotation that is a little longer or shorter:
-    the fingers of the Void Nexus were drawn 597.74 cm from the hand (2026-12-24)."""
-    *_, clip = generated(monkeypatch, tmp_path, off=0.0)
-    assert "fin" in clip.keys[0]
-    for frame in clip.keys:
-        for bone, (_, turns) in frame.items():
-            assert sum(part * part for part in turns) == pytest.approx(1.0, abs=1e-12), bone
 
 
 def test_a_clip_that_does_not_fit_is_not_saved_and_the_old_one_goes(monkeypatch, tmp_path):

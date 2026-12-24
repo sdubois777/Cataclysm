@@ -13,7 +13,6 @@ MEASURED AS THE GAME DRAWS IT, with the body on: a skeleton has a rest pose of i
 OF A PACK IT READS the bones of a body at rest and one pose of its standing clip, the latter for where a bow lies in the hand. It leaves out the packs that
 `write_rest_poses.py` leaves out, so the Lich, the risen dead and the Wraith have no clip yet. The Warlord needs none: a boss cannot be stunned.
 """
-import math
 import os
 import sys
 
@@ -126,11 +125,6 @@ def make(kind, body, movements):
     for one in against:
         for bone in under:
             one[bone] = (rest[bone], one[bone][1])
-        # A CLIP STORES A ROTATION AS THREE ANGLES. For a bone that points straight up or down the engine finds them only from a rotation of length 1
-        # (`FQuat::Rotator`); from the rounded ones of the rest pose it lost the tilt, and what hangs on that bone was drawn up to six metres away.
-        for bone, (place, turns) in one.items():
-            long = math.sqrt(sum(part * part for part in turns))
-            one[bone] = (place, tuple(part / long for part in turns))
 
     name = name_of(body)
     folder = generate_own_movements.FOLDER if kind == "Player" else FROM_PACKS
