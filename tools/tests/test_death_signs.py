@@ -57,6 +57,13 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
     assert SCRIPT.count("Of.b > 0.5") == 6, "linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
 
 
+def test_no_text_of_the_script_is_written_over_by_a_later_one_of_its_name():
+    """2026-12-24: two texts were called REACH, the arms' movement and the rime's height. The arm got the rime's, and its material did not compile."""
+    names = re.findall(r"^([A-Z][A-Z_0-9]*)(?:, [A-Z_0-9]+)* = ", SCRIPT, flags=re.MULTILINE)
+    assert len(names) > 40
+    assert not {name for name in names if names.count(name) > 1}
+
+
 def test_the_twelve_models_wear_their_own_pictures_and_their_pieces_are_counted_the_right_way():
     signs = tables("generate_death_signs", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock())
     brought = tables("import_death_models", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock(), generate_death_signs=signs)
