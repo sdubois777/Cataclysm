@@ -2,6 +2,24 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Imp wears ten bodies of our own, the enemy's and the player's, and the player's own climbs out of the ground before it strikes
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED**: the bodies by the owner, who wants creatures of our own in place of the art packs' (2026-12-22) and approved the look of these; what follows from
+them by the coordinating session.
+- **Ten bodies, each imp the next**, so that a pack is ten different ones. The player's own imps wear the same ten, white with ash and without the glow, and
+  trot upright where the enemy's run on all fours. Nothing of the Paragon minion is left on the Imp; without the files it is the plain cylinder.
+- **No rule of the enemy's Imp changes**: speed, interval, reach, damage, evasion and its capsule are as they were, and so is the moment each of its five
+  swipes lands. There are three movements for the five; each takes the one whose blow falls nearest, at most 0.002 seconds away.
+- **The player's own imp takes 0.9 seconds to climb out, 0.6 when a rule raises it**, and the rule of the entry below holds for it: it strikes first when it
+  stands, and lives as much longer. The entry below left imps out because they did not rise then.
+- **What holds an Imp is seen**: it kneels while it is stunned, falls and lies while it is knocked down, and stands up in the last 0.45 seconds of that, so
+  that it stands when it may act again.
+- **Its health bar hangs over the body**, which is 1.1 metres high, and not over the capsule of 1.76 metres.
+
+---
+
 ## 2026-12-23 — What the player summons strikes for the first time when it has finished rising or unfolding, and lives as much longer
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.

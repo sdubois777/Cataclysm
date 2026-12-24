@@ -182,6 +182,10 @@ bool FCataclysmSaveCostMinions::RunTest(const FString&)
 		ACataclysmMinion* Imp = Player ? ACataclysmMinion::Spawn(Player, FVector(0.0f, Side * M, 0.0f), 60.0f, false,
 															   TEXT("Imp"))
 									   : nullptr;
+		if (Imp)
+		{
+			Imp->StandsReady();
+		}
 		Imps.Add(Imp ? Cast<ACataclysmEnemyController>(Imp->GetController()) : nullptr);
 	}
 	// NEITHER MONSTER THINKS IN THIS TEST, so only the minions fight.

@@ -26,7 +26,7 @@ as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`Par
 1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three, and slice 1b the other three.
 
 The Void's Cataclysm boss, the Void Nexus, wears `ParagonMinions/Characters/Minions/Prime_Helix`, a golem of the Minions
-pack that also dresses the Imp and the Corrupted Sentinel (the owner's pick of 2026-12-21, "larger, black and purple"):
+pack that also dresses the Corrupted Sentinel (the owner's pick of 2026-12-21, "larger, black and purple"):
 the mesh `Meshes/Prime_Helix` and, in `Animations`, the clips `Idle`, `Death`, `Attack_Special_1`, `_2` and `_3`,
 `Primary_Fire`, `Spawn` and `Hitreact_Fwd`, `_Bwd`, `_Left` and `_Right`. Its material folder holds three materials, which
 the game tints through their own parameters. The metal of its limbs is a fixed number in `M_Prime_Helix_Limbs_02`, so the
@@ -69,7 +69,7 @@ lengths, read in the editor on 2026-12-11.
 
 | Enemy | Skeletal mesh | Triangles | Bones |
 |---|---|:-:|:-:|
-| The Imp | `Minion_Lane_Melee_Dawn` | 9,786 | 41 |
+| The Imp | `SK_Imp_1` to `SK_Imp_10`, our own, under `Models/Imp` | 7,540 to 7,730 | 31 |
 | The Corrupted Sentinel | `Minion_Lane_Siege_Dawn` | 10,379 | 39 |
 | The Brute | `Rampage` | 52,174 | 207 |
 | The Succubus | `SM_Countess` | 78,957 | 126 |
@@ -99,7 +99,7 @@ skin its mesh is saved with, the third of the pack's three; nobody has chosen be
 hand, 187.6 cm tall; its triangles were not counted. Its section below says how it was read.
 
 **The Void's Voidling wears `Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk`** (step 5b of the Void plan, 2026-12-21), the
-pack's Dusk version of the minion the Imp wears, at 0.7 of the size it was authored. No other creature wears a Dusk minion.
+pack's Dusk version of the minion the Imp wore until 2026-12-23, at 0.7 of the size it was authored. No other creature wears a Dusk minion.
 Its triangles and bones were not counted.
 
 ### Three of these models carry cloth, and no enemy simulates it
@@ -137,7 +137,7 @@ of the 28 files exists there.
 |---|---|---|---|---|---|
 | The Brute | `ParagonRampage/Characters/Heroes/Rampage/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 | The Abyssal Warden | `ParagonGrux/Characters/Heroes/Grux/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
-| The Imp | `ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
+| The Imp | `Models/Imp/Clips` | `Imp_Struck_Front` | `Imp_Struck_Back` | `Imp_Struck_Left` | `Imp_Struck_Right` |
 | The Corrupted Sentinel | `ParagonMinions/Characters/Minions/Down_Minions/Animations/Siege` | `HitReact_Front_Planted` | `HitReact_Back_Planted` | `HitReact_Left_Planted` | `HitReact_Right_Planted` |
 | The Hellhound | `ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations` | `IggyScorch_HitReact_Front` | `IggyScorch_HitReact_Back` | `IggyScorch_HitReact_Left` | `IggyScorch_HitReact_Right` |
 | The Gatekeeper | `ParagonSevarog/Characters/Heroes/Sevarog/Animations` | `Hitreact_Front` | `Hitreact_Back` | `Hitreact_Left` | `Hitreact_Right` |
@@ -162,7 +162,7 @@ its own length, which is the only limit on how often a creature flinches.
 |---|:-:|:-:|:-:|:-:|
 | The Brute | 0.8667 | 0.8667 | 0.8667 | 0.8667 |
 | The Abyssal Warden | 0.8667 | 0.8667 | 0.8667 | 0.8667 |
-| The Imp | 0.6667 | 0.6667 | 0.6667 | 0.6667 |
+| The Imp | 0.33 | 0.33 | 0.33 | 0.33 |
 | The Corrupted Sentinel | 0.8000 | 0.8000 | 0.8000 | 0.8000 |
 | The Hellhound | 0.8333 | 1.3333 | 0.8333 | 0.8333 |
 | The Gatekeeper | 1.7667 | 1.9000 | 1.9667 | 1.5667 |
@@ -212,7 +212,7 @@ Height and the authored physics shapes are the trustworthy numbers.
 
 | Enemy | Mesh height | Reference-pose X | Reference-pose Y |
 |---|:-:|:-:|:-:|
-| The Imp | 175.9 cm | 129.7 | 174.2 |
+| The Imp, until 2026-12-23 | 175.9 cm | 129.7 | 174.2 |
 | The Corrupted Sentinel | 196.2 cm | 155.9 | 211.1 |
 | The Succubus | 180.8 cm | 112.3 | 89.7 |
 | The Hellhound | 212.5 cm | 81.0 | 225.2 |
@@ -221,9 +221,8 @@ Height and the authored physics shapes are the trustworthy numbers.
 | The Gatekeeper | 311.1 cm | 206.9 | 307.1 |
 
 **The Gatekeeper is 3.11 metres tall**, which is the design document's "towering"
-as a measurement rather than an adjective. **The Imp's mesh is 1.76 metres tall**,
-roughly a person, so playing a small swarming creature with it means scaling it
-down rather than using it as authored.
+as a measurement rather than an adjective. The Imp's own bodies stand 1.04 to 1.12
+metres high.
 
 ### The Brute's authored collision
 
@@ -276,7 +275,7 @@ being sped up, and the creature starts an attack it has not finished.
 
 | Enemy | Interval | Shortest usable attack | Length | Play rate | Verdict |
 |---|:-:|---|:-:|:-:|---|
-| Imp | 0.9 s | `Attack_A_SetA` | 0.80 s | 1.00 | Passes as authored |
+| Imp | 0.9 s | `Imp_Swipe_1` | 0.80 s | 1.00 | Passes as made |
 | Voidling | 0.9 s | `Attack_A_SetA` | 0.80 s | 1.00 | Passes as authored |
 | Corrupted Sentinel | 1.0 s | `Fire_Planted` | 2.40 s | **2.40** | Passes, sped up, under the 2.50 ceiling |
 | Succubus | 1.0 s | `Primary_Attack_Normal` | 0.90 s | 1.00 | Passes as authored, by 0.10 s |
@@ -684,7 +683,29 @@ locomotion is built.
 Durations in seconds. Only attack-relevant animations are listed; each character
 also has locomotion, hit reactions, deaths and stuns.
 
-### The Imp — melee lane minion
+### The Imp — ten bodies of our own
+
+Since 2026-12-23. Made in Blender by `tools/models/imp_models.py` and brought in by `tools/models/imp_import.py`:
+`Models/Imp/SK_Imp_1` to `SK_Imp_10`, 1.04 to 1.12 m high, all on one skeleton of 31 joints, with one of three tones of
+skin. Each imp wears the next. One arm is too heavy for the body, the left one in 1, 4, 5, 8 and 9, and every movement is
+there for either arm, as `Imp_<movement>_HeavyL` and `_HeavyR` under `Models/Imp/Clips`. Lengths in seconds:
+
+| Movement | Length | Note |
+|---|:-:|---|
+| `Run` | 0.42 | Made for 650 cm/s, so it plays at 1 |
+| `Trot` | 0.46 | The player's own imp, upright, at 440 cm/s |
+| `Swipe_1`, `_2`, `_3` | 0.80 each | Light hand, heavy hand, both; the blows fall at 0.242, 0.276 and 0.308 s |
+| `Climb` | 0.90 | The player's own imp comes out of the ground |
+| `Struck_Front`, `_Back`, `_Left`, `_Right` | 0.33 each | Whole poses, not additive |
+| `Wait`, `Afraid`, `Stun`, `Stunned`, `Fall`, `Down`, `GetUp` | 2.60, 0.42, 0.25, 1.40, 0.35, 1.20, 0.45 | |
+| `Death_BurntOut`, `_Thrown`, `_Crawls` | 1.20, 1.00, 1.60 | Its coals go out over that time |
+
+**The moments its swipes connect are older than these movements** and stayed: they were measured on the art pack's, below,
+and the movements were made for them. So did the capsule, 60 cm across and 175.9 cm high.
+
+### The melee lane minion, which the Imp wore until 2026-12-23
+
+**The Voidling still plays these clips.** What follows was measured for the Imp.
 
 Under `ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee/`.
 
@@ -822,7 +843,7 @@ Sentinel goes between the rooted pose and the jog with no transition, a judgemen
 speed, which a play rate fitted to the walking speed needs, is for `tools/probe_sentinel_animation.py` in the editor.
 
 **Eight deaths, which is the most in the project.** The Brute ships one, the
-Abyssal Warden and the Hellhound two, the Imp five.
+Abyssal Warden and the Hellhound two, the Imp three.
 `ACataclysmEnemyCharacter::PlayDeathAnimation` draws one of however many it is
 given. All eight are inside `UCataclysmEnemyDeath::LongestCorpseSeconds`, which
 is 4.0, with more than three seconds to spare.
@@ -1294,7 +1315,7 @@ skeleton the Imp's clips are made for, `Minion_Lane_Core_Skeleton`, and the pack
 the moments the swipes connect, are the Imp's above; nothing was measured again.
 
 **It is worn at 0.7 of the size it was authored, a judgement**, so that a voidling reads as smaller than an Imp, which
-wears the pack's Dawn minion at full size. **The Dusk mesh is 171.5 cm tall as authored**, 4.4 cm less than the Imp's: the
+wore the pack's Dawn minion at full size until 2026-12-23. The Imp's own bodies are lower than it, 1.04 to 1.12 m. **The Dusk mesh is 171.5 cm tall as authored**, 4.4 cm less than the Imp's: the
 test `Cataclysm.Voidling.ItWearsTheDuskMinionAndHidesThePlaceholder` measured it in the editor on 2026-12-21. So a voidling
 stands 120 cm. Its capsule was made from the Imp's height before that and is 123 cm tall.
 

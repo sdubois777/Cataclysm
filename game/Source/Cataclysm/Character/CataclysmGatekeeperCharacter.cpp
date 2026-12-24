@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -16,6 +17,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -180,6 +182,8 @@ void ACataclysmGatekeeperCharacter::BeginPlay()
 	Super::BeginPlay();
 	ResolveBody(/*bIncludeAnimation=*/true);
 	UpdateLoopingAnimation();
+	// THE IMPS IT WILL CALL, so that the call does not stop the game.
+	FCataclysmReadyAssets::LoadAhead(FCataclysmImpBodies::Files(), /*bWait=*/false);
 }
 
 void ACataclysmGatekeeperCharacter::Tick(float DeltaSeconds)

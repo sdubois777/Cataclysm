@@ -313,7 +313,8 @@ CATACLYSM_TEST(FCataclysmHitReactionEachCreatureTest,
 		{ ACataclysmAbyssalWardenCharacter::StaticClass(), TEXT("the Abyssal Warden"),
 		  { TEXT("HitReact_Front"), TEXT("HitReact_Back"), TEXT("HitReact_Left"), TEXT("HitReact_Right") } },
 		{ ACataclysmImpCharacter::StaticClass(), TEXT("the Imp"),
-		  { TEXT("HitReact_Front"), TEXT("HitReact_Back"), TEXT("HitReact_Left"), TEXT("HitReact_Right") } },
+		  { TEXT("Imp_Struck_Front_HeavyR"), TEXT("Imp_Struck_Back_HeavyR"), TEXT("Imp_Struck_Left_HeavyR"),
+			TEXT("Imp_Struck_Right_HeavyR") } },
 		{ ACataclysmCorruptedSentinelCharacter::StaticClass(), TEXT("the Corrupted Sentinel"),
 		  { TEXT("HitReact_Front_Planted"), TEXT("HitReact_Back_Planted"), TEXT("HitReact_Left_Planted"),
 			TEXT("HitReact_Right_Planted") } },
@@ -354,6 +355,13 @@ CATACLYSM_TEST(FCataclysmHitReactionEachCreatureTest,
 				|| !TestNotNull(TEXT("a striker"), Striker))
 			{
 				return false;
+			}
+
+			// THE SECOND OF THE IMP'S TEN BODIES, whose heavy arm is the right one: a body plays the clips made for its arm.
+			if (ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Creature))
+			{
+				Imp->ChooseItsBody(1);
+				Imp->ResolveBody();
 			}
 
 			LandABlow(Striker, Creature);

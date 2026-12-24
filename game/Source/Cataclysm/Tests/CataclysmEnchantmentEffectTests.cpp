@@ -13905,7 +13905,8 @@ bool FCataclysmNecrosisRiseRowTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("it lasts the 10 seconds the row rolled"), Imp->GetLifeSpan(), 10.0f, 0.01f);
+	TestEqual(TEXT("it lasts the 10 seconds the row rolled after it has risen"), Imp->GetLifeSpan(),
+			  10.0f + ACataclysmMinion::SecondsToRise(TEXT("Imp"), /*bRaisedByARule=*/true), 0.01f);
 	return true;
 }
 

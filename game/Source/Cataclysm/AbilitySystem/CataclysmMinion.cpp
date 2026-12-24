@@ -2471,6 +2471,7 @@ float ACataclysmMinion::SecondsToRise(const FString& TypeName, bool bRaisedByARu
 	static constexpr FRises Known[] = {
 		{TEXT("BarrowGuard"), 0.9f, 0.9f}, {TEXT("Husk"), 0.8f, 0.6f},		{TEXT("BoneReaper"), 1.2f, 1.2f},
 		{TEXT("SkeletalMage"), 0.8f, 0.8f}, {TEXT("Ballista"), 0.44f, 0.44f}, {TEXT("BoltTurret"), 0.42f, 0.42f},
+		{TEXT("Imp"), 0.9f, 0.6f},
 	};
 	for (const FRises& Each : Known)
 	{

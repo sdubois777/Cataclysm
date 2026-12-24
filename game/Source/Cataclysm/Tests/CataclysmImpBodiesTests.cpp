@@ -1,0 +1,307 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "Animation/AnimSequence.h"
+#include "Character/CataclysmImpBodies.h"
+#include "Character/CataclysmImpCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "Interface/CataclysmCombatOverlay.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestSkip.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * The ten bodies of an Imp (`FCataclysmImpBodies`), the enemy's and the player's own. WHAT THEY LOOK LIKE IS NOT CHECKED: that is
+ * for eyes. The Imp's figures and rules are in `Cataclysm.Imp.`, the bodies of all minions in `Cataclysm.MinionBodies.`.
+ */
+namespace CataclysmImpBodiesTest
+{
+	ACataclysmImpCharacter* SpawnImp(UWorld* World, const FVector& Where)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		return World->SpawnActor<ACataclysmImpCharacter>(ACataclysmImpCharacter::StaticClass(), Where, FRotator::ZeroRotator, Params);
+	}
+
+	bool SkippedWithoutFiles(FAutomationTestBase& Test, const ACataclysmImpCharacter* Imp, const TCHAR* NotChecked)
+	{
+		if (Imp && Imp->GetMesh() && Imp->GetMesh()->GetSkeletalMeshAsset() && Imp->IdleAnimation)
+		{
+			return false;
+		}
+		CataclysmTestSkip::ReportSkippedHalf(Test, FString::Printf(TEXT("the Imp's bodies are not present: %s"), NotChecked));
+		return true;
+	}
+
+	/** The movement in a clip's name: `Stunned` of `Imp_Stunned_HeavyL`. */
+	FString MovementOf(const UAnimSequence* Clip)
+	{
+		FString Name = Clip ? Clip->GetName() : FString();
+		Name.RemoveFromStart(TEXT("Imp_"));
+		int32 At = INDEX_NONE;
+		return Name.FindLastChar(TEXT('_'), At) ? Name.Left(At) : Name;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesInTurnTest,
+	"Cataclysm.ImpBodies.EachImpWearsTheNextBodyAndPlaysTheMovementsOfItsArm",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesInTurnTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpBodiesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	TSet<int32> Worn;
+	ACataclysmImpCharacter* Last = nullptr;
+	for (int32 Index = 0; Index < FCataclysmImpBodies::Count; ++Index)
+	{
+		ACataclysmImpCharacter* const Imp = SpawnImp(World, FVector(300.0f * Index, 0.0f, 0.0f));
+		if (!TestNotNull(TEXT("an Imp"), Imp))
+		{
+			return false;
+		}
+		Worn.Add(Imp->GetBody());
+		Last = Imp;
+	}
+	TestEqual(TEXT("**TEN IMPS IN A ROW ARE TEN DIFFERENT ONES**"), Worn.Num(), FCataclysmImpBodies::Count);
+	const int32 Was = Last->GetBody();
+	Last->ResolveBody();
+	TestEqual(TEXT("one that is dressed again keeps its body"), Last->GetBody(), Was);
+
+	if (SkippedWithoutFiles(*this, Last, TEXT("whether each wears the files of its own body was not checked.")))
+	{
+		return true;
+	}
+	for (const FString& File : FCataclysmImpBodies::Files())
+	{
+		TestNotNull(FString::Printf(TEXT("%s is there"), *File), FSoftObjectPath(File).TryLoad());
+	}
+	for (int32 Body = 0; Body < FCataclysmImpBodies::Count; ++Body)
+	{
+		Last->ChooseItsBody(Body);
+		Last->ResolveBody();
+		TestEqual(TEXT("it wears the body it was given"), Last->GetMesh()->GetSkeletalMeshAsset()->GetPathName(),
+				  FCataclysmImpBodies::MeshPath(Body));
+		const TCHAR* const Arm = FCataclysmImpBodies::bHeavyOnTheLeft[Body] ? TEXT("_HeavyL") : TEXT("_HeavyR");
+		TArray<TObjectPtr<UAnimSequence>> Clips = {Last->IdleAnimation, Last->JogAnimation};
+		Clips.Append(Last->RendAnimations);
+		Clips.Append(Last->DeathAnimations);
+		Clips.Append(Last->HitReactionAnimations);
+		TestEqual(TEXT("standing, running, five swipes, three deaths, four flinches"), Clips.Num(), 14);
+		for (const UAnimSequence* const Clip : Clips)
+		{
+			TestTrue(FString::Printf(TEXT("**%s OF BODY %d IS THE ONE FOR ITS ARM**"), Clip ? *Clip->GetName() : TEXT("nothing"), Body + 1),
+					 Clip && Clip->GetName().EndsWith(Arm));
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesSwipesTest,
+	"Cataclysm.ImpBodies.EachSwipeIsDrawnWithTheMovementWhoseBlowFallsNearest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesSwipesTest::RunTest(const FString&)
+{
+	for (int32 Swipe = 0; Swipe < ACataclysmImpCharacter::RendAnimationCount; ++Swipe)
+	{
+		const float Lands = ACataclysmImpCharacter::RendStrikeSecondsFor(Swipe);
+		int32 Nearest = 0;
+		for (int32 Movement = 1; Movement < 3; ++Movement)
+		{
+			if (FMath::Abs(FCataclysmImpBodies::SwipeBlowSeconds[Movement] - Lands)
+				< FMath::Abs(FCataclysmImpBodies::SwipeBlowSeconds[Nearest] - Lands))
+			{
+				Nearest = Movement;
+			}
+		}
+		TestEqual(FString::Printf(TEXT("**SWIPE %d, WHOSE BLOW LANDS AT %.3f S**"), Swipe + 1, Lands),
+				  FString(ACataclysmImpCharacter::RendAnimationNames[Swipe]), FString::Printf(TEXT("Swipe_%d"), Nearest + 1));
+		TestEqual(FString::Printf(TEXT("the claw of swipe %d is seen to strike as its blow lands"), Swipe + 1),
+				  FCataclysmImpBodies::SwipeBlowSeconds[Nearest], Lands, 0.005f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesHeldTest,
+	"Cataclysm.ImpBodies.AStunnedImpKneelsAndOneKnockedDownFallsLiesAndGetsUpInTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesHeldTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpBodiesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmImpCharacter* const Imp = SpawnImp(World, FVector::ZeroVector);
+	ACataclysmImpCharacter* const Other = SpawnImp(World, FVector(500.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("an Imp"), Imp) || !TestNotNull(TEXT("and who holds it"), Other)
+		|| SkippedWithoutFiles(*this, Imp, TEXT("what it shows while it is stunned or knocked down was not checked.")))
+	{
+		return true;
+	}
+	const auto Loops = [Imp]() { return MovementOf(Imp->CurrentLoopingAnimation); };
+	const auto Played = [Imp]() { return MovementOf(Imp->LastPlayedAnimation); };
+	// THE CLOCK AND WHAT THE IMP DOES EACH FRAME.
+	const auto Pass = [World, Imp](float Seconds)
+	{
+		for (float Done = 0.0f; Done < Seconds - KINDA_SMALL_NUMBER; Done += 0.05f)
+		{
+			CataclysmTestWorld::RunClock(World, 0.05f);
+			Imp->UpdateLoopingAnimation();
+		}
+	};
+
+	Imp->UpdateLoopingAnimation();
+	TestEqual(TEXT("set-up: it stands"), Loops(), FString(TEXT("Wait")));
+	if (!TestTrue(TEXT("set-up: it is stunned"), UCataclysmSkillEffects::ApplyStun(Other, Imp, 1.5f, 0.0f, /*bStunIsDesigned=*/true)))
+	{
+		return false;
+	}
+	Imp->UpdateLoopingAnimation();
+	TestEqual(TEXT("**IT GOES DOWN ON ONE KNEE**"), Played(), FString(TEXT("Stun")));
+	TestEqual(TEXT("**AND KNEELS**"), Loops(), FString(TEXT("Stunned")));
+	Pass(1.0f);
+	TestEqual(TEXT("as long as it is stunned"), Loops(), FString(TEXT("Stunned")));
+	Pass(0.7f);
+	TestFalse(TEXT("set-up: the stun is over"), UCataclysmSkillEffects::IsStunned(Imp));
+	TestEqual(TEXT("**THEN IT STANDS AGAIN**"), Loops(), FString(TEXT("Wait")));
+
+	if (!TestTrue(TEXT("set-up: it is knocked down"),
+				  UCataclysmSkillEffects::ApplyKnockdown(Other, Imp, 2.0f, 0.0f, /*bKnockdownIsDesigned=*/true)))
+	{
+		return false;
+	}
+	Imp->UpdateLoopingAnimation();
+	TestEqual(TEXT("**IT FALLS**"), Played(), FString(TEXT("Fall")));
+	TestEqual(TEXT("**AND LIES**"), Loops(), FString(TEXT("Down")));
+	Pass(1.2f);
+	TestEqual(TEXT("it still lies, and fell once"), Played() + Loops(), FString(TEXT("FallDown")));
+	Pass(0.5f);
+	TestTrue(TEXT("set-up: still held"), UCataclysmSkillEffects::IsKnockedDown(Imp));
+	TestEqual(TEXT("**IT GETS UP BEFORE THE RULE LETS IT GO**"), Played(), FString(TEXT("GetUp")));
+	Pass(0.6f);
+	TestFalse(TEXT("set-up: it is free"), UCataclysmSkillEffects::IsKnockedDown(Imp));
+	TestEqual(TEXT("**AND STANDS THEN**"), Loops(), FString(TEXT("Wait")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesDeathTest,
+	"Cataclysm.ImpBodies.ItsCoalsBeginToDieAsItDiesAndGoOutWithItsLastMovement",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesDeathTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpBodiesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmImpCharacter* const Imp = SpawnImp(World, FVector::ZeroVector);
+	if (SkippedWithoutFiles(*this, Imp, TEXT("whether its coals go out as it dies was not checked.")))
+	{
+		return true;
+	}
+	const auto Says = [Imp](FName Number, float Otherwise)
+	{
+		float Is = Otherwise;
+		const UMaterialInterface* const Paint = Imp->GetMesh()->GetMaterial(0);
+		return Paint && Paint->GetScalarParameterValue(Number, Is) ? Is : Otherwise;
+	};
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestTrue(TEXT("**A LIVING ONE'S COALS HAVE NOT BEGUN TO GO OUT**"),
+			 Says(FCataclysmMinionBodies::FallsAtNumber, -1.0f) > static_cast<float>(World->GetTimeSeconds()) + 1000.0f);
+
+	Imp->SetHealth(0.0f);
+	Imp->HandleDeath();
+	if (!TestNotNull(TEXT("set-up: it died with a movement"), Imp->DiedWith.Get()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**THEY BEGIN TO AS IT DIES**"), Says(FCataclysmMinionBodies::FallsAtNumber, -1.0f),
+			  static_cast<float>(World->GetTimeSeconds()), 0.01f);
+	TestEqual(TEXT("**AND ARE OUT WITH ITS LAST MOVEMENT**"), Says(FCataclysmImpBodies::BurnsOutInNumber, -1.0f),
+			  Imp->DiedWith->GetPlayLength(), 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesBarTest,
+	"Cataclysm.ImpBodies.ItsHealthBarHangsOverTheBodyAndNotOverTheCapsule",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesBarTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpBodiesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmImpCharacter* const Imp = SpawnImp(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("an Imp"), Imp))
+	{
+		return false;
+	}
+	const float OverTheFloor =
+		UCataclysmCombatOverlay::AnchorHeightFor(Imp) + Imp->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const bool bDressed = Imp->GetMesh() && Imp->GetMesh()->GetSkeletalMeshAsset();
+	TestEqual(TEXT("**ITS HEIGHT IS KNOWN ONCE IT WEARS A BODY**"), Imp->SeenHeightCm(),
+			  bDressed ? FCataclysmImpBodies::TallCm : 0.0f, 0.01f);
+	if (SkippedWithoutFiles(*this, Imp, TEXT("where its health bar hangs was not checked.")))
+	{
+		TestTrue(TEXT("over the placeholder, which is as high as the capsule, the bar hangs over that"),
+				 OverTheFloor >= 2.0f * ACataclysmImpCharacter::ImpCapsuleHalfHeight);
+		return true;
+	}
+	TestEqual(TEXT("**THE BAR HANGS AS FAR OVER THE BODY AS EVERY OTHER**"), OverTheFloor,
+			  FCataclysmImpBodies::TallCm + UCataclysmCombatOverlay::AnchorMarginCm, 0.1f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesPlayersTest,
+	"Cataclysm.ImpBodies.ThePlayersOwnImpsWearTheSameTenAndNoTwoInARowTheSame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesPlayersTest::RunTest(const FString&)
+{
+	const TArray<const FCataclysmMinionBody*> Rows = FCataclysmMinionBodies::FindAll(NAME_None, TEXT("Imp"), NAME_None);
+	if (!TestEqual(TEXT("**TEN BODIES FOR A SUMMONED IMP**"), Rows.Num(), FCataclysmImpBodies::Count))
+	{
+		return false;
+	}
+	for (int32 Body = 0; Body < Rows.Num(); ++Body)
+	{
+		const FCataclysmMinionBody& Row = *Rows[Body];
+		TestEqual(TEXT("in the order of the pack"), FString(Row.Skeletal), FCataclysmImpBodies::MeshPath(Body));
+		const TCHAR* const Clips[] = {Row.Clips.Rises, Row.Clips.Waits, Row.Clips.Walks, Row.Clips.Strikes, Row.Clips.FallsApart};
+		for (const TCHAR* const Clip : Clips)
+		{
+			TestTrue(FString::Printf(TEXT("**BODY %d PLAYS THE MOVEMENTS OF ITS ARM: %s**"), Body + 1, Clip ? Clip : TEXT("nothing")),
+					 Clip && FString(Clip).EndsWith(FCataclysmImpBodies::bHeavyOnTheLeft[Body] ? TEXT("_HeavyL") : TEXT("_HeavyR")));
+		}
+	}
+	TestEqual(TEXT("CONTROL: another minion has one"), FCataclysmMinionBodies::FindAll(NAME_None, TEXT("Husk"), NAME_None).Num(), 1);
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

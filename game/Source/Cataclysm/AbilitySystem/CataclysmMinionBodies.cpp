@@ -338,9 +338,9 @@ TArray<const FCataclysmMinionBody*> FCataclysmMinionBodies::All()
 	return Rows;
 }
 
-const FCataclysmMinionBody* FCataclysmMinionBodies::Find(FName SkillRow, const FString& TypeName, FName DamageType)
+TArray<const FCataclysmMinionBody*> FCataclysmMinionBodies::FindAll(FName SkillRow, const FString& TypeName, FName DamageType)
 {
-	const FCataclysmMinionBody* Best = nullptr;
+	TArray<const FCataclysmMinionBody*> Best;
 	// A ROW THAT NAMES NOTHING FITS NOTHING.
 	int32 BestFit = 0;
 	for (const FCataclysmMinionBody* Row : All())
@@ -348,11 +348,21 @@ const FCataclysmMinionBody* FCataclysmMinionBodies::Find(FName SkillRow, const F
 		const int32 Fits = CataclysmMinionBodiesFile::Fit(*Row, SkillRow, FName(*TypeName), DamageType);
 		if (Fits > BestFit)
 		{
-			Best = Row;
+			Best.Reset();
 			BestFit = Fits;
+		}
+		if (Fits > 0 && Fits == BestFit)
+		{
+			Best.Add(Row);
 		}
 	}
 	return Best;
+}
+
+const FCataclysmMinionBody* FCataclysmMinionBodies::Find(FName SkillRow, const FString& TypeName, FName DamageType)
+{
+	const TArray<const FCataclysmMinionBody*> Fit = FindAll(SkillRow, TypeName, DamageType);
+	return Fit.IsEmpty() ? nullptr : Fit[0];
 }
 
 const FCataclysmMinionBody* FCataclysmMinionBodies::For(const ACataclysmMinion& Minion, FName AsPlacedBy)
@@ -363,7 +373,9 @@ const FCataclysmMinionBody* FCataclysmMinionBodies::For(const ACataclysmMinion& 
 		// A TRAP A ROW OF ITS OWN PLACED KNOWS THAT ROW, and has no summoning skill written on it.
 		SkillRow = Minion.SkillTrapOwnRow.RowName;
 	}
-	return Find(SkillRow, Minion.TypeName, DamageTypeInside(Minion));
+	const TArray<const FCataclysmMinionBody*> Fit = FindAll(SkillRow, Minion.TypeName, DamageTypeInside(Minion));
+	// EACH THE NEXT, by its place among all minions, so that one keeps its body however often it is asked for.
+	return Fit.IsEmpty() ? nullptr : Fit[Minion.SpawnOrder % Fit.Num()];
 }
 
 FName FCataclysmMinionBodies::DamageTypeInside(const ACataclysmMinion& Minion)
@@ -395,9 +407,9 @@ TArray<FString> FCataclysmMinionBodies::FilesOf(const FCataclysmMinionBody& Body
 TArray<FString> FCataclysmMinionBodies::FilesFor(TConstArrayView<FCataclysmWeaponSkill> Skills)
 {
 	TArray<FString> Files;
-	const auto Add = [&Files](const FCataclysmMinionBody* Body)
+	const auto Add = [&Files](const TArray<const FCataclysmMinionBody*>& Bodies)
 	{
-		if (Body)
+		for (const FCataclysmMinionBody* const Body : Bodies)
 		{
 			for (const FString& File : FilesOf(*Body))
 			{
@@ -411,17 +423,20 @@ TArray<FString> FCataclysmMinionBodies::FilesFor(TConstArrayView<FCataclysmWeapo
 		{
 			for (const FCataclysmMinionBody* Row : All())
 			{
-				Add(Row->SkillRow && FName(Row->SkillRow) == Skill.RowName ? Row : nullptr);
+				if (Row->SkillRow && FName(Row->SkillRow) == Skill.RowName)
+				{
+					Add({Row});
+				}
 			}
 		}
 		const FName DamageType = UCataclysmDamageCalculation::DamageTypeFromTags(Skill.Tags);
 		for (const FCataclysmMinionSpawn& Each : Skill.Params.Minions)
 		{
-			Add(Find(Skill.RowName, Each.Type, NAME_None));
+			Add(FindAll(Skill.RowName, Each.Type, NAME_None));
 		}
 		// ANY SKILL MAY BE TURNED INTO ONE by what is worn.
-		Add(Find(NAME_None, ACataclysmMinion::SkillTrapTypeName, DamageType));
-		Add(Find(NAME_None, ACataclysmMinion::SkillGadgetTypeName, DamageType));
+		Add(FindAll(NAME_None, ACataclysmMinion::SkillTrapTypeName, DamageType));
+		Add(FindAll(NAME_None, ACataclysmMinion::SkillGadgetTypeName, DamageType));
 	}
 	return Files;
 }
@@ -459,6 +474,7 @@ UStaticMeshComponent* FCataclysmMinionBodies::MakePart(AActor& Owner, USceneComp
 
 const FName FCataclysmMinionBodies::SeedNumber(TEXT("Seed"));
 const FName FCataclysmMinionBodies::FallsAtNumber(TEXT("FallsAt"));
+const FName FCataclysmMinionBodies::ServedNumber(TEXT("Served"));
 
 void FCataclysmMinionBodies::TellTheMaterials(UMeshComponent& Shown, FName Number, float Is)
 {

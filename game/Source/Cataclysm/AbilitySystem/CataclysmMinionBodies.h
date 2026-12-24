@@ -255,7 +255,13 @@ struct CATACLYSM_API FCataclysmMinionBodies
 
 	static TArray<const FCataclysmMinionBody*> All();
 
-	/** The row that fits best, or null. */
+	/**
+	 * The rows that fit best. MORE THAN ONE where a kind has several bodies: rows that name the same, each a mesh with bones. Its
+	 * minions wear them in turn.
+	 */
+	static TArray<const FCataclysmMinionBody*> FindAll(FName SkillRow, const FString& TypeName, FName DamageType);
+
+	/** The first of them, or null. */
 	static const FCataclysmMinionBody* Find(FName SkillRow, const FString& TypeName, FName DamageType);
 
 	/** The same, for a minion as it stands, or as one that this skill placed. */
@@ -284,8 +290,10 @@ struct CATACLYSM_API FCataclysmMinionBodies
 
 	/** From 0 to 1, another for each body: a servant's cloth swings by it. */
 	static const FName SeedNumber;
-	/** The second of the world in which a body falls apart: a servant's eyes go out from then on. */
+	/** The second of the world in which a body falls apart: a servant's eyes go out from then on, and an imp's coals. */
 	static const FName FallsAtNumber;
+	/** One for what serves the player: their own imp is white with ash, the enemy's is not. */
+	static const FName ServedNumber;
 
 	/** While one lives, the table holds these rows instead. For tests. */
 	struct CATACLYSM_API FScopedRows

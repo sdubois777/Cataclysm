@@ -52,9 +52,10 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
     "AbyssalWarden": (
         "ParagonGrux/Characters/Heroes/Grux/Animations",
         ("HitReact_Front", "HitReact_Back", "HitReact_Left", "HitReact_Right")),
+    # OUR OWN since 2026-12-23, for the arm that is heavy: `_HeavyR` or `_HeavyL` follows.
     "Imp": (
-        "ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee",
-        ("HitReact_Front", "HitReact_Back", "HitReact_Left", "HitReact_Right")),
+        "Models/Imp/Clips",
+        ("Imp_Struck_Front", "Imp_Struck_Back", "Imp_Struck_Left", "Imp_Struck_Right")),
     "CorruptedSentinel": (
         "ParagonMinions/Characters/Minions/Down_Minions/Animations/Siege",
         ("HitReact_Front_Planted", "HitReact_Back_Planted",
@@ -200,8 +201,20 @@ def body_class_of(creature: str) -> str:
     return "DressedCreature" if creature in DRESSED_BY_THE_SHARED_CLASS else creature
 
 
+def the_imps_clips() -> tuple[str, list[str]]:
+    """The Imp names its clips by the body it wears: `Imp_<movement>_Heavy<arm>`."""
+    bodies = without_comments(read(CHARACTERS / "CataclysmImpBodies.h"))
+    folder = re.search(r"ClipFolder\s*=\s*(TEXT\([^)]*\))", bodies)
+    assert folder and '"Imp_%s_Heavy%s"' in bodies, "CataclysmImpBodies.h no longer says where the Imp's clips are"
+    named = function_body(read(cpp_of("Imp")), "void ACataclysmImpCharacter::NameItsHitReactions")
+    assert "SetHitReactionClipsIn(FCataclysmImpBodies::ClipFolder" in named
+    return joined(folder.group(1)), [f"Imp_{joined(one)}" for one in LITERAL.findall(named)]
+
+
 def named_clips(creature: str) -> tuple[str, list[str]]:
     """The folder and the four names a creature passes to `SetHitReactionClipsIn`."""
+    if creature == "Imp":
+        return the_imps_clips()
     text = read(cpp_of(creature))
     code = without_comments(text)
     # THE CONSTRUCTOR'S, the body worn in play: a Voidling put into a body of its own names that body's clips besides.
@@ -250,6 +263,9 @@ def test_each_creature_loads_its_clips_where_it_loads_its_death_clips(creature: 
     owner = body_class_of(creature)
     body = function_body(read(cpp_of(owner)),
                          f"bool ACataclysm{owner}Character::ResolveBody")
+    if creature == "Imp":
+        assert "LoadItsClips()" in body
+        body = function_body(read(cpp_of(owner)), "void ACataclysmImpCharacter::LoadItsClips")
     assert "LoadHitReactionClips()" in body, (
         f"Cataclysm{creature}Character::ResolveBody never loads its hit-reaction "
         f"clips, so every flinch is chosen and none plays. Issue #745.")
@@ -358,7 +374,7 @@ def test_every_hit_reaction_clip_exists() -> None:
         on_disk = CONTENT / folder[len("/Game/"):]
         if not on_disk.is_dir():
             continue
-        for name in names:
+        for name in [f"{one}_Heavy{arm}" for one in names for arm in "RL"] if creature == "Imp" else names:
             asset = on_disk / f"{name}.uasset"
             assert asset.is_file(), (
                 f"Cataclysm{creature}Character names a hit reaction that does not "

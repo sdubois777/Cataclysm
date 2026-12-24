@@ -546,6 +546,8 @@ bool FCataclysmImpChasesWhatItAttacksTest::RunTest(const FString&)
 		AddError(TEXT("Could not summon an imp."));
 		return false;
 	}
+	// UP ALREADY: how it climbs out of the ground is no matter of this test.
+	Imp->StandsReady();
 	ON_SCOPE_EXIT { if (IsValid(Imp)) { Imp->Destroy(); } };
 
 	// IT IS WHERE IT WAS PUT, which it was not before. As a bare AActor with no

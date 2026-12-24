@@ -251,8 +251,8 @@ bool FCataclysmRisenImpShredTest::RunTest(const FString&)
 	TestEqual(TEXT("it is Summon Imp's kind"), Imp->TypeName, FString(TEXT("Imp")));
 	TestTrue(TEXT("it stands where the creature died"),
 			 FVector::Dist(Imp->GetActorLocation(), DiedAt) < 1.0f);
-	TestEqual(TEXT("it lasts Summon Imp's 20 seconds"), Imp->GetLifeSpan(),
-			  ImpLifetimeSeconds, 0.01f);
+	TestEqual(TEXT("it lasts Summon Imp's 20 seconds after it has risen"), Imp->GetLifeSpan(),
+			  ImpLifetimeSeconds + ACataclysmMinion::SecondsToRise(TEXT("Imp"), /*bRaisedByARule=*/true), 0.01f);
 	TestTrue(TEXT("and sets alight what it hits, as Summon Imp's does"),
 			 Imp->bBurnsWhatItHits);
 	return true;
@@ -642,7 +642,8 @@ bool FCataclysmNecrosisRiseTest::RunTest(const FString&)
 	TestTrue(TEXT("it is the player's"), UCataclysmCommand::CommanderOf(Imp) == Player);
 	TestTrue(TEXT("it stands where the creature fell"),
 		FVector::Dist2D(Imp->GetActorLocation(), Victim->GetActorLocation()) < 1.0f);
-	TestEqual(TEXT("it lasts the row's 10 seconds"), Imp->GetLifeSpan(), 10.0f, 0.01f);
+	TestEqual(TEXT("it lasts the row's 10 seconds after it has risen"), Imp->GetLifeSpan(),
+			  10.0f + ACataclysmMinion::SecondsToRise(TEXT("Imp"), /*bRaisedByARule=*/true), 0.01f);
 	return true;
 }
 
@@ -764,7 +765,8 @@ bool FCataclysmNecrosisRiseOutsideCapsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("it lasts the row's 5 seconds"), Risen->GetLifeSpan(), 5.0f, 0.01f);
+	TestEqual(TEXT("it lasts the row's 5 seconds after it has risen"), Risen->GetLifeSpan(),
+			  5.0f + ACataclysmMinion::SecondsToRise(TEXT("Imp"), /*bRaisedByARule=*/true), 0.01f);
 	TestEqual(TEXT("four imps are held"), Holder.Imps().Num(), HeldBefore + 1);
 	TestEqual(TEXT("and four minions stand"), MinionsInTheWorld(World), HeldBefore + 1);
 

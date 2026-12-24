@@ -257,17 +257,18 @@ namespace CataclysmMinionBodiesTest
 	TArray<FString> FaultsOf(TConstArrayView<const FCataclysmMinionBody*> Rows, TArray<FString>* NotMadeYet = nullptr)
 	{
 		TArray<FString> Faults;
-		TSet<FString> Keys;
+		/** Of each key named so far, whether every row of it has bones: a kind may have several such bodies and wears them in turn. */
+		TMap<FString, bool> Keys;
 		for (const FCataclysmMinionBody* Row : Rows)
 		{
 			const FString Key = FString::Printf(TEXT("%s/%s/%s"), Row->SkillRow ? Row->SkillRow : TEXT(""),
 												Row->TypeName ? Row->TypeName : TEXT(""), Row->DamageType ? Row->DamageType : TEXT(""));
-			bool bTwice = false;
-			Keys.Add(Key, &bTwice);
-			if (bTwice)
+			const bool* const bBonesBefore = Keys.Find(Key);
+			if (bBonesBefore && !(*bBonesBefore && Row->Skeletal))
 			{
 				Faults.Add(Key + TEXT(": named twice"));
 			}
+			Keys.Add(Key, Row->Skeletal && (!bBonesBefore || *bBonesBefore));
 			if (!Row->SkillRow && !Row->TypeName)
 			{
 				Faults.Add(Key + TEXT(": names neither a skill nor a type"));
@@ -1779,7 +1780,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesFirstBlow,
 /**
  * RULED 2026-12-23: what the player summons strikes or shoots for the first time when it has finished rising or unfolding, and
  * its time begins then. Two Barrow Guards, one made for 8 seconds and one that stands until it is destroyed, and a Ballista for
- * 8 seconds, each with an enemy in reach. CONTROLS: an Imp, which does not rise, strikes at once; a rule cannot order a blow of
+ * 8 seconds, each with an enemy in reach. CONTROLS: the Tyrant's minion, which does not rise, strikes at once; a rule cannot order a blow of
  * one that rises, and can when it stands.
  */
 bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
@@ -1806,8 +1807,8 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 	const FSummon Limited = Summon(TEXT("BarrowGuard"), -60.0f);
 	const FSummon Standing = Summon(TEXT("BarrowGuard"), -30.0f);
 	const FSummon Machine = Summon(TEXT("Ballista"), 30.0f);
-	const FSummon Imp = Summon(TEXT("Imp"), 60.0f);
-	for (const FSummon& Each : {Limited, Standing, Machine, Imp})
+	const FSummon Stands = Summon(TEXT("TyrantsMinion"), 60.0f);
+	for (const FSummon& Each : {Limited, Standing, Machine, Stands})
 	{
 		if (!TestTrue(TEXT("set-up: a summon and its enemy"), Each.Made && Each.Enemy))
 		{
@@ -1823,13 +1824,13 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 	TestTrue(TEXT("set-up: both take their time"), GuardRises > 0.6f && BallistaUnfolds > 0.3f && BallistaUnfolds < GuardRises);
 	TestEqual(TEXT("**THE GUARD LIVES LONGER BY WHAT IT NEEDS TO RISE**"), Limited.Made->GetLifeSpan(), 8.0f + GuardRises, 0.001f);
 	TestEqual(TEXT("**AND THE BALLISTA BY WHAT IT NEEDS TO UNFOLD**"), Machine.Made->GetLifeSpan(), 8.0f + BallistaUnfolds, 0.001f);
-	TestEqual(TEXT("CONTROL: the Imp has its 8 seconds"), Imp.Made->GetLifeSpan(), 8.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: the one that does not rise has its 8 seconds"), Stands.Made->GetLifeSpan(), 8.0f, 0.001f);
 	TestEqual(TEXT("what a second life would give is the 8 seconds alone"), Limited.Made->GrantedLifetimeSeconds, 8.0f, 0.001f);
 	TestFalse(TEXT("no rule can order a blow of one that rises"), Limited.Made->AnswerWithItsOwnBlow(Limited.Enemy, 1.0f));
 	TestFalse(TEXT("and an unfolding machine is none that can fire"), Machine.Made->CanFireAShotAt(Machine.Enemy));
 
 	Here.Run(0.35f);
-	TestTrue(TEXT("CONTROL: the Imp has struck"), Struck(Imp));
+	TestTrue(TEXT("CONTROL: the one that does not rise has struck"), Struck(Stands));
 	TestFalse(TEXT("**THE BALLISTA HAS NOT SHOT WHILE IT UNFOLDS**"), Struck(Machine));
 	Here.Run(0.4f);
 	TestTrue(TEXT("**IT SHOOTS WHEN IT STANDS**"), Struck(Machine));
@@ -1913,7 +1914,7 @@ bool FCataclysmBodiesUpInTime::RunTest(const FString&)
 					  Unfolds, Rule, 0.001f);
 		}
 	}
-	TestEqual(TEXT("four of Death's servants, the Ballista twice and the Bolt Turret"), Rising, 7);
+	TestEqual(TEXT("four of Death's servants, the Ballista twice, the Bolt Turret and the Imp's ten bodies"), Rising, 17);
 	return true;
 }
 

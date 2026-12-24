@@ -32,26 +32,25 @@
  * to that (UE 5.8 AnimSingleNodeInstanceProxy.cpp lines 331-350). `UCataclysmCreatureAnimInstance` plays them into a
  * slot over the creature's loop instead, and its static functions refuse an additive clip in single-node mode.
  *
- * THE ART. Every test that plays a clip needs the Paragon Minions pack, which is gitignored and exists only in the main
- * checkout. Without it each reports its skipped half and checks only what needs no clip. A window that is to prove
- * these copies the pack into its worktree first (never links it; see the decisions log).
+ * THE ART. The Imp's bodies and movements are our own, with hit reactions that are whole poses; the additive clips are the
+ * Paragon packs', which are gitignored and exist only in the main checkout, and here the Abyssal Warden's stand for them.
+ * Without its files a test reports its skipped half and checks only what needs no clip.
  *
  * NOT COMPILED AND NOT RUN BY THE SESSION THAT WROTE IT.
  */
 namespace CataclysmCreatureAnimTest
 {
-	ACataclysmImpCharacter* SpawnDressedImp(UWorld* World, const FVector& Where)
+	template <typename TCreature>
+	TCreature* SpawnDressed(UWorld* World, const FVector& Where)
 	{
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		ACataclysmImpCharacter* Imp =
-			World->SpawnActor<ACataclysmImpCharacter>(ACataclysmImpCharacter::StaticClass(), Where, FRotator::ZeroRotator,
-													  Params);
-		if (Imp)
+		TCreature* Made = World->SpawnActor<TCreature>(TCreature::StaticClass(), Where, FRotator::ZeroRotator, Params);
+		if (Made)
 		{
-			Imp->ResolveBody(/*bIncludeAnimation=*/true);
+			Made->ResolveBody(/*bIncludeAnimation=*/true);
 		}
-		return Imp;
+		return Made;
 	}
 
 	/** A bare skeletal mesh in single-node mode, wearing `Body`: the way every creature played its clips before. */
@@ -124,7 +123,7 @@ namespace CataclysmCreatureAnimTest
 
 /**
  * The guard. In single-node mode an additive clip is refused, as a loop or a one-shot; on the instance it plays into the
- * slot. CONTROL: the Imp's hit reaction is additive and its idle is not. Without the art, only what needs no clip:
+ * slot. CONTROL: the Warden's hit reaction is additive and its idle is not. Without the art, only what needs no clip:
  * nothing plays on a null mesh or a null clip, and the instance is not put on a mesh with no skeletal mesh asset.
  * Prints "ADDITIVE GUARD".
  */
@@ -151,20 +150,20 @@ bool FCataclysmCreatureAnimGuardTest::RunTest(const FString&)
 	TestFalse(TEXT("nothing loops on a null mesh"), UCataclysmCreatureAnimInstance::PlayLoop(nullptr, nullptr, true));
 	TestEqual(TEXT("nothing plays once on a null clip"), UCataclysmCreatureAnimInstance::PlayOneShot(Bare, nullptr), 0.0f);
 
-	ACataclysmImpCharacter* Imp = SpawnDressedImp(World, FVector::ZeroVector);
-	USkeletalMesh* Body = Imp && Imp->GetMesh() ? Imp->GetMesh()->GetSkeletalMeshAsset() : nullptr;
+	ACataclysmAbyssalWardenCharacter* Warden = SpawnDressed<ACataclysmAbyssalWardenCharacter>(World, FVector::ZeroVector);
+	USkeletalMesh* Body = Warden && Warden->GetMesh() ? Warden->GetMesh()->GetSkeletalMeshAsset() : nullptr;
 	UAnimSequence* HitReact =
-		Imp && Imp->HitReactionAnimations.IsValidIndex(0) ? Imp->HitReactionAnimations[0].Get() : nullptr;
-	if (!Body || !HitReact || !Imp->IdleAnimation)
+		Warden && Warden->HitReactionAnimations.IsValidIndex(0) ? Warden->HitReactionAnimations[0].Get() : nullptr;
+	if (!Body || !HitReact || !Warden->IdleAnimation)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so there is no additive clip: whether one is refused in "
+			TEXT("the Paragon Grux pack is not present, so there is no additive clip: whether one is refused in "
 				 "single-node mode and played into the slot on the instance was NOT checked."));
 		return true;
 	}
 
 	USkeletalMeshComponent* SingleNode = MakeSingleNodeMesh(World, Body);
-	if (!TestNotNull(TEXT("set-up: a single-node mesh wearing the Imp's body"), SingleNode))
+	if (!TestNotNull(TEXT("set-up: a single-node mesh wearing the Warden's body"), SingleNode))
 	{
 		return false;
 	}
@@ -174,30 +173,30 @@ bool FCataclysmCreatureAnimGuardTest::RunTest(const FString&)
 	const bool bSingleNodeLoop = UCataclysmCreatureAnimInstance::PlayLoop(SingleNode, HitReact, /*bLooping=*/true);
 	const int32 Refused = UCataclysmCreatureAnimInstance::AdditiveClipsRefused - RefusedBefore;
 
-	UCataclysmCreatureAnimInstance* Instance = UCataclysmCreatureAnimInstance::On(Imp->GetMesh());
-	const float InstanceOneShot = Instance ? UCataclysmCreatureAnimInstance::PlayOneShot(Imp->GetMesh(), HitReact) : 0.0f;
+	UCataclysmCreatureAnimInstance* Instance = UCataclysmCreatureAnimInstance::On(Warden->GetMesh());
+	const float InstanceOneShot = Instance ? UCataclysmCreatureAnimInstance::PlayOneShot(Warden->GetMesh(), HitReact) : 0.0f;
 	const bool bInSlot = Instance && Instance->IsPlayingSlotAnimation(HitReact, UCataclysmCreatureAnimInstance::SlotName);
 
 	AddInfo(FString::Printf(TEXT("ADDITIVE GUARD: %s additive %s, idle additive %s; single-node one-shot %.3f s, loop %s, "
-								 "refused %d; the Imp on the instance %s, one-shot %.3f s, in the slot %s"),
+								 "refused %d; the Warden on the instance %s, one-shot %.3f s, in the slot %s"),
 							*HitReact->GetName(), HitReact->IsValidAdditive() ? TEXT("yes") : TEXT("NO"),
-							Imp->IdleAnimation->IsValidAdditive() ? TEXT("YES") : TEXT("no"), SingleNodeOneShot,
+							Warden->IdleAnimation->IsValidAdditive() ? TEXT("YES") : TEXT("no"), SingleNodeOneShot,
 							bSingleNodeLoop ? TEXT("PLAYED") : TEXT("refused"), Refused,
 							Instance ? TEXT("yes") : TEXT("NO"), InstanceOneShot, bInSlot ? TEXT("yes") : TEXT("NO")));
 
-	TestTrue(TEXT("CONTROL: the Imp's hit reaction is an additive clip"), HitReact->IsValidAdditive());
-	TestFalse(TEXT("CONTROL: its idle is not"), Imp->IdleAnimation->IsValidAdditive());
+	TestTrue(TEXT("CONTROL: the Warden's hit reaction is an additive clip"), HitReact->IsValidAdditive());
+	TestFalse(TEXT("CONTROL: its idle is not"), Warden->IdleAnimation->IsValidAdditive());
 	TestEqual(TEXT("in single-node mode the additive clip is refused as a one-shot"), SingleNodeOneShot, 0.0f);
 	TestFalse(TEXT("and as a loop"), bSingleNodeLoop);
 	TestEqual(TEXT("and both refusals are counted"), Refused, 2);
-	TestNotNull(TEXT("the Imp plays on the instance"), Instance);
+	TestNotNull(TEXT("the Warden plays on the instance"), Instance);
 	TestTrue(TEXT("where the additive clip plays, for its length"), InstanceOneShot > 0.0f);
 	TestTrue(TEXT("into the slot"), bInSlot);
 	return true;
 }
 
 /**
- * The proof. A hit reaction played on the instance is added to the Imp's idle; played in single-node mode, the way it
+ * The proof. A hit reaction played on the instance is added to the Warden's idle; played in single-node mode, the way it
  * was, it is added to the reference pose. Measured as each pose's mean bone distance, in component space, from the idle
  * at the same moment and from the reference pose.
  *
@@ -220,9 +219,9 @@ bool FCataclysmCreatureAnimPoseTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	// TWO IMPS, ONE ONLY IDLING AND ONE FLINCHING OVER THE SAME IDLE, so the two poses are of the same moment.
-	ACataclysmImpCharacter* Idling = SpawnDressedImp(World, FVector::ZeroVector);
-	ACataclysmImpCharacter* Flinching = SpawnDressedImp(World, FVector(500.0f, 0.0f, 0.0f));
+	// TWO WARDENS, ONE ONLY IDLING AND ONE FLINCHING OVER THE SAME IDLE, so the two poses are of the same moment.
+	ACataclysmAbyssalWardenCharacter* Idling = SpawnDressed<ACataclysmAbyssalWardenCharacter>(World, FVector::ZeroVector);
+	ACataclysmAbyssalWardenCharacter* Flinching = SpawnDressed<ACataclysmAbyssalWardenCharacter>(World, FVector(500.0f, 0.0f, 0.0f));
 	USkeletalMesh* Body = Idling && Idling->GetMesh() ? Idling->GetMesh()->GetSkeletalMeshAsset() : nullptr;
 	UAnimSequence* HitReact = Flinching && Flinching->HitReactionAnimations.IsValidIndex(0)
 		? Flinching->HitReactionAnimations[0].Get()
@@ -230,21 +229,21 @@ bool FCataclysmCreatureAnimPoseTest::RunTest(const FString&)
 	if (!Body || !HitReact || !Idling->IdleAnimation)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so there is no pose to measure: whether a flinch is added to "
+			TEXT("the Paragon Grux pack is not present, so there is no pose to measure: whether a flinch is added to "
 				 "the idle rather than to the reference pose was NOT checked."));
 		return true;
 	}
 	USkeletalMeshComponent* IdleMesh = Idling->GetMesh();
 	USkeletalMeshComponent* FlinchMesh = Flinching->GetMesh();
 	USkeletalMeshComponent* SingleNode = MakeSingleNodeMesh(World, Body);
-	if (!TestNotNull(TEXT("set-up: the Imp plays on the instance"), UCataclysmCreatureAnimInstance::On(IdleMesh))
+	if (!TestNotNull(TEXT("set-up: the Warden plays on the instance"), UCataclysmCreatureAnimInstance::On(IdleMesh))
 		|| !TestNotNull(TEXT("set-up: and so does the second"), UCataclysmCreatureAnimInstance::On(FlinchMesh))
-		|| !TestNotNull(TEXT("set-up: a single-node mesh wearing the Imp's body"), SingleNode))
+		|| !TestNotNull(TEXT("set-up: a single-node mesh wearing the Warden's body"), SingleNode))
 	{
 		return false;
 	}
 
-	// BOTH IMPS IDLE; THE SECOND FLINCHES WITH NO BLEND IN, so the clip is fully on when the poses are read.
+	// BOTH IDLE; THE SECOND FLINCHES WITH NO BLEND IN, so the clip is fully on when the poses are read.
 	UCataclysmCreatureAnimInstance::PlayLoop(IdleMesh, Idling->IdleAnimation, /*bLooping=*/true);
 	UCataclysmCreatureAnimInstance::PlayLoop(FlinchMesh, Flinching->IdleAnimation, /*bLooping=*/true);
 	Advance(IdleMesh, 0.1f);
@@ -319,13 +318,13 @@ bool FCataclysmCreatureAnimDeathTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	ACataclysmImpCharacter* Dying = SpawnDressedImp(World, FVector::ZeroVector);
-	ACataclysmImpCharacter* Idling = SpawnDressedImp(World, FVector(500.0f, 0.0f, 0.0f));
+	ACataclysmImpCharacter* Dying = SpawnDressed<ACataclysmImpCharacter>(World, FVector::ZeroVector);
+	ACataclysmImpCharacter* Idling = SpawnDressed<ACataclysmImpCharacter>(World, FVector(500.0f, 0.0f, 0.0f));
 	USkeletalMesh* Body = Dying && Dying->GetMesh() ? Dying->GetMesh()->GetSkeletalMeshAsset() : nullptr;
 	if (!Body || !Dying->IdleAnimation || Dying->DeathAnimations.IsEmpty())
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so the Imp has no death clip: whether it plays once and holds "
+			TEXT("the Imp's bodies are not present, so it has no death clip: whether it plays once and holds "
 				 "its last pose on the instance was NOT checked."));
 		return true;
 	}
@@ -398,7 +397,7 @@ bool FCataclysmCreatureAnimDeathTest::RunTest(const FString&)
 
 namespace CataclysmCreatureAnimTest
 {
-	/** One creature of slice 2, checked as the Imp is: what was found, for the line the test prints. */
+	/** One creature of slice 2: what was found, for the line the test prints. */
 	struct FCreatureFlinch
 	{
 		bool bHasArt = false;
@@ -413,7 +412,7 @@ namespace CataclysmCreatureAnimTest
 
 	/**
 	 * Two of `TCreature`, one idling and one flinching over the same idle, read a third of the way into the flinch, as
-	 * the Imp's pose test reads them. Nothing measured without the art.
+	 * the pose test above reads them. Nothing measured without the art.
 	 */
 	template <typename TCreature>
 	FCreatureFlinch MeasureAFlinch(UWorld* World, const FVector& Where)
@@ -473,7 +472,7 @@ namespace CataclysmCreatureAnimTest
 /**
  * Slice 2 of issue #2976: the Corrupted Sentinel, the Hellhound, the Abyssal Warden, the Gatekeeper and the Succubus play
  * on the instance, and each one's hit reaction, an additive clip, is added to its idle and not to the reference pose.
- * Measured as the Imp's pose test measures it. Also: the Sentinel's planted shot, an additive clip, plays into the slot;
+ * Measured as the pose test above measures it. Also: the Sentinel's planted shot, an additive clip, plays into the slot;
  * and the Hellhound idles on a full-pose clip. A creature whose pack is absent is named in the skipped half. Prints
  * "SLICE 2 FLINCHES".
  */

@@ -143,11 +143,12 @@ def test_the_notes_no_longer_say_the_wind_ups_are_unmeasured():
 #: that alternate between several.
 BASIC_ATTACK_CLIPS = {
     "Attack_Biped_Melee_A": "CataclysmBruteCharacter.cpp",
-    "Attack_A_SetA": "CataclysmImpCharacter.cpp",
-    "Attack_B_SetA": "CataclysmImpCharacter.cpp",
-    "Attack_C_SetA": "CataclysmImpCharacter.cpp",
-    "Attack_D_SetA": "CataclysmImpCharacter.cpp",
-    "Attack_E_SetA": "CataclysmImpCharacter.cpp",
+    # THE VOIDLING'S, and the Imp's until 2026-12-23. The Imp's own three movements are held to these moments below.
+    "Attack_A_SetA": "CataclysmVoidlingCharacter.cpp",
+    "Attack_B_SetA": "CataclysmVoidlingCharacter.cpp",
+    "Attack_C_SetA": "CataclysmVoidlingCharacter.cpp",
+    "Attack_D_SetA": "CataclysmVoidlingCharacter.cpp",
+    "Attack_E_SetA": "CataclysmVoidlingCharacter.cpp",
     "Scorch_Primary_Fire_Med": "CataclysmHellhoundCharacter.cpp",
     "PrimaryAttack_LA_Fast": "CataclysmAbyssalWardenCharacter.cpp",
     "PrimaryAttack_RA_Fast": "CataclysmAbyssalWardenCharacter.cpp",
@@ -419,31 +420,25 @@ def imp_swipe_names() -> list[str]:
 
 
 def test_each_imp_swipe_waits_for_its_own_strike_or_for_the_mean():
-    """**THE ORDER IS THE WHOLE OF IT.** `RendStrikeSecondsFor` is indexed by
-    the same draw as `RendAnimationNames`, so a table written in a different
-    order than the names would give every swipe another swipe's moment and
-    every figure would still be right.
+    """**THE ORDER IS THE WHOLE OF IT.** `RendStrikeSecondsFor` is indexed by the same draw as `RendAnimationNames`.
 
-    A measured swipe must wait for ITS constant; an unmeasured one -- B and C,
-    which the notes record as not measured -- for the mean. Ruled 2026-11-02."""
-    names = imp_swipe_names()
-    table = imp_strike_table()
-    rows = strike_rows()
-    assert len(names) == len(table) == 5, (
-        f"the Imp has {len(names)} swipe names and {len(table)} strike times; "
-        f"RendStrikeSecondsFor needs one for each.")
-
-    for name, entry in zip(names, table, strict=True):
-        letter = name.split("_")[1]
-        if rows.get(name) == "not measured":
-            assert entry == "RendUnmeasuredStrikeSeconds", (
-                f"{name} is not measured, and RendStrikeSecondsFor gives it "
-                f"{entry} rather than the mean of the measured three.")
-        else:
-            assert entry == f"Rend{letter}StrikeSeconds", (
-                f"{name} is measured, and RendStrikeSecondsFor gives it {entry} "
-                f"rather than Rend{letter}StrikeSeconds -- another swipe's "
-                f"moment, or the mean.")
+    The moments are older than the movements: they were measured on the five
+    swipes A to E of the art pack, B and C not, which wait for the mean. Ruled
+    2026-11-02. The Imp's own three movements were made for these moments, and
+    each swipe must be drawn with the one whose blow falls nearest."""
+    assert imp_strike_table() == ["RendAStrikeSeconds", "RendUnmeasuredStrikeSeconds", "RendUnmeasuredStrikeSeconds",
+                                  "RendDStrikeSeconds", "RendEStrikeSeconds"]
+    lands = {name: constant(name, "CataclysmImpCharacter.h")
+             for name in ("RendAStrikeSeconds", "RendDStrikeSeconds", "RendEStrikeSeconds")}
+    lands["RendUnmeasuredStrikeSeconds"] = sum(lands.values()) / 3.0
+    bodies = without_comments((CHARACTER_DIR / "CataclysmImpBodies.h").read_text(encoding="utf-8"))
+    found = re.search(r"SwipeBlowSeconds\[3\]\s*=\s*\{([^}]*)\}", bodies)
+    assert found, "CataclysmImpBodies.h no longer says when the blows of the three swipes fall"
+    falls = [float(one) for one in re.findall(r"([\d.]+)f", found.group(1))]
+    assert len(falls) == 3
+    nearest = [f"Swipe_{1 + min(range(3), key=lambda k: abs(falls[k] - lands[one]))}" for one in imp_strike_table()]
+    assert imp_swipe_names() == nearest, (
+        f"the Imp's swipes are drawn with {imp_swipe_names()}, and the movements whose blows fall nearest are {nearest}")
 
 
 def test_the_imps_unmeasured_swipes_wait_for_the_mean_of_the_measured_three():

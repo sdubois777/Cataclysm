@@ -4714,6 +4714,8 @@ namespace CataclysmCompelHeldTest
 			{
 				return Read;
 			}
+			HeldMinion->StandsReady();
+			FreeMinion->StandsReady();
 			Held = HeldMinion;
 			Free = FreeMinion;
 		}
@@ -5043,6 +5045,8 @@ namespace CataclysmChorusHeldTest
 			{
 				return Read;
 			}
+			HeldMinion->StandsReady();
+			FreeMinion->StandsReady();
 			Held = HeldMinion;
 			Free = FreeMinion;
 		}

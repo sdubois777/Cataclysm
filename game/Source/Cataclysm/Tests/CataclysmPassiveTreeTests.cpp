@@ -16153,7 +16153,8 @@ bool FCataclysmPassiveKeptLongerOnARealCharacterTest::RunTest(const FString&)
 			AddError(TEXT("A minion could not be summoned."));
 			return -1.0f;
 		}
-		const float Lifespan = Minion->GetLifeSpan();
+		// WITHOUT THE SECONDS AN IMP NEEDS TO CLIMB OUT OF THE GROUND, which come on top.
+		const float Lifespan = Minion->GetLifeSpan() - ACataclysmMinion::SecondsToRise(TEXT("Imp"));
 		Minion->Destroy();
 		return Lifespan;
 	};

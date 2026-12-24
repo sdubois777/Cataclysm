@@ -8892,7 +8892,8 @@ namespace CataclysmStatExemptionTest
 		{
 			return;
 		}
-		Test.TestEqual(TEXT("and lasts the 7 seconds"), Risen->GetLifeSpan(), 7.0f, 0.01f);
+		Test.TestEqual(TEXT("and lasts the 7 seconds after it has risen"), Risen->GetLifeSpan(),
+					   7.0f + ACataclysmMinion::SecondsToRise(TEXT("Imp"), /*bRaisedByARule=*/true), 0.01f);
 	}
 
 	/**
@@ -26708,9 +26709,9 @@ bool FCataclysmMinionDurationFloorTest::RunTest(const FString&)
 		// THE SAME TWENTY `SummonImp` STATES, and not zero, which would be a
 		// minion that never leaves.
 		TestEqual(*FString::Printf(
-					  TEXT("at %.0f%% duration the imp keeps the stated lifetime"),
+					  TEXT("at %.0f%% duration the imp keeps the stated lifetime, which begins when it has risen"),
 					  Cut),
-				  Imp->GetLifeSpan(), 20.0f, 0.01f);
+				  Imp->GetLifeSpan(), 20.0f + ACataclysmMinion::SecondsToRise(TEXT("Imp")), 0.01f);
 	}
 	return true;
 }

@@ -245,6 +245,12 @@ public:
 	 */
 	static constexpr float BasicShapeSize = 100.0f;
 
+	/**
+	 * How high above its feet its body is seen to end, for one whose body is lower than its capsule: its bar and the numbers of
+	 * the blows on it hang there. Nought for every other, whose bounds say it (`UCataclysmCombatOverlay::AnchorHeightFor`).
+	 */
+	virtual float SeenHeightCm() const { return 0.0f; }
+
 	//~ IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	//~ End IAbilitySystemInterface

@@ -299,6 +299,11 @@ namespace CataclysmFourthSkillEnchantmentTest
 		{
 			Imp->GetWorld()->GetTimerManager().ClearAllTimersForObject(Brain);
 		}
+		if (Imp)
+		{
+			// UP ALREADY, for one that still climbs out of the ground is not ordered to strike.
+			Imp->StandsReady();
+		}
 		return Imp;
 	}
 
