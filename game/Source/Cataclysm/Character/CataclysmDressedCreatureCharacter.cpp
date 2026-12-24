@@ -8,6 +8,7 @@
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -19,6 +20,35 @@
 ACataclysmDressedCreatureCharacter::ACataclysmDressedCreatureCharacter()
 {
 	PrimaryActorTick.bCanEverTick = true;
+}
+
+void ACataclysmDressedCreatureCharacter::Wear(const FCataclysmVoidBody& Body, TConstArrayView<const TCHAR*> Attacks)
+{
+	BodyMeshPath = Body.MeshPath;
+	AnimationFolder = Body.AnimationFolder;
+	IdleClipName = Body.Idle;
+	JogClipName = Body.Walk;
+	DeathClipNames = {Body.Death};
+	for (const TCHAR* Attack : Attacks)
+	{
+		const FCataclysmVoidClip* Clip = Body.ClipOf(Attack);
+		AbilityClipNames.Add(Clip ? Clip->Clip : nullptr);
+		AbilityReleaseSeconds.Add(Clip ? Clip->StrikeSeconds : 0.0f);
+	}
+	for (const FCataclysmVoidClip& Swing : Body.Swings)
+	{
+		SwingClipNames.Add(Swing.Clip);
+		SwingStrikeSeconds.Add(Swing.StrikeSeconds);
+	}
+	BodyScale = Body.MeshScale;
+	AuthoredJogSpeedCmPerSecond = Body.WalkSpeedCmPerSecond;
+	LoopBlendSeconds = Body.LoopBlendSeconds;
+	CapsuleHalfHeightCm = Body.CapsuleHalfHeightCm;
+	GetCapsuleComponent()->InitCapsuleSize(Body.CapsuleRadiusCm, Body.CapsuleHalfHeightCm);
+	if (Body.Struck[0])
+	{
+		SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
+	}
 }
 
 void ACataclysmDressedCreatureCharacter::BeginPlay()
@@ -387,9 +417,9 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 		}
 
 		int32 Missing = (IdleAnimation ? 0 : 1) + (JogAnimation ? 0 : 1);
-		for (const TObjectPtr<UAnimSequence>& Clip : SwingAnimations)
+		for (int32 Index = 0; Index < SwingAnimations.Num(); ++Index)
 		{
-			Missing += Clip ? 0 : 1;
+			Missing += (SwingClipNames[Index] && !SwingAnimations[Index]) ? 1 : 0;
 		}
 		for (int32 Index = 0; Index < AbilityAnimations.Num(); ++Index)
 		{

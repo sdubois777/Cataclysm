@@ -29,6 +29,8 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::RiftDuelist:		return TEXT("RiftDuelist");
 	case ECataclysmDungeonCreature::Voidling:			return TEXT("Voidling");
 	case ECataclysmDungeonCreature::Angler:				return TEXT("Angler");
+	case ECataclysmDungeonCreature::Gorge:				return TEXT("Gorge");
+	case ECataclysmDungeonCreature::Splinterer:			return TEXT("Splinterer");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -151,6 +153,9 @@ int32 FCataclysmFloorPopulation::KindsPresent() const
 	return Kinds;
 }
 
+bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = false;
+bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = false;
+
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()
 {
 	// A FUNCTION-LOCAL STATIC RATHER THAN A FILE-SCOPE ONE. Unreal merges a
@@ -210,7 +215,35 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 		static const TArray<FPackKind> VoidKinds =
 			AndAGroupOf(WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::RiftDuelist),
 						{ ECataclysmDungeonCreature::Voidling, 3, 1.0f });
-		return VoidKinds;
+		// AND SINCE 2026-12-24 THE GORGE AND THE SPLINTERER, each only where its switch is on (`bTheGorgeIsPlaced`).
+		const auto WithTheTwo = [](bool bGorge, bool bSplinterer)
+		{
+			using ECreature = ECataclysmDungeonCreature;
+			TArray<FPackKind> Kinds = VoidKinds;
+			for (FPackKind& Kind : Kinds)
+			{
+				if (bGorge && Kind.Creature == ECreature::Brute)
+				{
+					Kind = { ECreature::Gorge, 1, Kind.Weight };
+				}
+				else if (bSplinterer && Kind.Creature == ECreature::CorruptedSentinel)
+				{
+					Kind = { ECreature::Splinterer, 1, Kind.Weight };
+				}
+				else if (bGorge && bSplinterer && Kind.Creature == ECreature::AbyssalWarden)
+				{
+					Kind = { ECreature::Gorge, 2, Kind.Weight, ECreature::Splinterer };
+				}
+				else if (bGorge && bSplinterer && Kind.Creature == ECreature::Imp)
+				{
+					Kind = { ECreature::Voidling, 3, Kind.Weight };
+				}
+			}
+			return Kinds;
+		};
+		static const TArray<FPackKind> WithThoseWhoWait[] = {
+			VoidKinds, WithTheTwo(true, false), WithTheTwo(false, true), WithTheTwo(true, true) };
+		return WithThoseWhoWait[(bTheGorgeIsPlaced ? 1 : 0) + (bTheSplintererIsPlaced ? 2 : 0)];
 	}
 	// WAR DRAWS SQUADS, NOT KINDS OF GROUP (`WarSquadMembers`), since War creature squads slice S1 (2026-12-12). Its
 	// roster is empty so nothing can draw a Demonic group for a War floor by asking here.
@@ -834,7 +867,10 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		{
 			FCataclysmEnemyPlacement Placement;
 			Placement.Cell = Plan.CellAt(Nearby[Member].Value);
-			Placement.Creature = Kind.Creature;
+			// THE OTHER KIND ONLY IN A WHOLE GROUP: one that is trimmed or halved is of the first alone.
+			Placement.Creature = Kind.LastOne != ECataclysmDungeonCreature::Count && Member == Kind.Count - 1
+				? Kind.LastOne
+				: Kind.Creature;
 			Placement.Pack = Pack;
 
 			Out.Enemies.Add(Placement);

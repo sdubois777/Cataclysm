@@ -1,0 +1,163 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Character/CataclysmGorgeCharacter.h"
+
+#include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmTerrain.h"
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmVoidBodies.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameplayTagContainer.h"
+
+// AS THE RIFT DUELIST'S CUTS, a blow of its own body on whoever stands there, and `Keyword.Charge` for the way it comes.
+const TCHAR* ACataclysmGorgeCharacter::BiteTags = TEXT("Type.Melee, Type.AOE.PointBlank, Keyword.Charge");
+
+ACataclysmGorgeCharacter::ACataclysmGorgeCharacter()
+{
+	ArchetypeRow = TEXT("Gorge");
+	CreatureLabel = TEXT("Gorge");
+	Wear(FCataclysmVoidBodies::Gorge(), {TEXT("Bite")});
+
+	MeleeReachCm = DesignedMeleeReachCm;
+	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
+	ResistancePercent = DesignedResistancePercent;
+	CritChancePercent = DesignedCritChancePercent;
+	CritMultiplierPercent = DesignedCritMultiplierPercent;
+	EvasionPercent = DesignedEvasionPercent;
+	NoticeRadiusCm = GorgeNoticeRadiusCm;
+	GetCharacterMovement()->MaxWalkSpeed = DesignedWalkSpeedCmPerSecond;
+	GetCharacterMovement()->RotationRate = FRotator(0.0f, DesignedTurnRateDegreesPerSecond, 0.0f);
+}
+
+TArray<FCataclysmEnemyAbility> ACataclysmGorgeCharacter::EnemyAbilities() const
+{
+	FCataclysmEnemyAbility Bite;
+	Bite.Name = TEXT("Bite");
+	Bite.MaxRangeCm = BiteLengthCm;
+	Bite.CooldownSeconds = BiteCooldownSeconds;
+	Bite.WindUpSeconds = BiteWindUpSeconds;
+	Bite.DamagePercent = BiteDamagePercent;
+	// SO ITS BRAIN TURNS IT TO ITS TARGET FIRST: the lane lies straight ahead of it.
+	Bite.Shape = ECataclysmSkillShape::Movement;
+	Bite.MarkerRadiusCm = BiteHalfWidthCm;
+	// IT DRAWS ITS OWN: its brain marks no lane narrower than two metres, and would mark one through a wall.
+	Bite.bDrawsNoMarker = true;
+	if (UCataclysmSkillEffects::IsPinned(this) || ACataclysmTerrain::IsHeldInAPit(this))
+	{
+		// HELD WHERE IT IS it cannot throw itself, and would mark a lane for nothing.
+		Bite.Phase = PhaseNeverReached;
+	}
+	return {Bite};
+}
+
+bool ACataclysmGorgeCharacter::IsItsMouthOpen() const
+{
+	const UWorld* World = GetWorld();
+	return World && MouthOpenedAtSeconds >= 0.0
+		&& World->GetTimeSeconds() < MouthOpenedAtSeconds + MouthStaysOpenSeconds + MouthShutsSeconds;
+}
+
+void ACataclysmGorgeCharacter::FindTheLane()
+{
+	LaneFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	const FVector Way = GetActorForwardVector().GetSafeNormal2D();
+	// TO THE WALL AND NOT THROUGH IT.
+	LaneTo = LaneFrom + Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), LaneFrom, Way, BiteLengthCm);
+}
+
+void ACataclysmGorgeCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
+{
+	Super::BeginEnemyAbilityWindUp(Index, Target);
+	if (Index != BiteAbility)
+	{
+		return;
+	}
+	FindTheLane();
+	MarkUntilTheStrike(BiteAbility, ACataclysmTelegraphMarker::ShowNarrowLine(
+		this, LaneFrom, LaneTo, BiteHalfWidthCm,
+		BiteWindUpSeconds + BiteFliesSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
+}
+
+void ACataclysmGorgeCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& /*AimedAt*/)
+{
+	if (Index != BiteAbility || !GetWorld())
+	{
+		return;
+	}
+	if (OwnMarkersAbility != BiteAbility)
+	{
+		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack.
+		FindTheLane();
+	}
+	LastBiteCaught = -1;
+	// IT ONLY CARRIES THE BODY, and touches nobody on the way: the lane is struck once, as it arrives.
+	BeginCharge(LaneTo, BiteLengthCm / BiteFliesSeconds, BiteHalfWidthCm, /*DamagePercent=*/0.0f);
+	bFlies = IsCharging();
+	if (!bFlies)
+	{
+		// REFUSED: held in a pit, or by Long Horizon, since the warning began.
+		DismissOwnMarkers();
+	}
+}
+
+void ACataclysmGorgeCharacter::BiteAsItArrives()
+{
+	bFlies = false;
+	DismissOwnMarkers();
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const FVector Up(0.0, 0.0, 90.0);
+	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(BiteTags);
+	LastBiteCaught = 0;
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInLine(World, this, LaneFrom + Up, LaneTo + Up, BiteHalfWidthCm))
+	{
+		UCataclysmSkillEffects::ApplyHit(this, One, BiteDamagePercent, HitTags);
+		++LastBiteCaught;
+	}
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		// WHOM IT BIT HAD THORNS.
+		return;
+	}
+	MouthOpenedAtSeconds = World->GetTimeSeconds();
+	UCataclysmDamageTakenMultiplier::Hold(this, OpenMouthDamageTakenMultiplier, MouthStaysOpenSeconds + MouthShutsSeconds);
+}
+
+void ACataclysmGorgeCharacter::StepItsOwnRules()
+{
+	if (!bFlies)
+	{
+		return;
+	}
+	if (UCataclysmSkillEffects::CannotAct(this) || UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself())
+	{
+		// STOPPED ON ITS WAY: `AdvanceCharge` has ended the charge for the same reasons.
+		bFlies = false;
+		CancelCharge();
+		DismissOwnMarkers();
+		return;
+	}
+	if (!IsCharging())
+	{
+		BiteAsItArrives();
+	}
+}
+
+void ACataclysmGorgeCharacter::HandleDeath()
+{
+	Super::HandleDeath();
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		bFlies = false;
+		MouthOpenedAtSeconds = -1.0;
+	}
+}

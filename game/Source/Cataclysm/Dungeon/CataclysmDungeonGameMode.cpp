@@ -113,6 +113,8 @@
 #include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmGorgeCharacter.h"
+#include "Character/CataclysmSplintererCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
@@ -2510,6 +2512,10 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmVoidlingCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Angler:
 		return ACataclysmAnglerCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Gorge:
+		return ACataclysmGorgeCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Splinterer:
+		return ACataclysmSplintererCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2667,6 +2673,14 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	// AND ITS ESCORT, 2026-12-23.
 	case ECataclysmDungeonCreature::Angler:
 		Build(AnglerRarityStep, AnglerHealth, AnglerAttackDamage, &AnglerArmour);
+		break;
+
+	// AND ITS HEAVY FIGHTER AND ITS FAR SHOOTER, 2026-12-24, who wears no armour.
+	case ECataclysmDungeonCreature::Gorge:
+		Build(GorgeRarityStep, GorgeHealth, GorgeAttackDamage, &GorgeArmour);
+		break;
+	case ECataclysmDungeonCreature::Splinterer:
+		Build(SplintererRarityStep, SplintererHealth, SplintererAttackDamage, nullptr);
 		break;
 
 	default:
@@ -3370,7 +3384,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		TEXT("Put %d creatures on the dungeon floor now and %d more arrive over "
 			 "the next %d frames, %d in all, in %d groups: %d Imps, %d "
 			 "Hellhounds, %d Brutes, %d Abyssal Wardens, %d Corrupted Sentinels, "
-			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists, %d Voidlings and %d Anglers. The floor has %d "
+			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists, %d Voidlings, %d Anglers, "
+			 "%d Gorges and %d Splinterers. The floor has %d "
 			 "walkable cells and the density asked for %d. No creature stands within %d cells of "
 			 "where the player arrives. It is %s, and its modifiers are worth "
 			 "%.1f. It is wave %d of this arena, it notices from %.1f times the "
@@ -3390,6 +3405,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::RiftDuelist),
 		Population.HowMany(ECataclysmDungeonCreature::Voidling),
 		Population.HowMany(ECataclysmDungeonCreature::Angler),
+		Population.HowMany(ECataclysmDungeonCreature::Gorge),
+		Population.HowMany(ECataclysmDungeonCreature::Splinterer),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
 		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn

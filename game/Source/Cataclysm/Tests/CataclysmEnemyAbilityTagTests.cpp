@@ -30,6 +30,8 @@
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmGorgeCharacter.h"
+#include "Character/CataclysmSplintererCharacter.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
@@ -166,6 +168,10 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmAnglerCharacter::PullTags },
 		{ TEXT("the Angler's Bolt"),
 		  ACataclysmAnglerCharacter::BoltTags },
+		{ TEXT("the Gorge's Bite"),
+		  ACataclysmGorgeCharacter::BiteTags },
+		{ TEXT("the Splinterer's Shard"),
+		  ACataclysmSplintererCharacter::ShardTags },
 	};
 
 	/**
@@ -708,6 +714,10 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmAnglerCharacter::PullTags, true, false },
 		{ TEXT("the Angler's Bolt"),
 		  ACataclysmAnglerCharacter::BoltTags, true, true },
+		{ TEXT("the Gorge's Bite"),
+		  ACataclysmGorgeCharacter::BiteTags, false, false },
+		{ TEXT("the Splinterer's Shard"),
+		  ACataclysmSplintererCharacter::ShardTags, true, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

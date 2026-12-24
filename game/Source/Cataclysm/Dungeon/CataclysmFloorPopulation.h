@@ -90,6 +90,13 @@ enum class ECataclysmDungeonCreature : uint8
 	 */
 	Angler,
 
+	/**
+	 * The Void's heavy fighter and its far shooter, 2026-12-24: on no floor until each has its own body
+	 * (`FCataclysmFloorPopulator::bTheGorgeIsPlaced`, `bTheSplintererIsPlaced`). After the Angler, for the same reason.
+	 */
+	Gorge,
+	Splinterer,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };
@@ -472,7 +479,21 @@ public:
 		ECataclysmDungeonCreature Creature = ECataclysmDungeonCreature::Imp;
 		int32 Count = 1;
 		float Weight = 1.0f;
+
+		/** The LAST of its `Count` is one of these; `Count`, the enumerator, is none and all are alike. 2026-12-24. */
+		ECataclysmDungeonCreature LastOne = ECataclysmDungeonCreature::Count;
 	};
+
+	/**
+	 * WHICH OF THE CREATURES THAT WAIT FOR THEIR OWN BODIES A FLOOR MAY HOLD. False until the body is in the game and seen;
+	 * with every one false each floor holds exactly the groups it held before. Constants in play: only a test writes them.
+	 *
+	 * On a Void floor the Gorge alone takes the two Brutes' group, one of it; the Splinterer alone the Corrupted Sentinel's.
+	 * With both, one of each takes the Abyssal Warden's, and three Voidlings the ten Imps', so that no Demonic creature is
+	 * left. The owner agreed to these groups on 2026-12-24.
+	 */
+	static bool bTheGorgeIsPlaced;
+	static bool bTheSplintererIsPlaced;
 
 	/**
 	 * Every kind of group a floor draws from.

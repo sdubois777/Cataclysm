@@ -127,10 +127,10 @@ public:
 	/**
 	 * WHAT "HEAVILY ARMOURED" MEANS, defined once here (the War Greataxe's Sundering Arc, issue #2972, ruled by the
 	 * coordinating session 2026-11-28): a creature whose ARCHETYPE row of `game/Data/EnemyArchetypes.csv` states an
-	 * `ArmorShare` above this, 1.0, the Baseline row's share. Today that is six rows: Brute (3.0), Corrupted_Sentinel
-	 * (2.2), Abyssal_Warden (3.5), Gatekeeper (2.5), and War's Shieldbearer (3.0) and Centurion (2.0), both 2026-12-10.
+	 * `ArmorShare` above this, 1.0, the Baseline row's share. Today that is seven rows: Brute (3.0), Corrupted_Sentinel
+	 * (2.2), Abyssal_Warden (3.5), Gatekeeper (2.5), and War's Shieldbearer (3.0) and Centurion (2.0), both 2026-12-10, and the Void's Gorge (3.5), 2026-12-24.
 	 * A row added with a share above 1.0 joins them without a change here.
-	 * `tools/tests/test_war_skills_warcry_and_sundering_arc.py` reads the CSV and pins those six.
+	 * `tools/tests/test_war_skills_warcry_and_sundering_arc.py` reads the CSV and pins those seven.
 	 */
 	static constexpr float HeavilyArmouredAboveArmorShare = 1.0f;
 

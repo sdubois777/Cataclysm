@@ -69,6 +69,8 @@ struct CATACLYSM_API FCataclysmVoidBody
 	/** Struck from the front, from behind, from the left, from the right. */
 	const TCHAR* Struck[4] = {nullptr, nullptr, nullptr, nullptr};
 	TArray<FCataclysmVoidClip> Attacks;
+	/** Its ordinary blows, played in turn; `Clip` may be null, and the blow then falls at the same moment unseen. */
+	TArray<FCataclysmVoidClip> Swings;
 
 	/** Turning on the spot, or null for the idle. */
 	const TCHAR* TurnLeft = nullptr;
@@ -130,4 +132,7 @@ struct CATACLYSM_API FCataclysmVoidBodies
 	static const FCataclysmVoidBody& Watcher();
 	static const FCataclysmVoidBody& DroppedEye();
 	static const FCataclysmVoidBody& Angler();
+	/** 2026-12-24. Both wear another creature's body until theirs are made, and no floor holds them before. */
+	static const FCataclysmVoidBody& Gorge();
+	static const FCataclysmVoidBody& Splinterer();
 };

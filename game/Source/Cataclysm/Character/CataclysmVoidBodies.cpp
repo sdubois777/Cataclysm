@@ -35,6 +35,10 @@ TArray<const TCHAR*> FCataclysmVoidBody::EveryClip() const
 	{
 		Names.Add(One.Clip);
 	}
+	for (const FCataclysmVoidClip& One : Swings)
+	{
+		Names.Add(One.Clip);
+	}
 	for (const TCHAR* One : Struck)
 	{
 		Names.Add(One);
@@ -185,6 +189,41 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Angler()
 		One.EyeBones = {TEXT("head")};
 		One.FeetBones = {TEXT("foot_l"), TEXT("foot_r")};
 		One.PullingHandBone = TEXT("hand_r");
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Gorge()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE WATCHER'S BODY AT ITS COMMON SIZE UNTIL ITS OWN IS MADE: wide, low and on four limbs, as this one will be.
+		FCataclysmVoidBody One = Watcher();
+		One.bStandsIn = true;
+		One.OpenedEnding = nullptr;
+		One.Asleep = One.Rise = One.PhaseChange = One.TurnLeft = One.TurnRight = nullptr;
+		One.Eyes.Reset();
+		One.Spit = FCataclysmVoidClip();
+		One.SpitBones.Reset();
+		One.SpitFrom.Reset();
+		One.Attacks = {{TEXT("Bite"), TEXT("Snap"), 1.5f}};
+		// THE BLOWS FALL WHEN THE AGREED ONES WILL. No clip of the Watcher's falls so soon.
+		One.Swings = {{TEXT("Slap"), nullptr, 0.6f}, {TEXT("Slap"), nullptr, 0.6f}};
+		One.CapsuleRadiusCm = 70.0f;
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Splinterer()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE ANGLER'S UNTIL ITS OWN IS MADE: tall and thin, as this one will be.
+		FCataclysmVoidBody One = Angler();
+		One.bStandsIn = true;
+		One.Attacks = {{TEXT("Shard"), TEXT("Bolt"), 0.5f}};
 		return One;
 	}();
 	return Body;

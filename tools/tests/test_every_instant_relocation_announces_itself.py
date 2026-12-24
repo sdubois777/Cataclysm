@@ -82,6 +82,8 @@ SITES = (
     # an Unreal test that checks where it arrives (Cataclysm.Diver., Cataclysm.Centurion.).
     ("Character/CataclysmDiverCharacter.cpp", "void ACataclysmDiverCharacter::LandTheDive(", 1),
     ("Character/CataclysmCenturionCharacter.cpp", "void ACataclysmCenturionCharacter::ReturnToTheSword(", 1),
+    # AND THE SPLINTERER, out of its second tear (2026-12-24). Its Unreal test checks where it comes out (Cataclysm.Splinterer.).
+    ("Character/CataclysmSplintererCharacter.cpp", "void ACataclysmSplintererCharacter::ComeOut(", 1),
     # AND THE CHAMPION, who appears at his first sword and runs to his second (2026-12-23). Its Unreal test checks where he
     # starts and ends (Cataclysm.FloorBosses.).
     ("Character/CataclysmChampionCharacter.cpp", "void ACataclysmChampionCharacter::RunBetweenTheSwords(", 1),
@@ -210,6 +212,7 @@ NOT_PLAYED = re.compile(r"(Shots|Film|Benchmark)\.cpp$")
 #: Each moves somebody ONCE for one cause: from place to place, or out of a body, a wall or a depth it ended in.
 JUMPS = frozenset({
     "ACataclysmCenturionCharacter::ReturnToTheSword",
+    "ACataclysmSplintererCharacter::ComeOut",
     "ACataclysmChampionCharacter::RunBetweenTheSwords",
     "ACataclysmDiverCharacter::LandTheDive",
     "ACataclysmDungeonGameMode::MovePhylacteryRevived",

@@ -2051,13 +2051,14 @@ def test_the_warden_ability_table_matches_the_data(warden_section,
 MELEE_REACH_CEILING_METRES = 2.0
 
 
-def test_exactly_three_melee_enemies_cannot_catch_the_player():
+def test_only_four_melee_enemies_cannot_catch_the_player():
     """The reason the Warden has a charge, the Gatekeeper a mortar and the Brute a rock.
 
     RECOMPUTED ACROSS EVERY ENEMY, because the claim in the Warden's subsection
-    is that these three are the only ones, and the three answers exist because of
-    it. A fourth enemy joining this list without its own answer would be one the
-    player walks away from and never fights.
+    is that these three are the only ones of the Demonic seven, and the three answers exist because of
+    it. Another enemy joining this list without its own answer would be one the
+    player walks away from and never fights. THE GORGE IS THE FOURTH (2026-12-24),
+    and its answer is its bite, thrown 5 metres in 0.35 seconds.
 
     MELEE, WHICH IS THE WORD THIS TEST ADDED. A first version of this checked
     every designed enemy and failed, because the Succubus also moves at 3.5 m/s
@@ -2079,11 +2080,11 @@ def test_exactly_three_melee_enemies_cannot_catch_the_player():
         if max(kind.move_speed, kind.chase_speed) < fastest_class:
             cannot_catch.append(name)
 
-    assert sorted(cannot_catch) == ["Abyssal Warden", "Brute", "Gatekeeper"], (
+    assert sorted(cannot_catch) == ["Abyssal Warden", "Brute", "Gatekeeper", "Gorge"], (
         f"these designed melee enemies cannot catch the fastest Demonic class "
-        f"at {fastest_class} m/s: {cannot_catch}. The design says exactly three "
+        f"at {fastest_class} m/s: {cannot_catch}. The design says exactly four "
         "-- the Abyssal Warden, whose answer is its charge, the Brute, whose "
-        "answer is its thrown rock, and the Gatekeeper, whose answer is its mortar. A new name here needs its own "
+        "answer is its thrown rock, the Gatekeeper, whose answer is its mortar, and the Gorge, whose answer is its bite. A new name here needs its own "
         "answer or it can be walked away from and never fought.")
 
 
@@ -3010,6 +3011,15 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
     # Its caster, 2026-12-23.
     ("Angler", "Angler", "Pull", "Radius"): (
         "a circle {n} metres in radius for",),
+    # Its heavy fighter and its far shooter, 2026-12-24.
+    ("Gorge", "Gorge", "Bite", "Range"): (
+        "It marks a lane {n} metres long",),
+    ("Gorge", "Gorge", "Bite", "cooldown"): (
+        "It bites every {n} seconds",),
+    ("Splinterer", "Splinterer", "Shard", "Range"): (
+        "a lane {n} metres long",),
+    ("Splinterer", "Splinterer", "Step Through", "Range"): (
+        "comes out of a second tear {n} metres away",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",

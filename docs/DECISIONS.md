@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Gorge and the Splinterer, the Void's heavy fighter and its far shooter, are written and stand on no floor yet
+
+**SAID FIRST.** Neither has a body, neither has been played, and nothing here has been built or run in Unreal when this is written. Each waits
+behind a switch of its own (`FCataclysmFloorPopulator::bTheGorgeIsPlaced` and `bTheSplintererIsPlaced`); with both off a Void floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": the six creatures and what each does (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: the Gorge and the Splinterer as
+recommended there, the Splinterer stepping away at 4 metres. No more groups than today until the fights are measured in the game.
+
+**JUDGEMENT, this session's:**
+- **The Gorge's lane is struck once, as it arrives**, and the flight itself touches nobody, so what is marked and what hurts are the same.
+- **A bite that is stopped on its way opens no mouth.** The open mouth is the price of a bite, and none was made.
+- **The softness is from every side.** A side that is softer than another could not be read off a creature that turns.
+- **The Splinterer must see the player**, as the Corrupted Sentinel must, though its shard starts elsewhere.
+- **A tear never opens on the way to the Splinterer**, within 60 degrees of it: the side it does not look from is what makes it itself.
+- **The Imps leave the Void with the last of the Demonic groups**, when both switches are on, and not with one of them.
+- **The Gorge's slap has no mark on the floor**, as agreed, though the simulation's rule would ask for one: an arm that rises for 0.6 seconds.
+
+---
+
 ## 2026-12-24 — The Watcher strikes from where its eyes and its limbs are, and it and the Angler wear their own bodies
 
 **SAID FIRST.** Neither body has been seen in the game when this is written. No damage and no warning's length changes.

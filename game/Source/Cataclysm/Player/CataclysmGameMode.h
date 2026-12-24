@@ -1039,6 +1039,25 @@ protected:
 	float AnglerAttackDamage = 12.0f;
 
 	/**
+	 * The Gorge's and the Splinterer's figures when `DT_EnemyArchetypes` has no row for them, 2026-12-24: the model's at tier 1
+	 * (`tools/tests/test_the_six_new_creatures_match_the_model.py`). The Splinterer has no armour. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float GorgeHealth = 748.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float GorgeArmour = 175.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float GorgeAttackDamage = 36.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float SplintererHealth = 250.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float SplintererAttackDamage = 12.0f;
+
+	/**
 	 * How many Imps to place. Zero for none.
 	 *
 	 * **TEN, WHICH IS THE ONLY FIGURE HERE THE DESIGN STATES OUTRIGHT.**
@@ -1485,6 +1504,15 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 AnglerRarityStep = -1;
+
+	/** Which rung each Gorge and each Splinterer spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 GorgeRarityStep = -1;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 SplintererRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.

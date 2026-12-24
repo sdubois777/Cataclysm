@@ -288,7 +288,9 @@ being sped up, and the creature starts an attack it has not finished.
 | Gunner | 1.5 s | `SpreadShot` | 1.23 s | 1.00 | Passes as authored |
 | Angler | 1.5 s | `Bolt` | 1.10 s | 1.00 | Passes as authored; our own clip |
 | Centurion | 1.6 s | `PrimaryAttack_A_Slow` | 1.20 s | 1.00 | Passes as authored |
+| Gorge | 2.0 s | `Slap_Left` | 1.30 s | 1.00 | Agreed length; its body and this clip are not made, and no floor holds it before |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
+| Splinterer | 2.5 s | `Bolt` | 1.10 s | 1.00 | The Angler's clip, until its own body is made; no floor holds it before |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
 
 **None of the seven Demonic enemies needs any compression** since the Corrupted Sentinel has movements of its own

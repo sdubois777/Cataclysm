@@ -221,6 +221,12 @@ protected:
 	 */
 	virtual bool StillStrikesInItsOwnMarkers() const { return false; }
 
+	/**
+	 * Takes everything of `Body` that this class names, in a constructor; `Attacks` are the names of its abilities in the order
+	 * of `EnemyAbilities`. For a creature with a body of our own.
+	 */
+	void Wear(const struct FCataclysmVoidBody& Body, TConstArrayView<const TCHAR*> Attacks);
+
 	// ---- What a subclass calls ---------------------------------------------------------------------------------------
 
 	/** The clip `Name` of `AnimationFolder`, or null when there is no name or no such clip. */

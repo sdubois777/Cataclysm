@@ -528,6 +528,16 @@ class Ability:
     #: Pull alone has one, 2026-12-23.
     way_out_metres: float = 0.0
 
+    #: A lane narrower than two metres that its creature marks itself. The rule
+    #: of one metre is about a circle with nowhere to walk; out of a narrow lane
+    #: one steps aside. 2026-12-24.
+    narrow_lane: bool = False
+
+    #: Said to have no marker by the page the owner agreed to, though its reach
+    #: and its interval would ask for one: the arm is seen to rise for 0.6
+    #: seconds. The Gorge's Slap, 2026-12-24.
+    unmarked_by_ruling: bool = False
+
     #: The first phase this ability is available from. 1 for every ability of
     #: every single-phase enemy, which is six of the seven.
     #:
@@ -607,10 +617,12 @@ def is_telegraphed(ability: Ability, kind: Archetype | str) -> bool:
     kind = archetype(kind) if isinstance(kind, str) else kind
     # A QUICK CAST DRAWS NO MARKER, by design rather than by the numbers: the
     # bolt in flight is its warning. Issue #2808.
-    if ability.quick_cast:
+    if ability.quick_cast or ability.unmarked_by_ruling:
         return False
     if ability.shape not in TELEGRAPHED_SHAPES:
         return False
+    if ability.narrow_lane:
+        return True
     if float(ability.params.get("Radius", 0.0)) < SMALLEST_USEFUL_MARKER_METRES:
         return False
     return (largest_telegraphed_radius(ability.cycle_seconds(kind))
@@ -997,6 +1009,10 @@ ATTACK_REACH: dict[str, float] = {
 
     # The Succubus's and the Lich's 8 metres. It pulls from 10. 2026-12-23.
     "Angler": 8.0,
+
+    # An arm's reach, and how far the Splinterer sees the player it shoots at. 2026-12-24.
+    "Gorge": 1.3,
+    "Splinterer": 14.0,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -2122,6 +2138,52 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             params={"Range": 8, "Radius": 0.5, "Speed": 1200},
             quick_cast=True,
             note="A bolt, fired half a second after it decides to, with no marker on the ground.",
+        ),
+    ),
+    "Gorge": (
+        Ability(
+            name="Bite",
+            shape="Movement",
+            slot="Heavy",
+            # A lane 1.6 metres wide, marked for 1.3 seconds. It is thrown down it in 0.35 seconds more, and strikes all of it as it arrives.
+            params={"Mode": "Charge", "Range": 5, "Radius": 0.8},
+            cooldown=5.0,
+            narrow_lane=True,
+            animation_seconds=1.3,
+            note="Throws itself 5 metres forward and bites whatever stands in the lane. Its mouth then stays open for "
+                 "1.5 seconds and shuts in 0.4; until it is shut it stands still and takes half as much damage again.",
+        ),
+        Ability(
+            name="Slap",
+            shape="Strike",
+            slot="Basic",
+            params={"Radius": 1.3, "Angle": 90, "MaxTargets": 1},
+            unmarked_by_ruling=True,
+            note="One arm comes down, then the other. Not telegraphed.",
+        ),
+    ),
+    "Splinterer": (
+        # IN THE ORDER THE GAME READS THEM: it leaves before it shoots.
+        Ability(
+            name="Step Through",
+            shape="Movement",
+            slot="Movement",
+            # Used when somebody is within 4 metres, which no parameter says. It hurts nobody.
+            params={"Mode": "Blink", "Range": 8},
+            cooldown=10.0,
+            note="When somebody is within 4 metres it goes into its tear, is gone for half a second and comes out of a "
+                 "second tear 8 metres away, which opens as it goes. While it is gone nothing strikes it.",
+        ),
+        Ability(
+            name="Shard",
+            shape="Projectile",
+            slot="Basic",
+            # THE RANGE IS THE LANE'S. It must see the player within 14 metres, its reach, and the lane begins at a tear 3 metres from them.
+            params={"Range": 8, "Radius": 0.4, "Speed": 2400},
+            narrow_lane=True,
+            animation_seconds=1.0,
+            note="A tear opens 3 metres from the player, on a side where the floor is free, and a shard flies out of it "
+                 "through the place where they stood. The lane is marked for 1 second.",
         ),
     ),
 }

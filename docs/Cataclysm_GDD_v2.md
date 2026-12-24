@@ -6178,6 +6178,8 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
 | Voidling | 0.9 s | 0.2 m | **No** |
 | Angler | 1.5 s | 1.2 m | **No**, for its basic attack |
+| Gorge | 2.0 s | 2.1 m | **No**, for its basic attack |
+| Splinterer | 2.5 s | 3.0 m | Yes: a lane 0.8 m wide |
 
   
 
@@ -6791,7 +6793,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge and the Splinterer on 2026-12-24.
 
   
 
@@ -8026,6 +8028,42 @@ It clings from further off than it bites, so what it bites is mostly the player'
 It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. With no group on the floor it pulls towards itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
 
 **One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, because nobody could walk out of that circle in time.
+
+### **The Gorge**
+
+**The Gorge is the Void's heavy fighter, one alone.** The project owner agreed to it on 2026-12-24. It is wide and low, on four thick limbs, and its whole back is a mouth. Its skin stops most of a blow: it has as much armour as the Abyssal Warden and 35% resistance. **No floor holds it until its own body is made** (`bTheGorgeIsPlaced`). Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Bite | Heavy | Movement | `Mode=Charge; Range=5; Radius=0.8` | a 5 s cooldown | Yes: a lane for 1.3 s |
+| Slap | Basic | Strike | `Radius=1.3; Angle=90; MaxTargets=1` | its 2.0 s attack interval | No |
+
+#### **It is soft while its mouth is open**
+
+It marks a lane 5 metres long and 1.6 metres wide straight ahead of it and draws back. Then it throws itself down the lane in 0.35 seconds and bites whoever stands in it as it arrives, for 300% of its damage. After that its mouth stays open for 1.5 seconds and shuts in 0.4. Until it is shut it stands still, begins nothing and takes half as much damage again, from every side. It bites every 5 seconds. Stunned or pinned on its way, it bites nobody and its mouth does not open.
+
+Between bites one arm comes down on whoever stands in front of it, then the other, 0.6 seconds after it is raised.
+
+### **The Splinterer**
+
+**The Splinterer is the Void's far shooter, one alone, and the only one whose shot does not come from it.** The project owner agreed to it on 2026-12-24. It is thin, upright and made of splinters round a tear in the air. A third of its health again is energy shield, and it wears no armour. **No floor holds it until its own body is made** (`bTheSplintererIsPlaced`).
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Step Through | Movement | Movement | `Mode=Blink; Range=8` | a 10 s cooldown | No: the second tear shows where |
+| Shard | Basic | Projectile | `Range=8; Radius=0.4; Speed=2400` | its 2.5 s attack interval | Yes: a lane for 1.0 s |
+
+#### **Its shard comes from the side or from behind**
+
+It must see the player within 14 metres. A second tear opens 3 metres from the player, on a side where the floor is free and never on the way to the Splinterer, and a lane 8 metres long and 0.8 metres wide is marked from there through the place where the player stands. A second later a shard flies down the lane and strikes everybody in it for 200% of its damage. Where the player is walled in on every other side, the tear opens between the two.
+
+#### **Somebody near makes it leave**
+
+When somebody is within 4 metres it goes into its tear, is gone for half a second and comes out of a second tear 8 metres away, straight away from them where the floor allows. While it is gone nothing strikes it; what already burns in it goes on. With less than 5 metres of free floor on every side it stays and shoots.
+
+#### **Where the two stand**
+
+With both bodies in the game no Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and three Voidlings the ten Imps'.
 
 # **XI. Cataclysm Quest Mechanics**
 
