@@ -290,10 +290,6 @@ STEPS = (
     ("Dungeon/CataclysmSoulEmber.cpp", "void ACataclysmSoulEmber::PlaceAt("),
 )
 
-#: CORRECTED ON feat/sentinel-own-body, WHICH HAS NOT LANDED. Take this line and its two uses away when it has: until then
-#: the climb still teleports in every frame, and a test here skips and says so.
-CORRECTED_ELSEWHERE = "ACataclysmEnemyCharacter::StepTheClimb"
-
 #: What moves a body: a location set, an offset, the movement component, or the one function of the Warlord's leaps.
 MOVES = re.compile(r"\b(SetActorLocation|MoveWithoutSticking|SafeMoveUpdatedComponent|PlaceOnTheLeap)\(")
 
@@ -314,7 +310,7 @@ def test_every_teleport_is_a_jump_or_says_why_it_is_not_seen():
         if path.suffix in (".cpp", ".h") and "Tests" not in path.parts and not NOT_PLAYED.search(path.name):
             found |= functions_that_teleport(without_comments(path.read_text(encoding="utf-8")))
     known = JUMPS | set(TELEPORT_AGAIN_AND_AGAIN)
-    new = found - known - {CORRECTED_ELSEWHERE}
+    new = found - known
     assert not new, (
         f"{sorted(new)} teleport and are not listed here. IS IT ONE STEP OF A MOVEMENT that goes on over several frames? "
         "Then move it without ETeleportType::TeleportPhysics and add it to STEPS, because a teleport in every frame is "
@@ -327,8 +323,6 @@ def test_every_teleport_is_a_jump_or_says_why_it_is_not_seen():
 def test_a_step_of_a_movement_is_not_a_teleport(relative, signature):
     body = body_of(without_comments((SOURCE / relative).read_text(encoding="utf-8")), signature)
     assert MOVES.search(body), f"{signature} no longer moves anybody, so it proves nothing here: name what does"
-    if CORRECTED_ELSEWHERE in signature and TELEPORT.search(body):
-        pytest.skip(f"{signature} still teleports in every frame; its correction is on another branch")
     assert not TELEPORT.search(body), (
         f"{signature} runs in every frame of a movement and teleports: the renderer is told in each frame that nothing "
         "moved, and the body is drawn grainy and without motion blur")
