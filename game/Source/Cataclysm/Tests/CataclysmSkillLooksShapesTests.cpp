@@ -3537,6 +3537,54 @@ bool FCataclysmLooksOwnCurseEndsTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksOwnFireTest,
+							"Cataclysm.SkillLooksShapes.ConflagrationsFlamesGoWithItsOwnFireThoughAnothersBurnStandsOn")
+
+/** The burn lasts four seconds and is laid anew every second. SOMETHING ELSE'S BURN AND SHRED STAND ON for thirty. */
+bool FCataclysmLooksOwnFireTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Fire = TEXT("Demonic_All_Aura");
+	const FGameplayTag Shred = UCataclysmSkillShapes::StatusTagFor(TEXT("Shred"));
+	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+	Signs = FSigns();
+	WornAt = {{FName(Fire), EMoment::Cursed}};
+	ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+	FSkillInUse Scene(TEXT("Wand"), Fire);
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(2.0f * M, 0.0f, 0.0f));
+	const auto LayAnothers = [&]()
+	{
+		return UCataclysmSkillEffects::ApplyDamageOverTime(Scene.User.Character, Enemy, 1.0f, 30.0f, Burn, /*bScalesWithInstigator=*/false)
+			&& UCataclysmSkillEffects::ApplyNamedEffect(Scene.User.Character, Enemy, Shred, 30.0f, 10.0f, TEXT("Demonic"));
+	};
+	if (!TestTrue(TEXT("set-up: the aura and an enemy"), Scene.Its && Enemy)
+		|| !TestTrue(TEXT("set-up: the enemy burns already and has its resistance cut"), LayAnothers())
+		|| !TestTrue(TEXT("set-up: it is switched on"), Scene.User.UseAimedAt(*Scene.Its, FVector(M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 0.5f);
+	TestEqual(TEXT("**ANOTHER'S FIRE SHOWS NO FLAMES OF THE AURA'S**"), Signs.Lasting.Num(), 0);
+	CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+	if (!TestEqual(TEXT("**ITS OWN DOES**, from the first pulse on"), Signs.Lasting.Num(), 1))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<AActor> Its = Signs.Lasting[0];
+	CataclysmTestWorld::RunClock(Scene.World, 6.0f);
+	TestTrue(TEXT("**LAID ANEW EVERY SECOND, THE SAME ONE GOES ON** past the burn's four"), Its.IsValid() && Signs.Lasting.Num() == 1);
+	Scene.User.System->CancelAbilityHandle(Scene.Its->GetCurrentAbilitySpecHandle());
+	TestTrue(TEXT("set-up: another's burn and Shred are laid again"), LayAnothers());
+	CataclysmTestWorld::RunClock(Scene.World, 2.0f);
+	TestTrue(TEXT("**IT STAYS AFTER THE AURA WHILE THE AURA'S FIRE LASTS**"), Its.IsValid());
+	CataclysmTestWorld::RunClock(Scene.World, 2.5f);
+	TestTrue(TEXT("CONTROL: the enemy still burns and its resistance is still cut"),
+			 UCataclysmSkillEffects::HasTag(Enemy, Burn) && UCataclysmSkillEffects::HasTag(Enemy, Shred));
+	TestFalse(TEXT("**AND GOES WITH IT, THOUGH ANOTHER'S BURN STANDS ON**"), Its.IsValid());
+	return true;
+}
+
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksRingGrowsTest,
 							"Cataclysm.SkillLooksShapes.AnAurasRingIsAsWideAsItReachesWhenThatChangesWhileItIsOn")
 
@@ -3618,6 +3666,18 @@ bool FCataclysmLooksTetherRoomTest::RunTest(const FString&)
 	TestFalse(TEXT("ended by something else, it counts as drawn no more"), Line->IsDrawn());
 	Line->DrawItself();
 	TestTrue(TEXT("**AND IS DRAWN AGAIN**"), Signs.Lasting.Num() == 2 && Line->IsDrawn());
+
+	// THE SAME TWO BOUND ONCE MORE, the other way round: one chain is seen between them, until that line has gone.
+	ACataclysmTether* const Second = ACataclysmTether::Bind(Scene.User.Character, {Line->Second.Get(), Line->First.Get()}, 500.0f, 20.0f, 50.0f, Tether);
+	if (!TestNotNull(TEXT("set-up: they are bound again"), Second))
+	{
+		return false;
+	}
+	Second->DrawItself();
+	TestTrue(TEXT("**TWO BOUND TWICE HAVE ONE CHAIN**"), Signs.Lasting.Num() == 2 && !Second->IsDrawn());
+	Line->Destroy();
+	Second->DrawItself();
+	TestTrue(TEXT("**WHICH STAYS WHEN THE FIRST LINE ENDS**"), Signs.Lasting.Num() == 3 && Second->IsDrawn());
 	return true;
 }
 

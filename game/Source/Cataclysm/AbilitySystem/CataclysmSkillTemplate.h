@@ -1642,6 +1642,9 @@ public:
 	 */
 	TArray<FGameplayTag> WhatItsBlowsLeave() const;
 
+	/** This skill's own blow has just set `Enemy` alight, or made the fire on it last longer. For a skill that shows its own fire on whom it burns. */
+	virtual void NoteSetAlight(AActor& Enemy) {}
+
 	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
 	static constexpr double SeenAsDraggedCm = 30.0;
 

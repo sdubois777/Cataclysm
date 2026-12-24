@@ -5817,10 +5817,13 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// ailment of the table. The new-code drawbacks' slice 5, 2026-12-18 (D2-4).
 		if (Params.bBurns && bLanded && CataclysmChanceRolls::HitMayInflictAilments(Self, Resolved.bWasCritical))
 		{
-			UCataclysmSkillEffects::ApplyBurn(Self, Target, Dealt,
-											  /*bScalesWithInstigator=*/true,
-											  /*bBurnIsDesigned=*/true,
-											  /*DealtBy=*/nullptr, /*Skill=*/this);
+			if (UCataclysmSkillEffects::ApplyBurn(Self, Target, Dealt,
+												  /*bScalesWithInstigator=*/true,
+												  /*bBurnIsDesigned=*/true,
+												  /*DealtBy=*/nullptr, /*Skill=*/this))
+			{
+				NoteSetAlight(*Target);
+			}
 		}
 
 		// AND THE AILMENT A ROW STATES, BY THE SAME RULE AS THE BURN ABOVE. Issue #2580, [N1], ruled by the owner

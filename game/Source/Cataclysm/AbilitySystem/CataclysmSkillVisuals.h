@@ -405,6 +405,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
 													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f, bool bFromADevice = false,
 													  bool bLaterBlow = false);
+	/** REFUSED BY THE COMPILER: a yes or no where the seconds belong, which it would otherwise take as one second or none and say nothing. */
+	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
+													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
+													  ECataclysmVisualMoment Moment, bool, bool = false) = delete;
 
 	/**
 	 * Puts a skill's `HeldLine` effects from the first of these to the last, and takes them off once the first carries none of `KeptBy` any
@@ -471,6 +475,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 
 	/** What keeps one of these on an enemy: its own condition when its row names one, else `KeptBy`. */
 	static TArray<FGameplayTag> WhatKeeps(const FCataclysmSkillVisual& Visual, TConstArrayView<FGameplayTag> KeptBy);
+
+	/** What `BeginWound` gave a latest end ends this many seconds from now instead: the same was laid again. Nothing for what has none. */
+	static void KeepFor(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Seconds);
 
 	/** Draws looks that last this many times as large as they are now. */
 	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);

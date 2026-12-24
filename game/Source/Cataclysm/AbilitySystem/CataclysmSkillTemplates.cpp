@@ -21291,6 +21291,23 @@ void UCataclysmAuraSkill::ActivateAbility(
 	DrawWhoIsInside();
 }
 
+void UCataclysmAuraSkill::NoteSetAlight(AActor& Enemy)
+{
+	const UWorld* const World = GetWorld();
+	if (!World || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+	{
+		return;
+	}
+	// AS LONG AS THIS BURN ALONE LASTS on that enemy, as `ApplyDamageOverTime` works it out from the user's stats and the enemy's.
+	FGameplayTagContainer Asked(SkillTags);
+	Asked.AddTag(UCataclysmSkillEffects::BurnTag());
+	FGameplayTagContainer Laid(UCataclysmSkillEffects::BurnTag());
+	Laid.AddTag(UCataclysmDamageCalculation::DamageOverTimeTag());
+	const float Seconds = UCataclysmSkillEffects::DamageOverTimeNumbers(
+		UCataclysmTargeting::AbilitySystemOf(Avatar()), /*DamagePerTick=*/1.0f, UCataclysmSkillEffects::BurnNumbers().DurationSeconds, Asked).DurationSeconds;
+	OwnFireUntil.Add(&Enemy, World->GetTimeSeconds() + UCataclysmDebuffs::DurationOn(UCataclysmTargeting::AbilitySystemOf(&Enemy), Seconds, Laid));
+}
+
 void UCataclysmAuraSkill::DrawWhoIsInside()
 {
 	AActor* const Self = Avatar();
@@ -21299,17 +21316,33 @@ void UCataclysmAuraSkill::DrawWhoIsInside()
 		return;
 	}
 	const FName Type = TypeItsEffectsAreDrawnAs();
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (auto It = OwnFireUntil.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || It.Value() <= Now)
+		{
+			It.RemoveCurrent();
+		}
+	}
 	const auto ShowOnThem = [&](TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>>& Shown, ECataclysmVisualMoment Moment,
-								const TArray<FGameplayTag>& Laid)
+								const TArray<FGameplayTag>& Laid, bool bOnlyItsOwnFire)
 	{
 		// FOR AS LONG AS IT CARRIES WHAT THE AURA LAYS, outside as well and after the aura is over, and for as long as it is inside one that
 		// lays nothing. An enemy that wears it gets no second one, and one it could not be laid on gets none.
 		TArray<AActor*> Inside = EnemiesInsideAnyRing();
-		const auto Carries = [&Laid](const AActor* One)
+		const auto Carries = [&](AActor* One)
 		{
-			return Laid.ContainsByPredicate([One](const FGameplayTag& Each) { return UCataclysmSkillEffects::HasTag(One, Each); });
+			return (!bOnlyItsOwnFire || OwnFireUntil.Contains(One)) && Laid.ContainsByPredicate([One](const FGameplayTag& Each) { return UCataclysmSkillEffects::HasTag(One, Each); });
 		};
 		EndOnWhoeverLeft(Shown, [&](AActor* One) { return Laid.IsEmpty() ? Inside.Contains(One) : Carries(One); });
+		if (bOnlyItsOwnFire)
+		{
+			// SET ALIGHT AGAIN, IT GOES ON, and is not begun anew.
+			for (const auto& One : Shown)
+			{
+				FCataclysmSkillVisuals::KeepFor(One.Value, static_cast<float>(OwnFireUntil.FindRef(One.Key) - Now));
+			}
+		}
 		const FVector Centre = PulseCentre();
 		Inside.StableSort([&Centre](const AActor& One, const AActor& Other)
 		{
@@ -21332,7 +21365,8 @@ void UCataclysmAuraSkill::DrawWhoIsInside()
 			else
 			{
 				// THIS ONE ENDS BY ITSELF with what it carries, after the aura as well (`EndItsRings`).
-				Shown.Add(One, FCataclysmSkillVisuals::BeginWound(*Self, *One, LooksAs(), Type, One->GetActorLocation(), Laid, Moment));
+				Shown.Add(One, FCataclysmSkillVisuals::BeginWound(*Self, *One, LooksAs(), Type, One->GetActorLocation(), Laid, Moment,
+																  bOnlyItsOwnFire ? static_cast<float>(OwnFireUntil.FindRef(One) - Now) : 0.0f));
 			}
 		}
 	};
@@ -21344,11 +21378,16 @@ void UCataclysmAuraSkill::DrawWhoIsInside()
 	const bool bShowsTheAilment = !OfTheAilment.IsEmpty() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Wound);
 	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
 	{
-		ShowOnThem(ShownOnEnemies, ECataclysmVisualMoment::Cursed, bShowsTheAilment && !Named.IsEmpty() ? Named : WhatItsBlowsLeave());
+		// AND THE FIRE OF AN AURA THAT SETS ALIGHT IS THAT SKILL'S OWN (Conflagration's flames at the feet): it goes with the aura's own burn,
+		// though somebody else's burn or the aura's Shred stands on.
+		const bool bNamedOnly = bShowsTheAilment && !Named.IsEmpty();
+		const bool bOwnFire = Params.bBurns && !bNamedOnly;
+		ShowOnThem(ShownOnEnemies, ECataclysmVisualMoment::Cursed,
+				   bNamedOnly ? Named : bOwnFire ? TArray<FGameplayTag>{UCataclysmSkillEffects::BurnTag()} : WhatItsBlowsLeave(), bOwnFire);
 	}
 	if (bShowsTheAilment)
 	{
-		ShowOnThem(WoundsOnEnemies, ECataclysmVisualMoment::Wound, OfTheAilment);
+		ShowOnThem(WoundsOnEnemies, ECataclysmVisualMoment::Wound, OfTheAilment, /*bOnlyItsOwnFire=*/false);
 	}
 	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Sheltered))
 	{

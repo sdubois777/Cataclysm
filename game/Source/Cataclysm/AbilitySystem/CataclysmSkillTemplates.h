@@ -8203,6 +8203,12 @@ private:
 	 * takes it off whoever it no longer does. As many as may show it at once. Asked when the rings are, which end both.
 	 */
 	void DrawWhoIsInside();
+	/**
+	 * Until when the aura's OWN fire lasts on each enemy it has set alight. By the clock and not by the burn on the enemy: only one burn stands
+	 * on an enemy, the strongest of all that were laid, whoever laid it.
+	 */
+	TMap<TWeakObjectPtr<AActor>, double> OwnFireUntil;
+	virtual void NoteSetAlight(AActor& Enemy) override;
 	/** What each wears. EMPTY FOR AN ENEMY whose look ends by itself with what the aura laid on it. */
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnEnemies;
 	/** And the sign of its ailment (`Wound`), for a skill with a look for that beside `Cursed`. It ends with the ailment alone. */

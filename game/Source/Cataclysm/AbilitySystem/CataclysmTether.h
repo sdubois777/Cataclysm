@@ -173,6 +173,8 @@ private:
 	FName LooksAs;
 	FName LooksDamageType;
 	void KeepItsLooks(const UGameplayAbility* MadeBy);
+	/** Whether another line of the same skill is drawn between the same two. */
+	bool IsDrawnByAnother() const;
 	/** Whose skill made it. The burn is credited to this character. */
 	UPROPERTY()
 	TWeakObjectPtr<AActor> Caster;
