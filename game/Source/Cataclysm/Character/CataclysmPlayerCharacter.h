@@ -448,6 +448,15 @@ public:
 	 */
 	void SetSightDarkness(float RadiusCm);
 
+	/**
+	 * The camera's exposure and vignette while sight is limited. The level's exposure is 1, so this is half a stop darker.
+	 *
+	 * IT WAS -1 AND 1 ON THE GREY CUBES. The level's own light is a stop and a half darker since 2026-12-23, and with
+	 * those a creature within the sight was as black as the picture's edge.
+	 */
+	static constexpr float LimitedSightExposure = 0.5f;
+	static constexpr float LimitedSightVignette = 0.7f;
+
 	/** The sight the camera is darkened for, or 0. For tests, which have no renderer to look at. */
 	float SightDarknessRadiusCm() const { return SightDarknessRadius; }
 

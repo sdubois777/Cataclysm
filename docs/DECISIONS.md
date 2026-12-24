@@ -2,6 +2,25 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — Motion blur is off in the whole game
+
+**SAID FIRST.** Nobody has played it. That it smears the floor while the player runs is worked out and not yet seen: no picture of a running player with
+and without it had been compared when this was written.
+
+**THE COORDINATING SESSION DECIDED IT** on 2026-12-24. The owner is told and may object.
+
+Nobody had chosen motion blur: the engine turns it on by itself, with an amount of 0.5 worked out for 30 frames a second. That smears about 17 ms of
+movement at any frame rate: the floor, by the coordinating session's figure about 8 cm of it, and whatever crosses the picture while the player runs. In
+pictures of the Void's effects with and without it, it smeared the Void's mouth while that opens and shuts. It is not why the Void's thin threads break
+into grains: they do so in both.
+
+`r.DefaultFeature.MotionBlur=False` in `game/Config/DefaultEngine.ini` turns it off. A camera or a volume that sets a blur of its own could still turn it on;
+the test looks for one in the game's code.
+
+**TEST.** `tools/tests/test_motion_blur_is_off.py`
+
+---
+
 ## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
@@ -18,6 +37,35 @@ centimetres is held off a wall and its tail reaches 160 behind its middle. It tu
 - **It is a number of the kind of creature, 0 for every other** (`NeedsRoomBehindCm`), and nothing changes for those.
 
 Refused: a second, invisible part behind it that only walls stop, because it can catch on corners; and leaving it as it was.
+
+---
+
+## 2026-12-23 — The dungeons with walls wear our own stone in a darker light from the side
+
+**SAID FIRST.** Nobody has played it. It was judged from pictures of the running game.
+
+**THE OWNER, 2026-12-23,** shown three pairs of pictures, today's grey cubes beside the new light and stone: "I'll leave them as your call".
+**THE COORDINATING SESSION CHOSE** the new light and the stone, on three conditions it had told the owner: at most 0.4 ms more of the graphics card
+in each view, wall tops darker than the floor with fewer loose stones, and no slab longer than 80 cm.
+
+**WHERE IT HOLDS.** It is the stone of the dungeons with walls, and what every other floor wears until its Cataclysm's own world is built; it
+replaces none of those worlds. The Nexus room keeps its black stone. The Void's town and War's field have ground of their own and share only the light.
+
+**THE LIGHT** has its numbers in one place, `tools/dungeon_light.py`, with the three rules for later worlds: the sunlight goes to the lower right of
+the picture, the sun and the sky make it dark and never the exposure, and a creature in a wall's shade stays readable.
+
+**THE STONE** is made from scratch by `tools/models/stone_pictures.py`, `tools/models/dungeon_wall_tops.py` and `tools/generate_dungeon_stone.py`.
+Nothing of it is bought. The pieces on top of the walls are only seen: the plain cubes under them go on carrying the walking, the shots and the
+navigation.
+
+**MEASURED on 2026-12-24,** 2560 by 1080, against the grey cubes: 0.11 ms more of the graphics card in a room, 0.10 in a corridor and 0.09 in a
+room with twelve enemies. An earlier run, with the pieces in the indirect light, had 0.41, 0.24 and 0.23. Shadows from the pieces would make it
+0.58, 0.16 and 0.21, so they cast none. The ground in the sun measured 57 of 255 in one view and 87 in another; the light's own rule says 60 to 75.
+
+**A FLOOR WITH LIMITED SIGHT IS HALF A STOP DARKER, NOT TWO.** The camera's old values were made for the grey cubes. In the new light they
+left a dark creature within the sight as black as the picture's edge. The two new values are a judgement.
+
+**TESTS.** `Cataclysm.DungeonStone.`, `tools/tests/test_the_dungeon_light.py`, `tools/tests/test_the_dungeon_stone.py`
 
 ---
 
