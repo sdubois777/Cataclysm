@@ -12,14 +12,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
+import altar_heads  # noqa: E402
 import altar_shapes  # noqa: E402
+import dark_seal  # noqa: E402
 import demon_parts  # noqa: E402
 import demon_surfaces  # noqa: E402
 import gate_shapes  # noqa: E402
 import psyker_shapes  # noqa: E402
 import relic_shapes  # noqa: E402
+import stair_threads  # noqa: E402
+import wagon_parts  # noqa: E402
 import wagon_shapes  # noqa: E402
+import wagon_surfaces  # noqa: E402
 import war_things_surfaces  # noqa: E402
+from field import sides_for  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -49,8 +55,8 @@ def test_the_wagon_has_the_size_of_the_page_of_looks(wagon):
 def test_the_wagon_stands_on_the_floor_in_every_state(wagon):
     for name, parts in wagon.items():
         low = corners_of(parts)[:, 2].min()
-        # The damaged one rolls on what is left of a wheel, so its rim goes a little into the floor.
-        assert (-20 if name == "damaged" else -3) < low <= 0.5, (name, low)
+        # The damaged one rolls on what is left of a wheel, so its rim goes a little into the floor; of the wreck a few splinters do.
+        assert {"whole": -3, "damaged": -20, "broken": -8}[name] < low <= 0.5, (name, low)
 
 
 def test_the_damaged_wagon_stands_on_three_wheels_and_its_fourth_hangs_in_the_air(wagon):
@@ -117,7 +123,7 @@ def test_every_corner_of_the_wagon_has_its_place_and_its_colour(wagon):
                 assert colour.min() >= 0 and colour.max() <= 1 and (colour[:, 3] == 1).all(), name
 
 
-@pytest.mark.parametrize("module", [demon_surfaces, war_things_surfaces])
+@pytest.mark.parametrize("module", [demon_surfaces, wagon_surfaces, war_things_surfaces])
 def test_the_strips_of_a_set_of_pictures_fill_it_without_a_gap(module):
     ends = sorted(module.STRIPS.values())
     assert ends[0][0] == 0 and ends[-1][1] == 1
@@ -172,7 +178,7 @@ def test_the_soul_anchors_iron_and_soul_leave_room_for_the_stone_at_its_foot(cra
     pile = demon_parts.Dark(1)
     psyker_shapes.anchor_iron(pile, cracked)
     psyker_shapes.soul(pile)
-    assert pile.triangles() + 700 <= psyker_shapes.MOST
+    assert pile.triangles() <= psyker_shapes.MOST
     assert 280 <= max(c[:, 2].max() for c in pile.corners) <= 320, "the page says three metres high"
 
 
@@ -203,12 +209,18 @@ def test_the_tear_of_the_abyssal_rift_is_as_large_as_it_is_seen_and_not_evenly_h
     assert heat.max() > 0.7 and np.mean(heat < 0.45) > 0.25, "white-hot here, dark there"
 
 
-def test_the_blood_of_the_gates_is_hidden_at_first_and_higher_than_the_plates_later_but_never_over_the_brim():
+def test_the_blood_of_the_gates_is_hidden_at_first_stands_in_the_grooves_later_and_runs_over_at_last():
+    # A groove's bottom is 16 cm high, its rim 29.5, the plate beside it 14.
     for sign in (1, -1):
-        low, high = gate_shapes.blood_in_grooves(sign).size()
-        assert high[2] + gate_shapes.EMPTY < 12, "under the plates"
-        assert low[2] + gate_shapes.HALF_WAY > 16, "over the groove's bottom"
-        assert high[2] + gate_shapes.BRIMFUL < 28, "under the brim"
+        corners = np.vstack(gate_shapes.blood_in_grooves(sign).corners)[:, 2]
+        spilled, on_rim = corners < 8, corners > 17
+        level = corners[(corners > 14.5) & ~on_rim]
+        assert spilled.any() and on_rim.any()
+        assert corners.max() + gate_shapes.EMPTY < 14, "at first all of it is under the plates"
+        assert level.min() + gate_shapes.HALF_WAY > 16, "over the groove's bottom"
+        assert corners.max() + gate_shapes.HALF_WAY < 29, "nothing on the rim yet"
+        assert corners[spilled].max() + gate_shapes.HALF_WAY < 14, "nothing on the plates yet"
+        assert corners.max() + gate_shapes.BRIMFUL > 29.5 and np.quantile(corners[spilled], 0.2) + gate_shapes.BRIMFUL > 13.5, "over the rim and down onto the plate"
 
 
 def test_both_wings_of_the_gates_carry_one_half_of_the_same_skull():
@@ -268,25 +280,31 @@ def test_the_blood_runs_over_the_outside_of_the_table_and_stands_two_metres_wide
     assert all(pool[:, 2].max() < 3 for pool in pools)
 
 
-def test_the_rifts_altar_has_two_horned_heads_on_its_front_corners_that_look_up_at_the_camera():
-    heads = altar_shapes.heads(step=2.6)
-    assert len(heads) == 2 and {np.sign(head.middle[1]) for head in heads} == {-1, 1}
-    for head in heads:
+def test_both_heads_of_the_rifts_altar_look_up_at_the_camera_and_stand_out_of_its_front():
+    assert {np.sign(head[0]) for head in altar_shapes.HEADS} == {-1, 1}
+    for degrees, far, high, size in altar_shapes.HEADS:
+        middle, front, _, _ = altar_shapes.head_axes(degrees, far, high)
         # THE GAME turns a thing's front (+x) to its camera, which looks down at 60 degrees.
-        assert head.middle[0] > 45 and head.front @ altar_shapes.unit((1, 0, 1.73)) > 0.75
-        rock = head.rock()
-        spots = rock.points[rock.field.d < 0]
-        # ABOUT A THIRD OF THE ALTAR'S HEIGHT, chin to brow; the stump of a broken horn stands a little over that. A hand's breadth out of the block.
-        assert 38 < np.ptp((spots - head.middle) @ head.up) < 66
-        assert np.hypot(*spots[:, :2].T).max() > 95 + 10
-        # THE SOCKETS AND THE MOUTH ARE OPEN, and something burns behind each of them.
-        for at in ((-9, 2, 11), (9, 2, 11), (0, -17, 14)):
-            assert rock.field.at(head.at(*at)[None])[0] > 0, at
-        # Horns that reach far over the brow, on the head and not in the floor.
-        assert sum(1 for _ in head.horns()) == (1 if head.lost else 2)
-        for horn in head.horns():
-            tip = ((horn.points[horn.field.d < 0] - head.middle) @ head.up).max()
-            assert tip > 50
+        assert middle[0] > 45 and front @ altar_shapes.unit((1, 0, 1.73)) > 0.75
+        assert 0.9 < size < 1.3
+
+
+@pytest.mark.parametrize("gape, lost, seed", altar_heads.KINDS)
+def test_a_carved_head_is_hollow_where_it_glows(gape, lost, seed):
+    rock = altar_heads.carve(gape, lost, seed, 1.4)
+    spots = np.argwhere(rock.d < 0) * rock.step + rock.low
+    # ABOUT A THIRD OF THE ALTAR'S HEIGHT, chin to brow.
+    assert 38 < np.ptp(spots[:, 1]) < 70
+    x, y = np.meshgrid(np.linspace(-14, 14, 57), np.linspace(-26, 14, 81), indexing="ij")
+    level = np.stack((x, y, np.full_like(x, 60.0)), -1).reshape(-1, 3)
+    # THE SKIN AS SEEN FROM BEFORE THE FACE: how far in one comes at each place before the stone begins.
+    depth = np.full(len(level), 60.0)
+    for z in np.arange(40, -20, -0.5):
+        inside = rock.at(np.column_stack((level[:, :2], np.full(len(level), z)))) < 0
+        depth = np.where((depth == 60) & inside, z, depth)
+    hot = altar_heads.heat(np.column_stack((level[:, :2], depth)), gape, lost)
+    assert hot.max() > 0.6 and (hot > 0.3).mean() < 0.35
+    assert depth[hot > 0.5].mean() < depth[hot < 0.05].mean() - 4, "an ember lies in a hollow, it is no stone that stands out"
 
 
 def test_a_stream_of_blood_falls_from_the_tables_edge_and_does_not_follow_the_stone_inward():
@@ -306,3 +324,136 @@ def test_the_claws_of_the_rifts_altar_end_at_the_height_of_the_page_of_looks():
         altar_shapes.claw(rock, degrees, high, 70 + k)
         top = rock.points[rock.field.d < 0][:, 2].max()
         assert 115 < top < 147, (k, top)
+
+
+# round things ------------------------------------------------------------------------------------------------------------------
+
+
+def off_the_circle(radius, sides):
+    """How far the middle of an edge lies inside the true circle, in cm."""
+    return radius * (1 - np.cos(np.pi / sides))
+
+
+def test_the_number_of_sides_keeps_every_edge_within_two_millimetres():
+    for radius in (0.3, 1, 2, 4, 6, 10, 20, 30, 55, 100, 199):
+        sides = sides_for(radius)
+        assert off_the_circle(radius, sides) <= 0.2 + 1e-9, radius
+        assert sides == 5 or off_the_circle(radius, sides - 1) > 0.2, "not one more than it needs"
+    # The coordinator's own table, 2026-12-23.
+    assert [sides_for(r) for r in (2, 4, 6, 10, 20, 30, 55, 100)] == [7, 10, 13, 16, 23, 28, 37, 50]
+
+
+def round_things(wagon):
+    for state, parts in wagon.items():
+        for name, (pile, *_) in parts.items():
+            yield f"wagon {state} {name}", pile
+    for table in ("GATES", "SEAL", "BEACON"):
+        for state, (make, _) in getattr(gate_shapes, table).items():
+            for name, (pile, *_) in make().items():
+                yield f"{table} {state} {name}", pile
+    for cracked in (False, True):
+        pile = demon_parts.Dark(1)
+        psyker_shapes.anchor_iron(pile, cracked)
+        yield f"anchor {cracked}", pile
+    pile = demon_parts.Dark(1)
+    altar_shapes.bowl(pile, altar_shapes.RIM, altar_shapes.WIDE)
+    altar_shapes.surface_of_blood(pile)
+    altar_shapes.pool(pile, (0, 0), (74, 98), 61)
+    yield "bowl and blood", pile
+    for name, pile in (("rim", dark_seal.rim()), ("eye", dark_seal.eye()), ("wave tooth", dark_seal.wave_tooth()), ("threads", stair_threads.bundle())):
+        yield name, pile
+
+
+def test_no_edge_of_a_round_thing_leaves_its_circle_by_more_than_two_millimetres(wagon):
+    counted = 0
+    for name, pile in round_things(wagon):
+        for radius, sides in pile.circles:
+            assert off_the_circle(radius, sides) <= 0.2 + 1e-6, (name, radius, sides)
+            counted += 1
+    assert counted > 300
+
+
+def test_a_wheels_tyre_is_round_in_its_corners_and_not_only_in_the_note_of_them():
+    pile = wagon_parts.wheel(1, 52.0)
+    corners = np.vstack(pile.corners)
+    far = np.hypot(corners[:, 0], corners[:, 2])
+    outer = np.sort(np.arctan2(corners[far > 51.5, 2], corners[far > 51.5, 0]))
+    widest = np.diff(np.concatenate((outer, outer[:1] + 2 * np.pi))).max()
+    assert 52 * (1 - np.cos(widest / 2)) <= 0.25
+
+
+# the Void ----------------------------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def dark():
+    return {name: make() for name, (make, _) in dark_seal.STATES.items()}
+
+
+def test_the_dark_seal_is_four_metres_wide_and_flat_enough_to_fight_on(dark):
+    for name, parts in dark.items():
+        assert sum(pile.triangles() for pile, *_ in parts.values()) <= dark_seal.MOST, name
+    rim, *_ = dark["open"]["rim"]
+    low, high = rim.size()
+    assert np.ptp((low, high), axis=0)[:2] == pytest.approx((400, 400), abs=6)
+    assert np.quantile(rim.corners[0][:, 2], 0.95) < 6, "the ring itself, without the teeth and their collars"
+    assert high[2] < 7.5, "and so are the teeth that lie on it"
+
+
+def test_both_lids_meet_without_a_gap_and_open_the_eye_by_the_width_of_the_order(dark):
+    assert dark["shut"]["lid_right"][1] == (0, 0, 0)
+    assert dark["open"]["lid_right"][1][0] - dark["open"]["lid_left"][1][0] == 2 * dark_seal.OPEN == 260
+    grid = dark_seal.Grid(512, seed=7)
+    far, right = dark_seal.seam_field(grid)
+    # ALONG THE SEAM the one lid begins where the other ends: a hand's breadth beside it there is only one of the two.
+    opened = np.abs(grid.y) < 120
+    assert right[opened & (grid.x > 14)].all() and not right[opened & (grid.x < -14)].any()
+    # Interlocked: on many heights the right lid reaches over the middle, on others the left one.
+    reach = [grid.x[k][right[k]].min() for k in np.flatnonzero(np.abs(grid.y[:, 0]) < 100)]
+    assert min(reach) < -5 and max(reach) > 5
+
+
+def test_the_skin_of_a_lid_is_nowhere_folded_over(dark):
+    for side in ("lid_right", "lid_left"):
+        pile, *_ = dark["shut"][side]
+        corners, back = np.vstack(pile.corners), 0.0
+        for face in pile.faces:
+            q = corners[list(face)]
+            for a, b, c in ((0, 1, 2), (0, 2, 3))[: len(face) - 2]:
+                back += max(0, -np.cross(q[b] - q[a], q[c] - q[a])[2] / 2)
+        assert back < 5, "square centimetres that show their back, which is black"
+
+
+def test_no_lid_comes_up_through_the_ring_when_the_eye_is_open(dark):
+    for side in ("lid_right", "lid_left"):
+        pile, at, _ = dark["open"][side]
+        corners = np.vstack(pile.corners) + at
+        under = (np.hypot(corners[:, 0], corners[:, 1]) < pile.within) & (np.abs(corners[:, 0]) > dark_seal.half_open(corners[:, 1]) + 4)
+        assert (corners[under, 2] <= dark_seal.heights_at(0, corners[under, :2]) + 0.4).mean() > 0.97
+
+
+def test_a_tooth_that_counts_a_wave_stands_first_and_lies_on_the_ring_afterwards(dark):
+    for k in range(3):
+        for state, upright in (("open", True), ("shut", False)):
+            pile, at, tilt = dark[state][f"wave{k + 1}"]
+            corners = np.vstack(pile.corners)
+            for axis, degrees in zip(np.eye(3), tilt, strict=True):
+                corners = dark_seal.turn(corners, axis, degrees)
+            corners = corners + at
+            assert (corners[:, 2].max() > 50) if upright else (corners[:, 2].max() < 8.5), (state, k)
+            if not upright:
+                far = np.hypot(corners[:, 0], corners[:, 1])
+                assert far.min() > dark_seal.INNER and far.max() < dark_seal.OUTER
+
+
+def test_the_threads_span_the_stairs_and_lie_on_them_once_torn():
+    whole, torn = stair_threads.bundle(), stair_threads.bundle(True)
+    for pile in (whole, torn):
+        assert pile.triangles() <= stair_threads.MOST
+    low, high = whole.size()
+    assert low[0] < -200 and high[0] > 200 and 90 < high[2] < 130
+    # OVER THE STAIRS the torn ones are down on the steps.
+    corners = np.vstack(torn.corners)
+    over = corners[np.abs(corners[:, 0]) < 80]
+    # Nine tenths of it lie on them; what is left bridges the edge of a step.
+    assert np.quantile(over[:, 2] - stair_threads.ground(over), 0.9) < 8

@@ -2,7 +2,7 @@
 
     python demon_surfaces.py <folder> [<surface> ...]
 
-It writes `demon_colour.png`, `demon_normal.png` (Unreal's way round) and `demon_orm.png`, 1024 by 1024: strips that run 200 cm from left to right
+It writes `demon_colour.png`, `demon_normal.png` (Unreal's way round) and `demon_orm.png`, 2048 by 2048: strips that run 200 cm from left to right
 and meet themselves again there, as War's do (`war_surfaces.py`), whose noise and lines this file uses. The third picture holds how open a place
 is, how rough, and in blue TWO THINGS: metal where a model's corner colour has alpha 1, heat where it has alpha 0. So one and the same
 material shows a coal that burns and a chain that does not, and a model decides by its corners how hot a place is. With names of surfaces only those are drawn anew
@@ -18,7 +18,7 @@ import sys
 import numpy as np
 from war_surfaces import EDGE, LONG_CM, Strip, mix, step, stored
 
-SIZE = 1024
+SIZE = 2048
 CM = LONG_CM / SIZE
 
 #: Where each surface lies, from the picture's lower edge.

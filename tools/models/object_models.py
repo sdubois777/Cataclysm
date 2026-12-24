@@ -96,6 +96,8 @@ def wears(folder, first, both_sides=False, life=1.0):
         node = n.tree.nodes.new("ShaderNodeTexImage")
         node.image = bpy.data.images.load(str(folder / f"{first}_{name}.png"), check_existing=True)
         node.image.colorspace_settings.name = "Non-Color" if plain else "sRGB"
+        if first == "void_eye":
+            node.extension = "EXTEND"
         return node.outputs[0]
 
     def split(socket):
@@ -197,6 +199,8 @@ def grey(folder, first, cloth=False):
     node = n.tree.nodes.new("ShaderNodeTexImage")
     node.image = bpy.data.images.load(str(folder / f"{first}_normal.png"), check_existing=True)
     node.image.colorspace_settings.name = "Non-Color"
+    if first == "void_eye":
+        node.extension = "EXTEND"
     parted, back, bent = (n.tree.nodes.new(f"ShaderNode{kind}") for kind in ("SeparateColor", "CombineColor", "NormalMap"))
     n.put(parted.inputs[0], node.outputs[0])
     for k, v in enumerate((parted.outputs[0], n.math("SUBTRACT", 1.0, parted.outputs[1]), parted.outputs[2])):
@@ -286,10 +290,10 @@ def alone(pictures, folder, thing, only=()):
 def look(pictures, folder, thing, how=("near", "game"), only=()):
     """From the game's camera on a dark and on a light floor with every state side by side, each state once from near, once in grey, and what it is made of from 1.5 m."""
     _, module, _, first, apart, degrees = THINGS[thing]
-    if not states:
-        raise SystemExit(f"{thing} has no state named {only}")
     under = getattr(importlib.import_module(module), "UNDER", ())
     states = states_of(thing, only)
+    if not states:
+        raise SystemExit(f"{thing} has no state named {only}")
     # A THING too wide for a row of all its states before the camera stands there state by state.
     one_each = len(states) * apart > IN_A_ROW
     if "game" in how and not only:

@@ -12,7 +12,7 @@ from demon_parts import AHEAD, UP, Block, Crack, Dark, Rock
 from field import Tube, noise
 from war_parts import smooth_way, turn, unit
 
-MOST = 6000
+MOST = 15000
 
 
 # the Abyssal Rift ------------------------------------------------------------------------------------------------------------
@@ -182,10 +182,11 @@ def basket():
         first = len(p.faces)
         p.iron(points, (10.5, 10, 9.5, 10, 9, 7.5, 5.5, 1.4), (9, 9, 8.5, 9, 8, 6.5, 5, 1.2), side, 2.0, 22, 0.8)
         p.warm(first, *GLOW)
-        # A BENT PLATE under each foot, held down by three nails.
-        p.turned(out * far - (0, 0, 2), UP, [(0, 13.5), (3.0, 13), (4.4, 11), (6.5, 7)], "iron", 14, 0.06)
-        for b in (0.4, 2.5, 4.6):
-            p.rivet(out * far + (np.cos(b) * 10, np.sin(b) * 10, 1.6), UP, 2.2, 6)
+        # IT STANDS ON CLAWS: three toes with a knuckle each, driven into the floor, and a spur behind.
+        for b, long in ((-44, 25), (3, 32), (41, 28), (176, 15)):
+            b = a + np.radians(b + p.rng.uniform(-6, 6))
+            toe = np.array((np.cos(b), np.sin(b), 0))
+            p.iron([out * far + (0, 0, 13), out * far + toe * long * 0.42 + (0, 0, 11.5), out * far + toe * long * 0.78 + (0, 0, 5.5), out * far + toe * long - (0, 0, 2)], (7.5, 7.0, 4.6, 0.9), (7.5, 7.0, 4.8, 0.9), UP, 1.7, 12, 0.5)
     p.hoop((1, 0, 134), (0.06, 0.03, 1), 17, 6, 8, 20)
     for up, radius, lean in ((-12, 25, 0.03), (10, 34, -0.05), (32, 38, 0.05)):
         first = len(p.faces)
@@ -202,7 +203,9 @@ def basket():
         p.iron(points[: 4 if k == 5 else 5], (5.5, 5.5, 5.2, 4.6, 1.2)[: 4 if k == 5 else 5], (4.4, 4.4, 4.2, 3.8, 1.0)[: 4 if k == 5 else 5], over, 1.2, 17, 0.5)
         p.warm(first, *GLOW)
     p.turned(BED - (0, 0, 20), UP, [(0, 12), (2.5, 23), (5, 25)], "iron", 20, 0.03)
-    p.chain([BED + (34, 18, 8), (50, 25, 176), (43, 22, 116)], 18, 2.1, bends=10)
+    p.chain([BED + (34, 18, 8), (50, 25, 176), (43, 22, 116)], 18, 2.1)
+    # BRIGHT where the chain hangs from the basket, on its rim where fuel is thrown in, and at the points of the toes.
+    p.rubbed((BED + (34, 18, 8), 12), (BED + (38, -6, 34), 17), *[(np.array((np.cos(np.radians(a)), np.sin(np.radians(a)), 0)) * (far + 24), 13) for a, far, _ in LEGS])
     return p
 
 
@@ -350,6 +353,8 @@ def wing(seed, sign):
     # ITS BACK is braced: seen once it stands open.
     for a, b in (((-170, 26), (170, 26)), ((-170, 172), (170, 172)), ((-160, 32), (150, 166)), ((-120, 20), (-120, 178)), ((108, 20), (108, 178))):
         p.iron([(a[0], sign * a[1], 3.0), (b[0], sign * b[1], 3.0)], 18, 8, UP, 2.0, 300, 0.8)
+    # BRIGHT round the ring, and along the seam where the three bolts are drawn and the other wing strikes.
+    p.rubbed(((172 - 5 * sign, sign * 150, 20), 22), *[((x, sign * 186, 21), 26) for x in (-150, -92, 184)], ((20, sign * 192, 21), 18))
     return p
 
 
@@ -360,8 +365,17 @@ def blood_in_grooves(sign):
     for name in FACE:
         way, wide = groove_way(name, sign)
         side, n = beside(way), len(way)
-        corners = np.concatenate([np.column_stack((way + side * (q * (wide / 2 + 1.0))[:, None], np.full(n, 15.5 + up))) for q, up in ((-1, -0.4), (-0.4, 0.3), (0.4, 0.3), (1, -0.4))])
-        faces = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(3) for i in range(n - 1)]
+        # IT RUNS OVER in the last state: here and there the sheet goes on over the rim and down onto the plate. While the sheet lies lower, this
+        # part of it is inside the rim and under the plate, where nobody sees it.
+        lip, rng = np.clip(wide * 0.3, 3.0, 6.0), np.random.default_rng(len(name) * 7 + sign)
+        over = [np.clip(1.5 * np.sin(np.arange(n) * 0.85 + rng.uniform(0, 6)) + rng.uniform(-0.5, 0.5, n) - 0.1, 0, 1) * (np.arange(n) % (n - 1) > 0) for _ in range(2)]
+        rows = []
+        for q, more, up in ((-1, 3.4, -12.2), (-1, 1.6, -11.0), (-1, 0.5, 3.6), (-1, 0, -0.4), (-0.4, 0, 0.3), (0.4, 0, 0.3), (1, 0, -0.4), (1, 0.5, 3.6), (1, 1.6, -11.0), (1, 3.4, -12.2)):
+            g = over[int(q > 0)] if more else 0 * wide
+            rows.append(np.column_stack((way + side * (q * (wide / 2 + 1.0) + np.sign(q) * g * more * lip)[:, None], 15.5 + (g * up if more else np.full(n, up)))))
+        corners = np.concatenate(rows)
+        faces = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(rows) - 1) for i in range(n - 1)]
+        faces = [f for f in faces if np.linalg.norm(np.cross(corners[f[1]] - corners[f[0]], corners[f[3]] - corners[f[0]])) + np.linalg.norm(np.cross(corners[f[1]] - corners[f[2]], corners[f[3]] - corners[f[2]])) > 0.5]
         spot = np.column_stack(((corners[:, 0] + 210) / 200, low + (tall - np.abs((np.abs(corners[:, 1]) % (2 * tall)) - tall)) / 200))
         p.add(corners, faces, [spot[list(f)] for f in faces], shade=np.full(len(corners), 0.75))
     return p
@@ -423,23 +437,25 @@ CLAWS = ((9, 34, 5), (47, 27, -7), (98, 38, 6), (133, 9, 0), (176, 31, -6), (219
 BREAK = ((0, 40, 75, 110, 135, 165), (3, -8, 9, -7, 8, -3))
 
 
-def round_plate(p, profile, start, stop, surface, wear, shade, step=9.0, dents=1.0, broken=False):
+def round_plate(p, profile, start, stop, surface, wear, shade, dents=1.0, broken=False):
     """A part of a round plate: `profile` holds (from the middle, height) and is carried round from one angle to another.
 
-    It is dented a little everywhere, and `BITES` are out of its rim. `broken`: its two ends follow the crooked break."""
+    It is dented a little everywhere, in long waves so that no corner shows, and `BITES` are out of its rim. `broken`: its two ends follow the crooked break."""
     whole = stop - start >= 360
-    many = max(3, round((stop - start) / step)) + (0 if whole else 1)
-    rings = []
+    many = max(3, round((stop - start) / 360 * p.sides(max(r for r, _ in profile)))) + (0 if whole else 1)
+    rings, lean = [], p.rng.uniform(0, 2 * np.pi, 4)
     for k, degrees in enumerate(np.linspace(start, stop, many, endpoint=not whole)):
-        ring = []
+        ring, t = [], np.radians(degrees)
+        # WHERE HAMMERS FELL: the same for the whole height of the plate.
+        dent = 0.45 * dents * (np.sin(3 * t + lean[0]) + 0.7 * np.sin(7 * t + lean[1]) + 0.35 * np.sin(13 * t + lean[2]))
         bite = max((deep * np.clip(1.4 - abs((degrees - at + 180) % 360 - 180) / wide, 0, 1) for at, wide, deep in BITES), default=0)
         for r, z in profile:
             if r > 140:
-                r = r - bite + dents * 2.2 * np.sin(np.radians(degrees) * 5 + 1) + p.rng.uniform(-dents, dents)
+                r = r - bite + dents * 1.2 * np.sin(5 * t + 1) + dent
             else:
-                r = r + 0.6 * p.rng.uniform(-dents, dents)
+                r = r + 0.6 * dent
             a = np.radians(degrees)
-            at = np.array((np.cos(a) * r, np.sin(a) * r, z - (0.35 * bite if r > 120 and z > 8 else 0) + (z > 1) * p.rng.uniform(-0.5, 0.5) * dents))
+            at = np.array((np.cos(a) * r, np.sin(a) * r, z - (0.35 * bite if r > 120 and z > 8 else 0) + (z > 1) * 0.5 * dents * np.sin(4 * t + lean[3])))
             if broken and k in (0, many - 1):
                 at[1] += np.interp(r, *BREAK) * (1 if np.cos(a) > 0 else -1)
             ring.append(at)
@@ -453,9 +469,9 @@ def round_plate(p, profile, start, stop, surface, wear, shade, step=9.0, dents=1
 def seal_bed(p, start, stop, broken=False):
     """The part of the seal that lies on the stairs from one angle to another: the outer ring, the deep empty bed, the hub, and the claws that hold it down."""
     first = p.piece()
-    round_plate(p, ((122, 0), (150, 0), (153, 13), (148, 23), (142, 25), (131, 25), (126, 22), (123, 14)), start, stop, "iron", (0, 0.1, 0.7, 0.9, 0.12, 0.8, 0.4, 0.1), 0.30, 8, 1.4, broken)
-    round_plate(p, ((18, 0), (125, 0), (125, 6), (18, 6)), start, stop, "iron", (0, 0, 0, 0), 0.0, 20, 0.6, broken)
-    round_plate(p, ((1, 0), (31, 0), (32, 18), (27, 27), (13, 30), (1, 25)), start, stop, "iron", (0, 0.1, 0.8, 0.5, 0.2, 0), 0.42, 15, 0.7, broken)
+    round_plate(p, ((122, 0), (150, 0), (153, 13), (148, 23), (142, 25), (131, 25), (126, 22), (123, 14)), start, stop, "iron", (0, 0.1, 0.7, 0.9, 0.12, 0.8, 0.4, 0.1), 0.30, 1.4, broken)
+    round_plate(p, ((18, 0), (125, 0), (125, 6), (18, 6)), start, stop, "iron", (0, 0, 0, 0), 0.0, 0.6, broken)
+    round_plate(p, ((1, 0), (31, 0), (32, 18), (27, 27), (13, 30), (1, 25)), start, stop, "iron", (0, 0.1, 0.8, 0.5, 0.2, 0), 0.42, 0.7, broken)
     inside = [c for c in CLAWS if start <= c[0] < stop]
     for degrees, long, aside in inside:
         a = np.radians(degrees)
@@ -467,6 +483,11 @@ def seal_bed(p, start, stop, broken=False):
         for side in (-1, 1):
             p.rivet(out * 134 + over * side * 13 + (0, 0, 24.6), UP, 3.4, 7)
     return first
+
+
+def struck():
+    """Where the seal's iron is bright: at the humps of the claws, which were hammered down, and round the hub, over which feet go."""
+    return [(np.array((np.cos(np.radians(a)), np.sin(np.radians(a)), 0)) * 150 + UP * 30, 13) for a, *_ in CLAWS[::2]] + [((0, 0, 28), 24)]
 
 
 def horns(p, sides):
@@ -484,11 +505,11 @@ def horns(p, sides):
             p.hoop(points[k] - (0, 0, 1), unit(points[k + 1] - points[k - 1]), 11.5 - 2.2 * k, 5, 5, 10, "iron", 0.4)
 
 
-def quarter(k):
-    """What each of the four strong enemies carries: a quarter plate torn open by three claws, and the cuts are hot. Its zero is the seal's middle."""
+def quarter(k, burnt=False):
+    """What each of the four strong enemies carries: a quarter plate torn open by three claws, and the cuts are hot. Its zero is the seal's middle. `burnt`: the cuts are full of pale ash."""
     p = Dark(1010 + k)
-    round_plate(p, ((37, 8), (117, 8), (119, 17), (113, 21), (42, 21), (37, 17)), 9, 81, "iron", (0, 0.4, 0.9, 0.25, 0.9, 0.4), 0.75, 9, 1.0)
-    round_plate(p, ((102, 19), (113, 19), (112, 26), (104, 26)), 12 + 2 * k % 5, 78 - 3 * k % 7, "worn", (0, 0.6, 0.9, 0.6), 0.5, 9, 0.8)
+    round_plate(p, ((37, 8), (117, 8), (119, 17), (113, 21), (42, 21), (37, 17)), 9, 81, "iron", (0, 0.4, 0.9, 0.25, 0.9, 0.4), 0.75, 1.0)
+    round_plate(p, ((102, 19), (113, 19), (112, 26), (104, 26)), 12 + 2 * k % 5, 78 - 3 * k % 7, "worn", (0, 0.6, 0.9, 0.6), 0.5, 0.8)
     low, tall = p.strip("coal")
     lean = (24, 38, 30, 17)[k]
     for j, (off, long) in enumerate(((-19, 46), (0, 60), (18, 41))):
@@ -505,9 +526,9 @@ def quarter(k):
         places = spot(corners, *p.strip("iron"))
         p.add(corners, iron, [places[list(f)] for f in iron], wear=[0.8] * 24, shade=np.full(42, 0.4))
         # THE HEAT is the stone's that coals shine on: dark places are left in it. It dies toward the ends: the claws went deepest in the middle.
-        low, tall = p.strip("lit")
+        low, tall = p.strip("stone" if burnt else "lit")
         flat = np.column_stack(((corners[:, 0] + 40 * j + 90 * k) / 200, low + tall / 200 * (0.5 + (np.arange(42) // 7 - 2.5) * 0.8)))
-        p.add(corners, fire, [flat[list(f)] for f in fire], shade=np.full(42, 0.1), burn=np.tile(np.clip(1.15 * (1 - np.abs(s) ** 2) * p.rng.uniform(0.75, 1.1, 7) + 0.15, 0, 1), 6))
+        p.add(corners, fire, [flat[list(f)] for f in fire], shade=np.full(42, 1.0 if burnt else 0.1), burn=np.tile(np.clip(1.15 * (1 - np.abs(s) ** 2) * p.rng.uniform(0.75, 1.1, 7) + 0.15, 0, 1), 6))
     return p
 
 
@@ -521,13 +542,14 @@ def seal(have, split=False):
                 seal_bed(p, start, start + 180, True)
                 horns(p, (0, 90) if start == 0 else (180, 270))
                 for k in (0, 1) if start == 0 else (2, 3):
-                    first, one = p.piece(), quarter(k)
+                    first, one = p.piece(), quarter(k, True)
                     corners, faces, places, colours = one.done()
                     p.faces += [tuple(j + p.count for j in f) for f in faces]
                     p.places, p.colours = p.places + places, p.colours + colours
                     p.corners.append(corners)
                     p.count += len(corners)
                     p.lay(first, UP, 90 * k)
+                p.rubbed(*struck())
                 p.lay(0, UP, spin)
                 p.lay(0, AHEAD, tilt)
                 p.lay(0, to=to)
@@ -537,6 +559,7 @@ def seal(have, split=False):
         p = Dark(1000)
         seal_bed(p, 0, 360)
         horns(p, (0, 90, 180, 270))
+        p.rubbed(*struck())
         return {"bed": (p, NOWHERE, NOWHERE), **{f"quarter{k + 1}": (quarter(k), NOWHERE, (0.0, 0.0, 90.0 * k)) for k in range(have)}}
 
     return made
