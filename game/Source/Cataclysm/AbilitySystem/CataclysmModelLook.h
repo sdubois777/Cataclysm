@@ -53,7 +53,8 @@ struct FCataclysmModelHold
 	 *  destruction, or `ClosingSeconds` before its own time is over. */
 	bool bStaysWhereItEnds = false;
 
-	/** It goes along with the middle of what it hangs on and DOES NOT TURN WITH IT, for a ring round one that turns all the time. Not for a bone. */
+	/** It goes along with the middle of what it hangs on, or with the bone, and DOES NOT TURN WITH IT: a ring round one that turns all the
+	 *  time, and what hangs straight down from a hand. */
 	bool bKeepsItsDirection = false;
 };
 

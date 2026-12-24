@@ -108,7 +108,7 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 	FWatch Watch;
 #endif
 	// ONE THAT DOES NOT TURN HAS ITS OWN MIDDLE IN THE BODY'S, or its middle would run round that.
-	const FTransform At(Holds.On && Holds.bKeepsItsDirection ? Holds.On->GetComponentLocation() : ToDraw[0].Stands.GetLocation());
+	const FTransform At(Holds.On && Holds.bKeepsItsDirection ? Holds.On->GetSocketLocation(Holds.Bone) : ToDraw[0].Stands.GetLocation());
 	FActorSpawnParameters Parameters;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	// NOT OWNED BY THE USER: a trap that is used up as it casts must not take it along.

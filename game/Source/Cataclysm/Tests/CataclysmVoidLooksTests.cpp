@@ -10,10 +10,13 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "AbilitySystem/CataclysmVoidSlime.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -90,6 +93,84 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRowsTest, "Cataclysm.VoidLooks.Ever
 			TestTrue(*(What + TEXT(": what is tall is gone in 0.6 seconds")), !bTall || Ask.LateSeconds + Ask.Seconds <= 0.601f);
 		}
 	}
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksGripTest, "Cataclysm.VoidLooks.TwoUnlikeArmsHoldAnEnemyBelowItsWaist")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	const ACataclysmImpCharacter* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(200.0, 0.0, 96.0), FRotator::ZeroRotator);
+	const FCataclysmVoidLook* Pinned = RowOf(TEXT("Void_Fist_Movement"), EMoment::Pinned);
+	const FCataclysmVoidLook* Slowed = RowOf(TEXT("Void_Whip_Support"), EMoment::Cursed);
+	if (!TestTrue(TEXT("set-up: a player and an enemy"), User && Enemy) || !TestTrue(TEXT("set-up: both rows"), Pinned && Slowed))
+	{
+		return false;
+	}
+	const double High = Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.0;
+	for (const FCataclysmVoidLook* Row : {Pinned, Slowed})
+	{
+		const TArray<FCataclysmVoidFormAsk> Said = SaidBy(*Row, *User, Enemy, 250.0f);
+		if (!TestEqual(*FString::Printf(TEXT("%s: two arms"), Row->SkillRow), Said.Num(), 2))
+		{
+			continue;
+		}
+		TestTrue(*FString::Printf(TEXT("%s: NO TWO ALIKE"), Row->SkillRow), Said[0].LengthCm > Said[1].LengthCm * 1.2f && Said[0].SizeCm > Said[1].SizeCm * 1.2f);
+		for (const FCataclysmVoidFormAsk& Ask : Said)
+		{
+			TestTrue(*FString::Printf(TEXT("%s: it lies round the body"), Row->SkillRow), Ask.GripsCm > 0.0f && Ask.GripsCm < Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius());
+			TestEqual(*FString::Printf(TEXT("%s: AND STANDS WHERE ITS MATERIAL THINKS"), Row->SkillRow), FVector::Dist2D(Ask.At, Enemy->GetActorLocation()),
+					  static_cast<double>(FCataclysmVoidForms::GripsFromCm(Ask.GripsCm, Ask.SizeCm)), 0.1);
+			TestTrue(*FString::Printf(TEXT("%s: below the waist"), Row->SkillRow), Ask.LengthCm < High * 0.5);
+			TestEqual(*FString::Printf(TEXT("%s: only one that walks on drags it along"), Row->SkillRow), Ask.bGoesAlong, Row == Slowed);
+		}
+		const ACataclysmModelLook* Shown = FCataclysmVoidForms::Show(*User, Said);
+		const UInstancedStaticMeshComponent* Arms = Shown ? Shown->DrawnWith(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Arm)) : nullptr;
+		if (TestNotNull(TEXT("they are shown"), Arms))
+		{
+			TestEqual(TEXT("and the material is told both"), Arms->PerInstanceSMCustomData[5], -Said[0].GripsCm - (Row == Slowed ? 1000.0f : 0.0f), 0.01f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksStrandTest, "Cataclysm.VoidLooks.AStrandHangsStraightDownFromATurningHand")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	USkeletalMeshComponent* Body = User ? User->GetMesh() : nullptr;
+	const FName Hand(TEXT("hand_l"));
+	if (!TestTrue(TEXT("set-up: the player has a left hand"), Body && Body->DoesSocketExist(Hand)))
+	{
+		return false;
+	}
+	FCataclysmVoidFormAsk Ask;
+	Ask.Form = ECataclysmVoidForm::Drips;
+	Ask.At = Ask.Toward = Body->GetSocketLocation(Hand);
+	Ask.LengthCm = 34.0f;
+	Ask.SizeCm = 5.0f;
+	FCataclysmModelHold Holds;
+	Holds.On = Body;
+	Holds.Bone = Hand;
+	Holds.bKeepsItsDirection = true;
+	const ACataclysmModelLook* Shown = FCataclysmVoidForms::Show(*User, MakeArrayView(&Ask, 1), Holds);
+	const UInstancedStaticMeshComponent* Strand = Shown ? Shown->DrawnWith(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Drips)) : nullptr;
+	if (!TestNotNull(TEXT("it is shown"), Strand))
+	{
+		return false;
+	}
+	const FVector Before = Body->GetSocketLocation(Hand);
+	User->SetActorRotation(FRotator(0.0f, 120.0f, 0.0f));
+	const FVector After = Body->GetSocketLocation(Hand);
+	TestTrue(TEXT("CONTROL: the hand is somewhere else by now"), !After.Equals(Before, 10.0));
+	FTransform Hangs;
+	Strand->GetInstanceTransform(0, Hangs, /*bWorldSpace=*/true);
+	TestTrue(TEXT("IT IS AT THE HAND"), Hangs.GetLocation().Equals(After, 1.0));
+	TestTrue(TEXT("and hangs straight down"), Hangs.GetUnitAxis(EAxis::Z).Equals(FVector::UpVector, 0.01));
 	return true;
 }
 

@@ -20,8 +20,10 @@ enum class ECataclysmVoidForm : uint8
 	Eye,
 	/** Rings of teeth without a face: it eats. */
 	Mouth,
-	/** Black splinters in the body: this enemy has the Void Splinter. */
+	/** Pieces of black glass that stand out of the body: this enemy has the Void Splinter. */
 	Shards,
+	/** Strands of slime that hang from a body while the slime lies on it. */
+	Drips,
 	Count
 };
 
@@ -53,6 +55,16 @@ struct FCataclysmVoidFormAsk
 
 	/** How far an arm bends from its foot to its tip, in radians: at 0 it stands nearly upright, at 3 its tip points down. */
 	float Bend = 1.8f;
+
+	/**
+	 * HOW THICK THE BODY IS THAT AN ARM GRIPS, from its middle, in cm: it rises out of the floor and lies once and a third round it, instead of
+	 * bending. Its `LengthCm` is then how high over the floor it lies, `Toward` the body's middle, and `At` has to be `GripsFromCm` away from
+	 * that. At 0 it grips nothing.
+	 */
+	float GripsCm = 0.0f;
+
+	/** AN ARM THAT GRIPS SOMEBODY WHO WALKS goes along with them, so it has no hole in the floor and no broken pieces round its foot. */
+	bool bGoesAlong = false;
 
 	/** From 0 to 1: how much of it is dissolved in fine dots, where it stands before a warning or an enemy. */
 	float SeeThrough = 0.0f;
@@ -89,6 +101,12 @@ struct CATACLYSM_API FCataclysmVoidForms
 
 	/** The way from the ground to the game's camera, level. Its usual one when there is no camera. */
 	static FVector TowardTheCamera(const UWorld& World);
+
+	/** How far from the middle of a body an arm of this thickness stands that grips it. `BEND` in `tools/generate_void_forms.py` counts on it. */
+	static float GripsFromCm(float GripsCm, float SizeCm)
+	{
+		return GripsCm + 1.2f * SizeCm;
+	}
 
 	/** The model of a form, or null for one that is not built. */
 	static const TCHAR* ModelOf(ECataclysmVoidForm Form);

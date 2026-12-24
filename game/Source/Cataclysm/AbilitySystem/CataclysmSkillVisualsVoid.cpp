@@ -108,8 +108,8 @@ namespace CataclysmSkillVisualsVoidFile
 
 	// ---------------------------------------------------------------- what several skills show
 
-	/** Three small arms round the feet of an enemy that is held, until they are ended: with the pin of Pounce and Snatch, and with Grasping Dark's cripple. */
-	void HoldTheFeet(const FScene& Scene, FParts& Parts)
+	/** Two arms out of the floor that lie round the hips and the thighs of an enemy that is held, until they are ended. No two are alike. */
+	void Grip(const FScene& Scene, FParts& Parts, bool bGoesAlong)
 	{
 		const AActor* Held = Scene.Place.Body;
 		if (!Held)
@@ -118,15 +118,56 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
 		Part.Holds.On = Held->GetRootComponent();
+		Part.Holds.bKeepsItsDirection = true;
 		const double Round = RadiusOf(Held);
 		const double Times = FMath::Clamp(Round / 34.0, 1.0, 2.5);
-		const double Begins = FMath::FRand() * 120.0;
-		for (int32 Index = 0; Index < 3; ++Index)
+		// A BODY IS THINNER than the shape it collides with. BELOW ITS WAIST, so that no warning is hidden behind what stays for seconds.
+		const float Thick = static_cast<float>(Round * 0.56);
+		const double Begins = FMath::FRand() * 360.0;
+		for (int32 Index = 0; Index < 2; ++Index)
 		{
-			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * 120.0, FVector::UpVector);
-			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, Held->GetActorLocation() + Out * (Round + 12.0), Held->GetActorLocation(),
-																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), /*Seconds=*/0.0f, Index * 0.05f));
-			Arm.Bend = 2.4f;
+			const bool bFirst = Index == 0;
+			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * FMath::FRandRange(110.0, 200.0), FVector::UpVector);
+			const float SizeCm = static_cast<float>((bFirst ? 24.0 : 18.0) * Times);
+			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(
+				Form(EForm::Arm, Held->GetActorLocation() + Out * FCataclysmVoidForms::GripsFromCm(Thick, SizeCm), Held->GetActorLocation(),
+					 static_cast<float>(HeightOf(Held) * (bFirst ? 0.46 : 0.28)), SizeCm, /*Seconds=*/0.0f, Index * 0.07f));
+			Arm.GripsCm = Thick;
+			Arm.bGoesAlong = bGoesAlong;
+		}
+	}
+	/** With the pin of Pounce and Snatch: the enemy stands still, and the floor is broken where the arms come out. */
+	void HoldTheFeet(const FScene& Scene, FParts& Parts)
+	{
+		Grip(Scene, Parts, /*bGoesAlong=*/false);
+	}
+	/** With Grasping Dark's cripple: the enemy walks on, slowed, and drags them along. */
+	void HoldOnToTheSlowed(const FScene& Scene, FParts& Parts)
+	{
+		Grip(Scene, Parts, /*bGoesAlong=*/true);
+	}
+
+	/** Pounce: strands hang from the hands, the elbows and the chin while the slime covers the body. Only the user's own body has it. */
+	void StrandsFromTheBody(const FScene& Scene, FParts& Parts)
+	{
+		const ACharacter* Body = Cast<ACharacter>(&Scene.User);
+		USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
+		if (!Mesh || Scene.Place.bFromADevice || Scene.Place.bFromACopy)
+		{
+			return;
+		}
+		constexpr float Seconds = 0.7f;
+		for (const TCHAR* Bone : {TEXT("hand_l"), TEXT("hand_r"), TEXT("lowerarm_l"), TEXT("lowerarm_r"), TEXT("head")})
+		{
+			if (Mesh->DoesSocketExist(Bone))
+			{
+				const FVector At = Mesh->GetSocketLocation(Bone);
+				FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+				Part.Asks.Add(Form(EForm::Drips, At, At, /*LengthCm=*/34.0f, /*SizeCm=*/5.0f, Seconds));
+				Part.Holds.On = Mesh;
+				Part.Holds.Bone = Bone;
+				Part.Holds.bKeepsItsDirection = true;
+			}
 		}
 	}
 
@@ -252,7 +293,7 @@ namespace CataclysmSkillVisualsVoidFile
 			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + (Index + FMath::FRand() * 0.7) * 360.0 / Each, FVector::UpVector);
 			const FVector At = Scene.Place.At + Out * Scene.Place.RadiusCm * FMath::Sqrt(FMath::FRandRange(0.08, 0.88));
 			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, At, At + FMath::VRand() * 100.0, FMath::FRandRange(115.0f, 150.0f),
-																   FMath::FRandRange(12.0f, 17.0f), 1.3f, FMath::FRand() * 0.3f));
+																   FMath::FRandRange(17.0f, 23.0f), 1.3f, FMath::FRand() * 0.3f));
 			Arm.Bend = FMath::FRandRange(1.3f, 2.2f);
 		}
 	}
@@ -446,7 +487,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_All_Aura"), EMoment::Eaten, Drink, ESize::Length, DrinkLengthCm, 6},
 	};
 
-	/** AND THE SEVEN FORMS. */
+	/** AND THE FORMS. */
 	constexpr FCataclysmVoidLook Forms[] = {
 		{TEXT("Void_Device"), EMoment::DeviceStrikes, &DeviceStrikes, EForm::Eye},
 		{TEXT("Void_Device"), EMoment::DeviceFlares, &DeviceFlares, EForm::Eye},
@@ -461,12 +502,13 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Fist_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Fist_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Fist_Ultimate"), EMoment::Way, &MouthOverTheEnemy, EForm::Mouth},
+		{TEXT("Void_Fist_Movement"), EMoment::Leave, &StrandsFromTheBody, EForm::Drips},
 		{TEXT("Void_Fist_Movement"), EMoment::Pinned, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Fist_Special"), EMoment::Hit, &StripToTheHand, EForm::Threads},
 
 		{TEXT("Void_Whip_Basic"), EMoment::Way, &OneLash, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::While, &ArmsFeelingAround, EForm::Arm, EForm::Count, 0.5f},
-		{TEXT("Void_Whip_Support"), EMoment::Cursed, &HoldTheFeet, EForm::Arm},
+		{TEXT("Void_Whip_Support"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Whip_Heavy"), EMoment::Way, &ThreeLashes, EForm::Arm},
 		{TEXT("Void_Whip_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
