@@ -719,7 +719,7 @@ A player carrying several damage types will have far more skills available than 
 
   
 
-**A CHANGE OF WEAPONS NEVER TAKES A SKILL OFF A KEY WHILE IT IS STILL IN THE POOL.** Ruled by the project owner on 2026-11-24 (issue #837). Putting a second weapon on adds its skills to the pool and leaves every key as it was, so the keys never change because of which hand a weapon went into; taking a weapon off changes only the keys whose skills it took with it, each taking the next skill in the pool made for it. A key the player has not chosen for holds a skill that does something before one that is not built yet, and the skills the game put on keys by itself are remembered and saved with the character, as the player's own choices are. A choice whose weapon is off is kept and returns with the weapon, across a save and a load as in play.
+**A CHANGE OF WEAPONS NEVER TAKES A SKILL OFF A KEY WHILE IT IS STILL IN THE POOL, except to give the key back to the skill a weapon took from it.** Ruled by the project owner on 2026-11-24 (issue #837); the exception by the coordinating session on 2026-12-24. Putting a second weapon on adds its skills to the pool and leaves every key as it was, so the keys never change because of which hand a weapon went into; taking a weapon off changes only the keys whose skills it took with it, each taking the next skill in the pool made for it. A key the player has not chosen for holds a skill that does something before one that is not built yet, and the skills the game put on keys by itself are remembered and saved with the character, as the player's own choices are. A choice whose weapon is off is kept and returns with the weapon, across a save and a load as in play. A skill the game put on a key by itself returns with its weapon too, unless the player has chosen a skill for that key meanwhile; a load forgets it, so then the weapon brings nothing back.
 
   
 
@@ -729,7 +729,7 @@ A player carrying several damage types will have far more skills available than 
 | Heavy Attack (RMB) | No cooldown: each use takes 1.2 to 2.2 swings at the weapon's own attack speed, so attack speed shortens it. More impactful hits with slower or longer animations. Often the primary damage button. |
 | Special (Q) | Highly varied — traps, deployables, grenades, pets, terrain effects. Defines playstyle more than any other slot. |
 | Support (W) | Buffs, shields, stances, curses, banners. Shorter to medium duration utility. |
-| Aura (E) | Persistent AOE effect centered on the player. Reserves a percentage of maximum mana (of maximum health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
+| Aura (E) | Persistent AOE effect centered on the player. Reserves a percentage of maximum mana (of maximum health under Water to Blood) while active, and costs nothing per second. Toggled on and off, by a key that has just gone down and never by one that is held. While it is on, its box on the skill bar has a border in its damage type's colour; so has a buff's that is held as an aura. |
 | Ultimate (R) | High-impact, long cooldown. Reserved for critical moments or boss phases. |
 | Movement (Space) | Gap closers, escapes, repositioning tools. Some also deal damage or deploy effects on use. |
 
