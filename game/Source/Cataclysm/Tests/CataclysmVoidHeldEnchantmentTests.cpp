@@ -932,9 +932,11 @@ bool FCataclysmVoidHeldUnderTest::RunTest(const FString&)
 			TestTrue(TEXT("where they were"), HeldApart(User.Actor, Here) < 60.0f && Taken.From(Here) < 2.6f * LastVoidMetre);
 			continue;
 		}
-		// 21 STEPS OF 0.05 s: the hold strikes for the time that passed, and it does so for the second time at 1.05 seconds.
-		CataclysmTestWorld::RunClock(World, 1.02f);
-		TestEqual(TEXT("1.05 seconds on the enemy has lost what 50% a second takes"), Taken.Lost(), Half * 1.05f, Half * 0.01f);
+		// 23 STEPS OF 0.05 s. The hold strikes every half second for the time that passed since. Its second blow falls at 1.05 seconds in
+		// the first case and at 1.00 in the second: a timer set before the test's clock has run at all starts one step late. So what is
+		// lost lies between 100% and 105% of a second's, and no time below stands nearer than two steps to a blow or to the end.
+		CataclysmTestWorld::RunClock(World, 1.13f);
+		TestEqual(TEXT("a second on the enemy has lost what 50% a second takes"), Taken.Lost(), Half * 1.025f, Half * 0.03f);
 		TestEqual(TEXT("control: and the boss nothing"), Boss.Lost(), 0.0f, 0.01f);
 		if (Each == EHow::LetGo)
 		{
@@ -942,8 +944,8 @@ bool FCataclysmVoidHeldUnderTest::RunTest(const FString&)
 		}
 		else
 		{
-			CataclysmTestWorld::RunClock(World, 0.8f);
-			TestTrue(TEXT("held 1.8 seconds they are still under"), Skill->bUnderTheFloor);
+			CataclysmTestWorld::RunClock(World, 0.68f);
+			TestTrue(TEXT("held 1.85 seconds they are still under"), Skill->bUnderTheFloor);
 			CataclysmTestWorld::RunClock(World, 0.4f);
 		}
 		TestFalse(TEXT("then they are up"), Skill->bUnderTheFloor || Skill->IsActive());
@@ -952,7 +954,8 @@ bool FCataclysmVoidHeldUnderTest::RunTest(const FString&)
 		TestFalse(TEXT("both seen"), User.Actor->IsHidden() || Taken.Actor->IsHidden());
 		TestFalse(TEXT("and in reach"), UCataclysmSkillEffects::IsUntargetable(User.Actor)
 			|| UCataclysmSkillEffects::IsUntargetable(Taken.Actor));
-		TestTrue(TEXT("and the skill's own blow strikes it"), Taken.Lost() > Half * (Each == EHow::LetGo ? 1.1f : 2.1f));
+		// THE HOLD ALONE TAKES 115% let go after 1.15 seconds, and 200% held to its end.
+		TestTrue(TEXT("and the skill's own blow strikes it"), Taken.Lost() > Half * (Each == EHow::LetGo ? 1.2f : 2.1f));
 	}
 	return true;
 }
