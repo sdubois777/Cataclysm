@@ -73,17 +73,30 @@ def test_every_corner_still_hangs_wholly_on_at_most_four_bones(stays):
 
 def test_skin_that_is_near_but_not_joined_does_not_follow():
     corners, faces, share = body()
-    trunk = ROUND * LONG
-    leg, more = tube((6.8, 12), 3.0, (-8, 14), 12, trunk)
-    joined = np.vstack((corners[:trunk], leg, corners[trunk:]))
-    faces = [f for f in faces if max(f) < trunk] + more + [tuple(k + len(leg) for k in f) for f in faces if min(f) >= trunk]
-    shares = np.vstack((share[:trunk], np.tile((0.0, 0, 1), (len(leg), 1)), share[trunk:]))
+    leg, more = tube((6.8, 12), 3.0, (-8, 14), 12, 0)
+    many = len(leg)  # the leg comes first: what comes before the largest piece is skin too
+    joined = np.vstack((leg, corners))
+    shares = np.vstack((np.tile((0.0, 0, 1), (many, 1)), share))
+    faces = more + [tuple(k + many for k in f) for f in faces]
     skin, (spine,) = hard_parts.parts(joined, faces)
-    assert skin == trunk + len(leg)
+    assert skin == many + ROUND * LONG
     _, place, wide, near = spine.feet[0]
-    away = np.linalg.norm(joined[trunk:skin] - place, axis=1)
-    assert away.min() < hard_parts.GONE * wide  # near enough that it would follow if nearness alone counted
-    assert near.max() < trunk
+    assert np.linalg.norm(leg - place, axis=1).min() < hard_parts.GONE * wide  # near enough that it would follow if nearness alone counted
+    assert near.min() >= many
     out = hard_parts.held(joined, faces, shares, (), (0, 1))
-    assert np.array_equal(out[trunk:skin], shares[trunk:skin])
-    assert not np.array_equal(out[:trunk], shares[:trunk])
+    assert np.array_equal(out[:many], shares[:many])
+    assert not np.array_equal(out[many:skin], shares[many:skin])
+
+
+def test_a_horn_of_many_corners_is_still_a_hard_part():
+    corners, faces, share = body()
+    trunk = ROUND * LONG
+    rings = np.linspace(7, 22, 40)
+    a = np.arange(8) / 8 * 2 * np.pi
+    horn = np.array([((2.4 - z / 11) * np.cos(k), 3 + (2.4 - z / 11) * np.sin(k), z) for z in rings for k in a])
+    assert len(horn) >= hard_parts.LARGE
+    faces = [f for f in faces if max(f) < trunk] + [(trunk + i * 8 + k, trunk + i * 8 + (k + 1) % 8, trunk + (i + 1) * 8 + (k + 1) % 8, trunk + (i + 1) * 8 + k) for i in range(39) for k in range(8)]
+    corners, share = np.vstack((corners[:trunk], horn)), np.vstack((share[:trunk], np.tile((0.0, 1, 0), (len(horn), 1))))
+    out = hard_parts.held(corners, faces, share, (), (0, 1))
+    assert not np.allclose(out[trunk:], (0, 1, 0))
+    assert hard_parts.slides(corners, faces, out, NAMES, JOINTS, POSES)[0][3] < 0.3

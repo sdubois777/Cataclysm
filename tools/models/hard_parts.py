@@ -20,6 +20,8 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 #: The skin moves wholly with the part within the first and not at all with it beyond the second, in radii of the foot.
 WHOLE, GONE = 1.5, 3.0
+#: A piece of the Sentinel with that many corners is a trunk or a skull, not a horn.
+LARGE = 250
 #: What may be left, in centimetres and degrees.
 SLIDES, BENDS = 1.0, 1.0
 
@@ -51,11 +53,11 @@ def split(count, faces):
             return piece
 
 
-def parts(corners, faces):
-    """How many corners the skin has (they come first), and every hard part that grows from it."""
+def parts(corners, faces, skin=None):
+    """How many corners the skin has (they come first), and every hard part that grows from it. Without `skin` the largest piece is it."""
     piece = split(len(corners), faces)
     names, many = np.unique(piece, return_counts=True)
-    skin = max(int(np.flatnonzero(piece == name).max()) + 1 for name in names[(many >= 250) | (many == many.max())])
+    skin = skin or int(np.flatnonzero(piece == names[many.argmax()]).max()) + 1
     three = np.array([(f[0], f[k], f[k + 1]) for f in faces if max(f) < skin for k in range(1, len(f) - 1)])
     middle = corners[three].mean(1)
     way = np.cross(corners[three[:, 1]] - corners[three[:, 0]], corners[three[:, 2]] - corners[three[:, 0]])
@@ -99,18 +101,24 @@ def along(corners, joined, starts, far):
     return out
 
 
-def held(corners, faces, share, stays=(), turns_with=(), most=4):
-    """The shares once every hard part is stiff and the skin round its feet goes with it. A part that hangs wholly on a bone of `stays` (the numbers of claws, jaw,
-    head) keeps it, and only the skin follows. `turns_with`: the bones of the trunk, which turn only a little against each other."""
-    skin, found = parts(corners, faces)
-    most = min(most, share.shape[1])
-    share, body = share.copy(), corners[:skin]
+def neighbours(faces, skin):
+    """For each corner of the skin the corners it shares an edge with."""
     joined = [set() for _ in range(skin)]
     for f in faces:
         if max(f) < skin:
             for k in range(len(f)):
                 joined[f[k]].add(f[(k + 1) % len(f)])
                 joined[f[(k + 1) % len(f)]].add(f[k])
+    return joined
+
+
+def held(corners, faces, share, stays=(), turns_with=(), most=4):
+    """The shares once every hard part is stiff and the skin round its feet goes with it. A part that hangs wholly on a bone of `stays` (the numbers of claws, jaw,
+    head) keeps it, and only the skin follows. `turns_with`: the bones of the trunk, which turn only a little against each other."""
+    skin, found = parts(corners, faces)
+    most = min(most, share.shape[1])
+    share, body = share.copy(), corners[:skin]
+    joined = neighbours(faces, skin)
     was = share[:skin].copy()
     total, given, pull = np.zeros(skin), np.zeros((skin, share.shape[1])), np.zeros(skin)
     # WHAT SHARES A CORNER OF THE SKIN is one piece: two spines side by side cannot each have it.
@@ -177,13 +185,21 @@ def _between(a, b):
     return np.degrees(np.arccos(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1, 1)))
 
 
-def slides(corners, faces, share, names, joints, poses, roots=False):
+def slides(corners, faces, share, names, joints, poses, roots=False, skin=None):
     """For every hard part: on which bone it hangs most, where its foot is and how thick, how far the skin round a
     foot leaves it and in which pose, how far it bends and in which pose, how long it is and how many feet it has. `roots`: only the foot
-    next to a part's thick end counts; a horn that curves back over a shoulder has no foot there."""
-    skin, found = parts(corners, faces)
-    for one in found if roots else ():
-        one.feet = one.feet[:1]
+    next to a part's thick end counts, and there only the skin one gets to along the skin: a horn that curves back over a shoulder has no foot there, and an upper
+    tooth none in the lower lip."""
+    skin, found = parts(corners, faces, skin)
+    if roots:
+        joined = neighbours(faces, skin)
+        found = [one for one in found if not names[int(share[one.corners].mean(0).argmax())].startswith("chain")]
+        for one in found:
+            ring, place, wide, near = one.feet[0]
+            first = near[[np.linalg.norm(corners[near] - place, axis=1).argmin()]]
+            reach = along(corners[:skin], joined, first, 3 * WHOLE * wide)
+            joins = near[np.isfinite(reach[near])]
+            one.feet = [(ring, place, wide, near if np.linalg.norm(corners[near] - place, axis=1).min() > WHOLE * wide else joins)]
     rows = []
     for one in found:
         rings = len(one.corners) // one.sides
@@ -216,18 +232,17 @@ def slides(corners, faces, share, names, joints, poses, roots=False):
 
 
 def whole(bodies):
-    """One body out of several (the Sentinel's flesh, and its iron with the skull): everything large is skin and comes first, everything small grows from it."""
+    """One body out of several (the Sentinel's flesh, and its iron with the skull): everything large is skin and comes first, everything small grows from it. The last number says how much is skin."""
     first = np.cumsum([0] + [len(k[0]) for k in bodies])
     corners, share = np.vstack([k[0] for k in bodies]), np.vstack([k[4] for k in bodies])
     faces = [tuple(int(k) + at for k in f) for body, at in zip(bodies, first, strict=False) for f in body[1]]
     if len(bodies) == 1:
-        return corners, faces, share
+        return corners, faces, share, None
     piece = split(len(corners), faces)
-    small = np.bincount(piece)[piece] < 250
+    small = np.bincount(piece)[piece] < LARGE
     order = np.argsort(small, kind="stable")
     number = np.argsort(order)
-    # `parts` takes the largest piece and all before it for the skin
-    return corners[order], [tuple(int(number[k]) for k in f) for f in faces], share[order]
+    return corners[order], [tuple(int(number[k]) for k in f) for f in faces], share[order], int((~small).sum())
 
 
 def main():
@@ -241,8 +256,8 @@ def main():
     for shapes in [export.Hound(k) for k in hound_pack.HOUNDS] if creature == "hound" else [{"imp": export.imp_shapes, "sentinel": export.sentinel_shapes}[creature]]:
         poses = [(name, pose) for name, clip in export.all_clips(creature, shapes).items() if not name.endswith("_HeavyL") for pose in export.pictures(*clip)[::2]]
         for body, made in export.all_bodies(creature, shapes).items():
-            corners, faces, share = whole([numbers for _, numbers in made()])
-            rows = sorted(slides(np.asarray(corners), faces, share, shapes.BONES, shapes.JOINTS, poses, creature != "hound"), key=lambda r: -max(r[3] / SLIDES, r[5] / BENDS))
+            corners, faces, share, skin = whole([numbers for _, numbers in made()])
+            rows = sorted(slides(np.asarray(corners), faces, share, shapes.BONES, shapes.JOINTS, poses, creature != "hound", skin), key=lambda r: -max(r[3] / SLIDES, r[5] / BENDS))
             over = sum(r[3] > SLIDES or r[5] > BENDS for r in rows)
             print(f"SM1 hard {body}: {len(rows)} parts in {len(poses)} pictures, {over} over the limit; slides at most {max(r[3] for r in rows):.2f} cm, bends at most {max(r[5] for r in rows):.2f} degrees", flush=True)
             for bone, foot, thick, far, when, bent, then, long, feet in rows[:8]:
