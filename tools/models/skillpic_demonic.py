@@ -189,9 +189,9 @@ def carom():
     for k, at in enumerate(corners[1:4]):
         # SPARKS fly on past the corner, unequal and bent: even rays would look like a printed star.
         on = np.arctan2(*(at - corners[k])[[2, 0]])
-        for _ in range(30 + 8 * k):
+        for _ in range(20 + 6 * k):
             b = on + rng.normal(0, 0.85)
-            far = (0.7 + 0.35 * k) * (1.2 + 9.5 * rng.uniform(0, 1) ** 2.2)
+            far = (0.7 + 0.35 * k) * (1.0 + 7.0 * rng.uniform(0, 1) ** 2.4)
             t = np.linspace(0, 1, 10)
             bent = np.outer(rng.uniform(-0.22, 0.22) * far * t**2, (-np.sin(b), 0, np.cos(b)))
             s.fuel_tube(at + np.outer(far * t, (np.cos(b), 0, np.sin(b))) + bent, rng.uniform(0.08, 0.26) * (1 + 0.25 * k) * (1 - 0.95 * t), back=0.8, line=0.35 + 0.2 * k)

@@ -260,7 +260,7 @@ def gravepoint():
 
 def reaping_hour():
     """An enemy's own shadow has turned on the floor like the hand of a clock, a sharp blade now; behind it hangs the way it came."""
-    x, y = s.grid((-130, -130), (130, 130), 0.6)
+    x, y = s.grid((-210, -150), (210, 330), 0.8)
     r = np.hypot(x, y)
     shadow, edge = 0 * x, 0 * x
     for k, (b, dark) in enumerate(((-38, 1.0), (-8, 0.50), (20, 0.30), (46, 0.16))):
@@ -278,11 +278,11 @@ def reaping_hour():
     c = n.mix((0.040, 0.039, 0.038), (0.115, 0.112, 0.107), n.fit(n.math("ADD", n.math("MULTIPLY", fine, 0.5), n.math("MULTIPLY", wide_, 0.5)), 0.36, 0.64))
     n.set(Base_Color=n.mix(c, (0.002, 0.002, 0.0025), n.layer("shadow")), Roughness=0.9, Specular_IOR_Level=0.2, Normal=n.bump(fine, 0.5), Emission_Color=g.PALE, Emission_Strength=n.math("MULTIPLY", n.layer("edge"), 3.2))
     rng = np.random.default_rng(3)
-    sites = rng.uniform((-130, -130), (130, 130), (70, 2))
+    sites = rng.uniform((-210, -150), (210, 330), (210, 2))
     _, border, _, _ = shapes.near_piece(x, y, sites)
     s.ground(x, y, -1.6 * np.clip(1 - border / 0.8, 0, 1), n.material, shadow=shadow, edge=edge, fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((r - 104) / 18, 0, 1))
     g.dark_enemy("stands", _rotation((0, 0, -12)), (0, 0, 0), 0.92, 2.0)
-    g.cold_lights((0, 0, 40), 150, 1.9)
+    g.cold_lights((0, 0, 40), 150, 1.7)
     s.straight_view(212, (8, 0, 26), 38)
 
 

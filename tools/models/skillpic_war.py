@@ -376,10 +376,12 @@ def braced_guard():
 def fortress():
     """Dented iron shields stand rim over rim in a ring; someone stands in the middle."""
     person("stands", _rotation((0, 0, -10)))
-    for k in range(11):
-        a = 2 * np.pi * (k + 0.5) / 11 - np.pi / 2
+    uneven = np.random.default_rng(11)
+    for k in range(9):
+        # NO TWO STAND ALIKE, or the ring looks like a tub.
+        a = 2 * np.pi * (k + 0.5 + uneven.uniform(-0.12, 0.12)) / 9 - np.pi / 2
         out = np.array((np.cos(a), np.sin(a), 0))
-        w.put_shield(_rotation((0, 0, np.degrees(a) + 90)) @ _rotation((-9 + 3 * (k % 2), 0, 0)), out * (82 + 5 * (k % 2)) + (0, 0, 29), 0.94, 4, 1.15 + 0.15 * (k % 2))
+        w.put_shield(_rotation((0, 0, np.degrees(a) + 90)) @ _rotation((uneven.uniform(-22, -8), uneven.uniform(-15, 15), 0)), out * (78 + 16 * (k % 2)) + (0, 0, 33 + uneven.uniform(-7, 9)), 1.04, 4, 1.15 + 0.15 * (k % 2))
     rng = np.random.default_rng(2)
     for foot in ((-46, -70, 70), (40, -74, 58)):
         # BLOCKED BLOWS fly back as iron scraps.
