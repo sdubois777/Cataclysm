@@ -94,6 +94,9 @@ def ghostly(strength=0.8, dark=(0.05, 0.075, 0.095), light=(0.42, 0.52, 0.58)):
     wide = n.noise(5, 5, 0.65)
     c = n.mix(dark, light, n.fit(wide, 0.32, 0.66))
     lit = n.fit(turned.outputs["Facing"], 0.25, 0.95, 0.10, 1.0)
+    # A FACE says with "hollow" where its sockets and its mouth are: without that they are as pale as the rest.
+    c = n.mix(c, (0.004, 0.006, 0.008), n.layer("hollow"))
+    lit = n.math("MULTIPLY", lit, n.math("SUBTRACT", 1.0, n.layer("hollow")))
     n.set(Base_Color=c, Roughness=0.8, Specular_IOR_Level=0.1, Normal=n.bump(n.noise(1.4, 5, 0.6), 0.10), Emission_Color=(0.30, 0.52, 0.72), Emission_Strength=n.math("MULTIPLY", lit, strength))
     return n.material
 
@@ -336,7 +339,10 @@ def put_face(turn, place, big=1.0, scream=1.0, material=None, tail=0.0, rng=None
     """A face with a torn cloth behind it that streams along its own +y; `tail` is the cloth's length."""
     turn = np.asarray(turn, float)
     stuff = material or ghostly()
-    s.solid("face", soul_face(scream), stuff, (0.18, 2.2), turn * big, place)
+    def hollow(c):
+        holes = [((side * 3.0, -9.6, 2.1), (2.25, 3.5, 2.1)) for side in (-1, 1)] + [((0, -9.4, -5.2 - 3.4 * scream), (2.0 + 0.7 * scream, 5.4, 1.0 + 3.7 * scream))]
+        return {"hollow": np.clip((1.25 - np.min([np.linalg.norm((c - at) / size, axis=1) for at, size in holes], axis=0)) / 0.22, 0, 1)}
+    s.solid("face", soul_face(scream), stuff, (0.18, 2.2), turn * big, place, hollow)
     if tail:
         rng = rng or np.random.default_rng(1)
         for k in range(9):

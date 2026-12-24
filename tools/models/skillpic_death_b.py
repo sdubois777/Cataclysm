@@ -401,11 +401,11 @@ def hungering_soul():
     """A starved pale face bites into an enemy's dark chest; its torn tail streams behind."""
     g.dark_enemy("pierced", _rotation((0, 0, 64)), (22, 0, -84), 1.15, 1.5)
     rng = np.random.default_rng(5)
-    turn = frame((0.10, 0.0, 1.0), (0.18, -0.98, 0))
-    g.put_face(turn, np.array((-10.0, -8, 1)), 1.5, 1.0, g.ghostly(0.9), 44, rng)
+    turn = frame((0.12, 0.0, 1.0), (0.55, 0.83, 0))   # it looks at the chest, a little toward us
+    g.put_face(turn, np.array((-13.0, -14, 7)), 1.7, 1.0, g.ghostly(0.9), 44, rng)
     for k in range(7):
         t = np.linspace(0, 1, 50)
-        wisp(np.stack((-18 - 40 * t, 10 + 0 * t, 12 - 4 * k + 5 * np.sin(5 * t + k)), 1), np.interp(t, (0, 0.3, 1), (0.8, 2.0, 0.1)), back=0.40)
+        wisp(np.stack((-24 - 40 * t, 10 + 0 * t, 12 - 4 * k + 5 * np.sin(5 * t + k)), 1), np.interp(t, (0, 0.3, 1), (0.8, 2.0, 0.1)), back=0.40)
     g.light((2, -20, 2), 7e3, 5)
     g.cold_lights((0, 0, 0), 70, 1.9)
     s.straight_view(92, (-4, 0, 2))
@@ -414,13 +414,13 @@ def hungering_soul():
 def requiem():
     """A high ridge of black earth, full of old bones, rolls toward us."""
     rng = np.random.default_rng(7)
-    x, y = s.grid((-115, -70), (115, 130), 0.9)
+    x, y = s.grid((-135, -150), (135, 130), 1.0)
     at = np.stack((x, y, 0 * x), -1)
     line = 12 * np.cos(x / 48) + 5 * noise(at, 26, 3)
     d = y - line
     high = (54 * np.cos(x / 95) ** 2 + 6 * noise(at, 17, 4)) * np.where(d < 0, np.exp(-((d / 13) ** 2)), np.exp(-((d / 34) ** 2)))
     z = high + 2.2 * ridges(at, 12, 6) + 1.3 * noise(at, 3.5, 5)
-    s.ground(x, y, z, g.earth(1.35), rime=np.clip((-d - 22) / 30, 0, 1) * np.clip(noise(at, 9, 8) + 0.1, 0, 1) * 0.8, fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((np.hypot(x / 100, (y - 10) / 100) - 0.82) / 0.2, 0, 1))
+    s.ground(x, y, z, g.earth(1.35), rime=np.clip((-d - 22) / 30, 0, 1) * np.clip(noise(at, 9, 8) + 0.1, 0, 1) * 0.8, fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((np.hypot(x / 120, (y + 10) / 135) - 0.78) / 0.2, 0, 1))
     bone = g.old_bone(1.3)
     for k in range(6):
         px = -62 + 25 * k + rng.uniform(-5, 5)
@@ -633,9 +633,6 @@ def carrion_crows():
     crow(_rotation((30, 14, 22)), (-3, -18, 0), 1.42, 1.0, 1)
     for k, (x, z, y, big, turn) in enumerate(((-31, 28, 80, 0.8, (20, 40, 110)), (30, 32, 90, 0.8, (15, -35, -100)), (36, -24, 80, 0.75, (10, -30, -40)), (-35, -27, 95, 0.75, (15, 35, 60)), (3, 45, 120, 0.75, (10, 12, 150)))):
         crow(_rotation(turn), (x, y, z), big, 0.9, 3 + k)
-    t = np.linspace(-1, 1, 30)
-    for z in (-26, 0, 24):
-        wisp(np.stack((58 * t, 150 + 0 * t, z + 5 * np.sin(3 * t + z)), 1), 16 + 0 * t, back=0.60)
     g.light((0, 90, 20), 3e4, 24)
     g.light((-20, -80, 40), 9e3, 10)
     g.cold_lights((0, 0, 0), 75, 2.8)
@@ -775,8 +772,9 @@ def effigy():
         c, f, _ = tube_mesh(np.array((side * 3.1 + 0.5, -4, 77.0)) + np.outer(t * 0.7, (0, 0, 1)), 0.75 * np.sqrt(np.clip(1 - t**2, 0.03, 1)), 10)
         kit.new_mesh("eye", c, f).data.materials.append(s.light_itself(g.PALE, 3))
     g.light((0, 6, -10), 4e4, 14)
-    g.cold_lights((0, 0, 40), 115, 1.9)
-    s.straight_view(150, (0, 0, 42), 10)
+    g.light((-40, -70, 95), 2.2e4, 12)
+    g.cold_lights((0, 0, 40), 115, 3.2)
+    s.straight_view(134, (0, 0, 40), 10)
 
 
 PICTURES = {k.__name__: k for k in (grim_reach, reaping_arc, pale_rider, pale_vault, soul_lance, grasping_dead, marrow_lance, bone_choir, wraithwalk, grave_mouth, soul_snare, hungering_soul, requiem, grave_return, restless_spirits,

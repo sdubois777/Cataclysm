@@ -102,7 +102,8 @@ LOOKS |= {k: DEATH for k in ("cold_blood", "mercy_stroke", "danse_macabre", "pal
                              "marrow_lance", "bone_choir", "grave_mouth", "soul_snare", "hungering_soul", "requiem", "grave_return", "restless_spirits", "death_grip", "soul_lash", "last_toll", "soul_herd", "gallows_chain", "coffin_nail",
                              "none_spared", "parting_shot", "effigy")}
 #: Black things need a ground they stand out from.
-LOOKS |= {k: {**DEATH, "haze": (0.075, 0.100, 0.120)} for k in ("wraithwalk", "carrion_crows")}
+LOOKS |= {k: {**DEATH, "haze": (0.075, 0.100, 0.120)} for k in ("wraithwalk",)}
+LOOKS["carrion_crows"] = {**DEATH, "back": (), "haze": (0.130, 0.170, 0.200)}
 LOOKS |= {k: {**DEATH, "back": (), "haze": (0.075, 0.100, 0.120), "mist": ((0.150, 0.185, 0.215), 1.1, 0.030, 0.015)} for k in ("grave_muster", "grave_shroud", "veilstep")}
 #: The Void: a little deep violet that hangs in the air behind the form, no sparks.
 VOID = {"back": ({"tall": 0.06, "tongue": 0.035},), "front": ({"tall": 0.03, "tongue": 0.02},), "ramp": fire.VOID, "lit": (0.42, 0.17, 2.1), "sparks": 0, "spread": 0.30, "haze": (0.052, 0.044, 0.110)}
