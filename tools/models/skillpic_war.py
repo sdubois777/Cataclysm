@@ -294,16 +294,7 @@ def sundering_throw():
 
 def shield_bash():
     """The iron shield has slammed up under a chin; the head snaps back."""
-    from skillpic_void_b import bald_head
-    f, _ = bald_head()
-    s.solid("head", f, w.hide(1.9), (0.3, 4), _rotation((-50, 0, 0)) @ _rotation((0, 0, 62)) * 1.05, (17, 2, 24))
-    b = Field((-34, -20, -48), (34, 22, 10), 0.8)
-    b.add(Ball((0, 0, -24), (22, 13, 25)), 0.2)
-    for side in (-1, 1):
-        b.add(Ball((side * 20, 0, -8), (9, 9, 8.5)), 5)
-        b.add(Cone((side * 23, 0, -9), (side * 30, -4, -46), 6.4, 5.0), 3)
-    b.add(Cone((0, 0, -10), (0, 0, 6), 7.4, 6.6), 4)
-    s.solid("body", b, w.hide(1.6), (0.7, 6), _rotation((0, -14, 40)), (28, 6, -4))
+    w.enemy("stands", _rotation((0, 0, -56)) @ _rotation((-30, 0, 0)), (-13, 6, -62), 0.95, 1.8)
     turn = _rotation((0, 0, -34)) @ _rotation((-16, 27, 0))
     w.put_shield(turn, (-20, -13, -16), 0.88, 3, 1.35)
     hit = np.array((4.0, -20, 21))
@@ -444,9 +435,10 @@ def battle_rage():
 
 def cleaving_blow():
     """The axe has hooked one large plate and tears it half off."""
-    f = Field((-46, -12, -46), (46, 24, 46), 0.7)
-    f.add(Ball((0, 18, -2), (40, 20, 42)), 0.2)
-    s.solid("body", f, w.hide(1.5), (0.9, 7), None, (-8, 6, -4))
+    things = w.enemy("stands", _rotation((0, 0, 8)), (-10, 0, -102), 1.36, 1.7)
+    c = body_points(things)
+    front = c[np.hypot(c[:, 0] + 10, c[:, 2] + 4) < 8][:, 1].min()
+    moved(things, kit.Matrix.Translation((0, float(-6 - front), 0)))
     rng = np.random.default_rng(3)
     for spot, turn, size in (((-31, -7, 19), (8, 6, -14), 1.8), ((-33, -7, -20), (-8, -5, -14), 1.9), ((-4, -9, -32), (-14, 3, 0), 1.7)):
         s.solid("plate", w.loose_plate(int(size * 10)), w.steel(1.2), (0.10, 2.4), _rotation(turn) * size, spot)
@@ -482,17 +474,17 @@ def helmet():
 def skull_splitter():
     """An axe has gone deep into an iron helmet from above; armour scraps and dark blood fly."""
     f = helmet()
-    f.cut(Box((2.0, -2, 11), (1.5, 20, 9.5), 0.2, (0, 7, 0)), 0.4)
+    f.cut(Box((1.0, -1, 13), (11, 1.3, 7.5), 0.2, (0, 6, 0)), 0.4)
     s.solid("helmet", f, w.steel(1.3, 0.9), (0.12, 2.4), _rotation((14, 9, 20)) * 1.65, (0, 0, -13))
-    b = Field((-46, -22, -30), (46, 22, 12), 0.9)
+    b = Field((-56, -16, -62), (56, 26, -14), 0.8)
+    b.add(Cone((0, 6, -52), (0, 4, -22), 19, 12), 0.2)
     for side in (-1, 1):
-        b.add(Ball((side * 25, 3, -10), (17, 14, 11)), 6)
-    b.add(Ball((0, 5, -18), (30, 14, 17)), 5)
-    s.solid("shoulders", b, w.steel(0.9, 1.0), (0.4, 5), _rotation((8, 5, 0)), (-1, 3, -33))
-    way = np.array((0.60, -0.30, 0.74))
+        b.add(Cone((side * 6, 5, -36), (side * 46, 6, -56), 10, 12), 8)
+    s.solid("shoulders", b, w.hide(1.1), (0.7, 6), _rotation((8, 5, 0)), (-1, 3, 0))
+    way = np.array((-0.80, 0.18, -0.48))
     way /= np.linalg.norm(way)
-    turn = frame(way, (-0.62, 0.35, -0.70))
-    hit = np.array((2.0, -6, 4))
+    turn = frame(way, (0, 0, -1))
+    hit = np.array((1.0, -5, 3))
     iron_weapon(shapes.axe(), turn, hit - turn @ np.array((18.0, 0, 42.5)) * 1.15, 1.15, 2.8)
     rng = np.random.default_rng(6)
     out = w.fan(rng, 15, 15, 165)
@@ -528,7 +520,7 @@ def headlong_charge():
     q = np.linspace(0, 1, 40)
     w.dust(np.stack((foot[0] - 8 - 76 * q, foot[1] + 14 + 0 * q, 12 + 26 * q), 1), 8 + 9 * q, 0.75)
     w.lights((0, 0, 35), 90, 1.4)
-    s.straight_view(120, (-6, 0, 36), 8)
+    s.straight_view(100, (-6, 0, 29), 8)
 
 
 def thrown_axe():
@@ -554,8 +546,8 @@ def thrown_axe():
             streak(p, 0.9, much, 0.35)
     rng = np.random.default_rng(5)
     w.enemy("pierced", _rotation((0, 0, 20)), corner + (-8, 12, -62), 0.72, 1.7)
-    w.spark_fan(rng, corner, w.fan(rng, 20, 0, 360), rng.uniform(4, 13, 20), 0.36)
-    w.flash(corner + (0, -8, 0), 3e3, 3)
+    w.spark_fan(rng, corner, w.fan(rng, 10, -70, 130), rng.uniform(3, 11, 10), 0.24)
+    w.flash(corner + (0, -8, 0), 2e3, 3)
     w.lights((0, 0, 0), 85, 1.35)
     s.straight_view(106, (-3, 0, -3))
 
@@ -571,14 +563,15 @@ def blood_frenzy():
     iron_weapon(shapes.greataxe(), turn, place, 1.12, 2.8)
     rng = np.random.default_rng(5)
     clean, soaked = w.banner(1.35), s.cloth((0.030, 0.012, 0.014), (0.130, 0.040, 0.042), 0.35)
-    for k, x in enumerate((-25, -15, -6, 4, 14, 24)):
-        top = place + turn @ np.array((x, -4.5, 78 - 0.012 * x * x)) * 1.12
-        long = rng.uniform(44, 60)
-        mid = top + (rng.uniform(1, 7), -4, -long * 0.52)
-        end = mid + (rng.uniform(4, 13), -1, -long * 0.48)
-        w.streamer((top, top * 0.5 + mid * 0.5 + (2, -3, 0), mid), (6.5, 7.5, 7.5), k, 0.0, clean, up=(1, 0, 0))
-        w.streamer((mid + (0, -0.4, 3), mid * 0.5 + end * 0.5 + (-3, -2, 0), end), (7.6, 7.2, 6.0), k + 9, 0.55, soaked, up=(1, 0, 0))
-        drops(rng, end, w.fan(rng, 2, -100, -80, 0), rng.uniform(0.8, 1.4, 2), rng.uniform(4, 16, 2), w.blood())
+    for k, x in enumerate((-27, -20, -13, -6, 2, 8, 15, 21, 27)):
+        # NO TWO ALIKE: each has its own width, length and swing, and hangs from its own height.
+        top = place + turn @ np.array((x, rng.uniform(-7.5, -3), rng.uniform(70, 80) - 0.012 * x * x)) * 1.12
+        long, swing, wide = rng.uniform(26, 74), rng.uniform(2, 13), rng.uniform(2.6, 6.6)
+        mid = top + (0.35 * swing, -3, -long * 0.5)
+        end = mid + (swing, rng.uniform(-6, 3), -long * 0.5)
+        w.streamer((top, (top + mid) / 2 + (rng.uniform(-2, 3), -3, 0), mid), (0.6 * wide, wide, wide), k, 0.35, clean, up=(1, rng.uniform(-0.6, 0.6), 0))
+        w.streamer((mid + (0, -0.4, 3), (mid + end) / 2 + (rng.uniform(-4, 1), -2, 0), end), (wide, 0.9 * wide, 0.5 * wide), k + 9, 0.85, soaked, up=(1, rng.uniform(-0.6, 0.6), 0))
+        drops(rng, end, w.fan(rng, 2, -100, -80, 0), rng.uniform(0.6, 1.2, 2), rng.uniform(4, 14, 2), w.blood())
     w.lights((0, 0, 0), 85, 1.3)
     s.straight_view(106, (0, 0, -4))
 
