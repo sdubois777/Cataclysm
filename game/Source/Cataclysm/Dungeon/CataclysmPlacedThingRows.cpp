@@ -62,6 +62,21 @@ namespace CataclysmPlacedThingRowsFile
 			One.Scaled = Scaled;
 			return *this;
 		}
+
+		/** The part just written is seen only while the rule's count is at least `From` and below `To`. */
+		FRow& While(float From, float To = 2.0f)
+		{
+			Thing.Parts.Last().SeenFrom = From;
+			Thing.Parts.Last().SeenTo = To;
+			return *this;
+		}
+
+		/** The part just written is seen only once this sign is there. */
+		FRow& Once(int32 Sign)
+		{
+			Thing.Parts.Last().Sign = Sign;
+			return *this;
+		}
 	};
 
 	FMove Move(EBy By, float Seconds, const FVector& Moved, const FQuat& Turned = FQuat::Identity,
@@ -73,6 +88,15 @@ namespace CataclysmPlacedThingRowsFile
 		One.Moved = Moved;
 		One.Turned = Turned;
 		One.Scaled = Scaled;
+		return One;
+	}
+
+	/** A movement by the rule's count, from one share of it to another. */
+	FMove Counted(float Starts, float Ends, float Seconds, const FVector& Moved, const FVector& Scaled = FVector::OneVector)
+	{
+		FMove One = Move(EBy::Progress, Seconds, Moved, FQuat::Identity, Scaled);
+		One.Starts = Starts;
+		One.Ends = Ends;
 		return One;
 	}
 
@@ -192,6 +216,83 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Row.Life(0.0f, 0.0f, 0.0f, 1.0f)
 			.Part(TEXT("basket"), Always)
 			.Part(TEXT("coal"), Always, ModelAt(3.0, -2.0, 192.0));
+		Add(Out, Row);
+	}
+	{
+		// THE BASIN FILLS WITH THE DEATHS, full at the most the rule counts. From near the half some runs over: it comes out of
+		// the stone, a little smaller at first than it was made.
+		FRow Row(Of, TEXT("BloodAltar"), 240.0f, 134.0f);
+		Row.Thing.Rule = FName(Effects::BloodAltarKey);
+		constexpr double Dry = 71.0;
+		constexpr double Half = 89.0;
+		constexpr double Full = 96.0;
+		const FVector Shrunk(0.955, 0.955, 0.955);
+		const FVector Grown = FVector::OneVector / Shrunk;
+		Row.Life(1.0f, 1.0f, 1.0f, 1.0f, 1.0f)
+			.Part(TEXT("table"), Always)
+			.Part(TEXT("blood"), Always, ModelAt(0.0, 0.0, Dry),
+				  {Counted(0.0f, 0.5f, 1.0f, FVector(0.0, 0.0, Half - Dry)), Counted(0.5f, 1.0f, 1.0f, FVector(0.0, 0.0, Full - Half))})
+			.While(0.001f, 1.0f)
+			.Part(TEXT("blood_full"), Always, ModelAt(0.0, 0.0, Full))
+			.While(1.0f)
+			.Part(TEXT("overflow"), Always, FVector::ZeroVector, {Counted(0.4f, 0.5f, 0.5f, FVector::ZeroVector, Grown)},
+				  FQuat::Identity, Shrunk)
+			.While(0.4f, 1.0f)
+			.Part(TEXT("overflow_full"), Always)
+			.While(1.0f);
+		Add(Out, Row);
+	}
+	{
+		// TWO WINGS OVER THE STAIRS. Their groove fills with the deaths that count; then the bolts burst and the wings swing open.
+		// `Damaged` IS THE GATES UNDER THE INFERNAL SEAL, whose iron lies where the bolts stand up.
+		FRow Row(Of, TEXT("BloodGates"), 412.0f, 40.0f);
+		Row.Thing.Rule = FName(Effects::BloodGatesKey);
+		constexpr double Hinge = 196.0;
+		constexpr double Empty = 11.2;
+		constexpr double Brimful = 15.0;
+		constexpr double Opened = 112.0;
+		const auto Swings = [](double Degrees)
+		{
+			return TArray<FMove>{Move(EBy::Gone, 1.2f, FVector::ZeroVector, ModelTurned(Degrees, 0.0, 0.0))};
+		};
+		const auto Rises = TArray<FMove>{Counted(0.0f, 1.0f, 1.0f, FVector(0.0, 0.0, Brimful - Empty))};
+		Row.Life(1.0f, 1.0f, 1.0f, 0.0f)
+			.Part(TEXT("sill"), Always)
+			.Part(TEXT("wing_left"), Always, ModelAt(0.0, Hinge, 0.0), Swings(-Opened))
+			.Part(TEXT("wing_right"), Always, ModelAt(0.0, -Hinge, 0.0), Swings(Opened))
+			.Part(TEXT("blood_left"), Standing, ModelAt(0.0, Hinge, Empty), Rises)
+			.Part(TEXT("blood_right"), Standing, ModelAt(0.0, -Hinge, Empty), Rises)
+			.Part(TEXT("bolts"), Whole)
+			.Part(TEXT("bolts_burst"), Gone, FVector(0.0, 0.0, 32.0),
+				  {Move(EBy::Gone, 0.45f, FVector(0.0, 0.0, -32.0), FQuat::Identity, FVector(2.0, 2.0, 1.0))},
+				  FQuat::Identity, FVector(0.5, 0.5, 1.0));
+		Add(Out, Row);
+	}
+	{
+		// THE ROUND SEAL WITHOUT ITS QUARTERS. Each falls into its place when its bearer is dead, in any order: a sign each. With
+		// the last it breaks along two of its claws (`Other`), and its halves slide off the rising stairs and lean on their blocks
+		// (`Gone`). COUNT 1 IS "IT LIES ON THE WINGS OF THE BLOOD GATES", as high as their ribs.
+		FRow Row(Of, TEXT("InfernalSeal"), 380.0f, 37.0f);
+		Row.Thing.Rule = FName(Effects::InfernalSealsKey);
+		constexpr double OnTheWings = 28.0;
+		const FMove Raised = Counted(0.0f, 1.0f, 0.8f, FVector(0.0, 0.0, OnTheWings));
+		Row.Life(1.0f, 1.0f, 1.0f, 0.0f, 0.0f).Part(TEXT("bed"), Standing, FVector::ZeroVector, {Raised});
+		const TCHAR* const Quarters[Effects::InfernalSealsPieces] = {TEXT("quarter1"), TEXT("quarter2"), TEXT("quarter3"),
+																	 TEXT("quarter4")};
+		for (int32 Index = 0; Index < Effects::InfernalSealsPieces; ++Index)
+		{
+			Row.Part(Quarters[Index], Standing, FVector(0.0, 0.0, 170.0),
+					 {Raised, Move(EBy::Sign, 0.45f, FVector(0.0, 0.0, -170.0))}, ModelTurned(0.0, 0.0, 90.0 * Index))
+				.Once(Index);
+		}
+		const auto Half = [&Raised](const FVector& Cracks, const FVector& Slides, const FQuat& Leans)
+		{
+			return TArray<FMove>{Raised, Move(EBy::Other, 0.3f, Cracks), Move(EBy::Gone, 0.9f, Slides, Leans)};
+		};
+		Row.Part(TEXT("half_near"), Gone | Other, FVector::ZeroVector,
+				 Half(ModelAt(3.0, 6.0, 0.0), ModelAt(-4.0, 106.0, 58.0), ModelTurned(-21.8, 0.0, 6.0)))
+			.Part(TEXT("half_far"), Gone | Other, FVector::ZeroVector,
+				  Half(ModelAt(-4.0, -5.0, 0.0), ModelAt(9.0, -114.0, 55.5), ModelTurned(21.8, 0.0, -8.0)));
 		Add(Out, Row);
 	}
 }

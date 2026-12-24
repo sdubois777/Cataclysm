@@ -112,6 +112,31 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Dungeon")
 	void PlaceAt(const FVector& Where);
 
+	/**
+	 * SOMETHING LIES ON THEM, `TopCm` high: the wings of the Blood Gates, the Infernal Seal. The blocks are hidden, and no one
+	 * of them is higher than it, so that whoever walks there walks on what lies there. The coordinating session, 2026-12-24.
+	 */
+	void LieUnder(float TopCm);
+
+	/** What lay on them opens: they come up again so many seconds later, or at once. */
+	void Rise(float AfterSeconds, bool bAtOnce);
+
+	static constexpr float RisesInSeconds = 0.7f;
+
+	/** Whether they lie under something, or are still coming up. */
+	bool AreDown() const { return LidCm > 0.0f; }
+
+	/** How high this block stands now, 0 the lowest and widest. */
+	float HeightOfStep(int32 Tier) const;
+
+	/** One step of their coming up; the tick's. */
+	void AdvanceSteps(float Seconds);
+
+	/** Nobody goes down while what lies on them is open to the rule and has not opened to the eye. */
+	bool bWaitsForItsLid = false;
+
+	virtual void Tick(float DeltaSeconds) override;
+
 	/** Whether a position is close enough to take the stairs. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	bool IsWithinReach(const FVector& Where) const;
@@ -193,6 +218,14 @@ public:
 private:
 	/** Builds the steps, discarding any built before. */
 	void BuildSteps();
+	FTransform StepAt(int32 Tier) const;
+	void PlaceTheSteps();
+
+	/** How high what lies on them is, or nothing; how much of their own height they have; and how long until they rise. */
+	float LidCm = 0.0f;
+	float Up = 1.0f;
+	float RisesAfterSeconds = 0.0f;
+	bool bRises = false;
 
 	/**
 	 * What the timer calls.

@@ -93,6 +93,7 @@ namespace CataclysmPlacedThingShots
 		FCataclysmPlacedRow Row;
 		ECataclysmPlacedState State = ECataclysmPlacedState::Unused;
 		float Progress = 0.0f;
+		uint32 Signs = 0;
 		/** Or put together from the places file. */
 		TArray<FPiece> Pieces;
 		float Life = 1.0f;
@@ -179,6 +180,7 @@ namespace CataclysmPlacedThingShots
 		const TCHAR* const Names[] = {TEXT("1_unused"), TEXT("2_awake"), TEXT("4_damaged"), TEXT("5_gone"), TEXT("6_other")};
 		TSet<FString> Seen;
 		bool bMovesWithProgress = false;
+		const bool bHasSigns = Row->Parts.ContainsByPredicate([](const FCataclysmPlacedPart& Part) { return Part.Sign != INDEX_NONE; });
 		for (int32 Index = 0; Index < static_cast<int32>(EState::Count); ++Index)
 		{
 			const EState State = static_cast<EState>(Index);
@@ -205,13 +207,18 @@ namespace CataclysmPlacedThingShots
 				One.Name = FString::Printf(TEXT("%s_%s"), *Row->Name.ToString(), Names[Index]);
 			}
 		}
-		if (bMovesWithProgress)
+		// WHAT COMES BACK ONE BY ONE: two of them that are not neighbours, and all; otherwise what fills: half and full.
+		for (const bool bAll : {false, true})
 		{
-			FShow& One = Out.AddDefaulted_GetRef();
-			One.Row = Row;
-			One.State = EState::Awake;
-			One.Progress = 1.0f;
-			One.Name = FString::Printf(TEXT("%s_3_full"), *Row->Name.ToString());
+			if (bMovesWithProgress || bHasSigns)
+			{
+				FShow& One = Out.AddDefaulted_GetRef();
+				One.Row = Row;
+				One.State = EState::Awake;
+				One.Progress = bHasSigns ? 0.0f : bAll ? 1.0f : 0.5f;
+				One.Signs = !bHasSigns ? 0u : bAll ? ~0u : 0b0101u;
+				One.Name = FString::Printf(TEXT("%s_3_%s"), *Row->Name.ToString(), bAll ? TEXT("full") : TEXT("half"));
+			}
 		}
 	}
 
@@ -331,6 +338,7 @@ namespace CataclysmPlacedThingShots
 			if (UCataclysmPlacedThingLook* Look = UCataclysmPlacedThingLook::PutOn(*Thing, Show.Row, 0.0f))
 			{
 				Look->SetProgress(Show.Progress, /*bAtOnce=*/true);
+				Look->SetSigns(Show.Signs, /*bAtOnce=*/true);
 				Look->SetState(Show.State, /*bAtOnce=*/true);
 			}
 		}

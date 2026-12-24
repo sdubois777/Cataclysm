@@ -277,6 +277,12 @@ def grey(folder, first, cloth=False):
     return n.material
 
 
+def under(thing, state):
+    """The blocks of the game that a thing stands on in this state: its file's `UNDER`, one for all states or a table of them."""
+    blocks = getattr(importlib.import_module(THINGS[thing][1]), "UNDER", ())
+    return blocks.get(state, ()) if isinstance(blocks, dict) else blocks
+
+
 def stand(pictures, first, name, parts, life=1.0, place=(0, 0, 0), degrees=0.0, plain=False, under=()):
     """One state of a thing with all its parts where they belong. `plain`: in grey, to judge its form. `under`: blocks of the game that it stands on."""
     whole = bpy.data.objects.new(name, None)
@@ -375,8 +381,7 @@ def seen_in(groups, wide, high, step=4):
 
 def in_the_room(pictures, folder, thing, states, plain=False, wide=2560, high=1080):
     """Every state in a row in the game's own light, and how much of each stands out from the sunlit floor."""
-    _, module, _, first, apart, degrees = THINGS[thing]
-    under = getattr(importlib.import_module(module), "UNDER", ())
+    *_, first, apart, degrees = THINGS[thing]
     rows = [[name] for name in states] if len(states) * apart > 1.25 * IN_A_ROW else [list(states)]
     for row in rows:
         bpy.ops.wm.open_mainfile(filepath=str(ROOM))
@@ -386,7 +391,7 @@ def in_the_room(pictures, folder, thing, states, plain=False, wide=2560, high=10
         for k, name in enumerate(row):
             x = (k - (len(row) - 1) / 2) * apart
             before = set(bpy.data.objects)
-            stand(pictures, first, name, *states[name], (x, SUNNY, 0), degrees, plain, under)
+            stand(pictures, first, name, *states[name], (x, SUNNY, 0), degrees, plain, under(thing, name))
             groups.append([o for o in bpy.data.objects if o not in before and o.type == "MESH"])
             at = STOOD_ON.get(thing, (x - apart * (0.36 if len(row) > 1 else 0.56), -70, 0))
             figure((at[0], at[1] + SUNNY, at[2]))
@@ -414,7 +419,6 @@ def in_the_room(pictures, folder, thing, states, plain=False, wide=2560, high=10
 def look(pictures, folder, thing, how=("near", "game"), only=()):
     """From the game's camera on a dark and on a light floor with every state side by side, each state once from near, once in grey, and what it is made of from 1.5 m."""
     _, module, _, first, apart, degrees = THINGS[thing]
-    under = getattr(importlib.import_module(module), "UNDER", ())
     if "paint" in how:
         importlib.import_module(module).main(pictures)
     states = states_of(thing, only)
@@ -435,7 +439,7 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
             stage(floor == "light")
             for k, name in enumerate(row):
                 x = (k - (len(row) - 1) / 2) * apart
-                stand(pictures, first, name, *states[name], (x, 0, 0), degrees, plain, under)
+                stand(pictures, first, name, *states[name], (x, 0, 0), degrees, plain, under(thing, name))
                 figure(STOOD_ON.get(thing, (x - apart * (0.36 if len(row) > 1 else 0.56), -70, 0)))
                 # LAMPS ALONG THE ROW, so that the outer states are lit as the middle one is.
                 kit.lamp((x - 200, -260, 620), (x, 0, 40), 90, 230, (1.0, 0.95, 0.9)).data.shape = "DISK"
@@ -446,7 +450,7 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
         for k, (at, way) in enumerate(CLOSE.get(thing, {}).get(name, ())):
             for plain in (False, True):
                 stage(False)
-                whole = stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under)
+                whole = stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under(thing, name))
                 bpy.context.view_layer.update()
                 spot, seen = whole.matrix_world @ Vector(at), (whole.matrix_world.to_3x3() @ Vector(way)).normalized()
                 kit.lamp(spot + seen * 260 + Vector((-160, 0, 160)), spot, 90, 90, (1.0, 0.93, 0.85)).data.shape = "DISK"
@@ -455,7 +459,7 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
     for name, plain in [(name, plain) for name in states for plain in (False, True) if ("grey" if plain else "near") in how]:
         parts, life = states[name]
         stage(False)
-        stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under)
+        stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under(thing, name))
         figure(STOOD_ON.get(thing, (-190, 30, 0)))
         kit.lamp((-380, -420, 520), (0, 0, 60), 160, 700, (1.0, 0.93, 0.85)).data.shape = "DISK"
         far = max(250.0, *np.ptp(np.vstack([np.vstack(p.corners) + at for p, at, *_ in parts.values()]), axis=0))
@@ -488,6 +492,9 @@ def export(pictures, folder, things):
                 # ITS MATERIAL SLOT is named after the pictures it wears.
                 word, second = SECOND.get(first, ("cloth", f"{first}_cloth"))
                 one = built(f"{name}_{part}", pile, kit.plain(second if word in part else first, (0.1, 0.1, 0.1)))
+                # UNREAL DROPS A CORNER THAT NO FACE USES, and its import refuses a model that came in smaller than its file.
+                if loose := len(one.data.vertices) - len({k for face in one.data.polygons for k in face.vertices}):
+                    raise SystemExit(f"{one.name}: {loose} of its corners belong to no face")
                 one.select_set(True)
                 bpy.ops.export_scene.fbx(filepath=str(folder / f"{one.name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False,
                                          mesh_smooth_type="FACE", colors_type="LINEAR", apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE")

@@ -91,6 +91,70 @@ def test_the_fangs_turn_about_their_feet_as_far_as_the_model_does_and_the_tear_o
         assert float(re.search(rf"{name} = {NUMBER};", row("AbyssalRift"))[1]) == state["tear"]["size"][1]
 
 
+def constant(thing, name):
+    return float(re.search(rf"constexpr double {name} = {NUMBER};", row(thing))[1])
+
+
+def models_of(thing):
+    return {part for state in PLACES[f"Demonic_{thing}"].values() for part in state["parts"]}
+
+
+def test_the_blood_altars_basin_is_as_full_at_the_half_and_at_the_end_as_the_model_was_made():
+    states, parts = PLACES["Demonic_BloodAltar"], parts_of("BloodAltar")
+    assert set(parts) == models_of("BloodAltar")
+    assert constant("BloodAltar", "Half") == states["half"]["parts"]["blood"]["at"][2]
+    assert constant("BloodAltar", "Full") == states["full"]["parts"]["blood_full"]["at"][2]
+    # EACH STATE'S PARTS are seen at its share of the count: 0, a half, 1.
+    for share, state in ((0.0, "dry"), (0.5, "half"), (1.0, "full")):
+        seen = set()
+        for part, (_, text) in parts.items():
+            within = re.search(rf"\.While\({NUMBER}(?:, {NUMBER})?\)", text)
+            first, last = within.groups() if within else (0, None)
+            seen |= {part} if float(first) <= share < float(last or 2) else set()
+        assert seen == set(states[state]["parts"]), state
+
+
+def test_the_wings_of_the_blood_gates_lie_fill_and_open_as_the_model_does():
+    states, parts = PLACES["Demonic_BloodGates"], parts_of("BloodGates")
+    assert set(parts) == models_of("BloodGates")
+    for state, number in (("shut", 0), ("open", 3)):
+        assert {part for part, (seen, _) in parts.items() if SEEN[seen][number]} == set(states[state]["parts"])
+    assert constant("BloodGates", "Hinge") == states["shut"]["parts"]["wing_left"]["at"][1] == -states["shut"]["parts"]["wing_right"]["at"][1]
+    assert constant("BloodGates", "Empty") == states["shut"]["parts"]["blood_left"]["at"][2]
+    assert constant("BloodGates", "Brimful") == states["full"]["parts"]["blood_right"]["at"][2]
+    assert (states["open"]["parts"]["wing_left"]["turned"][0], states["open"]["parts"]["wing_right"]["turned"][0]) == (-112.0, 112.0)
+    assert constant("BloodGates", "Opened") == 112
+    assert "Swings(-Opened)" in parts["wing_left"][1] and "Swings(Opened)" in parts["wing_right"][1]
+    # WHAT IS MADE IN ITS PLACE needs none: what the row moves it by brings it to nought.
+    assert states["open"]["parts"]["bolts_burst"]["at"] == [0, 0, 0]
+
+
+def test_the_infernal_seals_quarters_and_halves_come_to_lie_where_the_model_has_them():
+    states, text = PLACES["Demonic_InfernalSeal"], row("InfernalSeal")
+    assert set(re.findall(r'TEXT\("(\w+)"\)', text)) - {"InfernalSeal"} == models_of("InfernalSeal")
+    whole, split = states["four"]["parts"], states["split"]["parts"]
+    for k in range(4):
+        assert (whole[f"quarter{k + 1}"]["at"], whole[f"quarter{k + 1}"]["turned"]) == ([0, 0, 0], [0, 0, 90 * k])
+    assert "ModelTurned(0.0, 0.0, 90.0 * Index)" in text
+    for half in ("half_near", "half_far"):
+        slid = re.search(rf'TEXT\("{half}"\).*?Half\(ModelAt{THREE}, ModelAt{THREE}, ModelTurned{THREE}\)', text, re.S)
+        numbers = three(slid)
+        assert (numbers[3:6], numbers[6:]) == (split[half]["at"], split[half]["turned"])
+
+
+def test_a_bearers_quarter_is_held_by_its_middle():
+    game = (DUNGEON / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8")
+    x, y, z = three(re.search(rf"const FVector Middle{THREE};", game))
+    sys.path.insert(0, str(MODELS))
+    import gate_shapes
+    import numpy as np
+
+    corners = np.vstack(gate_shapes.quarter(0).corners)
+    middle = (corners.min(axis=0) + corners.max(axis=0)) / 2
+    # LEFT IS +Y IN THE MODEL and right in the game.
+    assert np.allclose((x, -y), middle[:2], atol=12) and 0 < z < 31
+
+
 def test_the_wagons_parts_are_where_the_model_has_them():
     table = re.findall(rf'{{TEXT\("(\w+)"\), \w+, FVector(?:{THREE}|::ZeroVector), FVector(?:{THREE}|::ZeroVector), {NUMBER}}}', WAGON)
     wagon = PLACES["War_SupplyWagon"]
@@ -160,8 +224,9 @@ def imports(tmp_path, monkeypatch):
 def test_the_import_makes_every_model_the_game_asks_for(imports):
     imports.main()
     asked = {f"/Game/Models/DemonicThings/SM_Demonic_{thing}_{part}" for thing in STATES for part in parts_of(thing)}
+    asked |= {f"/Game/Models/DemonicThings/SM_Demonic_{thing}_{part}" for thing in ("BloodAltar", "BloodGates", "InfernalSeal") for part in models_of(thing)}
     asked |= {f"/Game/Models/WarThings/SM_War_SupplyWagon_{part}" for part in re.findall(r'{TEXT\("(\w+)"\), Wagon', WAGON)}
-    assert len(asked) == 26
+    assert len(asked) == 45
     assert asked <= imports.there
     assert "/Game/Models/%sThings/SM_%s_%s_" in ROWS and "/Game/Models/WarThings/%s.%s" in WAGON
 
@@ -190,10 +255,10 @@ def test_a_further_thing_comes_in_alone_with_the_pictures_that_are_there(imports
     imports.main()
     for file in tmp_path.glob("*.fbx"):
         file.unlink()
-    (tmp_path / "Demonic_SoulAnchor_whole.fbx").write_bytes(b"")
+    (tmp_path / "Demonic_ThingOfLater_whole.fbx").write_bytes(b"")
     imports.brought.clear()
     imports.main()
-    assert imports.brought == ["/Game/Models/DemonicThings/SM_Demonic_SoulAnchor_whole"]
+    assert imports.brought == ["/Game/Models/DemonicThings/SM_Demonic_ThingOfLater_whole"]
 
 
 def test_a_file_wears_the_pictures_it_was_judged_in(imports):

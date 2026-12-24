@@ -91,6 +91,7 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFunerealProcession.h"
@@ -11247,6 +11248,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodAltarPulseTest,
 
 bool FCataclysmBloodAltarPulseTest::RunTest(const FString& Parameters)
 {
+	// WITHOUT THE ALTAR'S MODEL, which stands beside the stairs and has no ring: `Cataclysm.PlacedThings.` looks at that.
+	const FCataclysmPlacedThings::FScopedRows NoModels({});
+
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
@@ -11486,6 +11490,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodAltarUnfedTest,
 
 bool FCataclysmBloodAltarUnfedTest::RunTest(const FString& Parameters)
 {
+	// WITHOUT THE ALTAR'S MODEL, which stands beside the stairs and has no ring: `Cataclysm.PlacedThings.` looks at that.
+	const FCataclysmPlacedThings::FScopedRows NoModels({});
+
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
@@ -11637,6 +11644,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodAltarPlayCaseTest,
 
 bool FCataclysmBloodAltarPlayCaseTest::RunTest(const FString& Parameters)
 {
+	// WITHOUT THE ALTAR'S MODEL, which stands beside the stairs and has no ring: `Cataclysm.PlacedThings.` looks at that.
+	const FCataclysmPlacedThings::FScopedRows NoModels({});
+
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;

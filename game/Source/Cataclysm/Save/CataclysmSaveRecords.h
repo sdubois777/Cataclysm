@@ -281,6 +281,13 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsPlaguebearer = false;
 
+	/**
+	 * Infernal Seals: which quarter of the seal it carries, 1 to 4, or 0 for none. Without it a load opened the stairs: see
+	 * `FCataclysmSavedFloorRuleState::InfernalSealBearers`. No version change. 2026-12-24.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 InfernalSealQuarter = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineReleased = false;
 
@@ -1181,6 +1188,22 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 PlagueConvergenceStacks = 0;
+
+	/**
+	 * What three rules have counted on this floor: the deaths the Blood Altar was fed, the kills that count for the Blood Gates,
+	 * and how many bearers the Infernal Seal had, of whom those that stand say which quarter they carry
+	 * (`FCataclysmSavedCreature::InfernalSealQuarter`) and every other quarter is given. Until 2026-12-24 a load forgot the
+	 * first two and took every bearer for dead, which opened the stairs. NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION
+	 * BUMP: a file without them loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 BloodAltarDeaths = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 BloodGatesSlain = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 InfernalSealBearers = 0;
 
 	/**
 	 * A standing Infection Bloom's spread, the points its patches lie on, and the health it has left, or -1 when no

@@ -367,7 +367,9 @@ class Dark(Pile):
         bpy.data.objects.remove(thing)
         # WHAT STANDS IN THE FLOOR is never seen.
         seen = corners[faces][..., 2].max(1) > -0.4 if self.sunk else np.ones(len(faces), bool)
-        faces, uv = faces[seen], uv[seen]
+        # A CORNER THAT NO FACE USES goes with them: Unreal drops it, and the model would then be smaller than its file.
+        used, faces = np.unique(faces[seen], return_inverse=True)
+        faces, uv, corners, away = faces.reshape(-1, 3), uv[seen], corners[used], away[used]
         hot = self.heat_of(rock, corners, away, inside) * heat
         burns = hot[faces].mean(1) > 0.10
         places = np.empty((len(faces), 3, 2))

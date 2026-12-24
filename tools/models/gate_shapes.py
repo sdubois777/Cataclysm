@@ -109,7 +109,9 @@ def tear():
                     faces.append(face)
                     spot = corners[list(face)]
                     places.append(np.column_stack((spot[:, 2] / 200, low + np.clip((spot[:, 1] - spine[i] + sides[1][i] + 10) % 110 / 110 if name != "coal" else np.where(np.isin(face, (a, a + many)), 0.12, 0.62), 0, 1) * tall / 200)))
-            p.add(corners, faces, places, shade=np.full(len(corners), 0.2), burn=np.clip(hot * (2.6 if name == "lit" else 1), 0, 1))
+            # ONLY THE CORNERS OF THESE COLUMNS: one that no face uses must not go into the file.
+            used, faces = np.unique(faces, return_inverse=True)
+            p.add(corners[used], [tuple(f) for f in faces.reshape(-1, 4)], places, shade=np.full(len(used), 0.2), burn=np.clip(hot[used] * (2.6 if name == "lit" else 1), 0, 1))
     # SPLINTERS of the black stone hang where the air tore, the inner side of each lit.
     for k in range(13):
         i = int(rng.integers(2, rows - 2))
@@ -259,6 +261,12 @@ SIGN = {
 }
 #: Where along the seam the three bolts lie: two of them where the sign meets it.
 BOLTS = ((-112, 6), (12, -4), (130, 5))
+#: Where the halves of the burst bolts lie, each with its turn: on the floor before and behind the stairs, whose blocks rise as the wings open.
+THROWN = {(0, -1): (-247, -78, 35), (0, 1): (-262, 62, -62), (1, -1): (-241, -4, 80), (1, 1): (244, 28, 15), (2, -1): (264, -66, -50), (2, 1): (242, 108, 75)}
+
+#: The stairs of the game: three blocks (`ACataclysmDungeonStairs`). They are down while something lies on them.
+STAIRS = tuple(((-half, -half, 0), (half, half, high)) for half, high in ((200, 20), (150, 40), (100, 60)))
+UNDER = {"open": STAIRS, "split": STAIRS}
 
 
 def on_wing(points, sign):
@@ -416,8 +424,10 @@ def bolts(burst=False):
             p.lay(first, UP, turned)
             p.lay(first, to=(x, 0, 0))
             if burst:
-                p.lay(first, UP, 50 * sign + 31 * k, about=(x, 0, 0))
-                p.lay(first, to=((70 if k < 2 else 40) - 24 * k * sign, sign * (40 + 26 * k), 0))
+                x, y, degrees = THROWN[k, sign]
+                middle = np.vstack(p.corners[first:]).mean(axis=0)
+                p.lay(first, UP, degrees, about=middle)
+                p.lay(first, to=(x - middle[0], y - middle[1], 0))
                 p.on_floor(first, 1)
     return p
 
@@ -538,6 +548,8 @@ SIGNS = (
 ), (
     (((-29, 9), (1, 3), (30, 10)), (0.8, 5.4, 0.8)), (((-14, -20), (-6, 5), (-11, 24)), (0.8, 4.6, 0.8)), (((13, -25), (15, 4), (10, 22)), (0.8, 4.8, 0.8)),
 )
+#: How steep the edges of the stairs' blocks lie one behind the other: 20 cm down for 50 cm out.
+LEANS = float(np.degrees(np.arctan2(20, 50)).round(1))
 #: How far from the seal's middle a quarter has its own.
 QUARTER = 80.0
 
@@ -583,9 +595,10 @@ def quarter(k, burnt=False):
 def seal(have, split=False):
     def made():
         if split:
-            # IT BREAKS ALONG TWO OF ITS CLAWS; the quarters lie in it, burnt out.
+            # IT BREAKS ALONG TWO OF ITS CLAWS; the quarters lie in it, burnt out. Each half is made as it lay in the whole seal, and slides off the
+            # rising stairs: it leans on the edges of their three blocks.
             parts = {}
-            for name, start, to, spin, tilt in (("half_near", 0, (8, 25, 0), 7, 5), ("half_far", 180, (-11, -24, 0), -5, -4)):
+            for name, start, to, tilt in (("half_near", 0, (-4, 106, 58), (-LEANS, 0, 6)), ("half_far", 180, (9, -114, 55.5), (LEANS, 0, -8))):
                 p = Dark(1000 + start)
                 seal_bed(p, start, start + 180, True)
                 claws_across(p, (0, 90) if start == 0 else (180, 270))
@@ -598,11 +611,7 @@ def seal(have, split=False):
                     p.count += len(corners)
                     p.lay(first, UP, 90 * k)
                 p.rubbed(*struck())
-                p.lay(0, UP, spin)
-                p.lay(0, AHEAD, tilt)
-                p.lay(0, to=to)
-                p.on_floor(0, 3)
-                parts[name] = (p, NOWHERE, NOWHERE)
+                parts[name] = (p, to, tilt)
             return parts
         p = Dark(1000)
         seal_bed(p, 0, 360)

@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — A load keeps what the Blood Altar, the Blood Gates and the Infernal Seals have counted, and the three are seen on the floor
+
+**SAID FIRST.** Nobody has played it, and it had been neither built nor seen in the game when this was written. The three are seen only where their
+models are in the game's files; without them each rule looks as it did.
+
+**THE COORDINATING SESSION RULED IT** on 2026-12-24. The looks are lines 64, 67 and 68 of the page the owner approved on 2026-12-23.
+
+**WHAT A LOAD DID UNTIL NOW.** The Blood Altar began again at no death. The Blood Gates forgot the player's kills, so that the number that opens the
+stairs was worked out from the creatures still standing. **The Infernal Seals stood open:** the load destroys the rebuilt floor's creatures, the rule
+took its four bearers for dead, and all four quarters counted as given.
+
+**WHAT IS KEPT NOW.** The altar's deaths, the kills at the gates, how many bearers the seal had, and on each creature that bears one which quarter it is.
+The saved bearers that still stand keep their quarter, every other one is given, no new bearer is chosen, and the stairs stay shut until the last is dead.
+The version of the save is the same. An older file holds none of these and loads as it did.
+
+**WHAT IS SEEN.** Nothing in the three rules changes.
+- **Blood Altar:** a stone table on a cell beside the stairs. Its dry basin fills with the deaths and is full at 60, the most the rule counts. It stops
+  whoever walks into it, unless that would close a way. The ring of 10 metres on the stairs is not drawn then; the pulse strikes everywhere, as before.
+- **Blood Gates:** two iron wings on the stairs. The groove in them fills with each kill that counts. When it is seen full the bolts burst and the wings open.
+- **Infernal Seals:** a round seal on the stairs without its quarters, and each bearer has its own on its back. A bearer's death brings that one back.
+  With the last the seal splits and its halves slide off.
+- **Both on one floor:** the seal lies on the wings, and they open when it has split.
+- **After a load each is at once as far as it was.**
+
+**THE STAIRS' BLOCKS ARE DOWN** while something lies on them: hidden, and none higher than what lies there, so one walks on it. They come up as it opens.
+**Nobody goes down until they are up**, up to about three seconds after the rule has opened the stairs. The ways of the creatures do not change.
+
+**TESTS.** `Cataclysm.PlacedThings.TheBloodAltarStandsBesideTheStairsAndFillsWithTheDeaths`, `TheBloodGatesFillAndOpenAndTheStairsRiseThen` and
+`TheInfernalSealGetsEachBearersQuarterBackAndSplits`; and four under `Cataclysm.SaveLoad.`
+
+---
+
 ## 2026-12-24 — Motion blur is off in the whole game
 
 **SAID FIRST.** Nobody has played it. It was judged from pictures.
