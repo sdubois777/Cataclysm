@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For a buried axe's row, captured when it is thrown. Issue #2764, slice 2a.
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSkillLevels.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStacks.h"
@@ -807,7 +808,13 @@ ECataclysmMovementPart UCataclysmStrikeSkill::EndsWithMovement() const
 
 ECataclysmMovementPart UCataclysmStrikeSkill::WidenedMovementOr(ECataclysmMovementPart Otherwise) const
 {
-	const float Degrees = WidenedToDegrees(ArcDegrees());
+	float Degrees = WidenedToDegrees(ArcDegrees());
+	// A NARROW BLOW THAT IS HELD AND WIDENED IS ANOTHER BLOW FROM 30 DEGREES MORE (Skull Splitter, from 60 to 90): not from above but across. What is
+	// DRAWN of a sweep keeps the 170 of `WidenedToDegrees`.
+	if (Degrees <= 0.0f && Params.ChargeTime > 0.0f && ArcDegrees() >= Params.AngleDegrees + 30.0f)
+	{
+		Degrees = ArcDegrees();
+	}
 	const ECataclysmMovementPart Part = Degrees >= 270.0f ? ECataclysmMovementPart::Round : ECataclysmMovementPart::Wide;
 	return Degrees > 0.0f && FCataclysmSkillMovements::Find(LooksAs(), Part, 0) ? Part : Otherwise;
 }
@@ -12298,7 +12305,11 @@ void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Hand
 	PressAgainStruck = Nearest;
 	{
 		// THE STRIP IS RIPPED OFF AND THE AXE CHOPS ONCE: the longer it would have lasted, the longer the sparks. BEFORE THE BLOW, which may kill.
-		MakeItsOwnMovement(ECataclysmMovementPart::Again);
+		// NOT WHILE ANOTHER SKILL SWINGS: that one's movement goes on, and this chop is drawn and struck all the same.
+		if (ItsBodyIsFree())
+		{
+			MakeItsOwnMovement(ECataclysmMovementPart::Again);
+		}
 		const FVector Mine = Holder->GetActorLocation();
 		const FVector Way = Nearest->GetActorLocation() - Mine;
 		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Mine, Mine + Way.GetSafeNormal2D() * FMath::Clamp(Way.Size2D(), 100.0, 250.0), Nearest);
@@ -14417,7 +14428,7 @@ void UCataclysmMovementSkill::ExplodeAtBothEnds(const FVector& Began, const FVec
 				FCataclysmStruckOnce::NoteStruck(BothEnds.Get(), InTheBlast);
 				if (DrawsItsOwnEffects())
 				{
-					FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::StruckAgain, InTheBlast->GetActorLocation(), BlastAt,
+					FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::StruckAgain, FCataclysmBodySlide::SeenAt(*InTheBlast), BlastAt,
 															 0.0f, InTheBlast, TypeItsEffectsAreDrawnAs());
 				}
 			}
@@ -16602,7 +16613,7 @@ void UCataclysmMovementSkill::FlickerOnce()
 		MakeItsOwnMovement(ECataclysmMovementPart::Again,
 						   FMath::Max(0.0f, GetWorld()->GetTimerManager().GetTimerRate(FlickerTimer)));
 		const FVector Here = Self->GetActorLocation();
-		const FVector There = Next->GetActorLocation();
+		const FVector There = FCataclysmBodySlide::SeenAt(*Next);
 		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Here, There);
 		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There + (There - Here), Next);
 		// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.

@@ -2,6 +2,7 @@
 
 #include "Interface/CataclysmCombatOverlay.h"
 #include "AbilitySystem/CataclysmNamedTag.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
@@ -1815,7 +1816,7 @@ void UCataclysmCombatOverlay::Record(const AActor* Struck,
 	Number.Colour = ColourFor(Outcome);
 	Number.Scale = ScaleFor(Hit, Outcome);
 	Number.StartedAt = World->GetTimeSeconds();
-	Number.WorldAnchor = Struck->GetActorLocation()
+	Number.WorldAnchor = FCataclysmBodySlide::SeenAt(*Struck)
 		+ FVector(0.0f, 0.0f, AnchorHeightFor(Struck));
 
 	HeadsUpDisplay->AddDamageNumber(Number);

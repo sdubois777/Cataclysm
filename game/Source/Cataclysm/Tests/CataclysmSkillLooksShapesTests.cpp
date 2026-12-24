@@ -31,6 +31,7 @@
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -955,7 +956,7 @@ bool FCataclysmLooksBuriedTest::RunTest(const FString&)
 	// THE PART OF THE BODY. An enemy without a model has only its middle.
 	FName Bone = NAME_None;
 	TestTrue(TEXT("CONTROL: without a body, its middle"),
-			 UCataclysmBuriedWeapon::PartNearest(*Next, Next->GetActorLocation(), Bone) == Next->GetRootComponent() && Bone.IsNone());
+			 UCataclysmBuriedWeapon::PartNearest(*Next, Next->GetActorLocation(), Bone) == FCataclysmBodySlide::HangsOn(*Next) && Bone.IsNone());
 	USkeletalMesh* const Body = LoadObject<USkeletalMesh>(nullptr, ACataclysmPlayerCharacter::BodyMeshPath);
 	if (!Body)
 	{

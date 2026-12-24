@@ -136,7 +136,76 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideAgainTest, "Cataclysm.BodySlide.ASe
 	return true;
 }
 
-CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideDeathTest, "Cataclysm.BodySlide.OneThatDiesOnTheWayStaysWhereItIsSeen")
+CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideDeathTest, "Cataclysm.BodySlide.OneThatDiesOnTheWayStillComesToItsPlace")
+{
+	using namespace CataclysmBodySlideTest;
+	for (const bool bDeadAlready : {false, true})
+	{
+		const FLane Lane;
+		if (!TestTrue(TEXT("set-up"), Lane.IsReady()))
+		{
+			return false;
+		}
+		// KILLED BY THE BLOW THAT PUSHES IT, before the push, or while it is on its way.
+		if (bDeadAlready)
+		{
+			UCataclysmSkillEffects::MarkDead(Lane.Enemy);
+			const FVector Stood = Lane.Enemy->GetActorLocation();
+			Lane.Enemy->SetActorLocation(Stood + FVector(4.0f * M, 0.0f, 0.0f));
+			FCataclysmBodySlide::From(Lane.Enemy, Stood);
+		}
+		else
+		{
+			TestTrue(TEXT("set-up: it is pushed"), UCataclysmSkillEffects::ApplyKnockback(Lane.By, Lane.Enemy, 4.0f * M));
+			CataclysmTestWorld::RunClock(Lane.World, 0.1f, 0.025f);
+		}
+		TestTrue(TEXT("set-up: it is on the way"), Lane.Behind() > 10.0);
+		if (!bDeadAlready)
+		{
+			UCataclysmSkillEffects::MarkDead(Lane.Enemy);
+		}
+		CataclysmTestWorld::RunClock(Lane.World, 0.5f, 0.025f);
+		TestTrue(TEXT("**THE DEAD BODY LIES AT ITS PLACE**"), Lane.Behind() < 0.1);
+		TestTrue(TEXT("and nothing is left of the slide"), FCataclysmBodySlide::OffsetNow(Lane.Enemy).IsZero());
+	}
+	return true;
+}
+
+CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideHangsTest, "Cataclysm.BodySlide.WhatHangsOnTheEnemyGoesWithItsSeenBody")
+{
+	using namespace CataclysmBodySlideTest;
+	// ONE THAT WAS HUNG BEFORE THE PUSH, and one that is hung while the body is on its way.
+	for (const bool bBefore : {false, true})
+	{
+		const FLane Lane;
+		if (!TestTrue(TEXT("set-up"), Lane.IsReady()))
+		{
+			return false;
+		}
+		const FVector Stood = Lane.Enemy->GetActorLocation();
+		const USceneComponent* Hook = bBefore ? FCataclysmBodySlide::HangsOn(*Lane.Enemy) : nullptr;
+		TestTrue(TEXT("set-up: it is pushed"), UCataclysmSkillEffects::ApplyKnockback(Lane.By, Lane.Enemy, 4.0f * M));
+		Hook = FCataclysmBodySlide::HangsOn(*Lane.Enemy);
+		if (!TestTrue(TEXT("there is one part for all, and it goes with the enemy"),
+					  Hook && Hook == FCataclysmBodySlide::HangsOn(*Lane.Enemy) && Hook->GetAttachParent() == Lane.Enemy->GetRootComponent()))
+		{
+			return false;
+		}
+		TestTrue(TEXT("**IT DOES NOT JUMP AHEAD**"), FVector::Dist(Hook->GetComponentLocation(), Stood) < 1.0);
+		TestTrue(TEXT("AND A BLOW IS SEEN THERE TOO"), FVector::Dist(FCataclysmBodySlide::SeenAt(*Lane.Enemy), Stood) < 1.0);
+		TestEqual(TEXT("the body arrives when the slide is over"), FCataclysmBodySlide::SecondsUntilSeenAt(Lane.Enemy, Lane.Enemy->GetActorLocation()),
+				  FCataclysmBodySlide::SecondsFor(4.0f * M), 0.001f);
+		CataclysmTestWorld::RunClock(Lane.World, 0.1f, 0.025f);
+		TestTrue(TEXT("set-up: it is on the way"), Lane.Behind() > 10.0);
+		TestTrue(TEXT("**IT IS WHERE THE BODY IS SEEN**"), FVector::Dist(Hook->GetComponentLocation(), Lane.Seen()) < 1.0);
+		CataclysmTestWorld::RunClock(Lane.World, 0.4f, 0.025f);
+		TestTrue(TEXT("and comes to its place with it"), FVector::Dist(Hook->GetComponentLocation(), Lane.Enemy->GetActorLocation()) < 0.1);
+		TestEqual(TEXT("and nothing is waited for"), FCataclysmBodySlide::SecondsUntilSeenAt(Lane.Enemy, Stood), 0.0f);
+	}
+	return true;
+}
+
+CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideWaitsTest, "Cataclysm.BodySlide.OneThatWaitsStandsUntilItIsReached")
 {
 	using namespace CataclysmBodySlideTest;
 	const FLane Lane;
@@ -145,14 +214,12 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideDeathTest, "Cataclysm.BodySlide.One
 		return false;
 	}
 	TestTrue(TEXT("set-up: it is pushed"), UCataclysmSkillEffects::ApplyKnockback(Lane.By, Lane.Enemy, 4.0f * M));
-	CataclysmTestWorld::RunClock(Lane.World, 0.1f, 0.025f);
-	const FVector SeenBefore = Lane.Seen();
-	const FVector LooksOn = Lane.Enemy->GetMesh()->GetComponentLocation();
-	TestTrue(TEXT("set-up: it is on the way"), Lane.Behind() > 10.0);
-	UCataclysmSkillEffects::MarkDead(Lane.Enemy);
-	CataclysmTestWorld::RunClock(Lane.World, 0.5f, 0.025f);
-	TestTrue(TEXT("**IT LIES WHERE IT WAS SEEN**"), FVector::Dist(Lane.Seen(), SeenBefore) < 1.0);
-	TestTrue(TEXT("its body has not moved at all"), FVector::Dist(Lane.Enemy->GetMesh()->GetComponentLocation(), LooksOn) < 1.0);
+	const double Whole = Lane.Behind();
+	FCataclysmBodySlide::Wait(Lane.Enemy, 0.2f);
+	CataclysmTestWorld::RunClock(Lane.World, 0.15f, 0.025f);
+	TestEqual(TEXT("**IT STANDS**"), static_cast<float>(Lane.Behind()), static_cast<float>(Whole), 0.5f);
+	CataclysmTestWorld::RunClock(Lane.World, 0.4f, 0.025f);
+	TestTrue(TEXT("and then goes"), Lane.Behind() < 0.1);
 	return true;
 }
 

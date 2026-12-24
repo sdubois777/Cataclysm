@@ -217,7 +217,7 @@ void ACataclysmTether::DrawItself()
 	// AT THE CHEST, a little above the middle of the body.
 	const auto ChestOf = [](const AActor& End)
 	{
-		return End.GetActorLocation() + FVector(0.0, 0.0, End.GetSimpleCollisionHalfHeight() * 0.25);
+		return FCataclysmBodySlide::SeenAt(End) + FVector(0.0, 0.0, End.GetSimpleCollisionHalfHeight() * 0.25);
 	};
 	const FVector From = ChestOf(*First);
 	const FVector To = ChestOf(*Second);

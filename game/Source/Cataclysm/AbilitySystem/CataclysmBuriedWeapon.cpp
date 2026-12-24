@@ -20,6 +20,7 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmBodySlide.h"
 // For drawing the weapon in the creature it is buried in. Issue #2872.
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -105,14 +106,14 @@ namespace CataclysmBuriedWeaponLeap
 		const FName Type = TypeDrawnAs(Thrower, SkillTags);
 		FCataclysmVisualPlace Place;
 		Place.At = From;
-		Place.Toward = Next.GetActorLocation();
+		Place.Toward = FCataclysmBodySlide::SeenAt(Next);
 		Place.Body = &Next;
 		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::TornFree, Type, Place);
 		if (!bLanded)
 		{
 			return;
 		}
-		Place.At = Next.GetActorLocation();
+		Place.At = FCataclysmBodySlide::SeenAt(Next);
 		Place.Toward = Place.At + (Place.At - From).GetSafeNormal2D() * 100.0;
 		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::Hit, Type, Place);
 	}
@@ -224,7 +225,7 @@ USceneComponent* UCataclysmBuriedWeapon::PartNearest(const AActor& Host, const F
 		}
 		return Drawn;
 	}
-	return Host.GetRootComponent();
+	return FCataclysmBodySlide::HangsOn(Host);
 }
 
 bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags,

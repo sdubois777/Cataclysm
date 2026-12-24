@@ -5,12 +5,14 @@
 #include "CoreMinimal.h"
 
 class AActor;
+class USceneComponent;
 
 /**
  * AN ENEMY THAT A RULE PUSHES, PULLS OR DRAGS IS SEEN TO GO THERE (ruled by the coordinating session, 2026-12-23).
  *
  * The rules put it at its new place at once: damage, reach, aiming and warnings are there from the first moment. ONLY ITS DRAWN BODY FOLLOWS, fast at first
- * and slowing at the end. A second push on the way begins where the body is seen, and one that dies stays where it is seen.
+ * and slowing at the end. A second push on the way begins where the body is seen. EVERY SLIDE RUNS TO ITS END, DEAD OR ALIVE (ruled 2026-12-24): one that dies of
+ * the push falls while it flies, and nobody who raises, bursts or wakes the dead later finds a body that lies beside its place.
  *
  * NOT for an exchange of places, a teleport or an enemy's own blink: those go through `UCataclysmMovement::NoteRelocatedInstantly`, which ends a slide.
  * NOT for what moves an enemy a little in every frame or a few times a second (`MoveSteadily`): that is seen as it is.
@@ -37,6 +39,21 @@ struct CATACLYSM_API FCataclysmBodySlide
 	/** How far the drawn body is moved by a slide now, in the space of the actor. FOR WHATEVER IS DRAWN TO AN ENEMY without hanging on its body, such as an arm or
 	 *  a chain that pulls it: `Moved->GetActorTransform().TransformVector(OffsetNow(Moved))` is how far from its place the enemy is SEEN. */
 	static FVector OffsetNow(const AActor* Moved);
+
+	/** Where it is SEEN, in the world: its place, and as far off it as a slide has its body now. For a blow, a sign, a bar or a number at a body. */
+	static FVector SeenAt(const AActor& One);
+
+	/** How long until the sliding body is seen to pass `Where`, which lies on its way. Nought for one that does not slide or is past it. */
+	static float SecondsUntilSeenAt(const AActor* Moved, const FVector& Where);
+
+	/** The slide that has just begun begins so much later, and the body stays where it is seen until then. For one that another body has yet to reach. */
+	static void Wait(const AActor* Moved, float Seconds);
+
+	/**
+	 * What a look hangs on that goes with a whole enemy and with none of its bones: a plain part of it that goes with its SEEN body, made when it is first asked
+	 * for. The root of anything that never slides.
+	 */
+	static USceneComponent* HangsOn(const AActor& One);
 
 	static float SecondsFor(double WayCm);
 };

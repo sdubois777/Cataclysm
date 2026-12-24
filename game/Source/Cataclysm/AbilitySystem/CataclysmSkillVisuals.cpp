@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/SceneComponent.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -649,13 +650,11 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 								 || Moment == EMoment::Blocked || Moment == EMoment::Spent || Moment == EMoment::FireTaken
 								 || Moment == EMoment::Pushed)
 			&& Place.Body && Place.Body->GetRootComponent();
-		USceneComponent* GoesWith = bGoesAlong ? Place.Body->GetRootComponent() : nullptr;
-		if (Moment == EMoment::Pushed && bGoesAlong)
-		{
-			// WITH THE BODY AS IT IS SEEN, which slides after the enemy is there already (`FCataclysmBodySlide`).
-			const ACharacter* const Slides = Cast<ACharacter>(Place.Body);
-			GoesWith = Slides && Slides->GetMesh() ? Slides->GetMesh() : GoesWith;
-		}
+		// WITH THE BODY AS IT IS SEEN, which slides after the enemy is there already (`FCataclysmBodySlide`). BUT THE BLOW THAT PUSHES IT STAYS WHERE IT
+		// LANDED: the body slides out of its burst.
+		USceneComponent* const GoesWith = !bGoesAlong ? nullptr
+			: Moment != EMoment::Pushed && !FCataclysmBodySlide::OffsetNow(Place.Body).IsZero() ? Place.Body->GetRootComponent()
+			: FCataclysmBodySlide::HangsOn(*Place.Body);
 		UNiagaraComponent* Component = bGoesAlong
 			? UNiagaraFunctionLibrary::SpawnSystemAttached(
 				  System, GoesWith, NAME_None, Place.At, Facing, Size,
@@ -687,7 +686,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 		return Lasting;
 	}
 	FCataclysmVisualPlace Place;
-	Place.At = !On ? User->GetActorLocation() : Socket.IsNone() ? On->GetComponentTransform().TransformPosition(Offset) : On->GetSocketLocation(Socket);
+	Place.At = !On ? FCataclysmBodySlide::SeenAt(*User) : Socket.IsNone() ? On->GetComponentTransform().TransformPosition(Offset) : On->GetSocketLocation(Socket);
 	Place.Toward = Place.At;
 	Place.Body = User;
 	Place.RadiusCm = RadiusCm;
@@ -715,7 +714,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 			continue;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
-			System, On ? On : User->GetRootComponent(), Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
+			System, On ? On : FCataclysmBodySlide::HangsOn(*User), Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
 			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
 		if (Component && On)
 		{
@@ -742,7 +741,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, Yaw, [&](const FCataclysmOtherLook& Other)
 	{
-		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, On ? On : User->GetRootComponent()));
+		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, On ? On : FCataclysmBodySlide::HangsOn(*User)));
 	});
 	return Lasting;
 }
@@ -807,7 +806,7 @@ float FCataclysmSkillVisuals::SpentTimesAsLarge(float ShareOfWhatItHolds)
 void FCataclysmSkillVisuals::PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds)
 {
 	FCataclysmVisualPlace Place;
-	Place.At = Struck.GetActorLocation();
+	Place.At = FCataclysmBodySlide::SeenAt(Struck);
 	Place.Toward = Place.At + (Place.At - User.GetActorLocation()).GetSafeNormal2D() * 100.0;
 	Place.Body = &Struck;
 	Place.TimesAsLarge = SpentTimesAsLarge(ShareOfWhatItHolds);
@@ -893,8 +892,8 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	}
 	FCataclysmVisualPlace Place;
 	// WHERE THE BLOW CAME FROM, which is not the user's place when a trap or a gadget struck it.
-	const FVector ToUser = (StruckFrom - Struck.GetActorLocation()).GetSafeNormal2D();
-	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
+	const FVector ToUser = (StruckFrom - FCataclysmBodySlide::SeenAt(Struck)).GetSafeNormal2D();
+	Place.At = FCataclysmBodySlide::SeenAt(Struck) + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
 	Place.bFromADevice = bFromADevice;
@@ -902,7 +901,8 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.Seconds = AtMostSeconds;
 	Place.LaidSeconds = LaidSeconds;
 	Place.Strength = Strength;
-	USceneComponent* On = Struck.GetRootComponent();
+	// WITH THE BODY AS IT IS SEEN: a wound that jumped ahead would wait there for the enemy it is on.
+	USceneComponent* On = FCataclysmBodySlide::HangsOn(Struck);
 	FName Bone;
 	if (Moment == ECataclysmVisualMoment::Mad)
 	{
@@ -915,7 +915,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 			Bone = TEXT("head");
 		}
 		Place.At = !Bone.IsNone() ? On->GetSocketLocation(Bone)
-			: Struck.GetActorLocation() + FVector(0.0, 0.0, Struck.GetSimpleCollisionHalfHeight() * 0.8);
+			: FCataclysmBodySlide::SeenAt(Struck) + FVector(0.0, 0.0, Struck.GetSimpleCollisionHalfHeight() * 0.8);
 		Place.Toward = Place.At + Struck.GetActorForwardVector();
 	}
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
@@ -968,7 +968,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 		{
 			Other.End(*Before->Get());
 		}
-		if (AActor* Made = Other.Begin(User, SkillRow, Moment, DamageType, Place, Struck.GetRootComponent()))
+		if (AActor* Made = Other.Begin(User, SkillRow, Moment, DamageType, Place, FCataclysmBodySlide::HangsOn(Struck)))
 		{
 			Worn().Add(Its, Made);
 			Lasting.Add(Made);

@@ -1193,6 +1193,9 @@ protected:
 
 	/** How often it is asked whether the body is free for it again, in seconds: a swing's end has begun to blend out by then. */
 	static constexpr float HeldMovementAskedEverySeconds = 0.05f;
+	/** The last skill begun, of those that still hold a movement, which has a STANCE. One that only changes the basic attack does not take a stance away. */
+	FName StanceItIsIn() const;
+
 	void KeepTheHeldMovement();
 
 	/** Whose turn it is with two weapons of one type, and when the last strike began, in the world's seconds. */

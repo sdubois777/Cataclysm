@@ -458,12 +458,14 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, c
 	const int32 Kept = World && World->GetTimeSeconds() == PlacesKeptAtSeconds ? PlacesKeptForAnotherCentre : 0;
 	for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Struck, StrikesAt, CataclysmSkillVisualRows::StruckAtOnce - Kept))
 	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation() + Past, One);
+		// WHERE IT IS SEEN: a blow that pushes has moved the enemy already, and its body has yet to follow.
+		const FVector Seen = FCataclysmBodySlide::SeenAt(*One);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Seen, Seen + Past, One);
 		// AND THE SPARKS OF HEAVY ARMOR, away from whoever struck it.
 		if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::OnHeavyArmour) && UCataclysmEnemyStrength::IsHeavilyArmoured(One))
 		{
 			FCataclysmVisualPlace Place;
-			Place.At = One->GetActorLocation();
+			Place.At = Seen;
 			Place.Toward = Place.At + (Place.At - StrikesAt).GetSafeNormal2D() * 100.0;
 			Place.Body = One;
 			Place.bFromADevice = CastingDevice() != nullptr;
@@ -536,7 +538,7 @@ void UCataclysmSkillTemplate::DrawAnAddedStep(const FVector& From, const AActor&
 	{
 		return;
 	}
-	const FVector There = Struck.GetActorLocation();
+	const FVector There = FCataclysmBodySlide::SeenAt(Struck);
 	DrawItsOwnEffects(ECataclysmVisualMoment::Way, From, Avatar()->GetActorLocation(), &Struck);
 	if (!DrawAMarkOn(Struck))
 	{
@@ -554,7 +556,7 @@ bool UCataclysmSkillTemplate::ShowsWhomItStrikes() const
 bool UCataclysmSkillTemplate::DrawAMarkOn(const AActor& Struck) const
 {
 	return Avatar() && DrawsItsOwnEffects() && !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Hit)
-		&& FCataclysmSkillVisuals::PlayForAnyStrike(Avatar(), ECataclysmVisualMoment::StruckAgain, Struck.GetActorLocation(), CastOrigin(),
+		&& FCataclysmSkillVisuals::PlayForAnyStrike(Avatar(), ECataclysmVisualMoment::StruckAgain, FCataclysmBodySlide::SeenAt(Struck), CastOrigin(),
 													0.0f, &Struck, TypeItsEffectsAreDrawnAs());
 }
 
@@ -817,7 +819,7 @@ void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector&
 		return;
 	}
 	FCataclysmVisualPlace Place;
-	Place.At = Struck->GetActorLocation();
+	Place.At = FCataclysmBodySlide::SeenAt(*Struck);
 	Place.Toward = Place.At + (Place.At - CameFrom).GetSafeNormal2D() * 100.0;
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Body = Struck;
@@ -6899,11 +6901,12 @@ void UCataclysmSkillTemplate::DrawItsPush(const AActor& Pushed, const FVector& S
 		return;
 	}
 	FCataclysmVisualPlace Place;
-	Place.At = Stood;
+	// FROM WHERE IT IS SEEN, which is not where it stood when it was on the way already.
+	Place.At = FCataclysmBodySlide::OffsetNow(&Pushed).IsZero() ? Stood : FCataclysmBodySlide::SeenAt(Pushed);
 	Place.Toward = Stands;
 	Place.Body = &Pushed;
 	Place.bFromADevice = CastingDevice() != nullptr;
-	Place.Seconds = FCataclysmBodySlide::SecondsFor(WayCm);
+	Place.Seconds = FMath::Max(FCataclysmBodySlide::SecondsUntilSeenAt(&Pushed, Stands), FCataclysmBodySlide::LeastSeconds);
 	FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::Pushed, TypeItsEffectsAreDrawnAs(), Place);
 }
 
@@ -6932,13 +6935,13 @@ float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target,
 		const double WayCm = StoodAt ? FVector::Dist2D(*StoodAt, At) : 0.0;
 		const FVector Back = (WayCm > 1.0 ? *StoodAt : CastOrigin()) - At;
 		const FVector Toward = At + Back.GetSafeNormal2D() * 100.0;
-		if (WayCm > SeenAsDraggedCm)
+		if (const float Until = FCataclysmBodySlide::SecondsUntilSeenAt(Target, At); Until > 0.0f)
 		{
 			FTimerHandle Arrives;
 			World->GetTimerManager().SetTimer(Arrives, FTimerDelegate::CreateWeakLambda(this, [this, At, Toward, Its = TWeakObjectPtr<AActor>(Target)]()
 			{
 				DrawItsOwnEffects(ECataclysmVisualMoment::AtTheWall, At, Toward, Its.Get());
-			}), FCataclysmBodySlide::SecondsFor(WayCm), /*bLoop=*/false);
+			}), Until, /*bLoop=*/false);
 		}
 		else
 		{
@@ -7134,15 +7137,30 @@ void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, cons
 			}
 			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ChainedHit, Delivery);
 			// AND WHERE THE TWO MET (2026-12-23): out of the one struck, the way the thrown one came.
-			if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::ThrownInto))
+			// WHEN THE THROWN BODY IS SEEN TO GET THERE, as the crack in a wall waits for it.
+			const float Until = FCataclysmBodySlide::SecondsUntilSeenAt(Mover, StruckFrom[Each]);
+			const auto Meet = [this, By = TWeakObjectPtr<AActor>(Self), Met = TWeakObjectPtr<AActor>(Other), From = StruckFrom[Each],
+							   Stood = Other->GetActorLocation()]()
 			{
-				const FVector Way = (Other->GetActorLocation() - StruckFrom[Each]).GetSafeNormal2D();
-				DrawItsOwnEffects(ECataclysmVisualMoment::ThrownInto, StruckFrom[Each], StruckFrom[Each] + Way * SeenPastTheMeetingCm, Other);
+				if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::ThrownInto))
+				{
+					const FVector Way = (Stood - From).GetSafeNormal2D();
+					DrawItsOwnEffects(ECataclysmVisualMoment::ThrownInto, From, From + Way * SeenPastTheMeetingCm, Met.Get());
+				}
+				else if (By.IsValid())
+				{
+					FCataclysmSkillVisuals::PlayForAnyStrike(By.Get(), ECataclysmVisualMoment::StruckAgain, Stood, From, 0.0f, Met.Get(),
+															 TypeItsEffectsAreDrawnAs());
+				}
+			};
+			if (UWorld* const World = GetWorld(); World && Until > 0.0f)
+			{
+				FTimerHandle Arrives;
+				World->GetTimerManager().SetTimer(Arrives, FTimerDelegate::CreateWeakLambda(this, Meet), Until, /*bLoop=*/false);
 			}
 			else
 			{
-				FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::StruckAgain, Other->GetActorLocation(), StruckFrom[Each], 0.0f, Other,
-														 TypeItsEffectsAreDrawnAs());
+				Meet();
 			}
 			++ThrownIntoOthersStruck;
 			++StruckByThisChain;
@@ -7158,6 +7176,8 @@ void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, cons
 			const FVector OtherFrom = Other->GetActorLocation();
 			if (UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Other, StruckFrom[Each], KnockbackOfThisBlowCm()))
 			{
+				// AND ITS BODY STANDS UNTIL IT IS STRUCK.
+				FCataclysmBodySlide::Wait(Other, Until);
 				Moved.Add(FThrownBody{Other, OtherFrom});
 			}
 		}

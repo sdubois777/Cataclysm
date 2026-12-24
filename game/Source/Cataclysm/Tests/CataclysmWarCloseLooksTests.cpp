@@ -658,6 +658,11 @@ CATACLYSM_WAR_CLOSE_TEST(FCataclysmWarCloseHaymakerTest, "Cataclysm.WarCloseLook
 		}
 		const FVector Stands = Enemy->GetActorLocation();
 		TestTrue(TEXT("from where it stood"), FVector::Dist2D(Ruts[0].At, Stood) < 5.0);
+		const auto Blows = Scene.At(Haymaker, EMoment::Hit);
+		if (TestTrue(TEXT("its blow is seen"), Blows.Num() >= 1))
+		{
+			TestTrue(TEXT("**WHERE THE BODY STILL IS AND NOT WHERE IT GOES**"), FVector::Dist2D(Blows[0].At, Stood) < 10.0);
+		}
 		TestTrue(TEXT("the way it was thrown"), (Ruts[0].Toward - Ruts[0].At).GetSafeNormal2D().X > 0.99);
 		TestTrue(*FString::Printf(TEXT("set-up: it went %.0f cm"), FVector::Dist2D(Stood, Stands)), FVector::Dist2D(Stood, Stands) > (bWall ? 0.5 * M : 3.8 * M));
 		TestEqual(TEXT("**NO CRACK BEFORE ITS BODY IS THERE**"), Scene.At(Haymaker, EMoment::AtTheWall).Num(), 0);

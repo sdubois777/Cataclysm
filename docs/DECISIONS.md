@@ -11,7 +11,11 @@ jump, and nobody understands why.
 - **Only the drawn body follows.** The enemy's place, the damage, the reach, aiming and warnings are at the new place at once, as before.
 - **It lasts by the distance:** 0.1 seconds and 0.025 seconds for each meter, at most 0.3 seconds; fast at first, slowing at the end. A second push while a body
   slides begins where the body is seen.
-- **A death ends the slide where the body is seen.**
+- **Every slide runs to its end, dead or alive.** One that dies of the push falls while it flies. Until later the same day a death ended the slide where the
+  body was seen; then an enemy killed by the blow that pushes it stayed where it stood, meters away from its own place, its ruts and the crack in the wall.
+- **What belongs to the enemy is where its body is seen:** the bar and the name over it, the damage number, the burst of the blow, and the wounds, clods, plates
+  and ropes that hang on it. The burst stays where the blow landed; the body slides out of it.
+- **Where two bodies meet, what is seen waits for the one that flies**, as a crack in a wall does: the second stands until it is reached.
 - **It is not for** exchanges of places, random teleports, an enemy's own blink, whatever is Dragged Under, what a skill already carries or moves over time, and
   what dungeon modifiers set down.
 
@@ -32,6 +36,9 @@ accepted the plan for both weapons, the wide swings of Unchained Fury included.
 - **The Thrown Axe sticks for one second in the last body it struck,** unless it flies back or skips on. This is only seen.
 - **A held strike that an enchantment widens draws back as it always does and strikes with the wider movement.** Before, it would have made
   the wide movement at the press and its usual blow at the end.
+- **A held blow counts as widened from 30 degrees more than its row states** (Skull Splitter, from 60 to 90), so that it comes down slanting. Sweeps are still
+  drawn as wide only from 170 degrees.
+- **A stance is kept while a later buff only changes the basic attack**, and Battle Rage's second press moves the body only when no other skill does.
 - **The chance to reset Skull Splitter's cooldown has no look of its own:** the key in the skill bar is ready again, and the burst of the dead enemy is there with
   or without it.
 

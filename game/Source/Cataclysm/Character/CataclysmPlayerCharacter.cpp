@@ -621,9 +621,8 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 		SwingConnectsInSeconds = 0.0f;
 	}
 	// THE FEET STAY WHERE A STANCE HAS SET THEM (Unbroken: "fights without moving them"), for a strike that has such a movement.
-	// NOT WHILE THE LAST ONLY CHANGES THE BASIC ATTACK (`ForTheBasic`), which sets the feet nowhere.
-	const bool bFromAStance = Part == ECataclysmMovementPart::Start && !HeldMovements.IsEmpty() && HeldMovements.Last() != SkillRow
-		&& FCataclysmSkillMovements::Find(HeldMovements.Last(), ECataclysmMovementPart::Held, 0)
+	const FName Stance = Part == ECataclysmMovementPart::Start ? StanceItIsIn() : NAME_None;
+	const bool bFromAStance = !Stance.IsNone() && Stance != SkillRow
 		&& FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::FromAStance, 0);
 	const FCataclysmSkillMovement* Movement =
 		FCataclysmSkillMovements::Find(SkillRow, bFromAStance ? ECataclysmMovementPart::FromAStance : Part, SkillMovementsBegun);
@@ -757,6 +756,18 @@ bool ACataclysmPlayerCharacter::LetGoOfSkillMovement(FName SkillRow)
 	return bWasSeen;
 }
 
+FName ACataclysmPlayerCharacter::StanceItIsIn() const
+{
+	for (int32 Index = HeldMovements.Num() - 1; Index >= 0; --Index)
+	{
+		if (FCataclysmSkillMovements::Find(HeldMovements[Index], ECataclysmMovementPart::Held, 0))
+		{
+			return HeldMovements[Index];
+		}
+	}
+	return NAME_None;
+}
+
 void ACataclysmPlayerCharacter::KeepTheHeldMovement()
 {
 	UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
@@ -765,7 +776,7 @@ void ACataclysmPlayerCharacter::KeepTheHeldMovement()
 		return;
 	}
 	// EVERY OTHER MOVEMENT COMES FIRST, and one that has begun to blend out is over. A stance held longer gives way to a newer one.
-	const FName Skill = HeldMovements.Last();
+	const FName Skill = StanceItIsIn();
 	const FAnimMontageInstance* const Playing = AnimInstance->GetActiveMontageInstance();
 	if (Playing && (Playing->Montage != HeldMontage.Get() || HeldMontageIsOf == Skill))
 	{

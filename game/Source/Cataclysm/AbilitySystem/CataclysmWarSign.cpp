@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmWarPaint.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
@@ -103,7 +104,7 @@ namespace CataclysmWarSignFile
 		Of.GetSimpleCollisionCylinder(RadiusCm, HalfCm);
 		const double High = FMath::Max(2.0 * HalfCm, 60.0);
 		const double Wide = FMath::Max<double>(RadiusCm, 0.15 * High);
-		const FVector Base = Of.GetActorLocation() - FVector(0.0, 0.0, HalfCm);
+		const FVector Base = FCataclysmBodySlide::SeenAt(Of) - FVector(0.0, 0.0, HalfCm);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const auto At = [&](double OutShare, double UpShare)
@@ -117,7 +118,7 @@ namespace CataclysmWarSignFile
 			Body.Knees[Side] = At(0.35, 0.28);
 			Body.Feet[Side] = At(0.35, 0.05);
 		}
-		Body.On = Of.GetRootComponent();
+		Body.On = FCataclysmBodySlide::HangsOn(Of);
 	}
 
 	FBody Measure(const AActor& Of)
@@ -296,7 +297,7 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		const double Leans[] = {0.1, 0.0, -0.1};
 		const FVector Floor(Foot.X, Foot.Y, On.GetActorLocation().Z - On.GetSimpleCollisionHalfHeight());
 		Put(*Irons[Kind], Standing(Floor, FVector::UpVector, (From - Foot).GetSafeNormal2D(UE_SMALL_NUMBER, Body.Ahead), IronTimes),
-			{On.GetRootComponent()}, 160.0 / IronTimes, Leans[Kind], 0.0);
+			{FCataclysmBodySlide::HangsOn(On)}, 160.0 / IronTimes, Leans[Kind], 0.0);
 		Made.Last().Piece.OverTheFloorCm = 0.0f;
 		Made.Last().Piece.bCastsShadow = true;
 		break;
@@ -400,7 +401,7 @@ FCataclysmWarSigns::FPlace FCataclysmWarSigns::PlaceOf(const AActor& On, EPart P
 		const FVector Between = 0.5 * (Body.Feet[0] + Body.Feet[1]);
 		const FVector Floor(Between.X, Between.Y, On.GetActorLocation().Z - On.GetSimpleCollisionHalfHeight());
 		Place.Stands = Standing(Floor, FVector::UpVector, FVector::UpVector ^ -Across, FMath::Clamp(Times(Body.Knees[0], Body.Feet[0], ShinCm), 0.8, 2.5));
-		Holds.On = On.GetRootComponent();
+		Holds.On = FCataclysmBodySlide::HangsOn(On);
 	}
 	else
 	{

@@ -2286,7 +2286,7 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 		if (ApplyDirectDamage(Killer, Target, Damage, Delivery, OutLanded ? &Resolved : nullptr))
 		{
 			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
-			FCataclysmSkillVisuals::PlayForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target);
+			FCataclysmSkillVisuals::PlayForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain, FCataclysmBodySlide::SeenAt(*Target), At, 0.0f, Target);
 			++Struck;
 			// AND WHAT IT LANDED, for a caller that asked (Relentless's burst, the Shadow tree's slice S6).
 			if (OutLanded)
@@ -2398,7 +2398,7 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (ApplyDirectDamage(Applier, Target, Damage, Delivery))
 		{
-			FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target,
+			FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::StruckAgain, FCataclysmBodySlide::SeenAt(*Target), At, 0.0f, Target,
 													 DamageType);
 			++Struck;
 		}
