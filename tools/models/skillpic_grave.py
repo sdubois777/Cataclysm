@@ -9,7 +9,7 @@ import numpy as np
 import skillpic_dead as dead
 import skillpic_scenes as s
 from field import Ball, Cone, Field, Tube, _rotation, noise, ridges, spline, tube_mesh
-from skillpic_shapes import Box
+from skillpic_shapes import Box, Drum
 
 bpy, kit = s.bpy, s.kit
 PALE = (0.34, 0.66, 1.0)
@@ -208,7 +208,7 @@ def gravestone(wide=34, tall=52, thick=8, seed=1):
     rng = np.random.default_rng(seed)
     f = Field((-wide / 2 - 3, -thick, -16), (wide / 2 + 3, thick, tall + 4), 0.6)
     f.add(Box((0, 0, (tall - wide / 2 - 14) / 2), (wide / 2, thick / 2, (tall - wide / 2 + 14) / 2), 1.2), 0.1)
-    f.add(Cone((0, -thick / 2 + 1.2, tall - wide / 2), (0, thick / 2 - 1.2, tall - wide / 2), wide / 2 - 2.5, wide / 2 - 2.5), 1.5)
+    f.add(Drum((0, -thick / 2 + 0.3, tall - wide / 2), (0, thick / 2 - 0.3, tall - wide / 2), wide / 2 - 0.3, wide / 2 - 0.3), 1.0)
     f.cut(Box((0, -thick / 2 - 0.2, tall * 0.46), (wide / 2 - 4.5, 1.0, tall * 0.34), 0.8), 0.4)
     f.add(Box((0, -thick / 2 + 0.6, tall * 0.60), (1.5, 1.0, 8.5), 0.4), 0.2)
     f.add(Box((0, -thick / 2 + 0.6, tall * 0.65), (5.5, 1.0, 1.5), 0.4), 0.2)
@@ -223,9 +223,9 @@ def bell():
     f = Field((-31, -31, -62), (31, 31, 10), 0.55)
     line = spline(((9, -2), (14, -6), (16.5, -18), (18.5, -34), (22.5, -48), (28, -58)), 30)
     for (r, z), (r2, z2) in zip(line[:-1], line[1:], strict=True):
-        f.add(Cone((0, 0, z), (0, 0, z2), r, r2), 0.6)
+        f.add(Drum((0, 0, z), (0, 0, z2), r, r2), 0.6)
     for (r, z), (r2, z2) in zip(line[4:-1], line[5:], strict=True):
-        f.cut(Cone((0, 0, z - 0.6), (0, 0, z2 - 1.4), r - 2.6, r2 - 2.6), 0.3)
+        f.cut(Drum((0, 0, z - 0.6), (0, 0, z2 - 1.4), r - 2.6, r2 - 2.6), 0.3)
     for z, r in ((-8.5, 14.8), (-41, 20.8), (-44.5, 21.8), (-55, 26.8)):
         a = np.linspace(0, 2 * np.pi, 60)
         f.add(Tube(np.stack((r * np.cos(a), r * np.sin(a), z + 0 * a), 1), 1.0), 0.6)

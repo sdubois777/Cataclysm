@@ -129,7 +129,7 @@ def grave_muster():
     g.earth_floor((0, 30), (170, 150), step=1.1)
     for y, high in ((-30, 7), (32, 14), (84, 22)):
         t = np.linspace(-1, 1, 50)
-        wisp(np.stack((130 * t, y + 0 * t, high + 3 * np.sin(5 * t + y)), 1), 9 + 0 * t, back=0.55 if y > 0 else 0.0, front=0.0 if y > 0 else 0.35)
+        wisp(np.stack((130 * t, y + 0 * t, high + 3 * np.sin(5 * t + y)), 1), 9 + 0 * t, back=0.9)
     g.light((0, 44, 20), 9e4, 24)
     g.cold_lights((0, 0, 50), 140, 1.7)
     s.straight_view(156, (0, 0, 51), 9)
@@ -137,10 +137,10 @@ def grave_muster():
 
 def gravebell():
     """A cracked iron bell swings, and rust falls from it."""
-    turn = _rotation((0, 34, 0)) @ _rotation((0, 0, -10))
-    top = np.array((-14.0, 0, 31))
+    turn = _rotation((0, 30, 0)) @ _rotation((-16, 0, 0)) @ _rotation((0, 0, -8)) * 1.08
+    top = np.array((-17.0, 0, 34))
     s.solid("bell", g.bell(), g.rust(1.5), (0.35, 5), turn, top)
-    s.solid("clapper", g.clapper(), g.rust(1.2), (0.2, 3), _rotation((0, 14, 0)), top)
+    s.solid("clapper", g.clapper(), g.rust(1.2), (0.2, 3), _rotation((-10, 12, 0)) * 1.05, top)
     rng = np.random.default_rng(6)
     many = 500
     t = rng.uniform(0, 1, many)
@@ -201,10 +201,10 @@ def wailing_host():
     rng = np.random.default_rng(7)
     for (x, y, z), big, turn in (((-3, -30, 7), 1.75, (-14, 0, 6)), ((-38, 24, 17), 1.25, (-10, -14, 26)), ((37, 20, 13), 1.2, (-8, 13, -24)), ((-17, 62, 37), 1.0, (-14, -6, 10)), ((25, 66, 40), 1.0, (-12, 10, -12))):
         g.put_face(_rotation(turn), np.array((x, y, z), float), big, 1.0, g.ghostly(0.7), 0.0, rng)
-        for k in range(8):
-            a = 2 * np.pi * k / 8
-            top = np.array((x + 6.6 * big * np.cos(a), y + 7 + 5 * np.sin(a), z + 4 * big))
-            g.strip(top, (x + 9 * big * np.cos(a) + rng.normal(0, 3), y + 14 + 9 * np.sin(a), z - 38 * big), 8 * big, rng, g.ghostly(0.35), 3, torn=0.5)
+        for k in range(13):
+            a = 2 * np.pi * k / 13 + rng.uniform(-0.2, 0.2)
+            top = np.array((x + 5.6 * big * np.cos(a), y + 6 + 4 * np.sin(a), z + rng.uniform(1, 8) * big))
+            g.strip(top, (x + rng.normal(0, 2.4) * big, y + 13 + rng.normal(0, 2), z - rng.uniform(20, 34) * big), rng.uniform(2.6, 4.6) * big, rng, g.ghostly(0.35), 4 * big, torn=0.8)
     g.earth_floor((0, 20), (120, 120), extra=lambda x, y: -22 + 0 * x, step=0.9)
     g.light((-2, -52, 2), 1.4e4, 6)
     g.cold_lights((0, 0, 10), 95, 1.4)
@@ -234,8 +234,8 @@ def grave_shroud():
         top = np.array((26 * np.cos(a), 22 * np.sin(a), rng.uniform(62, 128)))
         g.strip(top, top + (30 * np.cos(a) + rng.normal(0, 6), 14 * np.sin(a), -rng.uniform(26, 48)), rng.uniform(5, 9), rng, cloth, 5)
     t = np.linspace(-1, 1, 50)
-    wisp(np.stack((62 * t, 24 + 0 * t, 32 + 3 * np.sin(6 * t)), 1), 11 + 0 * t, back=0.6)
-    wisp(np.stack((62 * t, -34 + 0 * t, 26 + 3 * np.sin(5 * t)), 1), 6 + 0 * t, front=0.35)
+    for y, high in ((30, 40), (-34, 34), (-38, 48)):
+        wisp(np.stack((70 * t, y + 0 * t, high + 6 * np.sin(5 * t + y)), 1), 9 * np.sqrt(1.02 - t**2), back=0.9)
     g.cold_lights((0, 0, 110), 110, 1.8)
     s.straight_view(152, (0, 0, 106))
 
@@ -317,8 +317,8 @@ def veilstep():
     net[..., 1] += 15 * dent
     g.sheet(net, g.black_cloth(), 0.5, 0.35, 5)
     t = np.linspace(-1, 1, 40)
-    wisp(np.stack((52 * t + 8, 20 + 0 * t, 17 + 0 * t), 1), 8 + 0 * t, back=0.75)
-    wisp(np.stack((50 * t + 8, -32 + 0 * t, 12 + 0 * t), 1), 4 + 0 * t, front=0.45)
+    for y in (24, -34, -46):
+        wisp(np.stack((62 * t + 6, y + 9 * np.sin(4 * t + y), 5 + 4 * np.sin(6 * t + y)), 1), 7 * np.sqrt(1.02 - t**2), back=0.9)
     g.light((8, 0, 20), 5e4, 16)
     g.earth_floor((0, 0), (120, 80), step=1.0)
     g.cold_lights((0, 0, 90), 130, 2.6)
@@ -396,15 +396,18 @@ def hand_print(x, z, middle, big=1.0):
     f.add(Cone((-3.8, 0, -4), (-9.0, 0, 0.6), 1.5, 1.0), 1.0)
     p = np.stack(((x - middle[0]) / big, 0 * x, (z - middle[1]) / big), -1).reshape(-1, 3)
     low, step = np.array((-13, -4, -13.0)), 0.5
-    k = np.clip(np.round((p - low) / step).astype(int), 0, np.array(f.d.shape) - 1)
-    d = f.d[k[:, 0], k[:, 1], k[:, 2]]
+    q = np.clip((p - low) / step, 0, np.array(f.d.shape) - 1.001)
+    k = q.astype(int)
+    u, v = (q - k)[:, 0], (q - k)[:, 2]
+    flat = f.d[:, 8, :]
+    d = (flat[k[:, 0], k[:, 2]] * (1 - u) + flat[k[:, 0] + 1, k[:, 2]] * u) * (1 - v) + (flat[k[:, 0], k[:, 2] + 1] * (1 - u) + flat[k[:, 0] + 1, k[:, 2] + 1] * u) * v
     out = np.any((p < low) | (p > (13, 4, 16)), axis=1)
     return np.where(out, 9.0, d).reshape(x.shape)
 
 
 def gravetouch():
     """A sunken black handprint on a grey chest, dark veins going out from it; black runs from it downward."""
-    x, z = s.grid((-46, -46), (46, 46), 0.35)
+    x, z = s.grid((-46, -46), (46, 46), 0.2)
     d = hand_print(x, z, (0, 3), 1.55)
     at = np.stack((x, 0 * x, z), -1)
     ribs = 1.5 * np.cos((z + 0.10 * np.abs(x) ** 1.25) / 1.75) * np.clip(np.abs(x) / 16, 0, 1) * np.clip(1.2 - np.abs(x) / 44, 0, 1)
@@ -418,8 +421,9 @@ def gravetouch():
         size = rng.uniform(0.7, 1.25)
         for k in range(16):
             way += rng.normal(0, 0.34)
-            spot = spot + 1.9 * np.array((np.cos(way), np.sin(way)))
-            vein = np.maximum(vein, np.clip(1.4 - np.hypot(x - spot[0], z - spot[1]) / (size * (1 - k / 17)), 0, 1))
+            old, spot = spot, spot + 1.9 * np.array((np.cos(way), np.sin(way)))
+            t = np.clip(((x - old[0]) * (spot - old)[0] + (z - old[1]) * (spot - old)[1]) / 1.9**2, 0, 1)
+            vein = np.maximum(vein, np.clip(1.4 - np.hypot(x - old[0] - t * (spot - old)[0], z - old[1] - t * (spot - old)[1]) / (0.8 * size * (1 - (k + t) / 18)), 0, 1))
     run = 0 * x
     for px, long in ((-6, 26), (-2, 34), (2.4, 29), (6, 19), (-10, 14)):
         line = px + 1.0 * np.sin(z / 5 + px)
@@ -499,14 +503,14 @@ def nightshade():
     a = np.arctan2(y, x)
     r = np.hypot(x, y * 1.55) / (28 * (1 + 0.28 * np.sin(5 * a + 1) * np.cos(3 * a) + 0.18 * np.sin(11 * a)))
     pool = np.clip((1 - r) / 0.2, 0, 1)
-    s.ground(x, y, foot[2] - 1.4 + 1.6 * pool**0.5 + 0.2 * noise(np.stack((x, y, 0 * x), -1), 6, 2), juice, fuel_back=0 * x, fuel_front=0 * x, gone=1.0 * (pool < 0.03))
+    s.ground(x, y, foot[2] - 3.6 + 3.8 * pool**0.5 + 0.2 * noise(np.stack((x, y, 0 * x), -1), 6, 2), juice, fuel_back=0 * x, fuel_front=0 * x, gone=1.0 * (pool < 0.03))
     g.earth_floor((0, 0), (62, 48), extra=lambda x, y: foot[2] - 2.2 + 0 * x, step=0.5, rough=0.35)
     # THE VIAL: the neck with its cork whole, the belly in shards.
     m = kit.Nodes("glass")
     m.set(Base_Color=(0.42, 0.52, 0.46), Roughness=0.04, Specular_IOR_Level=0.8, Transmission_Weight=0.85, IOR=1.4)
     neck = Field((-9, -9, -9), (9, 9, 15), 0.22)
     neck.add(Cone((0, 0, 1), (0, 0, 9), 2.9, 2.4), 0.3)
-    neck.add(Cone((0, 0, 9), (0, 0, 10.6), 3.3, 3.3), 0.4)
+    neck.add(shapes.Drum((0, 0, 9.2), (0, 0, 11.0), 3.7, 3.7), 0.4)
     neck.add(Ball((0, 0, -3.5), (7.0, 7.0, 6.6)), 1.2)
     neck.cut(Ball((0, 0, -3.6), (6.3, 6.3, 6.0)), 0.2)
     neck.cut(Cone((0, 0, -2), (0, 0, 12), 1.9, 1.7), 0.3)
@@ -516,7 +520,7 @@ def nightshade():
     turn = _rotation((0, 24, 0))
     s.solid("glass", neck, m.material, (0, 1), turn * 1.25, (3, -3, 8))
     cork = Field((-3, -3, 8), (3, 3, 15), 0.2)
-    cork.add(Cone((0, 0, 9), (0, 0, 13.6), 1.9, 2.3), 0.4)
+    cork.add(shapes.Drum((0, 0, 9), (0, 0, 13.8), 1.9, 2.4), 0.4)
     s.solid("cork", cork, g.old_wood(1.6), (0.15, 1), turn * 1.25, (3, -3, 8))
     for _ in range(16):
         a, r = rng.uniform(0, np.pi), rng.uniform(10, 27)

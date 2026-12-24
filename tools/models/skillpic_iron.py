@@ -12,7 +12,7 @@ import skillpic_grave as g
 import skillpic_scenes as s
 from field import Ball, Cone, Field, Tube, _rotation, noise, ridges, spline, tube_mesh
 from skillpic_demonic import frame, light, stone_floor
-from skillpic_shapes import Box
+from skillpic_shapes import Box, Drum
 
 bpy, kit = s.bpy, s.kit
 FLASH = (1.0, 0.82, 0.58)
@@ -418,8 +418,8 @@ def iron_pot(ribs=9):
     a = np.linspace(0, 2 * np.pi, 50)
     for z, r, thick in ((0.0, 12.9, 1.3), (11.4, 6.6, 1.3)):
         f.add(Tube(np.stack((r * np.cos(a), r * np.sin(a), z + 0 * a), 1), thick), 0.5)
-    f.add(Cone((0, 0, 10.5), (0, 0, 13.0), 6.4, 5.6), 0.4)
-    f.add(Cone((0, 0, 13), (0, 0, 15.4), 1.5, 1.8), 0.4)
+    f.add(Drum((0, 0, 9.5), (0, 0, 13.0), 6.4, 5.6), 0.4)
+    f.add(Drum((0, 0, 12.5), (0, 0, 16.0), 1.5, 1.9), 0.4)
     return f
 
 
@@ -453,7 +453,7 @@ def keg():
         z = np.linspace(-16.5, 16.5, 12)
         r = 9.6 - 0.0098 * z**2
         f.add(Tube(np.stack((r * np.cos(b), r * np.sin(b), z), 1), 2.15), 0.10)
-    f.add(Cone((0, 0, -15), (0, 0, 15), 8.2, 8.2), 0.2)
+    f.add(Drum((0, 0, -15), (0, 0, 15), 8.6, 8.6), 0.2)
     hoops = Field((-14, -14, -19), (14, 14, 19), 0.35)
     a = np.linspace(0, 2 * np.pi, 50)
     for z in (-14.5, -7, 7, 14.5):

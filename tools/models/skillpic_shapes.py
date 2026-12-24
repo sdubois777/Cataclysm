@@ -24,6 +24,26 @@ class Box:
         return np.sqrt((np.maximum(q, 0) ** 2).sum(-1)) + np.minimum(q.max(-1), 0) - self.e
 
 
+class Drum:
+    """A round cone with FLAT ends from `a` to `b`: a disc, a lid, a bell's wall. `Cone` ends in half balls, which makes a ball of anything short and wide."""
+
+    def __init__(self, a, b, ra, rb):
+        self.a, self.b, self.ra, self.rb = np.array(a, float), np.array(b, float), float(ra), float(rb)
+
+    def box(self):
+        r = max(self.ra, self.rb)
+        return np.minimum(self.a, self.b) - r, np.maximum(self.a, self.b) + r
+
+    def __call__(self, p):
+        line = self.b - self.a
+        long = np.linalg.norm(line)
+        along = (p - self.a) @ (line / long)
+        gap = p - self.a - along[..., None] * (line / long)
+        round_ = np.sqrt((gap * gap).sum(-1)) - (self.ra + (self.rb - self.ra) * np.clip(along / long, 0, 1))
+        flat = np.maximum(-along, along - long)
+        return np.minimum(np.maximum(round_, flat), 0) + np.hypot(np.maximum(round_, 0), np.maximum(flat, 0))
+
+
 class Blade:
     """A two-edged blade along +Z: `wide` and `thick` are half sizes at the heights `at`; across, it is a flat diamond with a groove."""
 

@@ -12,7 +12,7 @@ import skillpic_shapes as shapes
 from field import Ball, Cone, Field, Tube, _rotation, spline, tube_mesh
 from skillpic_demonic import drops, frame, kit, person
 from skillpic_demonic_b import blade, chain
-from skillpic_shapes import Box
+from skillpic_shapes import Box, Drum
 from skillpic_void import body_points
 from skillpic_war import EDGE, streak
 
@@ -84,14 +84,14 @@ def impaler():
         c, f, _ = tube_mesh(root + np.outer(np.linspace(0, long, 14), way), 4.0 - 0.6 * np.linspace(0, 1, 14) + rng.uniform(-0.2, 0.2, 14), 11)
         kit.new_mesh("stake", c, f).data.materials.append(w.oak(1.35))
         iron = Field((-6, -6, -14), (6, 6, 22), 0.4)
-        iron.add(Cone((0, 0, -10), (0, 0, 0), 4.2, 4.0), 0.1)
+        iron.add(Drum((0, 0, -12), (0, 0, 2), 4.6, 4.3), 0.1)
         for q in range(4):
             b = np.pi / 2 * q
             iron.add(Cone((2.2 * np.cos(b), 2.2 * np.sin(b), -1), (0, 0, 20), 2.6, 0.12), 0.4)
         s.solid("tip", iron, w.steel(1.7), (0.06, 2), frame(way, (0.3, 0.8, 0.1)), root + way * long)
     plate = Field((-40, -40, -4), (40, 40, 5), 0.8)
-    plate.add(Cone((0, 0, -1), (0, 0, 1.6), 34, 33), 0.4)
-    plate.cut(Cone((0, 0, -9), (0, 0, 9), 19, 21), 0.5)
+    plate.add(Drum((0, 0, -1), (0, 0, 1.6), 34, 33), 0.4)
+    plate.cut(Drum((0, 0, -9), (0, 0, 9), 19, 21), 0.5)
     s.solid("plate", plate, w.steel(1.1, 1.0), (0.3, 5), None, (0, 0, 3))
     a, r = rng.uniform(0, 2 * np.pi, 130), rng.uniform(33, 62, 130)
     w.clods(rng, np.stack((r * np.cos(a), r * np.sin(a), rng.uniform(1, 9, 130)), 1), rng.uniform(1.5, 6, 130), 1.7)
@@ -159,9 +159,9 @@ def smoke_bomb():
     clay = s.cloth((0.095, 0.052, 0.032), (0.33, 0.20, 0.13), 0.10)
     f = Field((-20, -20, -2), (20, 20, 40), 0.5)
     f.add(Ball((0, 0, 15), (16, 16, 15)), 0.1)
-    f.add(Cone((0, 0, 27), (0, 0, 36), 7.0, 8.4), 1.5)
+    f.add(Drum((0, 0, 25), (0, 0, 37), 7.0, 8.6), 1.5)
     f.cut(Ball((0, 0, 15), (13.6, 13.6, 12.6)), 0.2)
-    f.cut(Cone((0, 0, 22), (0, 0, 44), 5.2, 6.6), 0.4)
+    f.cut(Drum((0, 0, 20), (0, 0, 44), 5.0, 7.2), 0.4)
     for way in ((0.8, -0.8, 0.5), (-0.4, -0.9, 0.9)):
         f.cut(Box(np.array(way) * 14 + (0, 0, 17), (9, 7, 6.5), 0.3, (20, 35 * way[0], 10)), 0.2)
     s.solid("pot", f, clay, (0.25, 4), _rotation((0, 16, 0)), (0, 0, 2))
@@ -256,7 +256,7 @@ def vanishing_trap():
     a = np.linspace(0, 2 * np.pi, 80)
     f.add(Tube(np.stack((25 * np.cos(a), 25 * np.sin(a), 1.6 + 0 * a), 1), 2.0), 0.2)
     f.add(Tube(np.stack((13 * np.cos(a), 13 * np.sin(a), 1.6 + 0 * a), 1), 1.4), 0.2)
-    f.add(Cone((0, 0, 0), (0, 0, 5), 6.4, 5.0), 0.5)
+    f.add(Drum((0, 0, -0.5), (0, 0, 4.4), 6.4, 5.0), 0.5)
     for k in range(6):
         b = np.pi / 3 * k
         f.add(Cone((0, 0, 1.8), (25 * np.cos(b), 25 * np.sin(b), 1.6), 1.6, 1.4), 0.4)
@@ -272,7 +272,7 @@ def vanishing_trap():
             side = np.stack((-way[:, 1], way[:, 0], 0 * t), 1)
             side /= np.linalg.norm(side, axis=1, keepdims=True)
             sickle.add(Tube(line + side * (off * np.interp(t, (0, 0.5, 1), (0.8, 1.3, 0.1)))[:, None], np.interp(t, (0, 0.5, 1), (1.15, 1.1, 0.14))), 0.4)
-        sickle.add(Cone((0, 0, -1.5), (0, 0, 2.6), 2.8, 2.6), 0.4)
+        sickle.add(Drum((0, 0, -1.6), (0, 0, 2.6), 3.2, 2.8), 0.4)
         s.solid("sickle", sickle, w.steel(1.9, 0.3), (0.04, 2), _rotation((0, 0, np.degrees(b))), middle + (25 * np.cos(b), 25 * np.sin(b), 4.6))
     marks = [((30, 26), 30), ((50, 24), 34), ((66, 50), 30), ((88, 48), 34), ((102, 74), 30)]
     w.ground((14, 14), (125, 100), extra=lambda x, y: sum(boot_print(x, y, at, turn, 5.0, 1.15) for at, turn in marks), step=0.5, rough=0.9)
@@ -300,7 +300,7 @@ def proximity_mine():
     corners, faces = s.rock(np.random.default_rng(1), 8)
     kit.new_mesh("fire", corners + middle, faces).data.materials.append(s.light_itself((1.0, 0.80, 0.52), 22))
     lid = Field((-15, -15, -3), (15, 15, 5), 0.35)
-    lid.add(Cone((0, 0, -1), (0, 0, 1.2), 12.6, 12.0), 0.4)
+    lid.add(Drum((0, 0, -1), (0, 0, 1.4), 12.6, 11.8), 0.4)
     lid.add(Tube(np.stack((3.4 * np.cos(a), 0 * a, 1.6 + 2.6 * np.abs(np.sin(a))), 1), 0.7), 0.3)
     s.solid("lid", lid, w.steel(1.4), (0.10, 2), _rotation((-24, 20, 0)) * 1.2, middle + (8, 2, 30))
     rng = np.random.default_rng(6)
@@ -450,7 +450,7 @@ def snare_line():
     turn = _rotation((0, 0, -26))
     s.solid("frame", wood, w.oak(1.35), (0.3, 4), turn, (8, 10, 0))
     drum = Field((-48, -16, 18), (60, 16, 54), 0.7)
-    drum.add(Cone((-27, 0, 36), (27, 0, 36), 10, 10), 0.2)
+    drum.add(Drum((-27, 0, 36), (27, 0, 36), 10, 10), 0.2)
     s.solid("drum", drum, w.oak(1.1), (0.3, 4), turn, (8, 10, 0))
     iron = Field((-40, -30, 8), (62, 14, 60), 0.6)
     iron.add(Cone((30, 0, 36), (46, 0, 36), 2.4, 2.4), 0.2)
@@ -520,7 +520,7 @@ def armor_piercing_bolt():
     s.solid("spike", rod, w.steel(2.1, 0.2), (0.05, 2), frame(way, (0.1, 0.4, 0.9)) * 1.1, tip)
     for side, lift in ((1, 15), (-1, -14)):
         half = Field((-6, -6, -22), (6, 6, 22), 0.4)
-        half.add(Cone((0, 0, -19), (0, 0, 19), 4.8, 4.4), 0.2)
+        half.add(Drum((0, 0, -21), (0, 0, 21), 4.9, 4.5), 0.2)
         half.cut(Cone((0, 0, -30), (0, 0, 30), 2.9, 2.9), 0.1)
         half.cut(Box((0, -side * 6, 0), (8, 6, 30), 0.1), 0.1)
         s.solid("shell", half, w.oak(1.5), (0.12, 2), _rotation((0, side * 24, 0)) @ frame(way, (0.1, 0.4, 0.9)), (-36, -10, lift + 1))
@@ -539,7 +539,7 @@ def tail_mine(place, turn=0.0, big=1.0):
     """The thick tail of a bolt that has opened on three short legs, the iron shaft standing up in its middle."""
     turn = _rotation((0, 0, turn)) * big
     f = Field((-34, -34, -2), (34, 34, 60), 0.6)
-    f.add(Cone((0, 0, 16), (0, 0, 32), 9.4, 8.4), 0.3)
+    f.add(Drum((0, 0, 14), (0, 0, 33), 9.4, 8.4), 0.3)
     f.add(Cone((0, 0, 30), (0, 0, 54), 2.6, 2.4), 0.6)
     f.add(Ball((0, 0, 55), (3.8, 3.8, 2.6)), 0.4)
     a = np.linspace(0, 2 * np.pi, 40)
@@ -741,14 +741,14 @@ def recoil_dash():
 def bolt_trap():
     """A cocked steel bow lies on a round wooden turntable flat in the earth, its bolt pointing outward."""
     disc = Field((-46, -46, -4), (46, 46, 5), 0.7)
-    disc.add(Cone((0, 0, -2), (0, 0, 2.6), 41, 41), 0.3)
+    disc.add(Drum((0, 0, -2), (0, 0, 2.6), 41, 41), 0.3)
     for x in np.arange(-36, 40, 12):
         disc.cut(Box((x, 0, 3), (0.5, 44, 1.6), 0.1), 0.1)
     s.solid("disc", disc, w.oak(1.35), (0.25, 4), _rotation((0, 0, -30)), (0, 0, 4))
     iron = Field((-48, -48, -4), (48, 48, 9), 0.6)
     a = np.linspace(0, 2 * np.pi, 110)
     iron.add(Tube(np.stack((41.5 * np.cos(a), 41.5 * np.sin(a), 1.6 + 0 * a), 1), 2.2), 0.2)
-    iron.add(Cone((0, 0, 2), (0, 0, 6), 9, 7.6), 0.5)
+    iron.add(Drum((0, 0, 1), (0, 0, 6), 9, 7.6), 0.5)
     for k in range(8):
         b = np.pi / 4 * k
         iron.add(Ball((35 * np.cos(b), 35 * np.sin(b), 2.6), (2, 2, 1.6)), 0.2)
