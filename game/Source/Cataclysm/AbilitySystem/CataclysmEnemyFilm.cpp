@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
@@ -71,7 +72,8 @@
  * films in the widest place of a dungeon floor, always the same one.
  *
  * `general` SHOWS NO CREATURE: the five effects that whatever has no look of its own is drawn with (`tools/generate_general_effects.py`) and
- * the ground that hurts, one after another in the colours of four damage types, each on a dark grey body. `-CataclysmEnemyFilmLight` gives a
+ * the ground that hurts beside ground that is only burnt, one after another in the colours of four damage types. The bodies are dark grey, and
+ * in the scenes with `other` in their name light. `-CataclysmEnemyFilmLight` gives a
  * dungeon the light it is to get, by its order of 2026-12-23, and can go when the dungeons have it.
  *
  * `cost` SAVES NO PICTURE. It writes what a frame costs while ten attack, in turn with their own effects, with those not drawn, and as every
@@ -120,6 +122,7 @@ namespace CataclysmEnemyFilm
 			{TEXT("soulfire_near"), {{Succubus, FVector2D(60.0, -330.0)}}, 5.0f},
 			{TEXT("siege_near"), {{Sentinel, FVector2D(60.0, -380.0)}}, 5.0f},
 			{TEXT("general"), {}, 7.5f},
+			{TEXT("general_other"), {}, 7.5f},
 			{TEXT("general_near"), {}, 7.5f},
 			{TEXT("general_other_near"), {}, 7.5f},
 			{TEXT("cost"), Ten, 72.0f},
@@ -220,9 +223,9 @@ namespace CataclysmEnemyFilm
 	}
 
 	/** The one who stands for the player is dark grey: white, it was the brightest thing in every picture. */
-	void PaintTheBody(AActor& Body, UWorld& World)
+	void PaintTheBody(AActor& Body, UWorld& World, const TCHAR* Colour = TEXT("4A4B4E"))
 	{
-		UMaterialInstanceDynamic* const Made = Painted(World, TEXT("4A4B4E"));
+		UMaterialInstanceDynamic* const Made = Painted(World, Colour);
 		Body.ForEachComponent<USkeletalMeshComponent>(false, [Made](USkeletalMeshComponent* Mesh)
 		{
 			for (int32 Slot = 0; Made && Slot < Mesh->GetNumMaterials(); ++Slot)
@@ -339,14 +342,20 @@ namespace CataclysmEnemyFilm
 		return FString(Scene.Name).StartsWith(TEXT("general"));
 	}
 
+	bool IsOther(const FScene& Scene)
+	{
+		return FString(Scene.Name).Contains(TEXT("other"));
+	}
+
 	/** The damage types a scene of `general` shows, from left to right. As near as the wheel brings the camera, two have room. */
 	TArray<FName> TypesOf(const FScene& Scene)
 	{
 		if (!IsNear(Scene))
 		{
-			return {TEXT("Demonic"), TEXT("Death"), TEXT("War"), TEXT("Void")};
+			return IsOther(Scene) ? TArray<FName>{TEXT("Famine"), TEXT("Pestilence"), TEXT("Celestial"), TEXT("Chaos")}
+				: TArray<FName>{TEXT("Demonic"), TEXT("Death"), TEXT("War"), TEXT("Void")};
 		}
-		return FString(Scene.Name).Contains(TEXT("other")) ? TArray<FName>{TEXT("War"), TEXT("Void")} : TArray<FName>{TEXT("Demonic"), TEXT("Death")};
+		return IsOther(Scene) ? TArray<FName>{TEXT("War"), TEXT("Void")} : TArray<FName>{TEXT("Demonic"), TEXT("Death")};
 	}
 
 	/** Plays one of the five as the game does. */
@@ -406,7 +415,7 @@ namespace CataclysmEnemyFilm
 				Mesh->RegisterComponent();
 				// TOWARD THE CAMERA, which looks up along X, so that nothing they do is hidden behind them.
 				Body->SetActorLocationAndRotation(Run.Middle + FVector(40.0f, (Index - (Types.Num() - 1) * 0.5f) * Apart, 0.0f), FRotator(0.0f, 180.0f, 0.0f));
-				PaintTheBody(*Body, World);
+				PaintTheBody(*Body, World, IsOther(Scene) ? TEXT("B9B4AA") : TEXT("4A4B4E"));
 				Run.Bodies.Add(Body);
 			}
 		}
@@ -450,6 +459,8 @@ namespace CataclysmEnemyFilm
 				FLinearColor Dark;
 				UCataclysmElementVisuals::ColoursFor(Types[Index], Bright, Dark);
 				Run.Hurting.Add(ACataclysmTelegraphMarker::ShowGroundHazard(Run.Bodies[Index].Get(), Feet, Feet, 140.0f, Bright));
+				// BESIDE IT GROUND THAT IS ONLY BURNT, as a skill leaves it: the two must be told apart at a glance.
+				Run.Hurting.Add(ACataclysmGroundLook::Open(*Run.Bodies[Index], TEXT("Demonic_Greataxe_Special"), Feet - FVector(270.0f, 0.0f, 0.0f), 110.0f, Types[Index]));
 			}
 			if (Run.Shots.IsValidIndex(Index) && Run.Shots[Index].IsValid())
 			{
