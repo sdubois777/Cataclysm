@@ -7324,10 +7324,10 @@ private:
 	 * AHEAD OF THE RUNNER, AT THE SPEAR'S POINT, in the direction of the run, several side by side within the reach of the blow (ruled 2026-12-24). In front of a wall or
 	 * an open edge as far ahead as there is floor for the body, and with no room at all at the runner's feet, as before.
 	 */
-	virtual FVector WhereTheRunLaysDown(const AActor& Carried) override;
+	virtual FVector WhereTheRunLaysDown(const AActor& Carried) const override;
 	/** The direction the run under way took, level, and whom it has laid down already. Set as its blow falls. */
 	FVector RanAlong = FVector::ZeroVector;
-	TArray<const AActor*> LaidDown;
+	mutable TArray<const AActor*> LaidDown;
 
 	/** Who burned on the way of a charge as it was pressed, for one that uses burns up: a fire that goes out while it runs was paid for. */
 	TArray<TWeakObjectPtr<AActor>> BurnedAtThePress;

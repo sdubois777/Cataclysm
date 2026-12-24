@@ -2944,7 +2944,7 @@ protected:
 	bool bCarriesPastOtherBodies = false;
 
 	/** Where such a run puts down one it carries. Its user's own place for every skill that carries nobody (`UCataclysmMovementSkill`). */
-	virtual FVector WhereTheRunLaysDown(const AActor& Carried) { return CastOrigin(); }
+	virtual FVector WhereTheRunLaysDown(const AActor& Carried) const { return CastOrigin(); }
 
 	/**
 	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a

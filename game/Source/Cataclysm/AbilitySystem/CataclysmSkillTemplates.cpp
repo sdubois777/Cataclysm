@@ -13961,7 +13961,7 @@ bool UCataclysmMovementSkill::HeavesItsLoad() const
 	return !ForcedMovementNames(TEXT("Pin"));
 }
 
-FVector UCataclysmMovementSkill::WhereTheRunLaysDown(const AActor& Carried)
+FVector UCataclysmMovementSkill::WhereTheRunLaysDown(const AActor& Carried) const
 {
 	const FVector Feet = CastOrigin();
 	const AActor* const Self = Avatar();
