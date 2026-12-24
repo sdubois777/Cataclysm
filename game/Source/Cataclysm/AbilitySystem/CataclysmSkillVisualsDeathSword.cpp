@@ -200,7 +200,12 @@ namespace CataclysmSkillVisualsDeathSwordFile
 	/** Its enchantment: the minion steps out of the cloth where it now stands. */
 	void MinionOutOfTheCloth(const FScene& Scene)
 	{
-		ClothOpens(Scene, Scene.Place.Toward, Scene.Place.Toward + (Scene.Place.Body ? Scene.Place.Body->GetActorForwardVector() : FVector::ForwardVector), Scene.Place.Body, 0.9f);
+		// A TRAP THROWN AWAY FROM THE USER asks this moment too, for nobody.
+		if (!Scene.Place.Body)
+		{
+			return;
+		}
+		ClothOpens(Scene, Scene.Place.Toward, Scene.Place.Toward + Scene.Place.Body->GetActorForwardVector(), Scene.Place.Body, 0.9f);
 	}
 
 	// ---------------------------------------------------------------- Pale Stride
@@ -237,6 +242,11 @@ namespace CataclysmSkillVisualsDeathSwordFile
 	/** Its enchantment: a cloth opens at both places, over the user where the enemy stood and over the enemy where the user stood. */
 	void ClothsOverBoth(const FScene& Scene)
 	{
+		// AS ABOVE: nobody changed places when a trap was thrown.
+		if (!Scene.Place.Body)
+		{
+			return;
+		}
 		ClothOpens(Scene, Scene.Place.At, Scene.Place.Toward, &Scene.User, 0.9f);
 		ClothOpens(Scene, Scene.Place.Toward, Scene.Place.At, Scene.Place.Body, 0.9f);
 	}

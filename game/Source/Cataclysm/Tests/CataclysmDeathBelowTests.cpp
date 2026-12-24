@@ -494,6 +494,32 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowStrideTest, "Cataclysm.DeathBelow
 	return true;
 }
 
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowNobodyTest, "Cataclysm.DeathBelow.NoClothOpensForAStepThatMovedNobody")
+{
+	using namespace CataclysmDeathBelowTest;
+	for (const TCHAR* const Row : {TEXT("Death_Sword_Movement"), TEXT("Death_Sword_Ultimate")})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+		ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		const ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(5.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up"), User && Enemy))
+		{
+			return false;
+		}
+		FCataclysmVisualPlace Place;
+		Place.Toward = FVector(5.0f * M, 0.0f, 0.0f);
+		FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Step, TEXT("Death"), Place);
+		TestEqual(TEXT("**NONE FOR A THROWN TRAP, which names nobody**"), LooksIn(World).Num(), 0);
+		Place.Body = Enemy;
+		FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Step, TEXT("Death"), Place);
+		TestTrue(TEXT("CONTROL: and one or two for a body that was moved"), LooksIn(World).Num() >= 1);
+	}
+	return true;
+}
+
 CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowMouthTest, "Cataclysm.DeathBelow.TheMouthInTheStaffOpensNoGraveAndClosesNone")
 {
 	using namespace CataclysmDeathBelowTest;
