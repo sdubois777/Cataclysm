@@ -154,17 +154,8 @@ def test_the_worst_bones_are_named_by_their_worst_moment(monkeypatch):
 
 class Clip:
     """What the generator does with a clip, noted in order."""
-    def __init__(self, log, off, places):
-        self.log, self.off, self.places, self.told = log, off, places, False
-
-    def clear_retarget_source_asset(self):
-        self.told = False
-
-    def set_retarget_source_asset(self, mesh):
-        self.told = True
-
-    def update_retarget_source_asset_data(self):
-        pass
+    def __init__(self, off):
+        self.off, self.keys = off, None
 
     def get_play_length(self):
         return kneeling.SECONDS
@@ -173,6 +164,8 @@ class Clip:
 def generated(monkeypatch, tmp_path, off, kind="Archer"):
     """`generate_kneeling` run for one kind with a stand-in for the editor: the body is drawn `off` cm from the clip."""
     base, parents = body()
+    # A FIN THAT POINTS STRAIGHT DOWN, as the Brute's: its rotation as the editor's rest pose gives it, rounded, so not of length 1.
+    base["fin"], parents["fin"] = ((0.0, -20.0, 130.0), (-0.2764, -0.65085, 0.2764, -0.65085)), "spine_03"
     log, said = [], []
     old = tmp_path / "EnemyMovementsFromPacks" / f"Kneel_{write_rest_poses.BODIES[kind][0].rsplit('/', 1)[-1]}.uasset"
     old.parent.mkdir()
@@ -192,11 +185,15 @@ def generated(monkeypatch, tmp_path, off, kind="Archer"):
     monkeypatch.setattr(write_rest_poses, "rest_pose", lambda unreal, mesh: [
         {"name": bone, "parent": parents[bone], "own": {"at": own.local(base, parents)[bone][0], "size": (1.0, 1.0, 1.0)}, "body": {"at": place, "turn": turn}}
         for bone, (place, turn) in base.items()])
-    clip = Clip(log, off, None)
+    clip = Clip(off)
     monkeypatch.setattr(made.generate_own_movements, "the_clip", lambda *_: clip)
-    monkeypatch.setattr(made.generate_own_movements, "put_keys", lambda clip, name, against, sizes: setattr(clip, "places", kneeling.Kneels(base, parents)))
-    monkeypatch.setattr(made, "places", lambda clip, frame, mesh, bones: {
-        bone: own.add(clip.places.at(frame / made.PER_SECOND)[bone][0], (0.0, 0.0, clip.off if clip.told and bone == "head" else 0.0)) for bone in bones})
+    monkeypatch.setattr(made.generate_own_movements, "put_keys", lambda clip, name, against, sizes: setattr(clip, "keys", against))
+    way = kneeling.Kneels(base, parents)
+
+    def places(clip, frame, mesh, bones):
+        pose = way.at(frame / made.PER_SECOND)
+        return {bone: own.add(pose[bone][0], (0.0, 0.0, clip.off if bone == "head" else 0.0)) for bone in bones}
+    monkeypatch.setattr(made, "places", places)
     monkeypatch.setenv("KNEELING_ONLY", kind)
     try:
         made.main()
@@ -208,10 +205,20 @@ def generated(monkeypatch, tmp_path, off, kind="Archer"):
     return log, said, fault, old, clip
 
 
-def test_a_clip_that_fits_is_saved_and_says_whose_body_it_was_made_for(monkeypatch, tmp_path):
+def test_a_clip_that_fits_is_saved(monkeypatch, tmp_path):
     log, said, fault, old, clip = generated(monkeypatch, tmp_path, off=0.0)
-    assert (log, fault, clip.told) == (["saved"], "", True)
+    assert (log, fault) == (["saved"], "")
     assert old.exists() and "1 clips made" in said[-1]
+
+
+def test_every_rotation_written_is_of_length_1(monkeypatch, tmp_path):
+    """The engine stores three angles, and for a bone that points straight up or down it loses the tilt of a rotation that is a little longer or shorter:
+    the fingers of the Void Nexus were drawn 597.74 cm from the hand (2026-12-24)."""
+    *_, clip = generated(monkeypatch, tmp_path, off=0.0)
+    assert "fin" in clip.keys[0]
+    for frame in clip.keys:
+        for bone, (_, turns) in frame.items():
+            assert sum(part * part for part in turns) == pytest.approx(1.0, abs=1e-12), bone
 
 
 def test_a_clip_that_does_not_fit_is_not_saved_and_the_old_one_goes(monkeypatch, tmp_path):
@@ -222,6 +229,6 @@ def test_a_clip_that_does_not_fit_is_not_saved_and_the_old_one_goes(monkeypatch,
 
 
 def test_every_pose_is_read_with_the_body_on():
-    """Without one the engine answers for the skeleton's own rest pose, which in some packs is not the body's."""
+    """Without one the engine answers for the skeleton's own rest pose, which need not be the body's."""
     source = (pathlib.Path(kneeling.__file__).parent / "generate_kneeling.py").read_text(encoding="utf-8")
     assert source.count("get_anim_pose_at_time") == 1 and 'set_editor_property("optional_skeletal_mesh", mesh)' in source

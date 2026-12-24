@@ -8,12 +8,12 @@ and is in git, beside our other movements. The game finds a clip by the
 name of the body that is worn (`FCataclysmKneel`), so a body without one stands as it stood. A second run writes into the same clips.
 A CLIP IS SAVED ONLY WHEN IT PASSES ITS CHECK, and the one an earlier run left is taken away when it does not: a body that stands is better than a torn one.
 
-MEASURED AS THE GAME DRAWS IT, with the body on. A skeleton says for each bone whether a clip's place is used, scaled by the bone's length, or left out for the
-body's own; and it has a rest pose OF ITS OWN, which in some packs is not the body's. So each clip is told for which body it was made: then a length is scaled by 1.
+MEASURED AS THE GAME DRAWS IT, with the body on: a skeleton has a rest pose of its own, which need not be the body's.
 
 OF A PACK IT READS the bones of a body at rest and one pose of its standing clip, the latter for where a bow lies in the hand. It leaves out the packs that
 `write_rest_poses.py` leaves out, so the Lich, the risen dead and the Wraith have no clip yet. The Warlord needs none: a boss cannot be stunned.
 """
+import math
 import os
 import sys
 
@@ -43,7 +43,7 @@ def standing_clip(folder, skeleton):
 
 
 def drawn(clip, second, mesh):
-    """The clip's pose as this body takes it. Without a body the engine answers for the skeleton's own rest pose, which nobody sees."""
+    """The clip's pose as this body takes it. Without a body the engine answers for the skeleton's own rest pose."""
     options = unreal.AnimPoseEvaluationOptions()
     options.set_editor_property("optional_skeletal_mesh", mesh)
     return unreal.AnimPoseExtensions.get_anim_pose_at_time(clip, second, options)
@@ -126,20 +126,17 @@ def make(kind, body, movements):
     for one in against:
         for bone in under:
             one[bone] = (rest[bone], one[bone][1])
+        # A CLIP STORES A ROTATION AS THREE ANGLES. For a bone that points straight up or down the engine finds them only from a rotation of length 1
+        # (`FQuat::Rotator`); from the rounded ones of the rest pose it lost the tilt, and what hangs on that bone was drawn up to six metres away.
+        for bone, (place, turns) in one.items():
+            long = math.sqrt(sum(part * part for part in turns))
+            one[bone] = (place, tuple(part / long for part in turns))
 
     name = name_of(body)
     folder = generate_own_movements.FOLDER if kind == "Player" else FROM_PACKS
     made = generate_own_movements.the_clip(folder, name, skeleton, mesh)
     generate_own_movements.put_keys(made, name, against, sizes)
     checked, moments = [bone for bone in parents if bone not in under], range(0, frames + 1, 12)
-    if kind != "Player":
-        # HOW THE GAME WOULD DRAW IT IF THE CLIP DID NOT SAY WHOSE IT IS, for the log only.
-        made.clear_retarget_source_asset()
-        made.update_retarget_source_asset_data()
-        without = farthest([places(made, frame, mesh, checked) for frame in moments], [whole[frame] for frame in moments])
-        made.set_retarget_source_asset(mesh)
-        made.update_retarget_source_asset_data()
-        unreal.log(f"KNEELING| {kind}: without its body named in the clip it would be drawn wrong by (cm) {said(without)}")
 
     # READ BACK FROM THE CLIP, not from the figures it was made from.
     poses = [places(made, frame, mesh, checked) for frame in moments]
