@@ -28,6 +28,7 @@ class ACataclysmTelegraphMarker;
 class ACataclysmConsumptionDoubleCharacter;
 class ACataclysmCorruptedStalkerCharacter;
 class UDataTable;
+struct FGameplayTag;
 
 /**
  * The corrupted double's hunt across a dungeon's floors: the Corrupted Stalker's seven fields, bundled. Issue #2688,
@@ -3993,6 +3994,12 @@ public:
 
 	/** The trail patches standing now, of every Harbinger, or of `Harbinger` alone. */
 	int32 PlagueHarbingerTrailPatches(const ACataclysmEnemyCharacter* Harbinger = nullptr) const;
+
+	/**
+	 * For tests: how many times Commander's Aura and Hallowed Groundfall have granted the Commander buff on this game mode.
+	 * Each grants it to a creature at most once in a beat. Issue #3032.
+	 */
+	int32 TimesTheCommanderBuffWasRenewed() const { return CommanderBuffRenewals; }
 
 	/** Wings of the Host, for the panel and tests: the feather marks counting down now. */
 	TArray<class ACataclysmGroundZone*> WingsOfTheHostMarksNow() const;
@@ -8345,6 +8352,20 @@ private:
 	 * every identifier on either side names its own rule.
 	 */
 	int32 CommandersAuraCommanders = 0;
+
+	/**
+	 * Grant the Commander buff to a creature unless this beat has already done so. Issue #3032, the frame rate: with many
+	 * commanders on a floor each creature's buff was renewed once for every commander near it, four times a second.
+	 *
+	 * WHAT THE CREATURE GETS IS THE SAME. The buff is one effect that a renewal lengthens to its full time and never
+	 * stacks, so a second renewal in the same beat finds the full time already there. Nor does it matter who gives it:
+	 * `UCataclysmSkillEffects::SecondsLaidOn` asks the giver only when the creature is its enemy.
+	 */
+	void RenewTheCommanderBuffOnce(TSet<const AActor*>& Renewed, AActor* Giver, AActor* Creature,
+								   const FGameplayTag& Empowered, float Seconds);
+
+	/** How many times `RenewTheCommanderBuffOnce` has granted, for `TimesTheCommanderBuffWasRenewed`. */
+	int32 CommanderBuffRenewals = 0;
 
 	/**
 	 * Anti-Magic Zones: the zones standing now, the clock that lays more, and the spell

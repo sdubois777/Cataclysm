@@ -21638,6 +21638,141 @@ bool FCataclysmAuraStackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// EACH CREATURE'S BUFF IS RENEWED ONCE IN A BEAT, AND WHAT IT GETS IS THE SAME. Issue #3032, the frame rate.
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** The seconds left on each Commander buff a creature holds: one entry for one buff. */
+	TArray<float> SecondsLeftOnTheCommanderBuff(const ACataclysmEnemyCharacter* Creature)
+	{
+		const UAbilitySystemComponent* System = Creature->GetAbilitySystemComponent();
+		return System ? System->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
+							FGameplayTagContainer(EmpoweredTag())))
+					  : TArray<float>();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraRenewedOnceTest,
+	"Cataclysm.CommanderBuffRenewedOnce.ACreatureBetweenTwoCommandersIsRenewedOnceForItsFullTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAuraRenewedOnceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheAuraRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* First = PlaceCreatureAtRung(World, Mode, FVector(1000.0f, 0.0f, 0.0f), 1);
+	ACataclysmEnemyCharacter* Between = PlaceCreatureAtRung(World, Mode, FVector(1300.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Second = PlaceCreatureAtRung(World, Mode, FVector(1600.0f, 0.0f, 0.0f), 1);
+	if (!TestNotNull(TEXT("one Elite"), First) || !TestNotNull(TEXT("a Common between them"), Between)
+		|| !TestNotNull(TEXT("and a second Elite"), Second))
+	{
+		return false;
+	}
+
+	// THREE CREATURES, EACH AN ALLY OF A COMMANDER, AND THE COMMON AN ALLY OF BOTH: four grants before, three now.
+	int32 Before = Mode->TimesTheCommanderBuffWasRenewed();
+	Beat(Mode, 1);
+	TestEqual(TEXT("each of the three creatures is granted the buff once"),
+			  Mode->TimesTheCommanderBuffWasRenewed() - Before, 3);
+
+	// AND AGAIN WHEN PART OF THE TIME HAS PASSED: one buff, with its full time on it.
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	Before = Mode->TimesTheCommanderBuffWasRenewed();
+	Beat(Mode, 1);
+	TestEqual(TEXT("and renewed once on a later beat"), Mode->TimesTheCommanderBuffWasRenewed() - Before, 3);
+	for (const ACataclysmEnemyCharacter* Creature : {First, Between, Second})
+	{
+		const TArray<float> Left = SecondsLeftOnTheCommanderBuff(Creature);
+		if (TestEqual(TEXT("each holds one buff"), Left.Num(), 1))
+		{
+			TestEqual(TEXT("with its full time left"), Left[0], Effects::CommandersAuraGrantSeconds, 0.01f);
+		}
+		TestEqual(TEXT("at the buff's own strength"), Creature->CommanderMultiplier(),
+				  1.0f + ACataclysmEnemyCharacter::CommanderIncreasePercent / 100.0f, 0.001f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundfallRenewedOnceTest,
+	"Cataclysm.CommanderBuffRenewedOnce.ACreatureInTwoCratersIsRenewedOnceForItsFullTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGroundfallRenewedOnceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {HallowedGroundfall};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// EVERY CRATER OF ONE BOMBARDMENT IS MOVED ONTO THE FIRST, so whatever stands there stands in all of them.
+	Beat(Mode, BeatsFor(Effects::HallowedGroundfallSecondsBetween) + 1);
+	const ACataclysmGroundZone* Crater = AnyZone(World);
+	if (!TestNotNull(TEXT("a crater was left"), Crater)
+		|| !TestTrue(TEXT("and more than one"), ZonesOnTheFloor(World) > 1))
+	{
+		return false;
+	}
+	const FVector Where = Crater->GetActorLocation();
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		It->SetActorLocation(Where);
+		TestTrue(TEXT("a crater lies on the first"), It->GetActorLocation().Equals(Where, 1.0));
+	}
+	const ACataclysmEnemyCharacter* Creature = SpawnCreatureWithHealth(World, Where, 1000.0f);
+	if (!TestNotNull(TEXT("a creature was put in the craters"), Creature))
+	{
+		return false;
+	}
+
+	// COUNTED AS THE RULE COUNTS, since the floor may have put others there.
+	const int32 Standing = UCataclysmTargeting::FindEnemiesInLine(World, Player.Character, Where, Where,
+																 Effects::HallowedGroundfallCraterRadiusCm).Num();
+	TestTrue(TEXT("the creature stands in them"), Standing > 0);
+	const int32 Before = Mode->TimesTheCommanderBuffWasRenewed();
+	Beat(Mode, 1);
+	TestEqual(TEXT("each creature there is granted the buff once"),
+			  Mode->TimesTheCommanderBuffWasRenewed() - Before, Standing);
+	const TArray<float> Left = SecondsLeftOnTheCommanderBuff(Creature);
+	if (TestEqual(TEXT("it holds one buff"), Left.Num(), 1))
+	{
+		TestEqual(TEXT("with its full time left"), Left[0], Effects::HallowedGroundfallEmpowerSeconds, 0.01f);
+	}
+	return true;
+}
+
 // THE BUFF LAPSES WHEN THE FLOOR STOPS GRANTING IT.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraLapseTest,
 	"Cataclysm.DungeonModifierEffects.TheBuffLapsesOnceNothingIsGrantingIt",

@@ -254,8 +254,6 @@ JUMPS = frozenset({
 
 #: Each runs again and again and teleports all the same, WITH THE REASON WHY NOBODY SEES IT.
 TELEPORT_AGAIN_AND_AGAIN = {
-    "ACataclysmCharacterBase::BringBodyPartsAlong":
-        "it hands the body's parts to the physics scene, and what is drawn is not touched",
     "ACataclysmDeviceWire::Span":
         "its material is translucent and writes no movement, so the renderer is told nothing either way",
     "ACataclysmMinion::KeepOnItsWearer":

@@ -1080,6 +1080,87 @@ use them.
 
 ---
 
+## 2026-12-23 — A creature's arms, legs and tail are struck where they are drawn, without being in the physics scene
+
+**SAID FIRST.** Nobody has played it. Issue #3032, a steady 60 frames a second.
+
+**WHAT WAS WRONG** (measured on 2026-12-23 in the test fight at 2560x1080): the body parts of every creature, about 15 each, were moved in the engine's
+physics scene in every frame. With them standing still a middle frame took 9.8 ms and not 13.3. Three searches read them, and nothing else on purpose:
+a round area, a blast that can strike its own wearer, and the description of the creature under the mouse.
+
+**RULED by the coordinating session:**
+- **The parts are in no physics scene.** Those three searches ask the parts of the creatures near them, with the engine's own shapes and its own two
+  tests. Capsules stay in the scene and are found as before.
+- **A search finds a part where it is drawn.** What the player sees is what is hit. Until now a part could lie up to half a metre behind its body within
+  a frame. A creature that appeared, was pulled or was teleported in this frame is found where it is now.
+- **A husk of Spent Souls Rise rises behind a creature.** The node says "Every 10 Fervour you spend creates a Risen minion." and names no creature in the
+  way, but the capsules and arms of creatures cut the line short. Only walls do now.
+
+- **What a minion of the player wears is a picture.** It is found at its capsule alone, as before. Death's servants and the Imps have models with body
+  parts, and those were never in the scene. `ACataclysmMinion::BodyPartsCanBeStruck` says so.
+- **The supply wagon asks them too**, a fourth search, written while the parts were still in the scene. An enemy's arm in its way holds it up as before.
+
+**WHAT IT SAVES**, measured on 2026-12-24 in the test fight at 2560x1080, one packaged game that could be played both ways, in milliseconds a frame:
+
+| | runs | middle | 99 of 100 at most | longest |
+|---|---|---|---|---|
+| before | 5 | 13.30 | 22.19 | 34.70 |
+| parts in no scene | 3 | 9.58 | 12.51 | 21.53 |
+
+One of the five runs before was disturbed; without it they are 13.04, 18.89 and 28.35. With the parts in no scene 1 or 2 of 1,000 frames took longer than
+16.7 ms, and 40 to 90 before. What the searches now do themselves costs 0.17 ms a frame. With War's crossbow, whose shots are many, 12 of 1,000 frames
+took longer; that is one run. The switch that made the comparison is gone, and `Cataclysm.BodyPartsOnceAFrame` of 2026-12-21 with it.
+
+**TESTS.** `Cataclysm.BodyParts.`: every model is struck where the physics scene had it, and every kind of creature and minion has only its capsule in the
+scene, by name.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmBodyParts.*`, `game/Source/Cataclysm/Character/CataclysmCharacterBase.*`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmMinion.h`, `game/Source/Cataclysm/AbilitySystem/CataclysmTargeting.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmDeployableSelfBlast.cpp`, `game/Source/Cataclysm/Dungeon/CataclysmSupplyWagon.cpp` and
+`game/Source/Cataclysm/Interface/CataclysmHUD.cpp`.
+
+---
+
+## 2026-12-23 — The display reserves the room for its longest stretch of texts once in a frame
+
+**SAID FIRST.** Nobody has played it. Measured on 2026-12-24 in the test fight: the display takes 0.26 milliseconds less of the game thread in a frame.
+The whole frame is not measurably shorter. Issue #3032: the frame rate.
+
+**WHY.** A recorded run of the fixed fight, made before the outline became one call, shows 76 texts drawn one after another in each frame:
+the names over creatures, the status words and the damage numbers. The engine puts them into one buffer, reserves room for the first of them only and moves
+everything each time the buffer is full. About eight calls in each frame were slow there, 0.34 milliseconds together. That these are the
+moves is inferred from their number and place; no timer names them.
+
+**WHAT CHANGED.** After the first of these texts, room is reserved for as many letters as the last frame had, and a quarter more, a judgement.
+
+**WHAT DOES NOT CHANGE.** The same letters are drawn at the same places in the same order.
+
+**TESTS.** `Cataclysm.HudTextRoom.` holds how much room is asked for and when. No automation test draws the display.
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmHUD.*` and `CataclysmTextStretch.*`.
+
+---
+
+## 2026-12-23 — Two dungeon rules renew a creature's buff once in a beat instead of once for every giver
+
+**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+
+**WHY.** Four times a second Commander's Aura renewed the buff of each creature once for every commander within 8 metres of it, and
+Hallowed Groundfall once for every crater it stood in. With Commander's Aura that beat cost about 4.5 milliseconds in one frame of
+fifteen in the fixed fight. How much of it is the renewing and how much is the search for the allies is not known.
+
+**WHAT CHANGED.** Each beat renews each creature once, from the first commander or crater that reaches it.
+
+**WHAT DOES NOT CHANGE.** Which creatures hold the buff, how strong it is and when it ends. The buff is one effect that a renewal brings
+back to its full second and never stacks, and its length does not depend on who gives it. Plague Harbingers already worked this way.
+
+**TESTS.** `Cataclysm.CommanderBuffRenewedOnce.`: a creature between two commanders, and one in several craters, is renewed once and has one
+buff with its full time left.
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.*`.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
