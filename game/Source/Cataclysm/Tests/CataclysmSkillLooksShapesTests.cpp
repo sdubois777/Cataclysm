@@ -5,14 +5,22 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCurseSpread.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
@@ -20,8 +28,10 @@
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Animation/AnimInstance.h"
@@ -41,6 +51,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestLooks.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -347,6 +358,81 @@ bool FCataclysmLooksAuraTest::RunTest(const FString&)
 	if (TestEqual(TEXT("**one ring and not one for every pulse**"), Ring.Num(), 1))
 	{
 		TestEqual(TEXT("as wide as it reaches"), Ring[0].DrawnCm, Skill->ScaledRadiusCm(), 0.1f);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksFollowersRingsTest,
+							"Cataclysm.SkillLooksShapes.OfManyFollowersOnlyAsManyWearARingAsAreSeenAndAlwaysTheSame")
+
+/** Five imps carry the player's aura, and its row lets three rings be seen at once. */
+bool FCataclysmLooksFollowersRingsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Row = TEXT("Death_Dagger_Support");
+	Answer.InPlaceOfTheTable.Add({Row, EMoment::While, TEXT("/Game/None.None"), ESize::Radius, 100.0f, 3});
+	FUser User(World, TEXT("Dagger"));
+	UCataclysmAuraSkill* Skill = User.System ? Cast<UCataclysmAuraSkill>(User.Learn(Row)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Grave Shroud"), Skill))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < 5; ++Index)
+	{
+		ACataclysmMinion* const Imp = ACataclysmMinion::Spawn(User.Character, FVector(0.0f, (Index + 1) * M, 0.0f), /*Lifetime=*/60.0f, /*bBurns=*/false,
+															  TEXT("Imp"));
+		if (!TestNotNull(TEXT("set-up: an imp"), Imp))
+		{
+			return false;
+		}
+		Imp->SetOwner(User.Character);
+	}
+	Wears(User, {{UCataclysmAuraSkill::MinionsReplicateYourAurasStat, 1.0f}});
+	if (!TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, FVector(M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 3.5f);
+	TestEqual(TEXT("set-up: every one of the five strikes round itself"), Skill->ReplicatedRingsLastPulse, 5);
+	const auto Rings = AskedAt(Answer, EMoment::While);
+	if (TestEqual(TEXT("**THREE RINGS, AND NONE BEGUN AGAIN AT A LATER PULSE**"), Rings.Num(), 3))
+	{
+		TestTrue(TEXT("the player's own first"), Rings[0].Body.Get() == User.Character);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksReflectedBlockTest,
+							"Cataclysm.SkillLooksShapes.ABlowThatFortressReflectsIsSeenAsItsBlockAlone")
+
+bool FCataclysmLooksReflectedBlockTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Row = TEXT("War_Shield_Ultimate");
+	for (const bool bHasALook : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Give(Answer, bHasALook ? Row : TEXT("War_Sword_Heavy"), {EMoment::Blocked}, ESize::Body);
+		FUser User(World, TEXT("Shield"));
+		UCataclysmSelfBuffSkill* const Skill = User.System ? Cast<UCataclysmSelfBuffSkill>(User.Learn(Row)) : nullptr;
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(2.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Fortress and an enemy"), Skill && Enemy)
+			|| !TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, FVector(M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		const int32 Before = UCataclysmImpactEffect::TimesAsked;
+		UCataclysmSelfBuffSkill::NoteBlockedByHolder(User.System, Enemy, 100.0f);
+		TestTrue(TEXT("set-up: it reflects"), Skill->BlockedDamageReflected > 0.0f);
+		TestEqual(bHasALook ? TEXT("its block is seen") : TEXT("CONTROL: it has no look"), AskedAt(Answer, EMoment::Blocked).Num(), bHasALook ? 1 : 0);
+		TestEqual(bHasALook ? TEXT("**AND NO GENERAL BURST BESIDES**") : TEXT("CONTROL: and then the general burst"),
+				  UCataclysmImpactEffect::TimesAsked - Before, bHasALook ? 0 : 1);
 	}
 	return true;
 }
@@ -843,6 +929,7 @@ bool FCataclysmLooksBuriedTest::RunTest(const FString&)
 		TestTrue(TEXT("at its body"), FVector::Dist2D(In[0].At, Host->GetActorLocation()) < M);
 	}
 	TestEqual(TEXT("CONTROL: it has torn free of nobody"), AskedAt(Answer, EMoment::TornFree).Num(), 0);
+	const int32 Bursts = UCataclysmImpactEffect::TimesAsked;
 	TestTrue(TEXT("set-up: the first dies"), UCataclysmSkillEffects::MarkDead(Host));
 	const auto Torn = AskedAt(Answer, EMoment::TornFree);
 	if (TestEqual(TEXT("**IT TEARS FREE ALONG THE LINE TO THE NEXT**"), Torn.Num(), 1))
@@ -852,6 +939,7 @@ bool FCataclysmLooksBuriedTest::RunTest(const FString&)
 	}
 	const auto Hits = AskedAt(Answer, EMoment::Hit);
 	TestTrue(TEXT("its blow is seen on the second"), Hits.Num() == 1 && Hits[0].Body.Get() == Next);
+	TestEqual(TEXT("**AND NOT AS THE GENERAL BURST TOO**"), UCataclysmImpactEffect::TimesAsked, Bursts);
 	In = AskedAt(Answer, EMoment::Buried);
 	if (TestEqual(TEXT("**AND IT IS SEEN IN THE SECOND**"), In.Num(), 2))
 	{
@@ -1155,6 +1243,8 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 		return false;
 	}
 	const FGameplayTagContainer Heavy(FGameplayTag::RequestGameplayTag(TEXT("Slot.Heavy")));
+	const ACataclysmEnemyCharacter* const InReach = EnemyAt(World, FVector(2.0f * M, 0.0f, 0.0f));
+	int32 Bursts = 0;
 	const FName Dealt(TEXT("hit_dealt"));
 	const auto After = [&](ECataclysmNearbyAction Kind, float Metres, const FGameplayTagContainer& Named)
 	{
@@ -1167,16 +1257,27 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 		Action.RequiredTags = Named;
 		User.System->SetPoolActions({Action});
 		Answer.Asked.Reset();
+		const int32 Before = UCataclysmImpactEffect::TimesAsked;
 		User.System->ActOnEvent(Dealt, &Heavy, 100.0f);
+		Bursts = UCataclysmImpactEffect::TimesAsked - Before;
+	};
+	const auto ItsOwnHitAlone = [&](const TCHAR* What)
+	{
+		const auto Hits = AskedOf(Answer, TEXT("War_Sword_Heavy"), EMoment::Hit);
+		TestTrue(What, Hits.Num() == 1 && Hits[0].Body.Get() == InReach);
+		TestEqual(TEXT("**AND NO GENERAL BURST BESIDES**"), Bursts, 0);
 	};
 	After(ECataclysmNearbyAction::SmiteByHit, 4.0f, FGameplayTagContainer());
 	TestEqual(TEXT("CONTROL: a row that names no slot shows nothing"), Answer.Asked.Num(), 0);
+	TestEqual(TEXT("CONTROL: but the general burst on whom it strikes"), Bursts, 1);
 	After(ECataclysmNearbyAction::SmiteByHit, 4.0f, Heavy);
+	ItsOwnHitAlone(TEXT("**THE CIRCLE'S BLOW SHOWS THE SKILL'S OWN HIT**"));
 	if (TestEqual(TEXT("**ALL ROUND, AS ANY OF WAR'S STRIKES LOOKS**"), AskedAt(Answer, EMoment::AllRound).Num(), 1))
 	{
 		TestEqual(TEXT("as far as it reaches"), Answer.Asked[0].DrawnCm, 4.0f * M, 0.1f);
 	}
 	After(ECataclysmNearbyAction::SmiteLineByHit, 6.0f, Heavy);
+	ItsOwnHitAlone(TEXT("**AND THE LINE'S**"));
 	if (TestEqual(TEXT("**AND ALONG A LINE**"), AskedAt(Answer, EMoment::LineAhead).Num(), 1))
 	{
 		TestEqual(TEXT("as long as it is"), Answer.Asked[0].DrawnCm, 6.0f * M, 0.1f);
@@ -1434,10 +1535,14 @@ bool FCataclysmLooksAddedStepTest::RunTest(const FString&)
 		const FGameplayTagContainer Killed(FGameplayTag::RequestGameplayTag(TEXT("Slot.Movement")));
 		User.System->ActOnEvent(Action.Event, &Killed, 0.0f);
 	};
+	int32 Bursts = UCataclysmImpactEffect::TimesAsked;
 	Kills(FGameplayTagContainer());
 	TestEqual(TEXT("CONTROL: a row that names no slot shows nothing"), Answer.Asked.Num(), 0);
 	TestTrue(TEXT("CONTROL: and yet it stepped"), FVector::Dist2D(User.Character->GetActorLocation(), Start) > M);
+	TestEqual(TEXT("CONTROL: its blow shows the general burst"), UCataclysmImpactEffect::TimesAsked - Bursts, 1);
+	Bursts = UCataclysmImpactEffect::TimesAsked;
 	Kills(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Slot.Movement"))));
+	TestEqual(TEXT("**AND THE SKILL'S BLOW DOES NOT SHOW THAT BESIDES ITS OWN**"), UCataclysmImpactEffect::TimesAsked - Bursts, 0);
 	const auto Ways = AskedOf(Answer, Lunge, EMoment::Way);
 	if (TestEqual(TEXT("**THE STEP IS SEEN**"), Ways.Num(), 1))
 	{
@@ -1813,6 +1918,1750 @@ bool FCataclysmLooksLodgedTest::RunTest(const FString&)
 		TestTrue(*FString::Printf(TEXT("%s: the grip is on the side it came from (%s)"), Base, *Grip.ToString()), Grip.X < Where.X - 20.0);
 		TestTrue(*FString::Printf(TEXT("%s: at its own size"), Base), Sits.GetScale3D().Equals(FVector(1.5), 1.0e-4));
 		TestEqual(*FString::Printf(TEXT("%s: an axe's haft hangs down and a blade's hilt stands up"), Base), Grip.Z > Where.Z, FCString::Strstr(Base, TEXT("Dagger")) != nullptr);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// THE DEMONIC GREATSWORD AND SPEAR, 2026-12-23. These read the shipped table and give no rows.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+namespace CataclysmSkillLooksShapesTest
+{
+	/** A world, a user with this weapon who knows this one skill, and what was asked for. */
+	struct FSkillInUse
+	{
+		FSkillInUse(const TCHAR* Weapon, const TCHAR* Skill, const TArray<TPair<const TCHAR*, float>>& Worn = {})
+			: Answer(true), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay()), User(World, Weapon), Row(Skill)
+		{
+			if (User.System)
+			{
+				if (!Worn.IsEmpty())
+				{
+					Wears(User, Worn);
+				}
+				Its = User.Learn(Row);
+			}
+		}
+		~FSkillInUse() { World->DestroyWorld(false); }
+		TArray<FCataclysmSkillVisuals::FAsked> At(EMoment Moment) const { return AskedOf(Answer, Row, Moment); }
+
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer;
+		UWorld* World;
+		FUser User;
+		FName Row;
+		UCataclysmSkillTemplate* Its = nullptr;
+	};
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksHeldSwingTest, "Cataclysm.SkillLooksShapes.AHeldSwingIsAsStrongAsItWasHeldLongAndCutsWhoStrikesIt")
+
+/** Backswing goes from 191% to 382% over two seconds. */
+bool FCataclysmLooksHeldSwingTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Greatsword"), TEXT("Demonic_Greatsword_Heavy"), {{UCataclysmStrikeSkill::HoldCutsMeleeAttackersPercentStat, 30.0f}});
+	UCataclysmStrikeSkill* const Swing = Cast<UCataclysmStrikeSkill>(Scene.Its);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Backswing and an enemy"), Swing && Enemy)
+		|| !TestTrue(TEXT("set-up: it is drawn back"), Scene.User.UseAimedAt(*Swing, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+	if (!TestTrue(TEXT("set-up: what shows of the hold was told how full it is"), Scene.Answer.Strengths.Num() >= 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**IT BEGINS LOW**"), Scene.Answer.Strengths[0] < 0.1f);
+	const float Halfway = Scene.Answer.Strengths.Last();
+	TestTrue(*FString::Printf(TEXT("**AND GROWS WHILE IT IS HELD** (%.2f)"), Halfway), Halfway > 0.2f && Halfway < 0.8f);
+	TestEqual(TEXT("CONTROL: no arc yet"), Scene.At(EMoment::Way).Num(), 0);
+	Swing->NoteBlowTakenWhileHolding(Enemy, /*bWasMelee=*/true);
+	const auto Answers = Scene.At(EMoment::Answers);
+	if (TestEqual(TEXT("**WHO STRIKES IT IS CUT, AND THAT IS SEEN**"), Answers.Num(), 1))
+	{
+		TestTrue(TEXT("toward that enemy"), FVector::Dist2D(Answers[0].Toward, Enemy->GetActorLocation()) < 1.0f);
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 2.0f);
+	const auto Ways = Scene.At(EMoment::Way);
+	if (TestEqual(TEXT("then one arc"), Ways.Num(), 1))
+	{
+		TestEqual(TEXT("**AS STRONG AS A FULL HOLD**"), Ways[0].Strength, 1.0f, 0.01f);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksWholeCircleTest, "Cataclysm.SkillLooksShapes.TheWholeWeightFallsAsHalfACircleOrAsAWholeOne")
+
+bool FCataclysmLooksWholeCircleTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	float HalfsStrength = -1.0f;
+	for (const bool bWhole : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bWhole)
+		{
+			Worn.Add({UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 360.0f});
+		}
+		FSkillInUse Scene(TEXT("Greatsword"), TEXT("Demonic_Greatsword_Ultimate"), Worn);
+		if (!TestTrue(TEXT("set-up: The Whole Weight is used"), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, FVector(3.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 3.5f);
+		TestEqual(bWhole ? TEXT("no half") : TEXT("**HALF A CIRCLE**"), Scene.At(EMoment::Way).Num(), bWhole ? 0 : 1);
+		const auto Wholes = Scene.At(EMoment::AllRound);
+		if (!TestEqual(bWhole ? TEXT("**A WHOLE CIRCLE**") : TEXT("no whole"), Wholes.Num(), bWhole ? 1 : 0))
+		{
+			continue;
+		}
+		if (bWhole)
+		{
+			TestEqual(TEXT("**AS STRONG AS THE HALF ONE IS**"), Wholes[0].Strength, HalfsStrength, 0.01f);
+		}
+		else if (const auto Halves = Scene.At(EMoment::Way); !Halves.IsEmpty())
+		{
+			HalfsStrength = Halves[0].Strength;
+			TestTrue(TEXT("and with no blow taken that is weak"), HalfsStrength < 0.5f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksBuriedFireTest, "Cataclysm.SkillLooksShapes.APlantedSwordsFireGrowsAndItsColumnIsAsStrongAsItStoodLong")
+
+bool FCataclysmLooksBuriedFireTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bCalledBack : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bCalledBack)
+		{
+			Worn.Add({UCataclysmStrikeSkill::PlantedWeaponRecallStrikesTheLineStat, 1.0f});
+		}
+		FSkillInUse Scene(TEXT("Greatsword"), TEXT("Demonic_Greatsword_Special"), Worn);
+		UCataclysmStrikeSkill* const Buried = Cast<UCataclysmStrikeSkill>(Scene.Its);
+		if (!TestTrue(TEXT("set-up: Buried Fire is used"), Buried && Scene.User.UseAimedAt(*Buried, FVector(3.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		TestEqual(TEXT("**FIRE STANDS ROUND THE SWORD**"), Scene.At(EMoment::Open).Num(), 1);
+		const ACataclysmPlantedWeapon* const Sword = ACataclysmPlantedWeapon::HeldBy(Scene.User.Character);
+		if (!TestNotNull(TEXT("set-up: the sword stands"), Sword))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 5.0f);
+		const float Stood = Sword->SecondsPlanted() / 10.0f;
+		TestEqual(TEXT("**AS HOT AS IT STOOD LONG**"), Scene.Answer.Strengths.Last(), Stood, 0.11f);
+		const FVector Where = Sword->GetActorLocation();
+		Scene.User.Character->SetActorLocation(FVector(-6.0f * M, 0.0f, Scene.User.Character->GetActorLocation().Z));
+		Buried->PullTheWeaponFree();
+		const auto Columns = Scene.At(EMoment::Arrive);
+		if (TestEqual(TEXT("**THE COLUMN RISES**"), Columns.Num(), 1))
+		{
+			TestTrue(TEXT("where the sword stood"), FVector::Dist2D(Columns[0].At, Where) < 1.0f);
+			TestEqual(TEXT("**AS STRONG AS THAT**"), Columns[0].Strength, Stood, 0.11f);
+		}
+		const auto Ways = Scene.At(EMoment::Way);
+		if (TestEqual(bCalledBack ? TEXT("**IT FLIES BACK TO THE HAND**") : TEXT("CONTROL: nothing flies back"), Ways.Num(), bCalledBack ? 1 : 0)
+			&& bCalledBack)
+		{
+			TestTrue(TEXT("to where the user is"), FVector::Dist2D(Ways[0].Toward, Scene.User.Character->GetActorLocation()) < 1.0f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksRecallOnTheSpotTest, "Cataclysm.SkillLooksShapes.ASwordCalledBackWhereItStoodDrawsNoWay")
+
+bool FCataclysmLooksRecallOnTheSpotTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Greatsword"), TEXT("Demonic_Greatsword_Special"), {{UCataclysmStrikeSkill::PlantedWeaponRecallStrikesTheLineStat, 1.0f}});
+	UCataclysmStrikeSkill* const Buried = Cast<UCataclysmStrikeSkill>(Scene.Its);
+	if (!TestTrue(TEXT("set-up: Buried Fire is used"), Buried && Scene.User.UseAimedAt(*Buried, FVector(3.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 3.0f);
+	const ACataclysmPlantedWeapon* const Sword = ACataclysmPlantedWeapon::HeldBy(Scene.User.Character);
+	if (!TestNotNull(TEXT("set-up: the sword stands"), Sword))
+	{
+		return false;
+	}
+	const FVector Where = Sword->GetActorLocation();
+	Scene.User.Character->SetActorLocation(FVector(Where.X + 10.0, Where.Y, Scene.User.Character->GetActorLocation().Z));
+	Buried->PullTheWeaponFree();
+	TestEqual(TEXT("CONTROL: the column rises"), Scene.At(EMoment::Arrive).Num(), 1);
+	TestEqual(TEXT("**AND NO WAY IS DRAWN**"), Scene.At(EMoment::Way).Num(), 0);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksInexorableTest, "Cataclysm.SkillLooksShapes.InexorablesWallBeginsWithoutStrengthAndGrowsWithTheWay")
+
+bool FCataclysmLooksInexorableTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Greatsword"), TEXT("Demonic_Greatsword_Movement"));
+	if (!TestTrue(TEXT("set-up: Inexorable is used"), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, FVector(10.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	const auto Walls = Scene.At(EMoment::Carried);
+	if (TestEqual(TEXT("a wall is carried"), Walls.Num(), 1))
+	{
+		TestEqual(TEXT("**ITS FIRST PICTURE HAS NO STRENGTH**"), Walls[0].Strength, 0.0f, 0.01f);
+	}
+	return true;
+}
+
+namespace CataclysmSkillLooksShapesTest
+{
+	/** Clips that are in git, in the places of Nail Down's own. */
+	TArray<FCataclysmSkillMovement> NailDownsMovements()
+	{
+		using EPart = ECataclysmMovementPart;
+		const TCHAR* const Turn = TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Dagger_Turn.PM_Own_Dagger_Turn");
+		const TCHAR* const Stab = TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Dagger_Stab.PM_Own_Dagger_Stab");
+		TArray<FCataclysmSkillMovement> Rows;
+		for (const FCataclysmSkillMovement& Row : FCataclysmSkillMovements::Table())
+		{
+			if (FString(Row.SkillRow) == TEXT("Demonic_Spear_Movement"))
+			{
+				Rows.Add({TEXT("Demonic_Spear_Movement"), Row.Part, Row.Part == EPart::Held ? Turn : Stab, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f,
+						  ECataclysmMovementHand::Both});
+			}
+		}
+		return Rows;
+	}
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksNailDownTest, "Cataclysm.SkillLooksShapes.NailDownIsRunAndVaultsOnlyWithItsEnchantment")
+
+bool FCataclysmLooksNailDownTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	using EPart = ECataclysmMovementPart;
+	const FName Row(TEXT("Demonic_Spear_Movement"));
+	for (const bool bVaults : {false, true})
+	{
+		FCataclysmSkillMovements::FScopedTestRows Movements(NailDownsMovements());
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bVaults)
+		{
+			Worn.Add({TEXT("shape_mode_leap"), 1.0f});
+		}
+		FSkillInUse Scene(TEXT("Spear"), *Row.ToString(), Worn);
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(6.0f * M, 0.0f, 0.0f));
+		const auto PartNow = [&Scene]()
+		{
+			const FCataclysmSkillMovement* const Now = Scene.User.Character->LastMovementBegun();
+			return Now ? static_cast<int32>(Now->Part) : -1;
+		};
+		if (!TestTrue(TEXT("set-up: Nail Down and an enemy"), Scene.Its && Enemy)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 0.1f);
+		TestEqual(bVaults ? TEXT("**WITH ITS ENCHANTMENT IT VAULTS**") : TEXT("**IT SETS OFF AT A RUN**"), PartNow(),
+				  static_cast<int32>(bVaults ? EPart::Air : EPart::SetsOff));
+		TestEqual(bVaults ? TEXT("and runs nowhere") : TEXT("**AND RUNS**"), Scene.User.Character->HeldInTheMovementOf() == Row, !bVaults);
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		TestEqual(TEXT("**AND STABS DOWN AT THE END**"), PartNow(), static_cast<int32>(EPart::End));
+		TestTrue(TEXT("no longer running"), Scene.User.Character->HeldInTheMovementOf().IsNone());
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSkewersPatchTest, "Cataclysm.SkillLooksShapes.SkewersPatchBurnsWithItsSpearSlantingTheWayItFlew")
+
+bool FCataclysmLooksSkewersPatchTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Spear"), TEXT("Demonic_Spear_Special"), {{UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, 4.0f}});
+	if (!TestTrue(TEXT("set-up: Skewer is thrown"), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, FVector(12.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+	// THE USER WALKS AWAY WHILE IT FLIES, so the way from the user is not the way it flew.
+	Scene.User.Character->SetActorLocation(FVector(0.0f, 9.0f * M, Scene.User.Character->GetActorLocation().Z));
+	Fly(Scene.World, 3.0f);
+	const auto Left = Scene.At(EMoment::LeftBehind);
+	const FCataclysmSkillVisuals::FAsked* const Fire = Left.FindByPredicate([](const auto& One) { return One.Path != nullptr; });
+	const FCataclysmSkillVisuals::FAsked* const Spear = Left.FindByPredicate([](const auto& One) { return One.Path == nullptr; });
+	if (TestTrue(TEXT("**THE FIRE IS SEEN, AND THE SPEAR IN IT**"), Fire && Spear))
+	{
+		TestEqual(TEXT("**AS WIDE AS THE PATCH**"), Fire->DrawnCm, 150.0f, 1.0f);
+		TestTrue(TEXT("the spear stands in its middle"), FVector::Dist2D(Fire->At, Spear->At) < 1.0f);
+		TestTrue(TEXT("**AND LEANS THE WAY IT FLEW**"), (Spear->Toward - Spear->At).GetSafeNormal2D().X > 0.98);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksUnbrokenTest, "Cataclysm.SkillLooksShapes.UnbrokenShattersAtItsEndAndItsLeapIsSeen")
+
+bool FCataclysmLooksUnbrokenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bLeaps : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bLeaps)
+		{
+			Worn.Add({UCataclysmSelfBuffSkill::BuffLeapsMetresStat, 8.0f});
+		}
+		FSkillInUse Scene(TEXT("Greatsword"), TEXT("Demonic_Greatsword_Support"), Worn);
+		if (!TestTrue(TEXT("set-up: Unbroken is used"), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, FVector(6.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		TestEqual(TEXT("**STONE IS ON THE LEGS**"), Scene.At(EMoment::While).Num(), 1);
+		TestEqual(bLeaps ? TEXT("**THE LEAP IS SEEN**") : TEXT("CONTROL: no leap"), Scene.At(EMoment::Step).Num(), bLeaps ? 1 : 0);
+		TestEqual(TEXT("CONTROL: nothing shatters yet"), Scene.At(EMoment::Finish).Num(), 0);
+		CataclysmTestWorld::RunClock(Scene.World, 11.0f);
+		const auto Ends = Scene.At(EMoment::Finish);
+		if (TestEqual(TEXT("**WHAT IS LEFT SHATTERS AT THE END**"), Ends.Num(), 1))
+		{
+			TestTrue(TEXT("no stronger than all of it"), Ends[0].Strength <= 1.0f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksImpaleTest, "Cataclysm.SkillLooksShapes.TheSpearIsSeenInWhomItPinsAndBurstsOutOfOnePinnedAlready")
+
+bool FCataclysmLooksImpaleTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Spear"), TEXT("Demonic_Spear_Heavy"), {{UCataclysmStrikeSkill::StrikeTearsOutOfPinnedPercentStat, 200.0f}});
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(2.5f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Impale and an enemy"), Scene.Its && Enemy)
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 2.0f);
+	const auto Pinned = Scene.At(EMoment::Pinned);
+	// ITS FIRE AND THE SPEAR ITSELF, which is a model and no effect.
+	if (TestEqual(TEXT("**THE SPEAR AND ITS FIRE ARE IN THE ENEMY**"), Pinned.Num(), 2))
+	{
+		TestTrue(TEXT("in that one"), Pinned[0].Body.Get() == Enemy);
+	}
+	TestEqual(TEXT("CONTROL: it was not torn out"), Scene.At(EMoment::Rupture).Num(), 0);
+	if (!TestTrue(TEXT("set-up: it is held"), UCataclysmSkillEffects::IsPinned(Enemy))
+		|| !TestTrue(TEXT("set-up: and struck again"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+	const auto Bursts = Scene.At(EMoment::Rupture);
+	if (TestEqual(TEXT("**TORN OUT, IT BURSTS TO ALL SIDES**"), Bursts.Num(), 1))
+	{
+		TestTrue(*FString::Printf(TEXT("as far as it strikes (%.0f cm)"), Bursts[0].DrawnCm), Bursts[0].DrawnCm >= 290.0f);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSkewerTest, "Cataclysm.SkillLooksShapes.OneBarHoldsALineRunThroughAndTheTailGrowsOnlyWhereItsBlowDoes")
+
+bool FCataclysmLooksSkewerTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bGrows : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bGrows)
+		{
+			Worn.Add({UCataclysmProjectileSkill::ProjectileMoreDamagePerEnemyPiercedStat, 20.0f});
+		}
+		FSkillInUse Scene(TEXT("Spear"), TEXT("Demonic_Spear_Special"), Worn);
+		ACataclysmEnemyCharacter* const First = EnemyAt(Scene.World, FVector(4.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* const Second = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Skewer and two enemies"), Scene.Its && First && Second)
+			|| !TestTrue(TEXT("set-up: it is thrown"), Scene.User.UseAimedAt(*Scene.Its, FVector(12.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		TestEqual(TEXT("**IT BURNS AS IT FLIES**"), Scene.At(EMoment::Flight).Num(), 1);
+		Fly(Scene.World, 2.0f);
+		const auto Bars = Scene.At(EMoment::HeldLine);
+		if (TestEqual(TEXT("**ONE BAR HOLDS THEM**"), Bars.Num(), 1))
+		{
+			TestTrue(TEXT("from one of them to the other"), FMath::IsNearlyEqual(FVector::Dist2D(Bars[0].At, Bars[0].Toward),
+				FVector::Dist2D(First->GetActorLocation(), Second->GetActorLocation()), 5.0));
+		}
+		const float Strongest = Scene.Answer.Strengths.IsEmpty() ? 0.0f : FMath::Max(Scene.Answer.Strengths);
+		TestEqual(bGrows ? TEXT("**ITS TAIL GROWS WITH EACH**") : TEXT("CONTROL: its tail stays"), Strongest > 0.05f, bGrows);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksThicketTest, "Cataclysm.SkillLooksShapes.AThicketBreaksOutRoundItsUserOrAlongALine")
+
+bool FCataclysmLooksThicketTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bLine : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bLine)
+		{
+			Worn.Add({UCataclysmStrikeSkill::TerrainThicketLineMetresStat, 30.0f});
+		}
+		FSkillInUse Scene(TEXT("Spear"), TEXT("Demonic_Spear_Ultimate"), Worn);
+		if (!TestTrue(TEXT("set-up: Thicket is used"), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, FVector(3.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 2.0f);
+		TestEqual(bLine ? TEXT("no circle") : TEXT("**ROUND THE USER**"), Scene.At(EMoment::Ground).Num(), bLine ? 0 : 1);
+		const auto Lines = Scene.At(EMoment::LineAhead);
+		if (TestEqual(bLine ? TEXT("**ALONG A LINE**") : TEXT("no line"), Lines.Num(), bLine ? 1 : 0) && bLine)
+		{
+			TestEqual(TEXT("as long as it stands"), FVector::Dist2D(Lines[0].At, Lines[0].Toward), 2600.0, 60.0);
+		}
+		TestEqual(TEXT("**AND THE SPEARS STAND**"), Scene.At(EMoment::Open).Num(), 1);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksHeldFastTest, "Cataclysm.SkillLooksShapes.HeldFastShowsItsSpearheadOverThePinnedAloneAndDemonicMadnessIsSeen")
+
+bool FCataclysmLooksHeldFastTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Spear"), TEXT("Demonic_Spear_Support"));
+	ACataclysmEnemyCharacter* const Nailed = EnemyAt(Scene.World, FVector(5.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* const Free = EnemyAt(Scene.World, FVector(0.0f, 5.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: Held Fast and two enemies"), Scene.Its && Nailed && Free)
+		|| !TestTrue(TEXT("set-up: one is nailed down"), UCataclysmSkillEffects::ApplyPin(Scene.User.Character, Nailed, 8.0f))
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Nailed->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 3.5f);
+	const auto Heads = Scene.At(EMoment::Pinned);
+	TestTrue(*FString::Printf(TEXT("**A SPEARHEAD OVER THE PINNED ONE, EACH SECOND** (%d)"), Heads.Num()), Heads.Num() >= 2);
+	TestFalse(TEXT("**AND NONE OVER THE OTHER**"), Heads.ContainsByPredicate([Free](const auto& One) { return One.Body.Get() == Free; }));
+
+	const FName Any(TEXT("Demonic_AnyStrike"));
+	FCataclysmSkillVisuals::BeginOnTheMad(*Scene.User.Character, *Free, TEXT("Void_Wand_Heavy"));
+	TestEqual(TEXT("CONTROL: madness of another damage type shows none of this"), AskedOf(Scene.Answer, Any, EMoment::Mad).Num(), 0);
+	{
+		// BY THE ONE WAY EVERY MADNESS TAKES, so that nobody can leave the look out of it.
+		const FCataclysmMadnessCause Because(TEXT("Demonic_Spear_Heavy"));
+		TestTrue(TEXT("set-up: it goes mad"), UCataclysmSkillEffects::ApplyNamedEffect(Scene.User.Character, Free, UCataclysmTeams::MadnessTag(), 4.0f, 0.0f,
+																						NAME_None));
+	}
+	const auto Mad = AskedOf(Scene.Answer, Any, EMoment::Mad);
+	if (TestEqual(TEXT("**DEMONIC MADNESS IS SEEN**"), Mad.Num(), 1))
+	{
+		TestTrue(TEXT("on the mad one"), Mad[0].Body.Get() == Free);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksModelPlacesTest, "Cataclysm.SkillLooksShapes.AWoodOfSpearsLeavesRoomForItsUserAndStoneGrowsPlateByPlate")
+
+bool FCataclysmLooksModelPlacesTest::RunTest(const FString&)
+{
+	const TArray<FVector2D> Places = ACataclysmSkillModel::PlacesInACircle(1200.0f);
+	TestEqual(TEXT("**FORTY SPEARS IN TWELVE METRES**"), Places.Num(), ACataclysmSkillModel::MostInAWood);
+	for (const FVector2D& One : Places)
+	{
+		TestTrue(TEXT("none in the user, and none outside"), One.Size() >= 160.0 && One.Size() <= 1200.0);
+	}
+	TestTrue(TEXT("a small wood has fewer, and still a wood"), ACataclysmSkillModel::PlacesInACircle(300.0f).Num() < 20
+			 && ACataclysmSkillModel::PlacesInACircle(300.0f).Num() >= 8);
+	TestEqual(TEXT("no strength, no stone"), ACataclysmSkillModel::PlatesAt(0.0f), 0);
+	TestEqual(TEXT("a little, one plate"), ACataclysmSkillModel::PlatesAt(0.02f), 1);
+	TestEqual(TEXT("half, half of them"), ACataclysmSkillModel::PlatesAt(0.5f), ACataclysmSkillModel::MostPlates / 2);
+	TestEqual(TEXT("all of it, all of them"), ACataclysmSkillModel::PlatesAt(1.0f), ACataclysmSkillModel::MostPlates);
+	TestTrue(TEXT("Impale's spear is a model"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Pinned).IsSet());
+	TestFalse(TEXT("and its blow is none"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Hit).IsSet());
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksHiddenStoneTest, "Cataclysm.SkillLooksShapes.TheStoneOnABodyIsHiddenWithItAndNothingElseThatHangsThere")
+
+bool FCataclysmLooksHiddenStoneTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FUser User(World, TEXT("Greatsword"));
+	ACataclysmSkillModel* const Stone = World->SpawnActor<ACataclysmSkillModel>();
+	ACataclysmEnemyCharacter* const Clings = EnemyAt(World, FVector(M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up"), User.Character && User.Character->GetMesh() && Stone && Clings))
+	{
+		return false;
+	}
+	const auto HangOn = [&User](AActor* Whose)
+	{
+		UStaticMeshComponent* const Made = NewObject<UStaticMeshComponent>(Whose);
+		Made->SetupAttachment(User.Character->GetMesh());
+		Made->RegisterComponent();
+		return Made;
+	};
+	const UStaticMeshComponent* const Plate = HangOn(Stone);
+	const UStaticMeshComponent* const Another = HangOn(Clings);
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> Hidden = FCataclysmSkillBodies::Hide(*User.Character);
+	TestTrue(TEXT("CONTROL: the body is hidden"), User.Character->GetMesh()->bHiddenInGame);
+	TestTrue(TEXT("**ITS STONE IS HIDDEN WITH IT**"), Plate->bHiddenInGame);
+	TestFalse(TEXT("an enemy that hangs on it is not"), Another->bHiddenInGame);
+	FCataclysmSkillBodies::Show(Hidden);
+	TestFalse(TEXT("**AND SEEN AGAIN WITH IT**"), Plate->bHiddenInGame);
+	return true;
+}
+
+// ==========================================================================
+// What the Sword and the Staff needed first, 2026-12-23: fire taken, fire that leaps, a creature that strikes by order, and one that is taken
+// ==========================================================================
+
+namespace CataclysmSkillLooksShapesTest
+{
+	const FName AnyDemonic(TEXT("Demonic_AnyStrike"));
+
+	bool Alight(const FSkillInUse& Scene, AActor* Enemy)
+	{
+		return Enemy && UCataclysmSkillEffects::ApplyBurn(Scene.User.Character, Enemy, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
+	}
+
+	bool OnlyOn(const TArray<FCataclysmSkillVisuals::FAsked>& Seen, const AActor* One)
+	{
+		return Seen.Num() == 1 && Seen[0].Body.Get() == One;
+	}
+
+	void LeaveItLittleHealth(const AActor* Enemy)
+	{
+		if (UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(Enemy))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+		}
+	}
+
+	/** A creature of the user's that no skill took. */
+	ACataclysmEnemyCharacter* CommandedAt(const FSkillInUse& Scene, const FVector& Where)
+	{
+		ACataclysmEnemyCharacter* const Made = EnemyAt(Scene.World, Where);
+		return Made && UCataclysmCommand::Subjugate(Scene.User.Character, Made) ? Made : nullptr;
+	}
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksFireTakenTest, "Cataclysm.SkillLooksShapes.FireIsSeenTakenFromWhoBurnedAndLeapsOnOnlyDuringAshenEdge")
+
+/** Quench reaches the first two of three; the third stands within four metres of the burning one and not within the cut. */
+bool FCataclysmLooksFireTakenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bEdge : {false, true})
+	{
+		const TCHAR* const Quench = TEXT("Demonic_Sword_Heavy");
+		FSkillInUse Scene(TEXT("Sword"), Quench);
+		Give(Scene.Answer, Quench, {EMoment::FireTaken}, ESize::Body);
+		Give(Scene.Answer, *AnyDemonic.ToString(), {EMoment::FireLeaps}, ESize::Length);
+		UCataclysmSkillTemplate* const Edge = Scene.User.System ? Scene.User.Learn(TEXT("Demonic_Sword_Support")) : nullptr;
+		ACataclysmEnemyCharacter* const Burning = EnemyAt(Scene.World, FVector(2.2f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* const Cold = EnemyAt(Scene.World, FVector(1.5f * M, 1.2f * M, 0.0f));
+		ACataclysmEnemyCharacter* const Beyond = EnemyAt(Scene.World, FVector(5.5f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Quench, Ashen Edge and three enemies"), Scene.Its && Edge && Burning && Cold && Beyond)
+			|| (bEdge && !TestTrue(TEXT("set-up: Ashen Edge runs"), Scene.User.UseAimedAt(*Edge, FVector(M, 0.0f, 0.0f)))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		if (!TestTrue(TEXT("set-up: one burns"), Alight(Scene, Burning))
+			|| !TestTrue(TEXT("set-up: Quench is used"), Scene.User.UseAimedAt(*Scene.Its, Burning->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		const auto Taken = Scene.At(EMoment::FireTaken);
+		if (TestTrue(TEXT("**THE FIRE IS TAKEN FROM THE ONE THAT BURNED**, and from no other"), OnlyOn(Taken, Burning)))
+		{
+			TestEqual(TEXT("toward the user"), Taken[0].Toward, Scene.User.Character->GetActorLocation(), 60.0f);
+		}
+		const auto Leaps = AskedOf(Scene.Answer, AnyDemonic, EMoment::FireLeaps);
+		if (!bEdge)
+		{
+			TestEqual(TEXT("without Ashen Edge it leaps nowhere"), Leaps.Num(), 0);
+			continue;
+		}
+		const auto Far = Leaps.FilterByPredicate([Beyond](const auto& One) { return One.Body.Get() == Beyond; });
+		if (TestEqual(TEXT("**DURING ASHEN EDGE IT LEAPS TO ONE THE CUT DID NOT REACH**"), Far.Num(), 1))
+		{
+			TestEqual(TEXT("from the one that burned"), Far[0].At, Burning->GetActorLocation(), 1.0f);
+			TestEqual(TEXT("to it"), Far[0].Toward, Beyond->GetActorLocation(), 1.0f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksTouchedOffTest, "Cataclysm.SkillLooksShapes.EachFireTouchedOffBurstsRoundItOrAsAConeAwayFromTheUser")
+
+bool FCataclysmLooksTouchedOffTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const TouchOff = TEXT("Demonic_Sword_Special");
+	for (const bool bCone : {false, true})
+	{
+		FSkillInUse Scene(TEXT("Sword"), TouchOff,
+						  bCone ? TArray<TPair<const TCHAR*, float>>{{UCataclysmSkillTemplate::ConsumeSpreadConeMetresStat, 6.0f}}
+								: TArray<TPair<const TCHAR*, float>>());
+		Give(Scene.Answer, TouchOff, {EMoment::Rupture}, ESize::Radius);
+		Give(Scene.Answer, TouchOff, {EMoment::LineAhead, EMoment::FireLeaps}, ESize::Length);
+		ACataclysmEnemyCharacter* const One = EnemyAt(Scene.World, FVector(5.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* const Other = EnemyAt(Scene.World, FVector(0.0f, -5.0f * M, 0.0f));
+		const ACataclysmEnemyCharacter* const Cold = EnemyAt(Scene.World, FVector(-5.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Touch Off, two that burn and one that does not"), Scene.Its && Cold && Alight(Scene, One) && Alight(Scene, Other))
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, One->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		TestEqual(TEXT("**A SPARK RUNS TO EACH THAT BURNS**, and to no other"), Scene.At(EMoment::FireLeaps).Num(), 2);
+		const auto Rounds = Scene.At(EMoment::Rupture);
+		const auto Cones = Scene.At(EMoment::LineAhead);
+		TestEqual(TEXT("bursts all round"), Rounds.Num(), bCone ? 0 : 2);
+		TestEqual(TEXT("bursts thrown away"), Cones.Num(), bCone ? 2 : 0);
+		for (const auto& Each : Rounds)
+		{
+			TestEqual(TEXT("**AS WIDE AS IT STRIKES**, three metres and not the eight it looks for fires in"), Each.DrawnCm, 3.0f * M, 1.0f);
+		}
+		for (const auto& Each : Cones)
+		{
+			TestEqual(TEXT("six metres long"), static_cast<float>(FVector::Dist2D(Each.At, Each.Toward)), 6.0f * M, 1.0f);
+			TestTrue(TEXT("**AND AWAY FROM THE USER**"),
+					 FVector::DotProduct((Each.Toward - Each.At).GetSafeNormal2D(),
+										 (Each.At - Scene.User.Character->GetActorLocation()).GetSafeNormal2D()) > 0.99);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksIntoOneTest, "Cataclysm.SkillLooksShapes.WhenEveryFireGoesIntoOneEnemyOnlyThatOneIsSeenStruck")
+
+bool FCataclysmLooksIntoOneTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Extinction = TEXT("Demonic_Sword_Ultimate");
+	enum class EHow { Each, IntoOne, IntoOneThatEvades };
+	for (const EHow How : {EHow::Each, EHow::IntoOne, EHow::IntoOneThatEvades})
+	{
+		const bool bIntoOne = How != EHow::Each;
+		const bool bEvades = How == EHow::IntoOneThatEvades;
+		const CataclysmTestWorld::FScopedEvasionRoll Rolls(bEvades ? 0.0f : 99.9f);
+		FSkillInUse Scene(TEXT("Sword"), Extinction,
+						  bIntoOne ? TArray<TPair<const TCHAR*, float>>{{UCataclysmSkillTemplate::ConsumedIntoOneEnemyStat, 1.0f}}
+								   : TArray<TPair<const TCHAR*, float>>());
+		Give(Scene.Answer, Extinction, {EMoment::FireTaken, EMoment::Hit, EMoment::Spent}, ESize::Body);
+		Give(Scene.Answer, Extinction, {EMoment::FireLeaps}, ESize::Length);
+		ACataclysmEnemyCharacter* const Strong = EnemyAt(Scene.World, FVector(6.0f * M, 0.0f, 0.0f));
+		TArray<ACataclysmEnemyCharacter*> Weak = {EnemyAt(Scene.World, FVector(0.0f, 6.0f * M, 0.0f)), EnemyAt(Scene.World, FVector(0.0f, -6.0f * M, 0.0f))};
+		if (!TestTrue(TEXT("set-up: Extinction and three that burn"), Scene.Its && Alight(Scene, Strong) && Alight(Scene, Weak[0]) && Alight(Scene, Weak[1])))
+		{
+			return false;
+		}
+		for (const ACataclysmEnemyCharacter* const One : Weak)
+		{
+			UCataclysmTargeting::AbilitySystemOf(One)->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 5000000.0f);
+		}
+		if (bEvades && !TestTrue(TEXT("set-up: the strongest evades"), CataclysmTestLooks::MakeItEvade(Strong)))
+		{
+			return false;
+		}
+		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Strong->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		TestEqual(TEXT("each fire is taken"), Scene.At(EMoment::FireTaken).Num(), 3);
+		const auto Struck = Scene.At(EMoment::Hit);
+		const auto Leaps = Scene.At(EMoment::FireLeaps);
+		const auto Large = Scene.At(EMoment::Spent);
+		if (!bIntoOne)
+		{
+			TestEqual(TEXT("CONTROL: without the row each is struck"), Struck.Num(), 3);
+			TestEqual(TEXT("CONTROL: and no fire flies to another"), Leaps.Num() + Large.Num(), 0);
+			continue;
+		}
+		TestEqual(TEXT("**THE FIRES OF THE OTHERS FLY TO IT**"), Leaps.Num(), 2);
+		if (bEvades)
+		{
+			TestEqual(TEXT("**AND NOTHING BURSTS ON ONE THAT EVADES THEM**"), Struck.Num() + Large.Num(), 0);
+			continue;
+		}
+		TestTrue(TEXT("**ONLY THE ONE WITH THE MOST HEALTH IS SEEN STRUCK**"), OnlyOn(Struck, Strong));
+		TestFalse(TEXT("to no other"), Leaps.ContainsByPredicate([Strong](const auto& One) { return One.Body.Get() != Strong; }));
+		TestTrue(TEXT("and one large burst follows there"), OnlyOn(Large, Strong));
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksGivenBackTest, "Cataclysm.SkillLooksShapes.AKillThatGivesFlashpointBackIsSeenAndOneThatDoesNotIsNot")
+
+/** The row that gives it back does so by the kill's event; `RefundsCooldown=Self` does the same here at the same arrival. */
+bool FCataclysmLooksGivenBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Flashpoint = TEXT("Demonic_Sword_Movement");
+	for (const bool bGivesBack : {false, true})
+	{
+		FSkillInUse Scene(TEXT("Sword"), Flashpoint);
+		Give(Scene.Answer, Flashpoint, {EMoment::FireTaken, EMoment::Eaten}, ESize::Body);
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(6.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Flashpoint and one that burns"), Scene.Its && Alight(Scene, Enemy)))
+		{
+			return false;
+		}
+		Scene.Its->Params.RefundsCooldown = bGivesBack ? TEXT("Self") : TEXT("");
+		LeaveItLittleHealth(Enemy);
+		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		TestTrue(TEXT("set-up: its burst killed"), UCataclysmSkillEffects::IsDead(Enemy));
+		TestTrue(TEXT("the fire is seen taken, also when it went out on the way"), OnlyOn(Scene.At(EMoment::FireTaken), Enemy));
+		TestEqual(bGivesBack ? TEXT("**A KILL THAT GIVES IT BACK IS SEEN**") : TEXT("one that does not is not"), Scene.At(EMoment::Eaten).Num(),
+				  bGivesBack ? 1 : 0);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksThirdHitTest, "Cataclysm.SkillLooksShapes.AshenEdgeShowsTheFireOfItsThirdHitAlone")
+
+bool FCataclysmLooksThirdHitTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Edge = TEXT("Demonic_Sword_Support");
+	FSkillInUse Scene(TEXT("Sword"), Edge);
+	Give(Scene.Answer, Edge, {EMoment::FireTaken}, ESize::Body);
+	UCataclysmSelfBuffSkill* const Buff = Cast<UCataclysmSelfBuffSkill>(Scene.Its);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(2.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Ashen Edge and one that burns"), Buff && Alight(Scene, Enemy))
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Buff, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+	Buff->NoteBurningHitLanded(Enemy, 100.0f, /*bConsumes=*/false);
+	TestEqual(TEXT("a hit that only counts takes nothing"), Scene.At(EMoment::FireTaken).Num(), 0);
+	TestTrue(TEXT("set-up: the third consumes"), Buff->NoteBurningHitLanded(Enemy, 100.0f, /*bConsumes=*/true));
+	TestTrue(TEXT("**THE THIRD IS SEEN TO**"), OnlyOn(Scene.At(EMoment::FireTaken), Enemy));
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksCompelTest, "Cataclysm.SkillLooksShapes.CompelsLanceIsALineAndEachCreatureThatObeysIsSeenStriking")
+
+bool FCataclysmLooksCompelTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Compel = TEXT("Demonic_Staff_Heavy");
+	for (const bool bEnchanted : {false, true})
+	{
+		FSkillInUse Scene(TEXT("Staff"), Compel,
+						  bEnchanted ? TArray<TPair<const TCHAR*, float>>{{UCataclysmProjectileSkill::ProjectileCastThroughCommandedStat, 1.0f},
+																		  {UCataclysmProjectileSkill::ProjectileArcsOnToStat, 2.0f},
+																		  {UCataclysmProjectileSkill::ProjectileArcsOnMetresStat, 6.0f}}
+									 : TArray<TPair<const TCHAR*, float>>());
+		Give(Scene.Answer, Compel, {EMoment::Way, EMoment::Step, EMoment::Ordered, EMoment::FireLeaps}, ESize::Length);
+		Give(Scene.Answer, Compel, {EMoment::Hit}, ESize::Body);
+		ACataclysmEnemyCharacter* const Mine = Scene.Its ? CommandedAt(Scene, FVector(0.0f, 6.0f * M, 0.0f)) : nullptr;
+		ACataclysmEnemyCharacter* const First = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* const Second = EnemyAt(Scene.World, FVector(8.0f * M, -5.0f * M, 0.0f));
+		if (Mine)
+		{
+			Mine->SetAttackDamage(50.0f);
+		}
+		if (!TestTrue(TEXT("set-up: Compel, a creature of the user's and two enemies"), Mine && First && Second)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, First->GetActorLocation())))
+		{
+			return false;
+		}
+		const FVector Stood = Mine->GetActorLocation();
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		const auto Lance = Scene.At(EMoment::Way);
+		if (TestEqual(TEXT("**THE LANCE IS ONE LINE**"), Lance.Num(), 1))
+		{
+			TestEqual(bEnchanted ? TEXT("**OUT OF THE CREATURE**") : TEXT("out of the user"), FVector::Dist2D(Lance[0].At, bEnchanted ? Stood : FVector::ZeroVector),
+					  0.0, 120.0);
+			TestEqual(TEXT("to where it was aimed"), FVector::Dist2D(Lance[0].Toward, First->GetActorLocation()), 0.0, 100.0);
+		}
+		const auto Orders = Scene.At(EMoment::Ordered);
+		if (TestEqual(TEXT("**THE CREATURE IS SEEN TO OBEY**, once"), Orders.Num(), 1))
+		{
+			TestEqual(TEXT("from where it stands"), FVector::Dist2D(Orders[0].At, Stood), 0.0, 1.0);
+			TestTrue(TEXT("on the enemy struck"), Orders[0].Body.Get() == First);
+		}
+		TestEqual(TEXT("whom it struck"), Scene.At(EMoment::Hit).Num(), bEnchanted ? 2 : 1);
+		TestEqual(TEXT("a line runs into the creature only when it is cast through it"), Scene.At(EMoment::Step).Num(), bEnchanted ? 1 : 0);
+		const auto Bends = Scene.At(EMoment::FireLeaps);
+		TestEqual(TEXT("and it bends on only by its row"), Bends.Num(), bEnchanted ? 1 : 0);
+		if (bEnchanted && Bends.Num() == 1)
+		{
+			TestEqual(TEXT("from the first"), Bends[0].At, First->GetActorLocation(), 1.0f);
+			TestTrue(TEXT("to the second"), Bends[0].Body.Get() == Second);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksObeyedTest, "Cataclysm.SkillLooksShapes.AnOrderedBlowIsSeenWhenItLandsAndNeverWhenItDoesNot")
+
+/** A Brute's blow waits for its swing. Its picture comes with the blow, and there is none for a blow that is dropped or evaded. */
+bool FCataclysmLooksObeyedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Compel = TEXT("Demonic_Staff_Heavy");
+	enum class EBlow { Lands, IsDropped, IsEvaded, IsItsOwn };
+	for (const EBlow Blow : {EBlow::Lands, EBlow::IsDropped, EBlow::IsEvaded, EBlow::IsItsOwn})
+	{
+		const CataclysmTestWorld::FScopedEvasionRoll Rolls(Blow == EBlow::IsEvaded ? 0.0f : 99.9f);
+		FSkillInUse Scene(TEXT("Staff"), Compel);
+		Give(Scene.Answer, Compel, {EMoment::Ordered}, ESize::Length);
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmBruteCharacter* const Brute =
+			Scene.World->SpawnActor<ACataclysmBruteCharacter>(FVector(0.0f, 6.0f * M, 0.0f), FRotator::ZeroRotator, Spawn);
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Compel, a Brute and an enemy"), Scene.Its && Brute && Enemy))
+		{
+			return false;
+		}
+		Brute->AutoPossessAI = EAutoPossessAI::Disabled;
+		Brute->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Brute->SetAttackDamage(50.0f);
+		if (!TestTrue(TEXT("set-up: the Brute is the user's"), UCataclysmCommand::Subjugate(Scene.User.Character, Brute))
+			|| (Blow == EBlow::IsEvaded && !TestTrue(TEXT("set-up: the enemy evades"), CataclysmTestLooks::MakeItEvade(Enemy))))
+		{
+			return false;
+		}
+		if (Blow == EBlow::IsItsOwn)
+		{
+			Brute->AttackTarget(Enemy);
+		}
+		else
+		{
+			TestTrue(TEXT("set-up: Compel is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation()));
+			for (int32 Step = 0; Step < 40 && Scene.Its->CommandedStrikes == 0; ++Step)
+			{
+				CataclysmTestWorld::RunClock(Scene.World, 0.05f);
+				Fly(Scene.World, 0.05f);
+			}
+			TestEqual(TEXT("set-up: one creature is ordered"), Scene.Its->CommandedStrikes, 1);
+		}
+		TestTrue(TEXT("set-up: its blow waits for its swing"), Brute->HasPendingBasicAttack());
+		TestEqual(TEXT("**NOTHING IS SEEN BEFORE THE BLOW**"), Scene.At(EMoment::Ordered).Num(), 0);
+		if (Blow == EBlow::IsDropped)
+		{
+			Brute->ForgetPendingBasicAttack();
+		}
+		CataclysmTestWorld::RunClock(Scene.World, ACataclysmBruteCharacter::SwingStrikeSeconds + 0.1f);
+		// ITS OWN SWING MAY MISS from six metres away, which is as good: nothing is ordered.
+		Brute->LandPendingBasicAttack();
+		const auto Seen = Scene.At(EMoment::Ordered);
+		if (Blow == EBlow::Lands)
+		{
+			TestTrue(TEXT("**ONE THAT LANDS IS SEEN**, once"), OnlyOn(Seen, Enemy));
+		}
+		else
+		{
+			TestEqual(Blow == EBlow::IsDropped  ? TEXT("**ONE THAT IS DROPPED IS NOT**")
+					  : Blow == EBlow::IsEvaded ? TEXT("**NOR ONE THAT IS EVADED**")
+												: TEXT("nor one it strikes by itself"),
+					  Seen.Num(), 0);
+		}
+		TestFalse(TEXT("and no later strike obeys that order"), Brute->StrikesByOrderOf.IsValid() || Brute->HasPendingBasicAttack());
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksMarkTest, "Cataclysm.SkillLooksShapes.ASkillWithoutALookForItsBlowLeavesTheMarkOfItsTypeOrKeepsTheBurst")
+
+/** Held Fast's own looks are rings and a spearhead over who is pinned. Its skill enchantment strikes everybody within five metres. */
+bool FCataclysmLooksMarkTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const HeldFast = TEXT("Demonic_Spear_Support");
+	enum class EHas { NoLookForABlow, TheTypesMark, ItsOwn };
+	for (const EHas Has : {EHas::NoLookForABlow, EHas::TheTypesMark, EHas::ItsOwn})
+	{
+		FSkillInUse Scene(TEXT("Spear"), HeldFast);
+		Give(Scene.Answer, HeldFast, {EMoment::While, EMoment::Pinned}, ESize::Body);
+		if (Has != EHas::NoLookForABlow)
+		{
+			Give(Scene.Answer, *AnyDemonic.ToString(), {EMoment::StruckAgain}, ESize::Body);
+		}
+		if (Has == EHas::ItsOwn)
+		{
+			Give(Scene.Answer, HeldFast, {EMoment::Hit}, ESize::Body);
+		}
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Held Fast and an enemy"), Scene.Its && Enemy))
+		{
+			return false;
+		}
+		TestTrue(TEXT("CONTROL: it has looks of its own"), Scene.Its->DrawsItsOwnEffects());
+		TestEqual(Has == EHas::NoLookForABlow ? TEXT("**WITH NONE FOR A BLOW IT KEEPS THE GENERAL BURST**") : TEXT("with one it does not"),
+				  Scene.Its->ShowsWhomItStrikes(), Has != EHas::NoLookForABlow);
+		Scene.Its->DrawWhomAnAddedStrikeHit({Enemy}, FVector::ZeroVector);
+		TestEqual(TEXT("**THE MARK OF ITS TYPE, only when it has none of its own**"), AskedOf(Scene.Answer, AnyDemonic, EMoment::StruckAgain).Num(),
+				  Has == EHas::TheTypesMark ? 1 : 0);
+		TestEqual(TEXT("and its own when it has one"), Scene.At(EMoment::Hit).Num(), Has == EHas::ItsOwn ? 1 : 0);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksTakenTest, "Cataclysm.SkillLooksShapes.ATakenCreatureShowsWhoseItIsDarkWhileItsOldPackSparesItAndNoLongerThanItIs")
+
+bool FCataclysmLooksTakenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Subjugate = TEXT("Demonic_Staff_Ultimate");
+	for (const bool bSpared : {false, true})
+	{
+		FSkillInUse Scene(TEXT("Staff"), Subjugate,
+						  bSpared ? TArray<TPair<const TCHAR*, float>>{{UCataclysmSummonSkill::ThrallIgnoredByOldPackSecondsStat, 8.0f}}
+								  : TArray<TPair<const TCHAR*, float>>());
+		Give(Scene.Answer, Subjugate, {EMoment::Commanded}, ESize::Body);
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(5.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Subjugate and an enemy"), Scene.Its && Enemy))
+		{
+			return false;
+		}
+		LeaveItLittleHealth(Enemy);
+		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		if (!TestTrue(TEXT("set-up: it is taken"), UCataclysmCommand::CommanderOf(Enemy) == Scene.User.Character)
+			|| !TestTrue(TEXT("**IT SHOWS WHOSE IT IS**, once"), OnlyOn(Scene.At(EMoment::Commanded), Enemy)))
+		{
+			return false;
+		}
+		TestEqual(bSpared ? TEXT("**DARK FROM ITS FIRST PICTURE ON WHILE ITS OLD PACK SPARES IT**") : TEXT("bright at once"),
+				  Scene.At(EMoment::Commanded)[0].Strength, bSpared ? 0.0f : 1.0f);
+		FCataclysmSkillVisuals::BeginOnTheCommanded(*Scene.User.Character, *Enemy);
+		CataclysmTestWorld::RunClock(Scene.World, 9.0f);
+		TestEqual(TEXT("asked again it does not begin again"), Scene.At(EMoment::Commanded).Num(), 1);
+		TestEqual(TEXT("told only when that changes"), Scene.Answer.Strengths.Num(), bSpared ? 1 : 0);
+		TestTrue(TEXT("**AFTER THE EIGHT SECONDS IT IS BRIGHT**"), !bSpared || (!Scene.Answer.Strengths.IsEmpty() && Scene.Answer.Strengths.Last() == 1.0f));
+		TestTrue(TEXT("CONTROL: it still shows whose it is"), Enemy->ShownAsCommandedBy == Scene.User.Character);
+		Enemy->SetOwner(nullptr);
+		CataclysmTestWorld::RunClock(Scene.World, 0.5f);
+		TestFalse(TEXT("**AND NO LONGER WHEN IT IS NOBODY'S**"), Enemy->ShownAsCommandedBy.IsValid());
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksManyTakenTest, "Cataclysm.SkillLooksShapes.OneMoreTakenCreatureThanMayShowItWaitsAndTakesItFromNobody")
+
+bool FCataclysmLooksManyTakenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Subjugate = TEXT("Demonic_Staff_Ultimate");
+	TestEqual(TEXT("**TWELVE MAY IN THE GAME**"), FCataclysmSkillVisuals::MostAtOnce(Subjugate, EMoment::Commanded), 12);
+	FSkillInUse Scene(TEXT("Staff"), Subjugate);
+	Scene.Answer.InPlaceOfTheTable.Add({Subjugate, EMoment::Commanded, TEXT("/Game/None.None"), ESize::Body, 100.0f, 1});
+	ACataclysmEnemyCharacter* const First = Scene.Its ? CommandedAt(Scene, FVector(3.0f * M, 0.0f, 0.0f)) : nullptr;
+	ACataclysmEnemyCharacter* const Second = Scene.Its ? CommandedAt(Scene, FVector(6.0f * M, 0.0f, 0.0f)) : nullptr;
+	if (!TestTrue(TEXT("set-up: two creatures of the user's"), First && Second))
+	{
+		return false;
+	}
+	const auto AskForBoth = [&]()
+	{
+		for (ACataclysmEnemyCharacter* const One : {First, Second})
+		{
+			if (UCataclysmCommand::CommanderOf(One) == Scene.User.Character)
+			{
+				One->TakenBySkillRow = Subjugate;
+				FCataclysmSkillVisuals::BeginOnTheCommanded(*Scene.User.Character, *One);
+			}
+		}
+	};
+	AskForBoth();
+	AskForBoth();
+	TestTrue(TEXT("**THE FIRST KEEPS IT**"), OnlyOn(Scene.At(EMoment::Commanded), First));
+	First->SetOwner(nullptr);
+	CataclysmTestWorld::RunClock(Scene.World, 0.5f);
+	AskForBoth();
+	TestTrue(TEXT("**AND THE SECOND HAS IT WHEN THAT ONE IS NOBODY'S**"), Second->ShownAsCommandedBy == Scene.User.Character);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksQuarryTest, "Cataclysm.SkillLooksShapes.QuarryBringsTheUsersCreaturesInSightAndItsMarkFliesOnFromTheDead")
+
+bool FCataclysmLooksQuarryTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Quarry = TEXT("Demonic_Staff_Support");
+	TestEqual(TEXT("**TWELVE MAY GO AND TWELVE COME IN ONE FRAME**, with one effect"), FCataclysmSkillVisuals::MostAtOnce(Quarry, EMoment::Arrive), 24);
+	FSkillInUse Scene(TEXT("Staff"), Quarry, {{UCataclysmDebuffSkill::QuarryBringsCommandedStat, 1.0f}});
+	Give(Scene.Answer, Quarry, {EMoment::Leave, EMoment::Arrive, EMoment::Cursed}, ESize::Body);
+	Give(Scene.Answer, Quarry, {EMoment::TornFree}, ESize::Length);
+	ACataclysmEnemyCharacter* const Mine = Scene.Its ? CommandedAt(Scene, FVector(0.0f, 10.0f * M, 0.0f)) : nullptr;
+	ACataclysmEnemyCharacter* const Marked = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* const Next = EnemyAt(Scene.World, FVector(12.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Quarry, a creature of the user's and two enemies"), Mine && Marked && Next))
+	{
+		return false;
+	}
+	const FVector Stood = Mine->GetActorLocation();
+	if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Marked->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+	const auto Went = Scene.At(EMoment::Leave);
+	const auto Came = Scene.At(EMoment::Arrive);
+	if (TestTrue(TEXT("**THE CREATURE GOES AND COMES IN SIGHT**"), OnlyOn(Went, Mine) && OnlyOn(Came, Mine)))
+	{
+		TestEqual(TEXT("from where it stood"), Went[0].At, Stood, 1.0f);
+		TestTrue(TEXT("to the marked one's side"), FVector::Dist2D(Came[0].At, Marked->GetActorLocation()) < 5.0 * M);
+	}
+	TestTrue(TEXT("CONTROL: the mark is on the first alone"), OnlyOn(Scene.At(EMoment::Cursed), Marked));
+	TestEqual(TEXT("CONTROL: and flies nowhere while it lives"), Scene.At(EMoment::TornFree).Num(), 0);
+	const FVector Fell = Marked->GetActorLocation();
+	UCataclysmSkillEffects::ApplyDirectDamage(Scene.User.Character, Marked, 1.0e12f);
+	const auto Flies = Scene.At(EMoment::TornFree);
+	if (TestTrue(TEXT("**AT ITS DEATH THE MARK FLIES TO THE NEXT**"), OnlyOn(Flies, Next)))
+	{
+		TestEqual(TEXT("from where it fell"), Flies[0].At, Fell, 1.0f);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksThrownImpTest, "Cataclysm.SkillLooksShapes.AThrownImpIsSeenInTheAirAndBurstsAsWideAsItStrikes")
+
+bool FCataclysmLooksThrownImpTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Imp = TEXT("Demonic_Staff_Special");
+	FSkillInUse Scene(TEXT("Staff"), Imp, {{UCataclysmSummonSkill::SummonThrownMetresStat, 12.0f},
+										   {UCataclysmSummonSkill::SummonArrivalDamagePercentStat, 100.0f}});
+	Give(Scene.Answer, Imp, {EMoment::Flight, EMoment::Arrive}, ESize::Radius);
+	Give(Scene.Answer, Imp, {EMoment::Rises}, ESize::Body);
+	const FVector There(8.0f * M, 0.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: Summon Imp"), Scene.Its != nullptr) || !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, There)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+	TestEqual(TEXT("**IT IS SEEN IN THE AIR**"), Scene.At(EMoment::Flight).Num(), 1);
+	TestEqual(TEXT("and has not come down"), Scene.At(EMoment::Arrive).Num() + Scene.At(EMoment::Rises).Num(), 0);
+	Fly(Scene.World, 4.0f);
+	const auto Bursts = Scene.At(EMoment::Arrive);
+	if (TestEqual(TEXT("**IT BURSTS WHERE IT LANDS**"), Bursts.Num(), 1))
+	{
+		TestEqual(TEXT("there"), FVector::Dist2D(Bursts[0].At, There), 0.0, 60.0);
+		TestEqual(TEXT("as wide as it strikes"), Bursts[0].DrawnCm, 3.0f * M, 1.0f);
+	}
+	TestEqual(TEXT("and an imp rises"), Scene.At(EMoment::Rises).Num(), 1);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSpentBallTest, "Cataclysm.SkillLooksShapes.AStaffsBallGoesOutWhereItsWayEndsUnlessItStruckSomebody")
+
+/** The basic attack's use is over as the ball leaves the hand, so nothing of the use is there to show how the ball ends. */
+bool FCataclysmLooksSpentBallTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Basic = TEXT("Demonic_Staff_Basic");
+	for (const bool bStrikes : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Give(Answer, Basic, {EMoment::Flight, EMoment::Hit, EMoment::Arrive}, ESize::Body);
+		FUser User(World, TEXT("Staff"));
+		ACataclysmEnemyCharacter* const Enemy = bStrikes ? EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f)) : nullptr;
+		if (!TestTrue(TEXT("set-up: the staff's basic attack is used"), User.System && UCataclysmBasicAttack::Swing(User.System, Enemy)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestEqual(TEXT("set-up: one ball flies"), AskedOf(Answer, Basic, EMoment::Flight).Num(), 1);
+		Fly(World, 5.0f);
+		TestEqual(bStrikes ? TEXT("**ONE THAT STRIKES SHOWS ITS BLOW**") : TEXT("one that strikes nobody shows no blow"),
+				  AskedOf(Answer, Basic, EMoment::Hit).Num(), bStrikes ? 1 : 0);
+		TestEqual(bStrikes ? TEXT("and does not go out a second time") : TEXT("**IT GOES OUT WHERE ITS WAY ENDED**"),
+				  AskedOf(Answer, Basic, EMoment::Arrive).Num(), bStrikes ? 0 : 1);
+	}
+	return true;
+}
+
+// WHAT THE WAND, THE WHIP AND THE AURA NEEDED, 2026-12-23.
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksTetherTest,
+							"Cataclysm.SkillLooksShapes.TethersLineRunsFromBodyToBodyFollowsBothAndIsTautAsItPulls")
+
+/** Two enemies three metres apart on a line of five metres, and four with the enchantment. */
+bool FCataclysmLooksTetherTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bWeb : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bWeb)
+		{
+			Worn.Add({UCataclysmProjectileSkill::TetherMostEnemiesStat, 4.0f});
+		}
+		FSkillInUse Scene(TEXT("Whip"), TEXT("Demonic_Whip_Special"), Worn);
+		Give(Scene.Answer, TEXT("Demonic_Whip_Special"), {EMoment::Between}, ESize::Length);
+		UCataclysmProjectileSkill* const Tether = Cast<UCataclysmProjectileSkill>(Scene.Its);
+		ACataclysmEnemyCharacter* const One = EnemyAt(Scene.World, FVector(4.0f * M, -1.5f * M, 0.0f));
+		ACataclysmEnemyCharacter* const Other = EnemyAt(Scene.World, FVector(4.0f * M, 1.5f * M, 0.0f));
+		if (bWeb)
+		{
+			EnemyAt(Scene.World, FVector(6.0f * M, -1.5f * M, 0.0f));
+			EnemyAt(Scene.World, FVector(6.0f * M, 1.5f * M, 0.0f));
+		}
+		if (!TestTrue(TEXT("set-up: Tether and its enemies"), Tether && One && Other)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Tether, One->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		const auto Lines = Scene.At(EMoment::Between);
+		if (bWeb)
+		{
+			TestEqual(TEXT("**FOUR ENEMIES: A LINE BETWEEN EACH TWO OF THEM**"), Lines.Num(), 6);
+			continue;
+		}
+		ACataclysmTether* const Line = Tether->Tethered.Get();
+		if (!TestEqual(TEXT("**ONE LINE IS DRAWN**"), Lines.Num(), 1) || !TestNotNull(TEXT("set-up: the line"), Line)
+			|| !TestTrue(TEXT("set-up: it is drawn"), Line->IsDrawn()))
+		{
+			return false;
+		}
+		TestEqual(TEXT("**AS LONG AS THE TWO ARE APART**"), Lines[0].DrawnCm, 3.0f * M, 1.0f);
+		TestEqual(TEXT("**AND SLACK**"), Lines[0].Strength, 0.0f, 0.001f);
+		Other->SetActorLocation(FVector(4.0f * M, 3.4f * M, 0.0f));
+		Scene.Answer.Followed.Reset();
+		Scene.Answer.Strengths.Reset();
+		Line->DrawItself();
+		TestEqual(TEXT("and it is not begun again"), Scene.At(EMoment::Between).Num(), 1);
+		if (TestEqual(TEXT("**IT FOLLOWS**"), Scene.Answer.Followed.Num(), 1))
+		{
+			const FVector Reaches = Scene.Answer.Followed[0].Value - Scene.Answer.Followed[0].Key;
+			TestEqual(TEXT("**FROM THE ONE TO THE OTHER**"), static_cast<float>(Reaches.Size2D()), 4.9f * M, 1.0f);
+		}
+		if (TestTrue(TEXT("**AND IS TOLD THAT IT IS TAUT**"), Scene.Answer.Strengths.Num() == 1))
+		{
+			TestEqual(TEXT("nearly as much as it gets"), Scene.Answer.Strengths[0], 0.95f, 0.01f);
+		}
+		Other->Destroy();
+		Line->DrawItself();
+		TestFalse(TEXT("**AND IT GOES WITH ONE OF ITS ENDS**"), Line->IsDrawn());
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksHandedOnTest,
+							"Cataclysm.SkillLooksShapes.AWhisperThatPassesOnIsSeenFromOneEnemyToTheNext")
+
+bool FCataclysmLooksHandedOnTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Wand"), TEXT("Demonic_Wand_Special"), {{UCataclysmDebuffSkill::DebuffPassesToMoreEnemiesStat, 3.0f}});
+	Give(Scene.Answer, TEXT("Demonic_Wand_Special"), {EMoment::HandedOn}, ESize::Length);
+	ACataclysmEnemyCharacter* const First = EnemyAt(Scene.World, FVector(5.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* const Second = EnemyAt(Scene.World, FVector(7.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: the whisper and two enemies"), Scene.Its && First && Second)
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, First->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+	TestEqual(TEXT("CONTROL: before two seconds it has not gone on"), Scene.At(EMoment::HandedOn).Num(), 0);
+	CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+	const auto Passed = Scene.At(EMoment::HandedOn);
+	if (TestEqual(TEXT("**THEN IT GOES ON, AND THAT IS SEEN ONCE**"), Passed.Num(), 1))
+	{
+		TestTrue(TEXT("from the first"), FVector::Dist2D(Passed[0].At, First->GetActorLocation()) < 1.0f);
+		TestTrue(TEXT("on the second"), Passed[0].Body.Get() == Second);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksMaleficeTest,
+							"Cataclysm.SkillLooksShapes.MaleficesCurseGoesOverToTheNearestTwoAndOnlyWhenThereIsOne")
+
+bool FCataclysmLooksMaleficeTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bCursed : {false, true})
+	{
+		FSkillInUse Scene(TEXT("Wand"), TEXT("Demonic_Wand_Heavy"));
+		Give(Scene.Answer, TEXT("Demonic_Wand_Heavy"), {EMoment::HandedOn}, ESize::Length);
+		ACataclysmEnemyCharacter* const Struck = EnemyAt(Scene.World, FVector(4.0f * M, 0.0f, 0.0f));
+		for (const float Side : {2.0f, -2.5f, 5.0f})
+		{
+			EnemyAt(Scene.World, FVector(5.0f * M, Side * M, 0.0f));
+		}
+		if (!TestTrue(TEXT("set-up: Malefice and an enemy"), Scene.Its && Struck))
+		{
+			return false;
+		}
+		if (bCursed
+			&& !TestTrue(TEXT("set-up: the enemy is cursed"),
+						 UCataclysmSkillEffects::ApplyNamedEffect(Scene.User.Character, Struck, UCataclysmSkillShapes::StatusTagFor(TEXT("Shred")),
+																  10.0f, 20.0f, TEXT("Demonic"))))
+		{
+			return false;
+		}
+		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Struck->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		Fly(Scene.World, 1.0f);
+		const auto Threads = Scene.At(EMoment::HandedOn);
+		TestEqual(bCursed ? TEXT("**A THREAD TO EACH OF THE NEAREST TWO**") : TEXT("CONTROL: with no curse there is none"), Threads.Num(), bCursed ? 2 : 0);
+		for (const FCataclysmSkillVisuals::FAsked& One : Threads)
+		{
+			TestTrue(TEXT("from the one it struck"), FVector::Dist2D(One.At, Struck->GetActorLocation()) < 1.0f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSplashTest,
+							"Cataclysm.SkillLooksShapes.ABurnThatSplashesFromAHexedEnemyIsSeenOnEachItReaches")
+
+bool FCataclysmLooksSplashTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Wand"), TEXT("Demonic_Wand_Support"), {{UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat, 20.0f}});
+	Give(Scene.Answer, TEXT("Demonic_Wand_Support"), {EMoment::Splashes}, ESize::Length);
+	ACataclysmEnemyCharacter* const Hexed = EnemyAt(Scene.World, FVector(5.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* const Near = EnemyAt(Scene.World, FVector(7.0f * M, 0.0f, 0.0f));
+	EnemyAt(Scene.World, FVector(9.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: the hex and its enemies"), Scene.Its && Hexed && Near)
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Hexed->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+	TestEqual(TEXT("CONTROL: with no burn there is nothing to splash"), Scene.At(EMoment::Splashes).Num(), 0);
+	UCataclysmSkillEffects::ApplyBurn(Scene.User.Character, Hexed, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
+	CataclysmTestWorld::RunClock(Scene.World, 1.2f);
+	const auto Sparks = Scene.At(EMoment::Splashes);
+	if (TestTrue(TEXT("**THE TICK IS SEEN TO GO OVER**"), Sparks.Num() >= 1))
+	{
+		TestTrue(TEXT("from the hexed enemy"), FVector::Dist2D(Sparks[0].At, Hexed->GetActorLocation()) < 1.0f);
+	}
+	TestTrue(TEXT("**TO THE ONE WITHIN THREE METRES AND NO OTHER**"),
+			 !Sparks.ContainsByPredicate([Near](const FCataclysmSkillVisuals::FAsked& One) { return One.Body.Get() != Near; }));
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksCoilTest,
+							"Cataclysm.SkillLooksShapes.CoilOfEmbersIsSeenToThrowAnEnemyOutAndToCatchAShot")
+
+bool FCataclysmLooksCoilTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Whip"), TEXT("Demonic_Whip_Support"), {{UCataclysmSelfBuffSkill::BuffCatchesProjectilesMetresStat, 3.0f}});
+	Give(Scene.Answer, TEXT("Demonic_Whip_Support"), {EMoment::ThrownOut, EMoment::Caught}, ESize::Length);
+	ACataclysmEnemyCharacter* const Close = EnemyAt(Scene.World, FVector(1.5f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* const Archer = EnemyAt(Scene.World, FVector(0.0f, 9.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: the coil and two enemies"), Scene.Its && Close && Archer)
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, FVector(M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	const FVector Stood = Close->GetActorLocation();
+	CataclysmTestWorld::RunClock(Scene.World, 1.8f);
+	const auto Thrown = Scene.At(EMoment::ThrownOut);
+	if (TestTrue(TEXT("**WHOM THE COIL THROWS OUT IS SEEN**"), Thrown.Num() >= 1))
+	{
+		TestTrue(TEXT("on that enemy"), Thrown[0].Body.Get() == Close);
+		TestTrue(TEXT("where it stood"), FVector::Dist2D(Thrown[0].Toward, Stood) < 1.0f);
+	}
+	TestFalse(TEXT("and nobody farther away"),
+			  Thrown.ContainsByPredicate([Archer](const FCataclysmSkillVisuals::FAsked& One) { return One.Body.Get() == Archer; }));
+	TestEqual(TEXT("CONTROL: no shot, nothing caught"), Scene.At(EMoment::Caught).Num(), 0);
+	const FVector Flies(0.0f, 2.0f * M, 0.0f);
+	ACataclysmProjectile* const Shot =
+		ACataclysmProjectile::Fire(Archer, Flies, FVector::ZeroVector, 20.0f, 10.0f, /*InPierce=*/0, /*bInReturns=*/false, 10.0f,
+								   FGameplayTagContainer(), /*bInBurns=*/false);
+	if (!TestNotNull(TEXT("set-up: a shot"), Shot))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 0.5f);
+	const auto Caught = Scene.At(EMoment::Caught);
+	if (TestEqual(TEXT("**A SHOT IT CATCHES IS SEEN ONCE**"), Caught.Num(), 1))
+	{
+		TestTrue(TEXT("where it was caught"), FVector::Dist2D(Caught[0].At, Flies) < 30.0f);
+		TestTrue(TEXT("toward whom it is thrown back"), FVector::Dist2D(Caught[0].At, Caught[0].Toward) > M);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksPassedBurnTest,
+							"Cataclysm.SkillLooksShapes.InConflagrationTheFireOfOneThatDiesLeapsToTheNext")
+
+bool FCataclysmLooksPassedBurnTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FSkillInUse Scene(TEXT("Whip"), TEXT("Demonic_All_Aura"));
+	Give(Scene.Answer, TEXT("Demonic_All_Aura"), {EMoment::FireLeaps}, ESize::Length);
+	ACataclysmEnemyCharacter* const Dies = EnemyAt(Scene.World, FVector(2.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* const Next = EnemyAt(Scene.World, FVector(3.5f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: the aura and two enemies"), Scene.Its && Dies && Next)
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, FVector(M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::ApplyBurn(Scene.User.Character, Dies, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
+	TestEqual(TEXT("CONTROL: while it lives nothing leaps"), Scene.At(EMoment::FireLeaps).Num(), 0);
+	if (!TestTrue(TEXT("set-up: it dies"), UCataclysmSkillEffects::MarkDead(Dies)))
+	{
+		return false;
+	}
+	const auto Leaps = Scene.At(EMoment::FireLeaps);
+	TestTrue(TEXT("**ITS FIRE IS SEEN TO LEAP TO THE NEXT**"), Leaps.Num() == 1 && Leaps[0].Body.Get() == Next);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksDecoyTest,
+							"Cataclysm.SkillLooksShapes.FoulWakesShapeSinksOrWithItsEnchantmentStandsAndBursts")
+
+bool FCataclysmLooksDecoyTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Wake = TEXT("Demonic_Wand_Movement");
+	for (const bool bStands : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bStands)
+		{
+			Worn.Add({UCataclysmMovementSkill::BlinkLeavesADecoySecondsStat, 3.0f});
+		}
+		FSkillInUse Scene(TEXT("Wand"), Wake, Worn);
+		Give(Scene.Answer, Wake, {EMoment::Leave, EMoment::Stands, EMoment::Hit}, ESize::Body);
+		Give(Scene.Answer, Wake, {EMoment::Rupture}, ESize::Radius);
+		UCataclysmMovementSkill* const Its = Cast<UCataclysmMovementSkill>(Scene.Its);
+		if (!TestTrue(TEXT("set-up: Foul Wake"), Its != nullptr)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Its, FVector(-6.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		TestTrue(TEXT("CONTROL: the user has gone"), Scene.User.Character->GetActorLocation().Size2D() > 3.0f * M);
+		const auto Sinks = Scene.At(EMoment::Leave);
+		const auto Stands = Scene.At(EMoment::Stands);
+		TestEqual(bStands ? TEXT("**NOTHING SINKS WHERE THE SHAPE STANDS**") : TEXT("**THE SHAPE SINKS WHERE THE USER STOOD**"), Sinks.Num(), bStands ? 0 : 1);
+		if (!TestEqual(bStands ? TEXT("**THE SHAPE STANDS**") : TEXT("and none stands"), Stands.Num(), bStands ? 1 : 0))
+		{
+			return false;
+		}
+		if (!bStands)
+		{
+			TestTrue(TEXT("there"), Sinks.Num() == 1 && Sinks[0].At.Size2D() < 0.5f * M);
+			continue;
+		}
+		ACataclysmMinion* const Decoy = Its->DecoyLeft.Get();
+		if (!TestNotNull(TEXT("set-up: the decoy. If not, DT_MinionTypes may be older than the CSV"), Decoy))
+		{
+			return false;
+		}
+		TestTrue(TEXT("the look hangs on the decoy"), Stands[0].Body.Get() == Decoy);
+		const UStaticMeshComponent* const Cone = Decoy->FindComponentByClass<UStaticMeshComponent>();
+		// THE FIGURE NEEDS THE EMBERS' MATERIAL AND THE PLAYER'S MESH, which a worktree without the art may lack: then the cone stays.
+		if (Scene.User.Character->GetMesh()->GetSkeletalMeshAsset())
+		{
+			TestTrue(TEXT("**AND ITS PLAIN CONE IS NOT SEEN**"), Cone && Cone->bHiddenInGame);
+		}
+		const FVector Stood = Decoy->GetActorLocation();
+		TestEqual(TEXT("CONTROL: it has not burst"), Scene.At(EMoment::Rupture).Num(), 0);
+		ACataclysmEnemyCharacter* const Beside = EnemyAt(Scene.World, Stood + FVector(0.0f, 1.5f * M, 0.0f));
+		TestEqual(TEXT("CONTROL: nobody has been struck"), Scene.At(EMoment::Hit).Num(), 0);
+		CataclysmTestWorld::RunClock(Scene.World, 2.6f);
+		const auto Struck = Scene.At(EMoment::Hit);
+		TestTrue(TEXT("**AND WHOM IT STRIKES SHOWS IT**"), Struck.Num() == 1 && Struck[0].Body.Get() == Beside);
+		const auto Bursts = Scene.At(EMoment::Rupture);
+		if (TestEqual(TEXT("**AFTER ITS THREE SECONDS IT BURSTS**"), Bursts.Num(), 1))
+		{
+			TestTrue(TEXT("where it stood"), FVector::Dist2D(Bursts[0].At, Stood) < 1.0f);
+			TestEqual(TEXT("as wide as it strikes"), Bursts[0].DrawnCm, Its->ScaledRadiusCm(), 1.0f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksLashTest,
+							"Cataclysm.SkillLooksShapes.AWhipsLashIsAsLongAsItStrikesAtAnyAttackRangeAndTheEnchantedOneCracksBehindToo")
+
+/** At about half, at the whole and at twice the attack range. Searing Lash strikes as far as five metres. */
+bool FCataclysmLooksLashTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Lash = TEXT("Demonic_Whip_Heavy");
+	for (const float MoreMetres : {-2.5f, 0.0f, 5.0f})
+	{
+		for (const bool bBehind : {false, true})
+		{
+			TArray<TPair<const TCHAR*, float>> Worn = {{UCataclysmSkillTemplate::MeleeReachMetresStat, MoreMetres}};
+			if (bBehind)
+			{
+				Worn.Add({UCataclysmStrikeSkill::StrikeCracksBackPercentStat, 70.0f});
+			}
+			FSkillInUse Scene(TEXT("Whip"), Lash, Worn);
+			Give(Scene.Answer, Lash, {EMoment::Way}, ESize::Length);
+			const float Reach = (5.0f + MoreMetres) * M;
+			const auto Enemy = [&Scene](float Cm) { return EnemyAt(Scene.World, FVector(Cm, 0.0f, 0.0f)); };
+			ACataclysmEnemyCharacter* const Within = Enemy(Reach - 60.0f);
+			ACataclysmEnemyCharacter* const Beyond = Enemy(Reach + 200.0f);
+			if (!TestTrue(TEXT("set-up: Searing Lash and two enemies"), Scene.Its && Within && Beyond))
+			{
+				return false;
+			}
+			const float Whole = UCataclysmTargeting::AbilitySystemOf(Within)->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+			if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Within->GetActorLocation())))
+			{
+				return false;
+			}
+			CataclysmTestWorld::RunClock(Scene.World, 1.2f);
+			const auto Left = [](AActor* Of) { return UCataclysmTargeting::AbilitySystemOf(Of)->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()); };
+			TestTrue(TEXT("CONTROL: it strikes the one within its reach"), Left(Within) < Whole);
+			TestEqual(TEXT("CONTROL: and not the one beyond it"), Left(Beyond), Whole);
+			const auto Ways = Scene.At(EMoment::Way);
+			if (!TestEqual(bBehind ? TEXT("**ONE AHEAD AND ONE BEHIND**") : TEXT("one lash"), Ways.Num(), bBehind ? 2 : 1))
+			{
+				return false;
+			}
+			for (const FCataclysmSkillVisuals::FAsked& One : Ways)
+			{
+				TestEqual(TEXT("**AS LONG AS IT STRIKES**"), One.DrawnCm, Reach, 2.0f);
+			}
+			TestTrue(TEXT("ahead"), (Ways[0].Toward.X * Ways.Last().Toward.X < 0.0) == bBehind);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksGatheringTest,
+							"Cataclysm.SkillLooksShapes.TheHeapLiesWhereTheEnemiesAreGatheredAndACordRunsToEach")
+
+bool FCataclysmLooksGatheringTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Gathering = TEXT("Demonic_Whip_Ultimate");
+	for (const bool bAtTheAim : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bAtTheAim)
+		{
+			Worn.Add({UCataclysmSkillTemplate::GathersAtAimWithinMetresStat, 12.0f});
+		}
+		FSkillInUse Scene(TEXT("Whip"), Gathering, Worn);
+		Give(Scene.Answer, Gathering, {EMoment::Way}, ESize::Body);
+		Give(Scene.Answer, Gathering, {EMoment::Dragged}, ESize::Length);
+		const FVector Aimed(6.0f * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* const One = EnemyAt(Scene.World, FVector(5.0f * M, 5.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* const Other = EnemyAt(Scene.World, FVector(5.0f * M, -5.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: The Gathering and two enemies"), Scene.Its && One && Other)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Aimed)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		const auto Heaps = Scene.At(EMoment::Way);
+		if (TestEqual(TEXT("one heap"), Heaps.Num(), 1))
+		{
+			TestTrue(bAtTheAim ? TEXT("**THE HEAP LIES AT THE AIMED PLACE**") : TEXT("**THE HEAP LIES AT THE USER'S FEET**"),
+					 FVector::Dist2D(Heaps[0].At, bAtTheAim ? Aimed : FVector::ZeroVector) < 0.5f * M);
+		}
+		TestEqual(TEXT("**A CORD TO EACH OF THE TWO**"), Scene.At(EMoment::Dragged).Num(), 2);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksReelTest,
+							"Cataclysm.SkillLooksShapes.ReelsLineIsSeenAsItsUserGoesAndACordOnTheEnemyItHaulsInInstead")
+
+bool FCataclysmLooksReelTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Reel = TEXT("Demonic_Whip_Movement");
+	for (const bool bHauls : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bHauls)
+		{
+			Worn.Add({UCataclysmMovementSkill::MovementHaulsTheEnemyInStat, 1.0f});
+		}
+		FSkillInUse Scene(TEXT("Whip"), Reel, Worn);
+		Give(Scene.Answer, Reel, {EMoment::Leave, EMoment::Dragged}, ESize::Length);
+		Give(Scene.Answer, Reel, {EMoment::Hit}, ESize::Body);
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(7.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Reel and an enemy"), Scene.Its && Enemy)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		TestEqual(TEXT("CONTROL: whether the user has gone"), Scene.User.Character->GetActorLocation().Size2D() > 3.0f * M, !bHauls);
+		TestEqual(bHauls ? TEXT("no line for a user who stays") : TEXT("**THE LINE THE USER IS PULLED ALONG**"), Scene.At(EMoment::Leave).Num(), bHauls ? 0 : 1);
+		const auto Hits = Scene.At(EMoment::Hit);
+		TestTrue(TEXT("**THE ENEMY IT STRIKES SHOWS THE BLOW, BOTH WAYS**"), Hits.Num() == 1 && Hits[0].Body.Get() == Enemy);
+		if (bHauls)
+		{
+			const auto Cords = Scene.At(EMoment::Dragged);
+			TestTrue(TEXT("**A CORD ON THE ENEMY IT HAULS IN**"), Cords.Num() == 1 && Cords[0].Body.Get() == Enemy);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksOwnCurseEndsTest,
+							"Cataclysm.SkillLooksShapes.TheSignOfOneSkillsCurseEndsWithThatCurseThoughAnotherKeepsItsKindOnTheEnemy")
+
+/**
+ * The hex lasts six seconds and Anathema's curse ten. SOMETHING ELSE'S SHRED STANDS ON for thirty: the sign goes all the same, and one that is
+ * the sign of Shred itself stays.
+ */
+bool FCataclysmLooksOwnCurseEndsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	struct FCase
+	{
+		const TCHAR* Skill;
+		EMoment Moment;
+		float LastsSeconds;
+	};
+	const FGameplayTag Shred = UCataclysmSkillShapes::StatusTagFor(TEXT("Shred"));
+	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+	const FString ShredsName = Shred.ToString();
+	FCataclysmSkillVisual OfOne = {TEXT("War_Sword_Heavy"), EMoment::Wound, TEXT("/Game/None.None"), ESize::Body, 100.0f, 12};
+	TestEqual(TEXT("one that names no condition stays with everything its skill leaves"), FCataclysmSkillVisuals::WhatKeeps(OfOne, {Burn, Shred}).Num(), 2);
+	OfOne.KeptByTag = *ShredsName;
+	const TArray<FGameplayTag> Keeps = FCataclysmSkillVisuals::WhatKeeps(OfOne, {Burn, Shred});
+	TestTrue(TEXT("**AND ONE THAT NAMES ITS CONDITION WITH THAT ALONE**"), Keeps.Num() == 1 && Keeps[0] == Shred);
+	for (const FCase& Case : {FCase{TEXT("Demonic_Wand_Support"), EMoment::Cursed, 6.0f}, FCase{TEXT("Demonic_Wand_Ultimate"), EMoment::Wound, 10.0f}})
+	{
+		Signs = FSigns();
+		// THE SECOND KEEPS A MOMENT FOR A CURSE BECAUSE THAT IS WHAT MAKES ITS WOUND ITS CURSE'S.
+		WornAt = {{FName(Case.Skill), Case.Moment}, {FName(Case.Skill), EMoment::Cursed}, {TheSkill, EMoment::Wound}};
+		ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+		FSkillInUse Scene(TEXT("Wand"), Case.Skill);
+		Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: the skill and an enemy"), Scene.Its && Enemy)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+		{
+			return false;
+		}
+		for (float Waited = 0.0f; Signs.Lasting.IsEmpty() && Waited < 3.0f; Waited += 0.05f)
+		{
+			CataclysmTestWorld::RunClock(Scene.World, 0.05f);
+		}
+		const FString Name(Case.Skill);
+		if (!TestEqual(*(Name + TEXT(": set-up: one sign is worn")), Signs.Lasting.Num(), 1))
+		{
+			return false;
+		}
+		const TWeakObjectPtr<AActor> Its = Signs.Lasting[0];
+		TestTrue(*(Name + TEXT(": **AND IS TOLD HOW LONG THAT IS**")),
+				 Scene.Answer.Asked.ContainsByPredicate([&Case](const FCataclysmSkillVisuals::FAsked& One)
+				 { return !One.Path && One.Moment == Case.Moment && FMath::IsNearlyEqual(One.Seconds, Case.LastsSeconds, 0.01f); }));
+		CataclysmTestWorld::RunClock(Scene.World, 0.5f);
+		TestTrue(TEXT("set-up: something else lays Shred as well"),
+				 UCataclysmSkillEffects::ApplyNamedEffect(Scene.User.Character, Enemy, Shred, 30.0f, 10.0f, TEXT("Demonic")));
+		FCataclysmSkillVisuals::BeginWound(*Scene.User.Character, *Enemy, TheSkill, TEXT("Demonic"), FVector::ZeroVector, MakeArrayView(&Shred, 1));
+		if (!TestEqual(TEXT("set-up: and Shred's own sign is worn"), Signs.Lasting.Num(), 2))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, Case.LastsSeconds - 1.5f);
+		TestTrue(*(Name + TEXT(": **IT STANDS WHILE ITS CURSE DOES**")), Its.IsValid());
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		TestTrue(TEXT("CONTROL: the enemy still carries Shred"), UCataclysmSkillEffects::HasTag(Enemy, Shred));
+		TestEqual(TEXT("**A COPY ON ONE THAT CARRIES IT LONGER LASTS AS LONG AS THE SKILL LAYS IT, AND NO LONGER**"), Scene.Its->SecondsOfACopyOn(Enemy),
+				  Case.LastsSeconds, 0.01f);
+		TestEqual(TEXT("and on one that carries none as long as the design gives it"),
+				  Scene.Its->SecondsOfACopyOn(EnemyAt(Scene.World, FVector(-9.0f * M, 0.0f, 0.0f))),
+				  UCataclysmSkillEffects::NumbersForEffectTag(Shred).DurationSeconds, 0.01f);
+		TestFalse(*(Name + TEXT(": **AND GOES WITH IT**")), Its.IsValid());
+		TestTrue(TEXT("**AND THE SIGN OF SHRED ITSELF STAYS**"), Signs.Lasting[1].IsValid());
+
+		// A NEW USE BEGINS IT ANEW.
+		Scene.Its->DrawItsCurseOn(Enemy, 2.0f);
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		Scene.Its->DrawItsCurseOn(Enemy, 2.0f);
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		TestTrue(TEXT("**LAID AGAIN, IT LASTS FROM THEN**"), Signs.Lasting.Last().IsValid());
+		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+		TestFalse(TEXT("and no longer"), Signs.Lasting.Last().IsValid());
+	}
+
+	// A SKILL WITH NO LOOK FOR ITS CURSE: its sign has no latest end, and is told how long the skill's own effects last all the same.
+	const TCHAR* const Lash = TEXT("Demonic_Whip_Heavy");
+	Signs = FSigns();
+	WornAt = {{FName(Lash), EMoment::Wound}};
+	ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+	FSkillInUse Scene(TEXT("Whip"), Lash);
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Searing Lash and an enemy"), Scene.Its && Enemy))
+	{
+		return false;
+	}
+	Scene.Its->Params.Effect = TEXT("Shred");
+	Scene.Its->Params.EffectDuration = 7.0f;
+	Scene.Its->DrawItsWoundOn(*Enemy, FVector::ZeroVector);
+	const auto Told = Scene.At(EMoment::Wound);
+	TestTrue(TEXT("**ITS SIGN HAS NO LATEST END AND KNOWS ITS SKILL'S SECONDS**"),
+			 Told.Num() == 1 && Told[0].Seconds == 0.0f && FMath::IsNearlyEqual(Told[0].LaidSeconds, 7.0f, 0.01f));
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksRingGrowsTest,
+							"Cataclysm.SkillLooksShapes.AnAurasRingIsAsWideAsItReachesWhenThatChangesWhileItIsOn")
+
+bool FCataclysmLooksRingGrowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Aura = TEXT("Demonic_All_Aura");
+	const TCHAR* const Area = UCataclysmItemModifiers::AreaOfEffectStat;
+	Signs = FSigns();
+	WornAt = {{FName(Aura), EMoment::While}};
+	ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+	FSkillInUse Scene(TEXT("Wand"), Aura, {{Area, 100.0f}});
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+	if (!TestTrue(TEXT("set-up: Conflagration is on"), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, FVector(M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+	if (!TestTrue(TEXT("set-up: one ring"), Signs.Lasting.Num() == 1 && Signs.Lasting[0].IsValid()))
+	{
+		return false;
+	}
+	const float Before = Scene.Its->ScaledRadiusCm();
+	const double DrawnBefore = Signs.Lasting[0]->GetActorScale3D().X;
+	for (const float Percent : {160.0f, 80.0f})
+	{
+		Wears(Scene.User, {{Area, Percent}});
+		const float Reaches = Scene.Its->ScaledRadiusCm();
+		TestEqual(TEXT("set-up: it reaches as far as the area says"), Reaches, Before * Percent / 100.0f, 1.0f);
+		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+		if (!TestTrue(TEXT("it is not begun again"), Signs.Lasting.Num() == 1 && Signs.Lasting[0].IsValid()))
+		{
+			return false;
+		}
+		TestEqual(*FString::Printf(TEXT("**AT %.0f PERCENT THE RING IS AS WIDE AS IT REACHES**"), Percent),
+				  static_cast<float>(Signs.Lasting[0]->GetActorScale3D().X / DrawnBefore), Reaches / Before, 0.01f);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksTetherRoomTest,
+							"Cataclysm.SkillLooksShapes.ATethersChainWaitsForRoomAndIsDrawnAgainWhenSomethingEndedIt")
+
+bool FCataclysmLooksTetherRoomTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Row = TEXT("Demonic_Whip_Special");
+	TestEqual(TEXT("**THE CHAINS OF FOUR USES ON FOUR ENEMIES FIT**"), FCataclysmSkillVisuals::MostAtOnce(Row, EMoment::Between), 4 * 6);
+	Signs = FSigns();
+	WornAt = {{FName(Row), EMoment::Between}};
+	ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+	FSkillInUse Scene(TEXT("Whip"), Row);
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+	Scene.Answer.bNoRoom = true;
+	UCataclysmProjectileSkill* const Tether = Cast<UCataclysmProjectileSkill>(Scene.Its);
+	ACataclysmEnemyCharacter* const One = EnemyAt(Scene.World, FVector(4.0f * M, -1.5f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: Tether and its enemies"), Tether && One && EnemyAt(Scene.World, FVector(4.0f * M, 1.5f * M, 0.0f)))
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Tether, One->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+	ACataclysmTether* const Line = Tether->Tethered.Get();
+	if (!TestNotNull(TEXT("set-up: the line holds"), Line))
+	{
+		return false;
+	}
+	Line->DrawItself();
+	TestTrue(TEXT("**WITH NO ROOM NOTHING IS DRAWN**"), Signs.Lasting.IsEmpty() && !Line->IsDrawn());
+	Scene.Answer.bNoRoom = false;
+	Line->DrawItself();
+	TestTrue(TEXT("**AND THE CHAIN AS SOON AS THERE IS SOME**"), Signs.Lasting.Num() == 1 && Line->IsDrawn());
+	Line->DrawItself();
+	TestEqual(TEXT("once"), Signs.Lasting.Num(), 1);
+	if (Signs.Lasting.Num() == 1 && Signs.Lasting[0].IsValid())
+	{
+		Signs.Lasting[0]->Destroy();
+	}
+	TestFalse(TEXT("ended by something else, it counts as drawn no more"), Line->IsDrawn());
+	Line->DrawItself();
+	TestTrue(TEXT("**AND IS DRAWN AGAIN**"), Signs.Lasting.Num() == 2 && Line->IsDrawn());
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksWalkedChargeTest,
+							"Cataclysm.SkillLooksShapes.AWalkedChargeShowsEachItStrikesOnItsWayAndItsArrivalOnce")
+
+/** Inexorable, fourteen metres in a second and a half. The test world's clock moves no body, so the test walks it. */
+bool FCataclysmLooksWalkedChargeTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Row = TEXT("Demonic_Greatsword_Movement");
+	for (const bool bDriftsBack : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bDriftsBack)
+		{
+			Worn.Add({UCataclysmMovementSkill::MovementDriftsBackStat, 1.0f});
+		}
+		FSkillInUse Scene(TEXT("Greatsword"), Row, Worn);
+		Give(Scene.Answer, Row, {EMoment::Hit, EMoment::Arrive}, ESize::Body);
+		const FVector Stands(5.0f * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* const Near = EnemyAt(Scene.World, Stands);
+		EnemyAt(Scene.World, FVector(5.0f * M, 8.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: Inexorable and its enemies"), Scene.Its && Near)
+			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, FVector(12.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		float Farthest = 0.0f;
+		for (int32 Step = 0; Step < 40; ++Step)
+		{
+			const FVector Along = UCataclysmMovementSkill::AdvanceDirectionFor(Scene.User.Character);
+			Scene.User.Character->SetActorLocation(Scene.User.Character->GetActorLocation() + Along * 0.9f * M);
+			CataclysmTestWorld::RunClock(Scene.World, 0.1f);
+			// BACK TO ITS PLACE, from which the blow has thrown it.
+			Near->SetActorLocation(Stands);
+			Farthest = FMath::Max(Farthest, static_cast<float>(Scene.User.Character->GetActorLocation().X));
+		}
+		TestFalse(TEXT("set-up: the charge is over"), Scene.Its->IsActive());
+		TestTrue(TEXT("set-up: it went past the enemy"), Farthest > 9.0f * M);
+		const auto Hits = Scene.At(EMoment::Hit);
+		TestEqual(bDriftsBack ? TEXT("**STRUCK ON THE WAY OUT AND ON THE WAY BACK, IT SHOWS BOTH**") : TEXT("**WHOM IT RUNS INTO SHOWS THE BLOW ONCE**"),
+				  Hits.Num(), bDriftsBack ? 2 : 1);
+		TestFalse(TEXT("CONTROL: and nobody beside the way does"),
+				  Hits.ContainsByPredicate([Near](const FCataclysmSkillVisuals::FAsked& One) { return One.Body.Get() != Near; }));
+		const auto Arrivals = Scene.At(EMoment::Arrive);
+		if (TestEqual(TEXT("**ONE ARRIVAL, WHERE THE WAY OUT ENDS**"), Arrivals.Num(), 1))
+		{
+			TestTrue(TEXT("there"), Arrivals[0].At.X > Farthest - 1.5f * M);
+		}
 	}
 	return true;
 }

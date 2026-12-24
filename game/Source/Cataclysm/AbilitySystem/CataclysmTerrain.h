@@ -447,6 +447,9 @@ private:
 	/** What this terrain is drawn as when its skill has a look of its own, closed when it ends. See `WearTheLookOf`. */
 	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Looks;
 
+	/** And what stands on it, `Open`'s looks of the same skill: a wood of spears. */
+	TArray<TWeakObjectPtr<UObject>> StandingLooks;
+
 	/** `BuildWall` for a ring: `WallRingPieces` chords of a circle of `RingRadiusCm` round the actor. */
 	void BuildWallRing();
 

@@ -375,7 +375,7 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAuraTest, "Cataclysm.VoidLooks.Feed
 	Place.At = Place.Toward = Stood;
 	Place.RadiusCm = 1000.0f;
 	Place.Body = User;
-	const AActor* Ring = Look.Begin(*User, Aura, EMoment::While, TEXT("Void"), Place, User->GetRootComponent());
+	AActor* Ring = Look.Begin(*User, Aura, EMoment::While, TEXT("Void"), Place, User->GetRootComponent());
 	if (!TestNotNull(TEXT("the ring is shown"), Ring))
 	{
 		return false;
@@ -398,6 +398,12 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAuraTest, "Cataclysm.VoidLooks.Feed
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestTrue(TEXT("WHAT IS SWALLOWED IS GONE"), Dead->IsHidden());
 	TestFalse(TEXT("and one that lives, as a Boss that is bitten does, is not"), Lives->IsHidden());
+
+	const TArray<TWeakObjectPtr<UObject>> Lasting = {Ring};
+	TestTrue(TEXT("CONTROL: the ring is still seen"), FCataclysmSkillVisuals::IsAnySeen(Lasting));
+	FCataclysmSkillVisuals::Resize(Lasting, 1.5f);
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestFalse(TEXT("WHEN THE AURA'S REACH CHANGES the ring goes, for the aura to begin it as large as it is then"), FCataclysmSkillVisuals::IsAnySeen(Lasting));
 	return true;
 }
 

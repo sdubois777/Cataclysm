@@ -881,8 +881,11 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float Bl
 	const double LongCm = bShorter ? BlowReachCm : FMath::Max(Along.Size(), static_cast<double>(BlowReachCm));
 	Place.Toward = Place.At + (bRing ? FVector::ForwardVector * 100.0 : Along.GetSafeNormal() * LongCm);
 	Place.RadiusCm = bRing ? RingRadiusCm : bShorter ? BlowReachCm : FMath::Max(RadiusCm, BlowReachCm);
-	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : ECataclysmVisualMoment::Ground, DamageType,
-								 Place);
+	// ALONG A LINE THAT IS LONGER THAN IT IS WIDE, for a skill whose circle is another picture (Thicket's wall).
+	const bool bAlong = !bRing && Along.Size() > RadiusCm * 2.0f && FCataclysmSkillVisuals::HasFor(SkillRow, ECataclysmVisualMoment::LineAhead);
+	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : bAlong ? ECataclysmVisualMoment::LineAhead
+																							   : ECataclysmVisualMoment::Ground, DamageType, Place);
+	StandingLooks = FCataclysmSkillVisuals::BeginStanding(*User, SkillRow, DamageType, ECataclysmVisualMoment::Open, Place);
 }
 
 void ACataclysmTerrain::PaintAndShow(UStaticMeshComponent* Drawing)
@@ -1128,6 +1131,7 @@ void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 				Look->Close();
 			}
 		}
+		FCataclysmSkillVisuals::EndLasting(StandingLooks);
 	}
 
 	// OUT OF THE REGISTER, and any entry already gone with it, so it never grows past what stands.

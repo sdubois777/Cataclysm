@@ -15,6 +15,9 @@ namespace CataclysmSkillVisualRows
 	 */
 	constexpr int32 StruckAtOnce = 12;
 
+	/** The living and the dead among these, the nearest to this place first, and no more than `Most` of them. */
+	TArray<const AActor*> NearestOf(TConstArrayView<AActor*> These, const FVector& To, int32 Most);
+
 	TConstArrayView<FCataclysmSkillVisual> Demonic();
 	TConstArrayView<FCataclysmSkillVisual> Void();
 	/** The Void's looks made of models, which stand in the same file. */

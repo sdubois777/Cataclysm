@@ -239,7 +239,8 @@ namespace CataclysmVoidLooksFile
 }
 
 const FCataclysmOtherLook FCataclysmVoidLooks::Look = {&CataclysmVoidLooksFile::Has, &CataclysmVoidLooksFile::FilesOf, &CataclysmVoidLooksFile::Play,
-													   &CataclysmVoidLooksFile::Begin, &CataclysmVoidLooksFile::End};
+													   &CataclysmVoidLooksFile::Begin, &CataclysmVoidLooksFile::End, /*SetStrength=*/nullptr,
+													   /*bBeginsAnewToResize=*/true};
 
 TConstArrayView<FCataclysmVoidLook> FCataclysmVoidLooks::Rows()
 {

@@ -2208,6 +2208,9 @@ public:
 	 */
 	double IgnoredByOldPackUntilSeconds = -1.0;
 
+	/** Whose creature its body shows it to be now, or null (`FCataclysmSkillVisuals::BeginOnTheCommanded`, which alone writes it). Not saved. */
+	TWeakObjectPtr<const AActor> ShownAsCommandedBy;
+
 	/**
 	 * Whether `Searcher`, choosing whom to attack, passes over `Candidate` because the candidate is a thrall its old pack
 	 * still counts one of theirs: the candidate's `IgnoredByOldPackUntilSeconds` has not run out, the searcher is on the
@@ -3354,6 +3357,9 @@ private:
 	/** What the waiting ordinary blow will strike. Weak, so a target destroyed
 	 *  in the gap is simply not hit. Issue #783. */
 	TWeakObjectPtr<AActor> PendingBasicAttackTarget;
+
+	/** The skill whose order that blow obeys, or null (`StrikesByOrderOf`). */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> PendingBasicAttackByOrderOf;
 
 	/**
 	 * Whether the waiting blow misses a target that has left this creature's
