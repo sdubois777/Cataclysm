@@ -12,7 +12,7 @@ measured. It changes no damage and no reach. **One time changes: see the leap th
 - **The floor is whole again without a jump.** A plate that rose sinks back into its place in its last 0.2 seconds; it does not vanish.
 - **A ring of plates can be read in grey from 8 meters** in the dungeon's light: the top of a raised plate is lighter than the floor in the sun, its broken
   sides are clearly darker.
-- **The picture shows what the game does.** Shockwave Leap stuns enemies within 1.5 meters of where it lands; its picture kneels those and pushes nobody.
+- **The picture shows what the game does.** Shockwave Leap stuns enemies within 1.5 meters of where it lands; those drop to one knee, and everyone it strikes is pushed back 3 meters with the dust.
 - **No fire and no even glow.** What sets these two weapons apart from the Demonic ones is the way the ground breaks: plates of floor thrown up in rings and
   in lines, trenches of dark earth with leaning slabs, dust, and sparks only where iron meets iron.
 
