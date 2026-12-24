@@ -15,11 +15,9 @@ import shlex
 import subprocess
 import sys
 
-from skillpic_names import all_names
+from skillpic_names import SAMPLE, all_names
 
 HERE = pathlib.Path(__file__).resolve().parent
-#: The twelve of the first sheet, which `skillpic_sheet.py` puts together.
-SAMPLE = ("slipstream", "emberpierce", "everywhere_at_once", "ashwalk", "echo", "pall_of_ending", "groundbreaker", "molten_crush", "break_the_world", "crater", "upthrust", "conflagration")
 BODIES = tuple(f"person_{k}.blend" for k in ("stands", "runs", "wide", "low", "overhead", "turns", "across", "crossed", "hooks", "raises", "roars")) + tuple(f"imp_{k}.blend" for k in ("pierced", "stands", "bound", "climbs", "crouches"))
 #: Dots each way and samples of what Blender renders; how many Blenders and how many finishers run beside each other.
 DOTS, SAMPLES, BLENDERS, FINISHERS = 768, 96, 2, 3

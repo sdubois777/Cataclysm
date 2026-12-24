@@ -339,16 +339,16 @@ def vesselstep():
 def summon_imp():
     """A burning tear in the ground; claws hold its edge, and a demon's head and shoulders come out."""
     def tear(x, y):
-        return np.abs(y - 5 * np.sin(x / 17)) / np.maximum(20 * np.sqrt(np.clip(1 - (x / 62) ** 2, 0, 1)), 0.01) + 0.22 * noise(np.stack((x, y, 0 * x), -1), 11, 4)
-    x, y = s.grid((-120, -80), (120, 90), 0.8)
+        return np.abs(y - 5 * np.sin(x / 17)) / np.maximum(20 * np.sqrt(np.clip(1 - (x / 62) ** 2, 0, 1)), 0.01) + 0.42 * noise(np.stack((x, y, 0 * x), -1), 13, 4) + 0.18 * noise(np.stack((x, y, 0 * x), -1), 5, 6)
+    x, y = s.grid((-130, -130), (130, 110), 0.8)
+    slits = np.min([np.abs((x - a) * np.sin(b) - (y - e) * np.cos(b) + 3 * np.sin((x + y) / 9)) + 200 * (((x - a) * np.cos(b) + (y - e) * np.sin(b)) < 0) + 0.10 * np.hypot(x - a, y - e) for a, e, b in ((-40, -12, 3.9), (-12, -17, 4.5), (20, -17, 5.1), (48, -9, 5.8), (58, 6, 0.4), (-58, 4, 2.9))], 0)
     d = tear(x, y)
     at = np.stack((x, y, 0 * x), -1)
-    z = 2.0 * ridges(at, 14, 5) - 60 * np.clip((1.02 - d) / 0.25, 0, 1) + 4.5 * np.exp(-((d - 1.15) / 0.2) ** 2)
-    s.ground(x, y, z, s.broken_stone(15), hot=np.clip(1 - np.abs(d - 1.02) / 0.20, 0, 1) * 0.95, deep=np.clip((1.0 - d) / 0.3, 0, 1), fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((np.hypot(x, y * 1.2) - 78) / 26, 0, 1))
+    z = 2.6 * ridges(at, 14, 5) - 38 * np.clip((1.02 - d) / 0.25, 0, 1) + 5.5 * np.exp(-((d - 1.18) / 0.2) ** 2) - 9 * np.clip(1 - slits / 4.5, 0, 1)
+    s.ground(x, y, z, s.broken_stone(15), hot=np.maximum(np.clip(1 - np.abs(d - 0.98) / 0.14, 0, 1) * 0.85, 0.75 * np.clip(1 - slits / 2.6, 0, 1) * (d > 1)), deep=np.clip((1.0 - d) / 0.3, 0, 1), fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((np.hypot(x, y) - 104) / 24, 0, 1))
     imp("climbs", _rotation((0, 0, 0)), (0, 6, -40), 0.98)
     s.fuel_tube(np.stack((np.linspace(-46, 46, 40), np.full(40, 18.0), np.full(40, -4.0)), 1), np.full(40, 6.0), back=1.0)
-    light((0, 4, 4), 3e5, 16, BLOOD_RED)
-    light((0, -26, -10), 1.2e5, 10)
+    light((0, 6, 2), 1.9e5, 16, BLOOD_RED)
     s.lights((0, 0, 30), 100, 0.6, key=1.25)
     s.straight_view(128, (0, 0, 28), 26)
 
@@ -473,8 +473,9 @@ def touch_off():
         p = np.stack([foot + (goal - foot) * q + np.array((*rng.normal(0, 2.6, 2), 0)) * (0 < q < 1) for q in np.linspace(0, 1, 13)])
         p = spline(p, 50)
         s.fuel_tube(p, np.full(50, 0.55), back=0.3, line=0.95)
-        burst = 2.6 + 1.2 * (k % 2)
-        s.fuel_tube(goal + np.linspace(-1, 1, 6)[:, None] * (burst, 0, 0), np.full(6, burst), back=0.9, front=0.5, line=0.25)
+        for b in np.linspace(0, np.pi, 11) + rng.uniform(-0.12, 0.12, 11):
+            out = np.array((np.cos(b), -0.2, 0.9 * np.sin(b)))
+            s.fuel_tube(goal + np.outer(np.linspace(0, rng.uniform(5, 13) * (1 + 0.3 * (k % 2)), 8), out), np.linspace(0.62, 0.05, 8), back=0.9, line=0.55)
         light(goal + (0, -3, 8), 1.6e4, 4)
     drops(rng, foot, [np.array((np.cos(a), -0.3, abs(np.sin(a)) + 0.15)) for a in rng.uniform(0, np.pi, 18)], rng.uniform(0.18, 0.5, 18), rng.uniform(5, 20, 18), s.light_itself((1.0, 0.42, 0.09), 13), 0.01)
     light(foot + (0, -6, 6), 2.4e4, 3)

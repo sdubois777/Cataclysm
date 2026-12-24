@@ -13,7 +13,7 @@ import sys
 import numpy as np
 import skillpic_fire as fire
 from PIL import Image
-from skillpic_names import SKILLS, file_name
+from skillpic_names import SAMPLE, SKILLS, file_name
 
 SIZE = 256
 #: The size all of it is worked out at: twice the picture. Larger takes three times as long and shows nothing more.
@@ -211,7 +211,9 @@ def finish(name, folder):
         line = (line * gaps(line.shape, look["rough"], seed)) ** 1.6
     line = line[..., None] * np.array(look.get("lit", (3.6, 1.7, 0.5)), np.float32) * look["line"]
     light = light + burning + line
-    light = light + sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed)
+    # WHERE THE KEY IS WRITTEN no spark may lie; the first twelve were approved with theirs and keep them.
+    here = np.clip((0.31 - y) / 0.05, 0, 1) * np.clip((0.44 - np.abs(x - 0.5)) / 0.08, 0, 1)
+    light = light + sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed) * (1 if name in SAMPLE else 1 - here[..., None])
     bright = np.minimum(np.maximum(light - 0.55, 0), 6)
     for r, share in ((0.012, 0.30), (0.035, 0.22), (0.10, 0.16)):
         light = light + fire.blurred(bright, r * n) * share * look["spread"]
@@ -224,7 +226,6 @@ def finish(name, folder):
     light = light * shade[..., None]
     # WHERE THE KEY IS WRITTEN nothing may be so bright that white letters are lost on it. The light itself is taken back, so that yellow
     # becomes orange and not a dirty green.
-    here = np.clip((0.31 - y) / 0.05, 0, 1) * np.clip((0.44 - np.abs(x - 0.5)) / 0.08, 0, 1)
     for _ in range(4):
         shine = toned(light) ** 2.2 @ np.array((0.2126, 0.7152, 0.0722), np.float32)
         # SMOOTHED, or the brightest core of a flame would end up darker than its edge.

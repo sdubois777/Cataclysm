@@ -58,6 +58,8 @@ SKILLS = {
         "All": ("Blood and Iron",),
     },
 }
+#: The twelve of the first sheet, which `skillpic_sheet.py` puts together.
+SAMPLE = ("slipstream", "emberpierce", "everywhere_at_once", "ashwalk", "echo", "pall_of_ending", "groundbreaker", "molten_crush", "break_the_world", "crater", "upthrust", "conflagration")
 #: Weapons with a picture of their basic attack.
 BASIC = ("Dagger", "Warhammer", "Axe", "Fist", "Greataxe", "Greatsword", "Spear", "Staff", "Sword", "Wand", "Whip", "Crossbow", "2H Crossbow")
 
