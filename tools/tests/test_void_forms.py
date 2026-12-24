@@ -186,8 +186,25 @@ def test_the_slimes_folds_are_laid_on_from_two_sides():
     assert '"Own": carried(g, g.node(unreal.MaterialExpressionPreSkinnedNormal))' in SCRIPT
 
 
-def test_splinters_break_out_of_the_body():
-    assert "* Big * (Crater ? 1 : In) - (Crater ? 0 : 6 * (1 - In))" in SCRIPT
+def _text(name):
+    """One of the script's texts, from its name to the quotes that end it."""
+    return SCRIPT.split(f"\n{name} = AGE + \"\"\"")[1].split('"""')[0]
+
+
+def test_what_comes_out_fast_stands_still_with_its_corners():
+    """A corner that slides far in one picture is not found by the engine in the picture before, and the form breaks into grains (2026-12-24)."""
+    way = re.search(r"float3 To = float3\(\(Torn \? Begins : 6\) \+ Whole \* s, 0, 0\);", _text("PULL"))
+    assert way, "a strand's corners do not stand at fixed places"
+    assert "Shot" not in re.search(r"Whole = ([^;]+?), Tip", _text("PULL"))[1]
+    glass = re.search(r"float3 To = Root \+ D \* (.+?)Big \+ \(Beside(.+);", _text("STUCK"))
+    assert "In" not in re.findall(r"\w+", glass[1]), "the glass slides along its way"
+    assert "There" in re.findall(r"\w+", glass[2]), "the glass is there at once"
+    assert not re.search(r"\bs \* Out\b|\(1 - Out\) \* Long", SCRIPT), "the arm is pushed out whole"
+
+
+def test_no_strand_is_thinner_than_three_drawn_pixels_or_three_centimetres():
+    assert "max(Fat, max(1.5, 1.5 / Drawn))" in _text("PULL")
+    assert SCRIPT.count("1.5 / Drawn") == 2, "the threads and the arm"
 
 
 def test_the_game_and_the_material_mean_the_same_bundle_of_shards():

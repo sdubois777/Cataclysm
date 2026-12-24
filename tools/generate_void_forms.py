@@ -69,9 +69,12 @@ if (UV.x > 5.5)
     return float3(P.xy * Wide, UV.x > 9.5 ? P.z * Wide * Jolt : UV.x > 7.5 ? 0.8 * Open : 0.6 * Open + P.z / 9 * 2.2 * Open) - P;
 }
 // NEVER THINNER THAN EIGHT CENTIMETRES unless the whole of it is thin; closed over its tip; muscles that are not even.
-float Fat = max(0.5 * Shape.y * (0.9 * pow(1 - s, 0.8) + 0.1), min(4.0, 0.34 * Shape.y));
-Fat *= sqrt(saturate((1 - s) / 0.03 + 0.02)) * (1 + 0.07 * sin(s * 19 + Seed * 9) + 0.05 * sin(s * 43 + Seed * 23));
-Fat *= (1 + 0.5 * Floor * exp(-s * Long / max(0.45 * Shape.y, 1))) * lerp(0.6, 1, saturate(Out)) / 10;
+// ITS CORNERS STAND STILL and its tip runs along them: `Near` is how near the tip each is, 1 at the tip and more before it has come, where the arm is as
+// thick as nothing. Pushed out whole, each corner slid so far in one picture that the engine found nothing of it in the one before (2026-12-24).
+float Up14 = Grips ? s : s * (1 + 14 / Long) - 14 / Long, Near = Up14 + 1 - saturate(Out);
+float Fat = max(0.5 * Shape.y * (0.9 * pow(saturate(1 - Near), 0.8) + 0.1), max(min(4.0, 0.34 * Shape.y), 1.5 / Drawn));
+Fat *= sqrt(saturate((1 - Near) / 0.03 + 0.02)) * (1 + 0.07 * sin(s * 19 + Seed * 9) + 0.05 * sin(s * 43 + Seed * 23));
+Fat *= (1 + 0.5 * Floor * exp(-s * Long / max(0.45 * Shape.y, 1))) * lerp(0.6, 1, saturate(Out)) * (Near > 1.001 ? 0 : 1) / 10;
 float Off = UV.x > 1.5 ? (P.x - s * 100) * Fat : 0;
 float3 Here = 0, D = float3(0, 0, 1), Inner = float3(1, 0, 0);
 float Twist = 0;
@@ -82,7 +85,7 @@ if (Grips)
     [loop] for (int i = 0; i < 3; ++i)
     {
         // JUST BEFORE, JUST AFTER AND AT ITS PLACE, so that the way it runs there is known.
-        float u = saturate(s * Out + Off / Long) + (i == 0 ? -0.004 : i == 1 ? 0.004 : 0);
+        float u = saturate(s + Off / Long) + (i == 0 ? -0.004 : i == 1 ? 0.004 : 0);
         float About = Hand * 6.2831853 * (0.28 * smoothstep(0.05, 0.42, u) + 1.42 * max(u - 0.26, 0));
         float Away = lerp(Far, Round * Squeeze + 7 * Fat, smoothstep(0.06, 0.40, u)) + 1.5 * smoothstep(0.93, 1.02, u) * (1 + sin(Now * 4 + Seed * 30));
         float High = Shape.x * sin(1.5707963 * saturate(u / 0.42)) - Shape.y * (1.3 + 0.7 * frac(Seed * 7)) * max(u - 0.42, 0);
@@ -95,8 +98,8 @@ if (Grips)
 }
 else
 {
-    float At = s * Long + Off - (1 - Out) * Long;
-    // WHAT IS NOT OUT YET IS DRAWN TOGETHER IN ITS FOOT: an arm that comes out of a hand has no floor to hide it.
+    float At = Up14 * Long + Off;
+    // WHAT IS BEFORE ITS FOOT IS DRAWN TOGETHER: an arm that comes out of a hand has no floor to hide it.
     Fat *= smoothstep(-14, -3, At);
     float Bends = Shape.z * smoothstep(0.1, 0.5, t);
     Here = float3(0, 0, clamp(At, -14, 0));
@@ -195,8 +198,6 @@ return To - P;
 #: length and how thick a strand is where it holds. THREE STRANDS, A FOURTH THAT IS TORN and hangs from the body, THE PATCH, THEN DROPS that fall.
 PULL = AGE + """
 float Which = min(floor(UV.x), 10), s = P.x / 100, k = Which;
-// MORE CORNERS AT BOTH ENDS, where a strand widens within a hand's breadth.
-s -= 0.13 * sin(6.2831853 * s);
 float Drop = Which - 5, Fell = 0;
 if (Drop >= 0)
 {
@@ -211,11 +212,17 @@ float Shot = saturate(t / 0.09 - k * 0.22);
 float Pull = When.y > 0 ? saturate((t - 0.14) / max(When.y - 0.26, 0.08)) : 0;
 Pull *= Pull;
 float Loose = When.y > 0 ? 1 - smoothstep(0.12, 0.24, t) : 0.5;
-float Long = Shape.x, From = Pull * Long, Mid = 4 * s * (1 - s), Fan = pow(saturate(1 - s), 1.6);
-float Begins = min(From + 6, Long), Ends = lerp(Begins, Torn ? min(Begins + min(0.3 * Long, 46), Long) : Long, Shot);
-float3 To = float3(lerp(Begins, Ends, s), 0, 0);
+float Long = Shape.x, From = Pull * Long, Mid = 0, Fan = 0;
+// ITS CORNERS STAND STILL along the way, and it is as thick as nothing where its tip has not come yet or its end has gone. Drawn long out of the
+// body instead, a corner went a metre and a half in one picture, and the engine found nothing of it in the picture before: loose grains (2026-12-24).
+float Begins = min(From + 6, Long), Whole = Torn ? min(0.3 * Long, 46) : Long - 6, Tip = Torn ? Begins + Whole * Shot : 6 + Whole * Shot;
+float3 To = float3((Torn ? Begins : 6) + Whole * s, 0, 0);
 // APART IN THE MIDDLE by more than a strand is thick, or they were drawn as one bundle of hair (2026-12-24).
 float Side = Torn ? 1.5 : k - 1;
+// ITS SPREAD AND ITS SAG GO BY WHAT IS LEFT between the body, which comes along, and the hand.
+float Rest = Torn ? s : saturate((To.x - Begins) / max(Long - Begins, 1));
+Mid = 4 * Rest * (1 - Rest);
+Fan = pow(1 - Rest, 1.6);
 To.y = Side * Shape.y * (0.75 * Fan + (Torn ? 0.5 : 1.25 * Mid) + 0.10) + Lot.x * 4 * Fan + Mid * (Loose * 14 * Lot.z + 1.2 * sin(Now * 5 + k * 2));
 To.z = (k == 1 ? 0.9 : -0.5) * Shape.y * Fan - (Torn ? 62 * s * s + 5 * s * sin(Now * 6) : Mid * (5 + 2 * k + Loose * (14 + 15 * k + 14 * Lot.z)) * saturate(Long / 220)) + Mid * sin(Now * 7 + k);
 float About = (UV.x - Which) / 0.96 * 6.2831853, Goes = saturate(Left / 0.12);
@@ -224,13 +231,14 @@ Told = float4(See, t, Which, 1);
 if (Which < 3.5)
 {
     // AS THICK AS A WRIST WHERE IT STICKS, spread out on the skin; within 20 cm as thin as a finger; thick again in the hand that pulls.
-    float Way = max(Ends - Begins, 1), Off = max(s * Way - 8, 0), Before = (1 - s) * Way;
+    float Past = To.x - Begins, Off = max(Past - 8, 0), Before = Tip - To.x;
     float Fat = 0.19 + 0.27 * exp(-Off / 8) + 0.30 * exp(-Off * Off / 14) + (Torn ? 0.14 * exp(-Before * Before / 30) : 0.26 * exp(-Before / 9));
     // ONE HEAVY PLACE that runs along it.
     Fat += Torn ? 0 : 0.09 * pow(saturate(sin(s * (9 + 5 * Lot.x) + k * 2 - Now * 1.6)), 6);
-    Fat *= Shape.y * (1 + 0.3 * Lot.z) * Goes * saturate(Shot * 6);
-    // DRAWN TOGETHER AT BOTH ENDS, or one looks into a cut pipe.
-    Fat *= s < 0.001 || s > 0.999 ? 0.15 : 1;
+    Fat *= Shape.y * (1 + 0.3 * Lot.z);
+    // NEVER UNDER THREE DRAWN PIXELS, or three centimetres: `Drawn` is how many pixels a centimetre has there. TOGETHER AT BOTH ENDS, or one looks
+    // into a cut pipe; pointed while it flies.
+    Fat = max(Fat, max(1.5, 1.5 / Drawn)) * (Shot < 1 ? sqrt(saturate(Before / 30)) : saturate(Before / 2 + 0.15)) * saturate(Past / 4 + 0.15) * (Past < 0 || Before < 0 ? 0 : 1) * Goes;
     Bent = float3(0, cos(About), sin(About));
     To += Bent * Fat;
     Told.w = Fat;
@@ -243,7 +251,7 @@ else if (Which < 4.5)
 }
 else
 {
-    To += P * 1.5 * saturate(Fell * 5) * saturate((1 - Fell) * 8) * Goes * (Shot >= 1 ? 1 : 0);
+    To += P * 1.5 * saturate(Fell * 5) * saturate((1 - Fell) * 8) * Goes * (Shot >= 1 && To.x > Begins + 10 ? 1 : 0);
     To.z -= 150 * Fell * Fell;
     Bent = N;
 }
@@ -269,7 +277,7 @@ if (Shape.z > 0.5)
     Above = float3(0, 0, 1);
     Root = 0;
 }
-float In = saturate((t - Bundle * 0.03 - Nth * 0.015) / 0.07), Goes = saturate(Left / 0.3), Big = Tall * Goes * saturate(In * 5) * (Shape.z > 0.5 && abs(Shape.z - 1 - Bundle) > 0.5 ? 0 : 1);
+float In = saturate((t - Bundle * 0.03 - Nth * 0.015) / 0.07), Goes = saturate(Left / 0.3), Big = Tall * Goes * (In > 0 ? 1 : 0) * (Shape.z > 0.5 && abs(Shape.z - 1 - Bundle) > 0.5 ? 0 : 1);
 float3 D = Out;
 if (!Crater)
 {
@@ -283,7 +291,9 @@ if (!Crater)
     Beside = Rolled;
 }
 float Long = Crater ? 1 : Nth < 0.5 ? 1.25 + 0.4 * Lot.z : 0.5 + 0.45 * Lot.z, Wide = Crater ? 0.95 : Nth < 0.5 ? 1.75 + 0.4 * Lot.y : 1.15 + 0.5 * Lot.y;
-float3 To = Root + D * ((P.x * Long + (Crater ? 2.5 : 0)) * Big * (Crater ? 1 : In) - (Crater ? 0 : 6 * (1 - In))) + (Beside * P.y + Above * P.z) * Wide * Big;
+// IT BREAKS OUT FROM ITS ROOT, and its corners stand still while it does: only where its point has passed has it any thickness.
+float There = Crater ? 1 : saturate((In * 1.35 - (P.x + 9) / 43) / 0.35);
+float3 To = Root + D * (P.x * Long + (Crater ? 2.5 : 0)) * Big + (Beside * P.y + Above * P.z) * Wide * Big * There;
 // A LENGTH THAT IS STRETCHED turns its faces outward.
 Bent = normalize(D * N.x / Long + (Beside * N.y + Above * N.z) / Wide);
 On = float2((UV.x - k) / 0.96, UV.y);
@@ -585,6 +595,11 @@ def carried(g, source):
     return made
 
 
+#: HOW MANY PIXELS THE GAME DRAWS FOR A CENTIMETRE THERE, before the picture is made as large as the screen. Never under 0.3, which is
+#: 20 metres away: whatever view asks, a strand is not made thicker than ten centimetres by it.
+DRAWN = "return max(0.5 * View.ViewSizeAndInvSize.y * View.ViewToClip[1][1] / max(length(There), 1), 0.3);"
+
+
 def begun(name: str, both_sides: bool):
     """A wet black material with everything in it that each form is told."""
     replace(f"{fx.MATERIALS}/M_Void_{name}")
@@ -604,6 +619,9 @@ def begun(name: str, both_sides: bool):
            "Where": g.node(unreal.MaterialExpressionWorldPosition,
                            world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
            "V": g.node(unreal.MaterialExpressionCameraVectorWS)}
+    # AT THE CORNER, because it says how thick a strand has to be there. The view's own numbers: the lines the game draws, not those of the screen.
+    has["Drawn"] = code(g, DRAWN, {"There": g.node(unreal.MaterialExpressionWorldPosition,
+                                                   world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS)}, ONE)
     has |= {key: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=key, default_value=value) for key, value in SCALARS.items()}
     violet = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Violet", default_value=unreal.LinearColor(*VIOLET, 1.0))
     has["Violet"] = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
@@ -704,7 +722,7 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     else:
         its_own = {}
     its = code(g, moves, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), **its_own,
-                          **{key: has[key] for key in ("P", "N", "When", "Shape", "See", "Now", "BornAt", "ClosesAt")}}, THREE,
+                          **{key: has[key] for key in ("P", "N", "When", "Shape", "See", "Now", "BornAt", "ClosesAt", "Drawn")}}, THREE,
                (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
     look = code(g, skin, {"N": carried(g, turned(g, (its, "Bent"), True)), "On": carried(g, (its, "On")), "Told": carried(g, (its, "Told")),
                           **{key: has[key] for key in ("V", "Now", "Violet", "Sheen", "Edge", "Where")},
