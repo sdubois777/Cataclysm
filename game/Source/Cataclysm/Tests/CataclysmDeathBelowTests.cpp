@@ -341,6 +341,22 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowIciclesTest, "Cataclysm.DeathBelo
 		UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Icicles->GetMaterial(0));
 		return Paint ? Paint->K2_GetVectorParameterValue(FCataclysmDeathBelow::More) : FLinearColor(-1.0f, -1.0f, -1.0f);
 	};
+	// HOWEVER THE BLADE IS HELD THEY ARE ROOTED IN IT. This one's box is a hundred centimetres wide, as a guard makes a sword's.
+	for (const FRotator& Held : {FRotator::ZeroRotator, FRotator(90.0, 0.0, 0.0), FRotator(35.0, 60.0, 120.0), FRotator(-80.0, 200.0, 45.0)})
+	{
+		Blade->SetRelativeRotation(Held);
+		FTransform Stands;
+		Icicles->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true);
+		const FVector Middle = Blade->GetComponentTransform().TransformPosition(Long->GetBoundingBox().GetCenter());
+		const FVector Way = Blade->GetComponentTransform().GetUnitAxis(EAxis::Z);
+		const float RowCm = Icicles->PerInstanceSMCustomData[3];
+		for (const double Share : {0.0, 0.5, 1.0})
+		{
+			const double Beside = FMath::PointDistToLine(Stands.GetLocation() + Stands.GetUnitAxis(EAxis::X) * RowCm * Share, Way, Middle);
+			TestTrue(*FString::Printf(TEXT("**THE ROOTS ARE IN THE STEEL** at %s: %.1f cm beside its middle line"), *Held.ToString(), Beside), RowCm > 20.0f && Beside < 2.0);
+		}
+	}
+	Blade->SetRelativeRotation(FRotator::ZeroRotator);
 	TestEqual(TEXT("with all the Fervour they are whole"), More().B, 100.0f, 0.5f);
 	User.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
 	CataclysmTestWorld::RunClock(World, 0.5f);

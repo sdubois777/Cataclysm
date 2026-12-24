@@ -45,7 +45,7 @@ struct CATACLYSM_API FCataclysmDeathBelow
 	/** A small black mouth of torn earth on a thing that is held, which looks along `Out`. For as long as it is not closed. */
 	static ACataclysmModelLook* MouthOn(const AActor& User, USceneComponent& On, const FVector& At, const FVector& Along, const FVector& Out, float LongCm);
 
-	/** Icicles along the lower edge of the blade that this body holds. `HangIcicles` says how many and how long. */
+	/** Icicles along the blade that this body holds: rooted in the steel, they hang to the floor in every pose. `HangIcicles` says how many and how long. */
 	static ACataclysmModelLook* IciclesOn(const ACharacter& Holder, UStaticMeshComponent& Blade);
 	static void HangIcicles(ACataclysmModelLook& Row, int32 MoreOfThem, float NewestAtSeconds, float LongPercent);
 	/** The first six are there at once; the model has room for so many more. */
