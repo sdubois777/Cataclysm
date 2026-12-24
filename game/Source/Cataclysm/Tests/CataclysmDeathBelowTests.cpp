@@ -281,15 +281,24 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowLanceTest, "Cataclysm.DeathBelow.
 			{
 				bool bSeenBefore = false;
 				Seen.Add(Look, &bSeenBefore);
-				const UInstancedStaticMeshComponent* Bones = bSeenBefore ? nullptr : PiecesOf(Look, ESign::Bones);
-				for (int32 Index = 0; Bones && Index < Bones->GetInstanceCount(); ++Index)
+				if (bSeenBefore)
 				{
-					FTransform Stands;
-					Bones->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
-					const float Long = Bones->PerInstanceSMCustomData[Index * ACataclysmModelLook::NumbersEach + LengthAt];
-					const FVector Ends = Stands.GetLocation() + Stands.GetUnitAxis(EAxis::X) * Long;
-					Farthest = FMath::Max(Farthest, Ends.X);
-					Aside = FMath::Max(Aside, FMath::Abs(Ends.Y));
+					continue;
+				}
+				// THE SHAFT AND ITS SPLINTERS ARE TWO COMPONENTS when only the shaft is high enough to cast a shadow, and
+				// `DrawnWith` answers the first alone.
+				TInlineComponentArray<const UInstancedStaticMeshComponent*> Parts(Look);
+				for (const UInstancedStaticMeshComponent* Bones : Parts)
+				{
+					for (int32 Index = 0; Index < Bones->GetInstanceCount(); ++Index)
+					{
+						FTransform Stands;
+						Bones->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
+						const float Long = Bones->PerInstanceSMCustomData[Index * ACataclysmModelLook::NumbersEach + LengthAt];
+						const FVector Ends = Stands.GetLocation() + Stands.GetUnitAxis(EAxis::X) * Long;
+						Farthest = FMath::Max(Farthest, Ends.X);
+						Aside = FMath::Max(Aside, FMath::Abs(Ends.Y));
+					}
 				}
 			}
 		}
@@ -660,9 +669,11 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowMercyTest, "Cataclysm.DeathBelow.
 		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
 		const FUser User(World, TEXT("Sword"));
 		UCataclysmStrikeSkill* Mercy = User.Learn<UCataclysmStrikeSkill>(Row);
-		const ACataclysmEnemyCharacter* Near = EnemyAt(World, FVector(1.6f * M, 0.0f, 0.0f));
+		// NONE BESIDE THE PLAYER WHEN A MINION DEALS IT: a minion whose player stands still goes for the enemy nearest the PLAYER
+		// (`ChooseByThreat`), so it would strike that one. The far one is out of the player's own reach.
+		const ACataclysmEnemyCharacter* Near = bByAMinion ? nullptr : EnemyAt(World, FVector(1.6f * M, 0.0f, 0.0f));
 		const ACataclysmEnemyCharacter* Far = EnemyAt(World, FVector(8.0f * M, 2.0f * M, 0.0f));
-		if (!TestTrue(TEXT("set-up: Mercy Stroke and two enemies") + With, Mercy && Near && Far))
+		if (!TestTrue(TEXT("set-up: Mercy Stroke and its enemies") + With, Mercy && (Near || bByAMinion) && Far))
 		{
 			return false;
 		}
