@@ -222,8 +222,8 @@ class Dark(Pile):
             light = self.light_on(c, np.repeat(away[None], len(c), 0), shone)
             self.colours[k][:, 3] = np.minimum(self.colours[k][:, 3], 1 - light)
 
-    def chain(self, points, link=15.0, thick=1.5, around=0, bends=8, surface="iron", sag=0.0):
-        """Forged links along a way: straight sides, round ends of `bends` / 2 corners each. `sag` lets it hang."""
+    def chain(self, points, link=15.0, thick=1.5, around=0, bends=8, surface="iron", sag=0.0, astride=False):
+        """Forged links along a way: straight sides, round ends of `bends` / 2 corners each. `sag` lets it hang. `astride`: for a chain of very many links, see `Pile.astride`."""
         way = np.asarray(points, float)
         if len(way) == 2 and sag:
             way = np.array((way[0], (way[0] + way[1]) / 2 - (0, 0, sag), way[1]))
@@ -234,15 +234,20 @@ class Dark(Pile):
         far = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(fine, axis=0), axis=1))))
         many = max(1, round(far[-1] / (link * 0.70)))
         ends = np.stack([np.interp(np.linspace(0, far[-1], many + 1), far, fine[:, k]) for k in range(3)], 1)
+        self.astride = astride
         half = max(bends // 2, int(np.ceil(self.sides(link * 0.29 + thick) / 2)))
+        around = max(around, self.sides(thick)) if astride else around
+        # HOW FAR OUTSIDE its circle a corner stands, of the link's bend and of its iron.
+        bend, round_ = (2 / (1 + np.cos(np.pi / (2 * half))), 2 / (1 + np.cos(np.pi / around))) if astride else (1, 1)
         a = np.radians(np.linspace(-90 + 90 / half, 90 - 90 / half, half))
         a, end = np.concatenate((a, a + np.pi)), np.repeat((1, -1), half)
         for k in range(many):
             along, middle = unit(ends[k + 1] - ends[k]), (ends[k] + ends[k + 1]) / 2
             side = unit(np.cross(along, (0.2, 0.1, 1) if abs(along[2]) < 0.9 else (1, 0.2, 0)))
             other = turn(side, along, 90 * (k % 2) + self.rng.uniform(-16, 16))
-            long, wide = link / 2 * self.rng.uniform(0.97, 1.04), link * 0.29
-            self.rope(middle + (end * (long - wide) + np.cos(a) * wide)[:, None] * along + (np.sin(a) * wide)[:, None] * other, thick, around, surface=surface, closed=True, soft=0.03)
+            long, wide = link / 2 * self.rng.uniform(0.97, 1.04), link * 0.29 * bend
+            self.rope(middle + (end * (long - wide) + np.cos(a) * wide)[:, None] * along + (np.sin(a) * wide)[:, None] * other, thick * round_, around, surface=surface, closed=True, soft=0.03)
+        self.astride = False
 
     def ring(self, middle, axis, radius, thick, around=0, bends=None, surface="worn"):
         """A ring of round iron, bright where hands have held it. No edge of it lies further than 2 mm from the true circle."""

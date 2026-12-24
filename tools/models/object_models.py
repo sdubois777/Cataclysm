@@ -63,7 +63,7 @@ CLOSE = {
 
 #: What a thing may have in one state, all its parts together (the coordinator's limits of 2026-12-23, 18:02): one wagon walks through a dungeon, the others
 #: stand once or twice on a floor.
-MOST, MORE = 15000, {"wagon": 25000}
+MOST, MORE = 15000, {"wagon": 25000, "anchor": 20000}
 
 #: Of these things only these states are written to files; the others are for the pictures.
 WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",), "arms": ("bell", "stone1", "stone2", "stone3", "ridge", "ridge_skull", "slab", "slab_broken")}

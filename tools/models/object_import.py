@@ -44,6 +44,8 @@ GLOW, SWELL, SWELL_SECONDS = 3.0, 0.14, 4.5
 CLOTH_SWINGS_CM = 5.0
 #: How many of its triangles a model keeps at each level. The engine sets the distances so that no change is seen.
 LEVELS = (1.0, 0.5, 0.2)
+#: A thing of very many triangles loses more of them at its second level.
+LEVELS_OF = {"SoulAnchor": (1.0, 0.4, 0.2)}
 #: Clouds that repeat, with their middle and how far they reach to both sides, and how many cm of a thing they cover.
 CLOUDS, CLOUDS_MIDDLE, CLOUDS_REACH, CLOUDS_CM = "/Game/Effects/Textures/T_FX_Noise", 0.64, 0.34, 34.0
 
@@ -203,7 +205,7 @@ def model(file, wears):
         settings.set_editor_property(name, value)
     meshes.set_lod_build_settings(made, 0, settings)
     levels = unreal.StaticMeshReductionOptions(auto_compute_lod_screen_size=True, reduction_settings=[
-        unreal.StaticMeshReductionSettings(percent_triangles=share, screen_size=1.0) for share in LEVELS])
+        unreal.StaticMeshReductionSettings(percent_triangles=share, screen_size=1.0) for share in LEVELS_OF.get(file.stem.split("_")[1], LEVELS)])
     if meshes.set_lods(made, levels) != len(LEVELS):
         raise RuntimeError(f"{file.stem} did not get its {len(LEVELS)} levels")
     if meshes.get_simple_collision_count(made):

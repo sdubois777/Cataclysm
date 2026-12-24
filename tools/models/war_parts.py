@@ -62,10 +62,17 @@ class Pile:
         self.rng = np.random.default_rng(seed)
         #: Every round thing in here: its radius and how many sides a full circle of it has. A test reads this.
         self.circles = []
+        #: While this is set, a circle's corners stand outside it as far as the middles of its edges stand inside: half the sides keep to the same 2 mm.
+        self.astride = False
+        self.circles_astride = []
         self.corners, self.faces, self.places, self.colours, self.count = [], [], [], [], 0
 
     def sides(self, radius, wanted=0):
         """How many sides a circle of this radius gets, and the note of it for the test."""
+        if self.astride:
+            many = max(wanted, sides_for(radius, 0.4))
+            self.circles_astride.append((float(radius), many))
+            return many
         many = max(wanted, sides_for(radius)) if self.fine else wanted
         self.circles.append((float(radius), many))
         return many

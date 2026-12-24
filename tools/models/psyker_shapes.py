@@ -9,28 +9,101 @@ from __future__ import annotations
 import numpy as np
 from altar_shapes import NOWHERE, stake
 from demon_parts import AHEAD, LEFT, UP, Block, Crack, Dark, Rock
-from field import Tube, noise
+from field import Ball, Tube, noise
 from war_parts import smooth_way, turn, unit
 
 MOST = 15000
+#: The coordinator's limit of 2026-12-24 for the anchor: its five chains of real links are most of it.
+MOST_ANCHOR = 20000
 
 
 # the Soul Anchor -------------------------------------------------------------------------------------------------------------
 
-#: The way of the stake from the floor to its bent head: thick, crooked, three metres high. The soul sits where its bars part.
-WAY = np.array(((-8, 4, -4), (4, -6, 58), (-6, 2, 118), (2, 4, 176), (-8, -4, 232), (10, 2, 276), (40, 8, 292)), float)
-SOUL = np.array((-1.0, 3.0, 165.0))
+#: The way of the stake from the floor to its head: thick, three metres high, BENT TWICE, below the split in it and under its head,
+#: so that no part of it stands upright. The soul sits between the two bends, where its bars part.
+WAY = np.array(((-26, 10, -6), (20, -9, 76), (-16, 5, 236), (12, 2, 273), (46, 8, 287)), float)
+SOUL = np.array((-1.0, 0.0, 165.0))
 #: Where the chains stand in the floor: a star, but no two alike.
 STAR = ((8, 148), (71, 138), (146, 154), (214, 142), (291, 150))
+
+
+def stake_at(z):
+    """Where the stake's middle is at a height."""
+    return np.array([np.interp(z, WAY[:, 2], WAY[:, k]) for k in (0, 1)] + [z])
+
+
+class Forged:
+    """A thick four-sided bar along a way, `wide` and `high` at each of its points, turned about itself by `twist` degrees from end to end."""
+
+    def __init__(self, way, wide, high, twist=0.0):
+        self.way, self.wide, self.high = np.asarray(way, float), np.asarray(wide, float) / 2, np.asarray(high, float) / 2
+        ahead = unit(np.gradient(self.way, axis=0))
+        side = unit(np.cross(ahead, LEFT + (0.02, 0, 0)))
+        turns = np.radians(np.linspace(0, twist, len(ahead)))[:, None]
+        self.side = np.cos(turns) * side + np.sin(turns) * np.cross(ahead, side)
+        self.top = np.cross(ahead, self.side)
+
+    def box(self):
+        most = max(self.wide.max(), self.high.max()) * 1.2
+        return self.way.min(0) - most, self.way.max(0) + most
+
+    def __call__(self, p):
+        out = np.full(p.shape[:-1], 1e3)
+        for k in range(len(self.way) - 1):
+            line = self.way[k + 1] - self.way[k]
+            t = np.clip((p - self.way[k]) @ line / (line @ line), 0, 1)
+            off = p - self.way[k] - t[..., None] * line
+            wide, high = (one[k] + (one[k + 1] - one[k]) * t for one in (self.wide, self.high))
+            side, top = (unit(one[k] + one[k + 1]) for one in (self.side, self.top))
+            # NEARLY SQUARE, its four edges struck round; past an end it is as far as the end is.
+            across = ((np.abs(off @ side) / wide) ** 5 + (np.abs(off @ top) / high) ** 5) ** 0.2
+            past = np.abs(off @ unit(line))
+            np.minimum(out, np.maximum((across - 1) * np.minimum(wide, high), past - 0.4), out=out)
+        return out
+
+    def struck(self, rock, many, seed):
+        """HAMMER MARKS: shallow round dents a hand's breadth wide, one beside the other on all four sides."""
+        rng = np.random.default_rng(seed)
+        far = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(self.way, axis=0), axis=1))))
+        for n in range(many):
+            s = (n + rng.uniform(0.1, 0.9)) / many * far[-1]
+            at, side, top = (np.array([np.interp(s, far, one[:, k]) for k in range(3)]) for one in (self.way, self.side, self.top))
+            wide, high = (np.interp(s, far, one) for one in (self.wide, self.high))
+            face = int(rng.integers(4))
+            out, half, along, reach = ((side, wide, top, high), (top, high, side, wide))[face % 2]
+            out = unit(out) * (1 if face < 2 else -1)
+            round_, deep = rng.uniform(8, 15), rng.uniform(0.7, 1.7)
+            rock.field.cut(Ball(at + out * (half + round_ - deep) + along * reach * rng.uniform(-0.6, 0.6), (round_,) * 3), 0.5)
+
+
+def shaft(p, low, high, wide, seed, most, marks, torn=None):
+    """The stake from one height to another. `torn`: the height at which it snapped, and the side of the break that stays (1 above it, -1 below)."""
+    heights = np.unique(np.concatenate((np.linspace(low, high, 9), [z for z in WAY[:, 2] if low < z < high])))
+    way = np.array([stake_at(z) for z in heights])
+    # A BEND is a short curve on its outer side: iron does not fold like paper.
+    fine = smooth_way(way, 4 * len(way))
+    s = np.linspace(0, 1, len(fine))
+    thick = np.interp(s, np.linspace(0, 1, len(wide)), wide)
+    bar = Forged(fine, thick, thick * 0.90, 24)
+    rock = Rock(*(edge + off for edge, off in zip(bar.box(), (-6, 6), strict=True)), 1.05, seed)
+    rock.add(bar)
+    bar.struck(rock, marks, seed)
+    if torn:
+        z, keeps = torn
+        # TORN IRON ends in long uneven teeth.
+        edge = rock.points[..., 2] - z - 9 * noise(rock.points * (1, 1, 0.15), 7, 5) - 3 * noise(rock.points, 2.6, 6)
+        rock.field.d = np.maximum(rock.field.d, -keeps * edge).astype(np.float32)
+    p.stone(rock, most, rough=0.10, chips=3.0, ash=0.35, surface="iron", pale=0.22)
 
 
 def mound(p, seed, most, high=26):
     """The floor where the stake was driven in: its slabs broken and thrown up round it."""
     rng = np.random.default_rng(seed)
-    rock = Rock((-74, -74, -8), (74, 74, 62), 1.8, seed)
+    foot = stake_at(0) * 0.8
+    rock = Rock((-96, -80, -8), (74, 86, 62), 1.8, seed)
     for k in range(7):
         a, r = 2 * np.pi * (k + rng.uniform(-0.3, 0.3)) / 7, rng.uniform(24, 38)
-        block = Block((np.cos(a) * r, np.sin(a) * r, high * 0.35), (rng.uniform(30, 46), rng.uniform(28, 42), 17), UP, np.degrees(a), (0.9, 0.9), 5, seed * 10 + k, 0.14)
+        block = Block(foot + (np.cos(a) * r, np.sin(a) * r, high * 0.35), (rng.uniform(30, 46), rng.uniform(28, 42), 17), UP, np.degrees(a), (0.9, 0.9), 5, seed * 10 + k, 0.14)
         block.normals = turn(block.normals, (-np.sin(a), np.cos(a), 0), -rng.uniform(18, 40))
         rock.add(block)
     p.stone(rock, most)
@@ -40,8 +113,6 @@ def bars(p, low, high, apart, twist, seed, gone=(), bent=None):
     """Four bars that part, wind round the soul and meet again: the stake split open.
 
     `bent` says of a bar how far it was forced aside (degrees), how many times farther out, and after how many of its seven points it is torn off."""
-    way = smooth_way(WAY, 60)
-    where = lambda z: np.array([np.interp(z, way[:, 2], way[:, k]) for k in (0, 1)] + [z])  # noqa: E731
     rng = np.random.default_rng(seed)
     for k in range(4):
         points = []
@@ -51,7 +122,7 @@ def bars(p, low, high, apart, twist, seed, gone=(), bent=None):
             # WHERE THE SOUL'S FACE IS, two bars stand beside it and none before it.
             a = np.radians(45 + 90 * k + twist * (s - 0.55) + rng.uniform(-5, 5) + aside * forced)
             out = 5.5 + apart * forced * farther
-            points.append(where(low + (high - low) * s) + out * np.array((np.cos(a), np.sin(a), 0)))
+            points.append(stake_at(low + (high - low) * s) + out * np.array((np.cos(a), np.sin(a), 0)))
         points = np.array(points)
         if k in (bent or {}):
             points = points[: bent[k][2]]
@@ -61,54 +132,42 @@ def bars(p, low, high, apart, twist, seed, gone=(), bent=None):
         p.iron(points, 7.0, 6.2, (np.cos(k), np.sin(k), 0.1), 1.3, 26, 0.5)
 
 
-def shaft(p, part, wide, surface="iron"):
-    p.iron(part, wide, np.asarray(wide) * 0.88, AHEAD, 2.6, 26, 0.9, surface)
+#: A link of its chains is so long between the middles of its ends' iron and so thick from its middle: outside it measures 17 cm, of iron 3.7 cm
+#: thick. Smaller ones look like a rope from the game's camera.
+LINK, IRON = 13.3, 1.85
 
 
-#: How long a link of its chains is, in cm.
-LINK = 44.0
-
-
-def tie_rod(p, root, end):
-    """A forged rod with an eye at its lower end, in which the chain hangs: it is thin before the soul, where a chain would hide it."""
-    root, end = np.asarray(root, float), np.asarray(end, float)
-    way = unit(end - root)
-    side = unit(np.cross(way, UP + (0.05, 0.02, 0)))
-    p.rope([root, root + (end - root) * 0.5 + side * 1.2, end - way * 7], 2.6, 0, surface="iron")
-    p.ring(end, side, 7.5, 2.3)
+def chained(p, points, sag=0.0):
+    p.chain(points, LINK, IRON, bends=10, sag=sag, astride=True)
 
 
 def anchor_iron(p, cracked):
-    low = [q for q in WAY if q[2] < 125]
-    shaft(p, low, (25, 23, 18))
-    shaft(p, WAY[4:], (17, 14, 7))
     # CRACKED: the two bars before the soul were forced apart, one of them is torn off above, so that it lies open to the front.
     bars(p, 108, 232, 28, 60, 12, bent={0: (38, 2.1, 5), 3: (-40, 2.0, 7)} if cracked else None)
     # RINGS hold the parted bars together above and below, and one lies loose over the stake's foot.
-    for at, axis, radius in ((WAY[2] - (0, 0, 2), (0.1, 0.05, 1), 15.5), (WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14)):
+    collar = stake_at(230)
+    for at, axis, radius in ((stake_at(108), (-0.2, 0.08, 1), 15.5), (collar, (-0.12, 0.1, 1), 14)):
         p.hoop(at, axis, radius, 5, 8, 20)
-    p.ring((3, -5, 48), (0.35, -0.2, 1), 20, 3.0)
-    # BRIGHT where a hammer struck the stakes and where the first link hangs in the rod's eye.
-    struck = []
+    p.ring(stake_at(48) + (2, 0, 0), (0.55, -0.35, 1), 21, 3.0)
+    # BRIGHT where a hammer struck: the stakes' heads and the great stake's two bends; and where the first link hangs at the collar.
+    struck = [(stake_at(66), 34), (stake_at(250), 34)]
     for k, (a, far) in enumerate(STAR):
         a = np.radians(a)
         out = np.array((np.cos(a), np.sin(a), 0))
-        root = WAY[4] * (1, 1, 0) + out * 13 + (0, 0, 226 - 5 * k)
-        foot = out * far + (0, 0, 14)
-        if cracked and k in (0, 4):
-            # TORN: a short end hangs from the ring, the rest lies on the floor at its stake.
-            side = np.array((-out[1], out[0], 0)) * (30 if k == 0 else -34)
-            end = root + out * 9 - (0, 0, 88)
-            tie_rod(p, root, end)
-            p.chain([end, end - (0, 0, 32)], LINK, 3.8)
-            p.chain([out * far + (0, 0, 10), out * far * 0.80 + side * 0.7 + (0, 0, 4), out * far * 0.62 + side * 1.4 + (0, 0, 4)], LINK, 3.8)
+        side = np.array((-out[1], out[0], 0))
+        # AN EYE stands out from the collar for each chain.
+        root, foot = collar + out * 20.5 - (0, 0, 1.5), out * far + (0, 0, 15)
+        p.ring(root, side, 5.6, 1.9)
+        if k == 0 or (cracked and k == 4):
+            # TORN after a third of its way: a short end hangs from the collar, the rest lies on the floor at its stake. One is torn from the start.
+            chained(p, [root, root + out * 3 - (0, 0, 60 if k else 82)])
+            to = side * (30 if k == 0 else -34)
+            chained(p, [out * far + (0, 0, 11), out * far * 0.86 + to * 0.4 + (0, 0, 4), out * far * 0.62 + to * 1.4 + (0, 0, 4), out * far * 0.44 + to * 1.1 + (0, 0, 4)])
         else:
-            # NO TWO ALIKE: the rod is longer or shorter, and the chain below it hangs more or less.
-            end = root + (foot - root) * (0.50 + 0.05 * (k % 3)) - (0, 0, 5)
-            tie_rod(p, root, end)
-            p.chain([end, foot], LINK, 3.8, sag=4 + 2 * (k % 3))
-        stake(p, foot[:2] + out[:2] * 4, out + (0, 0, 2.0), 20)
-        struck += [(foot + out * 4 + (0, 0, 9), 10), (end, 13), (root, 8)]
+            # ONE IS PULLED TIGHT, the others hang, no two alike.
+            chained(p, [root, foot], (0, 0, 17, 11, 23)[k])
+        stake(p, foot[:2] + out[:2] * 3, out + (0, 0, 2.0), 20)
+        struck += [(foot + out * 3 + (0, 0, 9), 10), (root, 9)]
     p.rubbed(*struck)
 
 
@@ -142,9 +201,16 @@ def soul(p, at=SOUL, burn=1.0):
         p.colours[k][:, 3] = 1 - burn * np.where(known, hot[np.clip(corner, 0, rows * around - 1)], 0.3)
 
 
+def stake_whole(p):
+    """What is one piece of iron: the foot up to where it splits, and the head from where the bars meet again."""
+    shaft(p, -6, 114, (27, 25, 23, 19), 62, 1000, 34)
+    shaft(p, 226, 287, (17, 17, 14, 11, 6), 63, 600, 15)
+
+
 def anchor_whole():
     p = Dark(601)
     mound(p, 61, 900)
+    stake_whole(p)
     anchor_iron(p, False)
     soul(p)
     p.drop_unseen()
@@ -154,6 +220,7 @@ def anchor_whole():
 def anchor_cracked():
     p = Dark(601)
     mound(p, 61, 900)
+    stake_whole(p)
     anchor_iron(p, True)
     soul(p)
     p.drop_unseen()
@@ -164,12 +231,13 @@ def anchor_broken():
     """Snapped above its foot: the stump stands to the knee, the upper part lies beside it with its bars sprung open, empty."""
     p = Dark(603)
     mound(p, 61, 900)
-    p.iron([WAY[0], (2, -4, 26), (5, -7, 44)], (25, 24, 13), (22, 21, 9), AHEAD, 2.6, 22, 1.4)
+    shaft(p, -6, 74, (27, 26, 25), 62, 700, 20, torn=(50, -1))
     first = p.piece()
-    shaft(p, WAY[4:], (17, 14, 7))
+    shaft(p, 226, 287, (17, 17, 14, 11, 6), 63, 600, 15)
+    shaft(p, 40, 114, (25, 23, 19), 64, 600, 18, torn=(58, 1))
     bars(p, 108, 232, 30, 60, 12, (1, 3))
-    p.hoop(WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14, 5, 8, 20)
-    p.iron([(2, 0, 74), (-6, 2, 118)], (12, 19), (9, 17), AHEAD, 2.6, 22, 1.4)
+    p.hoop(stake_at(230), (-0.12, 0.1, 1), 14, 5, 8, 20)
+    p.hoop(stake_at(108), (-0.2, 0.08, 1), 15.5, 5, 8, 20)
     p.lay(first, LEFT, 84)
     p.lay(first, UP, 38)
     p.lay(first, to=(-66, 26, 0))
@@ -179,8 +247,8 @@ def anchor_broken():
         a = np.radians(a)
         out, side = np.array((np.cos(a), np.sin(a), 0)), np.array((-np.sin(a), np.cos(a), 0)) * p.rng.uniform(-26, 26)
         stake(p, (out * (far + 4))[:2], out * 1.3 + (0, 0, 1.5), 18)
-        p.chain([out * far + (0, 0, 9), out * far * 0.82 + side + (0, 0, 3), out * far * 0.62 + side * 1.6 + (0, 0, 3)], LINK, 3.8)
-    p.rubbed(*[(np.array((np.cos(np.radians(a)), np.sin(np.radians(a)), 0)) * (far + 6) + (0, 0, 20), 10) for a, far in STAR], (WAY[0] + (9, -8, 44), 16))
+        chained(p, [out * far + (0, 0, 9), out * far * 0.82 + side + (0, 0, 4), out * far * 0.62 + side * 1.6 + (0, 0, 4), out * far * 0.42 + side * 1.2 + (0, 0, 4)])
+    p.rubbed(*[(np.array((np.cos(np.radians(a)), np.sin(np.radians(a)), 0)) * (far + 6) + (0, 0, 20), 10) for a, far in STAR], (stake_at(50), 16))
     p.drop_unseen()
     return {"broken": (p, NOWHERE, NOWHERE)}
 

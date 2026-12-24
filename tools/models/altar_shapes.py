@@ -314,6 +314,8 @@ def hand(palm, looks, arm, size, seed, left):
 
 #: How far each wrist bends as its hand closes, in degrees, and which way each part of a finger then points: 0 ahead, 90 out of the palm, 180 back to the wrist.
 WRISTS, FOLDS = (16, 26, 20), (84, 182, 262)
+#: Where the last line of light in a fist is broken, along its length from 0 to 1.
+LINE_GAPS = (0.35, 0.75)
 #: Where the four knuckles of a fist lie across the hand, and how long each finger is beside the others.
 KNUCKLES, FINGERS_LONG = (-9.3, -3.1, 3.1, 9.0), (0.96, 1.08, 1.02, 0.86)
 
@@ -385,13 +387,14 @@ def hands(closed):
         if closed:
             # NO LIGHT IS LEFT but one dull red line between two fingers: what the hand took still burns in it.
             first = len(p.faces)
-            way = smooth_way(line, 11)
-            p.rope(way, 0.70 * size, 5, count=11, surface="iron", soft=0.0)
+            way = smooth_way(line, 21)
+            p.rope(way, 0.70 * size, 5, count=21, surface="iron", soft=0.0)
             points = np.vstack(p.corners)
             for face, colour in zip(p.faces[first:], p.colours[first:], strict=True):
-                # IT DIES AWAY toward both its ends.
-                along = np.linalg.norm(points[list(face)][:, None] - way, axis=-1).argmin(1) / 10
-                colour[:, 3] = 1 - 0.95 * np.sin(np.pi * np.clip(along, 0.06, 0.94)) ** 0.8
+                # IT DIES AWAY toward both its ends, and in two dark gaps: three pieces, none as long as another.
+                along = np.linalg.norm(points[list(face)][:, None] - way, axis=-1).argmin(1) / 20
+                whole = np.clip(np.min([np.abs(along - gap) for gap in LINE_GAPS], 0) * 10 - 0.5, 0, 1)
+                colour[:, 3] = 1 - 0.95 * whole * np.sin(np.pi * np.clip(along, 0.06, 0.94)) ** 0.8
         # THE ARM rises steeply out of the stone: two forged bars like the bones of a forearm, a torn cuff where they end in the wrist.
         side = unit(np.cross(up, ahead))
         wrist = palm - ahead * 15 * size - up * 19 * size

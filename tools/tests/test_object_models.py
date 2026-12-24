@@ -210,8 +210,32 @@ def test_the_soul_anchors_iron_and_soul_leave_room_for_the_stone_at_its_foot(cra
     pile = demon_parts.Dark(1)
     psyker_shapes.anchor_iron(pile, cracked)
     psyker_shapes.soul(pile)
-    assert pile.triangles() <= psyker_shapes.MOST
-    assert 280 <= max(c[:, 2].max() for c in pile.corners) <= 320, "the page says three metres high"
+    # THE STAKE ITSELF AND THE STONE at its foot come from Blender: at most 2,500 more.
+    assert pile.triangles() + 2500 <= psyker_shapes.MOST_ANCHOR
+    assert 280 <= psyker_shapes.WAY[-1][2] <= 320, "the page says three metres high"
+
+
+def test_the_soul_anchors_stake_is_bent_twice_and_stands_upright_nowhere():
+    ways = np.diff(psyker_shapes.WAY, axis=0)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    # HOW FAR EACH PIECE of it leans, and which way: over, back and over again.
+    assert (np.degrees(np.arccos(ways[:, 2])) > 9).all()
+    turns = np.degrees(np.arccos((ways[:-1] * ways[1:]).sum(1)))
+    assert (turns[:2] > 35).all()
+
+
+def test_each_chain_of_the_soul_anchor_runs_as_real_links_from_the_collar_to_its_peg():
+    pile = demon_parts.Dark(1)
+    psyker_shapes.chained(pile, [(20, 0, 226), (148, 0, 15)], 11)
+    links = pile.corners
+    assert len(links) > 20
+    long = [np.linalg.norm(c[:, None] - c[None], axis=-1).max() for c in links]
+    assert min(long) > 16 and max(long) < 18.5
+    middles = np.array([c.mean(0) for c in links])
+    # EACH HANGS IN THE NEXT: their middles are nearer than a link is long. The chain sags below the straight line.
+    assert np.linalg.norm(np.diff(middles, axis=0), axis=1).max() < min(long) - 2 * psyker_shapes.IRON
+    straight = 226 + (middles[:, 0] - 20) * (15 - 226) / 128
+    assert 4 < (straight - middles[:, 2]).max() < 25
 
 
 def test_the_beacon_is_within_its_limits_and_as_high_as_the_page_says():
@@ -499,6 +523,8 @@ def test_no_edge_of_a_round_thing_leaves_its_circle_by_more_than_two_millimetres
         for radius, sides in pile.circles:
             assert off_the_circle(radius, sides) <= 0.2 + 1e-6, (name, radius, sides)
             counted += 1
+        # CORNERS OUTSIDE the circle and the middles of the edges inside it, each by half of that.
+        assert all(off_the_circle(radius, sides) <= 0.4 + 1e-6 for radius, sides in pile.circles_astride), name
     assert counted > 300
 
 
