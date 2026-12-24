@@ -84,6 +84,17 @@ def test_its_pull_is_the_models_and_can_be_left_in_time():
     assert needed <= constant("PullWindUpSeconds", HEADER)
 
 
+
+def test_it_does_not_pull_at_one_who_could_not_walk_out():
+    """A circle nearer than this lies over somebody who stands in the group already."""
+    pull, _ = abilities("Angler")
+    walked = (warning_seconds(pull) - REACTION_ALLOWANCE) * WALK_OUT_SPEED
+    least = pull.params["Radius"] + PLAYER_BODY_RADIUS - walked
+    assert least * CM_PER_METRE <= constant("PullMiddleAtLeastCm", HEADER)
+    assert constant("PullMiddleAtLeastCm", HEADER) < constant("PullMiddleFromThePlayerCm", HEADER)
+    assert "Along >= PullMiddleAtLeastCm" in source(CPP)
+
+
 @pytest.mark.parametrize(("seconds", "way_out_cm"), [
     ("StampWarningSeconds", "StampRadiusCm"),
 ])

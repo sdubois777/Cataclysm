@@ -6,12 +6,19 @@
 
 #include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmFloorSourceCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmWatcherCharacter.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Empire/CataclysmEmpireRun.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmBossBar.h"
+#include "Misc/ScopeExit.h"
 #include "Save/CataclysmSaveApply.h"
+#include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
 /** The Watcher, the boss of the Void's ordinary boss floors, in the Void Nexus's round room, 18 m to its wall. 2026-12-23. */
@@ -74,6 +81,97 @@ namespace CataclysmWatcherTest
 			EachStep();
 		});
 	}
+
+	/**
+	 * The last floor of a dungeon a player entered, filled as the game fills one: `SpawnPlacedCreature` chose its boss's class.
+	 * A tier 1 run, `EnemyScale` 0, so the floor holds its boss and nothing else. Of type Cataclysm it is that Cataclysm's own.
+	 */
+	struct FAFilledBossFloor
+	{
+		FAFilledBossFloor(FAutomationTestBase& Test, ECataclysmType Sender, ECataclysmDungeonType Type,
+						  ECataclysmDungeonSubType SubType)
+		{
+			World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("set-up: a test world"), World))
+			{
+				return;
+			}
+			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+			APlayerController* Controller = World->SpawnActor<APlayerController>();
+			ACataclysmPlayerCharacter* Player =
+				World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			ACataclysmDungeonGameMode* Made = World->SpawnActor<ACataclysmDungeonGameMode>();
+			UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+			if (!Test.TestTrue(TEXT("set-up: a player and a game mode"), State && Controller && Player && Made && Run))
+			{
+				return;
+			}
+			Controller->SetPlayerState(State);
+			Controller->Possess(Player);
+			const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
+			Run->Begin(1);
+			Run->AdvanceDay();
+			Made->SetEmpireRunForTests(Run);
+			Made->EnemyScale = 0.0f;
+
+			const bool bTheCataclysms = Type == ECataclysmDungeonType::Cataclysm;
+			int32 DungeonId = INDEX_NONE;
+			if (bTheCataclysms)
+			{
+				Run->ActiveCataclysms = {Sender};
+				DungeonId = Run->OpenTheBossForPractice(Sender);
+			}
+			else if (FCataclysmDungeon* Dungeon = Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& One)
+					 { return One.SubType != ECataclysmDungeonSubType::CowLevel; }))
+			{
+				Dungeon->Floors = 2;
+				Dungeon->Type = Type;
+				Dungeon->Cataclysm = Sender;
+				Dungeon->SubType = SubType;
+				Dungeon->Modifiers.Reset();
+				Dungeon->ModifierScore = 0.0f;
+				DungeonId = Dungeon->DungeonId;
+			}
+			if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), Made->EnterEmpireDungeon(DungeonId))
+				|| !Test.TestTrue(TEXT("set-up: its last floor"), bTheCataclysms || Made->GoToFloor(2)))
+			{
+				return;
+			}
+			Mode = Made;
+			for (ACataclysmEnemyCharacter* One : Made->FloorEnemies)
+			{
+				if (IsValid(One) && One->RarityStep >= ACataclysmEnemyCharacter::FirstBossRarityStep)
+				{
+					Boss = One;
+				}
+			}
+			Test.TestNotNull(TEXT("set-up: its boss stands"), Boss);
+		}
+
+		~FAFilledBossFloor()
+		{
+			if (World)
+			{
+				World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+			}
+		}
+
+		FAFilledBossFloor(const FAFilledBossFloor&) = delete;
+		FAFilledBossFloor& operator=(const FAFilledBossFloor&) = delete;
+
+		/** Whether a Gatekeeper at the Boss rung would be the Gatekeeper here, were this floor's dungeon the Void's. */
+		bool WouldBeTheGatekeeperEvenInTheVoid() const
+		{
+			Mode->DungeonCataclysm = ECataclysmType::Void;
+			const TSubclassOf<ACataclysmEnemyCharacter> Kind =
+				ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Gatekeeper);
+			return Mode->ClassAtRungHere(Kind, ACataclysmEnemyCharacter::FirstBossRarityStep) == Kind;
+		}
+
+		UWorld* World = nullptr;
+		ACataclysmDungeonGameMode* Mode = nullptr;
+		ACataclysmEnemyCharacter* Boss = nullptr;
+	};
 }
 
 #define CATACLYSM_WATCHER_TEST(TestClass, TestName) \
@@ -231,6 +329,72 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyesTest, "Cataclysm.Watcher.TheEyesItDr
 	return true;
 }
 
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyeIsAThingTest, "Cataclysm.Watcher.AnEyeIsAThingTheFloorsRulesCountOnce")
+{
+	using namespace CataclysmWatcherTest;
+	using Vital = UCataclysmVitalAttributeSet;
+	using Effects = UCataclysmDungeonModifierEffects;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	ACataclysmDungeonGameMode* Mode = Boss ? CataclysmVoidNexusTest::GiveTheRoomADungeon(*this, Fight) : nullptr;
+	if (!Mode)
+	{
+		return false;
+	}
+	const auto Read = [](const ACataclysmEnemyCharacter* Whose, const FGameplayAttribute& What)
+	{
+		return Whose->GetAbilitySystemComponent()->GetNumericAttribute(What);
+	};
+	const FGameplayAttribute Damage = UCataclysmCombatAttributeSet::GetAttackDamageAttribute();
+	const FGameplayAttribute MaxHealth = Vital::GetMaxHealthAttribute();
+
+	// A FLOOR THAT DOUBLES EVERY CREATURE'S DAMAGE AND HAS GIVEN THIS ONE THREE TIMES ITS HEALTH.
+	const float Own = Boss->OwnAttackDamage();
+	const float OwnHealth = Read(Boss, MaxHealth);
+	Boss->SetFloorDepthDamageMultiplier(2.0f);
+	Boss->GetAbilitySystemComponent()->SetNumericAttributeBase(MaxHealth, OwnHealth * 3.0f);
+	TestEqual(TEXT("set-up: the Watcher hits twice as hard"), Read(Boss, Damage), Own * 2.0f, 0.1f);
+	FEye* Eye = Boss->DropAnEye();
+	if (!TestNotNull(TEXT("set-up: an eye"), Eye))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the eye's hit is the Watcher's own**"), Read(Eye, Damage), Own, 0.1f);
+	Eye->SetFloorDepthDamageMultiplier(2.0f);
+	TestEqual(TEXT("**and the floor doubles it once**"), Read(Eye, Damage), Read(Boss, Damage), 0.1f);
+	TestEqual(TEXT("**its health is 2% of the Watcher's own**"), Read(Eye, MaxHealth), OwnHealth * 0.02f, 1.0f);
+
+	TestTrue(TEXT("**it is one of the things a rule sets down**"), Eye->IsA<ACataclysmFloorSourceCharacter>());
+	TestNotNull(TEXT("and the one with a brain"), Cast<ACataclysmEnemyController>(Eye->GetController()));
+
+	// VOLATILE EVOLUTION, sure of every roll, over a wounded eye and a wounded Imp.
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmImpCharacter* Imp = Fight.Room.World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(), Fight.Room.At(90.0, 1200.0, 100.0), FRotator::ZeroRotator, Spawn);
+	IConsoleVariable* Roll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.VolatileEvolutionRoll"));
+	if (!TestTrue(TEXT("set-up: an Imp, and a roll that can be pinned"), Imp && Roll))
+	{
+		return false;
+	}
+	const FString RollBefore = Roll->GetString();
+	ON_SCOPE_EXIT { Roll->Set(*RollBefore, ECVF_SetByConsole); };
+	Roll->Set(TEXT("0"), ECVF_SetByConsole);
+	Imp->SetHealth(1000.0f);
+	WoundTo(Imp, 0.5f);
+	WoundTo(Eye, 0.5f);
+	Mode->FloorBrief.Modifiers = {FName(Effects::VolatileEvolutionKey)};
+	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	TestTrue(TEXT("CONTROL: the Imp rose in rank"), Imp->RarityStep > 0);
+	TestEqual(TEXT("**the eye did not**"), Eye->RarityStep, 0);
+
+	Boss->SetIsAnIllusion(true);
+	const FEye* Harmless = Boss->DropAnEye();
+	TestTrue(TEXT("**an illusion's eye is an illusion**"), Harmless && Harmless->IsAnIllusion());
+	TestFalse(TEXT("CONTROL: the other is none"), Eye->IsAnIllusion());
+	return true;
+}
+
 CATACLYSM_WATCHER_TEST(FCataclysmWatcherLaneTest, "Cataclysm.Watcher.ADroppedEyeBurnsThreeLanesInItsFifteenSeconds")
 {
 	using namespace CataclysmWatcherTest;
@@ -361,6 +525,42 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherPlacedTest, "Cataclysm.Watcher.AVoidBoss
 	// AND THE FLOOR KNOWS IT AS ITS BOSS.
 	FWatcher* Placed = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
 	TestTrue(TEXT("a floor's rules know it for a boss"), Placed && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Placed));
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherOnFilledFloorsTest, "Cataclysm.Watcher.TheLastFloorOfAVoidDungeonIsFilledWithItAndNoLairNorTheNexussArena")
+{
+	using namespace CataclysmWatcherTest;
+	{
+		const FAFilledBossFloor Void(*this, ECataclysmType::Void, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None);
+		if (!Void.Boss)
+		{
+			return false;
+		}
+		TestTrue(TEXT("**the boss put on the floor is the Watcher**"), Void.Boss->GetClass() == FWatcher::StaticClass());
+		TestTrue(TEXT("and the floor's boss"), Void.Mode->FloorBossNow() == Void.Boss);
+		TestFalse(TEXT("there the rule holds"), Void.WouldBeTheGatekeeperEvenInTheVoid());
+	}
+	{
+		const FAFilledBossFloor Lair(*this, ECataclysmType::Death, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Horde);
+		if (!Lair.Boss)
+		{
+			return false;
+		}
+		TestTrue(TEXT("CONTROL: a lair"), Lair.Mode->IsALair());
+		TestTrue(TEXT("**holds the Gatekeeper**"), Lair.Boss->GetClass() == ACataclysmGatekeeperCharacter::StaticClass());
+		TestTrue(TEXT("whoever sent it"), Lair.WouldBeTheGatekeeperEvenInTheVoid());
+	}
+	{
+		const FAFilledBossFloor Arena(*this, ECataclysmType::Void, ECataclysmDungeonType::Cataclysm, ECataclysmDungeonSubType::None);
+		if (!Arena.Boss)
+		{
+			return false;
+		}
+		TestTrue(TEXT("CONTROL: the Void's own boss's floor"), Arena.Mode->IsTheCataclysmBossFloor());
+		TestTrue(TEXT("**holds the Void Nexus**"), Arena.Boss->GetClass() == ACataclysmVoidNexusCharacter::StaticClass());
+		TestTrue(TEXT("and no Watcher by the rule either"), Arena.WouldBeTheGatekeeperEvenInTheVoid());
+	}
 	return true;
 }
 

@@ -98,8 +98,39 @@ CATACLYSM_ANGLER_TEST(FCataclysmAnglerPlaceTest, "Cataclysm.Angler.ItsCircleLies
 
 	// A GROUP THAT IS NEARER THAN 4 M is not pulled past.
 	PutAGroupsImp(Fight, Mode, 3, 270.0, 250.0);
-	Angler->FindsAPlaceFor(*Fight.Player, Place);
+	TestTrue(TEXT("and it finds a place yet"), Angler->FindsAPlaceFor(*Fight.Player, Place));
 	TestTrue(TEXT("**never past the group**"), FVector::Dist2D(Place, Fight.Room.At(270.0, 250.0, 0.0)) < 5.0);
+	return true;
+}
+
+CATACLYSM_ANGLER_TEST(FCataclysmAnglerInTheGroupTest, "Cataclysm.Angler.AtAPlayerWhoStandsInAGroupItShootsAndDoesNotPull")
+{
+	using namespace CataclysmAnglerTest;
+	FNexusFight Fight(*this);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	FAngler* Angler = StandTheAngler(*this, Fight, Mode, /*bWithItsBrain=*/true);
+	const ACataclysmEnemyController* Brain = Angler ? Cast<ACataclysmEnemyController>(Angler->GetController()) : nullptr;
+	ACataclysmImpCharacter* Imp = Brain ? PutAGroupsImp(Fight, Mode, 1, 0.0, 100.0) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an Angler with its brain, and a group"), Imp))
+	{
+		return false;
+	}
+	const FVector Stands = Fight.Player->GetActorLocation();
+	const auto Does = [&](float Seconds)
+	{
+		TSet<int32> Begun;
+		Fight.Pass(Angler, Seconds, [&]
+		{
+			Fight.Player->SetActorLocation(Stands);
+			Begun.Add(Brain->WindingUpAbility);
+		});
+		return Begun;
+	};
+	const TSet<int32> Beside = Does(6.0f);
+	TestFalse(TEXT("**a group 1 m from the player: no pull**"), Beside.Contains(FAngler::PullAbility));
+	TestTrue(TEXT("**it shoots**"), Beside.Contains(FAngler::BoltAbility));
+	Imp->SetActorLocation(FNexusFight::Standing(*Imp, Fight.Room.At(0.0, 400.0, 0.0)));
+	TestTrue(TEXT("CONTROL: 4 m from them it pulls"), Does(6.0f).Contains(FAngler::PullAbility));
 	return true;
 }
 

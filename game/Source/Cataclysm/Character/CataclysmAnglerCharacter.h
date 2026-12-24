@@ -64,6 +64,8 @@ public:
 	static constexpr float PullRadiusCm = 500.0f;
 	/** From the player to the circle's middle, so that they stand 1 m inside its edge. */
 	static constexpr float PullMiddleFromThePlayerCm = 400.0f;
+	/** NEARER THAN THIS THERE IS NO PULL: 5 m and the player's 42 cm, less what they walk in 0.9 s, are 227 cm. */
+	static constexpr float PullMiddleAtLeastCm = 230.0f;
 	static constexpr float PullWindUpSeconds = 1.3f;
 	static constexpr float PullCooldownSeconds = 10.0f;
 	static constexpr float PullDamagePercent = 100.0f;
@@ -72,7 +74,10 @@ public:
 	static constexpr float RestAfterAPullSeconds = 4.0f;
 	static const TCHAR* PullTags;
 
-	/** Where the circle for this target would lie, on the floor; false when a wall stands before its middle. */
+	/**
+	 * Where the circle for this target would lie, on the floor; false when a wall stands before its middle, and when the group
+	 * is so near that nobody could walk out of the circle in time.
+	 */
 	bool FindsAPlaceFor(const AActor& Target, FVector& OutPlace) const;
 
 	/** Those it is dragging now. For the tests. */

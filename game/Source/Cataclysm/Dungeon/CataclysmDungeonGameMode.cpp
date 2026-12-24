@@ -29760,6 +29760,13 @@ void ACataclysmDungeonGameMode::StepVolatileEvolution(ACataclysmPlayerCharacter*
 			continue;
 		}
 
+		// NOR WHAT A RULE SET DOWN, an eye the Watcher dropped or a flower: a thing and not a creature. Ruled by the
+		// coordinating session on 2026-12-23.
+		if (Creature->IsA<ACataclysmFloorSourceCharacter>())
+		{
+			continue;
+		}
+
 		// ONE CREATURE MUTATES ONCE, and the membership is what says so. Ruled under the
 		// project owner's delegation; the row says only that enemies have a chance.
 		if (VolatileEvolutionMutated.Contains(Creature))

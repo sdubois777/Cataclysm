@@ -20,7 +20,6 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
-#include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -89,12 +88,6 @@ namespace
 			// NOR A RISEN OF THE DEATH ARENA, for the same reason: it names no row, and the dungeon puts it back by its
 			// tag (`ACataclysmDungeonGameMode::ClassToRestore`). Slice 2b of the Death boss.
 			if (Class->IsChildOf(ACataclysmGraveRisenCharacter::StaticClass()))
-			{
-				continue;
-			}
-
-			// NOR AN EYE THE WATCHER DROPPED, which names no row either and which no save keeps.
-			if (Class->IsChildOf(ACataclysmDroppedEyeCharacter::StaticClass()))
 			{
 				continue;
 			}

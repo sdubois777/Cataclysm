@@ -19,6 +19,10 @@ const TCHAR* ACataclysmDroppedEyeCharacter::LaneTags = TEXT("Type.AOE.PointBlank
 
 ACataclysmDroppedEyeCharacter::ACataclysmDroppedEyeCharacter()
 {
+	// THE BRAIN A FLOOR SOURCE GOES WITHOUT.
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	AIControllerClass = ACataclysmEnemyController::StaticClass();
+
 	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::DroppedEye();
 	CreatureLabel = TEXT("Dropped Eye");
 	BodyMeshPath = Body.MeshPath;

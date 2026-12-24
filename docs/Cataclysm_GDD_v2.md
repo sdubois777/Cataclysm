@@ -8007,7 +8007,7 @@ It clings from further off than it bites, so what it bites is mostly the player'
 
 It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. With no group on the floor it pulls towards itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
 
-**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop.
+**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, because nobody could walk out of that circle in time.
 
 # **XI. Cataclysm Quest Mechanics**
 
@@ -8113,7 +8113,7 @@ Four Unburied come with him, and four more at the phase change. **At 40% health*
 | Stamp | A circle of 3 metres where the player stands, 1.26 seconds, its ordinary attack, 100% |
 | Stare | A wedge of 45 degrees and 12 metres, 1.5 seconds, every 6 seconds at most, 150%. It begins one only at somebody an eye of its already sees |
 | Snap | A circle of 5 metres round itself, 1.5 seconds, every 10 seconds, when the player is that near, 200% |
-| Dropped Eye | Every 12 seconds an eye falls beside it, two at most. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing |
+| Dropped Eye | Every 12 seconds an eye falls beside it, two at most. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing. It is a thing and not a creature: no rule binds, sacrifices or raises it |
 
 - **At half health it opens two more eyes**, a third of a circle apart. All three wedges warn and strike at the same moment; the player stands in one of the gaps between them. From then on 2 seconds pass between its attacks instead of 3.
 - **Its eyes die with it**, and dropping one takes no attack's place. The fight is seen from 12 metres.

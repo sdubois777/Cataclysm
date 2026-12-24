@@ -6,9 +6,6 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
-#include "AbilitySystem/CataclysmVitalAttributeSet.h"
-#include "AbilitySystem/CataclysmCombatAttributeSet.h"
-#include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
@@ -262,8 +259,7 @@ void ACataclysmWatcherCharacter::StepTheEyes(float DeltaSeconds)
 ACataclysmDroppedEyeCharacter* ACataclysmWatcherCharacter::DropAnEye()
 {
 	UWorld* World = GetWorld();
-	const UAbilitySystemComponent* Abilities = GetAbilitySystemComponent();
-	if (!World || !Abilities)
+	if (!World)
 	{
 		return nullptr;
 	}
@@ -292,8 +288,15 @@ ACataclysmDroppedEyeCharacter* ACataclysmWatcherCharacter::DropAnEye()
 		Eye->DamageType = DamageType;
 		Eye->bDiesUnpaid = true;
 		Eye->bRaisedByARule = true;
-		Eye->SetHealth(Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * EyeHealthShare);
-		Eye->SetAttackDamage(Abilities->GetNumericAttribute(UCataclysmCombatAttributeSet::GetAttackDamageAttribute()));
+		// ITS OWN FIGURES AND NOT WHAT THE FLOOR'S RULES MADE OF THEM: a rule that raises every creature's damage finds the eye by
+		// itself, and would count twice; health a rule gave the Watcher is the Watcher's alone. An illusion's eye is one too, or a harmless Watcher's eyes would burn.
+		float HealthScale = 1.0f;
+		float DamageScale = 1.0f;
+		float ArmourScale = 1.0f;
+		RarityScaling(HealthScale, DamageScale, ArmourScale);
+		Eye->SetHealth(GetStartingMaxHealth() * HealthScale * EyeHealthShare);
+		Eye->SetAttackDamage(OwnAttackDamage());
+		Eye->SetIsAnIllusion(IsAnIllusion());
 		Eyes.RemoveAll([](const TWeakObjectPtr<ACataclysmDroppedEyeCharacter>& One) { return !One.IsValid(); });
 		Eyes.Add(Eye);
 		++EyesDropped;

@@ -67,7 +67,8 @@ TArray<FCataclysmEnemyAbility> ACataclysmAnglerCharacter::EnemyAbilities() const
 	// IT DRAWS ITS OWN, because the circle lies neither round itself nor round its target.
 	Pull.bDrawsNoMarker = true;
 
-	// HELD BACK, by a phase no fight reaches, while another pull is on this floor and where a wall would stop the drag.
+	// HELD BACK, by a phase no fight reaches, while another pull is on this floor, where a wall would stop the drag, and at
+	// a player who stands in the group already.
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	if (const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr)
 	{
@@ -129,7 +130,8 @@ bool ACataclysmAnglerCharacter::FindsAPlaceFor(const AActor& Target, FVector& Ou
 	// NOT PAST THEM, when they stand nearer than that already.
 	const float Along = static_cast<float>(FMath::Min(Way.Size(), static_cast<double>(PullMiddleFromThePlayerCm)));
 	OutPlace = From + Way.GetSafeNormal() * Along;
-	return ACataclysmDungeonFloor::FloorAlong(GetWorld(), From, Way, Along) >= Along;
+	// AND NOT AT ALL WHEN THEY STAND SO NEAR that the warning is too short to walk out of the circle.
+	return Along >= PullMiddleAtLeastCm && ACataclysmDungeonFloor::FloorAlong(GetWorld(), From, Way, Along) >= Along;
 }
 
 void ACataclysmAnglerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)

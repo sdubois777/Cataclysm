@@ -3,18 +3,21 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/CataclysmDressedCreatureCharacter.h"
+#include "Character/CataclysmFloorSourceCharacter.h"
 #include "CataclysmDroppedEyeCharacter.generated.h"
 
 /**
  * An eye the Watcher has dropped (`ACataclysmWatcherCharacter::DropAnEye`). It lies where it fell for 15 seconds and burns a
  * narrow lane towards the player every 4. It can be killed, pays nothing, and goes with the Watcher.
  *
- * NO ROW: its health is a share of the Watcher's and its hit is the Watcher's, so a floor and a tier need no figure of it. It
- * stands in no list of the floor's and in no save, as a rule's creature the dungeon keeps no list of.
+ * A THING AND NOT A CREATURE: a floor source, so every rule that leaves those out leaves it out. It is the one of them with a
+ * brain, which its constructor gives back.
+ *
+ * NO ROW: its health is a share of the Watcher's and its hit is the Watcher's, both before what the floor's rules do to the
+ * Watcher (`DropAnEye`). It stands in no list of the floor's and in no save.
  */
 UCLASS()
-class CATACLYSM_API ACataclysmDroppedEyeCharacter : public ACataclysmDressedCreatureCharacter
+class CATACLYSM_API ACataclysmDroppedEyeCharacter : public ACataclysmFloorSourceCharacter
 {
 	GENERATED_BODY()
 

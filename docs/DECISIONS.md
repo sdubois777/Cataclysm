@@ -21,6 +21,11 @@ Gatekeeper at the Boss rung the Watcher in a dungeon the Void sent, when it is p
 - **The Gatekeeper's 3 seconds between attacks in the first half, and 2 seconds from half health on**, when the two other eyes open; each blow's damage stays. The 2
   seconds are the coordinating session's addition: the owner's boss fights last 22 to 56 seconds, which at one attack every 4.4 seconds is 5 to 12 attacks. Dropping an eye takes no attack's place. It walks until it is 5 m away, and Stamp reaches 6 m.
 - **An Angler does not pull where a wall would stop the drag**, and 4 seconds pass after a pull before the next on that floor.
+- **Nor when the group's middle is nearer to the player than 230 cm**, ruled by the coordinating session: 5 m and the player's 42 cm, less the 315 cm they walk in
+  the 0.9 seconds the warning leaves them, are 227 cm. It shoots.
+- **A dropped eye is a thing and not a creature**, ruled by the same session: it is one of the floor sources, which about twenty rules leave out, and Volatile
+  Evolution now raises none of them. Its hit is the Watcher's own, before the floor's rules, which raise the eye's by themselves and would count twice; its
+  health is 2% of the Watcher's own, without what a rule gave the Watcher alone; an illusion's eye is an illusion.
 - **What that makes of its damage**, worked out and not measured, for somebody within 5 m whom every blow hits, in shares of the ordinary hit a second. Watcher: 0.34
   with one eye and 0.41 with three, an attack every 4.4 and 3.4 seconds; the dropped eyes add 0.13. Gatekeeper: 0.29 above 30% health, 0.40 below it, which is about
   0.35 over his second half; his burning ground is not in it. So without its eyes the Watcher deals 18% more than he does in the first half and

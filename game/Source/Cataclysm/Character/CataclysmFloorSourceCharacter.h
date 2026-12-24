@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmDressedCreatureCharacter.h"
 #include "CataclysmFloorSourceCharacter.generated.h"
 
 /**
@@ -19,7 +19,11 @@
  * IT DOES NOTHING. No brain (`AutoPossessAI` is disabled and there is no controller class), so it never
  * moves, turns, attacks or uses an ability: `AttackTarget` and `UseEnemyAbility` are only ever called by
  * a brain, and `EnemyAbilities` is the base's empty list. It wears the base enemy's placeholder cylinder,
- * which is engine content and not art.
+ * which is engine content and not art, unless a class below names a body.
+ *
+ * ONE CLASS BELOW HAS A BRAIN: `ACataclysmDroppedEyeCharacter`, which burns lanes. It is one of these because every rule
+ * that leaves out what a rule set down -- bonds, sacrifices, a floor's blessing on its creatures -- must leave it out too.
+ * For its sake this class is a dressed creature since 2026-12-23; one that names no body and draws no warning is as it was.
  *
  * NO ARCHETYPE ROW. A class naming one must name a row of `game/Data/EnemyArchetypes.csv`, which is
  * generated from the design workbook, so this one names none, as the base class does. The save system
@@ -31,7 +35,7 @@
  * ABSTRACT: a rule places one of the classes below, which the health bar names.
  */
 UCLASS(Abstract)
-class CATACLYSM_API ACataclysmFloorSourceCharacter : public ACataclysmEnemyCharacter
+class CATACLYSM_API ACataclysmFloorSourceCharacter : public ACataclysmDressedCreatureCharacter
 {
 	GENERATED_BODY()
 

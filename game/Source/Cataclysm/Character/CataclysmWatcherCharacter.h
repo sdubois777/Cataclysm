@@ -18,7 +18,7 @@ class ACataclysmTelegraphMarker;
  * eyes, a third of a circle apart, whose wedges warn and strike together; the player stands in a gap between them.
  *
  * IT IS A GATEKEEPER BY ITS ROW, so a boss floor is as strong as it was, and every rule that asks for a floor's boss finds
- * it. The dungeon game mode chooses this class (`GatekeeperClassHere`). A Hollow's lets it sleep.
+ * it. The dungeon game mode chooses this class (`ClassAtRungHere`). A Hollow's lets it sleep.
  *
  * ITS BODY IS NOT MADE YET and stands in `FCataclysmVoidBodies::Watcher`.
  */
