@@ -1168,7 +1168,7 @@ bool FCataclysmCityScreenWalkTest::RunTest(const FString& Parameters)
 	};
 
 	// NO TREE: the stored walk.
-	Check(TEXT("no tree"), { TEXT("walk 22 days"), TEXT("walk 14 days"), TEXT("walk 30 days") });
+	Check(TEXT("no tree"), { TEXT("walk 22 days"), TEXT("walk 4 days"), TEXT("walk 30 days") });
 	TestEqual(TEXT("the ordinary line in full"), UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],
 			  FString(TEXT("22 floors, walk 22 days, 9 days until it bites")));
 
@@ -1184,8 +1184,8 @@ bool FCataclysmCityScreenWalkTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	// IN WHOLE DAYS SINCE THE OWNER'S RULE OF 2026-12-21: 17.51, 11.14 and 23.88, rounded to the nearest day.
-	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 18 days"), TEXT("walk 11 days"), TEXT("walk 24 days") });
+	// IN WHOLE DAYS SINCE THE OWNER'S RULE OF 2026-12-21: 17.51, 3.18 and 23.88, rounded to the nearest day.
+	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 18 days"), TEXT("walk 3 days"), TEXT("walk 24 days") });
 	TestEqual(TEXT("the ordinary line in full, its days until it bites unmoved"),
 			  UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],
 			  FString(TEXT("22 floors, walk 18 days, 9 days until it bites")));

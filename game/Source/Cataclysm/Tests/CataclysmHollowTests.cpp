@@ -53,7 +53,7 @@ namespace CataclysmHollowTest
 	struct FHollowScene
 	{
 		FHollowScene(FAutomationTestBase& Test, ECataclysmType Sender, ECataclysmDungeonSubType SubType,
-					 const TArray<FName>& Modifiers = {}, float EnemyScale = 0.0f)
+					 const TArray<FName>& Modifiers = {}, float EnemyScale = 0.0f, bool bHearsDeaths = false)
 		{
 			World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 			if (!Test.TestNotNull(TEXT("set-up: a test world"), World))
@@ -77,6 +77,11 @@ namespace CataclysmHollowTest
 			Run->AdvanceDay();
 			Mode->SetEmpireRunForTests(Run);
 			Mode->EnemyScale = EnemyScale;
+			if (bHearsDeaths)
+			{
+				// A GAME MODE IS TOLD OF A DEATH ONLY ONCE ITS PLAY HAS STARTED, as the game starts it.
+				Mode->StartPlay();
+			}
 
 			FCataclysmDungeon* Dungeon = Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& One)
 			{
@@ -945,7 +950,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuestFloorRiftTest,
 bool FCataclysmQuestFloorRiftTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmHollowTest;
-	const FHollowScene Rift(*this, ECataclysmType::Demonic, ECataclysmDungeonSubType::Elite);
+	const FHollowScene Rift(*this, ECataclysmType::Demonic, ECataclysmDungeonSubType::Elite, {}, 0.0f, /*bHearsDeaths=*/true);
 	if (!Rift.bUsable)
 	{
 		return false;

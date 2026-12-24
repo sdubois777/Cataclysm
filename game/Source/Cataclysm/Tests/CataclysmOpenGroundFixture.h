@@ -240,6 +240,18 @@ namespace CataclysmOpenGroundFixture
 			}
 		}
 
+		/** A leap takes 0.3 seconds, and no test here runs the clock: one still in the air is ended before its world is, or the
+		 *  engine reports a skill that was still in use as that world goes. */
+		~FLeapingPlayer()
+		{
+			if (System && Leap && Leap->IsActive())
+			{
+				System->CancelAbilityHandle(Leap->GetCurrentAbilitySpecHandle());
+			}
+		}
+		FLeapingPlayer(const FLeapingPlayer&) = delete;
+		FLeapingPlayer& operator=(const FLeapingPlayer&) = delete;
+
 		bool IsUsable() const { return Leap && Body->GetController() == Controller; }
 		float Mana() const { return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()); }
 		bool IsOnCooldown() const

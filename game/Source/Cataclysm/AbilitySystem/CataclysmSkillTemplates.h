@@ -5980,7 +5980,8 @@ public:
 	 *  no leap. */
 	float LeapCarriesCm() const;
 
-	/** Whether the last leap carried `Target`, so the landing's own Pull and Drag leave it where it was put. */
+	/** Whether the last leap carried `Target`, so the landing's own Pull and Drag leave it where it was put. AND A BOSS, for a charge
+	 *  that carries the enemy it reaches first (Nail Down, Cavalry Charge): it stops the run and is struck where it stands. */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const override;
 
 	/** Where a charge a row turns into a leap comes down on a crowd is an area (Nail Down). See the base. */

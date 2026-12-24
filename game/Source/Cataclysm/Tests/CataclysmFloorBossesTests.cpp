@@ -638,7 +638,10 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossChargesAnewTest, "Cataclysm.FloorBo
 		return false;
 	}
 	double Bearing = 0.0;
-	Fight.PutThePlayer(Bearing, 900.0);
+	// 6 m FROM THE MIDDLE: a charge ends where the player stood, and the next place, a third of the way round, is then 10.4 m
+	// away. From 9 m it was 15.6 m, and a charge is begun from 12 m at most.
+	constexpr double FromTheMiddle = 600.0;
+	Fight.PutThePlayer(Bearing, FromTheMiddle);
 	WoundTo(Boss, 0.45f);
 	int32 Charges = 0;
 	bool bWasCharging = false;
@@ -664,7 +667,7 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossChargesAnewTest, "Cataclysm.FloorBo
 		bWasCharging = Boss->IsCharging();
 		if (!bWasCharging)
 		{
-			Fight.PutThePlayer(Bearing, 900.0);
+			Fight.PutThePlayer(Bearing, FromTheMiddle);
 		}
 		FaceThePlayer(Fight, Boss);
 	};
