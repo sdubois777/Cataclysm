@@ -607,6 +607,19 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 			KeepThePress(Handle, Pressed->SkillName);
 			continue;
 		}
+		// NOR DOES A HELD KEY BEGIN ITS SKILL AGAIN INSIDE THAT SKILL'S OWN SWING WHILE ANOTHER SKILL'S PRESS WAITS FOR IT. A cooldown no
+		// longer than the swing let it, each time before the swing was over, and the other key stayed without an answer: Thrown Axe
+		// beside a Heavy, three uses in a row (2026-12-24). When nobody waits it begins as its cooldown ends, as before.
+		if (Pressed && SavedPress.IsValid() && SavedPress != Handle && !KeysJustDown.Contains(Handle)
+			&& !Pressed->NeverWaitsForAnotherSkill())
+		{
+			const UWorld* const World = GetWorld();
+			const float* const ItsOwnEnds = SwingsInUse.Find(Handle);
+			if (World && ItsOwnEnds && World->GetTimeSeconds() < *ItsOwnEnds)
+			{
+				continue;
+			}
+		}
 
 		// Remote activation is left on, which is what makes this work off the
 		// server. Abilities in this project default to ServerInitiated, and the
