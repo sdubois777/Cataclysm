@@ -67,7 +67,7 @@
  *
  * The scene `film` saves 30 pictures a second of machines being placed, striking, going off and ending. The scene `cost` saves
  * none: it logs the frame time of twenty Ballistas in a fight, with their bodies and with the plain cone in turn; `cost_servants` that of
- * Death's four servants, five of each, whose bodies have bones and clips.
+ * Death's four servants, five of each, whose bodies have bones and clips, and `cost_mages` that of twenty Skeletal Mages at the game's 8 m.
  *
  * THE SCENES `servants` AND `servants_5m` ARE A REAL FIGHT, filmed: the player raises the four with the skills that raise them, by the keys
  * that cast them, so that nothing here can differ from the game; they run to an enemy, strike it by their own brains and fall apart. `mage` is
@@ -214,6 +214,7 @@ namespace CataclysmBodyShots
 				{TEXT("film"), Moving, 800.0f, /*bFilm=*/true},
 				{TEXT("cost"), {Ballista}, 1200.0f, false, /*bCost=*/true},
 				{TEXT("cost_servants"), Servants, 1200.0f, false, /*bCost=*/true},
+				{TEXT("cost_mages"), {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D::ZeroVector}}, 800.0f, false, /*bCost=*/true},
 				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
 				{.Name = TEXT("room_dark"), .Stands = Five, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
