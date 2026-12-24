@@ -48,7 +48,8 @@ def bars(p, low, high, apart, twist, seed, gone=(), bent=None):
         aside, farther, _ = (bent or {}).get(k, (0, 1, 7))
         for s in np.linspace(0, 1, 7):
             forced = np.sin(np.pi * s) ** 0.8
-            a = np.radians(90 * k + twist * s + rng.uniform(-5, 5) + aside * forced)
+            # WHERE THE SOUL'S FACE IS, two bars stand beside it and none before it.
+            a = np.radians(45 + 90 * k + twist * (s - 0.55) + rng.uniform(-5, 5) + aside * forced)
             out = 5.5 + apart * forced * farther
             points.append(where(low + (high - low) * s) + out * np.array((np.cos(a), np.sin(a), 0)))
         points = np.array(points)
@@ -82,7 +83,7 @@ def anchor_iron(p, cracked):
     shaft(p, low, (25, 23, 18))
     shaft(p, WAY[4:], (17, 14, 7))
     # CRACKED: the two bars before the soul were forced apart, one of them is torn off above, so that it lies open to the front.
-    bars(p, 116, 226, 19, 75, 12, bent={0: (52, 2.6, 5), 3: (-50, 2.4, 7)} if cracked else None)
+    bars(p, 108, 232, 28, 60, 12, bent={0: (38, 2.1, 5), 3: (-40, 2.0, 7)} if cracked else None)
     # RINGS hold the parted bars together above and below, and one lies loose over the stake's foot.
     for at, axis, radius in ((WAY[2] - (0, 0, 2), (0.1, 0.05, 1), 15.5), (WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14)):
         p.hoop(at, axis, radius, 5, 8, 20)
@@ -112,24 +113,33 @@ def anchor_iron(p, cracked):
 
 
 def soul(p, at=SOUL, burn=1.0):
-    """What is held there: a twisted drop of heat with a hollow like an open mouth, its lower end drawn to a tail."""
+    """What is held there: a face drawn long, two hollow eyes and a mouth that screams, and below it only a tail. It burns, and its hollows are dark."""
     at = np.asarray(at, float)
-    around, rows = 18, 17
+    around, rows = 22, 20
     rings, hot = [], []
+    # THE FACE looks toward the front and up, as the game's camera sees it; turned aside by a few degrees.
+    front = 0.12
     for s in np.linspace(0, 1, rows):
-        r = 13.5 * np.sin(np.pi * min(s * 0.78 + 0.20, 1.0)) ** 1.1 * (1 - 0.15 * s)
-        middle = at + (5 * np.sin(s * 6), 4 * np.cos(s * 5 + 1), 34 - 74 * s)
-        a = np.arange(around) / around * 2 * np.pi + s * 1.6
-        bump = 1 + 0.16 * noise(np.stack((np.cos(a) * 3, np.sin(a) * 3, 0 * a + 5 * s), 1), 1.2, 7)
-        mouth = 0.55 * np.exp(-(((np.cos(a - 1.6 * s - 0.3) - 1) / 0.35) ** 2) - ((s - 0.34) / 0.12) ** 2)
-        rings.append(middle + np.column_stack((np.cos(a) * r * bump * (1 - mouth), np.sin(a) * r * bump * (1 - mouth), 0 * a)))
-        hot.append(np.clip(1.15 - 0.7 * s - mouth, 0.15, 1))
+        r = 21.0 * np.sin(np.pi * min(s * 0.80 + 0.17, 1.0)) ** 1.2 * (1 - 0.22 * s)
+        middle = at + (3.5 * np.sin(s * 6) + 5 * (1 - s) ** 2, 4 * np.cos(s * 5 + 1), 42 - 98 * s)
+        a = np.arange(around) / around * 2 * np.pi
+        bump = 1 + 0.12 * noise(np.stack((np.cos(a) * 3, np.sin(a) * 3, 0 * a + 5 * s), 1), 1.2, 7)
+        off = (a - front + np.pi) % (2 * np.pi) - np.pi
+        eyes = sum(np.exp(-(((off - side) / 0.27) ** 2) - ((s - 0.27 - 0.02 * side) / 0.055) ** 2) for side in (-0.52, 0.52))
+        mouth = np.exp(-((off / 0.36) ** 2) - ((s - 0.49) / 0.095) ** 2)
+        brow = 0.13 * np.exp(-(((np.abs(off) - 0.4) / 0.4) ** 2) - ((s - 0.18) / 0.04) ** 2) + 0.12 * np.exp(-((off / 0.13) ** 2) - ((s - 0.33) / 0.06) ** 2)
+        hollow = np.clip(eyes + mouth, 0, 1)
+        far = r * bump * (1 - 0.42 * hollow + brow)
+        rings.append(middle + np.column_stack((np.cos(a) * far, np.sin(a) * far, 0 * a)))
+        hot.append(np.clip(1.15 - 0.75 * s - 1.25 * hollow, 0.02, 1))
     first = len(p.faces)
     p.loft(np.array(rings)[::-1], "coal", "coal")
-    hot = np.array(hot[::-1])
+    # HOW HOT each corner is: the rings lie from below to above.
+    hot, start = np.concatenate(hot[::-1]), p.count - rows * around
     for k in range(first, len(p.faces)):
-        ring = (np.asarray(p.faces[k]) - (p.count - rows * around)) // around
-        p.colours[k][:, 3] = 1 - burn * np.where((ring >= 0) & (ring < rows), hot[np.clip(ring, 0, rows - 1), 0], 0.5)
+        corner = np.asarray(p.faces[k]) - start
+        known = (corner >= 0) & (corner < rows * around)
+        p.colours[k][:, 3] = 1 - burn * np.where(known, hot[np.clip(corner, 0, rows * around - 1)], 0.3)
 
 
 def anchor_whole():
@@ -157,7 +167,7 @@ def anchor_broken():
     p.iron([WAY[0], (2, -4, 26), (5, -7, 44)], (25, 24, 13), (22, 21, 9), AHEAD, 2.6, 22, 1.4)
     first = p.piece()
     shaft(p, WAY[4:], (17, 14, 7))
-    bars(p, 116, 226, 24, 75, 12, (1, 3))
+    bars(p, 108, 232, 30, 60, 12, (1, 3))
     p.hoop(WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14, 5, 8, 20)
     p.iron([(2, 0, 74), (-6, 2, 118)], (12, 19), (9, 17), AHEAD, 2.6, 22, 1.4)
     p.lay(first, LEFT, 84)

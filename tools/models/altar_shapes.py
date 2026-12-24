@@ -112,11 +112,24 @@ def altar_cracks(wide=1.0):
 
 
 def bowl(p, at, wide, burn=1.0):
-    """An iron bowl with a broad rim that hands have worn bright, and coals in it."""
+    """A hammered bowl of black iron with a broad rim, nowhere quite round, with a dent in it, and coals in it."""
     at = np.asarray(at, float)
     k = wide / 35
     p.turned(at - (0, 0, 9), UP, [(0, 27 * k), (6, 32 * k), (11, 34.5 * k), (13, 35.6 * k), (13.4, 30.8 * k), (6, 27 * k)], "iron", 0, 0.006, ends=False)
-    p.turned(at + (0, 0, 3.6), UP, [(-1.4, 35.2 * k), (-0.9, 36.3 * k), (0.5, 36.4 * k), (1.5, 35.2 * k), (1.8, 33.0 * k), (1.4, 31.2 * k), (-0.4, 30.4 * k)], "worn", 0, 0.006, ends=False)
+    first, bare = p.piece(), len(p.faces)
+    p.turned(at + (0, 0, 3.6), UP, [(-1.4, 35.2 * k), (-0.9, 36.3 * k), (0.5, 36.4 * k), (1.5, 35.2 * k), (1.8, 33.0 * k), (1.4, 31.2 * k), (-0.4, 30.4 * k)], "iron", 0, 0.004, ends=False)
+    # THE SMITH'S BLOWS: it rises and falls a finger's breadth on its way round, and at one place something fell on it.
+    for corners in p.corners[first:]:
+        off = corners - at
+        a, far = np.arctan2(off[:, 1], off[:, 0]), np.hypot(off[:, 0], off[:, 1])
+        dent = np.exp(-(((a - 0.75 + np.pi) % (2 * np.pi) - np.pi) / 0.17) ** 2)
+        far = far * (1 + 0.010 * np.sin(5 * a + 1) + 0.007 * np.sin(11 * a) - 0.075 * dent)
+        corners[:, 0], corners[:, 1] = at[0] + np.cos(a) * far, at[1] + np.sin(a) * far
+        corners[:, 2] += 0.5 * np.sin(3 * a + 2) + 0.35 * np.sin(8 * a) - 2.6 * dent
+    # BLACK from the fire, here more and there less, and no edge of it is bright.
+    for face, colour in zip(p.faces[bare:], p.colours[bare:], strict=True):
+        spot = np.vstack(p.corners)[list(face)] - at
+        colour[:, 1], colour[:, 2] = 0, 0.10 + 0.10 * np.sin(4 * np.arctan2(spot[:, 1], spot[:, 0]) + 1)
     p.embers(at + (0, 0, -4), 30.0 * k, 9, 28, 14, burn)
 
 
@@ -352,11 +365,13 @@ PACT = {"offering": (pact_offering, 1.0), "taken": (pact_taken, 0.0)}
 #: The basin: its middle at the table's top, how wide it is, and how deep. The blood's surface is a part of its own that rises from DRY to FULL.
 BASIN, ROUND, DEEP = np.array((0.0, 0.0, 96.0)), 47.0, 21.0
 WET = "blood"
+#: Where along the table the gutter leaves the basin, toward its front.
+GUTTER = -25.0
 DRY, HALF_FULL, FULL = BASIN[2] - DEEP - 4, BASIN[2] - 11.0, BASIN[2] - 2.0
 
 
 def blood_stone(seed=11, step=1.9):
-    """A long table: a thick slab on two uneven feet, a round basin in it, and two channels that lead there from its ends."""
+    """A long table: a thick slab on two uneven feet, a round basin in it, two channels that lead there from its ends, and a gutter from it over the edge."""
     rock = Rock((-76, -146, -6), (76, 146, 122), step, seed)
     rock.add(Block((2, 0, 2), (112, 236, 16), UP, 2, (0.93, 0.95), 10, 91, 0.12))
     rock.add(Block((0, -72, 42), (74, 56, 78), UP, 6, (1.08, 0.86), 6, 92, 0.12), Block((2, 74, 42), (70, 62, 72), UP, -9, (1.1, 0.84), 6, 93, 0.12), Block((-4, 0, 44), (52, 104, 70), UP, 2, (1.0, 1.0), 5, 94, 0.1))
@@ -364,10 +379,26 @@ def blood_stone(seed=11, step=1.9):
     # A RAISED REST at one end and a broken one at the other: on this table somebody lay.
     rock.add(Block((-4, 113, 101), (84, 25, 24), UP, 3, (0.86, 0.7), 5, 96, 0.13), Block((26, -116, 98), (40, 22, 16), UP, -6, (0.7, 0.6), 4, 97, 0.14))
     rock.field.cut(Drum(BASIN - (0, 0, DEEP), 60, ROUND - 4, ROUND + 6), 2.5)
-    for way in (((0, 40, 97), (-3, 74, 99.5), (3, 99, 102)), ((0, -40, 97), (5, -78, 99.5), (-6, -112, 102)), ((2, 88, 100.5), (24, 101, 101.5)), ((4, -84, 100), (-24, -104, 101.5))):
+    for way in (((0, 40, 97), (-3, 74, 99.5), (3, 99, 102)), ((0, -40, 97), (5, -78, 99.5), (-6, -112, 102)), ((2, 88, 100.5), (24, 101, 101.5)), ((4, -84, 100), (-24, -104, 101.5)), ((36, GUTTER, 95.5), (74, GUTTER + 2, 91.5))):
         for a, b in zip(way[:-1], way[1:], strict=True):
             rock.field.cut(Cone(a, b, 5.4, 4.6), 1.5)
     return rock
+
+
+def worn_smooth(corners, away):
+    """How much bodies have rubbed the table's top: most in its middle, not at all at its sides."""
+    far = np.hypot(corners[:, 0] / 56, corners[:, 1] / 108)
+    return np.clip(2.4 - 2.0 * far, 0, 1) * np.clip(away[:, 2] * 3 - 1.2, 0, 1) * (corners[:, 2] > 70)
+
+
+def old_blood(corners, away):
+    """Where blood has dried into the stone: in and round the basin, along the channels, in the gutter and down the side below it."""
+    x, y, z = corners.T
+    top = np.clip(1.75 - 1.35 * np.hypot(x / 44, y / 82), 0, 1) * np.clip(away[:, 2] * 2.5 - 0.4, 0, 1)
+    basin = (np.hypot(x, y) < ROUND + 9) * 1.0
+    along = np.clip(1.6 - np.abs(x) / 11, 0, 1) * (np.abs(y) < 112) * np.clip(away[:, 2] * 2.5, 0, 1)
+    gutter = np.clip(1.7 - np.abs(y - GUTTER) / 10, 0, 1) * (x > 30)
+    return np.max((top, basin, along, gutter), 0) * (z > 62)
 
 
 def wet_places(p, corners):
@@ -382,7 +413,7 @@ def surface_of_blood(p, radius=ROUND + 3):
     n = p.sides(radius)
     a = np.arange(n) / n * 2 * np.pi
     corners = [np.array((0, 0, 0.0))]
-    for share, up in ((0.6, 0.0), (0.90, 0.1), (0.96, 0.5), (1.0, 1.3)):
+    for share, up in ((0.6, 0.0), (0.90, 0.03), (0.96, 0.15), (1.0, 0.4)):
         corners += list(np.stack((np.cos(a) * radius * share, np.sin(a) * radius * share, 0 * a + up), 1))
     corners = np.array(corners)
     faces = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
@@ -400,7 +431,7 @@ def on_stone(rock, start, towards):
 
 
 def pool(p, middle, size, seed):
-    """A wet pool on the floor: a round of uneven lobes with a smooth outline, a thick rounded rim where the blood holds itself together, calm in its middle."""
+    """A wet pool on the floor: a round of uneven lobes with a smooth outline, thin as a leaf at its edge and nowhere thicker than half a centimetre."""
     rng = np.random.default_rng(seed)
     # A LOBE bends three times as sharply as the whole pool.
     around = 3 * p.sides(max(size) * 1.25)
@@ -409,26 +440,26 @@ def pool(p, middle, size, seed):
     edge = np.column_stack((np.cos(a) * size[0] * lobes, np.sin(a) * size[1] * lobes))
     way = np.roll(edge, -1, 0) - np.roll(edge, 1, 0)
     inward = unit(np.column_stack((-way[:, 1], way[:, 0])))
-    # HOW FAR IN from the outline, and how high: steep at the floor, highest two fingers in, then lower again.
-    profile = ((0.0, 0.1), (0.35, 1.3), (1.2, 2.2), (2.8, 2.6), (5.5, 2.1), (11.0, 1.7))
+    # HOW FAR IN from the outline, and how high.
+    profile = ((0.0, 0.03), (0.6, 0.16), (2.4, 0.32), (8.0, 0.42))
     rings = [np.column_stack((edge + inward * far, np.full(around, up))) for far, up in profile]
     last = len(profile) - 1
-    corners = np.vstack((*rings, [(0, 0, 1.7)])) + (*middle, 0)
+    corners = np.vstack((*rings, [(0, 0, 0.45)])) + (*middle, 0)
     faces = [(i * around + k, i * around + (k + 1) % around, (i + 1) * around + (k + 1) % around, (i + 1) * around + k) for i in range(last) for k in range(around)]
     faces += [(last * around + k, last * around + (k + 1) % around, (last + 1) * around) for k in range(around)]
     places = wet_places(p, corners)
-    p.add(corners, faces, [places[list(f)] for f in faces], shade=np.repeat((0.05, 0.10, 0.25, 0.5, 0.8, 0.8, 0.8), (*[around] * 6, 1)))
+    p.add(corners, faces, [places[list(f)] for f in faces], shade=np.repeat((0.10, 0.25, 0.5, 0.75, 0.8), (*[around] * 4, 1)))
 
 
 #: Where it runs over: at which place along the table, to which side, half as wide as each stream is.
-STREAMS = ((-25, 1, 7.4), (15, 1, 6.2), (-4, -1, 7.0))
+STREAMS = ((GUTTER, 1, 7.4), (15, 1, 6.2), (-4, -1, 7.0))
 
 
 def drop(p, at, size, long=1.0, degrees=0.0):
     """One drop on the floor, a flat bead."""
     n = p.sides(size * long, 8)
     a = np.arange(n) / n * 2 * np.pi
-    high = min(1.6, size * 0.42)
+    high = min(0.5, size * 0.2)
     # A POINT runs away from where it fell.
     tail = 1 + 0.5 * (long - 1) * np.maximum(np.cos(a), 0) ** 6
     rings = [turn(np.column_stack((np.cos(a) * size * long * share * tail, np.sin(a) * size * share, 0 * a + up)), UP, degrees) for share, up in ((1.0, 0.05), (0.90, 0.62 * high), (0.62, 0.94 * high))]
@@ -439,7 +470,7 @@ def drop(p, at, size, long=1.0, degrees=0.0):
 
 
 def overflow(p, rock):
-    """When it is full it runs over the rim in three thick streams, over the table's edge and down its side, and from there it falls into the pool."""
+    """When it is full it runs over the rim in three streams, over the table's edge and down its side, and from there it falls into the pool."""
     for y, sign, wide in STREAMS:
         way = [np.array((sign * 38.0, y, FULL + 0.6))]
         edge = max((on for z in np.linspace(68, 96, 15) if (on := on_stone(rock, (sign * 100, y, z), -AHEAD * sign)) is not None), key=lambda on: on[0] * sign)
@@ -454,16 +485,18 @@ def overflow(p, rock):
             way.append(np.array((max(abs(on[0]) if on is not None else 0, abs(edge[0]) - 1) * sign, y, z)))
         for z in (52, 34, 17, 5):
             way.append(np.array((way[-1][0] + sign * 0.8, y + p.rng.uniform(-1.0, 1.0), z)))
-        way.append(np.array((way[-1][0] + sign * 9, y, 2.0)))
+        way.append(np.array((way[-1][0] + sign * 9, y, 0.3)))
         # A STREAM IS FLAT: broad where it comes over the edge, narrower as it falls, broad again where it stands.
         way = np.array(way)
         far = np.linspace(0, 1, len(way))
         broad = wide * np.interp(far, (0, 0.35, 0.6, 0.85, 1), (1.6, 1.35, 1.1, 0.7, 2.0)) * p.rng.uniform(0.9, 1.1, len(way))
+        # AND THIN: a finger on the stone, less where it runs out on the floor.
+        thick = np.interp(far, (0, 0.5, 0.9, 1), (1.0, 1.0, 0.9, 0.25))
         rings = []
         for k in range(len(way)):
             along = unit(way[min(k + 1, len(way) - 1)] - way[max(k - 1, 0)])
             off = unit(np.cross(along, LEFT) * sign)
-            rings.append([way[k] + LEFT * s * broad[k] * sign + off * up for s, up in ((-1, -1.8), (-0.68, 3.4), (0, 4.8), (0.68, 3.4), (1, -1.8))])
+            rings.append([way[k] + LEFT * s * broad[k] * sign + off * up * thick[k] for s, up in ((-1, -0.8), (-0.68, 1.3), (0, 1.9), (0.68, 1.3), (1, -0.8))])
         rings = np.array(rings)[:, ::-1]
         n = len(rings)
         low, tall = p.strip(WET)
@@ -481,9 +514,67 @@ def overflow(p, rock):
             drop(p, (middle[0] + np.cos(a) * size[0] * out, middle[1] + np.sin(a) * size[1] * out), p.rng.uniform(1.6, 5.2), p.rng.uniform(1.0, 1.8), np.degrees(a))
 
 
+def half_cuff(p, middle, axis, side, start, stop, radius, wide, thick=1.4):
+    """Half of an iron cuff: a flat band bent round, its edges struck round. From `start` to `stop` degrees, counted from `side` upward."""
+    axis = unit(axis)
+    up = np.cross(axis, side)
+    a = np.radians(np.linspace(start, stop, max(5, int(np.ceil(p.sides(radius + thick) * (stop - start) / 360)) + 1)))
+    out = np.cos(a)[:, None] * side + np.sin(a)[:, None] * up
+    b = 0.28
+    band = ((b - wide / 2, 0), (wide / 2 - b, 0), (wide / 2, b), (wide / 2, thick - b), (wide / 2 - b, thick), (b - wide / 2, thick), (-wide / 2, thick - b), (-wide / 2, b))
+    p.loft([[middle + axis * x + one * (radius + h) for x, h in band] for one in out], "iron", "iron", own_sides=True, wear=(0.2, 0.5, 0.3, 0.6, 0.3, 0.6, 0.3, 0.5))
+    return out
+
+
+def cuff(p, at, along, side, radius, opened):
+    """An iron cuff on the table for a wrist or an ankle: the lower half stands in the stone, the upper one turns about its hinge. One was left shut, the others stand open."""
+    along, wide = unit(along), radius * 0.80
+    middle = np.asarray(at, float) + UP * radius * 0.86
+    side = unit(np.asarray(side, float) - along * (side @ along))
+    if np.cross(along, side) @ UP < 0:
+        along = -along
+    half_cuff(p, middle, along, side, 180, 360, radius, wide)
+    first = p.piece()
+    half_cuff(p, middle, along, side, 0, 180, radius, wide)
+    # THE LUG through which the bolt went, at the end that lies free.
+    p.iron([middle - side * (radius + 0.4) + UP * 0.8, middle - side * (radius + 5.0) + UP * 0.8], wide * 0.62, 1.1, UP)
+    hinge = middle + side * (radius + 1.0)
+    p.lay(first, along, -opened, about=hinge)
+    p.iron([middle - side * (radius + 0.4) - UP * 0.6, middle - side * (radius + 5.0) - UP * 0.6], wide * 0.62, 1.1, UP)
+    p.turned(hinge - along * wide * 0.58, along, [(0, 1.5), (wide * 1.16, 1.5)], "iron", 0, 0.01)
+
+
+#: The four cuffs: where each stands on the table, which way the arm or the leg lay, how large it is, how far it stands open, and where its chain ends at the table's side.
+CUFFS = (((45, 80), (0.75, 0.6), 8.0, 64, (76, 100, 62)), ((-45, 77), (-0.75, 0.6), 8.0, 0, (-74, 96, 54)), ((29, -79), (0.15, 1), 9.4, 88, (75, -90, 46)), ((-28, -74), (-0.12, 1), 9.4, 41, (-73, -70, 66)))
+#: The old runs below the gutter: how far beside it, half as wide as each is, and down to which height it reaches.
+OLD_RUNS = ((0.5, 3.6, 71), (7.0, 1.4, 79), (-6.0, 1.9, 73), (-11.5, 0.9, 82), (12.5, 1.0, 76))
+
+
+def old_runs(p, rock):
+    """What ran down the table's side below the gutter and dried there black, each run as thin as a coat of paint."""
+    low, tall = p.strip(WET)
+    for beside, wide, down in OLD_RUNS:
+        way = []
+        for z in np.linspace(94 if abs(beside) < 2 else 91, down, 9):
+            on = on_stone(rock, (100, GUTTER + beside + p.rng.uniform(-0.4, 0.4), z), -AHEAD)
+            if on is not None:
+                way.append(on)
+        way = np.array(way)
+        s = np.linspace(0, 1, len(way))
+        # A DROP hangs at its lower end.
+        broad = wide * (0.85 + 0.30 * np.exp(-(((s - 0.94) / 0.08) ** 2)) - 0.35 * np.exp(-(((s - 0.72) / 0.2) ** 2))) * np.where(s == 1, 0.35, 1)
+        rings = way[:, None] + LEFT * np.array((-1, 0, 1))[None, :, None] * broad[:, None, None] + AHEAD * np.array((0.25, 0.75, 0.25))[None, :, None]
+        n = len(way)
+        faces = [(i * 3 + j, (i + 1) * 3 + j, (i + 1) * 3 + j + 1, i * 3 + j + 1) for i in range(n - 1) for j in range(2)]
+        spots = rings.reshape(-1, 3)
+        places = np.column_stack((spots[:, 2] / 200 + 0.3, low + tall / 400 + (spots[:, 1] - GUTTER) / 400))
+        p.add(spots, faces, [places[list(f)] for f in faces], shade=np.zeros(len(spots)))
+
+
 def blood_table():
     p, rock = Dark(501), blood_stone()
-    p.stone(rock, 5500)
+    p.stone(rock, 5450, smooth=worn_smooth, old=old_blood)
+    old_runs(p, rock)
     # IRON FOR WRISTS AND ANKLES at the corners, worn bright inside, and a band that keeps the cracked end together.
     strap = [on_stone(rock, (sign * 100, -98, z), -AHEAD * sign) for sign, zs in ((-1, (74, 84, 92)), (1, (92, 84, 74))) for z in zs]
     over = [on_stone(rock, (x, -98, 130), -UP) for x in (-44, -20, 6, 30, 46)]
@@ -493,11 +584,12 @@ def blood_table():
     p.iron(way + 1.4 * np.array([unit((at - middle) * (1, 0, 1.6)) for at in way]), 9, 2.2, UP, 0.4, 16, 0.3)
     for colour in p.colours[before:]:
         colour[:, 1] *= 0.3
-    for at, foot in (((47, 100, 98), (74, 112, 60)), ((-49, 97, 98), (-72, 92, 52)), ((48, -84, 98), (75, -92, 44)), ((-50, -78, 98), (-73, -70, 66))):
-        side = np.sign(at[0])
-        p.ring(np.array(at) + (side * 7, 0, 0.5), UP, 6.5, 1.8, 4, 12)
-        p.chain([np.array(at) + (side * 13, 0, -2), np.array(foot, float)], 14.5, 1.8)
-        p.ring(np.array(foot) - (0, 0, 9), (0.3, 1, 0.1), 8, 2.1, 4, 12)
+    for (x, y), along, radius, opened, foot in CUFFS:
+        side = np.array((np.sign(x), 0.0, 0.0))
+        at = on_stone(rock, (x, y, 130), -UP)
+        cuff(p, at, (*along, 0.0), side, radius, opened)
+        p.chain([at + side * (radius + 3) + (0, 0, 2.5), np.array(foot, float)], 13.0, 1.7)
+        p.ring(np.array(foot) - (0, 0, 9), (0.3, 1, 0.1), 7, 2.0, 4, 12)
     return p, rock
 
 

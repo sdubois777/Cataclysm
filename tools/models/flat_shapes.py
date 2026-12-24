@@ -72,23 +72,27 @@ def deck(p, plates, holes, top, low, shades, lip=0.9, surface="iron", glow=None,
 
     `glow` (place, reach): what burns below lights the lower part of the walls of the holes there.
     `whole`: the outline of one plate that turns inward somewhere; then `plates` are its parts, and between them there is no edge."""
-    low_, tall = p.strip(surface)
+    low_, high_ = p.strip(surface)
+    # DRAWN HALF AS LARGE AGAIN as on small pieces, so that a broad plate has fewer strips.
+    larger = 1.5
+    tall = high_ * larger
     for plate, shade in zip(plates, shades, strict=True):
         pieces = [np.asarray(plate, float)]
         for hole in holes:
             pieces = [np.asarray(one) for piece in pieces for one in without(piece, hole)]
-        # ONE PICTURE over the whole plate: it lies back on itself at lines as far apart as the strip is high, and there the plate is parted once more.
+        # ONE PICTURE over the whole plate: its strips lie side by side, and there the plate is parted once more.
         if whole is None or plate is plates[0]:
-            start, base = p.rng.uniform(0, LONG_CM), np.min(plate if whole is None else whole, 0)[1] - p.rng.uniform(0, tall)
+            # EACH STRIP HAS A PLACE OF ITS OWN in the picture: laid back on itself, its rust would show in pairs like wallpaper.
+            starts, base = p.rng.uniform(0, LONG_CM, 40), np.min(plate if whole is None else whole, 0)[1] - p.rng.uniform(0, tall)
         for line in np.arange(base + tall, np.max(plate, 0)[1], tall):
             halves = [clipped(piece, ((0, line), (1, line)), side) for piece in pieces for side in (1, -1)]
             pieces = [np.asarray(half) for half in halves if len(half) > 2 and area(half) > 0.01]
         edges, all_ = [], np.vstack(pieces)
         for piece in pieces:
             spots = np.column_stack((piece, np.full(len(piece), top)))
-            row = np.floor((piece[:, 1].mean() - base) / tall)
+            row = int((piece[:, 1].mean() - base) / tall)
             up = piece[:, 1] - base - row * tall
-            laid = np.column_stack(((piece[:, 0] + start) / LONG_CM, low_ + (up if row % 2 == 0 else tall - up) / LONG_CM))
+            laid = np.column_stack(((piece[:, 0] / larger + starts[row]) / LONG_CM, low_ + up / larger / LONG_CM))
             p.add(spots, [tuple(range(len(piece)))], [laid], shade=np.full(len(piece), shade))
             # AN EDGE IS PARTED wherever another piece has a corner on it: on one side of that corner may lie a hole and on the other side none.
             steps = []
@@ -126,7 +130,7 @@ def deck(p, plates, holes, top, low, shades, lip=0.9, surface="iron", glow=None,
             # SEEN FROM OUTSIDE: the way along an edge has the plate at its left.
             faces = [(1, 0, 2, 3), (3, 2, 4, 5)]
             flat = p.flat(np.column_stack((spots[:, :2] @ unit(b - a), spots[:, 2], 0 * spots[:, 2])), surface)
-            p.add(spots, faces, [[flat[k] for k in f] for f in faces], wear=(0.75, 0.15), shade=np.array((shade, shade, 0.4, 0.4, 0.05, 0.05)), burn=burn)
+            p.add(spots, faces, [[flat[k] for k in f] for f in faces], wear=(0.75, 0.15), shade=np.array((1.0, 1.0, 0.7, 0.7, 0.05, 0.05)), burn=burn)
 
 
 __all__ = ["area", "clipped", "deck", "stroke", "within", "without"]

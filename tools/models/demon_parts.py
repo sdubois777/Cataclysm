@@ -313,10 +313,12 @@ class Dark(Pile):
 
     # stone ------------------------------------------------------------------------------------------------------
 
-    def stone(self, rock, most, rough=1.0, chips=9.0, heat=1.0, ash=1.0, inside=0.0, surface="stone", shone=(), pale=0.0):
+    def stone(self, rock, most, rough=1.0, chips=9.0, heat=1.0, ash=1.0, inside=0.0, surface="stone", shone=(), pale=0.0, smooth=None, old=None):
         """A rock as at most `most` triangles in the stone's picture; the walls of its cracks wear the coals'. Only Blender can do this.
 
-        `inside`: how much the broken faces of a `piece` still burn. `shone`: where coals lie and how far their light reaches on this stone. `pale`: lighter (more than 0) or sootier than other stone."""
+        `inside`: how much the broken faces of a `piece` still burn. `shone`: where coals lie and how far their light reaches on this stone. `pale`: lighter (more than 0) or sootier than other stone.
+        `smooth`, `old`: functions of (corners, how each looks outward) that say between 0 and 1 how much hands and bodies have worn a place smooth, and how much old
+        blood has dried there: that stands in the corners' red."""
         import blender_kit as kit
 
         bpy = kit.bpy
@@ -334,6 +336,8 @@ class Dark(Pile):
         for at, wide in rock.carved:
             care = np.maximum(care, np.clip(1.5 - 1.5 * np.linalg.norm(corners - at, axis=1) / wide, 0, 1))
         off = off * (1 - 0.85 * care)
+        if smooth:
+            off = off * (1 - 0.88 * smooth(corners, away))
         thing = kit.new_mesh("stone", corners + away * (rough * calm * off)[:, None], faces)
         bpy.context.view_layer.objects.active = thing
         thing.select_set(True)
@@ -371,7 +375,7 @@ class Dark(Pile):
         dust = np.clip(away[:, 2] * 1.3 - 0.25, 0, 1) * np.clip(0.75 + 0.7 * noise(corners, 21, rock.seed + 44), 0, 1)
         shade = np.clip(0.12 + pale + 0.42 * open_ + 0.42 * ash * dust + 0.10 * noise(corners, 30, rock.seed + 45), 0, 1)
         first = len(self.faces)
-        self.add(corners, [tuple(f) for f in faces], places, shade=shade, burn=np.where(hot > 0.02, hot, 0))
+        self.add(corners, [tuple(f) for f in faces], places, None if old is None else old(corners, away), shade=shade, burn=np.where(hot > 0.02, hot, 0))
         for k, face in enumerate(faces, first):
             self.colours[k][:, 1] = edge[face]
             if lit[k - first] or (surface != "stone" and light[face].max() > 0.02):

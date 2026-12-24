@@ -104,10 +104,10 @@ def forged(name):
     """Black iron out of a bad smithy; `worn` is the same where hands and chains have rubbed it for years."""
     s, rubbed = Dark(name), name == "worn"
     marks, grain = np.maximum(s.n(4.4, 1), s.n(3.3, 2)) - 0.25, s.rough(1.1, 3, 4)
-    eaten = step(s.rough(9, 4, 4) + 0.35 * grain, 0.30 if not rubbed else 0.62, 0.75 if not rubbed else 1.0)
+    eaten = step(s.rough(9, 4, 4) + 0.35 * grain, 0.18 if not rubbed else 0.62, 0.60 if not rubbed else 1.0)
     low, light = ((0.020, 0.019, 0.020), (0.056, 0.053, 0.052)) if not rubbed else ((0.045, 0.041, 0.038), (0.135, 0.124, 0.114))
     colour = mix(low, light, step(0.75 * grain + 0.22 * marks + 0.55 * s.rough(24, 9, 3), -0.95, 1.15))
-    colour = mix(colour, mix((0.022, 0.010, 0.006), (0.074, 0.030, 0.015), step(s.rough(2.4, 5, 4), -0.45, 0.6)), 0.9 * eaten)
+    colour = mix(colour, mix((0.022, 0.010, 0.006), (0.098, 0.039, 0.018), step(s.rough(2.4, 5, 4), -0.45, 0.6)), 0.9 * eaten)
     line = s.lines(70 if rubbed else 36, 9, 0.05, 6, tilt=0.8)
     colour = mix(colour, (0.30, 0.285, 0.27), 0.6 * line * (1 - eaten))
     return colour, -0.10 * step(marks, -0.1, 0.55) + (0.02 + 0.05 * eaten) * grain - 0.03 * line, (0.44 if rubbed else 0.54) + 0.12 * grain + 0.34 * eaten, 0.92 - 0.8 * eaten
@@ -131,14 +131,15 @@ def coal():
 
 
 def blood():
-    """Thick, dark and wet, with a skin that has begun to dry. NEARLY BLACK, so that it is never taken for one of the red warnings."""
+    """Thick, dark and wet, with a skin that has begun to dry. DARK, so that it is never taken for one of the red warnings, and yet red:
+    painted nearly black it showed only the sky, and looked like milk."""
     s = Dark("blood")
     skin, fine = s.rough(15, 1, 4, long=1.8), s.rough(2.2, 2, 3)
     dry = step(skin, 0.10, 0.42)
     folds = step(s.crests(4.5, 3, long=1.7), 0.86, 0.99) * dry
-    colour = mix((0.0105, 0.0007, 0.0006), (0.0060, 0.0016, 0.0013), dry)
-    colour = mix(colour, (0.020, 0.0026, 0.0020), 0.5 * step(fine, 0.1, 0.8) * dry)
-    return colour, 0.03 * skin + 0.05 * dry + 0.07 * folds + 0.012 * fine * dry, 0.10 + 0.34 * dry + 0.08 * folds, np.zeros_like(dry)
+    colour = mix((0.0360, 0.0020, 0.0016), (0.0170, 0.0024, 0.0018), dry)
+    colour = mix(colour, (0.046, 0.0050, 0.0036), 0.5 * step(fine, 0.1, 0.8) * dry)
+    return colour, 0.03 * skin + 0.05 * dry + 0.07 * folds + 0.012 * fine * dry, 0.33 + 0.20 * dry + 0.08 * folds, np.zeros_like(dry)
 
 
 def skin():

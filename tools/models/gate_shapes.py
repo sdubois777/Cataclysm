@@ -10,6 +10,7 @@ import numpy as np
 from altar_shapes import NOWHERE, WET
 from demon_parts import AHEAD, UP, Block, Crack, Dark, Rock
 from field import Tube, noise
+from flat_shapes import deck, stroke
 from war_parts import smooth_way, turn, unit
 
 MOST = 15000
@@ -240,42 +241,20 @@ BEACON = {"unlit": (beacon, 0.0), "lit": (beacon, 1.0)}
 
 #: One wing is so wide (along y) and so long (along x). It turns about its outer edge.
 WING, LONG = 196.0, 392.0
-#: How far the blood is moved up: in an empty groove it lies under the groove's bottom and nobody sees it. A groove is wider the higher one looks,
-#: so that the blood in it grows broader with every death.
-EMPTY, HALF_WAY, BRIMFUL = -8.0, 5.0, 11.5
-#: THE GROOVES OF BOTH WINGS TOGETHER ARE THE SKULL OF A RAM that looks up at whoever stands before the stairs: each a way of (from the middle seam,
-#: along the wing) with its width. No mouth: with one it grinned.
-FACE = {
-    "horn": (((16, -52), (52, -92), (104, -110), (150, -88), (170, -36), (152, 14), (122, 22)), (18, 36, 36, 31, 25, 15, 3)),
-    "eye": (((30, 12), (56, -4), (84, -26)), (4, 30, 4)),
-    "cheek": (((100, -44), (92, 8), (58, 62), (46, 112), (36, 152), (4, 178)), (4, 14, 17, 15, 19, 25)),
-    "nose": (((9, 108), (17, 126), (18, 146)), (3, 13, 4)),
-    "brow": (((5, -20), (10, 24), (7, 72)), (16, 11, 3)),
+#: The plates' upper side, and the bottom of the sign that is cut into them.
+TOP, BOTTOM = 19.0, 14.0
+#: How far the blood is moved up. It lies aslant, higher at the sign's outer ends: so it is seen there first, and with every death it reaches further
+#: toward the bolts in the middle.
+SLANT = 3.6
+EMPTY, HALF_WAY, BRIMFUL = 9.8, 12.2, 15.3
+#: THE SIGN, one across both wings: two horns that bend down to the lower bolt, and a wedge between them whose point is the middle bolt. Each a way of (from
+#: the middle seam, along the wing) with its width, from its outer end to the seam.
+SIGN = {
+    "horn": (((148, -140), (170, -92), (175, -30), (160, 34), (122, 88), (66, 120), (-6, 130)), (5, 21, 31, 35, 33, 29, 27)),
+    "wedge": (((80, -138), (62, -82), (38, -34), (-6, 14)), (6, 22, 25, 22)),
 }
-
-
-def plate(p, x0, x1, y0, y1, z, thick, seed, surface="iron"):
-    """A forged plate with dents and uneven edges. It lies flat, its upper side at about `z`; its back is one flat face."""
-    rng = np.random.default_rng(seed)
-    n, m = max(2, round((x1 - x0) / 50) + 1), max(2, round((y1 - y0) / 50) + 1)
-    a, b = np.meshgrid(np.linspace(x0, x1, n), np.linspace(y0, y1, m), indexing="ij")
-    inside = np.zeros(a.shape, bool)
-    inside[1:-1, 1:-1] = True
-    a, b = a + rng.uniform(-2.2, 2.2, a.shape), b + rng.uniform(-2.2, 2.2, a.shape)
-    up = np.stack((a, b, z + rng.uniform(-1.4, 0.8, a.shape) - 1.0 * inside), -1).reshape(-1, 3)
-    rim = [i * m for i in range(n)] + [(n - 1) * m + j for j in range(1, m)] + [i * m + m - 1 for i in range(n - 2, -1, -1)] + [j for j in range(m - 2, 0, -1)]
-    faces = [(i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1) for i in range(n - 1) for j in range(m - 1)]
-    shade = np.full(len(up), rng.uniform(0.10, 0.42))
-    p.add(up, faces, [p.flat(up[list(f)], surface) for f in faces], shade=shade)
-    many = len(rim)
-    # A NARROW CUT EDGE between the top and the sides: that is what catches the light.
-    middle = np.array(((x0 + x1) / 2, (y0 + y1) / 2, 0))
-    out = np.sign(up[rim] - middle) * (1, 1, 0) * 1.4
-    edge = np.vstack((up[rim], up[rim] + out - (0, 0, 1.6), up[rim] + out - (0, 0, thick)))
-    sides = [(k + r * many + many, (k + 1) % many + r * many + many, (k + 1) % many + r * many, k + r * many) for r in range(2) for k in range(many)]
-    p.add(edge, sides, [p.flat(edge[list(f)], surface) for f in sides], wear=np.repeat((0.9, 0.2), many), shade=np.full(3 * many, 0.35))
-    back = edge[2 * many :][[0, n - 1, n + m - 2, 2 * n + m - 3]][::-1]
-    p.add(back, [(0, 1, 2, 3)], [p.flat(back, surface)], shade=np.full(4, 0.55))
+#: Where along the seam the three bolts lie: two of them where the sign meets it.
+BOLTS = ((-112, 6), (12, -4), (130, 5))
 
 
 def on_wing(points, sign):
@@ -284,8 +263,9 @@ def on_wing(points, sign):
     return np.column_stack((points[:, 1], sign * (WING - points[:, 0])))
 
 
-def groove_way(name, sign, step=20):
-    way, wide = FACE[name]
+def sign_way(name, sign, step=20):
+    """The way of one stroke on a wing, from its outer end to the seam, and how wide it is there."""
+    way, wide = SIGN[name]
     way, wide = on_wing(way, sign), np.asarray(wide, float)
     far = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))))
     many = max(4, round(far[-1] / step) + 1)
@@ -298,84 +278,77 @@ def beside(way):
     return np.column_stack((-ahead[:, 1], ahead[:, 0]))
 
 
-def groove(p, name, sign, rng):
-    """A trough standing up from the plate: outer slope, a rounded rim rubbed bright, inner slope, a narrow bottom."""
-    way, wide = groove_way(name, sign)
-    side, half = beside(way), wide / 2
-    lip = np.clip(half * 0.6, 3.0, 6.0)
-    profile = ((-1, 1, 1.55, 10.0), (-1, 1, 1.0, 27.0), (-1, 1, 0.45, 29.5), (-1, 1, 0.0, 28.0), (-0.32, 0, 0, 16.0), (0.32, 0, 0, 16.0), (1, 1, 0.0, 28.0), (1, 1, 0.45, 29.5), (1, 1, 1.0, 27.0), (1, 1, 1.55, 10.0))
-    rows = []
-    for at, over, h, w in zip(way, side, half, lip, strict=True):
-        rows.append([(*(at + over * (q * h + np.sign(q) * more * w)), up + (up > 20) * rng.uniform(-0.8, 0.8)) for q, _, more, up in profile])
-    rows = np.array(rows)
-    # AT BOTH ENDS the bottom comes up to the brim, so that nothing could run out.
-    rows[[0, -1], 4:6, 2] = 28.0
-    many = len(profile)
-    corners = rows.reshape(-1, 3)
-    low, tall = p.strip("worn")
-    dark, high = p.strip("iron")
-    along = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1)))) + rng.uniform(0, 200)
-    turned = (0.15, 0.6, 1.0, 0.25, 0.0, 0.25, 1.0, 0.6, 0.15)
-    for columns, foot, share in (((0, 3, 4, 5, 8), dark, high), ((1, 2, 6, 7), low, tall)):
-        faces, places, wear = [], [], []
-        for i in range(len(way) - 1):
-            for j in columns:
-                a = i * many + j
-                faces.append((a, a + many, a + many + 1, a + 1))
-                v = [foot + share * (0.08 + 0.84 * q) / 200 for q in ((j * 0.37) % 0.6, (j * 0.37) % 0.6 + 0.35)]
-                places.append(((along[i] / 200, v[0]), (along[i + 1] / 200, v[0]), (along[i + 1] / 200, v[1]), (along[i] / 200, v[1])))
-                wear.append(turned[j])
-        shade = np.tile((0.1, 0.4, 0.75, 0.3, 0.0, 0.0, 0.3, 0.75, 0.4, 0.1), len(way))
-        p.add(corners, faces, places, wear=wear, shade=shade)
-    for row, turned_ in ((0, 1), (len(way) - 1, -1)):
-        end = np.arange(many)[::turned_] + row * many
-        p.add(corners[end], [tuple(range(many))], [p.flat(corners[end], "iron")], shade=np.full(many, 0.3))
-
-
 def wing(seed, sign):
     """One half of a cellar door of black iron: its zero is its hinge, it reaches toward the seam, and stands open when it is turned about x."""
     p, rng = Dark(seed), np.random.default_rng(seed)
-    cuts = ((-LONG / 2, -LONG / 2 + 124 + 9 * sign, 62 + 13 * sign, LONG / 2), (0, 104 + 5 * sign, WING))
+    # RIVETED PLATES on one great slab, and the sign cut through them down to it.
+    a, b = sorted((sign * 2.0, sign * (WING - 1.0)))
+    first = p.piece()
+    # ITS BACK, seen when the wing stands open: laid like its front, then turned over.
+    deck(p, [[(-194, -b), (194, -b), (194, -a), (-194, -a)]], [], -6.0, -7.5, [0.45])
+    p.lay(first, AHEAD, 180)
+    deck(p, [[(-194, a), (194, a), (194, b), (-194, b)]], [], BOTTOM, 6.5, [0.10])
+    cuts = ((-194, -78 + 11 * sign, 44 + 15 * sign, 194), (2, 98 + 7 * sign, WING - 1))
+    plates = []
     for i in range(3):
         for j in range(2):
-            y = sorted(sign * k for k in (cuts[1][j] + 1.5, cuts[1][j + 1] - 1.5))
-            plate(p, cuts[0][i] + 1.5, cuts[0][i + 1] - 1.5, *y, 14 + rng.uniform(-1.0, 1.0), 8, seed * 7 + 3 * j + i)
-    for name in FACE:
-        groove(p, name, sign, rng)
+            y = sorted(sign * k for k in (cuts[1][j] + 1.2, cuts[1][j + 1] - 1.2))
+            x = cuts[0][i] + 1.2, cuts[0][i + 1] - 1.2
+            plates.append([(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])])
+    holes = [one for name in SIGN for one in stroke(*sign_way(name, sign))]
+    deck(p, plates, holes, TOP, BOTTOM - 0.2, rng.uniform(0.40, 0.72, 6))
+    ways = [sign_way(name, sign) for name in SIGN]
+    clear = lambda at, far: all((np.linalg.norm(way - at, axis=1) - wide / 2).min() > far for way, wide in ways)  # noqa: E731
+    for plate in plates:
+        plate = np.array(plate, float)
+        for a, b in zip(plate, np.roll(plate, -1, 0), strict=True):
+            along, long = unit(b - a), np.linalg.norm(b - a)
+            for s in np.linspace(9, long - 9, max(2, round(long / 27))):
+                at = a + along * s + np.array((-along[1], along[0])) * 6.0
+                if clear(at, 4.5) and rng.uniform() < 0.94:
+                    p.rivet((*at, TOP), UP, 2.9, 6)
+    # THREE STRAPS hold the plates to the hinges, each hammered out to a point.
+    for x, long in ((-168, 176), (-4, 0), (170, 168)):
+        knuckle = np.array((x, sign * 1.5, 18.0))
+        for k in (-1, 0, 1):
+            p.turned(knuckle + AHEAD * (k * 13 - 6), AHEAD, [(0, 7.0), (12, 7.0)], "iron", 0, 0.02)
+        if long:
+            strap = len(p.faces)
+            ends = [(x, sign * 4, TOP + 1.4), (x, sign * long * 0.55, TOP + 1.4), (x, sign * long * 0.9, TOP + 1.4), (x, sign * long, TOP + 1.2)]
+            p.iron(ends, (31, 25, 17, 4), 5.4, UP, 1.0, 40, 0.8)
+            for y in np.linspace(16, long * 0.84, 6):
+                p.rivet((x + rng.uniform(-1, 1), sign * y, TOP + 4.0), UP, 3.4, 8)
+            # LIGHTER than the plates below, so that it is seen from 8 m.
+            for colour in p.colours[strap:]:
+                colour[:, 2] = 0.95
     # A HEAVY FRAME, a row of bolts with round heads, the hinges and a ring to lift it by.
-    for a, b in (((-196, 5), (196, 5)), ((-196, 191), (196, 191)), ((-191, 5), (-191, 190)), ((191, 5), (191, 190))):
-        p.iron([(a[0], sign * a[1], 17), (b[0], sign * b[1], 17)], 12, 12, UP, 2.2, 135, 0.8)
-    for x in (-150, -52, 60, 146):
-        p.turned((x - 13, -sign * 3, 10), AHEAD, [(0, 7), (26, 6.8)], "worn", 10, 0.03)
-    for x in np.linspace(-172, 172, 7):
-        p.rivet((x + rng.uniform(-6, 6), sign * 5, 22.6), UP, 4.0, 7)
-    p.ring((172 - 5 * sign, sign * 150, 21), (0.2, 0.2 * sign, 1), 15, 2.8, 5, 18)
+    # Along the seam it leaves the sign open.
+    for a, b in ((-196, -13), (38, 113), (147, 196)):
+        p.iron([(a, sign * 190, 20), (b, sign * 190, 20)], 11, 8, UP, 1.8, 135, 0.6)
+    for x in (-196, 196):
+        p.iron([(x, sign * 5, 17), (x, sign * 191, 17)], 10, 13, UP, 2.0, 135, 0.8)
+    p.ring((-40 - 8 * sign, sign * 152, 21.5), (0.2, 0.2 * sign, 1), 13, 2.6, 5, 18)
     # ITS BACK is braced: seen once it stands open.
     for a, b in (((-170, 26), (170, 26)), ((-170, 172), (170, 172)), ((-160, 32), (150, 166)), ((-120, 20), (-120, 178)), ((108, 20), (108, 178))):
         p.iron([(a[0], sign * a[1], 3.0), (b[0], sign * b[1], 3.0)], 18, 8, UP, 2.0, 300, 0.8)
     # BRIGHT round the ring, and along the seam where the three bolts are drawn and the other wing strikes.
-    p.rubbed(((172 - 5 * sign, sign * 150, 20), 22), *[((x, sign * 186, 21), 26) for x in (-150, -92, 184)], ((20, sign * 192, 21), 18))
+    p.rubbed(((-40 - 8 * sign, sign * 152, 20), 20), *[((x, sign * 188, 21), 24) for x, _ in BOLTS])
     return p
 
 
-def blood_in_grooves(sign):
-    """What fills them: one sheet for each groove, as wide as its brim. It rises with every death; its zero is the wing's."""
+def blood_in_the_sign(sign):
+    """What fills it: a sheet for each stroke, wider than the cut, so that its sides are hidden in the iron. It rises with every death; its zero is the wing's."""
     p = Dark(990)
     low, tall = p.strip(WET)
-    for name in FACE:
-        way, wide = groove_way(name, sign)
+    for name in SIGN:
+        way, wide = sign_way(name, sign)
         side, n = beside(way), len(way)
-        # IT RUNS OVER in the last state: here and there the sheet goes on over the rim and down onto the plate. While the sheet lies lower, this
-        # part of it is inside the rim and under the plate, where nobody sees it.
-        lip, rng = np.clip(wide * 0.3, 3.0, 6.0), np.random.default_rng(len(name) * 7 + sign)
-        over = [np.clip(1.5 * np.sin(np.arange(n) * 0.85 + rng.uniform(0, 6)) + rng.uniform(-0.5, 0.5, n) - 0.1, 0, 1) * (np.arange(n) % (n - 1) > 0) for _ in range(2)]
-        rows = []
-        for q, more, up in ((-1, 3.4, -12.2), (-1, 1.6, -11.0), (-1, 0.5, 3.6), (-1, 0, -0.4), (-0.4, 0, 0.3), (0.4, 0, 0.3), (1, 0, -0.4), (1, 0.5, 3.6), (1, 1.6, -11.0), (1, 3.4, -12.2)):
-            g = over[int(q > 0)] if more else 0 * wide
-            rows.append(np.column_stack((way + side * (q * (wide / 2 + 1.0) + np.sign(q) * g * more * lip)[:, None], 15.5 + (g * up if more else np.full(n, up)))))
+        rng = np.random.default_rng(len(name) * 7 + sign)
+        # ITS FRONT is uneven: here it has run a hand further than beside it.
+        slope = SLANT * (1 - np.linspace(0, 1, n))
+        rows = [np.column_stack((way + side * (q * (wide / 2 + 0.6))[:, None], slope + rng.uniform(-0.16, 0.16, n) - (0.25 if abs(q) == 1 else 0))) for q in (-1, -0.45, 0.45, 1)]
         corners = np.concatenate(rows)
-        faces = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(rows) - 1) for i in range(n - 1)]
-        faces = [f for f in faces if np.linalg.norm(np.cross(corners[f[1]] - corners[f[0]], corners[f[3]] - corners[f[0]])) + np.linalg.norm(np.cross(corners[f[1]] - corners[f[2]], corners[f[3]] - corners[f[2]])) > 0.5]
+        faces = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(3) for i in range(n - 1)]
         spot = np.column_stack(((corners[:, 0] + 210) / 200, low + (tall - np.abs((np.abs(corners[:, 1]) % (2 * tall)) - tall)) / 200))
         p.add(corners, faces, [spot[list(f)] for f in faces], shade=np.full(len(corners), 0.75))
     return p
@@ -393,7 +366,7 @@ def sill():
 def bolts(burst=False):
     """The three bolts across the middle that hold the wings shut; burst, each lies in two halves where it was thrown."""
     p = Dark(995)
-    for k, (x, turned) in enumerate(((-150, 6), (-92, -4), (184, 5))):
+    for k, (x, turned) in enumerate(BOLTS):
         for sign in (-1, 1):
             first = p.piece()
             p.iron([(0, 0, 32), (0, sign * 25, 33), (0, sign * 44, 31)], (15, 14, 12), (9, 9, 7), UP, 1.8, 44, 0.6, "worn")
@@ -416,7 +389,7 @@ def gates(level, open_=False):
             tilt = (sign * 112.0 if open_ else 0.0, 0.0, 0.0)
             parts[f"wing_{name}"] = (wing(970 + (sign < 0), sign), at, tilt)
             if not open_:
-                parts[f"blood_{name}"] = (blood_in_grooves(sign), at + (0, 0, level), NOWHERE)
+                parts[f"blood_{name}"] = (blood_in_the_sign(sign), at + (0, 0, level), NOWHERE)
         parts["bolts_burst" if open_ else "bolts"] = (bolts(open_), NOWHERE, NOWHERE)
         return parts
 
@@ -470,7 +443,9 @@ def seal_bed(p, start, stop, broken=False):
     """The part of the seal that lies on the stairs from one angle to another: the outer ring, the deep empty bed, the hub, and the claws that hold it down."""
     first = p.piece()
     round_plate(p, ((122, 0), (150, 0), (153, 13), (148, 23), (142, 25), (131, 25), (126, 22), (123, 14)), start, stop, "iron", (0, 0.1, 0.7, 0.9, 0.12, 0.8, 0.4, 0.1), 0.30, 1.4, broken)
-    round_plate(p, ((18, 0), (125, 0), (125, 6), (18, 6)), start, stop, "iron", (0, 0, 0, 0), 0.0, 0.6, broken)
+    # ITS FLOOR is stepped, one shallow round in the other, as the quarters' undersides are.
+    floor = ((18, 0), (125, 0), (125, 6), (101, 6), (99, 4.6), (74, 4.6), (72, 6), (46, 6), (44, 4.6), (18, 4.6))
+    round_plate(p, floor, start, stop, "iron", (0, 0, 0, 0.3, 0, 0.3, 0, 0.3, 0, 0), 0.12, 0.6, broken)
     round_plate(p, ((1, 0), (31, 0), (32, 18), (27, 27), (13, 30), (1, 25)), start, stop, "iron", (0, 0.1, 0.8, 0.5, 0.2, 0), 0.42, 0.7, broken)
     inside = [c for c in CLAWS if start <= c[0] < stop]
     for degrees, long, aside in inside:
@@ -490,57 +465,88 @@ def struck():
     return [(np.array((np.cos(np.radians(a)), np.sin(np.radians(a)), 0)) * 150 + UP * 30, 13) for a, *_ in CLAWS[::2]] + [((0, 0, 28), 24)]
 
 
-def horns(p, sides):
-    """The cross that parts the four beds: four horns that grow out of the hub and bend the same way, each of its own length."""
-    for degrees, long, bend, tip in ((0, 126, 15, 1), (90, 122, 19, 1), (180, 127, 13, 1), (270, 96, 17, 0)):
+def claws_across(p, sides):
+    """Four flat claws of hammered iron grow out of the hub and hold the quarters down: each lies along the gap between two of them, two talons bent aside
+    onto them, and its point is bent over the outer ring. No two are equally long, and one has lost its point."""
+    for degrees, long, near, far in ((0, 141, 66, 92), (90, 137, 74, 88), (180, 143, 62, 96), (270, 104, 70, 84)):
         if degrees not in sides:
             continue
-        a = np.radians(degrees)
+        a = np.radians(degrees + (degrees // 90 - 1.5) * 1.2)
         out, over = np.array((np.cos(a), np.sin(a), 0)), np.array((-np.sin(a), np.cos(a), 0))
-        s = np.linspace(0, 1, 6)
-        points = out * (12 + (long - 12) * s)[:, None] + over * (bend * np.sin(np.pi * s) - 3)[:, None] + UP * (24 + 10 * np.sin(np.pi * s**0.8) - 5 * s)[:, None]
-        p.iron(points, 25 * (1 - s) ** 0.55 + (4 if tip else 10), 23 * (1 - s) ** 0.5 + (4 if tip else 9), UP, 4.5, 17, 0.8, "worn")
-        # RINGS OF GROWTH near its root.
-        for k in (1, 2):
-            p.hoop(points[k] - (0, 0, 1), unit(points[k + 1] - points[k - 1]), 11.5 - 2.2 * k, 5, 5, 10, "iron", 0.4)
+        whole = long > 110
+        points = [out * 16 + UP * 27, out * 58 + UP * 26, out * 100 + UP * 26, out * (122 if whole else long) + UP * (29 if whole else 27)]
+        if whole:
+            points += [out * 134 + UP * 29, out * long + UP * 24]
+        p.iron(points, (25, 21, 16, 13, 11, 3) if whole else (25, 21, 16, 11), (7, 6, 6, 6, 6, 3)[: len(points)], UP, 1.7, 14, 0.7)
+        for sign, start in ((1, near), (-1, far)):
+            root = out * start + UP * 25
+            # A TALON: flat at its root, bent down at its end.
+            p.iron([root, root + over * sign * 13 + out * 3 + UP * 2, root + over * sign * 24 + out * 9 + UP * 0.5, root + over * sign * 32 + out * 16 - UP * 3.5], (13, 11, 8, 2), (5, 5, 4.5, 2), UP, 1.3, 9, 0.5)
+        for start in (40, 82):
+            p.rivet(out * start + UP * 29.2, UP, 3.0, 7)
+
+
+#: The four signs, one on each quarter: strokes in cm from the quarter's middle, outward and to its left, each with its widths. Narrow cuts, struck with an axe.
+SIGNS = (
+    (((-28, -14), (-2, -9), (27, -13)), (0.8, 5.0, 0.8)), (((-31, 3), (0, 6), (31, 1)), (0.8, 5.6, 0.8)), (((-20, 22), (2, 23), (21, 17)), (0.8, 4.4, 0.8)),
+), (
+    (((-30, 0), (0, 2), (31, -1)), (0.8, 5.6, 0.8)), (((-4, 2), (10, 17), (27, 25)), (4.0, 4.4, 0.8)), (((-10, 1), (4, -15), (22, -26)), (4.0, 4.2, 0.8)),
+), (
+    (((-24, -20), (-2, 0), (-22, 21)), (0.8, 5.2, 0.8)), (((4, -27), (22, -1), (6, 27)), (0.8, 5.6, 0.8)),
+), (
+    (((-29, 9), (1, 3), (30, 10)), (0.8, 5.4, 0.8)), (((-14, -20), (-6, 5), (-11, 24)), (0.8, 4.6, 0.8)), (((13, -25), (15, 4), (10, 22)), (0.8, 4.8, 0.8)),
+)
+#: How far from the seal's middle a quarter has its own.
+QUARTER = 80.0
+
+
+def sign_on(k):
+    """The strokes of a quarter's sign where they lie on it, each with its widths."""
+    out = np.array((1, 1)) / np.sqrt(2)
+    frame = np.array((out, (-out[1], out[0])))
+    # LARGE ENOUGH to be read by a player 8 m away.
+    return [(QUARTER * out + np.asarray(way, float) * (1.08, 1.32) @ frame, np.asarray(wide) * 1.35) for way, wide in SIGNS[k]]
 
 
 def quarter(k, burnt=False):
-    """What each of the four strong enemies carries: a quarter plate torn open by three claws, and the cuts are hot. Its zero is the seal's middle. `burnt`: the cuts are full of pale ash."""
+    """What each of the four strong enemies carries: a quarter plate with a sign cut through it, and deep in the cuts it burns. Its zero is the seal's middle.
+    `burnt`: pale ash lies in the cuts."""
     p = Dark(1010 + k)
-    round_plate(p, ((37, 8), (117, 8), (119, 17), (113, 21), (42, 21), (37, 17)), 9, 81, "iron", (0, 0.4, 0.9, 0.25, 0.9, 0.4), 0.75, 1.0)
-    round_plate(p, ((102, 19), (113, 19), (112, 26), (104, 26)), 12 + 2 * k % 5, 78 - 3 * k % 7, "worn", (0, 0.6, 0.9, 0.6), 0.5, 0.8)
-    low, tall = p.strip("coal")
-    lean = (24, 38, 30, 17)[k]
-    for j, (off, long) in enumerate(((-19, 46), (0, 60), (18, 41))):
-        s = np.linspace(-1, 1, 7)
-        ahead, over = (np.array((np.cos(np.radians(b)), np.sin(np.radians(b)), 0)) for b in (lean + 4 * j, lean + 4 * j + 90))
-        middle = np.array((np.cos(np.pi / 4), np.sin(np.pi / 4), 0)) * 76
-        line = middle + over * (off + 5 * s**2)[:, None] + ahead * (long / 2 * s)[:, None] * 1.0
-        half = 5.4 * (1 - np.abs(s) ** 2.2) ** 0.7 * p.rng.uniform(0.85, 1.15, 7) + 0.3
-        # THE CUT ITSELF: two torn lips of iron and the heat between them.
-        corners = np.concatenate([line + over * (q * half + np.sign(q) * more * np.minimum(half, 3))[:, None] + (0, 0, up) for q, more, up in ((-1, 1.1, 20.4), (-1, 0.2, 24.5), (-0.6, 0, 21.8), (0.6, 0, 21.8), (1, 0.2, 24.5), (1, 1.1, 20.4))])
-        spot = lambda c, foot, share: np.column_stack(((c[:, 0] + 60 * k) / 200, foot + (share - np.abs((np.abs(c[:, 1]) % (2 * share)) - share)) / 200))  # noqa: E731
-        iron = [(r * 7 + i, r * 7 + i + 1, (r + 1) * 7 + i + 1, (r + 1) * 7 + i) for r in (0, 1, 3, 4) for i in range(6)]
-        fire = [(2 * 7 + i, 2 * 7 + i + 1, 3 * 7 + i + 1, 3 * 7 + i) for i in range(6)]
-        places = spot(corners, *p.strip("iron"))
-        p.add(corners, iron, [places[list(f)] for f in iron], wear=[0.8] * 24, shade=np.full(42, 0.4))
-        # THE HEAT is the stone's that coals shine on: dark places are left in it. It dies toward the ends: the claws went deepest in the middle.
-        low, tall = p.strip("stone" if burnt else "lit")
-        flat = np.column_stack(((corners[:, 0] + 40 * j + 90 * k) / 200, low + tall / 200 * (0.5 + (np.arange(42) // 7 - 2.5) * 0.8)))
-        p.add(corners, fire, [flat[list(f)] for f in fire], shade=np.full(42, 1.0 if burnt else 0.1), burn=np.tile(np.clip(1.15 * (1 - np.abs(s) ** 2) * p.rng.uniform(0.75, 1.1, 7) + 0.15, 0, 1), 6))
+    outer, inner = 118.0, 39.0
+    a = np.radians(np.linspace(8, 82, int(np.ceil(p.sides(outer) * 74 / 360)) + 1))
+    way = np.column_stack((np.cos(a), np.sin(a)))
+    plate = np.vstack((way * outer, (way * inner)[::-1]))
+    # A PLATE THAT TURNS INWARD at its small edge cannot be one outline: it is made of wedges, and the seams between them are none.
+    wedges = [np.array((way[i] * inner, way[i] * outer, way[i + 1] * outer, way[i + 1] * inner)) for i in range(len(way) - 1)]
+    strokes = sign_on(k)
+    holes = [one for line, wide in strokes for one in stroke(line, wide)]
+    glow = None if burnt else (np.array((1, 1)) / np.sqrt(2) * QUARTER, 44.0)
+    deck(p, wedges, holes, 21.0, 13.0, np.full(len(wedges), 0.55), 1.1, glow=glow, whole=plate)
+    round_plate(p, ((103, 20), (113, 20), (112, 25), (105, 25)), 12 + 2 * k % 5, 78 - 3 * k % 7, "iron", (0, 0.6, 0.5, 0.6), 0.5, 0.8)
+    low, tall = p.strip("stone" if burnt else "coal")
+    for line, wide in strokes:
+        # DEEP DOWN IN THE CUT: hottest in its middle, dead toward its ends.
+        n = 7
+        s = np.linspace(0, 1, n)
+        fine = smooth_way(np.column_stack((line, (0, 0, 0))), n)[:, :2]
+        side, half = beside(fine), np.interp(s, (0, 0.5, 1), wide) / 2 + 1.0
+        corners = np.concatenate([np.column_stack((fine + side * (q * half)[:, None], np.full(n, 14.2 - 0.8 * abs(q)))) for q in (-1, 0, 1)])
+        faces = [(r * n + i, r * n + i + 1, (r + 1) * n + i + 1, (r + 1) * n + i) for r in (0, 1) for i in range(n - 1)]
+        flat = np.column_stack(((np.tile(s, 3) * 60 + p.rng.uniform(0, 140)) / 200, low + tall / 200 * (0.5 + 0.16 * np.repeat((-1, 0, 1), n))))
+        hot = np.clip(1.25 * np.sin(np.pi * s) ** 0.7 * p.rng.uniform(0.75, 1.1, n), 0.05, 1)
+        p.add(corners, faces, [flat[list(f)] for f in faces], shade=np.full(3 * n, 1.0 if burnt else 0.2), burn=None if burnt else np.tile(hot, 3))
     return p
 
 
 def seal(have, split=False):
     def made():
         if split:
-            # IT BREAKS ALONG TWO OF ITS HORNS; the quarters lie in it, burnt out.
+            # IT BREAKS ALONG TWO OF ITS CLAWS; the quarters lie in it, burnt out.
             parts = {}
             for name, start, to, spin, tilt in (("half_near", 0, (8, 25, 0), 7, 5), ("half_far", 180, (-11, -24, 0), -5, -4)):
                 p = Dark(1000 + start)
                 seal_bed(p, start, start + 180, True)
-                horns(p, (0, 90) if start == 0 else (180, 270))
+                claws_across(p, (0, 90) if start == 0 else (180, 270))
                 for k in (0, 1) if start == 0 else (2, 3):
                     first, one = p.piece(), quarter(k, True)
                     corners, faces, places, colours = one.done()
@@ -558,7 +564,7 @@ def seal(have, split=False):
             return parts
         p = Dark(1000)
         seal_bed(p, 0, 360)
-        horns(p, (0, 90, 180, 270))
+        claws_across(p, (0, 90, 180, 270))
         p.rubbed(*struck())
         return {"bed": (p, NOWHERE, NOWHERE), **{f"quarter{k + 1}": (quarter(k), NOWHERE, (0.0, 0.0, 90.0 * k)) for k in range(have)}}
 

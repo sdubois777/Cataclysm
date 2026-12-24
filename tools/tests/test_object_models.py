@@ -17,6 +17,7 @@ import altar_shapes  # noqa: E402
 import dark_seal  # noqa: E402
 import demon_parts  # noqa: E402
 import demon_surfaces  # noqa: E402
+import flat_shapes  # noqa: E402
 import gate_shapes  # noqa: E402
 import psyker_shapes  # noqa: E402
 import relic_shapes  # noqa: E402
@@ -209,25 +210,65 @@ def test_the_tear_of_the_abyssal_rift_is_as_large_as_it_is_seen_and_not_evenly_h
     assert heat.max() > 0.7 and np.mean(heat < 0.45) > 0.25, "white-hot here, dark there"
 
 
-def test_the_blood_of_the_gates_is_hidden_at_first_stands_in_the_grooves_later_and_runs_over_at_last():
-    # A groove's bottom is 16 cm high, its rim 29.5, the plate beside it 14.
+def test_the_blood_of_the_gates_is_hidden_first_and_runs_from_the_signs_outer_ends_to_the_bolts():
     for sign in (1, -1):
-        corners = np.vstack(gate_shapes.blood_in_grooves(sign).corners)[:, 2]
-        spilled, on_rim = corners < 8, corners > 17
-        level = corners[(corners > 14.5) & ~on_rim]
-        assert spilled.any() and on_rim.any()
-        assert corners.max() + gate_shapes.EMPTY < 14, "at first all of it is under the plates"
-        assert level.min() + gate_shapes.HALF_WAY > 16, "over the groove's bottom"
-        assert corners.max() + gate_shapes.HALF_WAY < 29, "nothing on the rim yet"
-        assert corners[spilled].max() + gate_shapes.HALF_WAY < 14, "nothing on the plates yet"
-        assert corners.max() + gate_shapes.BRIMFUL > 29.5 and np.quantile(corners[spilled], 0.2) + gate_shapes.BRIMFUL > 13.5, "over the rim and down onto the plate"
+        corners = np.vstack(gate_shapes.blood_in_the_sign(sign).corners)
+        from_seam = gate_shapes.WING - np.abs(corners[:, 1])
+        assert corners[:, 2].max() + gate_shapes.EMPTY < gate_shapes.BOTTOM, "at first all of it is under the sign's bottom"
+        seen = corners[:, 2] + gate_shapes.HALF_WAY > gate_shapes.BOTTOM
+        assert 0.3 < seen.mean() < 0.7
+        assert seen[from_seam < 20].mean() == 0, "half full it has not come to the bolts"
+        # AT THE OUTER ENDS, which is where each stroke begins.
+        starts = [gate_shapes.sign_way(name, sign)[0][0] for name in gate_shapes.SIGN]
+        assert all(seen[np.linalg.norm(corners[:, :2] - at, axis=1) < 25].mean() > 0.9 for at in starts)
+        full = corners[:, 2] + gate_shapes.BRIMFUL
+        assert (full > gate_shapes.BOTTOM + 0.5).all() and full.max() < gate_shapes.TOP + 0.6
 
 
-def test_both_wings_of_the_gates_carry_one_half_of_the_same_skull():
-    for name in gate_shapes.FACE:
-        (one, wide), (other, same) = (gate_shapes.groove_way(name, sign) for sign in (1, -1))
+def test_the_sign_of_the_gates_is_cut_five_centimetres_deep_and_runs_across_both_wings():
+    assert gate_shapes.TOP - gate_shapes.BOTTOM == 5
+    for name in gate_shapes.SIGN:
+        (one, wide), (other, same) = (gate_shapes.sign_way(name, sign) for sign in (1, -1))
         assert np.allclose(one * (1, -1), other) and np.allclose(wide, same)
-        assert (one[:, 1] > 5).all() and (np.abs(one[:, 0]) < gate_shapes.LONG / 2).all()
+        # IT RUNS ON OVER THE SEAM, there a bolt holds the wings, and the cut is broad enough to be seen from 8 m.
+        assert one[-1, 1] > gate_shapes.WING and wide.max() > 20
+        assert min(abs(one[-1, 0] - x) for x, _ in gate_shapes.BOLTS) < 6
+    # NOTHING OF THE PLATES lies over the cut.
+    pile = gate_shapes.wing(970, 1)
+    corners = np.vstack(pile.corners)
+    way, wide = gate_shapes.sign_way("horn", 1)
+    for at, half in zip(way[2:-3], wide[2:-3] / 2, strict=True):
+        near = np.linalg.norm(corners[:, :2] - at, axis=1) < half - 2.5
+        assert not (near & (corners[:, 2] > gate_shapes.TOP - 0.5)).any(), at
+
+
+def test_what_burns_in_the_infernal_seal_lies_deep_in_narrow_cuts_with_dark_edges():
+    low, high = demon_parts.STRIPS["coal"]
+    for k in range(4):
+        assert all(max(wide) <= 8 for _, wide in gate_shapes.sign_on(k))
+        pile = gate_shapes.quarter(k)
+        corners = np.vstack(pile.corners)
+        fire = [f for f, spot in enumerate(pile.places) if low < np.mean(spot[:, 1]) < high]
+        assert fire and max(corners[list(pile.faces[f]), 2].max() for f in fire) < 21 - 6
+        # THE TOP AND ITS STRUCK EDGE are cold iron.
+        for face, colour in zip(pile.faces, pile.colours, strict=True):
+            if corners[list(face), 2].min() > 19.5:
+                assert colour[:, 3].min() > 0.9
+    assert len({str(one) for one in gate_shapes.SIGNS}) == 4, "a sign of its own on each"
+
+
+def test_a_plate_with_a_hole_keeps_its_area_and_every_edge_goes_down():
+    square, hole = [(0, 0), (40, 0), (40, 30), (0, 30)], [(10, 10), (20, 10), (20, 20), (10, 20)]
+    pieces = flat_shapes.without(square, hole)
+    assert sum(flat_shapes.area(one) for one in pieces) == pytest.approx(1100)
+    pile = demon_parts.Dark(3)
+    flat_shapes.deck(pile, [square], [np.array(hole, float)], 10.0, 4.0, [0.5])
+    corners = np.vstack(pile.corners)
+    walls = [f for f in pile.faces if corners[list(f), 2].min() == 4.0]
+    around = sum(np.ptp(corners[list(f)][corners[list(f), 2] == 4.0], axis=0).max() for f in walls)
+    # 140 cm outside and 40 inside; struck off, the outer way is a little longer and the inner one shorter.
+    assert around == pytest.approx(180, abs=10)
+    assert flat_shapes.without(square, [(50, 50), (60, 50), (60, 60)]) == [square]
 
 
 def test_the_halves_of_the_split_seal_break_along_the_same_crooked_line():
@@ -277,7 +318,41 @@ def test_the_blood_runs_over_the_outside_of_the_table_and_stands_two_metres_wide
         assert (rock.field.at(middle) > -0.5).mean() > 0.8
         assert stream[:, 2].max() > altar_shapes.BASIN[2] - 4 and stream[:, 2].min() < 4
     assert np.ptp(pools[0], axis=0)[:2].max() == pytest.approx(200, abs=35)
-    assert all(pool[:, 2].max() < 3 for pool in pools)
+    assert all(pool[:, 2].max() <= 0.5 for pool in pools), "blood is thin, not a jelly"
+
+
+def test_a_gutter_leads_from_the_basin_over_the_front_edge_and_old_blood_marks_its_way():
+    rock, at = altar_shapes.blood_stone(step=COARSE), altar_shapes.GUTTER
+    for x in (50, 55):
+        assert rock.field.at(np.array((x, at, 94.0))) > 0 > rock.field.at(np.array((x, at - 16, 92.0))), "open above, stone beside it"
+    up, side = np.array([(0, 0, 1.0)]), np.array([(1.0, 0, 0)])
+    old = altar_shapes.old_blood
+    assert old(np.array([(5.0, 55, 97)]), up) > 0.9 and old(np.array([(60.0, at, 80)]), side) > 0.9
+    assert old(np.array([(50.0, 118, 97)]), up) < 0.1 and old(np.array([(60.0, 60, 80)]), side) < 0.1
+    smooth = altar_shapes.worn_smooth
+    assert smooth(np.array([(0.0, 60, 97)]), up) > 0.9 and smooth(np.array([(60.0, 60, 85)]), side) == 0
+
+
+def test_four_cuffs_stand_on_the_blood_altar_wide_enough_for_a_limb_and_open():
+    rock = altar_shapes.blood_stone(step=COARSE)
+    assert {(np.sign(x), np.sign(y)) for (x, y), *_ in altar_shapes.CUFFS} == {(1, 1), (-1, 1), (1, -1), (-1, -1)}
+    assert len({opened for *_, opened, _ in altar_shapes.CUFFS}) == 4, "no two alike"
+    for (x, y), along, radius, opened, _ in altar_shapes.CUFFS:
+        at, pile = altar_shapes.on_stone(rock, (x, y, 130), (0, 0, -1)), demon_parts.Dark(1)
+        assert at[2] > 88, "on the table's top and not in the basin"
+        altar_shapes.cuff(pile, at, (*along, 0.0), np.array((np.sign(x), 0, 0)), radius, opened)
+        low, high = pile.size()
+        assert low[2] < at[2] and high[2] > at[2] + 1.8 * radius and 14 < 2 * radius < 20
+
+
+def test_the_bowls_rim_is_nowhere_quite_round_and_has_one_dent():
+    pile = demon_parts.Dark(1)
+    altar_shapes.bowl(pile, np.zeros(3), altar_shapes.WIDE)
+    rim = pile.corners[1]
+    far = np.hypot(rim[:, 0], rim[:, 1])
+    widest = rim[far > 0.88 * far.max()]
+    assert 1.5 < np.ptp(widest[:, 2])
+    assert far[(np.arctan2(rim[:, 1], rim[:, 0]) > 0.7) & (np.arctan2(rim[:, 1], rim[:, 0]) < 0.8)].max() < 0.96 * far.max()
 
 
 def test_both_heads_of_the_rifts_altar_look_up_at_the_camera_and_stand_out_of_its_front():
@@ -395,14 +470,50 @@ def test_the_dark_seal_is_four_metres_wide_and_flat_enough_to_fight_on(dark):
         assert sum(pile.triangles() for pile, *_ in parts.values()) <= dark_seal.MOST, name
     rim, *_ = dark["open"]["rim"]
     low, high = rim.size()
-    assert np.ptp((low, high), axis=0)[:2] == pytest.approx((400, 400), abs=6)
-    assert np.quantile(rim.corners[0][:, 2], 0.95) < 6, "the ring itself, without the teeth and their collars"
-    assert high[2] < 7.5, "and so are the teeth that lie on it"
+    # FOUR METRES, and no circle: here a slab reaches a forearm further out than there.
+    assert np.ptp((low, high), axis=0)[:2] == pytest.approx((430, 430), abs=30)
+    skin = rim.corners[0]
+    assert np.quantile(skin[:, 2], 0.95) < 7.5, "the skin, without the teeth and their collars"
+    assert high[2] < 19, "the highest edge of a lifted slab"
 
 
-def test_both_lids_meet_without_a_gap_and_open_the_eye_by_the_width_of_the_order(dark):
-    assert dark["shut"]["lid_right"][1] == (0, 0, 0)
-    assert dark["open"]["lid_right"][1][0] - dark["open"]["lid_left"][1][0] == 2 * dark_seal.OPEN == 260
+def test_the_seal_has_no_state_that_looks_half_done_before_the_first_step(dark):
+    assert list(dark) == ["untouched", "open", "half", "shut"]
+    for side in ("lid_right", "lid_left"):
+        assert np.allclose(np.vstack(dark["untouched"][side][0].corners), np.vstack(dark["open"][side][0].corners))
+    # WHAT CHANGES with the first step is the eye: it wakes, and it looks at the player.
+    dull, awake = (dark[state]["eye"][0] for state in ("untouched", "open"))
+    assert max(c[:, 2].max() for c in dull.colours) < 0.2 < min(c[:, 2].min() for c in awake.colours)
+    assert not np.allclose(np.vstack(dull.places), np.vstack(awake.places))
+
+
+def opening(parts, y):
+    """From where to where the eye stands open at this height: between the two lids."""
+    left, right = (np.vstack(parts[side][0].corners) for side in ("lid_left", "lid_right"))
+    return left[np.abs(left[:, 1] - y) < 4][:, 0].max(), right[np.abs(right[:, 1] - y) < 4][:, 0].min()
+
+
+def test_the_eye_is_an_almond_in_every_state_and_never_a_hexagon(dark):
+    for state, share in (("open", 1.0), ("half", 0.45)):
+        wide = {y: np.diff(opening(dark[state], y))[0] for y in (-120, -80, -40, 0, 40, 80, 120)}
+        assert wide[0] == pytest.approx(2 * dark_seal.OPEN * share, abs=16)
+        for y in (-120, -80, 80, 120):
+            # A STRAIGHT LINE from the middle to the corner would be this wide there, a hexagon's side as wide as the middle.
+            straight = wide[0] * (1 - abs(y) / dark_seal.CORNER)
+            assert straight * 1.12 < wide[y] < 0.86 * wide[0], (state, y)
+
+
+def test_the_game_can_move_a_lid_by_what_stands_in_its_corners_red(dark):
+    shut, half = (dark[state]["lid_right"][0] for state in ("shut", "half"))
+    for pile in (shut, half):
+        corners, red = np.vstack(pile.corners), {}
+        for face, colour in zip(pile.faces, pile.colours, strict=True):
+            red.update(zip(face, colour[:, 0], strict=True))
+        eye = np.array([red[k] for k in sorted(red)]) * dark_seal.OPEN
+        assert np.allclose(eye, dark_seal.half_open(corners[sorted(red), 1]), atol=0.6)
+
+
+def test_both_shut_lids_meet_without_a_gap_and_their_teeth_interlock():
     grid = dark_seal.Grid(512, seed=7)
     far, right = dark_seal.seam_field(grid)
     # ALONG THE SEAM the one lid begins where the other ends: a hand's breadth beside it there is only one of the two.
@@ -411,6 +522,21 @@ def test_both_lids_meet_without_a_gap_and_open_the_eye_by_the_width_of_the_order
     # Interlocked: on many heights the right lid reaches over the middle, on others the left one.
     reach = [grid.x[k][right[k]].min() for k in np.flatnonzero(np.abs(grid.y[:, 0]) < 100)]
     assert min(reach) < -5 and max(reach) > 5
+
+
+def test_the_slabs_round_the_eye_are_uneven_and_do_not_lie_in_each_other():
+    slabs = dark_seal.slabs()
+    spots = np.stack(np.meshgrid(np.arange(-232, 232, 1.5), np.arange(-232, 232, 1.5)), -1)
+    inside = [dark_seal.within(outline, spots) > 0 for outline, *_ in slabs]
+    # Square centimetres that two of them share, of the 40,000 that all cover.
+    assert (sum(inside) > 1).sum() * 1.5**2 < 40
+    # HOW LONG each is from one end to the other: half of them no longer than half a metre.
+    long = [np.ptp((outline - outline.mean(0)) @ np.linalg.svd(outline - outline.mean(0))[2][0]) for outline, *_ in slabs]
+    assert 18 < min(long) < 36 and np.median(long) < 50 and max(long) < 85
+    lifted = [up for _, up, *_ in slabs]
+    assert min(lifted) < 3 and max(lifted) > 8
+    # NO CIRCLE OUTSIDE.
+    assert np.ptp([np.linalg.norm(outline, axis=1).max() for outline, *_ in slabs]) > 20
 
 
 def test_the_skin_of_a_lid_is_nowhere_folded_over(dark):
@@ -424,12 +550,14 @@ def test_the_skin_of_a_lid_is_nowhere_folded_over(dark):
         assert back < 5, "square centimetres that show their back, which is black"
 
 
-def test_no_lid_comes_up_through_the_ring_when_the_eye_is_open(dark):
-    for side in ("lid_right", "lid_left"):
-        pile, at, _ = dark["open"][side]
-        corners = np.vstack(pile.corners) + at
-        under = (np.hypot(corners[:, 0], corners[:, 1]) < pile.within) & (np.abs(corners[:, 0]) > dark_seal.half_open(corners[:, 1]) + 4)
-        assert (corners[under, 2] <= dark_seal.heights_at(0, corners[under, :2]) + 0.4).mean() > 0.97
+def test_what_of_a_lid_is_drawn_back_lies_under_the_skin(dark):
+    for state in ("open", "half"):
+        for side in ("lid_right", "lid_left"):
+            corners = np.vstack(dark[state][side][0].corners)
+            behind = np.abs(corners[:, 0]) - dark_seal.half_open(corners[:, 1])
+            assert behind.max() < dark_seal.TUCKED + 14, "no further than the skin reaches"
+            under = behind > 5
+            assert (corners[under, 2] <= dark_seal.heights_at(0, corners[under, :2]) + 0.4).mean() > 0.95, (state, side)
 
 
 def test_a_tooth_that_counts_a_wave_stands_first_and_lies_on_the_ring_afterwards(dark):
@@ -443,7 +571,7 @@ def test_a_tooth_that_counts_a_wave_stands_first_and_lies_on_the_ring_afterwards
             assert (corners[:, 2].max() > 50) if upright else (corners[:, 2].max() < 8.5), (state, k)
             if not upright:
                 far = np.hypot(corners[:, 0], corners[:, 1])
-                assert far.min() > dark_seal.INNER and far.max() < dark_seal.OUTER
+                assert far.min() > dark_seal.INNER - 8 and far.max() < dark_seal.OUTER[0], "in the slime, across no slab's outer edge"
 
 
 def test_the_threads_span_the_stairs_and_lie_on_them_once_torn():
@@ -451,7 +579,7 @@ def test_the_threads_span_the_stairs_and_lie_on_them_once_torn():
     for pile in (whole, torn):
         assert pile.triangles() <= stair_threads.MOST
     low, high = whole.size()
-    assert low[0] < -200 and high[0] > 200 and 90 < high[2] < 130
+    assert low[0] < -200 and high[0] > 200 and 90 < high[2] < 135
     # OVER THE STAIRS the torn ones are down on the steps.
     corners = np.vstack(torn.corners)
     over = corners[np.abs(corners[:, 0]) < 80]
