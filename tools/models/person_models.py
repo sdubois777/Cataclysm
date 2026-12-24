@@ -1,13 +1,14 @@
 """A dressed person for pictures: a stand-in for the player's character, never for the game, so triangles do not matter.
 
     blender --background --factory-startup --disable-autoexec --python person_models.py -- body <human_base_meshes_bundle.blend> <folder>
-    blender --background --factory-startup --disable-autoexec --python person_models.py -- dress <folder> <stands|runs|strikes>
-    blender --background --factory-startup --disable-autoexec --python person_models.py -- look <folder> <stands|runs|strikes> ...
+    blender --background --factory-startup --disable-autoexec --python person_models.py -- dress <folder> <a name out of POSES>
+    blender --background --factory-startup --disable-autoexec --python person_models.py -- look <folder> <pose> ...
+    blender --background --factory-startup --disable-autoexec --python person_models.py -- save <folder> <pose> ...
 
 `body` takes "Body Male - Realistic" out of the Blender Studio's human base meshes 1.4.1 (public domain, CC0) and writes it as numbers, 180 cm tall,
 the middle at X = 0, the front at -Y; the bundle is only read. `dress` moves it from the way it was made into a pose while the coat, its skirt, the hood
-and the cape are simulated as cloth on it, puts steel, belt, pouch, strap and sword on what came out, and writes `person_<pose>.blend` with one
-collection, `person`. Lengths are centimetres. NOTHING HERE USES AN ART PACK.
+and the cape are simulated as cloth on it. `save` puts steel, belt, pouch, strap and sword on what came out and writes `person_<pose>.blend` with one
+collection, `person`; `look` does the same and takes pictures of it, in plain grey and in colour. Lengths are centimetres. NOTHING HERE USES AN ART PACK.
 """
 
 from __future__ import annotations
@@ -49,6 +50,34 @@ POSES = {
     "strikes": {"at": (0, -4, -15), "pelvis": (8, 0, 14), "belly": (4, 6, -10), "chest": (0, 6, -22), "neck": (4, 0, 10), "head": (4, 0, 18),
                 "upperarm_l": (0.78, 0.30, -0.66), "forearm_l": (0.62, -0.62, -0.50), "hand_l": (0.55, -0.70, -0.40), "collar_r": (-1, 0.12, 0.25), "upperarm_r": (-0.86, -0.12, 0.36), "forearm_r": (0.10, 0.22, 1), "hand_r": (0.10, 0.30, 1), "round_the_forearm": {"hand_r": 32},
                 "leg_l": ((20, -36, 10), (0.25, -1, 0), 10, 0, 4), "leg_r": ((-20, 31, 12), (-0.75, -1, 0), -48, 9, 12), "fists": (0.45, 1.0)},
+    # THE NEXT ONES carry no sword; what they hold is put into their hands by the picture. The arms thrown wide, the head back.
+    "wide": {"armed": False, "at": (0, 0, -5), "pelvis": (-4, 0, 0), "belly": (-9, 0, 0), "chest": (-12, 0, 0), "neck": (-12, 0, 0), "head": (-20, 0, 0),
+             "upperarm_l": (1, 0.12, -0.02), "forearm_l": (0.9, -0.15, 0.55), "hand_l": (0.75, -0.1, 0.75), "upperarm_r": (-1, 0.12, 0.06), "forearm_r": (-0.9, -0.15, 0.48), "hand_r": (-0.8, -0.1, 0.7),
+             "leg_l": ((23, -8, 10), (0.4, -1, 0), 20, 0, 4), "leg_r": ((-22, 10, 10), (-0.4, -1, 0), -24, 0, 4), "fists": (0.15, 0.15)},
+    # RUNS BENT LOW, the left shoulder first.
+    "low": {"armed": False, "at": (0, 0, -24), "pelvis": (34, 0, -8), "belly": (14, 0, -8), "chest": (12, 0, -20), "neck": (-18, 0, 12), "head": (-26, 0, 14),
+            "upperarm_l": (0.30, -0.62, -0.62), "forearm_l": (-0.80, -0.50, 0.10), "hand_l": (-0.9, -0.3, 0.2), "upperarm_r": (-0.40, 0.92, -0.30), "forearm_r": (-0.10, 0.55, -0.80), "hand_r": (0.0, 0.4, -0.9),
+            "leg_l": ((9, -34, 13), (0.15, -1, 0.2), 4, -10, 8), "leg_r": ((-9, 58, 30), (-0.1, -1, -0.5), -6, 58, 36), "fists": (0.95, 0.95)},
+    # COMES DOWN out of the air with both fists over the head.
+    "overhead": {"armed": False, "at": (0, 0, 0), "pelvis": (4, 0, 0), "belly": (-10, 0, 0), "chest": (-14, 0, 0), "neck": (10, 0, 0), "head": (14, 0, 0),
+                 "collar_l": (1, 0.10, 0.45), "collar_r": (-1, 0.10, 0.45), "upperarm_l": (0.50, -0.22, 0.84), "forearm_l": (-0.42, 0.45, 0.80), "hand_l": (-0.3, 0.5, 0.8), "upperarm_r": (-0.50, -0.22, 0.84), "forearm_r": (0.34, 0.50, 0.80), "hand_r": (0.25, 0.55, 0.8),
+                 "leg_l": ((15, -8, 44), (0.35, -1, 0.3), 10, 38, 0), "leg_r": ((-14, 40, 30), (-0.35, -1, -0.2), -8, 52, 0), "fists": (1.0, 1.0)},
+    # TURNS with both hands far out to its right.
+    "turns": {"armed": False, "at": (0, 0, -12), "pelvis": (6, 0, -14), "belly": (4, 0, -12), "chest": (4, 0, -18), "neck": (0, 0, -6), "head": (2, 0, -10),
+              "upperarm_l": (-0.42, -0.82, -0.40), "forearm_l": (-0.92, -0.36, -0.10), "hand_l": (-0.95, -0.28, 0.0), "upperarm_r": (-0.88, -0.26, -0.40), "forearm_r": (-0.94, -0.32, 0.05), "hand_r": (-0.95, -0.25, 0.1),
+              "leg_l": ((22, -22, 10), (0.4, -1, 0), 14, 0, 4), "leg_r": ((-24, 20, 10), (-0.8, -0.8, 0), -58, 0, 4), "fists": (1.0, 1.0)},
+    # BOTH FISTS before the chest, the right one low and the left one high, as one holds a long shaft aslant.
+    "across": {"armed": False, "at": (0, 0, -5), "pelvis": (0, 0, 0), "belly": (-3, 0, 0), "chest": (-5, 0, 0), "neck": (-4, 0, 0), "head": (-8, 0, 0),
+               "upperarm_l": (0.62, -0.42, -0.52), "forearm_l": (-0.30, -0.62, 0.72), "hand_l": (-0.35, -0.55, 0.75), "upperarm_r": (-0.55, -0.12, -0.82), "forearm_r": (0.28, -0.95, 0.16), "hand_r": (0.35, -0.92, 0.15),
+               "leg_l": ((20, -8, 10), (0.4, -1, 0), 20, 0, 4), "leg_r": ((-20, 8, 10), (-0.4, -1, 0), -20, 0, 4), "fists": (1.0, 1.0)},
+    # THE ARMS CROSSED over the chest, pulled tight, the head bent.
+    "crossed": {"armed": False, "at": (0, 0, -4), "pelvis": (2, 0, 0), "belly": (6, 0, 0), "chest": (8, 0, 0), "neck": (10, 0, 0), "head": (12, 0, 0),
+                "upperarm_l": (0.28, -0.62, -0.74), "forearm_l": (-0.78, -0.12, 0.62), "hand_l": (-0.75, 0.05, 0.66), "upperarm_r": (-0.28, -0.34, -0.90), "forearm_r": (0.80, -0.16, 0.58), "hand_r": (0.76, 0.05, 0.64),
+                "leg_l": ((15, -6, 10), (0.3, -1, 0), 16, 0, 4), "leg_r": ((-15, 5, 10), (-0.3, -1, 0), -16, 0, 4), "fists": (0.85, 0.85)},
+    # A WIDE HOOK with the right fist, the left hand open and far behind.
+    "hooks": {"armed": False, "at": (0, -6, -14), "pelvis": (10, 0, 16), "belly": (6, 0, 12), "chest": (4, 0, 22), "neck": (0, 0, -14), "head": (0, 0, -20),
+              "upperarm_l": (0.70, 0.62, -0.35), "forearm_l": (0.60, 0.20, -0.70), "hand_l": (0.5, 0.0, -0.8), "upperarm_r": (-0.55, -0.80, -0.12), "forearm_r": (0.50, -0.85, 0.12), "hand_r": (0.62, -0.78, 0.05),
+              "leg_l": ((20, -20, 10), (0.3, -1, 0), 10, 0, 4), "leg_r": ((-18, 30, 13), (-0.4, -1, 0), -30, 14, 16), "fists": (0.10, 1.0)},
 }
 
 
@@ -232,14 +261,58 @@ def turned_to(pose):
 # cloth --------------------------------------------------------------------------------------------------------------------------------------
 
 
-def like_the_skin(thing, places, tree, shares, names):
-    """The garment goes with the nearest places of the skin until the simulation takes over."""
-    groups = [thing.vertex_groups.new(name=k) for k in names]
-    sums = np.zeros((len(places), len(names)))
+def skins_shares(places, tree, shares):
+    sums = np.zeros((len(places), shares.shape[1]))
     for k, p in enumerate(places):
         for _, j, d in tree.find_n(Vector(p), 6):
             sums[k] += shares[j] / (d + 0.4)
-    sums /= sums.sum(1, keepdims=True)
+    return sums / sums.sum(1, keepdims=True)
+
+
+def out_of_the_arm(p, faces, first, shares, names, turns, body):
+    """Where a sleeve sank into the arm or slid off it to one side while it was raised, it lies again as the arm carries it, and no part of it is
+    under the skin."""
+    led = sum(shares[:, j, None] * ((first - BONES[k][0]) @ turns[k][0].T + turns[k][1]) for j, k in enumerate(names))
+    arm = sum(shares[:, j] for j, k in enumerate(names) if k.startswith(("upperarm", "forearm"))) > 0.5
+    tree = BVHTree.FromPolygons(body[0].tolist(), body[1].tolist())
+
+    def above(places):
+        hits = [tree.find_nearest(Vector(k)) for k in places]
+        at, away = np.array([k[0] for k in hits]), np.array([k[1] for k in hits])
+        return at, away, ((places - at) * away).sum(1)
+    _, _, high = above(p)
+    if np.median(high) < 0:
+        raise RuntimeError("the skin's faces look inward")
+    # WHICH SIDE OF THE BONE a corner lies on must be the side it was sewn for.
+    axis = np.full((len(p), 3), np.inf)
+    for k in names:
+        if k.startswith(("upperarm", "forearm")):
+            a, b = BONES[k]
+            start, way = turns[k][1], turns[k][0] @ (b - a)
+            on = start + np.clip((led - start) @ way / (way @ way), 0, 1)[:, None] * way
+            nearer = np.linalg.norm(on - led, axis=1) < np.linalg.norm(axis - led, axis=1)
+            axis[nearer] = on[nearer]
+    one, two = p - axis, led - axis
+    aside = (one * two).sum(1) < 0.35 * np.linalg.norm(one, axis=1) * np.linalg.norm(two, axis=1)
+    print("SLEEVES", int((arm & aside).sum()), "corners lay on the wrong side; farthest from the arm's own", round(float(np.linalg.norm(p - led, axis=1)[arm].max()), 1), flush=True)
+    sunk = arm & ((high < 0.2) | aside)
+    edges = edges_of(faces)
+    much = np.where(sunk, 1.0, 0.0)[:, None]
+    for _ in range(4):
+        much = np.maximum(much, smoothed(much, edges, 1))
+    much = np.clip(much * 1.6, 0, 1) * arm[:, None]
+    new = p + much * (led - p)
+    at, away, high = above(new)
+    low = arm & (high < 0.45)
+    new[low] = at[low] + away[low] * 0.45
+    print("SLEEVES", int(sunk.sum()), "corners of", int(arm.sum()), "lay under the skin", flush=True)
+    return new
+
+
+def like_the_skin(thing, places, tree, shares, names):
+    """The garment goes with the nearest places of the skin until the simulation takes over."""
+    groups = [thing.vertex_groups.new(name=k) for k in names]
+    sums = skins_shares(places, tree, shares)
     for j, group in enumerate(groups):
         for k in np.flatnonzero(sums[:, j] > 0.01):
             group.add([int(k)], float(sums[k, j]), "REPLACE")
@@ -505,6 +578,8 @@ def solved(corners, faces, eyes, rough, rough_faces, pose, folder):
         world = np.array(thing.matrix_world)
         return (p.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]) * 100
     out = {"body": (now(body), faces[(faces < len(first)).all(1)])} | {name: (now(thing), f) for name, (thing, f) in made.items()}
+    p, f = out["coat"]
+    out["coat"] = (out_of_the_arm(p, f, sewn["coat"][0], skins_shares(sewn["coat"][0], tree, shares), names, turns, out["body"]), f)
     drop = out["body"][0][:, 2].min()
     out = {k: (p - (0, 0, drop), f) for k, (p, f) in out.items()}
     turns = {k: (t, at - (0, 0, drop)) for k, (t, at) in turns.items()}
@@ -959,11 +1034,21 @@ def dressed(parts, turns, look, pose):
         a, b = BONES[f"forearm_{side}"]
         at = at - turn @ a
         out = np.array((0.9 if side == "l" else -0.9, 0.1, 0.42))
-        bare = (body, body_f[(limb[body_f] == arm).all(1)])
-        a, b = in_the_middle(Surface([bare]), turn, at, a + (b - a) * 0.30, a + (b - a) * 0.99)
-        sheet = limb_sheet(Surface([bare, (coat_p, coat_f[(sleeve[coat_f] == arm).all(1)])]), turn, at, a, b, out, 128, 0.20, 0.35, most=5.4, limb=Surface([bare]))
+        first, last = a + (b - a) * 0.30, a + (b - a) * 0.99
+
+        def beside(p, f, turn=turn, at=at, first=first, way=(last - first) / np.linalg.norm(last - first), long=np.linalg.norm(last - first)):
+            """Only what lies beside the plate: with a bent elbow the upper arm would be measured too, and the plate made for both."""
+            local = (p - at) @ turn - first
+            t = local @ way
+            near_ = (t > -2.5) & (t < long + 2.5) & (np.linalg.norm(local - t[:, None] * way, axis=1) < 9)
+            return f[near_[f].all(1)]
+
+        bare = (body, beside(body, body_f[(limb[body_f] == arm).all(1)]))
+        a, b = in_the_middle(Surface([bare]), turn, at, first, last)
+        sheet = limb_sheet(Surface([bare, (coat_p, beside(coat_p, coat_f[(sleeve[coat_f] == arm).all(1)]))]), turn, at, a, b, out, 128, 0.20, 0.35, most=5.4, limb=Surface([bare]))
         mine = sleeve == arm
         coat_p = coat_p.copy()
+        mine[mine] = np.linalg.norm(np.cross(coat_p[mine] - (turn @ a + at), turn @ (b - a) / np.linalg.norm(b - a)), axis=1) < 9  # not the upper arm of a bent one
         coat_p[mine] = pressed_under(coat_p[mine], sheet, a, b, out, 128, turn, at, 0.75)
         bracers[side] = sheet, a, b
     parts["coat"] = (coat_p, coat_f)
@@ -1084,6 +1169,8 @@ def dressed(parts, turns, look, pose):
     from_field("flap", flap, look["leather_dark"], frame, line[k], 0.10)
     from_field("clasp", Field((-2, -5, 4), (2, 0, 7), 0.08).add(Block((0, -2.8, 5.25), (0.9, 1.5, 0.45), 0.3), 0.1), look["steel"], frame, line[k])
     # THE STRAP over the right shoulder and the sword that hangs on it, or lies in the hand.
+    if not POSES[pose].get("armed", True):
+        return
     turn, at = turns["chest"]
     outer = only((0, 3, 4), parts["coat"], parts["cape"], parts["skirt"])
     over, hip = turn @ (np.array((-11.5, 1, 150)) - BONES["chest"][0]) + at, turn @ (np.array((16, 1, 117)) - BONES["chest"][0]) + at
@@ -1130,6 +1217,21 @@ def dressed(parts, turns, look, pose):
         sword(turn @ own, turn @ (hold - along * 8 - a) + at, look, sheathed=False, bare=True)
 
 
+def grip_of(turns, side):
+    """Where a fist holds what is put into it: the turn whose third column goes from the little finger's side out at the thumb's, and the place."""
+    turn, at = turns[f"hand_{side}"]
+    s = 1 if side == "l" else -1
+    a, b = BONES[f"hand_{side}"]
+    reach = (b - a) / np.linalg.norm(b - a)
+    back = np.array((0.90 * s, -0.12, 0.42))  # the back of the hand
+    along = np.cross(back, reach)
+    along /= np.linalg.norm(along)
+    along = -along if along[1] > 0 else along
+    x_ = np.cross(np.cross(along, reach), along) * -1
+    x_ /= np.linalg.norm(x_)
+    return turn @ np.stack((x_, np.cross(along, x_), along), 1), turn @ (a + reach * 8.6 - back / np.linalg.norm(back) * 2.6 - a) + at
+
+
 def sheath_only(turn, at, look):
     sword_parts = set(bpy.data.objects)
     sword(turn, at, look, sheathed=True)
@@ -1168,6 +1270,14 @@ def assemble(folder, name, plain=False):
     return group
 
 
+def save(folder, names):
+    """The finished bodies without a picture of them; the turns of the bones lie beside them, for what is put into their hands."""
+    for name in names:
+        group = assemble(folder, name)
+        bpy.ops.wm.save_as_mainfile(filepath=str(folder / f"person_{name}.blend"), compress=True)
+        print("SAVED", name, len(group.objects), "parts", flush=True)
+
+
 def look(folder, names, size=900):
     for name in names:
         for plain in (True, False):
@@ -1202,6 +1312,8 @@ def main():
     FOLDER = pathlib.Path(folder)
     if what == "dress":
         dress(FOLDER, rest[0])
+    elif what == "save":
+        save(FOLDER, rest)
     else:
         look(FOLDER, rest)
 
