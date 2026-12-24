@@ -20,6 +20,10 @@ MORTAR = ((0, 88, 88), (-5, 124, 84), (-15, 155, 102), (-15, 163, 142), (-2, 145
 #: Which way the elbow and the knee point.
 BENDS = {"upperarm": (0.55, 1.0, 0.1), "thigh": (0.55, -1.0, 0.2)}
 
+#: The outermost points of the head and the jaw on the finished body, against their joints, and how far a link of the chain reaches round its line.
+CHIN = {"head": np.array(((9, -51, -60), (-9, -52, -52), (-9, -63, -39))), "jaw": np.array(((4, -25, -67), (-8, -33, -59), (7, -44, -57), (-8, -54, -34), (15, -34, -56)))}
+LINK, CHAIN_ENDS = 5.5, {"chain_1": 26.0, "chain_2": 50.0}
+
 
 @dataclass
 class Pose:
@@ -44,6 +48,8 @@ class Pose:
     tail: tuple = BOLT
     #: How far the chain's torn end swings: forward and sideways, for its upper and its lower half.
     chain: tuple = (4.0, 0.0, 9.0, 3.0)
+    #: 0: the paws stand flat on the floor. 1: they hang as the body lies, for one that has fallen on its side.
+    limp: float = 0.0
 
 
 #: The bolt: braced, the forelegs ahead, one before the other. The mortar: the body has gone down and back, the claws have dug in, the head is lower.
@@ -87,6 +93,35 @@ def nearest(one, other):
     return np.eye(3) + cross + cross @ cross / (1 + c)
 
 
+def _chin(pose, more, turn, place):
+    """How high the lowest point of the head is when the neck is raised by so many degrees more."""
+    neck = turn["chest"] @ turned(pose.neck[0] - more, *pose.neck[1:])
+    at = place["chest"] + turn["chest"] @ (JOINTS["neck"] - JOINTS["chest"]) + neck @ (JOINTS["head"] - JOINTS["neck"])
+    head = neck @ turned(*pose.head)
+    jaw, hinge = head @ turned(pose.jaw, 0, 0), at + head @ (JOINTS["jaw"] - JOINTS["head"])
+    return min((at + CHIN["head"] @ head.T)[:, 2].min(), (hinge + CHIN["jaw"] @ jaw.T)[:, 2].min())
+
+
+def head_up(pose, turn, place):
+    """How many degrees the neck has to be raised so that neither chin nor teeth go into the floor. On its side the neck cannot help."""
+    if _chin(pose, 0, turn, place) >= 0:
+        return 0.0
+    low, high = 0.0, 75.0
+    for _ in range(12):
+        half = (low + high) / 2
+        low, high = (low, half) if _chin(pose, half, turn, place) >= 0 else (half, high)
+    return high * (1 - pose.limp)
+
+
+def laid(way, start, long):
+    """The way of a hanging piece, turned up just so far that its end lies on the floor."""
+    least = np.clip((LINK - start[2]) / long, -0.98, 0.98)
+    if way[2] >= least:
+        return way
+    flat = way[:2] if np.hypot(*way[:2]) > 1e-3 else np.array((0.0, 1.0))
+    return np.array((*flat / np.linalg.norm(flat) * np.sqrt(1 - least**2), least))
+
+
 def solve(pose: Pose):
     """The place and the turn of every bone: name to (3x3, place)."""
     turn, place = {"root": np.eye(3)}, {"root": np.zeros(3)}
@@ -99,7 +134,7 @@ def solve(pose: Pose):
     turn["pelvis"], place["pelvis"] = turned(*pose.lean), JOINTS["pelvis"] + pose.body
     for name in ("waist", "chest"):
         hang(name, turned(*(np.asarray(pose.back, float) / 2)))
-    hang("neck", turned(*pose.neck))
+    hang("neck", turned(pose.neck[0] - head_up(pose, turn, place), *pose.neck[1:]))
     hang("head", turned(*pose.head))
     hang("jaw", turned(pose.jaw, 0, 0))
     ways = along_line(pose.tail, ROOT)
@@ -110,22 +145,29 @@ def solve(pose: Pose):
     # THE CHAIN'S TORN END hangs straight down, whichever way the barrel looks, and swings by `chain`.
     for name, swing in (("chain_1", pose.chain[:2]), ("chain_2", pose.chain[2:])):
         hang(name, np.eye(3))
-        down = turned(swing[0], swing[1], 0) @ np.array((0.0, 0.0, -1.0))
+        down = laid(turned(swing[0], swing[1], 0) @ np.array((0.0, 0.0, -1.0)), place[name], CHAIN_ENDS[name])
         turn[name] = nearest(turn["gun"] @ hangs(), down) @ turn["gun"]
     for n, (s, x) in enumerate(SIDES):
         hang(f"blade_{s}", np.eye(3))
         for upper, lower, end, paw, goal, heel, close in (("upperarm", "forearm", "hand", "claws", f"hand_{s}", pose.heels[n], pose.claws[n]), ("thigh", "calf", "foot", "toes", f"foot_{s}", pose.heels[2 + n], pose.claws[2 + n])):
             u, w, e, p = (f"{name}_{s}" for name in (upper, lower, end, paw))
             hang(u, np.eye(3))
-            foot = turned(0, 0, pose.lean[2]) @ turned(heel, 0, 0)
+            foot = turned(0, pose.lean[1] * pose.limp, pose.lean[2]) @ turned(heel, 0, 0)
             stands = JOINTS[p] + getattr(pose, goal)
             there = stands - foot @ (JOINTS[p] - JOINTS[e])
-            turn[u], turn[w] = limb(place[u], there, JOINTS[w] - JOINTS[u], JOINTS[e] - JOINTS[w], np.array(BENDS[upper]) * (x, 1, 1))
+            turn[u], turn[w] = limb(place[u], there, JOINTS[w] - JOINTS[u], JOINTS[e] - JOINTS[w], turned(0, pose.lean[1] * pose.limp, 0) @ (np.array(BENDS[upper]) * (x, 1, 1)))
             place[w] = place[u] + turn[u] @ (JOINTS[w] - JOINTS[u])
             place[e] = place[w] + turn[w] @ (JOINTS[e] - JOINTS[w])
             turn[e] = foot
             hang(p, turned(-min(heel, 45) if heel > 0 else 0, 0, 0) @ turned(close * 0.4, 0, 0))
     return {name: (turn[name], place[name]) for name in BONES}
+
+
+def held(pose):
+    """Where the barrel holds the chain's torn end: the same as `solve` says, without the rest of the body."""
+    whole, ways = turned(*pose.lean), along_line(pose.tail, ROOT)
+    at = JOINTS["tail_1"] + sum(long * way for long, way in zip(LENGTHS, ways, strict=False)) + facing(ways[-1]) @ (JOINTS["chain_1"] - JOINTS["gun"])
+    return JOINTS["pelvis"] + pose.body + whole @ (at - JOINTS["pelvis"])
 
 
 def muzzle(bones):
