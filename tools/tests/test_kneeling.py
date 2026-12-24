@@ -127,3 +127,14 @@ def test_what_hangs_in_the_hand_lies_there_as_in_another_pose_of_the_body_and_fi
 
 def test_every_kind_named_is_a_body_the_generator_knows():
     assert set(kneeling.SAGS) | set(kneeling.LEFT_OUT) <= set(write_rest_poses.BODIES)
+
+
+def test_a_servant_of_death_leaves_the_weapons_bone_where_it_rests():
+    """The game puts its weapon into its hand after all blending; a clip that moved the bone too would add the hand's place a second time."""
+    base, parents = body()
+    base["ik_hand_gun"], parents["ik_hand_gun"] = base["hand_r"], "root"
+    servant, other = kneeling.Kneels(base, parents, carries_its_weapon=False), kneeling.Kneels(base, parents)
+    for second in MOMENTS:
+        assert servant.at(second)["ik_hand_gun"] == base["ik_hand_gun"]
+        with_it = other.at(second)
+        assert with_it["ik_hand_gun"] == with_it["hand_r"] != base["hand_r"]

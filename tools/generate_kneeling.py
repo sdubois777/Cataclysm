@@ -66,7 +66,8 @@ def make(kind, body, movements):
         there, faces = base["hand_r"]
         base[BLADE] = (own_movements.add(there, own_movements.times(own_movements.turned(faces, blade), 90.0)), faces)
         parents[BLADE] = "hand_r"
-    way = kneeling.Sags(base, parents, **kneeling.SAGS[kind]) if kind in kneeling.SAGS else kneeling.Kneels(base, parents)
+    way = kneeling.Sags(base, parents, **kneeling.SAGS[kind]) if kind in kneeling.SAGS else kneeling.Kneels(
+        base, parents, carries_its_weapon=not body.startswith(kneeling.WEAPON_PUT_INTO_THE_HAND_BY_THE_GAME))
 
     frames = round(kneeling.SECONDS * PER_SECOND)
     whole = [way.at(frame / PER_SECOND) for frame in range(frames + 1)]

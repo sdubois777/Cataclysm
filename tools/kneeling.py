@@ -70,10 +70,16 @@ def slumps(body, breath):
             body.turn_at(bone, own.turn(FORWARD, 13.0 - 1.0 * breath))
 
 
+#: DEATH'S FOUR SERVANTS. Their clips keep how the weapon lies in the hand, and the game puts it there after all blending
+#: (`UCataclysmCreatureAnimInstance`), so a clip that moved the weapon's bone with the hand would add the hand's place a second time.
+WEAPON_PUT_INTO_THE_HAND_BY_THE_GAME = "/Game/Models/DeathServants/"
+
+
 class Kneels:
     """How one body kneels. What it stands on is worked out once, and `at` answers the pose at a moment of the loop."""
 
-    def __init__(self, base, parents):
+    def __init__(self, base, parents, carries_its_weapon=True):
+        self.carries_its_weapon = carries_its_weapon
         missing = [bone for bone in NEEDS if bone not in base]
         if missing:
             raise ValueError(f"this body has no {', '.join(missing)}")
@@ -234,7 +240,7 @@ class Kneels:
         body = self.bent(math.sin(turn), 1.5 * math.sin(turn + 0.9), 0.8 * math.sin(turn + 2.2))
         self.arms(body)
         for bone, follows in (("ik_foot_l", "foot_l"), ("ik_foot_r", "foot_r"), ("ik_hand_l", "hand_l"), ("ik_hand_r", "hand_r"), ("ik_hand_gun", "hand_r")):
-            if bone in body.at:
+            if bone in body.at and (bone != "ik_hand_gun" or self.carries_its_weapon):
                 body.at[bone] = body.at[follows]
         return body.at
 
