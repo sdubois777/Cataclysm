@@ -9,7 +9,7 @@ This runs inside the editor's interpreter, not the system Python. See `tools/run
 and leaves the rest as it is (2026-12-23, when two pictures were added): to build one again, remove its file from
 `game/Content/Effects/Materials/` (`M_FX_*`, `MI_FX_*`) or `game/Content/Effects/Textures/` (`T_FX_*`) first.
 
-ELEVEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+THIRTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -43,7 +43,7 @@ MATERIALS = "/Game/Effects/Materials"
 #: Each picture, and whether it repeats at its edges.
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
             "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
-            "T_FX_Claws": False, "T_FX_Chain": False}
+            "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -90,6 +90,12 @@ INSTANCES = {
                                                  "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55}),
     "MI_FX_Chain": ("T_FX_Chain", "T_FX_Noise", {"NoiseSpeed": 0.7, "NoiseAmount": 0.4, "Wobble": 0.0, "Softness": 0.15,
                                                  "Heat": 2.2, "Cover": 1.0, "Ramp": 1.0, "MainAt": 0.65, "FadeNear": 2.0}),
+    # THE WAND'S, 2026-12-23: the letters of a curse. THE NOISE MAY NOT EAT A STROKE AWAY, or no letter is read.
+    "MI_FX_Sign": ("T_FX_Sign", "T_FX_Noise", {"NoiseSpeed": 0.8, "NoiseAmount": 0.35, "Wobble": 0.02, "Softness": 0.2,
+                                               "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55, "FadeNear": 2.0}),
+    "MI_FX_SignRing": ("T_FX_SignRing", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 0.8, "NoiseAmount": 0.35, "Wobble": 0.005,
+                                                       "Softness": 0.2, "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55,
+                                                       "FadeNear": 0.5}),
 }
 
 LIBRARY = unreal.MaterialEditingLibrary

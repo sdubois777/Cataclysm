@@ -90,7 +90,8 @@ def test_what_ends_by_itself_and_what_lasts():
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds",
                      *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
                                                          "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Lance", "Skewer", "Skewered", "Bar",
-                                                         "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle"))}
+                                                         "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
+                                                         "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside"))}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -123,7 +124,13 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Fence_Demonic", "NS_Nick_Demonic"), *((f"NS_{name}_Demonic", "NS_Taken_Demonic") for name in ("Ashes", "Quench", "Leap")),
             ("NS_Dart_Demonic", "NS_Inrush_Demonic"), ("NS_Fuse_Demonic", "NS_Rupture_Demonic"), ("NS_CoalBall_Demonic", "NS_Puff_Demonic"),
             ("NS_ClawJump_Demonic", "NS_Claws_Demonic"), ("NS_Thrall_Demonic", "NS_Chains_Demonic"), ("NS_HellGround_Demonic", "NS_HellPillar_Demonic"),
-            ("NS_Bundle_Demonic", "NS_HellBurst_Demonic"))
+            ("NS_Bundle_Demonic", "NS_HellBurst_Demonic"),
+            # The Wand, the Whip and the aura: what flies, winds or stays has its flash on the enemy it reaches.
+            ("NS_Spark_Demonic", "NS_Prick_Demonic"), ("NS_Sign_Demonic", "NS_Hex_Demonic", "NS_HexSpark_Demonic", "NS_Taken_Demonic"),
+            ("NS_Crooked_Demonic", "NS_BlackThread_Demonic", "NS_Prick_Demonic"), ("NS_Branded_Demonic", "NS_BrandFall_Demonic", "NS_ThreadsPull_Demonic"),
+            ("NS_SmokeShape_Demonic", "NS_WakeGround_Demonic", "NS_Prick_Demonic"), ("NS_Decoy_Demonic", "NS_Rupture_Demonic"),
+            ("NS_Whisper_Demonic", "NS_Prick_Demonic"), ("NS_Coils_Demonic", "NS_CoilSnap_Demonic", "NS_CoilCatch_Demonic"), ("NS_HaulCord_Demonic", "NS_Heap_Demonic"),
+            ("NS_Tether_Demonic", "NS_LashTip_Demonic", "NS_Welt_Demonic"), ("NS_HellRing_Demonic", "NS_Inside_Demonic", "NS_Taken_Demonic"))
 ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
