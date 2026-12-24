@@ -97,20 +97,22 @@ SOULFIRE_STRIKE = {
                "colour": f"{DEEP} * (8.0 + rand(10.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
 }
 
-#: THE MUZZLE GLOWS before the shot, from inside: a thin hot ring of light and sparks that fall out of it.
+#: A COAL GROWS DEEP IN THE MUZZLE from 0.4 s before the shot, which comes 0.5 s after the Sentinel begins; sparks fall out of it.
 SIEGE_GLOW = {
-    "Heat": {"material": "MI_FX_Glow", "burst": 1, "life": (0.6, 0.6), "wide": (96, 96), "tall": (96, 96), "at": "float3(0, 0, 0)", "follows": True,
+    "Heat": {"material": "MI_FX_Glow", "burst": 1, "after": 0.1, "life": (0.46, 0.46), "wide": (96, 96), "tall": (96, 96), "at": "float3(0, 0, 0)", "follows": True,
              "colour": f"{FIRE} * 1.6", "alpha": "{age} * {age} * (1.0 - pow({age}, 10.0))", "grow": "0.5 + 0.5 * {age}", "behind": True},
-    "Light": {"light": 220.0, "burst": 1, "life": (0.6, 0.6), "wide": (1, 1), "tall": (1, 1), "at": "float3(12.0, 0, 0)", "follows": True,
+    "Light": {"light": 220.0, "burst": 1, "after": 0.1, "life": (0.46, 0.46), "wide": (1, 1), "tall": (1, 1), "at": "float3(12.0, 0, 0)", "follows": True,
               "colour": f"{FIRE} * 16.0", "alpha": "{age} * {age} * (1.0 - pow({age}, 10.0))", "grow": "1.0"},
-    "Bore": {"material": "MI_FX_Glow", "burst": 2, "life": (0.56, 0.6), "wide": (30, 30), "tall": (30, 30), "at": "float3(-3.0, 0, 0)", "follows": True,
+    "Bore": {"material": "MI_FX_Glow", "burst": 2, "after": 0.1, "life": (0.43, 0.46), "wide": (30, 30), "tall": (30, 30), "at": "float3(-12.0, 0, 0)", "follows": True,
              "colour": f"({FIRE} * 0.8 + 0.2) * 8.0", "alpha": "{age} * (1.0 - pow({age}, 10.0))", "grow": "0.5 + 0.5 * {age}"},
     "Falls": {"material": "MI_FX_Ember", "rate": 26, "life": (0.3, 0.55), "wide": (4, 7), "tall": (8, 16), "at": f"{AROUND} * 7.0",
               "speed": f"{OUT} * 15.0", "falls": -700, "along": True, "colour": f"{FIRE} * (6.0 + rand(8.0))",
               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
 }
-#: IT FIRES: one short flash forward, sparks, and dirty smoke that is pushed out to both sides.
+#: IT FIRES: one short flash forward, sparks, and dirty smoke that is pushed out to both sides. The coal is out 0.3 s later.
 SIEGE_FIRE = {
+    "Coal": {"material": "MI_FX_Glow", "burst": 2, "life": (0.3, 0.3), "wide": (30, 30), "tall": (30, 30), "at": "float3(-12.0, 0, 0)", "follows": True,
+             "colour": f"({FIRE} * 0.8 + 0.2) * 8.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.4 * {age}"},
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (150, 150), "tall": (150, 150), "at": "float3(12.0, 0, 0)",
               "follows": True, "colour": f"({FIRE} * 0.7 + 0.3) * 9.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.6 * {age}"},
     "Light": {"light": 360.0, "burst": 1, "life": (0.18, 0.18), "wide": (1, 1), "tall": (1, 1), "at": "float3(20.0, 0, 0)", "follows": True, "colour": f"{FIRE} * 24.0",
