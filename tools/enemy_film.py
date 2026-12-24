@@ -1,13 +1,13 @@
 """Film creatures attacking a player who stands still, and measure what ten of them cost.
 
-    python tools/enemy_film.py run <worktree root> <a new or empty folder> [--scenes soulfire,siege] [--ground 14110F] [--dungeon]
+    python tools/enemy_film.py run <worktree root> <a new or empty folder> [--scenes soulfire,siege] [--ground 14110F] [--dungeon [--new-light]]
     python tools/enemy_film.py cost <worktree root> <a new or empty folder>
     python tools/enemy_film.py join <a folder a run filled>        # the films again, without the game
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. It opens no window
 and makes no sound, and refuses to start while somebody plays, because both would lose speed.
 `CataclysmEnemyFilm.cpp` says what each scene shows. `--dungeon` films in a dungeon room instead of on the test map, on
-the stone of the films. `--ground` paints the test map in one colour; without it the films show the engine's grey squares.
+the stone of the films, and `--new-light` gives it the light the dungeons are to get. `--ground` paints the test map in one colour; without it the films show the engine's grey squares.
 The game quits by itself, and only a game this script started is ever ended by it. Then `ffmpeg` joins the pictures of each scene into one
 silent MP4 in `<folder>/films`, and `<folder>/sheets` gets twelve pictures of each on one sheet.
 
@@ -25,7 +25,11 @@ from effect_shots import EDITOR, outside_the_repository
 from PIL import Image, ImageDraw
 
 MAP, DUNGEON = "/Game/Maps/L_Sandbox", "/Game/Maps/L_Dungeon"
-SCENES = ("soulfire", "siege", "backfires", "both", "crowd", "soulfire_near", "siege_near")
+SCENES = ("soulfire", "siege", "backfires", "both", "crowd", "soulfire_near", "siege_near", "general", "general_near", "general_other_near")
+#: The general effects' scenes: a sheet by the moments that count, each a time after its beginning in `CataclysmEnemyFilm.cpp`.
+GENERAL = {"a blow from the left": 0.4 + 0.05, "a blow, later": 0.4 + 0.2, "a blow of no side": 0.9 + 0.1, "a cast begins": 1.5 + 0.07, "just before it is done": 1.5 + 0.38,
+           "a swing": 2.3 + 0.08, "a swing, later": 2.3 + 0.17, "an area": 3.0 + 0.1, "an area, later": 3.0 + 0.3, "a shot": 3.8 + 0.27, "ground that hurts": 6.0,
+           "one second later": 7.0}
 SIZE, SIZE_OF_THE_MEASUREMENT = (1920, 1080), (2560, 1440)
 PICTURES_A_SECOND = 30
 #: The films' own floor and walls, for the dungeon (`tools/generate_film_stone.py`).
@@ -33,10 +37,11 @@ STONE = "-CataclysmEnemyFilmFloor=/Game/Film/M_Film_Floor.M_Film_Floor -Cataclys
 MOST_SECONDS = 2700.0
 
 
-def play(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], ground: str, size: tuple[int, int], where: str = MAP) -> str:
+def play(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], ground: str, size: tuple[int, int], where: str = MAP,
+         new_light: bool = False) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "film.log"
-    painted = STONE if where == DUNGEON else f"-CataclysmEnemyFilmGround={ground} " if ground else ""
+    painted = STONE + "-CataclysmEnemyFilmLight " * new_light if where == DUNGEON else f"-CataclysmEnemyFilmGround={ground} " if ground else ""
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {where} -game -RenderOffscreen -windowed -ForceRes -ResX={size[0]} -ResY={size[1]} '
         # A FILM WAITS for what it shows; the game does not, and would leave out the first attack's (`FCataclysmReadyAssets`).
@@ -85,9 +90,16 @@ def join(folder: pathlib.Path) -> bool:
                         str(folder / "films" / f"{scene}.mp4")], check=True)
         sheet = Image.new("RGB", (4 * 640, 3 * 360))
         for n in range(12):
-            one = there[n * (len(there) - 1) // 11]
-            small = Image.open(one).convert("RGB").resize((640, 360), Image.Resampling.LANCZOS)
-            ImageDraw.Draw(small).text((8, 8), f"{scene} {one.stem}", fill="white")
+            one, said = there[n * (len(there) - 1) // 11], ""
+            if scene.startswith("general"):
+                said, at = list(GENERAL.items())[n]
+                one = there[min(round(at * (90 if scene.endswith("_near") else PICTURES_A_SECOND)), len(there) - 1)]
+            picture = Image.open(one).convert("RGB")
+            if scene.startswith("general") and scene.endswith("_near"):
+                # AS FROM 3 METRES: the wheel brings the camera no nearer than 5, and the middle three fifths of its picture are what 3 would show.
+                picture = picture.crop((picture.width // 5, picture.height // 5, picture.width * 4 // 5, picture.height * 4 // 5))
+            small = picture.resize((640, 360), Image.Resampling.LANCZOS)
+            ImageDraw.Draw(small).text((8, 8), f"{scene} {one.stem} {said}", fill="white")
             sheet.paste(small, ((n % 4) * 640, (n // 4) * 360))
         sheet.save(folder / "sheets" / f"{scene}.png")
         print(f"{scene}: {len(there)} pictures, {len(there) / PICTURES_A_SECOND:.1f} seconds")
@@ -95,7 +107,8 @@ def join(folder: pathlib.Path) -> bool:
     return whole
 
 
-def run(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], ground: str, size: tuple[int, int], where: str = MAP) -> int:
+def run(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], ground: str, size: tuple[int, int], where: str = MAP,
+        new_light: bool = False) -> int:
     if not outside_the_repository(folder):
         print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
         return 2
@@ -108,7 +121,7 @@ def run(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], groun
         return 2
     for scene in scenes:
         (folder / scene).mkdir()
-    log = play(root, folder, scenes, ground, size, where)
+    log = play(root, folder, scenes, ground, size, where, new_light)
     print("\n".join(line[-300:] for line in log.splitlines() if "ENEMY FILM" in line))
     joined = scenes == ("cost",) or join(folder)
     return 0 if joined and "ENEMY FILM: done" in log else 1
@@ -125,13 +138,14 @@ def main(argv: list[str] | None = None) -> int:
         if word == "run":
             one.add_argument("--scenes", default=",".join(SCENES))
             one.add_argument("--dungeon", action="store_true")
+            one.add_argument("--new-light", action="store_true")
     what.add_parser("join").add_argument("folder", type=pathlib.Path)
     asked = parser.parse_args(argv)
     if asked.what == "join":
         return 0 if join(asked.folder) else 1
     cost = asked.what == "cost"
     return run(asked.root.resolve(), asked.folder.resolve(), ("cost",) if cost else tuple(asked.scenes.split(",")), asked.ground,
-               SIZE_OF_THE_MEASUREMENT if cost else SIZE, DUNGEON if not cost and asked.dungeon else MAP)
+               SIZE_OF_THE_MEASUREMENT if cost else SIZE, DUNGEON if not cost and asked.dungeon else MAP, not cost and asked.new_light)
 
 
 if __name__ == "__main__":

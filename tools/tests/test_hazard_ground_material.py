@@ -56,7 +56,7 @@ def test_every_parameter_the_generator_names_is_set_by_the_game_and_no_other() -
     constants = generator_constants()
     named = {value for key, value in constants.items() if key.endswith("_PARAMETER_NAME")}
     # THE PATTERN IS THE ONE THE GAME LEAVES ALONE: the material's own default is the texture, the same for every
-    # type in this slice. A pattern per type is slice 2.
+    # type.
     named.discard(constants["PATTERN_PARAMETER_NAME"])
     body = paint_the_hazard()
     set_by_the_game = set(re.findall(r'Set(?:Scalar|Vector)ParameterValue\(TEXT\("([A-Za-z]+)"\)', body))
@@ -95,17 +95,14 @@ def header_float(name: str) -> float:
 def test_the_defaults_are_easy_to_see_on_a_light_floor_and_a_dark_one() -> None:
     """The bounds the owner's two looks set, 2026-12-12. The figures inside them are judgements.
 
-    The owner described the first flat fill, 0.35 opaque everywhere, as "a fully filled in light blue circle", so the
-    pattern's dimmest stays below that. The owner then played the first build of this material, 0.45 at its brightest
-    and 0.07 at its dimmest, and asked for it to be "a bit easier to see"; it was faint on the light graveyard floor.
-    So the dimmest is at least 0.2, the brightest at least 0.6. A dim colour below one darkens a light floor, a bright
-    one above one glows on a dark floor, and a saturation above one moves a pale colour away from a grey floor.
+    The owner played the first build of this material, 0.45 at its brightest, and asked for it to be "a bit easier to
+    see"; it was faint on the light graveyard floor. So the crust hides at least 0.6 of the floor. A dim colour below
+    one darkens a light floor, a bright one above one glows on a dark floor, and a saturation above one moves a pale
+    colour away from a grey floor. No crack goes out, since 2026-12-23: the cracks are what a dark floor shows of it.
     """
     opacity = header_float("HazardOpacity")
-    dimmest = opacity * header_float("HazardFloor")
-    assert opacity >= 0.6, "a pattern less than 0.6 opaque at its brightest was too faint on a light floor"
-    assert 0.2 <= dimmest < 0.35, (
-        f"the pattern's dimmest opacity is {dimmest:.2f}: below 0.2 was faint, 0.35 everywhere was a filled circle")
+    assert opacity >= 0.6, "ground less than 0.6 opaque was too faint on a light floor"
+    assert 0.3 <= header_float("HazardFloor") < 1.0, "a crack that goes out is not seen, and one that never changes does not move"
     assert header_float("HazardIntensity") > 1.0, "an intensity of one or less does not glow on a dark floor"
     assert header_float("HazardDimIntensity") < 1.0, "a dim colour of one or more lightens a light floor"
     assert header_float("HazardSaturation") > 1.0, "a saturation of one or less leaves a pale colour pale"
@@ -136,12 +133,11 @@ def test_the_material_is_unlit_and_translucent_and_reads_its_pattern() -> None:
     assert 'set_and_check(material, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)' in generator
     assert "MP_EMISSIVE_COLOR" in generator and "MP_OPACITY" in generator
     constants = generator_constants()
-    assert constants["PATTERN_TEXTURE_PATH"] == "/Game/RPGEnvironmentVFX/Essentials/Textures/T_TiledFire", (
-        "slice 1 uses T_TiledFire for every type, as ruled on 2026-12-12")
+    assert constants["PATTERN_TEXTURE_PATH"] == "/Game/Effects/Textures/T_Ground_Rock", "the cracks are our own picture"
 
 
 def test_the_two_copies_scroll_in_different_directions() -> None:
-    """One direction would slide the pattern as one sheet; the churn needs the two copies to move apart."""
+    """One direction would slide the heat as one sheet; it wanders because the two copies of the noise move apart."""
     constants = generator_constants()
     first, second = constants["PAN_A"], constants["PAN_B"]
     assert first[0] * second[1] - first[1] * second[0] != 0.0, "the two directions are parallel"

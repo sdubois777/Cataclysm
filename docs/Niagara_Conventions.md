@@ -659,6 +659,9 @@ Microseconds per frame, from `fx.ParticlePerfStats.RunTest 600 1 1 0`.
 | `NS_Impact_Ground` | did not play | | | |
 | **everything** | **906** | **468** | **15.4** | **2373** |
 
+**These are the effects of that day.** All five were built anew on 2026-12-23 from our own materials
+(`tools/generate_general_effects.py`), and are to cost no more; their own measurement is not made when this is written.
+
 **One system is 80 per cent of the game-thread cost and 92 per cent of the
 render-thread cost of every effect in the game.** Issue #822 is the work on it.
 
@@ -920,6 +923,10 @@ and each does a different job:
 
 **This project had one of the four when this was written.** Every emitter drew a
 sprite, which is the core flash and the sparks and nothing else.
+
+**Since 2026-12-23 the five general effects are matter first**: dust, chips and smoke, with the damage type's colour thin
+and in the heart, no light and no distortion, because one of them serves every damage type and many play at once. What
+follows is about the ones before them.
 
 **Two systems have all four as of 2026-08-22.** `NS_Cast_Windup` was built with
 them, and `NS_Impact_Point` gained a lingering glow and a heat distortion layer

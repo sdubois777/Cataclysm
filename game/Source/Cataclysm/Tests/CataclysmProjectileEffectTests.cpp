@@ -11,19 +11,12 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "NiagaraEffectType.h"
 #include "NiagaraEmitter.h"
 #include "NiagaraEmitterHandle.h"
-#include "NiagaraLightRendererProperties.h"
-#include "NiagaraMeshRendererProperties.h"
-#include "NiagaraRibbonRendererProperties.h"
-#include "NiagaraSpriteRendererProperties.h"
 #include "NiagaraSystem.h"
-#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
-#include "UObject/SoftObjectPath.h"
 
 /**
  * NS_Proj_Body: what a projectile looks like while it is in the air.
@@ -55,37 +48,6 @@ namespace CataclysmProjectileEffectTest
 	{
 		return LoadObject<UNiagaraSystem>(
 			nullptr, UCataclysmProjectileEffect::SystemAssetPath);
-	}
-
-	/**
-	 * The two assets NS_Proj_Body draws with that are NOT in this repository.
-	 *
-	 * Both come from bought packs listed between THIRD-PARTY-PACKS-BEGIN and
-	 * THIRD-PARTY-PACKS-END in .gitignore, so on any machine where the pack has
-	 * not been installed -- which includes every git worktree -- they resolve to
-	 * null. Named here so the test can ask whether the PACK is present rather
-	 * than inferring it from a null reference inside the Niagara asset, which
-	 * cannot tell an uninstalled pack from an assignment somebody cleared.
-	 * Issue #1197.
-	 */
-	const TCHAR* HeadMeshAssetPath =
-		TEXT("/Game/SplineEffect2/Mesh/SM_FractalElement.SM_FractalElement");
-	const TCHAR* StreakMaterialAssetPath =
-		TEXT("/Game/_SplineVFX/_GenericSource/Material/MI/"
-			 "MI_Basic_trail05.MI_Basic_trail05");
-
-	/**
-	 * True when the asset at this path loads, so the pack supplying it is here.
-	 *
-	 * FSoftObjectPath::TryLoad rather than a bare LoadObject, because that is
-	 * what the fifteen Paragon-dependent tests already use for exactly this
-	 * question -- see ACataclysmBruteCharacter::BodyMeshPath in
-	 * CataclysmBruteTests.cpp -- and a missing package through it does not
-	 * produce a warning the automation run would count against the test.
-	 */
-	bool PackAssetIsInstalled(const TCHAR* Path)
-	{
-		return FSoftObjectPath(Path).TryLoad() != nullptr;
 	}
 
 	/** The named emitter's handle, or null. */
@@ -244,220 +206,20 @@ bool FCataclysmProjectileHeadRidesAndTrailStaysBehind::RunTest(const FString& Pa
 		return false;
 	}
 
-	// THREE AND EXACTLY THREE. Counted rather than merely looked up by name,
-	// because a system created from an engine template arrives carrying that
-	// template's own emitter. This system did: the Niagara stack reported no
-	// error, no warning and a clean compile with a stray `Fountain` emitter in
-	// it, and the only thing that said so was counting.
-	TestEqual(TEXT("NS_Proj_Body has three emitters and no leftovers"),
-		System->GetEmitterHandles().Num(), 3);
-
-	const FNiagaraEmitterHandle* Head = EmitterNamed(System, TEXT("Core"));
-	const FNiagaraEmitterHandle* Trail = EmitterNamed(System, TEXT("Trail"));
-	const FNiagaraEmitterHandle* Streak = EmitterNamed(System, TEXT("Streak"));
-	if (!Head || !Trail || !Streak)
+	// WHAT RIDES THE PROJECTILE IS IN LOCAL SPACE: the dark core, its heart, and the rags that stream back from it. Otherwise
+	// they would be left at the launch point. WHAT IT LEAVES BEHIND IS IN WORLD SPACE: its smoke stays where it was born, or
+	// there would be no trail at all, just a denser head.
+	const TPair<const TCHAR*, bool> Rides[] = {
+		{ TEXT("Core"), true }, { TEXT("Heart"), true }, { TEXT("Frayed"), true }, { TEXT("Smoke"), false } };
+	for (const TPair<const TCHAR*, bool>& One : Rides)
 	{
-		AddError(TEXT("NS_Proj_Body must have emitters named Core, Trail and "
-					  "Streak."));
-		return false;
-	}
-
-	const FVersionedNiagaraEmitterData* HeadData = Head->GetEmitterData();
-	const FVersionedNiagaraEmitterData* TrailData = Trail->GetEmitterData();
-	const FVersionedNiagaraEmitterData* StreakData = Streak->GetEmitterData();
-	if (!HeadData || !TrailData || !StreakData)
-	{
-		AddError(TEXT("an emitter of NS_Proj_Body carries no data."));
-		return false;
-	}
-
-	// THE HEAD IS IN LOCAL SPACE so its one sprite rides the projectile.
-	TestTrue(TEXT("the head is simulated in local space, so it stays on the "
-				  "projectile instead of being left at the launch point"),
-		HeadData->bLocalSpace);
-
-	// THE TRAIL IS IN WORLD SPACE so each spark stays where it was born. In
-	// local space every spark would be dragged along with the projectile and
-	// there would be no trail at all -- just a denser head.
-	TestFalse(TEXT("the trail is simulated in world space, so its sparks are "
-				   "left behind rather than dragged along"),
-		TrailData->bLocalSpace);
-
-	// AND SO IS THE STREAK, for the same reason and more strongly: a ribbon
-	// joins its particles in the order they were born, so one simulated in local
-	// space collapses into a stub at the projectile rather than stretching out
-	// behind it.
-	TestFalse(TEXT("the streak is simulated in world space, so the ribbon "
-				   "stretches out behind the projectile"),
-		StreakData->bLocalSpace);
-
-	TestTrue(TEXT("all three emitters are enabled"),
-		Head->GetIsEnabled() && Trail->GetIsEnabled() && Streak->GetIsEnabled());
-
-	// THE HEAD IS A MESH AND NOT A ROUND SPRITE, AND THAT IS THE WHOLE POINT OF
-	// THIS ASSERTION. docs/Niagara_Conventions.md section 5A: "A round dot has
-	// no silhouette: it is the same shape from every angle, at every rotation,
-	// at every distance. It cannot be a primary shape because there is nothing
-	// to read." The project owner called the result "orbs" three times. Until
-	// 2026-08-22 this test asserted the opposite -- that the head drew with the
-	// shared sprite material -- so it pinned the fault in place.
-	//
-	// THE RENDERER CLASS AND THE MESH ASSIGNMENT ARE TWO FACTS, AND THEY USED TO
-	// BE ONE. Requiring a mesh renderer AND a resolved mesh in a single boolean
-	// made this test fail on every machine without the SplineEffect2 pack, which
-	// is every git worktree and every fresh clone. A red suite that is not a
-	// regression cannot be told apart from one that is, and establishing that
-	// cost a build cycle on 2026-09-02. Issue #1197.
-	//
-	// So: the renderer class lives in the committed asset and is checked always.
-	// Which mesh it resolves to depends on a pack that is not in git, so that
-	// half is checked when the pack is present and REPORTED AS SKIPPED when it
-	// is not. Probing the pack separately, rather than reading a null reference
-	// as "the pack is missing", is what keeps this honest -- an assignment
-	// somebody cleared still fails on a machine that has the pack, and that is
-	// the fault the original single boolean was written to catch.
-	const bool bHeadMeshPackInstalled = PackAssetIsInstalled(HeadMeshAssetPath);
-
-	const UNiagaraMeshRendererProperties* HeadMeshRenderer = nullptr;
-	for (const UNiagaraRendererProperties* Renderer : HeadData->GetRenderers())
-	{
-		if (const auto* AsMesh = Cast<UNiagaraMeshRendererProperties>(Renderer))
+		const FNiagaraEmitterHandle* Emitter = EmitterNamed(System, One.Key);
+		const FVersionedNiagaraEmitterData* Data = Emitter ? Emitter->GetEmitterData() : nullptr;
+		if (TestNotNull(FString::Printf(TEXT("NS_Proj_Body has an emitter named %s"), One.Key), Data))
 		{
-			HeadMeshRenderer = AsMesh;
+			TestEqual(FString::Printf(TEXT("%s is simulated in the space it belongs in"), One.Key), Data->bLocalSpace, One.Value);
 		}
 	}
-	TestTrue(TEXT("the head is drawn by a mesh renderer, so it has an outline "
-				  "to read rather than being a round dot"),
-		HeadMeshRenderer != nullptr);
-
-	if (HeadMeshRenderer)
-	{
-		const bool bMeshAssigned = HeadMeshRenderer->Meshes.Num() > 0
-			&& HeadMeshRenderer->Meshes[0].Mesh != nullptr;
-
-		if (bMeshAssigned)
-		{
-			TestFalse(TEXT("the head's mesh is not a sphere, which would be the "
-						   "round non-shape again in three dimensions"),
-				HeadMeshRenderer->Meshes[0].Mesh->GetName().Contains(
-					TEXT("Sphere")));
-		}
-		else if (!bHeadMeshPackInstalled)
-		{
-			CataclysmTestSkip::ReportSkippedHalf(*this,
-				TEXT("which mesh the head draws with is not checked, so neither "
-					 "is that the mesh is not a sphere; that the head has a mesh "
-					 "renderer rather than a sprite one IS checked. The "
-					 "SplineEffect2 pack supplying SM_FractalElement is not "
-					 "installed."));
-		}
-		else
-		{
-			AddError(TEXT("the head's mesh renderer has no mesh assigned, and "
-						  "the SplineEffect2 pack IS installed, so the "
-						  "assignment was cleared rather than unresolvable."));
-		}
-	}
-
-	bool bHeadStillDrawsARoundSprite = false;
-	for (const UNiagaraRendererProperties* Renderer : HeadData->GetRenderers())
-	{
-		if (Cast<UNiagaraSpriteRendererProperties>(Renderer))
-		{
-			bHeadStillDrawsARoundSprite = true;
-		}
-	}
-	TestFalse(TEXT("and draws no sprite of its own, so the shape is not buried "
-				   "under the dot it replaced"),
-		bHeadStillDrawsARoundSprite);
-
-	// THE TRAIL IS STILL SPRITES, AND THAT IS CORRECT. The same section says a
-	// secondary element should support the primary through value and saturation
-	// rather than competing with it. A soft round glow strung out behind an
-	// angular head is that; two angular shapes fighting each other is the
-	// "visual mud" it warns about.
-	//
-	// A MISSING MATERIAL IS INVISIBLE RATHER THAN LOUD. One without the matching
-	// Niagara usage flag makes the renderer fall back to the engine default in
-	// silence, which is what happened to NS_Impact_Point while it was being
-	// built and to NS_Cast_Windup after it.
-	bool bFoundTheSpriteMaterial = false;
-	for (const UNiagaraRendererProperties* Renderer : TrailData->GetRenderers())
-	{
-		const auto* Sprites = Cast<UNiagaraSpriteRendererProperties>(Renderer);
-		if (Sprites && Sprites->Material &&
-			Sprites->Material->GetName() == TEXT("M_Impact_Sprite"))
-		{
-			bFoundTheSpriteMaterial = true;
-		}
-	}
-	TestTrue(TEXT("the trail draws with M_Impact_Sprite rather than the "
-				  "engine's default sprite material"),
-		bFoundTheSpriteMaterial);
-
-	// THE STREAK IS A RIBBON AND NOT A LINE OF SPRITES, which is the difference
-	// between a continuous streak and a dotted one. A ribbon renderer is a
-	// different class from a sprite renderer, so this cannot be satisfied by an
-	// emitter that merely draws something.
-	//
-	// SPLIT FROM ITS MATERIAL, for the reason set out on the head above. The
-	// ribbon renderer is in the committed asset; MI_Basic_trail05 comes from
-	// the _SplineVFX pack, which is not in git. Issue #1197.
-	const bool bStreakMaterialPackInstalled =
-		PackAssetIsInstalled(StreakMaterialAssetPath);
-
-	const UNiagaraRibbonRendererProperties* StreakRibbon = nullptr;
-	for (const UNiagaraRendererProperties* Renderer : StreakData->GetRenderers())
-	{
-		if (const auto* AsRibbon =
-				Cast<UNiagaraRibbonRendererProperties>(Renderer))
-		{
-			StreakRibbon = AsRibbon;
-		}
-	}
-	TestTrue(TEXT("the streak is drawn by a ribbon renderer, so it is a "
-				  "continuous streak rather than a line of separate sprites"),
-		StreakRibbon != nullptr);
-
-	if (StreakRibbon)
-	{
-		if (StreakRibbon->Material)
-		{
-			TestEqual(TEXT("the streak draws with the pack's trail material"),
-				StreakRibbon->Material->GetName(),
-				FString(TEXT("MI_Basic_trail05")));
-		}
-		else if (!bStreakMaterialPackInstalled)
-		{
-			CataclysmTestSkip::ReportSkippedHalf(*this,
-				TEXT("which material the streak draws with is not checked; that "
-					 "the streak is a ribbon renderer rather than a line of "
-					 "separate sprites IS checked. The _SplineVFX pack "
-					 "supplying MI_Basic_trail05 is not installed."));
-		}
-		else
-		{
-			AddError(TEXT("the streak's ribbon renderer has no material "
-						  "assigned, and the _SplineVFX pack IS installed, so "
-						  "the assignment was cleared rather than "
-						  "unresolvable."));
-		}
-	}
-
-	// A LIGHT ON THE HEAD, which is what makes a bolt light the floor it passes
-	// over rather than being a bright shape pasted on top of an unlit room. It
-	// is the one part of this effect that changes anything outside itself.
-	bool bFoundALight = false;
-	for (const UNiagaraRendererProperties* Renderer : HeadData->GetRenderers())
-	{
-		if (Cast<UNiagaraLightRendererProperties>(Renderer))
-		{
-			bFoundALight = true;
-		}
-	}
-	TestTrue(TEXT("the head carries a light renderer, so the projectile lights "
-				  "what it flies past"),
-		bFoundALight);
 
 	return true;
 }

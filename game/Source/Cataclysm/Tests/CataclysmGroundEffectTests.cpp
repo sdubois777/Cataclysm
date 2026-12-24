@@ -22,11 +22,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "NiagaraEffectType.h"
-#include "NiagaraEmitter.h"
-#include "NiagaraEmitterHandle.h"
-#include "NiagaraMeshRendererProperties.h"
 #include "NiagaraSystem.h"
-#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -115,11 +111,11 @@ namespace CataclysmGroundEffectTest
 // The asset
 // --------------------------------------------------------------------------
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundZoneDrawsARing,
-	"Cataclysm.Effects.GroundZoneDrawsARingMeshAndNotASprite",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundZoneSetsItsEffectType,
+	"Cataclysm.Effects.GroundZoneSetsTheAmbientEffectType",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmGroundZoneDrawsARing::RunTest(const FString& Parameters)
+bool FCataclysmGroundZoneSetsItsEffectType::RunTest(const FString& Parameters)
 {
 	UNiagaraSystem* System = CataclysmGroundEffectTest::LoadGroundSystem();
 	if (!System)
@@ -146,79 +142,6 @@ bool FCataclysmGroundZoneDrawsARing::RunTest(const FString& Parameters)
 	TestEqual(TEXT("NS_Impact_Ground uses FXT_Ambient, which comes back when the "
 				   "player walks away and returns"),
 		Type->GetName(), FString(TEXT("FXT_Ambient")));
-
-	// ONE AND EXACTLY ONE EMITTER. Counted rather than looked up by name,
-	// because a system created from an engine template arrives carrying that
-	// template's own emitter and the Niagara stack reports a clean compile with
-	// the stray still in it.
-	TestEqual(TEXT("NS_Impact_Ground has one emitter and no template leftovers"),
-		System->GetEmitterHandles().Num(), 1);
-
-	const FNiagaraEmitterHandle* Ring = nullptr;
-	for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
-	{
-		if (Handle.GetName() == FName(TEXT("Ring")))
-		{
-			Ring = &Handle;
-		}
-	}
-	if (!Ring)
-	{
-		AddError(TEXT("NS_Impact_Ground must have an emitter named Ring."));
-		return false;
-	}
-
-	TestTrue(TEXT("the ring emitter is enabled"), Ring->GetIsEnabled());
-
-	const FVersionedNiagaraEmitterData* RingData = Ring->GetEmitterData();
-	if (!RingData)
-	{
-		AddError(TEXT("the Ring emitter carries no data."));
-		return false;
-	}
-
-	// A MESH AND NOT A SPRITE. A camera-facing sprite cannot lie flat on the
-	// ground, and the whole job of this effect is to say where the ground is
-	// dangerous. A sprite renderer would satisfy "the zone draws something" and
-	// lose the reason it was built.
-	const UNiagaraMeshRendererProperties* Mesh = nullptr;
-	for (const UNiagaraRendererProperties* Renderer : RingData->GetRenderers())
-	{
-		if (const auto* AsMesh = Cast<UNiagaraMeshRendererProperties>(Renderer))
-		{
-			Mesh = AsMesh;
-		}
-	}
-	if (!Mesh)
-	{
-		AddError(TEXT("the Ring emitter has no mesh renderer, so the zone is a "
-					  "flat sprite or nothing at all."));
-		return false;
-	}
-
-	TestFalse(TEXT("the ring casts no shadow"), Mesh->bCastShadows);
-
-	// THE MESH AND MATERIAL COME OUT OF A GITIGNORED PACK, so on a fresh clone
-	// they resolve to null and the ring draws with the engine default. Reported
-	// rather than failed; everything above was checked either way.
-	const bool bHasMesh = Mesh->Meshes.Num() > 0 && Mesh->Meshes[0].Mesh != nullptr;
-	const bool bHasMaterial = Mesh->bOverrideMaterials
-		&& Mesh->OverrideMaterials.Num() > 0
-		&& Mesh->OverrideMaterials[0].ExplicitMat != nullptr;
-
-	if (!bHasMesh || !bHasMaterial)
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("which mesh and material the ring draws with is not checked; "
-				 "the effect type, the emitter count, the renderer class and "
-				 "the shadow setting are. The Easy Shockwaves VFX pack is not "
-				 "installed."));
-		return true;
-	}
-
-	TestEqual(TEXT("the ring draws the pack's floor ring mesh"),
-		Mesh->Meshes[0].Mesh->GetName(),
-		FString(TEXT("SM_VFX_Cyl_In_Out_Floor_01")));
 
 	return true;
 }

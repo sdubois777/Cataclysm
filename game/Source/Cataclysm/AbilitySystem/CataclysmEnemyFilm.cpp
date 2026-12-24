@@ -4,6 +4,13 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "AbilitySystem/CataclysmCastEffect.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmProjectileEffect.h"
+#include "AbilitySystem/CataclysmStrikeEffect.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
@@ -14,14 +21,18 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/MeshComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
@@ -36,6 +47,9 @@
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Save/CataclysmSaveApply.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
@@ -55,6 +69,10 @@
  * it and saves every frame of a ninetieth of a second, so its film runs at a third of the speed. `-CataclysmEnemyFilmGround=14110F` paints
  * the ground in the game's own stone in that colour: no ordinary floor is dark yet. Started on `L_Dungeon` instead of the test map, it
  * films in the widest place of a dungeon floor, always the same one.
+ *
+ * `general` SHOWS NO CREATURE: the five effects that whatever has no look of its own is drawn with (`tools/generate_general_effects.py`) and
+ * the ground that hurts, one after another in the colours of four damage types, each on a dark grey body. `-CataclysmEnemyFilmLight` gives a
+ * dungeon the light it is to get, by its order of 2026-12-23, and can go when the dungeons have it.
  *
  * `cost` SAVES NO PICTURE. It writes what a frame costs while ten attack, in turn with their own effects, with those not drawn, and as every
  * attack looked before. It has no automated test: it is a camera, and its films are its check.
@@ -101,6 +119,9 @@ namespace CataclysmEnemyFilm
 			{TEXT("crowd"), Crowd, 6.0f},
 			{TEXT("soulfire_near"), {{Succubus, FVector2D(60.0, -330.0)}}, 5.0f},
 			{TEXT("siege_near"), {{Sentinel, FVector2D(60.0, -380.0)}}, 5.0f},
+			{TEXT("general"), {}, 7.5f},
+			{TEXT("general_near"), {}, 7.5f},
+			{TEXT("general_other_near"), {}, 7.5f},
 			{TEXT("cost"), Ten, 72.0f},
 		};
 	}
@@ -125,6 +146,10 @@ namespace CataclysmEnemyFilm
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Staged;
+		/** The grey bodies of `general`, one for each damage type, the ground that hurts, and the shots in the air. */
+		TArray<TWeakObjectPtr<AActor>> Bodies;
+		TArray<TWeakObjectPtr<AActor>> Hurting;
+		TArray<TWeakObjectPtr<UNiagaraComponent>> Shots;
 		TArray<FScene> Scenes;
 		FVector Middle = FVector::ZeroVector;
 		double StartedAt = 0.0;
@@ -195,10 +220,10 @@ namespace CataclysmEnemyFilm
 	}
 
 	/** The one who stands for the player is dark grey: white, it was the brightest thing in every picture. */
-	void PaintThePlayer(ACataclysmPlayerCharacter& Player, UWorld& World)
+	void PaintTheBody(AActor& Body, UWorld& World)
 	{
 		UMaterialInstanceDynamic* const Made = Painted(World, TEXT("4A4B4E"));
-		Player.ForEachComponent<USkeletalMeshComponent>(false, [Made](USkeletalMeshComponent* Mesh)
+		Body.ForEachComponent<USkeletalMeshComponent>(false, [Made](USkeletalMeshComponent* Mesh)
 		{
 			for (int32 Slot = 0; Made && Slot < Mesh->GetNumMaterials(); ++Slot)
 			{
@@ -287,6 +312,173 @@ namespace CataclysmEnemyFilm
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10000000.0f);
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000000.0f);
 		}
+	}
+
+	/** The light the dungeons are to get. Its numbers are those of `WearLook` on the branch that makes it. */
+	void WearTheNewLight(UWorld& World)
+	{
+		if (!FParse::Param(FCommandLine::Get(), TEXT("CataclysmEnemyFilmLight")))
+		{
+			return;
+		}
+		for (TActorIterator<ADirectionalLight> Sun(&World); Sun; ++Sun)
+		{
+			Sun->SetActorRotation(FRotator(-45.0f, 150.0f, 0.0f));
+			Sun->GetLightComponent()->SetIntensity(3.5355f);
+			Sun->GetLightComponent()->SetLightColor(FLinearColor(1.0f, 0.93f, 0.84f));
+		}
+		for (TActorIterator<ASkyLight> Sky(&World); Sky; ++Sky)
+		{
+			Sky->GetLightComponent()->SetIntensity(8.32f);
+			Sky->GetLightComponent()->SetLightColor(FLinearColor(1.0f, 0.78f, 0.58f));
+		}
+	}
+
+	bool IsGeneral(const FScene& Scene)
+	{
+		return FString(Scene.Name).StartsWith(TEXT("general"));
+	}
+
+	/** The damage types a scene of `general` shows, from left to right. As near as the wheel brings the camera, two have room. */
+	TArray<FName> TypesOf(const FScene& Scene)
+	{
+		if (!IsNear(Scene))
+		{
+			return {TEXT("Demonic"), TEXT("Death"), TEXT("War"), TEXT("Void")};
+		}
+		return FString(Scene.Name).Contains(TEXT("other")) ? TArray<FName>{TEXT("War"), TEXT("Void")} : TArray<FName>{TEXT("Demonic"), TEXT("Death")};
+	}
+
+	/** Plays one of the five as the game does. */
+	UNiagaraComponent* PlayGeneral(UWorld& World, const TCHAR* Path, const FVector& At, float Yaw, float Scale, const FVector& Normal, FName Type)
+	{
+		UNiagaraSystem* const System = LoadObject<UNiagaraSystem>(nullptr, Path);
+		UNiagaraComponent* const Drawn = !System ? nullptr : UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			&World, System, At, FRotator(0.0f, Yaw, 0.0f), FVector::OneVector, /*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None,
+			/*bPreCullCheck=*/false);
+		FLinearColor Bright;
+		FLinearColor Dark;
+		if (!Drawn || !UCataclysmElementVisuals::ColoursFor(Type, Bright, Dark))
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("ENEMY FILM: %s was not drawn"), Path);
+			return nullptr;
+		}
+		Drawn->SetAllowScalability(false);
+		Drawn->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColour, Bright);
+		Drawn->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColourDark, Dark);
+		Drawn->SetVariableFloat(CataclysmEffectParameterNames::Scale, Scale);
+		Drawn->SetVariableVec3(CataclysmEffectParameterNames::ImpactNormal, Normal);
+		Drawn->Activate(/*bReset=*/true);
+		return Drawn;
+	}
+
+	/** When each begins, in seconds. `enemy_film.GENERAL` takes the sheet's pictures by the same times. */
+	constexpr float BlowAt = 0.4f;
+	constexpr float BlowOfNoSideAt = 0.9f;
+	constexpr float CastAt = 1.5f;
+	constexpr float StrikeAt = 2.3f;
+	constexpr float AreaAt = 3.0f;
+	constexpr float ShotAt = 3.8f;
+	constexpr float ShotSeconds = 0.4f;
+	constexpr float HurtsAt = 4.8f;
+
+	/** One frame of a scene of `general`. */
+	void ShowTheGeneral(FRun& Run, const FScene& Scene, int32 ASecond)
+	{
+		UWorld& World = *Run.World.Get();
+		const TArray<FName> Types = TypesOf(Scene);
+		const float Half = Run.Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const float Apart = IsNear(Scene) ? 300.0f : 380.0f;
+		const auto Now = [&Run, ASecond](float Seconds) { return Run.Frame == FMath::RoundToInt(Seconds * ASecond); };
+		if (Run.Frame == 0)
+		{
+			for (int32 Index = 0; Index < Types.Num(); ++Index)
+			{
+				AActor* const Body = World.SpawnActor<AActor>();
+				USceneComponent* const Root = NewObject<USceneComponent>(Body);
+				Body->SetRootComponent(Root);
+				Root->RegisterComponent();
+				USkeletalMeshComponent* const Mesh = NewObject<USkeletalMeshComponent>(Body);
+				Mesh->SetupAttachment(Root);
+				Mesh->SetSkeletalMeshAsset(Run.Player->GetMesh()->GetSkeletalMeshAsset());
+				Mesh->SetAnimInstanceClass(Run.Player->GetMesh()->GetAnimClass());
+				Mesh->SetRelativeTransform(Run.Player->GetMesh()->GetRelativeTransform());
+				Mesh->RegisterComponent();
+				// TOWARD THE CAMERA, which looks up along X, so that nothing they do is hidden behind them.
+				Body->SetActorLocationAndRotation(Run.Middle + FVector(40.0f, (Index - (Types.Num() - 1) * 0.5f) * Apart, 0.0f), FRotator(0.0f, 180.0f, 0.0f));
+				PaintTheBody(*Body, World);
+				Run.Bodies.Add(Body);
+			}
+		}
+		Run.Player->SetActorHiddenInGame(true);
+		for (int32 Index = 0; Index < Run.Bodies.Num(); ++Index)
+		{
+			if (!Run.Bodies[Index].IsValid())
+			{
+				continue;
+			}
+			const FVector Middle = Run.Bodies[Index]->GetActorLocation();
+			const FVector Feet = Middle - FVector(0.0f, 0.0f, Half);
+			const FVector From = Middle - FVector(300.0f, 0.0f, 0.0f);
+			if (Now(BlowAt))
+			{
+				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector(0.0, -1.0, 0.0), Types[Index]);
+			}
+			if (Now(BlowOfNoSideAt) || Now(ShotAt + ShotSeconds))
+			{
+				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector::UpVector, Types[Index]);
+			}
+			if (Now(CastAt))
+			{
+				PlayGeneral(World, UCataclysmCastEffect::SystemAssetPath, Middle, 180.0f, 1.0f, FVector::UpVector, Types[Index]);
+			}
+			if (Now(StrikeAt))
+			{
+				PlayGeneral(World, UCataclysmStrikeEffect::SystemAssetPath, Middle, 180.0f, UCataclysmStrikeEffect::ScaleFor(170.0f), FVector::UpVector, Types[Index]);
+			}
+			if (Now(AreaAt))
+			{
+				PlayGeneral(World, UCataclysmGroundEffect::SystemAssetPath, Feet, 0.0f, UCataclysmGroundEffect::ScaleFor(140.0f), FVector::UpVector, Types[Index]);
+			}
+			if (Now(ShotAt))
+			{
+				Run.Shots.Add(PlayGeneral(World, UCataclysmProjectileEffect::SystemAssetPath, From, 0.0f, 0.35f, FVector::UpVector, Types[Index]));
+			}
+			if (Now(HurtsAt))
+			{
+				FLinearColor Bright;
+				FLinearColor Dark;
+				UCataclysmElementVisuals::ColoursFor(Types[Index], Bright, Dark);
+				Run.Hurting.Add(ACataclysmTelegraphMarker::ShowGroundHazard(Run.Bodies[Index].Get(), Feet, Feet, 140.0f, Bright));
+			}
+			if (Run.Shots.IsValidIndex(Index) && Run.Shots[Index].IsValid())
+			{
+				const float Share = (static_cast<float>(Run.Frame) / ASecond - ShotAt) / ShotSeconds;
+				Run.Shots[Index]->SetWorldLocation(FMath::Lerp(From, Middle, FMath::Clamp(Share, 0.0f, 1.0f)));
+				if (Share >= 1.0f)
+				{
+					Run.Shots[Index]->DestroyComponent();
+				}
+			}
+		}
+	}
+
+	/** Takes the bodies away, and what stays where it is until it is told to go. */
+	void EndTheGeneral(FRun& Run)
+	{
+		for (TArray<TWeakObjectPtr<AActor>>* const All : {&Run.Bodies, &Run.Hurting})
+		{
+			for (const TWeakObjectPtr<AActor>& One : *All)
+			{
+				if (One.IsValid())
+				{
+					One->Destroy();
+				}
+			}
+			All->Reset();
+		}
+		Run.Shots.Reset();
+		Run.Player->SetActorHiddenInGame(false);
 	}
 
 	bool Stage(FRun& Run, const FScene& Scene)
@@ -433,9 +625,10 @@ namespace CataclysmEnemyFilm
 				Run.Middle = bInADungeon
 					? OpenGround(*GameMode->CurrentFloor) + FVector(0.0, 0.0, Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0)
 					: Player->GetActorLocation();
-				PaintThePlayer(*Player, *World);
+				PaintTheBody(*Player, *World);
 				if (bInADungeon)
 				{
+					WearTheNewLight(*World);
 					const ACataclysmDungeonFloor& Floor = *GameMode->CurrentFloor;
 					return Dress(TEXT("-CataclysmEnemyFilmFloor="), {Floor.Ground, Floor.ChamberGround})
 						&& Dress(TEXT("-CataclysmEnemyFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
@@ -492,6 +685,10 @@ namespace CataclysmEnemyFilm
 				}
 			}
 		}
+		if (Run.Frame < Last && IsGeneral(Scene))
+		{
+			ShowTheGeneral(Run, Scene, ASecond);
+		}
 		if (Run.Frame < Last)
 		{
 			if (IsCost(Scene))
@@ -507,6 +704,7 @@ namespace CataclysmEnemyFilm
 		else if (Run.Frame == Last)
 		{
 			// THE ATTACKERS GO AND WHAT THEY LEFT IS SEEN TO END, before the next scene.
+			EndTheGeneral(Run);
 			for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& One : Run.Staged)
 			{
 				if (One.IsValid())

@@ -399,29 +399,30 @@ public:
 	 * pattern was faint on the light grey graveyard floor and strong on a darker band of floor, and the smoke was beige.
 	 * So the ring and the outline band are gone, the pattern is stronger and holds to within a tenth of the edge, the
 	 * colour is darker and more saturated where the pattern is dim, and the smoke is gone: the smoke system's colour is
-	 * a curve the game cannot retint in a packaged build (docs/DECISIONS.md). NOBODY HAS SEEN THIS VERSION ON SCREEN. Each reason below is a judgement, labelled as one.
+	 * a curve the game cannot retint in a packaged build (docs/DECISIONS.md). Each reason below is a judgement, labelled as one.
+	 *
+	 * CHANGED ON 2026-12-23: the pattern was a bought pack's flames and is now our own: a scorched crust, and cracks
+	 * in which the type's colour moves slowly. The numbers are the same; what each does to the new pattern is below.
 	 *
 	 * Material (its parameters are documented in the generator):
-	 *   HazardIntensity 4       the type's colour times four as emissive where the pattern is brightest. Unlit and
-	 *                           above one, so the bright streaks glow on a dark floor whatever the room's light.
+	 *   HazardIntensity 4       the type's colour times four as emissive where a crack is hottest. Unlit and
+	 *                           above one, so the cracks glow on a dark floor whatever the room's light.
 	 *                           ElementVisuals' EmissiveMultiplier is 1 in every row and still unread.
-	 *   HazardDimIntensity 0.3  the colour's brightness where the pattern is dimmest. BELOW ONE ON PURPOSE: drawn at
-	 *                           0.3 opacity, it darkens and tints a light floor rather than lightening it, which is
-	 *                           what a pale colour on a light floor needs to be seen.
+	 *   HazardDimIntensity 0.3  how much of the colour the crust between the cracks takes. BELOW ONE ON PURPOSE: it
+	 *                           darkens and tints a light floor rather than lightening it, which is what a pale colour
+	 *                           on a light floor needs to be seen.
 	 *   HazardSaturation 1.5    the colour pushed half as far again from its own grey. Death's pale blue
 	 *                           (0.27, 0.69, 0.84) becomes about (0.11, 0.73, 0.96), a stronger blue.
-	 *   HazardOpacity 0.75      the pattern's opacity at its brightest. Between the solid 0.35 fill the owner rejected
-	 *                           as "a fully filled in light blue circle" and the first build's 0.45, which was faint;
-	 *                           the coordinating session's figure.
-	 *   HazardFloor 0.4         the dimmest the pattern goes, as a fraction of the brightest: 0.3 opacity, the
-	 *                           coordinating session's figure, so the whole area is clearly tinted and the floor still
-	 *                           shows through the dim parts.
-	 *   HazardGain 3            pushes the two copies' product, which is mostly dark, up to full brightness in places.
-	 *   HazardPanSpeed 0.08     tiles a second: at 2 m a tile, 16 cm a second. A slow churn, not a flow to follow.
-	 *   HazardTileCm 200        one texture tile per 2 m of floor, so a 1 m patch shows part of a flame shape and a
-	 *                           7 m one shows several, rather than fine noise.
-	 *   HazardFadeStart 0.9     the pattern fades only over the outer 10% of the way to the edge. With no ring, the
-	 *                           pattern itself has to show where the edge is, so it holds near full strength to there.
+	 *   HazardOpacity 0.75      how much of the floor the crust hides, everywhere up to the edge. The first build's 0.45
+	 *                           was faint; the coordinating session's figure.
+	 *   HazardFloor 0.4         the least a crack shines, as a fraction of its brightest, so none goes out and the area
+	 *                           stays readable at a glance; the coordinating session's figure.
+	 *   HazardGain 3            pushes the product of the two sliding noises, which is mostly dark, up to full heat in places.
+	 *   HazardPanSpeed 0.08     widths of the picture a second: the heat wanders in the cracks, which stand still.
+	 *   HazardTileCm 200        the picture covers 2 m of floor, so a 1 m patch shows a few plates and a 7 m one many,
+	 *                           rather than fine noise.
+	 *   HazardFadeStart 0.9     the ground fades only over the outer 10% of the way to the edge. With no ring, the
+	 *                           scorched ground itself has to show where the edge is, so it holds near full strength to there.
 	 *                           A wedge of ground does not fade at all.
 	 */
 	static constexpr float HazardIntensity = 4.0f;

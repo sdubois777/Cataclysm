@@ -2,6 +2,26 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The general effects are made anew from our own pictures, and no file of ours names a bought pack
+
+**SAID FIRST.** Not built when this is written, not measured, and nobody has seen them in the game.
+
+**RULED by the coordinating session**, not by the owner. What every skill and every enemy blow without a look of its own shows were the last eight files of
+ours that drew with parts of bought packs. The packs are not in git, two of their sellers forbid use with AI, and in every worktree the effects were grey
+squares.
+- **Matter first, the damage type's two colours thin and in the heart.** A blow throws dark chips and a puff of dust, at most 45 cm and 0.35 seconds. An
+  area throws up low dust exactly along its edge, a few stones and short cracks, and is gone in half a second. A shot is a dark core with a small hot heart
+  and frayed rags behind it. A cast draws dark smoke together to a heart that grows. A swing is a thin edge of light where it stops reaching, with torn air
+  and dust behind it. None carries a light.
+- **Ground that hurts the player** is scorched and cracked, with the type's colour moving slowly in the cracks, up to its edge. Its numbers are unchanged.
+- **The names, the places and what the game sets in them are unchanged**, so no rule and no code of a skill changes.
+- **`MI_Strike_Arc` and `M_Impact_Sprite` are deleted**: nothing uses them any more.
+
+Built by `tools/generate_general_effects.py` and `tools/generate_hazard_ground_material.py`. `tools/tests/test_no_file_names_a_bought_pack.py` reads every
+asset of ours and fails when one names a pack.
+
+---
+
 ## 2026-12-23 — Every attack of an enemy and of a boss has a look of its own, and the thirteen picks
 
 **SAID FIRST.** None of it is built when this is written, and nobody has seen it in the game.

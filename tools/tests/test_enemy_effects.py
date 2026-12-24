@@ -102,6 +102,17 @@ def test_the_camera_and_the_script_name_the_same_scenes():
     assert sorted(there) == sorted([*enemy_film.SCENES, "cost"])
 
 
+def test_the_sheet_of_the_general_effects_shows_each_while_it_plays():
+    text = (SOURCE / "CataclysmEnemyFilm.cpp").read_text(encoding="utf-8")
+    begins = {name: float(at) for name, at in re.findall(r"constexpr float (\w+)At = ([\d.]+)f;", text)}
+    shown = enemy_film.GENERAL
+    assert len(shown) == 12
+    for words, name, lasts in (("a blow from the left", "Blow", 0.1), ("a blow of no side", "BlowOfNoSide", 0.35), ("a cast begins", "Cast", 0.44),
+                               ("just before it is done", "Cast", 0.44), ("a swing", "Strike", 0.12), ("an area, later", "Area", 0.5), ("a shot", "Shot", 0.4)):
+        assert begins[name] < shown[words] < begins[name] + lasts, words
+    assert begins["Hurts"] < shown["ground that hurts"] < shown["one second later"] < 7.5
+
+
 def test_no_editor_builds_more_than_its_memory_allows_and_none_is_left_out(monkeypatch):
     """No memory comes back before an editor ends: one that built all of Death's effects held 29 GB, 2026-12-23."""
     there, builds = set(), []
