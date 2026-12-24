@@ -1931,6 +1931,17 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	// (`docs/Proposal_Death_Cataclysm_Boss.md`). The ARENA'S Cataclysm, arena N on floor N, and not the one that sent
 	// the dungeon: the two differ whenever several Cataclysms are active.
 	Dungeon.ArenaCataclysm = Dungeon.bCataclysmArenas ? CataclysmTheBossBelongsTo() : ECataclysmType::None;
+	// AND ON A CARVED DUNGEON THAT IS NOT MADE OF HALLS no rule draws a floor a row that needs them: it would do nothing
+	// there and still be named and paid for. 2026-12-23. A town's, a field's and a
+	// Cataclysm dungeon's pools were narrowed when they were filled.
+	const ECataclysmFloorLayout Carved = FCataclysmDungeonFloorRules::LayoutFor(Dungeon, 1);
+	if (BoundDungeon() != nullptr
+		&& (Carved == ECataclysmFloorLayout::Caverns || Carved == ECataclysmFloorLayout::Arena))
+	{
+		const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::RowsThatNeedHalls();
+		Dungeon.ModifierPool = UCataclysmDungeonModifierRules::PoolWithout(Dungeon.ModifierPool, LeftOut);
+		Dungeon.EveryBuiltModifier = UCataclysmDungeonModifierRules::PoolWithout(Dungeon.EveryBuiltModifier, LeftOut);
+	}
 	return Dungeon;
 }
 
@@ -3169,8 +3180,15 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	// groups' middles are kept below. 2026-12-03.
 	if (!SiegeLineGaps.IsEmpty() && CurrentFloor)
 	{
+		// ON WAR'S FIELD A GAP IS A WAY TWO CELLS WIDE, held by one group: the first cell of each pair is asked for.
+		const bool bAField = CurrentFloor->GetPlan().Layout == ECataclysmFloorLayout::WarField;
+		TArray<FIntPoint> HeldGaps;
+		for (int32 Gap = 0; Gap < SiegeLineGaps.Num(); Gap += bAField ? FCataclysmFieldMaker::WayWide : 1)
+		{
+			HeldGaps.Add(SiegeLineGaps[Gap]);
+		}
 		SiegeLineGroupAtGap = UCataclysmDungeonModifierEffects::SiegeLinesHoldTheGaps(
-			Population, CurrentFloor->GetPlan(), FloorSections, SiegeLineGaps);
+			Population, CurrentFloor->GetPlan(), bAField ? SiegeLineStrips : FloorSections, HeldGaps);
 	}
 
 	// AND ITS GROUPS, NUMBERED AFTER EVERY GROUP PLACED BEFORE, for Morale Break. Issues #1820 and #41.
@@ -6425,6 +6443,13 @@ bool ACataclysmDungeonGameMode::InfestedVeinsCellIsBesideAWall(const FCataclysmF
 	if (!Plan.IsFloor(Cell))
 	{
 		return false;
+	}
+	// ON OPEN GROUND ONLY WHERE SOMETHING SOLID STANDS: a vein or a statue needs a house, a tent or a palisade at its back,
+	// and a town's edge and a trench are neither. 2026-12-23.
+	if (Plan.HasOpenEdge())
+	{
+		return Plan.HasASolidOn(Cell + FIntPoint(1, 0)) || Plan.HasASolidOn(Cell + FIntPoint(-1, 0))
+			|| Plan.HasASolidOn(Cell + FIntPoint(0, 1)) || Plan.HasASolidOn(Cell + FIntPoint(0, -1));
 	}
 	// `IsFloor` answers false off the plan, so a floor cell on the plan's edge is beside a wall.
 	return !Plan.IsFloor(Cell + FIntPoint(1, 0)) || !Plan.IsFloor(Cell + FIntPoint(-1, 0))
@@ -11220,14 +11245,16 @@ void ACataclysmDungeonGameMode::RaiseTheSiegeLines()
 
 	// ONCE A FLOOR: a floor populated again keeps the barricades it raised, and `ForgetTheSections` takes them down
 	// when the floor is built again.
-	if (!CurrentFloor || !SiegeLineCells.IsEmpty() || FloorSections.Boundaries.IsEmpty()
+	const bool bAField = CurrentFloor && CurrentFloor->GetPlan().Layout == ECataclysmFloorLayout::WarField;
+	if (!CurrentFloor || !SiegeLineCells.IsEmpty() || (FloorSections.Boundaries.IsEmpty() && !bAField)
 		|| !FloorBrief.Modifiers.Contains(FName(Effects::SiegeLinesKey)))
 	{
 		return;
 	}
 	TArray<FIntPoint> Barricaded;
 	TArray<FIntPoint> Gaps;
-	const int32 Lines = Effects::SiegeLinesFor(FloorSections, Barricaded, Gaps);
+	const int32 Lines = bAField ? Effects::SiegeLinesOnAField(CurrentFloor->GetPlan(), {}, Barricaded, Gaps, SiegeLineStrips)
+								: Effects::SiegeLinesFor(FloorSections, Barricaded, Gaps);
 
 	// NOTHING IS RAISED THAT WOULD CUT THE FLOOR OR CLOSE A SHORTCUT'S GATE, which opens and shuts by its own rule. Every
 	// line keeps a gap, so this refuses only a floor the gaps do not join; it is asked once, of every barricade
@@ -11282,6 +11309,7 @@ void ACataclysmDungeonGameMode::ForgetTheSections()
 	SiegeLineCells.Reset();
 	SiegeLineGaps.Reset();
 	SiegeLineGroupAtGap.Reset();
+	SiegeLineStrips = FCataclysmFloorSections();
 	SiegeLineBarricades = 0;
 	FloorSections = FCataclysmFloorSections();
 	LightforgedWallsPanelSection = INDEX_NONE;
@@ -15393,6 +15421,20 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 		}
 	}
 
+	// ON OPEN GROUND THE CHAMBER IS SEEN ONLY FROM INSIDE. In halls rock hides it; past a town's edge it would stand in
+	// plain view, and a hidden area one can see is none. 2026-12-23.
+	const auto ShowItFromInside = [this, Player]()
+	{
+		const bool bSeen = !CurrentFloor->HasOpenEdge()
+			|| CurrentFloor->IsAHiddenChamberCell(CurrentFloor->CellOfWorld(Player->GetActorLocation()));
+		CurrentFloor->ShowHiddenChamber(bSeen);
+		if (ACataclysmGroundZone* Inside = RealityChamberInsideZone.Get())
+		{
+			Inside->SetActorHiddenInGame(!bSeen);
+		}
+	};
+	ShowItFromInside();
+
 	const FVector Feet = Player->GetActorLocation();
 	const ACataclysmGroundZone* FloorEndZone = RealityChamberRiftZone.Get();
 	const ACataclysmGroundZone* ChamberEndZone = RealityChamberInsideZone.Get();
@@ -15425,6 +15467,7 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 
 	// AN INSTANT RELOCATION, not ground walked. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Player, Was);
+	ShowItFromInside();
 	bRealityChamberRiftArmed = false;
 	UE_LOG(LogCataclysm, Log, TEXT("Reality Rifts: the player carried %s the hidden chamber on floor %d"),
 		   bAtTheFloorEnd ? TEXT("into") : TEXT("out of"), FloorNumber);
@@ -21162,6 +21205,11 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 		DungeonEveryBuiltModifier =
 			UCataclysmDungeonModifierRules::HollowPoolFor(DungeonEveryBuiltModifier, Run.DifficultyTier);
 	}
+
+	// NOR A ROW THAT DOES NOTHING ON THIS DUNGEON'S FLOORS, whichever rule draws it for a floor. 2026-12-23.
+	const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::LeftOutOf(Dungeon);
+	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolWithout(DungeonModifierPool, LeftOut);
+	DungeonEveryBuiltModifier = UCataclysmDungeonModifierRules::PoolWithout(DungeonEveryBuiltModifier, LeftOut);
 }
 
 bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor, bool bOnTheDarkFloorSaved,
@@ -23276,13 +23324,9 @@ void ACataclysmDungeonGameMode::StepInfernalRain(
 	// Path of Exile 2's players complain about exactly this in its own
 	// burning-ground modifier -- a patch that damages instantly on appearing.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(
-		UCataclysmDungeonModifierEffects::InfernalRainRadiusCm + 1.0f,
+	const FVector Where = UCataclysmMovement::GroundRound(
+		World, Centre, UCataclysmDungeonModifierEffects::InfernalRainRadiusCm + 1.0f,
 		UCataclysmDungeonModifierEffects::InfernalRainFallsWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
 
 	// THE SOURCE IS MADE LAST, because `ForFloor` spawns one when the floor has
 	// none and everything that could refuse has now been asked.
@@ -23547,12 +23591,8 @@ void ACataclysmDungeonGameMode::StepSingularityWells(
 	// slows on arrival is worse than a patch that burns on arrival, because the
 	// player cannot step out as quickly.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(Effects::SingularityWellsRadiusCm + 1.0f,
-										 Effects::SingularityWellsFallsWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
+	const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::SingularityWellsRadiusCm + 1.0f,
+		Effects::SingularityWellsFallsWithinCm);
 
 	// PLACED AS A TEST PLACES ONE, through `PlaceASingularityWellAt`.
 	if (!PlaceASingularityWellAt(Where, PerSecond))
@@ -25077,11 +25117,7 @@ void ACataclysmDungeonGameMode::StepArtilleryStrike(
 	// only ever appears on top of somebody is not a thing to walk out of, and
 	// the warning this rule spends three seconds on would buy nothing.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(0.0f, Effects::ArtilleryStrikeLandsWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
+	const FVector Where = UCataclysmMovement::GroundRound(World, Centre, 0.0f, Effects::ArtilleryStrikeLandsWithinCm);
 
 	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 	if (!Source)
@@ -25182,12 +25218,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 		const FVector Standing = Player->GetActorLocation();
 		for (int32 Which = 0; Which < Effects::HallowedGroundfallCraters; ++Which)
 		{
-			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-			const float Away = FMath::FRandRange(
-				Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
-				Effects::HallowedGroundfallFallsWithinCm);
-			HallowedGroundfallChosen.Add(FVector(Standing.X + Away * FMath::Cos(Angle),
-												 Standing.Y + Away * FMath::Sin(Angle), Standing.Z));
+			HallowedGroundfallChosen.Add(UCataclysmMovement::GroundRound(World, Standing,
+				Effects::HallowedGroundfallCraterRadiusCm + 1.0f, Effects::HallowedGroundfallFallsWithinCm));
 		}
 		if (ACataclysmFloorHazardSource* Falling = ACataclysmFloorHazardSource::ForFloor(World))
 		{
@@ -25245,13 +25277,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 		}
 		else
 		{
-			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-			const float Away = FMath::FRandRange(
-				Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
+			Where = UCataclysmMovement::GroundRound(World, Centre, Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
 				Effects::HallowedGroundfallFallsWithinCm);
-			Where = FVector(Centre.X + Away * FMath::Cos(Angle),
-							Centre.Y + Away * FMath::Sin(Angle),
-							Centre.Z);
 		}
 
 		// A REAL DAMAGE, UNLIKE THE ARTILLERY STRIKE'S CIRCLE. That rule's circle
@@ -25391,12 +25418,8 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// tentacle that could grab on the beat it appeared is the case the ordering
 	// above exists to prevent.
 	const FVector Centre = Player->GetActorLocation();
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const float Away = FMath::FRandRange(Effects::GraspingTentaclesReachCm + 1.0f,
-										 Effects::GraspingTentaclesAppearWithinCm);
-	const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-						Centre.Y + Away * FMath::Sin(Angle),
-						Centre.Z);
+	const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::GraspingTentaclesReachCm + 1.0f,
+		Effects::GraspingTentaclesAppearWithinCm);
 
 	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 	if (!Source)
@@ -26213,11 +26236,8 @@ void ACataclysmDungeonGameMode::StepJudgmentZones(
 	if (Effects::JudgmentZoneIsDue(JudgmentZonesSecondsSinceLastZone, JudgmentZones.Num()))
 	{
 		const FVector Centre = Player->GetActorLocation();
-		const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-		const float Away = FMath::FRandRange(Effects::JudgmentZonesRadiusCm + 1.0f,
-											 Effects::JudgmentZonesFallsWithinCm);
-		const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-							Centre.Y + Away * FMath::Sin(Angle), Centre.Z);
+		const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::JudgmentZonesRadiusCm + 1.0f,
+			Effects::JudgmentZonesFallsWithinCm);
 
 		// THE SOURCE IS MADE LAST, because `ForFloor` spawns one when the floor has none
 		// and everything that could refuse has now been asked. `StepInfernalRain` gives
@@ -27039,11 +27059,8 @@ void ACataclysmDungeonGameMode::StepAntiMagicZones(
 			// near, or nobody meets it; past the radius, because ground that refuses a
 			// spell the instant it appears under the player is not ground to walk out of.
 			const FVector Centre = Player->GetActorLocation();
-			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-			const float Away = FMath::FRandRange(Effects::AntiMagicZonesRadiusCm + 1.0f,
-												 Effects::AntiMagicZonesFallsWithinCm);
-			const FVector Where(Centre.X + Away * FMath::Cos(Angle),
-								Centre.Y + Away * FMath::Sin(Angle), Centre.Z);
+			const FVector Where = UCataclysmMovement::GroundRound(World, Centre, Effects::AntiMagicZonesRadiusCm + 1.0f,
+				Effects::AntiMagicZonesFallsWithinCm);
 
 			// THE SOURCE IS MADE LAST, because `ForFloor` spawns one when the floor has
 			// none. Declared in this exact form for
@@ -29021,6 +29038,9 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	{
 		Counting.Add(SiegeRow, SiegeLineCells.IsEmpty()
 								   ? FString(TEXT("siege lines: none on this floor"))
+								   : CurrentFloor && CurrentFloor->GetPlan().Layout == ECataclysmFloorLayout::WarField
+								   ? FString::Printf(TEXT("siege lines: %d trenches, each with one way open"),
+													 SiegeLineBarricades)
 								   : FString::Printf(TEXT("siege lines: %d barricades, each with one gap"),
 													 SiegeLineBarricades));
 	}
@@ -30689,7 +30709,9 @@ bool ACataclysmDungeonGameMode::CellSeesCell(const FCataclysmFloorPlan& Plan, FI
 	for (int32 Step = 0; Step <= Samples; ++Step)
 	{
 		const FVector2D At = FMath::Lerp(Start, End, static_cast<double>(Step) / Samples);
-		if (!Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y))))
+		const FIntPoint Crossed(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y));
+		// OVER A TRENCH OR A TOWN'S DEPTH ONE SEES THE OTHER SIDE: on open ground only what stands there hides. 2026-12-23.
+		if (Plan.HasOpenEdge() ? Plan.HasASolidOn(Crossed) : !Plan.IsFloor(Crossed))
 		{
 			return false;
 		}

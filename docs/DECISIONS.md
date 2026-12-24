@@ -339,6 +339,30 @@ minion's own body.
 
 ---
 
+## 2026-12-23 — A floor modifier that does nothing on a place is never drawn there, and Siege Lines gets a form on War's field
+
+**SAID FIRST.** Nobody has played it, no Unreal test of it had run when this was written, and nothing of it has been seen in a picture. Which row works on open
+ground was read from the code, row by row, for all 123.
+
+The Void's town and War's field have no walls round them. Ruled by the coordinating session: "a player would be shown a rule that does not exist and be paid for
+it". So the place is decided first, and the modifiers are drawn out of those that work in it.
+
+- **One list for each place** (`UCataclysmDungeonModifierRules::LeftOutOf`). In the town: Lightforged Walls, Fragmented Reality, Soul Chains, The Labrynth and
+  Siege Lines. On the field: the same without Siege Lines. It holds for a dungeon's own modifiers, for a Volatile dungeon's new ones on each floor and for the one
+  Reality Twister adds. All five stay in the game: carved dungeons have them. Warzone Control Points is drawn everywhere, because only its shortcut is missing.
+- **In caverns too**, for the rows a rule draws for one floor. A dungeon that carries one of the five itself is made of halls, as before.
+- **A Horde dungeon and a Cataclysm dungeon carry none of the five either**, whatever their place (ruled 2026-12-24): their floors are arenas and not halls. The
+  simulation leaves out the same five, so both draw from the same rows.
+- **A new row fails a test** until somebody has read what it does on open ground and put it on one of the two lists.
+- **Siege Lines on War's field:** at every trench barricades close two of the three ways, and a group of the floor's creatures holds the third. Which one stays
+  open is drawn from the floor's seed. The way the great sword lies over always stays open, so no barricade stands in the sword.
+- **What falls near the player falls on ground** (Hallowed Groundfall, Judgment Zones, Infernal Rain, Singularity Wells, Anti-Magic Zones, Grasping Tentacles,
+  Artillery Strike): on open ground a point past the edge is drawn again. In halls nothing changes.
+- **An edge is no wall.** Infested Veins and Angelic Wardens stand beside a house, a tent or a palisade, not at a trench. Grave Tide's dead do not count a trench
+  as something that hides them. Reality Rifts' hidden chamber is not drawn until the player is inside it.
+
+---
+
 ## 2026-12-23 — The crossbows are held at the trigger, the shield on the arm and the spear along its shaft (#1131)
 
 **SAID FIRST.** Nobody has played it. It was judged from pictures of the character standing and running, not attacking, and the Two-Handed Crossbow was not

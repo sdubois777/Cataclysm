@@ -4056,6 +4056,7 @@ public:
 	/**
 	 * Whether `Cell` is a floor cell beside a wall: at least one of its four neighbours is not floor,
 	 * a neighbour off the plan counting as not floor. Infested Veins' veins stand only on such cells.
+	 * On open ground (`FCataclysmFloorPlan::HasOpenEdge`) a neighbour must hold something solid.
 	 * Issues #1820 and #41.
 	 */
 	static bool InfestedVeinsCellIsBesideAWall(const FCataclysmFloorPlan& Plan, FIntPoint Cell);
@@ -4892,7 +4893,7 @@ public:
 	/**
 	 * Whether a straight line from the middle of `From` to the middle of `To` crosses only floor cells: the floor grid's
 	 * own line of sight, which no rock interrupts. Sampled every quarter cell. Pillars and other objects standing on a
-	 * floor cell do not block it. Public for tests.
+	 * floor cell do not block it. On open ground a trench or a depth does not either. Public for tests.
 	 */
 	static bool CellSeesCell(const struct FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
 	/**
@@ -6828,9 +6829,13 @@ private:
 	int32 SiegeLineBarricades = 0;
 	TArray<TWeakObjectPtr<ACataclysmFloorObstacle>> SiegeLinePillars;
 
+	/** On War's field, the ground between its trenches as sections (`SiegeLinesOnAField`). Empty on every other floor. */
+	FCataclysmFloorSections SiegeLineStrips;
+
 	/**
 	 * Called by `PopulateFloor` before `CloseTheSectionBarriers`, on a floor that is not a Horde arena: on a floor
-	 * carrying Siege Lines and divided into sections, works out the barricades (`SiegeLinesFor`) and raises their
+	 * carrying Siege Lines and divided into sections, works out the barricades (`SiegeLinesFor`, and on War's field
+	 * `SiegeLinesOnAField`) and raises their
 	 * pillars, unless closing them would strand a walkable cell, when it raises none and logs why. Raises nothing a
 	 * second time on a floor populated again.
 	 */
