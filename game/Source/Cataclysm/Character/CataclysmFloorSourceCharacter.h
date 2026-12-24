@@ -65,8 +65,8 @@ public:
 	bool IsOnlyALook() const { return bLooksUsedUp && Look; }
 	virtual bool IsNeverATarget() const override { return IsOnlyALook() || Super::IsNeverATarget(); }
 
-	/** WITH ITS MODEL IT STAYS WHERE ITS RULE PUT IT: its place was chosen so that it closes no way, and a pull could undo that. */
-	virtual bool NothingMovesIt() const override { return Look || Super::NothingMovesIt(); }
+	/** IT STAYS WHERE ITS RULE PUT IT, with a model or without: no push, pull, drag or exchange of places moves it. */
+	virtual bool NothingMovesIt() const override { return true; }
 
 	const class UCataclysmPlacedThingLook* GetLook() const { return Look; }
 

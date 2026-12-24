@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 
+#include "AbilitySystem/CataclysmMovement.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -10,6 +11,7 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 #include "NavAreas/NavArea_Obstacle.h"
 #include "NavModifierComponent.h"
 
@@ -215,6 +217,58 @@ TSet<FIntPoint> FCataclysmPlacedThingRoom::CellsTakenOn(const ACataclysmDungeonF
 		}
 	}
 	return Out;
+}
+
+FVector FCataclysmPlacedThingRoom::PlaceFor(const APawn& Body, const FVector& Where)
+{
+	/** How far from touching the body is put, and how far the engine's own fit may move it from there. */
+	constexpr float GapCm = 5.0f;
+	/** 15 degrees each, all the way round. */
+	constexpr int32 Directions = 24;
+
+	for (TActorIterator<ACataclysmDungeonFloor> It(Body.GetWorld()); It; ++It)
+	{
+		const ACataclysmDungeonFloor& Floor = **It;
+		if (!Floor.IsBuilt())
+		{
+			continue;
+		}
+		const TArray<FVector> Things = SolidOn(Floor, &Body);
+		const FVector First = Floor.WorldOfCell(FIntPoint(0, 0));
+		const double Size = CataclysmPlacedThingRoomFile::CellSizeOf(Floor);
+		const double Own = Body.GetSimpleCollisionRadius() / Size;
+		const auto ThingAt = [&Things, &First, Size, Own](const FVector& At)
+		{
+			return Things.FindByPredicate([&At, &First, Size, Own](const FVector& Thing)
+			{
+				const FVector2D Cell((At.X - First.X) / Size, (At.Y - First.Y) / Size);
+				return FVector2D::Distance(Cell, FVector2D(Thing.X, Thing.Y))
+					< Thing.Z + Own - CataclysmPlacedThingRoomFile::Hair;
+			});
+		};
+		const FVector* Thing = ThingAt(Where);
+		if (!Thing)
+		{
+			continue;
+		}
+		const FVector Middle(First.X + Thing->X * Size, First.Y + Thing->Y * Size, Where.Z);
+		const FVector Away = (Where - Middle).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		for (int32 Index = 0; Index < Directions; ++Index)
+		{
+			// THE WAY IT ALREADY LEANS FIRST, then a step to one side and the same to the other.
+			const double Degrees = 360.0 / Directions * ((Index + 1) / 2) * (Index % 2 == 0 ? 1.0 : -1.0);
+			const FVector Asked =
+				Middle + Away.RotateAngleAxis(Degrees, FVector::UpVector) * ((Thing->Z + Own) * Size + GapCm);
+			FVector Spot = Asked;
+			if (!ThingAt(Asked) && Floor.GetPlan().IsFloor(Floor.CellOfWorld(Asked))
+				&& Body.GetWorld()->FindTeleportSpot(&Body, Spot, Body.GetActorRotation())
+				&& FVector::Dist2D(Spot, Asked) <= GapCm && UCataclysmMovement::AutomaticMoveMayEndAt(&Body, Spot))
+			{
+				return Spot;
+			}
+		}
+	}
+	return Where;
 }
 
 bool FCataclysmPlacedThingRoom::MayStandAt(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedRow& Row,

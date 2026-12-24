@@ -25,6 +25,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
@@ -392,10 +393,13 @@ bool FCataclysmSaveApply::PlacementInto(
 	//
 	// NOT AT ALL FOR A RECORD WITH NO FLOOR, whose place belongs to another level: the capital's start, or a
 	// dungeon's entrance once its walk begins, is where the character arrives. Issue #2733 slice 3.
+	//
+	// BESIDE A THING THAT STANDS THERE NOW, because what a rule places has been as wide as it looks only since 2026-12-23,
+	// and an older save may hold a place inside one. The things stand already: the character is put back last.
 	if (bPutInPlace)
 	{
 		const FVector Was = Character.GetActorLocation();
-		Character.SetActorLocationAndRotation(Saved.Location,
+		Character.SetActorLocationAndRotation(FCataclysmPlacedThingRoom::PlaceFor(Character, Saved.Location),
 											  FRotator(0.0f, Saved.Yaw, 0.0f),
 											  /*bSweep=*/false, nullptr,
 											  ETeleportType::TeleportPhysics);

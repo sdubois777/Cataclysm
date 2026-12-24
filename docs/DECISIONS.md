@@ -24,7 +24,10 @@ War Banner, the three Battlefield Relics and the Portal.
 - **It never closes a way.** The widest creature at the highest rung, 3.5 metres, still gets from every cell to every other and to the stairs. Where it
   would not, the thing goes to the next free place, and where there is none it is walked through. No obstacle raised later closes the way past it either.
   A way past a thing never leads over a chasm of Those in the Dark, and one that a barrier of Lightforged Walls still closes counts as a way.
-- **No shove or pull moves it**, since its place was chosen so that it closes no way.
+- **Nothing moves what a modifier or a boss sets down**: no push, pull, drag, knockdown or exchange of places, whether it has its model yet or not, so
+  that a player need not know which has one. It does not count as a moved enemy. Exceptions are only things whose own words say that they walk or are
+  carried; none of the eighteen kinds that exist today does.
+- **A player whose save holds a place inside such a thing** is put beside it by the load.
 - **No creature of the floor is placed inside it**, and one that an enemy raises stands clear of a wall with its model's width.
 - **It is reached at its edge**: by the player's hand, by a click attack, and by a minion or a gadget.
 

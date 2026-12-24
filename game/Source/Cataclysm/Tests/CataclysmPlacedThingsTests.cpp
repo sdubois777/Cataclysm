@@ -6,13 +6,17 @@
 
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmBloomCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPortalCharacter.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmRiftAltarCharacter.h"
@@ -40,6 +44,7 @@
 #include "NavAreas/NavArea_Obstacle.h"
 #include "NavModifierComponent.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -1133,9 +1138,6 @@ bool FCataclysmPlacedThingsUsedUpTest::RunTest(const FString& Parameters)
 		TestTrue(Which + TEXT("and is a target"), UCataclysmTargeting::IsHostileTo(Bloom, nullptr));
 		TestFalse(Which + TEXT("with a bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Bloom));
 		TestEqual(Which + TEXT("as wide as it looks"), FRoom::SolidRadiusOf(Bloom), bModel ? 100.0f : 0.0f);
-		const FVector Stood = Bloom->GetActorLocation();
-		UCataclysmMovement::MoveWithoutSticking(Bloom, FVector(100.0f, 0.0f, 0.0f));
-		TestEqual(Which + TEXT("a shove leaves it where its rule put it"), Bloom->GetActorLocation().Equals(Stood, 0.1), bModel);
 
 		Bloom->ShowUsedUp();
 		TestEqual(Which + TEXT("used up, it stops somebody"), Stops(), !bModel);
@@ -1237,6 +1239,123 @@ bool FCataclysmPlacedThingsPopulationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("things stand"), Taken >= 30);
 	TestTrue(TEXT("and creatures"), Creatures >= 100);
 	TestEqual(TEXT("none inside a thing"), Inside, 0);
+	return true;
+}
+
+// WHAT A RULE SET DOWN STAYS THERE, with a model or without: a shove, a steady pull and an exchange of places leave it.
+// CONTROL: an imp is moved.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsUnmovedTest,
+								 "Cataclysm.PlacedThings.NothingMovesWhatARuleSetDown",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsUnmovedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FMoves = UCataclysmMovementSkill;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmPlacedThing Flower = AThing(TEXT("Flower"));
+	Flower.Creature = TEXT("CataclysmBloomCharacter");
+	const FCataclysmPlacedThings::FScopedRows Rows({Flower});
+
+	// THE FLOWER HAS A MODEL HERE, THE PORTAL HAS NO ROW AND SO NONE.
+	const TPair<UClass*, bool> Cases[] = {{ACataclysmBloomCharacter::StaticClass(), false},
+										  {ACataclysmPortalCharacter::StaticClass(), false},
+										  {ACataclysmImpCharacter::StaticClass(), true}};
+	double Y = 0.0;
+	for (const TPair<UClass*, bool>& Case : Cases)
+	{
+		const FString Which = Case.Key->GetName() + TEXT(": ");
+		ACataclysmEnemyCharacter* One =
+			World->SpawnActor<ACataclysmEnemyCharacter>(Case.Key, FVector(0.0, Y, 300.0), FRotator::ZeroRotator);
+		Y += 3000.0;
+		if (!TestNotNull(*(Which + TEXT("it stands")), One))
+		{
+			return false;
+		}
+		One->SetHealth(100.0f);
+		One->SetRarityStep(0);
+		const FVector Stood = One->GetActorLocation();
+		UCataclysmMovement::MoveWithoutSticking(One, FVector(100.0f, 0.0f, 0.0f));
+		TestEqual(Which + TEXT("a shove moves it"), !One->GetActorLocation().Equals(Stood, 0.1), Case.Value);
+		const FVector Then = One->GetActorLocation();
+		UCataclysmSkillEffects::DrawSteadily(nullptr, One, Then + FVector(500.0f, 0.0f, 0.0f), 50.0f);
+		TestEqual(Which + TEXT("a steady pull moves it"), !One->GetActorLocation().Equals(Then, 0.1), Case.Value);
+		TestEqual(Which + TEXT("a skill may take it along or change places with it"), FMoves::CanBeRelocatedByARow(One),
+				  Case.Value);
+	}
+	return true;
+}
+
+// A PLAYER WHOSE SAVE HOLDS A PLACE INSIDE A THING STANDS BESIDE IT AFTER THE LOAD, and one saved anywhere else stands where it
+// was saved. The save is of a time when the thing was walked through.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsSavedInsideTest,
+								 "Cataclysm.PlacedThings.APlayerSavedInsideAThingStandsBesideIt",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsSavedInsideTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	FCataclysmPlacedThing Altar = AThing(TEXT("Altar"));
+	Altar.Rule = TEXT("ARuleOfThisTest");
+	Altar.WidthCm = 300.0f;
+	const FCataclysmPlacedThings::FScopedRows Rows({Altar});
+	const FCataclysmPlacedRow Row = FCataclysmPlacedThings::All()[0];
+	FPlacedThingsScene Scene(*this, TArray<FName>());
+	if (!Scene.bReady)
+	{
+		return false;
+	}
+	ACataclysmPlayerCharacter* Player = nullptr;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(Scene.World); It; ++It)
+	{
+		Player = *It;
+	}
+	const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	FVector Stands = FVector::ZeroVector;
+	bool bFound = false;
+	for (int32 Index = 0; Index < Plan.Cells.Num() && !bFound; ++Index)
+	{
+		const FIntPoint Cell = Plan.CellAt(Index);
+		Stands = Floor.WorldOfCell(Cell);
+		bFound = Plan.IsFloor(Cell) && Cell != Plan.Entrance && Cell != Plan.Exit && FRoom::MayStandAt(Floor, Row, Stands, {});
+	}
+	if (!TestTrue(TEXT("set-up: a cell for the thing"), bFound) || !TestNotNull(TEXT("set-up: a player"), Player))
+	{
+		return false;
+	}
+
+	FCataclysmSavedCharacterPlacement Saved;
+	Saved.Health = 10.0f;
+	const FVector Up(0.0f, 0.0f, Player->GetSimpleCollisionHalfHeight() + 5.0f);
+	const double Touching = 150.0 + Player->GetSimpleCollisionRadius();
+	for (const FVector& Off : {FVector::ZeroVector, FVector(0.0f, 40.0f, 0.0f)})
+	{
+		Saved.Location = Stands + Up + Off;
+		FCataclysmSaveApply::PlacementInto(*Player, Saved);
+		TestTrue(TEXT("without the thing it stands where it was saved"), Player->GetActorLocation().Equals(Saved.Location, 0.1));
+	}
+
+	ACataclysmFloorObject* Thing = Scene.World->SpawnActor<ACataclysmFloorObject>(Stands, FRotator::ZeroRotator);
+	Thing->RuleKey = Altar.Rule;
+	Thing->PutOnItsLook();
+	TestEqual(TEXT("set-up: the thing is solid"), FRoom::SolidRadiusOf(Thing), 150.0f);
+	for (const FVector& Off : {FVector::ZeroVector, FVector(0.0f, 40.0f, 0.0f)})
+	{
+		Saved.Location = Stands + Up + Off;
+		FCataclysmSaveApply::PlacementInto(*Player, Saved);
+		const FVector Now = Player->GetActorLocation();
+		TestTrue(TEXT("with it, it stands outside it"), FVector::Dist2D(Now, Stands) >= Touching - 0.1);
+		TestTrue(TEXT("and close to it"), FVector::Dist2D(Now, Stands) <= Touching + 15.0);
+		TestTrue(TEXT("on the floor's ground"), Plan.IsFloor(Floor.CellOfWorld(Now)));
+	}
+	Saved.Location = Floor.EntranceWorld() + Up;
+	FCataclysmSaveApply::PlacementInto(*Player, Saved);
+	TestTrue(TEXT("saved elsewhere, it stands there"), Player->GetActorLocation().Equals(Saved.Location, 0.1));
 	return true;
 }
 

@@ -5530,7 +5530,7 @@ public:
 
 	/**
 	 * Whether a movement row may move `Target` somewhere else outright, as Grave Return's carry and Pale Stride's swap
-	 * do: not a Boss (`ACataclysmEnemyCharacter::IsBoss`), and not immune to displacement
+	 * do: not a Boss (`ACataclysmEnemyCharacter::IsBoss`), not what nothing moves (`NothingMovesIt`), and not immune to displacement
 	 * (`UCataclysmSkillTemplate::IsImmuneTo`). Accepted by the coordinating session 2026-12-14.
 	 */
 	static bool CanBeRelocatedByARow(const AActor* Target);

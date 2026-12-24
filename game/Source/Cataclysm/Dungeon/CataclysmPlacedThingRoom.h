@@ -61,6 +61,12 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	static TSet<FIntPoint> CellsTakenOn(const ACataclysmDungeonFloor& Floor);
 
 	/**
+	 * `Where`, or, when a solid thing stands there, the nearest place beside it that has ground, room for `Body` and no chasm.
+	 * For a player whose save is older than the thing's width. `Where` when there is no such place.
+	 */
+	static FVector PlaceFor(const APawn& Body, const FVector& Where);
+
+	/**
 	 * Whether a thing of `Row` may stand at `Where` beside `Others`. Yes for a row without its models, which is not solid.
 	 * NO WAY MAY LEAD OVER A CHASM of Those in the Dark, nor end at a section barrier that will open.
 	 */

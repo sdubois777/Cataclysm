@@ -489,11 +489,12 @@ public:
 	/**
 	 * Whether nothing can move this character: no knockback, pull, launch, tether or other push of a rule or a skill.
 	 *
-	 * THE VOID NEXUS SAYS SO, "which stands in the middle and never walks" (the owner, 2026-12-21), and what a rule placed on
-	 * the floor and its model shows (`ACataclysmFloorSourceCharacter`, 2026-12-23). A shove
+	 * THE VOID NEXUS SAYS SO, "which stands in the middle and never walks" (the owner, 2026-12-21), and everything a floor's or
+	 * an enemy's modifier or a boss sets down (`ACataclysmFloorSourceCharacter`, ruled 2026-12-23). A shove
 	 * on it still lands -- it staggers, and it counts as crowd control -- and moves it nowhere, and that is no wall: a
 	 * skill that hurts who it knocks into one does not. Asked where every such move is made,
-	 * `UCataclysmMovement::MoveWithoutSticking`, and where a shove says that a wall stopped it.
+	 * `UCataclysmMovement::MoveWithoutSticking`, where a shove says that a wall stopped it, and before a skill takes an enemy
+	 * along or changes places with it (`UCataclysmMovementSkill::CanBeRelocatedByARow`).
 	 *
 	 * NOT THE DEPLOYED GADGETS OF `StaysWhereItIsPut`, which a shove does move.
 	 */
