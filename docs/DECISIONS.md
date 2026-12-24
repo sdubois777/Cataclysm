@@ -35,7 +35,8 @@ start and randomly picks one that would be good. Shortest/mid/longest type of de
 
   The search takes 2.7 ms on the slowest of these floors.
 - **Funereal Procession keeps the shortest way.**
-- **The two soldiers who pull the wagon no longer wear Feng Mao's winter skin.** They wear his plain body, hold no weapon, and each has a rope to his shoulder.
+- **The two men who pull the wagon no longer wear Feng Mao's winter skin.** They are Greystone in the skin "Tough", hold no weapon, and each has a rope to his
+  shoulder.
 
 ---
 
