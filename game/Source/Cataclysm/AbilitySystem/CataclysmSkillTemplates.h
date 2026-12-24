@@ -6535,8 +6535,11 @@ private:
 	/** The leap's end: its activation again for everything but the move, neither committing nor paying. */
 	void LandTheLeap();
 
-	/** What is drawn where a move began and along its way. */
+	/** What is drawn where a move began and along its way. Where a decoy will stand nothing falls to ash: it stands there. */
 	void DrawTheDeparture(const FVector& From, const FVector& To);
+
+	/** The decoy looks like the user made of embers and burns brighter until it bursts, for a skill with a look for it (`Stands`). */
+	void ShowTheDecoy(ACataclysmMinion& Decoy) const;
 
 	/** The second of the two alone: a charge that runs draws it as it arrives, so that nothing lies on the way before the body has passed. */
 	void DrawTheWay(const FVector& From, const FVector& To);

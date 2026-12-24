@@ -602,7 +602,13 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	{
 		// WHERE THE DEVICE STANDS, and not `CastOrigin`, which for a trap that strikes round its enemy is that enemy's place.
 		const FVector Top = Device->GetActorLocation() + FVector(0.0, 0.0, Device->GetSimpleCollisionHalfHeight() * 0.5);
-		if (bTheDeviceDoesIt || (Moment == ECataclysmVisualMoment::Way && !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)))
+		if (bTheDeviceDoesIt && FCataclysmSkillVisuals::IsALine(LooksAs(), Moment))
+		{
+			// WHAT GOES FROM WHOEVER CASTS TO THE ENEMY goes from the device then (Whisper of Madness: a thread of smoke).
+			Place.At = Top;
+			FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+		}
+		else if (bTheDeviceDoesIt || (Moment == ECataclysmVisualMoment::Way && !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)))
 		{
 			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceStrikes, Top, Toward, 0.0f, 1.0f, nullptr,
 												   TypeItsEffectsAreDrawnAs());

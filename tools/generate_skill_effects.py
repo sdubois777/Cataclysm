@@ -2075,9 +2075,9 @@ SIGN_DRAWN = {
                "at": "float3(66.0, rand(40.0) - 20.0, 30.0 + rand(40.0))", "speed": f"{OUT} * rand(50.0) + float3(40.0, 0, 10.0 + rand(50.0))",
                "colour": f"({DARK_RED} * 0.6 + {FIRE} * 0.4) * (3.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
 }
-#: HEX OF CINDERS, on the hexed enemy, whose middle lies 24 cm behind the place this is hung at: twelve burning letters turn round it, close on it in half a
+#: HEX OF CINDERS, on the hexed enemy, whose middle lies 20 cm under the place this is hung at: twelve burning letters turn round it, close on it in half a
 #: second, and what stays are glowing flakes on its skin.
-IN_THE_BODY = "float3(-24, 0, -20)"
+IN_THE_BODY = "float3(0, 0, -20)"
 HEX = {
     "Letters": {"material": "MI_FX_SignRing", "burst": 1, "life": (0.62, 0.62), "wide": (300, 300), "tall": (300, 300), "at": f"{IN_THE_BODY} + float3(0, 0, 22)", "follows": True, "flat": True,
                 "spin": 150, "colour": f"{DARK_RED} * 1.6 + {FIRE} * 0.7", "alpha": "min(1.0, {age} * 7.0) * (1.0 - pow({age}, 6.0))", "grow": "1.0 - 0.68 * {age} * {age}"},
@@ -2158,14 +2158,14 @@ BRAND_FALL = {
     "Smoke": {"material": "MI_FX_Smoke", "burst": 5, "after": BRAND_FALLS + 0.05, "life": (0.5, 0.95), "wide": (60, 96), "tall": (60, 100), "tilt": 180, "drag": 0.8, "at": f"{OUT} * rand(20.0) + float3(0, 0, 30)",
               "speed": f"{OUT} * 20.0 + float3(0, 0, 44.0 + rand(40.0))", "colour": SOOT, "alpha": "0.55 * (1.0 - {age})", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
 }
-#: AND THE BRAND STAYS ON IT, small, for as long as it is damned. ITS EYES ARE `MADNESS`, which every enemy has that is mad.
+#: AND THE BRAND BURNS ON, small, OVER ITS HEAD for as long as it is damned: on its chest it would lie inside the body from most sides. ITS EYES ARE `MADNESS`, which every enemy has that is mad.
 BRANDED = {
-    "Brand": {"material": "MI_FX_Sign", "rate": 5, "life": (0.7, 0.9), "wide": (34, 36), "tall": (40, 42), "at": "float3(12, 0, 8)", "follows": True, "colour": f"{DARK_RED} * 1.5 + {FIRE} * 0.45",
+    "Brand": {"material": "MI_FX_Sign", "rate": 5, "life": (0.7, 0.9), "wide": (34, 36), "tall": (40, 42), "at": "float3(0, 0, 104)", "follows": True, "colour": f"{DARK_RED} * 1.5 + {FIRE} * 0.45",
               "alpha": "min(1.0, {age} * 5.0) * (1.0 - {age} * {age})", "grow": "0.98 + 0.04 * {age}"},
-    "Embers": {"material": "MI_FX_Ember", "rate": 9, "life": (0.4, 0.8), "wide": (3, 5), "tall": (9, 18), "at": "float3(12.0, rand(28.0) - 14.0, rand(34.0) - 10.0)", "along": True, "follows": True,
-               "speed": "float3(6.0 + rand(10.0), rand(12.0) - 6.0, 16.0 + rand(40.0))", "colour": f"({DARK_RED} * 0.7 + {FIRE} * 0.3) * (3.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}",
+    "Embers": {"material": "MI_FX_Ember", "rate": 9, "life": (0.4, 0.8), "wide": (3, 5), "tall": (9, 18), "at": f"{OUT} * (10.0 + rand(12.0)) + float3(0, 0, 84.0 + rand(28.0))", "along": True, "follows": True,
+               "speed": f"{OUT} * rand(10.0) - float3(0, 0, 10.0 + rand(60.0))", "colour": f"({DARK_RED} * 0.7 + {FIRE} * 0.3) * (3.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.6 * {age}"},
-    "Smoke": {"material": "MI_FX_Smoke", "rate": 5, "life": (0.6, 1.1), "wide": (22, 38), "tall": (28, 48), "at": "float3(8, 0, 20)", "tilt": 180, "drag": 0.5, "speed": "float3(5.0, 3.0, 36.0 + rand(26.0))",
+    "Smoke": {"material": "MI_FX_Smoke", "rate": 5, "life": (0.6, 1.1), "wide": (22, 38), "tall": (28, 48), "at": "float3(0, 0, 112)", "tilt": 180, "drag": 0.5, "speed": "float3(5.0, 3.0, 36.0 + rand(26.0))",
               "colour": SOOT, "alpha": "0.45 * (1.0 - {age})", "grow": f"0.5 + 0.9 * {EASE}", "behind": True},
 }
 #: HOW HIGH ON A BODY, from 0 to 1, in another order than the way round: by ALONG both would go together, as a thread goes round a screw.
@@ -2397,8 +2397,8 @@ HELL_RING = {
     "Embers": {"material": "MI_FX_Ember", "rate": 26, "life": (0.5, 1.1), "wide": (3, 6), "tall": (9, 20), "along": True, "at": f"{OUT} * 396.0 + " + on_the_floor("10.0"), "speed": f"{SPUN} * 20.0 + float3(0, 0, 24.0 + rand(50.0))",
                "follows": True, "size": THICK, "drag": 0.8, "colour": f"({DARK_RED} * 0.6 + {FIRE} * 0.4) * (3.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
 }
-#: AND AT THE FEET OF WHOEVER STANDS IN IT, whose middle lies 24 cm behind the place this is hung at: a few small flames.
-AT_THE_FEET = f"float3(-24, 0, 0) + {OUT} * (18.0 + rand(20.0)) + float3(0, 0, -102.0 + rand(8.0))"
+#: AND AT THE FEET OF WHOEVER STANDS IN IT, whose middle lies 20 cm under the place this is hung at: a few small flames.
+AT_THE_FEET = f"{OUT} * (18.0 + rand(20.0)) + float3(0, 0, -102.0 + rand(8.0))"
 INSIDE = {
     "Flames": {"material": "MI_FX_FlameDeep", "rate": 18, "life": (0.3, 0.55), "wide": (14, 24), "tall": (24, 44), "at": AT_THE_FEET, "speed": "float3(0.0, 0.0, 22.0 + rand(30.0))", "tilt": 12, "follows": True, "colour": HELL,
                "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}", "behind": True},

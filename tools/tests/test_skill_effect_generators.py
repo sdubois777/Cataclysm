@@ -190,7 +190,7 @@ def drawn_by_radius():
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=") for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
-        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "LeftBehind") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 

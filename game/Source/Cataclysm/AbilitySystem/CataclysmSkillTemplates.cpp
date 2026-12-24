@@ -3473,8 +3473,12 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 					 && !FCataclysmSkillVisuals::HasFor(LooksAs(), Widened >= 270.0f ? ECataclysmVisualMoment::AllRound
 																					 : ECataclysmVisualMoment::HalfRound)))
 		{
-			DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
-							  Apex + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()),
+			// WHERE A ROW GATHERS THEM AT THE AIM, what a strike all round leaves is seen there, where they lie, and not at the user's feet.
+			const float GatherCm = Params.AngleDegrees >= 360.0f ? GathersAtAimWithinCm() : 0.0f;
+			const FVector Gathered = GatherCm > 0.0f ? AimedPointWithin(GatherCm) : Apex;
+			const FVector Begins(Gathered.X, Gathered.Y, Apex.Z);
+			DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Begins,
+							  Begins + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()),
 							  bAtOneEnemy ? Targets[0] : nullptr);
 		}
 		if (Widened > 0.0f)
@@ -3562,7 +3566,11 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	}
 
 	// AND BEHIND, FOR A SWING A ROW CRACKS THERE AS WELL (Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21).
-	if (CracksBack > 0.0f)
+	if (CracksBack > 0.0f && DrawsItsOwnEffects())
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex, Apex - AimDirection().GetSafeNormal2D() * ScaledRadiusCm());
+	}
+	else if (CracksBack > 0.0f)
 	{
 		UCataclysmStrikeEffect::PlayAt(Self, Apex, -AimDirection(),
 									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), ScaledRadiusCm());
@@ -12269,7 +12277,12 @@ void UCataclysmMovementSkill::LandTheLeap()
 
 void UCataclysmMovementSkill::DrawTheDeparture(const FVector& From, const FVector& To)
 {
-	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, To, Avatar());
+	const bool bADecoyWillStandThere = Params.MovementMode == ECataclysmMovementMode::Blink && DecoySecondsWithRows() > 0.0f
+		&& FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Stands);
+	if (!bADecoyWillStandThere)
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, To, Avatar());
+	}
 	DrawTheWay(From, To);
 }
 
@@ -14246,6 +14259,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 		if (const float DecoySeconds = DecoySecondsWithRows(); DecoySeconds > 0.0f)
 		{
 			DecoyLeft = LeaveTheDecoyAt(Start, DecoySeconds);
+			if (!DecoyLeft.IsValid() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Stands))
+			{
+				// NO ROOM FOR ONE, so what the user leaves behind sinks as without the row.
+				DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Start, Self->GetActorLocation(), Self);
+			}
 		}
 	}
 
@@ -16012,6 +16030,8 @@ void UCataclysmMovementSkill::HaulTheLineIn(const FVector& Start, AActor* Hauled
 	// THE LINE THE WHIP CROSSES, AS WIDE AS THE CHARGE'S OWN LINE, and the aimed enemy at its end. One search and one
 	// blow, so each enemy is struck once.
 	const FVector HauledStoodAt = Hauled->GetActorLocation();
+	// THE BODY THROWS AND PULLS WHERE IT STANDS. What it pulls in is drawn as every pull is (`PullAndShowIt`).
+	MakeItsOwnMovement(ECataclysmMovementPart::Again);
 	TArray<AActor*> Targets = UCataclysmTargeting::FindEnemiesInLine(
 		World, Self, Start, HauledStoodAt, ScaledRadiusCm(), Params.MaxTargets);
 	Targets.AddUnique(Hauled);
@@ -16317,9 +16337,33 @@ ACataclysmMinion* UCataclysmMovementSkill::LeaveTheDecoyAt(const FVector& Where,
 	{
 		DecoyDeathHandle = Events->OnDeath.AddUObject(this, &UCataclysmMovementSkill::OnSomeoneDiedNearADecoy);
 	}
+	ShowTheDecoy(*Decoy);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' left a decoy at (%.0f, %.0f) for %.1f seconds."), *SkillName, Where.X,
 		   Where.Y, Seconds);
 	return Decoy;
+}
+
+void UCataclysmMovementSkill::ShowTheDecoy(ACataclysmMinion& Decoy) const
+{
+	const ACharacter* const Player = Cast<ACharacter>(Avatar());
+	if (!Player || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Stands))
+	{
+		return;
+	}
+	const FName Type = TypeItsEffectsAreDrawnAs();
+	TInlineComponentArray<UMeshComponent*> ItsOwn(&Decoy);
+	// IT STANDS ON THE SAME FLOOR AS THE USER DID, whatever the height of a minion's own body.
+	const float PlayersHalfCm = Player->GetSimpleCollisionHalfHeight();
+	const FVector Higher(0.0, 0.0, PlayersHalfCm - Decoy.GetSimpleCollisionHalfHeight());
+	if (UPoseableMeshComponent* const Figure = FCataclysmSkillBodies::StandIn(Decoy, *Player, Type))
+	{
+		Figure->AddWorldOffset(Higher);
+		for (UMeshComponent* const Part : ItsOwn)
+		{
+			Part->SetHiddenInGame(true);
+		}
+	}
+	FCataclysmSkillVisuals::BeginLasting(&Decoy, LooksAs(), Type, ECataclysmVisualMoment::Stands, Decoy.GetRootComponent(), NAME_None, Higher, PlayersHalfCm);
 }
 
 void UCataclysmMovementSkill::BurstTheDecoy(ACataclysmMinion* Decoy)
@@ -16342,8 +16386,15 @@ void UCataclysmMovementSkill::BurstTheDecoy(ACataclysmMinion* Decoy)
 	}
 	++DecoysBurst;
 	DecoyBurstBlows += Caught.Num();
-	UCataclysmStrikeEffect::PlayAt(Self, Where, FVector::ForwardVector,
-								   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), ScaledRadiusCm());
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Rupture))
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Rupture, Where, Where);
+	}
+	else
+	{
+		UCataclysmStrikeEffect::PlayAt(Self, Where, FVector::ForwardVector,
+									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), ScaledRadiusCm());
+	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s''s decoy burst, striking %d."), *SkillName, Caught.Num());
 
 	// AND IT GOES, giving back its reserve. A decoy killed is already going by its death.

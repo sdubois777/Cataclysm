@@ -478,6 +478,14 @@ int32 FCataclysmSkillVisuals::MostAtOnce(FName SkillRow, ECataclysmVisualMoment 
 	return Fewest;
 }
 
+bool FCataclysmSkillVisuals::IsALine(FName SkillRow, ECataclysmVisualMoment Moment)
+{
+	return HasOwn(SkillRow) && CataclysmSkillVisualsFile::RowsOf(SkillRow).ContainsByPredicate([Moment](const FCataclysmSkillVisual* Row)
+	{
+		return Row->Moment == Moment && Row->Size == ECataclysmVisualSize::Length;
+	});
+}
+
 const TCHAR* const FCataclysmSkillVisuals::Device = TEXT("Device");
 const TCHAR* const FCataclysmSkillVisuals::AnyStrike = TEXT("AnyStrike");
 

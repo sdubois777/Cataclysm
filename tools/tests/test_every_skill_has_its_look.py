@@ -18,7 +18,7 @@ TABLES = {"effect": "CataclysmSkillVisuals*.cpp", "movement": "CataclysmSkillMov
 #: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
 #: owner's rule was read to cover those too. The Warhammer's six and the Greataxe's six have both since 2026-12-23. ONLY EVER LOWER THESE, in the
 #: change that shortens the list.
-AT_MOST = {"effect": 224, "movement": 224}
+AT_MOST = {"effect": 211, "movement": 211}
 
 
 def rows_of(name):

@@ -244,6 +244,43 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Staff_Ultimate"), EPart::Start, OURS("Staff_Close"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Staff_Movement"), EPart::End, OURS("Staff_Strike"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Staff_Special"), EPart::Start, OURS("Staff_Tear"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE WAND (2026-12-23), flicked from the wrist. The basic attack: outward, and back across the body.
+		{TEXT("Demonic_Wand_Basic"), EPart::Start, OURS("Wand_Out"), EGoes::NotAcross},
+		{TEXT("Demonic_Wand_Basic"), EPart::Start, OURS("Wand_Back"), EGoes::NotAcross},
+
+		// Hex of Cinders: a quick sign drawn in the air. Malefice: flung from beside the ear. Anathema: both arms lifted, and torn down. Foul Wake:
+		// gliding backward, the wand sweeping across in front. Whisper of Madness: lifted to the lips.
+		{TEXT("Demonic_Wand_Support"), EPart::Start, OURS("Wand_Sign"), EGoes::NotAcross},
+		{TEXT("Demonic_Wand_Heavy"), EPart::Start, OURS("Wand_Fling"), EGoes::NotAcross},
+		{TEXT("Demonic_Wand_Ultimate"), EPart::Start, OURS("Wand_Condemn"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Wand_Movement"), EPart::End, OURS("Wand_Slip"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Wand_Special"), EPart::Start, OURS("Wand_Whisper"), EGoes::NotAcross},
+
+		// THE WHIP (2026-12-23). The basic attack: cracked from above the head, and from the side, low.
+		{TEXT("Demonic_Whip_Basic"), EPart::Start, OURS("Whip_Over"), EGoes::NotAcross},
+		{TEXT("Demonic_Whip_Basic"), EPart::Start, OURS("Whip_Side"), EGoes::FromTheRight},
+
+		// Coil of Embers: swung once round over the head, while the user walks on. Searing Lash: far back, and cracked with the whole body. The
+		// Gathering: once round, then a pull with both arms. Tether: cracked twice.
+		{TEXT("Demonic_Whip_Support"), EPart::Start, OURS("Whip_Coil"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("Demonic_Whip_Heavy"), EPart::Start, OURS("Whip_Lash"), EGoes::NotAcross},
+		{TEXT("Demonic_Whip_Ultimate"), EPart::Start, OURS("Whip_Gather"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Whip_Special"), EPart::Start, OURS("Whip_Twice"), EGoes::NotAcross},
+
+		// Reel: thrown, and pulled after it by the arm. Its skill enchantment: the user stays, and hauls the enemy in with both hands.
+		{TEXT("Demonic_Whip_Movement"), EPart::Air, OURS("Whip_Reel"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Whip_Movement"), EPart::End, OURS("Whip_Reel_End"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Whip_Movement"), EPart::Again, OURS("Whip_Haul"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// AND ITS STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS.
+		{TEXT("Demonic_Whip_Basic"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
+		{TEXT("Demonic_Whip_Basic"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
+		{TEXT("Demonic_Whip_Heavy"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
+		{TEXT("Demonic_Whip_Heavy"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
+
+		// THE AURA, Conflagration, with any weapon: the free hand lifts a flame, while the user walks on.
+		{TEXT("Demonic_All_Aura"), EPart::Start, OURS("Aura_Kindle"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};
 #undef COUNTESS
 #undef OURS

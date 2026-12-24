@@ -120,6 +120,32 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DemonicTear = TEXT("/Game/Effects/Systems/Skills/NS_Tear_Demonic.NS_Tear_Demonic");
 	constexpr const TCHAR* DemonicBundle = TEXT("/Game/Effects/Systems/Skills/NS_Bundle_Demonic.NS_Bundle_Demonic");
 	constexpr const TCHAR* DemonicHellBurst = TEXT("/Game/Effects/Systems/Skills/NS_HellBurst_Demonic.NS_HellBurst_Demonic");
+	constexpr const TCHAR* DemonicSpark = TEXT("/Game/Effects/Systems/Skills/NS_Spark_Demonic.NS_Spark_Demonic");
+	constexpr const TCHAR* DemonicPrick = TEXT("/Game/Effects/Systems/Skills/NS_Prick_Demonic.NS_Prick_Demonic");
+	constexpr const TCHAR* DemonicSign = TEXT("/Game/Effects/Systems/Skills/NS_Sign_Demonic.NS_Sign_Demonic");
+	constexpr const TCHAR* DemonicHex = TEXT("/Game/Effects/Systems/Skills/NS_Hex_Demonic.NS_Hex_Demonic");
+	constexpr const TCHAR* DemonicHexSpark = TEXT("/Game/Effects/Systems/Skills/NS_HexSpark_Demonic.NS_HexSpark_Demonic");
+	constexpr const TCHAR* DemonicCrooked = TEXT("/Game/Effects/Systems/Skills/NS_Crooked_Demonic.NS_Crooked_Demonic");
+	constexpr const TCHAR* DemonicBlackThread = TEXT("/Game/Effects/Systems/Skills/NS_BlackThread_Demonic.NS_BlackThread_Demonic");
+	constexpr const TCHAR* DemonicThreadsPull = TEXT("/Game/Effects/Systems/Skills/NS_ThreadsPull_Demonic.NS_ThreadsPull_Demonic");
+	constexpr const TCHAR* DemonicBrandFall = TEXT("/Game/Effects/Systems/Skills/NS_BrandFall_Demonic.NS_BrandFall_Demonic");
+	constexpr const TCHAR* DemonicBranded = TEXT("/Game/Effects/Systems/Skills/NS_Branded_Demonic.NS_Branded_Demonic");
+	constexpr const TCHAR* DemonicSmokeShape = TEXT("/Game/Effects/Systems/Skills/NS_SmokeShape_Demonic.NS_SmokeShape_Demonic");
+	constexpr const TCHAR* DemonicDecoy = TEXT("/Game/Effects/Systems/Skills/NS_Decoy_Demonic.NS_Decoy_Demonic");
+	constexpr const TCHAR* DemonicWhisper = TEXT("/Game/Effects/Systems/Skills/NS_Whisper_Demonic.NS_Whisper_Demonic");
+	constexpr const TCHAR* DemonicCrack = TEXT("/Game/Effects/Systems/Skills/NS_Crack_Demonic.NS_Crack_Demonic");
+	constexpr const TCHAR* DemonicLongLash = TEXT("/Game/Effects/Systems/Skills/NS_LongLash_Demonic.NS_LongLash_Demonic");
+	constexpr const TCHAR* DemonicWelt = TEXT("/Game/Effects/Systems/Skills/NS_Welt_Demonic.NS_Welt_Demonic");
+	constexpr const TCHAR* DemonicCoils = TEXT("/Game/Effects/Systems/Skills/NS_Coils_Demonic.NS_Coils_Demonic");
+	constexpr const TCHAR* DemonicCoilSnap = TEXT("/Game/Effects/Systems/Skills/NS_CoilSnap_Demonic.NS_CoilSnap_Demonic");
+	constexpr const TCHAR* DemonicCoilCatch = TEXT("/Game/Effects/Systems/Skills/NS_CoilCatch_Demonic.NS_CoilCatch_Demonic");
+	constexpr const TCHAR* DemonicHaulCord = TEXT("/Game/Effects/Systems/Skills/NS_HaulCord_Demonic.NS_HaulCord_Demonic");
+	constexpr const TCHAR* DemonicHeap = TEXT("/Game/Effects/Systems/Skills/NS_Heap_Demonic.NS_Heap_Demonic");
+	constexpr const TCHAR* DemonicReelLine = TEXT("/Game/Effects/Systems/Skills/NS_ReelLine_Demonic.NS_ReelLine_Demonic");
+	constexpr const TCHAR* DemonicTether = TEXT("/Game/Effects/Systems/Skills/NS_Tether_Demonic.NS_Tether_Demonic");
+	constexpr const TCHAR* DemonicLashTip = TEXT("/Game/Effects/Systems/Skills/NS_LashTip_Demonic.NS_LashTip_Demonic");
+	constexpr const TCHAR* DemonicHellRing = TEXT("/Game/Effects/Systems/Skills/NS_HellRing_Demonic.NS_HellRing_Demonic");
+	constexpr const TCHAR* DemonicInside = TEXT("/Game/Effects/Systems/Skills/NS_Inside_Demonic.NS_Inside_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// HOW LARGE EACH IS AT SCALE ONE, measured in pictures at the game's camera on 2026-12-22 (`tools/effect_shots.py`).
@@ -172,6 +198,12 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float HellPillarRadiusCm = 300.0f;
 	/** The imp's body, which stands 90 cm high. */
 	constexpr float ImpBodyCm = 90.0f;
+	/** The Wand's, the Whip's and the aura's. */
+	constexpr float CrackLengthCm = 300.0f;
+	constexpr float LashLengthCm = 500.0f;
+	constexpr float AuraRadiusCm = 400.0f;
+	/** From the middle of the player's body to its feet: Foul Wake's figure is as high as the player, whatever a minion's own body is. */
+	constexpr float FigureHalfCm = 96.0f;
 	/** The skill enchantments'. */
 	constexpr float RuptureRadiusCm = 250.0f;
 	/** Echo's burst. OUR OWN since 2026-12-23: the pack's stayed 3 m wide however far Echo struck. */
@@ -510,6 +542,81 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Staff_Special"), EMoment::Flight, DemonicBundle, ESize::Body, FlightBodyCm, 4},
 		{TEXT("Demonic_Staff_Special"), EMoment::Arrive, DemonicHellBurst, ESize::Radius, RuptureRadiusCm, 4},
 		{TEXT("Demonic_Staff_Special"), EMoment::Hit, DemonicHellBite, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// THE WAND, 2026-12-23, in the darker and redder fire of a curse. Its basic attack: a thin fast spark and a small prick.
+		{TEXT("Demonic_Wand_Basic"), EMoment::Flight, DemonicSpark, ESize::Body, FlightBodyCm, 8},
+		{TEXT("Demonic_Wand_Basic"), EMoment::Hit, DemonicPrick, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Basic"), EMoment::Arrive, DemonicPrick, ESize::Body, NickBodyCm, 4},
+
+		// Hex of Cinders: a sign drawn in the air, and burning letters that circle the enemy and close on it; what stays are glowing flakes. A burning one's
+		// fire leaps to those near it. ITS SKILL ENCHANTMENT: at each tick a spark flies to each enemy the splash reaches.
+		{TEXT("Demonic_Wand_Support"), EMoment::Cast, DemonicSign, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Wand_Support"), EMoment::Cursed, DemonicHex, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Wand_Support"), EMoment::FireLeaps, DemonicLeap, ESize::Length, WayLengthCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Support"), EMoment::Splashes, DemonicHexSpark, ESize::Length, WayLengthCm, StruckAtOnce},
+
+		// Malefice: a thin, crooked bolt, whose trail draws the bend when it seeks, and black threads that carry the struck one's curses to others.
+		{TEXT("Demonic_Wand_Heavy"), EMoment::Flight, DemonicCrooked, ESize::Body, FlightBodyCm, 4},
+		{TEXT("Demonic_Wand_Heavy"), EMoment::Hit, DemonicHellBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Heavy"), EMoment::Arrive, DemonicPuff, ESize::Body, NickBodyCm, 4},
+		{TEXT("Demonic_Wand_Heavy"), EMoment::HandedOn, DemonicBlackThread, ESize::Length, WayLengthCm, StruckAtOnce},
+
+		// Anathema: a burning letter falls on each enemy and burns on over its head, whoever the curse goes on to as well; its eyes are `Mad`'s. ITS SKILL
+		// ENCHANTMENT: black threads haul them all to one place.
+		{TEXT("Demonic_Wand_Ultimate"), EMoment::Hit, DemonicBrandFall, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Ultimate"), EMoment::Wound, DemonicBranded, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Ultimate"), EMoment::Cursed, DemonicBranded, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Ultimate"), EMoment::TornFree, DemonicBlackThread, ESize::Length, WayLengthCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Ultimate"), EMoment::Dragged, DemonicThreadsPull, ESize::Length, WayLengthCm, StruckAtOnce},
+
+		// Foul Wake: a smoky shape of the user (`FCataclysmSkillBodies::FallsToAsh`) sinks into low, dirty flames, which are `ACataclysmGroundLook`'s. ITS
+		// SKILL ENCHANTMENT: the shape stands, burns brighter and bursts as wide as that strikes.
+		{TEXT("Demonic_Wand_Movement"), EMoment::Leave, DemonicSmokeShape, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Wand_Movement"), EMoment::Hit, DemonicPrick, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Wand_Movement"), EMoment::Stands, DemonicDecoy, ESize::Radius, FigureHalfCm, 3},
+		{TEXT("Demonic_Wand_Movement"), EMoment::Rupture, DemonicHellBurst, ESize::Radius, RuptureRadiusCm, 3},
+
+		// Whisper of Madness: a thread of red smoke to the enemy's ear; the smoke from its eyes is `Mad`'s. ITS SKILL ENCHANTMENT: it goes on from ear to ear.
+		{TEXT("Demonic_Wand_Special"), EMoment::Cast, DemonicWhisper, ESize::Length, WayLengthCm, 4},
+		{TEXT("Demonic_Wand_Special"), EMoment::HandedOn, DemonicWhisper, ESize::Length, WayLengthCm, 6},
+
+		// THE WHIP, 2026-12-23: a burning lash. Its basic attack: a thin line that runs out along it and one small snap at its end.
+		{TEXT("Demonic_Whip_Basic"), EMoment::Way, DemonicCrack, ESize::Length, CrackLengthCm, 3},
+		{TEXT("Demonic_Whip_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Coil of Embers: two slow coils round the body, bright as they come and quiet afterwards, and one that snaps out at whom it throws away. ITS SKILL
+		// ENCHANTMENT: one closes round a shot, which flies back.
+		{TEXT("Demonic_Whip_Support"), EMoment::While, DemonicCoils, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Whip_Support"), EMoment::ThrownOut, DemonicCoilSnap, ESize::Length, WayLengthCm, StruckAtOnce},
+		{TEXT("Demonic_Whip_Support"), EMoment::Caught, DemonicCoilCatch, ESize::Body, GlowBodyCm, 6},
+
+		// Searing Lash: one long, bent line of fire with a bright snap at its end, and a glowing welt. ITS SKILL ENCHANTMENT: a second one behind the user.
+		{TEXT("Demonic_Whip_Heavy"), EMoment::Way, DemonicLongLash, ESize::Length, LashLengthCm, 4},
+		{TEXT("Demonic_Whip_Heavy"), EMoment::Hit, DemonicWelt, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// The Gathering: a burning cord to each enemy it drags in, and the heap they lie in, as large as that is however far it reached. ITS SKILL
+		// ENCHANTMENT: both at the aimed place.
+		{TEXT("Demonic_Whip_Ultimate"), EMoment::Way, DemonicHeap, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Whip_Ultimate"), EMoment::Dragged, DemonicHaulCord, ESize::Length, CordLengthCm, StruckAtOnce},
+		{TEXT("Demonic_Whip_Ultimate"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Reel: the whip bites into the ground far ahead, and its taut line gets shorter as the user is pulled along it. The same cord hauls whoever it
+		// sweeps along, and the one enemy of its skill enchantment.
+		{TEXT("Demonic_Whip_Movement"), EMoment::Leave, DemonicReelLine, ESize::Length, CordLengthCm, 2},
+		{TEXT("Demonic_Whip_Movement"), EMoment::Carried, DemonicSkid, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Whip_Movement"), EMoment::Arrive, DemonicThump, ESize::Body, NickBodyCm, 3},
+		{TEXT("Demonic_Whip_Movement"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Whip_Movement"), EMoment::Dragged, DemonicHaulCord, ESize::Length, CordLengthCm, StruckAtOnce},
+
+		// Tether: the lash's tip flies there, and a burning chain hangs between the two for as long as it holds them (`FCataclysmLineBetween`).
+		{TEXT("Demonic_Whip_Special"), EMoment::Flight, DemonicLashTip, ESize::Body, FlightBodyCm, 4},
+		{TEXT("Demonic_Whip_Special"), EMoment::Hit, DemonicWelt, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Whip_Special"), EMoment::Between, DemonicTether, ESize::Length, WayLengthCm, 6},
+
+		// THE AURA, Conflagration: a ring of hellfire as wide as it reaches, and small flames at the feet of whoever stands in it.
+		{TEXT("Demonic_All_Aura"), EMoment::While, DemonicHellRing, ESize::Radius, AuraRadiusCm, 4},
+		{TEXT("Demonic_All_Aura"), EMoment::Cursed, DemonicInside, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_All_Aura"), EMoment::FireLeaps, DemonicLeap, ESize::Length, WayLengthCm, StruckAtOnce},
 
 		// THE LAST SEVEN SKILL ENCHANTMENTS of the Dagger, the Warhammer and the Greataxe that looked as the skill does without them, 2026-12-23:
 		// a burning line to where the player points; flames off the body while each hit counts as from behind; feet dragged behind the thrown

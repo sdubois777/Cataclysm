@@ -97,7 +97,7 @@ UPoseableMeshComponent* FCataclysmSkillBodies::StandIn(AActor& On, const ACharac
 
 bool FCataclysmSkillBodies::FallsToAsh(FName SkillRow)
 {
-	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate");
+	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate") || SkillRow == TEXT("Demonic_Wand_Movement");
 }
 
 AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType)
