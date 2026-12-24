@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmVoidModifiers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -394,6 +395,21 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 		Reward.Name = FString::Printf(TEXT("Nihil's Embrace +%d%% resistances"), FMath::RoundToInt(NihilMore));
 		Reward.SecondsLeft = NihilMoreSecondsLeft > 0.0f ? NihilMoreSecondsLeft : -1.0f;
 		Buffs.Add(Reward);
+	}
+	// THE PLAYER'S OWN BUFFS THAT GRANT MORE DAMAGE, EACH WITH WHAT IT GRANTS NOW, nought included: Unbroken's bonus grows
+	// while the player stands and falls while they move (issue #1171), and "+0%" says that a running buff gives nothing yet.
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (!Buff || Buff->Params.MoreDamagePer <= 0.0f)
+		{
+			continue;
+		}
+		FCataclysmPlayerEffect Own;
+		Own.Name = FString::Printf(TEXT("%s +%d%% damage"), *Buff->SkillName, FMath::FloorToInt(Buff->GrantedIncrease));
+		Own.SecondsLeft = Buff->SecondsLeft();
+		Buffs.Add(Own);
 	}
 	for (const FGameplayTag& Tag : InNameOrder(BuffTags))
 	{

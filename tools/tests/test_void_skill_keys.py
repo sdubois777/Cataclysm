@@ -29,6 +29,7 @@ The ten of the Wand and the Whip, the same evening, brought four:
 - `FearSeconds=<seconds>` on a curse: what it lands on runs from its user (Dread Whisper).
 - `PullsToFarthest=1` on a Strike: the row's Pull draws toward the farthest enemy the swing hit (Crack Together).
 - `TakesEnemiesAlong=1` on a blink: the enemies beside the point it left come along (Dragged Under).
+- `GroundAtStartOnly=1` on a blink: its ground where it began and none where it arrives (Foul Wake, 2026-12-23).
 
 The five of the Dagger, 2026-12-22, brought three and a movement mode:
 
@@ -124,6 +125,7 @@ NEW_KEYS = {
     "FearSeconds": {"Debuff"},
     "PullsToFarthest": {"Strike"},
     "TakesEnemiesAlong": {"Movement"},
+    "GroundAtStartOnly": {"Movement"},
     "HitsAgainPercent": {"SelfBuff"},
     "HitsAgainAfter": {"SelfBuff"},
     "SwapsWithEnemy": {"Movement"},
@@ -141,6 +143,7 @@ SHOT = "Range=14; Radius=1; Speed=2600"
 NEIGHBOURS_NEED = "PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed above nought"
 FARTHEST_NEEDS = "PullsToFarthest needs a ForcedMovement naming Pull and more than one target"
 ALONG_NEEDS = "TakesEnemiesAlong needs Mode=Blink and a Radius above nought"
+START_NEEDS = "GroundAtStartOnly needs Mode=Blink, a GroundRadius and a GroundDuration above nought"
 AGAIN_NEEDS = "HitsAgainPercent and HitsAgainAfter are stated together"
 FED_NEEDS = "DeathHealthPercent, DeathCooldownSeconds and BossHealthStepPercent are stated together"
 TRADE_NEEDS = "SwapsWithEnemy needs Mode=Swap and a Range above nought"
@@ -179,6 +182,7 @@ def refused(text: str, shape: str) -> str:
     (DREAD_WHISPER, "Debuff", "FearSeconds", "3"),
     (CRACK_TOGETHER, "Strike", "PullsToFarthest", "1"),
     (DRAGGED_UNDER, "Movement", "TakesEnemiesAlong", "1"),
+    (f"{BLINK}; GroundRadius=3; GroundDuration=6; GroundAtStartOnly=1", "Movement", "GroundAtStartOnly", "1"),
     (HOLLOW_EDGE, "SelfBuff", "HitsAgainPercent", "30"),
     (HOLLOW_EDGE, "SelfBuff", "HitsAgainAfter", "1.5"),
     (TRADE_PLACES, "Movement", "SwapsWithEnemy", "1"),
@@ -262,6 +266,9 @@ def test_the_cells_of_each_later_weapon_here_are_the_rows_own(cells):
     (f"{BLINK}; TakesEnemiesAlong=0", "Movement", "TakesEnemiesAlong=0 must be 1"),
     ("Mode=Leap; Range=10; Radius=5; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
     ("Mode=Blink; Range=10; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
+    (f"{BLINK}; GroundRadius=3; GroundDuration=6; GroundAtStartOnly=0", "Movement", "GroundAtStartOnly=0 must be 1"),
+    (f"{BLINK}; GroundAtStartOnly=1", "Movement", START_NEEDS),
+    ("Mode=Leap; Range=10; Radius=5; GroundRadius=3; GroundDuration=6; GroundAtStartOnly=1", "Movement", START_NEEDS),
     # The Dagger's.
     ("Duration=8; HitsAgainPercent=0; HitsAgainAfter=1.5", "SelfBuff", "HitsAgainPercent=0 must be above nought"),
     ("Duration=8; HitsAgainPercent=30; HitsAgainAfter=0", "SelfBuff", "HitsAgainAfter=0 must be above nought"),
@@ -329,7 +336,9 @@ def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_g
     source = PARSER.read_text(encoding="utf-8").replace("\r\n", "\n")
     second_half = source.index("if (!bKeyStillUnread)")
     for key in NEW_KEYS:
-        assert source.index(f'Key.Equals(TEXT("{key}")') > second_half, key
+        # THE SECOND HALF IS FULL SINCE 2026-12-23, so the key of that day stands in the first, as the parser says.
+        in_second_half = source.index(f'Key.Equals(TEXT("{key}")') > second_half
+        assert in_second_half == (key != "GroundAtStartOnly"), key
     for refusal in ("PullsToLandingPoint=%s must be 1", "PullsAtDelayStart=%s must be 1",
                     "PullsNeighboursWithin=%s must be above nought", "StrikesAgainAfter=%s must be above nought",
                     "GroundPullSpeed=%s must be above nought",
@@ -341,6 +350,7 @@ def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_g
                     "ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought",
                     "SilenceSeconds=%s must be above nought", "FearSeconds=%s must be above nought",
                     "PullsToFarthest=%s must be 1", "TakesEnemiesAlong=%s must be 1", FARTHEST_NEEDS, ALONG_NEEDS,
+                    "GroundAtStartOnly=%s must be 1", START_NEEDS,
                     "HitsAgainPercent=%s must be above nought", "HitsAgainAfter=%s must be above nought",
                     "DeathHealthPercent=%s must be above nought", "DeathCooldownSeconds=%s must be above nought",
                     "BossHealthStepPercent=%s must be above nought", FED_NEEDS,

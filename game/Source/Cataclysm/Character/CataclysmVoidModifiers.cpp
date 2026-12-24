@@ -518,6 +518,8 @@ void FCataclysmVoidModifiers::ShareHealthWithASecondHalf(ACataclysmEnemyCharacte
 
 	// PAYS NOTHING, by the mark a save keeps: the creature it came from pays.
 	Half.bRisenFromTheDead = true;
+	// AND COUNTS AMONG THE MOST ALIVE of a Hollow's waves as the one it came from does.
+	Half.bFromAHollowsWave = Original.bFromAHollowsWave;
 	Half.VoidModifierState.bIsASplitHalf = true;
 	Half.VoidModifierState.bHasSplit = true;
 	Original.VoidModifierState.bHasSplit = true;

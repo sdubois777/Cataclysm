@@ -109,7 +109,7 @@ Upthrust's foot, and the leaning slabs at the rim of Infernal Plunge.
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
-| **Unbroken** | Dark stone with glowing cracks grows up your legs, more each second; it shatters when you take a step. | Sets the feet wide and fights without moving them. |
+| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand, and crumbles away while you walk. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
 | **Inexorable** | A curved wall of fire runs ahead of you and grows brighter the farther you go. | Runs heavily behind the lowered sword. |

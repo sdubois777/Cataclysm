@@ -43,6 +43,8 @@
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmChampionCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
@@ -66,6 +68,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 // For loading the hit-reaction clips by path. Issue #745.
@@ -1162,10 +1165,61 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 
 void ACataclysmEnemyCharacter::StrikeAsARuleOrders(AActor* Target)
 {
+	// WHAT IT WAS ABOUT TO DO IS DROPPED, so an order is never a second attack beside one already begun.
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (Brain)
+	{
+		Brain->CancelWindUp();
+	}
+
+	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY makes that one: its `AttackTarget` does nothing. Until 2026-12-23 an order
+	// did nothing at all for these.
+	const int32 Ordinary = OrdinaryAttackAbility();
+	if (Ordinary != INDEX_NONE)
+	{
+		if (!Brain || !Brain->BeginOrderedAttack(Ordinary, Target))
+		{
+			UseOrdinaryAttackOn(Ordinary, Target);
+		}
+		return;
+	}
+
 	// THE VIRTUAL, so the creature's own swing plays and its own strike times
 	// the blow. The flag is put back however `AttackTarget` returns.
 	TGuardValue<bool> OrderedByARule(bStrikeOrderedByARule, true);
 	AttackTarget(Target);
+}
+
+int32 ACataclysmEnemyCharacter::OrdinaryAttackAbility() const
+{
+	return EnemyAbilities().IndexOfByPredicate([](const FCataclysmEnemyAbility& Ability)
+	{
+		return Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f;
+	});
+}
+
+void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
+{
+	const TArray<FCataclysmEnemyAbility> Abilities = EnemyAbilities();
+	if (!Target || !Abilities.IsValidIndex(Index))
+	{
+		return;
+	}
+	const UCataclysmAbilitySystemComponent* Struck =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	const uint32 Before = Struck ? Struck->GetResolvedHitStamp() : 0;
+
+	// A SHOT FLIES TO WHERE IT IS AIMED, however far that is, and a wall stops it.
+	UseEnemyAbility(Index, Target, Target->GetActorLocation());
+
+	// A SWEEP REACHES ONLY WHAT STANDS ROUND THE CREATURE. An enemy it did not reach takes its one blow all the same, as an
+	// ordered swing lands wherever its target stands.
+	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile
+		&& (!Struck || Struck->GetResolvedHitStamp() == Before))
+	{
+		UCataclysmSkillEffects::ApplyHit(this, Target, Abilities[Index].DamagePercent,
+										 UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+	}
 }
 
 bool ACataclysmEnemyCharacter::EchoStandsWithinItsStrike() const
@@ -2631,9 +2685,11 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
 
-	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
-	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
-	if (IsA<ACataclysmGatekeeperCharacter>())
+	// AND NO GATEKEEPER, NOR EITHER OTHER FLOOR'S BOSS, DRAWS VOID TWIN, which would stand a second one beside it: a floor's
+	// boss or a Cataclysm's own is one creature, and its floor knows it by this class. So its panel never names a modifier
+	// that does nothing. 2026-12-22, and the Abyssal Warden and the Champion as bosses 2026-12-23.
+	if (IsA<ACataclysmGatekeeperCharacter>() || IsA<ACataclysmAbyssalWardenBossCharacter>()
+		|| IsA<ACataclysmChampionCharacter>())
 	{
 		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
 	}
@@ -3283,15 +3339,14 @@ void ACataclysmEnemyCharacter::StrikeItself()
 {
 	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY, a shot for example, cannot aim it at itself: what one blow of it deals lands at
 	// once. Every other one makes its swing, and the blow lands when the swing connects.
-	for (const FCataclysmEnemyAbility& Ability : EnemyAbilities())
+	const int32 Ordinary = OrdinaryAttackAbility();
+	if (Ordinary != INDEX_NONE)
 	{
-		if (Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f)
-		{
-			PlayAttackAnimation();
-			UCataclysmSkillEffects::ApplyHit(this, this, Ability.DamagePercent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
-			UCataclysmMadness::NoteAttackConnects(this, Ability.DamagePercent);
-			return;
-		}
+		const float Percent = EnemyAbilities()[Ordinary].DamagePercent;
+		PlayAttackAnimation();
+		UCataclysmSkillEffects::ApplyHit(this, this, Percent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		UCataclysmMadness::NoteAttackConnects(this, Percent);
+		return;
 	}
 	AttackTarget(this);
 }
@@ -3326,6 +3381,15 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	{
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
+
+	// NOBODY APPEARS OVER A TOWN'S DEPTH, whatever calls it there: an Imp a Gatekeeper calls to a random point, a pyre
+	// raised beside a player, and whatever is added later. It begins on the nearest ground (2026-12-23).
+	if (!UCataclysmMovement::IsOnGround(GetWorld(), GetActorLocation()))
+	{
+		SetActorLocation(
+			UCataclysmMovement::NearestGround(GetWorld(), GetActorLocation(), UCataclysmTargeting::BodyRadiusOf(this)),
+			/*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	}
 }
 
 void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -3340,6 +3404,26 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void ACataclysmEnemyCharacter::KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce)
+{
+	if (bFightIsOn == bKeepsTheCamera || FightCameraDistanceCm() <= 0.0f || !GetWorld())
+	{
+		return;
+	}
+	bKeepsTheCamera = bFightIsOn;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		if (bFightIsOn)
+		{
+			It->BeginAFightsCamera(this, FightCameraDistanceCm(), bAtOnce);
+		}
+		else
+		{
+			It->EndAFightsCamera(this);
+		}
+	}
 }
 
 void ACataclysmEnemyCharacter::InitAbilityActorInfo()

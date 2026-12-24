@@ -35,7 +35,7 @@ Chaos_The_Labrynth,Chaos,The Labrynth,5.0,Dungeon rooms rearrange themselves per
 Chaos_Echo_Chamber,Chaos,Echo Chamber,5.0,"Every time you use an ability, a ghostly copy of that ability is fired in a random direction. The copy can hit enemies, but it can also hit you, dealing a small amount of damage. This creates a new layer of risk/reward to using skills."
 Chaos_Illusory_Enemies,Chaos,Illusory Enemies,5.0,Some enemies are illusions. They look and act like real enemies but do no damage.
 Chaos_Reality_Rifts,Chaos,Reality Rifts,5.0,"The fabric of reality is unstable in Chaos Lord dungeons, leading to the creation of temporary portals or rifts. Players can use these rifts strategically to teleport, gain buffs, or access hidden areas."
-Death_The_Reaper,Death,The Reaper,20.0,"The embodiment of death slowly stalks the player. If they are hit by his scythe, they instantly die."
+Death_The_Reaper,Death,The Reaper,20.0,"The embodiment of death slowly stalks the player, raising his scythe over a marked half circle before each blow. If they are hit by his scythe, they instantly die."
 Death_Echoes_of_the_Past,Death,Echoes of the Past,15.0,Spectral versions of enemies killed on the previous floor appear and repeat their final attacks before vanishing.
 Death_Mortal_Decay,Death,Mortal Decay,15.0,"The Death cataclysm introduces an affliction of mortal decay, gradually sapping the player's life force as they progress through the dungeon. To counter this, the player must give death his due souls by reaping enemies to temporarily slow the effect of the affliction."
 Death_Cryptquake,Death,Cryptquake,5.0,"Sections of the floor collapse into pits of bones, forcing new routes and spawning skeletal swarms from below."

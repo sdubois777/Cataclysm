@@ -23,6 +23,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmFloorSourceCharacter.h"
 // A carrier of War's 1 On 1 taken ends it. Reported by the owner on 2026-12-16.
 #include "Character/CataclysmEnemyModifiers.h"
 // A creature taken leaves the floor's list of enemies. Issue #2797.
@@ -1337,7 +1338,12 @@ bool UCataclysmCommand::SubjugateRefusalHolds(ECataclysmSubjugateRefusal Reason,
 	// EACH REASON IS ASKED ON ITS OWN, so the log line can say "yes" or "no" for every one. The ones after the first two
 	// are about a creature, so each answers no for a pair the first two already refuse.
 	const bool bAPair = IsValid(Commander) && IsValid(Enemy) && Commander != Enemy;
-	const ACataclysmCharacterBase* Character = bAPair ? Cast<const ACataclysmCharacterBase>(Enemy) : nullptr;
+	// AND WHAT A RULE SETS DOWN IS NO CHARACTER HERE, though its class is a creature's so that it can be struck: a beacon, a
+	// bloom, a pyre, an anchor, a standard, the supply wagon. Ruled 2026-12-23: taken, it held Fervour for nothing and could
+	// push out the oldest thrall, and a floor that asks for its destruction could no longer be finished.
+	const ACataclysmCharacterBase* Character = bAPair && !Enemy->IsA<ACataclysmFloorSourceCharacter>()
+		? Cast<const ACataclysmCharacterBase>(Enemy)
+		: nullptr;
 	const ACataclysmEnemyCharacter* Creature = Cast<const ACataclysmEnemyCharacter>(Character);
 
 	switch (Reason)

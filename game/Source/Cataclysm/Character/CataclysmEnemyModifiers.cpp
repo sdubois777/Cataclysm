@@ -38,6 +38,7 @@
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmBonePyreCharacter.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 // For the Death modifiers on any wearer, issue #2899: the rows Wearer of the Dead lends.
@@ -477,8 +478,8 @@ bool UCataclysmEnemyModifiers::PhaseStep(AActor* Character, float StepSeconds)
 
 	// A DEAD CREATURE DOES NOT TELEPORT, the same guard the aura step carries
 	// and for the same reason: a step already in flight would otherwise land
-	// after the creature died.
-	if (UCataclysmSkillEffects::IsDead(Enemy))
+	// after the creature died. NOR DOES A HOLLOW'S SLEEPING BOSS, who lies where he is until the last seal shuts.
+	if (UCataclysmSkillEffects::IsDead(Enemy) || Enemy->bAsleepForTheFloorRule)
 	{
 		return false;
 	}
@@ -515,7 +516,8 @@ bool UCataclysmEnemyModifiers::PhaseStep(AActor* Character, float StepSeconds)
 		return false;
 	}
 	const FVector Was = Enemy->GetActorLocation();
-	UCataclysmMovement::MoveWithoutSticking(Enemy, Step * PhasewalkerDistanceCm);
+	// A PHASE CROSSES A TOWN'S DEPTH when it lands on ground, and otherwise ends on the nearest (2026-12-23).
+	UCataclysmMovement::LeapWithoutSticking(Enemy, Step * PhasewalkerDistanceCm);
 
 	// A PHASE IS AN INSTANT RELOCATION, not ground walked. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Enemy, Was);
@@ -2918,6 +2920,7 @@ int32 UCataclysmEnemyModifiers::PyreStep(ACataclysmBonePyreCharacter* Pyre, floa
 	}
 
 	Pyre->PyreFuseSecondsLeft -= StepSeconds;
+	Pyre->ShowProgress(1.0f - Pyre->PyreFuseSecondsLeft / FuneralPyreFuseSeconds);
 	if (Pyre->PyreFuseSecondsLeft > KINDA_SMALL_NUMBER)
 	{
 		return 0;
@@ -2955,7 +2958,8 @@ int32 UCataclysmEnemyModifiers::PyreStep(ACataclysmBonePyreCharacter* Pyre, floa
 
 	// GONE AT ONCE, AND REMOVED RATHER THAN KILLED: it was not destroyed by anyone, so no death is announced, nothing
 	// is credited and nothing is dropped. Hidden and its collision off now; the actor goes on the next tick, as a
-	// creature with no death clip does, because this runs inside the pyre's own step.
+	// creature with no death clip does, because this runs inside the pyre's own step. Its bones lie there a moment.
+	ACataclysmPlacedWreck::Leave(ACataclysmPlacedWreck::Remember(Pyre), ECataclysmPlacedState::Gone, /*bAtOnce=*/false);
 	Pyre->SetActorHiddenInGame(true);
 	Pyre->SetActorEnableCollision(false);
 	World = Pyre->GetWorld();

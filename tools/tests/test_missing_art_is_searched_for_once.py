@@ -24,8 +24,9 @@ import re
 CHARACTERS = pathlib.Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "Character"
 
 DEFINITION = re.compile(r"\bbool (ACataclysm\w+)::ResolveBody\(")
-LOOKUP = re.compile(r"Cast<USkeletalMesh>\( ?CataclysmArtLookup::TryLoad\(([\w:]+)\)\)")
-DIRECT = re.compile(r"Cast<USkeletalMesh>\( ?FSoftObjectPath\(([\w:]+)\)\.TryLoad\(\)\)")
+#: The path is a name of the class or, for a body of the Void, a field of its row in a table: `Wears.MeshPath`.
+LOOKUP = re.compile(r"Cast<USkeletalMesh>\( ?CataclysmArtLookup::TryLoad\(([\w:.]+)\)\)")
+DIRECT = re.compile(r"Cast<USkeletalMesh>\( ?FSoftObjectPath\(([\w:.]+)\)\.TryLoad\(\)\)")
 
 #: The creatures with a `ResolveBody` that loads a body, on 2026-12-21. Fewer means the search below stopped finding them.
 CREATURES_FOUND = 13
@@ -95,6 +96,18 @@ def test_the_check_sees_a_creature_that_searches_and_warns_every_time() -> None:
     found = [fault for name, body in dressings(OLD_SHAPE).items() for fault in faults(name, body)]
     assert len(found) == 2, found
     assert "searches for BodyMeshPath again" in found[0] and "warns again" in found[1], found
+
+
+def test_a_body_named_in_a_table_is_held_to_the_same_rule() -> None:
+    """THE CONTROL for a path that is a field of a table's row, as the Watcher's is."""
+    direct = OLD_SHAPE.replace("BodyMeshPath", "Wears.MeshPath")
+    found = [fault for name, body in dressings(direct).items() for fault in faults(name, body)]
+    assert len(found) == 2 and "searches for Wears.MeshPath again" in found[0], found
+    asks_another = direct.replace("FSoftObjectPath(Wears.MeshPath).TryLoad()", "CataclysmArtLookup::TryLoad(Wears.MeshPath)")
+    asks_another = asks_another.replace("UE_LOG(LogCataclysm, Warning,",
+                                        "UE_CLOG(CataclysmArtLookup::FirstTimeMissing(Wears.OtherPath), LogCataclysm, Warning,")
+    found = [fault for name, body in dressings(asks_another).items() for fault in faults(name, body)]
+    assert len(found) == 1 and "FirstTimeMissing(Wears.OtherPath)" in found[0], found
 
 
 def test_every_creature_searches_for_its_body_once_and_says_once_that_it_is_missing() -> None:

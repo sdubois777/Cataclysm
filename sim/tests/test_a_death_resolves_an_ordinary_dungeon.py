@@ -1,4 +1,4 @@
-"""A death inside an ordinary dungeon resolves it at once. Issue #41.
+"""A death inside an ordinary or a Quest dungeon resolves it at once. Issue #41.
 
 THE GAME HAS DONE THIS SINCE 2026-10-10 AND THE MODEL DID NOT. In
 `Simulation._finish_current` a death left the dungeon, charged
@@ -9,8 +9,11 @@ defaults to on:
   * an ORDINARY dungeon resolves through `Simulation._resolve`, the call a timer
     running out makes, so its consequence lands on its city once and whether it
     then stays is `dungeon_persists_after_resolve`, as for a timer;
-  * a QUEST dungeon and a FALLEN CITY dungeon resolve nothing: the days are
-    charged and no city pays;
+  * a QUEST dungeon resolves the same way since 2026-12-23
+    (`death_resolves_quest_dungeon`): its city is hit, its timer is full again
+    and it may move, as at its timer;
+  * a FALLEN CITY dungeon resolves nothing: the days are charged and no city
+    pays;
   * the CATACLYSM dungeon ends the run, as before;
   * the order is resolve, leave, charge the days.
 
@@ -316,31 +319,18 @@ class TestADeathThatResolvesNothing:
             })
         return out
 
-    def test_a_quest_dungeon_charges_the_days_and_takes_nothing(self):
-        def build(sim):
-            return a_dungeon(sim, DungeonType.QUEST, an_outpost(sim))
-
-        on, off = self.both(build)
-
-        assert on == off, (
-            "a death in a Quest dungeon did something with "
-            "death_resolves_dungeon on that it does not do with it off: "
-            + ", ".join(k for k in on if on[k] != off[k])
-            + ". A Quest dungeon does not resolve; a death in one moves no "
-            "timer, relocates nothing and draws nothing from the stream")
-        assert on["timer"] == 3.0
-        assert on["times"] == 0 and on["resolved"] == 0
-        assert on["dying"] and on["days"] == TuningConfig().death_day_cost
-        assert on["inside"] is None and on["on the map"]
-
-    def test_a_quest_dungeons_death_leaves_every_city_as_it_was(self):
-        sim = simulation(True)
+    def test_a_quest_dungeon_before_2026_12_23_took_nothing(self):
+        """`death_resolves_quest_dungeon` off is the rule before."""
+        sim = simulation(True, death_resolves_quest_dungeon=False)
         d = a_dungeon(sim, DungeonType.QUEST, an_outpost(sim))
+        d.resolve_in = 3.0
         before = health_of(sim)
 
         die_in(sim, d)
 
-        assert health_of(sim) == before
+        assert health_of(sim) == before and sim.quest_hits == 0
+        assert d.resolve_in == 3.0 and d.times_resolved == 0
+        assert sim.dying and sim.days_remaining == sim.cfg.death_day_cost
 
     def test_a_fallen_city_dungeon_charges_the_days_and_takes_nothing(self):
         def build(sim):
@@ -408,6 +398,61 @@ class TestADeathThatResolvesNothing:
         assert sim.resolved == 1
         assert sim.dying and sim.days_remaining == sim.cfg.death_day_cost
         assert sim.current is None
+
+
+class TestADeathInAQuestDungeon:
+    """Exactly its timer running out: the owner, 2026-12-23."""
+
+    @pytest.mark.parametrize("subtype", ["None", "Hollow"])
+    def test_it_is_its_timer_running_out(self, subtype):
+        out = []
+        for died in (True, False):
+            sim = simulation(True)
+            city = an_outpost(sim)
+            d = a_dungeon(sim, DungeonType.QUEST, city)
+            d.subtype = subtype
+            d.resolve_in = 3.0
+            before, stacks = health_of(sim), city.void_stacks
+            if died:
+                die_in(sim, d)
+                assert sim.dying and sim.current is None
+                assert sim.days_remaining == sim.cfg.death_day_cost
+            else:
+                sim.rng.random()  # the attempt's own roll, which a death takes first
+                sim._resolve(d)
+            assert d.did in sim.dungeons and d.resolve_in == float(d.resolve_max)
+            assert sim.quest_hits == 1 and sim.resolved == 0
+            if subtype == "Hollow":
+                assert city.void_stacks == stacks + 1 and health_of(sim) == before
+            else:
+                assert city.defense < before[city.cid][0]
+            out.append((health_of(sim), city.void_stacks, d.city_id, d.times_resolved,
+                        sim.rng.getstate()))
+        assert out[0] == out[1], "a death did something else than the timer does"
+
+    def test_a_hollows_deaths_and_timers_count_together(self):
+        """One stack, then two, then three, whichever way it resolved."""
+        sim = simulation(True)
+        d = a_dungeon(sim, DungeonType.QUEST, an_outpost(sim))
+        d.subtype = "Hollow"
+        added = []
+        for died in (True, False, True):
+            before = sim.void_stacks_added
+            die_in(sim, d) if died else sim._resolve(d)
+            added.append(sim.void_stacks_added - before)
+        assert added == [1, 2, 3]
+
+    def test_the_city_it_fells_falls_and_it_moves_on(self):
+        sim = simulation(True)
+        city = an_outpost(sim)
+        d = a_dungeon(sim, DungeonType.QUEST, city)
+        city.defense = 0.001
+
+        die_in(sim, d)
+
+        assert city.fallen
+        assert d.did in sim.dungeons, "a Quest dungeon is never absorbed"
+        assert d.city_id != city.cid and d.resolve_in == float(d.resolve_max)
 
 
 class TestADeathInTheCataclysmDungeon:
