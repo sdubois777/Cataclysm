@@ -109,6 +109,7 @@ SYSTEMS = {
     },
     # A POT LEAVES ITS HOLE for the enemy it strikes round: a crown of earth, and a short trail of dirt the way it went (`User.Strength` 0: straight up, and no trail).
     "NS_War_Hop": {
+        "Off": kick(80, 55, on_the_floor("20.0")),
         "Crown": crumbs(14, f"{OUT} * 13.0 + " + on_the_floor("4.0"), f"{OUT} * (50.0 + rand(90.0)) + float3(60.0 * {FULL}, 0.0, 130.0 + rand(170.0))", wide=(5, 12)),
         "Trail": crumbs(16, "float3(14.0, 0.0, 0.0) + " + on_the_floor("6.0"), f"float3((90.0 + rand(270.0)) * {FULL}, (rand(2.0) - 1.0) * 45.0, 90.0 + rand(130.0))", wide=(3, 8)),
         "Puff": dust(6, f"{OUT} * 14.0 + " + on_the_floor("12.0"), f"{OUT} * (40.0 + rand(50.0)) + float3(80.0 * {FULL}, 0.0, 30.0 + rand(30.0))", (35, 60), 0.55),
