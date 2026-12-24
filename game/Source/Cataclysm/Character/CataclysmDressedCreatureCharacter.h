@@ -97,6 +97,16 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float OneShotEndsAtSeconds = 0.0f;
 
+	/** From when on that clip hides the loop under it: once it has blended in. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	float OneShotCoversAtSeconds = 0.0f;
+
+	/**
+	 * How long a clip of `PlayedSeconds` blends in: `LoopBlendSeconds` for a body that has one, or a limb that is elsewhere in
+	 * its loop would whip into the clip. NOT FOR A SHORT CLIP WHILE IT STANDS: a flinch would be over before it is seen.
+	 */
+	float BlendInSecondsOf(float PlayedSeconds, bool bStands) const;
+
 	/** The ability whose clip waits to start, so its release lines up with the wind-up's end; -1 for none. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 PendingWindUpAbility = -1;
@@ -206,7 +216,11 @@ protected:
 	 */
 	virtual void StepItsOwnRules() {}
 
-	/** How long one of its loops takes to come up out of the one before. Nought, a cut, unless its body says otherwise. */
+	/**
+	 * How long one of its loops takes to come up out of the one before, and one of its clips out of a loop
+	 * (`BlendInSecondsOf`). Nought, a cut between loops, unless its body says otherwise. A body that has one also changes its
+	 * loop UNDER a clip that hides it, so that the clip ends in what the creature does by then.
+	 */
 	float LoopBlendSeconds = 0.0f;
 
 	/** The loop it plays now, given the one it would play by standing or walking alone. */

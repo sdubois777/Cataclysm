@@ -314,7 +314,7 @@ bool ACataclysmWatcherCharacter::FightsSomebody() const
 }
 
 // ----------------------------------------------------------------------
-// The eyes it drops. Beside its attacks: dropping one takes no attack's place.
+// The eyes it drops. Between two attacks: it spits one while no attack of its runs, and begins none until the eye has left.
 // ----------------------------------------------------------------------
 
 TArray<ACataclysmDroppedEyeCharacter*> ACataclysmWatcherCharacter::EyesLying() const
@@ -366,6 +366,8 @@ void ACataclysmWatcherCharacter::StepTheEyes(float DeltaSeconds)
 	const FCataclysmVoidClip& Spit = FCataclysmVoidBodies::Watcher().Spit;
 	SpitSecondsLeft = Spit.StrikeSeconds;
 	PlayOneShotAtRate(ClipNow(Spit.Clip), 1.0f);
+	// ONCE THE EYE HAS LEFT it may walk out of the rest, as out of an attack's; until then it counts as attacking.
+	bWindUpsClipPlays = true;
 	if (SpitSecondsLeft <= 0.0f)
 	{
 		DropAnEye();
@@ -595,7 +597,8 @@ UAnimSequence* ACataclysmWatcherCharacter::ClipNow(const TCHAR* Name) const
 	const TCHAR* Ending = FCataclysmVoidBodies::Watcher().OpenedEnding;
 	const TObjectPtr<UAnimSequence>* Opened =
 		bShouldersOpen && Ending ? Clips.Find(FName(FString(Name) + Ending)) : nullptr;
-	const TObjectPtr<UAnimSequence>* Found = Opened ? Opened : Clips.Find(FName(Name));
+	// ONE THAT DID NOT LOAD is an empty entry: the clip with shut shoulders is better than none.
+	const TObjectPtr<UAnimSequence>* Found = Opened && *Opened ? Opened : Clips.Find(FName(Name));
 	return Found ? Found->Get() : nullptr;
 }
 
@@ -633,6 +636,8 @@ void ACataclysmWatcherCharacter::StepItsShoulders(float DeltaSeconds)
 		&& PendingWindUpAbility == INDEX_NONE && (!Brain || Brain->WindingUpAbility == INDEX_NONE))
 	{
 		OpenItsShoulders(PhaseChangeLengthSeconds());
+		// BEGUN LATE, it can last beyond the phase change that holds it in its place: then it walks out of the rest.
+		bWindUpsClipPlays = true;
 	}
 	// HOW FAST IT TURNS, evened out over a tenth of a second.
 	const float Yaw = static_cast<float>(GetActorRotation().Yaw);

@@ -20,6 +20,7 @@ Decisions made outside the Google Drive documents, newest first.
 - **It spits an eye only between two attacks and begins none for the 0.95 seconds until the eye has left**, because one body cannot make two movements.
   Until now an eye fell while it attacked. Its 12 seconds are counted from the start of the spitting.
 - **The Watcher does not flinch.** No movement for it was made.
+- **A creature killed by one blow from above a phase's threshold changes no phase**, for every boss: its phase change's movement played over its death.
 - **A lane narrower than two metres is drawn when its attack asks for it** (`ShowNarrowLine`). The dropped eye's, 1.2 metres wide, had no warning on
   the floor since 2026-12-23: the rule that a circle under one metre is not drawn was applied to it.
 

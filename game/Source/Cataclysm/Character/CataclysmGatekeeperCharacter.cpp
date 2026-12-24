@@ -814,12 +814,18 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE) || IsChannellingItsOwnAttack())
 		{
-			return;
+			if (!ChangesItsLoopUnderAClip() || World->GetTimeSeconds() < OneShotCoversAtSeconds)
+			{
+				return;
+			}
 		}
-		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
-		// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
-		OneShotEndsAtSeconds = 0.0f;
-		bWindUpsClipPlays = false;
+		else
+		{
+			UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+			// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
+			OneShotEndsAtSeconds = 0.0f;
+			bWindUpsClipPlays = false;
+		}
 	}
 
 	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
@@ -931,6 +937,7 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 	if (const UWorld* World = GetWorld())
 	{
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+		OneShotCoversAtSeconds = World->GetTimeSeconds() + UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
 	}
 
 	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts

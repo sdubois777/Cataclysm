@@ -386,6 +386,79 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherSpitsTest, "Cataclysm.Watcher.ItSpitsAnE
 	return true;
 }
 
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherWalksOutTest, "Cataclysm.Watcher.ItWalksOutOfASpitOnceTheEyeHasLeftAndItsEyesGrowBrighterForAStare")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/true);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: it has its brain"), Brain))
+	{
+		return false;
+	}
+	// STRAIGHT AHEAD AND 8 M OFF, out of the reach of its limbs: a Stare.
+	Fight.PutThePlayer(0.0, 800.0);
+	for (int32 Steps = 0; Steps < 100 && Brain->WindingUpAbility != FWatcher::StareAbility; ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	if (!TestEqual(TEXT("set-up: it begins a stare"), Brain->WindingUpAbility, static_cast<int32>(FWatcher::StareAbility)))
+	{
+		return false;
+	}
+	PassWithTheEyes(Fight, Boss, 1.0f);
+	TestTrue(FString::Printf(TEXT("**its eyes grow brighter meanwhile: %.2f times**"), Boss->GetLight().Times),
+			 Boss->GetLight().Times > 1.6f);
+
+	for (int32 Steps = 0; Steps < 400 && !Boss->IsChannellingItsOwnAttack(); ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	if (!TestTrue(TEXT("set-up: it begins to spit an eye"), Boss->IsChannellingItsOwnAttack()))
+	{
+		return false;
+	}
+	const auto WalksOut = [&]
+	{
+		Boss->OneShotEndsAtSeconds = static_cast<float>(Fight.Room.World->GetTimeSeconds()) + 5.0f;
+		const FVector Before = Boss->GetCharacterMovement()->Velocity;
+		Boss->GetCharacterMovement()->Velocity = FVector(100.0, 0.0, 0.0);
+		Boss->UpdateLoopingAnimation();
+		Boss->GetCharacterMovement()->Velocity = Before;
+		return Boss->OneShotEndsAtSeconds <= 0.0f;
+	};
+	TestFalse(TEXT("CONTROL: with the eye still in its mouth it does not"), WalksOut());
+	for (int32 Steps = 0; Steps < 40 && Boss->IsChannellingItsOwnAttack(); ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	TestEqual(TEXT("set-up: the eye has left"), Boss->EyesLying().Num(), 1);
+	TestEqual(TEXT("set-up: and no attack has begun"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("**once the eye has left it walks out of the rest of the clip**"), WalksOut());
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherRisesTest, "Cataclysm.Watcher.ItGetsUpOnceAndNotAgainAsTheClipEnds")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss || !TestTrue(TEXT("its body is in the project"), Boss->ResolveBody()))
+	{
+		return false;
+	}
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Watcher();
+	const auto Loop = [Boss] { return Boss->CurrentLoopingAnimation ? Boss->CurrentLoopingAnimation->GetName() : FString(); };
+	Boss->bAsleepForTheFloorRule = true;
+	Boss->Tick(0.05f);
+	TestEqual(TEXT("set-up: it sleeps"), Loop(), FString(Body.Asleep));
+	Boss->BeginsToWake();
+	Fight.Pass(Boss, 0.3f);
+	TestTrue(TEXT("set-up: it is getting up"), Boss->IsPlayingAOneShot());
+	TestEqual(TEXT("**what lies under the clip by then is standing, not sleeping**"), Loop(), FString(Body.Idle));
+	return true;
+}
+
 CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAndTheAnglersHaveEveryBoneAndClipTheTableNames")
 {
 	// THE LIGHT OF THEIR EYES needs no body.
