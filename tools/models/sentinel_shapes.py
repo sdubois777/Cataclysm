@@ -300,7 +300,8 @@ def _head(m: Made, rng):
         f.cut(h.ball((x * 3.6, 58, 0.5), (3.0, 7.0, 4.4)), 0.6)  # the nose is open bone
         eye = h(x * 10.8, 17.0, 5.0)
         m.eyes.append(eye)
-        m.grown.append(Grown("eye", np.array((eye - h.ways[1] * 3.0, eye, eye + h.ways[1] * 3.0)), np.array((1.8, 3.1, 1.6)) * 1.15, "head"))
+        turn = np.radians(np.linspace(18, 162, 9))  # a ball
+        m.grown.append(Grown("eye", eye + np.cos(turn)[:, None] * -3.5 * h.ways[1], 3.5 * np.sin(turn), "head"))
         # THE JAW: two heavy, deep beams that meet at a blunt chin.
         f.add(Tube((h(x * 15.5, -3, -2), h.jaw(x * 15, 3, -3), h.jaw(x * 13, 22, -5), h.jaw(x * 10, 40, -4), h.jaw(x * 4, 54, -2)), z * v(5.5, 8.0, 7.6, 6.8, 7.4)), 1.4, "jaw")
         f.add(Tube((h.jaw(x * 13.5, 12, 0), h.jaw(x * 11, 34, 1), h.jaw(x * 5, 52, 2.5)), z * v(4.6, 4.4, 4.8)), 1.2, "jaw")
@@ -320,7 +321,8 @@ def _head(m: Made, rng):
         way = unit(h.jaw(side * 1.1, along + 2, 12) - root)
         m.grown.append(Grown("tooth", np.array((root, root + z * long * way)), np.array((r, 0.2)) * z, "jaw"))
     # THE HORNS: one whole and as thick as a wrist, the other broken off short.
-    m.grown.append(Grown("horn", np.array((h(9, 2, 12), h(20, -4, 20), h(34, -3, 26), h(44, 9, 26), h(43, 27, 22), h(33, 42, 23))), z * np.array((7.6, 7.2, 6.2, 4.8, 3.0, 0.3)), "head"))
+    bend = spline(np.column_stack((np.array((h(9, 2, 12), h(20, -4, 20), h(34, -3, 26), h(44, 9, 26), h(43, 27, 22), h(33, 42, 23))), z * np.array((7.6, 7.2, 6.2, 4.8, 3.0, 0.3)))), 18)
+    m.grown.append(Grown("horn", bend[:, :3], np.maximum(bend[:, 3], 0.2), "head"))
     m.grown.append(Grown("horn", np.array((h(-9, 2, 12), h(-18, -3, 19), h(-26, -3, 23))), z * np.array((7.4, 6.9, 5.8)), "head", (0.0, 0.4)))
     for x in (1, -1):
         f.add(h.ball((x * 10, 2, 13), (8.5, 8.5, 6)), 1.5, "head")  # what the horn grows out of

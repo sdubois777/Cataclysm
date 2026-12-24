@@ -149,8 +149,8 @@ def put(name, made, material, stand=None, place=(0, 0, 0), turn=0.0, size=1.0):
 
 
 
-def material(folder, tone="black", burn=1.0, served=0.0):
-    """As the game's material works it out. `burn`: how strong the glow is. `served`: 1 for the player's own, burnt out and white with ash."""
+def material(folder, tone="black", burn=1.0, served=0.0, calm=0.0):
+    """As the game's material works it out. `calm`: how much of the fine grain is lost where a corner's red goes from 0.65 to 1; the imps have 0. `burn`: how strong the glow is. `served`: 1 for the player's own, burnt out and white with ash."""
     n = kit.Nodes(f"imp_{tone}_{burn}_{served}")
     crust, bare = {}, {}
     where = n.tree.nodes.new("ShaderNodeUVMap").outputs[0]
@@ -185,6 +185,8 @@ def material(folder, tone="black", burn=1.0, served=0.0):
         n.put(turned.inputs[k], part)
     way = n.tree.nodes.new("ShaderNodeNormalMap")
     n.put(way.inputs["Color"], turned.outputs[0])
+    if calm:
+        n.put(way.inputs["Strength"], n.fit(open_, 0.65, 1.0, 1.0, 1.0 - calm))
 
     def times(a, b):
         node = n.tree.nodes.new("ShaderNodeMix")

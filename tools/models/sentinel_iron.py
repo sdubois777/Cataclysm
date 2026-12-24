@@ -30,9 +30,10 @@ FROM, TO, OVER = -6.0, GUN_LONG, 18.0
 #: The hoops: where each begins, how wide and how thick it is, where its end lies over its beginning, and by how much it leans.
 HOOPS = ((28.0, 12.5, 2.6, 205, 0.8), (52.0, 11.0, 2.4, 96, -0.7), (74.5, 12.0, 2.8, 330, 0.5))
 BURST = 1
-#: The tears at the mouth: where, how deep, and how wide open at the edge in degrees. Then how far each tongue bends out, the one after its tear.
-TEARS = ((14, 25, 9), (70, 9, 12), (124, 19, 7), (171, 7, 10), (232, 30, 12), (300, 27, 10))
-BENT = (1.0, 5.0, -2.0, 3.0, 12.0, 1.5)
+#: The tears at the mouth: where, how deep, and how wide open at the edge in degrees. THE TONGUES, the one after its tear: by how many degrees it is bent
+#: outward, and how much of its length has broken off.
+TEARS = ((14, 27, 6), (70, 21, 5), (124, 17, 7), (171, 12, 4), (232, 31, 6), (300, 28, 5))
+TONGUES = ((14, 0.0), (6, 11.0), (27, 2.0), (-9, 0.0), (96, 0.0), (20, 4.0))
 SEAMS = np.array((3, 34, 71, 98, 133, 170, 196, 229, 263, 291, 327), float)
 
 
@@ -100,96 +101,109 @@ def net(rows, across, skip=()):
     return [(r * across + c, r * across + c + 1, (r + 1) * across + c + 1, (r + 1) * across + c) for r in range(rows - 1) for c in range(across - 1) if (r, c) not in skip]
 
 
+def tongues(rows, columns, which, open_at):
+    """Where the skin and the hollow of the barrel lie, row by row: each tongue bends sharply near its root and is straight behind it, as iron does."""
+    rng = np.random.default_rng(12)
+    outer, inner, turns = [], [], []
+    for (a, b, s), j in zip(columns, which, strict=True):
+        turn = np.array([a + open_at(j, y) + (b - open_at(j + 1, y) - a - open_at(j, y)) * s for y in rows])
+        bent, gone = TONGUES[j]
+        root = TO - 0.8 * min(TEARS[j][1], TEARS[(j + 1) % 6][1]) - 2
+        # THE BROKEN END: sharp teeth, no two alike, and as a whole it runs aslant.
+        tooth = rng.uniform(2.5, 7.0) if round(s * 1000) % 2 or rng.random() < 0.35 else rng.uniform(-1.5, 0.8)
+        end = TO - gone - tooth - 5.0 * (s - 0.5) * (-1) ** j
+        flat = np.where(rows > root, root + (rows - root) * (end - root) / (TO - root), rows)
+        far = np.linspace(0, max(flat[-1] - root, 0.1), 60)
+        lean = np.radians(bent) * np.clip(far / far[-1] / 0.42, 0, 1) ** 0.8
+        go = np.vstack(((0, 0), np.cumsum(np.stack((np.cos(lean[1:]), np.sin(lean[1:])), 1) * far[1], 0)))
+        over = np.clip(flat - root, 0, None)
+        ahead, out, tilt = (np.interp(over, far, k) for k in (go[:, 0], go[:, 1], lean))
+        skin, y = outside(turn, np.minimum(flat, root)) * 0.5 + outside(turn, flat) * 0.5 + out, np.where(over > 0, root + ahead, flat)
+        thick = np.interp(rows, (0, 40, 80, 100, 118), (6.5, 5.6, 4.9, 4.5, 4.2))
+        # it keeps its breadth while it bends away from the axis
+        middle = a + (b - a) / 2
+        at_ = middle + (turn - middle) * (skin - out) / np.maximum(skin, 1)
+        outer.append(at(at_, y, skin))
+        inner.append(at(at_, y + thick * np.sin(tilt), skin - thick * np.cos(tilt)))
+        turns.append(np.stack((turn, flat), 1))
+    return (np.array(k).swapaxes(0, 1) for k in (outer, inner, turns))
+
+
 def barrel(iron):
-    rng = np.random.default_rng(5)
-    mouth = np.array((TO - 30, TO - 21, TO - 14, TO - 8, TO - 3.5, TO))
+    mouth = TO - np.array((32, 27, 22, 17, 12.5, 8.5, 5, 2.2, 0))
     rows = np.concatenate(((FROM, 9, 21, 23.5, 26, 40, 48, 60, 69, 78), mouth))
     first = len(rows) - len(mouth)
     tears = np.array([t[0] for t in TEARS], float)
-    # THE COLUMNS: on both sides of every tear one, and some between.
-    columns, which = [], []
+    # THE COLUMNS: on both sides of every tear one, and some between, unevenly.
+    columns, which, rng = [], [], np.random.default_rng(5)
     for j, start in enumerate(tears):
         end = tears[(j + 1) % 6] + (360 if j == 5 else 0)
-        many = max(3, round((end - start) / 16))
+        many = max(5, round((end - start) / 7.5))
         for k in range(many + 1):
-            columns.append((start, end, k / many))
+            columns.append((start, end, (k + (rng.uniform(-0.2, 0.2) if 0 < k < many else 0)) / many))
             which.append(j)
     columns, which = np.array(columns), np.array(which)
     across = len(columns)
 
     def open_at(j, y):
-        _, deep, wide = TEARS[j % 6]
+        """Half the gap at a tear. The crack does not run straight: both its sides wander together."""
+        place, deep, wide = TEARS[j % 6]
         s = np.clip((y - (TO - deep)) / deep, 0, 1)
-        return 0.5 * wide * s**0.8 * (1 + 0.35 * np.sin(5.1 * j + 0.4 * y))
+        return 0.5 * wide * s**0.6
 
-    turn = np.array([[a + open_at(j, y) + (b - open_at(j + 1, y) - a - open_at(j, y)) * s for (a, b, s), j in zip(columns, which, strict=True)] for y in rows])
-    ragged = np.array([rng.uniform(-4.0, 2.0) if 0 < s < 1 else rng.uniform(-3, 0) for _, _, s in columns]) + np.array((1.0, -5.0, 2.0, -3.0, 0.0, -9.0))[which]
-    base = np.array([TO - 0.75 * min(TEARS[j][1], TEARS[(j + 1) % 6][1]) - 3 for j in which])
-    share = np.clip((rows[:, None] - base) / (TO - base), 0, 1)
-    bend = np.array(BENT)[which] * share**1.8
-    along = rows[:, None] + ragged * np.clip((rows[:, None] - (TO - 21)) / 21, 0, 1) - 0.30 * bend * share
-    skin = np.array([outside(turn[r], y) for r, y in enumerate(rows)]) + bend
-    thick = np.interp(rows, (0, 40, 80, 100, 118), (6.5, 5.6, 4.6, 3.8, 3.0))[:, None]
-    # and a column shares its corners with its neighbour across a tear that is still closed
-    outer, inner = at(turn, along, skin), at(turn, along - 0.3 * bend * share, skin - thick)
+    wander = {(j, y): 1.6 * np.sin(2.3 * y + 9.1 * j) * np.clip((y - (TO - TEARS[j][1])) / 6, 0, 1) for j in range(6) for y in rows}
+    outer, inner, turn = tongues(rows, columns, which, open_at)
+    for c, ((_, _, s), j) in enumerate(zip(columns, which, strict=True)):  # the crack's wandering, less and less away from the crack
+        for r, y in enumerate(rows):
+            shift = wander[j, y] * np.clip(1 - s * 2.5, 0, 1) + wander[(j + 1) % 6, y] * np.clip(1 - (1 - s) * 2.5, 0, 1)
+            if shift:
+                w = np.radians(shift)
+                for net_ in (outer, inner):
+                    x, z = net_[r, c, 0], net_[r, c, 2] - ROOT[2]
+                    net_[r, c, 0], net_[r, c, 2] = x * np.cos(w) - z * np.sin(w), ROOT[2] + x * np.sin(w) + z * np.cos(w)
 
     def spots(box, r, c, high):
-        return inside_box(box, 1 - (turn[r, c] - 14) / 360, np.clip((along[r, c] - high[0]) / (high[1] - high[0]), 0, 1))
+        return inside_box(box, 1 - (turn[r, c, 0] - 14) / 360, np.clip((turn[r, c, 1] - high[0]) / (high[1] - high[0]), 0, 1))
 
     quads = [q for q in net(len(rows), across) if which[q[0] % across] == which[q[1] % across]]
     iron.add(outer.reshape(-1, 3), quads, [[spots(BARREL, *divmod(k, across), (FROM, TO)) for k in q] for q in quads], out=at(0, 60, 0))
     deep = 5  # the hollow begins at the sixth row; behind it is the slag
     low = inner[deep:]
-    quads = [q for q in net(len(low), across) if which[q[0] % across] == which[q[1] % across]]
     start = len(iron.corners)
-    iron.add(low.reshape(-1, 3), quads, [[spots(INSIDE, k // across + deep, k % across, (rows[deep], TO + 4)) for k in q] for q in quads], inner=1.0, out=at(0, 60, 0))
-    n = len(iron.corners[start])  # it looks inward
-    iron.ways[start] = -iron.ways[start]
+    iron.add(low.reshape(-1, 3), quads := [q for q in quads if q[2] < len(low) * across], [[spots(INSIDE, k // across + deep, k % across, (rows[deep], TO + 4)) for k in q] for q in quads], inner=1.0, out=at(0, 60, 0))
+    iron.ways[start] = -iron.ways[start]  # it looks inward
     iron.faces[-len(quads) :] = [q[::-1] for q in iron.faces[-len(quads) :]]
     iron.places[-len(quads) :] = [w[::-1] for w in iron.places[-len(quads) :]]
-    assert n == len(low) * across
     # THE SLAG that closes the hollow: a rough lid with a hump.
     ring = low[0][:-1]
     lid = np.vstack((ring, 0.5 * (ring + at(0, 0, 0)) * (1, 0, 1) + (0, 0, 0)))
-    lid[len(ring) :] = [at(t, 47 + 3 * np.sin(3.3 * t), 8.0) for t in turn[deep][:-1]]
+    lid[len(ring) :] = [at(t, 47 + 3 * np.sin(3.3 * t), 8.0) for t in turn[deep, :-1, 0]]
     lid = np.vstack((lid, at(0, 51, 0)))
     m = len(ring)
     quads = [(k, (k + 1) % m, m + (k + 1) % m, m + k) for k in range(m)] + [(m + k, m + (k + 1) % m, 2 * m, 2 * m) for k in range(m)]
     place = [inside_box(INSIDE, k / m, 0.0) for k in range(m)] + [inside_box(INSIDE, k / m, 0.22) for k in range(m)] + [inside_box(INSIDE, 0.5, 0.4)]
     iron.add(lid, quads, [[place[k] for k in q] for q in quads], inner=1.0, out=at(0, 0, 0))
-    # THE EDGE between skin and hollow, with a corner in its middle so that it looks round: along the mouth and up both sides of every tear.
+    # THE BROKEN EDGE between skin and hollow: rough flat faces with sharp corners, each a piece of its own, along the mouth and up both sides of every tear.
     for j in range(6):
         own = np.flatnonzero(which == j)
-        depth = lambda k: TEARS[k % 6][1]  # noqa: E731
-        up = [r for r in range(first, len(rows)) if rows[r] >= TO - depth(j) - 7]
-        down = [r for r in range(first, len(rows)) if rows[r] >= TO - depth(j + 1) - 7][::-1]
-        path = [(r, own[0]) for r in up[:-1]] + [(len(rows) - 1, c) for c in own] + [(r, own[-1]) for r in down[1:]]
+        up, down = ([r for r in range(first, len(rows)) if rows[r] >= TO - TEARS[k % 6][1] - 5] for k in (j, j + 1))
+        path = [(r, own[0]) for r in up[:-1]] + [(len(rows) - 1, c) for c in own] + [(r, own[-1]) for r in down[-2::-1]]
         a, b = np.array([outer[p] for p in path]), np.array([inner[p] for p in path])
-        middle = (a + b) / 2
         body = np.array([outer[max(r - 2, 0), own[len(own) // 2]] for r, _ in path])
-        push = middle - body
-        ax = (b - a) / np.linalg.norm(b - a, axis=1, keepdims=True)
-        push -= ax * (push * ax).sum(1, keepdims=True)
-        # where the tear is still closed there is no room for a round edge
-        room = np.array([1.0 if c not in (own[0], own[-1]) else np.clip(open_at(j if c == own[0] else j + 1, rows[r]) / 3, 0, 1) for r, c in path])
-        middle = middle + 0.7 * room[:, None] * push / np.linalg.norm(push, axis=1, keepdims=True)
-        strip = np.vstack((a, middle, b))
-        q = net(3, len(path))
-        far = np.concatenate(((0,), np.cumsum(np.linalg.norm(np.diff(a, axis=0), axis=1)))) / 120
-        before = len(iron.faces)
-        iron.add(strip, q, [[inside_box(ROD, far[k % len(path)] % 1, 0.15 + 0.3 * (k // len(path))) for k in one] for one in q])
-        face = iron.ways[-1][len(path) : 2 * len(path)]
-        if (face * push).sum() < 0:
-            iron.ways[-1] = -iron.ways[-1]
-            iron.faces[before:] = [f[::-1] for f in iron.faces[before:]]
-            iron.places[before:] = [w[::-1] for w in iron.places[before:]]
+        for k in range(len(path) - 1):
+            points = np.array((a[k], a[k + 1], b[k + 1], b[k]))
+            if np.linalg.norm(points[0] - points[1]) < 0.05:
+                continue
+            u = rng.uniform(0, 0.9)
+            place = inside_box(ROD, (u, u + 0.06, u + 0.06, u), (0.45, 0.45, 0.85, 0.85))
+            iron.add(points, [(0, 1, 2, 3)], [list(place)], out=points.mean(0) - unit(points.mean(0) - (body[k] + body[k + 1]) / 2))
 
 
 def hoop(iron, k):
     """A band round the barrel. Its section: up one side, a narrow slope, the flat top, a slope, down the other side."""
     start, wide, thick, lap, lean = HOOPS[k]
     burst = k == BURST
-    turns = np.linspace(0, 258, 19) if burst else np.concatenate((np.linspace(0, 330, 23), (345, 352, 358, 372, 386)))
+    turns = np.linspace(0, 258, 20) if burst else np.concatenate((np.linspace(0, 330, 25), (345, 352, 358, 372, 386)))
     section = np.array(((0.0, -1.5), (0.0, thick - 0.75), (0.75, thick), (wide - 0.75, thick), (wide, thick - 0.75), (wide, -1.5)))
     along = np.concatenate(((0,), np.cumsum(np.linalg.norm(np.diff(section, axis=0), axis=1))))
     points = []
@@ -263,29 +277,29 @@ PITCH = 2 * (LINK + BROAD) - 2 * ROD_THICK - 0.2
 
 
 def link(iron, middle, way, out, bone="gun", worn=0):
-    """A rod bent to a long ring and welded: ten pieces round, six sides."""
+    """A rod bent to a long ring and welded: fourteen pieces round, seven sides."""
     way = unit(way)
     out = unit(out - way * (np.asarray(out) @ way))
     side = np.cross(way, out)
-    bends = np.radians((0, 45, 90, 90, 135, 180, 225, 270, 270, 315))
-    ends = np.array((1, 1, 1, -1, -1, -1, -1, -1, 1, 1))
-    points, sides = [], 6
+    bends = np.radians((0, 30, 60, 90, 90, 120, 150, 180, 210, 240, 270, 270, 300, 330))
+    ends = np.array((1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, 1, 1, 1))
+    points, sides, many = [], 7, len(ends)
     for k, (a, end) in enumerate(zip(bends, ends, strict=True)):
         ray = np.cos(a) * way + np.sin(a) * side
         centre = middle + way * LINK * end + ray * BROAD
-        thick = ROD_THICK * (1.16 if k == (3 + worn) % 10 else 1.0)  # where it was welded it is thicker
+        thick = ROD_THICK * (1.16 if k == (4 + worn) % many else 1.0)  # where it was welded it is thicker
         w = 2 * np.pi * (np.arange(sides) + 0.5) / sides
         points.append(centre + thick * (np.cos(w)[:, None] * ray + np.sin(w)[:, None] * out))
     points = np.vstack(points)
     quads, where = [], []
-    for k in range(10):
+    for k in range(many):
         for s in range(sides):
-            n, e = (k + 1) % 10, (s + 1) % sides
+            n, e = (k + 1) % many, (s + 1) % sides
             quads.append((k * sides + s, k * sides + e, n * sides + e, n * sides + s))
-            where.append(inside_box(ROD, np.array((k, k, k + 1, k + 1)) / 10 * 0.32 + 0.33 * (worn % 3), np.array((s, s + 1, s + 1, s)) / sides))
+            where.append(inside_box(ROD, np.array((k, k, k + 1, k + 1)) / many * 0.32 + 0.33 * (worn % 3), np.array((s, s + 1, s + 1, s)) / sides))
     before = len(iron.faces)
     iron.add(points, quads, where, bone)
-    centre = np.repeat(points.reshape(10, sides, 3).mean(1), sides, 0)
+    centre = np.repeat(points.reshape(many, sides, 3).mean(1), sides, 0)
     if (iron.ways[-1] * (points - centre)).sum() < 0:
         iron.ways[-1] = -iron.ways[-1]
         iron.faces[before:] = [f[::-1] for f in iron.faces[before:]]

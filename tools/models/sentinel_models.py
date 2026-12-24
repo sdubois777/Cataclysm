@@ -19,12 +19,14 @@ import sentinel_iron  # noqa: E402
 import sentinel_rig as rig  # noqa: E402
 import sentinel_shapes as shapes  # noqa: E402
 import skill_models as shared  # noqa: E402
-from field import noise, ridges  # noqa: E402
+from field import noise, ridges, sides_for  # noqa: E402
 
 bpy = kit.bpy
-#: How many triangles the flesh and the bare bone have, and how many sides and rows a horn, claw, tooth and eye.
-FLESH, SKULL = 6500, 1100
-ROUND = {"horn": (9, 9), "claw": (6, 4), "tooth": (6, 3), "eye": (8, 5)}
+#: How much of its fine grain the skin loses on the large planes.
+CALM = 0.75
+#: How many triangles the flesh and the bare bone have, and how many rows a horn, claw, tooth and eye; their sides follow from how thick they are.
+FLESH, SKULL = 6650, 1180
+ROWS = {"horn": 8, "claw": 5, "tooth": 3, "eye": 9, "horn on the head": 18}
 
 
 def lighter(name, corners, faces, most, keep=None):
@@ -76,7 +78,7 @@ def light_flesh(m, warning):
     away = m.flesh.slope(corners)
     # THE LARGE FORMS STAY CLEAN: only long flat cords under the skin; what is lumpy is at the tail's gaps and where the flesh is torn.
     tail = tail_of(corners)
-    corners = corners + away * ((0.9 + 0.5 * tail) * (ridges(corners * (1, 0.45, 0.8), 8, 531, 2) - 0.62) + 0.5 * noise(corners, 22, 532))[:, None]
+    corners = corners + away * ((0.9 + 0.5 * tail) * (1 - 0.75 * calm(m, corners, away)) * (ridges(corners * (1, 0.45, 0.8), 8, 531, 2) - 0.62) + 0.5 * noise(corners, 22, 532))[:, None]
     # THE BARE BONE IS A THING OF ITS OWN: it reaches a little under the flesh round it.
     skull = part(corners - 1.2 * away, faces, bareness(m, corners[faces].mean(1)) > 0.36)
     corners, faces = part(corners, faces, bareness(m, corners[faces].mean(1)) < 0.5)
@@ -89,9 +91,9 @@ def light_flesh(m, warning):
     middle = corners[faces].mean(1)
     for eye in m.eyes:
         burns &= np.linalg.norm(middle - eye, axis=1) > 10
-    calm = (np.min([np.linalg.norm(middle - p, axis=1) / far for p, far in m.bare], 0) < 1) & ~burns
+    quiet = ((np.min([np.linalg.norm(middle - p, axis=1) / far for p, far in m.bare], 0) < 1) | (calm(m, corners, away)[faces].mean(1) > 0.5)) & ~burns
     places = np.empty((len(faces), 3, 2))
-    for own, box in ((burns, pictures.COALS), (calm, pictures.CALM), (~calm & ~burns, pictures.BROKEN)):
+    for own, box in ((burns, pictures.COALS), (quiet, pictures.CALM), (~quiet & ~burns, pictures.BROKEN)):
         places[own] = kit.laid(corners, faces[own], uv[own], box, pictures.FINE, pictures.SIZE)
     points, sides, ways, uv = lighter("skull", *skull, SKULL)
     skull = points, sides, kit.laid(points, sides, uv, sentinel_iron.BONE, sentinel_iron.BONE_FINE, sentinel_iron.SIZE), ways
@@ -102,6 +104,14 @@ def bareness(m, places):
     """Above a half where the skull lies bare: on the head's left side, with a torn edge."""
     near = 1.4 - np.min([np.linalg.norm(places - p, axis=1) / far for p, far in m.bare], 0)
     return np.where(places[:, 1] < -88, near + 0.22 * noise(places, 6, 912) + 0.05 * noise(places, 2.5, 913), 0) * (places[:, 0] > 1.0 + 3.0 * noise(places, 7, 914))
+
+
+def calm(m, corners, away):
+    """1 on the large planes of shoulder, ribs and thigh; 0 in the folds, on the neck and the head, on paws and tail, and round every wound."""
+    flat = np.clip((m.flesh.shade(corners + 0.3 * away, away, (5.0, 11.0)) - 0.80) / 0.15, 0, 1)
+    body = np.clip((corners[:, 1] + 78) / 14, 0, 1) * np.clip((corners[:, 2] - 26) / 12, 0, 1) * (1 - tail_of(corners))
+    hurt = np.min([np.linalg.norm(corners - place, axis=1) / far for place, far, *_ in m.hot], 0)
+    return flat * body * np.clip((hurt - 0.95) / 0.4, 0, 1)
 
 
 def heats(m, corners, warning):
@@ -134,7 +144,9 @@ def colours(m, corners, away, warning=0.0):
         far = np.linalg.norm(to, axis=1)
         heat = np.maximum(heat, 0.24 * np.clip(1 - (far - 2.4) / 5.0, 0, 1) ** 1.6 * np.clip(0.35 + (to * away).sum(1) / np.maximum(far, 1e-6), 0, 1))
     held = np.maximum(held, np.clip(heat * 5, 0, 1))
-    return np.stack((np.clip(open_, 0, 1), heat, ash * (1 - np.clip(heat * 3, 0, 1)), 0.2 + 0.8 * np.clip(held, 0, 1)), 1)
+    # RED ABOVE 0.65 IS NO DARKER; it tells the skin how calm it is there: 1 on a large plane, 0.65 where all its grain shows.
+    red = np.minimum(open_, 0.65) + 0.35 * calm(m, corners, away) * np.clip(open_ / 0.65, 0, 1) ** 4
+    return np.stack((np.clip(red, 0, 1), heat, ash * (1 - np.clip(heat * 3, 0, 1)), 0.2 + 0.8 * np.clip(held, 0, 1)), 1)
 
 
 def body(warning=0.0):
@@ -157,7 +169,7 @@ def body(warning=0.0):
         rows[2].append(((x + 0.03, y), (x, y), (x, y + 0.02), (x + 0.03, y + 0.02)))
     first = len(corners) + len(lifted)
     for piece in m.grown:
-        sides, count = ROUND[piece.kind]
+        sides, count = max(sides_for(piece.thick.max()), 14 * (piece.kind == "eye")), ROWS["horn on the head" if piece.kind == "horn" and piece.bone == "head" else piece.kind]
         points, quads, where = imp_models.light_grown(piece, sides, count, -np.pi / 2)
         out = points - np.repeat(points.reshape(count, sides, 3).mean(1), sides, 0)
         what = colours(m, points, out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-9))
@@ -261,7 +273,7 @@ def look(folder, what):
         for posture in postures:
             bones, made = rig.solve(rig.STANDS[posture]), bodies[posture]
             shared.stage(True)
-            stuff = imp_models.material(folder), forged(folder)
+            stuff = imp_models.material(folder, calm=CALM), forged(folder)
             if skin == "grey":
                 stuff = tuple(greyed(k) for k in stuff)
             elif skin == "black":
@@ -286,7 +298,9 @@ def look(folder, what):
 
 def ironwork(folder):
     """The iron alone, from two metres: in plain grey and as it is."""
-    iron = body(1.0)[1]
+    corners, faces, places, known, *rest = body(1.0)[1]
+    own = [k for k, f in enumerate(faces) if known[f[0], 2] < 0.5]  # without the bare bone, which shares its picture
+    iron = corners, [faces[k] for k in own], [places[k] for k in own], known, *rest
     bones = rig.solve(rig.Pose())
     bones |= {name: (np.eye(3), shapes.JOINTS[name] + (0, -shapes.GUN - 60, 40)) for name in ("gun",)}
     down = rig.nearest(rig.hangs(), np.array((0, 0, -1.0)))
@@ -296,7 +310,7 @@ def ironwork(folder):
     for skin in ("grey", "iron"):
         shared.stage(True)
         put("iron", iron, greyed(forged(folder)) if skin == "grey" else forged(folder), bones)
-        for view, (eye, at, wide) in {"mouth": ((95, 150, 175), (0, 32, 126), 50), "side": ((205, -20, 165), (0, 0, 118), 42), "root": ((110, -150, 175), (0, -40, 120), 46)}.items():
+        for view, (eye, at, wide) in {"mouth": ((95, 150, 175), (0, 32, 126), 50), "side": ((205, -20, 165), (0, 0, 118), 42), "other": ((-120, 130, 190), (0, 28, 126), 50)}.items():
             kit.camera(eye, at, wide)
             kit.picture(folder / f"alone_{skin}_{view}.png", (1200, 900))
 
@@ -345,7 +359,7 @@ def beside(folder, what):
         for posture, made in bodies.items():
             shared.stage(light)
             bones = rig.solve(rig.STANDS[posture])
-            for name, part, one in zip(("flesh", "iron"), made, (imp_models.material(folder), forged(folder)), strict=True):
+            for name, part, one in zip(("flesh", "iron"), made, (imp_models.material(folder, calm=CALM), forged(folder)), strict=True):
                 put(name, part, one, bones, (0, 20, 0), 25)
             imp = imp_moves.Actor(folder, 1)
             imp.stands(imp_moves.moment("Wait", 0.4), (190, -40, 0), 30)
