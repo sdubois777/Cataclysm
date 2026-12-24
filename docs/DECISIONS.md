@@ -24,15 +24,16 @@ takes the strength of one ordinary dungeon off the last boss again. It would hol
 
 **WHY.** The Void's Quest dungeon goes to four floors and War's to eight, neither of which is built. The days that saves go into ordinary dungeons, and each
 of those strengthens the last boss, so the Void was won less often than before. Won in the simulation on commit `79300d1d3`, 4,000 campaigns a row, with
-those lengths; the first figure is a player who clears the most urgent dungeon first, the second one who goes for the Quest dungeons first:
+those lengths; the first figure is a player who clears the most urgent dungeon first, the second one who goes for the Quest dungeons first. The right column was measured again with the order of clearing not mattering, which
+adds 0.1 to 1.9 points to what it was without that:
 
 | | Without the rule | With it |
 |---|---|---|
-| Demonic alone | 35.8%, 35.1% | 48.5%, 47.9% |
-| Death alone | 51.8%, 56.8% | 57.2%, 58.3% |
-| War alone | 45.6%, 44.3% | 55.3%, 54.8% |
-| The Void alone | 47.8%, 47.8% | 52.7%, 52.6% |
-| All four at once | 23.3%, 25.1% | 25.9%, 26.5% |
+| Demonic alone | 35.8%, 35.1% | 50.4%, 49.6% |
+| Death alone | 51.8%, 56.8% | 57.6%, 58.4% |
+| War alone | 45.6%, 44.3% | 56.3%, 55.5% |
+| The Void alone | 47.8%, 47.8% | 54.0%, 54.1% |
+| All four at once | 23.3%, 25.1% | 26.3%, 26.9% |
 
 **The price:** each Cataclysm alone is won more often. If play shows it is too easy, the last boss is made stronger for all of them alike. The rule is built
 before the shorter Quest dungeons, and until those are built the figures above do not hold.
