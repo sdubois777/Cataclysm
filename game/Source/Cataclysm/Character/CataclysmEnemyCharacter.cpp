@@ -846,10 +846,18 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	StepTheClimb(DeltaSeconds);
 }
 
-void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ)
+float ACataclysmEnemyCharacter::ClimbDepthNow() const
+{
+	return bClimbing && ClimbLastsSeconds > 0.0f
+		? FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds / ClimbLastsSeconds * FCataclysmOpenGrave::ClimbSeconds)
+		: 0.0f;
+}
+
+void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ, float LastsSeconds)
 {
 	bClimbing = true;
 	ClimbSeconds = 0.0f;
+	ClimbLastsSeconds = LastsSeconds > 0.0f ? LastsSeconds : FCataclysmOpenGrave::ClimbSeconds;
 	ClimbStandingZ = StandingZ;
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
@@ -858,7 +866,7 @@ void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ)
 	}
 	// SET, NOT SWEPT: a swept move would stop at the floor it has to start under. Teleported, so no velocity is derived.
 	const FVector Here = GetActorLocation();
-	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - FCataclysmOpenGrave::ClimbDepthAt(0.0f)), /*bSweep=*/false,
+	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - ClimbDepthNow()), /*bSweep=*/false,
 					 nullptr, ETeleportType::TeleportPhysics);
 }
 
@@ -869,13 +877,13 @@ void ACataclysmEnemyCharacter::StepTheClimb(float Seconds)
 		return;
 	}
 	ClimbSeconds += FMath::Max(0.0f, Seconds);
-	if (ClimbSeconds >= FCataclysmOpenGrave::ClimbSeconds)
+	if (ClimbSeconds >= ClimbLastsSeconds)
 	{
 		EndTheClimb();
 		return;
 	}
 	const FVector Here = GetActorLocation();
-	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds)),
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - ClimbDepthNow()),
 					 /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 }
 

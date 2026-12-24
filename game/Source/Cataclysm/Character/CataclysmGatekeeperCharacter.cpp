@@ -682,6 +682,10 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			}
 
 			CalledImps.Add(Imp);
+
+			// IT CLAWS ITS WAY OUT OF THE GROUND, as the design says, and does nothing until it stands. Ruled 2026-12-23. LAST,
+			// because its size is settled. THE FLOOR IS UNDER THE GATEKEEPER'S OWN FEET, and it was put at the height of its middle.
+			Imp->ClawOutOfTheGround(GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		}
 
 		UE_LOG(LogCataclysm, Verbose,

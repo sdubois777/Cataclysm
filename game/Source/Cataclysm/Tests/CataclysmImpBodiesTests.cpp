@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Components/CapsuleComponent.h"
@@ -108,6 +109,77 @@ bool FCataclysmImpBodiesInTurnTest::RunTest(const FString&)
 					 Clip && Clip->GetName().EndsWith(Arm));
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesClawOutTest,
+	"Cataclysm.ImpBodies.TheGatekeepersImpsClawOutOfTheGroundAndDoNothingBeforeTheyStand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesClawOutTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpBodiesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmGatekeeperCharacter* const Boss = World->SpawnActor<ACataclysmGatekeeperCharacter>(
+		ACataclysmGatekeeperCharacter::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	if (!TestNotNull(TEXT("a Gatekeeper"), Boss))
+	{
+		return false;
+	}
+	Boss->UseEnemyAbility(ACataclysmGatekeeperCharacter::CallTheDamnedAbility, nullptr, Boss->GetActorLocation());
+	if (!TestEqual(TEXT("its Imps"), Boss->CalledImps.Num(), ACataclysmGatekeeperCharacter::CallTheDamnedCount))
+	{
+		return false;
+	}
+	const double Floor = Boss->GetActorLocation().Z - Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	for (int32 Index = 0; Index < Boss->CalledImps.Num(); ++Index)
+	{
+		ACataclysmImpCharacter* const Imp = Boss->CalledImps[Index].Get();
+		if (!TestNotNull(TEXT("an Imp"), Imp))
+		{
+			return false;
+		}
+		const double Stands = Floor + Imp->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const auto DrawnAt = [Imp] { return Imp->GetMesh()->GetComponentLocation().Z; };
+		const bool bDressed = Imp->GetMesh()->GetSkeletalMeshAsset() != nullptr;
+		TestTrue(TEXT("**IT CLIMBS**"), Imp->IsClimbing());
+		TestTrue(TEXT("**AND DOES NOTHING HOSTILE**"), Imp->TakesNoHostileAction());
+		TestTrue(TEXT("from below the floor"), Imp->GetActorLocation().Z < Floor);
+		TestEqual(TEXT("**TO STAND ON THE FLOOR UNDER THE GATEKEEPER'S FEET**"), Imp->LocationToSave().Z, Stands, 0.01);
+		if (bDressed)
+		{
+			TestEqual(TEXT("**ITS BODY IS DRAWN ON THE FLOOR FROM THE BEGINNING**"), DrawnAt(), Floor, 0.1);
+			TestEqual(TEXT("**AND CLAWS ITS WAY OUT**"), MovementOf(Imp->LastPlayedAnimation), FString(TEXT("Climb")));
+			TestFalse(TEXT("a blow does not break the movement off"), Imp->FlinchFrom(Imp->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f)));
+		}
+		if (Index == 1)
+		{
+			Imp->StepTheClimb(0.3f);
+			Imp->HandleDeath();
+			TestEqual(TEXT("**ONE THAT DIES HALF WAY OUT LIES ON THE FLOOR**"), Imp->GetActorLocation().Z, Stands, 0.01);
+			TestTrue(TEXT("and so does its body"), !bDressed || FMath::IsNearlyEqual(DrawnAt(), Floor, 0.1));
+			continue;
+		}
+		Imp->StepTheClimb(ACataclysmImpCharacter::ClawsOutSeconds - 0.05f);
+		Imp->UpdateLoopingAnimation();
+		TestTrue(TEXT("**JUST BEFORE ITS TIME IS OVER IT STILL DOES NOTHING**"), Imp->IsClimbing() && Imp->TakesNoHostileAction());
+		TestTrue(TEXT("its body is still drawn on the floor"), !bDressed || FMath::IsNearlyEqual(DrawnAt(), Floor, 0.1));
+		Imp->StepTheClimb(0.06f);
+		Imp->UpdateLoopingAnimation();
+		TestFalse(TEXT("**THEN IT STANDS AND MAY STRIKE**"), Imp->IsClimbing() || Imp->TakesNoHostileAction());
+		TestEqual(TEXT("where it was to stand"), Imp->GetActorLocation().Z, Stands, 0.01);
+		TestTrue(TEXT("with its body on the floor"), !bDressed || FMath::IsNearlyEqual(DrawnAt(), Floor, 0.1));
+	}
+	const ACataclysmImpCharacter* const Placed = SpawnImp(World, FVector(3000.0f, 0.0f, 0.0f));
+	TestFalse(TEXT("**AN IMP THAT NO SUCH RULE BRINGS STANDS THERE AT ONCE**"), !Placed || Placed->IsClimbing());
+	SkippedWithoutFiles(*this, Placed, TEXT("where a climbing Imp's body is drawn was not checked."));
 	return true;
 }
 

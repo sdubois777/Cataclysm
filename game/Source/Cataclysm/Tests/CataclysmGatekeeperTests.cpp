@@ -2334,6 +2334,8 @@ bool FCataclysmGatekeeperCalledImpsStrikeForSomething::RunTest(const FString&)
 	{
 		return false;
 	}
+	// ONCE IT IS OUT OF THE GROUND: until then it does nothing.
+	Called[0]->StepTheClimb(ACataclysmImpCharacter::ClawsOutSeconds);
 	const float Took = HealthOneSwipeTakes(*this, World, Called[0], Player);
 	TestTrue(FString::Printf(TEXT("**a called Imp's swipe takes the player's health** (%.2f)"), Took), Took > 0.0f);
 	return true;

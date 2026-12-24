@@ -7716,7 +7716,7 @@ The Gatekeeper moves at 3.0 metres per second against classes at 3.5, 4.0 and 4.
 
   
 
-From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later. **A called Imp has the health and attack damage the floor builds an Imp with, counts as one of the floor's creatures, and pays no experience and no loot** (issues #3040 and #3051, 2026-12-21); it never keeps the floor uncleared or the stairs shut.
+From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. **Clawing out takes an Imp 0.9 seconds, in which it does nothing and can be struck**; the Imps of Grave Tide and Cryptquake, which rise from the ground too, come the same way. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later. **A called Imp has the health and attack damage the floor builds an Imp with, counts as one of the floor's creatures, and pays no experience and no loot** (issues #3040 and #3051, 2026-12-21); it never keeps the floor uncleared or the stairs shut.
 
   
 

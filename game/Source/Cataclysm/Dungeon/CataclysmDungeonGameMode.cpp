@@ -12185,6 +12185,10 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 			}
 		}
 	}
+	for (ACataclysmEnemyCharacter* const Risen : Swarm)
+	{
+		LetAnImpClawOut(Risen);
+	}
 	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d creature(s) rose beside it"),
 		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Swarm.Num());
 }
@@ -29372,6 +29376,15 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::GraveTideCellsFor(const ACataclysmD
 	return Farthest;
 }
 
+void ACataclysmDungeonGameMode::LetAnImpClawOut(ACataclysmEnemyCharacter* Risen) const
+{
+	ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Risen);
+	if (Imp && CurrentFloor)
+	{
+		Imp->ClawOutOfTheGround(CurrentFloor->WorldOfCell(CurrentFloor->CellOfWorld(Imp->GetActorLocation())).Z);
+	}
+}
+
 void ACataclysmDungeonGameMode::StepGraveTide(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -29439,6 +29452,8 @@ void ACataclysmDungeonGameMode::StepGraveTide(ACataclysmPlayerCharacter* Player)
 				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
 			}
 		}
+
+		LetAnImpClawOut(Risen);
 
 		// THE WAVE'S OWN STRENGTH, SET ONCE. Ravenous Hoard writes the other multiplier
 		// every beat, and neither touches the other's.

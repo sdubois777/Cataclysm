@@ -201,6 +201,39 @@ float ACataclysmImpCharacter::JogPlayRate()
 						MinimumPlayRate, MaximumPlayRate);
 }
 
+void ACataclysmImpCharacter::ClawOutOfTheGround(double FloorZ)
+{
+	const UCapsuleComponent* const Capsule = GetCapsuleComponent();
+	BeginTheClimb(FloorZ + (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.0f), ClawsOutSeconds);
+	ShowItClimb();
+}
+
+bool ACataclysmImpCharacter::ShowItClimb()
+{
+	USkeletalMeshComponent* const Figure = GetMesh();
+	if (!bDressed || !Figure || (!IsClimbing() && !bClimbShown))
+	{
+		return false;
+	}
+	// THE RULE LIFTS THE CREATURE FROM BELOW THE FLOOR, and in the movement the hands are on the floor from the beginning. So the
+	// body is drawn where it will stand.
+	const double Size = FMath::Max(UE_KINDA_SMALL_NUMBER, GetActorScale3D().Z);
+	Figure->SetRelativeLocation(FVector(0.0, 0.0, ClimbDepthNow() / Size - ImpCapsuleHalfHeight * ImpMeshScale));
+	if (!IsClimbing())
+	{
+		bClimbShown = false;
+		return false;
+	}
+	if (!bClimbShown)
+	{
+		bClimbShown = true;
+		UCataclysmCreatureAnimInstance::PlayLoop(Figure, IdleAnimation, /*bLooping=*/true);
+		PlayOneShot(ClimbClip);
+		CurrentLoopingAnimation = IdleAnimation;
+	}
+	return true;
+}
+
 bool ACataclysmImpCharacter::ShowItHeld()
 {
 	if (!bDressed)
@@ -240,7 +273,7 @@ void ACataclysmImpCharacter::UpdateLoopingAnimation()
 		return;
 	}
 
-	if (ShowItHeld())
+	if (ShowItClimb() || ShowItHeld())
 	{
 		return;
 	}
@@ -397,6 +430,7 @@ void ACataclysmImpCharacter::LoadItsClips()
 		DeathAnimations.Add(Load(Movement));
 	}
 	AfraidClip = Load(TEXT("Afraid"));
+	ClimbClip = Load(TEXT("Climb"));
 	Held.Stun = Load(TEXT("Stun"));
 	Held.Stunned = Load(TEXT("Stunned"));
 	Held.Fall = Load(TEXT("Fall"));
@@ -413,6 +447,13 @@ float ACataclysmImpCharacter::SeenHeightCm() const
 
 void ACataclysmImpCharacter::HandleDeath()
 {
+	// ONE THAT DIES HALF WAY OUT lies on the floor and not under it: nothing of a dead creature runs that would lift it.
+	const bool bWasClimbing = IsClimbing();
+	EndTheClimb();
+	if (bWasClimbing)
+	{
+		ShowItClimb();
+	}
 	Super::HandleDeath();
 	if (!bDressed || !GetMesh() || !UCataclysmSkillEffects::IsDead(this))
 	{

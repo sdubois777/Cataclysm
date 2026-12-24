@@ -40,7 +40,7 @@ struct FCataclysmImpBodies
 	static constexpr const TCHAR* Movements[] = {
 		TEXT("Wait"),		  TEXT("Run"),		   TEXT("Afraid"),		TEXT("Swipe_1"),	   TEXT("Swipe_2"),		 TEXT("Swipe_3"),
 		TEXT("Struck_Front"), TEXT("Struck_Back"), TEXT("Struck_Left"), TEXT("Struck_Right"), TEXT("Stun"),			 TEXT("Stunned"),
-		TEXT("Fall"),		  TEXT("Down"),		   TEXT("GetUp"),		TEXT("Death_BurntOut"), TEXT("Death_Thrown"), TEXT("Death_Crawls"),
+		TEXT("Climb"),		  TEXT("Fall"),		   TEXT("Down"),		   TEXT("GetUp"),		TEXT("Death_BurntOut"), TEXT("Death_Thrown"), TEXT("Death_Crawls"),
 	};
 
 	/** All ten bodies and their movements for both arms: what is loaded ahead and kept, so that no Imp that comes stops the game. */

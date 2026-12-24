@@ -2088,6 +2088,12 @@ private:
 	 */
 	void StepGraveTide(class ACataclysmPlayerCharacter* Player);
 
+	/**
+	 * An Imp that a rule raises from the ground claws its way out of it (ruled 2026-12-23): Grave Tide's, "rise from the ground",
+	 * and Cryptquake's, "from below". The other kinds have no movement for it and stand there at once.
+	 */
+	void LetAnImpClawOut(class ACataclysmEnemyCharacter* Risen) const;
+
 
 	/**
 	 * Volatile Evolution: give every wounded creature its chance of rising a rung of

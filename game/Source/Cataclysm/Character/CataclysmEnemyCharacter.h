@@ -1588,9 +1588,10 @@ public:
 	 * CLIMB OUT OF THE GROUND: put it `FCataclysmOpenGrave::ClimbDepthCm` below `StandingZ` with its walking switched off,
 	 * to rise to `StandingZ` over `FCataclysmOpenGrave::ClimbSeconds`. It does nothing hostile meanwhile and can be struck
 	 * throughout. THE DEATH ARENA'S RISEN DO, from their graves (slice 3c of the Death boss, G6), and since 2026-12-22 THE
-	 * VOID NEXUS'S VOIDLINGS, from its dark seals: one climb, so a player reads both the same way.
+	 * VOID NEXUS'S VOIDLINGS, from its dark seals: one climb, so a player reads both the same way. AN IMP takes less time
+	 * (`ACataclysmImpCharacter::ClawOutOfTheGround`). `LastsSeconds` at nought is `FCataclysmOpenGrave::ClimbSeconds`.
 	 */
-	void BeginTheClimb(double StandingZ);
+	void BeginTheClimb(double StandingZ, float LastsSeconds = 0.0f);
 
 	/** Steps the climb by `Seconds`: raised to its depth at that point, and ended when it is done. Its `Tick` calls it. */
 	void StepTheClimb(float Seconds);
@@ -1606,6 +1607,9 @@ public:
 
 	/** Seconds since its climb began. */
 	float ClimbedSeconds() const { return ClimbSeconds; }
+
+	/** How far below the height it will stand at it is now, in cm. */
+	float ClimbDepthNow() const;
 
 	/**
 	 * A creature the floor made its medic starts nothing hostile.
@@ -3506,5 +3510,6 @@ private:
 	/** The climb out of the ground (`BeginTheClimb`): whether one is under way, for how long, and where it will stand. */
 	bool bClimbing = false;
 	float ClimbSeconds = 0.0f;
+	float ClimbLastsSeconds = 0.0f;
 	double ClimbStandingZ = 0.0;
 };

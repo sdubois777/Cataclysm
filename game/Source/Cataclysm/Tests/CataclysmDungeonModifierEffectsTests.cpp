@@ -14017,6 +14017,21 @@ bool FCataclysmGraveTideStrengthTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// "PERIODICALLY RISE FROM THE GROUND": an Imp claws its way out and does nothing before it stands. Ruled 2026-12-23. The other
+	// kinds stand there at once. NO WORLD IS TICKED HERE, so every one of them still climbs.
+	int32 Imps = 0;
+	for (const ACataclysmEnemyCharacter* const Creature : CreaturesNow())
+	{
+		if (!First.Contains(Creature))
+		{
+			const bool bImp = Creature->IsA<ACataclysmImpCharacter>();
+			Imps += bImp ? 1 : 0;
+			TestEqual(FString::Printf(TEXT("**%s climbs out of the ground when it is an Imp and not otherwise**"), *Creature->GetClass()->GetName()),
+					  Creature->IsClimbing(), bImp);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("GRAVE TIDE: %d Imps in the second wave claw their way out"), Imps));
+
 	const float Placed = AttackDamageOf(Risen);
 	Risen->SetPlacedDamageMultiplier(1.0f);
 	const float ItsOwn = AttackDamageOf(Risen);

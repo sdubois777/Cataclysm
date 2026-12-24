@@ -349,6 +349,19 @@ public:
 	/** Names one of the ten bodies, which `ResolveBody` then puts on. It does so itself, each imp the next, unless one was named. */
 	void ChooseItsBody(int32 Which);
 
+	/**
+	 * How long an Imp takes to claw its way out of the ground: its movement for it. The player's own takes as long
+	 * (`ACataclysmMinion::SecondsToRise`).
+	 */
+	static constexpr float ClawsOutSeconds = 0.9f;
+
+	/**
+	 * It claws its way out of the ground at `FloorZ`, below where it stands: it does nothing hostile until it is out and can be
+	 * struck meanwhile (`BeginTheClimb`). FOR WHAT IS SAID TO COME OUT OF THE GROUND, ruled 2026-12-23: the Gatekeeper's Call
+	 * the Damned, Grave Tide and Cryptquake. Every other Imp that a rule brings stands there at once, as before.
+	 */
+	void ClawOutOfTheGround(double FloorZ);
+
 	/** Which of the ten it wears, or `INDEX_NONE` before one was chosen. */
 	int32 GetBody() const { return Body; }
 
@@ -443,6 +456,9 @@ private:
 	/** Loads every movement of its body. */
 	void LoadItsClips();
 
+	/** Shows it clawing its way out of the ground. True while it does. */
+	bool ShowItClimb();
+
 	/** Shows it stunned or knocked down. True while it is, and then nothing else says what loops. */
 	bool ShowItHeld();
 
@@ -455,4 +471,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UAnimSequence> AfraidClip;
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> ClimbClip;
+	/** Whether its climb has begun to be shown. */
+	bool bClimbShown = false;
 };

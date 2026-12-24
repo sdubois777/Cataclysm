@@ -2,6 +2,22 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Imps the Gatekeeper calls claw their way out of the ground and do nothing before they stand
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED** by the coordinating session, 2026-12-23, on the project owner's standing word that the design is kept over the code. The design has said "3 Imps claw
+out of the ground" from the beginning; in the game they stood there at once and could strike.
+- **It takes an Imp 0.9 seconds, the length of its movement for it and what the player's own takes.** Until it stands it does nothing hostile, and it can be
+  struck. It is the climb of the Death arena's Risen (`BeginTheClimb`), which takes those 1.5 seconds.
+- **The Imps among Grave Tide's waves and Cryptquake's swarms come the same way**, because those rules say "rise from the ground" and "from below". Their
+  other kinds have no movement for it and stand there at once, as before.
+- **Every other Imp a rule brings stands there at once, as before**, because the text says nothing of the ground: Necrotic Bloom and Infection Bloom (out of
+  the flower), Plague Convergence, the War Banner's and the control points' waves, Trick or Treat, Abyssal Rifts and Portal Unleashing (out of the rift and
+  the portal).
+
+---
+
 ## 2026-12-23 — The Corrupted Sentinel wears a body of our own, is 70 centimetres in radius, and its mortar is seen to load
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
