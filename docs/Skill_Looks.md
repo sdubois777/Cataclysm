@@ -250,6 +250,9 @@ pale burst.
 **The Void's own:** a hit that strikes again shows a small splash of black slime; a phantom blade opens a small slanting tear in the enemy, which shuts
 again in half a second; an explosion is a burst of slime as wide as it strikes.
 
+**And round a gadget that holds a Void skill:** a wet black line in the floor where it ends, with a thin violet edge and small bubbles. No mouths, which are
+the ring of Feeding Dark.
+
 ## What grows, and what stays in an enemy
 
 Built 2026-12-23 for every damage type. The Demonic Axe and Fist are the first to use it.

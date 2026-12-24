@@ -13,6 +13,7 @@ ALL OF IT STAYS LOW OR IS GONE IN 0.6 SECONDS, but for spots on the floor, so th
 
 NS_Void_Splash is made for a body 180 cm high, has its middle at the body's middle, and flies off along its own -X: back toward whoever struck.
 NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 100 cm from its middle on the floor. NS_Void_Stain and NS_Void_Drink run 400 cm along their own X on the floor. NS_Void_Ripple reaches 1,500 cm.
+NS_Void_Holds is a circle of 800 cm that lies for as long as a gadget holds a skill round itself.
 NS_Void_Climb is made for a body 180 cm high: it runs up the legs and sinks in.
 """
 from __future__ import annotations
@@ -138,6 +139,23 @@ SYSTEMS = {
         "Lumps": {"material": CLOT, "burst": 60, "life": (0.3, 0.45), "wide": (22, 40), "tall": (26, 44), "at": f"{OUT} * 40.0 + " + effects.on_the_floor("8.0"),
                   "speed": f"{OUT} * (5200.0 + rand(900.0)) + float3(0.0, 0.0, 20.0 + rand(40.0))", "drag": 3.6, "falls": -120, "along": True, "colour": SLIME,
                   "alpha": "1.0 - {age}", "grow": f"0.6 + 0.4 * {EASE}"},
+    },
+    "NS_Void_Holds": {
+        # A SKILL HELD ROUND A GADGET: a wet black line in the floor where it ends, with a thin violet edge, because black alone is lost on a dark floor.
+        # LOW AND QUIET, for it may lie there for a whole fight. NO MOUTHS IN IT: those are the ring of Feeding Dark, which eats.
+        "Edge": {"material": "MI_FX_Ring", "rate": 1.4, "life": (1.6, 1.6), "wide": (1600, 1600), "tall": (1600, 1600), "at": "float3(0, 0, 1)", "floor": True,
+                 "follows": True, "colour": f"{VIOLET} * 0.3", "alpha": "sin({age} * 3.14159)", "grow": "0.99 + 0.01 * {age}"},
+        "Line": {"material": FILM, "rate": 60, "life": (1.6, 2.4), "wide": (44, 84), "tall": (18, 30), "at": f"{OUT} * (780.0 + rand(18.0)) + float3(0.0, 0.0, 1.0)",
+                 "floor": True, "follows": True, "tilt": 180, "size": THICK, "colour": SLIME, "alpha": "sin({age} * 3.14159)", "grow": f"0.6 + 0.4 * {EASE}", "behind": True},
+        "Beat": {"material": "MI_FX_Ring", "rate": 0.5, "life": (0.9, 0.9), "wide": (1600, 1600), "tall": (1600, 1600), "at": "float3(0, 0, 1)", "floor": True,
+                 "follows": True, "colour": f"{VIOLET} * 0.2", "alpha": "0.6 * (1.0 - {age})", "grow": f"0.05 + 0.95 * {EASE}"},
+        # BUBBLES that rise out of it and burst.
+        "Bubbles": {"material": CLOT, "rate": 14, "life": (0.3, 0.6), "wide": (9, 18), "tall": (9, 18), "at": f"{OUT} * (774.0 + rand(26.0)) + " + effects.on_the_floor("4.0"),
+                    "speed": "float3(0.0, 0.0, 14.0 + rand(22.0))", "drag": 0.8, "follows": True, "size": THICK, "colour": SLIME, "alpha": "1.0 - {age} * {age} * {age}",
+                    "grow": "0.4 + 0.8 * {age}"},
+        "Glints": {"material": "MI_FX_Ember", "rate": 18, "life": (0.25, 0.5), "wide": (2, 4), "tall": (7, 14), "at": f"{OUT} * (772.0 + rand(26.0)) + " + effects.on_the_floor("5.0"),
+                   "speed": "float3(0.0, 0.0, 40.0 + rand(70.0))", "drag": 1.2, "falls": -260, "follows": True, "along": True, "size": THICK, "colour": f"{GLINT} * 0.6",
+                   "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
     },
     "NS_Void_Climb": {
         # UP THE LEGS AND INTO THE BODY, and nothing is left on it: the horror stays on hands and weapon.

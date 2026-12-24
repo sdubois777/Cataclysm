@@ -26,6 +26,7 @@ namespace CataclysmSkillVisualsVoidFile
 
 	// Our own, which `tools/generate_void_effects.py` builds, with how large each is at scale one.
 	constexpr const TCHAR* Splash = TEXT("/Game/Effects/Systems/Skills/NS_Void_Splash.NS_Void_Splash");
+	constexpr const TCHAR* Holds = TEXT("/Game/Effects/Systems/Skills/NS_Void_Holds.NS_Void_Holds");
 	constexpr const TCHAR* Spit = TEXT("/Game/Effects/Systems/Skills/NS_Void_Spit.NS_Void_Spit");
 	constexpr const TCHAR* Burst = TEXT("/Game/Effects/Systems/Skills/NS_Void_Burst.NS_Void_Burst");
 	constexpr const TCHAR* Stain = TEXT("/Game/Effects/Systems/Skills/NS_Void_Stain.NS_Void_Stain");
@@ -39,6 +40,7 @@ namespace CataclysmSkillVisualsVoidFile
 	constexpr float StainLengthCm = 400.0f;
 	constexpr float DrinkLengthCm = 400.0f;
 	constexpr float RippleRadiusCm = 1500.0f;
+	constexpr float HoldsRadiusCm = 800.0f;
 
 	/** How long the look of a hold on the feet lasts: as long as Pounce and Snatch hold. */
 	constexpr float HeldSeconds = 2.0f;
@@ -429,6 +431,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Device"), EMoment::DeviceBursts, Burst, ESize::Radius, BurstRadiusCm, 6},
 		{TEXT("Void_Device"), EMoment::DeviceGives, Stain, ESize::Length, StainLengthCm, 4},
 		{TEXT("Void_Device"), EMoment::DeviceGiven, Climb, ESize::Body, SplashBodyCm, 3},
+		{TEXT("Void_Device"), EMoment::DeviceHolds, Holds, ESize::Radius, HoldsRadiusCm, 12},
 
 		// AND WHAT FOLLOWS ANY VOID BLOW: small, because a splash of the skill's own is there already, and a burst as wide as it strikes.
 		{TEXT("Void_AnyStrike"), EMoment::StruckAgain, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
