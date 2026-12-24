@@ -170,6 +170,12 @@ namespace CataclysmSkillLooksShapesTest
 	{
 		return Answer.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
 	}
+
+	/** Without the game's own looks that are no effects, such as Death's signs, which are noted beside a test's rows and have no path. */
+	TArray<FCataclysmSkillVisuals::FAsked> EffectsOf(const TArray<FCataclysmSkillVisuals::FAsked>& Asked)
+	{
+		return Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; });
+	}
 }
 
 #define CATACLYSM_LOOKS_SHAPES_TEST(Class, Name) \
@@ -340,7 +346,7 @@ bool FCataclysmLooksAuraTest::RunTest(const FString&)
 	CataclysmTestWorld::RunClock(World, 3.5f);
 	TestTrue(TEXT("set-up: it has pulsed three times and still runs"), Skill->Pulses >= 3 && Skill->IsActive());
 	TestEqual(TEXT("the gesture, once"), AskedAt(Answer, EMoment::Cast).Num(), 1);
-	const TArray<FCataclysmSkillVisuals::FAsked> Ring = AskedAt(Answer, EMoment::While);
+	const TArray<FCataclysmSkillVisuals::FAsked> Ring = EffectsOf(AskedAt(Answer, EMoment::While));
 	if (TestEqual(TEXT("**one ring and not one for every pulse**"), Ring.Num(), 1))
 	{
 		TestEqual(TEXT("as wide as it reaches"), Ring[0].DrawnCm, Skill->ScaledRadiusCm(), 0.1f);
@@ -431,7 +437,7 @@ bool FCataclysmLooksDeviceTypeTest::RunTest(const FString&)
 		Give(Answer, TEXT("Demonic_Device"), {EMoment::DeviceStrikes}, ESize::Body);
 		FCataclysmSkillVisuals::PlayForADevice(User.Character, EMoment::DeviceStrikes, FVector::ZeroVector, FVector(M, 0.0f, 0.0f), 0.0f, 1.0f, nullptr,
 											   FName(Type));
-		TestEqual(*FString::Printf(TEXT("%s with only Demonic's look made"), Type), Answer.Asked.Num(), FString(Type) == TEXT("Demonic") ? 1 : 0);
+		TestEqual(*FString::Printf(TEXT("%s with only Demonic's look made"), Type), EffectsOf(Answer.Asked).Num(), FString(Type) == TEXT("Demonic") ? 1 : 0);
 	}
 	return true;
 }

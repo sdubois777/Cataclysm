@@ -267,8 +267,9 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksAnklesTest, "Cataclysm.DeathLooks
 	};
 	RisesUnder(*Free);
 	RisesUnder(*Pinned);
-	// AFTER THE HUSK HAS RISEN, as the skill does it.
-	if (!TestTrue(TEXT("set-up: it is pinned"), UCataclysmSkillEffects::ApplyPin(User, Pinned, 1.0f, 0.0f)))
+	// AFTER THE HUSK HAS RISEN, as the skill does it. PINNED BY ITSELF: this player has no player state and so no ability
+	// system, and a pin from such a one is refused.
+	if (!TestTrue(TEXT("set-up: it is pinned"), UCataclysmSkillEffects::ApplyPin(Pinned, Pinned, 1.0f, 0.0f)))
 	{
 		return false;
 	}
