@@ -33,7 +33,7 @@ STONE_BEFORE, STONE_THICK = 9.05, 5.5
 #: THE BONE REAPER'S SCYTHE hangs on its right hand by the same grip: which way its shaft runs to the blade, and how much of it is on either side
 #: of the grip; which way the blade goes from the end of it, and how far. The way of the right hand's fingers and its palm. THE LEFT HAND'S OWN
 #: DIRECTIONS ARE THE OPPOSITE ones of all of these.
-SHAFT, SHAFT_LONG, SHAFT_BELOW, BLADE, BLADE_LONG = SWORD, 101.0, 58.0, (-0.9763, -0.0800, -0.2011), 74.0
+SHAFT, SHAFT_LONG, SHAFT_BELOW, BLADE, BLADE_LONG = SWORD, 101.0, 50.5, (-0.9763, -0.0800, -0.2011), 74.0
 #: THE SKELETAL MAGE'S STAFF, a spine with the pelvis on top, seen from the right hand: where the hand goes round it, how much of it is below that, and the light
 #: between the wings of the pelvis. It points as the sword does. Measured by the session that builds the body, 2026-12-23.
 STAFF_GRIP, STAFF_BELOW, STAFF_LIGHT = (-8.9, 1.9, 3.3), 109.4, (-26.5, -12.1, 96.7)
@@ -436,6 +436,8 @@ def on_a_staff(staff, now, pace, second, circle):
 def of_a_fall(body: Body, pieces, second, falls_with, sinks_from, sinks_by, ends):
     """The body in pieces at one moment. A piece is a bone with all that hangs from it, except what is a piece of its own.
 
+    THE HEAP LIES FOR A SECOND, then it is in the floor half a second later: one that was gone after a tenth of a second looked like a fault (2026-12-24).
+
     BONES LEAVE THEIR PLACES HERE, and for most of its bones the player's skeleton may be told to take only the turning out of a clip; then what is left of a
     body has to be shown with that turned off."""
     before = {bone: where for bone, where in body.at.items()}
@@ -600,8 +602,8 @@ REAPER_STRIDES = {
     "steps": (116.0, 102.5), "stands": (0.27, 0.25), "ahead": 0.5, "narrower": 4.0, "lifts": (10.0, 13.0), "swings_out": (9.0, 13.0), "rolls": 5.0,
     "heel": 32.0, "gives": (0.0, 2.0), "shakes": (3.0, 7.0), "twists": (10.0, 9.0), "carried": ("claw_l", "grip", "shaft", "blade"),
     "drags": {"chest_side": -7.0, "head_side": -5.0},
-    "holds": {**REAPER, "pelvis": (0.0, 0.0, -8.0), "hips_lean": 6.0, "hips_turn": 0.0, "chest_turn": 0.0, "lean": 32.0, "nod": 16.0, "grip": (-26.0, 38.0, 126.0),
-              "shaft": (0.0, -0.80, 0.60), "blade": (1.0, 0.0, 0.0), "sweep": 0.0, "left_holds": 0.0, "elbow_r": (-1.0, 0.0, -0.3), "elbow_l": (0.5, -0.8, 0.0)}}
+    "holds": {**REAPER, "pelvis": (0.0, 0.0, -8.0), "hips_lean": 6.0, "hips_turn": 0.0, "chest_turn": 0.0, "lean": 32.0, "nod": 16.0, "grip": (-32.0, 38.0, 126.0),
+              "shaft": (-0.08, -0.80, 0.60), "blade": (1.0, 0.0, 0.0), "sweep": 0.0, "left_holds": 0.0, "elbow_r": (-1.0, 0.0, -0.3), "elbow_l": (0.5, -0.8, 0.0)}}
 
 REAPER_PIECES = {
     "calf_l": {"waits": 0.0, "starts": 20.0, "goes": (10.0, 10.0), "about": (-1.0, 0.4, 0.0), "turns": 84.0, "lies": 6.0},
@@ -679,8 +681,14 @@ CLIPS = {
         {"at": 1.0, **GUARD},
     ]},
     # The knees give, helmet and skull roll off, ribs and arms drop past each other, the lid falls flat on top, and all of it sinks.
-    "AS_BarrowGuard_FallsApart": {"body": "BarrowGuard", "seconds": 0.6, "strike": None, "pieces": GUARD_PIECES, "stands": GUARD, "falls_with": 1700.0,
-                                  "sinks_from": 0.42, "sinks_by": 55.0},
+    "AS_BarrowGuard_FallsApart": {"body": "BarrowGuard", "seconds": 2.0, "strike": None, "pieces": GUARD_PIECES, "stands": GUARD, "falls_with": 1700.0,
+                                  "sinks_from": 1.5, "sinks_by": 55.0},
+    # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
+    "AS_BarrowGuard_Flinches": {"body": "BarrowGuard", "seconds": 0.2, "strike": None, "keys": [
+        {"at": 0.0, **GUARD},
+        {"at": 0.06, "chest_turn": -8.0, "lean": 5.0, "chest_side": 7.0, "nod": 20.0, "head_side": -12.0, "shrug": 16.0, "sword_hand": (-22.0, 2.0, -42.0)},
+        {"at": 0.2, **GUARD},
+    ]},
     # THE HUSK
     # It gets up off the ground from lying. It lies flat just under the floor: one claw comes out and hooks into it, then the other, the body comes up between
     # them, pushes itself off, and draws the feet under it. NOTHING IN IT SAYS OUT OF WHAT, because a rule may raise a Husk where nobody fell.
@@ -719,23 +727,31 @@ CLIPS = {
     ]},
     # It throws itself on the right leg and drags the stiff left one after.
     "AS_Husk_Lurches": {"body": "Husk", "seconds": 20 / 30, "strike": None, "loops": True, "walk": HUSK_LURCHES},
-    # It rears up, both claws over its head, and falls on the enemy with its whole weight.
+    # It rears up, both claws over its head, and tears them down through the enemy before it. ITS TRUNK BENDS BY 45 DEGREES AT MOST and the left elbow stays behind the hand:
+    # the cloth hangs on that arm, and with the arm stretched ahead it hid skull, ribs and hands like a curtain (seen in the game's pictures, 2026-12-24).
     "AS_Husk_Strikes": {"body": "Husk", "seconds": 1.1, "strike": 0.5, "keys": [
         {"at": 0.0, **HUSK},
-        {"at": 0.3, "pelvis": (0.0, -16.0, -5.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": -16.0, "nod": -10.0, "head_side": 0.0, "claw_l": (6.0, -4.0, 50.0), "claw_r": (-6.0, -2.0, 51.0),
-         "elbow_l": (0.7, 0.7, 0.0), "elbow_r": (-0.7, 0.7, 0.0), "palm_l": (0.0, 1.0, 0.1), "palm_r": (0.0, 1.0, 0.1), "wrist_l": -20.0, "wrist_r": -20.0, "closed_l": 8.0, "closed_r": 8.0,
-         "shrug_l": 26.0, "shrug_r": 26.0, "foot_r": (-4.0, 10.0, 0.0), "heel_l": 0.0},
-        {"at": 0.4, "pelvis": (0.0, -4.0, -6.0), "lean": -14.0, "claw_l": (6.0, -8.0, 50.0), "claw_r": (-6.0, -6.0, 51.0), "foot_r": (-5.0, 44.0, 14.0), "wrist_l": -24.0, "wrist_r": -24.0},
-        {"at": 0.5, "through": True, "pelvis": (0.0, 91.0, -31.0), "lean": 64.0, "nod": 34.0, "claw_l": (-8.0, 52.0, 8.0), "claw_r": (8.0, 53.0, 2.0), "wrist_l": 20.0, "wrist_r": 20.0, "closed_l": 22.0,
-         "closed_r": 22.0, "palm_l": (0.0, 0.3, -1.0), "palm_r": (0.0, 0.3, -1.0), "foot_r": (-6.0, 121.0, 0.0), "heel_l": 80.0, "foot_l": HUSK["foot_l"]},
-        {"at": 0.58, "pelvis": (0.0, 95.0, -41.0), "lean": 76.0, "nod": 48.0, "claw_l": (-10.0, 50.0, -14.0), "claw_r": (10.0, 49.0, -20.0), "wrist_l": 40.0, "wrist_r": 40.0, "closed_l": 34.0, "closed_r": 34.0},
-        {"at": 0.76, "pelvis": (0.0, 95.0, -41.0), "lean": 76.0, "nod": 48.0, "head_side": 0.0, "claw_l": (-10.0, 50.0, -14.0), "claw_r": (10.0, 49.0, -20.0), "foot_r": (-6.0, 121.0, 0.0), "heel_l": 80.0,
-         "elbow_l": (0.7, 0.3, 0.2), "elbow_r": (-0.7, 0.3, 0.2), "shrug_l": 26.0, "shrug_r": 26.0},
-        {"at": 0.94, "foot_r": (-5.0, 58.0, 9.0), "pelvis": (0.0, 34.0, -24.0), "heel_l": 26.0, "claw_l": (0.0, 38.0, -34.0), "claw_r": (0.0, 40.0, -32.0)},
+        {"at": 0.3, "pelvis": (0.0, -16.0, -5.0), "hips_turn": 0.0, "chest_turn": 14.0, "lean": -16.0, "nod": -10.0, "head_side": 0.0, "claw_l": (12.0, -10.0, 46.0), "claw_r": (-6.0, -2.0, 51.0),
+         "elbow_l": (0.8, 0.3, 0.0), "elbow_r": (-0.7, 0.7, 0.0), "palm_l": (0.0, 1.0, 0.1), "palm_r": (0.0, 1.0, 0.1), "wrist_l": -20.0, "wrist_r": -20.0, "closed_l": 8.0, "closed_r": 8.0,
+         "shrug_l": 20.0, "shrug_r": 26.0, "foot_r": (-4.0, 10.0, 0.0), "heel_l": 0.0},
+        {"at": 0.4, "pelvis": (0.0, -4.0, -6.0), "lean": -14.0, "chest_turn": 18.0, "claw_l": (14.0, -14.0, 45.0), "claw_r": (-6.0, -6.0, 51.0), "foot_r": (-5.0, 44.0, 14.0), "wrist_l": -24.0, "wrist_r": -24.0},
+        {"at": 0.5, "through": True, "pelvis": (0.0, 113.0, -28.0), "chest_turn": 6.0, "lean": 38.0, "nod": -8.0, "claw_l": (25.0, 40.0, -25.0), "claw_r": (-8.0, 42.0, -20.0), "wrist_l": 16.0, "wrist_r": 16.0, "closed_l": 22.0,
+         "closed_r": 22.0, "palm_l": (0.0, 0.3, -1.0), "palm_r": (0.0, 0.3, -1.0), "elbow_l": (0.7, -0.7, 0.1), "elbow_r": (-0.9, -0.3, 0.1), "foot_r": (-6.0, 136.0, 0.0), "heel_l": 80.0, "foot_l": HUSK["foot_l"], "shrug_l": 8.0},
+        # THROUGH THE ENEMY AND OUT OF HIM AGAIN within a tenth of a second.
+        {"at": 0.6, "pelvis": (0.0, 106.0, -34.0), "chest_turn": 12.0, "lean": 45.0, "nod": 2.0, "claw_l": (30.0, 6.0, -46.0), "claw_r": (-22.0, 24.0, -42.0), "wrist_l": 34.0, "wrist_r": 34.0, "closed_l": 36.0, "closed_r": 36.0},
+        {"at": 0.74, "pelvis": (0.0, 90.0, -32.0), "lean": 44.0, "nod": -6.0, "head_side": 0.0, "claw_l": (24.0, 10.0, -46.0), "claw_r": (-24.0, 14.0, -44.0), "foot_r": (-6.0, 136.0, 0.0), "heel_l": 80.0,
+         "elbow_l": (0.8, -0.6, 0.1), "elbow_r": (-0.8, -0.6, 0.1), "shrug_l": 8.0, "shrug_r": 14.0},
+        {"at": 0.92, "foot_r": (-5.0, 58.0, 9.0), "pelvis": (0.0, 34.0, -22.0), "heel_l": 26.0},
         {"at": 1.1, **HUSK},
     ]},
     # It falls forward on its face, and skin and bone lie flat there.
-    "AS_Husk_FallsApart": {"body": "Husk", "seconds": 0.6, "strike": None, "pieces": HUSK_PIECES, "stands": HUSK, "falls_with": 1900.0, "sinks_from": 0.42, "sinks_by": 72.0},
+    "AS_Husk_FallsApart": {"body": "Husk", "seconds": 2.0, "strike": None, "pieces": HUSK_PIECES, "stands": HUSK, "falls_with": 1900.0, "sinks_from": 1.5, "sinks_by": 72.0},
+    # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
+    "AS_Husk_Flinches": {"body": "Husk", "seconds": 0.2, "strike": None, "keys": [
+        {"at": 0.0, **HUSK},
+        {"at": 0.06, "chest_turn": -10.0, "lean": 20.0, "chest_side": -9.0, "nod": 16.0, "head_side": -6.0, "claw_l": (22.0, 26.0, -38.0), "claw_r": (-24.0, 30.0, -36.0), "shrug_l": 16.0, "shrug_r": 20.0},
+        {"at": 0.2, **HUSK},
+    ]},
     # /THE HUSK
     # THE MAGE
     # Straight up and stiff, as if lifted by the jaw. The feet come out last and are set down one after the other.
@@ -786,7 +802,13 @@ CLIPS = {
         {"at": 1.10, "staff_foot": MAGE["staff_foot"], "staff": MAGE["staff"], "foot_l": MAGE["foot_l"], "pelvis": (-3.0, -7.0, -15.0), "lean": 38.0, "nod": 18.0, "heel_r": MAGE["heel_r"]},
         {"at": 1.2, **MAGE},
     ]},
-    "AS_SkeletalMage_FallsApart": {"body": "SkeletalMage", "seconds": 0.6, "strike": None, "pieces": MAGE_PIECES, "stands": MAGE, "falls_with": 1700.0, "sinks_from": 0.44, "sinks_by": 64.0},
+    "AS_SkeletalMage_FallsApart": {"body": "SkeletalMage", "seconds": 2.0, "strike": None, "pieces": MAGE_PIECES, "stands": MAGE, "falls_with": 1700.0, "sinks_from": 1.5, "sinks_by": 64.0},
+    # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
+    "AS_SkeletalMage_Flinches": {"body": "SkeletalMage", "seconds": 0.2, "strike": None, "keys": [
+        {"at": 0.0, **MAGE},
+        {"at": 0.06, "chest_turn": 8.0, "lean": 11.0, "chest_side": 4.0, "nod": 26.0, "head_side": -10.0, "claw_l": (24.0, 24.0, -36.0), "shrug_l": 18.0, "shrug_r": 22.0},
+        {"at": 0.2, **MAGE},
+    ]},
     # /THE MAGE
     # THE REAPER
     # The blade comes first, behind it, and its point goes into the floor. On it the long body is pulled up, joint after joint, and the blade is laid down.
@@ -828,7 +850,10 @@ CLIPS = {
          "pelvis": (-0.6, -14.7, -14.6), "left_on": -30.4, "foot_l": REAPER["foot_l"], "foot_r": REAPER["foot_r"], "elbow_l": (0.4, -0.4, 1.0), "elbow_r": REAPER["elbow_r"]},
         {"at": 0.79, "sweep": -129.7, "grip": (38.9, -25.4, 94.5), "shaft": (0.006, 1.231, -0.285), "blade": (1.0, 0.0, 0.0), "hips_turn": -43.1, "chest_turn": -104.7, "lean": 28.2, "nod": 14.0, "head_turn": 6.0,
          "pelvis": (-3.5, -22.1, -16.2), "foot_l": REAPER["foot_l"], "left_on": -30.4, "elbow_l": (0.4, -0.4, 1.0)},
-        {"at": 0.85, "foot_l": (6.0, 40.0, 7.0)},
+        {"at": 0.849, "foot_l": (6.0, 40.0, 7.0)},
+        # ROUND HIS RIBS, NOT THROUGH THEM: the shaft's lower end goes by before his belly while he turns. The figures were found by a search with his finished body, 2026-12-24.
+        {"at": 0.85, "through": True, "sweep": -101.1, "grip": (52.8, -4.6, 101.9), "shaft": (0.115, 1.088, -0.27), "chest_turn": -91.4, "lean": 46.6, "pelvis": (-4.0, -9.9, -17.0), "left_on": -45.9},
+        {"at": 0.875, "through": True, "sweep": -58.6, "grip": (36.3, 74.5, 81.5), "shaft": (0.16, 1.03, -0.142), "chest_turn": -30.5, "lean": 61.5, "left_on": -45.9},
         {"at": 0.9, "through": True, "sweep": -10.5, "grip": (-34.9, 82.1, 88.3), "shaft": (0.206, 0.97, -0.10), "blade": (0.97, -0.25, 0.0), "hips_turn": -6.2, "chest_turn": -62.2, "lean": 55.4, "nod": 20.0, "head_turn": 0.0,
          "pelvis": (-5.4, 19.4, -17.8), "foot_l": (8.0, 62.0, 0.0), "foot_r": REAPER["foot_r"], "heel_r": 24.0, "left_on": -30.4, "elbow_l": (1.0, -0.4, 0.4), "elbow_r": (-0.8, -0.5, 0.0)},
         {"at": 0.99, "sweep": 75.8, "grip": (-57.4, 73.8, 91.0), "shaft": (0.135, 1.079, -0.269), "hips_turn": 20.0, "chest_turn": 51.0, "lean": 31.4, "head_turn": 24.0, "pelvis": (-2.0, 26.2, -26.8), "heel_r": 36.0, "elbow_r": (-0.4, 1.0, 0.0)},
@@ -839,11 +864,18 @@ CLIPS = {
          "left_holds": 1.0},
         # THE LEFT HAND LETS GO where it is.
         {"at": 1.34, "left_holds": 0.0, "claw_l": (-23.1, 2.9, -41.3), "elbow_l": (-0.77, -0.5, 0.4), "palm_l": (-1.0, 0.0, 0.02), "wrist_l": 4.0},
+        {"at": 1.39, "sweep": -50.0, "grip": (3.8, 50.8, 98.0)},
         {"at": 1.46, "claw_l": (-8.0, 22.0, -47.0), "elbow_l": (0.2, -1.0, 0.0), "palm_l": (-0.9, -0.5, 0.0), "sweep": -111.4, "grip": (23.3, 27.2, 81.0), "shaft": (-0.041, 0.78, 0.538), "blade": (1.0, 0.0, 0.0), "lean": 43.6, "chest_turn": -44.6, "pelvis": (-0.2, 2.0, -12.6), "heel_r": 0.0, "foot_l": REAPER["foot_l"],
          "elbow_r": REAPER["elbow_r"]},
         {"at": 1.6, **REAPER},
     ]},
-    "AS_BoneReaper_FallsApart": {"body": "BoneReaper", "seconds": 0.9, "strike": None, "pieces": REAPER_PIECES, "stands": REAPER, "falls_with": 1400.0, "sinks_from": 0.72, "sinks_by": 64.0},
+    "AS_BoneReaper_FallsApart": {"body": "BoneReaper", "seconds": 2.3, "strike": None, "pieces": REAPER_PIECES, "stands": REAPER, "falls_with": 1400.0, "sinks_from": 1.8, "sinks_by": 64.0},
+    # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
+    "AS_BoneReaper_Flinches": {"body": "BoneReaper", "seconds": 0.2, "strike": None, "keys": [
+        {"at": 0.0, **REAPER},
+        {"at": 0.06, "chest_turn": -4.0, "lean": 42.0, "chest_side": 6.0, "nod": 44.0, "head_turn": 0.0, "head_side": 12.0, "claw_l": (18.0, 24.0, -44.0), "grip": (28.5, 3.2, 70.0), "shrug_l": 16.0, "shrug_r": 6.0},
+        {"at": 0.2, **REAPER},
+    ]},
     # /THE REAPER
 }
 

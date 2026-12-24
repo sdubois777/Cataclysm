@@ -38,10 +38,11 @@ def pictures(name, rate=60):
         yield frame / rate, dead.pose(BASE, PARENTS, name, frame / rate)
 
 
-@pytest.mark.parametrize(("servant", "clips"), [("BarrowGuard", {"Rises", "Waits", "Runs", "Strikes", "FallsApart"}), ("Husk", {"Rises", "Waits", "Lurches", "Strikes", "FallsApart"}),
-                                              ("SkeletalMage", {"Rises", "Waits", "Walks", "Throws", "FallsApart"}),
-                                              ("BoneReaper", {"Rises", "Waits", "Strides", "Strikes", "FallsApart"})])
-def test_a_servant_has_its_five(servant, clips):
+@pytest.mark.parametrize(("servant", "clips"), [("BarrowGuard", {"Rises", "Waits", "Runs", "Strikes", "FallsApart", "Flinches"}),
+                                              ("Husk", {"Rises", "Waits", "Lurches", "Strikes", "FallsApart", "Flinches"}),
+                                              ("SkeletalMage", {"Rises", "Waits", "Walks", "Throws", "FallsApart", "Flinches"}),
+                                              ("BoneReaper", {"Rises", "Waits", "Strides", "Strikes", "FallsApart", "Flinches"})])
+def test_a_servant_has_its_six(servant, clips):
     assert {name.rsplit("_", 1)[1] for name in dead.CLIPS if f"_{servant}_" in name} == clips
 
 
@@ -99,6 +100,22 @@ def test_what_is_not_a_walk_goes_out_from_the_stance_and_back_to_it(servant):
     for second in (0.0, dead.CLIPS[strikes]["seconds"]):
         same(stance, dead.pose(BASE, PARENTS, strikes, second), 0.1)
     same(stance, dead.pose(BASE, PARENTS, f"AS_{servant}_FallsApart", 0.0), 0.1)
+    for second in (0.0, dead.CLIPS[f"AS_{servant}_Flinches"]["seconds"]):
+        same(stance, dead.pose(BASE, PARENTS, f"AS_{servant}_Flinches", second), 0.1)
+
+
+@pytest.mark.parametrize("servant", sorted(dead.HEIGHTS))
+def test_a_flinch_is_short_and_moves_the_skull_and_an_arm_but_neither_hips_nor_legs(servant):
+    """The game lays it over the trunk alone (`UCataclysmMinionBodyComponent::FlinchesFromBone`), so what moves below it would never be seen."""
+    name = f"AS_{servant}_Flinches"
+    assert dead.CLIPS[name]["seconds"] == pytest.approx(0.2)
+    first, struck = (dead.pose(BASE, PARENTS, name, second) for second in (0.0, 0.06))
+    big = dead.HEIGHTS[servant] / 180.0
+    # 1.2 PIXELS A CENTIMETRE from the game's camera.
+    assert dead.far(first["head"][0], struck["head"][0]) * big > 6.0
+    assert max(dead.far(first[f"hand_{side}"][0], struck[f"hand_{side}"][0]) for side in "lr") * big > 8.0
+    for bone in ("pelvis", *(f"{part}_{side}" for part in ("thigh", "calf", "foot", "ball") for side in "lr")):
+        assert dead.far(first[bone][0], struck[bone][0]) < 0.05, bone
 
 
 @pytest.mark.parametrize("name", WALKS)
@@ -220,7 +237,11 @@ def test_the_lid_is_the_first_thing_out_of_the_floor_and_lies_flat():
 @pytest.mark.parametrize("name", FALLS)
 def test_a_body_comes_to_pieces_that_part_and_are_all_in_the_floor_at_the_end(name):
     clip = dead.CLIPS[name]
-    lies = dead.pose(BASE, PARENTS, name, clip["sinks_from"])
+    # IT LIES FOR A SECOND, and is in the floor half a second later (the coordinating session, 2026-12-24).
+    assert clip["seconds"] - clip["sinks_from"] == pytest.approx(0.5)
+    lies = dead.pose(BASE, PARENTS, name, clip["sinks_from"] - 1.0)
+    still = dead.pose(BASE, PARENTS, name, clip["sinks_from"])
+    assert all(dead.far(lies[first][0], still[first][0]) < 6.0 for first in clip["pieces"])
     for first, piece in clip["pieces"].items():
         # THE STONE MAY STILL BE FALLING FLAT.
         assert lies[first][0][2] < piece["lies"] + 6.0, first
@@ -479,7 +500,7 @@ def test_the_games_row_says_what_the_clips_were_made_for(servant):
     named = dict(re.findall(r"\.(\w+) = CATACLYSM_SERVANT_CLIP\(\"(\w+)\"\)", row))
     strikes = "Throws" if servant == "SkeletalMage" else "Strikes"
     assert named == {"Rises": f"{servant}_Rises", "Waits": f"{servant}_Waits", "Walks": f"{servant}_{WALKING[servant]}",
-                     "Strikes": f"{servant}_{strikes}", "FallsApart": f"{servant}_FallsApart"}
+                     "Strikes": f"{servant}_{strikes}", "FallsApart": f"{servant}_FallsApart", "Flinches": f"{servant}_Flinches"}
     assert all(f"AS_{name}" in dead.CLIPS for name in named.values())
     assert f'.Skeletal = CATACLYSM_SERVANT("{servant}")' in row
     assert number(row, "SkeletalSize") == dead.HEIGHTS[servant]

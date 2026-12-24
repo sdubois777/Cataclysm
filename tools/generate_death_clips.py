@@ -5,7 +5,7 @@ Runs inside the Unreal editor's Python interpreter, not the system Python:
     python tools/run_editor_python.py tools/generate_death_clips.py
 
 They go into `/Game/Models/DeathServants/Clips`, on the player's skeleton, whose bones the servants stand on. They are ours, so they are in
-git. A clip with a blow carries the marker the game waits for. A SECOND RUN WRITES INTO THE SAME CLIPS.
+git. A clip with a blow carries the marker the game waits for. A SECOND RUN WRITES INTO THE SAME CLIPS. `CATACLYSM_CLIPS="AS_Husk_Strikes AS_Husk_Flinches"` writes only those.
 
 THE SKELETON MAY BE SET TO TAKE ONLY THE TURNING of most bones out of a clip. That does not matter for a body that holds together. For one that
 falls apart it does, so the run says how many bones are set so, and each clip is read back without that setting.
@@ -104,7 +104,10 @@ def write(name, base, parents, skeleton, mesh):
 def main():
     mesh = unreal.load_asset(MESH)
     skeleton = mesh.get_editor_property("skeleton")
-    names = sorted(dead.CLIPS)
+    only = os.environ.get("CATACLYSM_CLIPS", "").split()
+    if unknown := set(only) - set(dead.CLIPS):
+        raise RuntimeError(f"there are no such clips: {sorted(unknown)}")
+    names = sorted(only or dead.CLIPS)
     base, parents = at_rest(skeleton, clip_named(names[0], skeleton, mesh))
     for name in names:
         write(name, base, parents, skeleton, mesh)
