@@ -182,7 +182,7 @@ void ACataclysmCenturionCharacter::UseEnemyAbility(int32 Index, AActor* Target, 
 	}
 }
 
-void ACataclysmCenturionCharacter::ThrowTheSword(const FVector& AimedAt)
+float ACataclysmCenturionCharacter::LobASwordOnto(const FVector& AimedAt)
 {
 	// ONTO THE CIRCLE ITS BRAIN MARKED, which is `AimedAt`, on the floor where the player stood: the Corrupted Sentinel's
 	// mortar, a projectile with a flight time rather than a speed.
@@ -194,6 +194,12 @@ void ACataclysmCenturionCharacter::ThrowTheSword(const FVector& AimedAt)
 		UCataclysmSkillShapes::TagsFromCell(ThrowTags), /*bInBurns=*/false, /*InBodyMesh=*/nullptr, FlightSeconds);
 	// DRAWN AS A SWORD, point first along its flight (falling projectiles, part 3 of 3).
 	FCataclysmShotModels::Draw(LastSwordThrown.Get(), FCataclysmShotModels::CenturionSword());
+	return FlightSeconds;
+}
+
+void ACataclysmCenturionCharacter::ThrowTheSword(const FVector& AimedAt)
+{
+	const float FlightSeconds = LobASwordOnto(AimedAt);
 
 	// AND THE SWORD STAYS WHERE IT COMES DOWN, from the moment it lands until it is returned to or its time runs out.
 	SwordAt = AimedAt;

@@ -43,6 +43,8 @@
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmChampionCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
@@ -66,6 +68,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 // For loading the hit-reaction clips by path. Issue #745.
@@ -2608,9 +2611,11 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
 
-	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
-	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
-	if (IsA<ACataclysmGatekeeperCharacter>())
+	// AND NO GATEKEEPER, NOR EITHER OTHER FLOOR'S BOSS, DRAWS VOID TWIN, which would stand a second one beside it: a floor's
+	// boss or a Cataclysm's own is one creature, and its floor knows it by this class. So its panel never names a modifier
+	// that does nothing. 2026-12-22, and the Abyssal Warden and the Champion as bosses 2026-12-23.
+	if (IsA<ACataclysmGatekeeperCharacter>() || IsA<ACataclysmAbyssalWardenBossCharacter>()
+		|| IsA<ACataclysmChampionCharacter>())
 	{
 		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
 	}
@@ -3317,6 +3322,26 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void ACataclysmEnemyCharacter::KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce)
+{
+	if (bFightIsOn == bKeepsTheCamera || FightCameraDistanceCm() <= 0.0f || !GetWorld())
+	{
+		return;
+	}
+	bKeepsTheCamera = bFightIsOn;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		if (bFightIsOn)
+		{
+			It->BeginAFightsCamera(this, FightCameraDistanceCm(), bAtOnce);
+		}
+		else
+		{
+			It->EndAFightsCamera(this);
+		}
+	}
 }
 
 void ACataclysmEnemyCharacter::InitAbilityActorInfo()

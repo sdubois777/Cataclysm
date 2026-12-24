@@ -579,6 +579,10 @@ ARCHETYPES: dict[str, Archetype] = {
             # this one and only this one as having high damage resistance.
             resistance=35.0,
         ),
+        # THIS ROW IS THE STRENGTH OF EVERY FLOOR'S BOSS AND NOT OF THE GATEKEEPER ALONE. In the game the Abyssal Warden and
+        # the Champion as bosses build their health, damage and armour from it too, since 2026-12-23
+        # (`ACataclysmEnemyCharacter::FiguresRow`), and so do the bosses of the Cataclysms' arenas, whose own row it is: the
+        # Psyker, the Gatekeeper of the graveyard, the Warlord and the Void Nexus. A change here changes them all.
         Archetype(
             name="Gatekeeper",
             role="Multi-phase towering demon",

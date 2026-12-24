@@ -137,6 +137,82 @@ before the shorter Quest dungeons, and until those are built the figures above d
 
 ---
 
+## 2026-12-23 — In the Void Nexus's room the camera moves back by itself for the fight, and the mouse wheel still decides
+
+**THE OWNER, 2026-12-23**, on the picture of the Void Nexus and two proposals, one of them that the camera moves back to 12 meters by itself when its fight
+begins and returns afterwards while the wheel still works, verbatim: "Yes, both".
+
+**WHY.** The Nexus stands about 7.2 m tall in a room 36 m across. At the ordinary distance the camera shows neither its whole body nor the seals round it.
+**ANOTHER GAME DOES THE SAME**: Diablo IV's camera moves further back by itself in its fights against world bosses
+([mein-mmo](https://mein-mmo.de/en/diablo-4-restricts-what-you-can-see-from-the-world-but-there-is-a-good-reason-for-that-explains-someone-who-should-know,980265),
+[Game8](https://game8.co/games/Diablo-4/archives/409371); both read as a search's summary, not in full).
+
+**RULED by the coordinating session**, not by the owner:
+- **It begins** with the player's first action, and **ends** when the Nexus is dead, the player is dead or the player has left the room.
+- **It takes one second.** A wheel notch's own speed is too quick for four meters or more.
+- **The wheel wins.** One turn during the fight and nothing moves the camera by itself any more, at the end neither.
+- **A load in the middle of the fight** starts at 12 m at once, before the player's first action.
+- **The distance is one number at the creature**, 0 for every other one, so that another giant can be given one later.
+
+**A JUDGEMENT OF THE BUILDER**: a notch turned while the camera is still gliding counts from where the camera is, not from where it was going.
+
+---
+
+## 2026-12-23 — Each Cataclysm has its own boss at the end of its ordinary dungeons, and War's Quest dungeon has eight floors
+
+**SAID FIRST.** Nobody has played any of it, and none of it is built when this is written. How long the fights last is an aim (about one minute) and has
+not been calculated. What eight floors do to a campaign of War is measured in the simulation (at the end of this entry), and the simulation knows nothing of the battlefield.
+
+**THE OWNER, 2026-12-23**, on the page that describes the five fights, War's siege dungeon and three picks, verbatim: "Yes, all six". The fights and their
+numbers are in `docs/Cataclysm_GDD_v2.md`, "The bosses of the last floors", and the siege's floors under "World War". The three picks:
+- **The Cursed Abomination is a creature of its own**, not a stronger Lich. A Lich is thin, slow and keeps away, and cannot show that it grows with every
+  fallen city.
+- **War's siege dungeon has three army floors**, so eight in all; two or five were the other choices. To be looked at again after the first battlefield
+  has been played.
+- **The Siege Commander wears the War Gunner's body** in other armour with a long coat; the Shieldbearer's was the other choice.
+
+**RULED by the coordinating session**, not by the owner:
+- **The order of building**: the Abyssal Warden, then the Champion, the Lich once the Unburied exist, the Abomination once it has a body, the Commander once
+  the battlefield exists. Until a boss is built the Gatekeeper keeps its place.
+- **At the Boss rung health and damage are the Gatekeeper's shares**, 5.0 and 2.1, and the ordinary creatures keep theirs (Warden 3.5 and 1.9, Centurion 2.5
+  and 1.6). So a boss floor is as strong as it was. Armour comes from the same row, and the Warden as boss has the Gatekeeper's 30% resistance.
+
+**JUDGED by the session that builds it:**
+- **An Abyssal Warden at the Boss rung is the boss, wherever it is placed**, and a Centurion at the Boss rung is the Champion. A saved floor therefore needs
+  no new field: the kind and the rung say it.
+- **The roar closes the cracks it broke open.** Were they to stay, four circles would lie on the floor at every roar after the first minute.
+- **"A way out is always left" is measured as a walk**: 5.6 metres, which is what the slowest class walks in the warning's 2 seconds after 0.4 seconds to
+  notice it. A crack that closes the last way is left out of that roar, the nearest to the player first, and stays open. Where the ring alone leaves
+  none, as in a corner of the room, it does not roar until there is one.
+- **After the phase change it roars only after the third charge**, and not on the 12 seconds as well. A row that cannot go on for 4 seconds ends.
+  **The next row begins 6 seconds after the last one ended at the earliest**, a figure of the coordinating session: without it the charge was ready again
+  before anything else, and from half health on the boss never split the floor and never used its fists.
+- **The Stampede's warning stays 0.83 seconds**, which the page gives as 0.8.
+- **It charges its 12 metres in the 0.7 seconds of its clip**, as the ordinary one its 8, so it runs faster.
+
+**Researched:** in Diablo II's siege quest the overseer stands among catapults with his horde (https://diablo.fandom.com/wiki/Siege_on_Harrogath_(Quest)).
+Nothing found settles the other fights; they are judgements.
+
+**THE SIEGE'S TIMER, ruled by the coordinating session on 2026-12-23** from the measurement below: that of any dungeon of eight floors, about 23 days
+(10 and 1.6 for each floor, before the empire tree's days), and nothing else changed for War. A timer as long as today's was the other choice; with it a
+siege almost never reaches its city.
+
+Simulation on commit `79300d1d3`, 4,000 campaigns a row on the same seeds. The first figure is a player who clears the most urgent dungeon first, the
+second one who goes for the Quest dungeons first.
+
+| | Today, 20 to 50 floors | Eight floors, 23 days | Eight floors, today's timer |
+|---|---|---|---|
+| Won, War alone | 13.1%, 19.8% | 45.6%, 44.3% | 45.8%, 43.2% |
+| Won, all four at once | 12.2%, 8.0% | 22.8%, 26.5% | 22.9%, 25.2% |
+| Times a siege's timer runs out on its city, War alone | 12.0, 11.0 | 2.1, 1.9 | 0.06, 0.04 |
+| Cities lost, War alone | 19.8, 18.8 | 2.6, 2.5 | 2.7, 2.5 |
+| Floors cleared, War alone | 275, 281 | 228, 227 | 228, 226 |
+
+Each of the others alone as it is today: Demonic 35.8% and 35.1%, Death 51.8% and 56.8%, the Void 54.0% and 55.2%. The two halves of a row lie at most
+3.5 points apart, and 5.3 for Demonic with the Quest dungeons first.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.

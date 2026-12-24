@@ -70,6 +70,7 @@
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Items/CataclysmMerchant.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmBeaconCharacter.h"
@@ -108,6 +109,7 @@
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
+#include "Character/CataclysmChampionCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmGunnerCharacter.h"
@@ -2488,7 +2490,7 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 		FCataclysmStartingFigures Built;
 		if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
 														 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
-														 Enemy->ArchetypeRow, Floor, Enemy->RarityStep, Built))
+														 Enemy->FiguresRow(), Floor, Enemy->RarityStep, Built))
 		{
 			Enemy->SetHealth(Built.Health);
 			Enemy->SetAttackDamage(Built.AttackDamage);
@@ -3178,11 +3180,11 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 					SettleTheHollowsBoss();
 				}
 
-				// AND THE BOSS OF A RIFT'S LAST FLOOR, the one Gatekeeper the population places there (at the exit, at
-				// most one: `FCataclysmFloorPopulator`), which the Rift's seal waits for. At the Boss rung since issue #3047, as every floor's boss. Issue #51
+				// AND THE BOSS OF A RIFT'S LAST FLOOR, the one the population places there (an Abyssal Warden on a Demonic
+				// floor since 2026-12-23, a Gatekeeper elsewhere; at the exit, at most one: `FCataclysmFloorPopulator`), which the Rift's seal waits for. At the Boss rung since issue #3047, as every floor's boss. Issue #51
 				// slice B1. NOT IN `ContinueTheWaveArriving`: a Rift is Elite, never a Horde, and a Horde floor has no
 				// stairs to seal.
-				if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsARift() && IsOnTheLastFloor())
+				if (Placement.bFloorBoss && IsARift() && IsOnTheLastFloor())
 				{
 					NoteTheRiftBoss(Enemy);
 				}
@@ -3315,10 +3317,10 @@ void ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength(ACataclysmEnemyCharac
 	const bool bScored =
 		UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
 													UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
-													Creature->ArchetypeRow, Floor, From, Old)
+													Creature->FiguresRow(), Floor, From, Old)
 		&& UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
 													   UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
-													   Creature->ArchetypeRow, Floor, Rung, New);
+													   Creature->FiguresRow(), Floor, Rung, New);
 
 	Creature->SetRarityStep(Rung);
 	if (!bScored)
@@ -3453,6 +3455,24 @@ void ACataclysmDungeonGameMode::RaiseKeepingWhatTheFloorSet(ACataclysmEnemyChara
 	}
 }
 
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassAtRung(TSubclassOf<ACataclysmEnemyCharacter> Kind,
+																			  int32 Rung)
+{
+	if (Rung < ACataclysmEnemyCharacter::FirstBossRarityStep)
+	{
+		return Kind;
+	}
+	if (Kind == ACataclysmAbyssalWardenCharacter::StaticClass())
+	{
+		return ACataclysmAbyssalWardenBossCharacter::StaticClass();
+	}
+	if (Kind == ACataclysmCenturionCharacter::StaticClass())
+	{
+		return ACataclysmChampionCharacter::StaticClass();
+	}
+	return Kind;
+}
+
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
 	int32 FixedRung)
@@ -3471,7 +3491,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
 		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
-		: ClassFor(Placement.Creature);
+		: ClassAtRung(ClassFor(Placement.Creature), FixedRung);
 	if (!Class)
 	{
 		return nullptr;
@@ -5440,7 +5460,7 @@ void ACataclysmDungeonGameMode::NoteDeathForRaiseTheFallen(const FCataclysmDeath
 	// keeper are refused by their class whatever rung they stand on.
 	const ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
 	if (!IsValid(Fallen) || !Fallen->PaysForItsDeath() || Fallen->bCannotBeHurt
-		|| Fallen->IsA<ACataclysmLichCharacter>() || Fallen->IsA<ACataclysmGatekeeperCharacter>()
+		|| Fallen->IsA<ACataclysmLichCharacter>() || CouldBeTheFloorsBoss(*Fallen)
 		|| Fallen == CataclysmBoss.Get())
 	{
 		return;
@@ -7480,6 +7500,12 @@ int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacemen
 		return ACataclysmEnemyCharacter::FirstBossRarityStep;
 	}
 
+	// THE SAME SETTING FOR THE DEMONIC FLOORS' BOSS, the Abyssal Warden since 2026-12-23, whose Boss rung is its placement's.
+	if (Placement.Creature == ECataclysmDungeonCreature::AbyssalWarden && Placement.bFloorBoss && GatekeeperRarityStep >= 0)
+	{
+		return GatekeeperRarityStep;
+	}
+
 	// A WAR SQUAD'S MEMBERS STAND ON THE RUNG THEIR SQUAD DREW, AND ITS LEADER ONE ABOVE IT, held to Herald: the
 	// population chose it (`FCataclysmEnemyPlacement::Rung`), because a squad's size depends on it. The owner, 2026-12-06,
 	// "Rarity per squad, modifiers per creature". Every other placement carries none and draws its own as before. War
@@ -7812,7 +7838,14 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(
 	{
 		return ACataclysmVoidlingCharacter::StaticClass();
 	}
-	return bTheCataclysmBoss ? CataclysmBossClassFor(CataclysmTheBossBelongsTo()) : nullptr;
+	if (bTheCataclysmBoss)
+	{
+		return CataclysmBossClassFor(CataclysmTheBossBelongsTo());
+	}
+	// AND A CREATURE WHOSE KIND HAS A BOSS OF ITS OWN, BY ITS RUNG, as `SpawnPlacedCreature` chose its class.
+	const TSubclassOf<ACataclysmEnemyCharacter> Kind = FCataclysmSaveApply::ClassForArchetype(Saved.ArchetypeRow);
+	const TSubclassOf<ACataclysmEnemyCharacter> AtItsRung = ClassAtRung(Kind, Saved.RarityStep);
+	return AtItsRung != Kind ? AtItsRung : nullptr;
 }
 
 bool ACataclysmDungeonGameMode::CataclysmBossSealsTheStairs() const
@@ -8076,7 +8109,8 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::FloorBossNow() const
 bool ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(const ACataclysmEnemyCharacter& Creature)
 {
 	return Creature.IsA<ACataclysmGatekeeperCharacter>()
-		|| (Creature.IsA<ACataclysmWarCreatureCharacter>() && Creature.IsBoss());
+		|| (Creature.IsBoss()
+			&& (Creature.IsA<ACataclysmWarCreatureCharacter>() || Creature.IsA<ACataclysmAbyssalWardenCharacter>()));
 }
 
 bool ACataclysmDungeonGameMode::FloorBossGuardsTheStairsHere() const
@@ -19062,7 +19096,8 @@ void ACataclysmDungeonGameMode::RaiseTheTrickOrTreatPair(const FVector& Where)
 	{
 		const ECataclysmDungeonCreature Kind = DungeonGameModeKindOf(Enemy.Get());
 		if (Kind != ECataclysmDungeonCreature::Count
-			&& Kind != ECataclysmDungeonCreature::Gatekeeper)
+			&& Kind != ECataclysmDungeonCreature::Gatekeeper
+			&& !Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>())
 		{
 			Kinds.AddUnique(Kind);
 		}
@@ -20753,13 +20788,14 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 		GiveTheArenaBossItsContributions(&Creature, /*bRestored=*/true);
 	}
 
-	// AND THE BOSS OF A RIFT'S LAST FLOOR, FOR THE SAME REASON: the saved Gatekeeper that neither rose from the dead nor
+	// AND THE BOSS OF A RIFT'S LAST FLOOR, FOR THE SAME REASON: the saved Gatekeeper, or since 2026-12-23 the saved Abyssal
+	// Warden at the Boss rung (`CouldBeTheFloorsBoss`), that neither rose from the dead nor
 	// was raised by a rule, which only the population places, at most one and at the exit. Issue #51 slice B1. NO SAVED
 	// FIELD IS ADDED: the record's class, `bRisenFromTheDead` and `RaisedBy` say it. Its rung is drawn, so the rung
 	// cannot tell it apart as it tells the Cataclysm Boss; a creature a rule raised is saved only with a `RaisedBy` tag
 	// (`FCataclysmSaveGather::FloorFrom`), so one with none is the floor's own. A boss dead at the save has no record,
 	// and the seal it held stays open.
-	if (IsARift() && IsOnTheLastFloor() && Creature.IsA<ACataclysmGatekeeperCharacter>() && !Saved.bRisenFromTheDead
+	if (IsARift() && IsOnTheLastFloor() && CouldBeTheFloorsBoss(Creature) && !Saved.bRisenFromTheDead
 		&& Saved.RaisedBy == NAME_None)
 	{
 		NoteTheRiftBoss(&Creature);

@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
@@ -70,6 +71,8 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmBruteCharacter::RockThrowTags },
 		{ TEXT("the Abyssal Warden's molten roar"),
 		  ACataclysmAbyssalWardenCharacter::MoltenRoarTags },
+		{ TEXT("the Abyssal Warden's Split the Floor, as a boss"),
+		  ACataclysmAbyssalWardenBossCharacter::SplitTags },
 		// THE GATEKEEPER'S TWO WERE MISSING FROM THIS LIST, which is why the
 		// audit for issue #1012 had to read the source rather than trust it. A
 		// list calling itself "every ability tag list in the game" that is not
@@ -611,6 +614,8 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmBruteCharacter::RockThrowTags, true, false },
 		{ TEXT("the Abyssal Warden's molten roar"),
 		  ACataclysmAbyssalWardenCharacter::MoltenRoarTags, false, false },
+		{ TEXT("the Abyssal Warden's Split the Floor, as a boss"),
+		  ACataclysmAbyssalWardenBossCharacter::SplitTags, false, false },
 		{ TEXT("the Gatekeeper's Dread Cleave"),
 		  ACataclysmGatekeeperCharacter::CleaveTags, false, false },
 		{ TEXT("the Gatekeeper's Soul Harvest"),

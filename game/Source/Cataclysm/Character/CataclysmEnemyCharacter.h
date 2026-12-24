@@ -413,6 +413,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	FName ArchetypeRow;
 
+	/**
+	 * The row its health, attack damage and armour are built from: its own, unless a class says another. A creature that is a
+	 * floor's boss keeps its own row for its name and its record and reads the Gatekeeper's here (2026-12-23), as every
+	 * floor's boss did before the Cataclysms had their own.
+	 */
+	virtual FName FiguresRow() const { return ArchetypeRow; }
+
 	// WHICH ROWS OF `game/Data/EnemyModifiers.csv` THIS CREATURE CARRIES IS `ModifierRows`, ON
 	// `ACataclysmCharacterBase` SINCE ISSUE #2899, so a player can carry one as well. THE DESIGN GIVES A
 	// CREATURE ONE PER RUNG ABOVE COMMON, up to five for a Cataclysm Boss. `SetRarityStep` tops the list up to the
@@ -2818,6 +2825,22 @@ public:
 	 * #3037, slice S4.
 	 */
 	virtual FString NameInsteadOfItsRow() const { return FString(); }
+
+	/**
+	 * How far back the player's camera moves while this one fights, in centimetres, or 0 for not at all. For a creature so
+	 * tall that the ordinary distance does not show it. Only the Void Nexus has one: the owner was asked about its room
+	 * alone, 2026-12-23. A creature that has one calls `KeepTheFightsCamera` itself.
+	 */
+	virtual float FightCameraDistanceCm() const { return 0.0f; }
+
+protected:
+	/** Tells the player's camera whether this one's fight is on. Said again it does nothing. */
+	void KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce = false);
+
+private:
+	bool bKeepsTheCamera = false;
+
+public:
 
 	// ----------------------------------------------------------------------
 	// Lining an attack animation up with the moment it deals damage

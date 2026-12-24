@@ -7504,6 +7504,10 @@ Three things. Everything else above is read off `game/Data/WeaponSkills.csv`, `g
 
   
 
+**As the boss of a Demonic dungeon's boss floors it fights differently**: "The bosses of the last floors" below.
+
+  
+
 The word melee is doing work there. The Succubus moves at 3.5 metres per second and cannot catch the fastest class either, and does not need to — it reaches 8 metres. Being unable to close only matters for a creature that has to.
 
   
@@ -7897,7 +7901,7 @@ When the player is within 2 metres it beats its wings: a circle 2 metres round i
 
 **The Centurion leads a War squad.** It wears Paragon's Kwang. The proposal names it the Champion; it was renamed on 2026-12-10 because Champions is already a dungeon modifier. It is built heavier than the Shieldbearer in health, lighter in armour, and hits the hardest of War's six.
 
-**On a War floor with a boss, the boss is a Centurion at the Boss rung, called the Champion on its bar, and a squad guards it.** Since 2026-12-12 (War creature squads slice S2), every War floor whose brief puts a boss at the exit stands the Champion where every other Cataclysm stands its Gatekeeper, on the stairs in the boss room, and fills the room's free cells nearest it with a whole squad of the rarity a squad draws, its own Centurion leading it one rung up. The squad counts toward the floor's creatures, so the floor's other squads are fewer by it. A Horde's last wave brings the Champion and its guard's leader with half its members, rounded up, as a wave halves any squad. Its attacks are the Centurion's, and it drops and seals the stairs as every floor's boss does. War's Cataclysm boss arena is the Warlord's and has no Champion. The coordinating session's rulings of 2026-12-12 in `docs/DECISIONS.md`.
+**On a War floor with a boss, the boss is a Centurion at the Boss rung, called the Champion on its bar, and a squad guards it.** Since 2026-12-12 (War creature squads slice S2), every War floor whose brief puts a boss at the exit stands the Champion where every other Cataclysm stands its own boss, on the stairs in the boss room, and fills the room's free cells nearest it with a whole squad of the rarity a squad draws, its own Centurion leading it one rung up. The squad counts toward the floor's creatures, so the floor's other squads are fewer by it. A Horde's last wave brings the Champion and its guard's leader with half its members, rounded up, as a wave halves any squad. Its attacks are the Centurion's and, since 2026-12-23, the Champion's own two ("The bosses of the last floors" below), and it drops and seals the stairs as every floor's boss does. War's Cataclysm boss arena is the Warlord's and has no Champion. The coordinating session's rulings of 2026-12-12 in `docs/DECISIONS.md`.
 
   
 
@@ -8044,6 +8048,63 @@ The two are built and run together in one window.
 
   
 
+### **The bosses of the last floors (ruled 2026-12-23)**
+
+**Each Cataclysm has its own boss at the end of its ordinary dungeons.** The project owner approved the five fights below and War's siege dungeon on 2026-12-23, verbatim: "Yes, all six". Until then the Gatekeeper stood there for every Cataclysm but War. Each boss is built when its creature exists; until then the Gatekeeper keeps its place. A Cataclysm's own arena boss (the Psyker, the Gatekeeper of the graveyard, the Warlord, the Void Nexus) is not one of these.
+
+**True for all of them.** About one minute for a fight is the aim. They fight in any boss room; only the Siege Commander has a battlefield of his own. A phase change lasts 2 seconds, in which the boss takes 90% less damage. Damage is given as a share of the boss's ordinary hit, and every warning is a red marking on the floor. At the Boss rung their health, damage and armor are built from the Gatekeeper's row, health 5.0, damage 2.1 and armor 2.5, and not from the ordinary creature's. **That one row is the strength of every floor's boss**: whoever changes it for the Gatekeeper changes the Abyssal Warden and the Champion as bosses, and the arena bosses that read it, as well.
+
+**The Abyssal Warden: every boss floor of a Demonic dungeon, a Rift's last floor among them.** The floor remembers where it has been. Its charge and its line leave cracks, which hurt nobody until it roars; then every crack breaks open together with the ring around it.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Sunder | None; reaches 0.9 metres, every 2.4 seconds, 100% |
+| Stampede | A lane 12 metres long and 3 wide, 0.83 seconds, every 5 seconds, 100%. Leaves a crack where it stops |
+| Split the Floor | A lane 12 metres long and 2 wide, 1 second, every 8 seconds, 200%. Leaves a crack at its end |
+| Molten Roar | A ring of 6.5 metres and 3 metres round every crack, 2 seconds, every 12 seconds, 400%. Whoever stands in two of them is hit once |
+
+- **At most four cracks are open; a fifth closes the oldest.** The roar closes the cracks it broke open. A crack never lies inside a wall: a charge or a line that meets one leaves its crack where it stopped.
+- **A way out of every roar is always left.** A crack that would close the last way out within the walk the warning allows is not broken open by that roar and stays. Where the ring alone would leave no way out, as with the player in a corner of the room, it does not roar.
+- **At half health it changes phase.** From then on it charges three times in a row, each time at the player anew, and roars right after the third. After a row it begins no new one for 6 seconds: in that time it splits the floor and strikes with its fists, and that is the player's time to strike.
+
+**The Lich: ordinary Death dungeons.** The player decides by where they stand who comes back. As a boss he cannot be interrupted; instead each body he wants gets a pale sign on the floor, and one whose sign the player stands on stays dead. Built after the Unburied exist.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Grave Bolt | None; 8 metres, one a second, 100%. Every fourth time a fan of five |
+| Grave Burst | A circle of 3 metres round him, 1.3 seconds, every 8 seconds, 250% |
+| Raise the Fallen | Pale signs for 2.5 seconds, every 10 seconds, on up to three of the last dead within 10 metres. The signs hurt nobody, and what he raises is worth nothing |
+| Wall of Bones | A strip 8 metres long and 1.5 wide, 1.2 seconds, every 15 seconds, 150%. It stands for 6 seconds, stops his bolts as well as the player, and breaks after three hits. The first to go if it is a nuisance in narrow rooms |
+
+Four Unburied come with him, and four more at the phase change. **At 40% health** he falls to dust and three jars stand round that place; a light jumps from jar to jar once a second for 6 seconds, and hits on the jar that holds it count as hits on him. Then he stands up again and raises five instead of three.
+
+**The Cursed Abomination: Death's Quest dungeon.** A creature of its own, many dried corpses grown together, three times as tall as the player, and not a stronger Lich. One rusted city bell hangs from it for each fallen city, ten at most. It eats its own horde, and the player fights the horde to keep it from healing. Built after its body exists.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Sweep | A half circle of 4 metres, 1.5 seconds, every 3 seconds, 200% |
+| Fall | A circle of 5.5 metres, 2 seconds, every 14 seconds, 400% |
+| Feed | The three nearest dead run to it, pale threads show which for 5 seconds, every 20 seconds. Each that arrives gives back 2% of its health |
+| Throw | Second phase only: one of its own dead, who then gets up and fights. A circle of 2.5 metres, 1.1 seconds, every 8 seconds, 150% |
+
+**At half health** it rises and walks upright; from then on it throws, and Feed takes five.
+
+**The Champion: ordinary War dungeons.** He keeps the Centurion's greatsword, throw and return, and his guard. His swords in the ground say where he will be next.
+
+- **Broad Cut:** a half circle of 4 metres, 1.5 seconds, every 8 seconds, 200%. It pushes the player 4 metres away.
+- **At half health he draws a second sword** and throws both, one after the other. When both stand in the ground he runs from the first to the second and cuts everything between them: a lane 3 metres wide, 1.2 seconds, 250%. Then he has both back.
+
+**The Siege Commander: War's Quest dungeon** (its floors are under World War below). He gives orders the player can read before they are carried out, and he is weak alone. He wears the Gunner's body in other armour with a long coat. His battlefield is an open field of about 50 by 36 metres, divided lengthwise by two rows of flags into three strips of 12 metres. Built after the battlefield exists.
+
+| Order or attack | Warning and numbers |
+| :-- | :-- |
+| Signal Shot | Four circles of 3 metres, from where the player stands onward in a line away from him; the first after 1.3 seconds, then one every 0.7; every 12 seconds, 200% each |
+| Forward | A line of eight shields walks down one strip; the strip before it is marked, 12 metres wide, 1.5 seconds; every 20 seconds, 150% and a push |
+| Pistol | A lane of 14 metres, 1 second, every 4 seconds, 100% |
+| Step Back | A circle of 3 metres, 1.3 seconds, every 10 seconds, 100% and a push; he walks behind his nearest squad |
+
+Two squads stand at the start. Every 40 seconds he calls one more, never more than two at once, and called squads are worth nothing. **At half health** he fires on his own field: every 25 seconds the great weapon strikes all three strips in an order shown by one, two and three black flags, the first after 4 seconds and the others 2 seconds apart, 600%. It kills his own soldiers too.
+
 ### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight, air phase, finale and breakable pillars are built, #3037 P1, P2, P3 and P4)**
 
 **The Psyker replaces the Gatekeeper as the Demonic Cataclysm's boss, in the Demonic arena of the Cataclysm dungeon
@@ -8051,7 +8112,8 @@ only.** The project owner, 2026-12-04, verbatim: "I have that "Psyker" enemy tha
 demonic cataclysm boss. I think it has a bunch of attack animations and stuff too we can build around to make a real
 boss fight", and: "I want it to feel like a real boss fight. Not just a damage sponge where you just go dps it down
 and it dies. It should be challenging, have phases/abilities/etc, mechanics you have to play around". The Gatekeeper
-stays as the ordinary dungeons' floor boss and as the stand-in for Death's and War's bosses. The full fight, its
+stays as the ordinary dungeons' floor boss and as the stand-in for Death's and War's bosses (since 2026-12-23 each
+Cataclysm gets a floor boss of its own: "The bosses of the last floors" above). The full fight, its
 sources and every figure's reasoning are in `docs/Proposal_Psyker_Boss_Fight.md`; Path of Exile 2's endgame bosses
 were read for principles only, by the owner's "Inspiration is fine, copying is not".
 
@@ -8237,6 +8299,16 @@ Cursed Abominations spawn as cities fall, growing stronger with each subsequent 
 
 Player cities become aggressive and begin attacking each other. Conquered cities immediately become Dungeon Cities. Quest dungeons spawn from major battles. Players collect 10 Essences of War from quest dungeons to unlock the enemy capital. A War quest's dungeon is always a Siege: it bites its city every day and moves on when the city falls, until the player clears it. At most two of them are made on one day, by waves and by falls together, each does a quarter of an ordinary Siege's daily damage, and its growth counts only the days it has stood on the city it stands on now; the owner, 2026-10-17, verbatim: "the first option, but make it up to 2 a wave. So they player isn't just stuck there forever waiting for the next surge to progress." One drawn onto a city that already holds a Siege goes to a city that holds none. **A city's fall to War starts the next one**: when the hit that felled a city was sent by War, a War quest Siege is made on a neighbouring city that holds no Siege, inside the day's two. This is the reading of "Player cities become aggressive and begin attacking each other" the owner accepted on 2026-11-24 ("Your recommendations work for all of those death/war questions"), with the details ruled by the coordinating session on 2026-11-25. Written for the game and not yet built or run (issue #51 slice B4); the rest of War is not built.
 
+**A War Quest dungeon has eight floors (ruled 2026-12-23, not built).** The project owner approved it with the bosses of the last floors, "Yes, all six":
+
+| Floors | What the player does |
+| :-- | :-- |
+| 1 to 3, the army | Every squad is Elite or higher, and there are no more squads than usual. The stairs open when 80% are dead |
+| 4 to 7, the siege weapons | Four weapons on each floor, marked on the floor map from the start. They fire at the player, with a marked circle first. The stairs open when all four are destroyed |
+| 8, the battlefield | The Siege Commander |
+
+A finished part stays finished after a death. Three army floors rather than two or five is to be looked at again once the first battlefield has been played. **Its timer is that of any dungeon of eight floors**, ten days and 1.6 for each floor, so about 23 days before the empire tree's days; a Rift's follows its four floors in the same way. In the simulation, against War alone, a siege's timer runs out on its city 12 times in a campaign of 21 sieges today. With eight floors and this timer it does so twice in 12 sieges, and with a timer as long as today's almost never, so the siege would threaten nobody. Eight floors raise the campaigns won against War alone from 13% to 46%, where the other three Cataclysms lie between 36% and 54%. That is the simulation and not play, and it knows nothing of the battlefield: if that is harder than an ordinary floor, War is harder than these figures say.
+
 The owner, 2026-10-16, verbatim: "The only quest dungeons that will be sieges are Wars. So this should be fine and provide the player with a bit of an incentive to address them asap." And, the same day: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type."
 
   
@@ -8371,7 +8443,7 @@ Clearing the Void's dungeons takes void stacks off the city they stand on, while
 
   
 
-**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. The way out is in the middle too, and is not there until the boss is dead. From the player's first action to the end of the fight it pulls the player towards the middle at 1 meter a second, and a lit seal stops the pull, as an immunity to crowd control does. Its attacks are each marked on the floor first. Smash, at a player within 6 meters, hits a third of a circle in front of it, and every third Smash hits all the way round it. Black Shot, at a player further away, is one slow ball that flies down a marked lane to the wall. Erase, three times in every 30 seconds, marks a tenth of the room on the player, a wedge from the middle to the wall, which then hurts to stand on for 30 seconds; the floor is never removed, and one lit seal is always left clear of it. Devour hits every 30 seconds, and the boss bar counts down to it. The lit seals flash for 5 seconds, everything in the room is dragged towards the middle at 3.5 meters a second for 2 seconds while the whole floor is marked, and then everything that is not on a lit seal is hit; the boss rests for 3 seconds after it. The seal the player used, or the lit one nearest them if they used none, is then dark for 90 seconds, so two seals are always lit. A dark seal is ordinary floor. An arrow at the edge of the screen points at each lit seal that is out of sight. Devour's hit is 1200% of the boss's weapon damage and meets the player's defenses like any other. On a character at the end of difficulty tier 1 it takes a third of maximum health, 85% on a critical strike, so it does not kill one at full health. At 60% of its health it roars for 2.5 seconds, taking 90% less damage meanwhile, and again at 25%; from the second roar Erase marks a second wedge straight across the room from the first. From 60% of its health its voidlings join: each Devour raises one Voidling out of each dark seal, the seal it has just put out among them, so three at most. It climbs for 1.5 seconds, in which it neither strikes nor clings and can be struck, and then runs at the player. One that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal, which takes all of them off at once. When the Void Nexus dies its voidlings die with it, those that cling fall off, and none of them pays anything. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Its loot is moved off the way out, which takes the player on contact. A fight left and loaded again goes on at the player's first action from the second it was saved, with the same seals dark, and from before a Devour's warning if one had begun; its burning wedges are gone. The whole fight is built since 2026-12-22, and since then the Void Nexus is the boss of the Void's arena in a campaign as well as in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
+**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. The way out is in the middle too, and is not there until the boss is dead. From the player's first action to the end of the fight it pulls the player towards the middle at 1 meter a second, and a lit seal stops the pull, as an immunity to crowd control does. Its attacks are each marked on the floor first. Smash, at a player within 6 meters, hits a third of a circle in front of it, and every third Smash hits all the way round it. Black Shot, at a player further away, is one slow ball that flies down a marked lane to the wall. Erase, three times in every 30 seconds, marks a tenth of the room on the player, a wedge from the middle to the wall, which then hurts to stand on for 30 seconds; the floor is never removed, and one lit seal is always left clear of it. Devour hits every 30 seconds, and the boss bar counts down to it. The lit seals flash for 5 seconds, everything in the room is dragged towards the middle at 3.5 meters a second for 2 seconds while the whole floor is marked, and then everything that is not on a lit seal is hit; the boss rests for 3 seconds after it. The seal the player used, or the lit one nearest them if they used none, is then dark for 90 seconds, so two seals are always lit. A dark seal is ordinary floor. An arrow at the edge of the screen points at each lit seal that is out of sight. Devour's hit is 1200% of the boss's weapon damage and meets the player's defenses like any other. On a character at the end of difficulty tier 1 it takes a third of maximum health, 85% on a critical strike, so it does not kill one at full health. At 60% of its health it roars for 2.5 seconds, taking 90% less damage meanwhile, and again at 25%; from the second roar Erase marks a second wedge straight across the room from the first. From 60% of its health its voidlings join: each Devour raises one Voidling out of each dark seal, the seal it has just put out among them, so three at most. It climbs for 1.5 seconds, in which it neither strikes nor clings and can be struck, and then runs at the player. One that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal, which takes all of them off at once. When the Void Nexus dies its voidlings die with it, those that cling fall off, and none of them pays anything. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Its loot is moved off the way out, which takes the player on contact. When the fight begins the camera moves back to 12 meters by itself within a second, and at the end, or when the player dies or leaves the room, it returns to where it was; one turn of the mouse wheel during the fight and the distance is the player's own for the rest of it, the end included (the project owner, 2026-12-23). No other boss moves the camera. A fight left and loaded again goes on at the player's first action from the second it was saved, with the same seals dark, and from before a Devour's warning if one had begun; its burning wedges are gone. The whole fight is built since 2026-12-22, and since then the Void Nexus is the boss of the Void's arena in a campaign as well as in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
 
   
 
