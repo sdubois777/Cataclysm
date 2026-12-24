@@ -477,8 +477,8 @@ bool UCataclysmEnemyModifiers::PhaseStep(AActor* Character, float StepSeconds)
 
 	// A DEAD CREATURE DOES NOT TELEPORT, the same guard the aura step carries
 	// and for the same reason: a step already in flight would otherwise land
-	// after the creature died.
-	if (UCataclysmSkillEffects::IsDead(Enemy))
+	// after the creature died. NOR DOES A HOLLOW'S SLEEPING BOSS, who lies where he is until the last seal shuts.
+	if (UCataclysmSkillEffects::IsDead(Enemy) || Enemy->bAsleepForTheFloorRule)
 	{
 		return false;
 	}

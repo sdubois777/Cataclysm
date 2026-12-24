@@ -294,6 +294,11 @@ TArray<FIntPoint> FCataclysmHollowSeal::CrackCells(const FCataclysmFloorPlan& Pl
 			continue;
 		}
 		const FIntPoint Cell = Plan.CellAt(Index);
+		if (FMath::Max(FMath::Abs(Cell.X - Plan.Exit.X), FMath::Abs(Cell.Y - Plan.Exit.Y)) <= 1)
+		{
+			// NOT ON THE STAIRS NOR BESIDE THEM, where a last floor's boss lies.
+			continue;
+		}
 		const double Away = FVector2D(Cell - Seal).Size() * CellCm;
 		if (Away >= RiseNearestCm && Away <= RiseFarthestCm)
 		{

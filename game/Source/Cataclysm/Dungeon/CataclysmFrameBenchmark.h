@@ -39,6 +39,9 @@ namespace CataclysmFrameBenchmark
 	constexpr int32 MeasuredFrames = 4500;
 
 	constexpr int32 PackSize = 24;
+
+	/** `-CataclysmBenchmarkPack=<count>` fights another number of them, at least one group and at most this many. */
+	constexpr int32 MostInThePack = 120;
 	constexpr int32 MinionCount = 8;
 	constexpr int32 DropsToStartWith = 20;
 

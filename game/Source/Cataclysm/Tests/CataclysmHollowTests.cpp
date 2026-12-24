@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmRiftAltarCharacter.h"
 #include "Character/CataclysmVoidlingCharacter.h"
@@ -506,6 +507,8 @@ bool FCataclysmHollowPlacesTest::RunTest(const FString& Parameters)
 					const double Away = FVector2D(Cell - Seals[One]).Size() * FCataclysmFloorGenerator::CellSizeCm;
 					OutsideTheBand += Away >= FSeal::RiseNearestCm && Away <= FSeal::RiseFarthestCm ? 0 : 1;
 					Wrong += Plan.IsFloor(Cell) ? 0 : 1;
+					// AND NOT ON THE STAIRS NOR BESIDE THEM.
+					Wrong += FMath::Max(FMath::Abs(Cell.X - Plan.Exit.X), FMath::Abs(Cell.Y - Plan.Exit.Y)) > 1 ? 0 : 1;
 					Least = FMath::Min(Least, FVector2D::DotProduct(FVector2D(Cell - Seals[One]).GetSafeNormal(),
 																	FVector2D(Rise[0] - Seals[One]).GetSafeNormal()));
 				}
@@ -652,7 +655,8 @@ bool FCataclysmHollowWavesTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmHollowTest;
 	using FSeal = FCataclysmHollowSeal;
-	const FAHollow Hollow(*this, {}, 1.0f);
+	// WITH SHADOWY ENEMIES ON IT, which leaves the waves as they are and shrouds the floor's own.
+	const FAHollow Hollow(*this, {FName(UCataclysmDungeonModifierEffects::ShadowyEnemiesKey)}, 1.0f);
 	if (!Hollow.bUsable)
 	{
 		return false;
@@ -679,7 +683,13 @@ bool FCataclysmHollowWavesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("each within 15 m of the seal"),
 				 FVector::Dist2D(Risen->GetActorLocation(), Hollow.Seal(0)) < 1500.0);
 		TestFalse(TEXT("and pays like any other"), Risen->bDiesUnpaid);
+		TestFalse(TEXT("**and can be hurt under Shadowy Enemies**"), Risen->bShrouded);
 	}
+	TestTrue(TEXT("CONTROL: the floor's own cannot, out of the light"),
+			 Mode->FloorEnemies.ContainsByPredicate([](const TObjectPtr<ACataclysmEnemyCharacter>& One)
+			 {
+				 return IsValid(One) && One->bShrouded;
+			 }));
 	Hollow.StandAt(Hollow.Seal(0));
 	Hollow.Beat(10.0f);
 	TestEqual(TEXT("**stepped on again it does not come again**"), Hollow.OfTheWaves().Num(), 20);
@@ -740,6 +750,10 @@ bool FCataclysmHollowLastFloorTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**it sleeps before the first beat**"), Boss->bAsleepForTheFloorRule);
 	TestTrue(TEXT("it does nothing"), UCataclysmSkillEffects::CannotAct(Boss));
 	TestTrue(TEXT("it is nobody's target"), UCataclysmTargeting::IsNeverATarget(Boss));
+	TestTrue(TEXT("**its modifier rows strike nobody**"), Boss->TakesNoHostileAction());
+	Boss->ModifierRows = {FName(UCataclysmEnemyModifiers::PhasewalkerRow)};
+	TestFalse(TEXT("**nor do they move it**"),
+			  UCataclysmEnemyModifiers::PhaseStep(Boss, UCataclysmEnemyModifiers::PhasewalkerIntervalSeconds));
 	UCataclysmSkillEffects::ApplyHit(Hollow.Player, Boss, 100000.0f);
 	Boss->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
 	TestEqual(TEXT("**and nothing hurts it**"), Health(), Full);
@@ -752,6 +766,9 @@ bool FCataclysmHollowLastFloorTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("**two seconds later it is awake**"), Boss->bAsleepForTheFloorRule);
 	TestFalse(TEXT("and acts"), UCataclysmSkillEffects::CannotAct(Boss));
 	TestFalse(TEXT("and can be aimed at"), UCataclysmTargeting::IsNeverATarget(Boss));
+	TestFalse(TEXT("and its rows are its own again"), Boss->TakesNoHostileAction());
+	TestTrue(TEXT("CONTROL: awake it phases"),
+			 UCataclysmEnemyModifiers::PhaseStep(Boss, UCataclysmEnemyModifiers::PhasewalkerIntervalSeconds));
 	TestTrue(TEXT("the boss still holds the stairs"),
 			 Mode->StairsSealedBy() == TArray<FName>({FName(ACataclysmDungeonGameMode::FloorBossSealKey)}));
 	TestFalse(TEXT("and the floor is not finished"), Mode->IsTheQuestFloorFinished());

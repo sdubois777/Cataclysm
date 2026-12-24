@@ -44,6 +44,9 @@ the progress, voidlings only between the waves, the shut seal as a light, and th
 - **The Boss of a wave ends what a boss's death ends**: the stacks of Raw Sewage, Wasting Sickness and the other modifiers that name a boss. It is not the floor's
   boss, holds no stairs and drops what a creature of its rung drops.
 - Creatures still under a mark when the game is saved climb out after the load.
+- **Under Shadowy Enemies what a rule sends is never shrouded**, so the waves can be hurt at an open seal, which gives no light; the floor's own half is shrouded.
+- A floor is counted as cleared, for its clear time and Trial of Endurance, when its own creatures and those of the waves then standing are dead, also before the
+  seals are shut.
 - Where a floor has no two places 8 cells apart with room round them, the lights are given up first, then the distance is halved, then the room; a test prints
   how often on 200 floors of each kind.
 - **Four modifiers are never drawn for a Hollow**, chosen after reading every one of them: Lightforged Walls, Those in the Dark, Supply Lines and, at tier 1, the
@@ -82,6 +85,14 @@ goes for the Quest dungeons first:
 
 The cities lost change by at most 0.08 a campaign. The simulation's switch is `death_resolves_quest_dungeon`.
 
+**Why it changes so little:** the simulated player dies in a Quest dungeon less than once a campaign: 0.95 times against Demonic alone, 0.79 against War, 0.48
+against Death, 0.31 against the Void (1,000 campaigns each) and 0.76 against all four (300 campaigns). A player who dies there more often pays more, and the
+figures say nothing about that.
+
+**War's row needs its Quest dungeon of eight floors, which is not built.** With the siege as it is built today, the rule on the last boss, and a
+death leaving the dungeon as it was, War alone is won 13.5% and 20.4% of the time in the same two orders. With a death
+resolving it the second is 20.0%; the first was not measured.
+
 ---
 
 ## 2026-12-23 — Every Quest dungeon defeated takes the strength of one ordinary dungeon off the last boss
@@ -116,6 +127,10 @@ adds 0.1 to 1.9 points to what it was without that:
 | War alone | 45.6%, 44.3% | 56.3%, 55.5% |
 | The Void alone | 47.8%, 47.8% | 54.0%, 54.1% |
 | All four at once | 23.3%, 25.1% | 26.3%, 26.9% |
+
+**War's row needs its Quest dungeon of eight floors, which is not built.** With the siege as it is built today, the rule on the last boss, and a
+death leaving the dungeon as it was, War alone is won 13.5% and 20.4% of the time in the same two orders. With a death
+resolving it the second is 20.0%; the first was not measured.
 
 **The price:** each Cataclysm alone is won more often. If play shows it is too easy, the last boss is made stronger for all of them alike. The rule is built
 before the shorter Quest dungeons, and until those are built the figures above do not hold.

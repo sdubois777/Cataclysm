@@ -173,6 +173,7 @@ namespace CataclysmFrameBenchmarkRun
 		int32 SavesBefore = 0;
 		FString ChangeTo;
 		int32 RestFrames = 0;
+		int32 PackWanted = PackSize;
 		std::atomic<bool> bWritten{false};
 		bool bEnding = false;
 	};
@@ -441,6 +442,8 @@ namespace CataclysmFrameBenchmarkRun
 		}
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkChangeTo="), Run.ChangeTo);
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkRest="), Run.RestFrames);
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkPack="), Run.PackWanted);
+		Run.PackWanted = FMath::Clamp(Run.PackWanted, GroupSize, MostInThePack);
 		const int32 Worn = WearGear(Player);
 		const int32 Points = SpendPassives(*State);
 
@@ -477,7 +480,7 @@ namespace CataclysmFrameBenchmarkRun
 		// THE FLOOR'S OWN CREATURES NEAR THE SPOT ARE THE PACK'S FIRST, and the rest of it is made.
 		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
 		{
-			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Run.Pack.Num() < PackSize)
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Run.Pack.Num() < Run.PackWanted)
 			{
 				const FIntPoint Apart = Run.Floor->CellOfWorld(Enemy->GetActorLocation()) - Spot;
 				if (Apart.X * Apart.X + Apart.Y * Apart.Y <= PackRadiusCells * PackRadiusCells)
@@ -488,7 +491,7 @@ namespace CataclysmFrameBenchmarkRun
 			}
 		}
 		const int32 FromTheFloor = Run.Pack.Num();
-		for (int32 Tries = 0; Run.Pack.Num() < PackSize && Tries < PackSize * 2; ++Tries)
+		for (int32 Tries = 0; Run.Pack.Num() < Run.PackWanted && Tries < Run.PackWanted * 2; ++Tries)
 		{
 			AddToThePack(Run, Mode);
 		}
@@ -517,7 +520,7 @@ namespace CataclysmFrameBenchmarkRun
 			   Seed, Spot.X, Spot.Y, Mode.FloorEnemies.Num(), Run.Pack.Num(), FromTheFloor, Run.Minions.Num(),
 			   Run.LastDrops, State->GetCharacterLevel(), Worn, Points, *FString::Join(Modifiers, TEXT(", ")));
 		LogSettings();
-		if (Run.Pack.Num() < PackSize || Run.Minions.Num() < MinionCount)
+		if (Run.Pack.Num() < Run.PackWanted || Run.Minions.Num() < MinionCount)
 		{
 			End(ExitSceneBroke, TEXT("the pack or the minions could not all be made"));
 			return false;
@@ -569,7 +572,7 @@ namespace CataclysmFrameBenchmarkRun
 		if (Run.Frame % FramesPerDeath == FramesPerDeath - 1)
 		{
 			// THE OLDEST DIES, so every creature lives about as long as the next.
-			if (Run.Pack.Num() > PackSize - GroupSize)
+			if (Run.Pack.Num() > Run.PackWanted - GroupSize)
 			{
 				ACataclysmEnemyCharacter* Oldest = Run.Pack[0].Get();
 				Run.Pack.RemoveAt(0);
@@ -579,7 +582,7 @@ namespace CataclysmFrameBenchmarkRun
 			KeepTheMinions(Run);
 			KeepTheDrops(Run);
 		}
-		if (ArrivesOn(Run.Frame) && Run.Pack.Num() < PackSize)
+		if (ArrivesOn(Run.Frame) && Run.Pack.Num() < Run.PackWanted)
 		{
 			AddToThePack(Run, Mode);
 		}

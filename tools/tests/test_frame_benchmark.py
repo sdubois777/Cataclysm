@@ -190,11 +190,16 @@ def test_a_change_of_weapon_in_the_fight_reaches_the_game(tmp_path: pathlib.Path
     assert "-CataclysmBenchmarkRest=240" in command
 
 
+def test_the_packs_size_reaches_the_game_only_when_asked_for(tmp_path: pathlib.Path) -> None:
+    assert "-CataclysmBenchmarkPack=60" in bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path, pack=60)
+    assert not any("Pack=" in word for word in bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path))
+
+
 def test_the_tool_and_the_game_spell_the_switches_and_the_file_alike() -> None:
     """The two halves meet only on these words, and a run that misses one records nothing."""
     source = (REPO_ROOT / "game/Source/Cataclysm/Dungeon/CataclysmFrameBenchmark.cpp").read_text(encoding="utf-8")
     for word in ('TEXT("-CataclysmBenchmark=")', 'TEXT("-CataclysmBenchmarkWeapon=")', 'TEXT("-CataclysmBenchmarkOut=")',
-                 'TEXT("-CataclysmBenchmarkChangeTo=")', 'TEXT("-CataclysmBenchmarkRest=")', f'TEXT("{bench.CSV_NAME}")',
+                 'TEXT("-CataclysmBenchmarkChangeTo=")', 'TEXT("-CataclysmBenchmarkRest=")', 'TEXT("-CataclysmBenchmarkPack=")', f'TEXT("{bench.CSV_NAME}")',
                  'Scene != TEXT("fight")', "FRAME BENCHMARK SETTINGS: %s", "FRAME BENCHMARK DONE", 'TEXT("-UserDir=")'):
         assert word in source
     for name in bench.OWNERS_SETTINGS:

@@ -155,7 +155,7 @@ struct CATACLYSM_API FCataclysmHollowSeal
 	/**
 	 * `Count` cracks round the seal on `Seal`, spread over all its sides: between `RiseNearestCm` and `RiseFarthestCm` from it
 	 * and no longer a walk than twice that. Where the floor has fewer such cells some are named twice, and where it has none
-	 * the nearest cells outside the seal are taken.
+	 * the nearest cells outside the seal are taken. Never the stairs nor a cell beside them.
 	 */
 	static TArray<FIntPoint> CrackCells(const FCataclysmFloorPlan& Plan, FIntPoint Seal, int32 Count, FRandomStream& Stream);
 

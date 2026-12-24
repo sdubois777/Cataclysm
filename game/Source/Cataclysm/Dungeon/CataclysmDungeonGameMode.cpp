@@ -8572,6 +8572,8 @@ void ACataclysmDungeonGameMode::StepTheHollow(ACataclysmPlayerCharacter* Player)
 			{
 				QuestFloorLastPartAt = Middle;
 				MakeALightOfTheShutSeal(Index);
+				// THOSE STILL UNDER A MARK DO NOT COME: voidlings rise only while a seal is held.
+				HollowRising.RemoveAll([](const FHollowRiser& Riser) { return Riser.Place == INDEX_NONE; });
 				TakeTheVoidlingsOff(TEXT("a shut seal"));
 				UE_LOG(LogCataclysm, Log, TEXT("Hollow: seal %d is shut, %d of %d on floor %d"), Index + 1, HollowSealsShut(),
 					   HollowSeals.Num(), FloorNumber);
@@ -15975,7 +15977,8 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 	// EVERY FLOOR CREATURE SHROUDED UNLESS A LIGHT REACHES IT, measured flat, a light a voidling is taken off in as much
 	// as this rule's own (`StandsInALight`, the coordinating session, 2026-12-21). Not a creature a rule raised, and not
 	// one that cannot be hurt anyway: neither is a creature the floor put there, and the word under its bar would say
-	// something untrue of it.
+	// something untrue of it. NOR ONE OF A HOLLOW'S WAVES, which a rule sends too: sixty that nothing can hurt would stand
+	// round a player who has to stay on a seal that gives no light yet.
 	const FVector Feet = Player->GetActorLocation();
 	const bool bOrb = FloorBrief.Modifiers.Contains(FName(Effects::BlackestShadowKey));
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
@@ -15989,7 +15992,7 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 			continue;
 		}
 		const FVector At = Creature->GetActorLocation();
-		const bool bLit = !bRow || Creature->bRaisedByARule || Creature->bCannotBeHurt
+		const bool bLit = !bRow || Creature->bRaisedByARule || Creature->bFromAHollowsWave || Creature->bCannotBeHurt
 			|| CreaturesRaisedByARule.Contains(Creature) || ShadowFireSecondsLeft.Contains(Creature)
 			|| (bOrb && FVector::Dist2D(At, Feet) <= Effects::BlackestShadowLightCm) || StandsInALight(At);
 		if (Creature->bShrouded == bLit)

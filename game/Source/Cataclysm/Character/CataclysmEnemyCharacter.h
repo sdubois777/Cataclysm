@@ -1629,9 +1629,10 @@ public:
 		// long as the player stays away, so a modifier aura or charge of its own would be a second attack. Issue #2740.
 		// AND A CATACLYSM ARENA'S BOSS THAT IS STILL WAITING FOR THE PLAYER'S FIRST ACTION, which also pauses its modifier
 		// rows (`bWaitsForThePlayersFirstAction`).
-		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands.
+		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands. AND A HOLLOW'S SLEEPING BOSS, whose modifier
+		// rows would otherwise strike a player who holds a seal near him.
 		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
-			|| bWaitsForThePlayersFirstAction || bClimbing;
+			|| bWaitsForThePlayersFirstAction || bClimbing || bAsleepForTheFloorRule;
 	}
 
 	/**
