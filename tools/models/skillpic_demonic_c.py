@@ -29,13 +29,13 @@ def put_whip_grip(turn, place, big=1.0):
 
 #: Letters of no real script: strokes in a box from -1 to 1, each a row of places.
 LETTERS = (
-    (((-0.6, 1), (-0.6, -1)), ((-0.6, 0.6), (0.6, 0.1), (-0.3, -0.35))),
-    (((0, 1), (0, -1)), ((-0.7, 0.5), (0, 0.05), (0.7, 0.5)), ((-0.45, -0.6), (0.45, -0.6))),
-    (((-0.6, -1), (0, 1), (0.6, -1)), ((-0.75, -0.1), (0.75, 0.15))),
-    (((0.5, 1), (-0.5, 0.35), (0.5, -0.3), (-0.4, -1)), ((0.0, 0.05), (-0.75, -0.25))),
-    (((-0.5, 1), (-0.5, -0.4), (0.6, -1)), ((0.55, 0.9), (0.55, 0.0)), ((-0.5, 0.2), (0.55, 0.45))),
-    (((0, 1), (-0.65, 0.2), (0, -0.5), (0.65, 0.2), (0, 1)), ((0, -0.5), (0, -1))),
-    (((-0.7, 0.8), (0.7, 0.8)), ((0.1, 0.8), (-0.2, -0.2), (0.4, -1)), ((-0.6, -0.4), (0.5, -0.2))),
+    (((-0.7, 0.9), (0.1, 0.35), (-0.5, -0.3), (0.7, -1)), ((0.65, 0.95), (0.35, 0.1)), ((-0.75, -0.75), (-0.2, -0.9))),
+    (((0, 1), (0, -1)), ((-0.75, 0.55), (0, 0.05), (0.75, 0.55)), ((-0.45, -0.6), (0.45, -0.6)), ((-0.3, 1), (0.3, 1))),
+    (((-0.8, 0.2), (0, 1), (0.8, 0.2)), ((0, 1), (0, -0.4)), ((-0.6, -0.2), (0, -1), (0.6, -0.2))),
+    (((0.5, 1), (-0.5, 0.35), (0.5, -0.3), (-0.4, -1)), ((-0.75, 0.9), (-0.2, 0.7)), ((0.3, -0.8), (0.75, -0.95))),
+    (((-0.7, 1), (-0.25, -0.1), (-0.7, -1)), ((0.7, 1), (0.25, -0.1), (0.7, -1)), ((-0.25, -0.1), (0.25, -0.1))),
+    (((0, 1), (-0.65, 0.2), (0, -0.5), (0.65, 0.2), (0, 1)), ((0, -0.5), (0, -1)), ((-0.45, -0.85), (0.45, -0.85)), ((0, 0.45), (0, 0.0))),
+    (((-0.7, 0.8), (0.7, 0.8)), ((0.1, 0.8), (-0.2, -0.2), (0.4, -1)), ((-0.6, -0.4), (0.5, -0.2)), ((-0.6, 0.8), (-0.8, 0.3))),
 )
 
 
@@ -59,18 +59,18 @@ def crooked(a, b, rng, many=11, off=5.0):
 def hex_of_cinders():
     """A ring of burning letters closes round a demon whose skin breaks into glowing flakes."""
     imp("stands", _rotation((0, 0, -8)), (0, 0, 0), 0.92)
-    for high, reach, many, size, first in ((70, 41, 11, 9.5, 0),):
+    for high, reach, many, size, first in ((66, 46, 15, 6.6, 0),):
         for k in range(many):
             a = 2 * np.pi * k / many + 0.2
-            middle = np.array((reach * np.cos(a), reach * np.sin(a), high + 5 * np.cos(a)))
+            middle = np.array((reach * np.cos(a), reach * np.sin(a), high + 11 * np.cos(a)))
             front = np.sin(a) < 0.15
-            letter(k + first, middle, (-np.sin(a), np.cos(a), 0) if front else (np.sin(a), -np.cos(a), 0), (0, 0, 1), size, 0.95, line=1.0 if front else 0.35, back=0.35)
+            letter(k + first, middle, (-np.sin(a), np.cos(a), 0) if front else (np.sin(a), -np.cos(a), 0), (0, 0, 1), size, 0.80, line=1.0 if front else 0.45, back=0.6)
     rng = np.random.default_rng(3)
     at = np.stack((rng.normal(0, 17, 200), rng.normal(-6, 9, 200), rng.uniform(40, 120, 200)), 1)
     s.flakes(at, rng.uniform(0.4, 1.7, 200), s.light_itself((1.0, 0.09, 0.012), 6), 6)
     light((0, -34, 72), 1.0e5, 14, BLOOD_RED)
     s.lights((0, 0, 75), 95, 0.5, key=1.1)
-    s.straight_view(116, (0, 0, 76), 11)
+    s.straight_view(122, (0, 0, 73), 23)
 
 
 def malefice():
@@ -82,8 +82,16 @@ def malefice():
     put_wand(turn, tip - turn @ np.array((0, 0, 31)) * 1.0, 1.0, coal=14, fuel=0.7)
     goal = np.array((8.0, 14, 16))
     imp("stands", _rotation((0, 0, -30)), goal - np.array((0, 0, 78)) * 0.50, 0.50)
-    p = crooked(tip, goal, rng, 9, 3.4)
-    s.fuel_tube(p, np.full(len(p), 1.0), back=0.75, line=1.0)
+    p = crooked(tip, goal, rng, 13, 2.6)
+    s.fuel_tube(p, np.interp(np.linspace(0, 1, len(p)), (0, 0.5, 1), (1.15, 0.75, 0.35)) * (1 + 0.5 * noise(p, 3, 2)), back=0.8, line=0.9)
+    for _ in range(13):
+        # THIN BRANCHES leave it at its corners, as from lightning, and a second thread runs along it.
+        first = int(rng.uniform(0.05, 0.9) * len(p))
+        end = p[first] + (goal - tip) * rng.uniform(0.10, 0.26) + rng.normal(0, 7, 3)
+        side = crooked(p[first], end, rng, 6, 1.2)
+        s.fuel_tube(side, np.linspace(0.42, 0.03, len(side)), back=0.6, line=0.35)
+    q = crooked(tip, goal, rng, 17, 3.6)
+    s.fuel_tube(q, np.linspace(0.35, 0.15, len(q)), back=0.6, line=0.4)
     black = s.charred(3, 0, 0.05, (0.004, 0.003, 0.003), (0.03, 0.022, 0.02))
     for x, y, z, turn in ((39, 40, 34, -40), (41, 32, -17, -30)):
         other = np.array((x, y, z), float)
@@ -100,21 +108,26 @@ def malefice():
 
 
 def anathema():
-    """Burning letters fall from above; one is branded on the brow of the demon before us, whose eyes glow red."""
-    big = 1.0
-    things = imp("bound", _rotation((0, 0, 0)), (0, 0, 0), big)
+    """One large burning letter falls on a demon that looks up at us; its brow is branded already and its eyes glow red."""
+    things = imp("stands", _rotation((0, 0, -4)), (0, 0, 0), 1.0)
     head = top_of(things, (0.0, 0), 5.0)
-    letter(2, head + (0, -9, -4), (1, 0, 0), (0, 0.35, 0.94), 7.0, 1.0, line=1.4, front=0.5)
+    # THE BROW is the foremost place of the skull a little under its crest.
+    c = np.concatenate([s.as_it_is(k) for k in things])
+    c = c[(np.abs(c[:, 0] - head[0]) < 3) & (np.abs(c[:, 2] - head[2] + 13) < 2)]
+    brow = np.array((head[0], c[:, 1].min() - 1.2, head[2] - 12))
+    letter(1, brow, (1, 0, 0), (0, 0.45, 0.89), 5.2, 0.75, line=1.5, front=0.7)
     rng = np.random.default_rng(5)
-    for k, (x, z, size) in enumerate(((-28, 34, 9), (2, 44, 10), (29, 29, 9), (-39, 9, 6.5), (38, 2, 6))):
-        middle = head + np.array((x, 4 + 5 * (k % 2), z - 6.0))
-        letter(k + 3, middle, (np.cos(0.2 * (k - 2)), 0, np.sin(0.2 * (k - 2))), (-np.sin(0.2 * (k - 2)), 0, np.cos(0.2 * (k - 2))), size, 1.05, line=0.75, back=0.5)
-        t = np.linspace(0, 1, 16)
-        for off in (-0.45, 0.3):
-            s.fuel_tube(np.stack((middle[0] + off * size + 0 * t, middle[1] + 3 + 0 * t, middle[2] + size * 1.1 + 20 * rng.uniform(0.7, 1.2) * t), 1), 0.35 * (1 - t) + 0.03, back=0.35, line=0.10)
-    light(head + (0, -22, 14), 5e4, 8, BLOOD_RED)
-    s.lights(head, 80, 0.8, key=1.3)
-    s.straight_view(100, head + (0, 0, 7), 3)
+    for k, (x, z, size) in enumerate(((1, 41, 15.5), (-37, 27, 7.5), (38, 21, 7.0))):
+        middle = head + np.array((x, 3 + 5 * (k % 2), z - 6.0))
+        letter((2, 3, 5)[k], middle, (np.cos(0.1 * k), 0, np.sin(0.1 * k)), (-np.sin(0.1 * k), 0, np.cos(0.1 * k)), size, 0.125 * size, line=0.85, back=0.8)
+        for _ in range(9 if k else 24):
+            # THE FALL: fine unequal streaks of heat above it.
+            t = np.linspace(0, 1, 16)
+            off = rng.uniform(-0.6, 0.6) * size
+            s.fuel_tube(np.stack((middle[0] + off + 0 * t, middle[1] + 3 + 0 * t, middle[2] + size * rng.uniform(0.2, 1.0) + size * rng.uniform(0.7, 2.2) * t), 1), rng.uniform(0.10, 0.34) * (1 - t) + 0.02, back=0.45, line=0.06)
+    light(head + (0, -30, 22), 6e4, 8, BLOOD_RED)
+    s.lights(head, 80, 0.8, key=1.5)
+    s.straight_view(112, head + (0, 0, 7), 6)
 
 
 def foul_wake():
@@ -161,7 +174,11 @@ def basic_wand():
     put_wand(turn, tip - turn @ np.array((0, 0, 31)), 1.0, coal=9)
     t = np.linspace(0, 1, 24)
     spark = np.array((21.0, 0, 18))
-    s.fuel_tube(spark - way * (13 * (1 - t))[:, None], np.interp(t, (0, 0.85, 1), (0.1, 1.3, 0.3)), back=0.9, line=0.8)
+    s.fuel_tube(spark - way * (5 * (1 - t))[:, None], np.interp(t, (0, 0.75, 1), (0.1, 1.15, 0.2)), back=0.9, line=0.7)
+    rng = np.random.default_rng(4)
+    for _ in range(16):
+        long, off = rng.uniform(6, 21), rng.normal(0, 0.9, 3)
+        s.fuel_tube(spark - way * (long * (1 - t))[:, None] + off * (1 - t)[:, None] * (1 + np.sin(5 * t))[:, None], rng.uniform(0.10, 0.36) * np.interp(t, (0, 0.8, 1), (0.05, 1, 0.6)), back=0.6, line=rng.uniform(0.1, 0.5))
     s.fuel_tube(spark - way * (30 * (1 - t))[:, None] + (0, 3, 0), np.interp(t, (0, 1), (0.3, 1.1)), back=0.45)
     light(spark, 1.0e4, 2, BLOOD_RED)
     s.lights((0, 0, 0), 55, 0.4, key=1.5)
@@ -193,8 +210,8 @@ def searing_lash():
     turn = frame(way, (0.9, -0.3, 0))
     put_whip_grip(turn, hold, 1.0)
     p = spline(np.array((hold + turn @ np.array((0, 0, 15)), (-24, 0, 6), (-12, 0, 29), (9, 0, 33), (18, 0, 14), (10, 0, -5), (20, 0, -22), (38, 0, -14.0))), 160)
-    burning_lash(p, 2.5, 0.35)
-    snap(p[-1], 12, np.random.default_rng(4))
+    burning_lash(p, 3.1, 0.35, 10.0, 1.0)
+    snap(p[-1], 13, np.random.default_rng(4), way=(0.9, 0.2))
     s.lights((0, 0, 0), 75, 0.4, key=1.4)
     s.straight_view(92, (-1, 0, 1))
 
@@ -203,7 +220,7 @@ def the_gathering():
     """Many burning cords go out to all sides from one fist, each with a hook at its end."""
     things, grips = person("raises", _rotation((0, 0, 0)))
     at = grips["r"][1]
-    only_near(things, at + (0, 0, -20), 24)
+    only_near(things, at + (0, 0, -20), 70)
     rng = np.random.default_rng(4)
     for k in range(8):
         # EACH CORD goes its own way, some toward us and some away, and carries an iron hook.
@@ -211,12 +228,12 @@ def the_gathering():
         far = rng.uniform(41, 53)
         out, side = np.array((np.cos(a), rng.uniform(-0.75, 0.35), np.sin(a))), np.array((-np.sin(a), 0, np.cos(a)))
         q = np.linspace(0, 1, 40)
-        p = at + (0, -2, 0) + out * (far * q)[:, None] + side * (rng.uniform(-6, 6) * np.sin(np.pi * q) + rng.uniform(-2.5, 2.5) * np.sin(2 * np.pi * q))[:, None]
+        p = at + (0, -2, 0) + out * (far * q)[:, None] + side * (rng.choice((-1, 1)) * rng.uniform(5, 11) * np.sin(np.pi * q) + rng.uniform(-5, 5) * np.sin(2 * np.pi * q))[:, None]
         burning_lash(p, 1.75, 0.8)
         f = Field((-8, -3, -4), (8, 3, 17), 0.3)
         b = np.linspace(np.pi, -0.35 * np.pi, 30)
         f.add(Tube(np.vstack(((-4.6, 0, -2), np.stack((4.6 * np.cos(b), 0 * b, 6 + 5.4 * np.sin(b)), 1))), np.interp(np.linspace(0, 1, 31), (0, 0.6, 1), (1.0, 1.05, 0.08))), 0.3)
-        s.solid("hook", f, s.black_steel(2.2), (0.04, 1.5), frame(p[-1] - p[-3], side) * 1.15, p[-1] + out * 1.5 + side * 4.6 * 1.15)
+        s.solid("hook", f, s.black_steel(1.2), (0.08, 1.5), frame(p[-1] - p[-3], side * (-1) ** k) * 0.95, p[-1] + out * 1.5 + side * (-1) ** k * 4.6 * 0.95)
     light(at + (0, -8, 6), 3e4, 4)
     s.lights(at, 80, 0.8, key=1.2)
     s.straight_view(124, at + (0, 0, 6))
@@ -256,8 +273,8 @@ def tether():
     a, b = ends
     t = np.linspace(0, 1, 60)[:, None]
     line = a + (b - a) * t - np.array((0, 0, 7.0)) * (4 * t * (1 - t))
-    chain(line, 1.75, s.charred(2.2, 9, 0.2, (0.05, 0.022, 0.016), (0.42, 0.16, 0.09), None, 0.66), 0.4)
-    s.fuel_tube(line[14:46] + (0, 1.5, 0), np.interp(np.linspace(-1, 1, 32), (-1, 0, 1), (0.05, 0.45, 0.05)), line=0.7, back=0.3)
+    chain(line, 2.7, s.charred(3.4, 5, 0.12, (0.030, 0.018, 0.014), (0.26, 0.13, 0.09), None, 0.66), 0.4)
+    s.fuel_tube(line[14:46] + (0, 1.5, 0), np.interp(np.linspace(-1, 1, 32), (-1, 0, 1), (0.05, 0.30, 0.05)), line=0.45, back=0.5)
     light((0, -14, 58), 8e4, 6)
     s.lights((0, 0, 55), 100, 0.6, key=1.35)
     s.straight_view(128, (0, 0, 57), 3)
@@ -270,8 +287,8 @@ def basic_whip():
     turn = frame(way, (0.3, -0.5, -0.8))
     put_whip_grip(turn, hold, 1.0)
     p = spline(np.array((hold + turn @ np.array((0, 0, 15)), (-4, 0, 8), (10, 0, 12), (21, 0, 4), (30, 0, 7.0))), 100)
-    burning_lash(p, 1.35, 0.4, 5.0, 0.30)
-    snap(p[-1], 5.5, np.random.default_rng(3), 13)
+    burning_lash(p, 1.35, 0.4, 3.0, 0.15)
+    snap(p[-1], 5.0, np.random.default_rng(3), 13, way=(1, 0.2))
     s.lights((0, 0, 0), 60, 0.35, key=1.5)
     s.straight_view(74, (0, 0, 1))
 

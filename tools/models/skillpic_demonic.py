@@ -149,11 +149,15 @@ def burning_lash(points, thick=1.5, tip=0.35, heat=9.0, fire=0.55, count=None):
     return line
 
 
-def snap(at, size, rng, many=17):
-    """The bright end of a crack: many fine rays of unequal length."""
-    for a in np.linspace(0, 2 * np.pi, many + 1)[:-1] + rng.uniform(-0.15, 0.15, many):
-        q = np.linspace(0, 1, 8)
-        s.fuel_tube(at + np.outer(0.4 + rng.uniform(0.3, 1.0) * size * q, (np.cos(a), -0.1, np.sin(a))), size * rng.uniform(0.02, 0.05) * (1 - 0.93 * q), line=1.1, back=0.3)
+def snap(at, size, rng, many=17, way=None):
+    """The bright end of a crack: many fine rays of unequal length; toward `way` (across, up) they are longer, or it would look like a printed star."""
+    ahead = np.arctan2(way[1], way[0]) if way is not None else 0.0
+    many = int(many * 1.8)
+    for a in np.linspace(0, 2 * np.pi, many + 1)[:-1] + rng.uniform(-0.22, 0.22, many):
+        q = np.linspace(0, 1, 12)
+        reach = size * (0.18 + 0.95 * rng.uniform(0, 1) ** 1.8) * (1.0 if way is None else 0.75 + 0.55 * np.cos(a - ahead))
+        bent = np.outer(rng.uniform(-0.10, 0.10) * reach * q**2, (-np.sin(a), 0, np.cos(a)))
+        s.fuel_tube(at + np.outer(0.2 + reach * q, (np.cos(a), -0.1, np.sin(a))) + bent, size * rng.uniform(0.012, 0.040) * (1 - 0.93 * q), line=1.1, back=0.3)
     light(at + (0, -6, 0), 160 * size**2, 2)
 
 
