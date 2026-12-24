@@ -11,6 +11,7 @@
 #include "Character/CataclysmVoidBodies.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Tests/CataclysmSixCreaturesFixture.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
 /** The Void's heavy fighter and its far shooter, in the Void Nexus's round room, 18 m to its wall. 2026-12-24. */
@@ -20,47 +21,8 @@ namespace CataclysmGorgeAndSplintererTest
 	using FSplinterer = ACataclysmSplintererCharacter;
 	using CataclysmVoidNexusTest::FNexusFight;
 	using CataclysmVoidNexusTest::LostTo;
-
-	/** One of `T` on a bearing, looking along plus X, and the player who lives through all of it. */
-	template <typename T>
-	T* StandOne(FAutomationTestBase& Test, const FNexusFight& Fight, double Bearing, double Along, bool bWithItsBrain)
-	{
-		FActorSpawnParameters Spawn;
-		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		T* One = Fight.Player
-			? Fight.Room.World->SpawnActor<T>(T::StaticClass(), FVector(30000.0, 30000.0, 0.0), FRotator::ZeroRotator, Spawn)
-			: nullptr;
-		if (!Test.TestNotNull(TEXT("set-up: one of them in the room"), One))
-		{
-			return nullptr;
-		}
-		One->SetActorLocation(FNexusFight::Standing(*One, Fight.Room.At(Bearing, Along, 0.0)));
-		One->SetHealth(100000.0f);
-		One->SetAttackDamage(100.0f);
-		Fight.GiveThePlayerHealth();
-		if (!bWithItsBrain)
-		{
-			One->DetachFromControllerPendingDestroy();
-		}
-		return One;
-	}
-
-	/** What a plain blow of 100 by the player takes from `One`. */
-	float Takes(const FNexusFight& Fight, ACataclysmEnemyCharacter* One)
-	{
-		FCataclysmHitDelivery Delivery;
-		Delivery.bCannotCriticallyStrike = true;
-		Delivery.bCannotBeEvaded = true;
-		const auto Health = [One]
-		{
-			using Vital = UCataclysmVitalAttributeSet;
-			return One->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute())
-				+ One->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetEnergyShieldAttribute());
-		};
-		const float Before = Health();
-		UCataclysmSkillEffects::ApplyDirectDamage(Fight.Player, One, 100.0f, Delivery);
-		return Before - Health();
-	}
+	using CataclysmSixCreaturesTest::StandOne;
+	using CataclysmSixCreaturesTest::Takes;
 
 	/** The two switches as given, and as they were when this ends. */
 	struct FPlaced

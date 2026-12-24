@@ -994,6 +994,27 @@ bool ACataclysmEnemyCharacter::IsHeld() const
 		&& !UCataclysmSkillEffects::IsDead(this);
 }
 
+void ACataclysmEnemyCharacter::BeNowhere(bool bNowhere)
+{
+	bIsNowhere = bNowhere;
+	// HIDDEN, WITH NO BODY AND NO MOVEMENT: nothing walks into it, it does not fall through a floor it no longer touches,
+	// and the overhead bar, which skips a hidden creature, is not drawn.
+	SetActorHiddenInGame(bNowhere);
+	SetActorEnableCollision(!bNowhere);
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		if (bNowhere)
+		{
+			Movement->StopMovementImmediately();
+			Movement->DisableMovement();
+		}
+		else
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+		}
+	}
+}
+
 void ACataclysmEnemyCharacter::NoteDisplaced()
 {
 	HeldLastLocation = GetActorLocation();

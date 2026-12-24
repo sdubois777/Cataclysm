@@ -2101,7 +2101,17 @@ public:
 	 * 2026-09-25: the rule holds the creature's OWN movement, and the design
 	 * document separates displacement from what the target does.
 	 */
-	void NoteDisplaced();
+	virtual void NoteDisplaced();
+
+	/**
+	 * NOWHERE FOR A MOMENT: not drawn, found by no search, no blow and no shot, and not walking; what is already on it goes
+	 * on. False brings it back where it stands. The Psyker while it is split, the Splinterer between two tears and the
+	 * Unburied in the second of its circle.
+	 */
+	void BeNowhere(bool bNowhere);
+
+	/** Whether it is, which its enemies' brains ask before they go after one they were told to attack. */
+	bool IsNowhere() const { return bIsNowhere; }
 
 	/**
 	 * Long Horizon of the Singularity's tree (2026-12-22): an enemy its holder moved "cannot charge, leap, dash or blink"
@@ -3469,6 +3479,9 @@ protected:
 	static constexpr float LongestChargeStepCm = 75.0f;
 
 private:
+	/** See `BeNowhere`. */
+	bool bIsNowhere = false;
+
 	/** Sets how often a creature's body advances its animation, drawn and not. See `HiddenAnimationEveryNthFrame`. */
 	static void SetAnimationRates(FAnimUpdateRateParameters* Rates);
 

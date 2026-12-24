@@ -281,6 +281,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Legionary | 1.0 s | `Melee_A_Fast` | 0.60 s | 1.00 | Passes as authored |
 | Hellhound | 1.1 s | `Scorch_Primary_Fire_Med` | 0.97 s | 1.00 | Passes as authored |
 | Diver | 1.1 s | `Primary_Attack_A_Fast` | 1.40 s | **1.27** | Passes, sped up, under the 2.50 ceiling |
+| Unburied | 1.1 s | `AS_Husk_Strikes` | 1.10 s | 1.00 | Passes as made, with nothing to spare; the clip of the player's own Husk, until its own body is made; no floor holds it before |
 | Brute | 1.2 s | `Attack_Melee_A` | 0.97 s | 1.00 | Passes as authored, by 0.23 s |
 | Rift Duelist | 1.2 s | `Anim_Attack3_Alien5Remake` | 0.40 s | 1.00 | Passes as authored |
 | Wraith | 1.25 s | `Anim_Wraith_Scythe_Attack2` | 1.67 s | **1.34** | Passes, sped up, under the 2.50 ceiling |
@@ -288,9 +289,9 @@ being sped up, and the creature starts an attack it has not finished.
 | Gunner | 1.5 s | `SpreadShot` | 1.23 s | 1.00 | Passes as authored |
 | Angler | 1.5 s | `Bolt` | 1.10 s | 1.00 | Passes as authored; our own clip |
 | Centurion | 1.6 s | `PrimaryAttack_A_Slow` | 1.20 s | 1.00 | Passes as authored |
-| Gorge | 2.0 s | `Slap_Left` | 1.30 s | 1.00 | Agreed length; its body and this clip are not made, and no floor holds it before |
+| Gorge | 2.0 s | `Slap_Left` | 1.30 s | 1.00 | Passes at the agreed length; its body and this clip are not in the game, and no floor holds it before |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
-| Splinterer | 2.5 s | `Bolt` | 1.10 s | 1.00 | The Angler's clip, until its own body is made; no floor holds it before |
+| Splinterer | 2.5 s | `Bolt` | 1.10 s | 1.00 | Passes as made; the Angler's clip, until its own body is made; no floor holds it before |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
 
 **None of the seven Demonic enemies needs any compression** since the Corrupted Sentinel has movements of its own

@@ -228,3 +228,25 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Splinterer()
 	}();
 	return Body;
 }
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Unburied()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE HUSK OF THE PLAYER'S OWN DEAD UNTIL ITS OWN IS MADE. It walks on legs, which this one has not.
+		FCataclysmVoidBody One;
+		One.bStandsIn = true;
+		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_Husk.SK_Husk");
+		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
+		One.Idle = TEXT("AS_Husk_Waits");
+		One.Walk = TEXT("AS_Husk_Lurches");
+		One.Death = TEXT("AS_Husk_FallsApart");
+		One.Attacks = {{TEXT("Comes Up"), TEXT("AS_Husk_Rises"), 0.6f}};
+		One.Swings = {{TEXT("Claw"), TEXT("AS_Husk_Strikes"), 0.4f}, {TEXT("Claw"), TEXT("AS_Husk_Strikes"), 0.4f}};
+		One.MeshScale = 0.6f;
+		One.CapsuleRadiusCm = 30.0f;
+		One.CapsuleHalfHeightCm = 50.0f;
+		return One;
+	}();
+	return Body;
+}

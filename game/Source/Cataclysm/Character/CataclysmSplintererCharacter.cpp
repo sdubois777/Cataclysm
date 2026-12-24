@@ -208,26 +208,10 @@ bool ACataclysmSplintererCharacter::FindsAWayOut(const FVector& Near, FVector& O
 	return true;
 }
 
-void ACataclysmSplintererCharacter::BeThere(bool bThere)
-{
-	// WITH ITS COLLISION OFF NO SEARCH FINDS IT, no blow and no shot. What already burns in it goes on.
-	SetActorHiddenInGame(!bThere);
-	SetActorEnableCollision(bThere);
-	if (bThere)
-	{
-		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	}
-	else
-	{
-		GetCharacterMovement()->StopMovementImmediately();
-		GetCharacterMovement()->DisableMovement();
-	}
-}
-
 void ACataclysmSplintererCharacter::GoIn()
 {
 	GoneSinceSeconds = GetWorld()->GetTimeSeconds();
-	BeThere(false);
+	BeNowhere(true);
 }
 
 void ACataclysmSplintererCharacter::ComeOut()
@@ -236,7 +220,7 @@ void ACataclysmSplintererCharacter::ComeOut()
 	const FVector Was = GetActorLocation();
 	const FVector Standing = ComesOutAt + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0);
 	// THERE FIRST, so the engine looks for room for it: beside whoever stands on that place and not inside them.
-	BeThere(true);
+	BeNowhere(false);
 	if (TeleportTo(Standing, GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/false))
 	{
 		UCataclysmMovement::NoteRelocatedInstantly(this, Was);

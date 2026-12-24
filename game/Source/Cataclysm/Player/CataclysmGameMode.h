@@ -1057,6 +1057,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
 	float SplintererAttackDamage = 12.0f;
 
+	/** The Unburied's, as above; no armour. */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float UnburiedHealth = 87.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float UnburiedAttackDamage = 8.0f;
+
 	/**
 	 * How many Imps to place. Zero for none.
 	 *
@@ -1513,6 +1520,11 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 SplintererRarityStep = -1;
+
+	/** Which rung each Unburied spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 UnburiedRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.

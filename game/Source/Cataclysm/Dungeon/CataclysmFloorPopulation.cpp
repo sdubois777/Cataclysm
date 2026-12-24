@@ -31,6 +31,7 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Angler:				return TEXT("Angler");
 	case ECataclysmDungeonCreature::Gorge:				return TEXT("Gorge");
 	case ECataclysmDungeonCreature::Splinterer:			return TEXT("Splinterer");
+	case ECataclysmDungeonCreature::Unburied:			return TEXT("Unburied");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -155,6 +156,7 @@ int32 FCataclysmFloorPopulation::KindsPresent() const
 
 bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = false;
 bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = false;
+bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = false;
 
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()
 {
@@ -201,7 +203,20 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 	if (Cataclysm == ECataclysmType::Death)
 	{
 		static const TArray<FPackKind> DeathKinds = WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::Wraith);
-		return DeathKinds;
+		// AND SINCE 2026-12-24 THE UNBURIED WHERE THE OTHERS HAVE THE IMPS, once its switch is on.
+		static const TArray<FPackKind> WithTheUnburied = []
+		{
+			TArray<FPackKind> Kinds = DeathKinds;
+			for (FPackKind& Kind : Kinds)
+			{
+				if (Kind.Creature == ECataclysmDungeonCreature::Imp)
+				{
+					Kind.Creature = ECataclysmDungeonCreature::Unburied;
+				}
+			}
+			return Kinds;
+		}();
+		return bTheUnburiedIsPlaced ? WithTheUnburied : DeathKinds;
 	}
 	// THE VOID HAS THE RIFT DUELIST THERE, since 2026-12-21: the first of its three creatures, "and Demonic creatures fill
 	// the rest" (the Void plan the owner approved that day). ITS PLACE IN THE HELLHOUND'S GROUP is a judgement: it is

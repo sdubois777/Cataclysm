@@ -1247,9 +1247,6 @@ private:
 	/** When the path was last sampled, in world seconds. */
 	float LastPathSampleSeconds = -1.0f;
 
-	/** Hides it, with no body and no movement, or shows it again where it is. */
-	void HideWhileSplit(bool bHide);
-
 	/** Takes Psychic Pressure's ring away: while it is dead, and while it is split into bodies, which strike with
 	 *  no pressure. */
 	void ClearPressureRing();

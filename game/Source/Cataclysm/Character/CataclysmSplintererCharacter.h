@@ -105,8 +105,6 @@ protected:
 private:
 	void GoIn();
 	void ComeOut();
-	/** Drawn, struck and walking, or none of the three. */
-	void BeThere(bool bThere);
 
 	double GoneSinceSeconds = -1.0;
 };

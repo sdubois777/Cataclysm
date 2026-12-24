@@ -1013,6 +1013,7 @@ ATTACK_REACH: dict[str, float] = {
     # An arm's reach, and how far the Splinterer sees the player it shoots at. 2026-12-24.
     "Gorge": 1.3,
     "Splinterer": 14.0,
+    "Unburied": 1.2,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -2184,6 +2185,26 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             animation_seconds=1.0,
             note="A tear opens 3 metres from the player, on a side where the floor is free, and a shard flies out of it "
                  "through the place where they stood. The lane is marked for 1 second.",
+        ),
+    ),
+    "Unburied": (
+        Ability(
+            name="Comes Up",
+            shape="Strike",
+            slot="Heavy",
+            # Used by a heap from 5 metres away, which a strike has no parameter for. Its circle's middle lies 1.25 metres from the player, on a side of its own.
+            params={"Radius": 1.5, "Angle": 360},
+            cooldown=2.0,
+            animation_seconds=1.0,
+            note="The heap goes flat and it bursts out of the ground beside the player a second later. In that second "
+                 "nothing new strikes it. At most three come up at once round one body.",
+        ),
+        Ability(
+            name="Claw",
+            shape="Strike",
+            slot="Basic",
+            params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
+            note="A quick swipe, once it is up. Not telegraphed.",
         ),
     ),
 }

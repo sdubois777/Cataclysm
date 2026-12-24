@@ -84,6 +84,8 @@ SITES = (
     ("Character/CataclysmCenturionCharacter.cpp", "void ACataclysmCenturionCharacter::ReturnToTheSword(", 1),
     # AND THE SPLINTERER, out of its second tear (2026-12-24). Its Unreal test checks where it comes out (Cataclysm.Splinterer.).
     ("Character/CataclysmSplintererCharacter.cpp", "void ACataclysmSplintererCharacter::ComeOut(", 1),
+    # AND THE UNBURIED, who comes up beside whom it wants (2026-12-24). Its Unreal test checks where (Cataclysm.Unburied.).
+    ("Character/CataclysmUnburiedCharacter.cpp", "void ACataclysmUnburiedCharacter::StandAt(", 1),
     # AND THE CHAMPION, who appears at his first sword and runs to his second (2026-12-23). Its Unreal test checks where he
     # starts and ends (Cataclysm.FloorBosses.).
     ("Character/CataclysmChampionCharacter.cpp", "void ACataclysmChampionCharacter::RunBetweenTheSwords(", 1),
@@ -180,10 +182,10 @@ def test_the_random_teleport_announces_itself_through_the_component():
 
 
 def test_every_call_is_listed_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the thirty-one, so a new relocation that
+    """THE CONTROL ON THE LIST: every library call in the game is one of the thirty-three, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 31
+    assert listed == 33
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":
@@ -213,6 +215,7 @@ NOT_PLAYED = re.compile(r"(Shots|Film|Benchmark)\.cpp$")
 JUMPS = frozenset({
     "ACataclysmCenturionCharacter::ReturnToTheSword",
     "ACataclysmSplintererCharacter::ComeOut",
+    "ACataclysmUnburiedCharacter::StandAt",
     "ACataclysmChampionCharacter::RunBetweenTheSwords",
     "ACataclysmDiverCharacter::LandTheDive",
     "ACataclysmDungeonGameMode::MovePhylacteryRevived",

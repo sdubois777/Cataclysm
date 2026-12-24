@@ -6179,6 +6179,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Voidling | 0.9 s | 0.2 m | **No** |
 | Angler | 1.5 s | 1.2 m | **No**, for its basic attack |
 | Gorge | 2.0 s | 2.1 m | **No**, for its basic attack |
+| Unburied | 1.1 s | 0.5 m | **No**, for its basic attack |
 | Splinterer | 2.5 s | 3.0 m | Yes: a lane 0.8 m wide |
 
   
@@ -6793,7 +6794,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge and the Splinterer on 2026-12-24.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's three creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer and the Unburied on 2026-12-24.
 
   
 
@@ -7799,6 +7800,25 @@ It dashes 8 metres along a straight lane marked 1.0 metre in radius, passing thr
 A ring of grasping hands 4 metres in radius round the Wraith, marked for 1.54 seconds. Whoever is still inside when it lands takes the Special slot's 150% and is pulled to the Wraith's side. It covers the ground between Reap's reach and the dash's shortest run, so a player at any distance has something coming; and because it is marked, it can always be walked out of. Soul Grab is ready every 10 seconds, the top of the Special slot's band. The owner made Soul Grab the third ability on 2026-11-26 and left its effect to be designed: **this effect is a judgement.**
 
   
+
+### **The Unburied**
+
+**The Unburied are Death's swarm, ten together.** The project owner agreed to them on 2026-12-24. Each is the upper half of a dried corpse in a torn burial cloth, with a sack tied over its head, that drags itself along on long arms. The Imps run at the player from the front; these come up on all sides. **No floor holds them until their own body is made** (`bTheUnburiedIsPlaced`); then they take the ten Imps' group in a Death dungeon. Their figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Comes Up | Heavy | Strike | `Radius=1.5; Angle=360` | a 2 s cooldown | Yes: a circle for 1.0 s |
+| Claw | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.1 s attack interval | No |
+
+#### **It comes under the ground**
+
+It runs at 5 metres a second as a low heap of black earth, and the heap can be struck. From 5 metres away the heap goes flat, and a circle 1.5 metres in radius is marked beside the player, its middle 1.25 metres from theirs. A second later it bursts out there and strikes everybody in the circle for 100% of its damage. In that second nothing new strikes it, and what is already on it goes on. At most three come up at once round one body, each on a side of its own, so that there is always a way out between them; the others wait as heaps.
+
+A heap that is stunned, pinned, pulled or thrown comes up where it is, without its blow. The player's minions do not go after one while it is deep, even one they were ordered onto.
+
+#### **Once it is up it is slow**
+
+On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 metres. When whom it wants is more than 4 metres away for half a second, it goes under again.
 
 ### **The Shieldbearer**
 

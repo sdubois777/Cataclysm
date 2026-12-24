@@ -97,6 +97,9 @@ enum class ECataclysmDungeonCreature : uint8
 	Gorge,
 	Splinterer,
 
+	/** Death's swarm, 2026-12-24, on no floor until it has its own body (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`). */
+	Unburied,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };
@@ -494,6 +497,9 @@ public:
 	 */
 	static bool bTheGorgeIsPlaced;
 	static bool bTheSplintererIsPlaced;
+
+	/** On a Death floor ten Unburied take the ten Imps' group. */
+	static bool bTheUnburiedIsPlaced;
 
 	/**
 	 * Every kind of group a floor draws from.

@@ -607,9 +607,19 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 	// NOTHING HERE IS SPECIFIC TO A MINION. A subjugated enemy is driven by this
 	// same controller and takes the same orders, which is what makes a thrall
 	// part of the army rather than a creature that happens to be friendly.
+	// BUT NOT ONE THAT IS NOWHERE FOR A MOMENT (`BeNowhere`), whom it could not strike: the lines below find somebody else, and
+	// the order holds again when that one is back. Nor below, where it struck the player before it went. 2026-12-24.
+	const auto IsNowhere = [](const AActor* Whom)
+	{
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Whom);
+		return Creature && Creature->IsNowhere();
+	};
 	if (AActor* Ordered = UCataclysmCommand::OrderedTargetFor(Driven))
 	{
-		return Ordered;
+		if (!IsNowhere(Ordered))
+		{
+			return Ordered;
+		}
 	}
 	// AN ENEMY THAT HITS THE PLAYER IS THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING:
 	// the owner, 2026-12-18, "if an enemy hits you they instantly come back to kill it", ruled by the coordinating
@@ -624,7 +634,7 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 		const AActor* Defended = UCataclysmMinionThreat::PlayerSideOf(Driven, RetaliatingSide);
 		UCataclysmMinionThreat* Threat = Defended ? UCataclysmMinionThreat::In(GetWorld()) : nullptr;
 		AActor* Attacker = Threat ? Threat->RetaliationTargetFor(Defended) : nullptr;
-		if (Attacker && Attacker != Driven && UCataclysmTargeting::IsHostileTo(Attacker, Driven))
+		if (Attacker && Attacker != Driven && !IsNowhere(Attacker) && UCataclysmTargeting::IsHostileTo(Attacker, Driven))
 		{
 			return Attacker;
 		}

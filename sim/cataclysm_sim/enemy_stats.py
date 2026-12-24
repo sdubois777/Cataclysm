@@ -782,6 +782,15 @@ ARCHETYPES: dict[str, Archetype] = {
             attack_interval=2.5, move_speed=3.5, evasion=0.0, energy_shield_fraction=0.35,
             resistance=20.0,
         ),
+        # DEATH'S SWARM, the same day and out of the same script. Its speed is the heap's; on its arms it crawls at 1.5.
+        Archetype(
+            name="Unburied",
+            cataclysm="Death",
+            role="Swarm. Runs under the ground as a heap of earth and bursts out beside the player",
+            health_share=0.35, damage_share=0.40, armor_share=0.0,
+            attack_interval=1.1, move_speed=5.0, evasion=0.0,
+            resistance=0.0, body_radius=0.30,
+        ),
     )
 }
 

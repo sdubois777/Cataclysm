@@ -3020,6 +3020,11 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "a lane {n} metres long",),
     ("Splinterer", "Splinterer", "Step Through", "Range"): (
         "comes out of a second tear {n} metres away",),
+    # Death's swarm, the same day.
+    ("Unburied", "Unburied", "Comes Up", "Radius"): (
+        "a circle {n} metres in radius is marked beside the player",),
+    ("Unburied", "Unburied", "Claw", "Radius"): (
+        "claws at whoever is within {n} metres",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",

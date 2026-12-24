@@ -115,6 +115,7 @@
 #include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmGorgeCharacter.h"
 #include "Character/CataclysmSplintererCharacter.h"
+#include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
@@ -2516,6 +2517,8 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmGorgeCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Splinterer:
 		return ACataclysmSplintererCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Unburied:
+		return ACataclysmUnburiedCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2681,6 +2684,11 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 		break;
 	case ECataclysmDungeonCreature::Splinterer:
 		Build(SplintererRarityStep, SplintererHealth, SplintererAttackDamage, nullptr);
+		break;
+
+	// AND DEATH'S SWARM, the same day, who wears none either.
+	case ECataclysmDungeonCreature::Unburied:
+		Build(UnburiedRarityStep, UnburiedHealth, UnburiedAttackDamage, nullptr);
 		break;
 
 	default:
@@ -3385,7 +3393,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 			 "the next %d frames, %d in all, in %d groups: %d Imps, %d "
 			 "Hellhounds, %d Brutes, %d Abyssal Wardens, %d Corrupted Sentinels, "
 			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists, %d Voidlings, %d Anglers, "
-			 "%d Gorges and %d Splinterers. The floor has %d "
+			 "%d Gorges, %d Splinterers and %d Unburied. The floor has %d "
 			 "walkable cells and the density asked for %d. No creature stands within %d cells of "
 			 "where the player arrives. It is %s, and its modifiers are worth "
 			 "%.1f. It is wave %d of this arena, it notices from %.1f times the "
@@ -3407,6 +3415,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::Angler),
 		Population.HowMany(ECataclysmDungeonCreature::Gorge),
 		Population.HowMany(ECataclysmDungeonCreature::Splinterer),
+		Population.HowMany(ECataclysmDungeonCreature::Unburied),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
 		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn

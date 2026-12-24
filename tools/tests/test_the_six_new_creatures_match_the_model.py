@@ -1,7 +1,7 @@
 """The C++ figures of the six creatures agreed to on 2026-12-24 must be the simulation's.
 
-`ARCHETYPES` and `ABILITIES` in `sim/cataclysm_sim` are authoritative; each creature's header hard-codes them. The Gorge and
-the Splinterer are here; the other four join as they are written.
+`ARCHETYPES` and `ABILITIES` in `sim/cataclysm_sim` are authoritative; each creature's header hard-codes them. The Gorge,
+the Splinterer and the Unburied are here; the other three join as they are written.
 
 This reads the source, since continuous integration runs no automation test.
 """
@@ -27,7 +27,8 @@ from cataclysm_sim.enemy_abilities import (  # noqa: E402
 from cataclysm_sim.enemy_stats import archetype, stats_on_floor  # noqa: E402
 
 CHARACTERS = SOURCE / "Character"
-HEADER = {name: CHARACTERS / f"Cataclysm{name}Character.h" for name in ("Gorge", "Splinterer")}
+HEADER = {name: CHARACTERS / f"Cataclysm{name}Character.h" for name in ("Gorge", "Splinterer", "Unburied")}
+CATACLYSM = {"Gorge": "Void", "Splinterer": "Void", "Unburied": "Death"}
 CPP = {name: CHARACTERS / f"Cataclysm{name}Character.cpp" for name in HEADER}
 
 
@@ -47,7 +48,7 @@ def test_a_stat_is_the_models(name, cpp_name, field):
 @pytest.mark.parametrize("name", HEADER)
 def test_its_walk_its_row_and_its_fallback_figures_are_the_models(name):
     kind = archetype(name)
-    assert kind.cataclysm == "Void"
+    assert kind.cataclysm == CATACLYSM[name]
     assert f'ArchetypeRow = TEXT("{name}");' in source(CPP[name])
     assert math.isclose(constant("DesignedWalkSpeedCmPerSecond", HEADER[name]), kind.move_speed * CM_PER_METRE)
     stats = stats_on_floor("Common", 1, "Cataclysm", kind=name)
@@ -86,6 +87,31 @@ def test_the_splinterers_attacks_are_the_models():
     assert math.isclose(constant("ShardWindUpSeconds", header), warning_seconds(shard))
     assert math.isclose(constant("ShardReachCm", header), ATTACK_REACH["Splinterer"] * CM_PER_METRE)
     assert is_telegraphed(shard, "Splinterer") and not is_telegraphed(step, "Splinterer")
+
+
+def test_the_unburieds_attacks_are_the_models():
+    burst, claw = abilities("Unburied")
+    header = HEADER["Unburied"]
+    assert math.isclose(constant("CircleRadiusCm", header), burst.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("ComesUpCooldownSeconds", header), burst.cooldown)
+    assert math.isclose(constant("ComesUpWindUpSeconds", header), warning_seconds(burst))
+    assert math.isclose(constant("DesignedMeleeReachCm", header), claw.params["Radius"] * CM_PER_METRE)
+    assert claw.params["Radius"] == ATTACK_REACH["Unburied"]
+    assert is_telegraphed(burst, "Unburied") and not is_telegraphed(claw, "Unburied")
+    assert constant("MostAtOnce", header) == 3 and "At most three come up at once" in burst.note
+    # IT CANNOT BE DOWN AGAIN BEFORE ITS COOLDOWN HAS RUN by more than the run back to its target.
+    assert constant("DivesFromCm", header) > constant("GoesUnderBeyondCm", header)
+
+
+def test_three_unburied_round_one_player_can_be_walked_out_of():
+    """BETWEEN TWO OF THREE CIRCLES that stand 120 degrees apart, the longest way out there is, the whole body as well."""
+    header = HEADER["Unburied"]
+    beside = constant("BesideCm", header) / CM_PER_METRE
+    radius = constant("CircleRadiusCm", header) / CM_PER_METRE
+    assert beside < radius, "the player would stand outside the circle that is laid for them"
+    along = beside * math.cos(math.radians(60))
+    way_out = along + math.sqrt(radius ** 2 - beside ** 2 + along ** 2) + PLAYER_BODY_RADIUS
+    assert REACTION_ALLOWANCE + way_out / WALK_OUT_SPEED <= constant("ComesUpWindUpSeconds", header)
 
 
 @pytest.mark.parametrize(("name", "half_width", "seconds"), [

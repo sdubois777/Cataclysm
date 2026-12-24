@@ -135,4 +135,6 @@ struct CATACLYSM_API FCataclysmVoidBodies
 	/** 2026-12-24. Both wear another creature's body until theirs are made, and no floor holds them before. */
 	static const FCataclysmVoidBody& Gorge();
 	static const FCataclysmVoidBody& Splinterer();
+	/** Death's, and here because one table is enough: the same day and the same rule. */
+	static const FCataclysmVoidBody& Unburied();
 };

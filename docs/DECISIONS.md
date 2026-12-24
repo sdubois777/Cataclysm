@@ -2,6 +2,30 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Unburied, Death's swarm, are written and stand on no floor yet
+
+**SAID FIRST.** They have no body of their own, nobody has played them, and nothing here has been built or run in Unreal when this is written. They wait
+behind `FCataclysmFloorPopulator::bTheUnburiedIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": ten that come as heaps of earth and burst out beside the player (section X).
+
+**RULED by the coordinating session** the same day: they are deep, and cannot be struck, for the one second of their circle; what is already on one goes
+on in that second; at most three at once; a heap that is stunned, pinned, pulled or thrown comes up where it is without its blow; the player's minions
+do not chase one that is deep.
+
+**JUDGEMENT, this session's:**
+- **A circle lies beside the player and not under them**, its middle 1.25 metres away and its edge just past them, and each of the three has a side of
+  its own. Three circles on one spot would be one circle with three blows in it. With 1 metre instead, the way out between two of three was 1
+  centimetre longer than a second allows. The simulation laid every circle round the player's middle, which is 1.25 metres more to walk
+  for one Unburied alone, so one alone strikes a little less often than it did there.
+- **It is seen for the last quarter of its second**, as it climbs out, and can still not be struck.
+- **"Nobody within 4 metres" means whom it wants**, not every minion near it.
+- **A heap whose turn has not come runs up to the player and does nothing.**
+- **An order onto a creature that is nowhere for a moment waits until it is back**, and this holds for the Psyker while it is split and for the
+  Splinterer between its tears as well: until now the player's minions stood where the Psyker had been.
+
+---
+
 ## 2026-12-24 — The Gorge and the Splinterer, the Void's heavy fighter and its far shooter, are written and stand on no floor yet
 
 **SAID FIRST.** Neither has a body, neither has been played, and nothing here has been built or run in Unreal when this is written. Each waits
