@@ -22,9 +22,9 @@ def person(pose, turn=None, place=(0, 0, 0)):
     """The dressed person in a pose; it gives the things and where each fist holds a weapon."""
     turn = np.eye(3) if turn is None else np.asarray(turn, float)
     things = s.put_body("person_" + pose, turn, place)
-    group = next(k for k in bpy.data.collections if k.name.startswith("person") and "grip_r" in k)
+    group = next((k for k in bpy.data.collections if k.name.startswith("person") and "grip_r" in k), None)
     grips = {}
-    for side in ("l", "r"):
+    for side in ("l", "r") if group else ():
         q = np.array(group["grip_" + side])
         grips[side] = turn @ q[:9].reshape(3, 3), turn @ q[9:] + np.asarray(place, float)
     return things, grips

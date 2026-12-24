@@ -66,7 +66,7 @@ def chain(points, thick, material, fuel=0.0):
 def unbroken():
     """Two legs set wide; dark stone with thin glowing cracks has grown up over them from the ground."""
     things, _ = person("wide", _rotation((0, 0, 12)))
-    stone = s.charred(8.5, 12, 0.10, (0.036, 0.032, 0.030), (0.17, 0.15, 0.135), "hot", 0.62)
+    stone = s.charred(8.5, 6, 0.06, (0.036, 0.032, 0.030), (0.19, 0.165, 0.15), "hot", 0.46)
     rng = np.random.default_rng(11)
     legs = []
     for thing in things:
@@ -85,9 +85,9 @@ def unbroken():
         thing = kit.new_mesh("crust", corners @ _rotation(rng.uniform(-35, 35, 3)).T + spot, faces, smooth=False)
         thing.data.materials.append(stone)
         s.known_there(thing, hot=np.full(len(corners), np.clip(1.0 - spot[2] / 80, 0.1, 1)))
-    stone_floor((0, 0), (120, 80), -1.0, 6, 1.1, lambda x, y, b: np.clip(1 - b / 1.0, 0, 1) * np.exp(-np.hypot(x, y) / 34), 0.7, 22.0)
-    light((0, -20, 8), 1.4e5, 10)
-    s.lights((0, 0, 50), 95, 0.6, key=1.4)
+    stone_floor((0, 0), (120, 80), -1.0, 6, 1.1, lambda x, y, b: np.clip(1 - b / 0.7, 0, 1) * np.exp(-np.hypot(x, y) / 24) * 0.8, 0.7, 22.0)
+    light((0, -20, 8), 6e4, 10)
+    s.lights((0, 0, 50), 95, 0.6, key=1.7)
     s.straight_view(118, (0, 0, 46), 9)
 
 
@@ -98,7 +98,7 @@ def backswing():
     place = np.array((-41.0, -12, -33))
 
     def glow(c):
-        return np.clip((c[:, 2] - 22) / 100, 0, 1) ** 0.7 * 0.55 + 0.55 * blade_edge(c, at, wide, 2.2) * np.clip((c[:, 2] - 20) / 70, 0, 1)
+        return np.clip((c[:, 2] - 30) / 104, 0, 1) ** 1.7 * 1.7 + 0.10 + 0.45 * blade_edge(c, at, wide, 2.2) * np.clip((c[:, 2] - 20) / 70, 0, 1)
     things, grips = person("turns", _rotation((0, 0, 178)))
     hand = grips["r"][1]
     move = np.array(place) - hand
@@ -143,11 +143,11 @@ def buried_fire():
     """The great sword stands in dark ground among cracks that glow; nothing else."""
     def hot(x, y, border):
         r = np.hypot(x, y * 1.15)
-        return np.clip(1.2 - border / (0.5 + 2.4 * np.exp(-r / 20)), 0, 1) * np.exp(-r / 34) * 1.35
+        return np.clip(1.1 - border / (0.45 + 0.7 * np.exp(-r / 14)), 0, 1) * np.exp(-r / 24) * 1.25
     stone_floor((0, 0), (110, 80), 0, 9, 0.9, hot, 0.6, 15.0)
     way = np.array((0.10, 0.08, -1.0))
     blade(shapes.greatsword(), frame(way, (0.94, -0.34, 0)), np.array((-9.0, -7, 92.0)), 0.92, bright=2.4, glow=lambda c: np.clip((c[:, 2] - 70) / 40, 0, 1) * 0.8)
-    light((0, -9, 7), 1.2e5, 6)
+    light((0, -9, 7), 5e4, 6)
     s.lights((0, 0, 55), 95, 0.45, key=1.5)
     s.straight_view(142, (-2, 0, 55), 17)
 
@@ -185,14 +185,17 @@ def nail_down():
     """From above: a demon lies on cracked, burning ground, and the spear stands in it."""
     def hot(x, y, border):
         r = np.hypot(x, y)
-        return np.clip(1.15 - border / (0.6 + 3.0 * np.exp(-r / 26)), 0, 1) * np.exp(-r / 46) * 1.2
+        way_ = np.abs(y - 26 + 0.5 * x) + 5 * noise(np.stack((x, y, 0 * x), -1), 16, 4)
+        run = np.clip(1.2 - way_ / 5, 0, 1) * (x < -26)
+        return np.maximum(run, np.clip(1.1 - border / (0.5 + 1.0 * np.exp(-r / 20)), 0, 1) * np.exp(-r / 30) * 1.2)
     stone_floor((0, 0), (130, 120), 0, 13, 0.9, hot, 0.8, 17.0)
     lie = _rotation((-86, 0, 38))
     imp("pierced", lie, np.array((0, 0, 12.0)) - lie @ np.array((0, 0, 60)) * 0.86, 0.86)
     way = np.array((-0.16, -0.14, -0.98))
     blade(shapes.spear(), frame(way, (0.8, 0.5, 0)), np.array((0.0, 0, 14)) - way * 118, 1.0, bright=2.6)
-    light((0, -14, 26), 2.2e5, 12)
-    s.lights((0, 0, 30), 130, 0.45, key=1.5)
+    s.fuel_tube(np.stack((np.linspace(-110, -26, 40), 26 - 0.5 * np.linspace(-110, -26, 40), np.full(40, 1.0)), 1), np.full(40, 2.0), front=0.55)
+    light((-4, -26, 34), 1.0e5, 12)
+    s.lights((0, 0, 30), 130, 0.45, key=2.1)
     kit.camera((0, -190, 235), (4, 8, 36), 34)
 
 
@@ -222,7 +225,7 @@ def held_fast():
     s.solid("steel", iron, s.black_steel(2.4, (0.8, 0.75, 0.7), 10), (0.04, 1.8), frame(way, (0.85, -0.5, 0)) * 0.98, spot - way * 118, lambda c: {"glow": np.clip((c[:, 2] - 98) / 34, 0, 1) * 0.95, "fuel_back": 0.8 * (c[:, 2] < 112), "fuel_front": 0 * c[:, 0]})
     for k, (reach, high) in enumerate(((13.5, 156), (17.5, 147), (12.0, 138))):
         a = np.radians(np.linspace(150 + 110 * k, 385 + 110 * k, 50))
-        s.fuel_tube(np.stack((spot[0] + reach * np.cos(a), spot[1] + reach * np.sin(a), high + 1.5 * np.sin(a)), 1), np.interp(np.linspace(0, 1, 50), (0, 0.8, 1), (0.08, 0.6, 0.2)), line=0.75)
+        s.fuel_tube(np.stack((spot[0] + reach * np.cos(a), spot[1] + reach * np.sin(a), high + 0.42 * reach * np.sin(a) + 0.12 * reach * np.cos(a)), 1), np.interp(np.linspace(0, 1, 50), (0, 0.8, 1), (0.08, 0.6, 0.2)), line=0.75)
     light(spot + (0, -8, -22), 5e4, 4)
     s.lights((0, 0, 110), 90, 0.6, key=1.2)
     s.straight_view(118, (0, 0, 121))
@@ -297,15 +300,15 @@ def subjugate():
     """A demon bound by burning chains, its head forced down."""
     big, turn = 1.0, _rotation((0, 0, 14))
     imp("bound", turn, (0, 0, 0), big)
-    hot = s.charred(2.2, 9, 0.2, (0.05, 0.022, 0.016), (0.42, 0.16, 0.09), None, 0.72)
+    hot = s.charred(2.2, 3.0, 0.10, (0.045, 0.018, 0.014), (0.34, 0.10, 0.06), None, 0.50)
     for k, (high, wide, deep, lean) in enumerate(((72, 21, 16, 10), (58, 19, 17, -14), (44, 20, 18, 12))):
         a = np.linspace(0, 2 * np.pi, 60)
         p = np.stack((wide * np.cos(a), deep * np.sin(a) - 4, high + np.tan(np.radians(lean)) * wide * np.cos(a)), 1)
-        chain(p, 1.35, hot, 0.55 if k == 1 else 0.3)
+        chain(p, 1.35, hot, 0.28 if k == 1 else 0.12)
     for x, z in ((-78, 128), (80, 118), (-74, 8), (76, 2)):
         start = np.array((np.sign(x) * 18, -10, 60 + 0.12 * (z - 60)))
         t = np.linspace(0, 1, 30)[:, None]
-        chain(start + (np.array((x, 4, z)) - start) * t - np.array((0, 0, 5)) * np.sin(np.pi * t), 1.35, hot, 0.3)
+        chain(start + (np.array((x, 4, z)) - start) * t - np.array((0, 0, 5)) * np.sin(np.pi * t), 1.35, hot, 0.12)
     light((0, -40, 60), 1.0e5, 10, BLOOD_RED)
     s.lights((0, 0, 60), 95, 0.6, key=1.15)
     s.straight_view(122, (0, 0, 62), 4)
