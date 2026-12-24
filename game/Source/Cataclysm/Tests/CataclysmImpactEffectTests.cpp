@@ -136,8 +136,10 @@ bool FCataclysmGeneralEffectsDrawOurOwnMatter::RunTest(const FString& Parameters
 				if (TestNotNull(Which + TEXT(" draws sprites and nothing else"), Sprite))
 				{
 					++Drawn;
-					TestTrue(Which + TEXT(" draws a material of our own"), Sprite->Material
-						&& Sprite->Material->GetPathName().StartsWith(TEXT("/Game/Effects/Materials/MI_FX_")));
+					// `MI_FX_` is one of the settings of our common material, `M_FX_` one with a shader of its own, as the cracks have.
+					const FString Wears = Sprite->Material ? Sprite->Material->GetPathName() : FString();
+					TestTrue(Which + TEXT(" draws a material of our own"), Wears.StartsWith(TEXT("/Game/Effects/Materials/MI_FX_"))
+						|| Wears.StartsWith(TEXT("/Game/Effects/Materials/M_FX_")));
 				}
 			}
 			TestEqual(Which + TEXT(" is drawn once"), Drawn, 1);
