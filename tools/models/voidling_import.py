@@ -8,6 +8,8 @@ WHAT IT MAKES: the three pictures; two materials, the second for one that has le
 with two simpler levels for the distance, on one skeleton with one set of physics parts; and the movements in `Clips`.
 
 `CATACLYSM_MODEL_MOVEMENTS`, names with spaces between, brings in those movements alone, for the skeleton that is there.
+Move their old files away before the editor starts: over a movement that exists, Unreal 5.9 uses its other importer and none of the
+settings below (measured on 2026-12-24).
 """
 
 import json
@@ -228,6 +230,8 @@ def some_movements(names):
     """These movements again and nothing else: the bodies, their skeleton and the pictures stay as they are."""
     skeleton = assets.load_asset(f"{HERE}/SK_Voidling_{SEEDS[0]}").skeleton
     clips = json.loads(pathlib.Path(FOLDER, "clips.json").read_text())
+    if there := [name for name in names if assets.does_asset_exist(f"{HERE}/Clips/{name}")]:
+        raise RuntimeError(f"move the old files of {there} away first: Unreal would bring them in with its other importer")
     for name in names:
         say(f"movement {name}: {movement(name, clips[name]['rate'], clips[name]['seconds'], skeleton):.3f} seconds")
     say("done")
