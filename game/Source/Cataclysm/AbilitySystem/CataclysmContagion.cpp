@@ -613,8 +613,8 @@ int32 UCataclysmContagion::BlastAt(AActor* Wearer, const FCataclysmBlastRead& Re
 	// that only happened to deliver it. See `FCataclysmHitDelivery::bIsConsequenceOfADeath`.
 	Delivery.bIsConsequenceOfADeath = true;
 	// SEEN WHERE THE DEAD ONE STOOD, as wide as it strikes (2026-12-23).
-	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
-		Wearer, ECataclysmVisualMoment::Blast, Read.Position, Read.Position, SpreadFromTheDyingMetres * CentimetresPerMetre));
+	const bool bOwnLook = FCataclysmSkillVisuals::PlayForAnyStrike(Wearer, ECataclysmVisualMoment::Blast, Read.Position, Read.Position,
+																   SpreadFromTheDyingMetres * CentimetresPerMetre);
 	for (AActor* Target : Caught)
 	{
 		// ONE THAT IS DEAD BY NOW IS NOT STRUCK. A death this blast causes does
@@ -625,6 +625,7 @@ int32 UCataclysmContagion::BlastAt(AActor* Wearer, const FCataclysmBlastRead& Re
 		{
 			continue;
 		}
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (UCataclysmSkillEffects::ApplyDirectDamage(Wearer, Target, Damage, Delivery))
 		{
 			FCataclysmSkillVisuals::PlayForAnyStrike(Wearer, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), Read.Position,

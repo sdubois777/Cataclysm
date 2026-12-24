@@ -1908,10 +1908,19 @@ void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float W
 	const FName Row = FCataclysmSkillVisuals::ForType(TEXT("Device"), Type);
 	if (FCataclysmSkillVisuals::HasFor(Row, ECataclysmVisualMoment::DeviceHolds))
 	{
-		bAurasLooksBegun = true;
 		AurasLooks = FCataclysmSkillVisuals::BeginLasting(this, Row, Type, ECataclysmVisualMoment::DeviceHolds, /*On=*/nullptr, NAME_None,
 														  FVector::ZeroVector, WithinCm, /*bFromADevice=*/true);
-		return;
+		// WITH TOO MANY THERE ALREADY NONE BEGINS, and the plain ring stands until one does.
+		bAurasLooksBegun = FCataclysmSkillVisuals::AnyBegan(AurasLooks);
+		if (bAurasLooksBegun)
+		{
+			if (ACataclysmTelegraphMarker* const Plain = AurasRing.Get())
+			{
+				Plain->Dismiss();
+				AurasRing.Reset();
+			}
+			return;
+		}
 	}
 	const FVector Lies = CataclysmEffectPlacement::OnTheFloor(GetWorld(), GetActorLocation());
 	if (ACataclysmTelegraphMarker* const Ring = AurasRing.Get())

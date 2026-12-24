@@ -1526,6 +1526,12 @@ public:
 	 */
 	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
 
+	/**
+	 * Whether the user's body is free for a movement that comes LATE in this use, after others may have begun: a rack's next throw, or the
+	 * catch of what comes back. False while another skill is in use, whose movement it would cut short, and for a trap's or a gadget's cast.
+	 */
+	bool ItsBodyIsFree() const;
+
 	/** Keeps the user's body in this skill's `ECataclysmMovementPart::Held` until the use ends. Nothing for a skill without one. */
 	void HoldItsMovement();
 
@@ -1533,9 +1539,9 @@ public:
 	 * Shows this skill on what a shot of its landed on: the blow, and the wound on the side the shot came from. Asked by the shot
 	 * (`ACataclysmProjectile::HitOne`), which may outlive the use, and so says itself whether a trap or a gadget threw it.
 	 * AT MOST TWELVE IN ONE FRAME, as a blow's (`DrawOnTheStruck`). A shot's blast strikes the nearest first, so those are the ones.
-	 * `Bounces`: how often the shot had glanced before this blow, which is drawn larger for it.
+	 * `Bounces`: how often the shot had glanced before this blow, which is drawn larger for it; none for one that cannot glance.
 	 */
-	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces = 0) const;
+	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces = INDEX_NONE) const;
 	mutable double ShotsDrawnAtSeconds = -1.0;
 	mutable int32 ShotsDrawnThen = 0;
 
@@ -1556,6 +1562,12 @@ public:
 
 	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
 	static constexpr double SeenAsDraggedCm = 30.0;
+
+	/** From how far a skill has to put its user for the way there to be drawn, in cm: less is a step the body makes anyway. */
+	static constexpr double SeenAsAStepCm = 100.0;
+
+	/** How far past where two enemies met the look of their meeting points, in cm: it only has to give a direction. */
+	static constexpr double SeenPastTheMeetingCm = 100.0;
 
 	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
 	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;

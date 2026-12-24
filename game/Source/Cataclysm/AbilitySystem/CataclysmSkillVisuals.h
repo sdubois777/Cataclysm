@@ -130,6 +130,13 @@ enum class ECataclysmVisualMoment : uint8
 	Buried,
 	/** Along the line from the body a buried weapon tears free of to the next it strikes, on that next one. */
 	TornFree,
+	// AND THREE THAT AN ENCHANTMENT OF THE AXE, THE WARHAMMER AND THE GREATAXE ADDS, 2026-12-23.
+	/** Where a charge that needs an enemy went to the aimed place in its stead, because a row lets it. */
+	AtAPlace,
+	/** From where a thrown enemy met another one to that one, on it. A skill without a look for it draws `StruckAgain`. */
+	ThrownInto,
+	/** On the user beside `While`, for as long as a buff that runs out for others is held as an aura. */
+	HeldOn,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -253,7 +260,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** This damage type, or for none the user's own; a player has the type of the weapon in its hand. */
 	static FName TypeOrOf(const AActor* User, FName DamageType);
 
-	/** Whether a skill has a look for this moment. */
+	/** Whether a skill has a look for this moment, and that is shown when it is asked for. */
 	static bool HasFor(FName SkillRow, ECataclysmVisualMoment Moment);
 
 	/** Every row of the table. */
@@ -313,8 +320,8 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 
 	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without.
 	 *  As wide as it strikes to each side, for one that is sized by a radius. A shot whose own may not begin keeps the usual ones. */
-	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm = 0.0f,
-							bool bFromADevice = false);
+	static TArray<TWeakObjectPtr<UObject>> BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType,
+														   float StrikesToEachSideCm = 0.0f, bool bFromADevice = false);
 
 	/**
 	 * Puts a skill's `Wound` effects on an enemy, one of each, or those of another moment, and takes each off once the enemy carries none
@@ -347,9 +354,13 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** How full a count without a highest figure is: half at `Half`, and never quite 1. */
 	static float StrengthOfACount(int32 Count, int32 Half);
 
-	/** What a shot that has glanced `Bounces` times shows its blow as: larger with each up to the fourth, and as strong. */
+	/** What a shot that has glanced `Bounces` times shows its blow as: larger with each up to the fourth, and as strong. Below nought: one that
+	 * cannot glance, whose blow is as large as it is made and as strong as it gets. */
 	static float BounceTimesAsLarge(int32 Bounces);
 	static float BounceStrength(int32 Bounces);
+
+	/** Whether any of what `BeginLasting` was asked for is there: with too many of one kind at once it begins none. In a test, always. */
+	static bool AnyBegan(const TArray<TWeakObjectPtr<UObject>>& Lasting);
 
 	/** Lets each fade out, and empties the list: an effect's component, or the actor of an `FCataclysmOtherLook`. */
 	static void EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting);

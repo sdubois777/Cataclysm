@@ -104,6 +104,57 @@ namespace CataclysmSkillMovementsDemonicFile
 
 		// Emberhurl: once round, and thrown with both hands.
 		{TEXT("Demonic_Greataxe_Special"), EPart::Start, OURS("Axe_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE AXE, in one hand (2026-12-23). Its clips are `Hatchet`, because `Axe` is the greataxe's. The basic attack: a chop from above, and a
+		// cut from the other side.
+		{TEXT("Demonic_Axe_Basic"), EPart::Start, OURS("Hatchet_Chop"), EGoes::NotAcross},
+		{TEXT("Demonic_Axe_Basic"), EPart::Start, OURS("Hatchet_Cut"), EGoes::FromTheLeft},
+
+		// Butcher's Heat: a hard shake of the shoulders, the axe swung once at the wrist.
+		{TEXT("Demonic_Axe_Support"), EPart::Start, OURS("Hatchet_Heat"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Carom: thrown from above the shoulder, and caught as it comes back.
+		{TEXT("Demonic_Axe_Heavy"), EPart::Start, OURS("Hatchet_Throw"), EGoes::NotAcross},
+		{TEXT("Demonic_Axe_Heavy"), EPart::End, OURS("Hatchet_Catch"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Butcher's Bill: the right and the left throw in turn, once for each axe.
+		{TEXT("Demonic_Axe_Ultimate"), EPart::Again, OURS("Hatchet_Right"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Axe_Ultimate"), EPart::Again, OURS("Hatchet_Left"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Emberhaul: dragged by the cord, leaning back against it, and the axe torn out as the feet catch.
+		{TEXT("Demonic_Axe_Movement"), EPart::Air, OURS("Hatchet_Haul"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Axe_Movement"), EPart::End, OURS("Hatchet_Haul_End"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+
+		// Harrower: a low, hard throw with one arm.
+		{TEXT("Demonic_Axe_Special"), EPart::Start, OURS("Hatchet_Low"), EGoes::NotAcross},
+
+		// THE FIST (2026-12-23). The basic attack: a straight punch, and a hook with the other hand.
+		{TEXT("Demonic_Fist_Basic"), EPart::Start, OURS("Fist_Punch"), EGoes::NotAcross},
+		{TEXT("Demonic_Fist_Basic"), EPart::Start, OURS("Fist_Hook"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Martyr's Ember: both arms crossed before the chest and pressed in.
+		{TEXT("Demonic_Fist_Support"), EPart::Start, OURS("Fist_Cross"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Searing Hook: wound up low behind the hip, and the whole body turned into it.
+		{TEXT("Demonic_Fist_Heavy"), EPart::Start, OURS("Fist_Sear"), EGoes::FromTheRight},
+
+		// Living Pyre: the arms thrown wide and the head back.
+		{TEXT("Demonic_Fist_Ultimate"), EPart::Start, OURS("Fist_Pyre"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Cinder Rush: run bent low with the shoulder first. SENT AHEAD, its skill enchantment: both arms push it away.
+		{TEXT("Demonic_Fist_Movement"), EPart::Held, OURS("Fist_Rush"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Fist_Movement"), EPart::Again, OURS("Fist_Shove"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Blood Pyre: hurled underhand with the whole arm.
+		{TEXT("Demonic_Fist_Special"), EPart::Start, OURS("Fist_Hurl"), EGoes::NotAcross},
+
+		// AND THESE TWO WEAPONS' STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS.
+		{TEXT("Demonic_Axe_Basic"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Axe_Basic"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
+		{TEXT("Demonic_Fist_Basic"), EPart::Wide, OURS("Fist_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Fist_Basic"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Fist_Heavy"), EPart::Wide, OURS("Fist_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Fist_Heavy"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};
 #undef COUNTESS
 #undef OURS

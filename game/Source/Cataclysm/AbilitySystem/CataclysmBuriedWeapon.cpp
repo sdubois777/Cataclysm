@@ -197,8 +197,12 @@ bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 		USceneComponent* On = bDrawn ? DrawnWeapon.Get() : PartNearest(*Host, Host->GetActorLocation(), Bone);
 		if (On)
 		{
+			// AT THE HEAD, WHICH IS IN THE BODY, and not at the grip.
+			const FVector Head = bDrawn ? UCataclysmWeaponMeshes::StrikingPart(UCataclysmWeaponMeshes::LoadTable(), WeaponBaseFor(SkillTags),
+																				 DrawnWeapon->GetStaticMesh()->GetBounds())
+										: FVector::ZeroVector;
 			Looks = FCataclysmSkillVisuals::BeginLasting(Thrower, SkillRow, CataclysmBuriedWeaponLeap::TypeDrawnAs(Thrower, SkillTags),
-														 ECataclysmVisualMoment::Buried, On, Bone);
+														 ECataclysmVisualMoment::Buried, On, Bone, Head);
 		}
 	}
 	return bDrawn;
@@ -264,9 +268,8 @@ bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContai
 	}
 	InOutDrawn->SetStaticMesh(Mesh);
 
-	// IN THE SIDE IT CAME FROM, two thirds of the body's radius out and a third of the way up from its middle, its
-	// mesh's forward axis pointing from where it came from into the body. Where it sits is a judgement of the writing
-	// session, made without seeing the mesh; the owner is asked to look.
+	// IN THE SIDE IT CAME FROM, two thirds of the body's radius out and a third of the way up from its middle, WITH ITS STRIKING PART
+	// THERE (2026-12-23) and not its grip: an axe's edge in the body and its haft leaning back out of it, a blade's point in it.
 	const FVector Middle = Host->GetActorLocation();
 	FVector Toward = Middle - CameFrom;
 	Toward.Z = 0.0f;
@@ -284,8 +287,9 @@ bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContai
 	{
 		InOutDrawn->AttachToComponent(Part, FAttachmentTransformRules::KeepWorldTransform, Bone);
 	}
-	InOutDrawn->SetWorldLocationAndRotation(Where, Toward.Rotation());
-	InOutDrawn->SetWorldScale3D(FVector(Scale > 0.0f ? Scale : 1.0f));
+	const FTransform Sits = UCataclysmWeaponMeshes::LodgedFor(UCataclysmWeaponMeshes::LoadTable(), Base, Mesh->GetBounds(), Scale, Where, Toward);
+	InOutDrawn->SetWorldLocationAndRotation(Sits.GetLocation(), Sits.GetRotation());
+	InOutDrawn->SetWorldScale3D(Sits.GetScale3D());
 	return true;
 }
 

@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Demonic Axe and Fist have effects, movements and burning ground of their own, and every skill of the five Demonic weapons built so far has an enchantment that is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session ordered the two weapons and that each enchantment has its line before it is built.
+
+**JUDGED by the session that builds the effects:**
+- **Blood Pyre is no bottle any more.** The model of 2026-12-05 gives way to the approved look: a gout of dark burning blood. Bile Flask keeps the bottle.
+- **The three axes that are thrown turn as they fly**, as Emberhurl does, and Butcher's Bill's is the lightest of them because thirty are in the air.
+- **A weapon left in an enemy has its striking part in the body**: an axe's haft leans down and back out of it, a blade's hilt up and back. Until now the
+  grip was at the wound. This holds for Gravepoint's dagger too.
+- **Butcher's Bill's enchantment that has no rack burns hotter the longer the key is held**: half as hot as it ever gets after 15 axes. The ordinary
+  rack always looks as it does at the start.
+- **Seven enchantments of the Dagger, the Greataxe and the Warhammer that looked like their skill without them have a look now**, by the coordinating
+  session's rule that every skill needs at least one. They are in the tables of `docs/Skill_Looks.md`.
+- **A critical strike that makes damage over time pay at once is seen as a burst**, whatever skill or damage type it is.
+- **An aimed place in stead of an enemy shows stone**, and never a wound.
+
+**MEASURED FIRST, by order:** Butcher's Bill with thirty axes in the air and twelve enemies struck may cost 0.5 ms of the graphics card at 2560x1440
+and 1.0 ms of the game thread in one frame. Not measured when this is written.
+
+---
+
 ## 2026-12-23 — A look that lasts can grow, a glancing shot's blow grows with each glance, and a weapon left in an enemy is seen in it and hangs on its body
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. No effect uses it yet:
