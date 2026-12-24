@@ -436,24 +436,26 @@ def battle_rage():
 
 
 def cleaving_blow():
-    """The axe has hooked one large plate and tears it half off."""
-    things = w.enemy("stands", _rotation((0, 0, 8)), (-10, 0, -102), 1.36, 1.7)
-    c = body_points(things)
-    front = c[np.hypot(c[:, 0] + 10, c[:, 2] + 4) < 8][:, 1].min()
-    moved(things, kit.Matrix.Translation((0, float(-6 - front), 0)))
+    """An enemy's plated back: the axe has hooked the largest plate and tears it half off."""
+    c = body_points(w.enemy("stands", _rotation((0, 0, 172)), (-8, 0, -92), 1.18, 2.1))
+
+    def front(x, z):
+        return c[np.hypot(c[:, 0] - x, c[:, 2] - z) < 6][:, 1].min()
     rng = np.random.default_rng(3)
-    for spot, turn, size in (((-31, -7, 19), (8, 6, -14), 1.8), ((-33, -7, -20), (-8, -5, -14), 1.9), ((-4, -9, -32), (-14, 3, 0), 1.7)):
-        s.solid("plate", w.loose_plate(int(size * 10)), w.steel(1.2), (0.10, 2.4), _rotation(turn) * size, spot)
-    turn = _rotation((10, 24, 40)) * 2.5
-    s.solid("torn", w.loose_plate(12), w.steel(1.55), (0.12, 2.4), turn, (13, -21, 5))
+    for (x, z), turn, size in (((-24, 21), (12, 6, -20), 1.35), ((-19, -4), (-4, -5, -14), 1.30), ((1, -20), (-12, 3, 0), 1.20)):
+        s.solid("plate", w.loose_plate(int(size * 10)), w.steel(1.25), (0.10, 2.4), _rotation(turn) * size, (x, front(x, z) - 1.5, z))
+    y = front(8, 8)
+    s.solid("torn", w.loose_plate(12), w.steel(1.6), (0.12, 2.4), _rotation((10, 24, 42)) * 2.0, (17, y - 14, 11))
     way = np.array((-0.55, -0.30, 0.78))
-    iron_weapon(shapes.axe(), frame(way, (-0.72, 0.35, -0.55)), np.array((51.0, -24, -36)), 1.12, 2.7)
+    iron_weapon(shapes.axe(), frame(way, (-0.72, 0.35, -0.55)), np.array((52.0, y - 17, -30)), 1.05, 2.8)
     a = np.linspace(0, 1, 20)
-    c, fc, _ = tube_mesh(np.stack((-9 + 5 * np.sin(4 * a), -15 + 0 * a, 28 - 56 * a), 1), 1.5 * np.sin(np.pi * a) + 0.2, 10)
-    kit.new_mesh("cut", c, fc).data.materials.append(w.blood())
-    drops(rng, np.array((-8.0, -20, -14)), w.fan(rng, 7, -100, -70, 0), rng.uniform(1, 1.8, 7), rng.uniform(4, 26, 7), w.blood())
-    w.lights((0, 0, 0), 80, 1.3)
-    s.straight_view(98, (3, 0, 0))
+    cut = np.stack((-3 + 4 * np.sin(4 * a), 0 * a, 24 - 40 * a), 1)
+    cut[:, 1] = [front(x, z) - 0.5 for x, _, z in cut]
+    k, fc, _ = tube_mesh(cut, 1.5 * np.sin(np.pi * a) + 0.2, 10)
+    kit.new_mesh("cut", k, fc).data.materials.append(w.blood())
+    drops(rng, cut[-3] - (0, 3, 0), w.fan(rng, 7, -100, -70, 0), rng.uniform(0.8, 1.5, 7), rng.uniform(4, 24, 7), w.blood())
+    w.lights((0, 0, 0), 85, 1.6)
+    s.straight_view(112, (4, 0, -2))
 
 
 def helmet():
@@ -567,7 +569,7 @@ def blood_frenzy():
     clean, soaked = w.banner(1.35), s.cloth((0.030, 0.012, 0.014), (0.130, 0.040, 0.042), 0.35)
     for k, x in enumerate((-27, -20, -13, -6, 2, 8, 15, 21, 27)):
         # NO TWO ALIKE: each has its own width, length and swing, and hangs from its own height.
-        top = place + turn @ np.array((x, rng.uniform(-7.5, -3), rng.uniform(70, 80) - 0.012 * x * x)) * 1.12
+        top = place + turn @ np.array((x, rng.uniform(1.5, 5), rng.uniform(80, 88) - 0.012 * x * x)) * 1.12
         long, swing, wide = rng.uniform(26, 74), rng.uniform(2, 13), rng.uniform(2.6, 6.6)
         mid = top + (0.35 * swing, -3, -long * 0.5)
         end = mid + (swing, rng.uniform(-6, 3), -long * 0.5)
