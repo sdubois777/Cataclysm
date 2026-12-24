@@ -6,6 +6,9 @@ Runs inside the Unreal editor, in a checkout that has the packs. Without them se
 `game/Content/EnemyMovementsFromPacks/Kneel_<the body's file name>`. The one for the player's body, which the Corrupted Stalker and other enemies wear, is ours
 and is in git, beside our other movements. The game finds a clip by the
 name of the body that is worn (`FCataclysmKneel`), so a body without one stands as it stood. A second run writes into the same clips.
+A CLIP IS SAVED ONLY WHEN IT PASSES ITS CHECK, and the one an earlier run left is taken away when it does not: a body that stands is better than a torn one.
+
+MEASURED AS THE GAME DRAWS IT, with the body on: a skeleton has a rest pose of its own, which need not be the body's.
 
 OF A PACK IT READS the bones of a body at rest and one pose of its standing clip, the latter for where a bow lies in the hand. It leaves out the packs that
 `write_rest_poses.py` leaves out, so the Lich, the risen dead and the Wraith have no clip yet. The Warlord needs none: a boss cannot be stunned.
@@ -38,15 +41,58 @@ def standing_clip(folder, skeleton):
     return None
 
 
-def pose_of(clip, bones):
+def drawn(clip, second, mesh):
+    """The clip's pose as this body takes it. Without a body the engine answers for the skeleton's own rest pose."""
+    options = unreal.AnimPoseEvaluationOptions()
+    options.set_editor_property("optional_skeletal_mesh", mesh)
+    return unreal.AnimPoseExtensions.get_anim_pose_at_time(clip, second, options)
+
+
+def pose_of(clip, bones, mesh):
     """The clip's first pose, every bone in the space of the body."""
-    first = unreal.AnimPoseExtensions.get_anim_pose_at_time(clip, 0.0, unreal.AnimPoseEvaluationOptions())
+    first = drawn(clip, 0.0, mesh)
     known, pose = {str(one) for one in unreal.AnimPoseExtensions.get_bone_names(first)}, {}
     for bone in bones:
         if bone in known:
             numbers = write_rest_poses.numbers(unreal.AnimPoseExtensions.get_bone_pose(first, bone, unreal.AnimPoseSpaces.WORLD))
             pose[bone] = (tuple(numbers["at"]), tuple(numbers["turn"]))
     return pose
+
+
+def places(clip, frame, mesh, bones):
+    """Where the bones of the drawn body are at this frame."""
+    there, found = drawn(clip, frame / PER_SECOND, mesh), {}
+    for bone in bones:
+        place = unreal.AnimPoseExtensions.get_bone_pose(there, bone, unreal.AnimPoseSpaces.WORLD).translation
+        found[bone] = (place.x, place.y, place.z)
+    return found
+
+
+def farthest(poses, wanted, many=3):
+    """The bones farthest from where they should be at any moment, the farthest first: [(cm, bone)]. `poses` holds places, `wanted` places and rotations."""
+    far = {}
+    for pose, right in zip(poses, wanted, strict=True):
+        for bone, place in pose.items():
+            far[bone] = max(far.get(bone, 0.0), own_movements.size(own_movements.less(place, right[bone][0])))
+    return sorted(((off, bone) for bone, off in far.items()), reverse=True)[:many]
+
+
+def said(worst):
+    return ", ".join(f"{bone} {far:.2f}" for far, bone in worst)
+
+
+def name_of(body):
+    return f"Kneel_{body.rsplit('/', 1)[-1]}"
+
+
+def take_away(name):
+    """The clip of a pack's body that must not be worn, out of the project; only our own folder, which git does not see."""
+    path = f"{FROM_PACKS}/{name}"
+    file = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), "EnemyMovementsFromPacks", f"{name}.uasset")
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        unreal.EditorAssetLibrary.delete_asset(path)
+    if os.path.exists(file):
+        os.remove(file)
 
 
 def make(kind, body, movements):
@@ -59,7 +105,7 @@ def make(kind, body, movements):
     sizes = {bone["name"]: bone["own"]["size"] for bone in bones if any(abs(one - 1.0) > 0.001 for one in bone["own"]["size"])}
     clip = standing_clip(movements, skeleton) if movements else None
     if clip:
-        base = kneeling.held(base, parents, pose_of(clip, parents))
+        base = kneeling.held(base, parents, pose_of(clip, parents, mesh))
     if kind == "Player":
         # THE BLADE IN ITS HAND is no bone, but it must not go into the floor either.
         blade = generate_own_movements.blade_in_the_hand(mesh)
@@ -80,29 +126,23 @@ def make(kind, body, movements):
         for bone in under:
             one[bone] = (rest[bone], one[bone][1])
 
-    name = f"Kneel_{body.rsplit('/', 1)[-1]}"
+    name = name_of(body)
     folder = generate_own_movements.FOLDER if kind == "Player" else FROM_PACKS
     made = generate_own_movements.the_clip(folder, name, skeleton, mesh)
     generate_own_movements.put_keys(made, name, against, sizes)
-    if not unreal.EditorAssetLibrary.save_asset(f"{folder}/{name}", only_if_is_dirty=False):
-        raise RuntimeError(f"{name} was not saved")
+    checked, moments = [bone for bone in parents if bone not in under], range(0, frames + 1, 12)
 
     # READ BACK FROM THE CLIP, not from the figures it was made from.
-    farthest, poses = (0.0, ""), []
-    for frame in range(0, frames + 1, 12):
-        there = unreal.AnimPoseExtensions.get_anim_pose_at_time(made, frame / PER_SECOND, unreal.AnimPoseEvaluationOptions())
-        poses.append({})
-        for bone in parents:
-            if bone not in under:
-                place = unreal.AnimPoseExtensions.get_bone_pose(there, bone, unreal.AnimPoseSpaces.WORLD).translation
-                poses[-1][bone] = (place.x, place.y, place.z)
-                farthest = max(farthest, (own_movements.size(own_movements.less(poses[-1][bone], whole[frame][bone][0])), bone))
+    poses = [places(made, frame, mesh, checked) for frame in moments]
+    worst = farthest(poses, [whole[frame] for frame in moments])
     still = ["calf_r", "foot_l", "foot_r", "hand_r"] if kind not in kneeling.SAGS else [] if kneeling.SAGS[kind].get("floats") else ["foot_l", "foot_r"]
     slides = max((own_movements.size(own_movements.less(pose[bone], poses[0][bone])) for pose in poses for bone in still), default=0.0)
     unreal.log(f"KNEELING| {kind}: {name}, {made.get_play_length():.3f} s, {'sags' if kind in kneeling.SAGS else 'kneels' if way.reaches else 'KNEELS, ITS HAND DOES NOT REACH'}, "
-               f"held as in {clip.get_name() if clip else 'no clip'}, {farthest[0]:.2f} cm from its poses at most ({farthest[1]}), hand, knee and feet move {slides:.2f} cm")
-    if farthest[0] > 1.0 or slides > 1.0:
-        raise RuntimeError(f"{name} does not hold the poses it was made from, or slides")
+               f"held as in {clip.get_name() if clip else 'no clip'}, off its poses at most (cm) {said(worst)}; hand, knee and feet move {slides:.2f} cm")
+    if worst[0][0] > 1.0 or slides > 1.0:
+        raise RuntimeError(f"{name} does not hold the poses it was made from ({said(worst)}), or slides ({slides:.2f} cm)")
+    if not unreal.EditorAssetLibrary.save_asset(f"{folder}/{name}", only_if_is_dirty=False):
+        raise RuntimeError(f"{name} was not saved")
 
 
 def main():
@@ -116,6 +156,12 @@ def main():
             made += 1
         except Exception as fault:  # One body that cannot be read must not cost the others their turn in the editor.
             faults.append(f"{kind}: {fault}")
+            if kind != "Player":
+                try:
+                    take_away(name_of(body))
+                    unreal.log(f"KNEELING| {kind}: NO CLIP, it stands as it stood")
+                except Exception as other:
+                    faults.append(f"{kind}: ITS OLD CLIP {name_of(body)} IS STILL THERE, take it away by hand: {other}")
     unreal.log(f"KNEELING| DONE: {made} clips made.")
     if faults:
         raise RuntimeError("; ".join(faults))

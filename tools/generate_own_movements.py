@@ -62,7 +62,10 @@ def the_clip(folder, name, skeleton, mesh):
 
 
 def put_keys(clip, name, against, sizes=None):
-    """Writes the whole clip: `against` holds, for each frame, every bone's place and turn within the bone above; `sizes` those that are not 1."""
+    """Writes the whole clip: `against` holds, for each frame, every bone's place and turn within the bone above; `sizes` those that are not 1.
+
+    EVERY ROTATION IS BROUGHT TO LENGTH 1. A clip stores three angles, and for a bone that points straight up or down the engine finds them only from such a
+    rotation (`FQuat::Rotator`); from one that was rounded it lost the tilt, and what hangs on that bone was drawn up to six metres away (2026-12-24)."""
     frames = len(against) - 1
     control = clip.get_editor_property("controller")
     control.open_bracket("own movement", False)
@@ -73,7 +76,7 @@ def put_keys(clip, name, against, sizes=None):
         if not control.add_bone_curve(bone, False):
             raise RuntimeError(f"{name}: no track for {bone}")
         places = [unreal.Vector(*one[bone][0]) for one in against]
-        turns = [unreal.Quat(*one[bone][1]) for one in against]
+        turns = [unreal.Quat(*own_movements.unit(one[bone][1])) for one in against]
         if not control.set_bone_track_keys(bone, places, turns, [unreal.Vector(*(sizes or {}).get(bone, (1.0, 1.0, 1.0)))] * (frames + 1), False):
             raise RuntimeError(f"{name}: {bone} took no keys")
     control.close_bracket(False)

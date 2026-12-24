@@ -30,7 +30,8 @@ from effect_shots import EDITOR, outside_the_repository
 from PIL import Image, ImageChops, ImageDraw
 
 MAP = "/Game/Maps/L_Dungeon"
-WIDTH, HEIGHT = 1920, 1080
+#: The owner's screen. The engine keeps the height of the view, so a wider picture shows more at both sides and nothing larger.
+WIDTH, HEIGHT = 2560, 1080
 #: The film shows the first four.
 FLOORS = ("today", "light", "dark", "mirror", "black")
 PICTURES_A_SECOND = 30
@@ -96,7 +97,7 @@ def play(name: str, root: pathlib.Path, folder: pathlib.Path) -> str:
     wait_until_nobody_plays()
     # WITHOUT A WINDOW, so that nothing comes up in front of whoever sits at this machine.
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmModelLooks={folder.as_posix()}" -CataclysmLooksOf={name}')
     give_up = time.monotonic() + MOST_SECONDS
@@ -189,7 +190,7 @@ def read(name: str, folder: pathlib.Path) -> int:
     if whole == len(FLOORS):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error"]
                        + [word for floor in FLOORS for word in ("-framerate", str(PICTURES_A_SECOND), "-i", str(folder / floor / "%04d.png"))]
-                       + ["-filter_complex", "".join(f"[{n}]scale=960:540[v{n}];" for n in range(4))
+                       + ["-filter_complex", "".join(f"[{n}]scale=-2:540[v{n}];" for n in range(4))
                           + "[v0][v1]hstack[a];[v2][v3]hstack[b];[a][b]vstack", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                           str(folder / "sheets" / "four_floors.mp4")], check=True)
     return whole
