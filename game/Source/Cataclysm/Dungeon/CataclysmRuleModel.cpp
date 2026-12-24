@@ -3,6 +3,8 @@
 #include "Dungeon/CataclysmRuleModel.h"
 
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "Cataclysm.h"
+#include "Character/CataclysmBodyBones.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -14,9 +16,6 @@
 
 namespace CataclysmRuleModelFile
 {
-	/** The bones have the same names in every kind of enemy. */
-	const FName Chest(TEXT("spine_03"));
-	const FName Hips(TEXT("pelvis"));
 	const FName CarriedTag(TEXT("CataclysmCarriedPart"));
 
 	/** How far its upper edge leans out from the body, so that the camera above sees its face, and how far up it sits. */
@@ -102,8 +101,14 @@ void ACataclysmRuleModel::PutOnTheBack(AActor& Who, const FString& Model, const 
 
 	const ACharacter* Character = Cast<ACharacter>(&Who);
 	USkeletalMeshComponent* Skin = Character ? Character->GetMesh() : nullptr;
-	const bool bBones = Skin && Skin->GetSkeletalMeshAsset() && Skin->GetBoneIndex(Chest) != INDEX_NONE
-		&& Skin->GetBoneIndex(Hips) != INDEX_NONE;
+	const FName Chest = FCataclysmBodyBones::Find(Skin, ECataclysmBodyPart::Chest);
+	const FName Hips = FCataclysmBodyBones::Find(Skin, ECataclysmBodyPart::Hips);
+	const bool bBones = !Chest.IsNone() && !Hips.IsNone();
+	if (!bBones)
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("%s has no chest or no hips that FCataclysmBodyBones knows; what it bears does not move with its back."),
+			   *Who.GetClass()->GetName());
+	}
 	const FVector ChestAt = bBones ? Skin->GetSocketLocation(Chest)
 								   : Who.GetActorLocation() + FVector(0.0, 0.0, 0.45 * HalfCm);
 	// UPRIGHT IT IS ON THE BACK, on four legs it is on top: whatever of "behind and above" is not along the spine.

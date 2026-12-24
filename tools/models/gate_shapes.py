@@ -266,7 +266,9 @@ THROWN = {(0, -1): (-247, -78, 35), (0, 1): (-262, 62, -62), (1, -1): (-241, -4,
 
 #: The stairs of the game: three blocks (`ACataclysmDungeonStairs`). They are down while something lies on them.
 STAIRS = tuple(((-half, -half, 0), (half, half, high)) for half, high in ((200, 20), (150, 40), (100, 60)))
-UNDER = {"open": STAIRS, "split": STAIRS}
+UNDER = {"open": STAIRS, "walled": STAIRS, "split": STAIRS}
+#: How high over a wing's zero the pins of its hinges are, and how far it falls open.
+PINS, OPENED = 18.0, 183.0
 
 
 def on_wing(points, sign):
@@ -432,13 +434,22 @@ def bolts(burst=False):
     return p
 
 
+def pinned(degrees):
+    """Where a wing's zero goes when it is turned about its hinges, whose pins are `PINS` over it and along x."""
+    turned_ = np.radians(degrees)
+    return np.array((0.0, PINS * np.sin(turned_), PINS * (1 - np.cos(turned_))))
+
+
 def gates(level, open_=False):
     def made():
         parts = {"sill": (sill(), NOWHERE, NOWHERE)}
         for name, sign in (("left", -1), ("right", 1)):
             # `sign` is the way from the hinge to the seam.
             at = np.array((0, -sign * WING, 0.0))
-            tilt = (sign * 112.0 if open_ else 0.0, 0.0, 0.0)
+            # OPEN IT LIES ON ITS BACK like the door of a cellar, its hinges on the frame and its far edge on the floor; where a
+            # wall is in the way it stands upright (`walled`, the right one).
+            degrees = {False: 0.0, True: OPENED, "walled": 90.0 if sign > 0 else OPENED}[open_]
+            at, tilt = at + pinned(sign * degrees), (sign * degrees, 0.0, 0.0)
             parts[f"wing_{name}"] = (wing(970 + (sign < 0), sign), at, tilt)
             if not open_:
                 parts[f"blood_{name}"] = (blood_in_the_sign(sign), at + (0, 0, level), NOWHERE)
@@ -448,7 +459,7 @@ def gates(level, open_=False):
     return made
 
 
-GATES = {"shut": (gates(EMPTY), 1.0), "filling": (gates(HALF_WAY), 1.0), "full": (gates(BRIMFUL), 1.0), "open": (gates(BRIMFUL, True), 0.0)}
+GATES = {"shut": (gates(EMPTY), 1.0), "filling": (gates(HALF_WAY), 1.0), "full": (gates(BRIMFUL), 1.0), "open": (gates(BRIMFUL, True), 0.0), "walled": (gates(BRIMFUL, "walled"), 0.0)}
 
 
 # the Infernal Seal -----------------------------------------------------------------------------------------------------------

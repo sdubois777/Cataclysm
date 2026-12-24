@@ -113,6 +113,12 @@ namespace CataclysmPlacedThingRowsFile
 		return FRotator(-AboutY, -AboutZ, AboutX).Quaternion();
 	}
 
+	/** Where the zero of a part goes that is turned about its pins, `High` over that zero and along X. */
+	FVector PinnedAt(double High, double Degrees)
+	{
+		return ModelAt(0.0, High * FMath::Sin(FMath::DegreesToRadians(Degrees)), High * (1.0 - FMath::Cos(FMath::DegreesToRadians(Degrees))));
+	}
+
 	/** Tipped over toward `Out`, a direction along the floor. */
 	FQuat Tipped(const FVector& Out, float Degrees)
 	{
@@ -243,23 +249,32 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Add(Out, Row);
 	}
 	{
-		// TWO WINGS OVER THE STAIRS. Their groove fills with the deaths that count; then the bolts burst and the wings swing open.
+		// TWO WINGS OVER THE STAIRS. Their groove fills with the deaths that count; then the bolts burst and the wings fall open to
+		// both sides like the doors of a cellar, each on its back with its hinges on the frame and its far edge on the floor. NOBODY
+		// SHALL WALK THROUGH STANDING IRON, the coordinating session's ruling of 2026-12-24. Sign 0 is "there is ground for the left
+		// one", sign 1 for the right (`ACataclysmDungeonGameMode::WingsWithGround`); one without stays upright, at the wall.
 		// `Damaged` IS THE GATES UNDER THE INFERNAL SEAL, whose iron lies where the bolts stand up.
 		FRow Row(Of, TEXT("BloodGates"), 412.0f, 40.0f);
 		Row.Thing.Rule = FName(Effects::BloodGatesKey);
 		constexpr double Hinge = 196.0;
 		constexpr double Empty = 11.2;
 		constexpr double Brimful = 15.0;
-		constexpr double Opened = 112.0;
-		const auto Swings = [](double Degrees)
+		constexpr double Pins = 18.0;
+		constexpr double Upright = 90.0;
+		constexpr double Opened = 183.0;
+		const auto Swings = [](double Way, int32 Sign)
 		{
-			return TArray<FMove>{Move(EBy::Gone, 1.2f, FVector::ZeroVector, ModelTurned(Degrees, 0.0, 0.0))};
+			// TWO TURNS, because one of more than half a circle would go round the other way.
+			FMove Further = Move(EBy::Gone, 1.2f, PinnedAt(Pins, Way * Opened) - PinnedAt(Pins, Way * Upright),
+								 ModelTurned(Way * (Opened - Upright), 0.0, 0.0));
+			Further.OnSign = Sign;
+			return TArray<FMove>{Move(EBy::Gone, 1.2f, PinnedAt(Pins, Way * Upright), ModelTurned(Way * Upright, 0.0, 0.0)), Further};
 		};
 		const auto Rises = TArray<FMove>{Counted(0.0f, 1.0f, 1.0f, FVector(0.0, 0.0, Brimful - Empty))};
 		Row.Life(1.0f, 1.0f, 1.0f, 0.0f)
 			.Part(TEXT("sill"), Always)
-			.Part(TEXT("wing_left"), Always, ModelAt(0.0, Hinge, 0.0), Swings(-Opened))
-			.Part(TEXT("wing_right"), Always, ModelAt(0.0, -Hinge, 0.0), Swings(Opened))
+			.Part(TEXT("wing_left"), Always, ModelAt(0.0, Hinge, 0.0), Swings(-1.0, 0))
+			.Part(TEXT("wing_right"), Always, ModelAt(0.0, -Hinge, 0.0), Swings(1.0, 1))
 			.Part(TEXT("blood_left"), Standing, ModelAt(0.0, Hinge, Empty), Rises)
 			.Part(TEXT("blood_right"), Standing, ModelAt(0.0, -Hinge, Empty), Rises)
 			.Part(TEXT("bolts"), Whole)

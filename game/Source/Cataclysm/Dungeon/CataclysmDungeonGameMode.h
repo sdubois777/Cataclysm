@@ -3149,6 +3149,8 @@ public:
 
 	/** The model of one of those three on this floor, or null. */
 	class ACataclysmRuleModel* RuleModelNow(FName Rule) const;
+	/** The open wings that have ground to lie on, with nothing solid there: the signs of `Gates`' row. */
+	uint32 WingsWithGround(const class ACataclysmRuleModel& Gates) const;
 
 	/** How high the stairs are to walk on under the wings, under the seal, and under both. */
 	static constexpr float GatesLidCm = 19.0f;

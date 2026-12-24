@@ -53,6 +53,8 @@ struct FCataclysmPlacedMove
 	float Seconds = 0.5f;
 	float Starts = 0.0f;
 	float Ends = 1.0f;
+	/** Only while this one of the thing's signs is there (`SetSigns`): a wing falls open to the floor where there is ground for it. */
+	int32 OnSign = INDEX_NONE;
 	/** The place, the turn and the size it has at the movement's end, seen from where it began. */
 	FVector Moved = FVector::ZeroVector;
 	FQuat Turned = FQuat::Identity;

@@ -236,6 +236,10 @@ float UCataclysmPlacedThingLook::Target(const FCataclysmPlacedPart& Part, const 
 {
 	using EBy = FCataclysmPlacedMove::EBy;
 	const bool bUp = Shows == ECataclysmPlacedState::Gone;
+	if (Move.OnSign != INDEX_NONE && (SignsThere & (1u << Move.OnSign)) == 0)
+	{
+		return 0.0f;
+	}
 	switch (Move.By)
 	{
 	case EBy::Arriving:

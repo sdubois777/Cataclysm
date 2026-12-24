@@ -1938,10 +1938,39 @@ bool FCataclysmPlacedThingsBloodGatesTest::RunTest(const FString& Parameters)
 	OneBeat(Scene);
 	TestEqual(TEXT("then they open"), SeenParts(Gates), Open);
 	TestTrue(TEXT("the stairs are down as the wings begin"), Stairs->AreDown() && Stairs->bWaitsForItsLid);
+	// WHERE THE FAR EDGE OF A WING IS FROM ITS HINGES: shut toward the seam, which is +Y for the left one.
+	const auto FarEdge = [Gates](int32 Wing)
+	{
+		return Gates->Look->PartMesh(Wing)->GetRelativeRotation().RotateVector(FVector(0.0, Wing == 1 ? 1.0 : -1.0, 0.0))
+			* FVector(1.0, Wing == 1 ? 1.0 : -1.0, 1.0);
+	};
+	Gates->Look->SetSigns(3);
+	Gates->Look->Advance(0.85f);
+	for (const int32 Wing : {1, 2})
+	{
+		TestTrue(TEXT("a wing goes over the top and not through the floor"), FarEdge(Wing).Z > 0.6);
+	}
 	Gates->Look->Advance(5.0f);
-	const float Turned = static_cast<float>(FMath::RadiansToDegrees(
-		Gates->Look->PartMesh(1)->GetRelativeRotation().Quaternion().GetAngle()));
-	TestEqual(TEXT("a wing is swung past upright"), Turned, 112.0f, 0.5f);
+	for (const int32 Wing : {1, 2})
+	{
+		TestTrue(TEXT("a wing with ground beside it lies open on the floor"), FarEdge(Wing).Y < -0.99 && FarEdge(Wing).Z < 0.0);
+		TestEqual(TEXT("on its frame"), HeightOf(Gates, Wing), 36.0f, 0.1f);
+	}
+	Gates->Look->SetSigns(1);
+	Gates->Look->Advance(5.0f);
+	TestTrue(TEXT("the left one alone has ground"), FarEdge(1).Y < -0.99);
+	TestTrue(TEXT("the right one stands upright"), FarEdge(2).Z > 0.999);
+	TestEqual(TEXT("on its hinges"), HeightOf(Gates, 2), 18.0f, 0.1f);
+
+	// WHICH HAS GROUND is asked of the floor beside the hinges, and of what stands there.
+	const FCataclysmFloorPlan& Plan = Scene.Mode->CurrentFloor->GetPlan();
+	const uint32 Has = Scene.Mode->WingsWithGround(*Gates);
+	for (const int32 Wing : {1, 2})
+	{
+		const FVector To = Gates->Look->GetComponentTransform().TransformVectorNoScale(FVector(0.0, Wing == 1 ? -1.0 : 1.0, 0.0));
+		const FIntPoint Cell = Plan.Exit + FIntPoint(FMath::RoundToInt32(To.X), FMath::RoundToInt32(To.Y));
+		TestEqual(TEXT("a wing has ground where the floor goes on"), (Has & (1u << (Wing - 1))) != 0, Plan.IsFloor(Cell));
+	}
 	Stairs->AdvanceSteps(5.0f);
 	TestFalse(TEXT("and the stairs are up"), Stairs->AreDown());
 	TestTrue(TEXT("and seen"), Stairs->Steps->IsVisible());
@@ -2008,7 +2037,11 @@ bool FCataclysmPlacedThingsInfernalSealTest::RunTest(const FString& Parameters)
 				  bWithGates ? ACataclysmDungeonGameMode::BothLidCm : ACataclysmDungeonGameMode::SealLidCm, 0.01f);
 		for (const ACataclysmEnemyCharacter* Bearer : Bearers)
 		{
-			TestNotNull(TEXT("each bearer has a quarter on its back"), ACataclysmRuleModel::OnTheBackOf(*Bearer));
+			const UStaticMeshComponent* Quarter = ACataclysmRuleModel::OnTheBackOf(*Bearer);
+			if (TestNotNull(TEXT("each bearer has a quarter on its back"), Quarter))
+			{
+				TestEqual(TEXT("which moves with an Imp's chest"), Quarter->GetAttachSocketName(), FName(TEXT("spine_3")));
+			}
 		}
 
 		// THE THIRD FIRST, and its own quarter comes back and no other.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import importlib
 import json
+import math
 import pathlib
 import re
 import sys
@@ -122,9 +123,14 @@ def test_the_wings_of_the_blood_gates_lie_fill_and_open_as_the_model_does():
     assert constant("BloodGates", "Hinge") == states["shut"]["parts"]["wing_left"]["at"][1] == -states["shut"]["parts"]["wing_right"]["at"][1]
     assert constant("BloodGates", "Empty") == states["shut"]["parts"]["blood_left"]["at"][2]
     assert constant("BloodGates", "Brimful") == states["full"]["parts"]["blood_right"]["at"][2]
-    assert (states["open"]["parts"]["wing_left"]["turned"][0], states["open"]["parts"]["wing_right"]["turned"][0]) == (-112.0, 112.0)
-    assert constant("BloodGates", "Opened") == 112
-    assert "Swings(-Opened)" in parts["wing_left"][1] and "Swings(Opened)" in parts["wing_right"][1]
+    # OPEN THEY LIE ON THE FLOOR, and stand upright where a wall is in the way. The row turns each about its hinges' pins.
+    high, hinge = constant("BloodGates", "Pins"), constant("BloodGates", "Hinge")
+    assert "Swings(-1.0, 0)" in parts["wing_left"][1] and "Swings(1.0, 1)" in parts["wing_right"][1]
+    for state, wing, side, way, degrees in (("open", "wing_left", 1, -1, "Opened"), ("open", "wing_right", -1, 1, "Opened"), ("walled", "wing_right", -1, 1, "Upright")):
+        turned = way * constant("BloodGates", degrees)
+        assert states[state]["parts"][wing]["turned"] == [turned, 0, 0]
+        at = [0, side * hinge + high * math.sin(math.radians(turned)), high * (1 - math.cos(math.radians(turned)))]
+        assert states[state]["parts"][wing]["at"] == pytest.approx(at, abs=0.06)
     # WHAT IS MADE IN ITS PLACE needs none: what the row moves it by brings it to nought.
     assert states["open"]["parts"]["bolts_burst"]["at"] == [0, 0, 0]
 

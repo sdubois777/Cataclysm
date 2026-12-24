@@ -20435,24 +20435,52 @@ void ACataclysmDungeonGameMode::ShowTheBloodAltar(bool bAtOnce)
 
 float ACataclysmDungeonGameMode::YawOfWhatLiesOnTheStairs() const
 {
-	// THE WINGS ARE HINGED ON TWO SIDES AND STAND UP THERE WHEN THEY ARE OPEN. Not on the side the way comes from, and of two
-	// that are alike not on the one with more ground.
+	// THE WINGS ARE HINGED ON TWO SIDES AND FALL OPEN THERE. Not on the side the way comes from, and of two that are alike on the
+	// one with more ground for them.
 	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
 	const TArray<int32> Walked = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
-	const auto OpenAlong = [&Plan, &Walked](const FIntPoint& Way)
+	const auto BadAlong = [&Plan, &Walked](const FIntPoint& Way)
 	{
-		int32 Open = 0;
+		int32 Bad = 0;
 		for (const FIntPoint& Cell : {Plan.Exit + Way, Plan.Exit - Way})
 		{
-			if (Plan.IsFloor(Cell))
-			{
-				Open += Walked[Plan.IndexOf(Cell)] < Walked[Plan.IndexOf(Plan.Exit)] ? 10 : 1;
-			}
+			Bad += !Plan.IsFloor(Cell) ? 1 : Walked[Plan.IndexOf(Cell)] < Walked[Plan.IndexOf(Plan.Exit)] ? 10 : 0;
 		}
-		return Open;
+		return Bad;
 	};
 	// A MODEL TURNED BY NOUGHT HAS ITS HINGES ALONG Y; its front looks to the camera, against X.
-	return OpenAlong(FIntPoint(0, 1)) > OpenAlong(FIntPoint(1, 0)) ? 90.0f : 180.0f;
+	return BadAlong(FIntPoint(0, 1)) > BadAlong(FIntPoint(1, 0)) ? 90.0f : 180.0f;
+}
+
+uint32 ACataclysmDungeonGameMode::WingsWithGround(const ACataclysmRuleModel& Gates) const
+{
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	const TArray<FVector> Solid = FCataclysmPlacedThingRoom::SolidOn(*CurrentFloor, &Gates);
+	const FVector2D Stands(Plan.Exit);
+	uint32 Out = 0;
+	for (const FCataclysmPlacedPart& Part : Gates.Look->Row()->Parts)
+	{
+		const FCataclysmPlacedMove* Falls =
+			Part.Moves.FindByPredicate([](const FCataclysmPlacedMove& Move) { return Move.OnSign != INDEX_NONE; });
+		if (!Falls)
+		{
+			continue;
+		}
+		// THE CELL BEYOND ITS HINGES. It lies over the nearer half of it, as wide as the stairs.
+		const FVector To = Gates.Look->GetComponentTransform().TransformVectorNoScale(Part.Place).GetSafeNormal2D();
+		const FIntPoint Way(FMath::RoundToInt32(To.X), FMath::RoundToInt32(To.Y));
+		const bool bTaken = Solid.ContainsByPredicate([&Stands, &Way](const FVector& Thing)
+		{
+			const FVector2D From = FVector2D(Thing.X, Thing.Y) - Stands;
+			const double Along = From | FVector2D(Way);
+			return Along + Thing.Z > 0.5 && Along - Thing.Z < 1.0 && FMath::Abs(From ^ FVector2D(Way)) < 0.5 + Thing.Z;
+		});
+		if (Plan.IsFloor(Plan.Exit + Way) && !bTaken)
+		{
+			Out |= 1u << Falls->OnSign;
+		}
+	}
+	return Out;
 }
 
 void ACataclysmDungeonGameMode::ShowWhatLiesOnTheStairs(bool bAtOnce)
@@ -20542,6 +20570,10 @@ void ACataclysmDungeonGameMode::ShowWhatLiesOnTheStairs(bool bAtOnce)
 	}
 	if (Gates)
 	{
+		if (bOpens && Gates->Look->State() != EState::Gone)
+		{
+			Gates->Look->SetSigns(WingsWithGround(*Gates), bAtOnce);
+		}
 		Gates->Look->SetState(bOpens ? EState::Gone : GatesShut, bAtOnce);
 	}
 

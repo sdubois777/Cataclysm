@@ -287,6 +287,24 @@ def test_the_blood_of_the_gates_is_hidden_first_and_runs_from_the_signs_outer_en
         assert (full > gate_shapes.BOTTOM + 0.5).all() and full.max() < gate_shapes.TOP - 1.3, "a dark edge of iron is left above it"
 
 
+def test_an_open_wing_of_the_gates_lies_on_its_frame_and_on_the_floor_and_an_upright_one_keeps_out_of_the_wall():
+    frame = np.vstack(gate_shapes.sill().corners)[:, 2].max()
+    for state, wing, sign in (("open", "wing_left", 1), ("open", "wing_right", -1), ("walled", "wing_right", -1)):
+        pile, at, tilt = gate_shapes.GATES[state][0]()[wing]
+        turn = np.radians(tilt[0])
+        points = np.vstack(pile.corners)[np.unique(np.concatenate([list(face) for face in pile.faces]))]
+        out = sign * (points[:, 1] * np.cos(turn) - points[:, 2] * np.sin(turn) + at[1])
+        high = points[:, 1] * np.sin(turn) + points[:, 2] * np.cos(turn) + at[2]
+        if state == "open":
+            # NOTHING OF IT STANDS higher than a knee, it leaves the stairs free, and its far part touches the floor.
+            assert high.max() < 40 and out.min() > 185
+            assert -1 < high.min() < 3 and out[high.argmin()] > 320
+            assert high[out < 212].min() > frame - 3
+        else:
+            # A CELL IS 4 m, so a wall beside the stairs begins 2 m from their middle; its stones are rougher than 10 cm.
+            assert out.max() < 210 and high.max() > 200
+
+
 def test_the_sign_of_the_gates_is_cut_five_centimetres_deep_and_runs_across_both_wings():
     assert gate_shapes.TOP - gate_shapes.BOTTOM == 5
     for name in gate_shapes.SIGN:

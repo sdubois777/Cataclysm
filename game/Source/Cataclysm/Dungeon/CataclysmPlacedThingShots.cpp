@@ -15,8 +15,8 @@
 #include "Camera/CameraComponent.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
+#include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
-#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
@@ -1238,7 +1238,7 @@ namespace CataclysmPlacedThingShots
 		const FName Gates(Effects::BloodGatesKey);
 		const FName Seal(Effects::InfernalSealsKey);
 		UClass* const Imp = ACataclysmImpCharacter::StaticClass();
-		UClass* const Hound = ACataclysmHellhoundCharacter::StaticClass();
+		UClass* const Sentinel = ACataclysmCorruptedSentinelCharacter::StaticClass();
 		TArray<FStage> Out;
 
 		// THE ALTAR AND THE GATES ON ONE FLOOR: of eight creatures four open the gates.
@@ -1258,13 +1258,13 @@ namespace CataclysmPlacedThingShots
 
 		// THE SEAL ALONE, and two of its bearers before they die.
 		Out.Add(EnterAFloorOf(Seal.ToString()));
-		Out.Add(Do([Imp, Hound](FRun& Run)
+		Out.Add(Do([Imp, Sentinel](FRun& Run)
 		{
-			PutCreatures(Run, {Imp, Hound, Imp, Imp});
+			PutCreatures(Run, {Imp, Sentinel, Imp, Imp});
 			ModeOf(Run)->ChooseTheSealBearers();
 		}));
 		Out.Add(Wait(FramesForARule));
-		const TCHAR* const Bearers[] = {TEXT("BearerUpright"), TEXT("BearerOnFourLegs")};
+		const TCHAR* const Bearers[] = {TEXT("BearerUpright"), TEXT("BearerSentinel")};
 		for (int32 Which = 0; Which < UE_ARRAY_COUNT(Bearers); ++Which)
 		{
 			const FString Who = Bearers[Which];
