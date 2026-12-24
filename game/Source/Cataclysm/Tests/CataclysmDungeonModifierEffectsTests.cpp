@@ -472,6 +472,12 @@ namespace CataclysmDungeonModifierEffectsTest
 	 * not tell the controller which pawn it has, and the beat reaches the player
 	 * through `GetFirstPlayerController()->GetPawn()`, which would answer null.
 	 */
+	/**
+	 * THE EXAMPLE OF A KEY NOTHING IS BUILT FOR, and no table holds it. Until 2026-12-23 it was a real row that was not built
+	 * yet, and each time that row was built another had to be found; Supply Lines was the last, and every row is built now.
+	 */
+	const FName AnUnbuiltRow(TEXT("Nothing_Is_Built_For_This"));
+
 	struct FPossessedPlayer
 	{
 		/**
@@ -2464,25 +2470,9 @@ bool FCataclysmModifierEffectsPanelTest::RunTest(const FString& Parameters)
 	const FName PartlyBuilt(UCataclysmDungeonModifierEffects::InsanityBurstsKey);
 	const FName NotARow(TEXT("Not_A_Row"));
 
-	// THE UNBUILT CONTROL WAS THE EDICT OF SILENCE UNTIL THAT ROW WAS BUILT, and
-	// this assertion would have started failing rather than quietly passing --
-	// which is what a control is for. Issue #1786 built the last of the four rows
-	// that had no rule, so a row chosen for being unbuilt has to be chosen again.
-	//
-	// IT WAS CHAOS ECHO CHAMBER UNTIL 2026-10-05, chosen as "blocked by a standing owner rule, not by missing code":
-	// its copy "can also hit you" and the owner's rule is that a creature does not burn its own side. The coordinating
-	// session then ruled that sentence the row's own stated exception, and the row was built.
-	//
-	// WAR SUPPLY LINES NOW, AND FOR A STATED REASON: "A supply cart must be escorted to the end of the dungeon. If the
-	// cart is destroyed, you lose." There is no way to lose a dungeon yet; that waits on issues #48 (the capital hub)
-	// and #41 (the dungeon's own resolution). A control blocked by two systems that do not exist. The variable keeps
-	// its old name's meaning loosely: blocked, by something other than a session's time.
-	const FName BlockedByARule(TEXT("War_Supply_Lines"));
-
 	const TArray<FCataclysmFloorModifierLine> Lines =
-		Layout::LinesFor({Starvation, BlockedByARule, PartlyBuilt, NotARow},
-						 Table);
-	if (!TestEqual(TEXT("one line per modifier"), Lines.Num(), 4))
+		Layout::LinesFor({Starvation, PartlyBuilt, NotARow}, Table);
+	if (!TestEqual(TEXT("one line per modifier"), Lines.Num(), 3))
 	{
 		return false;
 	}
@@ -2492,15 +2482,22 @@ bool FCataclysmModifierEffectsPanelTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("with its row's own words"),
 			 Lines[0].Description.Contains(TEXT("reduced by 1%")));
 
+	// WRITTEN HERE BY HAND, because every row of the table is built since 2026-12-23 and a key that is not a row has a mark
+	// of its own.
+	FCataclysmFloorModifierLine Unbuilt;
+	Unbuilt.RowKey = AnUnbuiltRow;
+	Unbuilt.Name = TEXT("An Unbuilt Row");
+	Unbuilt.bIsARow = true;
+	Unbuilt.Built = UCataclysmDungeonModifierEffects::BuiltStateOf(AnUnbuiltRow);
 	TestTrue(TEXT("an unbuilt one says it does nothing"),
-			 Layout::NameLineFor(Lines[1]).StartsWith(TEXT("Supply Lines"))
-				 && Layout::NameLineFor(Lines[1]).Contains(TEXT("not built yet")));
+			 Layout::NameLineFor(Unbuilt).StartsWith(TEXT("An Unbuilt Row"))
+				 && Layout::NameLineFor(Unbuilt).Contains(TEXT("not built yet")));
 	TestTrue(TEXT("a partly built one says so"),
-			 Layout::NameLineFor(Lines[2]).Contains(TEXT("partly built")));
+			 Layout::NameLineFor(Lines[1]).Contains(TEXT("partly built")));
 	TestTrue(TEXT("a key that is not a row is shown as what it is"),
-			 !Lines[3].bIsARow
-				 && Layout::NameLineFor(Lines[3]).StartsWith(TEXT("Not_A_Row"))
-				 && Layout::NameLineFor(Lines[3]).Contains(TEXT("not a row")));
+			 !Lines[2].bIsARow
+				 && Layout::NameLineFor(Lines[2]).StartsWith(TEXT("Not_A_Row"))
+				 && Layout::NameLineFor(Lines[2]).Contains(TEXT("not a row")));
 
 	TestEqual(TEXT("the heading counts them"), Layout::HeadingFor(5, 4),
 			  FString(TEXT("Floor 5: 4 dungeon modifiers")));
@@ -3470,17 +3467,15 @@ bool FCataclysmFieldMedicBuiltTest::RunTest(const FString& Parameters)
 				  FName(UCataclysmDungeonModifierEffects::SwarmOfLocustsKey))),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 
-	// THE NOT-BUILT CONTROL USED TO BE Void_Singularity_Wells, THEN Chaos_Echo_Chamber, and each was built in turn:
-	// Echo Chamber on 2026-10-05, when its "it can also hit you" was ruled the row's own stated exception to the
-	// owner's rule that a creature does not burn its own side.
-	//
-	// WAR SUPPLY LINES NOW. "If the cart is destroyed, you lose": there is no way to lose a dungeon yet, which waits on
-	// issues #48 and #41. THAT IS "NOT BUILDABLE UNTIL TWO SYSTEMS EXIST", which is the kind the last note here asked
-	// its successor to state.
-	TestEqual(TEXT("and a row that waits on systems that do not exist is not built at all"),
+	// THE NOT-BUILT CONTROL IS A KEY NO TABLE HOLDS: every row has a rule since Supply Lines was built on 2026-12-23.
+	TestEqual(TEXT("and a key nothing is built for is not built at all"),
 			  static_cast<int32>(UCataclysmDungeonModifierEffects::BuiltStateOf(
-				  FName(TEXT("War_Supply_Lines")))),
+				  CataclysmDungeonModifierEffectsTest::AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
+	TestEqual(TEXT("Supply Lines is built: its wagon rolls"),
+			  static_cast<int32>(UCataclysmDungeonModifierEffects::BuiltStateOf(
+				  FName(UCataclysmDungeonModifierEffects::SupplyLinesKey))),
+			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 
 	// AND SINGULARITY WELLS WAS THE THIRD, REVISITED THE SAME WAY: since 2026-10-01 its wells pull the player and turn
 	// projectiles, so the row is `Built`. Issue #1605.
@@ -38884,7 +38879,7 @@ bool FCataclysmProcessionStartTest::RunTest(const FString& Parameters)
 					 ToTheExit[Plan.IndexOf(Start)] * 2 >= FMath::Max(ToTheExit));
 			OutOfSight += UCataclysmFloorMap::LineOfSight(Plan, Plan.Entrance, Start) ? 0 : 1;
 
-			const TArray<FVector2D> Way = Procession::WayToTheExit(Plan, Start);
+			const TArray<FVector2D> Way = FCataclysmFloorWay::ToTheExit(Plan, Start);
 			if (!TestTrue(Which + TEXT(": and has a way to walk"), Way.Num() >= 2))
 			{
 				continue;
@@ -64112,13 +64107,12 @@ bool FCataclysmLabrynthMarkedBuiltTest::RunTest(const FString& Parameters)
 	}
 
 	const FName PartlyControl(Effects::InsanityBurstsKey);
-	const FName UnbuiltControl(TEXT("War_Supply_Lines"));
 
 	TestEqual(TEXT("The Labrynth is built"), static_cast<int32>(Effects::BuiltStateOf(LabrynthRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 	TestEqual(TEXT("CONTROL: Insanity Bursts is partly built"), static_cast<int32>(Effects::BuiltStateOf(PartlyControl)),
 			  static_cast<int32>(ECataclysmModifierBuilt::Partly));
-	TestEqual(TEXT("CONTROL: Supply Lines is not built"), static_cast<int32>(Effects::BuiltStateOf(UnbuiltControl)),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"), static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 
 	// THE NAME LINE WITH NOTHING COUNTED: the row's name and no mark after it.
@@ -65168,9 +65162,8 @@ bool FCataclysmThreeEdictsBuiltTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s is an Edict"), *Row.ToString()), UCataclysmDungeonModifierRules::IsEdict(Row));
 	}
 
-	// THE CONTROL: a row that waits on systems that do not exist is still not built.
-	TestEqual(TEXT("CONTROL: War Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	return true;
 }
@@ -65908,9 +65901,8 @@ bool FCataclysmLastThreeEdictsBuiltTest::RunTest(const FString& Parameters)
 			  Keys.IndexOfByKey(FName(Effects::EdictOfStillnessKey)) + 1);
 	TestEqual(TEXT("Humility after Vigil"), Keys.IndexOfByKey(HumilityRow), Keys.IndexOfByKey(VigilRow) + 1);
 
-	// THE CONTROL: a row that waits on systems that do not exist is still not built.
-	TestEqual(TEXT("CONTROL: War Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	return true;
 }
@@ -68824,8 +68816,8 @@ bool FCataclysmCorruptedStalkerBuiltStateTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("CONTROL: Insanity Bursts is partly built too"),
 			  static_cast<int32>(Effects::BuiltStateOf(FName(Effects::InsanityBurstsKey))),
 			  static_cast<int32>(ECataclysmModifierBuilt::Partly));
-	TestEqual(TEXT("CONTROL: and War's Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: and a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	return true;
 }
@@ -73925,8 +73917,8 @@ bool FCataclysmSiegeLinesBuiltTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("it is built"), static_cast<int32>(Effects::BuiltStateOf(SiegeRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 	TestTrue(TEXT("and is a row with a rule"), Effects::KeysWithARule().Contains(SiegeRow));
-	TestEqual(TEXT("CONTROL: War's Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	const FCataclysmDungeonModifierRow* Row = UCataclysmDungeonModifierTable::FindRow(
 		UCataclysmDungeonModifierTable::LoadDungeonModifierTable(), SiegeRow);

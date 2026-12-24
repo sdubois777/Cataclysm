@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmEnemyController.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "UObject/ObjectKey.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "GameFramework/Character.h"
@@ -292,6 +293,8 @@ void ACataclysmEnemyController::OnUnPossess()
 	LastAction = ECataclysmBrainAction::Idle;
 	NoticedLast.Reset();
 	ForgetsAtSeconds = -1.0;
+	StruckBy.Reset();
+	StruckForgottenAtSeconds = -1.0;
 
 	// The anchor and the roam target belong to the pawn that is leaving. A
 	// controller that possesses a second pawn without clearing them would walk
@@ -368,24 +371,36 @@ bool ACataclysmEnemyController::HasNoticedSomebody() const
 	return World && World->GetTimeSeconds() < ForgetsAtSeconds;
 }
 
-AActor* ACataclysmEnemyController::NoticedEarlier() const
+bool ACataclysmEnemyController::MayGoAfter(ACataclysmCharacterBase* Whom) const
 {
-	ACataclysmCharacterBase* Whom = Cast<ACataclysmCharacterBase>(NoticedLast.Get());
-	if (!Whom || !HasNoticedSomebody() || !KeepsWhomItNoticed() || UCataclysmSkillEffects::IsDead(Whom))
+	if (!Whom || !KeepsWhomItNoticed() || UCataclysmSkillEffects::IsDead(Whom))
 	{
-		return nullptr;
+		return false;
 	}
 	// ASKED ANEW EACH TIME, SO ONE THAT HAS VANISHED IS NOT GONE AFTER WHILE IT IS HIDDEN, and is again if it shows
 	// itself within the five seconds. A body whose collision is off is found by no search, so it is not found here.
 	const ACataclysmCharacterBase* Driven = Body();
 	const double DistanceSquared = FVector::DistSquared(Whom->GetActorLocation(), Driven->GetActorLocation());
-	if (!UCataclysmTargetCandidates::CapsuleReachesInto(Whom, Whom->GetActorLocation(), 1.0f)
-		|| !UCataclysmTargetCandidates::MayChoose(Driven, Whom, DistanceSquared))
+	return UCataclysmTargetCandidates::CapsuleReachesInto(Whom, Whom->GetActorLocation(), 1.0f)
+		&& UCataclysmTargetCandidates::MayChoose(Driven, Whom, DistanceSquared);
+}
+
+AActor* ACataclysmEnemyController::StruckLatelyBy() const
+{
+	const UWorld* World = GetWorld();
+	ACataclysmCharacterBase* Whom = Cast<ACataclysmCharacterBase>(StruckBy.Get());
+	return World && World->GetTimeSeconds() < StruckForgottenAtSeconds && MayGoAfter(Whom) ? Whom : nullptr;
+}
+
+AActor* ACataclysmEnemyController::NoticedEarlier() const
+{
+	ACataclysmCharacterBase* Whom = Cast<ACataclysmCharacterBase>(NoticedLast.Get());
+	if (!HasNoticedSomebody() || !MayGoAfter(Whom))
 	{
 		return nullptr;
 	}
 	// AND BEHIND THE VEIL DRAWS IT TO A MINION, as it draws one that sees the character.
-	if (AActor* Drawn = UCataclysmCommand::MinionDrawingEnemyFrom(Whom, Driven))
+	if (AActor* Drawn = UCataclysmCommand::MinionDrawingEnemyFrom(Whom, Body()))
 	{
 		return Drawn;
 	}
@@ -423,6 +438,12 @@ void ACataclysmEnemyController::NoteDamage(const AActor* Struck, AActor* DealtBy
 	if (Cast<ACataclysmCharacterBase>(Whom) && Whom != Struck && UCataclysmTargeting::IsHostileTo(Whom, StruckBody))
 	{
 		Brain->Notice(Whom, /*bByItself=*/true);
+		// AND WHO STRUCK IT IS KEPT APART FROM WHOM IT NOTICED, which every look renews: only this takes it off a wagon.
+		if (const UWorld* World = Brain->GetWorld())
+		{
+			Brain->StruckBy = Whom;
+			Brain->StruckForgottenAtSeconds = World->GetTimeSeconds() + ForgetsAfterSeconds;
+		}
 	}
 }
 
@@ -770,6 +791,16 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 					break;
 				}
 			}
+		}
+	}
+
+	// ONE THAT WOULD GO FOR SUPPLY LINES' WAGON GOES FOR WHOEVER STRUCK IT IN THE LAST FIVE SECONDS INSTEAD, so a player can
+	// take an enemy off the wagon. The wagon alone: between two that fight, the nearest is chosen as ever. 2026-12-23.
+	if (Nearest && Nearest->IsA<ACataclysmSupplyWagonCharacter>())
+	{
+		if (AActor* Striker = StruckLatelyBy())
+		{
+			Nearest = Striker;
 		}
 	}
 

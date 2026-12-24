@@ -2,6 +2,42 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Supply Lines: a wagon rolls to the way out while the player is with it, and the dungeon is lost with it
+
+**SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written. What is drawn is a plain box: the wagon's own model and the
+two soldiers who pull it are being made. It was the last row of the dungeon modifiers without a rule.
+
+The row: "A supply cart must be escorted to the end of the dungeon. If the cart is destroyed, you lose." Ordered on 2026-12-23 by the coordinating session,
+which set the figures; the owner chose the wagon and, on the page of enemy looks, the two soldiers on ropes.
+
+**What shipped games do.** Diablo IV's Gathering Legions moves its orb only while a player stands in a ring round it
+(https://maxroll.gg/d4/resources/gathering-legions-zone-event-guide). Deep Rock Galactic's Escort Duty drives at 2.5 meters a second, halves one heavy blow and
+fails the mission when the machine is destroyed (https://deeprockgalactic.wiki.gg/wiki/Drilldozer). What players say they dislike about escorts, by search
+results alone and not by pages read: success hangs on something that cannot defend itself, and the pace is forced.
+
+| What | Ruled |
+| :-- | :-- |
+| When it rolls | 2.5 meters a second, only while the player is within 12 meters of it. The player walks 4, so they can go ahead, clear the way and wait |
+| The stairs | shut until it is within 12 meters of the way out, and on the last floor until it is delivered. The panel says so |
+| Something in its way | it stands. After 10 seconds with the player near it is set to the next free place of its way, because shut stairs must never hold the player |
+| A shut barrier of Lightforged Walls | it waits as long as the barrier is shut, and is never set past one. Its way goes round gates that may stay shut |
+| Who goes for it | each enemy takes the nearest of player, minions and wagon. One that the player struck in the last 5 seconds goes for the player. A boss never goes for it |
+| Its health | what three Common Legionaries of the floor deal in 20 seconds. One blow takes at most a tenth of it. Only a monster's own blow hurts it: no burning ground, no damage over time, nothing the rules place |
+| A floor with a boss | it stands before the boss's room until the boss is dead, and nobody can hurt it there |
+| Between two floors | it comes along by the stairs and gets a quarter of its health back |
+| Delivered | on the last floor, at the way out or in its dead boss's room: two pieces one step below the tier's best, once |
+| Destroyed | four seconds later the walk ends as on a death: the dungeon resolves, the walk's days run, a Rift brings its surge. No day of the lethality mode is charged and no death is kept |
+| A Horde arena, a Cataclysm boss's floor | it stands at the edge, nobody can hurt it, and it holds no stairs |
+| The dark floor under a chasm | it is not there. It is on the next floor again |
+
+- **"You lose" is read as the dungeon and not the run**, and without what a death costs the player. That reading is the coordinating session's.
+- **A player who dies in the same four seconds has died**, with everything a death costs.
+- **A walk with no dungeon of the empire, and the playtest switch that keeps the player in a dungeon after a death:** nothing ends, and the stairs open.
+- **The walk over a floor is shared** with Funereal Procession (`FCataclysmFloorWay`), so two rules do not hold it twice.
+- **The tests' example of an unbuilt row is a key no table holds.** Every row has a rule now, and a check names one that is added without.
+
+---
+
 ## 2026-12-23 — The Reaper raises his scythe for one second over a marked half circle before each blow
 
 **SAID FIRST.** Nobody has played it. No Unreal test of it had run when this was written, and nobody had looked at the slower swing: the moment at which

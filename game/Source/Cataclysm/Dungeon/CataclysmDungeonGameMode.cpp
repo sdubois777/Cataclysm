@@ -56,6 +56,7 @@
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmFunerealProcession.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "Dungeon/CataclysmGuideFootprints.h"
 // Demonic Guide's tether to a strayed player, 2026-12-02.
 #include "AbilitySystem/CataclysmDeviceWire.h"
@@ -3025,6 +3026,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// AND FUNEREAL PROCESSION'S BEARERS AND COFFIN, those that are left, AFTER EVERYTHING THAT CLOSES A CELL: its way is
 		// chosen round the statues and the chasms. Issue #3025.
 		PlaceTheProcession();
+
+		// AND SUPPLY LINES' WAGON, for the same reason.
+		PlaceTheWagon();
 	}
 	else
 	{
@@ -12067,6 +12071,11 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsHeldOrWarned(const ACataclysmFlo
 	{
 		Held.Append(Procession->CellsStillToWalk());
 	}
+	// AND SUPPLY LINES' WAGON'S, for the same reason.
+	if (const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get())
+	{
+		Held.Append(Wagon->CellsStillToRoll());
+	}
 	return Held;
 }
 
@@ -13684,7 +13693,7 @@ void ACataclysmDungeonGameMode::PlaceTheProcession(const FCataclysmSavedWalk* Sa
 	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, ProcessionStartSalt));
 	const FIntPoint Start = ACataclysmFunerealProcession::StartCellFor(Plan, Stream, MayBeShut);
 	TArray<FVector> Way;
-	for (const FVector2D& Point : ACataclysmFunerealProcession::WayToTheExit(Plan, Start))
+	for (const FVector2D& Point : FCataclysmFloorWay::ToTheExit(Plan, Start))
 	{
 		Way.Add(CurrentFloor->WorldOfCellPosition(Point));
 	}
@@ -13800,6 +13809,256 @@ void ACataclysmDungeonGameMode::ShowTheProcessionOnThePanel()
 		ProcessionPanelKey = Key;
 		RefreshFloorModifierPanel();
 	}
+}
+
+ACataclysmSupplyWagon* ACataclysmDungeonGameMode::SupplyWagonNow() const
+{
+	return SupplyWagon.Get();
+}
+
+float ACataclysmDungeonGameMode::SupplyWagonHealthNow() const
+{
+	const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get();
+	return Wagon ? Wagon->HealthShare() : SupplyWagonHealth;
+}
+
+float ACataclysmDungeonGameMode::SupplyWagonFullHealth() const
+{
+	// WAR'S LEGIONARY AT THE COMMON RUNG IS THE ORDINARY ENEMY, because the row is War's. The coordinating session,
+	// 2026-12-23: "health so that three ordinary enemies need about 20 seconds".
+	FCataclysmStartingFigures Built;
+	const float Blow = UCataclysmEnemyStrength::StartingFiguresFor(
+						   UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+						   GetDefault<ACataclysmLegionaryCharacter>()->ArchetypeRow,
+						   UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this)), /*RarityStep=*/0, Built)
+		? Built.AttackDamage : LegionaryAttackDamage;
+	return Blow / ACataclysmLegionaryCharacter::DesignedAttackIntervalSeconds * ACataclysmSupplyWagon::OrdinaryEnemies
+		* ACataclysmSupplyWagon::SecondsTheyNeed;
+}
+
+void ACataclysmDungeonGameMode::ForgetTheWagon()
+{
+	if (ACataclysmSupplyWagon* Wagon = SupplyWagon.Get())
+	{
+		Wagon->TakeAway();
+	}
+	SupplyWagon = nullptr;
+	SupplyWagonPanelKey = -1;
+}
+
+void ACataclysmDungeonGameMode::PlaceTheWagon(const FCataclysmSavedWalk* Saved)
+{
+	ForgetTheWagon();
+	UWorld* World = GetWorld();
+	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt() || bOnTheDarkFloor || SupplyWagonHealth <= 0.0f
+		|| !FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SupplyLinesKey)))
+	{
+		return;
+	}
+
+	// ITS WAY, from where the player arrives to the way out, on the plan the procession's is chosen on.
+	TSet<FIntPoint> MayBeShut;
+	const FCataclysmFloorPlan Plan = PlanForTheProcession(MayBeShut);
+	const bool bAside = FloorBrief.bWaveWalksIn || IsTheCataclysmBossFloor();
+	TArray<FVector> Points;
+	if (bAside)
+	{
+		// AN ARENA: beside where the player arrives, at the cell of the three nearest rings with most rock round it.
+		const TArray<int32> Away = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+		FIntPoint Beside = Plan.Entrance;
+		int32 MostRock = -1;
+		for (int32 Index = 0; Index < Away.Num(); ++Index)
+		{
+			if (Away[Index] < 1 || Away[Index] > 3)
+			{
+				continue;
+			}
+			int32 Rock = 0;
+			for (int32 Y = -1; Y <= 1; ++Y)
+			{
+				for (int32 X = -1; X <= 1; ++X)
+				{
+					Rock += Plan.IsFloor(Plan.CellAt(Index) + FIntPoint(X, Y)) ? 0 : 1;
+				}
+			}
+			if (Rock > MostRock)
+			{
+				MostRock = Rock;
+				Beside = Plan.CellAt(Index);
+			}
+		}
+		Points.Add(CurrentFloor->WorldOfCellPosition(FVector2D(Beside)));
+	}
+	else
+	{
+		for (const FVector2D& Point : FCataclysmFloorWay::ToTheExit(Plan, Plan.Entrance))
+		{
+			Points.Add(CurrentFloor->WorldOfCellPosition(Point));
+		}
+	}
+	ACataclysmSupplyWagon* Wagon = Points.IsEmpty() ? nullptr : World->SpawnActor<ACataclysmSupplyWagon>();
+	if (!Wagon)
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("Supply Lines: floor %d has no way for the wagon"), FloorNumber);
+		return;
+	}
+	FCataclysmFloorWay Way;
+	Way.Set(Points, MayBeShut, CurrentFloor);
+
+	// HOW FAR ALONG IT THE ROOM OF THE FLOOR'S BOSS BEGINS.
+	float BossRoomBeginsCm = -1.0f;
+	for (float At = 0.0f; Plan.HasBossRoom() && BossRoomBeginsCm < 0.0f && At <= Way.LengthCm(); At += 50.0f)
+	{
+		const FVector2D Cell = CurrentFloor->CellPositionOfWorld(Way.At(At));
+		if (Plan.IsInBossRoomOrItsWall(FIntPoint(FMath::RoundToInt(Cell.X), FMath::RoundToInt(Cell.Y))))
+		{
+			BossRoomBeginsCm = At;
+		}
+	}
+
+	// ON THE PLAYER'S SIDE, SO ENEMIES GO FOR IT AS THEY GO FOR A MINION. Raised by the rule: not on the floor's list, not
+	// saved as a creature, and paying nobody.
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmSupplyWagonCharacter* Body =
+		World->SpawnActor<ACataclysmSupplyWagonCharacter>(Points[0], FRotator::ZeroRotator, Spawn);
+	if (Body)
+	{
+		using Vital = UCataclysmVitalAttributeSet;
+		Body->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Body->SetHealth(SupplyWagonFullHealth());
+		Body->SetRarityStep(0);
+		Body->bDiesUnpaid = true;
+		Body->bRaisedByARule = true;
+		CreaturesRaisedByARule.Add(Body);
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Body))
+		{
+			Its->SetNumericAttributeBase(Vital::GetHealthAttribute(),
+										 SupplyWagonHealth * Its->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
+		}
+	}
+	Wagon->Begin(Way, Body, Saved ? Saved->SupplyWagonRolledCm : 0.0f, BossRoomBeginsCm, bAside);
+	SupplyWagon = Wagon;
+	if (bSupplyWagonDelivered)
+	{
+		Wagon->Deliver();
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Supply Lines: the wagon is on floor %d with %.0f%% of its health, %.0f m from the way out%s"),
+		   FloorNumber, Wagon->HealthShare() * 100.0f, (Way.LengthCm() - Wagon->WalkedCm()) / 100.0f,
+		   bAside ? TEXT(", and stands aside") : TEXT(""));
+	RefreshFloorModifierPanel();
+}
+
+bool ACataclysmDungeonGameMode::SupplyWagonSealsTheStairs() const
+{
+	const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get();
+	if (!Wagon || !FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SupplyLinesKey)))
+	{
+		return false;
+	}
+	switch (Wagon->StateNow())
+	{
+	case ECataclysmWagonState::Delivered:
+	case ECataclysmWagonState::StandsAside:
+		return false;
+	case ECataclysmWagonState::Destroyed:
+		return AWalkOfTheEmpireCanEndHere(); // The dungeon is lost in a moment. Where nothing ends, the stairs open.
+	default:
+		// ON THE LAST FLOOR THEY OPEN WHEN IT IS DELIVERED, so nobody leaves its reward behind.
+		return IsOnTheLastFloor() || !Wagon->IsAtTheWayOut();
+	}
+}
+
+void ACataclysmDungeonGameMode::StepSupplyLines(ACataclysmPlayerCharacter* Player)
+{
+	ACataclysmSupplyWagon* Wagon = SupplyWagon.Get();
+	if (Wagon)
+	{
+		Wagon->SetTheBossStands(FloorBossSealsTheStairs() || RiftBossSealsTheStairs());
+
+		// BROUGHT TO THE END: on the last floor, within reach of the way out or in the room of its boss, once that is dead.
+		// Two pieces one rung below the tier's best. The coordinating session, 2026-12-23.
+		const ECataclysmWagonState State = Wagon->StateNow();
+		if (!bSupplyWagonDelivered && IsOnTheLastFloor() && CurrentFloor && State != ECataclysmWagonState::Destroyed
+			&& State != ECataclysmWagonState::StandsAside && !FloorBossSealsTheStairs() && !RiftBossSealsTheStairs()
+			&& (Wagon->IsAtTheWayOut() || Wagon->IsInTheBossesRoom()))
+		{
+			bSupplyWagonDelivered = true;
+			Wagon->Deliver();
+			FRandomStream Stream(
+				FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, SupplyWagonDropsSalt));
+			const int32 Laid = UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(
+				GetWorld(), /*Floors=*/0, /*bLastFloor=*/false, Wagon->GroundPlace(), Stream, /*bMarked=*/true,
+				/*MoreOneRungBelow=*/1);
+			UE_LOG(LogCataclysm, Log, TEXT("Supply Lines: the wagon is at the end of the dungeon; %d item(s) dropped"), Laid);
+		}
+	}
+
+	// DESTROYED: THE PLAYER IS TOLD, AND THE WALK ENDS A MOMENT LATER. BY A TIMER AND NOT HERE, because leaving a dungeon empties
+	// the rules this very beat is stepping. A load finds it destroyed and does the same.
+	if (SupplyWagonHealthNow() <= 0.0f && !bSupplyWagonLossTold)
+	{
+		bSupplyWagonLossTold = true;
+		const bool bEnds = AWalkOfTheEmpireCanEndHere();
+		if (IsValid(Player))
+		{
+			Player->PostNotice(bEnds ? TEXT("The supply wagon was destroyed. This dungeon is lost, and you return to the capital.")
+									 : TEXT("The supply wagon was destroyed."));
+		}
+		if (UWorld* World = GetWorld(); World && bEnds)
+		{
+			World->GetTimerManager().SetTimer(
+				SupplyWagonLossTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { EndTheDungeonForTheWagon(); }),
+				SupplyWagonLossSeconds, /*bLoop=*/false);
+		}
+	}
+
+	const int32 Key = Wagon
+		? static_cast<int32>(Wagon->StateNow()) * 1000 + FMath::CeilToInt(Wagon->HealthShare() * 20.0f) : -2;
+	if (Key != SupplyWagonPanelKey)
+	{
+		SupplyWagonPanelKey = Key;
+		RefreshFloorModifierPanel();
+	}
+}
+
+FString ACataclysmDungeonGameMode::SupplyWagonLine() const
+{
+	const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get();
+	if (!Wagon)
+	{
+		return SupplyWagonHealth <= 0.0f ? TEXT("the wagon was destroyed") : TEXT("the wagon is not on this floor");
+	}
+	const TCHAR* Doing = TEXT("");
+	switch (Wagon->StateNow())
+	{
+	case ECataclysmWagonState::Rolling:
+		Doing = TEXT("the wagon rolls to the way out");
+		break;
+	case ECataclysmWagonState::WaitsForThePlayer:
+		Doing = TEXT("the wagon waits for you to come within 12 m");
+		break;
+	case ECataclysmWagonState::Blocked:
+		Doing = TEXT("something stands in the wagon's way");
+		break;
+	case ECataclysmWagonState::WaitsForABarrier:
+		Doing = TEXT("the wagon waits for a barrier to open");
+		break;
+	case ECataclysmWagonState::WaitsForTheBoss:
+		return TEXT("the wagon waits for this floor's boss to fall; nothing can hurt it here");
+	case ECataclysmWagonState::AtTheWayOut:
+		Doing = TEXT("the wagon is at the way out");
+		break;
+	case ECataclysmWagonState::Delivered:
+		return TEXT("the wagon has reached the end of the dungeon");
+	case ECataclysmWagonState::StandsAside:
+		return TEXT("the wagon stands aside; nothing can hurt it here");
+	default:
+		return TEXT("the wagon was destroyed");
+	}
+	// IN STEPS OF FIVE, ROUNDED UP, so that nought is never said of one that stands. The stairs are the seal's to say.
+	return FString::Printf(TEXT("%s, %d%% of its health left%s"), Doing, FMath::CeilToInt(Wagon->HealthShare() * 20.0f) * 5,
+						   SupplyWagonSealsTheStairs() ? TEXT("; the stairs open when it is there") : TEXT(""));
 }
 
 void ACataclysmDungeonGameMode::StepInsanityBursts(
@@ -19436,6 +19695,10 @@ TArray<FName> ACataclysmDungeonGameMode::StairsSealedBy() const
 	{
 		Sealing.Add(FName(Effects::LightforgedWallsKey));
 	}
+	if (SupplyWagonSealsTheStairs())
+	{
+		Sealing.Add(FName(Effects::SupplyLinesKey));
+	}
 	if (RuleOfChaosSealsTheStairs())
 	{
 		Sealing.Add(FName(FCataclysmDungeonFloorRules::RuleOfChaosKey));
@@ -20144,6 +20407,10 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 		Walk.ProcessionCoffinHealth = Procession->CoffinsHealthShare();
 		Walk.ProcessionWalkedCm = Procession->WalkedCm();
 	}
+	// SUPPLY LINES: what the wagon has left and where it is.
+	Walk.SupplyWagonHealth = SupplyWagonHealthNow();
+	Walk.SupplyWagonRolledCm = SupplyWagon.IsValid() ? SupplyWagon->WalkedCm() : 0.0f;
+	Walk.bSupplyWagonDelivered = bSupplyWagonDelivered;
 	Walk.BloodPriceStacks = BloodPriceStacks;
 	Walk.InfernalBeaconStacks = InfernalBeaconStacks;
 	Walk.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
@@ -20258,6 +20525,9 @@ void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk
 	BloodDebtPaid = Walk.BloodDebtPaid;
 	ProcessionBearersLeft = FMath::Clamp(Walk.ProcessionBearersLeft, 0, ACataclysmFunerealProcession::Bearers);
 	PlaceTheProcession(&Walk); // Placed as this floor was built, and now again as it was saved. Issue #3025.
+	SupplyWagonHealth = FMath::Clamp(Walk.SupplyWagonHealth, 0.0f, 1.0f);
+	bSupplyWagonDelivered = Walk.bSupplyWagonDelivered;
+	PlaceTheWagon(&Walk); // And Supply Lines' wagon, the same way.
 	BloodPriceStacks = Walk.BloodPriceStacks;
 	InfernalBeaconStacks = Walk.InfernalBeaconStacks;
 	PhylacteryMaximumsLessPercent = FMath::Max(0.0f, Walk.PhylacteryMaximumsLessPercent);
@@ -21882,6 +22152,15 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	// AND FUNEREAL PROCESSION'S IS THE DUNGEON'S: the next dungeon has six again. Issue #3025.
 	ForgetTheProcession();
 	ProcessionBearersLeft = ACataclysmFunerealProcession::Bearers;
+	// AND SUPPLY LINES' WAGON IS THE DUNGEON'S: the next dungeon has a whole one.
+	ForgetTheWagon();
+	SupplyWagonHealth = 1.0f;
+	bSupplyWagonDelivered = false;
+	bSupplyWagonLossTold = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SupplyWagonLossTimer);
+	}
 	// AND MORALE BREAK'S LEADERS, FLIGHTS AND ESCAPED END WITH THE DUNGEON. Issues #1820 and #41.
 	ForgetMoraleBreak();
 	RawSewageSecondsInARiver = 0.0f;
@@ -22641,6 +22920,8 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	// AND FUNEREAL PROCESSION, ON EVERY FLOOR CARRYING IT. Issue #3025.
 	const bool bFunerealProcession = FloorBrief.Modifiers.Contains(
 		FName(UCataclysmDungeonModifierEffects::FunerealProcessionKey));
+	// AND SUPPLY LINES, ON EVERY FLOOR CARRYING IT.
+	const bool bSupplyLines = FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SupplyLinesKey));
 	// AND BLOOD DEBT, ON EVERY FLOOR CARRYING IT, AND ON ANY FLOOR WHERE WHAT IS ON THE CHARACTER IS NOT WHAT IS OWED.
 	// Issues #1820 and #41.
 	const bool bBloodDebt = FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::BloodDebtKey))
@@ -22766,6 +23047,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		&& !bRealityRifts
 		&& !bInsanityBursts
 		&& !bFunerealProcession
+		&& !bSupplyLines
 		&& !bBloodDebt
 		&& !bInfectionBloom
 		&& !bInfestedHoard
@@ -23144,6 +23426,12 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	if (bFunerealProcession)
 	{
 		ShowTheProcessionOnThePanel();
+	}
+
+	// AND SUPPLY LINES: the wagon moves every frame, on its own; its delivery, its loss and its sentence are here.
+	if (bSupplyLines)
+	{
+		StepSupplyLines(Player);
 	}
 
 	// AND BLOOD DEBT, WHICH WRITES ITS BLESSING AND CURSE ON THE PLAYER. Issues #1820 and #41.
@@ -26869,6 +27157,13 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 		Counting.Add(Procession, TEXT("funereal procession: ") + Says);
 	}
 
+	// AND SUPPLY LINES: what the wagon is doing, what it has left, and whether the stairs wait for it.
+	const FName Supplies(Effects::SupplyLinesKey);
+	if (FloorBrief.Modifiers.Contains(Supplies))
+	{
+		Counting.Add(Supplies, TEXT("supply lines: ") + SupplyWagonLine());
+	}
+
 	// AND INSANITY BURSTS: when the next comes, a warning under way, or a lock running. Issues #1820 and #41.
 	const FName Insanity(Effects::InsanityBurstsKey);
 	if (FloorBrief.Modifiers.Contains(Insanity))
@@ -30580,6 +30875,35 @@ static TAutoConsoleVariable<int32> CVarDeathKeepsThePlayerInTheDungeon(
 	TEXT("costs the lethality mode's days. 1: the player stands back up in the level, nothing resolves, no day passes."),
 	ECVF_Cheat);
 
+bool ACataclysmDungeonGameMode::AWalkOfTheEmpireCanEndHere() const
+{
+	return CVarDeathKeepsThePlayerInTheDungeon.GetValueOnAnyThread() == 0 && EmpireRun() != nullptr
+		&& EmpireDungeonId != INDEX_NONE;
+}
+
+bool ACataclysmDungeonGameMode::EndTheDungeonForTheWagon()
+{
+	UCataclysmEmpireRun* Run = EmpireRun();
+	if (!AWalkOfTheEmpireCanEndHere() || Run == nullptr)
+	{
+		return false;
+	}
+
+	// A PLAYER WHO DIED IN THE SAME MOMENT HAS DIED: standing up ends the walk, with what a death costs.
+	UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const ACataclysmPlayerCharacter* Player =
+		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	if (Player && Player->IsAwaitingRespawn())
+	{
+		return false;
+	}
+	bLastDeathLostTheRun = false;
+	EndTheWalkAsLost(*Run, /*bADeath=*/false);
+	ReturnToTheCapital();
+	return true;
+}
+
 bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 {
 	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, TAKEN BEFORE ANYTHING CAN RETURN, so it answers for this death and
@@ -30631,6 +30955,16 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	{
 		return LoseTheRunForADeath(*Run, DiedInDungeon, bToTheDouble);
 	}
+	return EndTheWalkAsLost(*Run, /*bADeath=*/true);
+}
+
+bool ACataclysmDungeonGameMode::EndTheWalkAsLost(UCataclysmEmpireRun& TheRun, bool bADeath)
+{
+	// A LOST WAGON TAKES EVERY STEP BELOW BUT THE DEATH'S DAYS AND THE KEPT DEATH: "as it does when the player dies, without the
+	// player's own death penalties". The comments say "death" for both.
+	UCataclysmEmpireRun* const Run = &TheRun;
+	const int32 DiedInDungeon = EmpireDungeonId;
+	const FCataclysmDungeon* DungeonDiedIn = Run->FindDungeon(DiedInDungeon);
 
 	// READ BEFORE THE RESOLVE, FOR THE LOG LINE BELOW. `DungeonDiedIn` is not
 	// read after it: a resolve can fell the city, which removes the dungeon.
@@ -30699,7 +31033,7 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// the 15 days; that cannot happen now. A QUEST DUNGEON'S TIMER DOES RUN
 	// THROUGH THEM, untouched by the death, and hits its host city if it runs
 	// out inside them.
-	const int32 DaysTheDeathCost = Run->DeathDayCost();
+	const int32 DaysTheDeathCost = bADeath ? Run->DeathDayCost() : 0;
 	const TArray<FCataclysmDayReport> DaysTheDeathRan = Run->AdvanceDays(DaysTheDeathCost);
 
 	// AND WHAT ALL OF IT DID, for the map's summary of the days away: the resolve's report, the walk's days and the
@@ -30718,13 +31052,22 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// reached, the dungeon's name, the walk's days, the death's days, and the cities the resolve felled. The empire
 	// screen's line and the notice the player reads on standing up are both `UCataclysmEmpireMapLayout::
 	// LastDeathLine` of it. Issue #41, ruled by the coordinating session on 2026-11-02.
-	Run->NoteDeath(DayOfTheDeath, NameOfTheDungeon, DaysTheWalkOwed, DaysTheDeathCost,
-				   WhatTheDeathResolved.Fallen);
+	if (bADeath)
+	{
+		Run->NoteDeath(DayOfTheDeath, NameOfTheDungeon, DaysTheWalkOwed, DaysTheDeathCost, WhatTheDeathResolved.Fallen);
+	}
 
 	// THE PLAY LOOP: the death, here; the days away, its resolve's among them, for the capital to say on arrival.
 	// Issue #2733 slice 4.
-	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::DeathLine(DiedInDungeon, FloorDiedOn, FloorsOfTheWalk,
-																DaysTheDeathCost));
+	if (bADeath)
+	{
+		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::DeathLine(DiedInDungeon, FloorDiedOn, FloorsOfTheWalk,
+																	DaysTheDeathCost));
+	}
+	else
+	{
+		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::LostWagonLine(DiedInDungeon, FloorDiedOn, FloorsOfTheWalk));
+	}
 	// AND THE GOLD THE WALK PICKED UP BEFORE THE DEATH, which the balance keeps. Issue #2742.
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::GoldLineIn(this, DiedInDungeon));
 	if (UWorld* World = GetWorld())
@@ -30739,10 +31082,10 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// AT `Log`, LIKE THE DEATH ITSELF AND FOR ITS REASON. The same figures are on screen since 2026-11-02, in the
 	// line the run now keeps; this stays as the record a log reader has.
 	UE_LOG(LogCataclysm, Log,
-		   TEXT("The death on day %d ended the walk of dungeon %d. %s Cities "
+		   TEXT("The %s on day %d ended the walk of dungeon %d. %s Cities "
 				"it felled: %d. The walk's %d days ran, then the death charged %d, "
 				"and it is now day %d. The dungeon is %s."),
-		   DayOfTheDeath, DiedInDungeon,
+		   bADeath ? TEXT("death") : TEXT("loss of the supply wagon"), DayOfTheDeath, DiedInDungeon,
 		   bItResolves
 			   ? TEXT("It resolved at once.")
 			   : TEXT("Nothing resolved: it is not a kind that resolves, or it was "
@@ -30894,6 +31237,14 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	// delete the reward for the wave they have just fought.
 	if (bReplacingAFloor && !bKeptTheArena)
 	{
+		// SUPPLY LINES' WAGON COMES ALONG BY THE STAIRS, with a quarter of its health back. Not into a Horde arena's next
+		// wave, whose floor is the one it stands on.
+		if (const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get())
+		{
+			const float Left = Wagon->HealthShare();
+			SupplyWagonHealth = Left > 0.0f ? FMath::Min(1.0f, Left + ACataclysmSupplyWagon::MendsBetweenFloors) : 0.0f;
+			ForgetTheWagon();
+		}
 		if (UWorld* World = GetWorld())
 		{
 			const int32 Removed =

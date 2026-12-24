@@ -24,6 +24,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFunerealProcession.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -1021,6 +1022,13 @@ FString UCataclysmCombatOverlay::ProcessionTextFor(const AActor* Actor)
 																							 : FString();
 }
 
+FString UCataclysmCombatOverlay::SupplyWagonTextFor(const AActor* Actor)
+{
+	return Actor && Actor->IsA<ACataclysmSupplyWagonCharacter>() && !UCataclysmSkillEffects::IsDead(Actor)
+		? FString(TEXT("Supply Wagon"))
+		: FString();
+}
+
 FString UCataclysmCombatOverlay::HeadstoneTextFor(const AActor* Actor)
 {
 	const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Actor);
@@ -1341,7 +1349,7 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 	TArray<FString> Parts;
 	for (const FString& Part :
 		 {BoltedTextFor(Actor), SecondSelfTextFor(Actor), HarbingerTextFor(Actor), SealBearerTextFor(Actor), RisenTextFor(Actor), GuideTextFor(Actor),
-		  ProcessionTextFor(Actor),
+		  ProcessionTextFor(Actor), SupplyWagonTextFor(Actor),
 		  ChorusTextFor(Actor), BloomTextFor(Actor), HeadstoneTextFor(Actor),
 		  SpireTextFor(Actor), BeaconTextFor(Actor), VeinTextFor(Actor), VoidlingTextFor(Actor),
 		  SarcophagusTextFor(Actor), DemonPrinceTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),

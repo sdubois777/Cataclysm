@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Dungeon/CataclysmFloorWay.h"
 #include "GameFramework/Actor.h"
 #include "CataclysmFunerealProcession.generated.h"
 
@@ -125,14 +126,6 @@ public:
 								  const TSet<FIntPoint>& MayBeShut = TSet<FIntPoint>());
 
 	/**
-	 * The way from `From` to the plan's exit, in cell coordinates, where a cell's middle is a whole number. Along the
-	 * corners between cells wherever the four cells round a corner are open, so that six wide bodies walk down the middle
-	 * of a corridor two cells across and not along its wall; straight across open ground. Cell by cell where no such way
-	 * leads to the exit. Empty when nothing does.
-	 */
-	static TArray<FVector2D> WayToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From);
-
-	/**
 	 * Places the bearers and the coffin on `InWay`, `AlongCm` of the way walked. A null bearer has fallen. With none left
 	 * the coffin lies alone. `InMayBeShut` is the cells of `InFloor` that a barrier shuts until it opens: they stand
 	 * still before one that is shut, and walk on when it opens.
@@ -168,7 +161,7 @@ public:
 
 	/** How far along the way the coffin is, and how long the way is. */
 	float WalkedCm() const { return Along; }
-	float WayLengthCm() const { return Length; }
+	float WayLengthCm() const { return Way.LengthCm(); }
 
 	/** Whether a barrier on their way is shut before them, or on them. */
 	bool IsTheWayShut() const;
@@ -186,9 +179,6 @@ public:
 	const UStaticMeshComponent* CoffinDrawn() const { return CoffinLook; }
 
 private:
-	FVector WayAt(float AtCm) const;
-	/** Every cell the six are on or beside with the coffin `AtCm` along the way. */
-	void AddCellsAt(float AtCm, TSet<FIntPoint>& Out) const;
 	FVector SlotAt(const FVector& Middle, int32 Slot, int32 Standing) const;
 	void SetPhase(ECataclysmProcessionPhase NewPhase);
 	void SeeWhoFell();
@@ -214,11 +204,7 @@ private:
 	bool bStood[Bearers] = {};
 	TWeakObjectPtr<ACataclysmProcessionCoffinCharacter> Coffin;
 
-	TWeakObjectPtr<const ACataclysmDungeonFloor> Floor;
-	TSet<FIntPoint> MayBeShut;
-	TArray<FVector> Way;
-	TArray<float> WayAlong;
-	float Length = 0.0f;
+	FCataclysmFloorWay Way;
 	float Along = 0.0f;
 	FVector Ground = FVector::ZeroVector;
 	float Yaw = 0.0f;

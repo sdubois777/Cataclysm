@@ -222,6 +222,9 @@ const TCHAR* UCataclysmDungeonModifierEffects::InsanityBurstsKey =
 const TCHAR* UCataclysmDungeonModifierEffects::FunerealProcessionKey =
 	TEXT("Death_Funereal_Procession");
 
+const TCHAR* UCataclysmDungeonModifierEffects::SupplyLinesKey =
+	TEXT("War_Supply_Lines");
+
 const TCHAR* UCataclysmDungeonModifierEffects::BloodDebtKey =
 	TEXT("War_Blood_Debt");
 
@@ -835,6 +838,7 @@ ECataclysmModifierBuilt UCataclysmDungeonModifierEffects::BuiltStateOf(FName Row
 		|| RowKey == FName(MindShatteringIllusionsKey)
 		|| RowKey == FName(LuxuryHoardersKey)
 		|| RowKey == FName(FunerealProcessionKey)
+		|| RowKey == FName(SupplyLinesKey)
 		|| RowKey == FName(BloodDebtKey)
 		|| RowKey == FName(QuarantineBreachKey)
 		|| RowKey == FName(InfectionBloomKey)
@@ -1150,6 +1154,7 @@ TArray<FName> UCataclysmDungeonModifierEffects::KeysWithARule()
 		FName(LuxuryHoardersKey),
 		FName(InsanityBurstsKey),
 		FName(FunerealProcessionKey),
+		FName(SupplyLinesKey),
 		FName(BloodDebtKey),
 		FName(QuarantineBreachKey),
 		FName(InfectionBloomKey),

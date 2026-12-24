@@ -60,10 +60,9 @@ def position_of(code: str, call: str, where: str) -> int:
 
 
 def test_a_death_resolves_then_leaves_then_charges() -> None:
-    """The ruled order, in the one function that does all three."""
-    code = code_of(read(GAME_MODE),
-                   "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
-    where = "ACataclysmDungeonGameMode::EndTheDungeonForADeath"
+    """The ruled order, in the one function that does all three: a death's and a lost supply wagon's since 2026-12-23."""
+    code = code_of(read(GAME_MODE), "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(")
+    where = "ACataclysmDungeonGameMode::EndTheWalkAsLost"
 
     resolve = position_of(code, "->ResolveDungeonOnDeath(", where)
     leave = position_of(code, "LeaveEmpireDungeon();", where)
@@ -76,8 +75,10 @@ def test_a_death_resolves_then_leaves_then_charges() -> None:
         "A death charges its days before the dungeon is left. The dungeon being "
         "stood in is the one timer that does not count down, so the days would "
         "pass with that timer stopped.")
-    assert "->DeathDayCost()" in code, (
-        "The days a death costs are no longer read from the run's lethality mode.")
+    assert "bADeath ? Run->DeathDayCost() : 0;" in code, (
+        "The days a death costs are no longer read from the run's lethality mode, or a lost wagon is charged them.")
+    kept = position_of(code, "Run->NoteDeath(", where)
+    assert code[:kept].rstrip().endswith("if (bADeath)\n\t{"), "a lost supply wagon is kept as the player's death"
 
 
 def test_the_playtest_switch_defaults_to_the_designed_behaviour() -> None:
@@ -97,7 +98,7 @@ def test_the_playtest_switch_defaults_to_the_designed_behaviour() -> None:
     code = code_of(text, "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
     where = "ACataclysmDungeonGameMode::EndTheDungeonForADeath"
     switch = position_of(code, "CVarDeathKeepsThePlayerInTheDungeon", where)
-    assert switch < position_of(code, "->ResolveDungeonOnDeath(", where), (
+    assert switch < position_of(code, "return EndTheWalkAsLost(*Run, /*bADeath=*/true);", where), (
         "The playtest switch is read after the dungeon has already resolved.")
 
 

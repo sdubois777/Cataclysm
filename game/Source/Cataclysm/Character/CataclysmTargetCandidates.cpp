@@ -14,6 +14,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Components/CapsuleComponent.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "ProfilingDebugging/CsvProfiler.h"
@@ -352,6 +353,15 @@ void UCataclysmTargetCandidates::WalkHostilesWithin(
 	}
 }
 
+namespace
+{
+	bool IsABossSearching(const ACataclysmCharacterBase* Searcher)
+	{
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Searcher);
+		return Creature && Creature->IsBoss();
+	}
+}
+
 bool UCataclysmTargetCandidates::MayChoose(const ACataclysmCharacterBase* Searcher, ACataclysmCharacterBase* Candidate,
 										   double DistanceSquared)
 {
@@ -369,7 +379,9 @@ bool UCataclysmTargetCandidates::MayChoose(const ACataclysmCharacterBase* Search
 		// DEM-STF-U-5, 2026-12-19). A taunt, asked before this search, still outranks it.
 		&& !ACataclysmEnemyCharacter::OldPackPassesOver(Searcher, Candidate)
 		// AND THE CHARACTER WHOSE DOING ITS MADNESS IS, for an enemy that leaves it alone (Not You, 2026-12-22).
-		&& !UCataclysmMadness::PassesOver(Searcher, Candidate);
+		&& !UCataclysmMadness::PassesOver(Searcher, Candidate)
+		// AND SUPPLY LINES' WAGON, FOR A BOSS: a boss fights whoever came to fight it. The coordinating session, 2026-12-23.
+		&& !(Candidate->IsA<ACataclysmSupplyWagonCharacter>() && IsABossSearching(Searcher));
 }
 
 AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase* Searcher,

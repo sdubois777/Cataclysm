@@ -33,6 +33,7 @@ from test_the_play_loop_is_logged_at_each_step import function_body, read_code  
 
 SOURCE = ROOT / "game" / "Source" / "Cataclysm"
 CONTROLLER = SOURCE / "Player" / "CataclysmPlayerController.cpp"
+FLOOR_MAP = SOURCE / "Interface" / "CataclysmFloorMap.cpp"
 HUD = SOURCE / "Interface" / "CataclysmHUD.cpp"
 BAR = SOURCE / "Interface" / "CataclysmSkillBar.cpp"
 PAWN = SOURCE / "Character" / "CataclysmPlayerCharacter.cpp"
@@ -125,16 +126,21 @@ def test_the_lines_above_the_bar_and_the_floor_map_ask_one_question() -> None:
 def test_an_edge_marks_chevron_reaches_as_far_as_the_bars_map_check_says() -> None:
     """THE BAR'S MAP CHECK WORKS OUT HOW FAR A CHEVRON REACHES OUTSIDE THE SQUARE from this expression:
     `Cataclysm.SkillBar.TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks` uses `MarkSize / 2 + EdgeChevronPx + 2`
-    for the stairs, what holds them and Legendary drops. A chevron drawn further out would leave that test passing."""
+    for the stairs, what holds them, Legendary drops, the coffin of Funereal Procession and the wagon of Supply Lines.
+    A chevron drawn further out would leave that test passing."""
     drawn = function_body(read_code(HUD), "void ACataclysmHUD::DrawFloorMap()")
     assert "Chevron(At + Out * (MarkSize * 0.5f + Size + 2.0f * Scale), Size, Colour);" in drawn, (
         "an edge mark's chevron is drawn somewhere the skill bar's map check does not know about")
     assert "const float Size = Map::EdgeChevronPxAt1080 * Scale;" in drawn
-    for mark in ("Map::ExitMarkerPxAt1080", "Map::ObjectiveMarkerPxAt1080", "Map::DropMarkerPxAt1080"):
+    for mark in ("Map::ExitMarkerPxAt1080", "Map::ObjectiveMarkerPxAt1080", "Map::DropMarkerPxAt1080",
+                 "Map::ProcessionMarkerPxAt1080", "Map::SupplyWagonMarkerPxAt1080"):
         assert mark in drawn, f"{mark} no longer sizes a mark the map check counts"
-    assert drawn.count("EdgeChevron(At, bOnTheEdge, Size,") == 3, (
-        "a mark other than the stairs, what holds them and Legendary drops now carries an edge chevron; add its size "
-        "to the skill bar's map check")
+    assert drawn.count("EdgeChevron(At, bOnTheEdge, Size,") == 5, (
+        "a mark other than the stairs, what holds them, Legendary drops, the coffin and the wagon now carries an edge "
+        "chevron; add its size to UCataclysmFloorMap::EdgeMarkReachPx")
+    reach = function_body(read_code(FLOOR_MAP), "float UCataclysmFloorMap::EdgeMarkReachPx()")
+    for mark in ("Exit", "Objective", "Drop", "Procession", "SupplyWagon"):
+        assert f"{mark}MarkerPxAt1080" in reach, f"the reach of an edge mark no longer counts {mark}MarkerPxAt1080"
 
 
 def test_a_change_of_gear_tells_and_a_load_does_not() -> None:

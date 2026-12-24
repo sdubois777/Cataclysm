@@ -616,6 +616,20 @@ struct CATACLYSM_API FCataclysmSavedWalk
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bProcessionOverHere = false;
 
+	/**
+	 * Supply Lines: the wagon's share of its health, nought once it is destroyed, how far along this floor's way it is, and
+	 * whether it has been brought to the end of the dungeon. A record written before there was one holds a whole wagon at
+	 * the beginning of its way.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SupplyWagonHealth = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SupplyWagonRolledCm = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bSupplyWagonDelivered = false;
+
 	/** Blood Price: the stacks bought. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 BloodPriceStacks = 0;

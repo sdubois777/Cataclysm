@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFunerealProcession.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmDropRoll.h"
@@ -146,7 +147,9 @@ FCataclysmFloorMapLayout UCataclysmFloorMap::LayoutFor(const FVector2D& ScreenPx
 
 float UCataclysmFloorMap::EdgeMarkReachPx()
 {
-	return FMath::Max3(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080, DropMarkerPxAt1080) * 0.5f + EdgeChevronPxAt1080 + 2.0f;
+	return FMath::Max3(FMath::Max(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080), DropMarkerPxAt1080,
+					   FMath::Max(ProcessionMarkerPxAt1080, SupplyWagonMarkerPxAt1080)) * 0.5f
+		+ EdgeChevronPxAt1080 + 2.0f;
 }
 
 FVector2D UCataclysmFloorMap::ScreenOf(const FVector2D& CellPosition, const FVector2D& PlayerCell,
@@ -278,6 +281,38 @@ bool UCataclysmFloorMap::ProcessionToMark(const ACataclysmDungeonGameMode& Mode,
 	}
 	OutCellPosition = Floor->CellPositionOfWorld(Procession->GroundPlace());
 	return true;
+}
+
+const TCHAR* UCataclysmFloorMap::SupplyWagonHex = TEXT("E0C48C");
+
+bool UCataclysmFloorMap::SupplyWagonToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition)
+{
+	const ACataclysmSupplyWagon* Wagon = Mode.SupplyWagonNow();
+	const ACataclysmDungeonFloor* Floor = Mode.CurrentFloor.Get();
+	if (!Wagon || !Floor || !Floor->IsBuilt() || Wagon->StateNow() == ECataclysmWagonState::Destroyed)
+	{
+		return false;
+	}
+	OutCellPosition = Floor->CellPositionOfWorld(Wagon->GroundPlace());
+	return true;
+}
+
+void UCataclysmFloorMap::WagonEnds(const FVector2D& Centre, float SizePx, FVector2D OutEnds[24])
+{
+	// A box and two wheels, each four sides. Middle and half size in shares of the length, down the screen.
+	const FVector2D Parts[3][2] = {{FVector2D(0.0, -0.1), FVector2D(0.5, 0.25)},
+								   {FVector2D(-0.28, 0.27), FVector2D(0.12, 0.12)},
+								   {FVector2D(0.28, 0.27), FVector2D(0.12, 0.12)}};
+	const FVector2D Round[4] = {FVector2D(-1.0, -1.0), FVector2D(1.0, -1.0), FVector2D(1.0, 1.0), FVector2D(-1.0, 1.0)};
+	int32 End = 0;
+	for (const FVector2D (&Part)[2] : Parts)
+	{
+		for (int32 Side = 0; Side < 4; ++Side)
+		{
+			OutEnds[End++] = Centre + (Part[0] + Part[1] * Round[Side]) * SizePx;
+			OutEnds[End++] = Centre + (Part[0] + Part[1] * Round[(Side + 1) % 4]) * SizePx;
+		}
+	}
 }
 
 void UCataclysmFloorMap::CoffinCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[6])

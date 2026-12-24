@@ -104,8 +104,8 @@ def test_both_halves_resolve_then_leave_then_charge_the_days() -> None:
         "The model charges a death's days before the dungeon is left.")
 
     game = cpp_code_of(
-        GAME_MODE, "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
-    where = "ACataclysmDungeonGameMode::EndTheDungeonForADeath"
+        GAME_MODE, "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(")
+    where = "ACataclysmDungeonGameMode::EndTheWalkAsLost"
 
     resolve = position_of(game, "->ResolveDungeonOnDeath(", where)
     leave = position_of(game, "LeaveEmpireDungeon();", where)

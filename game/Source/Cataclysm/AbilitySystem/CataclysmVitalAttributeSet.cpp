@@ -82,6 +82,7 @@
 // For the stack that taking damage builds. Issue #1003.
 #include "AbilitySystem/CataclysmStacks.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 // For the difficulty tier a hit resolves at. It lives on the game mode because
 // nothing smaller holds one and the design's own home for it, the dungeon, does
 // not exist yet. Issue #514.
@@ -2370,6 +2371,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// step added later is covered without having to know of this. A blow that deals nothing kills
 			// nothing.
 			UCataclysmMadness::LimitABlow(MadnessBlow, Resolved);
+			// AND WHAT SUPPLY LINES' WAGON TAKES FROM ONE BLOW: a tenth of its health at most, and a monster's alone.
+			ACataclysmSupplyWagonCharacter::LimitABlow(CataclysmDefendingBody(*this),
+													   UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
+													   Hit.bIsDamageOverTime, GetMaxHealth(), Resolved);
 			if (Resolved.DealtToHealth <= 0.0f || Resolved.DealtToHealth < GetHealth())
 			{
 				Resolved.Overkill = 0.0f;

@@ -3110,6 +3110,15 @@ public:
 	static const TCHAR* FunerealProcessionKey;
 
 	/**
+	 * The row whose wagon rolls to the way out of each floor while the player is with it, and whose dungeon is lost with it.
+	 *
+	 * "A supply cart must be escorted to the end of the dungeon. If the cart is destroyed, you lose."
+	 *
+	 * THE COORDINATING SESSION'S FIGURES OF 2026-12-23: `ACataclysmSupplyWagon` is the rule on one floor and holds them.
+	 */
+	static const TCHAR* SupplyLinesKey;
+
+	/**
 	 * The row whose dungeon begins with a debt the player pays in kills, blessed as they pay it and cursed on the
 	 * final boss's floor if they have not. Issues #1820 and #41.
 	 *

@@ -2835,10 +2835,7 @@ void ACataclysmPlayerCharacter::Revive()
 			if (bTheWalkEnded)
 			{
 				WalkEndedIn = DungeonDiedIn;
-				DeathCostNotice = DungeonDiedIn->DeathCostLine();
-				const UWorld* StoodUpIn = GetWorld();
-				DeathCostNoticePostedAt =
-					StoodUpIn != nullptr ? static_cast<float>(StoodUpIn->GetTimeSeconds()) : 0.0f;
+				PostNotice(DungeonDiedIn->DeathCostLine());
 			}
 		}
 	}
@@ -3163,6 +3160,13 @@ bool ACataclysmPlayerCharacter::DoubleWarningIsUpAt(float WorldSeconds) const
 FString ACataclysmPlayerCharacter::DoubleWarningAt(float WorldSeconds) const
 {
 	return DoubleWarningIsUpAt(WorldSeconds) ? DoubleWarning : FString();
+}
+
+void ACataclysmPlayerCharacter::PostNotice(const FString& Notice)
+{
+	const UWorld* World = GetWorld();
+	DeathCostNotice = Notice;
+	DeathCostNoticePostedAt = World != nullptr ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
 }
 
 bool ACataclysmPlayerCharacter::DeathCostNoticeIsUpAt(float WorldSeconds) const

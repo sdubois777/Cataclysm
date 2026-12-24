@@ -143,8 +143,8 @@ public:
 	 * The end of a walk, in play: the character goes back to the capital, `L_Capital`, which opens the empire map once
 	 * it has loaded there. Issue #2733 slice 3, ruled by the coordinating session on 2026-11-17.
 	 *
-	 * TWO CALLERS, the two ways a walk ends: `GoDownOneFloor`, when the last floor's stairs have cleared the dungeon,
-	 * and `ACataclysmPlayerCharacter::Revive`, when a death has ended it. By then the walk's days have run, and a
+	 * THREE CALLERS, the three ways a walk ends: `GoDownOneFloor`, when the last floor's stairs have cleared the dungeon,
+	 * `ACataclysmPlayerCharacter::Revive`, when a death has ended it, and `EndTheDungeonForTheWagon`. By then the walk's days have run, and a
 	 * death's days and a win's next run with them. A trip is `TravelTo`: both records written, the character carried.
 	 *
 	 * A DEATH IN THE CATACLYSM'S OWN DUNGEON comes here too since issue #3034: it loses the run, and the capital the
@@ -4433,6 +4433,30 @@ public:
 	/** Funereal Procession, for tests: how many bearers come on the next floor if this one is left as it is. */
 	int32 ProcessionBearersLeftNow() const;
 
+	/** Supply Lines, for the panel, the floor map and tests: this floor's wagon, or null. */
+	class ACataclysmSupplyWagon* SupplyWagonNow() const;
+
+	/** Supply Lines: a whole wagon's health here, `ACataclysmSupplyWagon::SecondsTheyNeed` of three ordinary enemies. */
+	float SupplyWagonFullHealth() const;
+
+	/** Supply Lines, for the save and tests: what the wagon has left, 0 to 1. Nought once it is destroyed. */
+	float SupplyWagonHealthNow() const;
+
+	/** Supply Lines: whether the wagon is not yet where the stairs open. Asked by `StairsSealedBy`. */
+	bool SupplyWagonSealsTheStairs() const;
+
+	/**
+	 * SUPPLY LINES' WAGON IS DESTROYED, "you lose": the dungeon ends as it does when the player dies, without what a death
+	 * costs the player. It resolves at once, the walk's days run, a Rift brings its surge, no day of the lethality mode is
+	 * charged and no death is kept, and the player goes back to the capital. The coordinating session, 2026-12-23.
+	 *
+	 * @return whether the walk ended. False under the playtest switch and with no dungeon of the empire bound, as for a death.
+	 */
+	bool EndTheDungeonForTheWagon();
+
+	/** Supply Lines: the seconds between the wagon's end and the walk's, in which the wreck and the notice are seen. */
+	static constexpr float SupplyWagonLossSeconds = 4.0f;
+
 	/** Blood Debt, for the panel and tests: the kills paid toward the debt in this dungeon. */
 	int32 BloodDebtPaidHeld() const { return BloodDebtPaid; }
 
@@ -4841,6 +4865,9 @@ private:
 	/** Funereal Procession: where it begins and what it drops, each its own draw from the floor's seed. Issue #3025. */
 	static constexpr int32 ProcessionStartSalt = 0x636F6666;
 	static constexpr int32 ProcessionDropsSalt = 0x696E6C74;
+
+	/** Supply Lines: what a delivered wagon holds, its own draw from the floor's seed. */
+	static constexpr int32 SupplyWagonDropsSalt = 0x7761676E;
 
 	/** The coffin's certain items are what a last floor's Boss has in a dungeon this deep: two at the best, two below. */
 	static constexpr int32 ProcessionCoffinDropsAsFloors = 20;
@@ -5280,6 +5307,31 @@ private:
 
 	/** Funereal Procession: the panel's sentence when what is happening has changed. */
 	void ShowTheProcessionOnThePanel();
+
+	/**
+	 * Supply Lines: this floor's wagon beside the player's arrival, where a new floor is populated, with what health it has
+	 * left. `Saved` is a loaded walk's record, which says how far it had rolled. In an arena whose waves walk in and on a
+	 * Cataclysm boss's floor it stands aside and cannot be hurt. None on the dark floor under a chasm, nor once destroyed.
+	 */
+	void PlaceTheWagon(const struct FCataclysmSavedWalk* Saved = nullptr);
+
+	/** Supply Lines: this floor's wagon taken away. What health it has left is kept. */
+	void ForgetTheWagon();
+
+	/** Supply Lines, on the beat: the boss it waits for, its delivery, its loss, and the panel's sentence. */
+	void StepSupplyLines(class ACataclysmPlayerCharacter* Player);
+
+	/** Supply Lines: what the panel says of the wagon. */
+	FString SupplyWagonLine() const;
+
+	/** Whether an ended walk would end a dungeon of the empire here: one is bound, and the playtest switch is off. */
+	bool AWalkOfTheEmpireCanEndHere() const;
+
+	/**
+	 * What a death and Supply Lines' wagon share: the bound dungeon resolves if it is the kind that does, the walk ends and
+	 * its days run. `bADeath` also charges the death's days and keeps the death.
+	 */
+	bool EndTheWalkAsLost(class UCataclysmEmpireRun& Run, bool bADeath);
 
 	/** Quarantine Breach: this arena's containment, placed where a new arena is populated, holding one kind. */
 	void PlaceTheQuarantine();
@@ -7584,6 +7636,18 @@ private:
 	TWeakObjectPtr<class ACataclysmFunerealProcession> FunerealProcession;
 	int32 ProcessionBearersLeft = 6;
 	int32 ProcessionPanelKey = -1;
+
+	/**
+	 * Supply Lines: this floor's wagon, the health it began this floor with, whether it has been brought to the end of the
+	 * dungeon, whether the player has been told that it is lost, the time until the walk ends for it, and what the panel last
+	 * showed.
+	 */
+	TWeakObjectPtr<class ACataclysmSupplyWagon> SupplyWagon;
+	float SupplyWagonHealth = 1.0f;
+	bool bSupplyWagonDelivered = false;
+	bool bSupplyWagonLossTold = false;
+	FTimerHandle SupplyWagonLossTimer;
+	int32 SupplyWagonPanelKey = -1;
 
 	/**
 	 * Blood Debt: the kills paid in this dungeon, and the blessings and curse last written on the player. Issues

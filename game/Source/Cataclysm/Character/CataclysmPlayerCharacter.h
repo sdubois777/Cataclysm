@@ -536,6 +536,9 @@ public:
 	 */
 	bool DeathCostNoticeIsUpAt(float WorldSeconds) const;
 
+	/** Shows `Notice` where a death's cost is shown and for as long: what else ends a walk, Supply Lines' wagon. */
+	void PostNotice(const FString& Notice);
+
 	/** The world's time the notice was posted at, or -1 when none has been. For tests. */
 	float DeathCostNoticePostedAtSeconds() const { return DeathCostNoticePostedAt; }
 

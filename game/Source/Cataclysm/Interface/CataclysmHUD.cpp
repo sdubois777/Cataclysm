@@ -1117,6 +1117,20 @@ void ACataclysmHUD::DrawFloorMap()
 		EdgeChevron(At, bOnTheEdge, Size, CoffinColour);
 	}
 
+	// SUPPLY LINES' WAGON, its outline where it is now: the player must come back to it wherever they are.
+	FVector2D WagonCell;
+	if (UCataclysmFloorMap::SupplyWagonToMark(*Mode, WagonCell))
+	{
+		const FLinearColor WagonColour = UCataclysmCombatOverlay::ColourFromHex(Map::SupplyWagonHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(WagonCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::SupplyWagonMarkerPxAt1080 * Scale;
+		FVector2D Ends[24];
+		Map::WagonEnds(At, Size, Ends);
+		Lines(MakeArrayView(Ends), WagonColour);
+		EdgeChevron(At, bOnTheEdge, Size, WagonColour);
+	}
+
 	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
 	// and under the player, rarest last. Held at the map's edge when it lies beyond it, as the stairs are.
 	for (const FCataclysmFloorMapDrop& Mark : UCataclysmFloorMap::DropsToMark(GetWorld(), *Floor))

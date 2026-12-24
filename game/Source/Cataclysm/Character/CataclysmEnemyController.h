@@ -1387,6 +1387,16 @@ private:
 	/** Every enemy within `CallsWithinCm` with a clear line to this one, and hostile to `Whom`, notices `Whom` too. */
 	void CallThoseNear(AActor* Whom) const;
 
+	/** Whether `Whom` is alive, shows itself and may be chosen by this enemy, however far off it is. */
+	bool MayGoAfter(class ACataclysmCharacterBase* Whom) const;
+
+	/** Whoever struck it in the last `ForgetsAfterSeconds` and may still be chosen, or null. */
+	AActor* StruckLatelyBy() const;
+
+	/** Who struck it last, and the world's seconds at which that is forgotten. Not saved. */
+	TWeakObjectPtr<AActor> StruckBy;
+	double StruckForgottenAtSeconds = -1.0;
+
 	/** Whom it noticed last, and the world's seconds at which it forgets it. Not saved: a floor loaded starts unaware. */
 	TWeakObjectPtr<AActor> NoticedLast;
 	double ForgetsAtSeconds = -1.0;
