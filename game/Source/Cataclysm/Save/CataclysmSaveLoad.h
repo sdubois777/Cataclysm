@@ -68,6 +68,17 @@ struct CATACLYSM_API FCataclysmLoadReport
 	bool bStartedAtTheFirstArena = false;
 
 	/**
+	 * Whether the walk was resumed on another floor of a Hollow than the saved one, because the run was saved when a
+	 * Hollow had 20 to 50 floors (`UCataclysmEmpireRun::GiveOldHollowsFourFloors`). As for the first arena, the saved
+	 * floor's contents are dropped and the character stands at the entrance; the items that lay there lie beside it.
+	 * 2026-12-23.
+	 */
+	bool bStartedOnAHollowsNewFloor = false;
+
+	/** Either of the two above: the floor resumed is not the floor saved. */
+	bool OnAnotherFloor() const { return bStartedAtTheFirstArena || bStartedOnAHollowsNewFloor; }
+
+	/**
 	 * Whether the load asked the game's controller to pause the resumed walk until the first press
 	 * (`ACataclysmPlayerController::HoldUntilFirstInput`). False when no walk was resumed, when the placement left the
 	 * character dead, and when the character's controller is not the game's. Issue #2970.

@@ -114,12 +114,16 @@ FString FCataclysmOpenDungeon::Read(const TArray<FString>& Words, FRequest& Out)
 	return FString();
 }
 
-int32 FCataclysmOpenDungeon::DungeonToWalk(const UCataclysmEmpireRun& Run)
+int32 FCataclysmOpenDungeon::DungeonToWalk(const UCataclysmEmpireRun& Run, bool bNoHorde)
 {
 	const FCataclysmDungeon* Plain = nullptr;
 	const FCataclysmDungeon* Any = nullptr;
 	for (const FCataclysmDungeon& Dungeon : Run.Dungeons)
 	{
+		if (bNoHorde && Dungeon.SubType == ECataclysmDungeonSubType::Horde)
+		{
+			continue;
+		}
 		if (Any == nullptr || Dungeon.Floors < Any->Floors)
 		{
 			Any = &Dungeon;
@@ -133,13 +137,29 @@ int32 FCataclysmOpenDungeon::DungeonToWalk(const UCataclysmEmpireRun& Run)
 	return Chosen != nullptr ? Chosen->DungeonId : INDEX_NONE;
 }
 
-FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
+FString FCataclysmOpenDungeon::PlaceUsageText(ECataclysmDungeonPlace Place)
 {
+	return FString::Printf(TEXT("Write Cataclysm.%s [tier %d to %d] [seed] yes."),
+						   Place == ECataclysmDungeonPlace::WarField ? TEXT("WarField") : TEXT("VoidTown"),
+						   ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier);
+}
+
+FString FCataclysmOpenDungeon::OpenAPlace(UWorld* World, ECataclysmDungeonPlace Place, const TArray<FString>& Words)
+{
+	const ECataclysmType Whose = Place == ECataclysmDungeonPlace::WarField ? ECataclysmType::War : ECataclysmType::Void;
+	TArray<FString> AsAnyOther = {UCataclysmRoster::NameFor(Whose).ToString()};
+	AsAnyOther.Append(Words);
+	return OpenAs(World, AsAnyOther, Place);
+}
+
+FString FCataclysmOpenDungeon::OpenAs(UWorld* World, const TArray<FString>& Words, ECataclysmDungeonPlace Place)
+{
+	const bool bAPlace = Place != ECataclysmDungeonPlace::Carved;
 	FRequest Request;
 	const FString NotUnderstood = Read(Words, Request);
 	if (!NotUnderstood.IsEmpty())
 	{
-		return NotUnderstood;
+		return bAPlace ? NotUnderstood.Replace(*UsageText(), *PlaceUsageText(Place)) : NotUnderstood;
 	}
 
 	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
@@ -179,7 +199,17 @@ FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
 	const FString Begun = FString::Printf(TEXT("A fresh run, seed %d, difficulty tier %d, facing only %s."), Seed,
 										  Run->DifficultyTier, *UCataclysmRoster::NameFor(Request.Cataclysm).ToString());
 
-	const int32 DungeonId = DungeonToWalk(*Run);
+	const int32 DungeonId = DungeonToWalk(*Run, /*bNoHorde=*/bAPlace);
+	if (bAPlace)
+	{
+		// MARKED BEFORE IT IS WALKED: its first floor is made as the walk begins, and a trip from the capital writes the run
+		// down first.
+		if (FCataclysmDungeon* Marked = Run->Dungeons.FindByPredicate(
+				[DungeonId](const FCataclysmDungeon& Each) { return Each.DungeonId == DungeonId; }))
+		{
+			Marked->Place = Place;
+		}
+	}
 	const FString Refusal = FCataclysmWalkFromTheScreen::Walk(Run, Mode, DungeonId, Capital);
 	const FCataclysmDungeon* Dungeon = Run->FindDungeon(DungeonId);
 	if (!Refusal.IsEmpty() || Dungeon == nullptr)
@@ -189,8 +219,11 @@ FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
 
 	const TCHAR* Doing = Mode != nullptr ? TEXT("Walking") : TEXT("Travelling to");
 	const FCataclysmCity* City = Run->Map != nullptr ? Run->Map->Find(Dungeon->CityId) : nullptr;
-	return FString::Printf(TEXT("%s %s dungeon %d on %s, %d floors deep."), *Begun, Doing, DungeonId,
-						   City != nullptr ? *City->Name : TEXT("no city"), Dungeon->Floors);
+	return FString::Printf(TEXT("%s %s dungeon %d on %s, %d floors deep%s."), *Begun, Doing, DungeonId,
+						   City != nullptr ? *City->Name : TEXT("no city"), Dungeon->Floors,
+						   Dungeon->Place == ECataclysmDungeonPlace::VoidTown	 ? TEXT(", every floor a town")
+							   : Dungeon->Place == ECataclysmDungeonPlace::WarField ? TEXT(", every floor a battlefield")
+																				 : TEXT(""));
 }
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmOpenDungeon(
@@ -203,4 +236,28 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmOpenDungeon(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
 			Ar.Log(FCataclysmOpenDungeon::Open(World, Args));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmVoidTown(
+	TEXT("Cataclysm.VoidTown"),
+	TEXT("Walk a dungeon of the Void whose floors are towns over a depth, in plain grey blocks while their look is being "
+		 "made: Cataclysm.VoidTown [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
+		 "Cataclysm.OpenDungeon does it: IT THROWS AWAY THE RUN IN PROGRESS, and does nothing without the word yes while "
+		 "there is one."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			Ar.Log(FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::VoidTown, Args));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmWarField(
+	TEXT("Cataclysm.WarField"),
+	TEXT("Walk a dungeon of War whose floors are the battlefield before the city, in plain grey blocks while its look is being "
+		 "made: Cataclysm.WarField [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
+		 "Cataclysm.OpenDungeon does it: IT THROWS AWAY THE RUN IN PROGRESS, and does nothing without the word yes while "
+		 "there is one."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			Ar.Log(FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::WarField, Args));
 		}));

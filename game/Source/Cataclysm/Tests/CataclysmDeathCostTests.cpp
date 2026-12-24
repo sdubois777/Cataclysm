@@ -263,6 +263,12 @@ bool FCataclysmDeathCostLineTest::RunTest(const FString& Parameters)
 		FString(TEXT("Day 9: you died in a dungeon. The walk's 2 days ran, the death cost 5 more days, and no city "
 					 "fell.")));
 
+	// WHAT THE CITY TOOK, when it stands; a fall says more. Since 2026-12-23.
+	Run->NoteDeath(9, TEXT("the dungeon on ") + A, 2, 5, TArray<int32>(), A + TEXT(" took 2 Void stacks"));
+	TestEqual(TEXT("a city that took something and stands"), UCataclysmEmpireMapLayout::LastDeathLine(Run),
+		FString::Printf(TEXT("Day 9: you died in the dungeon on %s. The walk's 2 days ran, the death cost 5 more days, "
+							 "and %s took 2 Void stacks."), *A, *A));
+
 	Run->NoteDeath(9, TEXT("the dungeon on ") + A, 2, 5, TArray<int32>{999});
 	TestEqual(TEXT("a city the map cannot find"), UCataclysmEmpireMapLayout::LastDeathLine(Run),
 		FString::Printf(TEXT("Day 9: you died in the dungeon on %s. The walk's 2 days ran, the death cost 5 more days, "
@@ -466,6 +472,9 @@ bool FCataclysmDeathCostFellsNothingTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	const FString Took = FString::Printf(TEXT("%s lost %.0f defence and %.0f people"), *CityName,
+										 Placed->DefenceDamage * Placed->BiteScale(),
+										 Placed->PopulationDamage * Placed->BiteScale());
 	const int32 DayOfTheDeath = Scene.Run->Day() + Scene.Run->DaysOwed();
 	if (!DieAndStandUp(*this, Scene))
 	{
@@ -487,7 +496,7 @@ bool FCataclysmDeathCostFellsNothingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("no city is kept as fallen"), Run.LastDeathFallenCityIds.Num(), 0);
 	TestEqual(TEXT("the line says so"), UCataclysmEmpireMapLayout::LastDeathLine(&Run),
 		FString::Printf(TEXT("Day %d: you died in the dungeon on %s. The walk's 3 days ran, the death cost 5 more days, "
-							 "and no city fell."), DayOfTheDeath, *CityName));
+							 "and %s."), DayOfTheDeath, *CityName, *Took));
 	TestTrue(TEXT("CONTROL: the death's own hit set the last hit, on a day before the death's"),
 			 Run.LastHitDay > 0 && Run.LastHitDay < Run.LastDeathDay);
 	// AND NO FALL MOVED A DUNGEON IN THE DAYS AFTERWARDS, for the reason `ADeathThatFellsItsCity...` gives.
@@ -658,7 +667,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathCostSaveTest,
 
 /**
  * A run that has kept a death is gathered as the writer gathers it, written to JSON, read back and put into a new run
- * with `FCataclysmSaveApply::RunInto`: all five fields come back and the restored run says the same line. CONTROL: a
+ * with `FCataclysmSaveApply::RunInto`: all six fields come back and the restored run says the same line. CONTROL: a
  * run with no death comes back with none and says nothing. Prints "DEATH SAVED".
  */
 bool FCataclysmDeathCostSaveTest::RunTest(const FString& Parameters)
@@ -708,7 +717,7 @@ bool FCataclysmDeathCostSaveTest::RunTest(const FString& Parameters)
 
 	UCataclysmEmpireRun* Live = Played();
 	const FString Name = TEXT("the Siege dungeon on ") + NameOfCity(*Live, 3);
-	Live->NoteDeath(9, Name, 4, 15, TArray<int32>{3, 5});
+	Live->NoteDeath(9, Name, 4, 15, TArray<int32>{3, 5}, TEXT("a city took 1 Void stack"));
 
 	UCataclysmEmpireRun* Restored = SavedAndRestored(*Live);
 	UCataclysmEmpireRun* Unharmed = Played();
@@ -732,6 +741,7 @@ bool FCataclysmDeathCostSaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the death's days come back"), Restored->LastDeathDaysCost, 15);
 	TestTrue(TEXT("both fallen cities come back, in order"), Restored->LastDeathFallenCityIds.Num() == 2
 		&& Restored->LastDeathFallenCityIds[0] == 3 && Restored->LastDeathFallenCityIds[1] == 5);
+	TestEqual(TEXT("what the city took comes back"), Restored->LastDeathCityTook, FString(TEXT("a city took 1 Void stack")));
 	TestEqual(TEXT("and the restored run says the same line"), UCataclysmEmpireMapLayout::LastDeathLine(Restored),
 			  UCataclysmEmpireMapLayout::LastDeathLine(Live));
 	TestEqual(TEXT("CONTROL: a run with no death comes back with none"), RestoredUnharmed->LastDeathDay, 0);
@@ -890,7 +900,11 @@ bool FCataclysmDeathCostRiftSurgeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("one surge fired, the Rift's"), Run.Surges->SurgesFired, FiredBefore + 1);
 	TestEqual(TEXT("and the summary of the days away counts it"), Run.LastDaysAway.Surges, 1);
 	TestEqual(TEXT("it landed on the day of the death"), Run.Surges->LastSurgeDay, Run.LastDeathDay);
-	TestNotNull(TEXT("the Rift is still on the map: nothing resolves a Quest dungeon"), Run.FindDungeon(RiftId));
+	TestNotNull(TEXT("the Rift is still on the map: a Quest dungeon never leaves it by hitting"), Run.FindDungeon(RiftId));
+	const FCataclysmDungeonTimer* Timer = Run.Clock->FindTimer(RiftId);
+	TestEqual(TEXT("**and it has resolved, by the death**"), Timer ? Timer->TimesResolved : -1, 1);
+	TestTrue(TEXT("**and the line says what its city lost**"),
+			 UCataclysmEmpireMapLayout::LastDeathLine(&Run).Contains(TEXT(" lost ")));
 	return true;
 }
 

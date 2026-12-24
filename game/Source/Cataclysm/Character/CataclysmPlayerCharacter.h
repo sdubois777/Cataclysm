@@ -448,6 +448,15 @@ public:
 	 */
 	void SetSightDarkness(float RadiusCm);
 
+	/**
+	 * The camera's exposure and vignette while sight is limited. The level's exposure is 1, so this is half a stop darker.
+	 *
+	 * IT WAS -1 AND 1 ON THE GREY CUBES. The level's own light is a stop and a half darker since 2026-12-23, and with
+	 * those a creature within the sight was as black as the picture's edge.
+	 */
+	static constexpr float LimitedSightExposure = 0.5f;
+	static constexpr float LimitedSightVignette = 0.7f;
+
 	/** The sight the camera is darkened for, or 0. For tests, which have no renderer to look at. */
 	float SightDarknessRadiusCm() const { return SightDarknessRadius; }
 
@@ -459,6 +468,23 @@ public:
 	 * gives an intermediate value, which is why the target is exposed separately.
 	 */
 	float GetTargetCameraDistance() const { return TargetCameraDistance; }
+
+	/** The camera's distance this moment, which on its way to another one is neither. For tests. */
+	float CameraDistanceNow() const;
+
+	/**
+	 * Moves the camera back to `DistanceCm` for a fight, within `FightCameraGlideSeconds` or at once, and remembers where it
+	 * was. The project owner, 2026-12-23. Never nearer than it is and never past `MaxCameraDistance`. ONE TURN OF THE WHEEL
+	 * AND THE DISTANCE IS THE PLAYER'S AGAIN: nothing moves the camera by itself for the rest of that fight, its end
+	 * included. Asked again for the same fight it does nothing.
+	 */
+	void BeginAFightsCamera(const AActor* Fight, float DistanceCm, bool bAtOnce);
+
+	/** That fight is over: back to the distance before it, unless the player has turned the wheel. */
+	void EndAFightsCamera(const AActor* Fight);
+
+	/** Its way back and forth for a fight, slower than a wheel notch (`CameraZoomInterpSpeed`). A judgement. */
+	static constexpr float FightCameraGlideSeconds = 1.0f;
 
 	/**
 	 * How long the player lies dead before coming back, in seconds.
@@ -535,6 +561,9 @@ public:
 	 * display asks every frame. The one place the notice's seconds are counted.
 	 */
 	bool DeathCostNoticeIsUpAt(float WorldSeconds) const;
+
+	/** Shows `Notice` where a death's cost is shown and for as long: what else ends a walk, Supply Lines' wagon. */
+	void PostNotice(const FString& Notice);
 
 	/** The world's time the notice was posted at, or -1 when none has been. For tests. */
 	float DeathCostNoticePostedAtSeconds() const { return DeathCostNoticePostedAt; }
@@ -1410,6 +1439,16 @@ private:
 	/** Where the camera is heading. Set from the boom's own length at BeginPlay,
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
+
+	/** The fight the camera has moved back for, the distance before it, and whether the wheel has been turned since. */
+	TWeakObjectPtr<const AActor> CameraFight;
+	float CameraDistanceBeforeTheFight = 0.0f;
+	bool bWheelTurnedInTheFight = false;
+
+	/** Where its glide for a fight began, and how long it has glided: below nought when it does not. */
+	float CameraGlidesFrom = 0.0f;
+	float CameraHasGlidedSeconds = -1.0f;
+	void GlideTheCameraTo(float DistanceCm);
 
 	int32 PutOnAFloor = 0;
 

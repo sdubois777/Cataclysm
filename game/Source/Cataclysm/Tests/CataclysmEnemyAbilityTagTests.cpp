@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
@@ -28,7 +29,10 @@
 #include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
+#include "Character/CataclysmWatcherCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Engine/World.h"
@@ -70,6 +74,8 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmBruteCharacter::RockThrowTags },
 		{ TEXT("the Abyssal Warden's molten roar"),
 		  ACataclysmAbyssalWardenCharacter::MoltenRoarTags },
+		{ TEXT("the Abyssal Warden's Split the Floor, as a boss"),
+		  ACataclysmAbyssalWardenBossCharacter::SplitTags },
 		// THE GATEKEEPER'S TWO WERE MISSING FROM THIS LIST, which is why the
 		// audit for issue #1012 had to read the source rather than trust it. A
 		// list calling itself "every ability tag list in the game" that is not
@@ -151,6 +157,15 @@ namespace CataclysmEnemyTagTest
 		// THE VOID'S BOSS, 2026-12-21: the Void Nexus's Devour, over its whole room.
 		{ TEXT("the Void Nexus's Devour"),
 		  ACataclysmVoidNexusCharacter::DevourTags },
+		// AND ITS FLOOR BOSS AND ITS CASTER, 2026-12-23.
+		{ TEXT("the Watcher's Stare"),
+		  ACataclysmWatcherCharacter::StareTags },
+		{ TEXT("a dropped eye's lane"),
+		  ACataclysmDroppedEyeCharacter::LaneTags },
+		{ TEXT("the Angler's Pull"),
+		  ACataclysmAnglerCharacter::PullTags },
+		{ TEXT("the Angler's Bolt"),
+		  ACataclysmAnglerCharacter::BoltTags },
 	};
 
 	/**
@@ -611,6 +626,8 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmBruteCharacter::RockThrowTags, true, false },
 		{ TEXT("the Abyssal Warden's molten roar"),
 		  ACataclysmAbyssalWardenCharacter::MoltenRoarTags, false, false },
+		{ TEXT("the Abyssal Warden's Split the Floor, as a boss"),
+		  ACataclysmAbyssalWardenBossCharacter::SplitTags, false, false },
 		{ TEXT("the Gatekeeper's Dread Cleave"),
 		  ACataclysmGatekeeperCharacter::CleaveTags, false, false },
 		{ TEXT("the Gatekeeper's Soul Harvest"),
@@ -683,6 +700,14 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		// THE VOID NEXUS'S DEVOUR: Type.Ranged makes it ranged, as the Death boss's Soulfall, and it is no spell.
 		{ TEXT("the Void Nexus's Devour"),
 		  ACataclysmVoidNexusCharacter::DevourTags, true, false },
+		{ TEXT("the Watcher's Stare"),
+		  ACataclysmWatcherCharacter::StareTags, true, false },
+		{ TEXT("a dropped eye's lane"),
+		  ACataclysmDroppedEyeCharacter::LaneTags, true, false },
+		{ TEXT("the Angler's Pull"),
+		  ACataclysmAnglerCharacter::PullTags, true, false },
+		{ TEXT("the Angler's Bolt"),
+		  ACataclysmAnglerCharacter::BoltTags, true, true },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

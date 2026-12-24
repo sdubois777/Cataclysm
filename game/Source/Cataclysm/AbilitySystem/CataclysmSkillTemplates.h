@@ -4023,17 +4023,9 @@ public:
 	float StoreSpendPerBlow() const;
 
 	/**
-	 * One second of a buff whose bonus grows with time.
-	 *
-	 * ONE ROW STATES IT: the Greatsword's Unbroken, "while you do not move you
-	 * gain 5% more damage every second. The whole bonus is lost the instant you
-	 * take a step." Its `ScalingSource=Second` is one of the sources nothing
-	 * counted until 2026-09-02.
-	 *
-	 * IT CHECKS THE STEP AS WELL AS COUNTING THE SECOND, because both halves of
-	 * that sentence are about the same beat: the tally climbs while the holder
-	 * stands still and resets when it does not. Splitting them would need a
-	 * second timer answering the same question.
+	 * One second of a buff whose bonus grows with time whatever its holder does: the Famine Sword's Blood Hunger, "You gain
+	 * 4% more damage for every second it lasts". The Greatsword's Unbroken, which grows while its holder stands, is counted
+	 * by `StandingBeat` instead.
 	 *
 	 * A SECOND IS NOT A CONFIGURABLE INTERVAL. The row says "every second" and
 	 * `Interval` already means something else on this shape -- the Spear's Held
@@ -4048,6 +4040,34 @@ public:
 	/** How many seconds this buff's bonus has been building. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 SecondsHeld = 0;
+
+	/** Whether this buff's bonus grows while its holder stands and falls while they move: its row states `MovingLosesMoreDamage`. */
+	bool GrowsWhileStanding() const { return Params.MovingLosesMoreDamage > 0.0f; }
+
+	/**
+	 * Whether such a buff's holder moves, as far as its row minds: never without `Requires=Stationary`. ONE QUESTION FOR THE
+	 * BONUS AND FOR THE ROW'S IMMUNITY (`IsImmuneTo`), so that both begin and end together: "While you stand still you gain
+	 * ... and cannot be staggered". 2026-12-23.
+	 */
+	bool HolderMoves() const;
+
+	/**
+	 * A tenth of a second of such a buff (`StandingBeatSeconds`): the bonus rises by a tenth of `MoreDamagePer` while the
+	 * holder stands still, to `MostMoreDamage` and no further, and falls by a tenth of `MovingLosesMoreDamage` while they
+	 * move, to nought. A step no longer takes the whole bonus: the owner agreed to it on 2026-12-23 (issue #1171). A TENTH
+	 * AND NOT A SECOND, so a short dodge costs what it lasted and is not missed or charged as a whole second.
+	 *
+	 * A GADGET'S AURA NEVER LOSES ANY: `ACataclysmMinion::AsItsAura` takes `Requires=Stationary` off, and a step inside its
+	 * circle costs nothing (2026-12-23).
+	 *
+	 * Public so a test can drive it.
+	 */
+	void StandingBeat();
+
+	static constexpr float StandingBeatSeconds = 0.1f;
+
+	/** What such a buff's bonus stands at now, in percentage points, before `buff_potency` raises it. */
+	float GrownWhileStanding = 0.0f;
 
 	/**
 	 * One repeat of a self buff that states an `Interval`.
@@ -5003,7 +5023,8 @@ private:
 	FTimerHandle RepeatTimer;
 
 	/**
-	 * Fires once a second for a buff whose bonus grows with time.
+	 * Fires once a second for a buff whose bonus grows with time, or every `StandingBeatSeconds` for one that grows only
+	 * while its holder stands.
 	 *
 	 * SEPARATE FROM `RepeatTimer` ABOVE, because the two answer different
 	 * questions on different beats: that one fires on the row's stated
@@ -5902,7 +5923,8 @@ public:
 	 *  no leap. */
 	float LeapCarriesCm() const;
 
-	/** Whether the last leap carried `Target`, so the landing's own Pull and Drag leave it where it was put. */
+	/** Whether the last leap carried `Target`, so the landing's own Pull and Drag leave it where it was put. AND A BOSS, for a charge
+	 *  that carries the enemy it reaches first (Nail Down, Cavalry Charge): it stops the run and is struck where it stands. */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const override;
 
 	/** Where a charge a row turns into a leap comes down on a crowd is an area (Nail Down). See the base. */
@@ -5975,7 +5997,7 @@ public:
 
 	/**
 	 * Whether a movement row may move `Target` somewhere else outright, as Grave Return's carry and Pale Stride's swap
-	 * do: not a Boss (`ACataclysmEnemyCharacter::IsBoss`), and not immune to displacement
+	 * do: not a Boss (`ACataclysmEnemyCharacter::IsBoss`), not what nothing moves (`NothingMovesIt`), and not immune to displacement
 	 * (`UCataclysmSkillTemplate::IsImmuneTo`). Accepted by the coordinating session 2026-12-14.
 	 */
 	static bool CanBeRelocatedByARow(const AActor* Target);
@@ -5985,6 +6007,31 @@ public:
 	 * search finds within reach that meets the requirement, or null. `ConditionalDestination` goes to its feet.
 	 */
 	AActor* RequiredEnemyFrom(const FVector& Start) const;
+
+	/**
+	 * The enemy a charge that requires one carries on with to its full range, for a row stating `PassesThroughEnemies=1`
+	 * beside `Requires=Target`: "carrying them to the end of the run and nailing them to the ground where you stop" (Nail
+	 * Down, ruled 2026-12-23). It is `RequiredEnemyFrom`'s. NULL FOR AN ENEMY THAT NOTHING MAY DRAG, and the charge then
+	 * stops at it: a Boss, what nothing moves, and one that refuses displacement (`CanBeRelocatedByARow` and
+	 * `UCataclysmSkillEffects::RefusesToBeMoved`).
+	 */
+	AActor* EnemyItRunsOnWith(const FVector& Start) const;
+
+	/** Whether a charge may carry `Reached` on with it: anything but a Boss, what nothing moves, and what refuses it. */
+	bool MayBeCarriedOn(const AActor* Reached) const;
+
+	/**
+	 * Whether this is a charge to the AIM that carries on whom it reaches first: `PassesThroughEnemies=1`, a `Drag`, a stated
+	 * `MaxTargets` and nothing it requires. "Impaling the first enemy in your path and carrying them with you" (Cavalry
+	 * Charge, ruled 2026-12-23). Reel, which states no number, carries everybody it strikes and is none of these.
+	 */
+	bool CarriesOnWhomItReachesFirst() const;
+
+	/** Whom a charge from `Start` to `End` carries on to its end, of either kind, or null. `bOutStops`: it reaches one that may not be. */
+	AActor* WhomItRunsOnWith(const FVector& Start, const FVector& End, bool& bOutStops) const;
+
+	/** Whether a charge passes enemies by `PassesThroughEnemies=1`: one sent AT an enemy only when it runs on with it. */
+	bool PassesAsItsRowSays(const AActor* RunsOnWith, bool bStops) const;
 
 	/**
 	 * The enemy this use is aimed AT, from `Start`: the aimed point lies within its body, some of its body is within the
@@ -7103,6 +7150,9 @@ private:
 	 */
 	TWeakObjectPtr<AActor> ChargesAt;
 	static constexpr float MayHaveWalkedOnCm = 300.0f;
+
+	/** Whether that enemy is carried on to the end of the run (Nail Down, Cavalry Charge): decided at the press as well. */
+	bool bRunsOnWithWhomItCharges = false;
 
 	/** Who burned on the way of a charge as it was pressed, for one that uses burns up: a fire that goes out while it runs was paid for. */
 	TArray<TWeakObjectPtr<AActor>> BurnedAtThePress;

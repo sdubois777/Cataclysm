@@ -60,24 +60,24 @@ def first_trials() -> list[dict]:
 
     add("Weapon_Sword", "as today, to compare", 1.0, (0, 0, 69.5), turn=[0, 0, 180])
     for base, scale in (("Weapon_Axe", 1.0), ("Weapon_Greataxe", 1.75)):
-        add(base, "as today", scale)
+        add(base, "at the mesh's origin", scale)
         add(base, "lower on the shaft", scale, (0, 0, -8))
         add(base, "higher on the shaft", scale, (0, 0, 12))
-    add("Weapon_Staff", "as today", 1.0)
+    add("Weapon_Staff", "at the mesh's origin", 1.0)
     add("Weapon_Staff", "upright while standing", 1.0, lay={"+Z": "up", "+X": "right"})
     add("Weapon_Staff", "upright and higher", 1.0, (0, 0, 15), lay={"+Z": "up", "+X": "right"})
-    add("Weapon_Spear", "as today", 1.0)
+    add("Weapon_Spear", "at the mesh's origin", 1.0)
     for point in (60, 90, 110):
         add("Weapon_Spear", f"held at {point} cm", 1.0, (0, 0, point))
     add("Weapon_Spear", "held at 90 cm, level", 1.0, (0, 0, 90), lay={"+Z": "forward", "+X": "right"})
     for hand in ("R", "L"):
-        add("Weapon_Crossbow", f"as today, hand {hand}", 1.0, hand=hand)
+        add("Weapon_Crossbow", f"at the mesh's origin, hand {hand}", 1.0, hand=hand)
         for axis in ("+X", "-X", "+Y", "-Y"):
             add("Weapon_Crossbow", f"{axis} forward, hand {hand}", 0.7, hand=hand, lay={axis: "forward", "+Z": "up"})
-    add("Weapon_Two_Handed_Crossbow", "as today", 1.75)
+    add("Weapon_Two_Handed_Crossbow", "at the mesh's origin", 1.75)
     for axis in ("+X", "-X", "+Y", "-Y"):
         add("Weapon_Two_Handed_Crossbow", f"{axis} forward", 1.1, lay={axis: "forward", "+Z": "up"})
-    add("Weapon_Shield", "as today", 1.0, hand="L")
+    add("Weapon_Shield", "at the mesh's origin", 1.0, hand="L")
     for axis in ("+Y", "-Y"):
         for side in ("left", "forward"):
             add("Weapon_Shield", f"{axis} {side}", 1.0, hand="L", lay={axis: side, "+Z": "up"})
@@ -181,7 +181,16 @@ class Studio:
         for bone in library.get_bone_names(pose):
             self.body.set_bone_transform_by_name(bone, library.get_bone_pose(pose, bone, unreal.AnimPoseSpaces.WORLD),
                                                  unreal.BoneSpaces.COMPONENT_SPACE)
-        return {hand: library.get_socket_pose(pose, f"HandGrip_{hand}", unreal.AnimPoseSpaces.WORLD) for hand in "RL"}
+        sockets = {hand: library.get_socket_pose(pose, f"HandGrip_{hand}", unreal.AnimPoseSpaces.WORLD) for hand in "RL"}
+        # NOTHING TICKS HERE, so the bones set above reach the drawn body only when its component is registered again, which the
+        # change of a property does. CHECKED, because the body otherwise stands in its rest pose while the weapon follows the clip.
+        self.larger = not getattr(self, "larger", False)
+        self.body.set_editor_property("bounds_scale", 2.0 if self.larger else 1.5)
+        off = max(unreal.MathLibrary.vector_distance(self.body.get_socket_location(f"HandGrip_{hand}"), at.translation)
+                  for hand, at in sockets.items())
+        if off > 1.0:
+            raise RuntimeError(f"the body does not take the pose '{name}': its hands are {off:.1f} cm from the clip's")
+        return sockets
 
     def hang(self, mesh: str, grip_of_it, socket) -> None:
         self.weapon.static_mesh_component.set_static_mesh(unreal.load_asset(mesh))

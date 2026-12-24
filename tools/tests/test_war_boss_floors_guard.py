@@ -128,8 +128,8 @@ def test_the_game_mode_names_the_floors_boss_by_the_flag_and_finds_it_again_by_k
     """Q8. Where a placement is at hand, its flag; on a load and for Nothing Is Forgotten, `CouldBeTheFloorsBoss`."""
     mode = squeezed(code(GAME_MODE))
     assert "Placement.Creature==ECataclysmDungeonCreature::Gatekeeper&&Placement.Pack==INDEX_NONE" not in mode
-    assert ("returnCreature.IsA<ACataclysmGatekeeperCharacter>()||(Creature.IsA<ACataclysmWarCreatureCharacter>()"
-            "&&Creature.IsBoss());") in squeezed(body(GAME_MODE, "bool ACataclysmDungeonGameMode::CouldBeTheFloorsBoss("))
+    assert ("returnCreature.IsA<ACataclysmGatekeeperCharacter>()||(Creature.IsBoss()"
+            "&&(Creature.IsA<ACataclysmWarCreatureCharacter>()||Creature.IsA<ACataclysmAbyssalWardenCharacter>()));") in squeezed(body(GAME_MODE, "bool ACataclysmDungeonGameMode::CouldBeTheFloorsBoss("))
     assert "if(IsValid(Enemy)&&CouldBeTheFloorsBoss(*Enemy)&&(!Boss||FVector::DistSquared2D(" in mode, (
         "Nothing Is Forgotten feeds the floor's boss, which on War is the Champion")
 

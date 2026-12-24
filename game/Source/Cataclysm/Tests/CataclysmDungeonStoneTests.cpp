@@ -8,8 +8,10 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -107,6 +109,29 @@ bool FCataclysmDungeonStoneIsWornTest::RunTest(const FString& Parameters)
 	{
 		const UMaterialInterface* Worn = Floor.RoundRoom->GetMaterial(Section);
 		TestTrue(FString::Printf(TEXT("**the Nexus room's part %d keeps its own**"), Section), Worn != GroundStone && Worn != WallStone);
+	}
+
+	// A TOWN AND A FIELD colour the plain cube's material in greys of their own, which our stone would not take.
+	for (const ECataclysmFloorLayout Open : {ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
+	{
+		if (!Standing.Build(*this, Open) || !TestNotNull(TEXT("set-up: an open ground"), Floor.OpenGround()))
+		{
+			return false;
+		}
+		TArray<UInstancedStaticMeshComponent*> Pieces;
+		Floor.OpenGround()->GetComponents(Pieces);
+		int32 Greys = 0;
+		for (const UInstancedStaticMeshComponent* Piece : Pieces)
+		{
+			const UMaterialInstance* Grey = Cast<UMaterialInstance>(Piece->GetMaterial(0));
+			if (Grey && Grey->Parent)
+			{
+				++Greys;
+				TestTrue(FString::Printf(TEXT("**%s keeps its grey**"), *Piece->GetName()), Grey->Parent != GroundStone && Grey->Parent != WallStone);
+			}
+		}
+		TestTrue(TEXT("CONTROL: grey pieces were looked at"), Greys > 0);
+		TestEqual(TEXT("**no piece lies on top of a wall there**"), Floor.WallTopCount(), 0);
 	}
 	return true;
 }

@@ -139,9 +139,12 @@ consequence lands on its city exactly as when its timer runs out, the dungeon
 then leaves the map (it stayed with its timer full again until the rule in the
 section above; the measurement below was taken while it stayed), the player
 leaves, and `death_day_cost` days are then charged.
-A death in a Quest dungeon or a Fallen City dungeon costs the days and takes
-nothing from any city. A death in the Cataclysm dungeon ends the run, as before.
-`TuningConfig.death_resolves_dungeon` carries it and defaults to on. Before that
+**Since 2026-12-23 a death in a Quest dungeon resolves it too**, exactly as its
+timer running out (the owner; `TuningConfig.death_resolves_quest_dungeon`, on by
+default; False gives every figure recorded before that day). A death in a Fallen
+City dungeon costs the days and takes nothing from any city. A death in the
+Cataclysm dungeon ends the run, as before.
+`TuningConfig.death_resolves_dungeon` carries the first rule and defaults to on. Before that
 date a death here cost days and touched no city.
 
 **EVERY OTHER TABLE AND FIGURE IN THIS FILE WAS MEASURED WITH THAT RULE ABSENT,
@@ -407,7 +410,7 @@ on what evidence at the time.
 - **Resolve timers scale with depth**: `resolve_days = base + floors * ratio`.
   A flat timer table cannot coexist with the rule above — a 40-floor dungeon
   on a 30-day timer is unsavable no matter how well the player plays.
-- **A death in an ordinary dungeon resolves it at once**, through the same call
+- **A death in an ordinary or a Quest dungeon resolves it at once**, through the same call
   its timer running out makes, and the days a death costs are charged after
   that. It is the game's rule, built there for issue #41.
   `TuningConfig.death_resolves_dungeon` turns it off, to reproduce a figure
@@ -477,8 +480,8 @@ The player is a single actor who is either idle at the Pillar or committed to
 a dungeon for a fixed number of days. Combat is not played out: an attempt
 either clears the dungeon or, with the chance `Simulation.death_chance` gives,
 kills the player. A clear costs **time**, which is the design's stated primary
-resource. A death costs `death_day_cost` days and, in an ordinary dungeon,
-resolves that dungeon on its city. **This paragraph said "Combat is assumed
+resource. A death costs `death_day_cost` days and, in an ordinary or a Quest
+dungeon, resolves that dungeon on its city. **This paragraph said "Combat is assumed
 won — the only cost of a dungeon is time" until 2026-10-12**, which the death
 roll had already made untrue and this rule made more so.
 

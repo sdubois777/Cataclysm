@@ -199,6 +199,16 @@ def test_the_reaper_walks_at_half_the_players_speed():
         "the fixed walk the owner replaced is back")
 
 
+def test_the_reapers_blow_is_warned_of_by_the_telegraph_rule():
+    """The owner, 2026-12-23: one second over a marked half circle, and stepping out is enough. 0.4 + radius / 3.5 seconds,
+    the Attack Telegraphs rule, gives 2.1 metres. It begins nearer than the edge, so leaving always takes a step."""
+    radius = constant("ReaperReapRadiusCm") / 100.0
+    assert math.isclose(constant("ReaperReapWindUpSeconds"), 0.4 + radius / 3.5)
+    assert math.isclose(constant("ReaperReapWindUpSeconds"), 1.0)
+    assert math.isclose(constant("ReaperReapAngleDegrees"), 180.0)
+    assert constant("DesignedMeleeReachCm") / 100.0 < radius
+
+
 # ---------------------------------------------------------------------------
 # The game mode's fallback figures
 # ---------------------------------------------------------------------------

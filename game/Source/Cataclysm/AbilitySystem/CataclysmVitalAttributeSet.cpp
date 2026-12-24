@@ -82,6 +82,7 @@
 // For the stack that taking damage builds. Issue #1003.
 #include "AbilitySystem/CataclysmStacks.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 // For the difficulty tier a hit resolves at. It lives on the game mode because
 // nothing smaller holds one and the design's own home for it, the dungeon, does
 // not exist yet. Issue #514.
@@ -360,7 +361,7 @@ void UCataclysmVitalAttributeSet::PreAttributeChange(
 		{
 			NewValue = GetMaxHealth();
 		}
-		else if (Unhurt && (Unhurt->bShrouded || Unhurt->SpectralShiftSecondsLeft > 0.0f))
+		else if (Unhurt && Unhurt->TakesNoDamage())
 		{
 			// AND ONE DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE, HELD THE SAME WAY, 2026-11-24: "becoming immune to
 			// damage" while it is out, keeping whatever hurt it carried in.
@@ -2370,6 +2371,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// step added later is covered without having to know of this. A blow that deals nothing kills
 			// nothing.
 			UCataclysmMadness::LimitABlow(MadnessBlow, Resolved);
+			// AND WHAT SUPPLY LINES' WAGON TAKES FROM ONE BLOW: a tenth of its health at most, and a monster's alone.
+			ACataclysmSupplyWagonCharacter::LimitABlow(CataclysmDefendingBody(*this),
+													   UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
+													   Hit.bIsDamageOverTime, GetMaxHealth(), Resolved);
 			if (Resolved.DealtToHealth <= 0.0f || Resolved.DealtToHealth < GetHealth())
 			{
 				Resolved.Overkill = 0.0f;

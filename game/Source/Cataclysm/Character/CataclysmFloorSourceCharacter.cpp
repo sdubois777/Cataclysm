@@ -4,7 +4,11 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Engine/World.h"
 #include "NavigationSystem.h"
 
@@ -35,12 +39,14 @@ ACataclysmEnemyCharacter* ACataclysmFloorSourceCharacter::RaiseFor(ACataclysmCha
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	// HOW WIDE A SOURCE IS, so it is stopped clear of a wall rather than inside it. No wider than half the raiser's own
-	// half height, so the sweep below, at the height of its middle, never grazes the floor.
+	// HOW WIDE A SOURCE IS, WITH ITS MODEL, so it is stopped clear of a wall rather than inside it. No wider than half the
+	// raiser's own half height, so the sweep below, at the height of its middle, never grazes the floor.
 	const ACharacter* SourceDefaults = SourceClass->GetDefaultObject<ACharacter>();
+	const FCataclysmPlacedRow Row = FCataclysmPlacedThings::OfCreature(SourceClass);
 	const float SourceRadiusCm = FMath::Min(
-		SourceDefaults && SourceDefaults->GetCapsuleComponent()
-			? SourceDefaults->GetCapsuleComponent()->GetScaledCapsuleRadius() : 50.0f,
+		FMath::Max(SourceDefaults && SourceDefaults->GetCapsuleComponent()
+					   ? SourceDefaults->GetCapsuleComponent()->GetScaledCapsuleRadius() : 50.0f,
+				   Row.IsValid() && Row->HasItsModels() ? FCataclysmPlacedThingRoom::RadiusOf(*Row) : 0.0f),
 		0.5f * (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 100.0f));
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmFloorSourceRaise), /*bInTraceComplex=*/false, Raiser);
 
@@ -82,4 +88,104 @@ ACataclysmEnemyCharacter* ACataclysmFloorSourceCharacter::RaiseFor(ACataclysmCha
 	// NOT SAVED, as a floor source a rule raises is not (`CataclysmSaveGather.cpp`): a reloaded boss raises its own.
 	Source->bRaisedByARule = true;
 	return Source;
+}
+
+void ACataclysmFloorSourceCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	Look = UCataclysmPlacedThingLook::PutOn(*this, FCataclysmPlacedThings::OfCreature(GetClass()),
+											Capsule ? Capsule->GetUnscaledCapsuleHalfHeight() : 0.0f, PlaceholderBody);
+	if (!Look || !Capsule || !FCataclysmPlacedThingRoom::TakeRoom(*this, *Look))
+	{
+		return;
+	}
+	// AS WIDE AS IT LOOKS, WITH ITS FEET WHERE THEY WERE: a capsule grows from its middle.
+	const float WasCm = Capsule->GetScaledCapsuleHalfHeight();
+	FitTheBody();
+	AddActorWorldOffset(FVector(0.0f, 0.0f, Capsule->GetScaledCapsuleHalfHeight() - WasCm), /*bSweep=*/false, nullptr,
+						ETeleportType::TeleportPhysics);
+	// AND A RUNG, WHICH SCALES THE WHOLE ACTOR AND COMES LATER, does not widen it past its model.
+	GetCapsuleComponent()->TransformUpdated.AddUObject(this, &ACataclysmFloorSourceCharacter::BodyMoved);
+}
+
+void ACataclysmFloorSourceCharacter::FitTheBody()
+{
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	FittedAtScale = FMath::Max(KINDA_SMALL_NUMBER, static_cast<float>(GetActorScale3D().GetMin()));
+	const FCataclysmPlacedThing& Row = *Look->Row();
+	GetCapsuleComponent()->SetCapsuleSize(FRoom::RadiusOf(Row) / FittedAtScale, FRoom::HalfHeightOf(Row) / FittedAtScale);
+	Look->SetRelativeLocation(FVector(0.0f, 0.0f, -FRoom::HalfHeightOf(Row) / FittedAtScale));
+}
+
+void ACataclysmFloorSourceCharacter::BodyMoved(USceneComponent* Root, EUpdateTransformFlags Flags, ETeleportType Teleport)
+{
+	if (!FMath::IsNearlyEqual(static_cast<float>(GetActorScale3D().GetMin()), FittedAtScale))
+	{
+		FitTheBody();
+	}
+}
+
+void ACataclysmFloorSourceCharacter::HealthChanged()
+{
+	Super::HealthChanged();
+	ShowItsState();
+}
+
+void ACataclysmFloorSourceCharacter::ShowAwake(bool bNow)
+{
+	bLooksAwake = bNow;
+	ShowItsState();
+}
+
+void ACataclysmFloorSourceCharacter::ShowProgress(float Now)
+{
+	if (Look)
+	{
+		Look->SetProgress(Now);
+	}
+}
+
+void ACataclysmFloorSourceCharacter::ShowUsedUp()
+{
+	if (bLooksUsedUp)
+	{
+		return;
+	}
+	bLooksUsedUp = true;
+	ShowItsState();
+	if (Look)
+	{
+		FCataclysmPlacedThingRoom::GiveUpRoom(*this, *Look);
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
+}
+
+void ACataclysmFloorSourceCharacter::ShowItsState()
+{
+	const UAbilitySystemComponent* Its = Look ? GetAbilitySystemComponent() : nullptr;
+	if (!Its)
+	{
+		return;
+	}
+	// A BLOW WAKES IT TOO, so it answers the first one.
+	const float Health = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	const float Most = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	Look->SetState(bLooksUsedUp ? ECataclysmPlacedState::Gone
+		: Health < 0.5f * Most ? ECataclysmPlacedState::Damaged
+		: bLooksAwake || Health < Most ? ECataclysmPlacedState::Awake : ECataclysmPlacedState::Unused);
+}
+
+void ACataclysmFloorSourceCharacter::HandleDeath()
+{
+	// REMEMBERED BEFORE, for the death takes the actor away.
+	const bool bWasDead = UCataclysmSkillEffects::IsDead(this);
+	const FCataclysmPlacedMemory Was = ACataclysmPlacedWreck::Remember(this);
+	Super::HandleDeath();
+	if (!bWasDead && UCataclysmSkillEffects::IsDead(this)
+		&& ACataclysmPlacedWreck::Leave(Was, ECataclysmPlacedState::Gone, /*bAtOnce=*/false))
+	{
+		SetActorHiddenInGame(true);
+	}
 }

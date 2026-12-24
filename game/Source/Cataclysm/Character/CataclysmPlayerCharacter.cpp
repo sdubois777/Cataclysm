@@ -1210,6 +1210,19 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 	const bool bFacesAnAim = KeepFacingTheAim() || IsTheBodyFlying();
 	const float Current = CameraBoom->TargetArmLength;
 
+	// THE WAY BACK FOR A FIGHT AND FROM IT, eased at both ends and over in exactly its time.
+	if (CameraHasGlidedSeconds >= 0.0f)
+	{
+		CameraHasGlidedSeconds += DeltaSeconds;
+		const float Share = FMath::Clamp(CameraHasGlidedSeconds / FightCameraGlideSeconds, 0.0f, 1.0f);
+		CameraBoom->TargetArmLength = FMath::InterpEaseInOut(CameraGlidesFrom, TargetCameraDistance, Share, 2.0f);
+		if (Share >= 1.0f)
+		{
+			CameraHasGlidedSeconds = -1.0f;
+		}
+		return;
+	}
+
 	// Half a centimetre. FInterpTo approaches its target without ever arriving,
 	// so without a threshold the character would tick forever after one notch.
 	if (FMath::IsNearlyEqual(Current, TargetCameraDistance, 0.5f))
@@ -1366,14 +1379,14 @@ void ACataclysmPlayerCharacter::SetSightDarkness(float RadiusCm)
 		return;
 	}
 	// THE CAMERA'S OWN SETTINGS, OVERRIDDEN ONLY WHILE SIGHT IS LIMITED, and handed back to the map's when it is not.
-	// A strong vignette and one stop darker: visible in play, and not a true edge at the radius, which a radial
+	// A vignette and a darker picture: visible in play, and not a true edge at the radius, which a radial
 	// darkness material would be, as its own change.
 	FPostProcessSettings& Settings = TopDownCamera->PostProcessSettings;
 	const bool bLimited = SightDarknessRadius > 0.0f;
 	Settings.bOverride_VignetteIntensity = bLimited;
-	Settings.VignetteIntensity = bLimited ? 1.0f : 0.4f;
+	Settings.VignetteIntensity = bLimited ? LimitedSightVignette : 0.4f;
 	Settings.bOverride_AutoExposureBias = bLimited;
-	Settings.AutoExposureBias = bLimited ? -1.0f : 0.0f;
+	Settings.AutoExposureBias = bLimited ? LimitedSightExposure : 0.0f;
 }
 
 void ACataclysmPlayerCharacter::AddCameraZoom(float Notches)
@@ -1383,12 +1396,74 @@ void ACataclysmPlayerCharacter::AddCameraZoom(float Notches)
 		return;
 	}
 
+	// THE PLAYER'S HAND ENDS WHAT A FIGHT DOES TO THE CAMERA, and a glide under way stops where it is: this notch counts
+	// from there, so the camera never goes on moving away from a player who turns the wheel towards them.
+	bWheelTurnedInTheFight = true;
+	if (CameraHasGlidedSeconds >= 0.0f)
+	{
+		CameraHasGlidedSeconds = -1.0f;
+		TargetCameraDistance = CameraBoom->TargetArmLength;
+	}
+
 	// Subtracted, because a wheel pushed forward reports a positive value and
 	// means "closer", and closer is a shorter boom.
 	TargetCameraDistance = FMath::Clamp(TargetCameraDistance - Notches * CameraZoomStep,
 		MinCameraDistance, MaxCameraDistance);
 
 	SetActorTickEnabled(true);
+}
+
+float ACataclysmPlayerCharacter::CameraDistanceNow() const
+{
+	return CameraBoom->TargetArmLength;
+}
+
+void ACataclysmPlayerCharacter::GlideTheCameraTo(float DistanceCm)
+{
+	TargetCameraDistance = DistanceCm;
+	CameraGlidesFrom = CameraBoom->TargetArmLength;
+	CameraHasGlidedSeconds = 0.0f;
+	SetActorTickEnabled(true);
+}
+
+void ACataclysmPlayerCharacter::BeginAFightsCamera(const AActor* Fight, float DistanceCm, bool bAtOnce)
+{
+	if (!Fight || DistanceCm <= 0.0f || CameraFight.Get() == Fight)
+	{
+		return;
+	}
+	// ONE FIGHT AFTER ANOTHER WITHOUT AN END BETWEEN THEM keeps the distance before the first.
+	if (!CameraFight.IsValid() || bWheelTurnedInTheFight)
+	{
+		CameraDistanceBeforeTheFight = TargetCameraDistance;
+	}
+	CameraFight = Fight;
+	bWheelTurnedInTheFight = false;
+
+	const float Wanted = FMath::Max(TargetCameraDistance, FMath::Min(DistanceCm, MaxCameraDistance));
+	if (FMath::IsNearlyEqual(Wanted, TargetCameraDistance, 0.5f))
+	{
+		return;
+	}
+	GlideTheCameraTo(Wanted);
+	if (bAtOnce)
+	{
+		CameraHasGlidedSeconds = -1.0f;
+		CameraBoom->TargetArmLength = Wanted;
+	}
+}
+
+void ACataclysmPlayerCharacter::EndAFightsCamera(const AActor* Fight)
+{
+	if (!Fight || CameraFight.Get() != Fight)
+	{
+		return;
+	}
+	CameraFight = nullptr;
+	if (!bWheelTurnedInTheFight && !FMath::IsNearlyEqual(CameraDistanceBeforeTheFight, TargetCameraDistance, 0.5f))
+	{
+		GlideTheCameraTo(CameraDistanceBeforeTheFight);
+	}
 }
 
 void ACataclysmPlayerCharacter::ApplyMovementSpeed(float MetresPerSecond)
@@ -3051,10 +3126,7 @@ void ACataclysmPlayerCharacter::Revive()
 			if (bTheWalkEnded)
 			{
 				WalkEndedIn = DungeonDiedIn;
-				DeathCostNotice = DungeonDiedIn->DeathCostLine();
-				const UWorld* StoodUpIn = GetWorld();
-				DeathCostNoticePostedAt =
-					StoodUpIn != nullptr ? static_cast<float>(StoodUpIn->GetTimeSeconds()) : 0.0f;
+				PostNotice(DungeonDiedIn->DeathCostLine());
 			}
 		}
 	}
@@ -3379,6 +3451,13 @@ bool ACataclysmPlayerCharacter::DoubleWarningIsUpAt(float WorldSeconds) const
 FString ACataclysmPlayerCharacter::DoubleWarningAt(float WorldSeconds) const
 {
 	return DoubleWarningIsUpAt(WorldSeconds) ? DoubleWarning : FString();
+}
+
+void ACataclysmPlayerCharacter::PostNotice(const FString& Notice)
+{
+	const UWorld* World = GetWorld();
+	DeathCostNotice = Notice;
+	DeathCostNoticePostedAt = World != nullptr ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
 }
 
 bool ACataclysmPlayerCharacter::DeathCostNoticeIsUpAt(float WorldSeconds) const

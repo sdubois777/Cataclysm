@@ -7228,7 +7228,10 @@ bool UCataclysmProjectileSkill::GoToTheShot()
 
 	const FVector Knife = Shot->GetActorLocation();
 	FVector Spot(Knife.X, Knife.Y, Self->GetActorLocation().Z);
-	if (!World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()))
+	// A SHOT OVER A TOWN'S DEPTH TAKES THE THROWER TO THE NEAREST GROUND, no farther than the shot is.
+	const FVector Here = Self->GetActorLocation();
+	if (!UCataclysmMovement::LandingInReach(Self, Here, FVector::Dist2D(Here, Spot), Spot)
+		|| !World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()))
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("'%s' found no room where its projectile is, so the press did nothing."),
 			   *SkillName);
@@ -9383,6 +9386,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	CooldownsReturned = 0;
 	AttackersLit = 0;
 	SecondsHeld = 0;
+	GrownWhileStanding = 0.0f;
 	BlowsLaidOn = 0;
 	ThrowsMade = 0;
 	NeighboursPulled = 0;
@@ -9651,7 +9655,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		}
 
 		// AND A ROW WHOSE BONUS GROWS WITH TIME COUNTS ITS OWN SECONDS. The
-		// Greatsword's Unbroken: "you gain 5% more damage every second".
+		// Famine Sword's Blood Hunger: "4% more damage for every second it lasts".
 		//
 		// A SEPARATE TIMER FROM THE REPEAT ABOVE, AND ONE SECOND RATHER THAN
 		// `Interval`. The row says "every second", and `Interval` already
@@ -9661,7 +9665,14 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		// FIRST FIRING A SECOND IN, because no time has passed at the moment
 		// the buff goes up and the row pays for seconds held rather than for
 		// casting it.
-		if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Second")))
+		//
+		// THE GREATSWORD'S UNBROKEN GROWS WHILE ITS HOLDER STANDS AND FALLS WHILE THEY MOVE, so it is counted in tenths.
+		if (GrowsWhileStanding())
+		{
+			World->GetTimerManager().SetTimer(
+				SecondTimer, this, &UCataclysmSelfBuffSkill::StandingBeat, StandingBeatSeconds, /*bLoop=*/true);
+		}
+		else if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Second")))
 		{
 			World->GetTimerManager().SetTimer(
 				SecondTimer, this, &UCataclysmSelfBuffSkill::SecondPassed,
@@ -9846,7 +9857,8 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 	const int32 Units = ScalingCount();
 	UnitsGranted = Units;
 	SizeItsFlames();
-	if (Params.MoreDamagePer <= 0.0f || Units <= 0)
+	const float More = GrowsWhileStanding() ? GrownWhileStanding : Params.MoreDamagePer * Units;
+	if (More <= 0.0f)
 	{
 		// No increase to grant. Burning Wrath with nothing alight nearby is the
 		// ordinary case, not a fault: the skill is written to be worth using
@@ -9880,7 +9892,7 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 	FCataclysmStatModifier Modifier;
 	Modifier.Bucket = ECataclysmStatBucket::More;
 	Modifier.Source = ECataclysmModifierSource::SkillBuff;
-	Modifier.Value = MorePotent(Avatar(), SkillTags, Params.MoreDamagePer * Units);
+	Modifier.Value = MorePotent(Avatar(), SkillTags, More);
 
 	// SCOPED TO NOTHING, SO IT RAISES ALL DAMAGE. Ruled 2026-10-25 (Q-P2, Q-B1)
 	// on the owner's "Make them generic": Burning Wrath carries Element.Demonic
@@ -9936,8 +9948,8 @@ int32 UCataclysmSelfBuffSkill::ScalingCountOf(const FString& Source) const
 		return PinnedEnemiesAtCast;
 	}
 
-	// AND `Second` IS A TALLY THAT CLIMBS ON ITS OWN. The Greatsword's Unbroken:
-	// "while you do not move you gain 5% more damage every second". It is the
+	// AND `Second` IS A TALLY THAT CLIMBS ON ITS OWN. The Famine Sword's Blood
+	// Hunger: "You gain 4% more damage for every second it lasts". It is the
 	// first source counting something the world does rather than something the
 	// player did, which is why it needs a timer of its own: `Burning` is read
 	// once at the cast, `Kill` and `Pinned` are told when they change, and
@@ -10013,47 +10025,41 @@ void UCataclysmSelfBuffSkill::RecountItsUnits()
 
 void UCataclysmSelfBuffSkill::SecondPassed()
 {
-	AActor* Self = Avatar();
-	if (!Self)
+	if (!Avatar())
 	{
 		return;
 	}
-
-	// "THE WHOLE BONUS IS LOST THE INSTANT YOU TAKE A STEP", AND THE BONUS IS
-	// WHAT IS LOST RATHER THAN THE SKILL. Unbroken lasts ten seconds and its own
-	// sentence keeps them: what a step costs is the tally, so standing still
-	// again builds it back from nothing. Ending the whole skill on one accidental
-	// step is a harsher reading than the row asks for, and the Greatsword's other
-	// rows show it has words for that when it means it -- Backswing says "loses
-	// the swing entirely".
-	//
-	// `Requires=Stationary` IS WHAT ASKS. The same key is judged once before the
-	// cast, in `RequirementsAreMet`, whose comment has said since it was written
-	// that only the casting half is judged there. This is the other half.
-	if (RequiresCondition(TEXT("Stationary"))
-		&& !Self->GetVelocity().IsNearlyZero())
-	{
-		if (SecondsHeld > 0)
-		{
-			UE_LOG(LogCataclysm, Verbose,
-				TEXT("'%s' lost %d seconds of bonus to a step."),
-				*SkillName, SecondsHeld);
-		}
-
-		SecondsHeld = 0;
-	}
-	// AND A GADGET'S AURA, WHICH HAS NO END, GROWS NO FURTHER THAN A WHOLE USE OF THE SKILL WOULD (2026-12-23): Unbroken's ten
-	// seconds, 50%. A judgement: the aura may stand for a whole fight, and 5% a second with no end would outgrow everything.
-	else if (!Params.bHeldByItsGadget || SecondsHeld + 1 <= FMath::RoundToInt(TotalDuration))
-	{
-		++SecondsHeld;
-	}
+	++SecondsHeld;
 
 	// PUT BACK RATHER THAN ADJUSTED, which is what `NoteKill` below does and for
 	// the reason it records: a stat modifier is held by a handle and has no route
 	// to change its value in place, so moving the bonus means taking the old one
 	// off and putting the new one on. `GrantIncrease` reads the tally through
 	// `ScalingCount` and grants nothing at all when it is zero.
+	RevokeIncrease();
+	GrantIncrease();
+}
+
+bool UCataclysmSelfBuffSkill::HolderMoves() const
+{
+	// `Requires=Stationary` SAYS WHO LOSES BY MOVING, the same key that is judged once before the cast (`RequirementsAreMet`).
+	const AActor* Self = Avatar();
+	return Self && RequiresCondition(TEXT("Stationary")) && !Self->GetVelocity().IsNearlyZero();
+}
+
+void UCataclysmSelfBuffSkill::StandingBeat()
+{
+	if (!Avatar())
+	{
+		return;
+	}
+	const float ASecond = HolderMoves() ? -Params.MovingLosesMoreDamage : Params.MoreDamagePer;
+	const float Now = FMath::Clamp(GrownWhileStanding + ASecond * StandingBeatSeconds, 0.0f, Params.MostMoreDamage);
+	if (Now == GrownWhileStanding)
+	{
+		return;
+	}
+	GrownWhileStanding = Now;
 	RevokeIncrease();
 	GrantIncrease();
 }
@@ -11859,11 +11865,11 @@ void UCataclysmSelfBuffSkill::BlinkTheCasterTo(const FVector& Where)
 	// a ring of bodies". A wall still stops it.
 	if (UCataclysmMovement::ClearsBodies(Self))
 	{
-		UCataclysmMovement::BlinkThroughEnemies(Self, Where - From);
+		UCataclysmMovement::BlinkThroughEnemies(Self, Where - From, /*bCrossesTheEdge=*/true);
 	}
 	else
 	{
-		UCataclysmMovement::MoveWithoutSticking(Self, Where - From);
+		UCataclysmMovement::LeapWithoutSticking(Self, Where - From);
 	}
 	UCataclysmMovement::NoteRelocatedInstantly(Self, From);
 }
@@ -13117,14 +13123,20 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 	// MOVED NOW, by the move every leap makes: through enemies, stopped by a wall, and out of any body it ends inside. A CHARGE ONLY WHEN
 	// IT PASSES THROUGH ENEMIES (`ActivateAbility` says when); another stops at the first body on its way, as before.
 	const bool bCharges = Params.MovementMode == ECataclysmMovementMode::Charge;
-	const bool bThrough = !bCharges || Params.bPassesThroughEnemies || PassesThroughEnemies() || GoesForwardThroughEnemiesFor(Self, SkillTags);
-	ChargesAt = bCharges ? RequiredEnemyFrom(From) : nullptr;
+	bool bStops = false;
+	AActor* const RunsOnWith = bCharges ? WhomItRunsOnWith(From, To, bStops) : nullptr;
+	bRunsOnWithWhomItCharges = RunsOnWith != nullptr;
+	const bool bThrough = !bCharges || PassesAsItsRowSays(RunsOnWith, bStops) || PassesThroughEnemies()
+		|| GoesForwardThroughEnemiesFor(Self, SkillTags);
+	ChargesAt = RunsOnWith ? RunsOnWith : bCharges ? RequiredEnemyFrom(From) : nullptr;
 	if (bThrough)
 	{
 		PassThroughEnemies(true);
 	}
 	FHitResult Met;
-	bLeapMetAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - From, &Met);
+	// A LEAP CROSSES THE EDGE OF A TOWN'S GROUND; a charge stops at it.
+	bLeapMetAWall = bCharges ? UCataclysmMovement::MoveWithoutSticking(Self, To - From, &Met)
+							 : UCataclysmMovement::LeapWithoutSticking(Self, To - From);
 	if (bThrough)
 	{
 		PassThroughEnemies(false);
@@ -13321,6 +13333,8 @@ bool UCataclysmMovementSkill::BeginTheFlight(const FVector& From, const FVector&
 	// "PASS THROUGH ENEMIES", FOR THE WHOLE FLIGHT: undone when it lands, and on every other way out (`EndAbility`).
 	PassingThroughFrom = From;
 	PassThroughEnemies(true);
+	// AND PAST THE EDGE OF A TOWN'S GROUND, as every blink crosses it: undone with the bodies.
+	UCataclysmMovement::LetCrossTheEdge(Self, true);
 
 	// MOVED BY THE ENGINE, as a walked charge is (`BeginAdvance` has the reasons): a root motion force in `Override` mode,
 	// at the speed that covers the way in the stated seconds, stopping dead at the end. A wall still stops it.
@@ -13445,6 +13459,7 @@ void UCataclysmMovementSkill::LandTheFlight()
 	// SOLID AGAIN. The landing below steps the caster out of any body it ended inside, back along the line toward where
 	// the flight began, as every Blink of the player's does.
 	PassThroughEnemies(false);
+	UCataclysmMovement::LetCrossTheEdge(Avatar(), false);
 
 	// THE BLINK LANDS: its activation again, neither committing nor paying, from `FlightStart` to here.
 	bLandingFromTheFlight = true;
@@ -13942,7 +13957,8 @@ void UCataclysmMovementSkill::LeaveMarkAt(const FVector& At)
 	{
 		return;
 	}
-	MarkedAt = At;
+	// NEVER OVER A TOWN'S DEPTH: a mark is a place to come back to.
+	MarkedAt = UCataclysmMovement::NearestGround(World, At, UCataclysmTargeting::BodyRadiusOf(Marker));
 
 	// LENGTHENED BY `skill_duration`, issue #1833, as every duration a
 	// skill sets is.
@@ -14017,6 +14033,13 @@ bool UCataclysmMovementSkill::StaysWhereARowPutIt(const AActor* Target) const
 	{
 		return true;
 	}
+	// A CHARGE THAT CARRIES ITS ENEMY ON LEAVES A BOSS WHERE IT STANDS, though the Boss walked on while the charge ran: "a boss
+	// ... stops the run as before and is nailed where it stands" (2026-12-23). A killed enemy is taken along as before.
+	if (Target && Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies && Params.MaxTargets > 0
+		&& !UCataclysmSkillEffects::IsDead(Target) && !MayBeCarriedOn(Target))
+	{
+		return true;
+	}
 	return Target && Params.MovementMode == ECataclysmMovementMode::Leap
 		&& EnemiesCarried.ContainsByPredicate([Target](const TWeakObjectPtr<AActor>& Each) { return Each.Get() == Target; });
 }
@@ -14066,7 +14089,7 @@ bool UCataclysmMovementSkill::CanBeRelocatedByARow(const AActor* Target)
 		return false;
 	}
 	if (const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Target);
-		Creature && Creature->IsBoss())
+		Creature && (Creature->IsBoss() || Creature->NothingMovesIt()))
 	{
 		return false;
 	}
@@ -14125,6 +14148,7 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 			Spot.Z = To.Z - SelfHalf + EnemyHalf;
 			FHitResult Wall;
 			bFound = World->FindTeleportSpot(Enemy, Spot, Enemy->GetActorRotation())
+				&& UCataclysmMovement::IsOnGround(World, Spot)
 				&& !World->LineTraceSingleByChannel(Wall, To, Spot, ECC_Visibility, Sight);
 		}
 		if (!bFound)
@@ -14303,6 +14327,14 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 	// creature is standing on, which is what "haul yourself to it" means.
 	if (const AActor* Candidate = RequiredEnemyFrom(Start))
 	{
+		// UNLESS THE RUN GOES ON WITH IT: the row's whole range, on the same line (Nail Down, 2026-12-23).
+		if (EnemyItRunsOnWith(Start))
+		{
+			const AActor* Facer = Avatar();
+			const FVector Toward = Candidate->GetActorLocation() - Start;
+			const FVector Way = Toward.GetSafeNormal2D(UE_SMALL_NUMBER, Facer->GetActorForwardVector().GetSafeNormal2D());
+			return Start + Way * FMath::Max(static_cast<double>(ScaledRangeCm()), Toward.Size2D());
+		}
 		return FVector(Candidate->GetActorLocation().X,
 					   Candidate->GetActorLocation().Y, Start.Z);
 	}
@@ -14360,6 +14392,55 @@ AActor* UCataclysmMovementSkill::RequiredEnemyFrom(const FVector& Start) const
 		return Candidate;
 	}
 	return nullptr;
+}
+
+AActor* UCataclysmMovementSkill::EnemyItRunsOnWith(const FVector& Start) const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Charge || !Params.bPassesThroughEnemies)
+	{
+		return nullptr;
+	}
+	AActor* const Reached = RequiredEnemyFrom(Start);
+	return MayBeCarriedOn(Reached) ? Reached : nullptr;
+}
+
+AActor* UCataclysmMovementSkill::WhomItRunsOnWith(const FVector& Start, const FVector& End, bool& bOutStops) const
+{
+	bOutStops = false;
+	if (!CarriesOnWhomItReachesFirst())
+	{
+		return EnemyItRunsOnWith(Start);
+	}
+	AActor* First = nullptr;
+	for (AActor* Reached : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Avatar(), Start, End, ScaledRadiusCm(),
+																   Params.MaxTargets))
+	{
+		// ONE OF THEM THAT NOTHING MAY DRAG, and the run stops at the first body, as every charge without the key does.
+		if (!MayBeCarriedOn(Reached))
+		{
+			bOutStops = true;
+			return nullptr;
+		}
+		First = First ? First : Reached;
+	}
+	return First;
+}
+
+bool UCataclysmMovementSkill::PassesAsItsRowSays(const AActor* RunsOnWith, bool bStops) const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies && !bStops
+		&& (RunsOnWith || (!RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"))));
+}
+
+bool UCataclysmMovementSkill::MayBeCarriedOn(const AActor* Reached) const
+{
+	return CanBeRelocatedByARow(Reached) && !UCataclysmSkillEffects::RefusesToBeMoved(Avatar(), Reached);
+}
+
+bool UCataclysmMovementSkill::CarriesOnWhomItReachesFirst() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies && Params.MaxTargets > 0
+		&& ForcedMovementNames(TEXT("Drag")) && !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"));
 }
 
 void UCataclysmMovementSkill::ActivateAbility(
@@ -14503,6 +14584,32 @@ void UCataclysmMovementSkill::ActivateAbility(
 			return;
 		}
 		Host = Hosts[0];
+	}
+
+	// A LEAP OR A BLINK AIMED OVER A TOWN'S DEPTH, with no ground in its reach but where its user stands, does not happen
+	// and costs nothing (2026-12-23). Asked before the cost, for a move that goes where the player pointed: one that goes
+	// to an enemy or trades places ends where a body stands. ONLY ON A FLOOR WITH A DEPTH, so an ordinary floor works out
+	// nothing twice. A LEAP THAT THROWS THE WEAPON goes nowhere and is not asked. NOR IS ONE WHOSE WAY IS DRAWN ONLY AFTER
+	// THE COST, a random direction or an aim that is turned: it is paid for and lands on the nearest ground in its reach,
+	// as a drawn way into a wall is paid for.
+	const bool bCrossesTheEdge = Params.MovementMode == ECataclysmMovementMode::Leap
+		|| Params.MovementMode == ECataclysmMovementMode::Blink || Params.MovementMode == ECataclysmMovementMode::Recall;
+	if (AActor* Leaper = Avatar(); Leaper && bCrossesTheEdge && Params.MovementMode != ECataclysmMovementMode::Recall
+		&& UCataclysmMovement::HasADepth(Leaper->GetWorld()) && !ThrowsTheWeapon()
+		&& WornRowStat(RandomDirectionStat) <= 0.0f && MostAimOffsetDegrees() <= 0.0f
+		&& FMath::IsNearlyZero(ThisUseAimOffsetDegrees) && !bRushingAgain && !bLandingFromTheFlight
+		&& !bBurstingFromTheSink && !ChainsFromEnemyToEnemy()
+		&& !UCataclysmShadowImages::ShadowStepTarget(Leaper, AimPoint(), SkillTags))
+	{
+		const FVector Stands = Leaper->GetActorLocation();
+		FVector Lands = ConditionalDestination(Stands);
+		if (!UCataclysmMovement::LandingInReach(Leaper, Stands, ScaledRangeCm(), Lands))
+		{
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was aimed where no ground is in its reach, so nothing was spent."),
+				   *SkillName);
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+			return;
+		}
 	}
 
 	// A HELD CHAIN'S LATER RUSHES ARE THE SAME USE (DTH-FST-M-1, 2026-12-14): committed and paid once, at the press.
@@ -14937,6 +15044,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 		}
 	}
 
+	// AND ITS END IS ON GROUND: aimed over a town's depth, the nearest ground in its reach. Nothing on any other floor.
+	if (bCrossesTheEdge && !SteppedBehind && !bGraveSwapped && !SwappedTarget)
+	{
+		UCataclysmMovement::LandingInReach(
+			Self, Start, FMath::Max(ScaledRangeCm(), static_cast<float>(FVector::Dist2D(Start, End))), End);
+	}
+
 	// A BURST FROM THE SINK LANDS WHERE THE CHARACTER SANK (DTH-GS-M-4, 2026-12-13): no leap, and everything below is
 	// the landing's own, its Cripple and its detonations included. Last, so no shadow step or rolled way moves it.
 	if (bBurstingFromTheSink)
@@ -14990,6 +15104,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 		Hooked = SteppedBehind ? SteppedBehind : EnemyHookedFrom(Start);
 	}
 
+	// AND WHOM A CHARGE CARRIES ON WITH TO THE END OF ITS RUN (Nail Down and Cavalry Charge, 2026-12-23), asked once for the use, here
+	// because the end is final. A CHARGE THAT TOOK ITS TIME chose at the press (`BeginTheLeap`), while that enemy stood where it stood.
+	bool bStopsAtWhomItReaches = false;
+	AActor* const RunsOnWith = !bLandsALeap ? WhomItRunsOnWith(Start, End, bStopsAtWhomItReaches)
+		: bRunsOnWithWhomItCharges			? ChargesAt.Get()
+											: nullptr;
+
 	// WHO THE ARRIVAL STRIKES, on the line or round the ends from `Start` to `End`, and the allies it reaches. Asked
 	// here, before the move, and again after it only when a wall stopped the move short of `End` (2026-12-21, below).
 	TArray<AActor*> Targets;
@@ -15014,23 +15135,38 @@ void UCataclysmMovementSkill::ActivateAbility(
 		switch (Params.MovementMode)
 		{
 		case ECataclysmMovementMode::Charge:
+		{
 			// "Barrelling through any enemies in your path": everything on the line.
 			Targets = UCataclysmTargeting::FindEnemiesInLine(
-				GetWorld(), Self, Start, End, ScaledRadiusCm(), Params.MaxTargets);
-			// AND WHOM IT WENT TO FIRST OF ALL, although that enemy walked on while it ran. See `ChargesAt`.
-			if (AActor* const Chosen = bLandsALeap ? ChargesAt.Get() : nullptr;
-				Chosen && !UCataclysmSkillEffects::IsDead(Chosen)
-				&& FVector::Dist2D(Chosen->GetActorLocation(), Self->GetActorLocation()) <= ScaledRadiusCm() + MayHaveWalkedOnCm
-				&& UCataclysmMovement::CanSee(Self, Chosen))
+				GetWorld(), Self, Start, End, ScaledRadiusCm(), RunsOnWith ? 0 : Params.MaxTargets);
+			// WHOM IT IS SENT AT OR CARRIES FIRST OF ALL, although that enemy walked on while the user ran. See `ChargesAt`. OF A RUN
+			// THAT GOES ON PAST IT the distance counts from the way and not from the end, and those beyond are passed and not struck.
+			AActor* First = RunsOnWith ? RunsOnWith : bLandsALeap ? ChargesAt.Get() : nullptr;
+			if (First && !(RunsOnWith && Targets.Contains(First)))
 			{
-				Targets.Remove(Chosen);
-				Targets.Insert(Chosen, 0);
-				if (Params.MaxTargets > 0 && Targets.Num() > Params.MaxTargets)
+				const FVector There = First->GetActorLocation();
+				const FVector Here = Self->GetActorLocation();
+				const double Off = RunsOnWith
+					? FMath::PointDistToSegment(FVector(There.X, There.Y, 0.0), FVector(Start.X, Start.Y, 0.0),
+												FVector(End.X, End.Y, 0.0))
+					: FVector::Dist2D(There, Here);
+				if (!bLandsALeap || UCataclysmSkillEffects::IsDead(First) || Off > ScaledRadiusCm() + MayHaveWalkedOnCm
+					|| !UCataclysmMovement::CanSee(Self, First))
 				{
-					Targets.SetNum(Params.MaxTargets);
+					First = nullptr;
 				}
 			}
+			if (First)
+			{
+				Targets.Remove(First);
+				Targets.Insert(First, 0);
+			}
+			if (Params.MaxTargets > 0 && Targets.Num() > Params.MaxTargets)
+			{
+				Targets.SetNum(Params.MaxTargets);
+			}
 			break;
+		}
 
 		case ECataclysmMovementMode::Swap:
 			// "HELLFIRE ERUPTS AT BOTH ENDS OF THE TRADE, SETTING ALIGHT
@@ -15164,8 +15300,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// one you hit." The swept move stopped at the first enemy body on the line, while the row says it arrives where it
 	// was aimed; Reel, Retch Rush and Severing Rush state it for the same reason. The line is struck as before: the
 	// targets above were found along the whole line from `Start` to `End`, before the move.
-	const bool bHollowStep =
-		(Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies) || PassesThroughEnemies();
+	//
+	// BUT A CHARGE SENT AT AN ENEMY PASSES ONLY WHEN IT RUNS ON WITH IT: one that nothing may drag stops it (Nail Down). And
+	// so for one that carries on whom it reaches first (Cavalry Charge).
+	const bool bRowPasses = PassesAsItsRowSays(RunsOnWith, bStopsAtWhomItReaches);
+	const bool bHollowStep = bRowPasses || PassesThroughEnemies();
 	// AND A MOVE A ROW LAUNCHES FORWARD THROUGH ENEMIES PASSES THE SAME WAY (WAR-2HXB-M-5, 2026-12-12), but gains no
 	// line hit below: its sentence says the blast goes off where it lands, and nothing about the enemies passed.
 	// AND A PLOUGH THE SAME WAY, which strikes its own path below.
@@ -15209,7 +15348,10 @@ void UCataclysmMovementSkill::ActivateAbility(
 		{
 			PassThroughEnemies(true);
 		}
-		bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation());
+		// A LEAP, A BLINK AND A RETURN CROSS THE EDGE OF A TOWN'S GROUND; a charge stops at it.
+		bStoppedByAWall = bCrossesTheEdge
+			? UCataclysmMovement::LeapWithoutSticking(Self, End - Self->GetActorLocation())
+			: UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation());
 		ArrivedAt = Self->GetActorLocation();
 		if (bThroughEnemies)
 		{
@@ -15424,6 +15566,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		// ASIDE FROM THE LINE IT RAN, the owner's ruling of 2026-12-13 (`KnockAsideAlong`).
 		KnockAsideAlong(Start, End);
+		TGuardValue<bool> Carrying(bCarriesPastOtherBodies, RunsOnWith != nullptr);
 		HitScaledAsACharge(Targets, Consumed,
 						   static_cast<float>(FVector::Dist2D(Start, ArrivedAt)), Allies);
 		StopKnockingAside();
@@ -15569,7 +15712,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		LeaveGroundAlong(Start, ArrivedAt);
 	}
-	else
+	// NOT FOR A BLINK THAT BURNS ONLY WHERE IT BEGAN: "The ground you fled burns" (Foul Wake, 2026-12-23).
+	else if (!Params.bGroundAtStartOnly)
 	{
 		// ONE CAST'S WITH THE PATCH AT THE START, when that one follows the creature. See `BothEnds`.
 		TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, BothEnds);
@@ -15586,8 +15730,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// 2026-10-07. AFTER THE SKILL'S OWN BLOW AND WHAT FOLLOWS FROM IT, so a kill one of these makes is not counted
 	// as the arrival's. THE PULL IS LAST, so who the two hits reach does not depend on whether the pull is worn.
 	HitAlongThePath(Start, ArrivedAt);
-	// AND HOLLOW STEP'S "hits each one": every enemy on the line its own hit did not strike, once.
-	if (bHollowStep)
+	// AND HOLLOW STEP'S "hits each one": every enemy on the line its own hit did not strike, once. NOT FOR A ROW THAT PASSES
+	// BODIES AND STRIKES A STATED NUMBER, which has struck them: Nail Down's one.
+	if (PassesThroughEnemies() || (bRowPasses && Params.MaxTargets <= 0))
 	{
 		HitTheLineOnce(Start, ArrivedAt, Targets);
 	}
@@ -16389,9 +16534,8 @@ TArray<AActor*> UCataclysmMovementSkill::EnemiesNearestTheAim(AActor* Self, bool
 		UCataclysmTargeting::FindEnemiesInSphere(Self->GetWorld(), Self, Self->GetActorLocation(), ScaledRangeCm());
 	Found.RemoveAll([Self, bToBeMoved](const AActor* Enemy)
 	{
-		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Enemy);
 		return UCataclysmSkillEffects::IsUntargetable(Enemy) || Enemy->IsA<ACataclysmFloorSourceCharacter>()
-			|| (bToBeMoved && (!CanBeRelocatedByARow(Enemy) || (Body && Body->NothingMovesIt())))
+			|| (bToBeMoved && !CanBeRelocatedByARow(Enemy))
 			|| !UCataclysmMovement::CanSee(Self, Enemy);
 	});
 	// THE BODY NEAREST THE AIM, as Shadow Step measures it, but however far from it: these skills go to an enemy or are
@@ -17275,7 +17419,7 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	FVector To = Next->GetActorLocation();
 	To.Z = SelfWas.Z;
 	PassThroughEnemies(true);
-	const bool bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
+	const bool bStoppedByAWall = UCataclysmMovement::LeapWithoutSticking(Self, To - SelfWas);
 	PassThroughEnemies(false);
 	StepOutOfEnemies(SelfWas);
 	ArrivedAt = Self->GetActorLocation();
@@ -18067,7 +18211,13 @@ void UCataclysmMovementSkill::EndAbility(
 	bKeyReleasedSinceTheLeap = false;
 	bRushKeyHeld = false;
 	// AND A FLIGHT CUT SHORT IS OVER WHERE IT IS: its timers are cleared above, its force by the engine as a walk's is, and
-	// its pass through bodies below. It does not land. See `MovementBlinkFliesSecondsStat`.
+	// its pass through bodies below. It does not land. See `MovementBlinkFliesSecondsStat`. OVER A TOWN'S DEPTH it is put
+	// on the nearest ground.
+	if (bFlying)
+	{
+		UCataclysmMovement::LetCrossTheEdge(Avatar(), false);
+		UCataclysmMovement::LeapWithoutSticking(Avatar(), FVector::ZeroVector);
+	}
 	bFlying = false;
 	BeABodyAgain();
 	// AND A LEAP CUT SHORT stands where it was going to land, and strikes nothing there. See `LeapSeconds`.
@@ -18832,12 +18982,14 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 			Machine->SetLifeSpan(0.0f);
 		}
 		// ONE THAT STANDS ON A RING IS NOT LEFT INSIDE A WALL OR A BODY: the nearest free place, which `FindTeleportSpot`
-		// gives unchanged when the place is free. One with none near keeps its place.
+		// gives unchanged when the place is free. One with none near keeps its place, and so does one whose place on the
+		// ring lies over a town's depth: `Spawn` has put it on the nearest ground.
 		if (Params.RingRadiusCm > 0.0f)
 		{
 			FVector Free = DeployLocation;
 			if (Machine->GetWorld()->FindTeleportSpot(Machine, Free, Machine->GetActorRotation())
-				&& FVector::Dist2D(Free, DeployLocation) <= MostOffTheRingCm)
+				&& FVector::Dist2D(Free, DeployLocation) <= MostOffTheRingCm
+				&& UCataclysmMovement::IsOnGround(Machine->GetWorld(), Free))
 			{
 				Machine->SetActorLocation(Free, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 			}
@@ -22954,8 +23106,10 @@ int32 UCataclysmDebuffSkill::BringCommandedTo(const AActor* Marked)
 		const double Half = Body ? Body->GetCollisionShape().GetExtent().Z : 0.0;
 		const FVector OnTheRing = Centre + Toward.RotateAngleAxis(Step * Index, FVector::UpVector) * RingCm;
 		const FVector Asked(OnTheRing.X, OnTheRing.Y, Centre.Z - MarkedHalf + Half);
-		FVector Spot = Asked;
+		// AND ON GROUND: a place over a town's depth is given up for the nearest ground to it.
+		FVector Spot = UCataclysmMovement::NearestGround(World, Asked, UCataclysmTargeting::BodyRadiusOf(Creature));
 		if (!World->FindTeleportSpot(Creature, Spot, Creature->GetActorRotation())
+			|| !UCataclysmMovement::IsOnGround(World, Spot)
 			|| FVector::Dist2D(Spot, Asked) > BroughtMostOffTheRingCm)
 		{
 			continue;

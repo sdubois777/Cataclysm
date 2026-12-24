@@ -871,6 +871,64 @@ CATACLYSM_LEAP_TEST(FCataclysmChargeCarriesTest, "Cataclysm.Leap.AChargeThatDrag
 	return true;
 }
 
+/**
+ * Nail Down and Cavalry Charge carry their enemy on to the end of the run. A player's body takes time for it: WHOM IT CARRIES IS CHOSEN AT
+ * THE PRESS, and is struck and brought although it walked out of the skill's reach meanwhile, and not one who steps onto the way. A Boss
+ * stops the run at the press and is struck as it arrives.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmChargeCarriesItsChosenTest, "Cataclysm.Leap.AChargeThatRunsOnWithAnEnemyBringsTheOneItChoseAtThePress")
+{
+	for (const TCHAR* Cell : {TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; Requires=Target; ForcedMovement=Drag"),
+							  TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag")})
+	{
+		for (const bool bABoss : {false, true})
+		{
+			CATACLYSM_LEAP_WORLD();
+			const FString What = FString::Printf(TEXT("%s, %s: "), Cell, bABoss ? TEXT("a Boss") : TEXT("an ordinary enemy"));
+			ACataclysmEnemyCharacter* Chosen = EnemyAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+			ACataclysmEnemyCharacter* StepsIn = EnemyAt(World, FVector(0.0f, 12.0f * M, 0.0f));
+			UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, Cell);
+			if (!TestTrue(*(What + TEXT("set-up: two enemies and a charge")), Chosen && StepsIn && Skill))
+			{
+				return false;
+			}
+			if (bABoss)
+			{
+				Chosen->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+				Chosen->SetHealth(Pool);
+			}
+			Leaper.Aim(Skill, FVector(8.0f * M, 0.0f, 0.0f));
+			if (!TestTrue(*(What + TEXT("set-up: it is used and under way")),
+						  Leaper.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle()) && Skill->bInTheAir))
+			{
+				return false;
+			}
+			const double RanTo = Leaper.Player->GetActorLocation().X;
+			TestTrue(*(What + FString::Printf(TEXT("THE RUN ENDS WHERE IT SHOULD, and it ends at %.0f cm"), RanTo)),
+					 bABoss ? RanTo < 3.0 * M : FMath::Abs(RanTo - 8.0 * M) < 20.0);
+			const float Before = LostBy(Chosen);
+			// THE CHOSEN ONE WALKS ON, out of the skill's 1.5 m, and another steps onto the way, nearer to where it began.
+			const FVector WalkedTo(3.0f * M, 2.0f * M, 0.0f);
+			Chosen->SetActorLocation(WalkedTo);
+			StepsIn->SetActorLocation(FVector(1.0f * M, 0.5f * M, 0.0f));
+			CataclysmTestWorld::RunClock(World, 0.6f);
+			TestFalse(*(What + TEXT("it has arrived")), Skill->IsActive());
+			TestTrue(*(What + TEXT("THE ONE CHOSEN AT THE PRESS IS STRUCK")), LostBy(Chosen) > Before);
+			TestEqual(*(What + TEXT("AND NOT THE ONE THAT STEPPED IN")), LostBy(StepsIn), 0.0f);
+			const double FromPlayer = FVector::Dist2D(Chosen->GetActorLocation(), Leaper.Player->GetActorLocation());
+			if (bABoss)
+			{
+				TestTrue(*(What + TEXT("A BOSS STAYS WHERE IT IS")), FVector::Dist2D(Chosen->GetActorLocation(), WalkedTo) < 1.0);
+			}
+			else
+			{
+				TestTrue(*(What + FString::Printf(TEXT("AND LIES AT THE PLAYER'S FEET, %.0f cm away"), FromPlayer)), FromPlayer < 2.5 * M);
+			}
+		}
+	}
+	return true;
+}
+
 /** One that does not pass through enemies stops at the first body, as before, and strikes it as it arrives there. */
 CATACLYSM_LEAP_TEST(FCataclysmChargeStopsAtABodyTest, "Cataclysm.Leap.AChargeThatPassesThroughNobodyStopsAtTheFirstBody")
 {

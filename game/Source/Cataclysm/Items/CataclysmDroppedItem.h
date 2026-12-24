@@ -115,7 +115,8 @@ public:
 
 	/**
 	 * Whether this is one of the items a placed Boss always drops beside its ordinary drops
-	 * (`UCataclysmDropSpawner::GuaranteedBossDrops`). Issue #3047, the owner's ruling of 2026-12-02. Set by
+	 * (`UCataclysmDropSpawner::GuaranteedBossDrops`), or, since 2026-12-23, the item a finished floor of a Rift or a
+	 * Hollow drops (`ACataclysmDungeonGameMode::StepTheQuestFloor`). Issue #3047, the owner's ruling of 2026-12-02. Set by
 	 * `UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor` and nothing else, so a count of a kill's ordinary drops
 	 * can set it aside by name, as it can the Cataclysm Boss's piece.
 	 */

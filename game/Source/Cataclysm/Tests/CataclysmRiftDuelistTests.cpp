@@ -428,7 +428,7 @@ CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistVoidFloorTest,
 	TestEqual(TEXT("CONTROL: nor a voidling"), Nobodys.Voidlings, 0);
 	TestTrue(TEXT("sent by the Void they hold Rift Duelists"), Voids.RiftDuelists > 0);
 	TestEqual(TEXT("and no Hellhound"), Voids.Hellhounds, 0);
-	TestTrue(TEXT("Succubi still"), Voids.Succubi > 0);
+	TestEqual(TEXT("nor a Succubus, whose place the Angler has since 2026-12-23"), Voids.Succubi, 0);
 	TestTrue(TEXT("and voidlings, three together"), GroupsOfThree > 0);
 	TestEqual(TEXT("never more than three"), GroupsOfMore, 0);
 	return true;
