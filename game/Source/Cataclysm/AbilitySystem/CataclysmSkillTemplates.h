@@ -4513,8 +4513,8 @@ public:
 	static void PassOnTheHealthOfTheEaten(const UAbilitySystemComponent* Eater, const AActor* Eaten, const FVector& Where,
 										  float Health);
 
-	/** A kill credited to the holder: add its seconds to this buff. See `BuffKillsAddSecondsNotFervourStat`. */
-	void LengthenForAKill();
+	/** A kill credited to the holder: add its seconds to this buff. See `BuffKillsAddSecondsNotFervourStat`. `Slain` is only drawn, and may be null. */
+	void LengthenForAKill(const AActor* Slain = nullptr);
 
 	/**
 	 * `buff_end_quick_short_grip_seconds`: "When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach

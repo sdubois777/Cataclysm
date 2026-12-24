@@ -24,7 +24,7 @@ namespace CataclysmDeathStonesFile
 	/** Half the side of the square Grave Return's grave is drawn in (`tools/death_ground_pictures.py`). */
 	constexpr float GraveHalfCm = 135.0f;
 	/** The slab's model is so long at a hundred hundredths (`CRACKS` in `tools/generate_death_signs.py`). */
-	constexpr float SlabLongCm = 75.0f;
+	constexpr float SlabLongCm = 85.5f;
 
 	FCataclysmModelPiece PieceOf(ESign Sign, float Seconds, int32 Which = 0)
 	{
@@ -52,9 +52,9 @@ namespace CataclysmDeathStonesFile
 
 	/**
 	 * The player's own body once more, pale as a soul, on its back in the grave. THE GRAVE'S DEPTH IS A PICTURE and the floor above it is whole, so the body lies
-	 * on the floor over the dark of it.
+	 * on the floor over the dark of it. WITHOUT `Pale` it lies there as it is.
 	 */
-	AActor* LaysTheShade(const ACharacter& Whose, const FVector& Floor, float FacingDegrees)
+	AActor* LaysTheBody(const ACharacter& Whose, const FVector& Floor, float FacingDegrees, UMaterialInterface* Pale)
 	{
 		/** The movement with which the player steps out of it, held where the arms are crossed. */
 		constexpr const TCHAR* ArmsCrossed = TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Wand_Step_Out.PM_Own_Wand_Step_Out");
@@ -64,8 +64,7 @@ namespace CataclysmDeathStonesFile
 		UWorld* World = Whose.GetWorld();
 		const USkeletalMeshComponent* Theirs = Whose.GetMesh();
 		USkeletalMesh* Mesh = Theirs ? Theirs->GetSkeletalMeshAsset() : nullptr;
-		UMaterialInterface* Pale = FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmDeathSigns::SoulMaterial);
-		if (!World || !Mesh || !Pale)
+		if (!World || !Mesh)
 		{
 			return nullptr;
 		}
@@ -94,17 +93,20 @@ namespace CataclysmDeathStonesFile
 		Look->SetCanEverAffectNavigation(false);
 		Look->SetCastShadow(false);
 		Look->RegisterComponent();
-		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Pale, Lies);
+		UMaterialInstanceDynamic* Paint = Pale ? UMaterialInstanceDynamic::Create(Pale, Lies) : nullptr;
 		const FBoxSphereBounds Made = Mesh->GetImportedBounds();
 		const float Tall = static_cast<float>(FMath::Max(1.0, 2.0 * Made.BoxExtent.Z));
-		// WHOLE, and not fading toward the legs as a soul does that hangs out of a body: the material counts from here.
-		Paint->SetScalarParameterValue(TEXT("Bottom"), static_cast<float>(Made.Origin.Z - Made.BoxExtent.Z) - 2.0f * Tall);
-		Paint->SetScalarParameterValue(TEXT("Tall"), Tall);
-		Paint->SetScalarParameterValue(TEXT("World"), 0.0f);
-		Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
+		if (Paint)
+		{
+			// WHOLE, and not fading toward the legs as a soul does that hangs out of a body: the material counts from here.
+			Paint->SetScalarParameterValue(TEXT("Bottom"), static_cast<float>(Made.Origin.Z - Made.BoxExtent.Z) - 2.0f * Tall);
+			Paint->SetScalarParameterValue(TEXT("Tall"), Tall);
+			Paint->SetScalarParameterValue(TEXT("World"), 0.0f);
+			Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
+		}
 		for (int32 Slot = 0; Slot < Look->GetNumMaterials(); ++Slot)
 		{
-			Look->SetMaterial(Slot, Paint);
+			Look->SetMaterial(Slot, Paint ? static_cast<UMaterialInterface*>(Paint) : Theirs->GetMaterial(Slot));
 		}
 		if (UAnimSequence* Pose = FCataclysmSkillMovements::ClipAt(ArmsCrossed))
 		{
@@ -223,13 +225,28 @@ ACataclysmModelLook* FCataclysmDeathStones::Face(const AActor& User, const FVect
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Starved, 1), Holds);
 }
 
+void FCataclysmDeathStones::EmptyBodyOf(const ACharacter& Whose, const FVector& At, float FacingDegrees, ACataclysmDeathShown& Shown)
+{
+	using namespace CataclysmDeathStonesFile;
+	const TWeakObjectPtr<AActor> Lies = LaysTheBody(Whose, OnTheFloor(Whose, At), FacingDegrees, /*Pale=*/nullptr);
+	Shown.AtTheEnd([Lies]
+	{
+		// THE USER STANDS UP IN IT, so it is gone in the same moment.
+		if (Lies.IsValid())
+		{
+			Lies->Destroy();
+		}
+	});
+}
+
 void FCataclysmDeathStones::GraveOf(const AActor& Marks, const ACharacter* Whose, const FVector& At, float FacingDegrees, ACataclysmDeathShown& Shown)
 {
 	using namespace CataclysmDeathStonesFile;
 	const FVector Floor = OnTheFloor(Marks, At);
 	const TWeakObjectPtr<ACataclysmGroundLook> Grave =
 		ACataclysmGroundLook::Open(const_cast<AActor&>(Marks), FName(TEXT("Death_Wand_Movement")), Floor, GraveHalfCm, FName(TEXT("Death")), FacingDegrees);
-	const TWeakObjectPtr<AActor> Shade = Whose ? LaysTheShade(*Whose, Floor, FacingDegrees) : nullptr;
+	UMaterialInterface* Pale = FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmDeathSigns::SoulMaterial);
+	const TWeakObjectPtr<AActor> Shade = Whose && Pale ? LaysTheBody(*Whose, Floor, FacingDegrees, Pale) : nullptr;
 	Shown.AtTheEnd([Grave, Shade]
 	{
 		if (Grave.IsValid())

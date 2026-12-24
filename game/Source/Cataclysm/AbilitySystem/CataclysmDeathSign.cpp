@@ -60,6 +60,10 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Slab_Broken.SM_Death_Slab_Broken"), TEXT("/Game/Effects/Materials/M_Death_Slab_Broken.M_Death_Slab_Broken")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Ridge.SM_Death_Ridge"), TEXT("/Game/Effects/Materials/M_Death_Ridge.M_Death_Ridge")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Shade.SM_Death_Shade"), TEXT("/Game/Effects/Materials/M_Death_Shade.M_Death_Shade")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Dead_Arm.SM_Death_Dead_Arm"), TEXT("/Game/Effects/Materials/M_Death_Dead_Arm.M_Death_Dead_Arm")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Dead_Hand.SM_Death_Dead_Hand"), TEXT("/Game/Effects/Materials/M_Death_Dead_Hand.M_Death_Dead_Hand")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Wraith.SM_Death_Wraith"), TEXT("/Game/Effects/Materials/M_Death_Wraith.M_Death_Wraith")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Icicles.SM_Death_Icicles"), TEXT("/Game/Effects/Materials/M_Death_Icicles.M_Death_Icicles")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 

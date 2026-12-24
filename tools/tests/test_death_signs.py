@@ -16,7 +16,8 @@ import death_ground_pictures as PITS  # noqa: E402, N812
 
 SCRIPT = (ROOT / "tools" / "generate_death_signs.py").read_text(encoding="utf-8")
 #: Where Death's effects are given to its skills.
-LOOKS = ("CataclysmSkillVisualsDeath.cpp", "CataclysmDeathLookParts.h", "CataclysmDeathLookParts.cpp", "CataclysmSkillVisualsDeathGreatsword.cpp", "CataclysmSkillVisualsDeathWand.cpp")
+LOOKS = ("CataclysmDeathLookParts.h", "CataclysmDeathLookParts.cpp",
+         *sorted(path.name for path in (ROOT / "game/Source/Cataclysm/AbilitySystem").glob("CataclysmSkillVisualsDeath*.cpp")))
 
 
 def tables(name: str, **known):
@@ -41,16 +42,17 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
         ("String", "bone_necklace"), ("Grass", "grass_1"), ("Chain", "chain"), ("Coffin", "coffin_whole"), ("Bell", "husk_bell"), ("Earth", "burial_cloth"),
         ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
-        ("Shade", "face")]
+        ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
         # EVERY ONE SAYS where its corners go, which way they face, and what its skin has to know.
-        assert "return " in text and "Bent = " in text and "Told = float4(See, t, " in text, name
+        # AN ICICLE'S OWN TIME is not the row's: each freezes after the one before it.
+        assert "return " in text and "Bent = " in text and f"Told = float4(See, {'Came' if name == 'Icicles' else 't'}, " in text, name
         if name in ("Bones", "Linen"):
             assert "min(floor(Piece.y), 2)" in text
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
-        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade"))
+        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith"))
         assert f"{skin} = " + ('"""' if name in ("Hour", "Earth") else "DRY") in SCRIPT
     assert SCRIPT.count("Of.b > 0.5") == 5, "linen, burial cloth, grass and the linen behind a soul and a shade are cut out by their picture"
 
@@ -124,7 +126,8 @@ def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake", "NS_Death_Mouth",
                      "NS_Death_Pall", "NS_Death_Device_Holds", "NS_Death_Mist", "NS_Death_Sheds", "NS_Death_Splinter", "NS_Death_Gnaws", "NS_Death_Wisp",
-                     "NS_Death_Flakes", "NS_Death_Flare", "NS_Death_Sung_Bone", "NS_Death_Cold_Strip"}
+                     "NS_Death_Flakes", "NS_Death_Flare", "NS_Death_Sung_Bone", "NS_Death_Cold_Strip", "NS_Death_Dust_Ball", "NS_Death_Marrow",
+                     "NS_Death_Wraith", "NS_Death_Mouth_Edge", "NS_Death_Line", "NS_Death_Whirls", "NS_Death_Follows"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 

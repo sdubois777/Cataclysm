@@ -28,6 +28,9 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** Whether what lodges in an enemy is a figure of this skill's own (`Buried`), so that no copy of the weapon is drawn in the body. */
 	static bool BuriesItsOwnFigure(FName SkillRow);
 
+	/** Whether the user leaves their own body for as long as this skill's walk lasts: it is not drawn, and the skill's own rows show what goes in its place. */
+	static bool LeavesTheBody(FName SkillRow);
+
 	/** Whether the user of this skill falls to ash where it leaves. */
 	static bool FallsToAsh(FName SkillRow);
 

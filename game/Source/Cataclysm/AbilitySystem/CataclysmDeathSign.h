@@ -56,6 +56,15 @@ enum class ECataclysmDeathSign : uint8
 	Ridge,
 	/** The starved face with its jaw hanging open: two black holes and a mouth. It screams, or it bites. */
 	Shade,
+	// THE STAFF'S AND THE SWORD'S, placed by `FCataclysmDeathBelow`.
+	/** A dry grey arm of the dead that shoots up out of the floor and gropes. */
+	DeadArm,
+	/** The same arm with its hand closed round a leg. */
+	DeadHand,
+	/** Torn black burial cloth in the shape of a wearer, and nobody in it. */
+	Wraith,
+	/** A row of icicles of near-black blood along a blade. */
+	Icicles,
 	Count
 };
 

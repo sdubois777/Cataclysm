@@ -118,8 +118,50 @@ namespace CataclysmSkillMovementsDeathFile
 		{TEXT("Death_Wand_Special"), EPart::Again, OURS("Wand_Jerk_Right"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 		{TEXT("Death_Wand_Special"), EPart::Again, OURS("Wand_Jerk_Left"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 
-		// THE STAFF. Bone Choir: the head bowed over the upright staff; head and both arms go up as they rise.
+		// THE STAFF. The basic attack: its head pushed forward, then swung up from below.
+		{TEXT("Death_Staff_Basic"), EPart::Start, OURS("Staff_Push"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Staff_Basic"), EPart::Start, OURS("Staff_Up"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Bone Choir: the head bowed over the upright staff; head and both arms go up as they rise.
 		{TEXT("Death_Staff_Ultimate"), EPart::Start, OURS("Staff_Choir"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Grasping Dead: the free hand to the floor, and it rips them up.
+		{TEXT("Death_Staff_Support"), EPart::Start, OURS("Staff_Grasp"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Marrow Lance: the staff set slanting into the ground, and shoved.
+		{TEXT("Death_Staff_Heavy"), EPart::Start, OURS("Staff_Shove"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Wraithwalk: limp, then adrift with hanging feet, there and back; and a stumble.
+		{TEXT("Death_Staff_Movement"), EPart::Start, OURS("Staff_Limp"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Staff_Movement"), EPart::Held, OURS("Staff_Drift"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Staff_Movement"), EPart::End, OURS("Staff_Stumble"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Grave Mouth: the staff pushed in like a spade, and levered.
+		{TEXT("Death_Staff_Special"), EPart::Start, OURS("Staff_Spade"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE SWORD. A cut from the right, and one back from the left.
+		{TEXT("Death_Sword_Basic"), EPart::Start, OURS("Sword_CutRight"), EGoes::FromTheRight},
+		{TEXT("Death_Sword_Basic"), EPart::Start, OURS("Sword_CutLeft"), EGoes::FromTheLeft},
+		{TEXT("Death_Sword_Basic"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
+		{TEXT("Death_Sword_Basic"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
+
+		// Cold Blood: the bare hand grips the blade, once and hard.
+		{TEXT("Death_Sword_Support"), EPart::Start, OURS("Sword_Grip"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Mercy Stroke: measured with the free hand, lifted high, let fall. WHEN A MINION DEALS IT the user only points.
+		{TEXT("Death_Sword_Heavy"), EPart::Start, OURS("Sword_Mercy"), EGoes::NotAcross},
+		{TEXT("Death_Sword_Heavy"), EPart::ByAnother, OURS("Sword_Points"), EGoes::NotAcross},
+
+		// Danse Macabre: it arrives turning, one way and then the other.
+		{TEXT("Death_Sword_Ultimate"), EPart::Again, OURS("Sword_Dance_Right"), EGoes::FromTheRight},
+		{TEXT("Death_Sword_Ultimate"), EPart::Again, OURS("Sword_Dance_Left"), EGoes::FromTheLeft},
+
+		// Pale Stride: one long stride, upright, and the cut upward as the foot lands.
+		{TEXT("Death_Sword_Movement"), EPart::Air, OURS("Sword_Glide"), EGoes::NotAcross},
+		{TEXT("Death_Sword_Movement"), EPart::End, OURS("Sword_Cut_Up"), EGoes::NotAcross},
+
+		// Death Warrant: one line scratched into the floor.
+		{TEXT("Death_Sword_Special"), EPart::Start, OURS("Sword_Scratch"), EGoes::NotAcross},
 	};
 #undef COUNTESS
 #undef OURS

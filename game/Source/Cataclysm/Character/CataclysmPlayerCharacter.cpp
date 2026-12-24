@@ -571,7 +571,7 @@ FString ACataclysmPlayerCharacter::WeaponTypeOf(const FCataclysmItem* Weapon)
 bool ACataclysmPlayerCharacter::BeginsAUse(ECataclysmMovementPart Part)
 {
 	return Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round
-		|| Part == ECataclysmMovementPart::FromAStance;
+		|| Part == ECataclysmMovementPart::FromAStance || Part == ECataclysmMovementPart::ByAnother;
 }
 
 bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, const FCataclysmSkillMovement* Movement, float SwingSeconds,

@@ -384,7 +384,7 @@ return To - P;
 #: slab, the rest of `Piece.y` across it.
 CRACKS = AGE + """
 float k = floor(Piece.y), Large = Shape.y / 100, Lot = frac(sin(k * 12.9 + Seed * 78.2) * 43758.5453);
-float3 Middle = float3((Piece.x - 0.5) * 75, (frac(Piece.y) / 0.95 - 0.5) * 58, 4) * Large;
+float3 Middle = float3((Piece.x - 0.5) * 85.5, (frac(Piece.y) / 0.95 - 0.5) * 65.6, 4) * Large;
 float3 Out = normalize(float3(Middle.xy + 0.01, 0)), About = float3(-Out.y, Out.x, 0);
 float Up = Shape.z * (0.75 + 0.5 * Lot), Air = 2 * Up / 980, At = clamp(t - 0.05, 0, Air), Share = At / max(Air, 0.01);
 // IT COMES TO REST A LITTLE ASLANT, and one that was thrown high has gone round once before.
@@ -436,6 +436,66 @@ float Inside = abs(P.y) < 7.4 && abs(P.z + 12) < 3.6 ? smoothstep(10.6, 7.0, P.x
 float Torn = Shape.y > 0.5 && (Shape.y > 1.5 ? P.y : -P.y) > 17 * saturate((t - 0.08) / 0.5) ? 1 : 0;
 Told = float4(See, t, k > 0.5 ? 1 + Down : -max(Paint.b, Inside), Gone);
 Told.x = max(See, Torn);
+return To - P;
+"""
+#: A DRY ARM OF THE DEAD shoots up out of the floor and gropes. `Shape` is how high it reaches, in cm, how far it leans toward X, in degrees, and 1 for one that
+#: passes what it holds on: it swings over from behind to before it, once.
+REACH = AGE + """
+float r = saturate(t / 0.20) - 1, Up = 1 + 2.2 * r * r * r + 1.2 * r * r, Sinks = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Large = Shape.x / 75, h = saturate(Piece.x);
+// IT BENDS AS A WHOLE, the more the higher, and its fingers close and open.
+float A = h * (radians(Shape.y) + 0.20 * sin(Now * 2.7 + Seed * 6.3) + 0.11 * sin(Now * 6.1 + Seed * 17)), B = 0.18 * h * sin(Now * 2.1 + Seed * 11);
+A += Shape.z > 0.5 ? h * lerp(-0.55, 0.95, smoothstep(0.10, 0.30, t)) : 0;
+A += 0.55 * smoothstep(0.72, 1.0, h) * (0.5 + 0.5 * sin(Now * 3.3 + Seed * 9));
+float ca = cos(A), sa = sin(A), cb = cos(B), sb = sin(B);
+float3 To = P * Large, Its = N;
+To = float3(To.x * ca + To.z * sa, To.y, To.z * ca - To.x * sa);
+Its = float3(Its.x * ca + Its.z * sa, Its.y, Its.z * ca - Its.x * sa);
+To = float3(To.x, To.y * cb + To.z * sb, To.z * cb - To.y * sb);
+Bent = float3(Its.x, Its.y * cb + Its.z * sb, Its.z * cb - Its.y * sb);
+To.z -= 100 * Large * (1 - Up + Sinks * Sinks);
+Told = float4(See, t, 0, To.z);
+return To - P;
+"""
+#: THE SAME ARM WITH ITS HAND CLOSED round a leg, which stands where the model has its nought. It comes from its own elbow's side, out of the floor, pulls at
+#: the leg, and slips back down. `Shape.x` is how many hundredths of its size it has.
+GRIPS = AGE + """
+float Large = Shape.x / 100, r = 1 - saturate(t / 0.18), Sinks = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Pulls = 2.2 * sin(Now * 7.3 + Seed * 6.3) * sin(Now * 1.9 + Seed * 11);
+float3 To = P * Large + float3(-0.62, 0, -0.79) * (110 * Large * (r * r + Sinks * Sinks) + Pulls);
+Bent = N;
+Told = float4(See, t, 0, 30);
+return To - P;
+"""
+#: THE WRAITH: black burial cloth in the shape of a wearer, and nobody in it. It hangs in the air, blows back from the way it goes (X), and falls empty as it is
+#: closed. `Shape.x` is how high it is, `Shape.y` how fast it goes, from 0 to 1.
+WRAITH = AGE + """
+float h = saturate(Piece.x), k = floor(Piece.y), Large = Shape.x / 170, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float A = Now * 6.4 - h * 4.6 + k * 1.7 + Seed * 6.3, Comes = smoothstep(0.0, 0.16, t);
+float3 To = P;
+// ITS HEM STREAMS BEHIND IT, its strips the farthest; its shoulders lean forward.
+To.x += Shape.y * (18 * (1 - h) - (k > 0.5 ? 74 : 46) * h * h);
+To += float3(5 * cos(A * 0.7 + k), 8 * sin(A), 5 * cos(A)) * h;
+To.z += 7 + 5 * sin(Now * 3.1 + Seed * 5);
+To = float3(To.xy * lerp(0.55, 1, Comes), To.z) * Large;
+// IT DROPS LIKE A COAT that nobody wears: down, a little wider, and it lies.
+To.xy *= 1 + 0.30 * Gone;
+To.z = lerp(To.z, 3 + 5 * frac(sin(P.x * 3.7 + P.y * 5.1) * 43.7), Gone * Gone);
+Bent = normalize(N + float3(0.25 * Shape.y * h, 0.22 * cos(A) * h, 0));
+Told = float4(See, t, h, smoothstep(0.72, 1.0, Gone));
+return To - P;
+"""
+#: BLOOD FROZEN IN BLACK ICICLES hangs along a blade. `Shape.x` is how long the row is. `More` says how many have been added to the first six, when the last of
+#: them came, and how many hundredths of their length they all have. They grow one after another from the hand to the point, and fall together.
+ICICLES = AGE + """
+float k = floor(Piece.y), Came = k < 5.5 ? t - 0.30 - 0.09 * k : k - 5 < More.x - 0.5 ? 9 : k - 5 < More.x + 0.5 ? Now - More.y : -1;
+float Grows = saturate(Came / 0.35), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds) * ClosingSeconds;
+Grows = Grows * (2 - Grows);
+float3 To = float3(P.x * Shape.x / 100, P.y * (0.4 + 0.6 * Grows), P.z * Grows * More.z / 100);
+// EACH LETS GO A LITTLE LATER than the one before.
+To += Fall * 490 * pow(max(Gone - 0.012 * k, 0), 2);
+Bent = N;
+Told = float4(See, Came, Piece.x, Gone > 0.4 ? 1 : 0);
 return To - P;
 """
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
@@ -490,6 +550,15 @@ Skins = lerp(Skins * 0.30, Skins * 0.95, saturate(0.75 * Hem + 0.25 * smoothstep
 float Threads = 0.5 + 0.5 * sin(UV.x * 900);
 Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
+return Skins;
+"""
+#: NEARLY BLACK, as the owner approved it; what makes it seen is the wet edge that catches the light on every side.
+ICE_SKIN = DRY + """
+Cover *= Told.w > 0.5 ? 0 : 1;
+float Wet = pow(1 - saturate(dot(Skin, normalize(-Where))), 3);
+Skins = lerp(float3(0.016, 0.010, 0.011), float3(0.05, 0.06, 0.07), 0.5 * Told.z * Grain);
+Rough = 0.22;
+Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.16 * Wet;
 return Skins;
 """
 KNIFE_SKIN = DRY + """
@@ -777,7 +846,10 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          # THE GREATSWORD'S AND THE WAND'S.
          "Toll": ("SM_Death_bell", TOLL, ARM_SKIN, False), "Stone": ("SM_Death_gravestone_1", COFFIN, BONE_SKIN, False),
          "Slab": ("SM_Death_slab", LID, LID_SKIN, False), "Slab_Broken": ("SM_Death_slab_broken", CRACKS, BONE_SKIN, False),
-         "Ridge": ("SM_Death_ridge", RIDGE, SPINE_SKIN, False), "Shade": ("SM_Death_face", SHADE, SHADE_SKIN, True)}
+         "Ridge": ("SM_Death_ridge", RIDGE, SPINE_SKIN, False), "Shade": ("SM_Death_face", SHADE, SHADE_SKIN, True),
+         # THE STAFF'S AND THE SWORD'S.
+         "Dead_Arm": ("SM_Death_dead_arm", REACH, BONE_SKIN, False), "Dead_Hand": ("SM_Death_dead_arm_shut", GRIPS, BONE_SKIN, False),
+         "Wraith": ("SM_Death_wraith", WRAITH, CLOTH_SKIN, True), "Icicles": ("SM_Death_icicles", ICICLES, ICE_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
@@ -787,7 +859,7 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
           "Stone_2": ("SM_Death_gravestone_2", "Stone"), "Stone_3": ("SM_Death_gravestone_3", "Stone"),
           "Skull": ("SM_Death_skull_half", "Stone")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
-TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}}
+TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)}}
 #: Those whose moves read the corners' own colours.
 PAINTED = ("Shade",)
 #: What a soul and a pale edge are told, and what they are when nobody tells them.

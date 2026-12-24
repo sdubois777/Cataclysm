@@ -61,6 +61,9 @@ struct CATACLYSM_API FCataclysmDeathStones
 	 */
 	static void GraveOf(const AActor& Marks, const ACharacter* Whose, const FVector& At, float FacingDegrees, ACataclysmDeathShown& Shown);
 
+	/** The user's own body, empty, on its back on the floor with its arms crossed. Its middle at `At`, its head where it looked. For as long as `Shown` lasts. */
+	static void EmptyBodyOf(const ACharacter& Whose, const FVector& At, float FacingDegrees, ACataclysmDeathShown& Shown);
+
 	/** The parameter of the bell's material that `Toll` sets. */
 	static const FName Tolls;
 };

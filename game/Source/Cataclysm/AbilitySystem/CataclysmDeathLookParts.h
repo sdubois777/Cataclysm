@@ -20,6 +20,8 @@ TConstArrayView<FCataclysmSkillVisual> WandEffects();
 TConstArrayView<FCataclysmDeathLook> WandSigns();
 TConstArrayView<FCataclysmSkillVisual> StaffEffects();
 TConstArrayView<FCataclysmDeathLook> StaffSigns();
+TConstArrayView<FCataclysmSkillVisual> SwordEffects();
+TConstArrayView<FCataclysmDeathLook> SwordSigns();
 
 constexpr const TCHAR* DeathNick = TEXT("/Game/Effects/Systems/Skills/NS_Death_Nick.NS_Death_Nick");
 constexpr const TCHAR* DeathFlies = TEXT("/Game/Effects/Systems/Skills/NS_Death_Flies.NS_Death_Flies");

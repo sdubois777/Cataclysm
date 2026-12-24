@@ -1004,6 +1004,22 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Enchantment | What it changes |
 |---|---|
 | Your Bone Choir calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds | looks: a low strip of mist and rime lies on the floor from one mage to the other and moves as they move, and rime climbs whoever steps into it. |
+| Your Grasping Dead drags every enemy it seizes to the centre before holding it | looks: a row of dead arms passes each enemy inward, one arm to the next, and it is gripped at the middle. |
+| Your Marrow Lance splinters where it ends into 5 shards in a fan, each dealing 40% of its damage | looks: the last bone breaks, and five short, thin rows of splinters come out of the floor in a fan. |
+| Every minion your Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those lances detonate no more minions | looks: out of each bursting minion a second lance grows along the floor, two thirds as thick, as far as it strikes. |
+| Your Wraithwalk drifts back to where it began once it stops, passing through everything again | looks: your body does not drop through the floor but lies on it, empty; the cloth turns, flies back, and you stand up where it lay. |
+| Your Grave Mouth opens in your staff instead of on the ground: for 4 seconds each of your hits lets a wisp out at the enemy struck, up to 8 | looks: no grave in the floor; the head of your staff is torn open on both sides with a cold light in it, and the lights slip out at the feet of whom you hit. |
+
+### Death Sword
+
+| Enchantment | What it changes |
+|---|---|
+| While Cold Blood lasts your kills give no Fervour; instead each adds 1 second to Cold Blood, up to 12 seconds | looks: the dead enemy's black blood runs over the floor to you, and as it arrives one more icicle freezes on the blade. |
+| Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost | looks: the dull line lies across the minion's own enemy, on the side of the minion; you only point the sword. |
+| Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss | same look, because it is a killing stroke like every other: the blade falls on the line, and the dead enemy's pale breath flows to you. |
+| Your minions dance with you: at each arrival one of your minions appears beside the enemy you struck | looks: a small black burial cloth opens where the minion now stands, and it steps out of it. |
+| Your Pale Stride swaps places with its target, cutting and Crippling it where you stood | looks: a black cloth opens at both places in the same moment, over you where the enemy stood and over the enemy where you stood. |
+| Your Death Warrant is signed on every enemy within 4 meters of its target, up to 4 | looks: one scratch in the floor, and each of the four has a narrow grave at its heels. |
 
 ### Death, every weapon's aura
 

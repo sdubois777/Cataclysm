@@ -17,6 +17,7 @@ enemy to the user. The sizes of the skills' own are said beside each. NS_Death_E
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 import unreal
@@ -69,6 +70,16 @@ UNEVEN = f"(0.66 + 0.34 * sin({effects.ROUND} * 3.0 + 1.0) * cos({effects.ROUND}
 def edge(reach: float, half: float, run: float, fades: float, wide: float, colour: str = COLD, count: int = 24, lift: float = 0.0, **more) -> dict:
     """The other types' sweep, thin and cold: strokes side by side on an arc that appear from the right to the left."""
     return effects.sweep(reach, half, run, fades, wide, colour, count, lift, **more) | {"material": EDGE}
+
+
+def upright(spec: dict, rises: bool = False) -> dict:
+    """An arc that stands on its edge before the user, and not level round them: the blade falls, or rises."""
+    turned = {}
+    for key in ("at", "speed"):
+        ahead, aside, _ = re.fullmatch(r"float3\((.*), ([^,]*sin\(.*|-cos\(.*), (.*)\)(?: \* 5\.0)?", spec[key]).groups()
+        aside = f"-({aside})" if rises else aside
+        turned[key] = f"float3({ahead}, 0.0, {aside})" + (" * 5.0" if key == "speed" else "")
+    return spec | turned
 
 
 def dust(burst: int, life: tuple, wide: tuple, at: str, speed: str, alpha: str, **more) -> dict:
@@ -667,6 +678,132 @@ SYSTEMS |= {
                    "alpha": "0.45 * sin({age} * 3.14159)", "grow": "0.7 + 0.4 * {age}"},
         "Crust": {"material": TORN, "rate": 24, "life": (0.8, 1.3), "wide": (44, 84), "tall": (28, 50), "at": f"float3({ALONG} * 600.0, (rand(2.0) - 1.0) * 30.0 * {effects.BESIDE}, 1.5)",
                   "floor": True, "follows": True, "size": THICK, "tilt": 180, "colour": RIME, "alpha": "0.85 * sin({age} * 3.14159)", "grow": "0.8 + 0.2 * {age}", "behind": True},
+    },
+    # THE STAFF'S BASIC BALL flies along X: grey dust pressed into a ball, one small cold light inside, dust left behind. In its own space.
+    "NS_Death_Dust_Ball": {
+        "Ball": {"material": DUSTY, "rate": 46, "life": (0.14, 0.22), "wide": (30, 44), "tall": (28, 40), "at": f"{OUT} * rand(9.0)", "speed": f"{OUT} * -20.0", "follows": True,
+                 "size": THICK, "tilt": 180, "colour": f"{DUST} * 1.15", "alpha": "0.85 * sin({age} * 3.14159)", "grow": "1.0 - 0.2 * {age}"},
+        "Heart": {"material": BREATH, "rate": 24, "life": (0.14, 0.2), "wide": (10, 15), "tall": (10, 15), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(2.0, 0.0, 0.0)", "follows": True,
+                  "size": THICK, "tilt": 180, "colour": f"{ICE} * 1.1 + 0.3", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.2 * {age}"},
+        "Trail": {"material": DUSTY, "rate": 38, "life": (0.3, 0.6), "wide": (20, 36), "tall": (16, 28), "at": f"{OUT} * rand(8.0)", "speed": f"{OUT} * 12.0", "falls": -90,
+                  "size": THICK, "tilt": 180, "colour": DUST, "alpha": "0.45 * (1.0 - {age})", "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
+        "Light": {"light": 100.0, "rate": 5, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)", "colour": f"{ICE} * 1.3", "follows": True,
+                  "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
+    },
+    # AND FALLS APART where it strikes or its way ends: it only sinks, and the light goes out.
+    "NS_Death_Ball_Falls": {
+        "Dust": dust(14, (0.4, 0.8), (28, 52), f"{OUT} * 10.0", f"{OUT} * (40.0 + rand(60.0))", "0.7 * (1.0 - {age})", drag=2.2, falls=-260, size=THICK),
+        "Grit": {"material": CHIP, "burst": 16, "life": (0.35, 0.6), "wide": (2, 5), "tall": (2, 6), "size": THICK, "at": f"{OUT} * rand(12.0)", "speed": f"{OUT} * (30.0 + rand(90.0))",
+                 "falls": -820, "tilt": 180, "spin": 300, "colour": f"{DUST} * 1.4", "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Light": {"light": 100.0, "burst": 1, "life": (0.2, 0.2), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)", "colour": f"{ICE} * 1.6",
+                  "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
+    },
+    # GRASPING DEAD, 300 cm: the floor breaks open all over the circle where the arms come out, and a low line of dust jumps at its edge.
+    "NS_Death_Hands_Out": {
+        "Open": {"material": TORN, "burst": 26, "life": (1.6, 2.6), "wide": (30, 62), "tall": (24, 48), "size": THICK, "at": f"{OUT} * (285.0 * sqrt({ALONG})) + float3(0.0, 0.0, 1.0)",
+                 "floor": True, "tilt": 180, "colour": EARTH, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+        "Earth": earth(110, (0.45, 0.85), f"{OUT} * (285.0 * sqrt({ALONG})) + " + effects.on_the_floor("6.0"), f"{OUT} * rand(70.0) + float3(0.0, 0.0, 130.0 + rand(270.0))", size=THICK),
+        "Dust": dust(30, (0.45, 0.85), (60, 104), f"{OUT} * (270.0 * sqrt({ALONG})) + " + effects.on_the_floor("16.0"), f"{OUT} * 24.0 + float3(0.0, 0.0, 40.0 + rand(50.0))",
+                     "0.5 * (1.0 - {age})", drag=2.6, size=THICK),
+        "Edge": dust(36, (0.3, 0.55), (36, 60), f"{OUT} * (276.0 + rand(20.0)) + " + effects.on_the_floor("10.0"), f"{OUT} * 10.0", "0.55 * sin({age} * 3.14159)", size=THICK),
+    },
+    # MARROW LANCE, 120 cm to each side, on what flies: the floor breaks open ahead of the bones, and dust is pressed out beside them.
+    "NS_Death_Marrow": {
+        "Open": {"material": TORN, "rate": 60, "life": (1.2, 1.7), "wide": (50, 90), "tall": (30, 56), "size": THICK, "at": "float3(30.0 - rand(80.0), (rand(2.0) - 1.0) * 60.0, 1.0)",
+                 "floor": True, "tilt": 180, "colour": EARTH, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+        "Crumbs": {"material": "MI_FX_Chunk", "rate": 170, "life": (0.4, 0.75), "wide": (5, 14), "tall": (6, 17), "size": THICK,
+                   "at": "float3(30.0 - rand(80.0), (rand(2.0) - 1.0) * 90.0, 0.0) + " + effects.on_the_floor("5.0"),
+                   "speed": "float3(rand(160.0), (rand(2.0) - 1.0) * 130.0, 130.0 + rand(260.0))", "falls": -980, "drag": 0.3, "tilt": 180, "spin": 420, "colour": EARTH,
+                   "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+        "Dust": {"material": DUSTY, "rate": 46, "life": (0.5, 0.9), "wide": (70, 120), "tall": (40, 66), "size": THICK,
+                 "at": "float3(-rand(90.0), (rand(2.0) - 1.0) * 86.0, 0.0) + " + effects.on_the_floor("18.0"), "speed": "float3(30.0, (rand(2.0) - 1.0) * 90.0, 24.0)", "drag": 2.4,
+                 "tilt": 180, "colour": DUST, "alpha": "0.45 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+    },
+    # WRAITHWALK, on the user while they are a wraith: threads of black cloth and thin breath stream out behind (-X). For a body 180 cm high.
+    "NS_Death_Wraith": {
+        "Threads": {"material": BREATH, "rate": 34, "life": (0.35, 0.65), "wide": (5, 10), "tall": (60, 120), "at": f"{OUT} * rand(20.0) + float3(-14.0, 0.0, -80.0 + rand(130.0))",
+                    "speed": "float3(-160.0 - rand(130.0), (rand(2.0) - 1.0) * 26.0, -16.0)", "drag": 1.2, "along": True, "colour": "float3(0.016, 0.016, 0.018)",
+                    "alpha": "0.9 * (1.0 - {age} * {age})", "grow": "1.0 - 0.4 * {age}", "behind": True},
+        "Breath": {"material": BREATH, "rate": 16, "life": (0.5, 0.9), "wide": (24, 44), "tall": (60, 110), "at": f"{OUT} * rand(24.0) + float3(-20.0, 0.0, -84.0 + rand(50.0))",
+                   "speed": "float3(-70.0 - rand(60.0), 0.0, 6.0)", "along": True, "colour": f"{ICE} * 0.3 + 0.12", "alpha": "0.4 * sin({age} * 3.14159)",
+                   "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
+    },
+    # GRAVE MOUTH'S EDGE BREATHES, 200 cm: earth crumbles off it inward, and cold breath lies over the opening. For as long as it is open.
+    "NS_Death_Mouth_Edge": {
+        "Crumbs": {"material": "MI_FX_Chunk", "rate": 30, "life": (0.4, 0.7), "wide": (4, 11), "tall": (5, 13), "size": THICK, "at": f"{OUT} * (150.0 + rand(34.0)) + " + effects.on_the_floor("8.0"),
+                   "speed": f"{OUT} * (-40.0 - rand(70.0)) + float3(0.0, 0.0, 40.0 + rand(70.0))", "falls": -760, "tilt": 180, "spin": 260, "colour": EARTH,
+                   "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Breath": {"material": DUSTY, "rate": 13, "life": (0.9, 1.5), "wide": (70, 120), "tall": (26, 46), "size": THICK, "at": f"{OUT} * rand(120.0) + " + effects.on_the_floor("12.0"),
+                   "speed": f"{OUT} * 20.0 + float3(0.0, 0.0, 14.0)", "tilt": 12, "colour": MIST, "alpha": "0.3 * sin({age} * 3.14159)", "grow": "0.7 + 0.4 * {age}"},
+        "Light": {"light": 220.0, "rate": 3, "life": (0.8, 0.8), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, -20)", "colour": f"{ICE} * 1.2", "follows": True,
+                  "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.1 * {age}"},
+    },
+    # THE SWORD'S BASIC CUT, 220 cm and level, turned half round by the game for the cut back: a narrow dull arc, its edge a thread, fine dust off it.
+    "NS_Death_Sword_Cut": {
+        "Shade": edge(182.0, 0.96, 0.07, 0.13, 46.0, "float3(0.044, 0.044, 0.047)", 32, behind=True),
+        "Edge": edge(208.0, 0.96, 0.07, 0.10, 6.0, f"{COLD} * 1.1", 38),
+        "Dust": effects.torn(16, 200.0, 0.9, 0.07, 20.0, 80.0, material=DUSTY, life=(0.3, 0.55), wide=(20, 36), tall=(16, 28), drag=2.4, falls=-120, colour=DUST,
+                             alpha="0.5 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True),
+    },
+    # COLD BLOOD CREEPS UP THE BLADE, 100 cm along X from the grip to the point, once: drops that crawl and stay, near black.
+    "NS_Death_Creeps": {
+        "Blood": {"material": DROP, "burst": 54, "life": (0.5, 0.9), "wide": (3, 6), "tall": (10, 20), "size": f"float2({THICK}, {THICK})", "at": f"float3({ALONG} * 40.0, (rand(2.0) - 1.0) * 2.6, 0.0)",
+                  "speed": f"float3(30.0 + {ALONG} * 95.0, 0.0, 0.0)", "follows": True, "along": True, "colour": BLACK_BLOOD, "alpha": "min(1.0, {age} * 8.0) * (1.0 - {age} * {age} * {age})",
+                  "grow": "1.0 - 0.1 * {age}"},
+        "Cold": {"material": BREATH, "burst": 10, "after": 0.15, "life": (0.4, 0.7), "wide": (12, 20), "tall": (24, 42), "size": f"float2({THICK}, {THICK})", "at": f"float3({ALONG} * 95.0, 0.0, -2.0)",
+                 "speed": "float3(4.0, 0.0, -16.0)", "follows": True, "along": True, "colour": f"{ICE} * 0.35 + 0.14", "alpha": "0.5 * sin({age} * 3.14159)", "grow": "0.7 + 0.5 * {age}"},
+    },
+    # A KILL FEEDS IT: blood runs over the floor along X, 400 cm, from the dead to the user. IT ARRIVES in half a second.
+    "NS_Death_Blood_Runs": {
+        "Runs": {"material": DROP, "burst": 34, "life": (0.5, 0.5), "wide": (6, 12), "tall": (30, 60), "at": f"float3({ALONG} * -40.0, (rand(2.0) - 1.0) * 9.0 * {effects.BESIDE}, 2.0)",
+                 "speed": "float3(800.0, 0.0, 0.0)", "follows": True, "floor": True, "size": f"float2({THICK}, {THICK})", "along": True, "colour": BLACK_BLOOD,
+                 "alpha": "min(1.0, {age} * 9.0)", "grow": "1.0 - 0.3 * {age}"},
+        "Wet": {"material": TORN, "burst": 22, "life": (0.7, 1.1), "wide": (22, 40), "tall": (12, 20), "at": f"float3({ALONG} * 390.0, (rand(2.0) - 1.0) * 7.0 * {effects.BESIDE}, 1.0)",
+                "floor": True, "follows": True, "size": f"float2({THICK}, {THICK})", "colour": BLACK_BLOOD, "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 - 0.1 * {age}", "behind": True},
+    },
+    # MERCY STROKE'S LINE, on the enemy's chest, X out of it: one thin dull stroke from its shoulder down to its hip. It lies still until the blade falls.
+    "NS_Death_Line": {
+        "Line": {"material": EDGE, "rate": 30, "life": (0.12, 0.12), "wide": (4, 5), "tall": (112, 118), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(0.0, 0.62, -0.78)", "follows": True,
+                 "along": True, "colour": f"{COLD} * 0.8", "alpha": "0.6 * sin({age} * 3.14159)", "grow": "1.0 - 0.01 * {age}"},
+        "Shade": {"material": BREATH, "rate": 18, "life": (0.16, 0.16), "wide": (14, 17), "tall": (120, 128), "at": "float3(-1.0, 0.0, 0.0)", "speed": "float3(0.0, 0.62, -0.78)", "follows": True,
+                  "along": True, "colour": "float3(0.014, 0.014, 0.016)", "alpha": "0.7 * sin({age} * 3.14159)", "grow": "1.0 - 0.01 * {age}", "behind": True},
+    },
+    # AND THE BLADE FALLS ON IT, 250 cm: a narrow upright arc from above the head to the floor.
+    "NS_Death_Mercy": {
+        "Shade": upright(edge(196.0, 0.95, 0.07, 0.16, 56.0, "float3(0.040, 0.040, 0.043)", 30, behind=True)),
+        "Edge": upright(edge(232.0, 0.95, 0.07, 0.12, 8.0, f"{COLD} * 1.2", 38)),
+        "Dust": dust(12, (0.4, 0.75), (30, 54), "float3(140.0, 0.0, -70.0)", f"{OUT} * (40.0 + rand(50.0))", "0.5 * (1.0 - {age})", follows=True, after=0.06, drag=2.2, falls=-150),
+    },
+    # PALE STRIDE'S CUT rises as the front foot lands, 180 cm before a body of 180: the same upright arc from below, brighter toward its upper end.
+    "NS_Death_Cut_Up": {
+        "Shade": upright(edge(150.0, 0.95, 0.08, 0.14, 44.0, "float3(0.044, 0.044, 0.047)", 28, behind=True), rises=True),
+        "Edge": upright(edge(174.0, 0.95, 0.08, 0.11, 7.0, f"{COLD} * 1.25", 36), rises=True),
+        "Dust": dust(9, (0.35, 0.65), (26, 46), "float3(90.0, 0.0, -80.0)", f"{OUT} * (30.0 + rand(40.0)) + float3(0.0, 0.0, 40.0)", "0.5 * (1.0 - {age})", follows=True, drag=2.2),
+    },
+    # DANSE MACABRE, on the user: dust is swept off the floor round the two, 150 cm, from the right to the left, and black threads of the cloth with it.
+    "NS_Death_Whirls": {
+        "Dust": {"material": DUSTY, "rate": 26, "life": (0.4, 0.75), "wide": (50, 90), "tall": (26, 46), "at": f"{OUT} * (80.0 + rand(60.0)) + " + effects.on_the_floor("14.0"),
+                 "speed": f"float3(sin({effects.ROUND}), -cos({effects.ROUND}), 0.0) * (110.0 + rand(120.0))", "drag": 1.8, "tilt": 16, "colour": DUST, "alpha": "0.4 * sin({age} * 3.14159)",
+                 "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+        "Threads": {"material": BREATH, "rate": 18, "life": (0.25, 0.45), "wide": (5, 9), "tall": (44, 90), "at": f"{OUT} * (50.0 + rand(40.0)) + float3(0.0, 0.0, -60.0 + rand(100.0))",
+                    "speed": f"float3(sin({effects.ROUND}), -cos({effects.ROUND}), 0.0) * (170.0 + rand(130.0))", "along": True, "colour": "float3(0.016, 0.016, 0.018)",
+                    "alpha": "0.85 * sin({age} * 3.14159)", "grow": "1.0 - 0.1 * {age}"},
+    },
+    # DEATH WARRANT'S SCRATCH, 200 cm along X from the user toward the enemy: one narrow line torn into the floor, grit off the point.
+    "NS_Death_Scratch": {
+        "Line": {"material": TORN, "burst": 26, "life": (1.0, 1.5), "wide": (16, 26), "tall": (4, 8), "at": f"float3(50.0 + {ALONG} * 150.0, (rand(2.0) - 1.0) * 1.5 * {effects.BESIDE}, 1.0)", "floor": True,
+                 "size": THICK, "colour": EARTH, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
+        "Grit": earth(24, (0.3, 0.55), f"float3(50.0 + {ALONG} * 150.0, 0.0, 0.0) + " + effects.on_the_floor("2.0"), f"{OUT} * rand(50.0) + float3(60.0, 0.0, 60.0 + rand(110.0))", wide=(2, 6), tall=(3, 7),
+                      size=THICK),
+        "Dust": dust(8, (0.35, 0.6), (22, 38), f"float3(50.0 + {ALONG} * 150.0, 0.0, 0.0) + " + effects.on_the_floor("8.0"), "float3(20.0, 0.0, 26.0)", "0.5 * (1.0 - {age})", drag=2.0, size=THICK),
+    },
+    # AND THE GRAVE THAT FOLLOWS ITS HOLDER, X the way they go: earth crumbles in at the front and falls back in behind. For a body 180 cm high, middle at the body's.
+    "NS_Death_Follows": {
+        "Tears": {"material": "MI_FX_Chunk", "rate": 26, "life": (0.3, 0.55), "wide": (4, 11), "tall": (5, 13), "at": "float3(-14.0, (rand(2.0) - 1.0) * 22.0, -86.0)",
+                  "speed": "float3(20.0 + rand(40.0), (rand(2.0) - 1.0) * 60.0, 60.0 + rand(110.0))", "falls": -900, "tilt": 180, "spin": 320, "colour": EARTH,
+                  "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Fills": {"material": DUSTY, "rate": 12, "life": (0.5, 0.9), "wide": (40, 68), "tall": (20, 36), "at": "float3(-110.0 - rand(30.0), (rand(2.0) - 1.0) * 18.0, -80.0)",
+                  "speed": "float3(0.0, 0.0, 12.0)", "tilt": 16, "colour": f"{DUST} * 0.7", "alpha": "0.45 * sin({age} * 3.14159)", "grow": f"0.6 + 0.5 * {EASE}", "behind": True},
     },
 }
 

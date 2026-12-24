@@ -110,3 +110,49 @@ def test_the_left_hand_is_on_the_shaft_whenever_the_clip_says_so(name):
             short = max(own.size(own.less(wanted, at["upperarm_l"][0])) - arm, 0.0)
             assert own.size(own.less(at["hand_l"][0], wanted)) < short + 2.0 and short < 12.0, f"{name} at {second:.2f}: {short:.1f} cm too far"
     assert held > 10
+
+
+def pointing(name, second):
+    return own.unit(own.between(CLIPS[name]["keys"], "blade", second))
+
+
+def test_death_warrants_point_is_drawn_through_the_floor_from_one_side_to_the_other():
+    """HOW DEEP THE POINT IS depends on the sword's length and is looked at in pictures; here, that it points down all the way and the hand goes across."""
+    keys, strike = CLIPS["PM_Own_Sword_Scratch"]["keys"], CLIPS["PM_Own_Sword_Scratch"]["strike"]
+    assert all(pointing("PM_Own_Sword_Scratch", 0.24 + part * (strike - 0.24) / 8)[2] < -0.7 for part in range(9))
+    assert own.between(keys, "hand_r", 0.24)[0] - own.between(keys, "hand_r", strike)[0] > 45.0
+    assert abs(own.between(keys, "hand_r", 0.24)[2] - own.between(keys, "hand_r", strike)[2]) < 3.0
+
+
+def test_grave_mouths_foot_presses_the_staff_in_and_both_arms_lever_it():
+    keys, strike = CLIPS["PM_Own_Staff_Spade"]["keys"], CLIPS["PM_Own_Staff_Spade"]["strike"]
+    assert pointing("PM_Own_Staff_Spade", 0.32)[2] < -0.95, "it is set upright first"
+    pressed = [own.between(keys, what, 0.32)[2] - own.between(keys, what, 0.48)[2] for what in ("hand_r", "foot_r")]
+    assert pressed[0] > 18.0 and pressed[1] > 18.0, "the foot goes down with the staff"
+    assert pointing("PM_Own_Staff_Spade", strike)[1] > 0.6 and own.between(keys, "on_shaft", strike) == 1.0
+
+
+def test_grasping_dead_reaches_the_floor_and_the_hand_goes_up_with_the_arms():
+    keys, strike = CLIPS["PM_Own_Staff_Grasp"]["keys"], CLIPS["PM_Own_Staff_Grasp"]["strike"]
+    assert own.between(keys, "hand_l", strike - 0.06)[2] < 10.0 < 25.0 < own.between(keys, "hand_l", strike)[2] < own.between(keys, "hand_l", strike + 0.16)[2]
+
+
+def test_wraithwalks_feet_never_touch_the_floor_while_it_drifts():
+    base, _ = body()
+    for second, at in frames("PM_Own_Staff_Drift"):
+        assert all(at[foot][0][2] - base[foot][0][2] > 5.0 for foot in ("foot_l", "foot_r")), second
+
+
+def test_the_dance_cuts_from_the_right_and_from_the_left_in_turn():
+    """One cut ends where the other begins, or the arm would jump from arrival to arrival."""
+    right, left = (CLIPS[f"PM_Own_Sword_Dance_{side}"] for side in ("Right", "Left"))
+    for ends, begins in ((right, left), (left, right)):
+        there, here = own.between(ends["keys"], "hand_r", ends["seconds"]), own.between(begins["keys"], "hand_r", 0.0)
+        assert math.dist(there, here) < 15.0, (there, here)
+    assert pointing("PM_Own_Sword_Dance_Right", 0.0)[0] < -0.5 and pointing("PM_Own_Sword_Dance_Left", 0.0)[0] > 0.5
+
+
+def test_mercy_stroke_measures_and_lifts_high_before_it_falls():
+    keys, strike = CLIPS["PM_Own_Sword_Mercy"]["keys"], CLIPS["PM_Own_Sword_Mercy"]["strike"]
+    assert own.between(keys, "hand_l", 0.4)[1] > 60.0 and own.between(keys, "hand_r", 0.62)[2] > 180.0
+    assert pointing("PM_Own_Sword_Mercy", 0.62)[2] > 0.9 and pointing("PM_Own_Sword_Mercy", strike)[1] > 0.9
