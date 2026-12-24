@@ -187,9 +187,14 @@ def carom():
             off = rng.normal(0, 0.5 + 0.2 * k, 3) * (1, 0, 1)
             s.fuel_tube(a + (b - a) * q[:, None] + np.sin(np.pi * q)[:, None] * off, rng.uniform(0.18, 0.42) * (0.7 + 0.3 * k) * np.interp(q, (0, 0.15, 1), (0.3, 1, 0.7)), back=0.35 + 0.2 * k, line=0.05 + 0.10 * k)
     for k, at in enumerate(corners[1:4]):
-        for b in np.linspace(0, 2 * np.pi, 10)[:-1] + rng.uniform(-0.25, 0.25, 9):
-            far = rng.uniform(3, 6.5) * (0.7 + 0.35 * k)
-            s.fuel_tube(at + np.outer(np.linspace(0, far, 8), (np.cos(b), 0, np.sin(b))), np.linspace(0.45 + 0.12 * k, 0.04, 8), back=0.8, line=0.35 + 0.2 * k)
+        # SPARKS fly on past the corner, unequal and bent: even rays would look like a printed star.
+        on = np.arctan2(*(at - corners[k])[[2, 0]])
+        for _ in range(30 + 8 * k):
+            b = on + rng.normal(0, 0.85)
+            far = (0.7 + 0.35 * k) * (1.2 + 9.5 * rng.uniform(0, 1) ** 2.2)
+            t = np.linspace(0, 1, 10)
+            bent = np.outer(rng.uniform(-0.22, 0.22) * far * t**2, (-np.sin(b), 0, np.cos(b)))
+            s.fuel_tube(at + np.outer(far * t, (np.cos(b), 0, np.sin(b))) + bent, rng.uniform(0.08, 0.26) * (1 + 0.25 * k) * (1 - 0.95 * t), back=0.8, line=0.35 + 0.2 * k)
     s.lights((0, 0, 0), 60, 0.55, key=1.2)
     s.straight_view(80)
 

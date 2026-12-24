@@ -259,37 +259,31 @@ def gravepoint():
 
 
 def reaping_hour():
-    """From above: enemies' shadows have turned on the floor like the hands of a clock; each ends in a pale edge."""
-    x, y = s.grid((-130, -130), (130, 130), 0.7)
+    """An enemy's own shadow has turned on the floor like the hand of a clock, a sharp blade now; behind it hangs the way it came."""
+    x, y = s.grid((-130, -130), (130, 130), 0.6)
     r = np.hypot(x, y)
     shadow, edge = 0 * x, 0 * x
-    spots = []
-    for k in range(5):
-        b = np.radians(20 + 72 * k)
-        spot = np.array((66 * np.cos(b), 66 * np.sin(b)))
-        spots.append(spot)
-        c = np.radians(20 + 72 * k + 118)
-        u, v = (x - spot[0]) * np.cos(c) + (y - spot[1]) * np.sin(c), -(x - spot[0]) * np.sin(c) + (y - spot[1]) * np.cos(c)
-        wide = np.interp(u, (-6, 0, 18, 52, 80), (0, 8.0, 9.5, 5.5, 0.0))
+    for k, (b, dark) in enumerate(((-38, 1.0), (-8, 0.50), (20, 0.30), (46, 0.16))):
+        # THE HAND, and three times fainter where it was a moment ago.
+        c = np.radians(b)
+        u, v = x * np.cos(c) + y * np.sin(c), -x * np.sin(c) + y * np.cos(c)
+        wide = np.interp(u, (-4, 6, 40, 84, 112), (6, 10, 13, 9, 0.0))
         d = np.abs(v) - wide
-        on = (u > -6) & (u < 80)
-        shadow = np.maximum(shadow, on * np.clip(1 - d / 0.8, 0, 1))
-        edge = np.maximum(edge, on * (v < 0) * np.clip(1 - np.abs(d) / (0.5 + 1.5 * np.clip(u / 80, 0, 1)), 0, 1) * np.clip((u - 8) / 30, 0, 1))
+        on = (u > -4) & (u < 112)
+        shadow = np.maximum(shadow, dark * on * np.clip(1 - d / (0.8 + 2 * k), 0, 1))
+        if k == 0:
+            edge = on * np.clip(1 - np.abs(d) / (0.4 + 1.9 * np.clip(u / 112, 0, 1)), 0, 1) * np.clip((u - 24) / 50, 0, 1)
     n = kit.Nodes("clock_floor")
     fine, wide_ = n.noise(1.5, 7, 0.72), n.noise(16, 5, 0.6)
     c = n.mix((0.040, 0.039, 0.038), (0.115, 0.112, 0.107), n.fit(n.math("ADD", n.math("MULTIPLY", fine, 0.5), n.math("MULTIPLY", wide_, 0.5)), 0.36, 0.64))
-    n.set(Base_Color=n.mix(c, (0.002, 0.002, 0.0025), n.layer("shadow")), Roughness=0.9, Specular_IOR_Level=0.2, Normal=n.bump(fine, 0.5), Emission_Color=g.PALE, Emission_Strength=n.math("MULTIPLY", n.layer("edge"), 4.5))
+    n.set(Base_Color=n.mix(c, (0.002, 0.002, 0.0025), n.layer("shadow")), Roughness=0.9, Specular_IOR_Level=0.2, Normal=n.bump(fine, 0.5), Emission_Color=g.PALE, Emission_Strength=n.math("MULTIPLY", n.layer("edge"), 3.2))
     rng = np.random.default_rng(3)
     sites = rng.uniform((-130, -130), (130, 130), (70, 2))
     _, border, _, _ = shapes.near_piece(x, y, sites)
     s.ground(x, y, -1.6 * np.clip(1 - border / 0.8, 0, 1), n.material, shadow=shadow, edge=edge, fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((r - 104) / 18, 0, 1))
-    for k, spot in enumerate(spots):
-        g.dark_enemy("stands", _rotation((0, 0, 20 + 72 * k + 90)), np.array((*spot, 0)), 0.46, 1.9)
-    things, _ = person("stands", _rotation((0, 0, 20)))
-    for thing in things:
-        thing.matrix_world = kit.Matrix.Scale(0.42, 4) @ thing.matrix_world
-    g.cold_lights((0, 0, 20), 170, 1.6)
-    kit.camera((0, -190, 420), (0, -2, 8), 25)
+    g.dark_enemy("stands", _rotation((0, 0, -12)), (0, 0, 0), 0.92, 2.0)
+    g.cold_lights((0, 0, 40), 150, 1.9)
+    s.straight_view(212, (8, 0, 26), 38)
 
 
 def draped(profile, folds, rng, rows=64, cols=150, flare=0.0):

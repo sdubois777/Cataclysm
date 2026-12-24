@@ -755,23 +755,21 @@ def effigy():
     """A dried corpse in the player's own armour climbs out of a grave, its arms open."""
     things, _ = person("roars", _rotation((0, 0, -8)), (0, 10, -88))
     rng = np.random.default_rng(5)
-    # THE HEAD is only a skull under the hood; the hands are bones.
-    bodies = [k for k in things if k.name.startswith("body")]
-    skin = s.cloth((0.10, 0.092, 0.080), (0.30, 0.28, 0.245), 0.5)
-    for thing in bodies:
-        g.painted(thing, skin)
-    cloth = g.linen(0.7)
-    for _ in range(26):
-        x = rng.uniform(-34, 34)
-        top = np.array((x, -13 + 0.35 * abs(x), rng.uniform(26, 58)))
-        g.strip(top, top + (rng.normal(0, 5), -4, -rng.uniform(10, 26)), rng.uniform(4, 8), rng, cloth, 2)
+    # THE HEAD: a skull with dried skin under the hood, in place of the living face.
+    for thing in things:
+        thing.hide_render = thing.name.startswith(("face", "eyes", "mask"))
+    skin = s.cloth((0.085, 0.070, 0.052), (0.29, 0.25, 0.19), 0.5)
+    for thing in things:
+        if thing.name.startswith("body"):
+            g.painted(thing, skin)
+    turn = _rotation((-16, 0, -8))
+    g.skeleton({"jaw": 7}, turn, np.array((-2.0, 16.7, 59.0)) - turn @ np.array((0, -0.7, 162.6)), only=("skull", "jaw"), material=skin, eyes=2.2)
+    neck = Field((-9, 8, 34), (7, 32, 62), 0.5)
+    neck.add(Cone((-1, 23, 36), (-2, 19, 58), 4.6, 3.6), 0.2)
+    s.solid("neck", neck, skin, (0.5, 3))
     g.earth_floor((0, 0), (130, 100), [(0, 8, 96, 60, 0, 60)], 0.9, 8, 2.0)
     b = rng.uniform(0, 2 * np.pi, 90)
     g.clods(rng, np.stack((rng.uniform(48, 70, 90) * np.cos(b), 8 + rng.uniform(31, 48, 90) * np.sin(b), rng.uniform(1, 9, 90)), 1), rng.uniform(1.2, 5.5, 90))
-    for side in (-1, 1):
-        t = np.linspace(-1, 1, 7)
-        c, f, _ = tube_mesh(np.array((side * 3.1 + 0.5, -4, 77.0)) + np.outer(t * 0.7, (0, 0, 1)), 0.75 * np.sqrt(np.clip(1 - t**2, 0.03, 1)), 10)
-        kit.new_mesh("eye", c, f).data.materials.append(s.light_itself(g.PALE, 3))
     g.light((0, 6, -10), 4e4, 14)
     g.light((-40, -70, 95), 2.2e4, 12)
     g.cold_lights((0, 0, 40), 115, 3.2)

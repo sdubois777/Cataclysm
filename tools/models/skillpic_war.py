@@ -205,34 +205,27 @@ def executioners_arc():
 
 
 def warlords_decree():
-    """The point has ripped a ring into the floor round someone with a great sword; its dust rolls outward, enemies lie there, marked with chalk."""
+    """The point has ripped a ring into the floor round someone with a great sword; its broken rim and its dust go outward."""
     def ripped(x, y):
-        r = np.hypot(x, y) + 2.2 * noise(np.stack((x, y, 0 * x), -1), 9, 3)
-        return -8 * np.exp(-(((r - 52) / 3.4) ** 2)) + 3.4 * np.exp(-(((r - 58.5) / 3.6) ** 2)) + 2.0 * np.exp(-(((r - 46) / 3) ** 2))
-    w.floor((0, 0), (150, 140), extra=ripped, step=0.7, cell=15)
+        r = np.hypot(x, y) + 2.6 * noise(np.stack((x, y, 0 * x), -1), 9, 3)
+        return -13 * np.exp(-(((r - 62) / 5.0) ** 2)) + 6 * np.exp(-(((r - 73) / 5.5) ** 2)) + 2.5 * np.exp(-(((r - 53) / 4) ** 2))
+    w.floor((0, 0), (170, 160), extra=ripped, step=0.7, cell=15)
     things, grips = person("turns", _rotation((0, 0, 20)))
-    moved(things, kit.Matrix.Scale(0.74, 4))
+    moved(things, kit.Matrix.Scale(0.86, 4))
     way = np.array((0.74, -0.62, -0.25))
-    sword_at(shapes.greatsword(), frame(way, (0.6, 0.7, 0.2)), grips["r"][1] * 0.74, 0.74, 3.0)
+    sword_at(shapes.greatsword(), frame(way, (0.6, 0.7, 0.2)), grips["r"][1] * 0.86, 0.86, 3.0)
     rng = np.random.default_rng(8)
-    chalk = s.cloth((0.52, 0.51, 0.49), (0.82, 0.81, 0.79), 0.1)
-    for k, a in enumerate(np.radians((160, 214, 262, 312, 18))):
-        spot = np.array((98 * np.cos(a), 98 * np.sin(a), 8))
-        things = w.enemy("pierced", _rotation((0, 0, np.degrees(a) - 90)) @ _rotation((78, 0, 0)), spot, 0.58, 1.9)
-        c = body_points(things)
-        top = c[c[:, 2] > np.quantile(c[:, 2], 0.80)]
-        near = top[np.abs((top - top.mean(0)) @ np.array((np.cos(a), np.sin(a), 0))) < 2.6]
-        s.flakes(near[rng.integers(0, len(near), 260)] + (0, 0, 0.5), rng.uniform(0.3, 1.0, 260), chalk, k)
-    w.ring_of_dust((0, 0, 4), 68, 8, 0.0, 0.0)
-    for r, much in ((66, 1.0), (76, 0.75), (86, 0.4)):
+    # THE RIM: pieces of the floor thrown up all round, the largest next to the groove, smaller and higher farther out.
+    many = 420
+    a, q = rng.uniform(0, 2 * np.pi, many), rng.uniform(0, 1, many) ** 1.6
+    r = 68 + 38 * q
+    w.chips(rng, np.stack((r * np.cos(a), r * np.sin(a), 4 + rng.uniform(0, 1, many) * (8 + 20 * q)), 1), rng.uniform(1.2, 6.5, many) * (1.1 - 0.75 * q), w.stone(1.5))
+    for r, much in ((84, 1.0), (98, 0.8), (112, 0.45)):
         a = np.linspace(0, 2 * np.pi, 120)
-        p = np.stack((r * np.cos(a), r * np.sin(a), 5 + 0 * a), 1)
-        s.fuel_tube(p, 3.4 * (1 + 0.6 * noise(p, 9, 2)), front=much)
-    a = rng.uniform(0, 2 * np.pi, 110)
-    r = rng.uniform(52, 64, 110)
-    w.chips(rng, np.stack((r * np.cos(a), r * np.sin(a), rng.uniform(2, 9, 110)), 1), rng.uniform(0.8, 3.0, 110), w.stone(1.2))
+        p = np.stack((r * np.cos(a), r * np.sin(a), 10 + 0 * a), 1)
+        s.fuel_tube(p, 6.5 * (1 + 0.6 * noise(p, 14, 2)), front=much, back=0.5 * much)
     w.lights((0, 0, 0), 175, 1.7, 0.4)
-    s.straight_view(236, (0, -8, 42), 36)
+    s.straight_view(262, (0, -6, 34), 40)
 
 
 def broken_slab(rng, half, turn, place, material):
@@ -395,15 +388,19 @@ def fortress():
     for k in range(11):
         a = 2 * np.pi * (k + 0.5) / 11 - np.pi / 2
         out = np.array((np.cos(a), np.sin(a), 0))
-        w.put_shield(_rotation((0, 0, np.degrees(a) + 90)) @ _rotation((-9 + 3 * (k % 2), 0, 0)), out * (75 + 4 * (k % 2)) + (0, 0, 40), 0.94, 4, 1.15 + 0.15 * (k % 2))
+        w.put_shield(_rotation((0, 0, np.degrees(a) + 90)) @ _rotation((-9 + 3 * (k % 2), 0, 0)), out * (82 + 5 * (k % 2)) + (0, 0, 29), 0.94, 4, 1.15 + 0.15 * (k % 2))
     rng = np.random.default_rng(2)
     for foot in ((-46, -70, 70), (40, -74, 58)):
         # BLOCKED BLOWS fly back as iron scraps.
         w.chips(rng, np.array(foot) + w.fan(rng, 16, 10, 170) * rng.uniform(4, 34, 16)[:, None], rng.uniform(1.0, 3.6, 16))
-    w.ground((0, 0), (160, 130), step=0.9)
-    w.ring_of_dust((0, 0, 4), 98, 9, 0.5, 0.35)
-    w.lights((0, 0, 70), 150, 1.4)
-    s.straight_view(218, (0, 0, 78), 17)
+    # THEY SLAMMED into the floor: earth stands up along their feet.
+    b = rng.uniform(0, 2 * np.pi, 260)
+    r = rng.uniform(88, 108, 260)
+    w.clods(rng, np.stack((r * np.cos(b), r * np.sin(b), rng.uniform(1, 9, 260)), 1), rng.uniform(1.6, 6.0, 260))
+    w.ground((0, 0), (190, 160), step=0.9, extra=lambda x, y: 6 * np.exp(-(((np.hypot(x, y) - 94) / 9) ** 2)))
+    w.ring_of_dust((0, 0, 6), 108, 9, 0.6, 0.4)
+    w.lights((0, 0, 70), 155, 1.4)
+    s.straight_view(236, (0, 0, 80), 21)
 
 
 # the axe --------------------------------------------------------------------------------------------------------------------------------------
@@ -721,29 +718,32 @@ def warcry():
 
 
 def earthquake():
-    """Floor slabs roll outward as one knee-high wave; in the middle broken slabs grind."""
+    """Floor slabs stand up as one knee-high ring that rolls outward; in its middle broken slabs grind."""
     rng = np.random.default_rng(12)
-    stuff = w.stone(1.3)
-    sites = rng.uniform((-110, -95), (110, 105), (74, 2))
-    for k in range(len(sites)):
-        outline = np.clip(s.cell(sites, k), (-118, -100), (118, 112))
-        middle = outline.mean(0)
-        r = np.hypot(*middle)
-        if r > 112:
-            continue
-        out = middle / max(r, 1)
-        high = 25 * np.exp(-(((r - 66) / 19) ** 2)) + (rng.uniform(-3, 5) if r < 34 else 0)
-        slope = 25 * np.exp(-(((r - 66) / 19) ** 2)) * -2 * (r - 66) / 19**2
-        tilt = np.degrees(np.arctan(slope)) * 0.95 + (rng.uniform(-20, 20) if r < 34 else 0)
-        s.slab(rng, (outline - middle) * 0.955, 9.0, _rotation((out[1] * tilt, -out[0] * tilt, rng.uniform(-3, 3))), np.array((*middle, high)), stuff, blunt=0.35)
-    w.floor((0, 0), (150, 140), level=-16, step=1.2)
-    for r, much in ((74, 0.55), (52, 0.45)):
-        w.ring_of_dust((0, 0, 6), r, 6, much, 0.3)
-    b = rng.uniform(0, 2 * np.pi, 60)
-    r = rng.uniform(56, 78, 60)
-    w.chips(rng, np.stack((r * np.cos(b), r * np.sin(b), rng.uniform(26, 46, 60)), 1), rng.uniform(1.0, 3.4, 60), stuff)
-    w.lights((0, 0, 10), 150, 1.45)
-    s.straight_view(202, (0, 0, 6), 29)
+    stuff = w.stone(1.4)
+    for reach, many, lean, high in ((88, 17, 40, 13), (60, 13, -44, 12)):
+        for k in range(many):
+            # TWO ROWS: the outer one falls outward, the inner one inward, and their upper edges meet as the crest.
+            a = 2 * np.pi * (k + 0.5 * (reach < 70) + rng.uniform(-0.16, 0.16)) / many
+            b = np.radians(lean + rng.uniform(-11, 11))
+            out, side = np.array((np.cos(a), np.sin(a), 0)), np.array((-np.sin(a), np.cos(a), 0))
+            down = out * np.cos(b) - np.array((0, 0, np.sin(b)))
+            turn = np.stack((side, -down, np.cross(side, -down)), 1)
+            half = np.array((np.pi * reach / many * rng.uniform(0.80, 1.02), rng.uniform(14, 20)))
+            q = np.sort(rng.uniform(0, 2 * np.pi, 9) * 0.35 + np.linspace(0, 2 * np.pi, 10)[:-1])
+            rim = np.stack((np.cos(q), np.sin(q)), 1)
+            rim = rim / np.maximum(np.abs(rim).max(1, keepdims=True), 0.8) * half * rng.uniform(0.86, 1.08, (9, 1))
+            s.slab(rng, rim, 8.0, turn, out * reach + (0, 0, high + rng.uniform(-3, 5)), stuff, blunt=0.35)
+    b, r = rng.uniform(0, 2 * np.pi, 46), 40 * np.sqrt(rng.uniform(0, 1, 46))
+    for x, y, size in zip(r * np.cos(b), r * np.sin(b), rng.uniform(4, 11, 46), strict=True):
+        corners, faces = s.rock(rng, size)
+        kit.new_mesh("rock", corners @ _rotation(rng.uniform(0, 360, 3)).T + (x, y, 0.35 * size), faces, smooth=False).data.materials.append(w.stone(1.1))
+    w.floor((0, 0), (175, 165), extra=lambda x, y: -14 * np.exp(-((np.hypot(x, y) / 62) ** 6)), step=0.9)
+    b, r = rng.uniform(0, 2 * np.pi, 110), rng.uniform(66, 112, 110)
+    w.chips(rng, np.stack((r * np.cos(b), r * np.sin(b), rng.uniform(4, 46, 110)), 1), rng.uniform(1.0, 4.2, 110), stuff)
+    w.ring_of_dust((0, 0, 8), 112, 9, 0.8, 0.45)
+    w.lights((0, 0, 10), 165, 1.5)
+    s.straight_view(258, (0, 0, 6), 44)
 
 
 def worldbreaker():
