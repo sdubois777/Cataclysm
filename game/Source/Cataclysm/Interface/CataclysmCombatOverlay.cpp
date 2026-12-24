@@ -2,6 +2,7 @@
 
 #include "Interface/CataclysmCombatOverlay.h"
 #include "AbilitySystem/CataclysmNamedTag.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
@@ -51,6 +52,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Components/CapsuleComponent.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
@@ -536,6 +538,15 @@ float UCataclysmCombatOverlay::AnchorHeightFor(const AActor* Actor)
 	if (!Actor)
 	{
 		return AnchorMarginCm;
+	}
+
+	// ONE WHOSE BODY IS LOWER THAN ITS CAPSULE SAYS SO ITSELF, for the capsule is among the bounds below: over the Imp's own body,
+	// 1.1 m high in a capsule of 1.76 m, the bar would hang in the air.
+	const ACataclysmCharacterBase* const Character = Cast<ACataclysmCharacterBase>(Actor);
+	if (Character && Character->SeenHeightCm() > 0.0f && Character->GetCapsuleComponent())
+	{
+		const UCapsuleComponent& Capsule = *Character->GetCapsuleComponent();
+		return Character->SeenHeightCm() * Capsule.GetShapeScale() - Capsule.GetScaledCapsuleHalfHeight() + AnchorMarginCm;
 	}
 
 	// bOnlyCollidingComponents IS FALSE ON PURPOSE. The placeholder body every
@@ -1825,7 +1836,7 @@ void UCataclysmCombatOverlay::Record(const AActor* Struck,
 	Number.Colour = ColourFor(Outcome);
 	Number.Scale = ScaleFor(Hit, Outcome);
 	Number.StartedAt = World->GetTimeSeconds();
-	Number.WorldAnchor = Struck->GetActorLocation()
+	Number.WorldAnchor = FCataclysmBodySlide::SeenAt(*Struck)
 		+ FVector(0.0f, 0.0f, AnchorHeightFor(Struck));
 
 	HeadsUpDisplay->AddDamageNumber(Number);

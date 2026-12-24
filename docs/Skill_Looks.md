@@ -406,7 +406,7 @@ Greataxe that day, and said of it: "Looks right now".
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
-| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; while you walk it breaks off piece by piece, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
+| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; at your first step the topmost pieces burst off, then it breaks off piece by piece while you walk, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
 | **Inexorable** | A curved wall of fire runs ahead of you and grows brighter the farther you go. | Runs heavily behind the lowered sword. |
@@ -865,6 +865,7 @@ that holds a Death skill takes `Death_Device`). The table says what every type's
 | What happens | What is seen |
 |---|---|
 | The device casts | The skill's own effects, from the device; and a flash with sparks toward the enemy when the skill draws nothing on the way. |
+| It goes off in a way of its own | A wire that whips in, a pot of knives, a mine that jumps, a winch: that alone, and neither the flash nor the skill's stroke. |
 | It gives the player a buff | Fire stamped out of the floor at the device, a line of it to the player, and small flames that climb the body once. |
 | An overcharged shot | A column of fire at the gadget and on what it strikes, and the blow drawn 1.7 times as large. |
 | A trap pulls before it goes off | Streaks run in along the floor from as far as it pulls, and a ring closes. |
@@ -1116,6 +1117,64 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |
 | Break the World opens three 6 meter bowls one after another in a line ahead of you | looks: the floor falls in three times, one bowl after another ahead of you, each with its own dust and fire. |
 
+### War Axe
+
+| Enchantment | What it changes |
+|---|---|
+| Battle Rage can be used again while it runs: doing so ends it with one axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left | looks: you rip the strip off your arm and chop once; the more cloth was still wound, the longer the sparks fly. |
+| Your Cleaving Blow is thrown: the axe flies up to 8 metres, chops the first enemy with the same armour reduction and bleed chance, and drops beside it; until you walk over it you fight unarmed | looks: the axe turns over once in the air, chops, and drops beside the enemy. It lies there, and your hand stays empty. |
+| Skull Splitter hits every enemy within 2.5 meters in a 90 degree arc, but deals 30% less damage, and each one it kills bursts in gore, as its kills already do | looks: the axe comes down slanting across everyone in front of you, and each one it kills bursts. |
+| Each kill with Skull Splitter has a 25%-50% chance to reset its cooldown | same look, because the enemy it killed bursts in either case and the key in the skill bar is ready again. |
+| Enemies your Headlong Charge knocks aside are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | looks: where a thrown enemy meets the next one, armor rings on armor with hard sparks, and both slide on. |
+| Enemies your Thrown Axe kills burst for 50% of the killing blow to every enemy within 4 meters | looks: the dead enemy slams onto the floor and dust jumps 4 meters around it. |
+| Your Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage | looks: the axe tears itself out of the last body and flies back to your hand; it does not stick in it. |
+| Your Thrown Axe skips along the ground down your aim instead of ricocheting: it lands 3 times, 4 metres apart, and each landing strikes every enemy within 2 metres with its 40% bleed chance | looks: the axe bounces three times along your aim; each landing splashes gravel and stone chips 2 meters around. |
+
+### War Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud | looks: the clay pot breaks up to 10 meters away and the smoke rolls out at once; you rise out of it, still crouched. |
+| Using Smoke Bomb resets your movement ability's cooldown | same look, because only another skill is ready again, and the key in the skill bar shows that. |
+| Your Gut Wire cuts every enemy within 1 meter of the enemy that sets it off, not only that one | looks: the wire whips round the belly of everyone who stands beside the first enemy, and each of them is cut open. |
+| Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds | looks: the two pegs hold; after each cut the wire springs back tight between them. |
+| Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest your cursor within 8 metres instead of around you | looks: the five iron pots roll away from you over the floor, dust behind them, and stop in a ring round that enemy. |
+| Your Vanishing Trap leaves a blade trap beside every enemy you passed, up to 4, not only at your start | looks: three more sickles lie beside each enemy you passed, and each wheel whips round when it goes off. |
+| Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet | looks: you lob the pot low; it rolls over the floor with dust behind it and digs itself in where it stops. |
+
+### War Fist
+
+| Enchantment | What it changes |
+|---|---|
+| While Iron Skin runs, each time it turns a stagger into its bonus damage, it also releases a 4 metre shockwave that staggers enemies for 1 second | looks: the iron bands shake, and dust jumps 4 meters around you. |
+| Your Haymaker knocks the target toward your cursor instead of straight away from you, up to 90 degrees off | looks: the two ruts run toward your cursor instead of straight away from you. |
+| During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage | looks: the loose chain end flies on past the first enemy and cracks across the next one. |
+| When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected direction | looks: the wall cracks and stones fall; you roll off it over your shoulder and run back, stamping. |
+| Your Bolas are lobbed to the aimed spot and wrap every enemy within 2.5 metres of where they land | looks: the bolas fly high and come apart; one spiked ball on its rope drops round each enemy's legs. |
+
+### War Greataxe
+
+| Enchantment | What it changes |
+|---|---|
+| Casting Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres | looks: as you point the axe a wet cut opens on every enemy near, twelve at most, and all their strips drop open on the shaft together. |
+| Using Sundering Arc while your Spinning Axe is in flight pulls the axe back into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres | looks: a streak of dust runs from where the axe was to your hands, and the wet cut opens as far out as it was. |
+| When a heavily armoured enemy stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it | looks: only that one body carries the cut, and the sheaf of white sparks from its armor is thicker the more enemies stand beside it. |
+| Your Annihilator's final hit lands on every enemy the spin struck, wherever it is within 10 metres, not only those still beside you | looks: a line of torn earth runs from you to each of the nearest twelve, and the floor jumps under its feet. |
+| After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | looks: you kick off again and bury the axe beside the next enemy; fewer splinters fly each time. |
+| Your Spinning Axe turns back at your cursor instead of at the end of its 12 metre range | looks: at your cursor the axe bites into the floor, throws up gravel and flies back flat. |
+
+### War Warhammer
+
+| Enchantment | What it changes |
+|---|---|
+| Your Warcry carries 20 meters in a 60 degree cone toward your aim, instead of 10 meters all round | looks: no ring of dust; a fan of it runs 20 meters ahead of you and nowhere else. |
+| Your Earthquake strikes twice, the second strike dealing 50% of its damage | looks: a second wave of slabs rolls out behind the first, half as high. |
+| Your Earthquake opens 3 fissures that run 8 meters outward in a star | looks: three crooked trenches run 8 meters outward, with broken slabs grinding in each, in place of the round patch. |
+| Your Worldbreaker no longer holds you, but its blast deals 60% less damage | looks: your legs walk on while your arms heave the hammer up, and the floor slams up ahead of you as before. |
+| Your Shockwave Leap ploughs along the ground instead of leaping: you charge 9 meters, striking every enemy in your path, and the shockwave goes off where you stop | looks: you run bent low with the hammer's head in the floor behind you, a trench opens the whole way with stones thrown to both sides, and at its end you ram the head in. |
+| Your Shockwave Leap leaves broken ground 3 meters across where you land for 4-6 seconds | looks: slabs grind on each other round the hole and grit jumps between them, 3 meters across. |
+| Your Catapult Stone leaves rubble 3 meters across where it lands for 3-4 seconds | looks: the boulder's pieces roll and crunch in one heap, 3 meters across, and then sink. |
+
 ### War Sword
 
 | Enchantment | What it changes |
@@ -1142,6 +1201,21 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all, and runs 14 meters | same look, because the heap of earth goes before the shield wherever you turn. |
 | When your Shield Wall ends, it deals 150%-200% weapon damage to every enemy within 5 meters of you | looks: dust and grit jump in a circle round you, as wide as it strikes. |
 | Your Shield Wall is 8 meters long and bends around you in a half circle | looks: iron and oak stand in a half circle round you, open behind you. |
+
+### War Whip
+
+| Enchantment | What it changes |
+|---|---|
+| Your Entangle ties its target to the nearest other enemy within 6 meters; both share its Cripple and damage taken | looks: the lash winds round the nearest enemy as well, and leather hangs between the two until it snaps taut. |
+| Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan | looks: you crack from the side; the lash runs through all of them, and a strip of hide flies from each. |
+| Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal | looks: all the enemy's wounds gape at once in one short, dark splash. |
+| Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage | looks: a second crack without another swing: one more spark, and one more strip of hide flies. |
+| Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt | looks: a blade breaks off the lash, and from there one small splinter flies to each enemy, to twelve at most. |
+| Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile, but its lashes deal 78% less damage | looks: you ram the handle into the floor and walk away; the bladed lash turns round it without you. |
+| Your Whip Swing throws every enemy it strikes 4-6 meters away from you | looks: your boots kick them off their feet; they slide away on their backs, dust behind them, and get up again. |
+| Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap | looks: the winch throws one lash at each enemy round it and reels them all in together. |
+| Enemies your Snare Line catches bleed at triple strength | same look, because the cut and its drops are the same and only the number over the enemy is larger. |
+| Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds | looks: the winch hangs small at your belt; its lash shoots out past you and reels one enemy in. |
 
 ### War Aura
 

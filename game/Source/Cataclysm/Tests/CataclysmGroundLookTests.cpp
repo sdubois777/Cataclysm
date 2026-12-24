@@ -11,6 +11,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
@@ -98,6 +99,44 @@ bool FCataclysmGroundLookPitTest::RunTest(const FString&)
 	Pit->Destroy();
 	TestTrue(TEXT("IT CLOSES WHEN THE PIT ENDS, and is not gone at once"), IsValid(Look) && Look->IsClosing());
 	TestEqual(TEXT("and then it goes by itself"), Look->GetLifeSpan(), ACataclysmGroundLook::ClosingSeconds, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookTearTest, "Cataclysm.GroundLook.AnImpClimbsOutOfACleftAcrossItsWayThatCloses",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGroundLookTearTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* const User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmMinion* const Imp = ACataclysmMinion::Spawn(User, FVector(300.0, 0.0, 90.0), 20.0f, false, FString());
+	AStaticMeshActor* const Floor = World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator);
+	UStaticMesh* const Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!TestTrue(TEXT("set-up: a servant and a floor"), User && Imp && Floor && Cube))
+	{
+		return false;
+	}
+	Floor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+	Floor->GetStaticMeshComponent()->SetStaticMesh(Cube);
+	Floor->SetActorScale3D(FVector(20.0, 20.0, 1.0));
+	Floor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	Imp->SetActorRotation(FRotator(0.0, 30.0, 0.0));
+	TestNull(TEXT("CONTROL: a crater's look opens under nobody who rises"), ACataclysmGroundLook::OpenUnderWhatRises(*User, Crater, *Imp, Demonic));
+	ACataclysmGroundLook* const Look = ACataclysmGroundLook::OpenUnderWhatRises(*User, FName(TEXT("Demonic_Staff_Special")), *Imp, Demonic);
+	if (!TestTrue(TEXT("**THE FLOOR BREAKS OPEN UNDER IT**"), Look && Look->Broken()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("where it stands"), static_cast<float>(FVector::Dist2D(Look->GetActorLocation(), Imp->GetActorLocation())), 0.0f, 1.0f);
+	// THE PICTURE'S LONG SIDE is the decal's own up, which lies on the floor.
+	const FVector Along = FRotator(0.0, 120.0, 0.0).Vector();
+	TestEqual(TEXT("**ACROSS ITS WAY**"), FMath::Abs(static_cast<float>(FVector::DotProduct(Look->Broken()->GetUpVector(), Along))), 1.0f, 0.01f);
+	TestEqual(TEXT("five slabs lean at its edge and no stone is thrown"), Look->StoneCount(), 5);
+	TestFalse(TEXT("open as it climbs"), Look->IsClosing());
+	CataclysmTestWorld::RunClock(World, ACataclysmGroundLook::UnderWhatRisesSeconds + 0.2f);
+	TestTrue(TEXT("**AND IT CLOSES BY ITSELF**"), Look->IsClosing());
 	return true;
 }
 

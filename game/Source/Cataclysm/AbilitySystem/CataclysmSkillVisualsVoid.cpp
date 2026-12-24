@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 
@@ -147,16 +148,16 @@ namespace CataclysmSkillVisualsVoidFile
 		const USkeletalMeshComponent* Mesh = BodyWith(Held, {Thigh, Shin, Hips});
 		const double Floor = Held->GetActorLocation().Z - 0.5 * HeightOf(Held);
 		const double Begins = FMath::FRand() * 360.0;
-		// BOTH ON THE ACTOR AND NOT ON ITS MESH, until the drawn body's slide has landed (`FCataclysmBodySlide`): the bones only say where a leg is.
+		// ON THE DRAWN BODY, which comes along later than the actor when it is pulled (`FCataclysmBodySlide`).
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		Part.Holds.On = Held->GetRootComponent();
+		Part.Holds.On = FCataclysmBodySlide::HangsOn(*Held);
 		Part.Holds.bKeepsItsDirection = true;
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
 			const bool bHips = Index == 0;
 			const bool bLeg = !bHips && Mesh;
 			// BELOW ITS WAIST, so that no warning is hidden behind what stays for seconds.
-			FVector Middle = Held->GetActorLocation();
+			FVector Middle = FCataclysmBodySlide::SeenAt(*Held);
 			double High = HeightOf(Held) * (bHips ? 0.47 : 0.28);
 			if (bLeg)
 			{

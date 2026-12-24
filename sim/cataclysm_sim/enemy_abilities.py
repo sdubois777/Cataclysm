@@ -1502,7 +1502,7 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # THE BRUTE'S MINIMUM RANGE RULE DOES APPLY TO THIS ONE, because it
             # is lobbed and marks a circle: below marked radius plus body
             # radius the creature is inside the area it is about to hit. That
-            # is 3.0 + 0.48 = 3.48 metres. The bolt has no such limit; see the
+            # is 3.0 + 0.70 = 3.70 metres (3.48 until its body of 2026-12-23). The bolt has no such limit; see the
             # note on it above.
             #
             # RANGE 14, THE SAME AS THE BOLT. A shorter-ranged answer to cover

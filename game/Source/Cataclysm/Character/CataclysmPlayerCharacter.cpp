@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
 #include "Interface/CataclysmCityScreenLayout.h"
@@ -309,6 +310,8 @@ ACataclysmPlayerCharacter::ACataclysmPlayerCharacter()
 	// equipped, which is the state every character was permanently in before.
 	Equipment = CreateDefaultSubobject<UCataclysmEquipmentComponent>(TEXT("Equipment"));
 
+	ClingingVoidlings = CreateDefaultSubobject<UCataclysmClingingVoidlings>(TEXT("ClingingVoidlings"));
+
 	// THE BODY IS PUT ON AFTER CONSTRUCTION, NOT HERE. Issue #1124. What used to
 	// be here was a cylinder and a cone from /Engine/BasicShapes, found with
 	// ConstructorHelpers because they are engine content and cost nothing to
@@ -571,7 +574,8 @@ FString ACataclysmPlayerCharacter::WeaponTypeOf(const FCataclysmItem* Weapon)
 bool ACataclysmPlayerCharacter::BeginsAUse(ECataclysmMovementPart Part)
 {
 	return Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round
-		|| Part == ECataclysmMovementPart::FromAStance;
+		|| Part == ECataclysmMovementPart::FromAStance || Part == ECataclysmMovementPart::ForTheBasic
+		|| Part == ECataclysmMovementPart::Otherwise;
 }
 
 bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, const FCataclysmSkillMovement* Movement, float SwingSeconds,
@@ -591,7 +595,8 @@ bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, 
 		return false;
 	}
 	// A MOVEMENT IN THE AIR ENDS WHEN THE LEAP DOES, however slow the attack: its last pose is the blow's.
-	const bool bInTheAir = Movement->Part == ECataclysmMovementPart::Air && SwingSeconds > 0.0f;
+	const bool bInTheAir =
+		(Movement->Part == ECataclysmMovementPart::Air || Movement->Part == ECataclysmMovementPart::Ploughs) && SwingSeconds > 0.0f;
 	const float Rate = bInTheAir ? Length / SwingSeconds : AttackClipPlayRate(Length, SwingSeconds, UseTime);
 	if (BeginsAUse(Movement->Part))
 	{
@@ -620,10 +625,15 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 		SwingConnectsInSeconds = 0.0f;
 	}
 	// THE FEET STAY WHERE A STANCE HAS SET THEM (Unbroken: "fights without moving them"), for a strike that has such a movement.
-	const bool bFromAStance = Part == ECataclysmMovementPart::Start && !HeldMovements.IsEmpty() && HeldMovements.Last() != SkillRow
+	const FName Stance = Part == ECataclysmMovementPart::Start ? StanceItIsIn() : NAME_None;
+	const bool bFromAStance = !Stance.IsNone() && Stance != SkillRow
 		&& FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::FromAStance, 0);
 	const FCataclysmSkillMovement* Movement =
 		FCataclysmSkillMovements::Find(SkillRow, bFromAStance ? ECataclysmMovementPart::FromAStance : Part, SkillMovementsBegun);
+	if (const FCataclysmSkillMovement* const Wild = Part == ECataclysmMovementPart::Start ? BasicOfWhatLasts(SkillRow) : nullptr)
+	{
+		Movement = Wild;
+	}
 	if (!Movement)
 	{
 		return false;
@@ -660,6 +670,26 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	return true;
 }
 
+const FCataclysmSkillMovement* ACataclysmPlayerCharacter::BasicOfWhatLasts(FName SkillRow) const
+{
+	// THE SAME WEAPON'S: the fury of the fists changes nothing of what the other hand's weapon does.
+	const FString Row = SkillRow.ToString();
+	if (!Row.EndsWith(TEXT("_Basic")))
+	{
+		return nullptr;
+	}
+	for (int32 Index = HeldMovements.Num() - 1; Index >= 0; --Index)
+	{
+		if (const FCataclysmSkillMovement* const Its =
+				FCataclysmSkillMovements::Find(HeldMovements[Index], ECataclysmMovementPart::ForTheBasic, SkillMovementsBegun);
+			Its && HeldMovements[Index].ToString().StartsWith(Row.LeftChop(5)))
+		{
+			return Its;
+		}
+	}
+	return nullptr;
+}
+
 void ACataclysmPlayerCharacter::KeepTheHandEmpty()
 {
 	// ASKED OF THE CLIP AND NOT OF A CLOCK, so a swing that is held raised lets go later, and one that is cut short gives the weapon back.
@@ -690,7 +720,9 @@ void ACataclysmPlayerCharacter::FillTheHand()
 
 bool ACataclysmPlayerCharacter::HoldSkillMovement(FName SkillRow)
 {
-	if (!FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Held, 0))
+	// OR ONE THAT ONLY CHANGES THE BASIC ATTACK for as long as it lasts, and holds the body in nothing.
+	if (!FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Held, 0)
+		&& !FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::ForTheBasic, 0))
 	{
 		return false;
 	}
@@ -728,6 +760,18 @@ bool ACataclysmPlayerCharacter::LetGoOfSkillMovement(FName SkillRow)
 	return bWasSeen;
 }
 
+FName ACataclysmPlayerCharacter::StanceItIsIn() const
+{
+	for (int32 Index = HeldMovements.Num() - 1; Index >= 0; --Index)
+	{
+		if (FCataclysmSkillMovements::Find(HeldMovements[Index], ECataclysmMovementPart::Held, 0))
+		{
+			return HeldMovements[Index];
+		}
+	}
+	return NAME_None;
+}
+
 void ACataclysmPlayerCharacter::KeepTheHeldMovement()
 {
 	UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
@@ -736,7 +780,7 @@ void ACataclysmPlayerCharacter::KeepTheHeldMovement()
 		return;
 	}
 	// EVERY OTHER MOVEMENT COMES FIRST, and one that has begun to blend out is over. A stance held longer gives way to a newer one.
-	const FName Skill = HeldMovements.Last();
+	const FName Skill = StanceItIsIn();
 	const FAnimMontageInstance* const Playing = AnimInstance->GetActiveMontageInstance();
 	if (Playing && (Playing->Montage != HeldMontage.Get() || HeldMontageIsOf == Skill))
 	{
@@ -1304,7 +1348,7 @@ float ACataclysmPlayerCharacter::HeightInTheAir(float Share)
 	return FMath::Sin(UE_PI * FMath::Pow(FMath::Clamp(Share, 0.0f, 1.0f), 1.25f));
 }
 
-void ACataclysmPlayerCharacter::FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm)
+void ACataclysmPlayerCharacter::FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm, const FVector& Bow)
 {
 	LandTheBody();
 	const UWorld* const World = GetWorld();
@@ -1317,6 +1361,7 @@ void ACataclysmPlayerCharacter::FlyTheBodyHereFrom(const FVector& From, float Se
 	BoomRestsAt = CameraBoom->TargetOffset;
 	FliesForSeconds = Seconds;
 	FliesHighestCm = HighestCm;
+	FliesInABow = Bow;
 	FlewOffAt = World->GetTimeSeconds();
 	// THIS FRAME TOO, or the body is seen for one picture where it lands.
 	DrawTheBodyInTheAir();
@@ -1337,7 +1382,9 @@ void ACataclysmPlayerCharacter::DrawTheBodyInTheAir()
 	}
 	const FVector StillToGo = FliesFrom * (1.0f - Share);
 	const FVector Up(0.0, 0.0, FliesHighestCm * HeightInTheAir(Share));
-	GetMesh()->SetRelativeLocation(BodyRestsAt + GetActorTransform().InverseTransformVector(StillToGo + Up));
+	// ASIDE FROM THE STRAIGHT LINE, farthest at its middle. THE CAMERA GOES STRAIGHT.
+	const FVector Aside = FliesInABow * (4.0f * Share * (1.0f - Share));
+	GetMesh()->SetRelativeLocation(BodyRestsAt + GetActorTransform().InverseTransformVector(StillToGo + Up + Aside));
 	CameraBoom->TargetOffset = BoomRestsAt + StillToGo;
 }
 
@@ -1442,14 +1489,14 @@ void ACataclysmPlayerCharacter::SetSightDarkness(float RadiusCm)
 		return;
 	}
 	// THE CAMERA'S OWN SETTINGS, OVERRIDDEN ONLY WHILE SIGHT IS LIMITED, and handed back to the map's when it is not.
-	// A strong vignette and one stop darker: visible in play, and not a true edge at the radius, which a radial
+	// A vignette and a darker picture: visible in play, and not a true edge at the radius, which a radial
 	// darkness material would be, as its own change.
 	FPostProcessSettings& Settings = TopDownCamera->PostProcessSettings;
 	const bool bLimited = SightDarknessRadius > 0.0f;
 	Settings.bOverride_VignetteIntensity = bLimited;
-	Settings.VignetteIntensity = bLimited ? 1.0f : 0.4f;
+	Settings.VignetteIntensity = bLimited ? LimitedSightVignette : 0.4f;
 	Settings.bOverride_AutoExposureBias = bLimited;
-	Settings.AutoExposureBias = bLimited ? -1.0f : 0.0f;
+	Settings.AutoExposureBias = bLimited ? LimitedSightExposure : 0.0f;
 }
 
 void ACataclysmPlayerCharacter::AddCameraZoom(float Notches)
@@ -3892,10 +3939,14 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 		// AND WHAT EACH KEY HELD BY DEFAULT, since issue #837 slice 1 (the owner's Q1 of 2026-11-24, "the keys stay as
 		// they are"): handed over before the fill and remembered again after it, so the next fill keeps every key whose
 		// skill is still in the pool. Only a fill from worn weapons is remembered.
-		WeaponSlots->UseRememberedDefaults(Chooser ? Chooser->GetRememberedDefaults() : TArray<FCataclysmSkillChoice>());
+		//
+		// AND WHAT LEFT A KEY WITH ITS WEAPON (`DefaultsForTheFill`), so it is back when the weapon is. 2026-12-24.
+		const TArray<FCataclysmWeaponSkill> PoolBefore = WeaponSlots->GetSkillPool();
+		WeaponSlots->UseRememberedDefaults(Chooser ? Chooser->DefaultsForTheFill() : TArray<FCataclysmSkillChoice>());
 		WeaponSlots->EquipWeaponTypes(WornTypes);
 		if (Chooser)
 		{
+			Chooser->NoteWhatLeftWithItsWeapon(PoolBefore, WeaponSlots->GetSkillPool());
 			Chooser->RememberDefaults(WeaponSlots->GetAvailableSkills());
 		}
 		return;
@@ -3909,6 +3960,7 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 	WeaponSlots->UseRememberedDefaults(TArray<FCataclysmSkillChoice>());
 	if (Chooser && Expected == ECataclysmWeaponExpected::Yes)
 	{
+		Chooser->NoteWhatLeftWithItsWeapon(TArray<FCataclysmWeaponSkill>(), TArray<FCataclysmWeaponSkill>());
 		Chooser->ForgetRememberedDefaults();
 	}
 

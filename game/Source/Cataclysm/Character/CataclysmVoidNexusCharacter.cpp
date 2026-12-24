@@ -67,6 +67,7 @@ ACataclysmVoidNexusCharacter::ACataclysmVoidNexusCharacter()
 	// whatever hastens it, so a floor rule that needs a creature led somewhere knows this one cannot be
 	// (`ACataclysmDungeonGameMode::CreatureCannotMove`).
 	GetCharacterMovement()->MaxWalkSpeed = 0.0f;
+	GetCharacterMovement()->RotationRate = FRotator(0.0f, FCataclysmVoidNexusFight::TurnDegreesPerSecond, 0.0f);
 }
 
 TArray<ACataclysmVoidNexusCharacter::FTint> ACataclysmVoidNexusCharacter::Tints(bool bTorso)
@@ -315,6 +316,7 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 	if (!Brain || Brain->WindingUpAbility == INDEX_NONE)
 	{
 		DismissItsMarkers();
+		GetCharacterMovement()->RotationRate.Yaw = FCataclysmVoidNexusFight::TurnDegreesPerSecond;
 	}
 	StepDevour();
 	LetALitSealTakeThemOff();
@@ -555,6 +557,15 @@ void ACataclysmVoidNexusCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* 
 	// EACH MARKER OUTLASTS THE BLOW BY A THOUGHT, as the brain's own do; the blow takes it away.
 	const FVector Middle = FloorBelowIt();
 	const FVector Way = Fight::WayTo(Middle, AimedAt, GetActorForwardVector());
+
+	// IT LOOKS AT THE MARKED PLACE WHEN THE BLOW FALLS. Its brain has already pointed it there (`FaceTarget`).
+	if (Brain && Brain->WindingUpAbility == Index)
+	{
+		const double Off = FMath::Abs(FRotator::NormalizeAxis(Way.Rotation().Yaw - GetActorRotation().Yaw));
+		GetCharacterMovement()->RotationRate.Yaw = Fight::WindUpTurnDegreesPerSecond(
+			static_cast<float>(Off), Brain->WindUpLandsAt - WindUpBeganAtSeconds);
+	}
+
 	if (Index == EraseAbility)
 	{
 		// ONE LET GO BY IS NOT MADE UP FOR, so a roar never leaves it with two to do in a row.

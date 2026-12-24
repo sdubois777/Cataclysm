@@ -28,7 +28,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "shots.log"
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmReaperShots={folder.as_posix()}"'
         + (f" -Scenes={scenes}" if scenes else ""))

@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -26,6 +27,7 @@
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "UObject/UObjectIterator.h"
 
 /**
  * Tests for the Corrupted Sentinel, the fifth of the seven Demonic vertical
@@ -55,10 +57,7 @@
  *    shell marks a circle where it lands, and getting that backwards marks
  *    ground nothing will happen on. Issue #459.
  *
- * WHAT THESE DELIBERATELY DO NOT CHECK. Whether the muzzle flash agrees with the
- * moment the shot is dealt. Issue #478 is that the release moment inside
- * `Fire_Planted` has never been measured, and `tools/measure_sentinel_release.py`
- * records two ways of measuring it that both failed their control.
+ * WHAT IT IS SEEN TO DO, its body, its movements and the warning of its mortar, is `Cataclysm.SentinelBody.`.
  */
 
 namespace CataclysmSentinelTest
@@ -561,236 +560,6 @@ bool FCataclysmSentinelFiresTheRightShotForEachAbility::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FCataclysmSentinelWearsItsMeshAndHidesThePlaceholder,
-	"Cataclysm.Sentinel.ItWearsItsMeshAndHidesThePlaceholder",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSentinelWearsItsMeshAndHidesThePlaceholder::RunTest(const FString&)
-{
-	using namespace CataclysmSentinelTest;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasNotBegunPlay();
-	if (!World)
-	{
-		AddError(TEXT("could not make a world"));
-		return false;
-	}
-	ON_SCOPE_EXIT { TearDown(World); };
-
-	ACataclysmCorruptedSentinelCharacter* Sentinel =
-		SpawnSentinel(World, FVector::ZeroVector);
-	if (!Sentinel)
-	{
-		AddError(TEXT("could not spawn a Corrupted Sentinel"));
-		return false;
-	}
-
-	if (!Sentinel->PlaceholderBody)
-	{
-		AddError(TEXT("the enemy base no longer creates a PlaceholderBody, so "
-					  "there is nothing to hide and this check is meaningless"));
-		return false;
-	}
-
-	TestTrue(TEXT("the placeholder cylinder starts visible"),
-		Sentinel->PlaceholderBody->IsVisible());
-
-	const bool bDressed = Sentinel->ResolveBody(/*bIncludeAnimation=*/true);
-
-	TestEqual(
-		TEXT("the placeholder is hidden exactly when the real mesh resolved"),
-		Sentinel->PlaceholderBody->IsVisible(), !bDressed);
-
-	if (!bDressed)
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so what was checked "
-				 "is that the placeholder is KEPT rather than that it is "
-				 "hidden, and neither the mesh nor any of its clips was "
-				 "loaded."));
-		return true;
-	}
-
-	USkeletalMeshComponent* MeshComponent = Sentinel->GetMesh();
-	if (!MeshComponent)
-	{
-		AddError(TEXT("the creature has no skeletal mesh component"));
-		return false;
-	}
-
-	TestNotNull(TEXT("it is wearing a skeletal mesh"),
-		MeshComponent->GetSkeletalMeshAsset());
-	TestEqual(TEXT("the mesh is dropped so its feet are on the capsule bottom"),
-		MeshComponent->GetRelativeLocation().Z,
-		static_cast<double>(-Sentinel_t::SentinelCapsuleHalfHeight));
-	TestEqual(TEXT("and yawed the engine's -90 degrees for a character mesh"),
-		MeshComponent->GetRelativeRotation().Yaw, -90.0);
-
-	TestNotNull(TEXT("its rooted idle loaded"), Sentinel->IdleAnimation.Get());
-
-	TestEqual(TEXT("it loaded both firing clips it alternates between"),
-		Sentinel->FireAnimations.Num(), Sentinel_t::FireAnimationCount);
-	TestEqual(TEXT("and every way it has of falling over"),
-		Sentinel->DeathAnimations.Num(), Sentinel_t::DeathAnimationCount);
-
-	// EVERY DEATH CLIP IS INSIDE THE TIME THE BODY IS KEPT, or the corpse is
-	// removed part way through the fall. Eight of them is the most in the
-	// project, so this is the creature where one long clip could hide.
-	for (const TObjectPtr<UAnimSequence>& Clip : Sentinel->DeathAnimations)
-	{
-		if (!Clip)
-		{
-			AddError(TEXT("a death clip failed to load"));
-			continue;
-		}
-		TestTrue(FString::Printf(
-				TEXT("%s is %.4f s, inside the 4 seconds a corpse is kept"),
-				*Clip->GetName(), Clip->GetPlayLength()),
-			Clip->GetPlayLength() < 4.0f);
-	}
-
-	// THE ROOTED IDLE IS ONE POSE, which is what makes a rooted state cheap to
-	// hold open for a variable time. The pack's other idle is 7.4 seconds and is
-	// the creature standing up, which this one never does.
-	if (const UAnimSequence* Idle = Sentinel->IdleAnimation.Get())
-	{
-		TestTrue(FString::Printf(
-				TEXT("its rooted idle is a single pose, %.4f s long"),
-				Idle->GetPlayLength()),
-			Idle->GetPlayLength() < 0.1f);
-	}
-
-	// AND THE FIRING CLIP REALLY IS LONGER THAN THE INTERVAL, which is what
-	// makes this the only creature whose attack clip has to be sped up.
-	for (const TObjectPtr<UAnimSequence>& Clip : Sentinel->FireAnimations)
-	{
-		if (!Clip)
-		{
-			AddError(TEXT("a firing clip failed to load"));
-			continue;
-		}
-		TestTrue(FString::Printf(
-				TEXT("%s is %.4f s and the header records %.4f"),
-				*Clip->GetName(), Clip->GetPlayLength(),
-				Sentinel_t::FireAnimationSeconds),
-			FMath::Abs(Clip->GetPlayLength()
-					   - Sentinel_t::FireAnimationSeconds) < 0.01f);
-	}
-
-	return true;
-}
-
-// --------------------------------------------------------------------------
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FCataclysmSentinelAlternatesItsFiringClips,
-	"Cataclysm.Sentinel.ItAlternatesItsTwoFiringClipsAndReturnsToItsRootedPose",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSentinelAlternatesItsFiringClips::RunTest(const FString&)
-{
-	using namespace CataclysmSentinelTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	if (!World)
-	{
-		AddError(TEXT("could not make a world"));
-		return false;
-	}
-	ON_SCOPE_EXIT { TearDown(World); };
-
-	ACataclysmCorruptedSentinelCharacter* Sentinel =
-		SpawnSentinel(World, FVector::ZeroVector);
-	if (!Sentinel)
-	{
-		AddError(TEXT("could not spawn a Corrupted Sentinel"));
-		return false;
-	}
-
-	const bool bDressed = Sentinel->ResolveBody(/*bIncludeAnimation=*/true);
-	if (!bDressed || !Sentinel->IdleAnimation
-		|| Sentinel->FireAnimations.IsEmpty())
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so there are no "
-				 "clips to alternate between. Neither the alternation nor the "
-				 "return to the rooted pose was checked on this machine."));
-		return true;
-	}
-
-	// ROOTED TO BEGIN WITH.
-	Sentinel->UpdateLoopingAnimation();
-	TestEqual(TEXT("it holds its rooted pose before anything happens"),
-		Sentinel->CurrentLoopingAnimation.Get(),
-		Sentinel->IdleAnimation.Get());
-
-	// FOUR SHOTS, AND THE CLIP HAS TO CHANGE EVERY TIME. Alternating rather
-	// than drawing is the point: two clips drawn at random repeat about half the
-	// time, which is the "one clip looping" the pack's two firing clips exist to
-	// avoid.
-	const UAnimSequence* Previous = nullptr;
-	for (int32 Shot = 0; Shot < 4; ++Shot)
-	{
-		Sentinel->OneShotEndsAtSeconds = 0.0f;
-		Sentinel->BeginEnemyAbilityWindUp(Sentinel_t::SiegeBoltAbility, nullptr);
-
-		const UAnimSequence* Played = Sentinel->LastPlayedAnimation.Get();
-		if (!Played)
-		{
-			AddError(FString::Printf(
-				TEXT("shot %d played no clip at all"), Shot));
-			return false;
-		}
-		TestTrue(TEXT("the clip it played is one of its firing clips"),
-			Sentinel->FireAnimations.Contains(Sentinel->LastPlayedAnimation));
-
-		if (Previous)
-		{
-			TestNotEqual(FString::Printf(
-					TEXT("shot %d plays a different clip from shot %d"),
-					Shot, Shot - 1),
-				Played, Previous);
-		}
-		Previous = Played;
-	}
-
-	// AND THE SHOT TAKES THE MESH UNTIL THE INTERVAL IS UP. The clip is 2.40
-	// seconds played at 1.20 into a 2.00 second interval, so it finishes exactly
-	// as the next shot begins and there is no gap to fill.
-	TestTrue(TEXT("a shot records when it will finish"),
-		Sentinel->OneShotEndsAtSeconds > World->GetTimeSeconds());
-	TestNull(TEXT("and nothing is looping while it plays"),
-		Sentinel->CurrentLoopingAnimation.Get());
-
-	Sentinel->UpdateLoopingAnimation();
-	TestNull(TEXT("the shot is left alone until it ends"),
-		Sentinel->CurrentLoopingAnimation.Get());
-
-	Sentinel->OneShotEndsAtSeconds = 0.0f;
-	Sentinel->UpdateLoopingAnimation();
-	TestEqual(TEXT("and the rooted pose comes back once it has"),
-		Sentinel->CurrentLoopingAnimation.Get(),
-		Sentinel->IdleAnimation.Get());
-
-	// THE PLAY RATE IS THE ONE ISSUE #369 SETTLED: the clip is played to fit the
-	// interval, which for 2.40 into 1.00 is 2.40 since issue #2808 (1.20 into
-	// 2.00 before).
-	const float Expected = Sentinel_t::FireAnimationSeconds
-						 / Sentinel_t::DesignedAttackIntervalSeconds;
-	TestEqual(TEXT("the firing clip is played to fit the attack interval"),
-		Sentinel_t::FirePlayRate(), Expected);
-	TestTrue(FString::Printf(
-			TEXT("and %.3f is inside the %.1f ceiling"),
-			Sentinel_t::FirePlayRate(), Sentinel_t::MaximumPlayRate),
-		Sentinel_t::FirePlayRate() < Sentinel_t::MaximumPlayRate);
-
-	return true;
-}
-
-
-// --------------------------------------------------------------------------
 // It walks, and plants to fire. The owner, 2026-11-27: "same thing with corrupted sentinels. I thought we decided they
 // should be able to move", and asked to choose, "Walk everywhere".
 // --------------------------------------------------------------------------
@@ -995,6 +764,207 @@ bool FCataclysmSentinelWalksWhenSightBreaksTest::RunTest(const FString&)
 	return true;
 }
 
+
+// --------------------------------------------------------------------------
+// It needs room behind it for its own body. The coordinating session's ruling of 2026-12-24.
+// --------------------------------------------------------------------------
+
+namespace CataclysmSentinelRoomTest
+{
+	/** A wall across the X axis whose side towards the creature at X = 0 is at `X`, up to `TopZ`; the creature's middle is at Z = 0. */
+	AActor* WallWithItsSideAt(UWorld* World, float X, float TopZ = 500.0f)
+	{
+		AActor* Wall = CataclysmSentinelWalksTest::SentinelTestWall(World, X + (X < 0.0f ? -20.0f : 20.0f));
+		if (Wall)
+		{
+			const FVector At = Wall->GetActorLocation();
+			Wall->SetActorLocation(FVector(At.X, At.Y, TopZ - 500.0f));
+		}
+		return Wall;
+	}
+
+	/** A creature of this kind at the middle, a target ten metres in front of it, and its brain. */
+	template <typename Creature_t>
+	struct TStage
+	{
+		Creature_t* Creature = nullptr;
+		ACataclysmEnemyCharacter* Target = nullptr;
+		ACataclysmEnemyController* Brain = nullptr;
+
+		TStage(UWorld* World, float TargetX)
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Creature = World->SpawnActor<Creature_t>(Creature_t::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+			Target = CataclysmSentinelTest::SpawnTarget(World, FVector(TargetX, 0.0f, 0.0f));
+			Brain = CataclysmSentinelWalksTest::SentinelBrain(Creature);
+		}
+
+		bool IsReady() const { return Creature && Target && Brain; }
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelRoomBehindTest,
+	"Cataclysm.Sentinel.WithAWallBehindItItWalksUntilItsBodyHasRoomAndThenFires",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** THE BRAIN'S ORDERS ARE READ and the creature is put where they lead: a world built for a test has no navigation to walk on. */
+bool FCataclysmSentinelRoomBehindTest::RunTest(const FString&)
+{
+	using namespace CataclysmSentinelTest;
+	using namespace CataclysmSentinelWalksTest;
+	using namespace CataclysmSentinelRoomTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	const TStage<ACataclysmCorruptedSentinelCharacter> On(World, 1000.0f);
+	if (!TestTrue(TEXT("set-up: a Sentinel, its brain and a target"), On.IsReady())
+		|| !TestNotNull(TEXT("set-up: a wall one metre behind its middle"), WallWithItsSideAt(World, -100.0f)))
+	{
+		return false;
+	}
+	const FVector Ahead = FVector::ForwardVector;
+	TestEqual(TEXT("it needs 165 cm"), On.Creature->NeedsRoomBehindCm, 165.0f);
+	TestEqual(TEXT("and 65 are missing"), On.Creature->RoomMissingBehindCm(Ahead), 65.0f, 1.0f);
+
+	const int32 MovesBefore = On.Brain->MovesOrdered;
+	TestEqual(TEXT("**IT WALKS TOWARDS ITS TARGET INSTEAD OF FIRING**"), SentinelThinks(On.Brain), SentinelChasing);
+	TestTrue(TEXT("a walk was ordered"), On.Brain->MovesOrdered > MovesBefore);
+	TestEqual(TEXT("and no ability begun"), On.Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("it faces the way it walks"), On.Creature->GetCharacterMovement()->bOrientRotationToMovement);
+
+	On.Creature->SetActorLocation(FVector(55.0f, 0.0f, 0.0f));
+	TestEqual(TEXT("with 155 cm behind it, it walks on"), SentinelThinks(On.Brain), SentinelChasing);
+	On.Creature->SetActorLocation(FVector(66.0f, 0.0f, 0.0f));
+	TestEqual(TEXT("**WITH 166 IT STANDS AND BEGINS TO FIRE**"), SentinelThinks(On.Brain), SentinelWindingUp);
+
+	// DURING A WIND-UP IT DOES NOT MOVE, whatever stands behind it by then.
+	const int32 MovesByThen = On.Brain->MovesOrdered;
+	On.Creature->SetActorLocation(FVector::ZeroVector);
+	TestTrue(TEXT("set-up: its room is missing again"), On.Creature->RoomMissingBehindCm(Ahead) > 60.0f);
+	TestEqual(TEXT("**A WIND-UP THAT RUNS GOES ON WHERE IT STANDS**"), SentinelThinks(On.Brain), SentinelWindingUp);
+	TestEqual(TEXT("and no walk was ordered"), On.Brain->MovesOrdered, MovesByThen);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelRoomAheadTest,
+	"Cataclysm.Sentinel.WhereLessFloorLiesAheadThanIsMissingBehindItStandsAndFires",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Three reasons to stay, one after the other: a low wall ahead which it can see over, a player close in front, and a pin. */
+bool FCataclysmSentinelRoomAheadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSentinelTest;
+	using namespace CataclysmSentinelWalksTest;
+	using namespace CataclysmSentinelRoomTest;
+
+	for (int32 Reason = 0; Reason < 3; ++Reason)
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { TearDown(World); };
+		const TStage<ACataclysmCorruptedSentinelCharacter> On(World, Reason == 1 ? 170.0f : 1000.0f);
+		if (!TestTrue(TEXT("set-up: a Sentinel, its brain and a target"), On.IsReady())
+			|| !TestNotNull(TEXT("set-up: a wall one metre behind its middle"), WallWithItsSideAt(World, -100.0f)))
+		{
+			return false;
+		}
+		if (Reason == 0)
+		{
+			WallWithItsSideAt(World, 110.0f, /*TopZ=*/-20.0f);
+			TestTrue(TEXT("set-up: it sees over the low wall"), On.Creature->HasAClearShotAt(On.Target));
+			TestTrue(TEXT("set-up: which it cannot pass"), On.Creature->RoomToward(FVector::ForwardVector, 300.0f) < 115.0f);
+		}
+		if (Reason == 2 && !TestTrue(TEXT("set-up: it is pinned"), UCataclysmSkillEffects::ApplyPin(On.Target, On.Creature, 5.0f)))
+		{
+			return false;
+		}
+		TestTrue(TEXT("set-up: room is missing behind it"), On.Creature->RoomMissingBehindCm(FVector::ForwardVector) > 60.0f);
+		const int32 MovesBefore = On.Brain->MovesOrdered;
+		const TCHAR* const Why = Reason == 0 ? TEXT("a wall ahead") : Reason == 1 ? TEXT("its target close in front") : TEXT("a pin");
+		TestEqual(FString::Printf(TEXT("**IT STANDS AND FIRES**: %s"), Why), SentinelThinks(On.Brain), SentinelWindingUp);
+		TestEqual(FString::Printf(TEXT("and no walk was ordered: %s"), Why), On.Brain->MovesOrdered, MovesBefore);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelRoomOthersTest,
+	"Cataclysm.Sentinel.NoOtherCreatureAsksForRoomBehindIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The Gatekeeper, which is far larger, before the same wall: it attacks from where it stands, as it did. */
+bool FCataclysmSentinelRoomOthersTest::RunTest(const FString&)
+{
+	using namespace CataclysmSentinelTest;
+	using namespace CataclysmSentinelWalksTest;
+	using namespace CataclysmSentinelRoomTest;
+
+	for (TObjectIterator<UClass> Kind; Kind; ++Kind)
+	{
+		if (Kind->IsChildOf(ACataclysmEnemyCharacter::StaticClass()) && !Kind->HasAnyClassFlags(CLASS_Abstract | CLASS_NewerVersionExists))
+		{
+			TestEqual(FString::Printf(TEXT("what %s needs"), *Kind->GetName()),
+					  Kind->GetDefaultObject<ACataclysmEnemyCharacter>()->NeedsRoomBehindCm,
+					  Kind->IsChildOf(ACataclysmCorruptedSentinelCharacter::StaticClass()) ? 165.0f : 0.0f);
+		}
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	const TStage<ACataclysmGatekeeperCharacter> On(World, 1000.0f);
+	if (!TestTrue(TEXT("set-up: a Gatekeeper, its brain and a target"), On.IsReady())
+		|| !TestNotNull(TEXT("set-up: a wall one metre behind its middle"), WallWithItsSideAt(World, -100.0f)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("nothing is missing behind it"), On.Creature->RoomMissingBehindCm(FVector::ForwardVector), 0.0f);
+	TestFalse(TEXT("**IT IS NOT SENT TO WALK**"), On.Brain->WalksOnForRoomBehind(On.Creature, On.Target));
+	TestEqual(TEXT("and it is set down as it was wished"), On.Creature->FacingWithRoomBehind(FRotator(0.0f, 30.0f, 0.0f)).Yaw, 30.0, 0.01);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelRoomFacingTest,
+	"Cataclysm.Sentinel.ItIsSetDownWithItsBackToTheMostRoom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSentinelRoomFacingTest::RunTest(const FString&)
+{
+	using namespace CataclysmSentinelTest;
+	using namespace CataclysmSentinelRoomTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	const TStage<ACataclysmCorruptedSentinelCharacter> On(World, 1000.0f);
+	if (!TestTrue(TEXT("set-up: a Sentinel"), On.IsReady()))
+	{
+		return false;
+	}
+	const FRotator Wished = FRotator::ZeroRotator;
+	TestEqual(TEXT("CONTROL: with nothing behind it, it faces as wished"), On.Creature->FacingWithRoomBehind(Wished).Yaw, 0.0, 0.01);
+	if (!TestNotNull(TEXT("set-up: a wall one metre behind its middle"), WallWithItsSideAt(World, -100.0f)))
+	{
+		return false;
+	}
+	const FRotator Facing = On.Creature->FacingWithRoomBehind(Wished);
+	TestEqual(TEXT("**TURNED UNTIL ITS BODY HAS ROOM**"), On.Creature->RoomMissingBehindCm(Facing.Vector()), 0.0f, 1.0f);
+	TestTrue(TEXT("and no further than it must"), FMath::Abs(FRotator::NormalizeAxis(Facing.Yaw)) < 91.0);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelNoticesAtSixteenTest,
 	"Cataclysm.Sentinel.ItNoticesAPlayerAtSixteenMetresAndWalksInToFireButNotAtEighteen",

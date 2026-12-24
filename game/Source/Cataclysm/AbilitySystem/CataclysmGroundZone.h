@@ -667,6 +667,10 @@ public:
 	 * and end when it does. Nothing changes when none of them could begin.
 	 */
 	void ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun);
+
+	/** Whoever comes into it shows the curse it lays, as the skill that left it shows that (`ECataclysmVisualMoment::Cursed`): Smoke Bomb's cloud. */
+	void ShowItsCurse() { bShowsItsCurse = true; }
+	bool bShowsItsCurse = false;
 	TArray<TWeakObjectPtr<UObject>> ShownAs;
 
 	/** Back to its flames when what it was shown as was ended to make room for a newer one: ground that hurts is always seen. ASKED AT EACH

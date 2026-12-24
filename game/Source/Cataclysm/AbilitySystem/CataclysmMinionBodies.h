@@ -79,6 +79,8 @@ struct CATACLYSM_API FCataclysmBodyPart
 	FRotator SetOffTurned = FRotator::ZeroRotator;
 	float SetOffSeconds = 0.1f;
 	float SetOffHolds = -1.0f;
+	/** For one that `MovesAndIsHidden`: it goes over to the enemy that set its trap off as well. With none, `SetOffMoved` alone. */
+	bool bSetOffToTheEnemy = false;
 	/** Whether it is drawn out to the length of its trap's wire (`FCataclysmMinionBody::WireHalfCm`). */
 	bool bLongAsTheWire = false;
 	/** Whether its material's light takes the colour of the skill inside (`FCataclysmMinionBodies::LightParameter`). */
@@ -252,13 +254,20 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	static constexpr const TCHAR* ShieldWall = TEXT("ShieldWall");
 	static constexpr const TCHAR* ShieldWallRound = TEXT("ShieldWallRound");
 	static constexpr const TCHAR* StandingSword = TEXT("StandingSword");
+	static constexpr const TCHAR* WhipPost = TEXT("WhipPost");
 
 	/** The colour a part's light has, as its material names it. */
 	static const FName LightParameter;
 
 	static TArray<const FCataclysmMinionBody*> All();
 
-	/** The row that fits best, or null. */
+	/**
+	 * The rows that fit best. MORE THAN ONE where a kind has several bodies: rows that name the same, each a mesh with bones. Its
+	 * minions wear them in turn.
+	 */
+	static TArray<const FCataclysmMinionBody*> FindAll(FName SkillRow, const FString& TypeName, FName DamageType);
+
+	/** The first of them, or null. */
 	static const FCataclysmMinionBody* Find(FName SkillRow, const FString& TypeName, FName DamageType);
 
 	/** The same, for a minion as it stands, or as one that this skill placed. */
@@ -287,8 +296,17 @@ struct CATACLYSM_API FCataclysmMinionBodies
 
 	/** From 0 to 1, another for each body: a servant's cloth swings by it. */
 	static const FName SeedNumber;
-	/** The second of the world in which a body falls apart: a servant's eyes go out from then on. */
+	/** The second of the world in which a body falls apart: a servant's eyes go out from then on, and an imp's coals. */
 	static const FName FallsAtNumber;
+
+	/**
+	 * The glow of the body on `Shown` begins to go out now and is gone in `Seconds`. Its material counts from the moment it is told
+	 * (`FallsAtNumber`, `BurnsOutInNumber`), for nothing of a dead creature runs any more.
+	 */
+	static void ItsGlowGoesOut(UMeshComponent& Shown, float Seconds);
+	static const FName BurnsOutInNumber;
+	/** One for what serves the player: their own imp is white with ash, the enemy's is not. */
+	static const FName ServedNumber;
 
 	/** While one lives, the table holds these rows instead. For tests. */
 	struct CATACLYSM_API FScopedRows

@@ -19,6 +19,8 @@ class USkeletalMesh;
  * under the same name in which they sag. A BODY WITHOUT A CLIP, the Lich's and the Wraith's among them, SAGS AND STANDS STILL (the coordinating session,
  * 2026-12-23): whatever it plays comes to a stop, it leans forward round its feet, and what floats or wears a robe to the floor sinks as well. That is done
  * from outside; its files stay unopened.
+ *
+ * A BODY MADE WITH A MOVEMENT FOR IT KNEELS BY ITSELF (`ACataclysmEnemyCharacter::ShowsItsOwnStun`): the Imp and the Corrupted Sentinel.
  */
 struct CATACLYSM_API FCataclysmKneel
 {
@@ -37,6 +39,10 @@ struct CATACLYSM_API FCataclysmKneel
 
 	/** Kneels or gets up, as the enemy's state says now. */
 	static void Refresh(ACharacter* Enemy);
+
+	/** It goes down no sooner than so many seconds from now, for a blow whose striker is still seen on the way (Whip Swing), or for one
+	 * that lies on its back (`FCataclysmBodySlide::Tip`). One on its knee gets up for so long, once `Refresh` is asked. */
+	static void NotBefore(ACharacter* Enemy, float Seconds);
 
 	/** Whether it should be on its knee now: stunned, alive and not knocked down. */
 	static bool Kneels(const ACharacter* Enemy);

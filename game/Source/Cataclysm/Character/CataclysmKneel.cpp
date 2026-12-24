@@ -9,6 +9,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -33,6 +34,13 @@ namespace CataclysmKneelFile
 	TMap<TWeakObjectPtr<ACharacter>, FSags>& Sagging()
 	{
 		static TMap<TWeakObjectPtr<ACharacter>, FSags> Now;
+		return Now;
+	}
+
+	/** Whom `NotBefore` keeps on its feet, and until when. */
+	TMap<TWeakObjectPtr<ACharacter>, double>& GoesDownAt()
+	{
+		static TMap<TWeakObjectPtr<ACharacter>, double> Now;
 		return Now;
 	}
 
@@ -72,7 +80,9 @@ namespace CataclysmKneelFile
 			const FTransform Sag = SagOf(Enemy, FMath::InterpEaseOut(0.0f, 1.0f, Its->Share, 2.0f));
 			const FTransform Before = Its->Moved;
 			Its->Moved = Sag;
-			Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Before.Inverse() * Sag);
+			// ONE THAT SLIDES leans round its feet where it is seen, and those stand off by so much.
+			const FTransform Slid = FCataclysmBodySlide::TransformNow(&Enemy);
+			Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Slid.Inverse() * Before.Inverse() * Sag * Slid);
 		}
 		if (!Its->bDown && Its->Share <= 0.0f && Its->Stopped <= 0.0f)
 		{
@@ -194,6 +204,37 @@ void FCataclysmKneel::Watch(ACharacter* Enemy)
 	}
 }
 
+void FCataclysmKneel::NotBefore(ACharacter* Enemy, float Seconds)
+{
+	UWorld* const World = Enemy ? Enemy->GetWorld() : nullptr;
+	if (!World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	auto& All = CataclysmKneelFile::GoesDownAt();
+	for (auto It = All.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+	const double Then = World->GetTimeSeconds() + Seconds;
+	double& Its = All.FindOrAdd(Enemy);
+	Its = FMath::Max(Its, Then);
+	FTimerHandle Goes;
+	World->GetTimerManager().SetTimer(Goes, FTimerDelegate::CreateWeakLambda(Enemy, [Enemy]()
+	{
+		// NOT WHILE A LATER ONE IS STILL TO COME, which asks again.
+		const double* const Still = CataclysmKneelFile::GoesDownAt().Find(Enemy);
+		if (Still && Enemy->GetWorld()->GetTimeSeconds() >= *Still - UE_KINDA_SMALL_NUMBER)
+		{
+			CataclysmKneelFile::GoesDownAt().Remove(Enemy);
+			Refresh(Enemy);
+		}
+	}), Seconds, /*bLoop=*/false);
+}
+
 void FCataclysmKneel::Refresh(ACharacter* Enemy)
 {
 	USkeletalMeshComponent* Mesh = Enemy ? Enemy->GetMesh() : nullptr;
@@ -201,7 +242,10 @@ void FCataclysmKneel::Refresh(ACharacter* Enemy)
 	{
 		return;
 	}
-	const bool bDown = Kneels(Enemy);
+	const double* const Waits = CataclysmKneelFile::GoesDownAt().Find(Enemy);
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Enemy);
+	const bool bDown = Kneels(Enemy) && !(Creature && Creature->ShowsItsOwnStun())
+		&& !(Waits && Enemy->GetWorld() && Enemy->GetWorld()->GetTimeSeconds() < *Waits);
 	UAnimSequence* Clip = bDown ? ClipFor(Mesh->GetSkeletalMeshAsset()) : nullptr;
 	CataclysmKneelFile::Sag(*Enemy, bDown && !Clip);
 

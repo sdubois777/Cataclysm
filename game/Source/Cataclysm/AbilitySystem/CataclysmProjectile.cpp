@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -315,7 +316,27 @@ void ACataclysmProjectile::TurnTheSpinningBody(float DeltaSeconds)
 	{
 		return;
 	}
-	SpinTurnedDegrees = FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	// THE LAID BODY'S HEAD GOES AHEAD, so half a turn from there the handle does.
+	SpinTurnedDegrees = bReturning && bBackHandleFirst ? 180.0f : FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	if (OnItsEdge > 0.0f)
+	{
+		if (bReturning)
+		{
+			OnItsEdge = FMath::Max(0.0f, OnItsEdge - DeltaSeconds / TipsOverInSeconds);
+		}
+		// THE FLAT TURN, STOOD UP ABOUT THE WAY IT FLIES: about its own middle it then turns as a wheel that rolls forward. AND SO LOW THAT ITS
+		// LONGEST PART CUTS A LITTLE INTO THE FLOOR.
+		constexpr float CutsInCm = 6.0f;
+		float FloorZ = static_cast<float>(GetActorLocation().Z);
+		CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), GetActorLocation(), FloorZ);
+		const UStaticMesh* const Mesh = PlaceholderBody->GetStaticMesh();
+		const float LongestCm = Mesh ? static_cast<float>((Mesh->GetBounds().BoxExtent * SpinLaid.GetScale3D().GetAbs()).GetMax()) : 0.0f;
+		const float DropCm = bTurnsOverInTheAir ? 0.0f : FMath::Max(0.0f, static_cast<float>(GetActorLocation().Z) - FloorZ - LongestCm + CutsInCm);
+		const FTransform Rolled(FQuat(FVector::UpVector, FMath::DegreesToRadians(-SpinTurnedDegrees)));
+		const FTransform Stood(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(90.0f * OnItsEdge)), FVector(0.0, 0.0, -DropCm * OnItsEdge));
+		PlaceholderBody->SetRelativeTransform(SpinLaid * Rolled * Stood);
+		return;
+	}
 	// THE LAID BODY FIRST, THEN THE TURN about the actor's vertical, which passes through the shot's centre.
 	const FTransform Turned(FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinTurnedDegrees)));
 	PlaceholderBody->SetRelativeTransform(SpinLaid * Turned);
@@ -1863,8 +1884,9 @@ bool ACataclysmProjectile::LandAndSkipOn()
 		}
 		LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
 		// NO CIRCLE IS DRAWN WHERE IT STRUCK. One was, for 0.4 seconds; the owner, 2026-12-14: "probably doesn't need to
-		// be there".
+		// be there". A SKILL MAY HAVE A LOOK FOR IT (2026-12-24).
 	}
+	OnSkipLanded.Broadcast(this, SkipStrikeRadiusCm * (bHalfAsWide ? UCataclysmAreaStrikes::HalfWidth : 1.0f));
 
 	if (SkipLandingsLeft <= 0)
 	{
@@ -2406,6 +2428,7 @@ void ACataclysmProjectile::BeginReturn()
 	// of the glance: Carom came back several metres to the side of the thrower. `TurnTowardWhereItReturns` sets the
 	// heading and the range, and `Step` asks it again every sub-step, so the shot follows a thrower who moves.
 	TurnTowardWhereItReturns(GetActorLocation());
+	OnTurnedBack.Broadcast(this);
 }
 
 FVector ACataclysmProjectile::WhereItReturnsTo() const
@@ -2465,6 +2488,11 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
 	// (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
+	// AND WHOEVER WAITS FOR IT IS TOLD IT WILL NOT COME DOWN. Not as the world itself goes. See `OnRemoved`.
+	if (!bFinishedAndSettled && EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		OnRemoved.Broadcast(this);
+	}
 	Super::EndPlay(EndPlayReason);
 }
 

@@ -448,6 +448,15 @@ public:
 	 */
 	void SetSightDarkness(float RadiusCm);
 
+	/**
+	 * The camera's exposure and vignette while sight is limited. The level's exposure is 1, so this is half a stop darker.
+	 *
+	 * IT WAS -1 AND 1 ON THE GREY CUBES. The level's own light is a stop and a half darker since 2026-12-23, and with
+	 * those a creature within the sight was as black as the picture's edge.
+	 */
+	static constexpr float LimitedSightExposure = 0.5f;
+	static constexpr float LimitedSightVignette = 0.7f;
+
 	/** The sight the camera is darkened for, or 0. For tests, which have no renderer to look at. */
 	float SightDarknessRadiusCm() const { return SightDarknessRadius; }
 
@@ -865,6 +874,9 @@ public:
 	 */
 	void HoldTheSwingRaised(float Seconds);
 
+	/** The movement a skill that lasts now gives this basic attack in place of its own (`ECataclysmMovementPart::ForTheBasic`), or null. */
+	const FCataclysmSkillMovement* BasicOfWhatLasts(FName SkillRow) const;
+
 	/**
 	 * Keeps the body in a movement `SkillRow` has for as long as it lasts (`ECataclysmMovementPart::Held`), whenever no other movement
 	 * plays, until `LetGoOfSkillMovement`. With several held at once the last one is seen, and the one before it when that is let go of.
@@ -904,8 +916,10 @@ public:
 	 * THE DRAWN BODY FLIES HERE FROM `From`, in an arc, while the character stands here already: a leap
 	 * (`UCataclysmMovementSkill::LeapSeconds`). The camera goes with it along the ground and does not rise. Nothing that strikes
 	 * or is struck moves.
+	 *
+	 * @param Bow  how far the way bows to a side at its middle, in the world, for a body that swings round something (Whip Swing). The camera goes straight.
 	 */
-	void FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm);
+	void FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm, const FVector& Bow = FVector::ZeroVector);
 
 	/** The body back where the character stands. Does nothing when it is there. */
 	void LandTheBody();
@@ -1061,6 +1075,10 @@ public:
 	 */
 	static float AttackClipPlayRate(float ClipSeconds, float SwingSeconds, float UseTime);
 
+	/** Draws the voidlings the player carries on the player's body. It changes no rule. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm")
+	TObjectPtr<class UCataclysmClingingVoidlings> ClingingVoidlings;
+
 protected:
 	virtual void InitAbilityActorInfo() override;
 
@@ -1210,6 +1228,9 @@ protected:
 
 	/** How often it is asked whether the body is free for it again, in seconds: a swing's end has begun to blend out by then. */
 	static constexpr float HeldMovementAskedEverySeconds = 0.05f;
+	/** The last skill begun, of those that still hold a movement, which has a STANCE. One that only changes the basic attack does not take a stance away. */
+	FName StanceItIsIn() const;
+
 	void KeepTheHeldMovement();
 
 	/** Whose turn it is with two weapons of one type, and when the last strike began, in the world's seconds. */
@@ -1472,6 +1493,7 @@ private:
 	FVector BoomRestsAt = FVector::ZeroVector;
 	float FliesForSeconds = 0.0f;
 	float FliesHighestCm = 0.0f;
+	FVector FliesInABow = FVector::ZeroVector;
 	double FlewOffAt = 0.0;
 
 	/** One frame of `FaceTheAimDuring`. Whether the body is still held. */

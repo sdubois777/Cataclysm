@@ -10,6 +10,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -430,6 +431,31 @@ FVector UCataclysmMovement::NearestGround(const UWorld* World, const FVector& Po
 	return Floor ? Floor->NearestGroundTo(Point, InsideCm) : Point;
 }
 
+FVector UCataclysmMovement::GroundRound(const UWorld* World, const FVector& Centre, float LeastCm, float MostCm)
+{
+	const ACataclysmDungeonFloor* Floor = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
+	FVector Farthest = Centre;
+	double FarthestCm = -1.0;
+	for (int32 Draw = 0; Draw < GroundRoundDraws; ++Draw)
+	{
+		const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
+		const float Away = FMath::FRandRange(LeastCm, MostCm);
+		const FVector Where(Centre.X + Away * FMath::Cos(Angle), Centre.Y + Away * FMath::Sin(Angle), Centre.Z);
+		if (!Floor || Floor->HasGroundUnder(Where))
+		{
+			return Where;
+		}
+		const FVector Ground = Floor->NearestGroundTo(Where, 0.0f);
+		const double Cm = FVector::DistSquared2D(Ground, Centre);
+		if (Cm > FarthestCm)
+		{
+			FarthestCm = Cm;
+			Farthest = Ground;
+		}
+	}
+	return Farthest;
+}
+
 bool UCataclysmMovement::IsOnGround(const UWorld* World, const FVector& Point)
 {
 	const ACataclysmDungeonFloor* Floor = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
@@ -490,6 +516,8 @@ bool UCataclysmMovement::LeapWithoutSticking(AActor* Actor, const FVector& Delta
 
 void UCataclysmMovement::NoteRelocatedInstantly(AActor* Character, const FVector& From)
 {
+	// WHOEVER EXCHANGES PLACES, TELEPORTS OR BLINKS IS SEEN THERE AT ONCE, also in the middle of a slide.
+	FCataclysmBodySlide::End(Character);
 	// WHATEVER PUT IT THERE, IT NEVER STAYS PAST AN OPEN EDGE. Nearly every instant move is noted here once it has
 	// ended, so a move nobody thought of, and one added later, ends on the nearest ground.
 	if (Character && !IsOnGround(Character->GetWorld(), Character->GetActorLocation()))

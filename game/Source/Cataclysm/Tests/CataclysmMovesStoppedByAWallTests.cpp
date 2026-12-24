@@ -663,14 +663,15 @@ bool FCataclysmNailDownRunsOnTest::RunTest(const FString&)
 		case ECase::Open:
 			TestEqual(TEXT("THE USER RUNS THE FULL 12 M. If not, DT_WeaponSkills may be older than the CSV"), UserAlong,
 					  12.0f * M, 10.0f);
-			TestTrue(TEXT("AND THE ENEMY LIES AT THEIR FEET, PAST THE OTHER"),
-					 FirstAlong > 9.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+			// AHEAD, at the spear's point: ruled 2026-12-24. At a wall there is no room there, and it lies at the user's feet as before.
+			TestTrue(TEXT("AND THE ENEMY LIES AHEAD OF THEM, INSIDE THE BLOW'S 1.5 M"),
+					 FirstAlong - UserAlong > Touching - 5.0f && FirstAlong - UserAlong < 1.5f * M);
 			TestTrue(TEXT("and is pinned"), UCataclysmSkillEffects::IsPinned(First));
 			break;
 		case ECase::Wall:
 			TestTrue(TEXT("THE WALL STOPS THE USER"), StoppedAtTheWall(UserAlong));
 			TestTrue(TEXT("and the enemy lies at their feet"),
-					 FirstAlong > 4.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+					 FirstAlong > 4.0f * M && FMath::Abs(UserAlong - FirstAlong) < Touching + 20.0f);
 			TestTrue(TEXT("and is pinned there"), UCataclysmSkillEffects::IsPinned(First));
 			break;
 		case ECase::Boss:
@@ -764,8 +765,8 @@ bool FCataclysmCavalryChargeRunsOnTest::RunTest(const FString&)
 			TestTrue(TEXT("the first is struck"), LostBy(First) > 0.0f);
 			TestEqual(TEXT("THE USER RUNS THE FULL 8 M. If not, DT_WeaponSkills may be older than the CSV"), UserAlong,
 					  8.0f * M, 10.0f);
-			TestTrue(TEXT("AND THE FIRST LIES AT THEIR FEET, PAST THE OTHER"),
-					 FirstAlong > 4.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+			TestTrue(TEXT("AND THE FIRST LIES AHEAD OF THEM, INSIDE THE BLOW'S 1.5 M"),
+					 FirstAlong - UserAlong > Touching - 5.0f && FirstAlong - UserAlong < 1.5f * M);
 			break;
 		case ECase::Wall:
 			TestTrue(TEXT("THE WALL STOPS THE USER"), StoppedAtTheWall(UserAlong));

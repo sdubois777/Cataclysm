@@ -99,20 +99,25 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.Mesh = CATACLYSM_WAR("GutWire_wire"), .OpenAt = FVector(0.0f, 0.0f, 80.0f), .ClosedMoved = FVector(0.0f, 0.0f, -60.0f),
 		 .Starts = 0.14f, .Lasts = 0.08f, .SetOff = ESetOff::Hidden, .bLongAsTheWire = true},
 	};
+	// A POT HOPS TO THE ENEMY IT STRIKES ROUND, hip high, and bursts there (`ECataclysmVisualMoment::HopsOut`); its lid and its earth stay at the hole. Its
+	// burst waits as long: `HOPS` in `tools/generate_war_cunning.py`.
+	static constexpr float HopsInSeconds = 0.1f;
 	// THE LID IS LIFTED A LITTLE ONCE THE MINE IS ARMED, as the page says.
 	static const FCataclysmBodyPart Mine[] = {
 		{.Mesh = CATACLYSM_WAR("Mine_earth"), .ClosedMoved = FVector(0.0f, 0.0f, -6.0f), .ClosedSize = 0.6f, .Lasts = 0.15f},
 		{.Mesh = CATACLYSM_WAR("Mine_pot"), .OpenAt = FVector(0.0f, 0.0f, -14.0f), .SetOff = ESetOff::MovesAndIsHidden,
-		 .SetOffMoved = FVector(0.0f, 0.0f, 60.0f), .SetOffSeconds = 0.1f},
+		 .SetOffMoved = FVector(0.0f, 0.0f, 90.0f), .SetOffTurned = FRotator(0.0f, 60.0f, 0.0f), .SetOffSeconds = HopsInSeconds, .bSetOffToTheEnemy = true},
 		{.Mesh = CATACLYSM_WAR("Mine_lid"), .OpenAt = FVector(0.0f, 0.0f, 4.5f), .ClosedMoved = FVector(0.0f, 0.0f, -3.5f),
-		 .ClosedTurned = FRotator(0.0f, 40.0f, 0.0f), .Lasts = 0.12f, .Opens = EOpens::AsArmed, .SetOff = ESetOff::MovesAndIsHidden,
-		 .SetOffMoved = FVector(0.0f, 0.0f, 60.0f), .SetOffSeconds = 0.1f},
+		 .ClosedTurned = FRotator(0.0f, 40.0f, 0.0f), .Lasts = 0.12f, .Opens = EOpens::AsArmed, .SetOff = ESetOff::Moves,
+		 .SetOffMoved = FVector(-24.0f, 7.0f, 0.0f), .SetOffTurned = FRotator(170.0f, 0.0f, 0.0f), .SetOffSeconds = 0.25f},
 	};
 	static const FCataclysmBodyPart KnifePot[] = {
 		{.Mesh = CATACLYSM_WAR("KnifePot_pot"), .ClosedMoved = FVector(0.0f, 0.0f, 40.0f), .ClosedTurned = FRotator(0.0f, -120.0f, 0.0f),
-		 .Lasts = 0.12f},
+		 .Lasts = 0.12f, .SetOff = ESetOff::MovesAndIsHidden, .SetOffMoved = FVector(0.0f, 0.0f, 45.0f), .SetOffSeconds = HopsInSeconds,
+		 .bSetOffToTheEnemy = true},
 		{.Mesh = CATACLYSM_WAR("KnifePot_knives"), .OpenAt = FVector(0.0f, 0.0f, 15.0f), .ClosedSize = 0.62f, .Lasts = 0.1f,
-		 .Opens = EOpens::AsArmed, .SetOff = ESetOff::Hidden},
+		 .Opens = EOpens::AsArmed, .SetOff = ESetOff::MovesAndIsHidden, .SetOffMoved = FVector(0.0f, 0.0f, 45.0f), .SetOffSeconds = HopsInSeconds,
+		 .bSetOffToTheEnemy = true},
 		{.Mesh = CATACLYSM_WAR("KnifePot_lid"), .OpenAt = FVector(-18.0f, 0.0f, 33.0f), .ClosedMoved = FVector(0.0f, 0.0f, 40.0f),
 		 .Lasts = 0.12f, .SetOff = ESetOff::Moves, .SetOffMoved = FVector(-14.0f, 0.0f, -28.0f),
 		 .SetOffTurned = FRotator(165.0f, 0.0f, 0.0f), .SetOffSeconds = 0.3f},
@@ -209,6 +214,10 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.Mesh = CATACLYSM_WAR("StandingSword_rut"), .ClosedMoved = FVector(0.0f, 0.0f, -8.0f), .Lasts = 0.1f},
 		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Starts = 0.05f, .Lasts = 0.15f},
 	};
+	// THE WHIP'S HANDLE, rammed upright into the floor. The bladed lash that turns round it is `CataclysmWarCunningLooks.cpp`'s.
+	static const FCataclysmBodyPart WhipPost[] = {
+		{.Mesh = CATACLYSM_WAR("WhipPost_post"), .ClosedMoved = FVector(0.0f, 0.0f, 40.0f), .Lasts = 0.08f},
+	};
 
 	static const TCHAR* const ATrap = TEXT("SkillTrap");
 	static const FCataclysmMinionBody Rows[] = {
@@ -230,6 +239,7 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWall, .Parts = ShieldWall},
 		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWallRound, .Parts = ShieldWallRound},
 		{.SkillRow = TEXT("War_Greatsword_Special"), .TypeName = FCataclysmMinionBodies::StandingSword, .Parts = StandingSword},
+		{.SkillRow = TEXT("War_Whip_Ultimate"), .TypeName = FCataclysmMinionBodies::WhipPost, .Parts = WhipPost},
 	};
 	return Rows;
 }

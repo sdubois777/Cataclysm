@@ -85,10 +85,13 @@ def model(name: str):
 
 def material(name: str):
     _, move, skin, both_sides = moves.ALL[name]
+    # WHAT IS AS THIN AS SMOKE is seen through; everything else is solid with holes.
+    thin = name in getattr(moves, "SEEN_THROUGH", ())
     replace(f"{fx.MATERIALS}/M_War_{name}")
     made = fx.create(f"M_War_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
-    for key, value in {"used_with_instanced_static_meshes": True, "tangent_space_normal": False, "blend_mode": unreal.BlendMode.BLEND_MASKED,
-                       "two_sided": both_sides}.items():
+    for key, value in {"used_with_instanced_static_meshes": True, "tangent_space_normal": False,
+                       "blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT if thin else unreal.BlendMode.BLEND_MASKED, "two_sided": both_sides,
+                       **({"translucency_lighting_mode": unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL} if thin else {})}.items():
         fx.set_and_check(made, key, value)
     g = fx.Graph(made)
     when, shape = (g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=at,
@@ -120,7 +123,7 @@ def material(name: str):
     into = unreal.MaterialProperty
     g.out(turned(g, (its, "return"), True), into.MP_WORLD_POSITION_OFFSET)
     for out, where in (("return", into.MP_BASE_COLOR), ("Glow", into.MP_EMISSIVE_COLOR), ("Skin", into.MP_NORMAL), ("Rough", into.MP_ROUGHNESS),
-                       ("Metal", into.MP_METALLIC), ("Cover", into.MP_OPACITY_MASK)):
+                       ("Metal", into.MP_METALLIC), ("Cover", into.MP_OPACITY if thin else into.MP_OPACITY_MASK)):
         g.out((look, out), where)
     g.out(g.number(0.5 if name == "Cut" else 0.25), into.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)

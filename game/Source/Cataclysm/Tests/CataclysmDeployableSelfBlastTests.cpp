@@ -24,6 +24,8 @@
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -336,6 +338,45 @@ namespace CataclysmDeployableSelfBlastTest
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, \
 		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
 	bool TestClass::RunTest(const FString& Parameters)
+
+// ==========================================================================
+// 0. The wearer is struck at an arm too, as an enemy is. Issue #3032
+// ==========================================================================
+
+CATACLYSM_DEPLOYABLE_SELF_BLAST_TEST(FCataclysmDeployableSelfBlastArmTest,
+	"Cataclysm.DeployableSelfBlast.AWearerIsStruckAtAnArmTheBlastReaches")
+{
+	using namespace CataclysmDeployableSelfBlastTest;
+
+	FDeployableSelfBlastWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	FDeployableSelfBlastRig Rig(Scope.World, FVector(3.0f * M, 0.0f, 0.0f));
+	if (!Rig.IsUsable(*this, ECataclysmAbilitySlot::Ultimate))
+	{
+		return false;
+	}
+	Rig.Holds({DeployableSelfBlastConverts(TEXT("Slot.Ultimate")), DeployableSelfBlastFlag()});
+	ACataclysmMinion* Gadget = DeployableSelfBlastPlace(*this, Rig, ECataclysmAbilitySlot::Ultimate, FVector::ZeroVector);
+	const int32 Hand = Rig.Player->GetMesh()->GetBoneIndex(TEXT("hand_r"));
+	if (!Gadget || !TestTrue(TEXT("set-up: the player's model has a right hand"), Hand != INDEX_NONE))
+	{
+		return false;
+	}
+	// A SMALL CAPSULE, so that nothing but the hand is where the blast is.
+	Rig.Player->GetCapsuleComponent()->SetCapsuleSize(10.0f, 10.0f);
+	const FVector At = Rig.Player->GetMesh()->GetBoneTransform(Hand).GetLocation();
+	TestTrue(TEXT("set-up: the hand is more than 20 cm from the middle"),
+			 FVector::Dist2D(At, Rig.Player->GetActorLocation()) > 20.0);
+	TestTrue(TEXT("a blast of 5 cm at the hand strikes the wearer"),
+			 UCataclysmDeployableSelfBlast::WearerInSphere(Scope.World, Rig.Player, Gadget, At, 5.0f) == Rig.Player);
+	TestNull(TEXT("and one two metres above it does not"),
+			 UCataclysmDeployableSelfBlast::WearerInSphere(Scope.World, Rig.Player, Gadget,
+														   At + FVector(0.0f, 0.0f, 2.0f * M), 5.0f));
+	return true;
+}
 
 // ==========================================================================
 // 1. Inside its gadget's area strike, the wearer is struck; outside it, or without the row, nobody is (B1, B2)

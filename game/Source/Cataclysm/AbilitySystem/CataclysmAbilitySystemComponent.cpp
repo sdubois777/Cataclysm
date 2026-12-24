@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
+#include "AbilitySystem/CataclysmWarCunningLooks.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 // For ON_SCOPE_EXIT, which drains the queued deaths after the depth guard ends.
 #include "Misc/ScopeExit.h"
@@ -421,13 +422,76 @@ void UCataclysmAbilitySystemComponent::KeepThePress(const FGameplayAbilitySpecHa
 	SavedPlacing.Reset();
 }
 
+bool UCataclysmAbilitySystemComponent::EndAUseNothingWillEnd(const FGameplayAbilitySpecHandle Handle)
+{
+	const FGameplayAbilitySpec* const Spec = FindAbilitySpecFromHandle(Handle);
+	const UCataclysmSkillTemplate* const Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!Skill || !Spec->IsActive())
+	{
+		return false;
+	}
+	const bool bOnlyCounted = !Skill->IsActive();
+	if (!bOnlyCounted && !Skill->NothingWillEndThisUse())
+	{
+		return false;
+	}
+
+	++PressesUnanswered;
+	const FString Line = bOnlyCounted
+		? FString::Printf(TEXT("PRESS UNANSWERED: %s in %s is counted as running and does not run"), *Skill->SkillName,
+						  *CataclysmAbilitySlots::Tag(Skill->Slot).ToString())
+		: TEXT("PRESS UNANSWERED: ") + Skill->PressUnansweredLine();
+	if (GIsAutomationTesting)
+	{
+		UE_LOG(LogCataclysm, Error, TEXT("%s"), *Line);
+	}
+	else
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("%s"), *Line);
+	}
+
+	if (!bOnlyCounted)
+	{
+		CancelAbilityHandle(Handle);
+	}
+	if (FGameplayAbilitySpec* const Left = FindAbilitySpecFromHandle(Handle); Left && Left->IsActive())
+	{
+		const UGameplayAbility* const Instance = Left->GetPrimaryInstance();
+		if (Instance && !Instance->IsActive())
+		{
+			Left->ActiveCount = 0;
+			MarkAbilitySpecDirty(*Left);
+		}
+	}
+	return true;
+}
+
+void UCataclysmAbilitySystemComponent::EndUsesNothingWillEnd(const FGameplayAbilitySpecHandle Asked)
+{
+	EndAUseNothingWillEnd(Asked);
+	if (!WholeRunsInUse.IsEmpty())
+	{
+		for (const FGameplayAbilitySpecHandle& Running : WholeRunsInUse.Array())
+		{
+			EndAUseNothingWillEnd(Running);
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 {
 	TArray<FGameplayAbilitySpecHandle> ToActivate;
 	ToActivate.Reserve(InputPressedSpecHandles.Num());
 
+	// A USE THAT NOTHING IS LEFT TO END ENDS AS A KEY ASKS FOR IT, or for a skill that waits for it.
+	if (!InputPressedSpecHandles.IsEmpty() || SavedPress.IsValid())
+	{
+		EndUsesNothingWillEnd();
+	}
+
 	for (const FGameplayAbilitySpecHandle& Handle : InputPressedSpecHandles)
 	{
+		EndAUseNothingWillEnd(Handle);
 		FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(Handle);
 		if (!Spec || !Spec->Ability)
 		{
@@ -435,6 +499,14 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		}
 
 		Spec->InputPressed = true;
+
+		// A HELD KEY IS NO PRESS OF AN AURA, neither to switch it on nor off (`AnswersOnlyAFreshPress`). A press kept for a
+		// leap's landing is one, whether or not its key is still down.
+		if (const UCataclysmSkillTemplate* const Switched = Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance());
+			Switched && !KeysJustDown.Contains(Handle) && SavedPress != Handle && Switched->AnswersOnlyAFreshPress(this))
+		{
+			continue;
+		}
 
 		if (Spec->IsActive())
 		{
@@ -534,6 +606,19 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		{
 			KeepThePress(Handle, Pressed->SkillName);
 			continue;
+		}
+		// NOR DOES A HELD KEY BEGIN ITS SKILL AGAIN INSIDE THAT SKILL'S OWN SWING WHILE ANOTHER SKILL'S PRESS WAITS FOR IT. A cooldown no
+		// longer than the swing let it, each time before the swing was over, and the other key stayed without an answer: Thrown Axe
+		// beside a Heavy, three uses in a row (2026-12-24). When nobody waits it begins as its cooldown ends, as before.
+		if (Pressed && SavedPress.IsValid() && SavedPress != Handle && !KeysJustDown.Contains(Handle)
+			&& !Pressed->NeverWaitsForAnotherSkill())
+		{
+			const UWorld* const World = GetWorld();
+			const float* const ItsOwnEnds = SwingsInUse.Find(Handle);
+			if (World && ItsOwnEnds && World->GetTimeSeconds() < *ItsOwnEnds)
+			{
+				continue;
+			}
 		}
 
 		// Remote activation is left on, which is what makes this work off the
@@ -5154,6 +5239,12 @@ void UCataclysmAbilitySystemComponent::NoteEvaded(const AActor* Attacker, bool b
 		KindOfBlow.AddTag(MeleeOrRanged);
 	}
 
+	// AND SEEN, for one who stands in smoke of its own: the blow tears a hole in that.
+	if (const AActor* const Self = GetAvatarActor(); Self && Attacker)
+	{
+		FCataclysmWarCunningLooks::TearTheSmoke(*Self, *Attacker);
+	}
+
 	ActOnEvent(FName(TEXT("dodge")), &KindOfBlow, /*EventAmount=*/0.0f, /*bLanded=*/true, Attacker);
 }
 
@@ -6715,6 +6806,10 @@ int32 UCataclysmAbilitySystemComponent::RaiseSpentSoulsHusks(int32 Count)
 	const float OutCm = 150.0f;
 	const float FirstDegrees = FMath::FRandRange(0.0f, 360.0f);
 	FCollisionQueryParams Ignoring(SCENE_QUERY_STAT(SpentSoulsRise), /*bTraceComplex=*/false, Player);
+	// WALLS ONLY. The node says "Every 10 Fervour you spend creates a Risen minion." and names no creature in the way.
+	// Until 2026-12-23 every character on the line stopped it too, with its capsule and with its arms.
+	FCollisionResponseParams PastCharacters;
+	PastCharacters.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
 	int32 Rose = 0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -6722,7 +6817,7 @@ int32 UCataclysmAbilitySystemComponent::RaiseSpentSoulsHusks(int32 Count)
 		FVector Where = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * OutCm;
 		// SHORT OF THE FIRST WALL ON THE WAY, half a metre back from it, so no husk rises inside one.
 		FHitResult Wall;
-		if (World->LineTraceSingleByChannel(Wall, From, Where, ECC_WorldStatic, Ignoring))
+		if (World->LineTraceSingleByChannel(Wall, From, Where, ECC_WorldStatic, Ignoring, PastCharacters))
 		{
 			Where = From + (Wall.Location - From).GetSafeNormal2D() * FMath::Max(0.0f, Wall.Distance - 50.0f);
 		}
@@ -12716,7 +12811,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					if (UCataclysmSkillEffects::DealRemainingDamageOverTime(
 							Self, const_cast<AActor*>(EventTarget), Action.Percent, Action.Ailment, /*bEndEach=*/false) > 0)
 					{
-						FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						const UCataclysmSkillTemplate* const Its = SkillARowNames(Action);
+						if (!Its || !Its->DrawWhatBurstOut(*EventTarget, Stood))
+						{
+							FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						}
 					}
 				}
 				NoteTriggerFired(Action);
@@ -13256,7 +13355,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				NoteTriggerFired(Action);
 				if (Action.bKnockBackTarget)
 				{
+					const FVector Stood = Other->GetActorLocation();
 					UCataclysmSkillEffects::ApplyKnockback(Self, Other, Action.Percent * 100.0f);
+					if (const UCataclysmSkillTemplate* const Its = SkillARowNames(Action))
+					{
+						Its->ShowWhomARowPushed(*Other, Stood);
+					}
 				}
 				else if (const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Other))
 				{
@@ -13894,6 +13998,18 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (bRolledOnAny)
 				{
 					NoteTriggerFired(Action);
+				}
+				// AND IT IS SEEN ON THEM AS THE SKILL'S OWN WOUND, where a use of a skill the row names rolled it (Blood Frenzy's).
+				if (const FCataclysmAilmentKind* const Kind = !EventTarget && !Action.RequiredTags.IsEmpty() ? UCataclysmAilments::KindWithTag(Action.Ailment) : nullptr)
+				{
+					for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+					{
+						if (const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+							Skill && Skill->IsActive() && Skill->SkillTags.HasAll(Action.RequiredTags))
+						{
+							Skill->DrawWhatARowLaid(Rolled, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+						}
+					}
 				}
 			}
 			continue;
