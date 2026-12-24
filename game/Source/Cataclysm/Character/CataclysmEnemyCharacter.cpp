@@ -889,9 +889,10 @@ void ACataclysmEnemyCharacter::StepTheClimb(float Seconds)
 		EndTheClimb();
 		return;
 	}
+	// NOT AS A TELEPORT, as its beginning and its end are: one in every frame tells the renderer each time that nothing has moved, and
+	// the edge smoothing then draws older pictures of the body into the climb.
 	const FVector Here = GetActorLocation();
-	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - ClimbDepthNow()),
-					 /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - ClimbDepthNow()), /*bSweep=*/false);
 }
 
 void ACataclysmEnemyCharacter::EndTheClimb()
