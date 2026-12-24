@@ -64,7 +64,7 @@ def void_stone():
     """The floor of the Void: dark grey stone, a little violet in it."""
     n = kit.Nodes("void_stone")
     fine, wide = n.noise(1.4, 7, 0.72), n.noise(14, 5, 0.6)
-    c = n.mix((0.026, 0.024, 0.029), (0.086, 0.081, 0.092), n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
+    c = n.mix((0.016, 0.015, 0.018), (0.056, 0.052, 0.061), n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
     c = n.mix(c, (0.012, 0.010, 0.014), n.layer("deep"))
     slime = n.layer("slime")
     c = n.mix(c, (0.010, 0.008, 0.012), slime)

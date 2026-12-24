@@ -282,14 +282,19 @@ def vertebra(big=1.0):
     return f
 
 
-def coffin(long=95, wide=34, deep=22):
-    """The boards of a narrow coffin, its head end up at +z: walls and lid as fields."""
+def coffin(long=95, wide=34, deep=22, closed=False):
+    """The boards of a narrow coffin, its head end up at +z: closed walls, a floor at +y and, if `closed`, a lid with a little overhang at -y."""
     f = Field((-wide / 2 - 2, -deep / 2 - 2, -long / 2 - 2), (wide / 2 + 2, deep / 2 + 2, long / 2 + 2), 0.7)
     outline = [(-0.32, -0.5), (0.32, -0.5), (0.5, 0.24), (0.30, 0.5), (-0.30, 0.5), (-0.5, 0.24)]
     for (a, b), (c, d) in zip(outline, outline[1:] + outline[:1], strict=True):
         p, q = np.array((a * wide, 0, b * long)), np.array((c * wide, 0, d * long))
-        for y in np.linspace(-deep / 2 + 1.5, deep / 2 - 1.5, 5):
+        # CLOSE TOGETHER, or the walls are a row of rods with gaps between them.
+        for y in np.linspace(-deep / 2 + 1.5, deep / 2 - 1.5, max(5, int(deep / 1.7))):
             f.add(Cone(p + (0, y, 0), q + (0, y, 0), 1.6, 1.6), 0.8)
+    for y, over in ((deep / 2 - 1.5, 0.0),) + (((-deep / 2, 1.2),) if closed else ()):
+        for z in np.arange(-0.5 * long, 0.5 * long + 0.1, 1.7):
+            half = np.interp(z / long, (-0.5, 0.24, 0.5), (0.32, 0.5, 0.30)) * wide + over
+            f.add(Cone((-half, y, z), (half, y, z), 1.5, 1.5), 0.8)
     return f
 
 

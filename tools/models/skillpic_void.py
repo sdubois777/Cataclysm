@@ -324,13 +324,13 @@ def long_dark():
         thing.matrix_world = kit.Matrix.Scale(0.62, 4) @ thing.matrix_world
     way = np.array((0.62, -0.75, 0.05))
     blade(shapes.spear(), frame(way, (0.7, 0.6, 0.2)), np.array((-26.0, 24, 58)), 0.62, bright=2.8)
-    for k in range(7):
-        a = 2 * np.pi * k / 7 + 0.3
+    for k in range(5):
+        a = 2 * np.pi * k / 5 + 0.95
         spot = np.array((78 * np.cos(a), 78 * np.sin(a), 0))
-        v.dark_body("stands", _rotation((0, 0, np.degrees(a) - 90)), spot, 0.62, 0.8)
-        light(spot + (13 * np.cos(a), 13 * np.sin(a), 6), 2.2e4, 5, v.VIOLET)
+        v.dark_body("stands", _rotation((0, 0, np.degrees(a) - 90)), spot, 0.70, 0.5)
+        light(spot + (15 * np.cos(a), 15 * np.sin(a), 10), 3.0e4, 5, v.VIOLET)
     # THE LIGHT IN THE MIDDLE falls steeply on the floor that is still bare.
-    light((-20, -20, 150), 1.6e5, 14, (0.93, 0.95, 1.0))
+    light((-20, -20, 150), 7.0e5, 14, (0.93, 0.95, 1.0))
     v.lights((0, 0, 20), 150, 0.5, 0.2, 0.15)
     kit.camera((0, -200, 395), (0, -4, 4), 27)
 

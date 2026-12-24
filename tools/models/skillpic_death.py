@@ -487,7 +487,7 @@ def nightshade():
     rng = np.random.default_rng(8)
     n = kit.Nodes("juice")
     fine = n.noise(1.2, 5, 0.6)
-    n.set(Base_Color=n.mix((0.010, 0.022, 0.006), (0.040, 0.075, 0.018), n.fit(fine, 0.35, 0.65)), Roughness=0.10, Specular_IOR_Level=0.8, Normal=n.bump(n.noise(2.6, 4, 0.6), 0.25))
+    n.set(Base_Color=n.mix((0.005, 0.010, 0.004), (0.017, 0.030, 0.010), n.fit(fine, 0.35, 0.65)), Roughness=0.10, Specular_IOR_Level=0.8, Normal=n.bump(n.noise(2.6, 4, 0.6), 0.25))
     juice = n.material
     foot = np.array((0.0, 0, -13))
     for k in range(46):
@@ -624,25 +624,21 @@ def exhume():
 
 
 def open_grave():
-    """From above: the ground has fallen in to a wide pit; old coffins stick out of its walls."""
+    """Down into a wide pit where the ground has fallen in; old coffins stick far out of its walls, one of them hangs askew."""
     x, y = s.grid((-150, -150), (150, 150), 0.9)
     at = np.stack((x, y, 0 * x), -1)
     r = np.hypot(x, y) + 9 * noise(at, 34, 3) + 4 * noise(at, 11, 4)
     into = np.clip((92 - r) / 20, 0, 1)
     z = 3.0 * ridges(at, 22, 7) * (1 - 0.4 * into) - 105 * into**0.8 - 3 * noise(at, 7, 5) * into + 7 * np.exp(-(((r - 98) / 7) ** 2))
     s.ground(x, y, z, g.earth(1.25), rime=0 * x, fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((np.hypot(x, y) - 118) / 26, 0, 1))
-    rng = np.random.default_rng(4)
-    for k in range(5):
-        a = 2 * np.pi * (k + 0.35) / 5 + rng.uniform(-0.12, 0.12)
-        inward = np.array((-np.cos(a), -np.sin(a), rng.uniform(-0.50, -0.10)))
-        turn = frame(inward, (-np.sin(a), np.cos(a), rng.uniform(-0.5, 0.5)))
-        spot = np.array((np.cos(a) * 86, np.sin(a) * 86, rng.uniform(-62, -24)))
-        s.solid("coffin", g.coffin(104, 46, 28), g.old_wood(2.2), (0.5, 4), turn, spot)
-        if k in (1, 3):
-            g.skeleton({"upperarm_l": (0.2, -0.2, 1), "forearm_l": (0.1, -0.3, 1), "upperarm_r": (-0.2, -0.2, 1), "forearm_r": (0, -0.4, 1)}, turn, spot - inward * 62, 0.86, only=("skull", "jaw", "arm_", "hand_", "metac", "prox", "midd", "dist", "spine", "ripc", "clav", "shou"))
+    for degrees, high, down, lean, out in ((8, -30, -0.30, 0.10, 74), (52, -44, -0.12, -0.18, 70), (97, -22, -0.42, 0.30, 72), (141, -50, -0.10, 0.06, 68), (176, -26, -0.55, -0.35, 74)):
+        a = np.radians(degrees)
+        inward = np.array((-np.cos(a), -np.sin(a), down))
+        turn = frame(inward, (-np.sin(a), np.cos(a), lean))
+        s.solid("coffin", g.coffin(112, 52, 32, True), g.old_wood(2.0), (0.5, 4), turn, np.array((np.cos(a) * out, np.sin(a) * out, high)))
     g.light((0, 0, -60), 1.6e5, 24)
     g.cold_lights((0, 0, 0), 220, 2.2)
-    kit.camera((0, -150, 395), (0, -6, -24), 34)
+    kit.camera((0, -315, 285), (0, 4, -26), 31)
 
 
 def shallow_graves():

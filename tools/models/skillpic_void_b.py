@@ -571,7 +571,13 @@ def dent():
     def bowl(x, y):
         r = np.hypot(x, y)
         return np.where(r < 62, -np.sqrt(np.clip(74**2 - r**2, 0, None)) + np.sqrt(74**2 - 62.0**2), 0) * 0.98 + 2.6 * np.exp(-(((r - 65) / 6.0) ** 2))
-    v.floor((0, 0), (135, 120), extra=bowl, step=0.8, cell=17, crack=0.35, slime_=lambda x, y: 0.55 * np.exp(-((np.hypot(x, y) / 46) ** 4)) * np.clip(0.5 + noise(np.stack((x, y, 0 * x), -1), 15, 3) * 1.6, 0, 1))
+
+    def runs(x, y):
+        # IT HAS RUN DOWN the wall of the hollow in streams of unequal length.
+        r, a = np.hypot(x, y), np.arctan2(y, x)
+        long = 40 + 26 * noise(np.stack((7 * np.cos(a), 7 * np.sin(a), 0 * a), -1), 1.6, 4)
+        return np.clip((long - r) / 3, 0, 1)
+    v.floor((0, 0), (135, 120), extra=bowl, step=0.8, cell=17, crack=0.35, slime_=runs)
     # THE SLIME is level and shines.
     x, y = s.grid((-46, -46), (46, 46), 0.6)
     r = np.hypot(x, y) + 2.6 * noise(np.stack((x, y, 0 * x), -1), 12, 6)
@@ -580,9 +586,9 @@ def dent():
         q = np.linspace(-0.2, 1, 12)
         c, f, _ = tube_mesh(np.array((x0, y0, -28.6)) + np.outer(q, (0, 0, size * 0.75)), size * np.sqrt(np.clip(1 - np.clip(q, 0, 1) ** 2, 0.01, 1)), 24)
         kit.new_mesh("bubble", c, f).data.materials.append(v.wet(1.2, 0.05))
-    light((4, 16, -14), 0.8e4, 12, v.VIOLET)
-    v.lights((0, 0, 0), 140, 2.0, 0.35, 0.12)
-    s.straight_view(156, (0, 0, -8), 42)
+    light((10, 30, 6), 1.6e4, 5, v.VIOLET)
+    v.lights((0, 0, 0), 140, 2.9, 0.35, 0.12)
+    s.straight_view(150, (0, 0, -8), 35)
 
 
 # the aura -------------------------------------------------------------------------------------------------------------------------------------

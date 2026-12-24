@@ -356,17 +356,18 @@ def grave_mouth():
     g.earth_floor((0, 0), (110, 95), extra=lips, step=0.7, rough=1.2)
     rng = np.random.default_rng(6)
     bone = g.old_bone(1.3)
-    for k in range(22):
-        a = 2 * np.pi * k / 22 + rng.uniform(-0.05, 0.05)
+    for k in range(15):
+        a = 2 * np.pi * k / 15 + rng.uniform(-0.05, 0.05)
         spot = np.array((45 * np.cos(a) * 1.04, 28 * np.sin(a) * 1.05 + 3 * np.cos(45 * np.cos(a) / 16), 5.0))
         inward = np.array((-np.cos(a) * 0.8, -np.sin(a) * 0.8, 0.85))
-        corners, faces = s.hull(shapes.spike(rng, rng.uniform(10, 19), rng.uniform(1.6, 2.6)), 0.0)
+        corners, faces = s.hull(shapes.spike(rng, rng.uniform(13, 27), rng.uniform(2.4, 3.6)), 0.0)
         kit.new_mesh("tooth", corners @ frame(inward, (0.3, 0.8, 0.2)).T + spot, faces).data.materials.append(bone)
     for k, (x, y, z) in enumerate(((-3, 0, 36), (19, 4, 54), (-24, 6, 58), (4, 2, 76), (33, 4, 82))):
         t = np.linspace(0, 1, 40)
         way = np.array((x, y, z)) * (1 - 0.55 * t[:, None]) + np.stack((3 * np.sin(5 * t + k), 0 * t, 0 * t), 1)
-        wisp(way, np.interp(t, (0, 0.07, 0.25, 1), (4.5, 6.0, 2.6, 0.2)), back=0.80)
-        s.fuel_tube(np.array((x, y - 1, z)) + np.linspace(-1, 1, 7)[:, None] * (0, 0, 2.6), 3.2 * np.sqrt(np.clip(1.05 - np.linspace(-1, 1, 7) ** 2, 0.02, 1)), line=0.9, front=0.6)
+        wisp(way, np.interp(t, (0, 0.06, 0.25, 1), (1.6, 2.6, 1.3, 0.1)), back=0.75)
+        s.fuel_tube(np.array((x, y - 1, z)) + np.linspace(-1, 1, 7)[:, None] * (0, 0, 1.4), 1.6 * np.sqrt(np.clip(1.05 - np.linspace(-1, 1, 7) ** 2, 0.02, 1)), line=1.5, front=0.5)
+        g.light((x, y - 5, z), 2.2e3, 2)
     g.light((0, 6, -34), 1.6e4, 10)
     g.light((0, -4, 40), 8e3, 8)
     g.cold_lights((0, 0, 20), 100, 1.8)
@@ -401,8 +402,8 @@ def hungering_soul():
     """A starved pale face bites into an enemy's dark chest; its torn tail streams behind."""
     g.dark_enemy("pierced", _rotation((0, 0, 64)), (22, 0, -84), 1.15, 1.5)
     rng = np.random.default_rng(5)
-    turn = frame((0.12, 0.0, 1.0), (0.55, 0.83, 0))   # it looks at the chest, a little toward us
-    g.put_face(turn, np.array((-13.0, -14, 7)), 1.7, 1.0, g.ghostly(0.9), 44, rng)
+    turn = frame((0.30, 0.0, 1.0), (0.90, 0.44, 0))   # it bites in from the front and half looks at us: from the side nobody sees a face
+    g.put_face(turn, np.array((-5.0, -34, 6)), 1.75, 1.0, g.ghostly(0.9), 44, rng)
     for k in range(7):
         t = np.linspace(0, 1, 50)
         wisp(np.stack((-24 - 40 * t, 10 + 0 * t, 12 - 4 * k + 5 * np.sin(5 * t + k)), 1), np.interp(t, (0, 0.3, 1), (0.8, 2.0, 0.1)), back=0.40)
