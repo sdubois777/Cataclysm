@@ -104,7 +104,7 @@ void ACataclysmDroppedEyeCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 	Super::BeginEnemyAbilityWindUp(Index, Target);
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	FindTheLane(Brain && Brain->WindingUpAbility == Index ? Brain->WindUpAimedAt : FeetOf(Target ? Target : this));
-	MarkUntilTheStrike(Index, ACataclysmTelegraphMarker::ShowLine(
+	MarkUntilTheStrike(Index, ACataclysmTelegraphMarker::ShowNarrowLine(
 		this, LaneFrom, LaneTo, LaneHalfWidthCm, LaneWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
 

@@ -221,6 +221,16 @@ bool FCataclysmTelegraphMarkerRefusesWhatIsNotATelegraph::RunTest(const FString&
 			Caster, FVector::ZeroVector, FVector(10.0f * M, 0.0f, 0.0f),
 			ACataclysmBruteCharacter::DesignedMeleeReachCm, 1.0f));
 
+	// UNLESS THE ATTACK SAYS THAT ITS LANE IS NARROW ON PURPOSE.
+	TestNotNull(TEXT("a lane 80 cm wide is drawn for an attack that asks for a narrow one"),
+		ACataclysmTelegraphMarker::ShowNarrowLine(
+			Caster, FVector::ZeroVector, FVector(8.0f * M, 0.0f, 0.0f),
+			ACataclysmTelegraphMarker::SmallestLaneHalfWidthCm, 1.0f));
+	TestNull(TEXT("and a narrower one is not"),
+		ACataclysmTelegraphMarker::ShowNarrowLine(
+			Caster, FVector::ZeroVector, FVector(8.0f * M, 0.0f, 0.0f),
+			ACataclysmTelegraphMarker::SmallestLaneHalfWidthCm - 1.0f, 1.0f));
+
 	// ONE CENTIMETRE EITHER SIDE OF THE FLOOR, so the boundary itself is
 	// checked rather than only a value far below it.
 	TestNull(TEXT("a hair under the floor draws nothing"),

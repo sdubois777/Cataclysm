@@ -591,6 +591,8 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherLaneTest, "Cataclysm.Watcher.ADroppedEye
 	int32 Lanes = 0;
 	float Before = Fight.PlayersHealth();
 	float LastLoss = 0.0f;
+	int32 Marked = 0;
+	bool bWasMarked = false;
 	PassWithTheEyes(Fight, Boss, 14.9f, [&]
 	{
 		Fight.HealThePlayerNoMore();
@@ -600,10 +602,13 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherLaneTest, "Cataclysm.Watcher.ADroppedEye
 		{
 			++Lanes;
 			LastLoss = Before - Now;
+			Marked += bWasMarked ? 1 : 0;
 		}
 		Before = Now;
+		bWasMarked = Warnings(Fight.Room.World).Num() > 0;
 	});
 	TestEqual(TEXT("**three lanes strike one who stands still**"), Lanes, 3);
+	TestEqual(TEXT("**and the floor was marked before each**"), Marked, 3);
 	// WITHIN ONE PER CENT, because a refresh of the player's stats lets one step's healing through in the lane's own step.
 	TestTrue(FString::Printf(TEXT("each half of a stamp: %.3f of %.3f"), LastLoss, Stamp),
 			 FMath::Abs(LastLoss - Stamp * 0.5f) <= Stamp * 0.01f);
