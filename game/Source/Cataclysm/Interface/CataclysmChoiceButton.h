@@ -7,6 +7,7 @@
 #include "CataclysmChoiceButton.generated.h"
 
 class UButton;
+class UImage;
 class UTextBlock;
 
 /** Which option was clicked, by the name the screen knows it as. */
@@ -157,6 +158,19 @@ public:
 	const FLinearColor& GetMarkColour() const { return MarkColour; }
 	bool HasMarkColour() const { return bHasMarkColour; }
 
+	/**
+	 * Show this picture to the left of the label: the skills page's, for a skill that has one (`FCataclysmSkillPictures`).
+	 * An empty path shows none, which is what every other screen's button does. SAFE TO CALL BEFORE THE WIDGET IS
+	 * CONSTRUCTED, like `SetChoice`. The picture loads in the background, so the page opens without it and never waits.
+	 */
+	void SetPicture(const FString& Path);
+
+	/** What `SetPicture` last gave. For tests. */
+	const FString& GetPicture() const { return PicturePath; }
+
+	/** How large that picture is, in the units the Widget Blueprint is laid out in. */
+	static constexpr float PictureSize = 44.0f;
+
 	/** Whether the label is drawn dimmed by `SetDimmed`. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Creation")
 	bool IsDimmed() const { return bDimmed; }
@@ -241,6 +255,17 @@ private:
 	/** What `SetMarkColour` was last told, and whether it was told at all. */
 	FLinearColor MarkColour = FLinearColor::White;
 	bool bHasMarkColour = false;
+
+	/** Makes, fills or hides the picture beside the label. */
+	void RefreshPicture();
+
+	/** What `SetPicture` was last told, and what the image shows now. */
+	FString PicturePath;
+	FString PictureShown;
+
+	/** Made the first time there is a picture, so that no other screen's button has one. */
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Picture;
 
 	/** What `SetLabelScale` was last told. */
 	float LabelScale = 1.0f;

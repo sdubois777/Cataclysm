@@ -2,6 +2,49 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — Motion blur is off in the whole game
+
+**SAID FIRST.** Nobody has played it. It was judged from pictures.
+
+**THE COORDINATING SESSION DECIDED IT** on 2026-12-24. The owner is told and may object.
+
+Nobody had chosen motion blur: the engine turns it on by itself, with an amount of 0.5 worked out for 30 frames a second. That smears about 17 ms of
+movement at any frame rate: the floor, by the coordinating session's figure about 8 cm of it, and whatever crosses the picture while the player runs. In
+pictures of the Void's effects with and without it, it smeared the Void's mouth while that opens and shuts. It is not why the Void's thin threads break
+into grains: they do so in both.
+
+**SEEN AND MEASURED,** 2560 by 1080, the player running over the new stone, without it and with it: with it the joints of the floor, the other bodies and
+the rings of the warnings are smeared sideways, and the player's own body hardly. It costs 0.18 to 0.20 ms of the graphics card in three views.
+
+`r.DefaultFeature.MotionBlur=False` in `game/Config/DefaultEngine.ini` turns it off. A camera or a volume that sets a blur of its own could still turn it on;
+the test looks for one in the game's code.
+
+**TEST.** `tools/tests/test_motion_blur_is_off.py`
+
+---
+
+## 2026-12-24 — Every skill of Demonic, Death, War and Void has its own picture, in the skill bar and on the skills page
+
+**SAID FIRST.** When this was written nobody had seen it in the game: the code had been read by the compiler only, and the game's files did not hold the
+pictures yet. The owner has seen the first twelve pictures and one sheet of them at the size of the bar.
+
+**THE OWNER'S WORDS, 2026-12-23**, to a sheet of twelve: "Yes, make all the skill pictures in this style".
+
+- **222 pictures of 256 by 256 dots:** 209 skills and the basic attacks of 13 weapons, made with Blender from our own models, by the scripts
+  `tools/models/skillpic_*.py` of the branch `feat/skill-pictures`. Nothing bought or downloaded is in one. Each shows what the approved line of its skill says. As JPEG they take 6.1 MB together.
+- **No list says which picture belongs to which skill.** The name is made of the damage type, the weapon and the skill's name
+  (`FCataclysmSkillPictures`, `tools/skill_pictures.py`). `tools/tests/test_skill_pictures.py` names each skill of the four without a picture and each
+  picture without a skill.
+- **Locked:** grey at a third of the brightness, with a small lock in the place of the skill's level. **Not enough mana or Fervour:** half as bright and
+  dark blue. **Cooldown:** the same dark sweep and seconds as before, over the picture.
+- **The name moves to the pop-up** for a skill with a picture. A slot turned into a trap or a gadget keeps its skill's picture and has "Trap" or "Gadget"
+  under it, because the picture does not say that a press places something.
+- **A skill without a picture, and an empty slot, look as before.** That is every skill of the Cataclysms that are not finished.
+- **The basic attack has its picture on the skills page only.** The bar has no box for it.
+- **No frame waits for a picture.** They load when the weapon is put on.
+
+---
+
 ## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
@@ -18,6 +61,36 @@ centimetres is held off a wall and its tail reaches 160 behind its middle. It tu
 - **It is a number of the kind of creature, 0 for every other** (`NeedsRoomBehindCm`), and nothing changes for those.
 
 Refused: a second, invisible part behind it that only walls stop, because it can catch on corners; and leaving it as it was.
+
+---
+
+## 2026-12-23 — The dungeons with walls wear our own stone in a darker light from the side
+
+**SAID FIRST.** Nobody has played it. It was judged from pictures of the running game.
+
+**THE OWNER, 2026-12-23,** shown three pairs of pictures, today's grey cubes beside the new light and stone: "I'll leave them as your call".
+**THE COORDINATING SESSION CHOSE** the new light and the stone, on three conditions it had told the owner: at most 0.4 ms more of the graphics card
+in each view, wall tops darker than the floor with fewer loose stones, and no slab longer than 80 cm.
+
+**WHERE IT HOLDS.** It is the stone of the dungeons with walls, and what every other floor wears until its Cataclysm's own world is built; it
+replaces none of those worlds. The Nexus room keeps its black stone. The Void's town and War's field have ground of their own and share only the light.
+
+**THE LIGHT** has its numbers in one place, `tools/dungeon_light.py`, with the three rules for later worlds: the sunlight goes to the lower right of
+the picture, the sun and the sky make it dark and never the exposure, and a creature in a wall's shade stays readable.
+
+**THE STONE** is made from scratch by `tools/models/stone_pictures.py`, `tools/models/dungeon_wall_tops.py` and `tools/generate_dungeon_stone.py`.
+Nothing of it is bought. The pieces on top of the walls are only seen: the plain cubes under them go on carrying the walking, the shots and the
+navigation.
+
+**MEASURED on 2026-12-24,** 2560 by 1080, against the grey cubes: 0.11 ms more of the graphics card in a room, 0.10 in a corridor and 0.09 in a
+room with twelve enemies. An earlier run, with the pieces in the indirect light, had 0.41, 0.24 and 0.23. Shadows from the pieces would make it
+0.58, 0.16 and 0.21, so they cast none. The ground in the sun measured 57 of 255 in one view and 87 in another; the light's own rule says 60 to 75.
+
+**A FLOOR WITH LIMITED SIGHT IS HALF A STOP DARKER, NOT TWO.** The camera's old values were made for the grey cubes. In the new light they
+left a dark creature within the sight as black as the picture's edge. The two new values are a judgement. In pictures with them a Voidling is seen
+3 m away and 8.5 m away, and the floor is still plainly darker than without the modifier: 67 of 255 beside the player instead of 96.
+
+**TESTS.** `Cataclysm.DungeonStone.`, `tools/tests/test_the_dungeon_light.py`, `tools/tests/test_the_dungeon_stone.py`
 
 ---
 

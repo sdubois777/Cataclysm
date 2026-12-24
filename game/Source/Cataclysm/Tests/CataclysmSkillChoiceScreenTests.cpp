@@ -283,6 +283,8 @@ bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 		TestTrue(TEXT("its fourth what a press costs"), ButtonLines[3].StartsWith(TEXT("Costs ")));
 		TestEqual(TEXT("and its fifth the description"), ButtonLines[4], TipLines[3]);
 	}
+	TestTrue(TEXT("and it shows the skill's picture"),
+			 Button->GetPicture().EndsWith(TEXT(".T_Skill_Demonic_Greataxe_Pyroclasm")));
 	return true;
 }
 

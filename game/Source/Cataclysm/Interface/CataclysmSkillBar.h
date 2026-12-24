@@ -58,6 +58,14 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
 	FString Key;
 
+	/**
+	 * Where the skill's picture lies (`FCataclysmSkillPictures`), or empty for a skill without one, whose box looks as every
+	 * box did before there were pictures. A slot converted into a skill gadget or a skill trap keeps its skill's. The
+	 * display empties it while the picture is still loading. 2026-12-24.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	FString PicturePath;
+
 	/** Whether an ability is granted into this slot at all. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
 	bool bFilled = false;
@@ -305,6 +313,16 @@ struct CATACLYSM_API FCataclysmSkillBoxText
 	FCataclysmPlacedText Level;
 	FCataclysmPlacedText Uses;
 	TArray<FCataclysmPlacedText> Name;
+};
+
+/**
+ * THE SMALL LOCK ON A LOCKED SKILL'S PICTURE, as rectangles, because the canvas draws those without a picture of its own:
+ * its bow, its body, and the dark hole in it.
+ */
+struct CATACLYSM_API FCataclysmSkillBoxLock
+{
+	TArray<FBox2D, TInlineAllocator<4>> Iron;
+	FBox2D Hole = FBox2D(ForceInit);
 };
 
 /** The text on one potion box: its key small in the top left corner, the drinks it holds larger below. */
@@ -862,6 +880,22 @@ public:
 	static FCataclysmPlacedText PlaceIn(const FString& Text, const FString& Reference, float ScaleMost,
 										const FBox2D& Place, ECataclysmTextAlign Across, FCataclysmMeasureText Measure);
 
+	/**
+	 * Whether the skill's name is written under its box: for a skill without a picture, and for a slot converted into a
+	 * skill gadget or a skill trap, whose picture shows the skill and not that a press places something. Every other box
+	 * has its name in the pop-up over it. 2026-12-24.
+	 */
+	static bool NameIsWritten(const FCataclysmSkillBarSlot& Box);
+
+	/** Whether the lock is drawn: on a locked skill's picture. A box without a picture shows the lock by its colour. */
+	static bool LockIsDrawn(const FCataclysmSkillBarSlot& Box);
+
+	/**
+	 * Where the lock is drawn on the box at `Origin`: in the bottom left corner, in place of the skill's level, which the
+	 * pop-up says. So it covers neither the key, nor the seconds left, nor the uses held.
+	 */
+	static FCataclysmSkillBoxLock LockFor(const FVector2D& Origin, float Scale = 1.0f);
+
 	/** Everything written on and under the box at `Origin`, on a bar drawn at `Scale`. */
 	static FCataclysmSkillBoxText BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,
 											 FCataclysmMeasureText Measure, float Scale = 1.0f);
@@ -965,6 +999,15 @@ public:
 	/** A box holding a skill a lock is refusing. */
 	static const TCHAR* LockedHex;
 
+	/** What the picture of a skill the character cannot pay for is multiplied by: half as bright, and dark blue. */
+	static const TCHAR* UnaffordablePictureHex;
+
+	/** How bright the grey picture of a locked skill is, as a share of the picture. */
+	static constexpr float LockedPictureShare = 1.0f / 3.0f;
+
+	/** The iron of the lock on a locked skill's picture. */
+	static const TCHAR* LockIronHex;
+
 	/** The words saying every skill is locked. Read against a dark box. */
 	static const TCHAR* LockedNoticeInkHex;
 
@@ -976,6 +1019,13 @@ public:
 
 	/** What colour a box is drawn, given what is in it. */
 	static FLinearColor TintFor(const FCataclysmSkillBarSlot& Slot);
+
+	/**
+	 * What the picture of the skill in a box is multiplied by, in the order `TintFor` asks: locked, then unaffordable, then
+	 * ready, which leaves it as it is. A locked one is also drawn in grey (`LockIsDrawn`), and the engine multiplies a grey
+	 * picture after it has made it ready for the screen, so its share is that of the brightness seen.
+	 */
+	static FLinearColor PictureTintFor(const FCataclysmSkillBarSlot& Slot);
 
 	// ----------------------------------------------------------------------
 	// Whether it is shown at all
