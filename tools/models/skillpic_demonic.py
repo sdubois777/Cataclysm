@@ -567,9 +567,9 @@ def basic_axe():
     weapon(shapes.axe(), frame(way, (np.sin(a), 0.25, -np.cos(a))), middle, 1.0, bright=2.6)
     rng = np.random.default_rng(3)
     # ONE BROAD SWEEP, thin where the chop began, and four lines in it, each of another length.
-    for reach, wide, much in ((46.5, 6.4, 0.16), (48.0, 4.4, 0.22), (49.6, 2.6, 0.34)):
+    for reach, wide, much in ((46.5, 6.4, 0.34), (48.0, 4.4, 0.46), (49.6, 2.6, 0.62)):
         arc(middle + (0, 5, 0), reach, 66, -10, (0.2, wide), back=much)
-    for reach, start, end, wide, much in ((52.6, 60, -5, 0.62, 0.55), (49.4, 30, -9, 0.34, 0.30), (45.6, 47, -7, 0.44, 0.38), (42.0, 17, -11, 0.30, 0.26)):
+    for reach, start, end, wide, much in ((52.6, 60, -5, 0.62, 0.55), (49.2, 32, -9, 0.42, 0.42), (45.6, 48, -7, 0.52, 0.48), (42.0, 20, -11, 0.42, 0.40)):
         arc(middle + (0, 3, 0), reach + rng.normal(0, 0.4), start, end, (0.03, wide), back=0.5, line=much)
     s.lights((0, 0, 0), 65, 0.4, key=1.6)
     s.straight_view(78, (-1, 0, 0))

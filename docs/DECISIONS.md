@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — Every skill of Demonic, Death, War and Void has its own picture, in the skill bar and on the skills page
+
+**SAID FIRST.** When this was written nobody had seen it in the game: the code had been read by the compiler only, and the game's files did not hold the
+pictures yet. The owner has seen the first twelve pictures and one sheet of them at the size of the bar.
+
+**THE OWNER'S WORDS, 2026-12-23**, to a sheet of twelve: "Yes, make all the skill pictures in this style".
+
+- **222 pictures of 256 by 256 dots:** 209 skills and the basic attacks of 13 weapons, made with Blender by `tools/models/skillpic_*.py` from our own
+  models. Nothing bought or downloaded is in one. Each shows what the approved line of its skill says. As JPEG they take 6.1 MB together.
+- **No list says which picture belongs to which skill.** The name is made of the damage type, the weapon and the skill's name
+  (`FCataclysmSkillPictures`, `tools/skill_pictures.py`). `tools/tests/test_skill_pictures.py` names each skill of the four without a picture and each
+  picture without a skill.
+- **Locked:** grey at a third of the brightness, with a small lock in the place of the skill's level. **Not enough mana or Fervour:** half as bright and
+  dark blue. **Cooldown:** the same dark sweep and seconds as before, over the picture.
+- **The name moves to the pop-up** for a skill with a picture. A slot turned into a trap or a gadget keeps its skill's picture and has "Trap" or "Gadget"
+  under it, because the picture does not say that a press places something.
+- **A skill without a picture, and an empty slot, look as before.** That is every skill of the Cataclysms that are not finished.
+- **The basic attack has its picture on the skills page only.** The bar has no box for it.
+- **No frame waits for a picture.** They load when the weapon is put on.
+
+---
+
 ## 2026-12-23 — A test: a body of our own for the Voidling and five objects of the Void, made from nothing by scripts with Blender
 
 **SAID FIRST.** Normal play still shows the old body: `Cataclysm.OwnBodies` is 0. Nobody has played with the new one. **The owner saw the
