@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -18,6 +19,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
@@ -25,6 +27,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
@@ -70,65 +73,14 @@ namespace
 		for (TObjectIterator<UClass> It; It; ++It)
 		{
 			UClass* Class = *It;
-			if (!Class || !Class->IsChildOf(ACataclysmEnemyCharacter::StaticClass()))
+			if (!FCataclysmSaveApply::IsPutBackByItsRow(Class))
 			{
 				continue;
 			}
+			const FName Archetype = Class->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow;
 
-			// NOT A FLOOR SOURCE -- an Eternal Chorus's source, a Necrotic Bloom's flower -- which names
-			// no archetype row, as the base class -- the sandbox's training dummy -- names none. Without
-			// this they would all claim that empty name and a saved dummy could come back as a source. A
-			// source is never saved anyway: it is raised by a rule, and `FCataclysmSaveGather::FloorFrom`
-			// skips those. Issues #1820 and #41.
-			if (Class->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass()))
-			{
-				continue;
-			}
-
-			// NOR A RISEN OF THE DEATH ARENA, for the same reason: it names no row, and the dungeon puts it back by its
-			// tag (`ACataclysmDungeonGameMode::ClassToRestore`). Slice 2b of the Death boss.
-			if (Class->IsChildOf(ACataclysmGraveRisenCharacter::StaticClass()))
-			{
-				continue;
-			}
-
-			if (Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated
-										| CLASS_NewerVersionExists))
-			{
-				continue;
-			}
-
-			const FString Name = Class->GetName();
-			if (Name.StartsWith(TEXT("SKEL_")) || Name.StartsWith(TEXT("REINST_")))
-			{
-				continue;
-			}
-
-			const ACataclysmEnemyCharacter* Default =
-				Class->GetDefaultObject<ACataclysmEnemyCharacter>();
-			if (!Default)
-			{
-				continue;
-			}
-
-			// FIRST CLAIM WINS AND THE SECOND IS REPORTED. Two classes answering
-			// to one archetype name means a saved floor could come back as
-			// either of them, which is a coin toss a player would see as a
-			// different monster. There is no such pair today and this says so if
-			// one is ever made.
-			const FName Archetype = Default->ArchetypeRow;
-
-			// NOT A CLASS THAT READS ITS PARENT'S ROW, which the parent answers for: the Psyker reads the Gatekeeper's
-			// (ruled 2026-12-04) and is put back by the dungeon that knows which Cataclysm's boss it is
-			// (`ACataclysmDungeonGameMode::ClassToRestore`), never by its row. Issue #3037, slice S4.
-			const UClass* Parent = Class->GetSuperClass();
-			if (Parent && Parent->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
-				&& Parent != ACataclysmEnemyCharacter::StaticClass()
-				&& Parent->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow == Archetype)
-			{
-				continue;
-			}
-
+			// FIRST CLAIM WINS AND THE SECOND IS REPORTED. Two classes answering to one archetype name means a saved floor
+			// could come back as either of them, which is a coin toss a player would see as a different monster.
 			if (const TSubclassOf<ACataclysmEnemyCharacter>* Already = Map.Find(Archetype))
 			{
 				UE_LOG(LogCataclysm, Warning,
@@ -136,7 +88,7 @@ namespace
 						 "%s. A saved floor holding that archetype will come back as "
 						 "the first. Give one of them its own row in "
 						 "game/Data/EnemyArchetypes.csv."),
-					*Archetype.ToString(), *(*Already)->GetName(), *Name);
+					*Archetype.ToString(), *(*Already)->GetName(), *Class->GetName());
 				continue;
 			}
 
@@ -145,6 +97,45 @@ namespace
 
 		return Map;
 	}
+}
+
+bool FCataclysmSaveApply::IsPutBackByItsRow(const UClass* Class)
+{
+	if (!Class || !Class->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
+		|| Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+	{
+		return false;
+	}
+
+	// NOT A FLOOR SOURCE -- an Eternal Chorus's source, a Necrotic Bloom's flower -- which names no archetype row, as the
+	// base class -- the sandbox's training dummy -- names none. Without this they would all claim that empty name and a
+	// saved dummy could come back as a source. A source is never saved anyway: it is raised by a rule, and
+	// `FCataclysmSaveGather::FloorFrom` skips those. Issues #1820 and #41.
+	// NOR A RISEN OF THE DEATH ARENA, for the same reason: it names no row, and the dungeon puts it back by its tag
+	// (`ACataclysmDungeonGameMode::ClassToRestore`). Slice 2b of the Death boss.
+	// NOR THE CORRUPTED STALKER, nor the corrupted double, which is one: each is raised by a rule and names no row, and the
+	// dungeon raises it again where it stood (`FCataclysmSavedFloorRuleState::bCorruptedStalkerStanding`). 2026-12-23.
+	if (Class->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass())
+		|| Class->IsChildOf(ACataclysmGraveRisenCharacter::StaticClass())
+		|| Class->IsChildOf(ACataclysmCorruptedStalkerCharacter::StaticClass()))
+	{
+		return false;
+	}
+
+	const FString Name = Class->GetName();
+	const ACataclysmEnemyCharacter* Default = Class->GetDefaultObject<ACataclysmEnemyCharacter>();
+	if (!Default || Name.StartsWith(TEXT("SKEL_")) || Name.StartsWith(TEXT("REINST_")))
+	{
+		return false;
+	}
+
+	// NOT A CLASS THAT READS ITS PARENT'S ROW, which the parent answers for: the Psyker reads the Gatekeeper's (ruled
+	// 2026-12-04) and is put back by the dungeon that knows which Cataclysm's boss it is
+	// (`ACataclysmDungeonGameMode::ClassToRestore`), never by its row. Issue #3037, slice S4.
+	const UClass* Parent = Class->GetSuperClass();
+	return !(Parent && Parent->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
+			 && Parent != ACataclysmEnemyCharacter::StaticClass()
+			 && Parent->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow == Default->ArchetypeRow);
 }
 
 TSubclassOf<ACataclysmEnemyCharacter> FCataclysmSaveApply::ClassForArchetype(
@@ -286,6 +277,14 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// overlapping would silently thin out a restored floor.
 	Parameters.SpawnCollisionHandlingOverride =
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// WHICH OF ITS KIND'S BODIES IT WORE, before it is dressed, which it is as it is made.
+	Parameters.CustomPreSpawnInitialization = [Which = Saved.WhichBody](AActor* Made)
+	{
+		if (ACataclysmEnemyCharacter* const Its = Cast<ACataclysmEnemyCharacter>(Made))
+		{
+			Its->WhichBody = Which;
+		}
+	};
 
 	ACataclysmEnemyCharacter* Creature = World.SpawnActor<ACataclysmEnemyCharacter>(
 		Class, Saved.Location, FRotator(0.0f, Saved.Yaw, 0.0f), Parameters);
@@ -392,10 +391,13 @@ bool FCataclysmSaveApply::PlacementInto(
 	//
 	// NOT AT ALL FOR A RECORD WITH NO FLOOR, whose place belongs to another level: the capital's start, or a
 	// dungeon's entrance once its walk begins, is where the character arrives. Issue #2733 slice 3.
+	//
+	// BESIDE A THING THAT STANDS THERE NOW, because what a rule places has been as wide as it looks only since 2026-12-23,
+	// and an older save may hold a place inside one. The things stand already: the character is put back last.
 	if (bPutInPlace)
 	{
 		const FVector Was = Character.GetActorLocation();
-		Character.SetActorLocationAndRotation(Saved.Location,
+		Character.SetActorLocationAndRotation(FCataclysmPlacedThingRoom::PlaceFor(Character, Saved.Location),
 											  FRotator(0.0f, Saved.Yaw, 0.0f),
 											  /*bSweep=*/false, nullptr,
 											  ETeleportType::TeleportPhysics);
@@ -688,10 +690,14 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	}
 	const float Now = World.GetTimeSeconds();
 
+	// THE BODY IT WORE, before it is dressed, which it is with the next tick. A file without the number holds the order it was chosen by.
+	Minion->BodyNumber = FMath::Max<int64>(0, Saved.BodyNumber > 0 ? Saved.BodyNumber : Saved.SpawnOrder);
 	Minion->SetActorRotation(Saved.Rotation);
 	Minion->SetActorScale3D(Saved.Scale);
 	Minion->TypeTags = TagsNamed(Saved.TypeTags);
 
+	// IT DOES NOT RISE AGAIN: it strikes at once.
+	Minion->StandsReady();
 	// THE LIFE IT HAD LEFT, and nought for one that never expires: not lengthened again by the player's rows.
 	Minion->SetLifeSpan(FMath::Max(0.0f, Saved.LifeSecondsLeft));
 	Minion->GrantedLifetimeSeconds = Saved.GrantedLifetimeSeconds;
@@ -759,6 +765,14 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		else
 		{
 			Minion->BeginSkillTrapArming(Saved.SkillTrapSecondsToArm);
+		}
+		// AND WORN AGAIN BY THE PLAYER WHO WORE IT. The height it was kept at is the saved one: what `WearOn` measures here is
+		// from wherever the player stands at this moment of the load.
+		if (Saved.SkillTrapWornRearmSeconds > 0.0f)
+		{
+			Minion->WearOn(&Player, Saved.SkillTrapWornRearmSeconds);
+			Minion->WornHeightAboveWearerCm = Saved.SkillTrapWornHeightCm;
+			Minion->KeepOnItsWearer();
 		}
 	}
 
@@ -843,6 +857,7 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 			Deployer->Deployed.Add(Minion);
 		}
 	}
+	UCataclysmMinionBodyComponent::StandsAlready(*Minion);
 	return Minion;
 }
 
@@ -1023,6 +1038,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.LastDeathWalkDays = Record.LastDeathWalkDays;
 	Run.LastDeathDaysCost = Record.LastDeathDaysCost;
 	Run.LastDeathFallenCityIds = Record.LastDeathFallenCityIds;
+	Run.LastDeathCityTook = Record.LastDeathCityTook;
 	// THE CATACLYSM BOSS DUNGEON, since run record version 4 (issue #1324 slice 6b, 2026-11-02), so a restored run that
 	// had opened it does not open a second, and its depth is the floors it rolled plus the ordinary dungeons above.
 	Run.bCataclysmDungeonOpened = Record.bCataclysmDungeonOpened;
@@ -1041,6 +1057,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// writer of the clear's three.
 	Run.LastEmpirePointsAwarded = Record.LastEmpirePointsAwarded;
 	Run.NoteClear(Record.LastClearDay, Record.LastClearDungeonName, Record.LastClearWalkDays);
+	Run.LastClearWeakenedTheBossOf = Record.LastClearWeakenedTheBossOf;
 	Run.LastDaysAway = Record.LastDaysAway;
 	Run.ActiveCataclysms = Record.ActiveCataclysms;
 	Run.StoppedCataclysms = Record.StoppedCataclysms; // Empty from a file written before 2026-12-09.
@@ -1053,9 +1070,12 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	//
 	// (a) ONE CONTRIBUTION FOR EVERY ORDINARY DUNGEON DEFEATED THAT THE FILE DOES NOT NAME, with no sender and no
 	// sub-type: an older file counted them in `BasicDungeonsCleared` and recorded nothing else, so the fight spreads
-	// them evenly over every arena (`Simulation.arena_contributions`).
+	// them evenly over every arena (`Simulation.arena_contributions`). THOSE A QUEST DUNGEON TOOK OFF ARE NOT MISSING,
+	// so they are not given back.
 	Run.CataclysmContributions = Record.CataclysmContributions;
-	while (Run.CataclysmContributions.Num() < Run.BasicDungeonsCleared)
+	Run.ContributionsTakenByQuests = Record.ContributionsTakenByQuests;
+	Run.ContributionsOwedToQuests = Record.ContributionsOwedToQuests;
+	while (Run.CataclysmContributions.Num() + Run.ContributionsTakenByQuests < Run.BasicDungeonsCleared)
 	{
 		Run.CataclysmContributions.Add(FCataclysmContribution());
 	}
@@ -1068,6 +1088,17 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 		{
 			Standing.Arenas = Run.ActiveCataclysms;
 		}
+	}
+
+	// (c) A HOLLOW MADE BEFORE 2026-12-23, of 20 to 50 floors, IS GIVEN ITS FOUR. A no version raise as above, and a file
+	// written since holds none. After the clock, the cities and the dungeons, which it reads.
+	for (const int32 HollowId : Run.GiveOldHollowsFourFloors())
+	{
+		const FCataclysmDungeon* Now = Run.FindDungeon(HollowId);
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Save: Hollow %d was saved with the floors it had before 2026-12-23. It has %d now, "
+					"and %.0f days until it bites."),
+			   HollowId, Now->Floors, Run.Clock->DaysUntilResolveFor(HollowId));
 	}
 
 	OutWhy.Reset();

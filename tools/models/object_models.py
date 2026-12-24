@@ -19,7 +19,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
 import bmesh  # noqa: E402
 import numpy as np  # noqa: E402
-import skill_models  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 bpy = kit.bpy
@@ -75,6 +74,32 @@ STOOD_ON = {"darkseal": (-62, -42, 3)}
 
 #: So many centimetres of the floor the game's camera sees from side to side, 8 m away.
 IN_A_ROW = 1580
+
+
+def stone_floor(light):
+    """Worn slabs, dark or light, so that a black thing is judged against something and not against plain grey."""
+    n = kit.Nodes("floor")
+    wide, fine, cracks = n.noise(90, 6, 0.6), n.noise(7, 6, 0.65), n.fit(n.cells(120), 0.030, 0.012)
+    low, high = ((0.105, 0.098, 0.090), (0.23, 0.215, 0.195)) if light else ((0.020, 0.018, 0.019), (0.050, 0.046, 0.045))
+    colour = n.mix(low, high, n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.6), n.math("MULTIPLY", fine, 0.4)), 0.36, 0.64))
+    n.set(Base_Color=n.mix(colour, (0.008, 0.007, 0.008), cracks), Roughness=n.fit(fine, 0.3, 0.7, 0.62, 0.92))
+    n.set(Normal=n.bump(n.math("SUBTRACT", fine, cracks), 1.6))
+    return n.material
+
+
+def stage(light):
+    kit.fresh_scene()
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.eevee.taa_render_samples = 32
+    scene.eevee.use_raytracing = True
+    scene.render.threads_mode, scene.render.threads = "FIXED", 4
+    floor = kit.new_mesh("floor", [(-3000, -3000, 0), (3000, -3000, 0), (3000, 3000, 0), (-3000, 3000, 0)], [(0, 1, 2, 3)], False)
+    floor.data.materials.append(stone_floor(light))
+    # ROUND AND SMALL, so that a wet ball does not mirror a white square.
+    for place, at, size, watts, colour in (((-260, -160, 620), (0, 0, 40), 90, 330, (1.0, 0.95, 0.9)), ((330, 380, 420), (0, 0, 60), 80, 190, (0.72, 0.74, 1.0))):
+        kit.lamp(place, at, size, watts, colour).data.shape = "DISK"
+    kit.background((0.45, 0.45, 0.52), 0.24)
 
 
 def states_of(thing, only=()):
@@ -312,7 +337,7 @@ def alone(pictures, folder, thing, only=()):
         parts = make()
         print("OM2 piece", thing, name, sum(one[0].triangles() for one in parts.values()))
         for plain in (True, False):
-            skill_models.stage(False)
+            stage(False)
             stand(pictures, first, name, parts, plain=plain)
             spot, seen = Vector(at), Vector(way).normalized()
             kit.lamp(spot + seen * 200 + Vector((-190, -60, 170)), spot, 90, 120, (1.0, 0.93, 0.85)).data.shape = "DISK"
@@ -404,7 +429,7 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
     views += [(way, "dark", 500 if "five" in way else 800, "grey" in way) for way in ("game_grey", "five", "five_grey") if way in how]
     for way, floor, far, plain in views:
         for row in [[name] for name in states] if one_each or far < 800 else [list(states)]:
-            skill_models.stage(floor == "light")
+            stage(floor == "light")
             for k, name in enumerate(row):
                 x = (k - (len(row) - 1) / 2) * apart
                 stand(pictures, first, name, *states[name], (x, 0, 0), degrees, plain, under)
@@ -417,7 +442,7 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
         # WHAT IT IS MADE OF, from 1.5 m: in its colours and in grey.
         for k, (at, way) in enumerate(CLOSE.get(thing, {}).get(name, ())):
             for plain in (False, True):
-                skill_models.stage(False)
+                stage(False)
                 whole = stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under)
                 bpy.context.view_layer.update()
                 spot, seen = whole.matrix_world @ Vector(at), (whole.matrix_world.to_3x3() @ Vector(way)).normalized()
@@ -426,7 +451,7 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
                 kit.picture(folder / f"{thing}_{'grey' if plain else 'close'}{k}_{name}.png", (1200, 900))
     for name, plain in [(name, plain) for name in states for plain in (False, True) if ("grey" if plain else "near") in how]:
         parts, life = states[name]
-        skill_models.stage(False)
+        stage(False)
         stand(pictures, first, name, parts, life, degrees=degrees, plain=plain, under=under)
         figure(STOOD_ON.get(thing, (-190, 30, 0)))
         kit.lamp((-380, -420, 520), (0, 0, 60), 160, 700, (1.0, 0.93, 0.85)).data.shape = "DISK"

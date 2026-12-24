@@ -80,6 +80,8 @@ namespace CataclysmMinionLeashTest
 		{
 			return FLeashed();
 		}
+		// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+		Made.Minion->StandsReady();
 		return Made;
 	}
 
@@ -418,6 +420,7 @@ namespace CataclysmMinionLeashTest
 		{
 			return FTravelLeashed();
 		}
+		Made.Minion->StandsReady();
 		return Made;
 	}
 }
@@ -480,6 +483,7 @@ bool FCataclysmMinionLeashBlinkSpeedTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	Near->StandsReady();
 	NearBrain->Think();
 	TestFalse(TEXT("set-up: 2 m off, the second Imp is not walking back"), NearBrain->IsReturningToCommander());
 	Near->RefreshWalkSpeed();
@@ -639,6 +643,7 @@ bool FCataclysmMinionLeashWalkingPlayerControlTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	Near->StandsReady();
 	NearBrain->Think();
 	TestFalse(TEXT("set-up: 5 m off, the second Imp is not walking back"), NearBrain->IsReturningToCommander());
 	Near->RefreshWalkSpeed();

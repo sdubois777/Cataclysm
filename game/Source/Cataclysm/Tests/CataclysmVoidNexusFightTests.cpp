@@ -26,6 +26,7 @@
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -815,6 +816,107 @@ bool FCataclysmNexusDeathInASmashTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 // The fight, through its brain
 // ---------------------------------------------------------------------------
+
+/**
+ * Between its attacks it turns at 120 degrees a second: the player stands 8 m straight behind it, where it does not Smash
+ * and waits to face them before it shoots, and an Erase is not due yet. Prints "NEXUS TURNS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusTurnsSlowlyTest,
+	"Cataclysm.VoidNexusFight.BetweenItsAttacksItTurnsAHundredAndTwentyDegreesASecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusTurnsSlowlyTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidNexusFightTest;
+
+	FNexusFight Fight(*this);
+	FNexus* Boss = StandTheNexus(*this, Fight, /*bWithItsBrain=*/true);
+	const ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		return false;
+	}
+	Boss->SetActorRotation(FRotator::ZeroRotator);
+	double Before = 0.0, Turned = 0.0;
+	int32 Steps = 0, WoundUp = 0;
+	Fight.PutThePlayer(180.0, 800.0);
+	Fight.Pass(Boss, 1.2f, [&]() {
+		Fight.PutThePlayer(180.0, 800.0);
+		WoundUp += Brain->WindingUpAbility != INDEX_NONE ? 1 : 0;
+		Boss->GetCharacterMovement()->TickComponent(0.05f, LEVELTICK_All, nullptr);
+		const double Now = Boss->GetActorRotation().Yaw;
+		const double Step = FMath::Abs(FRotator::NormalizeAxis(Now - Before));
+		Before = Now;
+		Turned += Step;
+		Steps += Step > 0.01 ? 1 : 0;
+	});
+	TestEqual(TEXT("CONTROL: it wound nothing up meanwhile"), WoundUp, 0);
+	// ITS BRAIN THINKS FOUR TIMES A SECOND, so it begins to turn up to a quarter of a second in.
+	TestTrue(FString::Printf(TEXT("CONTROL: it turned for most of it (%d steps of 24)"), Steps), Steps >= 18);
+	const double Speed = Steps > 0 ? Turned / (Steps * 0.05) : 0.0;
+	TestTrue(FString::Printf(TEXT("**at 120 degrees a second (%.1f)**"), Speed), FMath::IsNearlyEqual(Speed, 120.0, 1.0));
+	AddInfo(FString::Printf(TEXT("NEXUS TURNS: %.1f degrees in %d steps, %.1f a second"), Turned, Steps, Speed));
+	return true;
+}
+
+/**
+ * While it winds up a Smash it turns just so fast that it looks at the marked place when the blow falls: from straight
+ * behind it and from 60 degrees aside it is half way round half way through the warning and there at its end. Afterwards
+ * it turns slowly again. No warning asks for more than 180 degrees a second. Prints "NEXUS TURNS TO STRIKE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusTurnsToStrikeTest,
+	"Cataclysm.VoidNexusFight.WindingUpItLooksAtTheMarkedPlaceWhenTheBlowFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusTurnsToStrikeTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidNexusFightTest;
+
+	TestEqual(TEXT("**half a circle in the shortest warning, 1 s, is 180 degrees a second**"),
+			  FFigures::WindUpTurnDegreesPerSecond(180.0f, FFigures::ShotWarningSeconds), 180.0f);
+	TestEqual(TEXT("**and no shorter time asks for more**"), FFigures::WindUpTurnDegreesPerSecond(180.0f, 0.5f), 180.0f);
+	TestEqual(TEXT("**nor does none at all**"), FFigures::WindUpTurnDegreesPerSecond(180.0f, 0.0f), 180.0f);
+
+	for (const double Bearing : {180.0, 60.0})
+	{
+		FNexusFight Fight(*this);
+		FNexus* Boss = StandTheNexus(*this, Fight, /*bWithItsBrain=*/true);
+		const ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+		if (!TestNotNull(TEXT("set-up: with its brain"), Brain))
+		{
+			return false;
+		}
+		Boss->SetActorRotation(FRotator::ZeroRotator);
+		const auto Off = [Boss, Bearing]()
+		{ return FMath::Abs(FRotator::NormalizeAxis(Boss->GetActorRotation().Yaw - Bearing)); };
+		double HalfWay = -1.0, AtTheBlow = -1.0, RateAfter = -1.0;
+		Fight.PutThePlayer(Bearing, 500.0);
+		Fight.Pass(Boss, 1.6f, [&]() {
+			Fight.PutThePlayer(Bearing, 500.0);
+			const double Left = Brain->WindUpLandsAt - Fight.Room.World->GetTimeSeconds();
+			if (Brain->WindingUpAbility == FNexus::SmashAbility && HalfWay < 0.0
+				&& Left <= FFigures::SmashWarningSeconds * 0.5 + 0.01)
+			{
+				HalfWay = Off();
+			}
+			if (Boss->SmashesLanded == 1 && AtTheBlow < 0.0)
+			{
+				AtTheBlow = Off();
+				RateAfter = Boss->GetCharacterMovement()->RotationRate.Yaw;
+			}
+			Boss->GetCharacterMovement()->TickComponent(0.05f, LEVELTICK_All, nullptr);
+		});
+		TestTrue(FString::Printf(TEXT("**from %.0f degrees aside it is half way round half way through (%.1f left)**"), Bearing,
+								 HalfWay),
+				 FMath::IsNearlyEqual(HalfWay, Bearing * 0.5, Bearing * 0.06));
+		TestTrue(FString::Printf(TEXT("**and looks at the marked place when the blow falls (%.2f off)**"), AtTheBlow),
+				 AtTheBlow >= 0.0 && AtTheBlow <= 1.0);
+		TestEqual(TEXT("**and then turns slowly again**"), RateAfter, static_cast<double>(FFigures::TurnDegreesPerSecond));
+		AddInfo(FString::Printf(TEXT("NEXUS TURNS TO STRIKE: from %.0f degrees, %.1f left half way, %.2f at the blow"),
+								Bearing, HalfWay, AtTheBlow));
+	}
+	return true;
+}
 
 /**
  * A minute of its fight with its own brain choosing: the player 5 m from it for the first half and 14 m for the second.

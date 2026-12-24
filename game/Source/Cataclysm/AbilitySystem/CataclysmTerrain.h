@@ -10,6 +10,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMeshComponent;
 class USceneComponent;
+class ACataclysmGroundLook;
 
 /**
  * What kind of terrain a skill left, as written in the sheet.
@@ -210,6 +211,40 @@ public:
 	static TArray<AActor*> RingsThatLetThrough(const UWorld* World, const AActor* Who);
 
 	/**
+	 * Draw it as this skill's broken ground in place of the flat disc or the bare blocks, with what bursts out as it opens. The owner's
+	 * rule of 2026-12-22. ONLY THE LOOK: what it stops, trips and holds is unchanged. Nothing happens for a skill without a look.
+	 * What bursts out runs at least `BlowReachCm` far, as wide as the blow that broke the ground strikes. Nought: as far as the ground breaks.
+	 * And no farther than that when `bOnlyAsFarAsTheBlow`: Black Star halves the blow and not the ground.
+	 */
+	void WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm = 0.0f, bool bOnlyAsFarAsTheBlow = false);
+	const TArray<TWeakObjectPtr<ACataclysmGroundLook>>& LooksWorn() const { return Looks; }
+
+	/**
+	 * FROM NOW ON WHAT STOPS IN THIS WALL STAYS SEEN IN IT, as this skill's look at the moment `Stuck`, until the wall ends. ONLY THE LOOK: what
+	 * the wall stops is unchanged. Nothing is shown for a skill with no such look.
+	 *
+	 * @param SeenToCm  how high the wall is drawn, over its foot. Its blocks stand higher, and a shot that met them there sticks in its top.
+	 */
+	void HoldWhatSticksFor(FName SkillRow, FName DamageType, float SeenToCm);
+	/** A shot stopped here, on its way from there. It is seen in the middle of the wall's thickness, where the drawn wall stands. */
+	void LetItStick(const FVector& At, const FVector& CameFrom);
+	/** One wall holds no more; the one that has been in it longest goes for the next. */
+	static constexpr int32 MostThatStick = 12;
+	int32 HowManyStick() const { return StuckInIt.Num(); }
+
+	/**
+	 * Move each of these bodies out of this wall, to come down beside it. NOBODY THROWN UP BY A RIDGE LANDS ON TOP OF IT, ruled
+	 * 2026-12-23: the blow throws a body up and the ridge then rises under it, so it came down on the ridge and stood there.
+	 *
+	 * ON THE SIDE WHERE IT STOOD, and exactly on the line on the nearer free side. Where a wall of the room, a pillar or the edge of
+	 * the floor is in the way, the nearest free place along the ridge on that side, and then the other side; never inside or behind
+	 * such a wall. With no free place at all it stays where it is. At the height it has, so it still falls.
+	 *
+	 * @return how many were moved: nought for terrain that is not a wall and for bodies that are not over it
+	 */
+	int32 SetBesideTheWall(TConstArrayView<TWeakObjectPtr<AActor>> Thrown) const;
+
+	/**
 	 * Whether this actor is standing in any terrain of this kind right now.
 	 *
 	 * WHAT ASKS FOR IT. Crater: "enemies in the pit cannot charge or leap." So a
@@ -223,6 +258,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Terrain")
 	static bool IsStandingIn(const AActor* Actor, ECataclysmTerrainKind Kind);
+
+	/**
+	 * Whether this actor stands in a pit that keeps it from charging or leaping: one that an enemy of its own opened. "ENEMIES
+	 * in the grave cannot charge or leap" (Open Grave, Crater), so whoever opened a pit, and its side, move out of it as
+	 * they like (2026-12-23). A pit whose raiser is gone holds everybody.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Terrain")
+	static bool IsHeldInAPit(const AActor* Actor);
 
 	/** Which of the four this is. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
@@ -418,6 +461,20 @@ protected:
 private:
 	/** Raise the blocking geometry a Wall is made of. Does nothing for the rest. */
 	void BuildWall();
+
+	/** Whether there was a floor under the near end when it was left: every dungeon, and no test world without geometry. */
+	bool bOnAFloor = false;
+
+	/** What this terrain is drawn as when its skill has a look of its own, closed when it ends. See `WearTheLookOf`. */
+	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Looks;
+
+	/** What stuck in it, the oldest first, and as whose look. See `HoldWhatSticksFor`. */
+	TArray<TArray<TWeakObjectPtr<UObject>>> StuckInIt;
+	FName SticksForRow;
+	FName SticksAsType;
+	float SticksUpToCm = 0.0f;
+	/** And what stands on it, `Open`'s looks of the same skill: a wood of spears. */
+	TArray<TWeakObjectPtr<UObject>> StandingLooks;
 
 	/** `BuildWall` for a ring: `WallRingPieces` chords of a circle of `RingRadiusCm` round the actor. */
 	void BuildWallRing();

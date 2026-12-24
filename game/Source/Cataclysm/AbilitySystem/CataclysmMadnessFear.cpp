@@ -60,13 +60,14 @@ float UCataclysmMadnessFear::FearLeftOn(const AActor* Enemy)
 	return Left;
 }
 
-bool UCataclysmMadnessFear::FrightenForExactly(AActor* Self, AActor* Enemy, float Seconds, const FVector& From)
+bool UCataclysmMadnessFear::FrightenForExactly(AActor* Self, AActor* Enemy, float Seconds, const FVector& From,
+											   bool bDrawsIn, const AActor* DrawnTo)
 {
 	// WHAT GEAR WOULD ADD TO THE SECONDS IS TAKEN OUT BEFOREHAND.
 	const float WouldLast =
 		Seconds > 0.0f ? UCataclysmSkillEffects::SecondsLaidOn(Self, Enemy, UCataclysmFear::FearedTag(), Seconds) : 0.0f;
 	return WouldLast > 0.0f
-		&& UCataclysmFear::ApplyFear(Self, Enemy, Seconds * FMath::Min(1.0f, Seconds / WouldLast), From);
+		&& UCataclysmFear::ApplyFear(Self, Enemy, Seconds * FMath::Min(1.0f, Seconds / WouldLast), From, bDrawsIn, DrawnTo);
 }
 
 void UCataclysmMadnessFear::NoteFrightened(UCataclysmAbilitySystemComponent* Author, AActor* Enemy)
@@ -183,12 +184,16 @@ void UCataclysmMadnessFear::FearSpreadsAndHurts(UCataclysmAbilitySystemComponent
 			const float Left = FearLeftOn(Enemy);
 			FVector From = Self->GetActorLocation();
 			UCataclysmFear::FleeSourceOf(Enemy, From);
+			// A FEAR THAT DRAWS ITS ENEMY IN IS PASSED ON AS ONE (Dread Whisper's enchantment), as `PassTheControlOn` passes it.
+			const ACataclysmCharacterBase* const Feared = Cast<ACataclysmCharacterBase>(Enemy);
+			const bool bDrawsIn = Feared && Feared->bFearDrawsIn;
+			const AActor* const DrawnTo = bDrawsIn ? Feared->FearDrawnTo.Get() : nullptr;
 			for (AActor* const Near :
 				 UCataclysmNeighbours::Around(Self, Enemy, UCataclysmMadness::StatOf(Author, ParanoiaMetresStat, Enemy)))
 			{
 				if (!UCataclysmFear::IsFeared(Near))
 				{
-					FrightenForExactly(Self, Near, Left, From);
+					FrightenForExactly(Self, Near, Left, From, bDrawsIn, DrawnTo);
 				}
 			}
 		}

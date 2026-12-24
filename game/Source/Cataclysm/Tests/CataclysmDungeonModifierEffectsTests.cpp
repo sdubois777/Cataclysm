@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmTerrain.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTaunt.h"
@@ -91,6 +92,8 @@
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Dungeon/CataclysmFloorBrief.h"
+#include "Dungeon/CataclysmFunerealProcession.h"
+#include "Interface/CataclysmFloorMap.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -129,6 +132,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSwings.h"
 #include "Tests/CataclysmReadyUltimate.h"
+#include "StaticMeshResources.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Dungeon/CataclysmEnemyScore.h"
@@ -469,6 +473,12 @@ namespace CataclysmDungeonModifierEffectsTest
 	 * not tell the controller which pawn it has, and the beat reaches the player
 	 * through `GetFirstPlayerController()->GetPawn()`, which would answer null.
 	 */
+	/**
+	 * THE EXAMPLE OF A KEY NOTHING IS BUILT FOR, and no table holds it. Until 2026-12-23 it was a real row that was not built
+	 * yet, and each time that row was built another had to be found; Supply Lines was the last, and every row is built now.
+	 */
+	const FName AnUnbuiltRow(TEXT("Nothing_Is_Built_For_This"));
+
 	struct FPossessedPlayer
 	{
 		/**
@@ -2461,25 +2471,9 @@ bool FCataclysmModifierEffectsPanelTest::RunTest(const FString& Parameters)
 	const FName PartlyBuilt(UCataclysmDungeonModifierEffects::InsanityBurstsKey);
 	const FName NotARow(TEXT("Not_A_Row"));
 
-	// THE UNBUILT CONTROL WAS THE EDICT OF SILENCE UNTIL THAT ROW WAS BUILT, and
-	// this assertion would have started failing rather than quietly passing --
-	// which is what a control is for. Issue #1786 built the last of the four rows
-	// that had no rule, so a row chosen for being unbuilt has to be chosen again.
-	//
-	// IT WAS CHAOS ECHO CHAMBER UNTIL 2026-10-05, chosen as "blocked by a standing owner rule, not by missing code":
-	// its copy "can also hit you" and the owner's rule is that a creature does not burn its own side. The coordinating
-	// session then ruled that sentence the row's own stated exception, and the row was built.
-	//
-	// WAR SUPPLY LINES NOW, AND FOR A STATED REASON: "A supply cart must be escorted to the end of the dungeon. If the
-	// cart is destroyed, you lose." There is no way to lose a dungeon yet; that waits on issues #48 (the capital hub)
-	// and #41 (the dungeon's own resolution). A control blocked by two systems that do not exist. The variable keeps
-	// its old name's meaning loosely: blocked, by something other than a session's time.
-	const FName BlockedByARule(TEXT("War_Supply_Lines"));
-
 	const TArray<FCataclysmFloorModifierLine> Lines =
-		Layout::LinesFor({Starvation, BlockedByARule, PartlyBuilt, NotARow},
-						 Table);
-	if (!TestEqual(TEXT("one line per modifier"), Lines.Num(), 4))
+		Layout::LinesFor({Starvation, PartlyBuilt, NotARow}, Table);
+	if (!TestEqual(TEXT("one line per modifier"), Lines.Num(), 3))
 	{
 		return false;
 	}
@@ -2489,15 +2483,22 @@ bool FCataclysmModifierEffectsPanelTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("with its row's own words"),
 			 Lines[0].Description.Contains(TEXT("reduced by 1%")));
 
+	// WRITTEN HERE BY HAND, because every row of the table is built since 2026-12-23 and a key that is not a row has a mark
+	// of its own.
+	FCataclysmFloorModifierLine Unbuilt;
+	Unbuilt.RowKey = AnUnbuiltRow;
+	Unbuilt.Name = TEXT("An Unbuilt Row");
+	Unbuilt.bIsARow = true;
+	Unbuilt.Built = UCataclysmDungeonModifierEffects::BuiltStateOf(AnUnbuiltRow);
 	TestTrue(TEXT("an unbuilt one says it does nothing"),
-			 Layout::NameLineFor(Lines[1]).StartsWith(TEXT("Supply Lines"))
-				 && Layout::NameLineFor(Lines[1]).Contains(TEXT("not built yet")));
+			 Layout::NameLineFor(Unbuilt).StartsWith(TEXT("An Unbuilt Row"))
+				 && Layout::NameLineFor(Unbuilt).Contains(TEXT("not built yet")));
 	TestTrue(TEXT("a partly built one says so"),
-			 Layout::NameLineFor(Lines[2]).Contains(TEXT("partly built")));
+			 Layout::NameLineFor(Lines[1]).Contains(TEXT("partly built")));
 	TestTrue(TEXT("a key that is not a row is shown as what it is"),
-			 !Lines[3].bIsARow
-				 && Layout::NameLineFor(Lines[3]).StartsWith(TEXT("Not_A_Row"))
-				 && Layout::NameLineFor(Lines[3]).Contains(TEXT("not a row")));
+			 !Lines[2].bIsARow
+				 && Layout::NameLineFor(Lines[2]).StartsWith(TEXT("Not_A_Row"))
+				 && Layout::NameLineFor(Lines[2]).Contains(TEXT("not a row")));
 
 	TestEqual(TEXT("the heading counts them"), Layout::HeadingFor(5, 4),
 			  FString(TEXT("Floor 5: 4 dungeon modifiers")));
@@ -3467,17 +3468,15 @@ bool FCataclysmFieldMedicBuiltTest::RunTest(const FString& Parameters)
 				  FName(UCataclysmDungeonModifierEffects::SwarmOfLocustsKey))),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 
-	// THE NOT-BUILT CONTROL USED TO BE Void_Singularity_Wells, THEN Chaos_Echo_Chamber, and each was built in turn:
-	// Echo Chamber on 2026-10-05, when its "it can also hit you" was ruled the row's own stated exception to the
-	// owner's rule that a creature does not burn its own side.
-	//
-	// WAR SUPPLY LINES NOW. "If the cart is destroyed, you lose": there is no way to lose a dungeon yet, which waits on
-	// issues #48 and #41. THAT IS "NOT BUILDABLE UNTIL TWO SYSTEMS EXIST", which is the kind the last note here asked
-	// its successor to state.
-	TestEqual(TEXT("and a row that waits on systems that do not exist is not built at all"),
+	// THE NOT-BUILT CONTROL IS A KEY NO TABLE HOLDS: every row has a rule since Supply Lines was built on 2026-12-23.
+	TestEqual(TEXT("and a key nothing is built for is not built at all"),
 			  static_cast<int32>(UCataclysmDungeonModifierEffects::BuiltStateOf(
-				  FName(TEXT("War_Supply_Lines")))),
+				  CataclysmDungeonModifierEffectsTest::AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
+	TestEqual(TEXT("Supply Lines is built: its wagon rolls"),
+			  static_cast<int32>(UCataclysmDungeonModifierEffects::BuiltStateOf(
+				  FName(UCataclysmDungeonModifierEffects::SupplyLinesKey))),
+			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 
 	// AND SINGULARITY WELLS WAS THE THIRD, REVISITED THE SAME WAY: since 2026-10-01 its wells pull the player and turn
 	// projectiles, so the row is `Built`. Issue #1605.
@@ -14017,6 +14016,21 @@ bool FCataclysmGraveTideStrengthTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// "PERIODICALLY RISE FROM THE GROUND": an Imp claws its way out and does nothing before it stands. Ruled 2026-12-23. The other
+	// kinds stand there at once. NO WORLD IS TICKED HERE, so every one of them still climbs.
+	int32 Imps = 0;
+	for (const ACataclysmEnemyCharacter* const Creature : CreaturesNow())
+	{
+		if (!First.Contains(Creature))
+		{
+			const bool bImp = Creature->IsA<ACataclysmImpCharacter>();
+			Imps += bImp ? 1 : 0;
+			TestEqual(FString::Printf(TEXT("**%s climbs out of the ground when it is an Imp and not otherwise**"), *Creature->GetClass()->GetName()),
+					  Creature->IsClimbing(), bImp);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("GRAVE TIDE: %d Imps in the second wave claw their way out"), Imps));
+
 	const float Placed = AttackDamageOf(Risen);
 	Risen->SetPlacedDamageMultiplier(1.0f);
 	const float ItsOwn = AttackDamageOf(Risen);
@@ -21624,6 +21638,141 @@ bool FCataclysmAuraStackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// EACH CREATURE'S BUFF IS RENEWED ONCE IN A BEAT, AND WHAT IT GETS IS THE SAME. Issue #3032, the frame rate.
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** The seconds left on each Commander buff a creature holds: one entry for one buff. */
+	TArray<float> SecondsLeftOnTheCommanderBuff(const ACataclysmEnemyCharacter* Creature)
+	{
+		const UAbilitySystemComponent* System = Creature->GetAbilitySystemComponent();
+		return System ? System->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
+							FGameplayTagContainer(EmpoweredTag())))
+					  : TArray<float>();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraRenewedOnceTest,
+	"Cataclysm.CommanderBuffRenewedOnce.ACreatureBetweenTwoCommandersIsRenewedOnceForItsFullTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAuraRenewedOnceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheAuraRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* First = PlaceCreatureAtRung(World, Mode, FVector(1000.0f, 0.0f, 0.0f), 1);
+	ACataclysmEnemyCharacter* Between = PlaceCreatureAtRung(World, Mode, FVector(1300.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Second = PlaceCreatureAtRung(World, Mode, FVector(1600.0f, 0.0f, 0.0f), 1);
+	if (!TestNotNull(TEXT("one Elite"), First) || !TestNotNull(TEXT("a Common between them"), Between)
+		|| !TestNotNull(TEXT("and a second Elite"), Second))
+	{
+		return false;
+	}
+
+	// THREE CREATURES, EACH AN ALLY OF A COMMANDER, AND THE COMMON AN ALLY OF BOTH: four grants before, three now.
+	int32 Before = Mode->TimesTheCommanderBuffWasRenewed();
+	Beat(Mode, 1);
+	TestEqual(TEXT("each of the three creatures is granted the buff once"),
+			  Mode->TimesTheCommanderBuffWasRenewed() - Before, 3);
+
+	// AND AGAIN WHEN PART OF THE TIME HAS PASSED: one buff, with its full time on it.
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	Before = Mode->TimesTheCommanderBuffWasRenewed();
+	Beat(Mode, 1);
+	TestEqual(TEXT("and renewed once on a later beat"), Mode->TimesTheCommanderBuffWasRenewed() - Before, 3);
+	for (const ACataclysmEnemyCharacter* Creature : {First, Between, Second})
+	{
+		const TArray<float> Left = SecondsLeftOnTheCommanderBuff(Creature);
+		if (TestEqual(TEXT("each holds one buff"), Left.Num(), 1))
+		{
+			TestEqual(TEXT("with its full time left"), Left[0], Effects::CommandersAuraGrantSeconds, 0.01f);
+		}
+		TestEqual(TEXT("at the buff's own strength"), Creature->CommanderMultiplier(),
+				  1.0f + ACataclysmEnemyCharacter::CommanderIncreasePercent / 100.0f, 0.001f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundfallRenewedOnceTest,
+	"Cataclysm.CommanderBuffRenewedOnce.ACreatureInTwoCratersIsRenewedOnceForItsFullTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGroundfallRenewedOnceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {HallowedGroundfall};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// EVERY CRATER OF ONE BOMBARDMENT IS MOVED ONTO THE FIRST, so whatever stands there stands in all of them.
+	Beat(Mode, BeatsFor(Effects::HallowedGroundfallSecondsBetween) + 1);
+	const ACataclysmGroundZone* Crater = AnyZone(World);
+	if (!TestNotNull(TEXT("a crater was left"), Crater)
+		|| !TestTrue(TEXT("and more than one"), ZonesOnTheFloor(World) > 1))
+	{
+		return false;
+	}
+	const FVector Where = Crater->GetActorLocation();
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		It->SetActorLocation(Where);
+		TestTrue(TEXT("a crater lies on the first"), It->GetActorLocation().Equals(Where, 1.0));
+	}
+	const ACataclysmEnemyCharacter* Creature = SpawnCreatureWithHealth(World, Where, 1000.0f);
+	if (!TestNotNull(TEXT("a creature was put in the craters"), Creature))
+	{
+		return false;
+	}
+
+	// COUNTED AS THE RULE COUNTS, since the floor may have put others there.
+	const int32 Standing = UCataclysmTargeting::FindEnemiesInLine(World, Player.Character, Where, Where,
+																 Effects::HallowedGroundfallCraterRadiusCm).Num();
+	TestTrue(TEXT("the creature stands in them"), Standing > 0);
+	const int32 Before = Mode->TimesTheCommanderBuffWasRenewed();
+	Beat(Mode, 1);
+	TestEqual(TEXT("each creature there is granted the buff once"),
+			  Mode->TimesTheCommanderBuffWasRenewed() - Before, Standing);
+	const TArray<float> Left = SecondsLeftOnTheCommanderBuff(Creature);
+	if (TestEqual(TEXT("it holds one buff"), Left.Num(), 1))
+	{
+		TestEqual(TEXT("with its full time left"), Left[0], Effects::HallowedGroundfallEmpowerSeconds, 0.01f);
+	}
+	return true;
+}
+
 // THE BUFF LAPSES WHEN THE FLOOR STOPS GRANTING IT.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraLapseTest,
 	"Cataclysm.DungeonModifierEffects.TheBuffLapsesOnceNothingIsGrantingIt",
@@ -25636,9 +25785,9 @@ bool FCataclysmVoidFinalFloorTest::RunTest(const FString& Parameters)
 	bool bAGatekeeperStands = false;
 	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
 	{
-		bAGatekeeperStands |= IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>();
+		bAGatekeeperStands |= IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature);
 	}
-	TestTrue(TEXT("a Gatekeeper stands there"), bAGatekeeperStands);
+	TestTrue(TEXT("a floor's boss stands there"), bAGatekeeperStands);
 	TestNull(TEXT("and it is not fed: floor 1 is not the last"), Mode->NothingIsForgottenFinalBoss());
 
 	// FLOOR 2, THE LAST.
@@ -25651,8 +25800,8 @@ bool FCataclysmVoidFinalFloorTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("and it is the floor's Gatekeeper"),
-			 Fed->IsA<ACataclysmGatekeeperCharacter>() && Mode->FloorEnemies.Contains(Fed));
+	TestTrue(TEXT("and it is the floor's boss"),
+			 ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Fed) && Mode->FloorEnemies.Contains(Fed));
 	return true;
 }
 
@@ -28535,7 +28684,7 @@ bool FCataclysmReaperArrivesTest::RunTest(const FString& Parameters)
 	TestTrue(*FString::Printf(TEXT("and walking slower than the player: %.1f cm/s"),
 							  AsWraith->GetCharacterMovement()->MaxWalkSpeed),
 			 AsWraith->GetCharacterMovement()->MaxWalkSpeed < Player.Character->GetCharacterMovement()->MaxWalkSpeed);
-	TestEqual(TEXT("with neither the dash nor the pull"), AsWraith->EnemyAbilities().Num(), 0);
+	TestEqual(TEXT("with neither the dash nor the pull, and its marked scythe"), AsWraith->EnemyAbilities().Num(), 1);
 	TestEqual(TEXT("at the Common rung"), First->RarityStep, Effects::TheReaperRung);
 	TestTrue(TEXT("that cannot be hurt"), First->bCannotBeHurt);
 	TestTrue(TEXT("raised by a rule"), First->bRaisedByARule);
@@ -28804,6 +28953,99 @@ bool FCataclysmReaperKillsTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("and the player died"), UCataclysmSkillEffects::IsDead(Player.Character));
 	TestEqual(TEXT("with no health left"), HealthOf(Player.Character), 0.0f, 0.001f);
+	return true;
+}
+
+// THE REAPER RAISES ITS SCYTHE FOR A SECOND AND MISSES WHOEVER HAS STEPPED OUT. The owner, 2026-12-23: "He raises the scythe
+// for one second over a marked half circle. Step out and he misses." Driven through its brain: the first blow misses a player
+// who walked out ahead, the second one who stepped behind it, each lives, the next raise begins 1.25 seconds after a blow and
+// not before, and the third kills a player who stayed.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperWarnsTest,
+	"Cataclysm.DungeonModifierEffects.TheReaperRaisesItsScytheForASecondAndMissesWhoeverStepsOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReaperWarnsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Combat = UCataclysmCombatAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaperCame(*this, World, Player, Mode));
+	ACataclysmEnemyController* Brain = Reaper ? Cast<ACataclysmEnemyController>(Reaper->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("the Reaper's brain"), Brain)
+		|| !TestTrue(TEXT("the Reaper has attack damage"), GiveCreatureAttackDamage(Reaper, 100.0f) > 0.0f))
+	{
+		return false;
+	}
+	Player.AbilitySystem->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 0.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(Combat::GetBlockChanceAttribute(), 0.0f);
+	const FVector At = Reaper->GetActorLocation();
+	const auto StandAt = [&](double AheadCm) { Player.Character->SetActorLocation(At + FVector(AheadCm, 0.0, 0.0)); };
+	const auto Raises = [&]
+	{
+		Brain->Think();
+		return Brain->WindingUpAbility == ACataclysmWraithCharacter::TheReapersReap;
+	};
+	const auto Markers = [World]
+	{
+		int32 Shown = 0;
+		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
+		{
+			Shown += It->IsActorBeingDestroyed() ? 0 : 1;
+		}
+		return Shown;
+	};
+	const auto Lives = [&] { return !UCataclysmSkillEffects::IsDead(Player.Character); };
+	const float Between = Reaper->SecondsBetweenAttacks();
+	TestEqual(TEXT("set-up: its attack interval is 1.25 seconds"), Between, 1.25f, 0.001f);
+
+	// THE FIRST: they walk out ahead.
+	StandAt(140.0);
+	const int32 MarkersBefore = Markers();
+	if (!TestTrue(TEXT("**with the player 1.4 m away it raises its scythe**"), Raises()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**and marks the ground**"), Markers(), MarkersBefore + 1);
+	World->TimeSeconds += 0.9f;
+	TestTrue(TEXT("nine tenths of a second later it is still raised"), Raises());
+	TestTrue(TEXT("and the player lives"), Lives());
+	StandAt(230.0);
+	World->TimeSeconds += 0.11f;
+	TestFalse(TEXT("**at one second it falls**"), Raises());
+	TestEqual(TEXT("**and catches nobody**"), Reaper->LastReapCaught, 0);
+	TestTrue(TEXT("**the player who stepped out lives**"), Lives());
+	TestEqual(TEXT("the mark is gone"), Markers(), MarkersBefore);
+
+	// THE INTERVAL COUNTS FROM THE BLOW.
+	StandAt(140.0);
+	World->TimeSeconds += Between - 0.1f;
+	TestFalse(TEXT("**a tenth of a second short of 1.25 it raises nothing**"), Raises());
+	TestTrue(TEXT("nor strikes without a warning"), Lives());
+	World->TimeSeconds += 0.11f;
+	TestTrue(TEXT("**then it raises again**"), Raises());
+
+	// THE SECOND: they step behind it.
+	StandAt(-120.0);
+	World->TimeSeconds += 1.01f;
+	TestFalse(TEXT("the second blow falls"), Raises());
+	TestTrue(TEXT("**and the player behind it lives**"), Lives());
+
+	// THE THIRD: they stay.
+	World->TimeSeconds += Between + 0.01f;
+	TestTrue(TEXT("it raises toward where they stand now"), Raises());
+	World->TimeSeconds += 1.01f;
+	Brain->Think();
+	TestEqual(TEXT("the third blow catches them"), Reaper->LastReapCaught, 1);
+	TestFalse(TEXT("**and the player who stayed dies**"), Lives());
 	return true;
 }
 
@@ -30668,8 +30910,7 @@ bool FCataclysmGhostLookTest::RunTest(const FString& Parameters)
 }
 
 // AN ECHO RAISED BY THE FLOOR IS DRAWN GHOSTLY (issue #3041): every slot of every mesh it carries wears the ghost
-// material below full opacity. Where the creature art is absent an Imp has no mesh slot, so this half is reported as
-// skipped and the test above carries the check. Prints "ECHO GHOSTLY".
+// material below full opacity. With no creature art that is the placeholder body's slot. Prints "ECHO GHOSTLY".
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoGhostlyTest,
 	"Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -30713,12 +30954,9 @@ bool FCataclysmEchoGhostlyTest::RunTest(const FString& Parameters)
 		Ghostly += Each.Ghostly;
 	}
 	AddInfo(FString::Printf(TEXT("ECHO GHOSTLY: %d slots across the two echoes, %d ghostly"), Slots, Ghostly));
-	if (Slots == 0)
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("an echo's slots are not checked: the Imp's art is absent, so its "
-														 "mesh has none. The skeletal cube test checks the call itself."));
-		return true;
-	}
+	// NEVER NOUGHT, WITH OR WITHOUT THE CREATURE ART: every creature carries its placeholder body, an engine cylinder, hidden
+	// where it has art of its own. So nought is a fault and no skip (issue #3061).
+	TestTrue(TEXT("the echoes carry mesh slots to check"), Slots > 0);
 	TestEqual(TEXT("**every slot of every echo is ghostly**"), Ghostly, Slots);
 	return true;
 }
@@ -37192,8 +37430,12 @@ bool FCataclysmRiftsHuntTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("its brain chases the player"), ThinksOnce(Brain), static_cast<int32>(ECataclysmBrainAction::Chasing));
 	TestTrue(TEXT("whom it has taken for its target"), Brain->CurrentTarget.Get() == Player.Character);
 
-	// CONTROL: THE SAME HUNTER SEEING ONLY AS FAR AS ITS KIND DOES NOTICES NOBODY FROM THERE.
+	// CONTROL: THE SAME HUNTER SEEING ONLY AS FAR AS ITS KIND DOES NOTICES NOBODY FROM THERE, once it has forgotten the player: for
+	// five seconds it goes on after whom it noticed (2026-12-23).
 	Hunter->SightRadiusMultiplier = 1.0f;
+	World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1f;
+	// ONCE IT HAS FORGOTTEN THEM: for five seconds it goes on after whom it noticed (2026-12-23).
+	World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1;
 	TestNotEqual(TEXT("CONTROL: with its kind's sight it does not chase"), ThinksOnce(Brain),
 				 static_cast<int32>(ECataclysmBrainAction::Chasing));
 	Hunter->SightRadiusMultiplier = Effects::AbyssalRiftsHunterSightMultiplier;
@@ -38667,14 +38909,14 @@ bool FCataclysmDebtOneFloorTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// Death_Funereal_Procession. Issues #1820 and #41.
+// Death_Funereal_Procession. The owner's design of 2026-12-02, issue #3025.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmDungeonModifierEffectsTest
 {
 	const FName ProcessionRow(UCataclysmDungeonModifierEffects::FunerealProcessionKey);
 
-	/** A dungeon carrying only Funereal Procession, on floor 2 with its own creatures cleared. */
+	/** A dungeon carrying only Funereal Procession, on floor 2 with its own creatures cleared; the bearers stay. */
 	ACataclysmDungeonGameMode* AProcessionFloor(FAutomationTestBase& Test, UWorld* World, const FPossessedPlayer& Player)
 	{
 		ACataclysmDungeonGameMode* Mode = ACurseDungeon(Test, World, Player);
@@ -38684,46 +38926,561 @@ namespace CataclysmDungeonModifierEffectsTest
 		}
 		Mode->DungeonModifiers = {ProcessionRow};
 		if (!Test.TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2))
-			|| !Test.TestNotNull(TEXT("the floor is built"), Mode->CurrentFloor.Get()))
+			|| !Test.TestNotNull(TEXT("the floor is built"), Mode->CurrentFloor.Get())
+			|| !Test.TestNotNull(TEXT("and has a procession"), Mode->FunerealProcessionNow())
+			|| !Test.TestEqual(TEXT("of six bearers"), Mode->FunerealProcessionNow()->BearersStanding(),
+							   ACataclysmFunerealProcession::Bearers))
 		{
 			return nullptr;
 		}
 		Mode->ClearFloorEnemies();
 		return Mode;
 	}
+
+	/** How high the lowest corner of what is drawn lies: its corners one by one, because the box round a model may have room added to it. */
+	double LowestCornerOf(const UStaticMeshComponent& Drawn)
+	{
+		double Lowest = TNumericLimits<double>::Max();
+		const UStaticMesh* const Model = Drawn.GetStaticMesh();
+		if (Model && Model->GetRenderData() && !Model->GetRenderData()->LODResources.IsEmpty())
+		{
+			const FPositionVertexBuffer& Corners = Model->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			for (uint32 Index = 0; Index < Corners.GetNumVertices(); ++Index)
+			{
+				Lowest = FMath::Min(Lowest, Drawn.GetComponentTransform().TransformPosition(FVector(Corners.VertexPosition(Index))).Z);
+			}
+		}
+		return Lowest;
+	}
+
+	/**
+	 * `Seconds` of the procession. A TEST'S WORLD MOVES NOBODY, so each bearer in its place is moved here as its brain would
+	 * walk it: straight towards `CoffinPlace` at the speed it was given.
+	 */
+	void WalkTheProcession(ACataclysmFunerealProcession* Procession, float Seconds)
+	{
+		constexpr float StepSeconds = 0.1f;
+		for (int32 Step = FMath::RoundToInt(Seconds / StepSeconds); Step > 0 && IsValid(Procession); --Step)
+		{
+			for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+			{
+				if (ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index); Bearer && Bearer->bBearsTheCoffin)
+				{
+					Bearer->SetActorLocation(FMath::VInterpConstantTo(Bearer->GetActorLocation(), Bearer->CoffinPlace,
+																	 StepSeconds, Bearer->CoffinWalkSpeedCmPerSecond));
+				}
+			}
+			Procession->Step(StepSeconds);
+		}
+	}
+
+	int32 BearersFighting(const ACataclysmFunerealProcession& Procession)
+	{
+		int32 Fighting = 0;
+		for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+		{
+			const ACataclysmEnemyCharacter* Bearer = Procession.BearerAt(Index);
+			Fighting += Bearer && !Bearer->bBearsTheCoffin ? 1 : 0;
+		}
+		return Fighting;
+	}
+
+	/** The player strikes `Whom` for little, or kills it. */
+	bool StrikeABearer(FAutomationTestBase& Test, const FPossessedPlayer& Player, ACataclysmEnemyCharacter* Whom, bool bKill)
+	{
+		if (!Test.TestNotNull(TEXT("a bearer to strike"), Whom))
+		{
+			return false;
+		}
+		if (bKill)
+		{
+			Whom->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute(),
+																	   0.0f);
+			Whom->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+			return KillIt(Test, Player, Whom);
+		}
+		// NOTHING BY CHANCE: a Beguiling one charms the player, whose next blow is then nothing, and one may evade.
+		Whom->ModifierRows.Remove(FName(UCataclysmEnemyModifiers::BeguilingRow));
+		Whom->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Whom, 10.0f);
+		return Test.TestTrue(TEXT("it remembers the blow"), Whom->bStruckAsABearer);
+	}
+
+	/** The certain items a placed Boss or a procession laid, at `Rarity`, or all of them. */
+	int32 CertainItemsLying(UWorld* World, TOptional<ECataclysmRarity> Of = {})
+	{
+		int32 Lying = 0;
+		for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
+		{
+			ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+			Lying += It->bAPlacedBossesGuaranteedItem && UCataclysmItemModifiers::RarityOfItem(It->Item, Rarity)
+					&& (!Of.IsSet() || Of.GetValue() == Rarity) ? 1 : 0;
+		}
+		return Lying;
+	}
 }
 
-// THE FIGURES: ONE EVERY 60 S AT 150 CM A SECOND, CROSSING 4800 CM IN 32 S, 5% OF MAXIMUM HEALTH A SECOND OF CONTACT.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionFiguresTest,
-	"Cataclysm.DungeonModifierEffects.FunerealProcessionFiguresCadenceSpeedAndContact",
+// IT BEGINS FAR FROM THE WAY OUT, WHERE THE PLAYER ARRIVING CANNOT SEE IT, AND ITS WAY LEADS TO THE WAY OUT OVER OPEN GROUND.
+// SO DOES THE SUPPLY WAGON'S, from where the player arrives. ON THE VOID'S TOWN AND WAR'S FIELD TOO, where the ground beside a
+// street or a trench's way is open to a leap and not to a wheel; whether the player sees the beginning is asked under a roof.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionStartTest,
+	"Cataclysm.DungeonModifierEffects.AFunerealProcessionBeginsFarFromTheWayOutAndItsWayLeadsThere",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmProcessionFiguresTest::RunTest(const FString& Parameters)
+bool FCataclysmProcessionStartTest::RunTest(const FString& Parameters)
 {
-	using Effects = UCataclysmDungeonModifierEffects;
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Procession = ACataclysmFunerealProcession;
 
-	TestEqual(TEXT("one every 60 s"), Effects::FunerealProcessionSecondsBetween, 60.0f, 0.001f);
-	TestEqual(TEXT("at 150 cm a second"), Effects::FunerealProcessionSpeedCmPerSecond, 150.0f, 0.001f);
-	TestEqual(TEXT("5% a second of contact"), Effects::FunerealProcessionPercentPerSecond, 5.0f, 0.001f);
-	TestEqual(TEXT("and 2 s of fear"), Effects::FunerealProcessionFearSeconds, 2.0f, 0.001f);
-	TestFalse(TEXT("not due at 59.75 s"), Effects::FunerealProcessionIsDue(59.75f));
-	TestTrue(TEXT("due at 60 s"), Effects::FunerealProcessionIsDue(60.0f));
-	TestEqual(TEXT("it crosses in 32 s"), Effects::FunerealProcessionLastsSeconds(), 32.0f, 0.001f);
-	TestEqual(TEXT("a second's contact costs 50 of 1000"), Effects::FunerealProcessionBurn(1000.0f), 50.0f, 0.001f);
-	TestEqual(TEXT("and nothing with no maximum"), Effects::FunerealProcessionBurn(0.0f), 0.0f, 0.001f);
+	int32 OutOfSight = 0;
+	int32 Floors = 0;
+	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns,
+											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
+	{
+		const bool bUnderARoof = Layout == ECataclysmFloorLayout::Halls || Layout == ECataclysmFloorLayout::Caverns;
+		for (int32 Seed = 1; Seed <= 12; ++Seed)
+		{
+			FCataclysmFloorRequest Request;
+			Request.Layout = Layout;
+			Request.DungeonSeed = Seed * 7919;
+			const FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+			FRandomStream Stream(Seed);
+			const FIntPoint Start = Procession::StartCellFor(Plan, Stream);
+			const FString Which = FString::Printf(TEXT("layout %d seed %d"), static_cast<int32>(Layout), Seed);
+			TestTrue(Which + TEXT(": the floor is of the kind asked for"), Plan.Layout == Layout);
+			if (!TestTrue(Which + TEXT(": it begins on open ground"), Plan.IsFloor(Start)))
+			{
+				continue;
+			}
+			Floors += bUnderARoof ? 1 : 0;
+			const TArray<int32> ToTheExit = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
+			TestTrue(Which + TEXT(": at least half the longest walk from the way out"),
+					 ToTheExit[Plan.IndexOf(Start)] * 2 >= FMath::Max(ToTheExit));
+			OutOfSight += bUnderARoof && !UCataclysmFloorMap::LineOfSight(Plan, Plan.Entrance, Start) ? 1 : 0;
+
+			for (const FIntPoint& From : {Start, Plan.Entrance})
+			{
+				const FString Whose = Which + (From == Start ? TEXT(", the coffin's") : TEXT(", the wagon's"));
+				const TArray<FVector2D> Way = FCataclysmFloorWay::ToTheExit(Plan, From);
+				if (!TestTrue(Whose + TEXT(": there is a way"), Way.Num() >= 2))
+				{
+					continue;
+				}
+				TestTrue(Whose + TEXT(": beginning where it begins"), FVector2D::Distance(Way[0], FVector2D(From)) < 1.0);
+				TestTrue(Whose + TEXT(": and ending at the way out"), Way.Last().Equals(FVector2D(Plan.Exit), 0.001));
+				bool bOpen = true;
+				for (int32 Leg = 1; Leg < Way.Num(); ++Leg)
+				{
+					for (double Share = 0.0; Share <= 1.0; Share += 0.05)
+					{
+						const FVector2D At = FMath::Lerp(Way[Leg - 1], Way[Leg], Share);
+						bOpen &= Plan.IsFloor(FIntPoint(FMath::RoundToInt(At.X), FMath::RoundToInt(At.Y)));
+					}
+				}
+				TestTrue(Whose + TEXT(": over open ground all the way"), bOpen);
+			}
+		}
+	}
+	TestTrue(FString::Printf(TEXT("the player arriving does not see it (%d of %d floors)"), OutOfSight, Floors),
+			 Floors > 0 && OutOfSight * 10 >= Floors * 9);
 	return true;
 }
 
-// AT 60 S A PROCESSION SETS OUT 2400 CM FROM THE PLAYER, WALKING AT 150 CM A SECOND TOWARD WHERE THEY STOOD; 32 S LATER
-// IT IS GONE AND THE NEXT ONE'S CLOCK HAS STARTED.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionSetsOutTest,
-	"Cataclysm.DungeonModifierEffects.AFunerealProcessionSetsOutEverySixtySecondsTowardThePlayer",
+// SIX BOSSES CARRY THE COFFIN AT 0.8 METRES A SECOND AND HARM NOBODY, AND NOBODY CAN HURT THE COFFIN. WHEN THEY REACH THE
+// WAY OUT THEY ARE GONE, AND ALL SIX ARE ON THE NEXT FLOOR.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionWalksTest,
+	"Cataclysm.DungeonModifierEffects.SixBossesCarryACoffinToTheWayOutAndOnToTheNextFloor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmProcessionSetsOutTest::RunTest(const FString& Parameters)
+bool FCataclysmProcessionWalksTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
+	ACataclysmFunerealProcession* Procession = Mode ? Mode->FunerealProcessionNow() : nullptr;
+	if (!Procession)
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	{
+		const ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+		TestTrue(TEXT("each is a Boss"), Bearer->IsBoss());
+		TestTrue(TEXT("who does nothing hostile"), Bearer->TakesNoHostileAction());
+		TestFalse(TEXT("and is no floor's boss"), Mode->FloorEnemies.Contains(Bearer));
+		TestEqual(TEXT("with its name"), UCataclysmCombatOverlay::ProcessionTextFor(Bearer), FString(TEXT("Pole-Bearer")));
+	}
+	const ACataclysmProcessionCoffinCharacter* Coffin = Procession->CoffinNow();
+	if (!TestNotNull(TEXT("they carry a coffin"), Coffin))
+	{
+		return false;
+	}
+	TestTrue(TEXT("nobody can hurt it"), Coffin->bCannotBeHurt);
+	TestTrue(TEXT("and nobody goes for it"), Coffin->IsNeverATarget());
+	// AT THE HANDS OF BODIES 3.6 METRES TALL: the box that stands in for its model hangs 1.2 metres up, and the model 1.6.
+	const double CarriedCm = LowestCornerOf(*Procession->CoffinDrawn()) - Procession->GroundPlace().Z;
+	TestTrue(FString::Printf(TEXT("it is carried above the ground (%.0f cm)"), CarriedCm), CarriedCm > 80.0 && CarriedCm < 200.0);
+	TestEqual(TEXT("the panel says so"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
+			  FString(TEXT("funereal procession: 6 bearers carry a coffin to the way out")));
+
+	FVector2D Before;
+	FVector2D After;
+	TestTrue(TEXT("the floor map marks it from the start"), UCataclysmFloorMap::ProcessionToMark(*Mode, Before));
+	WalkTheProcession(Procession, 10.0f);
+	TestEqual(TEXT("ten seconds are eight metres"), Procession->WalkedCm(), 800.0f, 20.0f);
+	TestTrue(TEXT("and the mark has moved with it"),
+			 UCataclysmFloorMap::ProcessionToMark(*Mode, After) && FVector2D::Distance(Before, After) > 1.0);
+
+	const float Rest = (Procession->WayLengthCm() - Procession->WalkedCm()) / ACataclysmFunerealProcession::WalkCmPerSecond;
+	// TWICE THE TIME: at a corner the coffin waits for its bearers.
+	WalkTheProcession(Procession, 2.0f * Rest + 30.0f);
+	TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
+	TestNull(TEXT("and are gone from this floor"), Procession->BearerAt(0));
+	TestFalse(TEXT("and from its map"), UCataclysmFloorMap::ProcessionToMark(*Mode, After));
+
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3))
+		|| !TestNotNull(TEXT("where they walk again"), Mode->FunerealProcessionNow()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("all six"), Mode->FunerealProcessionNow()->BearersStanding(), ACataclysmFunerealProcession::Bearers);
+	TestEqual(TEXT("nothing was dropped"), CertainItemsLying(World), 0);
+	return true;
+}
+
+// A BLOW ON ONE BRINGS THREE; THE OTHER THREE STAY AT THE COFFIN UNTIL ONE OF THEM IS STRUCK OR THE FIRST THREE HAVE FALLEN.
+// WITH NOBODY TO FIGHT FOR TEN SECONDS THEY LIFT THE COFFIN AGAIN AND KEEP THEIR WOUNDS.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionFightsTest,
+	"Cataclysm.DungeonModifierEffects.ABlowOnAPoleBearerBringsThreeAndTheOthersWhenTheyMustFight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionFightsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
+	ACataclysmFunerealProcession* Procession = Mode ? Mode->FunerealProcessionNow() : nullptr;
+	if (!Procession)
+	{
+		return false;
+	}
+	const auto Through = [](const ACataclysmEnemyCharacter* Bearer)
+	{
+		return Bearer->GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Ignore;
+	};
+	ACataclysmEnemyCharacter* Struck = Procession->BearerAt(2);
+	TestTrue(TEXT("in its place it walks through everybody"), Through(Struck));
+	WalkTheProcession(Procession, 1.0f);
+	TestEqual(TEXT("control: nobody fights before a blow"), BearersFighting(*Procession), 0);
+
+	if (!StrikeABearer(*this, Player, Struck, /*bKill=*/false))
+	{
+		return false;
+	}
+	const float Wounded = Procession->BearersHealthShare(2);
+	TestTrue(TEXT("it is wounded"), Wounded < 1.0f);
+	WalkTheProcession(Procession, 0.1f);
+	TestTrue(TEXT("they fight"), Procession->PhaseNow() == ECataclysmProcessionPhase::Fighting);
+	TestEqual(TEXT("three of them"), BearersFighting(*Procession), ACataclysmFunerealProcession::FightFirst);
+	TestFalse(TEXT("the one struck among them"), Struck->bBearsTheCoffin);
+	TestFalse(TEXT("and it is solid now"), Through(Struck));
+	TestFalse(TEXT("and hostile"), Struck->TakesNoHostileAction());
+	WalkTheProcession(Procession, 1.0f);
+	const double StandsCm = LowestCornerOf(*Procession->CoffinDrawn()) - Procession->GroundPlace().Z;
+	TestTrue(FString::Printf(TEXT("the coffin stands on the ground (%.0f cm)"), StandsCm), FMath::Abs(StandsCm) < 5.0);
+
+	// NOBODY TO FIGHT: THE BRAINS IN THIS WORLD HAVE CHOSEN NOBODY. Back at the coffin after ten seconds, and on.
+	const float Walked = Procession->WalkedCm();
+	WalkTheProcession(Procession, 8.0f);
+	TestTrue(TEXT("after nine seconds they still wait"), Procession->PhaseNow() == ECataclysmProcessionPhase::Fighting);
+	WalkTheProcession(Procession, 4.0f);
+	TestTrue(TEXT("and then lift it again"), Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying);
+	TestEqual(TEXT("all six in their places"), BearersFighting(*Procession), 0);
+	TestTrue(TEXT("who walk through everybody again"), Through(Struck));
+	TestEqual(TEXT("and keep their wounds"), Procession->BearersHealthShare(2), Wounded, 0.001f);
+	WalkTheProcession(Procession, 5.0f);
+	TestTrue(TEXT("and they walk on"), Procession->WalkedCm() > Walked + 100.0f);
+
+	// A SECOND FIGHT. A BLOW ON ONE THAT STAYED, IN THE FIRST SECOND, CALLS NOBODY; LATER IT BRINGS THEM ALL.
+	StrikeABearer(*this, Player, Struck, /*bKill=*/false);
+	WalkTheProcession(Procession, 0.1f);
+	ACataclysmEnemyCharacter* Stayed = nullptr;
+	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	{
+		Stayed = Procession->BearerAt(Index)->bBearsTheCoffin ? Procession->BearerAt(Index) : Stayed;
+	}
+	StrikeABearer(*this, Player, Stayed, /*bKill=*/false);
+	WalkTheProcession(Procession, 0.3f);
+	TestEqual(TEXT("one area blow does not bring all six"), BearersFighting(*Procession), 3);
+	WalkTheProcession(Procession, 1.0f);
+	StrikeABearer(*this, Player, Stayed, /*bKill=*/false);
+	WalkTheProcession(Procession, 0.1f);
+	TestEqual(TEXT("a blow on one that stayed brings all six"), BearersFighting(*Procession), 6);
+
+	// A THIRD FIGHT. ONE THAT STAYED AND DIES OF ONE BLOW CALLS THE OTHERS AS ONE THAT LIVED THROUGH IT DOES.
+	WalkTheProcession(Procession, 12.0f);
+	if (!TestTrue(TEXT("set-up: they carry it again"), Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying))
+	{
+		return false;
+	}
+	StrikeABearer(*this, Player, Struck, /*bKill=*/false);
+	WalkTheProcession(Procession, 1.2f);
+	TestEqual(TEXT("set-up: three fight"), BearersFighting(*Procession), 3);
+	Stayed = nullptr;
+	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	{
+		Stayed = Procession->BearerAt(Index)->bBearsTheCoffin ? Procession->BearerAt(Index) : Stayed;
+	}
+	if (!StrikeABearer(*this, Player, Stayed, /*bKill=*/true))
+	{
+		return false;
+	}
+	WalkTheProcession(Procession, 0.1f);
+	TestEqual(TEXT("**the five that are left all fight**"), BearersFighting(*Procession), 5);
+	return true;
+}
+
+// THE COFFIN CAN BE BROKEN ONLY WHEN ALL SIX HAVE FALLEN. EACH OF THEM DROPS ONE CERTAIN ITEM AND THE COFFIN FOUR, AND THE
+// PROCESSION DOES NOT COME AGAIN.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionLootTest,
+	"Cataclysm.DungeonModifierEffects.TheCoffinBreaksOnlyWhenAllSixHaveFallenAndIsPaidForOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionLootTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
+	ACataclysmFunerealProcession* Procession = Mode ? Mode->FunerealProcessionNow() : nullptr;
+	if (!Procession)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Coffin = Procession->CoffinNow();
+	const float Whole = HealthOf(static_cast<const AActor*>(Coffin));
+	TestEqual(TEXT("the coffin has one ordinary creature's health"), Whole, Mode->ProcessionCoffinHealth(), 1.0f);
+	for (int32 Fallen = 1; Fallen <= ACataclysmFunerealProcession::Bearers; ++Fallen)
+	{
+		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Coffin, 100000.0f);
+		TestEqual(TEXT("no blow hurts the coffin while one stands"), HealthOf(static_cast<const AActor*>(Coffin)), Whole);
+		// THE FIRST AT ONE BLOW WHILE THEY CARRY, and from then on one of those that fight.
+		ACataclysmEnemyCharacter* Next = nullptr;
+		for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers && !Next; ++Index)
+		{
+			ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+			Next = Bearer && (Fallen == 1 || !Bearer->bBearsTheCoffin) ? Bearer : nullptr;
+		}
+		if (!StrikeABearer(*this, Player, Next, /*bKill=*/true))
+		{
+			return false;
+		}
+		TestEqual(TEXT("each drops one certain item"), CertainItemsLying(World), Fallen);
+		WalkTheProcession(Procession, 0.1f);
+		// AFTER THE FIRST THREE FIGHT AND TWO STAY; THE TWO COME WHEN THE THREE HAVE FALLEN, AND NOT BEFORE.
+		constexpr int32 FightingThen[ACataclysmFunerealProcession::Bearers] = {3, 2, 1, 2, 1, 0};
+		TestEqual(FString::Printf(TEXT("how many fight when %d have fallen"), Fallen), BearersFighting(*Procession),
+				  FightingThen[Fallen - 1]);
+	}
+	TestTrue(TEXT("the coffin is alone"), Procession->PhaseNow() == ECataclysmProcessionPhase::CoffinAlone);
+	TestFalse(TEXT("and can be hurt"), Coffin->bCannotBeHurt);
+	TestFalse(TEXT("and gone for"), Coffin->IsNeverATarget());
+	TestEqual(TEXT("and has its name"), UCataclysmCombatOverlay::ProcessionTextFor(Coffin), FString(TEXT("Coffin")));
+
+	const ECataclysmRarity Best = UCataclysmDropRoll::TierBestRarity(ACataclysmGameMode::DifficultyTierIn(World));
+	const int32 BestBefore = CertainItemsLying(World, Best);
+	if (!KillIt(*this, Player, Coffin))
+	{
+		return false;
+	}
+	WalkTheProcession(Procession, 0.1f);
+	TestTrue(TEXT("it is broken"), Procession->PhaseNow() == ECataclysmProcessionPhase::Broken);
+	TestEqual(TEXT("and dropped four"), CertainItemsLying(World), 10);
+	TestEqual(TEXT("two of them of the best rarity here"), CertainItemsLying(World, Best) - BestBefore, 2);
+	FVector2D Where;
+	TestFalse(TEXT("the map marks it no more"), UCataclysmFloorMap::ProcessionToMark(*Mode, Where));
+
+	TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3));
+	TestNull(TEXT("**and no procession walks there**"), Mode->FunerealProcessionNow());
+	TestEqual(TEXT("which the panel says"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
+			  FString(TEXT("funereal procession: it was stopped")));
+	return true;
+}
+
+// THE DEAD STAY DEAD: THE NEXT FLOOR HAS THOSE THAT WERE LEFT, UNHURT, AND A SAVED FLOOR HAS THEM AS THEY WERE.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionDeadTest,
+	"Cataclysm.DungeonModifierEffects.FallenPoleBearersDoNotComeAgainAndASaveKeepsTheOthersAsTheyWere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionDeadTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
+	ACataclysmFunerealProcession* Procession = Mode ? Mode->FunerealProcessionNow() : nullptr;
+	if (!Procession)
+	{
+		return false;
+	}
+	WalkTheProcession(Procession, 5.0f);
+	if (!StrikeABearer(*this, Player, Procession->BearerAt(0), /*bKill=*/true)
+		|| !StrikeABearer(*this, Player, Procession->BearerAt(3), /*bKill=*/true)
+		|| !StrikeABearer(*this, Player, Procession->BearerAt(4), /*bKill=*/false))
+	{
+		return false;
+	}
+	const float Wounded = Procession->BearersHealthShare(4);
+	const float Walked = Procession->WalkedCm();
+	const TArray<FName> Carried[] = {Procession->BearerAt(1)->ModifierRows, Procession->BearerAt(5)->ModifierRows};
+	TestTrue(TEXT("set-up: a Boss has modifiers"), !Carried[0].IsEmpty() && !Carried[1].IsEmpty());
+
+	// SAVED AND LOADED ON THE SAME FLOOR.
+	const FCataclysmSavedWalk Walk = Mode->WalkStateNow();
+	Mode->RestoreWalkState(Walk);
+	Procession = Mode->FunerealProcessionNow();
+	if (!TestNotNull(TEXT("the loaded floor has it"), Procession))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with the four that stood"), Procession->BearersStanding(), 4);
+	TestNull(TEXT("not the first"), Procession->BearerAt(0));
+	TestNull(TEXT("nor the fourth"), Procession->BearerAt(3));
+	TestEqual(TEXT("the wounded one as wounded"), Procession->BearersHealthShare(4), Wounded, 0.001f);
+	TestEqual(TEXT("as far along"), Procession->WalkedCm(), Walked, 0.5f);
+	TestTrue(TEXT("**with the modifiers they had**"),
+			 Procession->BearerAt(1)->ModifierRows == Carried[0] && Procession->BearerAt(5)->ModifierRows == Carried[1]);
+
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3))
+		|| !TestNotNull(TEXT("where they walk"), Mode->FunerealProcessionNow()))
+	{
+		return false;
+	}
+	Procession = Mode->FunerealProcessionNow();
+	TestEqual(TEXT("**four of them**"), Procession->BearersStanding(), 4);
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		TestEqual(TEXT("each unhurt"), Procession->BearersHealthShare(Index), 1.0f, 0.001f);
+	}
+	TestEqual(TEXT("from the beginning of their way"), Procession->WalkedCm(), 0.0f, 0.5f);
+
+	// AND A SAVE MADE AFTER THEY LEFT A FLOOR PUTS NOBODY BACK ON IT. Twice the time: at a corner the coffin waits for its bearers.
+	WalkTheProcession(Procession, 2.0f * Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond + 30.0f);
+	TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
+	Mode->RestoreWalkState(Mode->WalkStateNow());
+	TestNull(TEXT("**a load does not bring them back to this floor**"), Mode->FunerealProcessionNow());
+	TestEqual(TEXT("and four are still left"), Mode->ProcessionBearersLeftNow(), 4);
+	return true;
+}
+
+// THEY ROUND EVERY CORNER ON THEIR FEET: nobody is put in its place on three floors' whole ways, though the ways turn. Only
+// putting one there moves a bearer within the procession's own step, because in this world the test walks them.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionCornerTest,
+	"Cataclysm.DungeonModifierEffects.PoleBearersRoundEveryCornerWithoutBeingPutInTheirPlaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionCornerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
+	float Turned = 0.0f;
+	int32 PutInTheirPlaces = 0;
+	for (int32 FloorNumber = 2; Mode && FloorNumber <= 4; ++FloorNumber)
+	{
+		if (FloorNumber > 2 && !TestTrue(TEXT("set-up: the next floor was reached"), Mode->GoToFloor(FloorNumber)))
+		{
+			return false;
+		}
+		Mode->ClearFloorEnemies();
+		ACataclysmFunerealProcession* Procession = Mode->FunerealProcessionNow();
+		if (!TestNotNull(TEXT("set-up: it has the procession"), Procession))
+		{
+			return false;
+		}
+		constexpr float StepSeconds = 0.1f;
+		const float Needed = Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond;
+		float Taken = 0.0f;
+		for (; Taken < 3.0f * Needed && Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying; Taken += StepSeconds)
+		{
+			FVector Walked[ACataclysmFunerealProcession::Bearers];
+			for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+			{
+				ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+				if (!TestNotNull(TEXT("set-up: all six stand"), Bearer))
+				{
+					return false;
+				}
+				Bearer->SetActorLocation(FMath::VInterpConstantTo(Bearer->GetActorLocation(), Bearer->CoffinPlace,
+																 StepSeconds, Bearer->CoffinWalkSpeedCmPerSecond));
+				Walked[Index] = Bearer->GetActorLocation();
+			}
+			const float Faced = static_cast<float>(Procession->GetActorRotation().Yaw);
+			Procession->Step(StepSeconds);
+			Turned += FMath::Abs(FMath::FindDeltaAngleDegrees(
+				Faced, static_cast<float>(Procession->GetActorRotation().Yaw)));
+			for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+			{
+				const ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+				PutInTheirPlaces += Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying && Bearer
+						&& FVector::Dist2D(Bearer->GetActorLocation(), Walked[Index]) > 1.0 ? 1 : 0;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("floor %d: %.0f m in %.0f seconds, %.0f without a corner"), FloorNumber,
+								Procession->WayLengthCm() / 100.0f, Taken, Needed));
+		TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
+	}
+	TestTrue(FString::Printf(TEXT("set-up: their ways turned (%.0f degrees)"), Turned), Turned >= 90.0f);
+	TestEqual(TEXT("**nobody was put in its place**"), PutInTheirPlaces, 0);
+	return true;
+}
+
+// A HORDE ARENA HAS NO WAY OUT TO CARRY A COFFIN TO, SO NO PROCESSION WALKS THERE, AND THE NEXT DUNGEON HAS SIX AGAIN.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionHordeTest,
+	"Cataclysm.DungeonModifierEffects.NoFunerealProcessionWalksInAHordeArena",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionHordeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -38738,168 +39495,16 @@ bool FCataclysmProcessionSetsOutTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	Beat(Mode, BeatsFor(Effects::FunerealProcessionSecondsBetween) - 1);
-	TestNull(TEXT("none at 59.75 s"), Mode->FunerealProcessionNow());
-	TestEqual(TEXT("the panel before"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
-			  FString(TEXT("funereal procession: next in 1 s")));
-	const FVector Feet = Player.Character->GetActorLocation();
-	Beat(Mode, 1);
-	ACataclysmGroundZone* Line = Mode->FunerealProcessionNow();
-	if (!TestNotNull(TEXT("one sets out at 60 s"), Line))
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	Mode->EnemyScale = 0.2f;
+	if (!TestTrue(TEXT("a Horde floor was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: it is one"), Mode->FloorBrief.bWaveWalksIn))
 	{
 		return false;
 	}
-	const FVector Head = Line->GetActorLocation();
-	TestEqual(TEXT("its head 2400 cm from the player"), static_cast<float>(FVector::Dist2D(Head, Feet)),
-			  Effects::FunerealProcessionAppearsAwayCm, 1.0f);
-	const FVector Velocity = Mode->FunerealProcessionVelocityNow();
-	TestEqual(TEXT("walking at 150 cm a second"), static_cast<float>(Velocity.Size2D()),
-			  Effects::FunerealProcessionSpeedCmPerSecond, 0.01f);
-	FVector ToPlayer = Feet - Head;
-	ToPlayer.Z = 0.0f;
-	TestTrue(TEXT("toward where the player stood"),
-			 FVector::DotProduct(Velocity.GetSafeNormal2D(), ToPlayer.GetSafeNormal()) > 0.999f);
-	TestTrue(TEXT("its line trails 400 cm behind its head"),
-			 Line->Covers(Head - Velocity.GetSafeNormal2D() * 400.0f));
-	TestFalse(TEXT("and no further than its half-width to the side"),
-			  Line->Covers(Head + FVector(-Velocity.Y, Velocity.X, 0.0f).GetSafeNormal() * 150.0f));
-	TestEqual(TEXT("the panel while it crosses"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
-			  FString(TEXT("funereal procession: a procession is crossing; its touch burns")));
-
-	Beat(Mode, BeatsFor(Effects::FunerealProcessionLastsSeconds()));
-	TestNull(TEXT("32 s later it is gone"), Mode->FunerealProcessionNow());
-	TestFalse(TEXT("and its zone with it"), IsValid(Line));
-	TestEqual(TEXT("the next one's clock has started"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
-			  FString(TEXT("funereal procession: next in 60 s")));
-	return true;
-}
-
-// ITS TOUCH COSTS THE PLAYER 5% OF MAXIMUM HEALTH A SECOND; A PLAYER IT DOES NOT TOUCH LOSES NOTHING.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionBurnsTest,
-	"Cataclysm.DungeonModifierEffects.AFunerealProcessionBurnsThePlayerItTouches",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmProcessionBurnsTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
-	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
-	{
-		return false;
-	}
-	Beat(Mode, BeatsFor(Effects::FunerealProcessionSecondsBetween));
-	ACataclysmGroundZone* Line = Mode->FunerealProcessionNow();
-	if (!TestNotNull(TEXT("a procession crossing"), Line))
-	{
-		return false;
-	}
-	const float PerSecond = HealthForTypedDamage * Effects::FunerealProcessionPercentPerSecond / 100.0f;
-
-	// NOT TOUCHED: NOTHING LOST IN TWO SECONDS.
-	float Before = HealthOf(Player.Character);
-	Beat(Mode, BeatsFor(2.0f));
-	TestEqual(TEXT("untouched, nothing lost"), HealthOf(Player.Character), Before, 0.01f);
-
-	// TOUCHED: THE PLAYER STANDING ON ITS HEAD FOR TWO SECONDS.
-	const float Z = Player.Character->GetActorLocation().Z;
-	const FVector Head = Line->GetActorLocation();
-	Player.Character->SetActorLocation(FVector(Head.X, Head.Y, Z));
-	Before = HealthOf(Player.Character);
-	Beat(Mode, BeatsFor(2.0f));
-	const float Lost = Before - HealthOf(Player.Character);
-	TestTrue(FString::Printf(TEXT("its touch burns (%.1f lost)"), Lost), Lost >= PerSecond - 0.5f);
-	TestTrue(FString::Printf(TEXT("once a second, no more (%.1f lost, %.1f a second)"), Lost, PerSecond),
-			 Lost <= 2.0f * PerSecond + 0.5f);
-	return true;
-}
-
-// AND FEAR: ITS TOUCH FEARS THE PLAYER, WHICH OPENS THE WINDOW A FEAR OPENS; A PLAYER IT DOES NOT TOUCH IS NOT FEARED.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionFearsTest,
-	"Cataclysm.DungeonModifierEffects.AFunerealProcessionFearsThePlayerItTouches",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmProcessionFearsTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
-	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
-	{
-		return false;
-	}
-	Beat(Mode, BeatsFor(Effects::FunerealProcessionSecondsBetween));
-	ACataclysmGroundZone* Line = Mode->FunerealProcessionNow();
-	if (!TestNotNull(TEXT("a procession crossing"), Line))
-	{
-		return false;
-	}
-
-	// NOT TOUCHED: NOT FEARED.
-	Beat(Mode, 1);
-	TestFalse(TEXT("untouched, the player is not feared"), UCataclysmFear::IsFeared(Player.Character));
-
-	// TOUCHED: FEARED ON THE NEXT BEAT, AND THE WINDOW A FEAR OPENS IS OPEN.
-	const float Z = Player.Character->GetActorLocation().Z;
-	const FVector Head = Line->GetActorLocation();
-	Player.Character->SetActorLocation(FVector(Head.X, Head.Y, Z));
-	Beat(Mode, 1);
-	TestTrue(TEXT("its touch fears the player"), UCataclysmFear::IsFeared(Player.Character));
-	TestTrue(TEXT("and opens the window a fear opens"),
-			 Player.AbilitySystem->HasMatchingGameplayTag(UCataclysmSkillEffects::StunImmuneTag()));
-	return true;
-}
-
-// A NEW FLOOR TAKES A CROSSING PROCESSION AWAY AND STARTS ITS CLOCK AGAIN.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionFloorTest,
-	"Cataclysm.DungeonModifierEffects.ANewFloorEndsAFunerealProcessionAndItsClock",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmProcessionFloorTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
-	if (!Mode)
-	{
-		return false;
-	}
-	Beat(Mode, BeatsFor(Effects::FunerealProcessionSecondsBetween));
-	if (!TestNotNull(TEXT("a procession crossing"), Mode->FunerealProcessionNow())
-		|| !TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
-	{
-		return false;
-	}
-	TestNull(TEXT("the new floor has none"), Mode->FunerealProcessionNow());
-	TestEqual(TEXT("and its clock starts again"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
-			  FString(TEXT("funereal procession: next in 60 s")));
+	TestNull(TEXT("no procession walks there"), Mode->FunerealProcessionNow());
+	TestEqual(TEXT("and none of the six is lost by it"), Mode->ProcessionBearersLeftNow(),
+			  ACataclysmFunerealProcession::Bearers);
 	return true;
 }
 
@@ -43583,7 +44188,7 @@ bool FCataclysmShadowyExitTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Gatekeeper = nullptr;
 	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
 	{
-		if (IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>())
+		if (IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature))
 		{
 			Gatekeeper = Creature;
 		}
@@ -47441,8 +48046,10 @@ bool FCataclysmTithesAltarTest::RunTest(const FString& Parameters)
 		Objects += It->RuleKey == TithesRow ? 1 : 0;
 	}
 	TestEqual(TEXT("one altar on the floor"), Objects, 1);
-	TestEqual(TEXT("on the exit cell"),
-			  static_cast<float>(FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld())), 0.0f, 1.0f);
+	// BESIDE THE STAIRS AND NOT IN THEM, since 2026-12-23: one cell away, straight or across a corner.
+	const double FromTheStairs = FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld());
+	TestTrue(FString::Printf(TEXT("on a cell beside the exit: %.1f cm from it"), FromTheStairs),
+			 FromTheStairs > 399.0 && FromTheStairs < 567.0);
 	TestEqual(TEXT("named"), Altar->DisplayName, FString(TEXT("Tithe Altar")));
 	TestEqual(TEXT("placed by the row"), Altar->RuleKey, TithesRow);
 	if (TestEqual(TEXT("four choices"), Altar->Choices.Num(), 4))
@@ -48009,8 +48616,10 @@ bool FCataclysmPactAltarTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	ACataclysmFloorObject* Altar = Mode->PactAltarNow();
-	TestEqual(TEXT("on the exit cell"),
-			  static_cast<float>(FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld())), 0.0f, 1.0f);
+	// BESIDE THE STAIRS AND NOT IN THEM, since 2026-12-23: one cell away, straight or across a corner.
+	const double FromTheStairs = FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld());
+	TestTrue(FString::Printf(TEXT("on a cell beside the exit: %.1f cm from it"), FromTheStairs),
+			 FromTheStairs > 399.0 && FromTheStairs < 567.0);
 	TestEqual(TEXT("named"), Altar->DisplayName, FString(TEXT("Pact Altar")));
 	TestEqual(TEXT("placed by the row"), Altar->RuleKey, PactRow);
 	if (TestEqual(TEXT("three pacts offered"), Altar->Choices.Num(), 3))
@@ -49924,7 +50533,7 @@ bool FCataclysmPassageGateTest::RunTest(const FString& Parameters)
 
 	const ACataclysmDungeonFloor* Floor = Mode->CurrentFloor.Get();
 	const FVector At = Gate->GetActorLocation();
-	TestTrue(TEXT("not on the exit cell, the Tithe Altar's"), FVector::Dist2D(At, Floor->ExitWorld()) > 1.0f);
+	TestTrue(TEXT("not on the exit cell, the stairs'"), FVector::Dist2D(At, Floor->ExitWorld()) > 1.0f);
 	TestTrue(TEXT("nor on the altar"), FVector::Dist2D(At, Mode->TitheAltarNow()->GetActorLocation()) > 1.0f);
 	bool bOnACellBeside = false;
 	const FIntPoint Exit = Floor->GetPlan().Exit;
@@ -54731,7 +55340,7 @@ bool FCataclysmWallsSectionsBeginTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Boss = nullptr;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
 	{
-		if (IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>())
+		if (IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature))
 		{
 			Boss = Creature.Get();
 		}
@@ -58203,6 +58812,246 @@ bool FCataclysmRuleOfChaosKillClearsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ITS WAY NEVER LEADS THROUGH A SHORTCUT'S GATE, which may stay shut for the whole floor, though it would be shorter.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionGateTest,
+	"Cataclysm.DungeonModifierEffects.TheProcessionsWayAvoidsEveryShortcutGate",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionGateTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {LabrynthRow, ProcessionRow};
+	int32 Gates = 0;
+	int32 Processions = 0;
+	for (int32 Seed = 1; Seed <= SectionFloorSeedsTried; ++Seed)
+	{
+		Mode->DungeonSeed = Seed;
+		if (!Mode->GoToFloor(2) || !Mode->FunerealProcessionNow())
+		{
+			continue;
+		}
+		++Processions;
+		const TSet<FIntPoint> Way = Mode->FunerealProcessionNow()->CellsStillToWalk();
+		for (const FCataclysmFloorShortcut& One : Mode->GatedShortcutsOf(LabrynthRow))
+		{
+			++Gates;
+			TestTrue(FString::Printf(TEXT("dungeon seed %d: no cell of a gate is on the way"), Seed),
+					 Way.Intersect(TSet<FIntPoint>(One.Gate)).IsEmpty());
+		}
+	}
+	TestTrue(FString::Printf(TEXT("set-up: gates were compared (%d on %d floors with a procession)"), Gates, Processions),
+			 Gates >= 3 && Processions >= 5);
+	return true;
+}
+
+// THE PROCESSION'S WAY IS CHOSEN AS IF EVERY BARRIER WERE OPEN, AND ROUND EVERY STATUE. It stands before a barrier that is
+// shut, a load in the middle gives the same way, and it walks on when the barrier opens.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionBarrierTest,
+	"Cataclysm.DungeonModifierEffects.TheProcessionWaitsBeforeAShutBarrierAndWalksRoundStatues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionBarrierTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {WallsRow, AngelicWardensRow, ProcessionRow};
+
+	// A FLOOR OF THREE SECTIONS, BOTH BARRIERS SHUT, WITH STATUES, WHOSE PROCESSION HAS A SHUT BARRIER TO PASS.
+	ACataclysmFunerealProcession* Procession = nullptr;
+	TSet<FIntPoint> Statues;
+	for (int32 Seed = 1; Seed <= SectionFloorSeedsTried && !Procession; ++Seed)
+	{
+		Mode->DungeonSeed = Seed;
+		if (!Mode->GoToFloor(2) || Mode->FloorSectionsNow().SectionCount() != 3 || SectionBarriersStanding(Mode) != 2
+			|| !Mode->FunerealProcessionNow() || Mode->AngelicStatueCellsStanding().IsEmpty())
+		{
+			continue;
+		}
+		Statues = TSet<FIntPoint>(Mode->AngelicStatueCellsStanding());
+		const TSet<FIntPoint> Way = Mode->FunerealProcessionNow()->CellsStillToWalk();
+		TestTrue(FString::Printf(TEXT("dungeon seed %d: no statue stands on the way"), Seed), Way.Intersect(Statues).IsEmpty());
+		for (const TArray<FIntPoint>& Boundary : Mode->FloorSectionsNow().Boundaries)
+		{
+			if (!Way.Intersect(TSet<FIntPoint>(Boundary)).IsEmpty())
+			{
+				AddInfo(FString::Printf(TEXT("set-up: dungeon seed %d"), Seed));
+				Procession = Mode->FunerealProcessionNow();
+			}
+		}
+	}
+	if (!TestNotNull(TEXT("**a floor whose procession must pass a shut barrier**"), Procession))
+	{
+		return false;
+	}
+
+	// IT WALKS UP TO THE BARRIER AND STANDS THERE.
+	WalkTheProcession(Procession, Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond + 30.0f);
+	const float Length = Procession->WayLengthCm();
+	const float Walked = Procession->WalkedCm();
+	TestTrue(TEXT("it carries the coffin still"), Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying);
+	TestTrue(TEXT("**a shut barrier is before it**"), Procession->IsTheWayShut());
+	TestTrue(FString::Printf(TEXT("it has not passed it (%.0f of %.0f cm)"), Walked, Length), Walked < Length);
+	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	{
+		const ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+		if (TestNotNull(TEXT("every bearer stands"), Bearer))
+		{
+			TestTrue(TEXT("on open ground, not in the barrier"),
+					 Mode->CurrentFloor->GetPlan().IsFloor(Mode->CurrentFloor->CellOfWorld(Bearer->GetActorLocation())));
+		}
+	}
+
+	// SAVED AND LOADED THERE: THE SAME WAY, AS FAR ALONG, STILL WAITING.
+	const FCataclysmSavedWalk Walk = Mode->WalkStateNow();
+	Mode->RestoreWalkState(Walk);
+	Procession = Mode->FunerealProcessionNow();
+	if (!TestNotNull(TEXT("the loaded floor has it"), Procession))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**with the same way**"), Procession->WayLengthCm(), Length, 0.5f);
+	TestEqual(TEXT("**as far along it**"), Procession->WalkedCm(), Walked, 0.5f);
+	WalkTheProcession(Procession, 2.0f);
+	TestEqual(TEXT("and it waits there still"), Procession->WalkedCm(), Walked, 0.5f);
+
+	// BOTH BARRIERS OPEN, AND IT WALKS ON.
+	if (!SlayTheSection(*this, Player, Mode, 0) || !SlayTheSection(*this, Player, Mode, 1))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	if (!TestEqual(TEXT("set-up: no barrier stands"), SectionBarriersStanding(Mode), 0))
+	{
+		return false;
+	}
+	WalkTheProcession(Procession, 3.0f);
+	TestTrue(TEXT("**it walks on**"), Procession->WalkedCm() > Walked + ACataclysmFunerealProcession::WalkCmPerSecond);
+	return true;
+}
+
+// A CREATURE A RULE PLACED WITH THE FLOOR'S OBJECTS IS NOT THE FLOOR'S TO COUNT: Funereal Procession's bearers, who pay for
+// their deaths and carry the creature's own mark alone.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesPoleBearerTest,
+	"Cataclysm.DungeonModifierEffects.APoleBearerIsNotCountedTowardTheBloodGates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesPoleBearerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {BloodGates, ProcessionRow};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2))
+		|| !TestNotNull(TEXT("with a procession"), Mode->FunerealProcessionNow()))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* Bearer = Mode->FunerealProcessionNow()->BearerAt(0);
+	ACataclysmEnemyCharacter* Own = PlaceCreatureAtRung(World, Mode, FVector(400.0f, 0.0f, 0.0f), 0);
+	if (!TestNotNull(TEXT("a bearer"), Bearer) || !TestNotNull(TEXT("and a creature of the floor's own"), Own))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: a bearer pays for its death"), Bearer->PaysForItsDeath());
+	TestFalse(TEXT("**it is not one of the floor's**"), Mode->CountsTowardsTheBloodGates(Bearer));
+	if (!StrikeABearer(*this, Player, Bearer, /*bKill=*/true))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**and its death is not counted**"), Mode->BloodGatesSlainCount(), 0);
+	if (!ThePlayerKills(*this, Player, Own))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: the floor's own is"), Mode->BloodGatesSlainCount(), 1);
+	return true;
+}
+
+// NOR DOES THE DEATH OF A CREATURE A RULE PLACED WITH THE FLOOR'S OBJECTS CLEAR ANYTHING: Funereal Procession's bearers.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRuleOfChaosPoleBearerTest,
+	"Cataclysm.DungeonModifierEffects.UnderRuleOfChaosAPoleBearersDeathClearsNoCooldown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRuleOfChaosPoleBearerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Rules = FCataclysmDungeonFloorRules;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	int32 Floor = 0;
+	if (!Mode || !GoToAFloorThatDrew(*this, Mode, {RuleOfChaosRow, ProcessionRow}, Rules::RuleOfChaosKillsClearCooldowns, Floor)
+		|| !TestNotNull(TEXT("with a procession"), Mode->FunerealProcessionNow()))
+	{
+		return false;
+	}
+	const TArray<FVector> Places = RuleOfChaosFreePlaces(Mode, Player, 1);
+	const int32 Cooling = RuleOfChaosPutEverySlotOnCooldown(Player);
+	if (!TestEqual(TEXT("set-up: a free place for a creature of the floor's own"), Places.Num(), 1)
+		|| !TestTrue(TEXT("set-up: more than one slot is cooling down"), Cooling > 1)
+		|| !StrikeABearer(*this, Player, Mode->FunerealProcessionNow()->BearerAt(0), /*bKill=*/true))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**a bearer's death clears nothing**"), RuleOfChaosSlotsCoolingDown(Player), Cooling);
+	TestEqual(TEXT("and is not counted"), Mode->RuleOfChaosKillsCount(), 0);
+	if (!ThePlayerKills(*this, Player, PlaceCreatureAtRung(World, Mode, Places[0], 0)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a kill of the floor's own clears every slot"), RuleOfChaosSlotsCoolingDown(Player), 0);
+	return true;
+}
+
 // ON A FLOOR THAT DREW ANOTHER CHANGE, AND ON A FLOOR WITHOUT THE ROW, A KILL BY THE PLAYER CLEARS NOTHING. The test
 // above is the other side of this: the same set-up on a floor that drew the change to skill behaviour, cleared.
 // One creature a floor, on a walkable cell at least 8 metres from the player, found by `RuleOfChaosFreePlaces` and
@@ -59563,6 +60412,65 @@ bool FCataclysmThoseInTheDarkRingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkLeapTest,
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkALeapOntoAChasmLandsBeforeThePlayerFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** From the safe corner of the chasm's cell onto its middle: no beat takes the player in the air, and the first after the landing does. */
+bool FCataclysmThoseInTheDarkLeapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {ThoseInTheDarkRow};
+	int32 Seed = 0;
+	if (!AFloorWithChasms(*this, Mode, Player, 2, 1, Seed))
+	{
+		return false;
+	}
+	const FIntPoint Chasm = Mode->ThoseInTheDarkChasmCellsNow()[0];
+	const FVector Middle = Mode->CurrentFloor->WorldOfCell(Chasm);
+	UCataclysmMovementSkill* const Leap = RuleOfChaosGrantStep(Player);
+	if (!TestNotNull(TEXT("set-up: a movement skill"), Leap)
+		|| !StandThePlayerFromTheChasmsMiddle(*this, Mode, Player, Chasm, 190.0f, 190.0f, 268.7f))
+	{
+		return false;
+	}
+	Leap->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=9; Radius=3"));
+	Leap->ClickedTarget = World->SpawnActor<ATargetPoint>(Middle, FRotator::ZeroRotator);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+	if (!TestTrue(TEXT("set-up: it is used"), Player.AbilitySystem->TryActivateAbility(Leap->GetCurrentAbilitySpecHandle()))
+		|| !TestTrue(TEXT("set-up: it is in the air"), UCataclysmMovementSkill::IsInTheAir(Player.Character))
+		|| !TestTrue(TEXT("set-up: and the character stands within the ring"), Mode->APlayerWouldFallAt(Player.Character->GetActorLocation())))
+	{
+		return false;
+	}
+	const int32 FloorsBefore = Player.Character->TimesPutOnAFloor();
+	Beat(Mode, 2);
+	TestFalse(TEXT("**NO BEAT TAKES THE PLAYER IN THE AIR**"), Mode->ThePlayerIsOnTheDarkFloor());
+	TestTrue(TEXT("and the leap goes on"), UCataclysmMovementSkill::IsInTheAir(Player.Character));
+
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestFalse(TEXT("set-up: it has landed"), UCataclysmMovementSkill::IsInTheAir(Player.Character));
+	Beat(Mode, 1);
+	TestTrue(TEXT("**THE NEXT ONE AFTER THE LANDING DOES**"), Mode->ThePlayerIsOnTheDarkFloor());
+	TestTrue(TEXT("and the dungeon notes that it has put the player at an entrance"), Player.Character->TimesPutOnAFloor() > FloorsBefore);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Those in the Dark, layer 2 of 2: the dark floor a fall leads to. Issues #1820 and #41. Ruled 2026-10-08 and
 // 2026-10-09.
@@ -60262,8 +61170,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("CONTROL: floor 6 of 6 reached without a fall is the last floor"), Mode->IsOnTheLastFloor());
 	TestTrue(TEXT("CONTROL: its brief puts a boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestTrue(TEXT("CONTROL: and its population holds a Gatekeeper"),
-			 Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper) > 0);
+	TestTrue(TEXT("CONTROL: and its population holds a boss"),
+			 Mode->FloorPopulationNow().Enemies.ContainsByPredicate(
+				 [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }));
 
 	// THE FALL FROM FLOOR 3 OF 6: TEN DEEPER IS PAST THE BOTTOM, SO THE DARK FLOOR CARRIES THE NUMBER 6.
 	int32 Seed = 0;
@@ -60281,8 +61190,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("the dark floor is not the last floor, though its number is the final floor's"),
 			  Mode->IsOnTheLastFloor());
 	TestFalse(TEXT("its brief puts no boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestEqual(TEXT("and its population holds no Gatekeeper"),
-			  Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper), 0);
+	TestEqual(TEXT("and its population holds no boss"),
+			  Mode->FloorPopulationNow().Enemies.FilterByPredicate(
+				  [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }).Num(), 0);
 	TestTrue(TEXT("set-up: the dark floor placed creatures that stand"), Mode->LightforgedWallsStanding() > 0);
 	TestTrue(TEXT("the dungeon still stands while the dark floor is walked"), DarkFloorDungeonStands(Run, DungeonId));
 
@@ -60296,8 +61206,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and spent no day"), Run->DaysOwed(), OwedBefore);
 	TestTrue(TEXT("the floor arrived on is the last floor"), Mode->IsOnTheLastFloor());
 	TestTrue(TEXT("its brief puts a boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestTrue(TEXT("and its population holds a Gatekeeper"),
-			 Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper) > 0);
+	TestTrue(TEXT("and its population holds a boss"),
+			 Mode->FloorPopulationNow().Enemies.ContainsByPredicate(
+				 [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }));
 	TestEqual(TEXT("the last floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
 
 	// THE CONTROL: THE FINAL FLOOR'S OWN STAIRS CLEAR THE DUNGEON.
@@ -62488,7 +63399,7 @@ bool FCataclysmFragmentedRealityLeavingTest::RunTest(const FString& Parameters)
 //
 // A QUEST DUNGEON, ON PURPOSE, ruled 2026-10-15. The dungeon's type was the run's roll, and since 2026-10-13 a death
 // makes an ordinary dungeon hit its city and leave the map, so "the dungeon is still on the map" held only on the
-// rolls that came out Quest. A Quest dungeon does not resolve on a death and stays on the map. What a death does to
+// rolls that came out Quest. A Quest dungeon stays on the map when a death resolves it. What a death does to
 // an ordinary dungeon is tested by `Cataclysm.EmpireRun.ADeathMakesAnOrdinaryDungeonHitItsCityOnceAndLeaveTheMap`.
 //
 // An empire dungeon thirty floors deep carrying Those in the Dark, in a Standard run. One character, the player,
@@ -63517,13 +64428,12 @@ bool FCataclysmLabrynthMarkedBuiltTest::RunTest(const FString& Parameters)
 	}
 
 	const FName PartlyControl(Effects::InsanityBurstsKey);
-	const FName UnbuiltControl(TEXT("War_Supply_Lines"));
 
 	TestEqual(TEXT("The Labrynth is built"), static_cast<int32>(Effects::BuiltStateOf(LabrynthRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 	TestEqual(TEXT("CONTROL: Insanity Bursts is partly built"), static_cast<int32>(Effects::BuiltStateOf(PartlyControl)),
 			  static_cast<int32>(ECataclysmModifierBuilt::Partly));
-	TestEqual(TEXT("CONTROL: Supply Lines is not built"), static_cast<int32>(Effects::BuiltStateOf(UnbuiltControl)),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"), static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 
 	// THE NAME LINE WITH NOTHING COUNTED: the row's name and no mark after it.
@@ -64573,9 +65483,8 @@ bool FCataclysmThreeEdictsBuiltTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s is an Edict"), *Row.ToString()), UCataclysmDungeonModifierRules::IsEdict(Row));
 	}
 
-	// THE CONTROL: a row that waits on systems that do not exist is still not built.
-	TestEqual(TEXT("CONTROL: War Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	return true;
 }
@@ -65313,9 +66222,8 @@ bool FCataclysmLastThreeEdictsBuiltTest::RunTest(const FString& Parameters)
 			  Keys.IndexOfByKey(FName(Effects::EdictOfStillnessKey)) + 1);
 	TestEqual(TEXT("Humility after Vigil"), Keys.IndexOfByKey(HumilityRow), Keys.IndexOfByKey(VigilRow) + 1);
 
-	// THE CONTROL: a row that waits on systems that do not exist is still not built.
-	TestEqual(TEXT("CONTROL: War Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	return true;
 }
@@ -68229,8 +69137,8 @@ bool FCataclysmCorruptedStalkerBuiltStateTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("CONTROL: Insanity Bursts is partly built too"),
 			  static_cast<int32>(Effects::BuiltStateOf(FName(Effects::InsanityBurstsKey))),
 			  static_cast<int32>(ECataclysmModifierBuilt::Partly));
-	TestEqual(TEXT("CONTROL: and War's Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: and a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	return true;
 }
@@ -73330,8 +74238,8 @@ bool FCataclysmSiegeLinesBuiltTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("it is built"), static_cast<int32>(Effects::BuiltStateOf(SiegeRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 	TestTrue(TEXT("and is a row with a rule"), Effects::KeysWithARule().Contains(SiegeRow));
-	TestEqual(TEXT("CONTROL: War's Supply Lines is not built"),
-			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+	TestEqual(TEXT("CONTROL: a key no table holds is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(AnUnbuiltRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
 	const FCataclysmDungeonModifierRow* Row = UCataclysmDungeonModifierTable::FindRow(
 		UCataclysmDungeonModifierTable::LoadDungeonModifierTable(), SiegeRow);

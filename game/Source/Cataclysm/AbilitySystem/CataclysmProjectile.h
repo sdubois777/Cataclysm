@@ -289,6 +289,9 @@ public:
 	/** The percent of its firer's weapon damage one hit deals; zero for a shot that only shows. */
 	float DamagePercentOfAHit() const { return DamagePercent; }
 
+	/** Have it deal `Percent` of what it was fired with. Before it first moves. */
+	void DealsOnly(float Percent) { DamagePercent *= FMath::Max(0.0f, Percent) / 100.0f; }
+
 	/**
 	 * Move forward by one step and hit whatever that step passed through.
 	 *
@@ -301,6 +304,15 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Projectile")
 	bool Step(float DeltaSeconds);
+
+	/**
+	 * DRAWN FROM `World` ON, drawing in to its own line within `WithinCm` of flight. Only the picture: the shot begins, flies,
+	 * strikes and ends where it did. For one whose thrower is seen to throw it from elsewhere than its middle.
+	 */
+	void IsDrawnFrom(const FVector& World, float WithinCm);
+
+	/** How far beside the shot it is drawn now, in the world. */
+	FVector DrawnBesideBy() const;
 
 	/**
 	 * Turn toward the centre of the nearest registered pulling zone that covers this point, by at most its figure
@@ -366,6 +378,38 @@ public:
 	int32 BreakBounces = 0;
 	float BreakBounceCm = 0.0f;
 
+	/**
+	 * HOW LONG IT HANGS WHERE IT STOPS BEFORE IT BURSTS, in seconds, and what it draws meanwhile: "Dark Star hangs at its point
+	 * for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second" (VOI-GS-S-2,
+	 * approved by the owner 2026-12-23). Only for a shot that bursts where it stops; the burst is the one it was fired with.
+	 * While it hangs it moves nowhere, strikes nobody and is not finished. IT HANGS WHEREVER ITS FLIGHT ENDS: at the point it was
+	 * aimed at, or before it, at the enemy or the wall it met. Only one ended by `StopWhereItIs` bursts at once. Nought for
+	 * every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	float HangsForSeconds = 0.0f;
+	float HangDrawsWithinCm = 0.0f;
+	float HangDrawsCmPerSecond = 0.0f;
+
+	/**
+	 * THE PULL OF ITS BURST, FOR A SHOT THAT HANGS, in centimetres (nought for the whole way), and the place it goes to when that
+	 * is not where the firer stands. What the burst pulls by when the skill that fired it is gone; with the skill there, the
+	 * skill lays it (`UCataclysmSkillTemplate::LayWhatALandedShotCarries`). A change of weapon takes every skill back, and "let
+	 * the star carry its own pull, so that a change of weapon alters nothing" (the coordinating session, 2026-12-23). Unset for
+	 * every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	TOptional<float> ItsOwnPullCm;
+	TOptional<FVector> ItsOwnPullGoesTo;
+
+	/** Whether its burst pulls to its own middle (`UCataclysmSkillTemplate::PullsToWhereItBurstsStat`), as the user's rows stood
+	 *  when it was fired. Set by `Fire`. */
+	bool bPullsToWhereItBursts = false;
+
+	/** Whether it hangs where it stopped now. */
+	bool IsHanging() const { return HangSecondsLeft > 0.0f; }
+
+	/** Whether the use that fired it ended as it left the hand, so its finish says nothing of the use running then. */
+	bool bItsUseIsOver = false;
+
 	/** Which bounce of its throw this vial is: nought for the one thrown, 1 for the first bounce. Read by tests. */
 	int32 BounceNumber = 0;
 
@@ -377,6 +421,20 @@ public:
 	 * `UCataclysmProjectileSkill` just after `Fire`. See `TurnTowardWhatItSeeks`.
 	 */
 	float SeeksCursedWithinCm = 0.0f;
+
+	/**
+	 * Whether it turns toward the nearest enemy ahead of it that carries no Void Splinter and that it can still reach: Null
+	 * Bolt's skill enchantment, VOI-WND-H-1, 2026-12-23. By the same turn, the same width ahead and the same looks as the two
+	 * seeks around it, BUT ALL ITS FLIGHT LONG: it passes through enemies and splinters each, so the next is another.
+	 */
+	bool bSeeksUnsplintered = false;
+
+	/**
+	 * How far, in centimetres, it finds another enemy to fly on to when the one it struck has died of it, or nought for one
+	 * that stops there as every other does: Shard Rain's skill enchantment, VOI-STF-S-2, 2026-12-23. For a shot that does not
+	 * pierce. IT STRIKES BY TOUCH THEN, and the burst where it stops leaves out whoever it touched, so nobody is struck twice.
+	 */
+	float FliesOnAfterAKillCm = 0.0f;
 
 	/**
 	 * Lens, a keystone of the Singularity's tree (`Singularity_keystone_b_kC`, 2026-12-22): "Until they first hit, your
@@ -455,6 +513,12 @@ public:
 	 * passes through bodies. Nothing for a null firer.
 	 */
 	void CarryItsFirer(AActor* Firer);
+
+	/** What flies with a shot that goes through its enemies, as strong as the blows of it have grown (`MoreDamagePerEnemyPiercedPercent`). */
+	TArray<TWeakObjectPtr<UObject>> FlightLooks;
+
+	/** What is drawn on the firer while it is carried. Set by the skill, ended with the carry. */
+	TArray<TWeakObjectPtr<UObject>> CarriedLooks;
 
 	/** Whether this shot is carrying its firer now. Read by the firing skill and by tests. */
 	bool IsCarryingItsFirer() const { return Carried.IsValid() && !bFinished; }
@@ -653,6 +717,9 @@ public:
 	 * and the packaged log had no line saying how far a bolt flew or why it stopped.
 	 */
 	const TCHAR* WhyItStopped() const { return StopReason; }
+
+	/** Whether its flight ended back at its thrower, by its own way there or because the thrower called it back. */
+	bool HasComeBack() const;
 
 	/**
 	 * End the flight where it is now, for `Why`, as any other end does (`Finish`): its listeners are told and it goes.
@@ -1035,6 +1102,12 @@ public:
 	/** See `IsOnlySeen`. */
 	bool bOnlySeen = false;
 
+	/** Where the blast of a shot that stops struck (`Finish`), or unset for one that ends with none: one that pierces, was consumed or was sent back. */
+	TOptional<FVector> BurstAt;
+
+	/** Whether that blast landed on anybody: not on one that evaded it, nor on one the shot had glanced from before. */
+	bool bItsBurstLanded = false;
+
 	/** See `PointsAlongItsFlight`. */
 	bool bPointsAlongItsFlight = false;
 
@@ -1287,6 +1360,9 @@ public:
 	 */
 	TWeakObjectPtr<AActor> CastBy;
 
+	/** The skill whose order the creature that shot this obeys, or null: Compel's (`ACataclysmCharacterBase::StrikesByOrderOf`). For its look alone. */
+	TWeakObjectPtr<const class UCataclysmSkillTemplate> ByOrderOf;
+
 	/**
 	 * A stand-in for the flying object, sized to BodyRadiusCm when it is fired.
 	 *
@@ -1336,6 +1412,14 @@ protected:
 	TObjectPtr<USceneComponent> Anchor;
 
 private:
+	/** See `IsDrawnFrom`. */
+	FVector DrawnBesideAtFirst = FVector::ZeroVector;
+	FVector DrawnFromWhere = FVector::ZeroVector;
+	float DrawnInWithinCm = 0.0f;
+	/** How far each thing that hangs on the shot has been moved for it, as the shot sees it. */
+	TMap<TWeakObjectPtr<USceneComponent>, FVector> MovedBeside;
+	void DrawBesideItsLine();
+
 	/** `SpinsAsThrown`'s rate, where the body was laid when it was set, and how far it has turned since. */
 	float SpinTurnsPerSecond = 0.0f;
 	FTransform SpinLaid = FTransform::Identity;
@@ -1374,6 +1458,12 @@ private:
 
 	/** Stop flying, detonate if it does not pierce, and tell whoever is listening. */
 	void Finish();
+
+	/** Start to hang where it is, for a shot told to (`HangsForSeconds`). True when it does, once in its life. */
+	bool BeginsToHang();
+
+	/** What is left of its hang, in seconds. */
+	float HangSecondsLeft = 0.0f;
 
 	/**
 	 * Turn round and fly back to the hand that threw it (`WhereItReturnsTo`), striking every enemy it touches on the
@@ -1679,6 +1769,16 @@ private:
 
 	/** The enemy it would turn toward from `At`: the nearest cursed one, or the one Lens names. Null with neither. */
 	AActor* LookForOneToSeek(const FVector& At) const;
+
+	/** Whether `Enemy` carries no Void Splinter, for `bSeeksUnsplintered`. */
+	static bool IsUnsplintered(const AActor* Enemy);
+
+	/** The nearest enemy ahead of `At`, within the range left, that carries no Void Splinter. Null with none. */
+	AActor* NearestUnsplinteredAhead(const FVector& At) const;
+
+	/** When its blow killed `Target`, turn it to the nearest enemy within `FliesOnAfterAKillCm` of there, and say whether it
+	 *  turned. False for a shot with no such row, for one on its way back, and with nobody in reach. */
+	bool FliesOnFromOneItKilled(const AActor* Target);
 
 	/** Whether the enemy it is turning toward now is still one it would turn toward. */
 	bool StillWorthSeeking(AActor* Enemy, const FVector& At) const;

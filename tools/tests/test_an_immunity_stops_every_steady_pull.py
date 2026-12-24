@@ -19,7 +19,7 @@ STEP = "UCataclysmSkillEffects::MoveSteadily"
 #: Inversion may turn it into a push (2026-12-22).
 TOWARDS = "UCataclysmSkillEffects::DrawSteadily"
 
-#: Every function that makes a steady pull, which is every caller of the one step.
+#: Every function that makes a steady pull or a steady push, which is every caller of the one step.
 PULLS = {
     "ACataclysmGroundZone::PullStep",
     "ACataclysmDungeonGameMode::StepSingularityWells",
@@ -30,6 +30,10 @@ PULLS = {
     "UCataclysmNeverLetsGo::Step",
     # THE MAW'S DRAWN BREATH, which draws enemies weak enough to be eaten (the same day).
     "UCataclysmBelly::DrawPrey",
+    # THE VOID'S ROLLING MOON, which pushes every enemy in its way along (Fallen Moon's skill enchantment, 2026-12-23).
+    "UCataclysmProjectileSkill::RollTheMoonOn",
+    # THE ANGLER'S PULL, the drag to the middle of its marked circle (2026-12-23).
+    "ACataclysmAnglerCharacter::StepItsOwnRules",
 }
 
 

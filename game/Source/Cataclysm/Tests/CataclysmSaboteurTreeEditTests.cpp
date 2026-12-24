@@ -311,7 +311,14 @@ namespace CataclysmSaboteurTreeEditTest
 	/** A Bolt Turret of `Player`'s at `Where`, standing until something destroys it, or null. */
 	ACataclysmMinion* TreeEditTurret(const FTreeEditPlayer& Player, const FVector& Where)
 	{
-		return ACataclysmMinion::Spawn(Player.Character, Where, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("BoltTurret"));
+		ACataclysmMinion* const Made =
+			ACataclysmMinion::Spawn(Player.Character, Where, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("BoltTurret"));
+		if (Made)
+		{
+			// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+			Made->StandsReady();
+		}
+		return Made;
 	}
 
 	/** What `Turret`'s own blow takes from `Measure` now. */

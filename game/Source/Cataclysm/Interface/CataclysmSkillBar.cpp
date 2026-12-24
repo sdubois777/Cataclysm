@@ -758,6 +758,22 @@ const TCHAR* const UCataclysmSkillBar::GadgetPressRule =
 	TEXT("Press again to place another while you can pay for it and your Fervour can hold it; otherwise every gadget "
 		 "moves to where you aim, at no cost.");
 
+float UCataclysmSkillBar::CooldownLengthFor(const UCataclysmGameplayAbility& Ability,
+											 const UAbilitySystemComponent* Abilities)
+{
+	const float Base = Ability.ReservesAsAnAura(Abilities) ? 0.0f : Ability.BaseCooldownFor(Abilities);
+	return Base > 0.0f ? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Base, Ability.SkillTagsForStats())
+					   : 0.0f;
+}
+
+float UCataclysmSkillBar::AuraReserveFor(const UCataclysmGameplayAbility& Ability,
+										  const UAbilitySystemComponent* Abilities)
+{
+	const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(&Ability);
+	return Ability.ReservesAsAnAura(Abilities) || (Aura && Aura->Reserves(Abilities)) ? Ability.ManaReservationFor(Abilities)
+																					  : 0.0f;
+}
+
 float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Ability,
 											 const UAbilitySystemComponent* Abilities, float CooldownLength)
 {
@@ -765,7 +781,7 @@ float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Abi
 	const ECataclysmAbilitySlot Designed = Ability.GetDesignedSlot();
 	const UCataclysmAbilitySystemComponent* Swinging = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
 	if (CooldownLength > 0.0f || !Swinging || Designed == ECataclysmAbilitySlot::BasicAttack
-		|| Designed == ECataclysmAbilitySlot::Aura)
+		|| Designed == ECataclysmAbilitySlot::Aura || Ability.ReservesAsAnAura(Abilities))
 	{
 		return 0.0f;
 	}
@@ -847,6 +863,34 @@ FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 		Line += FString::Printf(TEXT(" %s"), GadgetPressRule);
 	}
 	return Line;
+}
+
+void UCataclysmSkillBar::StateWhatEachReserves(FCataclysmSkillBarSlot& Box, const UCataclysmGameplayAbility* Making,
+											   const AActor* For)
+{
+	if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Making))
+	{
+		Box.ReserveEach = Maker->FervourReserveOfOne(For);
+		Box.ReserveNoun = ReserveNounFor(*Maker);
+	}
+	// AND A WAR DEPLOYABLE'S, which the pop-up did not name until V5g (ruled G6): "gadget" for a set of gadgets, "trap"
+	// for a set of traps, "machine" for a set of both, and the gadget rule when the set holds a gadget.
+	else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Making))
+	{
+		Box.ReserveEach = Deployer->FervourReserveOfOne(For);
+		bool bAnyGadget = false;
+		bool bAnyTrap = false;
+		for (const FCataclysmMinionSpawn& Kind : Deployer->Params.Minions)
+		{
+			if (Kind.Count <= 0)
+			{
+				continue;
+			}
+			(ACataclysmMinion::TypeIsAGadget(Kind.Type) ? bAnyGadget : bAnyTrap) = true;
+		}
+		Box.ReserveNoun = bAnyGadget && bAnyTrap ? TEXT("machine") : bAnyGadget ? TEXT("gadget") : TEXT("trap");
+		Box.bPressPlacesAGadget = bAnyGadget;
+	}
 }
 
 FString UCataclysmSkillBar::ReserveNounFor(const UCataclysmSummonSkill& Skill)
@@ -1111,38 +1155,15 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		{
 			Box.bCostPaidFromHealth = Pool == UCataclysmVitalAttributeSet::GetHealthAttribute();
 			Box.HealthCostPercent = Ability->ManaCostPaidAsHealthPercent(Abilities);
-			Box.CooldownLength = Ability->GetBaseCooldown() > 0.0f
-				? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Ability->GetBaseCooldown(),
-																	 Ability->SkillTagsForStats())
-				: 0.0f;
+			Box.CooldownLength = CooldownLengthFor(*Ability, Abilities);
 			// AND A SKILL WITH NO COOLDOWN, ITS USE TIME, as the skill assignment screen states it: a Heavy since 2026-12-16.
 			Box.UseTimeSeconds = UseTimeSecondsFor(*Ability, Abilities, Box.CooldownLength);
 		}
 		// AND WHAT EACH THING IT MAKES HOLDS BACK, at its level now. Issue #2802: a level lowers a reserve, so the
 		// description's own fixed figure cannot say it.
-		const UCataclysmGameplayAbility* Making = bWithThePopupsFacts ? Ability : nullptr;
-		if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Making))
+		if (bWithThePopupsFacts)
 		{
-			Box.ReserveEach = Maker->FervourReserveOfOne();
-			Box.ReserveNoun = ReserveNounFor(*Maker);
-		}
-		// AND A WAR DEPLOYABLE'S, which the pop-up did not name until V5g (ruled G6): "gadget" for a set of gadgets, "trap"
-		// for a set of traps, "machine" for a set of both, and the gadget rule when the set holds a gadget.
-		else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Making))
-		{
-			Box.ReserveEach = Deployer->FervourReserveOfOne();
-			bool bAnyGadget = false;
-			bool bAnyTrap = false;
-			for (const FCataclysmMinionSpawn& Kind : Deployer->Params.Minions)
-			{
-				if (Kind.Count <= 0)
-				{
-					continue;
-				}
-				(ACataclysmMinion::TypeIsAGadget(Kind.Type) ? bAnyGadget : bAnyTrap) = true;
-			}
-			Box.ReserveNoun = bAnyGadget && bAnyTrap ? TEXT("machine") : bAnyGadget ? TEXT("gadget") : TEXT("trap");
-			Box.bPressPlacesAGadget = bAnyGadget;
+			StateWhatEachReserves(Box, Ability);
 		}
 		Box.bShortOfFervour = Box.FervourPaidFromHealth <= 0.0f
 			&& !UCataclysmGameplayAbility::FervourCovers(Abilities, Box.FervourCost);
@@ -1150,14 +1171,20 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 
 		// AND A TOGGLED AURA'S RESERVATION, the question its own `CheckCost` asks. Ruled 2026-11-27: switching it on
 		// costs nothing and needs room, so an aura that is off and does not fit is greyed out as an unaffordable press
-		// is. One already on holds its own and is not asked: its next press switches it off.
-		if (const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(Ability))
+		// is. One already on holds its own and is not asked: its next press switches it off. A BUFF A ROW HOLDS AS AN AURA
+		// (Burning Wrath's, DEM-GAX-P-5) is asked the same, since 2026-12-23: its press was refused for want of room while
+		// its box showed it as ready.
+		Box.AuraReserves = AuraReserveFor(*Ability, Abilities);
+		if (Box.AuraReserves > 0.0f)
 		{
-			if (Aura->Reserves(Abilities))
+			if (const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(Ability))
 			{
-				Box.AuraReserves = Aura->ManaReservationFor(Abilities);
 				const bool bOn = Aura->IsInstantiated() && Aura->IsHeld();
 				Box.bAffordable = Box.bAffordable && (bOn || Aura->HasRoomToReserve(Abilities));
+			}
+			else if (const UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Ability))
+			{
+				Box.bAffordable = Box.bAffordable && (Buff->IsHeldAsAura() || Buff->HasRoomToHoldAsAnAura(Abilities));
 			}
 		}
 

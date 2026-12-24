@@ -72,6 +72,9 @@ class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 public:
 	ACataclysmMinion();
 
+	/** ONLY AT ITS CAPSULE. What a minion wears is a picture that nothing finds, with bones or without (`FCataclysmMinionBodies`). */
+	virtual bool BodyPartsCanBeStruck() const override { return false; }
+
 	/**
 	 * How far it can reach, in centimetres, when its type states nothing.
 	 *
@@ -147,6 +150,33 @@ public:
 								   float HealthPercent = 0.0f);
 
 	/**
+	 * WHAT THE PLAYER SUMMONS STRIKES FOR THE FIRST TIME WHEN IT HAS FINISHED RISING OR UNFOLDING, and its time begins then.
+	 * Ruled by the coordinating session, 2026-12-23. Until then its brain neither walks nor strikes, a machine fires no volley,
+	 * and no rule can order it to strike. ITS LIFE IS LONGER BY AS MUCH, so nothing is lost by it.
+	 *
+	 * These are the seconds for a row of game/Data/MinionTypes.csv: Death's four servants, the Ballista, the Bolt Turret and the
+	 * Imp, which climbs out of the ground, and nought for every other type, which does not rise. A RULE'S HUSK OR IMP, one that
+	 * `HasRisen` was told of, is up sooner. The bodies
+	 * rise and unfold in the same seconds, and `Cataclysm.MinionBodies.ABodyIsUpWhenTheRuleSaysItIs` holds the two together.
+	 */
+	static float SecondsToRise(const FString& TypeName, bool bRaisedByARule = false);
+
+	/** Whether it is still rising or unfolding. False for one put back by a save, which does not rise. */
+	bool IsStillRising() const;
+
+	/** World seconds from which it acts. */
+	float ActsFromSeconds() const { return ActsFrom; }
+
+	/** It rose by a rule, now: "Risen" is shown over it, and it is up as soon as one a rule raised is. */
+	void HasRisen();
+
+	/** It stands ready at once and its life is not longer for it, as one put back by a save. */
+	void StandsReady();
+
+	/** Whether this skill row's own text says that what it places is ready at once: Iron Fortress's "fully armed immediately". */
+	static bool RowPlacesItReady(FName SkillRow) { return SkillRow == FName(TEXT("War_Spear_Ultimate")); }
+
+	/**
 	 * The imported minion type table, or null with the reason logged.
 	 *
 	 * Loads the DataTable ASSET rather than the CSV, which is what makes it work
@@ -196,6 +226,12 @@ public:
 	 * imps in one frame.
 	 */
 	int64 SpawnOrder = 0;
+
+	/**
+	 * What chooses among several bodies that fit it alike (`FCataclysmMinionBodies::For`): its `SpawnOrder` when it was FIRST made.
+	 * A load makes it anew with another order and gives it this number back, so that it wears the body it wore.
+	 */
+	int64 BodyNumber = 0;
 
 	/**
 	 * World time this one rose from a cursed enemy's death, or a negative number
@@ -958,6 +994,10 @@ public:
 	TWeakObjectPtr<ACataclysmGroundZone> AurasGround;
 	TWeakObjectPtr<class ACataclysmRecallMarker> AurasImage;
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> AurasRing;
+
+	/** What its damage type draws in place of that ring (`ECataclysmVisualMoment::DeviceHolds`), and whether it was begun. Read by tests. */
+	TArray<TWeakObjectPtr<UObject>> AurasLooks;
+	bool bAurasLooksBegun = false;
 
 	/** The skill they were made for: with another in the slot they are taken away and made anew. */
 	FName AurasRow;
@@ -2375,6 +2415,9 @@ public:
 	/** The row of the skill this trap casts: what its player holds in its slot NOW, as `SkillGadgetsSkill` reads it. */
 	bool SkillTrapsSkill(FCataclysmWeaponSkill& Out) const;
 
+	/** The damage type of the skill in this trap, whose colours what the trap itself does is drawn in. None without a skill. */
+	FName TypeItsTrapIsDrawnAs() const;
+
 	/**
 	 * What this trap does on the quarter-second step, called by `GadgetStep` before its refusal of anything that is not
 	 * a gadget. ARMED once its age reaches `SkillTrapArmsAtAgeSeconds`; then, on the first step finding an enemy within
@@ -2888,6 +2931,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float AttackIntervalSeconds = DefaultAttackIntervalSeconds;
 
+	/** See `ActsFromSeconds`. */
+	float ActsFrom = 0.0f;
+
 	/**
 	 * What this one's death explodes: how wide, and what it is worth.
 	 *
@@ -3173,7 +3219,7 @@ private:
 	/** The player's burning image stands at this gadget. */
 	void ShowAurasImage(const FCataclysmWeaponSkill& Skill);
 
-	/** A ring of `WithinCm` lies round this gadget, in the skill's colour. */
+	/** What the skill's damage type draws round a gadget that holds one, `WithinCm` wide; a plain ring in its colour for a type that has nothing. */
 	void ShowAurasRing(const FCataclysmWeaponSkill& Skill, float WithinCm);
 
 	/** Whether an enemy within `WithinCm` of this minion burns now. */

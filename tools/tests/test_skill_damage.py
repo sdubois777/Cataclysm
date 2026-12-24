@@ -44,9 +44,11 @@ def ruled_rows(rows) -> list[sd.Row]:
 
 @pytest.fixture
 def the_share_of_that_day(monkeypatch) -> None:
-    """The share of heavily armoured creatures on 2026-12-16, 5 of 14, for a test that replays that day's edit: the pin
-    and the workbook's older cells were made with it. The Void's two creatures made it 5 of 16 on 2026-12-22."""
+    """The share of heavily armoured creatures on 2026-12-16, 5 of 14, and what a bleed was worth, half its ticks, for a
+    test that replays that day's edit: the pin and the workbook's older cells were made with them. The Void's two creatures
+    made the first 5 of 16 on 2026-12-22, and a bleed ticks at a standing target too since 2026-12-23."""
     monkeypatch.setattr(sd, "HEAVILY_ARMOURED", 5.0 / 14.0)
+    monkeypatch.setattr(sd, "BLEED_WORTH_OF_MOVEMENT", 0.5)
 
 
 @pytest.fixture(scope="module")

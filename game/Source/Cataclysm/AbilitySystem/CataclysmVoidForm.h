@@ -1,0 +1,95 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmModelLook.h"
+
+/** THE SEVEN FORMS OF THE VOID, each with one meaning (`docs/Skill_Looks.md`, "Void"; approved by the owner on 2026-12-23). */
+enum class ECataclysmVoidForm : uint8
+{
+	/** Thin, wet black strings from an enemy to a place: this enemy is dragged there. */
+	Threads,
+	/** A slit in the air: something was cut, or someone went through. */
+	Tear,
+	/** A round black throat in the floor: this ground stays for a while. */
+	Hole,
+	/** Thick and with suckers: it grips or holds. */
+	Arm,
+	/** It looks at the enemy it means. */
+	Eye,
+	/** Rings of teeth without a face: it eats. */
+	Mouth,
+	/** Black splinters in the body: this enemy has the Void Splinter. */
+	Shards,
+	Count
+};
+
+/** One form at one place. Everything it can be told, so that a skill, an enchantment, a trap and a gadget all ask in the same way. */
+struct FCataclysmVoidFormAsk
+{
+	ECataclysmVoidForm Form = ECataclysmVoidForm::Arm;
+
+	/** An arm's or a hole's place on the floor; the middle of a tear, an eye or of the body shards stick in; the end of a
+	 *  mouth's throat, where it leaves the hand; the dragged enemy's middle. */
+	FVector At = FVector::ZeroVector;
+
+	/** A PLACE and not a direction: what an arm bends to, where a tear runs to, what an eye or a mouth looks at, where the enemy on threads
+	 *  is dragged to. Threads slide along their way by themselves in the time they last, so they need not follow the enemy. */
+	FVector Toward = FVector::ZeroVector;
+
+	/** How thick an arm is at its foot or one thread is, how wide a tear opens, how wide a hole, an eye, a mouth or the body with shards is. */
+	float SizeCm = 30.0f;
+
+	/** How long an arm or a tear is, how high the body with shards is, how deep a hole is (0 is flat and
+	 *  dark), how deep a mouth is. Threads take the way between their two places. */
+	float LengthCm = 200.0f;
+
+	/** From its first moment to its last. A mouth snaps shut 0.4 to 0.26 seconds before its end. NOUGHT STAYS UNTIL `Close`. */
+	float Seconds = 0.0f;
+
+	/** How much later it comes, so that many do not come at once. */
+	float LateSeconds = 0.0f;
+
+	/** How far an arm bends from its foot to its tip, in radians: at 0 it stands nearly upright, at 3 its tip points down. */
+	float Bend = 1.8f;
+
+	/** From 0 to 1: how much of it is dissolved in fine dots, where it stands before a warning or an enemy. */
+	float SeeThrough = 0.0f;
+
+	/** IT GROWS OUT OF A BODY AND NOT OUT OF THE FLOOR: an arm out of a hand, which reaches to `Toward` itself, and a mouth in a palm, which
+	 *  looks exactly there. */
+	bool bOutOfABody = false;
+
+	/** It lies in the floor, whatever height `At` says. An arm that comes out of the floor and a hole always do. */
+	bool bInTheFloor = false;
+
+	/** FOR A MOUTH, from 0 to 1: how far it stays shut. At 1 only its lips move. */
+	float Shut = 0.0f;
+
+	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
+	float RoundDegrees = 0.0f;
+};
+
+/** THE VOID'S FORMS AS A LOOK MADE OF MODELS: which files each has, and where and which way round it stands. What a look can do while it lives,
+ *  and when it ends, is `ACataclysmModelLook`'s. Their materials are made by `tools/generate_void_forms.py`. */
+struct CATACLYSM_API FCataclysmVoidForms
+{
+	/**
+	 * THE ONE FUNCTION THAT SHOWS THEM. Null, and nothing drawn, when none of the forms asked for is built or their files are not here yet;
+	 * a form that is not there is left out and the others are drawn.
+	 *
+	 * @param User   whose skill it is, or the trap or gadget that casts it
+	 * @param Holds  what they move with, a struck enemy or a hand for example; without it they stay where they are
+	 */
+	static ACataclysmModelLook* Show(const AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, const FCataclysmModelHold& Holds = {});
+
+	/** The files these forms are drawn with, for `FCataclysmReadyAssets`; none for a form that is not built. */
+	static TArray<FString> FilesOf(TConstArrayView<ECataclysmVoidForm> Forms);
+
+	/** The way from the ground to the game's camera, level. Its usual one when there is no camera. */
+	static FVector TowardTheCamera(const UWorld& World);
+
+	/** The model of a form, or null for one that is not built. */
+	static const TCHAR* ModelOf(ECataclysmVoidForm Form);
+};

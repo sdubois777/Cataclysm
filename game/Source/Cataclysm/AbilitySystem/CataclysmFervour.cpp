@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmMadness.h"
 // For whether a running buff holds Fervour from decay. Issue #2885, N8.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -101,6 +102,8 @@ void UCataclysmFervour::BurstTheSlain(AActor* Killer, const AActor* Slain, const
 		if (Burster.IsValid())
 		{
 			TArray<FCataclysmBlowLanded> Struck;
+			FCataclysmSkillVisuals::PlayForAnyStrike(Burster.Get(), ECataclysmVisualMoment::Blast, At, At,
+													 UCataclysmSkillEffects::SlainBurstRadiusCm);
 			UCataclysmSkillEffects::ExplodeForOverkill(Burster.Get(), Body.Get(), At, SlainMaximum, SharePercent,
 													   UCataclysmSkillEffects::SlainBurstRadiusCm,
 													   /*OncePerTarget=*/nullptr,
@@ -1729,6 +1732,7 @@ void UCataclysmFervour::CreditAKillWithoutADeath(UAbilitySystemComponent* Abilit
 	Acting->TakePendingOverkillExplosionRadiusCm();
 	Acting->TakePendingSlainBurstSharePercent();
 	Acting->TakePendingKillingBlowExplosionSharePercent();
+	Acting->TakePendingKillingBlowExplosionRadiusCm();
 }
 
 const TArray<FName>& UCataclysmFervour::WornEnemyModifierRows()

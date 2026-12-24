@@ -22,6 +22,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -30,6 +31,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Null Emperor ten-piece's aura, which consumes an enemy's shot in flight, and the word it shows.
@@ -385,6 +387,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	Projectile->FurthestReached = From;
 	Projectile->Direction = Along / RangeCm;
 	Projectile->RadiusCm = InRadiusCm;
+	if (const ACataclysmCharacterBase* const Shooter = Cast<ACataclysmCharacterBase>(Instigator))
+	{
+		Projectile->ByOrderOf = Shooter->StrikesByOrderOf;
+	}
 
 	// REPLACED BELOW FOR A LOB, which works its ground speed out from its
 	// flight time instead and does not use InSpeed at all.
@@ -483,6 +489,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		// Armor Piercing Bolt (issue #2972, slice WS4a, `ArmourIgnored`). Nought for every other row.
 		Projectile->ArmourIgnoredPercent = Firing->Params.ArmourIgnoredPercent;
 
+		// AND WHETHER ITS BURST PULLS TO ITS OWN MIDDLE, read now: the row may be off by the time it bursts.
+		Projectile->bPullsToWhereItBursts =
+			Firing->FromWornRows(UCataclysmSkillTemplate::PullsToWhereItBurstsStat) > 0.0f;
+
 		// AND THE USE THAT FIRED IT, for "Each of your skills hits at most one enemy per use" (D1-1). See `UseNumber`.
 		Projectile->UseNumber = Firing->UseNumber;
 
@@ -558,6 +568,45 @@ void ACataclysmProjectile::Tick(float DeltaSeconds)
 	Step(DeltaSeconds);
 }
 
+void ACataclysmProjectile::IsDrawnFrom(const FVector& World, float WithinCm)
+{
+	DrawnFromWhere = GetActorLocation();
+	DrawnBesideAtFirst = World - DrawnFromWhere;
+	DrawnInWithinCm = FMath::Max(1.0f, WithinCm);
+	DrawBesideItsLine();
+}
+
+FVector ACataclysmProjectile::DrawnBesideBy() const
+{
+	const double Flown = DrawnInWithinCm > 0.0f ? FVector::Dist(DrawnFromWhere, GetActorLocation()) / DrawnInWithinCm : 1.0;
+	return DrawnBesideAtFirst * FMath::Clamp(1.0 - Flown, 0.0, 1.0);
+}
+
+void ACataclysmProjectile::DrawBesideItsLine()
+{
+	if (DrawnInWithinCm <= 0.0f)
+	{
+		return;
+	}
+	const FVector Beside = DrawnBesideBy();
+	// AS THE SHOT SEES IT, which turns towards its target as it flies.
+	const FVector Now = Anchor->GetComponentTransform().InverseTransformVector(Beside);
+	// WHATEVER HANGS ON IT, what was hung there later included.
+	for (USceneComponent* const Each : Anchor->GetAttachChildren())
+	{
+		if (Each)
+		{
+			FVector& Moved = MovedBeside.FindOrAdd(Each, FVector::ZeroVector);
+			Each->SetRelativeLocation(Each->GetRelativeLocation() + Now - Moved);
+			Moved = Now;
+		}
+	}
+	if (Beside.IsZero())
+	{
+		DrawnInWithinCm = 0.0f;
+	}
+}
+
 bool ACataclysmProjectile::Step(float DeltaSeconds)
 {
 	if (bFinished || DeltaSeconds <= 0.0f)
@@ -567,6 +616,18 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 
 	// A THROWN WEAPON THAT SPINS turns on, as long as it flies. Nothing for every other shot.
 	TurnTheSpinningBody(DeltaSeconds);
+	DrawBesideItsLine();
+
+	// ONE THAT HANGS WHERE IT STOPPED waits out its seconds there and then bursts (Dark Star, VOI-GS-S-2, 2026-12-23).
+	if (IsHanging())
+	{
+		HangSecondsLeft -= DeltaSeconds;
+		if (HangSecondsLeft <= 0.0f)
+		{
+			Finish();
+		}
+		return !bFinished;
+	}
 
 	// A SHOT THAT CIRCLES ITS THROWER moves round the thrower and nowhere else: none of the turning, range or walls below
 	// is asked of it. Skirmish's skill enchantment, WAR-SW-S-2, 2026-12-13.
@@ -1126,6 +1187,10 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		{
 			HitOne(Target);
 			StruckOnAGlance.Add(Target);
+			if (FliesOnFromOneItKilled(Target))
+			{
+				return false;
+			}
 			continue;
 		}
 
@@ -1223,6 +1288,15 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 				return false;
 			}
 
+			// OR IT STRIKES BY TOUCH AND FLIES ON FROM ONE IT KILLED, WHEN A ROW SAYS SO (Shard Rain, 2026-12-23). One it did
+			// not kill, or one with nobody near enough, is where it stops, and its burst there leaves this one out.
+			if (FliesOnAfterAKillCm > 0.0f)
+			{
+				HitOne(Target);
+				StruckOnAGlance.Add(Target);
+				return !FliesOnFromOneItKilled(Target);
+			}
+
 			// It stops here. The hit itself happens in Finish, which detonates
 			// in a radius and catches this target along with anything standing
 			// near it, so hitting it now as well would hit it twice.
@@ -1230,6 +1304,13 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		}
 
 		HitOne(Target);
+
+		// AND ONE THAT PIERCES TURNS TO THE NEAREST FROM ONE IT KILLED, spending no pierce: both rows hold (Shard Rain with
+		// "Spells pierce through all enemies in their path", ruled by the coordinating session 2026-12-23).
+		if (FliesOnFromOneItKilled(Target))
+		{
+			return false;
+		}
 
 		// PIERCE IS HOW MANY IT PASSES THROUGH, SO IT STRIKES ONE MORE THAN THAT: the owner's ruling of 2026-12-06
 		// (issue #3206), "Passes through N", the reading the instant line search in `UCataclysmProjectileSkill::Land`
@@ -1485,6 +1566,15 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		bFirstLandingOfItsUse = !bPaidManaOnHit && (!LandedOnInItsUse.IsValid() || LandedOnInItsUse->Num() == 0);
 		++LandedContacts;
+		// AND ONE SHOT BY ORDER IS SEEN AS ITS ORDER'S BLOW, on the first it lands on.
+		if (const UCataclysmSkillTemplate* const Order = LandedContacts == 1 ? ByOrderOf.Get() : nullptr; Order && Firer)
+		{
+			Order->DrawAnObeyedBlow(*Firer, *Target);
+		}
+		if (MoreDamagePerEnemyPiercedPercent > 0.0f)
+		{
+			FCataclysmSkillVisuals::SetStrength(FlightLooks, static_cast<float>(LandedContacts) / MostEnemiesPiercedCounted);
+		}
 		// AND THE FIRST ENEMY IT LANDED ON, kept for a firing skill that orders something on it when the shot finishes
 		// (Gravebell's thrown return, DTH-GS-H-2, 2026-12-14). Set once.
 		if (!FirstLandedOn.IsValid() && LandedContacts == 1)
@@ -1611,12 +1701,31 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			// and carrying damage. A pin is kept for the line `OnDeath=Release` binds when the shot finishes.
 			if (SpentMoreMultiplier > 0.0f)
 			{
-				if (const UCataclysmSkillTemplate* Firing = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get()))
+				// AND WHERE ITS BURST IS, WHEN THIS CONTACT IS PART OF ONE THAT PULLS TO IT (Dark Star, 2026-12-23).
+				const TOptional<FVector> BurstsAt =
+					bPullsToWhereItBursts && BurstArea.IsSet() && !BurstArea->Centres.IsEmpty()
+						? TOptional<FVector>(BurstArea->Centres[0])
+						: TOptional<FVector>();
+				const UCataclysmSkillTemplate* Firing = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get());
+				// THE PULL IT CARRIES ITSELF, WHEN ITS SKILL IS GONE. See `ItsOwnPullCm`. As the skill makes it: to its middle the
+				// whole way, and otherwise its own distance toward the firer.
+				if (!Firing && ItsOwnPullCm.IsSet() && BurstArea.IsSet())
 				{
-					if (Firing->LayWhatALandedShotCarries(Firer, Target, Dealt, Resolved.bWasCritical))
+					const FVector Toward = BurstsAt.Get(ItsOwnPullGoesTo.Get(Firer->GetActorLocation()));
+					UCataclysmSkillEffects::ApplyPullFrom(Firer, Target, Toward,
+														  BurstsAt.IsSet() ? 0.0f : ItsOwnPullCm.GetValue());
+				}
+				if (Firing)
+				{
+					if (Firing->LayWhatALandedShotCarries(Firer, Target, Dealt, Resolved.bWasCritical, BurstsAt))
 					{
 						PinnedAlongItsFlight.AddUnique(Target);
 					}
+
+					// AND WHAT THE BLOW LOOKS LIKE, by the same test: a swing shows it as it strikes, and a shot here. FROM WHERE THE SHOT
+					// CAME, so that the look and the wound are on the side that was struck. `BouncesMade` counts the glances BEFORE this blow.
+					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid(),
+												BouncesMade + BouncesLeft > 0 ? BouncesMade : INDEX_NONE);
 
 					// AND THE FERVOUR THE FIRING ROW PAYS FOR EACH ENEMY ITS SHOT LANDS ON, TO ITS CAP A CAST. Issue #2885,
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
@@ -1818,6 +1927,8 @@ void ACataclysmProjectile::CirclesItsThrower(float CircleCm, float Seconds, floa
 	// AND NO STEERING FIGURE (Q8): no glance, seek, return, split, one enemy only, or blast where it stops.
 	BouncesLeft = 0;
 	SeeksCursedWithinCm = 0.0f;
+	bSeeksUnsplintered = false;
+	FliesOnAfterAKillCm = 0.0f;
 	SeeksTheCrowdWithinCm = 0.0f;
 	bWillReturn = false;
 	SplitsInto = 0;
@@ -1977,6 +2088,10 @@ const TCHAR* ACataclysmProjectile::SeeksTheCrowdMetresStat = TEXT("projectiles_s
 
 bool ACataclysmProjectile::StillSeeks() const
 {
+	if (bSeeksUnsplintered)
+	{
+		return FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword;
+	}
 	const bool bByLens = SeeksTheCrowdWithinCm > 0.0f && !bStrikesOnlyOne && !bIsAMachinesBolt;
 	return (SeeksCursedWithinCm > 0.0f || bByLens) && FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword && BouncesMade == 0
 		&& AlreadyHit.IsEmpty();
@@ -2001,8 +2116,51 @@ bool ACataclysmProjectile::IsAheadAndStrikeable(AActor* Enemy, const FVector& At
 		>= FMath::Cos(FMath::DegreesToRadians(SeekAheadDegrees)) - KINDA_SMALL_NUMBER;
 }
 
+bool ACataclysmProjectile::IsUnsplintered(const AActor* Enemy)
+{
+	// ASKED AS THE CONDITION `target_carries_void_splinter` ASKS IT.
+	const FGameplayTag Splinter = UCataclysmDebuffs::VoidSplinterTag();
+	return !Splinter.IsValid() || !UCataclysmDebuffs::TagsOnActor(Enemy).HasTag(Splinter);
+}
+
+bool ACataclysmProjectile::FliesOnFromOneItKilled(const AActor* Target)
+{
+	if (FliesOnAfterAKillCm <= 0.0f || bReturning || !UCataclysmSkillEffects::IsDead(Target))
+	{
+		return false;
+	}
+	TGuardValue<float> Reach(BounceReachCm, FliesOnAfterAKillCm);
+	return GlanceOnwardFrom(Target->GetActorLocation());
+}
+
+AActor* ACataclysmProjectile::NearestUnsplinteredAhead(const FVector& At) const
+{
+	if (RemainingRangeCm > 0.0f)
+	{
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, RemainingRangeCm))
+		{
+			if (IsUnsplintered(Candidate) && IsAheadAndStrikeable(Candidate, At, RemainingRangeCm))
+			{
+				return Candidate;
+			}
+		}
+	}
+	return nullptr;
+}
+
 AActor* ACataclysmProjectile::LookForOneToSeek(const FVector& At) const
 {
+	// THE SKILL'S OWN SEEK FIRST, FOR A SHOT THAT HAS ONE. With nobody unsplintered ahead it turns as any other shot of its
+	// user's does (ruled by the coordinating session 2026-12-23), and like those only until it has struck.
+	if (bSeeksUnsplintered)
+	{
+		AActor* Clean = NearestUnsplinteredAhead(At);
+		if (Clean || !AlreadyHit.IsEmpty() || BouncesMade > 0)
+		{
+			return Clean;
+		}
+	}
+
 	// NO FURTHER THAN IT CAN STILL FLY, ruled 2026-12-09, judgement (b): it never turns toward an enemy it cannot reach.
 	// `FindEnemiesInSphere` answers nearest first.
 	if (const float CursedCm = FMath::Min(SeeksCursedWithinCm, RemainingRangeCm); CursedCm > 0.0f)
@@ -2040,6 +2198,18 @@ AActor* ACataclysmProjectile::LookForOneToSeek(const FVector& At) const
 
 bool ACataclysmProjectile::StillWorthSeeking(AActor* Enemy, const FVector& At) const
 {
+	if (bSeeksUnsplintered)
+	{
+		if (IsUnsplintered(Enemy))
+		{
+			return IsAheadAndStrikeable(Enemy, At, RemainingRangeCm);
+		}
+		// A SPLINTERED ONE ONLY WHILE NOBODY UNSPLINTERED IS AHEAD, and only until it has struck.
+		if (!AlreadyHit.IsEmpty() || BouncesMade > 0 || NearestUnsplinteredAhead(At))
+		{
+			return false;
+		}
+	}
 	return (UCataclysmSkillEffects::CarriesACurse(Enemy)
 			&& IsAheadAndStrikeable(Enemy, At, FMath::Min(SeeksCursedWithinCm, RemainingRangeCm)))
 		|| IsAheadAndStrikeable(Enemy, At, FMath::Min(SeeksTheCrowdWithinCm, RemainingRangeCm));
@@ -2305,6 +2475,7 @@ void ACataclysmProjectile::StopWhereItIs(const TCHAR* Why)
 		return;
 	}
 	StopReason = Why;
+	HangsForSeconds = 0.0f;
 	Finish();
 }
 
@@ -2375,10 +2546,17 @@ void ACataclysmProjectile::CarryBy(const FVector& Delta)
 	}
 }
 
+bool ACataclysmProjectile::HasComeBack() const
+{
+	return bFinished
+		&& (StopReason == CataclysmProjectileStopReasons::CameBack || StopReason == CataclysmProjectileStopReasons::RecalledToTheHand);
+}
+
 void ACataclysmProjectile::SetDownWhatItCarries()
 {
 	AActor* Firer = Carried.Get();
 	Carried.Reset();
+	FCataclysmSkillVisuals::EndLasting(CarriedLooks);
 	if (!Firer)
 	{
 		return;
@@ -2392,10 +2570,30 @@ void ACataclysmProjectile::SetDownWhatItCarries()
 		   FVector::Dist2D(CarriedFrom, Firer->GetActorLocation()));
 }
 
+bool ACataclysmProjectile::BeginsToHang()
+{
+	if (HangsForSeconds <= 0.0f || bPierces || !bDetonatesWhenItStops || bOnlySeen || !GetOwner())
+	{
+		return false;
+	}
+	HangSecondsLeft = HangsForSeconds;
+	HangsForSeconds = 0.0f;
+	// THE GROUND UNDER IT DRAWS, for as long as it hangs. UNSEEN: what is seen is the star.
+	ACataclysmGroundZone::SpawnPull(GetOwner(), GetActorLocation(), HangDrawsWithinCm, HangSecondsLeft, HangDrawsCmPerSecond,
+									/*bSeen=*/false);
+	return true;
+}
+
 void ACataclysmProjectile::Finish()
 {
 	if (bFinishedAndSettled)
 	{
+		return;
+	}
+	// IT HANGS FIRST, WHEN IT IS TOLD TO. NOT FINISHED YET, so its steps go on.
+	if (BeginsToHang())
+	{
+		bFinished = false;
 		return;
 	}
 	bFinishedAndSettled = true;
@@ -2410,6 +2608,15 @@ void ACataclysmProjectile::Finish()
 		OnFinished.Broadcast(this);
 		SetLifeSpan(CataclysmProjectileLingerSeconds);
 		return;
+	}
+	// A WALL A SKILL RAISED MAY KEEP WHAT STOPPED IN IT IN SIGHT. By the reason and not by `bBlockedByGeometry`, which may be left from earlier in
+	// the flight.
+	if (StopReason == CataclysmProjectileStopReasons::Blocked)
+	{
+		if (ACataclysmTerrain* const Wall = Cast<ACataclysmTerrain>(BlockedBy.Get()))
+		{
+			Wall->LetItStick(GetActorLocation(), GetActorLocation() - Direction * 100.0f);
+		}
 	}
 
 	// A PROJECTILE THAT DOES NOT PIERCE DETONATES WHERE IT STOPPED, and where it
@@ -2467,6 +2674,9 @@ void ACataclysmProjectile::Finish()
 				StrikeTheWearerInItsBlast(Wearer, LandedBefore);
 			}
 			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
+			// WHERE THE FIRING SKILL DRAWS IT (`UCataclysmProjectileSkill::DrawWhereAShotBurst`).
+			BurstAt = BurstsAt;
+			bItsBurstLanded = bAnyLanded;
 
 			// AND IT BOUNCES ON TO THE NEAREST ENEMY NO VIAL OF ITS THROW HAS BROKEN ON, WHEN A ROW SAYS SO (DTH-FST-S-2,
 			// 2026-12-14). See `BreakBounces`. Only chosen here; the firing skill flies it (`OnSplit` below).

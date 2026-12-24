@@ -1,4 +1,5 @@
-"""Make the clips that no bought pack has, on the player's skeleton, from the key poses in `tools/own_movements.py`.
+"""Make the clips that no bought pack has, on the player's skeleton, from the key poses in `tools/own_movements.py`
+and the files `tools/own_movements_<damage type>.py`.
 
 Runs inside the Unreal editor's Python interpreter, not the system Python:
 
@@ -49,31 +50,41 @@ def blade_in_the_hand(mesh):
     return own_movements.turned((q.x, q.y, q.z, q.w), (0.0, 0.0, 1.0))
 
 
-def write(name, wanted, base, parents, blade, skeleton, mesh):
-    path = f"{FOLDER}/{name}"
+def the_clip(folder, name, skeleton, mesh):
+    """The clip of that name, made if there is none, so that a second run writes into the same one."""
+    path = f"{folder}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
-        clip = unreal.load_asset(f"{path}.{name}")
-    else:
-        factory = unreal.AnimSequenceFactory()
-        factory.set_editor_property("target_skeleton", skeleton)
-        factory.set_editor_property("preview_skeletal_mesh", mesh)
-        clip = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, FOLDER, unreal.AnimSequence, factory)
-    frames = round(wanted["seconds"] * PER_SECOND)
-    whole = [own_movements.pose(base, parents, wanted["keys"], frame / PER_SECOND, blade) for frame in range(frames + 1)]
-    against = [own_movements.local(one, parents) for one in whole]
+        return unreal.load_asset(f"{path}.{name}")
+    factory = unreal.AnimSequenceFactory()
+    factory.set_editor_property("target_skeleton", skeleton)
+    factory.set_editor_property("preview_skeletal_mesh", mesh)
+    return unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.AnimSequence, factory)
+
+
+def put_keys(clip, name, against, sizes=None):
+    """Writes the whole clip: `against` holds, for each frame, every bone's place and turn within the bone above; `sizes` those that are not 1."""
+    frames = len(against) - 1
     control = clip.get_editor_property("controller")
     control.open_bracket("own movement", False)
     control.remove_all_bone_tracks(False)
     control.set_frame_rate(unreal.FrameRate(PER_SECOND, 1), False)
     control.set_number_of_frames(unreal.FrameNumber(frames), False)
-    for bone in base:
+    for bone in against[0]:
         if not control.add_bone_curve(bone, False):
             raise RuntimeError(f"{name}: no track for {bone}")
         places = [unreal.Vector(*one[bone][0]) for one in against]
         turns = [unreal.Quat(*one[bone][1]) for one in against]
-        if not control.set_bone_track_keys(bone, places, turns, [unreal.Vector(1.0, 1.0, 1.0)] * (frames + 1), False):
+        if not control.set_bone_track_keys(bone, places, turns, [unreal.Vector(*(sizes or {}).get(bone, (1.0, 1.0, 1.0)))] * (frames + 1), False):
             raise RuntimeError(f"{name}: {bone} took no keys")
     control.close_bracket(False)
+
+
+def write(name, wanted, base, parents, blade, skeleton, mesh):
+    path = f"{FOLDER}/{name}"
+    clip = the_clip(FOLDER, name, skeleton, mesh)
+    frames = round(wanted["seconds"] * PER_SECOND)
+    whole = [own_movements.pose(base, parents, wanted["keys"], frame / PER_SECOND, blade) for frame in range(frames + 1)]
+    put_keys(clip, name, [own_movements.local(one, parents) for one in whole])
     if wanted["strike"] is not None:
         unreal.AnimationLibrary.add_animation_notify_track(clip, MARKER_TRACK, unreal.LinearColor(1.0, 0.4, 0.1, 1.0))
         unreal.AnimationLibrary.remove_animation_notify_events_by_track(clip, MARKER_TRACK)
@@ -106,7 +117,7 @@ def main():
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "standing.json"), "w", encoding="utf-8") as file:
         json.dump({"base": base, "parents": parents, "blade": blade}, file)
-    made = {name: write(name, wanted, base, parents, blade, skeleton, mesh) for name, wanted in own_movements.CLIPS.items()}
+    made = {name: write(name, wanted, base, parents, blade, skeleton, mesh) for name, wanted in own_movements.every_clip().items()}
     with open(os.path.join(folder, "own.json"), "w", encoding="utf-8") as file:
         json.dump(made, file)
     unreal.log(f"OWN MOVEMENT| DONE: {len(made)} clips made.")

@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmEnemyController.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "UObject/ObjectKey.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "GameFramework/Character.h"
@@ -47,6 +48,7 @@
 #include "NavigationSystem.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "EngineUtils.h"
 // The crowd every creature walks in, and the manager that simulates it. Issue #761.
 #include "Navigation/CrowdFollowingComponent.h"
@@ -215,6 +217,19 @@ void ACataclysmEnemyController::LeaveTheCrowdAsTheGuide()
 		   *GetNameSafe(GetPawn()));
 }
 
+void ACataclysmEnemyController::KeepTheBearersPlaceInTheCrowd(bool bInTheCrowd)
+{
+	const ECrowdSimulationState Wanted =
+		bInTheCrowd ? ECrowdSimulationState::Enabled : ECrowdSimulationState::Disabled;
+	UCrowdFollowingComponent* Crowd = Cast<UCrowdFollowingComponent>(GetPathFollowingComponent());
+	if (!Crowd || Crowd->GetCrowdSimulationState() == Wanted)
+	{
+		return;
+	}
+	StopMovement(); // The state is refused while path following is not idle.
+	Crowd->SetCrowdSimulationState(Wanted);
+}
+
 bool ACataclysmEnemyController::IsDrivenByACrowdAgent(const AActor* Actor)
 {
 	// NAMED SO AS TO HIDE NOTHING: `Body` is a member function of this class, and
@@ -277,6 +292,10 @@ void ACataclysmEnemyController::OnUnPossess()
 
 	CurrentTarget = nullptr;
 	LastAction = ECataclysmBrainAction::Idle;
+	NoticedLast.Reset();
+	ForgetsAtSeconds = -1.0;
+	StruckBy.Reset();
+	StruckForgottenAtSeconds = -1.0;
 
 	// The anchor and the roam target belong to the pawn that is leaving. A
 	// controller that possesses a second pawn without clearing them would walk
@@ -325,6 +344,162 @@ bool ACataclysmEnemyController::IsOnTheNavigationMesh(const FVector& Point) cons
 }
 
 AActor* ACataclysmEnemyController::ChooseTarget() const
+{
+	AActor* const There = ChooseFromWhatIsThere();
+	return There ? There : NoticedEarlier();
+}
+
+bool ACataclysmEnemyController::KeepsWhomItNoticed() const
+{
+	const ACataclysmCharacterBase* Driven = Body();
+	if (!Driven || Driven->StaysWhereItIsPut() || Driven->NoticesFromCm() <= 0.0f || UCataclysmSkillEffects::IsDead(Driven))
+	{
+		return false;
+	}
+	if (const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Driven);
+		Enemy && (Enemy->HuntsOnlyThePlayer() || Enemy->bIsACataclysmArenaBoss))
+	{
+		return false;
+	}
+	// A PLAYER'S MINIONS AND THRALLS choose by their player's threat table, which has a memory of its own.
+	ECataclysmThreatAgainst Side = ECataclysmThreatAgainst::Minions;
+	return UCataclysmMinionThreat::PlayerSideOf(Driven, Side) == nullptr;
+}
+
+bool ACataclysmEnemyController::HasNoticedSomebody() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimeSeconds() < ForgetsAtSeconds;
+}
+
+bool ACataclysmEnemyController::MayGoAfter(ACataclysmCharacterBase* Whom) const
+{
+	if (!Whom || !KeepsWhomItNoticed() || UCataclysmSkillEffects::IsDead(Whom))
+	{
+		return false;
+	}
+	// ASKED ANEW EACH TIME, SO ONE THAT HAS VANISHED IS NOT GONE AFTER WHILE IT IS HIDDEN, and is again if it shows
+	// itself within the five seconds. A body whose collision is off is found by no search, so it is not found here.
+	const ACataclysmCharacterBase* Driven = Body();
+	const double DistanceSquared = FVector::DistSquared(Whom->GetActorLocation(), Driven->GetActorLocation());
+	return UCataclysmTargetCandidates::CapsuleReachesInto(Whom, Whom->GetActorLocation(), 1.0f)
+		&& UCataclysmTargetCandidates::MayChoose(Driven, Whom, DistanceSquared);
+}
+
+AActor* ACataclysmEnemyController::StruckLatelyBy() const
+{
+	const UWorld* World = GetWorld();
+	ACataclysmCharacterBase* Whom = Cast<ACataclysmCharacterBase>(StruckBy.Get());
+	return World && World->GetTimeSeconds() < StruckForgottenAtSeconds && MayGoAfter(Whom) ? Whom : nullptr;
+}
+
+AActor* ACataclysmEnemyController::NoticedEarlier() const
+{
+	ACataclysmCharacterBase* Whom = Cast<ACataclysmCharacterBase>(NoticedLast.Get());
+	if (!HasNoticedSomebody() || !MayGoAfter(Whom))
+	{
+		return nullptr;
+	}
+	// AND BEHIND THE VEIL DRAWS IT TO A MINION, as it draws one that sees the character.
+	if (AActor* Drawn = UCataclysmCommand::MinionDrawingEnemyFrom(Whom, Body()))
+	{
+		return Drawn;
+	}
+	return Whom;
+}
+
+void ACataclysmEnemyController::NoteDamage(const AActor* Struck, AActor* DealtBy)
+{
+	const APawn* StruckBody = Cast<APawn>(Struck);
+	ACataclysmEnemyController* Brain =
+		StruckBody ? Cast<ACataclysmEnemyController>(StruckBody->GetController()) : nullptr;
+	if (!Brain || !IsValid(DealtBy) || DealtBy == Struck)
+	{
+		return;
+	}
+	// ONE OF FUNEREAL PROCESSION'S BEARERS REMEMBERS THAT IT WAS STRUCK, which is what makes them set the coffin down.
+	// Not when one beside it calls it: a call is no blow. Issue #3025.
+	if (ACataclysmEnemyCharacter* Bearer = Cast<ACataclysmEnemyCharacter>(Brain->GetPawn());
+		Bearer && Bearer->bIsAPoleBearer && UCataclysmTargeting::IsHostileTo(DealtBy, Bearer))
+	{
+		Bearer->bStruckAsABearer = true;
+	}
+	if (!Brain->KeepsWhomItNoticed())
+	{
+		return;
+	}
+	// A TRAP, A GADGET OR ANOTHER DEVICE IS NOT GONE AFTER, BUT THE ONE WHO PLACED IT (the coordinating session,
+	// 2026-12-23). A minion or a thrall is gone after itself.
+	AActor* Whom = DealtBy;
+	if (const ACataclysmMinion* Machine = Cast<ACataclysmMinion>(DealtBy);
+		Machine && (Machine->IsDeployable() || Machine->StaysWhereItIsPut()))
+	{
+		Whom = UCataclysmCommand::TopCommanderOf(DealtBy);
+	}
+	if (Cast<ACataclysmCharacterBase>(Whom) && Whom != Struck && UCataclysmTargeting::IsHostileTo(Whom, StruckBody))
+	{
+		Brain->Notice(Whom, /*bByItself=*/true);
+		// AND WHO STRUCK IT IS KEPT APART FROM WHOM IT NOTICED, which every look renews: only this takes it off a wagon.
+		if (const UWorld* World = Brain->GetWorld())
+		{
+			Brain->StruckBy = Whom;
+			Brain->StruckForgottenAtSeconds = World->GetTimeSeconds() + ForgetsAfterSeconds;
+		}
+	}
+}
+
+void ACataclysmEnemyController::Notice(AActor* Whom, bool bByItself)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Whom)
+	{
+		return;
+	}
+	const bool bAlreadyNoticed = HasNoticedSomebody();
+	NoticedLast = Whom;
+	ForgetsAtSeconds = World->GetTimeSeconds() + ForgetsAfterSeconds;
+	if (bByItself && !bAlreadyNoticed)
+	{
+		CallThoseNear(Whom);
+	}
+}
+
+void ACataclysmEnemyController::CallThoseNear(AActor* Whom) const
+{
+	const ACataclysmCharacterBase* Driven = Body();
+	UWorld* World = GetWorld();
+	if (!Driven || !World)
+	{
+		return;
+	}
+	const FVector From = Driven->GetActorLocation();
+	for (TActorIterator<ACataclysmCharacterBase> It(World); It; ++It)
+	{
+		ACataclysmCharacterBase* Near = *It;
+		if (!IsValid(Near) || Near == Driven || Near == Whom
+			|| FVector::DistSquared(Near->GetActorLocation(), From) > FMath::Square(CallsWithinCm))
+		{
+			continue;
+		}
+		ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Near->GetController());
+		// ONE OF ITS OWN SIDE ONLY, and one that has noticed nobody: the others keep whom they have.
+		if (!Brain || !Brain->KeepsWhomItNoticed() || Brain->HasNoticedSomebody()
+			|| UCataclysmTargeting::IsHostileTo(Near, Driven) || !UCataclysmTargeting::IsHostileTo(Whom, Near))
+		{
+			continue;
+		}
+		// A CLEAR LINE, middle to middle, as the Corrupted Sentinel asks for its shot: a wall stops the call.
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmEnemyCall), /*bInTraceComplex=*/false, Driven);
+		Query.AddIgnoredActor(Near);
+		FHitResult Blocked;
+		if (!World->LineTraceSingleByChannel(Blocked, From, Near->GetActorLocation(), ECC_Visibility, Query))
+		{
+			Brain->Notice(Whom, /*bByItself=*/false);
+		}
+	}
+}
+
+AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 {
 	const ACataclysmCharacterBase* Driven = Body();
 	if (!Driven)
@@ -620,6 +795,16 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		}
 	}
 
+	// ONE THAT WOULD GO FOR SUPPLY LINES' WAGON GOES FOR WHOEVER STRUCK IT IN THE LAST FIVE SECONDS INSTEAD, so a player can
+	// take an enemy off the wagon. The wagon alone: between two that fight, the nearest is chosen as ever. 2026-12-23.
+	if (Nearest && Nearest->IsA<ACataclysmSupplyWagonCharacter>())
+	{
+		if (AActor* Striker = StruckLatelyBy())
+		{
+			Nearest = Striker;
+		}
+	}
+
 	// AND A MINION MAY DRAW THIS CREATURE OFF WHAT IT FOUND. Behind the Veil:
 	// "Enemies within 10 metres attack your minions rather than you, while you
 	// have three or more minions." Issue #1515.
@@ -898,6 +1083,16 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// WHAT THE PLAYER SUMMONED DOES NOTHING UNTIL IT HAS RISEN OR UNFOLDED, 2026-12-23 (`ACataclysmMinion::SecondsToRise`): no
+	// walk, or it would slide over the floor while it is still half in it.
+	if (const ACataclysmMinion* Rising = Cast<ACataclysmMinion>(Driven); Rising && Rising->IsStillRising())
+	{
+		CurrentTarget = nullptr;
+		StopMovement();
+		LastAction = ECataclysmBrainAction::Idle;
+		return LastAction;
+	}
+
 	// A FLOOR RULE'S GUIDE WALKS WHERE THE RULE SENDS IT AND DOES NOTHING ELSE. Issues #1820 and #41, Demonic
 	// Guide. After death and a stun, which still stop it; before the charge, the wind-up and the choice of a target,
 	// so it notices nobody and starts no ability. The walk is the roam's request: the same acceptance radius and the
@@ -973,6 +1168,36 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		bGuideMoveAccepted = !bRefused;
 		LastAction = ECataclysmBrainAction::Guiding;
 		return LastAction;
+	}
+
+	// AND A BEARER OF FUNEREAL PROCESSION KEEPS ITS PLACE AT THE COFFIN AND DOES NOTHING ELSE, until it is sent to fight.
+	// Issue #3025. A straight move, whose goal the engine does not first look for on the navigation mesh: the place is
+	// always a step or two ahead on open ground, and moves with the coffin.
+	if (const ACataclysmEnemyCharacter* Bearer = Cast<ACataclysmEnemyCharacter>(Driven);
+		Bearer && Bearer->bIsAPoleBearer)
+	{
+		KeepTheBearersPlaceInTheCrowd(!Bearer->bBearsTheCoffin);
+		if (Bearer->bBearsTheCoffin)
+		{
+			CurrentTarget = nullptr;
+			bHasRoamTarget = false;
+			WindingUpAbility = INDEX_NONE;
+			DismissWindUpMarker();
+			if (FVector::Dist2D(Bearer->GetActorLocation(), Bearer->CoffinPlace) <= BearersPlaceWithinCm)
+			{
+				StopMovement();
+				LastAction = ECataclysmBrainAction::Idle;
+				return LastAction;
+			}
+			FaceTravelDirection(Driven);
+			FAIMoveRequest Walk(Bearer->CoffinPlace);
+			Walk.SetAcceptanceRadius(BearersPlaceWithinCm * 0.5f);
+			Walk.SetUsePathfinding(false);
+			Walk.SetProjectGoalLocation(false);
+			MoveTo(Walk);
+			LastAction = ECataclysmBrainAction::Guiding;
+			return LastAction;
+		}
 	}
 
 	// FLEEING OUTRANKS EVERYTHING BUT A HARD STOP. A feared creature, or one a
@@ -1171,7 +1396,43 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return OrderTheOrdinaryAttack(Driven, Driven);
 	}
 
-	AActor* Target = ChooseTarget();
+	// ONE THAT A SKILL SENDS SOMEWHERE WALKS THERE AND ATTACKS NOBODY ON THE WAY: Under Its Skin's skill enchantment, 2026-12-23
+	// ("it walks where you aim"). Below an attack already begun, which lands. The walk is the guide's.
+	if (FVector SentTo; UCataclysmMadness::WalksWhereItIsSent(Driven, SentTo))
+	{
+		CurrentTarget = nullptr;
+		bHasRoamTarget = false;
+		if (UCataclysmSkillEffects::IsPinned(Driven)
+			|| FVector::Dist2D(Driven->GetActorLocation(), SentTo) <= RoamAcceptanceRadiusCm)
+		{
+			StopMovement();
+			LastAction = ECataclysmBrainAction::Idle;
+			return LastAction;
+		}
+		FaceTravelDirection(Driven);
+		FAIMoveRequest Request(SentTo);
+		Request.SetAcceptanceRadius(RoamAcceptanceRadiusCm);
+		Request.SetUsePathfinding(true);
+		if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+		{
+			Request.SetUsePathfinding(false);
+			MoveTo(Request);
+		}
+		LastAction = ECataclysmBrainAction::Guiding;
+		return LastAction;
+	}
+
+	// WHAT IS THERE NOW, AND WITH NOTHING THERE WHOM IT NOTICED IN THE LAST FIVE SECONDS: `ChooseTarget`'s two halves, taken
+	// apart because only somebody within its own notice distance is noticed anew, keeps it from forgetting and makes it
+	// call. Not a taunter, an order's target or what a squadmate sees, from further off. 2026-12-23.
+	AActor* const There = ChooseFromWhatIsThere();
+	if (const ACataclysmCharacterBase* Seen = Cast<ACataclysmCharacterBase>(There);
+		Seen && KeepsWhomItNoticed()
+		&& UCataclysmTargetCandidates::CapsuleReachesInto(Seen, Driven->GetActorLocation(), Driven->NoticesFromCm()))
+	{
+		Notice(There, /*bByItself=*/true);
+	}
+	AActor* Target = There ? There : NoticedEarlier();
 
 	// A FLOOR RULE'S HUNGRY CREATURE WALKS TO THE NEAREST DROP WITHIN REACH AND EATS IT BEFORE IT CHASES THE PLAYER,
 	// unless what it would fight is already within its attack reach, where it fights. Issues #1820 and #41, Famished
@@ -1291,6 +1552,14 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 			Request.SetUsePathfinding(false);
 			MoveTo(Request);
 		}
+		LastAction = ECataclysmBrainAction::Chasing;
+		return LastAction;
+	}
+
+	// NO ROOM BEHIND IT FOR ITS OWN BODY: IT WALKS ON BEFORE IT STANDS TO ATTACK, or half of it would be in the wall. Only a creature
+	// that needs that room, the Corrupted Sentinel; every other goes on below unchanged. Ruled 2026-12-24.
+	if (WalksOnForRoomBehind(Driven, Target))
+	{
 		LastAction = ECataclysmBrainAction::Chasing;
 		return LastAction;
 	}
@@ -1543,7 +1812,12 @@ ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACatacly
 	if (!bHasAttacked || Now - LastAttackTime >= Interval)
 	{
 		// AS OF WHEN IT WAS DUE, IF THIS IS THE FIRST THOUGHT SINCE. See `LateByAThought`.
-		LastAttackTime = Now - (bHasAttacked ? LateByAThought(LastAttackTime + Interval, Now) : 0.0f);
+		// THE FIRST BLOW OF A SUMMON IS DUE WHEN IT HAS RISEN, so none of its time is lost to the thoughts' quarter seconds.
+		const ACataclysmMinion* const Summon = Cast<ACataclysmMinion>(Driven);
+		const float FirstDueAt = Summon ? Summon->ActsFromSeconds() : 0.0f;
+		LastAttackTime = Now
+			- (bHasAttacked ? LateByAThought(LastAttackTime + Interval, Now)
+							: FirstDueAt > 0.0f ? LateByAThought(FirstDueAt, Now) : 0.0f);
 		bHasAttacked = true;
 		// SEEN AS IT SWINGS: Death's Shadow Step, "Become invisible when not attacking", 2026-11-24. Before the swing,
 		// so a blow that lands at once is struck by a creature already seen.
@@ -2056,8 +2330,19 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	}
 	// ON WHAT IT SWUNG AT, where a basic attack began on what stood in its reach rather than its target.
 	AActor* LandsOn = WindUpStruckInstead.IsValid() ? WindUpStruckInstead.Get() : CurrentTarget.Get();
+	// AND ONE A RULE ORDERED GOES TO WHERE ITS ENEMY STANDS NOW, if that enemy is still there. See `StrikeAsARuleOrders`.
+	ACataclysmEnemyCharacter* Ordered =
+		bWindUpOrderedByARule && WindUpStruckInstead.IsValid() ? Cast<ACataclysmEnemyCharacter>(Driven) : nullptr;
+	bWindUpOrderedByARule = false;
 	WindUpStruckInstead.Reset();
-	Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
+	if (Ordered)
+	{
+		Ordered->UseOrdinaryAttackOn(Landing, LandsOn);
+	}
+	else
+	{
+		Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
+	}
 	if (LobWarning)
 	{
 		HandLobWarningToItsShot(Driven, LobWarning, ShotsBefore);
@@ -2210,6 +2495,39 @@ ECataclysmBrainAction ACataclysmEnemyController::SwingAtWhatIsInReach(ACataclysm
 		UseAbilitiesOn(Driven, Near, FVector::Dist2D(Driven->GetActorLocation(), Near->GetActorLocation()));
 	bChoosingTheBasicAttackOnly = false;
 	return Swung;
+}
+
+bool ACataclysmEnemyController::WalksOnForRoomBehind(ACataclysmCharacterBase* Driven, AActor* Target)
+{
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Driven);
+	if (!Creature || !Target || Creature->NeedsRoomBehindCm <= 0.0f || UCataclysmSkillEffects::IsPinned(Driven) || Creature->IsHeld())
+	{
+		return false;
+	}
+	FVector ToTarget = Target->GetActorLocation() - Driven->GetActorLocation();
+	ToTarget.Z = 0.0;
+	const float Missing = Creature->RoomMissingBehindCm(ToTarget);
+	// A CENTIMETRE IS NOT WORTH A STEP.
+	if (Missing <= 1.0f)
+	{
+		return false;
+	}
+	// HOW FAR IT CAN WALK: to the wall ahead or to its target, whichever is nearer.
+	const float OwnRadius = Driven->GetSimpleCollisionRadius();
+	const float Ahead = FMath::Min(Creature->RoomToward(ToTarget, Missing + OwnRadius) - OwnRadius,
+								   static_cast<float>(ToTarget.Size2D()) - OwnRadius - Target->GetSimpleCollisionRadius());
+	if (Ahead < Missing - 1.0f)
+	{
+		return false;
+	}
+	FaceTravelDirection(Driven);
+	FAIMoveRequest Request = MakeChaseMoveRequest(Target, /*ReachCm=*/0.0f);
+	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+	{
+		Request.SetUsePathfinding(false);
+		MoveTo(Request);
+	}
+	return true;
 }
 
 ECataclysmBrainAction ACataclysmEnemyController::CircleRoundTo(ACataclysmCharacterBase* Driven, AActor* Target)
@@ -2484,43 +2802,9 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		WindUpCooldownLateSeconds = Abilities[Chosen].CooldownSeconds > 0.0f
 			? LateByAThought(AbilityLastUsedAt[Chosen] + Abilities[Chosen].CooldownSeconds, Now)
 			: 0.0f;
-		// ON THE FLOOR, NOT AT THE TARGET'S MIDDLE. Issue #471. A character's
-		// actor location is its capsule centre, which for the player is 96 cm
-		// up, and this value is BOTH what the marker is drawn at and what the
-		// shot is aimed at. Left unflattened, every marker flattened it for
-		// itself and the shot did not, so the Brute's lobbed rock ended its
-		// flight a metre above the circle it had drawn. `docs/DECISIONS.md`
-		// records the rule it broke: a telegraphed attack that marks a place
-		// must arrive at that place.
-		WindUpAimedAt = AimPointFor(Driven, Target, Abilities[Chosen]);
 		WindUpStruckInstead = bChoosingTheBasicAttackOnly ? Target : nullptr;
-
-		// DRAWN BEFORE THE ANIMATION STARTS, AND AFTER WindUpAimedAt IS FIXED.
-		// After, because a lane marker runs to the point the shot was aimed at
-		// and would otherwise be drawn to last pass's aim. Before the character
-		// hook, because that hook is where a subclass does its own thing and
-		// this must not depend on what it does. Issue #396.
-		ShowWindUpMarker(Driven, Abilities[Chosen]);
-
-		// SEEN AS ITS WIND-UP BEGINS, beside the marker: Death's Shadow Step, 2026-11-24.
-		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
-		// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
-		UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
-		// ONE WARNING FOR ONE ATTACK. A creature that marks its own attack does it here, and the marker announces itself;
-		// the cast is announced only for an attack that marked nothing. 2026-12-21.
-		const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
-		const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
-		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
-		if (Events && Abilities[Chosen].bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
-		{
-			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
-		}
-		// AND THE ATTACK ITSELF, whatever it marked: its voice begins now and not when it lands. 2026-12-22.
-		UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
-		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
-		UE_LOG(LogCataclysm, Log, TEXT("%s"),
-			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,
-												   Abilities[Chosen].WindUpSeconds));
+		bWindUpOrderedByARule = false;
+		BeginTheWindUp(Driven, Target, Chosen, Abilities[Chosen]);
 
 		LastAction = ECataclysmBrainAction::WindingUp;
 		return LastAction;
@@ -2557,6 +2841,74 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	return LastAction;
 }
 
+void ACataclysmEnemyController::BeginTheWindUp(ACataclysmCharacterBase* Driven, AActor* Target, int32 Chosen,
+											   const FCataclysmEnemyAbility& Ability)
+{
+	// ON THE FLOOR, NOT AT THE TARGET'S MIDDLE. Issue #471. A character's
+	// actor location is its capsule centre, which for the player is 96 cm
+	// up, and this value is BOTH what the marker is drawn at and what the
+	// shot is aimed at. Left unflattened, every marker flattened it for
+	// itself and the shot did not, so the Brute's lobbed rock ended its
+	// flight a metre above the circle it had drawn. `docs/DECISIONS.md`
+	// records the rule it broke: a telegraphed attack that marks a place
+	// must arrive at that place.
+	WindUpAimedAt = AimPointFor(Driven, Target, Ability);
+
+	// DRAWN BEFORE THE ANIMATION STARTS, AND AFTER WindUpAimedAt IS FIXED.
+	// After, because a lane marker runs to the point the shot was aimed at
+	// and would otherwise be drawn to last pass's aim. Before the character
+	// hook, because that hook is where a subclass does its own thing and
+	// this must not depend on what it does. Issue #396.
+	ShowWindUpMarker(Driven, Ability);
+
+	// SEEN AS ITS WIND-UP BEGINS, beside the marker: Death's Shadow Step, 2026-11-24.
+	UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
+	// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
+	UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
+	// ONE WARNING FOR ONE ATTACK. A creature that marks its own attack does it here, and the marker announces itself;
+	// the cast is announced only for an attack that marked nothing. 2026-12-21.
+	const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
+	const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
+	Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+	if (Events && Ability.bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
+	{
+		UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
+	}
+	// AND THE ATTACK ITSELF, whatever it marked: its voice begins now and not when it lands. 2026-12-22.
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
+	// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
+	UE_LOG(LogCataclysm, Log, TEXT("%s"),
+		   *FCataclysmHitLog::AbilityStartLine(Driven, Ability.Name, Target,
+											   Ability.WindUpSeconds));
+}
+
+bool ACataclysmEnemyController::BeginOrderedAttack(int32 Index, AActor* Target)
+{
+	ACataclysmCharacterBase* Driven = Cast<ACataclysmCharacterBase>(GetPawn());
+	const UWorld* World = GetWorld();
+	const TArray<FCataclysmEnemyAbility> Abilities =
+		Driven ? Driven->EnemyAbilities() : TArray<FCataclysmEnemyAbility>();
+	if (!World || !Target || !Abilities.IsValidIndex(Index) || Abilities[Index].WindUpSeconds <= 0.0f)
+	{
+		return false;
+	}
+
+	// IN THE PLACE OF WHAT IT WAS ABOUT TO DO, and whatever its cooldown, its attack interval and the distance say. Neither
+	// clock is late, so both are counted from the moment it lands.
+	CancelWindUp();
+	StopMovement();
+	FaceTarget(Driven, Target);
+	WindingUpAbility = Index;
+	WindUpLandsAt = World->GetTimeSeconds() + Abilities[Index].WindUpSeconds;
+	WindUpIntervalLateSeconds = 0.0f;
+	WindUpCooldownLateSeconds = 0.0f;
+	WindUpStruckInstead = Target;
+	bWindUpOrderedByARule = true;
+	BeginTheWindUp(Driven, Target, Index, Abilities[Index]);
+	LastAction = ECataclysmBrainAction::WindingUp;
+	return true;
+}
+
 float ACataclysmEnemyController::ReachAgainstCm(const ACataclysmCharacterBase* Attacker,
 												const AActor* Target)
 {
@@ -2582,7 +2934,8 @@ float ACataclysmEnemyController::ReachAgainstCm(const ACataclysmCharacterBase* A
 		{
 			return Designed + UCataclysmTargeting::BodyRadiusOf(Minion) + UCataclysmTargeting::BodyRadiusOf(Target);
 		}
-		return Designed;
+		// AND TO THE EDGE OF A THING A RULE PLACED, which is as wide as it looks, as `HostilesWithinReach` does.
+		return Designed + FCataclysmPlacedThingRoom::SolidRadiusOf(Target);
 	}
 
 	// A RANGE IS LEFT AS IT IS TOO: the Gatekeeper's sweep, the Succubus's and the Sentinel's bolt, a Stalker's

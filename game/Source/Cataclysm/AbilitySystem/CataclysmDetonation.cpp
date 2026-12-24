@@ -311,10 +311,7 @@ ACataclysmMinion* UCataclysmDetonation::RaiseHuskAt(AActor* Commander, const FVe
 		return nullptr;
 	}
 	Husk->RecordExplosionRadius(Row.Params.RadiusCm);
-	if (const UWorld* World = Husk->GetWorld())
-	{
-		Husk->RisenAtSeconds = World->GetTimeSeconds();
-	}
+	Husk->HasRisen();
 	UCataclysmCommand::HoldReserve(Commander, Husk, Reserve);
 	if (Row.Params.bTaunts)
 	{

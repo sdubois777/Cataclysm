@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmRoster.h"
 #include "Misc/Optional.h"
 
@@ -65,9 +66,26 @@ struct CATACLYSM_API FCataclysmOpenDungeon
 	/**
 	 * Which of a fresh run's dungeons to walk: the shallowest ordinary one, whatever its sub-type, since every dungeon a
 	 * surge makes has one; and when no ordinary one stands, the shallowest of any kind. `INDEX_NONE` when nothing stands.
+	 * With `bNoHorde` a Horde dungeon is passed over, whose waves are fought in one open room.
 	 */
-	static int32 DungeonToWalk(const UCataclysmEmpireRun& Run);
+	static int32 DungeonToWalk(const UCataclysmEmpireRun& Run, bool bNoHorde = false);
 
 	/** The whole command: read the line, begin the run, and walk the dungeon. Answers what to print, whatever happened. */
-	static FString Open(UWorld* World, const TArray<FString>& Words);
+	static FString Open(UWorld* World, const TArray<FString>& Words)
+	{
+		return OpenAs(World, Words, ECataclysmDungeonPlace::Carved);
+	}
+
+	/**
+	 * `Cataclysm.VoidTown [tier] [seed] yes` and `Cataclysm.WarField [tier] [seed] yes`: the same for the Void or for War, and
+	 * every floor of the dungeon it walks is that place (`FCataclysmDungeon::Place`), with the creatures and the loot any
+	 * dungeon of that Cataclysm has. Neither place is finished and no other dungeon uses one (2026-12-23).
+	 */
+	static FString OpenAPlace(UWorld* World, ECataclysmDungeonPlace Place, const TArray<FString>& Words);
+
+	/** How such a line is written: what one that is not understood is answered with. */
+	static FString PlaceUsageText(ECataclysmDungeonPlace Place);
+
+private:
+	static FString OpenAs(UWorld* World, const TArray<FString>& Words, ECataclysmDungeonPlace Place);
 };

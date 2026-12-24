@@ -94,7 +94,7 @@ namespace CataclysmThirdSkillEnchantmentTest
 			 "Keyword.DoT.Bleed, Keyword.DoT.Necrosis, Slot.Ultimate");
 	constexpr const TCHAR* QuietusRowTags = TEXT("Item.Weapon.Fist, Element.Death, Slot.Ultimate");
 
-	/** Searing Lash, the Demonic Whip's heavy, verbatim, and its 278%. */
+	/** Searing Lash, the Demonic Whip's heavy, verbatim, and its 282%. */
 	constexpr const TCHAR* SearingLashCell = TEXT("Radius=5; Angle=45; Burn=1");
 	constexpr const TCHAR* SearingLashTags =
 		TEXT("Item.Weapon.Whip, Element.Demonic, Type.Strike, Type.Melee, Keyword.DoT.Burn, Slot.Heavy");
@@ -832,7 +832,7 @@ bool FCataclysmSearingLashCracksBehindTest::RunTest(const FString&)
 			Wear(User, {{UCataclysmStrikeSkill::StrikeCracksBackPercentStat, 70.0f, SearingLashRowTags}});
 		}
 		UCataclysmStrikeSkill* Lash = Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, SearingLashCell,
-																	SearingLashTags, TEXT("Searing Lash"), 278.0f);
+																	SearingLashTags, TEXT("Searing Lash"), 282.0f);
 		if (!TestTrue(TEXT("set-up: Searing Lash is used"), UseAfresh(User, Lash, ECataclysmAbilitySlot::Heavy)))
 		{
 			return false;

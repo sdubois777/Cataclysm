@@ -1,9 +1,9 @@
 """The Voidling: a small eldritch horror, all of its surface made from nothing by this script.
 
 Black wet skin that runs into pale flesh round one wide mouth, which opens where a head would be; eyes on its back; thin
-tentacles in place of fingers, on its back and from its hips. It is built on the joints of a skeleton that a file outside
-the repository names, so it walks and strikes with that skeleton's clips. The front is towards minus y and the lengths are
-centimetres, before the game makes it 0.7 of its size.
+tentacles in place of fingers, on its back and from its hips. It is built on its own skeleton, which `voidling_rig.py` makes
+together with every movement. The front is towards minus y and the lengths are centimetres, before the game makes it 0.7 of
+its size.
 
 TWO PARTS. `skin(joints)` is the same for every Voidling, so its pictures are made once. `dress(skin, seed)` says where eyes,
 teeth and tentacles go, and every seed gives another one: each is a small finished piece that is set down on the skin, so a
@@ -12,36 +12,16 @@ new Voidling needs no new picture and no new material.
 
 from __future__ import annotations
 
-import json
-import pathlib
 from dataclasses import dataclass, field
 
 import numpy as np
+import voidling_rig as rig
 from field import Ball, Cone, Field, Tube, spline
 from pieces import frame
+from voidling_rig import MOUTH_HIGH, MOUTH_MIDDLE, MOUTH_TILT, MOUTH_WIDE, mouth_axes
 
-FINGERS = ("thumb", "index", "middle", "ring", "pinky")
-MOUTH_MIDDLE = np.array((0.0, -7.0, 138.0))
-MOUTH_TILT = 44.0
-MOUTH_WIDE, MOUTH_HIGH = 23.0, 15.5
 #: The rings of teeth from the lip inward: how many, how deep below the lip, how long, and how much wider than high the ring is.
 TEETH = ((30, 1.0, 10.5, 1.5), (34, 4.6, 8.6, 1.5), (36, 8.6, 7.2, 1.5), (32, 12.4, 6.2, 1.5), (26, 16.0, 5.2, 1.45))
-
-
-def joints_from(path) -> dict[str, np.ndarray]:
-    """Joint places from a file written outside the repository; its y is turned round, as Unreal's is the other way.
-
-    Only the joints the body today has a bone for: the skeleton names more, but a point that hangs on one of those stays
-    behind when the body moves. The places of the others are kept under `more/<name>`, to shape things after them.
-    """
-    rows = json.loads(pathlib.Path(path).read_text())
-    return {("" if row.get("in_body", True) else "more/") + row["name"]: np.array([row["pos"][0], -row["pos"][1], row["pos"][2]]) for row in rows}
-
-
-def mouth_axes():
-    """Where the mouth looks, the direction to its upper lip, and its side."""
-    t = np.radians(MOUTH_TILT)
-    return np.array((0, -np.sin(t), np.cos(t))), np.array((0, np.cos(t), np.sin(t))), np.array((1.0, 0, 0))
 
 
 def lip(turn, scale=1.0, sink=0.0):
@@ -66,6 +46,8 @@ class Piece:
     path: np.ndarray | None = None
     hung: list = field(default_factory=list)
     sway: float = 0.0
+    #: The row of tentacle bones it hangs on, if any.
+    row: str | None = None
 
 
 def in_mouth(p):
@@ -83,6 +65,11 @@ def mouth_hollow():
     out, _, _ = mouth_axes()
     return (Ball(MOUTH_MIDDLE - out * 6, (MOUTH_WIDE * 0.84, MOUTH_HIGH * 0.86, 14), (MOUTH_TILT, 0, 0)),
             Ball(MOUTH_MIDDLE - out * 18, (10.5, 7.5, 13), (MOUTH_TILT, 0, 0)))
+
+
+def joints() -> dict[str, np.ndarray]:
+    """Where each bone begins."""
+    return dict(rig.PLACE)
 
 
 def skin(j) -> Field:
@@ -162,7 +149,7 @@ def skin(j) -> Field:
     return f
 
 
-def _tentacle(rng, f, start, out, long, thick, droop, bone, sway, kind="tentacle", steps=14):
+def _tentacle(rng, f, start, out, long, thick, droop, bone, sway, kind="tentacle", steps=14, row_of=None):
     """A tentacle that leaves the skin at `start` along `out`, sinks, waves and curls up at its end."""
     way = np.array(out, float) / np.linalg.norm(out)
     aside = np.cross(way, (0.02, 0.01, 1.0))
@@ -183,7 +170,7 @@ def _tentacle(rng, f, start, out, long, thick, droop, bone, sway, kind="tentacle
             p = p + push * (thick * 1.2 - deep)
             way = way + push * 0.35
             way /= np.linalg.norm(way)
-    return Piece(kind, np.array(start, float), np.array(out, float), thick, 0.0, bone, spline(row, 40), [], sway)
+    return Piece(kind, np.array(start, float), np.array(out, float), thick, 0.0, bone, spline(row, 40), [], sway, rig.row_for(np.array(start, float), row_of) if row_of else None)
 
 
 def build_of(seed: int) -> dict[str, float]:
@@ -215,7 +202,7 @@ def shaped(corners, share, names, j, seed: int) -> np.ndarray:
         line |= {f"upperarm_{s}": (f"lowerarm_{s}", f"arm_{s}"), f"lowerarm_{s}": (f"hand_{s}", f"arm_{s}"),
                  f"thigh_{s}": (f"calf_{s}", f"leg_{s}"), f"calf_{s}": (f"foot_{s}", f"leg_{s}")}
     for k, name in enumerate(names):
-        if name in ("head", "neck_01"):
+        if name in ("head", "neck_01") or name.startswith("mouth_"):
             away = corners - MOUTH_MIDDLE
             more = how["mouth"] - 1
         elif name in line:
@@ -310,10 +297,12 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
     eye(middle, (-150, 150), (0, 40), rng.uniform(1.4, 2.2))
     eye(j[f"lowerarm_{'r' if arm == 'l' else 'l'}"] * 0.6 + j[f"hand_{'r' if arm == 'l' else 'l'}"] * 0.4, (-180, 180), (-10, 30), rng.uniform(1.0, 1.7))
     # TENTACLES on the back
+    # ONE FOR EACH ROW OF BONES and a second one beside some, near where the row begins: further off it would leave the skin when the row turns.
     count = int(rng.integers(9, 13))
-    for k in range(count):
-        turn = np.radians((k + 0.5) / count * 250 - 125 + rng.uniform(-10, 10))
-        up = np.radians(rng.uniform(-5, 50))
+    second = rng.permutation(rig.BACK)[: count - rig.BACK]
+    for k in (*range(rig.BACK), *second):
+        turn = np.radians(rig.BACK_TURNS[k] + rng.uniform(-9, 9))
+        up = np.radians(rng.uniform(-5, 45))
         way = np.array((np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)))
         p, _ = f.hit(np.array((0, 7, 122)) + way * 60, -way)
         if any(np.linalg.norm(p - q) < r * 1.6 + 2 for q, r in taken):
@@ -321,7 +310,7 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
         long = rng.uniform(40, 74)
         if in_mouth(p):
             continue
-        pieces.append(_tentacle(rng, f, p, way + (0, 0, 0.35), long, 1.3 + long * 0.021, rng.uniform(0.7, 1.15), None, 1.0))
+        pieces.append(_tentacle(rng, f, p, way + (0, 0, 0.35), long, 1.3 + long * 0.021, rng.uniform(0.7, 1.15), None, 1.0, row_of="back"))
     # and from the hips, between and round the legs
     count = int(rng.integers(8, 11))
     for k in range(count):
@@ -329,21 +318,19 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
         way = np.array((np.sin(turn), np.cos(turn), -0.35))
         p, _ = f.hit(np.array((1, 0, rng.uniform(76, 92))) + way * 45, -way)
         long = rng.uniform(26, 56)
-        pieces.append(_tentacle(rng, f, p, way * (0.6, 0.6, 1) + (0, 0, -0.5), long, 1.2 + long * 0.022, 1.0, None, 0.6, "strand"))
+        pieces.append(_tentacle(rng, f, p, way * (0.6, 0.6, 1) + (0, 0, -0.5), long, 1.2 + long * 0.022, 1.0, None, 0.6, "strand", row_of="hip"))
     # short strands of flesh from the lower lip
     for k in range(int(rng.integers(5, 8))):
         a = np.pi * (1.08 + 0.84 * (k + rng.uniform(0.2, 0.8)) / 7)
         p = lip(a, 1.1, 1.5)
         way = np.array((np.cos(a) * 0.5, -0.8, -0.5))
-        pieces.append(_tentacle(rng, f, p, way, rng.uniform(13, 34), rng.uniform(1.3, 2.1), 1.3, "neck_01", 0.35, "strand", 9))
-    # FINGERS: along the skeleton's own finger joints, on their bones or on the hand where the body has none
-    for s in ("l", "r"):
+        pieces.append(_tentacle(rng, f, p, way, rng.uniform(13, 34), rng.uniform(1.3, 2.1), 1.3, None, 0.35, "strand", 9))
+    # FINGERS: long and thin, all of a hand on its two finger bones
+    for s, x in rig.SIDES:
         hand = j[f"hand_{s}"]
         arm_thick = 1.18 if s == "r" else 0.95
-        for finger in FINGERS:
-            names = [n for n in (f"{finger}_0{k}_{s}" for k in (1, 2, 3)) if n in j]
-            more = [j[f"more/{finger}_0{k}_{s}"] for k in (1, 2, 3) if f"more/{finger}_0{k}_{s}" in j]
-            spots = [j[n] for n in names] + more
+        for finger, knuckles in rig.FINGERS.items():
+            spots = [hand + (x * a, b, c) for a, b, c in knuckles]
             row = [hand + (spots[0] - hand) * 0.3, *spots]
             way = row[-1] - row[-2]
             way = way / np.linalg.norm(way)
@@ -354,8 +341,6 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
                 way /= np.linalg.norm(way)
                 end = end + way * long / 4
                 row.append(end)
-            hung = [(Cone(row[0], row[1], 1, 1), f"hand_{s}")]
-            hung += [(Cone(j[a], j[b], 1, 1), a) for a, b in zip(names, names[1:], strict=False)]
-            hung += [(Tube(row[len(names):], 1), names[-1])] if names else []
+            hung = [(Cone(row[0], row[1], 1, 1), f"hand_{s}"), (Cone(row[1], row[2], 1, 1), f"fingers_1_{s}"), (Tube(row[2:], 1), f"fingers_2_{s}")]
             pieces.append(Piece("tentacle", row[0], way, 2.1 * arm_thick, 0.0, None, spline(row, 40), hung, 0.3))
     return pieces

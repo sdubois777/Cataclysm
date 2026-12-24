@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import experiments
+import pytest
 from cataclysm_sim import policies
 from cataclysm_sim.config import TuningConfig
 from cataclysm_sim.engine import DungeonType, Simulation
@@ -33,36 +34,34 @@ class Recording(Simulation):
 
 
 def runs(cfg, seeds):
-    out = []
     for seed in seeds:
         sim = Recording(cfg, seed)
-        out.append((sim, sim.run(policies.triage)))
-    return out
+        yield sim, sim.run(policies.triage)
 
 
 def test_the_field_names_the_last_stand_exactly_when_it_won_the_run():
     """Under both rules, every win's field matches the dungeon that won it.
 
-    THE SEEDS. Under pytest the model draws only Demonic and Death (the root
-    `conftest.py`), and under that pin, searched 2026-12-09: the half rule at
-    tier 3 wins seeds 0, 2, 3, 8, 9, 24 and 29 by its boss and 22 by the Last
-    Stand; one boss per Cataclysm at tier 4 wins 0, 1 and 15 by the bosses and
-    7 and 29 by the Last Stand.
+    THE SEEDS ARE SEARCHED AND NOT NAMED, since 2026-12-24: a rule that moves a
+    draw moves the seeds, and the same commit can draw another campaign on
+    another machine. The search stops when both kinds of win were seen.
     """
     for tier, boss_rule in ((3, "half"), (4, "per_cataclysm")):
         cfg = replace(TuningConfig(), tier=tier, boss_rule=boss_rule)
-        seen_boss = seen_last_stand = False
-        for sim, result in runs(cfg, range(30)):
+        won_by_boss, won_by_last_stand = [], []
+        for seed, (sim, result) in enumerate(runs(cfg, range(300))):
             if not result.won:
                 assert not result.won_by_last_stand
                 continue
             assert sim.winner is not None
             assert result.won_by_last_stand == sim.winner.is_last_stand
-            seen_boss |= not result.won_by_last_stand
-            seen_last_stand |= result.won_by_last_stand
-        # Controls: both kinds of win, so the check compared a True and a False.
-        assert seen_boss, f"no {boss_rule} seed was won by the boss"
-        assert seen_last_stand, f"no {boss_rule} seed was won by the Last Stand"
+            (won_by_last_stand if result.won_by_last_stand else won_by_boss).append(seed)
+            # A CONTROL: both kinds of win, so the check compared a True and a False.
+            if won_by_boss and won_by_last_stand:
+                break
+        else:
+            pytest.fail(f"seeds 0 to 299 at tier {tier} under {boss_rule} do not show both kinds of win: by a boss "
+                        f"{won_by_boss}, by the Last Stand {won_by_last_stand}")
 
 
 def test_a_win_by_the_bosses_is_never_counted_as_the_last_stand():

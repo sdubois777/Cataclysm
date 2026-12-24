@@ -4,8 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "ActiveGameplayEffectHandle.h"
 #include "GameplayTagContainer.h"
 #include "CataclysmCurseSpread.generated.h"
+
+class ACataclysmTether;
 
 /**
  * Marks a cursed creature as one whose curses pass on when it dies.
@@ -102,4 +105,95 @@ public:
 	/** The curses that skill laid, which "while the warrant holds" asks about. Issue #2885, N6. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Curse")
 	TArray<FGameplayTag> Curses;
+
+	/** The skill that laid the curse, for what it shows on each enemy it passes to. None when nobody said. */
+	TWeakObjectPtr<const class UCataclysmSkillTemplate> LaidBy;
+};
+
+/** One skill's own curse, by value: what it lays on the next enemy when the one that carries it dies. */
+struct FCataclysmCurseOfASkill
+{
+	TWeakObjectPtr<AActor> Caster;
+	FString SkillName;
+	FName DamageType;
+	TArray<FGameplayTag> Lays;
+	float Magnitude = 0.0f;
+	/** The increased damage taken it places beside those, in per cent, or nought. */
+	float DamageTakenPercent = 0.0f;
+	/** How far from the one that died the next may stand, and how long the curse lasts on them. */
+	float WithinCm = 0.0f;
+	float Seconds = 0.0f;
+};
+
+/**
+ * Marks an enemy whose curse passes on when it dies because a worn row says so: "When an enemy cursed by Unmaking dies, the
+ * curse passes to the nearest enemy within 6 meters that does not carry it, for 8 seconds" (VOI-WND-P-1, approved by the owner
+ * 2026-12-23).
+ *
+ * NOT `UCataclysmCurseSpread` ABOVE, for four differences the sentence makes: this passes ONE skill's curse and not everything
+ * the dying creature carries, the increased damage taken with it, for the sentence's own seconds, and only to an enemy that does
+ * not carry it. One for each enemy, renewed by a second laying.
+ */
+UCLASS(ClassGroup = (Cataclysm), meta = (BlueprintSpawnableComponent))
+class CATACLYSM_API UCataclysmCursePassedOn : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** Mark `Target` as carrying `Curse` for `HoldsSeconds` from now. */
+	static UCataclysmCursePassedOn* MarkOn(AActor* Target, const FCataclysmCurseOfASkill& Curse, float HoldsSeconds);
+
+	/** Lay a dying enemy's curse on the nearest that does not carry it, and mark that one. Whom, or null. Called beside
+	 *  `UCataclysmCurseSpread::SpreadFromDying`, before the death is recorded. */
+	static AActor* PassFromDying(AActor* Dying);
+
+	/** Whether the curse is still on whoever this marks. */
+	bool Holds() const;
+
+	FCataclysmCurseOfASkill Curse;
+	double HoldsUntil = 0.0;
+};
+
+/** One Support skill's curse as one enemy carries it: which running effects it is, and what deaths have added to it. */
+struct FCataclysmSupportCurse
+{
+	TWeakObjectPtr<AActor> Caster;
+	FString SkillName;
+	TArray<FGameplayTag> Lays;
+	TArray<FActiveGameplayEffectHandle> Effects;
+	TWeakObjectPtr<ACataclysmTether> Tie;
+	float SecondsAdded = 0.0f;
+	/** The row whose look its mark is, for the mark to be lengthened with it. */
+	FName LooksAs;
+};
+
+/**
+ * The Support curses an enemy carries, so they can be lengthened long after the use that laid them: "Each death within Feeding
+ * Dark also makes your running Support skill last 1 second longer, up to 8 seconds for each use" (VOI-ALL-A-2). Ruled by the
+ * coordinating session 2026-12-23: every Support curse of the user on living enemies, all its parts, by the same second.
+ *
+ * ITS PARTS: the effects the skill names; the increased damage taken it places beside them; the mark that passes it on at death; what is seen of it;
+ * a hex's burn tick splashes; and the tie Entangle's enchantment binds. What rises from one who dies under a curse asks whether
+ * the curse is still there, so it needs nothing.
+ *
+ * THE EFFECTS BY THEIR HANDLES, so a curse that ran out or was cleansed is not taken for a later one of the same tag. A curse
+ * that passes to another enemy takes what was added along, because it is still the same use's.
+ */
+UCLASS(ClassGroup = (Cataclysm), meta = (BlueprintSpawnableComponent))
+class CATACLYSM_API UCataclysmSupportCurses : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** Note that `Caster`'s Support skill `SkillName` has laid `Lays` on `Target`, in place of what it had laid there before. */
+	static void Note(AActor* Target, AActor* Caster, const FString& SkillName, const TArray<FGameplayTag>& Lays,
+					 ACataclysmTether* Tie = nullptr, float SecondsAdded = 0.0f, FName LooksAs = NAME_None);
+
+	/** `Next` has been given what `Dying` carried: note it there too. `OnlySkill` alone, or every one when it is empty. */
+	static void PassOn(const AActor* Dying, AActor* Next, const FString& OnlySkill = FString());
+
+	/** Make every Support curse of `Caster`'s on a living enemy last `Seconds` longer, each at most `MostSeconds` in all. */
+	static void LengthenAllOf(const AActor* Caster, float Seconds, float MostSeconds);
+
+	TArray<FCataclysmSupportCurse> Laid;
 };

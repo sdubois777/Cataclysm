@@ -2117,6 +2117,9 @@ bool FCataclysmSkillLevelSourcesSpearMachinesTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// A BALLISTA UNFOLDS BEFORE IT SHOOTS, AND IRON FORTRESS'S ARE "FULLY ARMED IMMEDIATELY" (2026-12-23).
+	TestTrue(TEXT("BALLISTA'S STILL UNFOLDS"), Placed->IsStillRising());
+	TestFalse(TEXT("IRON FORTRESS'S IS READY AT ONCE, AS ITS TEXT SAYS"), FortsBallista->IsStillRising());
 	const float TookByBallista = SourcesSwingOf(Placed, ByBallista);
 	const float TookByFortsBallista = SourcesSwingOf(FortsBallista, ByFortsBallista);
 	const float TookBySpikes = SourcesSwingOf(Spikes, BySpikes);

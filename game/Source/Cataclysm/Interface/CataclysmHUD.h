@@ -10,6 +10,7 @@
 #include "Interface/CataclysmSkillBar.h"
 #include "Interface/CataclysmStatusLines.h"
 #include "Interface/CataclysmTextSizes.h"
+#include "Interface/CataclysmTextStretch.h"
 #include "Math/Box2D.h"
 #include "CataclysmHUD.generated.h"
 
@@ -275,6 +276,9 @@ private:
 	 *  many items the last floor's boss would drop now. */
 	void DrawTimedClock();
 
+	/** A Hollow's seals: how many are shut, a bar for the one being held, and what to do. 2026-12-23. */
+	void DrawTheHollowsSeals();
+
 	/**
 	 * "Press any key or button to resume", centred, while the player's controller says a resumed walk is held
 	 * (`ACataclysmPlayerController::IsHeldUntilFirstInput`). Issue #2970. The heads-up display is drawn while the game
@@ -397,7 +401,8 @@ private:
 	 * NOT TESTABLE, AND DELIBERATELY SHORT BECAUSE OF IT. It needs a player
 	 * controller, a mouse and a physics scene; the automation command in
 	 * tools/unreal_build.py passes -nullrhi. Everything it feeds is testable
-	 * and lives on UCataclysmCreaturePanel.
+	 * and lives on UCataclysmCreaturePanel, and whether a capsule or a body part
+	 * is nearer is UCataclysmBodyParts::NearerOf, which has a test.
 	 */
 	const ACataclysmEnemyCharacter* CreatureUnderCursor() const;
 
@@ -580,6 +585,9 @@ private:
 
 	/** The size of every text `MeasureTextCentred` has measured. Issue #3032. */
 	FCataclysmTextSizes TextSizes;
+
+	/** The names, status words and damage numbers of a frame, for which the room is reserved once. Issue #3032. */
+	FCataclysmTextStretch LongStretch;
 
 	/** What `DrawStatusLines` says under each creature near the screen, as last asked for. Issue #3032. */
 	FCataclysmStatusLines StatusLinesKept;

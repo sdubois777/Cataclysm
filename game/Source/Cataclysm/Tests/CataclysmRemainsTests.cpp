@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -2202,6 +2203,49 @@ bool FCataclysmRemainsGiantsReserveRowsTest::RunTest(const FString&)
 			  UCataclysmBoneGiants::AbominationReserve, 0.01f);
 	TestEqual(TEXT("with 5 points of Cheap Bones it holds 20% less: 80"), AbominationReserveWith(*this, 5),
 			  UCataclysmBoneGiants::AbominationReserve * Less, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsBurstSeenTest,
+	"Cataclysm.Remains.ADetonationIsSeenToBurstAsWideAsItStrikes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** One burst where the remains lay, 3 metres wide, which is how far a detonation strikes, and none for remains that are not the caster's. */
+bool FCataclysmRemainsBurstSeenTest::RunTest(const FString&)
+{
+	using namespace CataclysmRemainsTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FRemainsNecromancer Player;
+	if (!Player.Make(*this, World))
+	{
+		return false;
+	}
+	Player.Hold({{MantleOfBone, 2}});
+	const FVector At(6 * M, 2 * M, 0);
+	ACataclysmEnemyCharacter* Dead = RemainsCreatureAt(World, At);
+	ACataclysmRemainsMarker* Remains = UCataclysmRemains::LeaveFor(Player.Character, Dead, At, true);
+	if (!TestNotNull(TEXT("set-up: remains"), Remains)
+		|| !TestTrue(TEXT("set-up: whose detonation deals something"), UCataclysmRemains::DetonationDamage(Player.Character, Remains) > 0.0f))
+	{
+		return false;
+	}
+	const FVector Lay = Remains->GetActorLocation();
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const auto Bursts = [&Answer]
+	{
+		return Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::DeviceBursts; });
+	};
+	UCataclysmRemains::Detonate(Dead, Remains);
+	TestEqual(TEXT("CONTROL: another's detonation of them does nothing and shows nothing"), Bursts().Num(), 0);
+	UCataclysmRemains::Detonate(Player.Character, Remains);
+	const auto Seen = Bursts();
+	if (TestEqual(TEXT("**ONE BURST IS SEEN**"), Seen.Num(), 1))
+	{
+		TestEqual(TEXT("where they lay"), Seen[0].At, Lay, 1.0f);
+		TestEqual(TEXT("as wide as it strikes"), Seen[0].DrawnCm, UCataclysmRemains::DetonationRadiusCm, 0.5f);
+	}
 	return true;
 }
 

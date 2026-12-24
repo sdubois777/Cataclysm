@@ -160,10 +160,12 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 		return 0;
 	}
 
-	// EVERY ENEMY OF THE CASTER'S WITHIN THE ROW'S OWN REACH OF WHERE IT FELL, the creature itself excluded by name, as
+	// THE ROW'S REACH WITH THE SKILL'S AREA OF EFFECT, ruled 2026-12-23: an explosion is a circle that strikes everyone in it.
+	const float WithinCm = Rows.OnDeathRangeCm * Skill->AreaOfEffectMultiplier();
+	// EVERY ENEMY OF THE CASTER'S WITHIN THAT OF WHERE IT FELL, the creature itself excluded by name, as
 	// the curse spread excludes it: it is not dead yet to the search.
 	TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
-		Dying->GetWorld(), Caster, Dying->GetActorLocation(), Rows.OnDeathRangeCm);
+		Dying->GetWorld(), Caster, Dying->GetActorLocation(), WithinCm);
 	Caught.Remove(Dying);
 
 	// THE CONSEQUENCE OF A DEATH, AS THE OVERKILL EXPLOSION IS (`UCataclysmSkillEffects::ExplodeForOverkill`): area damage,
@@ -203,7 +205,7 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 		TEXT("%s died while %s's wound still ran on it and burst for %.0f, %.1f%% of its %.0f maximum health, striking "
 			 "%d within %.1f m and opening the wound on %d."),
 		*GetNameSafe(Dying), *Skill->SkillName, Damage, Rows.BurstPercentOfMaximumHealth, Maximum, Struck,
-		Rows.OnDeathRangeCm / 100.0f, Opened);
+		WithinCm / 100.0f, Opened);
 	return Struck;
 }
 
@@ -248,10 +250,12 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 		return 0;
 	}
 
-	// EVERY ENEMY OF THE CASTER'S WITHIN THE ROW'S OWN REACH OF WHERE IT FELL, THE DYING CREATURE EXCLUDED BY NAME: it is
+	// THE ROW'S REACH WITH THE SKILL'S AREA OF EFFECT, ruled 2026-12-23: an explosion is a circle that strikes everyone in it.
+	const float WithinCm = Rows.OnDeathRangeCm * Skill->AreaOfEffectMultiplier();
+	// EVERY ENEMY OF THE CASTER'S WITHIN THAT OF WHERE IT FELL, THE DYING CREATURE EXCLUDED BY NAME: it is
 	// not dead yet to the search. "All enemies within 5 meters" are those around it, not it.
 	TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
-		Dying->GetWorld(), Caster, Dying->GetActorLocation(), Rows.OnDeathRangeCm);
+		Dying->GetWorld(), Caster, Dying->GetActorLocation(), WithinCm);
 	Caught.Remove(Dying);
 
 	// AT THE ROW'S MAGNITUDE, the ailment's normal damage where it states none, IN THE CASTER'S NAME AND THE SKILL'S, so
@@ -274,6 +278,6 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s's blow killed %s, which exploded in gore: %s at %.1f times laid on %d within %.1f m."),
 		*Skill->SkillName, *GetNameSafe(Dying), *Rows.OnDeathAilment, Magnitude, Laid,
-		Rows.OnDeathRangeCm / 100.0f);
+		WithinCm / 100.0f);
 	return Laid;
 }

@@ -26,7 +26,7 @@
  * WHAT WAS WRONG, FOUND BY READING. Three abilities mark a circle where they land and refuse a target nearer than
  * `marked radius + the caster's body radius`, so the circle never covers the ground the caster stands on (issue #475,
  * on the Brute): the Brute's Rip and Toss (210 + 48 = 258 cm), the Gatekeeper's Soulfall (300 + 48 = 348) and the
- * Corrupted Sentinel's Brimstone Mortar (300 + 48 = 348). The body in that sum was the UNSCALED 48 cm, and a rarer
+ * Corrupted Sentinel's Brimstone Mortar (300 + 48 = 348; 300 + 70 = 370 since its body of 2026-12-23). The body in that sum was the UNSCALED 48 cm, and a rarer
  * creature is bigger: `SetRarityStep` scales the whole actor, capsule included, by the rung's `BodyScale`
  * (game/Data/EnemyRarities.csv). An Elite's body is 57.6 cm, a Cataclysm Boss's 119.44, so between the old minimum and
  * the new the circle covered the caster's own feet again.
@@ -365,7 +365,7 @@ bool FCataclysmLobMinimumFiguresTest::RunTest(const FString& Parameters)
 	}
 
 	// THE SCALES, STATED: the Elite and Cataclysm Boss rungs' `BodyScale`, which the figures below are built from
-	// (48 x 1.2 = 57.6; 48 x 2.48832 = 119.44).
+	// (48 x 1.2 = 57.6; 48 x 2.48832 = 119.44; the Sentinel's 70 x 1.2 = 84 and 70 x 2.48832 = 174.18).
 	const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
 	TestEqual(TEXT("set-up: the Elite rung scales a body by 1.2"),
 		UCataclysmEnemyRarity::BodyScaleForStep(Rarities, 1), 1.2f, 0.0001f);
@@ -382,7 +382,7 @@ bool FCataclysmLobMinimumFiguresTest::RunTest(const FString& Parameters)
 	CheckLobTestFigures(*this, Sentinel, TEXT("Corrupted Sentinel"),
 		ACataclysmCorruptedSentinelCharacter::BrimstoneMortarAbility,
 		ACataclysmCorruptedSentinelCharacter::BrimstoneMortarMinimumRangeCm,
-		ACataclysmCorruptedSentinelCharacter::BrimstoneMortarRangeCm, 357.6f, 419.44f);
+		ACataclysmCorruptedSentinelCharacter::BrimstoneMortarRangeCm, 384.0f, 474.18f);
 	return true;
 }
 

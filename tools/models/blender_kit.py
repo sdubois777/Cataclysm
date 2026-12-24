@@ -49,7 +49,7 @@ def new_mesh(name, corners, faces, smooth=True):
 
 def quads_of(field):
     """The surface of a field: corner points and four-sided faces turned outward."""
-    grid = openvdb.FloatGrid(9.0)
+    grid = openvdb.FloatGrid(field.far)
     grid.copyFromArray(field.d.astype(np.float32))
     corners, faces = grid.convertToQuads(0.0)
     corners = corners * field.step + field.low
@@ -268,6 +268,15 @@ def picture(path, size, part=None, look="AgX - Medium High Contrast"):
     render.filepath = str(path)
     scene.view_settings.look = look
     bpy.ops.render.render(write_still=True)
+
+
+def void_light():
+    """A floor and light like the Void's in the game: plain dark grey, even light from above."""
+    floor = new_mesh("floor", [(-3000, -3000, 0), (3000, -3000, 0), (3000, 3000, 0), (-3000, 3000, 0)], [(0, 1, 2, 3)], False)
+    floor.data.materials.append(plain("floor", (0.036, 0.033, 0.034), 0.85))
+    lamp((-260, -160, 620), (0, 0, 40), 260, 300, (1.0, 0.95, 0.9))
+    lamp((330, 380, 420), (0, 0, 60), 200, 160, (0.72, 0.74, 1.0))
+    background((0.45, 0.45, 0.52), 0.22)
 
 
 def person(height=180.0, place=(0, 0, 0), colour=(0.23, 0.2, 0.17)):

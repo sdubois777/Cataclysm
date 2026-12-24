@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -738,6 +739,10 @@ void UCataclysmNecromancerArmy::ThrallStep(AActor* Character, const AActor* Comm
 		return;
 	}
 
+	// AND IT SHOWS WHOSE IT IS when a skill with a look for that took it (Subjugate), now or in the game this save was made in. ONE TAKEN BY
+	// DOMINION SHOWS NOTHING YET: its look belongs to the class trees' looks.
+	FCataclysmSkillVisuals::BeginOnTheCommanded(*Commander, *Thrall);
+
 	// ITS TAKING SKILL'S LEVEL FACTOR, as a minion's summoning skill's.
 	if (!Thrall->TakenBySkillRow.IsNone())
 	{
@@ -941,7 +946,7 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RollToRaiseASecond(AActor* Commande
 	// BESIDE IT, a metre to its side, a judgement; and through the replacement path, which asks the pool for room ("if
 	// your Fervour has room for it") and is not a press, so the second does not roll again.
 	const FVector Beside = Raised->GetActorLocation() + Raised->GetActorRightVector() * SecondRisesBesideCm;
-	ACataclysmMinion* Second = Skill->SummonReplacementAt(Beside);
+	ACataclysmMinion* Second = Skill->SummonReplacementAt(Beside, /*bBesideAPressedOne=*/true);
 	if (Second)
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("RISE TOGETHER: '%s' raised a second %s beside %s for %s."), *Skill->SkillName,
@@ -1029,10 +1034,7 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RaiseHusk(AActor* Commander, const 
 	}
 
 	Risen->RecordExplosionRadius(Row.Params.RadiusCm);
-	if (const UWorld* World = Risen->GetWorld())
-	{
-		Risen->RisenAtSeconds = World->GetTimeSeconds();
-	}
+	Risen->HasRisen();
 	if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Risen))
 	{
 		Mark->bRaisedFromTheDead = true;
@@ -1406,10 +1408,11 @@ void UCataclysmNecromancerArmy::StrikeWithYou(AActor* Commander)
 	{
 		// ABLE TO, as `UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn` asks a creature it orders.
 		UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Each);
+		const ACataclysmMinion* const Summoned = Cast<ACataclysmMinion>(Each);
 		FVector FleeSource;
 		if (!Mark || !HasRested(World, Mark->StruckWithYouAtSeconds, OneStrikesWithYouEverySeconds)
 			|| UCataclysmSkillEffects::IsDead(Each) || UCataclysmSkillEffects::CannotAct(Each)
-			|| UCataclysmFear::FleeSourceOf(Each, FleeSource))
+			|| UCataclysmFear::FleeSourceOf(Each, FleeSource) || (Summoned && Summoned->IsStillRising()))
 		{
 			continue;
 		}

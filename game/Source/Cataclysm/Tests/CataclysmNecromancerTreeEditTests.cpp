@@ -333,6 +333,8 @@ namespace CataclysmNecromancerTreeEditTest
 		{
 			return nullptr;
 		}
+		// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+		Minion->StandsReady();
 		Minion->RecordExplosionRadius(BlastMetres * M);
 		Minion->SummonedBy = RaisedBy;
 		Minion->CommandedSinceSeconds = Since;

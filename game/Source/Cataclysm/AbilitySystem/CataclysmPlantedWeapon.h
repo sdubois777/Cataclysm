@@ -255,7 +255,17 @@ public:
 	 */
 	bool DrawLying(const FGameplayTagContainer& InSkillTags, const FVector& CameFrom);
 
-	/** The weapon drawn lying on the ground, or null when no mesh loaded. */
+	/** How far before the user a weapon driven into the ground stands, and how deep its striking part is in the floor. */
+	static constexpr float InTheGroundAheadCm = 48.0f;
+	static constexpr float InTheGroundDeepCm = 18.0f;
+
+	/**
+	 * Draw the weapon `InSkillTags` name standing with its point in the ground, glowing, and round it what the skill shows (`Open`), both
+	 * stronger with every second until `FullAtSeconds`. The weapon only when its mesh is here, as for `DrawLying`.
+	 */
+	void ShowAs(const FGameplayTagContainer& InSkillTags, FName SkillRow, FName DamageType, float RadiusCm, float FullAtSeconds);
+
+	/** The weapon drawn lying on the ground or standing in it, or null when no mesh loaded. */
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> DrawnWeapon;
 
@@ -288,6 +298,13 @@ private:
 
 	/** Works the character's stats out again, which is what makes a plant, a hand-back and a return take effect. */
 	void RefreshTheStatsOf(AActor* Who) const;
+
+	/** Makes `DrawnWeapon` for the weapon these tags name, once, and answers its base; none when there is no mesh for it here. */
+	FName MakeItsModel(const FGameplayTagContainer& InSkillTags, float& OutScale);
+
+	/** What `ShowAs` began, ended with the weapon, and when it is at its fullest. */
+	TArray<TWeakObjectPtr<UObject>> Looks;
+	float LooksFullAtSeconds = 0.0f;
 
 	/** Whether `HandBack` has run. The sword still stands and the hands are still empty; only the stats are back. */
 	bool bHandedBack = false;

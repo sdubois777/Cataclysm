@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "GameFramework/Actor.h"
 
@@ -157,5 +158,15 @@ ETeamAttitude::Type UCataclysmTeams::AttitudeBetween(const AActor* Actor, const 
 		return ETeamAttitude::Hostile;
 	}
 
-	return Mine == Theirs ? ETeamAttitude::Friendly : ETeamAttitude::Hostile;
+	if (Mine != Theirs)
+	{
+		return ETeamAttitude::Hostile;
+	}
+
+	// TWO OF ONE SIDE OF WHOM ONE IS SET UPON THE OTHER BY A SKILL (`UCataclysmMadness::SetUpon`, 2026-12-23) are hostile both
+	// ways, as the maddened are. That pair alone: each is still on its side toward everybody else. Asked last, because every
+	// other pair has its answer already.
+	return UCataclysmMadness::VictimOf(Actor) == Other || UCataclysmMadness::VictimOf(Other) == Actor
+		? ETeamAttitude::Hostile
+		: ETeamAttitude::Friendly;
 }

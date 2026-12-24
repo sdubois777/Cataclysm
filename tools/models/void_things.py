@@ -388,7 +388,7 @@ def main():
         thing.select_set(True)
         bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False,
                                  mesh_smooth_type="FACE", axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
-        game.void_light()
+        kit.void_light()
         kit.person(place=(-190, -120, 0))
         kit.game_camera(800, (0, 0, 60))
         kit.picture(folder / f"{name}_game8m.png", (1920, 1080), (0.28, 0.12, 0.72, 0.92))

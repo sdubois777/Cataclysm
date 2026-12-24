@@ -259,7 +259,9 @@ def carry(name, pack, player_mesh, player_bones):
 
 def main():
     project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-    with open(os.path.join(project, "..", "tools", "player_movements.json"), encoding="utf-8") as file:
+    # ANOTHER LIST, while clips are being chosen (`CATACLYSM_MOVEMENTS`).
+    listed = os.environ.get("CATACLYSM_MOVEMENTS") or os.path.join(project, "..", "tools", "player_movements.json")
+    with open(listed, encoding="utf-8") as file:
         packs = json.load(file)["packs"]
     player_mesh = load(PLAYER_MESH)
     if player_mesh is None:

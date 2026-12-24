@@ -1,0 +1,190 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmModelLook.h"
+
+class ACharacter;
+class UMaterialInstanceDynamic;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+
+/** THOSE OF DEATH'S TWELVE SIGNS THAT ARE MODELS, each with one meaning (`docs/Skill_Looks.md`, "Twelve signs"; approved by the owner on
+ *  2026-12-23). */
+enum class ECataclysmDeathSign : uint8
+{
+	/** Cracked old bones out of the floor, joint after joint: it pierces along the ground. */
+	Bones,
+	/** Torn grey strips that hang from an arm: this enemy deals less damage. */
+	Linen,
+	/** Black burial cloth that drops empty, or rises over a body and is thrown off: Death takes you elsewhere. */
+	Cloth,
+	/** The pale knife, long as an arm. */
+	Knife,
+	/** An enemy's shadow that turns on the floor like the hand of a clock, stops and cuts. */
+	Hour,
+	/** A bony arm that breaks out of a trap or a gadget, strikes once and falls apart. `FCataclysmDeathSigns::ArmOutOf` puts the weapon in its fist. */
+	Arm,
+	// THE REST ARE PLACED BY `FCataclysmDeathGraves`, because each is many pieces or hangs on a body.
+	/** Large old bones on a string round an enemy's neck. */
+	String,
+	/** Dead grass that the axe mows. Three tufts. */
+	Grass,
+	/** A rusted chain out of a grave; and a grey rope and a bone hook, which move as it does. */
+	Chain,
+	/** What sticks out of a grave's walls: three coffins and two lids. */
+	Coffin,
+	/** The rusted bell round a husk's neck. */
+	Bell,
+	/** Torn black earth on the floor, or earth frozen black. */
+	Earth,
+	/** A torn grey banner. */
+	Banner,
+	/** A starved pale face with torn linen behind it: it flies by itself and seeks an enemy. Long as it is asked for, linen and all. */
+	Soul,
+	Count
+};
+
+/** One sign at one place. Everything it can be told, so that a skill, an enchantment, a trap and a gadget all ask in the same way. */
+struct FCataclysmDeathSignAsk
+{
+	ECataclysmDeathSign Sign = ECataclysmDeathSign::Bones;
+
+	/** Where bones leave the floor; the middle of the arm that linen hangs from; the middle of a cloth, a knife or the enemy a shadow turns under. */
+	FVector At = FVector::ZeroVector;
+
+	/** A PLACE and not a direction: where bones run to, the end of the arm, what a cloth's wearer faces, a knife's point, what a shadow stops toward. */
+	FVector Toward = FVector::ZeroVector;
+
+	/** How long a strip of linen, a knife or a shadow is, and HOW FAR A CLOTH'S HEM REACHES from its middle. Bones take the way between their two places. */
+	float LengthCm = 60.0f;
+
+	/** How thick a bone is at its joints, how wide a strip of linen or a shadow is, and how tall the body is that a cloth lies on. */
+	float SizeCm = 13.0f;
+
+	/** How high the point of the last bone stands over the floor. */
+	float HighCm = 90.0f;
+
+	/** For a cloth: it rises over a body and is thrown off to that one's left. Else it drops empty. */
+	bool bRises = false;
+
+	/** For a shadow: how long it turns before it cuts. Nought cuts at once. */
+	float TurnsSeconds = 0.0f;
+
+	/** From its first moment to its last. NOUGHT STAYS UNTIL `Close`. */
+	float Seconds = 0.0f;
+
+	/** How much later it comes, so that many do not come at once. */
+	float LateSeconds = 0.0f;
+
+	/** From 0 to 1: how much of it is dissolved in fine dots, where it stands before a warning or an enemy. */
+	float SeeThrough = 0.0f;
+};
+
+/**
+ * DEATH'S SIGNS: which files each has, and where and which way round it stands. What a sign of models can do while it lives, and when it
+ * ends, is `ACataclysmModelLook`'s. RIME AND GREY ROT are no models but a second material on the enemy's own body, put on through
+ * `UCataclysmBodyLayers`; one material holds both, because a body shows only one. Made by `tools/generate_death_signs.py`.
+ */
+struct CATACLYSM_API FCataclysmDeathSigns
+{
+	/**
+	 * THE ONE FUNCTION THAT SHOWS THE MODELS. Null, and nothing drawn, when none of their files is here yet; a sign that is not there is left
+	 * out and the others are drawn.
+	 *
+	 * @param User   whose skill it is, or the trap or gadget that casts it
+	 * @param Holds  what they move with; without it they stay where they are
+	 */
+	static ACataclysmModelLook* Show(const AActor& User, TConstArrayView<FCataclysmDeathSignAsk> Asks, const FCataclysmModelHold& Holds = {});
+
+	/** How long and how wide linen on an arm is for a body so high: for 180 cm 78 cm and 14. Shorter and narrower strips were hidden by the arm at the
+	 *  game's camera (seen 2026-12-23). */
+	static float LinenLongFor(float HighCm) { return HighCm / 2.3f; }
+	static float LinenWideFor(float HighCm) { return HighCm / 13.0f; }
+
+	/** Linen on both arms of the USER, each moving with its own; at the sides of a body that has none. One look for each arm. What enemies wear hangs in
+	 *  `ACataclysmDeathWorn`, which costs far less. */
+	static TArray<ACataclysmModelLook*> LinenOnTheArmsOf(const AActor& User, const ACharacter& Enemy, float Seconds);
+
+	/** Linen wound round the body at the shoulders, the chest and the hips, and on both arms. It moves with them, and drops as it is closed. */
+	static TArray<ACataclysmModelLook*> LinenRound(const AActor& User, const AActor& Wearer);
+
+	/**
+	 * The arm out of a trap or a gadget, whose blow has landed: it is out already. With a rusted copy of `Weapon` in its fist when that is given,
+	 * as large as the user holds it.
+	 */
+	static ACataclysmModelLook* ArmOutOf(const AActor& User, const FVector& At, const FVector& Toward, const UStaticMeshComponent* Weapon);
+
+	/**
+	 * A pale hand beside the user's, seen from `From`, which stabs the enemy once with a pale copy of `Weapon`, up under the ribs, and is gone. ASKED
+	 * FOR AS THE BLOW LANDS, so its blade arrives 0.1 seconds after it.
+	 */
+	static ACataclysmModelLook* PaleHandAt(const AActor& User, const ACharacter& Enemy, const FVector& From, const UStaticMeshComponent* Weapon);
+
+	/** Two bony hands out of the floor, one at each ankle, the arms along `Lies`. They hold until they are closed, and go with the enemy. */
+	static ACataclysmModelLook* HandsAtTheAnkles(const AActor& User, const ACharacter& Enemy, const FVector& Lies);
+
+	/**
+	 * The enemy's soul hangs half out of its body, drawn away along `Away`: its own model once more, pale, moving with it. Null for a body without
+	 * a model, or while the material is not here yet. `PutTheSoulBack` lets it snap back in and removes it.
+	 */
+	static USkeletalMeshComponent* SoulOutOf(ACharacter& Enemy, const FVector& Away);
+	static void PutTheSoulBack(USkeletalMeshComponent& Soul);
+
+	/** The edge of what the body holds is pale for so many seconds, in both hands. */
+	static void PaleEdge(const ACharacter& Body, float Seconds);
+	static void EndPaleEdge(const ACharacter& Body);
+
+	/** What this body holds is dull black until `EndDull`. False when it holds nothing, or is dull already. ONE THAT IS JUST LOSING IT keeps it. */
+	static bool Dull(const ACharacter& Body);
+	static void EndDull(const ACharacter& Body);
+
+	/** How far up rime climbs, as a share of the body's height: the ankles for a slow by less than 30%, the knees by less than 50%, else
+	 *  the hips. Nought for none. */
+	static float RimeFor(float SlowPercent);
+
+	/**
+	 * Rime climbs the legs to this share of the body's height, from where it already is, and cracks off at its end. Nought seconds stays
+	 * until `EndRime`. Asked again it takes the new height and the new time.
+	 */
+	static void Rime(USkeletalMeshComponent& Body, float Share, float Seconds);
+	static void EndRime(USkeletalMeshComponent& Body);
+
+	/** Grey rot creeps out from a wound at this place in the world, this far, and falls to dust at its end. A newer wound takes its place. */
+	static void Rot(USkeletalMeshComponent& Body, const FVector& WoundAt, float ReachesCm, float Seconds);
+	static void EndRot(USkeletalMeshComponent& Body);
+
+	/** Under which name both lie on a body (`UCataclysmBodyLayers`). */
+	static const FName OnTheBody;
+	/** The material of both. */
+	static const TCHAR* const BodyMaterial;
+	static const TCHAR* const SoulMaterial;
+	static const TCHAR* const EdgeMaterial;
+	static const TCHAR* const DullMaterial;
+	/** A banner's pole and bar, on the game's own spear. */
+	static const TCHAR* const PoleMaterial;
+	/** The floor without colour, a decal. */
+	static const TCHAR* const PallMaterial;
+	/** Of the copy of a weapon in the bony arm's fist. */
+	static const TCHAR* const CopyMaterial;
+	/** Under which name the pale edge lies on a weapon. */
+	static const FName OnTheEdge;
+	static const FName Dulled;
+
+	/** The files these signs are drawn with, for `FCataclysmReadyAssets`. Rime and rot need `BodyMaterial`. */
+	static TArray<FString> FilesOf(TConstArrayView<ECataclysmDeathSign> Signs);
+
+	/** The model of a sign, or null for none. Of one that has several, the first is nought and any other number is one of them. */
+	static const TCHAR* ModelOf(ECataclysmDeathSign Sign, int32 Which = 0);
+	static const TCHAR* MaterialOf(ECataclysmDeathSign Sign);
+
+	/** How long rime takes to climb, and how long rime and rot take to go. The material holds the same numbers. */
+	static constexpr float RimeClimbsSeconds = 0.35f;
+	static constexpr float RimeGoesSeconds = 0.45f;
+	static constexpr float RotGoesSeconds = 0.5f;
+	static constexpr float SoulGoesSeconds = 0.16f;
+	static constexpr float EdgeGoesSeconds = 0.3f;
+	/** When the bony arm has struck, counted from its first moment. */
+	static constexpr float ArmStruckAfterSeconds = 0.21f;
+};

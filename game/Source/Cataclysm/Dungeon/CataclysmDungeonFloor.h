@@ -12,9 +12,11 @@ class ACataclysmArenaGate;
 class ACataclysmArenaStands;
 class ACataclysmBreakablePillar;
 class ACataclysmNexusSeal;
+class ACataclysmOpenGround;
 class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UProceduralMeshComponent;
@@ -421,6 +423,15 @@ public:
 	 */
 	bool BuildHiddenChamber(FIntPoint Origin, int32 Side);
 
+	/**
+	 * Draws the hidden chamber, or does not; its ground carries and its walls stop either way. `BuildHiddenChamber` leaves
+	 * it undrawn on a floor with an open edge, where no rock hides it, and drawn on every other.
+	 */
+	void ShowHiddenChamber(bool bShown);
+
+	/** Whether the hidden chamber is drawn. */
+	bool HiddenChamberIsShown() const;
+
 	/** Removes the hidden chamber's blocks and forgets its cells. `Build` calls it, so a new floor begins with none. */
 	void ClearHiddenChamber();
 
@@ -432,6 +443,12 @@ public:
 
 	/** Whether `Build` has run and produced ground to stand on. */
 	bool IsBuilt() const;
+
+	/**
+	 * How far one can go straight from `From` along `Way` over this world's floor before it ends, `MostCm` at most. All of
+	 * it in a world with no built floor, which has no walls to ask about. To a quarter of a metre.
+	 */
+	static float FloorAlong(const UWorld* World, const FVector& From, const FVector& Way, float MostCm);
 
 	// ----------------------------------------------------------------------
 	// What the player has seen of it. Issue #2805
@@ -458,6 +475,13 @@ public:
 	int32 BuildGeneration() const { return Builds; }
 
 	/**
+	 * Whether `Piece` is ground of this floor that stays as `Build` made it until the next `Build`: `Ground` and
+	 * `RoundRoom`. NOT the hidden chamber's ground, which is made and cleared during a floor. A creature standing still
+	 * on such a piece keeps the ground it found (`UCataclysmCreatureMovement`). Issue #3032.
+	 */
+	bool IsGroundThatStays(const UPrimitiveComponent* Piece) const;
+
+	/**
 	 * Where a world position is, in cell coordinates that are not rounded: a cell's centre is a whole number. The map
 	 * centres on this, so it moves smoothly rather than a cell at a time.
 	 */
@@ -476,6 +500,9 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	FVector WorldOfCell(FIntPoint Cell) const;
+
+	/** `WorldOfCell` for a place between cells: the inverse of `CellPositionOfWorld`. */
+	FVector WorldOfCellPosition(FVector2D CellPosition) const;
 
 	/**
 	 * Which cell a world position stands in.
@@ -596,6 +623,50 @@ public:
 	 */
 	bool IsNexusRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmNexusRoom; }
 
+	/**
+	 * Whether the ground of the floor built ends at an open edge rather than at rock: the Void's town over its depth, or
+	 * War's field with its trenches. Its ground is a block a cell as everywhere, not drawn; `OpenGround` holds the rest.
+	 */
+	bool HasOpenEdge() const { return Plan.HasOpenEdge(); }
+
+	/** The edge, the solid things and what is drawn of such a floor, raised by `Build`; null on any other floor. */
+	ACataclysmOpenGround* OpenGround() const { return PastTheGround; }
+
+	/** The built floor with an open edge in `World`, or null when the floor there is anything else. */
+	static const ACataclysmDungeonFloor* FindWithAnOpenEdge(const UWorld* World);
+
+	/**
+	 * Whether a body whose middle is at `World` has ground under it, `InsideCm` or more from an open edge. True on
+	 * every other floor, whose ground ends at walls no body passes.
+	 */
+	bool HasGroundUnder(const FVector& World, float InsideCm = 0.0f) const;
+
+	/**
+	 * The nearest place to `World` with ground under it and `InsideCm` free to every side where the ground ends,
+	 * at `World`'s own height. `World` itself on every other floor.
+	 *
+	 * WITH `From`, only places within `ReachCm` of it along the ground are answered with, and `From` when none is.
+	 */
+	FVector NearestGroundTo(const FVector& World, float InsideCm, const FVector* From = nullptr,
+							  float ReachCm = 0.0f) const;
+
+	/**
+	 * Whether a body whose middle is at `World` is past an open edge, over the Void's depth, a trench or the plain below a
+	 * War field, or stands on ground less than `InsideCm` from one. NO FOR A HOUSE, A WALL, STAKES AND EVERY OTHER SOLID, and for ground beside one: a move aimed there is
+	 * stopped by the solid thing, as on every other floor. No on every other floor.
+	 */
+	bool IsOverTheDepth(const FVector& World, float InsideCm = 0.0f) const;
+
+	/**
+	 * The nearest place to `World` as `NearestGroundTo` answers, among those with NO SOLID CELL ON THE STRAIGHT LINE from
+	 * `World`: a body that a house stopped over the depth is put on ground on its own side of the house. `CameFrom` is
+	 * answered with when a solid cell stands before every other place, since the way a body came was free.
+	 */
+	FVector NearestGroundInTheOpen(const FVector& World, float InsideCm, const FVector& CameFrom) const;
+
+	/** Whether something solid stands on `Cell` of a floor with an open edge: neither ground nor past the edge. */
+	bool IsASolidCell(FIntPoint Cell) const;
+
 	/** Whether the floor built is one of the four above: a room whose boss begins on the cell of the way out, its middle. */
 	bool IsACataclysmsRoom() const { return IsRoundRoom() || IsGraveyard() || IsColosseum() || IsNexusRoom(); }
 
@@ -686,6 +757,9 @@ public:
 	 * it, taking a shortcut the floor plan says is solid.
 	 *
 	 * A CATACLYSM BOSS ROOM NEEDS NONE. Its wall is `RoundRoom`'s and its pillars are actors of their own. Issue #3037.
+	 *
+	 * NOR DOES A TOWN OR A WAR FIELD: the same pieces stand at the same places and are its unseen edge
+	 * (`ACataclysmOpenGround::Edge`).
 	 */
 	static int32 WallPiecesFor(const FCataclysmFloorPlan& Plan);
 
@@ -725,6 +799,10 @@ private:
 
 	/** Destroys every section `ColosseumStands` holds and empties it. */
 	void DestroyColosseumStands();
+
+	/** See `OpenGround`. Destroyed by `Build` for any floor without an open edge, and by the floor's own end. */
+	UPROPERTY()
+	TObjectPtr<ACataclysmOpenGround> PastTheGround;
 
 	/** `Build`'s Nexus room: the three sections and the five seals. */
 	bool BuildTheNexusRoom();

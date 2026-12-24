@@ -802,17 +802,17 @@ namespace CataclysmConditionalDamageTest
 	UDataTable* MakeStandAlonePositiveTable(FAutomationTestBase& Test)
 	{
 		return ConditionalDamageTableFrom<FCataclysmEnchantmentRow>(Test, TEXT(
-			"Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId\r\n"
-			"Positive_Test_Spell_Damage_Alone,Spells deal 25% increased damage,Generic,1.0,,False,,0\r\n"
-			"Positive_Test_Increased_Damage_Pair,40% increased damage,Generic,1.0,,False,,0\r\n"));
+			"Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId,WaitsForItsLook\r\n"
+			"Positive_Test_Spell_Damage_Alone,Spells deal 25% increased damage,Generic,1.0,,False,,0,False\r\n"
+			"Positive_Test_Increased_Damage_Pair,40% increased damage,Generic,1.0,,False,,0,False\r\n"));
 	}
 
 	/** A drawback with no effect row, so it grants nothing. */
 	UDataTable* MakeStandAloneNegativeTable(FAutomationTestBase& Test)
 	{
 		return ConditionalDamageTableFrom<FCataclysmEnchantmentRow>(Test, TEXT(
-			"Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId\r\n"
-			"Negative_Test_Nothing,Nothing,Generic,0.0,,True,,0\r\n"));
+			"Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId,WaitsForItsLook\r\n"
+			"Negative_Test_Nothing,Nothing,Generic,0.0,,True,,0,False\r\n"));
 	}
 
 	/**

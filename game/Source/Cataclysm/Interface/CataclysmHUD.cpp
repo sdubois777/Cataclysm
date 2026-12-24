@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "Items/CataclysmMawGear.h"
+#include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -28,6 +29,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmNexusSeal.h"
+#include "BatchedElements.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -79,6 +81,21 @@ namespace
 							 TConstArrayView<FVector2D> InOffsets)
 			: FCanvasTextStringViewItem(At, InText, InFont, Colour), Offsets(InOffsets)
 		{
+			BatchedElements = nullptr; // The engine sets it when it draws the first letter, and not before.
+		}
+
+		/**
+		 * Reserve room for this many corners, in all, in the buffer this text was drawn into. False when it was drawn into none,
+		 * being spaces alone. ONLY AFTER IT IS DRAWN: until then there is no buffer to ask.
+		 */
+		bool ReserveCorners(int32 Corners)
+		{
+			if (!BatchedElements)
+			{
+				return false;
+			}
+			BatchedElements->ReserveVertices(Corners);
+			return true;
 		}
 
 	protected:
@@ -178,6 +195,8 @@ void ACataclysmHUD::DrawHUD()
 		DrawOverheadBars(Overheads);
 	}
 
+	// ONE STRETCH OF TEXTS FROM HERE TO THE DAMAGE NUMBERS, with no box between them: see `FCataclysmTextStretch`.
+	LongStretch.Begin();
 	if (UCataclysmCombatOverlay::RarityNamesEnabled())
 	{
 		DrawRarityNames(Overheads);
@@ -190,6 +209,7 @@ void ACataclysmHUD::DrawHUD()
 	}
 
 	DrawDamageNumbers();
+	LongStretch.End();
 	DrawDropNames();
 	DrawFloorObjectNames();
 	{
@@ -207,6 +227,7 @@ void ACataclysmHUD::DrawHUD()
 		DrawSkillPoolNotice();
 		DrawDoubleWarning();
 		DrawTimedClock();
+		DrawTheHollowsSeals();
 
 		// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 		DrawResumeHoldLine();
@@ -574,6 +595,14 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	Around.Scale = FVector2D(Sized, Sized);
 	Canvas->DrawItem(Around);
 
+	// THE ROOM FOR THE REST OF THE LONG STRETCH, once its first text has given it a buffer.
+	LongStretch.Count(Text);
+	const int32 Corners = LongStretch.CornersToReserve();
+	if (Corners > 0 && Around.ReserveCorners(Corners))
+	{
+		LongStretch.Reserved();
+	}
+
 	FCanvasTextStringViewItem Words(At, Text, Font, Colour);
 	Words.Scale = FVector2D(Sized, Sized);
 	Canvas->DrawItem(Words);
@@ -739,6 +768,42 @@ void ACataclysmHUD::DrawTimedClock()
 	{
 		DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
 						TimedLootLineScale);
+	}
+}
+
+void ACataclysmHUD::DrawTheHollowsSeals()
+{
+	const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld());
+	const FString Goal = Mode ? Mode->HollowGoalLine() : FString();
+	if (Canvas == nullptr || Goal.IsEmpty())
+	{
+		return;
+	}
+	// WHERE A TIMED DUNGEON'S CLOCK IS: a Hollow has none. How many seals are shut, under it a thin bar while one is neither
+	// open nor shut, and under that what to do.
+	const float Middle = Canvas->SizeX * 0.5f;
+	float Top = static_cast<float>(DrawTextCentred(Goal, FLinearColor::White, Middle, Canvas->SizeY * TimedClockTopShare,
+												   TimedLootLineScale).Max.Y);
+	if (const FCataclysmHollowSeal* Seal = Mode->HollowSealOnTheBar())
+	{
+		const float Width = Canvas->SizeX * 0.12f;
+		const float Height = FMath::Max(3.0f, Canvas->SizeY * 0.006f);
+		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f), Middle - Width * 0.5f, Top + Height, Width, Height);
+		DrawRect(FLinearColor(FColor::FromHex(ACataclysmHollowSeal::ShutHex)), Middle - Width * 0.5f, Top + Height,
+				 Width * Seal->Progress(), Height);
+		// A MARK WHERE EACH WAVE BUT THE FIRST COMES, dark once it has come.
+		for (int32 Wave = 1; Wave < FCataclysmHollowSeal::WavesASeal; ++Wave)
+		{
+			const float At = Middle - Width * 0.5f + Width * Wave / FCataclysmHollowSeal::WavesASeal;
+			DrawRect(Wave < Seal->WavesCome() ? FLinearColor(0.02f, 0.01f, 0.04f, 0.9f) : FLinearColor::White, At - 1.0f,
+					 Top + Height * 0.5f, 2.0f, Height * 2.0f);
+		}
+		Top += Height * 3.5f;
+	}
+	const FString Help = Mode->HollowHelpLine();
+	if (!Help.IsEmpty())
+	{
+		DrawTextCentred(Help, FLinearColor::White, Middle, Top, TimedLootLineScale);
 	}
 }
 
@@ -1095,6 +1160,40 @@ void ACataclysmHUD::DrawFloorMap()
 		// THE COUNT IN WHITE, the arrow in red: red was the weakest thing on the map (2026-12-16).
 		MapText(Count, UCataclysmCombatOverlay::ColourFromHex(Map::PlayerHex), static_cast<float>(Measured.Min.X),
 				static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), MapTextScale);
+	}
+
+	// FUNEREAL PROCESSION'S COFFIN, issue #3025: its outline where it is now, so a player can choose to go after it.
+	FVector2D CoffinCell;
+	if (UCataclysmFloorMap::ProcessionToMark(*Mode, CoffinCell))
+	{
+		const FLinearColor CoffinColour = UCataclysmCombatOverlay::ColourFromHex(Map::ProcessionHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(CoffinCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::ProcessionMarkerPxAt1080 * Scale;
+		FVector2D Corners[6];
+		Map::CoffinCorners(At, Size, Corners);
+		FVector2D Ends[12];
+		for (int32 Side = 0; Side < 6; ++Side)
+		{
+			Ends[Side * 2] = Corners[Side];
+			Ends[Side * 2 + 1] = Corners[(Side + 1) % 6];
+		}
+		Lines(MakeArrayView(Ends), CoffinColour);
+		EdgeChevron(At, bOnTheEdge, Size, CoffinColour);
+	}
+
+	// SUPPLY LINES' WAGON, its outline where it is now: the player must come back to it wherever they are.
+	FVector2D WagonCell;
+	if (UCataclysmFloorMap::SupplyWagonToMark(*Mode, WagonCell))
+	{
+		const FLinearColor WagonColour = UCataclysmCombatOverlay::ColourFromHex(Map::SupplyWagonHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(WagonCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::SupplyWagonMarkerPxAt1080 * Scale;
+		FVector2D Ends[24];
+		Map::WagonEnds(At, Size, Ends);
+		Lines(MakeArrayView(Ends), WagonColour);
+		EdgeChevron(At, bOnTheEdge, Size, WagonColour);
 	}
 
 	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
@@ -1783,16 +1882,28 @@ const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const
 	Creatures.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
 
 	FHitResult Hit;
-	if (!Player->GetHitResultUnderCursorForObjects(
-			Creatures, /*bTraceComplex=*/false, Hit))
+	const bool bCapsule = Player->GetHitResultUnderCursorForObjects(
+		Creatures, /*bTraceComplex=*/false, Hit);
+	AActor* Under = bCapsule ? Hit.GetActor() : nullptr;
+
+	// AND A BODY PART THAT IS NEARER THAN THAT CAPSULE. Issue #3032: the parts are in no physics scene, so the same ray
+	// asks them here, only as far as the capsule it met. The player's own are asked too, because they cover the creature
+	// behind them, as they always did. A minion covers it with its capsule alone.
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	FVector From;
+	FVector Toward;
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld());
+	if (Parts && Player->GetMousePosition(MouseX, MouseY)
+		&& Player->DeprojectScreenPositionToWorld(MouseX, MouseY, From, Toward))
 	{
-		return nullptr;
+		Under = Parts->NearerOf(bCapsule ? Hit : FHitResult(), From, Toward, Player->HitResultTraceDistance);
 	}
 
 	// A MINION AND THE PLAYER ARE PAWNS TOO, and neither is described here: a
 	// minion has no rarity and no archetype, and the player's own health is on
 	// the frame already. The cast is what excludes them.
-	return Cast<ACataclysmEnemyCharacter>(Hit.GetActor());
+	return Cast<ACataclysmEnemyCharacter>(Under);
 }
 
 void ACataclysmHUD::DrawCreaturePanel()
@@ -2338,7 +2449,7 @@ void ACataclysmHUD::DrawFloorObjectNames()
 	for (ACataclysmFloorObject* Object : Nearby)
 	{
 		const FVector Screen = Project(
-			Object->GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmFloorObject::NameHeightCm),
+			Object->GetActorLocation() + FVector(0.0f, 0.0f, Object->NameHeight()),
 			/*bClampToZeroPlane=*/false);
 		if (Screen.Z <= 0.0f)
 		{

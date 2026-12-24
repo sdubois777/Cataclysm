@@ -53,6 +53,8 @@
 // For Stigmata's self-burn, laid when its holder sets an enemy alight.
 #include "AbilitySystem/CataclysmStigmata.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 // For a swing drawn back, which a stagger and a death both lose. Issue #1141.
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -1212,17 +1214,15 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// enemy, so it is not that enemy's first hit.
 	//
 	// THE WEARER'S OWN HITS ONLY, read on the instigator's own ability system. A minion's blow is the minion's, so it is
-	// never refused (ruled 2026-12-18, Q6: "a minion's blow is not your hit"); a tick is not a hit, and a ground zone's
-	// pulse is dealt by `ApplyDirectDamage` and never reaches this function. Those still mark the enemy where they get
-	// through, in `UCataclysmVitalAttributeSet`, under `UCataclysmCombatEvents::AttackerOf`, which is the key this asks
-	// with.
+	// never refused (ruled 2026-12-18, Q6: "a minion's blow is not your hit"). A tick, which a ground zone's sweep is, and a
+	// blow returned are no hits: they are dealt, and they leave the first hit unused (ruled 2026-12-23). The key this asks
+	// with is `UCataclysmCombatEvents::AttackerOf`, under which `UCataclysmVitalAttributeSet` writes the first hit down.
 	//
 	// THE REFUSED HIT SETS NOTHING OFF (ruled 2026-12-18, Q5 and F1): no damage, no announcement, no ailment, no on-hit
 	// row. So no `first_hit_dealt` is raised and no "first hit" row ever acts for the wearer: the first hit is the one
 	// refused. It writes the same records any first blow writes, never as a critical (F2), and reports itself to the
 	// caller as a blow that landed on nothing, as the one-enemy check above does.
-	if (!Delivery.bIsDamageOverTime && Delivery.MayMarkItsTarget()
-		&& UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	if (Delivery.IsAHitOfItsDealer() && UCataclysmTargeting::IsHostileTo(Target, Instigator))
 	{
 		const UCataclysmAbilitySystemComponent* Wearer = Cast<UCataclysmAbilitySystemComponent>(Source);
 		UCataclysmAbilitySystemComponent* Struck = Cast<UCataclysmAbilitySystemComponent>(Defender);
@@ -1230,7 +1230,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			UCataclysmTargeting::AbilitySystemOf(UCataclysmCombatEvents::AttackerOf(Instigator));
 		if (Wearer && Struck && StrikerKey
 			&& Wearer->StatForSkill(FName(FirstHitDealsNoDamageStat), SkillTags, 0.0f) > 0.0f
-			&& !Struck->WasStruckBy(StrikerKey))
+			&& !Struck->WasHitBy(StrikerKey))
 		{
 			Struck->NoteStruckBy(StrikerKey, /*bCritical=*/false);
 			if (OutResolved)
@@ -1240,6 +1240,10 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			return 0.0f;
 		}
 	}
+
+	// AND WHILE THIS BLOW IS PRICED ITS DEALER KNOWS WHETHER IT IS A HIT, so that no "first hit" row raises one that is none.
+	const UCataclysmAbilitySystemComponent::FPricingABlow WhetherAHit(
+		Cast<UCataclysmAbilitySystemComponent>(Source), Delivery.IsAHitOfItsDealer());
 
 	// AND A LEVELLED SKILL'S BLOW ON A CREATURE IS WORTH ITS LEVEL'S PERCENTAGE. Issue #2764, ruled 2026-11-19: each
 	// skill level multiplies the skill's damage percentage by 1.0567, and the percentage multiplies the weapon part of
@@ -1724,7 +1728,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		if (UCataclysmAbilitySystemComponent* Holder =
 				Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
-			Sent += Holder->SpendStoredAbsorbedDamage(Damage);
+			Sent += Holder->SpendStoredAbsorbedDamage(Damage, Target);
 		}
 	}
 
@@ -2260,6 +2264,8 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 	// AND IT FIRES NONE OF THE KILLER'S ON-HIT ROWS, for the same reason. Ruled 2026-10-07.
 	Delivery.bIsConsequenceOfADeath = true;
 
+	// WHAT EACH ONE STRUCK SHOWS, when the damage type has a look for it: a small mark in place of the general burst (2026-12-23).
+	const bool bOwnLook = FCataclysmSkillVisuals::HasForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain);
 	int32 Struck = 0;
 	for (AActor* Target : Caught)
 	{
@@ -2275,9 +2281,11 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 			continue;
 		}
 		FCataclysmDamageResult Resolved;
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (ApplyDirectDamage(Killer, Target, Damage, Delivery, OutLanded ? &Resolved : nullptr))
 		{
 			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
+			FCataclysmSkillVisuals::PlayForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target);
 			++Struck;
 			// AND WHAT IT LANDED, for a caller that asked (Relentless's burst, the Shadow tree's slice S6).
 			if (OutLanded)
@@ -2375,6 +2383,9 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 	// the ailment's own ticks did when it was laid with none.
 	Delivery.DamageType = DamageType;
 
+	// THE BURST IS SEEN where the ailment ended, as wide as it strikes, and a small mark on each one struck in place of the general burst.
+	const bool bOwnLook = FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::Blast, At, At,
+																   ExplosionAtAnAilmentsEndRadiusCm, nullptr, DamageType);
 	int32 Struck = 0;
 	for (AActor* Target : Caught)
 	{
@@ -2383,8 +2394,11 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 		{
 			continue;
 		}
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (ApplyDirectDamage(Applier, Target, Damage, Delivery))
 		{
+			FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target,
+													 DamageType);
 			++Struck;
 		}
 	}
@@ -3699,28 +3713,6 @@ bool UCataclysmSkillEffects::ApplyDamageOverTime(
 		}
 	}
 
-	// A BLEED THAT LANDS STARTS ITS FOUR SECONDS OF MOVEMENT AGAIN, WHETHER IT REPLACES THE RUNNING ONE OR ONLY
-	// REFRESHES IT. Issue #918, ruled 2026-10-31. One bleed at a time, so the count belongs to the carrier and the one a
-	// stronger bleed replaces takes its count with it. `UCataclysmVitalAttributeSet` reads and adds to it at each tick.
-	//
-	// A REFRESH TOO, RULED BY THE COORDINATING SESSION, 2026-10-31: under the one-slot rule a refresh stands for a new
-	// application, and in the genre each new bleed carries its own full duration. A refresh gives the running bleed a
-	// new window; with the old count kept, a bleed refreshed by every blow of a fast
-	// attacker would deal four seconds of ticks and then nothing for as long as the blows kept coming, while the target
-	// still read as bleeding. Here, before the branch below, so the refresh and the replacement both reach it.
-	//
-	// NOT FOR CONVERTED DAMAGE. Issue #2275, ruled by the coordinating session 2026-11-01. A converted blow is no
-	// application of the ailment and refreshes no bleed, and its own ticks neither read nor add to the count, which the
-	// gate exempts them from. Until it, a blow converted while an enemy's bleed ran gave that bleed its four seconds
-	// back.
-	if (EffectTag == UCataclysmDebuffs::BleedTag() && !bIsConvertedDamage)
-	{
-		if (UCataclysmAbilitySystemComponent* Carrier = Cast<UCataclysmAbilitySystemComponent>(Defender))
-		{
-			Carrier->BleedMovingSeconds = 0.0f;
-		}
-	}
-
 	// CONVERTED DAMAGE NOT YET TAKEN NEITHER REFRESHES NOR IS REFRESHED. Issue #2275, ruled by the coordinating
 	// session 2026-11-01: "converts all damage you take into Bleeding over 5 seconds" is said of each blow, and the
 	// design's health-debt paragraph is "the same rule with the sign reversed" as leech, where "Each hit starts its own
@@ -4183,7 +4175,6 @@ int32 UCataclysmSkillEffects::RefreshOtherDamageOverTime(const AActor* Owner, AA
 	// WHAT EACH NEEDS IS TAKEN FIRST, because moving an effect's start changes
 	// the list being read.
 	TArray<TPair<FActiveGameplayEffectHandle, float>> Moves;
-	bool bRefreshesABleed = false;
 	for (const FActiveGameplayEffectHandle& Handle : Defender->GetActiveEffects(FGameplayEffectQuery()))
 	{
 		const FActiveGameplayEffect* Active = Defender->GetActiveGameplayEffect(Handle);
@@ -4205,11 +4196,7 @@ int32 UCataclysmSkillEffects::RefreshOtherDamageOverTime(const AActor* Owner, AA
 		}
 		// ONLY AN EFFECT THAT STILL HAS DAMAGE TO DEAL. `RemainingDamageOverTime`
 		// is nought for anything that deals no damage a tick.
-		//
-		// BY ITS TIMER ALONE, NOT HELD TO A BLEED'S FOUR SECONDS OF MOVEMENT. Issue #918: a bleed that has spent its
-		// four seconds still has its window, and this refresh restarts the four seconds (ruled 2026-10-31), so it
-		// must still be found.
-		if (RemainingDamageOverTime(Defender, Handle, /*bHeldToABleedsMovement=*/false) <= 0.0f)
+		if (RemainingDamageOverTime(Defender, Handle) <= 0.0f)
 		{
 			continue;
 		}
@@ -4219,21 +4206,11 @@ int32 UCataclysmSkillEffects::RefreshOtherDamageOverTime(const AActor* Owner, AA
 		if (Longer > 0.0f)
 		{
 			Moves.Emplace(Handle, Longer);
-			bRefreshesABleed = bRefreshesABleed || Granted.HasTag(UCataclysmDebuffs::BleedTag());
 		}
 	}
 	for (const TPair<FActiveGameplayEffectHandle, float>& Move : Moves)
 	{
 		Defender->ModifyActiveEffectStartTime(Move.Key, Move.Value);
-	}
-	// A BLEED GIVEN ITS WHOLE WINDOW AGAIN STARTS ITS FOUR SECONDS OF MOVEMENT AGAIN, as a bleed refreshed in
-	// `ApplyDamageOverTime` does. Issue #918; the same ruling by the coordinating session, 2026-10-31.
-	if (bRefreshesABleed)
-	{
-		if (UCataclysmAbilitySystemComponent* Carrier = Cast<UCataclysmAbilitySystemComponent>(Defender))
-		{
-			Carrier->BleedMovingSeconds = 0.0f;
-		}
 	}
 	return Moves.Num();
 }
@@ -4311,8 +4288,7 @@ float UCataclysmSkillEffects::ShareOfHealthOverTicks(float Share, float Health,
 }
 
 float UCataclysmSkillEffects::RemainingDamageOverTime(const UAbilitySystemComponent* Defender,
-													  const FActiveGameplayEffectHandle& Handle,
-													  bool bHeldToABleedsMovement)
+													  const FActiveGameplayEffectHandle& Handle)
 {
 	const UWorld* World = Defender ? Defender->GetWorld() : nullptr;
 	const FActiveGameplayEffect* Active =
@@ -4351,28 +4327,7 @@ float UCataclysmSkillEffects::RemainingDamageOverTime(const UAbilitySystemCompon
 	const float SecondsLeft = Timers.TimerExists(Active->DurationHandle)
 		? Timers.GetTimerRemaining(Active->DurationHandle)
 		: Active->GetTimeRemaining(World->GetTimeSeconds());
-	int32 Ticks = DamageOverTimeTicksLeft(FirstTickIn, SecondsPerTick, SecondsLeft);
-
-	// AND A BLEED NEVER MORE THAN ITS FOUR SECONDS OF MOVEMENT ALLOW. Issue #918, ruled by the coordinating session on
-	// 2026-10-31: a bleed stops after four seconds of movement, so what it has left can never be more than the ticks
-	// that budget still lets land. Counted the way the gate in `UCataclysmVitalAttributeSet` lets them through: a tick
-	// lands while the count is short of the cap, and adds its period. NOT whether the carrier is moving now, which says
-	// nothing about how it will move. NOT CONVERTED DAMAGE, which the gate exempts and which deals its whole total.
-	if (Ticks > 0 && bHeldToABleedsMovement)
-	{
-		FGameplayTagContainer Granted;
-		Active->Spec.GetAllGrantedTags(Granted);
-		const UCataclysmAbilitySystemComponent* Carrier = Cast<const UCataclysmAbilitySystemComponent>(Defender);
-		const bool bConvertedDamage = Active->Spec.GetSetByCallerMagnitude(
-			FName(ConvertedDamageDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
-		if (Carrier && !bConvertedDamage && Granted.HasTag(UCataclysmDebuffs::BleedTag()))
-		{
-			const int32 TheBudgetAllows = FMath::Max(0, FMath::CeilToInt32(
-				(UCataclysmDebuffs::BleedMovingSecondsCap - KINDA_SMALL_NUMBER - Carrier->BleedMovingSeconds)
-				/ SecondsPerTick));
-			Ticks = FMath::Min(Ticks, TheBudgetAllows);
-		}
-	}
+	const int32 Ticks = DamageOverTimeTicksLeft(FirstTickIn, SecondsPerTick, SecondsLeft);
 	if (Ticks <= 0)
 	{
 		return 0.0f;
@@ -4549,7 +4504,6 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		bool bTheDoubles = false;
 	};
 	TArray<FBurst> Bursts;
-	TArray<FActiveGameplayEffectHandle> SpentBleeds;
 	for (const FActiveGameplayEffectHandle& Handle : Defender->GetActiveEffects(FGameplayEffectQuery()))
 	{
 		const FActiveGameplayEffect* Active = Defender->GetActiveGameplayEffect(Handle);
@@ -4566,17 +4520,6 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		Burst.Amount = RemainingDamageOverTime(Defender, Handle) * Percent / 100.0f;
 		if (Burst.Amount <= 0.0f)
 		{
-			// A SPENT BLEED PAYS NOTHING AND IS STILL ENDED. Issue #918, ruled by the coordinating session on
-			// 2026-10-31. A bleed whose four seconds of movement are spent has nothing left to deal, but its window
-			// still runs and its tag with it, so the slow rider and the bleed-scoped rows still read it. The row says
-			// it ends each damage over time, so only the payment is skipped. Found by asking again by the timer alone:
-			// an effect with ticks left there and none held to its movement is exactly such a bleed. NOT COUNTED in
-			// what this returns, which is the bursts paid.
-			if (bEndEach && !OnlyAsked
-				&& RemainingDamageOverTime(Defender, Handle, /*bHeldToABleedsMovement=*/false) > 0.0f)
-			{
-				SpentBleeds.Add(Handle);
-			}
 			continue;
 		}
 		Burst.Handle = Handle;
@@ -4590,11 +4533,6 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 			Burst.SkillRowToCredit = Running->SkillRowToCredit;
 		}
 		Bursts.Add(MoveTemp(Burst));
-	}
-
-	for (const FActiveGameplayEffectHandle& Spent : SpentBleeds)
-	{
-		Defender->RemoveActiveGameplayEffect(Spent);
 	}
 
 	for (const FBurst& Burst : Bursts)
@@ -4868,7 +4806,14 @@ bool UCataclysmSkillEffects::CannotAct(const AActor* Actor)
 	//
 	// A PIN IS NOT HERE. It stops movement and leaves everything else, which is
 	// the whole difference between the two groups.
-	return IsStunned(Actor) || IsKnockedDown(Actor);
+	//
+	// AND A BOSS ASLEEP FOR ITS FLOOR'S RULE, a Hollow's, 2026-12-23: no effect lies on it, and it does nothing.
+	// NOR CAN ONE HELD UNDER THE FLOOR, out of sight and out of reach (Dragged Under's skill enchantment, 2026-12-23).
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Actor);
+	const UCataclysmAbilitySystemComponent* const Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return IsStunned(Actor) || IsKnockedDown(Actor) || (Creature && Creature->bAsleepForTheFloorRule)
+		|| (Theirs && Theirs->HeldUnderTheFloorBy.IsValid());
 }
 
 bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,
@@ -5809,6 +5754,8 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 	// INERT FOR EVERY CREATURE CARRYING NO SPREADING CURSE, which is all of them
 	// but the targets of one Anathema: it costs a component lookup.
 	UCataclysmCurseSpread::SpreadFromDying(Actor);
+	// AND ONE SKILL'S OWN CURSE, WHEN A WORN ROW PASSES IT ON (Unmaking, 2026-12-23), at the same moment for the same reasons.
+	UCataclysmCursePassedOn::PassFromDying(Actor);
 
 	// AND A WEAPON LEFT IN IT TEARS FREE, for the same reasons and at the same
 	// moment. The Axe's Harrower: "when that enemy dies it tears free and

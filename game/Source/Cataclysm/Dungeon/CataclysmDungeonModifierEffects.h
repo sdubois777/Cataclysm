@@ -2075,7 +2075,9 @@ public:
 	 * from the entrance, which the player reaches after crossing the gap; one group a gap, each group used once, the
 	 * nearest unused group on that side winning.
 	 *
-	 * IT DOES NOTHING on a floor with no sections: a Horde arena, a floor carrying Shadowy Enemies (which refuses
+	 * ON WAR'S FIELD IT CLOSES WAYS OVER THE TRENCHES INSTEAD (`SiegeLinesOnAField`), since 2026-12-23.
+	 *
+	 * IT DOES NOTHING on any other floor with no sections: a Horde arena, a floor carrying Shadowy Enemies (which refuses
 	 * sections, for Lightforged Walls' reason), a Halls floor on which the search finds none, and a floor whose
 	 * barricades would strand a walkable cell. The floor panel says so.
 	 */
@@ -2092,6 +2094,24 @@ public:
 	 */
 	static int32 SiegeLinesFor(const FCataclysmFloorSections& Sections, TArray<FIntPoint>& OutBarricaded,
 							   TArray<FIntPoint>& OutGaps);
+
+	/**
+	 * The same row on War's field (`ECataclysmFloorLayout::WarField`), ruled 2026-12-23: AT EVERY TRENCH BARRICADES CLOSE
+	 * TWO OF ITS THREE WAYS AND A SQUAD HOLDS THE THIRD. Which one stays open is drawn from the floor's seed, trench by
+	 * trench; a way the great sword lies over stays open, so nothing stands in the sword. A trench where no two ways can
+	 * close without cutting off ground, for a body two cells wide too, or without closing a cell of `Held`, keeps all three:
+	 * 61 of 902 trenches on 200 fields, because there the ground beside the trench is one only over two of its ways.
+	 *
+	 * `OutBarricaded` is every cell that holds a pillar, `OutGaps` the two cells of each open way, a pair a trench, and
+	 * `OutStrips` the ground between the trenches as sections, 0 the arrival's, with no boundary: `SiegeLinesHoldTheGaps`
+	 * asks it which side of a gap is the far one. Returns how many trenches are closed so. Nothing on another layout.
+	 */
+	static int32 SiegeLinesOnAField(const FCataclysmFloorPlan& Plan, const TSet<FIntPoint>& Held,
+									TArray<FIntPoint>& OutBarricaded, TArray<FIntPoint>& OutGaps,
+									FCataclysmFloorSections& OutStrips);
+
+	/** Mixed with a field's seed and a trench's number for the way that stays open. */
+	static constexpr int32 SiegeLinesOpenWaySalt = 0x5D0B;
 
 	/**
 	 * The section on a gap's far side: the highest-numbered section among its four neighbours, since section 0 holds
@@ -2693,8 +2713,8 @@ public:
 	/**
 	 * The row where death stalks the player and one blow of his kills. Issues #1820 and #41.
 	 *
-	 * "The embodiment of death slowly stalks the player. If they are hit by his scythe,
-	 * they instantly die." The design document does not mention the Reaper.
+	 * "The embodiment of death slowly stalks the player, raising his scythe over a marked half circle before each blow. If
+	 * they are hit by his scythe, they instantly die." The design document does not mention the Reaper.
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-24:
 	 * - AN ABYSSAL WARDEN AT THE COMMON RUNG (`TheReaperRung`), raised by the rule. A WRAITH SINCE 2026-11-26, the
@@ -2716,6 +2736,9 @@ public:
 	 *   owner's ruling of 2026-09-10 apply. The kill writes health directly, so Nothing
 	 *   Stops It, which saves only from a blow, cannot catch it: the row says "instantly
 	 *   die".
+	 * - EACH BLOW IS ANNOUNCED, the owner's ruling of 2026-12-23: the scythe is raised for one second over a marked half
+	 *   circle of 2.1 m, and whoever is outside it when it falls is missed. The next raise begins one attack interval, 1.25
+	 *   seconds, after the blow (`ACataclysmWraithCharacter::TheReapersReap`).
 	 * - IT GOES WITH THE FLOOR; the next floor carrying the row raises a new one.
 	 *
 	 * "SLOWLY" IS HALF THE PLAYER'S WALK since issue #2988; it was the Warden's 2.8 metres a second until then.
@@ -3100,20 +3123,20 @@ public:
 	static const TCHAR* InsanityBurstsKey;
 
 	/**
-	 * The row whose slow line of pallbearers crosses the floor and hurts the player it touches. Issues #1820 and #41.
-	 *
-	 * "A slow-moving line of spectral pallbearers moves through the dungeon; contact causes heavy damage and fear."
-	 *
-	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-25 AND 2026-09-26. The row states no
-	 * figure; every figure here is a play-test value:
-	 * - A PROCESSION EVERY `FunerealProcessionSecondsBetween`, travelling at `FunerealProcessionSpeedCmPerSecond`.
-	 * - CONTACT: `FunerealProcessionPercentPerSecond` of the player's maximum health each second it touches them,
-	 *   typed Death.
-	 * - AND FEAR: its touch fears the player for `FunerealProcessionFearSeconds`, fleeing from the procession's head,
-	 *   the actor it touched (`UCataclysmFear::ApplyFear`), added when the fear system merged and ruled on
-	 *   2026-09-26. Fear's own refusals hold: a touch inside the immunity window the last fear opened fears nothing.
+	 * The row whose six Boss pole-bearers carry a coffin to the way out of each floor, and give up its loot when they are
+	 * stopped. The owner's design of 2026-12-02, issue #3025, which replaced a line that burned and feared the player it
+	 * touched. `ACataclysmFunerealProcession` is the rule on one floor and holds its figures.
 	 */
 	static const TCHAR* FunerealProcessionKey;
+
+	/**
+	 * The row whose wagon rolls to the way out of each floor while the player is with it, and whose dungeon is lost with it.
+	 *
+	 * "A supply cart must be escorted to the end of the dungeon. If the cart is destroyed, you lose."
+	 *
+	 * THE COORDINATING SESSION'S FIGURES OF 2026-12-23: `ACataclysmSupplyWagon` is the rule on one floor and holds them.
+	 */
+	static const TCHAR* SupplyLinesKey;
 
 	/**
 	 * The row whose dungeon begins with a debt the player pays in kills, blessed as they pay it and cursed on the
@@ -6732,20 +6755,6 @@ public:
 	static constexpr int32 InsanityBurstStuns = 1;
 	static constexpr int32 InsanityBurstMaddens = 2;
 
-	/**
-	 * Funereal Procession's figures, every one a play-test value. See the key. The procession is a line walking along
-	 * its own length, single file; it appears as far from the player as Swarm of Locusts' swarm does and crosses as
-	 * far.
-	 */
-	static constexpr float FunerealProcessionSecondsBetween = 60.0f;
-	static constexpr float FunerealProcessionSpeedCmPerSecond = 150.0f;
-	static constexpr float FunerealProcessionPercentPerSecond = 5.0f;
-	static constexpr float FunerealProcessionLengthCm = 800.0f;
-	static constexpr float FunerealProcessionHalfWidthCm = 100.0f;
-	static constexpr float FunerealProcessionAppearsAwayCm = 2400.0f;
-	static constexpr float FunerealProcessionTravelsCm = 4800.0f;
-	static constexpr float FunerealProcessionFearSeconds = 2.0f;
-
 	/** Blood Debt's figures, every one a play-test value. See the key. */
 	static constexpr int32 BloodDebtKillsPerFloor = 30;
 	static constexpr int32 BloodDebtMostKills = 300;
@@ -8165,15 +8174,6 @@ public:
 	 * says, so a burst never falls on nothing.
 	 */
 	static int32 InsanityBurstsKindFor(float Roll, bool bAMinionStands);
-
-	/** Whether a procession sets out now. */
-	static bool FunerealProcessionIsDue(float SecondsSinceLast);
-
-	/** How long a procession lasts: its crossing at its speed. */
-	static float FunerealProcessionLastsSeconds();
-
-	/** What a second's contact costs the player, from their maximum health. */
-	static float FunerealProcessionBurn(float MaximumHealth);
 
 	/** The kills a dungeon of this many floors owes. */
 	static int32 BloodDebtOwedFor(int32 Floors);

@@ -21,9 +21,12 @@ WAITS = re.compile(r"LoadObject<(?!UDataTable>)|\bTryLoad\(|LoadSynchronous\(")
 MAY_WAIT = {
     "CataclysmReadyAssets.cpp": "for a game that draws nothing, and for the films, which ask for it",
     "CataclysmEffectShots.cpp": "takes pictures of effects; nobody plays it",
+    "CataclysmBodyShots.cpp": "takes pictures of the player's own machines and servants; nobody plays it",
     "CataclysmSkillFilm.cpp": "takes the films; nobody plays it",
+    "CataclysmModelLookShots.cpp": "takes pictures of looks made of models; nobody plays it",
+    "CataclysmKneelShots.cpp": "takes pictures of the kneeling soldiers; nobody plays it",
     "CataclysmParticleEffect.cpp": "what creatures and the floor wear, as they are made",
-    "CataclysmSplineEffect.cpp": "the Grave Gatekeeper's beam, a boss's and not a player's",
+    "CataclysmSplineEffect.cpp": "the Grave Gatekeeper's beam, asked for early as the boss comes onto the floor",
     "CataclysmTelegraphMarker.cpp": "an enemy's warning must never be missing; its material is asked for early",
 }
 
@@ -60,6 +63,21 @@ def test_the_reaper_does_not_stop_the_fight_it_appears_in() -> None:
     assert "ReaperSkinPaths()" in asked and "HitReactionClipPaths" in asked
 
 
+def test_the_grave_gatekeepers_beam_is_asked_for_as_it_comes_onto_the_floor() -> None:
+    boss = code(REPO_ROOT / "game/Source/Cataclysm/Character/CataclysmGraveGatekeeperCharacter.cpp")
+    start = boss.index("::BeginPlay()")
+    assert "FCataclysmReadyAssets::LoadAhead({FString(ACataclysmSplineEffect::SiphonSystemPath)}" in boss[start:boss.index("\n}", start)]
+
+
 def test_a_weapon_that_comes_into_the_hand_asks_for_its_skills_files() -> None:
     slots = code(REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp")
     assert "FCataclysmSkillVisuals::LoadAhead(Looks" in slots
+
+
+def test_a_voidling_clings_without_waiting_for_the_disk():
+    """Its files are asked for when a Voidling appears, before it can reach the player."""
+    characters = REPO_ROOT / "game/Source/Cataclysm/Character"
+    clings = code(characters / "CataclysmClingingVoidlings.cpp")
+    assert not WAITS.search(clings)
+    assert "LoadOwnClip(" not in clings, "that one waits"
+    assert "LoadAhead(UCataclysmClingingVoidlings::WhatClings()" in code(characters / "CataclysmVoidlingCharacter.cpp")

@@ -552,8 +552,9 @@ equipped items. The run continues.
 
   
 
-**Dying in an ordinary dungeon also resolves that dungeon,** at once, and its
-consequence lands on its city, and the dungeon then leaves the map. The run
+**Dying in an ordinary or a Quest dungeon also resolves that dungeon,** at once,
+and its consequence lands on its city. An ordinary dungeon then leaves the map; a
+Quest dungeon stays with its timer full again, or moves. The run
 still continues. Dungeon Basics in
 section VIII has the rule.
 
@@ -1546,7 +1547,7 @@ Every skill carries gameplay tags, which is how the game knows which enchantment
 
   
 
-An item granting increased area of effect is not a property of any one skill. The character holds it, and it applies to every skill tagged for area of effect.
+An item granting increased area of effect is not a property of any one skill. The character holds it, and it applies to every skill tagged for area of effect. Area of effect enlarges every skill with the area tag. It also enlarges every circle or cone in which another skill, or an enchantment, does something to everyone at once, whether it harms enemies or helps your side. It makes lines wider, never longer. A weapon's swing of less than a full circle is the weapon's reach: attack range makes it longer, and area of effect does not, unless the skill has the area tag. A distance stays as written when it only says whom a skill picks or counts, what sets something off, or how far something goes. So does an area that belongs to no single skill. What grows with area of effect does not also grow with attack range.
 
   
 
@@ -2321,7 +2322,7 @@ The chance summed is the total across every source: affixes, gems, keystones and
 
 | Effect | What it does | Magnitude scales |
 | :-- | :-- | :-- |
-| Bleed | 20 damage a second for 5 seconds, ticking only while the target moves and stopping after 4 seconds of movement | The damage |
+| Bleed | 20 damage a second for 5 seconds, and double damage while the target moves | The damage |
 | Poison | 20 damage a second for 8 seconds | The damage |
 | Disease | 12 damage a second for 6 seconds, and on the target's death it spreads its remaining duration to the 2 nearest enemies within 5 metres | The damage |
 | Burn | 25 damage a second for 4 seconds | The damage |
@@ -2355,18 +2356,18 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 | :-- | :-- | :-- |
 | Burn | A target dying quickly | Shortest at 4 seconds and the highest rate, so the most of it lands before the target dies |
 | Poison | A long fight | Longest at 8 seconds and a lower rate, so it only pays out in full against something that survives |
-| Bleed | A target that has to chase or flee | Ticks only while the target moves, so it is worth nothing against one holding still |
+| Bleed | A target that has to chase or flee | Deals double damage while the target moves: 200 over its 5 seconds against a moving target, the most of any ailment with a flat figure, and 100 against one holding still. Deals nothing while the target has energy shield |
 | Disease | A pack | Spreads its remaining duration on the target's death, so its value rises with how many enemies stand together |
 | Void Splinter | A large health pool | A share of the target's health rather than a flat amount, so it is the only one indifferent to how big the target is |
 | Necrosis | A target that heals | Denies healing and turns it into damage, so it is worth nothing against something that never heals |
 
   
 
-**A worked example of why this is not just flavour.** At difficulty tier 8 a Common enemy has about 3,238 effective health and a geared character deals about 2,363 damage a second, so that enemy lives about 1.4 seconds. Burn delivers 35 of its 100 in that time and poison delivers 28 of its 160. Against a Boss with about 40,048 effective health, which survives about 17 seconds, both deliver in full and poison's 160 beats burn's 100 outright — while bleed delivers nothing at all if the boss holds still. The ordering reverses between the two fights, which is the property being designed for.
+**A worked example of why this is not just flavour.** At difficulty tier 8 a Common enemy has about 3,238 effective health and a geared character deals about 2,363 damage a second, so that enemy lives about 1.4 seconds. Burn delivers 35 of its 100 in that time and poison delivers 28 of its 160. Against a Boss with about 40,048 effective health, which survives about 17 seconds, both deliver in full and poison's 160 beats burn's 100 outright — while bleed delivers 100 if the boss holds still and 200 if it moves all the time, so against a boss that keeps walking bleed beats poison. The ordering reverses between the two fights, which is the property being designed for.
 
   
 
-**All six conditions are built.** Necrosis's healing denial is built, issue #920, ruled 2026-10-31: a carrier of Necrosis regains no health from any heal, whether regeneration, leech, a potion, a skill's heal or a creature's or a floor's, and what each heal would have restored is owed instead. Its mana and its energy shield are untouched. What is owed is the heal after the healing received multipliers, held to the room left under the carrier's healing ceiling. The total owed while the Necrosis held, which a refresh or a stronger Necrosis replacing it lets keep growing, is dealt as plain damage over time, one tick a second, over the 5 seconds after the Necrosis ends, whether it runs out, is cleansed or is ended any other way; a carrier that died first takes nothing more. Once it is being dealt, a cleanse does not remove it and a refresh of its applier's other damage over time does not lengthen it, because the denial has already happened and it deals exactly what was denied. Bleed's movement gate is built, issue #918, ruled 2026-10-31: a tick lands only while the movement sampler last saw the target moving, a knockback or a pull included, and a bleed stops ticking once it has ticked through 4 seconds of movement, counted as moving ticks times the tick's period so the damage over time frequency stat still fits more ticks in. Its 5 second window runs whether the target moves or not, so a target that stands still for all of it takes nothing. The Masochist's converted damage, laid as a bleed by The Breaking Point, is not gated: that bleed is damage already taken and deferred, not cancelled. `docs/DECISIONS.md` has the entry. Disease's spread on death is built, issue #919, on the project owner's answer of 2026-10-06: the 2 nearest enemies within 5 metres of the body, a count and a distance `docs/DECISIONS.md` records as a judgement. Void Splinter is built, under the project owner's answer on issue #915.
+**All six conditions are built.** Necrosis's healing denial is built, issue #920, ruled 2026-10-31: a carrier of Necrosis regains no health from any heal, whether regeneration, leech, a potion, a skill's heal or a creature's or a floor's, and what each heal would have restored is owed instead. Its mana and its energy shield are untouched. What is owed is the heal after the healing received multipliers, held to the room left under the carrier's healing ceiling. The total owed while the Necrosis held, which a refresh or a stronger Necrosis replacing it lets keep growing, is dealt as plain damage over time, one tick a second, over the 5 seconds after the Necrosis ends, whether it runs out, is cleansed or is ended any other way; a carrier that died first takes nothing more. Once it is being dealt, a cleanse does not remove it and a refresh of its applier's other damage over time does not lengthen it, because the denial has already happened and it deals exactly what was denied. **Bleed deals double while its target moves**, issue #2929, the owner, 2026-11-25: "Correction, bleeds still tick, their magnitude increases against moving targets though". Each tick asks for itself: it deals double when the movement sampler last saw the target moving, a knockback or a pull included, and its single figure otherwise, for the whole of its time. The rule is the same for a bleed on the player. What a bleed has left, which some effects deal at once, is counted at the single figure. The Masochist's converted damage, laid as a bleed by The Breaking Point, is never doubled: that bleed is damage already taken and deferred. Until 2026-12-23 a bleed ticked only while its target moved and stopped after 4 seconds of it (issue #918). `docs/DECISIONS.md` has the entry. Disease's spread on death is built, issue #919, on the project owner's answer of 2026-10-06: the 2 nearest enemies within 5 metres of the body, a count and a distance `docs/DECISIONS.md` records as a judgement. Void Splinter is built, under the project owner's answer on issue #915.
 
   
 
@@ -2461,18 +2462,22 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 | Greatsword | Strike | 2.7 m | 140° |
 | Whip | Strike | 3 m | 45° |
 | Spear | Strike | 3.3 m | 40° |
-| Staff | Projectile | 7.2 m | — |
-| Wand | Projectile | 8.4 m | — |
-| Crossbow | Projectile | 10 m | — |
-| 2H Crossbow | Projectile | 12 m | — |
+| Staff | Projectile | 12 m | — |
+| Wand | Projectile | 12 m | — |
+| Crossbow | Projectile | 14 m | — |
+| 2H Crossbow | Projectile | 14 m | — |
 
   
 
-**Every one of these is exactly 0.6 times that weapon's designed Heavy reach, for the ten weapons that have a designed Heavy to compare against.** That was not fitted — it fell out of the contact-distance rule above and was noticed afterwards, which is two independent derivations agreeing. Since the arc is unchanged, every melee basic attack covers 36% of its Heavy's area.
+**Each melee reach is exactly 0.6 times that weapon's designed Heavy reach, for the eight melee weapons that had a designed Heavy to compare against.** That was not fitted — it fell out of the contact-distance rule above and was noticed afterwards, which is two independent derivations agreeing. Since the arc is unchanged, every melee basic attack covers 36% of its Heavy's area.
 
   
 
-**Three of the thirteen could not be checked that way and are judgements**: the Spear, the Crossbow and the 2H Crossbow have no designed Heavy attack of any shape anywhere in the matrix.
+**The Spear's could not be checked that way and is a judgement**: it had no designed Heavy attack of any shape when its reach was chosen.
+
+  
+
+**The four ranged reaches are 12 and 14 metres since 2026-12-23** (issue [#2948](https://github.com/sdubois777/Cataclysm/issues/2948)); they were 7.2, 8.4, 10 and 12. From the middle of a 16:9 screen to its side edge is 8 metres, so a Staff's or a Wand's shot reaches 1.5 times that and a Crossbow's 1.75 times. Path of Exile and Diablo III let a basic shot fly about 1.8 times it. No basic attack reaches farther than 14 metres; four skills reach 15: Death Warrant, Whisper of Madness, Quarry and Subjugate. An enemy struck from beyond its own notice distance goes after the attacker ("How an enemy notices the player").
 
   
 
@@ -2687,7 +2692,7 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 | Strike | Hits everything in a cone or ring around the caster. An angle of 360 is a ring. An enemy is in the cone when any part of its body is, so a narrow swing reaches a creature beside the character; its centre must still be within the radius, which is the reach. With a duration and an interval it repeats, which is what a spin is. With `StrikesAgainAfter` the same blow lands once more, that many seconds later, where the first one was struck. With `LifeLeech` that percent of the damage the blow deals comes back to its user as life leech, beside the leech the user already has. With `SilenceSeconds` each enemy the blow lands on is silenced for that long. With `PullsToFarthest=1` its pull drags what the blow landed on to where the farthest of them stood instead of to the caster, and that one stays. With `BlockedDamageWithin` each blow also deals the largest amount its user blocked in that many seconds, which no increase and no critical strike raises; a cast that deals only a share of the damage adds the same share of it. With `PlacesTrap=1` it is laid as a trap; `LaidAhead` lays that trap so many metres ahead, and `LaidAsWire=1` makes it a line across the aim, `TriggerRadius` to each side, set off by an enemy that stands on it or crosses it. | Radius, Angle, MaxTargets, Duration, Interval, StrikesAgainAfter, LifeLeech, SilenceSeconds, PullsToFarthest, BlockedDamageWithin |
 | Projectile | Sends something out toward where the player is aiming. One that flies straight goes its whole range along the aim, wherever the cursor stands, unless it strikes something first (the owner, 2026-12-02); a lob, a beam with no speed, a trap, a delayed cast and a placed area (`LandsAtAim=1`) end at the aimed point. One that pierces hits what it passes along its line; one that does not hits in a radius where it stops. Pierce is how many enemies it passes through, so `Pierce=N` strikes N+1 and stops in the last, and `Pierce=0` strikes one (the owner, 2026-12-06, issue #3206). A pull drags what it strikes to the caster, or to the point the area lands on with `PullsToLandingPoint=1`; with `PullsAtDelayStart=1` too, it does so as a delayed cast begins and the landing pulls nobody again. One that flies with `PullsNeighboursWithin` drags the enemies near the one it lands on to that one, which its own pull leaves where it is. One that pierces, with `MoreDamagePer` and `ScalingSource=Pierced`, deals each enemy that percent more for every enemy it has already landed on, counting five at most. | Range, Radius, Pierce, Returns, Speed, LandsAtAim, PullsToLandingPoint, PullsAtDelayStart, PullsNeighboursWithin |
 | Self Buff | Grants the caster an effect for a duration. With `EveryBlow=1` it lays its effects on what the caster's blows hit while it runs, `PullsNeighboursWithin` makes each of those blows drag the enemies near the one struck toward it, and `KillsBelowPercent` makes each of them kill an enemy it leaves below that percent of its health, a boss excepted. With `HitsAgainPercent` and `HitsAgainAfter` every hit the caster lands while it runs comes again, once, that many seconds later for that percent of its damage. | Duration, Radius, EveryBlow, PullsNeighboursWithin, KillsBelowPercent, HitsAgainPercent, HitsAgainAfter |
-| Movement | Moves the caster. A leap hits where it lands, a charge hits everything on the way, a blink hits at both ends and nothing between. With `PullsToStart=1` a blink's pull drags what it strikes to the place the move began. With `SilenceSeconds` each enemy its blow lands on is silenced for that long. With `TakesEnemiesAlong=1` a blink takes the enemies within its radius of the place it began along and sets them down around the place it ends, and its blow then strikes them there; a boss, and an enemy for whom there is no free spot in sight of that place, stays where it stood. With `SwapsWithEnemy=1` a swap is with the enemy nearest the aim, never a boss, and strikes it alone. `Mode=Inside` hides the caster inside that enemy, a boss too, while the key is held; they come out behind it, and it takes `MinDamagePercent` rising to `MaxDamagePercent` at the full `Duration`, always as from behind. Others within `Radius` take the skill's own damage. With `StunRadius` only enemies that near to where the move ends are stunned, and with `StunTargets` only the enemy the move was aimed at, when it stands that near; aimed at the ground or at a wall it stuns nobody. | Mode, Range, Radius, PullsToStart, SilenceSeconds, TakesEnemiesAlong, SwapsWithEnemy, MinDamagePercent, MaxDamagePercent, StunRadius, StunTargets |
+| Movement | Moves the caster. A leap hits where it lands, 0.3 seconds after the press when a player's own body makes it and sooner with attack speed (2026-12-23), a charge hits everything on the way, as it passes when it states a `Duration` and otherwise as it arrives, which a player's own body does 0.3 seconds after the press as well (2026-12-23), a blink hits at both ends and nothing between. With `PassesThroughEnemies=1` a charge is not stopped by enemies, and one that needs an enemy to go to runs on past it to its full range; a `Drag` takes that enemy along, and a boss, or an enemy that cannot be moved, stops it. The same holds for a charge to the aim that states a `Drag` and a `MaxTargets`: it takes along the first it reaches. With `GroundAtStartOnly=1` a blink burns only the ground where it began. With `PullsToStart=1` a blink's pull drags what it strikes to the place the move began. With `SilenceSeconds` each enemy its blow lands on is silenced for that long. With `TakesEnemiesAlong=1` a blink takes the enemies within its radius of the place it began along and sets them down around the place it ends, and its blow then strikes them there; a boss, and an enemy for whom there is no free spot in sight of that place, stays where it stood. With `SwapsWithEnemy=1` a swap is with the enemy nearest the aim, never a boss, and strikes it alone. `Mode=Inside` hides the caster inside that enemy, a boss too, while the key is held; they come out behind it, and it takes `MinDamagePercent` rising to `MaxDamagePercent` at the full `Duration`, always as from behind. Others within `Radius` take the skill's own damage. With `StunRadius` only enemies that near to where the move ends are stunned, and with `StunTargets` only the enemy the move was aimed at, when it stands that near; aimed at the ground or at a wall it stuns nobody. | Mode, Range, Radius, PassesThroughEnemies, GroundAtStartOnly, PullsToStart, SilenceSeconds, TakesEnemiesAlong, SwapsWithEnemy, MinDamagePercent, MaxDamagePercent, StunRadius, StunTargets |
 | Summon | Spawns minions that fight for the caster. They walk to the enemy. With a duration and an interval it spawns over time and collapses at the end, which is what a rift is. | Range, Radius, Count, MaxActive, Duration, Interval, Minions |
 | Deployable | Places machines that stay where they are put. A turret, a ballista, a spike trap. `HealthPercent` raises what it deploys above that type's own health, which is how Iron Fortress gives its gadgets 50% more. With `RingRadius` they stand evenly round the caster at that distance, the first kind in front. With `ForcedMovement=Pin` their blows pin what they strike. | Range, Radius, Count, MaxActive, Duration, Interval, Minions, HealthPercent, RingRadius |
 | Aura | A radius around the caster. Held as a toggle when it has no duration, and timed when it has one. It deals damage only when its row states a Damage Percent. | Radius, Duration, Interval |
@@ -2722,6 +2727,8 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 **Every minion type has its own stats.** A minion is not a percentage of its summoner. Each named type — a lesser imp, a mote of living fire, a bolt turret, a ballista, a spike trap — carries its own health, damage per hit, attack interval, movement speed, reach and threat weight. Two skills that produce the same creature produce the same stats, and one skill that produces two kinds of creature produces two stat blocks.
 
   
+
+**What you summon strikes or shoots for the first time when it has finished rising or unfolding, and its time begins then.** Ruled 2026-12-23. A Barrow Guard needs 0.9 seconds, a Husk 0.8 (0.6 when a rule raises it), a Bone Reaper 1.2, a Skeletal Mage 0.8, a Ballista 0.44 and a Bolt Turret 0.42. Until then it neither walks nor strikes, and nothing can order it to. A summon with a limited life lives as much longer, so it deals what it always dealt. One put back by a save acts at once, and a skill or enchantment whose own text says that what it places is ready at once keeps its text. The rule is for minions and war machines that fight by themselves: a gadget that casts one of your own skills, and a trap, keep their own times.
 
 **A minion reaches its summoner through exactly three channels, and nothing else crosses.**
 
@@ -3153,7 +3160,9 @@ Reaper cannot be maddened**: it attacks the player and nobody else, so a madness
 
   
 
-**It is limited instead by diminishing distance.** Each displacement applied to a target that has already been displaced within the last 5 seconds moves it **half as far as the one before** — the full distance, then half, then a quarter, and so on. The count resets once 5 seconds pass in which that target is not displaced at all. There is no damage threshold, no immunity flag and no boss exemption: a boss is pushed under the same halving as anything else, because a boss pushed four meters is still fighting, while a boss held still is not a fight. That is the whole difference between this rule and the one above it. **One boss is not pushed: the Void Nexus**, which stands in the middle of its room for the whole of its fight (2026-12-21). A shove on it still lands and staggers it, and moves it nowhere. It has hit no wall, so a skill that hurts a target for being knocked into one, such as Haymaker, does not.
+**It is limited instead by diminishing distance.** Each displacement applied to a target that has already been displaced within the last 5 seconds moves it **half as far as the one before** — the full distance, then half, then a quarter, and so on. The count resets once 5 seconds pass in which that target is not displaced at all. There is no damage threshold, no immunity flag and no boss exemption: a boss is pushed under the same halving as anything else, because a boss pushed four meters is still fighting, while a boss held still is not a fight. That is the whole difference between this rule and the one above it. **One boss is not pushed: the Void Nexus**, which stands in the middle of its room for the whole of its fight (2026-12-21). A shove on it still lands and staggers it, and moves it nowhere. It has hit no wall, so a skill that hurts a target for being knocked into one, such as Haymaker, does not. **Nor does anything move what a floor's or an enemy's modifier or a boss sets down**, such as an altar, a portal or a bone pyre (2026-12-23): no push, pull, drag, knockdown or exchange of places, and it does not count as a moved enemy. The only exceptions are things whose own words say that they walk or are carried.
+
+**The wagon of Supply Lines moves only by its own walk** (2026-12-23). It rolls to the way out while the player is within 12 meters of it, and no push, pull, drag, knockdown or exchange of places moves it, from the player or from an enemy. It does not count as a moved enemy.
 
   
 
@@ -3185,7 +3194,7 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 
   
 
-**Outright immunity to displacement still exists, as a skill effect rather than as a rule.** Living Pyre, Unstoppable Force and Forge Stance each state that their user cannot be knocked back, and Bull Rush and Cinder Rush grant immunity to all crowd control while charging. Those are unchanged.
+**Outright immunity to displacement still exists, as a skill effect rather than as a rule.** Living Pyre, Unstoppable Force and Forge Stance each state that their user cannot be knocked back, and Bull Rush and Cinder Rush grant immunity to all crowd control while charging. Those are unchanged. **Unbroken's holds only while its holder stands** (2026-12-23): walking, they can be staggered and knocked back, and standing again they cannot.
 
   
 
@@ -4287,7 +4296,7 @@ A weapon draws from three more positive rows, one each at weights 1, 2 and 3.
 | 3 | Moderate — solid effect, manageable drawback |
 | 4 | Common — modest effect, minor drawback |
 
-**Every enchantment's Weight is a rarity from this table, a set's included. A set row carries the weight 1, and its set number, 5 to 18, sits in a column of its own** (Positive Set and Negative Set on the Enchantments sheet; `SetId` in the generated tables). Weight 1 states what the draw does with a set: the project owner ruled on 2026-09-08 that sets are drawn "in the same bucket as t1 enchantments", so each set a slot can carry is one more option in the weight 1 band. The ordinary draw never offers a Set row on its own, by the row's type. **A weight of 0 on an ordinary row retires it**: the row stays in the sheet, an item that already carries it keeps it, and the draw never offers it again. Until 2026-11-17 a set row's Weight column held its set number instead; the project owner's ruling of 2026-09-07 on issue #1443 moved the number out.
+**Every enchantment's Weight is a rarity from this table, a set's included. A set row carries the weight 1, and its set number, 5 to 18, sits in a column of its own** (Positive Set and Negative Set on the Enchantments sheet; `SetId` in the generated tables). Weight 1 states what the draw does with a set: the project owner ruled on 2026-09-08 that sets are drawn "in the same bucket as t1 enchantments", so each set a slot can carry is one more option in the weight 1 band. The ordinary draw never offers a Set row on its own, by the row's type. **A weight of 0 on an ordinary row retires it**: the row stays in the sheet, an item that already carries it keeps it, and the draw never offers it again. **A benefit marked `yes` under "Waits For Its Look" reaches no player yet** (ruled by the coordinating session, 2026-12-23): its effect is not drawn in the game, so no drop rolls it, dismantling does not teach it and no forge offers it; it counts for no weight's share until the mark comes off. Until 2026-11-17 a set row's Weight column held its set number instead; the project owner's ruling of 2026-09-07 on issue #1443 moved the number out.
 
   
 
@@ -4801,8 +4810,8 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
   - A Dungeon City holds **one boss per dungeon that was standing on the city when it fell and was absorbed by it** (a Quest dungeon moves away instead and is not counted), which is the same count its floors are taken from. This is the one exception to "Every dungeon has a boss on the final floor" above; the final floor still carries one of them. Losing a heavily besieged city is therefore worse than losing a quiet one.
   - **A retaken city comes back with half its maximum Defense and half its maximum Population.** Its purchased upgrades survive the loss, and it can fall again -- retaking does not make a city permanently safe. The Tier 4 empire keystone that restores a reclaimed city to 75% instead of 50% is improving on this rule.
   - Dying costs 5 days (modified by difficulty setting) and respawns the player at the capital.
-  - **Dying in an ordinary dungeon also resolves it at once**, however many days its resolve timer had left, and its consequence lands on its city: the dungeon's forces, emboldened by the death, attack the city while the player revives. The days above are still paid. A death resolves an ordinary dungeon and no other kind: dying in a Quest dungeon or a Dungeon City costs the same days, the player leaves that dungeon, and nothing resolves. A Quest dungeon's city pays nothing for the death; its timer is not touched by the death, runs on through the days paid, and hits the city when it runs out. That much is a judgement made on 2026-10-09 under the project owner's delegation. The rest of this rule was ruled by the project owner on 2026-09-10; `docs/DECISIONS.md` has the reasoning for both.
-  - Every **ordinary** dungeon defeated adds one floor to the Cataclysm boss dungeon. Quest dungeons and retaken Dungeon Cities do not: a Quest dungeon is the win condition itself, and retaking your own city is recovery rather than progress. **Pursuing the win condition therefore never makes the final fight harder**, and a player who clears the map meets a deeper boss than one who beelines the objectives. Settled with the project owner on 2026-09-06. **Those defeated before the boss dungeon opens and those defeated after it both count**, with no cap: it opens as deep as its roll plus every ordinary dungeon defeated so far, and grows by one for each defeated while it stands (ruled by the coordinating session on 2026-11-02, issue #1324).
+  - **Dying in an ordinary dungeon also resolves it at once**, however many days its resolve timer had left, and its consequence lands on its city: the dungeon's forces, emboldened by the death, attack the city while the player revives. The days above are still paid. **Dying in a Quest dungeon resolves it too, whichever Cataclysm sent it** (the project owner, 2026-12-23, verbatim: "also, dying causes the dungeon to resolve. You don't get progress points if you die"): it is exactly its timer running out. Its city takes the hit, its timer is full again, it stays or moves to a neighbouring city, and nothing the player did in it is kept, so the next walk begins on its first floor. Dying in a Dungeon City, which has no timer, costs the same days and resolves nothing: a judgement made on 2026-10-09 under the project owner's delegation, which held for Quest dungeons as well until 2026-12-23. A death in the Cataclysm's own dungeon or in the Last Stand ends the run. The rule for ordinary dungeons was ruled by the project owner on 2026-09-10; `docs/DECISIONS.md` has the reasoning for all of it.
+  - Every **ordinary** dungeon defeated makes the last boss a little stronger, and **every Quest dungeon defeated takes the strength of one ordinary dungeon off it again** (the project owner, 2026-12-23), for every Cataclysm alike: it is the newest ordinary dungeon the same Cataclysm sent, or the next one it sends when there is none, so the order of clearing does not matter. See "What the player's clearing gives the bosses". What follows in this point is the rule as it was while the strength was floors: every **ordinary** dungeon defeated adds one floor to the Cataclysm boss dungeon. Quest dungeons and retaken Dungeon Cities do not: a Quest dungeon is the win condition itself, and retaking your own city is recovery rather than progress. **Pursuing the win condition therefore never makes the final fight harder**, and a player who clears the map meets a deeper boss than one who beelines the objectives. Settled with the project owner on 2026-09-06. **Those defeated before the boss dungeon opens and those defeated after it both count**, with no cap: it opens as deep as its roll plus every ordinary dungeon defeated so far, and grows by one for each defeated while it stands (ruled by the coordinating session on 2026-11-02, issue #1324).
     - **Ruled 2026-12-02 and 2026-12-04, not yet built (#3037):** with the Cataclysm dungeon made one boss arena per active Cataclysm, each ordinary dungeon defeated becomes one contribution to the boss of the Cataclysm that sent it, in place of one floor. See "The Cataclysm dungeon as boss arenas".
     - **No floors are added since 2026-12-09.** Each Cataclysm's boss dungeon is 125 floors and nothing deepens it (per-Cataclysm bosses; "What was built on 2026-12-09" under "How many Cataclysms must be finished to unlock the Cataclysm dungeon"). The ordinary dungeons defeated still count as contributions to the bosses.
   - **The Last Stand takes none of that growth.** When the Cataclysm reaches the capital the fight is built from its own bonuses alone — see the Last Stand section — because adding earned growth on top would punish a player twice for the same run. That fight is won once in 54 by deliberate design and the figure was chosen on purpose. Settled the same day.
@@ -4818,6 +4827,10 @@ A floor is **one level of the dungeon**: a single connected space with one entra
   
 
 **A floor is built on a grid of cells, and a cell is four metres.** How many cells is rolled per floor, between 32 and 48 on each axis, so floors differ in size and shape rather than all being the same square: 128 to 192 metres across. The grid decides which cells can be walked on before any art is chosen, and room pieces are placed onto the result afterwards. Deciding walkability separately is what makes two properties testable: the same seed always produces the same floor, and the stairs down can always be walked to.
+
+**The Void's town is the one floor with a larger grid**, up to 62 cells on its longer axis (2026-12-23). It has as much ground to walk on as any other floor: the rest of its grid is depth. No ordinary dungeon uses it yet; `docs/DECISIONS.md` has its rules.
+
+**War's battlefield is one size**, 40 by 26 cells inside its palisade, with four or five trenches across it and three ways over each (2026-12-23). No ordinary dungeon uses it yet either; its rules are in the same document.
 
   
 
@@ -5021,7 +5034,7 @@ Its timer follows its depth as an ordinary dungeon's does: a deeper Quest dungeo
 | Volatile | Dungeon modifiers change every floor. |
 | Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. |
 
-Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Elite; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?"
+Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Sacrificial; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?" Demonic's was Elite until the owner changed it, 2026-12-02, verbatim: "I know we just changed demonic rifts to always have 8 modifiers, but I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers."
 
   
 
@@ -6164,6 +6177,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Centurion | 1.6 s | 1.4 m | **No**, for its basic attack |
 | Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
 | Voidling | 0.9 s | 0.2 m | **No** |
+| Angler | 1.5 s | 1.2 m | **No**, for its basic attack |
 
   
 
@@ -6296,6 +6310,7 @@ Three conditions follow, and `sim/cataclysm_sim/enemy_abilities.py` checks all t
 | The Archer's Arrow | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Gunner's Spread Shot | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Psyker's Psychic Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
+| The Angler's Bolt | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
 
   
 
@@ -6776,7 +6791,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's two. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23.
 
   
 
@@ -6788,7 +6803,7 @@ The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.p
 
   
 
-**Ruled 2026-12-06, not yet built.** Today every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+**Ruled 2026-12-06, built in part on 2026-12-23.** BUILT, with the ranged weapons' longer reach: being hit, the call and the five seconds before it forgets. NOT YET BUILT: the cone, the 3 metre ring and walls; until then every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
 
   
 
@@ -6800,7 +6815,13 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
 - **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
 - **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
-- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Today an enemy drops its target at once and remembers nothing.
+- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Until sight is built, the line of sight has no part in it.
+- **What the ruling left open, decided by the coordinating session on 2026-12-23:**
+  - any damage somebody hostile deals counts as being hit, a tick of burning or poison too, and every further damage starts the 5 seconds anew;
+  - the attacker is the minion or thrall that dealt the damage; for a trap, a gadget, burning ground and every other device it is the player;
+  - as long as nothing hostile is within its notice distance the enemy goes after the attacker, and once something is, it chooses the nearest;
+  - only an enemy that saw somebody itself, or was struck itself, calls, once, at the moment it notices; one that was called calls nobody;
+  - while the player has vanished nothing chooses them, and if that ends within the 5 seconds the enemy goes after them.
 - **Who keeps the radius, whichever way it faces:**
   - an enemy at the Boss or Cataclysm Boss rung notices anything hostile in the whole room or arena it stands in;
   - the creatures of a Horde wave, whose notice distance the arena multiplies so that the wave rushes the player;
@@ -6974,7 +6995,7 @@ The ring behaviour is not scripted. It is what crowd avoidance produces when twe
 
 **A modifier belonging to a different Cataclysm is not a clash**, because that enemy can never roll it. Two Demonic modifiers, Abyssal Aura and Infernal Brand, are also named in the effect table and are therefore closed to Demonic enemies as innate abilities. Nothing else is.
 
-**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist and Voidling.
+**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist and Voidling. Since 2026-12-23 the Void has no Succubus either: the Angler escorts in its place.
 
   
 
@@ -7374,7 +7395,7 @@ That ceiling is why the stomp is a ring. A slow-turning enemy whose only heavy a
 
   
 
-**The Corrupted Sentinel walks toward the player, plants and fires.** The owner, 2026-11-27, after a Horde quest dungeon: "same thing with corrupted sentinels. I thought we decided they should be able to move", and asked to choose, "Walk everywhere". That replaced this section's "never moves" and the role "Stationary ranged. Forces the player to stay mobile". **It walks at 2.5 metres per second**, slower than every class (3.5, 4.0 and 4.6), a judgement stated to the owner, so a player can always walk away from one. Once it has noticed the player it walks toward them, **stops where it has a clear shot within its bolt's 14 metres**, and fires; it walks again when the player breaks its line of sight or leaves its range. **It never retreats, and it never fires while it walks**: it stops before any cast begins. Walking it plays its jog; planted, its rooted pose. It has two abilities, unchanged: a bolt it fires constantly, half a second after deciding to and with no marker, and a shell it lobs over cover on a cooldown. **One the player has taken with Subjugate** follows its commander at a minion's pace, and jogs as it walks (issue #2793).
+**The Corrupted Sentinel walks toward the player, plants and fires.** The owner, 2026-11-27, after a Horde quest dungeon: "same thing with corrupted sentinels. I thought we decided they should be able to move", and asked to choose, "Walk everywhere". That replaced this section's "never moves" and the role "Stationary ranged. Forces the player to stay mobile". **It walks at 2.5 metres per second**, slower than every class (3.5, 4.0 and 4.6), a judgement stated to the owner, so a player can always walk away from one. Once it has noticed the player it walks toward them, **stops where it has a clear shot within its bolt's 14 metres**, and fires; it walks again when the player breaks its line of sight or leaves its range. **It never retreats, and it never fires while it walks**: it stops before any cast begins. **It needs 1.65 metres of free floor behind its middle for its long body**, more for a rarer and larger one: with a wall nearer than that it walks on toward the player until it has them, and fires then, unless less floor than that lies ahead of it (2026-12-24). It is a low four-legged beast whose tail is a siege gun, 0.70 metres in radius (0.48 until it was given a body of its own on 2026-12-23), and the cracks in its body light up while its mortar loads. It has two abilities, unchanged: a bolt it fires constantly, half a second after deciding to and with no marker, and a shell it lobs over cover on a cooldown. **One the player has taken with Subjugate** follows its commander at a minion's pace, and jogs as it walks (issue #2793).
 
   
 
@@ -7389,7 +7410,7 @@ That ceiling is why the stomp is a ring. A slow-turning enemy whose only heavy a
 
   
 
-**14 metres**, which is the longest range any player attack reaches: Emberbolt on the wand and Hellbrand on the greatsword both state `Range=14` in `game/Data/WeaponSkills.csv`, and no attack states more.
+**14 metres**. No basic attack of the player reaches farther, and Emberbolt on the wand and Hellbrand on the greatsword state `Range=14` in `game/Data/WeaponSkills.csv` too. Four skills reach 15: Death Warrant, Whisper of Madness, Quarry and Subjugate.
 
   
 
@@ -7468,7 +7489,7 @@ A Sentinel that only shoots in straight lines is answered by one pillar until it
 | How it flies | an arc of 0.25 of the distance thrown | a projectile launched at 45 degrees, the angle that throws furthest, reaches an apex of a quarter of its range |
 | How long it is in the air | 1.69 s at full range | derived from the arc: `√(8 × Arc × range ÷ g)` |
 | How fast it lands | 1171 cm/s | under the 1200 ceiling the Brute's rock is held to, and a lob is fastest as it lands |
-| How near it will fire | 3.48 m | the marked circle's 3.0 m plus the creature's own 0.48 m body radius |
+| How near it will fire | 3.70 m | the marked circle's 3.0 m plus the creature's own 0.70 m body radius |
 | How often | every 8 seconds | inside the Special slot's 3 to 10 second band, and eight bolts between one shell and the next (four until the bolt became a second's, 2026-11-21) |
 
   
@@ -7500,6 +7521,10 @@ Three things. Everything else above is read off `game/Data/WeaponSkills.csv`, `g
   
 
 **The Abyssal Warden is the hardest thing in the slice to hurt, and one of three melee enemies that cannot catch anybody — the others are the Gatekeeper, whose answer is a mortar, and the Brute, whose answer is a thrown rock, where this one's is a charge.** Those two facts are its whole design. It has three abilities: a swing it uses constantly, a charge that closes the gap it cannot close on foot, and a ring at its feet that is the largest telegraph in the game.
+
+  
+
+**As the boss of a Demonic dungeon's boss floors it fights differently**: "The bosses of the last floors" below.
 
   
 
@@ -7714,7 +7739,7 @@ The Gatekeeper moves at 3.0 metres per second against classes at 3.5, 4.0 and 4.
 
   
 
-From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later. **A called Imp has the health and attack damage the floor builds an Imp with, counts as one of the floor's creatures, and pays no experience and no loot** (issues #3040 and #3051, 2026-12-21); it never keeps the floor uncleared or the stairs shut.
+From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. **Clawing out takes an Imp 0.9 seconds, in which it does nothing and can be struck**; the Imps of Grave Tide and Cryptquake, which rise from the ground too, come the same way. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later. **A called Imp has the health and attack damage the floor builds an Imp with, counts as one of the floor's creatures, and pays no experience and no loot** (issues #3040 and #3051, 2026-12-21); it never keeps the floor uncleared or the stairs shut.
 
   
 
@@ -7896,7 +7921,7 @@ When the player is within 2 metres it beats its wings: a circle 2 metres round i
 
 **The Centurion leads a War squad.** It wears Paragon's Kwang. The proposal names it the Champion; it was renamed on 2026-12-10 because Champions is already a dungeon modifier. It is built heavier than the Shieldbearer in health, lighter in armour, and hits the hardest of War's six.
 
-**On a War floor with a boss, the boss is a Centurion at the Boss rung, called the Champion on its bar, and a squad guards it.** Since 2026-12-12 (War creature squads slice S2), every War floor whose brief puts a boss at the exit stands the Champion where every other Cataclysm stands its Gatekeeper, on the stairs in the boss room, and fills the room's free cells nearest it with a whole squad of the rarity a squad draws, its own Centurion leading it one rung up. The squad counts toward the floor's creatures, so the floor's other squads are fewer by it. A Horde's last wave brings the Champion and its guard's leader with half its members, rounded up, as a wave halves any squad. Its attacks are the Centurion's, and it drops and seals the stairs as every floor's boss does. War's Cataclysm boss arena is the Warlord's and has no Champion. The coordinating session's rulings of 2026-12-12 in `docs/DECISIONS.md`.
+**On a War floor with a boss, the boss is a Centurion at the Boss rung, called the Champion on its bar, and a squad guards it.** Since 2026-12-12 (War creature squads slice S2), every War floor whose brief puts a boss at the exit stands the Champion where every other Cataclysm stands its own boss, on the stairs in the boss room, and fills the room's free cells nearest it with a whole squad of the rarity a squad draws, its own Centurion leading it one rung up. The squad counts toward the floor's creatures, so the floor's other squads are fewer by it. A Horde's last wave brings the Champion and its guard's leader with half its members, rounded up, as a wave halves any squad. Its attacks are the Centurion's and, since 2026-12-23, the Champion's own two ("The bosses of the last floors" below), and it drops and seals the stairs as every floor's boss does. War's Cataclysm boss arena is the Warlord's and has no Champion. The coordinating session's rulings of 2026-12-12 in `docs/DECISIONS.md`.
 
   
 
@@ -7987,6 +8012,21 @@ It clings from further off than it bites, so what it bites is mostly the player'
 
   
 
+### **The Angler**
+
+**The Angler is the Void's caster, and it pulls the player into company.** The project owner agreed to it on 2026-12-23. It is tall, thin and bent, black and wet, with one closed eye for a face and one arm far too long, from which threads hang. **It escorts one group in four on every floor of a Void dungeon, in the Succubus's place.** It wears the Succubus's body until its own is made. Its damage each second is a third below the Succubus's, which is the price of its pull; every figure here is a judgement, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Pull | Special | Strike | `Radius=5.0; Angle=360` | a 10 s cooldown | Yes: a circle for 1.3 s |
+| Bolt | Basic | Projectile | `Range=8; Radius=0.5; Speed=1200` | its 1.5 s attack interval | No: a quick cast, 0.5 s |
+
+#### **It drags the player to the nearest group**
+
+It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. With no group on the floor it pulls towards itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
+
+**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, because nobody could walk out of that circle in time.
+
 # **XI. Cataclysm Quest Mechanics**
 
 Each Cataclysm has a unique world mechanic that layers onto the standard dungeon defense gameplay. These mechanics define the strategic challenge of each run and must be addressed to unlock the Cataclysm boss dungeon.
@@ -8002,16 +8042,17 @@ it means.
 
 - **A Rift is the Demonic Quest dungeon**: "Rift = Quest dungeon (Recommended)". Sealing a Rift is clearing it, and
   one sealed Rift is one of Demonic's 10 quest objectives, as one cleared Quest dungeon is one objective. The Quest
-  dungeon rules hold for it: it is Elite (a boss at every floor's exit), it hits its city on its timer, and it moves
-  when its city falls.
+  dungeon rules hold for it: it is Sacrificial (two modifiers a difficulty tier, and one boss, at the last floor's
+  exit), it hits its city on its timer, and it moves when its city falls.
 - **A Rift is four floors deep, with one altar on each floor.** The owner, later the same day: "Rift are quest
   dungeons yes, but we determined they have 4 pillars the player needs to destroy. So... let's make them 4 floors? Is
   that reasonable? Their difficulty would need to be increased a decent amount, but that seems fair to me." And:
   "Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter." Its
-  timer is the ordinary depth-scaled Quest timer for four floors. **Its added difficulty is eight dungeon modifiers
-  and nothing else**, the owner's chosen option the same day, verbatim "(b) 8 modifiers only (Recommended)": its
-  floors are an ordinary four-floor dungeon's, and every Rift carries eight modifiers ("Also, I think we should make
-  it so Rifts always have 8 dungeon modifiers. Keep it spicy"). Written in slice B2.
+  timer is the ordinary depth-scaled Quest timer for four floors. **Its added difficulty is a Sacrificial dungeon's,
+  double the modifiers**: 2 at difficulty tier 1, 8 at tier 4, 16 at tier 8. The owner, 2026-12-02 (issue #3028),
+  verbatim: "I know we just changed demonic rifts to always have 8 modifiers, but I think instead they should just be
+  sacrificial dungeons. Same effect, less overwhelming on low tiers." This replaced the rule that every Rift carries
+  eight.
 - **Where the altars stand**: "One per floor, spread (Recommended)": altar i on floor ceil(i x floors / 4), the spread
   ruled for a Fallen City's bosses on 2026-10-29; a Rift of fewer than four floors puts the rest on its last floor. At
   four floors that is one altar on each floor. The spread is kept for a Rift of any other depth -- one Demonic sent
@@ -8031,16 +8072,87 @@ it means.
   Demonic dungeon, made as a surge makes one for that city, to an adjacent city a surge could target; nothing is sent
   when no neighbour qualifies.
 - **A death in a Rift**: "Every death, no gap (Recommended)": each death during a Rift assault brings an ordinary
-  surge at once, with no least-interval brake.
+  surge at once, with no least-interval brake. Since 2026-12-23 it also resolves the Rift, as a death resolves every
+  Quest dungeon: its city is hit, its timer is full again, it may move, and its altars stand again on the next walk.
 
 What is written for the game and not yet built or run: the four altars, their seals and the boss's, the panel line
 and the saved state (issue #51 slice B1); and the Rift on the empire map in the paragraph below, its four-floor
-depth, its eight modifiers, where it opens, the 5-day spawn, the surge on a death and the map's marks (slice B2).
+depth, its modifiers, where it opens, the 5-day spawn, the surge on a death and the map's marks (slice B2).
 The two are built and run together in one window.
 
-**The Rift on the empire map, as the owner ruled it on 2026-11-24 (issue #51).** A Rift is a Demonic Quest dungeon ("Rift = Quest dungeon (Recommended)"), so sealing one is clearing it, one of Demonic's 10 objectives. It opens on any standing city except the Pillar, cities behind the front included, by the tier weights a surge uses ("Anywhere but the Pillar (Recommended)"). It is exactly four floors, one altar on each ("let's make them 4 floors?"), whatever a city's floor upgrades or the empire upgrade tree would add, with the ordinary Quest timer for four floors ("Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter."). It always carries eight dungeon modifiers ("Also, I think we should make it so Rifts always have 8 dungeon modifiers. Keep it spicy"), and they are the whole of its added difficulty: its floors are an ordinary four-floor dungeon's ("(b) 8 modifiers only (Recommended)"). At difficulty tier 1 a Rift never draws the Demonic Guide among its eight; at tier 2 and above it may, as any modifier is drawn. The owner, 2026-11-25: "Make demonic guide not spawn on the Rifts. It would be really annoying if you're trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range.", and a moment later, "at least not on t1" (a pillar is a Rift's altar). Every 5 days from the day it opened, not reset when it moves, an unsealed Rift sends an ordinary Basic Demonic dungeon, made as a surge makes one for that city, to an adjacent city a surge could target, and nothing when no neighbour qualifies; there is no limit on how many of its dungeons stand ("No limit"). Each death in a Rift brings an ordinary surge at once, with no least-interval brake ("Every death, no gap (Recommended)"). The capital map marks a city holding a Rift and gives each Rift's days until it next sends. Measured in the simulation before the game was written: at difficulty tier 1 with no empire tree a 4-floor Rift with no limit loses about 15 cities of 24 against 10.4 without Rifts, at about the same win rate (42% against 44%); the figures are in `docs/DECISIONS.md`, 2026-11-24. The drop rarity fix (issue #2853) cannot move them, since those campaigns do not model gear drops, so they stand as measured, as play-test points (the coordinating session's ruling of 2026-11-25).
+**The Rift on the empire map, as the owner ruled it on 2026-11-24 (issue #51).** A Rift is a Demonic Quest dungeon ("Rift = Quest dungeon (Recommended)"), so sealing one is clearing it, one of Demonic's 10 objectives. It opens on any standing city except the Pillar, cities behind the front included, by the tier weights a surge uses ("Anywhere but the Pillar (Recommended)"). It is exactly four floors, one altar on each ("let's make them 4 floors?"), whatever a city's floor upgrades or the empire upgrade tree would add, with the ordinary Quest timer for four floors ("Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter."). It is a Sacrificial dungeon and carries double the modifiers, two a difficulty tier (the owner, 2026-12-02, issue #3028; until then it always carried eight), and they are the whole of its added difficulty: its floors are an ordinary four-floor dungeon's. A Rift saved before that change is Elite with eight modifiers and stays so until it is sealed. At difficulty tier 1 a Rift never draws the Demonic Guide; at tier 2 and above it may, as any modifier is drawn. The owner, 2026-11-25: "Make demonic guide not spawn on the Rifts. It would be really annoying if you're trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range.", and a moment later, "at least not on t1" (a pillar is a Rift's altar). Every 5 days from the day it opened, not reset when it moves, an unsealed Rift sends an ordinary Basic Demonic dungeon, made as a surge makes one for that city, to an adjacent city a surge could target, and nothing when no neighbour qualifies; there is no limit on how many of its dungeons stand ("No limit"). Each death in a Rift brings an ordinary surge at once, with no least-interval brake ("Every death, no gap (Recommended)"). The capital map marks a city holding a Rift and gives each Rift's days until it next sends. Measured in the simulation before the game was written, with eight modifiers and not again since: at difficulty tier 1 with no empire tree a 4-floor Rift with no limit loses about 15 cities of 24 against 10.4 without Rifts, at about the same win rate (42% against 44%); the figures are in `docs/DECISIONS.md`, 2026-11-24. The drop rarity fix (issue #2853) cannot move them, since those campaigns do not model gear drops, so they stand as measured, as play-test points (the coordinating session's ruling of 2026-11-25).
 
   
+
+### **The bosses of the last floors (ruled 2026-12-23)**
+
+**Each Cataclysm has its own boss at the end of its ordinary dungeons.** The project owner approved the five fights below and War's siege dungeon on 2026-12-23, verbatim: "Yes, all six". Until then the Gatekeeper stood there for every Cataclysm but War. Each boss is built when its creature exists; until then the Gatekeeper keeps its place. A Cataclysm's own arena boss (the Psyker, the Gatekeeper of the graveyard, the Warlord, the Void Nexus) is not one of these.
+
+**True for all of them.** About one minute for a fight is the aim. They fight in any boss room; only the Siege Commander has a battlefield of his own. A phase change lasts 2 seconds, in which the boss takes 90% less damage. Damage is given as a share of the boss's ordinary hit, and every warning is a red marking on the floor. At the Boss rung their health, damage and armor are built from the Gatekeeper's row, health 5.0, damage 2.1 and armor 2.5, and not from the ordinary creature's. **That one row is the strength of every floor's boss**: whoever changes it for the Gatekeeper changes the Abyssal Warden and the Champion as bosses, and the arena bosses that read it, as well.
+
+**The Abyssal Warden: every boss floor of a Demonic dungeon, a Rift's last floor among them.** The floor remembers where it has been. Its charge and its line leave cracks, which hurt nobody until it roars; then every crack breaks open together with the ring around it.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Sunder | None; reaches 0.9 metres, every 2.4 seconds, 100% |
+| Stampede | A lane 12 metres long and 3 wide, 0.83 seconds, every 5 seconds, 100%. Leaves a crack where it stops |
+| Split the Floor | A lane 12 metres long and 2 wide, 1 second, every 8 seconds, 200%. Leaves a crack at its end |
+| Molten Roar | A ring of 6.5 metres and 3 metres round every crack, 2 seconds, every 12 seconds, 400%. Whoever stands in two of them is hit once |
+
+- **At most four cracks are open; a fifth closes the oldest.** The roar closes the cracks it broke open. A crack never lies inside a wall: a charge or a line that meets one leaves its crack where it stopped.
+- **A way out of every roar is always left.** A crack that would close the last way out within the walk the warning allows is not broken open by that roar and stays. Where the ring alone would leave no way out, as with the player in a corner of the room, it does not roar.
+- **At half health it changes phase.** From then on it charges three times in a row, each time at the player anew, and roars right after the third. After a row it begins no new one for 6 seconds: in that time it splits the floor and strikes with its fists, and that is the player's time to strike.
+
+**The Lich: ordinary Death dungeons.** The player decides by where they stand who comes back. As a boss he cannot be interrupted; instead each body he wants gets a pale sign on the floor, and one whose sign the player stands on stays dead. Built after the Unburied exist.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Grave Bolt | None; 8 metres, one a second, 100%. Every fourth time a fan of five |
+| Grave Burst | A circle of 3 metres round him, 1.3 seconds, every 8 seconds, 250% |
+| Raise the Fallen | Pale signs for 2.5 seconds, every 10 seconds, on up to three of the last dead within 10 metres. The signs hurt nobody, and what he raises is worth nothing |
+| Wall of Bones | A strip 8 metres long and 1.5 wide, 1.2 seconds, every 15 seconds, 150%. It stands for 6 seconds, stops his bolts as well as the player, and breaks after three hits. The first to go if it is a nuisance in narrow rooms |
+
+Four Unburied come with him, and four more at the phase change. **At 40% health** he falls to dust and three jars stand round that place; a light jumps from jar to jar once a second for 6 seconds, and hits on the jar that holds it count as hits on him. Then he stands up again and raises five instead of three.
+
+**The Cursed Abomination: Death's Quest dungeon.** A creature of its own, many dried corpses grown together, three times as tall as the player, and not a stronger Lich. One rusted city bell hangs from it for each fallen city, ten at most. It eats its own horde, and the player fights the horde to keep it from healing. Built after its body exists.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Sweep | A half circle of 4 metres, 1.5 seconds, every 3 seconds, 200% |
+| Fall | A circle of 5.5 metres, 2 seconds, every 14 seconds, 400% |
+| Feed | The three nearest dead run to it, pale threads show which for 5 seconds, every 20 seconds. Each that arrives gives back 2% of its health |
+| Throw | Second phase only: one of its own dead, who then gets up and fights. A circle of 2.5 metres, 1.1 seconds, every 8 seconds, 150% |
+
+**At half health** it rises and walks upright; from then on it throws, and Feed takes five.
+
+**The Watcher: ordinary Void dungeons.** One wet violet eye, taller than the player, between rings of teeth of bone, on six thick black arms. The player stands where it does not look. It turns only 50 degrees a second, so somebody close to it can run round it faster than it turns. It wears the Gatekeeper's body until its own is made.
+
+| Attack | Warning and numbers |
+| :-- | :-- |
+| Stamp | A circle of 3 metres where the player stands, 1.26 seconds, its ordinary attack, 100% |
+| Stare | A wedge of 45 degrees and 12 metres, 1.5 seconds, every 6 seconds at most, 150%. It begins one only at somebody an eye of its already sees |
+| Snap | A circle of 5 metres round itself, 1.5 seconds, every 10 seconds, when the player is that near, 200% |
+| Dropped Eye | Every 12 seconds an eye falls beside it, two at most. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing. It is a thing and not a creature: no rule binds, sacrifices or raises it |
+
+- **At half health it opens two more eyes**, a third of a circle apart. All three wedges warn and strike at the same moment; the player stands in one of the gaps between them. From then on 2 seconds pass between its attacks instead of 3.
+- **Its eyes die with it**, and dropping one takes no attack's place. The fight is seen from 12 metres.
+- **In a Hollow it sleeps** until the last seal is shut.
+
+**The Champion: ordinary War dungeons.** He keeps the Centurion's greatsword, throw and return, and his guard. His swords in the ground say where he will be next.
+
+- **Broad Cut:** a half circle of 4 metres, 1.5 seconds, every 8 seconds, 200%. It pushes the player 4 metres away.
+- **At half health he draws a second sword** and throws both, one after the other. When both stand in the ground he runs from the first to the second and cuts everything between them: a lane 3 metres wide, 1.2 seconds, 250%. Then he has both back.
+
+**The Siege Commander: War's Quest dungeon** (its floors are under World War below). He gives orders the player can read before they are carried out, and he is weak alone. He wears the Gunner's body in other armour with a long coat. His battlefield is an open field of about 50 by 36 metres, divided lengthwise by two rows of flags into three strips of 12 metres. Built after the battlefield exists.
+
+| Order or attack | Warning and numbers |
+| :-- | :-- |
+| Signal Shot | Four circles of 3 metres, from where the player stands onward in a line away from him; the first after 1.3 seconds, then one every 0.7; every 12 seconds, 200% each |
+| Forward | A line of eight shields walks down one strip; the strip before it is marked, 12 metres wide, 1.5 seconds; every 20 seconds, 150% and a push |
+| Pistol | A lane of 14 metres, 1 second, every 4 seconds, 100% |
+| Step Back | A circle of 3 metres, 1.3 seconds, every 10 seconds, 100% and a push; he walks behind his nearest squad |
+
+Two squads stand at the start. Every 40 seconds he calls one more, never more than two at once, and called squads are worth nothing. **At half health** he fires on his own field: every 25 seconds the great weapon strikes all three strips in an order shown by one, two and three black flags, the first after 4 seconds and the others 2 seconds apart, 600%. It kills his own soldiers too.
 
 ### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight, air phase, finale and breakable pillars are built, #3037 P1, P2, P3 and P4)**
 
@@ -8049,7 +8161,8 @@ only.** The project owner, 2026-12-04, verbatim: "I have that "Psyker" enemy tha
 demonic cataclysm boss. I think it has a bunch of attack animations and stuff too we can build around to make a real
 boss fight", and: "I want it to feel like a real boss fight. Not just a damage sponge where you just go dps it down
 and it dies. It should be challenging, have phases/abilities/etc, mechanics you have to play around". The Gatekeeper
-stays as the ordinary dungeons' floor boss and as the stand-in for Death's and War's bosses. The full fight, its
+stays as the ordinary dungeons' floor boss and as the stand-in for Death's and War's bosses (since 2026-12-23 each
+Cataclysm gets a floor boss of its own: "The bosses of the last floors" above). The full fight, its
 sources and every figure's reasoning are in `docs/Proposal_Psyker_Boss_Fight.md`; Path of Exile 2's endgame bosses
 were read for principles only, by the owner's "Inspiration is fine, copying is not".
 
@@ -8235,6 +8348,16 @@ Cursed Abominations spawn as cities fall, growing stronger with each subsequent 
 
 Player cities become aggressive and begin attacking each other. Conquered cities immediately become Dungeon Cities. Quest dungeons spawn from major battles. Players collect 10 Essences of War from quest dungeons to unlock the enemy capital. A War quest's dungeon is always a Siege: it bites its city every day and moves on when the city falls, until the player clears it. At most two of them are made on one day, by waves and by falls together, each does a quarter of an ordinary Siege's daily damage, and its growth counts only the days it has stood on the city it stands on now; the owner, 2026-10-17, verbatim: "the first option, but make it up to 2 a wave. So they player isn't just stuck there forever waiting for the next surge to progress." One drawn onto a city that already holds a Siege goes to a city that holds none. **A city's fall to War starts the next one**: when the hit that felled a city was sent by War, a War quest Siege is made on a neighbouring city that holds no Siege, inside the day's two. This is the reading of "Player cities become aggressive and begin attacking each other" the owner accepted on 2026-11-24 ("Your recommendations work for all of those death/war questions"), with the details ruled by the coordinating session on 2026-11-25. Written for the game and not yet built or run (issue #51 slice B4); the rest of War is not built.
 
+**A War Quest dungeon has eight floors (ruled 2026-12-23, not built).** The project owner approved it with the bosses of the last floors, "Yes, all six":
+
+| Floors | What the player does |
+| :-- | :-- |
+| 1 to 3, the army | Every squad is Elite or higher, and there are no more squads than usual. The stairs open when 80% are dead |
+| 4 to 7, the siege weapons | Four weapons on each floor, marked on the floor map from the start. They fire at the player, with a marked circle first. The stairs open when all four are destroyed |
+| 8, the battlefield | The Siege Commander |
+
+A finished part stays finished after a death. Three army floors rather than two or five is to be looked at again once the first battlefield has been played. **Its timer is that of any dungeon of eight floors**, ten days and 1.6 for each floor, so about 23 days before the empire tree's days; a Rift's follows its four floors in the same way. In the simulation, against War alone, a siege's timer runs out on its city 12 times in a campaign of 21 sieges today. With eight floors and this timer it does so twice in 12 sieges, and with a timer as long as today's almost never, so the siege would threaten nobody. Eight floors raise the campaigns won against War alone from 13% to 46%, where the other three Cataclysms lie between 36% and 54%. That is the simulation and not play, and it knows nothing of the battlefield: if that is harder than an ordinary floor, War is harder than these figures say.
+
 The owner, 2026-10-16, verbatim: "The only quest dungeons that will be sieges are Wars. So this should be fine and provide the player with a bit of an incentive to address them asap." And, the same day: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type."
 
   
@@ -8345,15 +8468,31 @@ Chaotic Resolutions mean dungeons can have completely unpredictable outcomes whe
 
 ## **The Void**
 
-Void dungeons accumulate void stacks on cities. When stacks reach a threshold, the city is permanently erased from the game world and cannot be reclaimed. Players must deploy void countermeasures, complete 5 Sealing Rituals, and ultimately defeat the Void Nexus.
+Void dungeons accumulate void stacks on cities. When stacks reach a threshold, the city is permanently erased from the game world and cannot be reclaimed. Players must complete 5 Sealing Rituals and ultimately defeat the Void Nexus. A death in the Void's Quest dungeon is its timer running out, as in every Quest dungeon, so it adds the same void stacks to the city as that hit would. ("Void countermeasures" were named here until 2026-12-23 and never described; clearing the Void's dungeons, which takes stacks off a city, does that work.)
 
-An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its city, by which third of its depth range it was rolled in, and does no damage to the city's defences or population. At 10 stacks the city is erased. A city that falls with fewer than 10 is not erased and can be retaken, and retaking it clears its stacks. A Void Siege's daily bite is still damage. The Void's Quest dungeon, the Hollow, loses one floor a day from the day after it appears, down to half its depth (rounded up), so it becomes quicker to walk and worth less the longer it stands; its timer does not change. Its hit adds void stacks instead of damage: 1 at its full depth, rising evenly to 3 at its smallest, and no single hit can erase a city that has fewer than 8 stacks. The owner, 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time." The thirds and the Siege were ruled by the coordinating session the same day. The retaking was too, and since 2026-12-21 it is the owner's own ruling, verbatim: "They should be able to be retaken, as they weren't consumed by the void. Otherwise you could have one void stack when the city falls and lose it forever." Built in the simulation since 2026-10-18 and in the game since 2026-10-22.
+An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its city, by which third of its depth range it was rolled in, and does no damage to the city's defences or population. At 10 stacks the city is erased. A city that falls with fewer than 10 is not erased and can be retaken, and retaking it clears its stacks. A Void Siege's daily bite is still damage. The Void's Quest dungeon, the Hollow, adds void stacks instead of damage each time its timer runs out: 1 the first time, 2 the second and 3 from then on, and no single hit can erase a city that has fewer than 8 stacks. It has four floors; what the player does on them is described below. (Until 2026-12-23 it had 20 to 50 floors, lost one a day down to half of them, and its hit grew with the floors it had lost.) The owner, 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time." The thirds and the Siege were ruled by the coordinating session the same day. The retaking was too, and since 2026-12-21 it is the owner's own ruling, verbatim: "They should be able to be retaken, as they weren't consumed by the void. Otherwise you could have one void stack when the city falls and lose it forever." Built in the simulation since 2026-10-18 and in the game since 2026-10-22.
+
+**The Hollow is four floors, and the player holds two seals on each.** The project owner, 2026-12-23, on a page that offered carrying a light or holding seals, verbatim: "I think I like the idea of having to find and hold seals while waves of enemies come at you. The seals should be pretty small so you have to remain on them, like 4m and then your progress drains while you're off of it." And later that evening: "Let's make it so you have to hold the seals for 2 minutes each and send a wave every 30 seconds that gets progressively stronger. If they step off and come back on below a previous wave threshold it doesn't trigger it again." And: "I agree, 2 seals". No city or tree upgrade changes the four floors.
+
+- Two seals lie on each floor, apart from each other, from the entrance and from the stairs, each near one of the floor's three lights where there is room. They are on the floor map from the start and may be held in either order. They hold the stairs shut; the last one opens them.
+- A seal is a circle 4 meters across. It is held while the middle of the player's body is over it, in a leap too. Only the player holds it: no minion, trap or gadget does, and area of effect does not change its size.
+- 120 seconds of standing on it shut it. Off it the progress falls as fast as it rose, down to nothing. A shut seal stays shut for this walk.
+- Four waves come for each seal, each of them once, however often the progress falls and rises again: 20 creatures as it is first stepped on, 30 at 30 seconds of progress with at least 2 Heralds, 40 at 60 seconds with at least 4 Heralds, and 50 at 90 seconds with at least 4 Heralds and one Boss. They are the floor's own kinds. They climb out of 4, 6, 8 and 10 cracks that open 8 to 12 meters from the seal on all sides, five out of each within two seconds, 1.5 seconds after a mark on the ground, and come straight for the player.
+- At most 60 creatures of the waves are alive at once. The others wait below and climb out as soon as there is room; none is lost. The seal shuts at 120 seconds whether they are dead or not.
+- While a seal is held and no creature of a wave is left, a voidling rises every second, never more than ten alive at once. They pay nothing. The floor's lights take clinging ones off, and so does a shut seal, as it shuts and from then on.
+- Half of an ordinary floor's creatures stand on the floor. The waves come on top of them, with ordinary loot and experience.
+- On the last floor the boss sleeps from the start: it does nothing, cannot be hurt and is nobody's target. The last seal wakes it within 2 seconds. Its death ends the dungeon.
+- Stepping off a seal or leaving the dungeon costs the city nothing. The city takes void stacks when the dungeon resolves: when its timer runs out, and when the player dies in it. Nothing done on a walk is kept after a death or for the next walk.
+- How far a seal is shut is seen on the seal itself, whose lids close and open again. Over the game stand the number of seals shut and a thin bar for a seal that is neither open nor shut, with a mark where each of the next three waves comes, dark once it has come.
+- No floor of a Hollow has chasms, which would let the player pass the seals. Four dungeon modifiers are never drawn for one because they keep the player from the seals: Lightforged Walls, Those in the Dark, Supply Lines and, at tier 1, the Demonic Guide.
+
+**Every Quest dungeon whose floors are finished one by one pays for each of them**: one item, one rarity below the tier's best, where the floor was finished. That is the Hollow's floors, beside the last seal, and a Rift's floors with an altar, once the altar and the boss have fallen. The last floor pays nothing more, because its boss already drops what the last boss of any dungeon is sure to drop. Death's Quest dungeon is one fight and pays as before. Ruled by the coordinating session, 2026-12-23: four floors give far less loot on the way than the 20 to 50 floors before.
 
 Clearing the Void's dungeons takes void stacks off the city they stand on, while that city stands: clearing an ordinary Void dungeon removes 1, and clearing a Hollow removes 3. A city that has fewer goes to none, never below, and nothing carries over to another city. Only a clear removes them: a dungeon that leaves the map any other way removes none. A city that has fallen keeps its stacks until it is retaken. A city erased by its tenth stack never comes back and has no Fallen City dungeon. The owner, 2026-12-21, verbatim: "I can agree with the how to remove void stacks part, however once a city is lost to the void, it's gone forever. It doesn't get the fallen city dungeon mechanic like the rest do." Built in the game and the simulation.
 
   
 
-**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. The way out is in the middle too, and is not there until the boss is dead. From the player's first action to the end of the fight it pulls the player towards the middle at 1 meter a second, and a lit seal stops the pull, as an immunity to crowd control does. Its attacks are each marked on the floor first. Smash, at a player within 6 meters, hits a third of a circle in front of it, and every third Smash hits all the way round it. Black Shot, at a player further away, is one slow ball that flies down a marked lane to the wall. Erase, three times in every 30 seconds, marks a tenth of the room on the player, a wedge from the middle to the wall, which then hurts to stand on for 30 seconds; the floor is never removed, and one lit seal is always left clear of it. Devour hits every 30 seconds, and the boss bar counts down to it. The lit seals flash for 5 seconds, everything in the room is dragged towards the middle at 3.5 meters a second for 2 seconds while the whole floor is marked, and then everything that is not on a lit seal is hit; the boss rests for 3 seconds after it. The seal the player used, or the lit one nearest them if they used none, is then dark for 90 seconds, so two seals are always lit. A dark seal is ordinary floor. An arrow at the edge of the screen points at each lit seal that is out of sight. Devour's hit is 1200% of the boss's weapon damage and meets the player's defenses like any other. On a character at the end of difficulty tier 1 it takes a third of maximum health, 85% on a critical strike, so it does not kill one at full health. At 60% of its health it roars for 2.5 seconds, taking 90% less damage meanwhile, and again at 25%; from the second roar Erase marks a second wedge straight across the room from the first. From 60% of its health its voidlings join: each Devour raises one Voidling out of each dark seal, the seal it has just put out among them, so three at most. It climbs for 1.5 seconds, in which it neither strikes nor clings and can be struck, and then runs at the player. One that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal, which takes all of them off at once. When the Void Nexus dies its voidlings die with it, those that cling fall off, and none of them pays anything. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Its loot is moved off the way out, which takes the player on contact. A fight left and loaded again goes on at the player's first action from the second it was saved, with the same seals dark, and from before a Devour's warning if one had begun; its burning wedges are gone. The whole fight is built since 2026-12-22, and since then the Void Nexus is the boss of the Void's arena in a campaign as well as in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
+**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. Between its attacks it turns at 120 degrees a second, so a player who dashes past it stands behind it for up to a second and a half; while it winds up an attack it turns just so fast that it looks at the marked place when the blow falls, at most 180 degrees a second (ruled by the coordinating session on 2026-12-23). The way out is in the middle too, and is not there until the boss is dead. From the player's first action to the end of the fight it pulls the player towards the middle at 1 meter a second, and a lit seal stops the pull, as an immunity to crowd control does. Its attacks are each marked on the floor first. Smash, at a player within 6 meters, hits a third of a circle in front of it, and every third Smash hits all the way round it. Black Shot, at a player further away, is one slow ball that flies down a marked lane to the wall. Erase, three times in every 30 seconds, marks a tenth of the room on the player, a wedge from the middle to the wall, which then hurts to stand on for 30 seconds; the floor is never removed, and one lit seal is always left clear of it. Devour hits every 30 seconds, and the boss bar counts down to it. The lit seals flash for 5 seconds, everything in the room is dragged towards the middle at 3.5 meters a second for 2 seconds while the whole floor is marked, and then everything that is not on a lit seal is hit; the boss rests for 3 seconds after it. The seal the player used, or the lit one nearest them if they used none, is then dark for 90 seconds, so two seals are always lit. A dark seal is ordinary floor. An arrow at the edge of the screen points at each lit seal that is out of sight. Devour's hit is 1200% of the boss's weapon damage and meets the player's defenses like any other. On a character at the end of difficulty tier 1 it takes a third of maximum health, 85% on a critical strike, so it does not kill one at full health. At 60% of its health it roars for 2.5 seconds, taking 90% less damage meanwhile, and again at 25%; from the second roar Erase marks a second wedge straight across the room from the first. From 60% of its health its voidlings join: each Devour raises one Voidling out of each dark seal, the seal it has just put out among them, so three at most. It climbs for 1.5 seconds, in which it neither strikes nor clings and can be struck, and then runs at the player. One that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal, which takes all of them off at once. When the Void Nexus dies its voidlings die with it, those that cling fall off, and none of them pays anything. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Its loot is moved off the way out, which takes the player on contact. When the fight begins the camera moves back to 12 meters by itself within a second, and at the end, or when the player dies or leaves the room, it returns to where it was; one turn of the mouse wheel during the fight and the distance is the player's own for the rest of it, the end included (the project owner, 2026-12-23). No other boss moves the camera. A fight left and loaded again goes on at the player's first action from the second it was saved, with the same seals dark, and from before a Devour's warning if one had begun; its burning wedges are gone. The whole fight is built since 2026-12-22, and since then the Void Nexus is the boss of the Void's arena in a campaign as well as in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
 
   
 
@@ -8550,7 +8689,13 @@ add are about one in fifteen of its depth.
 ### **What the player's clearing gives the bosses**
 
 **Every ordinary dungeon defeated is one contribution to the boss of the Cataclysm that sent it**, in place of one
-floor. Quest dungeons and retaken Dungeon Cities still do not count. The project owner's lean in #3037 was that
+floor. Retaken Dungeon Cities do not count. **Every Quest dungeon defeated takes one contribution off again** (the
+project owner, 2026-12-23): the newest one its own Cataclysm sent, whatever its sub-type, with all that the
+contribution gave, its item quantity included. When its Cataclysm has none, it takes the next one instead: that ordinary
+dungeon does not strengthen the boss, so the order of clearing does not matter. It never takes another Cataclysm's, nor one whose sender an old save did not record. The empire map says so
+after the clear: "It took the strength of one ordinary dungeon off the last boss of Death.", or "The next ordinary dungeon
+of Death will not strengthen its last boss."; the city screen says it before the dungeon is entered. The project owner's lean in
+#3037 was that
 dungeons defeated give "the boss health/damage/etc. Maybe a different stat based on what type of dungeon contributed."
 **Each contribution is sized to be worth +2% of the boss's danger**, and the defeated dungeon's sub-type decides the
 form it takes:

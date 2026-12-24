@@ -10,7 +10,7 @@ automation tests never run on a pull request; these checks read the data, the do
 WHAT IS CHECKED:
 
   1. the design still says "the four altars", and the game's count is four;
-  2. a Rift is a Quest dungeon Demonic sent, and Demonic's Quest dungeons are Elite;
+  2. a Rift is a Quest dungeon Demonic sent, and Demonic's Quest dungeons are Sacrificial (issue #3028);
   3. the altar floors the automation test expects, for 1 to 12 floors, are the ruling's, worked out here again from
      its sentence, and four floors give one a floor;
   4. the key the stairs' seal names and the key the floor panel lists are one text;
@@ -86,14 +86,14 @@ def test_the_design_says_four_altars_and_the_game_counts_four() -> None:
 # 2. What a Rift is
 # --------------------------------------------------------------------------
 
-def test_a_rift_is_a_quest_dungeon_demonic_sent_and_demonics_quest_dungeons_are_elite() -> None:
+def test_a_rift_is_a_quest_dungeon_demonic_sent_and_demonics_quest_dungeons_are_sacrificial() -> None:
     surge = code(SOURCE / "CataclysmEmpire" / "Empire" / "CataclysmSurge.cpp")
     rift = body(surge, "bool FCataclysmDungeon::IsARift() const")
     assert "Type == ECataclysmDungeonType::Quest" in rift
     assert "Cataclysm == ECataclysmType::Demonic" in rift
     assert "SubType" not in rift, "a Rift is told by its sender, not its sub-type, which an ordinary dungeon can roll"
     sub_type = body(surge, "ECataclysmDungeonSubType UCataclysmSurgeScheduler::QuestSubTypeFor(")
-    assert "case ECataclysmType::Demonic: return ECataclysmDungeonSubType::Elite;" in sub_type
+    assert "case ECataclysmType::Demonic: return ECataclysmDungeonSubType::Sacrificial;" in sub_type
 
 
 # --------------------------------------------------------------------------
@@ -142,7 +142,9 @@ def test_the_rule_state_carries_the_fallen_altars_both_ways() -> None:
     assert "Out.RiftAltarsDestroyed.Add(Index);" in gathered
     restored = body(mode, "void ACataclysmDungeonGameMode::RestoreFloorRuleState(")
     assert "for (const int32 Index : State.RiftAltarsDestroyed)" in restored
-    assert "Altar->Destroy();" in restored
+    assert "DungeonGameModeBreakForALoad(RiftAltarsHere[Index].Get());" in restored
+    # WHICH TAKES THE ALTAR AWAY, and since 2026-12-23 leaves its wreck there.
+    assert "Thing->Destroy();" in body(mode, "void DungeonGameModeBreakForALoad(")
 
 
 def test_every_chain_test_adds_the_new_steps_write() -> None:

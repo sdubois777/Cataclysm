@@ -13905,7 +13905,8 @@ bool FCataclysmNecrosisRiseRowTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("it lasts the 10 seconds the row rolled"), Imp->GetLifeSpan(), 10.0f, 0.01f);
+	TestEqual(TEXT("it lasts the 10 seconds the row rolled after it has risen"), Imp->GetLifeSpan(),
+			  10.0f + ACataclysmMinion::SecondsToRise(TEXT("Imp"), /*bRaisedByARule=*/true), 0.01f);
 	return true;
 }
 
@@ -19365,24 +19366,7 @@ bool FCataclysmLeechScopedToAnAilmentTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	// AND THE CREATURE WALKS WHILE IT BLEEDS, because a bleed ticks only while its target moves. Issue #918, ruled
-	// 2026-10-31. A creature is sampled every 0.25 s by its own step, and a sample that finds it where it stood says it
-	// stopped, so a single note would not last: it is put 10 cm further along +Y and told so on every 0.05 s step, as
-	// `CataclysmDotOnAMovingTargetTests.cpp` walks its creatures. The two ticks in these 2.5 s are inside the four
-	// seconds of movement a bleed ticks for.
-	UCataclysmAbilitySystemComponent* Walking =
-		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
-	if (!TestNotNull(TEXT("set-up: the creature's ability system, to say it is walking"), Walking))
-	{
-		return false;
-	}
-	for (int32 Step = 0; Step < 50; ++Step)
-	{
-		Target->SetActorLocation(Target->GetActorLocation() + FVector(0.0f, 10.0f, 0.0f));
-		Walking->NoteMovedMetres(0.1f);
-		CataclysmTestWorld::RunClock(World, 0.05f, 0.05f);
-	}
-	TestTrue(TEXT("set-up: the creature reads as moving"), Walking->IsMoving());
+	CataclysmTestWorld::RunClock(World, 2.5f);
 	TestTrue(TEXT("a bleed's ticks start a payment"), Wearer.AbilitySystem->GetLeechPayments().Num() > 0);
 	return true;
 }
@@ -26197,6 +26181,8 @@ namespace CataclysmNineMoreRowsTest
 				"tools/generate_datatable_assets.py"), Who));
 			return nullptr;
 		}
+		// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+		Made->StandsReady();
 		return Test.TestTrue(*FString::Printf(TEXT("set-up, %s: the Bolt Turret is a gadget"), Who), Made->IsGadget())
 			? Made : nullptr;
 	}
