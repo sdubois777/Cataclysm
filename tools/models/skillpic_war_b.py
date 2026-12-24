@@ -307,7 +307,6 @@ def proximity_mine():
     out = np.stack((np.cos(rng.uniform(0, 6.28, 34)), rng.uniform(-0.7, 0.3, 34), rng.uniform(-0.5, 0.9, 34)), 1)
     out /= np.linalg.norm(out, axis=1, keepdims=True)
     w.chips(rng, middle + out * rng.uniform(26, 48, 34)[:, None], rng.uniform(1.0, 3.0, 34))
-    w.spark_fan(rng, middle, out[:22], rng.uniform(24, 40, 22), 0.34, 0.8)
     s.fuel_only(corners * 2.4 + middle + (0, 14, 0), faces, back=0.9)
     many = 150
     t, x = rng.uniform(0, 1, many), rng.normal(0, 1, many)
@@ -529,7 +528,6 @@ def armor_piercing_bolt():
     out /= np.linalg.norm(out, axis=1, keepdims=True)
     hole = np.array((8.0, -6, 2))
     w.chips(rng, hole + out * rng.uniform(12, 44, 26)[:, None], rng.uniform(1.0, 3.6, 26))
-    w.spark_fan(rng, hole + (0, -6, 0), out[:18], rng.uniform(8, 22, 18), 0.32)
     w.flash(hole + (4, -14, 6), 3e3, 3)
     w.lights((0, 0, 0), 85, 1.35)
     s.straight_view(112, (0, 0, 0), 4)
@@ -726,7 +724,6 @@ def recoil_dash():
     w.clods(rng, foot + np.stack((78 * t * np.cos(a), rng.normal(0, 9, many), 84 * t * np.abs(np.sin(a))), 1), rng.uniform(1.2, 7, many) * (1.2 - 0.6 * t), 1.9)
     out = w.fan(rng, 24, 10, 170)
     w.chips(rng, foot + out * rng.uniform(34, 84, 24)[:, None], rng.uniform(1.6, 4.4, 24))
-    w.spark_fan(rng, foot, out[:20], rng.uniform(24, 52, 20), 0.6)
     corners, faces = s.rock(rng, 12)
     s.fuel_only(corners * (1.5, 1, 1) + foot + (0, 8, 8), faces, back=1.0)
     w.flash(foot + (0, -24, 18), 3.0e4, 8)
@@ -864,7 +861,6 @@ def unchained_fury():
     for spot in ((-24, -14, 24), (26, -14, 28), (34, -16, -6), (-34, -10, -10)):
         cc, ff, _ = tube_mesh(np.stack((3.2 * np.cos(np.linspace(0.5, 5.6, 24)), 0 * np.linspace(0, 1, 24), 4.6 * np.sin(np.linspace(0.5, 5.6, 24))), 1) @ _rotation(rng.uniform(0, 360, 3)).T + spot, np.full(24, 1.15), 10)
         kit.new_mesh("link", cc, ff).data.materials.append(w.steel(1.7))
-    w.spark_fan(rng, wrist + (0, -14, 0), w.fan(rng, 18, 0, 360), rng.uniform(5, 14, 18), 0.3)
     w.lights((0, 0, 0), 72, 1.4)
     s.straight_view(94, (0, 0, -2))
 

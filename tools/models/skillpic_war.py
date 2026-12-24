@@ -74,7 +74,6 @@ def rending_strike():
     spots = [(-14, -26, 27), (9, -28, 30), (24, -24, 12), (-22, -27, 3), (14, -27, -16), (-9, -28, -22)]
     w.put_plates(rng, spots, [_rotation((rng.uniform(-30, 30), rng.uniform(-60, 60), rng.uniform(-35, 35))) for _ in spots], rng.uniform(0.55, 0.85, 6), 1.5)
     hit = np.array((14.0, -22, 9))
-    w.spark_fan(rng, hit, w.fan(rng, 16, -40, 100), rng.uniform(5, 13, 16), 0.26)
     way_ = w.fan(rng, 9, -110, -40, 0)
     drops(rng, hit + (10, 0, 0), way_, rng.uniform(0.8, 1.7, 9), rng.uniform(6, 26, 9), w.blood())
     w.lights((0, 0, 0), 80, 1.25)
@@ -111,8 +110,6 @@ def lunge():
     for z, wide in ((28, 5.5), (62, 4.5), (92, 3.5)):
         t = np.linspace(0, 1, 50)
         w.dust(np.stack((-34 - 90 * t, 10 + 0 * t, z + 2 * np.sin(6 * t)), 1), wide * np.interp(t, (0, 0.3, 1), (0.5, 1, 0.4)), 0.75)
-    rng = np.random.default_rng(4)
-    w.spark_fan(rng, tip - way * 6, w.fan(rng, 20, 90, 270), rng.uniform(8, 24, 20), 0.5)
     w.flash(tip + (-8, -14, 4), 3e3, 3)
     w.floor((0, 0), (170, 110), step=0.9)
     w.lights((0, 0, 70), 130, 1.5)
@@ -121,13 +118,26 @@ def lunge():
 
 def leg(turn=None, place=(0, 0, 0), big=1.0):
     """A thick leg from the hip to the foot, 90 cm tall, of anybody."""
-    f = Field((-20, -28, -2), (20, 18, 98), 0.7)
+    turn = (np.eye(3) if turn is None else turn) * big
+    f = Field((-20, -28, 38), (20, 18, 98), 0.6)
     f.add(Cone((0, 0, 92), (0, -4, 50), 12.5, 8.6), 0.2)
     f.add(Cone((0, -4, 50), (0, 3, 12), 8.4, 5.2), 2)
     f.add(Ball((0, 4, 34), (7.6, 7.4, 13)), 3)
     f.add(Ball((0, -8, 50), (6.6, 5.4, 7.4)), 2)
     f.add(Cone((0, 2, 7), (0, -20, 4), 6.0, 4.4), 3)
-    s.solid("leg", f, w.hide(1.6), (0.5, 6), (np.eye(3) if turn is None else turn) * big, place)
+    s.solid("trousers", f, s.cloth((0.040, 0.034, 0.028), (0.15, 0.13, 0.105), 0.5), (0.9, 5), turn, place)
+    boot = Field((-18, -30, -3), (18, 18, 52), 0.5)
+    boot.add(Cone((0, -2, 48), (0, 3, 12), 9.6, 6.6), 0.2)
+    boot.add(Ball((0, 5, 32), (8.0, 8.0, 13)), 3)
+    boot.add(Cone((0, 2, 6.5), (0, -20, 4.5), 7.0, 5.2), 3)
+    boot.add(Box((0, -8, -0.4), (6.6, 17, 1.6), 1.0), 0.4)
+    s.solid("boot", boot, w.leather(), (0.35, 5), turn, place)
+    a = np.linspace(0, 2 * np.pi, 40)
+    for z, y, r in ((46, -2, 10.0), (30, 1.5, 10.4), (14, 2.5, 7.4)):
+        strap = Field((-14, -16, z - 4), (14, 18, z + 4), 0.35)
+        for off in (-1.2, 0, 1.2):
+            strap.add(Tube(np.stack((r * np.cos(a), y + r * 1.04 * np.sin(a), z + off + 0 * a), 1), 0.75), 0.6)
+        s.solid("strap", strap, w.steel(1.1), (0.10, 2), turn, place)
 
 
 def skirmish():
@@ -190,28 +200,25 @@ def executioners_arc():
     sword_at(shapes.greatsword(), frame(way, (0.2, -0.95, 0.15)), end - way * 118, 0.92, 2.8)
     for x, y, turn, big in ((-36, 26, 40, 0.62), (4, 40, 0, 0.62), (44, 34, -30, 0.62)):
         w.enemy("pierced", _rotation((0, 0, turn)), (x, y, -58), big, 1.7)
-    rng = np.random.default_rng(3)
-    w.spark_fan(rng, (4, -30, -2), w.fan(rng, 16, 0, 360), rng.uniform(4, 13, 16), 0.3)
     w.lights((0, 0, 0), 95, 1.35)
     s.straight_view(134, (-2, 0, -3), 24)
 
 
 def warlords_decree():
-    """From above: the point has ripped a ring into the floor; its dust rolls outward, enemies lie round it, marked with chalk."""
+    """The point has ripped a ring into the floor round someone with a great sword; its dust rolls outward, enemies lie there, marked with chalk."""
     def ripped(x, y):
         r = np.hypot(x, y) + 2.2 * noise(np.stack((x, y, 0 * x), -1), 9, 3)
         return -8 * np.exp(-(((r - 52) / 3.4) ** 2)) + 3.4 * np.exp(-(((r - 58.5) / 3.6) ** 2)) + 2.0 * np.exp(-(((r - 46) / 3) ** 2))
-    w.floor((0, 0), (130, 130), extra=ripped, step=0.7, cell=15)
+    w.floor((0, 0), (150, 140), extra=ripped, step=0.7, cell=15)
     things, grips = person("turns", _rotation((0, 0, 20)))
-    moved(things, kit.Matrix.Scale(0.55, 4))
+    moved(things, kit.Matrix.Scale(0.74, 4))
     way = np.array((0.74, -0.62, -0.25))
-    sword_at(shapes.greatsword(), frame(way, (0.6, 0.7, 0.2)), grips["r"][1] * 0.55, 0.55, 3.0)
+    sword_at(shapes.greatsword(), frame(way, (0.6, 0.7, 0.2)), grips["r"][1] * 0.74, 0.74, 3.0)
     rng = np.random.default_rng(8)
     chalk = s.cloth((0.52, 0.51, 0.49), (0.82, 0.81, 0.79), 0.1)
-    for k in range(6):
-        a = 2 * np.pi * k / 6 + 0.35
-        spot = np.array((90 * np.cos(a), 90 * np.sin(a), 6))
-        things = w.enemy("pierced", _rotation((0, 0, np.degrees(a) - 90)) @ _rotation((78, 0, 0)), spot, 0.42, 1.9)
+    for k, a in enumerate(np.radians((160, 214, 262, 312, 18))):
+        spot = np.array((98 * np.cos(a), 98 * np.sin(a), 8))
+        things = w.enemy("pierced", _rotation((0, 0, np.degrees(a) - 90)) @ _rotation((78, 0, 0)), spot, 0.58, 1.9)
         c = body_points(things)
         top = c[c[:, 2] > np.quantile(c[:, 2], 0.80)]
         near = top[np.abs((top - top.mean(0)) @ np.array((np.cos(a), np.sin(a), 0))) < 2.6]
@@ -225,7 +232,20 @@ def warlords_decree():
     r = rng.uniform(52, 64, 110)
     w.chips(rng, np.stack((r * np.cos(a), r * np.sin(a), rng.uniform(2, 9, 110)), 1), rng.uniform(0.8, 3.0, 110), w.stone(1.2))
     w.lights((0, 0, 0), 175, 1.7, 0.4)
-    kit.camera((0, -200, 395), (0, -3, 0), 25)
+    s.straight_view(236, (0, -8, 42), 36)
+
+
+def broken_slab(rng, half, turn, place, material):
+    """A thick piece of the floor, its rim broken all round; for the large ones, where the plain hull of a few points looks like a board."""
+    f = Field((-half[0] - 2, -half[1] - 2, -half[2] - 2), (half[0] + 2, half[1] + 2, half[2] + 2), 0.6)
+    f.add(Box((0, 0, 0), half, 1.2), 0.05)
+    for k in range(34):
+        a = 2 * np.pi * k / 34 + rng.uniform(-0.1, 0.1)
+        way = np.array((np.cos(a), np.sin(a)))
+        rim = way / np.max(np.abs(way))
+        r = rng.uniform(5, 15)
+        f.cut(Ball((*(rim * np.array(half[:2]) + way * r * rng.uniform(0.25, 0.75)), rng.uniform(-half[2], half[2])), (r, r, r * rng.uniform(0.7, 1.6))), 0.8)
+    s.solid("slab", f, material, (1.1, 6), turn, place)
 
 
 def leaping_cleave():
@@ -233,10 +253,8 @@ def leaping_cleave():
     rng = np.random.default_rng(4)
     sword_at(shapes.greatsword(), frame((0.02, 0.10, -1), (0.35, -0.95, 0)), (0, -6, 110), 0.95, 2.8)
     for side in (-1, 1):
-        outline = np.array(((-26, -46), (20, -48), (32, -20), (30, 26), (12, 47), (-20, 44), (-33, 12)), float) * (1, 1.05)
-        outline = outline * (1, 1) + rng.uniform(-3, 3, (7, 2))
         turn = _rotation((0, 0, side * -14)) @ _rotation((0, side * 62, 0)) @ _rotation((0, 0, 90))
-        s.slab(rng, outline, 15, turn, np.array((side * 40.0, 8, 31)), w.stone(1.25))
+        broken_slab(rng, (31, 49, 8), turn, np.array((side * 40.0, 8, 31)), w.stone(1.4))
     for _ in range(26):
         side = rng.choice((-1, 1))
         corners, faces = s.rock(rng, rng.uniform(2, 8))
@@ -296,8 +314,6 @@ def shield_bash():
     turn = _rotation((0, 0, -34)) @ _rotation((-16, 27, 0))
     w.put_shield(turn, (-20, -13, -16), 0.88, 3, 1.35)
     hit = np.array((4.0, -20, 21))
-    rng = np.random.default_rng(3)
-    w.spark_fan(rng, hit, w.fan(rng, 26, 10, 175), rng.uniform(6, 20, 26), 0.32)
     w.flash(hit + (0, -8, 3), 2.6e3, 3)
     w.dust(np.array(((-2, 12, 18), (4, 14, 26), (12, 14, 34.0))), (6, 9, 6), 0.7)
     w.lights((0, 0, 0), 85, 1.3)
@@ -365,7 +381,6 @@ def braced_guard():
     w.put_shield(_rotation((-4, 5, -8)), (0, 0, -8), 1.12, 9, 1.4)
     rng = np.random.default_rng(3)
     hit = np.array((14.0, -14, 13))
-    w.spark_fan(rng, hit, w.fan(rng, 24, -30, 200), rng.uniform(6, 20, 24), 0.34)
     w.flash(hit + (0, -10, 3), 2.6e3, 3)
     spots = np.stack((rng.uniform(-46, 48, 14), rng.uniform(-30, -16, 14), rng.uniform(-30, 44, 14)), 1)
     w.chips(rng, spots, rng.uniform(1.0, 2.6, 14))
@@ -382,8 +397,9 @@ def fortress():
         out = np.array((np.cos(a), np.sin(a), 0))
         w.put_shield(_rotation((0, 0, np.degrees(a) + 90)) @ _rotation((-9 + 3 * (k % 2), 0, 0)), out * (75 + 4 * (k % 2)) + (0, 0, 40), 0.94, 4, 1.15 + 0.15 * (k % 2))
     rng = np.random.default_rng(2)
-    for foot in ((-46, -66, 70), (40, -70, 58)):
-        w.spark_fan(rng, foot, w.fan(rng, 12, 20, 160), rng.uniform(8, 22, 12), 0.55)
+    for foot in ((-46, -70, 70), (40, -74, 58)):
+        # BLOCKED BLOWS fly back as iron scraps.
+        w.chips(rng, np.array(foot) + w.fan(rng, 16, 10, 170) * rng.uniform(4, 34, 16)[:, None], rng.uniform(1.0, 3.6, 16))
     w.ground((0, 0), (160, 130), step=0.9)
     w.ring_of_dust((0, 0, 4), 98, 9, 0.5, 0.35)
     w.lights((0, 0, 70), 150, 1.4)
@@ -441,8 +457,6 @@ def cleaving_blow():
     s.solid("torn", w.loose_plate(12), w.steel(1.55), (0.12, 2.4), turn, (13, -21, 5))
     way = np.array((-0.55, -0.30, 0.78))
     iron_weapon(shapes.axe(), frame(way, (-0.72, 0.35, -0.55)), np.array((51.0, -24, -36)), 1.12, 2.7)
-    hit = np.array((14.0, -27, 14))
-    w.spark_fan(rng, hit, w.fan(rng, 18, 20, 200), rng.uniform(5, 15, 18), 0.3)
     a = np.linspace(0, 1, 20)
     c, fc, _ = tube_mesh(np.stack((-9 + 5 * np.sin(4 * a), -15 + 0 * a, 28 - 56 * a), 1), 1.5 * np.sin(np.pi * a) + 0.2, 10)
     kit.new_mesh("cut", c, fc).data.materials.append(w.blood())
@@ -487,7 +501,6 @@ def skull_splitter():
     out = w.fan(rng, 15, 15, 165)
     w.chips(rng, hit + out * rng.uniform(18, 44, 15)[:, None], rng.uniform(1.2, 3.2, 15))
     drops(rng, hit, w.fan(rng, 26, 10, 170), rng.uniform(0.7, 2.0, 26), rng.uniform(12, 42, 26), w.blood())
-    w.spark_fan(rng, hit + (0, -10, 4), w.fan(rng, 16, 20, 160), rng.uniform(5, 14, 16), 0.3)
     w.lights((0, 0, 0), 80, 1.3)
     s.straight_view(102, (4, 0, 1))
 
@@ -544,7 +557,7 @@ def thrown_axe():
             streak(p, 0.9, much, 0.35)
     rng = np.random.default_rng(5)
     w.enemy("pierced", _rotation((0, 0, 20)), corner + (-8, 12, -62), 0.72, 1.7)
-    w.spark_fan(rng, corner, w.fan(rng, 26, 0, 360), rng.uniform(6, 20, 26), 0.42)
+    w.spark_fan(rng, corner, w.fan(rng, 20, 0, 360), rng.uniform(4, 13, 20), 0.36)
     w.flash(corner + (0, -8, 0), 3e3, 3)
     w.lights((0, 0, 0), 85, 1.35)
     s.straight_view(106, (-3, 0, -3))
@@ -679,7 +692,6 @@ def spinning_axe():
     t, a = rng.uniform(0, 1, many), np.radians(rng.normal(150, 14, many))
     at = np.stack((6 + 62 * t * np.cos(a), rng.normal(6, 5 + 6 * t, many), 2 + 62 * t * np.sin(a)), 1)
     w.clods(rng, at, rng.uniform(0.7, 2.8, many), 1.8)
-    w.spark_fan(rng, (4, -6, 2), w.fan(rng, 16, 110, 175), rng.uniform(8, 22, 16), 0.4)
     q = np.linspace(0, 1, 30)
     w.dust(np.stack((-14 - 66 * q, 24 + 0 * q, 9 + 14 * q), 1), 8 + 7 * q, 0.75)
     w.lights((0, 0, 45), 95, 1.4)
@@ -712,7 +724,7 @@ def earthquake():
     """Floor slabs roll outward as one knee-high wave; in the middle broken slabs grind."""
     rng = np.random.default_rng(12)
     stuff = w.stone(1.3)
-    sites = rng.uniform((-110, -95), (110, 105), (150, 2))
+    sites = rng.uniform((-110, -95), (110, 105), (74, 2))
     for k in range(len(sites)):
         outline = np.clip(s.cell(sites, k), (-118, -100), (118, 112))
         middle = outline.mean(0)
@@ -720,10 +732,10 @@ def earthquake():
         if r > 112:
             continue
         out = middle / max(r, 1)
-        high = 27 * np.exp(-(((r - 63) / 15) ** 2)) + (rng.uniform(-3, 5) if r < 34 else 0)
-        slope = 27 * np.exp(-(((r - 63) / 15) ** 2)) * -2 * (r - 63) / 15**2
+        high = 25 * np.exp(-(((r - 66) / 19) ** 2)) + (rng.uniform(-3, 5) if r < 34 else 0)
+        slope = 25 * np.exp(-(((r - 66) / 19) ** 2)) * -2 * (r - 66) / 19**2
         tilt = np.degrees(np.arctan(slope)) * 0.95 + (rng.uniform(-20, 20) if r < 34 else 0)
-        s.slab(rng, (outline - middle) * 0.955, 9.0, _rotation((out[1] * tilt, -out[0] * tilt, rng.uniform(-3, 3))), np.array((*middle, high)), stuff)
+        s.slab(rng, (outline - middle) * 0.955, 9.0, _rotation((out[1] * tilt, -out[0] * tilt, rng.uniform(-3, 3))), np.array((*middle, high)), stuff, blunt=0.35)
     w.floor((0, 0), (150, 140), level=-16, step=1.2)
     for r, much in ((74, 0.55), (52, 0.45)):
         w.ring_of_dust((0, 0, 6), r, 6, much, 0.3)
@@ -793,10 +805,16 @@ def catapult_stone():
     """A boulder, wide as shoulders, has broken out of the floor and flies up; crumbs fall from it."""
     rng = np.random.default_rng(11)
     stuff = w.stone(1.4)
-    corners, faces = s.rock(rng, 33, (1.12, 0.95, 0.92), 0.8)
-    corners = shapes.roughened(corners, corners / np.linalg.norm(corners, axis=1, keepdims=True), 9, 1.8, 3)
     middle = np.array((9.0, 0, 21))
-    kit.new_mesh("boulder", corners @ _rotation((20, 30, 10)).T + middle, faces, smooth=False).data.materials.append(stuff)
+    boulder = Field((-42, -38, -36), (42, 38, 36), 0.7)
+    boulder.add(Ball((0, 0, 0), (37, 32, 31)), 0.1)
+    for _ in range(15):
+        # BROKEN SIDES: a very large ball cut out of it leaves a side that is nearly flat.
+        way = rng.normal(0, 1, 3)
+        way /= np.linalg.norm(way)
+        far = rng.uniform(70, 140)
+        boulder.cut(Ball(way * (far + rng.uniform(23, 30)), (far, far, far)), 0.8)
+    s.solid("boulder", boulder, stuff, (1.5, 7), _rotation((20, 30, 10)), middle)
     way = np.array((0.42, 0, 0.9))
     many = 90
     t = rng.uniform(0.35, 1.15, many)
