@@ -94,8 +94,9 @@ none of them settles a colour:
 | The Diver | `Serath/Skins/Tier1/Serath_Future/Meshes/Serath_Future` | Serath, mostly grey | `Skins/Tier1/Serath_Frost`, `Skins/Tier1/Serath_Gold` |
 | The Centurion | `Kwang/Skins/Tier2/Kwang_Manbun_Zombie/Meshes/KwangFrostwalker` | Kwang, all grey | `Meshes/KwangAlbino` (the proposal's guess, drawn dark with gold), `Skins/Tier2/Kwang_Manban` |
 
-**The two soldiers who pull Supply Lines' wagon wear `FengMao/Skins/Tier_1/Winter2016/Meshes/FengMaoWinter`** (2026-12-23),
-so that nobody takes them for the golden Legionary, an enemy. They are a picture and no creature. Nobody has looked at them.
+**The two soldiers who pull Supply Lines' wagon wear `FengMao/Meshes/FengMao_GDC`** (2026-12-24), the pack's plain skin,
+so that nobody takes them for the golden Legionary, an enemy; their weapon is hidden. They are a picture and no creature.
+Until then they wore `Skins/Tier_1/Winter2016/Meshes/FengMaoWinter`, which is a Christmas costume: green skin and snow.
 
 **The Void's Rift Duelist wears `Alien5Remake/Mesh/SK_Alien5Remake`** (step 5a of the Void plan, 2026-12-21), in the
 skin its mesh is saved with, the third of the pack's three; nobody has chosen between them. 93 bones, a sword in each

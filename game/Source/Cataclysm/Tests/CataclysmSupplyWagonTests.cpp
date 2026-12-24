@@ -885,9 +885,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonPartsTest,
 		return FString::Join(Names, TEXT(" "));
 	};
 	TestEqual(TEXT("whole"), SeenIn(ECondition::Whole),
-			  FString(TEXT("body cloth ropes wheel_back_left wheel_back_right wheel_front_left wheel_front_right")));
+			  FString(TEXT("body cloth rope_left rope_right wheel_back_left wheel_back_right wheel_front_left wheel_front_right")));
 	TestEqual(TEXT("damaged"), SeenIn(ECondition::Damaged),
-			  FString(TEXT("body_damaged cloth_damaged ropes wheel_back_left wheel_back_right_broken wheel_front_left wheel_front_right")));
+			  FString(TEXT("body_damaged cloth_damaged rope_left rope_right wheel_back_left wheel_back_right_broken wheel_front_left wheel_front_right")));
 	TestEqual(TEXT("broken"), SeenIn(ECondition::Broken), FString(TEXT("broken cloth_broken")));
 
 	int32 Wheels = 0;
@@ -960,6 +960,18 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 	{
 		OnlyItsOwnParts(ECataclysmWagonCondition::Whole);
 	}
+	for (int32 Which = 0; Which < UCataclysmSupplyWagonLook::AllParts().Num(); ++Which)
+	{
+		// EACH ROPE ENDS AT ITS SOLDIER'S SHOULDER, wherever his step has it.
+		const FCataclysmWagonPart& Part = UCataclysmSupplyWagonLook::AllParts()[Which];
+		if (Part.PulledBy != INDEX_NONE && Look->Soldier(Part.PulledBy))
+		{
+			const FVector End = Look->PartMesh(Which)->GetComponentTransform().TransformPosition(
+				FVector(UCataclysmSupplyWagonLook::RopeLongCm, 0.0, 0.0));
+			TestEqual(*FString::Printf(TEXT("%s ends at the shoulder of the one who pulls it"), Part.Name), End,
+					  Look->ShoulderOf(Part.PulledBy), 6.0f);
+		}
+	}
 	if (!DestroyTheWagon(*this, Scene))
 	{
 		return false;
@@ -984,6 +996,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 		TestTrue(TEXT("**and can be struck by nothing**"),
 				 Look->Soldier(Which)
 					 && Look->Soldier(Which)->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+		TestTrue(TEXT("**he has no weapon in his hands**"),
+				 Look->Soldier(Which)
+					 && Look->Soldier(Which)->IsBoneHidden(Look->Soldier(Which)->GetBoneIndex(UCataclysmSupplyWagonLook::SoldiersWeapon)));
 	}
 	return true;
 }

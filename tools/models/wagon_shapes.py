@@ -141,7 +141,7 @@ def running_gear(p, front=True, back=True):
 
 
 def drawbar(p):
-    """A short pole between two braces, with an iron ring at its tip: two soldiers pull at it on ropes (`ropes`)."""
+    """A short pole between two braces, with an iron ring at its tip: two soldiers pull at it on ropes (`drawn_ropes`)."""
     x, z = AXLES["front"]
     p.beam([(x - 8, 0, z + 6), (178, 2, 62)], (10, 7.5), (10, 7.5), cut=1.3, every=75, rough=0.2, chips=0.3)
     for sign in (-1, 1):
@@ -153,19 +153,38 @@ def drawbar(p):
     p.rope(np.column_stack((184 + 6.4 * np.cos(a), 2 + 1.8 * np.sin(a), 62 + 6.0 * np.sin(a))), 1.4, 6, surface="iron", closed=True)
 
 
-#: Where the two ropes are tied to the drawbar, and where they end, at the hips of the two who pull: the game may put a rope of its own between the ring and their hands instead.
+#: Where the two ropes are tied to the drawbar.
 RING = np.array((189.0, 2.0, 60.0))
+#: While it drives, the game draws a rope of its own from there to a shoulder of each who pulls, right and left: so long and so thick as it is made, and
+#: about where that shoulder is. 3.2 cm were not seen from the game's camera behind the men.
+ROPE_LONG, ROPE_HALF_THICK = 120.0, 2.3
+SHOULDERS = {"right": (290.0, -45.0, 138.0), "left": (301.0, 48.0, 138.0)}
+#: Where the loops of the ropes lie that were dropped on the floor.
 HANDS = ((221.0, -36.0, 92.0), (232.0, 39.0, 90.0))
 
 
-def ropes(p, lying=False):
-    """The two ropes they pull on: each knotted round the ring, and at its end laid back to a loop that goes over the shoulder, bound with cord. `lying`: dropped on the floor."""
+def drawn_ropes(at=lambda p: p):
+    """The two ropes they pull on, each a part of its own, straight along x from its knot at the ring: the game turns it to a shoulder and stretches it."""
+    made = {}
+    for k, (side, shoulder) in enumerate(SHOULDERS.items()):
+        p = Stack(713 + k)
+        p.rope([(0, 0, 0), (ROPE_LONG, 0, 0)], ROPE_HALF_THICK, 9, every=6, soft=0.02)
+        # THE KNOT: three turns round the rope, and beyond it the ring.
+        p.coil((-2.0, 0, 0), (1.0, 0, 0), 7.0, ROPE_HALF_THICK + 0.6, 3, 1.5, 7, 9)
+        tied = at((RING + (0, (k - 0.5) * 5, 0))[None])[0]
+        way = unit(np.array(shoulder) - tied)
+        made[f"rope_{side}"] = (p, tuple(tied), (0.0, -np.degrees(np.arcsin(way[2])), np.degrees(np.arctan2(way[1], way[0]))))
+    return made
+
+
+def ropes(p):
+    """The two ropes of the destroyed wagon, dropped on the floor: each at its end laid back to a loop that goes over the shoulder, bound with cord."""
     for k, hand in enumerate(HANDS):
-        hand = np.array(hand) * ((0.98, 1.1, 0) if lying else 1) + (0, 0, 1.9 if lying else 0)
-        start = np.array((189.0, 2, 4)) if lying else RING + (0, (k - 0.5) * 2.5, 0)
-        out = unit(hand - start) if not lying else unit((0.8, 0.6 - k, 0))
-        across = unit(np.cross(UP, out)) if lying else unit(np.array((0.15, 0.2, -1.0)) - out * (np.array((0.15, 0.2, -1.0)) @ out))
-        mid = (start + hand) / 2 + ((0, 9 - 14 * k, 0) if lying else (0, 0, -6))
+        hand = np.array(hand) * (0.98, 1.1, 0) + (0, 0, 1.9)
+        start = np.array((189.0, 2, 4))
+        out = unit((0.8, 0.6 - k, 0))
+        across = unit(np.cross(UP, out))
+        mid = (start + hand) / 2 + (0, 9 - 14 * k, 0)
         # THE LOOP: a drop, narrow where it is bound and wide where the shoulder goes through.
         a = np.linspace(0.0, 1.0, 13)[1:-1]
         loop = [hand + out * (31 * np.sin(np.pi * s) ** 0.8 + 3) + across * (-10.5 * np.sin(2 * np.pi * s) * (0.55 + 0.45 * np.sin(np.pi * s)) - 1.5 + 3 * s) for s in a]
@@ -177,9 +196,6 @@ def ropes(p, lying=False):
         end, away = hand - out * 11 + across * 2.0, unit(across * 0.35 - out)
         p.turned(end - away * 0.5, away, [(0, 1.7), (0.3, 2.0), (1.5, 2.0), (1.8, 1.7), (4.0, 2.3), (6.0, 2.9), (6.2, 1.0)], "strand", 8, 0.08)
         p.seized(hand - out * 7, hand - out * 1.5, across, 0.42, 6, (3.3, 1.95))
-        # THE KNOT at the ring: three turns round it and over themselves.
-        if not lying:
-            p.coil(start - (1.8, 0, 0) - AHEAD * 1.2, AHEAD, 4.4, 2.0, 2.3, 1.25, 6, 8)
 
 
 # the canvas and the sacks ------------------------------------------------------------------------------------------------------
@@ -362,7 +378,7 @@ PATCHED = {"front_right": 2, "back_left": 6}
 
 
 def whole():
-    body, cloth, pull = Stack(711), Stack(712), Stack(713)
+    body, cloth = Stack(711), Stack(712)
     bed(body)
     running_gear(body)
     drawbar(body)
@@ -375,8 +391,7 @@ def whole():
     body.dirty(soot=SOOT, least=0.1)
     body.rubbed(*RUBBED)
     body.drop_unseen(cloth)
-    ropes(pull)
-    return {"body": (body, NOWHERE, NOWHERE), "ropes": (pull, NOWHERE, NOWHERE), "cloth": (cloth, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (at, NOWHERE))}
+    return {"body": (body, NOWHERE, NOWHERE), **drawn_ropes(), "cloth": (cloth, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (at, NOWHERE))}
 
 
 #: The damaged wagon has tipped over the line between its front right and its back left wheel, onto what is left of the wheel at its right behind:
@@ -403,7 +418,7 @@ def moved(number, axis, degrees, to, spun=0.0):
 
 
 def damaged():
-    body, cloth, pull = Stack(741), Stack(742), Stack(713)
+    body, cloth = Stack(741), Stack(742)
     bed(body, sides=("open", "whole"), hoops=((0.0, 0.34), (0.42, 1.0), 1, 1), tail=False)
     running_gear(body)
     drawbar(body)
@@ -429,8 +444,7 @@ def damaged():
         spread(cloth, "canvas", lies, corners, cells, frayed=(lambda _: True,), sway=sway)
     cloth.move(0, leaning)
     cloth.looks = [leaning(one) - leaning(np.zeros((1, 3))) for one in cloth.looks]
-    ropes(pull)
-    return {"body_damaged": (body, NOWHERE, NOWHERE), "ropes": (pull, tuple(leaning(RING[None])[0] - RING), NOWHERE), "cloth_damaged": (cloth, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (leaning(at[None])[0], leaning_turn()), ("back_right",))}
+    return {"body_damaged": (body, NOWHERE, NOWHERE), **drawn_ropes(leaning), "cloth_damaged": (cloth, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (leaning(at[None])[0], leaning_turn()), ("back_right",))}
 
 
 def on_floor(p, first, deep=1.0):

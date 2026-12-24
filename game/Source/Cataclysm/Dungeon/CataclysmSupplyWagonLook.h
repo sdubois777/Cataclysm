@@ -34,6 +34,9 @@ struct FCataclysmWagonPart
 
 	/** How large a wheel is that turns as the wagon rolls, or nought. */
 	float WheelRadiusCm;
+
+	/** Which soldier pulls it, if it is a rope: it runs from its place to his shoulder. */
+	int32 PulledBy = INDEX_NONE;
 };
 
 /**
@@ -53,6 +56,12 @@ public:
 
 	static constexpr int32 Soldiers = 2;
 
+	/** The bone their weapon hangs on. They pull, so it is hidden. */
+	static const FName SoldiersWeapon;
+
+	/** How long a rope's file is, along +X from its knot. It is stretched to the shoulder. */
+	static constexpr float RopeLongCm = 120.0f;
+
 	/** It looks damaged below this share of its health, as every placed thing does. */
 	static constexpr float DamagedBelow = 0.5f;
 
@@ -65,6 +74,12 @@ public:
 
 	/** Where a soldier stands: in the loop at the end of a rope. */
 	static FVector PlaceOfSoldier(int32 Which);
+
+	/** Where the rope of this soldier ends, in the world: his outer shoulder, or about there while nobody is seen. */
+	FVector ShoulderOf(int32 Which) const;
+
+	/** Draws the ropes to where the shoulders are in this frame. */
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	/** Loads what is there and shows it whole. */
 	void Begin();
@@ -92,6 +107,7 @@ public:
 
 private:
 	void Draw();
+	void DrawTheRopes();
 	void PlaySoldiersClip();
 
 	UPROPERTY()

@@ -2,11 +2,14 @@
 
     python tools/placed_thing_shots.py run <worktree root> <a new or empty folder>
     python tools/placed_thing_shots.py rules <worktree root> <a new or empty folder>       # the altar, the gates and the seal at the stairs, and two bearers
+    python tools/placed_thing_shots.py blood <worktree root> <a new or empty folder>       # of the rules only the blood from four sides, and one bearer
     python tools/placed_thing_shots.py cost <worktree root> <a new or empty folder>
     python tools/placed_thing_shots.py read <a folder a run filled>        # the sheets again, without the game
 
 IT STARTS THE GAME, without a window and without sound, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build and
 after `tools/models/object_import.py`. The game quits by itself. Run `cost` while nothing else works on this machine.
+
+`--only SupplyWagon` after `run` shows only the things whose name begins so.
 
 WHAT COMES OUT: `<thing>_<state>_<sun or shade>_<game or near>.png`, from the game's own camera 8 m away and from 3 m, and in `<folder>/sheets`
 one sheet for each thing. Of the rules: `_stairs_` at the stairs of a real floor, and `_run_` for a creature that carries a quarter, also from its `side`. `CataclysmPlacedThingShots.cpp` says what is shown when.
@@ -32,18 +35,18 @@ SAYS = re.compile(r"(?:Display|Error|Warning): ((?:PLACED THING (?:SHOTS|COST)).
 
 
 #: What each kind of run adds to the command line, and the order of the lights and the eyes in the sheets.
-FLAGS = {"run": "", "rules": " -CataclysmPlacedRules", "cost": " -CataclysmPlacedCost"}
+FLAGS = {"run": "", "rules": " -CataclysmPlacedRules", "blood": " -CataclysmPlacedRules -CataclysmPlacedBlood", "cost": " -CataclysmPlacedCost"}
 LIGHTS, EYES = ("sun", "shade", "stairs", "run"), ("game", "near", "side")
 
 
-def play(root: pathlib.Path, folder: pathlib.Path, what: str) -> str:
+def play(root: pathlib.Path, folder: pathlib.Path, what: str, only: str = "") -> str:
     log = folder / "things.log"
     wait_until_nobody_plays()
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmPlacedThings={folder.as_posix()}" "-CataclysmPlacesFile={(root / "tools/models/object_places.json").as_posix()}"'
-        + FLAGS[what])
+        + FLAGS[what] + (f" -CataclysmPlacedOnly={only}" if only else ""))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
         time.sleep(1)
@@ -90,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         one = what.add_parser(word)
         one.add_argument("root", type=pathlib.Path)
         one.add_argument("folder", type=pathlib.Path)
+        one.add_argument("--only", default="", help="only the things whose name begins so; for `run`")
     what.add_parser("read").add_argument("folder", type=pathlib.Path)
     asked = parser.parse_args(argv)
     folder = asked.folder.resolve()
@@ -102,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     if any(folder.iterdir()):
         print(f"{folder} is not empty; a run needs a folder of its own")
         return 2
-    log = play(asked.root.resolve(), folder, asked.what)
+    log = play(asked.root.resolve(), folder, asked.what, asked.only)
     print("\n".join(SAYS.findall(log)))
     if asked.what != "cost":
         print(f"{sheets(folder)} sheets in {folder / 'sheets'}")
