@@ -44,7 +44,7 @@ struct FCataclysmWagonPart
  * owner approved both on 2026-12-23. ONLY A PICTURE: nothing here collides, has health or can be a target, and it knows no
  * rule. `ACataclysmSupplyWagon` tells it what to show.
  *
- * WITHOUT THE MODEL'S FILES it is a plain box, and without the soldiers' pack nobody is seen at the ropes.
+ * WITHOUT THE MODEL'S FILES it is a plain box, and without the soldiers' pack it rolls alone, with no ropes.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmSupplyWagonLook : public USceneComponent
@@ -56,8 +56,8 @@ public:
 
 	static constexpr int32 Soldiers = 2;
 
-	/** The bone their weapon hangs on. They pull, so it is hidden. */
-	static const FName SoldiersWeapon;
+	/** Whether a bone or a material of the soldiers' body, by its name, belongs to the sword or the shield. Neither is drawn. */
+	static bool IsHeld(const FString& Name);
 
 	/** How long a rope's file is, along +X from its knot. It is stretched to the shoulder. */
 	static constexpr float RopeLongCm = 120.0f;
@@ -75,7 +75,7 @@ public:
 	/** Where a soldier stands: in the loop at the end of a rope. */
 	static FVector PlaceOfSoldier(int32 Which);
 
-	/** Where the rope of this soldier ends, in the world: his outer shoulder, or about there while nobody is seen. */
+	/** Where the rope of this soldier ends, in the world: his outer shoulder. Without him the rope is not drawn. */
 	FVector ShoulderOf(int32 Which) const;
 
 	/** Draws the ropes to where the shoulders are in this frame. */

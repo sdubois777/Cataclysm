@@ -37,12 +37,16 @@ public:
 
 	/**
 	 * A PART OF A RULE'S MODEL ON A CREATURE'S BACK, upright on one that walks upright and flat on one that goes on four legs.
-	 * It moves with the chest. Asked again it changes nothing. `Middle` is the part's own middle in its file, its top is +Z,
+	 * It moves with the chest. ON THE CORRUPTED SENTINEL IT LIES ON HIS GUN, which his tail holds over his back: under it nobody
+	 * would see it. Asked again it changes nothing. `Middle` is the part's own middle in its file, its top is +Z,
 	 * and it is broadest away from the file's zero.
 	 */
 	static void PutOnTheBack(AActor& Who, const FString& Model, const FVector& Middle);
 	static void TakeOffTheBack(AActor& Who);
 	static UStaticMeshComponent* OnTheBackOf(const AActor& Who);
+
+	/** The middle of a quarter of the Infernal Seal, 80 cm from the seal's: `QUARTER` in `tools/models/gate_shapes.py`. */
+	inline static const FVector SealQuartersMiddle = FVector(56.6, -56.6, 17.0);
 
 	/** A part on a back is half as large as in its place, on a body of this height; on another it grows and shrinks with it. */
 	static constexpr float OnABackShare = 0.5f;

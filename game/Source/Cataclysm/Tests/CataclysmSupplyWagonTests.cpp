@@ -37,6 +37,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -882,6 +883,8 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonPartsTest,
 				Names.Add(Part.Name);
 			}
 		}
+		// THEIR ORDER IN THE TABLE means nothing.
+		Names.Sort();
 		return FString::Join(Names, TEXT(" "));
 	};
 	TestEqual(TEXT("whole"), SeenIn(ECondition::Whole),
@@ -951,7 +954,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 		for (int32 Which = 0; Which < UCataclysmSupplyWagonLook::AllParts().Num(); ++Which)
 		{
 			const FCataclysmWagonPart& Part = UCataclysmSupplyWagonLook::AllParts()[Which];
-			const bool bExpected = (Part.SeenIn & (1u << static_cast<uint8>(Condition))) != 0;
+			// A ROPE ONLY WITH THE ONE WHO PULLS IT.
+			const bool bExpected = (Part.SeenIn & (1u << static_cast<uint8>(Condition))) != 0
+				&& (Part.PulledBy == INDEX_NONE || Look->Soldier(Part.PulledBy));
 			TestTrue(*FString::Printf(TEXT("%s is seen or not, as its condition says"), Part.Name),
 					 Look->PartMesh(Which) && Look->PartMesh(Which)->IsVisible() == bExpected);
 		}
@@ -986,7 +991,7 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 	OnlyItsOwnParts(ECataclysmWagonCondition::Broken);
 	if (!Look->Soldier(0))
 	{
-		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonFengMao pack is absent, so the two soldiers are not "
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonGreystone pack is absent, so the two soldiers are not "
 														  "checked"));
 		return true;
 	}
@@ -996,9 +1001,51 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 		TestTrue(TEXT("**and can be struck by nothing**"),
 				 Look->Soldier(Which)
 					 && Look->Soldier(Which)->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
-		TestTrue(TEXT("**he has no weapon in his hands**"),
-				 Look->Soldier(Which)
-					 && Look->Soldier(Which)->IsBoneHidden(Look->Soldier(Which)->GetBoneIndex(UCataclysmSupplyWagonLook::SoldiersWeapon)));
+		if (USkeletalMeshComponent* Man = const_cast<USkeletalMeshComponent*>(Look->Soldier(Which)))
+		{
+			// NOTHING OF SWORD OR SHIELD IS DRAWN: each corner that moves with one of their bones wears a hidden material or
+			// moves with a hidden bone. In the pictures of 2026-12-24 Feng Mao's weapon was still there.
+			TSet<FName> Hidden;
+			int32 Corners = 0;
+			int32 Drawn = 0;
+			const FSkeletalMeshRenderData* Render = Man->GetSkeletalMeshRenderData();
+			for (int32 Level = 0; Render && Level < Render->LODRenderData.Num(); ++Level)
+			{
+				const FSkeletalMeshLODRenderData& Lod = Render->LODRenderData[Level];
+				const TArray<int32>& Map = Man->GetSkeletalMeshAsset()->GetLODInfo(Level)->LODMaterialMap;
+				const FSkinWeightVertexBuffer* Weights = Man->GetSkinWeightBuffer(Level);
+				for (int32 Section = 0; Weights && Section < Lod.RenderSections.Num(); ++Section)
+				{
+					const FSkelMeshRenderSection& Piece = Lod.RenderSections[Section];
+					const int32 Slot = Map.IsValidIndex(Section) && Map[Section] != INDEX_NONE ? Map[Section] : Piece.MaterialIndex;
+					const bool bWorn = Man->IsMaterialSectionShown(Slot, Level);
+					for (uint32 Corner = Piece.BaseVertexIndex; Corner < Piece.BaseVertexIndex + Piece.NumVertices; ++Corner)
+					{
+						for (uint32 Pull = 0; Pull < Weights->GetMaxBoneInfluences(); ++Pull)
+						{
+							const int32 Bone = Piece.BoneMap[Weights->GetBoneIndex(Corner, Pull)];
+							if (Weights->GetBoneWeight(Corner, Pull) > 0
+								&& UCataclysmSupplyWagonLook::IsHeld(Man->GetBoneName(Bone).ToString()))
+							{
+								++Corners;
+								Drawn += bWorn && !Man->IsBoneHidden(Bone) ? 1 : 0;
+								if (bWorn)
+								{
+									Hidden.Add(Man->GetBoneName(Bone));
+								}
+							}
+						}
+					}
+				}
+			}
+			TestTrue(TEXT("set-up: his body has a sword and a shield to hide"), Corners > 0);
+			TestEqual(TEXT("**nothing in his hands, near or far**"), Drawn, 0);
+			// WHAT ONLY THE BONES HIDE is said, because the bone alone did not do it before.
+			for (const FName& Bone : Hidden)
+			{
+				AddInfo(FString::Printf(TEXT("%s is hidden by its bone and not by its material"), *Bone.ToString()));
+			}
+		}
 	}
 	return true;
 }

@@ -14,7 +14,9 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Animation/AnimSequence.h"
 #include "Character/CataclysmBloomCharacter.h"
+#include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -27,6 +29,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -42,6 +45,7 @@
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmRuleModel.h"
 #include "Dungeon/CataclysmSupplyWagon.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Engine/DataTable.h"
@@ -54,6 +58,7 @@
 #include "NavAreas/NavArea_Obstacle.h"
 #include "NavModifierComponent.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmPlacedShapes.h"
@@ -2079,6 +2084,83 @@ bool FCataclysmPlacedThingsInfernalSealTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("a half leans on the blocks"), HeightOf(Seal, 5), 58.0f, 0.1f);
 		Stairs->AdvanceSteps(5.0f);
 		TestTrue(TEXT("and the stairs are up and free"), !Stairs->AreDown() && !Stairs->bWaitsForItsLid);
+	}
+	return true;
+}
+
+// ON THE SENTINEL'S BACK IT WAS INSIDE THE ROCK, 25 cm deep, and his tail and his gun were over it: nobody saw it. It lies on the
+// gun, and as he waits, walks and fires no rock beside it reaches higher than two thirds of its thickness.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsSentinelBearsTest,
+								 "Cataclysm.PlacedThings.TheQuarterOnASentinelLiesOverHisRockWhateverHeDoes",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsSentinelBearsTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* const Quarter = TEXT("/Game/Models/DemonicThings/SM_Demonic_InfernalSeal_quarter1.SM_Demonic_InfernalSeal_quarter1");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedSentinelCharacter* Sentinel =
+		World->SpawnActor<ACataclysmCorruptedSentinelCharacter>(FVector::ZeroVector, FRotator::ZeroRotator, Always);
+	USkeletalMeshComponent* Skin = Sentinel ? Sentinel->GetMesh() : nullptr;
+	const UStaticMesh* Iron = LoadObject<UStaticMesh>(nullptr, Quarter, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!TestNotNull(TEXT("a Sentinel"), Skin))
+	{
+		return false;
+	}
+	if (!Iron || !Skin->GetSkeletalMeshAsset() || !Sentinel->IdleAnimation || !Sentinel->JogAnimation || !Sentinel->BoltAnimation)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Sentinel's or the seal's files are not present: whether the quarter is seen on him"));
+		return true;
+	}
+	ACataclysmRuleModel::PutOnTheBack(*Sentinel, Quarter, ACataclysmRuleModel::SealQuartersMiddle);
+	const UStaticMeshComponent* Borne = ACataclysmRuleModel::OnTheBackOf(*Sentinel);
+	if (!TestNotNull(TEXT("he bears it"), Borne))
+	{
+		return false;
+	}
+	TestEqual(TEXT("which moves with his gun"), Borne->GetAttachSocketName(), FName(TEXT("gun")));
+
+	const FBox Size = Iron->GetBoundingBox();
+	const FSkeletalMeshLODRenderData& Render = Skin->GetSkeletalMeshRenderData()->LODRenderData[0];
+	// THE NEAREST DETAIL, whichever would be drawn.
+	Skin->SetForcedLOD(1);
+	for (UAnimSequence* Clip : {Sentinel->IdleAnimation.Get(), Sentinel->JogAnimation.Get(), Sentinel->BoltAnimation.Get()})
+	{
+		Skin->PlayAnimation(Clip, /*bLooping=*/true);
+		double Highest = -UE_BIG_NUMBER;
+		double LeastUp = 1.0;
+		for (int32 Moment = 0; Moment < 8; ++Moment)
+		{
+			Skin->SetPosition(Clip->GetPlayLength() * Moment / 8.0f, /*bFireNotifies=*/false);
+			Skin->TickAnimation(0.0f, /*bNeedsValidRootMotion=*/false);
+			Skin->RefreshBoneTransforms(nullptr);
+			TArray<FMatrix44f> Bones;
+			TArray<FVector3f> Bent;
+			Skin->CacheRefToLocalMatrices(Bones);
+			USkinnedMeshComponent::ComputeSkinnedPositions(Skin, Bent, Bones, Render, *Skin->GetSkinWeightBuffer(0));
+			const FTransform Lies = Borne->GetSocketTransform(NAME_None);
+			LeastUp = FMath::Min(LeastUp, Lies.GetUnitAxis(EAxis::Z).Z);
+			for (const FVector3f& Corner : Bent)
+			{
+				const FVector Spot = Lies.InverseTransformPosition(Skin->GetComponentTransform().TransformPosition(FVector(Corner)));
+				// WITHIN ITS OUTLINE, a quarter of a disc, and not what is far under it.
+				if (Spot.X > 4.0 && Spot.Y < -4.0 && Spot.Size2D() < 118.0 && Spot.Z > -60.0)
+				{
+					Highest = FMath::Max(Highest, Spot.Z);
+				}
+			}
+		}
+		const double Third = Size.GetSize().Z / 3.0;
+		TestTrue(*FString::Printf(TEXT("%s: its top is %.1f cm over the highest rock beside it, wanted %.1f (in its file's size)"),
+								  *Clip->GetName(), Size.Max.Z - Highest, Third),
+				 Highest > -60.0 && Size.Max.Z - Highest >= Third);
+		TestTrue(*FString::Printf(TEXT("%s: its face looks up, %.2f"), *Clip->GetName(), LeastUp), LeastUp > 0.9);
 	}
 	return true;
 }
