@@ -710,6 +710,7 @@ float ACataclysmEnemyCharacter::PlayDeathAnimation()
 	}
 
 	DiedWith = Clip;
+	FCataclysmEnemyVisuals::PlayDeath(*this, Clip->GetName());
 
 	// AT ITS AUTHORED SPEED. Nothing constrains a death to a window, unlike
 	// every other clip in this project, which has to fit inside a telegraph or

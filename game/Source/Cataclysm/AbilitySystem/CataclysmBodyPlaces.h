@@ -44,12 +44,15 @@ struct FCataclysmBodyPoint
 
 struct CATACLYSM_API FCataclysmBodyPlaces
 {
+	/** A body of our own names its muzzle itself, with a socket of this name, and needs no row for it. */
+	static const FName MuzzleSocket;
+
 	static TConstArrayView<FCataclysmBodyPlace> Table();
 
 	/**
 	 * A place on this creature as it stands now.
 	 *
-	 * A BODY WITH NO ROW FOR IT, with a model that lacks the bone, or with no model at all, which is every checkout without the bought
+	 * A BODY WITH NEITHER A ROW NOR A SOCKET FOR IT, with a model that lacks the bone, or with no model at all, which is every checkout without the bought
 	 * models, has it at a share of its own width and height (`ShareOfTheBody`), so an attack of a new body is seen at once and in about the
 	 * right place.
 	 */

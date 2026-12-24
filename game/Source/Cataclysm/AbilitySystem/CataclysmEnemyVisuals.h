@@ -25,6 +25,8 @@ enum class ECataclysmEnemyMoment : uint8
 	Strike,
 	/** On the floor under that, for `StaysSeconds`. */
 	Stays,
+	/** On the body, once, from the beginning of the death movement the row is named after. The effect holds its own delay. */
+	Dies,
 };
 
 /** Which figure an effect is drawn as large as. */
@@ -43,7 +45,7 @@ struct FCataclysmEnemyVisual
 {
 	/** Whose it is: the creature's row in `game/Data/EnemyArchetypes.csv`. A modifier's row can stand here in the same way. */
 	const TCHAR* Owner;
-	/** The attack's name in `EnemyAbilities()`, or `FCataclysmEnemyVisuals::Swing`. */
+	/** The attack's name in `EnemyAbilities()`, or `FCataclysmEnemyVisuals::Swing`. For `Dies`, how the death movement's name ends. */
 	const TCHAR* Name;
 	ECataclysmEnemyMoment Moment;
 	/** The effect's asset path. */
@@ -151,6 +153,9 @@ struct CATACLYSM_API FCataclysmEnemyVisuals
 
 	/** Draws an effect once at a place of its body. */
 	static void PlayOnTheBody(const ACataclysmCharacterBase& Attacker, FName Attack, ECataclysmEnemyMoment Moment);
+
+	/** Draws what belongs to the movement a creature dies with. It hurts nobody: a death has no blow. */
+	static void PlayDeath(const ACataclysmCharacterBase& Creature, const FString& Movement);
 
 	/** Which of those seen ends for one more at this distance: its index, `INDEX_NONE` when there is room, or `NotThisOne`. */
 	static constexpr int32 NotThisOne = -2;

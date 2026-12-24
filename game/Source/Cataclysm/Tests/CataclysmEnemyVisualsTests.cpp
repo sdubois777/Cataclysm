@@ -163,8 +163,8 @@ bool FCataclysmEnemyVisualsRowsTest::RunTest(const FString&)
 		{
 			continue;
 		}
-		TestTrue(What + TEXT(": it has such an attack"),
-				 FName(Row.Name) == FName(FVisuals::Swing)
+		TestTrue(What + TEXT(": it has such an attack, or it is a death"),
+				 FName(Row.Name) == FName(FVisuals::Swing) || Row.Moment == EMoment::Dies
 					 || Creature->EnemyAbilities().ContainsByPredicate([&Row](const FCataclysmEnemyAbility& A) { return A.Name == FName(Row.Name); }));
 		TestTrue(What + TEXT(": at least one may be seen"), Row.MostAtOnce > 0);
 		TestTrue(What + TEXT(": what is sized by a figure says how large it was made"),
@@ -423,6 +423,34 @@ bool FCataclysmEnemyVisualsSwingTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("on what it struck"), Strikes[0].At, Target->GetActorLocation(), 1.0f);
 	TestEqual(TEXT("without the burst every blow draws"), UCataclysmImpactEffect::TimesAsked, BurstsBefore);
+	return true;
+}
+
+CATACLYSM_ENEMY_VISUALS_TEST(FCataclysmEnemyVisualsDeathTest, "Cataclysm.EnemyVisuals.ADeathShowsWhatBelongsToItsMovement")
+
+bool FCataclysmEnemyVisualsDeathTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnemyVisualsTest;
+	FVisuals::FScopedTestAnswer Answer(true);
+	FCataclysmEnemyVisual Bursts{TEXT("Imp"), TEXT("Death_Bursts"), EMoment::Dies, TEXT("BurstsApart"), ECataclysmBodyPlace::Mouth};
+	Answer.InPlaceOfTheTable = Rows();
+	Answer.InPlaceOfTheTable.Add(Bursts);
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmImpCharacter* const Imp = Spawn<ACataclysmImpCharacter>(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("an Imp"), Imp))
+	{
+		return false;
+	}
+	FVisuals::PlayDeath(*Imp, TEXT("Imp_Death_Falls"));
+	TestEqual(TEXT("another death shows nothing"), Answer.Asked.Num(), 0);
+	FVisuals::PlayDeath(*Imp, TEXT("Imp_Death_Bursts"));
+	if (!TestEqual(TEXT("this one shows its own, once"), Answer.Asked.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with its file"), FString(Answer.Asked[0].Path), FString(Bursts.Path));
+	TestEqual(TEXT("at its place"), Answer.Asked[0].At, FCataclysmBodyPlaces::On(*Imp, ECataclysmBodyPlace::Mouth).Location(), 1.0f);
 	return true;
 }
 

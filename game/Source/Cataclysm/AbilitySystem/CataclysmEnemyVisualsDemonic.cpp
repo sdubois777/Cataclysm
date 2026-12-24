@@ -15,6 +15,7 @@ namespace CataclysmEnemyVisualRows
 		constexpr int32 ShotsAtOnce = 24;
 		constexpr int32 HandsAtOnce = 8;
 		constexpr int32 StrikesAtOnce = 8;
+		constexpr int32 DeathsAtOnce = 4;
 
 #define CATACLYSM_ENEMY_EFFECT(Name) TEXT("/Game/Effects/Systems/Enemies/" Name "." Name)
 
@@ -35,6 +36,8 @@ namespace CataclysmEnemyVisualRows
 			{Sentinel, SiegeBolt, EMoment::LetGo, CATACLYSM_ENEMY_EFFECT("NS_SiegeBolt_Fire"), EPlace::Muzzle, ESize::Made, 0.0f, HandsAtOnce},
 			{Sentinel, SiegeBolt, EMoment::Flight, CATACLYSM_ENEMY_EFFECT("NS_SiegeBolt_Flight"), EPlace::Muzzle, ESize::Made, 0.0f, ShotsAtOnce},
 			{Sentinel, SiegeBolt, EMoment::Strike, CATACLYSM_ENEMY_EFFECT("NS_SiegeBolt_Strike"), EPlace::Middle, ESize::Radius, ShotStrikesCm, StrikesAtOnce},
+			// ITS BARREL BURSTS, in one of its deaths. Only its own body has this movement, `tools/models/sentinel_clips.py`.
+			{Sentinel, TEXT("Death_Backfires"), EMoment::Dies, CATACLYSM_ENEMY_EFFECT("NS_Sentinel_Backfires"), EPlace::Muzzle, ESize::Made, 0.0f, DeathsAtOnce},
 		};
 	}
 

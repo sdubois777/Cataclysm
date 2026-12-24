@@ -62,6 +62,15 @@ def test_the_two_fireballs_can_be_told_apart():
     assert siege["Lump"]["material"] == "MI_FX_Chunk" and "falls" in siege["Drops"]
 
 
+def test_the_bursting_barrel_harms_nobody_and_is_soon_gone():
+    """Two seconds after the burst, by the coordinator's order of 2026-12-23. Nothing lies on the floor, where it would look like a warning."""
+    burst = ENEMIES.SYSTEMS["NS_Sentinel_Backfires"]
+    assert not [name for name, spec in burst.items() if "rate" in spec or spec.get("floor")]
+    assert max(spec.get("after", 0.0) + spec["life"][1] for spec in burst.values()) <= ENEMIES.BACKFIRES_AT + 2.0
+    assert ENEMIES.BACKFIRES_AT == 0.55
+    assert [name for name, spec in burst.items() if spec["after"] < ENEMIES.BACKFIRES_AT] == ["Coal"]
+
+
 def test_the_camera_and_the_script_name_the_same_scenes():
     text = (SOURCE / "CataclysmEnemyFilm.cpp").read_text(encoding="utf-8")
     there = re.findall(r'^\t\t\t\{TEXT\("(\w+)"\), ', text, flags=re.MULTILINE)

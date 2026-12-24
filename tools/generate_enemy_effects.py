@@ -179,10 +179,36 @@ SIEGE_STRIKE = {
              "speed": f"{AROUND} * (50.0 + rand(50.0)) + float3(0, 0, 30.0)", "drag": 1.6, "tilt": 180, "colour": f"{ASH} * 1.1",
              "alpha": "0.6 * (1.0 - {age})", "grow": f"0.45 + 0.85 * {EASE}", "behind": True},
 }
+#: THE BARREL BURSTS in the Sentinel's death `Death_Backfires`: a coal swells in the mouth, and at 0.55 s of the movement slag is thrown out of it.
+#: The smoke that follows comes out where the torn mouth is by then. Nothing lies on the floor, and all is gone two seconds after the burst.
+BACKFIRES_AT = 0.55
+SENTINEL_BACKFIRES = {
+    "Coal": {"material": "MI_FX_Glow", "burst": 2, "after": 0.15, "life": (0.42, 0.42), "wide": (44, 44), "tall": (44, 44), "at": "float3(0, 0, 0)", "follows": True,
+             "colour": f"({FIRE} * 0.8 + 0.2) * 8.0", "alpha": "{age} * (1.0 - pow({age}, 14.0))", "grow": "0.4 + 0.6 * {age}"},
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": BACKFIRES_AT, "life": (0.08, 0.08), "wide": (170, 170), "tall": (170, 170), "at": "float3(0, 0, 0)",
+              "colour": f"({FIRE} * 0.6 + 0.4) * 10.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Light": {"light": 420.0, "burst": 1, "after": BACKFIRES_AT, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)",
+              "colour": f"{FIRE} * 24.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0"},
+    "Slag": {"material": "MI_FX_Chunk", "burst": 16, "after": BACKFIRES_AT, "life": (0.6, 1.1), "wide": (14, 32), "tall": (16, 38), "at": f"{AROUND} * 12.0",
+             "speed": f"{AROUND} * (140.0 + rand(220.0)) + float3(0, 0, 150.0 + rand(170.0))", "drag": 0.7, "falls": -980, "tilt": 180, "spin": 560,
+             "colour": f"{FIRE} * 0.9", "alpha": "1.0 - pow({age}, 4.0)", "grow": "1.0 - 0.3 * {age}"},
+    "Drops": {"material": "MI_FX_Ember", "burst": 28, "after": BACKFIRES_AT, "life": (0.45, 1.0), "wide": (5, 11), "tall": (16, 34), "at": f"{AROUND} * 8.0",
+              "speed": f"{AROUND} * (160.0 + rand(260.0)) + float3(0, 0, 110.0 + rand(170.0))", "drag": 0.8, "falls": -980, "along": True,
+              "colour": f"({FIRE} * 0.85 + 0.15) * (6.0 + rand(7.0))", "alpha": "1.0 - pow({age}, 3.0)", "grow": "1.0 - 0.4 * {age}"},
+    "Fire": {"material": "MI_FX_Flame", "burst": 8, "after": BACKFIRES_AT, "life": (0.12, 0.28), "wide": (32, 52), "tall": (54, 92), "at": f"{AROUND} * 8.0",
+             "speed": f"{AROUND} * (120.0 + rand(110.0))", "drag": 4.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": "1.0 - {age}",
+             "grow": f"0.5 + 0.6 * {EASE}"},
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 14, "after": BACKFIRES_AT + 0.03, "life": (0.9, 1.7), "wide": (60, 104), "tall": (60, 104), "at": f"{AROUND} * rand(20.0)",
+              "speed": f"{AROUND} * (60.0 + rand(60.0)) + float3(0, 0, 60.0 + rand(60.0))", "drag": 1.4, "tilt": 180, "colour": SOOT,
+              "alpha": "0.92 * (1.0 - {age})", "grow": f"0.45 + 0.85 * {EASE}", "behind": True},
+    "Reek": {"material": "MI_FX_Smoke", "burst": 9, "after": BACKFIRES_AT + 0.3, "life": (0.7, 1.4), "wide": (40, 72), "tall": (40, 72), "at": f"{AROUND} * rand(12.0)",
+             "speed": f"{AROUND} * rand(26.0) + float3(0, 0, 70.0 + rand(60.0))", "drag": 0.8, "tilt": 180, "colour": SOOT,
+             "alpha": "0.85 * min(1.0, {age} * 6.0) * (1.0 - {age})", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
+}
 
 SYSTEMS = {"NS_Soulfire_Gather": SOULFIRE_GATHER, "NS_Soulfire_Flight": SOULFIRE_FLIGHT, "NS_Soulfire_Strike": SOULFIRE_STRIKE,
            "NS_SiegeBolt_Glow": SIEGE_GLOW, "NS_SiegeBolt_Fire": SIEGE_FIRE, "NS_SiegeBolt_Flight": SIEGE_FLIGHT,
-           "NS_SiegeBolt_Strike": SIEGE_STRIKE}
+           "NS_SiegeBolt_Strike": SIEGE_STRIKE, "NS_Sentinel_Backfires": SENTINEL_BACKFIRES}
 #: An effect of more emitters than the first gets an editor of its own; the others share one up to the second and third.
 ALONE_ABOVE, MOST_EMITTERS, MOST_EFFECTS = 6, 12, 4
 

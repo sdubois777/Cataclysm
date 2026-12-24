@@ -16,6 +16,8 @@ namespace CataclysmBodyPlacesFile
 	const TCHAR* const Sentinel = TEXT("/Game/ParagonMinions/Characters/Minions/Down_Minions/Meshes/Minion_Lane_Siege_Dawn");
 }
 
+const FName FCataclysmBodyPlaces::MuzzleSocket(TEXT("Muzzle"));
+
 FVector FCataclysmBodyPoint::Location() const
 {
 	return On ? On->GetSocketTransform(Bone).TransformPosition(Offset) : FVector::ZeroVector;
@@ -66,6 +68,10 @@ FCataclysmBodyPoint FCataclysmBodyPlaces::On(const ACharacter& Creature, ECatacl
 			{
 				return {Body, FName(Row.Bone), Row.FromBoneCm};
 			}
+		}
+		if (Place == ECataclysmBodyPlace::Muzzle && Body->DoesSocketExist(MuzzleSocket))
+		{
+			return {Body, MuzzleSocket, FVector::ZeroVector};
 		}
 	}
 	const UCapsuleComponent* const Capsule = Creature.GetCapsuleComponent();

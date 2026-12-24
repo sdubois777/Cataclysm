@@ -372,6 +372,20 @@ void FCataclysmEnemyVisuals::PlayOnTheBody(const ACataclysmCharacterBase& Creatu
 	}
 }
 
+void FCataclysmEnemyVisuals::PlayDeath(const ACataclysmCharacterBase& Creature, const FString& Movement)
+{
+	const FName Owner = OwnerOf(&Creature);
+	for (const FCataclysmEnemyVisual& Row : Table())
+	{
+		// BY ITS END, because a movement's file is named after its body first: `Imp_Run`.
+		if (Row.Moment == ECataclysmEnemyMoment::Dies && Owner == FName(Row.Owner) && Movement.EndsWith(Row.Name))
+		{
+			PlayOnTheBody(Creature, FName(Row.Name), ECataclysmEnemyMoment::Dies);
+			return;
+		}
+	}
+}
+
 void FCataclysmEnemyVisuals::PlayStrike(const ACataclysmCharacterBase& Creature, FName Attack, const FVector& At, float RadiusCm,
 										const AActor* Struck)
 {
