@@ -3,6 +3,7 @@
     python blender_slot.py --background --factory-startup -t 4 --python demon_ideas.py -- <folder> <creature> [idea ...] [grey]
 
 NOT MODELS FOR THE GAME: no bones, no measured count of triangles. The one that is picked is then built finely, as the Corrupted Sentinel was.
+A creature with a skin of its own looks for its pictures in a folder of its name inside <folder> (`hound_pictures.py` writes the Hellhound's).
 The front is towards minus y, the creature's left is plus x, lengths are centimetres.
 """
 
@@ -207,6 +208,66 @@ def cage(_=None):
     return m
 
 
+def sinew(_=None):
+    """THE MIX that is recommended: the open ribs and coals of `cage`, the weight and the slabs of the forehead of `ram`. Its skin is its own: burnt hide
+    drawn tight over ribs and hips, torn open over raw muscle; crust only on forehead and shoulders."""
+    m = Idea((-54, -120, -3), (54, 118, 134), 34)
+    m.skin = "hound"
+    f = m.flesh
+    f.add(Loft(((-60, 16, 71, 93, 51), (-46, 24, 72, 105, 42), (-26, 27, 70, 108, 34), (0, 22, 66, 98, 39), (22, 14.5, 65, 84, 51), (42, 11.5, 62, 77, 52), (60, 10, 59, 70, 50))), 1)
+    f.add(Tube((v(0, -44, 92), v(0, -60, 83), v(0, -72, 74)), (13, 12, 10)), 7)
+    for s in (1, -1):  # THE NECK is three cords on each side, and nothing else
+        m.muscle(v(5 * s, -74, 84), v(12 * s, -58, 97), v(18 * s, -34, 106), thick=6.2, soft=1.0)
+        m.muscle(v(11 * s, -74, 74), v(19 * s, -58, 80), v(25 * s, -42, 84), thick=5.6, soft=1.0)
+        m.muscle(v(8 * s, -76, 60), v(13 * s, -60, 59), v(14 * s, -40, 54), thick=5.0, soft=1.0)
+        for y in (-20, -9, 2, 13, 24):  # RIBS stand up under the hide
+            a = np.radians(np.linspace(66, 146, 9))
+            wide, mid = np.interp(y, (-26, 0, 24), (27, 22, 14.5)), np.interp(y, (-26, 0, 24), (70, 67, 66))
+            f.add(Tube(np.stack((s * (wide + 0.9) * np.sin(a), y + 8 * (a - 1.6), mid + np.interp(y, (-26, 24), (33, 16)) * np.cos(a)), 1), (1.0, 2.2, 2.7, 2.8, 2.7, 2.5, 2.2, 1.6, 0.8)), 0.9)
+        f.add(Tube((v(6 * s, 34, 81), v(13 * s, 42, 80), v(14 * s, 54, 73)), (3.4, 4.6, 3.6)), 2.0)  # the edge of the hip bone
+        m.muscle(v(12 * s, 26, 62), v(15 * s, 40, 58), v(16 * s, 52, 54), thick=4.4)
+    foreleg(m, 1, (24, -37, 70), (32, -25, 44), (30, -54, 20), (30, -61, 5.5), 1.17)
+    foreleg(m, -1, (24, -37, 70), (32, -19, 43), (30, -36, 20), (30, -43, 5.5), 1.17)
+    hindleg(m, 1, (14, 48, 62), (23, 28, 42), (21, 62, 25), (23, 52, 5), 0.95)
+    hindleg(m, -1, (14, 48, 62), (23, 36, 41), (21, 74, 25), (23, 65, 5), 0.95)
+    furnace(m, ((0, -38, 105), (0, -14, 104), (0, 10, 94), (0, 32, 80)), (9, 17, 15, 7), 14, 17)
+    for s in (1, -1):
+        for k, y in enumerate((-35, -23, -11, 1, 13, 24)):
+            long = (18, 30, 36, 33, 25, 15)[k] * m.rng.uniform(0.85, 1.12) * (0.5 if (k, s) in ((1, -1), (4, 1)) else 1)
+            root = v(s * np.interp(y, (-36, -14, 24), (14, 18.5, 11)), y, np.interp(y, (-36, -14, 24), (100, 97, 79)))
+            broken = (k, s) in ((1, -1), (4, 1), (0, 1))
+            row = root - v(s * 1, 0, 10), root, root + v(s * 0.52 * long, 0.10 * long, 0.40 * long), root + v(s * 0.55 * long, 0.24 * long, 0.78 * long), root + v(s * 0.22 * long, 0.38 * long, 1.02 * long)
+            m.bone(row[: 4 if broken else 5], (3.8, 3.8, 3.2, 2.3, 0.3)[: 4 if broken else 5], shown=(0.15, 0.55) if broken else (0.25, 1.0))
+    # THE HEAD: low, short and broad; the forehead is broken slabs of crust, the eyes lie free under their edge, the lips are burnt off the teeth.
+    h = Skull((0, -76, 75), 30, 7, 1.06, 31)
+    f.add(h.ball((0, 4, 2), (12.5, 13.5, 10.5)), 4)
+    f.add(Tube((h(0, 12, 2), h(0, 24, -1), h(0, 35, -2.5)), np.array((8, 6.4, 5.6)) * h.size), 1.6)
+    for x, y, z, wide, long, lean in ((0, -3, 11.0, 13, 8, -8), (3.5, 6, 10.6, 10, 8, 9), (-4.5, 9, 10.0, 7, 9, -14), (0.6, 17, 6.6, 5, 9, 5), (-0.4, 27, 4.4, 4.2, 6, -8)):
+        slab(f, h(x, y, z), 0.95 * h.ways[2] + 0.2 * h.ways[1] + 0.05 * x * h.ways[0], wide * h.size, long * h.size, lean, 2.2, 0.2, abs(lean) + y)
+    for s in (1, -1):
+        f.add(Tube((h(5 * s, 14, -3.5), h(5.8 * s, 25, -4), h(4 * s, 35, -4)), np.array((4.6, 4.0, 4.2)) * h.size), 0.9)
+        f.add(Tube((h(3 * s, 19, 6.5), h(9.5 * s, 14.5, 9), h(14 * s, 5, 7)), np.array((2.2, 3.4, 2.8)) * h.size), 0.8)  # the brow
+        f.add(Tube((h(12.5 * s, -3, -2), h(14 * s, 8, -3.5), h(9 * s, 20, -4.5)), np.array((3.6, 3.2, 2.0)) * h.size), 0.8)
+        f.add(Tube((h(12 * s, -2, -3), h.jaw(11 * s, 5, -1), h.jaw(8.6 * s, 18, -1), h.jaw(3.2 * s, 31, 0)), np.array((3.6, 5.0, 4.0, 3.9)) * h.size), 0.9)
+        m.muscle(h(12 * s, -5, 5), h(14 * s, 2, -3), h.jaw(11.5 * s, 8, -1), thick=3.6, soft=0.8)  # what closes the jaw
+        m.eye(h(8.4 * s, 15.0, 5.0), 0.8 * h.ways[1] + 0.9 * s * h.ways[0] + 0.5 * h.ways[2], 2.6, 2.1)
+        f.add(Tube(spline(np.array((h(5.6 * s, 34, 0.5), h(7.0 * s, 27, 1.2), h(8.6 * s, 20, -0.5))), 5), np.array((0.8, 1.5, 1.7, 1.4, 0.7)) * h.size), 0.5)  # a fold of the drawn-up lip
+        f.cut(h.ball((2.6 * s, 39, -1), (1.8, 4, 2.6)), 0.5)
+        teeth(m, h, [(4.6 * s, 34, 11, 2.0), (6.2 * s, 28, 6.5, 1.5), (6.8 * s, 22, 7, 1.6), (7.4 * s, 16, 5.5, 1.5)])
+        teeth(m, h, [(3.6 * s, 30, 10.5, 2.0), (6.2 * s, 23, 6, 1.5), (7.8 * s, 15, 6, 1.5), (8.6 * s, 8, 5, 1.4)], True)
+    m.coal(h.jaw(0, 12, 3), 10, 0.9)
+    f.add(Tube(spline(np.array(((0, 58, 62), (0, 74, 60), (4, 92, 46), (9, 106, 40)), float), 7), (7, 5, 3.8, 3.2, 2.6, 2.0, 0.9)), 3)
+    m.crust = [(h(0, 2, 12), 13.5), (h(0, 13, 10), 7.0), (h(0, 22, 7), 5.5), (h(0, 29, 5), 4.5)]
+    m.coal(h.jaw(0, 22, 3), 8, 0.7)
+    for s in (1, -1):
+        for place, way, wide, long, lean in ((v(26 * s, -36, 92), (s, 0, 0.7), 12, 14, 10 * s), (v(32 * s, -34, 76), (s, -0.1, 0.25), 10, 13, -16 * s), (v(22 * s, -20, 101), (s, 0.2, 1.0), 10, 12, 20 * s)):
+            slab(f, place, way, wide, long, lean, 3.0, 1.0, 3 + s + long)
+            m.crust.append((place, 12.0))
+    # WHERE THE HIDE IS TORN OPEN over the muscle.
+    m.torn = [(v(26, -8, 66), 16), (v(-24, 4, 72), 19), (v(20, 38, 52), 15), (v(-22, 44, 56), 12), (v(17, -60, 80), 13), (v(-14, -58, 66), 14), (v(33, -36, 56), 10), (v(-33, -30, 60), 12), (v(-22, 60, 32), 8), (v(0, -44, 48), 15), (v(12, 58, 70), 8), (h(8, 24, -2), 9), (h(-7, 30, -2), 7), (h(-13, 5, -4), 8), (h.jaw(8, 14, -1), 7)]
+    return m
+
+
 def ram(_=None):
     """B: THE RAM. A wedge: nearly all of it is neck, shoulder and forehead. A shield of fused bone between two thick horns is what hits you; coals burn in slits between the slabs of its back."""
     m = Idea((-56, -126, -3), (56, 112, 128), 32)
@@ -299,11 +360,21 @@ def fuse(_=None):
     return m
 
 
-CREATURES = {"hellhound": {"cage": cage, "ram": ram, "fuse": fuse}}
+CREATURES = {"hellhound": {"mix": sinew, "cage": cage, "ram": ram, "fuse": fuse}}
 MOST = 16000
 
 
 # showing them -------------------------------------------------------------------------------------------------------------
+
+
+def torn(m, corners):
+    """1 where the hide is torn off, with a ragged steep edge."""
+    if not hasattr(m, "torn"):
+        return np.zeros(len(corners))
+    near = np.max([1.2 - np.linalg.norm(corners - place, axis=1) / far for place, far in m.torn], 0)
+    crust = np.max([1.3 - np.linalg.norm(corners - place, axis=1) / far for place, far in m.crust], 0)
+    x = near + 0.42 * noise(corners, 8, 921) + 0.20 * noise(corners, 3, 922) - 1.5 * np.clip(crust, 0, 1)
+    return np.clip((x - 0.42) / 0.10, 0, 1)
 
 
 def colours(m, corners, away):
@@ -323,6 +394,8 @@ def colours(m, corners, away):
     for place, far in getattr(m, "bare", ()):
         near = np.clip((1.25 - np.linalg.norm(corners - place, axis=1) / far + 0.2 * noise(corners, 4, 912)) * 4, 0, 1)
         ash, held = np.maximum(ash, near * np.clip(open_ * 1.5, 0.2, 1)), np.maximum(held, near)
+    if hasattr(m, "torn"):
+        held, ash = 1 - torn(m, corners), 0.25 * ash
     held = np.maximum(held, np.clip(heat * 5, 0, 1))
     return np.stack((np.clip(open_, 0, 1), heat, ash * (1 - np.clip(heat * 3, 0, 1)), 0.2 + 0.8 * np.clip(held, 0, 1)), 1)
 
@@ -330,15 +403,20 @@ def colours(m, corners, away):
 def skinned(m):
     corners, faces = kit.quads_of(m.flesh)
     away = m.flesh.slope(corners)
-    corners = corners + away * (0.7 * (ridges(corners * (1, 0.6, 0.8), 6, 531, 2) - 0.62) + 0.35 * noise(corners, 14, 532))[:, None]
-    corners, faces, away, uv = sentinel.lighter("flesh", corners, faces, MOST)
+    corners = corners - 1.5 * away * torn(m, corners)[:, None]
+    corners = corners + away * ((0.25 if hasattr(m, "torn") else 0.7) * (ridges(corners * (1, 0.6, 0.8), 6, 531, 2) - 0.62) + 0.35 * noise(corners, 14, 532))[:, None]
+    corners, faces, away, uv = sentinel.lighter("flesh", corners, faces, MOST * (1.5 if hasattr(m, "torn") else 1))
     known = colours(m, corners, away)
     burns = known[:, 1][faces].mean(1) > 0.10
     for eye in m.eyes:
         burns &= np.linalg.norm(corners[faces].mean(1) - eye, axis=1) > 7
     places = np.empty((len(faces), 3, 2))
-    for own, box in ((burns, pictures.COALS), (~burns, pictures.BROKEN)):
-        places[own] = kit.laid(corners, faces[own], uv[own], box, pictures.FINE, pictures.SIZE)
+    crust = np.zeros(len(faces), bool)
+    for place, far in getattr(m, "crust", ()):
+        crust |= (np.linalg.norm(corners[faces].mean(1) - place, axis=1) < far) & ~burns
+    for own, box in ((burns, pictures.COALS), (crust, pictures.CALM), (~burns & ~crust, pictures.BROKEN)):
+        if own.any():
+            places[own] = kit.laid(corners, faces[own], uv[own], box, pictures.FINE, pictures.SIZE)
     all_corners, all_faces, all_places, all_known, first = [corners + away * (1.2 * (known[:, 3:] - 0.5))], [tuple(map(int, f)) for f in faces], [tuple(map(tuple, p)) for p in places], [known], len(corners)
     for piece in m.grown:
         sides, count = max(sides_for(piece.thick.max()), 14 * (piece.kind == "eye")), ROWS[piece.kind]
@@ -358,7 +436,8 @@ def main():
     folder, creature, *rest = sys.argv[sys.argv.index("--") + 1 :]
     folder = pathlib.Path(folder)
     ideas = CREATURES[creature]
-    made = {name: skinned(ideas[name]()) for name in ideas if name in rest or not set(rest) & set(ideas)}
+    shape = {name: ideas[name]() for name in ideas if name in rest or not set(rest) & set(ideas)}
+    made, skins = {name: skinned(m) for name, m in shape.items()}, {name: folder / getattr(m, "skin", "") for name, m in shape.items()}
     import imp_moves
 
     for name, one in made.items():
@@ -368,14 +447,14 @@ def main():
         middle = float(spots[:, 1].mean())
         for grey in (False, True):
             shared.stage(True)
-            stuff = imp_models.material(folder)
+            stuff = imp_models.material(skins[name])
             imp_models.put(name, one, sentinel.greyed(stuff) if grey else stuff)
             for view, eye, at in (("side", (-3.0 * far, middle - 0.35 * far, 0.62 * far), (0, middle, 0.27 * far)), ("near", (-1.5 * far, middle - 2.1 * far, 0.95 * far), (0, middle, 0.27 * far))):
                 kit.camera(eye, at, 30)
                 kit.picture(folder / f"{creature}_{name}_{view}{'_grey' if grey else ''}.png", (1100, 800))
         for floor in (True, False):
             shared.stage(floor)
-            imp_models.put(name, one, imp_models.material(folder), place=(0, 20, 0), turn=35)
+            imp_models.put(name, one, imp_models.material(skins[name]), place=(0, 20, 0), turn=35)
             imp = imp_moves.Actor(folder, 1)
             imp.stands(imp_moves.moment("Wait", 0.4), (150, -20, 0), 30)
             sentinel.voidling((-150, 0, 0), 25)
