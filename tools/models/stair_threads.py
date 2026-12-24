@@ -50,12 +50,12 @@ def ways():
         # ACROSS THE STAIRS they cross each other and hang a little.
         middle = [a3 + (b3 - a3) * s + (0, rng.uniform(-15, 15), -rng.uniform(4, 13) * np.sin(np.pi * s)) for s in (0.27, 0.5, 0.73)]
         way = smooth_way(np.array((a0, a1, a2, a3, *middle, b3, b2, b1, b0)), 60)
-        way[:, 2] = np.where(np.abs(way[:, 0]) < 200, np.maximum(way[:, 2], ground(way) + 5), way[:, 2])
+        way[:, 2] = np.where(np.abs(way[:, 0]) < 200, np.maximum(way[:, 2], ground(way) + 7), way[:, 2])
         far = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))))
         s = far / far[-1]
         near_root = np.minimum(s, 1 - s)
-        thick = thin * (2.5 + 3.6 * np.exp(-((near_root - 0.11) / 0.07) ** 2) + 0.5 * np.sin(s * 21 + k)) * step(near_root, -0.015, 0.05)
-        made.append((way, np.maximum(thick, 0.35)))
+        thick = thin * 1.5 * (2.5 + 3.6 * np.exp(-((near_root - 0.11) / 0.07) ** 2) + 0.5 * np.sin(s * 21 + k)) * step(near_root, -0.015, 0.05)
+        made.append((way, np.maximum(thick, 0.5)))
     return made
 
 
@@ -106,7 +106,7 @@ class Threads(Pile):
         low, high = STRIPS[surface]
         return low, (high - low) * 200.0
 
-    def thread(self, way, thick, every=36.0, bend=34.0):
+    def thread(self, way, thick, every=44.0, bend=42.0):
         """A wet black cord along a way, as thick as `thick` says at each of its points. It has a ring of corners every `every` cm, and one more for each `bend` degrees it turns."""
         # WHAT IS SMALLER than a hand along the cord is shiver of the fall and no bend.
         far = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))))
@@ -137,20 +137,20 @@ class Threads(Pile):
 def bundle(torn=False):
     p = Threads(33)
     for way, thick in fallen() if torn else ways():
-        p.thread(way, thick, bend=52 if torn else 34)
+        p.thread(way, thick, bend=62 if torn else 42)
     if not torn:
         # THIN SKINS OF THREAD between neighbours, where two of them stuck to each other as they grew.
         rng, made = np.random.default_rng(93), ways()
-        for _ in range(16):
+        for _ in range(13):
             one, two = rng.choice(MANY, 2, replace=False)
             i = int(rng.integers(18, 42))
             a, b = made[one][0][i], made[two][0][np.clip(i + int(rng.integers(-4, 5)), 14, 46)]
-            p.thread(smooth_way(np.array((a, (a + b) / 2 - (0, 0, 2.5), b)), 6), np.array((1.3, 0.7, 0.5, 0.5, 0.7, 1.3)), 16)
+            p.thread(smooth_way(np.array((a, (a + b) / 2 - (0, 0, 2.5), b)), 6), np.array((1.9, 1.0, 0.75, 0.75, 1.0, 1.9)), 26)
     return p
 
 
 def pictures():
-    """Black sinew: long wet fibres, a few of them sprung out, dull where it has dried. It meets itself on all four sides."""
+    """Black sinew under a film of slime: long wet fibres, a few of them sprung out, hardly a dull place. It meets itself on all four sides."""
     grid = Grid(1024, 100.0, seed=9)
     f, across = np.fft.rfftfreq(grid.size, grid.cm)[None], np.fft.fftfreq(grid.size, grid.cm)[:, None]
 
@@ -164,12 +164,12 @@ def pictures():
     split = step(-np.abs(fibre(20, 1.2, 4)), -0.10, 0.0) * step(grid.cloud(30, 5), 0.2, 0.9)
     high -= 0.5 * split
     dry = step(grid.rough(26, 6), 0.1, 1.2)
-    colour = mix(mix((0.0065, 0.0060, 0.0075), (0.032, 0.030, 0.034), step(high, -0.6, 1.0)), (0.060, 0.057, 0.058), 0.55 * dry * step(high, 0.0, 0.9))
+    colour = mix(mix((0.0065, 0.0060, 0.0075), (0.032, 0.030, 0.034), step(high, -0.6, 1.0)), (0.060, 0.057, 0.058), 0.25 * dry * step(high, 0.0, 0.9))
     up, along = np.gradient(high * 0.35, grid.cm)
     normal = np.stack((-along, -up * 9, np.ones_like(high)), -1)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
     return {"colour": stored(colour), "normal": normal * (0.5, -0.5, 0.5) + 0.5,
-            "orm": np.stack((1 - 0.6 * step(-high, 0.1, 1.2), np.clip(0.26 + 0.42 * dry - 0.05 * high, 0.08, 1), 0 * high), -1)}
+            "orm": np.stack((1 - 0.6 * step(-high, 0.1, 1.2), np.clip(0.15 + 0.13 * dry - 0.03 * high, 0.07, 1), 0 * high), -1)}
 
 
 NOWHERE = (0.0, 0.0, 0.0)

@@ -20,7 +20,7 @@ import blender_kit as kit  # noqa: E402
 import bmesh  # noqa: E402
 import numpy as np  # noqa: E402
 import skill_models  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 bpy = kit.bpy
 
@@ -60,8 +60,8 @@ CLOSE = {
 #: stand once or twice on a floor.
 MOST, MORE = 15000, {"wagon": 25000}
 
-#: Of a thing that the game sets twice, only these states are written to files; the others are for the pictures.
-WRITTEN = {"threads": ("whole", "torn")}
+#: Of these things only these states are written to files; the others are for the pictures.
+WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",)}
 #: Which pictures have a second set beside them: the word in a part's name that says it wears that one, and how its files begin.
 SECOND = {"wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye")}
 
@@ -86,7 +86,7 @@ def states_of(thing, only=()):
 def wears(folder, first, both_sides=False, life=1.0):
     """The preview's material. In Unreal it is made anew from the same three pictures and the same corner colours.
 
-    `<first>_colour`, `<first>_normal` (Unreal's way round) and `<first>_orm`: open, rough, metal. The corner colour: red sway, green a worn edge,
+    `<first>_colour`, `<first>_normal` (Unreal's way round) and `<first>_orm`: open, rough, metal. The corner colour: red sway (on Demonic stone: old blood), green a worn edge,
     blue the part's own shade. Where alpha is below 1 the third picture's blue is heat instead of metal, and it glows by 1 minus alpha, times `life`:
     the one number that the game sets for each thing."""
     n = kit.Nodes(first + ("_cloth" if both_sides else ""))
@@ -109,7 +109,7 @@ def wears(folder, first, both_sides=False, life=1.0):
 
     corner = n.tree.nodes.new("ShaderNodeVertexColor")
     corner.layer_name = "Color"
-    _, worn, shade = split(corner.outputs[0])[:3]
+    old, worn, shade = split(corner.outputs[0])[:3]
     _, rough, metal = split(shown("orm", True))[:3]
     cold = corner.outputs["Alpha"]
     heat, metal = n.math("MULTIPLY", n.math("MULTIPLY", metal, n.math("SUBTRACT", 1.0, cold)), life), n.math("MULTIPLY", metal, cold)
@@ -120,8 +120,13 @@ def wears(folder, first, both_sides=False, life=1.0):
         n.put(multiply.inputs[k], v)
     wear = n.math("MULTIPLY", worn, n.fit(n.noise(5, 4), 0.42, 0.62))
     bright = n.mix((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
-    n.set(Base_Color=n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), Metallic=metal,
-          Roughness=n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16))),
+    skin, dull = n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16)))
+    if first == "demon":
+        # OLD BLOOD has dried into the stone: its edge is uneven, and it is a little smoother than the stone.
+        dried = n.math("MULTIPLY", n.fit(n.math("ADD", old, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(9, 5), 0.5), 0.9)), 0.30, 0.62), 0.90)
+        skin = n.mix(skin, (0.0080, 0.0021, 0.0018), dried)
+        dull = n.math("ADD", n.math("MULTIPLY", dull, n.math("SUBTRACT", 1.0, dried)), n.math("MULTIPLY", dried, 0.70))
+    n.set(Base_Color=skin, Metallic=metal, Roughness=dull,
           Emission_Color=(0.78, 0.86, 1.0) if first.startswith("void") else n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
     turned = split(shown("normal", True))
     back = n.tree.nodes.new("ShaderNodeCombineColor")
@@ -212,23 +217,6 @@ def grey(folder, first, cloth=False):
     return n.material
 
 
-def kept_within(material, middle, radius):
-    """The same material, but not drawn further than `radius` from the object `middle`: for what slides under a ring and would come out beyond it.
-
-    In Unreal: the opacity mask, by the distance to the actor's position."""
-    material = material.copy()
-    nodes, links = material.node_tree.nodes, material.node_tree.links
-    where, flat, far, near = (nodes.new(f"ShaderNode{kind}") for kind in ("TexCoord", "VectorMath", "VectorMath", "Math"))
-    where.object = middle
-    flat.operation, flat.inputs[1].default_value = "MULTIPLY", (1, 1, 0)
-    far.operation, near.operation, near.inputs[1].default_value = "LENGTH", "LESS_THAN", radius
-    links.new(where.outputs["Object"], flat.inputs[0])
-    links.new(flat.outputs[0], far.inputs[0])
-    links.new(far.outputs["Value"], near.inputs[0])
-    links.new(near.outputs[0], next(one for one in nodes if one.type == "BSDF_PRINCIPLED").inputs["Alpha"])
-    return material
-
-
 def stand(pictures, first, name, parts, life=1.0, place=(0, 0, 0), degrees=0.0, plain=False, under=()):
     """One state of a thing with all its parts where they belong. `plain`: in grey, to judge its form. `under`: blocks of the game that it stands on."""
     whole = bpy.data.objects.new(name, None)
@@ -236,8 +224,6 @@ def stand(pictures, first, name, parts, life=1.0, place=(0, 0, 0), degrees=0.0, 
     wood, cloth = (grey(pictures, first), grey(pictures, first, True)) if plain else (wears(pictures, first, life=life), wears(pictures, first, True, life))
     for part, (pile, at, tilt, *size) in parts.items():
         skin = cloth if SECOND.get(first, ("cloth",))[0] in part else wood
-        if getattr(pile, "within", None):
-            skin = kept_within(skin, whole, pile.within)
         thing = built(f"{name}_{part}", pile, skin)
         thing.location, thing.rotation_euler, thing.parent = at, np.radians(tilt), whole
         thing.scale = size[0] if size else (1, 1, 1)
@@ -252,8 +238,21 @@ def stand(pictures, first, name, parts, life=1.0, place=(0, 0, 0), degrees=0.0, 
     return whole
 
 
+#: The project's stand-in of the player, 180 cm, zero on the floor. It is no file of this repository: where it is missing a grey puppet stands in for it.
+PERSON = pathlib.Path("C:/sp1_shots/person/person_stands.blend")
+
+
 def figure(place):
-    """The player's size beside a thing: round, dark grey and without a face, so that the eye goes to the thing."""
+    """The player's size beside a thing."""
+    if PERSON.is_file():
+        with bpy.data.libraries.load(str(PERSON), link=False) as (_, want):
+            want.collections = ["person"]
+        group = want.collections[0]
+        bpy.context.scene.collection.children.link(group)
+        bpy.context.view_layer.update()
+        for thing in group.all_objects:
+            thing.matrix_world = Matrix.Translation(place) @ thing.matrix_world
+        return
     material = kit.plain("figure", (0.034, 0.034, 0.036), 0.85)
     for a, b, low, high in (((-9, 0, 92), (-11, 0, 7), 9, 6), ((9, 0, 92), (11, 0, 7), 9, 6), ((0, 0, 100), (0, 0, 132), 14, 17), ((-20, 0, 140), (-27, 0, 88), 6.5, 5), ((20, 0, 140), (27, 0, 88), 6.5, 5), ((0, 0, 163), (0, 0, 169), 10, 10.5)):
         a, b = np.array(a, float), np.array(b, float)
