@@ -278,6 +278,9 @@ namespace CataclysmBodyShots
 		// THE SAME WHERE THE ENEMY IS ONE OF THE SCENE'S OWN.
 		FCast RaisesAtAPoint = Raises[2];
 		RaisesAtAPoint.bAtTheEnemy = false;
+		FCast GuardRises = Raises[0];
+		GuardRises.At = FVector2D(280, -300);
+		GuardRises.bAtTheEnemy = false;
 		// FIVE COME OUT OF THE GROUND AND RUN AT THE PLAYER; one blow kills them all.
 		FScene Voidlings{.Name = TEXT("voidlings"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .bTheirOwnBrains = true,
 						 .Deeds = {{EDeed::Dies, 5.0f, 0.0f, INDEX_NONE}}};
@@ -331,14 +334,18 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
-				// THE MAGE ALONE, against an Imp that only stands: he throws from 9 m, so one 12 m away makes him walk first.
-				{.Name = TEXT("mage"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(280, -450)}}, .bFilm = true, .bFight = true,
-				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(280, -450)}}, .bOneAlone = true,
-				 .Creatures = {{ECreature::Imp, 0, FVector2D(280, 740), -90.0f}}},
+				// THE MAGE ALONE, against an Imp that only stands. He throws from 9 m, so one farther away makes him walk first, and he comes toward
+				// the camera, because the two lights in his skull are seen from in front alone.
+				{.Name = TEXT("mage"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(660, 130)}}, .bFilm = true, .bFight = true,
+				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(660, 130)}}, .bOneAlone = true,
+				 .Creatures = {{ECreature::Imp, 0, FVector2D(-300, 430), 0.0f}}},
 				// AND WITHIN HIS REACH, so that he throws as soon as he has risen.
-				{.Name = TEXT("mage_3m"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(130, -430)}}, .bFilm = true, .bFight = true,
-				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, -430)}}, .bOneAlone = true,
-				 .Seconds = 6.0f, .EndsAt = 5.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(130, 380), -90.0f}}},
+				{.Name = TEXT("mage_3m"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(280, -300)}}, .bFilm = true, .bFight = true,
+				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(280, -300)}}, .bOneAlone = true,
+				 .Seconds = 6.0f, .EndsAt = 5.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(-330, -260), 0.0f}}},
+				// THE BARROW GUARD so near: he comes out of the ground, takes two steps and strikes.
+				{.Name = TEXT("guard_3m"), .Stands = {Servants[0]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight, .Casts = {GuardRises}, .bOneAlone = true,
+				 .Seconds = 7.0f, .EndsAt = 6.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -300), 0.0f}}},
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
 				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 10.0f, .EndsAt = 9.0f,
@@ -360,6 +367,7 @@ namespace CataclysmBodyShots
 				ImpsNear,
 				Imps,
 				// TWENTY OF ONE KIND, so that a dear body is told from what every body costs.
+				{TEXT("cost_husks"), {{EMade::Minion, nullptr, TEXT("Husk")}}, 1200.0f, false, /*bCost=*/true},
 				{TEXT("cost_guards"), {{EMade::Minion, nullptr, TEXT("BarrowGuard")}}, 1200.0f, false, /*bCost=*/true},
 				{TEXT("cost_imps"), {{EMade::Minion, TEXT("Demonic_Staff_Special"), TEXT("Imp")}}, 1200.0f, false, /*bCost=*/true},
 				// THE SENTINEL beside an Imp and the player; the player as close before its head as it lets them; and its back to a wall.
