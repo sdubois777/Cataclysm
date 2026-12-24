@@ -562,6 +562,14 @@ void ACataclysmEnemyController::NoteDamage(const AActor* Struck, AActor* DealtBy
 	}
 }
 
+bool ACataclysmEnemyController::CannotLook(const ACataclysmCharacterBase& Driven)
+{
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(&Driven);
+	FVector From;
+	return UCataclysmSkillEffects::CannotAct(&Driven) || UCataclysmSkillEffects::IsPinned(&Driven)
+		|| (Creature && Creature->IsHeld()) || UCataclysmFear::FleeSourceOf(&Driven, From);
+}
+
 void ACataclysmEnemyController::Notice(AActor* Whom, bool bByItself)
 {
 	const UWorld* World = GetWorld();
@@ -1136,6 +1144,15 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		CurrentTarget = nullptr;
 		LastAction = ECataclysmBrainAction::Idle;
 		return LastAction;
+	}
+
+	// THE FIVE SECONDS DO NOT RUN WHILE IT CANNOT LOOK: one that had noticed somebody when it began to flee, was stunned or was
+	// held still knows them when that ends, however long it lasted. The coordinating session, 2026-12-24: after eight seconds
+	// of flight a creature stood with its back to the player and did nothing. A push, a pull and a throw move their target
+	// within one frame, so there is nothing to wait out.
+	if (HasNoticedSomebody() && CannotLook(*Driven))
+	{
+		ForgetsAtSeconds = GetWorld()->GetTimeSeconds() + ForgetsAfterSeconds;
 	}
 
 	// A STUN OUTRANKS EVEN A COMMITTED WIND-UP, and it is the only thing that

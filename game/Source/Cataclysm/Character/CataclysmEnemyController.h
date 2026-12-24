@@ -1424,6 +1424,9 @@ private:
 	 */
 	void Notice(AActor* Whom, bool bByItself);
 
+	/** Whether it flees, is stunned, knocked down, pinned or held, and so cannot look round for whom it noticed. */
+	static bool CannotLook(const ACataclysmCharacterBase& Driven);
+
 	/** Every enemy within `CallsWithinCm` with a clear line to this one, and hostile to `Whom`, notices `Whom` too. */
 	void CallThoseNear(AActor* Whom) const;
 

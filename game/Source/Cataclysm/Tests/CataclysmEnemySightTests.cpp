@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -206,6 +207,74 @@ CATACLYSM_SIGHT_TEST(FCataclysmSightForgetTest,
 	}
 	TestTrue(TEXT("**seven seconds on, the nearest behind a wall and another in the open at its side: not forgotten**"),
 			 Hidden && Brain->HasNoticedSomebody() && Brain->CurrentTarget.Get() == Hidden);
+	return true;
+}
+
+/**
+ * THE FIVE SECONDS DO NOT RUN WHILE IT CANNOT LOOK. It fights somebody, flees from them for eight seconds, as Morale Break sends
+ * it, and when that is over it stands with its back to them ten metres off: it fights on. The same after eight seconds of a
+ * stun. CONTROL: one that had noticed nobody notices nobody by fleeing.
+ */
+CATACLYSM_SIGHT_TEST(FCataclysmSightFlightTest, "Cataclysm.EnemySight.OneThatFledOrWasStunnedForEightSecondsFightsOn")
+{
+	using namespace CataclysmEnemySightTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmEnemyCharacter* Enemy = SightStandIn(World, FVector::ZeroVector, ECataclysmTeam::Monsters);
+	ACataclysmEnemyCharacter* Somebody = SightStandIn(World, SightAt(10.0f, 180.0f), ECataclysmTeam::Players);
+	ACataclysmEnemyController* Brain = SightBrainOf(Enemy);
+	if (!TestTrue(TEXT("set-up: an enemy with a brain and somebody behind it"), Enemy && Somebody && Brain))
+	{
+		return false;
+	}
+	const auto Thinks = [&]()
+	{
+		const ECataclysmBrainAction Did = Brain->Think();
+		Enemy->SetActorLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+		return Did;
+	};
+	const auto EightSeconds = [&](ECataclysmBrainAction Expected)
+	{
+		bool bAllTheWhile = true;
+		for (int32 Quarter = 0; Quarter < 32; ++Quarter)
+		{
+			bAllTheWhile &= Thinks() == Expected;
+			World->TimeSeconds += 0.25;
+		}
+		return bAllTheWhile;
+	};
+	const auto Flees = [&]()
+	{
+		Enemy->FleeFrom(Somebody->GetActorLocation(), World->GetTimeSeconds() + 100.0f);
+		const bool bFled = EightSeconds(ECataclysmBrainAction::Fleeing);
+		Enemy->StopFleeing();
+		return bFled;
+	};
+
+	TestTrue(TEXT("set-up: it flees for eight seconds"), Flees());
+	Thinks();
+	TestNull(TEXT("**CONTROL: it had noticed nobody, and notices nobody afterwards**"), Brain->CurrentTarget.Get());
+
+	ACataclysmEnemyController::NoteDamage(Enemy, Somebody);
+	TestTrue(TEXT("set-up: struck, it has noticed them and flees for eight seconds"), Flees());
+	Thinks();
+	TestTrue(TEXT("**after its flight it fights on**"), Brain->CurrentTarget.Get() == Somebody);
+
+	UCataclysmSkillEffects::ApplyStun(Somebody, Enemy, 8.1f, 0.0f, /*bStunIsDesigned=*/true);
+	if (!TestTrue(TEXT("set-up: it is stunned"), UCataclysmSkillEffects::IsStunned(Enemy)))
+	{
+		return false;
+	}
+	for (int32 Quarter = 0; Quarter < 32; ++Quarter)
+	{
+		Thinks();
+		World->TimeSeconds += 0.25;
+	}
+	TestTrue(TEXT("**eight seconds on, all of them stunned, it still knows them**"), Brain->HasNoticedSomebody());
 	return true;
 }
 

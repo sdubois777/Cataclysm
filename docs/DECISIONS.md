@@ -18,6 +18,8 @@ all round, 5 seconds out of sight. The first half, being hit and the call, was b
 - **What arrives during play faces the player**: reinforcements, a portal's creatures, what rises from a grave, the Gatekeeper's imps (which face as it does).
 - **A boss notices its whole room only where there is one**: a boss's room of its own, or a floor that is one open space. Elsewhere it has its own distance.
 - **A soldier of War is alerted by what its squadmate SEES**, in the squadmate's cone, as the call is.
+- **The five seconds do not run while an enemy cannot look**: while it flees, is stunned, knocked down, pinned or held (the coordinating session, the
+  same day). Otherwise one that Morale Break sent running for eight seconds would then stand with its back to the player and do nothing.
 - **A line is traced from middle to middle**, the call's own test. Edges a body can look over, a trench or the Void's depth, hide nobody.
 - **The cost**: one line for an enemy that has noticed nobody and has somebody in its cone, and one for an enemy that chases, four times a second. Not measured.
 
