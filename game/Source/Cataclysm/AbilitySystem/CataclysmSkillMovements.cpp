@@ -37,7 +37,8 @@ TConstArrayView<FCataclysmSkillMovement> FCataclysmSkillMovements::Table()
 	static const TArray<FCataclysmSkillMovement> All = []
 	{
 		TArray<FCataclysmSkillMovement> Joined;
-		for (const TConstArrayView<FCataclysmSkillMovement>& Type : {CataclysmSkillMovementRows::Demonic(), CataclysmSkillMovementRows::War()})
+		for (const TConstArrayView<FCataclysmSkillMovement>& Type : {CataclysmSkillMovementRows::Demonic(), CataclysmSkillMovementRows::Death(), CataclysmSkillMovementRows::Void(),
+																	 CataclysmSkillMovementRows::War()})
 		{
 			Joined.Append(Type.GetData(), Type.Num());
 		}

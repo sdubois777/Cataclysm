@@ -7118,8 +7118,11 @@ public:
 	 * pool cannot hold its reserve it makes nothing and returns null; the minion
 	 * just lost has already left the reserve's total. (It also refused at a count
 	 * cap until issue #2787 removed the caps.)
+	 *
+	 * @param bBesideAPressedOne  whether it rises in a press of the skill, as Rise Together's second does. Every other comes by itself, which only
+	 *                            its look reads (`DrawWhatRose`).
 	 */
-	ACataclysmMinion* SummonReplacementAt(const FVector& Location);
+	ACataclysmMinion* SummonReplacementAt(const FVector& Location, bool bBesideAPressedOne = false);
 
 	/**
 
@@ -7569,6 +7572,8 @@ private:
 	void DrawWhoIsInside();
 	/** What each wears. EMPTY FOR AN ENEMY whose look ends by itself with what the aura laid on it. */
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnEnemies;
+	/** And the sign of its ailment (`Wound`), for a skill with a look for that beside `Cursed`. It ends with the ailment alone. */
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> WoundsOnEnemies;
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnItsSide;
 
 public:

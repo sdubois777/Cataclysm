@@ -181,6 +181,12 @@ namespace CataclysmSkillLooksShapesTest
 	{
 		return Answer.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
 	}
+
+	/** Without the game's own looks that are no effects, such as Death's signs, which are noted beside a test's rows and have no path. */
+	TArray<FCataclysmSkillVisuals::FAsked> EffectsOf(const TArray<FCataclysmSkillVisuals::FAsked>& Asked)
+	{
+		return Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; });
+	}
 }
 
 #define CATACLYSM_LOOKS_SHAPES_TEST(Class, Name) \
@@ -212,7 +218,10 @@ bool FCataclysmLooksDraggedAndEatenTest::RunTest(const FString&)
 	}
 	const FVector Stood = Near->GetActorLocation();
 	CataclysmTestWorld::RunClock(World, 1.5f);
-	const auto Dragged = AskedAt(Answer, EMoment::Dragged);
+	// THE ROW'S ALONE: the Void has looks made of models at these moments too, and each is noted.
+	const auto OfTheRow = [&Answer](EMoment Moment)
+	{ return AskedAt(Answer, Moment).FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; }); };
+	const auto Dragged = OfTheRow(EMoment::Dragged);
 	if (TestEqual(TEXT("**ONE IS DRAGGED**, the farthest is not"), Dragged.Num(), 1))
 	{
 		TestEqual(TEXT("from where it stood"), Dragged[0].At, Stood, 1.0f);
@@ -233,7 +242,7 @@ bool FCataclysmLooksDraggedAndEatenTest::RunTest(const FString&)
 		TestTrue(TEXT("set-up: Swallow is used"), User.UseAimedAt(*Swallow, Near->GetActorLocation()));
 		CataclysmTestWorld::RunClock(World, 2.0f);
 		TestEqual(TEXT("set-up: whether it died"), UCataclysmSkillEffects::IsDead(Near), bWeak);
-		TestEqual(bWeak ? TEXT("**ONE IT FINISHES IS EATEN**") : TEXT("one that lives is not"), AskedAt(Answer, EMoment::Eaten).Num(), bWeak ? 1 : 0);
+		TestEqual(bWeak ? TEXT("**ONE IT FINISHES IS EATEN**") : TEXT("one that lives is not"), OfTheRow(EMoment::Eaten).Num(), bWeak ? 1 : 0);
 	}
 	return true;
 }
@@ -351,7 +360,7 @@ bool FCataclysmLooksAuraTest::RunTest(const FString&)
 	CataclysmTestWorld::RunClock(World, 3.5f);
 	TestTrue(TEXT("set-up: it has pulsed three times and still runs"), Skill->Pulses >= 3 && Skill->IsActive());
 	TestEqual(TEXT("the gesture, once"), AskedAt(Answer, EMoment::Cast).Num(), 1);
-	const TArray<FCataclysmSkillVisuals::FAsked> Ring = AskedAt(Answer, EMoment::While);
+	const TArray<FCataclysmSkillVisuals::FAsked> Ring = EffectsOf(AskedAt(Answer, EMoment::While));
 	if (TestEqual(TEXT("**one ring and not one for every pulse**"), Ring.Num(), 1))
 	{
 		TestEqual(TEXT("as wide as it reaches"), Ring[0].DrawnCm, Skill->ScaledRadiusCm(), 0.1f);
@@ -517,7 +526,7 @@ bool FCataclysmLooksDeviceTypeTest::RunTest(const FString&)
 		Give(Answer, TEXT("Demonic_Device"), {EMoment::DeviceStrikes}, ESize::Body);
 		FCataclysmSkillVisuals::PlayForADevice(User.Character, EMoment::DeviceStrikes, FVector::ZeroVector, FVector(M, 0.0f, 0.0f), 0.0f, 1.0f, nullptr,
 											   FName(Type));
-		TestEqual(*FString::Printf(TEXT("%s with only Demonic's look made"), Type), Answer.Asked.Num(), FString(Type) == TEXT("Demonic") ? 1 : 0);
+		TestEqual(*FString::Printf(TEXT("%s with only Demonic's look made"), Type), EffectsOf(Answer.Asked).Num(), FString(Type) == TEXT("Demonic") ? 1 : 0);
 	}
 	return true;
 }

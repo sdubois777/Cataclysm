@@ -607,10 +607,16 @@ namespace
 	/** A gadget's shot is drawn as a greater one from half as much damage again: the overcharged shot does two to four times it. */
 	constexpr float GreaterShotIsSeenFrom = 1.5f;
 	constexpr float GreaterShotIsLargerBy = 1.7f;
+
+	/** Whether a trap or a gadget of this damage type shows itself beside a skill's own line too: the Void's opens an eye whatever it casts. */
+	bool ADeviceAlwaysShowsItself(FName DamageType)
+	{
+		return DamageType == FName(TEXT("Void"));
+	}
 }
 
 void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-												const AActor* Body) const
+												const AActor* Body, bool bByItself) const
 {
 	// NOTHING AT THE PLAYER'S BODY FOR A BUFF A GADGET HOLDS ROUND ITSELF, which its ring shows.
 	if (Params.bHeldByItsGadget)
@@ -626,6 +632,9 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	const ACataclysmMinion* const Device = CastingDevice();
 	const bool bGreater = Device && FreeRepeatDamageShare >= GreaterShotIsSeenFrom;
 	Place.bFromADevice = Device != nullptr;
+	Place.bLaterBlow = bRepeatsTheUse;
+	Place.bByItself = bByItself;
+	Place.bFromACopy = bFreeRepeatHasOrigin && !Device;
 	Place.TimesAsLarge = bGreater && Moment == ECataclysmVisualMoment::Hit ? GreaterShotIsLargerBy : 1.0f;
 	// NOR DOES ONE A CLONE, A SHADOW OR A FIGURE MAKES: only the player's own movement tells which side the blade came from.
 	const ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
@@ -656,7 +665,9 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 			Place.At = Top;
 			FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
 		}
-		else if (bTheDeviceDoesIt || (Moment == ECataclysmVisualMoment::Way && !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)))
+		else if (bTheDeviceDoesIt
+				 || (Moment == ECataclysmVisualMoment::Way
+					 && (ADeviceAlwaysShowsItself(TypeItsEffectsAreDrawnAs()) || !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment))))
 		{
 			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceStrikes, Top, Toward, 0.0f, 1.0f, nullptr,
 												   TypeItsEffectsAreDrawnAs());
@@ -684,13 +695,18 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	{
 		FCataclysmSkillBodies::FallToAsh(*Self, At, TypeItsEffectsAreDrawnAs());
 	}
+	// NOT FROM A TRAP OR A GADGET: whoever stands elsewhere is not pulled into the floor there.
+	else if (Moment == ECataclysmVisualMoment::Leave && !StartsElsewhere() && FCataclysmSkillBodies::SinksAway(LooksAs()))
+	{
+		FCataclysmSkillBodies::SinkAway(*Self, At);
+	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body == Self && !bFreeRepeatHasOrigin && FCataclysmSkillBodies::Heats(LooksAs()))
 	{
 		FCataclysmSkillBodies::Heat(*Self, TypeItsEffectsAreDrawnAs());
 	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
 	{
-		DrawItsWoundOn(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
+		DrawItsWoundOn(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation(), Device != nullptr);
 		ShowWhatPins(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
 	}
 }
@@ -705,6 +721,25 @@ void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& Struck
 		const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
 		FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, MakeArrayView(&Pin, 1),
 										   ECataclysmVisualMoment::Pinned);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawAsEaten(AActor& Finished) const
+{
+	const UWorld* const World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	if (EatenAtSeconds != World->GetTimeSeconds())
+	{
+		EatenAtSeconds = World->GetTimeSeconds();
+		EatenThen.Reset();
+	}
+	if (!EatenThen.Contains(&Finished))
+	{
+		EatenThen.Add(&Finished);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, Finished.GetActorLocation(), CastOrigin(), &Finished);
 	}
 }
 
@@ -757,14 +792,15 @@ void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector&
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Body = Struck;
 	Place.bFromADevice = bFromADevice;
+	Place.bLaterBlow = bRepeatsTheUse;
 	Place.TimesAsLarge = FCataclysmSkillVisuals::BounceTimesAsLarge(Bounces);
 	Place.Strength = FCataclysmSkillVisuals::BounceStrength(Bounces);
 	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
-	DrawItsWoundOn(*Struck, CameFrom);
+	DrawItsWoundOn(*Struck, CameFrom, bFromADevice);
 	ShowWhatPins(*Struck, CameFrom);
 }
 
-void UCataclysmSkillTemplate::DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom) const
+void UCataclysmSkillTemplate::DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice) const
 {
 	const AActor* const Self = Avatar();
 	if (!Self)
@@ -775,7 +811,8 @@ void UCataclysmSkillTemplate::DrawItsWoundOn(AActor& Struck, const FVector& Stru
 	// the blow leaves, and stays for as long as the enemy carries that.
 	const TArray<FGameplayTag> Laid = FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed) ? NamedEffectTags() : TArray<FGameplayTag>();
 	FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, Laid.IsEmpty() ? WhatItsBlowsLeave() : Laid,
-									   ECataclysmVisualMoment::Wound, Laid.IsEmpty() ? 0.0f : LongestAppliedEffectSeconds(), LongestAppliedEffectSeconds());
+									   ECataclysmVisualMoment::Wound, Laid.IsEmpty() ? 0.0f : LongestAppliedEffectSeconds(), LongestAppliedEffectSeconds(),
+									   bFromADevice, bRepeatsTheUse);
 }
 
 float UCataclysmSkillTemplate::LongestAppliedEffectSeconds() const
@@ -816,11 +853,11 @@ void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed, float Seconds) cons
 	}
 }
 
-void UCataclysmSkillTemplate::DrawWhatRose(AActor* Rose) const
+void UCataclysmSkillTemplate::DrawWhatRose(AActor* Rose, bool bByItself) const
 {
 	if (IsValid(Rose) && DrawsItsOwnEffects())
 	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Rises, Rose->GetActorLocation(), Rose->GetActorLocation(), Rose);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Rises, Rose->GetActorLocation(), Rose->GetActorLocation(), Rose, bByItself);
 		// NOBODY ENDS IT: it goes with the body it is on.
 		FCataclysmSkillVisuals::BeginLasting(Rose, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Stands, nullptr, NAME_None,
 											 FVector::ZeroVector, ScaledRadiusCm());
@@ -2338,6 +2375,7 @@ void UCataclysmSkillTemplate::EndAbility(
 	// AND THAT IT WAS A LATER BLOW OF A USE (2026-12-21), for the same reason.
 	bLaterBlowOfAUse = false;
 	FirstBlowsFigures = FCataclysmUseFigures();
+	bRepeatsTheUse = false;
 	// AND THE ENEMY A CLICK SWUNG THIS USE AT, ruled 2026-10-16 (P7-b): it is one use's aim.
 	ClickedTarget.Reset();
 }
@@ -6521,7 +6559,7 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 				? Self : nullptr);
 		if (Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent))
 		{
-			DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, Target->GetActorLocation(), CastOrigin(), Target);
+			DrawAsEaten(*Target);
 		}
 	}
 }

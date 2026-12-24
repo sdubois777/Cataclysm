@@ -222,6 +222,12 @@ struct FCataclysmVisualPlace
 	float TimesAsLarge = 1.0f;
 	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
 	bool bFromADevice = false;
+	/** Whether a clone, a shadow or a figure makes this use, from a place of its own: the user's own body does nothing, so nothing is drawn on it. */
+	bool bFromACopy = false;
+	/** Whether it is the second blow of ONE use that a row made twice, and not the blow of the next press (`UCataclysmSkillTemplate::bRepeatsTheUse`). */
+	bool bLaterBlow = false;
+	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
+	bool bByItself = false;
 	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. For what belongs to one skill's curse
 	 *  (`BeginWound`): how long that curse lasts. */
 	float Seconds = 0.0f;
@@ -257,6 +263,11 @@ struct FCataclysmOtherLook
 	 * NULL, for a kind that looks the same however full it is.
 	 */
 	void (*SetStrength)(AActor& Shown, float Strength) = nullptr;
+	/**
+	 * Whether one is ended when its reach changes, for its skill to begin it anew as large as it is by then (`FCataclysmSkillVisuals::Resize`).
+	 * For a ring of models: made larger as a whole, its models would leave the floor and grow with it.
+	 */
+	bool bBeginsAnewToResize = false;
 
 	/** Every kind there is. */
 	static TConstArrayView<const FCataclysmOtherLook*> All();
@@ -387,11 +398,13 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * `AtMostSeconds` IS FOR WHAT BELONGS TO ONE SKILL (a hex's letter, a brand): it ends then, though something else's curse of the same kind
 	 * stands on. A new use begins it anew. NONE FOR A SIGN OF A CONDITION, which stays while the enemy carries that, whoever laid it.
 	 * `LaidSeconds` only tells a look made of models how long the use's own effects last (`FCataclysmVisualPlace::LaidSeconds`).
+	 * The last two are the place's own.
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
 													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
-													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f);
+													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f, bool bFromADevice = false,
+													  bool bLaterBlow = false);
 
 	/**
 	 * Puts a skill's `HeldLine` effects from the first of these to the last, and takes them off once the first carries none of `KeptBy` any
@@ -488,6 +501,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TWeakObjectPtr<const AActor> Body;
 		float Seconds = 0.0f;
 		float Strength = 1.0f;
+		bool bFromACopy = false;
 		float LaidSeconds = 0.0f;
 	};
 

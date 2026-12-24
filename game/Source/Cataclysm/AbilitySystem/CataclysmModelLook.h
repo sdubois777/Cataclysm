@@ -52,7 +52,36 @@ struct FCataclysmModelHold
 	/** It lets go as it begins to end, for what falls off a body and lies where it fell. By `Close` or `BreakIntoDots`, by the body's death or
 	 *  destruction, or `ClosingSeconds` before its own time is over. */
 	bool bStaysWhereItEnds = false;
+
+	/** It goes along with the middle of what it hangs on and DOES NOT TURN WITH IT, for a ring round one that turns all the time. Not for a bone. */
+	bool bKeepsItsDirection = false;
 };
+
+/** What one drawn thing of a look is made of. Those with the same are drawn together. */
+struct FCataclysmModelKind
+{
+	TWeakObjectPtr<UStaticMesh> Model;
+	TWeakObjectPtr<UMaterialInterface> Material;
+	bool bCastsShadow = false;
+
+	bool operator==(const FCataclysmModelKind& Other) const
+	{
+		return Model == Other.Model && Material == Other.Material && bCastsShadow == Other.bCastsShadow;
+	}
+};
+
+#if !UE_BUILD_SHIPPING
+/** WHERE THE TIME OF `Show` GOES, added up in milliseconds until it is set to nothing. Read by the picture run (`CataclysmModelLookShots.cpp`). */
+struct CATACLYSM_API FCataclysmModelLookSpent
+{
+	double Actor = 0.0;
+	double PartsAndPaints = 0.0;
+	double IntoTheWorld = 0.0;
+	double OntoTheBody = 0.0;
+
+	static FCataclysmModelLookSpent Now;
+};
+#endif
 
 /**
  * A LOOK MADE OF MODELS, one or many, for what no particle effect can show: a damage type's arms, bones, holes and signs. The Void's forms
@@ -65,7 +94,8 @@ struct FCataclysmModelHold
  *
  * IT IS SEEN ONLY WHILE WHAT IT HANGS ON IS: a creature hidden from the player hides its signs too.
  *
- * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left.
+ * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left. WHAT IT WAS
+ * DRAWN WITH IS KEPT for the next one with the same models (`CataclysmModelLookStore.h`).
  */
 UCLASS(NotBlueprintable)
 class CATACLYSM_API ACataclysmModelLook : public AActor
@@ -106,6 +136,9 @@ public:
 	/** Whether it is on its way out, in either way. A look that is stays so: both may be asked again and do nothing. */
 	bool IsEnding() const { return bEnding; }
 
+	/** What else is to end with it, once: as it begins to end, in whichever way. */
+	void WhenItEnds(TFunction<void()> Also) { AlsoEnds = MoveTemp(Also); }
+
 	/** A colour of the materials: every one that has a parameter of this name takes it. */
 	void Paint(FName Parameter, const FLinearColor& Colour);
 
@@ -116,7 +149,7 @@ public:
 	 */
 	static int32 EndWithTheFloor(UWorld& World);
 
-	/** The component a model is drawn with, or null. Read by tests. */
+	/** The component a model is drawn with, or null. One that still waits for its turn is drawn now. Read by tests. */
 	const UInstancedStaticMeshComponent* DrawnWith(const TCHAR* Model) const;
 	/** How many of a model are drawn. Read by tests. */
 	int32 CountOf(const TCHAR* Model) const;
@@ -127,8 +160,22 @@ public:
 	static const FName BornAt;
 	static const FName ClosesAt;
 
+	/** Whether it has been shown and not been drawn yet. For `UCataclysmModelLookStore`, as the next. */
+	bool IsWaiting() const { return !ToDraw.IsEmpty(); }
+	void Draw();
+
+	/** WHAT IT IS DRAWN WITH BELONGS TO ANOTHER ACTOR, so it is told as well. */
+	virtual void SetActorHiddenInGame(bool bNewHidden) override;
+
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
 private:
-	UInstancedStaticMeshComponent* PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow);
+	bool TakeParts();
+	/** To the store, for the next look. */
+	void GiveBackParts();
+	/** It is on its way out from now on. */
+	void BeginToEnd();
 	void AskWhatItHangsOn();
 	/** From now on it stays where it is, if it was made to. */
 	void LetGo();
@@ -140,8 +187,24 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Parts;
 
+	/** The material of each of those. */
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	/** What each of those is made of. */
+	TArray<FCataclysmModelKind> Kinds;
+
+	/** The pieces it was shown with, until they are drawn: which kind, where from its first one, and the numbers its material is told. */
+	struct FToDraw
+	{
+		int32 Kind = 0;
+		FTransform Stands;
+		float Told[NumbersEach] = {};
+	};
+	TArray<FToDraw> ToDraw;
+	float Born = 0.0f;
+	TArray<TPair<FName, FLinearColor>> Colours;
+	TFunction<void()> AlsoEnds;
 
 	/** A number that goes from one value to another. */
 	struct FGoes

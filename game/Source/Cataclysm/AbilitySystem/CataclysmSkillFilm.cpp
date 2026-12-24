@@ -1542,12 +1542,6 @@ namespace CataclysmSkillFilm
 				return false;
 			}
 		}
-		// THE AURA IS EVERY WEAPON'S, and is filmed with the Wand.
-		if (Weapon == TEXT("Wand") && !State->AssignSkill(ECataclysmAbilitySlot::Aura, FName(TEXT("Demonic_All_Aura")), Refused))
-		{
-			Quit(false, FString::Printf(TEXT("the aura was refused: %s"), *Refused));
-			return false;
-		}
 		Run.Middle = OpenGround(*GameMode.CurrentFloor);
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
 		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});

@@ -347,6 +347,12 @@ public:
 	bool bLaterBlowOfAUse = false;
 	FCataclysmUseFigures FirstBlowsFigures;
 
+	/**
+	 * Set on the free start that makes a use a second time because a row "applies its effect twice" (`UCataclysmTriggeredSkill::MakePendingRepeat`).
+	 * ONLY WHAT IS DRAWN READS IT (`FCataclysmVisualPlace::bLaterBlow`): the start's figures are its own, as every free start's are.
+	 */
+	bool bRepeatsTheUse = false;
+
 	/** This use's figures for a later blow of it. See `FCataclysmUseFigures`. */
 	FCataclysmUseFigures FiguresOfThisUse() const;
 
@@ -1539,7 +1545,7 @@ public:
 	 * a skill with none. See `FCataclysmSkillVisuals`.
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-						   const AActor* Body = nullptr) const;
+						   const AActor* Body = nullptr, bool bByItself = false) const;
 
 	/**
 	 * Makes a movement of this skill's own, fitted to `FitSeconds` or as fast as it was made for nought. Nothing for a skill
@@ -1565,6 +1571,11 @@ public:
 	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces = INDEX_NONE) const;
 	mutable double ShotsDrawnAtSeconds = -1.0;
 	mutable int32 ShotsDrawnThen = 0;
+
+	/** Shows that this skill's blow finished an enemy (`Eaten`), ONCE FOR EACH: a blow may finish it, and so may what the blow left it with. */
+	void DrawAsEaten(AActor& Finished) const;
+	mutable double EatenAtSeconds = -1.0;
+	mutable TArray<TWeakObjectPtr<AActor>> EatenThen;
 
 	/**
 	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's
@@ -1627,7 +1638,7 @@ public:
 	float SecondsOfACopyOn(const AActor* Next) const;
 
 	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
-	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom) const;
+	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice = false) const;
 
 	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
 	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;
@@ -1635,8 +1646,8 @@ public:
 	/** Shows this skill's fire leaping from `From` to this enemy (`ECataclysmVisualMoment::FireLeaps`). */
 	void DrawFireLeaping(const FVector& From, const AActor& To) const;
 
-	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. */
-	void DrawWhatRose(AActor* Rose) const;
+	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. `bByItself`: nobody pressed for it. */
+	void DrawWhatRose(AActor* Rose, bool bByItself = false) const;
 
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;

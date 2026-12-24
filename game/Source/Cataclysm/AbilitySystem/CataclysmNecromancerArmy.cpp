@@ -946,7 +946,7 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RollToRaiseASecond(AActor* Commande
 	// BESIDE IT, a metre to its side, a judgement; and through the replacement path, which asks the pool for room ("if
 	// your Fervour has room for it") and is not a press, so the second does not roll again.
 	const FVector Beside = Raised->GetActorLocation() + Raised->GetActorRightVector() * SecondRisesBesideCm;
-	ACataclysmMinion* Second = Skill->SummonReplacementAt(Beside);
+	ACataclysmMinion* Second = Skill->SummonReplacementAt(Beside, /*bBesideAPressedOne=*/true);
 	if (Second)
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("RISE TOGETHER: '%s' raised a second %s beside %s for %s."), *Skill->SkillName,

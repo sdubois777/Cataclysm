@@ -18,6 +18,8 @@ namespace CataclysmSkillFilm
 	/** How long a key stays down when a scene does not say. */
 	inline constexpr float HeldSeconds = 0.1f;
 
+	inline constexpr float HeldSeconds = 0.1f;
+
 	/** One thing the player does in a take. */
 	struct FAct
 	{

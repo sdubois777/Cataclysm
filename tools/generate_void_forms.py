@@ -34,8 +34,8 @@ from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # no
 TWO, FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT4
 #: The Void's own colour in `game/Data/ElementVisuals.csv`; the game sets it.
 VIOLET = (0.485, 0.188, 0.913)
-#: `Sheen` is the highlights that need no light, `Edge` the violet on what turns away: a third of the first try's 0.5, and wider.
-SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.16}
+#: `Sheen` is the highlights that need no light, `Edge` the violet on what turns away: at 0.16 it was still a line round the hole.
+SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.05}
 
 #: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
 #: `CataclysmModelLook.h` holds the same closing time as `ClosingSeconds`.
@@ -61,14 +61,19 @@ float Step = max(At, 0) / Steps;
 [loop] for (int i = 0; i < Steps; ++i)
 {
     float u = (i + 0.5) * Step / Long;
-    float Lean = 0.12 + Bends * pow(u, 1.4) + 0.30 * u * sin(Now * 2.6 + Seed * 6.28 - 4 * u);
-    float Side = 0.35 * u * sin(Now * 1.9 + Seed * 17 - 3 * u);
+    // ITS TIP CURLS IN, and the whole of it winds: nearly straight it looked like a horn (2026-12-23).
+    float Lean = 0.12 + Bends * (pow(u, 1.4) + 0.9 * smoothstep(0.62, 1.0, u)) + (0.18 + 0.42 * u) * sin(Now * 2.6 + Seed * 6.28 - 5.5 * u);
+    float Side = (0.12 + 0.45 * u) * sin(Now * 1.9 + Seed * 17 - 4.5 * u);
     D = float3(sin(Lean) * cos(Side), sin(Side), cos(Lean) * cos(Side));
     Inner = float3(cos(Lean), 0, -sin(Lean));
     Here += D * Step;
 }
-// THE SUCKERS LOOK TO THE SIDE IT BENDS TO.
+// THE SUCKERS LOOK TO THE SIDE IT BENDS TO at its foot and run half round it toward the tip, so that some are seen from every side.
 float3 Beside = normalize(cross(-Inner, D)), Above = cross(D, Beside);
+float Twist = (Seed < 0.5 ? -1 : 1) * 2.4 * saturate(At / Long), Ct = cos(Twist), St = sin(Twist);
+float3 Turned = Beside * Ct + Above * St;
+Above = Above * Ct - Beside * St;
+Beside = Turned;
 float3 To = Here + (Beside * P.y + Above * P.z) * Fat;
 Bent = D * N.x + Beside * N.y + Above * N.z;
 On = float2(UV.x < 1.5 ? UV.x * 2 : UV.x, P.x / 100 * Long / 34);
@@ -107,7 +112,8 @@ else
     float Rest = 1 - In;
     To = float3(c * Shape.x * 0.5 * Rest, -0.6 * Shape.y * Lid * (1 - Rest * Rest) + Shape.y * 0.05 * sin(Turn * 11) * In * Rest, Z * Rest);
     Bent = float3(0, 1, 0);
-    On = float2(UV.x * 9, In * 1.3);
+    // MEASURED ACROSS AND UP, not toward the middle: that drew a violet star.
+    On = float2(c * Shape.x * 0.5 * Rest, Z * Rest) / max(Shape.y, 1);
 }
 if (Shape.z > 0.01)
 {
@@ -158,8 +164,8 @@ float3 To = float3(lerp(From, lerp(From, Long, Shot), s), 0, 0);
 float Loose = 1 - Pull, Fan = pow(1 - s, 1.4);
 To.y = Lot.x * (44 * Fan + 8) + Mid * Loose * (7 * sin(s * 8 + Now * 13 + k * 2.1) + 22 * Lot.z);
 To.z = Lot.y * (70 * Fan + 6) - Mid * Loose * (10 + 16 * (Lot.z + 0.5)) + Mid * 3 * sin(s * 11 - Now * 17 + k);
-// DROPS HANG ON IT, and it is thicker where it holds.
-float Fat = 0.5 * Shape.y * (0.55 + 0.7 * pow(saturate(sin(s * (19 + 6 * Lot.x) + k * 2 + Now * 3)), 4) + 0.9 * pow(1 - s, 8)) * (0.8 + 0.5 * Lot.z)
+// DROPS HANG ON IT, and it is thicker where it holds. THINNER THAN FOUR PIXELS a string is not seen from the game's camera (2026-12-23).
+float Fat = 1.5 * Shape.y * (0.55 + 0.7 * pow(saturate(sin(s * (19 + 6 * Lot.x) + k * 2 + Now * 3)), 4) + 0.9 * pow(1 - s, 8)) * (0.8 + 0.5 * Lot.z)
     * saturate(Left / 0.12) * saturate(Shot * 6);
 Bent = float3(0, cos(About), sin(About));
 To += Bent * Fat;
@@ -173,7 +179,7 @@ float k = min(floor(UV.x), 6);
 float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453);
 float Turn = k * 0.8976 + (Lot.x - 0.5) * 0.6 + Seed * 6.28, Rise = 0.15 + 0.75 * Lot.y;
 float3 D = normalize(float3(cos(Turn), sin(Turn), Rise)), Beside = float3(-sin(Turn), cos(Turn), 0), Above = cross(D, Beside);
-float In = saturate((t - k * 0.02) / 0.07), Big = (0.7 + 0.75 * Lot.z) * saturate(Left / 0.3) * saturate(In * 5);
+float In = saturate((t - k * 0.02) / 0.07), Big = (1.15 + 0.95 * Lot.z) * saturate(Left / 0.3) * saturate(In * 5);
 float3 Root = float3(cos(Turn), sin(Turn), 0) * Shape.y * 0.36 + float3(0, 0, (Lot.z - 0.42) * 0.62 * Shape.x);
 float3 To = Root + D * (P.x * Big + 110 * (1 - In)) + (Beside * P.y + Above * P.z) * Big;
 Bent = D * N.x + Beside * N.y + Above * N.z;
@@ -182,7 +188,7 @@ Told = float4(See, t, UV.y, Lot.y);
 return To - P;
 """
 #: THE WET BLACK SKIN of every form, its height bent into the light as in `generate_ground_looks.py`. `Pale` is what is not quite black.
-WET = """
+WET_ONLY = """
 float2 Ux = DDX(On), Uy = DDY(On);
 const float2 Moved = float2(0.31, 0.17);
 #define HIGH(U) (Noise.SampleGrad(NoiseSampler, U, Ux, Uy).r + 0.5 * Noise.SampleGrad(NoiseSampler, (U) * 3 + Moved, Ux * 3, Uy * 3).r)
@@ -193,14 +199,19 @@ float Area = dot(Px, A);
 Skin = normalize(abs(Area) * Nn - 2.6 * sign(Area) * (Hx * A + Hy * B) + Nn * 0.0000001);
 float Deep = saturate(H / 1.5);
 Rough = 0.09 + 0.24 * (1 - Deep);
+Spec = 0.6;
 float Rim = pow(1 - saturate(dot(Skin, V)), 2.2);
 float3 Back = reflect(-V, Skin);
 // HIGHLIGHTS THAT NEED NO LIGHT, from above and a little behind, broken up by the skin: a small sharp one, and a soft one that shows the
 // roundness of what is black.
 float Up = saturate(dot(Back, normalize(float3(0.35, -0.3, 0.89))));
 float Shine = pow(Up, 70) + 0.09 * pow(Up, 9) * (0.3 + 0.7 * Deep);
-Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen;
-float3 Skins = float3(0.011, 0.009, 0.014) * (0.4 + 1.2 * Deep);
+// AND A WET EDGE, grey and broken up by the skin, never a whole line: on a floor as black as it is nothing else shows its shape.
+float Wet = pow(Rim, 1.4) * Deep * Deep;
+Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen + float3(0.55, 0.53, 0.62) * Wet * 0.07;
+float3 Skins = float3(0.006, 0.005, 0.008) * (0.4 + 1.2 * Deep);
+"""
+WET = WET_ONLY + """
 // FINE DOTS where it must be seen through.
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
@@ -216,14 +227,17 @@ TEAR_SKIN = WET + """
 float In = Told.z - 1;
 if (Told.z > 0.5)
 {
-    // BEHIND THE EDGE: dark first, then folds, and violet light far in, that moves slowly.
-    float f = Noise.SampleGrad(NoiseSampler, On + float2(0, -Now * 0.12), Ux, Uy).r;
-    float g = Noise.SampleGrad(NoiseSampler, On * float2(0.44444, 0.7) + float2(0.4, Now * 0.07), Ux, Uy).r;
-    float Strings = 1 - 0.85 * smoothstep(0.5, 0.66, f) * (1 - In * 0.6);
-    float Light = pow(saturate(In), 1.7) * (0.6 + 1.6 * g) * Strings * (1 + 2.5 * exp(-8 * Told.y)) * saturate(Told.w * 3);
-    Glow = lerp(Violet, float3(0.86, 0.74, 1), saturate(In * In * 0.7 * g * 1.6)) * Light * 2.4;
-    Skins = float3(0.004, 0.003, 0.006);
-    Rough = 0.8;
+    // BEHIND THE EDGE: black, as the hole is. A deep violet shows only in places far in, black strings of slime hang through it from lip to
+    // lip and sway, and what is behind lies still while they move. NOTHING IN IT SHINES or takes the room's light.
+    const float2 Hung = float2(0.9, 0.12), Behind = float2(0.35, 0.5);
+    float f = Noise.SampleGrad(NoiseSampler, On * Hung + float2(0.03 * sin(Now * 1.7 + On.y * 3), Now * 0.05), Ux * Hung, Uy * Hung).r;
+    float g = Noise.SampleGrad(NoiseSampler, On * Behind + float2(0.4, Now * 0.03), Ux * Behind, Uy * Behind).r;
+    float Strings = 1 - smoothstep(0.42, 0.56, f);
+    float Light = smoothstep(0.15, 0.95, In) * (0.12 + 1.5 * pow(saturate(g * 1.25), 3)) * lerp(Strings, 1, 0.1);
+    Glow = Violet * Violet * Light * (0.5 + 2.2 * exp(-9 * Told.y)) * saturate(Told.w * 3);
+    Skins = float3(0.002, 0.0015, 0.003);
+    Rough = 1;
+    Spec = 0;
 }
 return Skins;
 """
@@ -246,24 +260,35 @@ if (Told.z > 0.5)
     float2 U = Ground ? At / 90 + Now * float2(0.03, 0.05) : float2((atan2(At.y, At.x) / 6.2831853 + Down * 0.0008) * 5, Down / 150 - Now * 0.09);
     float f = Noise.SampleGrad(NoiseSampler, U, Gx, Gy).r, g = Noise.SampleGrad(NoiseSampler, U * 3 + 0.37, Gx * 3, Gy * 3).r;
     float Fold = saturate(f * 1.3 - 0.15 + 0.35 * (g - 0.5)), Near = exp(-Down / max(R, 40)), Low = Depth > 1 ? saturate(Down / Depth) : 0;
-    Glow = Violet * (Ground ? 0.55 + 1.3 * f * f : 0.75 * pow(Low, 2.6) * (0.25 + 1.2 * Fold)) * saturate(Depth / 60)
-        + lerp(float3(1, 1, 1), Violet, 0.6) * pow(Fold, 7) * Near * 0.22 * saturate(Depth / 60);
-    Skins = float3(0.012, 0.009, 0.016) * Fold * Near;
+    // BLACK FIRST: violet only as strings far down, and the folds just under the edge catch a little light.
+    Glow = Violet * Violet * (Ground ? 0.03 + 0.5 * pow(f, 5) : 0.10 * pow(Low, 3) * (0.1 + 1.2 * Fold)) * saturate(Depth / 60)
+        + lerp(float3(1, 1, 1), Violet, 0.6) * pow(Fold, 7) * Near * 0.12 * saturate(Depth / 60);
+    Skins = float3(0.006, 0.0045, 0.008) * Fold * Near;
     Skin = float3(0, 0, 1);
-    Rough = 0.9;
+    Rough = 1;
+    Spec = 0;
 }
 return Skins;
 """
+#: SMOOTH, with one long light along each string: the bumps of the skin are finer than a pixel on it and broke it up into dots.
 THREAD_SKIN = WET + """
-return Skins;
+Skin = normalize(lerp(Nn, Skin, 0.15));
+Rough = 0.08;
+float Along = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
+Glow = lerp(float3(1, 1, 1), Violet, 0.35) * (0.5 * pow(Along, 24) + 0.05 * pow(Along, 5)) * Sheen
+    + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 3) * 0.05;
+return float3(0.006, 0.005, 0.008);
 """
-#: BLACK GLASS, smoother than the slime, violet where it stands in the body, and there it beats slowly.
+#: BLACK GLASS, smoother than the slime: each face takes the light as a whole, some bright and some black. A deep violet only where it stands
+#: in the body, and there it beats slowly: violet to its tip it looked like a gem.
 SHARD_SKIN = WET + """
-Skin = normalize(lerp(Nn, Skin, 0.35));
-Rough = 0.07;
-float Root = 1 - smoothstep(0.25, 0.62, Told.z);
-Glow += Violet * Root * (0.55 + 0.35 * sin(Now * 3.1 + Told.w * 6.28) + 4 * exp(-9 * Told.y));
-return Skins * 0.6;
+Skin = normalize(lerp(Nn, Skin, 0.12));
+Rough = 0.05;
+float Face = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
+Glow = lerp(float3(1, 1, 1), Violet, 0.3) * (0.7 * pow(Face, 40) + 0.12 * pow(Face, 4)) * Sheen + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 3) * 0.10;
+float Root = 1 - smoothstep(0.2, 0.42, Told.z);
+Glow += Violet * Violet * Root * (0.12 + 0.07 * sin(Now * 3.1 + Told.w * 6.28) + 1.2 * exp(-9 * Told.y));
+return float3(0.004, 0.003, 0.006);
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False)}
 #: WHEN THE MOUTH IS HOW FAR OPEN. It grows out of nothing, gapes, SNAPS SHUT in a seventh of a second and is drawn back.
@@ -271,7 +296,9 @@ JAWS = AGE + """
 Told = float4(See, t, saturate(t / 0.16), Left);
 float Gape = smoothstep(0.02, 0.2, t) * (0.94 + 0.06 * sin(Now * 9 + Seed * 9));
 float Bite = saturate((0.40 - Left) / 0.14);
-return Gape * (1 - Bite * Bite);
+// `Shut` KEEPS IT CLOSED but for its lips, which work a little.
+float Lips = saturate(Shut) * (1 - 0.05 * (0.5 + 0.5 * sin(Now * 2.1 + Seed * 40)));
+return Gape * (1 - Bite * Bite) * (1 - Lips);
 """
 #: WHERE THE EYE LOOKS AND HOW FAR IT IS OPEN. It opens slowly, looks about in small jumps, and shuts. `Look` is up and to the side, in degrees.
 LIDS = AGE + """
@@ -295,6 +322,8 @@ GROWN = {"Mouth": GROWS + "return To * float3(Shape.x / 220, Shape.y / 200, Shap
 FLESH_SKIN = """
 float2 Ux = DDX(UV), Uy = DDY(UV);
 float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
+// BLACK WHERE IT IS SLIME: only what is light in the picture, teeth and iris, stays as light as it is.
+Skins *= lerp(0.35, 1, smoothstep(0.12, 0.4, max(Skins.r, max(Skins.g, Skins.b))));
 // DARKER THE DEEPER it lies in a fold or a throat, as the model's own colour says.
 Skins *= 1 - 0.9 * saturate(Fold);
 float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
@@ -304,13 +333,38 @@ float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
 float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
 Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
 Rough = Of.r;
+Spec = 0.6;
 float Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
 float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough);
-Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * 0.6 * Of.g;
+Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * Of.g
+    + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 2.4) * saturate(1.2 - 2 * Rough) * Of.g * 0.16;
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
 return Skins;
 """
+#: THE SLIME THAT COMES OVER THE PLAYER'S OWN BODY, out of the hands: a second material on the body, `FCataclysmVoidSlime` lays it on. Everything is
+#: measured on the body AS ITS MODEL WAS MADE, before its bones move it, so nothing has to be told each frame. `HandR` and `HandL` are where the
+#: wrists are in the model, `ReachR` and `ReachL` how far from them it comes, in cm; 0 is not at all, and more than the body's height is all of it.
+COAT = """
+float Out = saturate((Now - BornAt) / 0.22), Share = (1 - (1 - Out) * (1 - Out)) * saturate((ClosesAt + 0.3 - Now) / 0.3);
+float In = max(ReachR > 0 ? ReachR * Share - length(P - HandR) : -1000, ReachL > 0 ? ReachL * Share - length(P - HandL) : -1000);
+"""
+#: IT LIES THICK AND MOVES. Over the whole body it stands up along the back in wet bristles, as an animal's back does. Corners at one place move alike.
+COAT_MOVES = COAT + """
+float On = smoothstep(0.0, 5.0, In), Whole = saturate((max(ReachR, ReachL) - 60) / 60);
+float3 At = round(P * 2);
+float3 Lot = frac(sin(float3(dot(At, float3(12.99, 78.23, 37.72)), dot(At, float3(39.35, 11.14, 83.16)), dot(At, float3(73.16, 52.24, 9.15)))) * 4375.8545);
+float Wave = sin(P.x * 0.55 + Now * 3.1) * sin(P.y * 0.7 - Now * 2.3) * sin(P.z * 0.45 + Now * 2.7);
+// THE MODEL LOOKS ALONG +Y, so its back is what turns to -Y.
+float Bristle = Whole * saturate(-1.6 * Own.y - 0.3) * (Lot.x > 0.62 ? 5 + 9 * Lot.y : 0);
+return normalize(N + float3(0, 0, -0.5) * saturate(Bristle)) * On * (0.8 + 0.5 * Wave + Bristle);
+"""
+COAT_SKIN = WET_ONLY + COAT + """
+float Ragged = In + (Noise.SampleGrad(NoiseSampler, On * 1.7 + 0.3, Ux * 1.7, Uy * 1.7).r - 0.5) * 11;
+Cover = smoothstep(0.0, 0.9, Ragged);
+return Skins;
+"""
+COAT_SCALARS = {"ReachR": 0.0, "ReachL": 0.0}
 MODELS = "/Game/Models/VoidForms"
 OTHERS = ("edge", "floor", "ground", "small")
 
@@ -358,16 +412,15 @@ def begun(name: str, both_sides: bool):
     return made, g, has
 
 
-LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE))
+LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE), ("Spec", ONE))
 
 
 def ended(made, g, offset, look):
     g.out(turned(g, offset, True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
-                       ("Cover", unreal.MaterialProperty.MP_OPACITY_MASK)):
+                       ("Cover", unreal.MaterialProperty.MP_OPACITY_MASK), ("Spec", unreal.MaterialProperty.MP_SPECULAR)):
         g.out((look, out), where)
-    g.out(g.number(0.6), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
     return made
@@ -443,7 +496,10 @@ def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: d
     def row(at):
         return g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=at)
 
-    timed = code(g, timing, {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}, ONE, (("Told", FOUR), *extra))
+    told = {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}
+    if "Shut" in timing:
+        told["Shut"] = code(g, "return Shape.z;", {"Shape": has["Shape"]}, ONE)
+    timed = code(g, timing, told, ONE, (("Told", FOUR), *extra))
     opened = code(g, text, {"P": has["P"], "N": has["N"], **{key: row(at) for key, at in rows.items()}, "Open": (timed, "return"),
                             **{key: (timed, key) for key, _ in extra}}, THREE, (("Facing", THREE),))
     # THE ONLY OUTPUT OF A NODE HAS NO NAME; beside others it is called "return".
@@ -461,6 +517,40 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
                           **{key: has[key] for key in ("V", "Now", "Violet", "Sheen", "Edge", "Where")},
                           "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
     return ended(made, g, (its, "return"), look)
+
+
+def coat(noise) -> None:
+    """The slime over the player's own body, as `COAT` says."""
+    replace(f"{fx.MATERIALS}/M_Void_Slime")
+    made = fx.create("M_Void_Slime", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    fx.set_and_check(made, "tangent_space_normal", False)
+    fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    fx.set_and_check(made, "translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    g = fx.Graph(made)
+    asked = {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value)
+             for name, value in (SCALARS | COAT_SCALARS).items()}
+    for name, value in (("Violet", VIOLET), ("HandR", (0.0, 0.0, 0.0)), ("HandL", (0.0, 0.0, 0.0))):
+        told = g.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(*value, 0.0))
+        asked[name] = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+        g.wire(told, asked[name], "")
+    now, place, facing = (g.node(kind) for kind in (unreal.MaterialExpressionTime, unreal.MaterialExpressionPreSkinnedPosition,
+                                                    unreal.MaterialExpressionVertexNormalWS))
+    where = {name: asked[name] for name in ("BornAt", "ClosesAt", "ReachR", "ReachL", "HandR", "HandL")}
+    g.out(code(g, COAT_MOVES, where | {"Now": now, "P": place, "N": facing, "Own": g.node(unreal.MaterialExpressionPreSkinnedNormal)}, THREE),
+          unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    # LAID ON FROM THE SIDE AND FROM THE FRONT TOGETHER, because the body's own picture is cut up into pieces.
+    on = code(g, "return float2(P.x + 0.6 * P.y, P.z + 0.3 * P.y) / 34;", {"P": place}, TWO)
+    look = code(g, COAT_SKIN, asked | {"Now": now, "P": carried(g, place), "On": carried(g, on), "N": facing, "V": g.node(unreal.MaterialExpressionCameraVectorWS),
+                                       "Where": g.node(unreal.MaterialExpressionWorldPosition,
+                                                       world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
+                                       "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
+    for out, into in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+                      ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
+                      ("Cover", unreal.MaterialProperty.MP_OPACITY), ("Spec", unreal.MaterialProperty.MP_SPECULAR)):
+        g.out((look, out), into)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
 
 
 def model(name: str, faces, look) -> None:
@@ -518,6 +608,7 @@ def build() -> None:
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
     more = [fleshed("Mouth", "mouth", "skill_mouth.ush", JAWS, (), {"A": 3, "B": 4, "C": 5}, 6),
             fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)]
+    coat(noise)
     test_floor()
     unreal.log(f"Built {len(FORMS) + sum(more)} of the Void's forms.")
 

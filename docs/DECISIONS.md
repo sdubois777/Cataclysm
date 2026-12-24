@@ -2,6 +2,21 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — What each of the Void's 59 skill enchantments adds to the picture of its skill
+
+**SAID FIRST.** None of it is drawn when this is written, and nobody has seen it.
+
+**RULED by the owner** ("Yes, all six", to a page with 59 lines and three picks). The lines are in `docs/Skill_Looks.md`, "What the Void's skill
+enchantments change".
+- **All 59 as written.** One for each of the 41 skills is drawn first, each together with its weapon. The other 18 come later.
+- **Rip Away leaves a dark hole in the face of the enemy it maddens, for 3 seconds**: black slime and no blood. It shows which enemy is mad. The milder
+  way, only a violet eye in the player's hand, was not taken.
+- **Small eyes show that Fall Inward and Trade Places can be used again**, because the player's own eyes are on the fight then and not on the skill bar.
+
+**An enchantment does not drop before its look is in the game.** That is the older rule and is unchanged.
+
+---
+
 ## 2026-12-23 — The Demonic Wand, the Whip and the aura have effects and movements of their own, which completes the Demonic Cataclysm's eleven weapons
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
@@ -198,6 +213,52 @@ a Skeletal Mage throwing its first bolt while it was still half in the floor. Un
 
 **NOT IN IT**, as judged while building: imps, wisps, shades, motes and the Effigy, which do not rise or unfold; traps, which have their arming time; and
 the gadget that casts one of the player's own skills, whose first cast is that skill's.
+
+---
+
+## 2026-12-23 — Death with the Dagger and the Greataxe, and Pall of Ending, have effects and movements of their own, and twelve signs that mean one thing each
+
+**SAID FIRST.** Nobody has played it, and when this is written the skills have been read by the compiler and not run. Of the signs, eight were seen in
+pictures once, were found hard to see from the game's distance, and were made anew; the new ones have not been seen. No damage, reach or price changes.
+
+**RULED by the project owner**, who approved Death's page in `docs/Skill_Looks.md` line by line, with three answers: the user's own body looks dead only in
+Pale Stride, Wraithwalk, Grave Return and Effigy; the user's own dead are bare bones without glow, but for the eyes; the floor has real depth only in Open
+Grave, Grave Mouth and Grave Return.
+
+**RULED by the coordinating session:**
+- **The blow, and whatever climbs out with it, comes when the body strikes.** From the press, with no attack speed: Wraith Knife 0.26 seconds, Shallow
+  Graves 0.32, Gravepoint 0.36, Death Rattle 0.36, Exhume 0.42, Grim Swath 0.48, Reaping Hour 0.9. Open Grave's blow comes 0.1 seconds after its leap has
+  landed. Attack speed shortens all of them. **From a trap or a gadget nothing is late.**
+- **Whoever is slowed by a skill of Death wears rime**, laid on by the skill and not by Cripple, so that a slow of another damage type shows none.
+- **A trap or a gadget strikes with a bony arm** that holds a rusted copy of the weapon: through the open middle of the iron jaw, or out of the floor at the
+  foot of the lantern staff. Nothing is drawn on the player then.
+- **At most twelve enemies show a use**, the nearest first.
+- **A sign that says something general of an enemy stays for as long as that is true of it**, whoever made it so, and nothing else keeps it: rime while it
+  is slowed, rot while it carries Necrosis, linen while it is weakened, the soul half out while its resistance is shredded. A skill of Death lays the sign;
+  it does not end with that skill's blow. **What belongs to one skill ends with that skill's own effect**: Death Rattle's string of bones hangs only while
+  the enemy would rise as a husk.
+- **Reaping Hour's shadows turn while the user turns** and stop as the blow falls, under the twelve enemies nearest to it. An enemy that walked out is not
+  cut and loses its shadow; one that came near is cut by a shadow that did not turn. From a trap or a gadget they only cut.
+- **Gravepoint's pale second hand belongs to the second blow of one use** and is never seen because the key was pressed twice.
+- **A Bone Reaper that comes back by itself has its grave and no chain**: nobody hauls it up.
+
+**JUDGED while building:**
+- **Linen hangs toward the camera and not straight down.** The game's camera looks steeply down, and a strip that hangs straight down is behind the arm
+  that carries it: in the first pictures no linen was seen.
+- **Linen and hoarfrost of all enemies are one thing** (`ACataclysmDeathWorn`) that moves them each frame, and not two for each enemy. Twelve enemies at
+  once had taken 2.3 to 3.2 milliseconds of one frame. What it takes now is not measured yet; the limit is 1.0.
+- **Rime stands out of the body** as a crust with points of 4 to 11 centimetres and a thin pale blue upper border. How high that border lies is what tells a
+  slow of 20, 40 and 50 percent apart. Hoarfrost lies on the floor under the feet and goes along.
+- **What a repeat of Gravepoint shows** is a pale hand with a pale copy of the dagger, which stabs beside the user's, and a second wound beside the first. A
+  trap or a gadget shows the wound only, because it strikes with an arm of its own.
+- **The husk's hands hold the ankles** of an enemy that Shallow Graves pins, for as long as the enemy is pinned.
+- **A blow that no key was pressed for** shows, with a Death weapon: a small pale cut and dust for a strike that repeats; one long thin pale cut through the
+  middle of the body, with dry dust along it, for a phantom blade; bone splinters and dust as far as it strikes for whatever bursts because of a row.
+- **Remains that a skill detonates burst as the user's own dead do**, 3 meters wide, which is how far they strike. Until now nothing was seen where they lay.
+- **The circle of a gadget that holds a Death skill** is a thin line of torn black earth with low cold breath over it, and dust that creeps out to it.
+
+**NOT DRAWN YET:** the smaller bodies of Exhume's enchantment with their broken blades; and Pall of Ending does not dull a weapon that is part of a
+minion's own body.
 
 ---
 

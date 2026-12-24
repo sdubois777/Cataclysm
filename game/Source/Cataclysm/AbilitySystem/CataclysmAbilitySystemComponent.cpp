@@ -11882,7 +11882,7 @@ void UCataclysmAbilitySystemComponent::StartWhatFollowsTheUse()
 												 Next.DamageShare, Next.bPaysCost, Next.bWithoutTheBody ? &From : nullptr,
 												 /*CastBy=*/nullptr, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr,
 												 /*Facing=*/nullptr, 0.5f / FMath::Max(1, FollowersSharingTheUse),
-												 /*bMadeByAFigure=*/Body != nullptr);
+												 /*bMadeByAFigure=*/Body != nullptr, /*FigureWithinSeconds=*/0.0f, Next.bRepeatsTheUse);
 		if (Body && bLastFollowerStarted)
 		{
 			FCataclysmSkillBodies::Ghost(*Body, From + Next.Aim, Next.Skill.RowName, FName(Next.Skill.DamageType));

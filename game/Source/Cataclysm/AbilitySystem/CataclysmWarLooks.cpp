@@ -235,15 +235,13 @@ namespace CataclysmWarLooksFile
 		Holds.On = &On;
 		Holds.ClosingSeconds = Row.ClosingSeconds;
 		Holds.bStaysWhereItEnds = Row.bStaysWhereItEnds;
+		Holds.bKeepsItsDirection = Row.bKeepsItsFacing;
 		if (ACataclysmModelLook* const Look = ACataclysmModelLook::Show(User, MakeArrayView(&Piece, 1), Holds))
 		{
 			Worn.Looks.Add(Look);
 			if (Row.bKeepsItsFacing)
 			{
 				Worn.Stands = Piece.Stands;
-				const FQuat Now = Look->GetActorQuat();
-				Look->GetRootComponent()->SetUsingAbsoluteRotation(true);
-				Look->SetActorRotation(Now);
 			}
 			if (Row.Moment == EMoment::Flight && On.GetOwner())
 			{

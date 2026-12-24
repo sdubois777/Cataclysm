@@ -122,6 +122,71 @@ AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At
 	return Ash;
 }
 
+bool FCataclysmSkillBodies::SinksAway(FName SkillRow)
+{
+	return SkillRow == TEXT("Void_Whip_Movement");
+}
+
+AActor* FCataclysmSkillBodies::SinkAway(const ACharacter& Of, const FVector& At)
+{
+	UWorld* World = Of.GetWorld();
+	const USkeletalMeshComponent* Theirs = Of.GetMesh();
+	AActor* Figure = World && Theirs && Theirs->GetSkeletalMeshAsset() ? World->SpawnActor<AActor>() : nullptr;
+	if (!Figure)
+	{
+		return nullptr;
+	}
+	USceneComponent* Root = NewObject<USceneComponent>(Figure);
+	Figure->SetRootComponent(Root);
+	Root->RegisterComponent();
+	Figure->SetActorLocation(At);
+	Figure->SetLifeSpan(SinkSeconds + 0.05f);
+
+	const auto Dress = [](UMeshComponent& Part, const UMeshComponent& Like)
+	{
+		Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part.SetCanEverAffectNavigation(false);
+		Part.RegisterComponent();
+		for (int32 Slot = 0; Slot < Part.GetNumMaterials(); ++Slot)
+		{
+			Part.SetMaterial(Slot, Like.GetMaterial(Slot));
+		}
+	};
+	UPoseableMeshComponent* Look = NewObject<UPoseableMeshComponent>(Figure);
+	Look->SetupAttachment(Root);
+	Look->SetSkinnedAssetAndUpdate(Theirs->GetSkeletalMeshAsset());
+	Dress(*Look, *Theirs);
+	Look->SetWorldTransform(Theirs->GetRelativeTransform() * FTransform(Of.GetActorQuat(), At));
+	Look->CopyPoseFromSkeletalComponent(const_cast<USkeletalMeshComponent*>(Theirs));
+	// AND WHAT IS IN ITS HANDS.
+	TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
+	for (const UStaticMeshComponent* One : Held)
+	{
+		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible())
+		{
+			UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
+			Copied->SetStaticMesh(One->GetStaticMesh());
+			Copied->SetupAttachment(Look, One->GetAttachSocketName());
+			Copied->SetRelativeTransform(One->GetRelativeTransform());
+			Dress(*Copied, *One);
+		}
+	}
+
+	// ITS WHOLE HEIGHT AND A LITTLE MORE, so that nothing of it is left over the floor when it is taken away.
+	const double Down = (Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0) * 2.0 + 30.0;
+	const double Began = World->GetTimeSeconds();
+	FTimerManagerTimerParameters EachFrame;
+	EachFrame.bLoop = true;
+	EachFrame.bMaxOncePerFrame = true;
+	FTimerHandle Sinking;
+	Figure->GetWorldTimerManager().SetTimer(Sinking, FTimerDelegate::CreateWeakLambda(Figure, [Figure, At, Down, Began]()
+	{
+		const double Part = FMath::Clamp((Figure->GetWorld()->GetTimeSeconds() - Began) / SinkSeconds, 0.0, 1.0);
+		Figure->SetActorLocation(At - FVector(0.0, 0.0, Down * Part * Part));
+	}), 0.001f, EachFrame);
+	return Figure;
+}
+
 namespace CataclysmSkillBodiesFile
 {
 	/** The clip a figure of embers plays, the part of it, and how fast: AS LONG AS IT STANDS, and never slower than it was made. */

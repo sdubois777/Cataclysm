@@ -37,8 +37,13 @@ MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
+    VOID = tables("generate_void_effects")
+    DEATH = tables("generate_death_effects")
     WAR = tables("generate_war_effects")
-SYSTEMS = {**EFFECTS.SYSTEMS, **WAR.SYSTEMS}
+#: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS}
+#: Every system that skills play.
+PLAYABLE = {**SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
             for system, emitters in {**SYSTEMS, REAPER.SYSTEM: REAPER.GLOW}.items()
             for name, spec in emitters.items()]
@@ -57,7 +62,7 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    assert spec.get("material") in {*MATERIALS.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
+    assert spec.get("material") in {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -89,10 +94,10 @@ def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    assert not set(EFFECTS.SYSTEMS) & set(WAR.SYSTEMS), "two scripts would build the same file"
+    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, DEATH)), "two scripts would build the same file"
     lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
-                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds",
+                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
                      *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
                                                          "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Lance", "Skewer", "Skewered", "Bar",
                                                          "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
@@ -118,6 +123,9 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # A flight as ash begins with the low fire, and a wound that festers ends in its burst.
             ("NS_Low_Demonic", "NS_AshCloud_Demonic"), ("NS_Return_Demonic", "NS_Low_Demonic", "NS_Way_Demonic"), ("NS_Fester_Demonic", "NS_Rupture_Demonic"),
             ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"),
+            # The Void: what a device gives runs over the floor to the user and up the legs.
+            ("NS_Void_Stain", "NS_Void_Climb"),
+            ("NS_Void_Holds", "NS_Void_Climb"),
             # The Axe and the Fist: what flies or stays on a body has its flash where it strikes, and what an enchantment adds has the skill's.
             *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Whirl", "Lodged", "Cord", "Hook", "Wedge", "Skid", "Coal", "Streak")),
             ("NS_Chop_Demonic", "NS_Nick_Demonic"), ("NS_Rack_Demonic", "NS_Nick_Demonic"), ("NS_Butcher_Demonic", "NS_Chop_Demonic", "NS_Nick_Demonic"),
@@ -155,7 +163,7 @@ def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_c
     emitters = [spec for name in names for spec in SYSTEMS[name].values()]
     assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
     assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
-    assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke") for spec in emitters)
+    assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke", VOID.FILM) for spec in emitters)
 
 
 @pytest.mark.parametrize("name", ["NS_Cut_Demonic", "NS_War_Cut"])
@@ -223,7 +231,7 @@ def test_what_is_made_to_lie_on_the_floor_never_begins_below_it():
         for area in (1.0, 1.5, 2.0):
             # A BODY'S MIDDLE, AND A TRAP'S, which stands lower.
             for floor in (96.0, 30.0):
-                for name, spec in SYSTEMS[system].items():
+                for name, spec in PLAYABLE[system].items():
                     if "User.Floor" in EFFECTS.place_of(spec) or floor == 96.0:
                         assert lowest(spec, scale * area, floor) >= -0.1, (system, name, scale * area, floor)
 
@@ -236,7 +244,7 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
 
 
 def test_the_game_plays_only_systems_the_script_builds():
-    built = {f"{EFFECTS.FOLDER}/{name}" for name in SYSTEMS}
+    built = {f"{EFFECTS.FOLDER}/{name}" for name in PLAYABLE}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
 
 

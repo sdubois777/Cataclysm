@@ -469,10 +469,18 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	{
 		TestEqual(*FString::Printf(TEXT("the effect %s"), Visual.Path), Files.Contains(Visual.Path), Daggers.Contains(Visual.Path));
 	}
+	// AND SO MAY A MOVEMENT: Death's dagger moves with some of the Demonic dagger's.
+	TSet<FString> Moves;
 	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
 	{
-		TestEqual(*FString::Printf(TEXT("the movement %s"), Movement.Path), Files.Contains(Movement.Path),
-				  FString(Movement.SkillRow).StartsWith(TEXT("Demonic_Dagger_")));
+		if (FString(Movement.SkillRow).StartsWith(TEXT("Demonic_Dagger_")))
+		{
+			Moves.Add(Movement.Path);
+		}
+	}
+	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
+	{
+		TestEqual(*FString::Printf(TEXT("the movement %s"), Movement.Path), Files.Contains(Movement.Path), Moves.Contains(Movement.Path));
 	}
 	TestTrue(TEXT("the material a body falls to ash with"), Files.Contains(FCataclysmSkillBodies::EmbersPath));
 	TestTrue(TEXT("the outline"), Files.Contains(FCataclysmSkillBodies::HeatPath));

@@ -173,6 +173,7 @@ namespace CataclysmSkillVisualsFile
 				One.DamageType = DamageType;
 				One.Yaw = static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw);
 				One.bMirrored = Place.bMirrored;
+				One.bFromACopy = Place.bFromACopy;
 				One.Body = Place.Body;
 				One.Seconds = Place.Seconds;
 				One.LaidSeconds = Place.LaidSeconds;
@@ -269,7 +270,7 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale, Visual.Size, Scale * Visual.MadeSizeCm,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength, Place.bFromACopy});
 		}
 	}
 
@@ -307,7 +308,8 @@ TConstArrayView<FCataclysmSkillVisual> FCataclysmSkillVisuals::Table()
 	static const TArray<FCataclysmSkillVisual> All = []
 	{
 		TArray<FCataclysmSkillVisual> Joined;
-		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic(), CataclysmSkillVisualRows::War()})
+		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic(), CataclysmSkillVisualRows::Death(), CataclysmSkillVisualRows::Void(),
+															   CataclysmSkillVisualRows::War()})
 		{
 			Joined.Append(Type.GetData(), Type.Num());
 		}
@@ -841,7 +843,7 @@ TArray<const AActor*> CataclysmSkillVisualRows::NearestOf(TConstArrayView<AActor
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
-	ECataclysmVisualMoment Moment, float AtMostSeconds, float LaidSeconds)
+	ECataclysmVisualMoment Moment, float AtMostSeconds, float LaidSeconds, bool bFromADevice, bool bLaterBlow)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UObject>> Lasting;
@@ -856,6 +858,8 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
+	Place.bFromADevice = bFromADevice;
+	Place.bLaterBlow = bLaterBlow;
 	Place.Seconds = AtMostSeconds;
 	Place.LaidSeconds = LaidSeconds;
 	USceneComponent* On = Struck.GetRootComponent();
@@ -1065,9 +1069,15 @@ TArray<FGameplayTag> FCataclysmSkillVisuals::WhatKeeps(const FCataclysmSkillVisu
 
 void FCataclysmSkillVisuals::Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times)
 {
+	using namespace CataclysmSkillVisualsFile;
 	for (const TWeakObjectPtr<UObject>& One : Lasting)
 	{
-		const AActor* const Shown = Cast<AActor>(One.Get());
+		AActor* const Shown = Cast<AActor>(One.Get());
+		// NOT SEEN ANY MORE AFTER THAT, and whoever holds it begins what is not seen again.
+		if (Shown && Others().ContainsByPredicate([Shown](const FCataclysmOtherLook* Other) { return Other->bBeginsAnewToResize && Other->End(*Shown); }))
+		{
+			continue;
+		}
 		if (USceneComponent* const Its = Shown ? Shown->GetRootComponent() : Cast<USceneComponent>(One.Get()))
 		{
 			Its->SetRelativeScale3D(Its->GetRelativeScale3D() * Times);

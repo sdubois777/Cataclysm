@@ -22,6 +22,300 @@ each effect and each movement is built to; it does not say which are built.**
   on without them: the blow, the damage and the timing are as usual. This holds for
   every weapon (`docs/DECISIONS.md`, 2026-12-22).
 
+## Death
+
+Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three questions).
+"(text)" marks what the skill's own text already says; the rest is our idea.
+
+**For all of them:** dry and dull. Old yellow-grey bone, black earth, torn grey linen, rusted iron, dirty
+frost. The light is pale ice blue and small: an edge, an eye socket, a soul. Death begins slowly and ends at
+once. No fire, no slime, no sparks, and no red, because red is for warnings.
+
+**The owner's three answers:**
+
+- **The player's own body looks dead in four skills only,** Pale Stride, Wraithwalk, Grave Return and Effigy, and
+  on the player's own body never longer than the step itself.
+- **The player's own dead are bare, yellow-grey bones with grey linen and a small cold light only in the eyes.** No
+  hood, no black cloak and no blue glow round the body: that belongs to the Reaper alone, so that one still knows at
+  once when it is near. The Bone Reaper keeps its rusted scythe.
+- **A real hole with depth only for the three graves that stay open in one place:** Open Grave, Grave Mouth and Grave
+  Return. Every other grave is torn black earth without depth, so that the fight stays easy to read.
+
+### Twelve signs, each with one meaning
+
+A skill that slows, rots or gives Fervour always shows its sign, also where its line below does not repeat it. Low mist is only a look and means nothing by itself.
+
+| Sign | What it looks like | What it tells you |
+|---|---|---|
+| **Rime** | Dirty white frost on the legs: up to the ankles, the knees or the hips. | This enemy is slowed: by 20%, by 30 to 40%, or by 50%. |
+| **Grey rot** | Around the wound the skin sinks in and turns grey, with black veins. | Necrosis. |
+| **Drops** | Dull green drops from the body; or black drops on the floor, only while it walks. | Poisoned; or bleeding. |
+| **Grey linen on the arms** | Torn strips that hang down. | This enemy deals less damage. |
+| **Soul half out** | A pale, dull copy of the enemy hangs from its own shoulders. | It resists Death less. |
+| **Soul** | A starved, pale face with a torn cloth behind it. The smallest are only a cold light with a tail. | It flies by itself and seeks an enemy. |
+| **Grave** | Black earth tears open, a small heap beside it. | Something climbs out, or someone falls in. |
+| **Bone out of the floor** | Cracked old bones, joint after joint. | It pierces along the ground. |
+| **Rope, chain, bone hook** | Grey rope, rusted iron, yellow bone. | Someone is dragged: nearly always the enemy; in Exhume your own giant, in 52 you. |
+| **Black burial cloth** | It falls over you and opens again somewhere else. | You vanish, or nothing can touch you. |
+| **Pale breath** | A thin breath that flows from an enemy to you. | You got Fervour or mana back. |
+| **Your minion bursts** | It is pulled together for a blink; then bone splinters and dust fly as far as the explosion reaches. | It exploded for you. |
+
+### Sword
+
+One at a time, without haste.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A narrow, dull grey arc with a thin pale edge; fine dust falls from it. | In turn: a cut from the right, a cut back from the left. |
+| **Cold Blood** | Your blood creeps up the blade and freezes into black icicles, longer the more Fervour you hold. After 6 seconds they drop. | Grips the blade with the bare hand, once and hard, and walks on. |
+| **Mercy Stroke** | A dull, thin line crosses the enemy from shoulder to hip; then the blade falls exactly on it. A kill's pale breath flows to you. | Stretches the free hand toward the enemy to measure, lifts the sword high, lets it fall. |
+| **Danse Macabre** | A tall, bare skeleton whirls you by the hand behind enemy after enemy, black cloth around you both. Each kill's pale breath flows to you. | Arrives turning, cuts from behind, throws the free hand out for the next turn. |
+| **Pale Stride** | In mid-stride you are bare, dull bones. Rime climbs the enemy's legs. After a kill the edge of your blade stays pale: ready again. | One long stride: pushes off, glides upright, cuts upward as the front foot lands. |
+| **Death Warrant** | A narrow grave follows at the enemy's heels; it tears open in front and fills behind. When the enemy dies it falls in, and the next one is followed. | Scratches one line into the floor with the sword's point, eyes on the enemy. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 1 | Cold Blood, kills make it longer | The dead enemy's blood runs over the floor to you and up the blade, and one more icicle freezes on it. |
+| 2 | Mercy Stroke, a minion strikes | The line crosses the minion's own enemy. The minion strikes; you only point the sword. |
+| 3 | Danse Macabre, minions join in | At every arrival one of your minions steps out of black cloth beside you. |
+| 4 | Pale Stride, you change places | A black cloth wraps you both and opens: the enemy stands where you stood. |
+| 5 | Death Warrant, four at once | One scratch, and up to four enemies have a grave at their heels. |
+
+### Greatsword
+
+The old graves obey you.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A long, dark arc with a thin pale edge; black earth crumbles where it ends. | In turn: a slanting cut down, a rising cut from the other side. |
+| **Grave Muster** | Low mist fills 8 meters. Leaning gravestones rise at its edge and sink behind you as you walk. Inside, your minions' eyes flare up. | Raises the greatsword upright with both hands, takes one heavy step, lays it on the shoulder. |
+| **Gravebell** | A cracked iron bell, tall as you, swings through the arc behind the blade and sheds rust. Enemies rot grey; your minions in the arc burst (text). | Lets the sword hang, sways it back once, swings it through and is carried along. |
+| **Barrow Guard** | Two stone lids burst off graves beside you; earth and mist fly 5 meters. Two tall skeletons (text) climb out and take the lids as shields. | Plants the sword (text), kneels behind it, stands up together with the guards. |
+| **Barrow Leap** | Where you land, a grave slab comes up and cracks under your weight; splinters and mist strike 4 meters around. Your minions there burst (text). | Leaps with the sword trailing low, knees high; stamps down with both heels. |
+| **Wailing Host** | Five starved faces, each as large as a chest, tear out of the ground (text). Each flies at an enemy and screams straight into its face. | Drags the sword's point through the floor and flings black earth toward the place. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 6 | Grave Muster, one call | One ring of low mist rolls out and is gone, without gravestones. Your minions' eyes stay bright for 8 seconds. |
+| 7 | Gravebell, the ground stays | A round patch of black, frozen earth with pale light deep in its cracks. No rime: it slows nobody. |
+| 8 | Gravebell, thrown | The greatsword hangs point down in the air and swings out through the line and back, like a bell. |
+| 9 | Barrow Guard, they charge | The guards come out of the graves already running, shields first; earth falls off them. |
+| 10 | Barrow Leap, you sink instead | A grave slab closes over you and trembles. Then it breaks open from below. |
+| 11 | Wailing Host, through the enemy | Each face flies through the body, comes out behind it and turns to the next. |
+
+### Dagger
+
+Dead before they know it.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A thin, cold edge follows the blade; grey dust falls from the cut. | In turn: short, quick cuts, each different from the one before. |
+| **Grave Shroud** | Torn grey linen winds round you. Each second dust puffs out from its hem, 4 meters around; enemies in it rot. For 5 seconds your blade's edge is pale. | Throws the linen over one shoulder with the free hand and walks on, back straight. |
+| **Gravepoint** | The wound runs with black earth instead of blood for 10 seconds, grey rot around it. From behind, earth also bursts out of the chest. | Grips the enemy's shoulder, drives the dagger up under the ribs and turns it slowly. |
+| **Reaping Hour** | Every enemy's shadow within 8 meters turns on the floor like the hand of a clock, stops, and cuts it (text). Wounds rot; grey linen hangs from the arms, 8 seconds. | Turns slowly on one heel, dagger pointing at the floor, and stops dead. |
+| **Veilstep** | A black burial cloth drops empty where you stood; another rises with you under it. Each hem cuts the backs within 2 meters. | Sweeps the free arm overhead, sinks straight down; rises and throws the cloth off. |
+| **Wraith Knife** | A pale knife, long as an arm, flies out and comes back hilt first. Every enemy it passes has its soul hanging half out for 6 seconds. | Slings the hand out from the opposite shoulder; pulls it back as the knife returns. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 12 | Grave Shroud, all rot ends at once | The linen drops off you; at that moment every grey wound near you falls to dust. |
+| 13 | Gravepoint, strikes twice | A pale second hand and dagger stab beside yours: two wounds, side by side. |
+| 14 | Gravepoint, thrown | The dagger stands in the enemy and black earth runs out beside it. After 4 seconds it tears out and flies back. |
+| 15 | Reaping Hour, around an enemy | The shadows around that enemy turn; at your own feet nothing happens. |
+| 16 | Veilstep, several enemies in turn | The black cloth folds and opens behind one enemy after another. |
+| 17 | Wraith Knife, takes you to it | You drop into black cloth and step out of another beside the knife, with it in your hand. |
+
+### Fist
+
+The quiet hand.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | No arc. Grey dust jumps from the knuckles; one small cold glint goes out. | In turn: a straight punch, a short hook with the other hand. |
+| **Hemlock** | Dry, dead stalks wrap your fists. Where a blow lands, more stalks break out of the skin and drip dull green as long as the poison lasts. | Crushes something dry between the palms and rubs it over the knuckles, still walking. |
+| **Gravetouch** | A sunken handprint, wide as the chest, bleeds black when the enemy walks. If it dies bleeding, it breaks into bone splinters, 4 meters around. | Steps close, lays the flat palm on the chest and leans the whole weight in. |
+| **Quietus** | As your hand closes the enemy's eyes, every poisoned, bleeding or rotting wound within 10 meters bursts into dust and closes. | Steps in, draws the open hand slowly down before its face, then shuts it hard. |
+| **Severing Rush** | A flat grey edge reaches 2 meters out on both sides of you and throws enemies aside. Cut open, they drip black wherever they walk. | Runs leaning forward, open hands low at both sides; crosses them before the chest at the end. |
+| **Nightshade** | The vial (text) breaks. Dark green juice splashes 4 meters wide, ragged, and dries black at once. Thin rime grips the enemies' feet. | Takes the vial from the belt and flicks it underhand, hardly slowing. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 18 | Hemlock, on one enemy | The stalks leave your fists and wind round that one enemy. They drip at every blow. |
+| 19 | Gravetouch, the wound spreads | The splinters of the burst strike the others, and each gets the same handprint wound. |
+| 20 | Quietus, all into one | The dust of all those wounds runs along the floor into the enemy you struck. |
+| 21 | Severing Rush, three rushes | Three short rushes with sharp corners; you brace one foot at each turn. |
+| 22 | Nightshade, bounces | The broken neck of the vial hops on. Every time it lands, the same ragged splash. |
+
+### Greataxe
+
+The gravedigger.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A wide, dull grey arc with a thin cold edge; dry dust falls from it. | In turn: a level swing with both hands, the swing back with a turn of the hips. |
+| **Death Rattle** | Rime grips their feet; a string of large old bones hangs round each neck and rattles for 8 seconds. Whoever dies crumbles, and a husk stands there (text). | Holds the axe upright in one fist and shakes it twice, hard, from the shoulder. |
+| **Grim Swath** | Dead grey grass stands up before you, taller the more Fervour you hold; the axe mows it (text), 4 meters deep. Each kill's pale breath flows to you. | Pulls the axe far back, sinks deep and mows at knee height, dragging the rear foot. |
+| **Exhume** | The cut splits enemy and floor. On a rusted chain you haul a giant of bare bones, with a rusted scythe, out of the grave (text). | Chops deep, sets one foot forward, heaves backward with the whole body. |
+| **Open Grave** | The floor falls in, 10 meters across, coffins sticking out of the walls. Enemies fall and must climb out (text); your minions burst. After 6 seconds it fills. | Leaps with the axe upright; lands and drives its head into the floor with one foot. |
+| **Shallow Graves** | Four narrow graves break open (text). Dried grey dead crawl out, a rusted bell round each neck; enemies near them turn to the sound. | Turns the axe over and knocks its butt on the floor twice, as on a door. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 23 | Death Rattle, drags them together | The strings of bones pull tight toward the point and drag their wearers along. |
+| 24 | Grim Swath, the ground stays | A round patch of black, frozen earth around your feet, 3 meters across, with grey stubble standing in it. |
+| 25 | Grim Swath, goes on as a wave | A low, curved line of dust and falling grass runs on from the axe. |
+| 26 | Exhume, two instead of one | The floor opens on both sides of the enemy. Two smaller, thinner giants with broken blades climb out. |
+| 27 | Open Grave, silences | Dry earth fills their mouths and trickles out when they may speak again. |
+| 28 | Open Grave, you may leap back | For 6 seconds a small heap of earth marks the place where you started. It falls flat as you land on it. |
+| 29 | Shallow Graves, under their feet | A grave opens under each enemy; the husk holds its ankles while it climbs out. |
+
+### Spear
+
+It reaps from far away.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A thin, pale streak, gone at once; a pinch of dust where it lands. | In turn: a thrust at chest height, a lower thrust with a half step. |
+| **Grim Reach** | Old vertebrae push the spearhead forward, one after another, until it sits 3 meters farther out. Each hit sends rime up the enemy's legs. | Lets the shaft slide through both hands and catches it at its very end (text). |
+| **Reaping Arc** | A curved blade of old bone, longer than you, folds out at the spear's point and mows 7 meters deep. Everyone struck rots grey. | Steps out wide, both hands at the spear's end, and leans back against its pull. |
+| **Pale Rider** | A horse of bare bones breaks out of the floor beneath you and gallops through everyone. Rime climbs to their hips; each kill's pale breath flows to you. | Sits bent low, spear under the arm; drops off running as the horse falls apart. |
+| **Pale Vault** | Where the point lands, dirty frost shoots out in crooked streaks, 3 meters, and climbs every leg. It stays on them for 4 seconds. | Plants the spear, vaults over it sideways (text), pulls it after and stabs down on landing. |
+| **Soul Lance** | The spear leaves a straight line of falling dust, 14 meters long. From each of the first four enemies it pierces, a pale breath flows to you. | Holds the spear level in one hand and drives it off with the other palm. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 30 | Grim Reach, then short and fast | The vertebrae slide back into the shaft; your hands move up close behind the spearhead. |
+| 31 | Reaping Arc, also a line ahead | With the sweep a straight furrow tears through the floor from your feet, 17 meters ahead, bone splinters standing in it. |
+| 32 | Reaping Arc, full circle | The bone blade sweeps a whole ring, and you turn once around with it. |
+| 33 | Reaping Arc, behind you as well | A short thrust backward, and a puff of grey dust at the butt of the spear. |
+| 34 | Pale Vault, over the enemy | The spear stands before the enemy, and you pass over its head. The wound opens in its back. |
+| 35 | Pale Vault, a crack runs on | A crack runs on from the point, and ribs of bone snap up along it. |
+| 36 | Soul Lance, called back | The spear stands slanting in the floor, dust running off it. Called back, it comes through everyone, butt first. |
+
+### Staff
+
+What lies under the floor.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A slow ball of grey dust with a cold light inside. Where it lands it falls apart, and the light goes out. | In turn: pushes the head of the staff forward, swings it up from below. |
+| **Grasping Dead** | Dry grey arms of the dead shoot up all over the circle (text), grip every enemy's legs and hold it for 2 seconds. | Sinks into the knees, free hand to the floor, and rips it up with bent fingers. |
+| **Marrow Lance** | A bone lance (text), thick as a body, grows joint by joint through the whole line, then crumbles. Wounds rot grey; your minions burst. | Sets the staff slanting into the ground and shoves with shoulder and back leg. |
+| **Bone Choir** | Two skeletons in torn linen rise (text), jaws wide, and sing out a ring of rime, 5 meters. Later their bolts fly out of their open mouths. | Bows the head over the upright staff; lifts head and both arms as they rise. |
+| **Wraithwalk** | Your body drops away like an empty coat. A torn, headless black cloth drifts through everyone, and rime climbs their legs. | Goes limp, then drifts with hanging feet, staff trailing behind; lands with a stumble. |
+| **Grave Mouth** | A grave tears open (text); its edges rise and sink. Every half second a cold light flies out. After 4 seconds it shuts, and the lights burst. | Pushes the staff in like a spade, foot on it, and levers the ground open. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 37 | Grasping Dead, to the middle first | The hands pass each enemy inward, one to the next, and close at the middle. |
+| 38 | Marrow Lance, splits at its end | The last bone breaks, and five short rows of splinters spread over the floor. |
+| 39 | Marrow Lance, out of your minions | The bursting minion's own ribs shoot out as a smaller lance, at the nearest enemy that no lance has struck yet. |
+| 40 | Bone Choir, a line between them | A low strip of mist and rime lies between the two mages and moves as they move. |
+| 41 | Wraithwalk, there and back | Your empty body lies at the start. The cloth turns, flies back and fills it. |
+| 42 | Grave Mouth, opens in your staff | No hole in the floor. The head of the staff gapes, and the lights slip out at the feet of whom you hit. |
+
+### Wand
+
+It deals in souls.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A small bone splinter with a thin cold streak; it breaks to dust. | In turn: a flick of the wrist outward, a flick back across the body. |
+| **Soul Snare** | Each enemy's soul is pulled half out and hangs pale from its shoulders for 10 seconds. When the enemy dies, it tears free as a small light (text). | Throws a small loop with the wand, then draws it tight to the hip. |
+| **Hungering Soul** | A starved face bites into the chest; only its tail hangs out, rot around it. When the host dies it tears free and flies on (text). | Holds the jerking wand back with both hands, lets go, sways half a step back. |
+| **Requiem** | One ridge of black earth, full of old bones, rolls out 14 meters, higher the more Fervour you spent. The floor closes behind it; rime climbs every leg. | Wand on the heart, sings (text) with the head back, then sinks onto one knee. |
+| **Grave Return** | Your pale shade (text) lies in an open grave, arms crossed, for 8 seconds. You return by rising out of it; bursting earth throws enemies back. | Steps out of its shade; to return, crosses the arms, drops, and rises there upright. |
+| **Restless Spirits** | Six pale faces cling to your shoulders. One after another rips loose with a strip of cloth and flies at the nearest enemy (text). | Leans back against the pull; left and right shoulder jerk in turn. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 43 | Soul Snare, drags them together | Thin ropes with one knot in the middle. The knot sinks into the floor and pulls them all. |
+| 44 | Soul Snare, keeps the freed souls | Up to six small cold lights hang still at your wand; then all fly where you point. |
+| 45 | Hungering Soul, splits | The face tears down the middle, and each half grows whole again on its way. |
+| 46 | Hungering Soul, comes back | The face waits behind your shoulder and leaves over your weapon at your next hit. |
+| 47 | Requiem, a ring | The ridge is narrow and fast and runs on to 20 meters. |
+| 48 | Grave Return, again and again | Where you leave, a second grave opens with your pale shade in it. |
+| 49 | Grave Return, takes enemies along | Bone hooks on chains go out from you; the enemies are dropped around the bursting grave. |
+| 50 | Restless Spirits, all at once | The faces rise in one circle around you, look outward and leave together. |
+
+### Whip
+
+Rope, chain and hook.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | The lash is a dry spine; its tip snaps and sheds bone dust. | In turn: a crack overhead, a crack from the side, low. |
+| **Death Grip** | With each blow a large bone hand on a rope grips the enemy and jerks it 1 meter nearer. The next jerk is weaker (text). | Winds a grey rope around the free forearm and pulls the knot tight, still walking. |
+| **Soul Lash** | The lash is a spine whose ribs open as hooks. They catch everyone in a narrow strip and drag them 2 meters. Wounds rot. | Sweeps the lash back along the floor, whips it forward underhand, yanks with both hands. |
+| **Last Toll** | One noose, 12 meters out on all sides, draws shut and sweeps everyone to your feet. A bell strikes; they fall, grey with rot. | Whirls the rope overhead on the toes, then drops to both knees, pulling it down. |
+| **Soul Herd** | Where you land, a bone hook, tall as a man, bites into every enemy within 6 meters from behind and drags it 3 meters to you. | Leaps with the whip trailing, lands crouching and cracks it flat all around. |
+| **Gallows Chain** | A rusted chain shoots out (text). Its iron collar snaps shut on the neck and hauls the enemy in, heels scraping, rime on its legs. | Throws sidearm from the hip, catches the chain in both hands, heaves once backward. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 51 | Death Grip, pushes instead | No hand and no rope: a dull gust of dust pushes them. At a wall, broken plaster falls. |
+| 52 | Soul Lash, pulls you | The bone hook sits in the farthest enemy, the lash tightens, and you slide there on your heels. |
+| 53 | Soul Lash, moves the rot | The grey rot is ripped off like a rag and slaps onto the next enemy, darker. |
+| 54 | Last Toll, the ground stays | Under the heap of enemies the earth is black and frozen, with pale light in its cracks. |
+| 55 | Last Toll, one after another | Everyone has a noose. One rope after another snaps tight, the nearest first, each with a stroke of the bell. |
+| 56 | Soul Herd, from the start as well | While you leap, the enemies near your start hang on hooks from your whip, dragged over the floor. |
+| 57 | Gallows Chain, the farthest | The chain flies in a high arc over all heads and drops onto the last one. |
+| 58 | Gallows Chain, swung around you | The chain circles once with many collars on it and winds up with everybody. |
+
+### Crossbow
+
+Nobody gets away.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A black iron bolt with a short pale tail; dust falls where it strikes. | In turn: a shot at arm's length, a shot from the chest with the other foot forward. |
+| **Carrion Crows** | Six real crows, black and ragged, circle wide around you. At each critical strike one folds its wings, drops beak first on the enemy (text) and climbs back. | Points the crossbow straight up, shoots once and walks on. |
+| **Coffin Nail** | Each long iron nail stays in (text) and pins a broken coffin board to the enemy, up to four. Four seconds after the last one, all fall off. | On one knee, steadies the crossbow on the free forearm; the shot kicks the shoulder back. |
+| **None Spared** | Twelve pale grave candles stand in a ring around you. Each bolt blows one out and strikes the next enemy in turn, until all are dark. | Turns from the hips from enemy to enemy, arm straight, shot after shot. |
+| **Parting Shot** | A low bolt strikes the nearest enemy. Beneath it a jagged seam of rime runs over the floor and climbs the enemy's legs, 3 seconds. | Twists in the air, lands low in a wide side stance, shoots from the hip. |
+| **Effigy** | Your own dried corpse, in your armor, climbs out of a grave where the bolt lands. Enemies near it attack it (text); after 5 seconds it crumbles. | Arm high, shoots in a steep curve over the enemies, then bows the head briefly. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 59 | Carrion Crows, all at the end | All crows drop around you at once: a black wheel of wings, then feathers. |
+| 60 | Coffin Nail, through everyone | The bolt leaves one long iron nail in every body it passes. |
+| 61 | None Spared, through everyone | The bolts draw long, thin, pale lines through the crowd instead of ending in the first body. |
+| 62 | Parting Shot, more bolts | Two to four more bolts leave at the same moment, each at another enemy near you, a seam of rime under each. |
+| 63 | Parting Shot, backward | You fly back facing the enemy, and the bolt strikes whoever stands nearest to the place you left. |
+| 64 | Effigy, shoots | The corpse holds a crossbow like yours, lifts it stiffly and shoots each second. |
+
+### Aura
+
+For every weapon.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Pall of Ending** | The floor loses its colour 10 meters around you, and your side's weapons turn dull black. Grey linen hangs from the enemies' arms until 5 seconds after they leave. | Lowers the open free hand slowly, palm down, and walks on. |
+
+| # | Enchantment of | What you see |
+|---|---|---|
+| 65 | Pall of Ending, on your minion | The grey floor leaves you and moves with the minion, which carries a torn grey banner. |
+
+### The seven minions of Death's skills
+
+| Minion | From | How it looks |
+|---|---|---|
+| **Barrow Guard** | Barrow Guard | A broad skeleton in rusted iron, taller than you, with a broken grave lid as its shield. |
+| **Shade** | Wailing Host | A starved, pale face as large as a chest, a torn cloth behind it, no legs. |
+| **Husk** | Shallow Graves, Death Rattle | A dried corpse, bent, black earth falling off it, a rusted bell round its neck. It lurches. |
+| **Bone Reaper** | Exhume | The largest: a thin giant of bones from many bodies, with a long, rusted scythe. It swings slowly. |
+| **Skeletal Mage** | Bone Choir | A narrow skeleton in torn grey linen, its jaw wide open. |
+| **Wisp** | Grave Mouth, Soul Snare | A cold light as large as a fist, with a thin tail. |
+| **Effigy** | Effigy | Your own dried corpse in your armor, arms open. |
+
+### Out of a trap or a gadget, and with more area
+
+- **Heavy blows:** a bony arm with a rusted copy of your weapon breaks out of the trap or gadget, strikes once and falls apart.
+- **Danse Macabre:** the skeleton dances without you. **Pale Rider:** the horse runs without a rider. **Quietus:** a bony hand out of the floor closes the enemy's eyes. **Requiem:** a skull on the device sings, and the ridge is low.
+- **Ropes and chains** end at the trap or gadget, not in your hand, and **shots** leave from an opening in it. A trap made from a Special or an Ultimate is different: there the skill starts at the enemy that set it off.
+- **What goes onto you** (Cold Blood, Grim Reach, Hemlock, Death Grip, Carrion Crows): a handful of grave dust blows from the device over you, so you see that you have it.
+- **More area of effect:** every circle, ridge and pit is drawn exactly as wide as it strikes.
+
 ## Demonic
 
 Approved by the owner on 2026-12-22 ("Yes, all three", to the page with these 56
@@ -630,6 +924,15 @@ pale burst.
 | Something explodes: an enemy you killed, an ailment's end, a contagion's end, both ends of a movement | A burst of dark fire as wide as it strikes, and a small mark on each enemy it struck. |
 | Your devices repeat a hit (Crossfire) | A flash and sparks leave each of them toward the enemy, and one mark on that. |
 
+**With a Death weapon** there is no fire in any of them: small pale cuts and dust for a hit that strikes again, one long thin pale cut with dry dust for a
+phantom blade, and bone splinters and dust as far as it strikes for whatever explodes. Remains that a skill detonates burst in the same way.
+
+**The Void's own:** a hit that strikes again shows a small splash of black slime; a phantom blade opens a small slanting tear in the enemy, which shuts
+again in half a second; an explosion is a burst of slime as wide as it strikes.
+
+**And round a gadget that holds a Void skill:** a wet black line in the floor where it ends, with a thin violet edge and small bubbles. No mouths, which are
+the ring of Feeding Dark.
+
 ## What grows, and what stays in an enemy
 
 Built 2026-12-23 for every damage type. The Demonic Axe and Fist are the first to use it.
@@ -647,6 +950,36 @@ Built 2026-12-23 for every damage type. The Demonic Axe and Fist are the first t
 One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,
 or "same look, because" and why nothing is. A weapon's enchantments belong to the work on its effects.
 `tools/tests/test_every_skill_has_its_look.py` compares this list with `game/Data/EnchantmentEffects.csv`.
+
+### Death Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| When Grave Shroud ends, every Necrosis you have on enemies within 5 meters deals all its remaining damage at once | looks: as the linen drops off you, every grey wound near you falls to dust at the same moment. |
+| Gravepoint strikes twice, but deals 25% less damage | looks: a pale second hand and dagger stab beside yours; the enemy has two wounds side by side, and earth runs out of both. |
+| Gravepoint can be thrown at an enemy up to 10 meters away, still dealing 40% more if it faces away; the dagger stays in the wound and Gravepoint cannot be used again until it returns 4 seconds later | looks: the dagger flies and stands in the enemy, black earth running out beside it; after 4 seconds it tears out, and a thin pale line with dust flies back to your hand. |
+| Reaping Hour can be cast on the enemy you aim at within 20 meters: the shadows strike 8 meters around it instead of around you | looks: the shadows of the enemies round the one you aim at turn and cut, and dust jumps up along the circle round it; at your own feet nothing happens. |
+| Veilstep steps from enemy to enemy instead: it strikes 3-4 enemies within 6 meters of each other in turn, each from behind, and leaves you behind the last | looks: one cloth drops empty where you began; at each enemy another opens behind it with you under it and is thrown off, close round your body. |
+| Veilstep takes you behind the enemy you aim at within 12 meters, if you can see it | same look, because the second cloth rises where you come out, which is then behind the enemy. |
+| Casting Wraith Knife again while it is out takes you to the knife | looks: a black cloth drops empty where you stood, and another rises with you under it where the knife is. |
+
+### Death Greataxe
+
+| Enchantment | What it changes |
+|---|---|
+| Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on | looks: the strings of bones pull tight round their necks and drag them by the head, and two furrows of dust run behind their heels. |
+| Grim Swath leaves grave-cold ground 3 meters across around you for 3-5 seconds | looks: round your feet lies a patch of black frozen earth with short grey stubble, as wide as it chills, until it is over. |
+| Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage | looks: a low curved line of dust and falling grass runs on from where the axe stopped, as far as it strikes. |
+| Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage | looks: the floor opens in two places and a chain runs out of each grave to your hand; the two that rise are smaller. |
+| Open Grave's landing always Silences every enemy it strikes for 1 second | looks: dry earth fills the mouth of every enemy it strikes and trickles out until they may speak again. |
+| Within 6 seconds you may cast Open Grave again to leap back to where you started, leaving the pit behind | looks: a small heap of black earth marks where you sprang off, and falls flat as you land on it. |
+| Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | looks: a narrow grave breaks open under the feet of each enemy, and the husk in it holds its ankles. |
+
+### Death, every weapon's aura
+
+| Enchantment | What it changes |
+|---|---|
+| Your Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider | looks: the grey floor leaves you and goes with the minion, wider; a torn grey banner hangs behind its shoulders. |
 
 ### Demonic Dagger
 
@@ -819,8 +1152,7 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 ## Void
 
 Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three
-questions). The lines for the enchantments of these skills are in the document of the skill
-enchantments, not here. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
+questions). What the enchantments of these skills change is at the end of this part. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
 violet light only at edges and deep inside, teeth of pale bone. No pink flesh, and no red, because
 red is for warnings.
 
@@ -963,3 +1295,116 @@ For every weapon.
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Feeding Dark** | A ring of small, closed mouths in the floor, quiet and dark. When an enemy dies, the nearest mouth opens and swallows it; a violet light runs under the floor to you. | One hand down toward the floor; you keep walking. |
+
+### What the Void's skill enchantments change
+
+Approved by the owner on 2026-12-23 ("Yes, all six", to the page with these 59 lines and to three questions). Each line says
+what the enchantment adds to the picture of its skill. The rules above hold here too. None of them can drop before its look is in
+the game. **●** marks the one of each of the 41 skills that is drawn first.
+
+**The owner's answers:** all 59 lines as written; Rip Away leaves a dark hole in the enemy's face for 3 seconds, of black slime
+and without blood, which shows which enemy is maddened; small eyes show that Fall Inward and Trade Places can be used again.
+
+#### Greatsword: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Erasure: full circle after a movement skill | The tear runs all the way round you and closes as a ring. |
+| Erasure: the cut stays 2 seconds | The tear stays as a thin slit at hip height and opens wide at each enemy it cuts. |
+| ● Swallowed Light: the store bursts out | All eyes on the blade open at once, and their violet light breaks out as far as it strikes. |
+| Swallowed Light: swallows a shot | An eye on the blade turns to the shot; the shot becomes a thread and is sucked in. |
+| ● Dark Star: hangs before it bursts | The ball stops, sinks to knee height and turns; threads pull the enemies toward it until it bursts. |
+| Dark Star: drags to its own center | The same burst. The threads run to the ball, not to you. |
+| ● Collapse: leaves a hole | A deep hole stays open at your feet for 4 seconds, with threads to every enemy it draws. |
+| ● Fall Inward: ready again | With four enemies dragged, a large eye opens on the sword: you can fall again. |
+
+#### Dagger: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Hollow Edge: the second hit moves on | The wound leaves the dead body as a small tear, darts to the next enemy and opens there. |
+| ● Absent Cut: cuts splintered enemies too | At your stab, a small tear opens and closes in each of them, where their shards are stuck. |
+| ● Under Its Skin: on into the next enemy | You shoot out of the split back as slime, straight into the next enemy, which swells at once. |
+| Under Its Skin: you steer the enemy | The swollen enemy walks in jerks. All the eyes on its skin look where you aim. |
+| ● Slip Out: farther for each kill | The dead enemy is sucked into your black smear, which grows longer and runs on. |
+| ● Trade Places: trade back | A small eye sits on the enemy for 4 seconds: you can still trade. Then the two tears open again. |
+| Trade Places: others attack it | A large eye opens above the enemy that now stands there. All the others turn toward it. |
+
+#### Spear: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Long Dark: throws near enemies away | At your hit, small arms come out of the dark floor and fling the enemy outward. |
+| ● Lance of Nothing: comes back | At its end the tear turns over and runs back to you, opening at every enemy again. |
+| Lance of Nothing: also from the Axis | A second dark line runs out of the standing spear at the same moment as yours. |
+| ● Axis: pull the spear back | The column falls off the spear. It flies back to your hand and drags everyone behind it on threads. |
+| ● Vanishing Point: drags to where you arrive | The threads run to the place where you appear, and the violet point opens there. |
+| ● Anchor: flies on to the next enemy | The spear tears itself out of the dead enemy and flies on; its arms wrap the next one. |
+| Anchor: takes the farthest enemy | The same throw. It passes the others and grips the farthest one. |
+
+#### Fist: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Appetite: the bite goes on | A small mouth jumps from the dead enemy to the next one and bites it. |
+| ● Beckon: drags splintered enemies too | Threads run to you from the shards in every one of them. |
+| Beckon: throws a near enemy | The black arm lifts the enemy and hurls it away instead of tearing it back. |
+| ● Swallow: reaches 8 meters | An arm shoots out of the mouth, grabs the enemy and pulls it in. |
+| Swallow: the others flee | After the kill the mouth turns to the others and opens wide once. Then they run. |
+| ● Pounce: leaps on | The slime stays on your back and throws you up again at once, up to two more times. |
+| ● Rip Away: tears out an eye | The black strip ends in a violet eye. A dark hole stays in the enemy's face while it is mad. |
+
+#### Wand: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Unmaking: the curse passes on | The eye above the dead enemy closes, glides over and opens above the next one. |
+| ● Null Bolt: an eye opens where it ends | A violet eye, large as a head, floats at knee height, looks at an enemy and spits a black drop. |
+| Null Bolt: turns toward an enemy | The same ball. Its path bends. |
+| ● Silence: a scream at the end | The black skin over the mouth bursts, and a ring of slime flies out as far as it strikes. |
+| ● Step Between: leaves a tear | The tear stays, from one place to the other, no higher than the hip. Eyes look out of it. |
+| ● Dread Whisper: they come to you | The shadow with teeth bends over the enemy and pushes it toward you. Its arms hang down. |
+
+#### Staff: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Gravity Well: closes at its end | Teeth come out of the hole's edge, and it snaps shut like a mouth. |
+| Gravity Well: follows your aim | The hole glides over the floor, and the slime flows after it. |
+| ● Crush: drags first | Threads pull the enemies together. Then the black ball closes round them. |
+| Crush: strikes the whole well | The ball is as large as the well and is pressed down into the hole. |
+| ● No Way Out: drags back | A low fold of black skin stays as a ring. Threads pull back whoever crosses it. |
+| ● Fold Space: changes the two places | Two round pieces of floor turn over like pages. Everyone who stood on one now stands on the other. |
+| ● Shard Rain: a shard flies on | The shard pulls itself out of the dead enemy and flies into the next one. |
+| Shard Rain: hold to gather | The shards form a slow ring around you, more and more. Then all of them fly at once. |
+
+#### Whip: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Grasping Dark: more arms where one dies | The arms pull the dead enemy down, and a new group of arms grows in that place. |
+| ● Crack Together: binds them | The lash's arms stay wrapped around them. At each hit violet light runs from one to the others. |
+| ● Many Arms: out of a point | The arms come out of a deep hole where you aim. The threads lead there, not to you. |
+| Many Arms: a lash for each kill | The same arms. Each death adds one, so they beat longer. |
+| ● Dragged Under: stay under | The hole closes. A flat, dark stain with bubbles moves with your aim: there you come up. |
+| ● Snatch: brings them to your feet | The ring of arms closes, then threads drag what it holds to your feet. |
+| Snatch: waits for one more | The arms stay in a low ring for 5 seconds and feel around, then seize the next enemy. |
+
+#### Warhammer: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Weight: drags at its end | The black lump drops off the hammer, and threads tear everyone down to your feet. |
+| ● Fault: the second blow where you stand | The eyes in the cracks follow you. The second blow opens new cracks under you. |
+| Fault: drags before the second blow | Threads come out of the cracks and pull everyone to the middle. |
+| ● Fallen Moon: rolls on | The moon rolls 10 meters, its huge eye turning over and over, and leaves a trail of slime. |
+| ● Gravity Drop: hang in the air | You hang curled up above the point. Below you the floor sinks ring by ring, and threads pull. |
+| ● Dent: slopes inward | The slime runs down to the middle without stopping, and threads pull the enemies with it. |
+| Dent: grows | A stronger form of the same: the hollow gets one ring wider each time. |
+
+#### Aura: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Feeding Dark: pays at half health | At half health the nearest mouth takes a first bite, and the violet light already runs to you. |
+| Feeding Dark: a longer Support skill | At each death the light does not end at your feet. It climbs into your weapon. |
