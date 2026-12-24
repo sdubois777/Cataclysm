@@ -248,7 +248,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenGroundDrawsTest,
 
 /**
  * 400 dungeons of each place drawn by a run that faces every Cataclysm: none carries a row its place leaves out, and carved
- * ones carry each of them. Then the game mode's own pools for a town, a field and a carved dungeon, and 600 floors drawn from
+ * ones carry each of them. 400 Horde dungeons of each place: none carries one of the five.
+ * Then the game mode's own pools for a town, a field and a carved dungeon, and 600 floors drawn from
  * each, half by a Volatile dungeon's rule and half by Reality Twister's. Prints "PLACES".
  */
 bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
@@ -290,6 +291,28 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 					  Seen[Row] > 0, !bLeftOut);
 		}
 		TestTrue(TEXT("and every dungeon still carries its number of rows"), Fewest >= FRules::CountFor(8, ECataclysmDungeonSubType::None));
+	}
+
+	// A HORDE DUNGEON CARRIES NONE OF THE FIVE, whatever its place; the carved ones above, of no sub-type, carried each.
+	for (const ECataclysmDungeonPlace Place :
+		 {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField})
+	{
+		int32 InHordes = 0;
+		int32 Fewest = MAX_int32;
+		for (int32 Number = 0; Number < 400; ++Number)
+		{
+			FCataclysmDungeon Horde = Run->Dungeons[0];
+			Horde.SubType = ECataclysmDungeonSubType::Horde;
+			Horde.Place = Place;
+			Run->GiveModifiers(Horde);
+			Fewest = FMath::Min(Fewest, Horde.Modifiers.Num());
+			InHordes += HowManyOf(Horde.Modifiers, Five);
+		}
+		TestEqual(FString::Printf(TEXT("**none of 400 Horde dungeons of place %d carries a row that needs halls**"),
+								  static_cast<int32>(Place)),
+				  InHordes, 0);
+		TestTrue(TEXT("and every one still carries its number of rows"),
+				 Fewest >= FRules::CountFor(8, ECataclysmDungeonSubType::Horde));
 	}
 
 	// WHAT THE GAME MODE DRAWS A FLOOR'S ROWS FROM.

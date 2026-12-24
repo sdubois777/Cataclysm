@@ -155,15 +155,20 @@ public:
 	/**
 	 * THE ONE LIST OF THE ROWS THAT DO NOTHING ON A PLACE'S FLOORS, so none of them is drawn there: a player would be shown
 	 * a rule that does not exist and be paid for it. The coordinating session, 2026-12-23. `CARVED` LEAVES OUT NONE: a
-	 * dungeon that draws one of these is made of Halls, where every row works. A carved dungeon that is NOT made of Halls
+	 * dungeon that draws one of these is made of Halls (a Horde dungeon is not, below),
+	 * where every row works. A carved dungeon that is NOT made of Halls
 	 * leaves out `RowsThatNeedHalls` when a rule draws a row for one floor
 	 * (`ACataclysmDungeonGameMode::DungeonIdentity`).
 	 *
 	 * LIGHTFORGED WALLS, FRAGMENTED REALITY AND SIEGE LINES need a floor in sections, SOUL CHAINS and THE LABRYNTH a second
 	 * way round, and an open place is planned with neither. SIEGE LINES WORKS ON WAR'S FIELD, where it closes ways over the
 	 * trenches. A row that gets its form on a place comes off that place's list; a new place gets its own.
+	 *
+	 * A HORDE DUNGEON LEAVES OUT ALL FIVE WHATEVER ITS PLACE: its floors are one arena and not Halls. The coordinating
+	 * session, 2026-12-24. The model's `HORDE_NEVER_DRAWS`, so both draw from the same rows.
 	 */
-	static const TArray<FName>& LeftOutOf(ECataclysmDungeonPlace Place);
+	static const TArray<FName>& LeftOutOf(ECataclysmDungeonPlace Place,
+										  ECataclysmDungeonSubType SubType = ECataclysmDungeonSubType::None);
 
 	/** The five rows that do nothing on a floor that is not Halls, unless the place gives them a form of its own. */
 	static const TArray<FName>& RowsThatNeedHalls();

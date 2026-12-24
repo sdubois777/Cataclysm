@@ -146,8 +146,14 @@ const TArray<FName>& UCataclysmDungeonModifierRules::RowsThatNeedHalls()
 	return Rows;
 }
 
-const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeonPlace Place)
+const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeonPlace Place,
+															 ECataclysmDungeonSubType SubType)
 {
+	// ITS WAVES ARE FOUGHT IN ONE ROOM, whatever its place (`FCataclysmDungeonFloorRules::LayoutFor`).
+	if (SubType == ECataclysmDungeonSubType::Horde)
+	{
+		return RowsThatNeedHalls();
+	}
 	static const TArray<FName> None;
 	static const TArray<FName> Field = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Chaos_Fragmented_Reality")),
 										 FName(TEXT("Death_Soul_Chains")), FName(TEXT("Chaos_The_Labrynth")) };
