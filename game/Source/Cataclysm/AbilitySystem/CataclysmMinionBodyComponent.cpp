@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
@@ -121,6 +122,18 @@ void UCataclysmMinionBodyComponent::Strikes(const ACataclysmMinion& Minion, cons
 	}
 }
 
+void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt)
+{
+	// ON ITS LINE AFTER THIS MUCH FLIGHT, so that it meets even an enemy close by where it strikes.
+	constexpr float OnItsLineWithinCm = 250.0f;
+	const UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (Shown && Shown->Body && Shown->Skeletal && !Shown->bEnded && !Shown->Body->ThrowsFrom.IsZero())
+	{
+		const FRotator Looks(0.0f, Minion.GetActorRotation().Yaw, 0.0f);
+		Bolt.IsDrawnFrom(Shown->Foot() + Looks.RotateVector(Shown->Body->ThrowsFrom), OnItsLineWithinCm);
+	}
+}
+
 void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy)
 {
 	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
@@ -192,21 +205,27 @@ void UCataclysmMinionBodyComponent::Holds(const ACataclysmMinion& Minion, const 
 	{
 		return;
 	}
-	for (UStaticMeshComponent* const Part : Shown->Parts)
+	Shown->LightOf = DamageType;
+	Shown->bChanges = true;
+	Shown->Asks = 0;
+	Shown->Dress();
+}
+
+void UCataclysmMinionBodyComponent::TakeOffTheParts()
+{
+	for (UStaticMeshComponent* const Part : Parts)
 	{
 		if (Part)
 		{
 			Part->DestroyComponent();
 		}
 	}
-	Shown->Parts.Reset();
-	Shown->Stand->DestroyComponent();
-	Shown->Stand = nullptr;
-	Shown->Body = nullptr;
-	// IT STANDS THERE ALREADY, and does not unfold a second time.
-	Shown->Pose.PlacedAt = FCataclysmBodyPose::Never;
-	Shown->Asks = 0;
-	Shown->Dress();
+	Parts.Reset();
+	if (Stand)
+	{
+		Stand->DestroyComponent();
+		Stand = nullptr;
+	}
 }
 
 void UCataclysmMinionBodyComponent::IsBack()
@@ -233,7 +252,7 @@ const FCataclysmMinionBody* UCataclysmMinionBodyComponent::Choose() const
 void UCataclysmMinionBodyComponent::Dress()
 {
 	const AActor* const Owner = GetOwner();
-	if (!Owner || Body || bEnded)
+	if (!Owner || (Body && !bChanges) || bEnded)
 	{
 		return;
 	}
@@ -249,10 +268,15 @@ void UCataclysmMinionBodyComponent::Dress()
 	}
 	if (!bAllHere)
 	{
-		ShowTheCone(true);
+		// ONE THAT CHANGES STANDS AND MOVES AS IT IS UNTIL EVERY FILE OF THE NEW BODY IS HERE, and for good when one never comes.
+		ShowTheCone(!Body);
 		if (!Row || ++Asks >= AsksAtMost)
 		{
-			DestroyComponent();
+			bChanges = false;
+			if (!Body)
+			{
+				DestroyComponent();
+			}
 			return;
 		}
 		GetWorld()->GetTimerManager().SetTimer(AskAgain, this, &UCataclysmMinionBodyComponent::Dress, AskAgainSeconds,
@@ -260,6 +284,13 @@ void UCataclysmMinionBodyComponent::Dress()
 		return;
 	}
 
+	if (Body)
+	{
+		TakeOffTheParts();
+		// IT STANDS THERE ALREADY, and does not unfold a second time.
+		Pose.PlacedAt = FCataclysmBodyPose::Never;
+	}
+	bChanges = false;
 	Body = Row;
 	ShowTheCone(false);
 	if (Body->Skeletal && Minion())
@@ -371,7 +402,9 @@ void UCataclysmMinionBodyComponent::MakeSkeletal()
 	Skeletal->SetGenerateOverlapEvents(false);
 	Skeletal->SetRelativeLocationAndRotation(
 		FVector(0.0f, 0.0f, -Owner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()), Body->SkeletalTurned);
+	Skeletal->SetRelativeScale3D(FVector(Body->SkeletalSize));
 	Skeletal->SetSkeletalMeshAsset(FCataclysmReadyAssets::Get<USkeletalMesh>(Body->Skeletal));
+	FCataclysmMinionBodies::TellTheMaterials(*Skeletal, FCataclysmMinionBodies::SeedNumber, OwnShare());
 	// NO POSE IS WORKED OUT THAT NOBODY SEES, and one far away less often.
 	Skeletal->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	Skeletal->bEnableUpdateRateOptimizations = true;
@@ -380,12 +413,28 @@ void UCataclysmMinionBodyComponent::MakeSkeletal()
 		// A CLIP NEVER MOVES THE MINION: where it goes is its brain's.
 		Plays->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
 	}
-	UCataclysmCreatureAnimInstance::PlayLoop(Skeletal, Clip(Body->Clips.Waits), /*bLooping=*/true);
-	if (Pose.PlacedAt != FCataclysmBodyPose::Never)
+	UCataclysmCreatureAnimInstance::LetTheHandKeepItsWeapon(Skeletal);
+	PlayWhatItDoes();
+	UAnimSequence* const Rises = Clip(Body->Clips.Rises);
+	if (Rises && Pose.PlacedAt != FCataclysmBodyPose::Never)
 	{
-		UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Clip(Body->Clips.Rises), /*PlayRate=*/1.0f,
-													/*BlendInSeconds=*/0.0f);
+		const bool bRaised = Owner->RisenAtSeconds >= 0.0f && Body->Clips.RaisedRisesInSeconds > 0.0f;
+		UCataclysmCreatureAnimInstance::PlayOneShot(
+			Skeletal, Rises, bRaised ? Rises->GetPlayLength() / Body->Clips.RaisedRisesInSeconds : 1.0f, /*BlendInSeconds=*/0.0f);
 	}
+	UCataclysmCreatureAnimInstance::ShowTheFirstMoment(Skeletal);
+}
+
+void UCataclysmMinionBodyComponent::PlayWhatItDoes()
+{
+	UAnimSequence* const Loop = Clip(bWalks ? Body->Clips.Walks : Body->Clips.Waits);
+	UCataclysmCreatureAnimInstance::PlayLoop(Skeletal, Loop, /*bLooping=*/true, /*PlayRate=*/1.0f,
+											 Loop ? OwnShare() * Loop->GetPlayLength() : 0.0f);
+}
+
+float UCataclysmMinionBodyComponent::OwnShare() const
+{
+	return static_cast<float>(FMath::Frac(static_cast<double>(Minion()->SpawnOrder) * 0.6180339887498949));
 }
 
 void UCataclysmMinionBodyComponent::End(ECataclysmBodyEnd How)
@@ -560,8 +609,7 @@ void UCataclysmMinionBodyComponent::Step()
 		if (bNow != bWalks)
 		{
 			bWalks = bNow;
-			UCataclysmCreatureAnimInstance::PlayLoop(Skeletal, Clip(bWalks ? Body->Clips.Walks : Body->Clips.Waits),
-													 /*bLooping=*/true);
+			PlayWhatItDoes();
 		}
 		if (bWalks && Body->Clips.WalkMadeCmPerSecond > 0.0f)
 		{

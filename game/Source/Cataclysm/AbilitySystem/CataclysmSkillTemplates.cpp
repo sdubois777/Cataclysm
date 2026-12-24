@@ -16943,6 +16943,10 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		// nothing and kept factor 1. Every machine a Deployable skill places, Iron Fortress's spike traps included.
 		Machine->SummoningSkillRow = UCataclysmSkillLevels::RowThatLevels(this);
 		Machine->LevelFactorOnCreatures = static_cast<float>(UCataclysmSkillLevels::LevelFactorOf(this));
+		if (ACataclysmMinion::RowPlacesItReady(Machine->SummoningSkillRow))
+		{
+			Machine->StandsReady();
+		}
 		// AND THIS SKILL'S ROW TAGS, which the stats naming one machine skill are asked with (Ballista's fan, 2026-12-10).
 		// The row's, not the effective ones a worn tag row may have changed, because rows match row tags.
 		Machine->SummoningSkillTags = bSkillTagsStamped ? StampedSkillTags : SkillTags;

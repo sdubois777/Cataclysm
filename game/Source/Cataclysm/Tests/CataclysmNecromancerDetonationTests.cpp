@@ -910,7 +910,8 @@ bool FCataclysmNecromancerDetonationLivingBombsTest::RunTest(const FString&)
 	Made.Append(Husks);
 	if (TestEqual(TEXT("LIVING BOMBS: a husk rises (needs DT_WeaponSkills' husk row)"), Husks.Num(), 1))
 	{
-		TestEqual(TEXT("LIVING BOMBS: lasting 8 seconds"), Husks[0]->GetLifeSpan(), 8.0f, 0.05f);
+		TestEqual(TEXT("LIVING BOMBS: lasting 8 seconds after it has risen"), Husks[0]->GetLifeSpan(),
+				  8.0f + ACataclysmMinion::SecondsToRise(TEXT("Husk"), /*bRaisedByARule=*/true), 0.05f);
 		TestTrue(TEXT("LIVING BOMBS: where it went off"),
 				 FVector::Dist2D(Husks[0]->GetActorLocation(), FVector(10.0f * Metre, 0.0f, 0.0f)) < 1.0f * Metre);
 	}

@@ -21,6 +21,7 @@ WAITS = re.compile(r"LoadObject<(?!UDataTable>)|\bTryLoad\(|LoadSynchronous\(")
 MAY_WAIT = {
     "CataclysmReadyAssets.cpp": "for a game that draws nothing, and for the films, which ask for it",
     "CataclysmEffectShots.cpp": "takes pictures of effects; nobody plays it",
+    "CataclysmBodyShots.cpp": "takes pictures of the player's own machines and servants; nobody plays it",
     "CataclysmSkillFilm.cpp": "takes the films; nobody plays it",
     "CataclysmModelLookShots.cpp": "takes pictures of looks made of models; nobody plays it",
     "CataclysmKneelShots.cpp": "takes pictures of the kneeling soldiers; nobody plays it",

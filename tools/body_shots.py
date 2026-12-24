@@ -1,4 +1,4 @@
-"""Take pictures of War's machines, the iron jaw and the lantern staff on a dungeon floor, from the game's own camera.
+"""Take pictures of War's machines, the iron jaw, the lantern staff and Death's servants on a dungeon floor, from the game's own camera.
 
     python tools/body_shots.py <worktree root> <a new or empty folder> [scene+scene]
 
@@ -6,8 +6,8 @@ IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_
 once, without a window and without sound, with `-CataclysmBodyShots=<folder>` (`CataclysmBodyShots.cpp` says what is in each
 scene) and quits by itself. Only a game this script started is ever ended by it.
 
-IT WAITS WHILE SOMEBODY PLAYS: it starts nothing until `Cataclysm.exe` has not run for a minute. After a quarter of an hour of
-play it gives up and says so, because it holds Unreal while it waits.
+IT TAKES NOTHING WHILE SOMEBODY PLAYS: it looks for a minute whether `Cataclysm.exe` runs, and gives up the moment it does. It
+does not wait for the game to be closed, because Unreal is held meanwhile.
 
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public: the floor in the pictures may wear a bought pack.
 """
@@ -21,12 +21,13 @@ import time
 from effect_shots import EDITOR, outside_the_repository
 
 MAP = "/Game/Maps/L_Dungeon"
+#: The films' own stone. It is there only while somebody has made it for a run (`generate_film_stone.py`).
+STONE = "-CataclysmBodyShotsFloor=/Game/Film/M_Film_Floor.M_Film_Floor -CataclysmBodyShotsWalls=/Game/Film/M_Film_Wall.M_Film_Wall"
 WIDTH, HEIGHT = 1920, 1080
 MOST_SECONDS = 2700.0
-#: What `CataclysmBodyShots.cpp` saves of the scene `film`.
+#: What `CataclysmBodyShots.cpp` saves of a scene that is filmed, in a folder of the scene's name.
 PICTURES_A_SECOND = 30
 QUIET_SECONDS = 60.0
-MOST_SECONDS_OF_WAITING = 900.0
 
 
 def somebody_plays() -> bool:
@@ -34,14 +35,11 @@ def somebody_plays() -> bool:
     return "cataclysm.exe" in listed.stdout.lower()
 
 
-def wait_until_nobody_plays(plays=somebody_plays, now=time.monotonic, sleep=time.sleep) -> bool:
-    """True once `plays` has said no for a whole minute, and False when that took too long."""
-    began = quiet_since = now()
-    while now() - quiet_since < QUIET_SECONDS:
+def nobody_plays_for_a_minute(plays=somebody_plays, now=time.monotonic, sleep=time.sleep) -> bool:
+    began = now()
+    while now() - began < QUIET_SECONDS:
         if plays():
-            quiet_since = now()
-            if quiet_since - began > MOST_SECONDS_OF_WAITING:
-                return False
+            return False
         sleep(5)
     return True
 
@@ -52,7 +50,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" '
-        f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmBodyShots={folder.as_posix()}"'
+        f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmBodyShots={folder.as_posix()}" {STONE}'
         + (f" -Scenes={scenes}" if scenes else ""))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
@@ -73,19 +71,18 @@ def main(words: list[str]) -> int:
         print(f"{folder} is inside the repository.")
         return 2
     folder.mkdir(parents=True, exist_ok=True)
-    if not wait_until_nobody_plays():
+    if not nobody_plays_for_a_minute():
         print("Somebody plays the game: no pictures were taken. Start this again when it has been closed.")
         return 3
     lines = [line for line in play(root, folder, words[2] if len(words) == 3 else "").splitlines() if "BODY SHOTS" in line]
     print("\n".join(lines))
     print("\n".join(str(one) for one in sorted(folder.glob("*.png"))))
-    pictures = sorted((folder / "film").glob("*.png"))
-    if pictures:
-        film = folder / "film.mp4"
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(PICTURES_A_SECOND), "-i", str(folder / "film" / "%04d.png"),
+    for scene in sorted({one.parent for one in folder.glob("*/0000.png")}):
+        film = folder / f"{scene.name}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(PICTURES_A_SECOND), "-i", str(scene / "%04d.png"),
                         "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                         str(film)], check=True)
-        print(f"{film}: {len(pictures)} pictures, {film.stat().st_size / 1e6:.1f} MB")
+        print(f"{film}: {len(list(scene.glob('*.png')))} pictures, {film.stat().st_size / 1e6:.1f} MB")
     # A MINION WITHOUT ITS BODY IS AN ERROR IN THE LOG, and the picture is not the one that was asked for.
     return 0 if any("BODY SHOTS: done" in line for line in lines) and not any("Error:" in line for line in lines) else 1
 

@@ -57,24 +57,23 @@ def test_the_models_are_in_the_packaged_game():
     assert '+DirectoriesToAlwaysCook=(Path="/Game/Models")' in config
 
 
-def waited(played_for: float) -> tuple[bool, float]:
-    """Whether pictures may be taken, and after how many seconds, when the game is closed after `played_for`."""
+def waited(plays_from: float) -> tuple[bool, float]:
+    """Whether pictures may be taken, and after how many seconds that is known, when the game is started at `plays_from`."""
     clock = [0.0]
 
     def sleep(seconds: float) -> None:
         clock[0] += seconds
 
-    return body_shots.wait_until_nobody_plays(lambda: clock[0] < played_for, lambda: clock[0], sleep), clock[0]
+    return body_shots.nobody_plays_for_a_minute(lambda: clock[0] >= plays_from, lambda: clock[0], sleep), clock[0]
 
 
-def test_pictures_wait_until_nobody_has_played_for_a_minute():
-    may, after = waited(played_for=100.0)
-    assert may and 155.0 <= after <= 165.0
+def test_pictures_are_taken_once_nobody_has_played_for_a_minute():
+    assert waited(plays_from=100.0) == (True, 60.0)
 
 
-def test_pictures_are_given_up_while_somebody_goes_on_playing():
-    may, after = waited(played_for=100_000.0)
-    assert not may and after < 920.0
+def test_pictures_are_given_up_at_once_when_somebody_plays():
+    assert waited(plays_from=0.0) == (False, 0.0)
+    assert waited(plays_from=30.0) == (False, 30.0)
 
 
 def an_fbx(corners: list[tuple[float, float, float]]) -> bytes:

@@ -11,6 +11,7 @@
 #include "CataclysmMinionBodyComponent.generated.h"
 
 class ACataclysmMinion;
+class ACataclysmProjectile;
 class UAnimSequence;
 struct FCataclysmWeaponSkill;
 class USkeletalMeshComponent;
@@ -85,6 +86,8 @@ public:
 	static void Armed(const ACataclysmMinion& Minion, bool bArmed);
 	/** It attacks `Target` now, which may be null. */
 	static void Strikes(const ACataclysmMinion& Minion, const AActor* Target);
+	/** A bolt it has just fired is drawn from where its body throws it. The bolt itself is left as it is. */
+	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
 	/** A trap goes off, set off by `Enemy`, which may be null. */
 	static void GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy);
 	static void Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How);
@@ -135,6 +138,7 @@ private:
 	/** Where the static parts stand, in the world. */
 	FVector StandsAt();
 	void MakeParts();
+	void TakeOffTheParts();
 	/** At the right hip of the player who wears the trap, small. False for one that nobody wears. */
 	bool HangOnItsWearer();
 	/** What went off with the trap is back. */
@@ -155,6 +159,10 @@ private:
 	void StrikeWithAClip(const AActor* Target);
 	void BeginTheNextStrike(TWeakObjectPtr<const AActor> Target);
 	UAnimSequence* Clip(const TCHAR* Path) const;
+	/** Waits or walks, begun at a moment of its own, so that no two made one after the other move together. */
+	void PlayWhatItDoes();
+	/** From 0 to 1: 0.618 more than that of the minion made before it, which keeps any number of them farthest apart. */
+	float OwnShare() const;
 	float SecondsBetweenStrikes(const AActor* Target) const;
 	/** How fast the strike's clip plays so that it is over before the next, and where in the clip it strikes. */
 	void HowItSwings(const UAnimSequence& Swing, const AActor* Target, float& OutRate, float& OutStrikeSeconds) const;
@@ -171,8 +179,10 @@ private:
 	TOptional<double> FloorZ;
 	bool bLanded = false;
 
-	/** The damage type its light shows. */
+	/** The damage type its light shows, or is to show once the files are here. */
 	FName LightOf;
+	/** It has a body and waits for the files of another. */
+	bool bChanges = false;
 
 	/** What another thing than a minion is found by in the table, and where it stands. For a minion, `LooksAsPlacedBy`. */
 	FName GivenSkillRow;

@@ -57,8 +57,10 @@ public:
 	 * Plays `Clip` as the pose under the slot, from its start: looping, or once and then holding its last frame (a death
 	 * clip). On a mesh without this instance, single-node `PlayAnimation`. FALSE, AND NOTHING PLAYED, for a null clip,
 	 * a null mesh, and an ADDITIVE clip on either path: an additive clip has no pose of its own to stand on.
+	 *
+	 * `StartSeconds` INTO THE CLIP it begins, so that two bodies beside each other do not move together.
 	 */
-	static bool PlayLoop(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, bool bLooping, float PlayRate = 1.0f);
+	static bool PlayLoop(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, bool bLooping, float PlayRate = 1.0f, float StartSeconds = 0.0f);
 
 	/**
 	 * Plays `Clip` once into the slot, over the loop: an additive clip is added to it, a full-pose clip blended over
@@ -72,6 +74,33 @@ public:
 	static float PlayOneShot(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Clip, float PlayRate = 1.0f,
 							 float BlendInSeconds = DefaultBlendSeconds, float BlendOutSeconds = DefaultBlendSeconds,
 							 float StartSeconds = 0.0f, bool bThenItsBeginning = true);
+
+	/**
+	 * From now on a clip on `Mesh` moves its bones apart where it says so. A skeleton may be set to take only the turning of its
+	 * bones out of a clip, so that one clip fits bodies of other measures; what falls to pieces needs the places too. Nothing on a
+	 * mesh without this instance.
+	 */
+	static void LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh);
+
+	/**
+	 * From now on a weapon that hangs on `WeaponBone` stays in the hand, whatever plays. That bone hangs from the root and not from the
+	 * hand: between two clips the hand goes round in an arc and the bone straight, and the palm left a scythe's shaft by up to 32 cm
+	 * (worked out 2026-12-23; 1.1 cm this way). So a clip keeps there not where the weapon IS but HOW IT LIES IN THE HAND, as a movement
+	 * away from the bone's place at rest, and it is put into the hand after all blending. IN A CLIP THAT DOES NOT MOVE THE BONE the
+	 * weapon lies in the hand as at rest. NOT FOR A CLIP OF THE PLAYER'S (`PM_Own_*`), which holds the place itself. Nothing on a mesh
+	 * without this instance or without that bone.
+	 */
+	static void LetTheHandKeepItsWeapon(USkeletalMeshComponent* Mesh);
+
+	/** The hand, and the bone a weapon hangs on. In the player's skeleton both have one place at rest. */
+	static const FName HandBone;
+	static const FName WeaponBone;
+
+	/**
+	 * Puts `Mesh` into the first moment of what it was just told to play. THE ENGINE WORKS A POSE OUT ONLY AT THE NEXT UPDATE, so a
+	 * body made in this moment would be drawn once in the pose it was built in, arms spread, before its clip is seen.
+	 */
+	static void ShowTheFirstMoment(USkeletalMeshComponent* Mesh);
 
 	/** Stops every one-shot in the slot, blending out over `BlendOutSeconds`; nothing on a mesh without this instance. */
 	static void StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds = DefaultBlendSeconds);
@@ -119,6 +148,7 @@ public:
 	UAnimSequence* GetLoopClip() const { return LoopClip; }
 	float GetLoopRate() const { return LoopRate; }
 	bool IsLoopLooping() const { return bLoopLooping; }
+	float GetLoopStartSeconds() const { return LoopStartSeconds; }
 	float GetLoopTimeSeconds() const { return LoopTimeSeconds; }
 
 	/** Counted for tests: additive clips refused by the single-node path since the process began. */
@@ -136,6 +166,9 @@ private:
 
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
+	float LoopStartSeconds = 0.0f;
+	bool bBonesLeaveTheirPlaces = false;
+	bool bHandKeepsItsWeapon = false;
 
 	/** Counts `PlayLoop` calls, so the proxy restarts the loop's time on each, the same clip included. */
 	int32 LoopRequests = 0;

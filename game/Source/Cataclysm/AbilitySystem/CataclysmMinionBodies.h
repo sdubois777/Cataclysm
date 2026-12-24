@@ -7,6 +7,7 @@
 class AActor;
 class ACataclysmMinion;
 class USceneComponent;
+class UMeshComponent;
 class UStaticMeshComponent;
 struct FCataclysmWeaponSkill;
 
@@ -103,6 +104,8 @@ struct FCataclysmBodyClips
 	const TCHAR* FallsApart = nullptr;
 	/** The pace `Walks` was made for, so the feet keep to the floor at any other. */
 	float WalkMadeCmPerSecond = 0.0f;
+	/** How long `Rises` lasts for one that a rule raised (`ACataclysmMinion::RisenAtSeconds`), or nought for as long as the clip. */
+	float RaisedRisesInSeconds = 0.0f;
 };
 
 /**
@@ -130,6 +133,14 @@ struct FCataclysmMinionBody
 	FCataclysmBodyClips Clips;
 	/** How the mesh is turned to look along +X. The project's mannequin looks along +Y. */
 	FRotator SkeletalTurned = FRotator(0.0f, -90.0f, 0.0f);
+	/** Its size against the mesh's own. Only what is seen: the minion's capsule and every reach stay as they are. */
+	float SkeletalSize = 1.0f;
+
+	/**
+	 * Where a minion with bones throws its bolts from as its clip strikes: from its foot, along +X the way it looks, in its size in
+	 * the game. Nought for one whose bolts are drawn from its middle.
+	 */
+	FVector ThrowsFrom = FVector::ZeroVector;
 
 	/** How far the head rocks back at a shot, from which pitch to which it swings, and until when it has returned. */
 	float RocksBackCm = 0.0f;
@@ -267,6 +278,17 @@ struct CATACLYSM_API FCataclysmMinionBodies
 
 	/** One part, made and hung on `On`. Null when its mesh is not ready. */
 	static UStaticMeshComponent* MakePart(AActor& Owner, USceneComponent& On, const FCataclysmBodyPart& Part, FName DamageType);
+
+	/**
+	 * Tells every material of `Shown` that has a number of this name what it is. One without it is left as it is, so nothing is
+	 * made for it.
+	 */
+	static void TellTheMaterials(UMeshComponent& Shown, FName Number, float Is);
+
+	/** From 0 to 1, another for each body: a servant's cloth swings by it. */
+	static const FName SeedNumber;
+	/** The second of the world in which a body falls apart: a servant's eyes go out from then on. */
+	static const FName FallsAtNumber;
 
 	/** While one lives, the table holds these rows instead. For tests. */
 	struct CATACLYSM_API FScopedRows

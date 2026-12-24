@@ -3862,9 +3862,12 @@ int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeAmong(const TArray<AActo
 			// A STUNNED, KNOCKED-DOWN OR FEARED CREATURE IS NOT ORDERED, ruled 2026-10-27 (#2560), as the echo
 			// strike asks since #2558: `CannotAct`, then the flee step, in the brain's order. Skipped before the
 			// order, so it is neither ordered nor counted, and `CommandedStrikes` still means "ordered".
+			// NOR IS A SUMMON THAT IS STILL RISING (`ACataclysmMinion::SecondsToRise`, 2026-12-23).
 			const AActor* Striker = Body;
+			const ACataclysmMinion* const Summoned = Cast<ACataclysmMinion>(Striker);
 			FVector FleeSource;
-			if (UCataclysmSkillEffects::CannotAct(Striker) || UCataclysmFear::FleeSourceOf(Striker, FleeSource))
+			if (UCataclysmSkillEffects::CannotAct(Striker) || UCataclysmFear::FleeSourceOf(Striker, FleeSource)
+				|| (Summoned && Summoned->IsStillRising()))
 			{
 				continue;
 			}

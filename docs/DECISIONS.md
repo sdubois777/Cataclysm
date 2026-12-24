@@ -90,6 +90,28 @@ list was taken before, so the strike could wear the look of a skill on another k
 
 ---
 
+## 2026-12-23 — What the player summons strikes for the first time when it has finished rising or unfolding, and lives as much longer
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written.
+
+**RULED by the coordinating session**, not by the owner, asked by the session that gives the player's servants and machines their bodies. A film showed
+a Skeletal Mage throwing its first bolt while it was still half in the floor. Until then a summon acted at the first thought after it was made.
+- **The first strike or shot comes when it stands, and its time begins then.** Until then it does not walk, a machine fires no volley, and no rule can
+  order it to strike. It can be struck. From then on the interval runs as before.
+- **Its life is longer by the same seconds**, so nobody loses damage: "as strong as today" is the owner's word. One that stands until it is destroyed
+  has nothing added. A life given again by Rekindled is the stated one, for nothing rises a second time.
+- **The seconds**: Barrow Guard 0.9, Husk 0.8 and 0.6 for one that a rule raises, Bone Reaper 1.2, Skeletal Mage 0.8, Ballista 0.44, Bolt Turret 0.42.
+  They are the lengths of the movements that were made for these bodies. The rule states them and a test holds the bodies to it, so that no picture
+  decides how the game plays.
+- **One put back by a save does not rise** and acts at once.
+- **A row whose own text says otherwise keeps its text.** Two do: Iron Fortress, "fully armed immediately", and the enchantment that sends Barrow
+  Guards to charge "as they rise".
+
+**NOT IN IT**, as judged while building: imps, wisps, shades, motes and the Effigy, which do not rise or unfold; traps, which have their arming time; and
+the gadget that casts one of the player's own skills, whose first cast is that skill's.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.

@@ -149,10 +149,7 @@ ACataclysmMinion* UCataclysmRisenImps::SummonImpKindFor(AActor* Commander, const
 		Imp->RecordExplosionRadius(SummonImp->Params.RadiusCm);
 		if (bRisen)
 		{
-			if (const UWorld* World = Imp->GetWorld())
-			{
-				Imp->RisenAtSeconds = World->GetTimeSeconds();
-			}
+			Imp->HasRisen();
 		}
 		UCataclysmCommand::HoldReserve(Commander, Imp, Reserve);
 	}
@@ -264,10 +261,7 @@ ACataclysmMinion* UCataclysmRisenImps::RiseOnNecrosisKill(
 	if (Imp)
 	{
 		Imp->RecordExplosionRadius(SummonImp->Params.RadiusCm);
-		if (const UWorld* World = Imp->GetWorld())
-		{
-			Imp->RisenAtSeconds = World->GetTimeSeconds();
-		}
+		Imp->HasRisen();
 		UCataclysmCommand::HoldReserve(Killer, Imp, Reserve);
 	}
 	return Imp;

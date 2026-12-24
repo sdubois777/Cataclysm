@@ -1029,10 +1029,7 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RaiseHusk(AActor* Commander, const 
 	}
 
 	Risen->RecordExplosionRadius(Row.Params.RadiusCm);
-	if (const UWorld* World = Risen->GetWorld())
-	{
-		Risen->RisenAtSeconds = World->GetTimeSeconds();
-	}
+	Risen->HasRisen();
 	if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Risen))
 	{
 		Mark->bRaisedFromTheDead = true;
@@ -1406,10 +1403,11 @@ void UCataclysmNecromancerArmy::StrikeWithYou(AActor* Commander)
 	{
 		// ABLE TO, as `UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn` asks a creature it orders.
 		UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Each);
+		const ACataclysmMinion* const Summoned = Cast<ACataclysmMinion>(Each);
 		FVector FleeSource;
 		if (!Mark || !HasRested(World, Mark->StruckWithYouAtSeconds, OneStrikesWithYouEverySeconds)
 			|| UCataclysmSkillEffects::IsDead(Each) || UCataclysmSkillEffects::CannotAct(Each)
-			|| UCataclysmFear::FleeSourceOf(Each, FleeSource))
+			|| UCataclysmFear::FleeSourceOf(Each, FleeSource) || (Summoned && Summoned->IsStillRising()))
 		{
 			continue;
 		}

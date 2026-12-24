@@ -303,6 +303,15 @@ public:
 	bool Step(float DeltaSeconds);
 
 	/**
+	 * DRAWN FROM `World` ON, drawing in to its own line within `WithinCm` of flight. Only the picture: the shot begins, flies,
+	 * strikes and ends where it did. For one whose thrower is seen to throw it from elsewhere than its middle.
+	 */
+	void IsDrawnFrom(const FVector& World, float WithinCm);
+
+	/** How far beside the shot it is drawn now, in the world. */
+	FVector DrawnBesideBy() const;
+
+	/**
 	 * Turn toward the centre of the nearest registered pulling zone that covers this point, by at most its figure
 	 * times these seconds. Singularity Wells, issue #1605. See `ACataclysmGroundZone::SetProjectilePull`. A lobbed shot
 	 * (`FlightSeconds` above zero) is never turned: it must land where it was aimed.
@@ -1342,6 +1351,14 @@ protected:
 	TObjectPtr<USceneComponent> Anchor;
 
 private:
+	/** See `IsDrawnFrom`. */
+	FVector DrawnBesideAtFirst = FVector::ZeroVector;
+	FVector DrawnFromWhere = FVector::ZeroVector;
+	float DrawnInWithinCm = 0.0f;
+	/** How far each thing that hangs on the shot has been moved for it, as the shot sees it. */
+	TMap<TWeakObjectPtr<USceneComponent>, FVector> MovedBeside;
+	void DrawBesideItsLine();
+
 	/** `SpinsAsThrown`'s rate, where the body was laid when it was set, and how far it has turned since. */
 	float SpinTurnsPerSecond = 0.0f;
 	FTransform SpinLaid = FTransform::Identity;
