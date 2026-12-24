@@ -26,7 +26,7 @@ begins and returns afterwards while the wheel still works, verbatim: "Yes, both"
 ## 2026-12-23 — Each Cataclysm has its own boss at the end of its ordinary dungeons, and War's Quest dungeon has eight floors
 
 **SAID FIRST.** Nobody has played any of it, and none of it is built when this is written. How long the fights last is an aim (about one minute) and has
-not been calculated. What eight floors do to a campaign of War has not been measured.
+not been calculated. What eight floors do to a campaign of War is measured in the simulation (at the end of this entry), and the simulation knows nothing of the battlefield.
 
 **THE OWNER, 2026-12-23**, on the page that describes the five fights, War's siege dungeon and three picks, verbatim: "Yes, all six". The fights and their
 numbers are in `docs/Cataclysm_GDD_v2.md`, "The bosses of the last floors", and the siege's floors under "World War". The three picks:
@@ -57,6 +57,24 @@ numbers are in `docs/Cataclysm_GDD_v2.md`, "The bosses of the last floors", and 
 
 **Researched:** in Diablo II's siege quest the overseer stands among catapults with his horde (https://diablo.fandom.com/wiki/Siege_on_Harrogath_(Quest)).
 Nothing found settles the other fights; they are judgements.
+
+**THE SIEGE'S TIMER, ruled by the coordinating session on 2026-12-23** from the measurement below: that of any dungeon of eight floors, about 23 days
+(10 and 1.6 for each floor, before the empire tree's days), and nothing else changed for War. A timer as long as today's was the other choice; with it a
+siege almost never reaches its city.
+
+Simulation on commit `79300d1d3`, 4,000 campaigns a row on the same seeds. The first figure is a player who clears the most urgent dungeon first, the
+second one who goes for the Quest dungeons first.
+
+| | Today, 20 to 50 floors | Eight floors, 23 days | Eight floors, today's timer |
+|---|---|---|---|
+| Won, War alone | 13.1%, 19.8% | 45.6%, 44.3% | 45.8%, 43.2% |
+| Won, all four at once | 12.2%, 8.0% | 22.8%, 26.5% | 22.9%, 25.2% |
+| Times a siege's timer runs out on its city, War alone | 12.0, 11.0 | 2.1, 1.9 | 0.06, 0.04 |
+| Cities lost, War alone | 19.8, 18.8 | 2.6, 2.5 | 2.7, 2.5 |
+| Floors cleared, War alone | 275, 281 | 228, 227 | 228, 226 |
+
+Each of the others alone as it is today: Demonic 35.8% and 35.1%, Death 51.8% and 56.8%, the Void 54.0% and 55.2%. The two halves of a row lie at most
+3.5 points apart, and 5.3 for Demonic with the Quest dungeons first.
 
 ---
 
