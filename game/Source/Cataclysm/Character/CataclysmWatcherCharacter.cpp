@@ -288,8 +288,11 @@ ACataclysmDroppedEyeCharacter* ACataclysmWatcherCharacter::DropAnEye()
 		Eye->DamageType = DamageType;
 		Eye->bDiesUnpaid = true;
 		Eye->bRaisedByARule = true;
-		// ITS OWN FIGURES AND NOT WHAT THE FLOOR'S RULES MADE OF THEM: a rule that raises every creature's damage finds the eye by
-		// itself, and would count twice; health a rule gave the Watcher is the Watcher's alone. An illusion's eye is one too, or a harmless Watcher's eyes would burn.
+		// ITS OWN FIGURES AND NOT WHAT THE FLOOR'S RULES MADE OF THEM. The rules that raise other creatures' damage leave out
+		// what a rule set down (`ACataclysmFloorSourceCharacter`), so the eye burns with the Watcher's own damage: ruled by the
+		// coordinating session, 2026-12-23. March of Progress alone raises everything hostile, the eye too, and would count
+		// twice. Health a rule gave the Watcher is the Watcher's alone. An illusion's eye is one too, or a harmless Watcher's
+		// eyes would burn.
 		float HealthScale = 1.0f;
 		float DamageScale = 1.0f;
 		float ArmourScale = 1.0f;

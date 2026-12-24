@@ -280,7 +280,18 @@ bool FCataclysmPlacedThingRoom::MayStandAt(const ACataclysmDungeonFloor& Floor, 
 	}
 	TArray<FVector> Things = Others;
 	Things.Add(InCells(Floor, *Row, Where));
-	return CataclysmPlacedThingRoomFile::WaysStayOpen(Floor, {}, Things);
+	return !OnASquadsPlace(Floor.GetPlan(), Things.Last()) && CataclysmPlacedThingRoomFile::WaysStayOpen(Floor, {}, Things);
+}
+
+bool FCataclysmPlacedThingRoom::OnASquadsPlace(const FCataclysmFloorPlan& Plan, const FVector& Thing)
+{
+	return Plan.Field.Squads.ContainsByPredicate([&Thing](const FIntRect& Place)
+	{
+		// A CELL'S MIDDLE IS ITS NUMBER, so the ground of a rectangle begins half a cell before its first.
+		const FVector2D Nearest(FMath::Clamp(Thing.X, Place.Min.X - 0.5, Place.Max.X - 0.5),
+								FMath::Clamp(Thing.Y, Place.Min.Y - 0.5, Place.Max.Y - 0.5));
+		return FVector2D::Distance(Nearest, FVector2D(Thing.X, Thing.Y)) < Thing.Z - CataclysmPlacedThingRoomFile::Hair;
+	});
 }
 
 bool FCataclysmPlacedThingRoom::MayCloseCells(const ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& Cells)
@@ -296,7 +307,7 @@ bool FCataclysmPlacedThingRoom::TakeRoom(AActor& Thing, UCataclysmPlacedThingLoo
 	{
 		if (IsValid(*It) && It->IsBuilt() && !MayStandAt(**It, Look.Row(), Thing.GetActorLocation(), SolidOn(**It, &Thing)))
 		{
-			UE_LOG(LogCataclysm, Log, TEXT("%s at %s would close a way, so it is walked through."), *Row.Name.ToString(),
+			UE_LOG(LogCataclysm, Log, TEXT("%s at %s would close a way or a squad's place, so it is walked through."), *Row.Name.ToString(),
 				   *Thing.GetActorLocation().ToCompactString());
 			return false;
 		}

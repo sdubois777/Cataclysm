@@ -71,7 +71,8 @@ Gatekeeper at the Boss rung the Watcher in a dungeon the Void sent, when it is p
 - **Nor when the group's middle is nearer to the player than 230 cm**, ruled by the coordinating session: 5 m and the player's 42 cm, less the 315 cm they walk in
   the 0.9 seconds the warning leaves them, are 227 cm. It shoots.
 - **A dropped eye is a thing and not a creature**, ruled by the same session: it is one of the floor sources, which about twenty rules leave out, and Volatile
-  Evolution now raises none of them. Its hit is the Watcher's own, before the floor's rules, which raise the eye's by themselves and would count twice; its
+  Evolution now raises none of them. Its hit is the Watcher's own, before the floor's rules: those that raise other creatures' damage leave the eye out,
+  and March of Progress, which raises everything hostile, would count twice. Its
   health is 2% of the Watcher's own, without what a rule gave the Watcher alone; an illusion's eye is an illusion.
 - **What that makes of its damage**, worked out and not measured, for somebody within 5 m whom every blow hits, in shares of the ordinary hit a second. Watcher: 0.34
   with one eye and 0.41 with three, an attack every 4.4 and 3.4 seconds; the dropped eyes add 0.13. Gatekeeper: 0.29 above 30% health, 0.40 below it, which is about

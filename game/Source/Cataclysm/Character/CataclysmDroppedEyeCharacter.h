@@ -32,8 +32,7 @@ public:
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
 	virtual FString NameInsteadOfItsRow() const override { return EyeName; }
 
-	/** It lies where it fell: no knockback and no pull moves it, and its brain, which sees that far, orders no walk. */
-	virtual bool NothingMovesIt() const override { return true; }
+	/** It lies where it fell: nothing moves a floor source, and its brain, which sees that far, orders no walk. */
 	virtual float AttackReachCm() const override { return 10000.0f; }
 	virtual float SightRadiusCm() const override { return 2000.0f; }
 	virtual float RoamRadiusCm() const override { return 0.0f; }

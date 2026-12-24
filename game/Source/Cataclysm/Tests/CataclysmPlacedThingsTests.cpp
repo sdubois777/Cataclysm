@@ -127,7 +127,7 @@ namespace CataclysmPlacedThingsTest
 	struct FPlacedThingsScene
 	{
 		explicit FPlacedThingsScene(FAutomationTestBase& Test, const TArray<FName>& Rows, int32 Seed = 1,
-									float EnemyScale = 0.0f)
+									float EnemyScale = 0.0f, ECataclysmFloorLayout Layout = ECataclysmFloorLayout::Halls)
 			: World(CataclysmTestWorld::MakeWorldThatHasBegunPlay())
 		{
 			if (!Test.TestNotNull(TEXT("a test world was created"), World))
@@ -143,6 +143,7 @@ namespace CataclysmPlacedThingsTest
 			Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
 			Mode->EnemyScale = EnemyScale;
 			Mode->DungeonSeed = Seed;
+			Mode->Layout = Layout;
 			Mode->DungeonModifiers = Rows;
 			Mode->StartPlay();
 			bReady = Test.TestTrue(TEXT("the floor was reached"), Mode->GoToFloor(1))
@@ -778,7 +779,9 @@ bool FCataclysmPlacedThingsPassageTest::RunTest(const FString& Parameters)
 }
 
 // AND ON THE GAME'S OWN FLOORS, with six rules placing things at once, asked of the collision itself: wherever the widest
-// creature could stand before, the places left to it are one area with the way in and the stairs.
+// creature could stand before, the places left to it are one area with the way in and the stairs. TEN FLOORS AS THE DUNGEON'S
+// SEED GIVES THEM, THREE TOWNS OF THE VOID AND THREE FIELDS OF WAR: there no thing closes a street or a way over a trench, and
+// none stands on a squad's place.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsFloorsTest,
 								 "Cataclysm.PlacedThings.OnRealFloorsEveryPlaceIsStillReached",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -815,20 +818,35 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 	int32 Chasms = 0;
 	int32 Solid = 0;
 	int32 Placed = 0;
-	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	int32 OpenSolid = 0;
+	int32 OpenPlaced = 0;
+	for (int32 Number = 1; Number <= 16; ++Number)
 	{
-		FPlacedThingsScene Scene(*this, Rules, Seed);
+		const bool bOpenEdge = Number > 10;
+		const ECataclysmFloorLayout Layout = Number > 13 ? ECataclysmFloorLayout::WarField
+			: bOpenEdge ? ECataclysmFloorLayout::VoidTown : ECataclysmFloorLayout::Halls;
+		const int32 Seed = Number > 13 ? Number - 13 : bOpenEdge ? Number - 10 : Number;
+		FPlacedThingsScene Scene(*this, Rules, Seed, /*EnemyScale=*/0.0f, Layout);
 		if (!Scene.bReady)
 		{
 			return false;
 		}
 		const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+		const FString Which = FString::Printf(TEXT("%s, seed %d: "), *UEnum::GetValueAsString(Floor.GetPlan().Layout), Seed);
+		if (bOpenEdge && !TestTrue(Which + TEXT("set-up: it is the floor that was asked for"), Floor.GetPlan().Layout == Layout))
+		{
+			return false;
+		}
 		for (TActorIterator<AActor> It(Scene.World); It; ++It)
 		{
 			if (IsValid(*It) && !It->IsA<ACataclysmPlacedWreck>() && UCataclysmPlacedThingLook::Of(*It))
 			{
-				++Placed;
-				Solid += FRoom::SolidRadiusOf(*It) > 0.0f ? 1 : 0;
+				const bool bIsSolid = FRoom::SolidRadiusOf(*It) > 0.0f;
+				++(bOpenEdge ? OpenPlaced : Placed);
+				(bOpenEdge ? OpenSolid : Solid) += bIsSolid ? 1 : 0;
+				TestFalse(Which + TEXT("none stands on a squad's place"),
+						  bIsSolid && FRoom::OnASquadsPlace(Floor.GetPlan(),
+							  FRoom::InCells(Floor, *UCataclysmPlacedThingLook::Of(*It)->Row(), It->GetActorLocation())));
 			}
 		}
 		FCollisionObjectQueryParams Bodies;
@@ -859,13 +877,14 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 				++Lost;
 			}
 		}
-		const FString Which = FString::Printf(TEXT("seed %d: "), Seed);
 		TestTrue(Which + TEXT("the collision finds the things"), Lost > 0);
 		TestTrue(Which + TEXT("the way in is free"), Left.IsFloor(Left.Entrance));
 		TestTrue(Which + TEXT("the stairs are free"), Left.IsFloor(Left.Exit));
 		TestTrue(Which + TEXT("everything left is one area"), CataclysmFloorAreaCount(Left) <= AreasBefore);
 	}
-	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look"), Solid, Placed));
+	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look, and %d of %d on towns and fields"), Solid, Placed,
+							OpenSolid, OpenPlaced));
+	TestTrue(TEXT("on towns and fields too, most of them"), OpenPlaced > 0 && OpenSolid * 2 > OpenPlaced);
 	TestTrue(TEXT("things were placed"), Placed >= 50);
 	TestTrue(TEXT("and chasms among them"), Chasms >= 50);
 	TestEqual(TEXT("and each found a place where it closes no way"), Solid, Placed);

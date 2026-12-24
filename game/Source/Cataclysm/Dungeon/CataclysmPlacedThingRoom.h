@@ -68,10 +68,14 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 
 	/**
 	 * Whether a thing of `Row` may stand at `Where` beside `Others`. Yes for a row without its models, which is not solid.
-	 * NO WAY MAY LEAD OVER A CHASM of Those in the Dark, nor end at a section barrier that will open.
+	 * NO WAY MAY LEAD OVER A CHASM of Those in the Dark, nor end at a section barrier that will open. AND NONE STANDS ON A
+	 * SQUAD'S PLACE of a War field, which that floor keeps free (`OnASquadsPlace`).
 	 */
 	static bool MayStandAt(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedRow& Row, const FVector& Where,
 						   const TArray<FVector>& Others);
+
+	/** Whether `Thing`, as `InCells` gives it, reaches into one of `FCataclysmFieldPlan::Squads`. Never on another layout. */
+	static bool OnASquadsPlace(const FCataclysmFloorPlan& Plan, const FVector& Thing);
 
 	/** Whether these cells may be closed too, with the solid things that stand. Yes where none stands. */
 	static bool MayCloseCells(const ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& Cells);
