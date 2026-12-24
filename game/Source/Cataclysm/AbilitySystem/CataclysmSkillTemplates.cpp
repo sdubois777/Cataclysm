@@ -4799,18 +4799,6 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 		GetWorld(), Self, Erupts, AimDirection(), ScaledRadiusCm(),
 		Reach.Degrees, Params.MaxTargets);
 
-	// AND, WITH `planted_weapon_recall_strikes_the_line`, EVERY ENEMY BETWEEN THE SWORD AND THE PLAYER: the sword comes
-	// back to the hand through them (DEM-GS-S-2). Added to the same list, so the one blow below strikes each enemy once
-	// whether it stands in the ring, on the line or both, and at the eruption's figure.
-	if (RecallStrikesTheLineWithRows())
-	{
-		for (AActor* OnTheWay : UCataclysmTargeting::FindEnemiesInLine(
-				 GetWorld(), Self, Where, Self->GetActorLocation(), LineWidthCm * 0.5f * AreaOfEffectMultiplier()))
-		{
-			Caught.AddUnique(OnTheWay);
-		}
-	}
-
 	// AND EVERY ALLY INSIDE THE SAME CONE ROUND THE SWORD, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15
 	// (R2, R3), as `SwingOnce` finds them.
 	const TArray<AActor*> CaughtAllies = AreaShareOnAlliesPercent() <= 0.0f
@@ -4829,6 +4817,21 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// AND AFTER THE WEAPON'S STATS ARE HANDED BACK. Issue #1166: while the sword stands the character's attack damage
 	// is the unarmed base, and the eruption is the weapon's own blow. Without this line it would be priced as a punch.
 	Sword->HandBack();
+
+	// AND, WITH `planted_weapon_recall_strikes_the_line`, EVERY ENEMY BETWEEN THE SWORD AND THE PLAYER: the sword comes
+	// back to the hand through them (DEM-GS-S-2). Added to the same list, so the one blow below strikes each enemy once
+	// whether it stands in the ring, on the line or both, and at the eruption's figure.
+	//
+	// ASKED WITH THE WEAPON BACK, because the row may be on that weapon, and nothing on a weapon in the ground counts.
+	if (RecallStrikesTheLineWithRows())
+	{
+		for (AActor* OnTheWay : UCataclysmTargeting::FindEnemiesInLine(
+				 GetWorld(), Self, Where, Self->GetActorLocation(), LineWidthCm * 0.5f * AreaOfEffectMultiplier()))
+		{
+			Caught.AddUnique(OnTheWay);
+		}
+	}
+
 	// AND THE ALLIES IN THE SAME ATTACK, after the enemies, for their share. Ruled 2026-10-15.
 	{
 		FCataclysmAreaStrike RoundTheSword(*this, AreaFor(Erupts, ScaledRadiusCm(), Params.MaxTargets), -1.0f, Params.MaxTargets);
@@ -16593,7 +16596,11 @@ void UCataclysmMovementSkill::FlickerOnce()
 		const FVector Here = Self->GetActorLocation();
 		const FVector There = Next->GetActorLocation();
 		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Here, There);
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There + (There - Here), Next);
+		// ONE THAT EVADED SHOWS NOTHING, as with every other strike.
+		if (BlowLandedOn(Next))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There + (There - Here), Next);
+		}
 		// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.
 		if (bThroughEnemies)
 		{
