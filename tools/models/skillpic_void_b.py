@@ -10,6 +10,7 @@ import skillpic_shapes as shapes
 import skillpic_slime as v
 from field import Ball, Cone, Field, Tube, _rotation, noise, spline, tube_mesh
 from skillpic_demonic import frame, kit, light, person
+from skillpic_grave import sheet
 from skillpic_void import body_points
 
 # the wand -------------------------------------------------------------------------------------------------------------------------------------
@@ -221,47 +222,31 @@ def crush():
 
 
 def no_way_out():
-    """Walls of black skin rise in a ring and fold over a crowd like a sack that is being drawn shut."""
+    """Walls of black skin have risen in a ring and fold inward over a crowd, like a sack being drawn shut; we look down through what is left open."""
     rng = np.random.default_rng(6)
-    a = np.linspace(0, 2 * np.pi, 200)
-    gap = np.radians(-90)
-    q = np.linspace(0, 1, 60)
+    a = np.linspace(0, 2 * np.pi, 361)
+    q = np.linspace(0, 1, 70)
+    # EACH FOLD ends in a tongue of its own length, so the opening is ragged and not a neat ring.
+    tongue = 0.5 + 0.5 * np.sin(9 * a + 1.2 * np.sin(2 * a))
     net = []
     for u in q:
-        r = np.interp(u, (0, 0.15, 0.45, 0.72, 0.88, 1), (62, 58, 54, 38, 13, 21))
-        z = np.interp(u, (0, 0.15, 0.45, 0.72, 0.88, 1), (-3, 12, 46, 73, 88, 106))
-        fold = 1 + (0.03 + 0.17 * u) * (0.6 * np.sin(13 * a + 1.1) + 0.4 * np.sin(21 * a + 2 * u))
-        net.append(np.stack((r * fold * np.cos(a), r * fold * np.sin(a), z + 2.5 * np.sin(7 * a) * u), 1))
-    net = np.array(net)
-    # A SLIT IN FRONT is still open.
-    off = np.abs((a - gap + np.pi) % (2 * np.pi) - np.pi)
-    wide = np.interp(q, (0, 0.05, 0.4, 0.70, 0.80), (0.56, 0.58, 0.46, 0.12, 0.0))
-    push = np.clip(1 - off[None] / np.maximum(wide[:, None], 1e-3), 0, 1) * (wide[:, None] > 0.01)
-    k = np.arange(60 * 200).reshape(60, 200)
-    faces = np.stack((k[:-1, :-1], k[:-1, 1:], k[1:, 1:], k[1:, :-1]), -1).reshape(-1, 4)
-    faces = faces[(push.reshape(-1)[faces] <= 0).all(1)]
-    skin = kit.new_mesh("sack", net.reshape(-1, 3), faces)
-    skin.modifiers.new("thick", "SOLIDIFY").thickness = 2.4
-    skin.data.materials.append(v.wet(1.3))
-    for side in (-1, 1):
-        b = gap + side * wide[:48]
-        r = np.interp(q[:48], (0, 0.15, 0.45, 0.72, 0.88), (62, 58, 54, 38, 13))
-        z = np.interp(q[:48], (0, 0.15, 0.45, 0.72, 0.88), (-3, 12, 46, 73, 88))
-        p = np.stack((r * np.cos(b), r * np.sin(b), z), 1)
-        w = 2.6 * (1 + 0.3 * noise(p, 7, 2 + side))
-        c, f, _ = tube_mesh(p, w, 14)
-        kit.new_mesh("seam", c, f).data.materials.append(v.wet())
-    for i in range(6, 40, 4):
-        b = wide[i]
-        r = np.interp(q[i], (0, 0.15, 0.45, 0.72, 0.88), (62, 58, 54, 38, 13))
-        z = np.interp(q[i], (0, 0.15, 0.45, 0.72, 0.88), (-3, 12, 46, 73, 88))
-        v.thread((r * np.cos(gap - b), r * np.sin(gap - b), z), (r * np.cos(gap + b), r * np.sin(gap + b), z + rng.uniform(-5, 5)), 1.0, 3, i)
-    for x, y, turn in ((-14, -6, 25), (15, -4, -20), (0, 16, 0)):
-        v.dark_body("stands", _rotation((0, 0, turn)), (x, y, 0), 0.44, 2.2)
-    v.floor((0, 0), (110, 95), slime_=lambda x, y: 1.2 * np.exp(-(((np.hypot(x, y) - 64) / 9) ** 2)), step=0.9)
-    light((0, 12, 44), 2.0e4, 14, v.VIOLET)
-    v.lights((0, 0, 45), 120, 1.3)
-    s.straight_view(152, (0, 0, 45), 9)
+        r = np.interp(u, (0, 0.10, 0.45, 0.70, 1), (78, 68, 66, 56, 27)) - 9 * tongue * u**3
+        z = np.interp(u, (0, 0.10, 0.45, 0.70, 0.88, 1), (-3, 6, 36, 50, 55, 51)) + 4 * np.sin(4 * a + 0.6) * u
+        fold = 1 + (0.02 + 0.08 * u) * np.sin(18 * a + 2.4 * np.sin(2 * a))
+        net.append(np.stack((r * fold * np.cos(a), r * fold * np.sin(a), z + 2.0 * np.cos(18 * a) * u), 1))
+    skin = sheet(np.array(net), v.wet(1.5), 3.0, 0, 1)
+    skin.name = "sack"
+    for _ in range(16):
+        # THREADS are drawn tight across the opening.
+        b = rng.uniform(0, 2 * np.pi)
+        e = b + rng.uniform(0.5, 1.1)
+        v.thread((31 * np.cos(b), 31 * np.sin(b), 51), (31 * np.cos(e), 31 * np.sin(e), 51), rng.uniform(0.5, 1.0), 3, int(rng.integers(99)))
+    for x, y, turn in ((-20, 6, 35), (18, 2, -30), (1, 24, 0), (-3, -16, 10)):
+        v.dark_body("stands", _rotation((-14, 0, turn)), (x, y, 0), 0.42, 3.0)
+    v.floor((0, 0), (125, 118), slime_=lambda x, y: 1.2 * np.exp(-(((np.hypot(x, y) - 76) / 10) ** 2)), step=0.9)
+    light((0, 6, 40), 5.0e4, 14, v.VIOLET)
+    v.lights((0, 0, 30), 130, 1.5)
+    s.straight_view(176, (0, 0, 18), 52)
 
 
 def fold_space():
@@ -593,28 +578,23 @@ def dent():
 
 
 def feeding_dark():
-    """A ring of closed mouths in the floor; the nearest one has opened and swallows a dead enemy."""
-    v.mouth((0, -14, 2), (0, -0.42, 0.90), 34, 27, rings=4, count=32, long=0.42, lip=0.18, light_=6, deep=1.2, seed=3)
-    v.dark_body("pierced", _rotation((158, 0, 0)) @ _rotation((0, 0, 30)), (5, -6, 58), 0.66, 3.0)
+    """One mouth in the floor has opened and swallows a dead enemy down to the chest; round it the others lie closed."""
+    v.mouth((0, -10, 5), (0, -0.20, 0.98), 46, 38, rings=4, count=30, long=0.46, lip=0.20, light_=9, deep=1.2, seed=3)
+    v.dark_body("pierced", _rotation((-16, 0, 8)), (0, -6, -52), 0.86, 3.0)
     rng = np.random.default_rng(6)
     skin = v.wet()
-    for k in range(6):
-        b = np.radians(8 + 33 * k)
-        spot = np.array((84 * np.cos(b), 12 + 62 * np.sin(b), 1.5))
-        f = Field((-15, -11, -6), (15, 11, 9), 0.5)
-        f.add(Ball((0, 0, 0), (12.5, 8.0, 5.4)), 0.3)
-        f.cut(Tube(np.stack((np.linspace(-9.5, 9.5, 20), 1.1 * np.sin(np.linspace(0, 5, 20)), 5.6 - 0.020 * np.linspace(-9.5, 9.5, 20) ** 2), 1), 1.0), 0.8)
-        turn = _rotation((22, 0, rng.uniform(-14, 14)))
-        v.lump(f, turn=turn, place=spot, wrinkle=(0.7, 4), material=skin)
-        for q in range(9):
-            x = -8 + 2 * q
-            t, fc, dark = v._tooth(q % 5)
-            thing = kit.new_mesh("tooth", t * 4.4 @ frame((0, 0.4 * (-1) ** q, 0.8), (1, 0, 0)).T @ turn.T + spot + turn @ np.array((x, -0.9 * (-1) ** q, 3.2 - 0.02 * x * x)), fc)
-            thing.data.materials.append(v.bone())
-            s.known_there(thing, root=dark)
-    v.floor((0, 14), (135, 105), slime_=lambda x, y: 1.2 * np.exp(-(((np.hypot(x / 84, (y - 12) / 62) - 1) / 0.13) ** 2)) + 1.2 * np.exp(-((np.hypot(x / 44, (y + 14) / 40)) ** 4)), step=0.9)
+    for k in range(5):
+        b = np.radians(14 + 38 * k)
+        spot = np.array((92 * np.cos(b), 8 + 70 * np.sin(b), 2.0))
+        f = Field((-19, -12, -6), (19, 12, 10), 0.5)
+        f.add(Ball((0, 0, 0), (16, 8.5, 6.2)), 0.3)
+        f.cut(Tube(np.stack((np.linspace(-13, 13, 24), 1.3 * np.sin(np.linspace(0, 5, 24)), 6.4 - 0.016 * np.linspace(-13, 13, 24) ** 2), 1), 1.1), 0.8)
+        v.lump(f, turn=_rotation((22, 0, rng.uniform(-14, 14))), place=spot, wrinkle=(0.7, 4), material=skin)
+    v.floor((0, 14), (140, 112), slime_=lambda x, y: 1.2 * np.exp(-(((np.hypot(x / 52, (y + 10) / 44) - 1) / 0.25) ** 2)), step=0.9,
+            open_=lambda x, y: np.clip((1 - np.hypot(x / 45, (y + 10) / 37)) / 0.03, 0, 1))
+    light((0, -14, -6), 2.4e4, 12, v.VIOLET)
     v.lights((0, 0, 18), 135, 1.7, 0.8, 0.2)
-    s.straight_view(160, (0, 0, 17), 36)
+    s.straight_view(172, (0, 0, 20), 40)
 
 
 PICTURES = {k.__name__: k for k in (unmaking, null_bolt, silence, step_between, dread_whisper, gravity_well, crush, no_way_out, fold_space, shard_rain, grasping_dark, crack_together, many_arms, dragged_under, snatch,

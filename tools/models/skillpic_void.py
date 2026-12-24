@@ -494,40 +494,37 @@ def swallow():
 
 
 def pounce():
-    """A beast of black slime leaps at us with both hands first; small arms already come out of the floor."""
-    f = Field((-40, -44, -30), (40, 50, 40), 0.8)
-    f.add(Ball((0, 4, 14), (15, 22, 13), (24, 0, 0)), 0.2)
-    f.add(Ball((0, -16, 17), (9.0, 10, 9.0)), 4)
-    f.add(Ball((0, 24, 26), (12, 16, 11), (20, 0, 0)), 6)
-    for side in (-1, 1):
-        f.add(Ball((side * 14, -5, 17), (8, 9, 8)), 5)
-        f.add(Cone((side * 15, -8, 16), (side * 25, -25, 7), 6.2, 4.6), 3)
-        f.add(Cone((side * 25, -25, 7), (side * 19, -40, -9), 4.8, 3.6), 2)
-        for k in range(4):
-            root = np.array((side * 19 + (k - 1.5) * 2.6, -40.5, -10))
-            f.add(Cone(root, root + ((k - 1.5) * 2.6, -3, -9.5), 1.8, 0.35), 1.2)
-        f.add(Cone((side * 9, 30, 22), (side * 19, 42, 5), 6, 3), 4)
-    v.lump(f, wrinkle=(1.3, 8))
-    for side in (-1, 1):
-        v.eye((side * 4.2, -24.2, 20.2), (side * 0.32, -1, 0.05), 3.0, open_=0.62, turn=side * -24, glow=2.2)
-    v.mouth((0, -25.2, 12.0), (0, -1, -0.25), 6.4, 3.9, rings=2, count=20, long=0.62, lip=0.20, light_=4, deep=0.8, seed=2)
+    """Someone in a leap, black slime over head and back like an animal's hide, its mane streaming behind; small arms already wait below."""
+    yaw = _rotation((0, 0, 62))
+    things, _ = person("runs", yaw @ _rotation((24, 0, 0)), (-4, 0, 30))
+    for thing in things:
+        if not thing.name.startswith(("face", "eyes", "mask", "shoulder")):
+            thing.data.materials.clear()
+            thing.data.materials.append(v.wet(1.5))
+    ahead = yaw @ np.array((0, -1.0, 0))
+    c = body_points(things)
+    along = c @ ahead
     rng = np.random.default_rng(7)
-    for k in range(30):
-        b = rng.uniform(0.15, np.pi - 0.15)
-        start = np.array((15 * np.cos(b), rng.uniform(-6, 34), 16 + 11 * np.sin(b)))
-        t = np.linspace(0, 1, 26)
-        long = rng.uniform(13, 27)
-        p = start + np.outer(t, (0.45 * np.cos(b) * long, long * 0.7, (0.35 + 0.6 * np.sin(b)) * long)) + np.outer(np.sin(5 * t + k) * t, (1.6, 0, 1.6))
-        c, fc, _ = tube_mesh(p, rng.uniform(1.1, 2.3) * np.interp(t, (0, 0.2, 1), (1.2, 0.8, 0.03)), 9)
-        kit.new_mesh("mane", c, fc).data.materials.append(v.wet())
-    v.floor((0, -10), (92, 70), level=-41, step=0.7)
-    for k in range(9):
-        b = np.pi * (0.95 + 1.15 * k / 9)
-        spot = np.array((43 * np.cos(b), -14 + 24 * np.sin(b), -41))
-        tall = rng.uniform(13, 23)
-        v.arm((spot, spot + (0, 0, tall * 0.5), spot * (0.86, 1, 1) + (0, 0, tall * 0.95), spot * (0.66, 1, 1) + (0, 0, tall * 1.0)), 2.7, inward=(-np.sign(spot[0]) or 1, 0, 0), count=60, seed=k)
-    v.lights((0, 0, 0), 95, 1.4)
-    s.straight_view(112, (0, 0, -4), 7)
+    low, high = np.quantile(along[c[:, 2] > np.quantile(c[:, 2], 0.45)], (0.04, 0.90))
+    for k in range(64):
+        # THE MANE grows out of the highest places of the back, from the head down to the hem.
+        spot = low + (high - low) * rng.uniform(0, 1)
+        near = c[np.abs(along - spot) < 3]
+        start = near[near[:, 2] > np.quantile(near[:, 2], 0.96)]
+        start = start[rng.integers(len(start))]
+        t = np.linspace(0, 1, 30)
+        long = rng.uniform(20, 52)
+        p = start + np.outer(t, -ahead * long * 0.95 + (0, 0, rng.uniform(0.10, 0.55) * long)) + np.outer(np.sin(4.5 * t + k) * t, (0, 1.5, 3.0))
+        cc, fc, _ = tube_mesh(p, rng.uniform(1.6, 3.4) * np.interp(t, (0, 0.2, 1), (1.3, 0.8, 0.03)), 9)
+        kit.new_mesh("mane", cc, fc).data.materials.append(v.wet(1.5))
+    v.floor((10, 0), (150, 110), step=0.9)
+    for k in range(8):
+        b = 2 * np.pi * (k + 0.3) / 8
+        spot = np.array((54 + 38 * np.cos(b), -6 + 26 * np.sin(b), 0))
+        tall, lean = rng.uniform(24, 42), np.array((-np.cos(b), -np.sin(b), 0))
+        v.arm((spot, spot + (0, 0, tall * 0.5), spot + lean * 5 + (0, 0, tall * 0.9), spot + lean * 15 + (0, 0, tall)), 4.6, inward=tuple(lean), count=60, seed=k)
+    v.lights((0, 0, 90), 150, 1.5)
+    s.straight_view(218, (4, 0, 96), 6)
 
 
 def rip_away():
