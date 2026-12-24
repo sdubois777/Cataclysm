@@ -567,20 +567,26 @@ def gravity_drop():
 
 
 def dent():
-    """Steeply from above: a smooth round hollow in the stone floor, black slime at its bottom; nothing is broken. Light from low on the left
-    draws it: one half lies in shadow, the other is lit."""
+    """Steeply from above: a smooth round hollow in the stone floor, a black round pool of slime at its bottom; nothing is broken. Light from
+    low on the left draws it: one half lies in shadow, the other is lit."""
     def bowl(x, y):
         r = np.hypot(x, y)
-        return np.where(r < 62, -np.sqrt(np.clip(72**2 - r**2, 0, None)) + np.sqrt(72**2 - 62.0**2), 0) * 1.05 + 3.2 * np.exp(-(((r - 65) / 5.0) ** 2))
-    v.floor((0, 0), (135, 125), extra=bowl, step=0.8, cell=17, crack=0.30, slime_=lambda x, y: np.clip((40 + 7 * noise(np.stack((x, y, 0 * x), -1), 9, 3) - np.hypot(x, y)) / 5, 0, 1))
-    # THE SLIME is level, black and still.
-    x, y = s.grid((-40, -40), (40, 40), 0.5)
-    r = np.hypot(x, y) + 2.0 * noise(np.stack((x, y, 0 * x), -1), 12, 6)
-    s.ground(x, y, -31.0 + 0.35 * noise(np.stack((x, y, 0 * x), -1), 11, 2) - 9 * np.clip((r - 30) / 6, 0, 1), v.wet(0.35, 0.05), fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
-    light((-165, 10, 78), 2.6e6, 14, (0.90, 0.93, 1.0))
-    light((44, 44, 4), 3.0e4, 5, v.VIOLET)
-    v.lights((0, 0, 0), 140, 0.7, 0.35, 0.12)
-    s.straight_view(158, (0, 0, -8), 58)
+        return np.where(r < 68, -np.sqrt(np.clip(76**2 - r**2, 0, None)) + np.sqrt(76**2 - 68.0**2), 0) * 1.05 + 4.0 * np.exp(-(((r - 71) / 5.0) ** 2))
+    v.floor((0, 0), (150, 140), extra=bowl, step=0.8, cell=19, crack=0.16, slime_=lambda x, y: np.clip((37 + 3 * noise(np.stack((x, y, 0 * x), -1), 9, 3) - np.hypot(x, y)) / 4, 0, 1))
+    # THE SLIME is level, black and still; the wall itself cuts its round edge.
+    x, y = s.grid((-46, -46), (46, 46), 0.5)
+    s.ground(x, y, -35.0 + 0 * x, v.wet(0.25, 0.03), fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
+    for k in range(5):
+        # THICK RUNS come down the lit wall into it.
+        b = np.radians((-34, -12, 14, 41, 66)[k])
+        r = np.linspace((60, 66, 56, 63, 55)[k], 30, 40)
+        b = b + 0.05 * np.sin(np.linspace(0, 4, 40) + k)
+        p = np.stack((r * np.cos(b), r * np.sin(b), bowl(r, 0 * r) + 0.3), 1)
+        corners, faces, _ = tube_mesh(p, np.interp(np.linspace(0, 1, 40), (0, 0.2, 1), (0.6, 1.5, 2.6)), 10)
+        kit.new_mesh("run", corners, faces).data.materials.append(v.wet(0.25, 0.03))
+    light((-190, 10, 92), 3.4e6, 14, (0.90, 0.93, 1.0))
+    v.lights((0, 0, 0), 150, 0.7, 0.35, 0.12)
+    s.straight_view(178, (0, 0, -8), 56)
 
 
 # the aura -------------------------------------------------------------------------------------------------------------------------------------

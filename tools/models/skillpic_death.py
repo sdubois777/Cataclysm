@@ -629,7 +629,7 @@ def open_grave():
         a = np.radians(degrees)
         inward = np.array((-np.cos(a), -np.sin(a), down))
         turn = frame(inward, (-np.sin(a), np.cos(a), lean))
-        s.solid("coffin", g.coffin(98, 42, 27, True), g.old_wood(1.35), (0.5, 4), turn, np.array((np.cos(a) * out, np.sin(a) * out, high)))
+        s.solid("coffin", g.coffin(98, 42, 27, True), g.old_wood(1.25, (1.35, 0.95, 0.60)), (0.5, 4), turn, np.array((np.cos(a) * out, np.sin(a) * out, high)))
     g.light((0, 0, -60), 1.6e5, 24)
     g.cold_lights((0, 0, 0), 220, 2.2)
     kit.camera((0, -315, 285), (0, 4, -26), 31)

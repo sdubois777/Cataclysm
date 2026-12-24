@@ -399,17 +399,24 @@ def soul_snare():
 
 
 def hungering_soul():
-    """A starved pale face bites into an enemy's dark chest; its torn tail streams behind."""
-    g.dark_enemy("pierced", _rotation((0, 0, 64)), (22, 0, -84), 1.15, 1.5)
+    """The host dies: out of its dark chest a starved pale face tears free toward us, its torn tail still in the wound."""
+    turn = _rotation((0, 0, 10))
+    things = g.dark_enemy("stands", turn, (16, 10, -92), 1.20, 1.7)
+    c = np.concatenate([s.as_it_is(k) for k in things])
+    near = c[np.hypot(c[:, 0] - 14, c[:, 2] - 4) < 5]
+    wound = np.array((14, near[:, 1].min(), 4.0))
     rng = np.random.default_rng(5)
-    turn = frame((0.34, 0.0, 1.0), (0.96, 0.28, 0))   # it bites in from the front and looks nearly at us: from the side nobody sees a face
-    g.put_face(turn, np.array((-7.0, -58, 5)), 1.75, 1.0, g.ghostly(0.9), 44, rng)
-    for k in range(7):
-        t = np.linspace(0, 1, 50)
-        wisp(np.stack((-24 - 40 * t, 10 + 0 * t, 12 - 4 * k + 5 * np.sin(5 * t + k)), 1), np.interp(t, (0, 0.3, 1), (0.8, 2.0, 0.1)), back=0.40)
-    g.light((2, -20, 2), 7e3, 5)
-    g.cold_lights((0, 0, 0), 70, 1.9)
-    s.straight_view(92, (-4, 0, 2))
+    way = _rotation((-4, 0, -30))   # its tail streams along its own +y: back and to the right, into the wound
+    face = wound + way @ np.array((0, -46.0, 0)) + (0, 0, -5)
+    g.put_face(way, face, 1.85, 1.0, g.ghostly(0.9), 30, rng)
+    for _ in range(16):
+        # WHAT IT LEAVES BEHIND: thin threads of cold between the wound and the cloth.
+        t = np.linspace(0, 1, 40)
+        off = rng.normal(0, 6, 3)
+        wisp(wound + off * 0.5 + (face - wound + way @ np.array((0, 14, 0))) * t[:, None] + off * np.sin(np.pi * t)[:, None], np.interp(t, (0, 0.4, 1), (0.9, 0.6, 0.1)), back=0.5, front=0.15)
+    g.light(wound + (0, -9, 0), 9e3, 5)
+    g.cold_lights((0, 0, 0), 80, 1.9)
+    s.straight_view(116, (4, 0, 2))
 
 
 def requiem():

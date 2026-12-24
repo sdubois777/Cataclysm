@@ -298,12 +298,13 @@ def coffin(long=95, wide=34, deep=22, closed=False):
     return f
 
 
-def old_wood(bright=1.0):
-    """Grey rotten boards; their grain runs along z."""
+def old_wood(bright=1.0, tint=(1, 1, 1)):
+    """Grey rotten boards, their grain along z; `tint` makes them browner."""
+    bright = np.multiply(bright, tint)
     n = kit.Nodes("old_wood")
     fine, wide = n.noise(0.8, 7, 0.72), n.noise(6, 5, 0.6)
-    c = n.mix([k * bright for k in (0.030, 0.026, 0.022)], [k * bright for k in (0.135, 0.120, 0.100)], n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
-    c = n.mix(c, [k * bright for k in (0.27, 0.25, 0.22)], n.math("MULTIPLY", s.worn_edge(n), 0.7))
+    c = n.mix((0.030, 0.026, 0.022) * bright, (0.135, 0.120, 0.100) * bright, n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
+    c = n.mix(c, (0.27, 0.25, 0.22) * bright, n.math("MULTIPLY", s.worn_edge(n), 0.7))
     n.set(Base_Color=c, Roughness=0.9, Specular_IOR_Level=0.2, Normal=n.bump(n.math("ADD", fine, wide), 0.3))
     return n.material
 

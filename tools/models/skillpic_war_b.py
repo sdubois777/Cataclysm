@@ -932,7 +932,7 @@ def basic_2h_crossbow():
     way = unit((0.40, -0.90, 0.06))
     w.put_crossbow(aimed(way), (-10, 20, -8), 0.86, heavy=True, bright=1.6)
     w.lights((0, 0, 0), 85, 1.45)
-    s.straight_view(78, (2, 0, -5), 20)
+    s.straight_view(92, (-5, 0, -5), 20)
 
 
 PICTURES = {k.__name__: k for k in (phalanx_stance, impaler, iron_fortress, cavalry_charge, ballista, smoke_bomb, gut_wire, death_by_a_thousand_cuts, vanishing_trap, proximity_mine, entangle, flaying_lash, whirlwind_of_steel, whip_swing, snare_line,
