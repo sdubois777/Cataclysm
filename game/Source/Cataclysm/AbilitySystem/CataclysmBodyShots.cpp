@@ -7,11 +7,14 @@
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -20,9 +23,13 @@
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmImpBodies.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -33,11 +40,14 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
@@ -74,6 +84,10 @@
  * the same with one Skeletal Mage and nobody else, `mage_3m` his throw from nearer than the game's camera comes, `three` the fight of the other three. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
  * (made for the run by generate_film_stone.py and not kept), the servants on that stone almost black. `-CataclysmBodyShotsFloor=` and
  * `-CataclysmBodyShotsWalls=` name its materials, as the films' own options do: no packaged game holds them.
+ *
+ * THE SCENES OF VOIDLINGS, IMPS AND THE CORRUPTED SENTINEL stand on the dungeons' new stone in the light chosen for them on 2026-12-23
+ * (`TheNewLight`), because the game has neither yet. `voidling_3m` shows one with each movement once, by the game's own rules; in the
+ * others they fight the player by their own brains and die from a blow of the player's.
  */
 namespace CataclysmBodyShots
 {
@@ -127,6 +141,50 @@ namespace CataclysmBodyShots
 		AsTheyAre,
 		OurStone,
 		DarkStone,
+		/** The dungeons' new stone in their new light. */
+		NewLight,
+	};
+
+	enum class ECreature : uint8
+	{
+		Voidling,
+		Imp,
+		Sentinel,
+	};
+
+	/** An enemy of a scene. */
+	struct FCreature
+	{
+		ECreature Kind = ECreature::Imp;
+		/** Which of its kind's bodies; the Sentinel has one. */
+		int32 Body = 0;
+		FVector2D At = FVector2D::ZeroVector;
+		float Yaw = 180.0f;
+		/** When it claws its way out of the ground in a film; it stands there from the beginning when this is below nought. */
+		float ComesAt = -1.0f;
+	};
+
+	enum class EDeed : uint8
+	{
+		Runs,
+		Strikes,
+		IsStruck,
+		IsStunned,
+		IsKnockedDown,
+		IsAfraid,
+		Dies,
+	};
+
+	/** What an enemy without a brain does in a film, or what is done to it, from `Seconds` on. */
+	struct FDeed
+	{
+		EDeed Does = EDeed::Dies;
+		float Seconds = 0.0f;
+		float Lasts = 0.0f;
+		/** Which of the scene's enemies, or `INDEX_NONE` for all. */
+		int32 Who = 0;
+		/** Where it goes, or from where it is struck. */
+		FVector2D Way = FVector2D::ZeroVector;
 	};
 
 	/** A press of the key of the slot `Slot` with the weapon `Weapon` of Death in the hand, `Seconds` into the film, pointed at `At`. */
@@ -137,6 +195,7 @@ namespace CataclysmBodyShots
 		ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::Ultimate;
 		FVector2D At = FVector2D::ZeroVector;
 		bool bAtTheEnemy = false;
+		const TCHAR* Type = TEXT("Death");
 	};
 
 	struct FScene
@@ -160,9 +219,18 @@ namespace CataclysmBodyShots
 		float EndsAt = FightEndsAtSeconds;
 		/** Above nought: seen from so near, at the game's angle, with the first of the raised in the middle. The game's own camera stops at 5 m. */
 		float NearCm = 0.0f;
+		/** The enemies of the scene, who fight the player by their own brains if `bTheirOwnBrains`, and what else happens to them. */
+		TArray<FCreature> Creatures;
+		bool bTheirOwnBrains = false;
+		TArray<FDeed> Deeds;
+		/** The scene stands before a wall that is behind it in the picture. */
+		bool bAtAWall = false;
 	};
 
 	const TCHAR* const War = TEXT("War");
+	/** Half the player's breadth, and half a cell of the floor's plan. */
+	constexpr double PlayerRadiusCm = 42.0;
+	constexpr double HalfACellCm = 200.0;
 	const TCHAR* const AnySkill = TEXT("War_Any_Skill");
 
 	TArray<FScene> Scenes()
@@ -207,6 +275,46 @@ namespace CataclysmBodyShots
 									  {1.9f, TEXT("Greataxe"), ECataclysmAbilitySlot::Special, FVector2D(-120, -300)},
 									  {3.5f, TEXT("Greataxe"), ECataclysmAbilitySlot::Ultimate, FVector2D(0, 300), /*bAtTheEnemy=*/true},
 									  {5.1f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(120, -330)}};
+		// FIVE COME OUT OF THE GROUND AND RUN AT THE PLAYER; one blow kills them all.
+		FScene Voidlings{.Name = TEXT("voidlings"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .bTheirOwnBrains = true,
+						 .Deeds = {{EDeed::Dies, 5.0f, 0.0f, INDEX_NONE}}};
+		for (int32 Each = 0; Each < 5; ++Each)
+		{
+			Voidlings.Creatures.Add({ECreature::Voidling, Each + 1, FVector2D(300.0 + 60.0 * (Each % 2), -420.0 + 210.0 * Each), 180.0f, 0.1f + 0.1f * Each});
+		}
+		FScene VoidlingsNear = Voidlings;
+		VoidlingsNear.Name = TEXT("voidlings_5m");
+		VoidlingsNear.CameraCm = 500.0f;
+		// EIGHT IMPS, AND THREE OF THE PLAYER'S OWN raised by the skill that raises them.
+		FScene Imps{.Name = TEXT("imps"), .Stands = {{EMade::Minion, TEXT("Demonic_Staff_Special"), TEXT("Imp"), FVector2D(-200, 0)}}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight, .Seconds = 9.0f, .EndsAt = 7.8f, .bTheirOwnBrains = true,
+					.Deeds = {{EDeed::Dies, 6.4f, 0.0f, 0}, {EDeed::Dies, 6.4f, 0.0f, 1}, {EDeed::Dies, 6.4f, 0.0f, 2}, {EDeed::Dies, 6.7f, 0.0f, 3},
+							  {EDeed::Dies, 6.7f, 0.0f, 4}, {EDeed::Dies, 7.0f, 0.0f, 5}, {EDeed::Dies, 7.0f, 0.0f, 6}, {EDeed::Dies, 7.0f, 0.0f, 7}}};
+		for (int32 Each = 0; Each < 3; ++Each)
+		{
+			Imps.Casts.Add({0.2f + 1.3f * Each, TEXT("Staff"), ECataclysmAbilitySlot::Special, FVector2D(130.0, -250.0 + 250.0 * Each), false, TEXT("Demonic")});
+		}
+		for (int32 Each = 0; Each < 8; ++Each)
+		{
+			Imps.Creatures.Add({ECreature::Imp, Each, FVector2D(330.0 + 70.0 * (Each % 2), -490.0 + 140.0 * Each), 180.0f, 2.6f + 0.1f * (Each * 3 % 8)});
+		}
+		FScene ImpsNear = Imps;
+		ImpsNear.Name = TEXT("imps_5m");
+		ImpsNear.CameraCm = 500.0f;
+		for (FCreature& One : ImpsNear.Creatures)
+		{
+			One.At = FVector2D(One.At.X * 0.6, One.At.Y * 0.65);
+		}
+		FScene AllImps{.Name = TEXT("imps_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight};
+		for (int32 Each = 0; Each < FCataclysmImpBodies::Count; ++Each)
+		{
+			AllImps.Creatures.Add({ECreature::Imp, Each, FVector2D(Each < 5 ? 190.0 : 60.0, (Each % 5 - 2) * 150.0 + (Each < 5 ? 0.0 : 75.0)), 180.0f});
+		}
+		const FScene Sentinel{.Name = TEXT("sentinel"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 11.0f,
+							  .Creatures = {{ECreature::Sentinel, 0, FVector2D(120, -560), 90.0f}}, .bTheirOwnBrains = true, .Deeds = {{EDeed::Dies, 9.0f}}};
+		FScene SentinelNear = Sentinel;
+		SentinelNear.Name = TEXT("sentinel_5m");
+		SentinelNear.CameraCm = 500.0f;
+		SentinelNear.Creatures[0].At = FVector2D(90, -410);
 		return {{TEXT("five"), Five},
 				{TEXT("five_5m"), Five, 500.0f},
 				{TEXT("others"), Others},
@@ -230,6 +338,32 @@ namespace CataclysmBodyShots
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone,
 				 .Casts = {Raises[0], Raises[1], Raises[2]}, .Seconds = 10.0f, .EndsAt = 9.0f},
+				// ONE VOIDLING, each movement once, seen from 3 m.
+				{.Name = TEXT("voidling_3m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 13.0f, .NearCm = 300.0f,
+				 .Creatures = {{ECreature::Voidling, 0, FVector2D(330, -320), 180.0f, 0.1f}},
+				 .Deeds = {{EDeed::Runs, 1.7f, 1.3f, 0, FVector2D(0, 1)},
+						   {EDeed::Strikes, 3.1f, 2.0f},
+						   {EDeed::IsStruck, 5.6f, 0.0f, 0, FVector2D(-1, 0)},
+						   {EDeed::IsStruck, 6.2f, 0.0f, 0, FVector2D(0, -1)},
+						   {EDeed::IsStunned, 6.9f, 1.3f},
+						   {EDeed::IsKnockedDown, 8.4f, 1.3f},
+						   {EDeed::IsAfraid, 10.2f, 1.2f, 0, FVector2D(0, -1)},
+						   {EDeed::Dies, 11.6f}}},
+				VoidlingsNear,
+				Voidlings,
+				AllImps,
+				ImpsNear,
+				Imps,
+				{TEXT("cost_imps"), {{EMade::Minion, TEXT("Demonic_Staff_Special"), TEXT("Imp")}}, 1200.0f, false, /*bCost=*/true},
+				// THE SENTINEL beside an Imp and the player; the player as close before its head as it lets them; and its back to a wall.
+				{.Name = TEXT("sentinel_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
+				 .Creatures = {{ECreature::Sentinel, 0, FVector2D(110, -230), 160.0f}, {ECreature::Imp, 0, FVector2D(60, 170), 180.0f}}},
+				{.Name = TEXT("sentinel_head"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
+				 .Creatures = {{ECreature::Sentinel, 0, FVector2D(0, -(ACataclysmCorruptedSentinelCharacter::SentinelCapsuleRadius + PlayerRadiusCm + 1.0)), 90.0f}}},
+				{.Name = TEXT("sentinel_wall"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
+				 .Creatures = {{ECreature::Sentinel, 0, FVector2D(0, 170), 180.0f}}, .bAtAWall = true},
+				SentinelNear,
+				Sentinel,
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
 				{TEXT("worn_and_echo"),
 				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
@@ -243,6 +377,18 @@ namespace CataclysmBodyShots
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<AActor>> Staged;
 		TWeakObjectPtr<ACataclysmEnemyCharacter> Enemy;
+		/** The enemies of the scene, each at its own place in the list; empty where it has not come yet. And which of them were killed. */
+		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Creatures;
+		TSet<int32> Killed;
+		TWeakObjectPtr<ADirectionalLight> Sun;
+		TWeakObjectPtr<ASkyLight> Sky;
+		/** The light as the level has it. */
+		FRotator SunStands = FRotator::ZeroRotator;
+		float SunShines = 0.0f;
+		float SkyShines = 0.0f;
+		/** The middle of the most open ground, and of the ground before a wall. */
+		FVector Open = FVector::ZeroVector;
+		FVector BeforeAWall = FVector::ZeroVector;
 		/** The eye of a scene seen from nearer than the game's camera comes, and whether it has found the one it looks at. */
 		TWeakObjectPtr<ACameraActor> NearEye;
 		bool bNearEyeHasFound = false;
@@ -307,12 +453,43 @@ namespace CataclysmBodyShots
 		return Best;
 	}
 
+	/** The floor cell with a wall behind it in the picture and the most open floor before it. */
+	FVector GroundBeforeAWall(const ACataclysmDungeonFloor& Floor)
+	{
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		FVector Best = Floor.EntranceWorld();
+		int32 Most = -1;
+		for (int32 Index = 0; Index < Plan.Width * Plan.Height; ++Index)
+		{
+			const FVector Here = Floor.WorldOfCell(Plan.CellAt(Index));
+			const auto IsFloor = [&](double X, double Y) { return Plan.IsFloor(Floor.CellOfWorld(Here + FVector(X, Y, 0.0))); };
+			if (!IsFloor(0.0, 0.0) || IsFloor(400.0, -400.0) || IsFloor(400.0, 0.0) || IsFloor(400.0, 400.0))
+			{
+				continue;
+			}
+			int32 Open = 0;
+			for (int32 X = -400; X <= 0; X += 100)
+			{
+				for (int32 Y = -500; Y <= 500; Y += 100)
+				{
+					Open += IsFloor(X, Y) ? 1 : 0;
+				}
+			}
+			if (Open > Most)
+			{
+				Most = Open;
+				Best = Here;
+			}
+		}
+		return Best;
+	}
+
 	/** No creature but those of the scene, and no interface. */
 	void ClearTheScene(const FRun& Run, UWorld* World)
 	{
 		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 		{
-			if (Run.Enemy.Get() != *Enemy)
+			if (Run.Enemy.Get() != *Enemy && !Run.Creatures.Contains(*Enemy))
 			{
 				Enemy->Destroy();
 			}
@@ -346,7 +523,19 @@ namespace CataclysmBodyShots
 				Run.Floor = GameMode->CurrentFloor;
 				Run.OwnLooks[0] = Run.Floor->Ground->GetMaterial(0);
 				Run.OwnLooks[1] = Run.Floor->Walls->GetMaterial(0);
-				Run.Middle = OpenGround(*GameMode->CurrentFloor);
+				Run.Middle = Run.Open = OpenGround(*GameMode->CurrentFloor);
+				Run.BeforeAWall = GroundBeforeAWall(*GameMode->CurrentFloor);
+				for (TActorIterator<ADirectionalLight> One(World); One; ++One)
+				{
+					Run.Sun = *One;
+					Run.SunStands = One->GetActorRotation();
+					Run.SunShines = One->GetLightComponent()->Intensity;
+				}
+				for (TActorIterator<ASkyLight> One(World); One; ++One)
+				{
+					Run.Sky = *One;
+					Run.SkyShines = One->GetLightComponent()->Intensity;
+				}
 				return true;
 			}
 		}
@@ -465,8 +654,174 @@ namespace CataclysmBodyShots
 		return Thing;
 	}
 
+	/** An enemy of the scene. With its own brain it fights the player; without one it stands and does what the scene says. */
+	ACataclysmEnemyCharacter* MakeTheCreature(const FRun& Run, const FCreature& One, bool bItsOwnBrain)
+	{
+		const auto Spawn = [&Run, &One](auto* Class, float HalfHeight, auto&& Dress)
+		{
+			using TCreature = std::remove_pointer_t<decltype(Class)>;
+			const FTransform Place(FRotator(0.0, One.Yaw, 0.0), Run.Middle + FVector(One.At, HalfHeight));
+			TCreature* const Made = Run.World->SpawnActorDeferred<TCreature>(TCreature::StaticClass(), Place, nullptr, nullptr,
+																			   ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (Made)
+			{
+				Dress(*Made);
+				Made->FinishSpawning(Place);
+			}
+			return static_cast<ACataclysmEnemyCharacter*>(Made);
+		};
+		ACataclysmEnemyCharacter* Made = nullptr;
+		switch (One.Kind)
+		{
+		case ECreature::Voidling:
+			Made = Spawn(static_cast<ACataclysmVoidlingCharacter*>(nullptr), ACataclysmVoidlingCharacter::VoidlingCapsuleHalfHeight,
+						 [&One](ACataclysmVoidlingCharacter& It) { It.ChooseItsOwnBody(One.Body); });
+			break;
+		case ECreature::Imp:
+			Made = Spawn(static_cast<ACataclysmImpCharacter*>(nullptr), ACataclysmImpCharacter::ImpCapsuleHalfHeight,
+						 [&One](ACataclysmImpCharacter& It) { It.ChooseItsBody(One.Body); });
+			break;
+		case ECreature::Sentinel:
+			Made = Spawn(static_cast<ACataclysmCorruptedSentinelCharacter*>(nullptr), ACataclysmCorruptedSentinelCharacter::SentinelCapsuleHalfHeight,
+						 [](ACataclysmCorruptedSentinelCharacter&) {});
+			break;
+		}
+		UE_CLOG(!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset(), LogCataclysm, Error,
+				TEXT("BODY SHOTS: an enemy of the kind %d shows no body"), static_cast<int32>(One.Kind));
+		if (!Made)
+		{
+			return nullptr;
+		}
+		if (!bItsOwnBrain)
+		{
+			Made->DetachFromControllerPendingDestroy();
+			// WALKING NEEDS A CONTROLLER UNLESS THIS IS SET.
+			Made->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+		}
+		else if (!Made->GetController())
+		{
+			Made->SpawnDefaultController();
+		}
+		return Made;
+	}
+
+	void TakeTheCreaturesAway(FRun& Run)
+	{
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Old : Run.Creatures)
+		{
+			if (Old.IsValid())
+			{
+				Old->Destroy();
+			}
+		}
+		Run.Creatures.Reset();
+		Run.Killed.Reset();
+	}
+
+	void FillTheHealthOf(AActor* Who)
+	{
+		if (UAbilitySystemComponent* const Its = Who ? UCataclysmTargeting::AbilitySystemOf(Who) : nullptr)
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+										 Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		}
+	}
+
+	/** What one enemy does in this frame of a film, `Since` its deed's beginning in frames. */
+	void DoTheDeed(FRun& Run, int32 Who, ACataclysmEnemyCharacter& It, const FDeed& Deed, int32 Since)
+	{
+		if (Since < 0 || Since > FMath::RoundToInt(Deed.Lasts * FramesPerSecond))
+		{
+			return;
+		}
+		AActor* const Player = Run.Player.Get();
+		const FVector Here = It.GetActorLocation();
+		bool bTaken = true;
+		switch (Deed.Does)
+		{
+		case EDeed::Runs:
+			It.AddMovementInput(FVector(Deed.Way, 0.0));
+			break;
+		case EDeed::Strikes:
+			if (!It.IsPlayingAOneShot())
+			{
+				It.AttackTarget(nullptr);
+			}
+			break;
+		case EDeed::IsStruck:
+			bTaken = Since > 0 || It.FlinchFrom(Here + FVector(Deed.Way, 0.0) * 200.0);
+			break;
+		case EDeed::IsStunned:
+			bTaken = Since > 0 || UCataclysmSkillEffects::ApplyStun(Player, &It, Deed.Lasts, 0.0f, /*bStunIsDesigned=*/true);
+			break;
+		case EDeed::IsKnockedDown:
+			bTaken = Since > 0 || UCataclysmSkillEffects::ApplyKnockdown(Player, &It, Deed.Lasts, 0.0f, /*bKnockdownIsDesigned=*/true);
+			break;
+		case EDeed::IsAfraid:
+			bTaken = Since > 0 || UCataclysmFear::ApplyFear(Player, &It, Deed.Lasts, Here - FVector(Deed.Way, 0.0) * 200.0);
+			It.AddMovementInput(FVector(Deed.Way, 0.0));
+			break;
+		case EDeed::Dies:
+			Run.Killed.Add(Who);
+			if (UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(&It))
+			{
+				// THE GAME DRAWS A DEATH BY CHANCE. In a film each of a pack dies the next one's way.
+				if (It.DeathAnimations.Num() > 1)
+				{
+					It.DeathAnimations = {It.DeathAnimations[Who % It.DeathAnimations.Num()]};
+				}
+				Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+				UCataclysmSkillEffects::ApplyHit(Player, &It, 1.0e6f);
+			}
+			break;
+		}
+		UE_CLOG(!bTaken, LogCataclysm, Warning, TEXT("BODY SHOTS: enemy %d was refused its movement %d, so it is not in the film"), Who,
+				static_cast<int32>(Deed.Does));
+	}
+
+	/** The enemies of a film in this frame. */
+	void PlayTheCreatures(FRun& Run, const FScene& Scene, int32 Since)
+	{
+		if (Since == 0)
+		{
+			TakeTheCreaturesAway(Run);
+			Run.Creatures.SetNum(Scene.Creatures.Num());
+		}
+		FillTheHealthOf(Run.Player.Get());
+		for (int32 Which = 0; Which < Scene.Creatures.Num(); ++Which)
+		{
+			const FCreature& One = Scene.Creatures[Which];
+			if (Since == FMath::RoundToInt(FMath::Max(0.0f, One.ComesAt) * FramesPerSecond))
+			{
+				Run.Creatures[Which] = MakeTheCreature(Run, One, Scene.bTheirOwnBrains);
+				if (ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Run.Creatures[Which].Get()); Imp && One.ComesAt >= 0.0f)
+				{
+					Imp->ClawOutOfTheGround(Run.Middle.Z);
+				}
+				else if (Run.Creatures[Which].IsValid() && One.ComesAt >= 0.0f)
+				{
+					Run.Creatures[Which]->BeginTheClimb(Run.Creatures[Which]->GetActorLocation().Z);
+				}
+			}
+			ACataclysmEnemyCharacter* const It = Run.Creatures[Which].Get();
+			if (!It || Run.Killed.Contains(Which))
+			{
+				continue;
+			}
+			FillTheHealthOf(It);
+			for (const FDeed& Deed : Scene.Deeds)
+			{
+				if (Deed.Who == Which || Deed.Who == INDEX_NONE)
+				{
+					DoTheDeed(Run, Which, *It, Deed, Since - FMath::RoundToInt(Deed.Seconds * FramesPerSecond));
+				}
+			}
+		}
+	}
+
 	void ClearTheStage(FRun& Run)
 	{
+		TakeTheCreaturesAway(Run);
 		for (const TWeakObjectPtr<AActor>& Old : Run.Staged)
 		{
 			if (Old.IsValid())
@@ -475,6 +830,24 @@ namespace CataclysmBodyShots
 			}
 		}
 		Run.Staged.Reset();
+	}
+
+	/**
+	 * The light chosen for the dungeons on 2026-12-23, which the game does not have yet: the numbers of `lights_sky6.5` of the pictures it was
+	 * chosen from. Or the level's own.
+	 */
+	void TheNewLight(const FRun& Run, bool bNew)
+	{
+		if (!Run.Sun.IsValid() || !Run.Sky.IsValid())
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("BODY SHOTS: the level has no sun or no sky light"));
+			return;
+		}
+		Run.Sun->SetActorRotation(bNew ? FRotator(-45.0, 150.0, 0.0) : Run.SunStands);
+		Run.Sun->GetLightComponent()->SetLightColor(bNew ? FLinearColor(1.0f, 0.93f, 0.84f) : FLinearColor::White);
+		Run.Sun->GetLightComponent()->SetIntensity(bNew ? 3.5355f : Run.SunShines);
+		Run.Sky->GetLightComponent()->SetLightColor(bNew ? FLinearColor(1.0f, 0.78f, 0.58f) : FLinearColor::White);
+		Run.Sky->GetLightComponent()->SetIntensity(bNew ? 8.32f : Run.SkyShines);
 	}
 
 	/** What the floor and the walls wear in this scene. */
@@ -558,7 +931,19 @@ namespace CataclysmBodyShots
 		Player.TeleportTo(Run.Middle + FVector(0, 0, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0, -150.0, 0.0), /*bIsATest=*/false, /*bNoCheck=*/true);
 		Player.AddCameraZoom((Player.GetTargetCameraDistance() - Scene.CameraCm) / 100.0f);
-		PaintThePlayer(Player, Scene.Stone == EStone::DarkStone);
+		PaintThePlayer(Player, Scene.Stone == EStone::DarkStone || Scene.Stone == EStone::NewLight);
+		// VOIDLINGS CLING ONLY WHERE A RULE OF THE FLOOR SAYS SO, and none does here.
+		ACataclysmVoidlingCharacter::bNoneClings = true;
+		for (const FCreature& One : Scene.Creatures)
+		{
+			FCreature Stands = One;
+			if (Scene.bAtAWall)
+			{
+				// WITH ITS BACK AS CLOSE TO THE WALL AS IT CAN STAND.
+				Stands.At.X = HalfACellCm - ACataclysmCorruptedSentinelCharacter::SentinelCapsuleRadius - 1.0;
+			}
+			Run.Creatures.Add(MakeTheCreature(Run, Stands, /*bItsOwnBrain=*/false));
+		}
 		for (const FStand& One : Scene.Stands)
 		{
 			AActor* const Made = Make(Run, One);
@@ -637,6 +1022,13 @@ namespace CataclysmBodyShots
 				   *UEnum::GetValueAsString(Brain->LastAction), *GetNameSafe(Brain->CurrentTarget),
 				   static_cast<int32>(Brain->GetMoveStatus()));
 		}
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Each : Run.Creatures)
+		{
+			const ACataclysmEnemyController* const Brain = Each.IsValid() ? Cast<ACataclysmEnemyController>(Each->GetController()) : nullptr;
+			UE_CLOG(Brain != nullptr, LogCataclysm, Display, TEXT("BODY SHOTS: %s at %s, %.0f cm/s: %s, winding up %d"), *Each->GetName(),
+					*(Each->GetActorLocation() - Run.Middle).ToCompactString(), Each->GetVelocity().Size2D(),
+					*UEnum::GetValueAsString(Brain->LastAction), Brain->WindingUpAbility);
+		}
 		for (TActorIterator<ACataclysmProjectile> Bolt(Run.World.Get()); Bolt; ++Bolt)
 		{
 			UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: a bolt at %s"), *(Bolt->GetActorLocation() - Run.Middle).ToCompactString());
@@ -659,7 +1051,7 @@ namespace CataclysmBodyShots
 			System->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(One.Slot));
 			return;
 		}
-		Slots->SetDamageType(TEXT("Death"));
+		Slots->SetDamageType(One.Type);
 		Slots->EquipWeaponType(One.Weapon);
 		// THREE OF THE FOUR ARE ULTIMATES, whose wait and whose price are longer and higher than this film.
 		const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(One.Slot));
@@ -695,6 +1087,16 @@ namespace CataclysmBodyShots
 		}
 		const AActor* const Seen = Run.Staged.IsEmpty() ? nullptr : Run.Staged[0].Get();
 		Run.bNearEyeHasFound = Seen != nullptr;
+		if (!Scene.Creatures.IsEmpty())
+		{
+			// ONE ENEMY ALONE IS FOLLOWED, a third of the picture high.
+			Run.bNearEyeHasFound = false;
+			const AActor* const Alone = Run.Creatures.IsEmpty() ? nullptr : Run.Creatures[0].Get();
+			const FVector Its = Alone ? Alone->GetActorLocation() : Run.Middle + FVector(Scene.Creatures[0].At, 0.0);
+			const FRotator Down(-60.0, 0.0, 0.0);
+			Run.NearEye->SetActorLocationAndRotation(FVector(Its.X, Its.Y, Run.Middle.Z + 45.0) - Down.Vector() * Scene.NearCm, Down);
+			return;
+		}
 		const FVector At = (Seen ? FVector(Seen->GetActorLocation().X, Seen->GetActorLocation().Y, Run.Middle.Z)
 								 : Run.Middle + FVector(Scene.Stands[0].At, 0.0)) + FVector(0.0, 0.0, 100.0);
 		const FRotator Looks(-60.0, 0.0, 0.0);
@@ -712,10 +1114,14 @@ namespace CataclysmBodyShots
 			{
 				ClearTheStage(Run);
 			}
-			if (Scene.bFight)
+			if (Scene.bFight && Scene.Creatures.IsEmpty())
 			{
 				PutTheEnemy(Run, FVector(Scene.EnemyAt, 100.0));
 			}
+		}
+		if (!Scene.Creatures.IsEmpty())
+		{
+			PlayTheCreatures(Run, Scene, Since);
 		}
 		const auto IsNow = [Since](float Seconds) { return Since == FMath::RoundToInt(Seconds * FramesPerSecond); };
 		for (const FCast& One : Scene.Casts)
@@ -745,7 +1151,7 @@ namespace CataclysmBodyShots
 		{
 			LookFromNear(Run, Scene);
 		}
-		if (Scene.bFight && Since % FMath::RoundToInt(0.2f * FramesPerSecond) == 0)
+		if ((Scene.bFight || Scene.bTheirOwnBrains) && Since % FMath::RoundToInt(0.2f * FramesPerSecond) == 0)
 		{
 			SayWhatTheyDo(Run);
 		}
@@ -788,7 +1194,7 @@ namespace CataclysmBodyShots
 			FScreenshotRequest::RequestScreenshot(Run.Folder / Scene.Name / FString::Printf(TEXT("%04d.png"), Since / FramesPerFilmPicture),
 												  /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 		}
-		return Since < FMath::RoundToInt((Scene.bFight ? Scene.Seconds : FilmSeconds) * FramesPerSecond);
+		return Since < FMath::RoundToInt((Scene.bFight || !Scene.Creatures.IsEmpty() ? Scene.Seconds : FilmSeconds) * FramesPerSecond);
 	}
 
 	/** One frame of the cost. Answers false when it is over, and logs it then. */
@@ -870,7 +1276,9 @@ namespace CataclysmBodyShots
 		const FScene& Scene = Run.Scenes[Run.Scene];
 		if (Run.Frame == 0)
 		{
+			Run.Middle = Scene.bAtAWall ? Run.BeforeAWall : Run.Open;
 			LayTheStone(Run, Scene);
+			TheNewLight(Run, Scene.Stone == EStone::NewLight);
 			Stage(Run, Scene);
 		}
 		const int32 Taken = FMath::RoundToInt(SettleSeconds * FramesPerSecond);
