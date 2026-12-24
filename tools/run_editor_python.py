@@ -331,6 +331,12 @@ def script_outcome(log_text: str) -> str:
 #: CoreGlobals.h).
 ALLOW_RENDERING = "-AllowCommandletRendering"
 
+#: FBX FILES COME IN THROUGH THE OLDER IMPORTER, `FbxFactory`, WHICH READS THE SETTINGS OUR SCRIPTS GIVE IT. Over a file that is there already Unreal 5.9
+#: hands the work to its newer one, Interchange, without a word, and that does not read them: a movement of the Voidling came in with its forearms turned by 90 degrees
+#: between two pictures. Measured 2026-12-24: with this switch a movement brought in over the old one is the same as one brought in with the old file moved away, 0.000 cm
+#: apart. `FbxFactory.cpp` asks for the switch (`Interchange.FeatureFlags.Import.FBX`).
+OLDER_FBX_IMPORTER = "-dpcvars=Interchange.FeatureFlags.Import.FBX=0"
+
 
 def editor_command(script: pathlib.Path, log: pathlib.Path, allow_rendering: bool) -> list[str]:
     """What starts an editor that runs `script` and writes its log to `log`. `run_editor_shares.py` starts its editors
@@ -343,7 +349,7 @@ def editor_command(script: pathlib.Path, log: pathlib.Path, allow_rendering: boo
             "-unattended", "-nopause", "-nosplash",
             # NO MCP SERVER IN THIS EDITOR EITHER: it started one on port 8000 like the test editor (the forge's asset
             # run, 2026-11-19). `unreal_build.MCP_SERVER_OFF` says why. Issue #2745.
-            MCP_SERVER_OFF, *([ALLOW_RENDERING] if allow_rendering else [])]
+            MCP_SERVER_OFF, OLDER_FBX_IMPORTER, *([ALLOW_RENDERING] if allow_rendering else [])]
 
 
 def read_log_of_success(script: pathlib.Path, log: pathlib.Path) -> str:
