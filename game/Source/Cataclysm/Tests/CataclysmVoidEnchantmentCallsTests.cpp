@@ -220,25 +220,37 @@ bool FCataclysmVoidCallsDragsTest::RunTest(const FString&)
 
 CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsPounceTest, "EveryLeapOfPounceIsSeenLeavingLandingAndHoldingAsTheFirstIs")
 
-/** Three creatures 5 m apart, each leapt to in turn. */
+/**
+ * Three creatures 5 m apart, each leapt to in turn. BY A PLAYER CHARACTER: what holds a struck enemy is shown for a user that is a character.
+ * Its leap takes 0.3 seconds, and each further one comes 0.3 seconds after the landing before it.
+ */
 bool FCataclysmVoidCallsPounceTest::RunTest(const FString&)
 {
 	using namespace CataclysmVoidEnchantmentCallsTest;
 	FCallsScene Scene({EMoment::Leave, EMoment::Arrive, EMoment::Hit, EMoment::Pinned});
 	const FVector Landing = CallsMetres(7.0f, 0.0f);
-	FLastVoidFighter User(Scene.World, FVector::ZeroVector);
+	FStandPlayer Who(Scene.World);
+	if (!TestTrue(TEXT("set-up: a player whose skills find its cursor"), Who.IsReady()))
+	{
+		return false;
+	}
 	TArray<TUniquePtr<FLastVoidCreature>> Line;
 	for (int32 Place = 0; Place < 3; ++Place)
 	{
 		Line.Add(MakeUnique<FLastVoidCreature>(Scene.World, Landing + CallsMetres(5.0f * Place, 0.0f)));
 	}
-	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Fist_Movement"));
+	UCataclysmMovementSkill* Skill = Who.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Fist_Movement"));
 	if (!TestNotNull(TEXT("set-up: Pounce"), Skill)
-		|| !TestEqual(TEXT("set-up: its row"), WearVoidRow(User, TEXT("Positive_After_landing_Pounce_leaps_on_to_the_nearest_en")), 2)
-		|| !TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(Skill, Landing)))
+		|| !TestEqual(TEXT("set-up: its row"), WearVoidRowOn(*Who.System, TEXT("Positive_After_landing_Pounce_leaps_on_to_the_nearest_en")), 2))
 	{
 		return false;
 	}
+	Who.Fill(/*Attack=*/100.0f);
+	if (!TestTrue(TEXT("set-up: it is used"), Who.UseAt(Skill, Landing)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(Scene.World, 0.45f);
 	TestEqual(TEXT("set-up: one landing at first"), Scene.Asked(EMoment::Arrive).Num(), 1);
 	CataclysmTestWorld::RunClock(Scene.World, 1.2f);
 	TestEqual(TEXT("**THREE ARE SEEN LANDING**"), Scene.Asked(EMoment::Arrive).Num(), 3);
@@ -399,7 +411,12 @@ bool FCataclysmVoidCallsBoundTest::RunTest(const FString&)
 	Who.Hit(*Crowd[0]);
 	TestEqual(TEXT("and one a little later is"), Lit() - Before, 10);
 	TestEqual(TEXT("they wear it still"), Scene.Standing(EMoment::Cursed), 6);
-	UCataclysmSkillEffects::ApplyDirectDamage(Who.Player, Crowd[0]->Actor, 1.0e7f);
+	// BY A SMALL BLOW TO ONE ALMOST DEAD: a fifth of it reaches the others, whom a great one would kill too.
+	Crowd[0]->LeaveAt(0.05f);
+	Who.Hit(*Crowd[0]);
+	TestTrue(TEXT("set-up: it dies"), Crowd[0]->IsDead());
+	TestFalse(TEXT("set-up: and nobody else does"), Crowd.ContainsByPredicate([&Crowd](const TUniquePtr<FLastVoidCreature>& Each)
+	{ return Each != Crowd[0] && Each->IsDead(); }));
 	CataclysmTestWorld::RunClock(Scene.World, 0.3f);
 	TestEqual(TEXT("one that died wears it no more"), Scene.Standing(EMoment::Cursed), 5);
 	CataclysmTestWorld::RunClock(Scene.World, 2.8f);
@@ -555,6 +572,8 @@ bool FCataclysmVoidCallsWaitingArmsTest::RunTest(const FString&)
 		else
 		{
 			TestTrue(TEXT("set-up: its floor goes"), FCataclysmUntilOver::EndAll(*Scene.World) >= 1);
+			// THE CLOCK LETS GO OF WHAT IT ASKED WHEN IT NEXT REACHES IT, at most 0.05 seconds later. Four seconds of their time were left.
+			CataclysmTestWorld::RunClock(Scene.World, 0.1f);
 		}
 		TestEqual(TEXT("**AND THEN THE ARMS ARE GONE**"), Scene.Standing(EMoment::HoldsAPlace), 0);
 	}
