@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Demonic Staff and Sword have effects and movements of their own, and a fire that is taken, sent on or obeyed is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with the first three points here.
+
+**RULED by the coordinating session:**
+- **A thrall that its old pack still takes for one of its own shows it**: the chains stay dark for those 8 seconds and begin to glow after them.
+- **Extinction's dark blink takes away the light of the enemies' fires alone**, never the screen's and never a warning's.
+- **The Staff's ball is not the Succubus' Soulfire**: 22 centimetres, closed and round, dark red without white, slow, and it ends in a soft puff.
+
+**JUDGED by the session that builds the effects:**
+- **Four moments are new for every damage type**: an enemy's fire is taken from it, fire goes from one enemy to others, a creature strikes by the
+  player's order, and a creature belongs to the player from now on. Demonic is the only type with looks for them so far.
+- **The Staff's fire is darker and redder than the other weapons', with black smoke**, because it curses and calls and does not cut.
+- **Ashen Edge's blade is ash with a glowing edge**, and not hot metal; the edge alone flares when a third hit takes a fire.
+- **The imp comes out of a flat burning slit.** An open cleft belongs to the Warhammer. The imp's own climbing waits for a clip on its body.
+- **Subjugate's chains are flat links of fire** that the effect draws, not a model.
+- **A Staff's ball that strikes nobody goes out with its puff** where its way ended. No other basic attack shows that.
+
+---
+
 ## 2026-12-23 — The Demonic Greatsword and Spear have effects, movements and models of their own, and Demonic madness is seen
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines

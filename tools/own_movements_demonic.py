@@ -1,4 +1,4 @@
-"""The clips of the Demonic Axe, Fist, Greatsword and Spear, from key poses as in `tools/own_movements.py`, which says what each figure means.
+"""The clips of the Demonic Axe, Fist, Greatsword, Spear, Sword and Staff, from key poses as in `tools/own_movements.py`, which says what each figure means.
 
 `tools/generate_own_movements.py` makes them. `docs/Skill_Looks.md` says what each must show. The one-handed axe is `Hatchet` here, because
 `PM_Own_Axe_...` are the greataxe's. The Fist's basic attack uses the punches in `tools/own_movements_void.py`, which are for everybody.
@@ -47,6 +47,16 @@ LEVELLED = {"pelvis": (0.0, 8.0, -20.0), "hips_turn": -14.0, "chest_turn": -24.0
 #: And as the run ends: the spear driven down through the enemy into the floor.
 NAILED = {"pelvis": (0.0, 12.0, -34.0), "hips_turn": 4.0, "chest_turn": 8.0, "lean": 44.0, **BOTH, "hand_r": (-6.0, 56.0, 96.0),
           "blade": (0.05, 0.55, -0.85), "shaft_at": 26.0, "foot_l": (6.0, 36.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)}
+
+#: Flashpoint: bent far forward in the run, the sword drawn back beside the hip with its point ahead.
+DARTS = {"pelvis": (0.0, 8.0, -26.0), "hips_turn": -18.0, "chest_turn": -46.0, "lean": 40.0, **ARMS, "hand_r": (-32.0, -4.0, 86.0),
+         "hand_l": (20.0, 44.0, 96.0), "blade": (0.15, 1.0, 0.0)}
+#: And at the end of it: the whole arm and the sword straight ahead.
+THRUST = {"pelvis": (0.0, 20.0, -32.0), "hips_turn": 16.0, "chest_turn": 34.0, "lean": 24.0, **ARMS, "hand_r": (0.0, 90.0, 112.0),
+          "hand_l": (40.0, -20.0, 96.0), "blade": (0.0, 1.0, 0.0), "foot_l": (4.0, -12.0, 0.0), "foot_r": (0.0, 46.0, 0.0)}
+#: Vesselstep: the staff's foot struck on the floor before the body, upright.
+STRUCK = {"pelvis": (0.0, 2.0, -26.0), "hips_turn": 0.0, "chest_turn": -4.0, "lean": 20.0, **BOTH, "hand_r": (-10.0, 42.0, 92.0),
+          "blade": (0.0, 0.12, 1.0), "shaft_at": 22.0, "foot_l": (8.0, 16.0, 0.0), "foot_r": (-8.0, -10.0, 0.0)}
 
 CLIPS = {
     # ------------------------------------------------------------------ THE AXE
@@ -500,5 +510,189 @@ CLIPS = {
         {"at": 0.8, "pelvis": (0.0, 4.0, -49.0), "lean": 47.0, **BOTH, "hand_r": (-8.0, 50.0, 100.0), "blade": (0.03, 0.25, -1.0), "shaft_at": 28.0,
          "foot_l": (10.0, 14.0, 0.0), "foot_r": (-10.0, -14.0, 0.0)},
         {"at": 1.2, **NOTHING, **LONG, "shaft_at": 30.0},
+    ]},
+
+    # ------------------------------------------------------------------ THE SWORD
+    # Basic attack, one: a short, level cut from the right.
+    "PM_Own_Sword_Right": {"seconds": 0.6, "strike": 0.22, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.11, "pelvis": (-2.0, -4.0, -4.0), "hips_turn": -18.0, "chest_turn": -44.0, "lean": 2.0, **ARMS, "hand_r": (-46.0, 0.0, 128.0),
+         "hand_l": (12.0, 40.0, 114.0), "blade": (-0.6, -0.6, 0.3), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.16, "foot_r": (0.0, 9.0, 5.0)},
+        {"at": 0.22, "through": True, "pelvis": (0.0, 9.0, -9.0), "hips_turn": 4.0, "chest_turn": 10.0, "lean": 12.0, **ARMS,
+         "hand_r": (-4.0, 72.0, 116.0), "hand_l": (34.0, 6.0, 106.0), "blade": (-0.05, 1.0, 0.0), "foot_r": (0.0, 20.0, 0.0)},
+        {"at": 0.32, "pelvis": (2.0, 9.0, -8.0), "hips_turn": 18.0, "chest_turn": 44.0, "lean": 8.0, **ARMS, "hand_r": (34.0, 54.0, 112.0),
+         "hand_l": (40.0, -12.0, 102.0), "blade": (0.9, 0.4, -0.05), "foot_r": (0.0, 20.0, 0.0)},
+        {"at": 0.46, "foot_r": (0.0, 9.0, 5.0)},
+        {"at": 0.6, **NOTHING, **AXE},
+    ]},
+    # Basic attack, two: back from the left, with the back of the hand ahead.
+    "PM_Own_Sword_Left": {"seconds": 0.6, "strike": 0.22, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.11, "pelvis": (2.0, -2.0, -7.0), "hips_turn": 18.0, "chest_turn": 42.0, "lean": 8.0, **ARMS, "hand_r": (28.0, 34.0, 122.0),
+         "hand_l": (40.0, 0.0, 100.0), "blade": (0.9, -0.2, 0.2), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.16, "foot_r": (0.0, 7.0, 5.0)},
+        {"at": 0.22, "through": True, "pelvis": (0.0, 9.0, -9.0), "hips_turn": -2.0, "chest_turn": -4.0, "lean": 12.0, **ARMS,
+         "hand_r": (-10.0, 72.0, 118.0), "hand_l": (34.0, 10.0, 104.0), "blade": (0.1, 1.0, 0.0), "foot_r": (0.0, 16.0, 0.0)},
+        {"at": 0.32, "pelvis": (-2.0, 8.0, -7.0), "hips_turn": -18.0, "chest_turn": -40.0, "lean": 6.0, **ARMS, "hand_r": (-58.0, 34.0, 120.0),
+         "hand_l": (20.0, 30.0, 106.0), "blade": (-0.9, 0.4, 0.1), "foot_r": (0.0, 16.0, 0.0)},
+        {"at": 0.46, "foot_r": (0.0, 7.0, 5.0)},
+        {"at": 0.6, **NOTHING, **AXE},
+    ]},
+    # Ashen Edge: the blade level before the chest, the free hand drawn along it from the hilt to the point, and a short shake of it.
+    "PM_Own_Sword_Edge": {"seconds": 1.0, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.2, "pelvis": (0.0, 0.0, -5.0), "chest_turn": -14.0, "lean": 4.0, **ARMS, "hand_r": (-30.0, 34.0, 122.0), "hand_l": (-8.0, 44.0, 127.0),
+         "blade": (1.0, 0.25, 0.08)},
+        {"at": 0.56, "pelvis": (0.0, 0.0, -5.0), "chest_turn": 8.0, "lean": 5.0, **ARMS, "hand_r": (-34.0, 32.0, 122.0), "hand_l": (40.0, 44.0, 130.0),
+         "blade": (1.0, 0.25, 0.08)},
+        {"at": 0.74, "pelvis": (0.0, 0.0, -8.0), "chest_turn": -18.0, "lean": 10.0, **ARMS, "hand_r": (-48.0, 26.0, 88.0), "hand_l": (36.0, 24.0, 108.0),
+         "blade": (-0.4, 0.8, -0.5)},
+        {"at": 1.0, **NOTHING, **AXE},
+    ]},
+    # Quench: one wide, level cut, the right foot far ahead.
+    "PM_Own_Sword_Quench": {"seconds": 1.0, "strike": 0.36, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.2, "pelvis": (-4.0, -10.0, -14.0), "hips_turn": -34.0, "chest_turn": -80.0, "lean": 8.0, **ARMS, "hand_r": (-54.0, -22.0, 112.0),
+         "hand_l": (0.0, 42.0, 114.0), "blade": (-0.5, -0.9, 0.05), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.29, "foot_r": (0.0, 24.0, 8.0)},
+        {"at": 0.36, "through": True, "pelvis": (0.0, 18.0, -26.0), "hips_turn": 8.0, "chest_turn": 20.0, "lean": 18.0, **ARMS,
+         "hand_r": (-4.0, 86.0, 106.0), "hand_l": (42.0, -4.0, 104.0), "blade": (-0.05, 1.0, 0.0), "foot_r": (0.0, 46.0, 0.0)},
+        {"at": 0.5, "pelvis": (4.0, 20.0, -26.0), "hips_turn": 32.0, "chest_turn": 78.0, "lean": 14.0, **ARMS, "hand_r": (50.0, 46.0, 108.0),
+         "hand_l": (42.0, -30.0, 100.0), "blade": (0.9, -0.2, 0.05), "foot_r": (0.0, 46.0, 0.0)},
+        {"at": 0.62, "pelvis": (4.0, 20.0, -26.0), "hips_turn": 32.0, "chest_turn": 80.0, "lean": 14.0, **ARMS, "hand_r": (50.0, 44.0, 108.0),
+         "hand_l": (42.0, -30.0, 100.0), "blade": (0.9, -0.2, 0.05), "foot_r": (0.0, 46.0, 0.0)},
+        {"at": 0.8, "foot_r": (0.0, 20.0, 8.0)},
+        {"at": 1.0, **NOTHING, **AXE},
+    ]},
+    # Extinction: the sword raised, and its point turned down hard, as one puts out a torch.
+    "PM_Own_Sword_Snuff": {"seconds": 1.2, "strike": 0.5, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.24, "pelvis": (0.0, -2.0, -2.0), "chest_turn": -10.0, "lean": -14.0, **ARMS, "hand_r": (-20.0, 18.0, 190.0), "hand_l": (38.0, 10.0, 92.0),
+         "blade": (0.0, 0.1, 1.0), "foot_l": (0.0, 0.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.38, "pelvis": (0.0, -2.0, -1.0), "chest_turn": -10.0, "lean": -15.0, **ARMS, "hand_r": (-20.0, 24.0, 188.0), "hand_l": (38.0, 8.0, 92.0),
+         "blade": (0.0, 0.8, 0.4), "foot_l": (4.0, 10.0, 8.0)},
+        {"at": 0.5, "pelvis": (0.0, 4.0, -40.0), "chest_turn": 4.0, "lean": 34.0, **ARMS, "hand_r": (-12.0, 50.0, 84.0), "hand_l": (44.0, -10.0, 84.0),
+         "blade": (0.0, 0.2, -1.0), "foot_l": (6.0, 20.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 0.8, "pelvis": (0.0, 4.0, -42.0), "chest_turn": 4.0, "lean": 36.0, **ARMS, "hand_r": (-12.0, 50.0, 81.0), "hand_l": (44.0, -10.0, 82.0),
+         "blade": (0.0, 0.2, -1.0), "foot_l": (6.0, 20.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 1.0, "foot_l": (3.0, 9.0, 7.0), "foot_r": (-2.0, -4.0, 1.0)},
+        {"at": 1.2, **NOTHING, **AXE},
+    ]},
+    # Flashpoint's way, 0.3 seconds: one long low stride.
+    "PM_Own_Sword_Dart": {"seconds": 0.3, "strike": None, "goes_on": True, "drags": True, "lifts": 45.0, "lands_with": "PM_Own_Sword_Through", "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.07, **DARTS, "foot_l": (2.0, 44.0, 8.0), "foot_r": (0.0, -30.0, 8.0)},
+        {"at": 0.17, **DARTS, "pelvis": (0.0, 8.0, -29.0), "foot_l": (2.0, 2.0, 0.0), "foot_r": (0.0, 6.0, 24.0)},
+        {"at": 0.3, **THRUST},
+    ]},
+    # And as it ends: held in the enemy for a moment, and drawn back.
+    "PM_Own_Sword_Through": {"seconds": 0.8, "strike": 0.1, "comes_from_another": True, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **DARTS, "foot_l": (2.0, 0.0, 0.0), "foot_r": (0.0, 30.0, 6.0)},
+        {"at": 0.1, **THRUST},
+        {"at": 0.3, **THRUST, "pelvis": (0.0, 21.0, -33.0), "hand_r": (0.0, 91.0, 111.0)},
+        {"at": 0.52, "pelvis": (0.0, 6.0, -14.0), "hips_turn": -4.0, "chest_turn": -10.0, "lean": 6.0, **ARMS, "hand_r": (-34.0, 26.0, 106.0),
+         "hand_l": (30.0, 16.0, 102.0), "blade": (0.0, 1.0, 0.2), "foot_l": (2.0, -6.0, 6.0), "foot_r": (0.0, 24.0, 0.0)},
+        {"at": 0.66, "foot_l": (0.0, 0.0, 0.0), "foot_r": (0.0, 10.0, 6.0)},
+        {"at": 0.8, **NOTHING, **AXE},
+    ]},
+    # Touch Off: the blade struck flat on the ground before the feet, as a flint is.
+    "PM_Own_Sword_Flint": {"seconds": 0.8, "strike": 0.28, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.14, "pelvis": (-2.0, -4.0, -6.0), "hips_turn": -14.0, "chest_turn": -34.0, "lean": -2.0, **ARMS, "hand_r": (-40.0, 0.0, 160.0),
+         "hand_l": (22.0, 36.0, 112.0), "blade": (-0.2, -0.3, 0.9), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.21, "foot_l": (4.0, 16.0, 7.0)},
+        {"at": 0.28, "pelvis": (0.0, 10.0, -44.0), "hips_turn": 6.0, "chest_turn": 12.0, "lean": 46.0, **ARMS, "hand_r": (-8.0, 70.0, 34.0),
+         "hand_l": (42.0, 4.0, 80.0), "blade": (0.1, 1.0, -0.15), "foot_l": (6.0, 32.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 0.42, "pelvis": (0.0, 10.0, -45.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": 47.0, **ARMS, "hand_r": (-6.0, 70.0, 34.0),
+         "hand_l": (42.0, 2.0, 80.0), "blade": (0.2, 1.0, -0.1), "foot_l": (6.0, 32.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 0.62, "foot_l": (3.0, 14.0, 7.0), "foot_r": (-2.0, -4.0, 1.0)},
+        {"at": 0.8, **NOTHING, **AXE},
+    ]},
+
+    # ------------------------------------------------------------------ THE STAFF
+    # Basic attack, one: the staff's head pushed forward out of both hands.
+    "PM_Own_Staff_Push": {"seconds": 0.7, "strike": 0.26, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 36.0},
+        {"at": 0.14, "pelvis": (-1.0, -6.0, -5.0), "hips_turn": -16.0, "chest_turn": -34.0, "lean": -4.0, **BOTH, "hand_r": (-24.0, 16.0, 116.0),
+         "blade": (0.3, 0.7, 0.6), "shaft_at": 26.0, "foot_l": (0.0, 5.0, 0.0)},
+        {"at": 0.26, "pelvis": (0.0, 9.0, -9.0), "hips_turn": 0.0, "chest_turn": 2.0, "lean": 10.0, **BOTH, "hand_r": (-10.0, 46.0, 118.0),
+         "blade": (0.03, 1.0, 0.25), "shaft_at": 12.0, "foot_l": (3.0, 20.0, 0.0)},
+        {"at": 0.38, "pelvis": (0.0, 9.0, -9.0), "hips_turn": 0.0, "chest_turn": 2.0, "lean": 10.0, **BOTH, "hand_r": (-10.0, 46.0, 119.0),
+         "blade": (0.03, 1.0, 0.3), "shaft_at": 12.0, "foot_l": (3.0, 20.0, 0.0)},
+        {"at": 0.7, **NOTHING, **LONG, "shaft_at": 36.0},
+    ]},
+    # Basic attack, two: its head swung up from beside the right foot.
+    "PM_Own_Staff_Up": {"seconds": 0.7, "strike": 0.26, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 36.0},
+        {"at": 0.14, "pelvis": (-3.0, -4.0, -14.0), "hips_turn": -18.0, "chest_turn": -40.0, "lean": 14.0, **BOTH, "hand_r": (-28.0, 28.0, 100.0),
+         "blade": (0.1, 0.75, -0.6), "shaft_at": 14.0, "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.26, "through": True, "pelvis": (0.0, 9.0, -7.0), "hips_turn": 4.0, "chest_turn": 8.0, "lean": 4.0, **BOTH, "hand_r": (-10.0, 46.0, 118.0),
+         "blade": (0.03, 1.0, 0.2), "shaft_at": 12.0, "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.38, "pelvis": (0.0, 8.0, -4.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": -5.0, **BOTH, "hand_r": (-10.0, 42.0, 138.0),
+         "blade": (0.1, 0.6, 0.8), "shaft_at": 12.0},
+        {"at": 0.7, **NOTHING, **LONG, "shaft_at": 36.0},
+    ]},
+    # Quarry: the staff held out in one hand and pointed at the prey, the free arm behind.
+    "PM_Own_Staff_Point": {"seconds": 0.8, "strike": 0.28, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 36.0},
+        {"at": 0.14, "pelvis": (0.0, -4.0, -4.0), "hips_turn": -14.0, "chest_turn": -36.0, "lean": -4.0, **ARMS, "hand_r": (-40.0, 10.0, 130.0),
+         "hand_l": (26.0, 34.0, 114.0), "blade": (0.0, 0.4, 0.9), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.28, "pelvis": (0.0, 8.0, -8.0), "hips_turn": 10.0, "chest_turn": 28.0, "lean": 8.0, **ARMS, "hand_r": (-8.0, 74.0, 132.0),
+         "hand_l": (44.0, -20.0, 98.0), "blade": (0.0, 1.0, 0.1), "foot_l": (2.0, 16.0, 0.0)},
+        {"at": 0.52, "pelvis": (0.0, 8.0, -8.0), "hips_turn": 10.0, "chest_turn": 28.0, "lean": 8.0, **ARMS, "hand_r": (-8.0, 74.0, 134.0),
+         "hand_l": (44.0, -20.0, 98.0), "blade": (0.0, 1.0, 0.12), "foot_l": (2.0, 16.0, 0.0)},
+        {"at": 0.8, **NOTHING, **LONG, "shaft_at": 36.0},
+    ]},
+    # Compel: drawn back to the ribs, driven forward with both hands, and held there while the servants strike.
+    "PM_Own_Staff_Compel": {"seconds": 1.1, "strike": 0.4, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 36.0},
+        {"at": 0.22, "pelvis": (-3.0, -12.0, -16.0), "hips_turn": -28.0, "chest_turn": -54.0, "lean": 0.0, **BOTH, "hand_r": (-30.0, 0.0, 116.0),
+         "blade": (0.3, 1.0, 0.15), "shaft_at": 28.0, "foot_l": (0.0, 4.0, 0.0)},
+        {"at": 0.32, "foot_l": (3.0, 24.0, 8.0)},
+        {"at": 0.4, "pelvis": (0.0, 18.0, -24.0), "hips_turn": 4.0, "chest_turn": 8.0, "lean": 18.0, **BOTH, "hand_r": (-6.0, 62.0, 124.0),
+         "blade": (0.02, 1.0, 0.05), "shaft_at": 10.0, "foot_l": (6.0, 42.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 0.72, "pelvis": (0.0, 19.0, -25.0), "hips_turn": 4.0, "chest_turn": 9.0, "lean": 19.0, **BOTH, "hand_r": (-6.0, 63.0, 124.0),
+         "blade": (0.02, 1.0, 0.05), "shaft_at": 10.0, "foot_l": (6.0, 42.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 0.92, "foot_l": (3.0, 18.0, 7.0), "foot_r": (-2.0, -4.0, 1.0)},
+        {"at": 1.1, **NOTHING, **LONG, "shaft_at": 36.0},
+    ]},
+    # Subjugate: the staff held out, the open hand beside it, and that hand slowly closes and is drawn down to the chest.
+    "PM_Own_Staff_Close": {"seconds": 1.4, "strike": 0.7, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 36.0},
+        {"at": 0.22, "pelvis": (0.0, 4.0, -8.0), "chest_turn": 4.0, "lean": 6.0, **ARMS, "hand_r": (-28.0, 58.0, 124.0), "hand_l": (22.0, 70.0, 138.0),
+         "blade": (0.1, 0.8, 0.6), "foot_l": (4.0, 14.0, 0.0), "foot_r": (-4.0, 0.0, 0.0)},
+        {"at": 0.62, "pelvis": (0.0, 3.0, -12.0), "chest_turn": 0.0, "lean": 4.0, **ARMS, "hand_r": (-28.0, 58.0, 124.0), "hand_l": (16.0, 52.0, 132.0),
+         "blade": (0.1, 0.8, 0.6), "foot_l": (4.0, 14.0, 0.0), "foot_r": (-4.0, 0.0, 0.0)},
+        {"at": 0.7, "pelvis": (0.0, 0.0, -20.0), "chest_turn": -10.0, "lean": 14.0, **ARMS, "hand_r": (-30.0, 56.0, 116.0), "hand_l": (10.0, 30.0, 108.0),
+         "blade": (0.1, 0.9, 0.4), "foot_l": (4.0, 14.0, 0.0), "foot_r": (-4.0, 0.0, 0.0)},
+        {"at": 1.04, "pelvis": (0.0, 0.0, -22.0), "chest_turn": -11.0, "lean": 15.0, **ARMS, "hand_r": (-30.0, 55.0, 114.0), "hand_l": (10.0, 28.0, 104.0),
+         "blade": (0.1, 0.9, 0.4), "foot_l": (4.0, 14.0, 0.0), "foot_r": (-4.0, 0.0, 0.0)},
+        {"at": 1.4, **NOTHING, **LONG, "shaft_at": 36.0},
+    ]},
+    # Vesselstep: out of the column of fire the user strikes the staff's foot on the floor.
+    "PM_Own_Staff_Strike": {"seconds": 0.8, "strike": 0.1, "comes_from_another": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, "pelvis": (0.0, 0.0, -4.0), "lean": -6.0, **BOTH, "hand_r": (-10.0, 34.0, 134.0), "hand_l": (10.0, 38.0, 150.0),
+         "blade": (0.0, 0.1, 1.0), "shaft_at": 22.0, "foot_l": (8.0, 16.0, 0.0), "foot_r": (-8.0, -10.0, 0.0)},
+        {"at": 0.1, **STRUCK},
+        {"at": 0.36, **STRUCK, "pelvis": (0.0, 2.0, -28.0), "lean": 22.0},
+        {"at": 0.58, "foot_l": (4.0, 7.0, 6.0), "foot_r": (-4.0, -5.0, 1.0)},
+        {"at": 0.8, **NOTHING, **LONG, "shaft_at": 36.0},
+    ]},
+    # Summon Imp: the staff's head set to the floor ahead and pulled up and to the side against a weight, as if a thick cloth tore.
+    "PM_Own_Staff_Tear": {"seconds": 1.2, "strike": 0.5, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 36.0},
+        {"at": 0.22, "pelvis": (0.0, 8.0, -34.0), "hips_turn": 4.0, "chest_turn": 14.0, "lean": 40.0, **BOTH, "hand_r": (-6.0, 48.0, 72.0),
+         "blade": (0.1, 0.8, -0.6), "shaft_at": 24.0, "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.36, "pelvis": (0.0, 2.0, -34.0), "hips_turn": 0.0, "chest_turn": 6.0, "lean": 30.0, **BOTH, "hand_r": (-12.0, 42.0, 80.0),
+         "blade": (0.1, 0.9, -0.35), "shaft_at": 24.0, "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.5, "through": True, "pelvis": (-2.0, -6.0, -14.0), "hips_turn": -14.0, "chest_turn": -34.0, "lean": -2.0, **BOTH, "hand_r": (-30.0, 26.0, 118.0),
+         "blade": (0.0, 0.8, 0.6), "shaft_at": 24.0, "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.62, "pelvis": (-3.0, -9.0, -8.0), "hips_turn": -20.0, "chest_turn": -50.0, "lean": -14.0, **BOTH, "hand_r": (-38.0, 14.0, 146.0),
+         "blade": (-0.2, 0.4, 0.9), "shaft_at": 24.0, "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.82, "pelvis": (-3.0, -9.0, -9.0), "hips_turn": -20.0, "chest_turn": -50.0, "lean": -13.0, **BOTH, "hand_r": (-38.0, 14.0, 145.0),
+         "blade": (-0.2, 0.4, 0.9), "shaft_at": 24.0, "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 1.02, "foot_l": (3.0, 12.0, 7.0), "foot_r": (-3.0, -4.0, 1.0)},
+        {"at": 1.2, **NOTHING, **LONG, "shaft_at": 36.0},
     ]},
 }

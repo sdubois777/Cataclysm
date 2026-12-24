@@ -92,6 +92,33 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DemonicThicket = TEXT("/Game/Effects/Systems/Skills/NS_Thicket_Demonic.NS_Thicket_Demonic");
 	constexpr const TCHAR* DemonicThicketLine = TEXT("/Game/Effects/Systems/Skills/NS_ThicketLine_Demonic.NS_ThicketLine_Demonic");
 	constexpr const TCHAR* DemonicMadness = TEXT("/Game/Effects/Systems/Skills/NS_Madness_Demonic.NS_Madness_Demonic");
+	constexpr const TCHAR* DemonicFence = TEXT("/Game/Effects/Systems/Skills/NS_Fence_Demonic.NS_Fence_Demonic");
+	constexpr const TCHAR* DemonicAshes = TEXT("/Game/Effects/Systems/Skills/NS_Ashes_Demonic.NS_Ashes_Demonic");
+	constexpr const TCHAR* DemonicTaken = TEXT("/Game/Effects/Systems/Skills/NS_Taken_Demonic.NS_Taken_Demonic");
+	constexpr const TCHAR* DemonicLeap = TEXT("/Game/Effects/Systems/Skills/NS_Leap_Demonic.NS_Leap_Demonic");
+	constexpr const TCHAR* DemonicQuench = TEXT("/Game/Effects/Systems/Skills/NS_Quench_Demonic.NS_Quench_Demonic");
+	constexpr const TCHAR* DemonicExtinguish = TEXT("/Game/Effects/Systems/Skills/NS_Extinguish_Demonic.NS_Extinguish_Demonic");
+	constexpr const TCHAR* DemonicWhiten = TEXT("/Game/Effects/Systems/Skills/NS_Whiten_Demonic.NS_Whiten_Demonic");
+	constexpr const TCHAR* DemonicWhiteout = TEXT("/Game/Effects/Systems/Skills/NS_Whiteout_Demonic.NS_Whiteout_Demonic");
+	constexpr const TCHAR* DemonicDart = TEXT("/Game/Effects/Systems/Skills/NS_Dart_Demonic.NS_Dart_Demonic");
+	constexpr const TCHAR* DemonicInrush = TEXT("/Game/Effects/Systems/Skills/NS_Inrush_Demonic.NS_Inrush_Demonic");
+	constexpr const TCHAR* DemonicFuse = TEXT("/Game/Effects/Systems/Skills/NS_Fuse_Demonic.NS_Fuse_Demonic");
+	constexpr const TCHAR* DemonicKindle = TEXT("/Game/Effects/Systems/Skills/NS_Kindle_Demonic.NS_Kindle_Demonic");
+	constexpr const TCHAR* DemonicConeBurst = TEXT("/Game/Effects/Systems/Skills/NS_ConeBurst_Demonic.NS_ConeBurst_Demonic");
+	constexpr const TCHAR* DemonicCoalBall = TEXT("/Game/Effects/Systems/Skills/NS_CoalBall_Demonic.NS_CoalBall_Demonic");
+	constexpr const TCHAR* DemonicPuff = TEXT("/Game/Effects/Systems/Skills/NS_Puff_Demonic.NS_Puff_Demonic");
+	constexpr const TCHAR* DemonicHellBite = TEXT("/Game/Effects/Systems/Skills/NS_HellBite_Demonic.NS_HellBite_Demonic");
+	constexpr const TCHAR* DemonicClaws = TEXT("/Game/Effects/Systems/Skills/NS_Claws_Demonic.NS_Claws_Demonic");
+	constexpr const TCHAR* DemonicClawJump = TEXT("/Game/Effects/Systems/Skills/NS_ClawJump_Demonic.NS_ClawJump_Demonic");
+	constexpr const TCHAR* DemonicCinders = TEXT("/Game/Effects/Systems/Skills/NS_Cinders_Demonic.NS_Cinders_Demonic");
+	constexpr const TCHAR* DemonicHellLance = TEXT("/Game/Effects/Systems/Skills/NS_HellLance_Demonic.NS_HellLance_Demonic");
+	constexpr const TCHAR* DemonicObeys = TEXT("/Game/Effects/Systems/Skills/NS_Obeys_Demonic.NS_Obeys_Demonic");
+	constexpr const TCHAR* DemonicChains = TEXT("/Game/Effects/Systems/Skills/NS_Chains_Demonic.NS_Chains_Demonic");
+	constexpr const TCHAR* DemonicThrall = TEXT("/Game/Effects/Systems/Skills/NS_Thrall_Demonic.NS_Thrall_Demonic");
+	constexpr const TCHAR* DemonicHellPillar = TEXT("/Game/Effects/Systems/Skills/NS_HellPillar_Demonic.NS_HellPillar_Demonic");
+	constexpr const TCHAR* DemonicTear = TEXT("/Game/Effects/Systems/Skills/NS_Tear_Demonic.NS_Tear_Demonic");
+	constexpr const TCHAR* DemonicBundle = TEXT("/Game/Effects/Systems/Skills/NS_Bundle_Demonic.NS_Bundle_Demonic");
+	constexpr const TCHAR* DemonicHellBurst = TEXT("/Game/Effects/Systems/Skills/NS_HellBurst_Demonic.NS_HellBurst_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// HOW LARGE EACH IS AT SCALE ONE, measured in pictures at the game's camera on 2026-12-22 (`tools/effect_shots.py`).
@@ -135,6 +162,14 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float PierceLengthCm = 400.0f;
 	constexpr float ThicketRadiusCm = 1200.0f;
 	constexpr float ThicketLengthCm = 1000.0f;
+	/** The Sword's and the Staff's. */
+	constexpr float FenceLengthCm = 180.0f;
+	constexpr float QuenchLengthCm = 300.0f;
+	constexpr float InrushRadiusCm = 300.0f;
+	constexpr float ConeBurstLengthCm = 600.0f;
+	constexpr float HellPillarRadiusCm = 300.0f;
+	/** The imp's body, which stands 90 cm high. */
+	constexpr float ImpBodyCm = 90.0f;
 	/** The skill enchantments'. */
 	constexpr float RuptureRadiusCm = 250.0f;
 	/** Echo's burst. OUR OWN since 2026-12-23: the pack's stayed 3 m wide however far Echo struck. */
@@ -267,6 +302,8 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_AnyStrike"), EMoment::Blast, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
 		// AND AN ENEMY THAT ANY DEMONIC SKILL HAS DRIVEN MAD: red smoke out of its eyes, for as long as it is.
 		{TEXT("Demonic_AnyStrike"), EMoment::Mad, DemonicMadness, ESize::Body, GlowBodyCm, StruckAtOnce},
+		// AND FIRE THAT ANY DEMONIC SKILL SENDS ON from one enemy to the next: a bow of flame through the air.
+		{TEXT("Demonic_AnyStrike"), EMoment::FireLeaps, DemonicLeap, ESize::Length, WayLengthCm, StruckAtOnce},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
@@ -398,6 +435,78 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Spear_Ultimate"), EMoment::Ground, DemonicThicket, ESize::Radius, ThicketRadiusCm, 2},
 		{TEXT("Demonic_Spear_Ultimate"), EMoment::LineAhead, DemonicThicketLine, ESize::Length, ThicketLengthCm, 2},
 		{TEXT("Demonic_Spear_Ultimate"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// THE SWORD, 2026-12-23. Its basic attack: a narrow bright arc and a few sparks.
+		{TEXT("Demonic_Sword_Basic"), EMoment::Way, DemonicFence, ESize::Length, FenceLengthCm, 2},
+		{TEXT("Demonic_Sword_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Ashen Edge: the blade is ash with glowing edges (`FCataclysmSkillBodies::HeatWeapon`) and crumbles. ITS SKILL ENCHANTMENT: the third hit pulls
+		// the enemy's fire into it.
+		{TEXT("Demonic_Sword_Support"), EMoment::Weapon, DemonicAshes, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Sword_Support"), EMoment::FireTaken, DemonicTaken, ESize::Body, GlowBodyCm, 4},
+
+		// Quench: the flames go off the enemies toward the blade with steam, and the arc burns anew.
+		{TEXT("Demonic_Sword_Heavy"), EMoment::Way, DemonicQuench, ESize::Length, QuenchLengthCm, 2},
+		{TEXT("Demonic_Sword_Heavy"), EMoment::FireTaken, DemonicTaken, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Sword_Heavy"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Extinction: each fire goes dark on its own enemy for a tenth of a second and bursts white. ALL OF THEM IN ONE, its skill enchantment: they fly
+		// there, and one large burst follows.
+		{TEXT("Demonic_Sword_Ultimate"), EMoment::FireTaken, DemonicExtinguish, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Sword_Ultimate"), EMoment::Hit, DemonicWhiten, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Sword_Ultimate"), EMoment::Spent, DemonicWhiteout, ESize::Body, GlowBodyCm, 2},
+
+		// Flashpoint: a streak of sparks, and the enemy's flames are sucked in and burst round both. ITS SKILL ENCHANTMENT: the fire of the one it
+		// killed flies into the sword.
+		{TEXT("Demonic_Sword_Movement"), EMoment::Way, DemonicDart, ESize::Length, WayLengthCm, 4},
+		{TEXT("Demonic_Sword_Movement"), EMoment::Arrive, DemonicInrush, ESize::Radius, InrushRadiusCm, 4},
+		{TEXT("Demonic_Sword_Movement"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Sword_Movement"), EMoment::Eaten, DemonicTaken, ESize::Body, GlowBodyCm, 2},
+
+		// Touch Off: a spark runs over the ground to every fire, and each bursts there. ITS SKILL ENCHANTMENT: as a cone away from the user.
+		{TEXT("Demonic_Sword_Special"), EMoment::FireLeaps, DemonicFuse, ESize::Length, WayLengthCm, StruckAtOnce},
+		{TEXT("Demonic_Sword_Special"), EMoment::Rupture, DemonicKindle, ESize::Radius, RuptureRadiusCm, StruckAtOnce},
+		{TEXT("Demonic_Sword_Special"), EMoment::LineAhead, DemonicConeBurst, ESize::Length, ConeBurstLengthCm, StruckAtOnce},
+		{TEXT("Demonic_Sword_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// THE STAFF, 2026-12-23, in darker and redder fire with black smoke, as curses and summons burn. Its basic attack: a slow, closed ball that goes
+		// out with a soft puff, on the enemy it struck or where its way ended.
+		{TEXT("Demonic_Staff_Basic"), EMoment::Flight, DemonicCoalBall, ESize::Body, FlightBodyCm, 8},
+		{TEXT("Demonic_Staff_Basic"), EMoment::Hit, DemonicPuff, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Staff_Basic"), EMoment::Arrive, DemonicPuff, ESize::Body, NickBodyCm, 4},
+
+		// Quarry: three claw marks over the prey, which jump to the next as it dies. ITS SKILL ENCHANTMENT: the user's creatures go up in embers and
+		// come out of them beside the prey.
+		{TEXT("Demonic_Staff_Support"), EMoment::Cursed, DemonicClaws, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Staff_Support"), EMoment::TornFree, DemonicClawJump, ESize::Length, WayLengthCm, 4},
+		{TEXT("Demonic_Staff_Support"), EMoment::Leave, DemonicCinders, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Staff_Support"), EMoment::Arrive, DemonicCinders, ESize::Body, GlowBodyCm, StruckAtOnce},
+
+		// Compel: a thin straight lance, and a thread of the same fire from each creature that strikes by it. ITS SKILL ENCHANTMENTS: the lance bends on
+		// to others; and it goes into a creature of the user's and out of that.
+		{TEXT("Demonic_Staff_Heavy"), EMoment::Way, DemonicHellLance, ESize::Length, WayLengthCm, 2},
+		{TEXT("Demonic_Staff_Heavy"), EMoment::Arrive, DemonicPuff, ESize::Body, NickBodyCm, 4},
+		{TEXT("Demonic_Staff_Heavy"), EMoment::Hit, DemonicHellBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Staff_Heavy"), EMoment::Ordered, DemonicObeys, ESize::Length, WayLengthCm, StruckAtOnce},
+		{TEXT("Demonic_Staff_Heavy"), EMoment::FireLeaps, DemonicHellLance, ESize::Length, WayLengthCm, 6},
+		{TEXT("Demonic_Staff_Heavy"), EMoment::Step, DemonicHellLance, ESize::Length, WayLengthCm, 2},
+
+		// Subjugate: chains whip round the enemy. If it is the user's from then on, they sink into its skin: dark while its old pack still takes it for
+		// one of theirs, which is its skill enchantment, and glowing after that.
+		{TEXT("Demonic_Staff_Ultimate"), EMoment::Hit, DemonicChains, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Staff_Ultimate"), EMoment::Commanded, DemonicThrall, ESize::Body, GlowBodyCm, 6},
+
+		// Vesselstep: a column of hellfire at both ends. The ground that burns there is `ACataclysmGroundLook`'s.
+		{TEXT("Demonic_Staff_Movement"), EMoment::Leave, DemonicHellPillar, ESize::Radius, HellPillarRadiusCm, 2},
+		{TEXT("Demonic_Staff_Movement"), EMoment::Arrive, DemonicHellPillar, ESize::Radius, HellPillarRadiusCm, 2},
+		{TEXT("Demonic_Staff_Movement"), EMoment::Hit, DemonicHellBite, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Summon Imp: a burning slit in the floor under the imp that climbs out. THROWN, its skill enchantment: it flies as a burning bundle and
+		// bursts out of it, as wide as that strikes.
+		{TEXT("Demonic_Staff_Special"), EMoment::Rises, DemonicTear, ESize::Body, ImpBodyCm, 4},
+		{TEXT("Demonic_Staff_Special"), EMoment::Flight, DemonicBundle, ESize::Body, FlightBodyCm, 4},
+		{TEXT("Demonic_Staff_Special"), EMoment::Arrive, DemonicHellBurst, ESize::Radius, RuptureRadiusCm, 4},
+		{TEXT("Demonic_Staff_Special"), EMoment::Hit, DemonicHellBite, ESize::Body, NickBodyCm, StruckAtOnce},
 
 		// THE LAST SEVEN SKILL ENCHANTMENTS of the Dagger, the Warhammer and the Greataxe that looked as the skill does without them, 2026-12-23:
 		// a burning line to where the player points; flames off the body while each hit counts as from behind; feet dragged behind the thrown

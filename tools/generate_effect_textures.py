@@ -3,7 +3,7 @@
     python tools/generate_effect_textures.py            # write them
     python tools/generate_effect_textures.py --check    # compare the files with what this makes
 
-NINE PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
+ELEVEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
 slide over each other and are multiplied never seem to repeat, and a soft shape decides where they show.
 
     T_FX_Noise      clouds, repeats at its edges. Mostly middle greys: black in a noise makes holes that visibly slide.
@@ -15,6 +15,8 @@ slide over each other and are multiplied never seem to repeat, and a soft shape 
     T_FX_Comet      a sharp head above and a tail that thins out below: a stroke with a direction.
     T_FX_Chunk      an angular splinter of ash, dark, with a glowing side.
     T_FX_Scorch     cracks that run out from the middle: what is left on the ground.
+    T_FX_Claws      three torn strokes side by side, as claws leave them: Quarry's mark.
+    T_FX_Chain      a link seen from the front between two seen from the side: laid end to end they are a chain.
 
 EVERYTHING IS CALCULATED HERE from a fixed seed; nothing is copied or taken from an art pack. Only Pillow and the
 standard library are used, because those are what `tools/requirements.txt` has.
@@ -158,6 +160,34 @@ def scorch() -> list[float]:
     return drawn(at)
 
 
+def claws() -> list[float]:
+    """Three strokes that lean and bend the same way, thickest a third of the way down, with torn edges."""
+    torn = clouds(83, 5, 9, 4)
+
+    def at(x: float, y: float) -> float:
+        rough = torn[int((y + 1.0) / 2.0 * (SIZE - 1)) * SIZE + int((x + 1.0) / 2.0 * (SIZE - 1))] - 0.55
+        most = 0.0
+        for middle, high, low in ((-0.52, 0.66, -0.72), (0.0, 0.90, -0.90), (0.52, 0.74, -0.60)):
+            down = (high - y) / (high - low)
+            if not 0.0 < down < 1.0:
+                continue
+            width = 0.150 * (down / 0.3) ** 0.7 if down < 0.3 else 0.150 * ((1.0 - down) / 0.7) ** 0.9
+            line = middle + 0.30 * y - 0.10 * math.cos(y * 1.6)
+            most = max(most, 1.0 - (abs(x - line) + 0.10 * rough * min(1.0, width / 0.12)) / max(width, 1e-6))
+        return min(1.0, max(0.0, most) * 1.5)
+    return drawn(at)
+
+
+def chain(x: float, y: float) -> float:
+    # THE FRONT ONE IS A LONG RING, and half of a side one stands above it and below it, so that a chain can go on at both ends.
+    way = max(0.0, abs(y) - 0.24)
+    ring_at = abs(math.hypot(x, way) - 0.30)
+    front = max(0.0, 1.0 - ring_at / 0.13)
+    side = max(0.0, 1.0 - abs(x) / 0.12) if abs(y) > 0.36 else 0.0
+    # AND THE SIDE ONE LIES OVER THE RING at the top and behind it at the bottom, as links hold each other.
+    return min(1.0, 1.7 * (max(front, side) if y > 0.0 else max(front, side * (1.0 if ring_at > 0.15 else 0.35))))
+
+
 PICTURES = {
     "T_FX_Noise": lambda: clouds(11, 4, 4, 5),
     "T_FX_Streaks": lambda: clouds(29, 8, 2, 4),
@@ -168,6 +198,8 @@ PICTURES = {
     "T_FX_Comet": lambda: drawn(comet),
     "T_FX_Chunk": lambda: drawn(chunk),
     "T_FX_Scorch": scorch,
+    "T_FX_Claws": claws,
+    "T_FX_Chain": lambda: drawn(chain),
 }
 
 

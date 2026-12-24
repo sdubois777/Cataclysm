@@ -128,6 +128,10 @@ namespace CataclysmSkillFilm
 			PlayerHasLeft,
 			/** The player's blows are critical this often, in percent. */
 			StrikesCritically,
+			/** This enemy burns. */
+			Burns,
+			/** This enemy has this share of its health left. */
+			HasLeft,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;
@@ -292,6 +296,83 @@ namespace CataclysmSkillFilm
 				TEXT("Positive_Using_Held_Fast_strikes_every_enemy_within_5_met"));
 			Add({TEXT("worn_wall"), 6.0f, FAt(0.0, -900.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 600.0)}},
 				TEXT("Positive_Thicket_rises_as_a_30_meter_long_4_meter_wide_w"));
+			return All;
+		}
+		if (Weapon == TEXT("Sword"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> InFront = {FStand{FAt(0.0, 200.0), -90.0f}, FStand{FAt(170.0, 160.0), 180.0f}, FStand{FAt(-160.0, 150.0), 0.0f}};
+			// SIX AROUND, four of them burning.
+			const std::initializer_list<FStand> Around = {FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(420.0, 200.0), 180.0f}, FStand{FAt(-400.0, 220.0), 0.0f},
+														  FStand{FAt(300.0, -260.0), 90.0f}, FStand{FAt(-280.0, -240.0), 90.0f}, FStand{FAt(0.0, 640.0), -90.0f}};
+			const std::initializer_list<FHappens> Four = {{0.1f, EHappens::Burns, 0}, {0.1f, EHappens::Burns, 1}, {0.1f, EHappens::Burns, 2}, {0.1f, EHappens::Burns, 5}};
+			// THE SWINGS LIGHT AND CUT, and a fire that Quench takes leaps on.
+			Add({TEXT("ashen_edge"), 6.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}, FAct{1.8f, ESlot::BasicAttack}, FAct{2.6f, ESlot::BasicAttack}, FAct{3.6f, ESlot::Heavy, FAt(0.0, 200.0)}});
+			Happens({{3.4f, EHappens::Burns, 0}});
+			Add({TEXT("quench"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}});
+			Happens({{0.1f, EHappens::Burns, 0}, {0.1f, EHappens::Burns, 1}});
+			Add({TEXT("extinction"), 3.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 330.0)}});
+			Happens(Four);
+			Add({TEXT("flashpoint"), 3.0f, FAt(0.0, -700.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 200.0), -90.0f}, FStand{FAt(180.0, 280.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}});
+			Happens({{0.1f, EHappens::Burns, 0}});
+			Add({TEXT("touch_off"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 330.0)}});
+			Happens(Four);
+			Add({TEXT("basic"), 2.8f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_third_hit"), 6.6f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 170.0), -90.0f}, FStand{FAt(260.0, 260.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 170.0)}, FAct{1.9f, ESlot::BasicAttack}, FAct{2.7f, ESlot::BasicAttack}, FAct{3.5f, ESlot::BasicAttack},
+				 FAct{4.3f, ESlot::BasicAttack}},
+				TEXT("Positive_While_Ashen_Edge_lasts_every_third_hit_you_land"));
+			Happens({{1.7f, EHappens::Burns, 0}, {3.3f, EHappens::Burns, 0}});
+			Add({TEXT("worn_full_circle"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 170.0)}, AllRound, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 170.0)}},
+				TEXT("Positive_Quench_cuts_a_full_circle_around_you_but_deals"));
+			Happens({{0.1f, EHappens::Burns, 0}, {0.1f, EHappens::Burns, 2}});
+			Add({TEXT("worn_into_one"), 3.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 330.0)}},
+				TEXT("Positive_Extinction_puts_every_fire_out_into_one_enemy_t"));
+			Happens(Four);
+			Add({TEXT("worn_given_back"), 3.4f, FAt(0.0, -700.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 200.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}}, TEXT("Positive_Killing_an_enemy_with_Flashpoint_s_burst_resets"));
+			Happens({{0.1f, EHappens::Burns, 0}, {0.2f, EHappens::HasLeft, 0, 0.02f}});
+			Add({TEXT("worn_cones"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 300.0)}, Around, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 330.0)}},
+				TEXT("Positive_Touch_Off_s_bursts_are_thrown_away_from_you_eac"));
+			Happens(Four);
+			return All;
+		}
+		if (Weapon == TEXT("Staff"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> Three = {FStand{FAt(0.0, 400.0), -90.0f}, FStand{FAt(330.0, 520.0), 180.0f}, FStand{FAt(-300.0, 560.0), 0.0f}};
+			// AN IMP IS CALLED FIRST wherever a creature of the user's has a part in it.
+			const FAct CallsAnImp{PressSeconds, ESlot::Special, FAt(200.0, 60.0)};
+			Add({TEXT("quarry"), 7.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 400.0)}, FAct{3.6f, ESlot::Heavy, FAt(0.0, 400.0)}});
+			Happens({{3.2f, EHappens::Weakened, 0}});
+			Add({TEXT("compel"), 5.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Three, {CallsAnImp, FAct{2.6f, ESlot::Heavy, FAt(0.0, 400.0)}});
+			Add({TEXT("subjugate"), 8.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 400.0)}});
+			Happens({{0.1f, EHappens::HasLeft, 0, 0.55f}});
+			Add({TEXT("vesselstep"), 8.0f, FAt(0.0, -400.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 420.0), -90.0f}, FStand{FAt(180.0, -300.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(200.0, 200.0)}, FAct{3.4f, ESlot::Movement, FAt(0.0, 330.0)}});
+			Add({TEXT("summon_imp"), 4.4f, FAt(0.0, -100.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 600.0), -90.0f}}, {FAct{PressSeconds, ESlot::Special, FAt(100.0, 200.0)}});
+			// THE LAST ONE STRIKES NOBODY.
+			Add({TEXT("basic"), 6.0f, FAt(0.0, -300.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 260.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}, FAct{3.4f, ESlot::BasicAttack, FAt(-600.0, -300.0)}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_called"), 6.0f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 600.0), -90.0f}}, {CallsAnImp, FAct{2.6f, ESlot::Support, FAt(0.0, 600.0)}},
+				TEXT("Positive_Marking_a_quarry_brings_every_creature_you_comma"));
+			Add({TEXT("worn_through"), 5.6f, FAt(-300.0, -300.0), FAt(0.0, 200.0)}, Three, {CallsAnImp, FAct{2.6f, ESlot::Heavy, FAt(0.0, 400.0)}},
+				TEXT("Positive_Compel_can_be_cast_through_a_creature_you_comman"));
+			Add({TEXT("worn_arcs_on"), 3.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 400.0)}},
+				TEXT("Positive_Compel_s_lance_arcs_on_to_2_3_more_enemies_withi"));
+			Add({TEXT("worn_dark_chains"), 13.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 400.0)}},
+				TEXT("Positive_For_8_seconds_after_Subjugate_takes_it_a_thrall"));
+			Happens({{0.1f, EHappens::HasLeft, 0, 0.55f}});
+			Add({TEXT("worn_follows"), 8.0f, FAt(0.0, -400.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 420.0), -90.0f}, FStand{FAt(180.0, -300.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(200.0, 200.0)}, FAct{3.4f, ESlot::Movement, FAt(0.0, 330.0)}},
+				TEXT("Positive_Vesselstep_s_burning_ground_follows_the_creature"));
+			Add({TEXT("worn_thrown"), 5.0f, FAt(0.0, -400.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 420.0)}},
+				TEXT("Positive_Summon_Imp_is_thrown_the_imp_lands_at_the_aimed"));
 			return All;
 		}
 		if (Weapon == TEXT("Axe"))
@@ -1201,6 +1282,15 @@ namespace CataclysmSkillFilm
 			if (One.Kind == FHappens::EKind::Weakened && Its)
 			{
 				Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+			}
+			else if (One.Kind == FHappens::EKind::Burns && Enemy)
+			{
+				UCataclysmSkillEffects::ApplyBurn(&Player, Enemy, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
+			}
+			else if (One.Kind == FHappens::EKind::HasLeft && Its)
+			{
+				Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+											 One.Much * Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 			}
 			else if (One.Kind == FHappens::EKind::StrikesThePlayer && Its)
 			{

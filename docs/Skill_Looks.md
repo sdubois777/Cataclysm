@@ -334,6 +334,30 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage | looks: a ring of fire runs out from you to 5 meters as you set the spear down. |
 | Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you face | looks: the spears break out one after another in a straight wall, with dust and sparks at the foot of each. |
 
+### Demonic Staff
+
+| Enchantment | What it changes |
+|---|---|
+| Marking a quarry brings every creature you command to its side at once | looks: each creature goes up in embers where it stood and comes out of embers beside the marked enemy. |
+| Compel can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands | looks: a thin line of fire runs from your staff into that creature, and the lance leaves its body. |
+| Compel's lance arcs on to 2-3 more enemies within 6 meters, and your minions split their strike between all of them | looks: the lance bends on from enemy to enemy. |
+| For 8 seconds after Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them | looks: for those 8 seconds the chains stay dark on its body; then they begin to glow. |
+| Vesselstep's burning ground follows the creature you traded with for its 4 seconds | looks: the burning ground moves along under that creature. |
+| Summon Imp is thrown: the imp lands at the aimed point up to 12 meters away and bursts for 80% weapon damage in 3 meters as it arrives | looks: the imp flies as a burning bundle and bursts out of it on the ground, as wide as it strikes. |
+| Summon Imp tears out 2 imps at once, each lasting 12 seconds | same look, because two tears open and an imp climbs out of each. |
+
+### Demonic Sword
+
+| Enchantment | What it changes |
+|---|---|
+| While Ashen Edge lasts, every third hit you land on a burning enemy consumes its fire for 50% more damage | looks: at the third hit that enemy's fire is pulled into the blade, and its glowing edge flares white. |
+| Quench cuts twice: a second cut follows for 60% of the damage | same look, because a second arc and a second cut of the body follow the first. |
+| Quench cuts a full circle around you, but deals 20% less damage | looks: the arc goes all the way round, and the body turns with it. |
+| Extinction puts every fire out into one enemy: the burning enemy with the most health takes the hit of every burn consumed, and the others take none | looks: the fires of all the others fly to that one enemy, and one large white burst follows there. |
+| Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown | looks: the killed enemy's last fire flies into the sword, which glows for a moment. |
+| Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each | same look, because each next dash has its own streak of sparks and its own burst. |
+| Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle | looks: each burst is a cone of fire that points away from you. |
+
 ### Demonic Warhammer
 
 | Enchantment | What it changes |

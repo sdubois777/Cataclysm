@@ -7000,6 +7000,11 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		// enemies". Nothing read `SpreadCurses` before 2026-09-01.
 		const TArray<AActor*> Struck = Projectile->StruckEnemies();
 		CursesSpread += SpreadCursesFrom(Struck);
+		// AND A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, for one that has a look for it (the Staff's).
+		if (Struck.IsEmpty() && UseEndsAsItsShotsLeave() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Projectile->GetActorLocation(), Projectile->GetActorLocation());
+		}
 
 		// AND WHAT ITS CONTACTS PINNED IS BOUND INTO ONE LINE, IF THE ROW SAYS SO, as `HitTargets` binds what a beam
 		// pinned. The Spear's Skewer: "the whole line is held together for 4 seconds. Killing any one of them frees the
@@ -11468,6 +11473,11 @@ bool UCataclysmSelfBuffSkill::NoteBurningHitLanded(AActor* Target, float HitDama
 	{
 		DrawItsOwnEffects(ECataclysmVisualMoment::FireTaken, Target->GetActorLocation(), Avatar()->GetActorLocation(), Target);
 	}
+	// AND THE BLADE THAT TOOK IT FLARES.
+	if (WeaponGlow && Avatar() && Avatar()->GetWorld())
+	{
+		FCataclysmSkillBodies::FlareUp(*WeaponGlow, *Avatar()->GetWorld());
+	}
 	// AND THE CONSUMED FIRE SPREADS AS ASHEN EDGE SAYS ANY FIRE CONSUMED WHILE IT LASTS DOES, by the buff's own area of
 	// effect, never back to the enemy it was taken from.
 	LastConsumedFireLit =
@@ -14394,6 +14404,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 		if (Killed)
 		{
 			DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, (*Killed)->GetActorLocation(), Self->GetActorLocation(), *Killed);
+			// AND THE WEAPON IT FLIES INTO GLOWS as it comes there.
+			if (const ACharacter* const Holder = Cast<ACharacter>(Self); Holder && !CastingDevice() && DrawsItsOwnEffects())
+			{
+				const FName Type = TypeItsEffectsAreDrawnAs();
+				FCataclysmSkillBodies::HeatWeapon(*Holder, FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type), Type, 0.25f);
+			}
 		}
 	}
 

@@ -18,6 +18,7 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
 	constexpr const TCHAR* TallFire = TEXT("/Game/Effects/Systems/Skills/NS_TallFire_Demonic.NS_TallFire_Demonic");
 	constexpr const TCHAR* Simmer = TEXT("/Game/Effects/Systems/Skills/NS_Simmer_Demonic.NS_Simmer_Demonic");
+	constexpr const TCHAR* HellGround = TEXT("/Game/Effects/Systems/Skills/NS_HellGround_Demonic.NS_HellGround_Demonic");
 	constexpr const TCHAR* Settle = TEXT("/Game/Effects/Systems/Skills/NS_Settle_Demonic.NS_Settle_Demonic");
 	constexpr const TCHAR* StonePaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
 	const TCHAR* const Flying[] = {
@@ -78,6 +79,8 @@ namespace CataclysmGroundLooksDemonicFile
 		{TEXT("Demonic_Greatsword_Special"), Split, 16.0f, 0, 0.0f, 0.0f, Simmer, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Spear_Movement"), Split, 14.0f, 0, 150.0f, 3.0f, nullptr, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Spear_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f},
+		// THE STAFF: both ends of Vesselstep, in the dark fire of a curse.
+		{TEXT("Demonic_Staff_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, HellGround},
 	};
 
 	const FCataclysmGroundLookParts Parts = {Settle, StonePaint, Flying, Slabs, Tall};

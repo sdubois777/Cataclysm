@@ -304,6 +304,10 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 		// BACKSWING: "the blade heats from red to white while you hold" (the approved page).
 		{TEXT("Demonic_Greatsword_Heavy"), 1.0f, 0.75f, true},
 		{TEXT("Demonic_Greatsword_Ultimate"), 0.3f, 0.7f, true},
+		// ASHEN EDGE: "the blade turns grey and crumbling, embers along its edge" (the approved page).
+		{TEXT("Demonic_Sword_Support"), 1.0f, 0.95f, true, 2.4f},
+		// AND ANY WEAPON THAT THE LAST FIRE OF SOMEBODY IT KILLED FLIES INTO (Flashpoint's skill enchantment).
+		{TEXT("Demonic_AnyStrike"), 0.6f, 0.7f, false},
 	};
 	for (const FWeaponHeat& Row : Rows)
 	{
@@ -405,6 +409,7 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Bo
 	const double Hand = Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z;
 	UMaterialInstanceDynamic* const Paint = CataclysmSkillBodiesFile::LayTheGlowOn(
 		*Weapon, *Material, static_cast<float>(Hand) + EndCm, FMath::Abs(EndCm) * Row->Part, Row->White, DamageType, Blow - Now);
+	Paint->SetScalarParameterValue(TEXT("AshCm"), Row->AshCm);
 	if (Row->bForAsLongAsItLasts)
 	{
 		auto& Glows = CataclysmSkillBodiesFile::LastingGlows();
@@ -433,6 +438,11 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatAModel(UStaticMeshComponent
 															 FMath::Abs(static_cast<float>(StrikingPart.Z)) * Part, White, DamageType,
 															 FMath::Max(HottestInSeconds, 0.08f))
 					: nullptr;
+}
+
+void FCataclysmSkillBodies::FlareUp(UMaterialInstanceDynamic& Glow, const UWorld& World)
+{
+	Glow.SetScalarParameterValue(TEXT("FlaredAt"), static_cast<float>(World.GetTimeSeconds()));
 }
 
 void FCataclysmSkillBodies::CoolAModel(const UStaticMeshComponent& Model)

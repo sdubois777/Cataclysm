@@ -71,6 +71,8 @@ struct CATACLYSM_API FCataclysmSkillBodies
 		float Part;
 		/** Whether it stays hot for as long as the skill lasts and is then ended by the skill. */
 		bool bForAsLongAsItLasts;
+		/** From the middle of the blade to its edge in cm, for a blade that is turned to ash and glows along its edges alone. Nought is hot metal. */
+		float AshCm = 0.0f;
 	};
 	static const FWeaponHeat* WeaponHeatOf(FName SkillRow);
 
@@ -87,6 +89,9 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	 */
 	static class UMaterialInstanceDynamic* HeatAModel(UStaticMeshComponent& Model, const FVector& StrikingPart, float Part, float White,
 													  FName DamageType, float HottestInSeconds);
+
+	/** The edges of a blade of ash flare up now and fade within half a second. `Glow` is what `HeatWeapon` gave back. */
+	static void FlareUp(class UMaterialInstanceDynamic& Glow, const UWorld& World);
 
 	/** What `HeatAModel` laid on it cools from now on. */
 	static void CoolAModel(const UStaticMeshComponent& Model);

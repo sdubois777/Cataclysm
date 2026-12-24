@@ -208,6 +208,39 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Spear_Basic"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Spear_Heavy"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Spear_Heavy"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE SWORD (2026-12-23), in one hand. The basic attack: a cut from the right, and one back from the left.
+		{TEXT("Demonic_Sword_Basic"), EPart::Start, OURS("Sword_Right"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Basic"), EPart::Start, OURS("Sword_Left"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Strikes},
+
+		// Ashen Edge: the free hand drawn along the blade. Quench: one level cut. Extinction: raised, and its point turned down hard. Touch Off: struck
+		// on the ground like a flint.
+		{TEXT("Demonic_Sword_Support"), EPart::Start, OURS("Sword_Edge"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Sword_Heavy"), EPart::Start, OURS("Sword_Quench"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Ultimate"), EPart::Start, OURS("Sword_Snuff"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Special"), EPart::Start, OURS("Sword_Flint"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+
+		// Flashpoint: a low dash, and a thrust at the end of it.
+		{TEXT("Demonic_Sword_Movement"), EPart::Held, OURS("Sword_Dart"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Movement"), EPart::End, OURS("Sword_Through"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+
+		// AND ITS STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS, as with every weapon held in one hand.
+		{TEXT("Demonic_Sword_Basic"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Basic"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Heavy"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Heavy"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+
+		// THE STAFF (2026-12-23). The basic attack: its head pushed forward, and swung up from below.
+		{TEXT("Demonic_Staff_Basic"), EPart::Start, OURS("Staff_Push"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Basic"), EPart::Start, OURS("Staff_Up"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Quarry: pointed at the prey. Compel: thrust forward with both hands. Subjugate: held out while the free hand slowly closes. Vesselstep: its
+		// foot struck on the ground where the user comes out. Summon Imp: pulled up as if tearing cloth.
+		{TEXT("Demonic_Staff_Support"), EPart::Start, OURS("Staff_Point"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Staff_Heavy"), EPart::Start, OURS("Staff_Compel"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Ultimate"), EPart::Start, OURS("Staff_Close"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Movement"), EPart::End, OURS("Staff_Strike"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Special"), EPart::Start, OURS("Staff_Tear"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};
 #undef COUNTESS
 #undef OURS
