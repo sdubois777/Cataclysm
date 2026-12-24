@@ -165,7 +165,7 @@ def whisper_of_madness():
         first = int(rng.uniform(0, 45))
         s.fuel_tube(p[first:], rng.uniform(0.35, 1.1) * np.interp(np.linspace(0, 1, 150 - first), (0, 0.2, 0.8, 1), (0.05, 1, 0.8, 0.4)), front=rng.uniform(0.3, 0.7), back=0.35, line=rng.uniform(0, 0.10))
     for side in (-1, 1):
-        eye = turn @ np.array((side * 6.8, -36.0, 105.5))
+        eye = turn @ np.array((side * 7.4, -45.0, 102.0))
         for _ in range(16):
             q = np.linspace(0, 1, 60)
             tall, lean, a = rng.uniform(12, 34), rng.normal(3, 3), rng.uniform(0, 6)
