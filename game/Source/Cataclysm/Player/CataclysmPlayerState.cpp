@@ -1036,7 +1036,7 @@ bool ACataclysmPlayerState::AssignSkill(ECataclysmAbilitySlot Slot, FName SkillR
 	}
 
 	// NOTHING THAT LEFT THIS KEY WITH A WEAPON COMES BACK TO IT: the player has put a skill there by hand. 2026-12-24.
-	LeftWithTheirWeapon.RemoveAll([Slot](const FCataclysmSkillChoice& Entry) { return Entry.Slot == Slot; });
+	LeftWithTheirWeapon.RemoveAll([Slot](const FLeftWithItsWeapon& Left) { return Left.Default.Slot == Slot; });
 
 	// AT ONCE, so the key casts it now.
 	if (Character)
@@ -1141,27 +1141,46 @@ bool ACataclysmPlayerState::ChooseBasicAttackWeapon(FName WeaponType, FString& O
 
 TArray<FCataclysmSkillChoice> ACataclysmPlayerState::DefaultsForTheFill() const
 {
-	TArray<FCataclysmSkillChoice> Out = LeftWithTheirWeapon;
+	TArray<FCataclysmSkillChoice> Out;
+	TArray<FCataclysmSkillChoice> AfterWhatIsThere;
+	for (const FLeftWithItsWeapon& Left : LeftWithTheirWeapon)
+	{
+		const FCataclysmSkillChoice* const Now = RememberedDefaults.FindByPredicate(
+			[&Left](const FCataclysmSkillChoice& Entry) { return Entry.Slot == Left.Default.Slot; });
+		(Now && !Left.Stayed.Contains(Now->SkillRow) ? AfterWhatIsThere : Out).Add(Left.Default);
+	}
 	Out.Append(RememberedDefaults);
+	Out.Append(AfterWhatIsThere);
 	return Out;
 }
 
-void ACataclysmPlayerState::NoteWhatLeftWithItsWeapon(const TArray<FCataclysmWeaponSkill>& Pool)
+void ACataclysmPlayerState::NoteWhatLeftWithItsWeapon(const TArray<FCataclysmWeaponSkill>& PoolBefore,
+														   const TArray<FCataclysmWeaponSkill>& Pool)
 {
-	const auto IsInThePool = [&Pool](const FCataclysmSkillChoice& Entry)
+	const auto Holds = [](const TArray<FCataclysmWeaponSkill>& Skills, const FName Row)
 	{
-		return Pool.ContainsByPredicate([&Entry](const FCataclysmWeaponSkill& Skill) { return Skill.RowName == Entry.SkillRow; });
+		return Skills.ContainsByPredicate([Row](const FCataclysmWeaponSkill& Skill) { return Skill.RowName == Row; });
 	};
-	LeftWithTheirWeapon.RemoveAll(IsInThePool);
+	LeftWithTheirWeapon.RemoveAll([&](const FLeftWithItsWeapon& Left) { return Holds(Pool, Left.Default.SkillRow); });
+
+	// BEFORE AND AFTER, so that a weapon worn in the place of the one that left is not taken for one that stayed.
+	TArray<FName> Stayed;
+	for (const FCataclysmWeaponSkill& Skill : Pool)
+	{
+		if (Holds(PoolBefore, Skill.RowName))
+		{
+			Stayed.Add(Skill.RowName);
+		}
+	}
 	for (const FCataclysmSkillChoice& Entry : RememberedDefaults)
 	{
-		if (IsInThePool(Entry))
+		if (Holds(Pool, Entry.SkillRow))
 		{
 			continue;
 		}
-		LeftWithTheirWeapon.RemoveAll([&Entry](const FCataclysmSkillChoice& Earlier)
-			{ return Earlier.Slot == Entry.Slot && Earlier.SkillRow == Entry.SkillRow; });
-		LeftWithTheirWeapon.Insert(Entry, 0);
+		LeftWithTheirWeapon.RemoveAll([&Entry](const FLeftWithItsWeapon& Earlier)
+			{ return Earlier.Default.Slot == Entry.Slot && Earlier.Default.SkillRow == Entry.SkillRow; });
+		LeftWithTheirWeapon.Insert({Entry, Stayed}, 0);
 	}
 }
 

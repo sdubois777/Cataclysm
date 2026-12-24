@@ -1006,19 +1006,20 @@ public:
 	void ForgetRememberedDefaults() { RememberedDefaults.Reset(); }
 
 	/**
-	 * What the next fill from worn weapons takes its defaults from, the first entry for a key that is in the pool: what left a
-	 * key with its weapon, the last to leave first, and then what each key holds by default now. SO A KEY WHOSE SKILL LEFT WITH
-	 * A WEAPON GETS IT BACK WITH THE WEAPON, whatever took the key meanwhile (the coordinating session, 2026-12-24).
+	 * What the next fill from worn weapons takes its defaults from; the first entry for a key whose skill is in the pool wins.
+	 * A KEY WHOSE SKILL LEFT WITH A WEAPON GETS IT BACK WITH THE WEAPON (the coordinating session, 2026-12-24) when what the
+	 * key holds by default now came from a weapon that was already worn beside it then, or is gone itself. What a weapon put
+	 * on later brought keeps its key, by the owner's "the keys stay as they are" (issue #837).
 	 */
 	TArray<FCataclysmSkillChoice> DefaultsForTheFill() const;
 
 	/**
-	 * Called after every fill from worn weapons and before `RememberDefaults`, and with an empty pool when no weapon is worn.
-	 * A default whose row is no longer in `Pool` left with its weapon and is noted; one noted before whose row is back in it
-	 * has had its fill and is noted no longer, also when the player had put another skill on its key by hand. Says and saves
-	 * nothing: a load knows only what the keys hold, so a weapon that was off then brings nothing back.
+	 * Called after every fill from worn weapons and before `RememberDefaults`, with the pool before it and after it, and with
+	 * an empty pool when no weapon is worn. A default whose row is no longer in `Pool` left with its weapon and is noted; one
+	 * noted before whose row is back in it has had its fill and is noted no longer. Says and saves nothing: a load knows only
+	 * what the keys hold, so a weapon that was off then brings nothing back.
 	 */
-	void NoteWhatLeftWithItsWeapon(const TArray<FCataclysmWeaponSkill>& Pool);
+	void NoteWhatLeftWithItsWeapon(const TArray<FCataclysmWeaponSkill>& PoolBefore, const TArray<FCataclysmWeaponSkill>& Pool);
 
 	/**
 	 * FOR A SAVE RESTORE AND NOTHING ELSE: puts back the player's choices and the remembered defaults as the record holds
@@ -1420,8 +1421,15 @@ protected:
 	UPROPERTY(Replicated, VisibleAnywhere, Category = "Cataclysm|Skills")
 	TArray<FCataclysmSkillChoice> RememberedDefaults;
 
+	/** A default that left its key with its weapon, and the rows of the weapon that stayed worn: in the pool before and after. */
+	struct FLeftWithItsWeapon
+	{
+		FCataclysmSkillChoice Default;
+		TArray<FName> Stayed;
+	};
+
 	/** See `NoteWhatLeftWithItsWeapon`: the last to leave first, a key and a row together once. */
-	TArray<FCataclysmSkillChoice> LeftWithTheirWeapon;
+	TArray<FLeftWithItsWeapon> LeftWithTheirWeapon;
 
 	/**
 	 * See `GetBasicAttackWeaponType`. Written by `ChooseBasicAttackWeapon` and `SetBasicAttackWeaponType`, and by nothing

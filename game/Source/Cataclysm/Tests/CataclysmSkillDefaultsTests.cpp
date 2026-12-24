@@ -341,17 +341,16 @@ bool FCataclysmSkillDefaultsTakenOffTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// SD4. A default whose weapon comes off is back on its key with the weapon.
+// SD4. A weapon put on later keeps its keys when the old one comes back.
 // ---------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillDefaultsForgottenTest,
-	"Cataclysm.SkillDefaults.AKeyGetsItsSkillBackWithTheWeaponThatTookIt",
+	"Cataclysm.SkillDefaults.AWeaponPutOnLaterKeepsItsKeysWhenTheOldOneComesBackInTheOtherHand",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * A Demonic Axe alone; a Demonic Dagger worn over it in the same hand, so the Axe comes off and the keys become the
- * Dagger's; then the Axe put on again in the other hand: the keys are the Axe's again, which left them with it. Ruled by the
- * coordinating session on 2026-12-24, for the wand that came back to find another skill on the Ultimate key; until then they
- * stayed the Dagger's. EXCEPT THE KEY THE PLAYER HAS CHOSEN A SKILL FOR MEANWHILE, which keeps that skill.
+ * Dagger's; then the Axe put on again in the other hand: the keys stay the Dagger's, which was put on after the Axe had
+ * left them, or in its place (the owner's "the keys stay as they are"; the coordinating session, 2026-12-24).
  */
 bool FCataclysmSkillDefaultsForgottenTest::RunTest(const FString&)
 {
@@ -368,34 +367,110 @@ bool FCataclysmSkillDefaultsForgottenTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("control: the Dagger over the Axe holds the Dagger's keys"),
 			 EveryWeaponKeyIs(RowsOnKeys(Carrier.Slots), TEXT("Demonic_Dagger_")));
-	const FName DaggerHeavy(TEXT("Demonic_Dagger_Heavy"));
 	if (!WearIn(*this, Carrier, DefaultsWeapon(TEXT("Weapon_Axe"), {Demonic}), ECataclysmGearSlot::Weapon1))
 	{
 		return false;
 	}
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
-	AddInfo(FString::Printf(TEXT("BACK WITH THE AXE: %s"), *Described(Rows)));
-	TestTrue(TEXT("**the Axe back in Weapon1, the keys are the Axe's again**"), EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
+	AddInfo(FString::Printf(TEXT("FORGOTTEN: %s"), *Described(Rows)));
+	TestTrue(TEXT("**the Axe back in Weapon1, the keys are still the Dagger's**"),
+			 EveryWeaponKeyIs(Rows, TEXT("Demonic_Dagger_")));
+	return true;
+}
 
-	// THE SAME, WITH A SKILL PUT ON THE HEAVY KEY BY HAND WHILE THE AXE IS OFF. The Dagger is still in the other hand.
-	FString Reason;
-	if (!WearIn(*this, Carrier, DefaultsWeapon(TEXT("Weapon_Fist"), {Demonic}), ECataclysmGearSlot::Weapon1)
-		|| !TestTrue(TEXT("set-up: with the Axe off the Dagger's heavy attack is chosen for the Heavy key"),
-					 Carrier.State->AssignSkill(ECataclysmAbilitySlot::Heavy, DaggerHeavy, Reason))
-		|| !WearIn(*this, Carrier, DefaultsWeapon(TEXT("Weapon_Axe"), {Demonic}), ECataclysmGearSlot::Weapon1))
+// ---------------------------------------------------------------------------------------------------------------------
+// SD4b. A key gets its skill back with the weapon that took it.
+// ---------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillDefaultsBackTest,
+	"Cataclysm.SkillDefaults.AKeyGetsItsSkillBackWithTheWeaponThatTookIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's wand and shield of 2026-12-23: with the wand off for a second the shield's Fortress took the Ultimate key and
+ * kept it when the wand was back. Ruled by the coordinating session on 2026-12-24: Requiem gets it back, because the shield
+ * was already worn when the wand left. What a weapon put on later brought keeps its key as long as that weapon is worn, and so does a
+ * skill the player has put on a key by hand meanwhile. THE SHIELD HAS NO HEAVY ATTACK HERE, so that a sword brings one.
+ */
+bool FCataclysmSkillDefaultsBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillDefaultsTest;
+	const FCataclysmItem Wand = DefaultsWeapon(TEXT("Weapon_Wand"), {FName(TEXT("Death"))});
+	const FCataclysmItem Shield = DefaultsWeapon(TEXT("Weapon_Shield"), {FName(TEXT("War"))});
+	const FCataclysmItem Sword = DefaultsWeapon(TEXT("Weapon_Sword"), {Demonic});
+	const TCHAR* const OfWand = TEXT("Death_Wand_");
+	const TCHAR* const OfShield = TEXT("War_Shield_");
+	const TCHAR* const OfSword = TEXT("Demonic_Sword_");
+	constexpr ECataclysmGearSlot One = ECataclysmGearSlot::Weapon1;
+	constexpr ECataclysmGearSlot Two = ECataclysmGearSlot::Weapon2;
+
+	enum class ECase { WandOffAndOn, ByHand, SwordStays, SwordGoes };
+	for (const ECase Case : {ECase::WandOffAndOn, ECase::ByHand, ECase::SwordStays, ECase::SwordGoes})
 	{
-		return false;
-	}
-	TMap<ECataclysmAbilitySlot, FName> Chosen = RowsOnKeys(Carrier.Slots);
-	AddInfo(FString::Printf(TEXT("BACK, WITH A CHOICE: %s"), *Described(Chosen)));
-	TestEqual(TEXT("**the key chosen for by hand keeps that skill**"), Chosen[ECataclysmAbilitySlot::Heavy], DaggerHeavy);
-	Chosen.Remove(ECataclysmAbilitySlot::Heavy);
-	for (const TPair<ECataclysmAbilitySlot, FName>& Key : Chosen)
-	{
-		if (Key.Key != ECataclysmAbilitySlot::Aura)
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FDefaultsCarrier Carrier = SpawnDefaultsCarrier(*this, World);
+		const UDataTable* const Loaded = UCataclysmWeaponSkills::LoadGeneratedTable();
+		UDataTable* const NoShieldHeavy = Loaded ? DuplicateObject<UDataTable>(Loaded, GetTransientPackage()) : nullptr;
+		if (!Carrier.IsComplete() || !TestNotNull(TEXT("set-up: a copy of the skill table"), NoShieldHeavy))
 		{
-			TestTrue(*FString::Printf(TEXT("and the %s key has the Axe's again"), *ACataclysmPlayerState::SkillSlotName(Key.Key)),
-					 Key.Value.ToString().StartsWith(TEXT("Demonic_Axe_")));
+			return false;
+		}
+		NoShieldHeavy->RemoveRow(FName(TEXT("War_Shield_Heavy")));
+		Carrier.Slots->SetWeaponSkillTable(NoShieldHeavy);
+
+		// HEAVY, and every other key but the Aura, which every weapon shares.
+		const auto KeysAre = [&](const TCHAR* What, const TCHAR* HeavyOf, const TCHAR* OthersOf)
+		{
+			const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
+			AddInfo(FString::Printf(TEXT("%s: %s"), What, *Described(Rows)));
+			bool bAll = true;
+			for (const TPair<ECataclysmAbilitySlot, FName>& Key : Rows)
+			{
+				const TCHAR* const Of = Key.Key == ECataclysmAbilitySlot::Heavy ? HeavyOf : OthersOf;
+				bAll &= Key.Key == ECataclysmAbilitySlot::Aura || (Of ? Key.Value.ToString().StartsWith(Of) : Key.Value.IsNone());
+			}
+			return TestTrue(What, bAll);
+		};
+
+		if (!WearIn(*this, Carrier, Wand, One) || !WearIn(*this, Carrier, Shield, Two)
+			|| !KeysAre(TEXT("set-up: wand and shield, the wand's skills"), OfWand, OfWand)
+			|| !TakeOff(*this, Carrier, One)
+			|| !KeysAre(TEXT("set-up: the wand off, the shield's, which has no heavy attack"), nullptr, OfShield))
+		{
+			return false;
+		}
+		if (Case == ECase::WandOffAndOn)
+		{
+			WearIn(*this, Carrier, Wand, One);
+			KeysAre(TEXT("**the wand on again, every key has its skill back**"), OfWand, OfWand);
+			continue;
+		}
+		if (Case == ECase::ByHand)
+		{
+			const FName Fortress(TEXT("War_Shield_Ultimate"));
+			FString Reason;
+			TestTrue(TEXT("set-up: Fortress is put on the Ultimate key by hand"),
+					 Carrier.State->AssignSkill(ECataclysmAbilitySlot::Ultimate, Fortress, Reason));
+			WearIn(*this, Carrier, Wand, One);
+			const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
+			TestEqual(TEXT("**what was put there by hand stays**"), Rows[ECataclysmAbilitySlot::Ultimate], Fortress);
+			TestTrue(TEXT("and another key has the wand's again"), Rows[ECataclysmAbilitySlot::Special].ToString().StartsWith(OfWand));
+			continue;
+		}
+		if (!WearIn(*this, Carrier, Sword, One)
+			|| !KeysAre(TEXT("set-up: a sword beside the shield fills the key that was empty"), OfSword, OfShield))
+		{
+			return false;
+		}
+		if (Case == ECase::SwordStays)
+		{
+			WearIn(*this, Carrier, Wand, Two);
+			KeysAre(TEXT("**the wand in the shield's hand: the sword keeps its key, the shield's are the wand's**"), OfSword, OfWand);
+			continue;
+		}
+		if (TakeOff(*this, Carrier, One) && WearIn(*this, Carrier, Wand, One))
+		{
+			KeysAre(TEXT("**the sword off again and the wand on: the wand's**"), OfWand, OfWand);
 		}
 	}
 	return true;

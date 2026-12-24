@@ -19,9 +19,10 @@ whether it was always Restless Spirits: "Others too".
 - **While it is on, its box has a closed border of 3 pixels** at 100% interface size in its damage type's colour, made lighter until it stands out, and a glow
   of 6 pixels inward; both go between 75% and 100% of their strength in 2 seconds. It goes with the skill and not with the key. Nothing else has it: not a
   buff that runs for its time, nor an aura that does.
-- **A key whose skill left with a weapon gets it back when the weapon comes back**, unless the player has put another skill there by hand meanwhile. The
-  owner's shield had put Fortress on the Ultimate key while the wand was off for 1.3 seconds, and Requiem had to be put back by hand. The owner's rule of issue
-  837 stays otherwise: a weapon that goes on or off changes only the keys whose skills it took. What the player chose by hand returned already.
+- **A key whose skill left with a weapon gets it back when the weapon comes back**, if what the game put there in its place came from a weapon that was
+  already worn then, or is gone itself. The owner's shield had put Fortress on the Ultimate key while the wand was off for 1.3 seconds, and Requiem had to be
+  put back by hand. **A skill of a weapon put on later keeps its key as long as that weapon is worn**, and so does one the player has put there by hand
+  meanwhile: the owner's rule of issue 837, "the keys stay as they are", stays for both. What the player chose by hand returned already.
 - **A use that nothing will end any more is ended by the next press, which starts the skill.** So a weapon never has to come off for it, whatever the cause.
   It is looked for when a key is pressed, for that skill and for every skill the press would wait for.
 
@@ -36,6 +37,7 @@ times for a second or more.
 SCREEN: ..." once when a press goes to an open screen.
 
 **TESTS.** `Cataclysm.AuraKey.`, `Cataclysm.AuraBorder.`, `Cataclysm.EverySkillAnswers.` and `Cataclysm.SkillDefaults.AKeyGetsItsSkillBackWithTheWeaponThatTookIt`
+and `Cataclysm.SkillDefaults.AWeaponPutOnLaterKeepsItsKeysWhenTheOldOneComesBackInTheOtherHand`
 
 ---
 

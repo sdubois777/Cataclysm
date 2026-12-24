@@ -3896,12 +3896,13 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 		// they are"): handed over before the fill and remembered again after it, so the next fill keeps every key whose
 		// skill is still in the pool. Only a fill from worn weapons is remembered.
 		//
-		// AND WHAT LEFT A KEY WITH ITS WEAPON FIRST (`DefaultsForTheFill`), so it is back when the weapon is. 2026-12-24.
+		// AND WHAT LEFT A KEY WITH ITS WEAPON (`DefaultsForTheFill`), so it is back when the weapon is. 2026-12-24.
+		const TArray<FCataclysmWeaponSkill> PoolBefore = WeaponSlots->GetSkillPool();
 		WeaponSlots->UseRememberedDefaults(Chooser ? Chooser->DefaultsForTheFill() : TArray<FCataclysmSkillChoice>());
 		WeaponSlots->EquipWeaponTypes(WornTypes);
 		if (Chooser)
 		{
-			Chooser->NoteWhatLeftWithItsWeapon(WeaponSlots->GetSkillPool());
+			Chooser->NoteWhatLeftWithItsWeapon(PoolBefore, WeaponSlots->GetSkillPool());
 			Chooser->RememberDefaults(WeaponSlots->GetAvailableSkills());
 		}
 		return;
@@ -3915,7 +3916,7 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 	WeaponSlots->UseRememberedDefaults(TArray<FCataclysmSkillChoice>());
 	if (Chooser && Expected == ECataclysmWeaponExpected::Yes)
 	{
-		Chooser->NoteWhatLeftWithItsWeapon(TArray<FCataclysmWeaponSkill>());
+		Chooser->NoteWhatLeftWithItsWeapon(TArray<FCataclysmWeaponSkill>(), TArray<FCataclysmWeaponSkill>());
 		Chooser->ForgetRememberedDefaults();
 	}
 
