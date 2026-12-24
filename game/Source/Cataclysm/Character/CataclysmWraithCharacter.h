@@ -59,6 +59,10 @@ public:
 	enum : int32 { PhaseDashAbility = 0, SoulGrabAbility = 1 };
 
 	virtual float AttackReachCm() const override { return DesignedMeleeReachCm; }
+
+	/** Not the Reaper's: its blow is an ability its brain starts by the distance between the two centres (`TheReapersReap`). */
+	virtual bool AttackReachIsAContactReach() const override { return !bIsTheReaper; }
+
 	virtual float SightRadiusCm() const override { return WraithNoticeRadiusCm; }
 	virtual float RoamRadiusCm() const override { return WraithRoamRadiusCm; }
 
@@ -234,14 +238,39 @@ public:
 	// The Reaper, which wears it
 	//
 	// THE OWNER'S RULING OF 2026-11-26: the Wraith art plays The Reaper dungeon modifier, an Abyssal Warden until then.
-	// THE ROW'S OWN WORDS STILL RULE IT: "The embodiment of death slowly stalks the player. If they are hit by his
-	// scythe, they instantly die." It USES NEITHER THE DASH NOR THE PULL, either of which would make a blow that kills
+	// THE ROW'S OWN WORDS STILL RULE IT: "The embodiment of death slowly stalks the player, raising his scythe over a marked
+	// half circle before each blow. If they are hit by his scythe, they instantly die." It USES NEITHER THE DASH NOR THE PULL, either of which would make a blow that kills
 	// outright impossible to escape, and wears Helm2, one of the three helms the owner kept for it. A JUDGEMENT.
 	//
 	// IT WALKS AT HALF THE PLAYER'S CURRENT SPEED AND HUNTS ONLY THE PLAYER, the owner's ruling of 2026-11-28 (issue
 	// #2988): "should move at like 50% of the players movespeed and ONLY target the player. Right now you can distract
 	// it by throwing out a minion or gadget." Until then it walked at the Abyssal Warden's fixed 2.8 metres a second.
+	//
+	// ITS BLOW IS ANNOUNCED, the owner's ruling of 2026-12-23: "He raises the scythe for one second over a marked half
+	// circle. Step out and he misses." Every other Wraith's Reap stays as it is, unmarked and at once.
 	// ----------------------------------------------------------------------
+
+	/** The Reaper's one ability, its scythe: `EnemyAbilities` lists this alone for it, in place of the dash and the pull. */
+	static constexpr int32 TheReapersReap = 0;
+
+	/** The half circle it marks and strikes, from where it stood as it raised the scythe toward where the player was. */
+	static constexpr float ReaperReapRadiusCm = 210.0f;
+	static constexpr float ReaperReapAngleDegrees = 180.0f;
+
+	/** How long the scythe is raised: 0.4 + 2.1 / 3.5 seconds, the Attack Telegraphs rule. */
+	static constexpr float ReaperReapWindUpSeconds = 1.0f;
+
+	static_assert(
+		ReaperReapWindUpSeconds > 0.4f + ReaperReapRadiusCm / 100.0f / 3.5f - 0.005f
+		&& ReaperReapWindUpSeconds < 0.4f + ReaperReapRadiusCm / 100.0f / 3.5f + 0.005f,
+		"The Reaper's wind-up has drifted from the radius it is derived from.");
+
+	/**
+	 * When the scythe comes down in either swing clip, in seconds into it. NOT MEASURED, A GUESS TO BE LOOKED AT ON FILM
+	 * (`tools/reaper_shots.py`, scene `swing`): the pack's clips are played and not read. The clip is slowed so that this
+	 * moment falls on the blow, and runs at its authored speed after it.
+	 */
+	static constexpr float ReaperStrikeSecondsIntoClip = 0.75f;
 
 	/** The Reaper's walk as a share of the player's current walk, read every beat (`FollowThePlayersWalk`). */
 	static constexpr float ReaperShareOfPlayersWalk = 0.5f;
@@ -289,13 +318,22 @@ public:
 	 *  `FollowThePlayersWalk`. Called by `ACataclysmDungeonGameMode::RaiseTheReaper` after the spawn. */
 	void BecomeTheReaper();
 
-	/** Whether this Wraith is the Reaper. Read by tests and by `EnemyAbilities`. */
+	/** Whether this Wraith is the Reaper. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bIsTheReaper = false;
 
 private:
 	/** Skin and glow of the Reaper. Without the pack the skin is left out, and without a renderer the glow is. */
 	void PutOnTheReapersLook();
+
+	/** The Reaper raises its scythe: the swing, slowed until its blow. */
+	void RaiseTheScythe();
+
+	/** And brings it down on whoever stands in the half circle it marked. */
+	void BringTheScytheDown(const FVector& AimedAt);
+
+	/** Where the Reaper stood as it raised the scythe, which is where the half circle was drawn. */
+	FVector ScytheRaisedAt = FVector::ZeroVector;
 
 public:
 
@@ -320,6 +358,10 @@ public:
 	/** How long each scythe swing runs: `Anim_Wraith_Scythe_Attack2` and `_Attack5` are 1.6667 seconds each, read from
 	 *  the assets' `SequenceLength` on 2026-11-26. Played at 1.33 inside the 1.25 second interval. */
 	static constexpr float ReapAnimationSeconds = 1.6667f;
+
+	static_assert(ReaperStrikeSecondsIntoClip < ReapAnimationSeconds
+			&& ReaperStrikeSecondsIntoClip / ReaperReapWindUpSeconds >= 0.2f,
+		"The Reaper's swing comes down after its clip has ended, or would be played slower than any creature's clip is.");
 
 	static_assert(ReapAnimationSeconds / DesignedAttackIntervalSeconds <= 2.5f,
 		"A scythe swing would need a play rate above the 2.5 ceiling to fit the interval.");

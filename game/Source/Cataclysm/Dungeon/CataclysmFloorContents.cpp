@@ -4,11 +4,13 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "Character/CataclysmPlayerCharacter.h"
 
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -16,12 +18,14 @@
 #include "Dungeon/CataclysmSoulEmber.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
+#include "AbilitySystem/CataclysmUntilOver.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEventHorizon.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -66,6 +70,9 @@ namespace
 int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers, bool bKeepTheRulesCreatures)
 {
 	int32 Destroyed = 0;
+
+	// FIRST, WHILE THE ENEMIES STILL STAND: whoever is inside one, hangs over a point or is under the floor comes out where they are.
+	UCataclysmMovementSkill::EndEveryStay(World);
 
 	if (bCarryFollowers)
 	{
@@ -140,6 +147,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// AND THE HOLE THAT WAS DRAWING THEM IN, the enemy modifier Event Horizon's, in every branch: it is not saved, and it
 	// stands where nothing died on the new floor. 2026-12-22.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmEventHorizon>(World);
+	// AND WHAT LIES THERE OF THINGS BROKEN OR USED UP, which stays until the floor is left. A load lays it down again from
+	// what was saved.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmPlacedWreck>(World);
 	// AND EVERY SOUL, WHICH LASTS THE FLOOR AND NO LONGER: Reaper's Embrace's six-piece, ruled 2026-10-17 (#8) and
 	// 2026-10-18 (R7). Beside the drops, the other thing lying on a floor to be picked up, and in both branches: a Soul
 	// follows nobody down the stairs.
@@ -178,6 +188,11 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// AND WHAT A TRAP OR A GADGET CAST THAT IS STILL STRIKING, at a place of the floor that is gone (2026-12-23). No actor,
 	// so it is not among those counted.
 	UCataclysmTriggeredSkill::EndDevicesStrikes(World);
+	// AND WHAT A USE LEFT AT WORK AT A PLACE: a standing cut, a tear, a spear that flies on, an eye (2026-12-23).
+	FCataclysmUntilOver::EndAll(World);
+	// AND WHAT THE BROKEN GROUND IS DRAWN AS, in every branch and before the zones and the terrain below: theirs would otherwise close by
+	// itself, with dust and for three seconds more, on a new floor built at the same coordinates. 2026-12-23.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGroundLook>(World);
 	// NOT ON A SAVE'S RESTORE INSIDE A DUNGEON, which runs after the floor was rebuilt: what is lying there is the
 	// rebuilt floor's, and the zones its creatures left were taken above with them. Issue #753, Group 3a.
 	if (!bKeepTheRulesCreatures || bCarryFollowers)

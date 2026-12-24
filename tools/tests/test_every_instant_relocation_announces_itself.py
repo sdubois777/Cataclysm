@@ -42,6 +42,10 @@ SITES = (
     # Unreal tests check where it stands while inside and where it comes out (Cataclysm.VoidDagger.).
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::FollowTheHost(", 1),
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::LeaveTheHost(", 1),
+    # AND TRADE PLACES BACK AGAIN, both who trade (2026-12-23), AND FOLD SPACE'S TWO PLACES, each enemy put in the other
+    # (2026-12-23). Their Unreal tests check where everyone ends (Cataclysm.VoidHeldEnchantment.).
+    ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::TradeBack(", 2),
+    ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::ChangeTheTwoPlaces(", 1),
     # AND VEILSTEP'S CHAIN, each step behind the next enemy (DTH-DAG-M-6, 2026-12-13). Its Unreal test checks where the
     # chain ends (Cataclysm.VeilstepChain.).
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::ChainOnce(", 1),
@@ -70,6 +74,9 @@ SITES = (
     # an Unreal test that checks where it arrives (Cataclysm.Diver., Cataclysm.Centurion.).
     ("Character/CataclysmDiverCharacter.cpp", "void ACataclysmDiverCharacter::LandTheDive(", 1),
     ("Character/CataclysmCenturionCharacter.cpp", "void ACataclysmCenturionCharacter::ReturnToTheSword(", 1),
+    # AND THE CHAMPION, who appears at his first sword and runs to his second (2026-12-23). Its Unreal test checks where he
+    # starts and ends (Cataclysm.FloorBosses.).
+    ("Character/CataclysmChampionCharacter.cpp", "void ACataclysmChampionCharacter::RunBetweenTheSwords(", 1),
     # THE FRAME BENCHMARK STANDING ITS CHARACTER WHERE THE MOST CREATURES ARE (#3032, 2026-12-21). Development builds
     # only, and only with its command-line switch. No Unreal test: the run itself needs a game that draws.
     ("Dungeon/CataclysmFrameBenchmark.cpp", "bool Begin(", 1),
@@ -161,10 +168,10 @@ def test_the_random_teleport_announces_itself_through_the_component():
 
 
 def test_every_call_is_listed_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty-six, so a new relocation that
+    """THE CONTROL ON THE LIST: every library call in the game is one of the thirty, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 26
+    assert listed == 30
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":

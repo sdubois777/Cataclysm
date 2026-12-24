@@ -327,7 +327,7 @@ def test_a_risen_kind_the_minion_table_lacks_is_refused():
 # Slice DS4: N9 a strike's refund, N13 SpendsAllFervour and ScalingSource=FervourSpent, N15 CashInRadius
 
 REQUIEM = ("Radius=14; Angle=360; Effect=Cripple; EffectMagnitude=40; EffectDuration=6; SpendsAllFervour=1; "
-           "MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=700")
+           "MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=1100")
 
 
 def test_a_strike_returning_its_own_cooldown_is_accepted():

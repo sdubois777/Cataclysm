@@ -28,8 +28,7 @@
  * EACH HAS A CONTROL that the reading is live: a blow somebody did deal is credited as before.
  *
  * PLAIN ACTORS, as `CataclysmConvertedDamageTotalTests.cpp` uses. A plain actor has no regeneration step, so a leech
- * payment is never paid out; what is read is whether one was made. And no movement sample ever reads one, so an
- * enemy told once that it moved stays moving, which lets a bleed laid on it tick.
+ * payment is never paid out; what is read is whether one was made.
  */
 namespace CataclysmConvertedDealtTest
 {
@@ -98,7 +97,7 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNotLeechedTest,
 
 	// A MASOCHIST WITH 10% LIFE LEECH CONVERTS A BLOW OF 100; ONE TICK OF 20 LANDS. Until this change the tick was
 	// credited to its instigator, the Masochist, which leeched 2 from it: one payment. Now it makes none. CONTROL: a
-	// character with the same leech lays an ordinary bleed of 20 a tick on a moving enemy, and its one tick makes one
+	// character with the same leech lays an ordinary bleed of 20 a tick on an enemy, and its one tick makes one
 	// payment.
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -113,7 +112,6 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNotLeechedTest,
 		const FConvertedDealtRig Enemy(World);
 		Masochist.Set(Vital::GetLifeLeechAttribute(), 10.0f);
 		Leecher.Set(Vital::GetLifeLeechAttribute(), 10.0f);
-		Enemy.AbilitySystem->NoteMovedMetres(1.0f);
 		Masochist.ConvertingFromNow();
 		const float Before = Masochist.HealthHeld();
 		if (!TestTrue(TEXT("set-up: the window is open"), Masochist.AbilitySystem->IsConvertingDamageToBleeding())
@@ -184,16 +182,17 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNobodysBlowTest,
 		const FCataclysmLastBlow& ControlBlow = Control.AbilitySystem->GetLastBlow();
 		TestTrue(TEXT("control: the burn's tick is on record"), ControlBlow.IsOnRecord());
 		TestTrue(TEXT("control: and names the enemy as its attacker"), ControlBlow.Attacker.Get() == Enemy.Actor);
+		// DAMAGED AND NOT HIT: a tick is no hit since 2026-12-23, and the record of who damaged whom still has it.
 		TestTrue(TEXT("control: and the enemy is recorded as having struck the control"),
-			Control.AbilitySystem->WasStruckBy(Enemy.AbilitySystem));
+			Control.AbilitySystem->SecondsSinceStruckBy(Enemy.AbilitySystem) >= 0.0f);
 
 		const FCataclysmLastBlow& OwnBlow = Masochist.AbilitySystem->GetLastBlow();
 		TestTrue(TEXT("set-up: the converted tick is on record as the Masochist's last blow"), OwnBlow.IsOnRecord());
 		TestTrue(TEXT("the converted tick names no attacker, so a death by it is credited to nobody"),
 			OwnBlow.Attacker.Get() == nullptr);
 		TestTrue(TEXT("and no dealer"), OwnBlow.DealtBy.Get() == nullptr);
-		TestFalse(TEXT("and the Masochist is not recorded as struck by itself"),
-			Masochist.AbilitySystem->WasStruckBy(Masochist.AbilitySystem));
+		TestTrue(TEXT("and the Masochist is not recorded as struck by itself"),
+			Masochist.AbilitySystem->SecondsSinceStruckBy(Masochist.AbilitySystem) < 0.0f);
 	}
 
 	World->DestroyWorld(false);

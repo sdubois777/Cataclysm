@@ -36,9 +36,15 @@ GAME = ROOT / "game" / "Source" / "Cataclysm"
 #: The functions that displace somebody and are no move of an enemy, by the design document's paragraph.
 NOT_A_MOVE = {
     "UCataclysmSkillEffects::ApplyLaunch": "a launch throws its target straight up and leaves it where it stood",
+    "ACataclysmTerrain::SetBesideTheWall": "whom Upthrust threw straight up comes down beside its wall and not inside it; part of that launch",
     "UCataclysmMovementSkill::CarryEnemiesTo": "Grave Return carries the enemies near its user along with it",
     "UCataclysmMovementSkill::PutTheCarriedBack": "it undoes that carrying before it is done again to where a wall stopped the user",
-    "UCataclysmMovementSkill::ActivateAbility": "Pale Stride and Vesselstep change places with an enemy",
+    "UCataclysmMovementSkill::ActivateAbility": "Pale Stride, Vesselstep and Trade Places change places with an enemy",
+    "UCataclysmMovementSkill::TradeBack": "Trade Places changes places with the same enemy again; no move that counts, ruled 2026-12-23",
+    "UCataclysmMovementSkill::ChangeTheTwoPlaces": (
+        "Fold Space puts those near its two places each where the others stood, as one that changes places does"),
+    "UCataclysmSkillTemplate::ApplyForcedMovementTo": (
+        "it only puts whom a charge carried beside a body it ended inside of; the pull that carried it has noted the move"),
 }
 
 #: What moves an enemy and is no displacement by the shared rule, so the search below cannot find it.
@@ -135,7 +141,7 @@ def test_no_other_pull_measures_the_gap_and_skips(bodies):
     """A caller that shortens a pull to a gap less a constant, or to how much too far off the enemy stands, is one that may
     skip somebody. Each is named above."""
     callers = {name for name, body in bodies.items()
-               if re.search(r"\bApplyPull(?:From)?\([^;]*\b(?:\w*Gap\w*\s*-|TooFar\w*\s*[,)])", body)}
+               if re.search(r"\b(?:ApplyPull(?:From)?|PullAndShowIt)\([^;]*\b(?:\w*Gap\w*\s*-|TooFar\w*\s*[,)])", body)}
     assert callers == set(LEAVES_ONE_ALREADY_THERE) - {"UCataclysmSkillEffects::ApplyPullFrom"}, sorted(callers)
 
 

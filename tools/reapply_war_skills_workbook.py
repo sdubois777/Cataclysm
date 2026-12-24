@@ -254,10 +254,13 @@ ROWS: tuple[WarRow, ...] = (
     # carrying them with you. On arrival, slam them into the ground -- any active trap within 3 meters of the landing
     # point is immediately triggered centered on the slammed enemy." The impaling and the carrying are Nail Down's: a
     # charge capped at one target that drags it to where the charge stops. A charge that arrives at once, which is
-    # what W11 is heard on. Reading 11: skill traps only, through the existing set-off.
+    # what W11 is heard on. Reading 11: skill traps only, through the existing set-off. AND IT RUNS ON PAST THE ENEMY WITH
+    # IT since 2026-12-23 (`PassesThroughEnemies=1`, docs/DECISIONS.md); the cell before it is `replaces`.
     WarRow("Spear", "Movement", "Movement",
-           "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3",
-           needs=("W11",)),
+           "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; "
+           "SetsOffTrapsWithin=3",
+           needs=("W11",),
+           replaces="Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3"),
     # HAYMAKER: "deals massive damage to a single target and knocks them back 4 meters. If the target hits a wall or
     # obstacle they take an additional 100% weapon damage from the impact." The Demonic Fist's Searing Hook's cone and
     # cap, with the impact.
@@ -368,8 +371,10 @@ ROWS: tuple[WarRow, ...] = (
            reword=("Fire a grappling bolt at a surface or enemy within 15 meters. If fired at a surface, you are instantly "
                    "pulled to that location and a trip mine is deployed at your departure point. If fired at an enemy, "
                    "they are pulled to you and land on any active trap at your location.",
-                   "Fire a grappling bolt at a location within 14 meters and pull yourself there, leaving a trip mine at "
-                   "your departure point.")),
+                   # "STRIKING EVERY ENEMY ON YOUR WAY AND" since 2026-12-23: the coordinating session's ruling that the
+                   # text names the strike (docs/DECISIONS.md).
+                   "Fire a grappling bolt at a location within 14 meters and pull yourself there, striking every enemy on "
+                   "your way and leaving a trip mine at your departure point.")),
     # ARTILLERY BARRAGE ("Build as written"): 20 m read as 14 m (the accepted reading 4), and the trap-limit sentence the
     # earlier ruling's "Mines from this ability reserve no Fervour"; the rest verbatim. The marked point is the aim clamped
     # to 14 m (shared piece B, `CastDelay=1`); 18 bolts thrown 0.166 s apart (the last at 2.82 s, within the 3 s) land at

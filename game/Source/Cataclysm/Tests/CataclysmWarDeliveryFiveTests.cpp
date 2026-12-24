@@ -329,6 +329,16 @@ bool FCataclysmWarDeliveryFiveWhirlwindTest::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("LANE %d: and a hit cuts it short exactly when it has not"), Lane),
 				  Spin->CanBeInterruptedByAHit(), !bRow);
 
+		// THE FIRST SWING'S BLEED TAKEN OFF, since it ticks on an enemy that stands still (issue #2929) and only the
+		// swings after the move are asked about below.
+		UCataclysmAbilitySystemComponent* AtCastSystem =
+			Cast<UCataclysmAbilitySystemComponent>(AtCast->GetAbilitySystemComponent());
+		if (!TestNotNull(TEXT("set-up: the ability system of the enemy at the cast"), AtCastSystem))
+		{
+			return false;
+		}
+		AtCastSystem->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(UCataclysmDebuffs::BleedTag()));
+
 		User->SetActorLocation(Origin + FVector(30.0f * M, 0.0f, User->GetActorLocation().Z));
 		const int32 SwingsAtTheMove = Spin->SwingsMade;
 		RunUntil(World, [Spin]() { return !Spin->IsActive(); }, 6.0f);

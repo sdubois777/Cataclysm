@@ -257,7 +257,7 @@ CATACLYSM_FEAR_TEST(FCataclysmFearedPlayerTest,
 	TestTrue(TEXT("set-up: unfeared, the player may swing"), UCataclysmBasicAttack::MaySwing(Player));
 	TestTrue(TEXT("and is walked nowhere"), Fear::FleeDirectionFor(Player).IsNearlyZero());
 
-	if (!TestTrue(TEXT("Funereal Procession's two-second fear lands on the player"),
+	if (!TestTrue(TEXT("a two-second fear lands on the player"),
 				  Fear::ApplyFear(Source, Player, 2.0f, Source->GetActorLocation())))
 	{
 		return false;

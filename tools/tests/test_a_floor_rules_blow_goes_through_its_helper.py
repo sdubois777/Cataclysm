@@ -38,7 +38,7 @@ GROUND_ZONE_INITIALISER = f"Cast<ACataclysmFloorHazardSource>(Source)?{HELPER_CA
 
 # HOW MANY DELIVERIES EACH FILE DECLARES FOR A FLOOR RULE'S BLOW, as the sweep of 2026-12-03 counted them. A new rule
 # that deals a blow raises the count here, and the check then says which file moved.
-LEDGER = {GAME_MODE: 19, GROUND_ZONE: 1}
+LEDGER = {GAME_MODE: 18, GROUND_ZONE: 1}
 
 FLAGS = (
     "bCannotCriticallyStrike",

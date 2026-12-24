@@ -276,7 +276,6 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	{
 		return;
 	}
-	const bool bFirst = UCataclysmMadness::TakeTheFirstHit(Notice.Target, Hitter);
 	// A BLOW RETURNED FOR A BLOW TAKEN IS NO HIT OF THE CHARACTER'S, unless Reciprocity makes it strike as one.
 	if ((Notice.bRetaliation && !Notice.bReturnedAsAHit)
 		|| (StatOf(Hitter, FirstGlanceStat) <= 0.0f && StatOf(Hitter, SteadySecondsStat) <= 0.0f
@@ -290,7 +289,8 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	Hit.DealtBy = Notice.DealtBy;
 	Hit.Sent = Notice.Sent * (Notice.bCritical ? Notice.CritMultiplier / 100.0f : 1.0f);
 	Hit.SkillRow = Notice.SkillRowToCredit;
-	Hit.bFirst = bFirst;
+	// THE FIRST HIT AS EVERY ROW ABOUT ONE MEANS IT, the mark `first_hit_dealt` is raised on. One meaning since 2026-12-23.
+	Hit.bFirst = Notice.bFirstFromAttacker;
 	Hit.bCould = Could(Hitter, Notice.Target);
 	Hit.bWasMad = UCataclysmTeams::IsMaddened(Notice.Target);
 	Hit.bWasFrightened = UCataclysmFear::IsFeared(Notice.Target);

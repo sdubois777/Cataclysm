@@ -1894,8 +1894,12 @@ FString UCataclysmForgeLayout::DismantleTeachesWords(int32 KnownTier, int32 Taug
 								  : FString::Printf(TEXT("known tier %d"), KnownTier);
 }
 
-FString UCataclysmForgeLayout::DismantleEnchantmentWords(bool bLearnable, bool bKnown)
+FString UCataclysmForgeLayout::DismantleEnchantmentWords(bool bLearnable, bool bKnown, bool bWaitsForItsLook)
 {
+	if (bWaitsForItsLook)
+	{
+		return FString(TEXT("not in the game yet"));
+	}
 	return !bLearnable ? FString(TEXT("a set's: never learned")) : bKnown ? FString(TEXT("known")) : FString(TEXT("new"));
 }
 
@@ -1945,9 +1949,14 @@ TArray<FCataclysmCraftLine> UCataclysmForgeLayout::DismantleLinesFor(const FCata
 	{
 		const TArray<FString> Halves = UCataclysmItemTooltip::EnchantmentLines(Pair, PositiveTable, NegativeTable);
 		const FString Benefit = Halves.IsEmpty() ? Pair.Positive.ToString() : Halves[0];
+		const FCataclysmEnchantmentRow* Row = PositiveTable
+			? PositiveTable->FindRow<FCataclysmEnchantmentRow>(Pair.Positive, TEXT("UCataclysmForgeLayout::DismantleLinesFor"),
+															   /*bWarnIfRowMissing=*/false)
+			: nullptr;
 		Lines.Add(Line(TEXT("Enchantment ") + Benefit,
 					   DismantleEnchantmentWords(UCataclysmForge::IsLearnableEnchantment(Pair.Positive, PositiveTable),
-												 LearnedEnchantments.Contains(Pair.Positive))));
+												 LearnedEnchantments.Contains(Pair.Positive),
+												 Row != nullptr && Row->WaitsForItsLook)));
 	}
 	if (Lines.Num() == Before)
 	{

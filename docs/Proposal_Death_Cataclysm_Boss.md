@@ -155,7 +155,7 @@ in `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` on `origin/devel
 | # | Where | How the code says it |
 |---|---|---|
 | 1 | The exit of every boss floor of an ordinary dungeon: every floor of an Elite dungeon and the last floor of the others, at the Boss rung. One class serves every Cataclysm's dungeons | `ClassFor(ECataclysmDungeonCreature::Gatekeeper)` returns `ACataclysmGatekeeperCharacter`; `PopulationRungFor` places it at the Boss rung (issue #3047); in a Horde dungeon it comes in a wave and is noted as the floor's boss in `ContinueTheWaveArriving` |
-| 2 | A Rift, the Quest dungeon Demonic sends. It is an Elite dungeon, so every floor has one, and the last floor's is the boss the Rift's seal waits for | `IsARift()`, `NoteTheRiftBoss` |
+| 2 | A Rift, the Quest dungeon Demonic sends. It was an Elite dungeon when this was written, so every floor had one; since 2026-12-23 it is Sacrificial (issue #3028) and only the last floor has one, the boss the Rift's seal waits for | `IsARift()`, `NoteTheRiftBoss` |
 | 3 | A lair, the Quest dungeon Death sends. The Gatekeeper of the last floor's last wave is made the Cursed Abomination | `IsALair()`, `MakeTheCursedAbomination` |
 | 4 | Death's and War's Cataclysm arenas | `CataclysmBossClassFor` returns the Psyker for Demonic and the Gatekeeper for the rest |
 | 5 | The sandbox level's `SpawnGatekeepers` | `ACataclysmGameMode` |

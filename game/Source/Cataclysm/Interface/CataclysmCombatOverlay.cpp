@@ -23,6 +23,8 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Dungeon/CataclysmFunerealProcession.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -497,7 +499,9 @@ bool UCataclysmCombatOverlay::DrawsNoHealthBar(const AActor* Actor)
 	{
 		return !Stone->IsActive();
 	}
-	return Actor != nullptr && Actor->IsA<ACataclysmSarcophagusCharacter>();
+	// NOR DOES A FLOWER THAT SENT ITS LAST WAVE, which nobody can strike any more.
+	const ACataclysmFloorSourceCharacter* Source = Cast<ACataclysmFloorSourceCharacter>(Actor);
+	return Source && (Source->IsA<ACataclysmSarcophagusCharacter>() || Source->IsOnlyALook());
 }
 
 bool UCataclysmCombatOverlay::IsOverheadBarCandidate(
@@ -1005,6 +1009,28 @@ FString UCataclysmCombatOverlay::VoidlingTextFor(const AActor* Actor)
 		: FString();
 }
 
+FString UCataclysmCombatOverlay::ProcessionTextFor(const AActor* Actor)
+{
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Actor);
+	if (!Creature || UCataclysmSkillEffects::IsDead(Creature))
+	{
+		return FString();
+	}
+	if (Creature->bIsAPoleBearer)
+	{
+		return TEXT("Pole-Bearer");
+	}
+	return Creature->IsA<ACataclysmProcessionCoffinCharacter>() && !Creature->bCannotBeHurt ? FString(TEXT("Coffin"))
+																							 : FString();
+}
+
+FString UCataclysmCombatOverlay::SupplyWagonTextFor(const AActor* Actor)
+{
+	return Actor && Actor->IsA<ACataclysmSupplyWagonCharacter>() && !UCataclysmSkillEffects::IsDead(Actor)
+		? FString(TEXT("Supply Wagon"))
+		: FString();
+}
+
 FString UCataclysmCombatOverlay::HeadstoneTextFor(const AActor* Actor)
 {
 	const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Actor);
@@ -1325,6 +1351,7 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 	TArray<FString> Parts;
 	for (const FString& Part :
 		 {BoltedTextFor(Actor), SecondSelfTextFor(Actor), HarbingerTextFor(Actor), SealBearerTextFor(Actor), RisenTextFor(Actor), GuideTextFor(Actor),
+		  ProcessionTextFor(Actor), SupplyWagonTextFor(Actor),
 		  ChorusTextFor(Actor), BloomTextFor(Actor), HeadstoneTextFor(Actor),
 		  SpireTextFor(Actor), BeaconTextFor(Actor), VeinTextFor(Actor), VoidlingTextFor(Actor),
 		  SarcophagusTextFor(Actor), DemonPrinceTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),

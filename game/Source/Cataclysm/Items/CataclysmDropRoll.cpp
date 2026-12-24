@@ -1772,6 +1772,11 @@ void UCataclysmDropRoll::EnchantmentCandidatesFor(const UDataTable* Table,
 			{
 				return;
 			}
+			// NOR IS ONE WHOSE PICTURE IS NOT IN THE GAME YET. See `FCataclysmEnchantmentRow::WaitsForItsLook`.
+			if (Row.WaitsForItsLook)
+			{
+				return;
+			}
 			// THE SLOT'S RULE AND, SINCE #2882, WHAT THE ITEM FAVOURS: a skill-specific row this item may not roll
 			// weighs 0 and is not a candidate at all, so a band holding only such rows is empty, as a band with no rows
 			// written is.
@@ -2052,8 +2057,9 @@ void UCataclysmDropRoll::EnchantmentRowsPerBand(const UDataTable* Table, int32 S
 	Table->ForeachRow<FCataclysmEnchantmentRow>(TEXT("EnchantmentRowsPerBand"),
 		[&OutRowsPerBand](const FName&, const FCataclysmEnchantmentRow& Row)
 		{
-			// THE ROWS A DRAW CAN PRICE, as `EnchantmentCandidatesFor` reads them: not a set's, and a whole 1 to 4.
-			if (Row.EnchantmentType.Equals(TEXT("Set"), ESearchCase::IgnoreCase)
+			// THE ROWS A DRAW CAN PRICE, as `EnchantmentCandidatesFor` reads them: not a set's, not one that waits for its
+			// look, and a whole 1 to 4.
+			if (Row.EnchantmentType.Equals(TEXT("Set"), ESearchCase::IgnoreCase) || Row.WaitsForItsLook
 				|| EnchantmentDrawWeight(Row.Weight) <= 0.0f)
 			{
 				return;

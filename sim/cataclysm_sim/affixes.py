@@ -2215,15 +2215,19 @@ def max_damage_types(hands: int) -> int:
 #: the arc is the animation and the reach is the power. Every angle below is the
 #: weapon's own Heavy angle from `game/Data/WeaponSkills.csv`.
 #:
-#: THAT LANDS ON EXACTLY 0.6 x THE DESIGNED HEAVY RADIUS for all ten weapons that
-#: have a designed Heavy to check against -- eight Strikes and the Staff and Wand
-#: Projectiles -- verified to three decimals by two derivations that were not
+#: THAT LANDS ON EXACTLY 0.6 x THE DESIGNED HEAVY RADIUS for the eight Strikes that
+#: have a designed Heavy to check against, verified to three decimals by two
+#: derivations that were not
 #: fitted to each other. So every one of those basics covers 36% of its Heavy's
 #: area, since 0.6 squared is 0.36 and the angle is untouched.
 #:
-#: THREE ARE JUDGEMENTS WITH NOTHING TO CHECK AGAINST. The Spear, the Crossbow
-#: and the two-handed Crossbow have no designed Heavy of any shape anywhere in
-#: the matrix, so 3.3, 10 and 12 could not be cross-checked. Issue #524.
+#: THE SPEAR'S 3.3 IS A JUDGEMENT WITH NOTHING TO CHECK AGAINST: no designed Heavy
+#: of any shape existed for it when it was chosen. Issue #524.
+#:
+#: THE FOUR RANGED ONES ARE 12 m (Staff, Wand) AND 14 m (both Crossbows) SINCE
+#: 2026-12-23, issue #2948; they were 7.2, 8.4, 10 and 12. From the middle of the
+#: screen to its side edge is 8 m, and Path of Exile and Diablo III let a basic shot
+#: fly about 1.8 times that distance. No basic attack reaches farther than 14 m; four skills reach 15.
 #:
 #: NO RIDERS, ON ANY OF THEM. A basic attack is 100% weapon damage and nothing
 #: else, which is what makes it the anchor every other slot is measured against.
@@ -2248,10 +2252,10 @@ BASIC_ATTACKS: dict[str, tuple[str, str]] = {
     "Greatsword":  ("Strike",     "Radius=2.7; Angle=140; MaxTargets=1"),
     "Whip":        ("Strike",     "Radius=3; Angle=45; MaxTargets=1"),
     "Spear":       ("Strike",     "Radius=3.3; Angle=40; MaxTargets=1"),
-    "Staff":       ("Projectile", "Range=7.2; Radius=0.9; Pierce=0; Speed=2000"),
-    "Wand":        ("Projectile", "Range=8.4; Radius=0.6; Pierce=0; Speed=2600"),
-    "Crossbow":    ("Projectile", "Range=10; Radius=0.4; Pierce=0; Speed=2400"),
-    "2H Crossbow": ("Projectile", "Range=12; Radius=0.9; Pierce=0; Speed=1800"),
+    "Staff":       ("Projectile", "Range=12; Radius=0.9; Pierce=0; Speed=2000"),
+    "Wand":        ("Projectile", "Range=12; Radius=0.6; Pierce=0; Speed=2600"),
+    "Crossbow":    ("Projectile", "Range=14; Radius=0.4; Pierce=0; Speed=2400"),
+    "2H Crossbow": ("Projectile", "Range=14; Radius=0.9; Pierce=0; Speed=1800"),
     # The Shield is deliberately absent. It is a one-handed weapon that grants no
     # attack damage, so there is no hit to compose from it. Issue #619.
 }

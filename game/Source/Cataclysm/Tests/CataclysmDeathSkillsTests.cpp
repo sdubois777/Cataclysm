@@ -719,11 +719,12 @@ bool FCataclysmDeathSkillsOwnGroundKeepsTheCurseTest::RunTest(const FString&)
 	}
 
 	FDeathSkillFighter Fleer(World, FVector::ZeroVector);
-	FDeathSkillFighter AtArrival(World, FVector(9.0f * DeathSkillMetre, 0.0f, 0.0f));
+	// BEHIND IT: the skill slips backward, and with no aim that is away from where its user faces.
+	FDeathSkillFighter AtArrival(World, FVector(-9.0f * DeathSkillMetre, 0.0f, 0.0f));
 	UCataclysmMovementSkill* FoulWake = GrantDeathSkill<UCataclysmMovementSkill>(
 		Fleer.AbilitySystem, Fleer.Actor, ECataclysmAbilitySlot::Movement,
 		TEXT("Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; GroundDuration=6; GroundPercent=16.7; "
-			 "Effect=Shred"),
+			 "GroundAtStartOnly=1; Effect=Shred; Backward=1"),
 		TEXT("Foul Wake"));
 	if (!TestNotNull(TEXT("set-up: Foul Wake's cell is granted"), FoulWake))
 	{
@@ -1131,7 +1132,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 	// EVERY HEAVY'S DAMAGE PERCENT IS 2026-12-16'S, when Heavy skills lost their cooldowns and each one's damage was set
 	// from its use time (`tools/apply_heavy_no_cooldown_2026_12_16.py`): Soul Lash 233 to 225, Reaping Arc 252 to 280,
 	// Gravebell 197 to 240, Marrow Lance 132 to 143, Grim Swath 208 to 244, Hungering Soul 275 to 281, Mercy Stroke 281
-	// to 348, Gravetouch 278 to 279 and Coffin Nail 297 to 299.
+	// to 348, Gravetouch 278 to 279 (278 again since 2026-12-23, issue #2929) and Coffin Nail 297 to 299.
 	const FDeathRowDrafted Rows[] = {
 		{TEXT("Greatsword"), ESlot::Support, TEXT("Grave Muster"), EShape::Aura, 8.0f, 0.0f, -1.0f, TEXT("Cripple"), 20.0f,
 		 TEXT(""), false, 0.0f},
@@ -1173,7 +1174,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		{TEXT("Staff"), ESlot::Ultimate, TEXT("Bone Choir"), EShape::Summon, 5.0f, 12.0f, 300.0f, TEXT("Cripple"), 20.0f,
 		 TEXT(""), false, 10.0f, /*bPermanent=*/true, /*bDetonates=*/false, /*bCommandStrike=*/false,
 		 /*bMinionsLayEffect=*/true},
-		{TEXT("Wand"), ESlot::Movement, TEXT("Grave Return"), EShape::Movement, 3.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
+		{TEXT("Wand"), ESlot::Movement, TEXT("Grave Return"), EShape::Movement, 3.0f, 14.0f, 150.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true},
 		{TEXT("Fist"), ESlot::Movement, TEXT("Severing Rush"), EShape::Movement, 2.0f, 12.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT("Bleed"), false, 0.0f},
@@ -1205,7 +1206,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 false, 2.0f},
 		{TEXT("Wand"), ESlot::Support, TEXT("Soul Snare"), EShape::Debuff, 4.0f, 14.0f, -1.0f, TEXT("Shred"), 15.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Wand"), ESlot::Ultimate, TEXT("Requiem"), EShape::Strike, 14.0f, 0.0f, 250.0f, TEXT("Cripple"), 40.0f,
+		{TEXT("Wand"), ESlot::Ultimate, TEXT("Requiem"), EShape::Strike, 14.0f, 0.0f, 400.0f, TEXT("Cripple"), 40.0f,
 		 TEXT(""), false, 0.0f},
 		{TEXT("Fist"), ESlot::Support, TEXT("Hemlock"), EShape::SelfBuff, 0.0f, 0.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT("Poison"), false, 0.0f},
@@ -1218,7 +1219,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		// SLICE DS5.
 		{TEXT("Staff"), ESlot::Movement, TEXT("Wraithwalk"), EShape::Movement, 1.5f, 12.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 279.0f, TEXT(""), 0.0f, TEXT("Bleed"),
+		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 278.0f, TEXT(""), 0.0f, TEXT("Bleed"),
 		 false, 0.0f},
 		{TEXT("Spear"), ESlot::Special, TEXT("Soul Lance"), EShape::Projectile, 1.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
@@ -1346,7 +1347,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT(""), TEXT("")},
 		{TEXT("Wand"), ESlot::Support, TEXT(""), false, TEXT(""), 0.0f, 0.0f, 0.0f, false, 0.0f, 0, false, 0.0f, 0.0f,
 		 TEXT("Rise"), TEXT("Wisp")},
-		{TEXT("Wand"), ESlot::Ultimate, TEXT(""), true, TEXT("FervourSpent"), 1.0f, 700.0f, 0.0f, false, 0.0f, 0, false,
+		{TEXT("Wand"), ESlot::Ultimate, TEXT(""), true, TEXT("FervourSpent"), 1.0f, 1100.0f, 0.0f, false, 0.0f, 0, false,
 		 0.0f, 0.0f, TEXT(""), TEXT("")},
 		{TEXT("Fist"), ESlot::Support, TEXT(""), false, TEXT(""), 0.0f, 0.0f, 0.0f, false, 0.0f, 0, true, 0.0f, 0.0f,
 		 TEXT(""), TEXT("")},
@@ -2895,8 +2896,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsGraveReturnTest,
 
 /**
  * The Wand's Grave Return, its own row: "Leave a shade of yourself where you stand. For 8 seconds you may return to it
- * from anywhere within 14 meters. As you arrive it bursts, throwing every enemy within 3 meters 3 meters back, and every
- * minion of yours within it explodes too." N3 at a return. The first press leaves the shade at the origin and explodes
+ * from anywhere within 14 meters. As you arrive it bursts for 150% weapon damage, throwing every enemy within 3 meters 3 meters
+ * back, and every minion of yours within it explodes too." N3 at a return. The first press leaves the shade at the origin and explodes
  * nothing; the caster is moved 10 m along +X; the second press returns it to the origin, where the caster's minion
  * nearly 2 m from the shade explodes and its minion 5 m from it, beyond the 3 m, stands.
  */
@@ -5293,16 +5294,16 @@ bool FCataclysmDeathSkillsSoulSnareKeepsToItsRadiusTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsRequiemTest,
-	"Cataclysm.DeathSkills.RequiemSpendsEveryFervourStrikesHarderForWhatItSpentToSevenHundredAndCripplesByForty",
+	"Cataclysm.DeathSkills.RequiemSpendsEveryFervourStrikesHarderForWhatItSpentToElevenHundredAndCripplesByForty",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The Wand's Requiem, its own row: "Sing the requiem and spend every Fervour you hold, the Ultimate's 50 among it. A
- * wave of grave-cold rolls out 14 meters for 250% weapon damage, 1% more for every Fervour spent, to at most 700%, and
+ * wave of grave-cold rolls out 14 meters for 400% weapon damage, 1% more for every Fervour spent, to at most 1100%, and
  * Cripples everything it touches, 40% slower for 6 seconds." Each press a fresh singer and a creature 2 m off, 100 m
- * apart, read as ratios of the health taken. At 50 Fervour it spends all 50 (375%), THE CONTROL the others are read
- * against; at 100 it spends all 100 and the pool is empty (500%, 4/3 as hard); at a pool of 200 it spends all 200 and
- * strikes for its 700% ceiling (28/15 as hard), where its rate would make 750%. A creature 13 m off is Crippled at 40
+ * apart, read as ratios of the health taken. At 50 Fervour it spends all 50 (600%), THE CONTROL the others are read
+ * against; at 100 it spends all 100 and the pool is empty (800%, 4/3 as hard); at a pool of 200 it spends all 200 and
+ * strikes for its 1100% ceiling (11/6 as hard), where its rate would make 1200%. A creature 13 m off is Crippled at 40
  * for 6 s, and one 15 m off, beyond the wave, is untouched.
  */
 bool FCataclysmDeathSkillsRequiemTest::RunTest(const FString&)
@@ -5356,14 +5357,14 @@ bool FCataclysmDeathSkillsRequiemTest::RunTest(const FString&)
 	const float AtHundred = SingAt(100.0f, 100.0f, SpentAtHundred, LeftAtHundred);
 	TestEqual(TEXT("at 100 it spent all 100, the Ultimate's 50 among it"), SpentAtHundred, 100.0f, DeathSkillAllowance);
 	TestEqual(TEXT("and the pool is empty"), LeftAtHundred, 0.0f, DeathSkillAllowance);
-	TestEqual(TEXT("and it struck 4/3 as hard: 500% against 375%"), AtHundred / AtFifty, 500.0f / 375.0f,
+	TestEqual(TEXT("and it struck 4/3 as hard: 800% against 600%"), AtHundred / AtFifty, 800.0f / 600.0f,
 			  DeathSkillAllowance);
 
 	float SpentAtCeiling = -1.0f;
 	float LeftAtCeiling = -1.0f;
 	const float AtCeiling = SingAt(200.0f, 200.0f, SpentAtCeiling, LeftAtCeiling);
 	TestEqual(TEXT("at a pool of 200 it spent all 200"), SpentAtCeiling, 200.0f, DeathSkillAllowance);
-	TestEqual(TEXT("and struck for its 700% ceiling, not the 750% its rate makes"), AtCeiling / AtFifty, 700.0f / 375.0f,
+	TestEqual(TEXT("and struck for its 1100% ceiling, not the 1200% its rate makes"), AtCeiling / AtFifty, 1100.0f / 600.0f,
 			  DeathSkillAllowance);
 
 	// THE WAVE'S REACH AND ITS CRIPPLE.
@@ -5980,6 +5981,54 @@ bool FCataclysmDeathSkillsWoundBurstsTest::RunTest(const FString&)
 	DeathSkillKillCreature(Closed);
 	TestEqual(TEXT("control: a death after the wound closed bursts nothing"), DeathSkillHealthLost(BesideClosed), 0.0f,
 			  DeathSkillAllowance);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRowAreasExplosionTest,
+	"Cataclysm.RowAreas.AWoundsBurstReachesTwiceAsFarWithTwiceTheAreaOfEffect",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Gravetouch's burst states 4 m. With twice the area of effect it reaches a creature 6 m from the one that died, and not
+ * one 9 m from it. Ruled 2026-12-23, though its skill has no area tag; see `FCataclysmRowAreas`.
+ */
+bool FCataclysmRowAreasExplosionTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FDeathSkillFighter Caster(World, FVector::ZeroVector);
+	FDeathSkillCreature Wounded(World, FVector(1.5f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FDeathSkillCreature Within(World, FVector(1.5f * DeathSkillMetre, 6.0f * DeathSkillMetre, 0.0f),
+							   ECataclysmTeam::Monsters);
+	FDeathSkillCreature Beyond(World, FVector(1.5f * DeathSkillMetre, -9.0f * DeathSkillMetre, 0.0f),
+							   ECataclysmTeam::Monsters);
+	UCataclysmStrikeSkill* Touch = GrantDeathSkill<UCataclysmStrikeSkill>(
+		Caster.AbilitySystem, Caster.Actor, ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; BurstPercentOfMaximumHealth=10; "
+			 "OnDeathRange=4"),
+		TEXT("A wounding touch"));
+	if (!TestNotNull(TEXT("set-up: the touch is granted"), Touch))
+	{
+		return false;
+	}
+	Touch->DamagePercentOverride = 100.0f;
+	Caster.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(), 200.0f);
+	Touch->SwingOnce();
+	if (!TestTrue(TEXT("set-up: it wounds its creature alone"), DeathSkillCarriesAilment(Wounded.Actor, TEXT("Bleed"))
+				  && DeathSkillHealthLost(Within) == 0.0f && DeathSkillHealthLost(Beyond) == 0.0f))
+	{
+		return false;
+	}
+	DeathSkillKillCreature(Wounded);
+	TestTrue(TEXT("**the burst strikes the creature 6 m from the one that died**"), DeathSkillHealthLost(Within) > 0.0f);
+	TestEqual(TEXT("and not the one 9 m from it"), DeathSkillHealthLost(Beyond), 0.0f, DeathSkillAllowance);
 	return true;
 }
 

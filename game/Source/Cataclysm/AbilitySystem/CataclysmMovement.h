@@ -8,6 +8,7 @@
 
 class AActor;
 class ACataclysmCharacterBase;
+class UWorld;
 
 /**
  * Whether a character is moving, how long it has stood still, and how far it
@@ -158,7 +159,7 @@ public:
 	 * Smoke Bomb's blink into its cloud (WAR-DAG-P-4) makes it; the movement skill's own Leap and Blink make the same
 	 * three steps in `UCataclysmMovementSkill::ActivateAbility`.
 	 */
-	static void BlinkThroughEnemies(AActor* Mover, const FVector& Delta);
+	static void BlinkThroughEnemies(AActor* Mover, const FVector& Delta, bool bCrossesTheEdge = false);
 
 	/**
 	 * `BlinkThroughEnemies` for a move the player did not choose: Soul Lash's drag (DTH-WHP-H-2) and the step of each turn
@@ -249,6 +250,43 @@ public:
 	 * been moved at all. Noted here as an instant relocation, as `PlaceBesideInSight` is.
 	 */
 	static bool PlaceBehindInSight(AActor* Mover, const AActor* Creature);
+
+	// ------------------------------------------------------------------------------------------------------------------
+	// A FLOOR WITH A DEPTH: the Void's town, and War's field, whose trenches and whose plain below count as one
+	// (`docs/DECISIONS.md`, 2026-12-23). Its ground ends at an edge that stops
+	// every body, and a leap or a blink that lands on ground may cross it. On every other floor each of these answers as
+	// if there were ground everywhere, and changes nothing.
+	// ------------------------------------------------------------------------------------------------------------------
+
+	/** The nearest place to `Point` with ground under it, `InsideCm` from where the ground ends. */
+	static FVector NearestGround(const UWorld* World, const FVector& Point, float InsideCm);
+
+	/** Whether `Point` has ground under it. */
+	static bool IsOnGround(const UWorld* World, const FVector& Point);
+
+	/** Whether the floor in `World` has a depth at all. */
+	static bool HasADepth(const UWorld* World);
+
+	/**
+	 * Where a leap or a blink from `From` toward `InOutEnd` is aimed: there, unless that is over the depth, and then on the
+	 * nearest ground within `ReachCm`. A HOUSE, A WALL OR ANOTHER SOLID THING IS LEFT ALONE, as on every other floor: the
+	 * move is stopped by it, is paid for and strikes where it ends. FALSE WHEN THE NEAREST GROUND IS WHERE THE MOVER
+	 * STANDS: then the move does not happen, and a caller asks this before anything is paid.
+	 */
+	static bool LandingInReach(const AActor* Mover, const FVector& From, float ReachCm, FVector& InOutEnd);
+
+	/**
+	 * `MoveWithoutSticking` FOR A LEAP OR A BLINK, which the edge of the ground does not stop and a house does. A body the
+	 * house stopped over the depth is put on the nearest ground with no solid thing between, so never behind the house. A
+	 * run, a dash, a push, a pull and a drag are not this.
+	 */
+	static bool LeapWithoutSticking(AActor* Actor, const FVector& Delta);
+
+	/** Lets `Actor` pass the edge of the ground until it is called again with false: a blink that flies. */
+	static void LetCrossTheEdge(AActor* Actor, bool bMayCross);
+
+	/** How little a leap may move its user and still be one. Shorter than this, the ground in reach is where they stand. */
+	static constexpr float LeastLeapCm = 50.0f;
 
 	/** How far apart two touching capsules are put behind a creature, past their two radii. */
 	static constexpr float BehindGapCm = 5.0f;

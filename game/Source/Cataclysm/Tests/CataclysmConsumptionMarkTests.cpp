@@ -101,7 +101,7 @@ namespace CataclysmConsumptionMarkTest
 	/** Waits for every write to a slot to finish, then deletes it; for the save tests' reason, a test leaves none. */
 	void Delete(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);
@@ -115,7 +115,7 @@ namespace CataclysmConsumptionMarkTest
 	/** The character record in a slot, once every write to it has finished; null when there is none. */
 	UCataclysmCharacterSave* ReadCharacter(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);

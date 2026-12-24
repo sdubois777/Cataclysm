@@ -11,10 +11,23 @@ enum class ECataclysmMovementPart : uint8
 {
 	/** As the use begins. A strike's blow waits for this clip's marker. */
 	Start,
+	/** The way of a leap through the air, or of a charge without a duration, fitted to the time it takes (`UCataclysmMovementSkill::LeapSeconds`). */
+	Air,
 	/** At each strike of a skill that strikes many times. Several rows are played in turn. */
 	Again,
 	/** As a skill that carried the user somewhere, or that lasted, has ended. */
 	End,
+	// IN PLACE OF `Start`, 2026-12-23, for a strike that an enchantment or a node has widened. A skill with no row for it begins as always.
+	/** To half a circle before the user: a level sweep from far right to far left. */
+	Wide,
+	/** To a whole circle: once round on the spot. */
+	Round,
+	/**
+	 * FOR AS LONG AS A SKILL LASTS, 2026-12-23: a buff's stance, or how a charge is run. The whole clip over and over, at the speed it was made,
+	 * so its last pose must be its first. It begins when `Start` is over, or at once without one, comes back when another movement of the
+	 * body is over, and is let go of however the skill ends. `End` follows when nothing else moves the body then.
+	 */
+	Held,
 };
 
 /** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */
@@ -41,7 +54,7 @@ enum class ECataclysmMovementHand : uint8
 	Both,
 };
 
-/** One movement of one skill. The rows are in `CataclysmSkillMovements.cpp`. */
+/** One movement of one skill. The rows are in `CataclysmSkillMovements<type>.cpp`, one file for each damage type. */
 struct FCataclysmSkillMovement
 {
 	/** The row of `game/Data/WeaponSkills.csv`. */
@@ -83,4 +96,12 @@ struct CATACLYSM_API FCataclysmSkillMovements
 
 	/** The clip at a path, asked of the disk once and kept, or null. */
 	static UAnimSequence* ClipAt(const TCHAR* Path);
+
+	/** FOR TESTS ONLY. While one of these lives its rows are the table: for a part no skill has a movement for yet. */
+	struct CATACLYSM_API FScopedTestRows
+	{
+		explicit FScopedTestRows(TArray<FCataclysmSkillMovement>&& InRows);
+		~FScopedTestRows();
+		TArray<FCataclysmSkillMovement> Rows;
+	};
 };

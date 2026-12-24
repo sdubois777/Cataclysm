@@ -781,7 +781,7 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerWadeInTest,
 	const UCataclysmAbilitySystemComponent* Its =
 		Cast<UCataclysmAbilitySystemComponent>(Near->GetAbilitySystemComponent());
 	TestTrue(TEXT("**nor the player's first blow on the enemy, which its first hit still is**"),
-			 Its && !Its->WasStruckBy(Player.System));
+			 Its && !Its->WasHitBy(Player.System));
 	return true;
 }
 

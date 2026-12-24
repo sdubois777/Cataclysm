@@ -7,8 +7,10 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -33,6 +35,7 @@
 // For walking the level's patches to answer whether a character is standing in
 // one of its own. Issue #1162.
 #include "EngineUtils.h"
+#include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
 
 ACataclysmGroundZone::ACataclysmGroundZone()
@@ -411,7 +414,38 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactD
 	{
 		return {};
 	}
-	return UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs());
+	return UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs(), DrawnWith);
+}
+
+void ACataclysmGroundZone::DrawWith(const TCHAR* SystemPath)
+{
+	DrawnWith = SystemPath;
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
+}
+
+void ACataclysmGroundZone::ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun)
+{
+	if (!Begun.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); }))
+	{
+		return;
+	}
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
+	ShownAs = MoveTemp(Begun);
+	bIsDrawn = false;
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings.Reset();
+}
+
+void ACataclysmGroundZone::ShowItsFlamesAgain()
+{
+	if (ShownAs.IsEmpty() || FCataclysmSkillVisuals::IsAnySeen(ShownAs))
+	{
+		return;
+	}
+	ShownAs.Reset();
+	bIsDrawn = true;
+	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
 }
 
 void ACataclysmGroundZone::Redraw()
@@ -466,7 +500,38 @@ void ACataclysmGroundZone::FollowTheCreature(AActor* Creature)
 void ACataclysmGroundZone::TickOnlyWhileNeeded()
 {
 	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f
-						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f);
+						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f || AimFollowPerSecond > 0.0f);
+}
+
+void ACataclysmGroundZone::FollowTheAimAt(float CentimetresPerSecond, float WithinCm)
+{
+	AimFollowPerSecond = FMath::Max(0.0f, CentimetresPerSecond);
+	AimFollowWithinCm = FMath::Max(0.0f, WithinCm);
+	TickOnlyWhileNeeded();
+}
+
+void ACataclysmGroundZone::WidenTo(float InRadiusCm)
+{
+	if (InRadiusCm <= RadiusCm)
+	{
+		return;
+	}
+	RadiusCm = InRadiusCm;
+	// DRAWN AGAIN AT THE NEW SIZE for what is left of its life, as `TakeOverFrom` draws a merged patch.
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(GetLifeSpan());
+	MarkTheHazard();
+}
+
+void ACataclysmGroundZone::ClosesNow()
+{
+	// TAKEN OUT BEFORE IT IS CALLED, so what it does cannot make it happen a second time.
+	const TFunction<void(const FVector&)> Closing = MoveTemp(AsItEnds);
+	AsItEnds = nullptr;
+	if (Closing)
+	{
+		Closing(Centre());
+	}
 }
 
 TArray<TWeakObjectPtr<ACataclysmGroundZone>> ACataclysmGroundZone::EnemyPullZones;
@@ -511,6 +576,14 @@ bool ACataclysmGroundZone::AnotherPullIsNearer(const FVector& Point) const
 	return false;
 }
 
+TArray<AActor*> ACataclysmGroundZone::EnemiesInside(const AActor& Of) const
+{
+	return IsWedge()
+		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), &Of, GetActorLocation(), GetActorForwardVector(), RadiusCm,
+												 WedgeDegrees)
+		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), &Of, GetActorLocation(), FarEnd, RadiusCm);
+}
+
 int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 {
 	AActor* Source = GetOwner();
@@ -524,10 +597,7 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 	FVector Middle = Centre();
 	// "YOUR PULLS PUSH ENEMIES AWAY INSTEAD": Inversion turns this one round too, and drives them out of the patch.
 	const bool bAway = UCataclysmEnemyMoves::TurnsPullsRound(Source);
-	const TArray<AActor*> Inside = IsWedge()
-		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Source, GetActorLocation(), GetActorForwardVector(), RadiusCm,
-												 WedgeDegrees)
-		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm);
+	const TArray<AActor*> Inside = EnemiesInside(*Source);
 	// AND HEAVIEST BODY DRAWS THEM TO THE STRONGEST NEAR ITS CENTRE, who stays where it is while it is not alone inside.
 	const AActor* const Heaviest = bAway ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Source, Middle);
 	if (Heaviest && !(Inside.Num() == 1 && Inside[0] == Heaviest))
@@ -603,6 +673,24 @@ void ACataclysmGroundZone::FollowStep(float StepSeconds)
 	}
 
 	const AActor* Leader = GetOwner();
+
+	// TOWARD WHERE ITS OWNER AIMS, no further from the owner than the skill reaches. See `FollowTheAimAt`.
+	if (StepSeconds > 0.0f && AimFollowPerSecond > 0.0f && IsValid(Leader))
+	{
+		const APawn* Body = Cast<APawn>(Leader);
+		const ACataclysmPlayerController* Player = Body ? Cast<ACataclysmPlayerController>(Body->GetController()) : nullptr;
+		FVector Aim;
+		if (Player && Player->AimPointUnderCursor(Aim))
+		{
+			FVector FromTheOwner = Aim - Leader->GetActorLocation();
+			FromTheOwner.Z = 0.0;
+			FVector ToIt = Leader->GetActorLocation() + FromTheOwner.GetClampedToMaxSize2D(AimFollowWithinCm) - Centre();
+			ToIt.Z = 0.0;
+			MoveBy(ToIt.GetClampedToMaxSize2D(AimFollowPerSecond * StepSeconds));
+		}
+		return;
+	}
+
 	if (StepSeconds <= 0.0f || FollowsItsOwnerAtPercent <= 0.0f || !IsValid(Leader))
 	{
 		return;
@@ -674,6 +762,25 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 	{
 		Marker->AddActorWorldOffset(Delta);
 	}
+	// AND THE FLOOR THAT IS BROKEN OR BURNT UNDER IT: the lava lies where it burns.
+	for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : LooksUnderIt)
+	{
+		if (Look.IsValid())
+		{
+			Look->MoveBy(Delta);
+		}
+	}
+	for (const TWeakObjectPtr<UObject>& One : ShownAs)
+	{
+		if (USceneComponent* const Effect = Cast<USceneComponent>(One.Get()))
+		{
+			Effect->AddWorldOffset(Delta);
+		}
+		else if (AActor* const Model = Cast<AActor>(One.Get()))
+		{
+			Model->AddActorWorldOffset(Delta);
+		}
+	}
 
 	TravelledCm += Delta.Size();
 }
@@ -681,6 +788,7 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 void ACataclysmGroundZone::Sweep()
 {
 	const TGuardValue<bool> Sweeping(bIsSweeping, true);
+	ShowItsFlamesAgain();
 
 	// Named Source rather than Instigator: AActor already has a member of that
 	// name, and shadowing it is an error at this project's warning level.
@@ -960,6 +1068,9 @@ void ACataclysmGroundZone::LifeSpanExpired()
 	// reaches EndPlay, and EndPlay is where the flag is read.
 	bExpiredNaturally = true;
 
+	// AND IT CLOSES, for ground a row gives an end of its own.
+	ClosesNow();
+
 	Super::LifeSpanExpired();
 }
 
@@ -1001,6 +1112,8 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		UCataclysmGroundEffect::EndFor(Drawings);
 	}
+	// WHAT IT WAS SHOWN AS HAS NO TIME OF ITS OWN, so it ends here either way, and fades.
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
 
 	Drawings.Reset();
 

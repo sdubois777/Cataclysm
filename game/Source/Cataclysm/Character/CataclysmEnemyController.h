@@ -268,9 +268,10 @@ enum class ECataclysmBrainAction : uint8
  * what FollowCommander below does and what `docs/Cataclysm_GDD_v2.md` means by
  * "a summon spawns at the caster and walks".
  *
- * WHAT IT DOES NOT DO. It has no memory: it re-picks the nearest target every
- * pass rather than staying with one, so two monsters equally distant can swap
- * between them. It has no leash: a monster that has noticed the player follows
+ * WHAT IT DOES NOT DO. It re-picks the nearest target every pass rather than
+ * staying with one, so two monsters equally distant can swap between them; what
+ * it remembers is whom it noticed last, for five seconds, once nobody is near
+ * (`NoticedEarlier`, 2026-12-23). It has no leash: a monster that has noticed the player follows
  * for as long as the player stays within its sight radius, however far that
  * takes it from where it started. Roaming gives it somewhere to go back to --
  * the anchor below -- but nothing pulls it back while it can still see a
@@ -386,6 +387,9 @@ public:
 	 * plain follower, which nothing but its own collision stops, and its collision stops on no character.
 	 */
 	void LeaveTheCrowdAsTheGuide();
+
+	/** Takes a bearer of Funereal Procession out of the crowd while it is in its place, and back in when it fights. */
+	void KeepTheBearersPlaceInTheCrowd(bool bInTheCrowd);
 
 	/** Seconds between one pass of the thinking and the next. */
 	static constexpr float ThinkIntervalSeconds = 0.25f;
@@ -818,6 +822,8 @@ public:
 	 * UCataclysmTeams's question, and it is what makes a maddened monster's
 	 * neighbours legal targets: Madness makes an actor hostile to everything.
 	 *
+	 * AND WITH NOTHING THERE, WHOM IT NOTICED IN THE LAST FIVE SECONDS (`NoticedEarlier`), since 2026-12-23.
+	 *
 	 * AND ASKED FIRST, IN THIS ORDER, before the nearest: a taunt, a Quarry mark, a gadget's most-health row, and a
 	 * minion whose type row says `Furthest`. The definition says each.
 	 *
@@ -838,6 +844,33 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	AActor* ChooseTarget() const;
+
+	// ---- Whom it noticed, and for how long it keeps that. The owner's ruling of 2026-12-06, issue #3188, the part the
+	// ranged weapons' longer reach needs (2026-12-23). `docs/Cataclysm_GDD_v2.md`, "How an enemy notices the player". ----
+
+	/** How long an enemy goes on after the last one it noticed once nothing hostile is within its notice distance. The
+	 *  owner's starting figure, 2026-12-06. Every further damage starts it anew. */
+	static constexpr float ForgetsAfterSeconds = 5.0f;
+
+	/** How near another enemy must stand to be called by one that notices somebody, in centimetres. 2026-12-06. */
+	static constexpr float CallsWithinCm = 600.0f;
+
+	/**
+	 * `Struck` lost something to damage that `DealtBy` dealt: a blow, a tick, anything of an amount. Its brain notices
+	 * whoever is to be gone after for it, wherever that one stands: the minion or thrall that dealt it, and for a trap, a
+	 * gadget or any other device the one who placed it. Does nothing for a body no enemy's brain drives. Told by
+	 * `UCataclysmCombatEvents::NoteBlow`.
+	 */
+	static void NoteDamage(const AActor* Struck, AActor* DealtBy);
+
+	/**
+	 * Whom it noticed within the last `ForgetsAfterSeconds` and may still choose, or null: not one that has died, has
+	 * vanished or is hostile no longer. `ChooseTarget` answers this when nothing hostile is within its notice distance.
+	 */
+	AActor* NoticedEarlier() const;
+
+	/** Whether it has noticed somebody and has not forgotten it. One that has calls nobody again. */
+	bool HasNoticedSomebody() const;
 
 	/** What the last pass of Think decided. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
@@ -979,6 +1012,9 @@ public:
 	 */
 	static int32 RoamMovesRequested;
 	static int32 RoamMovesRefused;
+
+	/** How near its place at the coffin a bearer of Funereal Procession stands still. Issue #3025. */
+	static constexpr float BearersPlaceWithinCm = 30.0f;
 
 	/** Whether the guide walks the floor's grid now, its way to the exit refused by the mesh (issue #3005). */
 	bool IsGuideWalkingTheGrid() const { return bGuideWalksTheGrid; }
@@ -1147,6 +1183,9 @@ public:
 
 	/** Whom the wind-up began on, when that is not its target: the one its basic attack swings at instead. */
 	TWeakObjectPtr<AActor> WindUpStruckInstead;
+
+	/** Whether the wind-up under way was ordered by a rule (`BeginOrderedAttack`), so it lands on `WindUpStruckInstead`. */
+	bool bWindUpOrderedByARule = false;
 
 	/** True only while it chooses a basic attack at what is in its reach: `ChooseAbility` then offers no other. */
 	bool bChoosingTheBasicAttackOnly = false;
@@ -1333,6 +1372,37 @@ private:
 
 	/** Whether the guide's last move to the exit was accepted, so a refusal is logged once after it. #3005. */
 	bool bGuideMoveAccepted = true;
+
+	/** `ChooseTarget` without the five seconds: whom a taunt, an order, a floor's rule or the search gives it now. */
+	AActor* ChooseFromWhatIsThere() const;
+
+	/** Whether this body keeps whom it noticed at all: an enemy that notices anybody, and not the Reaper or a Cataclysm
+	 *  arena's boss, which choose the player by rules of their own, nor anything a player commands or a gadget. */
+	bool KeepsWhomItNoticed() const;
+
+	/**
+	 * Keep `Whom` for `ForgetsAfterSeconds`. With `bByItself`, because this enemy saw it or was struck by it, and only
+	 * when it had noticed nobody, it calls the enemies near it, once. One that was called calls nobody, so one arrow
+	 * cannot bring a whole floor (the coordinating session, 2026-12-23).
+	 */
+	void Notice(AActor* Whom, bool bByItself);
+
+	/** Every enemy within `CallsWithinCm` with a clear line to this one, and hostile to `Whom`, notices `Whom` too. */
+	void CallThoseNear(AActor* Whom) const;
+
+	/** Whether `Whom` is alive, shows itself and may be chosen by this enemy, however far off it is. */
+	bool MayGoAfter(class ACataclysmCharacterBase* Whom) const;
+
+	/** Whoever struck it in the last `ForgetsAfterSeconds` and may still be chosen, or null. */
+	AActor* StruckLatelyBy() const;
+
+	/** Who struck it last, and the world's seconds at which that is forgotten. Not saved. */
+	TWeakObjectPtr<AActor> StruckBy;
+	double StruckForgottenAtSeconds = -1.0;
+
+	/** Whom it noticed last, and the world's seconds at which it forgets it. Not saved: a floor loaded starts unaware. */
+	TWeakObjectPtr<AActor> NoticedLast;
+	double ForgetsAtSeconds = -1.0;
 
 	/** Whether the guide's last move was a step on the floor's grid, so that step's log line is written once. #3005. */
 	bool bGuideWalksTheGrid = false;
@@ -1524,6 +1594,9 @@ private:
 	 */
 	void DismissWindUpMarker();
 
+	/** Aims, marks, shows and announces a wind-up whose index and moment are already set: the brain's own and an ordered one. */
+	void BeginTheWindUp(ACataclysmCharacterBase* Driven, AActor* Target, int32 Chosen, const FCataclysmEnemyAbility& Ability);
+
 	/**
 	 * Give `Marker`, the circle a LOBBED ability drew where it comes down, to the shot `Driven` has just let go of, so
 	 * the circle stays until the shot lands. Issue #3217. The shot is the lobbed `ACataclysmProjectile` `Driven` owns
@@ -1555,6 +1628,16 @@ public:
 	 * #3037, P3) -- since a marker left up would warn of an attack that never comes. Safe with no wind-up.
 	 */
 	void CancelWindUp();
+
+	/**
+	 * Begins the ability at `Index` on `Target` at once because a RULE ordered it, in the place of whatever this creature was
+	 * winding up: its cooldown, its attack interval and the distance are not asked. The movement and the wind-up are the
+	 * ability's own, and it lands on `Target` wherever that stands then. Both clocks count from the landing, so its next own
+	 * attack waits its interval. 2026-12-23; called by `ACataclysmEnemyCharacter::StrikeAsARuleOrders` alone.
+	 *
+	 * @return false, with nothing changed, for an ability without a wind-up: the caller then lands it itself
+	 */
+	bool BeginOrderedAttack(int32 Index, AActor* Target);
 
 	/**
 	 * How far off a creature may be pointed and still be counted as facing its
