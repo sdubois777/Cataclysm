@@ -17,6 +17,7 @@
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmSkillPictures.h"
 #include "Interface/CataclysmSkillBar.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
@@ -497,6 +498,7 @@ void UCataclysmSkillAssignmentWidget::DescribeSlotButton(UCataclysmChoiceButton&
 		ShownPool.FindByPredicate([&Row](const FCataclysmWeaponSkill& Skill) { return Skill.RowName == Row.HeldRow; });
 	Button.SetToolTipText(
 		FText::FromString(Held && !Row.HeldRow.IsNone() ? ToolTipFor(*Held, Row.Key, ShownState()) : FString()));
+	Button.SetPicture(Held && !Row.HeldRow.IsNone() ? FCataclysmSkillPictures::PathFor(*Held) : FString());
 }
 
 void UCataclysmSkillAssignmentWidget::DescribePoolButton(UCataclysmChoiceButton& Button,
@@ -521,6 +523,7 @@ void UCataclysmSkillAssignmentWidget::DescribePoolButton(UCataclysmChoiceButton&
 	Button.SetChoice(Skill.RowName, FText::FromString(Label),
 					 /*bInChosen=*/OnKey != ECataclysmAbilitySlot::None, /*bInAvailable=*/true);
 	Button.SetToolTipText(FText::FromString(ToolTipFor(Skill, OnKey, Holder)));
+	Button.SetPicture(FCataclysmSkillPictures::PathFor(Skill));
 }
 
 void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton& Button,
@@ -532,6 +535,7 @@ void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton
 										  bInUse ? TEXT(", in use") : TEXT(""));
 	Button.SetChoice(FName(*Basic.WeaponType), FText::FromString(Label), /*bInChosen=*/bInUse, /*bInAvailable=*/true);
 	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None)));
+	Button.SetPicture(FCataclysmSkillPictures::PathFor(Basic));
 }
 
 void UCataclysmSkillAssignmentWidget::DescribeButtonForTests(UCataclysmChoiceButton& Button, FName Value,

@@ -1620,6 +1620,10 @@ CATACLYSM_TEST(FCataclysmSkillGadgetBarTest,
 	const FCataclysmSkillBarSlot Converted = GadgetTestBox(Rig.Player, ECataclysmAbilitySlot::Heavy);
 	TestTrue(TEXT("converted, the Heavy box is a gadget's"), Converted.bIsASkillGadget);
 	TestEqual(TEXT("and reads Gadget"), Converted.Name, FString(TEXT("Gadget")));
+	TestFalse(TEXT("control: the skill has a picture"), Before.PicturePath.IsEmpty());
+	TestEqual(TEXT("which the gadget keeps"), Converted.PicturePath, Before.PicturePath);
+	TestTrue(TEXT("with its name under the box, as the picture does not say it is a gadget"),
+		UCataclysmSkillBar::NameIsWritten(Converted) && !UCataclysmSkillBar::NameIsWritten(Before));
 	TestEqual(TEXT("with no sweep before a gadget has cast"), Converted.CooldownDuration, 0.0f, 0.0001f);
 	TestTrue(TEXT("and affordable, since placing costs nothing"), Converted.bAffordable);
 	TestFalse(TEXT("and it does not say its gadget casts nothing, since Searing Lash can be cast"),
