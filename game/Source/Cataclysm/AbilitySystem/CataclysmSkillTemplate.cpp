@@ -735,6 +735,12 @@ void UCataclysmSkillTemplate::MakeItsOwnMovement(ECataclysmMovementPart Part, fl
 	}
 }
 
+bool UCataclysmSkillTemplate::ItsBodyIsFree() const
+{
+	const UCataclysmAbilitySystemComponent* const Mine = Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return !CastingDevice() && !(Mine && Mine->AnotherSkillIsInUse(GetCurrentAbilitySpecHandle()));
+}
+
 void UCataclysmSkillTemplate::HoldItsMovement()
 {
 	// ONCE FOR A USE, however often it asks (each rush of a held chain does): it lets go once.

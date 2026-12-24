@@ -526,7 +526,8 @@ FName FCataclysmSkillVisuals::TypeOrOf(const AActor* User, FName DamageType)
 
 bool FCataclysmSkillVisuals::HasFor(FName SkillRow, ECataclysmVisualMoment Moment)
 {
-	return CataclysmSkillVisualsFile::HasAt(SkillRow, Moment);
+	// AND IT CAN BE SHOWN: with a file missing, or the effects switched off, whoever asks draws what it would for a skill without one.
+	return CataclysmSkillVisualsFile::HasAt(SkillRow, Moment) && HasOwn(SkillRow);
 }
 
 float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)
@@ -619,6 +620,9 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	Place.Toward = Place.At;
 	Place.Body = User;
 	Place.RadiusCm = RadiusCm;
+	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
+	const bool bFlies = Moment == ECataclysmVisualMoment::Flight && On;
+	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -627,7 +631,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 			continue;
 		}
 		const float Scale = ScaleFor(Visual, Place);
-		Note(Visual, Place, Scale, DamageType, User->GetActorRotation().Yaw);
+		Note(Visual, Place, Scale, DamageType, Yaw);
 		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
 		if (!System)
 		{
@@ -645,13 +649,25 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 			// UPRIGHT, AND NOT AS LARGE AGAIN AS THE PART IS: a greataxe is drawn at 1.75 times its model.
 			Component->SetUsingAbsoluteRotation(true);
 			Component->SetUsingAbsoluteScale(true);
-			Component->SetWorldRotation(FRotator::ZeroRotator);
+			Component->SetWorldRotation(FRotator(0.0f, bFlies ? Yaw : 0.0f, 0.0f));
 			Component->SetWorldScale3D(FVector(Scale));
+			if (bFlies)
+			{
+				// AND TURNS AS THAT DOES, where it glances or comes back.
+				On->TransformUpdated.AddWeakLambda(Component, [Component](USceneComponent* Shot, EUpdateTransformFlags, ETeleportType)
+				{
+					const FRotator Flies(0.0, Shot->GetComponentRotation().Yaw, 0.0);
+					if (!Component->GetComponentRotation().Equals(Flies, 0.5))
+					{
+						Component->SetWorldRotation(Flies);
+					}
+				});
+			}
 		}
 		Start(Component, Visual, DamageType, *User, Place);
 		Lasting.Add(Component);
 	}
-	WithOthers(SkillRow, Moment, DamageType, Place, User->GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
+	WithOthers(SkillRow, Moment, DamageType, Place, Yaw, [&](const FCataclysmOtherLook& Other)
 	{
 		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, On ? On : User->GetRootComponent()));
 	});
@@ -943,15 +959,25 @@ float FCataclysmSkillVisuals::StrengthOfACount(int32 Count, int32 Half)
 	return Counted / (Counted + static_cast<float>(FMath::Max(Half, 1)));
 }
 
+bool FCataclysmSkillVisuals::AnyBegan(const TArray<TWeakObjectPtr<UObject>>& Lasting)
+{
+	return CataclysmSkillVisualsFile::TestAnswer
+		|| Lasting.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); });
+}
+
 float FCataclysmSkillVisuals::BounceStrength(int32 Bounces)
 {
 	using namespace CataclysmSkillVisualsFile;
+	if (Bounces < 0)
+	{
+		return 1.0f;
+	}
 	return static_cast<float>(FMath::Clamp(Bounces, 0, MostBouncesSeen)) / static_cast<float>(MostBouncesSeen);
 }
 
 float FCataclysmSkillVisuals::BounceTimesAsLarge(int32 Bounces)
 {
-	return 1.0f + 0.6f * BounceStrength(Bounces);
+	return 1.0f + 0.6f * BounceStrength(FMath::Max(Bounces, 0));
 }
 
 void FCataclysmSkillVisuals::EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting)

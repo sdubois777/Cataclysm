@@ -1625,7 +1625,8 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 
 					// AND WHAT THE BLOW LOOKS LIKE, by the same test: a swing shows it as it strikes, and a shot here. FROM WHERE THE SHOT
 					// CAME, so that the look and the wound are on the side that was struck. `BouncesMade` counts the glances BEFORE this blow.
-					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid(), BouncesMade);
+					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid(),
+												BouncesMade + BouncesLeft > 0 ? BouncesMade : INDEX_NONE);
 
 					// AND THE FERVOUR THE FIRING ROW PAYS FOR EACH ENEMY ITS SHOT LANDS ON, TO ITS CAP A CAST. Issue #2885,
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
