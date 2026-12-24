@@ -54,7 +54,7 @@ def whirl(held):
 CLIPS = {
     # ------------------------------------------------------------------ THE SWORD: A TRAINED HAND, CLOSE AND QUICK
     # Basic attack, one: a cut from the right, falling a little, half a step into it.
-    "PM_Own_Sword_Right": {"seconds": 0.7, "strike": 0.23, "keys": [
+    "PM_Own_Sword_CutRight": {"seconds": 0.7, "strike": 0.23, "keys": [
         {"at": 0.0, **NOTHING, **SWORD},
         {"at": 0.12, "pelvis": (-3.0, -5.0, -6.0), "hips_turn": -20.0, "chest_turn": -50.0, "lean": 3.0, **ARMS, "hand_r": (-50.0, -6.0, 138.0),
          "hand_l": (8.0, 38.0, 118.0), "blade": (-0.5, -0.6, 0.6), "foot_r": (0.0, 0.0, 0.0)},
@@ -67,7 +67,7 @@ CLIPS = {
         {"at": 0.7, **NOTHING, **SWORD},
     ]},
     # Basic attack, two: the cut back, from the left. The feet stay.
-    "PM_Own_Sword_Left": {"seconds": 0.7, "strike": 0.22, "keys": [
+    "PM_Own_Sword_CutLeft": {"seconds": 0.7, "strike": 0.22, "keys": [
         {"at": 0.0, **NOTHING, **SWORD},
         {"at": 0.12, "pelvis": (4.0, 0.0, -9.0), "hips_turn": 20.0, "chest_turn": 50.0, "lean": 8.0, **ARMS, "hand_r": (34.0, 28.0, 122.0),
          "hand_l": (40.0, -8.0, 106.0), "blade": (0.85, -0.3, 0.45)},

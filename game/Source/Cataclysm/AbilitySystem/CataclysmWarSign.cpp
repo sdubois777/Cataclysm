@@ -3,11 +3,13 @@
 #include "AbilitySystem/CataclysmWarSign.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmWarPaint.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
 
 namespace CataclysmWarSignFile
@@ -159,6 +161,25 @@ namespace CataclysmWarSignFile
 		}
 	}
 
+	/** HOW THE SMALL SHIELD WAS MADE: its middle so far along its own x, which is the way it faces, and so far from there to its rim. */
+	constexpr double RoundShieldAheadCm = 33.0;
+	constexpr double RoundShieldRadiusCm = 21.6;
+
+	/** The small round shield: at the end of the forearm in a free fist, else on the outside of the forearm, clear of the weapon in the hand. */
+	FTransform RoundShieldOn(const AActor& Bearer, const FBody& Body)
+	{
+		const FVector Arm = (Body.Hands[0] - Body.Elbows[0]).GetSafeNormal(UE_SMALL_NUMBER, Body.Ahead);
+		const double ArmTimes = Times(Body.Hands[0], Body.Elbows[0], ForearmCm);
+		if (!FCataclysmWarPaint::ShieldOf(Bearer))
+		{
+			return FTransform(FRotationMatrix::MakeFromXZ(Arm, FVector::UpVector + 0.3 * Body.Ahead).ToQuat(), Body.Elbows[0], FVector(ArmTimes));
+		}
+		const FVector Beside = FVector::VectorPlaneProject(-Body.Right, Arm).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		const FVector Middle = Body.Elbows[0] + Arm * (0.55 * ForearmCm * ArmTimes) + Beside * (9.0 * ArmTimes);
+		return FTransform(FRotationMatrix::MakeFromXZ(Beside, FVector::UpVector + 0.3 * Body.Ahead).ToQuat(),
+						  Middle - Beside * (RoundShieldAheadCm * ArmTimes), FVector(ArmTimes));
+	}
+
 	const FFiles& PlatesOf(const AActor& Of)
 	{
 		if (Of.IsA<ACataclysmWarCreatureCharacter>() || Of.IsA<ACataclysmWarlordCharacter>())
@@ -187,6 +208,7 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		One.Piece.LateSeconds = Ask.LateSeconds;
 		One.Piece.Seconds = Ask.Seconds;
 		One.Piece.SeeThrough = Ask.SeeThrough;
+		One.Piece.Own = Ask.Own;
 		One.Piece.LengthCm = static_cast<float>(First);
 		One.Piece.SizeCm = static_cast<float>(Second);
 		One.Piece.Bend = static_cast<float>(Third);
@@ -289,9 +311,17 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 	}
 	case ECataclysmWarSign::RoundShield:
 	{
-		const FVector Arm = (Body.Hands[0] - Body.Elbows[0]).GetSafeNormal(UE_SMALL_NUMBER, Body.Ahead);
-		const double ArmTimes = Times(Body.Hands[0], Body.Elbows[0], ForearmCm);
-		const FTransform Stands(FRotationMatrix::MakeFromXZ(Arm, FVector::UpVector + 0.3 * Body.Ahead).ToQuat(), Body.Elbows[0], FVector(ArmTimes));
+		if (const TOptional<FCataclysmWarPaint::FHeldShield> Real = FCataclysmWarPaint::RealShieldOf(On))
+		{
+			// THE CLOTH IS WOUND ROUND THE EDGE THAT IS LOWEST NOW, along it, so that its ends hang free.
+			const bool bAcross = FMath::Abs(Real->Across.GetSafeNormal().Z) > FMath::Abs(Real->Up.GetSafeNormal().Z);
+			const FVector Down = bAcross ? Real->Across * -FMath::Sign(Real->Across.Z) : Real->Up * (Real->Up.Z > 0.0 ? -1.0 : 1.0);
+			const FVector Along = (bAcross ? Real->Up : Real->Across).GetSafeNormal(UE_SMALL_NUMBER, Body.Right);
+			const FTransform Stands(FRotationMatrix::MakeFromXZ(Along, -Down).ToQuat(), Real->Middle + 0.85 * Down - Along * (0.5 * ForearmCm), FVector::OneVector);
+			Put(Cloth, Stands, {Real->On}, 1.0, OverTheFloor(Stands), 0.35);
+			break;
+		}
+		const FTransform Stands = RoundShieldOn(On, Body);
 		Put(RoundShield, Stands, Body.Hold(Forearms[0]), 1.0, OverTheFloor(Stands), 0.35);
 		break;
 	}
@@ -316,6 +346,34 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		One.Holds.ClosingSeconds = ClosingSecondsOf(Ask.Sign);
 	}
 	return Made;
+}
+
+FCataclysmWarSigns::FRim FCataclysmWarSigns::RimOfTheStance(const AActor& Bearer, float Round)
+{
+	using namespace CataclysmWarSignFile;
+	double Sine = 0.0;
+	double Cosine = 1.0;
+	FMath::SinCos(&Sine, &Cosine, UE_DOUBLE_TWO_PI * Round);
+	FRim Rim;
+	FVector Off;
+	if (const TOptional<FCataclysmWarPaint::FHeldShield> Real = FCataclysmWarPaint::RealShieldOf(Bearer))
+	{
+		Rim.On = Real->On;
+		Off = Real->Across * Cosine + Real->Up * Sine;
+		Rim.At = Real->Middle + Off;
+	}
+	else
+	{
+		const FBody Body = Measure(Bearer);
+		const FTransform Stands = RoundShieldOn(Bearer, Body);
+		const FCataclysmModelHold Hold = Body.Hold(Forearms[0]);
+		Rim.On = Hold.On;
+		Rim.Bone = Hold.Bone;
+		Off = Stands.TransformVector(FVector(0.0, Cosine, Sine) * RoundShieldRadiusCm);
+		Rim.At = Stands.TransformPosition(FVector(RoundShieldAheadCm, 0.0, 0.0)) + Off;
+	}
+	Rim.Out = Off.GetSafeNormal(UE_SMALL_NUMBER, Bearer.GetActorForwardVector());
+	return Rim;
 }
 
 TArray<ACataclysmModelLook*> FCataclysmWarSigns::Show(const AActor& User, const AActor& On, const FCataclysmWarSignAsk& Ask)
@@ -355,7 +413,7 @@ TArray<FString> FCataclysmWarSigns::FilesOf(TConstArrayView<ECataclysmWarSign> S
 		case ECataclysmWarSign::LeatherEnds: Add({Leather}); break;
 		case ECataclysmWarSign::BannerCloth: Add({Cloth}); break;
 		case ECataclysmWarSign::OpenCut: Add({Cut}); break;
-		case ECataclysmWarSign::RoundShield: Add({RoundShield}); break;
+		case ECataclysmWarSign::RoundShield: Add({RoundShield, Cloth}); break;
 		case ECataclysmWarSign::StuckSword: Add({StuckSword}); break;
 		default: break;
 		}

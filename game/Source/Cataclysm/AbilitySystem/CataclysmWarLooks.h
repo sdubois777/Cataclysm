@@ -16,14 +16,9 @@ struct CATACLYSM_API FCataclysmWarLooks
 	/** The one that `CataclysmSkillOtherLooks.cpp` lists. */
 	static const FCataclysmOtherLook& Look();
 
-	/** Bladestorm breaks one plate loose with each blow, up to so many. */
-	static constexpr int32 MostPlatesOfBladestorm = 5;
-
 	/**
-	 * THE SIGNS ONE MOMENT OF A SKILL PUTS ON A BODY.
-	 *
-	 * @param Plates  how many of this skill's plates hang there already, from the blow before; afterwards, how many hang then.
-	 * @param bAgain  whether the same skill struck it before and that still lasted. What hung then is asked for as settled: it does not tear loose anew.
+	 * THE SIGNS ONE MOMENT OF A SKILL PUTS ON A BODY. Those that say what an enemy carries now, plates among them, are then kept by its state
+	 * (`FCataclysmWarWorn`).
 	 */
-	static TArray<FCataclysmWarSignAsk> SignsFor(FName SkillRow, ECataclysmVisualMoment Moment, bool bAgain, int32& Plates);
+	static TArray<FCataclysmWarSignAsk> SignsFor(FName SkillRow, ECataclysmVisualMoment Moment);
 };

@@ -16,8 +16,8 @@ namespace CataclysmSkillMovementsWarFile
 
 	constexpr FCataclysmSkillMovement Rows[] = {
 		// THE SWORD. The basic attack: a cut from the right with half a step, and the cut back.
-		{TEXT("War_Sword_Basic"), EPart::Start, OURS("Sword_Right"), EGoes::FromTheRight},
-		{TEXT("War_Sword_Basic"), EPart::Start, OURS("Sword_Left"), EGoes::FromTheLeft},
+		{TEXT("War_Sword_Basic"), EPart::Start, OURS("Sword_CutRight"), EGoes::FromTheRight},
+		{TEXT("War_Sword_Basic"), EPart::Start, OURS("Sword_CutLeft"), EGoes::FromTheLeft},
 
 		// Combat Stance: the flat of the blade slapped on the small round shield, then side-on behind both.
 		{TEXT("War_Sword_Support"), EPart::Start, OURS("Sword_Stance"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},

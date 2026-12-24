@@ -218,6 +218,16 @@ A skill that slows, bleeds, stuns, staggers or pins always shows its sign, also 
 | **Torn banner cloth** | Blue-grey, only on your side: weapon, arm or machine. | You or your side are stronger, faster or better protected for a while. |
 | **Hard stop** | The blow stops dead on your shield or weapon in a fan of short sparks. | Blocked. |
 
+**How long a sign stays** (the coordinating session, 2026-12-23):
+
+- **A sign says what the enemy carries, not which skill laid it.** Cut and drops stay while it bleeds, clods while it is slowed, as high as the strongest slow
+  that put them on, plates while its armor is reduced. No other condition keeps one.
+- **Plates are added up**, at most eight: three for Rending Strike, one for each strike of Bladestorm, two inside Blood and Iron. Each skill's plates fall when
+  its own time is over. With no armor left all fall at once, and none hangs until some is back.
+- **Skirmish's sword** belongs to that skill and falls out after its own seconds.
+- **A creature that cannot kneel** (the Lich, a Risen, the Wraith) stops where it is, sags forward and stands still. One that floats or wears a robe to the
+  floor sinks a hand's width as well.
+
 ### Sword
 
 A trained hand, close and quick.
@@ -536,11 +546,15 @@ A trap is armed when one part of it snaps up. If nobody comes, it goes slack or 
 
 ### Out of a trap or a gadget, and with more area
 
+- **Combat Stance with a shield in the left hand** takes no second one: the sparks jump from that shield's rim and the cloth hangs on it. With a second weapon
+  there, the small shield is strapped to the outside of the forearm.
+- **Fortress's shields** stand on the floor and do not turn with you.
 - **Blows with the weapon in hand:** an arm of oak and iron snaps out with a plain copy of your weapon, strikes once and snaps back. For Haymaker it is an iron-shod ram.
 - **Spins** (Bladestorm, Annihilator, Whirlwind of Steel): an iron post turns the blades, the greataxe or the lash, and you do not turn with it.
 - **Shots and throws** leave from a slot or a throwing arm, and **ropes and lashes** end at the device, not in your hand. A trap made from a Support, a Special or an Ultimate is different: there the skill starts at the enemy that set it off.
 - **What goes onto you** (such as Combat Stance, War Shout, Battle Rage or Iron Skin): a strip of banner cloth flies from the device to you, so you see that you have it. You get it only within 8 meters.
 - **An aura held round a gadget:** where it ends, dust and gravel tremble on the floor and hop every two seconds, for as long as it is held. No line is drawn.
+- **A second blow of the same skill** (Shield Bash, Flaying Lash) is seen as the first was.
 - **A blow that comes back without a key** (a hit that strikes again, a phantom blade, something that explodes): short sparks on the enemy; the cut tears open though no blade is there; a pale flash of powder with thrown earth, as wide as it strikes.
 - **These do not work out of a trap or a gadget and need no second look:** Bolt Turret, Ballista, Iron Fortress, Skull Splitter, Warlord's Decree, Worldbreaker, Sundering Throw, the aura and every Movement skill.
 - **More area of effect:** every circle, arc and blast is drawn exactly as wide as it strikes. These never grow: Impaler, Grapple's mine, Vanishing Trap, Snare Line, Shield Wall, Fortress, Warcry, War Shout, Phalanx Stance, Blood Frenzy, the burst of Skull Splitter's dead, and the waves and circles that enchantments add.

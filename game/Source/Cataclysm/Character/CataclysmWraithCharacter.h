@@ -46,6 +46,7 @@ public:
 
 	//~ Flinching when hit. Issue #745; see ACataclysmEnemyCharacter::FlinchFrom.
 	virtual bool IsPlayingAOneShot() const override;
+	virtual bool FloatsOrWearsARobe() const override { return true; }
 	virtual float PlayFlinchClip(class UAnimSequence* Clip) override;
 
 	/** Seconds between swings BEFORE any buff. See the Hellhound's: `SecondsBetweenAttacks` is `final` on the base. */

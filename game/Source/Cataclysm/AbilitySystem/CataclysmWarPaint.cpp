@@ -140,6 +140,32 @@ UStaticMeshComponent* FCataclysmWarPaint::ShieldOf(const AActor& Bearer)
 	return nullptr;
 }
 
+TOptional<FCataclysmWarPaint::FHeldShield> FCataclysmWarPaint::RealShieldOf(const AActor& Bearer)
+{
+	UStaticMeshComponent* const Held = ShieldOf(Bearer);
+	if (!Held)
+	{
+		return {};
+	}
+	const FBoxSphereBounds Bounds = Held->GetStaticMesh()->GetBounds();
+	const FVector& Size = Bounds.BoxExtent;
+	const int32 Thin = Size.X <= Size.Y && Size.X <= Size.Z ? 0 : Size.Y <= Size.Z ? 1 : 2;
+	const int32 Ways[] = {(Thin + 1) % 3, (Thin + 2) % 3};
+	if (FMath::Min(Size[Ways[0]], Size[Ways[1]]) < 0.4 * FMath::Max(Size[Ways[0]], Size[Ways[1]]))
+	{
+		return {};
+	}
+	FHeldShield Its;
+	Its.On = Held;
+	FVector Half[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	Half[0][Ways[0]] = Size[Ways[0]];
+	Half[1][Ways[1]] = Size[Ways[1]];
+	Its.Middle = Held->GetComponentTransform().TransformPosition(Bounds.Origin);
+	Its.Across = Held->GetComponentTransform().TransformVector(Half[0]);
+	Its.Up = Held->GetComponentTransform().TransformVector(Half[1]);
+	return Its;
+}
+
 int32 FCataclysmWarPaint::Dent(const AActor& Bearer)
 {
 	using namespace CataclysmWarPaintFile;

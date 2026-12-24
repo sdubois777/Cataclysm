@@ -24,7 +24,8 @@ enum class ECataclysmWarSign : uint8
 	/** An open cut in the chest: it bleeds. One to three steps, by how strong the bleed is. The drops that fall are not a model. */
 	OpenCut,
 	// AND TWO THINGS THAT ARE NO SIGN but hang on a body in the same way.
-	/** Combat Stance's small round shield on the fist of the left arm. */
+	/** Combat Stance's small round shield on the free left fist, or strapped to the outside of that forearm when the hand holds a second weapon. WITH A
+	 *  SHIELD IN THAT HAND there is no second one: its cloth hangs on the real one. */
 	RoundShield,
 	/** Skirmish's short sword, stuck slanting through the thigh that is nearer to where it came from. */
 	StuckSword,
@@ -46,6 +47,9 @@ struct FCataclysmWarSignAsk
 	float LateSeconds = 0.0f;
 	/** From 0 to 1: how much of it is dissolved in fine dots. */
 	float SeeThrough = 0.0f;
+
+	/** What sways differently on each body; drawn by lot when unset. */
+	TOptional<float> Own;
 
 	/** Where the blow came from: iron leans to there, and a cut is on that side of the chest. Unset it is the body's front. */
 	TOptional<FVector> From;
@@ -73,6 +77,17 @@ struct CATACLYSM_API FCataclysmWarSigns
 
 	/** What `Show` puts where, without drawing it. */
 	static TArray<FPlaced> PlacesOn(const AActor& On, const FCataclysmWarSignAsk& Ask);
+
+	/** A place on the rim of the shield Combat Stance is held with, the small one or the real one, and the way out from its middle. */
+	struct FRim
+	{
+		USceneComponent* On = nullptr;
+		FName Bone;
+		FVector At = FVector::ZeroVector;
+		FVector Out = FVector::ForwardVector;
+	};
+	/** @param Round  how far round it, from 0 to 1. */
+	static FRim RimOfTheStance(const AActor& Bearer, float Round);
 
 	/** Every file a sign may need, for `FCataclysmReadyAssets`. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmWarSign> Signs);

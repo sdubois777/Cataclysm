@@ -1696,6 +1696,9 @@ public:
 	 */
 	void RemovePlacedStack(FName Key);
 
+	/** How many stacks one row has on this character now, by the key they were placed under; nought once its window is over. */
+	int32 PlacedStacksNow(FName Key) const;
+
 	/**
 	 * How much more armour this character has now from the `ArmourIncreased` stacks placed on it, in per cent, summed;
 	 * nought with none. A multiplier of its own on the armour it meets a blow with (`UCataclysmDamageCalculation`, step
@@ -8857,13 +8860,15 @@ protected:
 		/** And the multiplier that hit was dealt at, which its echo is struck at. Nought when not critical. #3258. */
 		float CritMultiplier = 0.0f;
 		FGameplayTagContainer Tags;
+		/** For an `echo_hit_later`: the skill whose blow it is, so that the second one is seen as the first was. */
+		TWeakObjectPtr<const class UCataclysmSkillTemplate> SeenAs;
 	};
 	TArray<FPendingEcho> PendingEchoes;
 	bool bStrikingAnEcho = false;
 
 	/** Record the hit being announced to land again after `AfterSeconds` for `Share` of what a hit sends. */
 	void HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-							 const FGameplayTagContainer* EventTags);
+							 const FGameplayTagContainer* EventTags, const class UCataclysmSkillTemplate* SeenAs = nullptr);
 
 	/** Strike every echo whose time has come; drop those whose target is gone or dead. Run by `StepTimedGrants`. */
 	void StrikeDueEchoes();

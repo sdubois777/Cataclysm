@@ -8,6 +8,8 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -121,6 +123,58 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignBonesTest, "Cataclysm.WarSign.EachSitsO
 		TestTrue(TEXT("goes through the nearer foot"),
 				 FVector::Dist2D(Bolt[0].Piece.Stands.GetLocation(), Mesh->GetSocketLocation(TEXT("foot_r"))) < 1.0);
 		TestTrue(TEXT("and does not follow the leg"), Bolt[0].Holds.Bone.IsNone() && Bolt[0].Holds.On == Body->GetRootComponent());
+	}
+	return true;
+}
+
+CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignStanceTest, "Cataclysm.WarSign.CombatStanceIsHeldWithTheShieldThatIsInTheHand")
+{
+	using namespace CataclysmWarSignTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const ACataclysmPlayerCharacter* Body = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	UStaticMeshComponent* Hand = nullptr;
+	for (UStaticMeshComponent* One : TInlineComponentArray<UStaticMeshComponent*>(Body))
+	{
+		Hand = One->GetName() == TEXT("LeftHandWeapon") ? One : Hand;
+	}
+	UStaticMesh* const Broad = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* const Blade = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Effects/Meshes/SM_War_ThrownSword.SM_War_ThrownSword"));
+	if (!TestTrue(TEXT("set-up: a left hand, something broad and a sword"), Hand && Broad && Blade))
+	{
+		return false;
+	}
+	const auto Places = [Body]() { return FCataclysmWarSigns::PlacesOn(*Body, Ask(ECataclysmWarSign::RoundShield)); };
+	const FVector Elbow = Body->GetMesh()->GetSocketLocation(TEXT("lowerarm_l"));
+	const FVector Arm = (Body->GetMesh()->GetSocketLocation(TEXT("hand_l")) - Elbow).GetSafeNormal();
+
+	Hand->SetStaticMesh(nullptr);
+	const TArray<FCataclysmWarSigns::FPlaced> Free = Places();
+	TestTrue(TEXT("on a free fist it faces along the arm"), Free.Num() == 1 && Free[0].Piece.Stands.GetUnitAxis(EAxis::X).Equals(Arm, 0.01));
+
+	Hand->SetVisibility(true);
+	Hand->SetStaticMesh(Blade);
+	const TArray<FCataclysmWarSigns::FPlaced> Strapped = Places();
+	if (TestEqual(TEXT("with a second sword it is there too"), Strapped.Num(), 1))
+	{
+		TestEqual(TEXT("the same small shield"), FString(Strapped[0].Piece.Model), FString(Free[0].Piece.Model));
+		TestTrue(TEXT("**ON THE OUTSIDE OF THE FOREARM**"), FMath::Abs(Strapped[0].Piece.Stands.GetUnitAxis(EAxis::X) | Arm) < 0.05
+				 && (Strapped[0].Piece.Stands.GetUnitAxis(EAxis::X) | Body->GetActorRightVector()) < -0.5);
+	}
+
+	Hand->SetStaticMesh(Broad);
+	const TArray<FCataclysmWarSigns::FPlaced> Real = Places();
+	if (TestEqual(TEXT("with a shield"), Real.Num(), 1))
+	{
+		TestNotEqual(TEXT("**THERE IS NO SECOND ONE**, only its cloth"), FString(Real[0].Piece.Model), FString(Free[0].Piece.Model));
+		TestTrue(TEXT("which hangs on that shield"), Real[0].Holds.On == Hand);
+	}
+	for (const float Round : {0.0f, 0.3f, 0.7f})
+	{
+		const FCataclysmWarSigns::FRim Rim = FCataclysmWarSigns::RimOfTheStance(*Body, Round);
+		TestTrue(TEXT("**THE SPARKS JUMP FROM THAT SHIELD'S RIM**"),
+				 Rim.On == Hand && FMath::IsNearlyEqual(FVector::Dist(Rim.At, Hand->Bounds.Origin), 50.0 * Hand->GetComponentScale().X, 2.0));
+		TestTrue(TEXT("outward"), (Rim.Out | (Rim.At - Hand->Bounds.Origin).GetSafeNormal()) > 0.99);
 	}
 	return true;
 }

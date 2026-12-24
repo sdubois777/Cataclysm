@@ -7384,6 +7384,13 @@ void UCataclysmAbilitySystemComponent::RemovePlacedStack(FName Key)
 	PlacedStacks.Remove(Key);
 }
 
+int32 UCataclysmAbilitySystemComponent::PlacedStacksNow(FName Key) const
+{
+	const UWorld* World = GetWorld();
+	const FPlacedStack* const Held = World ? PlacedStacks.Find(Key) : nullptr;
+	return Held && World->GetTimeSeconds() - Held->GrantedAtSeconds <= Held->WindowSeconds ? Held->Count : 0;
+}
+
 float UCataclysmAbilitySystemComponent::RetaliationTakenPercentNow() const
 {
 	// NO CEILING: Thornwall's cap of ten stacks is the row's, held where a stack is placed. Never below nought.
@@ -8932,7 +8939,8 @@ void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor*
 }
 
 void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-															const FGameplayTagContainer* EventTags)
+															const FGameplayTagContainer* EventTags,
+															const UCataclysmSkillTemplate* SeenAs)
 {
 	const UWorld* World = GetWorld();
 	if (!World || !Target || Share <= 0.0f)
@@ -8945,6 +8953,7 @@ void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target,
 	Echo.SentShare = Share;
 	Echo.bCritical = HitBeingAnnouncedCritical == 1;
 	Echo.CritMultiplier = Echo.bCritical ? HitBeingAnnouncedCritMultiplier : 0.0f;
+	Echo.SeenAs = SeenAs;
 	if (EventTags)
 	{
 		Echo.Tags = *EventTags;
@@ -8998,8 +9007,11 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		// AT DEPTH ONE, SO THE HIT IT RAISES FIRES NO ROW, and marked, so the hit notice pays no Fervour for it.
 		TGuardValue<int32> NoRows(PoolActionDepth, PoolActionDepth + 1);
 		TGuardValue<bool> Echoing(bStrikingAnEcho, true);
-		// THE GHOST OF A BLADE is seen to strike it, where the damage type has one, in place of the general burst (2026-12-23).
-		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
+		// A SKILL'S OWN SECOND BLOW, Shield Bash's and Flaying Lash's, is seen as its first was: the clang, the crack (the coordinating session,
+		// 2026-12-23). Any other echo is THE GHOST OF A BLADE, where the damage type has one, in place of the general burst.
+		const UCataclysmSkillTemplate* const Again = Due[Index].SentShare > 0.0f ? Due[Index].SeenAs.Get() : nullptr;
+		const bool bAsItsSkill = Again && Again->ShowsWhomItStrikes();
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bAsItsSkill || FCataclysmSkillVisuals::PlayForAnyStrike(
 			Self, ECataclysmVisualMoment::Phantom, Target->GetActorLocation(), Self->GetActorLocation(), 0.0f, Target), Target);
 		FCataclysmHitDelivery Echo;
 		Echo.bIsARowsAnswerToAnEvent = true;
@@ -9020,7 +9032,12 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 			Echo.CarriedCritMultiplier = Due[Index].bCritical ? Due[Index].CritMultiplier : 0.0f;
 			Echo.bCannotCriticallyStrike = !Due[Index].bCritical;
 			Echo.SkillTagsWithNoSkill = &Due[Index].Tags;
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Due[Index].SentShare, Echo);
+			FCataclysmDamageResult Resolved;
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Due[Index].SentShare, Echo, &Resolved);
+			if (bAsItsSkill && Resolved.Landed() > 0.0f)
+			{
+				Again->DrawWhomAnAddedStrikeHit({Target}, Self->GetActorLocation());
+			}
 			continue;
 		}
 		UCataclysmSkillEffects::ApplyHit(Self, Target, Due[Index].Percent, Due[Index].Tags, Echo);
@@ -13008,7 +13025,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				HoldAnEchoOfThisHit(EventTarget, Share, Action.EventValue, EventTags);
+				HoldAnEchoOfThisHit(EventTarget, Share, Action.EventValue, EventTags, SkillARowNames(Action));
 			}
 			continue;
 		}

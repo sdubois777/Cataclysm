@@ -1550,6 +1550,9 @@ public:
 	 */
 	virtual bool AttackReachIsAContactReach() const { return true; }
 
+	/** Whether nothing shows it standing on feet: stunned without a kneeling clip it then sinks as well as leaning (`FCataclysmKneel`). */
+	virtual bool FloatsOrWearsARobe() const { return false; }
+
 	/**
 	 * How much this creature's body has grown past its designed size, in centimetres: `max(0, its capsule's scaled
 	 * radius - its unscaled radius)`. Nought for a Common creature (scale 1) and for one with no capsule.

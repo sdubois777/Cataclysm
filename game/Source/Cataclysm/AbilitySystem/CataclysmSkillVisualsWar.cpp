@@ -34,7 +34,6 @@ namespace CataclysmSkillVisualsWarFile
 	constexpr const TCHAR* Halt = TEXT("/Game/Effects/Systems/Skills/NS_War_Halt.NS_War_Halt");
 	constexpr const TCHAR* Flies = TEXT("/Game/Effects/Systems/Skills/NS_War_Flies.NS_War_Flies");
 	constexpr const TCHAR* Drags = TEXT("/Game/Effects/Systems/Skills/NS_War_Drags.NS_War_Drags");
-	constexpr const TCHAR* Rim = TEXT("/Game/Effects/Systems/Skills/NS_War_Rim.NS_War_Rim");
 	constexpr const TCHAR* Bash = TEXT("/Game/Effects/Systems/Skills/NS_War_Bash.NS_War_Bash");
 	constexpr const TCHAR* Rammed = TEXT("/Game/Effects/Systems/Skills/NS_War_Rammed.NS_War_Rammed");
 	constexpr const TCHAR* Ploughs = TEXT("/Game/Effects/Systems/Skills/NS_War_Ploughs.NS_War_Ploughs");
@@ -70,11 +69,9 @@ namespace CataclysmSkillVisualsWarFile
 		{TEXT("War_Sword_Basic"), EMoment::Way, Cut, ESize::Length, CutLengthCm, 2},
 		{TEXT("War_Sword_Basic"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
 
-		// Combat Stance: the blade is slapped on the small shield, and at each attack sparks jump from its rim.
-		{TEXT("War_Sword_Support"), EMoment::While, Rim, ESize::Body, BodyCm, 2},
-		{TEXT("War_Sword_Support"), EMoment::Hit, Rim, ESize::Body, BodyCm, 3},
+		// Combat Stance: the blade is slapped on the small shield, and at each attack sparks jump from its rim. THOSE ARE SPAWNED IN `CataclysmWarLooks.cpp`,
+		// because only that knows where the rim is: on the small shield, or on the one that is in the hand already.
 		{TEXT("War_Sword_Support"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 2},
-		{TEXT("War_Sword_Support"), EMoment::AllRound, Rim, ESize::Body, BodyCm, 2},
 
 		// Rending Strike: right through, and torn free again. The plates that hang and the cut are models.
 		{TEXT("War_Sword_Heavy"), EMoment::Way, Thrust, ESize::Length, ThrustLengthCm, 2},

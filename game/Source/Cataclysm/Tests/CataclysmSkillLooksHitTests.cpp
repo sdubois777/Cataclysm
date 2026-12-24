@@ -47,6 +47,7 @@ namespace CataclysmSkillLooksHitTest
 	{
 		static const TMap<FName, FString> Rows = {
 			{TEXT("Demonic_Dagger_Support"), TEXT("Slipstream's flare is on the user, at a blow of another skill from behind")},
+			{TEXT("War_All_Aura"), TEXT("the blow is an enchantment's, on the best armored enemy inside; the aura itself strikes nobody")},
 		};
 		return Rows;
 	}

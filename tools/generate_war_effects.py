@@ -291,11 +291,12 @@ SYSTEMS = {
                  "speed": f"{OUT} * (20.0 + rand(30.0)) + float3(0.0, 0.0, 14.0 + rand(16.0))", "drag": 1.5, "tilt": 180, "colour": DUST, "alpha": "0.4 * (1.0 - {age})",
                  "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
     },
-    # COMBAT STANCE ON THE BODY THAT HAS IT: a slap of steel on steel as it begins; and at a blow, sparks off the small shield's rim.
+    # COMBAT STANCE: a slap of steel on steel as it begins; and at a blow, sparks off the shield's rim. MADE ABOUT ITS MIDDLE: the game puts it on the rim of
+    # whichever shield is held, with +X leading out of the shield (`FCataclysmWarSigns::RimOfTheStance`).
     "NS_War_Rim": {
-        "Glint": glint("float3(34, 14, 28)", 70.0, follows=True),
-        "Fan": sparks(14, "float3(36.0, 14.0, 28.0)", "float3(60.0 + rand(150.0), (rand(2.0) - 1.0) * 300.0, (rand(2.0) - 0.6) * 240.0)", follows=True, life=(0.1, 0.24)),
-        "Grit": crumbs(4, "float3(34.0, 14.0, 24.0)", "float3(30.0 + rand(60.0), (rand(2.0) - 1.0) * 80.0, rand(60.0))", CHIP, (3, 6), follows=True),
+        "Glint": glint("float3(0, 0, 0)", 70.0, follows=True),
+        "Fan": sparks(14, "float3(2.0, 0.0, 0.0)", "float3(140.0 + rand(200.0), (rand(2.0) - 1.0) * 260.0, (rand(2.0) - 1.0) * 260.0)", follows=True, life=(0.1, 0.24)),
+        "Grit": crumbs(4, "float3(0.0, 0.0, 0.0)", "float3(30.0 + rand(60.0), (rand(2.0) - 1.0) * 80.0, (rand(2.0) - 1.0) * 80.0)", CHIP, (3, 6), follows=True),
     },
     # ------------------------------------------------------------------------------------------------ THE SHIELD
     # SHIELD BASH: the rim under the chin. Dust is knocked out of the enemy upward and behind it, in the width of the shield.

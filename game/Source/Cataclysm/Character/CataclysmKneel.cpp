@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmKneel.h"
 
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
@@ -9,10 +10,108 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Misc/PackageName.h"
+#include "TimerManager.h"
+
+namespace CataclysmKneelFile
+{
+	/** A body that sags: how far it has got, from 0 to 1, and how it has been moved for that. */
+	struct FSags
+	{
+		bool bDown = false;
+		bool bStepping = false;
+		float Share = 0.0f;
+		float Stopped = 0.0f;
+		double SteppedAt = 0.0;
+		FTransform Moved;
+	};
+	TMap<TWeakObjectPtr<ACharacter>, FSags>& Sagging()
+	{
+		static TMap<TWeakObjectPtr<ACharacter>, FSags> Now;
+		return Now;
+	}
+
+	/** Round its feet and forward, in the space the mesh hangs in. */
+	FTransform SagOf(const ACharacter& Enemy, float Share)
+	{
+		const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(&Enemy);
+		const FVector Feet(0.0, 0.0, -Enemy.GetSimpleCollisionHalfHeight() / FMath::Max(Enemy.GetActorScale3D().Z, 0.01));
+		const FVector Down(0.0, 0.0, Creature && Creature->FloatsOrWearsARobe() ? -FCataclysmKneel::SinksCm * Share : 0.0);
+		return FTransform(-Feet) * FTransform(FRotator(-FCataclysmKneel::LeansDegrees * Share, 0.0f, 0.0f)) * FTransform(Feet + Down);
+	}
+
+	void StepSag(ACharacter& Enemy)
+	{
+		FSags* const Its = Sagging().Find(&Enemy);
+		UWorld* const World = Enemy.GetWorld();
+		USkeletalMeshComponent* const Mesh = Enemy.GetMesh();
+		if (!Its || !World || !Mesh)
+		{
+			Sagging().Remove(&Enemy);
+			return;
+		}
+		Its->bStepping = false;
+		const float Passed = static_cast<float>(World->GetTimeSeconds() - Its->SteppedAt);
+		Its->SteppedAt = World->GetTimeSeconds();
+		Its->Share = FMath::Clamp(Its->Share + (Its->bDown ? Passed / FCataclysmKneel::SagsSeconds : -Passed / FCataclysmKneel::UpSeconds), 0.0f, 1.0f);
+		Its->Stopped = FMath::Clamp(Its->Stopped + (Its->bDown ? 1.0f : -1.0f) * Passed / FCataclysmKneel::StopsSeconds, 0.0f, 1.0f);
+		// ONE THAT DIES falls in its own time at once, and one that already lies as a heap of loose bones is not moved any more.
+		if (UCataclysmSkillEffects::IsDead(&Enemy))
+		{
+			Its->Stopped = 0.0f;
+		}
+		Mesh->GlobalAnimRateScale = 1.0f - Its->Stopped;
+		if (!Mesh->IsSimulatingPhysics())
+		{
+			// WHAT WAS MOVED BEFORE IS TAKEN BACK FIRST, so that a body somebody else has moved meanwhile keeps that.
+			const FTransform Sag = SagOf(Enemy, FMath::InterpEaseOut(0.0f, 1.0f, Its->Share, 2.0f));
+			const FTransform Before = Its->Moved;
+			Its->Moved = Sag;
+			Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Before.Inverse() * Sag);
+		}
+		if (!Its->bDown && Its->Share <= 0.0f && Its->Stopped <= 0.0f)
+		{
+			Sagging().Remove(&Enemy);
+			return;
+		}
+		if (!Its->bDown || Its->Share < 1.0f || Its->Stopped < 1.0f)
+		{
+			Its->bStepping = true;
+			World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(&Enemy, [&Enemy]() { StepSag(Enemy); }));
+		}
+	}
+
+	void Sag(ACharacter& Enemy, bool bDown)
+	{
+		for (auto It = Sagging().CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		FSags* Its = Sagging().Find(&Enemy);
+		if (!Its && !bDown)
+		{
+			return;
+		}
+		if (!Its)
+		{
+			Its = &Sagging().Add(&Enemy);
+		}
+		Its->bDown = bDown;
+		if (!Its->bStepping)
+		{
+			Its->SteppedAt = Enemy.GetWorld()->GetTimeSeconds();
+			StepSag(Enemy);
+		}
+	}
+}
 
 TArray<FString> FCataclysmKneel::PathsFor(const FString& BodyName)
 {
@@ -73,6 +172,26 @@ void FCataclysmKneel::Watch(ACharacter* Enemy)
 			Changed.AddWeakLambda(Enemy, [Enemy](const FGameplayTag, int32) { Refresh(Enemy); });
 		}
 	}
+	// ITS CLIP COMES WITH IT and not at the first blow that stuns. A moment later, when the creature has put its body on.
+	if (UWorld* const World = Enemy->GetWorld())
+	{
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Enemy, [Enemy]()
+		{
+			const USkeletalMesh* const Body = Enemy->GetMesh() ? Enemy->GetMesh()->GetSkeletalMeshAsset() : nullptr;
+			static TSet<FName> Asked;
+			if (!Body || Asked.Contains(Body->GetFName()))
+			{
+				return;
+			}
+			Asked.Add(Body->GetFName());
+			TArray<FString> Here = PathsFor(Body->GetName());
+			Here.RemoveAll([](const FString& Path) { return !FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)); });
+			if (!Here.IsEmpty())
+			{
+				FCataclysmReadyAssets::LoadAhead(Here, /*bWait=*/false);
+			}
+		}));
+	}
 }
 
 void FCataclysmKneel::Refresh(ACharacter* Enemy)
@@ -84,6 +203,7 @@ void FCataclysmKneel::Refresh(ACharacter* Enemy)
 	}
 	const bool bDown = Kneels(Enemy);
 	UAnimSequence* Clip = bDown ? ClipFor(Mesh->GetSkeletalMeshAsset()) : nullptr;
+	CataclysmKneelFile::Sag(*Enemy, bDown && !Clip);
 
 	if (UCataclysmCreatureAnimInstance::On(Mesh))
 	{

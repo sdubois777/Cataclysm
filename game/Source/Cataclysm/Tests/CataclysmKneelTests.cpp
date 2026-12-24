@@ -162,6 +162,57 @@ bool FCataclysmKneelPoseTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKneelSagTest,
+	"Cataclysm.Kneel.ABodyWithoutAClipStopsLeansAndComesBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The player's body under another name, for which there is no clip. The stun itself does it, and its end undoes it. */
+bool FCataclysmKneelSagTest::RunTest(const FString&)
+{
+	using namespace CataclysmKneelTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmEnemyCharacter* By = Spawn(World, FVector::ZeroVector, ECataclysmTeam::Players);
+	ACataclysmEnemyCharacter* Enemy = Spawn(World, FVector(300.0f, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	const USkeletalMesh* Like = LoadObject<USkeletalMesh>(nullptr, Body);
+	USkeletalMesh* Wears = Like ? DuplicateObject<USkeletalMesh>(Like, GetTransientPackage(), TEXT("ABodyThatCannotKneel")) : nullptr;
+	USkeletalMeshComponent* Mesh = Enemy ? Enemy->GetMesh() : nullptr;
+	if (!By || !Mesh || !Wears || !TestNull(TEXT("set-up: there is no clip for it"), FCataclysmKneel::ClipFor(Wears)))
+	{
+		AddError(TEXT("set-up: two enemies and a body without a clip"));
+		return false;
+	}
+	Mesh->SetSkeletalMesh(Wears);
+	const FTransform Stood = Mesh->GetRelativeTransform();
+	const auto HeadAheadCm = [&]() { return (Mesh->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 170.0)) - Enemy->GetActorLocation()) | Enemy->GetActorForwardVector(); };
+	const double AheadBefore = HeadAheadCm();
+
+	TestTrue(TEXT("set-up: the stun lands"), UCataclysmSkillEffects::ApplyStun(By, Enemy, 1.5f, 1.0f, /*bStunIsDesigned=*/true));
+	CataclysmTestWorld::RunClock(World, FCataclysmKneel::StopsSeconds + 0.1f);
+	TestEqual(TEXT("**WHAT IT PLAYS STANDS STILL**"), Mesh->GlobalAnimRateScale, 0.0f);
+	const FVector Up = Mesh->GetComponentTransform().GetRotation().GetUpVector();
+	TestEqual(TEXT("**IT LEANS**"), static_cast<float>(FMath::RadiansToDegrees(FMath::Acos(Up.Z))), FCataclysmKneel::LeansDegrees, 0.5f);
+	TestTrue(TEXT("forward"), HeadAheadCm() > AheadBefore + 25.0);
+
+	// SOMEBODY ELSE MOVES THE BODY MEANWHILE, and that stays.
+	Mesh->AddRelativeLocation(FVector(0.0, 7.0, 0.0));
+	UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(Enemy);
+	FGameplayTagContainer Stun;
+	Stun.AddTag(UCataclysmSkillEffects::StunnedTag());
+	Its->RemoveActiveEffectsWithGrantedTags(Stun);
+	TestFalse(TEXT("set-up: the stun is over"), UCataclysmSkillEffects::IsStunned(Enemy));
+	CataclysmTestWorld::RunClock(World, FCataclysmKneel::UpSeconds + 0.1f);
+	TestEqual(TEXT("it plays on"), Mesh->GlobalAnimRateScale, 1.0f);
+	TestTrue(TEXT("**AND STANDS AS BEFORE**"), Mesh->GetRelativeTransform().GetRotation().Equals(Stood.GetRotation(), 0.001));
+	TestTrue(TEXT("with what the other has moved"),
+			 FVector::Dist(Mesh->GetRelativeLocation(), Stood.GetLocation()) > 6.0 && FVector::Dist(Mesh->GetRelativeLocation(), Stood.GetLocation()) < 8.0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKneelBodiesTest,
 	"Cataclysm.Kneel.EveryBodyThatHasAPackHereHasItsClip",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -3,9 +3,14 @@
 #include "AbilitySystem/CataclysmWarLooks.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmWarPaint.h"
+#include "AbilitySystem/CataclysmWarWorn.h"
 #include "Algo/Find.h"
 #include "Components/StaticMeshComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 namespace CataclysmWarLooksFile
 {
@@ -18,16 +23,15 @@ namespace CataclysmWarLooksFile
 		const TCHAR* SkillRow;
 		EMoment Moment;
 		ESign Sign;
-		/** How strong. For plates that become more with each blow, how many at most. */
+		/** How strong. HOW MANY PLATES hang, the enemy's state says (`FCataclysmWarWorn::PlatesSaid`). */
 		int32 Steps;
-		bool bOneMoreEachTime = false;
 	};
 
 	constexpr FRow Signs[] = {
 		{TEXT("War_Sword_Support"), EMoment::While, ESign::RoundShield, 1},
-		{TEXT("War_Sword_Heavy"), EMoment::Wound, ESign::Plates, 3},
+		{TEXT("War_Sword_Heavy"), EMoment::Wound, ESign::Plates, 1},
 		{TEXT("War_Sword_Heavy"), EMoment::Wound, ESign::OpenCut, 2},
-		{TEXT("War_Sword_Ultimate"), EMoment::Wound, ESign::Plates, FCataclysmWarLooks::MostPlatesOfBladestorm, true},
+		{TEXT("War_Sword_Ultimate"), EMoment::Wound, ESign::Plates, 1},
 		{TEXT("War_Sword_Ultimate"), EMoment::Wound, ESign::OpenCut, 1},
 		{TEXT("War_Sword_Special"), EMoment::Wound, ESign::StuckSword, 1},
 		// CRIPPLED BY 30 PERCENT: clods to the knees, as the page says.
@@ -37,7 +41,7 @@ namespace CataclysmWarLooksFile
 		{TEXT("War_Shield_Ultimate"), EMoment::Sheltered, ESign::BannerCloth, 1},
 		{TEXT("War_Shield_Special"), EMoment::Sheltered, ESign::BannerCloth, 1},
 		// AND ON AN ENEMY INSIDE THE AURA.
-		{TEXT("War_All_Aura"), EMoment::Cursed, ESign::Plates, 2},
+		{TEXT("War_All_Aura"), EMoment::Cursed, ESign::Plates, 1},
 		{TEXT("War_All_Aura"), EMoment::Cursed, ESign::Earth, 1},
 	};
 
@@ -58,6 +62,8 @@ namespace CataclysmWarLooksFile
 		bool bStaysWhereItEnds;
 		/** What stopped in a wall: it hangs on nothing, points the way it flew, and flies out again at the moment that is not `Stuck`. */
 		bool bSticks = false;
+		/** Its place goes with the user and the way it faces does not: a user who turns inside the ring must not turn the ring. */
+		bool bKeepsItsFacing = false;
 	};
 
 	constexpr FGear Gear[] = {
@@ -69,9 +75,9 @@ namespace CataclysmWarLooksFile
 		 TEXT("/Game/Effects/Materials/M_War_Blade.M_War_Blade"), 0.0f, false, 4.0f, 0.9f, false},
 		// FORTRESS: eight shields round the user. At its end they fall over where they stand, or, with the enchantment, fly as far as it strikes.
 		{TEXT("War_Shield_Ultimate"), EMoment::While, TEXT("/Game/Effects/Meshes/SM_War_RingOfShields.SM_War_RingOfShields"),
-		 TEXT("/Game/Effects/Materials/M_War_Ring.M_War_Ring"), 0.0f, true, 0.0f, 1.1f, true},
+		 TEXT("/Game/Effects/Materials/M_War_Ring.M_War_Ring"), 0.0f, true, 0.0f, 1.1f, true, false, true},
 		{TEXT("War_Shield_Ultimate"), EMoment::AllRound, TEXT("/Game/Effects/Meshes/SM_War_RingOfShields.SM_War_RingOfShields"),
-		 TEXT("/Game/Effects/Materials/M_War_Ring.M_War_Ring"), 0.0f, true, 600.0f, 1.1f, true},
+		 TEXT("/Game/Effects/Materials/M_War_Ring.M_War_Ring"), 0.0f, true, 600.0f, 1.1f, true, false, true},
 		// SHIELD CHARGE: the heap reaches its height in the second the run lasts, and collapses where the run ended.
 		{TEXT("War_Shield_Movement"), EMoment::Carried, TEXT("/Game/Effects/Meshes/SM_War_Heap.SM_War_Heap"),
 		 TEXT("/Game/Effects/Materials/M_War_Heap.M_War_Heap"), 52.0f, true, 1.0f, 1.9f, true},
@@ -89,10 +95,9 @@ namespace CataclysmWarLooksFile
 		FName SkillRow;
 		EMoment Moment = EMoment::Wound;
 		TArray<TWeakObjectPtr<ACataclysmModelLook>> Looks;
-		int32 Plates = 0;
 		/** The frame in which it was told to end; 0 while it was not. */
 		uint64 EndedInFrame = 0;
-		/** Where what sticks in a wall stands; `On` is then the one who raised it. */
+		/** Where what sticks in a wall stands, `On` is then the one who raised it; and the way a ring faces. */
 		FTransform Stands;
 	};
 
@@ -111,9 +116,35 @@ namespace CataclysmWarLooksFile
 		return SkillRow == FName(TEXT("War_Shield_Support")) && (!Moment || *Moment == EMoment::Blocked);
 	}
 
+	/** COMBAT STANCE: sparks jump from the rim of the shield it is held with, when it begins, at each attack and at the sweep. */
+	const TCHAR* const RimSparks = TEXT("/Game/Effects/Systems/Skills/NS_War_Rim.NS_War_Rim");
+	bool SparksFromTheRim(FName SkillRow, TOptional<EMoment> Moment)
+	{
+		return SkillRow == FName(TEXT("War_Sword_Support"))
+			&& (!Moment || *Moment == EMoment::While || *Moment == EMoment::Hit || *Moment == EMoment::AllRound);
+	}
+
+	/** At another place of the rim each time. Made about its own middle, with +X leading out of the shield. */
+	void SparkFromTheRim(const AActor& User)
+	{
+		// BEFORE WHAT WARNS OF A BLOW, as every effect of a skill is (`CataclysmSkillVisuals.cpp`).
+		constexpr int32 BeforeWarnings = -10;
+		UNiagaraSystem* const System = FCataclysmReadyAssets::Get<UNiagaraSystem>(RimSparks);
+		const FCataclysmWarSigns::FRim Rim = FCataclysmWarSigns::RimOfTheStance(User, FMath::FRand());
+		if (!System || !Rim.On)
+		{
+			return;
+		}
+		if (UNiagaraComponent* const Shown = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Rim.On, Rim.Bone, Rim.At, Rim.Out.Rotation(),
+																						  EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true))
+		{
+			Shown->SetTranslucentSortPriority(BeforeWarnings);
+		}
+	}
+
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
 	{
-		if (Dents(SkillRow, Moment))
+		if (Dents(SkillRow, Moment) || SparksFromTheRim(SkillRow, Moment))
 		{
 			return true;
 		}
@@ -158,12 +189,17 @@ namespace CataclysmWarLooksFile
 		{
 			Files.Add(FCataclysmWarPaint::DentsFile());
 		}
+		if (SparksFromTheRim(SkillRow, {}))
+		{
+			Files.Add(RimSparks);
+		}
 		return Files;
 	}
 
-	void ShowGear(const FGear& Row, const AActor& User, const FCataclysmVisualPlace& Place, USceneComponent& On, FWorn& Worn, float LateSeconds = 0.0f)
+	void ShowGear(const FGear& Row, const AActor& User, const FCataclysmVisualPlace& Place, USceneComponent& On, FWorn& Worn, float LateSeconds = 0.0f,
+				  const TOptional<FQuat>& Faced = {})
 	{
-		const FRotator Faces(0.0, On.GetComponentRotation().Yaw, 0.0);
+		const FRotator Faces = Faced ? Faced->Rotator() : FRotator(0.0, On.GetComponentRotation().Yaw, 0.0);
 		FCataclysmModelPiece Piece;
 		Piece.Model = Row.Model;
 		Piece.Material = Row.Material;
@@ -184,6 +220,13 @@ namespace CataclysmWarLooksFile
 		if (ACataclysmModelLook* const Look = ACataclysmModelLook::Show(User, MakeArrayView(&Piece, 1), Holds))
 		{
 			Worn.Looks.Add(Look);
+			if (Row.bKeepsItsFacing)
+			{
+				Worn.Stands = Piece.Stands;
+				const FQuat Now = Look->GetActorQuat();
+				Look->GetRootComponent()->SetUsingAbsoluteRotation(true);
+				Look->SetActorRotation(Now);
+			}
 			if (Row.Moment == EMoment::Flight && On.GetOwner())
 			{
 				// IN PLACE OF THE PLAYER'S OWN SWORD, which the shot is drawn as and which stays in the hand here.
@@ -258,6 +301,10 @@ namespace CataclysmWarLooksFile
 			FCataclysmWarPaint::Dent(User);
 			return;
 		}
+		if (SparksFromTheRim(SkillRow, Moment))
+		{
+			SparkFromTheRim(User);
+		}
 		USceneComponent* const On = User.GetRootComponent();
 		for (const FGear& Row : Gear)
 		{
@@ -270,10 +317,12 @@ namespace CataclysmWarLooksFile
 				FliesOut(Row, User);
 				continue;
 			}
+			TOptional<FQuat> Stood;
 			for (TPair<TWeakObjectPtr<AActor>, FWorn>& Each : AllWorn())
 			{
 				if (Each.Value.On == &User && Each.Value.SkillRow == SkillRow && Each.Value.Moment == EMoment::While)
 				{
+					Stood = Each.Value.Stands.GetRotation();
 					for (const TWeakObjectPtr<ACataclysmModelLook>& One : Each.Value.Looks)
 					{
 						if (One.IsValid())
@@ -284,7 +333,7 @@ namespace CataclysmWarLooksFile
 				}
 			}
 			FWorn Falls;
-			ShowGear(Row, User, Place, *On, Falls, SettledSeconds);
+			ShowGear(Row, User, Place, *On, Falls, SettledSeconds, Stood);
 			for (const TWeakObjectPtr<ACataclysmModelLook>& One : Falls.Looks)
 			{
 				if (One.IsValid())
@@ -320,14 +369,12 @@ namespace CataclysmWarLooksFile
 			// NOTHING ELSE OF WAR'S STANDS AT A MERE PLACE. The ring of an aura whose enemy died is only its dust.
 			return nullptr;
 		}
-		const AActor& Body = *On->GetOwner();
+		AActor& Body = *On->GetOwner();
 		FWorn Worn;
 		Worn.On = &Body;
 		Worn.SkillRow = SkillRow;
 		Worn.Moment = Moment;
-		// STRUCK AGAIN BY THE SAME SKILL, the caller has just ended the one before, in this same frame. What hung already must not fall and tear loose
-		// anew: it goes unseen, and the same is there in its place, settled.
-		bool bAgain = false;
+		// BEGUN AGAIN BY THE SAME SKILL, the caller has just ended the one before, in this same frame: that goes unseen, and does not fall beside the new one.
 		for (auto It = AllWorn().CreateIterator(); It; ++It)
 		{
 			if (!It.Key().IsValid())
@@ -338,8 +385,6 @@ namespace CataclysmWarLooksFile
 			const FWorn& Before = It.Value();
 			if (Before.On == &Body && Before.SkillRow == SkillRow && Before.Moment == Moment && Before.EndedInFrame == GFrameCounter)
 			{
-				bAgain = true;
-				Worn.Plates = Before.Plates;
 				for (const TWeakObjectPtr<ACataclysmModelLook>& One : Before.Looks)
 				{
 					if (One.IsValid())
@@ -350,16 +395,26 @@ namespace CataclysmWarLooksFile
 				It.RemoveCurrent();
 			}
 		}
-		for (FCataclysmWarSignAsk& Ask : FCataclysmWarLooks::SignsFor(SkillRow, Moment, bAgain, Worn.Plates))
+		for (FCataclysmWarSignAsk& Ask : FCataclysmWarLooks::SignsFor(SkillRow, Moment))
 		{
 			if (!Place.Toward.Equals(Place.At))
 			{
 				Ask.From = Body.GetActorLocation() + (Place.Toward - Place.At).GetSafeNormal() * 300.0;
 			}
+			if (FCataclysmWarWorn::Follows(Ask.Sign))
+			{
+				// ITS STATE KEEPS IT AND ENDS IT, and the caller has nothing to end.
+				FCataclysmWarWorn::PutOn(Body, Ask, Place.Seconds);
+				continue;
+			}
 			for (ACataclysmModelLook* const Look : FCataclysmWarSigns::Show(User, Body, Ask))
 			{
 				Worn.Looks.Add(Look);
 			}
+		}
+		if (SparksFromTheRim(SkillRow, Moment))
+		{
+			SparkFromTheRim(User);
 		}
 		for (const FGear& Row : Gear)
 		{
@@ -406,41 +461,18 @@ const FCataclysmOtherLook& FCataclysmWarLooks::Look()
 	return Its;
 }
 
-TArray<FCataclysmWarSignAsk> FCataclysmWarLooks::SignsFor(FName SkillRow, ECataclysmVisualMoment Moment, bool bAgain, int32& Plates)
+TArray<FCataclysmWarSignAsk> FCataclysmWarLooks::SignsFor(FName SkillRow, ECataclysmVisualMoment Moment)
 {
 	using namespace CataclysmWarLooksFile;
 	TArray<FCataclysmWarSignAsk> Asks;
 	for (const FRow& Row : Signs)
 	{
-		if (SkillRow != FName(Row.SkillRow) || Moment != Row.Moment)
+		if (SkillRow == FName(Row.SkillRow) && Moment == Row.Moment)
 		{
-			continue;
+			FCataclysmWarSignAsk& Ask = Asks.AddDefaulted_GetRef();
+			Ask.Sign = Row.Sign;
+			Ask.Steps = Row.Steps;
 		}
-		FCataclysmWarSignAsk Ask;
-		Ask.Sign = Row.Sign;
-		Ask.Steps = Row.Steps;
-		if (Row.Sign == ESign::Plates)
-		{
-			const int32 Hung = bAgain ? Plates : 0;
-			Plates = Row.bOneMoreEachTime ? FMath::Min(Hung + 1, Row.Steps) : Row.Steps;
-			if (Hung > 0)
-			{
-				FCataclysmWarSignAsk& Settled = Asks.Add_GetRef(Ask);
-				Settled.Steps = Hung;
-				Settled.LateSeconds = SettledSeconds;
-			}
-			if (Plates == Hung)
-			{
-				continue;
-			}
-			Ask.Had = Hung;
-			Ask.Steps = Plates;
-		}
-		else if (bAgain && Row.Sign == ESign::Earth)
-		{
-			Ask.LateSeconds = SettledSeconds;
-		}
-		Asks.Add(Ask);
 	}
 	return Asks;
 }

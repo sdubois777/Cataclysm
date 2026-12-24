@@ -38,8 +38,19 @@ struct CATACLYSM_API FCataclysmWarPaint
 	 */
 	static int32 Dent(const AActor& Bearer);
 
-	/** What it carries in the left hand, or null. */
+	/** What it carries in the left hand, a shield or a second weapon, or null. */
 	static UStaticMeshComponent* ShieldOf(const AActor& Bearer);
+
+	/** A shield in the left hand: its middle, the two ways it is wide, each as long as half of it, and the way it faces. In the world. */
+	struct FHeldShield
+	{
+		UStaticMeshComponent* On = nullptr;
+		FVector Middle = FVector::ZeroVector;
+		FVector Across = FVector::ZeroVector;
+		FVector Up = FVector::ZeroVector;
+	};
+	/** Unset with an empty hand or with a second weapon in it: a shield is wide in two ways, a blade in one. */
+	static TOptional<FHeldShield> RealShieldOf(const AActor& Bearer);
 
 	static FString DentsFile();
 	static FString StripeFile();
