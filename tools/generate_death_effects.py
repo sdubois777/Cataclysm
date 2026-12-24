@@ -577,12 +577,12 @@ SYSTEMS |= {
         "Dust": {"material": DUSTY, "rate": 16, "life": (0.4, 0.75), "wide": (50, 86), "tall": (40, 68), "at": f"{OUT} * rand(24.0) + float3(0.0, 0.0, -70.0 + rand(90.0))",
                  "speed": "float3(0.0, 0.0, 10.0)", "falls": -40, "tilt": 180, "colour": DUST, "alpha": "0.45 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
     },
-    # THE WAND'S SPLINTER flies along X: a chip of bone 26 cm long, and a thin cold streak behind it. In its own space.
+    # THE WAND'S SPLINTER flies along X: a chip of bone 43 cm long, and a cold streak of 150 to 200 cm behind it. In its own space.
     "NS_Death_Splinter": {
-        "Bone": {"material": CHIP, "rate": 40, "life": (0.05, 0.05), "wide": (7, 7), "tall": (27, 27), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(2.0, 0.0, 0.0)",
+        "Bone": {"material": CHIP, "rate": 40, "life": (0.05, 0.05), "wide": (11, 11), "tall": (43, 43), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(2.0, 0.0, 0.0)",
                  "follows": True, "along": True, "size": THICK, "colour": "float3(0.640, 0.540, 0.365)", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.02 * {age}"},
-        "Streak": {"material": EDGE, "rate": 34, "life": (0.12, 0.18), "wide": (5, 8), "tall": (90, 130), "at": "float3(-48.0 - rand(30.0), 0.0, 0.0)",
-                   "speed": "float3(-120.0, 0.0, 0.0)", "follows": True, "along": True, "size": THICK, "colour": f"{COLD} * 0.8", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Streak": {"material": EDGE, "rate": 34, "life": (0.14, 0.2), "wide": (10, 14), "tall": (150, 200), "at": "float3(-78.0 - rand(40.0), 0.0, 0.0)",
+                   "speed": "float3(-120.0, 0.0, 0.0)", "follows": True, "along": True, "size": THICK, "colour": f"{COLD} * 1.05", "alpha": "1.0 - {age}", "grow": "1.0 - 0.4 * {age}"},
     },
     # AND BREAKS TO DUST where it strikes. For a body 180 cm high.
     "NS_Death_Splinter_Breaks": {
@@ -681,11 +681,11 @@ SYSTEMS |= {
     },
     # THE STAFF'S BASIC BALL flies along X: grey dust pressed into a ball, one small cold light inside, dust left behind. In its own space.
     "NS_Death_Dust_Ball": {
-        "Ball": {"material": DUSTY, "rate": 46, "life": (0.14, 0.22), "wide": (30, 44), "tall": (28, 40), "at": f"{OUT} * rand(9.0)", "speed": f"{OUT} * -20.0", "follows": True,
+        "Ball": {"material": DUSTY, "rate": 46, "life": (0.14, 0.22), "wide": (48, 70), "tall": (45, 64), "at": f"{OUT} * rand(14.0)", "speed": f"{OUT} * -20.0", "follows": True,
                  "size": THICK, "tilt": 180, "colour": f"{DUST} * 1.15", "alpha": "0.85 * sin({age} * 3.14159)", "grow": "1.0 - 0.2 * {age}"},
-        "Heart": {"material": BREATH, "rate": 24, "life": (0.14, 0.2), "wide": (10, 15), "tall": (10, 15), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(2.0, 0.0, 0.0)", "follows": True,
+        "Heart": {"material": BREATH, "rate": 24, "life": (0.14, 0.2), "wide": (16, 24), "tall": (16, 24), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(2.0, 0.0, 0.0)", "follows": True,
                   "size": THICK, "tilt": 180, "colour": f"{ICE} * 1.1 + 0.3", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.2 * {age}"},
-        "Trail": {"material": DUSTY, "rate": 38, "life": (0.3, 0.6), "wide": (20, 36), "tall": (16, 28), "at": f"{OUT} * rand(8.0)", "speed": f"{OUT} * 12.0", "falls": -90,
+        "Trail": {"material": DUSTY, "rate": 54, "life": (0.35, 0.7), "wide": (32, 56), "tall": (26, 45), "at": f"{OUT} * rand(13.0)", "speed": f"{OUT} * 12.0", "falls": -90,
                   "size": THICK, "tilt": 180, "colour": DUST, "alpha": "0.45 * (1.0 - {age})", "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
         "Light": {"light": 100.0, "rate": 5, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)", "colour": f"{ICE} * 1.3", "follows": True,
                   "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
@@ -742,8 +742,8 @@ SYSTEMS |= {
     "NS_Death_Sword_Cut": {
         "Shade": edge(182.0, 0.96, 0.07, 0.13, 46.0, "float3(0.044, 0.044, 0.047)", 32, behind=True),
         "Edge": edge(208.0, 0.96, 0.07, 0.10, 6.0, f"{COLD} * 1.1", 38),
-        "Dust": effects.torn(16, 200.0, 0.9, 0.07, 20.0, 80.0, material=DUSTY, life=(0.3, 0.55), wide=(20, 36), tall=(16, 28), drag=2.4, falls=-120, colour=DUST,
-                             alpha="0.5 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True),
+        "Dust": effects.rising(effects.torn(16, 200.0, 0.9, 0.07, 20.0, 80.0, material=DUSTY, life=(0.3, 0.55), wide=(20, 36), tall=(16, 28), drag=2.4, falls=-120,
+                                            colour=DUST, alpha="0.5 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True), "rand(30.0) - 5.0"),
     },
     # COLD BLOOD CREEPS UP THE BLADE, 100 cm along X from the grip to the point, once: drops that crawl and stay, near black.
     "NS_Death_Creeps": {

@@ -140,13 +140,14 @@ namespace CataclysmSkillVisualsDeathWandFile
 		return All;
 	}
 
-	void FaceFlies(const FScene& Scene, float LongCm)
+	/** `HalfTorn`: -1 for a restless spirit, which also looks up a little, toward the camera, or its brow alone would be seen. */
+	void FaceFlies(const FScene& Scene, float LongCm, int32 HalfTorn = 0)
 	{
 		USceneComponent* Shot = Scene.Shown.On();
 		if (Shot)
 		{
 			const FVector At = Shot->GetComponentLocation();
-			Scene.Shown.Add(FCataclysmDeathStones::Face(Scene.User, At, At + Shot->GetForwardVector(), LongCm, ECataclysmShadeDoes::Flies, 0.0f, {Shot}));
+			Scene.Shown.Add(FCataclysmDeathStones::Face(Scene.User, At, At + Shot->GetForwardVector() + FVector(0.0, 0.0, HalfTorn < 0 ? 0.6 : 0.0), LongCm, ECataclysmShadeDoes::Flies, 0.0f, {Shot}, HalfTorn));
 		}
 	}
 
@@ -333,7 +334,8 @@ namespace CataclysmSkillVisualsDeathWandFile
 	void FacesCling(const FScene& Scene)
 	{
 		constexpr int32 Faces = 6;
-		constexpr float LongCm = 44.0f;
+		/** The face alone is 32 cm high: smaller ones were thin dark streaks from the game's camera (2026-12-24). */
+		constexpr float LongCm = 66.0f;
 		const ACharacter* User = Cast<ACharacter>(&Scene.User);
 		USkeletalMeshComponent* Body = User ? User->GetMesh() : nullptr;
 		if (!Body || Scene.Place.bFromADevice || Scene.Place.bFromACopy)
@@ -353,10 +355,10 @@ namespace CataclysmSkillVisualsDeathWandFile
 				continue;
 			}
 			const FVector Side = User->GetActorRightVector() * (bRight ? 1.0 : -1.0);
-			const double Along = (Index / 2 - 1) * 17.0;
-			const FVector At = Body->GetBoneLocation(Shoulder) + Side * (5.0 + 5.0 * (Index / 2 == 1)) + Ahead * Along + FVector(0.0, 0.0, 13.0 - FMath::Abs(Along) * 0.3);
+			const double Along = (Index / 2 - 1) * 22.0;
+			const FVector At = Body->GetBoneLocation(Shoulder) + Side * (8.0 + 6.0 * (Index / 2 == 1)) + Ahead * Along + FVector(0.0, 0.0, 17.0 - FMath::Abs(Along) * 0.3);
 			ACataclysmModelLook* Face = FCataclysmDeathStones::Face(Scene.User, At, At + Side * 0.6 + Ahead * (0.7 + Along * 0.02) + FVector(0.0, 0.0, 0.45), LongCm, ECataclysmShadeDoes::Floats,
-																	0.0f, {Body, Shoulder});
+																	0.0f, {Body, Shoulder}, /*HalfTorn=*/-1);
 			Scene.Shown.Add(Face);
 			Mine.Add(Face);
 		}
@@ -368,7 +370,7 @@ namespace CataclysmSkillVisualsDeathWandFile
 	 */
 	void FaceRisesInTheRing(const FScene& Scene)
 	{
-		constexpr float LongCm = 62.0f;
+		constexpr float LongCm = 93.0f;
 		constexpr double OutCm = 78.0;
 		constexpr double OverTheMiddleCm = 22.0;
 		constexpr double RisesCm = 95.0;
@@ -379,7 +381,7 @@ namespace CataclysmSkillVisualsDeathWandFile
 		FCataclysmModelHold Holds;
 		Holds.On = IsTheUsersOwnSwing(Scene) ? Scene.User.GetRootComponent() : nullptr;
 		Holds.bKeepsItsDirection = Holds.On != nullptr;
-		ACataclysmModelLook* Face = FCataclysmDeathStones::Face(Scene.User, At, At + Out, LongCm, ECataclysmShadeDoes::Floats, 0.0f, Holds);
+		ACataclysmModelLook* Face = FCataclysmDeathStones::Face(Scene.User, At, At + Out + FVector(0.0, 0.0, 0.5), LongCm, ECataclysmShadeDoes::Floats, 0.0f, Holds, /*HalfTorn=*/-1);
 		if (!Face || !Face->GetRootComponent())
 		{
 			return;
@@ -416,7 +418,7 @@ namespace CataclysmSkillVisualsDeathWandFile
 				}
 			}
 		}
-		FaceFlies(Scene, 62.0f);
+		FaceFlies(Scene, 93.0f, /*HalfTorn=*/-1);
 	}
 
 	constexpr FCataclysmSkillVisual Effects[] = {

@@ -55,7 +55,8 @@ struct CATACLYSM_API FCataclysmDeathStones
 	static int32 RidgeModelOf(int32 Piece);
 	static bool RidgeLiesTurned(int32 Piece);
 
-	/** A starved face that looks toward `Toward`, this long with its linen. `HalfTorn`: 1 or 2 for the half that is missing and grows whole again. */
+	/** A starved face that looks toward `Toward`, this long with its linen. `HalfTorn`: 1 or 2 for the half that is missing and grows whole again, and -1 for a restless
+	 *  spirit, whose linen is short and dark so that the pale face is what is seen. */
 	static ACataclysmModelLook* Face(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, ECataclysmShadeDoes Does, float Seconds,
 									 const FCataclysmModelHold& Holds = {}, int32 HalfTorn = 0);
 

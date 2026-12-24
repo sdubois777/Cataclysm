@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -68,6 +69,19 @@ namespace CataclysmDeathStonesTest
 		{
 			World->DestroyWorld(false);
 		}
+		/** Solid ground under the user's feet, for what asks for a floor before it comes up. */
+		void LayAFloor() const
+		{
+			AActor* const Floor = World->SpawnActor<AActor>();
+			UBoxComponent* const Solid = NewObject<UBoxComponent>(Floor);
+			Solid->InitBoxExtent(FVector(6000.0f, 6000.0f, 20.0f));
+			Solid->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Solid->SetCollisionObjectType(ECC_WorldStatic);
+			Solid->SetCollisionResponseToAllChannels(ECR_Block);
+			Floor->SetRootComponent(Solid);
+			Solid->RegisterComponent();
+			Floor->SetActorLocation(FVector(0.0, 0.0, User->GetActorLocation().Z - User->GetSimpleCollisionHalfHeight() - 20.0));
+		}
 		FCataclysmVisualPlace Strike(float ReachCm) const
 		{
 			FCataclysmVisualPlace Place;
@@ -93,6 +107,8 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesMusterTest, "Cataclysm.DeathSto
 	for (const float RadiusCm : {400.0f, 800.0f, 1600.0f})
 	{
 		FStage Scene;
+		// A STONE COMES UP ONLY WHERE THERE IS FLOOR, and a test's world has none of its own.
+		Scene.LayAFloor();
 		AActor* Mist = FCataclysmDeathLooks::Look.Begin(*Scene.User, TEXT("Death_Greatsword_Support"), EMoment::While, TEXT("Death"), Scene.Strike(RadiusCm), Scene.User->GetRootComponent());
 		if (!TestNotNull(TEXT("the look of the mist"), Mist))
 		{
@@ -293,6 +309,8 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesHalvesTest, "Cataclysm.DeathSto
 	using namespace CataclysmDeathStonesTest;
 	const TCHAR* const Row = TEXT("Death_Wand_Heavy");
 	FStage Scene;
+	// A NEW WORLD'S FIRST STEP only takes up what waits for the clock, and fires none of it.
+	CataclysmTestWorld::RunClock(Scene.World, 0.05f);
 	const auto Halves = [&](int32 Hosts)
 	{
 		FCataclysmVisualPlace Place = Scene.Strike(500.0f);

@@ -232,7 +232,7 @@ ACataclysmModelLook* FCataclysmDeathStones::Face(const AActor& User, const FVect
 	const FVector Way = (Toward - At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 	Starved.Stands = FTransform(Way.ToOrientationQuat(), At);
 	Starved.LengthCm = LongCm;
-	Starved.SizeCm = static_cast<float>(FMath::Clamp(HalfTorn, 0, 2));
+	Starved.SizeCm = static_cast<float>(FMath::Clamp(HalfTorn, -1, 2));
 	Starved.Bend = static_cast<float>(Does);
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Starved, 1), Holds);
 }
