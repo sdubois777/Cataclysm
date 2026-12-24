@@ -1086,6 +1086,79 @@ float FCataclysmSkillVisuals::BounceTimesAsLarge(int32 Bounces)
 	return 1.0f + 0.6f * BounceStrength(FMath::Max(Bounces, 0));
 }
 
+void FCataclysmSkillVisuals::StretchBetween(const TArray<TWeakObjectPtr<UObject>>& Lasting, const TArray<float>& ScaleForACm,
+											const FVector& From, const FVector& To)
+{
+	if (CataclysmSkillVisualsFile::TestAnswer)
+	{
+		CataclysmSkillVisualsFile::TestAnswer->Followed.Emplace(From, To);
+	}
+	const FVector Way = To - From;
+	const float LengthCm = FMath::Max(static_cast<float>(Way.Size()), ShortestLineCm);
+	// NOT FLAT, unlike a strike's line: one end may stand on a stair above the other.
+	const FRotator Along = Way.IsNearlyZero() ? FRotator::ZeroRotator : Way.Rotation();
+	for (int32 Index = 0; Index < Lasting.Num(); ++Index)
+	{
+		if (USceneComponent* const Effect = Cast<USceneComponent>(Lasting[Index].Get()))
+		{
+			Effect->SetWorldTransform(FTransform(Along, From, FVector(LengthCm * ScaleForACm[Index])));
+		}
+		else if (AActor* const Shown = Cast<AActor>(Lasting[Index].Get()))
+		{
+			Shown->SetActorTransform(FTransform(Along, From, FVector(LengthCm * ScaleForACm[Index])));
+		}
+	}
+}
+
+bool FCataclysmLineBetween::Begin(const AActor& User, FName SkillRow, FName DamageType, const FVector& From, const FVector& To, float Taut)
+{
+	const float LengthCm = static_cast<float>(FVector::Dist2D(From, To));
+	if (bHasBegun || LengthCm < FCataclysmSkillVisuals::ShortestLineCm
+		|| !FCataclysmSkillVisuals::HasFor(SkillRow, ECataclysmVisualMoment::Between))
+	{
+		return bHasBegun;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = From;
+	Place.Toward = To;
+	Place.Strength = FMath::Clamp(Taut, 0.0f, 1.0f);
+	Lasting = FCataclysmSkillVisuals::BeginStanding(User, SkillRow, DamageType, ECataclysmVisualMoment::Between, Place);
+	for (const TWeakObjectPtr<UObject>& One : Lasting)
+	{
+		const USceneComponent* const Effect = Cast<USceneComponent>(One.Get());
+		const AActor* const Shown = Cast<AActor>(One.Get());
+		const float Scale = static_cast<float>(Effect ? Effect->GetComponentScale().X : Shown ? Shown->GetActorScale3D().X : 1.0);
+		ScaleForACm.Add(Scale / LengthCm);
+	}
+	LastTaut = Place.Strength;
+	bHasBegun = true;
+	return true;
+}
+
+void FCataclysmLineBetween::Follow(const FVector& From, const FVector& To, float Taut)
+{
+	if (!bHasBegun)
+	{
+		return;
+	}
+	FCataclysmSkillVisuals::StretchBetween(Lasting, ScaleForACm, From, To);
+	// A FIFTIETH IS NOT SEEN, and this is asked in every frame.
+	const float Now = FMath::Clamp(Taut, 0.0f, 1.0f);
+	if (FMath::Abs(Now - LastTaut) > 0.02f)
+	{
+		LastTaut = Now;
+		FCataclysmSkillVisuals::SetStrength(Lasting, Now);
+	}
+}
+
+void FCataclysmLineBetween::End()
+{
+	FCataclysmSkillVisuals::EndLasting(Lasting);
+	ScaleForACm.Reset();
+	LastTaut = -1.0f;
+	bHasBegun = false;
+}
+
 void FCataclysmSkillVisuals::EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting)
 {
 	for (const TWeakObjectPtr<UObject>& One : Lasting)

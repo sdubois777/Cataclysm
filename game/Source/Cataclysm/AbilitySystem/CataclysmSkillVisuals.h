@@ -159,6 +159,16 @@ enum class ECataclysmVisualMoment : uint8
 	/** On a creature taken from the enemy's side for as long as it is the user's (`BeginOnTheCommanded`): dark, at no strength, while its old
 	 *  pack still counts it as one of theirs. */
 	Commanded,
+	/** A line between two creatures for as long as it holds (`FCataclysmLineBetween`). `Strength` is how taut it is: 0 slack, 1 as it pulls. */
+	Between,
+	/** From an enemy that carries the skill's curse to one the curse goes on to, on that one. */
+	HandedOn,
+	/** From a cursed enemy to one that a tick of its burn splashes on to, on that one. */
+	Splashes,
+	/** From the user to an enemy that its buff throws away from it, on that one. */
+	ThrownOut,
+	/** Where a buff catches a shot, toward whom it throws it back, or toward nobody. */
+	Caught,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -467,5 +477,36 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TArray<FCataclysmSkillVisual> InPlaceOfTheTable;
 		/** The other kinds of look for as long as it lives, when it holds any. ONLY THESE ARE MADE while it lives; the game's are noted alone. */
 		TArray<const FCataclysmOtherLook*> InPlaceOfTheOtherLooks;
+		/** Both ends of every line that was moved (`FCataclysmLineBetween::Follow`), in order. */
+		TArray<TPair<FVector, FVector>> Followed;
 	};
+
+	/** Turns, moves and stretches looks that last so that they run from one point to another. For `FCataclysmLineBetween`. */
+	static void StretchBetween(const TArray<TWeakObjectPtr<UObject>>& Lasting, const TArray<float>& ScaleForACm, const FVector& From, const FVector& To);
+};
+
+/**
+ * A LINE HELD BETWEEN TWO POINTS THAT MOVE: Tether's chain, and the line between two mages of Death's Staff. Its owner calls `Follow` in every
+ * frame. The skill's row for `Between` must be sized by `Length`, and its effect must keep its particles in its own space, or what is already
+ * drawn stays behind.
+ */
+struct CATACLYSM_API FCataclysmLineBetween
+{
+	/** Draws it. False, and it may be asked again, for a skill without a look for it or two points nearer than `ShortestLineCm`. */
+	bool Begin(const AActor& User, FName SkillRow, FName DamageType, const FVector& From, const FVector& To, float Taut);
+
+	/** Where its ends are now and how taut it is, from 0 to 1. Nothing before `Begin`. */
+	void Follow(const FVector& From, const FVector& To, float Taut);
+
+	/** Lets it fade. */
+	void End();
+
+	bool HasBegun() const { return bHasBegun; }
+
+private:
+	TArray<TWeakObjectPtr<UObject>> Lasting;
+	/** For each of those, its scale for each centimetre of length. */
+	TArray<float> ScaleForACm;
+	float LastTaut = -1.0f;
+	bool bHasBegun = false;
 };

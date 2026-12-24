@@ -7140,7 +7140,14 @@ int32 UCataclysmProjectileSkill::SpreadCursesFrom(const TArray<AActor*>& Struck)
 			Nearby.SetNum(Params.SpreadCurses);
 		}
 
-		Applied += UCataclysmSkillEffects::CopyDebuffsTo(Self, Cursed, Nearby, Type);
+		if (const int32 Copied = UCataclysmSkillEffects::CopyDebuffsTo(Self, Cursed, Nearby, Type); Copied > 0)
+		{
+			Applied += Copied;
+			for (const AActor* One : Nearby)
+			{
+				DrawItsOwnEffects(ECataclysmVisualMoment::HandedOn, Cursed->GetActorLocation(), One->GetActorLocation(), One);
+			}
+		}
 	}
 
 	return Applied;
@@ -9402,6 +9409,7 @@ void UCataclysmSelfBuffSkill::CatchShots()
 		const TArray<AActor*> Nearest =
 			UCataclysmTargeting::FindEnemiesInSphere(World, Self, At, CaughtShotThrownWithinCm, /*MaxTargets=*/1);
 		AActor* ThrownAt = Nearest.IsEmpty() ? nullptr : Nearest[0];
+		DrawItsOwnEffects(ECataclysmVisualMoment::Caught, At, ThrownAt ? ThrownAt->GetActorLocation() : At);
 		if (!ThrownAt)
 		{
 			continue;
@@ -9628,6 +9636,7 @@ void UCataclysmSelfBuffSkill::RepeatTick()
 		// nothing else, so what it describes is the shove.
 		//
 		// AWAY FROM THE PLACE IT WAS CAST, when a free start was given one: a support skill gadget's (S13).
+		const FVector ThrownFrom = Nearby->GetActorLocation();
 		if (Params.KnockbackCm > 0.0f
 			&& (bFreeRepeatHasOrigin
 					? UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Nearby, FreeRepeatOrigin,
@@ -9636,6 +9645,10 @@ void UCataclysmSelfBuffSkill::RepeatTick()
 															 Params.KnockbackCm)))
 		{
 			++LastRepeatShoved;
+			if (LastRepeatShoved <= CataclysmSkillVisualRows::StruckAtOnce)
+			{
+				DrawItsOwnEffects(ECataclysmVisualMoment::ThrownOut, CastOrigin(), ThrownFrom, Nearby);
+			}
 		}
 	}
 
@@ -20374,6 +20387,7 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 		if (UCataclysmSkillEffects::ApplySpreadCopy(Self, Target, Running))
 		{
 			++BurnsPassedOn;
+			DrawFireLeaping(Notice.Location, *Target);
 			UE_LOG(LogCataclysm, Log, TEXT("%s: %s died burning in the ring; its burn of %.1f a second for %.1f s "
 										   "passed to %s."),
 				   *SkillName, *Victim->GetName(), Running.DamagePerSecond, Running.SecondsLeft, *Target->GetName());
@@ -21017,9 +21031,20 @@ int32 UCataclysmDebuffSkill::SplashABurnTick(AActor* Carrier, float Took)
 		{
 			continue;
 		}
+		const FVector Stood = Near->GetActorLocation();
 		if (UCataclysmSkillEffects::ApplyDirectDamage(Hexer, Near, Splash, Delivery))
 		{
 			++Splashed;
+			// THE NEAREST ONES, as the search answers. By the row and not by the skill, which may have gone.
+			if (Splashed <= CataclysmSkillVisualRows::StruckAtOnce)
+			{
+				FCataclysmVisualPlace Place;
+				Place.At = Carrier->GetActorLocation();
+				Place.Toward = Stood;
+				Place.Body = Near;
+				FCataclysmSkillVisuals::Play(Hexer, Hex.SkillRow, ECataclysmVisualMoment::Splashes,
+											 UCataclysmDamageCalculation::DamageTypeFromTags(Hex.SkillTags), Place);
+			}
 		}
 	}
 	return Splashed;
@@ -21128,6 +21153,7 @@ bool UCataclysmDebuffSkill::PassItOnOnce(FPassingOn& Passing)
 			{
 				Cursing->PassedOnTo.Add(Next);
 				Cursing->DrawItsCurseOn(Next);
+				Cursing->DrawItsOwnEffects(ECataclysmVisualMoment::HandedOn, From->GetActorLocation(), Next->GetActorLocation(), Next);
 			}
 			--Passing.Left;
 			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' passed from %s to %s; %d more."), *Passing.SkillName,
