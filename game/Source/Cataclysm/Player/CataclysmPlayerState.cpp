@@ -1035,6 +1035,9 @@ bool ACataclysmPlayerState::AssignSkill(ECataclysmAbilitySlot Slot, FName SkillR
 		Added.SkillRow = SkillRow;
 	}
 
+	// NOTHING THAT LEFT THIS KEY WITH A WEAPON COMES BACK TO IT: the player has put a skill there by hand. 2026-12-24.
+	LeftWithTheirWeapon.RemoveAll([Slot](const FCataclysmSkillChoice& Entry) { return Entry.Slot == Slot; });
+
 	// AT ONCE, so the key casts it now.
 	if (Character)
 	{
@@ -1136,6 +1139,32 @@ bool ACataclysmPlayerState::ChooseBasicAttackWeapon(FName WeaponType, FString& O
 	return true;
 }
 
+TArray<FCataclysmSkillChoice> ACataclysmPlayerState::DefaultsForTheFill() const
+{
+	TArray<FCataclysmSkillChoice> Out = LeftWithTheirWeapon;
+	Out.Append(RememberedDefaults);
+	return Out;
+}
+
+void ACataclysmPlayerState::NoteWhatLeftWithItsWeapon(const TArray<FCataclysmWeaponSkill>& Pool)
+{
+	const auto IsInThePool = [&Pool](const FCataclysmSkillChoice& Entry)
+	{
+		return Pool.ContainsByPredicate([&Entry](const FCataclysmWeaponSkill& Skill) { return Skill.RowName == Entry.SkillRow; });
+	};
+	LeftWithTheirWeapon.RemoveAll(IsInThePool);
+	for (const FCataclysmSkillChoice& Entry : RememberedDefaults)
+	{
+		if (IsInThePool(Entry))
+		{
+			continue;
+		}
+		LeftWithTheirWeapon.RemoveAll([&Entry](const FCataclysmSkillChoice& Earlier)
+			{ return Earlier.Slot == Entry.Slot && Earlier.SkillRow == Entry.SkillRow; });
+		LeftWithTheirWeapon.Insert(Entry, 0);
+	}
+}
+
 void ACataclysmPlayerState::RememberDefaults(const TArray<FCataclysmWeaponSkill>& OnKeys)
 {
 	// REPLACED, NEVER ADDED TO: what the keys hold now is the whole of what is remembered. A key holding the player's
@@ -1188,6 +1217,7 @@ void ACataclysmPlayerState::RestoreSkillChoices(const TArray<FCataclysmSkillChoi
 	int32 DefaultsDropped = 0;
 	SkillAssignment = Kept(Choices, OutRefused);
 	RememberedDefaults = Kept(Remembered, DefaultsDropped);
+	LeftWithTheirWeapon.Reset();
 }
 
 // ---------------------------------------------------------------------------

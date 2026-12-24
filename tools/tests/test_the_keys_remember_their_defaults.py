@@ -77,12 +77,14 @@ def test_a_load_puts_the_choices_back_before_its_one_fill() -> None:
 
 def test_the_pawn_hands_the_defaults_over_and_remembers_them() -> None:
     fill = function_body(read_code(PAWN), "void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(")
-    hand = "WeaponSlots->UseRememberedDefaults(Chooser ? Chooser->GetRememberedDefaults()"
+    hand = "WeaponSlots->UseRememberedDefaults(Chooser ? Chooser->DefaultsForTheFill()"
     equip = "WeaponSlots->EquipWeaponTypes(WornTypes);"
     remember = "Chooser->RememberDefaults(WeaponSlots->GetAvailableSkills());"
-    for part in (hand, equip, remember):
+    # WHAT LEFT WITH ITS WEAPON is noted between the two, from what was remembered before (2026-12-24).
+    note = "Chooser->NoteWhatLeftWithItsWeapon(WeaponSlots->GetSkillPool());"
+    for part in (hand, equip, note, remember):
         assert part in fill, f"FillAbilitySlotsFromWornWeapon no longer does {part!r}"
-    assert fill.index(hand) < fill.index(equip) < fill.index(remember), (
+    assert fill.index(hand) < fill.index(equip) < fill.index(note) < fill.index(remember), (
         "the defaults must be handed over before the fill and remembered after it")
     assert "Chooser->ForgetRememberedDefaults();" in fill, "no weapon worn no longer forgets the remembered defaults"
     assert "FillWithChoices(SkillPool, SkillChoices, RememberedDefaults)" in read_code(SLOTS), (

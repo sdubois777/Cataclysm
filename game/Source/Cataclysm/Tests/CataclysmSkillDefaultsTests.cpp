@@ -341,16 +341,17 @@ bool FCataclysmSkillDefaultsTakenOffTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// SD4. A remembered default whose weapon comes off is forgotten.
+// SD4. A default whose weapon comes off is back on its key with the weapon.
 // ---------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillDefaultsForgottenTest,
-	"Cataclysm.SkillDefaults.ARememberedDefaultWhoseWeaponComesOffIsForgotten",
+	"Cataclysm.SkillDefaults.AKeyGetsItsSkillBackWithTheWeaponThatTookIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * A Demonic Axe alone; a Demonic Dagger worn over it in the same hand, so the Axe comes off and the keys become the
- * Dagger's; then the Axe put on again in the other hand: the keys stay the Dagger's, because what was remembered of the
- * Axe went when it came off.
+ * Dagger's; then the Axe put on again in the other hand: the keys are the Axe's again, which left them with it. Ruled by the
+ * coordinating session on 2026-12-24, for the wand that came back to find another skill on the Ultimate key; until then they
+ * stayed the Dagger's. EXCEPT THE KEY THE PLAYER HAS CHOSEN A SKILL FOR MEANWHILE, which keeps that skill.
  */
 bool FCataclysmSkillDefaultsForgottenTest::RunTest(const FString&)
 {
@@ -367,14 +368,36 @@ bool FCataclysmSkillDefaultsForgottenTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("control: the Dagger over the Axe holds the Dagger's keys"),
 			 EveryWeaponKeyIs(RowsOnKeys(Carrier.Slots), TEXT("Demonic_Dagger_")));
+	const FName DaggerHeavy(TEXT("Demonic_Dagger_Heavy"));
 	if (!WearIn(*this, Carrier, DefaultsWeapon(TEXT("Weapon_Axe"), {Demonic}), ECataclysmGearSlot::Weapon1))
 	{
 		return false;
 	}
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
-	AddInfo(FString::Printf(TEXT("FORGOTTEN: %s"), *Described(Rows)));
-	TestTrue(TEXT("**the Axe back in Weapon1, the keys are still the Dagger's**"),
-			 EveryWeaponKeyIs(Rows, TEXT("Demonic_Dagger_")));
+	AddInfo(FString::Printf(TEXT("BACK WITH THE AXE: %s"), *Described(Rows)));
+	TestTrue(TEXT("**the Axe back in Weapon1, the keys are the Axe's again**"), EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
+
+	// THE SAME, WITH A SKILL PUT ON THE HEAVY KEY BY HAND WHILE THE AXE IS OFF. The Dagger is still in the other hand.
+	FString Reason;
+	if (!WearIn(*this, Carrier, DefaultsWeapon(TEXT("Weapon_Fist"), {Demonic}), ECataclysmGearSlot::Weapon1)
+		|| !TestTrue(TEXT("set-up: with the Axe off the Dagger's heavy attack is chosen for the Heavy key"),
+					 Carrier.State->AssignSkill(ECataclysmAbilitySlot::Heavy, DaggerHeavy, Reason))
+		|| !WearIn(*this, Carrier, DefaultsWeapon(TEXT("Weapon_Axe"), {Demonic}), ECataclysmGearSlot::Weapon1))
+	{
+		return false;
+	}
+	TMap<ECataclysmAbilitySlot, FName> Chosen = RowsOnKeys(Carrier.Slots);
+	AddInfo(FString::Printf(TEXT("BACK, WITH A CHOICE: %s"), *Described(Chosen)));
+	TestEqual(TEXT("**the key chosen for by hand keeps that skill**"), Chosen[ECataclysmAbilitySlot::Heavy], DaggerHeavy);
+	Chosen.Remove(ECataclysmAbilitySlot::Heavy);
+	for (const TPair<ECataclysmAbilitySlot, FName>& Key : Chosen)
+	{
+		if (Key.Key != ECataclysmAbilitySlot::Aura)
+		{
+			TestTrue(*FString::Printf(TEXT("and the %s key has the Axe's again"), *ACataclysmPlayerState::SkillSlotName(Key.Key)),
+					 Key.Value.ToString().StartsWith(TEXT("Demonic_Axe_")));
+		}
+	}
 	return true;
 }
 
