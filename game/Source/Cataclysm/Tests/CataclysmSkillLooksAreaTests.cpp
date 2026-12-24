@@ -260,7 +260,10 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			const bool bCircle = Reach > 0.0f && (bStrike || bMoves) && Parts[2] != TEXT("Ultimate") || Parts[2] == TEXT("Ultimate") && bStrike;
 
 			// WHERE IT STRIKES: a strike from its user, ahead of it; a movement round where it comes down, to the side of its way.
-			const FVector Aim(6.0f * M, 0.0f, 0.0f);
+			// A TRADE OF PLACES LEAVES GROUND AT BOTH ENDS, and two patches of one skill become one larger patch when the later one's middle lies in the
+			// earlier: so these ends lie farther apart than the ground reaches.
+			const bool bTradesWithACreature = bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Swap && !Skill->Params.bSwapsWithEnemy;
+			const FVector Aim((bTradesWithACreature ? 13.0f : 6.0f) * M, 0.0f, 0.0f);
 			const bool bReturns = Row == FName(TEXT("Demonic_Dagger_Special"));
 			// FOUL WAKE SLIPS AWAY FROM THE AIM and strikes round where it was, where its ground burns too.
 			const FVector Middle = bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
@@ -294,7 +297,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				TestTrue(*(What + TEXT(": set-up: both burn")), SetAlight(User.Character, Inside) && SetAlight(User.Character, Outside));
 			}
-			if (bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Swap && !Skill->Params.bSwapsWithEnemy)
+			if (bTradesWithACreature)
 			{
 				TestNotNull(*(What + TEXT(": set-up: a creature to trade with")),
 							ACataclysmMinion::Spawn(User.Character, Aim, /*Lifetime=*/20.0f, /*bBurns=*/false));
@@ -330,11 +333,20 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				TestFalse(*(What + TEXT(": and one just outside is not")), bStruckOutside);
 			}
 
+			// WHAT LOOKS MADE OF MODELS SHOW OF THE WAY AN ENEMY WAS DRAGGED, drag by drag: such a look says its two ends and no length.
+			double ShownOfTheDrags = 0.0;
+			int32 DragsOfModels = 0;
 			for (const FCataclysmSkillVisuals::FAsked& One : Answer.Asked)
 			{
 				// A LOOK MADE OF MODELS ON A WOUNDED ENEMY is as large as that enemy, and nothing says so but the look itself.
 				if (!One.Path && One.Moment == ECataclysmVisualMoment::Wound)
 				{
+					continue;
+				}
+				if (!One.Path && One.Moment == ECataclysmVisualMoment::Dragged)
+				{
+					ShownOfTheDrags += FVector::Dist2D(One.At, One.Toward);
+					++DragsOfModels;
 					continue;
 				}
 				const bool bRadius = One.Size == ECataclysmVisualSize::Radius;
@@ -369,6 +381,12 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 					: bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
 				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
+			}
+			if (DragsOfModels > 0)
+			{
+				++Ways;
+				TestEqual(*FString::Printf(TEXT("%s: the looks made of models of its %d drags SHOW THE WHOLE WAY"), *What, DragsOfModels),
+						  static_cast<float>(ShownOfTheDrags), Inside ? static_cast<float>(FVector::Dist2D(InsideStood, Inside->GetActorLocation())) : 0.0f, 2.0f);
 			}
 			RidgesDue += Skill->Params.Terrain == TEXT("Wall") ? 1 : 0;
 			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
