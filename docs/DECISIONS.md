@@ -2,6 +2,15 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The scripts in `tools/` may use numpy; the simulation may not
+
+`tools/requirements.txt` gains `numpy==2.3.2`. The scripts that make our own models (`tools/models/`) run inside Blender, which brings its own
+numpy; their tests read the shapes without Blender and need it on every machine that runs them. On GitHub four test files could not be read
+without it (the suite of 2026-12-23 on commit `9e7454a8f`). The standard library has no arrays. `sim/` stays without any dependency. Decided by the
+coordinating session.
+
+---
+
 ## 2026-12-23 — A test: a body of our own for the Voidling and five objects of the Void, made from nothing by scripts with Blender
 
 **SAID FIRST.** Normal play still shows the old body: `Cataclysm.OwnBodies` is 0. Nobody has played with the new one. **The owner saw the
