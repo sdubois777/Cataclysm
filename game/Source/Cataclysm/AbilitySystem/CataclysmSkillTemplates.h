@@ -5561,6 +5561,12 @@ public:
 	/** Whether `Who` is in the air of a leap now, or on the way of a charge that takes as long. */
 	static bool IsInTheAir(const AActor* Who);
 
+	/**
+	 * Whether `Who` leaps on from enemy to enemy now, between the first landing and the last: it takes no step of its own, or the slam
+	 * would fall away from the enemy it leapt to. Nothing else that waits for a leap in the air waits for this.
+	 */
+	static bool IsLeapingOn(const AActor* Who);
+
 	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
 	static void ForgetItsOwnKeyInTheAir(const AActor* Who);
 
@@ -6988,6 +6994,18 @@ private:
 	 * slams, and `LeapOnOnce` slams where it has landed. Any other body goes in the instant of its slam, as before.
 	 */
 	void SetOffTo(AActor* Next);
+
+	/**
+	 * THE FIRST THIRD OF THE TIME BETWEEN TWO SLAMS IT STANDS, so that the slam's own movement is seen, and the other two it flies (ruled by the
+	 * coordinating session, 2026-12-23). The time itself is as long as before. Then `KickOff`: to whoever is nearest at that moment.
+	 */
+	static constexpr float StandsForShare = 1.0f / 3.0f;
+	void StandBeforeTheNextLeap();
+	void KickOff();
+	FTimerHandle KickOffTimer;
+	bool bHasKickedOff = false;
+
+	/** From the first landing to the last: only a player's own body, which is what flies. */
 	bool bLeapsOnInTheAir = false;
 	bool bLeapOnMetAWall = false;
 	TWeakObjectPtr<AActor> LeapingOnTo;

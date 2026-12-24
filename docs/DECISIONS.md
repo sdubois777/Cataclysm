@@ -18,8 +18,11 @@ measured. It changes no damage and no reach. **One time changes: see the leap th
 
 **JUDGED by the session that builds the effects:**
 - **A leap that goes on to another enemy flies there.** Savage Leap's enchantment (and Pounce's, which uses the same code) set the player down beside the next
-  enemy at once and struck 0.3 seconds later. Now the body flies those 0.3 seconds and strikes as it lands. The player's place changes at the beginning of
-  that time, as in any leap. Each further landing throws up fewer splinters: 70%, then 40%.
+  enemy at once and struck 0.3 seconds later. Now the body flies there and strikes as it lands. **Ruled: the 0.3 seconds stay; the first third the body
+  stands in its slam, with the axe in the floor, and the other two it flies.** The player's place changes as the flight begins, as in any leap, and goes to
+  the enemy that is nearest then. From the first landing to the last the player takes no step of their own, or the slam would fall away from that enemy. Each
+  further landing throws up fewer splinters: 70%, then 40%.
+- **Annihilator's last blow with its enchantment sends a crack to everyone it strikes**, inside its circle too, at most to the nearest twelve.
 - **Up to eight dark strips hang on the axe during Blood Frenzy**, one for each enemy that bled when it was used. One dry cloth hangs there with none, so
   that the buff is always seen.
 - **Spinning Axe rolls out on its edge and comes back lying flat**, so that both ways can be told apart. What it strikes is the same.

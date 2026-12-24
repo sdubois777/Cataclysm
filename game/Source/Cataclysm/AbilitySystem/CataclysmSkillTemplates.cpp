@@ -3337,7 +3337,6 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 
 	// AND A FINAL HIT A ROW REACHES FURTHER WITH ALSO STRIKES EACH ENEMY THE SPIN STRUCK, still alive and within the
 	// row's metres of where it strikes from, once each (WAR-GAX-U-5, 2026-12-19). See `StrikeFinalHitReachesStruckMetresStat`.
-	TArray<AActor*> ReachedThroughTheFloor;
 	if (bSwingingTheFinalHit)
 	{
 		const float StruckReachCm = FinalHitReachesStruckCm();
@@ -3351,7 +3350,6 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 					&& FVector::Dist(Enemy->GetActorLocation(), Apex) <= StruckReachCm)
 				{
 					Targets.Add(Enemy);
-					ReachedThroughTheFloor.Add(Enemy);
 					++FinalHitReachedBeyondItsReach;
 				}
 			}
@@ -4002,11 +4000,14 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 								  : Begins + (bAlongALine ? Aimed * Params.StrikeLineCm
 														  : Way.GetSafeNormal() * (bAxeRecalledThisUse ? SwingReachCm() : ScaledRadiusCm())),
 							  bAtOneEnemy ? Targets[0] : nullptr);
-			// AND THROUGH THE FLOOR TO WHOEVER THE LAST BLOW REACHES BEYOND ITS CIRCLE.
-			for (const AActor* const One : CataclysmSkillVisualRows::NearestOf(ReachedThroughTheFloor, Begins, CataclysmSkillVisualRows::StruckAtOnce))
+			// AND THROUGH THE FLOOR TO EVERYONE IT STRIKES, with the row that makes the last blow reach farther: inside its circle too.
+			if (bSwingingTheFinalHit && FinalHitReachesStruckCm() > 0.0f)
 			{
-				DrawItsOwnEffects(ECataclysmVisualMoment::LineAhead, Begins, One->GetActorLocation());
-				DrawItsOwnEffects(ECataclysmVisualMoment::FromBelow, One->GetActorLocation(), One->GetActorLocation(), One);
+				for (const AActor* const One : CataclysmSkillVisualRows::NearestOf(Targets, Begins, CataclysmSkillVisualRows::StruckAtOnce))
+				{
+					DrawItsOwnEffects(ECataclysmVisualMoment::LineAhead, Begins, One->GetActorLocation());
+					DrawItsOwnEffects(ECataclysmVisualMoment::FromBelow, One->GetActorLocation(), One->GetActorLocation(), One);
+				}
 			}
 		}
 		if (Widened > 0.0f)
@@ -6830,8 +6831,10 @@ void UCataclysmProjectileSkill::ActivateAbility(
 
 void UCataclysmProjectileSkill::ShowItIsMadeReady(float Seconds)
 {
+	// NOTHING IS MADE READY IN NO TIME (a cast made twice, whose second blow has no wait): what is seen here stays until the blow, and there is
+	// none to take it away.
 	const AActor* const Self = Avatar();
-	if (!Self || !DrawsItsOwnEffects() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Readies))
+	if (!Self || Seconds <= 0.0f || !DrawsItsOwnEffects() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Readies))
 	{
 		return;
 	}
@@ -6843,15 +6846,7 @@ void UCataclysmProjectileSkill::ShowItIsMadeReady(float Seconds)
 	Place.bFromACopy = bFreeRepeatHasOrigin && !Place.bFromADevice;
 	Place.Seconds = Seconds;
 	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
-	// A TRAP'S OR A GADGET'S LEAVES NOW, so it is shown once and goes by itself.
-	if (Seconds > 0.0f)
-	{
-		StrikeToCome = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Readies, Place);
-	}
-	else
-	{
-		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Readies, TypeItsEffectsAreDrawnAs(), Place);
-	}
+	StrikeToCome = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Readies, Place);
 }
 
 int32 UCataclysmProjectileSkill::PullToTheMarkedPoint()
@@ -15021,6 +15016,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 		}
 	}
 
+	// AND NO LEAP CHAINED YET, before the landing is drawn, which is drawn less strongly for each.
+	LeapsChained = 0;
+	bLeapsOnInTheAir = false;
 	// AND NO DEPARTURE TRAP YET, for this use (slice WS3's shared piece A). See `DepartureTrapLeft`.
 	DepartureTrapLeft = nullptr;
 	TrapsLeftBesidePassed.Reset();
@@ -17753,7 +17751,6 @@ AActor* UCataclysmMovementSkill::NextToLeapTo() const
 
 bool UCataclysmMovementSkill::BeginTheLeapChain(const TArray<AActor*>& FirstSlam)
 {
-	LeapsChained = 0;
 	SlammedThisUse.Reset();
 	LeapChainLeft = 0;
 	UWorld* World = GetWorld();
@@ -17789,14 +17786,55 @@ bool UCataclysmMovementSkill::BeginTheLeapChain(const TArray<AActor*>& FirstSlam
 	// IN THE FLICKER'S OWN TIMER, which `EndAbility` clears by name, as a chained flicker's: a leap is never a flicker.
 	// THE SAME LEAPS SOONER WITH MORE ATTACK SPEED, read once here, as a chain's steps are.
 	SecondsBetweenArrivals = ScaledByAttackSpeed(SecondsPerChainedLeap);
+	World->GetTimerManager().SetTimer(FlickerTimer, this, &UCataclysmMovementSkill::LeapOnOnce, SecondsBetweenArrivals,
+									  /*bLoop=*/true, /*InFirstDelay=*/SecondsBetweenArrivals);
 	bLeapsOnInTheAir = Params.MovementMode == ECataclysmMovementMode::Leap && TakesTimeInTheAir();
 	if (bLeapsOnInTheAir)
 	{
-		SetOffTo(NextToLeapTo());
+		StandBeforeTheNextLeap();
 	}
-	World->GetTimerManager().SetTimer(FlickerTimer, this, &UCataclysmMovementSkill::LeapOnOnce, SecondsBetweenArrivals,
-									  /*bLoop=*/true, /*InFirstDelay=*/SecondsBetweenArrivals);
 	return true;
+}
+
+bool UCataclysmMovementSkill::IsLeapingOn(const AActor* Who)
+{
+	const UAbilitySystemComponent* const AbilitySystem =
+		Cast<ACataclysmPlayerCharacter>(Who) ? UCataclysmTargeting::AbilitySystemOf(Who) : nullptr;
+	return AbilitySystem && AbilitySystem->GetActivatableAbilities().ContainsByPredicate([](const FGameplayAbilitySpec& Spec)
+	{
+		const UCataclysmMovementSkill* const Running =
+			Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		return Running && Running->bLeapsOnInTheAir;
+	});
+}
+
+void UCataclysmMovementSkill::StandBeforeTheNextLeap()
+{
+	const ACataclysmPlayerCharacter* const Self = Cast<ACataclysmPlayerCharacter>(Avatar());
+	const UWorld* const World = GetWorld();
+	if (!Self || !World)
+	{
+		return;
+	}
+	bHasKickedOff = false;
+	FloorsBeforeTheLeap = Self->TimesPutOnAFloor();
+	World->GetTimerManager().SetTimer(KickOffTimer, this, &UCataclysmMovementSkill::KickOff, SecondsBetweenArrivals * StandsForShare, /*bLoop=*/false);
+}
+
+void UCataclysmMovementSkill::KickOff()
+{
+	const ACataclysmPlayerCharacter* const Self = Cast<ACataclysmPlayerCharacter>(Avatar());
+	// CHOSEN NOW, for whoever was nearest as the slam fell may be dead. NOBODY LEFT: the use ends where it stands. PUT ON ANOTHER FLOOR
+	// meanwhile: it is given up, as `LandTheLeap` says.
+	AActor* const Next = LeapChainLeft > 0 ? NextToLeapTo() : nullptr;
+	const bool bElsewhere = Self && Self->TimesPutOnAFloor() != FloorsBeforeTheLeap;
+	if (!Next || bElsewhere)
+	{
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, bElsewhere);
+		return;
+	}
+	bHasKickedOff = true;
+	SetOffTo(Next);
 }
 
 void UCataclysmMovementSkill::SetOffTo(AActor* Next)
@@ -17818,13 +17856,27 @@ void UCataclysmMovementSkill::SetOffTo(AActor* Next)
 	DrawTheDeparture(From, Self->GetActorLocation());
 	// AS HIGH AS THE WAY IS LONG, so that a hop to the next one is no jump over a house.
 	const float Share = static_cast<float>(FVector::Dist2D(From, Self->GetActorLocation())) / FMath::Max(1.0f, LeapChainReachCm());
-	Self->FlyTheBodyHereFrom(From, SecondsBetweenArrivals, LeapHighestCm * FMath::Clamp(Share, 0.35f, 1.0f));
-	MakeItsOwnMovement(ECataclysmMovementPart::Air, SecondsBetweenArrivals);
+	const float Flies = SecondsBetweenArrivals * (1.0f - StandsForShare);
+	Self->FlyTheBodyHereFrom(From, Flies, LeapHighestCm * FMath::Clamp(Share, 0.35f, 1.0f));
+	MakeItsOwnMovement(ECataclysmMovementPart::Air, Flies);
 }
 
 void UCataclysmMovementSkill::LeapOnOnce()
 {
 	AActor* Self = Avatar();
+	// ONE PICTURE THAT TOOK AS LONG AS A WHOLE LEAP: it sets off and lands in this call.
+	if (bLeapsOnInTheAir && !bHasKickedOff)
+	{
+		if (UWorld* const World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(KickOffTimer);
+		}
+		KickOff();
+		if (!IsActive())
+		{
+			return;
+		}
+	}
 	// ONE ALREADY IN THE AIR lands whatever has become of the enemy it leapt to.
 	AActor* Next = bLeapsOnInTheAir ? LeapingOnTo.Get() : LeapChainLeft > 0 ? NextToLeapTo() : nullptr;
 	if (const ACataclysmPlayerCharacter* const Leaper = bLeapsOnInTheAir ? Cast<ACataclysmPlayerCharacter>(Self) : nullptr;
@@ -17865,6 +17917,10 @@ void UCataclysmMovementSkill::LeapOnOnce()
 		StepOutOfEnemies(SelfWas);
 	}
 	ArrivedAt = Self->GetActorLocation();
+	if (ACataclysmPlayerCharacter* const Leaper = bLeapsOnInTheAir ? Cast<ACataclysmPlayerCharacter>(Self) : nullptr)
+	{
+		Leaper->LandTheBody();
+	}
 	--LeapChainLeft;
 	++LeapsChained;
 	LeptFrom = Next;
@@ -17874,8 +17930,8 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	// its centre, as a vaulted enemy is, UNLESS A WALL STOPPED THE LEAP BEFORE IT: then the circle alone says who is
 	// struck (2026-12-21, as `ActivateAbility` says).
 	const FVector SlamsAt = GatherBeforeTheStrike(ArrivedAt);
-	// SEEN AS THE FIRST LANDING WAS, with less thrown up each time.
-	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
+	// SEEN AS THE FIRST LANDING WAS, with less thrown up each time, and where the blow falls, which Heaviest Body moves.
+	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, SlamsAt, SlamsAt, Self);
 	MakeItsOwnMovement(ECataclysmMovementPart::End);
 	TArray<AActor*> Slammed =
 		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, SlamsAt, ScaledRadiusCm(), Params.MaxTargets);
@@ -17916,6 +17972,7 @@ void UCataclysmMovementSkill::LeapOnOnce()
 			EndAttack();
 		}
 	}
+	DrawOnWhomItLanded(Slammed, SlamsAt);
 	LayTheRowsEffectsOn(Slammed);
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' leapt on to %s and slammed %d (%d leaps left)."), *SkillName,
 		   *GetNameSafe(Next), Slammed.Num(), LeapChainLeft);
@@ -17923,10 +17980,9 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	{
 		return;
 	}
-	AActor* const After = bLeapsOnInTheAir && LeapChainLeft > 0 ? NextToLeapTo() : nullptr;
-	if (After)
+	if (bLeapsOnInTheAir && LeapChainLeft > 0 && NextToLeapTo())
 	{
-		SetOffTo(After);
+		StandBeforeTheNextLeap();
 	}
 	else if (LeapChainLeft <= 0 || bLeapsOnInTheAir)
 	{
@@ -18687,6 +18743,7 @@ void UCataclysmMovementSkill::EndAbility(
 	{
 		World->GetTimerManager().ClearTimer(AdvanceTimer);
 		World->GetTimerManager().ClearTimer(FlickerTimer);
+		World->GetTimerManager().ClearTimer(KickOffTimer);
 		World->GetTimerManager().ClearTimer(StopTimer);
 		// AND A LEAP'S RETURN WINDOW, ON EVERY WAY OUT. See `MovementReturnsWithinSecondsStat`.
 		World->GetTimerManager().ClearTimer(ReturnWindowTimer);
@@ -18701,6 +18758,15 @@ void UCataclysmMovementSkill::EndAbility(
 	// its pass through bodies below. It does not land. See `MovementBlinkFliesSecondsStat`.
 	bFlying = false;
 	BeABodyAgain();
+	// AND SO DOES ONE THAT WAS LEAPING ON, whose body is seen where the character stands.
+	if (bLeapsOnInTheAir)
+	{
+		bLeapsOnInTheAir = false;
+		if (ACataclysmPlayerCharacter* const Leaper = Cast<ACataclysmPlayerCharacter>(Avatar()))
+		{
+			Leaper->LandTheBody();
+		}
+	}
 	// AND A LEAP CUT SHORT stands where it was going to land, and strikes nothing there. See `LeapSeconds`.
 	if (bInTheAir)
 	{

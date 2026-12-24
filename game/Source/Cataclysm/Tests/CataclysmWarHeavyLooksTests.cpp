@@ -5,10 +5,12 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -556,6 +558,33 @@ CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyReadiesTest, "Cataclysm.WarHeavyLooks
 	return true;
 }
 
+CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyReadiedOnceTest, "Cataclysm.WarHeavyLooks.WorldbreakerMadeTwiceTremblesOnceBecauseTheSecondBlowHasNoWait")
+{
+	using namespace CataclysmWarHeavyLooksTest;
+	const FStage Scene(TEXT("Warhammer"));
+	UCataclysmSkillTemplate* const Skill = Scene.Learn(Worldbreaker);
+	if (!TestTrue(TEXT("set-up"), Skill && Scene.System))
+	{
+		return false;
+	}
+	FCataclysmPoolAction Again;
+	Again.Event = FName(TEXT("skill_use"));
+	Again.Percent = 100.0f;
+	Again.bRepeatSkill = true;
+	Again.RepeatSharePercent = 50.0f;
+	Again.TriggerKey = FName(TEXT("Test:Worldbreaker strikes twice"));
+	Again.RequiredTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Slot.Ultimate"), /*ErrorIfNotFound=*/false));
+	Scene.System->SetPoolActions({Again});
+	if (!TestTrue(TEXT("set-up: Worldbreaker is used"), Scene.Uses(Skill, FVector(0.0f, 6.0f * M, 0.0f))))
+	{
+		return false;
+	}
+	Scene.Wait(6.0f);
+	TestEqual(TEXT("set-up: two blows"), Scene.At(Worldbreaker, EMoment::Arrive).Num(), 2);
+	TestEqual(TEXT("**THE FLOOR TREMBLES ONCE**: nothing would end a second"), Scene.At(Worldbreaker, EMoment::Readies).Num(), 1);
+	return true;
+}
+
 CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyAxeRollsTest, "Cataclysm.WarHeavyLooks.TheAxeRollsOutOnItsEdgeAndComesBackFlatFromWhereItTurned")
 {
 	using namespace CataclysmWarHeavyLooksTest;
@@ -743,12 +772,27 @@ CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyLeapsOnTest, "Cataclysm.WarHeavyLooks
 	bool bSeenOnItsWay = false;
 	const float BodyAtHome = static_cast<float>(FVector::Dist2D(Scene.Player->GetMesh()->GetComponentLocation(), Scene.Player->GetActorLocation()));
 	TestTrue(TEXT("set-up: the body flies the first leap"), BodyAtHome > M);
-	for (float Waited = 0.0f; Leap->IsActive() && Waited < 4.0f; Waited += 0.05f)
+	// BETWEEN THE FIRST LANDING AND THE SLAM AFTER IT: how long its body stands where it landed, and how long it flies.
+	constexpr float Step = 0.01f;
+	float Stood = 0.0f;
+	float Flew = 0.0f;
+	bool bCouldWalk = false;
+	for (float Waited = 0.0f; Leap->IsActive() && Waited < 4.0f; Waited += Step)
 	{
-		Scene.Wait(0.05f);
-		bSeenOnItsWay |= Leap->LeapsChained == 1 && FVector::Dist2D(Scene.Player->GetMesh()->GetComponentLocation(), Scene.Player->GetActorLocation()) > M;
+		CataclysmTestWorld::RunClock(Scene.World, Step, Step);
+		const bool bFlies = FVector::Dist2D(Scene.Player->GetMesh()->GetComponentLocation(), Scene.Player->GetActorLocation()) > M;
+		bSeenOnItsWay |= Leap->LeapsChained == 1 && bFlies;
+		if (Leap->IsActive() && !UCataclysmMovementSkill::IsInTheAir(Scene.Player))
+		{
+			bCouldWalk |= !UCataclysmMovementSkill::IsLeapingOn(Scene.Player);
+			(bFlies ? Flew : Stood) += Leap->LeapsChained == 0 ? Step : 0.0f;
+		}
 	}
 	TestEqual(TEXT("set-up: two leaps more"), Leap->LeapsChained, 2);
+	TestEqual(TEXT("the time between two slams is what it was"), Stood + Flew, Leap->SecondsBetweenArrivals, 3.0f * Step);
+	TestEqual(TEXT("**ITS FIRST THIRD THE BODY STANDS IN THE SLAM**"), Stood, Leap->SecondsBetweenArrivals / 3.0f, 3.0f * Step);
+	TestFalse(TEXT("**AND THE PLAYER TAKES NO STEP FROM THE FIRST LANDING TO THE LAST**"), bCouldWalk);
+	TestFalse(TEXT("but does afterwards"), UCataclysmMovementSkill::IsLeapingOn(Scene.Player));
 	TestTrue(TEXT("**THE BODY FLIES TO THE NEXT ONE** and is not simply there"), bSeenOnItsWay);
 	const auto Lands = Scene.At(SavageLeap, EMoment::Arrive);
 	if (!TestEqual(TEXT("**THREE LANDINGS ARE SEEN**"), Lands.Num(), 3))
@@ -761,11 +805,63 @@ CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyLeapsOnTest, "Cataclysm.WarHeavyLooks
 	}
 	TestTrue(*FString::Printf(TEXT("**FEWER SPLINTERS EACH TIME** (%.2f, %.2f, %.2f)"), Lands[0].Strength, Lands[1].Strength, Lands[2].Strength),
 			 Lands[0].Strength > Lands[1].Strength + 0.2f && Lands[1].Strength > Lands[2].Strength + 0.2f && Lands[2].Strength > 0.1f);
+	const auto Hits = Scene.At(SavageLeap, EMoment::Hit);
+	if (TestEqual(TEXT("**AND EACH OF THE THREE SHOWS THE BLOW**"), Hits.Num(), 3))
+	{
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			TestTrue(*FString::Printf(TEXT("the blow of slam %d is on its enemy"), Index + 1), FVector::Dist2D(Hits[Index].At, Enemies[Index]->GetActorLocation()) < M);
+		}
+	}
+
+	// THE NEXT USE BEGINS ANEW.
+	Scene.Wait(60.0f);
+	Scene.Player->SetActorLocation(FVector::ZeroVector);
+	if (TestTrue(TEXT("set-up: it is used a second time"), Scene.Uses(Leap, Landing)))
+	{
+		Scene.Wait(3.0f);
+		const auto Again = Scene.At(SavageLeap, EMoment::Arrive);
+		if (TestTrue(TEXT("set-up: and lands"), Again.Num() > 3))
+		{
+			TestEqual(TEXT("**THE SECOND USE'S FIRST LANDING IS AS STRONG AS THE FIRST ONE'S**"), Again[3].Strength, Lands[0].Strength, 0.01f);
+		}
+	}
+	return true;
+}
+
+/** Savage Leap leaps on to an enemy with a stronger one 4 m past it, and the blow is moved to that one, as Heaviest Body moves it. */
+CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyMovedSlamTest, "Cataclysm.WarHeavyLooks.AFurtherLandingIsDrawnWhereItsBlowFalls")
+{
+	using namespace CataclysmWarHeavyLooksTest;
+	const FStage Scene(TEXT("Greataxe"));
+	UCataclysmMovementSkill* const Leap = Scene.Learn<UCataclysmMovementSkill>(SavageLeap);
+	const FVector Landing(6.0f * M, 0.0f, 0.0f);
+	const ACataclysmEnemyCharacter* const First = Scene.EnemyAt(Landing);
+	const ACataclysmEnemyCharacter* const Second = Scene.EnemyAt(Landing + FVector(0.0f, 7.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* const Strongest = Scene.EnemyAt(Landing + FVector(0.0f, 11.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up"), Leap && First && Second && Strongest))
+	{
+		return false;
+	}
+	Strongest->RarityStep = 1;
+	Scene.Wears({{UCataclysmMovementSkill::MovementLeapChainReachMetresStat, 8.0f}, {UCataclysmMovementSkill::MovementLeapChainLeapsStat, 1.0f},
+				 {UCataclysmAreaStrikes::HalfAsWideStat, 1.0f}, {UCataclysmEnemyMoves::PullsGoToTheStrongestStat, 1.0f}});
+	if (!TestTrue(TEXT("set-up: Savage Leap is used"), Scene.Uses(Leap, Landing)))
+	{
+		return false;
+	}
+	Scene.Wait(3.0f);
+	const auto Lands = Scene.At(SavageLeap, EMoment::Arrive);
+	if (TestTrue(TEXT("set-up: it leaps on"), Leap->LeapsChained == 1 && Lands.Num() >= 2))
+	{
+		TestTrue(TEXT("set-up: the player lands beside the nearer one"), FVector::Dist2D(Scene.Player->GetActorLocation(), Strongest->GetActorLocation()) > 2.0 * M);
+		TestTrue(TEXT("**THE LANDING IS DRAWN AT THE STRONGEST, where the blow falls**"), FVector::Dist2D(Lands.Last().At, Strongest->GetActorLocation()) < 0.5 * M);
+	}
 	return true;
 }
 
 /** Annihilator, and one it struck is thrown out of its reach before the last blow. */
-CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyThroughTheFloorTest, "Cataclysm.WarHeavyLooks.TheLastBlowRunsThroughTheFloorToWhomeverItStruckBeyondItsReach")
+CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyThroughTheFloorTest, "Cataclysm.WarHeavyLooks.TheLastBlowRunsThroughTheFloorToEveryoneItStruck")
 {
 	using namespace CataclysmWarHeavyLooksTest;
 	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(99.9f);
@@ -800,11 +896,13 @@ CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyThroughTheFloorTest, "Cataclysm.WarHe
 		TestEqual(TEXT("the last blow throws the floor up"), Scene.At(Annihilator, EMoment::Finish).Num(), 1);
 		const auto Lines = Scene.At(Annihilator, EMoment::LineAhead);
 		const auto Under = Scene.At(Annihilator, EMoment::FromBelow);
-		TestEqual(bReaches ? TEXT("**ONE LINE THROUGH THE FLOOR**") : TEXT("CONTROL: no line"), Lines.Num(), bReaches ? 1 : 0);
-		if (TestEqual(bReaches ? TEXT("**AND THE FLOOR JUMPS UNDER ONE**") : TEXT("CONTROL: and no floor jumps"), Under.Num(), bReaches ? 1 : 0) && bReaches && Lines.Num() == 1)
+		TestEqual(bReaches ? TEXT("**A LINE THROUGH THE FLOOR TO EACH OF THE TWO IT STRUCK**") : TEXT("CONTROL: no line"), Lines.Num(), bReaches ? 2 : 0);
+		if (TestEqual(bReaches ? TEXT("**AND THE FLOOR JUMPS UNDER BOTH**") : TEXT("CONTROL: and no floor jumps"), Under.Num(), bReaches ? 2 : 0) && bReaches && Lines.Num() == 2)
 		{
-			TestTrue(TEXT("the one that was struck and is far now"), FVector::Dist2D(Under[0].At, Goes->GetActorLocation()) < 1.0);
-			TestTrue(TEXT("and there the line goes"), FVector::Dist2D(Lines[0].Toward, Goes->GetActorLocation()) < 1.0);
+			TestTrue(TEXT("the one inside its circle"), FVector::Dist2D(Under[0].At, Stays->GetActorLocation()) < 1.0
+														   && FVector::Dist2D(Lines[0].Toward, Stays->GetActorLocation()) < 1.0);
+			TestTrue(TEXT("and the one that was struck and is far now"), FVector::Dist2D(Under[1].At, Goes->GetActorLocation()) < 1.0
+																			&& FVector::Dist2D(Lines[1].Toward, Goes->GetActorLocation()) < 1.0);
 		}
 	}
 	return true;

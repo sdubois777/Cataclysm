@@ -524,6 +524,7 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(GetPawn())
 		|| UCataclysmMovementSkill::IsSinking(GetPawn())
 		|| UCataclysmMovementSkill::IsInTheAir(GetPawn())
+		|| UCataclysmMovementSkill::IsLeapingOn(GetPawn())
 		|| UCataclysmStrikeSkill::HoldStopsWalking(GetPawn())
 		|| UCataclysmProjectileSkill::IsHoldingACast(GetPawn())
 		|| UCataclysmSkillEffects::CannotWalkByARow(GetPawn());
