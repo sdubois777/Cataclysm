@@ -96,7 +96,7 @@ namespace CataclysmGroundLooksDemonicFile
 		{TEXT("Demonic_Spear_Movement"), Split, 14.0f, 0, 150.0f, 3.0f, nullptr, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Spear_Ultimate"), Singed, 6.0f, 0, 0.0f, 0.0f},
 		// THE STAFF: both ends of Vesselstep, in the dark fire of a curse.
-		{TEXT("Demonic_Staff_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, HellGround},
+		{TEXT("Demonic_Staff_Movement"), Singed, 6.0f, 0, 0.0f, 0.0f, HellGround},
 		TheTear(),
 		// THE WAND: what Foul Wake fled, in low and dirty flames.
 		{TEXT("Demonic_Wand_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, WakeGround},

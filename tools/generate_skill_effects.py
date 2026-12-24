@@ -1858,21 +1858,21 @@ def darker(emitters: dict) -> dict:
             | ({"material": "MI_FX_FlameDeep"} if spec.get("material") == "MI_FX_Flame" else {}) for name, spec in emitters.items()}
 
 
-#: THE STAFF'S BASIC BALL, 22 cm across: a closed dark coal and a thin trail. NO WHITE IN IT and no black smoke, because the Succubus' Soulfire has
+#: THE STAFF'S BASIC BALL, 34 cm across (at 22 it was a dot in the film of 2026-12-24): a closed dark coal and a thin trail. NO WHITE IN IT and no black smoke, because the Succubus' Soulfire has
 #: both, and the player has to see whose shot it is.
 COAL_BALL = {
-    "Core": {"material": "MI_FX_Glow", "rate": 22, "life": (0.12, 0.2), "wide": (34, 38), "tall": (34, 38), "at": "float3(0, 0, 0)", "follows": True, "colour": f"{DIM_FIRE} * 2.6",
+    "Core": {"material": "MI_FX_Glow", "rate": 22, "life": (0.12, 0.2), "wide": (52, 58), "tall": (52, 58), "at": "float3(0, 0, 0)", "follows": True, "colour": f"{DIM_FIRE} * 2.6",
              "alpha": "sin({age} * 3.14159)", "grow": "0.95 + 0.1 * {age}"},
-    "Rind": {"material": "MI_FX_FlameDeep", "rate": 90, "life": (0.12, 0.22), "wide": (9, 14), "tall": (18, 26), "follows": True, "along": True,
-             "at": f"{OUT} * 6.5 + float3(0, 0, rand(13.0) - 6.5)", "speed": f"{SPUN} * 70.0 + float3(0, 0, rand(30.0) - 15.0)", "colour": f"{DIM_FIRE} * (0.7 + rand(0.5))",
+    "Rind": {"material": "MI_FX_FlameDeep", "rate": 130, "life": (0.14, 0.26), "wide": (18, 28), "tall": (34, 50), "follows": True, "along": True,
+             "at": f"{OUT} * 10.0 + float3(0, 0, rand(20.0) - 10.0)", "speed": f"{SPUN} * 70.0 + float3(0, 0, rand(30.0) - 15.0)", "colour": f"{DIM_FIRE} * (0.7 + rand(0.5))",
              "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.3 * {age}"},
-    "Light": {"light": 170.0, "rate": 12, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 10)", "follows": True, "colour": f"{DIM_FIRE} * 12.0",
+    "Light": {"light": 130.0, "rate": 12, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 10)", "follows": True, "colour": f"{DIM_FIRE} * 8.0",
               "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
     "Embers": {"material": "MI_FX_Ember", "rate": 46, "life": (0.2, 0.5), "wide": (3, 5), "tall": (9, 20), "along": True, "drag": 1.0, "falls": -160, "at": f"{OUT} * rand(6.0)",
                "speed": f"{OUT} * rand(26.0) + float3(0, 0, rand(20.0))", "colour": f"({DIM_FIRE} * 0.7 + {FIRE} * 0.3) * (4.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.6 * {age}"},
-    "Wisp": {"material": "MI_FX_Smoke", "rate": 16, "life": (0.2, 0.38), "wide": (10, 18), "tall": (12, 22), "tilt": 180, "at": f"{OUT} * rand(4.0)", "speed": "float3(0.0, 0.0, 12.0)",
-             "colour": "float3(0.1, 0.095, 0.09)", "alpha": "0.3 * (1.0 - {age})", "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
+    "Wisp": {"material": "MI_FX_Smoke", "rate": 26, "life": (0.3, 0.6), "wide": (18, 32), "tall": (20, 36), "tilt": 180, "at": f"{OUT} * rand(4.0)", "speed": "float3(0.0, 0.0, 12.0)",
+             "colour": "float3(0.1, 0.095, 0.09)", "alpha": "0.45 * (1.0 - {age})", "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
 }
 #: AND IT GOES OUT WITH A SOFT PUFF, dark all through.
 PUFF = {
@@ -1976,7 +1976,7 @@ CHAINS = {
                             "alpha": f"(Particles.Age < {LINK} * 0.008 ? 0.0 : 1.0) * (1.0 - {{age}} * {{age}} * {{age}})", "grow": "1.12 - 0.12 * min(1.0, {age} * 4.0)"},
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.2, "life": (0.1, 0.1), "wide": (210, 210), "tall": (250, 250), "at": "float3(0, 0, 0)", "follows": True,
               "colour": f"{DIM_FIRE} * 5.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.5 * {age}", "behind": True},
-    "Light": {"light": 340.0, "burst": 1, "after": 0.1, "life": (0.8, 0.8), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)", "follows": True, "colour": f"{DIM_FIRE} * 30.0",
+    "Light": {"light": 240.0, "burst": 1, "after": 0.1, "life": (0.8, 0.8), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)", "follows": True, "colour": f"{DIM_FIRE} * 14.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
     "Licks": {"material": "MI_FX_FlameDeep", "burst": 24, "after": 0.12, "life": (0.3, 0.75), "wide": (14, 28), "tall": (40, 84), "tilt": 14, "drag": 1.0,
               "at": f"{OUT} * 42.0 + float3(0, 0, floor(rand(3.0)) * 44.0 - 38.0)", "speed": f"{OUT} * rand(20.0) + float3(0, 0, 50.0 + rand(80.0))", "follows": True, "colour": HELL,
@@ -2001,15 +2001,15 @@ THRALL = {
 }
 #: VESSELSTEP, at both ends of the trade, made for a radius of 300 cm: a narrow column of hellfire that hides who goes and who comes.
 HELL_PILLAR = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (330, 330), "tall": (520, 520), "at": on_the_floor("130.0"), "colour": f"{DIM_FIRE} * 6.0",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (150, 150), "tall": (420, 420), "at": on_the_floor("130.0"), "colour": f"{DIM_FIRE} * 6.0",
               "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
-    "Light": {"light": 700.0, "burst": 1, "life": (0.6, 0.6), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("120.0"), "colour": f"{DIM_FIRE} * 44.0",
+    "Light": {"light": 420.0, "burst": 1, "life": (0.6, 0.6), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("120.0"), "colour": f"{DIM_FIRE} * 18.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
-    "Scorch": LAYER["Scorch"] | {"wide": (420, 420), "tall": (420, 420), "colour": f"{DIM_FIRE} * 1.2"},
-    "Column": {"material": "MI_FX_FlameDeep", "burst": 50, "life": (0.25, 0.75), "wide": (44, 84), "tall": (130, 240), "along": True, "drag": 1.8, "at": f"{OUT} * rand(40.0) + "
-               + on_the_floor("14.0 + rand(90.0)"), "speed": f"{OUT} * rand(24.0) + float3(0, 0, 260.0 + rand(620.0))", "colour": HELL, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.75 * {EASE}"},
-    "Skirt": {"material": "MI_FX_FlameDeep", "burst": 26, "life": (0.3, 0.6), "wide": (36, 66), "tall": (80, 150), "along": True, "drag": 3.0, "at": f"{OUT} * 50.0 + " + on_the_floor("24.0"),
-              "speed": f"{OUT} * (430.0 + rand(380.0)) + float3(0, 0, 10.0 + rand(60.0))", "colour": HELL, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.8 * {EASE}"},
+    "Scorch": LAYER["Scorch"] | {"wide": (260, 260), "tall": (260, 260), "colour": f"{DIM_FIRE} * 1.2"},
+    "Column": {"material": "MI_FX_FlameDeep", "burst": 74, "life": (0.3, 0.85), "wide": (50, 88), "tall": (150, 270), "along": True, "drag": 1.8, "at": f"{OUT} * rand(26.0) + "
+               + on_the_floor("14.0 + rand(90.0)"), "speed": f"{OUT} * rand(8.0) + float3(0, 0, 260.0 + rand(620.0))", "colour": HELL, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.75 * {EASE}"},
+    "Skirt": {"material": "MI_FX_FlameDeep", "burst": 12, "life": (0.3, 0.55), "wide": (24, 56), "tall": (50, 120), "along": True, "drag": 3.0, "at": f"{OUT} * 50.0 + " + on_the_floor("24.0"),
+              "speed": f"{OUT} * (200.0 + rand(260.0)) + float3(0, 0, 10.0 + rand(60.0))", "colour": HELL, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.8 * {EASE}"},
     "Sparks": {"material": "MI_FX_Ember", "burst": 60, "life": (0.45, 1.1), "wide": (4, 8), "tall": (18, 42), "along": True, "drag": 1.0, "falls": -760, "at": f"{OUT} * rand(36.0) + "
                + on_the_floor("20.0"), "speed": f"{OUT} * (50.0 + rand(300.0)) + float3(0, 0, 240.0 + rand(560.0))", "colour": f"({DIM_FIRE} * 0.5 + {FIRE} * 0.5) * (4.0 + rand(7.0))",
                "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
@@ -2020,6 +2020,8 @@ HELL_PILLAR = {
 #: AND THE GROUND THAT BURNS THERE, made for a radius of 200 cm: low, dark, and smoking black.
 HELL_GROUND = darker(burning(80, 16))
 HELL_GROUND["Smoke"] |= {"rate": 12}
+# FEW, OF VERY DIFFERENT SIZES, AND TWO IN THREE NEAR THE RIM: sixty tufts of one size stood evenly over the whole circle (the film of 2026-12-24).
+HELL_GROUND["Flames"] |= {"rate": 46, "wide": (12, 54), "tall": (20, 96), "at": f"{OUT} * (190.0 * pow(rand(1.0), 0.22)) + float3(0, 0, 16.0)", "colour": f"{DIM_FIRE} * (0.4 + rand(0.9))"}
 #: SUMMON IMP, out of the cleft it climbs out of, made for its 90 cm: a few flames, sparks and soot. The cleft itself, two meters long, is broken ground
 #: (`Tear` in `generate_ground_looks.py`), and the imp's own hands are on its edge (the owner's rule of 2026-12-23: stone first, a thin deep glow).
 SLIT = "float3((rand(2.0) - 1.0) * 74.0, (rand(2.0) - 1.0) * 5.0, 0.0) + "
@@ -2048,6 +2050,7 @@ BUNDLE = {
 }
 #: AND BURSTS WHERE IT LANDS, made for a radius of 250 cm as `RUPTURE` is.
 HELL_BURST = darker(RUPTURE)
+HELL_BURST["Light"] |= {"light": 480.0, "colour": f"{DIM_FIRE} * 20.0"}
 
 
 #: THE WAND'S, THE WHIP'S AND THE AURA'S, 2026-12-23.
