@@ -339,7 +339,9 @@ def test_the_blood_runs_over_the_outside_of_the_table_and_stands_two_metres_wide
         # THE MIDDLE OF A STREAM lies on the stone and not in it: once all three were hidden inside.
         middle = stream.reshape(-1, 5, 3)[1:-1, 2]
         assert (rock.field.at(middle) > -0.5).mean() > 0.8
-        assert stream[:, 2].max() > altar_shapes.BASIN[2] - 4 and stream[:, 2].min() < 4
+        middle = stream.reshape(-1, 5, 3)[:, 2, 2]
+        assert altar_shapes.FULL - 4 < middle[0] < altar_shapes.FULL, "it begins just under the blood's surface, where nobody sees its end"
+        assert np.diff(middle[1:]).max() < 3 and stream[:, 2].min() < 4, "it climbs over no stone on its way to the floor; once the first one climbed 12 cm"
     assert np.ptp(pools[0], axis=0)[:2].max() == pytest.approx(200, abs=35)
     assert all(pool[:, 2].max() <= 0.5 for pool in pools), "blood is thin, not a jelly"
 

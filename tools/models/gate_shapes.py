@@ -351,7 +351,7 @@ def blood_in_the_sign(sign):
         return np.column_stack(((corners[:, 0] + 210) / 200, low + (tall - np.abs((np.abs(corners[:, 1]) % (2 * tall)) - tall)) / 200))
 
     # ACROSS IT, from side to side: how far from its rim, in cm (none for the middle), how high it stands there, how dry and how light it is.
-    across = ((-0.6, 0.68, 0.60, 0.9), (0.9, 0.34, 0.30, 1.0), (2.4, 0.05, 0.0, 0.85), (6.5, 0.0, 0.0, 0.12), (None, 0.0, 0.0, 0.0))
+    across = ((-0.6, 0.68, 0.72, 0.30), (1.1, 0.34, 0.50, 0.42), (3.0, 0.05, 0.12, 0.46), (7.5, 0.0, 0.0, 0.16), (None, 0.0, 0.0, 0.08))
     across = [(1, *one) for one in across] + [(-1, *one) for one in across[-2::-1]]
     for name in SIGN:
         way, wide = sign_way(name, sign)
@@ -360,13 +360,15 @@ def blood_in_the_sign(sign):
         # ITS FRONT is uneven: here it has run a hand further than beside it.
         slope = SLANT * (1 - np.linspace(0, 1, n))
         rows, dry, shade = [], [], []
+        # NOWHERE the same for longer than a hand's breadth: a rim of one colour looks as if it glowed.
+        uneven = np.clip(1 + 0.75 * noise(np.column_stack((way, 0 * wide)), 16, 77), 0.35, 1.5)
         for half, off, up, old, light in across:
             # IN A NARROW PART everything moves together.
             far = wide / 2 - (wide / 2 if off is None else np.minimum(off * rng.uniform(0.7, 1.4, n) if off > 0 else off, 0.45 * wide))
             rows.append(np.column_stack((way + side * (half * far)[:, None], slope + up + rng.uniform(-0.05, 0.05, n))))
             dry.append(np.full(n, old) * (0 if old == 0 else rng.uniform(0.7, 1.15, n)))
             # NEARLY BLACK only where it is wide enough to be deep.
-            shade.append(np.maximum(light, np.interp(wide, (6, 20), (0.55, 0.0))) if light < 0.3 else np.full(n, light))
+            shade.append(np.maximum(light, np.interp(wide, (6, 20), (0.34, 0.0))) if light < 0.3 else light * uneven)
         corners = np.concatenate(rows)
         faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(len(rows) - 1) for i in range(n - 1)]
         places = spot(corners)
@@ -379,7 +381,7 @@ def blood_in_the_sign(sign):
         edge = np.array((*way[k], TOP - BRIMFUL)) + out * wide[k] / 2
         # DOWN AT THE CUT'S WALL it begins, goes over the edge and ends in a drop that is a little wider.
         steps = ((-0.12, -2.2, 1.35), (0.05, -0.1, 1.15), (0.4, 0.22, 1.0), (0.42 * long, 0.22, 0.62), (0.80 * long, 0.30, 1.0), (long, 0.05, 0.42))
-        cross = ((-1.0, 0.0, 0.62, 0.8), (-0.62, 0.8, 0.10, 0.9), (0.0, 1.0, 0.0, 0.62), (0.62, 0.8, 0.10, 0.9), (1.0, 0.0, 0.62, 0.8))
+        cross = ((-1.0, 0.0, 0.70, 0.35), (-0.62, 0.8, 0.40, 0.45), (0.0, 1.0, 0.15, 0.40), (0.62, 0.8, 0.40, 0.45), (1.0, 0.0, 0.70, 0.35))
         corners = np.array([edge + out * far + along * (s * w * wide_ / 2 + 0.05 * far * np.sin(far / 4)) + UP * (up * (h if up > 0 else 1) + 0.05) for far, up, w in steps for s, h, _, _ in cross])
         faces = [(5 * i + j, 5 * i + 5 + j, 5 * i + 6 + j, 5 * i + 1 + j) for i in range(5) for j in range(4)]
         places = spot(corners)

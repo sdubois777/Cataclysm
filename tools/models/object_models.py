@@ -139,7 +139,7 @@ def wears(folder, first, both_sides=False, life=1.0):
         # FRESH BLOOD reflects little of the sky too: it is what is far redder than green in the picture.
         red, green = split(shown("colour", False))[:2]
         fresh = n.fit(n.math("SUBTRACT", red, n.math("MULTIPLY", green, 4.0)), 0.002, 0.010)
-        n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MAXIMUM", n.math("MULTIPLY", dried, 0.42), n.math("MULTIPLY", fresh, 0.36))))
+        n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("MAXIMUM", dried, fresh), 0.42)))
     n.set(Base_Color=skin, Metallic=metal, Roughness=dull,
           Emission_Color=(0.78, 0.86, 1.0) if first.startswith("void") else n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
     turned = split(shown("normal", True))

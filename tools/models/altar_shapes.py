@@ -382,6 +382,9 @@ def blood_stone(seed=11, step=1.9):
     for way in (((0, 40, 97), (-3, 74, 99.5), (3, 99, 102)), ((0, -40, 97), (5, -78, 99.5), (-6, -112, 102)), ((2, 88, 100.5), (24, 101, 101.5)), ((4, -84, 100), (-24, -104, 101.5)), ((36, GUTTER, 95.5), (74, GUTTER + 2, 91.5))):
         for a, b in zip(way[:-1], way[1:], strict=True):
             rock.field.cut(Cone(a, b, 5.4, 4.6), 1.5)
+    # THE GUTTER is open above all the way to the edge; two shallow hollows in the rim are where it runs over besides.
+    for a, b, ra, rb in (((37, GUTTER, 101.5), (80, GUTTER + 2, 98.0), 6.0, 6.4), ((36, 15, 100.0), (80, 16, 98.4), 5.6, 6.2), ((-36, -4, 99.4), (-80, -6, 97.6), 5.8, 6.4)):
+        rock.field.cut(Cone(a, b, ra, rb), 1.5)
     return rock
 
 
@@ -423,7 +426,7 @@ def surface_of_blood(p, radius=ROUND + 3):
         faces += [(1 + i * n + k, 1 + (i + 1) * n + k, 1 + (i + 1) * n + (k + 1) % n, 1 + i * n + (k + 1) % n) for k in range(n)]
     places = wet_places(p, corners)
     of_ring = lambda values: np.repeat(values, (1, *[n] * 4))  # noqa: E731
-    p.add(corners, faces, [places[list(f)] for f in faces], of_ring((0.48, 0.42, 0.10, 0.0, 0.45)), shade=of_ring((0.0, 0.10, 0.60, 0.95, 0.8)))
+    p.add(corners, faces, [places[list(f)] for f in faces], of_ring((0.66, 0.60, 0.34, 0.15, 0.6)), shade=of_ring((0.10, 0.14, 0.34, 0.48, 0.35)))
 
 
 def on_stone(rock, start, towards):
@@ -451,11 +454,11 @@ def pool(p, middle, size, seed):
     faces = [(i * around + k, i * around + (k + 1) % around, (i + 1) * around + (k + 1) % around, (i + 1) * around + k) for i in range(last) for k in range(around)]
     faces += [(last * around + k, last * around + (k + 1) % around, (last + 1) * around) for k in range(around)]
     places = wet_places(p, corners)
-    p.add(corners, faces, [places[list(f)] for f in faces], np.repeat((0.55, 0.25, 0.0, 0.10, 0.40), (*[around] * 4, 1)), shade=np.repeat((0.7, 0.95, 0.80, 0.22, 0.0), (*[around] * 4, 1)))
+    p.add(corners, faces, [places[list(f)] for f in faces], np.repeat((0.65, 0.45, 0.18, 0.10, 0.25), (*[around] * 4, 1)), shade=np.repeat((0.30, 0.42, 0.44, 0.24, 0.12), (*[around] * 4, 1)))
 
 
 #: Where it runs over: at which place along the table, to which side, half as wide as each stream is.
-STREAMS = ((GUTTER, 1, 7.4), (15, 1, 6.2), (-4, -1, 7.0))
+STREAMS = ((GUTTER, 1, 4.6), (15, 1, 4.4), (-4, -1, 5.0))
 
 
 def drop(p, at, size, long=1.0, degrees=0.0):
@@ -493,9 +496,9 @@ def overflow(p, rock):
         # A STREAM IS FLAT: broad where it comes over the edge, narrower as it falls, broad again where it stands.
         way = np.array(way)
         far = np.linspace(0, 1, len(way))
-        broad = wide * np.interp(far, (0, 0.35, 0.6, 0.85, 1), (1.6, 1.35, 1.1, 0.7, 2.0)) * p.rng.uniform(0.9, 1.1, len(way))
+        broad = wide * np.interp(far, (0, 0.35, 0.6, 0.85, 1), (1.15, 1.2, 1.1, 0.7, 1.6)) * p.rng.uniform(0.9, 1.1, len(way))
         # AND THIN: a finger on the stone, less where it runs out on the floor.
-        thick = np.interp(far, (0, 0.5, 0.9, 1), (1.0, 1.0, 0.9, 0.25))
+        thick = np.interp(far, (0, 0.15, 0.5, 0.9, 1), (0.3, 0.45, 0.8, 0.9, 0.25))
         rings = []
         for k in range(len(way)):
             along = unit(way[min(k + 1, len(way) - 1)] - way[max(k - 1, 0)])
@@ -509,7 +512,7 @@ def overflow(p, rock):
         a, b, c = rings[0, 0], rings[0, 1], rings[1, 1]
         if np.cross(b - a, c - b) @ (UP + AHEAD * sign * 0.2) < 0:
             faces = [f[::-1] for f in faces]
-        p.add(rings.reshape(-1, 3), [tuple(i * 5 + j for i, j in f) for f in faces], [[down[i * 5 + j] for i, j in f] for f in faces], shade=np.full(5 * n, 0.8))
+        p.add(rings.reshape(-1, 3), [tuple(i * 5 + j for i, j in f) for f in faces], [[down[i * 5 + j] for i, j in f] for f in faces], np.tile((0.5, 0.2, 0.05, 0.2, 0.5), n), shade=np.tile((0.35, 0.45, 0.40, 0.45, 0.35), n))
     for middle, size, seed in (((84, -5), (74, 98), 61), ((-82, -6), (54, 62), 62)):
         pool(p, middle, size, seed)
         # DROPS beside it, thrown out where the streams fall.
