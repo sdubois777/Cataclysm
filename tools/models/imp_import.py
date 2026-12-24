@@ -66,10 +66,7 @@ def main():
     for number, one in pack.items():
         made = creature.body(f"Imp_{number}", f"SK_Imp_{number}", {"imp": wears[one["tone"]]}, skeleton, physics)
         if not skeleton:
-            skeleton, physics = made.skeleton, made.get_editor_property("physics_asset")
-            creature.named(skeleton, "SKEL_Imp")
-            creature.named(physics, "PA_Imp")
-            shared.assets.save_loaded_asset(made)
+            skeleton, physics = creature.own_names(made, "Imp")
     creature.movements("imp_clips.json", skeleton, physics, STRIKES)
     shared.say("done")
 

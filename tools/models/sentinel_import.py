@@ -57,10 +57,7 @@ def main():
     shared.HERE = HERE
     wears = {"Sentinel_Flesh": flesh(shared.pictures("imp", "Sentinel", "rough_shade_heat")), "Sentinel_Iron": iron(shared.pictures("sentinel_iron", "SentinelIron", "rough_shade_heat"))}
     made = creature.body("Sentinel", "SK_Sentinel", wears)
-    skeleton, physics = made.skeleton, made.get_editor_property("physics_asset")
-    creature.named(skeleton, "SKEL_Sentinel")
-    creature.named(physics, "PA_Sentinel")
-    shared.assets.save_loaded_asset(made)
+    skeleton, physics = creature.own_names(made, "Sentinel")
     creature.movements("sentinel_clips.json", skeleton, physics)
     shared.say("done")
 

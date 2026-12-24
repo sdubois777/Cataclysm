@@ -30,10 +30,7 @@ def main():
     for kind in KINDS:
         made = creature.body(f"Hound_{kind}", f"SK_Hound_{kind}", wears, skeleton, physics)
         if not skeleton:
-            skeleton, physics = made.skeleton, made.get_editor_property("physics_asset")
-            creature.named(skeleton, "SKEL_Hound")
-            creature.named(physics, "PA_Hound")
-            shared.assets.save_loaded_asset(made)
+            skeleton, physics = creature.own_names(made, "Hound")
     for kind in KINDS:
         creature.movements(f"hound_{kind.lower()}_clips.json", skeleton, physics)
     shared.say("done")

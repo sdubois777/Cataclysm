@@ -142,11 +142,24 @@ def body(file, name, wears, skeleton=None, physics=None):
     return made
 
 
-def named(thing, name):
-    """The skeleton and the physics parts come out of a body's import with a name of the import's own."""
-    if thing and thing.get_name() != name:
-        shared.assets.rename_loaded_asset(thing, f"{shared.HERE}/{name}")
-        shared.assets.save_loaded_asset(thing)
+def written(thing):
+    """Onto the disk in any case. A plain save writes nothing for an asset that does not count as changed."""
+    if not shared.assets.save_loaded_asset(thing, only_if_is_dirty=False):
+        raise RuntimeError(f"{thing.get_name()} was not saved")
+
+
+def own_names(made, creature):
+    """The skeleton and the physics parts come out of a body's import with a name of the import's own.
+
+    THE BODY IS WRITTEN AGAIN AFTER IT: on the disk it otherwise names a skeleton that no longer exists, and in the game it does not move.
+    """
+    skeleton, physics = made.skeleton, made.get_editor_property("physics_asset")
+    for thing, name in ((skeleton, f"SKEL_{creature}"), (physics, f"PA_{creature}")):
+        if thing.get_name() != name:
+            shared.assets.rename_loaded_asset(thing, f"{shared.HERE}/{name}")
+        written(thing)
+    written(made)
+    return skeleton, physics
 
 
 def movement(name, rate, seconds, skeleton, strikes=None):
@@ -169,8 +182,7 @@ def movement(name, rate, seconds, skeleton, strikes=None):
         library.add_animation_notify_track(clip, STRIKES, unreal.LinearColor(1.0, 0.4, 0.1, 1.0))
         library.remove_animation_notify_events_by_track(clip, STRIKES)
         library.add_animation_notify_event(clip, STRIKES, strikes, unreal.CataclysmSwingConnectsNotify)
-        if not shared.assets.save_loaded_asset(clip, only_if_is_dirty=False):
-            raise RuntimeError(f"{name} was not saved")
+        written(clip)
     shared.say(f"movement {name}: {long:.3f} seconds" + ("" if strikes is None else f", strikes at {strikes}"))
 
 
@@ -181,5 +193,4 @@ def movements(listed, skeleton, physics, strikes=None):
         movement(name, clip["rate"], clip["seconds"], skeleton, (strikes or {}).get(name))
     shared.HERE = here
     for one in (skeleton, physics):
-        if not shared.assets.save_loaded_asset(one, only_if_is_dirty=False):
-            raise RuntimeError(f"{one.get_name()} was not saved")
+        written(one)
