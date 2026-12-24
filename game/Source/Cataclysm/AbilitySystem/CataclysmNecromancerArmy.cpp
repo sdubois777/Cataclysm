@@ -1394,6 +1394,13 @@ void UCataclysmNecromancerArmy::StrikeWithYou(AActor* Commander)
 	{
 		return;
 	}
+	// NOT BEFORE A USE THAT TAKES SEVERAL FRAMES HAS STRUCK ITS LAST: each minion strikes the nearest of all that were hit.
+	if (Theirs->IsAnyUseStillStriking())
+	{
+		World->GetTimerManager().SetTimerForNextTick(
+			FTimerDelegate::CreateWeakLambda(Commander, [Commander]() { StrikeWithYou(Commander); }));
+		return;
+	}
 	const TArray<TWeakObjectPtr<AActor>> Struck = MoveTemp(Theirs->StruckForItsMinions);
 	Theirs->StruckForItsMinions.Reset();
 	const float Share = CommanderStat(Commander, StrikesWhatYouHitPercentStat, FGameplayTagContainer()) / 100.0f;

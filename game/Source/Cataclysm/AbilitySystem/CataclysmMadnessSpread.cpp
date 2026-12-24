@@ -295,7 +295,13 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	Hit.bWasMad = UCataclysmTeams::IsMaddened(Notice.Target);
 	Hit.bWasFrightened = UCataclysmFear::IsFeared(Notice.Target);
 	Hit.bCritical = Notice.bCritical;
-	if (!Hitter->MadnessSpread.bSettleIsDue)
+	SettleNextFrame(Hitter);
+}
+
+void UCataclysmMadnessSpread::SettleNextFrame(UCataclysmAbilitySystemComponent* Hitter)
+{
+	UWorld* const World = Hitter->GetWorld();
+	if (World && !Hitter->MadnessSpread.bSettleIsDue)
 	{
 		// ON THE NEXT FRAME, when it is known whom one use struck and whom it killed.
 		Hitter->MadnessSpread.bSettleIsDue = true;
@@ -313,11 +319,27 @@ void UCataclysmMadnessSpread::Settle(UCataclysmAbilitySystemComponent* Hitter)
 		State.bSettleIsDue = false;
 		return;
 	}
+	// THE HITS OF A USE THAT IS NOT DONE STRIKING WAIT FOR ITS LAST: the strongest of all it struck is known only then.
+	TArray<FCataclysmMadnessSpreadState::FHit> NotYet;
+	for (int32 Index = 0; Index < State.Hits.Num();)
+	{
+		if (Hitter->IsUseStillStriking(State.Hits[Index].Use))
+		{
+			NotYet.Add(State.Hits[Index]);
+			State.Hits.RemoveAt(Index);
+			continue;
+		}
+		++Index;
+	}
 	// FEAR FIRST (step 4): each enemy is judged by what it was as the hit landed, whatever the order of the hits.
 	UCataclysmMadnessFear::AfterHits(Hitter, State);
 	TArray<FCataclysmMadnessSpreadState::FHit> Hits = MoveTemp(State.Hits);
-	State.Hits.Reset();
+	State.Hits = MoveTemp(NotYet);
 	State.bSettleIsDue = false;
+	if (!State.Hits.IsEmpty())
+	{
+		SettleNextFrame(Hitter);
+	}
 
 	const float Nightmare = StatOf(Hitter, NightmarePercentStat);
 	const bool bFirstGlance = StatOf(Hitter, FirstGlanceStat) > 0.0f;

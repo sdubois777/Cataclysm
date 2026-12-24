@@ -18995,7 +18995,7 @@ int32 UCataclysmAuraSkill::StrikesThisFrame(int32 Left, float SinceTheBeat, floa
 {
 	if (FrameSeconds <= 0.0f)
 	{
-		return Left;
+		return MAX_int32;
 	}
 	const int32 FramesLeft =
 		1 + FMath::Max(0, FMath::FloorToInt((BeatIsOverWithinSeconds - SinceTheBeat) / FrameSeconds + 0.001f));
@@ -19175,11 +19175,25 @@ void UCataclysmAuraSkill::StrikeOfTheBeat(int32 AtMost)
 		}
 	};
 
-	while (Now->Rings.IsValidIndex(Now->Ring) && (AtMost > 0 || AllOfIt()))
+	// A RING WITH NOBODY LEFT TO STRIKE NEEDS NO BLOW TO BE DONE WITH, and an empty one is done with in the beat's own frame.
+	const auto NobodyLeftInRing = [&]()
+	{
+		const FCataclysmAuraBeat::FRing& Ring = Now->Rings[Now->Ring];
+		return Ring.bBegun ? Ring.Blows.Left() == 0 : Ring.Inside.IsEmpty();
+	};
+	while (Now->Rings.IsValidIndex(Now->Ring) && (AtMost > 0 || AllOfIt() || NobodyLeftInRing()))
 	{
 		FCataclysmAuraBeat::FRing& Ring = Now->Rings[Now->Ring];
 		// A FOLLOWER'S RING MOVES NOTHING: see `bDisplacesNothing`.
 		TGuardValue<bool> Still(bDisplacesNothing, bDisplacesNothing || Ring.bFollowers);
+		// WHOM AN EARLIER RING OF THIS BEAT KILLED IS NOT STRUCK BY THIS ONE, as the search leaves out the dead.
+		if (!Ring.bBegun && Now->Ring > 0)
+		{
+			Ring.Inside.RemoveAll([](const TWeakObjectPtr<AActor>& Each)
+			{
+				return !Each.IsValid() || UCataclysmSkillEffects::IsDead(Each.Get());
+			});
+		}
 		if (Now->bInOneGo)
 		{
 			Ring.Blows.Struck = Ring.Inside;
@@ -19197,9 +19211,7 @@ void UCataclysmAuraSkill::StrikeOfTheBeat(int32 AtMost)
 			TArray<AActor*> Enemies;
 			for (const TWeakObjectPtr<AActor>& Each : Ring.Inside)
 			{
-				AActor* const Enemy = Each.Get();
-				// WHOM AN EARLIER RING OF THIS BEAT KILLED IS NOT STRUCK BY THIS ONE, as the search leaves out the dead.
-				if (Enemy && (Now->Ring == 0 || !UCataclysmSkillEffects::IsDead(Enemy)))
+				if (AActor* const Enemy = Each.Get())
 				{
 					Enemies.Add(Enemy);
 				}
@@ -19220,7 +19232,14 @@ void UCataclysmAuraSkill::StrikeOfTheBeat(int32 AtMost)
 		Ring.Attack = TakeAttack(Others);
 	}
 
-	if (Now->Rings.IsValidIndex(Now->Ring))
+	// THE RULES THAT LOOK AT ALL A USE STRUCK WAIT FOR THE BEAT'S LAST BLOW: see `NoteUseStillStriking`.
+	const bool bMoreToCome = Now->Rings.IsValidIndex(Now->Ring);
+	if (UCataclysmAbilitySystemComponent* const Striking =
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+	{
+		Striking->NoteUseStillStriking(Now->UseNumber, bMoreToCome);
+	}
+	if (bMoreToCome)
 	{
 		Now->Rings[Now->Ring].Blows.bFramesPassed = true;
 		Beat = Now;
@@ -20290,6 +20309,11 @@ void UCataclysmAuraSkill::EndAbility(
 		if (IsValid(Self) && !Self->IsActorBeingDestroyed() && Around && !Around->bIsTearingDown)
 		{
 			StrikeOfTheBeat(MAX_int32);
+		}
+		else if (UCataclysmAbilitySystemComponent* const Striking = Cast<UCataclysmAbilitySystemComponent>(
+					 ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
+		{
+			Striking->NoteUseStillStriking(Beat->UseNumber, false);
 		}
 		Beat.Reset();
 	}

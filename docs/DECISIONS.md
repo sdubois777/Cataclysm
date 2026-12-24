@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — An aura's beat strikes a few enemies in each frame, all of them within a tenth of a second
+
+**SAID FIRST.** Nobody has played it, no test of it has run and what it saves is not measured when this is written. Issue #3032, a steady 60 frames a
+second.
+
+**WHY.** In a recorded run of the test fight with the Demonic Dagger, one frame in every second was long, 25 milliseconds on average with the recorder
+running. An aura struck every enemy inside it in that frame, and one blow costs about 0.2 milliseconds.
+
+**RULED by the coordinating session:** at most six enemies a frame, nearest first, all of them within a tenth of a second, and no rule changes by it.
+
+**ONE POINT DIFFERS FROM THE RULING'S WORDS.** Six a frame for a tenth of a second is 42 enemies at 60 frames a second. With more enemies, or fewer frames
+a second, both cannot hold. The tenth of a second is kept and more are struck in a frame. A judgement.
+
+**WHAT STAYS AS IT WAS.** Whom a beat strikes, for what share of the weapon's damage and as which use is settled in its first frame. A beat is one
+attack: mana and Fervour are paid once, and each blow counts everybody the ring struck. The rules that ask about all that one use struck wait for the
+beat's last blow: One Body, Shared Burden, Quick in the Press, First Glance, Steady Voice and Strength in Numbers. An enemy that steps out within the tenth of a second is still struck. An
+aura that is switched off strikes whoever is left at once. The end of an aura with a duration makes its last beat in one frame.
+
+**WHAT CAN BE SEEN.** An enemy that another blow kills within that tenth of a second is not struck any more; before, the beat had struck it first.
+What a beat does once, such as feeding its holder and helping allies, comes after its last blow, at most a tenth of a second later.
+A bonus to the character's damage that ends within that tenth is missing from the blows after it. With Hive Mind, whom a follower's ring strikes is settled
+before the player's ring has pushed or pulled anybody; before, it was settled afterwards.
+
+**THE TEST FIGHT'S KEYS** go down half a second after the aura's beat since this change. Until then every key press fell into the aura's frame, in every
+second of every run. A run made before it is another fight, and its figures are compared with none made after it.
+
+**TESTS.** `Cataclysm.AuraBeat.` strikes twenty enemies by the clock, ends an aura between two frames, lets enemies die between two frames and beats with
+nobody inside. `Cataclysm.SingularityTree.AUseThatStrikesOverSeveralFrames...` holds One Body and Shared Burden to one blow for each enemy.
+`Cataclysm.FrameBenchmark.` holds the keys' half second.
+
+**Affects:** `UCataclysmAuraSkill::StrikeOfTheBeat`, `UCataclysmSkillTemplate::BeginTheBlows`, `StrikeNext` and `FinishTheBlows`,
+`CataclysmBlowsInHand.h`, `Dungeon/CataclysmFrameBenchmark.*`.
+
+---
+
 ## 2026-12-23 — A creature's arms, legs and tail are struck where they are drawn, without being in the physics scene
 
 **SAID FIRST.** Nobody has played it, and what it saves is not measured when this is written. Issue #3032, a steady 60 frames a second.

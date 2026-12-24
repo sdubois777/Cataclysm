@@ -199,6 +199,8 @@ bool FCataclysmAuraBeatIsSpreadTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("between two frames the character is in no attack"),
 			  Scene.Holder.AbilitySystem->AttackBeganAtFullFervour());
 	TestEqual(TEXT("and the beat is not counted before its last blow"), Scene.Aura->Pulses, 0);
+	const int32 Use = Scene.Aura->UseNumber;
+	TestTrue(TEXT("what asks about all a use struck is told to wait"), Scene.Holder.AbilitySystem->IsUseStillStriking(Use));
 
 	Scene.OneFrame();
 	TestEqual(TEXT("the next frame makes twelve"), Scene.StruckSoFar(), 12);
@@ -207,6 +209,7 @@ bool FCataclysmAuraBeatIsSpreadTest::RunTest(const FString& Parameters)
 	Scene.OneFrame();
 	TestEqual(TEXT("and the next all twenty"), Scene.StruckSoFar(), 20);
 	TestFalse(TEXT("then the beat is over"), Scene.Aura->IsStriking());
+	TestFalse(TEXT("and nothing waits for it any more"), Scene.Holder.AbilitySystem->IsAnyUseStillStriking());
 	TestEqual(TEXT("and counted once"), Scene.Aura->Pulses, 1);
 
 	TArray<float> Spread;
@@ -249,6 +252,7 @@ bool FCataclysmAuraBeatEndsTest::RunTest(const FString& Parameters)
 	Scene.Holder.AbilitySystem->CancelAbilityHandle(Scene.Handle);
 	TestFalse(TEXT("the aura is off"), Scene.Aura->IsActive());
 	TestEqual(TEXT("AND ALL TWENTY ARE STRUCK"), Scene.StruckSoFar(), 20);
+	TestFalse(TEXT("and nothing waits for the beat any more"), Scene.Holder.AbilitySystem->IsAnyUseStillStriking());
 	const float First = Scene.Enemies[0].Lost();
 	for (int32 Each = 0; Each < 75; ++Each)
 	{
@@ -296,6 +300,36 @@ bool FCataclysmAuraBeatLeavesOutTheDeadTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraBeatOfNobodyTest,
+	"Cataclysm.AuraBeat.ABeatWithNobodyInsideIsOverInItsOwnFrame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** With nobody near, each beat is counted in the frame it is made in, whether the world says how long a frame is or not. */
+bool FCataclysmAuraBeatOfNobodyTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAuraBeatTest;
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FBeatScene Scene(World, 0);
+	if (!TestTrue(TEXT("set-up: the aura is on"), Scene.SwitchOn()))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestEqual(TEXT("frames with no length: one beat made"), Scene.Aura->PulsesMade, 1);
+	TestEqual(TEXT("and counted"), Scene.Aura->Pulses, 1);
+	TestFalse(TEXT("and over"), Scene.Aura->IsStriking());
+	for (int32 Each = 0; Each < 60; ++Each)
+	{
+		Scene.OneFrame();
+		TestEqual(TEXT("each beat is counted in the frame it is made in"), Scene.Aura->Pulses, Scene.Aura->PulsesMade);
+	}
+	TestEqual(TEXT("a second one was made"), Scene.Aura->PulsesMade, 2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraBeatStrikesAFrameTest,
 	"Cataclysm.AuraBeat.TheBlowsOfAFrameAreAtLeastSixAndAllAreDealtWithinATenthOfASecond",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -307,7 +341,7 @@ bool FCataclysmAuraBeatStrikesAFrameTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("20 enemies at 60 frames a second: six in the first frame"), Aura::StrikesThisFrame(20, 0.0f, 1 / 60.0f), 6);
 	TestEqual(TEXT("42 as well"), Aura::StrikesThisFrame(42, 0.0f, 1 / 60.0f), 6);
 	TestEqual(TEXT("70 of them: ten"), Aura::StrikesThisFrame(70, 0.0f, 1 / 60.0f), 10);
-	TestEqual(TEXT("a frame with no length strikes them all"), Aura::StrikesThisFrame(20, 0.0f, 0.0f), 20);
+	TestTrue(TEXT("a frame with no length strikes them all"), Aura::StrikesThisFrame(20, 0.0f, 0.0f) >= 20);
 
 	for (const int32 FramesASecond : {20, 30, 60, 144, 240})
 	{

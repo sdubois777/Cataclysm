@@ -190,13 +190,28 @@ void UCataclysmNeighbourHits::Settle(UCataclysmAbilitySystemComponent* Hitter)
 	FCataclysmNeighbourHitState& State = Hitter->NeighbourHits;
 	AActor* Self = Hitter->GetAvatarActor();
 	// TAKEN OUT FIRST: what One Body strikes below is a hit of its own, which waits for the next frame and passes on from there.
-	const TArray<FCataclysmNeighbourHitState::FHit> Hits = MoveTemp(State.Waiting);
+	TArray<FCataclysmNeighbourHitState::FHit> Hits = MoveTemp(State.Waiting);
 	State.Waiting.Reset();
 	State.OfNoUse.Reset();
 	State.bSettleIsDue = false;
 	if (!Self || UCataclysmSkillEffects::IsDead(Self))
 	{
 		return;
+	}
+	// THE HITS OF A USE THAT IS NOT DONE STRIKING WAIT FOR ITS LAST: whom it strikes itself is known only then.
+	for (int32 Index = 0; Index < Hits.Num();)
+	{
+		if (Hitter->IsUseStillStriking(Hits[Index].Use))
+		{
+			State.Waiting.Add(MoveTemp(Hits[Index]));
+			Hits.RemoveAt(Index);
+			continue;
+		}
+		++Index;
+	}
+	if (!State.Waiting.IsEmpty())
+	{
+		SettleNextFrame(Hitter);
 	}
 
 	ShortenCooldowns(Hitter, Hits);

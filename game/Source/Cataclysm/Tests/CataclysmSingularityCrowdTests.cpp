@@ -116,6 +116,47 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityOneBodyTest,
 	return true;
 }
 
+CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityUseOfSeveralFramesTest,
+	"Cataclysm.SingularityTree.AUseThatStrikesOverSeveralFramesPassesOnAndSharesOnlyAfterItsLastBlow")
+{
+	SINGULARITY_CROWD_TEST_BEGINS();
+	// AN AURA'S BEAT DEALS ITS BLOWS OVER SEVERAL FRAMES (issue #3032) and says so: `NoteUseStillStriking`. Two enemies 1.5
+	// metres apart, the second struck 0.1 s after the first by the same use.
+	ACataclysmEnemyCharacter* First = SingularityCreatureAt(World, 5.0f, 0.0f);
+	ACataclysmEnemyCharacter* Second = SingularityCreatureAt(World, 5.0f, 1.5f);
+	Player.Take({});
+	SingularityHitOfUse(Player, First, 1);
+	const float Plain = SingularityLost(First);
+	TestTrue(TEXT("set-up: the hit deals damage"), Plain > 0.0f);
+	const auto StrikeBoth = [&](int32 Use, bool bSaysSo)
+	{
+		const float FirstBefore = SingularityLost(First);
+		const float SecondBefore = SingularityLost(Second);
+		Player.System->NoteUseStillStriking(Use, bSaysSo);
+		SingularityHitOfUse(Player, First, Use);
+		CataclysmTestWorld::RunClock(World, 0.1f);
+		SingularityHitOfUse(Player, Second, Use);
+		Player.System->NoteUseStillStriking(Use, false);
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		return FVector2D((SingularityLost(First) - FirstBefore) / Plain, (SingularityLost(Second) - SecondBefore) / Plain);
+	};
+
+	Player.Take({{TEXT("Singularity_capstone_200"), 1, 3}});
+	FVector2D Took = StrikeBoth(2, /*bSaysSo=*/false);
+	TestEqual(TEXT("control: One Body strikes the second before the use does, so it is struck twice"), Took.Y, 2.0, 0.01);
+	Took = StrikeBoth(3, /*bSaysSo=*/true);
+	TestEqual(TEXT("**One Body waits for the last blow: the first is struck once**"), Took.X, 1.0, 0.01);
+	TestEqual(TEXT("**and the second once**"), Took.Y, 1.0, 0.01);
+
+	Player.Take({{TEXT("Singularity_keystone_a_kB"), 1, 0}});
+	Took = StrikeBoth(4, /*bSaysSo=*/false);
+	TestEqual(TEXT("control: Shared Burden takes each blow for one that strikes one enemy"), Took.Y, 1.5, 0.01);
+	Took = StrikeBoth(5, /*bSaysSo=*/true);
+	TestEqual(TEXT("**Shared Burden waits too, and shares nothing: the first**"), Took.X, 1.0, 0.01);
+	TestEqual(TEXT("**nor with the second**"), Took.Y, 1.0, 0.01);
+	return true;
+}
+
 CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularitySharedBurdenTest,
 	"Cataclysm.SingularityTree.AHitThatStrikesOneEnemyDealsHalfItsDamageToEveryEnemyNearIt")
 {

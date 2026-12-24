@@ -7252,6 +7252,27 @@ public:
 	int32 BeginAUse();
 
 	/**
+	 * THE USES WHOSE BLOWS TAKE SEVERAL FRAMES AND ARE NOT ALL DEALT: an aura's beat (`UCataclysmAuraSkill::StrikeOfTheBeat`,
+	 * issue #3032). A rule that looks at whom one use struck together waits a frame for it, and holds the hits of such a use
+	 * back until its last blow has landed: One Body, Shared Burden and Quick in the Press (`UCataclysmNeighbourHits`), First
+	 * Glance and Steady Voice (`UCataclysmMadnessSpread`), and Strength in Numbers (`UCataclysmNecromancerArmy`). A NEW RULE
+	 * OF THAT KIND HAS TO ASK THIS TOO.
+	 */
+	void NoteUseStillStriking(int32 Use, bool bStill)
+	{
+		if (bStill && Use > 0)
+		{
+			UsesStillStriking.AddUnique(Use);
+		}
+		else
+		{
+			UsesStillStriking.Remove(Use);
+		}
+	}
+	bool IsUseStillStriking(int32 Use) const { return UsesStillStriking.Contains(Use); }
+	bool IsAnyUseStillStriking() const { return !UsesStillStriking.IsEmpty(); }
+
+	/**
 	 * Whether a blow of use `UseNumber` may strike `Target`, under "Each of your skills hits at most one enemy per
 	 * use" (D1-1). True for a character that does not hold the stat for these skill tags, and for a blow that
 	 * carries no use number. Otherwise the first enemy a use's blow reaches becomes that use's one enemy, and every
@@ -9702,6 +9723,9 @@ protected:
 
 	/** The last number `BeginAUse` handed out. */
 	int32 LastUseNumber = 0;
+
+	/** See `NoteUseStillStriking`. */
+	TArray<int32> UsesStillStriking;
 
 	/**
 	 * Each recent use's one enemy, by use number, for `MayStrikeInThisUse`. Pruned to the last

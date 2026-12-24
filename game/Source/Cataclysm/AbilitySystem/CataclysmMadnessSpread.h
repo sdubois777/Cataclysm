@@ -133,6 +133,7 @@ private:
 	static bool Madden(UCataclysmAbilitySystemComponent* Author, AActor* Enemy, FName SkillRow, float Seconds = 0.0f);
 	static AActor* Strongest(const UCataclysmAbilitySystemComponent* Author, const TArray<AActor*>& Among);
 	static AActor* NearestThatCan(const UCataclysmAbilitySystemComponent* Author, const AActor* Of, float Metres);
+	static void SettleNextFrame(UCataclysmAbilitySystemComponent* Hitter);
 	static void Settle(UCataclysmAbilitySystemComponent* Hitter);
 
 	/** The enemy that a certain hit maddens instead of those it killed: the strongest of them that has one near decides. */

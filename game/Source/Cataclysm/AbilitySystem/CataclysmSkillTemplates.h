@@ -7827,8 +7827,9 @@ public:
 	 * least six in a frame, and more when fewer frames are left (`StrikesThisFrame`), so up to 42 enemies at 60 frames a
 	 * second are struck six at a time.
 	 *
-	 * NO RULE CHANGES BY IT. Whom the beat strikes, for how much and as which use is settled in its first frame, and each
-	 * ring's blows stay one attack (`UCataclysmSkillTemplate::BeginTheBlows`). A row's named effects follow each enemy's own
+	 * NO RULE CHANGES BY IT. Whom the beat strikes, for what share of the weapon's damage and as which use is settled in its
+	 * first frame, and each ring's blows stay one attack (`UCataclysmSkillTemplate::BeginTheBlows`). What a rule asks of all
+	 * a use struck waits for the last blow (`UCataclysmAbilitySystemComponent::NoteUseStillStriking`). A row's named effects follow each enemy's own
 	 * blow, and what a beat does once -- its shares, its feeding, its help for allies -- follows the last. An enemy that dies
 	 * in between is not struck. An aura that ends in between, and the next beat, first strike whoever is left.
 	 */
