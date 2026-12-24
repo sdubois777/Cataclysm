@@ -64,14 +64,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsGoesTest,
 	"Cataclysm.SkillMovements.TheWeaponGoesTheWayTheTableStates",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** Read off the clip: where the right hand is a twentieth of a second before the strike and after it. */
+/**
+ * Read off the clip: where the right hand is a twentieth of a second before the strike and after it. OF A MOVEMENT MADE WITH BOTH ARMS, the hand that
+ * goes farther: Unchained Fury's fists swing in turn.
+ */
 bool FCataclysmSkillMovementsGoesTest::RunTest(const FString&)
 {
-	const auto LeftOfTheMiddle = [](const UAnimSequence& Clip, float Seconds)
+	const auto LeftOfTheMiddle = [](const UAnimSequence& Clip, const TCHAR* HandBone, float Seconds)
 	{
 		const FReferenceSkeleton& Bones = Clip.GetSkeleton()->GetReferenceSkeleton();
 		FTransform Hand = FTransform::Identity;
-		for (int32 Bone = Bones.FindBoneIndex(TEXT("hand_r")); Bone != INDEX_NONE; Bone = Bones.GetParentIndex(Bone))
+		for (int32 Bone = Bones.FindBoneIndex(FName(HandBone)); Bone != INDEX_NONE; Bone = Bones.GetParentIndex(Bone))
 		{
 			FTransform Own;
 			Clip.GetBoneTransform(Own, FSkeletonPoseBoneIndex(Bone), FAnimExtractContext(static_cast<double>(Seconds)),
@@ -91,8 +94,22 @@ bool FCataclysmSkillMovementsGoesTest::RunTest(const FString&)
 			continue;
 		}
 		++Read;
-		const double Before = LeftOfTheMiddle(*Clip, FMath::Max(Strike - 0.05f, 0.0f));
-		const double After = LeftOfTheMiddle(*Clip, FMath::Min(Strike + 0.05f, Clip->GetPlayLength()));
+		double Before = 0.0;
+		double After = 0.0;
+		for (const TCHAR* const HandBone : {TEXT("hand_r"), TEXT("hand_l")})
+		{
+			if (HandBone[5] == TEXT('l') && Row.Hand != ECataclysmMovementHand::Both)
+			{
+				continue;
+			}
+			const double From = LeftOfTheMiddle(*Clip, HandBone, FMath::Max(Strike - 0.05f, 0.0f));
+			const double To = LeftOfTheMiddle(*Clip, HandBone, FMath::Min(Strike + 0.05f, Clip->GetPlayLength()));
+			if (FMath::Abs(To - From) > FMath::Abs(After - Before))
+			{
+				Before = From;
+				After = To;
+			}
+		}
 		const FString What = FString::Printf(TEXT("%s, %s: the hand goes from %.0f to %.0f cm left of the middle"), Row.SkillRow,
 											 Row.Path, Before, After);
 		AddInfo(What);

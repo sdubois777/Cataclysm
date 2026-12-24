@@ -779,6 +779,17 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 			Off.Body = nullptr;
 			Off.At = bToEach ? Top : Device->GetActorLocation();
 			Off.Toward = bToEach ? FCataclysmBodySlide::SeenAt(*Body) : Off.At + Device->GetActorForwardVector() * 100.0;
+			// A POT HOPS OVER TO THE ENEMY IT STRIKES ROUND, up to three metres beside it, and bursts there: the ruling of 2026-11-28 centers the blow on
+			// whoever set it off, and drawn at the trap the circle was not the one that strikes. A wheel and a wire stay where they are.
+			if (!bToEach && Device->IsTrap() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::HopsOut))
+			{
+				FCataclysmVisualPlace Hole = Off;
+				Hole.Toward = At;
+				Hole.Strength = FVector::Dist2D(Hole.At, At) > FCataclysmSkillVisuals::ShortestLineCm ? 1.0f : 0.0f;
+				Off.At = At;
+				Off.Toward = At + Device->GetActorForwardVector() * 100.0;
+				FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::HopsOut, TypeItsEffectsAreDrawnAs(), Hole);
+			}
 			// ONE THAT STAYS AND CUTS EACH ENEMY ONCE is not torn out of the ground by the first.
 			Off.Strength = Params.bTrapStrikesEach ? 0.0f : 1.0f;
 			FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::AtTheDevice, TypeItsEffectsAreDrawnAs(), Off);

@@ -41,6 +41,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmWarLooksStage.h"
 
 /**
  * WHAT WAR'S WARHAMMER AND GREATAXE SHOW, AND WHAT EACH OF THEIR THIRTEEN SKILL ENCHANTMENTS CHANGES IN IT, 2026-12-23. How it looks is judged in
@@ -48,8 +49,9 @@
  */
 namespace CataclysmWarHeavyLooksTest
 {
-	using EMoment = ECataclysmVisualMoment;
-	constexpr float M = 100.0f;
+	using CataclysmWarLooksStage::EMoment;
+	using CataclysmWarLooksStage::FStage;
+	using CataclysmWarLooksStage::M;
 
 	const TCHAR* const Earthquake = TEXT("War_Warhammer_Heavy");
 	const TCHAR* const ShockwaveLeap = TEXT("War_Warhammer_Movement");
@@ -61,144 +63,6 @@ namespace CataclysmWarHeavyLooksTest
 	const TCHAR* const SpinningAxe = TEXT("War_Greataxe_Special");
 	const TCHAR* const BloodFrenzy = TEXT("War_Greataxe_Support");
 	const TCHAR* const Annihilator = TEXT("War_Greataxe_Ultimate");
-
-	/** A world and a player with one of the two weapons. What is asked for is noted; nothing is made, unless a look is given in place. */
-	struct FStage
-	{
-		explicit FStage(const TCHAR* Weapon) : Answer(true), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay())
-		{
-			ACataclysmPlayerState* const State = World->SpawnActor<ACataclysmPlayerState>();
-			APlayerController* const Controller = World->SpawnActor<APlayerController>();
-			Player = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
-			UCataclysmEquipmentComponent* const Equipment = Player ? Player->GetEquipment() : nullptr;
-			if (!State || !Controller || !Equipment)
-			{
-				return;
-			}
-			Controller->SetPlayerState(State);
-			Controller->Possess(Player);
-			State->SetCreationChoice(FName(Weapon), FName(TEXT("War")));
-			State->SetLevelAndExperience(100, 0);
-			System = State->GetCataclysmAbilitySystemComponent();
-			if (!System)
-			{
-				return;
-			}
-			FCataclysmItem Held;
-			Held.Base = FName(*(FString(TEXT("Weapon_")) + Weapon));
-			Held.DamageTypes = {FName(TEXT("War"))};
-			FCataclysmItem Off, AlsoOff;
-			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
-			Equipment->RefreshAttributes(System);
-			for (const FGameplayAttribute& Pool : {UCataclysmVitalAttributeSet::GetMaxManaAttribute(), UCataclysmVitalAttributeSet::GetManaAttribute(),
-												   UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
-												   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()})
-			{
-				System->SetNumericAttributeBase(Pool, 100000.0f);
-			}
-		}
-		~FStage() { World->DestroyWorld(false); }
-
-		/** The whole of what the player wears: a flat row for each of these stats, for every skill. */
-		void Wears(const TArray<TPair<const TCHAR*, float>>& Rows) const
-		{
-			TMap<FName, FCataclysmStatInputs> Lines;
-			for (const TPair<const TCHAR*, float>& Row : Rows)
-			{
-				FCataclysmStatModifier Worn;
-				Worn.Bucket = ECataclysmStatBucket::Flat;
-				Worn.Source = ECataclysmModifierSource::Enchantment;
-				Worn.Value = Row.Value;
-				Lines.FindOrAdd(FName(Row.Key)).Modifiers.Add(Worn);
-			}
-			System->SetStatInputs(MoveTemp(Lines));
-		}
-
-		/** The skill of this row, as a weapon grants it. */
-		template <typename T = UCataclysmSkillTemplate>
-		T* Learn(const TCHAR* SkillRow) const
-		{
-			FCataclysmWeaponSkill Row;
-			if (!System || !UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(SkillRow), Row))
-			{
-				return nullptr;
-			}
-			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(UCataclysmWeaponSkills::TemplateFor(Row.Shape),
-																			  UCataclysmWeaponSkills::DesignedSlotOf(Row), /*Level=*/100, Player);
-			const FGameplayAbilitySpec* const Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
-			T* const Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
-			if (Skill)
-			{
-				UCataclysmWeaponSkills::StampOnto(*Skill, Row);
-			}
-			return Skill;
-		}
-
-		bool Uses(UCataclysmSkillTemplate* Skill, const FVector& At) const
-		{
-			if (!Skill)
-			{
-				return false;
-			}
-			Skill->ClickedTarget = World->SpawnActor<ATargetPoint>(At, FRotator::ZeroRotator);
-			return System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle());
-		}
-
-		ACataclysmEnemyCharacter* EnemyAt(const FVector& Where) const
-		{
-			FActorSpawnParameters Spawn;
-			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			ACataclysmEnemyCharacter* const Made = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator, Spawn);
-			if (Made)
-			{
-				Made->AutoPossessAI = EAutoPossessAI::Disabled;
-				Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-				Made->SetHealth(10000000.0f);
-				Made->SetAttackDamage(0.0f);
-			}
-			return Made;
-		}
-
-		void Wait(float Seconds) const { CataclysmTestWorld::RunClock(World, Seconds); }
-
-		/** Lets every shot in the air fly for so long: the test world's clock moves timers and no actor. */
-		void Fly(float Seconds) const
-		{
-			for (float Flown = 0.0f; Flown < Seconds; Flown += 0.02f)
-			{
-				for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
-				{
-					It->Step(0.02f);
-				}
-			}
-		}
-
-		ACataclysmProjectile* ShotInTheAir() const
-		{
-			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
-			{
-				if (IsValid(*It) && !It->bFinished)
-				{
-					return *It;
-				}
-			}
-			return nullptr;
-		}
-
-		/** The effects of one skill at one moment, without the models that are noted beside them. */
-		TArray<FCataclysmSkillVisuals::FAsked> At(const TCHAR* SkillRow, EMoment Moment) const
-		{
-			return Answer.Asked.FilterByPredicate([SkillRow, Moment](const FCataclysmSkillVisuals::FAsked& One)
-			{
-				return One.Path && One.Moment == Moment && One.SkillRow == FName(SkillRow);
-			});
-		}
-
-		FCataclysmSkillVisuals::FScopedTestAnswer Answer;
-		UWorld* World = nullptr;
-		ACataclysmPlayerCharacter* Player = nullptr;
-		UCataclysmAbilitySystemComponent* System = nullptr;
-	};
 
 	/** What was told to a look that is no effect, in order. */
 	struct FTold
@@ -277,6 +141,10 @@ CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyWaveTest, "Cataclysm.WarHeavyLooks.Ev
 {
 	using namespace CataclysmWarHeavyLooksTest;
 	const FStage Scene(TEXT("Warhammer"));
+	if (!TestTrue(TEXT("set-up: a floor"), Scene.LaysAFloor()))
+	{
+		return false;
+	}
 	const FCataclysmPlateWave First = FCataclysmWarHeavyLooks::WaveOf(FName(Earthquake), 6.0f * M, false);
 	const FCataclysmPlateWave Second = FCataclysmWarHeavyLooks::WaveOf(FName(Earthquake), 6.0f * M, true);
 	const FCataclysmPlateWave Whole = FCataclysmWarHeavyLooks::WaveOf(FName(Worldbreaker), 8.0f * M, false);
@@ -365,7 +233,7 @@ CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyFissuresTest, "Cataclysm.WarHeavyLook
 	using namespace CataclysmWarHeavyLooksTest;
 	const FStage Scene(TEXT("Warhammer"));
 	UCataclysmSkillTemplate* const Skill = Scene.Learn(Earthquake);
-	if (!TestNotNull(TEXT("set-up: Earthquake"), Skill))
+	if (!TestTrue(TEXT("set-up: Earthquake and a floor"), Skill && Scene.LaysAFloor()))
 	{
 		return false;
 	}
@@ -945,8 +813,9 @@ CATACLYSM_WAR_HEAVY_TEST(FCataclysmWarHeavyFrenzyCutsTest, "Cataclysm.WarHeavyLo
 		const auto Cuts = Scene.At(BloodFrenzy, EMoment::Wound);
 		if (TestEqual(bCuts ? TEXT("**A CUT ON EACH OF THE TWO**") : TEXT("CONTROL: no cut"), Cuts.Num(), bCuts ? 2 : 0) && bCuts)
 		{
-			TestTrue(TEXT("the nearest first"), FVector::Dist2D(Cuts[0].At, Near->GetActorLocation()) < 1.0);
-			TestTrue(TEXT("and the farther one"), FVector::Dist2D(Cuts[1].At, Farther->GetActorLocation()) < 1.0);
+			// ON THE SIDE OF THE BODY that is turned to the user.
+			TestTrue(TEXT("the nearest first"), FVector::Dist2D(Cuts[0].At, Near->GetActorLocation()) < Near->GetSimpleCollisionRadius());
+			TestTrue(TEXT("and the farther one"), FVector::Dist2D(Cuts[1].At, Farther->GetActorLocation()) < Farther->GetSimpleCollisionRadius());
 		}
 	}
 	return true;

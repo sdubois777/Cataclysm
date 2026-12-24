@@ -45,6 +45,9 @@ BROWN = "lerp(float3(0.060, 0.048, 0.036), float3(0.200, 0.166, 0.126), rand(1.0
 #: The pale flash of powder.
 POWDER = "float3(1.0, 0.86, 0.62)"
 
+#: HOW LONG A POT IS ON ITS WAY from its hole to the enemy it strikes round (`HopsInSeconds` in `CataclysmMinionBodiesWar.cpp`; a test compares them).
+HOPS = 0.1
+
 #: TWELVE KNIVES, one for each twelfth of a circle, none quite in its place.
 KNIFE = f"({NUMBER} * 0.523599 + sin({NUMBER} * 4.7) * 0.10)"
 FLUNG = f"float3(cos({KNIFE}), sin({KNIFE}), 0.0)"
@@ -81,31 +84,34 @@ SYSTEMS = {
     # ------------------------------------------------------------------------------------------------ THE DAGGER'S TRAPS
     # A KNIFE POT GOES OFF, 300 cm: twelve knives, straight and level at the height of the hips, there in a sixth of a second; hardly any smoke.
     "NS_War_Knives": {
-        "Flash": flash(150.0, on_the_floor("62.0"), strong=5.0),
-        "Knives": {"material": STEEL, "burst": 12, "life": (0.16, 0.17), "wide": (13, 15), "tall": (72, 84), "at": f"{FLUNG} * 24.0 + " + on_the_floor("66.0"), "speed": f"{FLUNG} * 1650.0",
+        "Flash": flash(150.0, on_the_floor("62.0"), HOPS, 5.0),
+        "Knives": {"material": STEEL, "burst": 12, "after": HOPS, "life": (0.16, 0.17), "wide": (13, 15), "tall": (72, 84), "at": f"{FLUNG} * 24.0 + " + on_the_floor("66.0"), "speed": f"{FLUNG} * 1650.0",
                    "along": True, "colour": f"{IRON} * 1.5", "alpha": "1.0 - 0.15 * {age}", "grow": "1.0 - 0.1 * {age}"},
-        "Air": {"material": STEEL, "burst": 12, "life": (0.2, 0.22), "wide": (8, 10), "tall": (190, 230), "at": f"{FLUNG} * 20.0 + " + on_the_floor("66.0"), "speed": f"{FLUNG} * 1050.0",
+        "Air": {"material": STEEL, "burst": 12, "after": HOPS, "life": (0.2, 0.22), "wide": (8, 10), "tall": (190, 230), "at": f"{FLUNG} * 20.0 + " + on_the_floor("66.0"), "speed": f"{FLUNG} * 1050.0",
                 "along": True, "colour": DULL, "alpha": "0.6 * (1.0 - {age})", "grow": "1.0 - 0.3 * {age}", "behind": True},
-        "Puff": {"material": "MI_FX_Smoke", "burst": 5, "life": (0.3, 0.5), "wide": (45, 75), "tall": (40, 65), "at": f"{OUT} * 14.0 + " + on_the_floor("50.0"),
+        "Puff": {"material": "MI_FX_Smoke", "burst": 5, "after": HOPS, "life": (0.3, 0.5), "wide": (45, 75), "tall": (40, 65), "at": f"{OUT} * 14.0 + " + on_the_floor("50.0"),
                  "speed": f"{OUT} * (70.0 + rand(60.0)) + float3(0.0, 0.0, 30.0 + rand(30.0))", "drag": 2.0, "tilt": 180, "colour": SMOKE, "alpha": "0.45 * (1.0 - {age})",
                  "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
-        "Strike": sparks(14, f"{OUT} * (230.0 + rand(60.0)) + " + on_the_floor("6.0 + rand(60.0)"), f"{OUT} * rand(120.0) + float3(0.0, 0.0, 60.0 + rand(120.0))", after=0.14),
-        "Shards": crumbs(8, f"{OUT} * 14.0 + " + on_the_floor("40.0"), f"{OUT} * (80.0 + rand(120.0)) + float3(0.0, 0.0, 120.0 + rand(140.0))", CHIP, (5, 11)),
+        "Strike": sparks(14, f"{OUT} * (230.0 + rand(60.0)) + " + on_the_floor("6.0 + rand(60.0)"), f"{OUT} * rand(120.0) + float3(0.0, 0.0, 60.0 + rand(120.0))", after=HOPS + 0.14),
+        "Shards": crumbs(8, f"{OUT} * 14.0 + " + on_the_floor("40.0"), f"{OUT} * (80.0 + rand(120.0)) + float3(0.0, 0.0, 120.0 + rand(140.0))", CHIP, (5, 11), after=HOPS),
     },
-    # THE MINE, 300 cm: the pot jumps to the hips in a tenth of a second and bursts there. A pale flash, iron, dirty smoke.
+    # THE MINE, 300 cm: its pot, a model, hops to the hips of the enemy in a tenth of a second and bursts there. A pale flash, iron, dirty smoke.
     "NS_War_Mine": {
-        "Pot": {"material": "MI_FX_Chunk", "burst": 1, "life": (0.11, 0.11), "wide": (30, 30), "tall": (26, 26), "at": on_the_floor("8.0"), "speed": "float3(0.0, 0.0, 780.0)", "tilt": 40,
-                "spin": 300, "colour": "float3(0.075, 0.080, 0.088)", "alpha": "1.0 - 0.05 * {age}", "grow": "1.0 - 0.05 * {age}"},
-        "Spring": crumbs(10, f"{OUT} * 14.0 + " + on_the_floor("4.0"), f"{OUT} * (50.0 + rand(90.0)) + float3(0.0, 0.0, 120.0 + rand(160.0))", wide=(5, 12)),
-        "Flash": flash(330.0, on_the_floor("90.0"), 0.1, 7.0),
-        "Light": {"light": 330.0, "burst": 1, "after": 0.1, "life": (0.12, 0.12), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("95.0"), "colour": f"{POWDER} * 16.0",
+        "Flash": flash(330.0, on_the_floor("90.0"), HOPS, 7.0),
+        "Light": {"light": 330.0, "burst": 1, "after": HOPS, "life": (0.12, 0.12), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("95.0"), "colour": f"{POWDER} * 16.0",
                   "alpha": "1.0 - {age}", "grow": "1.0 - 0.1 * {age}"},
-        "Scraps": crumbs(26, f"{OUT} * 14.0 + " + on_the_floor("88.0"), f"{OUT} * (520.0 + rand(420.0)) + float3(0.0, 0.0, -60.0 + rand(170.0))", CHIP, (6, 15), after=0.1, life=(0.3, 0.55), spin=1000),
-        "Rays": sparks(26, f"{OUT} * 18.0 + " + on_the_floor("90.0"), f"{OUT} * (480.0 + rand(560.0)) + float3(0.0, 0.0, -80.0 + rand(200.0))", after=0.1),
+        "Scraps": crumbs(26, f"{OUT} * 14.0 + " + on_the_floor("88.0"), f"{OUT} * (520.0 + rand(420.0)) + float3(0.0, 0.0, -60.0 + rand(170.0))", CHIP, (6, 15), after=HOPS, life=(0.3, 0.55), spin=1000),
+        "Rays": sparks(26, f"{OUT} * 18.0 + " + on_the_floor("90.0"), f"{OUT} * (480.0 + rand(560.0)) + float3(0.0, 0.0, -80.0 + rand(200.0))", after=HOPS),
         "Beaten": dust(20, f"{OUT} * 60.0 + " + on_the_floor("16.0"), f"{OUT} * (680.0 + rand(200.0)) + float3(0.0, 0.0, 10.0 + rand(20.0))", (80, 130), 0.65, after=0.12, colour=PALE),
         "Smoke": {"material": "MI_FX_Smoke", "burst": 9, "after": 0.12, "life": (0.8, 1.5), "wide": (110, 170), "tall": (100, 150), "at": f"{OUT} * rand(50.0) + " + on_the_floor("80.0"),
                   "speed": f"{OUT} * (60.0 + rand(60.0)) + float3(12.0, 5.0, 40.0 + rand(40.0))", "drag": 1.0, "tilt": 180, "colour": SMOKE, "alpha": "0.6 * exp(-3.0 * Particles.Age) * (1.0 - {age})",
                   "grow": f"0.5 + 0.8 * {EASE}", "behind": True},
+    },
+    # A POT LEAVES ITS HOLE for the enemy it strikes round: a crown of earth, and a short trail of dirt the way it went (`User.Strength` 0: straight up, and no trail).
+    "NS_War_Hop": {
+        "Crown": crumbs(14, f"{OUT} * 13.0 + " + on_the_floor("4.0"), f"{OUT} * (50.0 + rand(90.0)) + float3(60.0 * {FULL}, 0.0, 130.0 + rand(170.0))", wide=(5, 12)),
+        "Trail": crumbs(16, "float3(14.0, 0.0, 0.0) + " + on_the_floor("6.0"), f"float3((90.0 + rand(270.0)) * {FULL}, (rand(2.0) - 1.0) * 45.0, 90.0 + rand(130.0))", wide=(3, 8)),
+        "Puff": dust(6, f"{OUT} * 14.0 + " + on_the_floor("12.0"), f"{OUT} * (40.0 + rand(50.0)) + float3(80.0 * {FULL}, 0.0, 30.0 + rand(30.0))", (35, 60), 0.55),
     },
     # GUT WIRE LETS GO: the wire runs in from both pegs, 150 cm to each side (Y), to the belly in the middle. `User.Strength` 1: the pegs come out with their earth; 0: they hold.
     "NS_War_Wire": {

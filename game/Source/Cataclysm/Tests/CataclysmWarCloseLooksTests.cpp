@@ -89,6 +89,11 @@ namespace CataclysmWarCloseLooksTest
 	/** Runs the clock until a use has ended, moving the player by the game's own root motion. */
 	void WalkUntilItEnds(const FStage& Scene, const UCataclysmSkillTemplate& Skill, float AtMostSeconds)
 	{
+		// A PLAYER WHOSE CONTROLLER IS NOT THIS MACHINE'S OWN is not moved by its movement component.
+		if (APlayerController* const Controller = Cast<APlayerController>(Scene.Player->GetController()))
+		{
+			Controller->SetAsLocalPlayerController();
+		}
 		UCharacterMovementComponent* const Moves = Scene.Player->GetCharacterMovement();
 		constexpr float Tick = 1.0f / 60.0f;
 		for (float Spent = 0.0f; Spent < AtMostSeconds && Skill.IsActive(); Spent += 3.0f * Tick)
@@ -230,7 +235,7 @@ CATACLYSM_WAR_CLOSE_TEST(FCataclysmWarCloseRageTest, "Cataclysm.WarCloseLooks.AK
 	{
 		return false;
 	}
-	TestEqual(TEXT("one stamp"), Scene.At(BattleRage, EMoment::Cast).Num(), 1);
+	TestEqual(TEXT("one stamp"), Scene.At(BattleRage, EMoment::Stamp).Num(), 1);
 	const TArray<FTold> First = ToldAt(EMoment::While);
 	if (!TestEqual(TEXT("**THE STRIP IS ON**"), First.Num(), 1))
 	{

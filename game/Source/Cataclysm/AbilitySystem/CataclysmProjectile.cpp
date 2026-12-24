@@ -316,7 +316,8 @@ void ACataclysmProjectile::TurnTheSpinningBody(float DeltaSeconds)
 	{
 		return;
 	}
-	SpinTurnedDegrees = FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	// THE LAID BODY'S HEAD GOES AHEAD, so half a turn from there the handle does.
+	SpinTurnedDegrees = bReturning && bBackHandleFirst ? 180.0f : FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
 	if (OnItsEdge > 0.0f)
 	{
 		if (bReturning)

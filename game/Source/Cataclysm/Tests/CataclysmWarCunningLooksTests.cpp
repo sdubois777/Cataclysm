@@ -15,7 +15,9 @@
 #include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmKneel.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Misc/PackageName.h"
 #include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmWarLooksStage.h"
 
 /**
@@ -80,7 +82,19 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningFilesTest, "Cataclysm.WarCunningL
 								   TEXT("War_Dagger_Basic"), TEXT("War_Whip_Basic")})
 	{
 		TestTrue(*FString::Printf(TEXT("%s has a look of its own"), Row), FCataclysmSkillVisuals::HasOwn(FName(Row)));
-		TestTrue(*FString::Printf(TEXT("%s has a movement of its own"), Row), FCataclysmSkillMovements::HasOwn(FName(Row)));
+		// THREE CUTS OF THE BASIC ATTACK COME OUT OF A PACK that is not in git, and a skill whose clips are not all here moves as every skill does.
+		const FCataclysmSkillMovement* const Lacks = FCataclysmSkillMovements::Table().FindByPredicate([Row](const FCataclysmSkillMovement& One)
+		{
+			return FCString::Strcmp(One.SkillRow, Row) == 0 && FString(One.Path).StartsWith(TEXT("/Game/PlayerMovementsFromPacks/")) && !FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(FString(One.Path)));
+		});
+		if (Lacks)
+		{
+			CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("%s is not here, so the movement of %s is not looked at"), Lacks->Path, Row));
+		}
+		else
+		{
+			TestTrue(*FString::Printf(TEXT("%s has a movement of its own"), Row), FCataclysmSkillMovements::HasOwn(FName(Row)));
+		}
 		const TArray<FString> Ahead = FCataclysmSkillVisuals::FilesOf({FName(Row)});
 		for (const FString& File : Ahead)
 		{
@@ -204,7 +218,9 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningTrapsTest, "Cataclysm.WarCunningL
 	{
 		const FStage Scene(Each.Weapon);
 		UCataclysmSkillTemplate* const Skill = Scene.Learn(Each.Row);
-		ACataclysmEnemyCharacter* const Enemy = Scene.EnemyAt(FVector(1.0f * M, 0.0f, 0.0f));
+		// THE MINE'S STANDS TWO METERS FROM IT, so that where it bursts and where it lay can be told apart.
+		const FVector Stands((Each.Row == ProximityMine ? 2.0f : 1.0f) * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* const Enemy = Scene.EnemyAt(Stands);
 		if (!TestTrue(*FString::Printf(TEXT("set-up: %s is used"), Each.Row), Enemy && Scene.Uses(Skill, FVector(0.5f * M, 0.0f, 0.0f))))
 		{
 			return false;
@@ -215,6 +231,13 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningTrapsTest, "Cataclysm.WarCunningL
 		{
 			TestTrue(Each.bToEach ? TEXT("**FROM IT TO THE ENEMY**") : TEXT("where it stands"),
 					 Each.bToEach ? FVector::Dist2D(Off[0].Toward, FCataclysmBodySlide::SeenAt(*Enemy)) < 1.5f * M : FVector::Dist2D(Off[0].At, FVector::ZeroVector) < 3.0f * M);
+		}
+		if (Each.Row == ProximityMine && Off.Num() == 1)
+		{
+			TestTrue(TEXT("**IT BURSTS WHERE IT STRIKES, ROUND THE ENEMY**"), FVector::Dist2D(Off[0].At, Stands) < 0.1f * M);
+			const auto Jumps = Scene.At(Each.Row, EMoment::HopsOut);
+			TestTrue(TEXT("**AND JUMPS THERE FROM WHERE IT LAY**"), Jumps.Num() == 1 && FVector::Dist2D(Jumps[0].At, Stands) > 1.5f * M
+																			&& FVector::Dist2D(Jumps[0].Toward, Stands) < 0.1f * M);
 		}
 		TestEqual(TEXT("no stroke of the skill's"), Scene.At(Each.Row, EMoment::Way).Num(), 0);
 		const auto Common = Scene.Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == EMoment::DeviceStrikes; });
@@ -269,6 +292,10 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningWhirlwindTest, "Cataclysm.WarCunn
 		}
 		if (bLeft)
 		{
+			for (float Waited = 0.0f; ToldAt(EMoment::While).IsEmpty() && Waited < 2.0f; Waited += 0.05f)
+			{
+				Scene.Wait(0.05f);
+			}
 			// THE USER HAS GONE, and a blade breaks off the lash that turns where it was left.
 			AActor* const Reached = Scene.EnemyAt(FVector(6.0f * M, 0.0f, 0.0f));
 			Scene.Player->SetActorLocation(FVector(0.0f, 9.0f * M, 0.0f));
@@ -285,7 +312,8 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningWhirlwindTest, "Cataclysm.WarCunn
 		{
 			return false;
 		}
-		TestEqual(TEXT("as long as it strikes"), Lash[0].Place.RadiusCm, 7.0f * M, 1.0f);
+		// SEVEN METERS, and what a War character's own area of effect adds.
+		TestEqual(TEXT("as long as it strikes"), Lash[0].Place.RadiusCm, 7.0f * M * Storm->AreaOfEffectMultiplier(), 1.0f);
 		TestTrue(TEXT("one turn for each blow"), Lash[0].Place.Seconds > 0.1f && Lash[0].Place.Seconds <= 0.5f + UE_KINDA_SMALL_NUMBER);
 		TestEqual(bLeft ? TEXT("**ROUND ITS HANDLE**") : TEXT("**ROUND THE USER**"), Lash[0].On.IsValid(), !bLeft);
 		const auto Ruts = Scene.At(Whirlwind, EMoment::Way);
@@ -380,7 +408,8 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningSwingAgainTest, "Cataclysm.WarCun
 		TestTrue(TEXT("set-up: the enemy is thrown at once"), FVector::Dist2D(Enemy->GetActorLocation(), Stood) > 3.0f * M);
 		TestFalse(TEXT("set-up: and the use is over"), Swing->IsActive());
 		TestEqual(TEXT("no dust before the boots are there"), Scene.At(WhipSwing, EMoment::Pushed).Num(), 0);
-		Scene.Wait(UCataclysmMovementSkill::SwingsForSeconds + 0.1f);
+		// IN SMALL STEPS: the body slides on at once, and a step of the clock is how far it has gone before the dust is asked for.
+		CataclysmTestWorld::RunClock(Scene.World, UCataclysmMovementSkill::SwingsForSeconds + 0.1f, 0.002f);
 		const auto Dust = Scene.At(WhipSwing, EMoment::Pushed);
 		if (TestEqual(TEXT("**THEN DUST BEHIND WHOM THEY KICKED**"), Dust.Num(), 1))
 		{

@@ -212,6 +212,8 @@ enum class ECataclysmVisualMoment : uint8
 	Swung,
 	/** From where a blade broke off a spinning weapon to an enemy the skill struck beyond its own reach. */
 	ReachesOut,
+	/** At the hole a trap's pot leaves as it hops over to the enemy it strikes round, facing that one. How full: 1 when there is one, 0 when it goes straight up. */
+	HopsOut,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

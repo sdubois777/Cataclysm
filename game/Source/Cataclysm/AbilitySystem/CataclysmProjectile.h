@@ -231,6 +231,8 @@ public:
 		bTurnsOverInTheAir = true;
 	}
 	bool DoesTurnOverInTheAir() const { return bTurnsOverInTheAir; }
+	/** On its way back it flies still, handle first. Only seen. */
+	void ComesBackHandleFirst() { bBackHandleFirst = true; }
 	/** 1 on its edge, 0 lying flat. */
 	float HowFarOnItsEdge() const { return OnItsEdge; }
 
@@ -1453,6 +1455,7 @@ private:
 	float SpinTurnedDegrees = 0.0f;
 	/** See `RollsOnItsEdge`; and how long it takes to tip over. */
 	bool bTurnsOverInTheAir = false;
+	bool bBackHandleFirst = false;
 	float OnItsEdge = 0.0f;
 	static constexpr float TipsOverInSeconds = 0.15f;
 

@@ -6,11 +6,20 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmBasicAttack.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "Components/BoxComponent.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Tests/CataclysmWarLooksStage.h"
 
@@ -18,6 +27,9 @@
  * NO LOOK STANDS IN THE TABLES WITHOUT EVER BEING ASKED FOR. Blood Pyre had a row for its splash that was written and read twice, and no use of
  * the skill ever asked for it (found 2026-12-24). So every skill with a look of its own, of all four Cataclysms, is used here in the ways a
  * player uses it, and whatever a row names must have been asked for by one of them.
+ *
+ * EACH ENCHANTMENT THAT BELONGS TO A SKILL IS WORN ALONE, for one use on enemies and one that kills (2026-12-24), so what an enchantment adds has to be
+ * asked for as well. Those that ask for nothing the bare skill does not show already are named in the log.
  *
  * WHAT THESE USES CANNOT REACH STANDS IN `NotReachedHere` WITH THE REASON. An entry whose looks are all asked for after all is reported too, so
  * that the list cannot grow old. `tools/tests/test_every_look_is_seen.py` holds each entry to a test of its own that names it.
@@ -35,78 +47,138 @@ namespace CataclysmEveryLookIsSeenTest
 		const TCHAR* Why;
 	};
 
-	const TCHAR* const Enchantment = TEXT("only a skill enchantment asks for it");
-	const TCHAR* const Tree = TEXT("only a node of a class tree asks for it");
-	const TCHAR* const AnyRow = TEXT("");
+	const TCHAR* const NoBuffOfDeaths = TEXT("no buff of Death's has a look yet");
 
 #define CATACLYSM_NOT_REACHED(Row, Moment, Why) FNotReached{Row, EMoment::Moment, TEXT(#Moment), Why}
 	const FNotReached NotReachedHere[] = {
-		// WHAT AN ENCHANTMENT ADDS, whatever skill has a look for it.
-		CATACLYSM_NOT_REACHED(AnyRow, Crossed, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, Step, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, Fester, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, Round, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, Wave, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, Back, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, LeftBehind, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, AtAPlace, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, HeldOn, Enchantment),
-		CATACLYSM_NOT_REACHED(AnyRow, Answers, Enchantment),
-		// WHAT NEEDS MORE THAN ENEMIES ON AN EMPTY FLOOR.
-		CATACLYSM_NOT_REACHED(AnyRow, OnHeavyArmour, TEXT("only an enemy in heavy armor shows it")),
-		CATACLYSM_NOT_REACHED(AnyRow, AtTheWall, TEXT("only a wall in the way shows it")),
-		CATACLYSM_NOT_REACHED(AnyRow, Blocked, TEXT("only a blocked blow shows it")),
-		CATACLYSM_NOT_REACHED(AnyRow, Stuck, TEXT("only a shot that a raised wall stops shows it")),
-		// ROWS OF ANY STRIKE, which belong to no skill.
-		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), HalfRound, Enchantment),
-		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), AllRound, Enchantment),
-		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), StruckAgain, Enchantment),
-		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), Phantom, Enchantment),
-		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), Blast, Enchantment),
-		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), FireLeaps, Enchantment),
-		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), Mad, TEXT("only madness asks for it")),
-		// WHAT TRAPS AND GADGETS DO THAT CARRY MORE THAN A SKILL.
-		CATACLYSM_NOT_REACHED(TEXT("_Device"), DeviceBursts, Tree),
-		CATACLYSM_NOT_REACHED(TEXT("_Device"), DeviceHolds, Tree),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceGives, NoBuffOfDeaths),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceGiven, NoBuffOfDeaths),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceHolds, NoBuffOfDeaths),
 	};
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::ReachesOut;
+	constexpr EMoment LastMoment = EMoment::HopsOut;
 
-	enum class EUse { OnEnemies, OnNobody, Kills, OutOfATrap, OutOfAGadget };
+	enum class EUse { OnEnemies, OnNobody, Kills, AgainstAWall, OutOfATrap, OutOfAGadget };
+
+	/** Every enemy is made with this much health, so that a share of it can be left. */
+	void LeaveItHealth(const AActor* Enemy, float Health)
+	{
+		if (UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(Enemy))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Health);
+		}
+	}
 
 	struct FSceneOfUses
 	{
-		FSceneOfUses(const FString& Weapon, const FString& Type, const FVector& InAim, EUse Use) : Stage(*Weapon, *Type), Aim(InAim)
+		FSceneOfUses(const FString& Weapon, const FString& Type, const FVector& InAim, EUse Use, FName Enchantment = NAME_None)
+			: Stage(*Weapon, *Type), NeverEvaded(99.9f), AlwaysAiled(0.0f), Aim(InAim)
 		{
-			if (Use != EUse::OnNobody && Stage.System)
+			if (!Stage.System)
 			{
-				// ONE WHERE THE SKILL IS AIMED, one beside it, one farther on and one behind the user.
-				for (const FVector& At : {Aim, Aim + FVector(0.6f * M, 1.6f * M, 0.0f), Aim + FVector(2.5f * M, 0.0f, 0.0f), FVector(-1.5f * M, 0.0f, 0.0f)})
+				return;
+			}
+			if (Type == TEXT("Death"))
+			{
+				// ITS LOOKS MADE OF MODELS ARE PLAYED AND NOT ONLY NOTED: some of them ask for the next one as they end.
+				Stage.Answer.InPlaceOfTheOtherLooks.Append(FCataclysmOtherLook::All());
+			}
+			if (!Enchantment.IsNone())
+			{
+				Wear(Enchantment);
+			}
+			// SOMETHING IN THE HAND: a weapon's own model is a bought pack's, and what is laid on a weapon asks for one.
+			TInlineComponentArray<UStaticMeshComponent*> Held(Stage.Player);
+			for (UStaticMeshComponent* const One : Held)
+			{
+				if (One->GetFName() == TEXT("RightHandWeapon") && !One->GetStaticMesh())
 				{
-					ACataclysmEnemyCharacter* const One = Stage.EnemyAt(At);
-					Enemies.Add(One);
-					if (One && Use == EUse::Kills)
-					{
-						One->SetHealth(1.0f);
-					}
+					One->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 				}
+			}
+			if (Use == EUse::OnNobody)
+			{
+				return;
+			}
+			if (Use == EUse::AgainstAWall)
+			{
+				Enemies.Add(Stage.EnemyAt(Aim));
+				WallAcross(4.0f * M);
+				return;
+			}
+			// ONE WHERE THE SKILL IS AIMED, in heavy armor, one beside it, one farther on and one behind the user.
+			for (const FVector& At : {Aim, Aim + FVector(0.6f * M, 1.6f * M, 0.0f), Aim + FVector(2.5f * M, 0.0f, 0.0f), FVector(-1.5f * M, 0.0f, 0.0f)})
+			{
+				ACataclysmEnemyCharacter* const One = Stage.EnemyAt(At);
+				Enemies.Add(One);
+				if (One && Use == EUse::Kills)
+				{
+					LeaveItHealth(One, 1.0f);
+				}
+			}
+			if (Enemies[0] && Use != EUse::Kills)
+			{
+				Enemies[0]->ArchetypeRow = FName(TEXT("Brute"));
 			}
 		}
 
-		/** What some skills ask for: enemies that burn and carry a curse, and a creature of the user's near the aim. */
-		void Prepare(const UCataclysmSkillTemplate& Skill, bool bAlight)
+		/** This one enchantment on a helm, by the walk the game takes. */
+		void Wear(FName Enchantment)
+		{
+			UCataclysmEquipmentComponent* const Equipment = Stage.Player->GetEquipment();
+			FCataclysmRolledEnchantment Rolled;
+			Rolled.Positive = Enchantment;
+			FCataclysmItem Helm, Off, AlsoOff;
+			Helm.Base = FName(TEXT("Head_Helm"));
+			Helm.Enchantments.Add(Rolled);
+			Helm.EnchantmentCount = 1;
+			ECataclysmGearSlot Into = ECataclysmGearSlot::Head;
+			Equipment->Equip(Helm, Off, AlsoOff, Into);
+			Equipment->RefreshAttributes(Stage.System);
+			Stage.Fill();
+		}
+
+		void WallAcross(float FaceX)
+		{
+			const FVector Middle(FaceX + 20.0f, 0.0f, 0.0f);
+			AActor* const Wall = Stage.World->SpawnActor<AActor>(Middle, FRotator::ZeroRotator);
+			UBoxComponent* const Solid = Wall ? NewObject<UBoxComponent>(Wall) : nullptr;
+			if (Solid)
+			{
+				Solid->InitBoxExtent(FVector(20.0f, 20.0f * M, 5.0f * M));
+				Solid->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+				Solid->SetCollisionObjectType(ECC_WorldStatic);
+				Solid->SetCollisionResponseToAllChannels(ECR_Block);
+				Wall->SetRootComponent(Solid);
+				Solid->RegisterComponent();
+				Wall->SetActorLocation(Middle);
+			}
+		}
+
+		/** What some skills ask for: enemies that burn and carry a curse, one that is pinned, and creatures of the user's near the aim. */
+		void Prepare(const UCataclysmSkillTemplate& Skill, EUse Use)
 		{
 			for (ACataclysmEnemyCharacter* const One : Enemies)
 			{
-				if (One && (bAlight || Skill.Params.Requires.Contains(TEXT("Burning"))))
+				if (One && (Use == EUse::OnEnemies || Skill.Params.Requires.Contains(TEXT("Burning"))))
 				{
 					UCataclysmSkillEffects::ApplyBurn(Stage.Player, One, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
 					UCataclysmSkillEffects::ApplyNamedEffect(Stage.Player, One, UCataclysmSkillShapes::StatusTagFor(TEXT("Shred")), 20.0f, 20.0f, TEXT("Demonic"));
 				}
 			}
 			ACataclysmMinion::Spawn(Stage.Player, Aim - FVector(0.0f, 1.2f * M, 0.0f), /*Lifetime=*/20.0f, /*bBurns=*/false);
+			if (Use == EUse::Kills)
+			{
+				UCataclysmSkillEffects::ApplyPin(Stage.Player, Enemies[0], 8.0f);
+				// AND ONE OF THE ENEMY'S THAT OBEYS THE USER.
+				if (ACataclysmEnemyCharacter* const Mine = Stage.EnemyAt(FVector(0.0f, 5.0f * M, 0.0f)))
+				{
+					Mine->SetAttackDamage(50.0f);
+					UCataclysmCommand::Subjugate(Stage.Player, Mine);
+				}
+			}
 		}
 
 		/** Timers, whatever flies, and a user that a charge carries: the test world's clock moves no body. */
@@ -125,7 +197,54 @@ namespace CataclysmEveryLookIsSeenTest
 			}
 		}
 
+		/** WHAT ENEMIES DO WHILE A SKILL LASTS: they are struck and strike, shoot, are blocked, stagger the user, and two of them die. Then the skill runs to its end. */
+		void Fight(UCataclysmSkillTemplate& Skill)
+		{
+			if (Enemies.Num() < 4 || !IsValid(Enemies[0]) || !IsValid(Enemies[2]))
+			{
+				return;
+			}
+			ACataclysmEnemyCharacter* const First = Enemies[0];
+			// A SHOT AT THE USER, from beyond whatever stands where the skill was aimed.
+			ACataclysmProjectile::Fire(Enemies[2], Aim + FVector(4.0f * M, 0.0f, 0.0f), Stage.Player->GetActorLocation(), 20.0f, 2000.0f, /*InPierce=*/0,
+									   /*bInReturns=*/false, 10.0f, FGameplayTagContainer(), /*bInBurns=*/false);
+			if (UCataclysmSelfBuffSkill* const Buff = Cast<UCataclysmSelfBuffSkill>(&Skill))
+			{
+				Buff->NoteBlowLanded(First, First->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
+				Buff->NoteBlowLanded(First, First->GetActorLocation(), /*bFromBehind=*/true, /*bCritical=*/true);
+				Stage.System->NoteBlocked(First, FMath::Max(100.0f, Buff->StoreCeiling() / 2.0f));
+				UCataclysmSkillEffects::ApplyHit(First, Stage.Player, 100.0f);
+				UCataclysmSkillEffects::ApplyStagger(First, Stage.Player, 0.1f);
+				Run(0.4f);
+				// THE STORE IS SPENT ON THE NEXT ATTACK.
+				if (IsValid(First))
+				{
+					First->SetActorLocation(Stage.Player->GetActorLocation() + FVector(1.2f * M, 0.0f, 0.0f));
+					UCataclysmBasicAttack::Swing(Stage.System, First);
+					Run(0.8f);
+					Stage.Uses(Stage.Learn(TEXT("War_Sword_Heavy")), First->GetActorLocation());
+				}
+				if (IsValid(Enemies[1]))
+				{
+					LeaveItHealth(Enemies[1], 100000.0f);
+					Buff->NoteBlowLanded(Enemies[1], Enemies[1]->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
+				}
+			}
+			Run(1.0f);
+			for (ACataclysmEnemyCharacter* const Dies : {Enemies[0], Enemies[1]})
+			{
+				if (IsValid(Dies))
+				{
+					LeaveItHealth(Dies, 1.0f);
+					UCataclysmSkillEffects::ApplyHit(Stage.Player, Dies, 1000.0f);
+				}
+			}
+			Run(FMath::Clamp(Skill.Params.Duration, 1.0f, 12.0f));
+		}
+
 		FStage Stage;
+		const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded;
+		const CataclysmTestWorld::FScopedAilmentRoll AlwaysAiled;
 		FVector Aim;
 		TArray<ACataclysmEnemyCharacter*> Enemies;
 	};
@@ -141,10 +260,10 @@ namespace CataclysmEveryLookIsSeenTest
 	}
 
 	/** Out of a trap or a gadget, for a skill one may hold. */
-	void UseFromADevice(const FString& Weapon, const FString& Type, FName Row, EUse Use, FSeen& Seen)
+	void UseFromADevice(const FString& Weapon, const FString& Type, FName Row, EUse Use, FSeen& Seen, FName Enchantment = NAME_None)
 	{
 		const FVector DeviceAt(0.0f, 6.0f * M, 0.0f);
-		FSceneOfUses Scene(Weapon, Type, DeviceAt + FVector(1.2f * M, 0.0f, 0.0f), Use);
+		FSceneOfUses Scene(Weapon, Type, DeviceAt + FVector(1.2f * M, 0.0f, 0.0f), Use, Enchantment);
 		UCataclysmWeaponSlotsComponent* const Slots = Scene.Stage.Player ? Scene.Stage.Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
 		if (!Slots || !Scene.Stage.System)
 		{
@@ -157,6 +276,13 @@ namespace CataclysmEveryLookIsSeenTest
 		if (!Skill || !ACataclysmMinion::SkillGadgetMayCast(*Skill))
 		{
 			return;
+		}
+		if (!Enchantment.IsNone())
+		{
+			for (const ACataclysmEnemyCharacter* const One : Scene.Enemies)
+			{
+				LeaveItHealth(One, 1.0f);
+			}
 		}
 		const bool bTrap = Use == EUse::OutOfATrap;
 		const ECataclysmAbilitySlot Slot = Skill->Slot;
@@ -174,6 +300,8 @@ namespace CataclysmEveryLookIsSeenTest
 		}
 		else if (Device)
 		{
+			// A BUFF IT HOLDS ROUND ITSELF AS LONG AS IT STANDS, and does not cast.
+			Device->StepSkillGadget();
 			Device->CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, bBuff ? nullptr : Scene.Enemies[0]);
 		}
 		Scene.Run(1.5f);
@@ -181,13 +309,13 @@ namespace CataclysmEveryLookIsSeenTest
 	}
 
 	/** By the player: once, then a second press of the same key, then a blow each way for what waits for one. */
-	bool UseByThePlayer(const FString& Weapon, const FString& Type, FName Row, EUse Use, FSeen& Seen)
+	bool UseByThePlayer(const FString& Weapon, const FString& Type, FName Row, EUse Use, FSeen& Seen, FName Enchantment = NAME_None)
 	{
 		const bool bBasic = Row.ToString().EndsWith(TEXT("_Basic"));
 		FCataclysmWeaponSkill Known;
 		const bool bKnown = bBasic || UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Row, Known);
 		const bool bNear = bBasic || Known.Shape == ECataclysmSkillShape::Strike;
-		FSceneOfUses Scene(Weapon, Type, FVector((bNear ? 1.3f : 5.0f) * M, 0.0f, 0.0f), Use);
+		FSceneOfUses Scene(Weapon, Type, FVector((bNear ? 1.3f : Use == EUse::AgainstAWall ? 9.0f : 5.0f) * M, 0.0f, 0.0f), Use, Enchantment);
 		if (!bKnown || !Scene.Stage.System)
 		{
 			return false;
@@ -209,25 +337,90 @@ namespace CataclysmEveryLookIsSeenTest
 		{
 			return false;
 		}
-		Scene.Prepare(*Skill, Use == EUse::OnEnemies);
+		Scene.Prepare(*Skill, Use);
 		bUsed = Scene.Stage.Uses(Skill, Scene.Aim);
+		if (Use == EUse::AgainstAWall)
+		{
+			// A CHARGE IS WALKED BY THE CHARACTER ITSELF, which stops at the wall as in the game. A player whose controller is not this machine's own is not moved.
+			if (APlayerController* const Controller = Cast<APlayerController>(Scene.Stage.Player->GetController()))
+			{
+				Controller->SetAsLocalPlayerController();
+			}
+			UCharacterMovementComponent* const Moves = Scene.Stage.Player->GetCharacterMovement();
+			constexpr float Step = 1.0f / 60.0f;
+			for (float Gone = 0.0f; Gone < 3.0f; Gone += Step)
+			{
+				Moves->TickComponent(Step, LEVELTICK_All, &Moves->PrimaryComponentTick);
+				CataclysmTestWorld::RunClock(Scene.Stage.World, Step, Step);
+			}
+			Note(Scene, Seen);
+			return bUsed;
+		}
 		Scene.Run(Skill->Params.ChargeTime + 1.2f, &Skill->Params);
+		if (Use == EUse::OnNobody)
+		{
+			// THE SECOND PRESS FROM ELSEWHERE, as whoever goes back to an image does it.
+			Scene.Stage.Player->SetActorLocation(Scene.Stage.Player->GetActorLocation() + FVector(0.0f, 3.0f * M, 0.0f));
+		}
 		Scene.Stage.Uses(Skill, Scene.Aim);
 		Scene.Run(0.6f);
-		if (UCataclysmSelfBuffSkill* const Buff = Cast<UCataclysmSelfBuffSkill>(Skill); Buff && !Scene.Enemies.IsEmpty() && IsValid(Scene.Enemies[0]))
+		if (Use == EUse::OnEnemies)
 		{
-			Buff->NoteBlowLanded(Scene.Enemies[0], Scene.Enemies[0]->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
-			UCataclysmSkillEffects::ApplyHit(Scene.Enemies[0], Scene.Stage.Player, 100.0f);
+			Scene.Fight(*Skill);
 		}
 		Scene.Run(1.0f);
 		Note(Scene, Seen);
 		return bUsed;
 	}
 
+	/** WHOSE ENCHANTMENTS THESE ARE: what one does is told by the tags of its rows (weapon, damage type and key), or by the skill's name in its sentence. */
+	TArray<FName> EnchantmentsOf(const FString& Weapon, const FString& Type, const FCataclysmWeaponSkill& Skill, const FString& Key)
+	{
+		TArray<FName> Its;
+		if (const UDataTable* const Effects = UCataclysmItemValues::LoadEnchantmentEffectTable())
+		{
+			for (const TPair<FName, uint8*>& Each : Effects->GetRowMap())
+			{
+				const FCataclysmEnchantmentEffectRow& Row = *reinterpret_cast<const FCataclysmEnchantmentEffectRow*>(Each.Value);
+				const FString& Tags = Row.RequiredTags;
+				if (Row.Enchantment.StartsWith(TEXT("Positive_")) && Tags.Contains(TEXT("Element.") + Type) && Tags.Contains(TEXT("Slot.") + Key)
+					&& (Weapon == TEXT("All") || Tags.Contains(TEXT("Item.Weapon.") + Weapon)))
+				{
+					Its.AddUnique(FName(*Row.Enchantment));
+				}
+			}
+		}
+		if (const UDataTable* const Sentences = UCataclysmDropRoll::LoadPositiveEnchantmentTable(); Sentences && !Skill.Name.IsEmpty())
+		{
+			for (const TPair<FName, uint8*>& Each : Sentences->GetRowMap())
+			{
+				if (reinterpret_cast<const FCataclysmEnchantmentRow*>(Each.Value)->Effect.Contains(Skill.Name, ESearchCase::CaseSensitive))
+				{
+					Its.AddUnique(Each.Key);
+				}
+			}
+		}
+		return Its;
+	}
+
+	/** WHAT BELONGS TO NO SKILL: madness, and what an enemy that a trap killed bursts with. */
+	void UseWhatIsNoSkills(const FString& Weapon, const FString& Type, FName Row, FSeen& Seen)
+	{
+		{
+			FSceneOfUses Scene(Weapon, Type, FVector(3.0f * M, 0.0f, 0.0f), EUse::OnEnemies);
+			const FCataclysmMadnessCause Because(Row);
+			UCataclysmSkillEffects::ApplyNamedEffect(Scene.Stage.Player, Scene.Enemies[0], UCataclysmTeams::MadnessTag(), 4.0f, 0.0f, NAME_None);
+			Scene.Run(0.5f);
+			Note(Scene, Seen);
+		}
+		UseFromADevice(Weapon, Type, Row, EUse::OutOfATrap, Seen, FName(TEXT("Positive_Enemies_killed_by_traps_explode_dealing_50_100")));
+	}
+
 	bool EveryLookOf(FAutomationTestBase& Test, const FString& Type)
 	{
 		// EVERY NAME A LOOK CAN STAND UNDER: the effects' table, and the skills, for those made of models only.
 		TSet<FName> Rows;
+		TMap<FName, FCataclysmWeaponSkill> Skills;
 		for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 		{
 			const FString Name(Visual.SkillRow);
@@ -240,11 +433,14 @@ namespace CataclysmEveryLookIsSeenTest
 		for (const FCataclysmWeaponSkill& Skill : UCataclysmWeaponSkills::SkillsOfDamageType(UCataclysmWeaponSkills::LoadGeneratedTable(), Type))
 		{
 			Rows.Add(Skill.RowName);
+			Skills.Add(Skill.RowName, Skill);
 		}
 
 		TArray<TPair<FName, EMoment>> Due;
 		FSeen Seen;
-		int32 Used = 0;
+		int32 Used = 0, Worn = 0, DeviceKills = 0;
+		TArray<FString> ShowNothingNew;
+		const double Began = FPlatformTime::Seconds();
 		for (const FName Row : Rows)
 		{
 			const int32 Before = Due.Num();
@@ -268,9 +464,44 @@ namespace CataclysmEveryLookIsSeenTest
 			const FString Named = FString::Join(MakeArrayView(Parts).Slice(1, Parts.Num() - 2), TEXT("_"));
 			const FString Weapon = Named == TEXT("All") ? FString(TEXT("Fist")) : Named;
 			bool bUsed = false;
+			FSeen Bare;
 			for (const EUse Use : {EUse::OnEnemies, EUse::OnNobody, EUse::Kills})
 			{
-				bUsed |= UseByThePlayer(Weapon, Type, Row, Use, Seen);
+				bUsed |= UseByThePlayer(Weapon, Type, Row, Use, Bare);
+			}
+			bool bAtAWall = false;
+			{
+				FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+				bAtAWall = FCataclysmSkillVisuals::HasFor(Row, EMoment::AtTheWall);
+			}
+			if (bAtAWall)
+			{
+				UseByThePlayer(Weapon, Type, Row, EUse::AgainstAWall, Bare);
+			}
+			Seen.Append(Bare);
+			if (const FCataclysmWeaponSkill* const Skill = Skills.Find(Row))
+			{
+				for (const FName Enchantment : EnchantmentsOf(Named, Type, *Skill, Parts.Last()))
+				{
+					FSeen WithIt;
+					UseByThePlayer(Weapon, Type, Row, EUse::OnEnemies, WithIt, Enchantment);
+					UseByThePlayer(Weapon, Type, Row, EUse::Kills, WithIt, Enchantment);
+					if (bAtAWall)
+					{
+						UseByThePlayer(Weapon, Type, Row, EUse::AgainstAWall, WithIt, Enchantment);
+					}
+					++Worn;
+					if (WithIt.Difference(Bare).IsEmpty())
+					{
+						ShowNothingNew.Add(Enchantment.ToString());
+					}
+					Seen.Append(WithIt);
+				}
+			}
+			if (Parts.Last() == TEXT("Heavy") && DeviceKills < 3)
+			{
+				++DeviceKills;
+				UseWhatIsNoSkills(Weapon, Type, Row, Seen);
 			}
 			for (const EUse Use : {EUse::OutOfATrap, EUse::OutOfAGadget})
 			{
@@ -312,8 +543,11 @@ namespace CataclysmEveryLookIsSeenTest
 		}
 		// NAMED, BECAUSE ONE WHOSE MOMENT ORDINARY USES ASK FOR AS WELL COULD STAND HERE UNSEEN. A reader decides which of them needs a use of its own.
 		Test.AddInfo(FString::Printf(TEXT("%s, excused by the list alone, %d: %s"), *Type, Excused.Num(), *FString::Join(Excused, TEXT("; "))));
-		Test.AddInfo(FString::Printf(TEXT("%s: %d skills used, %d looks, %d of them asked for."), *Type, Used, Due.Num(), Shown));
-		return Test.TestTrue(TEXT("control: most of the looks were asked for"), Used >= 5 && Shown * 2 > Due.Num());
+		Test.AddInfo(FString::Printf(TEXT("%s: %d enchantments worn alone, one by one; %d of them ask for no moment the bare skill does not: %s"), *Type, Worn,
+									 ShowNothingNew.Num(), *FString::Join(ShowNothingNew, TEXT("; "))));
+		Test.AddInfo(FString::Printf(TEXT("%s: %d skills used, %d looks, %d of them asked for, in %.1f seconds."), *Type, Used, Due.Num(), Shown,
+									 FPlatformTime::Seconds() - Began));
+		return Test.TestTrue(TEXT("control: most of the looks were asked for"), Used >= 5 && Worn >= 5 && Shown * 2 > Due.Num());
 	}
 }
 

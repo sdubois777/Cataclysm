@@ -96,3 +96,12 @@ def test_the_game_shows_every_model_with_the_words_that_move_it():
     code = LOOKS.read_text(encoding="utf-8-sig")
     shown = {(model, material) for model, material in re.findall(r'MODEL_OF\("(\w+)"\), LOOK_OF\("(\w+)"\)', code)}
     assert shown == {(model, material) for material, (models, *_) in moves.ALL.items() for model in models}
+
+
+def test_a_pot_bursts_as_it_arrives_at_the_enemy():
+    """The model hops from its hole to the enemy it strikes round, and what bursts waits as long."""
+    bodies = (LOOKS.parent / "CataclysmMinionBodiesWar.cpp").read_text(encoding="utf-8")
+    told = (pathlib.Path(__file__).resolve().parents[1] / "generate_war_cunning.py").read_text(encoding="utf-8")
+    game, effect = re.search(r"HopsInSeconds = ([0-9.]+)f", bodies), re.search(r"^HOPS = ([0-9.]+)", told, re.M)
+    assert float(game[1]) == float(effect[1]) <= 0.12
+    assert bodies.count(".bSetOffToTheEnemy = true") == 3, "the mine's pot, and the knife pot with its knives"

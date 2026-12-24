@@ -56,7 +56,7 @@ namespace CataclysmSkillVisualsWarCloseFile
 		{TEXT("War_Axe_Basic"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Battle Rage: a stamp. The strip is a model; torn off it is one chop, and sparks for as long as cloth was still wound.
-		{TEXT("War_Axe_Support"), EMoment::Cast, Stamps, ESize::Body, BodyCm, 2},
+		{TEXT("War_Axe_Support"), EMoment::Stamp, Stamps, ESize::Body, BodyCm, 2},
 		{TEXT("War_Axe_Support"), EMoment::Way, Chop, ESize::Length, ChopLengthCm, 2},
 		{TEXT("War_Axe_Support"), EMoment::Spent, Sheaf, ESize::Body, BodyCm, 2},
 

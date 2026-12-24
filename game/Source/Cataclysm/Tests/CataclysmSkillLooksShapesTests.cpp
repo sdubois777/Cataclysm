@@ -3346,7 +3346,12 @@ bool FCataclysmLooksShotsEndTest::RunTest(const FString&)
 			}
 			TestEqual(*(What + TEXT(": nothing has come down while it flies")), Scene.At(EMoment::Arrive).Num(), 0);
 			Fly(Scene.World, 5.0f);
-			const auto Ends = Scene.At(EMoment::Arrive);
+			auto Ends = Scene.At(EMoment::Arrive);
+			// ONE LOOK OF AN EFFECT AND OF MODELS, as Catapult Stone's boulder that breaks: the models are asked at the same end, and counted once.
+			if (Ends.ContainsByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; }))
+			{
+				Ends.RemoveAll([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path == nullptr; });
+			}
 			// A SHOT THAT PIERCES COMES DOWN NOWHERE: Wraith Knife's row is the player's own arrival at the knife.
 			if (Skill.Params.Pierce > 0)
 			{

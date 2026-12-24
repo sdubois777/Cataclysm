@@ -18,6 +18,7 @@ namespace CataclysmSkillVisualsWarCunningFile
 
 	// Made for these two weapons by `tools/generate_war_cunning.py`.
 	constexpr const TCHAR* Knives = TEXT("/Game/Effects/Systems/Skills/NS_War_Knives.NS_War_Knives");
+	constexpr const TCHAR* Hop = TEXT("/Game/Effects/Systems/Skills/NS_War_Hop.NS_War_Hop");
 	constexpr const TCHAR* Mine = TEXT("/Game/Effects/Systems/Skills/NS_War_Mine.NS_War_Mine");
 	constexpr const TCHAR* Wire = TEXT("/Game/Effects/Systems/Skills/NS_War_Wire.NS_War_Wire");
 	constexpr const TCHAR* Prints = TEXT("/Game/Effects/Systems/Skills/NS_War_Prints.NS_War_Prints");
@@ -73,6 +74,7 @@ namespace CataclysmSkillVisualsWarCunningFile
 
 		// Death by a Thousand Cuts: straight knives, low and level. Its pots roll to where they stop when an enchantment sends them.
 		{TEXT("War_Dagger_Ultimate"), EMoment::AtTheDevice, Knives, ESize::Radius, KnivesRadiusCm, 6},
+		{TEXT("War_Dagger_Ultimate"), EMoment::HopsOut, Hop, ESize::Body, BodyCm, 6},
 		{TEXT("War_Dagger_Ultimate"), EMoment::Step, Trail, ESize::Length, TrailLengthCm, 5},
 		{TEXT("War_Dagger_Ultimate"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Dagger_Ultimate"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce, WhileItBleeds},
@@ -84,7 +86,8 @@ namespace CataclysmSkillVisualsWarCunningFile
 		{TEXT("War_Dagger_Movement"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Dagger_Movement"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce, WhileItBleeds},
 
-		// Proximity Mine: up to the hips, and then it bursts.
+		// Proximity Mine: one hop to the enemy, hip high, and there it bursts.
+		{TEXT("War_Dagger_Special"), EMoment::HopsOut, Hop, ESize::Body, BodyCm, 4},
 		{TEXT("War_Dagger_Special"), EMoment::AtTheDevice, Mine, ESize::Radius, MineRadiusCm, 4},
 		{TEXT("War_Dagger_Special"), EMoment::Step, Trail, ESize::Length, TrailLengthCm, 2},
 		{TEXT("War_Dagger_Special"), EMoment::Hit, Torn, ESize::Body, BodyCm, StruckAtOnce},

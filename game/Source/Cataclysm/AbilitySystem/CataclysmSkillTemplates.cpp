@@ -6298,6 +6298,21 @@ static bool SticksInTheLast(FName SkillRow)
 {
 	return SkillRow == FName(TEXT("War_Axe_Special"));
 }
+
+/** Sets a thrown weapon turning as this skill's does, or sets it still. */
+static void TurnAsThrown(ACataclysmProjectile& Shot, FName SkillRow, bool bSpins)
+{
+	Shot.SpinsAsThrown(bSpins ? UCataclysmProjectileSkill::ThrownWeaponTurnsPerSecond : 0.0f);
+	if (RollsOutOnItsEdge(SkillRow))
+	{
+		Shot.RollsOnItsEdge();
+	}
+	// WAR'S THROWN AXE COMES BACK HANDLE FIRST, as it was torn out of the last body, and turns no more.
+	if (SticksInTheLast(SkillRow))
+	{
+		Shot.ComesBackHandleFirst();
+	}
+}
 constexpr float SticksInTheLastSeconds = 1.0f;
 
 const TArray<FName>& UCataclysmProjectileSkill::SpinningThrowRows()
@@ -6351,7 +6366,7 @@ void UCataclysmProjectileSkill::DrawTheWeaponThrownBy(ACataclysmProjectile* Shot
 	const bool bSpins = SpinningThrowRows().Contains(Row);
 	if (BasesWithNoMesh.Contains(Base))
 	{
-		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		TurnAsThrown(*Shot, Row, bSpins);
 		return;
 	}
 	const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
@@ -6360,16 +6375,12 @@ void UCataclysmProjectileSkill::DrawTheWeaponThrownBy(ACataclysmProjectile* Shot
 	if (!Mesh)
 	{
 		BasesWithNoMesh.Add(Base);
-		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		TurnAsThrown(*Shot, Row, bSpins);
 		return;
 	}
 	Shot->DrawAsAThrownWeapon(Mesh, UCataclysmWeaponMeshes::ThrownFor(Table, Base, Mesh->GetBounds(), Scale * TimesAsLarge, bSpins));
 	// After it is laid, so the spin turns it from there.
-	Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
-	if (RollsOutOnItsEdge(Row))
-	{
-		Shot->RollsOnItsEdge();
-	}
+	TurnAsThrown(*Shot, Row, bSpins);
 }
 
 void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
@@ -12522,7 +12533,13 @@ void UCataclysmSelfBuffSkill::ShowTheCloud(bool bThrown)
 	// OUT OF THE HAND THAT SMASHES IT DOWN it comes as the pot breaks. Whom it hides and slows it hides and slows from the press on.
 	Place.Seconds = bThrown || bFreeRepeatHasOrigin ? 0.0f : FCataclysmWarCunningLooks::PotBreaksIn(*Self);
 	Cloud->ShowAs(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind, Place));
-	const auto Breaks = [this, Place]() { DrawItsOwnEffects(ECataclysmVisualMoment::Rupture, Place.At, Place.At); };
+	// AS FAR AS THE SMOKE GOES: this skill has no radius but its ground's, which area of effect widens.
+	const auto Breaks = [this, Place]()
+	{
+		FCataclysmVisualPlace Front = Place;
+		Front.Seconds = 0.0f;
+		FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::Rupture, TypeItsEffectsAreDrawnAs(), Front);
+	};
 	if (Place.Seconds <= 0.0f)
 	{
 		Breaks();

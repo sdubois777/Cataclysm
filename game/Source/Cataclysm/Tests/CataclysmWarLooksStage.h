@@ -16,6 +16,10 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/CollisionProfile.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -25,7 +29,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
-/** WHERE THE TESTS OF WAR'S LOOKS USE ITS SKILLS AS THE GAME DOES: `CataclysmWarCloseLooksTests.cpp` and `CataclysmWarCunningLooksTests.cpp`. */
+/** WHERE THE TESTS OF WAR'S LOOKS USE ITS SKILLS AS THE GAME DOES: `CataclysmWarHeavyLooksTests.cpp`, `...WarClose...` and `...WarCunning...`. */
 namespace CataclysmWarLooksStage
 {
 	using EMoment = ECataclysmVisualMoment;
@@ -59,6 +63,13 @@ namespace CataclysmWarLooksStage
 			FCataclysmItem Off, AlsoOff;
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			Equipment->RefreshAttributes(System);
+			Fill();
+		}
+		~FStage() { World->DestroyWorld(false); }
+
+		/** More mana and class resource than any test spends. */
+		void Fill() const
+		{
 			for (const FGameplayAttribute& Pool : {UCataclysmVitalAttributeSet::GetMaxManaAttribute(), UCataclysmVitalAttributeSet::GetManaAttribute(),
 												   UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
 												   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()})
@@ -66,21 +77,45 @@ namespace CataclysmWarLooksStage
 				System->SetNumericAttributeBase(Pool, 100000.0f);
 			}
 		}
-		~FStage() { World->DestroyWorld(false); }
 
-		/** The whole of what the player wears: a flat row for each of these stats, for every skill. */
+		/**
+		 * A flat row for each of these stats, for every skill, beside the weapon; a second call takes off what the first laid. AS LINES THE GEAR'S
+		 * REFRESH GATHERS (`AddSkillBuffStatLine`): a buff that grants something refreshes the whole stat line as it begins, and rows laid by
+		 * `SetStatInputs` were gone before the skill read them.
+		 */
 		void Wears(const TArray<TPair<const TCHAR*, float>>& Rows) const
 		{
-			TMap<FName, FCataclysmStatInputs> Lines;
+			for (const int32 Handle : Laid)
+			{
+				System->RemoveSkillBuffStatLine(Handle);
+			}
+			Laid.Reset();
 			for (const TPair<const TCHAR*, float>& Row : Rows)
 			{
 				FCataclysmStatModifier Worn;
 				Worn.Bucket = ECataclysmStatBucket::Flat;
 				Worn.Source = ECataclysmModifierSource::Enchantment;
 				Worn.Value = Row.Value;
-				Lines.FindOrAdd(FName(Row.Key)).Modifiers.Add(Worn);
+				Laid.Add(System->AddSkillBuffStatLine(FName(Row.Key), Worn));
 			}
-			System->SetStatInputs(MoveTemp(Lines));
+			// THE REFRESH HAS SET THE POOLS to what the character has.
+			Fill();
+		}
+
+		/** A floor twenty metres across, whose surface is at the player's height. What breaks out of a floor asks for one, and the others need none. */
+		bool LaysAFloor() const
+		{
+			AStaticMeshActor* const Floor = World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator);
+			UStaticMesh* const Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			if (!Floor || !Cube)
+			{
+				return false;
+			}
+			Floor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Floor->GetStaticMeshComponent()->SetStaticMesh(Cube);
+			Floor->SetActorScale3D(FVector(20.0, 20.0, 1.0));
+			Floor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+			return true;
 		}
 
 		/** The skill of this row, as a weapon grants it. */
@@ -167,6 +202,9 @@ namespace CataclysmWarLooksStage
 		UWorld* World = nullptr;
 		ACataclysmPlayerCharacter* Player = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
+
+	private:
+		mutable TArray<int32> Laid;
 	};
 }
 

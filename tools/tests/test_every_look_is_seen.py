@@ -1,7 +1,7 @@
 """Every entry in the list of looks that `CataclysmEveryLookIsSeenTests.cpp` cannot reach has a test of its own.
 
-That Unreal test uses every skill and reports a look that no use asked for. It leaves out what only an enchantment, a class tree or a wall
-brings about. A look left out there and named by no other test would again be one that nobody has shown to be drawn.
+That Unreal test uses every skill and reports a look that no use asked for. It wears each skill's enchantments too, and leaves
+out only what stands in its list. A look left out there and named by no other test would again be one that nobody has shown to be drawn.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "Tests"
 LIST = TESTS / "CataclysmEveryLookIsSeenTests.cpp"
-ENTRY = re.compile(r'^\t\tCATACLYSM_NOT_REACHED\((?:AnyRow|TEXT\("\w+"\)), (\w+), (?:\w+|TEXT\("[^"]+"\))\),', re.MULTILINE)
+ENTRY = re.compile(r'^\t\tCATACLYSM_NOT_REACHED\(TEXT\("\w+"\), (\w+), (?:\w+|TEXT\("[^"]+"\))\),', re.MULTILINE)
 
 
 def _left_out() -> list[str]:
@@ -23,7 +23,7 @@ def _left_out() -> list[str]:
 
 
 def test_the_list_is_read():
-    assert len(_left_out()) >= 10
+    assert _left_out()
 
 
 def test_each_look_left_out_is_named_by_another_test():
