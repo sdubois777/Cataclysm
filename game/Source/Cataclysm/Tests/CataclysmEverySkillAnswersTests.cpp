@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -114,6 +115,22 @@ namespace CataclysmEverySkillAnswersTest
 		}
 	}
 
+	/** Ten seconds at most, while `Wait` says so. */
+	template <typename TWait>
+	void EveryLetPassWhile(const FKeyedPlayer& Keys, TWait&& Wait)
+	{
+		for (int32 Tenth = 0; Tenth < 100 && Wait(); ++Tenth)
+		{
+			EveryLetPass(Keys, 0.1f);
+		}
+	}
+
+	/** A thrown greatsword stands in the ground and leaves no skill to use until it is back (Sundering Throw: five seconds). */
+	bool EveryWeaponIsAway(const FKeyedPlayer& Keys)
+	{
+		return ACataclysmPlantedWeapon::HeldBy(Keys.Player) != nullptr;
+	}
+
 	/** Every built skill, used and broken into as `Way` says, during the wind-up and after the blow. */
 	bool EverySkillAnswers(FAutomationTestBase& Test, const FEveryWay& Way)
 	{
@@ -198,6 +215,9 @@ namespace CataclysmEverySkillAnswersTest
 			Skill->CooldownOverride = 0.0f;
 			Skill->FervourCostOverride = 0.0f;
 
+			// WHAT THE USE BEFORE THIS ONE LEFT, its swing and a weapon that is away, would keep this one waiting.
+			EveryLetPassWhile(*Keys, [&]() { return Keys->System->ASkillInUseBlocks(Handle) || EveryWeaponIsAway(*Keys); });
+
 			// ANOTHER SKILL FIRST, so that the press of this one is saved, and its key is up when it is used.
 			const ECataclysmAbilitySlot Other =
 				Slot == ECataclysmAbilitySlot::Special ? ECataclysmAbilitySlot::Support : ECataclysmAbilitySlot::Special;
@@ -265,10 +285,7 @@ namespace CataclysmEverySkillAnswersTest
 			{
 				Keys->Player->Revive();
 			}
-			for (int32 Try = 0; Try < 100 && UCataclysmSkillEffects::IsStunned(Keys->Player); ++Try)
-			{
-				EveryLetPass(*Keys, 0.1f);
-			}
+			EveryLetPassWhile(*Keys, [&]() { return UCataclysmSkillEffects::IsStunned(Keys->Player) || EveryWeaponIsAway(*Keys); });
 			for (float Passed = 0.0f; Passed < 20.0f && EveryRuns(*Keys, Use.Also); Passed += 0.1f)
 			{
 				EveryLetPass(*Keys, 0.1f);
@@ -284,6 +301,19 @@ namespace CataclysmEverySkillAnswersTest
 			{
 				Enemy = MakeUnique<FLastVoidCreature>(Keys->World, FVector(150.0f, 0.0f, 0.0f));
 			}
+			// A CHANGE OF GEAR GRANTS THE WORN WEAPON'S OWN SKILLS ANEW, beside the one asked here, and the key would start those.
+			TArray<FGameplayAbilitySpecHandle> Others;
+			for (const FGameplayAbilitySpec& Granted : Keys->System->GetActivatableAbilities())
+			{
+				if (Granted.Handle != Handle)
+				{
+					Others.Add(Granted.Handle);
+				}
+			}
+			for (const FGameplayAbilitySpecHandle& Of : Others)
+			{
+				Keys->System->ClearAbility(Of);
+			}
 			const int32 Before = Keys->StartsOf(Skill);
 			const bool bRunsOn = EveryRuns(*Keys, Handle);
 			if (bRunsOn)
@@ -298,6 +328,7 @@ namespace CataclysmEverySkillAnswersTest
 				EveryLetPass(*Keys, 0.1f);
 			}
 			Keys->Up(Slot);
+			Keys->Frames(1); // SEEN UP, or the next use's press of the same key is no fresh one, which an aura asks for.
 			if (Keys->StartsOf(Skill) == Before && !(bRunsOn && Row.Shape == ECataclysmSkillShape::Deployable))
 			{
 				Test.AddError(What + TEXT(": a fresh press, held for two seconds, did not start it"));
@@ -308,10 +339,10 @@ namespace CataclysmEverySkillAnswersTest
 		Test.AddInfo(FString::Printf(TEXT("%d uses asked for, %d started. Not started: %s"), Asked, Started,
 									 *FString::Join(NeverStarted, TEXT("; "))));
 		Test.TestTrue(TEXT("set-up: some use was asked for"), Asked > 0);
-		if (!Way.bNoTarget && Way.Only == ECataclysmSkillShape::None)
+		if (!Way.bNoTarget)
 		{
-			Test.TestTrue(*FString::Printf(TEXT("set-up: at least three quarters of the uses started, and %d of %d did"), Started, Asked),
-						  Started * 4 >= Asked * 3);
+			Test.TestTrue(*FString::Printf(TEXT("set-up: at least three quarters of the uses started, and %d of %d did. Not started: %s"),
+										   Started, Asked, *FString::Join(NeverStarted, TEXT("; "))), Started * 4 >= Asked * 3);
 		}
 		return true;
 	}
@@ -830,16 +861,21 @@ bool FCataclysmRemovedShotTest::RunTest(const FString&)
 		return false;
 	}
 	UCataclysmProjectileSkill* const Throw = Keys.Grant<UCataclysmProjectileSkill>(
-		ECataclysmAbilitySlot::Heavy, TEXT("Range=30; Speed=10; Radius=0.5"));
+		ECataclysmAbilitySlot::Heavy, TEXT("Range=30; Speed=1000; Radius=0.5"));
 	if (!TestNotNull(TEXT("set-up: the skill is granted"), Throw))
 	{
 		return false;
 	}
 	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
+	// IT LEAVES THE HAND WHEN THE THROW'S SWING CONNECTS, a part of a second after the press.
 	int32 Flying = 0;
-	for (TActorIterator<ACataclysmProjectile> Shot(Keys.World); Shot; ++Shot)
+	for (int32 Frame = 0; Frame < 60 && Flying == 0; ++Frame)
 	{
-		++Flying;
+		Keys.Frames(1);
+		for (TActorIterator<ACataclysmProjectile> Shot(Keys.World); Shot; ++Shot)
+		{
+			++Flying;
+		}
 	}
 	if (!TestTrue(TEXT("set-up: its shot flies and its use waits for it"), Flying == 1 && Throw->IsActive()))
 	{
