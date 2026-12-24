@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -383,7 +384,7 @@ CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornEchoTest, "Cataclysm.WarWorn.TheSecondB
 		}
 		const UCataclysmAbilitySystemComponent* const Its =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy));
-		const int32 HitsBefore = Its->GetResolvedHitStamp();
+		const auto HitsBefore = Its->GetResolvedHitStamp();
 		const int32 BurstsBefore = UCataclysmImpactEffect::TimesAsked;
 		CataclysmTestWorld::RunClock(World, 0.5f);
 		User.System->StepTimedGrants();
