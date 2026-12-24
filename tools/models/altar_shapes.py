@@ -367,7 +367,8 @@ BASIN, ROUND, DEEP = np.array((0.0, 0.0, 96.0)), 47.0, 21.0
 WET = "blood"
 #: Where along the table the gutter leaves the basin, toward its front.
 GUTTER = -25.0
-DRY, HALF_FULL, FULL = BASIN[2] - DEEP - 4, BASIN[2] - 7.0, BASIN[2] - 2.0
+#: Full, it stands a hand higher than half full: at the table's top, above the gutter's bottom.
+DRY, HALF_FULL, FULL = BASIN[2] - DEEP - 4, BASIN[2] - 7.0, BASIN[2]
 
 
 def blood_stone(seed=11, step=1.9):
@@ -411,22 +412,28 @@ def wet_places(p, corners):
     return np.column_stack(((corners[:, 0] - corners[:, 0].min()) / wide * tall / 200, low + (corners[:, 1] - corners[:, 1].min()) / wide * tall / 200))
 
 
-def surface_of_blood(p, radius=ROUND + 3, fresh=1.0):
+def surface_of_blood(p, radius=ROUND + 3, rock=None, wet=0.0):
     """The blood itself, a hand's breadth thick at the edge so that no gap shows: flat, a little raised at the stone as thick liquid is.
 
-    FRESH: clearly redder than the brown that has dried into the stone round it, because the player reads from it how strong the altar is."""
+    ONE DARK RED at every height: a brighter one read as a warning on the floor. That the altar is full is said by the height, the streams and the pools.
+    `rock`: where the basin's rim is lower than the blood, its edge bends down to the stone there. `wet`: 1 is the wettest."""
     n = p.sides(radius)
     a = np.arange(n) / n * 2 * np.pi
     corners = [np.array((0, 0, 0.0))]
     for share, up in ((0.62, 0.0), (0.86, 0.03), (0.95, 0.15), (1.0, 0.4)):
         corners += list(np.stack((np.cos(a) * radius * share, np.sin(a) * radius * share, 0 * a + up), 1))
     corners = np.array(corners)
+    if rock is not None:
+        for corner in corners[-n:]:
+            on = on_stone(rock, corner + (*BASIN[:2], FULL), -UP)
+            if rock.field.at((corner + (*BASIN[:2], FULL))[None])[0] > 0 and on is not None:
+                corner[2] = on[2] - FULL - 0.5
     faces = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
     for i in range(3):
         faces += [(1 + i * n + k, 1 + (i + 1) * n + k, 1 + (i + 1) * n + (k + 1) % n, 1 + i * n + (k + 1) % n) for k in range(n)]
     places = wet_places(p, corners)
     of_ring = lambda values: np.repeat(values, (1, *[n] * 4))  # noqa: E731
-    p.add(corners, faces, [places[list(f)] for f in faces], of_ring((0.0, 0.02, 0.02, 0.05, 0.42)), shade=fresh * of_ring((0.62, 0.72, 0.82, 0.84, 0.45)))
+    p.add(corners, faces, [places[list(f)] for f in faces], of_ring((0.0, 0.02, 0.02, 0.05, 0.42)), wear=np.full(len(faces), wet), shade=0.78 * of_ring((0.62, 0.72, 0.82, 0.84, 0.45)))
 
 
 def on_stone(rock, start, towards):
@@ -638,8 +645,7 @@ def blood_state(level, runs=None):
     def made():
         p, rock = blood_table()
         fill = Dark(502)
-        # HALF FULL the sky lies on it as a soft light and makes it paler: so that both are equally red.
-        surface_of_blood(fill, fresh=1.05 if level == FULL else 0.78)
+        surface_of_blood(fill, rock=rock if level == FULL else None, wet=1.0 if level == FULL else 0.0)
         parts = {"table": (p, NOWHERE, NOWHERE)}
         if level > DRY:
             parts["blood"] = (fill, (*BASIN[:2], level), NOWHERE)

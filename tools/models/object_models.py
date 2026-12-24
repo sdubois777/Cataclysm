@@ -91,7 +91,8 @@ def states_of(thing, only=()):
 def wears(folder, first, both_sides=False, life=1.0):
     """The preview's material. In Unreal it is made anew from the same three pictures and the same corner colours.
 
-    `<first>_colour`, `<first>_normal` (Unreal's way round) and `<first>_orm`: open, rough, metal. The corner colour: red sway (on Demonic stone: old blood), green a worn edge,
+    `<first>_colour`, `<first>_normal` (Unreal's way round) and `<first>_orm`: open, rough, metal. The corner colour: red sway (on Demonic stone: old blood), green a worn edge (on
+    fresh blood, which is far redder than green in the picture: how wet it is),
     blue the part's own shade. Where alpha is below 1 the third picture's blue is heat instead of metal, and it glows by 1 minus alpha, times `life`:
     the one number that the game sets for each thing."""
     n = kit.Nodes(first + ("_cloth" if both_sides else ""))
@@ -127,6 +128,14 @@ def wears(folder, first, both_sides=False, life=1.0):
     multiply.data_type, multiply.blend_type = "RGBA", "MULTIPLY"
     for k, v in ((0, 1.0), (6, shown("colour", False)), (7, lit)):
         n.put(multiply.inputs[k], v)
+    fresh = 0.0
+    if first == "demon":
+        red, green = split(shown("colour", False))[:2]
+        fresh = n.fit(n.math("SUBTRACT", red, n.math("MULTIPLY", green, 4.0)), 0.002, 0.010)
+        # WET BLOOD is not worn: it is as red as before, smoother, and reflects more, so that the light lies on it as one bright place that moves.
+        wet = n.math("MULTIPLY", worn, fresh)
+        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", wet, 0.14))
+        worn = n.math("MULTIPLY", worn, n.math("SUBTRACT", 1.0, fresh))
     wear = n.math("MULTIPLY", worn, n.fit(n.noise(5, 4), 0.42, 0.62))
     bright = n.mix((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
     skin, dull = n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16)))
@@ -136,10 +145,8 @@ def wears(folder, first, both_sides=False, life=1.0):
         skin = n.mix(skin, (0.0135, 0.0040, 0.0032), dried)
         dull = n.math("ADD", n.math("MULTIPLY", dull, n.math("SUBTRACT", 1.0, dried)), n.math("MULTIPLY", dried, 0.90))
         # IT TAKES THE LIGHT IN: without this its own skin is lighter than its colour.
-        # FRESH BLOOD reflects little of the sky too: it is what is far redder than green in the picture.
-        red, green = split(shown("colour", False))[:2]
-        fresh = n.fit(n.math("SUBTRACT", red, n.math("MULTIPLY", green, 4.0)), 0.002, 0.010)
-        n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("MAXIMUM", dried, fresh), 0.42)))
+        # FRESH BLOOD reflects little of the sky too, wet blood half as much as water does.
+        n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", n.math("MAXIMUM", dried, fresh), n.math("MULTIPLY", wet, 0.4)), 0.42)))
     n.set(Base_Color=skin, Metallic=metal, Roughness=dull,
           Emission_Color=(0.78, 0.86, 1.0) if first.startswith("void") else n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
     turned = split(shown("normal", True))

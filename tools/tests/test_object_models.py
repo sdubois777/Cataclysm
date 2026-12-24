@@ -178,13 +178,28 @@ def test_heat_is_written_into_alpha_and_iron_stays_cold():
 
 
 def test_the_blood_rises_from_the_basins_bottom_to_its_brim():
-    assert altar_shapes.DRY < altar_shapes.HALF_FULL < altar_shapes.FULL < altar_shapes.BASIN[2]
+    assert altar_shapes.DRY < altar_shapes.HALF_FULL < altar_shapes.FULL <= altar_shapes.BASIN[2]
+    assert altar_shapes.FULL - altar_shapes.HALF_FULL >= 7, "a hand higher: that, not a brighter red, says that it is full"
     rock = altar_shapes.blood_stone(step=COARSE)
     # THE SURFACE'S EDGE lies inside the stone at every height, so that no gap shows as it rises.
     a = np.linspace(0, 2 * np.pi, 40, endpoint=False)
     for high in np.linspace(altar_shapes.HALF_FULL - 8, altar_shapes.FULL, 6):
         rim = np.column_stack((50 * np.cos(a), 50 * np.sin(a), np.full(40, high)))
         assert (rock.field.at(rim) < 1.5).mean() > 0.85, high
+
+
+def test_the_full_altars_blood_is_as_dark_as_the_half_full_ones_and_only_wetter():
+    rock, half, full = altar_shapes.blood_stone(step=COARSE), demon_parts.Dark(1), demon_parts.Dark(1)
+    altar_shapes.surface_of_blood(half)
+    altar_shapes.surface_of_blood(full, rock=rock, wet=1.0)
+    half_red, full_red = np.vstack(half.colours), np.vstack(full.colours)
+    assert np.allclose(half_red[:, [0, 2, 3]], full_red[:, [0, 2, 3]]) and full_red[:, 2].max() < 0.7
+    assert (half_red[:, 1] == 0).all() and (full_red[:, 1] == 1).all()
+    # WHERE THE RIM is lower than the blood, its edge reaches the stone: nobody sees under it.
+    flat, bent = half.corners[0], full.corners[0]
+    edge = np.hypot(flat[:, 0], flat[:, 1]) > altar_shapes.ROUND + 2.9
+    assert np.allclose(flat[~edge], bent[~edge]) and (bent[edge, 2] < -1).any()
+    assert (rock.field.at(bent[edge] + (*altar_shapes.BASIN[:2], altar_shapes.FULL)) < 0.6).all()
 
 
 # the things of the Psyker's room and of the dungeon modifiers -----------------------------------------------------------------
