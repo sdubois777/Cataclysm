@@ -20,7 +20,8 @@ WHAT IT WRITES:
 - WEAPON SKILLS, the words of Grapple, which name the strike on its way.
 - DUNGEON MODIFIERS, the words of The Reaper: his scythe is raised over a marked half circle before each blow.
 - WEAPON MESHES, how the crossbows, the shield and the spear lie in the hand, and the size of the Crossbow (issue #1131), chosen
-  from the pictures of `tools/weapon_grip_pictures.py`. The Two-Handed Crossbow keeps the owner's size of 1.75.
+  from the pictures of `tools/weapon_grip_pictures.py`. The Two-Handed Crossbow's size is
+  `tools/reapply_bug_batch_14_workbook.py`'s.
 
 Cells are found by what they hold, never by position. It refuses a cell that holds neither the old nor the new, reads the file
 back and refuses if any other cell changed. Run on a workbook that already holds the edit, it finds nothing to write.
@@ -106,11 +107,11 @@ def columns(sheet) -> dict[object, int]:
     return {cell.value: cell.column for cell in sheet[1] if cell.value is not None}
 
 
-def plan(book) -> dict[tuple[str, int, int], object]:
-    """Every cell to write, by sheet, row and column, with its new value."""
+def plan(book, cells=CELLS) -> dict[tuple[str, int, int], object]:
+    """Every cell of `cells` to write, by sheet, row and column, with its new value."""
     refuse_what_a_save_would_lose(book)
     writes: dict[tuple[str, int, int], object] = {}
-    for name, named_by, wanted, column, old, new in CELLS:
+    for name, named_by, wanted, column, old, new in cells:
         sheet = book[name]
         at = columns(sheet)
         found = [row for row in range(2, sheet.max_row + 1) if sheet.cell(row, at[named_by]).value == wanted]
@@ -125,10 +126,10 @@ def plan(book) -> dict[tuple[str, int, int], object]:
     return writes
 
 
-def apply(path: pathlib.Path) -> dict[tuple[str, int, int], object]:
+def apply(path: pathlib.Path, cells=CELLS) -> dict[tuple[str, int, int], object]:
     book = openpyxl.load_workbook(path)
     before = snapshot(book)
-    writes = plan(book)
+    writes = plan(book, cells)
     if not writes:
         return writes
     for (sheet, row, column), value in writes.items():
@@ -141,16 +142,16 @@ def apply(path: pathlib.Path) -> dict[tuple[str, int, int], object]:
     return writes
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+def main(argv: list[str] | None = None, cells=CELLS, about: str = __doc__) -> int:
+    parser = argparse.ArgumentParser(description=about.splitlines()[0])
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--workbook", type=pathlib.Path, default=WORKBOOK)
     parser.add_argument("--no-generate", action="store_true")
     args = parser.parse_args(argv)
     if args.check:
-        writes = plan(openpyxl.load_workbook(args.workbook))
+        writes = plan(openpyxl.load_workbook(args.workbook), cells)
     else:
-        writes = apply(args.workbook)
+        writes = apply(args.workbook, cells)
     for (sheet, row, column), value in writes.items():
         print(f"{sheet}, row {row}, column {column}: ...{str(value)[-110:]}")
     print(f"{len(writes)} cells {'would change' if args.check else 'written'}")

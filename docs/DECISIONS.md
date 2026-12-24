@@ -2,6 +2,21 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Two-Handed Crossbow is drawn at 1.40 of its mesh, from 1.75
+
+**SAID FIRST.** Judged from pictures; nobody has played it. **Chosen by the coordinating session**, not by the owner, who had been told that it chooses.
+
+It is 125 cm wide now, from 156. Pictures of our own character showed it at 1.15, 1.40 and 1.75, standing, running and at three moments of each of three
+attacks. At 1.75 it was nearly as wide as the character is tall and stood before the face. At 1.40 it still reads as a weapon for two hands, wide beside the
+one-handed Crossbow's 53 cm, and leaves the face free.
+
+**The Greatsword, the Greataxe and the Warhammer stay at 1.75.** That figure is the ruling of 2026-09-14 on issue
+[#1130](https://github.com/sdubois777/Cataclysm/issues/1130), made under the owner's delegation and not in the owner's words; the entries below that call it
+the owner's ruling mean this. `tools/reapply_bug_batch_14_workbook.py` writes the cell, `tools/tests/test_a_weapon_is_drawn_in_the_hand.py` holds each
+weapon's own figure, and `tools/weapon_grip_pictures.py` can show a weapon in an attack.
+
+---
+
 ## 2026-12-24 — An aura goes on and off by a fresh press and its box has a border while it is on; a press always gets a skill going again; a key gets its skill back with the weapon
 
 **SAID FIRST.** Nobody has played it. Why the owner's heavy attacks stopped answering is **not proved**: two causes were found and corrected, and neither is
@@ -485,7 +500,8 @@ photographed at its size of 1.75.
 The owner: "my character holds the 1h crossbow by the neck instead of correctly by the handle. The crossbow should probably also be smaller".
 
 - **Both crossbows** are held at the trigger and point where a blade points, with the bow level. They lay across the hand.
-- **The one-handed Crossbow is drawn at 0.6 of its mesh**, 53 cm wide instead of 89. That size is a judgement. The Two-Handed Crossbow keeps the owner's 1.75.
+- **The one-handed Crossbow is drawn at 0.6 of its mesh**, 53 cm wide instead of 89. That size is a judgement. The Two-Handed Crossbow kept 1.75, which the ruling on
+  #1130 set under the owner's delegation; it is 1.40 since 2026-12-24.
 - **The shield** turns its outer face away from the body, with the arm behind it. It lay flat in the hand.
 - **The spear** is held 90 cm from its end instead of at the very end.
 - **The axe, the greataxe and the staff** were looked at and stay as they were; so do our own wand and whip, which are in the game's files now.
