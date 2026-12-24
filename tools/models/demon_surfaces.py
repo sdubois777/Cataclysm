@@ -137,9 +137,9 @@ def blood():
     skin, fine = s.rough(15, 1, 4, long=1.8), s.rough(2.2, 2, 3)
     dry = step(skin, 0.10, 0.42)
     folds = step(s.crests(4.5, 3, long=1.7), 0.86, 0.99) * dry
-    colour = mix((0.0360, 0.0020, 0.0016), (0.0170, 0.0024, 0.0018), dry)
+    colour = mix((0.0290, 0.0016, 0.0013), (0.0150, 0.0021, 0.0016), dry)
     colour = mix(colour, (0.046, 0.0050, 0.0036), 0.5 * step(fine, 0.1, 0.8) * dry)
-    return colour, 0.03 * skin + 0.05 * dry + 0.07 * folds + 0.012 * fine * dry, 0.50 + 0.14 * dry + 0.08 * folds, np.zeros_like(dry)
+    return colour, 0.03 * skin + 0.05 * dry + 0.07 * folds + 0.012 * fine * dry, 0.36 + 0.22 * dry + 0.08 * folds, np.zeros_like(dry)
 
 
 def skin():

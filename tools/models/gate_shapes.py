@@ -244,9 +244,12 @@ WING, LONG = 196.0, 392.0
 #: The plates' upper side, and the bottom of the sign that is cut into them.
 TOP, BOTTOM = 19.0, 14.0
 #: How far the blood is moved up. It lies aslant, higher at the sign's outer ends: so it is seen there first, and with every death it reaches further
-#: toward the bolts in the middle.
-SLANT = 3.6
-EMPTY, HALF_WAY, BRIMFUL = 9.8, 12.2, 15.3
+#: toward the bolts in the middle. FULL, it stands 3 cm deep: 2 cm of dark iron are left above it all round.
+SLANT = 1.9
+EMPTY, HALF_WAY, BRIMFUL = 11.4, 13.1, 15.2
+#: Where it was filled some ran over the edge: name of the stroke, how far along it, which side, how far it ran and how wide it is. They belong to the sheet and lie
+#: right only when that is full; before, they are hidden under the plates.
+RUNS = (("horn", 0.30, 1, 15, 4.6), ("horn", 0.36, 1, 8, 3.0), ("wedge", 0.30, -1, 11, 3.6))
 #: THE SIGN, one across both wings: two horns that bend down to the lower bolt, and a wedge between them whose point is the middle bolt. Each a way of (from
 #: the middle seam, along the wing) with its width, from its outer end to the seam.
 SIGN = {
@@ -337,20 +340,55 @@ def wing(seed, sign):
 
 
 def blood_in_the_sign(sign):
-    """What fills it: a sheet for each stroke, wider than the cut, so that its sides are hidden in the iron. It rises with every death; its zero is the wing's."""
+    """What fills it: a sheet for each stroke, wider than the cut, so that its sides are hidden in the iron. It rises with every death; its zero is the wing's.
+
+    Nearly black in the middle, where it is deep; at the iron a finger's breadth of it has dried brown and dull and stands a little up, so that the sun runs along one side."""
     p = Dark(990)
     low, tall = p.strip(WET)
+
+    def spot(corners):
+        return np.column_stack(((corners[:, 0] + 210) / 200, low + (tall - np.abs((np.abs(corners[:, 1]) % (2 * tall)) - tall)) / 200))
+
+    # ACROSS IT, from side to side: how far from its rim, in cm (none for the middle), how high it stands there, how dry and how light it is.
+    across = ((-0.6, 0.42, 0.62, 0.42), (0.7, 0.30, 0.44, 0.36), (2.1, 0.07, 0.0, 0.34), (5.0, 0.0, 0.0, 0.10), (None, 0.0, 0.0, 0.0))
+    across = [(1, *one) for one in across] + [(-1, *one) for one in across[-2::-1]]
     for name in SIGN:
         way, wide = sign_way(name, sign)
         side, n = beside(way), len(way)
         rng = np.random.default_rng(len(name) * 7 + sign)
         # ITS FRONT is uneven: here it has run a hand further than beside it.
         slope = SLANT * (1 - np.linspace(0, 1, n))
-        rows = [np.column_stack((way + side * (q * (wide / 2 + 0.6))[:, None], slope + rng.uniform(-0.16, 0.16, n) - (0.25 if abs(q) == 1 else 0))) for q in (-1, -0.45, 0.45, 1)]
+        rows, dry, shade = [], [], []
+        for half, off, up, old, light in across:
+            # IN A NARROW PART everything moves together.
+            far = wide / 2 - (wide / 2 if off is None else np.minimum(off * rng.uniform(0.7, 1.4, n) if off > 0 else off, 0.45 * wide))
+            rows.append(np.column_stack((way + side * (half * far)[:, None], slope + up + rng.uniform(-0.05, 0.05, n))))
+            dry.append(np.full(n, old) * (0 if old == 0 else rng.uniform(0.7, 1.15, n)))
+            # NEARLY BLACK only where it is wide enough to be deep.
+            shade.append(np.maximum(light, np.interp(wide, (6, 20), (0.36, 0.0))) if light < 0.3 else np.full(n, light))
         corners = np.concatenate(rows)
-        faces = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(3) for i in range(n - 1)]
-        spot = np.column_stack(((corners[:, 0] + 210) / 200, low + (tall - np.abs((np.abs(corners[:, 1]) % (2 * tall)) - tall)) / 200))
-        p.add(corners, faces, [spot[list(f)] for f in faces], shade=np.full(len(corners), 0.75))
+        faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(len(rows) - 1) for i in range(n - 1)]
+        places = spot(corners)
+        p.add(corners, faces, [places[list(f)] for f in faces], np.concatenate(dry), shade=np.concatenate(shade))
+    for name, share, half, long, wide_ in RUNS:
+        way, wide = sign_way(name, sign)
+        k = round(share * (len(way) - 1))
+        out = beside(way)[k] * half * sign
+        out, along = np.array((*out, 0)), np.array((-out[1], out[0], 0))
+        edge = np.array((*way[k], TOP - BRIMFUL)) + out * wide[k] / 2
+        # DOWN AT THE CUT'S WALL it begins, goes over the edge and ends in a drop that is a little wider.
+        steps = ((-0.12, -2.2, 1.35), (0.05, -0.1, 1.15), (0.4, 0.22, 1.0), (0.45 * long, 0.22, 0.72), (0.82 * long, 0.26, 0.95), (long, 0.05, 0.35))
+        cross = ((-1.0, 0.0, 0.70, 0.40), (-0.5, 0.75, 0.30, 0.40), (0.0, 1.0, 0.0, 0.26), (0.5, 0.75, 0.30, 0.40), (1.0, 0.0, 0.70, 0.40))
+        corners = np.array([edge + out * far + along * (s * w * wide_ / 2 + 0.05 * far * np.sin(far / 4)) + UP * (up * (h if up > 0 else 1) + 0.05) for far, up, w in steps for s, h, _, _ in cross])
+        faces = [(5 * i + j, 5 * i + 5 + j, 5 * i + 6 + j, 5 * i + 1 + j) for i in range(5) for j in range(4)]
+        places = spot(corners)
+        p.add(corners, faces, [places[list(f)] for f in faces], [one[2] for _ in steps for one in cross], shade=[one[3] for _ in steps for one in cross])
+    # EVERY FACE looks up.
+    corners = np.vstack(p.corners)
+    for k, face in enumerate(p.faces):
+        q = corners[list(face)]
+        if np.cross(q[2] - q[0], q[3] - q[1])[2] < 0:
+            p.faces[k], p.places[k], p.colours[k] = face[::-1], p.places[k][::-1], p.colours[k][::-1]
     return p
 
 

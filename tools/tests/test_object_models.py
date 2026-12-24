@@ -228,7 +228,14 @@ def test_the_tear_of_the_abyssal_rift_is_as_large_as_it_is_seen_and_not_evenly_h
 
 def test_the_blood_of_the_gates_is_hidden_first_and_runs_from_the_signs_outer_ends_to_the_bolts():
     for sign in (1, -1):
-        corners = np.vstack(gate_shapes.blood_in_the_sign(sign).corners)
+        # THE SHEETS come first, one for each stroke, then what ran over the edge.
+        pieces = gate_shapes.blood_in_the_sign(sign).corners
+        corners, runs = np.vstack(pieces[: len(gate_shapes.SIGN)]), pieces[len(gate_shapes.SIGN) :]
+        assert len(runs) == len(gate_shapes.RUNS)
+        for run in runs:
+            assert run[:, 2].max() + gate_shapes.HALF_WAY < gate_shapes.TOP - 1, "it lies under the plates until the sign is full"
+            assert 0.1 < run[:, 2].max() + gate_shapes.BRIMFUL - gate_shapes.TOP < 0.6
+            assert (run[run[:, 2] + gate_shapes.EMPTY < gate_shapes.BOTTOM]).shape[0] == 5, "only its inner end reaches down into the cut"
         from_seam = gate_shapes.WING - np.abs(corners[:, 1])
         assert corners[:, 2].max() + gate_shapes.EMPTY < gate_shapes.BOTTOM, "at first all of it is under the sign's bottom"
         seen = corners[:, 2] + gate_shapes.HALF_WAY > gate_shapes.BOTTOM
@@ -238,7 +245,7 @@ def test_the_blood_of_the_gates_is_hidden_first_and_runs_from_the_signs_outer_en
         starts = [gate_shapes.sign_way(name, sign)[0][0] for name in gate_shapes.SIGN]
         assert all(seen[np.linalg.norm(corners[:, :2] - at, axis=1) < 25].mean() > 0.9 for at in starts)
         full = corners[:, 2] + gate_shapes.BRIMFUL
-        assert (full > gate_shapes.BOTTOM + 0.5).all() and full.max() < gate_shapes.TOP + 0.6
+        assert (full > gate_shapes.BOTTOM + 0.5).all() and full.max() < gate_shapes.TOP - 1.3, "a dark edge of iron is left above it"
 
 
 def test_the_sign_of_the_gates_is_cut_five_centimetres_deep_and_runs_across_both_wings():
