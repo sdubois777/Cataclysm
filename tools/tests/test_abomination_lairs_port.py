@@ -9,6 +9,8 @@ on 2026-11-25:
    fall's surge, with no cap.
 4. Its boss, the Cursed Abomination, is at the Boss rung, and its health, damage and gear are the step to the power of
    the count. The step is the model's `abomination_step`, sized by slice A2.
+5. And each Abomination the player has killed in this run makes every later one stronger by a step of its own, on top (the
+   owner, 2026-12-24). Killed are Death's cleared Quest dungeons, a count both halves keep already.
 
 The model, `sim/cataclysm_sim/`, is the original; `sim/tests/test_an_abomination_lair.py` checks its behaviour and the
 Unreal group `Cataclysm.AbominationLairs.` the game's. This file reads both sources and holds them to the same numbers
@@ -50,6 +52,28 @@ def test_the_step_is_the_model_s() -> None:
     cfg = model()
     assert float(step.group(1)) == cfg.abomination_step
     assert cfg.death_lairs is True, "the model's lairs are switched off"
+    a_kill = re.search(r"static constexpr float AbominationStepPerKill = ([0-9.]+)f;", read(EMPIRE / "CataclysmSurge.h"))
+    assert a_kill, "AbominationStepPerKill is gone from CataclysmSurge.h"
+    assert float(a_kill.group(1)) == cfg.abomination_step_per_kill > 1.0
+
+
+def test_both_halves_count_the_same_kills() -> None:
+    """Death's cleared Quest dungeons, read as the strength is asked for and not as the lair appears."""
+    header = read(EMPIRE / "CataclysmEmpireRun.h")
+    assert "AbominationsKilled() const { return QuestObjectivesFor(ECataclysmType::Death); }" in header
+    asked = body(read(EMPIRE / "CataclysmEmpireRun.cpp"), "float UCataclysmEmpireRun::AbominationMultiplierFor(")
+    assert "Dungeon->AbominationMultiplier(AbominationsKilled())" in asked
+    strength = body(read(EMPIRE / "CataclysmSurge.cpp"), "float FCataclysmDungeon::AbominationMultiplier(")
+    assert "AbominationStep, static_cast<float>(CitiesFallenBefore)" in strength and "AbominationStepPerKill" in strength
+    engine = read(ENGINE)
+    model_s = engine[engine.index("    def abomination_multiplier("):engine.index("    def is_rift(")]
+    assert 'self.objectives_by_type.get("Death", 0)' in model_s and "abomination_step_per_kill" in model_s
+
+
+def test_both_screens_say_the_strength_in_the_same_words() -> None:
+    interface = SOURCE / "Cataclysm" / "Interface"
+    for name in ("CataclysmEmpireMapLayout.cpp", "CataclysmCityScreenLayout.cpp"):
+        assert "AbominationPartFor(Run, DungeonId)" in read(interface / name), name
 
 
 def test_a_lair_is_death_s_quest_dungeon_in_both() -> None:
@@ -103,7 +127,7 @@ def test_the_boss_is_the_cursed_abomination_at_the_boss_rung() -> None:
     assert mode.count("MakeTheCursedAbomination(&Creature, /*bScale=*/false);") == 1, "a load does not find it again"
     make = body(mode, "void ACataclysmDungeonGameMode::MakeTheCursedAbomination(")
     for mark in ("Boss->SetHealth(Boss->GetStartingMaxHealth() * Stronger);", "Boss->SetAbominationDamageMultiplier(Stronger);",
-                 "Boss->AbominationGearMore = Stronger;", "Dungeon->AbominationMultiplier()"):
+                 "Boss->AbominationGearMore = Stronger;", "EmpireRun()->AbominationMultiplierFor(EmpireDungeonId)"):
         assert mark in make, mark
     drops = read(SOURCE / "Cataclysm" / "Items" / "CataclysmDroppedItem.cpp")
     assert "ExpectedGearDrops(Drops, EnemyRarity, LootQuantity) * FMath::Max(0.0f, GearMore)" in drops

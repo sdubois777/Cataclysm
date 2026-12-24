@@ -1063,7 +1063,7 @@ bool FCataclysmCityScreenQuestKindTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the Quest dungeon on the first city is named a Quest dungeon"), OnTheFirst[0],
 			  FString(TEXT("Elite Quest, 22 floors, walk 22 days, 7 days until it bites")));
 	TestEqual(TEXT("and so is the one on the second"), OnTheSecond[0],
-			  FString(TEXT("Elite Quest, 23 floors, walk 23 days, 15 days until it bites. Clearing it takes the strength of one "
+			  FString(TEXT("Elite Quest, 23 floors, walk 23 days, 15 days until it bites, its Abomination of its base strength. Clearing it takes the strength of one "
 						   "ordinary dungeon off the last boss of Death.")));
 	TestEqual(TEXT("CONTROL: the Basic dungeon beside it names its sub-type only"), OnTheSecond[1],
 			  FString(TEXT("Elite, 9 floors, walk 9 days, 30 days until it bites")));

@@ -8342,6 +8342,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 
 Cursed Abominations spawn as cities fall, growing stronger with each subsequent loss. Players must defeat Abominations in their quest dungeon lairs to collect 5 Seeds of Undeath and unlock the enemy capital. Each fallen city adds a more powerful Abomination.
 
+**Each Cursed Abomination the player kills makes every later one in that run 10% stronger**, in health, damage and gear drops alike, on top of the 10% for each city that had fallen when its lair appeared. It is counted when a lair is entered, so a lair that stands on the map already grows too, and the empire map and the city screen say the strength and why. The project owner, 2026-12-24, verbatim: "By the way, the death boss is that abomination thing, and it should also be the boss that comes out during the death horde quest dungeons. Kinda feeds into the idea that for each one you kill the next gets stronger." The 10% is the coordinating session's number, for tuning after play.
+
   
 
 ## **World War (War)**

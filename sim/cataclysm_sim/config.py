@@ -1493,6 +1493,14 @@ class TuningConfig:
     # points) picked only the top of the range swept. Issue #2917.
     abomination_step: float = 1.10
 
+    # AND ITS STEP FOR EACH ABOMINATION THE PLAYER HAS KILLED IN THIS RUN, on top
+    # of the step above. The owner, 2026-12-24, verbatim: "Kinda feeds into the
+    # idea that for each one you kill the next gets stronger." 1.10 is the
+    # coordinating session's number. READ AS THE LAIR IS WALKED and not as it
+    # appears, so a lair that stands already grows too: the count is
+    # `Simulation.objectives_by_type["Death"]`. 1.0 switches it off.
+    abomination_step_per_kill: float = 1.10
+
     # THE VOID ADDS STACKS AND DOES NO DAMAGE, since 2026-10-18. The owner,
     # 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time."
     # Ruled by the coordinating session the same day: an ordinary Void dungeon

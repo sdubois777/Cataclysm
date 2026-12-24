@@ -858,8 +858,8 @@ public:
 	void SetPactOfTemptationDamageMultiplier(float NewMultiplier);
 
 	/**
-	 * Multiplies a lair's Cursed Abomination's attack damage: the lair's `AbominationMultiplier`, the step to the power
-	 * of the cities fallen when it appeared. Issue #51 slice B5, moved off the placed multiplier in bundle 4.
+	 * Multiplies a lair's Cursed Abomination's attack damage: `UCataclysmEmpireRun::AbominationMultiplierFor`, by the
+	 * cities fallen when the lair appeared and the Abominations killed in this run. Issue #51 slice B5, moved off the placed multiplier in bundle 4.
 	 *
 	 * A KEY OF `DamageMultipliersBySource` OF ITS OWN, AND NOT THE PLACED ONE, BECAUSE THE FLOOR'S RULES RESET THE PLACED
 	 * ONE. `GoToFloor` populates the lair's last floor, which makes the Abomination, and then applies the floor's rules,
@@ -2230,8 +2230,8 @@ public:
 	bool bIsTheCursedAbomination = false;
 
 	/**
-	 * What the Cursed Abomination's random gear drops are multiplied by: its lair's `AbominationMultiplier`, the step
-	 * its health and damage took (L6). 1 for every other creature. Gold is not multiplied. Set with the flag, again on
+	 * What the Cursed Abomination's random gear drops are multiplied by, as its health and damage are
+	 * (`UCataclysmEmpireRun::AbominationMultiplierFor`, L6). 1 for every other creature. Gold is not multiplied. Set with the flag, again on
 	 * a load from the bound dungeon, so it is not saved. Issue #51 slice B5.
 	 */
 	float AbominationGearMore = 1.0f;

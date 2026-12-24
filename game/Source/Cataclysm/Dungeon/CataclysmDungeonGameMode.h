@@ -5018,7 +5018,7 @@ private:
 
 	/**
 	 * Makes `Boss`, the Gatekeeper on a lair's last wave, its Cursed Abomination: the flag, its gear's step, and, when
-	 * `bScale`, its health and damage times the lair's `AbominationMultiplier` -- through its starting health and its
+	 * `bScale`, its health and damage times `UCataclysmEmpireRun::AbominationMultiplierFor` -- through its starting health and its
 	 * placed damage multiplier, which a save keeps, as an Abyssal Rift's hunter is made stronger. A load passes false,
 	 * since the record already carries both. Issue #51 slice B5.
 	 */

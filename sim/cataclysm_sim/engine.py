@@ -1221,11 +1221,15 @@ class Simulation:
 
     def abomination_multiplier(self, d: Dungeon) -> float:
         """What a lair's boss's health and damage are multiplied by:
-        `abomination_step` to the power of the cities fallen when it appeared.
-        1 for any dungeon that is not a lair."""
+        `abomination_step` to the power of the cities fallen when it appeared,
+        times `abomination_step_per_kill` to the power of the Abominations
+        killed in this run, which are Death's cleared Quest dungeons. 1 for any
+        dungeon that is not a lair."""
         if not self.is_lair(d):
             return 1.0
-        return self.cfg.abomination_step ** d.cities_fallen_before
+        return (self.cfg.abomination_step ** d.cities_fallen_before
+                * self.cfg.abomination_step_per_kill
+                ** self.objectives_by_type.get("Death", 0))
 
     def is_rift(self, d: Dungeon) -> bool:
         """Whether `d` is a Rift: a Quest dungeon Demonic sent, with

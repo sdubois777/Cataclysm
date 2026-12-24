@@ -512,6 +512,12 @@ double UCataclysmEmpireRun::EmpirePointsShareOf(const FCataclysmDungeon& Dungeon
 	return static_cast<double>(CataclysmsTheClearStops(Dungeon, LivingCataclysms()).Num()) / Faced;
 }
 
+float UCataclysmEmpireRun::AbominationMultiplierFor(int32 DungeonId) const
+{
+	const FCataclysmDungeon* Dungeon = FindDungeon(DungeonId);
+	return Dungeon != nullptr ? Dungeon->AbominationMultiplier(AbominationsKilled()) : 1.0f;
+}
+
 int32 UCataclysmEmpireRun::QuestObjectivesFor(ECataclysmType Cataclysm) const
 {
 	const int32* Earned = QuestObjectivesByCataclysm.Find(Cataclysm);

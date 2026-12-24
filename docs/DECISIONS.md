@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — Each Cursed Abomination the player kills makes every later one in that run 10% stronger
+
+**SAID FIRST.** Nobody has played it, and nothing here has been built or run in Unreal when this is written. The simulation reads a stronger boss only as a
+larger chance to die on a dungeon's last floor, so it can say little about how much harder the fight is.
+
+**RULED by the owner**, 2026-12-24, verbatim: "By the way, the death boss is that abomination thing, and it should also be the boss that comes out during the
+death horde quest dungeons. Kinda feeds into the idea that for each one you kill the next gets stronger."
+
+**RULED by the coordinating session** the same day:
+- **10% for each one killed, in health, damage and gear drops alike, on top of the 10% for each fallen city**, which stays.
+- **Counted when the dungeon is entered**, so a lair that stands on the map already grows too. One counts as killed when its dungeon is cleared.
+- **The empire map and the city screen say the strength and why.**
+- **In the last fight the kills change its size and not its strength**, once that fight is built. Unchanged as well: each cleared Quest dungeon takes the
+  strength of one ordinary dungeon off the last boss.
+
+**MEASURED** with `sim/analyse_abomination_kills.py`, 4,000 campaigns a row on the same seeds, two standard errors at most 1.6 points. Campaigns won:
+
+| Faces | Clears first | Without the rule | 10% | 7% | 5% |
+| :-- | :-- | :-: | :-: | :-: | :-: |
+| Death alone, tier 1 | the most urgent | 57.40% | 57.65% | 57.55% | 57.38% |
+| Death alone, tier 1 | the Quest dungeons | 58.83% | 58.60% | 58.48% | 58.40% |
+| all four, tier 4 | the most urgent | 12.07% | 12.07% | 12.05% | 12.05% |
+| all four, tier 4 | the Quest dungeons | 16.85% | 16.73% | 16.68% | 16.77% |
+
+No difference is larger than chance. With the 10%, against Death alone, half the Abominations are at least 1.21 times as strong as
+one that is met with no city fallen and none killed, and one in ten at least 1.46 times.
+
+**JUDGEMENT, this session's:**
+- **The count is Death's cleared Quest dungeons**, which a run saves already, so nothing new is saved and a run that is under way counts what it has killed.
+- **Opening the last boss for practice raises that same count**, so lairs in such a run are as strong as if the needed number had been killed.
+
+---
+
 ## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
