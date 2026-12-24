@@ -60,4 +60,16 @@ void RimeWhileSlowed(const FScene& Scene, ACharacter& Enemy, float SlowedByPerce
 void BreathOfTheKilled(const FScene& Scene);
 /** A flat grave under one of the user's own dead that climbs out. */
 void GraveUnder(const FScene& Scene);
+
+/** What stands beside each user from the beginning of a swing until its blow takes it. */
+using FStandsForEachUser = TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>;
+/** WHOEVER CASTS AS A TRAP, A GADGET OR A COPY has nothing standing beside the player: the blow brings its own. */
+bool IsTheUsersOwnSwing(const FScene& Scene);
+/**
+ * It stands until `TakenByTheBlow`. THE LOOK OF A SWING IS ENDED A MOMENT BEFORE THE BLOW IS DRAWN, so that does not hold it: what no blow has taken shortly
+ * after goes, because the swing was given up. One that still stood there goes at once. `Standing` LIVES AS LONG AS THE GAME.
+ */
+void StandsUntilTheBlow(FStandsForEachUser& Standing, const FScene& Scene, ACataclysmModelLook& Look);
+/** What stood there for this blow, or null. */
+ACataclysmModelLook* TakenByTheBlow(FStandsForEachUser& Standing, const FScene& Scene);
 }

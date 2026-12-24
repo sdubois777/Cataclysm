@@ -314,6 +314,20 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGrassTest, "Cataclysm.DeathLooks.
 	TestEqual(TEXT("the user's blow mows what stood there and grows no more"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 2);
 	CataclysmTestWorld::RunClock(World, 2.8f);
 	TestEqual(TEXT("and all of it goes"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
+	// AN AFTERIMAGE THAT REPEATS IT while the user swings.
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), ToCome);
+	FCataclysmVisualPlace Copied = ToCome;
+	Copied.bFromACopy = true;
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), Copied);
+	TestEqual(TEXT("AN AFTERIMAGE'S SWING grows none before the user"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 1);
+	Copied = FromATrap;
+	Copied.bFromADevice = false;
+	Copied.bFromACopy = true;
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Way, TEXT("Death"), Copied);
+	TestEqual(TEXT("and its blow leaves the user's standing"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 2);
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Way, TEXT("Death"), Place);
+	CataclysmTestWorld::RunClock(World, 2.8f);
+	TestEqual(TEXT("and none of it stays"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
 	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), ToCome);
 	CataclysmTestWorld::RunClock(World, 2.8f);
 	TestEqual(TEXT("GRASS THAT NO BLOW COMES FOR goes too"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
@@ -503,6 +517,36 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksRimeTest, "Cataclysm.DeathLooks.R
 	Enemy->GetAbilitySystemComponent()->RemoveLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
 	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::RimeGoesSeconds + 0.4f);
 	TestFalse(TEXT("AND GOES WHEN IT IS NOT"), HasRot(*Enemy));
+	return true;
+}
+
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGuardsRimeTest, "Cataclysm.DeathLooks.RimeLiesOnWhomABarrowGuardStrikesAndOnWhomItRunsThrough")
+{
+	using namespace CataclysmDeathLooksTest;
+	for (const EMoment Moment : {EMoment::Hit, EMoment::Crossed})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+		ACataclysmImpCharacter* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(300.0, 0.0, 96.0), FRotator::ZeroRotator);
+		if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: an enemy"), Enemy)
+			|| !TestNotNull(TEXT("set-up: with a model"), Enemy->GetMesh()->GetSkeletalMeshAsset()))
+		{
+			return false;
+		}
+		FCataclysmVisualPlace Place;
+		Place.At = Enemy->GetActorLocation();
+		Place.Toward = Place.At + FVector(100.0, 0.0, 0.0);
+		Place.Body = Enemy;
+		FCataclysmDeathLooks::Look.Play(*User, TEXT("Death_Greatsword_Ultimate"), Moment, TEXT("Death"), Place);
+		// THE SLOW IS LAID JUST AFTER ITS BLOW IS DRAWN (`ACataclysmMinion`).
+		Enemy->GetAbilitySystemComponent()->AddLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestTrue(TEXT("**RIME LIES ON IT WHILE IT IS SLOWED**"), HasRot(*Enemy));
+		Enemy->GetAbilitySystemComponent()->RemoveLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
+		CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::RimeGoesSeconds + 0.4f);
+		TestFalse(TEXT("and no longer"), HasRot(*Enemy));
+	}
 	return true;
 }
 

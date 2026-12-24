@@ -2530,6 +2530,10 @@ public:
 	 *  shots in the air. Never for a skill that does not throw repeatedly. */
 	bool RingsAtOnce() const;
 
+	/** For a skill with a look for it (`ECataclysmVisualMoment::Cast`): one for each shot of the ring, at the user and toward where that will fly, until all leave
+	 *  together. Nothing without `RingsAtOnce`, nor for a use that waits for nobody's body. */
+	void ShowTheRingToCome();
+
 	/** How many projectiles the ring puts in the air: the rack's `Count` times the projectiles of one throw. */
 	int32 ProjectilesOfTheRing() const;
 

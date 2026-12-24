@@ -5,11 +5,13 @@
 #include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathWorn.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "TimerManager.h"
 
 namespace CataclysmDeathLookParts
 {
@@ -162,5 +164,57 @@ void GraveUnder(const FScene& Scene)
 	const FVector Toward = Scene.User.GetActorLocation();
 	Scene.Shown.Add(FCataclysmDeathGraves::Earth(Scene.User, Scene.Place.At, FVector::Dist2D(Toward, Scene.Place.At) > 20.0 ? Toward : Scene.Place.At + FVector::ForwardVector,
 												 static_cast<float>(High * LongShare), static_cast<float>(High * WideShare), /*bFrozen=*/false, OpenSeconds));
+}
+
+bool IsTheUsersOwnSwing(const FScene& Scene)
+{
+	return !Scene.Place.bFromADevice && !Scene.Place.bFromACopy;
+}
+
+void StandsUntilTheBlow(FStandsForEachUser& Standing, const FScene& Scene, ACataclysmModelLook& Look)
+{
+	constexpr float WaitsForTheBlowSeconds = 0.15f;
+	for (auto It = Standing.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || !It.Value().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+	const TWeakObjectPtr<const AActor> Whose(&Scene.User);
+	const TWeakObjectPtr<ACataclysmModelLook> Its(&Look);
+	if (const TWeakObjectPtr<ACataclysmModelLook>* Before = Standing.Find(Whose))
+	{
+		(*Before)->Close();
+	}
+	Standing.Add(Whose, Its);
+	Scene.Shown.AtTheEnd([All = &Standing, Its, Whose]
+	{
+		UWorld* World = Its.IsValid() ? Its->GetWorld() : nullptr;
+		if (!World)
+		{
+			return;
+		}
+		FTimerHandle Then;
+		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Its.Get(), [All, Its, Whose]
+		{
+			const TWeakObjectPtr<ACataclysmModelLook>* Still = All->Find(Whose);
+			if (Still && *Still == Its)
+			{
+				All->Remove(Whose);
+				Its->Close();
+			}
+		}), WaitsForTheBlowSeconds, /*bLoop=*/false);
+	});
+}
+
+ACataclysmModelLook* TakenByTheBlow(FStandsForEachUser& Standing, const FScene& Scene)
+{
+	TWeakObjectPtr<ACataclysmModelLook> Before;
+	if (IsTheUsersOwnSwing(Scene))
+	{
+		Standing.RemoveAndCopyValue(&Scene.User, Before);
+	}
+	return Before.IsValid() && !Before->IsEnding() ? Before.Get() : nullptr;
 }
 }

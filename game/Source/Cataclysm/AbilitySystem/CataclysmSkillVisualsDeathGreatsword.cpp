@@ -220,68 +220,33 @@ namespace CataclysmSkillVisualsDeathGreatswordFile
 	// ---------------------------------------------------------------- Gravebell
 
 	/** The bell that hangs beside a user until the blow falls. */
-	TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& Hanging()
+	FStandsForEachUser& Hanging()
 	{
-		static TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>> All;
+		static FStandsForEachUser All;
 		return All;
 	}
 
-	/** As the swing begins the bell sways back. THIS LOOK IS ENDED A MOMENT BEFORE THE BLOW IS DRAWN, so it does not hold the bell: a bell that no blow has taken
-	 *  shortly after goes, because the swing was given up. */
+	/** As the swing begins the bell sways back. */
 	void BellSwaysBack(const FScene& Scene)
 	{
-		constexpr float WaitsForTheBlowSeconds = 0.15f;
-		if (Scene.Place.bFromADevice || Scene.Place.bFromACopy)
+		if (!IsTheUsersOwnSwing(Scene))
 		{
 			return;
-		}
-		TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& All = Hanging();
-		for (auto It = All.CreateIterator(); It; ++It)
-		{
-			if (!It.Key().IsValid() || !It.Value().IsValid())
-			{
-				It.RemoveCurrent();
-			}
 		}
 		// THE PLACE IT IS TOLD IS THE MIDDLE of the strike to come, or the feet for one on every side (as `GrassStands`).
 		const bool bOnEverySide = FVector::Dist2D(Scene.Place.At, Scene.Place.Toward) > Scene.Place.RadiusCm * 0.75;
 		const FVector Feet = bOnEverySide ? Scene.Place.At : Scene.Place.At * 2.0 - Scene.Place.Toward;
 		ACataclysmModelLook* Bell = FCataclysmDeathStones::BellBeside(Scene.User, Feet, Scene.Place.Toward, Scene.Place.RadiusCm, 0.0f);
-		if (!Bell)
+		if (Bell)
 		{
-			return;
+			StandsUntilTheBlow(Hanging(), Scene, *Bell);
 		}
-		All.Add(&Scene.User, Bell);
-		Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<ACataclysmModelLook>(Bell), Whose = TWeakObjectPtr<const AActor>(&Scene.User)]
-		{
-			UWorld* World = Its.IsValid() ? Its->GetWorld() : nullptr;
-			if (!World)
-			{
-				return;
-			}
-			FTimerHandle Then;
-			World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Its.Get(), [Its, Whose]
-			{
-				const TWeakObjectPtr<ACataclysmModelLook>* Still = Hanging().Find(Whose);
-				if (Still && *Still == Its)
-				{
-					Hanging().Remove(Whose);
-					Its->Close();
-				}
-			}), WaitsForTheBlowSeconds, /*bLoop=*/false);
-		});
 	}
 
 	/** And as the blow falls it swings through the arc behind the blade. A trap's, a gadget's or a copy's comes with its blow. */
 	void BellTolls(const FScene& Scene)
 	{
-		ACataclysmModelLook* Bell = nullptr;
-		if (!Scene.Place.bFromADevice && !Scene.Place.bFromACopy)
-		{
-			TWeakObjectPtr<ACataclysmModelLook> Before;
-			Hanging().RemoveAndCopyValue(&Scene.User, Before);
-			Bell = Before.IsValid() && !Before->IsEnding() ? Before.Get() : nullptr;
-		}
+		ACataclysmModelLook* Bell = TakenByTheBlow(Hanging(), Scene);
 		if (!Bell)
 		{
 			Bell = FCataclysmDeathStones::BellBeside(Scene.User, Scene.Place.At, Scene.Place.Toward, static_cast<float>(FVector::Dist2D(Scene.Place.At, Scene.Place.Toward)), 0.0f);
@@ -437,6 +402,8 @@ namespace CataclysmSkillVisualsDeathGreatswordFile
 		{TEXT("Death_Greatsword_Heavy"), EMoment::Flight, &SwordHangsAndSwings},
 		{TEXT("Death_Greatsword_Ultimate"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
 		{TEXT("Death_Greatsword_Ultimate"), EMoment::Hit, &RimeFromTheGrave, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f, ESign::Earth},
+		// AND ON WHOM A GUARD RUNS THROUGH: its charge slows as much.
+		{TEXT("Death_Greatsword_Ultimate"), EMoment::Crossed, &RimeFromTheGrave, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f, ESign::Earth},
 		{TEXT("Death_Greatsword_Movement"), EMoment::Open, &SlabCloses, ESign::Slab},
 		{TEXT("Death_Greatsword_Movement"), EMoment::Arrive, &SlabCracks, ESign::SlabBroken},
 		{TEXT("Death_Greatsword_Movement"), EMoment::Hit, &RimeFromTheGrave, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f, ESign::Earth},

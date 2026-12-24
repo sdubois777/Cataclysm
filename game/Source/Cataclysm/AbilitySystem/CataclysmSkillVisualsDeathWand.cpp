@@ -360,10 +360,48 @@ namespace CataclysmSkillVisualsDeathWandFile
 		}
 	}
 
-	/** One rips loose from the shoulders and flies. */
+	/**
+	 * Its enchantment: a face for every shot, asked for one at a time. They rise in one circle round the user and look outward, each the way it will fly. THE CIRCLE
+	 * WALKS WITH THE USER and does not turn with them, because the shots leave from where they are by then.
+	 */
+	void FaceRisesInTheRing(const FScene& Scene)
+	{
+		constexpr float LongCm = 62.0f;
+		constexpr double OutCm = 78.0;
+		constexpr double OverTheMiddleCm = 22.0;
+		constexpr double RisesCm = 95.0;
+		/** Of the time until they leave: they hang still for the rest. */
+		constexpr float RisesForShare = 0.65f;
+		const FVector Out = (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		const FVector At = Scene.Place.At + Out * OutCm + FVector(0.0, 0.0, OverTheMiddleCm);
+		FCataclysmModelHold Holds;
+		Holds.On = IsTheUsersOwnSwing(Scene) ? Scene.User.GetRootComponent() : nullptr;
+		Holds.bKeepsItsDirection = Holds.On != nullptr;
+		ACataclysmModelLook* Face = FCataclysmDeathStones::Face(Scene.User, At, At + Out, LongCm, ECataclysmShadeDoes::Floats, 0.0f, Holds);
+		if (!Face || !Face->GetRootComponent())
+		{
+			return;
+		}
+		Scene.Shown.Add(Face);
+		const auto Rise = [Its = TWeakObjectPtr<ACataclysmModelLook>(Face), Up = Face->GetRootComponent()->GetRelativeLocation(), Began = Scene.World.GetTimeSeconds(),
+						   Over = FMath::Max(0.05, static_cast<double>(Scene.Place.Seconds * RisesForShare)), RisesCm](ACataclysmDeathShown& Shown)
+		{
+			if (Its.IsValid())
+			{
+				const double Left = 1.0 - FMath::Clamp((Shown.GetWorld()->GetTimeSeconds() - Began) / Over, 0.0, 1.0);
+				Its->GetRootComponent()->SetRelativeLocation(Up - FVector(0.0, 0.0, RisesCm * Left * Left));
+			}
+		};
+		Rise(Scene.Shown);
+		Scene.Shown.Every(EachFrameSeconds, Rise);
+	}
+
+	/** One rips loose from the shoulders and flies. NOT FOR A SHOT THAT LEFT FROM ELSEWHERE, a gadget's or an afterimage's. */
 	void SpiritFlies(const FScene& Scene)
 	{
-		if (TArray<TWeakObjectPtr<ACataclysmModelLook>>* Mine = Scene.Place.bFromADevice ? nullptr : Clinging().Find(&Scene.User))
+		constexpr double LeavesTheUserWithinCm = 200.0;
+		const bool bFromTheUser = !Scene.Place.bFromADevice && FVector::Dist2D(Scene.Place.At, Scene.User.GetActorLocation()) < LeavesTheUserWithinCm;
+		if (TArray<TWeakObjectPtr<ACataclysmModelLook>>* Mine = bFromTheUser ? Clinging().Find(&Scene.User) : nullptr)
 		{
 			while (!Mine->IsEmpty())
 			{
@@ -428,6 +466,7 @@ namespace CataclysmSkillVisualsDeathWandFile
 		{TEXT("Death_Wand_Movement"), EMoment::Mark, &GraveWithTheShade, ESign::Count, FCataclysmDeathSigns::SoulMaterial},
 		{TEXT("Death_Wand_Movement"), EMoment::Dragged, &HookedAlong, ESign::Chain},
 		{TEXT("Death_Wand_Special"), EMoment::Shoulders, &FacesCling, ESign::Shade},
+		{TEXT("Death_Wand_Special"), EMoment::Cast, &FaceRisesInTheRing, ESign::Shade},
 		{TEXT("Death_Wand_Special"), EMoment::Flight, &SpiritFlies, ESign::Shade},
 		{TEXT("Death_Wand_Special"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Wand_Special"), EMoment::Wound, &RotsInTheWound, ESign::Count, FCataclysmDeathSigns::BodyMaterial},

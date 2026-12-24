@@ -1973,6 +1973,8 @@ void ACataclysmMinion::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		EndItsAura();
+		// TAKEN AWAY IN THE MIDDLE OF A CHARGE: a look that is an actor of its own would stay behind.
+		FCataclysmSkillVisuals::EndLasting(ChargeLooks);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -3915,6 +3917,8 @@ void ACataclysmMinion::HandleDeath()
 		return;
 	}
 	EndItsAura();
+	// NOR DOES A BODY THAT DIED IN THE MIDDLE OF A CHARGE GO ON SHOWING IT.
+	FCataclysmSkillVisuals::EndLasting(ChargeLooks);
 
 	// A MINION KILLED IS SAID, ONCE, with what it was and what killed it. The coordinating session, 2026-12-20: the
 	// owner's tier 2 play logged no minion's death, so the cause could only be guessed from the blows. Here, after

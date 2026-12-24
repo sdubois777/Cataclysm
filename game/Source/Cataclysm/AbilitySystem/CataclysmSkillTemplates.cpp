@@ -2867,8 +2867,8 @@ FVector UCataclysmStrikeSkill::SwingApex()
 void UCataclysmStrikeSkill::ShowTheStrikeToCome()
 {
 	const AActor* const Self = Avatar();
-	// NOT FOR A WEAPON DRIVEN INTO THE GROUND, which strikes nothing.
-	if (!Self || Params.bDisarmsUntilRecalled || !DrawsItsOwnEffects()
+	// NOT FOR A WEAPON DRIVEN INTO THE GROUND, which strikes nothing, NOR FOR A STRIKE A ROW THROWS, which strikes where it flies.
+	if (!Self || Params.bDisarmsUntilRecalled || ThrownReachCm() > 0.0f || !DrawsItsOwnEffects()
 		|| !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cast))
 	{
 		return;
@@ -2889,6 +2889,7 @@ void UCataclysmStrikeSkill::ShowTheStrikeToCome()
 	Place.Toward = Apex + Aim * FMath::Max(LengthCm, ReachCm);
 	Place.RadiusCm = ReachCm;
 	Place.bFromADevice = CastingDevice() != nullptr;
+	Place.bFromACopy = bFreeRepeatHasOrigin && !Place.bFromADevice;
 	Place.Seconds = SecondsUntilTheSwingConnects();
 	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
 	if (Place.Seconds > 0.0f)
@@ -5752,6 +5753,29 @@ bool UCataclysmProjectileSkill::RingsAtOnce() const
 	return Mine && Mine->StatForSkill(FName(ProjectileRingAtOnceStat), SkillTags, 0.0f) > 0.0f;
 }
 
+void UCataclysmProjectileSkill::ShowTheRingToCome()
+{
+	const AActor* const Self = Avatar();
+	FCataclysmVisualPlace Place;
+	Place.Seconds = SecondsUntilTheSwingConnects();
+	if (!Self || Place.Seconds <= 0.0f || !RingsAtOnce() || !DrawsItsOwnEffects()
+		|| !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cast))
+	{
+		return;
+	}
+	Place.At = CastOrigin();
+	Place.RadiusCm = ScaledRadiusCm();
+	Place.bFromADevice = CastingDevice() != nullptr;
+	Place.bFromACopy = bFreeRepeatHasOrigin && !Place.bFromADevice;
+	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
+	const int32 Total = ProjectilesOfTheRing();
+	for (int32 Index = 0; Index < Total; ++Index)
+	{
+		Place.Toward = FanAim(Place.At, Destination, RingDegreesFor(Index, Total));
+		StrikeToCome.Append(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Cast, Place));
+	}
+}
+
 int32 UCataclysmProjectileSkill::ProjectilesOfTheRing() const
 {
 	// THE ROW'S COUNT, as `shape_count` has changed it (`Params` is rebuilt for the use), TIMES ONE THROW'S PROJECTILES,
@@ -6397,6 +6421,8 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// and `CastDelay` seconds after that for a row stating one. See below.
 	const TFunction<void()> Release = [this]()
 	{
+		// WHAT SHOWED WHERE ITS SHOTS WILL FLY IS OVER AS THEY LEAVE.
+		FCataclysmSkillVisuals::EndLasting(StrikeToCome);
 		AActor* Caster = Avatar();
 		if (!Caster)
 		{
@@ -6730,6 +6756,7 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// talking about the player abilities", and asked about this marker, "Remove both".
 	const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;
 	const float Delay = bFallsWhereCast ? LandsWhereCastAfterSeconds : Params.CastDelaySeconds;
+	ShowTheRingToCome();
 	WhenTheSwingConnects([this, Release, Delay, bFallsWhereCast]()
 	{
 		UWorld* World = GetWorld();
@@ -15704,7 +15731,6 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		DrawTheWay(Start, ArrivedAt);
 	}
-	DrawTheCarried();
 	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
 	if (Params.MovementMode == ECataclysmMovementMode::Charge && RequiresCondition(TEXT("Target")) && Targets.IsEmpty())
 	{
@@ -15758,6 +15784,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		CarryEnemiesTo(Start, ArrivedAt);
 	}
+	// SHOWN ONCE NOBODY IS CARRIED ANY FURTHER: a wall that stopped the move put them back and carried them again.
+	DrawTheCarried();
 	// OR THOSE ROUND THE TWO POINTS CHANGE PLACES, WHEN A ROW SAYS SO (Fold Space, 2026-12-23).
 	ChangeTheTwoPlaces(Start, ArrivedAt);
 

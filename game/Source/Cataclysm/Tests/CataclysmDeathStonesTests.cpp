@@ -13,6 +13,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
@@ -164,6 +165,35 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesBellTest, "Cataclysm.DeathStone
 		CataclysmTestWorld::RunClock(Scene.World, 0.4f);
 		TestEqual(TEXT("**which goes when no blow comes**"), Drawn(*Scene.World, ESign::Toll).Num(), 0);
 	}
+
+	// AN AFTERIMAGE THAT REPEATS IT IN THE MIDDLE OF THE PLAYER'S SWING. That it says so of itself: `Cataclysm.SkillMoments`.
+	FStage Scene;
+	FCataclysmVisualPlace Swing = Scene.Strike(450.0f);
+	Swing.At = (Swing.At + Swing.Toward) * 0.5;
+	AActor* Sways = FCataclysmDeathLooks::Look.Begin(*Scene.User, Row, EMoment::Cast, TEXT("Death"), Swing, nullptr);
+	CataclysmTestWorld::RunClock(Scene.World, 0.1f);
+	FCataclysmVisualPlace Copied = Swing;
+	Copied.bFromACopy = true;
+	FCataclysmDeathLooks::Look.Play(*Scene.User, Row, EMoment::Cast, TEXT("Death"), Copied);
+	TestEqual(TEXT("**AN AFTERIMAGE'S SWING HANGS NO SECOND BELL BESIDE THE PLAYER**"), Drawn(*Scene.World, ESign::Toll).Num(), 1);
+	Copied = Scene.Strike(450.0f);
+	Copied.At += FVector(0.0, 900.0, 0.0);
+	Copied.Toward += FVector(0.0, 900.0, 0.0);
+	Copied.bFromACopy = true;
+	FCataclysmDeathLooks::Look.Play(*Scene.User, Row, EMoment::Way, TEXT("Death"), Copied);
+	TestEqual(TEXT("**ITS BLOW TOLLS A BELL OF ITS OWN and leaves the player's hanging**"), Drawn(*Scene.World, ESign::Toll).Num(), 2);
+	if (TestNotNull(TEXT("the look of the player's swing"), Sways))
+	{
+		FCataclysmDeathLooks::Look.End(*Sways);
+	}
+	FCataclysmDeathLooks::Look.Play(*Scene.User, Row, EMoment::Way, TEXT("Death"), Scene.Strike(450.0f));
+	TestEqual(TEXT("the player's blow tolls the one that hung"), Drawn(*Scene.World, ESign::Toll).Num(), 2);
+	CataclysmTestWorld::RunClock(Scene.World, 1.8f);
+	TestEqual(TEXT("**AND NONE STAYS**"), Drawn(*Scene.World, ESign::Toll).Num(), 0);
+
+	FCataclysmDeathLooks::Look.Begin(*Scene.User, Row, EMoment::Cast, TEXT("Death"), Swing, nullptr);
+	FCataclysmDeathLooks::Look.Begin(*Scene.User, Row, EMoment::Cast, TEXT("Death"), Swing, nullptr);
+	TestEqual(TEXT("a bell that still hangs goes as the next is hung"), Drawn(*Scene.World, ESign::Toll).Num(), 1);
 	return true;
 }
 
@@ -298,15 +328,80 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesFacesTest, "Cataclysm.DeathSton
 		return false;
 	}
 	TestEqual(TEXT("six faces"), Clinging(), 6);
-	AActor* Shot = Scene.World->SpawnActor<ACataclysmPlayerCharacter>(FVector(900.0, 0.0, 96.0), FRotator::ZeroRotator);
-	FCataclysmDeathLooks::Look.Begin(*Scene.User, Row, EMoment::Flight, TEXT("Death"), Place, Shot->GetRootComponent());
-	TestEqual(TEXT("**one has left with the first shot**"), Clinging(), 5);
-	FCataclysmVisualPlace OfADevice = Place;
-	OfADevice.bFromADevice = true;
-	FCataclysmDeathLooks::Look.Begin(*Scene.User, Row, EMoment::Flight, TEXT("Death"), OfADevice, Shot->GetRootComponent());
-	TestEqual(TEXT("a gadget's shot takes none from the user"), Clinging(), 5);
+	// AS A SHOT OF THE SKILL BEGINS ITS LOOK.
+	const auto Flies = [&](const FVector& From, bool bFromADevice)
+	{
+		AActor* Shot = Scene.World->SpawnActor<ATargetPoint>(From, FRotator::ZeroRotator);
+		return FCataclysmSkillVisuals::BeginFlight(Scene.User, *Shot, Row, TEXT("Death"), 100.0f, bFromADevice).Num();
+	};
+	const FVector AtTheUser = Scene.User->GetActorLocation() + FVector(60.0, 0.0, 0.0);
+	TestTrue(TEXT("set-up: a gadget's shot has a look"), Flies(AtTheUser, /*bFromADevice=*/true) > 0);
+	TestEqual(TEXT("**A GADGET'S SHOT TAKES NONE FROM THE USER, though it leaves beside them**"), Clinging(), 6);
+	Flies(AtTheUser + FVector(900.0, 0.0, 0.0), /*bFromADevice=*/false);
+	TestEqual(TEXT("**NOR DOES AN AFTERIMAGE'S, which leaves from elsewhere**"), Clinging(), 6);
+	Flies(AtTheUser, /*bFromADevice=*/false);
+	TestEqual(TEXT("**one has left with the user's first shot**"), Clinging(), 5);
 	FCataclysmDeathLooks::Look.End(*Shoulders);
 	TestEqual(TEXT("and none stays when the use is over"), Clinging(), 0);
+	return true;
+}
+
+CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesRingTest, "Cataclysm.DeathStones.FacesRiseInOneCircleRoundTheUserLookOutwardAndLeaveTogether")
+{
+	using namespace CataclysmDeathStonesTest;
+	const TCHAR* const Row = TEXT("Death_Wand_Special");
+	constexpr int32 Shots = 6;
+	FStage Scene;
+	FCataclysmVisualPlace Place = Scene.Strike(100.0f);
+	Place.Seconds = 0.5f;
+	TArray<AActor*> Looks;
+	for (int32 Index = 0; Index < Shots; ++Index)
+	{
+		Place.Toward = Place.At + FVector(1200.0, 0.0, 0.0).RotateAngleAxis(360.0f * Index / Shots, FVector::UpVector);
+		Looks.Add(FCataclysmDeathLooks::Look.Begin(*Scene.User, Row, EMoment::Cast, TEXT("Death"), Place, nullptr));
+	}
+	const auto Faces = [&]
+	{
+		TArray<FTransform> All;
+		for (const UInstancedStaticMeshComponent* Face : Drawn(*Scene.World, ESign::Shade))
+		{
+			Face->GetInstanceTransform(0, All.AddDefaulted_GetRef(), /*bWorldSpace=*/true);
+		}
+		return All;
+	};
+	const TArray<FTransform> Low = Faces();
+	if (!TestEqual(TEXT("**one face for each shot**"), Low.Num(), Shots))
+	{
+		return false;
+	}
+	// THE USER WALKS AND TURNS meanwhile.
+	const FVector Walked(150.0, 80.0, 0.0);
+	Scene.User->SetActorLocationAndRotation(Scene.User->GetActorLocation() + Walked, FRotator(0.0, 90.0, 0.0), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	CataclysmTestWorld::RunClock(Scene.World, 0.45f);
+	const TArray<FTransform> High = Faces();
+	if (!TestEqual(TEXT("all are there"), High.Num(), Shots))
+	{
+		return false;
+	}
+	const FVector Middle = Scene.User->GetActorLocation();
+	FVector Together = FVector::ZeroVector;
+	for (int32 Index = 0; Index < Shots; ++Index)
+	{
+		const FVector Out = (High[Index].GetLocation() - Middle).GetSafeNormal2D();
+		Together += Out;
+		TestTrue(TEXT("**it rose**"), High[Index].GetLocation().Z > Low[Index].GetLocation().Z + 50.0);
+		TestEqual(TEXT("**as far from the user as the others, who walked**"), FVector::Dist2D(High[Index].GetLocation(), Middle), 78.0, 4.0);
+		TestTrue(TEXT("**and looks outward**"), FVector::DotProduct(High[Index].GetRotation().GetForwardVector(), Out) > 0.99);
+	}
+	TestTrue(TEXT("**on every side alike**"), Together.Size() < 0.1);
+	for (AActor* Look : Looks)
+	{
+		if (Look)
+		{
+			FCataclysmDeathLooks::Look.End(*Look);
+		}
+	}
+	TestEqual(TEXT("**none hangs there as the shots leave**"), Faces().Num(), 0);
 	return true;
 }
 

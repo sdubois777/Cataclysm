@@ -676,6 +676,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	Place.Body = User;
 	Place.RadiusCm = RadiusCm;
 	Place.Strength = Strength;
+	Place.bFromADevice = bFromADevice;
 	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
 	const bool bFlies = Moment == ECataclysmVisualMoment::Flight && On;
 	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);

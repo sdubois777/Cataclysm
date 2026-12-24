@@ -271,7 +271,7 @@ namespace CataclysmSkillVisualsDeathFile
 	{
 		constexpr float WaitsForTheBlowSeconds = 0.05f;
 		constexpr float AskEverySeconds = 0.1f;
-		if (Scene.Place.bFromADevice || Scene.Place.Seconds <= 0.0f)
+		if (!IsTheUsersOwnSwing(Scene) || Scene.Place.Seconds <= 0.0f)
 		{
 			return;
 		}
@@ -335,7 +335,7 @@ namespace CataclysmSkillVisualsDeathFile
 		{
 			return;
 		}
-		const FTurning* Its = Scene.Place.bFromADevice || Scene.Place.bFromACopy ? nullptr : Turning().Find(Enemy);
+		const FTurning* Its = IsTheUsersOwnSwing(Scene) ? Turning().Find(Enemy) : nullptr;
 		if (Its && Its->User.Get() == &Scene.User)
 		{
 			ACataclysmModelLook* Shadow = Its->Shadow.IsValid() && !Its->Shadow->IsEnding() ? Its->Shadow.Get() : nullptr;
@@ -516,9 +516,9 @@ namespace CataclysmSkillVisualsDeathFile
 	}
 
 	/** The grass that stands before a user until the axe comes. */
-	TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& Standing()
+	FStandsForEachUser& Standing()
 	{
-		static TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>> All;
+		static FStandsForEachUser All;
 		return All;
 	}
 
@@ -546,18 +546,9 @@ namespace CataclysmSkillVisualsDeathFile
 	 */
 	void GrassStands(const FScene& Scene)
 	{
-		constexpr float WaitsForTheBlowSeconds = 0.15f;
-		if (Scene.Place.bFromADevice)
+		if (!IsTheUsersOwnSwing(Scene))
 		{
 			return;
-		}
-		TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& All = Standing();
-		for (auto It = All.CreateIterator(); It; ++It)
-		{
-			if (!It.Key().IsValid() || !It.Value().IsValid())
-			{
-				It.RemoveCurrent();
-			}
 		}
 		// THE PLACE IT IS TOLD IS THE MIDDLE of the strike to come: half way from the user's feet to its far end, and for a strike on every side the feet
 		// themselves (`UCataclysmStrikeSkill::ShowTheStrikeToCome`). So the way to the far end is half the reach, or all of it.
@@ -565,29 +556,10 @@ namespace CataclysmSkillVisualsDeathFile
 		const FVector Feet = bOnEverySide ? Scene.Place.At : Scene.Place.At * 2.0 - Scene.Place.Toward;
 		ACataclysmModelLook* Grass = FCataclysmDeathGraves::GrassBefore(Scene.User, Feet, Scene.Place.Toward, Scene.Place.RadiusCm, bOnEverySide ? 180.0f : SwathHalfDegrees,
 																		GrassFor(Scene.User), 0.0f);
-		if (!Grass)
+		if (Grass)
 		{
-			return;
+			StandsUntilTheBlow(Standing(), Scene, *Grass);
 		}
-		All.Add(&Scene.User, Grass);
-		Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<ACataclysmModelLook>(Grass), Whose = TWeakObjectPtr<const AActor>(&Scene.User)]
-		{
-			UWorld* World = Its.IsValid() ? Its->GetWorld() : nullptr;
-			if (!World)
-			{
-				return;
-			}
-			FTimerHandle Then;
-			World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Its.Get(), [Its, Whose]
-			{
-				const TWeakObjectPtr<ACataclysmModelLook>* Still = Standing().Find(Whose);
-				if (Still && *Still == Its)
-				{
-					Standing().Remove(Whose);
-					Its->Close();
-				}
-			}), WaitsForTheBlowSeconds, /*bLoop=*/false);
-		});
 	}
 
 	/** And as it lands, the axe goes through that. WHAT NOBODY SAW GROW stands there already: a trap's, a copy's, and every one while the swing's
@@ -595,13 +567,7 @@ namespace CataclysmSkillVisualsDeathFile
 	void GrassIsMown(const FScene& Scene)
 	{
 		constexpr float StubbleStandsSeconds = 1.1f;
-		ACataclysmModelLook* Grass = nullptr;
-		if (!Scene.Place.bFromADevice)
-		{
-			TWeakObjectPtr<ACataclysmModelLook> Before;
-			Standing().RemoveAndCopyValue(&Scene.User, Before);
-			Grass = Before.IsValid() && !Before->IsEnding() ? Before.Get() : nullptr;
-		}
+		ACataclysmModelLook* Grass = TakenByTheBlow(Standing(), Scene);
 		if (!Grass)
 		{
 			const float Reach = static_cast<float>(FVector::Dist2D(Scene.Place.At, Scene.Place.Toward));

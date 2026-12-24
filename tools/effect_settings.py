@@ -21,7 +21,8 @@ import json
 import pathlib
 import sys
 import time
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from typing import Any
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -39,8 +40,20 @@ def mark(emitters: Mapping) -> str:
     return hashlib.sha256(json.dumps(list(emitters.items()), sort_keys=True, default=repr).encode("utf-8")).hexdigest()[:16]
 
 
+def when_windows_lets(do: Callable[[], Any]) -> Any:
+    """WINDOWS REFUSES a file that another program opens or puts in its place at that moment."""
+    until = time.monotonic() + WAITS_SECONDS
+    while True:
+        try:
+            return do()
+        except PermissionError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.01)
+
+
 def recorded(made: pathlib.Path = MADE) -> dict[str, str]:
-    return json.loads(made.read_text(encoding="utf-8")) if made.is_file() else {}
+    return json.loads(when_windows_lets(lambda: made.read_text(encoding="utf-8"))) if made.is_file() else {}
 
 
 def is_older(name: str, emitters: Mapping, made: pathlib.Path = MADE) -> bool:
@@ -69,7 +82,10 @@ def alone(made: pathlib.Path) -> Iterator[None]:
 
 def record(marks: Mapping[str, str], made: pathlib.Path = MADE) -> None:
     with alone(made):
-        made.write_text(json.dumps({**recorded(made), **marks}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        # BESIDE IT AND THEN IN ITS PLACE, so that an editor that reads at this moment never finds half a file.
+        whole = made.with_suffix(".new")
+        whole.write_text(json.dumps({**recorded(made), **marks}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        when_windows_lets(lambda: whole.replace(made))
 
 
 def settings() -> dict[str, Mapping]:

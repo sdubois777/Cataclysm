@@ -38,6 +38,19 @@ def test_editors_that_write_at_the_same_moment_lose_no_mark(tmp_path):
     assert len(SETTINGS.recorded(made)) == 40 and not made.with_suffix(".lock").exists()
 
 
+def test_an_editor_that_reads_while_another_writes_never_finds_half_a_file(tmp_path):
+    made = tmp_path / "made.json"
+    SETTINGS.record({f"NS_{number}": "x" * 16 for number in range(400)}, made)
+    with concurrent.futures.ThreadPoolExecutor(2) as several:
+        writing = several.submit(lambda: [SETTINGS.record({"NS_0": str(turn)}, made) for turn in range(60)])
+        read = [len(SETTINGS.recorded(made))]
+        while not writing.done():
+            read.append(len(SETTINGS.recorded(made)))
+    writing.result()
+    assert set(read) == {400} and len(read) > 20
+    assert [path.name for path in tmp_path.iterdir()] == ["made.json"]
+
+
 def test_the_maker_refuses_an_older_file_and_records_what_it_makes():
     maker = (ROOT / "tools/generate_skill_effects.py").read_text(encoding="utf-8")
     build = maker[maker.index("def build() -> None:"):]
