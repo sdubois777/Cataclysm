@@ -3,6 +3,7 @@
 #include "Character/CataclysmBodySlide.h"
 
 #include "Character/CataclysmEnemyCharacter.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -23,6 +24,23 @@ namespace CataclysmBodySlideFile
 	TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FSlides>& Sliding()
 	{
 		static TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FSlides> Now;
+		return Now;
+	}
+
+	/** One that lies on its back. */
+	struct FTipped
+	{
+		/** The way it falls, in the world. */
+		FVector Way = FVector::ForwardVector;
+		double FallsAt = 0.0;
+		double GetsUpAt = 0.0;
+		/** And how it is turned so far, in the space of the actor, before the slide moves it. */
+		FTransform Turned;
+		bool bStepping = false;
+	};
+	TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FTipped>& Tipped()
+	{
+		static TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FTipped> Now;
 		return Now;
 	}
 
@@ -69,6 +87,51 @@ namespace CataclysmBodySlideFile
 		MoveTheBody(Enemy, *Its, Its->Start * (Left * Left));
 		Its->bStepping = true;
 		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(&Enemy, [&Enemy]() { Step(Enemy); }));
+	}
+
+	/** Turned round its feet, and lifted by half of what it is thick, so that it lies on the floor and not in it. */
+	FTransform LiesAt(const ACataclysmEnemyCharacter& Enemy, const FVector& Way, float Share)
+	{
+		constexpr double HalfAsThickCm = 15.0;
+		const double Size = FMath::Max(Enemy.GetActorScale3D().Z, 0.01);
+		const FVector Feet(0.0, 0.0, -Enemy.GetSimpleCollisionHalfHeight() / Size);
+		const FVector Local = Enemy.GetActorTransform().InverseTransformVectorNoScale(Way).GetSafeNormal2D();
+		const FQuat Over(FVector::CrossProduct(FVector::UpVector, Local).GetSafeNormal(), FMath::DegreesToRadians(FCataclysmBodySlide::FallsOverDegrees * Share));
+		return FTransform(-Feet) * FTransform(Over) * FTransform(Feet + FVector(0.0, 0.0, HalfAsThickCm / Size * Share));
+	}
+
+	void StepTipped(ACataclysmEnemyCharacter& Enemy)
+	{
+		FTipped* const Its = Tipped().Find(&Enemy);
+		UWorld* const World = Enemy.GetWorld();
+		USkeletalMeshComponent* const Mesh = Enemy.GetMesh();
+		if (!Its || !World || !Mesh || Mesh->IsSimulatingPhysics())
+		{
+			// A HEAP OF LOOSE BONES lies as it lies.
+			Tipped().Remove(&Enemy);
+			return;
+		}
+		Its->bStepping = false;
+		const double Now = World->GetTimeSeconds();
+		if (UCataclysmSkillEffects::IsDead(&Enemy))
+		{
+			// ITS DEATH LAYS IT DOWN from here on, and not twice.
+			Its->GetsUpAt = FMath::Min(Its->GetsUpAt, Now);
+		}
+		const float Falls = FMath::Clamp(static_cast<float>(Now - Its->FallsAt) / FCataclysmBodySlide::FallsOverSeconds, 0.0f, 1.0f);
+		const float Up = FMath::Clamp(static_cast<float>(Now - Its->GetsUpAt) / FCataclysmBodySlide::GetsUpSeconds, 0.0f, 1.0f);
+		const float Share = Falls * Falls * (1.0f - FMath::SmoothStep(0.0f, 1.0f, Up));
+		const FTransform Turned = Up >= 1.0f ? FTransform::Identity : LiesAt(Enemy, Its->Way, Share);
+		const FTransform Slid(FCataclysmBodySlide::OffsetNow(&Enemy));
+		Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Slid.Inverse() * Its->Turned.Inverse() * Turned * Slid);
+		Its->Turned = Turned;
+		if (Up >= 1.0f)
+		{
+			Tipped().Remove(&Enemy);
+			return;
+		}
+		Its->bStepping = true;
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(&Enemy, [&Enemy]() { StepTipped(Enemy); }));
 	}
 }
 
@@ -159,6 +222,48 @@ void FCataclysmBodySlide::Wait(const AActor* Moved, float Seconds)
 	{
 		Its->BeganAt += FMath::Max(Seconds, 0.0f);
 	}
+}
+
+float FCataclysmBodySlide::Tip(AActor* Moved, const FVector& Stood)
+{
+	using namespace CataclysmBodySlideFile;
+	ACataclysmEnemyCharacter* const Enemy = Sliding().IsEmpty() ? nullptr : Cast<ACataclysmEnemyCharacter>(Moved);
+	const FSlides* const Its = Enemy ? Sliding().Find(Enemy) : nullptr;
+	const FVector Way = Enemy ? (Enemy->GetActorLocation() - Stood).GetSafeNormal2D() : FVector::ZeroVector;
+	if (!Its || !Enemy->GetWorld() || Way.IsNearlyZero())
+	{
+		return 0.0f;
+	}
+	for (auto It = Tipped().CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+	// KICKED AGAIN ON ITS BACK it only lies longer.
+	const bool bLiesAlready = Tipped().Contains(Enemy);
+	FTipped& Now = Tipped().FindOrAdd(Enemy);
+	if (!bLiesAlready)
+	{
+		Now.Way = Way;
+		Now.FallsAt = Its->BeganAt;
+	}
+	Now.GetsUpAt = Its->BeganAt + Its->Seconds + LiesOnSeconds;
+	if (!Now.bStepping)
+	{
+		StepTipped(*Enemy);
+	}
+	return static_cast<float>(Its->BeganAt + Its->Seconds + LiesOnSeconds + GetsUpSeconds - Enemy->GetWorld()->GetTimeSeconds());
+}
+
+FTransform FCataclysmBodySlide::TransformNow(const AActor* Moved)
+{
+	using namespace CataclysmBodySlideFile;
+	const ACataclysmEnemyCharacter* const Enemy = Tipped().IsEmpty() ? nullptr : Cast<ACataclysmEnemyCharacter>(Moved);
+	const FTipped* const Its = Enemy ? Tipped().Find(const_cast<ACataclysmEnemyCharacter*>(Enemy)) : nullptr;
+	const FTransform Slid(OffsetNow(Moved));
+	return Its ? Its->Turned * Slid : Slid;
 }
 
 USceneComponent* FCataclysmBodySlide::HangsOn(const AActor& One)

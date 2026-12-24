@@ -2,6 +2,32 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — War's Dagger and Whip have effects, models and movements of their own, and fifteen skill enchantments change the picture
+
+**SAID FIRST.** Nobody has played it, no effect or model of it has been made in the engine and no Unreal test has run when this is written. What it costs the
+graphics card is not measured. It changes no damage, no reach and no time. The looks are the lines the owner approved in `docs/Skill_Looks.md`.
+
+**RULED by the coordinating session:**
+- **Whip Swing is seen to swing.** The character stands at the end at once, and place, blow and stun are there at once, as the skill's text says. The drawn body
+  flies there in 0.25 seconds in a bow to the side round the hook, the boots a hand above the floor; the camera goes straight. The enemy sinks to one knee as
+  the boots land. Whatever the player does next waits for none of it. If it looks wrong in the film, only the lash and the landing are kept.
+- **Whom its boots throw away is off its feet.** It is tipped over backward while it slides and gets up at the end. A Boss that cannot be pushed is neither
+  tipped nor moved.
+- **The smoke is judged first where many enemies stand in it**, with two warnings in it.
+
+**JUDGED by the session that builds the effects:**
+- **A trap may go off in a way of its own:** then neither its skill's stroke nor the common sign of a device is shown with it.
+- **The smoke comes as the pot breaks**, a quarter of a second after the press; whom it hides and slows it hides and slows from the press on.
+- **A blow that misses whoever stands in the smoke tears a hole in it**, at most once in 0.65 seconds.
+- **The bladed lash turns once for each blow**, so what is seen passes over an enemy as often as it is struck. Everyone within its reach is struck at once, as
+  before, and not when a blade passes over them.
+- **The splinters of a broken blade show whom they reach** in place of a ring 12 meters wide, which would say that everybody inside it is struck. Twelve at most
+  are drawn.
+- **It swings to the side that is open**, the right one first, and straight between two walls.
+- **Without a look of their own:** Smoke Bomb's reset of the movement skill, which the key in the skill bar shows, and the Snare Line's stronger bleeding.
+
+---
+
 ## 2026-12-24 — Every enemy that is pushed, pulled or dragged is seen to go there
 
 **SAID FIRST.** Nobody has played it and no Unreal test has run when this is written.

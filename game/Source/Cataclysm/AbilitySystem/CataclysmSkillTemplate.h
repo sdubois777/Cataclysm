@@ -1630,6 +1630,18 @@ public:
 	 */
 	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const;
 
+	/** What an enemy still had to suffer has just been paid at once: the skill's own look for it (Flaying Lash). False without one. */
+	bool DrawWhatBurstOut(const AActor& Struck, const FVector& Stood) const;
+
+	/**
+	 * A row of this skill's has just pushed this enemy, which stood at `Stood`: its body follows once the user's is there (`SecondsUntilTheBodyIsThere`), dust
+	 * behind it, and is off its feet for a skill that kicks (`FCataclysmSkillBodies::KicksOffTheirFeet`).
+	 */
+	void ShowWhomARowPushed(AActor& Pushed, const FVector& Stood) const;
+
+	/** How long the user's drawn body still needs to where the character stands already, for a blink that is seen to swing there. */
+	virtual float SecondsUntilTheBodyIsThere() const { return 0.0f; }
+
 	/**
 	 * Whether whom a blow of this skill lands on shows that without the general burst: by the skill's own `Hit`, or by the mark of its damage
 	 * type. A SKILL WITH OTHER LOOKS AND NEITHER OF THESE KEEPS THE GENERAL BURST (Held Fast's rings alone hid whom they struck, 2026-12-23).

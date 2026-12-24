@@ -865,6 +865,7 @@ that holds a Death skill takes `Death_Device`). The table says what every type's
 | What happens | What is seen |
 |---|---|
 | The device casts | The skill's own effects, from the device; and a flash with sparks toward the enemy when the skill draws nothing on the way. |
+| It goes off in a way of its own | A wire that whips in, a pot of knives, a mine that jumps, a winch: that alone, and neither the flash nor the skill's stroke. |
 | It gives the player a buff | Fire stamped out of the floor at the device, a line of it to the player, and small flames that climb the body once. |
 | An overcharged shot | A column of fire at the gadget and on what it strikes, and the blow drawn 1.7 times as large. |
 | A trap pulls before it goes off | Streaks run in along the floor from as far as it pulls, and a ring closes. |
@@ -1129,6 +1130,18 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage | looks: the axe tears itself out of the last body and flies back to your hand; it does not stick in it. |
 | Your Thrown Axe skips along the ground down your aim instead of ricocheting: it lands 3 times, 4 metres apart, and each landing strikes every enemy within 2 metres with its 40% bleed chance | looks: the axe bounces three times along your aim; each landing splashes gravel and stone chips 2 meters around. |
 
+### War Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud | looks: the clay pot breaks up to 10 meters away and the smoke rolls out at once; you rise out of it, still crouched. |
+| Using Smoke Bomb resets your movement ability's cooldown | same look, because only another skill is ready again, and the key in the skill bar shows that. |
+| Your Gut Wire cuts every enemy within 1 meter of the enemy that sets it off, not only that one | looks: the wire whips round the belly of everyone who stands beside the first enemy, and each of them is cut open. |
+| Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds | looks: the two pegs hold; after each cut the wire springs back tight between them. |
+| Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest your cursor within 8 metres instead of around you | looks: the five iron pots roll away from you over the floor, dust behind them, and stop in a ring round that enemy. |
+| Your Vanishing Trap leaves a blade trap beside every enemy you passed, up to 4, not only at your start | looks: three more sickles lie beside each enemy you passed, and each wheel whips round when it goes off. |
+| Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet | looks: you lob the pot low; it rolls over the floor with dust behind it and digs itself in where it stops. |
+
 ### War Fist
 
 | Enchantment | What it changes |
@@ -1188,6 +1201,21 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all, and runs 14 meters | same look, because the heap of earth goes before the shield wherever you turn. |
 | When your Shield Wall ends, it deals 150%-200% weapon damage to every enemy within 5 meters of you | looks: dust and grit jump in a circle round you, as wide as it strikes. |
 | Your Shield Wall is 8 meters long and bends around you in a half circle | looks: iron and oak stand in a half circle round you, open behind you. |
+
+### War Whip
+
+| Enchantment | What it changes |
+|---|---|
+| Your Entangle ties its target to the nearest other enemy within 6 meters; both share its Cripple and damage taken | looks: the lash winds round the nearest enemy as well, and leather hangs between the two until it snaps taut. |
+| Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan | looks: you crack from the side; the lash runs through all of them, and a strip of hide flies from each. |
+| Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal | looks: all the enemy's wounds gape at once in one short, dark splash. |
+| Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage | looks: a second crack without another swing: one more spark, and one more strip of hide flies. |
+| Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt | looks: a blade breaks off the lash, and from there one small splinter flies to each enemy, to twelve at most. |
+| Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile, but its lashes deal 78% less damage | looks: you ram the handle into the floor and walk away; the bladed lash turns round it without you. |
+| Your Whip Swing throws every enemy it strikes 4-6 meters away from you | looks: your boots kick them off their feet; they slide away on their backs, dust behind them, and get up again. |
+| Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap | looks: the winch throws one lash at each enemy round it and reels them all in together. |
+| Enemies your Snare Line catches bleed at triple strength | same look, because the cut and its drops are the same and only the number over the enemy is larger. |
+| Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds | looks: the winch hangs small at your belt; its lash shoots out past you and reels one enemy in. |
 
 ### War Aura
 

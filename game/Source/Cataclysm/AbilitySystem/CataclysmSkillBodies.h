@@ -25,6 +25,9 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** Whether the user of this skill falls to ash where it leaves. */
 	static bool FallsToAsh(FName SkillRow);
 
+	/** Whether whom a row of this skill's pushes is knocked over backward and slides on its back (`FCataclysmBodySlide::Tip`): Whip Swing's boots. */
+	static bool KicksOffTheirFeet(FName SkillRow);
+
 	/** A copy of `Of` that stands with its middle at `At` and falls to ash within `AshSeconds`. Null as `StandIn`. */
 	static AActor* FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType);
 

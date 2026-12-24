@@ -204,6 +204,14 @@ enum class ECataclysmVisualMoment : uint8
 	Pushed,
 	/** Under the foot that a running charge has just set down. */
 	Stride,
+	// AND WHAT WAR'S DAGGER AND WHIP NEEDED, 2026-12-24.
+	/** Where a trap or a gadget strikes for a skill that shows that itself, in place of the sign all devices share: a wire that whips in, a pot of knives. One
+	 *  drawn as long as its way goes from the device to EACH enemy struck; any other stands at the device, turned as that is. */
+	AtTheDevice,
+	/** From where the user stood to what the weapon hooked, for a blink in which the body is seen to swing round that (`UCataclysmMovementSkill::SwingRound`). */
+	Swung,
+	/** From where a blade broke off a spinning weapon to an enemy the skill struck beyond its own reach. */
+	ReachesOut,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

@@ -252,6 +252,7 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	static constexpr const TCHAR* ShieldWall = TEXT("ShieldWall");
 	static constexpr const TCHAR* ShieldWallRound = TEXT("ShieldWallRound");
 	static constexpr const TCHAR* StandingSword = TEXT("StandingSword");
+	static constexpr const TCHAR* WhipPost = TEXT("WhipPost");
 
 	/** The colour a part's light has, as its material names it. */
 	static const FName LightParameter;

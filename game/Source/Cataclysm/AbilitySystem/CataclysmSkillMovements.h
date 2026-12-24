@@ -39,6 +39,11 @@ enum class ECataclysmMovementPart : uint8
 	 * wide, wild swings. Several rows are played in turn. The one begun last of those that last is asked.
 	 */
 	ForTheBasic,
+	/**
+	 * IN PLACE OF `Start` FOR A USE THAT AN ENCHANTMENT MAKES ANOTHER THING OF, 2026-12-24: a pot or a mine that is thrown and not laid at the feet, a
+	 * spinning whip that is left standing. A skill with no row for it begins as always.
+	 */
+	Otherwise,
 };
 
 /** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */

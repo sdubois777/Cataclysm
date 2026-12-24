@@ -887,8 +887,10 @@ public:
 	 * THE DRAWN BODY FLIES HERE FROM `From`, in an arc, while the character stands here already: a leap
 	 * (`UCataclysmMovementSkill::LeapSeconds`). The camera goes with it along the ground and does not rise. Nothing that strikes
 	 * or is struck moves.
+	 *
+	 * @param Bow  how far the way bows to a side at its middle, in the world, for a body that swings round something (Whip Swing). The camera goes straight.
 	 */
-	void FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm);
+	void FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm, const FVector& Bow = FVector::ZeroVector);
 
 	/** The body back where the character stands. Does nothing when it is there. */
 	void LandTheBody();
@@ -1448,6 +1450,7 @@ private:
 	FVector BoomRestsAt = FVector::ZeroVector;
 	float FliesForSeconds = 0.0f;
 	float FliesHighestCm = 0.0f;
+	FVector FliesInABow = FVector::ZeroVector;
 	double FlewOffAt = 0.0;
 
 	/** One frame of `FaceTheAimDuring`. Whether the body is still held. */

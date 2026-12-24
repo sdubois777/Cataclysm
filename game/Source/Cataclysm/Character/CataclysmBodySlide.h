@@ -50,6 +50,22 @@ struct CATACLYSM_API FCataclysmBodySlide
 	static void Wait(const AActor* Moved, float Seconds);
 
 	/**
+	 * OFF ITS FEET: this enemy, which has just begun to slide, falls over backward as it does, slides on its back and gets up at the end, for a kick (Whip
+	 * Swing's enchantment). Does nothing for one that does not slide. Answers in how many seconds it stands again. A picture and nothing else: it can be
+	 * struck, aimed at and warned of as ever, and it acts when the rules let it.
+	 *
+	 * @param Stood  where it stood when it was struck, for the way it falls.
+	 */
+	static float Tip(AActor* Moved, const FVector& Stood);
+	static constexpr float FallsOverSeconds = 0.1f;
+	static constexpr float LiesOnSeconds = 0.25f;
+	static constexpr float GetsUpSeconds = 0.35f;
+	static constexpr float FallsOverDegrees = 84.0f;
+
+	/** How the drawn body is moved now by a slide and by falling over, in the space of the actor: for whoever leans it (`FCataclysmKneel`). */
+	static FTransform TransformNow(const AActor* Moved);
+
+	/**
 	 * What a look hangs on that goes with a whole enemy and with none of its bones: a plain part of it that goes with its SEEN body, made when it is first asked
 	 * for. The root of anything that never slides.
 	 */

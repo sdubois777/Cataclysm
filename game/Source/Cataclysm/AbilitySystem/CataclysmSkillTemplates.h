@@ -1732,6 +1732,16 @@ private:
 
 	/** What shows on the user and its weapon while the swing is held back, as full as the hold is, and what tells it that. */
 	TArray<TWeakObjectPtr<UObject>> HoldLooks;
+
+	/** What a spin shows for as long as it turns (Whirlwind of Steel's bladed lash), which way that pointed as it began, and when. */
+	TArray<TWeakObjectPtr<UObject>> SpinLooks;
+	TOptional<float> SpinBeganAtYaw;
+	double SpinBeganAt = 0.0;
+	/** Set while one turn of it is drawn: how far round its rut begins, as a share of a turn, so that no two lie on one another. */
+	TOptional<float> RutBegins;
+	/** The seconds between two swings of this spin, asked of the user now. */
+	float SecondsOfOneTurn() const;
+	void ShowTheSpin();
 	FTimerHandle HoldLooksTimer;
 	void ShowHowFullTheHoldIs() const;
 
@@ -4714,6 +4724,9 @@ private:
 
 	/** What `CloudLaidThisCast` and `WallRaisedThisCast` answer. */
 	TWeakObjectPtr<ACataclysmGroundZone> CloudThisCast;
+
+	/** The cloud in the skill's own look, for one that has one: it rolls out as the pot breaks, or at once when that was thrown. */
+	void ShowTheCloud(bool bThrown);
 	TWeakObjectPtr<ACataclysmTerrain> WallThisCast;
 
 	/** Lay this row's ring of traps at the cast (P18), into `RingTrapsThisCast`. Nothing for a row stating none. */
@@ -5212,6 +5225,15 @@ public:
 	static constexpr double BitesAheadCm = 90.0;
 
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Movement; }
+
+	/** A blink that is seen to swing: how long, how far to the side of the straight line at most, and how high the boots are over the floor. */
+	static constexpr float SwingsForSeconds = 0.25f;
+	static constexpr float SwingsAsideCm = 250.0f;
+	static constexpr float SwingsHighCm = 12.0f;
+	/** A shorter way than this is a step, and nobody swings. */
+	static constexpr float ShortestSwingCm = 100.0f;
+
+	virtual float SecondsUntilTheBodyIsThere() const override;
 
 	/** A charge strikes along its path, which has no centre. */
 	virtual bool StrikesAnArea() const override
@@ -7198,6 +7220,16 @@ private:
 	void LandTheLeap();
 
 	/** What is drawn where a move began and along its way. Where a decoy will stand nothing falls to ash: it stands there. */
+	/**
+	 * THE BODY SWINGS ROUND THE HOOK to where the character stands already, for a skill with a look for that (`ECataclysmVisualMoment::Swung`): place, stun
+	 * and every blow are there at once, and what follows waits for none of it. Answers in how many seconds its boots are seen to land; nought when it does
+	 * not swing.
+	 */
+	float SwingRound(const FVector& From, const FVector& To, const AActor* Hooked);
+	/** What its landing shows, so many seconds later: dust, the movement of the legs, and the blow on whom it landed. */
+	void LandTheSwing(float InSeconds, TConstArrayView<AActor*> Struck);
+	double BootsLandAt = -1.0;
+
 	void DrawTheDeparture(const FVector& From, const FVector& To);
 
 	/** The decoy looks like the user made of embers and burns brighter until it bursts, for a skill with a look for it (`Stands`). */

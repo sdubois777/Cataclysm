@@ -209,6 +209,10 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.Mesh = CATACLYSM_WAR("StandingSword_rut"), .ClosedMoved = FVector(0.0f, 0.0f, -8.0f), .Lasts = 0.1f},
 		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Starts = 0.05f, .Lasts = 0.15f},
 	};
+	// THE WHIP'S HANDLE, rammed upright into the floor. The bladed lash that turns round it is `CataclysmWarCunningLooks.cpp`'s.
+	static const FCataclysmBodyPart WhipPost[] = {
+		{.Mesh = CATACLYSM_WAR("WhipPost_post"), .ClosedMoved = FVector(0.0f, 0.0f, 40.0f), .Lasts = 0.08f},
+	};
 
 	static const TCHAR* const ATrap = TEXT("SkillTrap");
 	static const FCataclysmMinionBody Rows[] = {
@@ -230,6 +234,7 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWall, .Parts = ShieldWall},
 		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWallRound, .Parts = ShieldWallRound},
 		{.SkillRow = TEXT("War_Greatsword_Special"), .TypeName = FCataclysmMinionBodies::StandingSword, .Parts = StandingSword},
+		{.SkillRow = TEXT("War_Whip_Ultimate"), .TypeName = FCataclysmMinionBodies::WhipPost, .Parts = WhipPost},
 	};
 	return Rows;
 }

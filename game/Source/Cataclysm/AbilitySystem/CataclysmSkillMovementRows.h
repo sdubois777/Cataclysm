@@ -14,4 +14,6 @@ namespace CataclysmSkillMovementRows
 	/** War's Warhammer and Greataxe. */
 	TConstArrayView<FCataclysmSkillMovement> WarHeavy();
 	TConstArrayView<FCataclysmSkillMovement> WarClose();
+	/** War's Dagger and Whip. */
+	TConstArrayView<FCataclysmSkillMovement> WarCunning();
 }

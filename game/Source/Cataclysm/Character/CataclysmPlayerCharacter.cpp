@@ -571,7 +571,8 @@ FString ACataclysmPlayerCharacter::WeaponTypeOf(const FCataclysmItem* Weapon)
 bool ACataclysmPlayerCharacter::BeginsAUse(ECataclysmMovementPart Part)
 {
 	return Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round
-		|| Part == ECataclysmMovementPart::FromAStance || Part == ECataclysmMovementPart::ForTheBasic;
+		|| Part == ECataclysmMovementPart::FromAStance || Part == ECataclysmMovementPart::ForTheBasic
+		|| Part == ECataclysmMovementPart::Otherwise;
 }
 
 bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, const FCataclysmSkillMovement* Movement, float SwingSeconds,
@@ -1331,7 +1332,7 @@ float ACataclysmPlayerCharacter::HeightInTheAir(float Share)
 	return FMath::Sin(UE_PI * FMath::Pow(FMath::Clamp(Share, 0.0f, 1.0f), 1.25f));
 }
 
-void ACataclysmPlayerCharacter::FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm)
+void ACataclysmPlayerCharacter::FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm, const FVector& Bow)
 {
 	LandTheBody();
 	const UWorld* const World = GetWorld();
@@ -1344,6 +1345,7 @@ void ACataclysmPlayerCharacter::FlyTheBodyHereFrom(const FVector& From, float Se
 	BoomRestsAt = CameraBoom->TargetOffset;
 	FliesForSeconds = Seconds;
 	FliesHighestCm = HighestCm;
+	FliesInABow = Bow;
 	FlewOffAt = World->GetTimeSeconds();
 	// THIS FRAME TOO, or the body is seen for one picture where it lands.
 	DrawTheBodyInTheAir();
@@ -1364,7 +1366,9 @@ void ACataclysmPlayerCharacter::DrawTheBodyInTheAir()
 	}
 	const FVector StillToGo = FliesFrom * (1.0f - Share);
 	const FVector Up(0.0, 0.0, FliesHighestCm * HeightInTheAir(Share));
-	GetMesh()->SetRelativeLocation(BodyRestsAt + GetActorTransform().InverseTransformVector(StillToGo + Up));
+	// ASIDE FROM THE STRAIGHT LINE, farthest at its middle. THE CAMERA GOES STRAIGHT.
+	const FVector Aside = FliesInABow * (4.0f * Share * (1.0f - Share));
+	GetMesh()->SetRelativeLocation(BodyRestsAt + GetActorTransform().InverseTransformVector(StillToGo + Up + Aside));
 	CameraBoom->TargetOffset = BoomRestsAt + StillToGo;
 }
 

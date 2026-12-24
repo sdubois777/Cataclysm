@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -861,6 +862,8 @@ void ACataclysmGroundZone::Sweep()
 		: Cast<ACataclysmFloorHazardSource>(Source);
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 
+	// ON SO MANY THE CURSE IS SHOWN IN ONE SWEEP, as a blow is on so many of those it strikes.
+	int32 CurseShownOn = 0;
 	// WHAT A SWEEP DOES TO ONE CHARACTER STANDING IN IT, as a function because the zone's owner may be reached too,
 	// below, and by only one half of it: `bDamage` is the damage and `bEffects` is everything else.
 	const auto Reach = [&](AActor* Target, bool bDamage, bool bEffects)
@@ -950,6 +953,12 @@ void ACataclysmGroundZone::Sweep()
 			UCataclysmSkillEffects::ApplyNamedEffect(
 				Source, Target, AppliedEffect, AppliedEffectSeconds,
 				AppliedEffectMagnitude, AppliedEffectDamageType);
+			if (bShowsItsCurse && !InsideLastSweep.Contains(Target) && CurseShownOn < CataclysmSkillVisualRows::StruckAtOnce)
+			{
+				++CurseShownOn;
+				FCataclysmSkillVisuals::BeginWound(*Source, *Target, SkillRowItWasLeftWith, AppliedEffectDamageType, Target->GetActorLocation(),
+												   MakeArrayView(&AppliedEffect, 1), ECataclysmVisualMoment::Cursed, 0.0f, AppliedEffectSeconds);
+			}
 		}
 
 		// AND A SLOW, IF A ROW GIVES THIS ZONE ONE. Ruled 2026-10-06. Beside the curse and not in its place: a zone

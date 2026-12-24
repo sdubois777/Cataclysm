@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
+#include "AbilitySystem/CataclysmWarCunningLooks.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 // For ON_SCOPE_EXIT, which drains the queued deaths after the depth guard ends.
 #include "Misc/ScopeExit.h"
@@ -5152,6 +5153,12 @@ void UCataclysmAbilitySystemComponent::NoteEvaded(const AActor* Attacker, bool b
 	if (MeleeOrRanged.IsValid())
 	{
 		KindOfBlow.AddTag(MeleeOrRanged);
+	}
+
+	// AND SEEN, for one who stands in smoke of its own: the blow tears a hole in that.
+	if (const AActor* const Self = GetAvatarActor(); Self && Attacker)
+	{
+		FCataclysmWarCunningLooks::TearTheSmoke(*Self, *Attacker);
 	}
 
 	ActOnEvent(FName(TEXT("dodge")), &KindOfBlow, /*EventAmount=*/0.0f, /*bLanded=*/true, Attacker);
@@ -12647,7 +12654,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					if (UCataclysmSkillEffects::DealRemainingDamageOverTime(
 							Self, const_cast<AActor*>(EventTarget), Action.Percent, Action.Ailment, /*bEndEach=*/false) > 0)
 					{
-						FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						const UCataclysmSkillTemplate* const Its = SkillARowNames(Action);
+						if (!Its || !Its->DrawWhatBurstOut(*EventTarget, Stood))
+						{
+							FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						}
 					}
 				}
 				NoteTriggerFired(Action);
@@ -13187,7 +13198,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				NoteTriggerFired(Action);
 				if (Action.bKnockBackTarget)
 				{
+					const FVector Stood = Other->GetActorLocation();
 					UCataclysmSkillEffects::ApplyKnockback(Self, Other, Action.Percent * 100.0f);
+					if (const UCataclysmSkillTemplate* const Its = SkillARowNames(Action))
+					{
+						Its->ShowWhomARowPushed(*Other, Stood);
+					}
 				}
 				else if (const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Other))
 				{
