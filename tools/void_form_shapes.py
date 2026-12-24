@@ -8,7 +8,7 @@ pieces of the floor it pushes up; an arm out of a hand is drawn without them. Th
 A TEAR carries only where each corner belongs: the wet edge as (round the slit, round the edge), the light behind it as (round the slit,
 2 + how far in). The material works out the place from the slit's length, its width and how far it is open.
 
-THREADS are four ropes along X, one metre long, then the patch that holds them on the body, then drops. SHARDS are nine splinters that point
+THREADS are four strands along X, one metre long, then the patch that holds them on the body, then drops. SHARDS are nine splinters that point
 along X, then the three craters they stand in. Which one a corner belongs to is the whole part of its first number, so that the material gives
 each a place, a beat and a size of its own. DRIPS are strands that hang down from a hand, an elbow or a chin.
 """

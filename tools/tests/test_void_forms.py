@@ -167,17 +167,23 @@ def test_the_suckers_lie_flat_on_the_arm():
     assert lowest - min(z for face in found[2] + found[4] for (_, _, z), _, _ in face) < 0.15 * shapes.ARM_THICK
 
 
-def test_a_rope_is_wide_enough_for_the_games_camera_and_they_lie_apart():
-    """The picture has 0.75 pixels to a centimetre. Ropes of three pixels, one over the other, with a line of light thinner than a pixel, were
-    drawn as loose grey hair (2026-12-24)."""
-    thin = float(re.search(r"float Fat = Shape\.y \* \(([\d.]+) \+", SCRIPT)[1])
-    apart = float(re.search(r"To\.y = \(k - 1\.5\) \* Shape\.y \* \([\d.]+ \* Fan \+ ([\d.]+) \* Mid", SCRIPT)[1])
-    assert apart > 2 * thin
+def test_a_strand_sticks_wide_is_thin_in_the_middle_and_they_lie_apart():
+    """The picture has 0.75 pixels to a centimetre. Four ropes of three pixels, one over the other, with a line of light thinner than a pixel, were
+    drawn as loose grey hair; thick in the middle they were blades (2026-12-24)."""
+    thin, wrist, on_the_skin = map(float, re.search(r"float Fat = ([\d.]+) \+ ([\d.]+) \* exp\(-Off / 8\) \+ ([\d.]+) \* exp", SCRIPT).groups())
+    apart = float(re.search(r"To\.y = Side \* Shape\.y \* \([\d.]+ \* Fan \+ \(Torn \? [\d.]+ : ([\d.]+) \* Mid\)", SCRIPT)[1])
+    assert thin + wrist + on_the_skin > 3 * thin and apart > 2 * thin
     asked = [float(size) for size in re.findall(r"Form\(EForm::Threads, .*?, 0\.0f, ([\d.]+)f, [\d.]+f\)", ROWS)]
-    assert len(asked) == 5 and all(2 * thin * size * 0.75 > 3.7 for size in asked), asked
-    skin = re.search(r'^THREAD_SKIN = WET \+ """(.*?)"""', SCRIPT, re.MULTILINE | re.DOTALL)[1]
-    low, high = map(float, re.search(r"smoothstep\((0\.\d+), (0\.\d+), Lights\)", skin).groups())
-    assert low <= 0.95 and "smoothstep" not in skin.split("Glow =")[1].split("Lights)", 1)[1]
+    assert len(asked) == 5 and all(2 * thin * size * 0.75 > 1.9 for size in asked), asked
+    # ITS LINE OF LIGHT fades where the strand is too thin for it.
+    assert "smoothstep(1.2, 3.0, Told.w)" in SCRIPT and "Told.w = Fat;" in SCRIPT
+
+
+def test_the_slimes_folds_are_laid_on_from_two_sides():
+    # THE LINE THAT IS TAKEN OUT has to be there, or the folds are the slanting ones again and nothing says so.
+    line = re.search(r'^FOLDS = "(.*)\\n"$', SCRIPT, re.MULTILINE)[1]
+    assert SCRIPT.count(line) == 2
+    assert '"Own": carried(g, g.node(unreal.MaterialExpressionPreSkinnedNormal))' in SCRIPT
 
 
 def test_the_game_and_the_material_mean_the_same_bundle_of_shards():
@@ -191,7 +197,7 @@ def test_the_slime_on_the_body_moves_it_by_less_than_half_a_centimetre():
     moves = re.search(r'^COAT_MOVES = COAT \+ """(.*?)"""', SCRIPT, re.MULTILINE | re.DOTALL)[1]
     at_rest, sways = map(float, re.search(r"return N \* On \* \(([\d.]+) \+ ([\d.]+) \* sin\(", moves).groups())
     assert at_rest + sways < 0.5
-    assert "Violet" not in re.search(r'^COAT_SKIN = WET_ONLY \+ COAT \+ """(.*?)"""', SCRIPT, re.MULTILINE | re.DOTALL)[1]
+    assert "Violet" not in re.search(r'^COAT_SKIN = WET_ONLY\.replace\(FOLDS, COAT_FOLDS\) \+ COAT \+ """(.*?)"""', SCRIPT, re.MULTILINE | re.DOTALL)[1]
 
 
 @pytest.mark.parametrize(("name", "axis"), [("SM_Void_Tear", 1), ("SM_Void_Hole", 2)])

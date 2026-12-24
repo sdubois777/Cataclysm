@@ -190,42 +190,50 @@ else
 Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + clamp(Shape.x, 0, 1000) / 1000, R);
 return To - P;
 """
-#: ROPES OF STRETCHED TAR HOLD AN ENEMY WHERE THIS STANDS and run along X to the place it is dragged to. They shoot out and hang through; then they
-#: are pulled straight, and the patch that holds them on the body slides with it to the other end, faster and faster. `Shape` is the way's length
-#: and how thick a rope is. FOUR ROPES, THE PATCH, THEN DROPS that fall from the ropes.
+#: STRANDS OF STRETCHED TAR HOLD AN ENEMY WHERE THIS STANDS and run along X to the place it is dragged to. They shoot out and hang through; then they
+#: are pulled nearly straight, and the patch that holds them on the body slides with it to the other end, faster and faster. `Shape` is the way's
+#: length and how thick a strand is where it holds. THREE STRANDS, A FOURTH THAT IS TORN and hangs from the body, THE PATCH, THEN DROPS that fall.
 PULL = AGE + """
 float Which = min(floor(UV.x), 10), s = P.x / 100, k = Which;
+// MORE CORNERS AT BOTH ENDS, where a strand widens within a hand's breadth.
+s -= 0.13 * sin(6.2831853 * s);
 float Drop = Which - 5, Fell = 0;
 if (Drop >= 0)
 {
     float Falls = Now / 0.55 + frac(Drop * 0.37 + Seed * 5);
-    k = fmod(Drop, 4);
+    k = fmod(Drop, 3);
     s = 0.2 + 0.6 * frac(sin(floor(Falls) * 12.9 + Drop * 78.2) * 437.5);
     Fell = frac(Falls);
 }
 float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453) - 0.5;
+bool Torn = k > 2.5;
 float Shot = saturate(t / 0.09 - k * 0.22);
 float Pull = When.y > 0 ? saturate((t - 0.14) / max(When.y - 0.26, 0.08)) : 0;
 Pull *= Pull;
 float Loose = When.y > 0 ? 1 - smoothstep(0.12, 0.24, t) : 0.5;
 float Long = Shape.x, From = Pull * Long, Mid = 4 * s * (1 - s), Fan = pow(saturate(1 - s), 1.6);
-float Begins = min(From + 6, Long);
-float3 To = float3(lerp(Begins, lerp(Begins, Long, Shot), s), 0, 0);
-// APART IN THE MIDDLE by more than a rope is thick, or four of them were drawn as one bundle of hair (2026-12-24).
-To.y = (k - 1.5) * Shape.y * (0.55 * Fan + 1.15 * Mid + 0.12) + Lot.x * 5 * Fan + Mid * (Loose * 14 * Lot.z + 1.2 * sin(Now * 5 + k * 2));
-To.z = (k == 1 || k == 2 ? 1.0 : -0.7) * Shape.y * (1.1 * Fan + 0.12) - Mid * Loose * (14 + 13 * k + 14 * Lot.z) * saturate(Long / 220) + Mid * 1.2 * sin(Now * 7 + k);
+float Begins = min(From + 6, Long), Ends = lerp(Begins, Torn ? min(Begins + min(0.3 * Long, 46), Long) : Long, Shot);
+float3 To = float3(lerp(Begins, Ends, s), 0, 0);
+// APART IN THE MIDDLE by more than a strand is thick, or they were drawn as one bundle of hair (2026-12-24).
+float Side = Torn ? 1.5 : k - 1;
+To.y = Side * Shape.y * (0.75 * Fan + (Torn ? 0.5 : 1.25 * Mid) + 0.10) + Lot.x * 4 * Fan + Mid * (Loose * 14 * Lot.z + 1.2 * sin(Now * 5 + k * 2));
+To.z = (k == 1 ? 0.9 : -0.5) * Shape.y * Fan - (Torn ? 62 * s * s + 5 * s * sin(Now * 6) : Mid * (5 + 2 * k + Loose * (14 + 15 * k + 14 * Lot.z)) * saturate(Long / 220)) + Mid * sin(Now * 7 + k);
 float About = (UV.x - Which) / 0.96 * 6.2831853, Goes = saturate(Left / 0.12);
 On = float2(Which + About / 6.2831853, s * Long / 60);
 Told = float4(See, t, Which, 1);
 if (Which < 3.5)
 {
-    // THICK WHERE IT HOLDS, thin in the middle, with a few heavy places that run along it.
-    float Heavy = pow(saturate(sin(s * (13 + 6 * Lot.x) + k * 2 - Now * 1.6)), 4);
-    float Fat = Shape.y * (0.36 + 0.62 * pow(saturate(1 - s), 12) + 0.35 * pow(saturate(s), 9) + 0.30 * Heavy) * (1 + 0.4 * Lot.z) * Goes * saturate(Shot * 6);
+    // AS THICK AS A WRIST WHERE IT STICKS, spread out on the skin; within 20 cm as thin as a finger; thick again in the hand that pulls.
+    float Way = max(Ends - Begins, 1), Off = max(s * Way - 8, 0), Before = (1 - s) * Way;
+    float Fat = 0.19 + 0.27 * exp(-Off / 8) + 0.30 * exp(-Off * Off / 14) + (Torn ? 0.14 * exp(-Before * Before / 30) : 0.26 * exp(-Before / 9));
+    // ONE HEAVY PLACE that runs along it.
+    Fat += Torn ? 0 : 0.09 * pow(saturate(sin(s * (9 + 5 * Lot.x) + k * 2 - Now * 1.6)), 6);
+    Fat *= Shape.y * (1 + 0.3 * Lot.z) * Goes * saturate(Shot * 6);
     // DRAWN TOGETHER AT BOTH ENDS, or one looks into a cut pipe.
     Fat *= s < 0.001 || s > 0.999 ? 0.15 : 1;
     Bent = float3(0, cos(About), sin(About));
     To += Bent * Fat;
+    Told.w = Fat;
 }
 else if (Which < 4.5)
 {
@@ -291,10 +299,12 @@ float Fat = 0.5 * Shape.y * (0.28 + 1.1 * pow(1 - s, 4) + 0.75 * exp(-pow((s - 0
 Bent = float3(cos(About), sin(About), 0);
 float3 To = float3((Lot.x - 0.5) * 6 + 2.5 * s * s * sin(Now * 3 + k), (Lot.z - 0.5) * 6 + 2.5 * s * s * cos(Now * 2.6 + k), -Long * s) + float3(P.xy * Fat, 0);
 On = float2(k + About / 6.2831853, s * Long / 40);
-Told = float4(See, t, 0, 1);
+Told = float4(See, t, 0, Fat);
 return To - P;
 """
 #: THE WET BLACK SKIN of every form, its height bent into the light as in `generate_ground_looks.py`. `Pale` is what is not quite black.
+#: The line of `WET_ONLY` that says how high its folds are here and a pixel further.
+FOLDS = "float H = HIGH(On), Hx = HIGH(On + Ux) - H, Hy = HIGH(On + Uy) - H;\n"
 WET_ONLY = """
 float2 Ux = DDX(On), Uy = DDY(On);
 const float2 Moved = float2(0.31, 0.17);
@@ -426,16 +436,17 @@ if (Told.z > 0.5)
 }
 return Skins;
 """
-#: TAR: smooth, without any fibre, one wet bright line along its upper side and a pale edge, so that it is seen on a dark floor. The patch on the body
+#: TAR: smooth, without any fibre, one narrow wet line along its upper side where it is thick enough to show one. The patch on the body
 #: has the slime's own skin.
 THREAD_SKIN = WET + """
 bool Patch = Told.z > 3.5 && Told.z < 4.5;
 Skin = normalize(lerp(Nn, Skin, Patch ? 0.45 : 0));
-Rough = 0.28;
+Rough = 0.30;
+Spec = 0.35;
 float Lights = saturate(dot(Skin, normalize(V + normalize(float3(-0.25, 0.1, 1.0)) * 1.1)));
-// A THIRD OF THE ROPE WIDE, brighter and darker only slowly along it: a sharp line under a pixel wide, broken by the noise, was drawn as loose dots.
+// ONE NARROW WET LINE, only where the strand is thick enough for it: under a pixel wide it was drawn as loose dots. `Told.w` is how thick it is.
 float Runs = 0.55 + 0.45 * sin(On.y * 7.3 + Told.z * 2.1 - Now * 1.3);
-Glow = float3(0.72, 0.76, 0.85) * (0.46 * smoothstep(0.945, 0.995, Lights) * Runs * Runs + 0.012 * pow(Lights, 5)) * Sheen;
+Glow = float3(0.72, 0.76, 0.85) * (0.62 * smoothstep(0.970, 0.996, Lights) * Runs * Runs * (Patch ? 0.7 : smoothstep(1.2, 3.0, Told.w)) + 0.010 * pow(Lights, 4)) * Sheen;
 return float3(0.006, 0.005, 0.007);
 """
 #: BLACK GLASS: each face takes the light as a whole, some bright and some black, and its broken edges glint white in places. What little violet
@@ -526,13 +537,24 @@ COAT_MOVES = COAT + """
 float On = smoothstep(0.0, 5.0, In);
 return N * On * (0.28 + 0.12 * sin(P.z * 0.21 + P.x * 0.13 + Now * 1.7));
 """
-#: LAID ON FROM THE SIDE AND FROM THE FRONT TOGETHER, because the body's own picture is cut up into pieces; drawn out in height, and it runs down.
+#: LAID ON IN ONE SLANTING WAY, for its torn edge only, because the body's own picture is cut up into pieces; drawn out in height, and it runs down.
 COAT_ON = "return float2((P.x + 0.7 * P.y) / 30, (P.z + 0.2 * P.y) / 78 + Now * 0.035);"
+#: ITS FOLDS ONCE FROM THE SIDE AND ONCE FROM THE FRONT, whichever the skin faces (`Own`, before the bones move it). Laid on in one slanting way
+#: they were drawn out sideways wherever the skin lay across it, and ran round trunk and arms like wound cord (2026-12-24).
+COAT_FOLDS = """
+float Faces = smoothstep(0.35, 0.65, abs(Own.x) / (abs(Own.x) + abs(Own.y) + 0.001));
+float3 Rx = DDX(P), Ry = DDY(P);
+#define FOLD(U, X, Y) (Noise.SampleGrad(NoiseSampler, U, X, Y).r + 0.5 * Noise.SampleGrad(NoiseSampler, (U) * float2(3, 2) + Moved, (X) * 3, (Y) * 3).r)
+#define DOWN(Q, W) float2((Q).W / 24, ((Q).z + 5 * sin((Q).W * 0.23)) / 95 + Now * 0.035)
+#define LAID(Q, W) FOLD(DOWN(Q, W), float2(Rx.W / 24, Rx.z / 95), float2(Ry.W / 24, Ry.z / 95))
+#define ROUND(Q) lerp(LAID(Q, x), LAID(Q, y), Faces)
+float H = ROUND(P), Hx = ROUND(P + Rx) - H, Hy = ROUND(P + Ry) - H;
+"""
 #: NOTHING VIOLET ON IT: deep black, strong wet lights and a grey-blue edge.
-COAT_SKIN = WET_ONLY + COAT + """
+COAT_SKIN = WET_ONLY.replace(FOLDS, COAT_FOLDS) + COAT + """
 float Ragged = In + (Noise.SampleGrad(NoiseSampler, On * 1.7 + 0.3, Ux * 1.7, Uy * 1.7).r - 0.5) * 11;
 Cover = smoothstep(0.0, 0.9, Ragged);
-float Runs = smoothstep(0.35, 0.75, Noise.SampleGrad(NoiseSampler, On * float2(1.6, 0.5), Ux * 1.6, Uy * 0.5).r);
+float Runs = smoothstep(0.35, 0.75, H / 1.5);
 Rough = 0.10 + 0.16 * (1 - Runs);
 Skin = normalize(lerp(Nn, Skin, 0.6));
 float Lights = saturate(dot(reflect(-V, Skin), normalize(float3(0.1, -0.25, 0.95))));
@@ -709,7 +731,8 @@ def coat(noise) -> None:
     g.out(code(g, COAT_MOVES, where | {"Now": now, "P": place, "N": facing, "Own": g.node(unreal.MaterialExpressionPreSkinnedNormal)}, THREE),
           unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     on = code(g, COAT_ON, {"P": place, "Now": now}, TWO)
-    look = code(g, COAT_SKIN, asked | {"Now": now, "P": carried(g, place), "On": carried(g, on), "N": facing, "V": g.node(unreal.MaterialExpressionCameraVectorWS),
+    look = code(g, COAT_SKIN, asked | {"Now": now, "P": carried(g, place),
+                                       "Own": carried(g, g.node(unreal.MaterialExpressionPreSkinnedNormal)), "On": carried(g, on), "N": facing, "V": g.node(unreal.MaterialExpressionCameraVectorWS),
                                        "Where": g.node(unreal.MaterialExpressionWorldPosition,
                                                        world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
                                        "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
