@@ -12,6 +12,10 @@ namespace CataclysmSkillVisualsWarFile
 	using ESize = ECataclysmVisualSize;
 	using CataclysmSkillVisualRows::StruckAtOnce;
 
+	// A SIGN OF ONE CONDITION stays for as long as the enemy carries that, whoever laid it.
+	constexpr const TCHAR* WhileItBleeds = TEXT("Keyword.DoT.Bleed");
+	constexpr const TCHAR* WhileItIsSlowed = TEXT("Status.Debuff.Cripple");
+
 	// All of them our own, built by `tools/generate_war_effects.py`.
 	constexpr const TCHAR* Drops = TEXT("/Game/Effects/Systems/Skills/NS_War_Drops.NS_War_Drops");
 	constexpr const TCHAR* Jump = TEXT("/Game/Effects/Systems/Skills/NS_War_Jump.NS_War_Jump");
@@ -77,12 +81,12 @@ namespace CataclysmSkillVisualsWarFile
 		{TEXT("War_Sword_Heavy"), EMoment::Way, Thrust, ESize::Length, ThrustLengthCm, 2},
 		{TEXT("War_Sword_Heavy"), EMoment::Hit, Torn, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Sword_Heavy"), EMoment::LineAhead, Splinters, ESize::Length, AheadLengthCm, 4},
-		{TEXT("War_Sword_Heavy"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_Sword_Heavy"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce, WhileItBleeds},
 
 		// Bladestorm: one torn wheel of steel for each turn.
 		{TEXT("War_Sword_Ultimate"), EMoment::Way, Storm, ESize::Length, StormLengthCm, 3},
 		{TEXT("War_Sword_Ultimate"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
-		{TEXT("War_Sword_Ultimate"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_Sword_Ultimate"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce, WhileItBleeds},
 		{TEXT("War_Sword_Ultimate"), EMoment::Flight, Flies, ESize::Body, BodyCm, 12},
 
 		// Lunge: a trail of dust, and a thrust that stops dead.
@@ -92,8 +96,8 @@ namespace CataclysmSkillVisualsWarFile
 		// Skirmish: the sword that flies and the one that sticks are models; the foot that drags leaves a groove.
 		{TEXT("War_Sword_Special"), EMoment::Flight, Flies, ESize::Body, BodyCm, 12},
 		{TEXT("War_Sword_Special"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
-		{TEXT("War_Sword_Special"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce},
-		{TEXT("War_Sword_Special"), EMoment::Wound, Drags, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_Sword_Special"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce, WhileItBleeds},
+		{TEXT("War_Sword_Special"), EMoment::Wound, Drags, ESize::Body, BodyCm, StruckAtOnce, WhileItIsSlowed},
 
 		// THE SHIELD. Braced Guard: each blow stops dead, and the next hit lets go what they left.
 		{TEXT("War_Shield_Support"), EMoment::Blocked, Stop, ESize::Body, BodyCm, 6},

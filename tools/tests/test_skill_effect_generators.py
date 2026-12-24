@@ -95,7 +95,8 @@ def test_what_ends_by_itself_and_what_lasts():
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds",
                      *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
                                                          "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Lance", "Skewer", "Skewered", "Bar",
-                                                         "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle")),
+                                                         "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
+                                                         "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
                      "NS_War_Device_Holds"}
 
@@ -138,7 +139,13 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # The edge of a gadget's aura lies there quietly; what flashes is the buff that arrives in it.
             ("NS_War_Device_Holds", "NS_War_Device_Given"),
             # A blow blocked by Fortress stops dead and is thrown back.
-            ("NS_War_Stop", "NS_War_Flung"))
+            ("NS_War_Stop", "NS_War_Flung"),
+            # The Wand, the Whip and the aura: what flies, winds or stays has its flash on the enemy it reaches.
+            ("NS_Spark_Demonic", "NS_Prick_Demonic"), ("NS_Sign_Demonic", "NS_Hex_Demonic", "NS_HexSpark_Demonic", "NS_Taken_Demonic"),
+            ("NS_Crooked_Demonic", "NS_BlackThread_Demonic", "NS_Prick_Demonic"), ("NS_Branded_Demonic", "NS_BrandFall_Demonic", "NS_ThreadsPull_Demonic"),
+            ("NS_SmokeShape_Demonic", "NS_WakeGround_Demonic", "NS_Prick_Demonic"), ("NS_Decoy_Demonic", "NS_Rupture_Demonic"),
+            ("NS_Whisper_Demonic", "NS_Prick_Demonic"), ("NS_Coils_Demonic", "NS_CoilSnap_Demonic", "NS_CoilCatch_Demonic"), ("NS_HaulCord_Demonic", "NS_Heap_Demonic"),
+            ("NS_Tether_Demonic", "NS_LashTip_Demonic", "NS_Welt_Demonic"), ("NS_HellRing_Demonic", "NS_Inside_Demonic", "NS_Taken_Demonic"))
 ALONE = [(name,) for name in SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
@@ -204,7 +211,7 @@ def drawn_by_radius_in(played: str):
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=", 1) for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
-        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 

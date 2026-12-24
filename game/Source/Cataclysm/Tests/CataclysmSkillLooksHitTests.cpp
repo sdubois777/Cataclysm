@@ -245,6 +245,12 @@ namespace CataclysmSkillLooksHitTest
 				Use();
 				Result.bUsedTwice = true;
 			}
+			// A CHARGE THAT IS WALKED searches the way the body went, and the test world's clock moves no body.
+			if (Skill && Skill->Params.MovementMode == ECataclysmMovementMode::Charge && Skill->Params.Duration > 0.0f)
+			{
+				User.Character->SetActorLocation(User.Character->GetActorLocation()
+												 + UCataclysmMovementSkill::AdvanceDirectionFor(User.Character) * 0.5f * M);
+			}
 			CataclysmTestWorld::RunClock(World, Part);
 			for (float Flown = 0.0f; Flown < Part; Flown += 0.02f)
 			{

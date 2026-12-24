@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Demonic Wand, the Whip and the aura have effects and movements of their own, which completes the Demonic Cataclysm's eleven weapons
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons and the aura with the first three points here.
+
+**RULED by the coordinating session:**
+- **A trap or a gadget swings nothing and lifts no arm**, so what begins the look comes out of the device: Whisper's thread of smoke runs from the device
+  to the enemy.
+- **What stays on the player's own body is strong for half a second and then quiet**: Coil of Embers' two coils and Conflagration's ring. The ring's flames
+  never stand in front of an enemy's warning.
+- **The whip's lash is as long as it strikes** at any attack range.
+- **A sign of a condition stays for as long as the enemy carries that condition**, whoever laid it, and no other condition keeps it. **What belongs to
+  one skill** (the hex's letter, Anathema's brand) **stays exactly as long as that skill's own curse**, though another skill keeps a curse of the same
+  kind on the enemy. A new use begins it anew. This holds for all four Cataclysms.
+- **Up to 24 of Tether's chains are seen at once**, and one that found no room is drawn as soon as there is some. Before, a second use of the enchanted
+  Tether took the chains off the first, whose enemies were still held.
+- **A charge that is walked shows its blow on each enemy as it strikes them, and its arrival once**, at the end of the way out (Cinder Rush, Inexorable,
+  War's Shield Charge). Before, nobody it struck showed anything.
+
+**JUDGED by the session that builds the effects:**
+- **On the way back of a charge that drifts back, whoever is struck shows it as on the way out**, because the general burst is off for such a skill.
+- **An aura's ring grows and shrinks with its reach while it is on.** Before, it kept the size it had when the aura was switched on.
+- **Six moments are new for every damage type**: a line held between two bodies, a curse handed on, a burn that splashes, a buff that throws an enemy
+  out, a shot caught by a buff, and a decoy that stands. Demonic is the only type with looks for them so far.
+- **The Wand's fire is the dark red of a curse, and its letters stand for no alphabet and no known symbol.**
+- **Searing Lash is not drawn wider with area of effect**, because area of effect changes nothing about what it strikes. Attack range does.
+- **The Gathering's heap is drawn as large as the heap is**, about two metres, and not as wide as the 14 metres it gathers from.
+- **Foul Wake's after-image looks like the player made of embers**, in the pose in which the player left. Without the enchantment that figure falls to ash.
+- **The Whip's basic attack uses the two cracks the Void's looks already made**, because the owner approved the same two movements for both.
+
+---
+
 ## 2026-12-23 — The Demonic Staff and Sword have effects and movements of their own, and a fire that is taken, sent on or obeyed is seen
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines

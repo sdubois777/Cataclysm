@@ -224,7 +224,7 @@ A skill that slows, bleeds, stuns, staggers or pins always shows its sign, also 
   that put them on, plates while its armor is reduced. No other condition keeps one.
 - **Plates are added up**, at most eight: three for Rending Strike, one for each strike of Bladestorm, two inside Blood and Iron. Each skill's plates fall when
   its own time is over. With no armor left all fall at once, and none hangs until some is back.
-- **Skirmish's sword** belongs to that skill and falls out after its own seconds.
+- **Skirmish's sword** belongs to that skill and falls out after its own seconds, which a longer duration makes more.
 - **A creature that cannot kneel** (the Lich, a Risen, the Wraith) stops where it is, sags forward and stands still. One that floats or wears a robe to the
   floor sinks a hand's width as well.
 
@@ -740,6 +740,36 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown | looks: the killed enemy's last fire flies into the sword, which glows for a moment. |
 | Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each | same look, because each next dash has its own streak of sparks and its own burst. |
 | Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle | looks: each burst is a cone of fire that points away from you. |
+
+### Demonic Wand
+
+| Enchantment | What it changes |
+|---|---|
+| Each burn tick on a hexed enemy splashes 20% of its damage to enemies within 3 meters | looks: at each tick a spark flies from the hexed enemy to each one the splash reaches. |
+| Malefice has 100% Shred chance, so it always has a curse to copy | same look, because the black threads already show the curse that is copied. |
+| Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach | looks: the bolt bends in the air, and its trail draws the bend behind it. |
+| Anathema hauls every enemy it damns into a heap at your feet, so the mad attack one another | looks: black threads run to every enemy it damns and drag it in. |
+| Foul Wake leaves a burning after-image at your start that every enemy within 8 meters attacks for 3 seconds, then it bursts for 80% weapon damage | looks: the shape does not sink. It stands and burns brighter for the 3 seconds, then bursts as wide as it strikes. |
+| Madness spreads: every 2 seconds it passes from a mad enemy to one more enemy within 4 meters, up to 3 | looks: the thread of red smoke goes on from one enemy's ear to the next. |
+
+### Demonic Whip
+
+| Enchantment | What it changes |
+|---|---|
+| While Coil of Embers lasts, an enemy projectile that comes within 3 meters of you is caught in the coils and thrown back at the nearest enemy within 15 meters for 40% weapon damage | looks: a coil closes round the shot where it is caught, before it flies back. |
+| Searing Lash cracks behind you as well, for 70% of its damage | looks: a second lash cracks out behind you. |
+| Searing Lash has 100% Weaken chance | same look, because the game's own sign over a weakened enemy shows it. |
+| The Gathering gathers the heap at the aimed point up to 12 meters away instead of at your feet | looks: the burning cords run to the aimed point instead of to you, and the smoking heap lies there. |
+| Reel can be thrown at an enemy: you stay put and haul it to you, dragging everything between | looks: you stand, throw the whip and pull with both arms, and a burning cord drags each enemy in. |
+| Tether binds up to 3-4 enemies into one burning web instead of 2 | looks: a burning chain hangs between each two of them. |
+| Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | same look, because red smoke comes from the eyes of whoever is mad. |
+
+### Demonic aura, with any weapon
+
+| Enchantment | What it changes |
+|---|---|
+| When a burning enemy dies inside your Conflagration, its burn passes to 2-3 enemies instead of 1 | looks: a flame leaps from it to each of them. |
+| Your Conflagration has 100% Cripple chance against every enemy it burns | same look, because the game's own sign over a crippled enemy shows it. |
 
 ### Demonic Warhammer
 

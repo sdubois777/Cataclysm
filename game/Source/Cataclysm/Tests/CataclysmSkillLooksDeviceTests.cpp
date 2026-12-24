@@ -152,7 +152,7 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 {
 	using namespace CataclysmDeviceLooksTest;
 	int32 Casts = 0, Wounds = 0, Buffs = 0;
-	for (const TCHAR* Weapon : {TEXT("Dagger"), TEXT("Warhammer"), TEXT("Greataxe")})
+	for (const TCHAR* Weapon : {TEXT("Dagger"), TEXT("Warhammer"), TEXT("Greataxe"), TEXT("Wand"), TEXT("Whip")})
 	{
 		for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::BasicAttack, ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special,
 												 ECataclysmAbilitySlot::Support, ECataclysmAbilitySlot::Ultimate})

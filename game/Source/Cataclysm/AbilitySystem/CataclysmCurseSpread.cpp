@@ -146,7 +146,7 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 		if (Passed && LaidBy.IsValid())
 		{
 			Passed->LaidBy = LaidBy;
-			LaidBy->DrawItsCurseOn(Next[0]);
+			LaidBy->DrawItsCurseOn(Next[0], LaidBy->SecondsOfACopyOn(Next[0]));
 			LaidBy->DrawItsOwnEffects(ECataclysmVisualMoment::TornFree, Dying->GetActorLocation(), Next[0]->GetActorLocation(), Next[0]);
 		}
 

@@ -27,6 +27,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestLooks.h"
@@ -247,6 +248,55 @@ CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornSwordTest, "Cataclysm.WarWorn.Skirmishs
 	TestEqual(TEXT("**THE CLODS STAY FOR AS LONG AS IT IS SLOWED**"), Now().Clods, 2);
 	Its->RemoveLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
 	TestEqual(TEXT("and drop off with the slow"), Now().Clods, 0);
+	return true;
+}
+
+/** What the shared drawing tells of a longer effect reaches the sword; and each lasting effect of War's Sword names the condition it shows. */
+CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornLongerTest, "Cataclysm.WarWorn.ALongerEffectKeepsTheSwordLongerAndDropsAndGrooveEachNameTheirCondition")
+{
+	using namespace CataclysmWarWornTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks.Add(&FCataclysmWarLooks::Look());
+	const FWarUser User(World, TEXT("Sword"));
+	ACataclysmEnemyCharacter* const Enemy = EnemyAhead(World);
+	if (!TestTrue(TEXT("set-up"), User.System && Enemy))
+	{
+		return false;
+	}
+	const FGameplayTag Slow = UCataclysmDebuffs::CrippleTag();
+	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
+	UCataclysmTargeting::AbilitySystemOf(Enemy)->AddLooseGameplayTag(Slow);
+	const auto HasTheSword = [&]()
+	{
+		FCataclysmWarWorn::Refresh(*Enemy);
+		return FCataclysmWarWorn::On(*Enemy).bSword;
+	};
+	FCataclysmSkillVisuals::BeginWound(*User.Character, *Enemy, TEXT("War_Sword_Special"), TEXT("War"), User.Character->GetActorLocation(),
+									   MakeArrayView(&Slow, 1), ECataclysmVisualMoment::Wound, /*AtMostSeconds=*/0.0f, /*LaidSeconds=*/6.0f);
+	CataclysmTestWorld::RunClock(World, 5.0f);
+	TestTrue(TEXT("**AFTER FIVE OF ITS SIX SECONDS THE SWORD STILL STICKS**"), HasTheSword());
+	CataclysmTestWorld::RunClock(World, 1.3f);
+	TestFalse(TEXT("and it has fallen out after them"), HasTheSword());
+
+	int32 Drops = 0;
+	int32 Grooves = 0;
+	for (const FCataclysmSkillVisual& Row : FCataclysmSkillVisuals::Table())
+	{
+		const FString Path(Row.Path);
+		const bool bDrops = Path.EndsWith(TEXT(".NS_War_Drops"));
+		if (!bDrops && !Path.EndsWith(TEXT(".NS_War_Drags")))
+		{
+			continue;
+		}
+		++(bDrops ? Drops : Grooves);
+		const TArray<FGameplayTag> Keeps = FCataclysmSkillVisuals::WhatKeeps(Row, {Bleed, Slow});
+		TestTrue(*FString::Printf(TEXT("%s of %s stays with its own condition alone"), *FPaths::GetBaseFilename(Path), Row.SkillRow),
+				 Keeps.Num() == 1 && Keeps[0].IsValid() && Keeps[0] == (bDrops ? Bleed : Slow));
+	}
+	TestEqual(TEXT("three skills leave drops"), Drops, 3);
+	TestEqual(TEXT("one leaves a groove"), Grooves, 1);
 	return true;
 }
 

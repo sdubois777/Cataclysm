@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -337,6 +338,90 @@ namespace CataclysmSkillFilm
 				TEXT("Positive_Vesselstep_s_burning_ground_follows_the_creature"));
 			Add({TEXT("worn_thrown"), 5.0f, FAt(0.0, -400.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 420.0)}},
 				TEXT("Positive_Summon_Imp_is_thrown_the_imp_lands_at_the_aimed"));
+			return All;
+		}
+		if (Weapon == TEXT("Wand"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> Four = {FStand{FAt(0.0, 300.0), -90.0f}, FStand{FAt(230.0, 460.0), 180.0f}, FStand{FAt(-220.0, 430.0), 0.0f},
+														FStand{FAt(60.0, 640.0), -90.0f}};
+			const std::initializer_list<FStand> Around = {FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(420.0, 200.0), 180.0f}, FStand{FAt(-400.0, 220.0), 0.0f},
+														  FStand{FAt(300.0, -260.0), 90.0f}, FStand{FAt(-280.0, -240.0), 90.0f}, FStand{FAt(0.0, 640.0), -90.0f}};
+			const std::initializer_list<FStand> InTheRing = {FStand{FAt(0.0, 280.0), -90.0f}, FStand{FAt(260.0, 120.0), 180.0f}, FStand{FAt(-250.0, 160.0), 0.0f},
+															 FStand{FAt(120.0, -270.0), 90.0f}, FStand{FAt(0.0, 640.0), -90.0f}};
+			// THE HEXED ONE BURNS, so its fire leaps on.
+			Add({TEXT("hex_of_cinders"), 5.0f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 300.0)}});
+			Happens({{0.1f, EHappens::Burns, 0}});
+			Add({TEXT("malefice"), 3.4f, FAt(0.0, -400.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 300.0)}});
+			Happens({{0.1f, EHappens::IsCursed, 0}});
+			// ONE OF THE DAMNED DIES, so its curse goes on.
+			Add({TEXT("anathema"), 6.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 330.0)}});
+			Happens({{4.0f, EHappens::Weakened, 0}});
+			Add({TEXT("foul_wake"), 5.0f, FAt(0.0, 100.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 280.0), -90.0f}, FStand{FAt(200.0, 220.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, -600.0)}});
+			Add({TEXT("whisper_of_madness"), 4.6f, FAt(0.0, -400.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 300.0)}});
+			Add({TEXT("basic"), 3.4f, FAt(0.0, -400.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 300.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.8f, ESlot::BasicAttack}});
+			// THE AURA IS SWITCHED OFF AGAIN before the scene ends. The user walks in it, and one that burns dies in it.
+			Add({TEXT("conflagration"), 7.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InTheRing,
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}, FAct{2.4f, ESlot::None, FAt(0.0, 4000.0), 0.4f}, FAct{6.2f, ESlot::Aura, FAt(0.0, 200.0)}});
+			Happens({{4.0f, EHappens::Weakened, 0}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_splash"), 5.0f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 300.0)}},
+				TEXT("Positive_Each_burn_tick_on_a_hexed_enemy_splashes_20_of"));
+			Happens({{1.4f, EHappens::Burns, 0}});
+			Add({TEXT("worn_seeks"), 3.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, {FStand{FAt(330.0, 420.0), 180.0f}, FStand{FAt(140.0, 620.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 400.0)}}, TEXT("Positive_Malefice_seeks_it_turns_toward_the_nearest_curs"));
+			Happens({{0.1f, EHappens::IsCursed, 0}});
+			Add({TEXT("worn_heap"), 5.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 330.0)}},
+				TEXT("Positive_Anathema_hauls_every_enemy_it_damns_into_a_heap"));
+			Add({TEXT("worn_after_image"), 6.0f, FAt(0.0, 100.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 320.0), -90.0f}, FStand{FAt(240.0, 240.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, -600.0)}}, TEXT("Positive_Foul_Wake_leaves_a_burning_after_image_at_your_s"));
+			Add({TEXT("worn_spreads"), 8.0f, FAt(0.0, -400.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 300.0)}},
+				TEXT("Positive_Madness_spreads_every_2_seconds_it_passes_from"));
+			Add({TEXT("worn_passes_to_more"), 7.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InTheRing,
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}, FAct{6.2f, ESlot::Aura, FAt(0.0, 200.0)}},
+				TEXT("Positive_When_a_burning_enemy_dies_inside_your_Conflagrat"));
+			Happens({{4.0f, EHappens::Weakened, 0}});
+			return All;
+		}
+		if (Weapon == TEXT("Whip"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> InFront = {FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(90.0, 420.0), 180.0f}, FStand{FAt(-60.0, 200.0), 0.0f}};
+			const std::initializer_list<FStand> FarAround = {FStand{FAt(0.0, 600.0), -90.0f}, FStand{FAt(620.0, 200.0), 180.0f}, FStand{FAt(-600.0, 220.0), 0.0f},
+															 FStand{FAt(420.0, -400.0), 90.0f}, FStand{FAt(-380.0, -420.0), 90.0f}, FStand{FAt(300.0, 760.0), -90.0f}};
+			const std::initializer_list<FStand> TwoApart = {FStand{FAt(160.0, 400.0), -90.0f}, FStand{FAt(-160.0, 400.0), -90.0f}};
+			// THE COILS THROW OUT WHO STANDS CLOSE, and the user walks on in them.
+			Add({TEXT("coil_of_embers"), 6.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 200.0), -90.0f}, FStand{FAt(180.0, 60.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}, FAct{3.2f, ESlot::None, FAt(0.0, 4000.0), 0.6f}, FAct{4.6f, ESlot::BasicAttack}});
+			Add({TEXT("searing_lash"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 330.0)}});
+			Add({TEXT("the_gathering"), 5.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, FarAround, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 600.0)}});
+			Add({TEXT("reel"), 3.2f, FAt(0.0, -600.0), FAt(0.0, 0.0)}, {FStand{FAt(20.0, -200.0), -90.0f}, FStand{FAt(-60.0, 100.0), 0.0f}, FStand{FAt(300.0, 500.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 500.0)}});
+			// ONE OF THE TWO IS PULLED AWAY by a second skill, so the chain goes taut.
+			Add({TEXT("tether"), 6.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, TwoApart,
+				{FAct{PressSeconds, ESlot::Special, FAt(160.0, 400.0)}, FAct{2.6f, ESlot::Heavy, FAt(160.0, 400.0)}});
+			Add({TEXT("basic"), 3.4f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 140.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.8f, ESlot::BasicAttack}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_catches"), 6.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 640.0), -90.0f}, FStand{FAt(400.0, 500.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}}, TEXT("Positive_While_Coil_of_Embers_lasts_an_enemy_projectile"));
+			Happens({{2.4f, EHappens::Shoots, 0}, {3.6f, EHappens::Shoots, 1}});
+			Add({TEXT("worn_behind"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(0.0, -330.0), 90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 330.0)}}, TEXT("Positive_Searing_Lash_cracks_behind_you_as_well_for_70"));
+			Add({TEXT("worn_at_the_aim"), 5.0f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, FarAround, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 250.0)}},
+				TEXT("Positive_The_Gathering_gathers_the_heap_at_the_aimed_poin"));
+			Add({TEXT("worn_hauled_in"), 3.4f, FAt(0.0, -400.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 500.0), -90.0f}, FStand{FAt(40.0, 150.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 500.0)}}, TEXT("Positive_Reel_can_be_thrown_at_an_enemy_you_stay_put_and"));
+			Add({TEXT("worn_web"), 5.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)},
+				{FStand{FAt(160.0, 400.0), -90.0f}, FStand{FAt(-160.0, 400.0), -90.0f}, FStand{FAt(190.0, 680.0), -90.0f}, FStand{FAt(-170.0, 660.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(160.0, 400.0)}}, TEXT("Positive_Tether_binds_up_to_3_4_enemies_into_one_burning"));
+			// NOT FILMED BUT TIMED: four uses on twelve enemies within the eight seconds a chain holds, as many chains as are seen at once.
+			Add({TEXT("crowd_webs"), 7.0f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve,
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 330.0)}, FAct{1.9f, ESlot::Special, FAt(330.0, 0.0)},
+				 FAct{3.3f, ESlot::Special, FAt(0.0, -330.0)}, FAct{4.7f, ESlot::Special, FAt(-330.0, 0.0)}},
+				TEXT("Positive_Tether_binds_up_to_3_4_enemies_into_one_burning"));
 			return All;
 		}
 		if (Weapon == TEXT("Axe"))
@@ -1285,6 +1370,15 @@ namespace CataclysmSkillFilm
 				Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
 											 One.Much * Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 			}
+			else if (One.Kind == FHappens::EKind::IsCursed && Enemy)
+			{
+				UCataclysmSkillEffects::ApplyNamedEffect(&Player, Enemy, UCataclysmSkillShapes::StatusTagFor(TEXT("Shred")), 10.0f, 10.0f, TEXT("Demonic"));
+			}
+			else if (One.Kind == FHappens::EKind::Shoots && Enemy)
+			{
+				ACataclysmProjectile::Fire(Enemy, Enemy->GetActorLocation(), Player.GetActorLocation(), /*InRadiusCm=*/30.0f, /*InSpeed=*/1200.0f,
+										   /*InPierce=*/0, /*bInReturns=*/false, /*InDamagePercent=*/1.0f, FGameplayTagContainer(), /*bInBurns=*/false);
+			}
 			else if (One.Kind == FHappens::EKind::StrikesThePlayer && Its)
 			{
 				UCataclysmSkillEffects::ApplyHit(Enemy, &Player, 100.0f * One.Much * Whole / FMath::Max(1.0f, UCataclysmSkillEffects::WeaponDamageOf(Its)));
@@ -1447,6 +1541,12 @@ namespace CataclysmSkillFilm
 			{
 				return false;
 			}
+		}
+		// THE AURA IS EVERY WEAPON'S, and is filmed with the Wand.
+		if (Weapon == TEXT("Wand") && !State->AssignSkill(ECataclysmAbilitySlot::Aura, FName(TEXT("Demonic_All_Aura")), Refused))
+		{
+			Quit(false, FString::Printf(TEXT("the aura was refused: %s"), *Refused));
+			return false;
 		}
 		Run.Middle = OpenGround(*GameMode.CurrentFloor);
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;

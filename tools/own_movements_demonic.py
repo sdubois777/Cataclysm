@@ -1,7 +1,8 @@
-"""The clips of the Demonic Axe, Fist, Greatsword, Spear, Sword and Staff, from key poses as in `tools/own_movements.py`, which says what each figure means.
+"""The clips of the Demonic Axe, Fist, Greatsword, Spear, Sword, Staff, Wand and Whip and of the aura, from key poses as in `tools/own_movements.py`, which says what each figure means.
 
 `tools/generate_own_movements.py` makes them. `docs/Skill_Looks.md` says what each must show. The one-handed axe is `Hatchet` here, because
-`PM_Own_Axe_...` are the greataxe's. The Fist's basic attack uses the punches in `tools/own_movements_void.py`, which are for everybody.
+`PM_Own_Axe_...` are the greataxe's. The Fist's basic attack uses the punches in `tools/own_movements_void.py`, which are for everybody, and
+the Whip's uses the cracks there.
 """
 from __future__ import annotations
 
@@ -62,6 +63,16 @@ THRUST = {"pelvis": (0.0, 20.0, -32.0), "hips_turn": 16.0, "chest_turn": 34.0, "
 #: Vesselstep: the staff's foot struck on the floor before the body, upright.
 STRUCK = {"pelvis": (0.0, 2.0, -26.0), "hips_turn": 0.0, "chest_turn": -4.0, "lean": 20.0, **BOTH, "hand_r": (-10.0, 42.0, 92.0),
           "blade": (0.0, 0.12, 1.0), "shaft_at": 22.0, "foot_l": (8.0, 16.0, 0.0), "foot_r": (-8.0, -10.0, 0.0)}
+
+#: Reel: pulled along behind the outstretched arm with the whip in it, flat and stretched, the feet sliding after the body.
+REELED = {"pelvis": (0.0, 12.0, -26.0), "hips_turn": 16.0, "chest_turn": 34.0, "lean": 36.0, **ARMS, "hand_r": (-4.0, 88.0, 124.0),
+          "hand_l": (40.0, -22.0, 94.0), "blade": (0.0, 1.0, 0.05), "foot_l": (4.0, -8.0, 4.0), "foot_r": (-4.0, -34.0, 8.0)}
+#: And as it ends: the feet catch, and the whip's hand goes down past the hip.
+REELED_IN = {"pelvis": (0.0, 6.0, -28.0), "hips_turn": 2.0, "chest_turn": 6.0, "lean": 24.0, **ARMS, "hand_r": (-30.0, 38.0, 92.0),
+             "hand_l": (40.0, 24.0, 98.0), "blade": (0.0, 0.8, -0.3), "foot_l": (6.0, 30.0, 0.0), "foot_r": (-6.0, -4.0, 0.0)}
+#: Foul Wake: gliding backward out of the smoke, low, the weight on the foot behind and the wand still far to the right.
+SLIPS = {"pelvis": (0.0, -10.0, -24.0), "hips_turn": -18.0, "chest_turn": -44.0, "lean": 20.0, **ARMS, "hand_r": (-52.0, 30.0, 112.0),
+         "hand_l": (30.0, 26.0, 118.0), "blade": (-0.8, 0.6, 0.1), "foot_l": (6.0, 24.0, 0.0), "foot_r": (-6.0, -26.0, 0.0)}
 
 CLIPS = {
     # ------------------------------------------------------------------ THE AXE
@@ -731,5 +742,197 @@ CLIPS = {
          "blade": (-0.2, 0.4, 0.9), "shaft_at": 24.0, "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
         {"at": 1.02, "foot_l": (3.0, 12.0, 7.0), "foot_r": (-3.0, -4.0, 1.0)},
         {"at": 1.2, **NOTHING, **LONG, "shaft_at": 36.0},
+    ]},
+
+    # ------------------------------------------------------------------ THE WAND, held like a pen that is flung and not like a blade
+    # Basic attack, one: a flick of the wrist outward.
+    "PM_Own_Wand_Out": {"seconds": 0.6, "strike": 0.2, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.11, "pelvis": (0.0, -2.0, -3.0), "hips_turn": 4.0, "chest_turn": 14.0, "lean": 2.0, **ARMS, "hand_r": (4.0, 40.0, 128.0),
+         "hand_l": (34.0, 14.0, 100.0), "blade": (0.8, 0.1, 0.6), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.2, "pelvis": (0.0, 4.0, -6.0), "hips_turn": 0.0, "chest_turn": 2.0, "lean": 7.0, **ARMS, "hand_r": (-16.0, 62.0, 126.0),
+         "hand_l": (34.0, 6.0, 98.0), "blade": (-0.05, 1.0, 0.1), "foot_r": (0.0, 9.0, 0.0)},
+        {"at": 0.3, "pelvis": (0.0, 4.0, -6.0), "hips_turn": -4.0, "chest_turn": -12.0, "lean": 6.0, **ARMS, "hand_r": (-34.0, 54.0, 126.0),
+         "hand_l": (32.0, 10.0, 98.0), "blade": (-0.7, 0.8, 0.0), "foot_r": (0.0, 9.0, 0.0)},
+        {"at": 0.6, **NOTHING, **AXE},
+    ]},
+    # Basic attack, two: a flick back across the body.
+    "PM_Own_Wand_Back": {"seconds": 0.6, "strike": 0.2, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.11, "pelvis": (0.0, -2.0, -3.0), "hips_turn": -8.0, "chest_turn": -24.0, "lean": 0.0, **ARMS, "hand_r": (-44.0, 24.0, 130.0),
+         "hand_l": (24.0, 28.0, 104.0), "blade": (-0.7, 0.0, 0.7), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.2, "pelvis": (0.0, 4.0, -6.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": 7.0, **ARMS, "hand_r": (-20.0, 62.0, 124.0),
+         "hand_l": (34.0, 8.0, 100.0), "blade": (0.0, 1.0, 0.1), "foot_r": (0.0, 9.0, 0.0)},
+        {"at": 0.3, "pelvis": (0.0, 4.0, -6.0), "hips_turn": 6.0, "chest_turn": 18.0, "lean": 7.0, **ARMS, "hand_r": (4.0, 52.0, 118.0),
+         "hand_l": (38.0, 0.0, 98.0), "blade": (0.7, 0.8, -0.1), "foot_r": (0.0, 9.0, 0.0)},
+        {"at": 0.6, **NOTHING, **AXE},
+    ]},
+    # Hex of Cinders: a quick sign drawn in the air before the face, three strokes and the point set in the middle of it.
+    "PM_Own_Wand_Sign": {"seconds": 0.9, "strike": 0.46, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.12, "pelvis": (0.0, 0.0, -4.0), "chest_turn": -4.0, "lean": 0.0, **ARMS, "hand_r": (-14.0, 48.0, 156.0), "hand_l": (32.0, 16.0, 100.0),
+         "blade": (0.0, 0.8, 0.5)},
+        {"at": 0.21, **ARMS, "hand_r": (-34.0, 48.0, 124.0), "blade": (-0.2, 1.0, 0.0)},
+        {"at": 0.3, **ARMS, "hand_r": (6.0, 50.0, 126.0), "blade": (0.2, 1.0, 0.0)},
+        {"at": 0.38, "pelvis": (0.0, -3.0, -5.0), "chest_turn": -10.0, "lean": -2.0, **ARMS, "hand_r": (-16.0, 38.0, 142.0), "blade": (0.0, 0.7, 0.7),
+         "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.46, "pelvis": (0.0, 6.0, -8.0), "chest_turn": 6.0, "lean": 8.0, **ARMS, "hand_r": (-12.0, 70.0, 134.0), "hand_l": (36.0, 4.0, 98.0),
+         "blade": (0.0, 1.0, 0.0), "foot_r": (0.0, 12.0, 0.0)},
+        {"at": 0.62, "pelvis": (0.0, 6.0, -8.0), "chest_turn": 7.0, "lean": 8.0, **ARMS, "hand_r": (-12.0, 70.0, 133.0), "hand_l": (36.0, 4.0, 98.0),
+         "blade": (0.0, 1.0, 0.0), "foot_r": (0.0, 12.0, 0.0)},
+        {"at": 0.9, **NOTHING, **AXE},
+    ]},
+    # Malefice: drawn back beside the ear, and flung from the wrist with half a step.
+    "PM_Own_Wand_Fling": {"seconds": 0.8, "strike": 0.3, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.16, "pelvis": (-2.0, -7.0, -6.0), "hips_turn": -16.0, "chest_turn": -40.0, "lean": -5.0, **ARMS, "hand_r": (-32.0, 4.0, 162.0),
+         "hand_l": (16.0, 44.0, 122.0), "blade": (0.0, -0.3, 1.0), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.23, "foot_l": (2.0, 14.0, 7.0)},
+        {"at": 0.3, "pelvis": (0.0, 13.0, -13.0), "hips_turn": 8.0, "chest_turn": 20.0, "lean": 14.0, **ARMS, "hand_r": (-6.0, 80.0, 126.0),
+         "hand_l": (40.0, -4.0, 100.0), "blade": (0.0, 1.0, -0.1), "foot_l": (4.0, 28.0, 0.0)},
+        {"at": 0.46, "pelvis": (0.0, 13.0, -14.0), "hips_turn": 9.0, "chest_turn": 23.0, "lean": 15.0, **ARMS, "hand_r": (-4.0, 79.0, 118.0),
+         "hand_l": (40.0, -6.0, 100.0), "blade": (0.0, 1.0, -0.4), "foot_l": (4.0, 28.0, 0.0)},
+        {"at": 0.62, "foot_l": (2.0, 13.0, 6.0)},
+        {"at": 0.8, **NOTHING, **AXE},
+    ]},
+    # Anathema: both arms lifted slowly to the sky, and torn down.
+    "PM_Own_Wand_Condemn": {"seconds": 1.3, "strike": 0.6, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.36, "pelvis": (0.0, -2.0, -2.0), "chest_turn": 0.0, "lean": -14.0, **ARMS, "hand_r": (-34.0, 18.0, 188.0), "hand_l": (34.0, 18.0, 188.0),
+         "blade": (0.2, 0.1, 1.0), "foot_l": (4.0, 8.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.49, "pelvis": (0.0, -3.0, -1.0), "chest_turn": 0.0, "lean": -18.0, **ARMS, "hand_r": (-34.0, 14.0, 190.0), "hand_l": (34.0, 14.0, 190.0),
+         "blade": (0.2, 0.0, 1.0)},
+        {"at": 0.6, "pelvis": (0.0, 4.0, -30.0), "chest_turn": 0.0, "lean": 34.0, **ARMS, "hand_r": (-30.0, 48.0, 84.0), "hand_l": (30.0, 48.0, 84.0),
+         "blade": (0.0, 0.8, -0.6), "foot_l": (4.0, 8.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.9, "pelvis": (0.0, 4.0, -32.0), "chest_turn": 0.0, "lean": 36.0, **ARMS, "hand_r": (-32.0, 46.0, 80.0), "hand_l": (32.0, 46.0, 80.0),
+         "blade": (0.0, 0.8, -0.6), "foot_l": (4.0, 8.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 1.3, **NOTHING, **AXE},
+    ]},
+    # Foul Wake: out of the smoke gliding backward, the wand sweeping across in front.
+    "PM_Own_Wand_Slip": {"seconds": 0.8, "strike": 0.1, "comes_from_another": True, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **SLIPS},
+        {"at": 0.1, "pelvis": (0.0, -10.0, -25.0), "hips_turn": -8.0, "chest_turn": -18.0, "lean": 20.0, **ARMS, "hand_r": (-28.0, 62.0, 110.0),
+         "hand_l": (36.0, 18.0, 114.0), "blade": (-0.2, 1.0, 0.0), "foot_l": (6.0, 24.0, 0.0), "foot_r": (-6.0, -26.0, 0.0)},
+        {"at": 0.26, "pelvis": (0.0, -10.0, -24.0), "hips_turn": 8.0, "chest_turn": 30.0, "lean": 18.0, **ARMS, "hand_r": (26.0, 52.0, 114.0),
+         "hand_l": (42.0, -8.0, 108.0), "blade": (0.8, 0.6, 0.1), "foot_l": (6.0, 24.0, 0.0), "foot_r": (-6.0, -26.0, 0.0)},
+        {"at": 0.4, "foot_l": (6.0, 24.0, 0.0), "foot_r": (-6.0, -26.0, 0.0)},
+        {"at": 0.5, "foot_l": (4.0, 13.0, 7.0), "foot_r": (-6.0, -26.0, 0.0)},
+        {"at": 0.6, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-3.0, -14.0, 7.0)},
+        {"at": 0.8, **NOTHING, **AXE},
+    ]},
+    # Whisper of Madness: the wand lifted to the lips, the head bent to it, and lowered toward the enemy.
+    "PM_Own_Wand_Whisper": {"seconds": 1.1, "strike": 0.46, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.24, "pelvis": (0.0, 0.0, -4.0), "chest_turn": 4.0, "lean": 8.0, **ARMS, "hand_r": (-12.0, 24.0, 138.0), "hand_l": (10.0, 26.0, 124.0),
+         "blade": (0.35, 0.3, 1.0)},
+        {"at": 0.46, "pelvis": (0.0, 0.0, -6.0), "chest_turn": 4.0, "lean": 12.0, **ARMS, "hand_r": (-12.0, 26.0, 137.0), "hand_l": (10.0, 28.0, 123.0),
+         "blade": (0.35, 0.4, 1.0)},
+        {"at": 0.62, "pelvis": (0.0, 2.0, -6.0), "chest_turn": 0.0, "lean": 8.0, **ARMS, "hand_r": (-18.0, 58.0, 128.0), "hand_l": (28.0, 22.0, 108.0),
+         "blade": (0.0, 1.0, 0.1)},
+        {"at": 0.8, "pelvis": (0.0, 2.0, -6.0), "chest_turn": 0.0, "lean": 8.0, **ARMS, "hand_r": (-18.0, 58.0, 126.0), "hand_l": (28.0, 22.0, 108.0),
+         "blade": (0.0, 1.0, 0.0)},
+        {"at": 1.1, **NOTHING, **AXE},
+    ]},
+
+    # ------------------------------------------------------------------ THE WHIP: the arm goes far back, forward, AND IS STOPPED SHORT, which is what cracks it
+    # Coil of Embers: the whip's hand led once over the head from right to left and laid down before the hip. Nothing below the hips, so that the user walks on.
+    "PM_Own_Whip_Coil": {"seconds": 1.0, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.18, "chest_turn": -16.0, "lean": 0.0, **ARMS, "hand_r": (-54.0, 6.0, 158.0), "hand_l": (34.0, 14.0, 104.0), "blade": (-0.9, 0.0, 0.4)},
+        {"at": 0.32, "chest_turn": 0.0, "lean": -4.0, **ARMS, "hand_r": (-22.0, 28.0, 186.0), "hand_l": (38.0, 8.0, 102.0), "blade": (0.0, 1.0, 0.2)},
+        {"at": 0.46, "chest_turn": 16.0, "lean": 0.0, **ARMS, "hand_r": (8.0, 30.0, 172.0), "hand_l": (40.0, 0.0, 100.0), "blade": (1.0, 0.1, 0.1)},
+        {"at": 0.62, "chest_turn": 14.0, "lean": 5.0, **ARMS, "hand_r": (8.0, 42.0, 120.0), "hand_l": (40.0, 2.0, 100.0), "blade": (0.7, 0.7, -0.1)},
+        {"at": 0.76, "chest_turn": -10.0, "lean": 4.0, **ARMS, "hand_r": (-34.0, 28.0, 98.0), "hand_l": (32.0, 12.0, 100.0), "blade": (-0.5, 0.8, -0.1)},
+        {"at": 1.0, **NOTHING, **AXE},
+    ]},
+    # Searing Lash: the whole arm swung far back, a long step, and the whip cracked with the whole body.
+    "PM_Own_Whip_Lash": {"seconds": 1.1, "strike": 0.42, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.22, "pelvis": (-4.0, -13.0, -10.0), "hips_turn": -36.0, "chest_turn": -80.0, "lean": -8.0, **ARMS, "hand_r": (-40.0, -46.0, 152.0),
+         "hand_l": (8.0, 54.0, 128.0), "blade": (-0.2, -1.0, 0.1), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.32, "pelvis": (-3.0, -4.0, -12.0), "hips_turn": -22.0, "chest_turn": -54.0, "lean": 0.0, **ARMS, "hand_r": (-40.0, -20.0, 174.0),
+         "hand_l": (24.0, 34.0, 118.0), "blade": (0.0, -0.8, 0.6), "foot_l": (4.0, 24.0, 9.0)},
+        {"at": 0.42, "pelvis": (0.0, 22.0, -24.0), "hips_turn": 16.0, "chest_turn": 36.0, "lean": 24.0, **ARMS, "hand_r": (-2.0, 90.0, 118.0),
+         "hand_l": (44.0, -18.0, 98.0), "blade": (0.0, 1.0, -0.1), "foot_l": (6.0, 46.0, 0.0), "foot_r": (-4.0, -4.0, 0.0)},
+        {"at": 0.54, "pelvis": (0.0, 18.0, -23.0), "hips_turn": 12.0, "chest_turn": 26.0, "lean": 18.0, **ARMS, "hand_r": (-14.0, 70.0, 112.0),
+         "hand_l": (44.0, -16.0, 98.0), "blade": (0.0, 1.0, 0.3), "foot_l": (6.0, 46.0, 0.0), "foot_r": (-4.0, -4.0, 0.0)},
+        {"at": 0.72, "pelvis": (0.0, 18.0, -23.0), "hips_turn": 12.0, "chest_turn": 26.0, "lean": 18.0, **ARMS, "hand_r": (-16.0, 68.0, 108.0),
+         "hand_l": (44.0, -16.0, 98.0), "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 46.0, 0.0), "foot_r": (-4.0, -4.0, 0.0)},
+        {"at": 0.9, "foot_l": (3.0, 22.0, 8.0), "foot_r": (-2.0, -2.0, 1.0)},
+        {"at": 1.1, **NOTHING, **AXE},
+    ]},
+    # The Gathering: once round on the spot with the arm out, and then a pull with both arms, down to the hips.
+    "PM_Own_Whip_Gather": {"seconds": 1.4, "strike": 0.7, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.14, "pelvis": (-3.0, -5.0, -12.0), "hips_turn": -24.0, "chest_turn": -54.0, "lean": 6.0, **ARMS, "hand_r": (-58.0, -8.0, 132.0),
+         "hand_l": (8.0, 38.0, 114.0), "blade": (-0.9, -0.3, 0.1), "spins": 0.0},
+        {"at": 0.23, "foot_l": (4.0, 8.0, 9.0), "foot_r": (-4.0, -8.0, 1.0)},
+        {"at": 0.32, "pelvis": (0.0, 0.0, -14.0), "hips_turn": 4.0, "chest_turn": 8.0, "lean": 6.0, **ARMS, "hand_r": (-30.0, 62.0, 136.0),
+         "hand_l": (56.0, -6.0, 116.0), "blade": (-0.3, 1.0, 0.1), "foot_l": (4.0, 8.0, 1.0), "foot_r": (-4.0, -8.0, 9.0)},
+        {"at": 0.42, "foot_l": (4.0, 8.0, 9.0), "foot_r": (-4.0, -8.0, 1.0)},
+        {"at": 0.52, "pelvis": (0.0, 10.0, -12.0), "hips_turn": 8.0, "chest_turn": 12.0, "lean": 18.0, **ARMS, "hand_r": (-10.0, 80.0, 128.0),
+         "hand_l": (8.0, 72.0, 122.0), "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -10.0, 0.0), "spins": 360.0},
+        {"at": 0.7, "pelvis": (0.0, -14.0, -30.0), "hips_turn": -8.0, "chest_turn": -20.0, "lean": -8.0, **ARMS, "hand_r": (-32.0, 10.0, 98.0),
+         "hand_l": (6.0, 24.0, 98.0), "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -10.0, 0.0), "spins": 360.0},
+        {"at": 0.98, "pelvis": (0.0, -15.0, -32.0), "hips_turn": -9.0, "chest_turn": -22.0, "lean": -9.0, **ARMS, "hand_r": (-33.0, 8.0, 95.0),
+         "hand_l": (5.0, 22.0, 95.0), "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -10.0, 0.0), "spins": 360.0},
+        {"at": 1.18, "foot_l": (3.0, 12.0, 7.0), "foot_r": (-3.0, -5.0, 1.0)},
+        {"at": 1.4, **NOTHING, **AXE, "spins": 360.0},
+    ]},
+    # Reel, 0.3 seconds: the whip thrown far ahead, and the body pulled after it by the arm.
+    "PM_Own_Whip_Reel": {"seconds": 0.3, "strike": None, "goes_on": True, "drags": True, "lands_with": "PM_Own_Whip_Reel_End", "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.07, "pelvis": (0.0, 8.0, -14.0), "hips_turn": 14.0, "chest_turn": 30.0, "lean": 18.0, **ARMS, "hand_r": (-6.0, 82.0, 130.0),
+         "hand_l": (40.0, -8.0, 100.0), "blade": (0.0, 1.0, 0.1), "foot_l": (2.0, 8.0, 3.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.13, **REELED},
+        {"at": 0.21, **REELED},
+        {"at": 0.3, **REELED_IN},
+    ]},
+    # And as it ends: the feet catch, and the body rises over them.
+    "PM_Own_Whip_Reel_End": {"seconds": 0.8, "strike": 0.1, "comes_from_another": True, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **REELED, "foot_l": (4.0, 6.0, 4.0), "foot_r": (-4.0, -26.0, 6.0)},
+        {"at": 0.1, **REELED_IN},
+        {"at": 0.3, **REELED_IN, "pelvis": (0.0, 6.0, -30.0), "lean": 26.0},
+        {"at": 0.54, "foot_l": (3.0, 14.0, 7.0), "foot_r": (-4.0, -4.0, 1.0)},
+        {"at": 0.8, **NOTHING, **AXE},
+    ]},
+    # ITS SKILL ENCHANTMENT: the user stays, throws the whip and hauls the enemy in with both hands.
+    "PM_Own_Whip_Haul": {"seconds": 0.9, "strike": 0.24, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.12, "pelvis": (0.0, 8.0, -10.0), "hips_turn": 8.0, "chest_turn": 14.0, "lean": 16.0, **ARMS, "hand_r": (-10.0, 80.0, 128.0),
+         "hand_l": (10.0, 68.0, 120.0), "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 24.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.24, "pelvis": (0.0, -8.0, -24.0), "hips_turn": -6.0, "chest_turn": -12.0, "lean": -10.0, **ARMS, "hand_r": (-24.0, 34.0, 112.0),
+         "hand_l": (6.0, 42.0, 108.0), "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 24.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.46, "pelvis": (0.0, -14.0, -28.0), "hips_turn": -14.0, "chest_turn": -34.0, "lean": -14.0, **ARMS, "hand_r": (-44.0, 0.0, 102.0),
+         "hand_l": (0.0, 24.0, 104.0), "blade": (-0.1, 1.0, 0.1), "foot_l": (6.0, 24.0, 0.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.7, "foot_l": (3.0, 11.0, 7.0), "foot_r": (-3.0, -4.0, 1.0)},
+        {"at": 0.9, **NOTHING, **AXE},
+    ]},
+    # Tether: cracked twice, once at each of the two, to the right and to the left.
+    "PM_Own_Whip_Twice": {"seconds": 1.1, "strike": 0.26, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.13, "pelvis": (-2.0, -5.0, -6.0), "hips_turn": -18.0, "chest_turn": -46.0, "lean": -4.0, **ARMS, "hand_r": (-46.0, -18.0, 154.0),
+         "hand_l": (14.0, 38.0, 114.0), "blade": (-0.4, -0.9, 0.3), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.2, "foot_l": (3.0, 10.0, 6.0)},
+        {"at": 0.26, "pelvis": (0.0, 9.0, -12.0), "hips_turn": 0.0, "chest_turn": 2.0, "lean": 12.0, **ARMS, "hand_r": (-26.0, 72.0, 124.0),
+         "hand_l": (38.0, 2.0, 104.0), "blade": (-0.2, 1.0, 0.0), "foot_l": (6.0, 22.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.4, "pelvis": (0.0, 5.0, -10.0), "hips_turn": -2.0, "chest_turn": -4.0, "lean": 0.0, **ARMS, "hand_r": (-14.0, 24.0, 176.0),
+         "hand_l": (36.0, 12.0, 106.0), "blade": (0.4, -0.7, 0.6), "foot_l": (6.0, 22.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.52, "pelvis": (0.0, 12.0, -15.0), "hips_turn": 12.0, "chest_turn": 30.0, "lean": 16.0, **ARMS, "hand_r": (14.0, 76.0, 122.0),
+         "hand_l": (44.0, -12.0, 102.0), "blade": (0.3, 1.0, 0.0), "foot_l": (6.0, 22.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.66, "pelvis": (0.0, 9.0, -14.0), "hips_turn": 8.0, "chest_turn": 20.0, "lean": 12.0, **ARMS, "hand_r": (-2.0, 58.0, 116.0),
+         "hand_l": (44.0, -10.0, 102.0), "blade": (0.1, 1.0, 0.3), "foot_l": (6.0, 22.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.88, "foot_l": (3.0, 10.0, 6.0), "foot_r": (-1.0, 0.0, 1.0)},
+        {"at": 1.1, **NOTHING, **AXE},
+    ]},
+
+    # ------------------------------------------------------------------ THE AURA, with any weapon in the hand
+    # Conflagration: the free hand opened low, turned up and lifted, as one lifts a flame. Nothing below the hips, so that the user walks on.
+    "PM_Own_Aura_Kindle": {"seconds": 0.8, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.18, "chest_turn": -6.0, "lean": 8.0, "by_key_l": 1.0, "hand_l": (30.0, 40.0, 92.0)},
+        {"at": 0.4, "chest_turn": -10.0, "lean": -3.0, "by_key_l": 1.0, "hand_l": (34.0, 42.0, 142.0)},
+        {"at": 0.54, "chest_turn": -10.0, "lean": -3.0, "by_key_l": 1.0, "hand_l": (36.0, 42.0, 144.0)},
+        {"at": 0.8, **NOTHING, **AXE},
     ]},
 }

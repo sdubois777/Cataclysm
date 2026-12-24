@@ -18,7 +18,7 @@ TABLES = {"effect": "CataclysmSkillVisuals*.cpp", "movement": "CataclysmSkillMov
 #: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
 #: owner's rule was read to cover those too. The Warhammer's six and the Greataxe's six have both since 2026-12-23. ONLY EVER LOWER THESE, in the
 #: change that shortens the list.
-AT_MOST = {"effect": 224, "movement": 224}
+AT_MOST = {"effect": 211, "movement": 211}
 
 
 def rows_of(name):
@@ -76,7 +76,8 @@ def test_the_waiting_list_only_gets_shorter(kind):
 
 
 def enchantments_of_skills_with_effects():
-    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own."""
+    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own. An aura is every
+    weapon's ("All"), so its enchantments name none."""
     asked = {}
     for skill in with_one("effect"):
         damage, rest = skill.split("_", 1)

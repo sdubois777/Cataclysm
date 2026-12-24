@@ -404,7 +404,7 @@ namespace CataclysmWarLooksFile
 			if (FCataclysmWarWorn::Follows(Ask.Sign))
 			{
 				// ITS STATE KEEPS IT AND ENDS IT, and the caller has nothing to end.
-				FCataclysmWarWorn::PutOn(Body, Ask, Place.Seconds);
+				FCataclysmWarWorn::PutOn(Body, Ask, Place.LaidSeconds);
 				continue;
 			}
 			for (ACataclysmModelLook* const Look : FCataclysmWarSigns::Show(User, Body, Ask))
