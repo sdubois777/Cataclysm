@@ -88,7 +88,8 @@ const AActor* UCataclysmImpactEffect::ActorToDrawOn(
 
 FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 												  const AActor* Struck,
-												  FVector& OutNormal)
+												  FVector& OutNormal,
+												  const FVector* CameFrom)
 {
 	OutNormal = FVector::UpVector;
 
@@ -101,6 +102,10 @@ FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 	// wrong answer -- the world origin, in the middle of the level.
 	if (!Landed || !Landed->bBlockingHit)
 	{
+		if (Struck && CameFrom)
+		{
+			OutNormal = (*CameFrom - OnTheActor).GetSafeNormal2D(1.0f, FVector::UpVector);
+		}
 		return OnTheActor;
 	}
 

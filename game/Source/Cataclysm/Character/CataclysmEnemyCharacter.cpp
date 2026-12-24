@@ -300,6 +300,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 	// `IsDead` as well, for a caller that is not Tick.
 	ForgetPendingBasicAttack();
 
+	// AND WHAT AN ATTACK WAS SHOWING ON ITS BODY FADES. Tick, which ends it otherwise, stops below.
+	WindUpLook.End();
+
 	// AND SO DOES EVERY PER-FRAME JOB THE CREATURE HAD, which matters more
 	// than it looks now that the body stays on screen for a clip's length.
 	// The Abyssal Warden's UpdateLoopingAnimation runs from Tick and would
@@ -714,6 +717,7 @@ float ACataclysmEnemyCharacter::PlayDeathAnimation()
 	}
 
 	DiedWith = Clip;
+	FCataclysmEnemyVisuals::PlayDeath(*this, Clip->GetName());
 
 	// AT ITS AUTHORED SPEED. Nothing constrains a death to a window, unlike
 	// every other clip in this project, which has to fit inside a telegraph or
@@ -850,6 +854,8 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	{
 		Brain->LandWindUpIfDue();
 	}
+	// AFTER BOTH, which end the look of an attack that lands: what is left here was broken off.
+	WindUpLook.EndIfBrokenOff(*this);
 	StepTheClimb(DeltaSeconds);
 }
 
@@ -1225,6 +1231,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	// `StrikeAsARuleOrders`.
 	bPendingBasicAttackMustStayInReach = !bStrikeOrderedByARule
 		&& ACataclysmEnemyController::IsInReach(this, Target);
+	WindUpLook.Begin(*this, FName(FCataclysmEnemyVisuals::Swing), INDEX_NONE);
 }
 
 void ACataclysmEnemyCharacter::StrikeAsARuleOrders(AActor* Target)
@@ -1276,6 +1283,9 @@ void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
 	// THE ORDER GOES WITH IT, so that its blow is seen as the ordering skill's when it lands. A shot takes it along (`ACataclysmProjectile`).
 	const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(StrikesByOrderOf, OrderedAttackByOrderOf);
 	OrderedAttackByOrderOf = nullptr;
+
+	// AND WITH THE LOOK OF ITS OWN ATTACK, as one its brain chose: an order changes whom it strikes and not what is seen.
+	const FCataclysmEnemyVisuals::FScopedAttack Its(this, Index, Target->GetActorLocation());
 
 	// A SHOT FLIES TO WHERE IT IS AIMED, however far that is, and a wall stops it.
 	UseEnemyAbility(Index, Target, Target->GetActorLocation());
@@ -2053,6 +2063,9 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 	FVector Along = ChargeEndPoint - GetActorLocation();
 	Along.Z = 0.0f;
 	ChargeDirection = Along.GetSafeNormal();
+
+	ChargeAttack = FCataclysmEnemyVisuals::LandingOf(this);
+	FCataclysmEnemyVisuals::PlayAlongItsLane(*this, ChargeAttack, GetActorLocation(), ChargeEndPoint, HalfWidthCm);
 }
 
 FVector ACataclysmEnemyCharacter::GetVelocity() const
@@ -2252,7 +2265,11 @@ bool ACataclysmEnemyCharacter::StepCharge(float StepCm)
 
 		ChargeAlreadyHit.Add(Caught);
 		++ChargeHitCount;
-		UCataclysmSkillEffects::ApplyHit(this, Caught, ChargeDamagePercent, AbilityTags);
+		{
+			const FCataclysmEnemyVisuals::FScopedAttack ItsCharge(this, ChargeAttack);
+			FCataclysmEnemyVisuals::PlayOnTheOneRunThrough(*this, ChargeAttack, *Caught);
+			UCataclysmSkillEffects::ApplyHit(this, Caught, ChargeDamagePercent, AbilityTags);
+		}
 
 		// AND IT SHOVES WHAT IT RUNS THROUGH ASIDE, when the ability asked for
 		// it. The design settled on issue #310 that enemies displace the player
@@ -3366,6 +3383,14 @@ void ACataclysmEnemyCharacter::SetEnergyShieldFraction(float NewFraction)
 
 void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 {
+	const FName Swing(FCataclysmEnemyVisuals::Swing);
+	const FCataclysmEnemyVisuals::FScopedAttack ItsSwing(this, Swing);
+	FCataclysmEnemyVisuals::PlayOnTheBody(*this, Swing, ECataclysmEnemyMoment::LetGo);
+	if (Target)
+	{
+		FCataclysmEnemyVisuals::PlayStrike(*this, Swing, Target->GetActorLocation(), 0.0f, Target);
+	}
+
 	// ON A FLOOR CARRYING CONTAGIOUS TOUCH, A SWING AT THE PLAYER IS A TOUCH: it deals nothing and, unless the player
 	// evades it, adds one Contagion stack. Issues #1820 and #41. Only the basic attack is contact, as ruled; a charge, a
 	// stomp, a leap, a projectile or an aura still deals its damage, and a swing at anything but the player (a minion,
@@ -3465,6 +3490,8 @@ void ACataclysmEnemyCharacter::BeginPlay()
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
 
+	FCataclysmEnemyVisuals::LoadAhead(ArchetypeRow);
+
 	// NOBODY APPEARS OVER A TOWN'S DEPTH, whatever calls it there: an Imp a Gatekeeper calls to a random point, a pyre
 	// raised beside a player, and whatever is added later. It begins on the nearest ground (2026-12-23).
 	if (!UCataclysmMovement::IsOnGround(GetWorld(), GetActorLocation()))
@@ -3486,6 +3513,7 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN. After a death there is none: its ground is the floor's. 2026-12-22.
 		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
+	WindUpLook.End();
 	Super::EndPlay(EndPlayReason);
 }
 

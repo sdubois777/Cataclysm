@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "Character/CataclysmPlayerCharacter.h"
 
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmModelLook.h"
@@ -188,6 +189,8 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// needing a second argument: the player has walked down a flight of stairs
 	// and the last floor's fight is over.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmProjectile>(World);
+	// AND WHAT THE CREATURES' ATTACKS WERE SHOWING, the tail of a shot that has just gone included. No actors, so not counted.
+	FCataclysmEnemyVisuals::EndAllIn(&World);
 	// AND WHAT A TRAP OR A GADGET CAST THAT IS STILL STRIKING, at a place of the floor that is gone (2026-12-23). No actor,
 	// so it is not among those counted.
 	UCataclysmTriggeredSkill::EndDevicesStrikes(World);

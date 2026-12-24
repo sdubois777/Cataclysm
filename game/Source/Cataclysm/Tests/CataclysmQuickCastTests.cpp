@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCastEffect.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -420,6 +421,8 @@ bool FCataclysmQuickCastAsksForTheCastFlare::RunTest(const FString&)
 		return false;
 	}
 
+	// AS FOR EVERY ATTACK WITHOUT A LOOK OF ITS OWN. One with its own is `Cataclysm.EnemyVisuals.`'s.
+	const FCataclysmEnemyVisuals::FScopedTestAnswer NoneOfItsOwn(/*bEveryEffectLoads=*/false);
 	const int32 Before = UCataclysmCastEffect::TimesAsked;
 	TestEqual(TEXT("it begins the bolt"), static_cast<int32>(Brain->Think()),
 		static_cast<int32>(ECataclysmBrainAction::WindingUp));

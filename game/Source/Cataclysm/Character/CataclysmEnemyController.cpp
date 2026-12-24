@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmDetonation.h"
 // For the walking surface under an aim point. Issue #2878.
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
@@ -2207,8 +2208,12 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	// Issue #2808; see `FCataclysmEnemyAbility::bDrawsNoMarker`.
 	if (Ability.bDrawsNoMarker)
 	{
-		UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
-			UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
+		// AN ATTACK WITH A WIND-UP OF ITS OWN SAYS SO ITSELF, begun beside this. 2026-12-23.
+		if (!FCataclysmEnemyVisuals::HasOwn(FCataclysmEnemyVisuals::OwnerOf(Driven), Ability.Name, ECataclysmEnemyMoment::WindUp))
+		{
+			UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
+				UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
+		}
 		return;
 	}
 
@@ -2489,6 +2494,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	}
 	else
 	{
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Landing, WindUpAimedAt);
 		Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
 	}
 	if (LobWarning)
@@ -2973,8 +2979,11 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target, /*WindUpSeconds=*/0.0f));
 	// IT BEGINS AND LANDS AT ONCE. See the wind-up above.
 	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
-	Driven->UseEnemyAbility(Chosen, Target,
-							AimPointFor(Driven, Target, Abilities[Chosen]));
+	{
+		const FVector AimedAt = AimPointFor(Driven, Target, Abilities[Chosen]);
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Chosen, AimedAt);
+		Driven->UseEnemyAbility(Chosen, Target, AimedAt);
+	}
 	++AbilitiesUsed;
 	// Announced as a skill used. See `ContinueWindUp`. Issue #41, slice 4.
 	UCataclysmCombatEvents::NoteCreatureAbility(Driven, Chosen);
@@ -3018,6 +3027,10 @@ void ACataclysmEnemyController::BeginTheWindUp(ACataclysmCharacterBase* Driven, 
 	const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
 	const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
 	Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+	if (ACataclysmEnemyCharacter* const Seen = Cast<ACataclysmEnemyCharacter>(Driven))
+	{
+		Seen->WindUpLook.Begin(*Seen, Ability.Name, Chosen);
+	}
 	if (Events && Ability.bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
 	{
 		UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);

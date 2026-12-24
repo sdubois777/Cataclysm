@@ -4032,6 +4032,11 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	{
 		return;
 	}
+	// AND SO DOES A CREATURE'S ATTACK THAT HAS A STRIKE OF ITS OWN (2026-12-23).
+	if (FCataclysmEnemyVisuals::DrawsTheBlowLanding(Data.EffectSpec.GetContext().GetInstigator()))
+	{
+		return;
+	}
 	if (Skill && Skill->ShowsWhomItStrikes())
 	{
 		Skill->DrawAMarkOn(*Struck);
@@ -4043,8 +4048,9 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	// way any of this is covered -- see issue #559.
 	const FHitResult* Landed = Data.EffectSpec.GetContext().GetHitResult();
 	FVector Normal = FVector::UpVector;
+	const FVector CameFrom = UCataclysmHitReaction::WhereTheBlowCameFrom(Data.EffectSpec, Struck);
 	const FVector Location =
-		UCataclysmImpactEffect::ImpactLocationFor(Landed, Struck, Normal);
+		UCataclysmImpactEffect::ImpactLocationFor(Landed, Struck, Normal, &CameFrom);
 
 	// DRAWN AS THE SKILL'S TYPE, NOT AS THE RESISTED TYPE. For an enemy's hit
 	// the two are the same. For a player's they differ on purpose: the hit

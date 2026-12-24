@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "AbilitySystem/CataclysmAbilitySet.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmMadness.h"
 // For the flinch's direction and refusal, which are reflected fields below. Issue #745.
 #include "Character/CataclysmHitReaction.h"
@@ -3083,6 +3084,12 @@ public:
 
 	/** Whether an ordinary attack's blow is waiting to land. */
 	bool HasPendingBasicAttack() const { return PendingBasicAttackLandsAtSeconds >= 0.0f; }
+
+	/** What the attack it is winding up shows on its body. `Tick` ends it once that attack is broken off. */
+	FCataclysmWindUpLook WindUpLook;
+
+	/** The attack whose charge it runs, for what its blows show. */
+	FName ChargeAttack;
 
 	/** Forgets the waiting blow without dealing it. PUBLIC FOR `UCataclysmCommand::Subjugate`: a creature taken in the
 	 *  middle of its swing does not strike the player it now fights for. */

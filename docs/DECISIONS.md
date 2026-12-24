@@ -54,6 +54,44 @@ weapon's own figure, and `tools/weapon_grip_pictures.py` can show a weapon in an
 
 ---
 
+## 2026-12-24 — The general effects after their first pictures: found at once, soft smoke, and ground that is broken stone
+
+**SAID FIRST.** Not built when this is written, and nobody has seen it in the game. The entry below this one is what it changes.
+
+**RULED by the coordinating session**, not by the owner, after the first pictures from the game: a blow could hardly be seen, a swing's edge was almost
+lost, an area showed three short cracks, smoke looked like splashed paint, and ground that hurts was a flat disc of colour, Demonic's nearly the red of a
+warning.
+- **A blow** is 60 to 90 cm wide at the body: a star of light for 0.15 seconds, 11 pieces that fly away from whoever struck, dust for 0.4 seconds. The game
+  now tells the effect where a blow came from; before, it said "up" for every blow, and the pieces flew all round.
+- **A swing** is a thin bright line in the outer 15 cm for 0.1 seconds, and only dust comes behind it.
+- **An area** shows how far it reached: low dust and cracks run from the middle to its edge within a quarter of a second. They bend hard, narrow
+  evenly from 10 cm to 2.5 and end in a point, and their edges are broken. Toward the sun the floor's edge is a little lighter than the floor, and on the
+  other side lies its shadow. In the middle four slabs lie loose. A thin glow lies in the cracks' inner half for 0.15 seconds; all is gone after 0.8. The
+  cracks are as wide in a large area as in a small one: six up to a radius of 3 m, ten up to 7.7 m and sixteen beyond, each number a picture of its own.
+- **A wind-up** draws twelve flames of 8 to 40 cm into the hand, or splinters when the damage type's colour is a cold one, from uneven sides and not all at
+  once. Its core is as large as a fist.
+- **Ground that hurts the player** is the stone itself, burnt, frozen or rotten and broken into pieces of different height. The colour is only deep in cracks 2 to
+  4 cm wide, bright in about a third of them and dark red or dark blue in the others. The edge is broken off unevenly, up to 28 cm inside the true edge and
+  never outside it. A dark crack closes it all round and glows in about a third of its length.
+  Demonic's is dark orange.
+- **All smoke is soft and half see-through** (`MI_FX_Billow`), and gone after about half a second. Where a shot strikes it stays below the knee.
+  Dust is never lighter than the sunlit floor, at most 90 of 255. The mortar is the exception, by its approved line "thick smoke": one dense black ball of
+  six large puffs lit from one side (`M_FX_Puff`), 2.2 m across when the flash ends and 3 m after 0.6 seconds, its middle 80 to 100 cm above the floor, that thins
+  from then on, outside first, and is gone after 1.2. Ten lumps of crust at most fly out of it. Its flash is pale yellow, as its approved line says,
+  filled, about two thirds of the marked circle wide and gone after 0.08 seconds.
+- **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm, two thirds of it dark crust in large
+  plates, orange in the cracks between them and white-hot only in a small spot in front. It throws 24 drops on the floor, away from whoever shot, that go dark
+  through brown-red within a second. On the floor they have nine shapes, are 4 to 25 cm long and lie closest where it struck; in the air a third are round lumps, a third threads and a third torn blobs.
+
+Some of these measures are the coordinating session's second, third and fourth ones, after the pictures of the same day: slag was yellow, the ground's edge a glowing
+ring, the area's cracks twice like lightning and then like a drawn branch, the dust nearly white, the wind-up like a flower, the drops of slag like petals, and the mortar's smoke first a
+thin haze and then a flat black patch.
+
+The eight new pictures and their materials are made by `tools/generate_matter_materials.py`.
+
+
+---
+
 ## 2026-12-24 — An enemy that Nail Down or Cavalry Charge carries lies ahead of the runner at the end of the run, and hangs on the spear until then
 
 **SAID FIRST.** Nobody has played it and no Unreal test has run when this is written.
@@ -359,6 +397,41 @@ centimetres is held off a wall and its tail reaches 160 behind its middle. It tu
 - **It is a number of the kind of creature, 0 for every other** (`NeedsRoomBehindCm`), and nothing changes for those.
 
 Refused: a second, invisible part behind it that only walls stop, because it can catch on corners; and leaving it as it was.
+
+---
+
+## 2026-12-23 — The general effects are made anew from our own pictures, and no file of ours names a bought pack
+
+**SAID FIRST.** Not built when this is written, not measured, and nobody has seen them in the game.
+
+**RULED by the coordinating session**, not by the owner. What every skill and every enemy blow without a look of its own shows were the last eight files of
+ours that drew with parts of bought packs. The packs are not in git, two of their sellers forbid use with AI, and in every worktree the effects were grey
+squares.
+- **Matter first, the damage type's two colours thin and in the heart.** A blow throws dark chips and a puff of dust, at most 45 cm and 0.35 seconds. An
+  area throws up low dust exactly along its edge, a few stones and short cracks, and is gone in half a second. A shot is a dark core with a small hot heart
+  and frayed rags behind it. A cast draws dark smoke together to a heart that grows. A swing is a thin edge of light where it stops reaching, with torn air
+  and dust behind it. None carries a light.
+- **Ground that hurts the player** is scorched and cracked, with the type's colour moving slowly in the cracks, up to its edge. Its numbers are unchanged.
+- **The names, the places and what the game sets in them are unchanged**, so no rule and no code of a skill changes.
+- **`MI_Strike_Arc` and `M_Impact_Sprite` are deleted**: nothing uses them any more.
+
+Built by `tools/generate_general_effects.py` and `tools/generate_hazard_ground_material.py`. `tools/tests/test_no_file_names_a_bought_pack.py` reads every
+asset of ours and fails when one names a pack.
+
+---
+
+## 2026-12-23 — Every attack of an enemy and of a boss has a look of its own, and the thirteen picks
+
+**SAID FIRST.** None of it is built when this is written, and nobody has seen it in the game.
+
+**RULED by the project owner**, 2026-12-23: "All of the bosses and enemies need skill vfx for their abilities as well." A page with one line for every
+attack, every boss mechanic and every modifier of the four Cataclysms was put to the owner, with thirteen picks. The answer: "Yes, all thirteen". The
+page is `docs/Enemy_Looks.md`, word for word.
+- **Each line is approved as written.** An attack is finished when it looks as its line says, as a skill is by the owner's rule of 2026-12-22.
+- **The two fireballs differ** (pick 1): the Succubus' Soulfire is dark red with black smoke and a white heart, the Corrupted Sentinel's Siege Bolt a
+  lump of bright orange slag. One sees at once who shot.
+- **Violet belongs to the Void** (pick 2), so the Psyker's power is dark red smoke, hanging stones and burning letters.
+- **No rule changes with a look.** Damage, times, reach and warnings stay. Pick 7, the Reaper's raised scythe, is a rule and is built apart from this.
 
 ---
 

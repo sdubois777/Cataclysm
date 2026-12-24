@@ -4,9 +4,13 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmProjectileEffect.h"
+#include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystemComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/CataclysmDataRows.h"
@@ -19,12 +23,9 @@
 #include "NiagaraEffectType.h"
 #include "NiagaraEmitter.h"
 #include "NiagaraEmitterHandle.h"
-#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
-#include "NiagaraLightRendererProperties.h"
-#include "NiagaraMeshRendererProperties.h"
+#include "NiagaraSpriteRendererProperties.h"
 #include "NiagaraSystem.h"
-#include "Tests/CataclysmTestSkip.h"
 
 /**
  * NS_Impact_Point, and the chain that colours it from the damage type table.
@@ -90,178 +91,60 @@ bool FCataclysmImpactPointSetsItsEffectType::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpactPointFlashesALight,
-	"Cataclysm.Effects.ImpactPointFlashesALight",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGeneralEffectsDrawOurOwnMatter,
+	"Cataclysm.Effects.TheGeneralEffectsDrawOurOwnMatterAndNoLight",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmImpactPointFlashesALight::RunTest(const FString& Parameters)
+bool FCataclysmGeneralEffectsDrawOurOwnMatter::RunTest(const FString& Parameters)
 {
-	UNiagaraSystem* System = CataclysmImpactEffectTest::LoadImpactSystem();
-	if (!System)
+	// WHAT EVERY SKILL AND EVERY ENEMY BLOW WITHOUT A LOOK OF ITS OWN SHOWS, built by tools/generate_general_effects.py.
+	// Exactly these emitters: a system made from an engine template brings that template's own along without a word.
+	struct FParts
 	{
-		AddError(TEXT("NS_Impact_Point does not exist."));
-		return false;
-	}
-
-	// A HIT THAT LIGHTS THE ROOM FOR A MOMENT, rather than a bright shape drawn
-	// on top of an unlit one. It matches the light NS_Proj_Body's head carries,
-	// so a bolt that lights the floor on the way in does not land in the dark.
-	//
-	// ON THE CORE AND NOT ON THE SPARKS, deliberately. The core is one particle;
-	// the sparks are dozens, and a light renderer on that emitter would put
-	// dozens of dynamic lights on screen for one blow. Counting is what says so:
-	// looking only for "a light somewhere" would pass just as well with the
-	// renderer on the wrong emitter.
-	bool bTheCoreHasOne = false;
-	int32 EmittersWithALight = 0;
-	for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
+		const TCHAR* Path;
+		TArray<FName> Emitters;
+	};
+	const FParts Expected[] = {
+		{ UCataclysmImpactEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Chips"), TEXT("Sparks"), TEXT("Heart") } },
+		{ UCataclysmGroundEffect::SystemAssetPath, { TEXT("Cracks"), TEXT("Dust"), TEXT("Stones") } },
+		{ UCataclysmProjectileEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Frayed"), TEXT("Core"), TEXT("Heart") } },
+		{ UCataclysmCastEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Flames"), TEXT("Splinters"), TEXT("Drawn"), TEXT("Heart") } },
+		{ UCataclysmStrikeEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Edge") } },
+	};
+	for (const FParts& One : Expected)
 	{
-		const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
-		if (!Data)
+		const UNiagaraSystem* System = LoadObject<UNiagaraSystem>(nullptr, One.Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), One.Path), System))
 		{
 			continue;
 		}
-		for (const UNiagaraRendererProperties* Renderer : Data->GetRenderers())
+
+		TSet<FName> There;
+		for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
 		{
-			if (Cast<UNiagaraLightRendererProperties>(Renderer))
+			const FString Which = FString::Printf(TEXT("%s of %s"), *Handle.GetName().ToString(), *System->GetName());
+			There.Add(Handle.GetName());
+			TestTrue(Which + TEXT(" is enabled"), Handle.GetIsEnabled());
+
+			// SPRITES WITH A MATERIAL OF OURS, AND NO LIGHT: seventy blows were counted at once in one fight. A material that
+			// does not load leaves the engine's grey squares, which is what the bought packs did in every worktree.
+			int32 Drawn = 0;
+			const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
+			for (const UNiagaraRendererProperties* Renderer : Data ? Data->GetRenderers() : TArray<UNiagaraRendererProperties*>())
 			{
-				++EmittersWithALight;
-				if (Handle.GetName() == FName(TEXT("Core")))
+				const UNiagaraSpriteRendererProperties* Sprite = Cast<UNiagaraSpriteRendererProperties>(Renderer);
+				if (TestNotNull(Which + TEXT(" draws sprites and nothing else"), Sprite))
 				{
-					bTheCoreHasOne = true;
+					++Drawn;
+					TestTrue(Which + TEXT(" draws a material of our own"), Sprite->Material
+						&& Sprite->Material->GetPathName().StartsWith(TEXT("/Game/Effects/Materials/MI_FX_")));
 				}
 			}
+			TestEqual(Which + TEXT(" is drawn once"), Drawn, 1);
 		}
+		TestEqual(System->GetName() + TEXT(" has no emitter left over"), System->GetEmitterHandles().Num(), One.Emitters.Num());
+		TestTrue(System->GetName() + TEXT(" has every emitter it is built with"), There.Includes(TSet<FName>(One.Emitters)));
 	}
-
-	TestTrue(TEXT("the impact's core carries a light renderer, so a blow lights "
-				  "what it lands on"),
-		bTheCoreHasOne);
-	TestEqual(TEXT("and exactly one emitter carries one, so a single burst is "
-				   "not dozens of dynamic lights"),
-		EmittersWithALight, 1);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpactPointThrowsAShockwave,
-	"Cataclysm.Effects.ImpactPointThrowsAGroundShockwave",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmImpactPointThrowsAShockwave::RunTest(const FString& Parameters)
-{
-	UNiagaraSystem* System = CataclysmImpactEffectTest::LoadImpactSystem();
-	if (!System)
-	{
-		AddError(TEXT("NS_Impact_Point does not exist."));
-		return false;
-	}
-
-	// FIVE AND EXACTLY FIVE. Counted rather than merely looked up by name,
-	// because a system created from an engine template arrives carrying that
-	// template's own emitter, and the Niagara stack reports a clean compile with
-	// the stray still in it. NS_Proj_Body had exactly that and only counting
-	// found it. This system had two emitters until 2026-08-22, then three, and
-	// then five when the two layers below were added.
-	TestEqual(TEXT("NS_Impact_Point has five emitters and no leftovers"),
-		System->GetEmitterHandles().Num(), 5);
-
-	// THE FOUR LAYERS A BURST IS MADE OF. docs/Niagara_Conventions.md section
-	// 5A: a core flash, debris and sparks, a lingering glow, and distortion.
-	// This system had the first two and a ground shockwave; it had no glow and
-	// no distortion at all, which is what the project owner was seeing when a
-	// hit read as thin. Naming them means deleting one is noticed rather than
-	// merely changing the count.
-	TSet<FName> Layers;
-	for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
-	{
-		Layers.Add(Handle.GetName());
-	}
-	for (const TCHAR* Wanted : { TEXT("Core"), TEXT("Sparks"),
-								 TEXT("Shockwave"), TEXT("Glow"),
-								 TEXT("Haze") })
-	{
-		TestTrue(*FString::Printf(TEXT("NS_Impact_Point has a %s layer"), Wanted),
-			Layers.Contains(FName(Wanted)));
-	}
-
-	const FNiagaraEmitterHandle* Wave = nullptr;
-	for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
-	{
-		if (Handle.GetName() == FName(TEXT("Shockwave")))
-		{
-			Wave = &Handle;
-		}
-	}
-
-	if (!Wave)
-	{
-		AddError(TEXT("NS_Impact_Point must have an emitter named Shockwave. "
-					  "Without it a hit is a puff of sprites again."));
-		return false;
-	}
-
-	TestTrue(TEXT("the shockwave emitter is enabled"), Wave->GetIsEnabled());
-
-	const FVersionedNiagaraEmitterData* WaveData = Wave->GetEmitterData();
-	if (!WaveData)
-	{
-		AddError(TEXT("the Shockwave emitter carries no data."));
-		return false;
-	}
-
-	// A MESH AND NOT A SPRITE, WHICH IS THE WHOLE REASON IT WAS ADDED. Every
-	// other emitter in this project draws a flat camera-facing sprite, and the
-	// project owner's judgement of that on 2026-08-21 was that it reads as a
-	// placeholder. A sprite renderer here would satisfy "the impact has a third
-	// emitter" and lose the point, so the class is asserted rather than merely
-	// that a renderer exists. Issue #811.
-	const UNiagaraMeshRendererProperties* Mesh = nullptr;
-	for (const UNiagaraRendererProperties* Renderer : WaveData->GetRenderers())
-	{
-		if (const auto* AsMesh = Cast<UNiagaraMeshRendererProperties>(Renderer))
-		{
-			Mesh = AsMesh;
-		}
-	}
-
-	if (!Mesh)
-	{
-		AddError(TEXT("the Shockwave emitter has no mesh renderer, so the ring "
-					  "is a flat sprite or nothing at all."));
-		return false;
-	}
-
-	// THE MESH AND MATERIAL COME OUT OF A GITIGNORED PACK, so on a fresh clone
-	// they resolve to null and the ring draws with the engine default. Reported
-	// rather than failed, as the Paragon-dependent tests do; the emitter count
-	// and the renderer class above were checked either way.
-	const bool bHasMesh = Mesh->Meshes.Num() > 0 && Mesh->Meshes[0].Mesh != nullptr;
-	const bool bHasMaterial = Mesh->bOverrideMaterials
-		&& Mesh->OverrideMaterials.Num() > 0
-		&& Mesh->OverrideMaterials[0].ExplicitMat != nullptr;
-
-	if (!bHasMesh || !bHasMaterial)
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("which mesh and material the shockwave draws with is not "
-				 "checked; the emitter count and the renderer class are. The "
-				 "Easy Shockwaves VFX pack is not installed, so the ring draws "
-				 "with the engine default."));
-		return true;
-	}
-
-	TestEqual(TEXT("the shockwave draws the pack's floor ring mesh"),
-		Mesh->Meshes[0].Mesh->GetName(),
-		FString(TEXT("SM_VFX_Cyl_In_Out_Floor_01")));
-	TestEqual(TEXT("through the pack's shockwave material"),
-		Mesh->OverrideMaterials[0].ExplicitMat->GetName(),
-		FString(TEXT("M_VFX_Shockwave_01")));
-
-	// AND IT CASTS NO SHADOW. A ring expanding across the floor with shadows on
-	// would put a moving shadow under every blow landed on the level, which is
-	// both wrong-looking and a cost nothing budgeted for -- issue #547.
-	TestFalse(TEXT("the shockwave casts no shadow"), Mesh->bCastShadows);
 
 	return true;
 }
@@ -558,6 +441,14 @@ bool FCataclysmImpactIsPlacedOnWhatWasHit::RunTest(const FString& Parameters)
 	TestEqual(TEXT("no hit result at all places the effect on the damaged actor"),
 		UCataclysmImpactEffect::ImpactLocationFor(nullptr, Struck, Normal),
 		Somewhere);
+
+	// 2b. The blow came from 3 m to the side and 2 m higher: the effect faces that place, flat along the floor.
+	const FVector CameFrom = Somewhere + FVector(0.0f, 300.0f, 200.0f);
+	TestEqual(TEXT("a blow whose side is known still lands on the damaged actor"),
+		UCataclysmImpactEffect::ImpactLocationFor(&NeverHitAnything, Struck, Normal, &CameFrom), Somewhere);
+	TestEqual(TEXT("**and faces where it came from, along the floor**"), Normal, FVector(0.0f, 1.0f, 0.0f));
+	UCataclysmImpactEffect::ImpactLocationFor(nullptr, Struck, Normal, &Somewhere);
+	TestEqual(TEXT("a blow from the same spot has no side, so it faces up"), Normal, FVector::UpVector);
 
 	// 3. A real blocking hit is used, which is the case that already worked and
 	// must keep working. Without this the guard could be satisfied by ignoring

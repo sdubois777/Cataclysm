@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -572,7 +573,11 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	// NOT FOR A SHOT `FallOnto` WAS ASKED TO DRAW WITHOUT ONE: a massed volley's arrow, the model alone.
 	if (!bNextShotDrawsNoGlow)
 	{
-		UCataclysmProjectileEffect::AttachTo(Projectile);
+		// AN ATTACK OF A CREATURE THAT HAS A LOOK OF ITS OWN IS DRAWN WITH THAT INSTEAD.
+		if (!FCataclysmEnemyVisuals::BeginShot(*Projectile))
+		{
+			UCataclysmProjectileEffect::AttachTo(Projectile);
+		}
 		Projectile->bAskedForAGlow = true;
 	}
 
@@ -612,10 +617,11 @@ void ACataclysmProjectile::DrawBesideItsLine()
 	const FVector Beside = DrawnBesideBy();
 	// AS THE SHOT SEES IT, which turns towards its target as it flies.
 	const FVector Now = Anchor->GetComponentTransform().InverseTransformVector(Beside);
-	// WHATEVER HANGS ON IT, what was hung there later included.
+	// WHATEVER HANGS ON IT, what was hung there later included. NOT A CREATURE'S OWN LOOK, which begins in the hand or at the barrel
+	// itself and joins the shot's line itself: it would stand twice as far away.
 	for (USceneComponent* const Each : Anchor->GetAttachChildren())
 	{
-		if (Each)
+		if (Each && !Each->IsA<UCataclysmEnemyShotLook>())
 		{
 			FVector& Moved = MovedBeside.FindOrAdd(Each, FVector::ZeroVector);
 			Each->SetRelativeLocation(Each->GetRelativeLocation() + Now - Moved);
@@ -1444,6 +1450,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		return;
 	}
+	const FCataclysmEnemyVisuals::FScopedAttack ItsAttack(*this);
 
 	// WHETHER THIS CAN BE EVADED COMES FROM SkillTags, which is carried from the
 	// skill that fired it. Emberhurl is `Type.Projectile` and nothing else, so it
