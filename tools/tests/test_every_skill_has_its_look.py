@@ -77,7 +77,9 @@ def test_the_waiting_list_only_gets_shorter(kind):
 
 def enchantments_of_skills_with_effects():
     """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own. An aura is every
-    weapon's ("All"), so its enchantments name none."""
+    weapon's ("All"), so its enchantments name none. NOT ONE THAT WAITS FOR ITS LOOK (`WaitsForItsLook`): it reaches no player until that is made,
+    and is asked for here from the change on that takes the mark off."""
+    waits = {row["Name"] for row in rows_of("EnchantmentsPositive.csv") if row["WaitsForItsLook"] == "True"}
     asked = {}
     for skill in with_one("effect"):
         damage, rest = skill.split("_", 1)
@@ -85,7 +87,7 @@ def enchantments_of_skills_with_effects():
         # AN AURA IS OF NO WEAPON (`War_All_Aura`), and its enchantments ask for none.
         asked[skill] = {f"Element.{damage}", f"Slot.{slot}"} | ({f"Item.Weapon.{weapon.replace('_', '')}"} if weapon != "All" else set())
     return {row["Enchantment"] for row in rows_of("EnchantmentEffects.csv")
-            if any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
+            if row["Enchantment"] not in waits and any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
 
 
 def test_every_enchantment_of_a_skill_with_effects_says_what_it_looks_like():
