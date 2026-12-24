@@ -1382,10 +1382,19 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmLichRaisedKnowsTest,
 	}
 	TArray<ACataclysmEnemyCharacter*> Before;
 	// ONE RAISED WHERE AN IMP DIED, and the player put six metres away toward the middle, at its back.
-	const auto RaiseOne = [&](float X) -> ACataclysmEnemyCharacter*
+	const auto RaiseOne = [&](float X, bool bTheLichKnows) -> ACataclysmEnemyCharacter*
 	{
 		ACataclysmEnemyCharacter* Imp = DeathImpAtRung(World, Mode, FVector(X, 0.0f, 0.0f), 0, nullptr);
 		if (!TestNotNull(TEXT("set-up: an Imp"), Imp) || !DeathPlayerKills(*this, Player, Imp))
+		{
+			return nullptr;
+		}
+		// A BLOW THAT KILLS CALLS THOSE NEAR, the Lich five metres off among them, so for the control it has the time to forget.
+		if (!bTheLichKnows)
+		{
+			World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1;
+		}
+		if (!TestEqual(TEXT("set-up: whether the Lich has noticed somebody as it raises"), Brain->HasNoticedSomebody(), bTheLichKnows))
 		{
 			return nullptr;
 		}
@@ -1411,8 +1420,7 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmLichRaisedKnowsTest,
 		return Its ? Its->ChooseTarget() : nullptr;
 	};
 
-	TestFalse(TEXT("set-up: the Lich has noticed nobody"), Brain->HasNoticedSomebody());
-	ACataclysmEnemyCharacter* First = RaiseOne(-400.0f);
+	ACataclysmEnemyCharacter* First = RaiseOne(-400.0f, /*bTheLichKnows=*/false);
 	if (!First)
 	{
 		return false;
@@ -1427,7 +1435,7 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmLichRaisedKnowsTest,
 	{
 		return false;
 	}
-	ACataclysmEnemyCharacter* Second = RaiseOne(400.0f);
+	ACataclysmEnemyCharacter* Second = RaiseOne(400.0f, /*bTheLichKnows=*/true);
 	if (!Second)
 	{
 		return false;
