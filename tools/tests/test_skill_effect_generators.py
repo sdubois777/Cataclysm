@@ -11,6 +11,7 @@ import math
 import pathlib
 import re
 import sys
+import types
 from unittest import mock
 
 import pytest
@@ -189,6 +190,40 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
 def test_the_game_plays_only_systems_the_script_builds():
     built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
+
+
+def test_one_editor_makes_five_effects_and_says_that_more_are_to_come(monkeypatch):
+    """Thirteen are missing: three starts, and only the last says nothing."""
+    there = set(list(EFFECTS.SYSTEMS)[13:])
+    said, swept = [], []
+
+    class Made:
+        def __init__(self, name):
+            self.name = name
+
+        def emitter(self, *_):
+            pass
+
+        def at(self, *_):
+            return {}
+
+        def save(self):
+            there.add(self.name)
+
+    monkeypatch.setattr(EFFECTS, "System", Made)
+    monkeypatch.setattr(EFFECTS, "tool", lambda *_, **__: None)
+    monkeypatch.setattr(EFFECTS, "unreal", types.SimpleNamespace(
+        log=said.append, SystemLibrary=types.SimpleNamespace(collect_garbage=lambda: swept.append(1)),
+        EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda path: path.rsplit("/", 1)[1] in there)))
+    counts, more = [], []
+    for _ in range(3):
+        before = len(there)
+        said.clear()
+        EFFECTS.build()
+        counts.append(len(there) - before)
+        more.append([line.removeprefix(EFFECTS.GOES_ON) for line in said if line.startswith(EFFECTS.GOES_ON)])
+    assert counts == [5, 5, 3] and more == [["8"], ["3"], []]
+    assert len(swept) == 13
 
 
 def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():
