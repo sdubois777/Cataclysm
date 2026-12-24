@@ -38,7 +38,8 @@
 				"Demonic_Blood_Altar"
 			],
 			"ModifierScore": 25.0,
-			"bBonus": false
+			"bBonus": false,
+			"Place": "Carved"
 		}
 	],
 	"DungeonTimers": [
@@ -772,7 +773,10 @@
 		],
 		"ProcessionCoffinHealth": 0.5,
 		"ProcessionWalkedCm": 1250,
-		"bProcessionOverHere": true
+		"bProcessionOverHere": true,
+		"SupplyWagonHealth": 0.75,
+		"SupplyWagonRolledCm": 640,
+		"bSupplyWagonDelivered": true
 	},
 	"QuestObjectives": 3,
 	"QuestObjectivesByCataclysm": {

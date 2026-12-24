@@ -3,6 +3,7 @@
 #include "Interface/CataclysmBossBar.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
@@ -83,7 +84,7 @@ bool UCataclysmBossBar::RaisedByTheFight(const AActor* Creature)
 {
 	return Creature != nullptr
 		&& (Creature->IsA<ACataclysmSoulAnchorCharacter>() || Creature->IsA<ACataclysmPsychicConduitCharacter>()
-			|| Creature->IsA<ACataclysmPsykerBodyCharacter>() || Creature->IsA<ACataclysmGraveRisenCharacter>()
+			|| Creature->IsA<ACataclysmDroppedEyeCharacter>() || Creature->IsA<ACataclysmPsykerBodyCharacter>() || Creature->IsA<ACataclysmGraveRisenCharacter>()
 			|| IsAnActiveHeadstone(Creature));
 }
 

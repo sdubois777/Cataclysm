@@ -3,6 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Dungeon/CataclysmFieldPlan.h"
+#include "Dungeon/CataclysmTownPlan.h"
 #include "CataclysmFloorPlan.generated.h"
 
 /**
@@ -102,6 +104,29 @@ enum class ECataclysmFloorLayout : uint8
 	 * and raises the five seals (`ACataclysmNexusSeal`).
 	 */
 	CataclysmNexusRoom UMETA(DisplayName = "Cataclysm Nexus Room"),
+
+	/**
+	 * A piece of a town that floats in the Void's depth (`FCataclysmTownMaker`). The owner, 2026-12-23, on the pictures of
+	 * it: "yes the void one looks incredible".
+	 *
+	 * CARVED FROM THE SEED, as halls and caverns are, and kept to the same guarantees. WHAT IS PAST ITS GROUND IS NOT
+	 * ROCK: a `Solid` cell is a house, a wall or the depth, and `FCataclysmFloorPlan::Town` says which. Bodies stop at the
+	 * depth's edge and shots pass over it.
+	 *
+	 * ORDINARY VOID DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.VoidTown` open one.
+	 */
+	VoidTown UMETA(DisplayName = "Void Town"),
+
+	/**
+	 * War's battlefield (`FCataclysmFieldMaker`): mud with trenches right across it, three ways over each, gun pits and a
+	 * camp, before a city. The owner, 2026-12-23, on the pictures of it: "Yes, build it".
+	 *
+	 * CARVED FROM THE SEED, and as in a town what is past its ground is not rock: `FCataclysmFloorPlan::Field` says what
+	 * each `Solid` cell is. Bodies stop at a trench and at the brow above the plain; shots and leaps pass over them.
+	 *
+	 * ORDINARY WAR DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.WarField` open one.
+	 */
+	WarField UMETA(DisplayName = "War Field"),
 
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
@@ -257,6 +282,24 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	 * after three blocks is P4's work, on these cells.
 	 */
 	TArray<FIntPoint> PillarSpots;
+
+	/** What stands on each cell of a town (`ECataclysmFloorLayout::VoidTown`). Empty on every other layout. */
+	FCataclysmTownPlan Town;
+
+	/** What stands on each cell of a War field (`ECataclysmFloorLayout::WarField`). Empty on every other layout. */
+	FCataclysmFieldPlan Field;
+
+	/**
+	 * Whether the ground ends at an edge with nothing beyond it rather than at rock: a town over the Void's depth, or a War
+	 * field with its trenches. Bodies stop at such an edge, and shots and leaps pass over it.
+	 */
+	bool HasOpenEdge() const
+	{
+		return Layout == ECataclysmFloorLayout::VoidTown || Layout == ECataclysmFloorLayout::WarField;
+	}
+
+	/** Whether something solid stands on a cell of a floor with an open edge: neither ground nor a drop. */
+	bool HasASolidOn(FIntPoint Cell) const;
 
 	/** Whether the floor has a boss room. */
 	bool HasBossRoom() const

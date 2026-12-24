@@ -104,8 +104,8 @@ def test_both_halves_resolve_then_leave_then_charge_the_days() -> None:
         "The model charges a death's days before the dungeon is left.")
 
     game = cpp_code_of(
-        GAME_MODE, "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
-    where = "ACataclysmDungeonGameMode::EndTheDungeonForADeath"
+        GAME_MODE, "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(")
+    where = "ACataclysmDungeonGameMode::EndTheWalkAsLost"
 
     resolve = position_of(game, "->ResolveDungeonOnDeath(", where)
     leave = position_of(game, "LeaveEmpireDungeon();", where)
@@ -138,13 +138,13 @@ def test_both_halves_ask_the_kind_before_they_resolve() -> None:
     model = python_code_of(Simulation._resolve_on_death)
     where = "Simulation._resolve_on_death"
 
-    kind = position_of(model, "not d.resolves", where)
+    kind = position_of(model, "if not (d.resolves or quest)", where)
     resolve = position_of(model, "self._resolve(d)", where)
 
     assert kind < resolve, (
         "The model resolves on a death before asking whether the dungeon is a "
-        "kind that resolves. For a Quest dungeon _resolve runs the relocation "
-        "and draws from the campaign's stream, which belongs to its timer.")
+        "kind a death resolves. For a Fallen City dungeon _resolve refills the "
+        "timer and counts a resolve, and a death in one does neither.")
     assert "return" in model[kind:resolve], (
         "The model asks whether the dungeon resolves and goes on to resolve "
         "it whatever the answer.")
@@ -154,12 +154,22 @@ def test_both_halves_ask_the_kind_before_they_resolve() -> None:
         "FCataclysmDayReport UCataclysmEmpireRun::ResolveDungeonOnDeath(")
     where = "UCataclysmEmpireRun::ResolveDungeonOnDeath"
 
-    kind = position_of(game, "!Dungeon->Resolves()", where)
+    kind = position_of(game, "!Dungeon->ResolvesOnDeath()", where)
     resolve = position_of(game, "ResolveDungeon(DungeonId, Report);", where)
 
     assert kind < resolve, (
         "The game resolves on a death before asking the kind, and the model "
         "was written to copy the question.")
+
+
+def test_a_death_resolves_a_quest_dungeon_in_both() -> None:
+    """The owner, 2026-12-23. Ordinary and Quest, and no other kind."""
+    from cataclysm_sim.config import TuningConfig
+
+    assert TuningConfig().death_resolves_quest_dungeon is True
+    header = (REPO_ROOT / "game/Source/CataclysmEmpire/Empire/CataclysmSurge.h").read_text(encoding="utf-8")
+    assert ("bool ResolvesOnDeath() const { return Resolves() || Type == ECataclysmDungeonType::Quest; }"
+            in header)
 
 
 def test_neither_half_repeats_the_arithmetic_of_a_resolve() -> None:

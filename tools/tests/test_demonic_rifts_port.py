@@ -132,8 +132,8 @@ def test_a_rift_is_exactly_its_floors_with_the_timer_of_those_floors_in_both() -
     in_order(game, ["const bool bARift = Kind == ECataclysmDungeonType::Quest && Cataclysm == ECataclysmType::Demonic;",
                     "if (bARift) { Spec.LeastFloors = RiftFloors; Spec.MostFloors = RiftFloors; }",
                     "Dungeon.Floors = FMath::Max(1, Stream.RandRange(Spec.LeastFloors, Spec.MostFloors));",
-                    "const int32 Deeper = bARift ? 0 :",
-                    "const int32 Shallower = bARift ? 0 :",
+                    "const int32 Deeper = bFixedFloors ? 0 :",
+                    "const int32 Shallower = bFixedFloors ? 0 :",
                     "Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;",
                     "UCataclysmDayClock::ResolveDaysFor(Dungeon.Floors)"], "MakeDungeon")
     from cataclysm_sim.engine import Simulation
@@ -232,9 +232,9 @@ def test_a_rifts_modifiers_are_its_sub_types_from_its_own_stream_in_both() -> No
 
 
 def test_a_death_in_a_rift_brings_an_ordinary_surge_after_the_walks_days_in_both() -> None:
-    mode = body_of(read(GAME_MODE_CPP), "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
+    mode = body_of(read(GAME_MODE_CPP), "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(")
     in_order(mode, ["DungeonDiedIn->IsARift()", "->ResolveDungeonOnDeath(", "LeaveEmpireDungeon();",
-                    "Run->SurgeForADeathInARift()", "->AdvanceDays("], "EndTheDungeonForADeath")
+                    "Run->SurgeForADeathInARift()", "->AdvanceDays("], "EndTheWalkAsLost")
     surge = body_of(read(RUN_CPP), "FCataclysmDayReport UCataclysmEmpireRun::SurgeForADeathInARift()")
     assert "FireSurge(Report.Day, false, Report);" in surge, "a Rift's death surge is no longer an ordinary one"
     assert "IsDueOnCityFall" not in surge and "IsDue(" not in surge, "a Rift's death surge is braked"

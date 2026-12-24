@@ -163,6 +163,8 @@ struct FCataclysmSupportCurse
 	TArray<FActiveGameplayEffectHandle> Effects;
 	TWeakObjectPtr<ACataclysmTether> Tie;
 	float SecondsAdded = 0.0f;
+	/** The row whose look its mark is, for the mark to be lengthened with it. */
+	FName LooksAs;
 };
 
 /**
@@ -170,7 +172,7 @@ struct FCataclysmSupportCurse
  * Dark also makes your running Support skill last 1 second longer, up to 8 seconds for each use" (VOI-ALL-A-2). Ruled by the
  * coordinating session 2026-12-23: every Support curse of the user on living enemies, all its parts, by the same second.
  *
- * ITS PARTS: the effects the skill names; the increased damage taken it places beside them; the mark that passes it on at death;
+ * ITS PARTS: the effects the skill names; the increased damage taken it places beside them; the mark that passes it on at death; what is seen of it;
  * a hex's burn tick splashes; and the tie Entangle's enchantment binds. What rises from one who dies under a curse asks whether
  * the curse is still there, so it needs nothing.
  *
@@ -185,7 +187,7 @@ class CATACLYSM_API UCataclysmSupportCurses : public UActorComponent
 public:
 	/** Note that `Caster`'s Support skill `SkillName` has laid `Lays` on `Target`, in place of what it had laid there before. */
 	static void Note(AActor* Target, AActor* Caster, const FString& SkillName, const TArray<FGameplayTag>& Lays,
-					 ACataclysmTether* Tie = nullptr, float SecondsAdded = 0.0f);
+					 ACataclysmTether* Tie = nullptr, float SecondsAdded = 0.0f, FName LooksAs = NAME_None);
 
 	/** `Next` has been given what `Dying` carried: note it there too. `OnlySkill` alone, or every one when it is empty. */
 	static void PassOn(const AActor* Dying, AActor* Next, const FString& OnlySkill = FString());

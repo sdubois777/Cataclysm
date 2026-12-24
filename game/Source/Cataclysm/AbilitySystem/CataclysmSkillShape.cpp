@@ -838,6 +838,25 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.TerrainDuration = Number;
 		}
+		// --- A bonus that grows while its holder stands (Unbroken, issue #1171)
+		else if (Key.Equals(TEXT("MostMoreDamage"), ESearchCase::IgnoreCase))
+		{
+			Params.MostMoreDamage = Number;
+		}
+		else if (Key.Equals(TEXT("MovingLosesMoreDamage"), ESearchCase::IgnoreCase))
+		{
+			Params.MovingLosesMoreDamage = Number;
+		}
+		else if (Key.Equals(TEXT("GroundAtStartOnly"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: a blink's ground where it began alone. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("GroundAtStartOnly=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bGroundAtStartOnly = true;
+		}
 		else
 		{
 			bKeyStillUnread = true;
@@ -846,7 +865,8 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		// THE CHAIN OF KEYS IS IN TWO HALVES, BECAUSE MSVC COUNTS EVERY `else if` AS ONE MORE LEVEL OF NESTING. With
 		// about 120 keys in one chain the compiler stopped with C1061, "blocks nested too deeply" (window ws2-w1's first
 		// build, issue #2972). The first half ends above by marking the key unread; this half reads it, and ends in the
-		// refusal of a key no shape reads. A NEW KEY GOES IN THIS SECOND HALF. Every branch kept its text when the chain
+		// refusal of a key no shape reads. A NEW KEY GOES IN THE FIRST HALF, ABOVE: this one was full at 116 keys on
+		// 2026-12-23, when two more stopped the compiler again, and the first held 64. Every branch kept its text when the chain
 		// was split; `Cataclysm.SkillShape.AKeyFromEachHalfOfTheChainIsReadAndAnUnknownOneIsRefused` reads one key from
 		// each half.
 		if (!bKeyStillUnread)
@@ -2037,6 +2057,14 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		Fail(TEXT("PullsToStart needs Mode=Blink and a ForcedMovement naming Pull, or nothing is pulled to where the move "
 				  "began"));
 	}
+	// A BONUS THAT GROWS WHILE ITS HOLDER STANDS AND FALLS WHILE THEY MOVE (Unbroken, issue #1171).
+	if ((Params.MostMoreDamage != 0.0f || Params.MovingLosesMoreDamage != 0.0f)
+		&& (Params.MostMoreDamage <= 0.0f || Params.MovingLosesMoreDamage <= 0.0f || Params.MoreDamagePer <= 0.0f
+			|| !Params.ScalingSource.Equals(TEXT("Second"), ESearchCase::IgnoreCase)))
+	{
+		Fail(TEXT("MostMoreDamage and MovingLosesMoreDamage are stated together and above nought, beside a MoreDamagePer and "
+				  "ScalingSource=Second, or no bonus grows and falls"));
+	}
 	if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Pierced"))
 		&& (Params.MoreDamagePer <= 0.0f || Params.SpeedCmPerSecond <= 0.0f || Params.Pierce <= 0))
 	{
@@ -2052,6 +2080,13 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough to be "
 				  "taken"));
+	}
+	if (Params.bGroundAtStartOnly
+		&& (Params.MovementMode != ECataclysmMovementMode::Blink || Params.GroundRadiusCm <= 0.0f
+			|| Params.GroundDuration <= 0.0f))
+	{
+		Fail(TEXT("GroundAtStartOnly needs Mode=Blink, a GroundRadius and a GroundDuration above nought, or no ground is "
+				  "left at either end"));
 	}
 
 	// THE VOID DAGGER'S (2026-12-22), refused by the same function of the generator.

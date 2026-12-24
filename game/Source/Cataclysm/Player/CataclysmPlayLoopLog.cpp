@@ -274,6 +274,12 @@ FString FCataclysmPlayLoopLog::DeathLine(int32 DungeonId, int32 Floor, int32 Flo
 						   DungeonId, Floor, Floors, *CataclysmPlayLoopLog::DaysText(DaysTheDeathCost));
 }
 
+FString FCataclysmPlayLoopLog::LostWagonLine(int32 DungeonId, int32 Floor, int32 Floors)
+{
+	return FString::Printf(TEXT("lost dungeon %d on floor %d of %d with its supply wagon: back to the capital"), DungeonId,
+						   Floor, Floors);
+}
+
 FString FCataclysmPlayLoopLog::LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier, bool bToTheDouble,
 										   bool bInAnArena)
 {

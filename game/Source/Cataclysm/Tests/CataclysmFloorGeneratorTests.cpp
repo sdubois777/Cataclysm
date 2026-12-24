@@ -492,11 +492,14 @@ bool FCataclysmFloorDeepDungeonTest::RunTest(const FString& Parameters)
 	// only ever runs on a developer's machine -- continuous integration does not
 	// build the C++, which is issue #20 -- so it has to survive a slower one
 	// without becoming a false alarm.
-	constexpr double MostSecondsForAll = 2.0;
+	//
+	// EIGHT SECONDS FOR A TOWN, which is made again until one keeps every rule: a stand-alone build of the same code took
+	// 10 to 11 ms a town on average and 131 ms at most over 200 (2026-12-23).
 	constexpr int32 Floors = 150;
 
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
+		const double MostSecondsForAll = Layout == ECataclysmFloorLayout::VoidTown ? 8.0 : 2.0;
 		const double Started = FPlatformTime::Seconds();
 		int32 Built = 0;
 		for (int32 Floor = 1; Floor <= Floors; ++Floor)
@@ -772,6 +775,13 @@ bool FCataclysmFloorPlayVarietyTest::RunTest(const FString& Parameters)
 
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
+		// NOT WAR'S FIELD, which is one size, 160 by 104 metres, by the coordinating session's word of 2026-12-23, so its walk
+		// and its openness hardly change: 55 to 62 cells and 73 to 76% over these sixty floors. What does change is held by
+		// `Cataclysm.WarField.SixtyFloorsOfADungeonAreLaidOutDifferently`.
+		if (Layout == ECataclysmFloorLayout::WarField)
+		{
+			continue;
+		}
 		TArray<int32> Walks;
 		TArray<int32> OpenPercents;
 

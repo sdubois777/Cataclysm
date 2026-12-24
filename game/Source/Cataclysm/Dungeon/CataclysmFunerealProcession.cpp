@@ -55,13 +55,11 @@ namespace
 	/** Lifted and set down in this long. */
 	constexpr float ProcessionLiftSeconds = 0.8f;
 
-	/** The stand-in's size at a Common's, and how far from the middle of a cell a way must be clear, in cells. */
+	/** The stand-in's size at a Common's. */
 	const FVector ProcessionStandInCm(220.0f, 70.0f, 50.0f);
-	constexpr double ProcessionClearCells = 0.6;
 
 	/** They look this far ahead for a barrier: from the coffin's middle to the front of the first two, at a Common's size. */
 	constexpr float ProcessionFrontCm = ProcessionRowCm + 50.0f;
-	constexpr float ProcessionLookEveryCm = 100.0f;
 
 	bool ProcessionOpenAllRound(const FCataclysmFloorPlan& Plan, FIntPoint Cell, const TSet<FIntPoint>& MayBeShut)
 	{
@@ -73,42 +71,6 @@ namespace
 				{
 					return false;
 				}
-			}
-		}
-		return true;
-	}
-
-	/** Whether the four cells that meet at the corner after `Corner` are open. */
-	bool ProcessionCornerOpen(const FCataclysmFloorPlan& Plan, FIntPoint Corner)
-	{
-		return Plan.IsFloor(Corner) && Plan.IsFloor(Corner + FIntPoint(1, 0)) && Plan.IsFloor(Corner + FIntPoint(0, 1))
-			&& Plan.IsFloor(Corner + FIntPoint(1, 1));
-	}
-
-	bool ProcessionClearAt(const FCataclysmFloorPlan& Plan, const FVector2D& Point)
-	{
-		for (int32 Y = -1; Y <= 1; ++Y)
-		{
-			for (int32 X = -1; X <= 1; ++X)
-			{
-				if (!Plan.IsFloor(FIntPoint(FMath::RoundToInt(Point.X + X * ProcessionClearCells),
-											FMath::RoundToInt(Point.Y + Y * ProcessionClearCells))))
-				{
-					return false;
-				}
-			}
-		}
-		return true;
-	}
-
-	bool ProcessionClearBetween(const FCataclysmFloorPlan& Plan, const FVector2D& From, const FVector2D& To)
-	{
-		const int32 Steps = FMath::Max(1, FMath::CeilToInt(FVector2D::Distance(From, To) * 4.0));
-		for (int32 Step = 0; Step <= Steps; ++Step)
-		{
-			if (!ProcessionClearAt(Plan, FMath::Lerp(From, To, static_cast<double>(Step) / Steps)))
-			{
-				return false;
 			}
 		}
 		return true;
@@ -201,127 +163,6 @@ FIntPoint ACataclysmFunerealProcession::StartCellFor(const FCataclysmFloorPlan& 
 	return Furthest;
 }
 
-TArray<FVector2D> ACataclysmFunerealProcession::WayToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From)
-{
-	TArray<FVector2D> Out;
-	if (!Plan.IsFloor(From) || !Plan.IsFloor(Plan.Exit))
-	{
-		return Out;
-	}
-
-	// THE SHORTEST WAY OVER THE OPEN CORNERS, in eight directions, searched from the way out.
-	const FIntPoint AroundACell[4] = {FIntPoint(0, 0), FIntPoint(-1, 0), FIntPoint(0, -1), FIntPoint(-1, -1)};
-	struct FReached
-	{
-		float Cost = 0.0f;
-		int32 Index = INDEX_NONE;
-		bool operator<(const FReached& Other) const { return Cost < Other.Cost; }
-	};
-	TArray<float> Cost;
-	TArray<int32> Next;
-	Cost.Init(TNumericLimits<float>::Max(), Plan.Cells.Num());
-	Next.Init(INDEX_NONE, Plan.Cells.Num());
-	TArray<FReached> Heap;
-	for (const FIntPoint& Around : AroundACell)
-	{
-		const FIntPoint Corner = Plan.Exit + Around;
-		if (ProcessionCornerOpen(Plan, Corner))
-		{
-			Cost[Plan.IndexOf(Corner)] = 0.0f;
-			Heap.HeapPush({0.0f, Plan.IndexOf(Corner)});
-		}
-	}
-	while (!Heap.IsEmpty())
-	{
-		FReached Now;
-		Heap.HeapPop(Now);
-		if (Now.Cost > Cost[Now.Index])
-		{
-			continue;
-		}
-		const FIntPoint Here = Plan.CellAt(Now.Index);
-		for (int32 Y = -1; Y <= 1; ++Y)
-		{
-			for (int32 X = -1; X <= 1; ++X)
-			{
-				const FIntPoint There = Here + FIntPoint(X, Y);
-				if ((X == 0 && Y == 0) || !ProcessionCornerOpen(Plan, There)
-					|| (X != 0 && Y != 0
-						&& (!ProcessionCornerOpen(Plan, Here + FIntPoint(X, 0))
-							|| !ProcessionCornerOpen(Plan, Here + FIntPoint(0, Y)))))
-				{
-					continue;
-				}
-				const int32 Index = Plan.IndexOf(There);
-				const float Through = Now.Cost + (X != 0 && Y != 0 ? UE_SQRT_2 : 1.0f);
-				if (Through < Cost[Index])
-				{
-					Cost[Index] = Through;
-					Next[Index] = Now.Index;
-					Heap.HeapPush({Through, Index});
-				}
-			}
-		}
-	}
-
-	int32 At = INDEX_NONE;
-	for (const FIntPoint& Around : AroundACell)
-	{
-		const FIntPoint Corner = From + Around;
-		if (ProcessionCornerOpen(Plan, Corner)
-			&& Cost[Plan.IndexOf(Corner)] < (At == INDEX_NONE ? TNumericLimits<float>::Max() : Cost[At]))
-		{
-			At = Plan.IndexOf(Corner);
-		}
-	}
-
-	if (At == INDEX_NONE)
-	{
-		// NO WAY TWO CELLS WIDE: from cell to cell, along the shortest walk.
-		const TArray<int32> Left = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
-		FIntPoint Here = From;
-		if (Left[Plan.IndexOf(Here)] == INDEX_NONE)
-		{
-			return Out;
-		}
-		Out.Add(FVector2D(Here));
-		while (Here != Plan.Exit)
-		{
-			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
-			{
-				if (Plan.IsFloor(Here + Step) && Left[Plan.IndexOf(Here + Step)] == Left[Plan.IndexOf(Here)] - 1)
-				{
-					Here += Step;
-					break;
-				}
-			}
-			Out.Add(FVector2D(Here));
-		}
-		return Out;
-	}
-
-	TArray<FVector2D> Corners;
-	for (; At != INDEX_NONE; At = Next[At])
-	{
-		Corners.Add(FVector2D(Plan.CellAt(At)) + FVector2D(0.5, 0.5));
-	}
-
-	// AND STRAIGHT ACROSS OPEN GROUND: from each point to the last one it has a clear way to.
-	Out.Add(Corners[0]);
-	for (int32 Here = 0; Here < Corners.Num() - 1;)
-	{
-		int32 Far = Here + 1;
-		while (Far + 1 < Corners.Num() && ProcessionClearBetween(Plan, Corners[Here], Corners[Far + 1]))
-		{
-			++Far;
-		}
-		Out.Add(Corners[Far]);
-		Here = Far;
-	}
-	Out.Add(FVector2D(Plan.Exit));
-	return Out;
-}
-
 FVector2D ACataclysmFunerealProcession::PlaceBesideTheCoffin(int32 Slot, int32 Standing)
 {
 	// ONE LEFT CARRIES IT ALONE, ON ITS HEAD, FROM UNDER ITS MIDDLE. Two take the front of one pole and the back of the
@@ -362,19 +203,10 @@ void ACataclysmFunerealProcession::Begin(const TArray<FVector>& InWay, const TAr
 										 ACataclysmProcessionCoffinCharacter* InCoffin, float AlongCm,
 										 const TSet<FIntPoint>& InMayBeShut, const ACataclysmDungeonFloor* InFloor)
 {
-	Floor = InFloor;
-	MayBeShut = InMayBeShut;
-	Way = InWay;
-	WayAlong.Reset();
-	Length = 0.0f;
-	for (int32 Index = 0; Index < Way.Num(); ++Index)
-	{
-		Length += Index > 0 ? static_cast<float>(FVector::Dist2D(Way[Index - 1], Way[Index])) : 0.0f;
-		WayAlong.Add(Length);
-	}
-	Along = FMath::Clamp(AlongCm, 0.0f, Length);
-	Ground = WayAt(Along);
-	const FVector Ahead = WayAt(FMath::Min(Along + ProcessionAheadCm, Length)) - Ground;
+	Way.Set(InWay, InMayBeShut, InFloor);
+	Along = FMath::Clamp(AlongCm, 0.0f, Way.LengthCm());
+	Ground = Way.At(Along);
+	const FVector Ahead = Way.At(Along + ProcessionAheadCm) - Ground;
 	Yaw = Ahead.IsNearlyZero() ? 0.0f : static_cast<float>(Ahead.Rotation().Yaw);
 	Coffin = InCoffin;
 
@@ -512,70 +344,21 @@ float ACataclysmFunerealProcession::CoffinsHealthShare() const
 	return ProcessionHealthShare(Coffin.Get());
 }
 
-FVector ACataclysmFunerealProcession::WayAt(float AtCm) const
-{
-	for (int32 Index = 1; Index < Way.Num(); ++Index)
-	{
-		if (AtCm <= WayAlong[Index])
-		{
-			const float Leg = WayAlong[Index] - WayAlong[Index - 1];
-			return Leg > 0.0f ? FMath::Lerp(Way[Index - 1], Way[Index], (AtCm - WayAlong[Index - 1]) / Leg) : Way[Index];
-		}
-	}
-	return Way.IsEmpty() ? FVector::ZeroVector : Way.Last();
-}
-
-void ACataclysmFunerealProcession::AddCellsAt(float AtCm, TSet<FIntPoint>& Out) const
-{
-	const FVector2D Middle = Floor->CellPositionOfWorld(WayAt(AtCm));
-	for (int32 Y = -1; Y <= 1; ++Y)
-	{
-		for (int32 X = -1; X <= 1; ++X)
-		{
-			Out.Add(FIntPoint(FMath::RoundToInt(Middle.X + X * ProcessionClearCells),
-							  FMath::RoundToInt(Middle.Y + Y * ProcessionClearCells)));
-		}
-	}
-}
-
 bool ACataclysmFunerealProcession::IsTheWayShut() const
 {
-	if (MayBeShut.IsEmpty() || !Floor.IsValid())
-	{
-		return false;
-	}
-	TSet<FIntPoint> Before;
-	const float Front = ProcessionFrontCm * BodyScale;
-	for (float Ahead = 0.0f; Ahead < Front; Ahead += ProcessionLookEveryCm)
-	{
-		AddCellsAt(FMath::Min(Along + Ahead, Length), Before);
-	}
-	AddCellsAt(FMath::Min(Along + Front, Length), Before);
-	for (const FIntPoint& Cell : Before)
-	{
-		if (MayBeShut.Contains(Cell) && !Floor->GetPlan().IsFloor(Cell))
-		{
-			return true;
-		}
-	}
-	return false;
+	return Way.IsShutBetween(Along, Along + ProcessionFrontCm * BodyScale);
 }
 
 TSet<FIntPoint> ACataclysmFunerealProcession::CellsStillToWalk() const
 {
-	TSet<FIntPoint> Cells;
 	const bool bWalks = Phase == ECataclysmProcessionPhase::Carrying || Phase == ECataclysmProcessionPhase::Fighting
 		|| Phase == ECataclysmProcessionPhase::Returning;
-	for (float At = Along; bWalks && Floor.IsValid() && At < Length; At += ProcessionLookEveryCm)
-	{
-		AddCellsAt(At, Cells);
-	}
-	return Cells;
+	return bWalks ? Way.CellsBetween(Along, Way.LengthCm()) : TSet<FIntPoint>();
 }
 
-FVector ACataclysmFunerealProcession::SlotAt(const FVector& Middle, int32 Slot, int32 Standing) const
+FVector ACataclysmFunerealProcession::SlotAt(const FVector& Middle, float Facing, int32 Slot, int32 Standing) const
 {
-	return Middle + FRotator(0.0f, Yaw, 0.0f).RotateVector(FVector(PlaceBesideTheCoffin(Slot, Standing) * BodyScale, 0.0));
+	return Middle + FRotator(0.0f, Facing, 0.0f).RotateVector(FVector(PlaceBesideTheCoffin(Slot, Standing) * BodyScale, 0.0));
 }
 
 void ACataclysmFunerealProcession::SetPhase(ECataclysmProcessionPhase NewPhase)
@@ -584,7 +367,7 @@ void ACataclysmFunerealProcession::SetPhase(ECataclysmProcessionPhase NewPhase)
 	Phase = NewPhase;
 	SecondsInPhase = QuietSeconds = HeldSeconds = 0.0f;
 	UE_LOG(LogCataclysm, Log, TEXT("Funereal Procession: %s; %d of %d bearers stand, %.0f of %.0f m walked"),
-		   *UEnum::GetValueAsString(NewPhase), BearersStanding(), Bearers, Along / 100.0f, Length / 100.0f);
+		   *UEnum::GetValueAsString(NewPhase), BearersStanding(), Bearers, Along / 100.0f, Way.LengthCm() / 100.0f);
 
 	if (NewPhase == ECataclysmProcessionPhase::CoffinAlone && Coffin.IsValid())
 	{
@@ -675,7 +458,7 @@ void ACataclysmFunerealProcession::PutInItsPlace(ACataclysmEnemyCharacter& Beare
 {
 	const float HalfHeight =
 		Bearer.GetCapsuleComponent() ? Bearer.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
-	const FVector There = SlotAt(Ground, Slot, Standing) + FVector(0.0, 0.0, HalfHeight);
+	const FVector There = SlotAt(Ground, Yaw, Slot, Standing) + FVector(0.0, 0.0, HalfHeight);
 	Bearer.SetActorLocationAndRotation(There, FRotator(0.0f, Yaw, 0.0f));
 	Bearer.CoffinPlace = There;
 }
@@ -728,13 +511,13 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
 		Behind = FMath::Max(Behind, static_cast<float>(FVector::Dist2D(There[Slot]->GetActorLocation(),
-																	   SlotAt(Ground, Slot, There.Num()))));
+																	   SlotAt(Ground, Yaw, Slot, There.Num()))));
 	}
 	if (Behind <= ProcessionBehindCm)
 	{
 		HeldSeconds = 0.0f;
-		Along = FMath::Min(Along + (bShut ? 0.0f : WalkCmPerSecond * Seconds), Length);
-		Ground = WayAt(Along);
+		Along = FMath::Min(Along + (bShut ? 0.0f : WalkCmPerSecond * Seconds), Way.LengthCm());
+		Ground = Way.At(Along);
 	}
 	else
 	{
@@ -750,23 +533,32 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 			}
 		}
 	}
-	if (Along >= Length)
+	if (Along >= Way.LengthCm())
 	{
 		SetPhase(ECataclysmProcessionPhase::Left);
 		return;
 	}
 
-	const FVector Ahead = WayAt(FMath::Min(Along + ProcessionAheadCm, Length));
+	const FVector Ahead = Way.At(Along + ProcessionAheadCm);
 	if (!(Ahead - Ground).IsNearlyZero(1.0))
 	{
 		Yaw = FMath::FixedTurn(Yaw, static_cast<float>((Ahead - Ground).Rotation().Yaw),
 							   ProcessionTurnDegreesPerSecond * Seconds);
 	}
-	const FVector Forward = FRotator(0.0f, Yaw, 0.0f).Vector() * (bShut ? 0.0f : ProcessionAheadCm);
+	// EACH GOES TO WHERE ITS PLACE WILL BE once the coffin has gone that far, turned as far as it turns in that time. Aimed
+	// along the coffin's present direction they fell behind at every corner, and the coffin stood until they were put in their
+	// places (2026-12-23). While the coffin waits for them they go to their places beside it.
+	const bool bGoesOn = !bShut && Behind <= ProcessionBehindCm;
+	const FVector Middle = bGoesOn ? Ahead : Ground;
+	const FVector Beyond = Way.At(Along + (bGoesOn ? 2.0f : 1.0f) * ProcessionAheadCm);
+	const float YawThen = (Beyond - Middle).IsNearlyZero(1.0)
+		? Yaw
+		: FMath::FixedTurn(Yaw, static_cast<float>((Beyond - Middle).Rotation().Yaw),
+						   ProcessionTurnDegreesPerSecond * ProcessionAheadCm / WalkCmPerSecond);
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
 		ACataclysmEnemyCharacter& Bearer = *There[Slot];
-		const FVector Goal = SlotAt(Ground, Slot, There.Num()) + Forward;
+		const FVector Goal = SlotAt(Middle, YawThen, Slot, There.Num());
 		Bearer.CoffinPlace = FVector(Goal.X, Goal.Y, Bearer.GetActorLocation().Z);
 		Bearer.SetCoffinWalkSpeed(WalkCmPerSecond
 								  * FMath::Clamp(static_cast<float>(FVector::Dist2D(Bearer.GetActorLocation(), Goal))
@@ -817,7 +609,7 @@ void ACataclysmFunerealProcession::StepReturning(float Seconds)
 	bool bAllThere = true;
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
-		const FVector Place = SlotAt(Ground, Slot, There.Num());
+		const FVector Place = SlotAt(Ground, Yaw, Slot, There.Num());
 		There[Slot]->CoffinPlace = FVector(Place.X, Place.Y, There[Slot]->GetActorLocation().Z);
 		bAllThere &= FVector::Dist2D(There[Slot]->GetActorLocation(), Place) <= ProcessionBehindCm;
 	}

@@ -587,10 +587,9 @@ class TuningConfig:
     # its city exactly as when its timer runs out, the player leaves the
     # dungeon, and `death_day_cost` days are then charged. What becomes of the
     # dungeon is the setting above: it leaves the map, in this model since
-    # 2026-10-12 and in the game since 2026-10-13. A Quest dungeon and a
-    # Fallen City dungeon never
-    # resolve, so a
-    # death in one costs the days and takes nothing from any city. A death in
+    # 2026-10-12 and in the game since 2026-10-13. A Quest dungeon is the
+    # setting below. A death in a Fallen City dungeon, which has no timer, costs
+    # the days and takes nothing from any city. A death in
     # the Cataclysm dungeon ends the run whatever this is set to.
     #
     # False is the model as it was before 2026-10-12: a death cost days and
@@ -600,6 +599,16 @@ class TuningConfig:
     # Whether the resolved dungeon then stays is the setting above and not this
     # one. The two are separate so they can be measured apart.
     death_resolves_dungeon: bool = True
+
+    # And does dying inside a Quest dungeon? THE OWNER, 2026-12-23, VERBATIM:
+    # "also, dying causes the dungeon to resolve. You don't get progress points
+    # if you die". What resolving means for one they said on 2026-10-08
+    # (`Simulation._quest_hit`), so the death is exactly its timer running out:
+    # its city is hit, its timer is full again and it may move. Read only with
+    # the setting above on. False is the rule from 2026-10-09 until that day, a
+    # judgement under the owner's delegation: such a death cost only the days.
+    # EVERY CAMPAIGN FIGURE RECORDED BEFORE 2026-12-23 WAS MEASURED THAT WAY.
+    death_resolves_quest_dungeon: bool = True
 
     # Do the days a walk spends run as the walk goes, or all at once when the
     # player leaves the dungeon?
@@ -612,7 +621,7 @@ class TuningConfig:
     # still costs its days, one a floor to begin with, but nothing happens in
     # the empire while it lasts; when it ends the clear is credited (or a death
     # resolves) and then the walk's days run in order, with the walked
-    # dungeon's own timer and its Hollow shrink still paused through them. A
+    # dungeon's own timer still paused through them. A
     # death's own `death_day_cost` days come after. The game does the same:
     # `UCataclysmEmpireRun::SettleDaysOwed`.
     #
@@ -1316,6 +1325,13 @@ class TuningConfig:
         2: 10, 3: 20, 4: 25, 5: 28, 6: 44, 7: 60, 8: 75,
     })
 
+    # EVERY QUEST DUNGEON CLEARED TAKES THE STRENGTH OF ONE ORDINARY DUNGEON OFF
+    # THE LAST BOSS: the newest contribution its own Cataclysm sent, or the
+    # next one it sends when it holds none. The project owner decided it on
+    # 2026-12-23 for every Cataclysm alike (`docs/DECISIONS.md`). False is the
+    # rule before it, for the comparison.
+    quest_clear_weakens_boss: bool = True
+
     # Runs are long now that a 40-floor dungeon costs 40 days.
     max_days: int = 2500
 
@@ -1505,17 +1521,16 @@ class TuningConfig:
     void_stacks_a_clear_removes: int = 1
     void_stacks_a_hollows_clear_removes: int = 3
 
-    # THE HOLLOW, THE VOID'S QUEST DUNGEON, since 2026-10-18, as the plan the
-    # coordinating session accepted on 2026-10-16 has it. From the day after it
-    # is made it loses `hollow_floors_lost_per_day` floors a day, down to
-    # `hollow_floor_share_kept` of the natural floors it was made with (rounded
-    # up); its walk and its reward shrink with it, and its timer does not. Its
-    # hit adds void stacks instead of damage: 1 at its full depth, rising
-    # evenly to 3 at its smallest (`Simulation._hollow_stacks_for`), and it
-    # cannot take a city below `hollow_hit_cannot_erase_below` stacks to the
-    # erase count in one hit. The owner, 2026-10-16, on the Void's Quest
+    # THE HOLLOW, THE VOID'S QUEST DUNGEON. The owner, 2026-12-23, "Your picks
+    # work": `hollow_floors` floors, whatever the tree adds, as a Rift's; its
+    # timer and its reward are those floors'. Its hit adds void stacks instead of
+    # damage: 1 the first time its timer runs out, 2 the second,
+    # `hollow_most_stacks_a_hit` from the third (`Simulation.hollow_hit_stacks`),
+    # and it cannot take a city below `hollow_hit_cannot_erase_below` stacks to
+    # the erase count in one hit. The owner, 2026-10-16, on the Void's Quest
     # dungeons: "So, maybe Hollow works, but we shouldn't just flat out erase a
-    # city if they player can't get to it in time."
+    # city if they player can't get to it in time." NOT MODELLED: the
+    # two seals the player holds on each of its floors. Until 2026-12-23 it had 20 to 50 floors and lost one a day.
     # THE ASCENDANT, CELESTIAL'S QUEST DUNGEON, APPROXIMATED, since 2026-10-19,
     # as the plan the coordinating session accepted on 2026-10-16 has it. Its
     # design is that each floor adds one more active Edict, up to 4; the model
@@ -1527,8 +1542,8 @@ class TuningConfig:
     # leaves on its city after a hit are not modelled. 0 turns it off.
     ascendant_extra_modifiers_cap: int = 4
 
-    hollow_floors_lost_per_day: int = 1
-    hollow_floor_share_kept: float = 0.5
+    hollow_floors: int = 4
+    hollow_most_stacks_a_hit: int = 3
     hollow_hit_cannot_erase_below: int = 8
 
     tree: EmpireTree = field(default_factory=EmpireTree)

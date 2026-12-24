@@ -32,6 +32,8 @@ PULLS = {
     "UCataclysmBelly::DrawPrey",
     # THE VOID'S ROLLING MOON, which pushes every enemy in its way along (Fallen Moon's skill enchantment, 2026-12-23).
     "UCataclysmProjectileSkill::RollTheMoonOn",
+    # THE ANGLER'S PULL, the drag to the middle of its marked circle (2026-12-23).
+    "ACataclysmAnglerCharacter::StepItsOwnRules",
 }
 
 

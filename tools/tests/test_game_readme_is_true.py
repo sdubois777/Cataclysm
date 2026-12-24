@@ -254,7 +254,7 @@ def test_the_empire_layer_claim_is_still_true() -> None:
 #: The empire layer itself, obviously, and its own tests. The dungeon runtime,
 #: because walking down a floor costs a day to begin with and that is the point
 #: of issue #1092; since issue #41 the days a death costs are charged from the
-#: same file, in `EndTheDungeonForADeath`.
+#: same file, in `EndTheWalkAsLost`.
 #: The tests that drive either. And the file the console commands live in, where
 #: `Cataclysm.EmpireAdvance` is -- an odd home for them, but it is where every
 #: other console command in this project already is.

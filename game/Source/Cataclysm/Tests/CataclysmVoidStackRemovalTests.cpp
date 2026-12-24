@@ -56,9 +56,8 @@ namespace CataclysmVoidStackRemovalTest
 		Dungeon.SpawnedDay = Run.Day();
 		if (Type == ECataclysmDungeonType::Quest)
 		{
-			// THE SUB-TYPE EACH CATACLYSM'S QUEST DUNGEONS CARRY: the Void's is a Hollow, made with 20 floors here.
+			// THE SUB-TYPE EACH CATACLYSM'S QUEST DUNGEONS CARRY: the Void's is a Hollow.
 			Dungeon.SubType = UCataclysmSurgeScheduler::QuestSubTypeFor(Sender);
-			Dungeon.HollowFrom = Sender == ECataclysmType::Void ? 20 : 0;
 		}
 
 		Run.Dungeons.Add(Dungeon);
@@ -194,7 +193,7 @@ bool FCataclysmVoidStackRemovalHollowTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("the first Hollow is cleared"), Run->ClearDungeon(9712));
 	TestEqual(TEXT("and takes three off"), City->VoidStacks, 2);
-	TestTrue(TEXT("the second Hollow, shrunk to its smallest, is cleared"), Run->ClearDungeon(9713));
+	TestTrue(TEXT("the second Hollow is cleared"), Run->ClearDungeon(9713));
 	TestEqual(TEXT("and takes the two that are left, and no more"), City->VoidStacks, 0);
 	return true;
 }
@@ -370,12 +369,14 @@ bool FCataclysmVoidStackRemovalCityScreenTest::RunTest(const FString& Parameters
 	const int32 CityId = Outposts[0];
 
 	Place(*Run, 9751, ECataclysmDungeonType::Basic, ECataclysmType::Void, CityId, 9.0f, 12);
-	Place(*Run, 9752, ECataclysmDungeonType::Quest, ECataclysmType::Void, CityId, 25.0f, 14);
+	Place(*Run, 9752, ECataclysmDungeonType::Quest, ECataclysmType::Void, CityId, 25.0f, 4);
 	Place(*Run, 9753, ECataclysmDungeonType::Basic, ECataclysmType::Death, CityId, 40.0f, 30);
 
 	const FString Ordinary = TEXT("12 floors, walk 12 days, 9 days until it bites");
-	const FString Hollow =
-		TEXT("Hollow Quest, 14 floors, shrinking by one a day to 10, walk 14 days, 25 days until it bites");
+	const FString Hollow = TEXT("Hollow Quest, 4 floors, walk 4 days, 25 days until it adds 1 Void stack");
+	// AND A QUEST DUNGEON ENDS WITH WHAT IT TAKES OFF THE LAST BOSS, since 2026-12-23, with stacks or without.
+	const FString Boss =
+		TEXT(". Clearing it takes the strength of one ordinary dungeon off the last boss of the Void.");
 	const FString Deaths = TEXT("30 floors, walk 30 days, 40 days until it bites");
 
 	const TArray<FString> None = UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId);
@@ -384,19 +385,20 @@ bool FCataclysmVoidStackRemovalCityScreenTest::RunTest(const FString& Parameters
 		return false;
 	}
 	TestEqual(TEXT("CONTROL: with no stacks an ordinary Void dungeon reads as before"), None[0], Ordinary);
-	TestEqual(TEXT("CONTROL: and so does a Hollow"), None[1], Hollow);
+	TestEqual(TEXT("CONTROL: and a Hollow names no stacks"), None[1], Hollow + Boss);
 
 	Run->Map->AddVoidStacks(CityId, 4);
 	const TArray<FString> Four = UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId);
 	TestEqual(TEXT("an ordinary Void dungeon says it removes one"), Four[0],
 			  Ordinary + TEXT(", clearing it removes 1 Void stack"));
-	TestEqual(TEXT("a Hollow says it removes three"), Four[1], Hollow + TEXT(", clearing it removes 3 Void stacks"));
+	TestEqual(TEXT("a Hollow says it removes three"), Four[1], Hollow + TEXT(", clearing it removes 3 Void stacks") + Boss);
 	TestEqual(TEXT("CONTROL: Death's dungeon reads as before"), Four[2], Deaths);
 
 	// WITH TWO LEFT, A HOLLOW SAYS TWO, and the status follows the clear.
 	Run->Map->RemoveVoidStacks(CityId, 2);
 	const TArray<FString> Two = UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId);
-	TestEqual(TEXT("on a city holding two a Hollow says two"), Two[1], Hollow + TEXT(", clearing it removes 2 Void stacks"));
+	TestEqual(TEXT("on a city holding two a Hollow says two"), Two[1],
+			  Hollow + TEXT(", clearing it removes 2 Void stacks") + Boss);
 
 	TestTrue(TEXT("the status counts two"),
 			 UCataclysmCityScreenLayout::StatusTextFor(Run, CityId).Contains(TEXT("Void stacks 2 / 10")));

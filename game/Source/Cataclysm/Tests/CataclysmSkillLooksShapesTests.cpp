@@ -31,6 +31,7 @@
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -43,6 +44,7 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
@@ -2181,6 +2183,22 @@ bool FCataclysmLooksNailDownTest::RunTest(const FString&)
 		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
 		TestEqual(TEXT("**AND STABS DOWN AT THE END**"), PartNow(), static_cast<int32>(EPart::End));
 		TestTrue(TEXT("no longer running"), Scene.User.Character->HeldInTheMovementOf().IsNone());
+		if (!bVaults)
+		{
+			// THE ENEMY STOOD AT SIX METRES and is carried to the end of a run of twelve.
+			TestTrue(*FString::Printf(TEXT("set-up: the enemy was carried on (now at %.0f cm)"), Enemy->GetActorLocation().X),
+					 Enemy->GetActorLocation().X > 9.0f * M);
+			const auto Blows = Scene.At(EMoment::Hit);
+			if (TestTrue(TEXT("**THE BLOW IS SEEN ON IT**, once"), Blows.Num() == 1 && Blows[0].Body.Get() == Enemy))
+			{
+				TestEqual(TEXT("**WHERE IT WAS MET**"), FVector::Dist2D(Blows[0].At, FVector(6.0f * M, 0.0f, 0.0f)), 0.0, 30.0);
+			}
+			const auto Pins = Scene.At(EMoment::Pinned);
+			if (TestTrue(TEXT("**AND THE SPEAR IN IT**"), Pins.Num() > 0))
+			{
+				TestTrue(TEXT("**WHERE THE RUN ENDS**, on that enemy"), Pins[0].Body.Get() == Enemy && Pins[0].At.X > 9.0f * M);
+			}
+		}
 	}
 	return true;
 }
@@ -2232,6 +2250,16 @@ bool FCataclysmLooksUnbrokenTest::RunTest(const FString&)
 		TestEqual(TEXT("**STONE IS ON THE LEGS**"), Scene.At(EMoment::While).Num(), 1);
 		TestEqual(bLeaps ? TEXT("**THE LEAP IS SEEN**") : TEXT("CONTROL: no leap"), Scene.At(EMoment::Step).Num(), bLeaps ? 1 : 0);
 		TestEqual(TEXT("CONTROL: nothing shatters yet"), Scene.At(EMoment::Finish).Num(), 0);
+		if (!bLeaps && TestTrue(TEXT("set-up: the stone was told how high it is"), !Scene.Answer.Strengths.IsEmpty()))
+		{
+			// 12.5% OF 50% AFTER ONE SECOND.
+			const float Grown = Scene.Answer.Strengths.Last();
+			TestTrue(*FString::Printf(TEXT("**IT GROWS AS THE BONUS DOES** (%.2f)"), Grown), Grown > 0.15f && Grown < 0.35f);
+			Scene.User.Character->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
+			Cast<UCataclysmSelfBuffSkill>(Scene.Its)->StandingBeat();
+			TestTrue(TEXT("**AND IS LOWER AS SOON AS ITS HOLDER WALKS**"), Scene.Answer.Strengths.Last() < Grown);
+			Scene.User.Character->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+		}
 		CataclysmTestWorld::RunClock(Scene.World, 11.0f);
 		const auto Ends = Scene.At(EMoment::Finish);
 		if (TestEqual(TEXT("**WHAT IS LEFT SHATTERS AT THE END**"), Ends.Num(), 1))
@@ -2789,6 +2817,54 @@ bool FCataclysmLooksObeyedTest::RunTest(const FString&)
 		}
 		TestFalse(TEXT("and no later strike obeys that order"), Brute->StrikesByOrderOf.IsValid() || Brute->HasPendingBasicAttack());
 	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksObeyedShotTest, "Cataclysm.SkillLooksShapes.AShotOrderedByCompelIsSeenWhenItLandsAndNotBefore")
+
+/** An Archer's ordinary attack is a shot, which an order has made it fire since 2026-12-23. */
+bool FCataclysmLooksObeyedShotTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Compel = TEXT("Demonic_Staff_Heavy");
+	const CataclysmTestWorld::FScopedEvasionRoll Rolls(99.9f);
+	FSkillInUse Scene(TEXT("Staff"), Compel);
+	Give(Scene.Answer, Compel, {EMoment::Ordered}, ESize::Length);
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmArcherCharacter* const Archer =
+		Scene.World->SpawnActor<ACataclysmArcherCharacter>(FVector(0.0f, 6.0f * M, 0.0f), FRotator::ZeroRotator, Spawn);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Compel, an Archer and an enemy"), Scene.Its && Archer && Enemy))
+	{
+		return false;
+	}
+	// WITHOUT A BRAIN IT SHOOTS AT ONCE; with one it draws its bow first, and the order waits with that.
+	Archer->AutoPossessAI = EAutoPossessAI::Disabled;
+	Archer->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Archer->SetAttackDamage(50.0f);
+	if (!TestTrue(TEXT("set-up: the Archer is the user's"), UCataclysmCommand::Subjugate(Scene.User.Character, Archer)))
+	{
+		return false;
+	}
+	const auto LetItFly = [&Scene, Archer, Enemy]()
+	{
+		for (int32 Step = 0; Step < 60 && Scene.At(EMoment::Ordered).IsEmpty(); ++Step)
+		{
+			Fly(Scene.World, 0.05f);
+		}
+	};
+	Archer->UseEnemyAbility(0, Enemy, Enemy->GetActorLocation());
+	LetItFly();
+	TestEqual(TEXT("CONTROL: its own shot is no order's"), Scene.At(EMoment::Ordered).Num(), 0);
+	{
+		const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(Archer->StrikesByOrderOf,
+																			  TWeakObjectPtr<const UCataclysmSkillTemplate>(Scene.Its));
+		Archer->StrikeAsARuleOrders(Enemy);
+	}
+	TestEqual(TEXT("**NOTHING IS SEEN WHILE IT FLIES**"), Scene.At(EMoment::Ordered).Num(), 0);
+	LetItFly();
+	TestTrue(TEXT("**THE SHOT IS SEEN WHERE IT LANDS**, once"), OnlyOn(Scene.At(EMoment::Ordered), Enemy));
 	return true;
 }
 
@@ -3534,6 +3610,90 @@ bool FCataclysmLooksOwnCurseEndsTest::RunTest(const FString&)
 	const auto Told = Scene.At(EMoment::Wound);
 	TestTrue(TEXT("**ITS SIGN HAS NO LATEST END AND KNOWS ITS SKILL'S SECONDS**"),
 			 Told.Num() == 1 && Told[0].Seconds == 0.0f && FMath::IsNearlyEqual(Told[0].LaidSeconds, 7.0f, 0.01f));
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksLongerCurseTest,
+							"Cataclysm.SkillLooksShapes.ACurseThatIsMadeLongerKeepsItsMarkAndAnotherSkillsMarkGoesAtItsOwnTime")
+
+/** The hex lasts six seconds. A death in the user's aura makes it two longer (`LengthenAllOf`): its mark goes with it, at eight. */
+bool FCataclysmLooksLongerCurseTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Hex = TEXT("Demonic_Wand_Support");
+	Signs = FSigns();
+	WornAt = {{FName(Hex), EMoment::Cursed}, {TheSkill, EMoment::Cursed}};
+	ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
+	FSkillInUse Scene(TEXT("Wand"), Hex);
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: the hex and an enemy"), Scene.Its && Enemy)
+		|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	for (float Waited = 0.0f; Signs.Lasting.IsEmpty() && Waited < 3.0f; Waited += 0.05f)
+	{
+		CataclysmTestWorld::RunClock(Scene.World, 0.05f);
+	}
+	const FGameplayTag Shred = UCataclysmSkillShapes::StatusTagFor(TEXT("Shred"));
+	FCataclysmSkillVisuals::BeginWound(*Scene.User.Character, *Enemy, TheSkill, TEXT("Demonic"), FVector::ZeroVector, MakeArrayView(&Shred, 1),
+									   EMoment::Cursed, 6.0f);
+	if (!TestEqual(TEXT("set-up: the hex's mark and another skill's"), Signs.Lasting.Num(), 2))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<AActor> Its = Signs.Lasting[0];
+	const TWeakObjectPtr<AActor> Another = Signs.Lasting[1];
+	CataclysmTestWorld::RunClock(Scene.World, 1.0f);
+	UCataclysmSupportCurses::LengthenAllOf(Scene.User.Character, 2.0f, 8.0f);
+	CataclysmTestWorld::RunClock(Scene.World, 5.6f);
+	TestTrue(TEXT("CONTROL: the enemy is still cursed after 6.6 seconds"), UCataclysmSkillEffects::HasTag(Enemy, Shred));
+	TestTrue(TEXT("**AND STILL SHOWS IT**"), Its.IsValid());
+	TestFalse(TEXT("CONTROL: another skill's mark went after its six"), Another.IsValid());
+	CataclysmTestWorld::RunClock(Scene.World, 2.0f);
+	TestFalse(TEXT("**AND THE HEX'S AFTER EIGHT**"), Its.IsValid());
+	return true;
+}
+
+namespace CataclysmSkillLooksShapesTest
+{
+	TArray<TWeakObjectPtr<AActor>> Anew;
+
+	/** One that is begun anew when its reach changes, as Pall of Ending's grey floor is. */
+	const FCataclysmOtherLook AnewLook = {
+		[](FName, TOptional<EMoment>) { return false; }, [](FName) { return TArray<FString>(); },
+		[](const AActor&, FName, EMoment, FName, const FCataclysmVisualPlace&) {}, &MakeOne,
+		[](AActor& Shown) { return Anew.Contains(&Shown) && Shown.Destroy(); }, /*SetStrength=*/nullptr, /*bBeginsAnewToResize=*/true};
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksResizeAllTest, "Cataclysm.SkillLooksShapes.WhenOneOfAnAurasLooksBeginsAnewToGrowTheOthersEndWithIt")
+
+/** The skill begins its looks again only when none is seen, so what stays would keep the ended one away for good. */
+bool FCataclysmLooksResizeAllTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	Signs = FSigns();
+	ON_SCOPE_EXIT { Signs = FSigns(); Anew.Reset(); };
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks.Add(&SignsLook);
+	Answer.InPlaceOfTheOtherLooks.Add(&AnewLook);
+	const auto Stands = [World]() { return World->SpawnActor<ATargetPoint>(FVector::ZeroVector, FRotator::ZeroRotator); };
+
+	AActor* const Grows = Stands();
+	Signs.Lasting.Add(Grows);
+	FCataclysmSkillVisuals::Resize({Grows}, 1.5f);
+	TestTrue(TEXT("CONTROL: alone, one that can grow does"), IsValid(Grows) && Signs.Ended.IsEmpty()
+			 && FMath::IsNearlyEqual(Grows->GetRootComponent()->GetRelativeScale3D().X, 1.5, 0.001));
+
+	AActor* const Floor = Stands();
+	Anew.Add(Floor);
+	const TArray<TWeakObjectPtr<UObject>> Both = {Grows, Floor};
+	FCataclysmSkillVisuals::Resize(Both, 1.5f);
+	TestEqual(TEXT("**THE OTHER ENDS WITH THE ONE THAT BEGINS ANEW**"), Signs.Ended.Num(), 1);
+	TestFalse(TEXT("**SO THAT NONE IS SEEN AND THE SKILL BEGINS BOTH AGAIN**"), FCataclysmSkillVisuals::IsAnySeen(Both));
 	return true;
 }
 

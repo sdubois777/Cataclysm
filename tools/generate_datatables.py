@@ -1113,6 +1113,11 @@ SHAPE_PARAMS = {
                  # in place of moving the one struck
                  # (`check_void_skill_keys`).
                  "PullsNeighboursWithin",
+                 # THE GREATSWORD'S UNBROKEN, 2026-12-23 (issue #1171): the most
+                 # its bonus of `MoreDamagePer` a second reaches while its holder
+                 # stands, and what each second of moving takes from it, both in
+                 # percentage points (`check_void_skill_keys`).
+                 "MostMoreDamage", "MovingLosesMoreDamage",
                  # THE VOID FIST'S APPETITE, 2026-12-21: while the buff runs,
                  # each blow its holder lands kills an enemy it leaves below
                  # this percent of its health, never a boss, as a Strike's own
@@ -1185,6 +1190,9 @@ SHAPE_PARAMS = {
                  # along, and puts them round its user where it arrives
                  # (`check_void_skill_keys`).
                  "TakesEnemiesAlong",
+                 # FOUL WAKE, 2026-12-23: "The ground you fled burns", and not
+                 # the ground it arrives on (`check_void_skill_keys`).
+                 "GroundAtStartOnly",
                  # THE VOID DAGGER'S TRADE PLACES, 2026-12-22: a swap whose
                  # other half is the enemy nearest the aim and not a minion
                  # (`check_void_skill_keys`).
@@ -1592,6 +1600,8 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     `ForcedMovement` naming Pull, on a strike that can hit more than one enemy.
     `TakesEnemiesAlong` (Dragged Under) is a switch written 1 on a blink with a
     `Radius` above nought: that is how near an enemy must stand to be taken.
+    `GroundAtStartOnly` (Foul Wake, 2026-12-23) is a switch written 1 on a blink
+    with a ground of its own.
 
     AND THREE WITH THE DAGGER, 2026-12-22. `HitsAgainPercent` and
     `HitsAgainAfter` (Hollow Edge) are above nought and stated together.
@@ -1617,7 +1627,7 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
 
     for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart", "PullsToFarthest", "TakesEnemiesAlong",
-                "SwapsWithEnemy"):
+                "SwapsWithEnemy", "GroundAtStartOnly"):
         if key in params and number(key) != 1.0:
             raise DataError(f"{where}: {key}={params[key]} must be 1")
     for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed", "SilenceSeconds", "FearSeconds",
@@ -1654,6 +1664,11 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     if shape == "SelfBuff" and "KillsBelowPercent" in params and not is_on(params, "EveryBlow"):
         raise DataError(f"{where}: a SelfBuff's KillsBelowPercent needs EveryBlow=1, or none of its holder's blows kills "
                         f"by it")
+    if ("MostMoreDamage" in params or "MovingLosesMoreDamage" in params) and not (
+            params.get("ScalingSource") == "Second"
+            and all(number(key) > 0.0 for key in ("MoreDamagePer", "MostMoreDamage", "MovingLosesMoreDamage"))):
+        raise DataError(f"{where}: MostMoreDamage and MovingLosesMoreDamage are stated together and above nought, "
+                        f"beside a MoreDamagePer and ScalingSource=Second, or no bonus grows and falls")
     if params.get("ScalingSource") == "Pierced" and not (
             number("MoreDamagePer") > 0.0 and number("Speed") > 0.0 and number("Pierce") > 0.0):
         raise DataError(f"{where}: ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no "
@@ -1664,6 +1679,10 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     if "TakesEnemiesAlong" in params and not (params.get("Mode") == "Blink" and number("Radius") > 0.0):
         raise DataError(f"{where}: TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough "
                         f"to be taken")
+    if "GroundAtStartOnly" in params and not (
+            params.get("Mode") == "Blink" and number("GroundRadius") > 0.0 and number("GroundDuration") > 0.0):
+        raise DataError(f"{where}: GroundAtStartOnly needs Mode=Blink, a GroundRadius and a GroundDuration above nought, "
+                        f"or no ground is left at either end")
     if ("HitsAgainPercent" in params) != ("HitsAgainAfter" in params):
         raise DataError(f"{where}: HitsAgainPercent and HitsAgainAfter are stated together: a share of each hit and when "
                         f"it comes again")
@@ -22780,8 +22799,11 @@ def refuse_a_shape_row_its_skills_ignore(tables: dict[str, list[dict]]) -> list[
                     continue
                 if word is None:
                     continue
+                # A MODE A ROW GIVES A CHARGE LEAVES THE CHARGE'S OWN PASSING UNREAD, as the game does: Nail Down's vault
+                # (DEM-SPR-M-3) is a leap, and every leap of a player's passes over bodies.
+                unread = {key, "PassesThroughEnemies"} if key == "Mode" and word != "Charge" else {key}
                 own = [piece for piece in (skill.get("ShapeParams") or "").split(";")
-                       if piece.strip() and piece.split("=", 1)[0].strip() != key]
+                       if piece.strip() and piece.split("=", 1)[0].strip() not in unread]
                 try:
                     parse_shape_params("; ".join(own + [f"{key}={word}"]), shape,
                                        f"{where} on {skill['Name']}")

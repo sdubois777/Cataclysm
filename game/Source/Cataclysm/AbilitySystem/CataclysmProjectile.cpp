@@ -387,6 +387,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	Projectile->FurthestReached = From;
 	Projectile->Direction = Along / RangeCm;
 	Projectile->RadiusCm = InRadiusCm;
+	if (const ACataclysmCharacterBase* const Shooter = Cast<ACataclysmCharacterBase>(Instigator))
+	{
+		Projectile->ByOrderOf = Shooter->StrikesByOrderOf;
+	}
 
 	// REPLACED BELOW FOR A LOB, which works its ground speed out from its
 	// flight time instead and does not use InSpeed at all.
@@ -1562,6 +1566,11 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		bFirstLandingOfItsUse = !bPaidManaOnHit && (!LandedOnInItsUse.IsValid() || LandedOnInItsUse->Num() == 0);
 		++LandedContacts;
+		// AND ONE SHOT BY ORDER IS SEEN AS ITS ORDER'S BLOW, on the first it lands on.
+		if (const UCataclysmSkillTemplate* const Order = LandedContacts == 1 ? ByOrderOf.Get() : nullptr; Order && Firer)
+		{
+			Order->DrawAnObeyedBlow(*Firer, *Target);
+		}
 		if (MoreDamagePerEnemyPiercedPercent > 0.0f)
 		{
 			FCataclysmSkillVisuals::SetStrength(FlightLooks, static_cast<float>(LandedContacts) / MostEnemiesPiercedCounted);
