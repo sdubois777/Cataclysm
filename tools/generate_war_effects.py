@@ -429,10 +429,8 @@ def build() -> None:
     """Makes the next few that are not there yet. Start it again until it says that none is left."""
     instances()
     left = [name for name in SYSTEMS if not unreal.EditorAssetLibrary.does_asset_exist(f"{effects.FOLDER}/{name}")]
-    now = left[:MOST_IN_ONE_RUN]
-    large = [name for name in now if len(SYSTEMS[name]) >= ALONE_FROM_EMITTERS]
-    # THE SMALL ONES FIRST. A large one's turn comes when it stands at the head of what is left.
-    now = now[:1] if now[:1] == large[:1] else now[:now.index(large[0])] if large else now
+    large = [name for name in left if len(SYSTEMS[name]) >= ALONE_FROM_EMITTERS]
+    now = large[:1] or left[:MOST_IN_ONE_RUN]
     for name in now:
         # THE CLASS BUILDS WHAT ITS OWN MODULE LISTS: its last look at a system and its way to leave no emitter half compiled are the same here.
         effects.SYSTEMS = {name: SYSTEMS[name]}
