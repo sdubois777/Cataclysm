@@ -2,6 +2,16 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — What a rule sets down on a floor cannot be taken
+
+**SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.
+
+A beacon, a bloom, a pyre, an anchor, a standard, a coffin or the supply wagon is refused by Subjugate as "not a character", and so by Dominion and every other
+way to take a creature, which ask the same function. Ruled by the coordinating session. Taken, such a thing reserved Fervour and could push out the oldest
+thrall, and a floor that asks for its destruction could no longer be finished by the player's blows.
+
+---
+
 ## 2026-12-23 — Five movement skills do what their texts say
 
 **SAID FIRST.** Nobody has played any of it, and no Unreal test of it had run when this was written.

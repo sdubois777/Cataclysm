@@ -1624,6 +1624,72 @@ bool FCataclysmEveryOrderedCreatureStrikesTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNothingARuleSetsDownIsTakenTest,
+	"Cataclysm.Command.NothingARuleSetsDownOnAFloorCanBeTakenThoughAnOrdinaryCreatureCan",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A beacon, a bloom, a pyre, an anchor, a standard, the supply wagon: EVERY CLASS BELOW `ACataclysmFloorSourceCharacter`,
+ * found by asking the engine, so a new one is asked too. Each stands alive on the monsters' side and is refused as no
+ * character, and stays on its side with no owner. Until 2026-12-23 Subjugate took them. Dominion and the Warzone's allies ask
+ * the same function. THE CONTROL: an ordinary Common creature is taken.
+ */
+bool FCataclysmNothingARuleSetsDownIsTakenTest::RunTest(const FString&)
+{
+	using namespace CataclysmCommandTest;
+
+	TArray<UClass*> Kinds;
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		if (It->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass()) && It->HasAnyClassFlags(CLASS_Native)
+			&& !It->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+		{
+			Kinds.Add(*It);
+		}
+	}
+	Kinds.Sort([](const UClass& A, const UClass& B) { return A.GetName() < B.GetName(); });
+	// TWENTY WHEN WRITTEN. Fewer than fifteen means the search found too little to ask.
+	TestTrue(*FString::Printf(TEXT("set-up: the classes a rule sets down were found (%d)"), Kinds.Num()),
+			 Kinds.Num() >= 15);
+	Kinds.Add(ACataclysmEnemyCharacter::StaticClass());
+
+	for (UClass* Kind : Kinds)
+	{
+		const bool bOrdinary = Kind == ACataclysmEnemyCharacter::StaticClass();
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FScopedCaster Commander(World, FVector::ZeroVector);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Set = World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector(5 * M, 0, 0),
+																					FRotator::ZeroRotator, Params);
+		if (!TestNotNull(*FString::Printf(TEXT("%s: it stands"), *Kind->GetName()), Set))
+		{
+			continue;
+		}
+		Set->SetHealth(1000.0f);
+		Set->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		TestFalse(*FString::Printf(TEXT("%s: set-up: it lives"), *Kind->GetName()), UCataclysmSkillEffects::IsDead(Set));
+
+		const ECataclysmSubjugateRefusal Why = UCataclysmCommand::WhySubjugateRefuses(Commander.Actor, Set);
+		const bool bTaken = UCataclysmCommand::Subjugate(Commander.Actor, Set);
+		if (bOrdinary)
+		{
+			TestTrue(TEXT("control: an ordinary Common creature is taken"),
+					 Why == ECataclysmSubjugateRefusal::None && bTaken);
+			continue;
+		}
+		TestTrue(*FString::Printf(TEXT("%s: IT IS REFUSED AS NO CHARACTER (%s)"), *Kind->GetName(),
+								  UCataclysmCommand::SubjugateRefusalName(Why)),
+				 Why == ECataclysmSubjugateRefusal::NotACharacter);
+		TestFalse(*FString::Printf(TEXT("%s: AND IS NOT TAKEN"), *Kind->GetName()), bTaken);
+		TestTrue(*FString::Printf(TEXT("%s: it stays the monsters' and nobody's"), *Kind->GetName()),
+				 UCataclysmTeams::TeamOf(Set) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters)
+					 && Set->GetOwner() != Commander.Actor);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCompelOrdersAShooterTest,
 	"Cataclysm.Command.CompelMakesATakenGunnerDropItsLongShotAndFireItsOrdinaryOneOnce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
