@@ -785,7 +785,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
-	ECataclysmVisualMoment Moment)
+	ECataclysmVisualMoment Moment, bool bFromADevice, bool bLaterBlow)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UObject>> Lasting;
@@ -800,6 +800,8 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
+	Place.bFromADevice = bFromADevice;
+	Place.bLaterBlow = bLaterBlow;
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;

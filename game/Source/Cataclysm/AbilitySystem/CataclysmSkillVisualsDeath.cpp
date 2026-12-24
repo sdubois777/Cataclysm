@@ -6,10 +6,12 @@
 #include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDeathWorn.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmLodgedWeapon.h"
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -133,17 +135,25 @@ namespace CataclysmSkillVisualsDeathFile
 
 	// ---------------------------------------------------------------- what several skills show
 
-	/** Grey rot round the wound for as long as this look lasts. A quarter of the body, so that a large one shows it as well as a small one. */
+	// RIME, ROT, LINEN AND THE SOUL HALF OUT EACH SAY ONE THING OF AN ENEMY, AND STAY FOR AS LONG AS THAT IS TRUE OF IT, whoever made it so
+	// (ruled 2026-12-23): slowed, healed by nothing, dealing less, resisting less. So none of them ends with the look of the blow that brought it,
+	// and nothing else that blow left keeps it. What belongs to one skill, as Death Rattle's string of bones does, ends with that skill's own effect.
+	const FName KeptRime(TEXT("Rime"));
+	const FName KeptRot(TEXT("Rot"));
+	const FName KeptSoul(TEXT("Soul"));
+
+	/** Grey rot round the wound for as long as this enemy carries Necrosis. A quarter of the body, so that a large one shows it as well as a small one. */
 	void RotTheWound(const FScene& Scene, float Share = 0.24f)
 	{
 		ACharacter* Enemy = EnemyOf(Scene);
 		USkeletalMeshComponent* Body = Enemy ? Enemy->GetMesh() : nullptr;
-		if (!Body)
+		ACataclysmDeathWorn* Worn = Body ? ACataclysmDeathWorn::In(&Scene.World) : nullptr;
+		if (!Worn)
 		{
 			return;
 		}
 		FCataclysmDeathSigns::Rot(*Body, Scene.Place.At, static_cast<float>(HeightOf(Enemy)) * Share, 0.0f);
-		Scene.Shown.AtTheEnd([Rots = TWeakObjectPtr<USkeletalMeshComponent>(Body)]
+		Worn->KeepWhile(*Enemy, KeptRot, UCataclysmDebuffs::NecrosisTag(), [Rots = TWeakObjectPtr<USkeletalMeshComponent>(Body)]
 		{
 			if (Rots.IsValid())
 			{
@@ -218,18 +228,9 @@ namespace CataclysmSkillVisualsDeathFile
 		RotTheWound(Scene);
 	}
 
-	/** Where each enemy was wounded last, so that a second stab of one use is seen beside the first. */
-	TMap<TWeakObjectPtr<const AActor>, double>& StabbedAt()
-	{
-		static TMap<TWeakObjectPtr<const AActor>, double> Last;
-		return Last;
-	}
-
 	/** Gravepoint: rot, earth out of the chest when it came from behind, and what an enchantment adds. */
 	void Gravepoint(const FScene& Scene)
 	{
-		/** Longer than two stabs of one use are apart, and far shorter than the skill's own wait of 8 seconds. */
-		constexpr double OneUseSeconds = 1.6;
 		ACharacter* Enemy = EnemyOf(Scene);
 		if (!Enemy)
 		{
@@ -247,18 +248,9 @@ namespace CataclysmSkillVisualsDeathFile
 			Chest.bFromADevice = Scene.Place.bFromADevice;
 			FCataclysmSkillVisuals::Play(&Scene.User, Scene.SkillRow, OutOfTheChest, Death, Chest);
 		}
-		// STRUCK TWICE BY ONE USE (its enchantment): a second wound beside the first.
-		TMap<TWeakObjectPtr<const AActor>, double>& Last = StabbedAt();
-		for (auto It = Last.CreateIterator(); It; ++It)
-		{
-			if (!It.Key().IsValid())
-			{
-				It.RemoveCurrent();
-			}
-		}
-		const double Now = Scene.World.GetTimeSeconds();
-		const double* Before = Last.Find(Enemy);
-		if (Before && Now >= *Before && Now - *Before < OneUseSeconds)
+		// STRUCK TWICE BY ONE USE (its enchantment): a second wound beside the first. THE BLOW ITSELF SAYS SO, because the skill has no wait of its own
+		// and the next press may stab the same enemy sooner than that second blow does.
+		if (Scene.Place.bLaterBlow)
 		{
 			FCataclysmSkillVisuals::BeginWound(Scene.User, *Enemy, Scene.SkillRow, Death, From, {UCataclysmDebuffs::NecrosisTag()}, SecondWound);
 			// A TRAP'S OR A GADGET'S SECOND BLOW comes with its own arm.
@@ -268,7 +260,6 @@ namespace CataclysmSkillVisualsDeathFile
 				Scene.Shown.Add(FCataclysmDeathSigns::PaleHandAt(Scene.User, *Enemy, From, FCataclysmSkillBodies::WeaponInTheHand(*Body, Scene.SkillRow)));
 			}
 		}
-		Last.Add(Enemy, Now);
 		// THROWN (its other enchantment): the dagger stands in the wound for its seconds, and then it tears out and flies back.
 		Scene.Shown.Every(0.1f, [Who = TWeakObjectPtr<AActor>(Enemy), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow,
 								 bStood = false](ACataclysmDeathShown&) mutable
@@ -290,7 +281,120 @@ namespace CataclysmSkillVisualsDeathFile
 		});
 	}
 
-	/** Reaping Hour, on each enemy as the blow lands: its shadow cuts it. As long as the enemy is tall, and never so long that it hides another. */
+	/** How long the shadow of an enemy is seen from the moment it cuts. */
+	constexpr float ShadowCutsSeconds = 0.7f;
+
+	/** The shadow under one enemy, which stops toward this place. As long as the enemy is tall, and never so long that it hides another. */
+	FCataclysmDeathSignAsk ShadowOf(const ACharacter& Enemy, const FVector& Toward)
+	{
+		FCataclysmDeathSignAsk Shadow;
+		Shadow.Sign = ESign::Hour;
+		Shadow.At = Enemy.GetActorLocation();
+		Shadow.Toward = Toward;
+		Shadow.LengthCm = static_cast<float>(FMath::Clamp(HeightOf(&Enemy) * 1.05, 120.0, 320.0));
+		Shadow.SizeCm = static_cast<float>(FMath::Clamp(Enemy.GetSimpleCollisionRadius() * 2.0, 50.0, 160.0));
+		Shadow.Seconds = ShadowCutsSeconds;
+		return Shadow;
+	}
+
+	/** The shadows that turn under enemies at this moment, each until the blow it turns toward has struck that enemy. */
+	struct FTurning
+	{
+		TWeakObjectPtr<ACataclysmModelLook> Shadow;
+		TWeakObjectPtr<const AActor> User;
+	};
+	TMap<TWeakObjectPtr<const AActor>, FTurning>& Turning()
+	{
+		static TMap<TWeakObjectPtr<const AActor>, FTurning> All;
+		return All;
+	}
+	/** The enemies one use turns shadows under, each with its own. */
+	using FTurned = TArray<TPair<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>>;
+
+	/** Those of one use that no blow has taken go, or only those whose enemy has died by now. */
+	void CloseTheTurning(const FTurned& Mine, bool bOnlyOfTheDead)
+	{
+		for (const TPair<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& One : Mine)
+		{
+			const FTurning* Still = Turning().Find(One.Key);
+			if (!Still || Still->Shadow != One.Value || (bOnlyOfTheDead && One.Key.IsValid() && !UCataclysmSkillEffects::IsDead(One.Key.Get())))
+			{
+				continue;
+			}
+			Turning().Remove(One.Key);
+			if (One.Value.IsValid())
+			{
+				One.Value->Close();
+			}
+		}
+	}
+
+	/**
+	 * Reaping Hour while the user turns: the shadow of every enemy it will strike, the nearest twelve, turns with them and stops as the blow falls. IT
+	 * THEN CUTS BY ITSELF, so no second one is drawn on an enemy that is struck (`ShadowCuts`). One whose enemy the blow did not strike, because it walked
+	 * out or the use was broken off, goes at once. A TRAP OR A GADGET turns nothing and its blow falls at once.
+	 */
+	void ShadowsTurn(const FScene& Scene)
+	{
+		constexpr float WaitsForTheBlowSeconds = 0.05f;
+		constexpr float AskEverySeconds = 0.1f;
+		if (Scene.Place.bFromADevice || Scene.Place.Seconds <= 0.0f)
+		{
+			return;
+		}
+		TMap<TWeakObjectPtr<const AActor>, FTurning>& All = Turning();
+		for (auto It = All.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid() || !It.Value().Shadow.IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		FTurned Mine;
+		for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(&Scene.World, &Scene.User, Scene.Place.At, Scene.Place.RadiusCm, StruckAtOnce))
+		{
+			const ACharacter* Enemy = Cast<ACharacter>(One);
+			if (!Enemy)
+			{
+				continue;
+			}
+			// AWAY FROM THE MIDDLE OF THE STRIKE, as a blow on it is drawn; for the one that stands there, away from the user.
+			const FVector Stands = Enemy->GetActorLocation();
+			FVector Past = (Stands - Scene.Place.At).GetSafeNormal2D();
+			Past = Past.IsNearlyZero() ? (Stands - Scene.User.GetActorLocation()).GetSafeNormal2D() : Past;
+			FCataclysmDeathSignAsk Shadow = ShadowOf(*Enemy, Stands + Past * 100.0);
+			Shadow.TurnsSeconds = Scene.Place.Seconds;
+			Shadow.Seconds += Scene.Place.Seconds;
+			ACataclysmModelLook* Made = FCataclysmDeathSigns::Show(Scene.User, MakeArrayView(&Shadow, 1));
+			if (!Made || !Made->GetRootComponent())
+			{
+				continue;
+			}
+			// IT GOES ALONG WITH ITS ENEMY AND DOES NOT TURN WITH IT: its own turning is what is seen. NOT HUNG ON IT AS OTHER SIGNS ARE, which end with their
+			// body: the blow lets go of it, and it still cuts under one that this blow kills.
+			const FRotator Lies = Made->GetActorRotation();
+			Made->AttachToComponent(Enemy->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
+			Made->GetRootComponent()->SetUsingAbsoluteRotation(true);
+			Made->SetActorRotation(Lies);
+			All.Add(Enemy, FTurning{Made, &Scene.User});
+			Mine.Emplace(Enemy, Made);
+		}
+		Scene.Shown.Every(AskEverySeconds, [Mine](ACataclysmDeathShown&) { CloseTheTurning(Mine, /*bOnlyOfTheDead=*/true); });
+		// THIS LOOK ENDS A MOMENT BEFORE THE BLOW IS DRAWN, and as the use is broken off. What no blow has taken shortly after goes.
+		Scene.Shown.AtTheEnd([Mine = MoveTemp(Mine), Where = TWeakObjectPtr<UWorld>(&Scene.World)]
+		{
+			if (!Where.IsValid())
+			{
+				return;
+			}
+			FTimerHandle Then;
+			Where->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Where.Get(), [Mine] { CloseTheTurning(Mine, /*bOnlyOfTheDead=*/false); }),
+											  WaitsForTheBlowSeconds, /*bLoop=*/false);
+		});
+	}
+
+	/** And on each enemy as the blow lands: the shadow that turned under it cuts. ONE THAT HAS NONE gets its own, which only cuts: a trap's or a gadget's
+	 *  blow, a second blow of the same use, and an enemy that came near while the user turned. */
 	void ShadowCuts(const FScene& Scene)
 	{
 		const ACharacter* Enemy = EnemyOf(Scene);
@@ -298,14 +402,18 @@ namespace CataclysmSkillVisualsDeathFile
 		{
 			return;
 		}
-		FCataclysmDeathSignAsk Shadow;
-		Shadow.Sign = ESign::Hour;
-		Shadow.At = Enemy->GetActorLocation();
-		Shadow.Toward = Scene.Place.Toward != Scene.Place.At ? Scene.Place.Toward : Scene.User.GetActorLocation();
-		Shadow.LengthCm = static_cast<float>(FMath::Clamp(HeightOf(Enemy) * 1.05, 120.0, 320.0));
-		Shadow.SizeCm = static_cast<float>(FMath::Clamp(Enemy->GetSimpleCollisionRadius() * 2.0, 50.0, 160.0));
-		Shadow.Seconds = 0.7f;
-		ShowSign(Scene, Shadow);
+		const FTurning* Its = Scene.Place.bFromADevice ? nullptr : Turning().Find(Enemy);
+		if (Its && Its->User.Get() == &Scene.User)
+		{
+			ACataclysmModelLook* Shadow = Its->Shadow.IsValid() && !Its->Shadow->IsEnding() ? Its->Shadow.Get() : nullptr;
+			Turning().Remove(Enemy);
+			if (Shadow)
+			{
+				Shadow->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+				return;
+			}
+		}
+		ShowSign(Scene, ShadowOf(*Enemy, Scene.Place.Toward != Scene.Place.At ? Scene.Place.Toward : Scene.User.GetActorLocation()));
 	}
 
 	void ReapedWound(const FScene& Scene)
@@ -381,14 +489,19 @@ namespace CataclysmSkillVisualsDeathFile
 		Scene.Shown.Add(Made);
 	}
 
-	/** Every enemy the knife passed: its soul hangs half out, away from where the knife came from. */
+	/** Every enemy the knife passed: its soul hangs half out, away from where the knife came from, for as long as it resists less. ONE THAT HANGS OUT
+	 *  ALREADY stays as it is, also when the knife passes again on its way back. */
 	void SoulOut(const FScene& Scene)
 	{
 		ACharacter* Enemy = EnemyOf(Scene);
-		USkeletalMeshComponent* Soul = Enemy ? FCataclysmDeathSigns::SoulOutOf(*Enemy, Scene.Place.At - Scene.Place.Toward) : nullptr;
-		if (Soul)
+		ACataclysmDeathWorn* Worn = Enemy ? ACataclysmDeathWorn::In(&Scene.World) : nullptr;
+		if (!Worn || Worn->IsKept(*Enemy, KeptSoul))
 		{
-			Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<USkeletalMeshComponent>(Soul)]
+			return;
+		}
+		if (USkeletalMeshComponent* Soul = FCataclysmDeathSigns::SoulOutOf(*Enemy, Scene.Place.At - Scene.Place.Toward))
+		{
+			Worn->KeepWhile(*Enemy, KeptSoul, UCataclysmSkillShapes::StatusTagFor(TEXT("Shred")), [Its = TWeakObjectPtr<USkeletalMeshComponent>(Soul)]
 			{
 				if (Its.IsValid())
 				{
@@ -457,24 +570,18 @@ namespace CataclysmSkillVisualsDeathFile
 		}
 	}
 
-	/** The string of bones round its neck and rime at its feet, for as long as it carries the curse. */
-	void Rattled(const FScene& Scene)
+	/** Rime at its feet for as long as it is slowed. LAID AGAIN IT STAYS and lasts longer; when the slow ends it cracks off. */
+	void RimeWhileSlowed(const FScene& Scene, ACharacter& Enemy, float SlowedByPercent)
 	{
-		/** What the skill's own row states (`game/Data/WeaponSkills.csv`). */
-		constexpr float SlowedByPercent = 20.0f;
-		ACharacter* Enemy = EnemyOf(Scene);
-		if (!Enemy)
-		{
-			return;
-		}
-		Scene.Shown.Add(FCataclysmDeathGraves::StringRound(Scene.User, *Enemy, 0.0f));
-		USkeletalMeshComponent* Body = Enemy->GetMesh();
-		if (!Body)
+		USkeletalMeshComponent* Body = Enemy.GetMesh();
+		ACataclysmDeathWorn* Worn = Body ? ACataclysmDeathWorn::In(&Scene.World) : nullptr;
+		if (!Worn)
 		{
 			return;
 		}
 		FCataclysmDeathSigns::Rime(*Body, FCataclysmDeathSigns::RimeFor(SlowedByPercent), 0.0f);
-		Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<USkeletalMeshComponent>(Body), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow]
+		Worn->KeepWhile(Enemy, KeptRime, UCataclysmDebuffs::CrippleTag(),
+						[Its = TWeakObjectPtr<USkeletalMeshComponent>(Body), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow]
 		{
 			const AActor* Wearer = Its.IsValid() ? Its->GetOwner() : nullptr;
 			if (!Wearer)
@@ -482,7 +589,8 @@ namespace CataclysmSkillVisualsDeathFile
 				return;
 			}
 			FCataclysmDeathSigns::EndRime(*Its);
-			if (Whose.IsValid() && !UCataclysmSkillEffects::IsDead(Wearer))
+			// CRACKING SAYS THAT THE SLOW IS OVER, so not where it only makes room for a newer one.
+			if (Whose.IsValid() && !UCataclysmSkillEffects::IsDead(Wearer) && !UCataclysmSkillEffects::HasTag(Wearer, UCataclysmDebuffs::CrippleTag()))
 			{
 				FCataclysmVisualPlace Legs;
 				Legs.At = Legs.Toward = Wearer->GetActorLocation();
@@ -490,6 +598,30 @@ namespace CataclysmSkillVisualsDeathFile
 				FCataclysmSkillVisuals::Play(Whose.Get(), Row, RimeCracksOff, Death, Legs);
 			}
 		});
+	}
+
+	/** The string of bones round its neck for as long as it rattles, which is what makes it rise when it dies, and rime at its feet. */
+	void Rattled(const FScene& Scene)
+	{
+		/** What the skill's own row states (`game/Data/WeaponSkills.csv`). */
+		constexpr float SlowedByPercent = 20.0f;
+		constexpr float AskEverySeconds = 0.2f;
+		ACharacter* Enemy = EnemyOf(Scene);
+		if (!Enemy)
+		{
+			return;
+		}
+		Scene.Shown.Add(FCataclysmDeathGraves::StringRound(Scene.User, *Enemy, 0.0f));
+		// ANOTHER'S SLOW KEEPS THE RIME AND NOT THE STRING: asked as the rising itself asks it (`UCataclysmRisingCurse::RiseFromDying`).
+		Scene.Shown.Every(AskEverySeconds, [Who = TWeakObjectPtr<const AActor>(Enemy), Whose = TWeakObjectPtr<const AActor>(&Scene.User)](ACataclysmDeathShown& Shown)
+		{
+			if (!Who.IsValid() || !Whose.IsValid() || !UCataclysmKillFervour::CarriesACurseLaidBy(Who.Get(), {UCataclysmDebuffs::CrippleTag()}, Whose.Get()))
+			{
+				// NOT `End`, which would take this function away while it runs.
+				Shown.EndAfter(0.01f);
+			}
+		});
+		RimeWhileSlowed(Scene, *Enemy, SlowedByPercent);
 	}
 
 	/** Its enchantment: the strings pull tight and drag their wearers. */
@@ -546,9 +678,11 @@ namespace CataclysmSkillVisualsDeathFile
 				It.RemoveCurrent();
 			}
 		}
-		// THE PLACE IT IS TOLD IS THE MIDDLE of the strike to come, half way from the user's feet to its far end.
-		const FVector Feet = Scene.Place.At * 2.0 - Scene.Place.Toward;
-		ACataclysmModelLook* Grass = FCataclysmDeathGraves::GrassBefore(Scene.User, Feet, Scene.Place.Toward, Scene.Place.RadiusCm, SwathHalfDegrees,
+		// THE PLACE IT IS TOLD IS THE MIDDLE of the strike to come: half way from the user's feet to its far end, and for a strike on every side the feet
+		// themselves (`UCataclysmStrikeSkill::ShowTheStrikeToCome`). So the way to the far end is half the reach, or all of it.
+		const bool bOnEverySide = FVector::Dist2D(Scene.Place.At, Scene.Place.Toward) > Scene.Place.RadiusCm * 0.75;
+		const FVector Feet = bOnEverySide ? Scene.Place.At : Scene.Place.At * 2.0 - Scene.Place.Toward;
+		ACataclysmModelLook* Grass = FCataclysmDeathGraves::GrassBefore(Scene.User, Feet, Scene.Place.Toward, Scene.Place.RadiusCm, bOnEverySide ? 180.0f : SwathHalfDegrees,
 																		GrassFor(Scene.User), 0.0f);
 		if (!Grass)
 		{
@@ -734,13 +868,13 @@ namespace CataclysmSkillVisualsDeathFile
 		});
 	}
 
-	/** Exhume: the user hauls it up on a chain. NOT FROM A TRAP OR A GADGET: the user's hands do nothing then. */
+	/** Exhume: the user hauls it up on a chain. NOT FROM A TRAP OR A GADGET, and not one that comes back by itself: the user's hands do nothing then. */
 	void HauledUpOnAChain(const FScene& Scene)
 	{
 		constexpr float HaulsSeconds = 1.25f;
 		const ACharacter* User = Cast<ACharacter>(&Scene.User);
 		const USkeletalMeshComponent* Body = User ? User->GetMesh() : nullptr;
-		if (!Body || Scene.Place.bFromADevice)
+		if (!Body || Scene.Place.bFromADevice || Scene.Place.bByItself)
 		{
 			return;
 		}
@@ -918,6 +1052,7 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Dagger_Support"), EMoment::While, &Shroud, ESign::Linen, FCataclysmDeathSigns::EdgeMaterial},
 		{TEXT("Death_Dagger_Support"), EMoment::Cursed, &ShroudedRot, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Dagger_Heavy"), EMoment::Wound, &Gravepoint, ESign::Count, FCataclysmDeathSigns::BodyMaterial, FCataclysmDeathSigns::CopyMaterial, 2.0f, ESign::Arm},
+		{TEXT("Death_Dagger_Ultimate"), EMoment::Cast, &ShadowsTurn, ESign::Hour},
 		{TEXT("Death_Dagger_Ultimate"), EMoment::Hit, &ShadowCuts, ESign::Hour},
 		{TEXT("Death_Dagger_Ultimate"), EMoment::Wound, &ReapedWound, ESign::Linen, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Dagger_Movement"), EMoment::Leave, &ClothDrops, ESign::Cloth},
@@ -930,7 +1065,7 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Dagger_Special"), EMoment::Wound, &SoulOut, ESign::Count, FCataclysmDeathSigns::SoulMaterial},
 		{TEXT("Death_Greataxe_Support"), EMoment::Cast, &Rattles},
 		{TEXT("Death_Greataxe_Support"), EMoment::Hit, &RattlesFromADevice},
-		{TEXT("Death_Greataxe_Support"), EMoment::Cursed, &Rattled, ESign::String, FCataclysmDeathSigns::BodyMaterial},
+		{TEXT("Death_Greataxe_Support"), EMoment::Cursed, &Rattled, ESign::String, FCataclysmDeathSigns::BodyMaterial, nullptr, 2.0f, ESign::Earth},
 		{TEXT("Death_Greataxe_Support"), EMoment::Dragged, &DraggedByTheNeck, ESign::String},
 		{TEXT("Death_Greataxe_Support"), EMoment::Stands, &BellAtTheThroat, ESign::Bell},
 		{TEXT("Death_Greataxe_Heavy"), EMoment::Cast, &GrassStands, ESign::Grass},

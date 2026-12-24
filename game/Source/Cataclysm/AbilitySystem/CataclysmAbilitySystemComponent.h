@@ -1409,6 +1409,8 @@ public:
 		bool bWithoutTheBody = false;
 		/** Let go when the one before it in the list did not start: the later casts one row's kept stacks buy. */
 		bool bOnlyAfterTheOneBefore = false;
+		/** It makes the use before it a second time ("applies its effect twice"), which only its look reads. */
+		bool bRepeatsTheUse = false;
 		/** Told once whether it started: false when it refused itself, or when the blow it waited behind was given up. */
 		TFunction<void(bool bStarted)> Then;
 	};

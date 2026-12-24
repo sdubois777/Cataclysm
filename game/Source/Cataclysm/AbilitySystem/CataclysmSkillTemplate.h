@@ -326,6 +326,12 @@ public:
 	bool bLaterBlowOfAUse = false;
 	FCataclysmUseFigures FirstBlowsFigures;
 
+	/**
+	 * Set on the free start that makes a use a second time because a row "applies its effect twice" (`UCataclysmTriggeredSkill::MakePendingRepeat`).
+	 * ONLY WHAT IS DRAWN READS IT (`FCataclysmVisualPlace::bLaterBlow`): the start's figures are its own, as every free start's are.
+	 */
+	bool bRepeatsTheUse = false;
+
 	/** This use's figures for a later blow of it. See `FCataclysmUseFigures`. */
 	FCataclysmUseFigures FiguresOfThisUse() const;
 
@@ -1518,7 +1524,7 @@ public:
 	 * a skill with none. See `FCataclysmSkillVisuals`.
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-						   const AActor* Body = nullptr) const;
+						   const AActor* Body = nullptr, bool bByItself = false) const;
 
 	/**
 	 * Makes a movement of this skill's own, fitted to `FitSeconds` or as fast as it was made for nought. Nothing for a skill
@@ -1575,8 +1581,8 @@ public:
 	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
 	void DrawItsCurseOn(AActor* Cursed) const;
 
-	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. */
-	void DrawWhatRose(AActor* Rose) const;
+	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. `bByItself`: nobody pressed for it. */
+	void DrawWhatRose(AActor* Rose, bool bByItself = false) const;
 
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;

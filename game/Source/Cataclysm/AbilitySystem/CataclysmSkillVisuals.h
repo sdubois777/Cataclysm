@@ -183,6 +183,10 @@ struct FCataclysmVisualPlace
 	float TimesAsLarge = 1.0f;
 	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
 	bool bFromADevice = false;
+	/** Whether it is the second blow of ONE use that a row made twice, and not the blow of the next press (`UCataclysmSkillTemplate::bRepeatsTheUse`). */
+	bool bLaterBlow = false;
+	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
+	bool bByItself = false;
 	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. */
 	float Seconds = 0.0f;
 	/**
@@ -325,11 +329,12 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 
 	/**
 	 * Puts a skill's `Wound` effects on an enemy, one of each, or those of another moment, and takes each off once the enemy carries none
-	 * of `KeptBy` any more. With none given, once it no longer burns.
+	 * of `KeptBy` any more. With none given, once it no longer burns. The last two are the place's own (`FCataclysmVisualPlace`).
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
-													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
+													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
+													  bool bFromADevice = false, bool bLaterBlow = false);
 
 	/** Draws the user's store being spent on this enemy (`Spent`), larger the more of what it may hold was spent. */
 	static void PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds);

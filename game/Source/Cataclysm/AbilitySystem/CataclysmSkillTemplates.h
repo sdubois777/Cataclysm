@@ -7082,8 +7082,11 @@ public:
 	 * pool cannot hold its reserve it makes nothing and returns null; the minion
 	 * just lost has already left the reserve's total. (It also refused at a count
 	 * cap until issue #2787 removed the caps.)
+	 *
+	 * @param bBesideAPressedOne  whether it rises in a press of the skill, as Rise Together's second does. Every other comes by itself, which only
+	 *                            its look reads (`DrawWhatRose`).
 	 */
-	ACataclysmMinion* SummonReplacementAt(const FVector& Location);
+	ACataclysmMinion* SummonReplacementAt(const FVector& Location, bool bBesideAPressedOne = false);
 
 	/**
 

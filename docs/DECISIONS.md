@@ -107,6 +107,14 @@ Grave, Grave Mouth and Grave Return.
 - **A trap or a gadget strikes with a bony arm** that holds a rusted copy of the weapon: through the open middle of the iron jaw, or out of the floor at the
   foot of the lantern staff. Nothing is drawn on the player then.
 - **At most twelve enemies show a use**, the nearest first.
+- **A sign that says something general of an enemy stays for as long as that is true of it**, whoever made it so, and nothing else keeps it: rime while it
+  is slowed, rot while it carries Necrosis, linen while it is weakened, the soul half out while its resistance is shredded. A skill of Death lays the sign;
+  it does not end with that skill's blow. **What belongs to one skill ends with that skill's own effect**: Death Rattle's string of bones hangs only while
+  the enemy would rise as a husk.
+- **Reaping Hour's shadows turn while the user turns** and stop as the blow falls, under the twelve enemies nearest to it. An enemy that walked out is not
+  cut and loses its shadow; one that came near is cut by a shadow that did not turn. From a trap or a gadget they only cut.
+- **Gravepoint's pale second hand belongs to the second blow of one use** and is never seen because the key was pressed twice.
+- **A Bone Reaper that comes back by itself has its grave and no chain**: nobody hauls it up.
 
 **JUDGED while building:**
 - **Linen hangs toward the camera and not straight down.** The game's camera looks steeply down, and a strip that hangs straight down is behind the arm

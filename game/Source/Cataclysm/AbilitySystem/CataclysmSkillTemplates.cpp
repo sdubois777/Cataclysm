@@ -17317,7 +17317,7 @@ ACataclysmMinion* UCataclysmSummonSkill::ResummonNow(AActor* Commander,
 		Commander->GetActorLocation() + Commander->GetActorForwardVector() * ResummonDistanceCm);
 }
 
-ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Location)
+ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Location, bool bBesideAPressedOne)
 {
 	AActor* Self = Avatar();
 	// THE SKILL AS THE PLAYER'S ROWS LEAVE IT NOW (issue #3098): a replacement is made outside any use, often by a
@@ -17363,7 +17363,7 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Loca
 		{
 			Minion->BeginTaunting(Now.RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
 		}
-		DrawWhatRose(Minion);
+		DrawWhatRose(Minion, /*bByItself=*/!bBesideAPressedOne);
 	}
 	return Minion;
 }

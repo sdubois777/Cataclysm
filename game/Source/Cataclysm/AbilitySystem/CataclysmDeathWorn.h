@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 
 #include "CataclysmDeathWorn.generated.h"
 
@@ -41,6 +42,15 @@ public:
 	void PutFrostUnder(const ACharacter& Enemy, float Seconds = 0.0f);
 	void TakeFrostOff(const AActor& Enemy);
 	bool HasFrost(const AActor& Enemy) const;
+
+	/**
+	 * A sign that lies on the body itself, such as rime or rot: it stays for as long as this enemy carries `Tag`, WHOEVER LAID THAT, and `AtTheEnd` is
+	 * done once when it no longer does or has died. Not when the body is gone, which takes everything on it along. Asked for again under the same name
+	 * it goes on: the newest `AtTheEnd` counts and the one before is dropped. AT MOST TWELVE ENEMIES show one sign at once, because each is drawn over a
+	 * whole body: with one more the oldest ends.
+	 */
+	void KeepWhile(const AActor& Enemy, FName Sign, const FGameplayTag& Tag, TFunction<void()> AtTheEnd);
+	bool IsKept(const AActor& Enemy, FName Sign) const;
 
 	/** How many strips and patches move at this moment, for the tests. */
 	int32 Moving() const;
@@ -89,4 +99,16 @@ private:
 	TArray<bool> Taken[2];
 	/** Linen is asked about five times a second whether its wearer is still weakened. */
 	float SinceAsked = 0.0f;
+
+	/** One sign on a body, and what keeps it. */
+	struct FKept
+	{
+		TWeakObjectPtr<const AActor> Body;
+		FName Sign;
+		FGameplayTag Tag;
+		TFunction<void()> AtTheEnd;
+	};
+	void AskWhatIsKept();
+	TArray<FKept> Kept;
+	FTimerHandle Asking;
 };

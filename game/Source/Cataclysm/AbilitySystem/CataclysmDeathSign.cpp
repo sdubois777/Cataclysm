@@ -626,13 +626,21 @@ bool FCataclysmDeathSigns::Dull(const ACharacter& Body)
 	bool bAny = false;
 	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
 	{
-		if (!Material || !World || UCataclysmBodyLayers::Has(*Weapon, Dulled))
+		if (!Material || !World)
 		{
 			continue;
 		}
-		if (UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled))
+		const bool bNew = !UCataclysmBodyLayers::Has(*Weapon, Dulled);
+		UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled);
+		if (Paint && bNew)
 		{
 			Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
+			bAny = true;
+		}
+		// JUST LOSING IT, because the aura was switched off and on at once: it stays, and nothing darkens anew.
+		else if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) < CataclysmDeathSignFile::Never)
+		{
+			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, CataclysmDeathSignFile::Never);
 			bAny = true;
 		}
 	}
@@ -656,8 +664,16 @@ void FCataclysmDeathSigns::EndDull(const ACharacter& Body)
 			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, static_cast<float>(World->GetTimeSeconds()));
 		}
 		FTimerHandle Then;
-		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon] { UCataclysmBodyLayers::TakeOff(*Weapon, Dulled); }),
-										  GoesSeconds, /*bLoop=*/false);
+		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Material]
+		{
+			// NOT WHEN IT HAS BEEN DULLED AGAIN SINCE, or was and has begun to lose it later than this one: that one's own end takes it off.
+			UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::Has(*Weapon, Dulled) ? UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled) : nullptr;
+			const float Now = static_cast<float>(Weapon->GetWorld()->GetTimeSeconds());
+			if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) + GoesSeconds <= Now + 0.02f)
+			{
+				UCataclysmBodyLayers::TakeOff(*Weapon, Dulled);
+			}
+		}), GoesSeconds, /*bLoop=*/false);
 	}
 }
 

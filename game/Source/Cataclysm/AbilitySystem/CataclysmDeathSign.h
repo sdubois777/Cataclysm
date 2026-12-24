@@ -136,7 +136,7 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static void PaleEdge(const ACharacter& Body, float Seconds);
 	static void EndPaleEdge(const ACharacter& Body);
 
-	/** What this body holds is dull black until `EndDull`. False when it holds nothing, or is dull already. */
+	/** What this body holds is dull black until `EndDull`. False when it holds nothing, or is dull already. ONE THAT IS JUST LOSING IT keeps it. */
 	static bool Dull(const ACharacter& Body);
 	static void EndDull(const ACharacter& Body);
 
