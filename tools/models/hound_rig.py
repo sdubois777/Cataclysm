@@ -69,11 +69,21 @@ def solve(joints, pose: Pose):
             foot = turned(0, pose.lean[1] * pose.limp, pose.lean[2]) @ turned(heel, 0, 0)
             there = joints[p] + getattr(pose, f"{end}_{s}") - foot @ (joints[p] - joints[e])
             rest = joints[w] - joints[u], joints[e] - joints[w]
-            # NO LEG FOLDS to less than 0.42 of its length: a paw that would come nearer to its hip is let down from it.
+            # NO LEG FOLDS to less than 0.42 of its length: a paw that would come nearer to its hip is let down from it, but never into
+            # the floor: a hound whose hip is as low as that puts its leg aside.
             way, least = there - place[u], 0.42 * sum(np.linalg.norm(k) for k in rest)
             if way @ way < least * least:
                 down = turned(0, pose.lean[1] * pose.limp, 0) @ np.array((0, 0, -1.0))
-                there = there + down * (np.sqrt((way @ down) ** 2 + least * least - way @ way) - way @ down)
+                much = np.sqrt((way @ down) ** 2 + least * least - way @ way) - way @ down
+                if down[2] < 0:
+                    much = min(much, max(getattr(pose, f"{end}_{s}")[2], 0) / -down[2])
+                way = way + down * much
+                if way @ way < least * least - 1e-9:
+                    aside = way / least + down + np.array((0.7 * np.sign(joints[u][0]) * abs(down[2]), 0, 0))
+                    aside[2] = 0
+                    aside /= np.linalg.norm(aside)
+                    way = way + aside * (np.sqrt((way @ aside) ** 2 + least * least - way @ way) - way @ aside)
+                there = place[u] + way
             turn[u], turn[w] = limb(place[u], there, *rest, bent_along(*rest, there - place[u], turned(0, pose.lean[1] * pose.limp, 0)))
             place[w] = place[u] + turn[u] @ (joints[w] - joints[u])
             place[e] = place[w] + turn[w] @ (joints[e] - joints[w])
