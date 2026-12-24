@@ -4262,7 +4262,9 @@ bool FCataclysmShippedMachinesStandTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestTrue(TEXT("control: whose life span is 5 seconds"), FMath::IsNearlyEqual(Fleeting->GetLifeSpan(), 5.0f, 0.1f));
+	// AND WHAT IT NEEDS TO UNFOLD, because its time begins when it stands (ruled 2026-12-23).
+	const float Unfolds = ACataclysmMinion::SecondsToRise(TEXT("BoltTurret"));
+	TestEqual(TEXT("control: whose life span is 5 seconds once it stands"), Fleeting->GetLifeSpan(), 5.0f + Unfolds, 0.1f);
 
 	CataclysmTestWorld::RunClock(World, 6.0f);
 	TestFalse(TEXT("control: after 6 seconds it is gone"), IsValid(Fleeting) && !Fleeting->IsActorBeingDestroyed());

@@ -4799,18 +4799,6 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 		GetWorld(), Self, Erupts, AimDirection(), ScaledRadiusCm(),
 		Reach.Degrees, Params.MaxTargets);
 
-	// AND, WITH `planted_weapon_recall_strikes_the_line`, EVERY ENEMY BETWEEN THE SWORD AND THE PLAYER: the sword comes
-	// back to the hand through them (DEM-GS-S-2). Added to the same list, so the one blow below strikes each enemy once
-	// whether it stands in the ring, on the line or both, and at the eruption's figure.
-	if (RecallStrikesTheLineWithRows())
-	{
-		for (AActor* OnTheWay : UCataclysmTargeting::FindEnemiesInLine(
-				 GetWorld(), Self, Where, Self->GetActorLocation(), LineWidthCm * 0.5f * AreaOfEffectMultiplier()))
-		{
-			Caught.AddUnique(OnTheWay);
-		}
-	}
-
 	// AND EVERY ALLY INSIDE THE SAME CONE ROUND THE SWORD, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15
 	// (R2, R3), as `SwingOnce` finds them.
 	const TArray<AActor*> CaughtAllies = AreaShareOnAlliesPercent() <= 0.0f
@@ -4829,6 +4817,21 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// AND AFTER THE WEAPON'S STATS ARE HANDED BACK. Issue #1166: while the sword stands the character's attack damage
 	// is the unarmed base, and the eruption is the weapon's own blow. Without this line it would be priced as a punch.
 	Sword->HandBack();
+
+	// AND, WITH `planted_weapon_recall_strikes_the_line`, EVERY ENEMY BETWEEN THE SWORD AND THE PLAYER: the sword comes
+	// back to the hand through them (DEM-GS-S-2). Added to the same list, so the one blow below strikes each enemy once
+	// whether it stands in the ring, on the line or both, and at the eruption's figure.
+	//
+	// ASKED WITH THE WEAPON BACK, because the row may be on that weapon, and nothing on a weapon in the ground counts.
+	if (RecallStrikesTheLineWithRows())
+	{
+		for (AActor* OnTheWay : UCataclysmTargeting::FindEnemiesInLine(
+				 GetWorld(), Self, Where, Self->GetActorLocation(), LineWidthCm * 0.5f * AreaOfEffectMultiplier()))
+		{
+			Caught.AddUnique(OnTheWay);
+		}
+	}
+
 	// AND THE ALLIES IN THE SAME ATTACK, after the enemies, for their share. Ruled 2026-10-15.
 	{
 		FCataclysmAreaStrike RoundTheSword(*this, AreaFor(Erupts, ScaledRadiusCm(), Params.MaxTargets), -1.0f, Params.MaxTargets);
@@ -7755,11 +7758,8 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		// enemies". Nothing read `SpreadCurses` before 2026-09-01.
 		const TArray<AActor*> Struck = Projectile->StruckEnemies();
 		CursesSpread += SpreadCursesFrom(Struck);
-		// AND A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, for one that has a look for it (the Staff's).
-		if (Struck.IsEmpty() && UseEndsAsItsShotsLeave() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
-		{
-			DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Projectile->GetActorLocation(), Projectile->GetActorLocation());
-		}
+		// AND IT SHOWS WHERE IT CAME DOWN, for a skill that has a look for it.
+		DrawWhereAShotBurst(*Projectile);
 
 		// AND WHAT ITS CONTACTS PINNED IS BOUND INTO ONE LINE, IF THE ROW SAYS SO, as `HitTargets` binds what a beam
 		// pinned. The Spear's Skewer: "the whole line is held together for 4 seconds. Killing any one of them frees the
@@ -8958,6 +8958,26 @@ void UCataclysmProjectileSkill::DrawTheLandingAt(const FVector& Where, const FVe
 	}
 	UCataclysmStrikeEffect::PlayAt(Self, Where, Toward, UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),
 								   ScaledRadiusCm());
+}
+
+void UCataclysmProjectileSkill::DrawWhereAShotBurst(const ACataclysmProjectile& Shot) const
+{
+	if (!Avatar() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		return;
+	}
+	// A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, though it ended with no burst.
+	const bool bGoesOut = UseEndsAsItsShotsLeave() && Shot.StruckEnemies().IsEmpty();
+	if (!Shot.BurstAt.IsSet() && !bGoesOut)
+	{
+		return;
+	}
+	if (Shot.bItsBurstLanded && !FCataclysmSkillVisuals::IsAsWideAsItStrikes(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		return;
+	}
+	const FVector Where = Shot.BurstAt.Get(Shot.GetActorLocation());
+	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where);
 }
 
 const TCHAR* UCataclysmProjectileSkill::ProjectileArcsOnToStat = TEXT("projectile_arcs_on_to");
@@ -11431,9 +11451,11 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		}
 	}
 
-	if (Params.Terrain.IsEmpty())
+	// Every self buff in the game but Groundbreaker, at the cost of a string test; AND SHIELD WALL, whose wall its cast raises
+	// (`RaiseItsWall`). Until 2026-12-24 each blow landed while that stood raised one more: none to be seen for the straight wall,
+	// which had no length, and with the row that bends it half a ring of shields round every enemy struck.
+	if (Params.Terrain.IsEmpty() || ACataclysmTerrain::KindFromCell(Params.Terrain) == ECataclysmTerrainKind::Wall)
 	{
-		// Every self buff in the game but Groundbreaker. It costs a string test.
 		return;
 	}
 
@@ -11444,7 +11466,7 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 	// metres and is more than a fissure's own two metre radius.
 	//
 	// A CIRCLE, SO BOTH ENDS ARE THAT POINT. A wall is the only kind whose ends
-	// differ and no self buff leaves one.
+	// differ, and no blow leaves one.
 	//
 	// UNLESS A ROW RUNS IT AS A CRACK IN THE DIRECTION OF THE BLOW: "Groundbreaker's fissures run as 5 meter cracks in the
 	// direction of your blow instead of 2 meter patches" (DEM-HAM-P-3, accepted 2026-12-12). The direction is from the
@@ -16593,7 +16615,11 @@ void UCataclysmMovementSkill::FlickerOnce()
 		const FVector Here = Self->GetActorLocation();
 		const FVector There = Next->GetActorLocation();
 		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Here, There);
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There + (There - Here), Next);
+		// ONE THAT EVADED SHOWS NOTHING, as with every other strike.
+		if (BlowLandedOn(Next))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There + (There - Here), Next);
+		}
 		// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.
 		if (bThroughEnemies)
 		{

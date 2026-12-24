@@ -466,6 +466,8 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraTouchOffGadgetTest,
 		return false;
 	}
 	const float Before = HealthOf(Enemy);
+	// AS IF THE EFFECTS WERE MADE: none is in a test, and then the plain ring stands in for them.
+	const FCataclysmSkillVisuals::FScopedTestAnswer Looks(true);
 	TestFalse(TEXT("**with nobody burning it casts nothing**"), Gadget->StepSkillGadget());
 	CataclysmTestWorld::RunClock(World, 1.0f);
 	TestEqual(TEXT("and counts no cast"), Gadget->SkillGadgetCastsMade, 0);
