@@ -31,7 +31,7 @@ namespace CataclysmGroundLookFile
 		static const TArray<FCataclysmGroundLookRow> All = []
 		{
 			TArray<FCataclysmGroundLookRow> Joined;
-			for (const CataclysmGroundLookRows::FOfAType& Type : {CataclysmGroundLookRows::Demonic(), CataclysmGroundLookRows::Death()})
+			for (const CataclysmGroundLookRows::FOfAType& Type : {CataclysmGroundLookRows::Demonic(), CataclysmGroundLookRows::Death(), CataclysmGroundLookRows::War()})
 			{
 				for (FCataclysmGroundLookRow Row : Type.Rows)
 				{
@@ -77,6 +77,19 @@ namespace CataclysmGroundLookFile
 	constexpr float AllStonesFromCm = 200.0f;
 	constexpr float FullHeightAfterCm = 230.0f;
 	constexpr float CubeSideCm = 100.0f;
+
+	/** One look at the floor for this much of a wave each way, and not one for each of its hundred plates. */
+	constexpr double AsksEveryCm = 200.0;
+	/** A plate is in the air as long as a stone that falls from its height, and a little more to rise. `Fly.z` in `tools/war_heavy_moves.py`. */
+	constexpr float RisesSeconds = 0.13f;
+	/** It lies for a moment, and slides under in the last 0.2 seconds of this. */
+	constexpr float LiesSeconds = 0.32f;
+	/** A stone that sinks is gone by then, whatever number of its own it has. */
+	constexpr float SinksSeconds = 1.2f;
+	/** How much of its radius one piece of a joined line covers either way: a little is under the next. */
+	constexpr float JoinsShare = 0.97f;
+	/** The trench's own radius for a line that is one wide: its loose stones then reach the line's edge (`tools/war_ground_pictures.py`). */
+	constexpr float TrenchForAWidth = 1.7f;
 }
 
 ACataclysmGroundLook::ACataclysmGroundLook()
@@ -111,6 +124,10 @@ TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
 		{
 			Files.Add(Row->GroundSystem);
 		}
+		if (Row->AlongALine)
+		{
+			Files.Add(Row->AlongALine);
+		}
 		for (const TCHAR* Other : Row->Others)
 		{
 			if (Other)
@@ -127,7 +144,7 @@ TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
 			}
 		};
 		const bool bRidge = !Row->Material;
-		if (bRidge || Row->Stones > 0 || !Row->Slabs.IsEmpty())
+		if (bRidge || Row->Stones > 0 || !Row->Slabs.IsEmpty() || Row->bThrowsPieces)
 		{
 			Files.Add(Row->Parts->StonePaint);
 		}
@@ -135,11 +152,11 @@ TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
 		{
 			AddAll(Row->Parts->Tall);
 		}
-		if (bRidge || !Row->Slabs.IsEmpty())
+		if (bRidge || !Row->Slabs.IsEmpty() || Row->bThrowsPieces)
 		{
 			AddAll(Row->Parts->Slabs);
 		}
-		if (Row->Stones > 0)
+		if (Row->Stones > 0 || Row->bThrowsPieces)
 		{
 			AddAll(Row->Parts->Flying);
 		}
@@ -263,7 +280,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, c
 				continue;
 			}
 			Made->LeanASlab(OnTheFloor + From, FRotator(0.0f, Turn + Place.FacesDegrees, 0.0f).Vector(),
-							FMath::Clamp(RadiusCm * 0.22f, 50.0f, 130.0f) * Lot.FRandRange(0.6f, 1.25f), Lot.FRandRange(15.0f, 50.0f),
+							FMath::Clamp(RadiusCm * Row->SlabShare, 50.0f, 130.0f) * Lot.FRandRange(0.6f, 1.25f), Lot.FRandRange(15.0f, 50.0f),
 							static_cast<float>(From.Size2D()) / CataclysmGroundLookFile::BreaksCmASecond, Lot);
 		}
 		if (Row->Stones > 0)
@@ -276,12 +293,12 @@ ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, c
 }
 
 UDecalComponent* ACataclysmGroundLook::LayAPicture(const FVector& At, float RadiusCm, float DepthCm, float TurnDegrees, FName DamageType,
-												  float LateSeconds)
+												  float LateSeconds, const TCHAR* Only)
 {
-	TArray<const TCHAR*, TInlineAllocator<3>> Pictures;
-	for (const TCHAR* One : {Look->Material, Look->Others[0], Look->Others[1]})
+	TArray<const TCHAR*, TInlineAllocator<4>> Pictures;
+	for (const TCHAR* One : {Only, Look->Material, Look->Others[0], Look->Others[1]})
 	{
-		if (One)
+		if (One && (!Only || One == Only))
 		{
 			Pictures.Add(One);
 		}
@@ -310,9 +327,9 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenWhereItStruck(AActor& User, FNam
 	return Row ? OpenUntilShut(User, SkillRow, At, Row->WhereItStruckRadiusCm, Row->WhereItStruckSeconds, DamageType) : nullptr;
 }
 
-ACataclysmGroundLook* ACataclysmGroundLook::OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType)
+ACataclysmGroundLook* ACataclysmGroundLook::OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType, float Seconds)
 {
-	return OpenUntilShut(User, SkillRow, At, RadiusCm, ForAWhileSeconds, DamageType);
+	return OpenUntilShut(User, SkillRow, At, RadiusCm, Seconds, DamageType);
 }
 
 ACataclysmGroundLook* ACataclysmGroundLook::OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds,
@@ -344,6 +361,16 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenUnder(AActor& User, FName SkillR
 	const FVector Near = Ground.GetActorLocation();
 	const FVector Along = Ground.FarEnd - Near;
 	const float HalfCm = static_cast<float>(Along.Size2D()) * 0.5f;
+	if (Row->AlongALine && HalfCm > 1.0f)
+	{
+		ACataclysmGroundLook* const Torn = OpenALine(User, SkillRow, Near, Ground.FarEnd, Ground.RadiusCm, DamageType);
+		if (Torn)
+		{
+			Torn->LastAsLongAs(Ground);
+			Ground.DrawWith(Row->GroundSystem);
+		}
+		return Torn;
+	}
 	FVector At = (Near + Ground.FarEnd) * 0.5;
 	float FloorZ = 0.0f;
 	if (CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ))
@@ -370,18 +397,248 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenUnder(AActor& User, FName SkillR
 		{
 			return nullptr;
 		}
-		Ground.LooksUnderIt.Add(Made);
-		// ASKED TEN TIMES A SECOND: the ground may end by its time or by a new use.
-		FTimerHandle Asking;
-		Made->GetWorldTimerManager().SetTimer(Asking, FTimerDelegate::CreateWeakLambda(Made, [Made, Its = MakeWeakObjectPtr(&Ground)]()
-		{
-			if (!Its.IsValid())
-			{
-				Made->Close();
-			}
-		}), 0.1f, /*bLoop=*/true);
+		Made->LastAsLongAs(Ground);
 	}
 	Ground.DrawWith(Row->GroundSystem);
+	return Made;
+}
+
+void ACataclysmGroundLook::LastAsLongAs(ACataclysmGroundZone& Ground)
+{
+	Ground.LooksUnderIt.Add(this);
+	// ASKED TEN TIMES A SECOND: the ground may end by its time or by a new use.
+	FTimerHandle Asking;
+	GetWorldTimerManager().SetTimer(Asking, FTimerDelegate::CreateWeakLambda(this, [this, Its = MakeWeakObjectPtr(&Ground)]()
+	{
+		if (!Its.IsValid())
+		{
+			Close();
+		}
+	}), 0.1f, /*bLoop=*/true);
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::OpenALine(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float HalfWidthCm,
+													  FName DamageType, float Seconds)
+{
+	using namespace CataclysmGroundLookFile;
+	const FCataclysmGroundLookRow* const Row = RowFor(SkillRow);
+	const float LongCm = static_cast<float>(FVector::Dist2D(From, To));
+	FVector Middle = (From + To) * 0.5;
+	float FloorZ = 0.0f;
+	if (!Row || !Row->AlongALine || LongCm < 1.0f || HalfWidthCm <= 0.0f || !CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), Middle, FloorZ))
+	{
+		return nullptr;
+	}
+	Middle.Z = FloorZ;
+	ACataclysmGroundLook* const Made = Make(User, SkillRow, Middle);
+	if (!Made)
+	{
+		return nullptr;
+	}
+	const FVector Along = (To - From).GetSafeNormal2D();
+	const FVector Beside(-Along.Y, Along.X, 0.0);
+	const FVector Begins(From.X, From.Y, FloorZ);
+	// AS MANY PIECES AS COVER IT, each stretched or pressed a little so that they end where the line does.
+	const int32 Count = FMath::Max(1, FMath::RoundToInt(LongCm / (2.0f * JoinsShare * TrenchForAWidth * HalfWidthCm)));
+	const float EachCm = LongCm / (2.0f * JoinsShare * Count);
+	FRandomStream Lot(FMath::Rand());
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float AtCm = LongCm * (Index + 0.5f) / Count;
+		// TURNED HALF ROUND OR NOT, so that two pieces are not the same twice; both its ends are alike.
+		const float Turn = static_cast<float>(Along.Rotation().Yaw) + (Lot.FRand() < 0.5f ? 180.0f : 0.0f);
+		Made->LayAPicture(Begins + Along * AtCm, EachCm, Row->DepthCm, Turn, DamageType, AtCm / BreaksCmASecond, Row->AlongALine);
+		Made->Settles.Add({Begins + Along * AtCm, EachCm});
+	}
+	// SLABS OF THE FLOOR LEAN AWAY FROM IT on both sides, one side after the other.
+	int32 Place = 0;
+	for (float AtCm = FootSlabEveryCm * 0.5f; AtCm < LongCm; AtCm += FootSlabEveryCm * 0.5f, ++Place)
+	{
+		const FVector Out = Beside * (Place % 2 ? 1.0 : -1.0);
+		const FVector Here = Begins + Along * (AtCm + Lot.FRandRange(-18.0f, 18.0f)) + Out * HalfWidthCm * Lot.FRandRange(0.4f, 0.72f);
+		if (Lot.FRand() < 0.2f || !Made->IsFloorAt(Here))
+		{
+			continue;
+		}
+		Made->LeanASlab(Here, FQuat(FVector::UpVector, FMath::DegreesToRadians(Lot.FRandRange(-24.0f, 24.0f))).RotateVector(Out),
+						Lot.FRandRange(50.0f, 105.0f), Lot.FRandRange(10.0f, 34.0f), AtCm / BreaksCmASecond, Lot);
+	}
+	Made->PaintTheStones(DamageType);
+	if (Seconds > 0.0f)
+	{
+		FTimerHandle Closes;
+		Made->GetWorldTimerManager().SetTimer(Closes, Made, &ACataclysmGroundLook::Close, Seconds, /*bLoop=*/false);
+	}
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::MakeOfPieces(AActor& User, FName SkillRow, FVector At)
+{
+	const FCataclysmGroundLookRow* const Row = RowFor(SkillRow);
+	float FloorZ = 0.0f;
+	if (!Row || !Row->bThrowsPieces || !CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ))
+	{
+		return nullptr;
+	}
+	At.Z = FloorZ;
+	return Make(User, SkillRow, At);
+}
+
+void ACataclysmGroundLook::SinkAfter(float Seconds)
+{
+	for (UMaterialInstanceDynamic* Paint : Paints)
+	{
+		if (Paint)
+		{
+			Paint->SetScalarParameterValue(CataclysmGroundLookFile::ClosesAt, static_cast<float>(GetWorld()->GetTimeSeconds()) + Seconds);
+		}
+	}
+	SetLifeSpan(Seconds + CataclysmGroundLookFile::SinksSeconds);
+}
+
+float ACataclysmGroundLook::PlateSeconds(float HighCm)
+{
+	using namespace CataclysmGroundLookFile;
+	return RisesSeconds + FMath::Sqrt(2.0f * FMath::Max(HighCm, 0.0f) / 980.0f) + LiesSeconds;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::RunAWave(AActor& User, FName SkillRow, const FVector& At, const FCataclysmPlateWave& Wave, FName DamageType)
+{
+	using namespace CataclysmGroundLookFile;
+	ACataclysmGroundLook* const Made = Wave.RadiusCm > 0.0f && Wave.LongCm > 0.0f ? MakeOfPieces(User, SkillRow, At) : nullptr;
+	if (!Made)
+	{
+		return nullptr;
+	}
+	struct FShape
+	{
+		UStaticMesh* Mesh;
+		float LongCm;
+	};
+	TArray<FShape, TInlineAllocator<8>> Shapes;
+	for (const TCHAR* Path : Made->Look->Parts->Slabs)
+	{
+		FVector SizeCm;
+		if (UStaticMesh* const Shape = Stone(Path, SizeCm); Shape && SizeCm.X > 1.0)
+		{
+			Shapes.Add({Shape, static_cast<float>(SizeCm.X)});
+		}
+	}
+	const FVector Middle = Made->GetActorLocation();
+	// NOT IN A WALL, on a step or past the floor's edge.
+	TMap<FIntPoint, bool> Asked;
+	const auto LiesOnTheFloor = [&](const FVector& Out)
+	{
+		const FIntPoint Cell(FMath::RoundToInt32(Out.X / AsksEveryCm), FMath::RoundToInt32(Out.Y / AsksEveryCm));
+		if (const bool* const Known = Asked.Find(Cell))
+		{
+			return *Known;
+		}
+		return Asked.Add(Cell, Made->IsFloorAt(Middle + FVector(Cell.X, Cell.Y, 0.0) * AsksEveryCm));
+	};
+	FRandomStream Lot(FMath::Rand());
+	const float FirstCm = Wave.LongCm * 0.85f;
+	const float LastCm = FMath::Max(FirstCm, Wave.RadiusCm - Wave.LongCm * 0.35f);
+	const int32 Rings = 1 + FMath::RoundToInt((LastCm - FirstCm) / (Wave.LongCm * 0.8f));
+	float EndsAfter = 0.0f;
+	for (int32 Ring = 0; Ring < Rings && !Shapes.IsEmpty(); ++Ring)
+	{
+		const float RingCm = Rings > 1 ? FMath::Lerp(FirstCm, LastCm, static_cast<float>(Ring) / (Rings - 1)) : FirstCm;
+		const int32 Count = FMath::Max(3, FMath::RoundToInt(UE_TWO_PI * RingCm / (Wave.LongCm * 1.04f)));
+		const float Turned = Lot.FRandRange(0.0f, UE_TWO_PI);
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const float Turn = Turned + UE_TWO_PI * (Index + Lot.FRandRange(-0.12f, 0.12f)) / Count;
+			const FVector Out(FMath::Cos(Turn), FMath::Sin(Turn), 0.0);
+			// NOT ONE IN NINE, so that it is broken floor and not a pattern.
+			if (Lot.FRand() < 0.11f || !LiesOnTheFloor(Out * RingCm))
+			{
+				continue;
+			}
+			// THE NEAREST IN SIZE, or one beside it.
+			const float ItsCm = Wave.LongCm * Lot.FRandRange(0.72f, 1.18f);
+			const FShape* Shape = &Shapes[0];
+			for (const FShape& One : Shapes)
+			{
+				Shape = FMath::Abs(One.LongCm - ItsCm) < FMath::Abs(Shape->LongCm - ItsCm) * Lot.FRandRange(0.8f, 1.3f) ? &One : Shape;
+			}
+			const float HighCm = Wave.HighCm * Lot.FRandRange(0.7f, 1.12f);
+			const float Late = Wave.LateSeconds + Wave.RunsSeconds * RingCm / Wave.RadiusCm + Lot.FRandRange(0.0f, 0.03f);
+			const float Whole = PlateSeconds(HighCm);
+			// ITS LONG SIDE ALONG THE RING, and it tips away from the middle, more or less.
+			const FVector Tips = FQuat(FVector::UpVector, FMath::DegreesToRadians(Lot.FRandRange(-20.0f, 20.0f))).RotateVector(Out) * Lot.FRandRange(0.4f, 0.8f);
+			const FRotator Lies(0.0f, FMath::RadiansToDegrees(Turn) + 90.0f + Lot.FRandRange(-20.0f, 20.0f), 0.0f);
+			Made->AddStone(Shape->Mesh, FTransform(Lies, Middle + Out * RingCm, FVector(ItsCm / Shape->LongCm)), Late, HighCm,
+						   FVector(Tips.X, Tips.Y, Whole), Lot);
+			EndsAfter = FMath::Max(EndsAfter, Late + Whole);
+		}
+	}
+	Made->PaintTheStones(DamageType);
+	Made->SetLifeSpan(EndsAfter + 0.05f);
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::ScatterPieces(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, int32 Count, float Seconds,
+														  FName DamageType)
+{
+	ACataclysmGroundLook* const Made = RadiusCm > 0.0f ? MakeOfPieces(User, SkillRow, At) : nullptr;
+	if (Made)
+	{
+		Made->ThrowStones(Count, RadiusCm);
+		Made->PaintTheStones(DamageType);
+		Made->SinkAfter(Seconds);
+	}
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::PryOut(AActor& User, FName SkillRow, const FVector& At, float LongCm, float HighCm, float LateSeconds,
+												   FName DamageType)
+{
+	ACataclysmGroundLook* const Made = LongCm > 0.0f ? MakeOfPieces(User, SkillRow, At) : nullptr;
+	if (!Made)
+	{
+		return nullptr;
+	}
+	FRandomStream Lot(FMath::Rand());
+	FVector SizeCm;
+	UStaticMesh* const Shape = Stone(Made->Look->Parts->Flying.Last(), SizeCm);
+	const float Whole = PlateSeconds(HighCm);
+	// UNSEEN UNTIL IT JUMPS: its middle lies in the floor's surface.
+	Made->AddStone(Shape, FTransform(FRotator(0.0f, Lot.FRandRange(0.0f, 360.0f), 0.0f), Made->GetActorLocation(),
+									 FVector(SizeCm.GetMax() > 1.0 ? LongCm / SizeCm.GetMax() : 1.0)),
+				   LateSeconds, HighCm, FVector(0.25, 0.0, Whole), Lot);
+	Made->PaintTheStones(DamageType);
+	Made->SetLifeSpan(LateSeconds + Whole + 0.05f);
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::HeapUp(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, FName DamageType)
+{
+	ACataclysmGroundLook* const Made = RadiusCm > 0.0f ? MakeOfPieces(User, SkillRow, At) : nullptr;
+	if (!Made)
+	{
+		return nullptr;
+	}
+	FRandomStream Lot(FMath::Rand());
+	const TConstArrayView<const TCHAR*> Shapes = Made->Look->Parts->Flying;
+	constexpr int32 Pieces = 34;
+	for (int32 Index = 0; Index < Pieces; ++Index)
+	{
+		// EVENLY OVER THE CIRCLE by the golden angle, large ones and the highest in the middle.
+		const float Share = FMath::Sqrt((Index + 0.5f) / Pieces);
+		const float Turn = Index * 2.39996f + Lot.FRandRange(-0.3f, 0.3f);
+		const float LongCm = FMath::Lerp(62.0f, 24.0f, Share) * Lot.FRandRange(0.8f, 1.2f);
+		const float HighCm = FMath::Lerp(34.0f, 5.0f, Share);
+		FVector SizeCm;
+		UStaticMesh* const Shape = Stone(Shapes[Shapes.Num() / 2 + Lot.RandHelper(Shapes.Num() - Shapes.Num() / 2)], SizeCm);
+		const FQuat Lies = FRotator(Lot.FRandRange(-180.0f, 180.0f), Lot.FRandRange(0.0f, 360.0f), Lot.FRandRange(-180.0f, 180.0f)).Quaternion();
+		const FVector Out(FMath::Cos(Turn) * Share * RadiusCm * 0.88f, FMath::Sin(Turn) * Share * RadiusCm * 0.88f, HighCm);
+		// `Fly.x`: how far each rolls to and fro.
+		Made->AddStone(Shape, FTransform(Lies, Made->GetActorLocation() + Out, FVector(SizeCm.GetMax() > 1.0 ? LongCm / SizeCm.GetMax() : 1.0)),
+					   Lot.FRandRange(0.0f, 0.12f), HighCm + LongCm, FVector(Lot.FRandRange(0.3f, 0.6f), 0.0, 0.0), Lot);
+	}
+	Made->Settles.Add({Made->GetActorLocation(), RadiusCm});
+	Made->PaintTheStones(DamageType);
 	return Made;
 }
 

@@ -214,6 +214,12 @@ public:
 	 */
 	virtual float HowFullItsBlowIs() const { return 1.0f; }
 
+	/**
+	 * How strong the look on an enemy in heavy armor is (`ECataclysmVisualMoment::OnHeavyArmour`), from 0 to 1: a third for a blow like every other,
+	 * and up to 1 where that enemy takes for several what the blow would have done to them.
+	 */
+	virtual float HowMuchTheArmourTakes() const { return 1.0f / 3.0f; }
+
 	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
 	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
 
@@ -1674,6 +1680,10 @@ public:
 
 	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
 	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice = false) const;
+
+	/** The same for an ailment that a ROW laid by this use on enemies it does not strike (Blood Frenzy's skill enchantment): on those that carry it now, the
+	 *  nearest twelve. */
+	void DrawWhatARowLaid(TConstArrayView<AActor*> On, const FGameplayTag& Ailment) const;
 
 	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
 	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;

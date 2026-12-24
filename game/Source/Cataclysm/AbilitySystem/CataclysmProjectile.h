@@ -16,6 +16,9 @@ class UStaticMeshComponent;
 /** Told when a projectile has finished flying, and where it stopped. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileFinished, ACataclysmProjectile*);
 
+/** Told once, when a projectile that comes back turns. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileTurnsBack, ACataclysmProjectile*);
+
 /** Told once, when a projectile that splits has stopped where it splits, before `OnFinished`. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileSplits, ACataclysmProjectile*);
 
@@ -214,6 +217,14 @@ public:
 	float ThrownTurnsPerSecond() const { return SpinTurnsPerSecond; }
 
 	/**
+	 * Stand the drawn body on its edge and roll it along the floor as a wheel rolls, until it turns to come back; then it tips over and spins flat.
+	 * Said after `SpinsAsThrown`. What the shot strikes is unchanged.
+	 */
+	void RollsOnItsEdge() { OnItsEdge = 1.0f; }
+	/** 1 on its edge, 0 lying flat. */
+	float HowFarOnItsEdge() const { return OnItsEdge; }
+
+	/**
 	 * A SHOT THAT IS ONLY SEEN, falling from the sky onto `Where` in `Seconds`: the owner, 2026-12-14, "Artillery strike
 	 * and barrage and any of those kinda rain of arrow type skills should show actual projectiles falling from the sky as
 	 * well btw", and "this applies to enemy abilities as well." Approved plan of 2026-12-14 (docs/DECISIONS.md).
@@ -323,6 +334,9 @@ public:
 
 	/** Broadcast once, when it stops. The firing skill listens so it can leave ground. */
 	FCataclysmProjectileFinished OnFinished;
+
+	/** Broadcast where it turns to come back, once it faces the hand. */
+	FCataclysmProjectileTurnsBack OnTurnedBack;
 
 	/**
 	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
@@ -1415,6 +1429,9 @@ private:
 	float SpinTurnsPerSecond = 0.0f;
 	FTransform SpinLaid = FTransform::Identity;
 	float SpinTurnedDegrees = 0.0f;
+	/** See `RollsOnItsEdge`; and how long it takes to tip over. */
+	float OnItsEdge = 0.0f;
+	static constexpr float TipsOverInSeconds = 0.15f;
 
 	/** Turn the body on by this step's share of its spin. */
 	void TurnTheSpinningBody(float DeltaSeconds);

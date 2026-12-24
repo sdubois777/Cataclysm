@@ -1116,6 +1116,29 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |
 | Break the World opens three 6 meter bowls one after another in a line ahead of you | looks: the floor falls in three times, one bowl after another ahead of you, each with its own dust and fire. |
 
+### War Greataxe
+
+| Enchantment | What it changes |
+|---|---|
+| Casting Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres | looks: as you point the axe a wet cut opens on every enemy near, twelve at most, and all their strips drop open on the shaft together. |
+| Using Sundering Arc while your Spinning Axe is in flight pulls the axe back into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres | looks: a streak of dust runs from where the axe was to your hands, and the wet cut opens as far out as it was. |
+| When a heavily armoured enemy stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it | looks: only that one body carries the cut, and the sheaf of white sparks from its armor is thicker the more enemies stand beside it. |
+| Your Annihilator's final hit lands on every enemy the spin struck, wherever it is within 10 metres, not only those still beside you | looks: a line of torn earth runs from you to each of the nearest twelve, and the floor jumps under its feet. |
+| After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | looks: you kick off again and bury the axe beside the next enemy; fewer splinters fly each time. |
+| Your Spinning Axe turns back at your cursor instead of at the end of its 12 metre range | looks: at your cursor the axe bites into the floor, throws up gravel and flies back flat. |
+
+### War Warhammer
+
+| Enchantment | What it changes |
+|---|---|
+| Your Warcry carries 20 meters in a 60 degree cone toward your aim, instead of 10 meters all round | looks: no ring of dust; a fan of it runs 20 meters ahead of you and nowhere else. |
+| Your Earthquake strikes twice, the second strike dealing 50% of its damage | looks: a second wave of slabs rolls out behind the first, half as high. |
+| Your Earthquake opens 3 fissures that run 8 meters outward in a star | looks: three crooked trenches run 8 meters outward, with broken slabs grinding in each, in place of the round patch. |
+| Your Worldbreaker no longer holds you, but its blast deals 60% less damage | looks: your legs walk on while your arms heave the hammer up, and the floor slams up ahead of you as before. |
+| Your Shockwave Leap ploughs along the ground instead of leaping: you charge 9 meters, striking every enemy in your path, and the shockwave goes off where you stop | looks: you run bent low with the hammer's head in the floor behind you, a trench opens the whole way with stones thrown to both sides, and at its end you ram the head in. |
+| Your Shockwave Leap leaves broken ground 3 meters across where you land for 4-6 seconds | looks: slabs grind on each other round the hole and grit jumps between them, 3 meters across. |
+| Your Catapult Stone leaves rubble 3 meters across where it lands for 3-4 seconds | looks: the boulder's pieces roll and crunch in one heap, 3 meters across, and then sink. |
+
 ### War Sword
 
 | Enchantment | What it changes |

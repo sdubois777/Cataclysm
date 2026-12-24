@@ -591,7 +591,8 @@ bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, 
 		return false;
 	}
 	// A MOVEMENT IN THE AIR ENDS WHEN THE LEAP DOES, however slow the attack: its last pose is the blow's.
-	const bool bInTheAir = Movement->Part == ECataclysmMovementPart::Air && SwingSeconds > 0.0f;
+	const bool bInTheAir =
+		(Movement->Part == ECataclysmMovementPart::Air || Movement->Part == ECataclysmMovementPart::Ploughs) && SwingSeconds > 0.0f;
 	const float Rate = bInTheAir ? Length / SwingSeconds : AttackClipPlayRate(Length, SwingSeconds, UseTime);
 	if (BeginsAUse(Movement->Part))
 	{

@@ -31,6 +31,10 @@ namespace CataclysmWarWornFile
 	constexpr FSource Sources[] = {
 		{TEXT("Rending Strike_ArmourRemoved"), FCataclysmWarWorn::PlatesOfRendingStrike},
 		{TEXT("Bladestorm_ArmourRemoved"), FCataclysmWarWorn::PlatesOfOneBladestormBlow},
+		// WORLDBREAKER HAS NONE: it takes all the armor there is, and every plate drops off at once.
+		{TEXT("Earthquake_ArmourRemoved"), FCataclysmWarWorn::PlatesOfEarthquake},
+		{TEXT("Catapult Stone_ArmourRemoved"), FCataclysmWarWorn::PlatesOfCatapultStone},
+		{TEXT("Annihilator_ArmourRemoved"), FCataclysmWarWorn::PlatesOfOneAnnihilatorTurn},
 	};
 
 	/** Plates that came together: from the first number to before the last. */

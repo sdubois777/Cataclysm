@@ -304,9 +304,20 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 	{
 		// NEVER ON THE BELLY of one that goes on four legs, however low the blow came from: the camera would not see it.
 		const FVector Side = !bOnFourLegs && ((From - Middle) | Front) < 0.0 ? -Front : Front;
-		const double Longs[] = {0.4, 0.67, 1.0};
-		Put(Cut, Standing(Middle - Spine * (20.0 * ChestTimes) + Side * (17.5 * ChestTimes) + (Spine ^ Side) * (3.0 * ChestTimes), Spine, Side, ChestTimes),
-			Body.Hold(Chest), Longs[FMath::Min(Ask.Steps, 3) - 1], 0.0, 0.0);
+		const double Longs[] = {0.4, 0.67, 1.0, 1.0, 0.8};
+		const int32 Step = FMath::Clamp(Ask.Steps, 1, static_cast<int32>(UE_ARRAY_COUNT(Longs)));
+		const FVector Across = Spine ^ Side;
+		const FVector Here = Middle - Spine * (20.0 * ChestTimes) + Side * (17.5 * ChestTimes) + Across * (Step <= 3 ? 3.0 * ChestTimes : 0.0);
+		// ALONG THE CHEST, LEVEL ACROSS IT, OR TWO THAT CROSS.
+		if (Step == CrossedCuts)
+		{
+			for (const double Leans : {-1.0, 1.0})
+			{
+				Put(Cut, Standing(Here, (Spine + Across * Leans).GetSafeNormal(), Side, ChestTimes), Body.Hold(Chest), Longs[Step - 1], 0.0, 0.0);
+			}
+			break;
+		}
+		Put(Cut, Standing(Here, Step == LevelCut ? Across : Spine, Side, ChestTimes), Body.Hold(Chest), Longs[Step - 1], 0.0, 0.0);
 		break;
 	}
 	case ECataclysmWarSign::RoundShield:

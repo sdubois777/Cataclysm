@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -316,6 +317,25 @@ void ACataclysmProjectile::TurnTheSpinningBody(float DeltaSeconds)
 		return;
 	}
 	SpinTurnedDegrees = FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	if (OnItsEdge > 0.0f)
+	{
+		if (bReturning)
+		{
+			OnItsEdge = FMath::Max(0.0f, OnItsEdge - DeltaSeconds / TipsOverInSeconds);
+		}
+		// THE FLAT TURN, STOOD UP ABOUT THE WAY IT FLIES: about its own middle it then turns as a wheel that rolls forward. AND SO LOW THAT ITS
+		// LONGEST PART CUTS A LITTLE INTO THE FLOOR.
+		constexpr float CutsInCm = 6.0f;
+		float FloorZ = static_cast<float>(GetActorLocation().Z);
+		CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), GetActorLocation(), FloorZ);
+		const UStaticMesh* const Mesh = PlaceholderBody->GetStaticMesh();
+		const float LongestCm = Mesh ? static_cast<float>((Mesh->GetBounds().BoxExtent * SpinLaid.GetScale3D().GetAbs()).GetMax()) : 0.0f;
+		const float DropCm = FMath::Max(0.0f, static_cast<float>(GetActorLocation().Z) - FloorZ - LongestCm + CutsInCm);
+		const FTransform Rolled(FQuat(FVector::UpVector, FMath::DegreesToRadians(-SpinTurnedDegrees)));
+		const FTransform Stood(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(90.0f * OnItsEdge)), FVector(0.0, 0.0, -DropCm * OnItsEdge));
+		PlaceholderBody->SetRelativeTransform(SpinLaid * Rolled * Stood);
+		return;
+	}
 	// THE LAID BODY FIRST, THEN THE TURN about the actor's vertical, which passes through the shot's centre.
 	const FTransform Turned(FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinTurnedDegrees)));
 	PlaceholderBody->SetRelativeTransform(SpinLaid * Turned);
@@ -2397,6 +2417,7 @@ void ACataclysmProjectile::BeginReturn()
 	// of the glance: Carom came back several metres to the side of the thrower. `TurnTowardWhereItReturns` sets the
 	// heading and the range, and `Step` asks it again every sub-step, so the shot follows a thrower who moves.
 	TurnTowardWhereItReturns(GetActorLocation());
+	OnTurnedBack.Broadcast(this);
 }
 
 FVector ACataclysmProjectile::WhereItReturnsTo() const

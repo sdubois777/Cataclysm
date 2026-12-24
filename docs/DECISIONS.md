@@ -2,6 +2,33 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — War's Warhammer and Greataxe have effects and movements of their own, and thirteen skill enchantments change the picture
+
+**SAID FIRST.** Nobody has played it, no effect of it has been built and no Unreal test has run when this is written. What it costs the graphics card is not
+measured. It changes no damage and no reach. **One time changes: see the leap that goes on, below.** The looks are the lines the owner approved in
+`docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons.
+
+**RULED by the coordinating session:**
+- **The floor is whole again without a jump.** A plate that rose sinks back into its place in its last 0.2 seconds; it does not vanish.
+- **A ring of plates can be read in grey from 8 meters** in the dungeon's light: the top of a raised plate is lighter than the floor in the sun, its broken
+  sides are clearly darker.
+- **The picture shows what the game does.** Shockwave Leap stuns enemies within 1.5 meters of where it lands; its picture kneels those and pushes nobody.
+- **No fire and no even glow.** What sets these two weapons apart from the Demonic ones is the way the ground breaks: plates of floor thrown up in rings and
+  in lines, trenches of dark earth with leaning slabs, dust, and sparks only where iron meets iron.
+
+**JUDGED by the session that builds the effects:**
+- **A leap that goes on to another enemy flies there.** Savage Leap's enchantment (and Pounce's, which uses the same code) set the player down beside the next
+  enemy at once and struck 0.3 seconds later. Now the body flies those 0.3 seconds and strikes as it lands. The player's place changes at the beginning of
+  that time, as in any leap. Each further landing throws up fewer splinters: 70%, then 40%.
+- **Up to eight dark strips hang on the axe during Blood Frenzy**, one for each enemy that bled when it was used. One dry cloth hangs there with none, so
+  that the buff is always seen.
+- **Spinning Axe rolls out on its edge and comes back lying flat**, so that both ways can be told apart. What it strikes is the same.
+- **Worldbreaker's floor trembles where it will strike** for as long as the hammer is held up, on both of its forms.
+- **Plates hang from an enemy by how much armor it lost**: one for each Earthquake, three for a Catapult Stone, one for each turn of Annihilator, at most eight
+  of all skills together.
+
+---
+
 ## 2026-12-23 — What each of the Void's 59 skill enchantments adds to the picture of its skill
 
 **SAID FIRST.** None of it is drawn when this is written, and nobody has seen it.

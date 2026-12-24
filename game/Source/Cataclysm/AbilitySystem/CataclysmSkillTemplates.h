@@ -308,6 +308,8 @@ public:
 	/** Shows where the blow of a swing that begins now will fall (`ECataclysmVisualMoment::Cast`), until it falls. */
 	void ShowTheStrikeToCome();
 
+	virtual float HowMuchTheArmourTakes() const override;
+
 	/** Whether the last swing was centred on an enemy rather than on where it was cast from. Read by tests. */
 	bool bCentredOnAnEnemy = false;
 
@@ -3206,6 +3208,13 @@ private:
 	 * (WAR-2HXB-U-5, the approved plan of 2026-12-14). Cleared by `EndAbility`.
 	 */
 	FTimerHandle FallTimer;
+
+	/** Shows the user's body and the place while a shot is made ready (`ECataclysmVisualMoment::Readies`), until `Seconds` from now. */
+	void ShowItIsMadeReady(float Seconds);
+
+	/** BEFORE A BLOW AT A DISTANCE THAT ITS USER WAITS FOR, the body comes down: its `End` movement strikes so long after it begins. */
+	static constexpr float ComesDownInSeconds = 0.15f;
+	FTimerHandle ComesDownTimer;
 
 	/**
 	 * For `PullsAtDelayStart=1` (Fallen Moon, 2026-12-21), called once as the row's `CastDelay` begins: draw every enemy
@@ -6973,6 +6982,18 @@ private:
 
 	/** One chained leap: to the next enemy, slam there, and end the use when there is no next or no leap left. */
 	void LeapOnOnce();
+
+	/**
+	 * A PLAYER'S BODY IS SEEN TO FLY THERE, 2026-12-23: the character is moved as the leap begins, its body flies after it for the time between two
+	 * slams, and `LeapOnOnce` slams where it has landed. Any other body goes in the instant of its slam, as before.
+	 */
+	void SetOffTo(AActor* Next);
+	bool bLeapsOnInTheAir = false;
+	bool bLeapOnMetAWall = false;
+	TWeakObjectPtr<AActor> LeapingOnTo;
+
+	/** How much smaller each further landing of a chain is drawn. */
+	static constexpr float EachFurtherLandingIsLess = 0.3f;
 
 	/** One chained dart of a charge: along the line to `Next`, striking what stands by it as the first arrival did. */
 	void DartOnTo(AActor* Next);

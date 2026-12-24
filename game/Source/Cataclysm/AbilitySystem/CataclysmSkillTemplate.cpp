@@ -457,6 +457,17 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, c
 	for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Struck, StrikesAt, CataclysmSkillVisualRows::StruckAtOnce - Kept))
 	{
 		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation() + Past, One);
+		// AND THE SPARKS OF HEAVY ARMOR, away from whoever struck it.
+		if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::OnHeavyArmour) && UCataclysmEnemyStrength::IsHeavilyArmoured(One))
+		{
+			FCataclysmVisualPlace Place;
+			Place.At = One->GetActorLocation();
+			Place.Toward = Place.At + (Place.At - StrikesAt).GetSafeNormal2D() * 100.0;
+			Place.Body = One;
+			Place.bFromADevice = CastingDevice() != nullptr;
+			Place.Strength = HowMuchTheArmourTakes();
+			FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::OnHeavyArmour, TypeItsEffectsAreDrawnAs(), Place);
+		}
 	}
 }
 
@@ -815,6 +826,28 @@ void UCataclysmSkillTemplate::DrawItsWoundOn(AActor& Struck, const FVector& Stru
 	FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, Laid.IsEmpty() ? WhatItsBlowsLeave() : Laid,
 									   ECataclysmVisualMoment::Wound, Laid.IsEmpty() ? 0.0f : LongestAppliedEffectSeconds(), LongestAppliedEffectSeconds(),
 									   bFromADevice, bRepeatsTheUse);
+}
+
+void UCataclysmSkillTemplate::DrawWhatARowLaid(TConstArrayView<AActor*> On, const FGameplayTag& Ailment) const
+{
+	const AActor* const Self = Avatar();
+	if (!Self || !Ailment.IsValid() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	TArray<AActor*> Carry;
+	for (AActor* const One : On)
+	{
+		if (IsValid(One) && UCataclysmSkillEffects::HasTag(One, Ailment))
+		{
+			Carry.Add(One);
+		}
+	}
+	for (const AActor* const One : CataclysmSkillVisualRows::NearestOf(Carry, Self->GetActorLocation(), CataclysmSkillVisualRows::StruckAtOnce))
+	{
+		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(One), LooksAs(), TypeItsEffectsAreDrawnAs(), Self->GetActorLocation(),
+										   MakeArrayView(&Ailment, 1));
+	}
 }
 
 float UCataclysmSkillTemplate::LongestAppliedEffectSeconds() const

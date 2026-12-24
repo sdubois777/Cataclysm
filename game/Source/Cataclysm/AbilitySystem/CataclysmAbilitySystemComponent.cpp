@@ -13826,6 +13826,18 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					NoteTriggerFired(Action);
 				}
+				// AND IT IS SEEN ON THEM AS THE SKILL'S OWN WOUND, where a use of a skill the row names rolled it (Blood Frenzy's).
+				if (const FCataclysmAilmentKind* const Kind = !EventTarget && !Action.RequiredTags.IsEmpty() ? UCataclysmAilments::KindWithTag(Action.Ailment) : nullptr)
+				{
+					for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+					{
+						if (const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+							Skill && Skill->IsActive() && Skill->SkillTags.HasAll(Action.RequiredTags))
+						{
+							Skill->DrawWhatARowLaid(Rolled, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+						}
+					}
+				}
 			}
 			continue;
 		}

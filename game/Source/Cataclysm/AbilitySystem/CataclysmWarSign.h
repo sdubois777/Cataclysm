@@ -21,7 +21,8 @@ enum class ECataclysmWarSign : uint8
 	LeatherEnds,
 	/** Blue-grey cloth on the right arm, only on the player's side: stronger, faster or better protected for a while. */
 	BannerCloth,
-	/** An open cut in the chest: it bleeds. One to three steps, by how strong the bleed is. The drops that fall are not a model. */
+	/** An open cut in the chest: it bleeds. One to three steps, by how strong the bleed is. The drops that fall are not a model.
+	 *  AND TWO MORE FOR THE GREATAXE: `LevelCut`, straight across at one height, and `CrossedCuts`. */
 	OpenCut,
 	// AND TWO THINGS THAT ARE NO SIGN but hang on a body in the same way.
 	/** Combat Stance's small round shield on the free left fist, or strapped to the outside of that forearm when the hand holds a second weapon. WITH A
@@ -66,6 +67,10 @@ struct FCataclysmWarSignAsk
  */
 struct CATACLYSM_API FCataclysmWarSigns
 {
+	/** The steps of `OpenCut` that say how it runs. */
+	static constexpr int32 LevelCut = 4;
+	static constexpr int32 CrossedCuts = 5;
+
 	struct FPlaced
 	{
 		FCataclysmModelPiece Piece;

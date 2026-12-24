@@ -331,7 +331,7 @@ TConstArrayView<FCataclysmSkillVisual> FCataclysmSkillVisuals::Table()
 	{
 		TArray<FCataclysmSkillVisual> Joined;
 		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic(), CataclysmSkillVisualRows::Death(), CataclysmSkillVisualRows::Void(),
-															   CataclysmSkillVisualRows::War()})
+															   CataclysmSkillVisualRows::War(), CataclysmSkillVisualRows::WarHeavy()})
 		{
 			Joined.Append(Type.GetData(), Type.Num());
 		}
@@ -677,7 +677,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	Place.RadiusCm = RadiusCm;
 	Place.Strength = Strength;
 	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
-	const bool bFlies = Moment == ECataclysmVisualMoment::Flight && On;
+	const bool bFlies = (Moment == ECataclysmVisualMoment::Flight || Moment == ECataclysmVisualMoment::FlightBack) && On;
 	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{

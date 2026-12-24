@@ -28,4 +28,6 @@ namespace CataclysmSkillVisualRows
 	/** The Void's looks made of models, which stand in the same file. */
 	TConstArrayView<FCataclysmVoidLook> VoidForms();
 	TConstArrayView<FCataclysmSkillVisual> War();
+	/** War's Warhammer and Greataxe. */
+	TConstArrayView<FCataclysmSkillVisual> WarHeavy();
 }

@@ -35,6 +35,21 @@ struct FCataclysmSlabPlace
 	float FacesDegrees;
 };
 
+/** Plates of the floor that jump up and drop back, ring after ring from the middle outward (`ACataclysmGroundLook::RunAWave`). */
+struct FCataclysmPlateWave
+{
+	/** The outer edge of the last ring: as far as the blow strikes. */
+	float RadiusCm = 0.0f;
+	/** How high the middle of a plate rises. */
+	float HighCm = 45.0f;
+	/** How long a plate is, more or less. */
+	float LongCm = 95.0f;
+	/** When the last ring rises, after the first. */
+	float RunsSeconds = 0.33f;
+	/** How long nothing of it is seen yet: a second wave behind a first. */
+	float LateSeconds = 0.0f;
+};
+
 /** How a skill breaks the ground, as it is drawn. One row a skill, in `CataclysmGroundLooks<type>.cpp`. */
 struct FCataclysmGroundLookRow
 {
@@ -68,6 +83,15 @@ struct FCataclysmGroundLookRow
 
 	/** Where slabs of the floor lean, in the picture its material shows: along the edges that are deep there. */
 	TConstArrayView<FCataclysmSlabPlace> Slabs;
+
+	/** Under a line in place of `Material`: a picture whose pieces join at both ends, with slabs that lean along it. Null for the same as elsewhere. */
+	const TCHAR* AlongALine = nullptr;
+
+	/** Its plates and pieces are thrown by themselves too (`RunAWave`, `ScatterPieces`, `HeapUp`), so their models are always read in. */
+	bool bThrowsPieces = false;
+
+	/** How long a slab that leans in it is, as a share of its radius. */
+	float SlabShare = 0.22f;
 
 	/** Its damage type's, filled in as the types are joined. */
 	const FCataclysmGroundLookParts* Parts = nullptr;
@@ -105,9 +129,10 @@ public:
 	static ACataclysmGroundLook* OpenWhereItStruck(AActor& User, FName SkillRow, const FVector& From, const FVector& Toward,
 												   FName DamageType);
 
-	/** The same at a place, as wide as `RadiusCm`, for a strike that leaves no terrain there. It closes after `ForAWhileSeconds`. */
-	static ACataclysmGroundLook* OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType);
+	/** The same at a place, as wide as `RadiusCm`, for a strike that leaves no terrain there. It closes after so many seconds. */
 	static constexpr float ForAWhileSeconds = 1.2f;
+	static ACataclysmGroundLook* OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType,
+											   float Seconds = ForAWhileSeconds);
 
 	/**
 	 * Break the floor open under the burning ground a skill has just left, for a skill whose row says so: a pool as large as a round one,
@@ -119,6 +144,29 @@ public:
 	/** Raise rocks along these walls, each the unit cube scaled to a wall's size. */
 	static ACataclysmGroundLook* Raise(AActor& User, FName SkillRow, const FVector& OnTheFloor, TConstArrayView<FTransform> Walls,
 									   FName DamageType);
+
+	/**
+	 * A wave of floor plates from here outward, for a skill whose row throws pieces. EACH PLATE RISES, DROPS BACK AND SLIDES INTO THE FLOOR by its
+	 * material's own words (`tools/war_heavy_moves.py`): nothing is left when this ends, and nobody closes it.
+	 */
+	static ACataclysmGroundLook* RunAWave(AActor& User, FName SkillRow, const FVector& At, const FCataclysmPlateWave& Wave, FName DamageType);
+
+	/** Broken pieces thrown about as far as `RadiusCm`, which lie where they fell and sink after so many seconds. */
+	static ACataclysmGroundLook* ScatterPieces(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, int32 Count, float Seconds,
+											   FName DamageType);
+
+	/** ONE STONE broken loose, about as long as `LongCm`, which jumps so high after so many seconds and falls back into the floor. */
+	static ACataclysmGroundLook* PryOut(AActor& User, FName SkillRow, const FVector& At, float LongCm, float HighCm, float LateSeconds, FName DamageType);
+
+	/** Pieces in one heap that roll on each other until it is closed. */
+	static ACataclysmGroundLook* HeapUp(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, FName DamageType);
+
+	/** The floor torn open along a line, wall to wall about a third of `HalfWidthCm` either side. Until it is closed, or for so many seconds. */
+	static ACataclysmGroundLook* OpenALine(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float HalfWidthCm, FName DamageType,
+										   float Seconds = 0.0f);
+
+	/** How long a plate of a wave takes from the floor back into it. */
+	static float PlateSeconds(float HighCm);
 
 	/** The most of one user's looks that open in one frame where a blow cracks the floor under every enemy it struck, the nearest first. */
 	static constexpr int32 MostForOneBlow = 12;
@@ -162,7 +210,14 @@ private:
 	/** Its own copy of a material, told when it opened and in which colour it burns. */
 	UMaterialInstanceDynamic* Its(const TCHAR* Path, FName DamageType);
 	/** A picture of broken ground laid into the floor here, one of the row's at random. Null when its material is not here. */
-	UDecalComponent* LayAPicture(const FVector& At, float RadiusCm, float DepthCm, float TurnDegrees, FName DamageType, float LateSeconds);
+	UDecalComponent* LayAPicture(const FVector& At, float RadiusCm, float DepthCm, float TurnDegrees, FName DamageType, float LateSeconds,
+								 const TCHAR* Only = nullptr);
+	/** One that is stones alone, at the floor under a place. Null when its files are not here, or there is no floor. */
+	static ACataclysmGroundLook* MakeOfPieces(AActor& User, FName SkillRow, FVector At);
+	/** Its stones are told now when they sink, and it goes by itself. */
+	void SinkAfter(float Seconds);
+	/** It lasts as long as this burning ground does. */
+	void LastAsLongAs(ACataclysmGroundZone& Ground);
 	/** The mesh of a stone and how far it reaches at its longest, or null when it is not here. */
 	static UStaticMesh* Stone(const TCHAR* Path, FVector& OutSizeCm);
 	/** One stone: where it stands, how late it comes, and how far it rises or how fast it was thrown. */

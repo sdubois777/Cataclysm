@@ -22,6 +22,9 @@ struct CATACLYSM_API FCataclysmWarWorn
 	static constexpr int32 PlatesOfRendingStrike = 3;
 	static constexpr int32 PlatesOfOneBladestormBlow = 1;
 	static constexpr int32 PlatesOfTheAura = 2;
+	static constexpr int32 PlatesOfEarthquake = 1;
+	static constexpr int32 PlatesOfCatapultStone = 3;
+	static constexpr int32 PlatesOfOneAnnihilatorTurn = 1;
 	static constexpr int32 MostPlates = 8;
 
 	/** Skirmish's own time, where the caller does not say one. `game/Data/WeaponSkills.csv`, `EffectDuration`. */
