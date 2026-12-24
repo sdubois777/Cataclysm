@@ -30,7 +30,8 @@ from effect_shots import EDITOR, outside_the_repository
 from PIL import Image, ImageChops, ImageDraw
 
 MAP = "/Game/Maps/L_Dungeon"
-WIDTH, HEIGHT = 1920, 1080
+#: AS LARGE AS THE OWNER'S SCREEN. The game draws fewer lines there than at 1920 by 1080, so what is thin was flattered (2026-12-24).
+WIDTH, HEIGHT = 2560, 1080
 #: The film shows the first four.
 FLOORS = ("today", "light", "dark", "mirror", "black")
 PICTURES_A_SECOND = 30
@@ -202,7 +203,7 @@ def read(name: str, folder: pathlib.Path) -> int:
     if whole == len(FLOORS) and kind.floors == FLOORS:
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error"]
                        + [word for floor in FLOORS for word in ("-framerate", str(PICTURES_A_SECOND), "-i", str(folder / floor / "%04d.png"))]
-                       + ["-filter_complex", "".join(f"[{n}]scale=960:540[v{n}];" for n in range(4))
+                       + ["-filter_complex", "".join(f"[{n}]scale=1280:540[v{n}];" for n in range(4))
                           + "[v0][v1]hstack[a];[v2][v3]hstack[b];[a][b]vstack", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                           str(folder / "sheets" / "four_floors.mp4")], check=True)
     return whole
