@@ -482,7 +482,7 @@ ECataclysmDungeonSubType UCataclysmSurgeScheduler::QuestSubTypeFor(
 	switch (Cataclysm)
 	{
 	case ECataclysmType::Death:			return ECataclysmDungeonSubType::Horde;
-	case ECataclysmType::Demonic:		return ECataclysmDungeonSubType::Elite;
+	case ECataclysmType::Demonic:		return ECataclysmDungeonSubType::Sacrificial; // Elite until issue #3028.
 	case ECataclysmType::Pestilence:	return ECataclysmDungeonSubType::Timed;
 	case ECataclysmType::Famine:		return ECataclysmDungeonSubType::Sacrificial;
 	case ECataclysmType::Chaos:			return ECataclysmDungeonSubType::Volatile;

@@ -729,9 +729,9 @@ public:
 	 *  "known tier 1 to 2", or "known tier 4" when it does not rise. */
 	static FString DismantleTeachesWords(int32 KnownTier, int32 TaughtTier);
 
-	/** What a dismantle teaches of one enchantment: "new", "known", or, for a set's, which is never learned, "a set's:
-	 *  never learned". */
-	static FString DismantleEnchantmentWords(bool bLearnable, bool bKnown);
+	/** What a dismantle teaches of one enchantment: "new", "known", "not in the game yet" for one that waits for its look
+	 *  (`FCataclysmEnchantmentRow::WaitsForItsLook`), or, for a set's, which is never learned, "a set's: never learned". */
+	static FString DismantleEnchantmentWords(bool bLearnable, bool bKnown, bool bWaitsForItsLook = false);
 
 	/**
 	 * THE VIEW for a piece whose dismantle `Plan` is possible, `CardName` the card's name: the heading "DISMANTLE BAND OF

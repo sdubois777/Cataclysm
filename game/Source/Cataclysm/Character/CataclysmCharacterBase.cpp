@@ -785,11 +785,13 @@ void ACataclysmCharacterBase::RefreshPassThroughBody()
 
 	// AND A BODY THAT PASSES THROUGH EVERY OTHER, BOTH WAYS, which the bits cannot say: a creature carries no bit, so no
 	// bit lets a creature through. A swept move is blocked only when both bodies block each other's channel, so a
-	// capsule that ignores `ECC_Pawn` neither stops nor is stopped by any character. Only ever set, never set back: a
-	// body that passes through everything is Demonic Guide's guide, which is destroyed rather than made ordinary.
-	if (PassesThroughEveryBody())
+	// capsule that ignores `ECC_Pawn` neither stops nor is stopped by any character. SET BACK ONLY WHERE IT WAS SET: a
+	// bearer of Funereal Procession is solid while it fights, and what no capsule was asked to ignore is not touched.
+	const bool bThroughEveryBody = PassesThroughEveryBody();
+	if (bThroughEveryBody || bIgnoresEveryBody)
 	{
-		Capsule->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Capsule->SetCollisionResponseToChannel(ECC_Pawn, bThroughEveryBody ? ECR_Ignore : ECR_Block);
+		bIgnoresEveryBody = bThroughEveryBody;
 	}
 }
 

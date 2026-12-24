@@ -1596,6 +1596,20 @@ INVENTORY = {
         "2026-12-09), asked with the strike's tags as it throws, before "
         "any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeArcAtLeastDegreesStat), Tags, 0.0f'):
+        "whether a row makes a strike a full circle, whose radius area of effect "
+        "then enlarges (ruled 2026-12-23), asked before the strike picks its "
+        "targets; with the tags of the skill, and no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MeleeArcFullCircleStat), Tags, 0.0f'):
+        "the same question of the rows that make every melee swing a full "
+        "circle; with the tags of the skill, and no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(UCataclysmShapeParamRows::ProjectileLobbedRadiusMetresStat), SkillTags, 0.0f'):
+        "whether a row makes a shot burst where it lands, an area although the "
+        "skill lacks the tag (2026-12-23); with the tags of the skill, before "
+        "any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeArcAtLeastDegreesStat), SkillTags, 0.0f'):
         "the least width of a strike's arc (ruled 2026-10-07), asked as a "
         "strike picks its targets; with the tags of the skill, which carry "
@@ -2127,6 +2141,16 @@ INVENTORY = {
         "aim (Armor Piercing Bolt's skill enchantment, WAR-XB-H-8, "
         "2026-12-21), asked with the skill's tags at the press; no blow "
         "exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat), Held.Tags, 0.0f'):
+        "from how far the player's row lets a strike drag its one enemy "
+        "(Swallow's skill enchantment, 2026-12-23), asked with the tags of the "
+        "skill the gadget is about to cast; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(Stat), SkillTags, 0.0f'):
+        "`FromWornRows`, what the player's rows give one skill on one stat (the "
+        "Void's skill enchantments, 2026-12-23): figures of the use, stated "
+        "under no condition, asked with the skill's own tags",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
      'FName(TrapBlastGrowsMetresPerSecondStat), SkillTags, 0.0f'):
         "how fast a waiting trap's circle grows (Impaler's skill enchantment, "

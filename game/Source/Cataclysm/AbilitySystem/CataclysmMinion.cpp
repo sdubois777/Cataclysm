@@ -2115,7 +2115,17 @@ float ACataclysmMinion::SkillGadgetReachCm(const FCataclysmWeaponSkill& Held) co
 	// THE SKILL'S OWN REACH (S4), and not the type row's: a Strike from the gadget lands only within its radius of the
 	// gadget. WHAT SHORTENS IT FOR THE PLAYER IS COUNTED (2026-12-23) AND WHAT AN AREA ROW WIDENS IS NOT, so the gadget never
 	// aims at an enemy its strike would reach only with a row it may lose.
-	return UCataclysmSkillTemplate::SurelyReachesCm(Summoner, AsThisGadgetCasts(Held));
+	const float Reach = UCataclysmSkillTemplate::SurelyReachesCm(Summoner, AsThisGadgetCasts(Held));
+
+	// AND AS FAR AS THE PLAYER'S ROW DRAGS THE ONE ENEMY OF THIS STRIKE FROM (Swallow, 2026-12-23), which the cast from here
+	// looks for by the same row (`UCataclysmStrikeSkill::DragsItsTargetFromCm`), farther than the strike itself reaches.
+	const UCataclysmAbilitySystemComponent* Theirs = Held.Shape == ECataclysmSkillShape::Strike && Held.Params.MaxTargets == 1
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner))
+		: nullptr;
+	const float DragsFromCm = Theirs
+		? Theirs->StatForSkill(FName(UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat), Held.Tags, 0.0f) * 100.0f
+		: 0.0f;
+	return FMath::Max(Reach, DragsFromCm);
 }
 
 bool ACataclysmMinion::SkillGadgetReaches(const FCataclysmWeaponSkill& Held, const AActor* Enemy) const
@@ -2818,6 +2828,9 @@ void ACataclysmMinion::WearOn(AActor* Wearer, float RearmSeconds)
 	{
 		Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	}
+	// AND IT TICKS FROM NOW ON. `Spawn` switches the tick off for whatever stays where it is put, which a trap is, so until
+	// 2026-12-23 a worn one moved only with its own step, four times a second, behind the player.
+	SetActorTickEnabled(true);
 	KeepOnItsWearer();
 }
 

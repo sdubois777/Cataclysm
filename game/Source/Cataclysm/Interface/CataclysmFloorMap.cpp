@@ -10,6 +10,7 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmFunerealProcession.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmDropRoll.h"
@@ -145,7 +146,9 @@ FCataclysmFloorMapLayout UCataclysmFloorMap::LayoutFor(const FVector2D& ScreenPx
 
 float UCataclysmFloorMap::EdgeMarkReachPx()
 {
-	return FMath::Max3(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080, DropMarkerPxAt1080) * 0.5f + EdgeChevronPxAt1080 + 2.0f;
+	const float Largest = FMath::Max(FMath::Max3(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080, DropMarkerPxAt1080),
+									 ProcessionMarkerPxAt1080);
+	return Largest * 0.5f + EdgeChevronPxAt1080 + 2.0f;
 }
 
 FVector2D UCataclysmFloorMap::ScreenOf(const FVector2D& CellPosition, const FVector2D& PlayerCell,
@@ -262,6 +265,32 @@ void UCataclysmFloorMap::DiamondCorners(const FVector2D& Centre, float SizePx, F
 bool UCataclysmFloorMap::ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor)
 {
 	return bStairsStand && (bCellSeen || SecondsOnTheFloor >= StairsRevealSeconds);
+}
+
+const TCHAR* UCataclysmFloorMap::ProcessionHex = TEXT("9FBFA0");
+
+bool UCataclysmFloorMap::ProcessionToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition)
+{
+	const ACataclysmFunerealProcession* Procession = Mode.FunerealProcessionNow();
+	const ACataclysmDungeonFloor* Floor = Mode.CurrentFloor.Get();
+	if (!Procession || !Floor || !Floor->IsBuilt() || Procession->PhaseNow() == ECataclysmProcessionPhase::Broken
+		|| Procession->PhaseNow() == ECataclysmProcessionPhase::Left)
+	{
+		return false;
+	}
+	OutCellPosition = Floor->CellPositionOfWorld(Procession->GroundPlace());
+	return true;
+}
+
+void UCataclysmFloorMap::CoffinCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[6])
+{
+	// A coffin's six sides: narrow at the head, widest at the shoulders, narrowing to the foot. In shares of its height.
+	static const FVector2D Shares[6] = {FVector2D(-0.14, -0.5), FVector2D(0.14, -0.5), FVector2D(0.25, -0.22),
+										FVector2D(0.14, 0.5),	FVector2D(-0.14, 0.5), FVector2D(-0.25, -0.22)};
+	for (int32 Index = 0; Index < 6; ++Index)
+	{
+		OutCorners[Index] = Centre + Shares[Index] * SizePx;
+	}
 }
 
 FCataclysmFloorMapStairs UCataclysmFloorMap::StairsToMark(const ACataclysmDungeonGameMode& Mode)

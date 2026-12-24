@@ -23,7 +23,8 @@ one without the other and this fails.
 Related: #363 and #588, both closed, which were the same shape for stun durations
 stated only in prose. #899, the eleven ailment affixes, which #904 blocks. #918,
 #919 and #920, the three mechanics these descriptions state. #918's movement gate
-is built, and its four seconds are pinned by test_bleed_moving_seconds_cap_matches_the_design.py.
+became a doubling while the target moves (#2929), which
+test_bleed_doubles_while_moving_matches_the_design.py pins.
 """
 
 from __future__ import annotations

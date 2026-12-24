@@ -198,6 +198,36 @@ namespace
 	}
 
 	/**
+	 * Whether this blow is a HIT of its dealer's, one that sets off the dealer's on-hit rows: what
+	 * `FCataclysmHitDelivery::IsAHitOfItsDealer` says of the delivery, read from the stamps it left. And no echo of Phantom
+	 * Blades, for which `ACataclysmPlayerCharacter::OnSomethingWasHit` raises no event either. ONE MEANING FOR EVERY "FIRST
+	 * HIT", ruled by the coordinating session on 2026-12-23. An aura's pulse sets the on-hit rows off, so it is a hit here.
+	 */
+	bool IsAHitOfItsDealer(const FGameplayEffectSpec& Spec, const FCataclysmIncomingHit& Hit)
+	{
+		if (Hit.bIsDamageOverTime || Hit.bIsConvertedDamage || UCataclysmSkillEffects::IsStampedNotAHit(Spec)
+			|| UCataclysmAllyDamageShare::IsAShare(Spec) || UCataclysmAreaShareOnAllies::IsAShare(Spec))
+		{
+			return false;
+		}
+		for (const TCHAR* Stamp : {UCataclysmSkillEffects::ConsequenceOfADeathDataName,
+								   UCataclysmSkillEffects::RowsAnswerToAnEventDataName,
+								   UCataclysmSkillEffects::ExplosionAtAnAilmentsEndDataName})
+		{
+			if (Spec.GetSetByCallerMagnitude(FName(Stamp), /*WarnIfNotFound=*/false, 0.0f) > 0.0f)
+			{
+				return false;
+			}
+		}
+		const UCataclysmAbilitySystemComponent* const Dealer =
+			Cast<UCataclysmAbilitySystemComponent>(Spec.GetContext().GetInstigatorAbilitySystemComponent());
+		return !(Dealer && Dealer->IsStrikingAnEcho())
+			&& (Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
+											 /*WarnIfNotFound=*/false, 0.0f) <= 0.0f
+				|| UCataclysmSkillEffects::IsReturnedAsAHit(Spec));
+	}
+
+	/**
 	 * The body a hit on this set landed on. Issue #1755.
 	 *
 	 * NOT `GetOwningActor()` FOR A PLAYER. A player's vital set is created on
@@ -595,30 +625,23 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.VoidSplinter")), /*ErrorIfNotFound=*/false);
 				Hit.bIgnoresEnergyShield = VoidSplinterTick.IsValid() && Granted.HasTag(VoidSplinterTick);
 
-				// A BLEED TICKS ONLY WHILE ITS TARGET MOVES, AND STOPS AFTER 4 SECONDS OF MOVEMENT. Issue #918, ruled
-				// 2026-10-31. "Moving" is the movement sampler's answer, the one every movement condition reads, so a
-				// knockback or a pull counts. A tick on a carrier last seen standing still deals nothing and uses none
-				// of the four seconds; the bleed's own window runs on either way, so a carrier that stands still for
-				// all of it takes nothing. Seconds are moving ticks times the period, so a faster tick rate still
-				// fits more ticks into the four seconds.
+				// A BLEED TICKS ALWAYS, AND FOR TWICE AS MUCH WHILE ITS TARGET MOVES. The owner, 2026-11-25, issue #2929,
+				// verbatim: "Correction, bleeds still tick, their magnitude increases against moving targets though"; the
+				// figure, double, is the suggestion the owner accepted the same day. Until 2026-12-23 a bleed ticked only
+				// while its target moved and stopped after four seconds of it (issue #918). "Moving" is still the movement
+				// sampler's answer, the one every movement condition reads, so a knockback or a pull counts. Asked at each
+				// tick, so a target that stops takes the single figure at the next one.
 				//
-				// NOT CONVERTED DAMAGE. Ruled 2026-10-31. The bleed the Masochist's damage conversion lays on its own
-				// character (`UCataclysmDamageConversion`, The Breaking Point) is damage already taken and stored, and
-				// the conversion defers it rather than cancelling it: the design's health-debt paragraph says owed
-				// damage "is then taken as a drain rather than in one hit". So it ticks whole whether its carrier moves
-				// or not, and uses none of the four seconds. Read off the stamp `UCataclysmDebuffs::Cleanse` reads to
-				// keep that same bleed, `UCataclysmSkillEffects::ConvertedDamageDataName` (ruled 2026-10-06), and no
-				// other mark. SINCE ISSUE #2275 EACH CONVERTED BLOW IS ITS OWN EFFECT, beside any bleed an enemy laid,
-				// which holds the one bleed slot and this count alone (ruled by the coordinating session 2026-11-01).
-				// Until then the two shared one slot: an enemy's weaker bleed only lengthened the converted one, so its
-				// added time ticked here at the converted figure and exempt, and the count was restarted by a blow
-				// being converted.
+				// NOT CONVERTED DAMAGE. The bleed the Masochist's damage conversion lays on its own character
+				// (`UCataclysmDamageConversion`, The Breaking Point) is damage already taken and stored, and its total is
+				// fixed when it is converted, so moving does not raise it. Read off the stamp `UCataclysmDebuffs::Cleanse`
+				// reads to keep that same bleed, `UCataclysmSkillEffects::ConvertedDamageDataName` (ruled 2026-10-06), and no
+				// other mark. Each converted blow is its own effect, beside any bleed an enemy laid (issue #2275).
 				//
-				// AND ONLY A TICK: AN EXECUTION WITH A PERIOD. Ruled by the coordinating session, 2026-10-31: a burst is a
-				// payout of what the bleed has left, not a tick. `UCataclysmSkillEffects::DealRemainingDamageOverTime`
-				// deals it as one instant blow carrying the bleed's own tags, so it would meet this gate too; with "ends
-				// each" it takes the bleed off first, and a still target would lose the bleed and the burst both.
-				// So a burst deals what `RemainingDamageOverTime` says, which holds a bleed to its four seconds.
+				// AND ONLY A TICK: AN EXECUTION WITH A PERIOD. A burst is a payout of what the bleed has left and not a tick
+				// (ruled by the coordinating session, 2026-10-31). `UCataclysmSkillEffects::DealRemainingDamageOverTime`
+				// deals it as one instant blow carrying the bleed's own tags, at the figure of a target that stands
+				// (`RemainingDamageOverTime`), moving or not: a judgement.
 				const bool bConvertedDamage = Data.EffectSpec.GetSetByCallerMagnitude(
 					FName(UCataclysmSkillEffects::ConvertedDamageDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
 				const bool bPeriodicTick = Data.EffectSpec.GetPeriod() > 0.0f;
@@ -628,23 +651,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				Hit.bIsConvertedDamage = bConvertedDamage;
 				if (Hit.bIsBleed && bPeriodicTick && !bConvertedDamage)
 				{
-					if (UCataclysmAbilitySystemComponent* Carrier =
-							Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent()))
+					const UCataclysmAbilitySystemComponent* Carrier =
+						Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent());
+					if (Carrier && Carrier->IsMoving())
 					{
-						if (!Carrier->IsMoving()
-							|| Carrier->BleedMovingSeconds
-								>= UCataclysmDebuffs::BleedMovingSecondsCap - KINDA_SMALL_NUMBER)
-						{
-							// NO TICK AT ALL, NOT A TICK OF NOUGHT. Ruled 2026-10-31: a gated tick raises no damage
-							// or hit event, counts toward no counter, leeches and heals nothing, lays no rider and
-							// shows no number. So it returns here, after `SetDamage(0.0f)` above has cleared the
-							// incoming figure, rather than carrying a zero through everything below.
-							return;
-						}
-						else
-						{
-							Carrier->BleedMovingSeconds += Data.EffectSpec.GetPeriod();
-						}
+						Hit.Damage *= UCataclysmDebuffs::BleedDamageMultiplierWhileMoving;
 					}
 				}
 
@@ -1153,6 +1164,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			if (const UAbilitySystemComponent* Attacker =
 					Data.EffectSpec.GetContext().GetInstigatorAbilitySystemComponent())
 			{
+				// WHILE THE ATTACKER'S STATS ARE ASKED IT KNOWS WHETHER THIS BLOW IS A HIT, for its "first hit" rows. 2026-12-23.
+				const UCataclysmAbilitySystemComponent::FPricingABlow WhetherAHit(
+					Cast<UCataclysmAbilitySystemComponent>(const_cast<UAbilitySystemComponent*>(Attacker)),
+					IsAHitOfItsDealer(Data.EffectSpec, Hit));
 				if (const UCataclysmCombatAttributeSet* Offence =
 						Attacker->GetSet<UCataclysmCombatAttributeSet>())
 				{
@@ -2628,11 +2643,25 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						UCataclysmTargeting::AbilitySystemOf(
 							UCataclysmCombatEvents::AttackerOf(
 								Data.EffectSpec.GetContext())),
-						Outcome.bWasCritical);
+						Outcome.bWasCritical, IsAHitOfItsDealer(Data.EffectSpec, Hit));
+				}
+				else if (bARowsAnswerToAnEvent && !bConsequenceOfADeath && !Hit.bIsConvertedDamage && !bNotAHit)
+				{
+					// BUT WHAT A ROW DEALT IS STILL DAMAGE ITS WEARER DEALT, so "enemies you have damaged in the last 2 seconds"
+					// counts it, as it counts a tick. The time only: neither the first hit nor the first critical strike is
+					// used up. 2026-12-23.
+					if (UCataclysmAbilitySystemComponent* Damaged =
+							Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent()))
+					{
+						Damaged->NoteStruckBy(
+							UCataclysmTargeting::AbilitySystemOf(
+								UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext())),
+							/*bCritical=*/false, /*bAHit=*/false);
+					}
 				}
 				// AND A HIT AS THE AVATAR OF MADNESS' PAGE MEANS IT (2026-12-22), a blow or a projectile of a skill or of the
 				// basic attack: none of what is left out above, and no tick, no pulse and no blow returned for a blow taken
-				// unless Reciprocity makes it strike as a hit. Point the Finger, First Glance and One of Them ask for it.
+				// unless Reciprocity makes it strike as a hit. Point the Finger and One of Them ask for it.
 				if (AsEnemy && Struck && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
 					&& (Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
 																/*WarnIfNotFound=*/false, 0.0f) <= 0.0f

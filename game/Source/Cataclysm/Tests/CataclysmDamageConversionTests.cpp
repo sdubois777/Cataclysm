@@ -675,15 +675,14 @@ CATACLYSM_CONVERSION_TEST(FCataclysmConvertedDamageSurvivesACleanseTest,
 
 // ---------------------------------------------------------------------------
 
-CATACLYSM_CONVERSION_TEST(FCataclysmConvertedBleedIgnoresTheMovementGateTest,
-	"Cataclysm.DamageConversion.AConvertedBleedOnAStillCharacterDealsItsFullTotal")
+CATACLYSM_CONVERSION_TEST(FCataclysmConvertedBleedIgnoresMovementTest,
+	"Cataclysm.DamageConversion.AConvertedBleedDealsItsFullTotalAndNoMoreWhetherItsCharacterMoves")
 {
 	using namespace CataclysmDamageConversionTest;
 
-	// A BLEED TICKS ONLY WHILE ITS TARGET MOVES, AND STOPS AFTER FOUR SECONDS OF MOVEMENT, BUT NOT THIS ONE. Issue
-	// #918, ruled 2026-10-31. The conversion defers damage already taken; it does not cancel it, so its bleed deals its
-	// whole total whether its character moves or not. THIS IS THE CONTROL ON THE EXEMPTION: with it removed, the still
-	// character below takes nothing and the moving one takes four ticks of its five.
+	// A BLEED DEALS DOUBLE WHILE ITS TARGET MOVES, BUT NOT THIS ONE. Issue #2929. The conversion defers damage already
+	// taken, so its bleed deals exactly what was converted whether its character moves or not. THIS IS THE CONTROL ON THE
+	// EXEMPTION: with it removed, the still character below takes 100 and the moving one 200.
 	//
 	// TWO MASOCHISTS, EACH CONVERTING ONE BLOW OF 100 INTO A BLEED OF 20 A TICK FOR 5 SECONDS. One stands, which a
 	// plain actor always does: no movement sample ever reads one, and `IsMoving` starts false. The other is told once
@@ -729,7 +728,7 @@ CATACLYSM_CONVERSION_TEST(FCataclysmConvertedBleedIgnoresTheMovementGateTest,
 		const float MovingTook = Before[1] - Moving.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute());
 		TestEqual(FString::Printf(TEXT("the still character took the whole 100 it converted, %.2f"), StillTook),
 				  StillTook, 100.0f, 0.01f);
-		TestEqual(FString::Printf(TEXT("and the moving one the same, %.2f, so the four seconds did not stop it"),
+		TestEqual(FString::Printf(TEXT("and the moving one the same, %.2f, so moving did not double it"),
 								  MovingTook),
 				  MovingTook, 100.0f, 0.01f);
 		TestFalse(TEXT("the converted bleed has run out"), UCataclysmDebuffs::IsBleeding(Still.AbilitySystem));
@@ -749,11 +748,11 @@ CATACLYSM_CONVERSION_TEST(FCataclysmConvertedBleedIgnoresTheMovementGateTest,
  * health-debt paragraph is "the same rule with the sign reversed" as leech, where "Each hit starts its own 3-second
  * payout". Until then the converted bleed shared the one bleed slot every bleed on a target shares: a converted blow
  * no stronger than a running bleed only refreshed it and was lost, a stronger enemy bleed took the converted one off,
- * and an enemy's weaker bleed lived on as extra converted time, which a cleanse kept and the movement gate exempted.
+ * and an enemy's weaker bleed lived on as extra converted time, which a cleanse kept.
  *
  * EVERY TEST BELOW KEEPS ITS MASOCHIST STANDING STILL. A plain actor is never sampled, so `IsMoving` stays false and
- * an enemy's bleed on it ticks nothing (issue #918). What a Masochist loses is then exactly the converted damage, and
- * any enemy bleed's time sheltering inside a converted one shows as converted ticks that should not be there.
+ * an enemy's bleed on it deals its single figure a tick (issue #2929). What a Masochist loses is then the converted damage
+ * and five ticks of the enemy's bleed, and a converted tick more or less than there should be shows in the sum.
  *
  * EACH ENEMY BLEED IS LAID WITH `bScalesWithInstigator` FALSE, so its figure is the one written here and not one the
  * enemy's damage over time stats made of it.
@@ -931,9 +930,8 @@ CATACLYSM_CONVERSION_TEST(FCataclysmStrongerEnemyBleedLeavesConvertedDamageTest,
 	using namespace CataclysmConvertedSlotTest;
 
 	// A BLOW OF 100 CONVERTED, 20 A TICK; THEN AN ENEMY'S BLEED OF 40 A TICK. Until issue #2275 the enemy's, the
-	// stronger, took the converted bleed off and what it had left was lost; on a Masochist standing still the enemy's
-	// bleed ticks nothing, so the Masochist took nothing at all. Now the two run side by side: the converted 100 is
-	// taken whole, and the enemy's bleed is gated as any bleed on a still target is.
+	// stronger, took the converted bleed off and what it had left was lost. Now the two run side by side: the converted 100
+	// is taken whole, and the enemy's five ticks of 40 beside it: 300.
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -962,10 +960,10 @@ CATACLYSM_CONVERSION_TEST(FCataclysmStrongerEnemyBleedLeavesConvertedDamageTest,
 
 		CataclysmTestWorld::RunClock(World, 5.5f);
 
-		TestFalse(TEXT("set-up: the Masochist reads as standing, so the enemy's bleed ticks nothing"),
-			Masochist.AbilitySystem->IsMoving());
+		TestFalse(TEXT("set-up: the Masochist reads as standing"), Masochist.AbilitySystem->IsMoving());
 		const float Took = Before - HealthHeldBy(Masochist);
-		TestEqual(FString::Printf(TEXT("the still Masochist took the 100 it converted: %.2f"), Took), Took, 100.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("the still Masochist took the 100 it converted and the enemy's 200: %.2f"), Took),
+			Took, 300.0f, 0.01f);
 	}
 
 	World->DestroyWorld(false);
@@ -978,10 +976,9 @@ CATACLYSM_CONVERSION_TEST(FCataclysmBlowConvertedDuringAnEnemysBleedTest,
 	using namespace CataclysmDamageConversionTest;
 	using namespace CataclysmConvertedSlotTest;
 
-	// AN ENEMY'S BLEED OF 40 A TICK FIRST, WITH TWO OF ITS FOUR SECONDS OF MOVEMENT SPENT; THEN A BLOW OF 100
-	// CONVERTED, 20 A TICK. Until issue #2275 the converted blow, the weaker, only refreshed the enemy's bleed: the 100
-	// was reported converted and taken off nothing, and the enemy's bleed was given its four seconds back. Now the
-	// blow is stored in a bleed of its own, the enemy's bleed runs on beside it, and its count is left alone.
+	// AN ENEMY'S BLEED OF 40 A TICK FIRST; THEN A BLOW OF 100 CONVERTED, 20 A TICK. Until issue #2275 the converted blow,
+	// the weaker, only refreshed the enemy's bleed: the 100 was reported converted and taken off nothing. Now the blow is
+	// stored in a bleed of its own and the enemy's five ticks of 40 run on beside it: 300.
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -1000,7 +997,6 @@ CATACLYSM_CONVERSION_TEST(FCataclysmBlowConvertedDuringAnEnemysBleedTest,
 			World->DestroyWorld(false);
 			return false;
 		}
-		Masochist.AbilitySystem->BleedMovingSeconds = 2.0f;
 		const float Before = HealthHeldBy(Masochist);
 
 		TestEqual(TEXT("set-up: the blow, 100, is converted whole"),
@@ -1010,15 +1006,13 @@ CATACLYSM_CONVERSION_TEST(FCataclysmBlowConvertedDuringAnEnemysBleedTest,
 			CountConvertedBleedsOn(Masochist.AbilitySystem), 1);
 		TestTrue(TEXT("and the enemy's bleed still runs beside it"),
 			CarriesABleedLaidBy(Masochist.AbilitySystem, Enemy.Actor));
-		TestEqual(TEXT("and the enemy's bleed kept its count of movement, 2.0"),
-			Masochist.AbilitySystem->BleedMovingSeconds, 2.0f, 0.001f);
 
 		CataclysmTestWorld::RunClock(World, 5.5f);
 
-		TestFalse(TEXT("set-up: the Masochist reads as standing, so the enemy's bleed ticks nothing"),
-			Masochist.AbilitySystem->IsMoving());
+		TestFalse(TEXT("set-up: the Masochist reads as standing"), Masochist.AbilitySystem->IsMoving());
 		const float Took = Before - HealthHeldBy(Masochist);
-		TestEqual(FString::Printf(TEXT("the still Masochist took the 100 it converted: %.2f"), Took), Took, 100.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("the still Masochist took the 100 it converted and the enemy's 200: %.2f"), Took),
+			Took, 300.0f, 0.01f);
 	}
 
 	World->DestroyWorld(false);
@@ -1033,8 +1027,8 @@ CATACLYSM_CONVERSION_TEST(FCataclysmWeakerEnemyBleedDoesNotLengthenTest,
 
 	// A BLOW OF 100 CONVERTED, 20 A TICK FOR 5 SECONDS; AT 3.2 SECONDS AN ENEMY'S BLEED OF 1 A TICK FOR 5. Until issue
 	// #2275 the enemy's, the weaker, only refreshed the converted bleed, moving its end from 5.0 to 8.2 s: it ticked
-	// eight times at the converted 20, exempt from the movement gate, and the Masochist took 160 for a blow of 100.
-	// Now the enemy's bleed is its own effect, gated on a still Masochist, and the converted one ends at 5.0 s.
+	// eight times at the converted 20, and the Masochist took 160 for a blow of 100. Now the enemy's bleed is its own
+	// effect, five ticks of 1, and the converted one ends at 5.0 s: 105.
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -1065,11 +1059,10 @@ CATACLYSM_CONVERSION_TEST(FCataclysmWeakerEnemyBleedDoesNotLengthenTest,
 
 		CataclysmTestWorld::RunClock(World, 6.3f);
 
-		TestFalse(TEXT("set-up: the Masochist reads as standing, so the enemy's bleed ticks nothing"),
-			Masochist.AbilitySystem->IsMoving());
+		TestFalse(TEXT("set-up: the Masochist reads as standing"), Masochist.AbilitySystem->IsMoving());
 		const float Took = Before - HealthHeldBy(Masochist);
-		TestEqual(FString::Printf(TEXT("the still Masochist took the 100 it converted and no more: %.2f"), Took),
-			Took, 100.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("the still Masochist took the 100 it converted and the enemy's 5: %.2f"), Took),
+			Took, 105.0f, 0.01f);
 	}
 
 	World->DestroyWorld(false);

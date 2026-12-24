@@ -250,7 +250,10 @@ namespace CataclysmMinionBodiesTest
 		return Test.TestTrue(TEXT("set-up: it shows a body"), Shown && Shown->GetBody()) ? Shown : nullptr;
 	}
 
-	/** What is wrong with a table, a line each. With `NotMadeYet`, a mesh with bones that is not in the content is named there and is no fault. */
+	/**
+	 * What is wrong with a table, a line each. With `NotMadeYet`, a row whose mesh with bones is not in the content is named there, and neither
+	 * that mesh nor its clips are a fault: nothing of the row is shown then. With the mesh there, a clip that is missing is a fault.
+	 */
 	TArray<FString> FaultsOf(TConstArrayView<const FCataclysmMinionBody*> Rows, TArray<FString>* NotMadeYet = nullptr)
 	{
 		TArray<FString> Faults;
@@ -295,17 +298,18 @@ namespace CataclysmMinionBodiesTest
 			{
 				Faults.Add(Key + TEXT(": its end is seen for too long"));
 			}
+			const auto IsThere = [](const FString& File)
+			{
+				return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(File));
+			};
+			if (NotMadeYet && Row->Skeletal && !IsThere(Row->Skeletal))
+			{
+				NotMadeYet->Add(Key);
+				continue;
+			}
 			for (const FString& File : FCataclysmMinionBodies::FilesOf(*Row))
 			{
-				if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(File)))
-				{
-					continue;
-				}
-				if (NotMadeYet && Row->Skeletal && File == Row->Skeletal)
-				{
-					NotMadeYet->Add(Key);
-				}
-				else
+				if (!IsThere(File))
 				{
 					Faults.Add(Key + TEXT(": there is no ") + File);
 				}

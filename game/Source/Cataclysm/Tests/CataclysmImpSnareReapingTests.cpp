@@ -653,6 +653,45 @@ bool FCataclysmWornSnareRearmsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornSnareEveryFrameTest,
+	"Cataclysm.WornSnare.ItIsWithThePlayerInTheNextFrame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A worn trap is where the player is in the frame after the player has moved, and not at its next step, which comes four
+ * times a second. The player stands 3 m east, and one frame of 0.02 seconds passes. CONTROL: a trap nobody wears stays.
+ */
+bool FCataclysmWornSnareEveryFrameTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpSnareReapingTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FPlayer Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FVector Start = Player.Character->GetActorLocation();
+	ACataclysmMinion* Worn = ACataclysmMinion::PlaceRowTrap(Player.Character, SnareLineRow(), Start);
+	ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Player.Character, SnareLineRow(), Start);
+	if (!TestTrue(TEXT("set-up: two traps"), Worn && Placed))
+	{
+		return false;
+	}
+	Worn->WearOn(Player.Character, 3.0f);
+	Player.Character->SetActorLocation(Player.East(3.0f), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	World->Tick(LEVELTICK_All, 0.02f);
+	const float Behind = FVector::Dist2D(Worn->GetActorLocation(), Player.Character->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("ONE FRAME ON, THE WORN TRAP IS ON THE PLAYER (%.0f cm apart)"), Behind), Behind < 1.0f);
+	TestTrue(TEXT("control: the placed trap has not moved"), FVector::Dist2D(Placed->GetActorLocation(), Start) < 50.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornSnareReplacedTest,
 	"Cataclysm.WornSnare.ANewPressTakesOffTheTrapAlreadyWorn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

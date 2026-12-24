@@ -2835,21 +2835,6 @@ float UCataclysmDungeonModifierEffects::BloodDebtCurseLessPercentFor(int32 Paid,
 	return bOnTheFinalBossFloor && Paid < Owed ? BloodDebtCurseLessPercent : 0.0f;
 }
 
-bool UCataclysmDungeonModifierEffects::FunerealProcessionIsDue(float SecondsSinceLast)
-{
-	return SecondsSinceLast >= FunerealProcessionSecondsBetween;
-}
-
-float UCataclysmDungeonModifierEffects::FunerealProcessionLastsSeconds()
-{
-	return FunerealProcessionTravelsCm / FunerealProcessionSpeedCmPerSecond;
-}
-
-float UCataclysmDungeonModifierEffects::FunerealProcessionBurn(float MaximumHealth)
-{
-	return FMath::Max(0.0f, MaximumHealth) * FunerealProcessionPercentPerSecond / 100.0f;
-}
-
 bool UCataclysmDungeonModifierEffects::InsanityBurstsIsDue(float SecondsSinceLast)
 {
 	return SecondsSinceLast >= InsanityBurstsSecondsBetween;

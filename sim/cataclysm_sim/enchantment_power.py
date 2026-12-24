@@ -210,6 +210,9 @@ def load_pool(data_dir: pathlib.Path = DATA_DIR) -> Pool:
         rows = []
         with open(data_dir / name, encoding="utf-8", errors="replace", newline="") as handle:
             for raw in csv.DictReader(handle):
+                # NO DROP OFFERS ONE WHOSE PICTURE IS NOT IN THE GAME YET (`FCataclysmEnchantmentRow::WaitsForItsLook`).
+                if raw["WaitsForItsLook"].strip().lower() == "true":
+                    continue
                 rows.append(Row(
                     name=raw["Name"], text=raw["Effect"], weight=round(_number(raw["Weight"])),
                     tags=_tags(raw["Tags"]), negative=raw["IsNegative"].strip().lower() == "true",

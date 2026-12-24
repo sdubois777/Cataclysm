@@ -1097,6 +1097,26 @@ void ACataclysmHUD::DrawFloorMap()
 				static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), MapTextScale);
 	}
 
+	// FUNEREAL PROCESSION'S COFFIN, issue #3025: its outline where it is now, so a player can choose to go after it.
+	FVector2D CoffinCell;
+	if (UCataclysmFloorMap::ProcessionToMark(*Mode, CoffinCell))
+	{
+		const FLinearColor CoffinColour = UCataclysmCombatOverlay::ColourFromHex(Map::ProcessionHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(CoffinCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::ProcessionMarkerPxAt1080 * Scale;
+		FVector2D Corners[6];
+		Map::CoffinCorners(At, Size, Corners);
+		FVector2D Ends[12];
+		for (int32 Side = 0; Side < 6; ++Side)
+		{
+			Ends[Side * 2] = Corners[Side];
+			Ends[Side * 2 + 1] = Corners[(Side + 1) % 6];
+		}
+		Lines(MakeArrayView(Ends), CoffinColour);
+		EdgeChevron(At, bOnTheEdge, Size, CoffinColour);
+	}
+
 	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
 	// and under the player, rarest last. Held at the map's edge when it lies beyond it, as the stairs are.
 	for (const FCataclysmFloorMapDrop& Mark : UCataclysmFloorMap::DropsToMark(GetWorld(), *Floor))
