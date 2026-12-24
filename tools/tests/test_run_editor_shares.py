@@ -7,6 +7,7 @@ script run. `conftest.py` replaces what starts a real one with a function that r
 
 from __future__ import annotations
 
+import math
 import pathlib
 import subprocess
 import sys
@@ -212,6 +213,46 @@ def test_the_memory_of_a_running_program_can_be_read():
         assert 190 <= run_editor_shares.memory_of(program) <= 600
     finally:
         program.communicate(b"\n")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="reads Windows' own counters")
+@pytest.mark.parametrize("counted", (True, False))
+def test_the_compile_programs_an_editor_started_count_as_its_memory(monkeypatch, counted):
+    """Another program it started, such as the store every editor uses, does not."""
+    if counted:
+        monkeypatch.setattr(run_editor_shares, "COMPILE_PROGRAM", pathlib.Path(sys.executable).name.upper())
+    holds = "held = bytearray(200_000_000); print('held', flush=True); input()"
+    editor = subprocess.Popen(
+        [sys.executable, "-c", f"import subprocess, sys; subprocess.run([sys.executable, '-c', {holds!r}])"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    try:
+        editor.stdout.readline()
+        assert (run_editor_shares.memory_of(editor) >= 190) == counted
+    finally:
+        editor.communicate(b"\n")
+
+
+def _programs(arguments: list[str], threads: int) -> tuple[int, int]:
+    """How many compile programs the engine starts by each of its two keys, reckoned as its source does."""
+    said = {key: float(value) for key, _, value in (one.rpartition(":")[2].partition("=") for one in arguments)}
+    assert all(one.startswith("-ini:Engine:[DevOptions.Shaders]:") for one in arguments)
+    free = said["NumUnusedShaderCompilingThreads"], math.ceil(
+        threads * said["PercentageUnusedShaderCompilingThreads"] / 100)
+    return tuple(max(1, int(threads - one)) for one in free)
+
+
+def test_several_editors_share_twelve_compile_programs_and_one_is_left_as_the_engine_has_it(script):
+    assert run_editor_shares.compile_programs(1, 16) == []
+    assert _programs(run_editor_shares.compile_programs(2, 16), 16) == (6, 6)
+    assert _programs(run_editor_shares.compile_programs(3, 16), 16) == (4, 4)
+    for threads in range(1, 129):
+        for editors in (2, 3):
+            assert max(_programs(run_editor_shares.compile_programs(editors, threads), threads)) <= 12 // editors
+    for editors in (1, 3):
+        desk = Desk(script, 5)
+        desk.run(editors=editors)
+        for command in desk.commands:
+            assert [one for one in command if "DevOptions" in one] == run_editor_shares.compile_programs(editors)
 
 
 def test_what_comes_first_runs_alone_and_its_failure_starts_nothing(script, monkeypatch):

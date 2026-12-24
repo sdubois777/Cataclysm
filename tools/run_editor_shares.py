@@ -34,6 +34,10 @@ Three at most; more have not been tried. ANOTHER ONE STARTS ONLY WHEN IT FITS IN
 ones may still take (`fits`). One always starts, as it does with `run_editor_python.py`. What does not fit now may fit
 when an editor has ended, so this is asked again all the time.
 
+EACH EDITOR STARTS SHADER COMPILE PROGRAMS OF ITS OWN: 13 on this desktop's 16 threads, seen in a log of 2026-12-23, so
+39 for three editors. `compile_programs` divides twelve among them. One editor alone is left as the engine has it. Each
+editor logs what it took: "LogShaderCompilers: Display: Using 4 local workers for shader compilation".
+
 ## What makes the whole run fail
 
 Each start is checked as `run_editor_python.py` checks its one: a log was written, the script started, it ended without
@@ -68,8 +72,18 @@ from unreal_build import BELOW_NORMAL, GAME_DIR, REPO_ROOT, FileStillHeld, delet
 #: How many editors at most.
 MOST_EDITORS = 3
 
-#: What one editor may need. An effect of twelve emitters took about 10 GB alone (2026-12-23).
+#: What one editor may need, its compile programs included. An effect of twelve emitters took about 10 GB alone
+#: (2026-12-23); NOT KNOWN is whether that figure held the compile programs. The engine reckons with 0.4 GB for each
+#: (`MemoryUsedPerSCWProcessInGB`, BaseEngine.ini), so four are 1.6 GB, and those of three editors, 4.8 GB, still fit into
+#: `unreal_parallel.MEMORY_LEFT_FREE_MB`.
 EDITOR_MEMORY_MB = 10_240
+
+#: How many compile programs several editors may start together.
+COMPILE_PROGRAMS_TOGETHER = 12
+
+#: The program an editor starts for them. Only these are counted into its memory: an editor can also start the engine's
+#: store of made data, which serves every editor and stays when it ends.
+COMPILE_PROGRAM = "ShaderCompileWorker.exe"
 
 #: The environment variable that names the folder of the claims.
 CLAIMS = "CATACLYSM_CLAIMS"
@@ -94,9 +108,25 @@ def claims_folder() -> pathlib.Path:
     return run_editor_python.RUN_LOG.parent.parent / "EditorClaims"
 
 
-def editor_command(script: pathlib.Path, number: int, allow_rendering: bool) -> list[str]:
+def compile_programs(editors: int, threads: int | None = None) -> list[str]:
+    """The arguments that leave one of `editors` its share of `COMPILE_PROGRAMS_TOGETHER`. None for one editor.
+
+    THE ENGINE IS TOLD HOW MANY THREADS TO LEAVE FREE, as a number in one key and in percent in another, and takes one of
+    them by whether it is a commandlet and by the number of threads (`CalculateNumberOfCompilingThreads`,
+    ShaderCompiler.cpp). So both are set. It rounds the percent up, which gives one program fewer at most.
+    """
+    threads = threads or os.cpu_count() or 1
+    if editors == 1:
+        return []
+    free = max(0, threads - COMPILE_PROGRAMS_TOGETHER // editors)
+    section = "-ini:Engine:[DevOptions.Shaders]"
+    return [f"{section}:NumUnusedShaderCompilingThreads={free}",
+            f"{section}:PercentageUnusedShaderCompilingThreads={100 * free / threads:.2f}"]
+
+
+def editor_command(script: pathlib.Path, number: int, allow_rendering: bool, editors: int) -> list[str]:
     return [*run_editor_python.editor_command(script, editor_log(number), allow_rendering),
-            f"-saveddirsuffix=TestsScript{number}", *unreal_parallel.MESSAGING_OFF,
+            f"-saveddirsuffix=TestsScript{number}", *unreal_parallel.MESSAGING_OFF, *compile_programs(editors),
             unreal_parallel.NO_ASSET_CACHE_WRITE]
 
 
@@ -106,11 +136,47 @@ def start_editor(command: Sequence[str], environment: Mapping[str, str]) -> subp
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=BELOW_NORMAL)
 
 
+def _compile_programs_of(editor: int) -> list[int]:
+    """The process ids of the compile programs that the program with this process id started. Windows only."""
+    class Entry(ctypes.Structure):
+        # PROCESSENTRY32W.
+        _fields_ = [("dwSize", ctypes.c_ulong), ("cntUsage", ctypes.c_ulong), ("th32ProcessID", ctypes.c_ulong),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", ctypes.c_ulong),
+                    ("cntThreads", ctypes.c_ulong), ("th32ParentProcessID", ctypes.c_ulong),
+                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", ctypes.c_ulong), ("szExeFile", ctypes.c_wchar * 260)]
+
+    kernel = ctypes.windll.kernel32
+    kernel.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    processes = ctypes.c_void_p(kernel.CreateToolhelp32Snapshot(0x2, 0))  # TH32CS_SNAPPROCESS
+    entry, found = Entry(dwSize=ctypes.sizeof(Entry)), []
+    try:
+        more = kernel.Process32FirstW(processes, ctypes.byref(entry))
+        while more:
+            if entry.th32ParentProcessID == editor and entry.szExeFile.lower() == COMPILE_PROGRAM.lower():
+                found.append(entry.th32ProcessID)
+            more = kernel.Process32NextW(processes, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(processes)
+    return found
+
+
 def memory_of(editor: subprocess.Popen) -> int:
-    """Megabytes a running program has reserved, 0 when that cannot be read."""
+    """Megabytes a running editor and its compile programs have reserved, 0 when that cannot be read."""
     if sys.platform != "win32":
         return 0
+    kernel = ctypes.windll.kernel32
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    reserved = _reserved(int(editor._handle))
+    for one in _compile_programs_of(editor.pid):
+        # ONE THAT HAS ENDED SINCE cannot be opened, and has nothing reserved.
+        if handle := kernel.OpenProcess(0x1000, False, one):  # PROCESS_QUERY_LIMITED_INFORMATION
+            reserved += _reserved(handle)
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+    return reserved // (1024 * 1024)
 
+
+def _reserved(handle: int) -> int:
+    """The bytes the program behind this handle has reserved, 0 when that cannot be read. Windows only."""
     class Counters(ctypes.Structure):
         # PROCESS_MEMORY_COUNTERS_EX.
         _fields_ = [("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong),
@@ -121,8 +187,8 @@ def memory_of(editor: subprocess.Popen) -> int:
 
     counters = Counters(cb=ctypes.sizeof(Counters))
     read = ctypes.windll.kernel32.K32GetProcessMemoryInfo(
-        ctypes.c_void_p(int(editor._handle)), ctypes.byref(counters), counters.cb)
-    return counters.PrivateUsage // (1024 * 1024) if read else 0
+        ctypes.c_void_p(handle), ctypes.byref(counters), counters.cb)
+    return counters.PrivateUsage if read else 0
 
 
 def fits(free_mb: int | None, running_mb: Sequence[int]) -> bool:
@@ -280,7 +346,7 @@ def _run_all(script, editors, logs, timeout, allow_rendering, start, wait, clock
                     if running:
                         waiting_for_memory = False
                     starts += 1
-                    running[number] = Running(start(editor_command(script, number, allow_rendering), environment),
+                    running[number] = Running(start(editor_command(script, number, allow_rendering, editors), environment),
                                               starts, clock(), claimed())
                 if not running:
                     break
