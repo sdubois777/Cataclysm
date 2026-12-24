@@ -456,7 +456,7 @@ return To - P;
 """
 #: A DRY ARM OF THE DEAD shoots up out of the floor and gropes. `Shape` is how high it reaches, in cm, how far it leans toward X, in degrees, and 1 for one that
 #: passes what it holds on: it swings over from behind to before it, once.
-REACH = AGE + """
+GROPES = AGE + """
 float r = saturate(t / 0.20) - 1, Up = 1 + 2.2 * r * r * r + 1.2 * r * r, Sinks = saturate((ClosingSeconds - Left) / ClosingSeconds);
 float Large = Shape.x / 75, h = saturate(Piece.x);
 // IT BENDS AS A WHOLE, the more the higher, and its fingers close and open.
@@ -915,7 +915,7 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Slab": ("SM_Death_slab", LID, LID_SKIN, False), "Slab_Broken": ("SM_Death_slab_broken", CRACKS, PLAIN_SKIN, False),
          "Ridge": ("SM_Death_ridge", RIDGE, SPINE_SKIN, False), "Shade": ("SM_Death_face", SHADE, SHADE_SKIN, True),
          # THE STAFF'S AND THE SWORD'S.
-         "Dead_Arm": ("SM_Death_dead_arm", REACH, BONE_SKIN, False), "Dead_Hand": ("SM_Death_dead_arm_shut", GRIPS, BONE_SKIN, False),
+         "Dead_Arm": ("SM_Death_dead_arm", GROPES, BONE_SKIN, False), "Dead_Hand": ("SM_Death_dead_arm_shut", GRIPS, BONE_SKIN, False),
          "Wraith": ("SM_Death_wraith", WRAITH, SHROUD_SKIN, True), "Icicles": ("SM_Death_icicles", ICICLES, ICE_SKIN, False),
          # IT COMES UP AS A GRAVESTONE DOES, in the older pictures.
          "Skull": ("SM_Death_skull_half", COFFIN, BONE_SKIN, False)}

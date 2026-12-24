@@ -25,7 +25,7 @@ PLAYER = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
 BODY, SURFACE, PICTURE = "SK_Death_Bare", "M_Death_Bare", "T_Death_Bare_"
 PICTURES = {"colour": "COLOR", "normal": "NORMAL", "rough_shade_cover_metal": "MASKS"}
 #: As tall as it was made, in cm, and how far the imported one may be from that.
-TALL_CM, MAY_DIFFER_CM = 185.0, 3.0
+TALL_CM, MAY_DIFFER_CM = 177.0, 3.0
 
 #: IN THE CRACKS IT IS DARK. `Lift` is the little light of its own that all of Death's signs have, so that it is seen in a dungeon's shade.
 SKIN = """
