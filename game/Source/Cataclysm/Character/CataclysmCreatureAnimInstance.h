@@ -57,8 +57,10 @@ public:
 	 * Plays `Clip` as the pose under the slot, from its start: looping, or once and then holding its last frame (a death
 	 * clip). On a mesh without this instance, single-node `PlayAnimation`. FALSE, AND NOTHING PLAYED, for a null clip,
 	 * a null mesh, and an ADDITIVE clip on either path: an additive clip has no pose of its own to stand on.
+	 *
+	 * `StartSeconds` INTO THE CLIP it begins, so that two bodies beside each other do not move together.
 	 */
-	static bool PlayLoop(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, bool bLooping, float PlayRate = 1.0f);
+	static bool PlayLoop(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, bool bLooping, float PlayRate = 1.0f, float StartSeconds = 0.0f);
 
 	/**
 	 * Plays `Clip` once into the slot, over the loop: an additive clip is added to it, a full-pose clip blended over
@@ -67,11 +69,24 @@ public:
 	 *
 	 * BEGUN `StartSeconds` INTO THE CLIP it still plays the whole of it: to its end, and then on from its beginning to where it
 	 * was begun. For a clip whose end leads into its own beginning, as the Archer's shot does. In single-node mode it stops
-	 * at the clip's end.
+	 * at the clip's end, and so it does without `bThenItsBeginning`.
 	 */
 	static float PlayOneShot(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Clip, float PlayRate = 1.0f,
 							 float BlendInSeconds = DefaultBlendSeconds, float BlendOutSeconds = DefaultBlendSeconds,
-							 float StartSeconds = 0.0f);
+							 float StartSeconds = 0.0f, bool bThenItsBeginning = true);
+
+	/**
+	 * From now on a clip on `Mesh` moves its bones apart where it says so. A skeleton may be set to take only the turning of its
+	 * bones out of a clip, so that one clip fits bodies of other measures; what falls to pieces needs the places too. Nothing on a
+	 * mesh without this instance.
+	 */
+	static void LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh);
+
+	/**
+	 * Puts `Mesh` into the first moment of what it was just told to play. THE ENGINE WORKS A POSE OUT ONLY AT THE NEXT UPDATE, so a
+	 * body made in this moment would be drawn once in the pose it was built in, arms spread, before its clip is seen.
+	 */
+	static void ShowTheFirstMoment(USkeletalMeshComponent* Mesh);
 
 	/** Stops every one-shot in the slot, blending out over `BlendOutSeconds`; nothing on a mesh without this instance. */
 	static void StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds = DefaultBlendSeconds);
@@ -104,6 +119,7 @@ public:
 	UAnimSequence* GetLoopClip() const { return LoopClip; }
 	float GetLoopRate() const { return LoopRate; }
 	bool IsLoopLooping() const { return bLoopLooping; }
+	float GetLoopStartSeconds() const { return LoopStartSeconds; }
 	float GetLoopTimeSeconds() const { return LoopTimeSeconds; }
 
 	/** Counted for tests: additive clips refused by the single-node path since the process began. */
@@ -121,6 +137,8 @@ private:
 
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
+	float LoopStartSeconds = 0.0f;
+	bool bBonesLeaveTheirPlaces = false;
 
 	/** Counts `PlayLoop` calls, so the proxy restarts the loop's time on each, the same clip included. */
 	int32 LoopRequests = 0;

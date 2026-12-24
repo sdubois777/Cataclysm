@@ -599,6 +599,27 @@ struct CATACLYSM_API FCataclysmSavedWalk
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 BloodDebtPaid = 0;
 
+	/**
+	 * Funereal Procession (issue #3025): how many bearers are left in this dungeon, and where the procession is on this
+	 * floor: each one's share of its health, the coffin's, and how far they have walked, in centimetres. A record
+	 * written before there were any holds no shares, and the floor's procession begins as a new one.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 ProcessionBearersLeft = 6;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> ProcessionBearersHealth;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ProcessionCoffinHealth = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ProcessionWalkedCm = 0.0f;
+
+	/** Whether this floor's procession is over: it reached the way out, or its coffin was broken. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bProcessionOverHere = false;
+
 	/** Blood Price: the stacks bought. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 BloodPriceStacks = 0;
@@ -1426,6 +1447,18 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapStaysForEach = false;
+
+	/**
+	 * A trap its player wears (`ACataclysmMinion::WearOn`, Snare Line's skill enchantment WAR-WHP-S-2): the seconds after
+	 * which it is armed again, nought for a trap that stands where it was placed, and how high above its wearer it is kept.
+	 * Until 2026-12-23 neither was saved, so a load left the trap standing on the floor. NO VERSION OF ITS OWN: a file
+	 * written before holds none, and nothing in it says whether a trap was worn, so that trap stays on the floor once more.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SkillTrapWornRearmSeconds = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SkillTrapWornHeightCm = 0.0f;
 
 	/** Gadgets bolted onto it: each held attack's slot and figure, and how many gadgets it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")

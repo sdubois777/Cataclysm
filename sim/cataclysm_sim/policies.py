@@ -368,7 +368,10 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
     and static surges of five dungeons every 120 days, the median walk is 6
     days to an Outpost, 15 to a Bulwark, 4 to a Sanctuary and 125 to the
     Pillar. Against the 25 / 39 / 55 days a fresh Siege leaves those three
-    sizes, the slack is 19 / 24 / 51 days. Measured on 2026-12-04 over 10,000
+    sizes, the slack is 19 / 24 / 51 days. Measured again on 2026-12-23, over
+    the same 10,000 campaigns and 916,275 dungeons, after issue #3028 made
+    Demonic's Rifts Sacrificial dungeons: the four medians are the same. First
+    measured on 2026-12-04 over 10,000
     campaigns (seeds 0 to 9999) and 925,528 dungeons, by the method below,
     after issue #3037 made the Cataclysm dungeon a fight in boss arenas.
     **CAMPAIGNS NOW END AT THE BOSS FIGHT RATHER THAN ABOUT 120 DAYS INTO A

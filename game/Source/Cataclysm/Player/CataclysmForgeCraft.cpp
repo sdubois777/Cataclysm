@@ -1991,7 +1991,7 @@ TArray<FCataclysmLearnedEnchantment> UCataclysmForgeCraft::LearnedEnchantmentLis
 	{
 		const FCataclysmEnchantmentRow* Enchantment =
 			Positives->FindRow<FCataclysmEnchantmentRow>(Row, TEXT("UCataclysmForgeCraft::LearnedEnchantmentListFor"), false);
-		// EVERY ROW THAT CAN BE LEARNED: a set's never is (#2919).
+		// EVERY ROW THAT CAN BE LEARNED: a set's never is (#2919), and one that waits for its look is not yet.
 		if (Enchantment == nullptr || !UCataclysmForge::IsLearnableEnchantment(Row, Positives))
 		{
 			continue;

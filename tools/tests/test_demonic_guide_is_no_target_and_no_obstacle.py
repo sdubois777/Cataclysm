@@ -201,8 +201,8 @@ def test_a_body_is_written_at_begin_play_and_with_its_side() -> None:
     assert ("virtual uint8 PassThroughBodyMaskBit() const override { return PlayerBodyMaskBit; }"
             in squeeze(code(PLAYER_H))), "the player is no longer the player's body"
     # AND AN ECHO OF THE PAST'S BODY since issue #3033, and Blood Bond's bonded elite's since 2026-12-13: the player
-    # and minions walk through both.
-    assert ("return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast ? GuideBodyMaskBit "
+    # and minions walk through both. AND A FUNEREAL PROCESSION'S BEARER in its place at the coffin, issue #3025.
+    assert ("return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast || bBearsTheCoffin ? GuideBodyMaskBit "
             ": Super::PassThroughBodyMaskBit();"
             in squeeze(code(ENEMY_H))), "the guide is no longer the guide's body, or a thrall no longer a commanded one"
 

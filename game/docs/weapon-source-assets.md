@@ -89,8 +89,8 @@ becomes `game/Data/WeaponMeshes.csv` and then `DT_WeaponMeshes`.
 | Warhammer | 2 | `SM_Mace` | 1.75 | 145 cm | the mace, scaled |
 | Two-Handed Crossbow | 2 | `SM_Crossbow` | 1.75 | 156 cm wide | the same crossbow, larger |
 | Fist | 1 | none | — | — | **unarmed draws nothing, by design** |
-| Wand | 1 | none | — | — | nothing suitable in the pack |
-| Whip | 1 | none | — | — | nothing suitable in the pack |
+| Wand | 1 | `SM_Weapon_Wand` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
+| Whip | 1 | `SM_Weapon_Whip` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
 
 ### Why the scale figures are what they are
 
@@ -115,7 +115,7 @@ scythe as an alternative and answered its own question: a scythe is not an axe. 
 scaled axe is still recognisably an axe, and recognising the weapon matters more
 than avoiding the scale.
 
-### Three bases draw nothing, and that is recorded rather than left blank
+### One base draws nothing, and that is recorded rather than left blank
 
 The workbook writes the word `None` in the Mesh column rather than leaving the
 cell empty, and `tools/generate_datatables.py` refuses a blank cell. That is so a
@@ -123,9 +123,13 @@ base nobody filled in can be told apart from a weapon that is meant to be
 invisible — issue #1125 asked for exactly that: "Drawing nothing is a reasonable
 answer; drawing nothing silently is not."
 
-**The Fist is a design decision and the other two are a gap in the art.** Unarmed
-should show no weapon. The Wand and the Whip have nothing suitable in this pack,
-so buying another pack should fix two of these three and must not fix the first.
+**The Fist is a design decision.** Unarmed should show no weapon. **The Wand and
+the Whip drew nothing until 2026-12-23**, because the pack has nothing suitable
+(issue #3180). They are our own models now, made by `tools/models/weapon_models.py`
+and `weapon_import.py` of the models branch: the hand holds the origin and the
+length points along +Z, so the scale is 1 and all six grip figures are 0. The
+whip's material hangs its coils straight down however the hand is turned.
+**Nobody has seen either in the game yet.**
 
 ### Four pack meshes go unused
 

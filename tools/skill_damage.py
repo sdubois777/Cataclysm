@@ -116,7 +116,7 @@ NAILS_HELD = 2
 FERVOUR_HELD = 50.0
 CHARGE_HELD = 0.5                     # half the charge, so a ramp from 1 to r deals 1 + (r - 1) / 2
 STAGGER_ABOVE_SHARE = 0.5             # a stagger only above a health share lands on half the hits
-BLEED_TARGET_MOVING = 0.5             # a bleed ticks only while its target moves (`DoT_Bleed`)
+BLEED_WORTH_OF_MOVEMENT = 1.5         # a bleed deals double while its target moves (`DoT_Bleed`), half the time: judgement
 VOID_SPLINTER_CURRENT_HEALTH = 0.75
 DEBUFFED_TARGET_SHARE = 0.5           # the share of the player's output on a debuffed target while it lasts
 
@@ -336,7 +336,7 @@ def ailment_value(status: dict[str, dict[str, str]], kind: str, cooldown: float,
     else:
         per_second = float(row["FlatDamagePerTick"])
     if kind == "Bleed":
-        seconds *= BLEED_TARGET_MOVING
+        seconds *= BLEED_WORTH_OF_MOVEMENT
     return 100.0 * per_second * seconds * magnitude * chance / REFERENCE_HIT
 
 

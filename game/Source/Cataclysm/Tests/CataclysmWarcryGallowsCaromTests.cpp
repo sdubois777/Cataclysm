@@ -308,6 +308,53 @@ bool FCataclysmWarcryRoundControlTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRowAreasConeTest,
+	"Cataclysm.RowAreas.WarcrysConeAndItsCircleReachTwiceAsFarAndTheConeIsNoWider",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With twice the area of effect Warcry's 20 m cone taunts 30 m along the aim, and still not at 45 degrees from it; and
+ * without the rows the round 10 m taunts 15 m away and not 25 m. Ruled 2026-12-23; see `FCataclysmRowAreas`.
+ */
+bool FCataclysmRowAreasConeTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarcryGallowsCaromTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FBody Coned(World, At(0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Aimed = MonsterAt(World, At(30.0f, 0.0f));
+	ACataclysmEnemyCharacter* Wide = MonsterAt(World, At(12.73f, 12.73f));
+	FBody Round(World, At(0.0f, 0.0f, 1));
+	ACataclysmEnemyCharacter* Behind = MonsterAt(World, At(-15.0f, 0.0f, 1));
+	ACataclysmEnemyCharacter* Beyond = MonsterAt(World, At(-25.0f, 0.0f, 1));
+	if (!TestTrue(TEXT("set-up: four monsters"), Aimed && Wide && Behind && Beyond))
+	{
+		return false;
+	}
+	Coned.Carry(UCataclysmSelfBuffSkill::TauntConeMetresStat, 20.0f, WarcryRowTags);
+	Coned.Carry(UCataclysmSelfBuffSkill::TauntConeDegreesStat, 60.0f, WarcryRowTags);
+	for (const FBody* Each : {&Coned, &Round})
+	{
+		Each->AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(), 200.0f);
+		if (!TestTrue(TEXT("set-up: Warcry is cast"), Each->Use(Each->Grant<UCataclysmSelfBuffSkill>(
+				WarcryCell, WarcryTags, TEXT("Warcry"), ECataclysmAbilitySlot::Support))))
+		{
+			return false;
+		}
+	}
+	TestTrue(TEXT("**the cone taunts the monster 30 m along the aim**"), TauntedBy(Aimed, Coned));
+	TestFalse(TEXT("and not the one 18 m away at 45 degrees"), TauntedBy(Wide, Coned));
+	TestTrue(TEXT("**the circle taunts the monster 15 m away**"), TauntedBy(Behind, Round));
+	TestFalse(TEXT("and not the one 25 m away"), TauntedBy(Beyond, Round));
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Gallows Chain (DTH-WHP-S-7)
 // ---------------------------------------------------------------------------

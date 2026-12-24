@@ -1161,6 +1161,23 @@ public:
 	void SetGuideWalkSpeed(float CmPerSecond);
 
 	/**
+	 * Funereal Procession's bearer: whether it is one of the six, whether it is in its place at the coffin now, where
+	 * that place is, and whether somebody has struck it since `ACataclysmFunerealProcession` last looked. Issue #3025.
+	 *
+	 * WRITTEN BY `ACataclysmFunerealProcession` AND READ BY THE BRAIN, which walks a bearer in its place to `CoffinPlace`
+	 * and does nothing else: it notices nobody and takes no hostile action. A bearer that fights is an ordinary creature.
+	 * NOT SAVED: the walk's record holds who is left, and the floor places them again.
+	 */
+	bool bIsAPoleBearer = false;
+	bool bBearsTheCoffin = false;
+	bool bStruckAsABearer = false;
+	FVector CoffinPlace = FVector::ZeroVector;
+
+	/** The walk of a bearer in its place, in cm/s, in place of its own, as a guide's is. 0 for everybody else. */
+	float CoffinWalkSpeedCmPerSecond = 0.0f;
+	void SetCoffinWalkSpeed(float CmPerSecond);
+
+	/**
 	 * Draws this creature as an Echo of the Past: ghostly and partly see-through. The owner, 2026-12-02 (issue #3041,
 	 * split from #3033): echoes are "drawn at a ghostly, partly see-through opacity".
 	 *
@@ -1638,8 +1655,9 @@ public:
 		// rows (`bWaitsForThePlayersFirstAction`).
 		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands. AND A HOLLOW'S SLEEPING BOSS, whose modifier
 		// rows would otherwise strike a player who holds a seal near him.
+		// AND A BEARER OF FUNEREAL PROCESSION IN ITS PLACE AT THE COFFIN, until it is sent to fight. Issue #3025.
 		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
-			|| bWaitsForThePlayersFirstAction || bClimbing || bAsleepForTheFloorRule;
+			|| bWaitsForThePlayersFirstAction || bClimbing || bAsleepForTheFloorRule || bBearsTheCoffin;
 	}
 
 	/**
@@ -1679,7 +1697,9 @@ public:
 		// coordinating session after #3033's precedent: the player and minions pass through it as through an Echo, both
 		// ways, and a creature still blocks it. `ACataclysmDungeonGameMode` refreshes the body whenever the bond is made
 		// or let go.
-		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast
+		//
+		// AND A BEARER'S OF FUNEREAL PROCESSION IN ITS PLACE, so that nobody can hold the coffin up by standing in front of it.
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast || bBearsTheCoffin
 			? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
 	}
 
@@ -1687,9 +1707,10 @@ public:
 	 * DEMONIC GUIDE'S GUIDE PASSES THROUGH EVERY BODY, A CREATURE'S INCLUDED, AND EVERY BODY THROUGH IT. The owner,
 	 * 2026-12-02: "It should also be able to phase through you/minion/enemies/etc." This reverses, for the guide only,
 	 * the 2026-11-24 judgement that a creature blocks it. An echo of the past is not included: its ruling (issue #3033,
-	 * option A) keeps a creature blocking it.
+	 * option A) keeps a creature blocking it. FUNEREAL PROCESSION'S BEARERS DO TOO while they are in their places at the
+	 * coffin, and are solid again when they fight.
 	 */
-	virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule; }
+	virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule || bBearsTheCoffin; }
 	//~ End
 
 	// ----------------------------------------------------------------------
@@ -2016,6 +2037,13 @@ public:
 	 * changes nothing.
 	 */
 	int32 NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent);
+
+	/**
+	 * Whether this creature, no Boss, has now fallen below half of its health for the first time a Feeding Dark noted
+	 * (`UCataclysmAuraSkill::AuraPaysBelowHalfHealthPercentStat`, 2026-12-23). True once and never again, whatever it heals: the
+	 * lowest share noted is the same one a Boss's losses are kept in, and is saved with the creature.
+	 */
+	bool NoteFellBelowHalfForFeedingDark(float HealthPercentNow);
 
 	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
 	float LowestHealthNotedForFeedingDark = 100.0f;

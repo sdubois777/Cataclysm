@@ -258,7 +258,7 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 
 	// A RIFT IS NAMED AS ONE, WITH THE DAYS UNTIL IT NEXT SENDS A DUNGEON, since issue #51 slice B2: "Infernal Rift of 4
 	// floors, walk 4 days, 3 days left, sends a dungeon in 2 days". "Infernal Rift" is the floor panel's name for it
-	// (slice B1). Its sub-type is not named: every Rift is Elite.
+	// (slice B1). Its sub-type is not named: every Rift is Sacrificial.
 	if (Dungeon->IsARift())
 	{
 		const int32 Sends = Run->DaysUntilRiftSends(DungeonId);

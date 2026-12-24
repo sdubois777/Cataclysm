@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/World.h"
 
@@ -77,9 +78,27 @@ FCataclysmEatAsked UCataclysmEating::TakeAsked(UCataclysmAbilitySystemComponent*
 	return Was;
 }
 
+namespace
+{
+	/** Eat this enemy when it is below the share, and pass on what a running Appetite passes on: an enemy eaten while it runs
+	 *  counts as killed by it (ruled by the coordinating session 2026-12-23). */
+	bool EatAndPassTheHealthOn(UCataclysmAbilitySystemComponent& Enemy, AActor* Eater, float BelowPercent)
+	{
+		const AActor* Eaten = Enemy.GetAvatarActor();
+		const float Left = Enemy.GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		const FVector Fell = Eaten ? Eaten->GetActorLocation() : FVector::ZeroVector;
+		if (!Enemy.ExecuteWithNoRow(Eater, BelowPercent))
+		{
+			return false;
+		}
+		UCataclysmSelfBuffSkill::PassOnTheHealthOfTheEaten(UCataclysmTargeting::AbilitySystemOf(Eater), Eaten, Fell, Left);
+		return true;
+	}
+}
+
 bool UCataclysmEating::EatIfLeftBelow(UCataclysmAbilitySystemComponent* Enemy, const FCataclysmEatAsked& Asked)
 {
-	return Enemy && Asked.IsAsked() && Enemy->ExecuteWithNoRow(Asked.By.Get(), Asked.BelowPercent);
+	return Enemy && Asked.IsAsked() && EatAndPassTheHealthOn(*Enemy, Asked.By.Get(), Asked.BelowPercent);
 }
 
 bool UCataclysmEating::EatOutright(UCataclysmAbilitySystemComponent* Eater, AActor* Enemy, float LimitMore)
@@ -101,7 +120,7 @@ bool UCataclysmEating::EatOutright(UCataclysmAbilitySystemComponent* Eater, AAct
 	Theirs->RecordLastBlow(MoveTemp(Bite));
 	const FCataclysmEatenIfItDies Eaten(Theirs, Self);
 	const float Limit = LimitPercent(Eater, Enemy);
-	if (Theirs->ExecuteWithNoRow(Self, Limit > 0.0f ? FMath::Min(MostLimitPercent, Limit + LimitMore) : 0.0f))
+	if (EatAndPassTheHealthOn(*Theirs, Self, Limit > 0.0f ? FMath::Min(MostLimitPercent, Limit + LimitMore) : 0.0f))
 	{
 		return true;
 	}

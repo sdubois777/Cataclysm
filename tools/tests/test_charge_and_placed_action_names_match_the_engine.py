@@ -781,7 +781,8 @@ def test_the_killing_blow_explosion_of_traps_layer_four_is_recorded_and_made_at_
     """Ruled 2026-10-21 (traps layer 4, F10 to F12). The generator's name is
     the engine's; the item recognises the row by its constant; the event loop
     records the share; and the kill site takes it, makes the explosion with
-    the killing blow's own figure at 4 m, and refuses a kill by a tick. Read
+    the killing blow's own figure at the radius recorded with it (4 m, grown
+    by area of effect since 2026-12-23), and refuses a kill by a tick. Read
     from the code with comments taken out. THE CONTROL: the same reading finds
     the overkill explosion's own call, so a pattern blind to the kill site
     could not pass."""
@@ -795,6 +796,8 @@ def test_the_killing_blow_explosion_of_traps_layer_four_is_recorded_and_made_at_
     engine = code_without_comments(SOURCE)
     assert re.search(r"PendingKillingBlowExplosionSharePercent =\s*"
                      r"FMath::Max\(PendingKillingBlowExplosionSharePercent, Action\.Percent\);", engine)
+    assert re.search(r"PendingKillingBlowExplosionRadiusCm = FMath::Max\(PendingKillingBlowExplosionRadiusCm,\s*"
+                     r"UCataclysmSkillEffects::KillingBlowExplosionRadiusCm", engine)
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
     assert re.search(r"UCataclysmSkillEffects::ExplodeForOverkill\(Killer\.Get\(\), SlainActor\.Get\(\), At, "
                      r"Overkill,", player)
@@ -802,7 +805,7 @@ def test_the_killing_blow_explosion_of_traps_layer_four_is_recorded_and_made_at_
     assert re.search(r"if \(TrapKillExplosionShare > 0\.0f && !Notice\.bByDamageOverTime && "
                      r"Notice\.KillingBlowDamage > 0\.0f\)", player)
     assert re.search(r"KillingBlowFigure, TrapKillExplosionShare,\s*"
-                     r"UCataclysmSkillEffects::KillingBlowExplosionRadiusCm\);", player)
+                     r"TrapKillExplosionRadiusCm\);", player)
     events = code_without_comments(SOURCE.parent / "CataclysmCombatEvents.cpp")
     assert "Blow.KillingBlowDamage = Hit.Damage;" in events
     assert "Notice.KillingBlowDamage = Blow.KillingBlowDamage;" in events

@@ -1253,12 +1253,17 @@ int32 ACataclysmDungeonFloor::WallBlockCount() const
 
 FVector ACataclysmDungeonFloor::WorldOfCell(FIntPoint Cell) const
 {
+	return WorldOfCellPosition(FVector2D(Cell));
+}
+
+FVector ACataclysmDungeonFloor::WorldOfCellPosition(FVector2D CellPosition) const
+{
 	const float Size = DungeonFloorCellSize();
 	const float MiddleX = (Plan.Width - 1) * 0.5f;
 	const float MiddleY = (Plan.Height - 1) * 0.5f;
 
 	return GetActorLocation()
-		+ FVector((Cell.X - MiddleX) * Size, (Cell.Y - MiddleY) * Size, 0.0f);
+		+ FVector((CellPosition.X - MiddleX) * Size, (CellPosition.Y - MiddleY) * Size, 0.0f);
 }
 
 int32 ACataclysmDungeonFloor::RevealAround(FIntPoint Cell)

@@ -1322,7 +1322,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Centimetres around the caster within which its own Poison, Bleed and Necrosis deal all the damage they had left,
 	 * and end, as the strike lands; nought for none. `CashInRadius=10`, on a Strike. Issue #2885, the Death draft's N15,
 	 * slice DS4: the Fist's Quietus, "every Poison, Bleed and Necrosis you have laid on enemies within 10 meters deals
-	 * all the damage it had left, and ends". `UCataclysmSkillTemplate::CashInOwnAilmentsAround`.
+	 * all the damage it had left, and ends". `UCataclysmSkillTemplate::CashInOwnAilmentsAround`. Times area of effect since
+	 * 2026-12-23.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float CashInRadiusCm = 0.0f;
@@ -1588,7 +1589,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * (`ACataclysmMinion::SetOffSkillTrapsNear`). The War weapon skills' W11 (issue #2972), for the Spear's Cavalry
 	 * Charge: "any active trap within 3 meters of the landing point is immediately triggered centered on the slammed
 	 * enemy"; the plan's reading 11, accepted 2026-11-28: skill traps only, through the existing set-off. Centimetres;
-	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect, as `CashInRadius` is.
+	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect: it says
+	 * which traps go off.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float SetsOffTrapsWithinCm = 0.0f;
@@ -1804,8 +1806,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * and an ally refusing buffs from allies is passed over. THE OWNER'S "minions=allies" (2026-11-28): the player's
 	 * minions are allies. What each ally receives is stated by the keys beside it -- `AllySharePercent`,
 	 * `AllyIncreasedDamage`, `AllyDamageTakenLess`, `GadgetHealthPercent` -- and `UCataclysmSelfBuffSkill::
-	 * HelpAlliesAtTheCast` lays it; `EndAbility` takes it back, however the buff ends. Not widened by area of effect, as
-	 * a taunt's reach is the row's own. Nought for every row that states none; the parser refuses nought or less, and an
+	 * HelpAlliesAtTheCast` lays it; `EndAbility` takes it back, however the buff ends. Area of effect widens it
+	 * (`UCataclysmSelfBuffSkill::HelpsWithinCm`, 2026-12-23). Nought for every row that states none; the parser refuses nought or less, and an
 	 * `AllyRadius` that gives its allies nothing.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")

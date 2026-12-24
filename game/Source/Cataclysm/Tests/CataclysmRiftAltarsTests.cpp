@@ -60,7 +60,7 @@
  * EVERY FIXTURE'S STARTING STATE, AND WHERE IT COMES FROM:
  * - the run is `UCataclysmEmpireRun::Begin(1)` and one `AdvanceDay`, as the Heavenly Core's and the Cataclysm Boss's
  *   tests build theirs, and the first dungeon of it that is not a Cow Level is taken and rewritten: its depth, its kind,
- *   who sent it, its sub-type, and no modifiers, so its floors draw none. A Rift is a Quest dungeon Demonic sent, Elite
+ *   who sent it, its sub-type, and no modifiers, so its floors draw none. A Rift is a Quest dungeon Demonic sent, Sacrificial
  *   as `UCataclysmSurgeScheduler::QuestSubTypeFor` makes it, four floors deep unless a test says otherwise;
  * - `EnemyScale` is 0, so the population places the boss at the exit and nothing else, as `Cataclysm.BossFloor.`'s;
  * - the player is a possessed `ACataclysmPlayerCharacter` at the world's origin, with no gear.
@@ -153,11 +153,15 @@ namespace CataclysmRiftAltarsTest
 		return DungeonId;
 	}
 
-	/** A Rift: a Quest dungeon Demonic sent, Elite as its Cataclysm's Quest dungeons are. */
-	int32 EnterARift(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode, UCataclysmEmpireRun* Run, int32 Floors)
+	/**
+	 * A Rift: a Quest dungeon Demonic sent, Sacrificial as its Cataclysm's Quest dungeons are since issue #3028. Elite
+	 * makes one from before it, which a save keeps as it was: it has a boss at every exit as well.
+	 */
+	int32 EnterARift(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode, UCataclysmEmpireRun* Run, int32 Floors,
+					 ECataclysmDungeonSubType SubType = ECataclysmDungeonSubType::Sacrificial)
 	{
 		return EnterARiftAltarsDungeon(Test, Mode, Run, Floors, ECataclysmDungeonType::Quest, ECataclysmType::Demonic,
-									   ECataclysmDungeonSubType::Elite);
+									   SubType);
 	}
 
 	/** The floor's boss, the one the population placed at the exit, or null: the Abyssal Warden since 2026-12-23. */
@@ -388,7 +392,7 @@ bool FCataclysmRiftAltarsSpreadTest::RunTest(const FString& Parameters)
 
 /**
  * A Rift is a Quest dungeon Demonic sent, and nothing else is: the owner's "Rift = Quest dungeon". By its sender and not
- * its sub-type, which an ordinary dungeon can roll. And a Demonic Quest dungeon is Elite, as the ruling says a Rift is.
+ * its sub-type, which an ordinary dungeon can roll. And a Demonic Quest dungeon is Sacrificial, as issue #3028 made a Rift.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftAltarsWhatARiftIsTest,
 	"Cataclysm.RiftAltars.ARiftIsAQuestDungeonDemonicSentAndNothingElseIs",
@@ -405,16 +409,20 @@ bool FCataclysmRiftAltarsWhatARiftIsTest::RunTest(const FString& Parameters)
 		return Dungeon;
 	};
 
-	TestTrue(TEXT("an Elite Quest dungeon Demonic sent is a Rift"),
+	TestTrue(TEXT("a Sacrificial Quest dungeon Demonic sent is a Rift"),
+			 Made(ECataclysmDungeonType::Quest, ECataclysmType::Demonic, ECataclysmDungeonSubType::Sacrificial).IsARift());
+	TestTrue(TEXT("and so is an Elite one, a Rift saved before issue #3028"),
 			 Made(ECataclysmDungeonType::Quest, ECataclysmType::Demonic, ECataclysmDungeonSubType::Elite).IsARift());
 	TestTrue(TEXT("and so is one of any sub-type, a dungeon from before Quest sub-types were fixed"),
 			 Made(ECataclysmDungeonType::Quest, ECataclysmType::Demonic, ECataclysmDungeonSubType::None).IsARift());
-	TestEqual(TEXT("Demonic's Quest dungeons are Elite, as a Rift is"),
+	TestEqual(TEXT("Demonic's Quest dungeons are Sacrificial, as a Rift is"),
 			  static_cast<int32>(UCataclysmSurgeScheduler::QuestSubTypeFor(ECataclysmType::Demonic)),
-			  static_cast<int32>(ECataclysmDungeonSubType::Elite));
+			  static_cast<int32>(ECataclysmDungeonSubType::Sacrificial));
 
 	TestFalse(TEXT("CONTROL: a Quest dungeon Death sent is no Rift"),
 			  Made(ECataclysmDungeonType::Quest, ECataclysmType::Death, ECataclysmDungeonSubType::Horde).IsARift());
+	TestFalse(TEXT("CONTROL: nor a Sacrificial Quest dungeon Famine sent, whose sub-type is the same"),
+			  Made(ECataclysmDungeonType::Quest, ECataclysmType::Famine, ECataclysmDungeonSubType::Sacrificial).IsARift());
 	TestFalse(TEXT("CONTROL: nor a Quest dungeon nobody sent, as a test builds one"),
 			  Made(ECataclysmDungeonType::Quest, ECataclysmType::None, ECataclysmDungeonSubType::Elite).IsARift());
 	TestFalse(TEXT("CONTROL: nor an ordinary Elite dungeon Demonic sent"),
@@ -435,7 +443,8 @@ bool FCataclysmRiftAltarsWhatARiftIsTest::RunTest(const FString& Parameters)
  * raised by the rule and not one of the floor's creatures, with the floor boss's health, and "Altar" under its health
  * bar. While it stands it alone seals the stairs, and the floor panel says so; the player's blow fells it, the stairs
  * open, the panel says one of four has fallen and where the next stands, and the stairs take the player to floor 2,
- * where the next altar stands.
+ * where the next altar stands. THIS RIFT IS ELITE, ONE FROM BEFORE ISSUE #3028, so it also has a boss at every exit; the
+ * Sacrificial Rift of today is walked by the test below.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftAltarsSealTest,
 	"Cataclysm.RiftAltars.AnAltarHasTheFloorBossHealthNeverAttacksAndSealsItsFloorsStairsUntilItFalls",
@@ -457,12 +466,12 @@ bool FCataclysmRiftAltarsSealTest::RunTest(const FString& Parameters)
 	ACataclysmDungeonGameMode* Mode = Scene.Mode;
 	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
 		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
-		|| EnterARift(*this, Mode, Scene.Run, 4) == INDEX_NONE)
+		|| EnterARift(*this, Mode, Scene.Run, 4, ECataclysmDungeonSubType::Elite) == INDEX_NONE)
 	{
 		return false;
 	}
 	const FName AltarSeal(ACataclysmDungeonGameMode::RiftAltarsSealKey);
-	// A RIFT IS ELITE, SO FLOOR 1'S PLACED BOSS ALSO SEALS ITS STAIRS UNTIL IT DIES, since issue #3047 B-2. It is felled
+	// THIS RIFT IS ELITE, SO FLOOR 1'S PLACED BOSS ALSO SEALS ITS STAIRS UNTIL IT DIES, since issue #3047 B-2. It is felled
 	// after the altar, before the stairs are taken.
 	const FName FloorBossSeal(ACataclysmDungeonGameMode::FloorBossSealKey);
 
@@ -570,12 +579,10 @@ bool FCataclysmRiftAltarsClearTest::RunTest(const FString& Parameters)
 	}
 	const FName AltarSeal(ACataclysmDungeonGameMode::RiftAltarsSealKey);
 	const FName BossSeal(ACataclysmDungeonGameMode::RiftBossSealKey);
-	const FName FloorBossSeal(ACataclysmDungeonGameMode::FloorBossSealKey);
 	const int32 ObjectivesBefore = Scene.Run->QuestObjectivesFor(ECataclysmType::Demonic);
 
-	// FLOORS 1 TO 3: ONE ALTAR EACH, FELLED, AND THE STAIRS TAKEN. A RIFT IS ELITE, SO EACH OF THESE FLOORS' PLACED
-	// BOSSES SEALS ITS STAIRS UNDER THE FLOOR BOSS'S KEY, since issue #3047 B-2, and is felled too. Only the last floor's
-	// is the Rift's boss, which seals under its own key and not the floor boss's.
+	// FLOORS 1 TO 3: ONE ALTAR EACH, FELLED, AND THE STAIRS TAKEN. A RIFT IS SACRIFICIAL SINCE ISSUE #3028, so none of
+	// these floors has a boss, and the altar alone seals the stairs. Only the last floor has one, the Rift's boss.
 	for (int32 Floor = 1; Floor <= 3; ++Floor)
 	{
 		const TArray<ACataclysmEnemyCharacter*> Here = Mode->RiftAltarsStandingNow();
@@ -585,13 +592,15 @@ bool FCataclysmRiftAltarsClearTest::RunTest(const FString& Parameters)
 		}
 		TestNull(FString::Printf(TEXT("and no Rift boss is recorded on floor %d, which is not the last"), Floor),
 				 Mode->RiftBossNow());
-		TestTrue(FString::Printf(TEXT("floor %d's altar and its floor boss seal its stairs"), Floor),
-				 SealedByExactly(Mode, {AltarSeal, FloorBossSeal}));
-		if (!FellIt(*this, Player, Here[0], TEXT("the floor's altar"))
-			|| !FellIt(*this, Player, RiftAltarsFloorGatekeeper(Mode), TEXT("the floor's boss")))
+		TestNull(FString::Printf(TEXT("no boss stands on floor %d"), Floor), RiftAltarsFloorGatekeeper(Mode));
+		TestTrue(FString::Printf(TEXT("floor %d's altar alone seals its stairs"), Floor),
+				 SealedByExactly(Mode, {AltarSeal}));
+		if (!FellIt(*this, Player, Here[0], TEXT("the floor's altar")))
 		{
 			return false;
 		}
+		TestTrue(FString::Printf(TEXT("with it fallen nothing seals floor %d's stairs"), Floor),
+				 Mode->StairsSealedBy().IsEmpty());
 		TestEqual(FString::Printf(TEXT("%d of four have fallen"), Floor), Mode->RiftAltarsFallen(), Floor);
 		Mode->HandleStairsTaken();
 		if (!TestEqual(FString::Printf(TEXT("set-up: the stairs took the player to floor %d"), Floor + 1),
@@ -695,9 +704,7 @@ bool FCataclysmRiftAltarsFewerFloorsTest::RunTest(const FString& Parameters)
 
 	// FLOOR 1: ONE ALTAR.
 	if (!TestEqual(TEXT("floor 1 of two holds one altar"), Mode->RiftAltarsStandingNow().Num(), 1)
-		|| !FellIt(*this, Player, Mode->RiftAltarsStandingNow()[0], TEXT("floor 1's altar"))
-		// A RIFT IS ELITE: FLOOR 1'S PLACED BOSS SEALS ITS STAIRS TOO, since issue #3047 B-2.
-		|| !FellIt(*this, Player, RiftAltarsFloorGatekeeper(Mode), TEXT("floor 1's boss")))
+		|| !FellIt(*this, Player, Mode->RiftAltarsStandingNow()[0], TEXT("floor 1's altar")))
 	{
 		return false;
 	}
@@ -765,7 +772,7 @@ bool FCataclysmRiftAltarsFewerFloorsTest::RunTest(const FString& Parameters)
 /**
  * THE CONTROLS: a Quest dungeon another Cataclysm sent, an ordinary dungeon Demonic sent, and a floor with no empire
  * dungeon behind it hold no altar, seal nothing for one, record no Rift boss and list no Rift on the panel. Each is
- * Elite, as a Rift is, so each has a boss at every exit. THE POSITIVE CONTROL: the same dungeon, made a Rift, holds one
+ * Elite, so each has a boss at every exit. THE POSITIVE CONTROL: the same dungeon, made a Rift, holds one
  * on the same floor, so the test can see an altar where there is one.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftAltarsControlsTest,

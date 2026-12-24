@@ -4338,7 +4338,7 @@ bool FCataclysmSurgeQuestSubTypeForTest::RunTest(const FString& Parameters)
 
 	const FPairing Fixed[] = {
 		{ ECataclysmType::Death,		ECataclysmDungeonSubType::Horde },
-		{ ECataclysmType::Demonic,		ECataclysmDungeonSubType::Elite },
+		{ ECataclysmType::Demonic,		ECataclysmDungeonSubType::Sacrificial },
 		{ ECataclysmType::Pestilence,	ECataclysmDungeonSubType::Timed },
 		{ ECataclysmType::Famine,		ECataclysmDungeonSubType::Sacrificial },
 		{ ECataclysmType::Chaos,		ECataclysmDungeonSubType::Volatile },
@@ -4374,10 +4374,10 @@ bool FCataclysmSurgeQuestSubTypeForTest::RunTest(const FString& Parameters)
 			static_cast<int32>(ECataclysmDungeonSubType::None));
 	}
 
-	// THE CONTROL. Eight different answers, none of them `None`: a function that
+	// THE CONTROL. Seven different answers, none of them `None`: a function that
 	// answered one sub-type for every Cataclysm, or nothing for any, would fail
 	// one of these where it could pass a check of a single pair.
-	TestEqual(TEXT("the eight name eight different sub-types"), Answered.Num(), 8);
+	TestEqual(TEXT("the eight name seven different sub-types, Demonic and Famine the same"), Answered.Num(), 7);
 	TestFalse(TEXT("and none of the eight answers None"),
 			  Answered.Contains(ECataclysmDungeonSubType::None));
 
@@ -4600,7 +4600,7 @@ bool FCataclysmSurgeQuestSubTypeRunTest::RunTest(const FString& Parameters)
 
 	TMap<ECataclysmType, ECataclysmDungeonSubType> Expected;
 	Expected.Add(ECataclysmType::Death, ECataclysmDungeonSubType::Horde);
-	Expected.Add(ECataclysmType::Demonic, ECataclysmDungeonSubType::Elite);
+	Expected.Add(ECataclysmType::Demonic, ECataclysmDungeonSubType::Sacrificial);
 	Expected.Add(ECataclysmType::Pestilence, ECataclysmDungeonSubType::Timed);
 	Expected.Add(ECataclysmType::Famine, ECataclysmDungeonSubType::Sacrificial);
 	Expected.Add(ECataclysmType::Chaos, ECataclysmDungeonSubType::Volatile);

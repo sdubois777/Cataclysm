@@ -2,12 +2,12 @@
 
 THE OWNER'S RULINGS OF 2026-11-24 on issue #51, each verbatim: "Rift = Quest dungeon (Recommended)", "Anywhere but the
 Pillar (Recommended)", "Every death, no gap (Recommended)", "let's make them 4 floors?", "Keep the short timer for
-rifts", "Rifts always have 8 dungeon modifiers. Keep it spicy", "No limit" and "(b) 8 modifiers only (Recommended)".
+rifts" and "No limit". Its modifiers are a Sacrificial dungeon's, two a tier, since issue #3028 (2026-12-02).
 
-THE MODEL: `TuningConfig.demonic_rifts` and the five `rift_*` settings, `Simulation.is_rift`, `trigger_surge`,
+THE MODEL: `TuningConfig.demonic_rifts` and the `rift_*` settings, `Simulation.is_rift`, `trigger_surge`,
 `_rift_spawns`, `_surge_for_a_rift_death`. THE GAME: `FCataclysmDungeon::IsARift`, `UCataclysmSurgeScheduler::
 RiftFloors`, `RiftSendEveryDays`, `RiftSendsOn`, `PickRiftCity`, `PickRiftTarget`, `MakeDungeon`, `RollWave`,
-`UCataclysmDungeonModifierRules::RiftModifierCount`, `UCataclysmEmpireRun::GiveModifiersFrom`, `SendFromRifts`,
+`UCataclysmSurgeScheduler::QuestSubTypeFor`, `UCataclysmEmpireRun::GiveModifiersFrom`, `SendFromRifts`,
 `SurgeForADeathInARift`, `AdvanceDay`, and `ACataclysmDungeonGameMode::EndTheDungeonForADeath`.
 
 THE C++ IS READ AS CODE, COMMENTS TAKEN OUT (`code_only`), because the comments beside these rules name every
@@ -89,13 +89,17 @@ def test_a_rift_sends_every_five_days_in_both(model) -> None:
     assert constant(read(SURGE_H), "RiftSendEveryDays", SURGE_H.name) == model.rift_spawn_every_days
 
 
-def test_a_rift_carries_eight_modifiers_in_both(model) -> None:
-    assert model.rift_modifiers == 8
-    assert constant(read(MODIFIER_H), "RiftModifierCount", MODIFIER_H.name) == model.rift_modifiers
+def test_the_rule_of_eight_modifiers_is_gone_from_both(model) -> None:
+    """The owner, 2026-12-02, issue #3028: "I think instead they should just be sacrificial dungeons. Same effect, less
+    overwhelming on low tiers." """
+    assert not hasattr(model, "rift_modifiers")
+    assert "RiftModifierCount" not in read(MODIFIER_H) + read(RUN_CPP)
+    assert model.QUEST_SUBTYPE_BY_CATACLYSM["Demonic"] == "Sacrificial"
+    assert constant(read(MODIFIER_H), "SacrificialMultiplier", MODIFIER_H.name) == model.sacrificial_modifier_multiplier
 
 
 def test_the_ruled_forms_ship_in_the_model(model) -> None:
-    """The 4-floor timer ("Keep the short timer for rifts"), a 4-floor dungeon's enemies ("(b) 8 modifiers only") and
+    """The 4-floor timer ("Keep the short timer for rifts"), an ordinary 4-floor dungeon's enemies and
     no limit on sending ("No limit"). The game has no switch for any of them: it reads a dungeon's own floors."""
     assert model.rift_timer_from_quest_depth is False
     assert model.rift_strength_from_quest_depth is False
@@ -207,18 +211,19 @@ def test_it_sends_after_the_days_resolves_and_before_the_empty_board_check_in_bo
 # -- its modifiers --------------------------------------------------------------------------------------------------
 
 
-def test_a_rifts_modifiers_are_eight_whatever_the_tier_in_both() -> None:
+def test_a_rifts_modifiers_are_its_sub_types_from_its_own_stream_in_both() -> None:
     game = body_of(read(RUN_CPP), "void UCataclysmEmpireRun::GiveModifiersFrom(")
-    in_order(game, ["UCataclysmDungeonModifierRules::Draw(Pool, Count, Draws);",
+    in_order(game, ["CountFor( DifficultyTier, Dungeon.SubType);", "CountFor(DifficultyTier, ECataclysmDungeonSubType::None)",
+                    "UCataclysmDungeonModifierRules::Draw( Pool, FromTheSharedStream, Draws);",
                     "if (Dungeon.IsARift())",
                     # FROM THE POOL WITHOUT THE DEMONIC GUIDE AT TIER 1 since 2026-11-25: the owner, "Make demonic guide
                     # not spawn on the Rifts" and "at least not on t1".
                     "UCataclysmDungeonModifierRules::Draw(UCataclysmDungeonModifierRules::RiftPoolFor(Pool, "
-                    "DifficultyTier), UCataclysmDungeonModifierRules::RiftModifierCount, RiftDraws);"],
+                    "DifficultyTier), Count, RiftDraws);"],
              "GiveModifiersFrom")
     from cataclysm_sim.engine import Simulation
     model = inspect.getsource(Simulation._make_dungeon)
-    assert "if a_rift and cfg.rift_modifiers > 0:" in model and "n_mods = cfg.rift_modifiers" in model
+    assert model.count("n_mods =") == 1 and model.count("n_mods *=") == 1, "a Rift's count is set on its own again"
     assert "if a_rift and cfg.tier <= cfg.rift_without_the_guide_up_to_tier:" in model, \
         "the model's Rift no longer leaves the Demonic Guide out at tier 1"
 

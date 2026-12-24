@@ -4756,17 +4756,18 @@ def test_blood_debt_row_still_has_a_debt_paid_in_kills_blessings_and_a_curse_at_
             "BloodDebtKey in CataclysmDungeonModifierEffects.h. " + words)
 
 
-def test_funereal_procession_row_still_has_a_slow_line_whose_contact_does_heavy_damage_and_fear():
-    """The phrases the rule's readings rest on.
+def test_funereal_procession_row_has_six_bosses_a_coffin_and_loot_that_is_paid_once():
+    """The phrases that say what the rule does, the owner's design of issue #3025.
 
-    SLOW-MOVING LINE is the procession walking single file at its speed; MOVES THROUGH THE DUNGEON is its crossing;
-    CONTACT CAUSES HEAVY DAMAGE is its touch; AND FEAR is the half that waits on the fear system. If any of them
-    changes, the reading must be revisited.
+    SIX BOSS and TO THE WAY OUT are the walk; UNTIL ONE OF THEM IS STRUCK is the fight; STILL ALIVE is that the dead stay
+    dead; UNTIL ALL SIX ARE DEAD is the coffin; ONCE IN THE DUNGEON is the loot.
     """
     words = flat(rows()["Death_Funereal_Procession"]["Description"])
     lower = words.lower()
 
-    for phrase in ("slow-moving line", "moves through the dungeon", "contact causes heavy damage", "and fear"):
+    for phrase in ("six boss pole-bearers carry a coffin", "to the way out", "until one of them is struck",
+                   "those still alive do it again on the next floor", "cannot be damaged until all six are dead",
+                   "once in the dungeon"):
         assert phrase in lower, (
             f"Death_Funereal_Procession no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
             "FunerealProcessionKey in CataclysmDungeonModifierEffects.h. " + words)

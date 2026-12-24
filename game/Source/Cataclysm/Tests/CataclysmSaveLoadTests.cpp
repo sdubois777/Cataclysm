@@ -5727,7 +5727,8 @@ bool FCataclysmSaveLoadCoreTest::RunTest(const FString&)
 
 /**
  * A Rift's altar felled stays fallen after a load, and the stairs it sealed stay open. Issue #51 slice B1, run record
- * version 19. A Rift four floors deep, as the owner made one: a Quest dungeon Demonic sent, Elite; its floor 1's one
+ * version 19. A Rift four floors deep, as the owner made one: a Quest dungeon Demonic sent, Elite as every Rift was
+ * until issue #3028, so this is also a Rift from before it, which stays as it was saved; its floor 1's one
  * altar is felled and the run saved. THE LOAD REBUILDS THE FLOOR, WHICH PLACES THE ALTAR AGAIN, and the saved rule state
  * fells it again: CONTROL, the rebuilt floor did place one, so its absence is the save's doing and not a floor that
  * placed none. Prints "LOAD RIFT ALTAR".
@@ -5759,7 +5760,7 @@ bool FCataclysmSaveLoadRiftAltarTest::RunTest(const FString&)
 		Saved.CharacterId = FGuid::NewGuid();
 		Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName, Scene.Mode->FloorNumber);
 		const int32 DungeonId = PlaceADungeonCarrying(*this, Scene, {});
-		// A RIFT, FOUR FLOORS DEEP: a Quest dungeon Demonic sent, Elite as its Quest dungeons are.
+		// A RIFT, FOUR FLOORS DEEP: a Quest dungeon Demonic sent, Elite as its Quest dungeons were until issue #3028.
 		if (UCataclysmEmpireRun* Run = Scene.Base.Instance->GetOrBeginEmpireRun())
 		{
 			for (FCataclysmDungeon& Dungeon : Run->Dungeons)
@@ -11658,13 +11659,8 @@ namespace CataclysmFirstSurgeTest
 			Test.TestEqual(Name + TEXT("'s timer is still full"), Run.Clock->DaysUntilResolveFor(Dungeon.DungeonId),
 						   Dungeon.ResolveDays, 0.0001f);
 			Test.TestEqual(Name + TEXT(" arrived on day 0"), Dungeon.SpawnedDay, 0);
-			// A RIFT CARRIES EIGHT WHATEVER THE TIER, since issue #51 slice B2: a new character's Cataclysms are drawn
-			// by the clock, so its opening wave can hold a Quest dungeon Demonic sent.
-			Test.TestEqual(Name + TEXT(" carries its tier's modifiers for its sub-type, or a Rift's eight"),
-						   SlotModifiersOf(Dungeon),
-						   Dungeon.IsARift() ? UCataclysmDungeonModifierRules::RiftModifierCount
-											 : UCataclysmDungeonModifierRules::CountFor(Run.DifficultyTier,
-																						 Dungeon.SubType));
+			Test.TestEqual(Name + TEXT(" carries its tier's modifiers for its sub-type"), SlotModifiersOf(Dungeon),
+						   UCataclysmDungeonModifierRules::CountFor(Run.DifficultyTier, Dungeon.SubType));
 			const FString SubType = UCataclysmSurgeScheduler::SubTypeName(Dungeon.SubType);
 			Parts.Add(FString::Printf(TEXT("%d %s%s%s %d floors %d modifiers"), Dungeon.DungeonId,
 									  *UCataclysmSurgeScheduler::KindName(Dungeon.Type),
@@ -15176,6 +15172,90 @@ bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
 	TestFalse(TEXT("and does not go off at that enemy again"), bStaysWentOffAgain);
 	TestTrue(TEXT("CONTROL: the other goes off as well"), bOnceWentOff);
 	TestFalse(TEXT("CONTROL: and is used up"), bOnceStands);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornTrapLoadTest,
+	"Cataclysm.SaveLoad.ATrapThePlayerWearsIsWornAgainAfterALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * SNARE LINE WORN AT THE BELT (its skill enchantment, WAR-WHP-S-2) IS WORN AGAIN AFTER A LOAD, by the player who is loaded.
+ * Two of its traps are written and read back, one worn with 3 seconds and one that stands on the floor, and the player is
+ * 5 m from where they were by then. The worn one is on the player at the height it was kept at, and is not used up by the
+ * enemy 2 m from the player; CONTROL, the other is where it stood, and nobody wears it.
+ */
+bool FCataclysmWornTrapLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+
+	FCataclysmWeaponSkill SnareLine;
+	if (!TestTrue(TEXT("set-up: Snare Line's row"),
+				  UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(),
+													 FName(TEXT("War_Whip_Special")), SnareLine)))
+	{
+		return false;
+	}
+	const FVector Before = Scene.Character->GetActorLocation();
+	const FVector OnTheFloor = Before + FVector(-1500.0f, 0.0f, 0.0f);
+	ACataclysmMinion* Worn = ACataclysmMinion::PlaceRowTrap(Scene.Character, SnareLine, Before + FVector(0.0f, 0.0f, 30.0f));
+	ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Scene.Character, SnareLine, OnTheFloor);
+	if (!TestNotNull(TEXT("set-up: a trap to wear"), Worn) || !TestNotNull(TEXT("set-up: and one to stand"), Placed))
+	{
+		return false;
+	}
+	Worn->WearOn(Scene.Character, 3.0f);
+	const float Height = Worn->WornHeightAboveWearerCm;
+	TestTrue(TEXT("set-up: it is worn"), Worn->IsWorn());
+	const FVector Stood = Placed->GetActorLocation();
+	const FCataclysmSavedMinion WornSaved = FCataclysmSaveGather::MinionFrom(*Worn);
+	const FCataclysmSavedMinion PlacedSaved = FCataclysmSaveGather::MinionFrom(*Placed);
+	TestEqual(TEXT("the file says it is worn"), WornSaved.SkillTrapWornRearmSeconds, 3.0f, 0.001f);
+	TestEqual(TEXT("control: and not of the other"), PlacedSaved.SkillTrapWornRearmSeconds, 0.0f);
+	Worn->Destroy();
+	Placed->Destroy();
+
+	Scene.Character->SetActorLocation(Before + FVector(500.0f, 0.0f, 0.0f), /*bSweep=*/false, nullptr,
+									  ETeleportType::TeleportPhysics);
+	ACataclysmMinion* Back = FCataclysmSaveApply::MinionInto(*Scene.World, WornSaved, *Scene.Character);
+	ACataclysmMinion* Other = FCataclysmSaveApply::MinionInto(*Scene.World, PlacedSaved, *Scene.Character);
+	if (!TestNotNull(TEXT("the worn trap came back"), Back) || !TestNotNull(TEXT("control: and the other"), Other))
+	{
+		return false;
+	}
+	TestTrue(TEXT("THE PLAYER WEARS IT"), Back->IsWorn() && Back->WornBy.Get() == Scene.Character);
+	TestTrue(TEXT("AND IT IS ON THE PLAYER, at the height it was kept at"),
+			 Back->GetActorLocation().Equals(Scene.Character->GetActorLocation() + FVector(0.0f, 0.0f, Height), 1.0f));
+	TestFalse(TEXT("control: nobody wears the other"), Other->IsWorn());
+	TestTrue(TEXT("control: which is where it stood"), FVector::Dist2D(Other->GetActorLocation(), Stood) < 1.0f);
+
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmEnemyCharacter* Enemy = Scene.World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmEnemyCharacter::StaticClass(), Scene.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f),
+		FRotator::ZeroRotator, Always);
+	if (!TestNotNull(TEXT("set-up: an enemy 2 m from the player"), Enemy))
+	{
+		return false;
+	}
+	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Enemy->SetHealth(100000.0f);
+	Back->BeginSkillTrapArming(0.0f);
+	TestTrue(TEXT("armed, it goes off at that enemy"), Back->StepSkillTrap());
+	TestFalse(TEXT("AND IS NOT USED UP"), Back->IsActorBeingDestroyed());
 	return true;
 }
 

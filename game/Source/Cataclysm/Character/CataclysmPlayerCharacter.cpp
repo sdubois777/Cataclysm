@@ -1894,6 +1894,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// AND THE HIT AGAIN LATER, WHILE A BUFF SAYS SO: the Void Dagger's Hollow Edge, 2026-12-22. Before the rows act, so
 	// it is this hit's figures that are held and not those of a blow a row deals.
 	Acting->RepeatThisHitLater(Notice.Target, EventTags);
+	// AND THOSE BOUND TO THE STRUCK ONE TAKE THEIR SHARE (Crack Together, 2026-12-23). OF A HIT AND NOT OF A BLOW RETURNED FOR
+	// A BLOW TAKEN, unless Reciprocity makes that strike as a hit.
+	if (!Notice.bRetaliation || Notice.bReturnedAsAHit)
+	{
+		Acting->PassOnToTheBound(Notice.Target, Notice.Sent * (Notice.bCritical ? Notice.CritMultiplier / 100.0f : 1.0f));
+	}
 	Acting->ActOnEvent(FName(TEXT("hit_dealt")), EventTags,
 					   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 					   Notice.Target);
@@ -2000,7 +2006,8 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 void ACataclysmPlayerCharacter::OnSkillWasUsed(
 	const FCataclysmSkillUsedNotice& Notice)
 {
-	if (Notice.User != this)
+	// AN AURA SWITCHED ON IS NO USE OF A SKILL: `UCataclysmSkillTemplate::OnlySwitchesOn`.
+	if (Notice.User != this || Notice.bOnlySwitchedOn)
 	{
 		return;
 	}
@@ -2367,6 +2374,7 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			// tags, so it explodes nothing in turn. NOT FOR A KILL BY A TICK (F12): a zone's sweep and the trap's own
 			// damage over time are no hit. Taken either way, so no later kill finds it.
 			const float TrapKillExplosionShare = Acting->TakePendingKillingBlowExplosionSharePercent();
+			const float TrapKillExplosionRadiusCm = Acting->TakePendingKillingBlowExplosionRadiusCm();
 			if (TrapKillExplosionShare > 0.0f && !Notice.bByDamageOverTime && Notice.KillingBlowDamage > 0.0f)
 			{
 				const TWeakObjectPtr<ACataclysmPlayerCharacter> TrapKiller(this);
@@ -2376,17 +2384,18 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 				const FName TrapKilledAs =
 					Notice.KillingTags ? UCataclysmDamageCalculation::DamageTypeFromTags(*Notice.KillingTags) : NAME_None;
 				TFunction<void()> ExplodeForTheTrap =
-					[TrapKiller, TrapKilled, TrapKilledAt, KillingBlowFigure, TrapKillExplosionShare, TrapKilledAs]()
+					[TrapKiller, TrapKilled, TrapKilledAt, KillingBlowFigure, TrapKillExplosionShare, TrapKillExplosionRadiusCm,
+					 TrapKilledAs]()
 				{
 					if (TrapKiller.IsValid())
 					{
 						// AS WIDE AS IT STRIKES, at the dead enemy (2026-12-23).
 						FCataclysmSkillVisuals::PlayForADevice(TrapKiller.Get(), ECataclysmVisualMoment::DeviceBursts, TrapKilledAt, TrapKilledAt,
-															   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm, 1.0f, nullptr,
+															   TrapKillExplosionRadiusCm, 1.0f, nullptr,
 															   TrapKilledAs);
 						UCataclysmSkillEffects::ExplodeForOverkill(TrapKiller.Get(), TrapKilled.Get(), TrapKilledAt,
 																   KillingBlowFigure, TrapKillExplosionShare,
-																   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm);
+																   TrapKillExplosionRadiusCm);
 					}
 				};
 				if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))

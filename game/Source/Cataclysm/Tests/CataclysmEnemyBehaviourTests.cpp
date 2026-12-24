@@ -380,9 +380,14 @@ bool FCataclysmMonsterChasesAndAttacksTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("And the player lost health (%.0f to %.0f)"),
 		Before, Player.Health()), Player.Health() < Before);
 
-	// Thirty metres away: outside its notice radius, so it stops and has no
-	// target at all rather than walking after something it cannot see.
+	// Thirty metres away: outside its notice radius. IT GOES ON AFTER THEM FOR
+	// FIVE SECONDS, the owner's ruling of 2026-12-06 (issue #3188) built on
+	// 2026-12-23, and then stops and has no target at all.
 	Player.Actor->SetActorLocation(FVector(30 * M, 0, 0));
+	TestEqual(TEXT("A monster that has just lost sight of the player still goes after them"),
+		static_cast<int32>(Brain->Think()),
+		static_cast<int32>(ECataclysmBrainAction::Chasing));
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	TestEqual(TEXT("A monster with nothing in sight is idle"),
 		static_cast<int32>(Brain->Think()),
@@ -604,6 +609,8 @@ bool FCataclysmImpChasesWhatItAttacksTest::RunTest(const FString&)
 	// It never turns on the character that made it, whatever else is nearby.
 	Monster.Actor->SetActorLocation(FVector(50 * M, 0, 0));
 	Summoner.Actor->SetActorLocation(Where + FVector(1 * M, 0, 0));
+	// ONCE IT HAS FORGOTTEN THE MONSTER: for five seconds it goes on after whom it noticed (2026-12-23).
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	// IT REPORTED `Idle` HERE UNTIL ISSUE #1517, AND THAT WAS THE DEFECT
 	// RATHER THAN THE BEHAVIOUR. An imp with nothing to fight stood where it
@@ -1797,6 +1804,8 @@ bool FCataclysmBruteChaseSpeedTakesEffectTest::RunTest(const FString&)
 	// AND IT GOES BACK WHEN THE CHASE ENDS, or a Brute that once saw the player
 	// would wander at chase speed for the rest of its life.
 	Player.Actor->SetActorLocation(FVector(30 * M, 0, 0));
+	// ONCE IT HAS FORGOTTEN THEM: for five seconds it goes on after whom it noticed (2026-12-23).
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 	TestNotEqual(TEXT("the player leaves and it stops chasing"),
 		static_cast<int32>(Brain->Think()),
 		static_cast<int32>(ECataclysmBrainAction::Chasing));
@@ -1807,6 +1816,8 @@ bool FCataclysmBruteChaseSpeedTakesEffectTest::RunTest(const FString&)
 	// AND CLEARING THE OVERRIDE RESTORES THE DESIGNED SPEED MID-CHASE, so that
 	// setting it back to zero while watching undoes it immediately.
 	Player.Actor->SetActorLocation(FVector(5 * M, 0, 0));
+	// ITS ABILITIES ARE READY AGAIN by now, and a rock throw is no chase.
+	SpendAbilities(World, Brain, 5 * M);
 	Brain->Think();
 	Brute.Actor->ApplyChaseSpeed();
 	TestEqual(TEXT("chasing again at the override"),
@@ -2099,8 +2110,13 @@ bool FCataclysmBruteChasesThenGoesBackToRoamingTest::RunTest(const FString&)
 		static_cast<int32>(ECataclysmBrainAction::Chasing));
 
 	// The player leaves again. This is item 7 of what was asked for: it goes
-	// back to roaming rather than standing still where the chase ended.
+	// back to roaming rather than standing still where the chase ended. FIVE
+	// SECONDS LATER since 2026-12-23: until then it goes on after them.
 	Player.Actor->SetActorLocation(FVector(20 * M, 0, 0));
+	TestEqual(TEXT("the player only just gone, it still goes after them"),
+		static_cast<int32>(Brain->Think()),
+		static_cast<int32>(ECataclysmBrainAction::Chasing));
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	TestEqual(TEXT("the player leaving puts it back to roaming"),
 		static_cast<int32>(Brain->Think()),
@@ -3952,8 +3968,10 @@ bool FCataclysmBehaviourWidenedSightTest::RunTest(const FString& Parameters)
 		Brain->CurrentTarget.Get(), static_cast<AActor*>(Player.Actor));
 
 	// AND A MULTIPLIER OF ONE PUTS IT BACK, which is what every creature in
-	// every other dungeon in the game carries.
+	// every other dungeon in the game carries. Asked once it has forgotten the
+	// player it noticed a moment ago (2026-12-23).
 	Monster.Actor->SightRadiusMultiplier = 1.0f;
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	TestEqual(TEXT("and back at a multiplier of one it notices nothing again"),
 		static_cast<int32>(Brain->Think()),
