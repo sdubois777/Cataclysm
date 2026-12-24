@@ -73,24 +73,26 @@ def test_a_blow_is_found_at_once_and_its_pieces_fly_away_from_whoever_struck():
 
 def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
     area = EFFECTS["NS_Impact_Ground"]
-    assert max(spec["life"][1] for spec in area.values()) <= 0.65
+    assert max(spec["life"][1] for spec in area.values()) <= 0.8
     assert area["Cracks"]["floor"] and "User.Floor" in area["Cracks"]["at"], "it starts on the floor, not at a body's middle"
-    # The cracks' picture reaches 0.96 of its half width.
-    assert 0.95 <= 0.96 * area["Cracks"]["wide"][1] / 200.0 <= 1.0
-    begins, runs = map(float, re.match(r"min\(1\.0, (\d\.\d+) \+ \{age\} \* (\d\.\d+)\)", area["Cracks"]["alpha"]).groups())
-    assert (1.0 - begins) / runs * area["Cracks"]["life"][1] <= 0.25
+    # The radius of the cracks' picture is the area's, and the shader reads the time that is left out of the alpha.
+    assert MATTER.REACHES * area["Cracks"]["wide"][1] / 200.0 == pytest.approx(1.0)
+    assert area["Cracks"]["life"] == (MATTER.CRACK_LASTS, MATTER.CRACK_LASTS) and area["Cracks"]["alpha"] == "1.0 - {age}"
+    begins, runs, seconds, bent = map(float, re.search(r"Come = ([\d.]+) \+ ([\d.]+) \* pow\(saturate\(T / ([\d.]+)\), ([\d.]+)\)",
+                                                       MATTER.WORDS["M_FX_Crack"][1]).groups())
+    assert begins + runs >= 1.0 and seconds <= 0.25 and bent < 1.0
     # The dust runs with them: slowed by the air, it is within 15 cm of the edge by then.
     dust = area["Dust"]
     assert 85.0 <= 12.0 + 640.0 * (1.0 - math.exp(-dust["drag"] * 0.25)) / dust["drag"] + dust["wide"][0] / 2.0 <= 115.0
 
 
 def test_dust_is_never_lighter_than_the_sunlit_floor():
-    """The pictures of 2026-12-24: it was nearly white. One colour for all of it, half as much as before, and nothing that is a ring of dust."""
+    """At most 90 of 255 (2026-12-24): twice this colour was measured at 130 in the first moment of a swing. One colour for all of it, and no ring of dust."""
     dust = {name: emitters["Dust"] for name, emitters in EFFECTS.items() if "Dust" in emitters}
     assert {name: spec["burst"] for name, spec in dust.items()} == {"NS_Impact_Point": 3, "NS_Strike_Arc": 11, "NS_Impact_Ground": 20}
     assert {spec["colour"] for spec in dust.values()} == {MATTER.DUST} and {spec["material"] for spec in dust.values()} == {"MI_FX_Billow"}
     lightest = max(at_number(MATTER.DUST.replace("rand(0.4)", "0.4"), 0))
-    assert lightest * (0.5 + MATTER.INSTANCES["MI_FX_Billow"][2]["Heat"]) * 0.6 <= 0.16, "0.16 is 110 of 255"
+    assert lightest * (0.5 + MATTER.INSTANCES["MI_FX_Billow"][2]["Heat"]) * 0.6 <= 0.06, "0.122 was 130 of 255, and half as much light is 90"
 
 
 def test_a_swings_light_is_a_thin_line_in_its_outer_fifteen_centimetres():

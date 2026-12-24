@@ -51,6 +51,9 @@ COOLING = f"({SLAG} * 0.68 + float3(0.0, 0.025, 0.008))"
 BLACK = "(float3(0.011, 0.0106, 0.0102) * (0.5 + rand(1.6)))"
 #: Nearly white, and only ever small.
 WHITE = f"({FIRE} * 0.35 + float3(0.65, 0.6, 0.55))"
+#: DROPS OF IT, each 3 to 25 cm long: a third are round lumps, a third threads and a third torn blobs. `M_FX_Drop` chooses.
+DROP = f"pow(frac({NUMBER} * 0.7548777 + 0.2), 1.6)"
+DROPS = {"material": "M_FX_Drop", "wide": (1, 1), "tall": (1, 1), "size": f"(5.0 + 20.0 * {DROP}) * {skills.S}"}
 #: SMOKE THAT IS BLACK and not grey, on any floor.
 SOOT = f"({ASH} * 0.12 + 0.0025)"
 #: SMOKE NEVER HIDES A PERSON, by the coordinating session's rule of 2026-12-24: it is soft and half see-through (`MI_FX_Billow`), gone after half
@@ -172,7 +175,7 @@ SIEGE_FLIGHT = {
     # WHITE-HOT IN FRONT, as the page says, and no lamp: a low ragged heat on its forward side.
     "Front": {"material": "MI_FX_Flame", "rate": 40, "life": (0.07, 0.11), "wide": (8, 13), "tall": (12, 20), "at": f"{ACROSS} * rand(8.0) + float3(21.0, 0, 0)",
               "follows": True, "tilt": 180, "colour": f"{SLAG} * 1.7", "alpha": UP_AND_DOWN, "grow": "1.0"},
-    "Drops": {"material": "MI_FX_Splash", "rate": 30, "life": (0.5, 0.62), "wide": (6, 12), "tall": (11, 22), "at": f"{AROUND} * rand(14.0)",
+    "Drops": DROPS | {"rate": 30, "life": (0.5, 0.62), "at": f"{AROUND} * rand(14.0)",
               "speed": f"{AROUND} * (40.0 + rand(70.0)) + float3(0, 0, 50.0 + rand(80.0))", "falls": -980, "along": True, "colour": MOLTEN,
               "alpha": "1.0 - 0.3 * pow({age}, 6.0)", "grow": "1.0 - 0.2 * {age}"},
     # AND WHERE THEY LAND, a fall later, each is a flat splash that glows for a second and turns black.
@@ -182,15 +185,14 @@ SIEGE_FLIGHT = {
 }
 #: SIXTEEN DROPS of 3 to 25 cm that ran on away from whoever shot. Their places and sizes follow from their numbers, so that the crust under
 #: them is the same drop: it stays when the glow has drawn back from its edge.
-DROP = f"pow(frac({NUMBER} * 0.7548777 + 0.2), 1.6)"
 AHEAD = f"(100.0 * pow(frac({NUMBER} * 0.618034 + 0.35), 0.8))"
 RAN = {"material": "MI_FX_Splash", "burst": 16, "after": 0.2, "follows": True, "floor": True, "wide": (1, 1), "tall": (1, 1),
-       "size": f"float2(3.0 + 9.0 * {DROP}, 7.0 + 18.0 * {DROP}) * {skills.S}",
+       "size": f"float2(4.0 + 15.0 * {DROP}, 5.0 + 19.0 * {DROP}) * {skills.S}",
        "at": f"float3({AHEAD} - 8.0, (frac({NUMBER} * 0.5698403 + 0.1) - 0.5) * (30.0 + 0.75 * {AHEAD}), 1.5)"}
 #: IT BREAKS AND SPLASHES where it stops: pieces of slag that fly on and fall, molten drops, dust. No fire stays.
 SIEGE_STRIKE = {
     # WHERE THE SPLASH COMES DOWN, a fall later. The glow is dark within a second; the black crust under it goes after that.
-    "Crust": RAN | {"life": (1.3, 1.3), "colour": "float3(0.11, 0.095, 0.085)", "alpha": "1.0 - pow({age}, 5.0)", "grow": "1.0 - 0.02 * {age}", "behind": True},
+    "Crust": RAN | {"life": (1.3, 1.3), "colour": "float3(0.06, 0.053, 0.048)", "alpha": "1.0 - pow({age}, 5.0)", "grow": "1.0 - 0.02 * {age}", "behind": True},
     "Spots": RAN | {"life": (0.75, 0.75), "colour": COOLING, "alpha": "1.0 - 0.9 * {age}", "grow": "0.98 - 0.1 * {age}"},
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (120, 120), "tall": (120, 120), "at": "float3(0, 0, 0)",
               "colour": f"{SLAG} * 4.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
@@ -199,7 +201,7 @@ SIEGE_STRIKE = {
     "Pieces": {"material": "MI_FX_Slag", "burst": 7, "follows": True, "life": (0.45, 0.8), "wide": (10, 22), "tall": (12, 26), "at": f"{AROUND} * rand(14.0)",
                "speed": f"{AROUND} * (40.0 + rand(200.0)) + float3(30.0, 0, 110.0 + rand(160.0))", "drag": 0.8, "falls": -980, "tilt": 180, "spin": 620,
                "colour": CRUST, "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.8 * pow({age}, 5.0)"},
-    "Drops": {"material": "MI_FX_Splash", "burst": 34, "follows": True, "life": (0.35, 0.7), "wide": (4, 13), "tall": (12, 30), "at": f"{AROUND} * rand(16.0)",
+    "Drops": DROPS | {"burst": 34, "follows": True, "life": (0.35, 0.7), "at": f"{AROUND} * rand(16.0)",
               "speed": f"{AROUND} * (15.0 + rand(250.0)) + float3(20.0, 0, 50.0 + rand(210.0))", "drag": 0.8, "falls": -980, "along": True,
               "colour": MOLTEN, "alpha": "1.0 - 0.4 * pow({age}, 4.0)", "grow": "1.0 - 0.5 * {age}"},
     "Fire": {"material": "MI_FX_Flame", "burst": 9, "life": (0.12, 0.26), "wide": (34, 56), "tall": (50, 86), "at": f"{AROUND} * 8.0",
@@ -209,8 +211,6 @@ SIEGE_STRIKE = {
              "speed": f"{OUT} * (70.0 + rand(90.0)) + float3(0, 0, 12.0)", "drag": 2.0, "tilt": 25, "colour": DUST,
              "alpha": "1.0 - {age}", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
 }
-#: A place in the upper half of a ball, spread evenly, for smoke that lies on the floor as a dome.
-BALL = f"({AROUND} * float3(1.0, 1.0, 0.35) * pow(frac({NUMBER} * 0.7548777), 0.4) + float3(0, 0, 0.22))"
 #: PITCH: black, with a dull shine where the light falls on it.
 PITCH = "float3(0.21, 0.19, 0.175)"
 #: THE MORTAR IS FIRED UPWARD with a short dull flash and a thick ball of black smoke, where Siege Bolt's shot is bright and flat.
@@ -256,18 +256,26 @@ THROWN = {"burst": 10, "wide": (1, 1), "tall": (1, 1), "size": LUMP_SIZE, "at": 
           "falls": FALLS, "spin": 420}
 #: The stone of a crust in the light of the room.
 LIT = "(float3(0.40, 0.36, 0.33) * (0.8 + rand(0.4)))"
-#: ONE PALE YELLOW FLASH, no wider than the ball, and then ONE DENSE BALL OF BLACK SMOKE: 1.6 m across after 0.15 s, 2.6 m after 0.6 s, not seen
-#: through; it thins from 0.8 s on and is gone after 1.4. Made for a radius of 300 cm. Nothing stays burning.
+#: SIX LARGE PUFFS, the farther ones first, so that the nearer are drawn over them. Where each stands when the ball has its size, from its middle.
+PUFF = f"float3(45.0 - 18.0 * {NUMBER}, 44.0 * cos(2.5 * {NUMBER} + 0.5), 10.0 * sin(1.9 * {NUMBER}))"
+#: The fourth stands in the middle and goes last: the ball thins from outside inward.
+ENDS = f"(1.4 - 0.2 * min(1.0, abs({NUMBER} - 3.0)))"
+#: ONE FLASH in the orange of Siege Bolt's hit, pale yellow only in a core of a fist, and then ONE DENSE BALL OF BLACK SMOKE: 1.6 m across after
+#: 0.15 s, 2.6 m after 0.6 s, not seen through; it thins from 0.8 s on and is gone after 1.4. Its middle comes to 80 to 100 cm above the floor, so
+#: that it hides the legs of whoever stands in it. Made for a radius of 300 cm. Nothing stays burning.
 MORTAR_STRIKE = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.05, 0.05), "wide": (173, 173), "tall": (140, 140), "at": "float3(0, 0, 40)",
-              "colour": "float3(7.0, 5.4, 2.4)", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.3 * {age}"},
-    "Light": {"light": 175.0, "burst": 1, "life": (0.05, 0.05), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 50)", "colour": "float3(9.0, 7.0, 3.3)",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (173, 173), "tall": (150, 150), "at": "float3(0, 0, 40)",
+              "colour": f"{SLAG} * 4.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Core": {"material": "MI_FX_Glow", "burst": 1, "life": (0.05, 0.05), "wide": (30, 30), "tall": (30, 30), "at": "float3(0, 0, 44)",
+             "colour": "float3(9.0, 7.4, 4.2)", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.3 * {age}"},
+    "Light": {"light": 175.0, "burst": 1, "life": (0.07, 0.07), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 50)", "colour": f"{SLAG} * 5.0",
               "alpha": "1.0 - 0.5 * {age}", "grow": "1.0"},
-    "Burst": {"material": "MI_FX_FlameDeep", "burst": 14, "life": (0.1, 0.18), "wide": (40, 70), "tall": (80, 140), "at": f"{OUT} * 20.0 + float3(0, 0, 20)",
-              "speed": f"{OUT} * (380.0 + rand(420.0)) + float3(0, 0, 80.0 + rand(160.0))", "drag": 6.0, "along": True, "colour": "float3(1.0, 0.62, 0.22) * (0.6 + rand(0.4))",
+    "Burst": {"material": "MI_FX_Flame", "burst": 14, "life": (0.1, 0.18), "wide": (36, 62), "tall": (60, 110), "at": f"{OUT} * 20.0 + float3(0, 0, 20)",
+              "speed": f"{OUT} * (380.0 + rand(420.0)) + float3(0, 0, 80.0 + rand(160.0))", "drag": 6.0, "along": True, "colour": f"{FIRE} * (0.7 + rand(0.4))",
               "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
-    "Smoke": {"material": "MI_FX_Murk", "burst": 34, "life": (1.4, 1.4), "wide": (120, 152), "tall": (108, 136), "at": f"{BALL} * 14.0 + {skills.on_the_floor('14.0')}",
-              "speed": f"{BALL} * 470.0", "drag": 4.2, "tilt": 180, "spin": 34, "colour": BLACK, "alpha": "saturate((1.4 - Particles.Age) / 0.6) + 0.0 * {age}",
+    "Smoke": {"material": "M_FX_Puff", "burst": 6, "life": (1.4, 1.4), "wide": (206, 236), "tall": (206, 236), "at": f"{PUFF} * 0.15 + {skills.on_the_floor('46.0')}",
+              "speed": f"{PUFF} * 3.2 + float3(0, 0, 186.0)", "drag": 3.0, "colour": "float3(0.062, 0.0605, 0.059) * (0.85 + rand(0.3))",
+              "alpha": f"saturate(({ENDS} - Particles.Age) / 0.6) + 0.0 * {{age}}",
               "grow": "0.45 + 0.55 * (1.0 - pow(1.0 - {age}, 5.0))", "behind": True},
     "Lumps": THROWN | {"material": "MI_FX_Chunk", "life": (0.8, 0.8), "colour": LIT, "alpha": "1.0 - 0.0 * {age}", "grow": f"step(Particles.Age, {LANDS})"},
     # ONE BOUNCE. IT IS THERE FROM THE START AND NOT SEEN before the lump has landed: a particle can only begin at one time for all of them.
@@ -289,7 +297,7 @@ SENTINEL_BACKFIRES = {
     "Slag": {"material": "MI_FX_Slag", "burst": 9, "after": BACKFIRES_AT, "life": (0.6, 1.1), "wide": (21, 48), "tall": (24, 57), "at": f"{AROUND} * 18.0",
              "speed": f"{AROUND} * (210.0 + rand(330.0)) + float3(0, 0, 190.0 + rand(210.0))", "drag": 0.7, "falls": -980, "tilt": 180, "spin": 560,
              "colour": CRUST, "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.8 * pow({age}, 5.0)"},
-    "Drops": {"material": "MI_FX_Splash", "burst": 36, "after": BACKFIRES_AT, "life": (0.45, 1.0), "wide": (8, 22), "tall": (20, 48), "at": f"{AROUND} * 12.0",
+    "Drops": DROPS | {"burst": 36, "after": BACKFIRES_AT, "life": (0.45, 1.0), "at": f"{AROUND} * 12.0",
               "speed": f"{AROUND} * (60.0 + rand(510.0)) + float3(0, 0, 140.0 + rand(210.0))", "drag": 0.8, "falls": -980, "along": True,
               "colour": MOLTEN, "alpha": "1.0 - 0.7 * pow({age}, 3.0)", "grow": "1.0 - 0.4 * {age}"},
     "Fire": {"material": "MI_FX_Flame", "burst": 8, "after": BACKFIRES_AT, "life": (0.12, 0.28), "wide": (48, 78), "tall": (81, 138), "at": f"{AROUND} * 12.0",

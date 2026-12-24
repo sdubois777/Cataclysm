@@ -1001,11 +1001,12 @@ a flame being turned down.
 
 **Smoke and dust are the exception, since 2026-12-24.** Eaten away, a soft cloud gets a hard, grainy edge, and from eight metres it
 looked like splashed paint. `MI_FX_Billow` thins out instead: its edge is as wide as the whole shape (`Softness` 1).
-`MI_FX_Murk` is the same cloud not seen through, for the one ball of smoke that is meant to be dense.
+`M_FX_Puff` is for the one ball of smoke that is meant to be dense: how much of it is there and how much light falls on it are two
+numbers of its picture, so its dark side does not become transparent.
 
 **How the project's own effects are built.** Four scripts, each of which only builds from nothing:
 `tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials,
-`tools/generate_matter_materials.py` four more of each (soft smoke, slag, splashes, cracks), and
+`tools/generate_matter_materials.py` six more of each (soft smoke, lit smoke, slag, drops, splashes, cracks), and
 `tools/generate_skill_effects.py` the systems, whose numbers can be read and changed there. The last one runs the
 engine's own Niagara tools from a script, without the open editor. `tools/run_editor_shares.py` runs a script that makes
 many things in up to three editors at once, as many as fit into the memory.

@@ -30,7 +30,7 @@ def tables(name, **beside):
 MATERIALS = tables("generate_effect_materials")
 MATTER = tables("generate_matter_materials")
 #: Every material an emitter can wear.
-WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES}
+WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES, **MATTER.WORDS}
 SKILLS = tables("generate_skill_effects")
 ENEMIES = tables("generate_enemy_effects", generate_skill_effects=SKILLS)
 EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()]
@@ -49,7 +49,7 @@ def at_number(text, number, age=0.0):
         __sub__ = lambda self, other: Many(a - b for a, b in zip(self, other, strict=True))
 
     allowed = {"float2": lambda *of: Many(of), "float3": lambda *of: Many(of), "frac": lambda of: of % 1.0, "step": lambda edge, of: float(of >= edge),
-               "saturate": lambda of: min(max(of, 0.0), 1.0), "cos": math.cos, "sin": math.sin, "sqrt": math.sqrt, "pow": pow}
+               "saturate": lambda of: min(max(of, 0.0), 1.0), "cos": math.cos, "abs": abs, "min": min, "sin": math.sin, "sqrt": math.sqrt, "pow": pow}
     return eval(words, {"__builtins__": {}}, allowed)  # noqa: S307 -- our own script's numbers
 
 
@@ -114,6 +114,7 @@ def test_siege_bolt_splashes_and_its_drops_are_dark_within_a_second():
     drops = [(at_number(strike["Spots"]["at"], n), at_number(strike["Spots"]["size"], n)) for n in range(strike["Spots"]["burst"])]
     assert all(3.0 <= side <= 25.0 and side <= long <= 25.0 for _, (side, long) in drops)
     assert max(long for _, (_, long) in drops) >= 20.0 and min(long for _, (_, long) in drops) <= 9.0
+    assert max(long / side for _, (side, long) in drops) <= 1.5, "round patches and no leaves"
     # Ahead along the shot's own way, and wider the farther out.
     assert strike["Spots"]["follows"] and sum(place[0] for place, _ in drops) / len(drops) >= 35.0 and min(place[0] for place, _ in drops) >= -10.0
     # The dark red that the material mixes is half the colour times itself: 0.26 is what the camera shows as 140.
@@ -131,9 +132,9 @@ def test_what_leaves_the_mouth_is_black_and_the_shot_lights_little_of_the_floor(
 def test_no_smoke_hides_a_person():
     """Soft, half see-through and gone after about half a second; where a shot strikes, below the knee, which is 50 cm high (2026-12-24)."""
     smoke = {(system, name): spec for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()
-             if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "MI_FX_Murk")}
+             if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "M_FX_Puff")}
     # THE MORTAR'S BALL IS THE EXCEPTION, by its approved line "thick smoke" (`test_the_mortar_leaves_nothing_burning`).
-    assert smoke.pop(("NS_Mortar_Strike", "Smoke"))["material"] == "MI_FX_Murk"
+    assert smoke.pop(("NS_Mortar_Strike", "Smoke"))["material"] == "M_FX_Puff"
     assert {spec["material"] for spec in smoke.values()} == {"MI_FX_Billow"} and MATTER.INSTANCES["MI_FX_Billow"][2]["Cover"] <= 0.6
     assert {at: spec["life"][1] for at, spec in smoke.items() if spec["life"][1] > 0.8} == {}
     for at in (("NS_Soulfire_Strike", "Smoke"), ("NS_SiegeBolt_Strike", "Dust")):
@@ -160,25 +161,56 @@ def test_what_burns_in_the_hand_is_gone_a_tenth_of_a_second_after_the_throw():
     assert max(spec["life"][1] for spec in hand.values() if "burst" in spec) <= 0.56
 
 
-def test_the_mortar_leaves_nothing_burning():
-    """The approved page: a black ball of burning pitch, one pale yellow flash, thick smoke."""
-    strike, flight = ENEMIES.SYSTEMS["NS_Mortar_Strike"], ENEMIES.SYSTEMS["NS_Mortar_Flight"]
-    dark = (ENEMIES.BLACK, ENEMIES.LIT)
-    assert max(spec["life"][1] for spec in strike.values() if spec["colour"] not in dark) <= 0.3
-    assert not [name for name, spec in strike.items() if spec.get("floor") or "rate" in spec]
-    assert strike["Flash"]["life"] == strike["Light"]["life"] == (0.05, 0.05) and strike["Flash"]["wide"][1] <= 520 / 3
-    # ONE DENSE BALL: 1.6 m across after 0.15 s and 2.6 m after 0.6, whole until 0.8 s and gone after 1.4.
-    ball = strike["Smoke"]
-    assert ball["burst"] >= 25 and "after" not in ball and ball["life"] == (1.4, 1.4) and MATTER.INSTANCES["MI_FX_Murk"][2]["Cover"] == 1.0
+def test_the_drops_of_slag_are_of_three_kinds_and_3_to_25_cm_long():
+    """`M_FX_Drop` chooses the kind; its sprite is a square, of which a lump fills three quarters and a thread the whole length."""
+    for system in ("NS_SiegeBolt_Flight", "NS_SiegeBolt_Strike", "NS_Sentinel_Backfires"):
+        drops = ENEMIES.SYSTEMS[system]["Drops"]
+        assert drops["material"] == "M_FX_Drop" and drops["wide"] == drops["tall"] == (1, 1) and drops["along"] and "tilt" not in drops
+        long = [at_number(drops["size"], n) for n in range(40)]
+        assert 5.0 <= min(long) <= 7.0 and 20.0 <= max(long) <= 25.0
 
-    def across(age):
-        far = 14.0 + float(re.search(r"\* (\d+\.\d)$", ball["speed"])[1]) * (1.0 - math.exp(-ball["drag"] * age)) / ball["drag"]
-        # A cloud of `MI_FX_Billow`'s picture is seen to about a third of its half width.
-        return 2.0 * far + 0.35 * sum(ball["wide"]) / 2.0 * (0.45 + 0.55 * (1.0 - (1.0 - age / 1.4) ** 5))
-    assert 145.0 <= across(0.15) <= 175.0 and 240.0 <= across(0.6) <= 290.0
-    alpha = [at_number(ball["alpha"].replace("{age}", "0.0"), 0, age) for age in (0.0, 0.79, 1.1, 1.4)]
-    assert alpha[:2] == [1.0, 1.0] and alpha[2] == pytest.approx(0.5) and alpha[3] == 0.0
+
+def test_the_mortar_leaves_nothing_burning():
+    """The approved page: a black ball of burning pitch, one flash, thick smoke. The coordinating session, 2026-12-24: in the orange of Siege
+    Bolt's hit, and pale only in a core of a fist."""
+    strike, flight = ENEMIES.SYSTEMS["NS_Mortar_Strike"], ENEMIES.SYSTEMS["NS_Mortar_Flight"]
+    assert max(spec["life"][1] for name, spec in strike.items() if name not in ("Smoke", "Lumps", "Hops")) <= 0.3
+    assert not [name for name, spec in strike.items() if spec.get("floor") or "rate" in spec]
+    assert strike["Flash"]["colour"] == ENEMIES.SYSTEMS["NS_SiegeBolt_Strike"]["Flash"]["colour"] and strike["Flash"]["wide"][1] <= 520 / 3
+    # Of a soft light a little less than half its width is seen.
+    assert strike["Core"]["life"] == (0.05, 0.05) and strike["Core"]["wide"][1] <= 30
     assert flight["Pitch"]["colour"] == ENEMIES.PITCH and flight["Shadow"]["floor"] and "User.Floor" in flight["Shadow"]["size"]
+
+
+def test_the_mortars_smoke_is_one_dense_ball_that_hides_the_legs():
+    """1.6 m across after 0.15 s and 2.6 m after 0.6, its middle 80 to 100 cm above the floor; whole until 0.8 s and gone after 1.4."""
+    ball = ENEMIES.SYSTEMS["NS_Mortar_Strike"]["Smoke"]
+    assert 5 <= ball["burst"] <= 7 and "after" not in ball and ball["life"] == (1.4, 1.4)
+    assert "tilt" not in ball and "spin" not in ball and "along" not in ball, "the light is drawn into its picture"
+    size = sum(ball["wide"]) / 2.0
+
+    def puffs(age):
+        """Where each stands above the floor, and how wide the cloud in its sprite is: 0.72 of it."""
+        gone = (1.0 - math.exp(-ball["drag"] * age)) / ball["drag"]
+        for number in range(ball["burst"]):
+            at, speed = at_number(ball["at"], number), at_number(ball["speed"], number)
+            x, y, z = (a + v * gone for a, v in zip(at, speed, strict=True))
+            yield (x, y, z + 100.0), 0.72 * size * (0.45 + 0.55 * (1.0 - (1.0 - age / 1.4) ** 5))
+
+    for age, least, most in ((0.15, 140.0, 180.0), (0.6, 235.0, 285.0)):
+        there = list(puffs(age))
+        assert least <= max(y + wide / 2 for (_, y, _), wide in there) - min(y - wide / 2 for (_, y, _), wide in there) <= most, age
+        # NO FLOOR IN THE MIDDLE: every place within a third of it lies in a puff.
+        for turn in range(12):
+            for far in (0.0, 0.33 * least / 2):
+                x, y = far * math.cos(turn / 12 * math.tau), far * math.sin(turn / 12 * math.tau)
+                assert min(math.hypot(px - x, py - y) / wide for (px, py, _), wide in there) <= 0.42, (age, turn)
+    middles = {age: sum(z for (_, _, z), _ in puffs(age)) / ball["burst"] for age in (0.0, 0.3, 0.6, 1.4)}
+    assert 80.0 <= middles[0.3] <= middles[0.6] <= 104.0 and 55.0 <= middles[1.4] - middles[0.0] <= 65.0
+    alphas = {age: [at_number(ball["alpha"].replace("{age}", "0.0"), number, age) for number in range(ball["burst"])] for age in (0.59, 1.0, 1.21, 1.4)}
+    assert set(alphas[0.59]) == {1.0} and set(alphas[1.4]) == {0.0}
+    # OUTSIDE FIRST: the one in the middle is the last.
+    assert [n for n, alpha in enumerate(alphas[1.21]) if alpha > 0.0] == [3] and max(alphas[1.0]) == alphas[1.0][3]
 
 
 def test_each_lump_of_the_mortar_lands_and_hops_once():
