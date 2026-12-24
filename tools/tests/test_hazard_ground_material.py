@@ -14,6 +14,7 @@ import pathlib
 import re
 
 import numpy as np
+import pytest
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -125,7 +126,10 @@ def test_the_edge_and_the_cracks_glow_in_about_a_third_of_their_length() -> None
     still = re.search(r"float Rim = .* \* smoothstep\(([\d.]+), ([\d.]+), Still\);", look)
     fire = re.search(r"float Fire = smoothstep\(([\d.]+), ([\d.]+), NoiseA \* NoiseB \* Gain\);", look)
     assert still and fire, "the glow of the edge and of the cracks is no longer limited by the noise"
-    noise = np.asarray(Image.open(ROOT / "game" / "SourceArt" / "Effects" / "T_FX_Noise.png").convert("L"), dtype=float)[::4, ::4].ravel() / 255
+    picture = ROOT / "game" / "SourceArt" / "Effects" / "T_FX_Noise.png"
+    if picture.read_bytes().startswith(b"version https://git-lfs"):
+        pytest.skip(f"{picture.name} is a Git LFS pointer in this checkout, not the picture")
+    noise = np.asarray(Image.open(picture).convert("L"), dtype=float)[::4, ::4].ravel() / 255
     other = np.random.default_rng(1).permutation(noise)
     edge = np.mean(noise > (float(still[1]) + float(still[2])) / 2)
     cracks = np.mean(noise * other * header_float("HazardGain") > (float(fire[1]) + float(fire[2])) / 2)

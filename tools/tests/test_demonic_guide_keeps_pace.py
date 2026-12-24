@@ -94,7 +94,8 @@ def test_a_guides_walk_comes_before_and_in_place_of_the_designed_speed() -> None
     guide = refresh.find("if (bGuidesThePlayerForTheFloorRule && GuideWalkSpeedCmPerSecond > 0.0f)")
     # SINCE ISSUE #2793 THE DESIGNED SPEED IS READ AS THE UNCOMMANDED BASE, and a commanded creature's base is its
     # commander's pace instead; the multipliers then apply to that base. The guide's branch comes before both.
-    designed = refresh.find("const float Base = WalkSpeedBaseCmPerSecond(DesignedWalkSpeedCmPerSecond);")
+    # SINCE 2026-12-24 THE DESIGNED SPEED IS ASKED FOR: a Hellhound that has noticed nobody prowls slower than it chases.
+    designed = refresh.find("const float Base = WalkSpeedBaseCmPerSecond(DesignedSpeedNowCmPerSecond());")
     # SINCE 2026-11-25 THE MULTIPLIERS ARE ONE CALL, which also drops every slow for a creature immune to Slow.
     # SINCE 2026-12-21 THE WHOLE IS HELD TO ITS COMMANDER'S PACE BESIDE A WALKING ONE (issue #3023), after the multipliers.
     multiplied = refresh.find(

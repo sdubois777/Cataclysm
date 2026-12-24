@@ -280,7 +280,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Lich | 1.0 s | `Anim_Attack4_Lich` | 1.00 s | 1.00 | Passes as authored, with nothing to spare |
 | Archer | 1.0 s | `Primary_Fire_Fast` | 0.60 s | 1.00 | Passes as authored |
 | Legionary | 1.0 s | `Melee_A_Fast` | 0.60 s | 1.00 | Passes as authored |
-| Hellhound | 1.1 s | `Bite_Left`, `Bite_Right` | 0.90 s | 1.00 | Passes as made |
+| Hellhound | 1.1 s | `Bite_Left` | 0.90 s | 1.00 | Passes as made; `Bite_Right` is as long |
 | Diver | 1.1 s | `Primary_Attack_A_Fast` | 1.40 s | **1.27** | Passes, sped up, under the 2.50 ceiling |
 | Brute | 1.2 s | `Attack_Melee_A` | 0.97 s | 1.00 | Passes as authored, by 0.23 s |
 | Rift Duelist | 1.2 s | `Anim_Attack3_Alien5Remake` | 0.40 s | 1.00 | Passes as authored |

@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
@@ -105,11 +106,12 @@ namespace CataclysmVoidEnchantmentCallsTest
 	double CallsApart(const FVector& One, const FVector& Other) { return FVector::Dist2D(One, Other); }
 }
 
+// The whole name stands at each test: `unreal_build.declared_tests()` reads the first text behind the class.
 #define CATACLYSM_VOID_CALLS_TEST(Class, Name) \
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, "Cataclysm.VoidEnchantmentCalls." Name, \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, \
 									 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsAppetiteTest, "AppetitesKillIsSeenGoingFromTheDeadToTheNextOne")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsAppetiteTest, "Cataclysm.VoidEnchantmentCalls.AppetitesKillIsSeenGoingFromTheDeadToTheNextOne")
 
 /** The kill of `CataclysmVoidDeathEnchantmentTests.cpp`. THE CONTROL: without the row nothing goes on. */
 bool FCataclysmVoidCallsAppetiteTest::RunTest(const FString&)
@@ -145,7 +147,7 @@ bool FCataclysmVoidCallsAppetiteTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsDragsTest, "WhatBeckonSwallowAndSnatchDragBecauseOfARowIsSeenBeingDragged")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsDragsTest, "Cataclysm.VoidEnchantmentCalls.WhatBeckonSwallowAndSnatchDragBecauseOfARowIsSeenBeingDragged")
 
 /**
  * Beckon's splintered one 8 m behind, Swallow's enemy 7 m ahead, and what Snatch brings to its user's feet. THE CONTROLS: a boss, which
@@ -218,7 +220,7 @@ bool FCataclysmVoidCallsDragsTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsPounceTest, "EveryLeapOfPounceIsSeenLeavingLandingAndHoldingAsTheFirstIs")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsPounceTest, "Cataclysm.VoidEnchantmentCalls.EveryLeapOfPounceIsSeenLeavingLandingAndHoldingAsTheFirstIs")
 
 /**
  * Three creatures 5 m apart, each leapt to in turn. BY A PLAYER CHARACTER: what holds a struck enemy is shown for a user that is a character.
@@ -269,7 +271,7 @@ bool FCataclysmVoidCallsPounceTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsRipAwayTest, "RipAwaysBlowSaysThatItTearsAnEyeOutOnlyWithItsRow")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsRipAwayTest, "Cataclysm.VoidEnchantmentCalls.RipAwaysBlowSaysThatItTearsAnEyeOutOnlyWithItsRow")
 
 bool FCataclysmVoidCallsRipAwayTest::RunTest(const FString&)
 {
@@ -296,7 +298,7 @@ bool FCataclysmVoidCallsRipAwayTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsFeedingDarkTest, "FeedingDarkIsSeenBitingOneThatFallsBelowHalfOnceAndOnlyWithItsRow")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsFeedingDarkTest, "Cataclysm.VoidEnchantmentCalls.FeedingDarkIsSeenBitingOneThatFallsBelowHalfOnceAndOnlyWithItsRow")
 
 bool FCataclysmVoidCallsFeedingDarkTest::RunTest(const FString&)
 {
@@ -326,7 +328,7 @@ bool FCataclysmVoidCallsFeedingDarkTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsGrownArmsTest, "TheArmsThatGrowWhereOneDiesInGraspingDarkAreSeenThereUntilItEnds")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsGrownArmsTest, "Cataclysm.VoidEnchantmentCalls.TheArmsThatGrowWhereOneDiesInGraspingDarkAreSeenThereUntilItEnds")
 
 bool FCataclysmVoidCallsGrownArmsTest::RunTest(const FString&)
 {
@@ -365,7 +367,7 @@ bool FCataclysmVoidCallsGrownArmsTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsBoundTest, "WhomCrackTogetherBindsWearsItForThreeSecondsAndAHitIsSeenRunningToTheOthers")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsBoundTest, "Cataclysm.VoidEnchantmentCalls.WhomCrackTogetherBindsWearsItForThreeSecondsAndAHitIsSeenRunningToTheOthers")
 
 /** A player character, whose hits are announced as they are in play. Eight are struck and six bound. */
 bool FCataclysmVoidCallsBoundTest::RunTest(const FString&)
@@ -424,7 +426,7 @@ bool FCataclysmVoidCallsBoundTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsManyArmsTest, "ThePointManyArmsComesOutOfIsSeenForTheWholeUse")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsManyArmsTest, "Cataclysm.VoidEnchantmentCalls.ThePointManyArmsComesOutOfIsSeenForTheWholeUse")
 
 bool FCataclysmVoidCallsManyArmsTest::RunTest(const FString&)
 {
@@ -463,7 +465,7 @@ bool FCataclysmVoidCallsManyArmsTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsUnderTest, "DraggedUnderIsSeenGoingDownThenWhereItWillComeUpAndThenComingUp")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsUnderTest, "Cataclysm.VoidEnchantmentCalls.DraggedUnderIsSeenGoingDownThenWhereItWillComeUpAndThenComingUp")
 
 /** Held, turned to another side, and let go before a wall. */
 bool FCataclysmVoidCallsUnderTest::RunTest(const FString&)
@@ -523,7 +525,7 @@ bool FCataclysmVoidCallsUnderTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsWaitingArmsTest, "SnatchsWaitingArmsAreSeenUntilTheySeizeOneOrTheirTimeOrTheirFloorIsOver")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsWaitingArmsTest, "Cataclysm.VoidEnchantmentCalls.SnatchsWaitingArmsAreSeenUntilTheySeizeOneOrTheirTimeOrTheirFloorIsOver")
 
 bool FCataclysmVoidCallsWaitingArmsTest::RunTest(const FString&)
 {
@@ -580,7 +582,7 @@ bool FCataclysmVoidCallsWaitingArmsTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsFrightensTest, "SwallowsKillIsSeenFrighteningOnceAndOnlyWhenSomebodyRuns")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsFrightensTest, "Cataclysm.VoidEnchantmentCalls.SwallowsKillIsSeenFrighteningOnceAndOnlyWhenSomebodyRuns")
 
 bool FCataclysmVoidCallsFrightensTest::RunTest(const FString&)
 {
@@ -613,7 +615,7 @@ bool FCataclysmVoidCallsFrightensTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsThrownTest, "WhomBeckonThrowsIsSeenThrownAndWhomItDragsIsNot")
+CATACLYSM_VOID_CALLS_TEST(FCataclysmVoidCallsThrownTest, "Cataclysm.VoidEnchantmentCalls.WhomBeckonThrowsIsSeenThrownAndWhomItDragsIsNot")
 
 bool FCataclysmVoidCallsThrownTest::RunTest(const FString&)
 {
