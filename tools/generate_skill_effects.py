@@ -1,6 +1,7 @@
 """Build our own skill effects, one for each entry of `SYSTEMS`.
 
-    python tools/run_editor_python.py --allow-rendering tools/generate_skill_effects.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_skill_effects.py     # one editor, once
+    python tools/run_editor_shares.py --allow-rendering tools/generate_skill_effects.py     # up to three, until all are made
 
 It has been run on Unreal 5.9 with `--allow-rendering` only (2026-12-22 and 2026-12-23), so keep the flag.
 
@@ -28,6 +29,7 @@ NS_Body_Glow is made for a body 180 cm high, with its middle at the body's middl
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sys
 import time
@@ -2244,6 +2246,23 @@ class System:
 MOST_IN_ONE_EDITOR = 4
 MOST_EMITTERS_BESIDE_OTHERS = 6
 GOES_ON = "More effects are still to be made: start this script again. Left: "
+#: The folder in which several editors say what each of them makes (`tools/run_editor_shares.py`), "" when one runs alone.
+CLAIMS = os.environ.get("CATACLYSM_CLAIMS", "")
+
+
+def is_claimed(name: str) -> bool:
+    return bool(CLAIMS) and (pathlib.Path(CLAIMS) / name).exists()
+
+
+def claim(name: str) -> bool:
+    """Take this effect, or answer False because another editor was first. Mode "x" lets only one make the file."""
+    if not CLAIMS:
+        return True
+    try:
+        (pathlib.Path(CLAIMS) / name).open("x").close()
+    except FileExistsError:
+        return False
+    return True
 
 
 def build() -> None:
@@ -2253,11 +2272,14 @@ def build() -> None:
         if unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{name}"):
             unreal.log(f"{name} is there already.")
             continue
+        if is_claimed(name):
+            continue
         large = len(emitters) > MOST_EMITTERS_BESIDE_OTHERS
+        # LEFT FOR ANOTHER START. A smaller one further down may still be made here, so this goes on looking.
         if full or made == MOST_IN_ONE_EDITOR or (made and large):
-            left = sum(not unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{one}") for one in SYSTEMS)
-            unreal.log(f"{GOES_ON}{left}")
-            return
+            continue
+        if not claim(name):
+            continue
         system = System(name)
         for emitter, spec in emitters.items():
             system.emitter(emitter, spec)
@@ -2270,6 +2292,9 @@ def build() -> None:
         made += 1
         full = large
         unreal.SystemLibrary.execute_console_command(None, "obj gc")
+    left = sum(not is_claimed(one) and not unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{one}") for one in SYSTEMS)
+    if left:
+        unreal.log(f"{GOES_ON}{left}")
 
 
 if __name__ == "__main__":

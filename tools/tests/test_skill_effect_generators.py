@@ -212,14 +212,25 @@ def test_the_game_plays_only_systems_the_script_builds():
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
 
 
-def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_left(monkeypatch):
-    """Ten are missing and the sixth has seven emitters: it is made alone, and only the last start says nothing."""
+@pytest.mark.parametrize("claims", (False, True))
+def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_left(monkeypatch, tmp_path, claims):
+    """Ten are missing and the sixth has seven emitters: it is made alone, and only the last start says nothing.
+
+    With claims, two more are missing that other editors have taken: they are neither made nor counted, and what is made
+    here is taken first.
+    """
     systems = {f"NS_{number}": dict.fromkeys(range(7 if number == 5 else 6)) for number in range(12)}
     there = {"NS_10", "NS_11"}
     said, swept = [], []
+    if claims:
+        systems.update({"NS_12": {}, "NS_13": {}})
+        (tmp_path / "NS_12").touch()
+        (tmp_path / "NS_13").touch()
+        monkeypatch.setattr(EFFECTS, "CLAIMS", str(tmp_path))
 
     class Made:
         def __init__(self, name):
+            assert (tmp_path / name).exists() == claims
             self.name = name
 
         def emitter(self, *_):
@@ -244,7 +255,7 @@ def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_le
         EFFECTS.build()
         counts.append(len(there) - before)
         more.append([line.removeprefix(EFFECTS.GOES_ON) for line in said if line.startswith(EFFECTS.GOES_ON)])
-    assert counts == [4, 1, 1, 4] and more == [["6"], ["5"], ["4"], []]
+    assert counts == [4, 4, 1, 1] and more == [["6"], ["2"], ["1"], []]
     assert swept == ["obj gc"] * 10
 
 
