@@ -5,6 +5,7 @@
 
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "Animation/AnimSequence.h"
@@ -233,6 +234,19 @@ TArray<TWeakObjectPtr<UPrimitiveComponent>> FCataclysmSkillBodies::Hide(const AC
 {
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> Hidden;
 	TInlineComponentArray<UMeshComponent*> Parts(&Body);
+	// AND THE STONE A SKILL HAS GROWN ON IT, which is an actor of its own whose plates hang on the body's bones (Unbroken).
+	if (Body.GetMesh())
+	{
+		TArray<USceneComponent*> OnItsBones;
+		Body.GetMesh()->GetChildrenComponents(/*bIncludeAllDescendants=*/true, OnItsBones);
+		for (USceneComponent* const One : OnItsBones)
+		{
+			if (UMeshComponent* const Plate = Cast<UMeshComponent>(One); Plate && Cast<ACataclysmSkillModel>(Plate->GetOwner()))
+			{
+				Parts.Add(Plate);
+			}
+		}
+	}
 	for (UMeshComponent* Part : Parts)
 	{
 		// WHAT SOMETHING ELSE HAS HIDDEN IS LEFT ALONE, so that showing the rest again never shows it. A hand that has just thrown its weapon
@@ -394,10 +408,11 @@ float FCataclysmSkillBodies::StrikingEndCm(const UStaticMeshComponent& Weapon)
 	return static_cast<float>(Whole.Max.Z - Hand > Hand - Whole.Min.Z ? Whole.Max.Z - Hand : Whole.Min.Z - Hand);
 }
 
-UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds)
+UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds,
+															FName HeldFor)
 {
 	const FWeaponHeat* Row = WeaponHeatOf(SkillRow);
-	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, SkillRow) : nullptr;
+	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, HeldFor.IsNone() ? SkillRow : HeldFor) : nullptr;
 	UWorld* World = Body.GetWorld();
 	UMaterialInterface* Material = Weapon && World ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
 	if (!Material)

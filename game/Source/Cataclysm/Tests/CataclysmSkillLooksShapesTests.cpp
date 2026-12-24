@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
@@ -30,6 +31,7 @@
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Animation/AnimInstance.h"
@@ -49,6 +51,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestLooks.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -2385,6 +2388,38 @@ bool FCataclysmLooksModelPlacesTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksHiddenStoneTest, "Cataclysm.SkillLooksShapes.TheStoneOnABodyIsHiddenWithItAndNothingElseThatHangsThere")
+
+bool FCataclysmLooksHiddenStoneTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FUser User(World, TEXT("Greatsword"));
+	ACataclysmSkillModel* const Stone = World->SpawnActor<ACataclysmSkillModel>();
+	ACataclysmEnemyCharacter* const Clings = EnemyAt(World, FVector(M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up"), User.Character && User.Character->GetMesh() && Stone && Clings))
+	{
+		return false;
+	}
+	const auto HangOn = [&User](AActor* Whose)
+	{
+		UStaticMeshComponent* const Made = NewObject<UStaticMeshComponent>(Whose);
+		Made->SetupAttachment(User.Character->GetMesh());
+		Made->RegisterComponent();
+		return Made;
+	};
+	const UStaticMeshComponent* const Plate = HangOn(Stone);
+	const UStaticMeshComponent* const Another = HangOn(Clings);
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> Hidden = FCataclysmSkillBodies::Hide(*User.Character);
+	TestTrue(TEXT("CONTROL: the body is hidden"), User.Character->GetMesh()->bHiddenInGame);
+	TestTrue(TEXT("**ITS STONE IS HIDDEN WITH IT**"), Plate->bHiddenInGame);
+	TestFalse(TEXT("an enemy that hangs on it is not"), Another->bHiddenInGame);
+	FCataclysmSkillBodies::Show(Hidden);
+	TestFalse(TEXT("**AND SEEN AGAIN WITH IT**"), Plate->bHiddenInGame);
+	return true;
+}
+
 // ==========================================================================
 // What the Sword and the Staff needed first, 2026-12-23: fire taken, fire that leaps, a creature that strikes by order, and one that is taken
 // ==========================================================================
@@ -2516,8 +2551,12 @@ bool FCataclysmLooksIntoOneTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillLooksShapesTest;
 	const TCHAR* const Extinction = TEXT("Demonic_Sword_Ultimate");
-	for (const bool bIntoOne : {false, true})
+	enum class EHow { Each, IntoOne, IntoOneThatEvades };
+	for (const EHow How : {EHow::Each, EHow::IntoOne, EHow::IntoOneThatEvades})
 	{
+		const bool bIntoOne = How != EHow::Each;
+		const bool bEvades = How == EHow::IntoOneThatEvades;
+		const CataclysmTestWorld::FScopedEvasionRoll Rolls(bEvades ? 0.0f : 99.9f);
 		FSkillInUse Scene(TEXT("Sword"), Extinction,
 						  bIntoOne ? TArray<TPair<const TCHAR*, float>>{{UCataclysmSkillTemplate::ConsumedIntoOneEnemyStat, 1.0f}}
 								   : TArray<TPair<const TCHAR*, float>>());
@@ -2532,6 +2571,10 @@ bool FCataclysmLooksIntoOneTest::RunTest(const FString&)
 		for (const ACataclysmEnemyCharacter* const One : Weak)
 		{
 			UCataclysmTargeting::AbilitySystemOf(One)->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 5000000.0f);
+		}
+		if (bEvades && !TestTrue(TEXT("set-up: the strongest evades"), CataclysmTestLooks::MakeItEvade(Strong)))
+		{
+			return false;
 		}
 		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, Strong->GetActorLocation())))
 		{
@@ -2548,8 +2591,13 @@ bool FCataclysmLooksIntoOneTest::RunTest(const FString&)
 			TestEqual(TEXT("CONTROL: and no fire flies to another"), Leaps.Num() + Large.Num(), 0);
 			continue;
 		}
-		TestTrue(TEXT("**ONLY THE ONE WITH THE MOST HEALTH IS SEEN STRUCK**"), OnlyOn(Struck, Strong));
 		TestEqual(TEXT("**THE FIRES OF THE OTHERS FLY TO IT**"), Leaps.Num(), 2);
+		if (bEvades)
+		{
+			TestEqual(TEXT("**AND NOTHING BURSTS ON ONE THAT EVADES THEM**"), Struck.Num() + Large.Num(), 0);
+			continue;
+		}
+		TestTrue(TEXT("**ONLY THE ONE WITH THE MOST HEALTH IS SEEN STRUCK**"), OnlyOn(Struck, Strong));
 		TestFalse(TEXT("to no other"), Leaps.ContainsByPredicate([Strong](const auto& One) { return One.Body.Get() != Strong; }));
 		TestTrue(TEXT("and one large burst follows there"), OnlyOn(Large, Strong));
 	}
@@ -2628,6 +2676,10 @@ bool FCataclysmLooksCompelTest::RunTest(const FString&)
 		ACataclysmEnemyCharacter* const Mine = Scene.Its ? CommandedAt(Scene, FVector(0.0f, 6.0f * M, 0.0f)) : nullptr;
 		ACataclysmEnemyCharacter* const First = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
 		ACataclysmEnemyCharacter* const Second = EnemyAt(Scene.World, FVector(8.0f * M, -5.0f * M, 0.0f));
+		if (Mine)
+		{
+			Mine->SetAttackDamage(50.0f);
+		}
 		if (!TestTrue(TEXT("set-up: Compel, a creature of the user's and two enemies"), Mine && First && Second)
 			|| !TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, First->GetActorLocation())))
 		{
@@ -2661,6 +2713,112 @@ bool FCataclysmLooksCompelTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksObeyedTest, "Cataclysm.SkillLooksShapes.AnOrderedBlowIsSeenWhenItLandsAndNeverWhenItDoesNot")
+
+/** A Brute's blow waits for its swing. Its picture comes with the blow, and there is none for a blow that is dropped or evaded. */
+bool FCataclysmLooksObeyedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Compel = TEXT("Demonic_Staff_Heavy");
+	enum class EBlow { Lands, IsDropped, IsEvaded, IsItsOwn };
+	for (const EBlow Blow : {EBlow::Lands, EBlow::IsDropped, EBlow::IsEvaded, EBlow::IsItsOwn})
+	{
+		const CataclysmTestWorld::FScopedEvasionRoll Rolls(Blow == EBlow::IsEvaded ? 0.0f : 99.9f);
+		FSkillInUse Scene(TEXT("Staff"), Compel);
+		Give(Scene.Answer, Compel, {EMoment::Ordered}, ESize::Length);
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmBruteCharacter* const Brute =
+			Scene.World->SpawnActor<ACataclysmBruteCharacter>(FVector(0.0f, 6.0f * M, 0.0f), FRotator::ZeroRotator, Spawn);
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Compel, a Brute and an enemy"), Scene.Its && Brute && Enemy))
+		{
+			return false;
+		}
+		Brute->AutoPossessAI = EAutoPossessAI::Disabled;
+		Brute->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Brute->SetAttackDamage(50.0f);
+		if (!TestTrue(TEXT("set-up: the Brute is the user's"), UCataclysmCommand::Subjugate(Scene.User.Character, Brute))
+			|| (Blow == EBlow::IsEvaded && !TestTrue(TEXT("set-up: the enemy evades"), CataclysmTestLooks::MakeItEvade(Enemy))))
+		{
+			return false;
+		}
+		if (Blow == EBlow::IsItsOwn)
+		{
+			Brute->AttackTarget(Enemy);
+		}
+		else
+		{
+			TestTrue(TEXT("set-up: Compel is used"), Scene.User.UseAimedAt(*Scene.Its, Enemy->GetActorLocation()));
+			for (int32 Step = 0; Step < 40 && Scene.Its->CommandedStrikes == 0; ++Step)
+			{
+				CataclysmTestWorld::RunClock(Scene.World, 0.05f);
+				Fly(Scene.World, 0.05f);
+			}
+			TestEqual(TEXT("set-up: one creature is ordered"), Scene.Its->CommandedStrikes, 1);
+		}
+		TestTrue(TEXT("set-up: its blow waits for its swing"), Brute->HasPendingBasicAttack());
+		TestEqual(TEXT("**NOTHING IS SEEN BEFORE THE BLOW**"), Scene.At(EMoment::Ordered).Num(), 0);
+		if (Blow == EBlow::IsDropped)
+		{
+			Brute->ForgetPendingBasicAttack();
+		}
+		CataclysmTestWorld::RunClock(Scene.World, ACataclysmBruteCharacter::SwingStrikeSeconds + 0.1f);
+		// ITS OWN SWING MAY MISS from six metres away, which is as good: nothing is ordered.
+		Brute->LandPendingBasicAttack();
+		const auto Seen = Scene.At(EMoment::Ordered);
+		if (Blow == EBlow::Lands)
+		{
+			TestTrue(TEXT("**ONE THAT LANDS IS SEEN**, once"), OnlyOn(Seen, Enemy));
+		}
+		else
+		{
+			TestEqual(Blow == EBlow::IsDropped  ? TEXT("**ONE THAT IS DROPPED IS NOT**")
+					  : Blow == EBlow::IsEvaded ? TEXT("**NOR ONE THAT IS EVADED**")
+												: TEXT("nor one it strikes by itself"),
+					  Seen.Num(), 0);
+		}
+		TestFalse(TEXT("and no later strike obeys that order"), Brute->StrikesByOrderOf.IsValid() || Brute->HasPendingBasicAttack());
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksMarkTest, "Cataclysm.SkillLooksShapes.ASkillWithoutALookForItsBlowLeavesTheMarkOfItsTypeOrKeepsTheBurst")
+
+/** Held Fast's own looks are rings and a spearhead over who is pinned. Its skill enchantment strikes everybody within five metres. */
+bool FCataclysmLooksMarkTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const HeldFast = TEXT("Demonic_Spear_Support");
+	enum class EHas { NoLookForABlow, TheTypesMark, ItsOwn };
+	for (const EHas Has : {EHas::NoLookForABlow, EHas::TheTypesMark, EHas::ItsOwn})
+	{
+		FSkillInUse Scene(TEXT("Spear"), HeldFast);
+		Give(Scene.Answer, HeldFast, {EMoment::While, EMoment::Pinned}, ESize::Body);
+		if (Has != EHas::NoLookForABlow)
+		{
+			Give(Scene.Answer, *AnyDemonic.ToString(), {EMoment::StruckAgain}, ESize::Body);
+		}
+		if (Has == EHas::ItsOwn)
+		{
+			Give(Scene.Answer, HeldFast, {EMoment::Hit}, ESize::Body);
+		}
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(3.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: Held Fast and an enemy"), Scene.Its && Enemy))
+		{
+			return false;
+		}
+		TestTrue(TEXT("CONTROL: it has looks of its own"), Scene.Its->DrawsItsOwnEffects());
+		TestEqual(Has == EHas::NoLookForABlow ? TEXT("**WITH NONE FOR A BLOW IT KEEPS THE GENERAL BURST**") : TEXT("with one it does not"),
+				  Scene.Its->ShowsWhomItStrikes(), Has != EHas::NoLookForABlow);
+		Scene.Its->DrawWhomAnAddedStrikeHit({Enemy}, FVector::ZeroVector);
+		TestEqual(TEXT("**THE MARK OF ITS TYPE, only when it has none of its own**"), AskedOf(Scene.Answer, AnyDemonic, EMoment::StruckAgain).Num(),
+				  Has == EHas::TheTypesMark ? 1 : 0);
+		TestEqual(TEXT("and its own when it has one"), Scene.At(EMoment::Hit).Num(), Has == EHas::ItsOwn ? 1 : 0);
+	}
+	return true;
+}
+
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksTakenTest, "Cataclysm.SkillLooksShapes.ATakenCreatureShowsWhoseItIsDarkWhileItsOldPackSparesItAndNoLongerThanItIs")
 
 bool FCataclysmLooksTakenTest::RunTest(const FString&)
@@ -2685,22 +2843,58 @@ bool FCataclysmLooksTakenTest::RunTest(const FString&)
 		}
 		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
 		if (!TestTrue(TEXT("set-up: it is taken"), UCataclysmCommand::CommanderOf(Enemy) == Scene.User.Character)
-			|| !TestTrue(TEXT("**IT SHOWS WHOSE IT IS**, once"), OnlyOn(Scene.At(EMoment::Commanded), Enemy))
-			|| !TestTrue(TEXT("and as strongly as it should"), Scene.Answer.Strengths.Num() >= 1))
+			|| !TestTrue(TEXT("**IT SHOWS WHOSE IT IS**, once"), OnlyOn(Scene.At(EMoment::Commanded), Enemy)))
 		{
 			return false;
 		}
-		TestEqual(bSpared ? TEXT("**DARK WHILE ITS OLD PACK SPARES IT**") : TEXT("bright at once"), Scene.Answer.Strengths[0], bSpared ? 0.0f : 1.0f);
+		TestEqual(bSpared ? TEXT("**DARK FROM ITS FIRST PICTURE ON WHILE ITS OLD PACK SPARES IT**") : TEXT("bright at once"),
+				  Scene.At(EMoment::Commanded)[0].Strength, bSpared ? 0.0f : 1.0f);
 		FCataclysmSkillVisuals::BeginOnTheCommanded(*Scene.User.Character, *Enemy);
 		CataclysmTestWorld::RunClock(Scene.World, 9.0f);
 		TestEqual(TEXT("asked again it does not begin again"), Scene.At(EMoment::Commanded).Num(), 1);
-		TestEqual(TEXT("**AFTER THE EIGHT SECONDS IT IS BRIGHT**"), Scene.Answer.Strengths.Last(), 1.0f);
-		TestEqual(TEXT("told only when that changes"), Scene.Answer.Strengths.Num(), bSpared ? 2 : 1);
+		TestEqual(TEXT("told only when that changes"), Scene.Answer.Strengths.Num(), bSpared ? 1 : 0);
+		TestTrue(TEXT("**AFTER THE EIGHT SECONDS IT IS BRIGHT**"), !bSpared || (!Scene.Answer.Strengths.IsEmpty() && Scene.Answer.Strengths.Last() == 1.0f));
 		TestTrue(TEXT("CONTROL: it still shows whose it is"), Enemy->ShownAsCommandedBy == Scene.User.Character);
 		Enemy->SetOwner(nullptr);
 		CataclysmTestWorld::RunClock(Scene.World, 0.5f);
 		TestFalse(TEXT("**AND NO LONGER WHEN IT IS NOBODY'S**"), Enemy->ShownAsCommandedBy.IsValid());
 	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksManyTakenTest, "Cataclysm.SkillLooksShapes.OneMoreTakenCreatureThanMayShowItWaitsAndTakesItFromNobody")
+
+bool FCataclysmLooksManyTakenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Subjugate = TEXT("Demonic_Staff_Ultimate");
+	TestEqual(TEXT("**TWELVE MAY IN THE GAME**"), FCataclysmSkillVisuals::MostAtOnce(Subjugate, EMoment::Commanded), 12);
+	FSkillInUse Scene(TEXT("Staff"), Subjugate);
+	Scene.Answer.InPlaceOfTheTable.Add({Subjugate, EMoment::Commanded, TEXT("/Game/None.None"), ESize::Body, 100.0f, 1});
+	ACataclysmEnemyCharacter* const First = Scene.Its ? CommandedAt(Scene, FVector(3.0f * M, 0.0f, 0.0f)) : nullptr;
+	ACataclysmEnemyCharacter* const Second = Scene.Its ? CommandedAt(Scene, FVector(6.0f * M, 0.0f, 0.0f)) : nullptr;
+	if (!TestTrue(TEXT("set-up: two creatures of the user's"), First && Second))
+	{
+		return false;
+	}
+	const auto AskForBoth = [&]()
+	{
+		for (ACataclysmEnemyCharacter* const One : {First, Second})
+		{
+			if (UCataclysmCommand::CommanderOf(One) == Scene.User.Character)
+			{
+				One->TakenBySkillRow = Subjugate;
+				FCataclysmSkillVisuals::BeginOnTheCommanded(*Scene.User.Character, *One);
+			}
+		}
+	};
+	AskForBoth();
+	AskForBoth();
+	TestTrue(TEXT("**THE FIRST KEEPS IT**"), OnlyOn(Scene.At(EMoment::Commanded), First));
+	First->SetOwner(nullptr);
+	CataclysmTestWorld::RunClock(Scene.World, 0.5f);
+	AskForBoth();
+	TestTrue(TEXT("**AND THE SECOND HAS IT WHEN THAT ONE IS NOBODY'S**"), Second->ShownAsCommandedBy == Scene.User.Character);
 	return true;
 }
 
@@ -2710,6 +2904,7 @@ bool FCataclysmLooksQuarryTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillLooksShapesTest;
 	const TCHAR* const Quarry = TEXT("Demonic_Staff_Support");
+	TestEqual(TEXT("**TWELVE MAY GO AND TWELVE COME IN ONE FRAME**, with one effect"), FCataclysmSkillVisuals::MostAtOnce(Quarry, EMoment::Arrive), 24);
 	FSkillInUse Scene(TEXT("Staff"), Quarry, {{UCataclysmDebuffSkill::QuarryBringsCommandedStat, 1.0f}});
 	Give(Scene.Answer, Quarry, {EMoment::Leave, EMoment::Arrive, EMoment::Cursed}, ESize::Body);
 	Give(Scene.Answer, Quarry, {EMoment::TornFree}, ESize::Length);

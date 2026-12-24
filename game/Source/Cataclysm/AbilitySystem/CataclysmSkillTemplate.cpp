@@ -505,7 +505,42 @@ void UCataclysmSkillTemplate::DrawAnAddedStep(const FVector& From, const AActor&
 	}
 	const FVector There = Struck.GetActorLocation();
 	DrawItsOwnEffects(ECataclysmVisualMoment::Way, From, Avatar()->GetActorLocation(), &Struck);
-	DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There, &Struck);
+	if (!DrawAMarkOn(Struck))
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There, &Struck);
+	}
+}
+
+bool UCataclysmSkillTemplate::ShowsWhomItStrikes() const
+{
+	return DrawsItsOwnEffects()
+		&& (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Hit)
+			|| FCataclysmSkillVisuals::HasForAnyStrike(Avatar(), ECataclysmVisualMoment::StruckAgain, TypeItsEffectsAreDrawnAs()));
+}
+
+bool UCataclysmSkillTemplate::DrawAMarkOn(const AActor& Struck) const
+{
+	return Avatar() && DrawsItsOwnEffects() && !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Hit)
+		&& FCataclysmSkillVisuals::PlayForAnyStrike(Avatar(), ECataclysmVisualMoment::StruckAgain, Struck.GetActorLocation(), CastOrigin(),
+													0.0f, &Struck, TypeItsEffectsAreDrawnAs());
+}
+
+void UCataclysmSkillTemplate::DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const
+{
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Hit))
+	{
+		DrawOnTheStruck(Struck, At);
+		return;
+	}
+	for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Struck, At, CataclysmSkillVisualRows::StruckAtOnce))
+	{
+		DrawAMarkOn(*One);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawAnObeyedBlow(const AActor& Striker, const AActor& Struck) const
+{
+	DrawItsOwnEffects(ECataclysmVisualMoment::Ordered, Striker.GetActorLocation(), Struck.GetActorLocation(), &Struck);
 }
 
 void UCataclysmSkillTemplate::DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm,
@@ -3910,7 +3945,12 @@ int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeAmong(const TArray<AActo
 			//
 			// A THRALL STRIKES AS A RULE ORDERS IT, issue #783: its blow waits for its swing and is not measured
 			// against reach when it lands, which is "wherever it happens to be standing" kept true.
+			//
+			// AND THE PLAYER SEES WHICH CREATURE STRUCK, from across the room too, WHEN ITS BLOW LANDS and not when it is ordered:
+			// "your creatures' blows land there with the same fire" (ruled by the coordinating session 2026-12-23).
 			AActor* const Target = NextToStrike();
+			const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(Body->StrikesByOrderOf,
+																				  TWeakObjectPtr<const UCataclysmSkillTemplate>(this));
 			if (ACataclysmEnemyCharacter* Thrall = Cast<ACataclysmEnemyCharacter>(Body))
 			{
 				Thrall->StrikeAsARuleOrders(Target);
@@ -3920,11 +3960,6 @@ int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeAmong(const TArray<AActo
 				Body->AttackTarget(Target);
 			}
 			++CommandedStrikes;
-			// AND THE PLAYER SEES WHICH CREATURE STRUCK, from across the room too. As many as a blow shows at once.
-			if (IsValid(Target) && CommandedStrikes <= CataclysmSkillVisualRows::StruckAtOnce)
-			{
-				DrawItsOwnEffects(ECataclysmVisualMoment::Ordered, Striker->GetActorLocation(), Target->GetActorLocation(), Target);
-			}
 		}
 	}
 

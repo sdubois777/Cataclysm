@@ -12683,7 +12683,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 																: 1;
 				// SEEN AS THE SKILL THE ROW NAMES, and then without the general burst: the Lunge enchantment's second step.
 				const UCataclysmSkillTemplate* const SeenAs = Action.bDashToStrongestAndStrike ? SkillARowNames(Action) : nullptr;
-				const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(SeenAs && SeenAs->DrawsItsOwnEffects(), Struck);
+				const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(SeenAs && SeenAs->ShowsWhomItStrikes(), Struck);
 				for (int32 Strike = 0; Strike < Strikes && !UCataclysmSkillEffects::IsDead(Struck); ++Strike)
 				{
 					UCataclysmSkillEffects::ApplyHit(Self, Struck, Action.Percent, FGameplayTagContainer(), Delivery);
@@ -15262,9 +15262,9 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 	{
 		return;
 	}
-	// WHOM ITS BLOWS LAND ON SHOWS THE HIT OF THE SKILL THE ROW NAMES, one that has looks of its own, and then not the general burst as well.
+	// WHOM ITS BLOWS LAND ON SHOWS THE HIT OF THE SKILL THE ROW NAMES, or the mark of its damage type, and then not the general burst as well.
 	const UCataclysmSkillTemplate* const SeenAs = SkillARowNames(Action);
-	const bool bOwnLook = SeenAs && SeenAs->DrawsItsOwnEffects();
+	const bool bOwnLook = SeenAs && SeenAs->ShowsWhomItStrikes();
 	// AND ONE ALONG A LINE, sized the same way: Seismic Slam (the War trees' engine slice E2, 2026-11-27). Its own search,
 	// from the wearer along the way it faces, 2 metres wide; nothing below is asked of it.
 	if (Action.Nearby == ECataclysmNearbyAction::SmiteLineByHit)

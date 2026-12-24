@@ -3358,6 +3358,9 @@ private:
 	 *  in the gap is simply not hit. Issue #783. */
 	TWeakObjectPtr<AActor> PendingBasicAttackTarget;
 
+	/** The skill whose order that blow obeys, or null (`StrikesByOrderOf`). */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> PendingBasicAttackByOrderOf;
+
 	/**
 	 * Whether the waiting blow misses a target that has left this creature's
 	 * reach by the time it lands.

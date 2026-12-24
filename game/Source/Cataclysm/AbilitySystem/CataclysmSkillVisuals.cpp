@@ -951,7 +951,7 @@ void FCataclysmSkillVisuals::BeginOnTheCommanded(const AActor& Commander, ACatac
 	{
 		return;
 	}
-	// ITS SKILL'S DAMAGE TYPE IS THE FIRST WORD OF ITS ROW. A creature no skill took (Dominion) has no row.
+	// ITS SKILL'S DAMAGE TYPE IS THE FIRST WORD OF ITS ROW. A creature no skill took (Dominion) has no row, and `AnyStrike` has no look for it.
 	FString Type;
 	FString Rest;
 	Taken.TakenBySkillRow.ToString().Split(TEXT("_"), &Type, &Rest);
@@ -961,26 +961,37 @@ void FCataclysmSkillVisuals::BeginOnTheCommanded(const AActor& Commander, ACatac
 	{
 		return;
 	}
-	const TArray<TWeakObjectPtr<UObject>> Shown = BeginLasting(&Taken, Row, Drawn, ECataclysmVisualMoment::Commanded);
+	// NO MORE THAN MAY SHOW IT AT ONCE: one more would take it from the oldest, which would ask for it again, and so on for ever.
+	int32 ShowIt = 0;
+	for (const AActor* One : UCataclysmCommand::ThingsCommandedBy(&Commander))
+	{
+		const ACataclysmEnemyCharacter* const Other = Cast<ACataclysmEnemyCharacter>(One);
+		ShowIt += Other && Other->ShownAsCommandedBy == &Commander ? 1 : 0;
+	}
+	if (ShowIt >= MostAtOnce(Row, ECataclysmVisualMoment::Commanded))
+	{
+		return;
+	}
+	const auto Fullness = [](const ACataclysmEnemyCharacter& Its, const UWorld& In)
+	{
+		return Its.IgnoredByOldPackUntilSeconds > In.GetTimeSeconds() ? 0.0f : 1.0f;
+	};
+	const TSharedRef<float> Now = MakeShared<float>(Fullness(Taken, *World));
+	const TArray<TWeakObjectPtr<UObject>> Shown = BeginLasting(&Taken, Row, Drawn, ECataclysmVisualMoment::Commanded, *Now);
 	if (!AnyBegan(Shown))
 	{
 		return;
 	}
 	Taken.ShownAsCommandedBy = &Commander;
 
-	const auto Fullness = [](const ACataclysmEnemyCharacter& Its, const UWorld& In)
-	{
-		return Its.IgnoredByOldPackUntilSeconds > In.GetTimeSeconds() ? 0.0f : 1.0f;
-	};
-	const TSharedRef<float> Now = MakeShared<float>(Fullness(Taken, *World));
-	SetStrength(Shown, *Now);
 	const TSharedRef<FTimerHandle> Asking = MakeShared<FTimerHandle>();
 	World->GetTimerManager().SetTimer(
 		*Asking,
 		FTimerDelegate::CreateWeakLambda(&Taken, [&Taken, World, Asking, Shown, Now, Fullness]()
 		{
 			const AActor* const By = Taken.ShownAsCommandedBy.Get();
-			if (By && !UCataclysmSkillEffects::IsDead(&Taken) && UCataclysmCommand::CommanderOf(&Taken) == By)
+			// AND ONLY WHILE IT IS THERE: one that something else ended is asked for again (`UCataclysmNecromancerArmy::ThrallStep`).
+			if (By && !UCataclysmSkillEffects::IsDead(&Taken) && UCataclysmCommand::CommanderOf(&Taken) == By && IsAnySeen(Shown))
 			{
 				if (const float Next = Fullness(Taken, *World); Next != *Now)
 				{

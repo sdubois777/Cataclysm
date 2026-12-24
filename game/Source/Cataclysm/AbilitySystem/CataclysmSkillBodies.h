@@ -79,9 +79,11 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/**
 	 * The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand.
 	 * A GLOW THAT LASTS AS LONG AS ITS SKILL COMES BACK when a shorter one laid over it has cooled (Molten Cleave during Burning Wrath).
+	 * `HeldFor` is the skill whose hand holds the weapon, when that is another than the row that says how hot it gets (`AnyStrike`).
 	 * @return the glow. For one that lasts THE CALLER KEEPS IT ALIVE until it cools it: while another lies over it nothing else holds it.
 	 */
-	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
+	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds,
+													  FName HeldFor = NAME_None);
 
 	/**
 	 * The same glow on the model of a weapon that is in nobody's hand: one that stands in the ground or in an enemy. `StrikingPart` is where that

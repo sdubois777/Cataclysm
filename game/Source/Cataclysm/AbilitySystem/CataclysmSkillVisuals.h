@@ -393,7 +393,8 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 
 	/**
 	 * Shows that this creature belongs to the player now, from its take or its return with a saved game until its death or its release: the look
-	 * of the skill that took it, or the one its commander's damage type has. ASKED AGAIN AS OFTEN AS ONE LIKES: nothing happens while it shows.
+	 * of the skill that took it, or the one its commander's damage type has. No type has one yet, so A CREATURE NO SKILL TOOK (Dominion) SHOWS
+	 * NOTHING. ASKED AGAIN AS OFTEN AS ONE LIKES: nothing happens while it shows, nor while as many show it as may at once.
 	 */
 	static void BeginOnTheCommanded(const AActor& Commander, ACataclysmEnemyCharacter& Taken);
 

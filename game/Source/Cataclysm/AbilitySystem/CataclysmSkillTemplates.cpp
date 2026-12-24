@@ -3496,7 +3496,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		// GOES ON PAST THE ENEMY, away from the device, as the flicker's goes away from the user.
 		//
 		// AND WHEN EVERY FIRE WENT INTO ONE ENEMY, ON THAT ONE ALONE (Extinction, DEM-SW-U-5): the others were not struck. Their fire flies
-		// there, and what follows is as large as there were fires.
+		// there, and what follows is as large as there were fires. The fires fly to one that evades too; nothing bursts on it.
 		if (AActor* const AllInto = ConsumedIntoOneHits > PutIntoOneBefore ? ConsumedIntoOneLastTarget.Get() : nullptr)
 		{
 			TArray<AActor*> Others = Consumed;
@@ -3505,9 +3505,12 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 			{
 				DrawFireLeaping(One->GetActorLocation(), *AllInto);
 			}
-			DrawOnTheStruck(MakeArrayView(&AllInto, 1), Apex);
-			FCataclysmSkillVisuals::PlaySpent(*Self, *AllInto, LooksAs(), TypeItsEffectsAreDrawnAs(),
-											  static_cast<float>(Consumed.Num()) / CataclysmSkillVisualRows::StruckAtOnce);
+			if (Landed.Contains(AllInto))
+			{
+				DrawOnTheStruck(MakeArrayView(&AllInto, 1), Apex);
+				FCataclysmSkillVisuals::PlaySpent(*Self, *AllInto, LooksAs(), TypeItsEffectsAreDrawnAs(),
+												  static_cast<float>(Consumed.Num()) / CataclysmSkillVisualRows::StruckAtOnce);
+			}
 		}
 		else
 		{
@@ -14464,11 +14467,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 		if (Killed)
 		{
 			DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, (*Killed)->GetActorLocation(), Self->GetActorLocation(), *Killed);
-			// AND THE WEAPON IT FLIES INTO GLOWS as it comes there.
-			if (const ACharacter* const Holder = Cast<ACharacter>(Self); Holder && !CastingDevice() && DrawsItsOwnEffects())
+			// AND THE WEAPON IT FLIES INTO GLOWS as it comes there, the one THIS skill strikes with. Only when something flies: Emberhaul, which
+			// a kill gives back too, has no look for that.
+			if (const ACharacter* const Holder = Cast<ACharacter>(Self);
+				Holder && !CastingDevice() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Eaten))
 			{
 				const FName Type = TypeItsEffectsAreDrawnAs();
-				FCataclysmSkillBodies::HeatWeapon(*Holder, FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type), Type, 0.25f);
+				FCataclysmSkillBodies::HeatWeapon(*Holder, FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type), Type, 0.25f,
+												  /*HeldFor=*/LooksAs());
 			}
 		}
 	}
@@ -18161,13 +18167,17 @@ bool UCataclysmSummonSkill::Possess()
 	// AND THE ROW'S NAMED EFFECTS ON WHAT IT LANDED ON, as every other strike lays them after its blow, while the target is
 	// still held alive for the take. Issue #3098, ruled by the coordinating session 2026-12-05: until then the possession
 	// blow laid none. Subjugate states none, so nothing it does changes.
+	TArray<AActor*> Landed;
 	for (AActor* Struck : Targets)
 	{
 		if (BlowLandedOn(Struck))
 		{
+			Landed.Add(Struck);
 			ApplyNamedEffectsTo(Struck);
 		}
 	}
+	// AND THE BLOW IS SEEN ON WHOM IT LANDED, taken or not: burning chains wrap it (2026-12-23).
+	DrawOnTheStruck(Landed, CastOrigin());
 
 	if (ACataclysmCharacterBase* Held = HeldForTheTake.Get())
 	{
