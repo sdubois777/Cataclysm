@@ -5,7 +5,9 @@
 It makes the pictures (`ground_pictures.py`) in a temporary folder, imports them and builds
 - `M_FX_BrokenGround`, a decal whose material follows the line of sight down into the height picture, so that flat floor looks broken
   open; and `MI_FX_Ground_Pit`, `_Bowl`, `_Crack`, `_Lava`, `_Slag` and `_Burnt`;
-- `M_FX_Rock`, with which stones rise, fly, lie and sink, and the seventeen `SM_FX_Stone_<name>` that wear it.
+- `M_FX_Rock`, with which stones rise, fly, lie and sink, and the seventeen `SM_FX_Stone_<name>` that wear it. `Glows` keeps heat in their
+  seams for as long as they are worn (Unbroken's plates);
+- `M_FX_HotIron`, for weapons that break out of the ground and sink again as those stones do: hot as they come, then dark iron.
 PIT, BOWL, CRACKS AND STONES COME FROM MODELS: `tools/models/broken_ground.py` and `broken_stones.py` write them into a folder, and
 `CATACLYSM_GROUND_PICTURES` names it. Without it those the game has are kept. Everything else is built anew. It also builds a sprite material that is new in `generate_effect_materials.py`.
 `CataclysmGroundLook.cpp` places them and says WHEN each opened and closes; the materials work out the rest from the time, so nothing is
@@ -27,6 +29,8 @@ MESHES = "/Game/Effects/Meshes"
 FIRE = (1.0, 0.194618, 0.027321)
 NEVER = 1.0e9
 ROCK = "T_Ground_Rock"
+#: What `generate_body_materials.py` draws a hot weapon's lines from.
+NOISE = "T_FX_Noise"
 #: The stones, and about how far each reaches at its longest, in cm (they are broken at random, so one may be a quarter shorter): six that fly, six slabs that lay in the floor, five tall ones for a ridge.
 #: `CataclysmGroundLooksDemonic.cpp` names them.
 STONES = {"Flying_1": 11, "Flying_2": 15, "Flying_3": 20, "Flying_4": 26, "Flying_5": 33, "Flying_6": 40,
@@ -182,12 +186,24 @@ else
 return Off;
 """
 #: `S` is the stones' picture: R its own shade, G where the old floor's top is still on it, B how open to the light, A thin seams.
+IRON = """
+float Age = max(Now - BornAt - Its.x, 0), Cold = 1 - smoothstep(0.0, 0.5, Now - ClosesAt);
+float Rough = Noise.Sample(NoiseSampler, P.xz / 24 + Its.z).r * 0.6 + Noise.Sample(NoiseSampler, P.yz / 13 + Its.z).r * 0.4;
+float Lines = max(smoothstep(0.86, 0.99, 1 - abs(2 * Noise.Sample(NoiseSampler, P.xz / 15 + Its.z).r - 1)),
+                  smoothstep(0.88, 0.99, 1 - abs(2 * Noise.Sample(NoiseSampler, P.yz / 11 - Its.z).r - 1)));
+// HOT ALL ALONG AS IT BREAKS OUT, and in half a second only dark embers are left in the cracks of its head.
+float Comes = exp(-3.2 * Age) * Cold, AtTheHead = smoothstep(34.0, 6.0, length(P - Head));
+float Embers = AtTheHead * (0.16 + 0.05 * sin(Now * 1.7 + Its.z * 40)) * Cold;
+Glow = Fire * Lines * (2.8 * Comes + Embers * 2.2) + Fire * Fire * 0.5 * Comes * Rough + float3(1.0, 0.7, 0.35) * 1.6 * Lines * Comes * Comes;
+return float3(0.034, 0.031, 0.030) * (0.45 + 1.1 * Rough);
+"""
 STONE = """
 float Age = max(Now - BornAt - Its.x, 0);
 // ITS SEAMS STILL GLOW, thin and dull: at the foot of one that rose, dark red after a second; on one that was thrown, on one in three, cold after
 // half a second. Nothing else of it glows.
 float Heat = Its.y > 0 ? lerp(1.0, 0.22, smoothstep(0.15, 1.2, Age)) * (1 - 0.6 * smoothstep(1.2, 3.0, Age))
     : (Its.z > 0.66 ? 0.62 * (1 - smoothstep(0.1, 0.5, Age)) : 0);
+Heat = max(Heat, Glows);
 float Hot = saturate(S.a * 1.6) * Heat * (1 - smoothstep(0.0, 0.5, Now - ClosesAt));
 Glow = Fire * Fire * 1.5 * smoothstep(0.01, 0.30, Hot) * (0.3 + Hot) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, Hot), 1.5);
 // BROKEN STONE IS DARKER THAN THE FLOOR'S OLD TOP, and grey as it is.
@@ -317,9 +333,10 @@ def ground(found) -> None:
         fx.save(one)
 
 
-def stone_material(bends, surface):
-    replace(f"{fx.MATERIALS}/M_FX_Rock")
-    made = fx.create("M_FX_Rock", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+def that_rises(name: str):
+    """A new material that `MOVES` moves, its graph, what was told about each instance, and where a point lies from its middle."""
+    replace(f"{fx.MATERIALS}/{name}")
+    made = fx.create(name, fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
     g = fx.Graph(made)
     now = g.node(unreal.MaterialExpressionTime)
@@ -339,12 +356,37 @@ def stone_material(bends, surface):
     beside = g.minus(here, middle)
     moves = code(g, MOVES, {"Now": now, "Its": first, "Fly": fly, "P": beside, **times}, THREE)
     g.out(moves, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    return made, g, now, times, first, fly, beside
+
+
+def from_the_corners(g, value):
     told = g.node(unreal.MaterialExpressionVertexInterpolator)
-    g.wire(first, told, "")
+    g.wire(value, told, "")
+    return told
+
+
+def iron_material(noise) -> None:
+    made, g, now, times, first, fly, beside = that_rises("M_FX_HotIron")
+    look = code(g, IRON, {"P": from_the_corners(g, beside), "Head": from_the_corners(g, fly), "Its": from_the_corners(g, first), "Now": now,
+                          "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
+                                          sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS),
+                          "Fire": fire(g), **times}, THREE, (("Glow", THREE),))
+    g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
+    g.out((look, "Glow"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    g.out(g.number(0.52), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out(g.number(0.35), unreal.MaterialProperty.MP_METALLIC)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
+def stone_material(bends, surface):
+    made, g, now, times, first, _, _ = that_rises("M_FX_Rock")
+    told = from_the_corners(g, first)
+    glows = g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Glows", default_value=0.0)
     normal = g.node(unreal.MaterialExpressionTextureSample, texture=bends, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     skin = g.node(unreal.MaterialExpressionTextureSample, texture=surface,
                   sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    look = code(g, STONE, {"S": (skin, "RGBA"), "Now": now, "Its": told, "Fire": fire(g), **times}, THREE, (("Glow", THREE),))
+    look = code(g, STONE, {"S": (skin, "RGBA"), "Now": now, "Its": told, "Fire": fire(g), "Glows": glows, **times}, THREE, (("Glow", THREE),))
     g.out((normal, "RGB"), unreal.MaterialProperty.MP_NORMAL)
     g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
     g.out((look, "Glow"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -400,6 +442,7 @@ def build() -> None:
     missing_sprites()
     found = pictures()
     ground(found)
+    iron_material(unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/{NOISE}") or fx.stop(f"{NOISE} is not there"))
     look = stone_material(found[STONES_N], found[STONES_S])
     for name, long in STONES.items():
         stone(name, long, look)

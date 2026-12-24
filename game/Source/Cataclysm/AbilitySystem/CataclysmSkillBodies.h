@@ -71,15 +71,32 @@ struct CATACLYSM_API FCataclysmSkillBodies
 		float Part;
 		/** Whether it stays hot for as long as the skill lasts and is then ended by the skill. */
 		bool bForAsLongAsItLasts;
+		/** From the middle of the blade to its edge in cm, for a blade that is turned to ash and glows along its edges alone. Nought is hot metal. */
+		float AshCm = 0.0f;
 	};
 	static const FWeaponHeat* WeaponHeatOf(FName SkillRow);
 
 	/**
 	 * The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand.
 	 * A GLOW THAT LASTS AS LONG AS ITS SKILL COMES BACK when a shorter one laid over it has cooled (Molten Cleave during Burning Wrath).
+	 * `HeldFor` is the skill whose hand holds the weapon, when that is another than the row that says how hot it gets (`AnyStrike`).
 	 * @return the glow. For one that lasts THE CALLER KEEPS IT ALIVE until it cools it: while another lies over it nothing else holds it.
 	 */
-	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
+	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds,
+													  FName HeldFor = NAME_None);
+
+	/**
+	 * The same glow on the model of a weapon that is in nobody's hand: one that stands in the ground or in an enemy. `StrikingPart` is where that
+	 * lies in the model's own space (`UCataclysmWeaponMeshes::StrikingPart`), and `Part` how much of its length glows. The model keeps it.
+	 */
+	static class UMaterialInstanceDynamic* HeatAModel(UStaticMeshComponent& Model, const FVector& StrikingPart, float Part, float White,
+													  FName DamageType, float HottestInSeconds);
+
+	/** The edges of a blade of ash flare up now and fade within half a second. `Glow` is what `HeatWeapon` gave back. */
+	static void FlareUp(class UMaterialInstanceDynamic& Glow, const UWorld& World);
+
+	/** What `HeatAModel` laid on it cools from now on. */
+	static void CoolAModel(const UStaticMeshComponent& Model);
 
 	/**
 	 * What glows in either hand cools now: a skill that lasted has ended, or its blow has been given up. With `Only`, that glow and no

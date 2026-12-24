@@ -1526,6 +1526,10 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		bFirstLandingOfItsUse = !bPaidManaOnHit && (!LandedOnInItsUse.IsValid() || LandedOnInItsUse->Num() == 0);
 		++LandedContacts;
+		if (MoreDamagePerEnemyPiercedPercent > 0.0f)
+		{
+			FCataclysmSkillVisuals::SetStrength(FlightLooks, static_cast<float>(LandedContacts) / MostEnemiesPiercedCounted);
+		}
 		// AND THE FIRST ENEMY IT LANDED ON, kept for a firing skill that orders something on it when the shot finishes
 		// (Gravebell's thrown return, DTH-GS-H-2, 2026-12-14). Set once.
 		if (!FirstLandedOn.IsValid() && LandedContacts == 1)

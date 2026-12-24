@@ -856,6 +856,9 @@ public:
 	/** @return whether the body was in it, and in no other movement, as it was let go of */
 	bool LetGoOfSkillMovement(FName SkillRow);
 
+	/** The movement last begun, a row of the table, or null. Read by tests. */
+	const FCataclysmSkillMovement* LastMovementBegun() const { return LastSkillMovement; }
+
 	/** The skill whose movement the body is held in now, or none. Read by tests. */
 	FName HeldInTheMovementOf() const { return HeldMovements.IsEmpty() ? NAME_None : HeldMovements.Last(); }
 
@@ -1170,6 +1173,14 @@ protected:
 
 	/** Whether that one was made with the left hand. */
 	bool bLastMovementWasTheLefts = false;
+
+	/** The hand whose weapon that movement lets go of (`FCataclysmSkillMovement::bLetsGo`), the movement as it plays, and when in it. */
+	TWeakObjectPtr<UStaticMeshComponent> HandThatLetsGo;
+	TWeakObjectPtr<class UAnimMontage> LetsGoIn;
+	float LetsGoAtSeconds = 0.0f;
+	FTimerHandle HandTimer;
+	void KeepTheHandEmpty();
+	void FillTheHand();
 
 	/** The skills that hold the body in a movement, the last one seen, and the clip one of them plays now. */
 	TArray<FName> HeldMovements;

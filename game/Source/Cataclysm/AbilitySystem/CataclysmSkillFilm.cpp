@@ -67,7 +67,8 @@
  *
  * EACH SKILL FOUR TIMES: `before`, drawn and moved as every skill is; `after`, with its own effects and movements; `warned`, with
  * those over an enemy's warning on the ground; and `close`, as `after` with the camera as near as the wheel brings it.
- * `-CataclysmSkillFilmModes=after,close` films only those, and `-CataclysmSkillFilmTakes=walking` only that take. Everything is played once unseen first, so that its shaders are
+ * `-CataclysmSkillFilmModes=after,close` films only those, and `-CataclysmSkillFilmTakes=walking` only that take
+ * (`walking@1.5` its first 1.5 seconds; `walking@0.2-1-2-3` pictures of 0.2 to 1 and of 2 to 3 seconds alone). Everything is played once unseen first, so that its shaders are
  * compiled. The last take is no skill: the player strikes while walking sideways and backward.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
@@ -128,6 +129,10 @@ namespace CataclysmSkillFilm
 			PlayerHasLeft,
 			/** The player's blows are critical this often, in percent. */
 			StrikesCritically,
+			/** This enemy burns. */
+			Burns,
+			/** This enemy has this share of its health left. */
+			HasLeft,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;
@@ -218,6 +223,22 @@ namespace CataclysmSkillFilm
 		Holding({TEXT("round_basic"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 170.0)}, EverySwing, nullptr, AllRound,
 				{FAct{PressSeconds, ESlot::BasicAttack, FAt(0.0, 170.0)}, FAct{1.0f, ESlot::BasicAttack, FAt(0.0, 170.0)},
 				 FAct{1.7f, ESlot::BasicAttack, FAt(0.0, 170.0)}});
+		// ANY WEAPON'S FIVE SKILLS WITH TWELVE ENEMIES ROUND THE USER, to time them; and its Heavy set down as a trap.
+		const std::initializer_list<FStand> Twelve = {
+			FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(150.0, 150.0), -90.0f}, FStand{FAt(200.0, 0.0), 180.0f}, FStand{FAt(150.0, -150.0), 90.0f},
+			FStand{FAt(0.0, -200.0), 90.0f}, FStand{FAt(-150.0, -150.0), 90.0f}, FStand{FAt(-200.0, 0.0), 0.0f}, FStand{FAt(-150.0, 150.0), 0.0f},
+			FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(330.0, 0.0), 180.0f}, FStand{FAt(0.0, -330.0), 90.0f}, FStand{FAt(-330.0, 0.0), 0.0f}};
+		for (const TPair<const TCHAR*, ESlot>& Skill : {TPair<const TCHAR*, ESlot>{TEXT("crowd_heavy"), ESlot::Heavy},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_movement"), ESlot::Movement},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_special"), ESlot::Special},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_support"), ESlot::Support},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_ultimate"), ESlot::Ultimate}})
+		{
+			Add({Skill.Key, 3.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve, {FAct{PressSeconds, Skill.Value, FAt(0.0, 190.0)}});
+		}
+		Add({TEXT("any_trap"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+			TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable"));
 		// ONE ENEMY AND THE SKILL'S REACH AS A RING, at three sizes.
 		const auto Sized = [&All](const TCHAR* What, float Seconds, ESlot Slot, FAt From, FAt Ring, FAt Aim)
 		{
@@ -228,6 +249,149 @@ namespace CataclysmSkillFilm
 			Take.RingAt = Ring;
 			AddAtThreeSizes(All, What, Take, {FStand{Ring + FAt(0.0, 190.0), -90.0f}}, {FAct{PressSeconds, Slot, Aim}});
 		};
+		if (Weapon == TEXT("Greatsword"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> InFront = {FStand{FAt(0.0, 230.0), -90.0f}, FStand{FAt(200.0, 180.0), 180.0f}, FStand{FAt(-190.0, 160.0), 0.0f}};
+			// STANDS FOUR SECONDS, WALKS, STANDS AGAIN, and is over.
+			Add({TEXT("unbroken"), 12.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 230.0)}, FAct{5.0f, ESlot::None, FAt(0.0, -4000.0), 1.5f}});
+			Add({TEXT("backswing"), 4.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 230.0), 0.0f, 2.3f}});
+			Add({TEXT("whole_weight"), 6.4f, FAt(0.0, 0.0), FAt(0.0, 300.0)},
+				{FStand{FAt(0.0, 300.0), -90.0f}, FStand{FAt(420.0, 380.0), 180.0f}, FStand{FAt(-420.0, 380.0), 0.0f}, FStand{FAt(0.0, 750.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+			Happens({{1.0f, EHappens::StrikesThePlayer, 0, 0.05f}, {1.7f, EHappens::StrikesThePlayer, 0, 0.05f}, {2.4f, EHappens::StrikesThePlayer, 0, 0.05f}});
+			Add({TEXT("inexorable"), 3.6f, FAt(0.0, -700.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -150.0), -90.0f}, FStand{FAt(120.0, 250.0), -90.0f}, FStand{FAt(-90.0, 500.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 700.0)}});
+			Add({TEXT("buried_fire"), 11.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 0.7f}, FAct{8.6f, ESlot::Special, FAt(0.0, 230.0)}});
+			Add({TEXT("basic"), 3.6f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 60.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.3f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_leap"), 3.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 420.0), -90.0f}}, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}},
+				TEXT("Positive_Unbroken_leaps_you_to_a_point_within_8_meters_an"));
+			Add({TEXT("worn_cut_back"), 4.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 230.0), 0.0f, 2.3f}},
+				TEXT("Positive_While_you_hold_Backswing_each_enemy_that_strike"));
+			Happens({{1.0f, EHappens::StrikesThePlayer, 1, 0.02f}, {1.7f, EHappens::StrikesThePlayer, 2, 0.02f}});
+			Add({TEXT("worn_whole_circle"), 5.6f, FAt(0.0, 0.0), FAt(0.0, 300.0)}, AllRound, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
+				TEXT("Positive_The_Whole_Weight_strikes_a_full_circle"));
+			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -1400.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -500.0), -90.0f}, FStand{FAt(80.0, 700.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 1400.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
+			Add({TEXT("worn_called_back"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 1.0f}, FAct{6.2f, ESlot::Special, FAt(0.0, 230.0)}},
+				TEXT("Positive_Pulling_Buried_Fire_free_throws_the_greatsword_b"));
+			return All;
+		}
+		if (Weapon == TEXT("Spear"))
+		{
+			const std::initializer_list<FStand> InALine = {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(40.0, 330.0), -90.0f}, FStand{FAt(-30.0, 560.0), -90.0f}};
+			Add({TEXT("impale"), 5.6f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}}, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			Add({TEXT("nail_down"), 5.0f, FAt(0.0, -700.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 0.0), -90.0f}, FStand{FAt(300.0, 200.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 400.0)}});
+			Add({TEXT("skewer"), 6.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 560.0)}});
+			// ONE IS NAILED FIRST, and the spearheads come down on that one.
+			Add({TEXT("held_fast"), 7.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(260.0, 200.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{1.9f, ESlot::Support, FAt(0.0, 100.0)}});
+			Add({TEXT("thicket"), 14.5f, FAt(0.0, 0.0), FAt(0.0, 400.0)},
+				{FStand{FAt(0.0, 300.0), -90.0f}, FStand{FAt(500.0, 100.0), 180.0f}, FStand{FAt(-420.0, -300.0), 0.0f}, FStand{FAt(200.0, -700.0), 90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+			Add({TEXT("basic"), 3.2f, FAt(0.0, -160.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 60.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.1f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}});
+			Add({TEXT("worn_madness"), 5.6f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(150.0, 130.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{2.4f, ESlot::Heavy, FAt(0.0, 100.0)}},
+				TEXT("Positive_Impale_has_a_25_40_chance_to_lay_Madness_on_it"));
+			Add({TEXT("worn_torn_out"), 5.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(180.0, 220.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{2.4f, ESlot::Heavy, FAt(0.0, 100.0)}},
+				TEXT("Positive_Impaling_an_enemy_that_is_already_pinned_tears_t"));
+			Add({TEXT("worn_vault"), 5.0f, FAt(0.0, -600.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 200.0), -90.0f}, FStand{FAt(120.0, 230.0), 180.0f}, FStand{FAt(-110.0, 250.0), 0.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}}, TEXT("Positive_Nail_Down_becomes_a_vault_you_leap_onto_the_nea"));
+			Add({TEXT("worn_patch"), 6.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 560.0)}},
+				TEXT("Positive_Skewer_leaves_a_patch_of_fire_3_meters_across_fo"));
+			Add({TEXT("worn_longer_tail"), 3.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 560.0)}},
+				TEXT("Positive_Skewer_deals_15_25_more_damage_to_each_enemy_f"));
+			Add({TEXT("worn_ring"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, AllRound, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 170.0)}},
+				TEXT("Positive_Using_Held_Fast_strikes_every_enemy_within_5_met"));
+			Add({TEXT("worn_wall"), 6.0f, FAt(0.0, -900.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 600.0)}},
+				TEXT("Positive_Thicket_rises_as_a_30_meter_long_4_meter_wide_w"));
+			return All;
+		}
+		if (Weapon == TEXT("Sword"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> InFront = {FStand{FAt(0.0, 200.0), -90.0f}, FStand{FAt(170.0, 160.0), 180.0f}, FStand{FAt(-160.0, 150.0), 0.0f}};
+			// SIX AROUND, four of them burning.
+			const std::initializer_list<FStand> Around = {FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(420.0, 200.0), 180.0f}, FStand{FAt(-400.0, 220.0), 0.0f},
+														  FStand{FAt(300.0, -260.0), 90.0f}, FStand{FAt(-280.0, -240.0), 90.0f}, FStand{FAt(0.0, 640.0), -90.0f}};
+			const std::initializer_list<FHappens> Four = {{0.1f, EHappens::Burns, 0}, {0.1f, EHappens::Burns, 1}, {0.1f, EHappens::Burns, 2}, {0.1f, EHappens::Burns, 5}};
+			// THE SWINGS LIGHT AND CUT, and a fire that Quench takes leaps on.
+			Add({TEXT("ashen_edge"), 6.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}, FAct{1.8f, ESlot::BasicAttack}, FAct{2.6f, ESlot::BasicAttack}, FAct{3.6f, ESlot::Heavy, FAt(0.0, 200.0)}});
+			Happens({{3.4f, EHappens::Burns, 0}});
+			Add({TEXT("quench"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}});
+			Happens({{0.1f, EHappens::Burns, 0}, {0.1f, EHappens::Burns, 1}});
+			Add({TEXT("extinction"), 3.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 330.0)}});
+			Happens(Four);
+			Add({TEXT("flashpoint"), 3.0f, FAt(0.0, -700.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 200.0), -90.0f}, FStand{FAt(180.0, 280.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}});
+			Happens({{0.1f, EHappens::Burns, 0}});
+			Add({TEXT("touch_off"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 330.0)}});
+			Happens(Four);
+			Add({TEXT("basic"), 2.8f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_third_hit"), 6.6f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 170.0), -90.0f}, FStand{FAt(260.0, 260.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 170.0)}, FAct{1.9f, ESlot::BasicAttack}, FAct{2.7f, ESlot::BasicAttack}, FAct{3.5f, ESlot::BasicAttack},
+				 FAct{4.3f, ESlot::BasicAttack}},
+				TEXT("Positive_While_Ashen_Edge_lasts_every_third_hit_you_land"));
+			Happens({{1.7f, EHappens::Burns, 0}, {3.3f, EHappens::Burns, 0}});
+			Add({TEXT("worn_full_circle"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 170.0)}, AllRound, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 170.0)}},
+				TEXT("Positive_Quench_cuts_a_full_circle_around_you_but_deals"));
+			Happens({{0.1f, EHappens::Burns, 0}, {0.1f, EHappens::Burns, 2}});
+			Add({TEXT("worn_into_one"), 3.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, Around, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 330.0)}},
+				TEXT("Positive_Extinction_puts_every_fire_out_into_one_enemy_t"));
+			Happens(Four);
+			Add({TEXT("worn_given_back"), 3.4f, FAt(0.0, -700.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 200.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}}, TEXT("Positive_Killing_an_enemy_with_Flashpoint_s_burst_resets"));
+			Happens({{0.1f, EHappens::Burns, 0}, {0.2f, EHappens::HasLeft, 0, 0.02f}});
+			Add({TEXT("worn_cones"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 300.0)}, Around, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 330.0)}},
+				TEXT("Positive_Touch_Off_s_bursts_are_thrown_away_from_you_eac"));
+			Happens(Four);
+			return All;
+		}
+		if (Weapon == TEXT("Staff"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> Three = {FStand{FAt(0.0, 400.0), -90.0f}, FStand{FAt(330.0, 520.0), 180.0f}, FStand{FAt(-300.0, 560.0), 0.0f}};
+			// AN IMP IS CALLED FIRST wherever a creature of the user's has a part in it.
+			const FAct CallsAnImp{PressSeconds, ESlot::Special, FAt(200.0, 60.0)};
+			Add({TEXT("quarry"), 7.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 400.0)}, FAct{3.6f, ESlot::Heavy, FAt(0.0, 400.0)}});
+			Happens({{3.2f, EHappens::Weakened, 0}});
+			Add({TEXT("compel"), 5.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Three, {CallsAnImp, FAct{2.6f, ESlot::Heavy, FAt(0.0, 400.0)}});
+			Add({TEXT("subjugate"), 8.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 400.0)}});
+			Happens({{0.1f, EHappens::HasLeft, 0, 0.55f}});
+			Add({TEXT("vesselstep"), 8.0f, FAt(0.0, -400.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 420.0), -90.0f}, FStand{FAt(180.0, -300.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(200.0, 200.0)}, FAct{3.4f, ESlot::Movement, FAt(0.0, 330.0)}});
+			Add({TEXT("summon_imp"), 4.4f, FAt(0.0, -100.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 600.0), -90.0f}}, {FAct{PressSeconds, ESlot::Special, FAt(100.0, 200.0)}});
+			// THE LAST ONE STRIKES NOBODY.
+			Add({TEXT("basic"), 6.0f, FAt(0.0, -300.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 260.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}, FAct{3.4f, ESlot::BasicAttack, FAt(-600.0, -300.0)}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_called"), 6.0f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 600.0), -90.0f}}, {CallsAnImp, FAct{2.6f, ESlot::Support, FAt(0.0, 600.0)}},
+				TEXT("Positive_Marking_a_quarry_brings_every_creature_you_comma"));
+			Add({TEXT("worn_through"), 5.6f, FAt(-300.0, -300.0), FAt(0.0, 200.0)}, Three, {CallsAnImp, FAct{2.6f, ESlot::Heavy, FAt(0.0, 400.0)}},
+				TEXT("Positive_Compel_can_be_cast_through_a_creature_you_comman"));
+			Add({TEXT("worn_arcs_on"), 3.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 400.0)}},
+				TEXT("Positive_Compel_s_lance_arcs_on_to_2_3_more_enemies_withi"));
+			Add({TEXT("worn_dark_chains"), 13.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 400.0)}},
+				TEXT("Positive_For_8_seconds_after_Subjugate_takes_it_a_thrall"));
+			Happens({{0.1f, EHappens::HasLeft, 0, 0.55f}});
+			Add({TEXT("worn_follows"), 8.0f, FAt(0.0, -400.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 420.0), -90.0f}, FStand{FAt(180.0, -300.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(200.0, 200.0)}, FAct{3.4f, ESlot::Movement, FAt(0.0, 330.0)}},
+				TEXT("Positive_Vesselstep_s_burning_ground_follows_the_creature"));
+			Add({TEXT("worn_thrown"), 5.0f, FAt(0.0, -400.0), FAt(0.0, 200.0)}, Three, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 420.0)}},
+				TEXT("Positive_Summon_Imp_is_thrown_the_imp_lands_at_the_aimed"));
+			return All;
+		}
 		if (Weapon == TEXT("Axe"))
 		{
 			using EHappens = FHappens::EKind;
@@ -267,9 +431,7 @@ namespace CataclysmSkillFilm
 			Happens({{2.0f, EHappens::Weakened, 0, 0.0f}});
 			// THIRTY AXES IN THE AIR AND TWELVE ENEMIES STRUCK IN ONE FRAME, timed.
 			Add({TEXT("cost_thirty"), 3.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)},
-				{FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(150.0, 150.0), -90.0f}, FStand{FAt(200.0, 0.0), 180.0f}, FStand{FAt(150.0, -150.0), 90.0f},
-				 FStand{FAt(0.0, -200.0), 90.0f}, FStand{FAt(-150.0, -150.0), 90.0f}, FStand{FAt(-200.0, 0.0), 0.0f}, FStand{FAt(-150.0, 150.0), 0.0f},
-				 FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(330.0, 0.0), 180.0f}, FStand{FAt(0.0, -330.0), 90.0f}, FStand{FAt(-330.0, 0.0), 0.0f}},
+				Twelve,
 				{});
 			return All;
 		}
@@ -394,9 +556,7 @@ namespace CataclysmSkillFilm
 			Sized(TEXT("upthrust"), 2.2f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, -450.0), FAt(0.0, 190.0));
 			// TWELVE STRUCK AT ONCE, timed.
 			Add({TEXT("cost_twelve"), 5.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)},
-				{FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(150.0, 150.0), -90.0f}, FStand{FAt(200.0, 0.0), 180.0f}, FStand{FAt(150.0, -150.0), 90.0f},
-				 FStand{FAt(0.0, -200.0), 90.0f}, FStand{FAt(-150.0, -150.0), 90.0f}, FStand{FAt(-200.0, 0.0), 0.0f}, FStand{FAt(-150.0, 150.0), 0.0f},
-				 FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(330.0, 0.0), 180.0f}, FStand{FAt(0.0, -330.0), 90.0f}, FStand{FAt(-330.0, 0.0), 0.0f}},
+				Twelve,
 				{});
 			// NOT FILMED BUT TIMED: the same place without the bowl, which fills the picture, and with it.
 			Add({TEXT("cost_without"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
@@ -564,6 +724,8 @@ namespace CataclysmSkillFilm
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Staged;
 		TArray<FTake> Takes;
+		/** For a take of which only parts are filmed: from and to, in seconds. */
+		TMap<FString, TArray<FVector2f>> PartsShown;
 		FVector Middle = FVector::ZeroVector;
 		double StartedAt = 0.0;
 		bool bFilming = false;
@@ -1136,6 +1298,15 @@ namespace CataclysmSkillFilm
 			{
 				Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
 			}
+			else if (One.Kind == FHappens::EKind::Burns && Enemy)
+			{
+				UCataclysmSkillEffects::ApplyBurn(&Player, Enemy, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
+			}
+			else if (One.Kind == FHappens::EKind::HasLeft && Its)
+			{
+				Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+											 One.Much * Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+			}
 			else if (One.Kind == FHappens::EKind::StrikesThePlayer && Its)
 			{
 				UCataclysmSkillEffects::ApplyHit(Enemy, &Player, 100.0f * One.Much * Whole / FMath::Max(1.0f, UCataclysmSkillEffects::WeaponDamageOf(Its)));
@@ -1236,7 +1407,29 @@ namespace CataclysmSkillFilm
 		{
 			TArray<FString> Names;
 			Wanted.ParseIntoArray(Names, TEXT(","));
-			Run.Takes.RemoveAll([&Names](const FTake& Take) { return !Names.Contains(Take.Name); });
+			// `carom@2.4` PLAYS ONLY ITS FIRST 2.4 SECONDS, and `carom@0.2-1-2-3` its first three with pictures of those two parts.
+			TMap<FString, float> Until;
+			Run.PartsShown.Reset();
+			for (const FString& Name : Names)
+			{
+				FString Take, Seconds;
+				const bool bCut = Name.Split(TEXT("@"), &Take, &Seconds);
+				TArray<FString> Ends;
+				Seconds.ParseIntoArray(Ends, TEXT("-"));
+				Until.Add(bCut ? Take : Name, bCut && !Ends.IsEmpty() ? FCString::Atof(*Ends.Last()) : 0.0f);
+				for (int32 Part = 1; Part < Ends.Num(); Part += 2)
+				{
+					Run.PartsShown.FindOrAdd(Take).Add(FVector2f(FCString::Atof(*Ends[Part - 1]), FCString::Atof(*Ends[Part])));
+				}
+			}
+			Run.Takes.RemoveAll([&Until](const FTake& Take) { return !Until.Contains(Take.Name); });
+			for (FTake& Take : Run.Takes)
+			{
+				if (const float Seconds = Until[Take.Name]; Seconds > 0.0f)
+				{
+					Take.Seconds = FMath::Min(Take.Seconds, Seconds);
+				}
+			}
 			if (Run.Takes.IsEmpty())
 			{
 				Quit(false, FString::Printf(TEXT("-CataclysmSkillFilmTakes=%s names no take"), *Wanted));
@@ -1419,7 +1612,10 @@ namespace CataclysmSkillFilm
 					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
 			}
 			const int32 APicture = IsNear(Run) ? 1 : FramesPerPicture;
-			if (Run.bFilming && !bTimed && Frame % APicture == 0)
+			const TArray<FVector2f>* const Parts = Run.PartsShown.Find(FString(Take.Name));
+			const float Now = static_cast<float>(Frame) / ASecond;
+			const bool bShown = !Parts || Parts->ContainsByPredicate([Now](const FVector2f& Part) { return Now >= Part.X && Now < Part.Y; });
+			if (Run.bFilming && !bTimed && bShown && Frame % APicture == 0)
 			{
 				FScreenshotRequest::RequestScreenshot(
 					Run.Folder / ModeNames[Run.Mode] / Take.Name / FString::Printf(TEXT("%04d.png"), Frame / APicture),

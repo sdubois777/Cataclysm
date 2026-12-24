@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -737,6 +738,10 @@ void UCataclysmNecromancerArmy::ThrallStep(AActor* Character, const AActor* Comm
 	{
 		return;
 	}
+
+	// AND IT SHOWS WHOSE IT IS when a skill with a look for that took it (Subjugate), now or in the game this save was made in. ONE TAKEN BY
+	// DOMINION SHOWS NOTHING YET: its look belongs to the class trees' looks.
+	FCataclysmSkillVisuals::BeginOnTheCommanded(*Commander, *Thrall);
 
 	// ITS TAKING SKILL'S LEVEL FACTOR, as a minion's summoning skill's.
 	if (!Thrall->TakenBySkillRow.IsNone())

@@ -76,6 +76,9 @@ struct FCataclysmUseFigures
 	/** Whether the first blow reached to an enemy's near edge, as a swing from the player's own body does. */
 	bool bReachesToTheBodyEdge = false;
 
+	/** `HowFullItsBlowIs` of the first: how strong it was drawn. */
+	float HowFullItWas = 1.0f;
+
 	/** Who the use was cast by when that was not the player: a trap or a gadget (`FreeRepeatCastBy`). */
 	TWeakObjectPtr<AActor> CastBy;
 
@@ -184,6 +187,24 @@ public:
 
 	/** Whether this use holds its user's body in a movement of its own. See `HoldItsMovement`. */
 	bool bHoldsAMovement = false;
+
+	/**
+	 * Lets go of that movement, once. `End` follows when the body was seen in it, or in any case with `bAlways`: a blow that the hold ends with
+	 * needs its movement also when another clip is playing at that moment. Not for a use that was given up.
+	 */
+	void LetGoOfItsMovement(bool bGivenUp, bool bAlways = false);
+
+	/** How long until the weapon in the hand is at its hottest, for a skill that heats it: until its blow, or for as long as it is held back. */
+	virtual float SecondsItsWeaponHeats() const { return SecondsUntilTheSwingConnects(); }
+
+	/**
+	 * How strong its blow is drawn, from 0 to 1 (`FCataclysmVisualPlace::Strength`), for a skill whose blow grows with something: with the time
+	 * it was held or stood in the ground, with the blows taken, with the way run. 1 for every other.
+	 */
+	virtual float HowFullItsBlowIs() const { return 1.0f; }
+
+	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
+	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
 
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
@@ -1551,6 +1572,24 @@ public:
 	 */
 	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
 
+	/**
+	 * And whom that landed on, with this skill's own `Hit`, or with the mark any strike of its damage type leaves. Whoever deals it keeps the
+	 * general burst off them, but only when `ShowsWhomItStrikes` says that one of the two is there.
+	 */
+	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const;
+
+	/**
+	 * Whether whom a blow of this skill lands on shows that without the general burst: by the skill's own `Hit`, or by the mark of its damage
+	 * type. A SKILL WITH OTHER LOOKS AND NEITHER OF THESE KEEPS THE GENERAL BURST (Held Fast's rings alone hid whom they struck, 2026-12-23).
+	 */
+	bool ShowsWhomItStrikes() const;
+
+	/** Leaves the mark any strike of this skill's damage type has on an enemy. False, and nothing, for a skill with a `Hit` of its own. */
+	bool DrawAMarkOn(const AActor& Struck) const;
+
+	/** Shows that a creature of the user's has landed the blow this skill ordered, from it to the enemy struck (`StrikesByOrderOf`). */
+	void DrawAnObeyedBlow(const AActor& Striker, const AActor& Struck) const;
+
 	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
 	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;
 
@@ -1574,6 +1613,12 @@ public:
 
 	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
 	void DrawItsCurseOn(AActor* Cursed) const;
+
+	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
+	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;
+
+	/** Shows this skill's fire leaping from `From` to this enemy (`ECataclysmVisualMoment::FireLeaps`). */
+	void DrawFireLeaping(const FVector& From, const AActor& To) const;
 
 	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. */
 	void DrawWhatRose(AActor* Rose) const;
@@ -3547,7 +3592,8 @@ protected:
 	 *
 	 * `AtLeastCm` widens it: the zone is that wide in radius where that is more than a row's zone is.
 	 */
-	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f);
+	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f,
+										 const FVector& CameAlong = FVector::ZeroVector);
 
 	/**
 	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a
@@ -3679,7 +3725,8 @@ protected:
 	void DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const;
 
 	/** Draws a moment that is the skill's own when it has a look for it, and otherwise the one any strike of its damage type has. */
-	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const;
+	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm,
+						 const AActor* Body = nullptr) const;
 
 	/**
 	 * THE SKILL'S STRIKE AT A PLACE THE USE ITSELF DID NOT GO TO, `RadiusCm` wide: Binary's second centre, Satellite's four, and where

@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 // For the Fervour the axe's next landing earns its thrower. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 // For whether a host's death is its thrower's kill. 2026-12-21.
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -594,6 +595,9 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			// AND THE THROWING SKILL'S ROW, so the leap scales by that skill's level and credits it. Issue #2764, 2a.
 			Delivery.SkillRowWithNoSkill = Carried.SkillRow;
 
+			// AND ITS BLOW IS SEEN AS THE SKILL'S (`ShowTheLeap`), so not as the general burst too: it names no skill that would say so.
+			const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(
+				!Carried.SkillRow.IsNone() && FCataclysmSkillVisuals::HasFor(Carried.SkillRow, ECataclysmVisualMoment::Hit), NextHost);
 			FCataclysmDamageResult Resolved;
 			const float Dealt = UCataclysmSkillEffects::ApplyHit(
 				Credited, NextHost, DamagePercent, Carried.SkillTags,

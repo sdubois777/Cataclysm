@@ -570,7 +570,8 @@ FString ACataclysmPlayerCharacter::WeaponTypeOf(const FCataclysmItem* Weapon)
 
 bool ACataclysmPlayerCharacter::BeginsAUse(ECataclysmMovementPart Part)
 {
-	return Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round;
+	return Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round
+		|| Part == ECataclysmMovementPart::FromAStance;
 }
 
 bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, const FCataclysmSkillMovement* Movement, float SwingSeconds,
@@ -602,10 +603,11 @@ bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, 
 	}
 	// ENDED EARLY BY BLENDING OUT AT `Until`: the engine counts that from the clip's end, and takes a negative figure for the
 	// usual blending, which is over at the clip's end. IN THE AIR IT BEGINS ONLY AT THE END: over a leap's 0.3 seconds the usual one
-	// would begin after 0.05 and the weapon would be back at the side when the blow falls.
+	// would begin after 0.05 and the weapon would be back at the side when the blow falls. AND WHAT LEADS INTO A RUN ends in that run.
+	const bool bToItsEnd = bInTheAir || Movement->Part == ECataclysmMovementPart::SetsOff;
 	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, bLeft ? LeftHandSlotName : AttackSlotName,
 													AttackBlendInSeconds, AttackBlendOutSeconds, Rate, /*LoopCount=*/1,
-													Until < Whole ? Whole - Until : bInTheAir ? 0.0f : -1.0f, Movement->From);
+													Until < Whole ? Whole - Until : bToItsEnd ? 0.0f : -1.0f, Movement->From);
 	return true;
 }
 
@@ -617,7 +619,11 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 		// NOUGHT UNLESS A CLIP BEGINS BELOW, so a blow never waits for the swing before it. Issue #1133.
 		SwingConnectsInSeconds = 0.0f;
 	}
-	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(SkillRow, Part, SkillMovementsBegun);
+	// THE FEET STAY WHERE A STANCE HAS SET THEM (Unbroken: "fights without moving them"), for a strike that has such a movement.
+	const bool bFromAStance = Part == ECataclysmMovementPart::Start && !HeldMovements.IsEmpty() && HeldMovements.Last() != SkillRow
+		&& FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::FromAStance, 0);
+	const FCataclysmSkillMovement* Movement =
+		FCataclysmSkillMovements::Find(SkillRow, bFromAStance ? ECataclysmMovementPart::FromAStance : Part, SkillMovementsBegun);
 	if (!Movement)
 	{
 		return false;
@@ -635,12 +641,51 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	++SkillMovementsBegun;
 	LastSkillMovement = Movement;
 	bLastMovementWasTheLefts = bLeft;
+	FillTheHand();
+	if (Movement->bLetsGo)
+	{
+		const float Strike = UCataclysmSwingTiming::MarkedStrikeSeconds(FCataclysmSkillMovements::ClipAt(Movement->Path));
+		HandThatLetsGo = bLeft ? LeftHandWeapon : RightHandWeapon;
+		// THE ONE JUST BEGUN, which the engine adds as the last.
+		const TArray<FAnimMontageInstance*>& Playing = GetMesh()->GetAnimInstance()->MontageInstances;
+		LetsGoIn = Playing.IsEmpty() || !Playing.Last() ? nullptr : Playing.Last()->Montage.Get();
+		LetsGoAtSeconds = Strike >= 0.0f ? Strike : Movement->From;
+		GetWorldTimerManager().SetTimer(HandTimer, this, &ACataclysmPlayerCharacter::KeepTheHandEmpty, 1.0f / 60.0f, /*bLoop=*/true);
+	}
 	if (Movement->Hand == ECataclysmMovementHand::Strikes)
 	{
 		bLeftStrikesNext = !bLastMovementWasTheLefts;
 		LastStrikeBeganAt = Now;
 	}
 	return true;
+}
+
+void ACataclysmPlayerCharacter::KeepTheHandEmpty()
+{
+	// ASKED OF THE CLIP AND NOT OF A CLOCK, so a swing that is held raised lets go later, and one that is cut short gives the weapon back.
+	const UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	UStaticMeshComponent* const Hand = HandThatLetsGo.Get();
+	if (!AnimInstance || !Hand || !LetsGoIn.IsValid() || !AnimInstance->Montage_IsActive(LetsGoIn.Get()))
+	{
+		FillTheHand();
+		return;
+	}
+	const bool bHolds = AnimInstance->Montage_GetPosition(LetsGoIn.Get()) < LetsGoAtSeconds;
+	if (Hand->GetVisibleFlag() != bHolds)
+	{
+		Hand->SetVisibility(bHolds, /*bPropagateToChildren=*/true);
+	}
+}
+
+void ACataclysmPlayerCharacter::FillTheHand()
+{
+	GetWorldTimerManager().ClearTimer(HandTimer);
+	if (UStaticMeshComponent* const Hand = HandThatLetsGo.Get(); Hand && !Hand->GetVisibleFlag())
+	{
+		Hand->SetVisibility(true, /*bPropagateToChildren=*/true);
+	}
+	HandThatLetsGo.Reset();
+	LetsGoIn.Reset();
 }
 
 bool ACataclysmPlayerCharacter::HoldSkillMovement(FName SkillRow)

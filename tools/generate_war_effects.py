@@ -419,23 +419,11 @@ def instances() -> None:
         fx.save(made)
 
 
-#: HOW MANY ONE EDITOR MAKES. A run that made all of Death's in one editor had grown to 29 GB (2026-12-23), so this one stops here and is started again:
-#: only a new editor frees what a made effect holds. One with more emitters than the second number has an editor to itself.
-MOST_IN_ONE_RUN = 4
-ALONE_FROM_EMITTERS = 7
-
-
 def build() -> None:
-    """Makes the next few that are not there yet. Start it again until it says that none is left."""
+    """The shared `build` makes what this list holds, a few in one editor, and says at its end how many are left for the next start."""
     instances()
-    left = [name for name in SYSTEMS if not unreal.EditorAssetLibrary.does_asset_exist(f"{effects.FOLDER}/{name}")]
-    large = [name for name in left if len(SYSTEMS[name]) >= ALONE_FROM_EMITTERS]
-    now = large[:1] or left[:MOST_IN_ONE_RUN]
-    for name in now:
-        # THE CLASS BUILDS WHAT ITS OWN MODULE LISTS: its last look at a system and its way to leave no emitter half compiled are the same here.
-        effects.SYSTEMS = {name: SYSTEMS[name]}
-        effects.build()
-    unreal.log(f"WAR EFFECTS| {len(left) - len(now)} of {len(SYSTEMS)} are left.")
+    effects.SYSTEMS = SYSTEMS
+    effects.build()
 
 
 if __name__ == "__main__":

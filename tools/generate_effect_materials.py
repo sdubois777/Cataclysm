@@ -5,11 +5,11 @@
 `--allow-rendering` is needed from Unreal 5.9, which compiles no material without a renderer
 (`run_editor_python.ALLOW_RENDERING`).
 
-This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. It only builds from
-nothing: remove what it says exists (`game/Content/Effects/Materials/M_FX_*`, `MI_FX_*` and
-`game/Content/Effects/Textures/T_FX_*`) and run it again.
+This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. IT BUILDS WHAT HAS NO FILE
+and leaves the rest as it is (2026-12-23, when two pictures were added): to build one again, remove its file from
+`game/Content/Effects/Materials/` (`M_FX_*`, `MI_FX_*`) or `game/Content/Effects/Textures/` (`T_FX_*`) first.
 
-NINE PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+ELEVEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -42,7 +42,8 @@ MATERIALS = "/Game/Effects/Materials"
 
 #: Each picture, and whether it repeats at its edges.
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
-            "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False}
+            "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
+            "T_FX_Claws": False, "T_FX_Chain": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -84,6 +85,11 @@ INSTANCES = {
                                                  "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.1, "FadeNear": 2.0}),
     "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.4, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,
                                                    "Heat": 5.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "FadeNear": 0.5}),
+    # THE STAFF'S, 2026-12-23: three torn strokes that hang over an enemy, and links that hold one. Both stay dark at their edges.
+    "MI_FX_Claws": ("T_FX_Claws", "T_FX_Noise", {"NoiseScale": 1.2, "NoiseSpeed": 0.9, "NoiseAmount": 0.55, "Wobble": 0.06, "Softness": 0.22,
+                                                 "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55}),
+    "MI_FX_Chain": ("T_FX_Chain", "T_FX_Noise", {"NoiseSpeed": 0.7, "NoiseAmount": 0.4, "Wobble": 0.0, "Softness": 0.15,
+                                                 "Heat": 2.2, "Cover": 1.0, "Ramp": 1.0, "MainAt": 0.65, "FadeNear": 2.0}),
 }
 
 LIBRARY = unreal.MaterialEditingLibrary
@@ -112,19 +118,25 @@ def save(thing) -> None:
         stop(f"Could not save {thing.get_path_name()}")
 
 
+def there(folder: str, name: str):
+    """What is built already, or None."""
+    path = f"{folder}/{name}"
+    return unreal.EditorAssetLibrary.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+
+
 def import_pictures() -> dict[str, unreal.Texture2D]:
+    found = {name: made for name in PICTURES if (made := there(TEXTURES, name)) is not None}
+    missing = [name for name in PICTURES if name not in found]
     tasks = []
-    for name in PICTURES:
-        if unreal.EditorAssetLibrary.does_asset_exist(f"{TEXTURES}/{name}"):
-            stop(f"{TEXTURES}/{name} already exists. Remove its file and run this again.")
+    for name in missing:
         task = unreal.AssetImportTask()
         for key, value in {"filename": str(SOURCE / f"{name}.png"), "destination_path": TEXTURES,
                            "destination_name": name, "automated": True, "save": False}.items():
             task.set_editor_property(key, value)
         tasks.append(task)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
-    found = {}
-    for name, repeats in PICTURES.items():
+    for name in missing:
+        repeats = PICTURES[name]
         texture = unreal.EditorAssetLibrary.load_asset(f"{TEXTURES}/{name}")
         if texture is None:
             stop(f"{SOURCE / name}.png was not imported")
@@ -304,8 +316,9 @@ def haze_material(pictures) -> None:
     save(material)
 
 
-def instances(parent, pictures) -> None:
-    for name, (shape, noise, numbers) in INSTANCES.items():
+def instances(parent, pictures) -> int:
+    missing = {name: said for name, said in INSTANCES.items() if there(MATERIALS, name) is None}
+    for name, (shape, noise, numbers) in missing.items():
         made = create(name, MATERIALS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         LIBRARY.set_material_instance_parent(made, parent)
         for parameter, value in {"Shape": pictures[shape], "Noise": pictures[noise]}.items():
@@ -318,14 +331,15 @@ def instances(parent, pictures) -> None:
                 stop(f"{name}: {parameter} was not set")
         LIBRARY.update_material_instance(made)
         save(made)
+    return len(missing)
 
 
 def build() -> None:
     pictures = import_pictures()
-    parent = sprite_material(pictures)
-    haze_material(pictures)
-    instances(parent, pictures)
-    unreal.log(f"Built {len(pictures)} textures, 2 materials and {len(INSTANCES)} instances.")
+    parent = there(MATERIALS, "M_FX_Sprite") or sprite_material(pictures)
+    if there(MATERIALS, "M_FX_Haze") is None:
+        haze_material(pictures)
+    unreal.log(f"Built {instances(parent, pictures)} of {len(INSTANCES)} instances; the rest were there already.")
 
 
 if __name__ == "__main__":

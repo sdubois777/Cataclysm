@@ -112,7 +112,7 @@ Greataxe that day, and said of it: "Looks right now".
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
-| **Unbroken** | Dark stone with glowing cracks grows up your legs, more each second; it shatters when you take a step. | Sets the feet wide and fights without moving them. |
+| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; while you walk it breaks off piece by piece, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
 | **Inexorable** | A curved wall of fire runs ahead of you and grows brighter the farther you go. | Runs heavily behind the lowered sword. |
@@ -679,6 +679,53 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Living Pyre can be set on an enemy within 8 meters instead of you: it burns everything within 4 meters of that enemy for 6 seconds and each hit it takes adds 8%, but you gain none of its immunities or healing | looks: the enemy's body burns and the flames reach out from it; you do not burn. |
 | Cinder Rush no longer moves you: you stand and send the rush ahead as a 10 meter wave of fire that knocks aside everything it passes, with 100% burn chance, and leaves the same trail | looks: you stand and push with both arms, and the wedge of fire runs ahead alone with its burning track. |
 | Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of the impact damage each | looks: the blood splashes up again three times, once a second, and no tall fire stands there. |
+
+### Demonic Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Unbroken leaps you to a point within 8 meters and plants you there | looks: a burning trail runs through the air behind you, and flat glowing cracks open under your feet where you come down. |
+| While you hold Backswing, each enemy that strikes you in melee is cut at once for 30% of the damage gathered so far, and the hold goes on | looks: a short, narrow arc runs from the held blade to that enemy, as hot as the blade is, and your body makes a short cut at it. |
+| You can walk at 30% speed while holding Backswing, but a full hold takes 3 seconds | same look, because the blade heats in the same way, only over 3 seconds, and your body walks with the sword held back. |
+| The Whole Weight strikes a full circle | looks: the fire falls all the way round you, a whole circle in place of half of one. |
+| Inexorable charges 28 meters instead of 14 in the same 1.5 seconds, still gaining 3% more damage for every meter it runs | looks: the wall of fire grows on past where it otherwise ends, and its edge turns white. |
+| Pulling Buried Fire free throws the greatsword back to your hand through every enemy between, at the eruption's damage | looks: a burning streak runs from the column of fire back to your hand, through everyone between. |
+
+### Demonic Spear
+
+| Enchantment | What it changes |
+|---|---|
+| Impale has a 25%-40% chance to lay Madness on its target: held in place, it attacks whatever stands beside it | looks: red smoke comes out of the enemy's eyes for as long as it is mad, as from every enemy a Demonic skill drives mad. |
+| Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | looks: the spear in the enemy is gone, and fire and splinters burst out to all sides, as far as it strikes. |
+| Nail Down becomes a vault: you leap onto the nearest enemy within 12 meters, passing over everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds | looks: you go over everyone with the spear pointing down, and the floor cracks and burns under each enemy it nails. |
+| Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through | looks: with each enemy it runs through, the spear's tail of fire is longer and brighter. |
+| Skewer leaves a patch of fire 3 meters across for 3-5 seconds where the spear comes to rest | looks: the spear stands slanting in the middle of that patch and glows for as long as the patch burns. |
+| Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage | looks: a ring of fire runs out from you to 5 meters as you set the spear down. |
+| Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you face | looks: the spears break out one after another in a straight wall, with dust and sparks at the foot of each. |
+
+### Demonic Staff
+
+| Enchantment | What it changes |
+|---|---|
+| Marking a quarry brings every creature you command to its side at once | looks: each creature goes up in embers where it stood and comes out of embers beside the marked enemy. |
+| Compel can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands | looks: a thin line of fire runs from your staff into that creature, and the lance leaves its body. |
+| Compel's lance arcs on to 2-3 more enemies within 6 meters, and your minions split their strike between all of them | looks: the lance bends on from enemy to enemy. |
+| For 8 seconds after Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them | looks: for those 8 seconds the chains stay dark on its body; then they begin to glow. |
+| Vesselstep's burning ground follows the creature you traded with for its 4 seconds | looks: the burning ground moves along under that creature. |
+| Summon Imp is thrown: the imp lands at the aimed point up to 12 meters away and bursts for 80% weapon damage in 3 meters as it arrives | looks: the imp flies as a burning bundle and bursts out of it on the ground, as wide as it strikes. |
+| Summon Imp tears out 2 imps at once, each lasting 12 seconds | same look, because two tears open and an imp climbs out of each. |
+
+### Demonic Sword
+
+| Enchantment | What it changes |
+|---|---|
+| While Ashen Edge lasts, every third hit you land on a burning enemy consumes its fire for 50% more damage | looks: at the third hit that enemy's fire is pulled into the blade, and its glowing edge flares white. |
+| Quench cuts twice: a second cut follows for 60% of the damage | same look, because a second arc and a second cut of the body follow the first. |
+| Quench cuts a full circle around you, but deals 20% less damage | looks: the arc goes all the way round, and the body turns with it. |
+| Extinction puts every fire out into one enemy: the burning enemy with the most health takes the hit of every burn consumed, and the others take none | looks: the fires of all the others fly to that one enemy, and one large white burst follows there. |
+| Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown | looks: the killed enemy's last fire flies into the sword, which glows for a moment. |
+| Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each | same look, because each next dash has its own streak of sparks and its own burst. |
+| Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle | looks: each burst is a cone of fire that points away from you. |
 
 ### Demonic Warhammer
 

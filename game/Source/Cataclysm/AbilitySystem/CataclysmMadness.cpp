@@ -20,6 +20,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -381,6 +382,10 @@ void UCataclysmMadness::NoteMaddened(AActor* Instigator, AActor* Target)
 	Theirs->Madness.SkillRow = MadnessCausedBySkillRow;
 	if (Author)
 	{
+		if (const AActor* const By = Author->GetAvatarActor())
+		{
+			FCataclysmSkillVisuals::BeginOnTheMad(*By, *Target, MadnessCausedBySkillRow);
+		}
 		// READ BEFORE THIS MADNESS PAYS: Delirium asks for a bar that was full when the enemy went mad.
 		// FULL IS AS FULL AS IT CAN BE: what a thrall or an imp holds back is no part of it, as for Falling Further In.
 		const UCataclysmClassResourceAttributeSet* const Resource = Author->GetSet<UCataclysmClassResourceAttributeSet>();

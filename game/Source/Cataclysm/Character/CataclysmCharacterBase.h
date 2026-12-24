@@ -17,6 +17,7 @@ class FCataclysmTimerSpread;
 class UAttributeSet;
 class UCataclysmAbilitySet;
 class UCataclysmAbilitySystemComponent;
+class UCataclysmSkillTemplate;
 
 /**
  * One thing an enemy can do, described so the brain can choose between them.
@@ -669,6 +670,15 @@ public:
 
 	/** Hit the given target once. Called by the controller when it is in reach. */
 	virtual void AttackTarget(AActor* Target) {}
+
+	/**
+	 * THE SKILL WHOSE ORDER THE STRIKE BEING MADE NOW OBEYS, or null: Compel's, set round `AttackTarget` alone. A strike whose blow waits for
+	 * its swing keeps it with the blow and sets it again round that. `ShowTheObeyedBlow` reads it.
+	 */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> StrikesByOrderOf;
+
+	/** Called for each blow of this creature's that LANDED on whom it attacks. Shows it as its order's skill does; nothing for its own strike. */
+	void ShowTheObeyedBlow(const AActor* Struck) const;
 
 	/**
 	 * The attack the controller makes when its swing is due: `AttackTarget` here, for every creature. A minion that

@@ -28,6 +28,10 @@ enum class ECataclysmMovementPart : uint8
 	 * body is over, and is let go of however the skill ends. `End` follows when nothing else moves the body then.
 	 */
 	Held,
+	/** How the body gets into a run it then goes on with (`Held`), for a charge that is seen to run. */
+	SetsOff,
+	/** In place of `Start` while another skill holds the body in a stance: the same strike from the hips up, the feet where that stance set them. */
+	FromAStance,
 };
 
 /** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */
@@ -68,6 +72,8 @@ struct FCataclysmSkillMovement
 	float From = 0.0f;
 	float Until = 0.0f;
 	ECataclysmMovementHand Hand = ECataclysmMovementHand::Strikes;
+	/** A throw, or a stab that leaves the weapon in the enemy: the hand is empty from the clip's strike until the movement is over. */
+	bool bLetsGo = false;
 };
 
 /**

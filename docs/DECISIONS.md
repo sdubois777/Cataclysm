@@ -2,6 +2,63 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Demonic Staff and Sword have effects and movements of their own, and a fire that is taken, sent on or obeyed is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with the first three points here.
+
+**RULED by the coordinating session:**
+- **A thrall that its old pack still takes for one of its own shows it**: the chains stay dark for those 8 seconds and begin to glow after them.
+- **Extinction's dark blink takes away the light of the enemies' fires alone**, never the screen's and never a warning's.
+- **The Staff's ball is not the Succubus' Soulfire**: 22 centimetres, closed and round, dark red without white, slow, and it ends in a soft puff.
+- **What Compel orders is seen when it lands**: the fire comes with the blow of the thrall or minion, not with the order. A blow that is dropped,
+  evaded or never made shows none.
+- **The general burst stays away only from a skill with a look for its blow.** One with other looks alone shows its blows too (next list).
+
+**JUDGED by the session that builds the effects:**
+- **Four moments are new for every damage type**: an enemy's fire is taken from it, fire goes from one enemy to others, a creature strikes by the
+  player's order, and a creature belongs to the player from now on. Demonic is the only type with looks for them so far.
+- **The Staff's fire is darker and redder than the other weapons', with black smoke**, because it curses and calls and does not cut.
+- **Ashen Edge's blade is ash with a glowing edge**, and not hot metal; the edge alone flares when a third hit takes a fire.
+- **The imp comes out of a flat burning slit.** An open cleft belongs to the Warhammer. The imp's own climbing waits for a clip on its body.
+- **Subjugate's chains are flat links of fire** that the effect draws, not a model.
+- **A skill with looks of its own and none for its blow leaves the small mark of its damage type** on whom it strikes, as an extra strike does. A type
+  without such a mark keeps the general burst. Held Fast, whose enchantment strikes everybody within 5 metres, is one such skill.
+- **Twelve taken creatures show whose they are.** A thirteenth waits until one of them is gone, and takes it from nobody.
+- **A creature taken by Dominion shows nothing yet.** Its look is one of the class trees' looks, which the owner sees on a page of their own.
+- **A Staff's ball that strikes nobody goes out with its puff** where its way ended. No other basic attack shows that.
+
+---
+
+## 2026-12-23 — The Demonic Greatsword and Spear have effects, movements and models of their own, and Demonic madness is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with four corrections, which are the first four
+points here.
+
+**RULED by the coordinating session:**
+- **Unbroken's stone grows and falls with its rule**: plate after plate up the legs while the user stands, one after another breaks off while the user
+  walks, and what is left shatters at the end as strongly as it was. The line in `docs/Skill_Looks.md` says so now. The new rule itself is another change.
+- **The Whole Weight and Nail Down break the floor flat**: cracks and burns alone. Raised rock, pits and open clefts belong to the Warhammer and to
+  Infernal Plunge.
+- **Madness that a Demonic skill causes has one look**, whichever skill it is: red smoke out of the enemy's eyes. Impale's enchantment is the first to
+  show it. Madness of another damage type shows what it showed before.
+- **Thicket's glow is strong only while a spear breaks out**, and dark embers after that.
+
+**JUDGED by the session that builds the effects:**
+- **The spear is in the hand again** once the movement of Impale, Nail Down or Skewer is over, though one stands where it struck: the player goes on
+  fighting with it. The one that is left is a second likeness.
+- **Unbroken's cuts are made from the hips up**: the basic attack has two clips of its own for a user who stands in it, and the feet stay.
+- **What is held grows**: the blade heats over the whole time a swing can be held, the arc is as strong as the hold was, and Buried Fire's column as
+  strong as the sword stood long.
+- **Inexorable's wall is half as bright as it can get after the skill's own 14 metres**, so that its enchantment's 28 metres are seen to go on growing.
+- **A thicket has at most forty spears**, however large it is. None of a round one stands nearer than 1.7 metres to its user; its skill enchantment's wall has no such rule.
+- **The hand is empty after a throw** (Skewer, Carom, Harrower) and after Impale, from the blow until the movement is over. Emberhurl and Butcher's Bill keep the weapon in the hand: they throw many, one after the other.
+- **A line shorter than 30 centimetres is not drawn**: a sword called back by a user who stands where it stood shows its landing and no way.
+- **Neither weapon has a clip of its own for a strike that an enchantment widens to half a circle**: both take the Greataxe's level swing.
+
+---
+
 ## 2026-12-23 — The Demonic Axe and Fist have effects, movements and burning ground of their own, and every skill of the five Demonic weapons built so far has an enchantment that is seen
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines

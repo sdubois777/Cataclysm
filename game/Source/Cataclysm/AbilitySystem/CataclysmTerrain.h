@@ -465,6 +465,8 @@ private:
 	FName SticksForRow;
 	FName SticksAsType;
 	float SticksUpToCm = 0.0f;
+	/** And what stands on it, `Open`'s looks of the same skill: a wood of spears. */
+	TArray<TWeakObjectPtr<UObject>> StandingLooks;
 
 	/** `BuildWall` for a ring: `WallRingPieces` chords of a circle of `RingRadiusCm` round the actor. */
 	void BuildWallRing();

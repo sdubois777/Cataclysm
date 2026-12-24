@@ -31,9 +31,11 @@ os.environ["CATACLYSM_UNREAL_ENGINE_MARKER"] = str(
     pathlib.Path(__file__).resolve().parent / "no-engine-marker-is-read-by-tests.txt")
 
 
-# NO TEST STARTS AN EDITOR THAT RUNS THE AUTOMATION TESTS. A test that calls `unreal_build.main(["tests"])`, or
-# `run_automation_tests`, without its own stand-in would start one, or several, on the owner's desktop.
+# NO TEST STARTS AN EDITOR THAT RUNS THE AUTOMATION TESTS, OR SEVERAL THAT RUN A SCRIPT. A test that calls
+# `unreal_build.main(["tests"])`, `run_automation_tests` or `run_editor_shares.run` without its own stand-in would start
+# one, or several, on the owner's desktop.
 sys.path.insert(0, str(pathlib.Path(HERE).parent))
+import run_editor_shares  # noqa: E402
 import unreal_build  # noqa: E402
 import unreal_parallel  # noqa: E402
 
@@ -48,4 +50,5 @@ def _anything_but_an_editor(start):
 
 
 unreal_parallel.start_editor = _anything_but_an_editor(unreal_parallel.start_editor)
+run_editor_shares.start_editor = _anything_but_an_editor(run_editor_shares.start_editor)
 unreal_build.run_editor = _anything_but_an_editor(unreal_build.run_editor)

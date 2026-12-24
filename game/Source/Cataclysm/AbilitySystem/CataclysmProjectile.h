@@ -465,6 +465,9 @@ public:
 	 */
 	void CarryItsFirer(AActor* Firer);
 
+	/** What flies with a shot that goes through its enemies, as strong as the blows of it have grown (`MoreDamagePerEnemyPiercedPercent`). */
+	TArray<TWeakObjectPtr<UObject>> FlightLooks;
+
 	/** What is drawn on the firer while it is carried. Set by the skill, ended with the carry. */
 	TArray<TWeakObjectPtr<UObject>> CarriedLooks;
 
