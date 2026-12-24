@@ -26,6 +26,8 @@
 #include "UObject/ConstructorHelpers.h"
 
 const TCHAR* ACataclysmDungeonFloor::BlockMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+const TCHAR* ACataclysmDungeonFloor::GroundStonePath = TEXT("/Game/Models/Dungeon/M_Dungeon_Floor.M_Dungeon_Floor");
+const TCHAR* ACataclysmDungeonFloor::WallStonePath = TEXT("/Game/Models/Dungeon/M_Dungeon_Wall.M_Dungeon_Wall");
 
 namespace
 {
@@ -284,6 +286,39 @@ ACataclysmDungeonFloor::ACataclysmDungeonFloor()
 		ChamberWalls->SetStaticMesh(BlockMesh.Object);
 	}
 
+	// OUR OWN STONE ON ALL FOUR. The round rooms, the pillars, the gates and the stands ask these components for their material, so they
+	// wear it too.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GroundStone(GroundStonePath);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WallStone(WallStonePath);
+	if (GroundStone.Succeeded() && WallStone.Succeeded())
+	{
+		Ground->SetMaterial(0, GroundStone.Object);
+		ChamberGround->SetMaterial(0, GroundStone.Object);
+		Walls->SetMaterial(0, WallStone.Object);
+		ChamberWalls->SetMaterial(0, WallStone.Object);
+	}
+
+	for (int32 Kind = 0; Kind < WallTopKinds; ++Kind)
+	{
+		UInstancedStaticMeshComponent* Tops = CreateDefaultSubobject<UInstancedStaticMeshComponent>(*FString::Printf(TEXT("WallTops%d"), Kind));
+		Tops->SetupAttachment(Root);
+		Tops->SetMobility(EComponentMobility::Movable);
+		Tops->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Tops->SetGenerateOverlapEvents(false);
+		Tops->SetCanEverAffectNavigation(false);
+		// THE BLOCK UNDER A PIECE CASTS THE WALL'S SHADOW and throws back its light. Shadows of the pieces' own cost 0.13 to 0.27 ms of the
+		// graphics card in each view and were hardly seen (2026-12-23).
+		Tops->SetCastShadow(false);
+		Tops->bAffectDynamicIndirectLighting = false;
+		Tops->bAffectDistanceFieldLighting = false;
+		const ConstructorHelpers::FObjectFinder<UStaticMesh> Model(*WallTopPath(Kind));
+		if (Model.Succeeded())
+		{
+			Tops->SetStaticMesh(Model.Object);
+		}
+		WallTops.Add(Tops);
+	}
+
 	// THE ROUND BOSS ROOM'S FLOOR AND WALL, EMPTY ON EVERY OTHER FLOOR. Issue #3037. Set up as the blocks are, for the
 	// reasons given above: movable, blocking, and seen by the navigation system. Its own triangles are its collision,
 	// which is the component's default and is set here so nothing depends on the default. Cooked at once rather than
@@ -394,6 +429,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	{
 		Walls->ClearInstances();
 	}
+	ClearTheWallTops();
 
 	// THE LAST FLOOR'S ROUND ROOM GOES TOO, and the navigation system is told, so a floor built after a boss room is
 	// not walked on the boss room's navigation mesh. Issue #3037. Its pillars with it, the colosseum's gates and stands,
@@ -571,6 +607,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		Block(*Walls, FVector(HalfLength - GraveyardMausoleumDepthCm * 0.5, 0.0, UpToTheMiddle),
 			  FVector(GraveyardMausoleumDepthCm, 2.0 * GraveyardMausoleumHalfWidthCm, WallHeightCm));
 		DressTheGraveyard();
+		LayTheWallTops();
 
 		FNavigationSystem::UpdateComponentData(*Ground);
 		FNavigationSystem::UpdateComponentData(*Walls);
@@ -640,6 +677,8 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 				Middle + Out + Up, FVector(ThickScale, ThickScale, TallScale)));
 		}
 	}
+
+	LayTheWallTops();
 
 	// TELL THE NAVIGATION SYSTEM THE GEOMETRY CHANGED. It notices a component
 	// being registered and a component moving; it does not notice instances
@@ -845,6 +884,8 @@ bool ACataclysmDungeonFloor::BuildHiddenChamber(FIntPoint Origin, int32 Side)
 		}
 	}
 
+	LayTheWallTops();
+
 	// AND THE NAVIGATION SYSTEM IS TOLD, as `Build` tells it, because instances added to a registered component are
 	// not noticed.
 	FNavigationSystem::UpdateComponentData(*ChamberGround);
@@ -871,6 +912,90 @@ void ACataclysmDungeonFloor::ClearHiddenChamber()
 	{
 		ChamberWalls->ClearInstances();
 		FNavigationSystem::UpdateComponentData(*ChamberWalls);
+	}
+	LayTheWallTops();
+}
+
+FString ACataclysmDungeonFloor::WallTopPath(int32 Kind)
+{
+	const FString Name = Kind < LongWallTops ? FString::Printf(TEXT("SM_Dungeon_cap_%d"), Kind + 1)
+											 : FString::Printf(TEXT("SM_Dungeon_corner_%d"), Kind - LongWallTops + 1);
+	return FString::Printf(TEXT("/Game/Models/Dungeon/%s.%s"), *Name, *Name);
+}
+
+int32 ACataclysmDungeonFloor::WallTopCount() const
+{
+	int32 Many = 0;
+	for (const UInstancedStaticMeshComponent* Tops : WallTops)
+	{
+		Many += Tops ? Tops->GetInstanceCount() : 0;
+	}
+	return Many;
+}
+
+void ACataclysmDungeonFloor::ClearTheWallTops()
+{
+	for (UInstancedStaticMeshComponent* Tops : WallTops)
+	{
+		if (Tops && Tops->GetInstanceCount() > 0)
+		{
+			Tops->ClearInstances();
+		}
+	}
+}
+
+void ACataclysmDungeonFloor::LayTheWallTops()
+{
+	ClearTheWallTops();
+	if (WallTops.Num() != WallTopKinds)
+	{
+		return;
+	}
+
+	TArray<FTransform> Places[WallTopKinds];
+	for (const UInstancedStaticMeshComponent* Blocks : {Walls.Get(), ChamberWalls.Get()})
+	{
+		for (int32 Index = 0; Blocks && Index < Blocks->GetInstanceCount(); ++Index)
+		{
+			FTransform Block;
+			Blocks->GetInstanceTransform(Index, Block, /*bWorldSpace=*/false);
+			const FVector Size = Block.GetScale3D() * DungeonFloorUnitCubeSizeCm;
+			const bool bAlongY = Size.Y > Size.X;
+			const double Long = FMath::Max(Size.X, Size.Y);
+			const double Wide = FMath::Min(Size.X, Size.Y);
+
+			// ONE PIECE ON AN ORDINARY BLOCK. The graveyard's walls are one block each, so theirs lie in a row, with a short one at the end
+			// where 4 m do not fit, and are stretched by what is left over.
+			const int32 Whole = FMath::FloorToInt32((Long + 1.0) / LongWallTopCm);
+			const int32 Short = Whole == 0 || Long - Whole * LongWallTopCm >= ShortWallTopCm * 0.5 ? 1 : 0;
+			const int32 Rows = FMath::Max(1, FMath::RoundToInt32(Wide / ShortWallTopCm));
+			const FVector Stretch(Long / (Whole * LongWallTopCm + Short * ShortWallTopCm), Wide / (Rows * ShortWallTopCm), 1.0);
+			for (int32 Row = 0; Row < Rows; ++Row)
+			{
+				double From = -Long * 0.5;
+				for (int32 Piece = 0; Piece < Whole + Short; ++Piece)
+				{
+					const bool bShort = Piece == Whole;
+					const double Covers = (bShort ? ShortWallTopCm : LongWallTopCm) * Stretch.X;
+					const FVector2D Along(From + Covers * 0.5, (Row + 0.5) * Wide / Rows - Wide * 0.5);
+					From += Covers;
+					const FVector At = Block.GetLocation() + FVector(bAlongY ? Along.Y : Along.X, bAlongY ? Along.X : Along.Y, Size.Z * 0.5);
+
+					// WHICH MODEL AND WHICH WAY ROUND comes from the place alone, so a floor looks the same whenever it is built.
+					const FRandomStream Chance(GetTypeHash(FIntVector(At)));
+					const int32 Kind = bShort ? LongWallTops + Chance.RandHelper(WallTopKinds - LongWallTops) : Chance.RandHelper(LongWallTops);
+					const double Yaw = 180.0 * Chance.RandHelper(2) + (bAlongY ? 90.0 : 0.0);
+					Places[Kind].Add(FTransform(FRotator(0.0, Yaw, 0.0), At, Stretch));
+				}
+			}
+		}
+	}
+	for (int32 Kind = 0; Kind < WallTopKinds; ++Kind)
+	{
+		if (WallTops[Kind] && !Places[Kind].IsEmpty())
+		{
+			WallTops[Kind]->AddInstances(Places[Kind], /*bShouldReturnIndices=*/false, /*bWorldSpace=*/false);
+		}
 	}
 }
 

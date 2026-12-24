@@ -2,6 +2,32 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The dungeons with walls wear our own stone in a darker light from the side
+
+**SAID FIRST.** Nobody has played it. It was judged from pictures of the running game.
+
+**THE OWNER, 2026-12-23,** shown three pairs of pictures, today's grey cubes beside the new light and stone: "I'll leave them as your call".
+**THE COORDINATING SESSION CHOSE** the new light and the stone, on three conditions it had told the owner: at most 0.4 ms more of the graphics card
+in each view, wall tops darker than the floor with fewer loose stones, and no slab longer than 80 cm.
+
+**WHERE IT HOLDS.** It is the stone of the dungeons with walls, and what every other floor wears until its Cataclysm's own world is built; it
+replaces none of those worlds. The Nexus room keeps its black stone. The Void's town and War's field have ground of their own and share only the light.
+
+**THE LIGHT** has its numbers in one place, `tools/dungeon_light.py`, with the three rules for later worlds: the sunlight goes to the lower right of
+the picture, the sun and the sky make it dark and never the exposure, and a creature in a wall's shade stays readable.
+
+**THE STONE** is made from scratch by `tools/models/stone_pictures.py`, `tools/models/dungeon_wall_tops.py` and `tools/generate_dungeon_stone.py`.
+Nothing of it is bought. The pieces on top of the walls are only seen: the plain cubes under them go on carrying the walking, the shots and the
+navigation.
+
+**MEASURED BEFORE THE LAST CORRECTIONS** of the earth's edges and the floor's evenness, 2560 by 1080, against the grey cubes: 0.41 ms more of the
+graphics card in a room, 0.24 in a corridor, 0.23 in a room with twelve enemies. The coordinating session accepted the 0.01 over the limit as
+smaller than the measurement's own spread. Shadows from the pieces themselves would have made it 0.68, 0.37 and 0.44, so they cast none.
+
+**TESTS.** `Cataclysm.DungeonStone.`, `tools/tests/test_the_dungeon_light.py`, `tools/tests/test_the_dungeon_stone.py`
+
+---
+
 ## 2026-12-23 — A trap's cast comes down on the enemy that set it off
 
 **SAID FIRST.** Nobody has played it. What its Unreal tests said stands in the pull request.

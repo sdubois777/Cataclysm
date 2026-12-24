@@ -99,6 +99,20 @@ public:
 	/** The engine's unit cube, which both components draw. 100 cm on a side. */
 	static const TCHAR* BlockMeshPath;
 
+	/**
+	 * Our own stone, which every floor wears until its Cataclysm's own world is built (`docs/DECISIONS.md`, 2026-12-23). Made by
+	 * `tools/generate_dungeon_stone.py`. The Nexus room has a stone of its own.
+	 */
+	static const TCHAR* GroundStonePath;
+	static const TCHAR* WallStonePath;
+
+	/** The broken tops of the walls: six models of 4 by 2 m, then two of 2 by 2 m, as `tools/models/dungeon_wall_tops.py` makes them. */
+	static constexpr int32 LongWallTops = 6;
+	static constexpr int32 WallTopKinds = 8;
+	static constexpr float LongWallTopCm = 400.0f;
+	static constexpr float ShortWallTopCm = 200.0f;
+	static FString WallTopPath(int32 Kind);
+
 	// ----------------------------------------------------------------------
 	// The round Cataclysm boss room. Issue #3037
 	// ----------------------------------------------------------------------
@@ -556,6 +570,16 @@ public:
 	TObjectPtr<UInstancedStaticMeshComponent> ChamberWalls;
 
 	/**
+	 * What lies on top of every block of `Walls` and `ChamberWalls`, one component for each model. ONLY TO BE LOOKED AT: nothing collides with
+	 * them, the navigation system does not see them, and the blocks under them go on being the wall. Round walls have none.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> WallTops;
+
+	/** How many pieces lie on the walls. */
+	int32 WallTopCount() const;
+
+	/**
 	 * A Cataclysm boss room's round floor and round wall, built in code, and empty on every other floor. Issue #3037.
 	 * The colosseum's sections and the Nexus room's are built in it too.
 	 *
@@ -745,6 +769,10 @@ private:
 
 	/** Destroys every seal `NexusSeals` holds and empties it. */
 	void DestroyNexusSeals();
+
+	/** Takes every piece off the walls, and lays them again on the blocks that stand now. */
+	void ClearTheWallTops();
+	void LayTheWallTops();
 
 	/** The project's lit stone, which the Nexus room's floor and wall are drawn with, each in its own colour. */
 	UPROPERTY()
