@@ -405,7 +405,7 @@ bool FCataclysmLooksFollowersRingsTest::RunTest(const FString&)
 	}
 	CataclysmTestWorld::RunClock(World, 3.5f);
 	TestEqual(TEXT("set-up: every one of the five strikes round itself"), Skill->ReplicatedRingsLastPulse, 5);
-	const auto Rings = AskedAt(Answer, EMoment::While);
+	const auto Rings = EffectsOf(AskedAt(Answer, EMoment::While));
 	if (TestEqual(TEXT("**THREE RINGS, AND NONE BEGUN AGAIN AT A LATER PULSE**"), Rings.Num(), 3))
 	{
 		TestTrue(TEXT("the player's own first"), Rings[0].Body.Get() == User.Character);
@@ -1126,7 +1126,10 @@ bool FCataclysmLooksAuraWhoTest::RunTest(const FString&)
 	CataclysmTestWorld::RunClock(World, 3.5f);
 	TestTrue(TEXT("set-up: the enemy carries what it lays"), Burns->WhatItsBlowsLeave().ContainsByPredicate(
 		[Inside](const FGameplayTag& One) { return UCataclysmSkillEffects::HasTag(Inside, One); }));
-	TestEqual(TEXT("**ONE WHAT IT LAYS KEEPS IS LAID ONCE TOO**"), AskedOf(Answer, Fire, EMoment::Cursed).Num(), 1);
+	// ITS OWN FIRE AND THE TEST'S LOOK BESIDE IT, each once.
+	const auto Laid = AskedOf(Answer, Fire, EMoment::Cursed);
+	TestEqual(TEXT("**ONE WHAT IT LAYS KEEPS IS LAID ONCE TOO**"), Laid.Num() - EffectsOf(Laid).Num(), 1);
+	TestEqual(TEXT("and its fire once"), EffectsOf(Laid).Num(), 1);
 	User.System->CancelAbilityHandle(Burns->GetCurrentAbilitySpecHandle());
 	TestTrue(TEXT("**AND STAYS AFTER THE AURA**, for the enemy still burns"), Signs.Ended.Num() == 3 && OnTheEnemy() != nullptr);
 	return true;
@@ -1169,7 +1172,7 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 		return false;
 	}
 	CataclysmTestWorld::RunClock(World, 2.0f);
-	const auto Shown = AskedOf(Answer, Stance, EMoment::Hit);
+	const auto Shown = EffectsOf(AskedOf(Answer, Stance, EMoment::Hit));
 	if (TestEqual(TEXT("**ONCE FOR AN ATTACK THAT STRUCK TWO**"), Shown.Num(), 1))
 	{
 		TestTrue(TEXT("on the user"), Shown[0].Body.Get() == User.Character);
@@ -1180,7 +1183,7 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 		return false;
 	}
 	User.System->NoteBlocked(One, Guards->StoreCeiling() / 2.0f);
-	const auto Blocks = AskedOf(Answer, Guard, EMoment::Blocked);
+	const auto Blocks = EffectsOf(AskedOf(Answer, Guard, EMoment::Blocked));
 	if (TestEqual(TEXT("**A BLOCK IS SEEN**"), Blocks.Num(), 1))
 	{
 		TestTrue(TEXT("on the user"), Blocks[0].Body.Get() == User.Character);
@@ -1193,7 +1196,7 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 		return false;
 	}
 	CataclysmTestWorld::RunClock(World, 2.0f);
-	const auto Paid = AskedOf(Answer, Guard, EMoment::Spent);
+	const auto Paid = EffectsOf(AskedOf(Answer, Guard, EMoment::Spent));
 	if (TestEqual(TEXT("**THE STORE IS SEEN BEING SPENT, ON THE FIRST IT STRIKES**"), Paid.Num(), 1))
 	{
 		TestTrue(TEXT("on an enemy"), Paid[0].Body.Get() == One || Paid[0].Body.Get() == Two);
@@ -1221,7 +1224,7 @@ bool FCataclysmLooksChargeTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const auto Worn = AskedAt(Answer, EMoment::Carried);
+	const auto Worn = EffectsOf(AskedAt(Answer, EMoment::Carried));
 	if (TestEqual(TEXT("**ONE GOES ALONG AS IT RUNS**"), Worn.Num(), 1))
 	{
 		TestTrue(TEXT("on the user"), Worn[0].Body.Get() == User.Character);
@@ -2241,7 +2244,12 @@ bool FCataclysmLooksUnbrokenTest::RunTest(const FString&)
 		{
 			Worn.Add({UCataclysmSelfBuffSkill::BuffLeapsMetresStat, 8.0f});
 		}
+		// SOMETHING STANDS IN FOR THE STONE, or nothing would be left to shatter: a test makes no look of the game's own.
+		Signs = FSigns();
+		WornAt = {{FName(TEXT("Demonic_Greatsword_Support")), EMoment::While}};
+		ON_SCOPE_EXIT { Signs = FSigns(); WornAt.Reset(); };
 		FSkillInUse Scene(TEXT("Greatsword"), TEXT("Demonic_Greatsword_Support"), Worn);
+		Scene.Answer.InPlaceOfTheOtherLooks.Add(&WornLook);
 		if (!TestTrue(TEXT("set-up: Unbroken is used"), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, FVector(6.0f * M, 0.0f, 0.0f))))
 		{
 			return false;
@@ -2839,15 +2847,19 @@ bool FCataclysmLooksObeyedShotTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	// WITHOUT A BRAIN IT SHOOTS AT ONCE; with one it draws its bow first, and the order waits with that.
-	Archer->AutoPossessAI = EAutoPossessAI::Disabled;
 	Archer->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
 	Archer->SetAttackDamage(50.0f);
 	if (!TestTrue(TEXT("set-up: the Archer is the user's"), UCataclysmCommand::Subjugate(Scene.User.Character, Archer)))
 	{
 		return false;
 	}
-	const auto LetItFly = [&Scene, Archer, Enemy]()
+	// WITHOUT A BRAIN IT SHOOTS AT ONCE; with one it draws its bow first, for which this world's clock moves no actor. It got one as it was
+	// spawned, so it is taken from it here.
+	Archer->DetachFromControllerPendingDestroy();
+	const UAbilitySystemComponent* const Struck = UCataclysmTargeting::AbilitySystemOf(Enemy);
+	const auto HealthOf = [Struck]() { return Struck->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()); };
+	const float Whole = HealthOf();
+	const auto LetItFly = [&Scene]()
 	{
 		for (int32 Step = 0; Step < 60 && Scene.At(EMoment::Ordered).IsEmpty(); ++Step)
 		{
@@ -2856,6 +2868,7 @@ bool FCataclysmLooksObeyedShotTest::RunTest(const FString&)
 	};
 	Archer->UseEnemyAbility(0, Enemy, Enemy->GetActorLocation());
 	LetItFly();
+	TestTrue(TEXT("set-up: its own shot lands"), HealthOf() < Whole);
 	TestEqual(TEXT("CONTROL: its own shot is no order's"), Scene.At(EMoment::Ordered).Num(), 0);
 	{
 		const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(Archer->StrikesByOrderOf,

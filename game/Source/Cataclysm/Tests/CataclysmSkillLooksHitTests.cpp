@@ -88,6 +88,12 @@ namespace CataclysmSkillLooksHitTest
 			Held.Base = FName(*(TEXT("Weapon_") + Weapon));
 			Held.DamageTypes = {FName(*DamageType)};
 			FCataclysmItem Off, AlsoOff;
+			if (Weapon == TEXT("Shield"))
+			{
+				// A SHIELD ALONE HAS NO DAMAGE OF ITS OWN, and a blow without damage is never evaded: it is worn beside a sword.
+				Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon2, Off, AlsoOff);
+				Held.Base = TEXT("Weapon_Sword");
+			}
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			Equipment->RefreshAttributes(System);
 			for (const FGameplayAttribute& Pool : {UCataclysmVitalAttributeSet::GetMaxManaAttribute(), UCataclysmVitalAttributeSet::GetManaAttribute()})
