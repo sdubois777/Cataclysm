@@ -118,7 +118,8 @@ def no_floor_through(name, shapes, corners, hangs, faces):
     """A hound is open between its legs and between its teeth. So this asks only of its rib cage and of its skull above the mouth: every line through them meets something."""
     ribs = corners[hangs[:, [hound_shapes.BONES.index(k) for k in ("chest", "waist", "loin")]].sum(1) > 0.6]
     joints, skull = shapes.JOINTS, hound_models.HOUNDS[shapes.name]().skull
-    back = sorted((joints["chest"][1], joints["loin"][1]))
+    # behind the last rib the flank draws in before the thigh, and between the two one sees the floor beside every dog
+    back = joints["chest"][1] - 5, joints["waist"][1] + 0.42 * (joints["loin"][1] - joints["waist"][1])
     parts = {"rib cage": openings.inside(ribs, back[0] + 3, back[1] - 3, joints["chest"][2] + 3), "skull": np.array([skull(side, ahead, up) for side in (-3, 0, 3) for ahead in (0, 4, 8, 12, 16) for up in (2, 4, 6)])}
     for what, points in parts.items():
         lost = [int(openings.missed(corners, faces, points, look).sum()) for look in openings.views((0, -0.2, 1.0), (0, 1, 0), 100, 80)]
