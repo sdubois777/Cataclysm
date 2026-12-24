@@ -783,6 +783,12 @@ public:
 protected:
 	// PROTECTED RATHER THAN PRIVATE SINCE ISSUE #3037, SLICE S4, so the Psyker plays its clips the same way.
 
+	/**
+	 * The loop it plays standing or walking and at what rate, given those every creature of this class plays. True when the
+	 * rate follows what the creature does, so it is set again while the loop runs. The Watcher alone chooses its own.
+	 */
+	virtual bool ChooseItsLoop(bool bWalking, class UAnimSequence*& Loop, float& Rate) const { return false; }
+
 	/** Plays one clip once and records it. Returns how long it will take.
 	 *
 	 *  IT WORKS OUT ITS OWN RATE from the clip's length and the window, which is

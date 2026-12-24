@@ -38,6 +38,12 @@ public:
 	virtual float RoamRadiusCm() const override { return 0.0f; }
 
 	static const TCHAR* EyeName;
+
+	/** Shows it fly from `From` to where it lies. Drawing only: it lies there from the first moment. */
+	void ShowItFlyFrom(const FVector& From);
+
+	/** Which bone of the Watcher's mouth it left, for as long as it lives. */
+	FName FromBone;
 	enum : int32 { LaneAbility = 0 };
 
 	static constexpr float LiesSeconds = 15.0f;
@@ -50,9 +56,18 @@ public:
 	static constexpr float LaneDamagePercent = 50.0f;
 	static const TCHAR* LaneTags;
 
+	/** JUDGEMENT: how long its flight is seen, and how high it rises over the straight way. */
+	static constexpr float FliesSeconds = 0.45f;
+	static constexpr float FliesHighCm = 60.0f;
+
+protected:
+	virtual void StepItsOwnRules() override;
+
 private:
 	/** The lane that is marked, which is the one that burns. */
 	void FindTheLane(const FVector& AimedAt);
 	FVector LaneFrom = FVector::ZeroVector;
 	FVector LaneTo = FVector::ZeroVector;
+	FVector FlewFrom = FVector::ZeroVector;
+	double FlewAtSeconds = -1.0;
 };

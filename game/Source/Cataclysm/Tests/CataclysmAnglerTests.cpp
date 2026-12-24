@@ -266,6 +266,7 @@ CATACLYSM_ANGLER_TEST(FCataclysmAnglerBoltTest, "Cataclysm.Angler.ItsBoltStrikes
 	});
 	TestTrue(TEXT("**its bolt flies 7 m and strikes**"), Lost > 1.0f);
 
+	TestEqual(TEXT("CONTROL: its eye shines as it does at rest"), Angler->GetLight().Times, 1.0f, 0.001f);
 	Angler->BeginEnemyAbilityWindUp(FAngler::PullAbility, Fight.Player);
 	FCataclysmHitDelivery Delivery;
 	Delivery.bCannotCriticallyStrike = true;

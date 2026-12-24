@@ -9,6 +9,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -42,6 +43,34 @@ void ACataclysmDroppedEyeCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	SetLifeSpan(LiesSeconds);
+}
+
+void ACataclysmDroppedEyeCharacter::ShowItFlyFrom(const FVector& From)
+{
+	const UWorld* World = GetWorld();
+	if (World && GetMesh())
+	{
+		FlewFrom = From;
+		FlewAtSeconds = World->GetTimeSeconds();
+		StepItsOwnRules();
+	}
+}
+
+void ACataclysmDroppedEyeCharacter::StepItsOwnRules()
+{
+	const UWorld* World = GetWorld();
+	if (FlewAtSeconds < 0.0 || !World || !GetMesh())
+	{
+		return;
+	}
+	const double Flown = FMath::Clamp((World->GetTimeSeconds() - FlewAtSeconds) / FliesSeconds, 0.0, 1.0);
+	const FVector Lies(0.0, 0.0, -CapsuleHalfHeightCm);
+	const FVector Left = GetActorTransform().InverseTransformPosition(FlewFrom);
+	GetMesh()->SetRelativeLocation(FMath::Lerp(Left, Lies, Flown) + FVector(0.0, 0.0, FliesHighCm * 4.0 * Flown * (1.0 - Flown)));
+	if (Flown >= 1.0)
+	{
+		FlewAtSeconds = -1.0;
+	}
 }
 
 TArray<FCataclysmEnemyAbility> ACataclysmDroppedEyeCharacter::EnemyAbilities() const

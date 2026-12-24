@@ -8125,17 +8125,17 @@ Four Unburied come with him, and four more at the phase change. **At 40% health*
 
 **At half health** it rises and walks upright; from then on it throws, and Feed takes five.
 
-**The Watcher: ordinary Void dungeons.** One wet violet eye, taller than the player, between rings of teeth of bone, on six thick black arms. The player stands where it does not look. It turns only 50 degrees a second, so somebody close to it can run round it faster than it turns. It wears the Gatekeeper's body until its own is made.
+**The Watcher: ordinary Void dungeons.** A heavy black crawler on two huge front arms, with three violet eyes side by side in one wide mouth of teeth. The player stands where it does not look. It turns only 50 degrees a second, so somebody close to it can run round it faster than it turns.
 
 | Attack | Warning and numbers |
 | :-- | :-- |
-| Stamp | A circle of 3 metres where the player stands, 1.26 seconds, its ordinary attack, 100% |
-| Stare | A wedge of 45 degrees and 12 metres, 1.5 seconds, every 6 seconds at most, 150%. It begins one only at somebody an eye of its already sees |
+| Stamp | A circle of 3 metres where the player stands, 1.26 seconds, its ordinary attack, 100%. It strikes with an arm ahead, to the left or to the right, or kicks behind it, whichever is nearest, and its body turns until that limb comes down on the circle |
+| Stare | A wedge of 45 degrees from its eye, ending 12 metres from its middle, 1.5 seconds, every 6 seconds at most, 150%. It begins one only at somebody an eye of its already sees |
 | Snap | A circle of 5 metres round itself, 1.5 seconds, every 10 seconds, when the player is that near, 200% |
-| Dropped Eye | Every 12 seconds an eye falls beside it, two at most. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing. It is a thing and not a creature: no rule binds, sacrifices or raises it |
+| Dropped Eye | Every 12 seconds, between two attacks, it spits one of the mouth's eyes to 4.5 metres from its middle, two at most; that takes 0.95 seconds, and its place in the mouth stays empty while the eye lies. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing. It is a thing and not a creature: no rule binds, sacrifices or raises it |
 
-- **At half health it opens two more eyes**, a third of a circle apart. All three wedges warn and strike at the same moment; the player stands in one of the gaps between them. From then on 2 seconds pass between its attacks instead of 3.
-- **Its eyes die with it**, and dropping one takes no attack's place. The fight is seen from 12 metres.
+- **At half health an eye opens on the back of each shoulder**, so it looks three ways, a third of a circle apart, and each wedge begins at its own eye. All three wedges warn and strike at the same moment; the player stands in one of the gaps between them. From then on 2 seconds pass between its attacks instead of 3.
+- **Its eyes die with it.** The fight is seen from 12 metres.
 - **In a Hollow it sleeps** until the last seal is shut.
 
 **The Champion: ordinary War dungeons.** He keeps the Centurion's greatsword, throw and return, and his guard. His swords in the ground say where he will be next.

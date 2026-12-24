@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Watcher strikes from where its eyes and its limbs are, and it and the Angler wear their own bodies
+
+**SAID FIRST.** Neither body has been seen in the game when this is written. No damage and no warning's length changes.
+
+**RULED by the owner**: the Watcher's body is the crawler with three eyes in one wide mouth ("I like B for the boss better").
+
+**RULED by the coordinating session**, because the attacks were written before the body existed:
+- **What is marked is what hurts.** A Stare's wedge begins at the eye that makes it and still ends 12 metres from its middle, so its reach does not
+  grow with its body.
+- **A Stamp has four movements**, ahead, left, right and a kick behind. While the circle warns, the body turns at its own 50 degrees a second until that
+  limb comes down on it, so it turns an eighth of a circle at most.
+- **A dropped eye lies 4.5 metres from its middle and not 3**, because its arms reach 3 metres to each side. Where no floor is free there, the nearest
+  free floor.
+
+**JUDGEMENT, this session's:**
+- **It spits an eye only between two attacks and begins none for the 0.95 seconds until the eye has left**, because one body cannot make two movements.
+  Until now an eye fell while it attacked. Its 12 seconds are counted from the start of the spitting.
+- **The Watcher does not flinch.** No movement for it was made.
+
+---
+
 ## 2026-12-23 — What each of the Void's 59 skill enchantments adds to the picture of its skill
 
 **SAID FIRST.** None of it is drawn when this is written, and nobody has seen it.

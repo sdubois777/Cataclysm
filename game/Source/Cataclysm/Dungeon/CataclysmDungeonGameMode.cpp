@@ -8712,6 +8712,10 @@ void ACataclysmDungeonGameMode::SettleTheHollowsBoss()
 	if (ACataclysmEnemyCharacter* Boss = FloorBossNow(); Boss && IsAHollow())
 	{
 		Boss->bAsleepForTheFloorRule = HollowsBossSleeps();
+		if (Boss->bAsleepForTheFloorRule && !HollowSealsSealTheStairs())
+		{
+			Boss->BeginsToWake();
+		}
 	}
 }
 

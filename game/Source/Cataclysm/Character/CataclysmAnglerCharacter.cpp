@@ -38,6 +38,7 @@ ACataclysmAnglerCharacter::ACataclysmAnglerCharacter()
 	}
 	AbilitiesItStandsFor = {PullAbility, BoltAbility};
 	BodyScale = Body.MeshScale;
+	AuthoredJogSpeedCmPerSecond = Body.WalkSpeedCmPerSecond;
 	CapsuleHalfHeightCm = Body.CapsuleHalfHeightCm;
 	SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
 
@@ -141,6 +142,7 @@ void ACataclysmAnglerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 	{
 		return;
 	}
+	Light.Grow(PullWindUpSeconds, DragSeconds);
 	FindsAPlaceFor(*Target, PullPlace);
 	PullPlace = ACataclysmEnemyController::FloorUnder(this, PullPlace);
 	if (ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld()))
@@ -161,8 +163,12 @@ void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, con
 	}
 	if (Index == BoltAbility)
 	{
+		// FROM ITS EYE, which hangs before it; never from beyond somebody who stands closer than that.
+		const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Angler();
+		const FVector Way = FVector(AimedAt.X - GetActorLocation().X, AimedAt.Y - GetActorLocation().Y, 0.0);
+		const double Ahead = FMath::Clamp(Way.Size() - 100.0, 0.0, static_cast<double>(Body.ShotAheadCm));
 		LastShotFired = ACataclysmProjectile::Fire(
-			this, GetActorLocation() + FVector(0.0, 0.0, FCataclysmVoidBodies::Angler().ShotAboveMiddleCm), AimedAt,
+			this, GetActorLocation() + Way.GetSafeNormal() * Ahead + FVector(0.0, 0.0, Body.ShotAboveMiddleCm), AimedAt,
 			BoltRadiusCm, BoltSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, BoltDamagePercent,
 			UCataclysmSkillShapes::TagsFromCell(BoltTags), /*bInBurns=*/false, /*InBodyMesh=*/nullptr,
 			/*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f,
@@ -193,7 +199,19 @@ void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, con
 void ACataclysmAnglerCharacter::StepItsOwnRules()
 {
 	const UWorld* World = GetWorld();
-	if (!World || BeingDragged.IsEmpty())
+	if (!World)
+	{
+		return;
+	}
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (BeingDragged.IsEmpty() && (!Brain || Brain->WindingUpAbility != PullAbility))
+	{
+		// NO PULL ANY MORE, or one that caught nobody or was broken off.
+		Light.Fall();
+	}
+	Light.Step(GetMesh(), static_cast<float>(World->GetTimeSeconds() - LightSteppedAtSeconds));
+	LightSteppedAtSeconds = World->GetTimeSeconds();
+	if (BeingDragged.IsEmpty())
 	{
 		return;
 	}
@@ -220,5 +238,6 @@ void ACataclysmAnglerCharacter::HandleDeath()
 	if (UCataclysmSkillEffects::IsDead(this))
 	{
 		BeingDragged.Reset();
+		FCataclysmVoidLight::GoOut(GetMesh());
 	}
 }
