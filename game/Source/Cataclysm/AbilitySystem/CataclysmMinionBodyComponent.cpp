@@ -421,6 +421,7 @@ void UCataclysmMinionBodyComponent::MakeSkeletal()
 		UCataclysmCreatureAnimInstance::PlayOneShot(
 			Skeletal, Rises, bRaised ? Rises->GetPlayLength() / Body->Clips.RaisedRisesInSeconds : 1.0f, /*BlendInSeconds=*/0.0f);
 	}
+	UCataclysmCreatureAnimInstance::ShowTheFirstMoment(Skeletal);
 }
 
 void UCataclysmMinionBodyComponent::PlayWhatItDoes()

@@ -9,21 +9,26 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
@@ -39,6 +44,7 @@
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "SceneView.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
@@ -173,6 +179,7 @@ namespace CataclysmBodyShots
 				{TEXT("cost"), {Ballista}, 1200.0f, false, /*bCost=*/true},
 				{TEXT("cost_servants"), Servants, 1200.0f, false, /*bCost=*/true},
 				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
+				{.Name = TEXT("room_dark"), .Stands = Five, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone},
@@ -497,6 +504,71 @@ namespace CataclysmBodyShots
 		}
 	}
 
+	/** The light and the exposure a picture is taken in, and where in it a bare piece of the floor is, so that its colour can be read. */
+	void SayTheLight(const FRun& Run, const FScene& Scene)
+	{
+		for (TObjectIterator<ULightComponentBase> Light; Light; ++Light)
+		{
+			if (Light->GetWorld() == Run.World.Get() && Light->IsRegistered() && Light->IsVisible()
+				&& (Light->IsA<UDirectionalLightComponent>() || Light->IsA<USkyLightComponent>()))
+			{
+				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s: %s, intensity %.3f, colour %s"), *Scene.Name, *Light->GetClass()->GetName(),
+					   Light->Intensity, *Light->GetLightColor().ToString());
+			}
+		}
+		const APlayerController* const Controller = Run.World->GetFirstPlayerController();
+		ULocalPlayer* const Local = Controller ? Controller->GetLocalPlayer() : nullptr;
+		if (!Local || !Local->ViewportClient)
+		{
+			return;
+		}
+		FSceneViewFamilyContext Family(FSceneViewFamily::ConstructionValues(Local->ViewportClient->Viewport, Run.World->Scene,
+																			 Local->ViewportClient->EngineShowFlags).SetRealtimeUpdate(true));
+		FVector From;
+		FRotator Turned;
+		if (const FSceneView* const View = Local->CalcSceneView(&Family, From, Turned, Local->ViewportClient->Viewport))
+		{
+			const FFinalPostProcessSettings& Used = View->FinalPostProcessSettings;
+			UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s: exposure method %d, minimum %.3f, maximum %.3f, bias %.3f, shown exposure %s"), *Scene.Name,
+				   static_cast<int32>(Used.AutoExposureMethod.GetValue()), Used.AutoExposureMinBrightness, Used.AutoExposureMaxBrightness,
+				   Used.AutoExposureBias, Family.EngineShowFlags.EyeAdaptation ? TEXT("adapts") : TEXT("does not adapt"));
+		}
+		const ACataclysmDungeonFloor* const Floor = Run.Floor.Get();
+		const UMaterialInterface* const Wears = Floor && Floor->Ground ? Floor->Ground->GetMaterial(0) : nullptr;
+		float Bright = -1.0f;
+		if (Wears)
+		{
+			Wears->GetScalarParameterValue(FName(TEXT("Bright")), Bright);
+		}
+		FVector2D Dot = FVector2D::ZeroVector;
+		Controller->ProjectWorldLocationToScreen(Run.Middle + FVector(-60.0, -80.0, 0.0), Dot);
+		UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s: a dot of the bare floor is at %.0f, %.0f of the picture; it wears %s, Bright %.3f"), *Scene.Name,
+			   Dot.X, Dot.Y, *GetNameSafe(Wears), Bright);
+	}
+
+	/** What each of them does in this moment, for a film in which one stands where it should fight. */
+	void SayWhatTheyDo(const FRun& Run)
+	{
+		for (const TWeakObjectPtr<AActor>& Each : Run.Staged)
+		{
+			const ACataclysmMinion* const Minion = Cast<ACataclysmMinion>(Each.Get());
+			const ACataclysmEnemyController* const Brain = Minion ? Cast<ACataclysmEnemyController>(Minion->GetController()) : nullptr;
+			if (!Brain)
+			{
+				continue;
+			}
+			UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s at %s, %.0f cm/s, %.0f cm from the enemy: %s, target %s, path status %d (0 stands, 3 walks)"), *Minion->TypeName,
+				   *(Minion->GetActorLocation() - Run.Middle).ToCompactString(), Minion->GetVelocity().Size2D(),
+				   Run.Enemy.IsValid() ? FVector::Dist2D(Minion->GetActorLocation(), Run.Enemy->GetActorLocation()) : -1.0,
+				   *UEnum::GetValueAsString(Brain->LastAction), *GetNameSafe(Brain->CurrentTarget),
+				   static_cast<int32>(Brain->GetMoveStatus()));
+		}
+		for (TActorIterator<ACataclysmProjectile> Bolt(Run.World.Get()); Bolt; ++Bolt)
+		{
+			UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: a bolt at %s"), *(Bolt->GetActorLocation() - Run.Middle).ToCompactString());
+		}
+	}
+
 	/** One frame of the film. Answers false when it is over. */
 	bool FilmOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
@@ -508,6 +580,10 @@ namespace CataclysmBodyShots
 			{
 				PutTheEnemy(Run, FVector(0.0, 300.0, 100.0));
 			}
+		}
+		if (Scene.bFight && Since % FMath::RoundToInt(0.2f * FramesPerSecond) == 0)
+		{
+			SayWhatTheyDo(Run);
 		}
 		const auto IsNow = [Since](float Seconds) { return Since == FMath::RoundToInt(Seconds * FramesPerSecond); };
 		for (int32 Index = 0; Index < Run.Staged.Num(); ++Index)
@@ -656,6 +732,7 @@ namespace CataclysmBodyShots
 		}
 		else if (Run.Frame == Taken)
 		{
+			SayTheLight(Run, Scene);
 			FScreenshotRequest::RequestScreenshot(Run.Folder / Scene.Name + TEXT(".png"), /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 		}
 		if (++Run.Frame <= Taken + 10)

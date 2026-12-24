@@ -144,6 +144,15 @@ void UCataclysmCreatureAnimInstance::LetBonesLeaveTheirPlaces(USkeletalMeshCompo
 	}
 }
 
+void UCataclysmCreatureAnimInstance::ShowTheFirstMoment(USkeletalMeshComponent* Mesh)
+{
+	if (On(Mesh))
+	{
+		Mesh->TickAnimation(0.0f, /*bNeedsValidRootMotion=*/false);
+		Mesh->RefreshBoneTransforms();
+	}
+}
+
 UCataclysmCreatureAnimInstance* UCataclysmCreatureAnimInstance::UseOn(USkeletalMeshComponent* Mesh)
 {
 	if (!Mesh || !Mesh->GetSkeletalMeshAsset())

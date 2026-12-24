@@ -159,6 +159,7 @@ ACataclysmBodyRemains* ACataclysmBodyRemains::TakeOver(const UCataclysmMinionBod
 			UCataclysmCreatureAnimInstance::PlayLoop(Fallen, Clip, /*bLooping=*/false,
 													 FMath::Max(1.0f, Clip->GetPlayLength() / Made->Lasts));
 		}
+		UCataclysmCreatureAnimInstance::ShowTheFirstMoment(Fallen);
 		Made->Skeletal = Fallen;
 		Made->SkeletalBegan = Fallen->GetComponentTransform();
 		return Made;

@@ -1577,6 +1577,43 @@ bool FCataclysmBodiesChangeNoRule::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesFirstMoment,
+	"Cataclysm.MinionBodies.ABodyIsNeverSeenInThePoseItWasBuiltIn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesFirstMoment::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	const auto Hand = [](const USkeletalMeshComponent& Figure) { return Figure.GetSocketTransform(TEXT("hand_l"), RTS_Component).GetLocation(); };
+	// NOTHING MOVES AN ANIMATION IN THIS WORLD, so what is read here is what the first picture would show.
+	const auto Check = [this, &Hand](const TCHAR* Who, USkeletalMeshComponent& Figure)
+	{
+		const FVector Seen = Hand(Figure);
+		Figure.TickAnimation(0.0f, /*bNeedsValidRootMotion=*/false);
+		Figure.RefreshBoneTransforms(nullptr);
+		const FVector First = Hand(Figure);
+		TestTrue(FString::Printf(TEXT("%s is seen as its clip begins, %.1f cm from it"), Who, FVector::Dist(Seen, First)), FVector::Dist(Seen, First) < 0.5);
+		const FVector Built = Figure.GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(FName(TEXT("hand_l"))).GetOrigin();
+		TestTrue(FString::Printf(TEXT("set-up: %s was built with its hand elsewhere"), Who), FVector::Dist(Built, First) > 10.0);
+	};
+	ACataclysmMinion* const Rises = Here.MakeDressed(TEXT("Husk"));
+	const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Rises);
+	if (!Shown || !TestNotNull(TEXT("set-up: it has bones"), Shown->GetSkeletal()))
+	{
+		return false;
+	}
+	Check(TEXT("one that rises"), *Shown->GetSkeletal());
+	Here.MakeDressed(TEXT("BarrowGuard"))->HandleDeath();
+	const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
+	if (!TestEqual(TEXT("the other leaves its remains"), Left.Num(), 1) || !TestNotNull(TEXT("with bones"), Left[0]->GetSkeletal()))
+	{
+		return false;
+	}
+	Check(TEXT("one that falls apart"), *Left[0]->GetSkeletal());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesComeApart,
 	"Cataclysm.MinionBodies.TheBonesOfDeathsServantsComeApartAsTheyFall",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

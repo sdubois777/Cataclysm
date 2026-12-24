@@ -82,6 +82,12 @@ public:
 	 */
 	static void LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh);
 
+	/**
+	 * Puts `Mesh` into the first moment of what it was just told to play. THE ENGINE WORKS A POSE OUT ONLY AT THE NEXT UPDATE, so a
+	 * body made in this moment would be drawn once in the pose it was built in, arms spread, before its clip is seen.
+	 */
+	static void ShowTheFirstMoment(USkeletalMeshComponent* Mesh);
+
 	/** Stops every one-shot in the slot, blending out over `BlendOutSeconds`; nothing on a mesh without this instance. */
 	static void StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds = DefaultBlendSeconds);
 
