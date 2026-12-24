@@ -159,13 +159,13 @@ def whisper_of_madness():
         # SMOKE is many thin threads: far apart on the left, they wind round each other and all end in the ear.
         far, turn = rng.normal(0, 1), rng.uniform(0, 6)
         p = np.stack((ear[0] - 66 * (1 - t) ** 0.9 + 3 * np.sin(9 * t + turn) * (1 - t), ear[1] - 6 * np.sin(np.pi * t) + 0 * t,
-                      ear[2] + 17 * (1 - t) + 9 * np.sin(6.4 * t + 0.35 * far) * (1 - t) ** 0.8 + 7.5 * far * (1 - t) ** 1.3 + 1.6 * np.sin(15 * t + turn) * (1 - t)), 1)
+                      ear[2] + 30 * (1 - t) ** 1.2 + 7 * np.sin(6.4 * t + 0.35 * far) * (1 - t) ** 0.8 + 7.5 * far * (1 - t) ** 1.3 + 1.6 * np.sin(15 * t + turn) * (1 - t)), 1)
         first = int(rng.uniform(0, 60))
         s.fuel_tube(p[first:], rng.uniform(0.15, 0.62) * np.interp(np.linspace(0, 1, 150 - first), (0, 0.2, 0.8, 1), (0.05, 1, 0.8, 0.35)), front=rng.uniform(0.25, 0.6), back=0.25, line=rng.uniform(0, 0.12))
     s.fuel_tube(head + np.array((29, -10, -5)) + np.linspace(-1, 1, 6)[:, None] * (1.5, 0, 0), np.full(6, 1.3), front=0.6, back=0.9)
     light(ear + (-6, -14, 2), 3.5e4, 6, BLOOD_RED)
-    s.lights(head, 75, 0.9, key=1.45)
-    s.straight_view(92, head + (6, 0, -4))
+    s.lights(head + (14, 0, 0), 60, 1.1, key=1.45)
+    s.straight_view(66, head + (13, 0, -2))
 
 
 def basic_wand():
@@ -176,12 +176,12 @@ def basic_wand():
     put_wand(turn, tip - turn @ np.array((0, 0, 31)), 1.0, coal=9)
     t = np.linspace(0, 1, 24)
     spark = np.array((21.0, 0, 18))
-    s.fuel_tube(spark - way * (5 * (1 - t))[:, None], np.interp(t, (0, 0.75, 1), (0.1, 1.15, 0.2)), back=0.9, line=0.7)
+    s.fuel_tube(spark - way * (9 * (1 - t))[:, None], np.interp(t, (0, 0.6, 0.85, 1), (0.05, 0.75, 0.55, 0.03)), back=0.9, line=0.9)
     rng = np.random.default_rng(4)
-    for _ in range(16):
+    for _ in range(30):
         long, off = rng.uniform(6, 21), rng.normal(0, 0.9, 3)
-        s.fuel_tube(spark - way * (long * (1 - t))[:, None] + off * (1 - t)[:, None] * (1 + np.sin(5 * t))[:, None], rng.uniform(0.10, 0.36) * np.interp(t, (0, 0.8, 1), (0.05, 1, 0.6)), back=0.6, line=rng.uniform(0.1, 0.5))
-    s.fuel_tube(spark - way * (30 * (1 - t))[:, None] + (0, 3, 0), np.interp(t, (0, 1), (0.3, 1.1)), back=0.45)
+        s.fuel_tube(spark - way * (long * (1 - t))[:, None] + off * (1 - t)[:, None] * (1 + np.sin(5 * t))[:, None], rng.uniform(0.08, 0.30) * np.interp(t, (0, 0.8, 1), (0.05, 1, 0.05)), back=0.6, line=rng.uniform(0.1, 0.5))
+    s.fuel_tube(spark - way * (30 * (1 - t))[:, None] + (0, 3, 0), np.interp(t, (0, 0.8, 1), (0.2, 0.8, 0.05)), back=0.45)
     light(spark, 1.0e4, 2, BLOOD_RED)
     s.lights((0, 0, 0), 55, 0.4, key=1.5)
     s.straight_view(66)
