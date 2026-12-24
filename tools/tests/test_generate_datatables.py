@@ -10554,13 +10554,15 @@ class TestAShareOfAPointBlankSkillsBlowOnAnAlly:
         source = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
                   / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8")
 
-        def fields(function):
+        def fields(function, returns="float"):
             start = source.index(
-                f"float UCataclysmSkillTemplate::{function}(")
+                f"{returns} UCataclysmSkillTemplate::{function}(")
             body = source[start:source.index("\n}\n", start)]
             return re.findall(r"\bDelivery\.(\w+)\s*=", body)
 
-        enemy = fields("HitEveryTarget")
+        # `HitTargets` strikes through `HitEveryTarget`, whose first step
+        # builds the delivery since issue #3032.
+        enemy = fields("BeginTheBlows", "bool")
         assert enemy[0] == "CritChancePercent"
         assert enemy[-1] == "DamageMultiplierSpent"
         assert fields("ShareTheBlowWithAllies") == enemy
@@ -11044,7 +11046,9 @@ class TestADeployablesBlastStrikesItsWearer:
 
         template = ("CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate",
                     "float")
-        enemy = fields(*template, "HitEveryTarget")
+        # `HitTargets` strikes through `HitEveryTarget`, whose first step
+        # builds the delivery since issue #3032.
+        enemy = fields(*template[:2], "bool", "BeginTheBlows")
         assert enemy[0] == "CritChancePercent"
         assert enemy[-1] == "DamageMultiplierSpent"
         assert fields(*template, "StrikeTheWearerInItsDeployablesBlast") == (

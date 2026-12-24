@@ -16,6 +16,8 @@ class FCataclysmAreaStrike;
 struct FCataclysmStrikeReach;
 
 class UCataclysmAbilitySystemComponent;
+struct FCataclysmAttackInHand;
+struct FCataclysmBlowsInHand;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 struct FCataclysmWeaponSkill;
 // The figures a blow travels with, `ActOnALandedBlow` (2026-12-21).
@@ -2385,6 +2387,29 @@ protected:
 	 * gadget's volley (`FCataclysmVolley`, 2026-12-21); and with every target otherwise.
 	 */
 	float HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent);
+
+	/**
+	 * `HitEveryTarget` in three steps, for an attack whose blows are dealt a few in each frame: an aura's beat
+	 * (`UCataclysmAuraSkill::StrikeOfTheBeat`). Issue #3032. IT IS ONE ATTACK HOWEVER MANY FRAMES IT TAKES: the first step
+	 * counts the enemies struck together, pays for the attack and prices its blows, and the last pays mana and Fervour once.
+	 *
+	 * BETWEEN TWO FRAMES THE CALLER PUTS THE ATTACK ASIDE with `TakeAttack`.
+	 *
+	 * @return  `BeginTheBlows`: false when there is nobody to strike, and then neither of the others is called.
+	 *          `StrikeNext`: how many blows it sent, at most `AtMost`. `FinishTheBlows`: what they came to.
+	 */
+	bool BeginTheBlows(const TArray<AActor*>& Targets, float DamagePercent, FCataclysmBlowsInHand& Out);
+	int32 StrikeNext(FCataclysmBlowsInHand& Blows, int32 AtMost);
+	float FinishTheBlows(FCataclysmBlowsInHand& Blows);
+
+	/** Puts `Instead` in place of the attack in progress, on this skill and its user, and answers what was there. */
+	FCataclysmAttackInHand TakeAttack(const FCataclysmAttackInHand& Instead);
+
+	/**
+	 * Whether this use's enemies are chosen or left out as a whole, so that its blows must be dealt together: a use held to
+	 * one enemy, a cast of a gadget's volley and a trap of a ring set off together.
+	 */
+	bool MustStrikeInOneGo() const;
 
 	/**
 	 * True while this skill deals hits that come AFTER its cast rather than as

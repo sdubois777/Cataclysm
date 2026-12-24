@@ -50,6 +50,7 @@
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmBlowsInHand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For the type a skill's own ground is drawn in. Issue #818.
 #include "AbilitySystem/CataclysmGroundEffect.h"
@@ -5276,10 +5277,51 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 
 float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent)
 {
+	FCataclysmBlowsInHand Blows;
+	if (!BeginTheBlows(Targets, DamagePercent, Blows))
+	{
+		return 0.0f;
+	}
+	StrikeNext(Blows, Blows.Left());
+	return FinishTheBlows(Blows);
+}
+
+bool UCataclysmSkillTemplate::MustStrikeInOneGo() const
+{
+	const UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return ACataclysmMinion::SkillTrapCasting(this) != nullptr
+		|| (Using
+			&& (Using->CastOfAVolley(UseNumber) != nullptr
+				|| Using->StatForSkill(FName(UCataclysmAbilitySystemComponent::OneEnemyPerUseStat), SkillTags, 0.0f) > 0.0f));
+}
+
+FCataclysmAttackInHand UCataclysmSkillTemplate::TakeAttack(const FCataclysmAttackInHand& Instead)
+{
+	FCataclysmAttackInHand Was;
+	Was.StruckTogether = AttackEnemiesStruckTogether;
+	Was.IncreasedDamageBought = AttackIncreasedDamageBoughtPercent;
+	AttackEnemiesStruckTogether = Instead.StruckTogether;
+	AttackIncreasedDamageBoughtPercent = Instead.IncreasedDamageBought;
+	if (UCataclysmAbilitySystemComponent* Attacking =
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+	{
+		Was.bBeganAtFullFervour = Attacking->AttackBeganAtFullFervour();
+		Was.bFirstHitPending = Attacking->TakeAttacksFirstHit();
+		Was.bBitePaid = Attacking->MawPrey.bBitePaid;
+		Attacking->SetAttackBeganAtFullFervour(Instead.bBeganAtFullFervour);
+		Attacking->SetAttacksFirstHitPending(Instead.bFirstHitPending);
+		Attacking->MawPrey.bBitePaid = Instead.bBitePaid;
+	}
+	return Was;
+}
+
+bool UCataclysmSkillTemplate::BeginTheBlows(const TArray<AActor*>& Targets, float DamagePercent, FCataclysmBlowsInHand& Out)
+{
 	AActor* Self = Avatar();
 	if (!Self || Targets.IsEmpty())
 	{
-		return 0.0f;
+		return false;
 	}
 
 	// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1, the new-code drawbacks' slice 1, 2026-12-18): a use whose
@@ -5315,7 +5357,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		}
 		if (!Chosen)
 		{
-			return 0.0f;
+			return false;
 		}
 		TheOneEnemy.Add(Chosen);
 	}
@@ -5324,14 +5366,15 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// WHAT THIS BLOW STRIKES TOGETHER, for its length: Martyr's Ember's echo counts them all struck (DEM-FST-P-3).
 	TGuardValue<const TArray<AActor*>*> StrikingTogether(TargetsBeingStruck, &Struck);
 
-	const float Percent = DamagePercent >= 0.0f ? DamagePercent : GetDamagePercent();
+	Out.Percent = DamagePercent >= 0.0f ? DamagePercent : GetDamagePercent();
+	Out.Struck.Append(Struck);
 
 	// THIS SKILL'S OWN CRITICAL STRIKE CHANCE TRAVELS WITH EVERY BLOW IT DEALS.
 	// It is -1 for every skill in the game today, which means "take the
 	// character's attribute" and is exactly what happened before this existed.
 	// Sent per hit rather than written onto the character because a character
 	// holds six skills at once and has one CritChance attribute. Issue #657.
-	FCataclysmHitDelivery Delivery;
+	FCataclysmHitDelivery& Delivery = Out.Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
 
 	// AND THE SHARE OF THE TARGET'S ARMOUR THIS SKILL'S BLOWS IGNORE, for the same reason: the row's, not the
@@ -5383,15 +5426,8 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// with Fervour. Issue #1515. Begun here only when no attack is already in
 	// progress -- `HitScaled` begins one for a whole Consume split -- so every
 	// caller that deals its group in one call counts these targets. Counted and
-	// paid before the first blow is priced.
-	const bool bBeganAttack = BeginAttackOn(Struck);
-	ON_SCOPE_EXIT
-	{
-		if (bBeganAttack)
-		{
-			EndAttack();
-		}
-	};
+	// paid before the first blow is priced. `FinishTheBlows` ends it.
+	Out.bBeganAttack = BeginAttackOn(Struck);
 
 	// THIS USE'S OWN TARGETS ARE STRUCK BY ITS BLOW, so none of them is struck again by the chain of a body thrown into
 	// it (Molten Crush, DEM-HAM-H-1, 2026-12-18). Before the first blow. Nothing with no row.
@@ -5407,32 +5443,56 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
 	Delivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
 
-	float Total = 0.0f;
-
-	// EVERYTHING THIS USE PINNED, KEPT SO THAT `OnDeath=Release` CAN BIND IT
-	// AFTERWARDS. The Spear's Skewer: "the whole line is held together for 4
-	// seconds. Killing any one of them frees the rest." The line is not known
-	// until every target has been dealt with, so it cannot be bound inside the
-	// loop. Empty for every skill that does not pin, which is all but four.
-	TArray<AActor*> Pinned;
-
 	// AND WHATEVER EVADED, FOR THE CALLER TO READ AFTERWARDS. Issue #1156. A
 	// Strike lays its named curses in its own loop after this function returns,
 	// so it needs to know which of the targets the swing actually touched.
 	// Emptied here rather than added to, so it describes this set of blows and
 	// not an older one.
 	EvadedLastBlow.Reset();
+	return true;
+}
+
+int32 UCataclysmSkillTemplate::StrikeNext(FCataclysmBlowsInHand& Blows, int32 AtMost)
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		Blows.Next = Blows.Struck.Num();
+		return 0;
+	}
+	// ALL THE ATTACK STRIKES, and not only those struck by this call: see `BeginTheBlows`.
+	const TArray<AActor*> Together = Blows.Together();
+	TGuardValue<const TArray<AActor*>*> StrikingTogether(TargetsBeingStruck, &Together);
+	const FCataclysmHitDelivery& Delivery = Blows.Delivery;
+	const float Percent = Blows.Percent;
+
+	// EVERYTHING THIS USE PINNED, KEPT SO THAT `OnDeath=Release` CAN BIND IT
+	// AFTERWARDS. The Spear's Skewer: "the whole line is held together for 4
+	// seconds. Killing any one of them frees the rest." The line is not known
+	// until every target has been dealt with, so it cannot be bound inside the
+	// loop. Empty for every skill that does not pin, which is all but four.
+	TArray<TWeakObjectPtr<AActor>>& Pinned = Blows.Pinned;
 
 	// WHETHER ANYTHING AT ALL CONNECTED, which is what the mana paid on hit
 	// reads at the end. A use that every target evaded pays the caster nothing.
-	bool bAnyLanded = false;
+	bool& bAnyLanded = Blows.bAnyLanded;
 
-	// HOW MANY ENEMIES THIS CALL'S BLOWS LANDED ON, carrying damage, for the
+	// HOW MANY ENEMIES THE ATTACK'S BLOWS LANDED ON, carrying damage, for the
 	// Fervour the Ravager's starting node pays for each. Issue #1515.
-	int32 EnemiesHitForFervour = 0;
+	int32& EnemiesHitForFervour = Blows.EnemiesHitForFervour;
 
-	for (AActor* Target : Struck)
+	int32 Sent = 0;
+	while (Sent < AtMost && Blows.Left() > 0)
 	{
+		// IN THE FRAME THE ATTACK BEGAN everybody is struck, one an earlier blow of it killed too, as always. LATER, one that
+		// died or went in between is left out: another blow killed it, and this one was not there yet.
+		AActor* const Target = Blows.Struck[Blows.Next++].Get(/*bEvenIfPendingKill=*/true);
+		if (!Target || (Blows.bFramesPassed && (!IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))))
+		{
+			continue;
+		}
+		++Sent;
+
 		// WHICH SIDE THIS BLOW CAME FROM, ASKED BEFORE IT LANDS. Three Dagger
 		// rows want the answer and each wants it for something different: a
 		// damage bonus here, a cooldown returned to a running buff below, and a
@@ -5512,7 +5572,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		{
 			RearStriker->SetStrikingFromBehindByRule(false);
 		}
-		Total += Dealt;
+		Blows.Total += Dealt;
 
 		// AN EVADED BLOW LANDED ON NOTHING, SO IT LEAVES NOTHING BEHIND.
 		// Issue #1156, decided by the project owner on 2026-09-04: whether a
@@ -5629,6 +5689,13 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 			UCataclysmChorus::Repeat(Self, Target, Dealt, this);
 		}
 	}
+	return Sent;
+}
+
+float UCataclysmSkillTemplate::FinishTheBlows(FCataclysmBlowsInHand& Blows)
+{
+	const TArray<AActor*> Together = Blows.Together();
+	TGuardValue<const TArray<AActor*>*> StrikingTogether(TargetsBeingStruck, &Together);
 
 	// A LINE IS BOUND ONLY WHEN THE ROW ASKS FOR ONE. `OnDeath` may take three
 	// values and this is the third: `Leap` buries a weapon, `SpreadDebuff`
@@ -5641,6 +5708,14 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// never held in it.
 	if (UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Release")))
 	{
+		TArray<AActor*> Pinned;
+		for (const TWeakObjectPtr<AActor>& Each : Blows.Pinned)
+		{
+			if (AActor* const One = Each.Get(/*bEvenIfPendingKill=*/true))
+			{
+				Pinned.Add(One);
+			}
+		}
 		UCataclysmPinnedLine::BindTogether(Pinned);
 	}
 
@@ -5669,7 +5744,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	//
 	// `bAnyLanded` RATHER THAN A COUNT, because one connected blow out of five
 	// is a hit and the slot pays per use.
-	if (Total > 0.0f && bAnyLanded)
+	if (Blows.Total > 0.0f && Blows.bAnyLanded)
 	{
 		ApplyManaOnHit();
 	}
@@ -5679,14 +5754,18 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// deals one swing in two calls and each enemy is in exactly one of them, so
 	// the two payments add up to one per enemy. Zero for every character
 	// without the Ravager's starting node.
-	if (EnemiesHitForFervour > 0)
+	if (Blows.EnemiesHitForFervour > 0)
 	{
 		UCataclysmFervour::GainForEnemiesHit(
 			GetAbilitySystemComponentFromActorInfo(), SkillTags,
-			EnemiesHitForFervour);
+			Blows.EnemiesHitForFervour);
 	}
 
-	return Total;
+	if (Blows.bBeganAttack)
+	{
+		EndAttack();
+	}
+	return Blows.Total;
 }
 
 // --------------------------------------------------------------------------

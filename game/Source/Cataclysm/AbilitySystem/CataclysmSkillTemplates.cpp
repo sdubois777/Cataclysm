@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
 // For the one attack speed every rack is paced by, after slows. The Ravager tree rework of 2026-11-24.
 #include "AbilitySystem/CataclysmBasicAttack.h"
+#include "AbilitySystem/CataclysmBlowsInHand.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 // For the axe a Harrower leaves in what it hits, which tears free when
 // that creature dies and buries itself in the next. Issue #37.
@@ -18983,6 +18984,25 @@ float UCataclysmAuraSkill::MoreEffective(float Figure) const
 
 int32 UCataclysmAuraSkill::Pulse()
 {
+	StrikeOfTheBeat(MAX_int32);
+	const int32 Inside = BeginTheBeat(/*bByItsClock=*/false);
+	StrikeOfTheBeat(MAX_int32);
+	return Inside;
+}
+
+int32 UCataclysmAuraSkill::StrikesThisFrame(int32 Left, float SinceTheBeat, float FrameSeconds)
+{
+	if (FrameSeconds <= 0.0f)
+	{
+		return Left;
+	}
+	const int32 FramesLeft =
+		1 + FMath::Max(0, FMath::FloorToInt((BeatIsOverWithinSeconds - SinceTheBeat) / FrameSeconds + 0.001f));
+	return FMath::Max(FewestStrikesInAFrame, FMath::DivideAndRoundUp(Left, FramesLeft));
+}
+
+int32 UCataclysmAuraSkill::BeginTheBeat(bool bByItsClock)
+{
 	AActor* Self = Avatar();
 	if (!Self)
 	{
@@ -19038,38 +19058,75 @@ int32 UCataclysmAuraSkill::Pulse()
 		UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("HitTaken"));
 	const float Percent = MoreEffective(
 		ScaledDamagePercent(bGrowsByHitsTaken ? MoreEffective(Units) : Units));
+	Beat = MakeShared<FCataclysmAuraBeat>();
+	Beat->Percent = Percent * Period;
+	Beat->UseNumber = UseNumber;
+	Beat->BeganAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	Beat->bInOneGo = MustStrikeInOneGo();
+	Beat->bWasHeld = bHeld;
+	Beat->bByItsClock = bByItsClock;
+	const auto AddRing = [this](const TArray<AActor*>& Enemies, bool bFollowers)
 	{
-		// A PULSE COMES AFTER THE CAST, so Chorus does not repeat it.
-		TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
-		// AND IT IS NOT A HIT ITS OWN HOST TAKES FOR THE COUNT: a pyre set on an enemy would otherwise grow 8% with
-		// every pulse it struck that enemy with (DEM-FST-U-4, ruled 2026-12-17). See `NoteBlowTakenByItsHost`.
-		TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
-		HitTargets(Inside, Percent * Period);
-	}
+		const int32 Which = Beat->Rings.Num();
+		FCataclysmAuraBeat::FRing& Ring = Beat->Rings.AddDefaulted_GetRef();
+		Ring.bFollowers = bFollowers;
+		Ring.Inside.Append(Enemies);
+		for (AActor* Enemy : Enemies)
+		{
+			if (!Beat->LastRingOf.Contains(Enemy))
+			{
+				Beat->Inside.Add(Enemy);
+			}
+			Beat->LastRingOf.Add(Enemy, Which);
+		}
+	};
+	AddRing(Inside, /*bFollowers=*/false);
 
 	// AND A RING AROUND EVERY FOLLOWER, for Hive Mind (the owner's Ritualist tree edit of 2026-12-20; see
-	// `MinionsReplicateYourAurasStat`): each strikes what stands in it, at the same figure, moving nothing. `Struck` is
-	// every enemy inside any ring, for the effects and shares below, which are laid once.
-	TArray<AActor*> Struck = Inside;
+	// `MinionsReplicateYourAurasStat`): each strikes what stands in it, at the same figure, moving nothing. The beat's
+	// `Inside` is every enemy inside any ring, for the effects and shares, which are laid once.
 	ReplicatedRingsLastPulse = 0;
 	for (AActor* Follower : FollowersWithARing())
 	{
-		const TArray<AActor*> InsideItsRing = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm());
-		{
-			TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
-			TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
-			TGuardValue<bool> Still(bDisplacesNothing, true);
-			HitTargets(InsideItsRing, Percent * Period);
-		}
-		for (AActor* Enemy : InsideItsRing)
-		{
-			Struck.AddUnique(Enemy);
-		}
+		AddRing(UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm()),
+				/*bFollowers=*/true);
 		++ReplicatedRingsLastPulse;
 	}
+	return Inside.Num();
+}
 
-	// AND THE EFFECT THE ROW NAMES GOES ON WHAT IS STANDING IN THE RING.
+void UCataclysmAuraSkill::StrikeNextOfTheBeat()
+{
+	const UWorld* World = GetWorld();
+	if (Beat && World)
+	{
+		StrikeOfTheBeat(StrikesThisFrame(Beat->BlowsLeft(), static_cast<float>(World->GetTimeSeconds() - Beat->BeganAt),
+										 World->GetDeltaSeconds()));
+	}
+}
+
+void UCataclysmAuraSkill::StrikeOfTheBeat(int32 AtMost)
+{
+	// TAKEN OUT WHILE IT STRIKES, so a blow that ends this aura finds no beat to strike the rest of (`EndAbility`): the rest
+	// is struck here, all of it.
+	const TSharedPtr<FCataclysmAuraBeat> Now = MoveTemp(Beat);
+	Beat.Reset();
+	if (!Now)
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	const auto AllOfIt = [&]() { return Now->bInOneGo || !World || (Now->bWasHeld && !bHeld); };
+
+	// A PULSE COMES AFTER THE CAST, so Chorus does not repeat it.
+	TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+	// AND IT IS NOT A HIT ITS OWN HOST TAKES FOR THE COUNT: a pyre set on an enemy would otherwise grow 8% with
+	// every pulse it struck that enemy with (DEM-FST-U-4, ruled 2026-12-17). See `NoteBlowTakenByItsHost`.
+	TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
+	// THE USE IS THE BEAT'S, whatever use this skill has begun since (`StrikeTheMostArmoured`).
+	TGuardValue<int32> OfTheBeatsUse(UseNumber, Now->UseNumber);
+
+	// THE EFFECT THE ROW NAMES GOES ON WHAT IS STANDING IN THE RING.
 	// Conflagration: "enemies within it are continuously set alight AND have
 	// their Demonic resistance reduced by 15%." The second half of that sentence
 	// had no parameter until 2026-09-02 and the aura applied no named effect at
@@ -19085,7 +19142,8 @@ int32 UCataclysmAuraSkill::Pulse()
 	//
 	// AFTER THE BLOW RATHER THAN BEFORE IT, matching
 	// `UCataclysmStrikeSkill::SwingOnce`: a Shred cutting resistance must not
-	// also reduce the damage of the pulse that applied it.
+	// also reduce the damage of the pulse that applied it. After its LAST blow,
+	// for an enemy inside several rings.
 	//
 	// INERT FOR AN AURA NAMING NO EFFECT, which is every other aura in the
 	// sheet: `NamedEffectTags` answers an empty list.
@@ -19099,12 +19157,88 @@ int32 UCataclysmAuraSkill::Pulse()
 	//
 	// A ROW NAMING AN EFFECT AND NO MAGNITUDE is laid at the Status Effects
 	// sheet's figure, which is not raised. No aura is such a row.
+	const auto LayTheEffects = [&](const FCataclysmAuraBeat::FRing& Ring, int32 From, int32 To)
 	{
 		TGuardValue<float> Raised(Params.EffectMagnitude,
 								  MoreEffective(Params.EffectMagnitude));
-		for (AActor* Target : Struck)
+		for (int32 Each = From; Each < To; ++Each)
 		{
-			ApplyNamedEffectsTo(Target);
+			const TWeakObjectPtr<AActor>& Struck = Ring.Blows.Struck[Each];
+			AActor* const Target = Struck.Get();
+			if (Target && Now->LastRingOf.FindRef(Struck) == Now->Ring)
+			{
+				ApplyNamedEffectsTo(Target);
+			}
+		}
+	};
+
+	while (Now->Rings.IsValidIndex(Now->Ring) && (AtMost > 0 || AllOfIt()))
+	{
+		FCataclysmAuraBeat::FRing& Ring = Now->Rings[Now->Ring];
+		// A FOLLOWER'S RING MOVES NOTHING: see `bDisplacesNothing`.
+		TGuardValue<bool> Still(bDisplacesNothing, bDisplacesNothing || Ring.bFollowers);
+		if (Now->bInOneGo)
+		{
+			Ring.Blows.Struck = Ring.Inside;
+			HitTargets(Ring.Blows.Together(), Now->Percent);
+			LayTheEffects(Ring, 0, Ring.Blows.Struck.Num());
+			++Now->Ring;
+			continue;
+		}
+
+		// THIS RING'S ATTACK IN PLACE OF ANY OTHER WHILE ITS BLOWS ARE DEALT, and put aside again after them.
+		const FCataclysmAttackInHand Others = TakeAttack(Ring.Attack);
+		if (!Ring.bBegun)
+		{
+			Ring.bBegun = true;
+			TArray<AActor*> Enemies;
+			for (const TWeakObjectPtr<AActor>& Each : Ring.Inside)
+			{
+				AActor* const Enemy = Each.Get();
+				// WHOM AN EARLIER RING OF THIS BEAT KILLED IS NOT STRUCK BY THIS ONE, as the search leaves out the dead.
+				if (Enemy && (Now->Ring == 0 || !UCataclysmSkillEffects::IsDead(Enemy)))
+				{
+					Enemies.Add(Enemy);
+				}
+			}
+			BeginTheBlows(Enemies, Now->Percent, Ring.Blows);
+		}
+		const int32 From = Ring.Blows.Next;
+		AtMost -= StrikeNext(Ring.Blows, AllOfIt() ? MAX_int32 : AtMost);
+		LayTheEffects(Ring, From, Ring.Blows.Next);
+		if (Ring.Blows.Left() == 0)
+		{
+			if (!Ring.Blows.Struck.IsEmpty())
+			{
+				FinishTheBlows(Ring.Blows);
+			}
+			++Now->Ring;
+		}
+		Ring.Attack = TakeAttack(Others);
+	}
+
+	if (Now->Rings.IsValidIndex(Now->Ring))
+	{
+		Now->Rings[Now->Ring].Blows.bFramesPassed = true;
+		Beat = Now;
+		NextStrikesTimer = World->GetTimerManager().SetTimerForNextTick(this, &UCataclysmAuraSkill::StrikeNextOfTheBeat);
+		return;
+	}
+	// NOT FOR AN AURA ONE OF THESE BLOWS ENDED: it has taken back all it gave, and would give it again.
+	if (!Now->bWasHeld || bHeld)
+	{
+		EndTheBeat(*Now);
+	}
+}
+
+void UCataclysmAuraSkill::EndTheBeat(const FCataclysmAuraBeat& Over)
+{
+	TArray<AActor*> Struck;
+	for (const TWeakObjectPtr<AActor>& Each : Over.Inside)
+	{
+		if (AActor* const Enemy = Each.Get())
+		{
+			Struck.Add(Enemy);
 		}
 	}
 
@@ -19133,7 +19267,11 @@ int32 UCataclysmAuraSkill::Pulse()
 	}
 
 	++Pulses;
-	return Inside.Num();
+	if (Over.bByItsClock)
+	{
+		DrawItsRings();
+		DrawWhoIsInside();
+	}
 }
 
 const TCHAR* UCataclysmAuraSkill::AuraStrikesMostArmouredPercentStat = TEXT("aura_strikes_most_armoured_percent");
@@ -20094,11 +20232,13 @@ void UCataclysmAuraSkill::PulseTick()
 	// EACH PULSE AFTER THE FIRST IS A USE OF ITS OWN (Q4 of the new-code drawbacks' slice 1, 2026-12-18): "Each of your
 	// skills hits at most one enemy per use" lets each pulse strike one enemy, rather than a switched-on aura striking
 	// one enemy for as long as it stays on. The first pulse is the switching on's own use.
+	//
+	// WHOEVER THE LAST PULSE HAS NOT STRUCK YET IS STRUCK FIRST, which only a frame longer than the interval leaves to do.
+	StrikeOfTheBeat(MAX_int32);
 	++PulsesMade;
 	BeginANewUse();
-	Pulse();
-	DrawItsRings();
-	DrawWhoIsInside();
+	BeginTheBeat(/*bByItsClock=*/true);
+	StrikeNextOfTheBeat();
 }
 
 int32 UCataclysmAuraSkill::PulsesInItsDuration() const
@@ -20137,11 +20277,24 @@ void UCataclysmAuraSkill::EndAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
+	// WHOEVER THE LAST PULSE HAS NOT STRUCK YET IS STRUCK NOW, while the aura still runs: the pulse was made before it ended.
+	// NOT WHEN ITS USER OR THE WORLD IS GOING, when nothing may be struck any more.
+	if (Beat)
+	{
+		const AActor* const Self = Avatar();
+		const UWorld* const Around = GetWorld();
+		if (IsValid(Self) && !Self->IsActorBeingDestroyed() && Around && !Around->bIsTearingDown)
+		{
+			StrikeOfTheBeat(MAX_int32);
+		}
+		Beat.Reset();
+	}
 	bHeld = false;
 	EndItsRings();
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(PulseTimer);
+		World->GetTimerManager().ClearTimer(NextStrikesTimer);
 		World->GetTimerManager().ClearTimer(FinishTimer);
 		// AND THE MOST ARMOURED ENEMY IS STRUCK NO MORE (WAR-ALL-A-2).
 		World->GetTimerManager().ClearTimer(MostArmouredTimer);

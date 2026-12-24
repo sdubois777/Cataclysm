@@ -7,6 +7,7 @@
 #include "CataclysmSkillTemplates.generated.h"
 
 class ACataclysmMinion;
+struct FCataclysmAuraBeat;
 class ACataclysmPlantedWeapon;
 class ACataclysmProjectile;
 class ACataclysmTelegraphMarker;
@@ -7820,8 +7821,40 @@ public:
 	/** The seconds between two pulses: the row's `Interval`, one second without it, and shorter for a use made twice. */
 	float SecondsBetweenPulses() const;
 
+	/**
+	 * A BEAT THE CLOCK MAKES STRIKES A FEW ENEMIES IN EACH FRAME AND ALL OF THEM WITHIN A TENTH OF A SECOND. Issue #3032: a
+	 * blow costs about 0.2 ms, and an aura among twenty enemies made one frame in every second long. The nearest first, at
+	 * least six in a frame, and more when fewer frames are left (`StrikesThisFrame`), so up to 42 enemies at 60 frames a
+	 * second are struck six at a time.
+	 *
+	 * NO RULE CHANGES BY IT. Whom the beat strikes, for how much and as which use is settled in its first frame, and each
+	 * ring's blows stay one attack (`UCataclysmSkillTemplate::BeginTheBlows`). A row's named effects follow each enemy's own
+	 * blow, and what a beat does once -- its shares, its feeding, its help for allies -- follows the last. An enemy that dies
+	 * in between is not struck. An aura that ends in between, and the next beat, first strike whoever is left.
+	 */
+	static constexpr int32 FewestStrikesInAFrame = 6;
+	static constexpr float BeatIsOverWithinSeconds = 0.1f;
+
+	/** How many of `Left` blows this frame deals, `SinceTheBeat` seconds after the beat, with frames this long. */
+	static int32 StrikesThisFrame(int32 Left, float SinceTheBeat, float FrameSeconds);
+
+	/** Whether a beat still has enemies to strike. Read by tests. */
+	bool IsStriking() const { return Beat.IsValid(); }
+
 private:
-	/** Pulse's return value is for tests; a timer can only call a void. */
+	/** The beat whose blows are not all dealt, or none. */
+	TSharedPtr<FCataclysmAuraBeat> Beat;
+
+	/** Settles whom a beat strikes and for how much, and strikes nobody. Answers how many the ring itself holds. */
+	int32 BeginTheBeat(bool bByItsClock);
+	/** Deals at most `AtMost` of the beat's blows, all of them when the aura has ended; the rest in later frames. */
+	void StrikeOfTheBeat(int32 AtMost);
+	void StrikeNextOfTheBeat();
+	/** What a beat does once, after its last blow. */
+	void EndTheBeat(const FCataclysmAuraBeat& Over);
+	FTimerHandle NextStrikesTimer;
+
+	/** One beat of its clock. */
 	void PulseTick();
 
 	/**
