@@ -3463,7 +3463,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 			}
 		}
 		// AND THE GREATER BLOW A SPIN ENDS WITH, for a skill that has a look for it (Pyroclasm).
-		else if (Widened <= 0.0f || Params.AngleDegrees >= 90.0f)
+		//
+		// A SKILL WITH A LOOK OF ITS OWN FOR THE WIDENED BLOW HAS THAT IN ITS ARC'S PLACE ("a whole circle in place of half of one", The
+		// Whole Weight), and one without keeps its arc under the common one (Molten Cleave).
+		else if (Widened <= 0.0f
+				 || (Params.AngleDegrees >= 90.0f
+					 && !FCataclysmSkillVisuals::HasFor(LooksAs(), Widened >= 270.0f ? ECataclysmVisualMoment::AllRound
+																					 : ECataclysmVisualMoment::HalfRound)))
 		{
 			DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
 							  Apex + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()),
@@ -3796,8 +3802,9 @@ void UCataclysmStrikeSkill::BeginTheHold()
 	AActor* const Self = Avatar();
 	if (World && Self && !bFreeRepeatHasOrigin && DrawsItsOwnEffects())
 	{
-		HoldLooks = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs());
-		HoldLooks.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs()));
+		const float Begins = HowFullItsBlowIs();
+		HoldLooks = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins);
+		HoldLooks.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
 		ShowHowFullTheHoldIs();
 		World->GetTimerManager().SetTimer(HoldLooksTimer, this, &UCataclysmStrikeSkill::ShowHowFullTheHoldIs, 0.1f, /*bLoop=*/true);
 	}
@@ -3863,7 +3870,8 @@ float UCataclysmStrikeSkill::HowFullItsBlowIs() const
 	}
 	if (Params.ChargeTime <= 0.0f)
 	{
-		return Super::HowFullItsBlowIs();
+		// THE SECOND BLOW OF A HELD SWING was held as long as the first.
+		return bLaterBlowOfAUse ? FirstBlowsFigures.HowFullItWas : Super::HowFullItsBlowIs();
 	}
 	return ShareOfTheHold(bHolding ? ChargedDamagePercent(SecondsOfHoldSoFar()) : ReleasedAtPercent);
 }
@@ -4048,7 +4056,11 @@ void UCataclysmStrikeSkill::NoteBlowTakenWhileHolding(AActor* Striker, bool bWas
 	{
 		TGuardValue<bool> Cutting(bCuttingAMeleeAttacker, true);
 		DrawItsOwnEffects(ECataclysmVisualMoment::Answers, Self->GetActorLocation(), Striker->GetActorLocation(), Striker);
-		MakeItsOwnMovement(ECataclysmMovementPart::Again);
+		// NOT ONCE THE BODY FALLS WITH THE BLOW ITSELF, a tenth of a second before it: that would be cut off, and the arc is seen anyway.
+		if (bHoldsAMovement)
+		{
+			MakeItsOwnMovement(ECataclysmMovementPart::Again);
+		}
 		HitTargets({Striker}, Percent);
 	}
 	++MeleeAttackersCut;
@@ -4259,7 +4271,10 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 		TArray<AActor*> Landed = Caught;
 		Landed.RemoveAll([this](const AActor* One) { return !BlowLandedOn(One); });
 		DrawOnTheStruck(Landed, Where);
-		MakeItsOwnMovement(ECataclysmMovementPart::End);
+		if (ItsBodyIsFree())
+		{
+			MakeItsOwnMovement(ECataclysmMovementPart::End);
+		}
 	}
 	else
 	{
@@ -5163,8 +5178,10 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND THE WEAPON IT THROWS, for a skill that throws one (the owner, 2026-12-09): the first shot, each of a fan, each
 	// axe of a rack and each split sword alike.
 	DrawTheThrownWeapon(Shot);
-	const TArray<TWeakObjectPtr<UObject>> OnIt =
-		FCataclysmSkillVisuals::BeginFlight(Avatar(), *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), Shot->BodyRadiusCm, CastingDevice() != nullptr);
+	// BOTH KINDS BELOW BEGIN WITHOUT STRENGTH, but for the later axes of a rack held on.
+	const TArray<TWeakObjectPtr<UObject>> OnIt = FCataclysmSkillVisuals::BeginFlight(
+		Avatar(), *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), Shot->BodyRadiusCm, CastingDevice() != nullptr,
+		ThrowsRepeatedly() || PierceWithRows() > 0 ? 0.0f : 1.0f);
 	if (ThrowsRepeatedly())
 	{
 		// HOTTER THE LONGER A RACK IS HELD that an enchantment lets go on, and as they are made for every other.
@@ -7866,7 +7883,9 @@ void UCataclysmProjectileSkill::LeaveGroundForFlight(const TArray<FVector>& Path
 		// AND THE ZONE A ROW GIVES A PROJECTILE THAT STATES NO GROUND, where its flight ended: "at the impact
 		// point". Ruled 2026-10-06. A point and never the path, whatever the projectile pierces: the row's
 		// sentence names a point. Nothing for a character with no row.
-		LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, To);
+		const int32 Before = Path.FindLastByPredicate([&To](const FVector& One) { return FVector::Dist2D(One, To) > 10.0; });
+		LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, To, /*AtLeastCm=*/0.0f,
+					   Before == INDEX_NONE ? FVector::ZeroVector : To - Path[Before]);
 		return;
 	}
 
@@ -8529,8 +8548,9 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	}
 	else if (!Giver)
 	{
-		LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs());
-		LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs()));
+		const float Begins = HowFullItsBlowIs();
+		LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins);
+		LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
 		// AND ITS STANCE, for a buff that runs out. NOT FOR ONE HELD AS AN AURA, which stays on for as long as the player likes.
 		if (!bHoldsAsAura)
 		{
@@ -8538,7 +8558,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		}
 		else
 		{
-			LastingEffects.Append(FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::HeldOn));
+			LastingEffects.Append(FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::HeldOn, Begins));
 		}
 	}
 	SizeItsFlames();
@@ -8835,7 +8855,7 @@ TOptional<float> UCataclysmSelfBuffSkill::HowFullItIs() const
 	}
 	if (const TArray<FString> Counted = UCataclysmShapeParamRows::ListWords(Params.ScalingSource); !Counted.IsEmpty())
 	{
-		return static_cast<float>(UnitsGranted) / (Counted.Contains(TEXT("Fervour")) ? 100.0f : 8.0f);
+		return FMath::Min(static_cast<float>(UnitsGranted) / (Counted.Contains(TEXT("Fervour")) ? 100.0f : 8.0f), 1.0f);
 	}
 	return {};
 }
@@ -12078,11 +12098,16 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 		}
 	}
 	Self->FlyTheBodyHereFrom(From, Seconds, (bCharges || Ploughs()) ? 0.0f : LeapHighestCm);
-	MakeItsOwnMovement(ECataclysmMovementPart::Air, Seconds);
-	if (bCharges && !FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::Air, 0))
+	if (bCharges && FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::Held, 0))
 	{
-		// OR IN THE WAY A WALKED CHARGE RUNS, for a skill that has that movement and none of its own for the way.
+		// A CHARGE IS RUN, as a walked one is: into it, and round and round for as long as the way is. The movement such a skill has for the
+		// air belongs to the leap an enchantment makes of it (Nail Down's vault).
+		MakeItsOwnMovement(ECataclysmMovementPart::SetsOff);
 		HoldItsMovement();
+	}
+	else
+	{
+		MakeItsOwnMovement(ECataclysmMovementPart::Air, Seconds);
 	}
 	// ITS WEAPON IS HOTTEST AS IT LANDS. The glow laid at the press is for a leap that strikes at once, and this one takes its place.
 	if (FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects() && !bFreeRepeatHasOrigin)
@@ -16132,7 +16157,8 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 
 	// AND HOW IT RUNS, for as long as it does, however it ends (`BeABodyAgain` in `EndAbility`): what goes along with the user, and its body.
 	FCataclysmSkillVisuals::EndLasting(FlightEffects);
-	FlightEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Carried);
+	FlightEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Carried,
+														 HowFullItsBlowIs());
 	HoldItsMovement();
 }
 

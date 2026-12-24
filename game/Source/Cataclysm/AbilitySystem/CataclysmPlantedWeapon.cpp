@@ -256,7 +256,11 @@ void ACataclysmPlantedWeapon::ShowAs(const FGameplayTagContainer& InSkillTags, F
 										  /*Part=*/1.0f, /*White=*/1.0f, DamageType, FullAtSeconds);
 	}
 	LooksFullAtSeconds = FullAtSeconds;
-	Looks = FCataclysmSkillVisuals::BeginStanding(*Whose, SkillRow, DamageType, ECataclysmVisualMoment::Open, GetActorLocation(), RadiusCm);
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = GetActorLocation();
+	Place.RadiusCm = RadiusCm;
+	Place.Strength = 0.0f;
+	Looks = FCataclysmSkillVisuals::BeginStanding(*Whose, SkillRow, DamageType, ECataclysmVisualMoment::Open, Place);
 	FCataclysmSkillVisuals::SetStrength(Looks, 0.0f);
 }
 

@@ -59,6 +59,7 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DemonicCord = TEXT("/Game/Effects/Systems/Skills/NS_Cord_Demonic.NS_Cord_Demonic");
 	constexpr const TCHAR* DemonicSkid = TEXT("/Game/Effects/Systems/Skills/NS_Skid_Demonic.NS_Skid_Demonic");
 	constexpr const TCHAR* DemonicLodged = TEXT("/Game/Effects/Systems/Skills/NS_Lodged_Demonic.NS_Lodged_Demonic");
+	constexpr const TCHAR* DemonicSkewered = TEXT("/Game/Effects/Systems/Skills/NS_Skewered_Demonic.NS_Skewered_Demonic");
 	constexpr const TCHAR* DemonicKillCut = TEXT("/Game/Effects/Systems/Skills/NS_KillCut_Demonic.NS_KillCut_Demonic");
 	constexpr const TCHAR* DemonicKnuckle = TEXT("/Game/Effects/Systems/Skills/NS_Knuckle_Demonic.NS_Knuckle_Demonic");
 	constexpr const TCHAR* DemonicCoal = TEXT("/Game/Effects/Systems/Skills/NS_Coal_Demonic.NS_Coal_Demonic");
@@ -121,6 +122,7 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float ChopLengthCm = 180.0f;
 	constexpr float CordLengthCm = 1000.0f;
 	constexpr float KillCutRadiusCm = 100.0f;
+	constexpr float SkeweredRadiusCm = 150.0f;
 	constexpr float HookLengthCm = 250.0f;
 	constexpr float PyreRadiusCm = 400.0f;
 	constexpr float WedgeHalfWidthCm = 90.0f;
@@ -389,6 +391,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Spear_Special"), EMoment::Flight, DemonicSkewer, ESize::Body, FlightBodyCm, 6},
 		{TEXT("Demonic_Spear_Special"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Spear_Special"), EMoment::HeldLine, DemonicBar, ESize::Length, WayLengthCm, 4},
+		{TEXT("Demonic_Spear_Special"), EMoment::LeftBehind, DemonicSkewered, ESize::Radius, SkeweredRadiusCm, 4},
 
 		// Held Fast: over each one that is nailed a small burning spearhead gathers and strikes down, once a second.
 		{TEXT("Demonic_Spear_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},

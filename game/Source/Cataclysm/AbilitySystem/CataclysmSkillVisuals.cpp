@@ -558,6 +558,14 @@ FRotator FCataclysmSkillVisuals::FacingFor(const FCataclysmVisualPlace& Place, f
 	return FRotator(0.0f, Yaw, Place.bFromTheLeft ? 180.0f : 0.0f);
 }
 
+namespace CataclysmSkillVisualsFile
+{
+	bool IsNoLine(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)
+	{
+		return Visual.Size == ECataclysmVisualSize::Length && FVector::Dist2D(Place.At, Place.Toward) < FCataclysmSkillVisuals::ShortestLineCm;
+	}
+}
+
 void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
 								  const FCataclysmVisualPlace& Place)
 {
@@ -570,7 +578,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
-		if (Visual.Moment != Moment)
+		if (Visual.Moment != Moment || IsNoLine(Visual, Place))
 		{
 			continue;
 		}
@@ -607,7 +615,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, USceneComponent* On, FName Socket,
-	const FVector& Offset, float RadiusCm, bool bFromADevice)
+	const FVector& Offset, float RadiusCm, bool bFromADevice, float Strength)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UObject>> Lasting;
@@ -620,6 +628,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	Place.Toward = Place.At;
 	Place.Body = User;
 	Place.RadiusCm = RadiusCm;
+	Place.Strength = Strength;
 	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
 	const bool bFlies = Moment == ECataclysmVisualMoment::Flight && On;
 	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);
@@ -675,7 +684,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 }
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(AActor* User, FName SkillRow,
-																								FName DamageType)
+																								FName DamageType, float Strength)
 {
 	TArray<TWeakObjectPtr<UObject>> Lasting;
 	const ACharacter* Body = Cast<ACharacter>(User);
@@ -687,20 +696,22 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginOnWeaponAndShoulder
 	{
 		const FVector Hand = Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector);
 		Lasting.Append(BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Weapon, Weapon, NAME_None,
-									Hand + FVector(0.0, 0.0, FCataclysmSkillBodies::StrikingEndCm(*Weapon) * 0.85)));
+									Hand + FVector(0.0, 0.0, FCataclysmSkillBodies::StrikingEndCm(*Weapon) * 0.85), /*RadiusCm=*/0.0f,
+									/*bFromADevice=*/false, Strength));
 	}
 	for (const TCHAR* Shoulder : {TEXT("upperarm_l"), TEXT("upperarm_r")})
 	{
 		if (USkeletalMeshComponent* Mesh = Body->GetMesh(); Mesh && Mesh->DoesSocketExist(Shoulder))
 		{
-			Lasting.Append(BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Shoulders, Mesh, Shoulder));
+			Lasting.Append(BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Shoulders, Mesh, Shoulder, FVector::ZeroVector,
+										 /*RadiusCm=*/0.0f, /*bFromADevice=*/false, Strength));
 		}
 	}
 	return Lasting;
 }
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType,
-																	   float StrikesToEachSideCm, bool bFromADevice)
+																	   float StrikesToEachSideCm, bool bFromADevice, float Strength)
 {
 	const bool bHas = CataclysmSkillVisualsFile::HasAt(SkillRow, ECataclysmVisualMoment::Flight);
 	if (!User || !bHas || !Shot.GetRootComponent() || !HasOwn(SkillRow))
@@ -712,7 +723,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginFlight(AActor* User
 	const TInlineComponentArray<UNiagaraComponent*> Usual(&Shot);
 	const TArray<TWeakObjectPtr<UObject>> Own =
 		BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Flight, Shot.GetRootComponent(), NAME_None, FVector::ZeroVector,
-					 StrikesToEachSideCm, bFromADevice);
+					 StrikesToEachSideCm, bFromADevice, Strength);
 	if (!Own.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); }))
 	{
 		return Own;
@@ -760,7 +771,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
-		if (Visual.Moment != Moment)
+		if (Visual.Moment != Moment || IsNoLine(Visual, Place))
 		{
 			continue;
 		}
@@ -801,12 +812,19 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
+	USceneComponent* On = Struck.GetRootComponent();
+	FName Bone;
 	if (Moment == ECataclysmVisualMoment::Mad)
 	{
-		// OUT OF ITS EYES, which look the way it does.
+		// OUT OF ITS EYES, which look the way it does, and with its head wherever that goes.
 		const ACharacter* const Its = Cast<ACharacter>(&Struck);
-		const USkeletalMeshComponent* const Mesh = Its ? Its->GetMesh() : nullptr;
-		Place.At = Mesh && Mesh->DoesSocketExist(TEXT("head")) ? Mesh->GetSocketLocation(TEXT("head"))
+		USkeletalMeshComponent* const Mesh = Its ? Its->GetMesh() : nullptr;
+		if (Mesh && Mesh->DoesSocketExist(TEXT("head")))
+		{
+			On = Mesh;
+			Bone = TEXT("head");
+		}
+		Place.At = !Bone.IsNone() ? On->GetSocketLocation(Bone)
 			: Struck.GetActorLocation() + FVector(0.0, 0.0, Struck.GetSimpleCollisionHalfHeight() * 0.8);
 		Place.Toward = Place.At + Struck.GetActorForwardVector();
 	}
@@ -826,7 +844,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 		}
 		for (const FPlaying& Before : Playing().FindOrAdd(FName(Visual.Path)))
 		{
-			if (Before.Effect.IsValid() && Before.Effect->GetAttachParent() == Struck.GetRootComponent())
+			if (Before.Effect.IsValid() && Before.Effect->GetAttachParent() == On)
 			{
 				Before.Effect->DestroyComponent();
 			}
@@ -836,7 +854,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 			continue;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
-			System, Struck.GetRootComponent(), NAME_None, Place.At, FacingFor(Place, 0.0f), FVector(Scale),
+			System, On, Bone, Place.At, FacingFor(Place, 0.0f), FVector(Scale),
 			EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
 		Start(Component, Visual, DamageType, User, Place);
 		if (!Component)

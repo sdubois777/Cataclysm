@@ -114,7 +114,7 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Axe_Support"), EPart::Start, OURS("Hatchet_Heat"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 
 		// Carom: thrown from above the shoulder, and caught as it comes back.
-		{TEXT("Demonic_Axe_Heavy"), EPart::Start, OURS("Hatchet_Throw"), EGoes::NotAcross},
+		{TEXT("Demonic_Axe_Heavy"), EPart::Start, OURS("Hatchet_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes, /*bLetsGo=*/true},
 		{TEXT("Demonic_Axe_Heavy"), EPart::End, OURS("Hatchet_Catch"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 
 		// Butcher's Bill: the right and the left throw in turn, once for each axe.
@@ -126,7 +126,7 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Axe_Movement"), EPart::End, OURS("Hatchet_Haul_End"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
 
 		// Harrower: a low, hard throw with one arm.
-		{TEXT("Demonic_Axe_Special"), EPart::Start, OURS("Hatchet_Low"), EGoes::NotAcross},
+		{TEXT("Demonic_Axe_Special"), EPart::Start, OURS("Hatchet_Low"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes, /*bLetsGo=*/true},
 
 		// THE FIST (2026-12-23). The basic attack: a straight punch, and a hook with the other hand.
 		{TEXT("Demonic_Fist_Basic"), EPart::Start, OURS("Fist_Punch"), EGoes::NotAcross},
@@ -161,6 +161,8 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Greatsword_Basic"), EPart::Start, OURS("Greatsword_Rise"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Both},
 
 		// Unbroken: the feet set wide, and fought from there without moving them.
+		{TEXT("Demonic_Greatsword_Basic"), EPart::FromAStance, OURS("Greatsword_Slant_Planted"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Basic"), EPart::FromAStance, OURS("Greatsword_Rise_Planted"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Greatsword_Support"), EPart::Start, OURS("Greatsword_Plant"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Greatsword_Support"), EPart::Held, OURS("Greatsword_Stand"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Greatsword_Support"), EPart::End, OURS("Greatsword_Ease"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
@@ -189,15 +191,16 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Spear_Basic"), EPart::Start, OURS("Spear_Low"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 
 		// Impale: a long lunge that lets go of the spear.
-		{TEXT("Demonic_Spear_Heavy"), EPart::Start, OURS("Spear_Lunge"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Heavy"), EPart::Start, OURS("Spear_Lunge"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both, /*bLetsGo=*/true},
 
 		// Nail Down: run with the spear level, then stab down. Its skill enchantment: over them all, and down spear first.
+		{TEXT("Demonic_Spear_Movement"), EPart::SetsOff, OURS("Spear_Level"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Spear_Movement"), EPart::Held, OURS("Spear_Run"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Spear_Movement"), EPart::Air, OURS("Spear_Vault"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
-		{TEXT("Demonic_Spear_Movement"), EPart::End, OURS("Spear_Nail"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Movement"), EPart::End, OURS("Spear_Nail"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
 
 		// Skewer: a step, and thrown overarm. Held Fast: the spear set on the ground, and a look around. Thicket: driven into the ground.
-		{TEXT("Demonic_Spear_Special"), EPart::Start, OURS("Spear_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Special"), EPart::Start, OURS("Spear_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both, /*bLetsGo=*/true},
 		{TEXT("Demonic_Spear_Support"), EPart::Start, OURS("Spear_Set"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Spear_Ultimate"), EPart::Start, OURS("Spear_Drive"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 

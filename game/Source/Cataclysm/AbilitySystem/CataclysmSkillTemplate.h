@@ -76,6 +76,9 @@ struct FCataclysmUseFigures
 	/** Whether the first blow reached to an enemy's near edge, as a swing from the player's own body does. */
 	bool bReachesToTheBodyEdge = false;
 
+	/** `HowFullItsBlowIs` of the first: how strong it was drawn. */
+	float HowFullItWas = 1.0f;
+
 	/** Who the use was cast by when that was not the player: a trap or a gadget (`FreeRepeatCastBy`). */
 	TWeakObjectPtr<AActor> CastBy;
 
@@ -3565,7 +3568,8 @@ protected:
 	 *
 	 * `AtLeastCm` widens it: the zone is that wide in radius where that is more than a row's zone is.
 	 */
-	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f);
+	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f,
+										 const FVector& CameAlong = FVector::ZeroVector);
 
 	/**
 	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a
