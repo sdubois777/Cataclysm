@@ -403,9 +403,9 @@ def hungering_soul():
     things = g.dark_enemy("stands", turn, (16, 10, -92), 1.20, 1.7)
     c = np.concatenate([s.as_it_is(k) for k in things])
     near = c[np.hypot(c[:, 0] - 14, c[:, 2] - 4) < 5]
-    wound = np.array((14, near[:, 1].min(), 4.0))
+    wound = np.array((8, near[:, 1].min(), 4.0))
     rng = np.random.default_rng(5)
-    way = _rotation((-4, 0, -30))   # its tail streams along its own +y: back and to the right, into the wound
+    way = _rotation((-7, 0, -9))   # its tail streams along its own +y, back into the wound; from the side its brow looks like a cap's peak
     face = wound + way @ np.array((0, -46.0, 0)) + (0, 0, -5)
     g.put_face(way, face, 1.85, 1.0, g.ghostly(0.9), 30, rng)
     for _ in range(16):

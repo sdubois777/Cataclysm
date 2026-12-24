@@ -560,16 +560,11 @@ def dent():
     v.floor((0, 0), (150, 140), extra=bowl, step=0.8, cell=19, crack=0.16, slime_=lambda x, y: np.clip((37 + 3 * noise(np.stack((x, y, 0 * x), -1), 9, 3) - np.hypot(x, y)) / 4, 0, 1))
     # THE SLIME is level, black and still; the wall itself cuts its round edge.
     x, y = s.grid((-46, -46), (46, 46), 0.5)
-    s.ground(x, y, -35.0 + 0 * x, v.wet(0.25, 0.03), fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
-    for k in range(5):
-        # THICK RUNS come down the lit wall into it.
-        b = np.radians((-34, -12, 14, 41, 66)[k])
-        r = np.linspace((60, 66, 56, 63, 55)[k], 30, 40)
-        b = b + 0.05 * np.sin(np.linspace(0, 4, 40) + k)
-        p = np.stack((r * np.cos(b), r * np.sin(b), bowl(r, 0 * r) + 0.3), 1)
-        corners, faces, _ = tube_mesh(p, np.interp(np.linspace(0, 1, 40), (0, 0.2, 1), (0.6, 1.5, 2.6)), 10)
-        kit.new_mesh("run", corners, faces).data.materials.append(v.wet(0.25, 0.03))
+    black = kit.Nodes("still_slime")
+    black.set(Base_Color=(0.0025, 0.0020, 0.0032), Roughness=0.16, Specular_IOR_Level=0.22)
+    s.ground(x, y, -35.0 + 0.25 * noise(np.stack((x, y, 0 * x), -1), 13, 2), black.material, fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
     light((-190, 10, 92), 3.4e6, 14, (0.90, 0.93, 1.0))
+    light((26, 40, -16), 1.6e4, 4, v.VIOLET)
     v.lights((0, 0, 0), 150, 0.7, 0.35, 0.12)
     s.straight_view(178, (0, 0, -8), 56)
 
