@@ -7758,11 +7758,8 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		// enemies". Nothing read `SpreadCurses` before 2026-09-01.
 		const TArray<AActor*> Struck = Projectile->StruckEnemies();
 		CursesSpread += SpreadCursesFrom(Struck);
-		// AND A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, for one that has a look for it (the Staff's).
-		if (Struck.IsEmpty() && UseEndsAsItsShotsLeave() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
-		{
-			DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Projectile->GetActorLocation(), Projectile->GetActorLocation());
-		}
+		// AND IT SHOWS WHERE IT CAME DOWN, for a skill that has a look for it.
+		DrawWhereAShotBurst(*Projectile);
 
 		// AND WHAT ITS CONTACTS PINNED IS BOUND INTO ONE LINE, IF THE ROW SAYS SO, as `HitTargets` binds what a beam
 		// pinned. The Spear's Skewer: "the whole line is held together for 4 seconds. Killing any one of them frees the
@@ -8961,6 +8958,26 @@ void UCataclysmProjectileSkill::DrawTheLandingAt(const FVector& Where, const FVe
 	}
 	UCataclysmStrikeEffect::PlayAt(Self, Where, Toward, UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),
 								   ScaledRadiusCm());
+}
+
+void UCataclysmProjectileSkill::DrawWhereAShotBurst(const ACataclysmProjectile& Shot) const
+{
+	if (!Avatar() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		return;
+	}
+	// A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, though it ended with no burst.
+	const bool bGoesOut = UseEndsAsItsShotsLeave() && Shot.StruckEnemies().IsEmpty();
+	if (!Shot.BurstAt.IsSet() && !bGoesOut)
+	{
+		return;
+	}
+	if (Shot.bItsBurstLanded && !FCataclysmSkillVisuals::IsAsWideAsItStrikes(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		return;
+	}
+	const FVector Where = Shot.BurstAt.Get(Shot.GetActorLocation());
+	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where);
 }
 
 const TCHAR* UCataclysmProjectileSkill::ProjectileArcsOnToStat = TEXT("projectile_arcs_on_to");
