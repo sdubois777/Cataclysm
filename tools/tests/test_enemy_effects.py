@@ -68,6 +68,27 @@ def test_the_camera_and_the_script_name_the_same_scenes():
     assert sorted(there) == sorted([*enemy_film.SCENES, "cost"])
 
 
+def test_no_editor_builds_more_than_its_memory_allows_and_none_is_left_out(monkeypatch):
+    """No memory comes back before an editor ends: one that built all of Death's effects held 29 GB, 2026-12-23."""
+    there, builds = set(), []
+    unreal, builder = mock.MagicMock(), mock.MagicMock()
+    unreal.EditorAssetLibrary.does_asset_exist.side_effect = lambda path: path.rsplit("/", 1)[1] in there
+    builder.build.side_effect = lambda: (builds.append(list(builder.SYSTEMS)), there.update(builder.SYSTEMS))
+    monkeypatch.setattr(ENEMIES, "unreal", unreal)
+    monkeypatch.setattr(ENEMIES, "skills", builder)
+    while there != set(ENEMIES.SYSTEMS):
+        assert len(builds) < len(ENEMIES.SYSTEMS), builds
+        ENEMIES.build()
+        assert ("None is left" in unreal.log.call_args.args[0]) == (there == set(ENEMIES.SYSTEMS))
+    for names in builds:
+        emitters = [len(ENEMIES.SYSTEMS[name]) for name in names]
+        assert len(names) == 1 or (len(names) <= 4 and max(emitters) <= 6 and sum(emitters) <= 12), names
+
+
+def test_no_effect_has_more_emitters_than_one_editor_should_build():
+    assert {name: len(emitters) for name, emitters in ENEMIES.SYSTEMS.items() if len(emitters) > 8} == {}
+
+
 def test_nothing_starts_while_somebody_plays(tmp_path, monkeypatch):
     monkeypatch.setattr(enemy_film, "somebody_plays", lambda: True)
     assert enemy_film.run(ROOT, tmp_path / "film", ("soulfire",), "", (640, 360)) == 3
