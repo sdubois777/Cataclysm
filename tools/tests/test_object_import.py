@@ -149,6 +149,29 @@ def test_the_infernal_seals_quarters_and_halves_come_to_lie_where_the_model_has_
         assert (numbers[3:6], numbers[6:]) == (split[half]["at"], split[half]["turned"])
 
 
+def test_the_conduits_horns_stand_and_fall_where_the_model_has_them():
+    states, text = PLACES["Demonic_PsychicConduit"], row("PsychicConduit")
+    text = ROWS[ROWS.index("const FHorn Horns[]"):ROWS.index(text)] + text
+    assert set(re.findall(r'TEXT\("(\w+)"\)', text)) - {"PsychicConduit", "CataclysmPsychicConduitCharacter"} == models_of("PsychicConduit")
+    whole, fallen = states["whole"]["parts"], states["fallen"]["parts"]
+    horns = re.findall(rf'{{TEXT\("(horn\d)"\), ModelAt{THREE}, {NUMBER}, {NUMBER}, {NUMBER}}}', text)
+    assert len(horns) == 3
+    for name, *numbers in horns:
+        x, y, z, faces, falls, toward = map(float, numbers)
+        assert ([x, y, z], [0, 0, faces]) == (whole[name]["at"], whole[name]["turned"])
+        assert ([x, y, 20], [0, falls, toward]) == (fallen[name]["at"], fallen[name]["turned"])
+    x, y, up = whole["ember"]["at"]
+    assert f"ModelAt({x}, {y}, {up} - Buried)" in text
+    # THE BROKEN FLOOR stays when the horns have fallen, and the ember does not.
+    assert set(whole) - set(fallen) == {"ember"}
+
+
+@pytest.mark.parametrize("relic", ["RelicFury", "RelicHaste", "RelicBulwark"])
+def test_a_relic_of_war_has_the_two_models_the_game_asks_for(relic):
+    assert {part for state in PLACES[f"War_{relic}"].values() for part in state["parts"]} == {"whole", "broken"}
+    assert f'Relic(TEXT("{relic}")' in ROWS
+
+
 def test_a_bearers_quarter_is_held_by_its_middle():
     game = (DUNGEON / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8")
     x, y, z = three(re.search(rf"const FVector Middle{THREE};", game))
@@ -275,7 +298,7 @@ def test_a_file_wears_the_pictures_it_was_judged_in(imports):
     things, second = (ast.literal_eval(tables[name]) for name in ("THINGS", "SECOND"))
     worn = {name: first for name, _, _, first, *_ in things.values()}
     for thing, states in PLACES.items():
-        word, other = second[worn[thing]]
+        word, other = second.get(worn[thing], ("cloth", f"{worn[thing]}_cloth"))
         for part in {part for state in states.values() for part in state["parts"]}:
             assert imports.set_of(f"{thing}_{part}") == (other if word in part else worn[thing]), (thing, part)
 

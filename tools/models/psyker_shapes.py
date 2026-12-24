@@ -258,40 +258,114 @@ ANCHOR = {"whole": (anchor_whole, 1.0), "cracked": (anchor_cracked, 0.6), "broke
 
 # the Psychic Conduit ---------------------------------------------------------------------------------------------------------
 
-#: Each horn: the direction it stands in, how far from the middle, how high, how thick, how far its tip bends in.
-HORNS = ((95, 70, 300, 23, 62), (212, 74, 252, 26, 58), (333, 67, 274, 21, 54))
+#: Of each horn: where it comes out (degrees, how far), how high and thick it is, how far its tip bends in and how much it wanders to the sides. The second is
+#: thicker and more crooked than the others.
+HORNS = ((95, 70, 300, 22, 62, 7), (212, 76, 246, 37, 74, 17), (333, 67, 274, 20, 54, 6))
 EMBER = np.array((3.0, -4.0, 178.0))
 
 
+def horn_way(k):
+    """The line in the middle of a horn from under the floor to its tip, and how thick it is there."""
+    _, _, high, thick, bend, wander = HORNS[k]
+    s = np.linspace(0, 1, 17)
+    side = wander * (np.sin(4 * s + k) + 0.5 * np.sin(11 * s + 2 * k) * (1 - s))
+    knee = 0.8 * wander * np.exp(-(((s - 0.52) / 0.10) ** 2))
+    way = np.stack((40 * np.sin(np.pi * s**0.85) - bend * s**2.6 + knee, side, -26 + (high + 26) * (s - 0.10 * s**3) / 0.9), 1)
+    return s, way, thick * (1 - s) ** 0.66 * (1 + 0.28 * np.exp(-s * 9)) + 1.1
+
+
+def grooved(rock, k, way, wide, high):
+    """Grooves that run up along a horn and wind a little: some deep, some shallow, and none all the way."""
+    x, y, z = (rock.points[..., i] for i in range(3))
+    middle = [np.interp(z, way[:, 2], way[:, i]) for i in (0, 1)]
+    around = np.arctan2(y - middle[1], x - middle[0]) + 0.0035 * z + 0.16 * noise(rock.points, 40, 71 + k)
+    thick = np.interp(z, way[:, 2], wide)
+    rng = np.random.default_rng(655 + k)
+    for start in np.arange(0, 2 * np.pi, 0.62) + rng.uniform(-0.17, 0.17, 11)[: len(np.arange(0, 2 * np.pi, 0.62))]:
+        off = np.abs((around - start + np.pi) % (2 * np.pi) - np.pi) * thick
+        low, top, deep = rng.uniform(-0.2, 0.35) * high, rng.uniform(0.55, 1.0) * high, rng.uniform(0.08, 0.17)
+        ends = np.clip((z - low) / 26, 0, 1) * np.clip((top - z) / 40, 0, 1)
+        cut = deep * thick * ends * np.exp(-((off / (0.10 * thick + 0.9)) ** 2))
+        rock.field.d = (rock.field.d + cut).astype(np.float32)
+
+
 def horn(k):
-    """A curved, three-edged horn of black stone, thin lines of growth round it, split at its foot; the ember lights its inner side.
+    """A curved, three-edged horn of black stone, grooved along its length and chipped, cracks in it from the foot up; the ember lights its inner side.
 
     Its zero is where it comes out of the floor; it leans toward -x of its own."""
-    a, far, high, thick, bend = HORNS[k]
+    a, far, high, thick, bend, wander = HORNS[k]
     rng = np.random.default_rng(640 + k)
-    rock = Rock((-bend - 34, -46, -34), (84, 46, high + 12), 1.9, 64 + k)
-    s = np.linspace(0, 1, 15)
-    way = np.stack((40 * np.sin(np.pi * s**0.85) - bend * s**2.6, 7 * np.sin(4 * s + k), -26 + (high + 26) * (s - 0.10 * s**3) / 0.9), 1)
-    wide = thick * (1 - s) ** 0.66 * (1 + 0.28 * np.exp(-s * 9)) + 1.1
+    s, way, wide = horn_way(k)
+    room = 1.75 * thick + wander
+    rock = Rock((min(way[:, 0].min(), 0) - room, -room, -34), (way[:, 0].max() + room, room, high + 12), 1.8, 64 + k)
     rock.field.add(Tube(way, wide * 0.93), 0.3)
     # THREE EDGES run up it and wind a little: they catch the light where a round horn would look like a hose.
     for edge in (15, 128, 236):
         b = np.radians(edge + 70 * s + 25 * k)
         rock.field.add(Tube(way + (wide * 0.72)[:, None] * np.stack((np.cos(b), np.sin(b), 0 * b), 1), wide * 0.36 + 0.4), 2.2)
-    # THE LINES OF GROWTH are narrow cuts, closer to each other toward the foot, some of them deep.
+    grooved(rock, k, way, wide, high)
+    # THE LINES OF GROWTH across it are few and shallow: rings all the way up would make a worm of it.
     x, y, z = (rock.points[..., i] for i in range(3))
-    level, up = z + 0.22 * x + 0.10 * y + 2.2 * noise(rock.points, 22, 66 + k), 8.0
+    level, up = z + 0.22 * x + 0.10 * y + 5 * noise(rock.points, 24, 66 + k), 34.0
     while up < high * 0.86:
-        rock.field.d = (rock.field.d + min(rng.uniform(1.2, 3.4), 0.24 * thick * (1 - up / high) ** 0.66) * np.exp(-(((level - up) / 1.9) ** 2))).astype(np.float32)
-        up += rng.uniform(9, 17) * (1 + up / high)
-    for turned_ in (40, 170, 285):
-        b = np.radians(turned_ + 20 * k)
-        rock.add(Block((np.cos(b) * thick * 0.95, np.sin(b) * thick * 0.95, 6), (26, 22, 38), (-np.sin(b), np.cos(b), 0), 24, (0.6, 0.6), 5, 700 + 10 * k + int(b), 0.14))
-    rock.crack(Crack(way[4] + (0, 0, 6), (0.5, 0.3, 1), 4.2, 46, 10, 65 + k, 7))
+        deep = min(rng.uniform(0.5, 1.9), 0.13 * thick * (1 - up / high) ** 0.66) * np.clip(0.4 + 1.3 * noise(rock.points, 30, 67 + k), 0, 1)
+        rock.field.d = (rock.field.d + deep * np.exp(-(((level - up) / 1.8) ** 2))).astype(np.float32)
+        up += rng.uniform(18, 44)
+    # CHIPS struck off its edges.
+    for _ in range(6):
+        at, b = rng.uniform(0.14, 0.72), rng.uniform(0, 2 * np.pi)
+        middle = np.array([np.interp(at, s, way[:, i]) for i in range(3)])
+        size = np.interp(at, s, wide) * rng.uniform(0.6, 0.95)
+        out = np.array((np.cos(b), np.sin(b), 0.0))
+        notch = Block(middle + out * (np.interp(at, s, wide) * 1.02 + 0.52 * size), (size, 1.6 * size, 3.2 * size), (-out[1], out[0], 0), rng.uniform(-24, 24), (0.35, 0.8), 6, 720 + 10 * k + _, 0.2)
+        rock.field.d = np.maximum(rock.field.d, -notch(rock.points)).astype(np.float32)
+    # NARROW CRACKS from the foot up, brightest below.
+    for turned_, wide_, reach in ((25, 3.4, 0.46), (92, 3.0, 0.33), (150, 3.2, 0.40)):
+        b = np.radians(turned_ + 24 * k + rng.uniform(-9, 9))
+        rock.crack(Crack(way[1] + (0, 0, 8), (np.cos(b), np.sin(b), rng.uniform(-0.12, 0.12)), wide_, reach * high, 9, 65 + 3 * k + turned_, 6, 1.3))
     p = Dark(650 + k)
     p.sunk = False
     foot = np.array((np.cos(np.radians(a)) * far, np.sin(np.radians(a)) * far, 0))
-    p.stone(rock, 1650, rough=0.7, ash=0.45, shone=((turn(EMBER - foot, UP, -a), 125, 0.85),))
+    p.stone(rock, 3000 if k != 1 else 3400, rough=0.7, ash=0.45, shone=((turn(EMBER - foot, UP, -a), 125, 0.85),))
+    return p
+
+
+def two_turns(first, one, second, other):
+    """Turned about `first` by `one` degrees and then about `second`: as one axis and one angle."""
+    m = turn(turn(np.eye(3), np.asarray(first, float), one), np.asarray(second, float), other).T
+    angle = np.arccos(np.clip((np.trace(m) - 1) / 2, -1, 1))
+    axis = np.array((m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]))
+    return (UP, 0.0) if np.linalg.norm(axis) < 1e-6 else (axis / np.linalg.norm(axis), float(np.degrees(angle)))
+
+
+def broken_floor():
+    """The floor where the horns came out: slabs of 20 to 40 cm round each, their inner edges pushed up, and crumbs of stone between them."""
+    p = Dark(670)
+    for k, (a, far, _, thick, *_) in enumerate(HORNS):
+        rng = np.random.default_rng(671 + k)
+        foot = np.array((np.cos(np.radians(a)) * far, np.sin(np.radians(a)) * far, 0.0))
+        round_, count = 1.2 * thick, 7 if thick > 30 else 6
+        rock = Rock(foot - (round_ + 62, round_ + 62, 10), foot + (round_ + 62, round_ + 62, 44), 1.9, 672 + k)
+        for j in range(count):
+            b = 2 * np.pi * (j + rng.uniform(-0.18, 0.18)) / count + 0.4 * k
+            out = np.array((np.cos(b), np.sin(b), 0.0))
+            long, broad, up = rng.uniform(26, 41), min(rng.uniform(26, 40), 1.95 * np.pi * (round_ + 14) / count), rng.uniform(17, 41)
+            axis, degrees = two_turns(UP, np.degrees(b) + rng.uniform(-16, 16), np.array((-out[1], out[0], 0.0)), up)
+            middle = foot + out * (round_ + 0.42 * long * np.cos(np.radians(up)) + rng.uniform(0, 5)) + UP * (0.5 * long * np.sin(np.radians(up)) - 1.5)
+            rock.add(Block(middle, (long, broad, rng.uniform(5, 6.5)), axis, degrees, (0.99, 0.97), 3, 680 + 10 * k + j, 0.07), soft=0.0)
+        for j in range(9):
+            b, away = rng.uniform(0, 2 * np.pi), round_ + rng.uniform(6, 56)
+            rock.add(Block(foot + (np.cos(b) * away, np.sin(b) * away, 1.5), rng.uniform(5, 11, 3), rng.normal(size=3), rng.uniform(0, 90), (0.9, 0.9), 4, 760 + 20 * k + j, 0.2), soft=0.3)
+        p.stone(rock, 1500, rough=0.12, chips=6, pale=0.12)
+        # THE EARTH UNDER THE FLOOR shows between the slabs: dark, with a ragged edge.
+        many = 22
+        b = np.linspace(0, 2 * np.pi, many, endpoint=False)
+        rim = round_ + 22 + rng.uniform(-7, 9, many)
+        flat = np.vstack((foot + UP * 0.9, foot + np.column_stack((np.cos(b) * rim, np.sin(b) * rim, np.full(many, 0.4)))))
+        faces = [(0, 1 + j, 1 + (j + 1) % many) for j in range(many)]
+        low, tall = p.strip("stone")
+        spot = np.column_stack((flat[:, 0] / 200, low + tall / 200 * (0.5 + 0.45 * (flat[:, 1] - foot[1]) / rim.max())))
+        p.add(flat, faces, [spot[list(f)] for f in faces], shade=np.append(0.0, np.full(many, 0.16)))
     return p
 
 
@@ -307,7 +381,7 @@ def ember():
 def conduit(up=1.0, fall=0.0, burning=True):
     """`up` is how far the horns have come out of the floor, `fall` how far they have fallen outward, in degrees."""
     def made():
-        parts = {}
+        parts = {"floor": (broken_floor(), NOWHERE, NOWHERE)}
         for k, (a, far, high, *_) in enumerate(HORNS):
             at = np.array((np.cos(np.radians(a)) * far, np.sin(np.radians(a)) * far, -(1 - up) * (high + 12)))
             # TURNED ABOUT ITS OWN FOOT: first outward, then to its place in the ring.

@@ -413,19 +413,20 @@ def eye_pictures(size=1024):
     grid = Grid(size, EYE_REACH, seed=8)
     r, angle = np.hypot(grid.x, grid.y), np.arctan2(grid.y, grid.x)
     # THE HOLE is no clean circle: it is torn at its rim and higher than wide.
-    hole = 13.0 + 1.2 * np.sin(3 * angle + 0.7) + 0.9 * np.sin(5 * angle + 2) + 0.8 * grid.cloud(6, 1)
-    r_hole = np.hypot(grid.x * 0.80, grid.y * 1.45)
+    hole = 20.0 + 1.2 * np.sin(3 * angle + 0.7) + 0.9 * np.sin(5 * angle + 2) + 0.8 * grid.cloud(6, 1)
+    r_hole = np.hypot(grid.x * 0.80, grid.y * 1.75)
     share = np.clip((r_hole - hole) / 30, 0, 1)
     fibres = np.sin(angle * 74 + 1.7 * grid.cloud(9, 2) + 0.05 * r) * 0.5 + np.sin(angle * 31 + 2.2 * grid.cloud(14, 3)) * 0.6 + 0.5 * grid.rough(3, 4)
     ring = np.exp(-(((r_hole - hole - 8 - 1.5 * np.sin(9 * angle)) / 3.2) ** 2))
     tone = mix((0.014, 0.008, 0.021), (0.083, 0.054, 0.110), step(fibres + 0.9 * ring - 0.5 * share, -1.1, 1.5))
     lies = step(r_hole - hole, 0.0, 1.6) * step(-r + 1.6 * grid.cloud(8, 5), -45.0, -35.0)
     black = np.array((0.0035, 0.0030, 0.0045))
-    colour = mix(black, tone, lies)
+    # ITS INNER RIM is the brightest of it, so that the hole is seen from the game's camera.
+    colour = mix(black, tone * (1 + 1.1 * ring[..., None]), lies)
     # DARK VEINS come in from its rim, and one dull film lies over all of it, thicker here than there.
     veins = np.maximum(grid.cracks(30, 6, 0.55), 0.7 * grid.cracks(13, 9, 0.28)) * step(r, 24, 58) * step(-r, -79, -66) * step(grid.cloud(24, 7), -0.6, 0.4)
     colour = mix(colour, (0.0022, 0.0012, 0.0024), 0.85 * veins)
-    film = step(grid.rough(20, 10, 4) + 0.35 * np.sin(angle * 2 + r / 15), 0.1, 1.5) * step(-r, -79, -58)
+    film = step(grid.rough(20, 10, 4) + 0.35 * np.sin(angle * 2 + r / 15), 0.1, 1.5) * step(-r, -79, -58) * (0.15 + 0.85 * lies)
     colour = mix(colour, (0.030, 0.026, 0.032), 0.45 * film)
     # ONE SMALL REFLECTION, as in any wet eye: drawn, so that it is small under every lamp.
     glint = np.exp(-(np.abs(((grid.x + 14) * 0.8 + (grid.y - 15) * 0.6) / 4.6) ** 2.6) - np.abs(((grid.y - 15) * 0.8 - (grid.x + 14) * 0.6) / 2.3) ** 2.6)

@@ -34,8 +34,10 @@ SETS = {
     "Demonic": ("demon", "head", "rift"),
     "War": ("wagon", "cloth", "wagon_cloth"),
 }
+#: Things with pictures of their own, by how their files begin.
+OWN = {"War_Relic": "war_things"}
 #: The material of each set of pictures.
-MATERIALS = {"demon": "M_Demonic_Things", "rift": "M_Demonic_Heads", "wagon": "M_War_Things", "wagon_cloth": "M_War_ThingsCloth"}
+MATERIALS = {"war_things": "M_War_Relics", "demon": "M_Demonic_Things", "rift": "M_Demonic_Heads", "wagon": "M_War_Things", "wagon_cloth": "M_War_ThingsCloth"}
 #: As `UCataclysmPlacedThingLook` names it and where it stands in the custom primitive data.
 LIFE_PARAMETER, LIFE_INDEX = "Life", 0
 #: How bright full heat is, how much of that comes and goes, and in how many seconds.
@@ -62,6 +64,9 @@ def place_of(stem):
 
 def set_of(stem):
     """Which pictures a file wears."""
+    for begins, own in OWN.items():
+        if stem.startswith(begins):
+            return own
     cataclysm, _, part = stem.split("_", 2)
     plain, word, other = SETS[cataclysm]
     return other if word in part else plain

@@ -41,7 +41,8 @@ def ways():
         for sign in (-1, 1):
             a = rng.uniform(0, 2 * np.pi)
             far = rng.uniform(26, 52)
-            foot = np.array((sign * ROOTS + np.cos(a) * far, np.sin(a) * far * 1.25, -2.5))
+            # BESIDE THE LOWEST STEP and not under it, or a foot comes out of the stone again as a loose hook.
+            foot = np.array((sign * max(ROOTS + sign * np.cos(a) * far, STEPS[0][0] + 14), np.sin(a) * far * 1.25, -2.5))
             # CLOSE TO EACH OTHER where they leave the floor together, wound once round the others.
             neck = np.array((sign * (ROOTS - 4), 0, 34)) + 7.5 * np.array((np.cos(a + 0.9), np.sin(a + 0.9), 0))
             crest = np.array((sign * (ROOTS - 30), rng.uniform(-24, 24), rng.uniform(74, 112)))
@@ -137,7 +138,7 @@ class Threads(Pile):
 def bundle(torn=False):
     p = Threads(33)
     for way, thick in fallen() if torn else ways():
-        p.thread(way, thick, bend=62 if torn else 42)
+        p.thread(way, thick, bend=52 if torn else 42)
     if not torn:
         # THIN SKINS OF THREAD between neighbours, where two of them stuck to each other as they grew.
         rng, made = np.random.default_rng(93), ways()
