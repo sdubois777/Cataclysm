@@ -4,12 +4,16 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — Motion blur is off in the whole game
 
-**SAID FIRST.** Nobody has played it, and no picture with and without it had been compared when this was written.
+**SAID FIRST.** Nobody has played it. That it smears the floor while the player runs is worked out and not yet seen: no picture of a running player with
+and without it had been compared when this was written.
 
 **THE COORDINATING SESSION DECIDED IT** on 2026-12-24. The owner is told and may object.
 
 Nobody had chosen motion blur: the engine turns it on by itself, with an amount of 0.5 worked out for 30 frames a second. That smears about 17 ms of
-movement at any frame rate, by the coordinating session's figure about 8 cm of floor while the player runs, and narrow, fast effects fall into grains.
+movement at any frame rate: the floor, by the coordinating session's figure about 8 cm of it, and whatever crosses the picture while the player runs. In
+pictures of the Void's effects with and without it, it smeared the Void's mouth while that opens and shuts. It is not why the Void's thin threads break
+into grains: they do so in both.
+
 `r.DefaultFeature.MotionBlur=False` in `game/Config/DefaultEngine.ini` turns it off. A camera or a volume that sets a blur of its own could still turn it on;
 the test looks for one in the game's code.
 
