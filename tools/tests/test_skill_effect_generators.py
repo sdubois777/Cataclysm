@@ -18,7 +18,9 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 #: ONE TEXT FOR EACH DAMAGE TYPE'S FILE: two of them may give the same name to different effects.
-TABLES = [path.read_text(encoding="utf-8") for path in
+#: What Death's three files share, among it paths and sizes of effects. Read with each of them.
+SHARED = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathLookParts.h").read_text(encoding="utf-8")
+TABLES = [(SHARED if "Death" in path.name else "") + path.read_text(encoding="utf-8") for path in
           sorted((ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem").glob("CataclysmSkillVisuals*.cpp"))]
 PLAYED = "".join(TABLES)
 
@@ -280,9 +282,13 @@ def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_le
 
     monkeypatch.setattr(EFFECTS, "SYSTEMS", systems)
     monkeypatch.setattr(EFFECTS, "System", Made)
+    # THE MARKS OF WHAT IS MADE HERE stay out of the repository.
+    marks, real = tmp_path / "made.json", EFFECTS.effect_settings
+    monkeypatch.setattr(EFFECTS, "effect_settings", types.SimpleNamespace(
+        mark=real.mark, is_older=lambda name, emitters: real.is_older(name, emitters, marks), record=lambda made: real.record(made, marks)))
     monkeypatch.setattr(EFFECTS, "tool", lambda *_, **__: None)
     monkeypatch.setattr(EFFECTS, "unreal", types.SimpleNamespace(
-        log=said.append, SystemLibrary=types.SimpleNamespace(execute_console_command=lambda _, said: swept.append(said)),
+        log=said.append, log_error=said.append, SystemLibrary=types.SimpleNamespace(execute_console_command=lambda _, said: swept.append(said)),
         EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda path: path.rsplit("/", 1)[1] in there)))
     counts, more = [], []
     for _ in range(4):
@@ -293,6 +299,15 @@ def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_le
         more.append([line.removeprefix(EFFECTS.GOES_ON) for line in said if line.startswith(EFFECTS.GOES_ON)])
     assert counts == [4, 4, 1, 1] and more == [["6"], ["2"], ["1"], []]
     assert swept == ["obj gc"] * 10
+    assert set(real.recorded(marks)) == {f"NS_{number}" for number in range(10)}
+
+    # A FILE THAT WAS MADE FROM OTHER SETTINGS is not taken for current: nothing is made, and it is named.
+    systems["NS_3"] = {"Another": None}
+    if claims:
+        (tmp_path / "NS_3").unlink()
+    with pytest.raises(SystemExit):
+        EFFECTS.build()
+    assert "NS_3." in said[-1] and len(there) == 12
 
 
 def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():

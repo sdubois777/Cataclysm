@@ -36,6 +36,9 @@ import time
 
 import unreal
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import effect_settings  # noqa: E402 -- it lies beside this script
+
 FOLDER = "/Game/Effects/Systems/Skills"
 EFFECT_TYPE = "/Game/Effects/EffectTypes/FXT_PlayerSkill.FXT_PlayerSkill"
 MATERIALS = "/Game/Effects/Materials"
@@ -2652,6 +2655,11 @@ def claim(name: str) -> bool:
 
 
 def build() -> None:
+    # A FILE THAT IS THERE IS LEFT AS IT IS, so one that was made from other settings has to go first.
+    older = [name for name, emitters in SYSTEMS.items()
+             if effect_settings.is_older(name, emitters) and not is_claimed(name) and unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{name}")]
+    if older:
+        stop(f"Made from other settings than those of now: {', '.join(older)}. Run `python tools/effect_settings.py delete-older` and start again.")
     made = 0
     full = False
     for name, emitters in SYSTEMS.items():
@@ -2675,6 +2683,7 @@ def build() -> None:
         system.emitter("Last", emitters[next(iter(emitters))])
         tool("RemoveEmitter", emitterRef=system.at("Last"))
         system.save()
+        effect_settings.record({name: effect_settings.mark(emitters)})
         made += 1
         full = large
         unreal.SystemLibrary.execute_console_command(None, "obj gc")

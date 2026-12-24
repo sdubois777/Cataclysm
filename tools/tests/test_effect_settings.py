@@ -1,0 +1,44 @@
+"""A made effect is not taken for current when its settings have changed since (`tools/effect_settings.py`)."""
+from __future__ import annotations
+
+import concurrent.futures
+import importlib.util
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("effect_settings", ROOT / "tools" / "effect_settings.py")
+SETTINGS = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(SETTINGS)
+#: MADE BEFORE THEIR SETTINGS WERE CHANGED, on 2026-12-23. When they are made again, record them and take them out here.
+MADE_AGAIN_LATER = ["NS_Death_Blood", "NS_Death_Breath", "NS_Death_Burst", "NS_Death_Earth", "NS_Death_Poison", "NS_Death_Rime_Off"]
+
+
+def test_no_made_effect_is_older_than_its_settings():
+    older, unknown = SETTINGS.judged(SETTINGS.settings())
+    assert not older, "delete these files with `python tools/effect_settings.py delete-older` and make them again"
+    assert unknown == MADE_AGAIN_LATER
+    assert set(SETTINGS.recorded()) <= set(SETTINGS.settings()), "a mark of an effect that no script makes"
+
+
+def test_a_changed_number_makes_a_made_effect_older(tmp_path):
+    made, old, new = tmp_path / "made.json", {"Dust": {"burst": 3}}, {"Dust": {"burst": 4}}
+    (tmp_path / "NS_One.uasset").touch()
+    assert SETTINGS.judged({"NS_One": old, "NS_Not_Made": old}, tmp_path, made) == ([], ["NS_One"])
+    assert not SETTINGS.is_older("NS_One", new, made), "nobody knows what it was made from"
+    SETTINGS.record({"NS_One": SETTINGS.mark(old)}, made)
+    assert SETTINGS.judged({"NS_One": old}, tmp_path, made) == ([], []) and not SETTINGS.is_older("NS_One", old, made)
+    assert SETTINGS.judged({"NS_One": new}, tmp_path, made) == (["NS_One"], []) and SETTINGS.is_older("NS_One", new, made)
+    assert SETTINGS.mark({"A": {}, "B": {}}) != SETTINGS.mark({"B": {}, "A": {}}), "an effect is built in the order of its emitters"
+
+
+def test_editors_that_write_at_the_same_moment_lose_no_mark(tmp_path):
+    made = tmp_path / "made.json"
+    with concurrent.futures.ThreadPoolExecutor(8) as several:
+        list(several.map(lambda number: SETTINGS.record({f"NS_{number}": "x"}, made), range(40)))
+    assert len(SETTINGS.recorded(made)) == 40 and not made.with_suffix(".lock").exists()
+
+
+def test_the_maker_refuses_an_older_file_and_records_what_it_makes():
+    maker = (ROOT / "tools/generate_skill_effects.py").read_text(encoding="utf-8")
+    build = maker[maker.index("def build() -> None:"):]
+    assert build.index("effect_settings.is_older(") < build.index("is there already.") < build.index("system.save()") < build.index("effect_settings.record(")
