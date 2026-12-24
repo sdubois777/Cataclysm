@@ -323,11 +323,14 @@ lines and three questions). The lines named "Basic attack" came later, because a
 weapon's basic attack is what a player does most and the rule covers it too. The owner
 approved those on 2026-12-23: "the rulings and the basic attacks look good".
 Added on 2026-12-23 by the coordinating session after the owner's "a little too
-cartoony", to be judged by the owner in the next film: the lifted plates at
-Upthrust's foot, and the leaning slabs at the rim of Infernal Plunge.
+cartoony": the lifted plates at Upthrust's foot, and the leaning slabs at the rim of
+Infernal Plunge. The owner saw them in the second film of the Warhammer and the
+Greataxe that day, and said of it: "Looks right now".
 
 **For all of them:**
 
+- Fire and broken ground show the stone first, then a thin, deep glow, and never a
+  large, even orange: the look the owner approved on 2026-12-23.
 - On every enemy that burns, small flames stay for as long as it burns.
 - **A basic attack is quieter and shorter than any skill**, about 0.7 to 0.8 seconds
   for one blow. Its two movements take turns, so that holding the button does not
@@ -523,6 +526,36 @@ skill may have a row of its own for it). The movements are the parts `Wide` and 
 | A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes, where the enemies are pulled to. Always a full circle, also for a strike in front. |
 | A cast delay is added to a blow | The weapon stays raised for as long, and comes down with the blow. |
 
+## What a blow shows that no key was pressed for
+
+The same for every weapon of a damage type, like the table above (moments `StruckAgain`, `Phantom` and `Blast`). Each stands in place of the general
+pale burst.
+
+| What happens | What is seen |
+|---|---|
+| A clone of you attacks | It swings the weapon in your weapon's own movement, and strikes as the blade lands. |
+| An afterimage repeats your attack | A figure of embers makes that skill's movement where the image stood, and falls to ash. |
+| A creature in your body uses one of your skills (the corrupted double, a Corrupted Stalker) | It makes the movement you make, with the right hand. |
+| A hit strikes again (Flurry of the Dead) | Small cuts on the enemy, one after another at another place of its body, five at most. |
+| A phantom blade repeats a hit | One long cut through the enemy, a moment after the blow. |
+| Something explodes: an enemy you killed, an ailment's end, a contagion's end, both ends of a movement | A burst of dark fire as wide as it strikes, and a small mark on each enemy it struck. |
+| Your devices repeat a hit (Crossfire) | A flash and sparks leave each of them toward the enemy, and one mark on that. |
+
+**With a Death weapon** there is no fire in any of them: small pale cuts and dust for a hit that strikes again, one long thin pale cut with dry dust for a
+phantom blade, and bone splinters and dust as far as it strikes for whatever explodes. Remains that a skill detonates burst in the same way.
+
+## What grows, and what stays in an enemy
+
+Built 2026-12-23 for every damage type. The Demonic Axe and Fist are the first to use it.
+
+| What happens | What a look can do with it |
+|---|---|
+| A buff fills a store, or counts kills or enemies | Its looks burn as strongly as it is full: `User.Strength`, 0 for empty and 1 for full |
+| An aura grows hotter with every blow its user takes | The same: half at eight blows, never quite 1 |
+| A shot glances on | Its blow is drawn 15 percent larger with each glance up to the fourth; `User.Strength` rises by a quarter each time |
+| A thrown weapon stays in an enemy | `Buried`, on the weapon, until it is out. The weapon hangs on the nearest bone of the body |
+| It tears free and flies to the next | `TornFree`, along the line between the two bodies, and the skill's `Hit` on the second |
+
 ## What the skill enchantments change
 
 One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,
@@ -567,8 +600,8 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | The wound Emberpierce leaves bursts 2 seconds later for 60%-80% of the stab's damage in a 2.5 meter radius | looks: the wound glows and smokes for the 2 seconds, larger and faster toward the end; then fire is torn out of the enemy to all sides, as far as it strikes. |
 | Ashwalk becomes a 1 second flight as ash: you are untargetable, pass through enemies and roll 100% burn chance on each one you cross | looks: your body falls to ash at the start, with the fire there; a dark cloud of ash with fire in it flies the way; each enemy it crosses catches fire; your body forms again as it lands. |
 | Echo places its after-image where you aim, up to 10 meters away, instead of where you stand | looks: the burning image stands where you aim, and a streak of ash runs from you to it. |
-| While Slipstream lasts, every hit you land in the 1 second after a movement skill counts as from behind | same look, because a hit that counts as from behind flares as one from behind does. |
-| Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn | same look, because only the order of the arrivals changes. |
+| While Slipstream lasts, every hit you land in the 1 second after a movement skill counts as from behind | looks: flames stream off your body for the second after the movement skill, and every hit in it flares as one from behind does. |
+| Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn | looks: a burning line on the floor runs to each enemy you point at, from where you stood; the arrivals that take their turns have none. |
 
 ### Demonic Greataxe
 
@@ -577,18 +610,41 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Molten Cleave also swings from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach | looks: out of every patch of slag the same wide cut of molten metal swings, at the same moment as yours. |
 | Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing | looks: the glowing slag lies in a straight line ahead of you instead of along the cut. |
 | Infernal Plunge throws the greataxe instead of you: it lands at the aimed point within 12 meters with the same slam and lava, and you stay where you are | looks: the greataxe flies as a burning wheel and comes down in the trail of fire you would have come down in; the lava opens under it. |
-| Emberhurl carries you with the greataxe: you travel its 12 meters with it through the line and land where it turns, and it does not come back | same look, because the burning wheel is the same; you are carried along with it. |
-| Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana while it is on | same look, because it is the same fire on the axe and the shoulders, for as long as you hold it. |
-| Each turn of Pyroclasm carries you 1.5 meters toward the nearest enemy, so the spin travels through the pack | same look, because the wheel of fire is drawn round you at every turn, wherever you are. |
+| Emberhurl carries you with the greataxe: you travel its 12 meters with it through the line and land where it turns, and it does not come back | looks: the floor sparks and burns under your feet as the axe drags you, until it sets you down; the axe does not fly back. |
+| Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana while it is on | looks: besides the fire on the axe and the shoulders, a low ring of fire turns round your feet for as long as you hold it. |
+| Each turn of Pyroclasm carries you 1.5 meters toward the nearest enemy, so the spin travels through the pack | looks: a short burning line on the floor shows each step the spin takes toward the next enemy. |
 | Pyroclasm's hits have a 15%-25% chance to stagger | same look, because a staggered enemy shows it itself. |
+
+### Demonic Axe
+
+| Enchantment | What it changes |
+|---|---|
+| During your Butcher's Heat, kills no longer add time by themselves: each drops a burning cut, and walking over one within 5 seconds adds 2 seconds and 1% more | looks: where an enemy fell a burning cut glows on the floor for 5 seconds, inside its ring; it runs into your arms as you walk over it. |
+| Your Carom's critical strikes deal 40%-80% of the target's remaining burn damage at once | looks: the fire that was left on the enemy bursts out of it at once, to all sides. |
+| Your Carom glances back and forth between the first two enemies it strikes instead of seeking new ones | same look, because the axe is seen flying between the two, with the same blow on each. |
+| Butcher's Bill has no rack: it throws an axe every interval for as long as you hold the key, costing 3 mana for each axe thrown | looks: the longer you hold the key, the hotter the axes burn and the longer their tails of flame are. |
+| Your Butcher's Bill throws its axes twice as fast, emptying its rack in half the time | same look, because the axes and the throws of both hands only follow one another twice as fast. |
+| Emberhaul can be thrown at a wall or the ground within 12 meters when no enemy is in line, hauling you to that point; the line of fire still burns behind you | looks: the axe strikes stone, with dust and splinters and no fire on an enemy; the cord and the burning line are the same. |
+| When the enemy holding your Harrower dies, the axe splits and buries itself in the 2 nearest enemies, each split dealing 40% less damage | looks: two axes tear free, each with its own streak of fire to its own enemy, and burn in both. |
+
+### Demonic Fist
+
+| Enchantment | What it changes |
+|---|---|
+| Each hit that spends Martyr's Ember's store also strikes the nearest other enemy within 4 meters for the same amount | looks: a tongue of fire jumps along the floor from the enemy you struck to the other. |
+| While you are below 35% health, Searing Hook strikes every enemy within 3 meters and knocks each one back | looks: the fire goes once round you, a whole circle, and your body turns with the blow. |
+| Searing Hook strikes the enemy that last hit you, if you can see it within 10 meters, carrying you to it | looks: a burning line on the floor runs from where you stood to that enemy, before the hook. |
+| Living Pyre can be set on an enemy within 8 meters instead of you: it burns everything within 4 meters of that enemy for 6 seconds and each hit it takes adds 8%, but you gain none of its immunities or healing | looks: the enemy's body burns and the flames reach out from it; you do not burn. |
+| Cinder Rush no longer moves you: you stand and send the rush ahead as a 10 meter wave of fire that knocks aside everything it passes, with 100% burn chance, and leaves the same trail | looks: you stand and push with both arms, and the wedge of fire runs ahead alone with its burning track. |
+| Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of the impact damage each | looks: the blood splashes up again three times, once a second, and no tall fire stands there. |
 
 ### Demonic Warhammer
 
 | Enchantment | What it changes |
 |---|---|
-| Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | same look, because the thrown enemies are what you see, and each blow shows its sparks. |
+| Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | looks: fire and sparks burst out where a thrown enemy meets another, from the one that is struck. |
 | Molten Crush on an enemy that is knocked down does not knock it back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down | same look, because it is the same blow, only heavier. |
-| Crater leaps up to 18 meters and lands for 60% more damage, but costs 10% of your current health | same look, because it is the same leap and the same crater, only farther away. |
+| Crater leaps up to 18 meters and lands for 60% more damage, but costs 10% of your current health | looks: your body trails fire and smoke through the air for the whole long leap, down to the crater. |
 | Enemies Upthrust throws are knocked down for 1-2 seconds | same look, because the enemies that stay down are what you see. |
 | Upthrust raises a 5 meter ring of rock around you instead of a line | looks: the rocks break out one after another in a circle round you, with the same dust and sparks at each. |
 | Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |

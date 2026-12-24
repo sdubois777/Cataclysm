@@ -42,6 +42,7 @@ namespace CataclysmSkillVisualsDeathFile
 
 	constexpr const TCHAR* DeathCut = TEXT("/Game/Effects/Systems/Skills/NS_Death_Cut.NS_Death_Cut");
 	constexpr const TCHAR* DeathNick = TEXT("/Game/Effects/Systems/Skills/NS_Death_Nick.NS_Death_Nick");
+	constexpr const TCHAR* DeathPhantom = TEXT("/Game/Effects/Systems/Skills/NS_Death_Phantom.NS_Death_Phantom");
 	constexpr const TCHAR* DeathThrust = TEXT("/Game/Effects/Systems/Skills/NS_Death_Thrust.NS_Death_Thrust");
 	constexpr const TCHAR* DeathThrough = TEXT("/Game/Effects/Systems/Skills/NS_Death_Through.NS_Death_Through");
 	constexpr const TCHAR* DeathGrave = TEXT("/Game/Effects/Systems/Skills/NS_Death_Grave.NS_Death_Grave");
@@ -61,6 +62,7 @@ namespace CataclysmSkillVisualsDeathFile
 	constexpr const TCHAR* DeathDeviceWave = TEXT("/Game/Effects/Systems/Skills/NS_Death_Device_Wave.NS_Death_Device_Wave");
 	constexpr const TCHAR* DeathDeviceGift = TEXT("/Game/Effects/Systems/Skills/NS_Death_Device_Gift.NS_Death_Device_Gift");
 	constexpr const TCHAR* DeathDeviceGiven = TEXT("/Game/Effects/Systems/Skills/NS_Death_Device_Given.NS_Death_Device_Given");
+	constexpr const TCHAR* DeathDeviceHolds = TEXT("/Game/Effects/Systems/Skills/NS_Death_Device_Holds.NS_Death_Device_Holds");
 	constexpr const TCHAR* DeathBurst = TEXT("/Game/Effects/Systems/Skills/NS_Death_Burst.NS_Death_Burst");
 	constexpr const TCHAR* DeathPall = TEXT("/Game/Effects/Systems/Skills/NS_Death_Pall.NS_Death_Pall");
 	constexpr const TCHAR* DeathHew = TEXT("/Game/Effects/Systems/Skills/NS_Death_Hew.NS_Death_Hew");
@@ -89,6 +91,7 @@ namespace CataclysmSkillVisualsDeathFile
 	constexpr float PullCm = 500.0f;
 	constexpr float WaveCm = 1500.0f;
 	constexpr float BurstCm = 100.0f;
+	constexpr float HoldsCm = 800.0f;
 	constexpr float PallCm = 1000.0f;
 	constexpr float HewCm = 240.0f;
 	constexpr float RattleCm = 500.0f;
@@ -102,7 +105,7 @@ namespace CataclysmSkillVisualsDeathFile
 	/** The game asks for none of these names itself: they are where this file keeps effects that it plays when a look calls for them. */
 	constexpr EMoment OutOfTheChest = EMoment::Finish;
 	constexpr EMoment SecondWound = EMoment::Fester;
-	constexpr EMoment WeaponFliesBack = EMoment::Step;
+	constexpr EMoment WeaponFliesBack = EMoment::TornFree;
 	constexpr EMoment DustFromTheHem = EMoment::Round;
 	constexpr EMoment RimeOnTheFloor = EMoment::Round;
 	constexpr EMoment RimeCracksOff = EMoment::Rupture;
@@ -376,18 +379,6 @@ namespace CataclysmSkillVisualsDeathFile
 			Made->SetActorRotation(Thrown);
 		}
 		Scene.Shown.Add(Made);
-		// ITS WAKE STREAMS BACK FROM IT BOTH WAYS, so that turns with the shot. Everything a shot wears is set upright as it is put on.
-		TArray<USceneComponent*> Worn;
-		Shot->GetChildrenComponents(/*bIncludeAllDescendants=*/false, Worn);
-		for (USceneComponent* One : Worn)
-		{
-			UNiagaraComponent* Effect = Cast<UNiagaraComponent>(One);
-			if (Effect && Effect->GetAsset() && Effect->GetAsset()->GetPathName() == DeathWake)
-			{
-				Effect->SetUsingAbsoluteRotation(false);
-				Effect->SetRelativeRotation(FRotator::ZeroRotator);
-			}
-		}
 	}
 
 	/** Every enemy the knife passed: its soul hangs half out, away from where the knife came from. */
@@ -914,8 +905,13 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Device"), EMoment::DeviceBursts, DeathBurst, ESize::Radius, BurstCm, 6},
 		{TEXT("Death_Device"), EMoment::DeviceGives, DeathDeviceGift, ESize::Length, FliesCm, 4},
 		{TEXT("Death_Device"), EMoment::DeviceGiven, DeathDeviceGiven, ESize::Body, BodyCm, 3},
+		{TEXT("Death_Device"), EMoment::DeviceHolds, DeathDeviceHolds, ESize::Radius, HoldsCm, 12},
 		{TEXT("Death_AnyStrike"), EMoment::HalfRound, DeathSweepHalf, ESize::Radius, SweepCm, 6},
 		{TEXT("Death_AnyStrike"), EMoment::AllRound, DeathSweepRound, ESize::Radius, SweepCm, 6},
+		// AND A BLOW THAT NO KEY WAS PRESSED FOR: struck again, the ghost of a blade, and what bursts because of a row.
+		{TEXT("Death_AnyStrike"), EMoment::StruckAgain, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_AnyStrike"), EMoment::Phantom, DeathPhantom, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_AnyStrike"), EMoment::Blast, DeathBurst, ESize::Radius, BurstCm, 6},
 	};
 
 	const FCataclysmDeathLook Signs[] = {

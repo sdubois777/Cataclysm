@@ -2551,6 +2551,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool ThrowsRepeatedly() const;
 
+	/** After how many throws of a held rack its shots burn half as hot as they ever do. */
+	static constexpr int32 HeldThrowsHalfAsHot = 15;
+
+	/** How long the body takes over one throw of a rack at most, in seconds, and how far each may run into the next. */
+	static constexpr float OneThrowTakesSeconds = 0.4f;
+	static constexpr float OneThrowRunsIntoTheNext = 1.5f;
+
 	/**
 	 * Throw one, at whoever this skill's `TargetMode` picks.
 	 *
@@ -3355,6 +3362,9 @@ public:
 	/** How near the caster a cut is taken: one capsule step round the mark. A judgement of the proposal (2026-12-18). */
 	static constexpr float CutPickUpCm = 150.0f;
 
+	/** How large the cut itself is drawn inside that ring, in cm: a body's length, so that several do not become one fire. */
+	static constexpr float CutDrawnCm = 100.0f;
+
 	/** How often the kept cuts are looked at while any is kept. */
 	static constexpr float CutCheckEverySeconds = 0.1f;
 
@@ -4029,6 +4039,9 @@ public:
 	/** Whether a buff running on `Attacker` counts a hit it lands now as from behind. See the stat above. */
 	static bool StrikesFromBehindAfterMoving(const AActor* Attacker);
 
+	/** Draws on `User`, as a movement skill of theirs ends, what shows that each hit now counts as from behind. Nothing without such a buff. */
+	static void ShowItStrikesFromBehindNow(const AActor* User);
+
 	/**
 	 * `buff_gadgets_volley_metres`: "Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
@@ -4572,6 +4585,12 @@ private:
 	static float FlameSizeFor(int32 Units);
 	void SizeItsFlames();
 
+	/**
+	 * Shows its looks as full as what it holds (`FCataclysmSkillVisuals::SetStrength`): the store, as a share of the most it may hold, or the
+	 * units counted for its bonus, full at eight as the flames are, and at a hundred for Fervour. Nothing for a buff that holds and counts nothing.
+	 */
+	void ShowHowFullItIs() const;
+
 	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
 	int32 UnitsGranted = 0;
 
@@ -4630,6 +4649,8 @@ private:
 		double GoesAt = 0.0;
 		/** The ring drawn where it lies, taken away with it. */
 		TWeakObjectPtr<ACataclysmTelegraphMarker> Mark;
+		/** The burning cut drawn inside it, taken away with it too. */
+		TArray<TWeakObjectPtr<UObject>> Look;
 	};
 
 	/** This use's cuts not yet taken and not yet gone. Emptied as the buff ends. */
@@ -4725,6 +4746,12 @@ class CATACLYSM_API UCataclysmMovementSkill : public UCataclysmSkillTemplate
 public:
 	/** How far before the body that came out the line of its own effect ends: two fifths of the way when that is less. */
 	static constexpr double StopsShortOfTheBodyCm = 110.0;
+
+	/** From how many times its row's range a leap trails fire through the air: only an enchantment makes one so long. */
+	static constexpr float SeenAsALongLeap = 1.3f;
+
+	/** How far ahead of where a charge stopped the thing it threw is seen to have struck, in cm. */
+	static constexpr double BitesAheadCm = 90.0;
 
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Movement; }
 
@@ -7493,6 +7520,9 @@ private:
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
 	/** The ring where the enemy it was set on died. */
 	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
+
+	/** Shows the rings as strong as the blows counted make the pulse, for a row that counts them: half at eight, because it has no highest figure. */
+	void ShowHowHotItIs() const;
 
 	/**
 	 * Shows the aura on the enemies it has hold of (`Cursed`) and on its own side (`Sheltered`), for a skill with a look for either, and

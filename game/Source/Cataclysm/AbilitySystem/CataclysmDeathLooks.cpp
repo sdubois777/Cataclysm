@@ -239,8 +239,13 @@ void FCataclysmDeathLooks::ShowABurst(const AActor& Minion, const FString& Kind,
 	static const TSet<FString> OurDead = {TEXT("Shade"), TEXT("Husk"), TEXT("BarrowGuard"), TEXT("BoneReaper"), TEXT("SkeletalMage"), TEXT("Wisp"), TEXT("Effigy")};
 	if (OurDead.Contains(Kind))
 	{
-		FCataclysmSkillVisuals::PlayForADevice(&Minion, ECataclysmVisualMoment::DeviceBursts, At, At, RadiusCm, 1.0f, nullptr, FName(TEXT("Death")));
+		ShowRemainsBurst(Minion, At, RadiusCm);
 	}
+}
+
+void FCataclysmDeathLooks::ShowRemainsBurst(const AActor& Caster, const FVector& At, float RadiusCm)
+{
+	FCataclysmSkillVisuals::PlayForADevice(&Caster, ECataclysmVisualMoment::DeviceBursts, At, At, RadiusCm, 1.0f, nullptr, FName(TEXT("Death")));
 }
 
 TConstArrayView<FCataclysmDeathLook> FCataclysmDeathLooks::Rows()

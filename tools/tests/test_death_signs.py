@@ -120,7 +120,7 @@ def test_death_has_no_fire_and_no_flash():
 def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake", "NS_Death_Mouth",
-                     "NS_Death_Pall"}
+                     "NS_Death_Pall", "NS_Death_Device_Holds"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 

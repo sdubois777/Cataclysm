@@ -97,6 +97,8 @@ struct CATACLYSM_API FCataclysmDeathLooks
 	 * Nothing for a minion of another kind.
 	 */
 	static void ShowABurst(const AActor& Minion, const FString& Kind, const FVector& At, float RadiusCm);
+	/** REMAINS THAT A SKILL DETONATES burst as those do, whatever weapon the skill belongs to: only the Necromancer's tree leaves any. */
+	static void ShowRemainsBurst(const AActor& Caster, const FVector& At, float RadiusCm);
 	/** What `FCataclysmOtherLook::All` lists. */
 	static const FCataclysmOtherLook Look;
 };

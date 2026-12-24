@@ -16,6 +16,8 @@ namespace CataclysmSkillFilm
 	/** When most scenes press their first key. */
 	inline constexpr float PressSeconds = 0.3f;
 
+	inline constexpr float HeldSeconds = 0.1f;
+
 	/** One thing the player does in a take. */
 	struct FAct
 	{
@@ -26,6 +28,28 @@ namespace CataclysmSkillFilm
 		FVector2D Where = FVector2D::ZeroVector;
 		/** How long a walk lasts. */
 		float WalkSeconds = 0.0f;
+		/** How long the key stays down. */
+		float KeySeconds = HeldSeconds;
+	};
+
+	/** One thing that is done to somebody in a take, for a skill that answers a kill, a blow or a wound. */
+	struct FHappens
+	{
+		enum class EKind : uint8
+		{
+			/** This enemy has one point of health left, so that the next fire or blow kills it. */
+			Weakened,
+			/** This enemy strikes the player for this share of the player's health. */
+			StrikesThePlayer,
+			/** The player has this share of the health left. */
+			PlayerHasLeft,
+			/** The player's blows are critical this often, in percent. */
+			StrikesCritically,
+		};
+		float At = 0.0f;
+		EKind Kind = EKind::Weakened;
+		int32 Enemy = INDEX_NONE;
+		float Much = 0.0f;
 	};
 
 	/** Where an enemy stands, and which way it looks. */
@@ -48,6 +72,7 @@ namespace CataclysmSkillFilm
 		FVector2D WarningAt = FVector2D::ZeroVector;
 		TArray<FStand> Enemies;
 		TArray<FAct> Acts;
+		TArray<FHappens> Happens;
 		/** The enchantment the user wears in it, a row of `game/Data/EnchantmentsPositive.csv`, or null. */
 		const TCHAR* Wears = nullptr;
 		/** The drawback on that helm, a row of `game/Data/EnchantmentsNegative.csv`, or null. */

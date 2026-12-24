@@ -47,6 +47,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -7656,6 +7657,9 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillEnded()
 	// JAWS FIRST OF THE MAW'S TREE EATS WHERE IT ENDED (2026-12-22), and then the rows hear that it did.
 	UCataclysmMawPrey::NoteMovementSkillEnded(this);
 
+	// AND FLAMES STREAM OFF THE USER for the second in which each hit counts as from behind (Slipstream's skill enchantment, 2026-12-23).
+	UCataclysmSelfBuffSkill::ShowItStrikesFromBehindNow(GetAvatarActor());
+
 	ActOnEvent(FName(TEXT("movement_skill_ends")));
 }
 
@@ -8994,6 +8998,9 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		// AT DEPTH ONE, SO THE HIT IT RAISES FIRES NO ROW, and marked, so the hit notice pays no Fervour for it.
 		TGuardValue<int32> NoRows(PoolActionDepth, PoolActionDepth + 1);
 		TGuardValue<bool> Echoing(bStrikingAnEcho, true);
+		// THE GHOST OF A BLADE is seen to strike it, where the damage type has one, in place of the general burst (2026-12-23).
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
+			Self, ECataclysmVisualMoment::Phantom, Target->GetActorLocation(), Self->GetActorLocation(), 0.0f, Target), Target);
 		FCataclysmHitDelivery Echo;
 		Echo.bIsARowsAnswerToAnEvent = true;
 		// AN `echo_hit_later`: THE SHARE OF WHAT ITS HIT SENT, AS A DIRECT BLOW. Flaying Lash's second crack (WAR-WHP-H-4,
@@ -10797,6 +10804,10 @@ int32 UCataclysmAbilitySystemComponent::RepeatFromDevices(const FCataclysmPoolAc
 		return ToA != ToB ? ToA < ToB : A.SpawnOrder < B.SpawnOrder;
 	});
 	int32 Repeated = 0;
+	// EACH DEVICE IS SEEN TO DO IT, a flash and sparks that leave it toward the enemy, with one mark on that in place of a general burst for
+	// each (2026-12-23).
+	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(!Devices.IsEmpty() && FCataclysmSkillVisuals::PlayForAnyStrike(
+		Self, ECataclysmVisualMoment::StruckAgain, At, Devices[0]->GetActorLocation(), 0.0f, Struck), Struck);
 	for (const ACataclysmMinion* Device : Devices)
 	{
 		if (Repeated >= CrossfireMostDevices || UCataclysmSkillEffects::IsDead(Struck))
@@ -10807,6 +10818,9 @@ int32 UCataclysmAbilitySystemComponent::RepeatFromDevices(const FCataclysmPoolAc
 		FCataclysmHitDelivery Delivery;
 		Delivery.bStruckFromAPoint = true;
 		Delivery.StruckFromPoint = Device->GetActorLocation();
+		FCataclysmSkillVisuals::PlayForADevice(
+			Self, ECataclysmVisualMoment::DeviceStrikes,
+			Device->GetActorLocation() + FVector(0.0, 0.0, Device->GetSimpleCollisionHalfHeight() * 0.5), At);
 		UCataclysmSkillEffects::ApplyDirectDamage(Self, const_cast<AActor*>(Struck), Share, Delivery);
 		++Repeated;
 	}
@@ -12489,9 +12503,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				}
 				else
 				{
-					UCataclysmSkillEffects::DealRemainingDamageOverTime(
-						Self, const_cast<AActor*>(EventTarget), Action.Percent,
-						Action.Ailment, /*bEndEach=*/false);
+					// AND SEEN (2026-12-23): what it still had to suffer bursts out of it.
+					const FVector Stood = EventTarget->GetActorLocation();
+					if (UCataclysmSkillEffects::DealRemainingDamageOverTime(
+							Self, const_cast<AActor*>(EventTarget), Action.Percent, Action.Ailment, /*bEndEach=*/false) > 0)
+					{
+						FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+					}
 				}
 				NoteTriggerFired(Action);
 			}
@@ -15197,15 +15215,23 @@ const UCataclysmSkillTemplate* UCataclysmAbilitySystemComponent::SkillARowNames(
 	{
 		return nullptr;
 	}
+	// THE ONE USED LAST, when more than one has what the row asks for: what a row adds follows a use, and that is the use it follows. The
+	// first in the list was taken until 2026-12-23, so a strike could be drawn as a skill that lay on another key.
+	const UCataclysmSkillTemplate* First = nullptr;
 	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
 	{
 		const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
-		if (Skill && Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		if (!Skill || !Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		{
+			continue;
+		}
+		if (IsTheLastSkillUsed(Spec.Handle))
 		{
 			return Skill;
 		}
+		First = First ? First : Skill;
 	}
-	return nullptr;
+	return First;
 }
 
 void UCataclysmAbilitySystemComponent::DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At,

@@ -44,6 +44,12 @@ namespace CataclysmSkillVisualsFile
 	/** Where our effects draw what lies on the ground: this far below themselves. */
 	const FName FloorParameter(TEXT("Floor"));
 
+	/** How full what an effect shows is, for one that asks. */
+	const FName StrengthParameter(TEXT("Strength"));
+
+	/** A shot's blow grows with each glance up to this many. Carom glances three times, and a row may give it more. */
+	constexpr int32 MostBouncesSeen = 4;
+
 	/**
 	 * DRAWN BEFORE EVERY WARNING ON THE FLOOR, whose markers are at 0, so an enemy's warning shows through a player's fire.
 	 * Without this the two are ordered by their distance to the camera, and the fire stands nearer.
@@ -257,7 +263,7 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale, Visual.Size, Scale * Visual.MadeSizeCm,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength});
 		}
 	}
 
@@ -274,6 +280,10 @@ namespace CataclysmSkillVisualsFile
 		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), Place.At, FloorZ))
 		{
 			Component->SetVariableFloat(FloorParameter, static_cast<float>(Place.At.Z) - FloorZ);
+		}
+		if (Place.Strength != 1.0f)
+		{
+			Component->SetVariableFloat(StrengthParameter, Place.Strength);
 		}
 		Component->SetTranslucentSortPriority(BeforeWarnings);
 		Component->Activate(/*bReset=*/true);
@@ -473,6 +483,35 @@ void FCataclysmSkillVisuals::PlayForADevice(const AActor* User, ECataclysmVisual
 	Place.TimesAsLarge = TimesAsLarge;
 	Place.Body = Body;
 	Place.bFromADevice = true;
+	const FName Type = TypeOrOf(User, DamageType);
+	Play(User, ForType(Device, Type), Moment, Type, Place);
+}
+
+bool FCataclysmSkillVisuals::PlayForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+											  float RadiusCm, const AActor* Body, FName DamageType)
+{
+	const FName Type = TypeOrOf(User, DamageType);
+	const FName Row = ForType(AnyStrike, Type);
+	if (!User || !HasFor(Row, Moment))
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = RadiusCm;
+	Place.Body = Body;
+	Play(User, Row, Moment, Type, Place);
+	return true;
+}
+
+bool FCataclysmSkillVisuals::HasForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, FName DamageType)
+{
+	return User && HasFor(ForType(AnyStrike, TypeOrOf(User, DamageType)), Moment);
+}
+
+FName FCataclysmSkillVisuals::TypeOrOf(const AActor* User, FName DamageType)
+{
 	FName Type = DamageType.IsNone() ? UCataclysmCastEffect::DamageTypeFor(User, FGameplayTag()) : DamageType;
 	// A PLAYER HAS NO DAMAGE TYPE OF ITS OWN, so what no skill is known for has the colours of the weapon in its hand.
 	const APawn* const Pawn = Cast<APawn>(User);
@@ -481,12 +520,13 @@ void FCataclysmSkillVisuals::PlayForADevice(const AActor* User, ECataclysmVisual
 		const TArray<FName> Worn = Player->WornWeaponDamageTypes();
 		Type = Worn.IsEmpty() ? NAME_None : Worn[0];
 	}
-	Play(User, ForType(Device, Type), Moment, Type, Place);
+	return Type;
 }
 
 bool FCataclysmSkillVisuals::HasFor(FName SkillRow, ECataclysmVisualMoment Moment)
 {
-	return CataclysmSkillVisualsFile::HasAt(SkillRow, Moment);
+	// AND IT CAN BE SHOWN: with a file missing, or the effects switched off, whoever asks draws what it would for a skill without one.
+	return CataclysmSkillVisualsFile::HasAt(SkillRow, Moment) && HasOwn(SkillRow);
 }
 
 float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)
@@ -579,6 +619,9 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	Place.Toward = Place.At;
 	Place.Body = User;
 	Place.RadiusCm = RadiusCm;
+	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
+	const bool bFlies = Moment == ECataclysmVisualMoment::Flight && On;
+	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -587,7 +630,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 			continue;
 		}
 		const float Scale = ScaleFor(Visual, Place);
-		Note(Visual, Place, Scale, DamageType, User->GetActorRotation().Yaw);
+		Note(Visual, Place, Scale, DamageType, Yaw);
 		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
 		if (!System)
 		{
@@ -605,13 +648,25 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 			// UPRIGHT, AND NOT AS LARGE AGAIN AS THE PART IS: a greataxe is drawn at 1.75 times its model.
 			Component->SetUsingAbsoluteRotation(true);
 			Component->SetUsingAbsoluteScale(true);
-			Component->SetWorldRotation(FRotator::ZeroRotator);
+			Component->SetWorldRotation(FRotator(0.0f, bFlies ? Yaw : 0.0f, 0.0f));
 			Component->SetWorldScale3D(FVector(Scale));
+			if (bFlies)
+			{
+				// AND TURNS AS THAT DOES, where it glances or comes back.
+				On->TransformUpdated.AddWeakLambda(Component, [Component](USceneComponent* Shot, EUpdateTransformFlags, ETeleportType)
+				{
+					const FRotator Flies(0.0, Shot->GetComponentRotation().Yaw, 0.0);
+					if (!Component->GetComponentRotation().Equals(Flies, 0.5))
+					{
+						Component->SetWorldRotation(Flies);
+					}
+				});
+			}
 		}
 		Start(Component, Visual, DamageType, *User, Place);
 		Lasting.Add(Component);
 	}
-	WithOthers(SkillRow, Moment, DamageType, Place, User->GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
+	WithOthers(SkillRow, Moment, DamageType, Place, Yaw, [&](const FCataclysmOtherLook& Other)
 	{
 		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, On ? On : User->GetRootComponent()));
 	});
@@ -643,13 +698,13 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginOnWeaponAndShoulder
 	return Lasting;
 }
 
-void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm,
-										 bool bFromADevice)
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType,
+																	   float StrikesToEachSideCm, bool bFromADevice)
 {
 	const bool bHas = CataclysmSkillVisualsFile::HasAt(SkillRow, ECataclysmVisualMoment::Flight);
 	if (!User || !bHas || !Shot.GetRootComponent() || !HasOwn(SkillRow))
 	{
-		return;
+		return {};
 	}
 	// WHAT EVERY SHOT IS DRAWN WITH GOES ONLY ONCE THIS SKILL'S OWN HAS BEGUN: with too many in the air it may not, and then the shot
 	// keeps the usual one. Listed first, because its own joins the same components.
@@ -659,12 +714,13 @@ void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName Skill
 					 StrikesToEachSideCm, bFromADevice);
 	if (!Own.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); }))
 	{
-		return;
+		return Own;
 	}
 	for (UNiagaraComponent* One : Usual)
 	{
 		One->DestroyComponent();
 	}
+	return Own;
 }
 
 float FCataclysmSkillVisuals::SpentTimesAsLarge(float ShareOfWhatItHolds)
@@ -817,6 +873,60 @@ bool FCataclysmSkillVisuals::IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& La
 		const UFXSystemComponent* const Effect = Cast<UFXSystemComponent>(Shown);
 		return Shown && (!Effect || Effect->IsActive());
 	});
+}
+
+void FCataclysmSkillVisuals::SetStrength(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Strength)
+{
+	using namespace CataclysmSkillVisualsFile;
+	const float Full = FMath::Clamp(Strength, 0.0f, 1.0f);
+	if (TestAnswer)
+	{
+		TestAnswer->Strengths.Add(Full);
+	}
+	for (const TWeakObjectPtr<UObject>& One : Lasting)
+	{
+		if (UNiagaraComponent* const Component = Cast<UNiagaraComponent>(One.Get()))
+		{
+			Component->SetVariableFloat(StrengthParameter, Full);
+		}
+		else if (AActor* const Shown = Cast<AActor>(One.Get()))
+		{
+			for (const FCataclysmOtherLook* Other : Others())
+			{
+				if (Other->SetStrength)
+				{
+					Other->SetStrength(*Shown, Full);
+				}
+			}
+		}
+	}
+}
+
+float FCataclysmSkillVisuals::StrengthOfACount(int32 Count, int32 Half)
+{
+	const float Counted = static_cast<float>(FMath::Max(Count, 0));
+	return Counted / (Counted + static_cast<float>(FMath::Max(Half, 1)));
+}
+
+bool FCataclysmSkillVisuals::AnyBegan(const TArray<TWeakObjectPtr<UObject>>& Lasting)
+{
+	return CataclysmSkillVisualsFile::TestAnswer
+		|| Lasting.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); });
+}
+
+float FCataclysmSkillVisuals::BounceStrength(int32 Bounces)
+{
+	using namespace CataclysmSkillVisualsFile;
+	if (Bounces < 0)
+	{
+		return 1.0f;
+	}
+	return static_cast<float>(FMath::Clamp(Bounces, 0, MostBouncesSeen)) / static_cast<float>(MostBouncesSeen);
+}
+
+float FCataclysmSkillVisuals::BounceTimesAsLarge(int32 Bounces)
+{
+	return 1.0f + 0.6f * BounceStrength(FMath::Max(Bounces, 0));
 }
 
 void FCataclysmSkillVisuals::EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting)

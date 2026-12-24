@@ -149,6 +149,14 @@ SYSTEMS = {
                    "speed": f"{OUT} * (30.0 + rand(80.0)) + float3(0.0, 0.0, rand(60.0))", "falls": -760, "tilt": 180, "colour": DUST,
                    "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
     },
+    # WHAT THE GHOST OF A BLADE DOES to an enemy some time after the blow it repeats: one long thin cut THROUGH THE MIDDLE of a body 180 cm high, from
+    # low on one side to high on the other, and dry dust along it. X is the side the user stands on, so the line lies across that.
+    "NS_Death_Phantom": {
+        "Line": {"material": EDGE, "burst": 2, "life": (0.22, 0.26), "wide": (9, 9), "tall": (215, 215), "at": "float3(24.0, 0.0, 6.0)",
+                 "speed": "float3(0.0, 6.0, 4.4)", "follows": True, "along": True, "colour": f"{COLD} * 1.25", "alpha": "1.0 - {age}", "grow": "1.0 - 0.35 * {age}"},
+        "Dust": dust(9, (0.4, 0.75), (24, 42), f"float3(22.0, 0.0, 6.0) + float3(0.0, 0.81, 0.59) * (frac({NUMBER} * 0.618034) - 0.5) * 170.0",
+                     f"float3(30.0 + rand(30.0), 0.0, 0.0) + {OUT} * 22.0", "0.6 * (1.0 - {age})", drag=1.5, falls=-170),
+    },
     # GRAVEPOINT, for a body 180 cm high, X the way the blade went in: a thin line, and earth runs back out along it.
     "NS_Death_Thrust": {
         "Line": {"material": EDGE, "burst": 1, "life": (0.2, 0.2), "wide": (12, 12), "tall": (125, 125), "at": "float3(-52.0, 0.0, 8.0)",
@@ -370,6 +378,18 @@ SYSTEMS = {
         "Grit": {"material": DROP, "burst": 60, "life": (0.4, 0.7), "wide": (4, 8), "tall": (36, 70), "at": f"{OUT} * 120.0 + " + effects.on_the_floor("8.0"),
                  "speed": f"{OUT} * (3700.0 + rand(1400.0)) + float3(0.0, 0.0, 40.0 + rand(90.0))", "drag": 3.2, "falls": -320, "along": True, "colour": DUST,
                  "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    },
+    # ROUND A GADGET THAT HOLDS A SKILL AS AN AURA, 800 cm: the floor stands torn open along a thin line where it ends, with thin cold breath over it,
+    # and dust creeps out to it. LOW AND DARK, because it may lie there for a whole fight.
+    "NS_Death_Device_Holds": {
+        "Torn": {"material": TORN, "rate": 30, "life": (2.2, 3.4), "wide": (48, 82), "tall": (30, 50), "at": f"{OUT} * (770.0 + rand(22.0)) + float3(0.0, 0.0, 1.0)",
+                 "floor": True, "follows": True, "size": THICK, "tilt": 180, "colour": EARTH, "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.1 * {age}", "behind": True},
+        "Breath": {"material": BREATH, "rate": 34, "life": (0.8, 1.5), "wide": (9, 16), "tall": (40, 78), "at": f"{OUT} * (774.0 + rand(18.0)) + " + effects.on_the_floor("8.0"),
+                   "speed": "float3(0.0, 0.0, 22.0 + rand(30.0))", "drag": 0.8, "follows": True, "along": True, "size": THICK, "colour": f"{ICE} * 0.32 + 0.08",
+                   "alpha": "0.6 * sin({age} * 3.14159)", "grow": "1.0 - 0.3 * {age}"},
+        "Creeps": {"material": DUSTY, "rate": 12, "life": (1.6, 2.6), "wide": (60, 105), "tall": (30, 54), "at": f"{OUT} * (560.0 + rand(150.0)) + " + effects.on_the_floor("14.0"),
+                   "speed": f"{OUT} * (30.0 + rand(30.0))", "follows": True, "tilt": 14, "size": THICK, "colour": DUST, "alpha": "0.3 * sin({age} * 3.14159)",
+                   "grow": "0.7 + 0.4 * {age}", "behind": True},
     },
     # A HANDFUL OF GRAVE DUST blows from it to the user along X, 400 cm.
     "NS_Death_Device_Gift": {

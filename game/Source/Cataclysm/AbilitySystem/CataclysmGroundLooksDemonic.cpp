@@ -16,6 +16,7 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr const TCHAR* LavaBubbles = TEXT("/Game/Effects/Systems/Skills/NS_Lava_Demonic.NS_Lava_Demonic");
 	constexpr const TCHAR* Blazing = TEXT("/Game/Effects/Systems/Skills/NS_Blazing_Demonic.NS_Blazing_Demonic");
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
+	constexpr const TCHAR* TallFire = TEXT("/Game/Effects/Systems/Skills/NS_TallFire_Demonic.NS_TallFire_Demonic");
 	constexpr const TCHAR* Settle = TEXT("/Game/Effects/Systems/Skills/NS_Settle_Demonic.NS_Settle_Demonic");
 	constexpr const TCHAR* StonePaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
 	const TCHAR* const Flying[] = {
@@ -66,6 +67,10 @@ namespace CataclysmGroundLooksDemonicFile
 		// ONLY BURNT: the floor stays whole under these two.
 		{TEXT("Demonic_Greataxe_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f, Blazing},
 		{TEXT("Demonic_Greataxe_Special"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
+		// THE AXE AND THE FIST: the lines two skills drag behind them, and the tall fire where the blood fell.
+		{TEXT("Demonic_Axe_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
+		{TEXT("Demonic_Fist_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
+		{TEXT("Demonic_Fist_Special"), Burnt, 6.0f, 0, 0.0f, 0.0f, TallFire},
 	};
 
 	const FCataclysmGroundLookParts Parts = {Settle, StonePaint, Flying, Slabs, Tall};

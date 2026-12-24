@@ -16,9 +16,9 @@ SOURCE = ROOT / "game/Source/Cataclysm/AbilitySystem"
 TABLES = {"effect": "CataclysmSkillVisuals*.cpp", "movement": "CataclysmSkillMovements*.cpp"}
 
 #: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
-#: owner's rule was read to cover those too. The Warhammer's six, the Greataxe's six and the six of Death's Dagger and of its Greataxe and its aura have both since 2026-12-23. ONLY EVER LOWER THESE, in the
+#: owner's rule was read to cover those too. The Warhammer's six, the Greataxe's six and the six of the Demonic Axe and of its Fist, and those of Death's Dagger and of its Greataxe and its aura have both since 2026-12-23. ONLY EVER LOWER THESE, in the
 #: change that shortens the list.
-AT_MOST = {"effect": 247, "movement": 247}
+AT_MOST = {"effect": 235, "movement": 235}
 
 
 def rows_of(name):
@@ -44,8 +44,9 @@ def test_every_damage_type_with_effects_has_its_own_for_traps_and_widened_strike
     """A trap that holds a Death skill must not show Demonic fire, so each type names its own (2026-12-23)."""
     text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES["effect"])))
     have = set(re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+)', text))
-    needs = {("Device", moment) for moment in ("DeviceStrikes", "DeviceFlares", "DevicePulls", "DeviceWave", "DeviceBursts", "DeviceGives", "DeviceGiven")}
-    needs |= {("AnyStrike", "HalfRound"), ("AnyStrike", "AllRound")}
+    needs = {("Device", moment) for moment in ("DeviceStrikes", "DeviceFlares", "DevicePulls", "DeviceWave", "DeviceBursts", "DeviceGives", "DeviceGiven",
+                                                   "DeviceHolds")}
+    needs |= {("AnyStrike", moment) for moment in ("HalfRound", "AllRound", "StruckAgain", "Phantom", "Blast")}
     types = {name.split("_", 1)[0] for name in with_one("effect")}
     assert "Demonic" in types
     missing = sorted((f"{kind}_{name}", moment) for kind in types for name, moment in needs if (f"{kind}_{name}", moment) not in have)

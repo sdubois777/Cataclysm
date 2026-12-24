@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSplineEffect.h"
@@ -1619,6 +1620,8 @@ void ACataclysmGraveGatekeeperCharacter::WalkAgain()
 void ACataclysmGraveGatekeeperCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// ITS BEAM IS ON ITS WAY BEFORE THE FIGHT, so the first Siphon does not stop the game to load it. 2026-12-23.
+	FCataclysmReadyAssets::LoadAhead({FString(ACataclysmSplineEffect::SiphonSystemPath)}, /*bWait=*/false);
 	if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
 	{
 		Events->OnHit.Remove(BlowHandle);

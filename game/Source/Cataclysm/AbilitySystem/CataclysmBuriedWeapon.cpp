@@ -3,6 +3,8 @@
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 // For the ailment a throwing row states, laid on each new host. Issue #2885.
 #include "AbilitySystem/CataclysmAilments.h"
+// For the colour of what the throwing skill shows on it, and those looks. 2026-12-23.
+#include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
@@ -14,12 +16,16 @@
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
 // For drawing the weapon in the creature it is buried in. Issue #2872.
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "GameplayTagsManager.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Misc/ScopeExit.h"
 // For counting the buried weapons of one skill and thrower, Hungering Soul's limit. 2026-12-10.
@@ -70,6 +76,44 @@ namespace CataclysmBuriedWeaponLeap
 	FString WhoseWeapon(const FString& SkillName)
 	{
 		return SkillName.IsEmpty() ? FString(TEXT("A buried")) : FString::Printf(TEXT("%s's"), *SkillName);
+	}
+
+	/** The damage type its looks are drawn as: the thrower's own, or the throwing skill's, as every look of that skill's. */
+	FName TypeDrawnAs(const AActor* Thrower, const FGameplayTagContainer& SkillTags)
+	{
+		static const FGameplayTag Element =
+			UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Element")), /*ErrorIfNotFound=*/false);
+		for (const FGameplayTag& Tag : SkillTags)
+		{
+			if (Element.IsValid() && Tag != Element && Tag.MatchesTag(Element))
+			{
+				return UCataclysmCastEffect::DamageTypeFor(Thrower, Tag);
+			}
+		}
+		return UCataclysmCastEffect::DamageTypeFor(Thrower, FGameplayTag());
+	}
+
+	/** Shows it tearing from one body to the next, along the line between them, and its blow on that one. A leap has no skill to ask. */
+	void ShowTheLeap(const AActor* Thrower, FName SkillRow, const FGameplayTagContainer& SkillTags, const FVector& From, const AActor& Next,
+					 bool bLanded)
+	{
+		if (!Thrower || SkillRow.IsNone())
+		{
+			return;
+		}
+		const FName Type = TypeDrawnAs(Thrower, SkillTags);
+		FCataclysmVisualPlace Place;
+		Place.At = From;
+		Place.Toward = Next.GetActorLocation();
+		Place.Body = &Next;
+		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::TornFree, Type, Place);
+		if (!bLanded)
+		{
+			return;
+		}
+		Place.At = Next.GetActorLocation();
+		Place.Toward = Place.At + (Place.At - From).GetSafeNormal2D() * 100.0;
+		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::Hit, Type, Place);
 	}
 }
 
@@ -141,7 +185,45 @@ FName UCataclysmBuriedWeapon::WeaponBaseFor(const FGameplayTagContainer& InSkill
 
 bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 {
-	return DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
+	const bool bDrawn = DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
+
+	// WHAT THE THROWING SKILL SHOWS ON IT, begun again where it now is. The looks are the thrower's, so nothing without one.
+	FCataclysmSkillVisuals::EndLasting(Looks);
+	AActor* const Thrower = Caster.Get();
+	const AActor* const Host = GetOwner();
+	if (Thrower && Host && !SkillRow.IsNone())
+	{
+		FName Bone = NAME_None;
+		USceneComponent* On = bDrawn ? DrawnWeapon.Get() : PartNearest(*Host, Host->GetActorLocation(), Bone);
+		if (On)
+		{
+			// AT THE HEAD, WHICH IS IN THE BODY, and not at the grip.
+			const FVector Head = bDrawn ? UCataclysmWeaponMeshes::StrikingPart(UCataclysmWeaponMeshes::LoadTable(), WeaponBaseFor(SkillTags),
+																				 DrawnWeapon->GetStaticMesh()->GetBounds())
+										: FVector::ZeroVector;
+			Looks = FCataclysmSkillVisuals::BeginLasting(Thrower, SkillRow, CataclysmBuriedWeaponLeap::TypeDrawnAs(Thrower, SkillTags),
+														 ECataclysmVisualMoment::Buried, On, Bone, Head);
+		}
+	}
+	return bDrawn;
+}
+
+USceneComponent* UCataclysmBuriedWeapon::PartNearest(const AActor& Host, const FVector& Where, FName& OutBone)
+{
+	OutBone = NAME_None;
+	const ACharacter* const Body = Cast<ACharacter>(&Host);
+	USkeletalMeshComponent* const Drawn = Body ? Body->GetMesh() : nullptr;
+	if (Drawn && Drawn->GetSkeletalMeshAsset())
+	{
+		// A BONE THAT CARRIES A PART OF THE BODY, where the model says which those are: the bones a hand is aimed with lie in the air.
+		OutBone = Drawn->FindClosestBone(Where, nullptr, 0.0f, /*bRequirePhysicsAsset=*/true);
+		if (OutBone.IsNone())
+		{
+			OutBone = Drawn->FindClosestBone(Where);
+		}
+		return Drawn;
+	}
+	return Host.GetRootComponent();
 }
 
 bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags,
@@ -181,14 +263,13 @@ bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContai
 		InOutDrawn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		InOutDrawn->SetGenerateOverlapEvents(false);
 		InOutDrawn->SetCanEverAffectNavigation(false);
-		InOutDrawn->SetStaticMesh(Mesh);
 		InOutDrawn->SetupAttachment(Host->GetRootComponent());
 		InOutDrawn->RegisterComponent();
 	}
+	InOutDrawn->SetStaticMesh(Mesh);
 
-	// IN THE SIDE IT CAME FROM, two thirds of the body's radius out and a third of the way up from its middle, its
-	// mesh's forward axis pointing from where it came from into the body. Where it sits is a judgement of the writing
-	// session, made without seeing the mesh; the owner is asked to look.
+	// IN THE SIDE IT CAME FROM, two thirds of the body's radius out and a third of the way up from its middle, WITH ITS STRIKING PART
+	// THERE (2026-12-23) and not its grip: an axe's edge in the body and its haft leaning back out of it, a blade's point in it.
 	const FVector Middle = Host->GetActorLocation();
 	FVector Toward = Middle - CameFrom;
 	Toward.Z = 0.0f;
@@ -200,8 +281,15 @@ bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContai
 	float BodyHalfHeight = 0.0f;
 	Host->GetSimpleCollisionCylinder(BodyRadius, BodyHalfHeight);
 	const FVector Where = Middle - Toward * BodyRadius * (2.0f / 3.0f) + FVector(0.0f, 0.0f, BodyHalfHeight / 3.0f);
-	InOutDrawn->SetWorldLocationAndRotation(Where, Toward.Rotation());
-	InOutDrawn->SetWorldScale3D(FVector(Scale > 0.0f ? Scale : 1.0f));
+	// ON THE PART OF THE BODY IT IS IN, and not on the creature's middle, which stays upright while the body is thrown down.
+	FName Bone = NAME_None;
+	if (USceneComponent* const Part = PartNearest(*Host, Where, Bone))
+	{
+		InOutDrawn->AttachToComponent(Part, FAttachmentTransformRules::KeepWorldTransform, Bone);
+	}
+	const FTransform Sits = UCataclysmWeaponMeshes::LodgedFor(UCataclysmWeaponMeshes::LoadTable(), Base, Mesh->GetBounds(), Scale, Where, Toward);
+	InOutDrawn->SetWorldLocationAndRotation(Sits.GetLocation(), Sits.GetRotation());
+	InOutDrawn->SetWorldScale3D(Sits.GetScale3D());
 	return true;
 }
 
@@ -275,12 +363,18 @@ int32 UCataclysmBuriedWeapon::KeepAtMost(const UWorld* World, const AActor* Thro
 
 void UCataclysmBuriedWeapon::TakeOut()
 {
+	DestroyComponent();
+}
+
+void UCataclysmBuriedWeapon::OnComponentDestroyed(bool bDestroyingHierarchy)
+{
+	FCataclysmSkillVisuals::EndLasting(Looks);
 	if (DrawnWeapon)
 	{
 		DrawnWeapon->DestroyComponent();
 		DrawnWeapon = nullptr;
 	}
-	DestroyComponent();
+	Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
 
 bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
@@ -572,6 +666,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			// from what it carried rather than from the skill, because the skill ended long ago.
 			const int32 Leaps = Going.Leaps + 1;
 			++LeapsMade;
+			CataclysmBuriedWeaponLeap::ShowTheLeap(Credited, Carried.SkillRow, Carried.SkillTags, FromWhere, *NextHost, !Resolved.bEvaded);
 
 			UE_LOG(LogCataclysm, Display,
 				TEXT("%s%s weapon tore free of %s and struck %s, %.1f m away and %s living enemy within %.1f m: "

@@ -109,9 +109,13 @@ A.GetDimensions(Wide, High_);
 float Soft = 4.6 + log2(Wide / 1024);
 float Around = saturate((A.SampleLevel(ASampler, Q, Soft).g + A.SampleLevel(ASampler, Q, Soft + 1).g) * 1.6) * (Even > 0 ? 0.6 : 1);
 float Soot = 0.72 * smoothstep(0.03, 0.45, Around) * smoothstep(0.0, 0.2, Age) * (1 - smoothstep(1.5, 3.3, Closing));
-float Own = a.a * lerp(lerp(0.38, 0.9, smoothstep(0.04, 0.35, High)), 0.22, Top) * saturate(Still * 3);
-float Dim = lerp(1, (0.14 + 0.86 * b.b) * (1 - lerp(0.85, 0.4, Top) * smoothstep(0.12, 0.92, High)) * (1 - 0.28 * a.a), Still);
+// WHERE THE OLD FLOOR'S TOP STILL LIES, THE FLOOR ITSELF IS SEEN, only shaded: with a grey of ours over it a slab looked like a sheet of glass.
+float Own = a.a * lerp(0.38, 0.9, smoothstep(0.04, 0.35, High)) * (1 - Top) * saturate(Still * 3);
+float Dim = lerp(1, (0.14 + 0.86 * b.b) * (1 - lerp(0.85, 0.4, Top) * smoothstep(0.12, 0.92, High)) * (1 - 0.28 * a.a * (1 - Top)), Still);
 Dim = lerp(1, Dim, saturate(a.a * 1.5));
+// A SLAB THAT LEANS AWAY FROM THE LIGHT IS DARKER: what is drawn into a floor bends its light only as far as it covers it.
+float2 Leans = (b.rg - 0.5) * 16 * Deep / RadiusCm * Still;
+Dim *= lerp(1, clamp(dot(normalize(float3(Leans.x * Across + Leans.y * Down, 1)), float3(-0.5, 0.45, 0.74)) / 0.74, 0.45, 1), Top * a.a);
 // THE FLOOR'S OWN COLOUR SHOWS THROUGH, darker; the broken stone is a plain dark grey, hardly warmer.
 float Light = (0.6 + 0.6 * Lot) * (0.35 + 0.95 * q.b * (0.55 + 0.45 * q2.b));
 float3 Stone = float3(0.088, 0.083, 0.078) * Light * (1 - Char) * (1 - 0.8 * Soot);
@@ -134,7 +138,9 @@ if (Lava > 0)
     float Hot = smoothstep(0.36, 0.78, n), Rim = 1 - smoothstep(0.0, 0.07, Shore - Level);
     float Melt = 0.003 + smoothstep(0.12, 0.75, c.g) * (0.3 + 1.1 * Hot) + smoothstep(0.3, 0.9, c2.g) * 0.5 * Hot * Hot + Shines * Rim * Rim
         + 0.25 * smoothstep(0.6, 0.88, Hot * (1.1 - c.b));
-    Melt = lerp(saturate(0.35 + c.b * c2.b), Melt, smoothstep(0.1, 0.5, Age));
+    // SLAG HAS ITS DARK CRUST FROM THE FIRST PICTURE and begins orange-red: all yellow it was one flat shape.
+    float First = lerp(saturate(0.35 + c.b * c2.b), 0.07 + 0.62 * smoothstep(0.08, 0.55, 0.7 * c.g + 0.5 * c2.g + 0.3 * Hot), Even);
+    Melt = lerp(First, Melt, smoothstep(0.1, 0.5, Age));
     T = lerp(T * Shines, saturate(Melt) * Left, Pool);
     Base = lerp(Base, float3(0.016, 0.013, 0.012) * (0.15 + 1.2 * c.b * (0.5 + 0.5 * c2.b)), Pool * Still);
     Cover = max(Cover, Pool * Still);
