@@ -698,6 +698,26 @@ def test_the_threads_span_the_stairs_and_lie_on_them_once_torn():
     assert np.quantile(over[:, 2] - stair_threads.ground(over), 0.9) < 8
 
 
+def test_every_thread_leaves_the_floor_beside_the_stairs_and_none_comes_out_of_a_step():
+    edge = stair_threads.STEPS[0][0]
+    for way, _ in stair_threads.ways():
+        for end in (way, way[::-1]):
+            assert abs(end[0, 0]) > edge + 10
+            # FROM ITS FOOT TO ITS NECK it stays beside the lowest step.
+            to_the_neck = end[: np.argmax(end[:, 2] > 30)]
+            assert (np.abs(to_the_neck[:, 0]) > edge).all()
+
+
+def test_the_hole_in_the_iris_is_large_enough_to_be_seen_from_the_games_camera():
+    colour = dark_seal.eye_pictures(256)["colour"].mean(-1)
+    cm = 2 * dark_seal.EYE_REACH / 256 * dark_seal.LARGER
+    up, along = (np.indices(colour.shape) - 127.5) * cm
+    # ON THE EYE ITSELF, in cm: 60 long and 28 wide, and dark to its ends.
+    hole = colour[(along / 30) ** 2 + (up / 14) ** 2 < 1]
+    rim = colour[np.abs(np.hypot(along / 30, up / 14) - 1.7) < 0.2]
+    assert np.quantile(hole, 0.95) < 0.5 * np.median(rim)
+
+
 def test_the_swords_block_is_one_stone_and_the_split_parts_it_in_two():
     whole = relic_shapes.block()
     inside = whole.field.d < 0
