@@ -57,7 +57,14 @@ bool FCataclysmSkillPicturesFoundTest::RunTest(const FString& Parameters)
 		++Asked;
 		if (TestFalse(FString::Printf(TEXT("%s, %s, has a picture"), *Name.ToString(), *Row->SkillName), Path.IsEmpty()))
 		{
-			const UTexture2D* const Picture = LoadObject<UTexture2D>(nullptr, *Path);
+			UTexture2D* const Picture = LoadObject<UTexture2D>(nullptr, *Path);
+#if WITH_EDITOR
+			// THE EDITOR BUILDS A LOADED PICTURE BESIDE THE GAME, and until it has, its size is that of the engine's stand-in.
+			if (Picture)
+			{
+				Picture->BlockOnAnyAsyncBuild();
+			}
+#endif
 			TestTrue(FString::Printf(TEXT("%s is a picture of 256 by 256 dots"), *Path),
 					 Picture && Picture->GetSizeX() == 256 && Picture->GetSizeY() == 256);
 		}
