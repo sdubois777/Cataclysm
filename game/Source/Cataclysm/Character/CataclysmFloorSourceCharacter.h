@@ -61,6 +61,13 @@ public:
 	void ShowProgress(float Now);
 	void ShowUsedUp();
 
+	/** Used up and still seen, with a model: it is only a look then, as a wreck is, so it stops nobody and is no target. */
+	bool IsOnlyALook() const { return bLooksUsedUp && Look; }
+	virtual bool IsNeverATarget() const override { return IsOnlyALook() || Super::IsNeverATarget(); }
+
+	/** WITH ITS MODEL IT STAYS WHERE ITS RULE PUT IT: its place was chosen so that it closes no way, and a pull could undo that. */
+	virtual bool NothingMovesIt() const override { return Look || Super::NothingMovesIt(); }
+
 	const class UCataclysmPlacedThingLook* GetLook() const { return Look; }
 
 	virtual void HandleDeath() override;

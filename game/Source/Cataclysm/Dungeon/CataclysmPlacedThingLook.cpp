@@ -128,11 +128,13 @@ UCataclysmPlacedThingLook* UCataclysmPlacedThingLook::PutOn(AActor& Thing, const
 		return nullptr;
 	}
 
-	// A HORDE ARENA KEEPS ITS WRECKS AND GETS ITS THINGS AGAIN ON THE SAME CELLS, so a new one clears its place.
+	// A HORDE ARENA KEEPS ITS WRECKS AND GETS ITS THINGS AGAIN ON THE SAME CELLS, so a new one clears its place OF ITS OWN
+	// KIND. Another rule's wreck stays: a pyre raised beside a planted banner does not take the banner away.
 	TArray<ACataclysmPlacedWreck*> InTheWay;
 	for (TActorIterator<ACataclysmPlacedWreck> It(Thing.GetWorld()); It; ++It)
 	{
-		if (FVector::Dist2D(It->GetActorLocation(), Thing.GetActorLocation()) <= ClearsWrecksWithinCm)
+		if (It->Look->Row() == Row
+			&& FVector::Dist2D(It->GetActorLocation(), Thing.GetActorLocation()) <= ClearsWrecksWithinCm)
 		{
 			InTheWay.Add(*It);
 		}

@@ -3110,6 +3110,11 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	}
 	// AND NO CREATURE IS PLACED IN A SIEGE LINE'S GAP, which is the way through. 2026-12-03.
 	NoCreatureOn.Append(SiegeLineGaps);
+	// NOR INSIDE A THING THAT IS AS WIDE AS IT LOOKS. 2026-12-23.
+	if (CurrentFloor)
+	{
+		NoCreatureOn.Append(FCataclysmPlacedThingRoom::CellsTakenOn(*CurrentFloor));
+	}
 	FCataclysmFloorPopulation Population = FloorPopulationNow(NoCreatureOn);
 
 	// AND ONE GROUP HOLDS EACH GAP, moved from the far side to just beyond it (`SiegeLinesHoldTheGaps`), before the
@@ -11333,7 +11338,20 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::ChooseTheChasmCells(int32 RulesAppl
 		OnABarrier.Append(Boundary);
 	}
 	const TArray<FIntPoint> ClosedBarriers = ClosedSectionBarrierCells();
+	const TArray<FVector> Solid = FCataclysmPlacedThingRoom::SolidOn(Floor);
 	FCataclysmFloorPlan Crossing = Plan;
+	// WITH THE THINGS THAT ARE AS WIDE AS THEY LOOK: a chasm beside one in a passage would leave the chasm as the only way.
+	const auto LeavesTheWaysRoundThings = [&Floor, &Solid, &ClosedBarriers, &Crossing](const FIntPoint& Cell)
+	{
+		if (Solid.IsEmpty())
+		{
+			return true;
+		}
+		FCataclysmFloorPlan Shut = Crossing;
+		Shut.Fill(Cell);
+		return FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(
+			Shut, ClosedBarriers, Solid, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor));
+	};
 	const auto IsBesideOneOf = [](const TArray<FIntPoint>& Cells, FIntPoint Cell)
 	{
 		return Cells.Contains(Cell + FIntPoint(1, 0)) || Cells.Contains(Cell + FIntPoint(-1, 0))
@@ -11385,7 +11403,8 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::ChooseTheChasmCells(int32 RulesAppl
 		// treated as open no walkable cell is stranded, and with the barriers shut no area is split.
 		const TArray<FIntPoint> Alone = {Cell};
 		if (RulesApplied >= ChasmRuleCrossable
-			&& !CataclysmFloorCanBlockBesideBarriers(Crossing, Alone, Plan.Entrance, Held, ClosedBarriers))
+			&& (!CataclysmFloorCanBlockBesideBarriers(Crossing, Alone, Plan.Entrance, Held, ClosedBarriers)
+				|| !LeavesTheWaysRoundThings(Cell)))
 		{
 			NoteRefusedBy(ChasmRuleCrossable);
 			continue;

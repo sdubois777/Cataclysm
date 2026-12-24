@@ -497,7 +497,9 @@ bool UCataclysmCombatOverlay::DrawsNoHealthBar(const AActor* Actor)
 	{
 		return !Stone->IsActive();
 	}
-	return Actor != nullptr && Actor->IsA<ACataclysmSarcophagusCharacter>();
+	// NOR DOES A FLOWER THAT SENT ITS LAST WAVE, which nobody can strike any more.
+	const ACataclysmFloorSourceCharacter* Source = Cast<ACataclysmFloorSourceCharacter>(Actor);
+	return Source && (Source->IsA<ACataclysmSarcophagusCharacter>() || Source->IsOnlyALook());
 }
 
 bool UCataclysmCombatOverlay::IsOverheadBarCandidate(

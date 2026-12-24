@@ -40,6 +40,16 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	 */
 	static bool EveryWayStaysOpen(const FCataclysmFloorPlan& Plan, const TArray<FVector>& Things, float WalkerRadius);
 
+	/**
+	 * The same, asked twice where section barriers are closed: on `Plan`, in which their cells are rock, and with those cells
+	 * open, as they will be. The row before a closed barrier is a dead end only until it opens.
+	 */
+	static bool EveryWayStaysOpenBesideBarriers(const FCataclysmFloorPlan& Plan, const TArray<FIntPoint>& ClosedBarriers,
+												const TArray<FVector>& Things, float WalkerRadius);
+
+	/** The widest creature's radius in this floor's cells. */
+	static float WidestWalkerOn(const ACataclysmDungeonFloor& Floor);
+
 	/** The solid things standing on this floor, as `EveryWayStaysOpen` asks for them, except `But` and what those rules placed. */
 	static TArray<FVector> SolidOn(const ACataclysmDungeonFloor& Floor, const AActor* But = nullptr,
 								   TConstArrayView<FName> ButOfRules = {});
@@ -47,8 +57,12 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	/** Where a thing of `Row` at `Where` is on this floor, as `EveryWayStaysOpen` asks for it. */
 	static FVector InCells(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedThing& Row, const FVector& Where);
 
+	/** The cells in whose middle the widest creature cannot stand for a solid thing, so that none is placed there. */
+	static TSet<FIntPoint> CellsTakenOn(const ACataclysmDungeonFloor& Floor);
+
 	/**
 	 * Whether a thing of `Row` may stand at `Where` beside `Others`. Yes for a row without its models, which is not solid.
+	 * NO WAY MAY LEAD OVER A CHASM of Those in the Dark, nor end at a section barrier that will open.
 	 */
 	static bool MayStandAt(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedRow& Row, const FVector& Where,
 						   const TArray<FVector>& Others);
@@ -61,4 +75,7 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	 * through. The owner gives it the body; this decides, remembers and tells the navigation.
 	 */
 	static bool TakeRoom(AActor& Thing, UCataclysmPlacedThingLook& Look);
+
+	/** Takes that back, for a thing that is used up and still stands. */
+	static void GiveUpRoom(AActor& Thing, UCataclysmPlacedThingLook& Look);
 };

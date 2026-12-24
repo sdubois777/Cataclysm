@@ -163,7 +163,7 @@ public:
 	static constexpr float LifeChangesInSeconds = 0.6f;
 	/** How far a thing's front may be turned from the camera, to either side: by where it stands, so a load turns it the same. */
 	static constexpr float TurnedAtMostDegrees = 25.0f;
-	/** A wreck this near is in the way of a new thing and goes. */
+	/** A wreck of the same row this near is in the way of a new thing and goes. */
 	static constexpr float ClearsWrecksWithinCm = 100.0f;
 	/** How long its files may take before it stays as it was. */
 	static constexpr float WaitsForItsFilesSeconds = 30.0f;

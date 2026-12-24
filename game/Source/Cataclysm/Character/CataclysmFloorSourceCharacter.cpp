@@ -39,12 +39,14 @@ ACataclysmEnemyCharacter* ACataclysmFloorSourceCharacter::RaiseFor(ACataclysmCha
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	// HOW WIDE A SOURCE IS, so it is stopped clear of a wall rather than inside it. No wider than half the raiser's own
-	// half height, so the sweep below, at the height of its middle, never grazes the floor.
+	// HOW WIDE A SOURCE IS, WITH ITS MODEL, so it is stopped clear of a wall rather than inside it. No wider than half the
+	// raiser's own half height, so the sweep below, at the height of its middle, never grazes the floor.
 	const ACharacter* SourceDefaults = SourceClass->GetDefaultObject<ACharacter>();
+	const FCataclysmPlacedRow Row = FCataclysmPlacedThings::OfCreature(SourceClass);
 	const float SourceRadiusCm = FMath::Min(
-		SourceDefaults && SourceDefaults->GetCapsuleComponent()
-			? SourceDefaults->GetCapsuleComponent()->GetScaledCapsuleRadius() : 50.0f,
+		FMath::Max(SourceDefaults && SourceDefaults->GetCapsuleComponent()
+					   ? SourceDefaults->GetCapsuleComponent()->GetScaledCapsuleRadius() : 50.0f,
+				   Row.IsValid() && Row->HasItsModels() ? FCataclysmPlacedThingRoom::RadiusOf(*Row) : 0.0f),
 		0.5f * (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 100.0f));
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmFloorSourceRaise), /*bInTraceComplex=*/false, Raiser);
 
@@ -147,8 +149,17 @@ void ACataclysmFloorSourceCharacter::ShowProgress(float Now)
 
 void ACataclysmFloorSourceCharacter::ShowUsedUp()
 {
+	if (bLooksUsedUp)
+	{
+		return;
+	}
 	bLooksUsedUp = true;
 	ShowItsState();
+	if (Look)
+	{
+		FCataclysmPlacedThingRoom::GiveUpRoom(*this, *Look);
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
 }
 
 void ACataclysmFloorSourceCharacter::ShowItsState()

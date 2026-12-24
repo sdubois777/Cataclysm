@@ -5,13 +5,19 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmBloomCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsychicConduitCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmRiftAltarCharacter.h"
 #include "Character/CataclysmRiftCharacter.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -28,6 +34,7 @@
 #include "Engine/OverlapResult.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Interface/CataclysmCombatOverlay.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
 #include "NavAreas/NavArea_Obstacle.h"
@@ -111,10 +118,11 @@ namespace CataclysmPlacedThingsTest
 		return Out;
 	}
 
-	/** A world with a possessed player and a floor that carries these rows and no creatures. */
+	/** A world with a possessed player and a floor that carries these rows, and no creatures unless asked for. */
 	struct FPlacedThingsScene
 	{
-		explicit FPlacedThingsScene(FAutomationTestBase& Test, const TArray<FName>& Rows, int32 Seed = 1)
+		explicit FPlacedThingsScene(FAutomationTestBase& Test, const TArray<FName>& Rows, int32 Seed = 1,
+									float EnemyScale = 0.0f)
 			: World(CataclysmTestWorld::MakeWorldThatHasBegunPlay())
 		{
 			if (!Test.TestNotNull(TEXT("a test world was created"), World))
@@ -128,7 +136,7 @@ namespace CataclysmPlacedThingsTest
 			Controller->SetPlayerState(State);
 			Controller->Possess(Character);
 			Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
-			Mode->EnemyScale = 0.0f;
+			Mode->EnemyScale = EnemyScale;
 			Mode->DungeonSeed = Seed;
 			Mode->DungeonModifiers = Rows;
 			Mode->StartPlay();
@@ -353,7 +361,9 @@ bool FCataclysmPlacedThingsBreaksTest::RunTest(const FString& Parameters)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	FCataclysmPlacedThing Row = AThing(TEXT("Altar"));
 	Row.Creature = TEXT("CataclysmRiftAltarCharacter");
-	const FCataclysmPlacedThings::FScopedRows Rows({Row});
+	FCataclysmPlacedThing Another = AThing(TEXT("Banner"));
+	Another.Rule = TEXT("AnotherRule");
+	const FCataclysmPlacedThings::FScopedRows Rows({Row, Another});
 
 	ACataclysmRiftAltarCharacter* Altar =
 		World->SpawnActor<ACataclysmRiftAltarCharacter>(FVector(0.0f, 0.0f, 80.0f), FRotator::ZeroRotator);
@@ -409,6 +419,11 @@ bool FCataclysmPlacedThingsBreaksTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a new thing clears its place"), Wrecks(World).Num(), 0);
 	Altar->HandleDeath();
 	TestEqual(TEXT("and leaves its own"), Wrecks(World).Num(), 1);
+	ACataclysmFloorObject* Banner = World->SpawnActor<ACataclysmFloorObject>(FVector::ZeroVector, FRotator::ZeroRotator);
+	Banner->RuleKey = TEXT("AnotherRule");
+	Banner->PutOnItsLook();
+	TestNotNull(TEXT("another rule's thing on the same spot has its look"), UCataclysmPlacedThingLook::Of(Banner));
+	TestEqual(TEXT("and takes no wreck but its own rule's away"), Wrecks(World).Num(), 1);
 	UCataclysmFloorContents::ClearTheFloor(*World);
 	TestEqual(TEXT("which goes with the floor"), Wrecks(World).Num(), 0);
 	return true;
@@ -513,9 +528,9 @@ bool FCataclysmPlacedThingsRiftTest::RunTest(const FString& Parameters)
 			Scene.Mode->Tick(Beat);
 		}
 	};
-	const int32 Before = static_cast<int32>(LookOf(0)->State());
+	TestEqual(TEXT("it begins asleep"), LookOf(0)->State(), EState::Unused);
 	Beats(Effects::AbyssalRiftsSecondsBetweenHunters - 1.0f);
-	TestEqual(TEXT("asleep until its first hunter"), static_cast<int32>(LookOf(0)->State()), Before);
+	TestEqual(TEXT("and sleeps until its first hunter"), LookOf(0)->State(), EState::Unused);
 	Beats(2.0f);
 	TestEqual(TEXT("then awake"), LookOf(0)->State(), EState::Awake);
 	const float Early = LookOf(0)->Progress();
@@ -630,8 +645,11 @@ bool FCataclysmPlacedThingsWidthTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("at its edge"), static_cast<float>(Hit.Location.X), -242.0f, 2.0f);
 	TestFalse(TEXT("a line of sight passes it"), World->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility));
 	const UNavModifierComponent* Round = Object->FindComponentByClass<UNavModifierComponent>();
-	TestTrue(TEXT("and it is walked round"),
-			 Round && Round->AreaClass == UNavArea_Obstacle::StaticClass() && Round->FailsafeExtent.X == 200.0);
+	// WHAT THE NAVIGATION IS TOLD, and not that somebody walks round it: no test here builds a navigation mesh.
+	TestTrue(TEXT("the navigation is told that it stands there"),
+			 Round && Round->IsNavigationRelevant() && Round->AreaClass == UNavArea_Obstacle::StaticClass()
+				 && Round->GetNavigationBounds().GetCenter().Equals(FVector::ZeroVector, 0.5)
+				 && Round->GetNavigationBounds().GetExtent().Equals(FVector(200.0f), 0.5));
 	ACataclysmPlacedWreck* Wreck = ACataclysmPlacedWreck::Leave(ACataclysmPlacedWreck::Remember(Object), EState::Gone, true);
 	Object->Destroy();
 	TestNotNull(TEXT("used up, it leaves its wreck"), Wreck);
@@ -654,6 +672,10 @@ bool FCataclysmPlacedThingsWidthTest::RunTest(const FString& Parameters)
 		TestEqual(At + TEXT("and its model too"), static_cast<float>(Creature->GetLook()->GetComponentLocation().Z), 0.0f,
 				  0.5f);
 	}
+	const UNavModifierComponent* RoundIt = Creature->FindComponentByClass<UNavModifierComponent>();
+	TestTrue(TEXT("and the navigation is told its size and place"),
+			 RoundIt && RoundIt->GetNavigationBounds().GetCenter().Equals(Creature->GetActorLocation(), 0.5)
+				 && RoundIt->GetNavigationBounds().GetExtent().Equals(FVector(225.0f, 225.0f, 270.0f), 0.5));
 	const ACataclysmMinion* Minion = World->SpawnActor<ACataclysmMinion>(FVector(9000.0f, 0.0f, 100.0f), FRotator::ZeroRotator);
 	TestEqual(TEXT("a minion strikes at its edge"),
 			  ACataclysmEnemyController::ReachAgainstCm(Minion, Creature)
@@ -779,10 +801,13 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 		OfRule(TEXT("Totem"), Effects::GrimTotemsKey, 80.0f), OfRule(TEXT("Pact"), Effects::PactOfTemptationKey, 180.0f),
 		OfRule(TEXT("Tithe"), Effects::ForcedTithesKey, 180.0f), OfRule(TEXT("Banner"), Effects::WarBannerKey, 40.0f),
 		OfCreature(TEXT("Rift"), TEXT("CataclysmRiftCharacter"), 450.0f),
+		OfCreature(TEXT("Portal"), TEXT("CataclysmPortalCharacter"), 300.0f),
 		OfCreature(TEXT("Coffin"), TEXT("CataclysmSarcophagusCharacter"), 260.0f)});
 	const TArray<FName> Rules = {FName(Effects::GrimTotemsKey), FName(Effects::PactOfTemptationKey),
 								 FName(Effects::ForcedTithesKey), FName(Effects::WarBannerKey),
-								 FName(Effects::AbyssalRiftsKey), FName(Effects::ObsidianSarcophagiKey)};
+								 FName(Effects::AbyssalRiftsKey), FName(Effects::ObsidianSarcophagiKey),
+								 FName(Effects::PortalUnleashingKey), FName(Effects::ThoseInTheDarkKey)};
+	int32 Chasms = 0;
 	int32 Solid = 0;
 	int32 Placed = 0;
 	for (int32 Seed = 1; Seed <= 10; ++Seed)
@@ -804,7 +829,14 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 		FCollisionObjectQueryParams Bodies;
 		Bodies.AddObjectTypesToQuery(ECC_Pawn);
 		Bodies.AddObjectTypesToQuery(ECC_WorldDynamic);
+		// A CHASM IS NO WAY, so the floor is crossed without one.
 		FCataclysmFloorPlan Left = Floor.GetPlan();
+		for (const FIntPoint& Chasm : Scene.Mode->ThoseInTheDarkChasmCellsNow())
+		{
+			Left.Fill(Chasm);
+			++Chasms;
+		}
+		const int32 AreasBefore = CataclysmFloorAreaCount(Left);
 		int32 Lost = 0;
 		for (int32 Index = 0; Index < Left.Cells.Num(); ++Index)
 		{
@@ -826,12 +858,385 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 		TestTrue(Which + TEXT("the collision finds the things"), Lost > 0);
 		TestTrue(Which + TEXT("the way in is free"), Left.IsFloor(Left.Entrance));
 		TestTrue(Which + TEXT("the stairs are free"), Left.IsFloor(Left.Exit));
-		TestTrue(Which + TEXT("everything left is one area"),
-				 CataclysmFloorAreaCount(Left) <= CataclysmFloorAreaCount(Floor.GetPlan()));
+		TestTrue(Which + TEXT("everything left is one area"), CataclysmFloorAreaCount(Left) <= AreasBefore);
 	}
 	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look"), Solid, Placed));
 	TestTrue(TEXT("things were placed"), Placed >= 50);
+	TestTrue(TEXT("and chasms among them"), Chasms >= 50);
 	TestEqual(TEXT("and each found a place where it closes no way"), Solid, Placed);
+	return true;
+}
+
+// A SECTION BARRIER WILL OPEN, so the row of cells before it is a way although it looks like a dead end: a thing in one cell of
+// it and a pillar in the other would close the only way through. Lightforged Walls, on the first floor that has such a row.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsBarrierTest,
+								 "Cataclysm.PlacedThings.NothingClosesTheWayThatABarrierWillOpen",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsBarrierTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	FCataclysmPlacedThing Coffin = AThing(TEXT("Coffin"));
+	Coffin.Rule = TEXT("ARuleOfThisTest");
+	Coffin.WidthCm = 260.0f;
+	const FCataclysmPlacedThings::FScopedRows Rows({Coffin});
+	const FCataclysmPlacedRow Row = FCataclysmPlacedThings::All()[0];
+	FPlacedThingsScene Scene(*this, {FName(Effects::LightforgedWallsKey)}, 1, /*EnemyScale=*/1.0f);
+	if (!Scene.bReady)
+	{
+		return false;
+	}
+
+	// THE ROW: before a closed barrier, every cell of it free, closing the way once the barrier is open and not before.
+	TArray<FIntPoint> Across;
+	for (int32 Seed = 1; Seed <= 30 && Across.IsEmpty(); ++Seed)
+	{
+		Scene.Mode->DungeonSeed = Seed;
+		if (!TestTrue(TEXT("set-up: the floor was reached"), Scene.Mode->GoToFloor(1)))
+		{
+			return false;
+		}
+		const FCataclysmFloorPlan& Shut = Scene.Mode->CurrentFloor->GetPlan();
+		const FCataclysmFloorPlan Open = Scene.Mode->PlanWithSectionBarriersOpen();
+		const TArray<TArray<FIntPoint>>& Boundaries = Scene.Mode->FloorSectionsNow().Boundaries;
+		for (int32 Barrier = 0; Barrier < Boundaries.Num() && Across.IsEmpty(); ++Barrier)
+		{
+			if (!Scene.Mode->SectionBarrierIsClosed(Barrier) || Boundaries[Barrier].Num() < 2)
+			{
+				continue;
+			}
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				TArray<FIntPoint> Before;
+				for (const FIntPoint& Cell : Boundaries[Barrier])
+				{
+					const FIntPoint Beside = Cell + Step;
+					if (Shut.IsFloor(Beside) && Beside != Shut.Entrance && Beside != Shut.Exit)
+					{
+						Before.Add(Beside);
+					}
+				}
+				TArray<FIntPoint> ButOne = Before;
+				ButOne.SetNum(FMath::Max(0, Before.Num() - 1));
+				if (Before.Num() == Boundaries[Barrier].Num() && CataclysmFloorClosingSplitsAnArea(Open, Before)
+					&& !CataclysmFloorClosingSplitsAnArea(Shut, Before) && !CataclysmFloorClosingSplitsAnArea(Open, ButOne))
+				{
+					Across = Before;
+					AddInfo(FString::Printf(TEXT("seed %d, barrier %d, a row of %d cells"), Seed, Barrier, Before.Num()));
+					break;
+				}
+			}
+		}
+	}
+	if (!TestTrue(TEXT("set-up: one of thirty floors has such a row"), Across.Num() >= 2))
+	{
+		return false;
+	}
+
+	const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+	const FIntPoint Last = Across.Pop();
+	TArray<FVector> Others;
+	for (const FIntPoint& Cell : Across)
+	{
+		Others.Add(FRoom::InCells(Floor, *Row, Floor.WorldOfCell(Cell)));
+	}
+	TArray<FVector> All = Others;
+	All.Add(FRoom::InCells(Floor, *Row, Floor.WorldOfCell(Last)));
+	TestTrue(TEXT("while the barrier is closed nothing seems cut off"),
+			 FRoom::EveryWayStaysOpen(Floor.GetPlan(), All, FRoom::WidestWalkerOn(Floor)));
+	TestFalse(TEXT("yet no thing takes the last free cell"), FRoom::MayStandAt(Floor, Row, Floor.WorldOfCell(Last), Others));
+
+	for (const FIntPoint& Cell : Across)
+	{
+		ACataclysmFloorObject* Thing =
+			Scene.World->SpawnActor<ACataclysmFloorObject>(Floor.WorldOfCell(Cell), FRotator::ZeroRotator);
+		Thing->RuleKey = Coffin.Rule;
+		Thing->PutOnItsLook();
+		TestTrue(TEXT("the others stand, as wide as they look"), FRoom::SolidRadiusOf(Thing) > 0.0f);
+	}
+	TestFalse(TEXT("nor does a pillar"), FRoom::MayCloseCells(Floor, {Last}));
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	const FCataclysmFloorPlan Open = Scene.Mode->PlanWithSectionBarriersOpen();
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		const FIntPoint Cell = Plan.CellAt(Index);
+		const FIntPoint Off = Cell - Last;
+		if (Plan.IsFloor(Cell) && Cell != Plan.Entrance && Cell != Plan.Exit && FMath::Max(FMath::Abs(Off.X), FMath::Abs(Off.Y)) > 5
+			&& !CataclysmFloorClosingSplitsAnArea(Open, {Cell}) && !CataclysmFloorClosingSplitsAnArea(Plan, {Cell}))
+		{
+			TestTrue(TEXT("which may stand elsewhere"), FRoom::MayCloseCells(Floor, {Cell}));
+			break;
+		}
+	}
+	return true;
+}
+
+// NO WAY LEADS OVER A CHASM: beside one in a passage no solid thing stands, and beside a solid thing no chasm opens. The
+// second is asked of the draw itself, by making a thing beside a chasm solid by hand and drawing again: the draw refuses
+// other cells than before, and nothing but the thing's width has changed.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsChasmTest,
+								 "Cataclysm.PlacedThings.NoWayPastAThingLeadsOverAChasm",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsChasmTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	FCataclysmPlacedThing Portal = AThing(TEXT("Portal"));
+	Portal.Rule = TEXT("ARuleOfThisTest");
+	Portal.WidthCm = 300.0f;
+	const FCataclysmPlacedThings::FScopedRows Rows({Portal});
+	const FCataclysmPlacedRow Row = FCataclysmPlacedThings::All()[0];
+	FPlacedThingsScene Scene(*this, {FName(Effects::ThoseInTheDarkKey)});
+	if (!Scene.bReady)
+	{
+		return false;
+	}
+	int32 Asked = 0;
+	int32 Answered = 0;
+	for (int32 Seed = 1; Seed <= 10 && Answered == 0; ++Seed)
+	{
+		Scene.Mode->DungeonSeed = Seed;
+		if (!TestTrue(TEXT("set-up: the floor was reached"), Scene.Mode->GoToFloor(1)))
+		{
+			return false;
+		}
+		const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		const TArray<FIntPoint> Chasms = Scene.Mode->ThoseInTheDarkChasmCellsNow();
+		FCataclysmFloorPlan Crossed = Plan;
+		for (const FIntPoint& Chasm : Chasms)
+		{
+			Crossed.Fill(Chasm);
+		}
+		TSet<FIntPoint> Beside;
+		for (const FIntPoint& Chasm : Chasms)
+		{
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				const FIntPoint Cell = Chasm + Step;
+				if (Crossed.IsFloor(Cell) && Cell != Plan.Entrance && Cell != Plan.Exit
+					&& CataclysmFloorClosingSplitsAnArea(Crossed, {Cell}) && !CataclysmFloorClosingSplitsAnArea(Plan, {Cell}))
+				{
+					Beside.Add(Cell);
+				}
+			}
+		}
+		for (const FIntPoint& Cell : Beside)
+		{
+			++Asked;
+			const FVector Where = Floor.WorldOfCell(Cell);
+			TestTrue(TEXT("but for the chasm it could stand there"),
+					 FRoom::EveryWayStaysOpen(Plan, {FRoom::InCells(Floor, *Row, Where)}, FRoom::WidestWalkerOn(Floor)));
+			TestFalse(TEXT("no thing stands where only the chasm is left"), FRoom::MayStandAt(Floor, Row, Where, {}));
+
+			ACataclysmFloorObject* Thing = Scene.World->SpawnActor<ACataclysmFloorObject>(Where, FRotator::ZeroRotator);
+			Thing->RuleKey = Portal.Rule;
+			Thing->PutOnItsLook();
+			TestEqual(TEXT("put there, it is walked through"), FRoom::SolidRadiusOf(Thing), 0.0f);
+			const auto Before = Scene.Mode->ThoseInTheDarkCountsRuleByRule();
+			UCataclysmPlacedThingLook::Of(Thing)->bTakesRoom = true;
+			const auto After = Scene.Mode->ThoseInTheDarkCountsRuleByRule();
+			Thing->Destroy();
+			Answered += After.RefusedByTheCrossingQuestion != Before.RefusedByTheCrossingQuestion
+				|| After.AfterTheCrossingQuestion != Before.AfterTheCrossingQuestion ? 1 : 0;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d cells beside a chasm; at %d the draw changed for a solid thing"), Asked, Answered));
+	TestTrue(TEXT("set-up: chasms lie in passages"), Asked > 0);
+	TestTrue(TEXT("no chasm opens where only a solid thing is left beside it"), Answered > 0);
+	return true;
+}
+
+// A THING THAT WOULD CLOSE A WAY IS WALKED THROUGH: it has its look and nothing else of a solid one. On the stairs themselves,
+// where nothing may stand.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsRefusedTest,
+								 "Cataclysm.PlacedThings.AThingThatWouldCloseAWayIsWalkedThrough",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsRefusedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	FCataclysmPlacedThing Wide = AThing(TEXT("Wide"));
+	Wide.Rule = TEXT("ARuleOfThisTest");
+	FCataclysmPlacedThing Rift = AThing(TEXT("Rift"));
+	Rift.Creature = TEXT("CataclysmRiftCharacter");
+	const FCataclysmPlacedThings::FScopedRows Rows({Wide, Rift});
+	FPlacedThingsScene Scene(*this, TArray<FName>());
+	if (!Scene.bReady)
+	{
+		return false;
+	}
+	const FVector Stairs = Scene.Mode->CurrentFloor->ExitWorld();
+	ACataclysmFloorObject* Object = Scene.World->SpawnActor<ACataclysmFloorObject>(Stairs, FRotator::ZeroRotator);
+	Object->RuleKey = Wide.Rule;
+	Object->PutOnItsLook();
+	TestNotNull(TEXT("it has its look"), UCataclysmPlacedThingLook::Of(Object));
+	TestTrue(TEXT("and no body"), Object->Body == nullptr);
+	TestEqual(TEXT("it is as wide as nothing"), FRoom::SolidRadiusOf(Object), 0.0f);
+	TestNull(TEXT("and nobody is led round it"), Object->FindComponentByClass<UNavModifierComponent>());
+	const FVector Away(UCataclysmDropPickup::PickupRangeCm + 1.0f, 0.0f, 0.0f);
+	TestFalse(TEXT("its reach is a drop's"), Object->IsWithinReachOf(Stairs + Away));
+
+	const float AsMade = GetDefault<ACataclysmRiftCharacter>()->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const ACataclysmRiftCharacter* Creature =
+		Scene.World->SpawnActor<ACataclysmRiftCharacter>(Stairs + FVector(0.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+	if (TestNotNull(TEXT("a creature too"), Creature))
+	{
+		TestNotNull(TEXT("has its look"), Creature->GetLook());
+		TestEqual(TEXT("and keeps the body it had"), Creature->GetCapsuleComponent()->GetScaledCapsuleRadius(), AsMade, 0.1f);
+		TestEqual(TEXT("and is as wide as nothing"), FRoom::SolidRadiusOf(Creature), 0.0f);
+		TestNull(TEXT("and nobody is led round it"), Creature->FindComponentByClass<UNavModifierComponent>());
+	}
+	return true;
+}
+
+// WHAT IS USED UP AND STILL STANDS IS ONLY A LOOK, as a wreck is: it stops nobody, is nobody's target and shows no bar. The
+// flower of Necrotic Bloom after its last wave. WITHOUT A MODEL IT STAYS THE TARGET IT WAS.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsUsedUpTest,
+								 "Cataclysm.PlacedThings.WhatIsUsedUpAndStillStandsStopsNobody",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsUsedUpTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	for (const bool bModel : {true, false})
+	{
+		FCataclysmPlacedThing Flower = AThing(TEXT("Flower"));
+		Flower.Creature = TEXT("CataclysmBloomCharacter");
+		if (!bModel)
+		{
+			Flower.Parts.Add(Shape(TEXT("ThereIsNoSuchShape"), CataclysmSeenIn(EState::Gone)));
+		}
+		const FCataclysmPlacedThings::FScopedRows Rows({Flower});
+		const FString Which = bModel ? TEXT("with its model: ") : TEXT("without: ");
+		const FVector Middle(0.0f, bModel ? 0.0f : 3000.0f, 100.0f);
+		ACataclysmBloomCharacter* Bloom = World->SpawnActor<ACataclysmBloomCharacter>(Middle, FRotator::ZeroRotator);
+		Bloom->SetHealth(100.0f);
+		Bloom->SetRarityStep(0);
+		const auto Stops = [World, &Middle]()
+		{
+			FHitResult Hit;
+			return World->SweepSingleByChannel(Hit, Middle - FVector(1000.0f, 0.0f, 0.0f), Middle + FVector(1000.0f, 0.0f, 0.0f),
+											   FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(42.0f, 88.0f));
+		};
+		TestTrue(Which + TEXT("it stops who walks into it"), Stops());
+		TestTrue(Which + TEXT("and is a target"), UCataclysmTargeting::IsHostileTo(Bloom, nullptr));
+		TestFalse(Which + TEXT("with a bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Bloom));
+		TestEqual(Which + TEXT("as wide as it looks"), FRoom::SolidRadiusOf(Bloom), bModel ? 100.0f : 0.0f);
+		const FVector Stood = Bloom->GetActorLocation();
+		UCataclysmMovement::MoveWithoutSticking(Bloom, FVector(100.0f, 0.0f, 0.0f));
+		TestEqual(Which + TEXT("a shove leaves it where its rule put it"), Bloom->GetActorLocation().Equals(Stood, 0.1), bModel);
+
+		Bloom->ShowUsedUp();
+		TestEqual(Which + TEXT("used up, it stops somebody"), Stops(), !bModel);
+		TestEqual(Which + TEXT("used up, it is a target"), UCataclysmTargeting::IsHostileTo(Bloom, nullptr), !bModel);
+		TestEqual(Which + TEXT("used up, it has no bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Bloom), bModel);
+		TestEqual(Which + TEXT("used up, it is as wide as nothing"), FRoom::SolidRadiusOf(Bloom), 0.0f);
+		TestNull(*(Which + TEXT("used up, nobody is led round it")), Bloom->FindComponentByClass<UNavModifierComponent>());
+	}
+	return true;
+}
+
+// A SOURCE RAISED TOWARD A WALL STOPS CLEAR OF IT WITH ITS MODEL'S WIDTH: the Psyker's conduit is wider than its body was.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsRaisedTest,
+								 "Cataclysm.PlacedThings.ASourceIsRaisedClearOfTheWallWithItsModelsWidth",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsRaisedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmPlacedThing Conduit = AThing(TEXT("Conduit"));
+	Conduit.Creature = TEXT("CataclysmPsychicConduitCharacter");
+	Conduit.WidthCm = 200.0f;
+	Conduit.HeightCm = 300.0f;
+	const FCataclysmPlacedThings::FScopedRows Rows({Conduit});
+
+	// A WALL WHOSE FACE IS 10 M AWAY.
+	AActor* Wall = World->SpawnActor<AActor>();
+	UBoxComponent* Box = NewObject<UBoxComponent>(Wall);
+	Box->InitBoxExtent(FVector(50.0f, 2000.0f, 2000.0f));
+	Box->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Box->SetCollisionObjectType(ECC_WorldStatic);
+	Box->SetCollisionResponseToAllChannels(ECR_Block);
+	Wall->SetRootComponent(Box);
+	Box->RegisterComponent();
+	Wall->SetActorLocation(FVector(1050.0f, 0.0f, 0.0f));
+
+	ACataclysmPsykerCharacter* Psyker =
+		World->SpawnActor<ACataclysmPsykerCharacter>(FVector(0.0f, 0.0f, 300.0f), FRotator::ZeroRotator);
+	Psyker->SetRarityStep(4);
+	const ACataclysmEnemyCharacter* Source = ACataclysmFloorSourceCharacter::RaiseFor(
+		Psyker, ACataclysmPsychicConduitCharacter::StaticClass(), FVector(2000.0f, 0.0f, 0.0f), 0.1f);
+	if (TestNotNull(TEXT("it is raised"), Source))
+	{
+		TestEqual(TEXT("its edge at the wall"), static_cast<float>(Source->GetActorLocation().X), 900.0f, 3.0f);
+	}
+	return true;
+}
+
+// NO CREATURE OF THE FLOOR IS PLACED INSIDE A THING. Ten floors, their things as wide as a cell holds.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsPopulationTest,
+								 "Cataclysm.PlacedThings.NoCreatureIsPlacedInsideAThing",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsPopulationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	const TArray<FName> Rules = {FName(Effects::GrimTotemsKey), FName(Effects::PactOfTemptationKey),
+								 FName(Effects::ForcedTithesKey), FName(Effects::WarBannerKey)};
+	TArray<FCataclysmPlacedThing> Wide;
+	for (const FName& Rule : Rules)
+	{
+		FCataclysmPlacedThing& Row = Wide.Add_GetRef(AThing(*Rule.ToString()));
+		Row.Rule = Rule;
+		Row.WidthCm = 440.0f;
+	}
+	const FCataclysmPlacedThings::FScopedRows Rows(Wide);
+	FPlacedThingsScene Scene(*this, Rules, 1, /*EnemyScale=*/1.0f);
+	if (!Scene.bReady)
+	{
+		return false;
+	}
+	int32 Creatures = 0;
+	int32 Taken = 0;
+	int32 Inside = 0;
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		Scene.Mode->DungeonSeed = Seed;
+		if (!TestTrue(TEXT("set-up: the floor was reached"), Scene.Mode->GoToFloor(1)))
+		{
+			return false;
+		}
+		const TSet<FIntPoint> Cells = FRoom::CellsTakenOn(*Scene.Mode->CurrentFloor);
+		Taken += Cells.Num();
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Scene.Mode->FloorEnemies)
+		{
+			if (IsValid(Enemy))
+			{
+				++Creatures;
+				Inside += Cells.Contains(Scene.Mode->CurrentFloor->CellOfWorld(Enemy->GetActorLocation())) ? 1 : 0;
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d creatures, %d cells taken by things"), Creatures, Taken));
+	TestTrue(TEXT("things stand"), Taken >= 30);
+	TestTrue(TEXT("and creatures"), Creatures >= 100);
+	TestEqual(TEXT("none inside a thing"), Inside, 0);
 	return true;
 }
 

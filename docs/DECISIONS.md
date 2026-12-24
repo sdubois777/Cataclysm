@@ -14,7 +14,8 @@ altars and the supply line wagon and that sort of thing." Their looks are on fou
 the Psyker's anchors and conduits, the Pact Altar, the Infernal Beacon, the Grim Totem, the Necrotic Bloom, the Obsidian Sarcophagus, the bone pyre, the
 War Banner, the three Battlefield Relics and the Portal.
 - **What is broken or used up stays to be seen until the floor is left.** It stops nobody, is no target and has no name. A load lays it down again from
-  what a save already holds, so older saves have it too. The bone pyre's bones go after 6 seconds, because an enemy leaves a new pyre every 8.
+  what a save already holds, so older saves have it too. The bone pyre's bones go after 6 seconds, because an enemy leaves a new pyre every 8. A new
+  thing on the same spot takes away only a wreck of its own kind.
 - **A thing below half its health looks damaged.** A blow wakes it, as its rule does.
 - **An altar at the way out stands beside the stairs and never in them**, on the cell furthest from the floor's entrance that is free. Until then the
   first of them stood on the stairs. The Blood Altar, which is only a ring so far, stays there until it has a model.
@@ -22,6 +23,9 @@ War Banner, the three Battlefield Relics and the Portal.
   rung does not enlarge a thing's model or its body.
 - **It never closes a way.** The widest creature at the highest rung, 3.5 metres, still gets from every cell to every other and to the stairs. Where it
   would not, the thing goes to the next free place, and where there is none it is walked through. No obstacle raised later closes the way past it either.
+  A way past a thing never leads over a chasm of Those in the Dark, and one that a barrier of Lightforged Walls still closes counts as a way.
+- **No shove or pull moves it**, since its place was chosen so that it closes no way.
+- **No creature of the floor is placed inside it**, and one that an enemy raises stands clear of a wall with its model's width.
 - **It is reached at its edge**: by the player's hand, by a click attack, and by a minion or a gadget.
 
 **NOT DONE.** A skill that strikes along a line still asks for the middle of a thing, so a line that crosses only its side misses. After a load the

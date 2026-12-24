@@ -5,6 +5,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/World.h"
@@ -20,6 +21,30 @@ namespace CataclysmPlacedThingRoomFile
 	float CellSizeOf(const ACataclysmDungeonFloor& Floor)
 	{
 		return static_cast<float>(FVector::Dist2D(Floor.WorldOfCell(FIntPoint(0, 0)), Floor.WorldOfCell(FIntPoint(1, 0))));
+	}
+
+	/** Every way round `Things` on this floor, with `AlsoClosed` and the chasms no way and the barriers closed and open. */
+	bool WaysStayOpen(const ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& AlsoClosed, const TArray<FVector>& Things)
+	{
+		FCataclysmFloorPlan Plan = Floor.GetPlan();
+		TArray<FIntPoint> Barriers;
+		for (TActorIterator<ACataclysmDungeonGameMode> It(Floor.GetWorld()); It; ++It)
+		{
+			if (It->CurrentFloor == &Floor)
+			{
+				Barriers = It->ClosedSectionBarrierCells();
+				for (const FIntPoint& Chasm : It->ThoseInTheDarkChasmCellsNow())
+				{
+					Plan.Fill(Chasm);
+				}
+			}
+		}
+		for (const FIntPoint& Cell : AlsoClosed)
+		{
+			Plan.Fill(Cell);
+		}
+		return FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(
+			Plan, Barriers, Things, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor));
 	}
 }
 
@@ -114,6 +139,31 @@ bool FCataclysmPlacedThingRoom::EveryWayStaysOpen(const FCataclysmFloorPlan& Pla
 	return Areas <= CataclysmFloorAreaCount(Plan);
 }
 
+bool FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(const FCataclysmFloorPlan& Plan,
+																const TArray<FIntPoint>& ClosedBarriers,
+																const TArray<FVector>& Things, float WalkerRadius)
+{
+	if (!EveryWayStaysOpen(Plan, Things, WalkerRadius))
+	{
+		return false;
+	}
+	if (ClosedBarriers.IsEmpty())
+	{
+		return true;
+	}
+	FCataclysmFloorPlan Open = Plan;
+	for (const FIntPoint& Cell : ClosedBarriers)
+	{
+		Open.Carve(Cell);
+	}
+	return EveryWayStaysOpen(Open, Things, WalkerRadius);
+}
+
+float FCataclysmPlacedThingRoom::WidestWalkerOn(const ACataclysmDungeonFloor& Floor)
+{
+	return WidestCreatureRadiusCm / CataclysmPlacedThingRoomFile::CellSizeOf(Floor);
+}
+
 FVector FCataclysmPlacedThingRoom::InCells(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedThing& Row,
 										   const FVector& Where)
 {
@@ -147,6 +197,26 @@ TArray<FVector> FCataclysmPlacedThingRoom::SolidOn(const ACataclysmDungeonFloor&
 	return Out;
 }
 
+TSet<FIntPoint> FCataclysmPlacedThingRoom::CellsTakenOn(const ACataclysmDungeonFloor& Floor)
+{
+	TSet<FIntPoint> Out;
+	for (const FVector& Thing : SolidOn(Floor))
+	{
+		const double Free = Thing.Z + WidestWalkerOn(Floor) - CataclysmPlacedThingRoomFile::Hair;
+		for (int32 Y = FMath::FloorToInt32(Thing.Y - Free); Y <= FMath::CeilToInt32(Thing.Y + Free); ++Y)
+		{
+			for (int32 X = FMath::FloorToInt32(Thing.X - Free); X <= FMath::CeilToInt32(Thing.X + Free); ++X)
+			{
+				if (FVector2D::Distance(FVector2D(X, Y), FVector2D(Thing.X, Thing.Y)) < Free)
+				{
+					Out.Add(FIntPoint(X, Y));
+				}
+			}
+		}
+	}
+	return Out;
+}
+
 bool FCataclysmPlacedThingRoom::MayStandAt(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedRow& Row,
 										   const FVector& Where, const TArray<FVector>& Others)
 {
@@ -156,23 +226,13 @@ bool FCataclysmPlacedThingRoom::MayStandAt(const ACataclysmDungeonFloor& Floor, 
 	}
 	TArray<FVector> Things = Others;
 	Things.Add(InCells(Floor, *Row, Where));
-	return EveryWayStaysOpen(Floor.GetPlan(), Things,
-							 WidestCreatureRadiusCm / CataclysmPlacedThingRoomFile::CellSizeOf(Floor));
+	return CataclysmPlacedThingRoomFile::WaysStayOpen(Floor, {}, Things);
 }
 
 bool FCataclysmPlacedThingRoom::MayCloseCells(const ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& Cells)
 {
 	const TArray<FVector> Things = SolidOn(Floor);
-	if (Things.IsEmpty())
-	{
-		return true;
-	}
-	FCataclysmFloorPlan Shut = Floor.GetPlan();
-	for (const FIntPoint& Cell : Cells)
-	{
-		Shut.Fill(Cell);
-	}
-	return EveryWayStaysOpen(Shut, Things, WidestCreatureRadiusCm / CataclysmPlacedThingRoomFile::CellSizeOf(Floor));
+	return Things.IsEmpty() || CataclysmPlacedThingRoomFile::WaysStayOpen(Floor, Cells, Things);
 }
 
 bool FCataclysmPlacedThingRoom::TakeRoom(AActor& Thing, UCataclysmPlacedThingLook& Look)
@@ -196,4 +256,17 @@ bool FCataclysmPlacedThingRoom::TakeRoom(AActor& Thing, UCataclysmPlacedThingLoo
 	Thing.AddInstanceComponent(Round);
 	Round->RegisterComponent();
 	return true;
+}
+
+void FCataclysmPlacedThingRoom::GiveUpRoom(AActor& Thing, UCataclysmPlacedThingLook& Look)
+{
+	if (!Look.bTakesRoom)
+	{
+		return;
+	}
+	Look.bTakesRoom = false;
+	if (UNavModifierComponent* Round = Thing.FindComponentByClass<UNavModifierComponent>())
+	{
+		Round->DestroyComponent();
+	}
 }
