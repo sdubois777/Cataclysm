@@ -140,7 +140,7 @@ def whisper_of_madness():
     ear = head + (15, -9, -4)
     rng = np.random.default_rng(6)
     t = np.linspace(0, 1, 150)
-    for k in range(44):
+    for _ in range(44):
         # SMOKE is many thin threads: far apart on the left, they wind round each other and all end in the ear.
         far, turn = rng.normal(0, 1), rng.uniform(0, 6)
         p = np.stack((ear[0] - 66 * (1 - t) ** 0.9 + 3 * np.sin(9 * t + turn) * (1 - t), ear[1] - 6 * np.sin(np.pi * t) + 0 * t,
@@ -151,6 +151,24 @@ def whisper_of_madness():
     light(ear + (-6, -14, 2), 3.5e4, 6, BLOOD_RED)
     s.lights(head, 75, 0.9, key=1.45)
     s.straight_view(92, head + (6, 0, -4))
+
+
+def basic_wand():
+    """A small thin spark of dark fire flies off, a short thread of smoke behind it; the wand below."""
+    tip = np.array((-13.0, 0, -13))
+    way = np.array((0.70, -0.10, 0.62))
+    turn = frame(way, (0.6, -0.6, 0))
+    put_wand(turn, tip - turn @ np.array((0, 0, 31)), 1.0, coal=9)
+    t = np.linspace(0, 1, 24)
+    spark = np.array((21.0, 0, 18))
+    s.fuel_tube(spark - way * (13 * (1 - t))[:, None], np.interp(t, (0, 0.85, 1), (0.1, 1.3, 0.3)), back=0.9, line=0.8)
+    s.fuel_tube(spark - way * (30 * (1 - t))[:, None] + (0, 3, 0), np.interp(t, (0, 1), (0.3, 1.1)), back=0.45)
+    light(spark, 1.0e4, 2, BLOOD_RED)
+    s.lights((0, 0, 0), 55, 0.4, key=1.5)
+    s.straight_view(66)
+
+
+# the whip -------------------------------------------------------------------------------------------------------------------------------------
 
 
 def coil_of_embers():
