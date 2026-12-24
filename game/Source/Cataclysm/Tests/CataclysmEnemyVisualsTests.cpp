@@ -176,6 +176,31 @@ bool FCataclysmEnemyVisualsRowsTest::RunTest(const FString&)
 				 Row.Size == ECataclysmEnemyVisualSize::Made || Row.MadeSizeCm > 0.0f);
 		TestEqual(What + TEXT(": it stays for a time exactly when it stays"), Row.StaysSeconds > 0.0f, Row.Moment == EMoment::Stays);
 	}
+	// NONE IS HALF NEW: the old flare, glow and burst are drawn for each moment that has no row, and would stand beside the new ones.
+	const auto Has = [](FName Owner, FName Attack, EMoment Moment)
+	{
+		return FVisuals::Table().ContainsByPredicate([&](const FCataclysmEnemyVisual& Row)
+			{ return FName(Row.Owner) == Owner && FName(Row.Name) == Attack && Row.Moment == Moment; });
+	};
+	int32 Shots = 0;
+	for (const TPair<FName, ACataclysmEnemyCharacter*>& One : Creatures)
+	{
+		for (const FCataclysmEnemyAbility& Attack : One.Value ? One.Value->EnemyAbilities() : TArray<FCataclysmEnemyAbility>())
+		{
+			if (Attack.Shape != ECataclysmSkillShape::Projectile || !(Has(One.Key, Attack.Name, EMoment::Flight) || Has(One.Key, Attack.Name, EMoment::Strike)
+				|| Has(One.Key, Attack.Name, EMoment::LetGo) || Has(One.Key, Attack.Name, EMoment::WindUp)))
+			{
+				continue;
+			}
+			++Shots;
+			const FString What = One.Key.ToString() + TEXT(", ") + Attack.Name.ToString();
+			TestTrue(What + TEXT(": its shot has a look of its own"), Has(One.Key, Attack.Name, EMoment::Flight));
+			TestTrue(What + TEXT(": and so has its blow"), Has(One.Key, Attack.Name, EMoment::Strike));
+			TestTrue(What + TEXT(": and its wind-up, unless a warning on the floor says it"),
+					 !Attack.bDrawsNoMarker || Has(One.Key, Attack.Name, EMoment::WindUp));
+		}
+	}
+	TestTrue(TEXT("the three shots of Demonic's creatures were asked"), Shots >= 3);
 	return true;
 }
 

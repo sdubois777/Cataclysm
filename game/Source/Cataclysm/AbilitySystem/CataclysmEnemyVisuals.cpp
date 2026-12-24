@@ -30,6 +30,9 @@ namespace CataclysmEnemyVisualsFile
 		TEXT("Cataclysm.EnemyEffects"), 1,
 		TEXT("1: a creature's attack with effects of its own draws them. 0: it looks as every attack did before, to compare the two."));
 
+	/** `User.Floor` of every effect: how far below it the floor lies, in centimetres. */
+	const FName HeightAboveTheFloor = TEXT("Floor");
+
 	FCataclysmEnemyVisuals::FScopedTestAnswer* TestAnswer = nullptr;
 	bool bTestAnswerLoads = false;
 
@@ -190,7 +193,7 @@ namespace CataclysmEnemyVisualsFile
 		}
 		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(World, Spot.At, FloorZ))
 		{
-			Made->SetVariableFloat(TEXT("Floor"), static_cast<float>(Spot.At.Z) - FloorZ);
+			Made->SetVariableFloat(HeightAboveTheFloor, static_cast<float>(Spot.At.Z) - FloorZ);
 		}
 		Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 		Made->Activate(/*bReset=*/true);
@@ -589,7 +592,22 @@ void UCataclysmEnemyShotLook::TickComponent(float DeltaTime, ELevelTick TickType
 	}
 	const FVector Left = LeftOf(FromTheHand, static_cast<float>(FVector::Dist2D(Shot->StartedAt, Shot->GetActorLocation())));
 	SetRelativeLocation(Left);
-	if (Left.IsNearlyZero())
+	if (Shot->FlightSeconds > 0.0f)
+	{
+		// ONE THAT CLIMBS AND FALLS has its shadow under it, so its effects are told how high it is.
+		const FVector Here = GetComponentLocation();
+		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Here, FloorZ))
+		{
+			for (const TWeakObjectPtr<UNiagaraComponent>& One : Effects)
+			{
+				if (One.IsValid())
+				{
+					One->SetVariableFloat(CataclysmEnemyVisualsFile::HeightAboveTheFloor, static_cast<float>(Here.Z) - FloorZ);
+				}
+			}
+		}
+	}
+	else if (Left.IsNearlyZero())
 	{
 		SetComponentTickEnabled(false);
 	}

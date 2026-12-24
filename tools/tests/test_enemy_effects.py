@@ -56,10 +56,35 @@ def test_the_table_names_each_effect_the_script_builds():
 def test_the_two_fireballs_can_be_told_apart():
     """The owner's pick of 2026-12-23: the Succubus's is dark red with black smoke, the Sentinel's a bright orange lump."""
     soulfire, siege = ENEMIES.SYSTEMS["NS_Soulfire_Flight"], ENEMIES.SYSTEMS["NS_SiegeBolt_Flight"]
-    assert soulfire["Smoke"]["colour"] == ENEMIES.SOOT and soulfire["Smoke"]["life"][1] > 1.5 * siege["Haze"]["life"][1]
-    assert not [name for name, spec in soulfire.items() if ENEMIES.FIRE in spec["colour"].replace(ENEMIES.DEEP, "").replace(ENEMIES.WHITE, "")]
+    assert soulfire["Smoke"]["colour"] == ENEMIES.SOOT and not [name for name, spec in siege.items() if spec.get("material") == "MI_FX_Smoke"]
+    # A THIN YELLOW RIM round the white heart is all of it that is not dark red.
+    assert [name for name, spec in soulfire.items() if ENEMIES.FIRE in spec["colour"].replace(ENEMIES.DEEP, "").replace(ENEMIES.WHITE, "")] == ["Rim"]
+    assert soulfire["Rim"]["wide"][1] < 80 and soulfire["Heart"]["wide"][1] < 50
     assert not [name for name, spec in siege.items() if ENEMIES.DEEP in spec["colour"]]
-    assert siege["Lump"]["material"] == "MI_FX_Chunk" and "falls" in siege["Drops"]
+    assert siege["Melt"]["material"] == "MI_FX_Chunk" and ENEMIES.SLAG in siege["Melt"]["colour"] and "falls" in siege["Drops"]
+
+
+def test_no_shot_wears_a_lamp_and_no_light_reddens_the_floor():
+    """The first films, 2026-12-23: a white point in front of Siege Bolt, and a red disc of light under Soulfire like a warning."""
+    assert not [name for name, spec in ENEMIES.SYSTEMS["NS_SiegeBolt_Flight"].items() if ENEMIES.WHITE in spec["colour"]]
+    for system in ("NS_Soulfire_Flight", "NS_SiegeBolt_Flight", "NS_Mortar_Flight"):
+        for name, spec in ENEMIES.SYSTEMS[system].items():
+            assert "light" not in spec or (spec["light"] <= 300.0 and float(re.search(r"\* (\d+\.\d+)$", spec["colour"])[1]) <= 8.0), (system, name)
+
+
+def test_what_burns_in_the_hand_is_gone_a_tenth_of_a_second_after_the_throw():
+    hand = ENEMIES.SYSTEMS["NS_Soulfire_Gather"]
+    assert hand["Flames"]["life"][1] <= 0.1
+    assert max(spec["life"][1] for spec in hand.values() if "burst" in spec) <= 0.56
+
+
+def test_the_mortar_leaves_nothing_burning():
+    """The approved page: a black ball of burning pitch, one pale yellow flash, thick smoke."""
+    strike, flight = ENEMIES.SYSTEMS["NS_Mortar_Strike"], ENEMIES.SYSTEMS["NS_Mortar_Flight"]
+    dark = (ENEMIES.SOOT, ENEMIES.PITCH)
+    assert max(spec["life"][1] for spec in strike.values() if spec["colour"] not in dark) <= 0.25
+    assert not [name for name, spec in strike.items() if spec.get("floor") or "rate" in spec]
+    assert flight["Pitch"]["colour"] == ENEMIES.PITCH and flight["Shadow"]["floor"] and "User.Floor" in flight["Shadow"]["size"]
 
 
 def test_the_bursting_barrel_harms_nobody_and_is_soon_gone():

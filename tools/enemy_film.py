@@ -6,7 +6,8 @@
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. It opens no window
 and makes no sound, and refuses to start while somebody plays, because both would lose speed.
-`CataclysmEnemyFilm.cpp` says what each scene shows. `--dungeon` films in a dungeon room instead of on the test map.
+`CataclysmEnemyFilm.cpp` says what each scene shows. `--dungeon` films in a dungeon room instead of on the test map, on
+the stone of the films. `--ground` paints the test map in one colour; without it the films show the engine's grey squares.
 The game quits by itself, and only a game this script started is ever ended by it. Then `ffmpeg` joins the pictures of each scene into one
 silent MP4 in `<folder>/films`, and `<folder>/sheets` gets twelve pictures of each on one sheet.
 
@@ -24,16 +25,18 @@ from effect_shots import EDITOR, outside_the_repository
 from PIL import Image, ImageDraw
 
 MAP, DUNGEON = "/Game/Maps/L_Sandbox", "/Game/Maps/L_Dungeon"
-SCENES = ("soulfire", "siege", "both", "crowd", "soulfire_near", "siege_near")
+SCENES = ("soulfire", "siege", "backfires", "both", "crowd", "soulfire_near", "siege_near")
 SIZE, SIZE_OF_THE_MEASUREMENT = (1920, 1080), (2560, 1440)
 PICTURES_A_SECOND = 30
+#: The films' own floor and walls, for the dungeon (`tools/generate_film_stone.py`).
+STONE = "-CataclysmEnemyFilmFloor=/Game/Film/M_Film_Floor.M_Film_Floor -CataclysmEnemyFilmWalls=/Game/Film/M_Film_Wall.M_Film_Wall "
 MOST_SECONDS = 2700.0
 
 
 def play(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], ground: str, size: tuple[int, int], where: str = MAP) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "film.log"
-    painted = f"-CataclysmEnemyFilmGround={ground} " if ground else ""
+    painted = STONE if where == DUNGEON else f"-CataclysmEnemyFilmGround={ground} " if ground else ""
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {where} -game -RenderOffscreen -windowed -ForceRes -ResX={size[0]} -ResY={size[1]} '
         # A FILM WAITS for what it shows; the game does not, and would leave out the first attack's (`FCataclysmReadyAssets`).

@@ -23,9 +23,12 @@ namespace CataclysmEnemyVisualRows
 		constexpr const TCHAR* Soulfire = TEXT("Soulfire");
 		constexpr const TCHAR* Sentinel = TEXT("Corrupted_Sentinel");
 		constexpr const TCHAR* SiegeBolt = TEXT("Siege Bolt");
+		constexpr const TCHAR* Mortar = TEXT("Brimstone Mortar");
 
 		/** Both shots strike everything within this of where they stop. */
 		constexpr float ShotStrikesCm = 50.0f;
+		/** The mortar's circle. */
+		constexpr float MortarStrikesCm = 300.0f;
 
 		const FCataclysmEnemyVisual Rows[] = {
 			{Succubus, Soulfire, EMoment::WindUp, CATACLYSM_ENEMY_EFFECT("NS_Soulfire_Gather"), EPlace::LeftPalm, ESize::Made, 0.0f, HandsAtOnce},
@@ -36,6 +39,10 @@ namespace CataclysmEnemyVisualRows
 			{Sentinel, SiegeBolt, EMoment::LetGo, CATACLYSM_ENEMY_EFFECT("NS_SiegeBolt_Fire"), EPlace::Muzzle, ESize::Made, 0.0f, HandsAtOnce},
 			{Sentinel, SiegeBolt, EMoment::Flight, CATACLYSM_ENEMY_EFFECT("NS_SiegeBolt_Flight"), EPlace::Muzzle, ESize::Made, 0.0f, ShotsAtOnce},
 			{Sentinel, SiegeBolt, EMoment::Strike, CATACLYSM_ENEMY_EFFECT("NS_SiegeBolt_Strike"), EPlace::Middle, ESize::Radius, ShotStrikesCm, StrikesAtOnce},
+			// NOTHING FOR ITS WIND-UP: the warning on the floor says it.
+			{Sentinel, Mortar, EMoment::LetGo, CATACLYSM_ENEMY_EFFECT("NS_Mortar_Fire"), EPlace::Muzzle, ESize::Made, 0.0f, HandsAtOnce},
+			{Sentinel, Mortar, EMoment::Flight, CATACLYSM_ENEMY_EFFECT("NS_Mortar_Flight"), EPlace::Muzzle, ESize::Made, 0.0f, ShotsAtOnce},
+			{Sentinel, Mortar, EMoment::Strike, CATACLYSM_ENEMY_EFFECT("NS_Mortar_Strike"), EPlace::Middle, ESize::Radius, MortarStrikesCm, StrikesAtOnce},
 			// ITS BARREL BURSTS, in one of its deaths. Only its own body has this movement, `tools/models/sentinel_clips.py`.
 			{Sentinel, TEXT("Death_Backfires"), EMoment::Dies, CATACLYSM_ENEMY_EFFECT("NS_Sentinel_Backfires"), EPlace::Muzzle, ESize::Made, 0.0f, DeathsAtOnce},
 		};

@@ -10,8 +10,11 @@
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/MeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -93,6 +96,7 @@ namespace CataclysmEnemyFilm
 		return {
 			{TEXT("soulfire"), {{Succubus, FVector2D(120.0, -620.0)}}, 8.0f},
 			{TEXT("siege"), {{Sentinel, FVector2D(120.0, -680.0)}}, 8.0f},
+			{TEXT("backfires"), {{Sentinel, FVector2D(60.0, -380.0)}}, 5.0f},
 			{TEXT("both"), {{Succubus, FVector2D(60.0, -620.0)}, {Sentinel, FVector2D(60.0, 680.0)}}, 8.0f},
 			{TEXT("crowd"), Crowd, 6.0f},
 			{TEXT("soulfire_near"), {{Succubus, FVector2D(60.0, -330.0)}}, 5.0f},
@@ -100,6 +104,9 @@ namespace CataclysmEnemyFilm
 			{TEXT("cost"), Ten, 72.0f},
 		};
 	}
+
+	/** When the one of `backfires` dies. ITS BODY FALLS IN ANY OF ITS DEATHS: the one this effect belongs to is its own new body's. */
+	constexpr float BackfiresAtSeconds = 1.0f;
 
 	/** One phase of `cost` lasts this long, and its first second is not counted: what the last one drew is still there. */
 	constexpr float PhaseSeconds = 3.0f;
@@ -175,6 +182,55 @@ namespace CataclysmEnemyFilm
 		return FCString::Strcmp(Scene.Name, TEXT("cost")) == 0;
 	}
 
+	/** A stone of one colour. */
+	UMaterialInstanceDynamic* Painted(UWorld& World, const FString& Colour)
+	{
+		UMaterialInterface* const Stone = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone"));
+		UMaterialInstanceDynamic* const Made = Stone ? UMaterialInstanceDynamic::Create(Stone, &World) : nullptr;
+		if (Made)
+		{
+			Made->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Colour)));
+		}
+		return Made;
+	}
+
+	/** The one who stands for the player is dark grey: white, it was the brightest thing in every picture. */
+	void PaintThePlayer(ACataclysmPlayerCharacter& Player, UWorld& World)
+	{
+		UMaterialInstanceDynamic* const Made = Painted(World, TEXT("4A4B4E"));
+		Player.ForEachComponent<USkeletalMeshComponent>(false, [Made](USkeletalMeshComponent* Mesh)
+		{
+			for (int32 Slot = 0; Made && Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				Mesh->SetMaterial(Slot, Made);
+			}
+		});
+	}
+
+	/** Lays the material a word of the command names on these parts of the dungeon. */
+	bool Dress(const TCHAR* Word, std::initializer_list<UMeshComponent*> Parts)
+	{
+		FString Path;
+		if (!FParse::Value(FCommandLine::Get(), Word, Path))
+		{
+			return true;
+		}
+		UMaterialInterface* const Stone = LoadObject<UMaterialInterface>(nullptr, *Path);
+		if (!Stone)
+		{
+			Quit(false, FString::Printf(TEXT("%s is not there"), *Path));
+			return false;
+		}
+		for (UMeshComponent* const Part : Parts)
+		{
+			for (int32 Slot = 0; Part && Slot < Part->GetNumMaterials(); ++Slot)
+			{
+				Part->SetMaterial(Slot, Stone);
+			}
+		}
+		return true;
+	}
+
 	void PaintTheGround(UWorld& World)
 	{
 		FString Colour;
@@ -182,14 +238,12 @@ namespace CataclysmEnemyFilm
 		{
 			return;
 		}
-		UMaterialInterface* const Stone = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone"));
-		UMaterialInstanceDynamic* const Made = Stone ? UMaterialInstanceDynamic::Create(Stone, &World) : nullptr;
+		UMaterialInstanceDynamic* const Made = Painted(World, Colour);
 		if (!Made)
 		{
 			Quit(false, TEXT("there is no stone to paint the ground with"));
 			return;
 		}
-		Made->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Colour)));
 		for (TActorIterator<AActor> It(&World); It; ++It)
 		{
 			if (!It->IsA<APawn>() && !It->GetOwner())
@@ -379,6 +433,13 @@ namespace CataclysmEnemyFilm
 				Run.Middle = bInADungeon
 					? OpenGround(*GameMode->CurrentFloor) + FVector(0.0, 0.0, Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0)
 					: Player->GetActorLocation();
+				PaintThePlayer(*Player, *World);
+				if (bInADungeon)
+				{
+					const ACataclysmDungeonFloor& Floor = *GameMode->CurrentFloor;
+					return Dress(TEXT("-CataclysmEnemyFilmFloor="), {Floor.Ground, Floor.ChamberGround})
+						&& Dress(TEXT("-CataclysmEnemyFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
+				}
 				PaintTheGround(*World);
 				return true;
 			}
@@ -420,6 +481,17 @@ namespace CataclysmEnemyFilm
 		const int32 ASecond = IsNear(Scene) ? 90 : 60;
 		const int32 APicture = IsNear(Scene) ? 1 : 2;
 		const int32 Last = FMath::RoundToInt(Scene.Seconds * ASecond);
+		if (FCString::Strcmp(Scene.Name, TEXT("backfires")) == 0 && Run.Frame == FMath::RoundToInt(BackfiresAtSeconds * ASecond))
+		{
+			for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& One : Run.Staged)
+			{
+				if (One.IsValid())
+				{
+					FCataclysmEnemyVisuals::PlayDeath(*One, TEXT("Death_Backfires"));
+					One->HandleDeath();
+				}
+			}
+		}
 		if (Run.Frame < Last)
 		{
 			if (IsCost(Scene))
