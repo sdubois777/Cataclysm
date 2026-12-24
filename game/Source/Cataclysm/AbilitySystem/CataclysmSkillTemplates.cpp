@@ -11434,9 +11434,11 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		}
 	}
 
-	if (Params.Terrain.IsEmpty())
+	// Every self buff in the game but Groundbreaker, at the cost of a string test; AND SHIELD WALL, whose wall its cast raises
+	// (`RaiseItsWall`). Until 2026-12-24 each blow landed while that stood raised one more: none to be seen for the straight wall,
+	// which had no length, and with the row that bends it half a ring of shields round every enemy struck.
+	if (Params.Terrain.IsEmpty() || ACataclysmTerrain::KindFromCell(Params.Terrain) == ECataclysmTerrainKind::Wall)
 	{
-		// Every self buff in the game but Groundbreaker. It costs a string test.
 		return;
 	}
 
@@ -11447,7 +11449,7 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 	// metres and is more than a fissure's own two metre radius.
 	//
 	// A CIRCLE, SO BOTH ENDS ARE THAT POINT. A wall is the only kind whose ends
-	// differ and no self buff leaves one.
+	// differ, and no blow leaves one.
 	//
 	// UNLESS A ROW RUNS IT AS A CRACK IN THE DIRECTION OF THE BLOW: "Groundbreaker's fissures run as 5 meter cracks in the
 	// direction of your blow instead of 2 meter patches" (DEM-HAM-P-3, accepted 2026-12-12). The direction is from the

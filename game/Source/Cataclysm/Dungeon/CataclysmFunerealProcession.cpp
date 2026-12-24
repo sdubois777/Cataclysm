@@ -632,6 +632,13 @@ void ACataclysmFunerealProcession::StepReturning(float Seconds)
 	}
 }
 
+float ACataclysmFunerealProcession::LowestOf(const UStaticMesh& Model)
+{
+	// WITHOUT THE ROOM ROUND IT: the models of the skills' looks, and the coffin with them, have some metres added to their box on every
+	// side, so that they are drawn at the edge of the screen. Read with it, the coffin hung 12 metres in the air when it was set down.
+	return static_cast<float>(Model.GetBoundingBox().Min.Z + Model.GetNegativeBoundsExtension().Z);
+}
+
 float ACataclysmFunerealProcession::CarriedAtCm() const
 {
 	const UStaticMesh* Drawn = CoffinLook->GetStaticMesh();
@@ -641,7 +648,7 @@ float ACataclysmFunerealProcession::CarriedAtCm() const
 	}
 	// THE MODEL'S NOUGHT IS THE MIDDLE OF ITS POLES, which is where the hands are.
 	return BodyHeightCm * ProcessionHandShare
-		+ static_cast<float>(Drawn->GetBoundingBox().Min.Z * CoffinLook->GetRelativeScale3D().Z);
+		+ LowestOf(*Drawn) * static_cast<float>(CoffinLook->GetRelativeScale3D().Z);
 }
 
 void ACataclysmFunerealProcession::DrawTheCoffin(float Seconds)
@@ -653,7 +660,7 @@ void ACataclysmFunerealProcession::DrawTheCoffin(float Seconds)
 	{
 		// ITS LOWEST POINT AT THAT HEIGHT, wherever the model's own middle is.
 		CoffinLook->SetRelativeLocation(
-			FVector(0.0, 0.0, LiftCm - Drawn->GetBoundingBox().Min.Z * CoffinLook->GetRelativeScale3D().Z));
+			FVector(0.0, 0.0, LiftCm - LowestOf(*Drawn) * CoffinLook->GetRelativeScale3D().Z));
 	}
 	if (Coffin.IsValid() && Phase != ECataclysmProcessionPhase::CoffinAlone && Phase != ECataclysmProcessionPhase::Broken)
 	{

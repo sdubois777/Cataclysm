@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
@@ -73,6 +74,12 @@ namespace CataclysmSkillLooksAreaTest
 			Held.Base = FName(*(TEXT("Weapon_") + Weapon));
 			Held.DamageTypes = {FName(*DamageType)};
 			FCataclysmItem Off, AlsoOff;
+			if (Weapon == TEXT("Shield"))
+			{
+				// BESIDE A SWORD, which adds nothing to the area: a shield alone has no damage, so nobody it strikes loses anything.
+				Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon2, Off, AlsoOff);
+				Held.Base = TEXT("Weapon_Sword");
+			}
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			FCataclysmItem Helm;
 			Helm.Base = FName(TEXT("Head_Helm"));
@@ -271,17 +278,21 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				++Circles;
 				// An aura and a summons reach as far as their radius too. What makes terrain is as large as that.
 				const bool bByItsRadius = Reach > 0.0f && (bStrike || bMoves || bThrows || Skill->Params.TerrainSizeCm <= 0.0f);
-				const float Should = bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
+				// A SHOT THAT STOPS AT THE FIRST IT MEETS is as wide as any shot; the row's radius is then its burst where it stops.
+				const bool bStopsAtTheFirst = bThrows && One.Moment == ECataclysmVisualMoment::Flight && Skill->Params.Pierce <= 0;
+				const float Should = bStopsAtTheFirst ? ACataclysmProjectile::DefaultBodyRadiusCm
+					: bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
 				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
 			}
 			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
 			{
 				++Terrains;
-				const float Should = Skill->Params.TerrainSizeCm * Area;
 				const double Long = FVector::Dist2D(It->GetActorLocation(), It->FarEnd);
 				const bool bRidge = Skill->Params.Terrain == TEXT("Wall");
 				Ridges += bRidge ? 1 : 0;
+				// SHIELD WALL IS NO AREA and stays as long as it is.
+				const float Should = Skill->Params.TerrainSizeCm * (bRidge && !bGrows ? 1.0f : Area);
 				TestEqual(*(What + TEXT(": THE TERRAIN IT LEAVES")), bRidge ? static_cast<float>(Long) : It->RadiusCm, Should, Should * 0.02f);
 			}
 			for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
@@ -295,7 +306,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 	// THE CONTROL: this test looked at each kind.
 	TestTrue(*FString::Printf(TEXT("effects %d, terrains %d of them ridges %d, burning grounds %d, enemies placed %d times"), Circles, Terrains,
 							  Ridges, Grounds, Probed),
-			 Circles >= 30 && Terrains >= 12 && Ridges == 3 && Grounds >= 15 && Probed >= 27);
+			 Circles >= 30 && Terrains >= 12 && Ridges == 6 && Grounds >= 15 && Probed >= 27);
 	return true;
 }
 

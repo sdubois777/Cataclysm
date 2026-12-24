@@ -182,6 +182,9 @@ public:
 	const UStaticMeshComponent* CoffinDrawn() const { return CoffinLook; }
 
 private:
+	/** The lowest point of a model, from its nought and at its own size. */
+	static float LowestOf(const UStaticMesh& Model);
+
 	/** Whether they walk, or will again: they carry, fight or go back to the coffin. */
 	bool HasAWayToGo() const;
 

@@ -132,6 +132,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSwings.h"
 #include "Tests/CataclysmReadyUltimate.h"
+#include "StaticMeshResources.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Dungeon/CataclysmEnemyScore.h"
@@ -38786,6 +38787,22 @@ namespace CataclysmDungeonModifierEffectsTest
 		return Mode;
 	}
 
+	/** How high the lowest corner of what is drawn lies: its corners one by one, because the box round a model may have room added to it. */
+	double LowestCornerOf(const UStaticMeshComponent& Drawn)
+	{
+		double Lowest = TNumericLimits<double>::Max();
+		const UStaticMesh* const Model = Drawn.GetStaticMesh();
+		if (Model && Model->GetRenderData() && !Model->GetRenderData()->LODResources.IsEmpty())
+		{
+			const FPositionVertexBuffer& Corners = Model->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			for (uint32 Index = 0; Index < Corners.GetNumVertices(); ++Index)
+			{
+				Lowest = FMath::Min(Lowest, Drawn.GetComponentTransform().TransformPosition(FVector(Corners.VertexPosition(Index))).Z);
+			}
+		}
+		return Lowest;
+	}
+
 	/**
 	 * `Seconds` of the procession. A TEST'S WORLD MOVES NOBODY, so each bearer in its place is moved here as its brain would
 	 * walk it: straight towards `CoffinPlace` at the speed it was given.
@@ -38958,9 +38975,9 @@ bool FCataclysmProcessionWalksTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("nobody can hurt it"), Coffin->bCannotBeHurt);
 	TestTrue(TEXT("and nobody goes for it"), Coffin->IsNeverATarget());
-	// THE BOX THAT STANDS IN FOR ITS MODEL HANGS 1.2 METRES UP; one on the ground lies under 5 centimetres.
-	TestTrue(TEXT("it is carried above the ground"),
-			 Procession->CoffinDrawn()->Bounds.GetBox().Min.Z > Procession->GroundPlace().Z + 80.0);
+	// AT THE HANDS OF BODIES 3.6 METRES TALL: the box that stands in for its model hangs 1.2 metres up, and the model 1.6.
+	const double CarriedCm = LowestCornerOf(*Procession->CoffinDrawn()) - Procession->GroundPlace().Z;
+	TestTrue(FString::Printf(TEXT("it is carried above the ground (%.0f cm)"), CarriedCm), CarriedCm > 80.0 && CarriedCm < 200.0);
 	TestEqual(TEXT("the panel says so"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
 			  FString(TEXT("funereal procession: 6 bearers carry a coffin to the way out")));
 
@@ -39035,8 +39052,8 @@ bool FCataclysmProcessionFightsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("and it is solid now"), Through(Struck));
 	TestFalse(TEXT("and hostile"), Struck->TakesNoHostileAction());
 	WalkTheProcession(Procession, 1.0f);
-	TestTrue(TEXT("the coffin stands on the ground"),
-			 Procession->CoffinDrawn()->Bounds.GetBox().Min.Z < Procession->GroundPlace().Z + 5.0);
+	const double StandsCm = LowestCornerOf(*Procession->CoffinDrawn()) - Procession->GroundPlace().Z;
+	TestTrue(FString::Printf(TEXT("the coffin stands on the ground (%.0f cm)"), StandsCm), FMath::Abs(StandsCm) < 5.0);
 
 	// NOBODY TO FIGHT: THE BRAINS IN THIS WORLD HAVE CHOSEN NOBODY. Back at the coffin after ten seconds, and on.
 	const float Walked = Procession->WalkedCm();

@@ -494,7 +494,8 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 		TestTrue(*FString::Printf(TEXT("the table %s is there"), *File),
 				 !File.StartsWith(TEXT("/Game/Data/")) || FSoftObjectPath(File).TryLoad() != nullptr);
 	}
-	const FName Undrawn[] = {TEXT("War_Sword_Heavy"), NAME_None};
+	// NO SKILL THERE IS, because each gets its looks one day.
+	const FName Undrawn[] = {TEXT("Nobody_Nothing_Heavy"), NAME_None};
 	TestEqual(TEXT("a skill without looks of its own asks for none"), FCataclysmSkillVisuals::FilesOf(Undrawn).Num(), 0);
 	return true;
 }
@@ -821,8 +822,12 @@ bool FCataclysmSkillVisualsTwelveTest::RunTest(const FString&)
 	TestEqual(TEXT("FULL OF THIS BLOW'S, THE NEW ONE IS LEFT OUT"), End({9, 9, 9}, 3), static_cast<int32>(INDEX_NONE));
 	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
-		// THE TWO WHOSE HIT IS NOT ON MANY: one enemy at a time, and the user's own body.
+		// THOSE WHOSE HIT IS NOT ON MANY: one enemy at a time, the user's own body, and the one enemy that Blood and Iron strikes.
 		const FString Row(Visual.SkillRow);
+		if (Row == TEXT("War_All_Aura"))
+		{
+			continue;
+		}
 		if ((Visual.Moment == EMoment::Hit || Visual.Moment == EMoment::Wound) && Row != TEXT("Demonic_Dagger_Ultimate")
 			&& Row != TEXT("Demonic_Dagger_Support"))
 		{
