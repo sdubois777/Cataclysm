@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
@@ -12,6 +13,7 @@
 #include "AbilitySystem/CataclysmCurseSpread.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -843,6 +845,7 @@ bool FCataclysmLooksBuriedTest::RunTest(const FString&)
 		TestTrue(TEXT("at its body"), FVector::Dist2D(In[0].At, Host->GetActorLocation()) < M);
 	}
 	TestEqual(TEXT("CONTROL: it has torn free of nobody"), AskedAt(Answer, EMoment::TornFree).Num(), 0);
+	const int32 Bursts = UCataclysmImpactEffect::TimesAsked;
 	TestTrue(TEXT("set-up: the first dies"), UCataclysmSkillEffects::MarkDead(Host));
 	const auto Torn = AskedAt(Answer, EMoment::TornFree);
 	if (TestEqual(TEXT("**IT TEARS FREE ALONG THE LINE TO THE NEXT**"), Torn.Num(), 1))
@@ -852,6 +855,7 @@ bool FCataclysmLooksBuriedTest::RunTest(const FString&)
 	}
 	const auto Hits = AskedAt(Answer, EMoment::Hit);
 	TestTrue(TEXT("its blow is seen on the second"), Hits.Num() == 1 && Hits[0].Body.Get() == Next);
+	TestEqual(TEXT("**AND NOT AS THE GENERAL BURST TOO**"), UCataclysmImpactEffect::TimesAsked, Bursts);
 	In = AskedAt(Answer, EMoment::Buried);
 	if (TestEqual(TEXT("**AND IT IS SEEN IN THE SECOND**"), In.Num(), 2))
 	{
@@ -1155,6 +1159,8 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 		return false;
 	}
 	const FGameplayTagContainer Heavy(FGameplayTag::RequestGameplayTag(TEXT("Slot.Heavy")));
+	const ACataclysmEnemyCharacter* const InReach = EnemyAt(World, FVector(2.0f * M, 0.0f, 0.0f));
+	int32 Bursts = 0;
 	const FName Dealt(TEXT("hit_dealt"));
 	const auto After = [&](ECataclysmNearbyAction Kind, float Metres, const FGameplayTagContainer& Named)
 	{
@@ -1167,16 +1173,27 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 		Action.RequiredTags = Named;
 		User.System->SetPoolActions({Action});
 		Answer.Asked.Reset();
+		const int32 Before = UCataclysmImpactEffect::TimesAsked;
 		User.System->ActOnEvent(Dealt, &Heavy, 100.0f);
+		Bursts = UCataclysmImpactEffect::TimesAsked - Before;
+	};
+	const auto ItsOwnHitAlone = [&](const TCHAR* What)
+	{
+		const auto Hits = AskedOf(Answer, TEXT("War_Sword_Heavy"), EMoment::Hit);
+		TestTrue(What, Hits.Num() == 1 && Hits[0].Body.Get() == InReach);
+		TestEqual(TEXT("**AND NO GENERAL BURST BESIDES**"), Bursts, 0);
 	};
 	After(ECataclysmNearbyAction::SmiteByHit, 4.0f, FGameplayTagContainer());
 	TestEqual(TEXT("CONTROL: a row that names no slot shows nothing"), Answer.Asked.Num(), 0);
+	TestEqual(TEXT("CONTROL: but the general burst on whom it strikes"), Bursts, 1);
 	After(ECataclysmNearbyAction::SmiteByHit, 4.0f, Heavy);
+	ItsOwnHitAlone(TEXT("**THE CIRCLE'S BLOW SHOWS THE SKILL'S OWN HIT**"));
 	if (TestEqual(TEXT("**ALL ROUND, AS ANY OF WAR'S STRIKES LOOKS**"), AskedAt(Answer, EMoment::AllRound).Num(), 1))
 	{
 		TestEqual(TEXT("as far as it reaches"), Answer.Asked[0].DrawnCm, 4.0f * M, 0.1f);
 	}
 	After(ECataclysmNearbyAction::SmiteLineByHit, 6.0f, Heavy);
+	ItsOwnHitAlone(TEXT("**AND THE LINE'S**"));
 	if (TestEqual(TEXT("**AND ALONG A LINE**"), AskedAt(Answer, EMoment::LineAhead).Num(), 1))
 	{
 		TestEqual(TEXT("as long as it is"), Answer.Asked[0].DrawnCm, 6.0f * M, 0.1f);
@@ -1434,10 +1451,14 @@ bool FCataclysmLooksAddedStepTest::RunTest(const FString&)
 		const FGameplayTagContainer Killed(FGameplayTag::RequestGameplayTag(TEXT("Slot.Movement")));
 		User.System->ActOnEvent(Action.Event, &Killed, 0.0f);
 	};
+	int32 Bursts = UCataclysmImpactEffect::TimesAsked;
 	Kills(FGameplayTagContainer());
 	TestEqual(TEXT("CONTROL: a row that names no slot shows nothing"), Answer.Asked.Num(), 0);
 	TestTrue(TEXT("CONTROL: and yet it stepped"), FVector::Dist2D(User.Character->GetActorLocation(), Start) > M);
+	TestEqual(TEXT("CONTROL: its blow shows the general burst"), UCataclysmImpactEffect::TimesAsked - Bursts, 1);
+	Bursts = UCataclysmImpactEffect::TimesAsked;
 	Kills(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Slot.Movement"))));
+	TestEqual(TEXT("**AND THE SKILL'S BLOW DOES NOT SHOW THAT BESIDES ITS OWN**"), UCataclysmImpactEffect::TimesAsked - Bursts, 0);
 	const auto Ways = AskedOf(Answer, Lunge, EMoment::Way);
 	if (TestEqual(TEXT("**THE STEP IS SEEN**"), Ways.Num(), 1))
 	{
@@ -2521,6 +2542,36 @@ bool FCataclysmLooksThrownImpTest::RunTest(const FString&)
 		TestEqual(TEXT("as wide as it strikes"), Bursts[0].DrawnCm, 3.0f * M, 1.0f);
 	}
 	TestEqual(TEXT("and an imp rises"), Scene.At(EMoment::Rises).Num(), 1);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSpentBallTest, "Cataclysm.SkillLooksShapes.AStaffsBallGoesOutWhereItsWayEndsUnlessItStruckSomebody")
+
+/** The basic attack's use is over as the ball leaves the hand, so nothing of the use is there to show how the ball ends. */
+bool FCataclysmLooksSpentBallTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Basic = TEXT("Demonic_Staff_Basic");
+	for (const bool bStrikes : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Give(Answer, Basic, {EMoment::Flight, EMoment::Hit, EMoment::Arrive}, ESize::Body);
+		FUser User(World, TEXT("Staff"));
+		ACataclysmEnemyCharacter* const Enemy = bStrikes ? EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f)) : nullptr;
+		if (!TestTrue(TEXT("set-up: the staff's basic attack is used"), User.System && UCataclysmBasicAttack::Swing(User.System, Enemy)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestEqual(TEXT("set-up: one ball flies"), AskedOf(Answer, Basic, EMoment::Flight).Num(), 1);
+		Fly(World, 5.0f);
+		TestEqual(bStrikes ? TEXT("**ONE THAT STRIKES SHOWS ITS BLOW**") : TEXT("one that strikes nobody shows no blow"),
+				  AskedOf(Answer, Basic, EMoment::Hit).Num(), bStrikes ? 1 : 0);
+		TestEqual(bStrikes ? TEXT("and does not go out a second time") : TEXT("**IT GOES OUT WHERE ITS WAY ENDED**"),
+				  AskedOf(Answer, Basic, EMoment::Arrive).Num(), bStrikes ? 0 : 1);
+	}
 	return true;
 }
 

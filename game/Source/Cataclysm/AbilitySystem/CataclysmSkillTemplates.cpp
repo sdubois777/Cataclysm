@@ -19203,14 +19203,29 @@ void UCataclysmAuraSkill::DrawItsRings()
 	AActor* const OnTheEnemy = Host.Get();
 	AActor* const Carrier = !bSetOnAnEnemy ? (MinionHost.IsValid() ? MinionHost.Get() : Self)
 		: OnTheEnemy && !UCataclysmSkillEffects::IsDead(OnTheEnemy) ? OnTheEnemy : nullptr;
-	TArray<AActor*> Carriers = FollowersWithARing();
+	// AS MANY AS ARE SEEN AT ONCE, the carrier's own first and then who has one: one more would end the oldest, which would begin again at the next
+	// pulse and end another.
+	const int32 Most = FCataclysmSkillVisuals::MostAtOnce(LooksAs(), ECataclysmVisualMoment::While);
+	TArray<AActor*> Carriers;
 	if (Carrier)
 	{
-		Carriers.AddUnique(Carrier);
+		Carriers.Add(Carrier);
 	}
+	const TArray<AActor*> Followers = FollowersWithARing();
+	for (const bool bHasOne : {true, false})
+	{
+		for (AActor* const Follower : Followers)
+		{
+			if (Carriers.Num() < Most && RingsDrawn.Contains(Follower) == bHasOne)
+			{
+				Carriers.AddUnique(Follower);
+			}
+		}
+	}
+	// WHAT IS NOT SEEN ANY MORE IS NOT KEPT AS DRAWN: another skill's or another player's may have ended it.
 	for (auto It = RingsDrawn.CreateIterator(); It; ++It)
 	{
-		if (!Carriers.Contains(It.Key().Get()))
+		if (!Carriers.Contains(It.Key().Get()) || !FCataclysmSkillVisuals::IsAnySeen(It.Value()))
 		{
 			FCataclysmSkillVisuals::EndLasting(It.Value());
 			It.RemoveCurrent();
@@ -19220,11 +19235,15 @@ void UCataclysmAuraSkill::DrawItsRings()
 	{
 		if (!RingsDrawn.Contains(One))
 		{
-			RingsDrawn.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While,
-																	 nullptr, NAME_None, FVector::ZeroVector, ScaledRadiusCm()));
+			TArray<TWeakObjectPtr<UObject>> Began = FCataclysmSkillVisuals::BeginLasting(
+				One, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, nullptr, NAME_None, FVector::ZeroVector, ScaledRadiusCm());
+			if (FCataclysmSkillVisuals::IsAnySeen(Began))
+			{
+				RingsDrawn.Add(One, MoveTemp(Began));
+			}
 		}
 	}
-	if (!Carrier && RingAtAPlace.IsEmpty())
+	if (!Carrier && (RingAtAPlace.IsEmpty() || !FCataclysmSkillVisuals::IsAnySeen(RingAtAPlace)))
 	{
 		RingAtAPlace = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While,
 															 Centre, ScaledRadiusCm());

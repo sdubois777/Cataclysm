@@ -468,6 +468,16 @@ int32 FCataclysmSkillVisuals::HowManyToEnd(TConstArrayView<uint64> BeganInFrame,
 	return TooMany;
 }
 
+int32 FCataclysmSkillVisuals::MostAtOnce(FName SkillRow, ECataclysmVisualMoment Moment)
+{
+	int32 Fewest = MAX_int32;
+	for (const FCataclysmSkillVisual* Row : CataclysmSkillVisualsFile::RowsOf(SkillRow))
+	{
+		Fewest = Row->Moment == Moment ? FMath::Min(Fewest, Row->MostAtOnce) : Fewest;
+	}
+	return Fewest;
+}
+
 const TCHAR* const FCataclysmSkillVisuals::Device = TEXT("Device");
 const TCHAR* const FCataclysmSkillVisuals::AnyStrike = TEXT("AnyStrike");
 

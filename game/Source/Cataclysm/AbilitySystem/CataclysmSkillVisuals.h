@@ -315,6 +315,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static int32 HowManyToEnd(TConstArrayView<uint64> BeganInFrame, int32 MostAtOnce, uint64 ThisFrame);
 
+	/** How many of a skill's looks of a moment are seen at once, the fewest of its rows. No limit for one that has none. */
+	static int32 MostAtOnce(FName SkillRow, ECataclysmVisualMoment Moment);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 

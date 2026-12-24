@@ -1569,6 +1569,9 @@ public:
 	 */
 	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
 
+	/** And whom that landed on, with this skill's own `Hit`. Whoever deals it keeps the general burst off them. */
+	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const { DrawOnTheStruck(Struck, At); }
+
 	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
 	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;
 

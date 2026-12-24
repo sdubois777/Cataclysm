@@ -12681,6 +12681,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				// own hit, so each rolls its own critical strike and pays its own leech; the struck may die between.
 				const int32 Strikes = Action.bStrikeNearestNear ? FMath::Clamp(FMath::RoundToInt32(Action.EventValue), 1, 10)
 																: 1;
+				// SEEN AS THE SKILL THE ROW NAMES, and then without the general burst: the Lunge enchantment's second step.
+				const UCataclysmSkillTemplate* const SeenAs = Action.bDashToStrongestAndStrike ? SkillARowNames(Action) : nullptr;
+				const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(SeenAs && SeenAs->DrawsItsOwnEffects(), Struck);
 				for (int32 Strike = 0; Strike < Strikes && !UCataclysmSkillEffects::IsDead(Struck); ++Strike)
 				{
 					UCataclysmSkillEffects::ApplyHit(Self, Struck, Action.Percent, FGameplayTagContainer(), Delivery);
@@ -12689,13 +12692,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					UCataclysmAilments::ClearChanceSetBy(this);
 				}
-				// AND SEEN AS THE SKILL THE ROW NAMES: the Lunge enchantment's second step.
-				if (Action.bDashToStrongestAndStrike && IsValid(Struck))
+				if (SeenAs && IsValid(Struck))
 				{
-					if (const UCataclysmSkillTemplate* const Skill = SkillARowNames(Action))
-					{
-						Skill->DrawAnAddedStep(StepsFrom, *Struck);
-					}
+					SeenAs->DrawAnAddedStep(StepsFrom, *Struck);
 				}
 			}
 			continue;
@@ -15263,6 +15262,9 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 	{
 		return;
 	}
+	// WHOM ITS BLOWS LAND ON SHOWS THE HIT OF THE SKILL THE ROW NAMES, one that has looks of its own, and then not the general burst as well.
+	const UCataclysmSkillTemplate* const SeenAs = SkillARowNames(Action);
+	const bool bOwnLook = SeenAs && SeenAs->DrawsItsOwnEffects();
 	// AND ONE ALONG A LINE, sized the same way: Seismic Slam (the War trees' engine slice E2, 2026-11-27). Its own search,
 	// from the wearer along the way it faces, 2 metres wide; nothing below is asked of it.
 	if (Action.Nearby == ECataclysmNearbyAction::SmiteLineByHit)
@@ -15278,9 +15280,20 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		// DELIVERED AS A SHARE OF A BLOW, so what the first hit already counted is not counted again. See
 		// `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 		const FCataclysmHitDelivery NotTheWeaponsOwnBlow = ActOnNearbyNotTheWeaponsOwnBlowDelivery();
+		TArray<AActor*> SeenStruck;
 		for (AActor* Other : UCataclysmTargeting::FindEnemiesInLine(World, Self, Start, End, /*HalfWidthCm=*/100.0f))
 		{
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, NotTheWeaponsOwnBlow);
+			const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Other);
+			FCataclysmDamageResult Resolved;
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, NotTheWeaponsOwnBlow, &Resolved);
+			if (bOwnLook && Resolved.Landed() > 0.0f)
+			{
+				SeenStruck.Add(Other);
+			}
+		}
+		if (bOwnLook)
+		{
+			SeenAs->DrawWhomAnAddedStrikeHit(SeenStruck, Start);
 		}
 		return;
 	}
@@ -15319,14 +15332,31 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		DrawAnAddedStrikeOf(Action, Here, Here + Self->GetActorForwardVector() * RadiusCm, RadiusCm, /*bAlongALine=*/false);
 	}
 
+	TArray<AActor*> SeenStruck;
+	ON_SCOPE_EXIT
+	{
+		if (!SeenStruck.IsEmpty())
+		{
+			SeenAs->DrawWhomAnAddedStrikeHit(SeenStruck, Self->GetActorLocation());
+		}
+	};
 	for (AActor* Other : Nearby)
 	{
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Other);
+		FCataclysmDamageResult Resolved;
+		ON_SCOPE_EXIT
+		{
+			if (bOwnLook && Resolved.Landed() > 0.0f)
+			{
+				SeenStruck.Add(Other);
+			}
+		};
 		if (bByRecentDamage)
 		{
 			// A DIRECT BLOW OF THE SHARE OF DAMAGE TAKEN ON EACH ONE, as the maximum health one below. War trees E3.
 			// NOT THE WEAPON'S OWN BLOW. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 			UCataclysmSkillEffects::ApplyDirectDamage(
-				Self, Other, ByRecentDamage, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
+				Self, Other, ByRecentDamage, ActOnNearbyNotTheWeaponsOwnBlowDelivery(), &Resolved);
 			continue;
 		}
 		if (bByMaximumHealth)
@@ -15334,7 +15364,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// A DIRECT BLOW OF THE SHARE OF MAXIMUM HEALTH ON EACH ONE, as the hit-sized one below. War trees E2.
 			// NOT THE WEAPON'S OWN BLOW. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 			UCataclysmSkillEffects::ApplyDirectDamage(
-				Self, Other, ByMaximumHealth, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
+				Self, Other, ByMaximumHealth, ActOnNearbyNotTheWeaponsOwnBlowDelivery(), &Resolved);
 			continue;
 		}
 		if (bByHit)
@@ -15343,7 +15373,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// struck one included: "all enemies within". ACT ON EVENT IS DEPTH ONE, so these blows fire none of the
 			// wearer's own rows, this one included.
 			// DELIVERED AS A SHARE OF A BLOW, as the line above is. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit, ActOnNearbyNotTheWeaponsOwnBlowDelivery(), &Resolved);
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::ArmourRemoved)
@@ -15364,7 +15394,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// is: "Smite ... a nova at 100% of weapon damage", the judgement of
 			// 2026-09-11. ACT ON EVENT IS DEPTH ONE, so these hits fire none of
 			// the wearer's own `hit_dealt` or `critical_strike` rows.
-			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent);
+			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent, FGameplayTagContainer(), FCataclysmHitDelivery(), &Resolved);
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::SmiteByArmour)
@@ -15382,7 +15412,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 				* UCataclysmSkillEffects::KeptUnderWitheredTouch(Self);
 			if (Amount > 0.0f)
 			{
-				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount);
+				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount, FCataclysmHitDelivery(), &Resolved);
 			}
 			continue;
 		}
