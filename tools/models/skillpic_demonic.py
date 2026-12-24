@@ -547,14 +547,14 @@ def basic_warhammer():
     foot = place + turn @ np.array((19.5, 0, 0))
     stone_floor((0, 0), (62, 44), foot[2] - 0.6, 5, 0.4, None, 0.4, 20.0)
     rng = np.random.default_rng(7)
-    for _ in range(22):
-        a = np.radians(rng.uniform(-10, 190))
-        far = rng.uniform(9, 26)
-        corners, faces = s.rock(rng, rng.uniform(0.5, 1.8))
-        thing = kit.new_mesh("chip", corners @ _rotation(rng.uniform(0, 360, 3)).T + foot + (far * np.cos(a), -4, far * 0.55 * abs(np.sin(a)) + 1), faces, smooth=False)
+    for _ in range(46):
+        a = np.radians(rng.uniform(-8, 188))
+        far = rng.uniform(9, 30)
+        corners, faces = s.rock(rng, rng.uniform(0.4, 1.0) + 1.5 * rng.uniform(0, 1) ** 3)
+        thing = kit.new_mesh("chip", corners @ _rotation(rng.uniform(0, 360, 3)).T + foot + (far * np.cos(a), rng.uniform(-13, 3), far * 0.62 * abs(np.sin(a)) + 1), faces, smooth=False)
         thing.data.materials.append(s.charred(5, 0, 0.1, (0.09, 0.08, 0.072), (0.28, 0.25, 0.23)))
-    a = np.linspace(0, 2 * np.pi, 40)
-    s.fuel_tube(np.stack((foot[0] + 17 * np.cos(a), foot[1] + 9 * np.sin(a), foot[2] + 2 + 0 * a), 1), 3.6 + 0 * a, back=0.9)
+    for x, y, high, wide, tall in ((15, -4, 5, 15, 9.5), (25, 2, 3, 13, 7), (-15, 0, 3, 11, 6.5), (6, -12, 1, 17, 5)):
+        s.cloud(foot + (x, y, high), (wide, wide * 0.8, tall), (0.62, 0.53, 0.44), 0.36, int(10 + x))
     s.lights((0, 0, 0), 70, 0.4, key=1.5)
     s.straight_view(72, (0, 0, 3), 17)
 
@@ -566,9 +566,11 @@ def basic_axe():
     middle = np.array((-31.0, 0, 6))
     weapon(shapes.axe(), frame(way, (np.sin(a), 0.25, -np.cos(a))), middle, 1.0, bright=2.6)
     rng = np.random.default_rng(3)
-    for reach in np.linspace(40, 54, 26):
-        # MANY THIN STREAKS of unequal length lie side by side: one broad one would be a flat band.
-        arc(middle + (0, 4 + rng.uniform(-2, 2), 0), reach + rng.normal(0, 0.4), rng.uniform(12, 62), rng.uniform(-13, -2), (0.03, 0.10 + 0.55 * rng.uniform(0, 1) ** 2), back=rng.uniform(0.3, 1.0), line=rng.uniform(0.0, 0.45))
+    # ONE BROAD SWEEP, thin where the chop began, and four lines in it, each of another length.
+    for reach, wide, much in ((46.5, 6.4, 0.16), (48.0, 4.4, 0.22), (49.6, 2.6, 0.34)):
+        arc(middle + (0, 5, 0), reach, 66, -10, (0.2, wide), back=much)
+    for reach, start, end, wide, much in ((52.6, 60, -5, 0.62, 0.55), (49.4, 30, -9, 0.34, 0.30), (45.6, 47, -7, 0.44, 0.38), (42.0, 17, -11, 0.30, 0.26)):
+        arc(middle + (0, 3, 0), reach + rng.normal(0, 0.4), start, end, (0.03, wide), back=0.5, line=much)
     s.lights((0, 0, 0), 65, 0.4, key=1.6)
     s.straight_view(78, (-1, 0, 0))
 

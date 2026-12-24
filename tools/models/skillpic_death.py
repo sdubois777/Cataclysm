@@ -629,7 +629,11 @@ def open_grave():
         a = np.radians(degrees)
         inward = np.array((-np.cos(a), -np.sin(a), down))
         turn = frame(inward, (-np.sin(a), np.cos(a), lean))
-        s.solid("coffin", g.coffin(98, 42, 27, True), g.old_wood(0.72, (1.30, 0.95, 0.66)), (0.5, 4), turn, np.array((np.cos(a) * out, np.sin(a) * out, high)))
+        # TURNED AS A THING and not corner by corner, so that the grain of its wood stays along its boards.
+        thing = s.solid("coffin", g.coffin(98, 42, 27, True), g.old_wood(0.85, (1.25, 0.95, 0.70), 14), (0.5, 4))
+        whole = np.eye(4)
+        whole[:3, :3], whole[:3, 3] = turn, (np.cos(a) * out, np.sin(a) * out, high)
+        thing.matrix_world = kit.Matrix(whole.tolist())
     g.light((0, 0, -60), 1.6e5, 24)
     g.cold_lights((0, 0, 0), 220, 2.2)
     kit.camera((0, -315, 285), (0, 4, -26), 31)

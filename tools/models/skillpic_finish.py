@@ -51,7 +51,7 @@ LOOKS = {
     "pyroclasm": {"back": ({"tall": 0.12, "tongue": 0.03, "way": (0.1, 1)},), "sparks": 90},
     "infernal_plunge": {"back": ({"tall": 0.32, "tongue": 0.045},), "front": ({"tall": 0.06, "tongue": 0.02},), "sparks": 50, "spread": 0.45},
     "basic_dagger": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 9, "spread": 0.25, "haze": (0.07, 0.020, 0.010)},
-    "basic_warhammer": {"back": (), "mist": ((0.27, 0.225, 0.18), 1.3, 0.035, 0.035), "sparks": 5, "spread": 0.2, "haze": (0.05, 0.022, 0.014)},
+    "basic_warhammer": {"back": (), "sparks": 5, "spread": 0.2, "haze": (0.05, 0.022, 0.014)},
     "basic_axe": {"torn": 0.5, "back": ({"tall": 0.06, "tongue": 0.02, "way": (0.3, 1)},), "sparks": 26, "spread": 0.3, "haze": (0.08, 0.020, 0.008)},
     "basic_fist": {"back": (), "front": ({"tall": 0.04, "tongue": 0.014},), "sparks": 8, "spread": 0.35, "haze": (0.07, 0.020, 0.010)},
     "basic_greataxe": {"torn": 0.6, "back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.6, 0.6)},), "ramp": fire.BLOOD, "sparks": 24, "spread": 0.3, "haze": (0.07, 0.014, 0.008)},

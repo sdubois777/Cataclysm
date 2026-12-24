@@ -564,9 +564,8 @@ def dent():
     x, y = s.grid((-46, -46), (46, 46), 0.5)
     black = kit.Nodes("still_slime")
     black.set(Base_Color=(0.0025, 0.0020, 0.0032), Roughness=0.16, Specular_IOR_Level=0.22)
-    s.ground(x, y, -35.0 + 0.25 * noise(np.stack((x, y, 0 * x), -1), 13, 2), black.material, fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
+    s.ground(x, y, -35.0 + 0 * x, black.material, fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
     light((-190, 10, 92), 3.4e6, 14, (0.90, 0.93, 1.0))
-    light((26, 40, -16), 1.6e4, 4, v.VIOLET)
     v.lights((0, 0, 0), 150, 0.7, 0.35, 0.12)
     s.straight_view(178, (0, 0, -8), 56)
 

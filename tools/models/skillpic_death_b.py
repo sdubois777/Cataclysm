@@ -407,7 +407,7 @@ def hungering_soul():
     rng = np.random.default_rng(5)
     way = _rotation((-7, 0, -9))   # its tail streams along its own +y, back into the wound; from the side its brow looks like a cap's peak
     face = wound + way @ np.array((0, -46.0, 0)) + (0, 0, -5)
-    g.put_face(way, face, 1.85, 1.0, g.ghostly(0.9), 30, rng)
+    g.put_face(way, face, 1.85, 1.0, g.ghostly(0.9), 30, rng, brow=False)
     for _ in range(16):
         # WHAT IT LEAVES BEHIND: thin threads of cold between the wound and the cloth.
         t = np.linspace(0, 1, 40)

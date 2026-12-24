@@ -158,6 +158,37 @@ def solid(name, field, material, rough=(0, 1.0), turn=None, place=(0, 0, 0), lay
     return thing
 
 
+def cloud(middle, half, colour, thick, seed=0):
+    """Dust that hangs in the air, lit by the scene's lights like any other thing. `half` is how far it reaches in x, y and z, `thick` how much of the light
+    one centimetre of it takes."""
+    corners = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    thing = kit.new_mesh("cloud", corners, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], smooth=False)
+    thing.location, thing.scale = middle, half
+    thing["cloud"] = True
+    n = kit.Nodes("cloud")
+    n.tree.nodes.remove(n.skin)
+    where = n.tree.nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    far = n.tree.nodes.new("ShaderNodeVectorMath")
+    far.operation = "LENGTH"
+    n.put(far.inputs[0], where)
+    lumps = n.tree.nodes.new("ShaderNodeTexNoise")
+    moved = n.tree.nodes.new("ShaderNodeVectorMath")
+    moved.operation = "ADD"
+    n.put(moved.inputs[0], where)
+    moved.inputs[1].default_value = (7.3 * seed, 3.1 * seed, 1.7 * seed)
+    for name, value in (("Vector", moved.outputs[0]), ("Scale", 1.9), ("Detail", 6), ("Roughness", 0.58), ("Distortion", 0.5)):
+        n.put(lumps.inputs[name], value)
+    inside = n.math("ADD", n.math("SUBTRACT", 0.72, far.outputs["Value"]), n.math("MULTIPLY", n.math("SUBTRACT", lumps.outputs[0], 0.5), 2.6))
+    dust = n.tree.nodes.new("ShaderNodeVolumePrincipled")
+    n.put(dust.inputs["Color"], colour)
+    n.put(dust.inputs["Anisotropy"], 0.1)
+    n.put(dust.inputs["Density"], n.math("MULTIPLY", n.fit(inside, 0.0, 0.5), thick))
+    n.tree.links.new(dust.outputs[0], n.end.inputs["Volume"])
+    thing.data.materials.append(n.material)
+    bpy.context.scene.cycles.volume_bounces = 3
+    return thing
+
+
 def pointing(way, roll=0.0):
     """A turn that takes +Z to `way`, after a roll about +Z."""
     way = np.array(way, float) / np.linalg.norm(way)
@@ -864,6 +895,8 @@ def main():
         form = seen(folder / f"{name}.exr", size)
         for k in only:
             k.hide_render = False
+        for k in scene.objects:
+            k.hide_render = bool(k.get("cloud")) or k.hide_render
         scene.cycles.samples, scene.cycles.use_denoising = 12, False
         scene.view_layers[0].material_override = fuel_paint()
         scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0

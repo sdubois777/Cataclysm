@@ -298,11 +298,11 @@ def coffin(long=95, wide=34, deep=22, closed=False):
     return f
 
 
-def old_wood(bright=1.0, tint=(1, 1, 1)):
-    """Grey rotten boards, their grain along z; `tint` makes them browner."""
+def old_wood(bright=1.0, tint=(1, 1, 1), grain=1.0):
+    """Grey rotten boards; `tint` makes them browner, and `grain` draws their marks out along z, that many times as long."""
     bright = np.multiply(bright, tint)
     n = kit.Nodes("old_wood")
-    fine, wide = n.noise(0.8, 7, 0.72), n.noise(6, 5, 0.6)
+    fine, wide = n.noise(0.8, 7, 0.72, (1, 1, 1 / grain)), n.noise(6, 5, 0.6, (1, 1, 1 / grain))
     c = n.mix((0.030, 0.026, 0.022) * bright, (0.135, 0.120, 0.100) * bright, n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
     c = n.mix(c, (0.27, 0.25, 0.22) * bright, n.math("MULTIPLY", s.worn_edge(n), 0.7))
     n.set(Base_Color=c, Roughness=0.9, Specular_IOR_Level=0.2, Normal=n.bump(n.math("ADD", fine, wide), 0.3))
@@ -321,7 +321,7 @@ def boards(outline_low, outline_high, count, rng, thick=1.6, gap=0.6):
 # faces ----------------------------------------------------------------------------------------------------------------------------------------
 
 
-def soul_face(scream=1.0):
+def soul_face(scream=1.0, brow=True):
     """A starved face, 26 cm tall, that looks to -y: deep sockets, sunken cheeks, the mouth open as far as `scream` says."""
     low = -8.5 - 6.5 * scream
     f = Field((-11, -13, low - 6), (11, 12, 15), 0.22)
@@ -330,7 +330,10 @@ def soul_face(scream=1.0):
     f.add(Cone((0, -4.2, -3), (0, -4.6, low), 4.3, 2.3), 2.2)
     for side in (-1, 1):
         f.add(Ball((side * 4.8, -5.2, -0.6), (2.0, 2.2, 1.3), (0, side * 18, side * 25)), 1.2)
-        f.add(Ball((side * 3.2, -8.2, 5.0), (2.9, 1.3, 0.95), (0, side * 16, 0)), 1.0)
+        if brow:
+            f.add(Ball((side * 3.2, -8.2, 5.0), (2.9, 1.3, 0.95), (0, side * 16, 0)), 1.0)
+        else:
+            f.add(Ball((side * 3.0, -5.6, 5.2), (3.2, 2.2, 1.6), (0, side * 16, 0)), 2.6)
         f.cut(Ball((side * 3.0, -9.6, 2.1), (2.25, 3.5, 2.1), (0, side * 14, 0)), 0.7)
         f.cut(Ball((side * 6.0, -6.0, -5.0), (1.9, 3.6, 3.4), (0, side * 14, 0)), 1.4)
         f.cut(Ball((side * 7.9, -2.0, 6.0), (1.5, 3.4, 3.0)), 1.6)
@@ -341,14 +344,14 @@ def soul_face(scream=1.0):
     return f
 
 
-def put_face(turn, place, big=1.0, scream=1.0, material=None, tail=0.0, rng=None):
-    """A face with a torn cloth behind it that streams along its own +y; `tail` is the cloth's length."""
+def put_face(turn, place, big=1.0, scream=1.0, material=None, tail=0.0, rng=None, brow=True):
+    """A face with a torn cloth behind it that streams along its own +y; `tail` is the cloth's length. Without `brow` nothing stands out over its eyes."""
     turn = np.asarray(turn, float)
     stuff = material or ghostly()
     def hollow(c):
         holes = [((side * 3.0, -9.6, 2.1), (2.25, 3.5, 2.1)) for side in (-1, 1)] + [((0, -9.4, -5.2 - 3.4 * scream), (2.0 + 0.7 * scream, 5.4, 1.0 + 3.7 * scream))]
         return {"hollow": np.clip((1.25 - np.min([np.linalg.norm((c - at) / size, axis=1) for at, size in holes], axis=0)) / 0.22, 0, 1)}
-    s.solid("face", soul_face(scream), stuff, (0.18, 2.2), turn * big, place, hollow)
+    s.solid("face", soul_face(scream, brow), stuff, (0.18, 2.2), turn * big, place, hollow)
     if tail:
         rng = rng or np.random.default_rng(1)
         for k in range(9):
