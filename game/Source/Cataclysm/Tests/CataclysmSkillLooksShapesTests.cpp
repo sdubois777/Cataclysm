@@ -3290,19 +3290,28 @@ bool FCataclysmLooksShotsEndTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillLooksShapesTest;
 	enum class EMeets { Nobody, AnEnemy, OneThatEvades };
-	TSet<FName> Rows;
-	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	// ASKED OF EVERY SKILL THERE IS, and of every kind of look: the table of effects alone does not name Wraith Knife, whose cloth is a model.
+	const UDataTable* const Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("set-up: the weapons' skills"), Skills))
 	{
-		if (Visual.Moment == EMoment::Arrive)
+		return false;
+	}
+	TArray<FName> Rows;
+	{
+		const FCataclysmSkillVisuals::FScopedTestAnswer AllLoads(true);
+		for (const FName Row : Skills->GetRowNames())
 		{
-			Rows.Add(FName(Visual.SkillRow));
+			if (FCataclysmSkillVisuals::HasFor(Row, EMoment::Arrive))
+			{
+				Rows.Add(Row);
+			}
 		}
 	}
 	int32 Wide = 0, Spots = 0, Piercing = 0;
 	for (const FName Row : Rows)
 	{
 		FCataclysmWeaponSkill Skill;
-		if (!UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Row, Skill)
+		if (!UCataclysmWeaponSkills::SkillOfRow(Skills, Row, Skill)
 			|| Skill.Shape != ECataclysmSkillShape::Projectile || Skill.Params.SpeedCmPerSecond <= 0.0f)
 		{
 			continue;
