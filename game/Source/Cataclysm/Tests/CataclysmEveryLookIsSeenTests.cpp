@@ -47,7 +47,6 @@ namespace CataclysmEveryLookIsSeenTest
 		const TCHAR* Why;
 	};
 
-	const TCHAR* const NoBuffOfDeaths = TEXT("no buff of Death's has a look yet");
 	const TCHAR* const AnotherSkillsStrike = TEXT("a sweep or a strike that something else adds to a skill");
 	const TCHAR* const AnEchoOrABurst = TEXT("the echo of a blow, or what bursts at an end or a death, from a passive or an item");
 	/** THE ONE LOOK HERE THAT THE GAME DOES NOT ASK FOR TODAY: a gadget holds a buff round itself only when the buff's row states what it requires. */
@@ -55,9 +54,7 @@ namespace CataclysmEveryLookIsSeenTest
 
 #define CATACLYSM_NOT_REACHED(Row, Moment, Why) FNotReached{Row, EMoment::Moment, TEXT(#Moment), Why}
 	const FNotReached NotReachedHere[] = {
-		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceGives, NoBuffOfDeaths),
-		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceGiven, NoBuffOfDeaths),
-		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceHolds, NoBuffOfDeaths),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceHolds, NoBuffIsHeldRoundAGadget),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_AnyStrike"), HalfRound, AnotherSkillsStrike),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_AnyStrike"), Phantom, AnEchoOrABurst),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_AnyStrike"), Blast, AnEchoOrABurst),
@@ -80,6 +77,10 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("Death_Dagger_Special"), Arrive, TEXT("the second press has to come while the knife flies")),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Greataxe_Movement"), Back, TEXT("the way back is asked for by a key pressed anew after the landing")),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Greataxe_Support"), Rupture, TEXT("the slow lasts 8 seconds, longer than a use here is watched")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Greatsword_Special"), Crossed, TEXT("a shade that passes through enemies has to walk, and nobody here walks")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Greatsword_Ultimate"), Crossed, TEXT("a guard that charges has to walk, and nobody here walks")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Wand_Support"), TornFree, TEXT("the wisps have to be held before a second use lets them go")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Wand_Ultimate"), Rupture, TEXT("the slow lasts longer than a use here is watched")),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_All_Aura"), FireLeaps, TEXT("one that burns has to die beside another inside the aura")),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Axe_Movement"), AtAPlace, TEXT("the axe is thrown at a place only where nobody is in reach")),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Dagger_Support"), Arrive, TEXT("a movement skill has to end while the buff runs")),

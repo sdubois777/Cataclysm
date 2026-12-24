@@ -21,7 +21,9 @@ namespace CataclysmRisingCurseFile
 	/** ITS ARRIVAL AND WHAT IT WEARS WHILE IT STANDS, as `UCataclysmSkillTemplate::DrawWhatRose` shows what a summon raised. Nobody pressed for it. */
 	void ShowWhatRose(AActor& Curser, ACataclysmMinion& Rose, const FCataclysmRiseFigures& Figures)
 	{
-		if (Figures.LooksAs.IsNone() || !FCataclysmSkillVisuals::HasOwn(Figures.LooksAs))
+		// A WISP IS DRESSED BY `FCataclysmDeathLooks::DressARisen`, wherever it comes from, and not twice.
+		if (Figures.LooksAs.IsNone() || !FCataclysmSkillVisuals::HasOwn(Figures.LooksAs)
+			|| Figures.Kind.Equals(TEXT("Wisp"), ESearchCase::IgnoreCase))
 		{
 			return;
 		}

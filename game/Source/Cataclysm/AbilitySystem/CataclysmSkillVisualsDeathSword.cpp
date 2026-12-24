@@ -447,7 +447,7 @@ namespace CataclysmSkillVisualsDeathSwordFile
 		{TEXT("Death_Sword_Movement"), EMoment::Eaten, &EdgeStaysPale, ESign::Count, FCataclysmDeathSigns::EdgeMaterial, nullptr, 0.1f},
 		{TEXT("Death_Sword_Movement"), EMoment::Step, &ClothsOverBoth, ESign::Cloth, nullptr, nullptr, 1.0f},
 		{TEXT("Death_Sword_Special"), EMoment::Cursed, &GraveAtItsHeels, ESign::Earth},
-		{TEXT("Death_Sword_Special"), EMoment::HandedOn, &GravesRunOn, ESign::Earth, nullptr, nullptr, 1.3f},
+		{TEXT("Death_Sword_Special"), EMoment::TornFree, &GravesRunOn, ESign::Earth, nullptr, nullptr, 1.3f},
 	};
 }
 
