@@ -213,10 +213,10 @@ namespace CataclysmSkillVisualsDeathStaffFile
 	void NothingButTheLight(const FScene& Scene)
 	{
 		const USceneComponent* On = Scene.Shown.On();
-		const ACataclysmMinion* Wisp = On ? Cast<ACataclysmMinion>(On->GetOwner()) : nullptr;
-		if (Wisp && Wisp->PlaceholderBody && FCataclysmReadyAssets::Get<UNiagaraSystem>(DeathWisp))
+		ACataclysmMinion* Wisp = On ? Cast<ACataclysmMinion>(On->GetOwner()) : nullptr;
+		if (Wisp && FCataclysmReadyAssets::Get<UNiagaraSystem>(DeathWisp))
 		{
-			Wisp->PlaceholderBody->SetVisibility(false);
+			NoPlainBody(*Wisp);
 		}
 	}
 

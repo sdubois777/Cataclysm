@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDeathStones.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmRisingCurse.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
@@ -13,6 +14,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -473,6 +475,36 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesWispsTest, "Cataclysm.DeathSton
 	UCataclysmWispBank::EmptyOn(Scene.User);
 	Bank->Hold(Wisp, 6);
 	TestEqual(TEXT("an emptied wand begins with one"), Lights(), 7);
+	return true;
+}
+
+CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesNoConeTest, "Cataclysm.DeathStones.AWispIsALightAndNoConeAlsoAfterItsFirstFrame")
+{
+	using namespace CataclysmDeathStonesTest;
+	FStage Scene;
+	const auto Raise = [&](double AtX)
+	{
+		return ACataclysmMinion::Spawn(Scene.User, Scene.User->GetActorLocation() + FVector(AtX, 0.0, 0.0), 30.0f, /*bBurns=*/false, TEXT("Wisp"));
+	};
+	// AS EACH SKILL DRESSES ITS OWN, before the minion has had its first frame.
+	ACataclysmMinion* OutOfTheGrave = Raise(300.0);
+	ACataclysmMinion* OutOfTheSnare = Raise(600.0);
+	const ACataclysmMinion* Plain = Raise(900.0);
+	if (!TestNotNull(TEXT("set-up: a wisp"), OutOfTheGrave) || !TestNotNull(TEXT("set-up: another"), OutOfTheSnare)
+		|| !TestNotNull(TEXT("set-up: one that nothing dresses"), Plain))
+	{
+		return false;
+	}
+	FCataclysmSkillVisuals::BeginLasting(OutOfTheGrave, TEXT("Death_Staff_Special"), TEXT("Death"), EMoment::Stands, nullptr);
+	FCataclysmDeathLooks::DressARisen(*Scene.User, *OutOfTheSnare, TEXT("Wisp"));
+	CataclysmTestWorld::RunClock(Scene.World, 0.2f);
+	const auto ShowsACone = [](const ACataclysmMinion& One)
+	{
+		return One.PlaceholderBody && One.PlaceholderBody->IsVisible() && One.PlaceholderBody->GetStaticMesh();
+	};
+	TestTrue(TEXT("control: a minion without a body shows its cone after that frame"), ShowsACone(*Plain));
+	TestFalse(TEXT("**one out of Grave Mouth does not**"), ShowsACone(*OutOfTheGrave));
+	TestFalse(TEXT("**nor one out of Soul Snare**"), ShowsACone(*OutOfTheSnare));
 	return true;
 }
 

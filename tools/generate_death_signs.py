@@ -711,10 +711,10 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
         // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
         float Turn = atan2(w.y, w.x), Far = length(w);
         float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
-        float Reaches = (0.25 + 0.95 * smoothstep(0.30, 0.75, Needle)) * Opens * (1 - Gone);
-        float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.36, 0.54, 0.6 * Branch + 0.4 * C + 0.30 * (1 - Far));
+        float Reaches = (0.12 + 0.98 * smoothstep(0.34, 0.80, Needle)) * Opens * (1 - Gone);
+        float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.44, 0.62, 0.55 * Branch + 0.45 * C + 0.22 * (1 - Far));
         High = 5 * White * (0.5 + C);
-        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.16, 0.165, 0.16), float3(0.42, 0.44, 0.44), C), White);
+        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.085, 0.088, 0.086), float3(0.200, 0.212, 0.216), C), White);
         Cover = max(saturate((White - 0.35) / 0.3 + 0.5), Far < 0.75 * Reaches && B > 0.52 ? 1 : 0);
     }
     else if (Kind > 1.5 && Kind < 2.5)
@@ -1014,6 +1014,8 @@ def body(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Death_Body")
     made = fx.create("M_Death_Body", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # AN ENEMY WHOSE COAT IS SIMULATED CLOTH shows the engine's own grey without this.
+    fx.set_and_check(made, "used_with_clothing", True)
     fx.set_and_check(made, "tangent_space_normal", False)
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     # LIT BY THE ROOM, or white frost would shine in the dark. The cheaper of the two ways to light it; what it costs has to be measured.
@@ -1067,6 +1069,7 @@ def scalars(g, asked: dict) -> dict:
 
 def soul(noise) -> None:
     made, g = unlit("Soul", "used_with_skeletal_mesh")
+    fx.set_and_check(made, "used_with_clothing", True)
     told, now = scalars(g, SOUL_SCALARS), g.node(unreal.MaterialExpressionTime)
     place = g.node(unreal.MaterialExpressionPreSkinnedPosition)
     moved = code(g, SOUL_MOVES, told | {"P": place, "Now": now, "Away": direction(g, "Away", (1.0, 0.0, 0.0))}, THREE, (("Told", TWO),))

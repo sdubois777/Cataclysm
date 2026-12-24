@@ -6,11 +6,13 @@
 #include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathStones.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "NiagaraSystem.h"
 
 /** THE LOOKS OF DEATH'S WAND (`docs/Skill_Looks.md`, "Death"). As `CataclysmSkillVisualsDeath.cpp`, which joins these rows to its own. THE SIZES AND SECONDS
  *  ARE FIRST FIGURES (2026-12-23), to be judged in pictures at the game's own camera. */
@@ -509,10 +511,10 @@ void FCataclysmDeathLooks::DressARisen(AActor& Curser, ACataclysmMinion& Risen, 
 	FCataclysmVisualPlace Place;
 	Place.At = Place.Toward = Risen.GetActorLocation();
 	FCataclysmSkillVisuals::Play(&Curser, SoulSnare, EMoment::Rises, Death, Place);
-	const FLooks Light = FCataclysmSkillVisuals::BeginLasting(&Curser, SoulSnare, Death, EMoment::Stands, Risen.GetRootComponent());
-	if (Risen.PlaceholderBody && FCataclysmSkillVisuals::IsAnySeen(Light))
+	FCataclysmSkillVisuals::BeginLasting(&Curser, SoulSnare, Death, EMoment::Stands, Risen.GetRootComponent());
+	if (FCataclysmReadyAssets::Get<UNiagaraSystem>(DeathWisp))
 	{
-		Risen.PlaceholderBody->SetVisibility(false);
+		NoPlainBody(Risen);
 	}
 }
 
