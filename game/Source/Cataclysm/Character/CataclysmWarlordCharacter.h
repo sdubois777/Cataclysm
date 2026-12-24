@@ -826,8 +826,11 @@ private:
 	/** The colosseum and its shape, or with none the same oval round the floor under him. */
 	class ACataclysmDungeonFloor* FindTheRoom(FCataclysmColosseumShape& Shape) const;
 
-	/** Places him along a leap from `From` to the floor at `To`, `Share` of the way. */
-	void PlaceOnTheLeap(const FVector& From, const FVector& To, float Share);
+	/**
+	 * Places him along a leap from `From` to the floor at `To`, `Share` of the way. As a step of a movement unless `MovedAs`
+	 * says a teleport: that one is drawn without motion blur, so it is for a jump made in one frame.
+	 */
+	void PlaceOnTheLeap(const FVector& From, const FVector& To, float Share, ETeleportType MovedAs = ETeleportType::None);
 
 	/** Shows Make Way's ring under him. */
 	void ShowTheMakeWayRing();

@@ -583,7 +583,8 @@ void ACataclysmWarlordCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 		}
 		if (KingsfallStage == EKingsfallStage::Leap)
 		{
-			PlaceOnTheLeap(KingsfallLeapFrom, KingsfallShape.Centre, 1.0f);
+			// THE REST OF THE WAY IN ONE FRAME is a jump from place to place, and drawn as one.
+			PlaceOnTheLeap(KingsfallLeapFrom, KingsfallShape.Centre, 1.0f, ETeleportType::TeleportPhysics);
 			LandForTheKingsfall(Now);
 		}
 		if (KingsfallStage == EKingsfallStage::Warning)
@@ -1376,7 +1377,9 @@ void ACataclysmWarlordCharacter::StepTheReforging(float NowSeconds)
 		const float Share = FMath::Clamp((NowSeconds - LeapBeganAt) / ReforgeLeapSeconds, 0.0f, 1.0f);
 		const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
 		const FVector To(ReforgeAt.X, ReforgeAt.Y, ReforgeAt.Z + HalfHeight);
-		SetActorLocation(FMath::Lerp(LeapFrom, To, Share), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		// A STEP OF A MOVEMENT AND NOT A TELEPORT: a teleport tells the renderer that nothing moved in this frame, and one
+		// in every frame draws him grainy and without motion blur for the whole leap (2026-12-24).
+		SetActorLocation(FMath::Lerp(LeapFrom, To, Share), /*bSweep=*/false);
 		if (Share >= 1.0f)
 		{
 			TurnToStone(LeapBeganAt + ReforgeLeapSeconds);
@@ -1873,13 +1876,12 @@ ACataclysmDungeonFloor* ACataclysmWarlordCharacter::FindTheRoom(FCataclysmColoss
 	return Room;
 }
 
-void ACataclysmWarlordCharacter::PlaceOnTheLeap(const FVector& From, const FVector& To, float Share)
+void ACataclysmWarlordCharacter::PlaceOnTheLeap(const FVector& From, const FVector& To, float Share, ETeleportType MovedAs)
 {
 	// REFORGED'S LEAP: a straight line to his feet on `To`, `Share` of the way (ruling J6).
 	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
 	const FVector Landing(To.X, To.Y, To.Z + HalfHeight);
-	SetActorLocation(FMath::Lerp(From, Landing, FMath::Clamp(Share, 0.0f, 1.0f)), /*bSweep=*/false, nullptr,
-					 ETeleportType::TeleportPhysics);
+	SetActorLocation(FMath::Lerp(From, Landing, FMath::Clamp(Share, 0.0f, 1.0f)), /*bSweep=*/false, nullptr, MovedAs);
 }
 
 void ACataclysmWarlordCharacter::ShowTheMakeWayRing()
