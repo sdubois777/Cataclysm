@@ -25,6 +25,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
@@ -155,6 +156,7 @@ namespace CataclysmBodyShots
 		Voidling,
 		Imp,
 		Sentinel,
+		Hellhound,
 	};
 
 	/** An enemy of a scene. */
@@ -231,6 +233,8 @@ namespace CataclysmBodyShots
 		/** The enemies of the scene, who fight the player by their own brains if `bTheirOwnBrains`, and what else happens to them. */
 		TArray<FCreature> Creatures;
 		bool bTheirOwnBrains = false;
+		/** Above nought: from when on their own brains notice anybody. Until then they go about as if nobody were there. */
+		float NoticesAt = 0.0f;
 		TArray<FDeed> Deeds;
 		/** The scene stands before a wall that is behind it in the picture, and its enemies one metre from that wall. */
 		bool bAtAWall = false;
@@ -364,6 +368,24 @@ namespace CataclysmBodyShots
 		SentinelNear.Name = TEXT("sentinel_5m");
 		SentinelNear.CameraCm = 500.0f;
 		SentinelNear.Creatures[0].At = FVector2D(90, -410);
+		// THE FOUR HOUNDS, who notice nobody at first, so that the start into the gallop is in the picture. One is as far off as its charge reaches
+		// from, and one dies in full run.
+		FScene Hounds{.Name = TEXT("hounds"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 9.5f,
+					  .Creatures = {{ECreature::Hellhound, 0, FVector2D(240, -480), 90.0f}, {ECreature::Hellhound, 1, FVector2D(420, 60), 180.0f},
+									{ECreature::Hellhound, 2, FVector2D(-120, 760), -90.0f}, {ECreature::Hellhound, 3, FVector2D(300, 500), 180.0f}},
+					  .bTheirOwnBrains = true, .NoticesAt = 2.0f,
+					  .Deeds = {{EDeed::Dies, 2.75f, 0.0f, 3}, {EDeed::Dies, 7.0f, 0.0f, 0}, {EDeed::Dies, 7.4f, 0.0f, 1}, {EDeed::Dies, 7.8f, 0.0f, 2}}};
+		FScene HoundsNear = Hounds;
+		HoundsNear.Name = TEXT("hounds_5m");
+		HoundsNear.CameraCm = 500.0f;
+		FScene AllHounds{.Name = TEXT("hounds_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight};
+		FScene HoundsProwl{.Name = TEXT("hounds_prowl"), .CameraCm = 500.0f, .bFilm = true, .Stone = EStone::NewLight, .Seconds = 4.0f,
+						   .Deeds = {{EDeed::Runs, 0.3f, 3.3f, INDEX_NONE, FVector2D(0, 1)}}};
+		for (int32 Each = 0; Each < FCataclysmHellhoundBodies::Count; ++Each)
+		{
+			AllHounds.Creatures.Add({ECreature::Hellhound, Each, FVector2D(150.0, (Each - 1.5) * 190.0), 200.0f});
+			HoundsProwl.Creatures.Add({ECreature::Hellhound, Each, FVector2D(270.0 - 170.0 * Each, -330.0 - 60.0 * (Each % 2)), 90.0f});
+		}
 		return {{TEXT("five"), Five},
 				{TEXT("five_5m"), Five, 500.0f},
 				{TEXT("others"), Others},
@@ -417,6 +439,22 @@ namespace CataclysmBodyShots
 						   {EDeed::IsKnockedDown, 9.1f, 1.4f},
 						   {EDeed::IsAfraid, 11.7f, 1.1f, 0, FVector2D(0.2, 1)},
 						   {EDeed::Dies, 13.2f}}},
+				// ONE HOUND, each movement once in one go: it prowls, bites to both sides, takes a blow from the front and from its side, is stunned, thrown
+				// down, afraid, and dies.
+				{.Name = TEXT("hound_4m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 15.2f, .NearCm = 420.0f,
+				 .Creatures = {{ECreature::Hellhound, 0, FVector2D(620, -330), 200.0f}},
+				 .Deeds = {{EDeed::Runs, 0.8f, 1.8f, 0, FVector2D(-0.4, 1)},
+						   {EDeed::Strikes, 3.2f, 2.0f},
+						   {EDeed::IsStruck, 6.0f, 0.0f, 0, FVector2D(-0.4, 1)},
+						   {EDeed::IsStruck, 6.9f, 0.0f, 0, FVector2D(-1, -0.4)},
+						   {EDeed::IsStunned, 7.8f, 1.4f},
+						   {EDeed::IsKnockedDown, 9.7f, 1.4f},
+						   {EDeed::IsAfraid, 12.2f, 1.1f, 0, FVector2D(-0.4, 1)},
+						   {EDeed::Dies, 13.8f}}},
+				AllHounds,
+				HoundsProwl,
+				HoundsNear,
+				Hounds,
 				VoidlingsNear,
 				Voidlings,
 				AllImps,
@@ -761,6 +799,10 @@ namespace CataclysmBodyShots
 			Made = Spawn(static_cast<ACataclysmCorruptedSentinelCharacter*>(nullptr), ACataclysmCorruptedSentinelCharacter::SentinelCapsuleHalfHeight,
 						 [](ACataclysmCorruptedSentinelCharacter&) {});
 			break;
+		case ECreature::Hellhound:
+			Made = Spawn(static_cast<ACataclysmHellhoundCharacter*>(nullptr), ACataclysmHellhoundCharacter::HellhoundCapsuleHalfHeight,
+						 [&One](ACataclysmHellhoundCharacter& It) { It.ChooseItsBody(One.Body); });
+			break;
 		}
 		UE_CLOG(!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset(), LogCataclysm, Error,
 				TEXT("BODY SHOTS: an enemy of the kind %d shows no body"), static_cast<int32>(One.Kind));
@@ -900,6 +942,10 @@ namespace CataclysmBodyShots
 				continue;
 			}
 			FillTheHealthOf(It);
+			if (Scene.NoticesAt > 0.0f)
+			{
+				It->SightRadiusMultiplier = Since < FMath::RoundToInt(Scene.NoticesAt * FramesPerSecond) ? 0.0f : 1.0f;
+			}
 			for (const FDeed& Deed : Scene.Deeds)
 			{
 				if (Deed.Who == Which || Deed.Who == INDEX_NONE)

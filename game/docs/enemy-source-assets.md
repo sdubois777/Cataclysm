@@ -75,7 +75,7 @@ lengths, read in the editor on 2026-12-11.
 | The Succubus | `SM_Countess` | 78,957 | 126 |
 | The Abyssal Warden | `GruxMolten` | 82,225 | 96 |
 | The Gatekeeper | `Sevarog` | 85,163 | 155 |
-| The Hellhound | `IggyScorch`, the Scorch half | 92,562 | 198 |
+| The Hellhound | `SK_Hound_Starved`, `_Heavy`, `_Ram`, `_Long`, our own, under `Models/Hellhound` | 14,126 to 14,446 | 31 |
 
 **War's six wear a skin each, and their triangles and bones were not measured.** Every Paragon skin is a skeletal mesh
 of its own on the hero's skeleton (read from each mesh asset's skeleton reference, 2026-12-10), so the hero's clips
@@ -142,7 +142,7 @@ of the 28 files exists there.
 | The Abyssal Warden | `ParagonGrux/Characters/Heroes/Grux/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 | The Imp | `Models/Imp/Clips` | `Imp_Struck_Front` | `Imp_Struck_Back` | `Imp_Struck_Left` | `Imp_Struck_Right` |
 | The Corrupted Sentinel | `Models/Sentinel/Clips` | `Sentinel_Struck_Front` | `Sentinel_Struck_Back` | `Sentinel_Struck_Left` | `Sentinel_Struck_Right` |
-| The Hellhound | `ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations` | `IggyScorch_HitReact_Front` | `IggyScorch_HitReact_Back` | `IggyScorch_HitReact_Left` | `IggyScorch_HitReact_Right` |
+| The Hellhound | `Models/Hellhound/Clips` | `Struck_Front` | `Struck_Back` | `Struck_Left` | `Struck_Right` |
 | The Gatekeeper | `ParagonSevarog/Characters/Heroes/Sevarog/Animations` | `Hitreact_Front` | `Hitreact_Back` | `Hitreact_Left` | `Hitreact_Right` |
 | The Succubus | `ParagonCountess/Characters/Heroes/Countess/Animations` | `Hitreact_Fwd` | `Hitreact_Bwd` | `Hitreact_Left` | `Hitreact_Right` |
 | The Lich | `Lich/Animations` | `Anim_Hit1_Lich` | `Anim_Hit1_Lich` | `Anim_Hit2_Lich` | `Anim_Hit2_Lich` |
@@ -167,7 +167,7 @@ its own length, which is the only limit on how often a creature flinches.
 | The Abyssal Warden | 0.8667 | 0.8667 | 0.8667 | 0.8667 |
 | The Imp | 0.33 | 0.33 | 0.33 | 0.33 |
 | The Corrupted Sentinel | 0.40 | 0.40 | 0.40 | 0.40 |
-| The Hellhound | 0.8333 | 1.3333 | 0.8333 | 0.8333 |
+| The Hellhound | 0.33 | 0.33 | 0.33 | 0.33 |
 | The Gatekeeper | 1.7667 | 1.9000 | 1.9667 | 1.5667 |
 | The Succubus | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
 | The Lich | 0.9333 | 0.9333 | 1.0333 | 1.0333 |
@@ -193,8 +193,8 @@ it is the order of the two names in `ACataclysmSuccubusCharacter`'s constructor
 that changes. **The same holds for every pack's `Left` and `Right`**: they are
 read as the side the blow came from.
 
-**The Hellhound's drive the rider as well as the mount**, as every clip it
-plays but its bite does: the pack has one skeleton for the pair.
+**The Hellhound's are there once for each of its four bodies**, as `Hound_<body>_Struck_Front` and so on. While it runs only its
+neck and head play them.
 
 **Not used:** the `Down_Minions` folder's `Ranged` and `Super` hit reactions,
 which belong to minions no creature wears, `HitReact_FullBody_A` among them; and
@@ -212,7 +212,7 @@ Height and the authored physics shapes are the trustworthy numbers.
 | The Imp, until 2026-12-23 | 175.9 cm | 129.7 | 174.2 |
 | The Corrupted Sentinel, until 2026-12-23 | 196.2 cm | 155.9 | 211.1 |
 | The Succubus | 180.8 cm | 112.3 | 89.7 |
-| The Hellhound | 212.5 cm | 81.0 | 225.2 |
+| The Hellhound, until 2026-12-24 | 212.5 cm | 81.0 | 225.2 |
 | The Brute | 221.2 cm | 347.3 | 185.5 |
 | The Abyssal Warden | 227.8 cm | 186.8 | 238.0 |
 | The Gatekeeper | 311.1 cm | 206.9 | 307.1 |
@@ -279,7 +279,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Lich | 1.0 s | `Anim_Attack4_Lich` | 1.00 s | 1.00 | Passes as authored, with nothing to spare |
 | Archer | 1.0 s | `Primary_Fire_Fast` | 0.60 s | 1.00 | Passes as authored |
 | Legionary | 1.0 s | `Melee_A_Fast` | 0.60 s | 1.00 | Passes as authored |
-| Hellhound | 1.1 s | `Scorch_Primary_Fire_Med` | 0.97 s | 1.00 | Passes as authored |
+| Hellhound | 1.1 s | `Bite_Left`, `Bite_Right` | 0.90 s | 1.00 | Passes as made |
 | Diver | 1.1 s | `Primary_Attack_A_Fast` | 1.40 s | **1.27** | Passes, sped up, under the 2.50 ceiling |
 | Brute | 1.2 s | `Attack_Melee_A` | 0.97 s | 1.00 | Passes as authored, by 0.23 s |
 | Rift Duelist | 1.2 s | `Anim_Attack3_Alien5Remake` | 0.40 s | 1.00 | Passes as authored |
@@ -436,10 +436,8 @@ Compel), which lands wherever the target stands, as it always did.
 0.276 s, which is a judgement and not a measurement: the three measured swipes
 connect within 0.066 s of one another.
 
-**And one creature has no answer at all**, because its strike moment could
-not be measured: the Hellhound, whose bite still deals its damage at once, as
-before -- `MaulStrikeSeconds` is zero until the clip is read. The Corrupted
-Sentinel was the other until it was given movements of its own on 2026-12-23.
+**The Hellhound's bite lands 0.30 s in**, where the teeth of its own movements meet, since 2026-12-24. Until then it landed
+at once, because the moment could not be measured on the art pack's clip; the row above is that clip's.
 
 **Re-run the measurement after importing or replacing any of these:**
 
@@ -1030,7 +1028,7 @@ material slots. Half its height is 90.4 cm, which is the capsule half-height
 `Jog_Fwd`, with `Idle_Relaxed` reading 0.0 as the control -- which is what says
 the method found the right axis on this rig rather than measuring nothing. The
 designed speed is 350 cm/s, so the play rate is **1.090**, against the Imp's
-1.699 and the Hellhound's 2.478.
+1.699 and the 2.478 of the Hellhound's until 2026-12-24.
 
 The -Y forward axis confirms the engine's usual character-mesh convention holds
 for this rig, which is what the -90 degree yaw in `ResolveBody` relies on.
@@ -1090,7 +1088,32 @@ hands give 0.43 to 0.50. The raise's is left at 2.0 s: `Attack1`'s left hand is
 fastest and furthest at 0.78 s, but the raise's wind-up is as long as its
 release, so a player's time to interrupt it would change too.
 
-### The Hellhound — IggyScorch
+### The Hellhound — four bodies of our own
+
+Since 2026-12-24. Made in Blender by `tools/models/hound_models.py`, `hound_rig.py` and `hound_clips.py` and brought in by
+`hound_import.py`: `/Game/Models/Hellhound`, `SK_Hound_Starved`, `_Heavy`, `_Ram` and `_Long`, 1.04 to 1.33 m high. Each hound wears the
+next. The four have the same joints by name but not of one length, so every movement is there for each, as
+`Hound_<body>_<movement>` under `Clips`. Lengths in seconds:
+
+| Movement | Length | Note |
+|---|:-:|---|
+| `Wait` | 3.20 | |
+| `Prowl` | 2.00 | Made for 200 cm/s |
+| `Notices` | 0.40 | Out of the prowl into the gallop, once; it stands for the first 0.14 s |
+| `Run` | 0.42 | Made for 750 cm/s |
+| `Afraid` | 0.36 | Fleeing, at the gallop's speed |
+| `Bite_Left`, `Bite_Right` | 0.90 each | The teeth meet at 0.30 s |
+| `Rush_WindUp` | 0.83 | Hellrush's warning, as long as it |
+| `Rush` | 0.35 | The charge; two rounds are one charge |
+| `Rush_End` | 0.60 | It brakes at the lane's end |
+| `Struck_Front`, `_Back`, `_Left`, `_Right` | 0.33 each | Whole poses, not additive |
+| `Stun`, `Stunned`, `Fall`, `Down`, `GetUp` | 0.30, 1.40, 0.35, 1.10, 0.45 | |
+| `Death_GoesOn`, `Death_Thrown`, `Death_BurnsOut` | 1.30, 1.20, 1.60 | The first when it was running, one of the others when it stood |
+
+`FCataclysmHellhoundBodies` names all of them. The bend into a curve is no movement: the game lays it over (`FCataclysmCurveBend`).
+The mesh is set 40 cm back in its capsule, which stayed as it was.
+
+### IggyScorch, which the Hellhound wore until 2026-12-24
 
 **Re-measured 2026-08-20** with `tools/probe_hellhound_animation.py` and
 `tools/measure_animation_stride.py`, for issue #39, which builds this creature.
@@ -1100,7 +1123,7 @@ Every figure below was read from the asset.
 who rides Scorch, and the pack holds **one** skeletal mesh, `IggyScorch`, and one
 skeleton for the pair. There is no Scorch half to load: of the pack's 144
 animations, exactly two carry the `Scorch_` prefix and are not aim offsets, and
-every other clip drives both. So `ACataclysmHellhoundCharacter` wears the rider
+every other clip drives both. So `ACataclysmHellhoundCharacter` wore the rider
 as well, and whether that is acceptable is issue
 [#756](https://github.com/sdubois777/Cataclysm/issues/756).
 
@@ -1114,7 +1137,7 @@ what makes hiding the rider possible at all:
 | 3, 4, 5, 15, 16 | `M03_Items` through `M16_Thrower` | the rider's equipment and weapon |
 | 9 to 14 | `M09_Pilot` through `M14_Pilot_GoggleGlass` | the rider |
 
-**What the creature actually plays**, from `ACataclysmHellhoundCharacter`:
+**What the creature played**:
 
 | Animation | Length | What plays it |
 |---|:-:|---|

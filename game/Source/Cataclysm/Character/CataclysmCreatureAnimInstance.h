@@ -170,6 +170,9 @@ public:
 	 */
 	bool bTentaclesTrail = false;
 
+	/** Whether what it plays now is a gait in which it bends and leans into the curves it runs. Drawing only. See `FCataclysmCurveBend`. */
+	bool bBendsIntoCurves = false;
+
 	/** The clip under the slot, its rate, whether it loops, and its time as of the last animation update. */
 	UAnimSequence* GetLoopClip() const { return LoopClip; }
 	float GetLoopRate() const { return LoopRate; }

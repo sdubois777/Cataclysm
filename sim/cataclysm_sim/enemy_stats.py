@@ -374,7 +374,7 @@ class Archetype:
 
     #: How fast it moves once it has noticed the player, in metres per second.
     #: Zero means it uses `move_speed` in both states, which is what every
-    #: enemy but the Brute does.
+    #: enemy but the Brute and the Hellhound does.
     #:
     #: A SECOND SPEED IS ORDINARY, not an invention for one creature. Diablo II
     #: gives every monster both a `Velocity` and a `Runvelocity` column in
@@ -492,7 +492,10 @@ ARCHETYPES: dict[str, Archetype] = {
             role="Aggressive charger that leaves fire trails",
             health_share=0.75, damage_share=0.95, armor_share=0.30,
             attack_interval=1.1, crit_chance=15.0, crit_multiplier=175.0,
-            move_speed=7.5, evasion=20.0,
+            # IT PROWLS AT 2.0 UNTIL IT HAS NOTICED SOMEBODY and runs at 7.5
+            # from then on. Ruled by the coordinating session on 2026-12-24;
+            # it ran at 7.5 in both states until then.
+            move_speed=2.0, chase_speed=7.5, evasion=20.0,
             # A beast. Tougher than an Imp, and it relies on speed rather than
             # on soaking hits.
             resistance=10.0,

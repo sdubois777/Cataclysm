@@ -2,6 +2,24 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Hellhound wears one of four bodies of our own, prowls until it notices somebody, and its bite lands as its teeth meet
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED** by the coordinating session, 2026-12-23 and 2026-12-24, on the project owner's word that every creature but War's gets a body of our own.
+- **A hound that has noticed nobody prowls at 2.0 metres per second.** It roamed at its full 7.5 until now. When it notices somebody it freezes for 0.14 seconds and is
+  at 7.5 at 0.40 seconds. It flees at 7.5 too, and prowls again when it has lost whom it chased. One the player commands goes by the player's speed, as before.
+  The model carries both speeds (`move_speed` and `chase_speed`), and what its charge is worth is worked out with the faster one, as it was.
+- **Its bite deals its damage 0.30 seconds after it begins**, where the teeth of its movement meet, and not at once. The rule for the blows of all other creatures holds
+  for it: who has left its reach by then is missed, and a hound that dies or is stunned before does not land it.
+- **Nothing else of its rules changes.** Its capsule, its reach, its charge, the warning of 0.83 seconds and the lane of fire are as they were.
+- **Which body it wears is rolled once and stays over a save**, and changes only how it looks.
+- **Its fire says what it does.** It grows to twice its brightness over the charge's warning, stays so in the charge and goes back in 0.4 seconds; it goes out as it dies.
+- **It bends into the curves it runs**, its head first and its hips last, at most 30 degrees, and leans 8 at most. That is a picture; where it goes is not changed by it.
+- **A blow throws a running hound's neck and head aside and its legs run on.** One that stands flinches with its whole body.
+
+---
+
 ## 2026-12-24 — A blow shakes Death's four servants, their bones lie for a second before they sink, and the Bone Reaper has his body
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.

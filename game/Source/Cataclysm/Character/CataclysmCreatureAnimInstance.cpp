@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCurveBend.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
@@ -195,6 +196,10 @@ protected:
 		{
 			Tentacles.Watch(InAnimInstance->GetSkelMeshComponent()->GetComponentTransform(), DeltaSeconds);
 		}
+		if ((Instance->bBendsIntoCurves || Bend.IsSeen()) && InAnimInstance->GetSkelMeshComponent())
+		{
+			Bend.Watch(InAnimInstance->GetSkelMeshComponent()->GetComponentRotation().Yaw, DeltaSeconds, Instance->bBendsIntoCurves);
+		}
 	}
 
 	virtual void UpdateAnimationNode(const FAnimationUpdateContext& InContext) override
@@ -253,6 +258,10 @@ protected:
 		{
 			Tentacles.Turn(Output.Pose);
 		}
+		if (Bend.IsSeen())
+		{
+			BendIntoTheCurve(Output.Pose);
+		}
 		if (bHandKeepsItsWeapon)
 		{
 			// LAST OF ALL, when nothing moves the hand any more.
@@ -304,6 +313,41 @@ protected:
 	}
 
 private:
+	/** Turns the bones of `FCataclysmCurveBend` to the side it runs to, and leans all of it over the floor. */
+	void BendIntoTheCurve(FCompactPose& Pose)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		if (BendBonesOf != Bones.GetSerialNumber())
+		{
+			BendBonesOf = Bones.GetSerialNumber();
+			for (int32 Part = 0; Part < FCataclysmCurveBend::Count; ++Part)
+			{
+				const int32 Index = Bones.GetPoseBoneIndexForBoneName(FName(FCataclysmCurveBend::Parts[Part].Bone));
+				BendBones[Part] = Index == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE)
+													  : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+			}
+		}
+		for (int32 Part = 0; Part < FCataclysmCurveBend::Count; ++Part)
+		{
+			const FCompactPoseBoneIndex Bone = BendBones[Part];
+			if (Bone == INDEX_NONE)
+			{
+				continue;
+			}
+			FQuat Above = FQuat::Identity;
+			for (FCompactPoseBoneIndex Over = Pose.GetParentBoneIndex(Bone); Over != INDEX_NONE; Over = Pose.GetParentBoneIndex(Over))
+			{
+				Above = Pose[Over].GetRotation() * Above;
+			}
+			// ROUND WHAT STANDS UPRIGHT IN THE MESH, whose front is +Y: above nought is to its right, as the game's yaw.
+			const FQuat More(FVector::ZAxisVector, FMath::DegreesToRadians(Bend.Degrees(Part)));
+			Pose[Bone].SetRotation((Above.Inverse() * More * Above * Pose[Bone].GetRotation()).GetNormalized());
+		}
+		// THE LEAN IS ROUND THE LINE ALONG THE FLOOR UNDER IT, so the paws stay down. Its right is the mesh's -X.
+		const FCompactPoseBoneIndex Root(0);
+		Pose[Root] = Pose[Root] * FTransform(FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-Bend.LeanDegrees())));
+	}
+
 	/** Blends the held clip over what the loop and the slot made. */
 	void LayHeldOver(FPoseContext& Output) const
 	{
@@ -465,6 +509,9 @@ private:
 
 	bool bTentaclesTrail = false;
 	FCataclysmTrailingBones Tentacles;
+	FCataclysmCurveBend Bend;
+	int32 BendBonesOf = INDEX_NONE;
+	TStaticArray<FCompactPoseBoneIndex, FCataclysmCurveBend::Count> BendBones{InPlace, FCompactPoseBoneIndex(INDEX_NONE)};
 
 	UAnimSequence* Held = nullptr;
 	bool bHeld = false;

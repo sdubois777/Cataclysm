@@ -1869,7 +1869,7 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	// refusal is what kept a Corrupted Sentinel the player had taken rooted where it stood: designed at nought, it was
 	// refused here and never given a speed, so the brain's order to follow moved it nowhere.
 	const bool bWasCommanded = bWalkSpeedFollowsACommander;
-	const float Base = WalkSpeedBaseCmPerSecond(DesignedWalkSpeedCmPerSecond);
+	const float Base = WalkSpeedBaseCmPerSecond(DesignedSpeedNowCmPerSecond());
 
 	// NOTHING TO SCALE UNTIL BeginPlay HAS READ THE DESIGNED FIGURE. Writing
 	// zero here would freeze every creature in place for a frame.
