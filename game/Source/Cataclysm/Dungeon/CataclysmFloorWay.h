@@ -48,19 +48,19 @@ struct CATACLYSM_API FCataclysmFloorWay
 	 * THE LONGEST IS AT MOST `LongestIsAtMost` TIMES THE SHORTEST, and the middle one is that whose length is nearest to the
 	 * middle of the two. TWO OF THEM ARE NEVER THE SAME WAY WITH A SWERVE IN IT (`AreDifferentWays`): with only two that
 	 * differ there are the shortest and the longest, and with one the shortest alone. Empty when nothing leads to the exit.
-	 * Each is two cells wide and passes no place twice. Draws nothing at random. `Share` and `BeyondCells` are for a test that
-	 * measures what other figures would give.
+	 * Each is two cells wide and passes no place twice. Draws nothing at random. `Share`, `AtMost` and `bByPrice` are for a
+	 * test that measures what other figures would give.
 	 */
 	static TArray<FCataclysmWayFound> WaysToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From,
-													double Share = DiffersByShare, double BeyondCells = DiffersBeyondCells);
+													double Share = DiffersByShare, double AtMost = LongestIsAtMost,
+													bool bByPrice = true);
 
 	static constexpr double LongestIsAtMost = 2.0;
 
-	/** Whether at least `Share` of the longer one lies more than `BeyondCells` (12 m) from the other. */
-	static constexpr double DiffersByShare = 1.0 / 3.0;
+	/** Whether at least `Share` of the longer one lies more than `DiffersBeyondCells` (12 m) from the other. */
+	static constexpr double DiffersByShare = 0.25;
 	static constexpr double DiffersBeyondCells = 3.0;
-	static bool AreDifferentWays(const TArray<FVector2D>& One, const TArray<FVector2D>& Other,
-								 double Share = DiffersByShare, double BeyondCells = DiffersBeyondCells);
+	static bool AreDifferentWays(const TArray<FVector2D>& One, const TArray<FVector2D>& Other, double Share = DiffersByShare);
 
 	/** Whether a way in cell coordinates comes back to within a cell and a half of where it was 8 cells of it or more before. */
 	static bool PassesAPlaceTwice(const TArray<FVector2D>& Way);

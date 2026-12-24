@@ -14,14 +14,15 @@ start and randomly picks one that would be good. Shortest/mid/longest type of de
 | Which one | drawn once when the floor is entered, each with the same chance, from the floor's seed. A load finds the same one, and the save has no field for it |
 | The longest | at most twice as long as the shortest |
 | The middle one | the way whose length is nearest to the middle of the two |
-| Two ways are different | when at least a third of the longer one lies more than 12 meters from the other. A swerve inside one room is no way of its own |
+| Two ways are different | when at least a quarter of the longer one lies more than 12 meters from the other. A swerve inside one room is no way of its own |
 | Fewer than three | with two different ways one of those two, with one that one |
 | Every way | is two cells wide, passes no place twice, enters the boss's room only at its end and goes round gates that may stay shut |
 | What the player sees | the panel names the way and its length while the wagon has a way to go, and the floor map draws the way it has yet to roll, over floor nobody has seen too |
 
-- **How they are found** (`FCataclysmFloorWay::WaysToTheExit`): the search for the shortest way is made again with a square of 5 by 5 cells closed on the way
-  already found, for every fourth cell of it, and once more on the ways that this gave, 80 searches at most. Each answer is therefore the shortest way of a
-  slightly smaller floor and has no dead end in it. The longest is the longest one that this finds.
+- **How they are found** (`FCataclysmFloorWay::WaysToTheExit`), in two manners, each made of searches for a shortest way, so that no way has a dead end in it.
+  Ten times with everything within 12 meters of the ways found so far priced higher. And with a square of 5 by 5 cells closed on the way already found, for
+  every fourth cell of it, and once more on the ways that this gave, 80 searches at most. The longest is the longest one that this finds; where no third way
+  differs from it, the longest of those that leave room for a third.
 - **No way is refused for a barrier of Lightforged Walls.** The sections of a floor lie in a row and each barrier opens when the section before it is cleared,
   so the player can open every barrier that any way meets.
 - **Funereal Procession keeps the shortest way.**
