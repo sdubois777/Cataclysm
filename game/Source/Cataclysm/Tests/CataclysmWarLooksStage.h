@@ -31,10 +31,10 @@ namespace CataclysmWarLooksStage
 	using EMoment = ECataclysmVisualMoment;
 	constexpr float M = 100.0f;
 
-	/** A world and a player with one of War's weapons. What is asked for is noted; nothing is made, unless a look is given in place. */
+	/** A world and a player with a weapon, one of War's unless another damage type is named. What is asked for is noted; nothing is made, unless a look is given in place. */
 	struct FStage
 	{
-		explicit FStage(const TCHAR* Weapon) : Answer(true), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay())
+		explicit FStage(const TCHAR* Weapon, const TCHAR* DamageType = TEXT("War")) : Answer(true), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay())
 		{
 			ACataclysmPlayerState* const State = World->SpawnActor<ACataclysmPlayerState>();
 			APlayerController* const Controller = World->SpawnActor<APlayerController>();
@@ -46,7 +46,7 @@ namespace CataclysmWarLooksStage
 			}
 			Controller->SetPlayerState(State);
 			Controller->Possess(Player);
-			State->SetCreationChoice(FName(Weapon), FName(TEXT("War")));
+			State->SetCreationChoice(FName(Weapon), FName(DamageType));
 			State->SetLevelAndExperience(100, 0);
 			System = State->GetCataclysmAbilitySystemComponent();
 			if (!System)
@@ -55,7 +55,7 @@ namespace CataclysmWarLooksStage
 			}
 			FCataclysmItem Held;
 			Held.Base = FName(*(FString(TEXT("Weapon_")) + Weapon));
-			Held.DamageTypes = {FName(TEXT("War"))};
+			Held.DamageTypes = {FName(DamageType)};
 			FCataclysmItem Off, AlsoOff;
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			Equipment->RefreshAttributes(System);
