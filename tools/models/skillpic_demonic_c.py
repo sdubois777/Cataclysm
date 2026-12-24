@@ -149,23 +149,31 @@ def foul_wake():
 
 
 def whisper_of_madness():
-    """A demon's head from the side; a thread of red smoke winds into its ear, and smoke comes from its eyes."""
-    things = imp("stands", _rotation((0, 0, 66)), (0, 0, 0), 1.0)
-    head = top_of(things, (18.0, 0), 5.0) + (-4, 0, -9)
-    ear = head + (15, -9, -4)
+    """A demon's face half from the side; red smoke winds in one thick thread into its ear and rises again out of its eyes."""
+    turn = _rotation((0, 0, 34))
+    imp("stands", turn, (0, 0, 0), 1.0)
+    ear, middle = turn @ np.array((-14.0, -21, 101)), turn @ np.array((0, -33.0, 99))
     rng = np.random.default_rng(6)
     t = np.linspace(0, 1, 150)
-    for _ in range(44):
-        # SMOKE is many thin threads: far apart on the left, they wind round each other and all end in the ear.
-        far, turn = rng.normal(0, 1), rng.uniform(0, 6)
-        p = np.stack((ear[0] - 66 * (1 - t) ** 0.9 + 3 * np.sin(9 * t + turn) * (1 - t), ear[1] - 6 * np.sin(np.pi * t) + 0 * t,
-                      ear[2] + 30 * (1 - t) ** 1.2 + 7 * np.sin(6.4 * t + 0.35 * far) * (1 - t) ** 0.8 + 7.5 * far * (1 - t) ** 1.3 + 1.6 * np.sin(15 * t + turn) * (1 - t)), 1)
-        first = int(rng.uniform(0, 60))
-        s.fuel_tube(p[first:], rng.uniform(0.15, 0.62) * np.interp(np.linspace(0, 1, 150 - first), (0, 0.2, 0.8, 1), (0.05, 1, 0.8, 0.35)), front=rng.uniform(0.25, 0.6), back=0.25, line=rng.uniform(0, 0.12))
-    s.fuel_tube(head + np.array((29, -10, -5)) + np.linspace(-1, 1, 6)[:, None] * (1.5, 0, 0), np.full(6, 1.3), front=0.6, back=0.9)
-    light(ear + (-6, -14, 2), 3.5e4, 6, BLOOD_RED)
-    s.lights(head + (14, 0, 0), 60, 1.1, key=1.45)
-    s.straight_view(66, head + (13, 0, -2))
+    far = middle + (-50, -14, 34)
+    for _ in range(60):
+        # SMOKE is many thin threads that wind round each other: loose at the edge of the picture, close together at the ear.
+        a, wide = rng.uniform(0, 2 * np.pi), abs(rng.normal(0, 1)) + 0.25
+        loose = 7.5 * wide * (1 - t) ** 0.8 + 0.5
+        p = far + (ear - far) * t[:, None] + np.stack((0 * t, 0 * t, 11 * np.sin(2 * np.pi * t) * (1 - t) ** 0.5), 1)
+        p = p + loose[:, None] * np.stack((0.5 * np.cos(a + 9 * t), 0.3 * np.sin(a + 9 * t), np.sin(a + 9 * t)), 1)
+        first = int(rng.uniform(0, 45))
+        s.fuel_tube(p[first:], rng.uniform(0.35, 1.1) * np.interp(np.linspace(0, 1, 150 - first), (0, 0.2, 0.8, 1), (0.05, 1, 0.8, 0.4)), front=rng.uniform(0.3, 0.7), back=0.35, line=rng.uniform(0, 0.10))
+    for side in (-1, 1):
+        eye = turn @ np.array((side * 6.8, -36.0, 105.5))
+        for _ in range(16):
+            q = np.linspace(0, 1, 60)
+            tall, lean, a = rng.uniform(12, 34), rng.normal(3, 3), rng.uniform(0, 6)
+            p = eye + np.stack((lean * q + 2.2 * np.sin(6 * q + a) * q, -1.0 + 2 * q, tall * q), 1)
+            s.fuel_tube(p, rng.uniform(0.3, 0.9) * np.interp(q, (0, 0.25, 1), (0.8, 1, 0.05)), front=rng.uniform(0.2, 0.5), back=0.4, line=0.05)
+    light(ear + (-9, -12, 4), 2.6e4, 5, BLOOD_RED)
+    s.lights(middle, 70, 0.9, key=1.5)
+    s.straight_view(88, middle + (-6, 0, 6), 3)
 
 
 def basic_wand():
