@@ -55,3 +55,12 @@ def test_the_fields_of_earth_go_round_at_the_edges_and_end_softly():
     assert np.abs(dirt[:, 0] - dirt[:, -1]).mean() < 2 * steps.mean() + 0.01
     # UNTIL 2026-12-23 the earth ended within 45 cm, and where such an edge happened to run straight it was seen as a cut.
     assert steps.max() < 0.4, "0.62 is what the cut had"
+
+
+def test_no_slab_is_both_pale_and_yellow():
+    colours = stone_pictures.slab_colours(np.random.default_rng(1), 20000)
+    ordinary = np.array((0.176, 0.170, 0.160))
+    yellow = colours[:, 0] / colours[:, 2] > 1.05 * ordinary[0] / ordinary[2]
+    assert 0.02 < yellow.mean() < 0.5, "some slabs are still warmer than others"
+    # Up to 1.20 was possible until 2026-12-24, when such a slab was seen to come back at even distances in a film.
+    assert (colours[yellow].mean(1) / ordinary.mean()).max() < 1.10

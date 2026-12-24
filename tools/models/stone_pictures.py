@@ -188,6 +188,14 @@ def _own(which, values):
     return np.asarray(values, np.float32)[which]
 
 
+def slab_colours(rng, many):
+    """One colour for each slab. NONE IS BOTH PALE AND YELLOW: a single one like that shows from 8 m that the pattern comes back every 12 m."""
+    bright, warm = rng.uniform(0.78, 1.20, many), rng.uniform(-0.05, 0.05, many)
+    bright = np.minimum(bright, 1.12 - 3.0 * np.maximum(warm, 0))
+    warm = np.where(warm > 0, 0.5 * warm, warm)
+    return bright[:, None] * np.array((0.176, 0.170, 0.160)) * (1 + warm[:, None] * np.array((1.0, 0.1, -1.2)))
+
+
 def floor(size=SIZE):
     """Slabs of 35 to 80 cm, laid by hand and sunk unevenly since. Narrow joints full of earth, corners broken off, a few slabs gone."""
     rng = np.random.default_rng(801)
@@ -230,7 +238,7 @@ def floor(size=SIZE):
     laid = body * stone + (1 - body) * -3.6
     lift = np.maximum(earth, laid)
     in_joint = step(earth - laid, -0.30, 0.20)
-    base = _own(which, rng.uniform(0.78, 1.20, many))[..., None] * np.array((0.176, 0.170, 0.160)) * (1 + _own(which, rng.uniform(-0.05, 0.05, many))[..., None] * np.array((1.0, 0.1, -1.2)))
+    base = slab_colours(rng, many)[which].astype(np.float32)
     colour = base * (1 + 0.26 * wide + 0.12 * fine + 0.06 * grain)[..., None]
     colour = mix(colour, (0.255, 0.247, 0.232), 0.35 * step(worn + 0.25 * fine, 0.10, 0.55))
     colour = mix(colour, (0.092, 0.084, 0.074), 0.55 * step(rough_noise(u, v, 8, 831, 4) - 0.25 * round_, -0.10, 0.45))
