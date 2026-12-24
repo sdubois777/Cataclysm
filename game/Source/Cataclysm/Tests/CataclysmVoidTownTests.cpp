@@ -177,7 +177,10 @@ namespace CataclysmVoidTownTest
 				for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(0, 1)})
 				{
 					const FIntPoint Across(Step.Y, Step.X);
+					// NO WALKED GROUND BESIDE THE FIRST CELL OF DEPTH: it would be as near to its middle as the ground before
+					// it, and a leap aimed there would rightly go to it.
 					if (bFound || !Wide(Plan, Cell, Across) || !Deep(Plan, Cell + Step) || !Deep(Plan, Cell + Step * 2)
+						|| Plan.IsFloor(Cell + Step + Across) || Plan.IsFloor(Cell + Step - Across)
 						|| !Wide(Plan, Cell + Step * 3, Across))
 					{
 						continue;
@@ -851,6 +854,10 @@ bool FCataclysmVoidTownRefusedLeapTest::RunTest(const FString&)
 	const float ManaWas = Player.Mana();
 
 	Player.PressAt(Break.At(Break.Over, 0.0f));
+	AddInfo(FString::Printf(TEXT("TOWN REFUSED LEAP: from %s on %s, aimed over %s: ended on %s, %.1f cm away"),
+							*AtTheEdge.ToCompactString(), *Break.Near.ToString(), *Break.Over.ToString(),
+							*Break.Floor->CellOfWorld(Player.Body->GetActorLocation()).ToString(),
+							FVector::Dist2D(AtTheEdge, Player.Body->GetActorLocation())));
 	TestEqual(TEXT("**a leap with no ground in reach but its user's own spends no mana**"), Player.Mana(), ManaWas);
 	TestFalse(TEXT("**and starts no cooldown**"), Player.IsOnCooldown());
 	TestTrue(TEXT("and moves nobody"), Player.Body->GetActorLocation().Equals(AtTheEdge, 0.1));

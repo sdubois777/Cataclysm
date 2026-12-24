@@ -3460,7 +3460,9 @@ bool FCataclysmTownChaseRoundTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		Creature->NoticeRadiusCm = 6000.0f;
+		// THROUGH THE MULTIPLIER, which every kind is asked through: an Imp's own ten metres are fixed, and `NoticeRadiusCm`
+		// never reaches it. The way round leads farther off than ten metres.
+		Creature->SightRadiusMultiplier = 6000.0f / FMath::Max(1.0f, Creature->SightRadiusCm());
 		Creature->SetAttackDamage(0.0f);
 
 		// AT MOST THE WAY AT 100 CM A SECOND, and five seconds more.
