@@ -17,6 +17,94 @@ enchantments change".
 
 ---
 
+## 2026-12-23 — The Demonic Axe and Fist have effects, movements and burning ground of their own, and every skill of the five Demonic weapons built so far has an enchantment that is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session ordered the two weapons and that each enchantment has its line before it is built.
+
+**JUDGED by the session that builds the effects:**
+- **Blood Pyre is no bottle any more.** The model of 2026-12-05 gives way to the approved look: a gout of dark burning blood. Bile Flask keeps the bottle.
+- **The three axes that are thrown turn as they fly**, as Emberhurl does, and Butcher's Bill's is the lightest of them because thirty are in the air.
+- **A weapon left in an enemy has its striking part in the body**: an axe's haft leans down and back out of it, a blade's hilt up and back. Until now the
+  grip was at the wound. This holds for Gravepoint's dagger too.
+- **Butcher's Bill's enchantment that has no rack burns hotter the longer the key is held**: half as hot as it ever gets after 15 axes. The ordinary
+  rack always looks as it does at the start.
+- **Seven enchantments of the Dagger, the Greataxe and the Warhammer that looked like their skill without them have a look now**, by the coordinating
+  session's rule that every skill needs at least one. They are in the tables of `docs/Skill_Looks.md`.
+- **A critical strike that makes damage over time pay at once is seen as a burst**, whatever skill or damage type it is.
+- **An aimed place in stead of an enemy shows stone**, and never a wound.
+
+**MEASURED FIRST, by order:** Butcher's Bill with thirty axes in the air and twelve enemies struck may cost 0.5 ms of the graphics card at 2560x1440
+and 1.0 ms of the game thread in one frame. Not measured when this is written.
+
+---
+
+## 2026-12-23 — A look that lasts can grow, a glancing shot's blow grows with each glance, and a weapon left in an enemy is seen in it and hangs on its body
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. No effect uses it yet:
+the Demonic Axe and Fist are the first, and War's axes and Death's fist wait for the same three things.
+
+**WHAT WAS MISSING.** A buff looked the same with an empty and with a full store, and an aura the same after one blow and after ten. The picture of a
+blow did not know how often the shot had glanced. The axe of Harrower stood in an enemy without any fire of its own, leapt to the next unseen, and hung
+on the middle of the creature, which stays upright while its drawn body is thrown down.
+
+**JUDGED by the session that builds the effects**; that the weapon belongs to the enemy's body was ordered by the coordinating session the same day:
+- **One figure from 0 to 1 says how full a look is.** A store is a share of the most it may hold. A count of kills or of enemies is full at eight, which
+  is where the fire on a weapon already stopped growing, and Fervour at a hundred. An aura that burns hotter with every blow and has no cap is half as
+  high as it gets after eight blows and never quite reaches the top, so there is always something left to see.
+- **A shot's blow is drawn 15 percent larger with each glance**, up to the fourth. It is the picture alone.
+- **A weapon left in an enemy hangs on the nearest bone** of its drawn body: it goes with it when it is dragged, thrown or falls, and is gone with it.
+  This holds for Gravepoint's dagger too.
+- **When it tears free, a line is drawn from the body it leaves to the next**, and its blow is seen there. A leap that is evaded shows the line alone.
+
+---
+
+## 2026-12-23 — A clone and an afterimage make their own swing, a creature in the player's body makes the player's movements, and explosions and repeated strikes are seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage and no reach. **It changes when two things
+strike**: a clone's and an afterimage's attack fell in the frame it began, and falls now when the figure's weapon lands, for a skill that has effects
+and a movement of its own. No attack is lost by it.
+
+**WHAT WAS MISSING.** A clone copied its maker's pose, so arcs of fire appeared before a body that stood or walked. An afterimage was gone in the frame
+in which its attack appeared. The corrupted double and the Corrupted Stalkers used the player's skills with the player's effects and an unarmed punch.
+Explosions that rows cause were not drawn at all; only the enemies they struck showed the general pale burst.
+
+**JUDGED by the session that builds the effects**; that the double takes the player's movements was ruled by the coordinating session the same day:
+- **An afterimage's attack is made by a figure of embers** where the image stood, as the copy an Echo Chamber makes. **A clone's is made by a figure
+  that looks as the player does**, and the clone is not drawn while it swings. That figure has the time between two of the clone's swings and no more,
+  so a clone strikes as often as before. When the clone walks on, the figure is gone.
+- **A creature that wears the player's body** plays the skill's own clip and its blow waits for that clip. Always with the right hand, also with a
+  weapon in each.
+- **Flurry of the Dead**: all strikes are dealt at once, as before, and shown 0.06 seconds apart, five at most.
+- **Phantom Blades**: the ghost of a blade is seen to cut the enemy as the echo strikes.
+- **Explosions** (a slain enemy's, overkill, an ailment's end, a contagion's end, both ends of a movement) burst as wide as they strike, with a small
+  mark on each enemy struck. **Crossfire**: a flash and sparks leave each device toward the enemy, and that shows one mark, not fifteen.
+- **Each stands in place of the general pale burst and never beside it.** A damage type without a look for one of these shows what it showed before.
+  Only Demonic has them. They use effects that were made already.
+- **Remains that burst** get only the marks on those struck: their look belongs to Death's.
+
+---
+
+## 2026-12-23 — A skill a gadget holds round itself has a look of its own, and its buff is seen to arrive; a strike an item adds is drawn as the skill that was used
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this is written. It changes no damage, no reach and no time.
+
+**WHAT WAS MISSING.** A gadget that holds Slipstream or Unbroken, or Touch Off while it waits for a fire, showed only the plain ring that marks an area.
+A player who walked into the circle of Slipstream or Unbroken saw nothing of the buff they were given.
+
+**JUDGED by the session that builds the effects**, within the coordinating session's rulings on devices of the same day:
+- **The circle is a thin line of embers in the floor** where the aura ends, with small dark flames on it, and a faint ring that runs out to it from the
+  gadget every two seconds. It is low and dark because it may lie there for a whole fight. It hangs on the gadget and goes where that goes.
+- **Each time the player comes into the circle**, a line of fire runs from the gadget to them and the buff's arrival is seen on the body once, as for any
+  buff a device gives. Nothing more is drawn on the body. That the circle is left is seen by the circle.
+- **Echo needs none of it**: its burning image and its burning ground show where it is.
+- Only the Demonic look is made. A damage type without one goes on showing the plain ring.
+
+**A STRIKE THAT AN ENCHANTMENT ADDS** is drawn as the skill that was used last, when two skills have all that the enchantment names. The first in the
+list was taken before, so the strike could wear the look of a skill on another key. Which skill deals the damage, and how much, was never in question.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
@@ -168,7 +256,8 @@ device looked like one the player had cast, a trap's pull and the shockwave that
 - **Nothing of a device's cast shows on the player's own body, blade or hands.** The body effects, the glow of the weapon and the side the blade came
   from belong to the player's own cast only. A wound sits on the side of the enemy that faces the device.
 - **The device is seen to do it**: a flash and sparks leave it toward the enemy when the skill draws nothing on the way itself.
-- **A buff a gadget holds round itself** (Slipstream and Unbroken, 2026-12-23) shows nothing on the player yet; the gadget's ring shows where it holds.
+- **A buff a gadget holds round itself** (Slipstream and Unbroken, 2026-12-23) shows its arrival on the player each time they come into its circle.
+  This said that it showed nothing until the entry on the circle above was written the same day.
 - **A buff given by a device** is stamped out of the ground at the device, runs to the player, and shows its arrival on the body once. That is
   the only thing on the body.
 - **A shot of at least one and a half times its damage** is drawn 1.7 times as large on what it strikes, with a column of fire at the gadget and there.

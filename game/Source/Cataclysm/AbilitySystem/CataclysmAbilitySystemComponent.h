@@ -2818,6 +2818,9 @@ public:
 	 */
 	static constexpr float NearbyActionRadiusCm = 500.0f;
 
+	/** How wide the burst is drawn when an enemy pays all its damage over time at once, in cm: about its body. */
+	static constexpr float PaidAtOnceSeenCm = 150.0f;
+
 	/**
 	 * Raise `energy_shield_broken`: a blow has just taken the energy shield from
 	 * something to nothing. Issue #1833 group D part 3. Called from the damage

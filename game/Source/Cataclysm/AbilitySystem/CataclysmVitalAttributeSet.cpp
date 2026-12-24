@@ -3987,7 +3987,7 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	// A SKILL WITH EFFECTS OF ITS OWN SHOWS ITS BLOWS WITH THOSE (2026-12-22). This one's wide pale rings lay over them.
 	const UCataclysmSkillTemplate* Skill =
 		Cast<UCataclysmSkillTemplate>(Data.EffectSpec.GetContext().GetAbilityInstance_NotReplicated());
-	if (Skill && Skill->DrawsItsOwnEffects())
+	if ((Skill && Skill->DrawsItsOwnEffects()) || UCataclysmImpactEffect::IsDrawnOtherwise(Struck))
 	{
 		return;
 	}

@@ -42,12 +42,16 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	 * A FIGURE OF EMBERS THAT MAKES THE USER'S OWN MOVEMENT FOR THIS SKILL TOWARD ANOTHER PLACE, where the user stands, and falls to ash as
 	 * it ends: the copy a dungeon's Echo Chamber makes of a skill (2026-12-23). The user's body neither turns nor moves for it.
 	 * Null when the body has no mesh or the skill no clip.
+	 * AND A SHADOW'S OWN ATTACK (`ACataclysmShadowImage`), at the place where that stands: `At`. Not `bOfEmbers`, it looks as the user does.
+	 * `WithinSeconds` when it has less time than `GhostSeconds`: a clone swings as often as its maker, and is done before it swings again.
 	 */
-	static AActor* Ghost(const class ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType);
+	static AActor* Ghost(const class ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType,
+						 const FVector* At = nullptr, bool bOfEmbers = true, float WithinSeconds = 0.0f);
 	static constexpr float GhostSeconds = 0.9f;
+	static float GhostStandsFor(float WithinSeconds);
 
 	/** How long after such a figure appears it strikes, so that the copy's blow falls then. Nought when there is none to strike. */
-	static float GhostStrikesInSeconds(const class ACataclysmPlayerCharacter& Of, FName SkillRow);
+	static float GhostStrikesInSeconds(const class ACataclysmPlayerCharacter& Of, FName SkillRow, float WithinSeconds = 0.0f);
 
 	/** Whether the user is drawn. A blink that flies hides what it wears and holds, and shows it again: only what was drawn before. */
 	static TArray<TWeakObjectPtr<UPrimitiveComponent>> Hide(const ACharacter& Body);

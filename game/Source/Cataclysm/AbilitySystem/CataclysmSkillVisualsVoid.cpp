@@ -409,6 +409,17 @@ namespace CataclysmSkillVisualsVoidFile
 		TearRound(Scene, Parts, 360.0f);
 	}
 
+	/** The ghost of a blade: a small slanting tear opens in the enemy and shuts, across the way from the user. NO VOID SKILL'S OWN: any blow may have it. */
+	void CutInTheBody(const FScene& Scene, FParts& Parts)
+	{
+		const FVector ToTheUser = (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D(UE_SMALL_NUMBER, -Scene.User.GetActorForwardVector());
+		const double Half = FMath::Clamp(HeightOf(Scene.Place.Body) * 0.35, 45.0, 140.0);
+		const FVector Along = ((ToTheUser ^ FVector::UpVector) * 0.8 + FVector::UpVector * 0.6) * Half;
+		const FVector Middle = Scene.Place.At + ToTheUser * RadiusOf(Scene.Place.Body) * 0.6;
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Tear, Middle, Middle + Along, static_cast<float>(Half * 2.0),
+												  static_cast<float>(Half * 0.4), 0.45f));
+	}
+
 	/** THE EFFECTS OF SLIME. */
 	constexpr FCataclysmSkillVisual Effects[] = {
 		// WHAT ANY TRAP OR GADGET SHOWS ITSELF, whatever Void skill it holds.
@@ -418,6 +429,10 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Device"), EMoment::DeviceBursts, Burst, ESize::Radius, BurstRadiusCm, 6},
 		{TEXT("Void_Device"), EMoment::DeviceGives, Stain, ESize::Length, StainLengthCm, 4},
 		{TEXT("Void_Device"), EMoment::DeviceGiven, Climb, ESize::Body, SplashBodyCm, 3},
+
+		// AND WHAT FOLLOWS ANY VOID BLOW: small, because a splash of the skill's own is there already, and a burst as wide as it strikes.
+		{TEXT("Void_AnyStrike"), EMoment::StruckAgain, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_AnyStrike"), EMoment::Blast, Burst, ESize::Radius, BurstRadiusCm, 6},
 
 		// THE FIST. A splash on the side of the fist, and no arc.
 		{TEXT("Void_Fist_Basic"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
@@ -446,6 +461,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Device"), EMoment::DevicePulls, &DevicePulls, EForm::Threads},
 		{TEXT("Void_AnyStrike"), EMoment::HalfRound, &HalfRound, EForm::Tear},
 		{TEXT("Void_AnyStrike"), EMoment::AllRound, &AllRound, EForm::Tear},
+		{TEXT("Void_AnyStrike"), EMoment::Phantom, &CutInTheBody, EForm::Tear},
 
 		{TEXT("Void_Fist_Support"), EMoment::While, &MouthsInThePalms, EForm::Mouth},
 		{TEXT("Void_Fist_Support"), EMoment::Eaten, &OneBite, EForm::Mouth},

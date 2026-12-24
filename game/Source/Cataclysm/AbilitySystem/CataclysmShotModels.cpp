@@ -25,7 +25,6 @@ const FCataclysmShotModel* FCataclysmShotModels::ForSkillRow(FName Row)
 	static const TMap<FName, FCataclysmShotModel> Models = {
 		{TEXT("War_Warhammer_Special"), {BoulderPath, LobDrawnRadiusCm, /*bPointsAlong=*/false}},
 		{TEXT("War_2H_Crossbow_Ultimate"), {FCataclysmFallingArrow::MeshPath, LobDrawnRadiusCm, /*bPointsAlong=*/true}},
-		{TEXT("Demonic_Fist_Special"), {PotionBottlePath, LobDrawnRadiusCm, /*bPointsAlong=*/false}},
 		{TEXT("Pestilence_Fist_Special"), {PotionBottlePath, LobDrawnRadiusCm, /*bPointsAlong=*/false}},
 	};
 	return Models.Find(Row);

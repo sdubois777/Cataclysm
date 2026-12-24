@@ -56,6 +56,12 @@ public:
 	/** The world time it goes away at. */
 	double ExpiresAtSeconds = 0.0;
 
+	/** The figure that makes this shadow's attack: a clone's own body as it swings, an afterimage's in embers. It goes by itself. */
+	TWeakObjectPtr<AActor> Swinging;
+
+	/** An afterimage's whose figure is striking: it stands no longer, and goes with that figure. */
+	bool bSpent = false;
+
 	/** An afterimage's: the attack it was given to repeat and where, held until the tick after the use. */
 	bool bHoldsAnAttack = false;
 	FCataclysmWeaponSkill AttackToRepeat;
@@ -100,6 +106,12 @@ public:
 
 	/** Copy the maker's present pose onto the shadow's mesh, when both have one. */
 	void TakeTheMakersPose();
+
+	/** Whose movement this shadow makes for a skill, its maker's; null when the skill has none or no effects of its own. */
+	const class ACataclysmPlayerCharacter* WhoseMovementItMakes(const FCataclysmWeaponSkill& Skill) const;
+
+	/** The name the skill's effects and movements stand under. */
+	static FName LooksNameOf(const FCataclysmWeaponSkill& Skill);
 
 protected:
 	UPROPERTY()
@@ -225,6 +237,11 @@ public:
 	 */
 	static int32 StrikeAgain(AActor* Instigator, AActor* Target, float DamagePercent,
 							 const FGameplayTagContainer& SkillTags, const FCataclysmHitDelivery& Delivery);
+
+	/** Shows them on `Target` one after another, at most `MostStrikesAgainShown`, for a skill that has effects of its own (2026-12-23). */
+	static void ShowEachStrikeAgain(const AActor& Instigator, AActor& Target, int32 Strikes, const class UCataclysmSkillTemplate* Skill);
+	static constexpr int32 MostStrikesAgainShown = 5;
+	static constexpr float SecondsBetweenStrikesAgain = 0.06f;
 
 	/** The figure a stat with no attribute reads for `Character`, asked with `Tags`; nought without one. */
 	static float StatOf(const AActor* Character, const TCHAR* Stat,
