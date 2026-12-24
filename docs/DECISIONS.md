@@ -4,8 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — Motion blur is off in the whole game
 
-**SAID FIRST.** Nobody has played it. That it smears the floor while the player runs is worked out and not yet seen: no picture of a running player with
-and without it had been compared when this was written.
+**SAID FIRST.** Nobody has played it. It was judged from pictures.
 
 **THE COORDINATING SESSION DECIDED IT** on 2026-12-24. The owner is told and may object.
 
@@ -13,6 +12,9 @@ Nobody had chosen motion blur: the engine turns it on by itself, with an amount 
 movement at any frame rate: the floor, by the coordinating session's figure about 8 cm of it, and whatever crosses the picture while the player runs. In
 pictures of the Void's effects with and without it, it smeared the Void's mouth while that opens and shuts. It is not why the Void's thin threads break
 into grains: they do so in both.
+
+**SEEN AND MEASURED,** 2560 by 1080, the player running over the new stone, without it and with it: with it the joints of the floor, the other bodies and
+the rings of the warnings are smeared sideways, and the player's own body hardly. It costs 0.18 to 0.20 ms of the graphics card in three views.
 
 `r.DefaultFeature.MotionBlur=False` in `game/Config/DefaultEngine.ini` turns it off. A camera or a volume that sets a blur of its own could still turn it on;
 the test looks for one in the game's code.
@@ -85,7 +87,8 @@ room with twelve enemies. An earlier run, with the pieces in the indirect light,
 0.58, 0.16 and 0.21, so they cast none. The ground in the sun measured 57 of 255 in one view and 87 in another; the light's own rule says 60 to 75.
 
 **A FLOOR WITH LIMITED SIGHT IS HALF A STOP DARKER, NOT TWO.** The camera's old values were made for the grey cubes. In the new light they
-left a dark creature within the sight as black as the picture's edge. The two new values are a judgement.
+left a dark creature within the sight as black as the picture's edge. The two new values are a judgement. In pictures with them a Voidling is seen
+3 m away and 8.5 m away, and the floor is still plainly darker than without the modifier: 67 of 255 beside the player instead of 96.
 
 **TESTS.** `Cataclysm.DungeonStone.`, `tools/tests/test_the_dungeon_light.py`, `tools/tests/test_the_dungeon_stone.py`
 
