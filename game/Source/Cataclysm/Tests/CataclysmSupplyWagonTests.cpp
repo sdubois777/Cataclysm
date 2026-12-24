@@ -5,7 +5,9 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -712,6 +714,60 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonDeliveredTest,
 	Scene.Beat();
 	TestTrue(TEXT("a load finds it delivered"), Scene.Now() && Scene.Now()->StateNow() == ECataclysmWagonState::Delivered);
 	TestEqual(TEXT("**and pays nothing again**"), WagonRewardLying(Scene.World), 2);
+	return true;
+}
+
+/**
+ * ONLY ITS OWN WALK MOVES THE WAGON: a push, a pull and a steady pull of a monster and of the player leave it where it stands,
+ * and nobody may change places with it. CONTROLS: a creature beside it is moved by each, and the wagon still rolls.
+ */
+CATACLYSM_WAGON_TEST(FCataclysmWagonUnmovedTest,
+	"Cataclysm.SupplyWagon.NothingButItsOwnWalkMovesTheWagon")
+{
+	using namespace CataclysmSupplyWagonTest;
+	using Effects = UCataclysmSkillEffects;
+	FWagonScene Scene;
+	if (!BuildWagonFloor(*this, Scene))
+	{
+		return false;
+	}
+	AActor* const Body = Scene.Now()->BodyNow();
+	const FVector Aside = Scene.Now()->GroundPlace() + Scene.Now()->GetActorRightVector() * 300.0f;
+	ACataclysmEnemyCharacter* Monster = WagonStandIn(Scene.World, Aside);
+	ACataclysmEnemyCharacter* Other = WagonStandIn(Scene.World, BeforeTheWagon(Scene, 300.0f));
+	if (!TestNotNull(TEXT("set-up: a monster"), Monster) || !TestNotNull(TEXT("set-up: another"), Other))
+	{
+		return false;
+	}
+	Other->SetHealth(100.0f);
+	Other->SetRarityStep(0);
+	const auto MovedBy = [](AActor* Whom, TFunctionRef<void()> What)
+	{
+		const FVector Was = Whom->GetActorLocation();
+		What();
+		return !Whom->GetActorLocation().Equals(Was, 0.1);
+	};
+	for (AActor* const By : {static_cast<AActor*>(Monster), static_cast<AActor*>(Scene.Player)})
+	{
+		const FString Whose = By == Monster ? TEXT("a monster's ") : TEXT("the player's ");
+		TestFalse(*(Whose + TEXT("**push leaves it**")), MovedBy(Body, [&] { Effects::ApplyKnockback(By, Body, 200.0f); }));
+		TestFalse(*(Whose + TEXT("**pull leaves it**")), MovedBy(Body, [&] { Effects::ApplyPull(By, Body, 200.0f); }));
+		TestFalse(*(Whose + TEXT("**steady pull leaves it**")),
+				  MovedBy(Body, [&] { Effects::DrawSteadily(By, Body, Aside, 50.0f); }));
+	}
+	TestFalse(TEXT("a plain shove leaves it"),
+			  MovedBy(Body, [&] { UCataclysmMovement::MoveWithoutSticking(Body, FVector(0.0, 0.0, 50.0)); }));
+	TestFalse(TEXT("**nobody may change places with it**"), UCataclysmMovementSkill::CanBeRelocatedByARow(Body));
+
+	TestTrue(TEXT("CONTROL: the same shove moves a creature"),
+			 MovedBy(Other, [&] { UCataclysmMovement::MoveWithoutSticking(Other, FVector(0.0, 0.0, 50.0)); }));
+	TestTrue(TEXT("CONTROL: a push of the player's moves it"),
+			 MovedBy(Other, [&] { Effects::ApplyKnockback(Scene.Player, Other, 50.0f); }));
+	TestTrue(TEXT("CONTROL: and places may be changed with it"), UCataclysmMovementSkill::CanBeRelocatedByARow(Other));
+
+	Monster->Destroy();
+	Other->Destroy();
+	TestTrue(TEXT("CONTROL: the wagon still rolls"), MovedBy(Body, [&] { RollTheWagon(Scene, 1.0f); }));
 	return true;
 }
 

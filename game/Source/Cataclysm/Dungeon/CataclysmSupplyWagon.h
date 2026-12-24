@@ -35,6 +35,12 @@ public:
 	/** Where nobody can hurt it nobody goes for it either: issues #2996 and #3029. */
 	virtual bool IsNeverATarget() const override { return bCannotBeHurt || Super::IsNeverATarget(); }
 
+	/**
+	 * ONLY ITS OWN WALK MOVES IT: no push, pull, drag, knockdown or exchange of places, from either side, and it does not
+	 * count as a moved enemy. Its walk is `ACataclysmSupplyWagon`'s and asks nobody. The coordinating session, 2026-12-23.
+	 */
+	virtual bool NothingMovesIt() const override { return true; }
+
 	/** Whether nobody can hurt it now: before a floor's boss, in an arena and once it is delivered. */
 	void SetSafe(bool bSafe);
 

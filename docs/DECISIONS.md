@@ -34,6 +34,8 @@ results alone and not by pages read: success hangs on something that cannot defe
   wheel and its canvas is torn; destroyed it is a heap. Two soldiers walk before it in the loops of its ropes, stand when it stands and fall when it is
   destroyed. They are a picture: no health, no target, nothing walks into them. They wear Feng Mao's winter skin and not the golden armour of the
   Legionary, an enemy. That skin and the pace of their steps are guesses to be looked at.
+- **Only its own walk moves it**: no push, pull, drag, knockdown or exchange of places, from the player or from an enemy, and it does not count as a
+  moved enemy. The same rule as for everything else a modifier sets down.
 - **"You lose" is read as the dungeon and not the run**, and without what a death costs the player. That reading is the coordinating session's.
 - **A player who dies in the same four seconds has died**, with everything a death costs.
 - **A walk with no dungeon of the empire, and the playtest switch that keeps the player in a dungeon after a death:** nothing ends, and the stairs open.

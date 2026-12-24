@@ -12089,7 +12089,7 @@ bool UCataclysmMovementSkill::CanBeRelocatedByARow(const AActor* Target)
 		return false;
 	}
 	if (const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Target);
-		Creature && Creature->IsBoss())
+		Creature && (Creature->IsBoss() || Creature->NothingMovesIt()))
 	{
 		return false;
 	}
@@ -14077,9 +14077,8 @@ TArray<AActor*> UCataclysmMovementSkill::EnemiesNearestTheAim(AActor* Self, bool
 		UCataclysmTargeting::FindEnemiesInSphere(Self->GetWorld(), Self, Self->GetActorLocation(), ScaledRangeCm());
 	Found.RemoveAll([Self, bToBeMoved](const AActor* Enemy)
 	{
-		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Enemy);
 		return UCataclysmSkillEffects::IsUntargetable(Enemy) || Enemy->IsA<ACataclysmFloorSourceCharacter>()
-			|| (bToBeMoved && (!CanBeRelocatedByARow(Enemy) || (Body && Body->NothingMovesIt())))
+			|| (bToBeMoved && !CanBeRelocatedByARow(Enemy))
 			|| !UCataclysmMovement::CanSee(Self, Enemy);
 	});
 	// THE BODY NEAREST THE AIM, as Shadow Step measures it, but however far from it: these skills go to an enemy or are
