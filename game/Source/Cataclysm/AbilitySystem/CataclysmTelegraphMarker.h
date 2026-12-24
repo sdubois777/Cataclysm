@@ -235,6 +235,17 @@ public:
 											   float HalfWidthCm, float Seconds,
 											   bool bWarnsOfAnAttack = true);
 
+	/** The narrowest lane `ShowNarrowLine` draws, to either side of its middle: 80 cm in all. */
+	static constexpr float SmallestLaneHalfWidthCm = 40.0f;
+
+	/**
+	 * The same for a lane that is narrower than two metres on purpose, for an attack that draws its own warning. THE RULE OF
+	 * ONE METRE IS ABOUT GROUND WITH NOWHERE TO WALK, a small circle round a creature; out of a narrow lane one steps aside.
+	 * `ShowLine` keeps that rule, because a brain relies on it to draw nothing for a small shot. 2026-12-24.
+	 */
+	static ACataclysmTelegraphMarker* ShowNarrowLine(AActor* Caster, const FVector& Start, const FVector& End, float HalfWidthCm,
+													 float Seconds, bool bWarnsOfAnAttack = true);
+
 	/**
 	 * Draw a cone: the ground a sweep of `AngleDegrees` and `RadiusCm` covers, from `Apex` toward `Facing`, and take it
 	 * away after `Seconds`. **A cone is drawn as a cone**, so the player is not told to leave ground nothing strikes:

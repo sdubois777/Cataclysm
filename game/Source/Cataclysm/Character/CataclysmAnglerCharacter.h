@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmDressedCreatureCharacter.h"
+#include "Character/CataclysmVoidBodies.h"
 #include "CataclysmAnglerCharacter.generated.h"
 
 class ACataclysmProjectile;
@@ -16,7 +17,9 @@ class ACataclysmProjectile;
  * ONE PULL AT A TIME ON A FLOOR (`ACataclysmDungeonGameMode::APullMayBegin`): an Angler that finds it taken shoots on. And
  * none whose drag a wall would stop.
  *
- * ITS BODY IS NOT MADE YET and stands in `FCataclysmVoidBodies::Angler`. The figures are the simulation's
+ * ITS EYE TELLS THE PULL: its light grows over the warning, stays for the drag and falls back.
+ *
+ * ITS BODY stands in `FCataclysmVoidBodies::Angler`. The figures are the simulation's
  * (`tools/tests/test_the_angler_matches_the_model.py`).
  */
 UCLASS()
@@ -85,6 +88,9 @@ public:
 
 	FVector PullPlace = FVector::ZeroVector;
 
+	/** The light of its eye. For the tests. */
+	const FCataclysmVoidLight& GetLight() const { return Light; }
+
 	UPROPERTY()
 	TObjectPtr<ACataclysmProjectile> LastShotFired;
 
@@ -95,4 +101,6 @@ private:
 	TArray<TWeakObjectPtr<AActor>> BeingDragged;
 	double DragBeganAtSeconds = 0.0;
 	double DraggedLastAtSeconds = 0.0;
+	FCataclysmVoidLight Light;
+	double LightSteppedAtSeconds = 0.0;
 };

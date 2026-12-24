@@ -4349,11 +4349,8 @@ void UCataclysmVitalAttributeSet::NotifyHealthChanged() const
 		return;
 	}
 
-	// NOT SKIPPED FOR A DEAD CHARACTER, unlike the death notice, and it costs
-	// nothing: a creature at zero health is already in its last phase and
-	// RefreshPhase only moves forward, so a burn ticking on a corpse changes
-	// nothing. Adding a check here would be a second place that has to agree
-	// with what counts as dead.
+	// NOT SKIPPED HERE FOR A DEAD CHARACTER, unlike the death notice:
+	// `ACataclysmEnemyCharacter::RefreshPhase` refuses the dead itself.
 	Character->HealthChanged();
 }
 

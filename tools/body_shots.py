@@ -9,6 +9,8 @@ scene) and quits by itself. Only a game this script started is ever ended by it.
 IT TAKES NOTHING WHILE SOMEBODY PLAYS: it looks for a minute whether `Cataclysm.exe` runs, and gives up the moment it does. It
 does not wait for the game to be closed, because Unreal is held meanwhile.
 
+CATACLYSM_SHOTS_SIZE=2560x1080 takes them at another size than 1920 x 1080.
+
 CATACLYSM_NO_GENERAL_EFFECTS=1 leaves out the general hit, shot, swing, cast and zone effects, for a checkout that lacks the files they are made of.
 
 A RUN OF NOTHING BUT COSTS (`cost_imps+cost_mages`) IS MEASURED AS A PACKAGED GAME PLAYS: see `measures_like_a_package`.
@@ -28,7 +30,7 @@ from effect_shots import EDITOR, outside_the_repository
 MAP = "/Game/Maps/L_Dungeon"
 #: The films' own stone. It is there only while somebody has made it for a run (`generate_film_stone.py`).
 STONE = "-CataclysmBodyShotsFloor=/Game/Film/M_Film_Floor.M_Film_Floor -CataclysmBodyShotsWalls=/Game/Film/M_Film_Wall.M_Film_Wall"
-WIDTH, HEIGHT = 1920, 1080
+WIDTH, HEIGHT = (int(one) for one in os.environ.get("CATACLYSM_SHOTS_SIZE", "1920x1080").split("x"))
 MOST_SECONDS = 2700.0
 #: What `CataclysmBodyShots.cpp` saves of a scene that is filmed, in a folder of the scene's name.
 PICTURES_A_SECOND = 30

@@ -245,12 +245,19 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 	{
 		if (!bMoving || !WalksOutOfTheClip())
 		{
-			return;
+			if (LoopBlendSeconds <= 0.0f || World->GetTimeSeconds() < OneShotCoversAtSeconds)
+			{
+				return;
+			}
 		}
-		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
-		// NOUGHT AND NOT NOW: the world's time is a double, and its `float` can be a little later than now, so the clip would
-		// count as playing for one more step.
-		OneShotEndsAtSeconds = 0.0f;
+		else
+		{
+			UCataclysmCreatureAnimInstance::StopOneShots(
+				MeshComponent, FMath::Max(LoopBlendSeconds, UCataclysmCreatureAnimInstance::DefaultBlendSeconds));
+			// NOUGHT AND NOT NOW: the world's time is a double, and its `float` can be a little later than now, so the clip
+			// would count as playing for one more step.
+			OneShotEndsAtSeconds = 0.0f;
+		}
 	}
 	UAnimSequence* Wanted = LoopInsteadOf(bMoving ? JogAnimation.Get() : IdleAnimation.Get());
 	if (!Wanted)
@@ -283,6 +290,13 @@ float ACataclysmDressedCreatureCharacter::PlayOneShot(UAnimSequence* Animation, 
 	return PlayOneShotAtRate(Animation, FMath::Clamp(FMath::Max(1.0f, Length / Hold), MinimumPlayRate, MaximumPlayRate));
 }
 
+float ACataclysmDressedCreatureCharacter::BlendInSecondsOf(float PlayedSeconds, bool bStands) const
+{
+	const bool bShort = PlayedSeconds < 2.0f * LoopBlendSeconds;
+	return LoopBlendSeconds > 0.0f && !(bShort && bStands) ? LoopBlendSeconds
+														   : UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
+}
+
 float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH. Issue #745.
@@ -295,8 +309,10 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 		return 0.0f;
 	}
 	// THROUGH THE ONE HELPER, issue #2976: over the loop, so an additive hit reaction has a pose to add to.
+	const float BlendIn = BlendInSecondsOf(Animation->GetPlayLength() / Rate,
+										   GetVelocity().Size2D() <= MovingThresholdCmPerSecond);
 	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(
-		MeshComponent, Animation, Rate, UCataclysmCreatureAnimInstance::DefaultBlendSeconds,
+		MeshComponent, Animation, Rate, BlendIn,
 		UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
 	if (Seconds <= 0.0f)
 	{
@@ -306,6 +322,7 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 	if (const UWorld* World = GetWorld())
 	{
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+		OneShotCoversAtSeconds = World->GetTimeSeconds() + BlendIn;
 	}
 	CurrentLoopingAnimation = nullptr;
 	return Seconds;
@@ -381,7 +398,10 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 
 		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: every Paragon hero's hit reactions are additive. Issue #2976. A
 		// clip that is not additive plays over it just as well.
-		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
+		if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
+		{
+			Plays->LoopBlendSeconds = LoopBlendSeconds;
+		}
 
 		int32 Missing = (IdleAnimation ? 0 : 1) + (JogAnimation ? 0 : 1);
 		for (const TObjectPtr<UAnimSequence>& Clip : SwingAnimations)

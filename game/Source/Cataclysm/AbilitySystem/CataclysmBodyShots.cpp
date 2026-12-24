@@ -24,16 +24,20 @@
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmVoidlingCharacter.h"
+#include "Character/CataclysmWatcherCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -95,6 +99,10 @@
  * THE SCENES OF VOIDLINGS, IMPS AND THE CORRUPTED SENTINEL stand on the dungeons' new stone in the light chosen for them on 2026-12-23
  * (`TheNewLight`), because the game has neither yet. `voidling_3m` shows one with each movement once, by the game's own rules; in the
  * others they fight the player by their own brains and die from a blow of the player's.
+ *
+ * THE WATCHER AND THE ANGLER the same way, since 2026-12-24: `_wait` standing, `_walks` walking past the camera, and `watcher` and `angler` a
+ * fight by their own brains, in which every attack comes in its turn. The Watcher spits an eye there and loses half its health. In its fight
+ * the camera goes back to 12 m by the game's own rule.
  */
 namespace CataclysmBodyShots
 {
@@ -161,6 +169,8 @@ namespace CataclysmBodyShots
 		Sentinel,
 		Hellhound,
 		Lich,
+		Watcher,
+		Angler,
 	};
 
 	/** An enemy of a scene. */
@@ -183,6 +193,7 @@ namespace CataclysmBodyShots
 		IsStunned,
 		IsKnockedDown,
 		IsAfraid,
+		LosesHalfItsHealth,
 		Dies,
 	};
 
@@ -390,6 +401,17 @@ namespace CataclysmBodyShots
 			AllHounds.Creatures.Add({ECreature::Hellhound, Each, FVector2D(150.0, (Each - 1.5) * 190.0), 200.0f});
 			HoundsProwl.Creatures.Add({ECreature::Hellhound, Each, FVector2D(270.0 - 170.0 * Each, -330.0 - 60.0 * (Each % 2)), 90.0f});
 		}
+		// THE WATCHER begins out of its Snap's reach, so that it walks up first. Half of its health is gone at 14 s.
+		const FScene Watcher{.Name = TEXT("watcher"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 32.0f,
+							 .Creatures = {{ECreature::Watcher, 0, FVector2D(150, -750), 90.0f}}, .bTheirOwnBrains = true,
+							 .Deeds = {{EDeed::LosesHalfItsHealth, 14.0f}, {EDeed::Dies, 28.0f}}};
+		// THE ANGLER begins out of its bolt's reach.
+		const FScene Angler{.Name = TEXT("angler"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 15.0f,
+							.Creatures = {{ECreature::Angler, 0, FVector2D(150, -950), 90.0f}}, .bTheirOwnBrains = true, .Deeds = {{EDeed::Dies, 13.0f}}};
+		FScene AnglerNear = Angler;
+		AnglerNear.Name = TEXT("angler_5m");
+		AnglerNear.CameraCm = 500.0f;
+		AnglerNear.Creatures[0].At = FVector2D(90, -410);
 		return {{TEXT("five"), Five},
 				{TEXT("five_5m"), Five, 500.0f},
 				{TEXT("others"), Others},
@@ -482,6 +504,16 @@ namespace CataclysmBodyShots
 				 .Creatures = {{ECreature::Sentinel, 0, FVector2D::ZeroVector, 180.0f}}, .bTheirOwnBrains = true, .bAtAWall = true, .PlayerAt = FVector2D(-380, 0)},
 				SentinelNear,
 				Sentinel,
+				{.Name = TEXT("watcher_wait"), .Stone = EStone::NewLight, .Creatures = {{ECreature::Watcher, 0, FVector2D(170, -330), 160.0f}}},
+				{.Name = TEXT("angler_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
+				 .Creatures = {{ECreature::Angler, 0, FVector2D(110, -230), 160.0f}, {ECreature::Imp, 0, FVector2D(60, 170), 180.0f}}},
+				{.Name = TEXT("watcher_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 900.0f,
+				 .Creatures = {{ECreature::Watcher, 0, FVector2D(300, -700), 90.0f}}, .Deeds = {{EDeed::Runs, 0.8f, 4.5f, 0, FVector2D(0, 1)}}},
+				{.Name = TEXT("angler_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 500.0f,
+				 .Creatures = {{ECreature::Angler, 0, FVector2D(300, -700), 90.0f}}, .Deeds = {{EDeed::Runs, 0.8f, 4.5f, 0, FVector2D(0, 1)}}},
+				Watcher,
+				Angler,
+				AnglerNear,
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
 				{TEXT("worn_and_echo"),
 				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
@@ -500,6 +532,8 @@ namespace CataclysmBodyShots
 		/** The enemies of the scene, each at its own place in the list; empty where it has not come yet. And which of them were killed. */
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Creatures;
 		TSet<int32> Killed;
+		/** Which of them stay below half their health. */
+		TSet<int32> Halved;
 		TWeakObjectPtr<ADirectionalLight> Sun;
 		TWeakObjectPtr<ASkyLight> Sky;
 		/** The light as the level has it. */
@@ -611,7 +645,8 @@ namespace CataclysmBodyShots
 	{
 		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 		{
-			if (Run.Enemy.Get() != *Enemy && !Run.Creatures.Contains(*Enemy))
+			// AN EYE THE WATCHER HAS SPAT BELONGS TO IT, and goes with it.
+			if (Run.Enemy.Get() != *Enemy && !Run.Creatures.Contains(*Enemy) && !Enemy->IsA<ACataclysmDroppedEyeCharacter>())
 			{
 				Enemy->Destroy();
 			}
@@ -815,6 +850,14 @@ namespace CataclysmBodyShots
 		case ECreature::Lich:
 			Made = Spawn(static_cast<ACataclysmLichCharacter*>(nullptr), ACataclysmLichCharacter::LichCapsuleHalfHeight, [](ACataclysmLichCharacter&) {});
 			break;
+		case ECreature::Watcher:
+			Made = Spawn(static_cast<ACataclysmWatcherCharacter*>(nullptr), FCataclysmVoidBodies::Watcher().CapsuleHalfHeightCm,
+						 [](ACataclysmWatcherCharacter&) {});
+			break;
+		case ECreature::Angler:
+			Made = Spawn(static_cast<ACataclysmAnglerCharacter*>(nullptr), FCataclysmVoidBodies::Angler().CapsuleHalfHeightCm,
+						 [](ACataclysmAnglerCharacter&) {});
+			break;
 		}
 		UE_CLOG(!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset(), LogCataclysm, Error,
 				TEXT("BODY SHOTS: an enemy of the kind %d shows no body"), static_cast<int32>(One.Kind));
@@ -846,14 +889,15 @@ namespace CataclysmBodyShots
 		}
 		Run.Creatures.Reset();
 		Run.Killed.Reset();
+		Run.Halved.Reset();
 	}
 
-	void FillTheHealthOf(AActor* Who)
+	void FillTheHealthOf(AActor* Who, float Share = 1.0f)
 	{
 		if (UAbilitySystemComponent* const Its = Who ? UCataclysmTargeting::AbilitySystemOf(Who) : nullptr)
 		{
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
-										 Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+										 Share * Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 		}
 	}
 
@@ -898,6 +942,9 @@ namespace CataclysmBodyShots
 		case EDeed::IsAfraid:
 			bTaken = Since > 0 || UCataclysmFear::ApplyFear(Player, &It, Deed.Lasts, Here - FVector(Deed.Way, 0.0) * 200.0);
 			It.AddMovementInput(FVector(Deed.Way, 0.0));
+			break;
+		case EDeed::LosesHalfItsHealth:
+			Run.Halved.Add(Who);
 			break;
 		case EDeed::Dies:
 			Run.Killed.Add(Who);
@@ -953,7 +1000,7 @@ namespace CataclysmBodyShots
 			{
 				continue;
 			}
-			FillTheHealthOf(It);
+			FillTheHealthOf(It, Run.Halved.Contains(Which) ? 0.45f : 1.0f);
 			if (Scene.NoticesAt > 0.0f)
 			{
 				It->SightRadiusMultiplier = Since < FMath::RoundToInt(Scene.NoticesAt * FramesPerSecond) ? 0.0f : 1.0f;

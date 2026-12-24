@@ -9,6 +9,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -44,6 +45,34 @@ void ACataclysmDroppedEyeCharacter::BeginPlay()
 	SetLifeSpan(LiesSeconds);
 }
 
+void ACataclysmDroppedEyeCharacter::ShowItFlyFrom(const FVector& From)
+{
+	const UWorld* World = GetWorld();
+	if (World && GetMesh())
+	{
+		FlewFrom = From;
+		FlewAtSeconds = World->GetTimeSeconds();
+		StepItsOwnRules();
+	}
+}
+
+void ACataclysmDroppedEyeCharacter::StepItsOwnRules()
+{
+	const UWorld* World = GetWorld();
+	if (FlewAtSeconds < 0.0 || !World || !GetMesh())
+	{
+		return;
+	}
+	const double Flown = FMath::Clamp((World->GetTimeSeconds() - FlewAtSeconds) / FliesSeconds, 0.0, 1.0);
+	const FVector Lies(0.0, 0.0, -CapsuleHalfHeightCm);
+	const FVector Left = GetActorTransform().InverseTransformPosition(FlewFrom);
+	GetMesh()->SetRelativeLocation(FMath::Lerp(Left, Lies, Flown) + FVector(0.0, 0.0, FliesHighCm * 4.0 * Flown * (1.0 - Flown)));
+	if (Flown >= 1.0)
+	{
+		FlewAtSeconds = -1.0;
+	}
+}
+
 TArray<FCataclysmEnemyAbility> ACataclysmDroppedEyeCharacter::EnemyAbilities() const
 {
 	// NOT AS IT FALLS, and none that it would not live to burn: three lanes in its 15 seconds.
@@ -75,7 +104,7 @@ void ACataclysmDroppedEyeCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 	Super::BeginEnemyAbilityWindUp(Index, Target);
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	FindTheLane(Brain && Brain->WindingUpAbility == Index ? Brain->WindUpAimedAt : FeetOf(Target ? Target : this));
-	MarkUntilTheStrike(Index, ACataclysmTelegraphMarker::ShowLine(
+	MarkUntilTheStrike(Index, ACataclysmTelegraphMarker::ShowNarrowLine(
 		this, LaneFrom, LaneTo, LaneHalfWidthCm, LaneWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
 

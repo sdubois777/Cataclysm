@@ -1377,7 +1377,9 @@ bool ACataclysmEnemyCharacter::RefreshPhase()
 		return false;
 	}
 
-	if (!AbilitySystemComponent)
+	// THE DEAD CHANGE NO PHASE. A blow that takes a creature from above a threshold to nought marks it dead first and tells of
+	// its health afterwards, so its phase change's clip played over its death.
+	if (!AbilitySystemComponent || UCataclysmSkillEffects::IsDead(this))
 	{
 		return false;
 	}

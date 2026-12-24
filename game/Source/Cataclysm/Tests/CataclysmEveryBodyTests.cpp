@@ -23,8 +23,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryBodyMovesTest,
 bool FCataclysmEveryBodyMovesTest::RunTest(const FString&)
 {
 	TArray<FString> Files;
-	IFileManager::Get().FindFilesRecursive(Files, *(FPaths::ProjectContentDir() / TEXT("Models")), TEXT("*.uasset"), /*Files=*/true,
-										   /*Directories=*/false);
+	// OUR OWN CREATURES' FOLDER TOO, where the Voidling's, the Watcher's and the Angler's bodies lie.
+	for (const TCHAR* const Folder : {TEXT("Models"), TEXT("Creatures")})
+	{
+		IFileManager::Get().FindFilesRecursive(Files, *(FPaths::ProjectContentDir() / Folder), TEXT("*.uasset"), /*Files=*/true,
+											   /*Directories=*/false, /*bClearFileNames=*/false);
+	}
 	TArray<const USkeletalMesh*> Bodies;
 	TArray<const UAnimSequence*> Clips;
 	for (const FString& File : Files)

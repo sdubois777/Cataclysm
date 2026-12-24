@@ -815,15 +815,33 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE) || IsChannellingItsOwnAttack())
 		{
-			return;
+			if (!ChangesItsLoopUnderAClip() || World->GetTimeSeconds() < OneShotCoversAtSeconds)
+			{
+				return;
+			}
 		}
-		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
-		// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
-		OneShotEndsAtSeconds = 0.0f;
-		bWindUpsClipPlays = false;
+		else
+		{
+			UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+			// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
+			OneShotEndsAtSeconds = 0.0f;
+			bWindUpsClipPlays = false;
+		}
 	}
 
 	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
+
+	// **THE WALK RATE IS A PLACEHOLDER AND NOT A DERIVATION.** See JogPlayRate
+	// in the header: the stride measurement cannot read this rig. Issue #778.
+	//
+	// SCALED BY A CHARGE'S SPEED WHILE ONE RUNS, and only then, capped at the
+	// ceiling: a Gatekeeper carrying Inferno Charge. Issue #2809. Walking, it
+	// keeps the placeholder as before.
+	float Rate = !bWalking ? 1.0f
+		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+													   MaximumPlayRate)
+		: JogPlayRate;
+	const bool bRateFollows = ChooseItsLoop(bWalking, Wanted, Rate);
 
 	if (!Wanted)
 	{
@@ -835,23 +853,17 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	// whichever loop it is in.
 	if (Wanted == CurrentLoopingAnimation)
 	{
+		if (bRateFollows)
+		{
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(MeshComponent, Rate);
+		}
 		return;
 	}
 
 	CurrentLoopingAnimation = Wanted;
 
-	// **THE WALK RATE IS A PLACEHOLDER AND NOT A DERIVATION.** See JogPlayRate
-	// in the header: the stride measurement cannot read this rig. Issue #778.
-	//
-	// SCALED BY A CHARGE'S SPEED WHILE ONE RUNS, and only then, capped at the
-	// ceiling: a Gatekeeper carrying Inferno Charge. Issue #2809. Walking, it
-	// keeps the placeholder as before. Through `UCataclysmCreatureAnimInstance`, issue #2976.
-	UCataclysmCreatureAnimInstance::PlayLoop(
-		MeshComponent, Wanted, /*bLooping=*/true,
-		!bWalking ? 1.0f
-		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
-													   MaximumPlayRate)
-		: JogPlayRate);
+	// Through `UCataclysmCreatureAnimInstance`, issue #2976.
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, Rate);
 }
 
 float ACataclysmGatekeeperCharacter::PlayOneShot(UAnimSequence* Animation,
@@ -926,6 +938,7 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 	if (const UWorld* World = GetWorld())
 	{
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+		OneShotCoversAtSeconds = World->GetTimeSeconds() + UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
 	}
 
 	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts

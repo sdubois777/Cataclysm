@@ -150,9 +150,9 @@ by `git add` with no error and no warning. Guarded by
   Cataclysm's boss, wears the Paragon Minions pack's golem, Prime Helix, in
   black and purple (step 6 of the Void plan, 2026-12-21). The Void's Voidling
   wears bodies of our own and names that pack's melee lane minion in its Dusk
-  colours only for `Cataclysm.OwnBodies` 0, and for when their files are absent. Until their own bodies are made, the Void's Watcher wears the
-  Gatekeeper's, its dropped eyes the Voidling's and its Angler the Succubus's;
-  `CataclysmVoidBodies.cpp` alone says so (2026-12-23). The count is of character classes
+  colours only for `Cataclysm.OwnBodies` 0, and for when their files are absent. The Void's Watcher and its Angler wear bodies of
+  our own from `game/Content/Creatures`, and the Watcher's dropped eyes the Voidling's;
+  `CataclysmVoidBodies.cpp` alone says so (2026-12-24). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
   wear packs of their own, and the Imp and the Corrupted Sentinel, whose bodies

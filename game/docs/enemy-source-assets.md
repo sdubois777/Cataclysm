@@ -287,7 +287,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Wraith | 1.25 s | `Anim_Wraith_Scythe_Attack2` | 1.67 s | **1.34** | Passes, sped up, under the 2.50 ceiling |
 | Shieldbearer | 1.4 s | `Primary_Melee_C_slow` | 1.13 s | 1.00 | Passes as authored |
 | Gunner | 1.5 s | `SpreadShot` | 1.23 s | 1.00 | Passes as authored |
-| Angler | 1.5 s | `Primary_Attack_Normal` | 0.90 s | 1.00 | Passes as authored; the Succubus's clip, until its own body is made |
+| Angler | 1.5 s | `Bolt` | 1.10 s | 1.00 | Passes as authored; our own clip |
 | Centurion | 1.6 s | `PrimaryAttack_A_Slow` | 1.20 s | 1.00 | Passes as authored |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
@@ -1274,12 +1274,12 @@ radius gives both creatures; nobody has measured the Dusk mesh's.
 
 **Nobody has seen it in the game.**
 
-### The Watcher, its dropped eye and the Angler — bodies that stand in (the Void)
+### The Watcher, the Angler and the dropped eye — bodies of our own (the Void)
 
-**None of the three has a body of its own yet (2026-12-23).** The Watcher wears the Gatekeeper's, a dropped eye the Voidling's
-at half its size, and the Angler the Succubus's. One table, `CataclysmVoidBodies.cpp`, names each body's mesh, clips, the moment
-each clip strikes, sizes and bones; no rule of the three names any of them. When a body is made, that table is filled anew.
-**The moment the Succubus's `Cast` clip strikes, 0.5 seconds, is a guess.** Nobody has measured it.
+**The Watcher and the Angler are our own models (2026-12-24)**, made by the scripts in `tools/models` and brought in by
+`void_creature_import.py` into `game/Content/Creatures`. A dropped eye still wears the Voidling's body at half its size. One
+table, `CataclysmVoidBodies.cpp`, names each body's mesh, clips, the moment each clip strikes, sizes and bones; no rule of the
+three names any of them. The moments and sizes were measured in Blender when the clips were written.
 
 ### The Abyssal Warden — Grux, molten
 

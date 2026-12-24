@@ -868,7 +868,15 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 	AActor* Caster, const FVector& Start, const FVector& End,
 	float HalfWidthCm, float Seconds, const bool bWarnsOfAnAttack)
 {
-	if (HalfWidthCm < SmallestUsefulRadiusCm)
+	return HalfWidthCm < SmallestUsefulRadiusCm ? nullptr
+												: ShowNarrowLine(Caster, Start, End, HalfWidthCm, Seconds, bWarnsOfAnAttack);
+}
+
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowNarrowLine(
+	AActor* Caster, const FVector& Start, const FVector& End,
+	float HalfWidthCm, float Seconds, const bool bWarnsOfAnAttack)
+{
+	if (HalfWidthCm < SmallestLaneHalfWidthCm)
 	{
 		return nullptr;
 	}

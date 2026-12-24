@@ -2462,6 +2462,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bAsleepForTheFloorRule = false;
 
+	/** Its rule will let it wake within moments: it still sleeps by the rules and may begin to rise. Asked again each beat. */
+	virtual void BeginsToWake() {}
+
 	/** Whether it came in a wave of a Hollow's seal. Written as it rises and by a load; the game mode counts them. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bFromAHollowsWave = false;

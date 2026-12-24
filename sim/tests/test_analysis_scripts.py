@@ -157,7 +157,8 @@ def penetration_run():
                                   "analyse_boss_room.py",
                                   "analyse_boss_room_loot.py",
                                   "analyse_per_cataclysm_bosses.py",
-                                  "analyse_enchantment_slots.py"])
+                                  "analyse_enchantment_slots.py",
+                                  "analyse_six_new_creatures.py"])
 def test_the_script_runs_and_prints_something(name):
     printed, _ = run_once(name)
     assert len(printed.splitlines()) > 20, printed
@@ -243,6 +244,34 @@ def test_every_analysis_script_is_covered_here():
         f"these analysis scripts are not run by any test: "
         f"{sorted(on_disk - listed)}. Add them to the parametrize list above, "
         f"and check their stated conclusions the way the sections below do.")
+
+
+# --------------------------------------------------------------------------
+# analyse_six_new_creatures.py -- the numbers of Death's four and the Void's two
+# --------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def six_run():
+    return run_once("analyse_six_new_creatures.py")
+
+
+def test_the_demons_die_at_the_owners_pace_and_deaths_new_groups_too(six_run):
+    """THE CONTROL: the player's strength is found from the demons, so they must die at the pace it was found for."""
+    paces = six_run[1]["PACES"]
+    assert paces[72.0, "Demonic"] == pytest.approx(72.0, rel=0.05)
+    assert paces[72.0, "* Death"] == pytest.approx(72.0, rel=0.08)
+
+
+def test_the_numbers_they_are_built_with_show_what_the_approved_ones_hid(six_run):
+    """What the page of numbers of 2026-12-24 rests on: a Common creature with the approved numbers dies first."""
+    seen = six_run[1]["SEEN"]
+    for name in ("Unburied", "Gorge", "Splinterer", "Nailer"):
+        assert seen[name][0] == 0.0, name
+    for name in ("Gorge", "Splinterer"):
+        assert seen[f"* {name}"][0] >= 1.0, name
+    assert seen["* Unburied"][0] >= 0.25
+    # RULED: a Common Nailer shows its chains in at least half of the fights.
+    assert seen["* Nailer"][0] >= 0.5
 
 
 # --------------------------------------------------------------------------
