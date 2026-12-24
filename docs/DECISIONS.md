@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — An enemy that Nail Down or Cavalry Charge carries lies ahead of the runner at the end of the run, and hangs on the spear until then
+
+**SAID FIRST.** Nobody has played it and no Unreal test has run when this is written.
+
+**RULED by the coordinating session:**
+- **Whom such a run carries is laid ahead of the runner, at the spear's point, in the direction of the run**, and the runner does not turn round. Nail Down "runs
+  with the spear level, then stabs down"; Cavalry Charge "heaves the load up with both arms, slams it down over the knee". The player can go on striking forward.
+  This amends the entry of 2026-12-23, under which the enemy lay at the runner's feet, on the side it came from.
+- **Several lie side by side ahead**, inside the radius of the blow. In front of a wall or an open edge they lie as far ahead as there is floor for the body; with
+  no room at all, at the runner's feet as before.
+- **Reel and every other drag stay as they are**: a whip drags behind itself, a spear pushes ahead.
+- **During the run only the drawn body hangs on the spear.** The blow falls at the end of the run and is seen there, on whom it landed.
+- **An enemy that evades the blow is not moved.** Its drawn body comes off the spear and slides back to where it stands.
+
+**JUDGED by the session that builds the effects:** what is slammed down is heaved up first and strikes the floor 0.16 seconds after the run ends; what is nailed down stays
+where it hangs. Damage and the pin come at the end of the run at once.
+
+**Tests of 2026-12-23 that follow this ruling:** `CavalryChargeCarriesTheFirstEnemyInItsPathToTheAimAndABossStopsIt`, the one of Nail Down beside it,
+`CavalryChargeCarriesTheFirstEnemyAndCentresItsTrapSetOffOnIt`, `CavalryChargeWithTwoMoreTargetsImpalesThreeAndCarriesThemAll` and `NailDownIsRunAndVaultsOnlyWithItsEnchantment`.
+
+---
+
 ## 2026-12-24 — War's Dagger and Whip have effects, models and movements of their own, and fifteen skill enchantments change the picture
 
 **SAID FIRST.** Nobody has played it, no effect or model of it has been made in the engine and no Unreal test has run when this is written. What it costs the
@@ -398,7 +420,7 @@ code:
 - **Emberhaul strikes one enemy**, "the first enemy within 12 meters". The others on the way are burnt by the line of fire. Its mana cost falls from 19 to 17
   by the same rule; the cooldown stays 4.4 seconds.
 - **Nail Down carries its enemy to the end of the run.** It stopped at the enemy, so there was nothing to carry. The run now goes on along the same line to its
-  full 12 meters, or to the wall that stops it, and the one enemy is taken along and nailed there. It is a drag as Reel's is: a second move of the same enemy
+  full 12 meters, or to the wall that stops it, and the one enemy is taken along and nailed there (since 2026-12-24 ahead of the runner). It is a drag as Reel's is: a second move of the same enemy
   within 5 seconds takes it half as far. Enemies further along are passed and not struck. A boss, and an enemy that cannot be moved, stops the run as before and
   is nailed where it stands. This amends "stop at their enemy | unchanged (ruled)" of 2026-12-02 for this skill and the next. Its vault (DEM-SPR-M-3) stays a
   leap onto the enemy.

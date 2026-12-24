@@ -2239,7 +2239,7 @@ bool FCataclysmLooksNailDownTest::RunTest(const FString&)
 			const auto Blows = Scene.At(EMoment::Hit);
 			if (TestTrue(TEXT("**THE BLOW IS SEEN ON IT**, once"), Blows.Num() == 1 && Blows[0].Body.Get() == Enemy))
 			{
-				TestEqual(TEXT("**WHERE IT WAS MET**"), FVector::Dist2D(Blows[0].At, FVector(6.0f * M, 0.0f, 0.0f)), 0.0, 30.0);
+				TestTrue(TEXT("**WHERE IT IS NAILED DOWN**, at the end of the run"), FVector::Dist2D(Blows[0].At, Enemy->GetActorLocation()) < 0.5f * M);
 			}
 			const auto Pins = Scene.At(EMoment::Pinned);
 			if (TestTrue(TEXT("**AND THE SPEAR IN IT**"), Pins.Num() > 0))
@@ -2253,7 +2253,8 @@ bool FCataclysmLooksNailDownTest::RunTest(const FString&)
 
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksNailDownCarriesTest, "Cataclysm.SkillLooksShapes.WhomNailDownAndCavalryChargeCarryHangsOnTheSpearUntilTheRunEnds")
 
-/** Runs of 12 m and 8 m. HALF WAY THROUGH THE RUN the body is seen ahead of the runner, and the rules have it where it stood. CONTROL: a Boss stays. */
+/** Runs of 12 m and 8 m. HALF WAY THROUGH THE RUN the body is seen ahead of the runner, and the rules have it where it stood. At the end it lies ahead of the
+ * runner. ONE THAT EVADES is caught as well, is struck by nothing seen and moved by nothing, and slides back to where it stands. CONTROL: a Boss stays. */
 bool FCataclysmLooksNailDownCarriesTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillLooksShapesTest;
@@ -2261,15 +2262,18 @@ bool FCataclysmLooksNailDownCarriesTest::RunTest(const FString&)
 	{
 		const TCHAR* Row;
 		float EnemyAtM, AimedAtM, CarriedAtLeastM;
-		bool bBoss;
+		bool bBoss, bEvades;
 	};
-	const FCase Cases[] = {{TEXT("Demonic_Spear_Movement"), 4.0f, 4.0f, 5.0f, false},
-						   {TEXT("Demonic_Spear_Movement"), 4.0f, 4.0f, 0.0f, true},
-						   {TEXT("War_Spear_Movement"), 3.0f, 8.0f, 3.0f, false},
-						   {TEXT("War_Spear_Movement"), 3.0f, 8.0f, 0.0f, true}};
+	const FCase Cases[] = {{TEXT("Demonic_Spear_Movement"), 4.0f, 4.0f, 5.0f, false, false},
+						   {TEXT("Demonic_Spear_Movement"), 4.0f, 4.0f, 0.0f, true, false},
+						   {TEXT("Demonic_Spear_Movement"), 4.0f, 4.0f, 5.0f, false, true},
+						   {TEXT("War_Spear_Movement"), 3.0f, 8.0f, 3.0f, false, false},
+						   {TEXT("War_Spear_Movement"), 3.0f, 8.0f, 0.0f, true, false},
+						   {TEXT("War_Spear_Movement"), 3.0f, 8.0f, 3.0f, false, true}};
 	for (const FCase& Case : Cases)
 	{
 		const bool bBoss = Case.bBoss;
+		const CataclysmTestWorld::FScopedEvasionRoll Rolls(Case.bEvades ? 0.0f : 99.9f);
 		FSkillInUse Scene(TEXT("Spear"), Case.Row);
 		ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(Case.EnemyAtM * M, 0.0f, 0.0f));
 		if (!TestTrue(*FString::Printf(TEXT("set-up: %s and an enemy"), Case.Row), Scene.Its && Enemy))
@@ -2279,6 +2283,10 @@ bool FCataclysmLooksNailDownCarriesTest::RunTest(const FString&)
 		if (bBoss)
 		{
 			Enemy->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+		}
+		if (Case.bEvades && !TestTrue(TEXT("set-up: it evades"), CataclysmTestLooks::MakeItEvade(Enemy)))
+		{
+			return false;
 		}
 		const FVector Stood = Enemy->GetActorLocation();
 		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, FVector(Case.AimedAtM * M, 0.0f, Stood.Z))))
@@ -2299,6 +2307,7 @@ bool FCataclysmLooksNailDownCarriesTest::RunTest(const FString&)
 			if (FVector::Dist(Enemy->GetActorLocation(), Stood) < 1.0)
 			{
 				Farthest = FMath::Max(Farthest, Seen - Stood.X);
+				TestEqual(TEXT("**WHILE IT ONLY HANGS NO BLOW IS SEEN**"), Scene.Its->IsActive() ? Scene.At(EMoment::Hit).Num() : 0, 0);
 				bSeenOnTheWay |= Seen > Stood.X + 1.5 * M && Seen < Stood.X + (Case.CarriedAtLeastM + 1.5) * M && Seen > RunnerSeen + 0.5 * M && Seen < RunnerSeen + 2.5 * M;
 			}
 		}
@@ -2306,13 +2315,22 @@ bool FCataclysmLooksNailDownCarriesTest::RunTest(const FString&)
 		TestEqual(*FString::Printf(TEXT("%s: %s (it was seen %.0f cm from its place)"), Case.Row,
 								   bBoss ? TEXT("CONTROL: a Boss hangs on no spear") : TEXT("**ON THE WAY IT HANGS AHEAD OF THE RUNNER**"), Farthest),
 				  bSeenOnTheWay, !bBoss);
-		if (!bBoss)
+		const auto Hits = Scene.At(EMoment::Hit);
+		if (Case.bEvades)
 		{
-			TestTrue(TEXT("the rules carried it"), Enemy->GetActorLocation().X > Stood.X + Case.CarriedAtLeastM * M);
+			TestTrue(TEXT("**EVADED, IT IS NOT MOVED**"), FVector::Dist(Enemy->GetActorLocation(), Stood) < 1.0);
+			TestEqual(TEXT("**AND NO BLOW IS SEEN**"), Hits.Num(), 0);
+		}
+		else if (!bBoss)
+		{
+			const FVector Lies = Enemy->GetActorLocation();
+			TestTrue(TEXT("the rules carried it"), Lies.X > Stood.X + Case.CarriedAtLeastM * M);
+			const double AheadCm = Lies.X - Scene.User.Character->GetActorLocation().X;
+			TestTrue(*FString::Printf(TEXT("**AND LAID IT AHEAD OF THE RUNNER** (%.0f cm)"), AheadCm), AheadCm > 0.6 * M && AheadCm < 1.6 * M);
+			TestTrue(TEXT("**WHO HAS NOT TURNED ROUND**"), Scene.User.Character->GetActorForwardVector().X > 0.9);
 			// WHAT IS SEEN OF THE BLOW, for a skill whose own effects are made.
-			const auto Hits = Scene.At(EMoment::Hit);
-			TestTrue(TEXT("**RUN THROUGH WHERE IT STOOD, ONCE**"),
-					 FCataclysmSkillVisuals::HasFor(Scene.Row, EMoment::Hit) ? Hits.Num() == 1 && FVector::Dist2D(Hits[0].At, Stood) < 1.5f * M : Hits.IsEmpty());
+			TestTrue(TEXT("**STRUCK WHERE IT LIES, ONCE**"),
+					 FCataclysmSkillVisuals::HasFor(Scene.Row, EMoment::Hit) ? Hits.Num() == 1 && FVector::Dist2D(Hits[0].At, Lies) < 0.5f * M : Hits.IsEmpty());
 		}
 		TestTrue(TEXT("**AND AT THE END IT IS SEEN WHERE IT IS**"), FCataclysmBodySlide::OffsetNow(Enemy).IsNearlyZero(0.1) && !FCataclysmBodySlide::HangsOnASpear(Enemy));
 	}

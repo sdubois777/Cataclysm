@@ -7653,15 +7653,29 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 			{
 				Carried->SetMovesThroughHostiles(true);
 			}
-			PullAndShowIt(Self, Target, CastOrigin(),
+			// WHOM A RUN CARRIES ON LIES AHEAD OF THE RUNNER, at the spear's point (ruled 2026-12-24), and passes the runner's own body on the way.
+			// EVERY OTHER DRAG ends at its user's feet, against their body.
+			const FVector LaidDownAt = bCarriesPastOtherBodies ? WhereTheRunLaysDown(*Target) : CastOrigin();
+			UPrimitiveComponent* const Body =
+				LaidDownAt.Equals(CastOrigin()) ? nullptr : Cast<UPrimitiveComponent>(Target->GetRootComponent());
+			const bool bIgnoredAlready = Body && Body->GetMoveIgnoreActors().Contains(Self);
+			if (Body)
+			{
+				Body->IgnoreActorWhenMoving(Self, true);
+			}
+			PullAndShowIt(Self, Target, LaidDownAt,
 												  Params.ForcedMovementDistanceCm, Rules);
+			if (Body && !bIgnoredAlready)
+			{
+				Body->IgnoreActorWhenMoving(Self, false);
+			}
 			if (Carried)
 			{
 				Carried->SetMovesThroughHostiles(false);
 				// AND BESIDE ANY BODY IT ENDED INSIDE OF, at the nearest place that has room: a free place stays as it is.
 				FVector Room = Carried->GetActorLocation();
 				if (Carried->GetWorld()->FindTeleportSpot(Carried, Room, Carried->GetActorRotation())
-					&& !Room.Equals(Carried->GetActorLocation()))
+					&& !Room.Equals(Carried->GetActorLocation()) && UCataclysmMovement::IsOnGround(Carried->GetWorld(), Room))
 				{
 					Carried->SetActorLocation(Room, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 					if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Carried))

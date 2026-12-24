@@ -13938,16 +13938,9 @@ void UCataclysmMovementSkill::HangOnTheSpear(AActor* First, const FVector& From,
 		FVector Hangs = LeapLandsAt + Ahead * FMath::Clamp(OpenCm - One->GetSimpleCollisionRadius(), 0.0, AheadCm);
 		Hangs.Z = Floor + One->GetSimpleCollisionHalfHeight();
 		const float After = static_cast<float>(MetAt) * Seconds;
-		FCataclysmBodySlide::HangOnASpear(One, Hangs - Stands, After, Seconds - After);
-		// RUN THROUGH as it is reached, and not again where the run ends.
-		ShowLater(After, [this, Speared = TWeakObjectPtr<AActor>(One)]()
-		{
-			if (AActor* const Reached = Speared.Get())
-			{
-				const FVector There = FCataclysmBodySlide::SeenAt(*Reached);
-				DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There, Reached);
-			}
-		});
+		// ONLY CAUGHT, and not struck: its blow falls where the run ends, and may still be evaded. A load that is slammed is heaved first; one that
+		// is nailed down stays where it hangs.
+		FCataclysmBodySlide::HangOnASpear(One, Hangs - Stands, After, Seconds - After, HeavesItsLoad() ? FCataclysmBodySlide::HeaveHighCm : 0.0f);
 		OnTheSpear.Add(One);
 		AheadCm += One->GetSimpleCollisionRadius() * 0.4;
 	}
@@ -13961,6 +13954,60 @@ void UCataclysmMovementSkill::LetGoOfTheSpear()
 		FCataclysmBodySlide::LetGo(One.Get());
 	}
 	OnTheSpear.Reset();
+}
+
+bool UCataclysmMovementSkill::HeavesItsLoad() const
+{
+	return !ForcedMovementNames(TEXT("Pin"));
+}
+
+FVector UCataclysmMovementSkill::WhereTheRunLaysDown(const AActor& Carried)
+{
+	const FVector Feet = CastOrigin();
+	const AActor* const Self = Avatar();
+	const UWorld* const World = GetWorld();
+	const UPrimitiveComponent* const Body = Cast<UPrimitiveComponent>(Carried.GetRootComponent());
+	if (!Self || !World || !Body || RanAlong.IsNearlyZero())
+	{
+		return Feet;
+	}
+	const int32 Place = LaidDown.AddUnique(&Carried);
+	const double Radius = Carried.GetSimpleCollisionRadius();
+	const double Half = Carried.GetSimpleCollisionHalfHeight();
+	constexpr double ApartCm = 5.0;
+	const double Touches = Self->GetSimpleCollisionRadius() + Radius + ApartCm;
+	const double Reach = FMath::Max(static_cast<double>(ScaledRadiusCm()), Touches);
+	// SIDE BY SIDE: the first straight ahead, the next to its right, the one after to its left, all within the reach of the blow.
+	const double Aside = FMath::Clamp((Place % 2 ? 1.0 : -1.0) * ((Place + 1) / 2) * (2.0 * Radius + ApartCm), -Reach, Reach);
+	const double Nearest = FMath::Sqrt(FMath::Max(Touches * Touches - Aside * Aside, 0.0));
+	const double Farthest = FMath::Max(FMath::Min(SpearHoldsAheadCm + Radius, FMath::Sqrt(FMath::Max(Reach * Reach - Aside * Aside, 0.0))), Nearest);
+
+	// AS FAR AHEAD AS THERE IS ROOM AND FLOOR FOR ITS BODY, walls and what stands like them alone: other creatures are stepped out of afterwards.
+	constexpr double OffTheFloorCm = 15.0;
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Radius, FMath::Max(Half - OffTheFloorCm, Radius));
+	FCollisionQueryParams Asked(SCENE_QUERY_STAT(WhereTheRunLaysDown), /*bTraceComplex=*/false, Self);
+	Asked.AddIgnoredActor(&Carried);
+	FCollisionResponseParams Solid(ECR_Ignore);
+	Solid.CollisionResponse.SetResponse(ECC_WorldStatic, ECR_Block);
+	Solid.CollisionResponse.SetResponse(ECC_WorldDynamic, ECR_Block);
+	const ECollisionChannel As = Body->GetCollisionObjectType();
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, RanAlong);
+	const FVector Stands(Feet.X, Feet.Y, Feet.Z - Self->GetSimpleCollisionHalfHeight() + Half + OffTheFloorCm);
+	constexpr double StepCm = 10.0;
+	for (double Ahead = Farthest;; Ahead = FMath::Max(Ahead - StepCm, Nearest))
+	{
+		const FVector There = Stands + RanAlong * Ahead + Right * Aside;
+		if (UCataclysmMovement::IsOnGround(World, There) && UCataclysmMovement::IsOnGround(World, There + RanAlong * Radius)
+			&& !World->OverlapBlockingTestByChannel(There, FQuat::Identity, As, Shape, Asked, Solid)
+			&& !World->LineTraceTestByChannel(Stands, There, As, Asked, Solid))
+		{
+			return There;
+		}
+		if (Ahead <= Nearest)
+		{
+			return Feet;
+		}
+	}
 }
 
 void UCataclysmMovementSkill::LandTheLeap()
@@ -16280,17 +16327,10 @@ void UCataclysmMovementSkill::ActivateAbility(
 		const FVector Ahead = (ArrivedAt - Start).GetSafeNormal2D() * BitesAheadCm;
 		DrawItsOwnEffects(ECataclysmVisualMoment::AtAPlace, ArrivedAt + Ahead, ArrivedAt + Ahead * 2.0, Self);
 	}
-	if (!OnTheSpear.IsEmpty())
-	{
-		// OVER ITS HEAD AND DOWN: the rules lay them at its feet on the side they came from, and it turns to them as it heaves.
-		Self->SetActorRotation(FRotator(0.0, (Start - ArrivedAt).Rotation().Yaw, 0.0));
-	}
 	if (BootsLandIn <= 0.0f)
 	{
 		MakeItsOwnMovement(ECataclysmMovementPart::End);
 	}
-	// WHERE WHOM IT CARRIES STOOD: its blow is seen there and not where the run ends (Nail Down, Cavalry Charge).
-	const FVector WhereItWasMet = RunsOnWith ? RunsOnWith->GetActorLocation() : FVector::ZeroVector;
 
 	// AND A TRADE SAYS WHO WENT WHERE, so a playtest's log shows whether the two exchanged places. Issue #2792:
 	// the owner's log held a cost line for each of 18 casts and nothing that said where anyone ended.
@@ -16464,6 +16504,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 		// ASIDE FROM THE LINE IT RAN, the owner's ruling of 2026-12-13 (`KnockAsideAlong`).
 		KnockAsideAlong(Start, End);
 		TGuardValue<bool> Carrying(bCarriesPastOtherBodies, RunsOnWith != nullptr);
+		RanAlong = FVector::DotProduct(ArrivedAt - Start, End - Start) > 1.0 ? (ArrivedAt - Start).GetSafeNormal2D() : Self->GetActorForwardVector().GetSafeNormal2D();
+		LaidDown.Reset();
 		HitScaledAsACharge(Targets, Consumed,
 						   static_cast<float>(FVector::Dist2D(Start, ArrivedAt)), Allies);
 		StopKnockingAside();
@@ -16544,15 +16586,29 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		LandTheSwing(BootsLandIn, Targets);
 	}
-	else if (!OnTheSpear.IsEmpty())
+	else if (!OnTheSpear.IsEmpty() && HeavesItsLoad())
 	{
-		// WHOM IT CARRIED was seen run through as the spear reached it.
-		DrawOnWhomItLanded(Targets.FilterByPredicate([this](const AActor* One) { return !OnTheSpear.Contains(One); }), End);
-	}
-	else if (RunsOnWith && IsValid(RunsOnWith) && BlowLandedOn(RunsOnWith))
-	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, WhereItWasMet, WhereItWasMet, RunsOnWith);
-		DrawOnWhomItLanded(Targets.FilterByPredicate([RunsOnWith](const AActor* One) { return One != RunsOnWith; }), End);
+		// SLAMMED DOWN: seen as the bodies come down, on whom the blow landed.
+		TArray<TWeakObjectPtr<AActor>> Landed;
+		for (AActor* const One : Targets)
+		{
+			if (IsValid(One) && BlowLandedOn(One))
+			{
+				Landed.Add(One);
+			}
+		}
+		ShowLater(FCataclysmBodySlide::HeaveSeconds, [this, Landed, End]()
+		{
+			TArray<AActor*> StillThere;
+			for (const TWeakObjectPtr<AActor>& One : Landed)
+			{
+				if (One.IsValid())
+				{
+					StillThere.Add(One.Get());
+				}
+			}
+			DrawOnTheStruck(StillThere, End);
+		});
 	}
 	else
 	{

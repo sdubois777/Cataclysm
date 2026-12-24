@@ -21,6 +21,8 @@ namespace CataclysmBodySlideFile
 		float Seconds = 0.0f;
 		/** So high in the middle of its way: a heave. */
 		float HighCm = 0.0f;
+		/** On a spear: so high it will be heaved as the rules put it down, and nought for one that is nailed where it hangs. */
+		float HeavesCm = 0.0f;
 		/** On a spear: `Start` is how far it is taken from where it stands, and it stays there. */
 		bool bHangs = false;
 		bool bStepping = false;
@@ -183,22 +185,25 @@ void FCataclysmBodySlide::From(AActor* Moved, const FVector& Before)
 		}
 	}
 	const FVector Way = Before + Enemy->GetActorTransform().TransformVector(OffsetNow(Enemy)) - Enemy->GetActorLocation();
-	if (Way.Size() < ShortestCm)
+	// OFF THE SPEAR IT HUNG ON, up and down again. NOT ONE THAT THE RULES MOVED ONLY PART OF THE WAY: that one slides there from the spear.
+	const FSlides* const Hung = Sliding().Find(Enemy);
+	const float HeavesCm = Hung && Hung->bHangs && Way.Size() <= HeavedNoFartherCm ? Hung->HeavesCm : 0.0f;
+	const bool bHeaved = HeavesCm > 0.0f;
+	if (Way.Size() < ShortestCm && !bHeaved)
 	{
 		End(Enemy);
 		return;
 	}
 	FSlides& Its = Sliding().FindOrAdd(Enemy);
-	// OFF THE SPEAR IT HUNG ON, over the runner's head and down.
-	const bool bHeaved = Its.bHangs;
+	FTipped* const Leans = Its.bHangs ? Tipped().Find(Enemy) : nullptr;
 	Its.bHangs = false;
-	Its.HighCm = bHeaved ? HeaveHighCm : 0.0f;
+	Its.HighCm = HeavesCm;
 	Its.Start = Way;
 	Its.Seconds = bHeaved ? HeaveSeconds : SecondsFor(Way.Size());
 	Its.BeganAt = World->GetTimeSeconds();
-	if (FTipped* const Leans = bHeaved ? Tipped().Find(Enemy) : nullptr)
+	if (Leans)
 	{
-		Leans->GetsUpAt = Its.BeganAt + HeaveSeconds;
+		Leans->GetsUpAt = Its.BeganAt + (bHeaved ? HeaveSeconds : 0.0f);
 	}
 	// THIS FRAME TOO, or the body is seen for one picture where it ends.
 	MoveTheBody(*Enemy, Its, Way);
@@ -208,7 +213,7 @@ void FCataclysmBodySlide::From(AActor* Moved, const FVector& Before)
 	}
 }
 
-void FCataclysmBodySlide::HangOnASpear(AActor* Carried, const FVector& By, float After, float Seconds)
+void FCataclysmBodySlide::HangOnASpear(AActor* Carried, const FVector& By, float After, float Seconds, float HeavesCm)
 {
 	using namespace CataclysmBodySlideFile;
 	ACataclysmEnemyCharacter* const Enemy = Cast<ACataclysmEnemyCharacter>(Carried);
@@ -224,6 +229,7 @@ void FCataclysmBodySlide::HangOnASpear(AActor* Carried, const FVector& By, float
 	Its.Seconds = Seconds;
 	Its.BeganAt = World->GetTimeSeconds() + FMath::Max(After, 0.0f);
 	Its.bHangs = true;
+	Its.HeavesCm = HeavesCm;
 	// LEANING BACK, the way it is pushed.
 	FTipped& Leans = Tipped().FindOrAdd(Enemy);
 	Leans.Way = By.GetSafeNormal2D();

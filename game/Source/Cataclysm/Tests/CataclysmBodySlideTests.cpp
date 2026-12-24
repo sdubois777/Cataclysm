@@ -272,7 +272,7 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSpearTest, "Cataclysm.BodySlide.One
 	}
 	const FVector Stood = Lane.Enemy->GetActorLocation();
 	const FVector By(6.0f * M, 2.0f * M, 0.0f);
-	FCataclysmBodySlide::HangOnASpear(Lane.Enemy, By, 0.1f, 0.2f);
+	FCataclysmBodySlide::HangOnASpear(Lane.Enemy, By, 0.1f, 0.2f, FCataclysmBodySlide::HeaveHighCm);
 	CataclysmTestWorld::RunClock(Lane.World, 0.075f, 0.025f);
 	TestTrue(TEXT("**UNTIL THE SPEAR IS THERE IT STANDS**"), Lane.Behind() < 0.1 && FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
 	CataclysmTestWorld::RunClock(Lane.World, 0.125f, 0.025f);
@@ -287,16 +287,32 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSpearTest, "Cataclysm.BodySlide.One
 	CataclysmTestWorld::RunClock(Lane.World, 0.15f, 0.025f);
 	TestTrue(TEXT("**AND HANGS AT THE END OF THE RUN**"), FVector::Dist(Lane.Seen(), Stood + By) < 1.0);
 
-	// AND THE RULES PUT IT DOWN NEAR THERE, as a drag to a runner's feet does.
+	// AND THE RULES PUT IT DOWN NEAR THERE, as a run does that slams its load down.
 	const FVector Ends = Stood + By - FVector(2.0f * M, 0.0f, 0.0f);
 	Lane.Enemy->SetActorLocation(Ends);
 	FCataclysmBodySlide::From(Lane.Enemy, Stood);
 	TestTrue(TEXT("it is seen where it hung"), FVector::Dist(Lane.Seen(), Stood + By) < 1.0);
 	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::HeaveSeconds * 0.5f, 0.02f);
-	TestTrue(TEXT("**HEAVED HIGH ON THE WAY**"), Lane.Seen().Z - Ends.Z > 1.0 * M);
+	TestTrue(TEXT("**HEAVED HIGH ON THE WAY**"), Lane.Seen().Z - Ends.Z > 0.7 * FCataclysmBodySlide::HeaveHighCm);
 	CataclysmTestWorld::RunClock(Lane.World, 1.0f, 0.025f);
 	TestTrue(TEXT("**AND THEN WHERE THE RULES HAVE IT**"), Lane.Behind() < 0.1 && !FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
 	TestTrue(TEXT("upright again"), LeansNow() < 0.1);
+
+	// PUT DOWN EXACTLY WHERE IT HANGS: heaved all the same, and with no heave asked for it stays there.
+	for (const bool bHeaves : {true, false})
+	{
+		const FVector Was = Lane.Enemy->GetActorLocation();
+		FCataclysmBodySlide::HangOnASpear(Lane.Enemy, By, 0.0f, 0.2f, bHeaves ? FCataclysmBodySlide::HeaveHighCm : 0.0f);
+		CataclysmTestWorld::RunClock(Lane.World, 0.25f, 0.025f);
+		Lane.Enemy->SetActorLocation(Was + By);
+		FCataclysmBodySlide::From(Lane.Enemy, Was);
+		CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::HeaveSeconds * 0.5f, 0.02f);
+		const double HighCm = Lane.Seen().Z - (Was + By).Z;
+		TestTrue(*FString::Printf(TEXT("%s (%.0f cm)"), bHeaves ? TEXT("**SLAMMED ON THE SPOT, IT IS HEAVED FIRST**") : TEXT("**NAILED ON THE SPOT, IT STAYS LOW**"), HighCm),
+				 bHeaves ? HighCm > 0.7 * FCataclysmBodySlide::HeaveHighCm : HighCm < 1.0);
+		CataclysmTestWorld::RunClock(Lane.World, 1.0f, 0.025f);
+		TestTrue(TEXT("and is then where the rules have it"), Lane.Behind() < 0.1 && !FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
+	}
 	return true;
 }
 

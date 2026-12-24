@@ -65,16 +65,18 @@ struct CATACLYSM_API FCataclysmBodySlide
 	/**
 	 * ON A SPEAR THAT RUNS ON WITH IT (Nail Down, Cavalry Charge, 2026-12-24): the rules move this enemy where the run ends, and its drawn body is taken there
 	 * during the run. It is reached after `After` seconds, goes `By` from there on as evenly as the runner goes, within `Seconds`, leaning back with its feet
-	 * dragging, and hangs there until the rules move it: that move is then seen as a heave over the runner's head and a slam (`HeaveSeconds`). Does nothing for
-	 * anything that is no enemy.
+	 * dragging, and hangs there until the rules move it. With `HeavesCm` that move is then seen as a heave so high and a slam (`HeaveSeconds`); without, it stays
+	 * where it is nailed. Does nothing for anything that is no enemy.
 	 */
-	static void HangOnASpear(AActor* Carried, const FVector& By, float After, float Seconds);
+	static void HangOnASpear(AActor* Carried, const FVector& By, float After, float Seconds, float HeavesCm = 0.0f);
 
 	/** The spear lets go of one that nothing moved, or whose run was cut short: its body slides back to where it stands. Nothing for one that hangs on none. */
 	static void LetGo(AActor* Carried);
 	static bool HangsOnASpear(const AActor* One);
 	static constexpr float HeaveSeconds = 0.16f;
-	static constexpr float HeaveHighCm = 170.0f;
+	static constexpr float HeaveHighCm = 110.0f;
+	/** Put down farther from the spear than this, it was not carried all the way, and slides there. */
+	static constexpr float HeavedNoFartherCm = 300.0f;
 	static constexpr float HangsLeaningShare = 0.3f;
 
 	/** How the drawn body is moved now by a slide and by falling over, in the space of the actor: for whoever leans it (`FCataclysmKneel`). */
