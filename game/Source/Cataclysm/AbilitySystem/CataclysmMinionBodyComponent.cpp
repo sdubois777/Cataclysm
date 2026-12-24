@@ -1,0 +1,729 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
+
+#include "AbilitySystem/CataclysmBodyRemains.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSwingTiming.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Animation/AnimSequence.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
+#include "TimerManager.h"
+
+namespace CataclysmMinionBodyComponentFile
+{
+	/** Slower than this, a minion stands. */
+	constexpr float WalksAboveCmPerSecond = 10.0f;
+
+	/** How far from the moment a clip strikes a blow may land and still be the one it was begun for. */
+	constexpr double MeetsTheBlowWithinSeconds = 0.25;
+
+	/** How much further than its reach an enemy may stand when the clip of the next blow begins: both may still move. */
+	constexpr float ReachesForCm = 50.0f;
+
+	/** This near the floor a trap has landed: a capsule at rest stands about 2 cm above it. */
+	constexpr double LandsWithinCm = 5.0;
+}
+
+const FName UCataclysmMinionBodyComponent::WornOnBone(TEXT("pelvis"));
+
+UCataclysmMinionBodyComponent::UCataclysmMinionBodyComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+}
+
+UCataclysmMinionBodyComponent* UCataclysmMinionBodyComponent::MakeOn(AActor& Owner, float Yaw, UPrimitiveComponent* InsteadOf)
+{
+	UWorld* const World = Owner.GetWorld();
+	if (!World || Of(&Owner))
+	{
+		return nullptr;
+	}
+	UCataclysmMinionBodyComponent* const Made = NewObject<UCataclysmMinionBodyComponent>(&Owner, NAME_None, RF_Transient);
+	Made->RegisterComponent();
+	Made->Pose.StandYaw = Yaw;
+	Made->Pose.HeadYaw = Yaw;
+	Made->Pose.PlacedAt = World->GetTimeSeconds();
+	Made->Cone = InsteadOf;
+	Made->ShowTheCone(false);
+	World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Made, [Made]() { Made->Dress(); }));
+	return Made;
+}
+
+void UCataclysmMinionBodyComponent::Give(ACataclysmMinion& Minion, float FacingYaw)
+{
+	MakeOn(Minion, FacingYaw, Minion.PlaceholderBody);
+}
+
+void UCataclysmMinionBodyComponent::GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
+										   UPrimitiveComponent* InsteadOf)
+{
+	if (UCataclysmMinionBodyComponent* const Made = MakeOn(Owner, Yaw, InsteadOf))
+	{
+		Made->GivenSkillRow = SkillRow;
+		Made->GivenTypeName = FName(TypeName);
+		Made->GivenFootAt = FootAt;
+	}
+}
+
+UCataclysmMinionBodyComponent* UCataclysmMinionBodyComponent::Of(const AActor* Owner)
+{
+	return Owner ? Owner->FindComponentByClass<UCataclysmMinionBodyComponent>() : nullptr;
+}
+
+void UCataclysmMinionBodyComponent::Armed(const ACataclysmMinion& Minion, bool bArmed)
+{
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	// A TRAP MAY BE ARMED AGAIN IN THE MOMENT IT WENT OFF, without having been said to be unarmed between the two.
+	if (!Shown || (Shown->Pose.bArmed == bArmed && (!bArmed || Shown->Pose.WentOffAt == FCataclysmBodyPose::Never)))
+	{
+		return;
+	}
+	Shown->Pose.bArmed = bArmed;
+	Shown->Pose.ArmedChangedAt = Shown->Now();
+	if (bArmed && Shown->Pose.WentOffAt != FCataclysmBodyPose::Never)
+	{
+		// A TRAP THAT IS KEPT AND ARMED AGAIN.
+		Shown->IsBack();
+	}
+	Shown->ShowTheChange();
+}
+
+void UCataclysmMinionBodyComponent::Strikes(const ACataclysmMinion& Minion, const AActor* Target)
+{
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (!Shown || !Shown->Body || Shown->bEnded)
+	{
+		return;
+	}
+	if (Shown->Skeletal)
+	{
+		Shown->StrikeWithAClip(Target);
+	}
+	else
+	{
+		Shown->StrikeWithParts(Target);
+	}
+}
+
+void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt)
+{
+	// ON ITS LINE AFTER THIS MUCH FLIGHT, so that it meets even an enemy close by where it strikes.
+	constexpr float OnItsLineWithinCm = 250.0f;
+	const UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (Shown && Shown->Body && Shown->Skeletal && !Shown->bEnded && !Shown->Body->ThrowsFrom.IsZero())
+	{
+		const FRotator Looks(0.0f, Minion.GetActorRotation().Yaw, 0.0f);
+		Bolt.IsDrawnFrom(Shown->Foot() + Looks.RotateVector(Shown->Body->ThrowsFrom), OnItsLineWithinCm);
+	}
+}
+
+void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy)
+{
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (!Shown)
+	{
+		return;
+	}
+	FCataclysmBodyPose& Pose = Shown->Pose;
+	Pose.WentOffAt = Shown->Now();
+	// ONE THAT STRIKES EACH ENEMY IS NOT USED UP BY THIS ONE (`TriggerSkillTrap`), and nobody arms it again.
+	Pose.bStays = Enemy && Minion.SkillTrapStrikesEachEnemyOnce();
+	if (Pose.bStays)
+	{
+		Shown->GetWorld()->GetTimerManager().SetTimer(Shown->LiveAgain, Shown, &UCataclysmMinionBodyComponent::IsBack,
+													  LiveAgainSeconds, /*bLoop=*/false);
+	}
+	Pose.HeadYawBefore = Pose.HeadYaw;
+	Pose.EnemyAt = FVector::ZeroVector;
+	if (Enemy)
+	{
+		const FVector Toward = Enemy->GetActorLocation() - Shown->Foot();
+		Pose.EnemyAt = FRotator(0.0f, Pose.StandYaw, 0.0f).UnrotateVector(FVector(Toward.X, Toward.Y, 0.0f));
+		if (Shown->Body && Shown->Body->bHeadWhipsRound)
+		{
+			Pose.HeadYaw = static_cast<float>(Toward.Rotation().Yaw);
+		}
+	}
+	Shown->ShowTheChange();
+}
+
+void UCataclysmMinionBodyComponent::Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How)
+{
+	if (UCataclysmMinionBodyComponent* const Shown = Of(&Minion))
+	{
+		Shown->End(How);
+	}
+}
+
+void UCataclysmMinionBodyComponent::StandsAlready(const ACataclysmMinion& Minion)
+{
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (!Shown)
+	{
+		return;
+	}
+	Shown->Pose.PlacedAt = FCataclysmBodyPose::Never;
+	Shown->Pose.ArmedChangedAt = FCataclysmBodyPose::Never;
+	Shown->Pose.StandYaw = static_cast<float>(Minion.GetActorRotation().Yaw);
+	Shown->Pose.HeadYaw = Shown->Pose.StandYaw;
+}
+
+void UCataclysmMinionBodyComponent::LooksAsPlacedBy(const ACataclysmMinion& Minion, FName SkillRow)
+{
+	if (UCataclysmMinionBodyComponent* const Shown = Of(&Minion))
+	{
+		Shown->GivenSkillRow = SkillRow;
+	}
+}
+
+void UCataclysmMinionBodyComponent::Holds(const ACataclysmMinion& Minion, const FCataclysmWeaponSkill& Skill)
+{
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (!Shown || !Shown->Stand || Shown->bEnded)
+	{
+		return;
+	}
+	const FName DamageType = UCataclysmDamageCalculation::DamageTypeFromTags(Skill.Tags);
+	if (DamageType.IsNone() || DamageType == Shown->LightOf)
+	{
+		return;
+	}
+	Shown->LightOf = DamageType;
+	Shown->bChanges = true;
+	Shown->Asks = 0;
+	Shown->Dress();
+}
+
+void UCataclysmMinionBodyComponent::TakeOffTheParts()
+{
+	for (UStaticMeshComponent* const Part : Parts)
+	{
+		if (Part)
+		{
+			Part->DestroyComponent();
+		}
+	}
+	Parts.Reset();
+	if (Stand)
+	{
+		Stand->DestroyComponent();
+		Stand = nullptr;
+	}
+}
+
+void UCataclysmMinionBodyComponent::IsBack()
+{
+	GetWorld()->GetTimerManager().ClearTimer(LiveAgain);
+	if (Body)
+	{
+		Pose.IsBack(*Body, Now());
+	}
+	else
+	{
+		Pose.WentOffAt = FCataclysmBodyPose::Never;
+	}
+	ShowTheChange();
+}
+
+const FCataclysmMinionBody* UCataclysmMinionBodyComponent::Choose() const
+{
+	const ACataclysmMinion* const Owner = Minion();
+	return Owner ? FCataclysmMinionBodies::For(*Owner, GivenSkillRow)
+				 : FCataclysmMinionBodies::Find(GivenSkillRow, GivenTypeName.ToString(), NAME_None);
+}
+
+void UCataclysmMinionBodyComponent::Dress()
+{
+	const AActor* const Owner = GetOwner();
+	if (!Owner || (Body && !bChanges) || bEnded)
+	{
+		return;
+	}
+	const FCataclysmMinionBody* const Row = Choose();
+	bool bAllHere = Row != nullptr;
+	if (Row)
+	{
+		// EVERY FILE IS ASKED FOR, also after one is missing, so that they load together.
+		for (const FString& File : FCataclysmMinionBodies::FilesOf(*Row))
+		{
+			bAllHere &= FCataclysmReadyAssets::Find(*File) != nullptr;
+		}
+	}
+	if (!bAllHere)
+	{
+		// ONE THAT CHANGES STANDS AND MOVES AS IT IS UNTIL EVERY FILE OF THE NEW BODY IS HERE, and for good when one never comes.
+		ShowTheCone(!Body);
+		if (!Row || ++Asks >= AsksAtMost)
+		{
+			bChanges = false;
+			if (!Body)
+			{
+				DestroyComponent();
+			}
+			return;
+		}
+		GetWorld()->GetTimerManager().SetTimer(AskAgain, this, &UCataclysmMinionBodyComponent::Dress, AskAgainSeconds,
+											   /*bLoop=*/false);
+		return;
+	}
+
+	if (Body)
+	{
+		TakeOffTheParts();
+		// IT STANDS THERE ALREADY, and does not unfold a second time.
+		Pose.PlacedAt = FCataclysmBodyPose::Never;
+	}
+	bChanges = false;
+	Body = Row;
+	ShowTheCone(false);
+	if (Body->Skeletal && Minion())
+	{
+		MakeSkeletal();
+	}
+	else
+	{
+		ReadHowItIsPlaced();
+		MakeParts();
+	}
+	// ONLY A BODY THAT TURNS, WALKS OR FALLS LISTENS.
+	if (Minion() && !Moving.IsValid() && (Skeletal || Body->Head() || FloorZ))
+	{
+		if (USceneComponent* const Root = Owner->GetRootComponent())
+		{
+			Moving = Root->TransformUpdated.AddUObject(this, &UCataclysmMinionBodyComponent::OnMoved);
+		}
+	}
+}
+
+void UCataclysmMinionBodyComponent::ReadHowItIsPlaced()
+{
+	const ACataclysmMinion* const Owner = Minion();
+	if (!Owner || !Owner->IsTrap())
+	{
+		return;
+	}
+	if (Owner->IsSkillTrap() && (Owner->IsAWire() || !Owner->SkillTrapFacing.IsNearlyZero()))
+	{
+		// AS THE TRAP ITSELF POINTS, so that the wire that is seen lies where the wire that is stepped on does
+		// (`ACataclysmMinion::WireEnds`), also after a save.
+		Pose.StandYaw = static_cast<float>(Owner->SkillTrapFacing.Rotation().Yaw);
+		Pose.HeadYaw = Pose.StandYaw;
+	}
+	if (Owner->IsAWire() && Body->WireHalfCm > 0.0f)
+	{
+		Pose.WireLength = ACataclysmMinion::SkillTrapTriggerRadiusCmFor(Owner->Summoner.Get(), Owner->TypeTags,
+																		 Owner->SkillTrapBaseTriggerRadiusCm())
+			/ Body->WireHalfCm;
+	}
+	float Surface = 0.0f;
+	if (!Owner->IsWorn() && CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Owner->GetActorLocation(), Surface))
+	{
+		FloorZ = Surface;
+	}
+}
+
+FVector UCataclysmMinionBodyComponent::StandsAt()
+{
+	FVector At = Foot();
+	if (FloorZ)
+	{
+		const bool bNearIt = FMath::Abs(At.Z - *FloorZ) <= CataclysmMinionBodyComponentFile::LandsWithinCm;
+		bLanded |= bNearIt;
+		At.Z = !bLanded || bNearIt ? *FloorZ : At.Z;
+	}
+	return At;
+}
+
+bool UCataclysmMinionBodyComponent::HangOnItsWearer()
+{
+	const ACataclysmMinion* const Worn = Minion();
+	const ACharacter* const Wearer = Worn && Worn->IsWorn() ? Cast<ACharacter>(Worn->WornBy.Get()) : nullptr;
+	if (!Wearer || !Wearer->GetMesh())
+	{
+		return false;
+	}
+	USkeletalMeshComponent* const Figure = Wearer->GetMesh();
+	const FVector Right = Wearer->GetActorRightVector();
+	const FVector Hips = Figure->DoesSocketExist(WornOnBone) ? Figure->GetSocketLocation(WornOnBone) : Wearer->GetActorLocation();
+	// ITS FOOT AGAINST THE HIP, and it goes with the hips from now on.
+	Stand->SetUsingAbsoluteRotation(false);
+	Stand->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(Right, Wearer->GetActorForwardVector()).ToQuat(),
+										Hips + Right * WornBesideCm, FVector(WornSize)));
+	Stand->AttachToComponent(Figure, FAttachmentTransformRules::KeepWorldTransform, WornOnBone);
+	return true;
+}
+
+void UCataclysmMinionBodyComponent::MakeParts()
+{
+	AActor* const Owner = GetOwner();
+	Stand = NewObject<USceneComponent>(Owner, NAME_None, RF_Transient);
+	Stand->SetupAttachment(Owner->GetRootComponent());
+	// THE MINION TURNS TO ITS ENEMY WITH ALL OF ITSELF; a machine's stand stays as it was put, and its head turns.
+	Stand->SetUsingAbsoluteRotation(true);
+	// NOR DOES A TRAP'S FALL WITH IT (`FloorZ`).
+	Stand->SetUsingAbsoluteLocation(FloorZ.IsSet());
+	Stand->RegisterComponent();
+	if (!HangOnItsWearer())
+	{
+		Stand->SetWorldLocationAndRotation(StandsAt(), FRotator(0.0f, Pose.StandYaw, 0.0f));
+	}
+
+	LightOf = Minion() ? FCataclysmMinionBodies::DamageTypeInside(*Minion()) : NAME_None;
+	for (const FCataclysmBodyPart& Part : Body->Parts)
+	{
+		Parts.Add(FCataclysmMinionBodies::MakePart(*Owner, *Stand, Part, LightOf));
+	}
+	ShowTheChange();
+}
+
+void UCataclysmMinionBodyComponent::MakeSkeletal()
+{
+	ACataclysmMinion* const Owner = Minion();
+	// THE CHARACTER'S OWN MESH COMPONENT, empty until now, so that what is laid on a body finds this one.
+	Skeletal = Owner->GetMesh();
+	Skeletal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Skeletal->SetGenerateOverlapEvents(false);
+	Skeletal->SetRelativeLocationAndRotation(
+		FVector(0.0f, 0.0f, -Owner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()), Body->SkeletalTurned);
+	Skeletal->SetRelativeScale3D(FVector(Body->SkeletalSize));
+	Skeletal->SetSkeletalMeshAsset(FCataclysmReadyAssets::Get<USkeletalMesh>(Body->Skeletal));
+	FCataclysmMinionBodies::TellTheMaterials(*Skeletal, FCataclysmMinionBodies::SeedNumber, OwnShare());
+	// NO POSE IS WORKED OUT THAT NOBODY SEES, and one far away less often.
+	Skeletal->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	Skeletal->bEnableUpdateRateOptimizations = true;
+	if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(Skeletal))
+	{
+		// A CLIP NEVER MOVES THE MINION: where it goes is its brain's.
+		Plays->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
+	}
+	PlayWhatItDoes();
+	UAnimSequence* const Rises = Clip(Body->Clips.Rises);
+	if (Rises && Pose.PlacedAt != FCataclysmBodyPose::Never)
+	{
+		const bool bRaised = Owner->RisenAtSeconds >= 0.0f && Body->Clips.RaisedRisesInSeconds > 0.0f;
+		UCataclysmCreatureAnimInstance::PlayOneShot(
+			Skeletal, Rises, bRaised ? Rises->GetPlayLength() / Body->Clips.RaisedRisesInSeconds : 1.0f, /*BlendInSeconds=*/0.0f);
+	}
+	UCataclysmCreatureAnimInstance::ShowTheFirstMoment(Skeletal);
+}
+
+void UCataclysmMinionBodyComponent::PlayWhatItDoes()
+{
+	UAnimSequence* const Loop = Clip(bWalks ? Body->Clips.Walks : Body->Clips.Waits);
+	UCataclysmCreatureAnimInstance::PlayLoop(Skeletal, Loop, /*bLooping=*/true, /*PlayRate=*/1.0f,
+											 Loop ? OwnShare() * Loop->GetPlayLength() : 0.0f);
+}
+
+float UCataclysmMinionBodyComponent::OwnShare() const
+{
+	return static_cast<float>(FMath::Frac(static_cast<double>(Minion()->SpawnOrder) * 0.6180339887498949));
+}
+
+void UCataclysmMinionBodyComponent::End(ECataclysmBodyEnd How)
+{
+	if (!Body || bEnded)
+	{
+		return;
+	}
+	bEnded = true;
+	// EVERY BLAST SETS `bGoingOff`, whatever brought it about.
+	if (Minion() && Minion()->bGoingOff)
+	{
+		How = ECataclysmBodyEnd::Explodes;
+	}
+	if (UWorld* const World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Stepping);
+		World->GetTimerManager().ClearTimer(NextStrike);
+		World->GetTimerManager().ClearTimer(LiveAgain);
+	}
+	SetComponentTickEnabled(false);
+	ShowNow();
+	ACataclysmBodyRemains::TakeOver(*this, How);
+	if (Stand)
+	{
+		Stand->SetVisibility(false, /*bPropagateToChildren=*/true);
+	}
+	if (Skeletal)
+	{
+		Skeletal->SetVisibility(false, /*bPropagateToChildren=*/true);
+	}
+}
+
+void UCataclysmMinionBodyComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	const AActor* const Owner = GetOwner();
+	if (Owner && Owner->GetRootComponent())
+	{
+		Owner->GetRootComponent()->TransformUpdated.Remove(Moving);
+	}
+	if (Owner && EndPlayReason == EEndPlayReason::Destroyed && GetWorld() && !GetWorld()->bIsTearingDown)
+	{
+		// A TRAP THAT GOES OFF FOR THE LAST TIME IS DESTROYED IN THE SAME MOMENT. Any other destruction of a minion is a
+		// clearing away. What is no minion says nothing as its time runs out: it is told by the time it has left.
+		const ACataclysmMinion* const Each = Minion();
+		if (Each && (Each->bGoingOff || Pose.WentOffAt == Now()))
+		{
+			End(ECataclysmBodyEnd::SetOff);
+		}
+		else if (!Each && Body && Owner->GetLifeSpan() <= UE_KINDA_SMALL_NUMBER)
+		{
+			// WHAT ITS PARTS DO WHEN A TRAP GOES OFF, the parts of what is no trap do at its end.
+			const bool bDoesSomething = Body->Parts.ContainsByPredicate(
+				[](const FCataclysmBodyPart& Part) { return Part.SetOff != ECataclysmBodyPartSetOff::Stays; });
+			Pose.WentOffAt = bDoesSomething ? Now() : Pose.WentOffAt;
+			End(bDoesSomething ? ECataclysmBodyEnd::SetOff : ECataclysmBodyEnd::Expired);
+		}
+	}
+	if (UWorld* const World = GetWorld())
+	{
+		World->GetTimerManager().ClearAllTimersForObject(this);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+// ==========================================================================
+// Parts
+// ==========================================================================
+
+void UCataclysmMinionBodyComponent::ShowNow()
+{
+	for (int32 Index = 0; Index < Parts.Num(); ++Index)
+	{
+		if (UStaticMeshComponent* const Part = Parts[Index])
+		{
+			Part->SetRelativeTransform(PartPlaceNow(Index));
+			Part->SetVisibility(PartIsSeenNow(Index));
+		}
+	}
+}
+
+void UCataclysmMinionBodyComponent::ShowTheChange()
+{
+	if (Stand && !bEnded)
+	{
+		ShowNow();
+		SetComponentTickEnabled(Pose.Moves(*Body, Now()));
+	}
+}
+
+void UCataclysmMinionBodyComponent::TickComponent(float DeltaTime, ELevelTick TickType,
+												  FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	// THE FRAME THAT FINDS NOTHING MOVING puts every part where it comes to rest, and is the last.
+	ShowTheChange();
+}
+
+void UCataclysmMinionBodyComponent::StrikeWithParts(const AActor* Target)
+{
+	Pose.StruckAt = Now();
+	if (Target)
+	{
+		// A SHOT LEAVES TOWARD ITS ENEMY, however far the head had come.
+		Pose.HeadYaw = static_cast<float>((Target->GetActorLocation() - GetOwner()->GetActorLocation()).Rotation().Yaw);
+	}
+	if (Body->Parts.ContainsByPredicate([](const FCataclysmBodyPart& Each) { return Each.IsAShot(); }))
+	{
+		const float Until = FMath::Max(UE_KINDA_SMALL_NUMBER, SecondsBetweenStrikes(Target) - FCataclysmBodyPose::LoadsInSeconds);
+		Pose.ShotIsBackAt = Pose.StruckAt + Until;
+		GetWorld()->GetTimerManager().SetTimer(NextStrike, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			// THE TIMER SAYS WHEN. Its clock and the world's may differ by a hair.
+			Pose.ShotIsBackAt = FMath::Min(Pose.ShotIsBackAt, Now());
+			ShowTheChange();
+		}), Until, /*bLoop=*/false);
+	}
+	ShowTheChange();
+}
+
+// ==========================================================================
+// Turning and walking
+// ==========================================================================
+
+void UCataclysmMinionBodyComponent::OnMoved(USceneComponent*, EUpdateTransformFlags, ETeleportType)
+{
+	UWorld* const World = GetWorld();
+	if (!World || bEnded || !Body)
+	{
+		return;
+	}
+	if (FloorZ && Stand)
+	{
+		Stand->SetWorldLocation(StandsAt());
+	}
+	if (World->GetTimerManager().IsTimerActive(Stepping) || !HasMoreToStep())
+	{
+		return;
+	}
+	Step();
+	World->GetTimerManager().SetTimer(Stepping, this, &UCataclysmMinionBodyComponent::Step, StepSeconds, /*bLoop=*/true);
+}
+
+TOptional<float> UCataclysmMinionBodyComponent::WantedHeadYaw() const
+{
+	// ONLY ONCE ITS BRAIN HAS FACED SOMETHING (`ACataclysmEnemyController::FaceTarget`): until then its controller looks
+	// north because nobody told it anything.
+	const ACataclysmMinion* const Owner = Minion();
+	const UCharacterMovementComponent* const Movement = Owner ? Owner->GetCharacterMovement() : nullptr;
+	const AController* const Brain = Owner ? Owner->GetController() : nullptr;
+	return Movement && Brain && Movement->bUseControllerDesiredRotation
+		? TOptional<float>(static_cast<float>(Brain->GetControlRotation().Yaw))
+		: TOptional<float>();
+}
+
+bool UCataclysmMinionBodyComponent::HasMoreToStep() const
+{
+	if (Skeletal)
+	{
+		return bWalks || Minion()->GetVelocity().Size2D() > CataclysmMinionBodyComponentFile::WalksAboveCmPerSecond;
+	}
+	const TOptional<float> Wanted = Body->Head() ? WantedHeadYaw() : TOptional<float>();
+	return Wanted && FMath::Abs(FMath::FindDeltaAngleDegrees(Pose.HeadYaw, *Wanted)) > 1.0f;
+}
+
+void UCataclysmMinionBodyComponent::Step()
+{
+	if (Skeletal)
+	{
+		const float Pace = static_cast<float>(Minion()->GetVelocity().Size2D());
+		const bool bNow = Pace > CataclysmMinionBodyComponentFile::WalksAboveCmPerSecond;
+		if (bNow != bWalks)
+		{
+			bWalks = bNow;
+			PlayWhatItDoes();
+		}
+		if (bWalks && Body->Clips.WalkMadeCmPerSecond > 0.0f)
+		{
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(Skeletal, Pace / Body->Clips.WalkMadeCmPerSecond);
+		}
+	}
+	else if (const TOptional<float> Wanted = WantedHeadYaw())
+	{
+		Pose.HeadYaw += FMath::Clamp(FMath::FindDeltaAngleDegrees(Pose.HeadYaw, *Wanted), -HeadStepDegrees, HeadStepDegrees);
+		ShowNow();
+	}
+	if (!HasMoreToStep())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(Stepping);
+	}
+}
+
+// ==========================================================================
+// Striking with a clip
+// ==========================================================================
+
+UAnimSequence* UCataclysmMinionBodyComponent::Clip(const TCHAR* Path) const
+{
+	return FCataclysmReadyAssets::Get<UAnimSequence>(Path);
+}
+
+float UCataclysmMinionBodyComponent::SecondsBetweenStrikes(const AActor* Target) const
+{
+	const ACataclysmMinion* const Owner = Minion();
+	return Owner->SecondsBetweenAttacks() * UCataclysmCommand::AttackIntervalScaleFor(Owner, Target);
+}
+
+void UCataclysmMinionBodyComponent::HowItSwings(const UAnimSequence& Swing, const AActor* Target, float& OutRate,
+												float& OutStrikeSeconds) const
+{
+	const float Between = SecondsBetweenStrikes(Target);
+	OutRate = Between > 0.0f ? FMath::Max(1.0f, Swing.GetPlayLength() / Between) : 1.0f;
+	const float Marked = UCataclysmSwingTiming::MarkedStrikeSeconds(&Swing);
+	OutStrikeSeconds = Marked >= 0.0f ? Marked : Swing.GetPlayLength() * UCataclysmSwingTiming::UnmarkedStrikeFraction;
+}
+
+void UCataclysmMinionBodyComponent::StrikeWithAClip(const AActor* Target)
+{
+	UAnimSequence* const Swing = Clip(Body->Clips.Strikes);
+	if (!Swing)
+	{
+		return;
+	}
+	const double Time = Now();
+	float Rate = 1.0f;
+	float Strike = 0.0f;
+	HowItSwings(*Swing, Target, Rate, Strike);
+	if (FMath::Abs(Time - ClipStrikesAt) > CataclysmMinionBodyComponentFile::MeetsTheBlowWithinSeconds)
+	{
+		// NOBODY KNEW OF THIS BLOW BEFORE IT LANDED: the first one, or one its commander's skill called for.
+		UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Swing, Rate, FirstStrikeBlendSeconds,
+													UCataclysmCreatureAnimInstance::DefaultBlendSeconds, Strike,
+													/*bThenItsBeginning=*/false);
+		ClipStrikesAt = Time;
+	}
+	const float Ahead = SecondsBetweenStrikes(Target) - Strike / Rate;
+	if (Ahead > 0.0f)
+	{
+		GetWorld()->GetTimerManager().SetTimer(
+			NextStrike,
+			FTimerDelegate::CreateWeakLambda(this, [this, At = TWeakObjectPtr<const AActor>(Target)]() { BeginTheNextStrike(At); }),
+			Ahead, /*bLoop=*/false);
+	}
+}
+
+void UCataclysmMinionBodyComponent::BeginTheNextStrike(TWeakObjectPtr<const AActor> Target)
+{
+	const ACataclysmMinion* const Owner = Minion();
+	const AActor* const Enemy = Target.Get();
+	UAnimSequence* const Swing = Clip(Body->Clips.Strikes);
+	if (bEnded || !Swing || !Enemy || UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(Owner)
+		|| UCataclysmSkillEffects::CannotAct(Owner)
+		|| FVector::Dist2D(Enemy->GetActorLocation(), Owner->GetActorLocation()) - Enemy->GetSimpleCollisionRadius()
+			> Owner->AttackReachCm() + CataclysmMinionBodyComponentFile::ReachesForCm)
+	{
+		return;
+	}
+	float Rate = 1.0f;
+	float Strike = 0.0f;
+	HowItSwings(*Swing, Enemy, Rate, Strike);
+	if (UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Swing, Rate) > 0.0f)
+	{
+		ClipStrikesAt = Now() + Strike / Rate;
+	}
+}
+
+// ==========================================================================
+
+ACataclysmMinion* UCataclysmMinionBodyComponent::Minion() const
+{
+	return Cast<ACataclysmMinion>(GetOwner());
+}
+
+FVector UCataclysmMinionBodyComponent::Foot() const
+{
+	const ACataclysmMinion* const Owner = Minion();
+	return Owner ? Owner->GetActorLocation() - FVector(0.0f, 0.0f, Owner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight())
+				 : GivenFootAt;
+}
+
+double UCataclysmMinionBodyComponent::Now() const
+{
+	const UWorld* const World = GetWorld();
+	return World ? World->GetTimeSeconds() : 0.0;
+}
+
+void UCataclysmMinionBodyComponent::ShowTheCone(bool bShown) const
+{
+	if (Cone)
+	{
+		Cone->SetVisibility(bShown);
+	}
+}

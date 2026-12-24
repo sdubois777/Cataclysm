@@ -563,6 +563,45 @@ void ACataclysmProjectile::Tick(float DeltaSeconds)
 	Step(DeltaSeconds);
 }
 
+void ACataclysmProjectile::IsDrawnFrom(const FVector& World, float WithinCm)
+{
+	DrawnFromWhere = GetActorLocation();
+	DrawnBesideAtFirst = World - DrawnFromWhere;
+	DrawnInWithinCm = FMath::Max(1.0f, WithinCm);
+	DrawBesideItsLine();
+}
+
+FVector ACataclysmProjectile::DrawnBesideBy() const
+{
+	const double Flown = DrawnInWithinCm > 0.0f ? FVector::Dist(DrawnFromWhere, GetActorLocation()) / DrawnInWithinCm : 1.0;
+	return DrawnBesideAtFirst * FMath::Clamp(1.0 - Flown, 0.0, 1.0);
+}
+
+void ACataclysmProjectile::DrawBesideItsLine()
+{
+	if (DrawnInWithinCm <= 0.0f)
+	{
+		return;
+	}
+	const FVector Beside = DrawnBesideBy();
+	// AS THE SHOT SEES IT, which turns towards its target as it flies.
+	const FVector Now = Anchor->GetComponentTransform().InverseTransformVector(Beside);
+	// WHATEVER HANGS ON IT, what was hung there later included.
+	for (USceneComponent* const Each : Anchor->GetAttachChildren())
+	{
+		if (Each)
+		{
+			FVector& Moved = MovedBeside.FindOrAdd(Each, FVector::ZeroVector);
+			Each->SetRelativeLocation(Each->GetRelativeLocation() + Now - Moved);
+			Moved = Now;
+		}
+	}
+	if (Beside.IsZero())
+	{
+		DrawnInWithinCm = 0.0f;
+	}
+}
+
 bool ACataclysmProjectile::Step(float DeltaSeconds)
 {
 	if (bFinished || DeltaSeconds <= 0.0f)
@@ -572,6 +611,7 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 
 	// A THROWN WEAPON THAT SPINS turns on, as long as it flies. Nothing for every other shot.
 	TurnTheSpinningBody(DeltaSeconds);
+	DrawBesideItsLine();
 
 	// ONE THAT HANGS WHERE IT STOPPED waits out its seconds there and then bursts (Dark Star, VOI-GS-S-2, 2026-12-23).
 	if (IsHanging())
