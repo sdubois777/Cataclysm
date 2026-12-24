@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "TimerManager.h"
@@ -131,6 +132,14 @@ void RimeWhileSlowed(const FScene& Scene, ACharacter& Enemy, float SlowedByPerce
 			FCataclysmSkillVisuals::Play(Whose.Get(), Row, RimeCracksOff, Death, Legs);
 		}
 	});
+}
+
+void NoPlainBody(ACataclysmMinion& Minion)
+{
+	if (Minion.PlaceholderBody)
+	{
+		Minion.PlaceholderBody->SetStaticMesh(nullptr);
+	}
 }
 
 /** Who dies of it gives its breath to the user: "Every enemy it kills gives you 2 more Fervour". */

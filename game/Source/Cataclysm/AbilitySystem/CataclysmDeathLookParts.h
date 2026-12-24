@@ -6,6 +6,8 @@
 #include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
+class ACataclysmMinion;
+
 /**
  * WHAT THE LOOKS OF SEVERAL OF DEATH'S WEAPONS SHARE. For `CataclysmSkillVisualsDeath.cpp` and the files of single weapons beside it, and for nobody else.
  */
@@ -64,6 +66,11 @@ void SoulOut(const FScene& Scene);
 void RimeWhileSlowed(const FScene& Scene, ACharacter& Enemy, float SlowedByPercent);
 /** Whoever dies of it gives its breath to the user, as `BreathToTheUser` of the skill's own row. */
 void BreathOfTheKilled(const FScene& Scene);
+/**
+ * Takes the plain cone off one of the user's dead that is seen as an effect alone, for good. HIDING IT IS NOT ENOUGH: a frame after the minion is made
+ * `UCataclysmMinionBodyComponent` finds no body for it and shows the cone again.
+ */
+void NoPlainBody(ACataclysmMinion& Minion);
 /** A flat grave under one of the user's own dead that climbs out. */
 void GraveUnder(const FScene& Scene);
 

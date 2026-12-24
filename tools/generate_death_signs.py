@@ -434,13 +434,15 @@ return To - P;
 #: 2 bites, over and over. A minion's body tells it nothing, and it then is one and a half times the model.
 SHADE = AGE + """
 float k = floor(Piece.y), Down = k > 0.5 ? Piece.x : 0, Large = Shape.x > 0 ? Shape.x / 100 : 1.5, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
-float Flies = Shape.z > 0.5 && Shape.z < 1.5 ? 1 : 0, Bites = Shape.z > 1.5 ? 1 : 0;
+float Flies = Shape.z > 0.5 && Shape.z < 1.5 ? 1 : 0, Bites = Shape.z > 1.5 ? 1 : 0, Spirit = Shape.y < -0.5 ? 1 : 0;
 float Beat = frac(Now * 1.7 + Seed), Jaw = radians(lerp(31 + 5 * sin(Now * 23 + Seed * 9) * (0.5 + 0.5 * sin(Now * 2.3)), 36 * (1 - smoothstep(0.55, 0.68, Beat)) * smoothstep(0.0, 0.35, Beat), Bites));
 Jaw *= k < 0.5 ? Paint.g : 0;
 float3 To = P, Its = N;
 // THE JAW TURNS about the line from ear to ear.
 To.xz = float2((P.x + 3) * cos(Jaw) + (P.z + 3) * sin(Jaw), (P.z + 3) * cos(Jaw) - (P.x + 3) * sin(Jaw)) - 3;
 Its.xz = float2(N.x * cos(Jaw) + N.z * sin(Jaw), N.z * cos(Jaw) - N.x * sin(Jaw));
+// A RESTLESS SPIRIT'S LINEN is short, about one face long, and dark: the pale face is what is seen.
+To.x = Spirit > 0.5 && k > 0.5 ? lerp(2.5, To.x, 0.62) : To.x;
 float A = Now * lerp(3.4, 8.0, Flies) - Down * 5.0 + k * 1.7 + Seed * 6.3;
 To += float3(lerp(16, -26, Flies) * Down, (5 + 4 * Flies) * sin(A), (4 + 3 * Flies) * cos(A * 0.83 + k) - 34 * (1 - Flies) * Down) * Down;
 float Turns = 0.13 * sin(Now * 2.1 + Seed * 9) * (1 - Bites), c = cos(Turns), s = sin(Turns);
@@ -450,7 +452,7 @@ Bent = float3(Its.x * c - Its.y * s, Its.x * s + Its.y * c, Its.z);
 // HOW DEEP IN THE DARK: the sockets, and what lies behind the lips.
 float Inside = abs(P.y) < 7.4 && abs(P.z + 12) < 3.6 ? smoothstep(10.6, 7.0, P.x) : 0;
 float Torn = Shape.y > 0.5 && (Shape.y > 1.5 ? P.y : -P.y) > 17 * saturate((t - 0.08) / 0.5) ? 1 : 0;
-Told = float4(See, t, k > 0.5 ? 1 + Down : -max(Paint.b, Inside), Gone);
+Told = float4(See, t, k > 0.5 ? (Spirit > 0.5 ? 3 : 1 + Down) : -max(Paint.b, Inside), Gone);
 Told.x = max(See, Torn);
 return To - P;
 """
@@ -593,8 +595,11 @@ Cover *= Told.w > 0.5 || Of.b < Dots ? 0 : 1;
 // FROZEN BLOOD IS NEARLY BLACK, about 10 of 100 bright: the model's picture is pale ice and lies at 50. ITS WET EDGE catches the light, or nobody sees it on a dark blade.
 Skins *= 0.047;
 float Wet = pow(1 - saturate(dot(Skin, normalize(-Where))), 3);
-Rough = 0.22;
-Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.16 * Wet;
+// A THIN PALE EDGE OF RIME runs along each on both sides, broken in places: from eight metres it is what shows the black ice on the dark blade.
+float Rime = smoothstep(0.42, 0.72, 1 - abs(dot(Nn, normalize(Where)))) * smoothstep(0.18, 0.40, Grain);
+Skins = lerp(Skins, float3(0.44, 0.50, 0.53), 0.9 * Rime);
+Rough = lerp(0.22, 0.85, Rime);
+Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.16 * Wet + float3(0.44, 0.50, 0.53) * 0.10 * Rime;
 return Skins;
 """
 KNIFE_SKIN = DRY + """
@@ -645,7 +650,9 @@ SHADE_SKIN = DRY + """
 float Strip = saturate(Told.z * 20), Down = saturate(Told.z - 1), Hole = smoothstep(0.22, 0.7, saturate(-Told.z)), Threads = 0.5 + 0.5 * sin(UV.x * 520);
 Cover *= (Strip < 0.5 || Of.b > 0.5) && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Skins = Strip > 0.5 ? Skins * lerp(float3(0.95, 0.93, 0.86), float3(0.38, 0.36, 0.32), saturate(Down + (Grain - 0.5) * 0.7)) : Skins * float3(1.18, 1.19, 1.15) * (1 - 0.97 * Hole);
-Glow = Skins * lerp(Lift + 0.10, Lift, Strip);
+Skins *= Told.z > 2.5 ? 0.35 : 1;
+// PALER THAN ANY BODY, or it is a dark patch from above.
+Glow = Skins * lerp(Lift + 0.24, Lift, Strip);
 return Skins;
 """
 CHAIN_SKIN = DRY + """
@@ -711,10 +718,12 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
         // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
         float Turn = atan2(w.y, w.x), Far = length(w);
         float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
-        float Reaches = (0.25 + 0.95 * smoothstep(0.30, 0.75, Needle)) * Opens * (1 - Gone);
-        float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.36, 0.54, 0.6 * Branch + 0.4 * C + 0.30 * (1 - Far));
+        // A THIRD OF THE RING IS EMPTY, in three or four places, so that it is no star.
+        float Gap = smoothstep(-0.38, 0.02, 0.60 * sin(Turn * 2 + Own * 7.1) + 0.55 * sin(Turn * 5 + Own * 13.7));
+        float Reaches = (0.12 + 0.98 * smoothstep(0.34, 0.80, Needle) * Gap) * Opens * (1 - Gone);
+        float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.44, 0.62, 0.55 * Branch + 0.45 * C + 0.22 * (1 - Far));
         High = 5 * White * (0.5 + C);
-        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.16, 0.165, 0.16), float3(0.42, 0.44, 0.44), C), White);
+        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.085, 0.088, 0.086), float3(0.200, 0.212, 0.216), C), White);
         Cover = max(saturate((White - 0.35) / 0.3 + 0.5), Far < 0.75 * Reaches && B > 0.52 ? 1 : 0);
     }
     else if (Kind > 1.5 && Kind < 2.5)
@@ -1014,6 +1023,8 @@ def body(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Death_Body")
     made = fx.create("M_Death_Body", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # AN ENEMY WHOSE COAT IS SIMULATED CLOTH shows the engine's own grey without this.
+    fx.set_and_check(made, "used_with_clothing", True)
     fx.set_and_check(made, "tangent_space_normal", False)
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     # LIT BY THE ROOM, or white frost would shine in the dark. The cheaper of the two ways to light it; what it costs has to be measured.
@@ -1067,6 +1078,7 @@ def scalars(g, asked: dict) -> dict:
 
 def soul(noise) -> None:
     made, g = unlit("Soul", "used_with_skeletal_mesh")
+    fx.set_and_check(made, "used_with_clothing", True)
     told, now = scalars(g, SOUL_SCALARS), g.node(unreal.MaterialExpressionTime)
     place = g.node(unreal.MaterialExpressionPreSkinnedPosition)
     moved = code(g, SOUL_MOVES, told | {"P": place, "Now": now, "Away": direction(g, "Away", (1.0, 0.0, 0.0))}, THREE, (("Told", TWO),))

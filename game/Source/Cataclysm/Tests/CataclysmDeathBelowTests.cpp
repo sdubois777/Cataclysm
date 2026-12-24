@@ -268,8 +268,14 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowLanceTest, "Cataclysm.DeathBelow.
 		FCataclysmDeathLooks::Look.Begin(*User, Row, EMoment::Flight, TEXT("Death"), Place, Shot->GetRootComponent());
 		double Farthest = 0.0, Aside = 0.0;
 		TSet<const ACataclysmModelLook*> Seen;
+		const TWeakObjectPtr<ACataclysmProjectile> Flying = Shot;
 		for (int32 Step = 0; Step < 60; ++Step)
 		{
+			// A SHOT FLIES IN ITS OWN TICK, which the test's clock does not run.
+			if (Flying.IsValid())
+			{
+				Flying->Tick(1.0f / 60.0f);
+			}
 			CataclysmTestWorld::RunClock(World, 1.0f / 60.0f, 1.0f / 60.0f);
 			for (const ACataclysmModelLook* Look : LooksIn(World))
 			{
@@ -383,7 +389,8 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowWarrantTest, "Cataclysm.DeathBelo
 	TestTrue(*FString::Printf(TEXT("**IT LIES BEHIND IT**, at %s"), *Behind.ToCompactString()), Behind.X < -60.0 && Behind.X > -190.0 && FMath::Abs(Behind.Y) < 10.0);
 	Walks(-FVector::ForwardVector, 120, Turn, Way);
 	TestTrue(TEXT("**AND TURNS ROUND AFTER IT**"), Grave->GetActorLocation().X > Enemy->GetActorLocation().X + 40.0);
-	TestTrue(*FString::Printf(TEXT("**WITHOUT A JUMP**: at most %.1f degrees and %.1f cm in one frame"), Turn, Way), Turn < 16.0 && Way < 45.0);
+	// TWO STEPS OF ITS CLOCK MAY FALL INTO ONE FRAME, and then it turns 22.5 degrees of the 180 at most. A jump would be all of them.
+	TestTrue(*FString::Printf(TEXT("**WITHOUT A JUMP**: at most %.1f degrees and %.1f cm in one frame"), Turn, Way), Turn < 24.0 && Way < 45.0);
 	FCataclysmDeathLooks::Look.End(*Warrant);
 	CataclysmTestWorld::RunClock(World, 1.0f);
 	TestEqual(TEXT("**NONE STAYS OF ONE THAT LIVES**"), LooksIn(World).Num(), 0);
@@ -661,7 +668,13 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowMercyTest, "Cataclysm.DeathBelow.
 		}
 		if (bByAMinion)
 		{
-			TestNotNull(TEXT("set-up: a minion beside the far one"), ACataclysmMinion::Spawn(User.Character, FVector(7.0f * M, 2.0f * M, 0.0f), 60.0f, /*bBurns=*/false, TEXT("Husk")));
+			ACataclysmMinion* Husk = ACataclysmMinion::Spawn(User.Character, FVector(7.0f * M, 2.0f * M, 0.0f), 60.0f, /*bBurns=*/false, TEXT("Husk"));
+			if (!TestNotNull(TEXT("set-up: a minion beside the far one"), Husk))
+			{
+				return false;
+			}
+			// UP ALREADY, for one that still climbs out of the ground is not ordered to strike.
+			Husk->StandsReady();
 			User.Wears(UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat, 10.0f);
 		}
 		TestTrue(TEXT("set-up: used") + With, User.UseAimedAt(*Mercy, FVector(2.0f * M, 0.0f, 0.0f)));

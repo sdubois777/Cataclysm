@@ -199,11 +199,19 @@ bool FCataclysmMomentOfAMinionsChargeTest::RunTest(const FString&)
 	Wears(User, {{UCataclysmSummonSkill::SummonChargesFarthestWithinMetresStat, 12.0f}});
 	TestTrue(TEXT("set-up: Barrow Guard is used"), User.UseAimedAt(*Barrow, FVector(5.0f * M, 0.0f, 0.0f)));
 	TArray<ACataclysmMinion*> Guards;
-	for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(User.Character))
+	// THEY RISE AS THE PLAYER'S BLADE COMES DOWN, which is at once only while that movement has no file.
+	for (int32 Step = 0; Step < 120 && Guards.IsEmpty(); ++Step)
 	{
-		if (ACataclysmMinion* Guard = Cast<ACataclysmMinion>(Each); Guard && Guard->IsMinionCharging())
+		for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(User.Character))
 		{
-			Guards.Add(Guard);
+			if (ACataclysmMinion* Guard = Cast<ACataclysmMinion>(Each); Guard && Guard->IsMinionCharging())
+			{
+				Guards.Add(Guard);
+			}
+		}
+		if (Guards.IsEmpty())
+		{
+			CataclysmTestWorld::RunClock(World, 1.0f / 60.0f, 1.0f / 60.0f);
 		}
 	}
 	if (!TestEqual(TEXT("set-up: two guards run"), Guards.Num(), 2) || !TestEqual(TEXT("**EACH SHOWS IT**"), Begun.Num(), 2))
@@ -266,8 +274,9 @@ bool FCataclysmMomentOfTheCarriedTest::RunTest(const FString&)
 		TestTrue(TEXT("set-up: it returns") + With, User.UseAimedAt(*Return, Mark));
 		const double Ends = User.Character->GetActorLocation().X;
 		TestTrue(TEXT("set-up: as far as it can") + With, bWall ? Ends < 6.0f * M : Ends > 9.0f * M);
+		// THE EFFECT ALONE: the same moment is noted once more for the chains, which are of models and have no path.
 		const TArray<FCataclysmSkillVisuals::FAsked> Shown =
-			Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == EMoment::Dragged; });
+			Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == EMoment::Dragged && One.Path; });
 		TestEqual(TEXT("**EACH OF THE TWO ONCE**") + With, Shown.Num(), 2);
 		for (const FCataclysmSkillVisuals::FAsked& One : Shown)
 		{

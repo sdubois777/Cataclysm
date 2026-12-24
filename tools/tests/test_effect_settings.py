@@ -23,6 +23,12 @@ def test_no_made_effect_is_older_than_its_settings():
     assert set(SETTINGS.recorded()) <= set(SETTINGS.settings()), "a mark of an effect that no script makes"
 
 
+def test_no_effect_keeps_a_word_that_was_to_be_filled_in():
+    """`torn` leaves UPWARD for `rising` to fill in. One effect was made without it on 2026-12-24: the engine could not compile it, and drew nothing at all."""
+    left = [(name, emitter) for name, emitters in SETTINGS.settings().items() for emitter, spec in emitters.items() if "UPWARD" in str(spec)]
+    assert not left, "give it to `rising` with how fast it goes up"
+
+
 def test_a_changed_number_makes_a_made_effect_older(tmp_path):
     made, old, new = tmp_path / "made.json", {"Dust": {"burst": 3}}, {"Dust": {"burst": 4}}
     (tmp_path / "NS_One.uasset").touch()
