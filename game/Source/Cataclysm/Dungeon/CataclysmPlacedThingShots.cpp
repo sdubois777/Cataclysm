@@ -4,22 +4,34 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemGlobals.h"
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHellhoundCharacter.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dom/JsonObject.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmRuleModel.h"
 #include "Dungeon/CataclysmSupplyWagonLook.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
@@ -27,6 +39,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -38,7 +51,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Serialization/JsonReader.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Serialization/JsonSerializer.h"
+#include "StaticMeshResources.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
@@ -49,7 +64,9 @@
 /**
  * DEVELOPMENT ONLY. Shows every thing a rule places that has its models, in every state it has, in a dungeon room, and quits:
  * once in the sun and once in a wall's shade, from the game's own camera with the player beside it, and from three metres.
- * `tools/placed_thing_shots.py` starts it. With `-CataclysmPlacedCost` it measures instead what thirty of them cost.
+ * `tools/placed_thing_shots.py` starts it. With `-CataclysmPlacedCost` it measures instead what thirty of them cost. With
+ * `-CataclysmPlacedRules` it shows the three rules that count at the stairs of real floors, as the game mode shows them, and
+ * two creatures that run with a quarter of the seal on their backs, and logs how the iron fits each of them.
  *
  * A THING THAT HAS A ROW IS SHOWN AS THE GAME SHOWS IT, by `UCataclysmPlacedThingLook`. One whose rule does not show its
  * model yet is put together from `tools/models/object_places.json`, and the log says so.
@@ -110,6 +127,10 @@ namespace CataclysmPlacedThingShots
 		Near,
 	};
 
+	struct FRun;
+	/** Something the pictures of the rules do, asked once a frame with the number of that frame, until it says it is done. */
+	using FStage = TFunction<bool(FRun&, int32)>;
+
 	struct FRun
 	{
 		TWeakObjectPtr<UWorld> World;
@@ -129,6 +150,19 @@ namespace CataclysmPlacedThingShots
 		EStep Step = EStep::Loading;
 		int32 Frame = 0;
 		int32 Missing = 0;
+
+		bool bRules = false;
+		TArray<FStage> Stages;
+		int32 Stage = 0;
+		int32 StageFrame = 0;
+		int32 FloorOfTheRules = 1;
+		int32 SeedOfTheRules = 547;
+		int32 FloorsTried = 0;
+		/** The creatures of the rules' floors, in the order they were made, which is the seal's order. */
+		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Slayable;
+		int32 PicturesOfARun = 0;
+		FVector Runway = FVector::ZeroVector;
+		int32 RunwayOfSeed = 0;
 
 		bool bCost = false;
 		TArray<TWeakObjectPtr<AActor>> Thirty;
@@ -443,7 +477,8 @@ namespace CataclysmPlacedThingShots
 	/** Nobody else, and no interface. */
 	void ClearTheScene(const FRun& Run, UWorld* World)
 	{
-		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
+		// THE RULES' OWN PICTURES need creatures to slay.
+		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy && !Run.bRules; ++Enemy)
 		{
 			Enemy->Destroy();
 		}
@@ -748,6 +783,553 @@ namespace CataclysmPlacedThingShots
 		return false;
 	}
 
+	// ---- The three rules that count, on floors of their own.
+
+	/** The most floors tried for stairs that the game's camera sees past the walls. */
+	constexpr int32 MostFloorsTried = 24;
+	/** Long enough for a groove to fill, a seal to break, two wings to open and the stairs to rise, one after the other. */
+	constexpr int32 FramesForARule = 8 * FramesPerSecond;
+	/** Four moments of a run, and where along its way it is when the first is taken: before the player, who stands beside it. */
+	constexpr int32 RunPictures = 4;
+	constexpr int32 FramesPerRunPicture = 8;
+	constexpr double RunsFromCm = -560.0;
+	constexpr double FirstPictureAtCm = -130.0;
+	constexpr int32 MostFramesOfARun = 6 * FramesPerSecond;
+
+	ACataclysmDungeonGameMode* ModeOf(const FRun& Run) { return Run.World->GetAuthGameMode<ACataclysmDungeonGameMode>(); }
+
+	void Save(const FRun& Run, const FString& Name)
+	{
+		FScreenshotRequest::RequestScreenshot(Run.Folder / Name + TEXT(".png"), /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
+	}
+
+	/** The next floor with these rules and no creature of its own, whose stairs the game's camera sees. */
+	FStage EnterAFloorOf(const FString& Rules)
+	{
+		return [Rules](FRun& Run, int32 Frame)
+		{
+			ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+			if (Frame == 0)
+			{
+				Run.FloorsTried = 0;
+			}
+			else if (Frame < 5)
+			{
+				return false;
+			}
+			else if (Mode && IsValid(Mode->Stairs) && Mode->CurrentFloor)
+			{
+				const FVector Stairs = Mode->Stairs->GetActorLocation();
+				const FVector Aim = Stairs + FVector(0.0, 0.0, 130.0);
+				const FCataclysmFloorPlan& Plan = Mode->CurrentFloor->GetPlan();
+				int32 Ground = 0;
+				for (const FVector& Way : {FVector(300.0, 0.0, 0.0), FVector(-300.0, 0.0, 0.0), FVector(0.0, 300.0, 0.0), FVector(0.0, -300.0, 0.0)})
+				{
+					Ground += Plan.IsFloor(Mode->CurrentFloor->CellOfWorld(Stairs + Way)) ? 1 : 0;
+				}
+				const bool bSeen = Ground >= 3 && !IsBarred(Run, Aim, NearCameraAt(Aim, 230.0))
+					&& !IsBarred(Run, Aim, Stairs - FRotator(-60.0f, 0.0f, 0.0f).Vector() * 800.0);
+				if (bSeen || Run.FloorsTried >= MostFloorsTried)
+				{
+					UE_LOG(LogCataclysm, Display, TEXT("PLACED THING SHOTS: %s on floor %d of seed %d, the %d. tried%s"), *Rules,
+						   Run.FloorOfTheRules, Run.SeedOfTheRules, Run.FloorsTried, bSeen ? TEXT("") : TEXT("; A WALL IS BEFORE A CAMERA"));
+					Run.Room = Mode->CurrentFloor;
+					return true;
+				}
+			}
+			if (Frame % 5 != 0 || !Mode)
+			{
+				return false;
+			}
+			++Run.FloorsTried;
+			// TWO FLOORS BY TURNS, so that none is the last one: the seed is what differs.
+			Run.FloorOfTheRules = Run.FloorOfTheRules == 2 ? 3 : 2;
+			++Run.SeedOfTheRules;
+			Set(TEXT("Cataclysm.DungeonModifiers"), *Rules);
+			Set(TEXT("Cataclysm.DungeonSeed"), *FString::FromInt(Run.SeedOfTheRules));
+			Run.Slayable.Reset();
+			if (!Mode->GoToFloor(Run.FloorOfTheRules, Run.Player.Get()))
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: no floor of seed %d could be built"), Run.SeedOfTheRules);
+			}
+			return false;
+		};
+	}
+
+	FStage Wait(int32 Frames)
+	{
+		return [Frames](FRun&, int32 Frame) { return Frame >= Frames && !ShadersLeft(); };
+	}
+
+	FStage Do(TFunction<void(FRun&)> What)
+	{
+		return [What](FRun& Run, int32)
+		{
+			What(Run);
+			return true;
+		};
+	}
+
+	/** Creatures of the floor's own with no will, at the entrance, far from the stairs: what they drop lies there too. */
+	void PutCreatures(FRun& Run, const TArray<UClass*>& Kinds)
+	{
+		ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		for (int32 Index = 0; Index < Kinds.Num(); ++Index)
+		{
+			const ACharacter* Its = GetDefault<ACharacter>(Kinds[Index]);
+			const FVector Where = Run.Room->EntranceWorld()
+				+ FVector(60.0 * (Index % 4) - 90.0, 60.0 * (Index / 4) - 30.0, Its->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0);
+			ACataclysmEnemyCharacter* One = Run.World->SpawnActor<ACataclysmEnemyCharacter>(Kinds[Index], Where, FRotator::ZeroRotator, Always);
+			if (!One)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: no %s could be made"), *Kinds[Index]->GetName());
+				++Run.Missing;
+				continue;
+			}
+			One->DetachFromControllerPendingDestroy();
+			One->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+			Mode->FloorEnemies.Add(One);
+			Run.Slayable.Add(One);
+		}
+	}
+
+	void Slay(FRun& Run, const TArray<int32>& Which)
+	{
+		for (const int32 Index : Which)
+		{
+			ACataclysmEnemyCharacter* Victim = Run.Slayable.IsValidIndex(Index) ? Run.Slayable[Index].Get() : nullptr;
+			UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Victim);
+			if (!Its)
+			{
+				continue;
+			}
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute(), 0.0f);
+			Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			FCataclysmHitDelivery NoRetaliation;
+			NoRetaliation.bCannotBeRetaliatedAgainst = true;
+			UCataclysmSkillEffects::ApplyHit(Run.Player.Get(), Victim, 1000000.0f, FGameplayTagContainer(), NoRetaliation);
+			if (!UCataclysmSkillEffects::IsDead(Victim))
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: creature %d did not die"), Index);
+				++Run.Missing;
+			}
+		}
+	}
+
+	/** The altar counts deaths and not whose: the same creature's death is told again until it has so many. */
+	void FeedTheAltarTo(FRun& Run, int32 Deaths)
+	{
+		const ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+		FCataclysmDeathNotice Notice;
+		Notice.Victim = Run.Slayable.IsEmpty() ? nullptr : Run.Slayable.Last().Get();
+		for (int32 Told = 0; Told < 200 && Mode->BloodAltarDeathsNow() < Deaths; ++Told)
+		{
+			UCataclysmCombatEvents::In(Run.World.Get())->OnDeath.Broadcast(Notice);
+		}
+	}
+
+	/** The model of a rule, once from the game's camera with the player beside it and once from near. */
+	FStage ShowARule(const FString& Name, FName Rule)
+	{
+		return [Name, Rule](FRun& Run, int32 Frame)
+		{
+			const ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+			ACataclysmRuleModel* Model = Mode ? Mode->RuleModelNow(Rule) : nullptr;
+			if (!Model)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: %s: the floor has no model of the rule"), *Name);
+				++Run.Missing;
+				return true;
+			}
+			constexpr int32 Each = FramesBefore + FramesAfter;
+			if (Frame == 0)
+			{
+				// BESIDE IT, on ground, and not on the altar's cell or the stairs'.
+				const FBox Box = BoxOf(*Model);
+				const FVector Middle(Box.GetCenter().X, Box.GetCenter().Y, Model->GetActorLocation().Z);
+				const FVector Altar = Mode->ExitAltarWorld(FName(UCataclysmDungeonModifierEffects::BloodAltarKey));
+				FVector Best = Middle;
+				double Most = -UE_BIG_NUMBER;
+				for (int32 Turn = 0; Turn < 16; ++Turn)
+				{
+					const FVector Out = FRotator(0.0f, 22.5f * Turn, 0.0f).Vector();
+					const double Far = 95.0 + 0.5 * FMath::Max(Box.GetSize().X, Box.GetSize().Y);
+					const FVector Here = Middle + Out * Far;
+					const double Free = FMath::Min(FVector::Dist2D(Here, Altar), FVector::Dist2D(Here, Mode->Stairs->GetActorLocation()));
+					// SIDEWAYS RATHER THAN BEFORE OR BEHIND, so that neither hides the other from the camera.
+					const double Worth = (Run.Room->GetPlan().IsFloor(Run.Room->CellOfWorld(Here)) ? 1000.0 : 0.0) + FMath::Min(Free, 200.0)
+						+ 80.0 * FMath::Abs(Out.Y);
+					if (Worth > Most)
+					{
+						Most = Worth;
+						Best = Here;
+					}
+				}
+				Run.Shown = Model;
+				PutThePlayer(Run, Best);
+				LookFrom(Run, Run.Player.Get());
+			}
+			if (Frame == Each)
+			{
+				AimTheNearCamera(Run);
+				LookFrom(Run, Run.Camera.Get());
+			}
+			if (Frame == FramesBefore || Frame == Each + FramesBefore)
+			{
+				Save(Run, Name + (Frame < Each ? TEXT("_stairs_game") : TEXT("_stairs_near")));
+			}
+			if (Frame < 2 * Each)
+			{
+				return false;
+			}
+			LookFrom(Run, Run.Player.Get());
+			// NOT ITS OWNER: the floor takes it away.
+			Run.Shown.Reset();
+			return true;
+		};
+	}
+
+	/** How a quarter lay on a creature over its run, in cm. */
+	struct FFit
+	{
+		int32 Frames = 0;
+		/** How far the body went past the iron's underside, and past its upper side, where one sees it. */
+		double MostIn = 0.0;
+		double MostThrough = 0.0;
+		/** From the iron's underside to the nearest skin below it, and to the nearest below its middle. */
+		double MostGap = 0.0;
+		double MostGapInTheMiddle = 0.0;
+		double Thick = 0.0;
+	};
+
+	/** The iron's lowest and highest place over each small square of its own plane, in its file's cm. */
+	TMap<FIntPoint, FVector2D> SquaresOf(const UStaticMesh& Mesh, double Square)
+	{
+		TMap<FIntPoint, FVector2D> Out;
+		const FStaticMeshRenderData* Render = Mesh.GetRenderData();
+		if (!Render || Render->LODResources.IsEmpty())
+		{
+			return Out;
+		}
+		const FStaticMeshLODResources& First = Render->LODResources[0];
+		const FPositionVertexBuffer& Corners = First.VertexBuffers.PositionVertexBuffer;
+		const FIndexArrayView Index = First.IndexBuffer.GetArrayView();
+		for (int32 Triangle = 0; Triangle + 2 < Index.Num(); Triangle += 3)
+		{
+			const FVector A(Corners.VertexPosition(Index[Triangle]));
+			const FVector B(Corners.VertexPosition(Index[Triangle + 1]));
+			const FVector C(Corners.VertexPosition(Index[Triangle + 2]));
+			const double Longest = FMath::Max3(FVector::Dist(A, B), FVector::Dist(B, C), FVector::Dist(C, A));
+			const int32 Steps = FMath::Clamp(FMath::CeilToInt32(2.0 * Longest / Square), 1, 200);
+			for (int32 U = 0; U <= Steps; ++U)
+			{
+				for (int32 V = 0; V <= Steps - U; ++V)
+				{
+					const FVector Spot = A + (B - A) * (static_cast<double>(U) / Steps) + (C - A) * (static_cast<double>(V) / Steps);
+					FVector2D& Both = Out.FindOrAdd(FIntPoint(FMath::FloorToInt32(Spot.X / Square), FMath::FloorToInt32(Spot.Y / Square)),
+													FVector2D(UE_BIG_NUMBER, -UE_BIG_NUMBER));
+					Both.X = FMath::Min(Both.X, Spot.Z);
+					Both.Y = FMath::Max(Both.Y, Spot.Z);
+				}
+			}
+		}
+		return Out;
+	}
+
+	/** Every corner of the creature's skin as it is bent now, against the iron on its back. */
+	void MeasureTheFit(const ACataclysmEnemyCharacter& Who, FFit& Fit)
+	{
+		constexpr double Square = 4.0;
+		/** Skin farther above the iron than this is a head, a horn or a tail beside it and not the back under it. */
+		constexpr double StillTheBackCm = 25.0;
+		const UStaticMeshComponent* Iron = ACataclysmRuleModel::OnTheBackOf(Who);
+		if (!Iron || !Iron->GetStaticMesh())
+		{
+			return;
+		}
+		static TMap<TWeakObjectPtr<UStaticMesh>, TMap<FIntPoint, FVector2D>> Known;
+		TMap<FIntPoint, FVector2D>& Squares = Known.FindOrAdd(Iron->GetStaticMesh());
+		if (Squares.IsEmpty())
+		{
+			Squares = SquaresOf(*Iron->GetStaticMesh(), Square);
+		}
+		const FTransform Place = Iron->GetComponentTransform();
+		const double Size = Place.GetScale3D().X;
+		const FVector Heart = Iron->GetStaticMesh()->GetBoundingBox().GetCenter();
+		Fit.Thick = Iron->GetStaticMesh()->GetBoundingBox().GetSize().Z * Size;
+		double In = -UE_BIG_NUMBER;
+		double Through = -UE_BIG_NUMBER;
+		double Middle = -UE_BIG_NUMBER;
+		TInlineComponentArray<USkeletalMeshComponent*> Skins(&Who);
+		for (USkeletalMeshComponent* Skin : Skins)
+		{
+			const FSkeletalMeshRenderData* Render = Skin->IsVisible() ? Skin->GetSkeletalMeshRenderData() : nullptr;
+			const FSkinWeightVertexBuffer* Weights = Render && !Render->LODRenderData.IsEmpty() ? Skin->GetSkinWeightBuffer(0) : nullptr;
+			if (!Weights)
+			{
+				continue;
+			}
+			// THE NEAREST DETAIL, whichever is drawn.
+			Skin->SetForcedLOD(1);
+			TArray<FMatrix44f> Bones;
+			TArray<FVector3f> Bent;
+			Skin->CacheRefToLocalMatrices(Bones);
+			USkinnedMeshComponent::ComputeSkinnedPositions(Skin, Bent, Bones, Render->LODRenderData[0], *Weights);
+			const FTransform Stands = Skin->GetComponentTransform();
+			for (const FVector3f& Corner : Bent)
+			{
+				const FVector Spot = Place.InverseTransformPosition(Stands.TransformPosition(FVector(Corner)));
+				const FVector2D* Both = Squares.Find(FIntPoint(FMath::FloorToInt32(Spot.X / Square), FMath::FloorToInt32(Spot.Y / Square)));
+				if (!Both || (Spot.Z - Both->Y) * Size > StillTheBackCm)
+				{
+					continue;
+				}
+				In = FMath::Max(In, (Spot.Z - Both->X) * Size);
+				Through = FMath::Max(Through, (Spot.Z - Both->Y) * Size);
+				if (FVector2D(Spot - Heart).Size() * Size < 10.0)
+				{
+					Middle = FMath::Max(Middle, (Spot.Z - Both->X) * Size);
+				}
+			}
+		}
+		if (In > -UE_BIG_NUMBER)
+		{
+			++Fit.Frames;
+			Fit.MostIn = FMath::Max(Fit.MostIn, In);
+			Fit.MostThrough = FMath::Max(Fit.MostThrough, Through);
+			Fit.MostGap = FMath::Max(Fit.MostGap, -In);
+			Fit.MostGapInTheMiddle = FMath::Max(Fit.MostGapInTheMiddle, Middle > -UE_BIG_NUMBER ? -Middle : 0.0);
+		}
+	}
+
+	enum class EEye : uint8
+	{
+		Game,
+		Behind,
+		Side,
+	};
+	const TCHAR* const EyeNames[] = {TEXT("game"), TEXT("near"), TEXT("side")};
+
+	/** The middle of the floor's widest open ground, long along the way the game's camera looks. */
+	FVector ARunway(const FRun& Run)
+	{
+		const FCataclysmFloorPlan& Plan = Run.Room->GetPlan();
+		FVector Best = Run.Room->EntranceWorld();
+		double Most = -UE_BIG_NUMBER;
+		for (int32 Index = 0; Index < Plan.Width * Plan.Height; ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			if (!Plan.IsFloor(Cell))
+			{
+				continue;
+			}
+			const FVector Here = Run.Room->WorldOfCell(Cell);
+			double Open = 0.0;
+			for (int32 X = -650; X <= 450; X += 50)
+			{
+				for (int32 Y = -250; Y <= 250; Y += 50)
+				{
+					Open += Plan.IsFloor(Run.Room->CellOfWorld(Here + FVector(X, Y, 0.0))) ? 1.0 : FMath::Abs(Y) <= 100 ? -5.0 : 0.0;
+				}
+			}
+			// NOT WHERE THE OTHERS STAND.
+			Open -= FVector::Dist2D(Here, Run.Room->EntranceWorld()) < 700.0 ? 60.0 : 0.0;
+			if (Open > Most)
+			{
+				Most = Open;
+				Best = Here;
+			}
+		}
+		return Best;
+	}
+
+	/** The same one as long as the floor is the same. */
+	FVector ARunwayOnce(FRun& Run)
+	{
+		if (Run.RunwayOfSeed != Run.SeedOfTheRules)
+		{
+			Run.RunwayOfSeed = Run.SeedOfTheRules;
+			Run.Runway = ARunway(Run);
+		}
+		return Run.Runway;
+	}
+
+	void PutACreature(ACataclysmEnemyCharacter& Who, const FVector& OnTheGround)
+	{
+		Who.TeleportTo(OnTheGround + FVector(0.0, 0.0, Who.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), FRotator::ZeroRotator,
+					   /*bIsATest=*/false, /*bNoCheck=*/true);
+	}
+
+	/** One bearer from behind with one eye: standing, or in four moments of its run, while its iron's fit is measured. */
+	FStage ShowABearer(const FString& Name, int32 Which, EEye Eye, bool bRuns, TSharedRef<FFit> Fit)
+	{
+		return [Name, Which, Eye, bRuns, Fit](FRun& Run, int32 Frame)
+		{
+			ACataclysmEnemyCharacter* Who = Run.Slayable.IsValidIndex(Which) ? Run.Slayable[Which].Get() : nullptr;
+			const UStaticMeshComponent* Iron = Who ? ACataclysmRuleModel::OnTheBackOf(*Who) : nullptr;
+			if (!Iron)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: %s carries no quarter"), *Name);
+				++Run.Missing;
+				return true;
+			}
+			const FVector Middle = ARunwayOnce(Run);
+			if (Frame == 0)
+			{
+				Run.PicturesOfARun = 0;
+				PutACreature(*Who, Middle + FVector(bRuns ? RunsFromCm : 0.0, 0.0, 0.0));
+				PutThePlayer(Run, Middle + FVector(-40.0, -210.0, 0.0));
+				LookFrom(Run, Eye == EEye::Game ? static_cast<AActor*>(Run.Player.Get()) : Run.Camera.Get());
+			}
+			if (Eye != EEye::Game)
+			{
+				const FRotator Looks = Eye == EEye::Behind ? FRotator(-24.0f, 0.0f, 0.0f) : FRotator(-10.0f, 80.0f, 0.0f);
+				const FVector Aim = Iron->Bounds.Origin;
+				Run.Camera->SetActorLocationAndRotation(Aim - Looks.Vector() * 260.0, Looks);
+			}
+			const FString Picture = FString::Printf(TEXT("%s_%s"), *Name, EyeNames[static_cast<int32>(Eye)]);
+			if (!bRuns)
+			{
+				if (Frame == FramesBefore)
+				{
+					Save(Run, Picture);
+				}
+				return Frame >= FramesBefore + FramesAfter;
+			}
+			Who->AddMovementInput(FVector::ForwardVector);
+			const double Along = Who->GetActorLocation().X - Middle.X;
+			if (Along >= FirstPictureAtCm - 200.0)
+			{
+				MeasureTheFit(*Who, *Fit);
+			}
+			if (Along >= FirstPictureAtCm)
+			{
+				if (Run.PicturesOfARun % FramesPerRunPicture == 0 && Run.PicturesOfARun / FramesPerRunPicture < RunPictures)
+				{
+					Save(Run, FString::Printf(TEXT("%s_%d"), *Picture, Run.PicturesOfARun / FramesPerRunPicture + 1));
+				}
+				++Run.PicturesOfARun;
+			}
+			if (Frame > MostFramesOfARun)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: %s did not run; it is %.0f cm along its way"), *Name, Along);
+				++Run.Missing;
+				return true;
+			}
+			return Run.PicturesOfARun > (RunPictures - 1) * FramesPerRunPicture + FramesAfter;
+		};
+	}
+
+	void SayTheFit(const FString& Who, const FFit& Fit)
+	{
+		UE_LOG(LogCataclysm, Display,
+			   TEXT("PLACED THING SHOTS: the quarter on %s over %d frames of its run, in cm: the body at most %.1f past the iron's underside and %.1f "
+					"out of its face; between iron and skin at most %.1f at the nearest place and %.1f under the middle; the iron is %.1f thick"),
+			   *Who, Fit.Frames, Fit.MostIn, Fit.MostThrough, Fit.MostGap, Fit.MostGapInTheMiddle, Fit.Thick);
+	}
+
+	TArray<FStage> TheRules()
+	{
+		using Effects = UCataclysmDungeonModifierEffects;
+		const FName Altar(Effects::BloodAltarKey);
+		const FName Gates(Effects::BloodGatesKey);
+		const FName Seal(Effects::InfernalSealsKey);
+		UClass* const Imp = ACataclysmImpCharacter::StaticClass();
+		UClass* const Hound = ACataclysmHellhoundCharacter::StaticClass();
+		TArray<FStage> Out;
+
+		// THE ALTAR AND THE GATES ON ONE FLOOR: of eight creatures four open the gates.
+		Out.Add(EnterAFloorOf(Altar.ToString() + TEXT(",") + Gates.ToString()));
+		Out.Add(Do([Imp](FRun& Run) { PutCreatures(Run, {Imp, Imp, Imp, Imp, Imp, Imp, Imp, Imp}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("BloodAltar_1_dry"), Altar));
+		Out.Add(ShowARule(TEXT("BloodGates_1_empty"), Gates));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 1}); FeedTheAltarTo(Run, Effects::BloodAltarDeathsToCeiling / 2); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("BloodAltar_2_half"), Altar));
+		Out.Add(ShowARule(TEXT("BloodGates_2_half"), Gates));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {2, 3}); FeedTheAltarTo(Run, Effects::BloodAltarDeathsToCeiling); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("BloodAltar_3_full"), Altar));
+		Out.Add(ShowARule(TEXT("BloodGates_3_open"), Gates));
+
+		// THE SEAL ALONE, and two of its bearers before they die.
+		Out.Add(EnterAFloorOf(Seal.ToString()));
+		Out.Add(Do([Imp, Hound](FRun& Run)
+		{
+			PutCreatures(Run, {Imp, Hound, Imp, Imp});
+			ModeOf(Run)->ChooseTheSealBearers();
+		}));
+		Out.Add(Wait(FramesForARule));
+		const TCHAR* const Bearers[] = {TEXT("BearerUpright"), TEXT("BearerOnFourLegs")};
+		for (int32 Which = 0; Which < UE_ARRAY_COUNT(Bearers); ++Which)
+		{
+			const FString Who = Bearers[Which];
+			const TSharedRef<FFit> Fit = MakeShared<FFit>();
+			for (const EEye Eye : {EEye::Game, EEye::Behind, EEye::Side})
+			{
+				Out.Add(ShowABearer(Who + TEXT("_1_stands_run"), Which, Eye, /*bRuns=*/false, Fit));
+				Out.Add(ShowABearer(Who + TEXT("_2_runs_run"), Which, Eye, /*bRuns=*/true, Fit));
+			}
+			Out.Add(Do([Who, Fit, Which](FRun& Run)
+			{
+				SayTheFit(Who, *Fit);
+				if (ACataclysmEnemyCharacter* Done = Run.Slayable.IsValidIndex(Which) ? Run.Slayable[Which].Get() : nullptr)
+				{
+					PutACreature(*Done, Run.Room->EntranceWorld());
+				}
+			}));
+		}
+		Out.Add(ShowARule(TEXT("InfernalSeal_1_empty"), Seal));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 2}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("InfernalSeal_2_two_quarters"), Seal));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {1, 3}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("InfernalSeal_3_split"), Seal));
+
+		// AND THE SEAL ON THE GATES.
+		Out.Add(EnterAFloorOf(Gates.ToString() + TEXT(",") + Seal.ToString()));
+		Out.Add(Do([Imp](FRun& Run)
+		{
+			PutCreatures(Run, {Imp, Imp, Imp, Imp});
+			ModeOf(Run)->ChooseTheSealBearers();
+		}));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {1}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowARule(TEXT("SealOnGates_1_one_quarter"), Seal));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 2, 3}); }));
+		Out.Add(Wait(2 * FramesForARule));
+		Out.Add(ShowARule(TEXT("SealOnGates_2_open"), Seal));
+		return Out;
+	}
+
+	/** One frame of the rules' pictures. Answers whether there is another. */
+	bool ShowTheRules(FRun& Run)
+	{
+		if (!Run.Stages.IsValidIndex(Run.Stage))
+		{
+			Quit(Run.Missing == 0, FString::Printf(TEXT("the rules that count, at the stairs and on two bearers; %d things missing"), Run.Missing));
+			return false;
+		}
+		// THE FULL ALTAR'S BLOWS are the rule's, and the pictures need a living player.
+		if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Run.Player.Get()))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+										 Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		}
+		if (Run.Stages[Run.Stage](Run, Run.StageFrame++))
+		{
+			++Run.Stage;
+			Run.StageFrame = 0;
+		}
+		return true;
+	}
+
 	bool FindTheRoom(FRun& Run)
 	{
 		for (const FWorldContext& Context : GEngine->GetWorldContexts())
@@ -784,7 +1366,8 @@ namespace CataclysmPlacedThingShots
 			Near->SetFieldOfView(Its->FieldOfView);
 			Near->SetConstraintAspectRatio(Its->bConstrainAspectRatio);
 			Near->PostProcessSettings = Its->PostProcessSettings;
-			Run.Shows = EverythingToShow();
+			Run.Shows = Run.bRules ? TArray<FShow>() : EverythingToShow();
+			Run.Stages = Run.bRules ? TheRules() : TArray<FStage>();
 			Run.bReady = true;
 			return true;
 		}
@@ -810,7 +1393,7 @@ namespace CataclysmPlacedThingShots
 			return false;
 		}
 		ClearTheScene(Run, World);
-		return Run.bCost ? Measure(Run) : Photograph(Run);
+		return Run.bRules ? ShowTheRules(Run) : Run.bCost ? Measure(Run) : Photograph(Run);
 	}
 
 	void Prepare()
@@ -825,6 +1408,13 @@ namespace CataclysmPlacedThingShots
 		{
 			Quit(false, TEXT("it needs -UserDir= naming a folder of its own; tools/placed_thing_shots.py passes it"));
 			return;
+		}
+		GRun->bRules = FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlacedRules"));
+		if (GRun->bRules)
+		{
+			// NO CREATURE BUT THOSE THE PICTURES PUT THERE, and enough floors that none of them is the last.
+			Set(TEXT("Cataclysm.DungeonEnemyScale"), TEXT("0"));
+			Set(TEXT("Cataclysm.DungeonFloorCount"), TEXT("10"));
 		}
 		Set(TEXT("Cataclysm.DungeonSeed"), TEXT("547"));
 		Set(TEXT("Cataclysm.DungeonFloor"), TEXT("1"));
