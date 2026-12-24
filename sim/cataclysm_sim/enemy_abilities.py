@@ -268,6 +268,9 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # Void Whip's Dragged Under, one that takes the enemies near it
                  # along, joined the same day. No enemy ability uses either.
                  "SilenceSeconds", "TakesEnemiesAlong",
+                 # Foul Wake's ground, only where the blink began, joined on
+                 # 2026-12-23. No enemy ability uses it.
+                 "GroundAtStartOnly",
                  # The Void Dagger's Trade Places, a swap with an enemy, joined
                  # on 2026-12-22. No enemy ability uses it.
                  "SwapsWithEnemy",

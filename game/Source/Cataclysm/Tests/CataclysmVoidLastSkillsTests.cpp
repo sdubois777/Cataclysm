@@ -1210,6 +1210,10 @@ bool FCataclysmVoidWandAndWhipKeysTest::RunTest(const FString&)
 	TestEqual(TEXT("control: and frightens nobody"), Plain.FearSeconds, 0.0f);
 	TestFalse(TEXT("control: pulls to no farthest and takes nobody along"),
 			  Plain.bPullsToFarthest || Plain.bTakesEnemiesAlong);
+	TestTrue(TEXT("Foul Wake burns only where it began"),
+			 Reads(TEXT("Mode=Blink; Range=8; Radius=3.5; GroundRadius=3.5; GroundDuration=6; GroundPercent=16.7; "
+						"GroundAtStartOnly=1")).bGroundAtStartOnly);
+	TestFalse(TEXT("control: a blink that does not say so burns both ends"), Plain.bGroundAtStartOnly);
 
 	struct FRefusal
 	{
@@ -1227,6 +1231,10 @@ bool FCataclysmVoidWandAndWhipKeysTest::RunTest(const FString&)
 		{TEXT("Mode=Blink; Range=10; Radius=5; TakesEnemiesAlong=0"), TEXT("TakesEnemiesAlong=0 must be 1")},
 		{TEXT("Mode=Leap; Range=10; Radius=5; TakesEnemiesAlong=1"),
 		 TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought")},
+		{TEXT("Mode=Blink; Range=10; Radius=5; GroundRadius=3; GroundDuration=6; GroundAtStartOnly=0"),
+		 TEXT("GroundAtStartOnly=0 must be 1")},
+		{TEXT("Mode=Blink; Range=10; Radius=5; GroundAtStartOnly=1"),
+		 TEXT("GroundAtStartOnly needs Mode=Blink, a GroundRadius and a GroundDuration above nought")},
 		{TEXT("Mode=Blink; Range=10; TakesEnemiesAlong=1"),
 		 TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought")},
 	};

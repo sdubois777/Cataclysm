@@ -8009,7 +8009,7 @@ bool FCataclysmChargeCappedToOneTargetPinsOneTest::RunTest(const FString&)
 
 	UCataclysmMovementSkill* NailDown = GrantSkill<UCataclysmMovementSkill>(
 		Caster, ECataclysmAbilitySlot::Movement,
-		TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Burn=1; "
+		TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; Burn=1; "
 			 "Requires=Target; ForcedMovement=Pin, Drag; "
 			 "ForcedMovementDuration=3"),
 		TEXT("Nail Down"));

@@ -2695,6 +2695,13 @@ protected:
 	TOptional<FVector> PullsThisUseToward;
 
 	/**
+	 * Whether what this use's `Drag` takes along passes every other body on the way: a charge that runs on past the one enemy
+	 * it carries (Nail Down, 2026-12-23), so an enemy standing further along the run does not stop the carried one. Set only
+	 * while that blow lands. What it ends inside of, it is put beside.
+	 */
+	bool bCarriesPastOtherBodies = false;
+
+	/**
 	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a
 	 * sweep, and unset otherwise. `HitEveryTarget` puts it on every blow (`FCataclysmHitDelivery::StruckArea`), so a row can ask
 	 * where in the area an enemy stands. The Singularity's tree, stage 2 (2026-12-21). A CIRCLE THAT CAN TAKE ONE

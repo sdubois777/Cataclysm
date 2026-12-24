@@ -5521,6 +5521,15 @@ public:
 	AActor* RequiredEnemyFrom(const FVector& Start) const;
 
 	/**
+	 * The enemy a charge that requires one carries on with to its full range, for a row stating `PassesThroughEnemies=1`
+	 * beside `Requires=Target`: "carrying them to the end of the run and nailing them to the ground where you stop" (Nail
+	 * Down, ruled 2026-12-23). It is `RequiredEnemyFrom`'s. NULL FOR AN ENEMY THAT NOTHING MAY DRAG, and the charge then
+	 * stops at it: a Boss, what nothing moves, and one that refuses displacement (`CanBeRelocatedByARow` and
+	 * `UCataclysmSkillEffects::RefusesToBeMoved`).
+	 */
+	AActor* EnemyItRunsOnWith(const FVector& Start) const;
+
+	/**
 	 * The enemy this use is aimed AT, from `Start`: the aimed point lies within its body, some of its body is within the
 	 * skill's range, and the user sees it. Null for a use aimed at the ground or at a wall. For Whip Swing's stun, "If hooked
 	 * to an enemy" (2026-12-23).

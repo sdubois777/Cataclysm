@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Five movement skills do what their texts say
+
+**SAID FIRST.** Nobody has played any of it, and no Unreal test of it had run when this was written.
+
+The texts of all movement skills were read against their rows. Ruled by the coordinating session, under the owner's rule that the design counts over the
+code:
+
+- **Lunge strikes one enemy**, "the first enemy in your path" (`MaxTargets=1`). It struck and stunned everybody on its 8 meters. Its mana cost falls from 17
+  to 14, which is what `tools/skill_costs.py` gives a move that strikes one enemy; the cooldown stays 3.6 seconds.
+- **Emberhaul strikes one enemy**, "the first enemy within 12 meters". The others on the way are burnt by the line of fire. Its mana cost falls from 19 to 17
+  by the same rule; the cooldown stays 4.4 seconds.
+- **Nail Down carries its enemy to the end of the run.** It stopped at the enemy, so there was nothing to carry. The run now goes on along the same line to its
+  full 12 meters, or to the wall that stops it, and the one enemy is taken along and nailed there. It is a drag as Reel's is: a second move of the same enemy
+  within 5 seconds takes it half as far. Enemies further along are passed and not struck. A boss, and an enemy that cannot be moved, stops the run as before and
+  is nailed where it stands. This amends "stop at their enemy | unchanged (ruled)" of 2026-12-02 for this one skill. Its vault (DEM-SPR-M-3) stays a leap onto
+  the enemy.
+- **Grapple's text names its strike**: "...pull yourself there, striking every enemy on your way and leaving a trip mine at your departure point."
+- **Foul Wake burns only the ground that was fled** (`GroundAtStartOnly=1`, a new key). Ashwalk's text names both points and keeps both.
+
+---
+
 ## 2026-12-23 — Compel makes a taken creature whose ordinary attack is a shot fire it; until now it did nothing
 
 **SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.
@@ -27,8 +48,8 @@ coordinating session:
 **SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.
 
 "Slip backward 8 meters and leave your curse behind you." The row had no `Backward=1`, so the player went toward the aim. It has it now, as Recoil Dash
-does; the words stay. The burning ground and the after-image of its enchantment (DEM-WND-M-1) lie where the player started. The ground still burns where
-the player arrives as well, as after every blink; the text names only the ground they fled.
+does; the words stay. The burning ground and the after-image of its enchantment (DEM-WND-M-1) lie where the player started. **AMENDED the same day** by
+the entry on five movement skills above: the ground where the player arrives does not burn.
 
 ---
 

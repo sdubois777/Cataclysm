@@ -368,8 +368,10 @@ ROWS: tuple[WarRow, ...] = (
            reword=("Fire a grappling bolt at a surface or enemy within 15 meters. If fired at a surface, you are instantly "
                    "pulled to that location and a trip mine is deployed at your departure point. If fired at an enemy, "
                    "they are pulled to you and land on any active trap at your location.",
-                   "Fire a grappling bolt at a location within 14 meters and pull yourself there, leaving a trip mine at "
-                   "your departure point.")),
+                   # "STRIKING EVERY ENEMY ON YOUR WAY AND" since 2026-12-23: the coordinating session's ruling that the
+                   # text names the strike (docs/DECISIONS.md).
+                   "Fire a grappling bolt at a location within 14 meters and pull yourself there, striking every enemy on "
+                   "your way and leaving a trip mine at your departure point.")),
     # ARTILLERY BARRAGE ("Build as written"): 20 m read as 14 m (the accepted reading 4), and the trap-limit sentence the
     # earlier ruling's "Mines from this ability reserve no Fervour"; the rest verbatim. The marked point is the aim clamped
     # to 14 m (shared piece B, `CastDelay=1`); 18 bolts thrown 0.166 s apart (the last at 2.82 s, within the 3 s) land at

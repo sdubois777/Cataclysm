@@ -13,8 +13,11 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/BoxComponent.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
@@ -579,6 +582,164 @@ bool FCataclysmNotReachedBehindAWallTest::RunTest(const FString&)
 				TestTrue(TEXT("control: with no wall the second charge strikes the enemy it goes to"),
 						 LostBy(Next) > 0.0f);
 			}
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNailDownRunsOnTest,
+	"Cataclysm.MoveStoppedByAWall.NailDownCarriesItsEnemyPastAnotherToTheEndOfTheRunOrToTheWallAndABossStopsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Impale the first enemy you reach, carrying them to the end of the run and nailing them to the ground where you stop."
+ * THE ROW'S OWN CELL, out of the imported table. Its enemy stands 4 m along, and another 9 m along on the same line.
+ *
+ * IN THE OPEN the user ends 12 m along, the enemy lies at their feet and is pinned, and the other was passed: not moved,
+ * not struck, not pinned. WITH THE WALL, whose near face is 6 m along, both stop there. A BOSS stops the run and is nailed
+ * where it stands. CONTROL: the cell without `PassesThroughEnemies=1` stops at its enemy, as the row did until 2026-12-23.
+ */
+bool FCataclysmNailDownRunsOnTest::RunTest(const FString&)
+{
+	using namespace CataclysmMovesAtAWallTest;
+
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FCataclysmWeaponSkillRow* Row =
+		Skills ? Skills->FindRow<FCataclysmWeaponSkillRow>(TEXT("Demonic_Spear_Movement"), TEXT("Nail Down")) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Nail Down's row"), Row))
+	{
+		return false;
+	}
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	enum class ECase : uint8 { Open, Wall, Boss, WithoutTheKey };
+	int32 Lane = 0;
+	for (const ECase Case : {ECase::Open, ECase::Wall, ECase::Boss, ECase::WithoutTheKey})
+	{
+		const FVector Origin(0.0f, LaneApart * Lane++, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(4.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Beyond = EnemyAt(World, Origin + FVector(9.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and two enemies"), User && First && Beyond)
+			|| (Case == ECase::Wall && !TestNotNull(TEXT("set-up: the wall"), WallIn(World, Origin))))
+		{
+			return false;
+		}
+		if (Case == ECase::Boss)
+		{
+			First->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+			if (!TestTrue(TEXT("set-up: the first is a Boss"), First->IsBoss()))
+			{
+				return false;
+			}
+		}
+		const float BossStood = Along(First, Origin);
+		const FString Cell = Case == ECase::WithoutTheKey
+			? Row->ShapeParams.Replace(TEXT("PassesThroughEnemies=1; "), TEXT(""))
+			: Row->ShapeParams;
+		UCataclysmMovementSkill* Skill = Grant(User, *Cell, TEXT("Nail Down"));
+		if (!TestTrue(TEXT("set-up: Nail Down is used"), UseAimedAt(User, Skill, First->GetActorLocation())))
+		{
+			return false;
+		}
+		const float UserAlong = Along(User, Origin);
+		const float FirstAlong = Along(First, Origin);
+		const float Touching = User->GetSimpleCollisionRadius() + First->GetSimpleCollisionRadius();
+		AddInfo(FString::Printf(TEXT("case %d: the user ends %.1f cm along and the enemy %.1f; it lost %.1f, the other %.1f"),
+								static_cast<int32>(Case), UserAlong, FirstAlong, LostBy(First), LostBy(Beyond)));
+		// NOT ASKED OF THE BOSS, whose modifiers are drawn and may take a blow away.
+		TestTrue(TEXT("its enemy is struck"), Case == ECase::Boss || LostBy(First) > 0.0f);
+		TestEqual(TEXT("THE ONE BEYOND IS NOT STRUCK"), LostBy(Beyond), 0.0f);
+		TestFalse(TEXT("nor pinned"), UCataclysmSkillEffects::IsPinned(Beyond));
+		TestEqual(TEXT("nor moved"), Along(Beyond, Origin), 9.0f * M, 1.0f);
+		switch (Case)
+		{
+		case ECase::Open:
+			TestEqual(TEXT("THE USER RUNS THE FULL 12 M. If not, DT_WeaponSkills may be older than the CSV"), UserAlong,
+					  12.0f * M, 10.0f);
+			TestTrue(TEXT("AND THE ENEMY LIES AT THEIR FEET, PAST THE OTHER"),
+					 FirstAlong > 9.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+			TestTrue(TEXT("and is pinned"), UCataclysmSkillEffects::IsPinned(First));
+			break;
+		case ECase::Wall:
+			TestTrue(TEXT("THE WALL STOPS THE USER"), StoppedAtTheWall(UserAlong));
+			TestTrue(TEXT("and the enemy lies at their feet"),
+					 FirstAlong > 4.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+			TestTrue(TEXT("and is pinned there"), UCataclysmSkillEffects::IsPinned(First));
+			break;
+		case ECase::Boss:
+			TestTrue(TEXT("A BOSS STOPS THE USER"), UserAlong < 4.0f * M);
+			TestEqual(TEXT("AND STAYS WHERE IT STOOD"), FirstAlong, BossStood, 10.0f);
+			break;
+		case ECase::WithoutTheKey:
+			TestTrue(TEXT("control: without the key the user stops at the enemy"), UserAlong < 4.0f * M);
+			TestEqual(TEXT("control: and the enemy is where it stood"), FirstAlong, 4.0f * M, 10.0f);
+			break;
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstEnemyInThePathTest,
+	"Cataclysm.MoveStoppedByAWall.LungeAndEmberhaulStrikeTheFirstEnemyInTheirPathAndNotTheOneBehindIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Driving your sword into the first enemy in your path", "Bury your axe in the first enemy within 12 meters". EACH ROW'S
+ * OWN CELL, out of the imported table: one enemy 4 m along and one 5.2 m along, both on the line (Emberhaul's ends at the
+ * first and reaches 1.5 m further), and the first alone is struck by the blow. CONTROL: the cell without `MaxTargets=1` strikes both, as the two rows did until 2026-12-23. No clock
+ * runs, so the ground Emberhaul leaves has burnt nobody yet.
+ */
+bool FCataclysmFirstEnemyInThePathTest::RunTest(const FString&)
+{
+	using namespace CataclysmMovesAtAWallTest;
+
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("the table of skills"), Skills) || !TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	int32 Lane = 0;
+	for (const TCHAR* RowName : {TEXT("War_Sword_Movement"), TEXT("Demonic_Axe_Movement")})
+	{
+		const FCataclysmWeaponSkillRow* Row = Skills->FindRow<FCataclysmWeaponSkillRow>(RowName, TEXT("the first enemy"));
+		if (!TestNotNull(FString::Printf(TEXT("set-up: %s"), RowName), Row))
+		{
+			return false;
+		}
+		for (const bool bOwnCell : {true, false})
+		{
+			const FVector Origin(0.0f, LaneApart * Lane++, 0.0f);
+			ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+			ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(4.0f * M, 0.0f, 0.0f));
+			ACataclysmEnemyCharacter* Behind = EnemyAt(World, Origin + FVector(5.2f * M, 0.0f, 0.0f));
+			if (!TestTrue(TEXT("set-up: a user and two enemies"), User && First && Behind))
+			{
+				return false;
+			}
+			const FString Cell =
+				bOwnCell ? Row->ShapeParams : Row->ShapeParams.Replace(TEXT("MaxTargets=1; "), TEXT(""));
+			UCataclysmMovementSkill* Skill = Grant(User, *Cell, *Row->SkillName);
+			if (!TestTrue(TEXT("set-up: it is used"), UseAimedAt(User, Skill, Origin + FVector(8.0f * M, 0.0f, 0.0f))))
+			{
+				return false;
+			}
+			const FString What = FString::Printf(TEXT("%s, %s: "), *Row->SkillName,
+												 bOwnCell ? TEXT("its own cell") : TEXT("without MaxTargets=1"));
+			TestTrue(*(What + TEXT("the first enemy is struck")), LostBy(First) > 0.0f);
+			TestEqual(*(What + TEXT("THE ONE BEHIND IT ONLY WITHOUT THE KEY. If not, DT_WeaponSkills may be older than "
+									"the CSV")),
+					  LostBy(Behind) > 0.0f, !bOwnCell);
 		}
 	}
 	return true;

@@ -6609,8 +6609,29 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		}
 		else
 		{
+			ACataclysmCharacterBase* const Carried =
+				bCarriesPastOtherBodies ? Cast<ACataclysmCharacterBase>(Target) : nullptr;
+			if (Carried)
+			{
+				Carried->SetMovesThroughHostiles(true);
+			}
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(),
 												  Params.ForcedMovementDistanceCm, Rules);
+			if (Carried)
+			{
+				Carried->SetMovesThroughHostiles(false);
+				// AND BESIDE ANY BODY IT ENDED INSIDE OF, at the nearest place that has room: a free place stays as it is.
+				FVector Room = Carried->GetActorLocation();
+				if (Carried->GetWorld()->FindTeleportSpot(Carried, Room, Carried->GetActorRotation())
+					&& !Room.Equals(Carried->GetActorLocation()))
+				{
+					Carried->SetActorLocation(Room, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+					if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Carried))
+					{
+						Creature->NoteDisplaced();
+					}
+				}
+			}
 		}
 	}
 

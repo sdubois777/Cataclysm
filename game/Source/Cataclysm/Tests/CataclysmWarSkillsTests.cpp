@@ -2770,7 +2770,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsGrappleTest,
 
 /**
  * Grapple's own cell, granted on the Movement key and used aimed 20 m east: "Fire a grappling bolt at a location within
- * 14 meters and pull yourself there, leaving a trip mine at your departure point." The player is pulled to about 14 m
+ * 14 meters and pull yourself there, striking every enemy on your way and leaving a trip mine at your departure point." The player is pulled to about 14 m
  * east (the aim clamped to the range), and one trip mine stands where it set out, holding Grapple's row made a 3 m
  * blast, Grapple's name and its Crossbow tags, with the machinery's trigger radius. THE CONTROL: aimed 6 m east, within
  * the range, it is pulled 6 m and not 14, and leaves a second mine where that pull began.

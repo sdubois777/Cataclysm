@@ -12233,6 +12233,14 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 	// creature is standing on, which is what "haul yourself to it" means.
 	if (const AActor* Candidate = RequiredEnemyFrom(Start))
 	{
+		// UNLESS THE RUN GOES ON WITH IT: the row's whole range, on the same line (Nail Down, 2026-12-23).
+		if (EnemyItRunsOnWith(Start))
+		{
+			const AActor* Facer = Avatar();
+			const FVector Toward = Candidate->GetActorLocation() - Start;
+			const FVector Way = Toward.GetSafeNormal2D(UE_SMALL_NUMBER, Facer->GetActorForwardVector().GetSafeNormal2D());
+			return Start + Way * FMath::Max(static_cast<double>(ScaledRangeCm()), Toward.Size2D());
+		}
 		return FVector(Candidate->GetActorLocation().X,
 					   Candidate->GetActorLocation().Y, Start.Z);
 	}
@@ -12290,6 +12298,17 @@ AActor* UCataclysmMovementSkill::RequiredEnemyFrom(const FVector& Start) const
 		return Candidate;
 	}
 	return nullptr;
+}
+
+AActor* UCataclysmMovementSkill::EnemyItRunsOnWith(const FVector& Start) const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Charge || !Params.bPassesThroughEnemies)
+	{
+		return nullptr;
+	}
+	AActor* const Reached = RequiredEnemyFrom(Start);
+	return CanBeRelocatedByARow(Reached) && !UCataclysmSkillEffects::RefusesToBeMoved(Avatar(), Reached) ? Reached
+																										  : nullptr;
 }
 
 void UCataclysmMovementSkill::ActivateAbility(
@@ -12645,6 +12664,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// THE AXE'S EMBERHAUL WORKS THE SAME WAY through `Requires=Target`: "bury
 	// your axe in the FIRST enemy within 12 meters and haul yourself to it".
 	FVector End = ConditionalDestination(Start);
+	// AND WHOM IT CARRIES ON WITH TO THE END OF THE RUN, asked once for the use, while that enemy still stands where it
+	// stood (Nail Down, 2026-12-23).
+	AActor* const RunsOnWith = EnemyItRunsOnWith(Start);
 
 	// RECOIL DASH LAUNCHED FORWARD (WAR-2HXB-M-5, 2026-12-12): asked once for the use. It sends a backward move to the
 	// aim (`ConditionalDestination`, above), passes the move through enemy bodies with no line hit, and strikes a
@@ -12915,7 +12937,19 @@ void UCataclysmMovementSkill::ActivateAbility(
 		case ECataclysmMovementMode::Charge:
 			// "Barrelling through any enemies in your path": everything on the line.
 			Targets = UCataclysmTargeting::FindEnemiesInLine(
-				GetWorld(), Self, Start, End, ScaledRadiusCm(), Params.MaxTargets);
+				GetWorld(), Self, Start, End, ScaledRadiusCm(), RunsOnWith ? 0 : Params.MaxTargets);
+			// THE ENEMY IT WAS SENT AT FIRST, WHERE THE RUN GOES ON PAST IT: those beyond are passed and not struck.
+			if (RunsOnWith)
+			{
+				if (Targets.Remove(RunsOnWith) > 0)
+				{
+					Targets.Insert(RunsOnWith, 0);
+				}
+				if (Params.MaxTargets > 0 && Targets.Num() > Params.MaxTargets)
+				{
+					Targets.SetNum(Params.MaxTargets);
+				}
+			}
 			break;
 
 		case ECataclysmMovementMode::Swap:
@@ -13050,8 +13084,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// one you hit." The swept move stopped at the first enemy body on the line, while the row says it arrives where it
 	// was aimed; Reel, Retch Rush and Severing Rush state it for the same reason. The line is struck as before: the
 	// targets above were found along the whole line from `Start` to `End`, before the move.
-	const bool bHollowStep =
-		(Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies) || PassesThroughEnemies();
+	//
+	// BUT A CHARGE SENT AT AN ENEMY PASSES ONLY WHEN IT RUNS ON WITH IT: one that nothing may drag stops it (Nail Down).
+	const bool bRowPasses = Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies
+		&& (RunsOnWith || (!RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"))));
+	const bool bHollowStep = bRowPasses || PassesThroughEnemies();
 	// AND A MOVE A ROW LAUNCHES FORWARD THROUGH ENEMIES PASSES THE SAME WAY (WAR-2HXB-M-5, 2026-12-12), but gains no
 	// line hit below: its sentence says the blast goes off where it lands, and nothing about the enemies passed.
 	// AND A PLOUGH THE SAME WAY, which strikes its own path below.
@@ -13281,6 +13318,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		// ASIDE FROM THE LINE IT RAN, the owner's ruling of 2026-12-13 (`KnockAsideAlong`).
 		KnockAsideAlong(Start, End);
+		TGuardValue<bool> Carrying(bCarriesPastOtherBodies, RunsOnWith != nullptr);
 		HitScaledAsACharge(Targets, Consumed,
 						   static_cast<float>(FVector::Dist2D(Start, ArrivedAt)), Allies);
 		StopKnockingAside();
@@ -13394,7 +13432,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		LeaveGroundAlong(Start, ArrivedAt);
 	}
-	else
+	// NOT FOR A BLINK THAT BURNS ONLY WHERE IT BEGAN: "The ground you fled burns" (Foul Wake, 2026-12-23).
+	else if (!Params.bGroundAtStartOnly)
 	{
 		// ONE CAST'S WITH THE PATCH AT THE START, when that one follows the creature. See `BothEnds`.
 		TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, BothEnds);
@@ -13411,8 +13450,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// 2026-10-07. AFTER THE SKILL'S OWN BLOW AND WHAT FOLLOWS FROM IT, so a kill one of these makes is not counted
 	// as the arrival's. THE PULL IS LAST, so who the two hits reach does not depend on whether the pull is worn.
 	HitAlongThePath(Start, ArrivedAt);
-	// AND HOLLOW STEP'S "hits each one": every enemy on the line its own hit did not strike, once.
-	if (bHollowStep)
+	// AND HOLLOW STEP'S "hits each one": every enemy on the line its own hit did not strike, once. NOT FOR A ROW THAT PASSES
+	// BODIES AND STRIKES A STATED NUMBER, which has struck them: Nail Down's one.
+	if (PassesThroughEnemies() || (bRowPasses && Params.MaxTargets <= 0))
 	{
 		HitTheLineOnce(Start, ArrivedAt, Targets);
 	}

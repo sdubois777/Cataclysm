@@ -847,6 +847,16 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.MovingLosesMoreDamage = Number;
 		}
+		else if (Key.Equals(TEXT("GroundAtStartOnly"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: a blink's ground where it began alone. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("GroundAtStartOnly=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bGroundAtStartOnly = true;
+		}
 		else
 		{
 			bKeyStillUnread = true;
@@ -2070,6 +2080,13 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough to be "
 				  "taken"));
+	}
+	if (Params.bGroundAtStartOnly
+		&& (Params.MovementMode != ECataclysmMovementMode::Blink || Params.GroundRadiusCm <= 0.0f
+			|| Params.GroundDuration <= 0.0f))
+	{
+		Fail(TEXT("GroundAtStartOnly needs Mode=Blink, a GroundRadius and a GroundDuration above nought, or no ground is "
+				  "left at either end"));
 	}
 
 	// THE VOID DAGGER'S (2026-12-22), refused by the same function of the generator.

@@ -86,7 +86,7 @@ namespace CataclysmDemonicDeliveryB5Test
 
 	/** Foul Wake, the Demonic Wand's movement, verbatim. */
 	constexpr const TCHAR* WakeCell = TEXT("Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; GroundDuration=6; "
-										   "GroundPercent=16.7; Effect=Shred; Backward=1");
+										   "GroundPercent=16.7; GroundAtStartOnly=1; Effect=Shred; Backward=1");
 	constexpr const TCHAR* WakeTags = TEXT("Item.Weapon.Wand, Element.Demonic, Type.Spell, Type.AOE.Persistent, "
 										   "Type.Debuff, Stat.Defense.Resist, Keyword.DoT.Burn, Slot.Movement");
 	constexpr const TCHAR* WakeRowTags = TEXT("Item.Weapon.Wand, Element.Demonic, Slot.Movement");
@@ -1266,14 +1266,15 @@ bool FCataclysmB5DecoyTauntsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB5WakeGoesBackwardTest,
-	"Cataclysm.DemonicDeliveryB5.FoulWakesOwnRowSlipsEightMetresAwayFromTheAimAndLeavesItsFireAndItsDecoyBehind",
+	"Cataclysm.DemonicDeliveryB5.FoulWakesOwnRowSlipsEightMetresAwayFromTheAimAndLeavesItsFireAndItsDecoyOnlyBehind",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * "Slip backward 8 meters and leave your curse behind you." THE ROW'S OWN CELL, out of the imported table: until 2026-12-23
  * it had no `Backward=1` and took the user TOWARD the aim. Aimed 6 m ahead, the user ends 8 m behind where they stood; one
- * of the user's grounds lies where they stood, and so does the decoy. THE CONTROL: the same cell without `Backward=1` goes
- * toward the aim, so the setting is what turns it.
+ * of the user's grounds lies where they stood, and so does the decoy. NO GROUND LIES WHERE THEY ARRIVED: "The ground you
+ * fled burns". THE CONTROL: the same cell without `Backward=1` and `GroundAtStartOnly=1` goes toward the aim and burns both
+ * ends, as every other blink does, so the two settings are what differ.
  */
 bool FCataclysmB5WakeGoesBackwardTest::RunTest(const FString&)
 {
@@ -1309,12 +1310,19 @@ bool FCataclysmB5WakeGoesBackwardTest::RunTest(const FString&)
 	TestEqual(TEXT("AIMED 6 M AHEAD, THE USER ENDS 8 M BEHIND WHERE THEY STOOD. If ahead, DT_WeaponSkills may be older than "
 				   "the CSV"), static_cast<float>(Ended.X), -8.0f * M, 10.0f);
 	TestEqual(TEXT("and to neither side"), static_cast<float>(Ended.Y), 0.0f, 10.0f);
-	bool bGroundWhereTheyStood = false;
-	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	const auto GroundOfLiesAt = [World](const AActor* Whose, const FVector& Where)
 	{
-		bGroundWhereTheyStood |= IsValid(*It) && It->GetOwner() == User && Apart(*It, FVector::ZeroVector) < 0.5f * M;
-	}
-	TestTrue(TEXT("THE GROUND THEY FLED BURNS"), bGroundWhereTheyStood);
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->GetOwner() == Whose && Apart(*It, Where) < 0.5f * M)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	TestTrue(TEXT("THE GROUND THEY FLED BURNS"), GroundOfLiesAt(User, FVector::ZeroVector));
+	TestFalse(TEXT("AND THE GROUND THEY ARRIVED ON DOES NOT"), GroundOfLiesAt(User, Ended));
 	const TArray<ACataclysmMinion*> Decoys = DecoysIn(World);
 	if (TestEqual(TEXT("a decoy is left"), Decoys.Num(), 1))
 	{
@@ -1324,13 +1332,16 @@ bool FCataclysmB5WakeGoesBackwardTest::RunTest(const FString&)
 	// THE CONTROL, a lane away: without the setting the same blink goes toward the aim.
 	const FVector Lane(0.0f, LaneApart, 0.0f);
 	ACataclysmEnemyCharacter* Other = UserAt(World, Lane);
+	const FString ForwardCell = Row->ShapeParams.Replace(TEXT("Backward=1"), TEXT("Backward=0"))
+									.Replace(TEXT("GroundAtStartOnly=1; "), TEXT(""));
 	UCataclysmMovementSkill* Forward = Grant<UCataclysmMovementSkill>(
-		Other, ECataclysmAbilitySlot::Movement, *Row->ShapeParams.Replace(TEXT("Backward=1"), TEXT("Backward=0")), WakeTags,
-		TEXT("Foul Wake, forward"));
+		Other, ECataclysmAbilitySlot::Movement, *ForwardCell, WakeTags, TEXT("Foul Wake, forward"));
 	if (TestTrue(TEXT("control: used"), Forward && UseAimedAt(Other, Forward, Lane + WakeAim)))
 	{
 		CataclysmTestWorld::RunClock(World, 0.5f);
 		TestTrue(TEXT("control: without the setting it goes toward the aim"), Other->GetActorLocation().X > 1.0f * M);
+		TestTrue(TEXT("control: and both its ends burn"),
+				 GroundOfLiesAt(Other, Lane) && GroundOfLiesAt(Other, Other->GetActorLocation()));
 	}
 	return true;
 }
