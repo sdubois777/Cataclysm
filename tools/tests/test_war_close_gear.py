@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_war_sign_moves as signs  # noqa: E402
 import war_close_gear as gear  # noqa: E402
 import war_close_moves as moves  # noqa: E402
+import war_windings  # noqa: E402
 
 LOOKS = pathlib.Path(__file__).resolve().parents[2] / "game/Source/Cataclysm/AbilitySystem/CataclysmWarCloseLooks.cpp"
 
@@ -39,7 +40,7 @@ def test_the_words_compile(name, tmp_path, monkeypatch):
 def test_every_model_is_light_and_has_words(made):
     assert set(made) == set(gear.MOST) == {model for models, *_ in moves.ALL.values() for model in models}
     for name, pile in made.items():
-        assert pile.triangles() <= gear.MOST[name] <= 4200, name
+        assert pile.triangles() <= gear.MOST[name] <= 7000, name
 
 
 def test_every_corner_is_told_its_piece_and_hangs_on_it(made):
@@ -64,6 +65,17 @@ def test_what_goes_round_the_chest_leaves_room_for_it(made):
         inside = (chest[:, 0] / (gear.DEEP * 0.84)) ** 2 + (chest[:, 1] / (gear.HALF_WIDE * 0.84)) ** 2
         assert inside.min() > 0.9, name
         assert np.abs(chest[:, 1]).max() < 28 and np.abs(chest[:, 0]).max() < 26, name
+
+
+def test_the_cords_round_two_legs_lie_outside_them(made):
+    pile = made["BolasWound"]
+    corners, faces, _, _ = pile.done()
+    cords = corners[sorted({j for face, told in zip(faces, pile.pieces, strict=True) if told[0, 0] == 0 for j in face})]
+    thick, apart = war_windings.legs(cords[:, 2])
+    for side in (-1, 1):
+        assert (np.hypot(cords[:, 0], cords[:, 1] - side * apart) - thick).min() > -0.3
+    # AND THE LEGS THEY ARE MADE FOR reach no farther out than they do.
+    assert np.abs(cords[:, 1]).max() < 24 and cords[:, 2].min() > 8
 
 
 def test_the_game_keeps_each_as_long_as_its_words_need():

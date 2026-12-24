@@ -22,6 +22,7 @@ from war_gear import strip_of_cloth  # noqa: E402
 from war_machines_more import around  # noqa: E402
 from war_parts import unit  # noqa: E402
 from war_signs import UP, ZERO, Pieces, told_apart  # noqa: E402
+from war_windings import Windings  # noqa: E402
 
 ARM = 5.2
 #: The chest from its middle to its front and to its side, in cm, over clothes.
@@ -43,9 +44,12 @@ def wound(p, turns, wide, surface, thick=0.55, many=40, radius=ARM + 0.5, sway=0
     p.loft(rings, surface, surface, own_sides=True, wear=[0, 1, 0, 1])
 
 
-def link(p, middle, ahead, other, long=LINK, thick=0.95):
-    a = np.arange(8) / 8 * 2 * np.pi
-    p.rope(np.asarray(middle) + (np.cos(a) * long / 2)[:, None] * ahead + (np.sin(a) * long * 0.3)[:, None] * other, thick, 4, surface="iron", closed=True)
+def link(p, middle, ahead, other, long=LINK, thick=0.85):
+    """Two straight sides and two round ends, as a link is forged."""
+    half, a = long * 0.29, np.radians((-90, -45, 0, 45, 90))
+    end = np.column_stack((long / 2 - half + np.cos(a) * half, np.sin(a) * half))
+    flat = np.vstack((end, -end))
+    p.rope(np.asarray(middle) + flat[:, :1] * ahead + flat[:, 1:] * other, thick, 5, surface="iron", closed=True, soft=0.05)
 
 
 def chain_along(p, way, first, middle_of=None):
@@ -157,13 +161,14 @@ def as_one(p, way, number, hangs, reach, middle_of):
 
 def spiked_ball(p, at, size=5.4, spikes=9):
     at = np.asarray(at, float)
-    p.turned(at - np.array(UP) * size, UP, [(0.4, size * 0.38), (size * 0.62, size * 0.93), (size * 1.38, size * 0.93), (size * 1.96, size * 0.38)], around=8, dents=0.05)
+    a = np.radians((12, 40, 68, 90, 112, 140, 168))
+    p.turned(at - np.array(UP) * size, UP, list(zip(size * (1 - np.cos(a)), size * np.sin(a), strict=True)), around=14, dents=0.025)
     for k in range(spikes):
         # EVENLY ROUND THE BALL, by the golden angle.
         z = 1 - 2 * (k + 0.5) / spikes
         a = 2.399963 * k + 0.4
         out = np.array((np.cos(a) * np.sqrt(1 - z * z), np.sin(a) * np.sqrt(1 - z * z), z))
-        p.turned(at + out * size * 0.8, out, [(0, 1.35), (size * 0.85, 0.12)], around=4, dents=0.0, surface="steel", ends=False, wear=0.7)
+        p.turned(at + out * size * 0.8, out, [(0, 1.45), (size * 0.18, 1.0), (size * 0.85, 0.12)], around=6, dents=0.0, surface="steel", ends=False, wear=0.7)
 
 
 def bolas_in_the_air(seed=641):
@@ -175,7 +180,7 @@ def bolas_in_the_air(seed=641):
         out, beside = around(120 * k), around(120 * k + 90)
         p.piece(k + 1, ZERO, 44, 120 * k)
         # THE ROPE TRAILS A LITTLE behind the ball as it goes round.
-        p.rope([out * 1.5, out * 15 + beside * 2.2, out * 27 + beside * 1.4, out * 35], 1.0, 5, count=6, surface="leather")
+        p.rope([out * 1.5, out * 15 + beside * 2.2, out * 27 + beside * 1.4, out * 35], 1.0, 6, count=12, surface="leather")
         spiked_ball(p, out * 38)
     return {"BolasFly": (p, ZERO)}
 
@@ -184,19 +189,22 @@ def bolas_round_the_legs(seed=651):
     """AND ROUND TWO LEGS: the ropes wound round both shins (piece 0), and three balls whose spikes sit in the floor, each with its end of the rope (1 to 3). Zero is
     on the floor between the feet; the legs are 26 cm apart from outside to outside and stand beside each other along y."""
     p = Pieces(seed)
-    p.piece(0, (0, 0, 24), 26)
-    for first, low, turns in ((20, 15, 1.6), (150, 22, 1.4), (275, 30, 1.3)):
-        a = np.radians(first) + np.linspace(0, turns * 2 * np.pi, 24)
-        # ACROSS THE GAP BETWEEN THE LEGS the rope runs straight, so it is an oval and not a circle.
-        r = np.maximum(np.abs(np.cos(a)) / 9.5, np.abs(np.sin(a)) / 17.0) ** -1 * (0.82 + 0.18 * np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))))
-        p.rope(np.column_stack((np.cos(a) * r, np.sin(a) * r, low + np.linspace(-3, 3, 24) + 1.2 * np.sin(3 * a))), 1.15, 5, count=24, surface="leather")
+    p.piece(0, (0, 0, 20), 26)
+    cords, ends = Windings(p, 2.0, 1.7, 0.03), []
+    for first, plan in ((2, [(0, 14), (2.2, 17.3)]), (9, [(0, 18.5), (2.3, 22)]), (17, [(0, 23.5), (1.1, 24.5), (1.2, 15.5)])):
+        # THE THIRD CORD goes down again across the other two.
+        way, *_ = cords.way(first, plan)
+        p.rope(way, 0.95, 6, count=len(way), surface="leather", soft=0.03)
+        ends.append(way[-1])
     for k in range(3):
         degrees = 120 * k + 25
         out = around(degrees)
         at = out * (25, 30, 25) + np.array(UP) * 4.0
         p.piece(k + 1, at, 26, degrees)
         spiked_ball(p, at, 5.6)
-        p.rope([out * (11, 17, 11) + np.array(UP) * (18 + 6 * k), out * (19, 25, 19) + np.array(UP) * (14 + 3 * k), at + np.array(UP) * 5], 1.05, 5, count=6, surface="leather")
+        # FROM WHERE ITS CORD ENDS on the legs.
+        last = min(ends, key=lambda one: np.linalg.norm((one - at)[:2]))
+        p.rope([last, (last + at) / 2 + np.array(UP) * 4.0, at + np.array(UP) * 5], 0.95, 6, count=9, surface="leather")
         for _ in range(2):
             # THE FLOOR IT BROKE.
             super(Pieces, p).clod(at * (1, 1, 0) + p.rng.uniform(-8, 8, 3) * (1, 1, 0), p.rng.uniform(1.6, 3.0), "earth", 0.6)
@@ -208,7 +216,9 @@ def gear():
 
 
 #: The most triangles each may have. One player carries one of each; of the bolas round two legs there may be twelve.
-MOST = {"ArmStrip": 500, "IronBands": 2200, "ChainChest": 4200, "ChainArm": 1600, "LooseChain": 1800, "BolasFly": 1100, "BolasWound": 1700}
+MOST = {"ArmStrip": 500, "IronBands": 2200, "ChainChest": 7000, "ChainArm": 2800, "LooseChain": 3000, "BolasFly": 2000, "BolasWound": 3600}
+#: From how many degrees an edge is drawn sharp, where that is not 38: a link of five sides is round.
+SHARP = {"ChainChest": 80, "ChainArm": 80, "LooseChain": 80, "BolasFly": 62, "BolasWound": 62}
 CLOTHED = ("ArmStrip", "IronBands", "LooseChain")
 
 
@@ -231,7 +241,7 @@ def main():
     places = {"ArmStrip": (-368, -20, 112, -90, 0), "IronBands": (-200, 0, 98, -90, 0), "ChainChest": (-70, 0, 98, -90, 0), "ChainArm": (-40, -20, 105, -90, 0),
               "LooseChain": (-110, -20, 105, -90, 0), "BolasFly": (190, -10, 60, 0, 0), "BolasWound": (60, 0, 0, -90, 0)}
     for name, (pile, middle) in gear().items():
-        thing = machines.build(name, pile, np.asarray(middle, float), cloth if name in CLOTHED else war, 38)
+        thing = machines.build(name, pile, np.asarray(middle, float), cloth if name in CLOTHED else war, SHARP.get(name, 38))
         told_apart(thing, pile)
         machines.save_fbx(thing, folder)
         x, y, z, faces, leans = places[name]
