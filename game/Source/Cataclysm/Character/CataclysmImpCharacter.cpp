@@ -441,8 +441,8 @@ bool ACataclysmImpCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 
 	const FString Path = FCataclysmImpBodies::MeshPath(Body);
-	USkeletalMesh* const Mesh = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(*Path));
-	if (!Mesh)
+	USkeletalMesh* const Worn = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(*Path));
+	if (!Worn)
 	{
 		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(FCataclysmImpBodies::Folder), LogCataclysm, Warning,
 			TEXT("Imp body not found at %s, so it is keeping the placeholder cylinder. Its files are made by "
@@ -452,7 +452,7 @@ bool ACataclysmImpCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 	bDressed = true;
 
-	MeshComponent->SetSkeletalMesh(Mesh);
+	MeshComponent->SetSkeletalMesh(Worn);
 	MeshComponent->SetRelativeScale3D(FVector(ImpMeshScale));
 
 	// FEET ON THE CAPSULE BOTTOM, AND THE ENGINE'S YAW. The mesh's origin is at the feet and the capsule's origin is its centre, so
