@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmVoidSlime.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Algo/Count.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
@@ -80,7 +81,7 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRowsTest, "Cataclysm.VoidLooks.Ever
 		const TArray<FCataclysmVoidFormAsk> Said = SaidBy(Row, *User, Enemy, 300.0f);
 		TestTrue(*(What + TEXT(": it says at least one form")), !Said.IsEmpty());
 		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound || Row.Moment == EMoment::Cursed
-			|| Row.Moment == EMoment::Pinned;
+			|| Row.Moment == EMoment::Pinned || Row.Moment == EMoment::Mad || Row.Moment == EMoment::HoldsAPlace || Row.Moment == EMoment::Under;
 		for (const FCataclysmVoidFormAsk& Ask : Said)
 		{
 			TestTrue(*(What + TEXT(": a form whose files it names")), Ask.Form == Row.Form || Ask.Form == Row.AndForm);
@@ -174,6 +175,57 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksStrandTest, "Cataclysm.VoidLooks.AS
 	return true;
 }
 
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksEnchantmentsTest, "Cataclysm.VoidLooks.EverySkillEnchantmentOfFistAndWhipHasALookOfItsOwn")
+{
+	using namespace CataclysmVoidLooksTest;
+	// WHAT `CataclysmSkillTemplates.cpp` ASKS FOR when such a row is worn. A moment without a row draws nothing and says nothing.
+	const TPair<const TCHAR*, EMoment> Asked[] = {
+		{TEXT("Void_Fist_Support"), EMoment::HandedOn},	  {TEXT("Void_Fist_Heavy"), EMoment::ThrownOut},	  {TEXT("Void_Fist_Heavy"), EMoment::Dragged},
+		{TEXT("Void_Fist_Ultimate"), EMoment::Dragged},	  {TEXT("Void_Fist_Ultimate"), EMoment::Frightens},	  {TEXT("Void_AnyStrike"), EMoment::Mad},
+		{TEXT("Void_Whip_Heavy"), EMoment::Cursed},		  {TEXT("Void_Whip_Heavy"), EMoment::HandedOn},		  {TEXT("Void_Whip_Movement"), EMoment::Under},
+		{TEXT("Void_Whip_Special"), EMoment::HoldsAPlace}, {TEXT("Void_Whip_Support"), EMoment::HoldsAPlace}, {TEXT("Void_Whip_Ultimate"), EMoment::HoldsAPlace}};
+	for (const TPair<const TCHAR*, EMoment>& One : Asked)
+	{
+		TestNotNull(*FString::Printf(TEXT("%s at moment %d"), One.Key, static_cast<int32>(One.Value)), RowOf(One.Key, One.Value));
+	}
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	const AActor* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(150.0, 0.0, 96.0), FRotator::ZeroRotator);
+	const FCataclysmVoidLook* RipAway = RowOf(TEXT("Void_Fist_Special"), EMoment::Hit);
+	const FCataclysmVoidLook* Reaches = RowOf(TEXT("Void_Fist_Ultimate"), EMoment::Dragged);
+	if (!TestTrue(TEXT("set-up: both and the rows"), User && Enemy && RipAway && Reaches))
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = User->GetActorLocation();
+	Place.Toward = Enemy->GetActorLocation();
+	Place.Body = Enemy;
+	const auto Eyes = [&]
+	{
+		TArray<FCataclysmVoidPart> Parts;
+		RipAway->Compose({*User, *World, Place, Enemy->GetRootComponent()}, Parts);
+		int32 Count = 0;
+		for (const FCataclysmVoidPart& Part : Parts)
+		{
+			Count += Algo::CountIf(Part.Asks, [](const FCataclysmVoidFormAsk& Ask) { return Ask.Form == ECataclysmVoidForm::Eye; });
+		}
+		return Count;
+	};
+	TestEqual(TEXT("CONTROL: Rip Away by itself tears no eye out"), Eyes(), 0);
+	Place.bTearsSomethingOut = true;
+	TestEqual(TEXT("AND WITH ITS ROW ONE"), Eyes(), 1);
+
+	// SWALLOW'S ARM GOES TO WHERE THE ENEMY STOOD, which is where the place begins, and not to where it is by now.
+	Place.At = FVector(800.0, 0.0, 96.0);
+	TArray<FCataclysmVoidPart> Reached;
+	Reaches->Compose({*User, *World, Place, Enemy->GetRootComponent()}, Reached);
+	TestTrue(TEXT("Swallow's arm reaches to where it stood"), Reached.Num() == 1 && Reached[0].Asks.Num() == 1 && Reached[0].Asks[0].Toward.Equals(Place.At, 1.0)
+		&& FVector::Dist2D(Reached[0].Asks[0].At, User->GetActorLocation()) < 150.0);
+	return true;
+}
+
 CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAreaTest, "Cataclysm.VoidLooks.WhatIsDrawnGrowsWithTheArea")
 {
 	using namespace CataclysmVoidLooksTest;
@@ -197,7 +249,7 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAreaTest, "Cataclysm.VoidLooks.What
 	};
 	const TPair<const TCHAR*, EMoment> Rings[] = {{TEXT("Void_Whip_Ultimate"), EMoment::Way}, {TEXT("Void_Whip_Special"), EMoment::Arrive},
 												  {TEXT("Void_AnyStrike"), EMoment::HalfRound}, {TEXT("Void_AnyStrike"), EMoment::AllRound},
-												  {TEXT("Void_All_Aura"), EMoment::While}};
+												  {TEXT("Void_All_Aura"), EMoment::While}, {TEXT("Void_Whip_Special"), EMoment::HoldsAPlace}};
 	for (const TPair<const TCHAR*, EMoment>& Ring : Rings)
 	{
 		const FCataclysmVoidLook* Row = RowOf(Ring.Key, Ring.Value);

@@ -13,9 +13,9 @@ THEY ARE LIT, unlike our sprites: only a lit surface can shine wet. Black alone 
 low roughness for the game's own lights, highlights of its own that need no light, one small and one soft (`Sheen`), and a little violet on
 what turns away (`Edge`). NO THIN VIOLET LINE ROUND THE OUTLINE (the coordinating session, 2026-12-23): it makes a dark shape look drawn.
 
-THE MOUTH'S, THE EYE'S AND THE ARM'S MODELS ARE NOT MADE HERE. `tools/models/skill_import.py` brings them and their pictures into
-`/Game/Models/VoidForms`, and `skill_mouth.ush` and `skill_eye.ush` beside it say how the first two open; without them before this runs, those
-two are left out, the arm of `void_form_shapes.py` is made instead, and the log says so. The first model there with the word in its name is copied to the name the game loads, so a newer one may have
+THE MOUTH'S AND THE EYE'S MODELS ARE NOT MADE HERE. `tools/models/skill_import.py` brings them and their pictures into
+`/Game/Models/VoidForms`, and `skill_mouth.ush` and `skill_eye.ush` beside it say how they open; without them before this runs, those two are
+left out, and the log says so. The first model there with the word in its name is copied to the name the game loads, so a newer one may have
 another name or more parts. `CATACLYSM_MODEL_SCRIPTS` names another folder to read those texts from.
 
 `M_FX_TestFloor` is only for the pictures of `tools/model_look_shots.py`. It is never committed.
