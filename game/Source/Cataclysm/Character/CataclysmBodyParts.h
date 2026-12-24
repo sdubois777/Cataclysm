@@ -118,16 +118,7 @@ public:
 	/** This world's list, or null in a world that has no subsystems. */
 	static UCataclysmBodyParts* In(const UWorld* World);
 
-	/** The same for a search: null too when this world's parts are in the physics scene, where the search finds them. */
-	static UCataclysmBodyParts* ToAsk(const UWorld* World);
-
-	/**
-	 * Whether this world's parts are in the physics scene instead, as they were before. FOR THE MEASURING RUN ONLY: it is
-	 * the console variable `Cataclysm.BodyPartsInTheScene`, READ ONCE FOR EACH WORLD, when the world is made, so that a
-	 * world has all of them there or none. It goes out of the code with that run.
-	 */
-	bool AreInTheScene() const { return bInTheScene; }
-
+	/** Nothing for one whose model is only a picture (`ACataclysmCharacterBase::BodyPartsCanBeStruck`). */
 	void SignIn(ACataclysmCharacterBase* Character);
 	void SignOut(const ACataclysmCharacterBase* Character);
 
@@ -160,13 +151,10 @@ public:
 	FCataclysmBodyShapes* ShapesOf(const ACataclysmCharacterBase* Character);
 
 	//~ UWorldSubsystem
-	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 	//~ End
 
 private:
 	UPROPERTY(Transient)
 	TArray<FCataclysmSignedInBody> SignedIn;
-
-	bool bInTheScene = false;
 };

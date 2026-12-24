@@ -1082,7 +1082,7 @@ use them.
 
 ## 2026-12-23 — A creature's arms, legs and tail are struck where they are drawn, without being in the physics scene
 
-**SAID FIRST.** Nobody has played it, and what it saves is not measured when this is written. Issue #3032, a steady 60 frames a second.
+**SAID FIRST.** Nobody has played it. Issue #3032, a steady 60 frames a second.
 
 **WHAT WAS WRONG** (measured on 2026-12-23 in the test fight at 2560x1080): the body parts of every creature, about 15 each, were moved in the engine's
 physics scene in every frame. With them standing still a middle frame took 9.8 ms and not 13.3. Three searches read them, and nothing else on purpose:
@@ -1096,14 +1096,35 @@ a round area, a blast that can strike its own wearer, and the description of the
 - **A husk of Spent Souls Rise rises behind a creature.** The node says "Every 10 Fervour you spend creates a Risen minion." and names no creature in the
   way, but the capsules and arms of creatures cut the line short. Only walls do now.
 
-**FOR ONE MEASURING RUN ONLY**, the console variable `Cataclysm.BodyPartsInTheScene` (0 unless it is set) lets the same package be played the old way. Each
-world reads it once, when it is made, so all of its characters are played one way. It goes out with that run, and `Cataclysm.BodyPartsOnceAFrame` is gone.
+- **What a minion of the player wears is a picture.** It is found at its capsule alone, as before. Death's servants and the Imps have models with body
+  parts, and those were never in the scene. `ACataclysmMinion::BodyPartsCanBeStruck` says so.
+- **The supply wagon asks them too**, a fourth search, written while the parts were still in the scene. An enemy's arm in its way holds it up as before.
+
+**WHAT IT SAVES**, measured on 2026-12-24 in the test fight at 2560x1080, one packaged game that could be played both ways, in milliseconds a frame:
+
+| | runs | middle | 99 of 100 at most | longest |
+|---|---|---|---|---|
+| before | 5 | 13.30 | 22.19 | 34.70 |
+| parts in no scene | 3 | 9.58 | 12.51 | 21.53 |
+
+One of the five runs before was disturbed; without it they are 13.04, 18.89 and 28.35. With the parts in no scene 1 or 2 of 1,000 frames took longer than
+16.7 ms, and 40 to 90 before. What the searches now do themselves costs 0.17 ms a frame. With War's crossbow, whose shots are many, 12 of 1,000 frames
+took longer; that is one run. The switch that made the comparison is gone, and `Cataclysm.BodyPartsOnceAFrame` of 2026-12-21 with it.
+
+**TESTS.** `Cataclysm.BodyParts.`: every model is struck where the physics scene had it, and every kind of creature and minion has only its capsule in the
+scene, by name.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmBodyParts.*`, `game/Source/Cataclysm/Character/CataclysmCharacterBase.*`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmMinion.h`, `game/Source/Cataclysm/AbilitySystem/CataclysmTargeting.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmDeployableSelfBlast.cpp`, `game/Source/Cataclysm/Dungeon/CataclysmSupplyWagon.cpp` and
+`game/Source/Cataclysm/Interface/CataclysmHUD.cpp`.
 
 ---
 
 ## 2026-12-23 — The display reserves the room for its longest stretch of texts once in a frame
 
-**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+**SAID FIRST.** Nobody has played it. Measured on 2026-12-24 in the test fight: the display takes 0.26 milliseconds less of the game thread in a frame.
+The whole frame is not measurably shorter. Issue #3032: the frame rate.
 
 **WHY.** A recorded run of the fixed fight, made before the outline became one call, shows 76 texts drawn one after another in each frame:
 the names over creatures, the status words and the damage numbers. The engine puts them into one buffer, reserves room for the first of them only and moves

@@ -11,18 +11,11 @@
 #include "Engine/HitResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
 #include "Physics/Experimental/ChaosInterfaceUtils.h"
 #include "Physics/PhysicsInterfaceTypes.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
-
-static TAutoConsoleVariable<int32> CVarBodyPartsInTheScene(
-	TEXT("Cataclysm.BodyPartsInTheScene"), 0,
-	TEXT("0: a search asks a character's body parts itself. 1: the parts are bodies in the physics scene, as they were ")
-	TEXT("before, in every world made from now on. For one measuring run of issue #3032."),
-	ECVF_Default);
 
 /** One part: the shapes one bone carries, made at the size the bone had. */
 struct FCataclysmBodyShapes::FPart
@@ -299,18 +292,6 @@ UCataclysmBodyParts* UCataclysmBodyParts::In(const UWorld* World)
 	return World ? World->GetSubsystem<UCataclysmBodyParts>() : nullptr;
 }
 
-UCataclysmBodyParts* UCataclysmBodyParts::ToAsk(const UWorld* World)
-{
-	UCataclysmBodyParts* Parts = In(World);
-	return Parts && !Parts->AreInTheScene() ? Parts : nullptr;
-}
-
-void UCataclysmBodyParts::Initialize(FSubsystemCollectionBase& Collection)
-{
-	Super::Initialize(Collection);
-	bInTheScene = CVarBodyPartsInTheScene.GetValueOnGameThread() != 0;
-}
-
 void UCataclysmBodyParts::Deinitialize()
 {
 	SignedIn.Reset();
@@ -320,7 +301,7 @@ void UCataclysmBodyParts::Deinitialize()
 void UCataclysmBodyParts::SignIn(ACataclysmCharacterBase* Character)
 {
 	USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
-	if (!Body || ShapesOf(Character))
+	if (!Body || !Character->BodyPartsCanBeStruck() || ShapesOf(Character))
 	{
 		return;
 	}

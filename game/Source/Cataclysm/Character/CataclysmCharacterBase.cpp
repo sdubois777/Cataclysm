@@ -55,8 +55,6 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
-#include "PhysicsEngine/BodyInstance.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -118,29 +116,6 @@ void ACataclysmCharacterBase::WearBodyBeforeComponentsRegister(const TCHAR* Body
 	}
 }
 
-void ACataclysmCharacterBase::BringBodyPartsAlong(USceneComponent* /*MovedComponent*/, EUpdateTransformFlags /*MovedHow*/,
-												  ETeleportType /*MovedAs*/)
-{
-	USkeletalMeshComponent* MeshComponent = GetMesh();
-	const FBodyInstance* RootPart =
-		MeshComponent && MeshComponent->IsPhysicsStateCreated() ? MeshComponent->GetBodyInstance() : nullptr;
-	if (!RootPart || !RootPart->IsValidBodyInstance() || RootPart->InstanceBoneIndex == INDEX_NONE)
-	{
-		return;
-	}
-
-	// WHERE A SEARCH FINDS THE PART, against where the body has it. One part stands for all, because a move takes all of
-	// them along by the same distance. A turn on the spot is not measured: its parts wait for the physics step.
-	const FVector InTheScene =
-		RootPart->GetUnrealWorldTransform(/*bWithProjection=*/true, /*bForceGlobalPose=*/true).GetLocation();
-	const FVector OnTheBody = MeshComponent->GetBoneTransform(RootPart->InstanceBoneIndex).GetLocation();
-	if (FVector::DistSquared(InTheScene, OnTheBody) > FMath::Square(BodyPartsMayLagCm))
-	{
-		MeshComponent->UpdateKinematicBonesToAnim(MeshComponent->GetComponentSpaceTransforms(), ETeleportType::TeleportPhysics,
-												  /*bNeedsSkinning=*/false, EAllowKinematicDeferral::DisallowDeferral);
-	}
-}
-
 void ACataclysmCharacterBase::ShowTheObeyedBlow(const AActor* Struck) const
 {
 	if (const UCataclysmSkillTemplate* const Order = StrikesByOrderOf.Get(); Order && Struck)
@@ -156,21 +131,6 @@ void ACataclysmCharacterBase::BeginPlay()
 	// WHICH BODIES THIS ONE PASSES THROUGH, from the side its constructor gave it: the player's, and nought for a
 	// creature. Issue #2861. A summoned minion is given its side after this, and `SetGenericTeamId` writes it again.
 	RefreshPassThroughBody();
-
-	// FOR THE MEASURING RUN, THE WAY IT WAS: with `Cataclysm.BodyPartsInTheScene 1` its body parts are bodies in the physics
-	// scene. They go there once a frame, every character's together, and after a jump at once. Issue #3032. See
-	// `BodyPartsMayLagCm`. All of this goes out with that run.
-	//
-	// ONLY IN A WORLD THAT STEPS ITS PHYSICS, as the game's does. In one that does not, which is almost every automation
-	// test's, the parts would wait for a step that never comes.
-	USkeletalMeshComponent* MeshComponent = GetMesh();
-	const UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld());
-	if (MeshComponent && Parts && Parts->AreInTheScene() && GetWorld()->bShouldSimulatePhysics)
-	{
-		MeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-		MeshComponent->bDeferKinematicBoneUpdate = true;
-		MeshComponent->TransformUpdated.AddUObject(this, &ACataclysmCharacterBase::BringBodyPartsAlong);
-	}
 
 	// A REPEATING TIMER RATHER THAN A TICK. This is the only per-frame work any
 	// of these characters would have and it does not need a frame. The base

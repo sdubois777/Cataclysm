@@ -72,6 +72,9 @@ class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 public:
 	ACataclysmMinion();
 
+	/** ONLY AT ITS CAPSULE. What a minion wears is a picture that nothing finds, with bones or without (`FCataclysmMinionBodies`). */
+	virtual bool BodyPartsCanBeStruck() const override { return false; }
+
 	/**
 	 * How far it can reach, in centimetres, when its type states nothing.
 	 *

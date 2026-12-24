@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -13,15 +14,18 @@
 #include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/HitResult.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "PhysicsEngine/PhysicsAsset.h"
@@ -59,6 +63,59 @@ namespace CataclysmBodyPartTest
 		// THE EDITOR MAKES A MODEL READY IN THE BACKGROUND, and one that is not ready has no body parts.
 		FAssetCompilingManager::Get().FinishAllCompilation();
 		return Model;
+	}
+
+	/** Every class of ours made from this one that a world can hold, by name. */
+	TArray<UClass*> EveryKindOf(const UClass* Base)
+	{
+		TArray<UClass*> Kinds;
+		for (TObjectIterator<UClass> It; It; ++It)
+		{
+			if (It->IsChildOf(Base) && It->IsNative() && !It->HasAnyClassFlags(CLASS_Abstract | CLASS_NewerVersionExists))
+			{
+				Kinds.Add(*It);
+			}
+		}
+		Kinds.Sort([](const UClass& A, const UClass& B) { return A.GetName() < B.GetName(); });
+		return Kinds;
+	}
+
+	/** While one lives, the Voidlings that are made wear bodies of their own, or the old one. */
+	struct FScopedOwnBodies
+	{
+		IConsoleVariable* const Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.OwnBodies"));
+		const int32 WasSet = Switch ? Switch->GetInt() : 0;
+		explicit FScopedOwnBodies(int32 To) { Set(To); }
+		~FScopedOwnBodies() { Set(WasSet); }
+		void Set(int32 To) const
+		{
+			if (Switch)
+			{
+				Switch->SetWithCurrentPriority(To);
+			}
+		}
+	};
+
+	/**
+	 * What of a character a search of the physics scene would find besides its capsule, by name: a model with bodies there, and
+	 * anything else that is told to be found as a character is. Empty for one that is as it should be.
+	 */
+	FString InTheSceneBesideItsCapsule(const ACataclysmCharacterBase& Character)
+	{
+		TArray<FString> Found;
+		TInlineComponentArray<UPrimitiveComponent*> Components(&Character);
+		for (const UPrimitiveComponent* Each : Components)
+		{
+			const USkeletalMeshComponent* const WithBones = Cast<USkeletalMeshComponent>(Each);
+			const int32 Bodies = WithBones ? WithBones->Bodies.Num() : 0;
+			const bool bFoundAsACharacter = Each != Character.GetCapsuleComponent() && Each->IsQueryCollisionEnabled()
+				&& Each->GetCollisionObjectType() == ECC_Pawn;
+			if (Bodies > 0 || bFoundAsACharacter)
+			{
+				Found.Add(FString::Printf(TEXT("%s (%d bodies)"), *Each->GetName(), Bodies));
+			}
+		}
+		return FString::Join(Found, TEXT(", "));
 	}
 
 	/** A creature with real body parts, and another that looks for it with the game's own search. */
@@ -189,19 +246,17 @@ namespace CataclysmBodyPartTest
 			return Models;
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
-		TArray<UClass*> Kinds;
-		for (TObjectIterator<UClass> It; It; ++It)
-		{
-			if (It->IsChildOf(ACataclysmEnemyCharacter::StaticClass()) && It->IsNative()
-				&& !It->HasAnyClassFlags(CLASS_Abstract | CLASS_NewerVersionExists))
-			{
-				Kinds.Add(*It);
-			}
-		}
+		TArray<UClass*> Kinds = EveryKindOf(ACataclysmEnemyCharacter::StaticClass());
+		// AND THE VOIDLING ONCE MORE, last: in the old body among the others and here in one of its own.
+		const FScopedOwnBodies OwnBodies(0);
+		const int32 InTheOldBody = Kinds.Num();
+		Kinds.Add(ACataclysmVoidlingCharacter::StaticClass());
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		for (UClass* Kind : Kinds)
+		for (int32 Index = 0; Index < Kinds.Num(); ++Index)
 		{
+			UClass* const Kind = Kinds[Index];
+			OwnBodies.Set(Index < InTheOldBody ? 0 : 1);
 			ACataclysmEnemyCharacter* Made =
 				World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Params);
 			if (!Made)
@@ -539,6 +594,7 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartTwoPosesTest,
 
 /**
  * No character has a body part in the physics scene: neither a creature nor a minion nor the player. That is the saving.
+ * A creature's and the player's are asked by the searches instead. A minion's are not: it is found at its capsule alone.
  *
  * IN A WORLD LIKE THE GAME'S. `UWorld::CreateWorld` switches `bEnableTraceCollision` on, which gives a body to everything
  * set to no collision, so that the editor can point at it. The game's worlds have it off, and the packaged game has not got
@@ -580,8 +636,8 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartNotInTheSceneTest,
 		TestTrue(FString::Printf(TEXT("set-up: %s wears a model with parts"), *Each->GetName()),
 				 Model && Model->GetPhysicsAsset() && Model->GetPhysicsAsset()->SkeletalBodySetups.Num() > 0);
 		TestEqual(FString::Printf(TEXT("%s has no part in the scene"), *Each->GetName()), Each->GetMesh()->Bodies.Num(), 0);
-		TestNotNull(FString::Printf(TEXT("and %s is signed in"), *Each->GetName()),
-					UCataclysmBodyParts::In(World)->ShapesOf(Each));
+		TestEqual(FString::Printf(TEXT("and whether %s is signed in"), *Each->GetName()),
+				  UCataclysmBodyParts::In(World)->ShapesOf(Each) != nullptr, Each != Minion);
 		TestTrue(FString::Printf(TEXT("and %s keeps its capsule there"), *Each->GetName()),
 				 Each->GetCapsuleComponent()->IsQueryCollisionEnabled());
 	}
@@ -589,6 +645,155 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartNotInTheSceneTest,
 	// SO THAT NOUGHT MEANS SOMETHING: the same model in the same world has its parts there once it is set to collide.
 	Dressed.Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	TestTrue(TEXT("set to collide, the creature's parts are in the scene"), Dressed.Body->Bodies.Num() > 0);
+	return true;
+}
+
+/**
+ * EVERY KIND OF CREATURE, THE PLAYER, AND EVERY KIND OF MINION, one after the other: what is in the physics scene of it is its
+ * capsule and nothing else. The one that has more there is named, with the component.
+ *
+ * WHERE THE MODEL OF A KIND IS NOT HERE it wears the mannequin, so what its class does to its body is checked all the same. A
+ * minion is looked at a tick after it is made, when it is dressed, and one that has no body with bones wears the mannequin too.
+ */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartEveryKindTest,
+	"Cataclysm.BodyParts.EveryKindOfCreatureAndMinionHasOnlyItsCapsuleInThePhysicsScene")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	USkeletalMesh* const Stand = Mannequin();
+	if (!TestNotNull(TEXT("set-up: a world"), World) || !TestNotNull(TEXT("set-up: the mannequin"), Stand))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+#if WITH_EDITOR
+	World->bEnableTraceCollision = false;
+#endif
+	const FScopedOwnBodies OwnBodies(1);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	TArray<FString> InTheMannequin;
+	int32 Looked = 0;
+	const auto LookAt = [&](const FString& Kind, ACataclysmCharacterBase* Made)
+	{
+		if (!TestNotNull(FString::Printf(TEXT("set-up: %s is made"), *Kind), Made))
+		{
+			return;
+		}
+		USkeletalMeshComponent* const Body = Made->GetMesh();
+		if (!Body->GetSkeletalMeshAsset() || !Body->GetPhysicsAsset())
+		{
+			Body->SetSkeletalMesh(Stand);
+			InTheMannequin.Add(Kind);
+		}
+		FAssetCompilingManager::Get().FinishAllCompilation();
+		TestTrue(FString::Printf(TEXT("set-up: %s wears a model with parts"), *Kind),
+				 Body->GetPhysicsAsset() && Body->GetPhysicsAsset()->SkeletalBodySetups.Num() > 0);
+		TestEqual(FString::Printf(TEXT("%s: what is in the physics scene besides its capsule"), *Kind),
+				  InTheSceneBesideItsCapsule(*Made), FString());
+		++Looked;
+	};
+
+	const TArray<UClass*> Kinds = EveryKindOf(ACataclysmCharacterBase::StaticClass());
+	for (UClass* const Kind : Kinds)
+	{
+		ACataclysmCharacterBase* const Made =
+			World->SpawnActor<ACataclysmCharacterBase>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		LookAt(Kind->GetName(), Made);
+		if (Made)
+		{
+			Made->Destroy();
+		}
+	}
+
+	TSet<FString> Types;
+	for (const FCataclysmMinionBody* const Each : FCataclysmMinionBodies::All())
+	{
+		if (Each && Each->Skeletal && Each->TypeName)
+		{
+			Types.Add(Each->TypeName);
+		}
+	}
+	TestTrue(TEXT("set-up: minions with bones: Death's four servants and the Imp"), Types.Num() >= 5);
+	ACataclysmPlayerCharacter* const Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	for (const FString& Type : Types)
+	{
+		ACataclysmMinion* const Made =
+			ACataclysmMinion::Spawn(Player, FVector(500.0f, 0.0f, 0.0f), /*Lifetime=*/30.0f, /*bBurns=*/false, Type);
+		CataclysmTestWorld::RunClock(World, 0.05f);
+		LookAt(TEXT("the player's ") + Type, Made);
+		if (Made)
+		{
+			Made->Destroy();
+		}
+	}
+	TestEqual(TEXT("every one of them was looked at"), Looked, Kinds.Num() + Types.Num());
+	TestTrue(TEXT("set-up: more than thirty kinds"), Looked > 30);
+
+	// SO THAT AN EMPTY ANSWER MEANS SOMETHING: one whose model is set to collide is named.
+	ACataclysmEnemyCharacter* const Wrong =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(0.0f, 900.0f, 0.0f), FRotator::ZeroRotator, Params);
+	if (TestNotNull(TEXT("set-up: one more creature"), Wrong))
+	{
+		Wrong->GetMesh()->SetSkeletalMesh(Stand);
+		Wrong->GetMesh()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		TestTrue(TEXT("one whose model is in the scene is named"),
+				 InTheSceneBesideItsCapsule(*Wrong).Contains(Wrong->GetMesh()->GetName()));
+	}
+
+	if (!InTheMannequin.IsEmpty())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(
+			TEXT("these were looked at in the mannequin, for they have no model with body parts here: %s"),
+			*FString::Join(InTheMannequin, TEXT(", "))));
+	}
+	return true;
+}
+
+/**
+ * What a minion wears is a picture: an enemy's round area that reaches only its hand misses it, and one that reaches its
+ * capsule finds it. A creature in the same model on the same side is found at that hand, so the miss is the minion's.
+ */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartMinionTest,
+	"Cataclysm.BodyParts.AMinionIsStruckAtItsCapsuleAndNotAtItsHand")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FDressed Dressed(World);
+	if (!Dressed.IsReady(*this))
+	{
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Aside(0.0f, 1500.0f, 0.0f);
+	ACataclysmMinion* const Minion = World->SpawnActor<ACataclysmMinion>(Aside, FRotator::ZeroRotator, Params);
+	if (!TestNotNull(TEXT("set-up: a minion"), Minion))
+	{
+		return false;
+	}
+	Minion->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	Minion->GetCapsuleComponent()->SetCapsuleSize(10.0f, 10.0f);
+	Minion->GetMesh()->SetSkeletalMesh(Mannequin());
+	Minion->GetMesh()->SetRelativeTransform(Dressed.Body->GetRelativeTransform());
+
+	const auto FoundAt = [&](const FVector& Where)
+	{
+		return UCataclysmTargeting::FindEnemiesInSphere(World, Dressed.Seeker, Where, 3.0f).Contains(Minion);
+	};
+	const FVector Hand = Minion->GetMesh()->GetBoneTransform(Dressed.OutermostBone).TransformPosition(Dressed.MiddleInBone);
+	TestTrue(TEXT("set-up: its hand is outside its capsule"), FVector::Dist2D(Hand, Minion->GetActorLocation()) > 20.0);
+	TestFalse(TEXT("a round area at its hand misses it"), FoundAt(Hand));
+	TestTrue(TEXT("one at its capsule finds it"), FoundAt(Minion->GetActorLocation()));
 	return true;
 }
 

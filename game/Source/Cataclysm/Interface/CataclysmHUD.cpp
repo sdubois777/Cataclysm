@@ -64,14 +64,6 @@ CSV_DEFINE_CATEGORY(CataclysmHud, true);
 
 namespace
 {
-	/** FOR THE MEASUREMENT ONLY, to compare both ways in one package. It goes out when the figures are known. */
-	TAutoConsoleVariable<int32> CVarReserveTheLongStretch(
-		TEXT("Cataclysm.Overlay.ReserveTextRoom"),
-		1,
-		TEXT("Whether the room for the names, status words and damage numbers is reserved once in a frame. 1 reserves it, 0 "
-			 "lets the engine's buffer grow while it is filled. What is drawn is the same."),
-		ECVF_Default);
-
 	/**
 	 * A TEXT DRAWN SEVERAL TIMES IN ONE COLOUR, EACH TIME AT ANOTHER OFFSET, IN ONE CALL: the outline of
 	 * `ACataclysmHUD::DrawOutlinedText`. Issue #3032: each of the eight copies was a call of its own, and each call finds
@@ -605,7 +597,7 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 
 	// THE ROOM FOR THE REST OF THE LONG STRETCH, once its first text has given it a buffer.
 	LongStretch.Count(Text);
-	const int32 Corners = CVarReserveTheLongStretch.GetValueOnGameThread() != 0 ? LongStretch.CornersToReserve() : 0;
+	const int32 Corners = LongStretch.CornersToReserve();
 	if (Corners > 0 && Around.ReserveCorners(Corners))
 	{
 		LongStretch.Reserved();
@@ -1895,13 +1887,13 @@ const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const
 	AActor* Under = bCapsule ? Hit.GetActor() : nullptr;
 
 	// AND A BODY PART THAT IS NEARER THAN THAT CAPSULE. Issue #3032: the parts are in no physics scene, so the same ray
-	// asks them here, only as far as the capsule it met. Everybody's are asked, because the player's own body and a
-	// minion's cover the creature behind them, as they always did.
+	// asks them here, only as far as the capsule it met. The player's own are asked too, because they cover the creature
+	// behind them, as they always did. A minion covers it with its capsule alone.
 	float MouseX = 0.0f;
 	float MouseY = 0.0f;
 	FVector From;
 	FVector Toward;
-	UCataclysmBodyParts* Parts = UCataclysmBodyParts::ToAsk(GetWorld());
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld());
 	if (Parts && Player->GetMousePosition(MouseX, MouseY)
 		&& Player->DeprojectScreenPositionToWorld(MouseX, MouseY, From, Toward))
 	{
