@@ -14294,7 +14294,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	BurnedAtThePress.Reset();
 	DrawTheFireTaken(WentOutBefore, CataclysmSkillVisualRows::StruckAtOnce - SeenTaken);
-	const bool bItWaited = !CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo());
+	const bool bItWaited = !CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), nullptr);
 
 	// A CHARGE'S BLOW IS TOLD HOW FAR THE CHARGE WENT: from where it began to
 	// where it arrived, along the ground, as a walked charge's tally is
@@ -14424,7 +14424,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// AND THE ONE WHOSE DEATH GAVE THE SKILL BACK SHOWS IT, the first of them, by the row's own words or by a worn row's (Flashpoint: "killing
 	// an enemy with Flashpoint's burst resets Flashpoint's cooldown").
-	if (bItWaited && CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo()))
+	if (bItWaited && CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), nullptr))
 	{
 		AActor* const* const Killed = Targets.FindByPredicate([this](const AActor* One)
 		{
