@@ -337,7 +337,8 @@ Told = float4(See, t, 0, Gone);
 return To - P;
 """
 #: TORN EARTH ON THE FLOOR, without depth: the burial cloth laid flat. `Shape` is its length and width in cm and what it is: 0 a grave, black in its
-#: middle with a rim of crumbs, 1 ground frozen black, 2 a heap, 3 hoarfrost round the feet of one that rime slows. WHAT IT COVERS is as long and as wide as it is asked for; the cloth is a quarter larger.
+#: middle with a rim of broken earth, 1 ground frozen black, 2 a heap, 3 hoarfrost round the feet of one that rime slows, 4 dead ground (Gravebell's),
+#: 5 the broken earth alone, round a pit that has depth. WHAT IT COVERS is as long and as wide as it is asked for; the cloth is a quarter larger.
 EARTH = AGE + """
 float2 q = P.xy / 100;
 Bent = float3(0, 0, N.z < 0 ? -1 : 1);
@@ -653,62 +654,93 @@ return Skins;
 #: where on the sheet a point is.
 EARTH_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
-float Kind = floor(Told.z + 0.005), Narrow = frac(Told.z + 0.005) / 0.98, Own = floor(Told.w + 0.005), Gone = frac(Told.w + 0.005) / 0.98;
+float Kind = floor(Told.z + 0.005), Narrow = max(frac(Told.z + 0.005) / 0.98, 0.05), Own = floor(Told.w + 0.005), Gone = frac(Told.w + 0.005) / 0.98;
 // FROM -1 TO 1 where it is as long and as wide as it was asked for; `w` in the same measure both ways.
-float2 q = (UV * 4 - 1) * 1.25, w = q * float2(1, max(Narrow, 0.05));
-float2 At = w * 0.55 + Own * float2(0.37, 0.61);
-float A = Noise.Sample(NoiseSampler, At).r, B = Noise.Sample(NoiseSampler, At * 3.1 + 0.4).r, C = Noise.Sample(NoiseSampler, At * 8.3 + 0.7).r;
-// HOW FAR INSIDE ITS EDGE: a grave has long straight sides and torn corners, frozen ground is round.
-float2 s = q * q * q * q;
-float In = Kind < 0.5 ? 1 - pow(s.x + s.y, 0.25) : 1 - length(q);
+float2 Middle = (UV * 4 - 1) * 1.25, Right = DDX(Middle), Below = DDY(Middle);
 float Opens = 1 - pow(1 - saturate(Told.y / 0.24), 2);
-In += (A - 0.5) * 0.34 + (B - 0.5) * 0.16 - (1 - Opens) * 1.1 - Gone * 1.25;
-float High = 0;
-float3 Skins = 0, Lit = 0;
-if (Kind < 0.5)
+// THE BROKEN EARTH ROUND A REAL PIT: long as a grave or round as Open Grave's, and nothing in its middle, which is most of it.
+bool Alone = Kind > 4.5, Long = Kind < 0.5 || (Alone && Narrow < 0.9);
+// AN EDGE IS AS SOFT AS ONE DOT IS WIDE, which `Dots` spreads over eight pictures.
+float Soft = 1.5 * max(length(Right * float2(1, Narrow)), length(Below * float2(1, Narrow)));
+float3 Skins = 0, Lit = 0, Highs = 0;
+Cover = 0;
+if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
 {
-    // THE HOLE IS BLACK; its rim is heaped up; crumbs lie round it.
-    float Hole = smoothstep(0.16, 0.24, In), Rim = smoothstep(-0.02, 0.07, In) * (1 - Hole);
-    High = 7 * Rim * (0.6 + 0.8 * C) - 16 * Hole;
-    Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B)) * lerp(1, 0.10, Hole);
-    Cover = In > 0 || (In > -0.24 && C > 0.60 - 0.5 * In) ? 1 : 0;
+    Skin = N;
+    Rough = 1;
+    Glow = 0;
+    return Skins;
 }
-else if (Kind > 2.5 && Kind < 3.5)
+// THE SLOPE IS MEASURED ANEW FOR EVERY DOT: how high it is one dot to the right and one dot below is worked out as well. The graphics card's own way
+// (DDX of the height) measures once for two by two dots, and the edge of a grave had steps as wide as that.
+[unroll] for (int Step = 2; Step >= 0; --Step)
 {
-    // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
-    float Turn = atan2(w.y, w.x), Far = length(w);
-    float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
-    float Reaches = (0.25 + 0.95 * smoothstep(0.30, 0.75, Needle)) * Opens * (1 - Gone);
-    float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.36, 0.54, 0.6 * Branch + 0.4 * C + 0.30 * (1 - Far));
-    High = 5 * White * (0.5 + C);
-    Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.16, 0.165, 0.16), float3(0.42, 0.44, 0.44), C), White);
-    Cover = White > 0.35 || (Far < 0.75 * Reaches && B > 0.52) ? 1 : 0;
+    float2 q = Middle + (Step == 1 ? Right : Step == 2 ? Below : float2(0, 0)), w = q * float2(1, Narrow);
+    // CLODS AS LARGE AS THOSE OF A SMALL GRAVE round one of ten metres.
+    float2 At = w * (Alone && !Long ? 1.25 : 0.55) + Own * float2(0.37, 0.61);
+    float A = Noise.Sample(NoiseSampler, At).r, B = Noise.Sample(NoiseSampler, At * 3.1 + 0.4).r, C = Noise.Sample(NoiseSampler, At * 8.3 + 0.7).r;
+    // HOW FAR INSIDE ITS EDGE: a grave has long straight sides, torn corners and a rim as wide at its ends as at its sides; frozen ground is round.
+    float2 s = max(float2(1 - (1 - abs(q.x)) / Narrow, abs(q.y)), 0);
+    s *= s;
+    float In = Long ? 1 - pow(dot(s, s), 0.25) : 1 - length(q), Bends = (A - 0.5) * 0.34 + (B - 0.5) * 0.16;
+    In += Alone ? Bends * (Long ? 0.5 : 0.22) : Bends - (1 - Opens) * 1.1 - Gone * 1.25;
+    float High = 0;
+    if (Alone)
+    {
+        // OVER THE RIM of the pictures in `tools/death_ground_pictures.py`: closed along it, single clods farther out and out over the pit.
+        float D = Noise.Sample(NoiseSampler, At * 5.3 + 0.2).r;
+        float Near = saturate(1 - abs(In - 0.09) / ((Long ? 0.34 : 0.15) * (0.45 + 0.9 * A))) * Opens * (1 - Gone), Over = 0.9 * Near + 0.7 * D + 0.3 * C - 1.02;
+        High = 7 * smoothstep(0, 0.35, Over) + 3 * C;
+        Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.040, 0.031), saturate(0.7 * C + 0.5 * B)) * lerp(0.6, 1.1, smoothstep(0, 0.3, Over));
+        Cover = Near > 0 ? saturate(Over / (Soft * (Long ? 1 / Narrow : 3)) + 0.5) : 0;
+    }
+    else if (Kind < 0.5)
+    {
+        // THE HOLE IS BLACK. Broken earth lies heaped round it: clods, some of them out over the hole, and crumbs on the floor.
+        float D = Noise.Sample(NoiseSampler, At * 5.3 + 0.2).r, Clod = smoothstep(0.50, 0.68, D) * smoothstep(-0.26, -0.02, In);
+        float Hole = smoothstep(0.15, 0.31, In - 0.13 * Clod + (C - 0.5) * 0.10), Rim = smoothstep(-0.10, 0.12, In) * (1 - Hole), Dot = Soft / Narrow;
+        High = Rim * (4 + 3 * C) + 4.5 * Clod * (1 - 0.6 * Hole) - 9 * Hole;
+        Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.040, 0.031), saturate(0.7 * C + 0.5 * B)) * lerp(1, 0.05, Hole) * lerp(0.72, 1.12, max(Clod, 0.5 * Rim));
+        Cover = max(saturate((In + (C - 0.5) * 0.16) / Dot + 0.5), In > -0.24 ? saturate((0.7 * D + 0.3 * C - 0.57 + 0.9 * In) / (0.6 * Dot) + 0.5) : 0);
+    }
+    else if (Kind > 2.5 && Kind < 3.5)
+    {
+        // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
+        float Turn = atan2(w.y, w.x), Far = length(w);
+        float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
+        float Reaches = (0.25 + 0.95 * smoothstep(0.30, 0.75, Needle)) * Opens * (1 - Gone);
+        float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.36, 0.54, 0.6 * Branch + 0.4 * C + 0.30 * (1 - Far));
+        High = 5 * White * (0.5 + C);
+        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.16, 0.165, 0.16), float3(0.42, 0.44, 0.44), C), White);
+        Cover = max(saturate((White - 0.35) / 0.3 + 0.5), Far < 0.75 * Reaches && B > 0.52 ? 1 : 0);
+    }
+    else if (Kind > 1.5 && Kind < 2.5)
+    {
+        // A HEAP: crumbs all over it, its foot torn. It falls flat first and is gone after that.
+        In += Gone * 1.25 - 2.5 * saturate(Gone - 0.55);
+        High = 9 * C + 5 * B;
+        Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B));
+        Cover = max(saturate((In - 0.06) / Soft + 0.5), In > -0.16 && C > 0.58 ? 1 : 0);
+    }
+    else
+    {
+        float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, At * 1.7 + (B - 0.5) * 0.16).r - 1), Crack = smoothstep(0.93, 0.985, Vein), Frost = smoothstep(0.80, 0.95, Vein) * (1 - Crack);
+        Frost = saturate(Frost * 0.8 + 0.7 * smoothstep(0.16, 0.0, In) * smoothstep(0.35, 0.6, C));
+        // THE FOURTH KIND IS GRAVEBELL'S: no rime on it, because it slows nobody, and a cold light deep in its cracks.
+        Frost *= Kind > 3.5 ? 0 : 1;
+        Lit = Kind > 3.5 ? float3(0.42, 0.60, 0.70) * Crack * (0.50 + 0.16 * sin(Told.y * 1.7 + At.x * 5 + At.y * 3)) : 0;
+        High = 2.5 * C + 1.5 * Frost - 5 * Crack;
+        Skins = lerp(float3(0.014, 0.013, 0.013), float3(0.046, 0.044, 0.042), C) * (1 - 0.9 * Crack);
+        Skins = lerp(Skins, float3(0.21, 0.215, 0.21), 0.55 * Frost);
+        Cover = max(saturate(In / Soft + 0.5), In > -0.10 && C > 0.62 ? 1 : 0);
+    }
+    Highs[Step] = High;
 }
-else if (Kind > 1.5 && Kind < 2.5)
-{
-    // A HEAP: crumbs all over it, its foot torn. It falls flat first and is gone after that.
-    In += Gone * 1.25 - 2.5 * saturate(Gone - 0.55);
-    High = 9 * C + 5 * B;
-    Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B));
-    Cover = In > 0.06 || (In > -0.16 && C > 0.58) ? 1 : 0;
-}
-else
-{
-    float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, At * 1.7 + (B - 0.5) * 0.16).r - 1), Crack = smoothstep(0.93, 0.985, Vein), Frost = smoothstep(0.80, 0.95, Vein) * (1 - Crack);
-    Frost = saturate(Frost * 0.8 + 0.7 * smoothstep(0.16, 0.0, In) * smoothstep(0.35, 0.6, C));
-    // THE FOURTH KIND IS GRAVEBELL'S: no rime on it, because it slows nobody, and a cold light deep in its cracks.
-    Frost *= Kind > 3.5 ? 0 : 1;
-    Lit = Kind > 3.5 ? float3(0.42, 0.60, 0.70) * Crack * (0.50 + 0.16 * sin(Told.y * 1.7 + At.x * 5 + At.y * 3)) : 0;
-    High = 2.5 * C + 1.5 * Frost - 5 * Crack;
-    Skins = lerp(float3(0.014, 0.013, 0.013), float3(0.046, 0.044, 0.042), C) * (1 - 0.9 * Crack);
-    Skins = lerp(Skins, float3(0.21, 0.215, 0.21), 0.55 * Frost);
-    Cover = In > 0 || (In > -0.10 && C > 0.62) ? 1 : 0;
-}
-Cover = Told.y > 0 && Dots > Told.x ? Cover : 0;
+Cover = Told.y > 0 && Cover * (1 - Told.x) > Dots ? 1 : 0;
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N);
 float3 Ax = cross(Py, Nn), Bx = cross(Nn, Px);
 float Area = dot(Px, Ax);
-Skin = normalize(abs(Area) * Nn - sign(Area) * (DDX(High) * Ax + DDY(High) * Bx) + Nn * 0.0000001);
+Skin = normalize(abs(Area) * Nn - sign(Area) * ((Highs.y - Highs.x) * Ax + (Highs.z - Highs.x) * Bx) + Nn * 0.0000001);
 Rough = Kind < 0.5 || Kind > 1.5 ? 0.97 : 0.75;
 Glow = Skins * Lift + Lit;
 return Skins;

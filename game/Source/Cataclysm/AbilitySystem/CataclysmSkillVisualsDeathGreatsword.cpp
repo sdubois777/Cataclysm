@@ -373,7 +373,7 @@ namespace CataclysmSkillVisualsDeathGreatswordFile
 
 		// Barrow Guard.
 		{TEXT("Death_Greatsword_Ultimate"), EMoment::Arrive, DeathBarrow, ESize::Radius, BarrowCm, 3},
-		{TEXT("Death_Greatsword_Ultimate"), EMoment::Rises, DeathEarth, ESize::Body, BodyCm, 6},
+		{TEXT("Death_Greatsword_Ultimate"), EMoment::Rises, DeathEarth, ESize::Body, ServantCapsuleCm, 6},
 		{TEXT("Death_Greatsword_Ultimate"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Greatsword_Ultimate"), EMoment::Carried, DeathSheds, ESize::Body, BodyCm, 6},
 		{TEXT("Death_Greatsword_Ultimate"), EMoment::Crossed, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
@@ -387,7 +387,7 @@ namespace CataclysmSkillVisualsDeathGreatswordFile
 
 		// Wailing Host. Each face is the minion's own body (`CataclysmMinionBodiesDeath.cpp`); with its enchantment it goes in at the chest and out at the back.
 		{TEXT("Death_Greatsword_Special"), EMoment::Cast, DeathCrumbs, ESize::Body, BodyCm, 3},
-		{TEXT("Death_Greatsword_Special"), EMoment::Rises, DeathEarth, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Greatsword_Special"), EMoment::Rises, DeathEarth, ESize::Body, ServantCapsuleCm, StruckAtOnce},
 		{TEXT("Death_Greatsword_Special"), EMoment::Crossed, DeathLoose, ESize::Body, BodyCm, StruckAtOnce},
 	};
 

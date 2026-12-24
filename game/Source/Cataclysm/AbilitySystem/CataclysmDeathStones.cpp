@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmDeathStones.h"
 
+#include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
@@ -256,6 +257,10 @@ void FCataclysmDeathStones::GraveOf(const AActor& Marks, const ACharacter* Whose
 	const FVector Floor = OnTheFloor(Marks, At);
 	const TWeakObjectPtr<ACataclysmGroundLook> Grave =
 		ACataclysmGroundLook::Open(const_cast<AActor&>(Marks), FName(TEXT("Death_Wand_Movement")), Floor, GraveHalfCm, FName(TEXT("Death")), FacingDegrees);
+	/** Where its picture has its edge, and half a hand more (`one_grave` in `tools/death_ground_pictures.py`). */
+	constexpr float RimLongCm = 246.0f;
+	constexpr float RimWideCm = 100.0f;
+	Shown.Add(FCataclysmDeathGraves::BrokenRim(Marks, Floor, Floor + FRotator(0.0, FacingDegrees, 0.0).Vector(), RimLongCm, RimWideCm, 0.0f));
 	UMaterialInterface* Pale = FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmDeathSigns::SoulMaterial);
 	const TWeakObjectPtr<AActor> Shade = Whose && Pale ? LaysTheBody(*Whose, Floor, FacingDegrees, Pale) : nullptr;
 	Shown.AtTheEnd([Grave, Shade]

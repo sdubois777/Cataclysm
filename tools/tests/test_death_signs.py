@@ -229,6 +229,36 @@ def test_grave_returns_grave_is_as_long_as_a_body_and_as_deep_as_the_game_draws_
     assert float(re.search(r"GraveHalfCm = ([\d.]+)f;", code)[1]) == radius
 
 
+def test_broken_earth_lies_over_the_rim_of_every_pit():
+    """The kind of ground that is the rim alone is drawn from an edge `Rim` inside its outline: there the pictures have to begin to fall."""
+    earth = SCRIPT.split('EARTH_SKIN = """')[1].split('"""')[0]
+    rim, long, across = (float(number) for number in re.search(r"abs\(In - ([\d.]+)\) / \(\(Long \? ([\d.]+) : ([\d.]+)\)", earth).groups())
+    pits = PITS.everything()
+    a = pits["OpenGrave"][0]
+    x, y = PITS.grid(a.shape[0])
+    begins = (a[..., 0] > 0.10) & (a[..., 0] < 0.25) & (np.hypot(x, y) > 0.75)
+    assert np.abs(1 - np.hypot(x, y)[begins] - rim).max() < across, "a part of the round pit's edge is bare"
+    a, _, radius, _ = pits["OneGrave"]
+    x, y = PITS.grid(a.shape[0])
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.cpp").read_text(encoding="utf-8")
+    half_long, half_wide = (float(re.search(rf"Rim{name}Cm = ([\d.]+)f;", code)[1]) / 2 for name in ("Long", "Wide"))
+    hollow = a[..., 0] > 0.10
+    for place, half in ((x, half_long), (y, half_wide)):
+        edge = np.abs(place[hollow]).max() * radius
+        assert abs((half - edge) / half_wide - rim) < long, f"the long grave's edge at {edge:.0f} cm is not under earth that ends at {half:.0f} cm"
+
+
+def test_the_slope_of_torn_earth_is_measured_for_every_dot():
+    """THE EDGE OF A SMALL GRAVE HAD STEPS TWO DOTS WIDE (seen 2026-12-24): the graphics card measures a slope once for two by two dots."""
+    earth = SCRIPT.split('EARTH_SKIN = """')[1].split('"""')[0]
+    assert "DDX(High" not in earth and "DDY(High" not in earth
+    assert "Highs[Step] = High;" in earth and "(Highs.y - Highs.x) * Ax + (Highs.z - Highs.x) * Bx" in earth
+    # EACH KIND THAT THE GAME ASKS FOR is drawn: 0 a grave, 1 frozen, 2 a heap, 3 hoarfrost, 4 dead ground, 5 a rim alone.
+    graves = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGraves.cpp").read_text(encoding="utf-8")
+    asked = {float(re.search(rf"{name} = ([\d.]+)f;", graves)[1]) for name in ("IsAHeap", "HasALightInItsCracks", "IsTheRimAlone")}
+    assert asked == {2.0, 4.0, 5.0} and "bool Alone = Kind > 4.5" in earth
+
+
 def test_the_bell_tolls_through_the_blows_own_angle_as_fast_as_its_rust_falls():
     header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.h").read_text(encoding="utf-8")
     code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.cpp").read_text(encoding="utf-8")

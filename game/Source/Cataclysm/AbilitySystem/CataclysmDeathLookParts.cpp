@@ -5,6 +5,8 @@
 #include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathWorn.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodyRows.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -17,6 +19,17 @@ namespace CataclysmDeathLookParts
 {
 double HeightOf(const AActor* Body)
 {
+	if (const ACataclysmMinion* Servant = Cast<ACataclysmMinion>(Body))
+	{
+		// ITS CAPSULE IS SMALLER THAN ITS BODY: `SkeletalSize` is beside a figure of 180 cm for each of Death's.
+		for (const FCataclysmMinionBody& Row : CataclysmMinionBodyRows::Death())
+		{
+			if (Row.Skeletal && Servant->TypeName == Row.TypeName)
+			{
+				return BodyCm * Row.SkeletalSize * Servant->GetActorScale3D().Z;
+			}
+		}
+	}
 	return Body ? FMath::Max(80.0, 2.0 * Body->GetSimpleCollisionHalfHeight()) : 180.0;
 }
 

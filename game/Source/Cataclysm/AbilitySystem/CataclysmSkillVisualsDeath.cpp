@@ -685,7 +685,7 @@ namespace CataclysmSkillVisualsDeathFile
 		Scene.Shown.Add(FCataclysmDeathGraves::ChainFrom(Scene.User, Scene.Place.At, At, HaulsSeconds));
 	}
 
-	/** Open Grave: coffins lean out of its walls until it fills. THEY GO WITH THE PIT, however long that stays. */
+	/** Open Grave: coffins lean out of its walls and broken earth lies along its edge until it fills. THEY GO WITH THE PIT, however long that stays. */
 	void CoffinsInTheWalls(const FScene& Scene)
 	{
 		/** For one that no terrain keeps open: what `ACataclysmGroundLook::OpenForAWhile` gives it. */
@@ -705,7 +705,11 @@ namespace CataclysmSkillVisualsDeathFile
 		FCataclysmModelHold Holds;
 		Holds.On = Pit ? Pit->GetRootComponent() : nullptr;
 		// NOT HELD BY THIS LOOK, which ends after its own two seconds.
-		FCataclysmDeathGraves::CoffinsRound(Scene.User, Scene.Place.At, Scene.Place.RadiusCm, Pit ? 0.0f : ForAWhileSeconds, Holds);
+		const float Stays = Pit ? 0.0f : ForAWhileSeconds;
+		FCataclysmDeathGraves::CoffinsRound(Scene.User, Scene.Place.At, Scene.Place.RadiusCm, Stays, Holds);
+		// ITS PICTURE'S RIM lies as far out as it strikes, less a few hundredths.
+		const float WideCm = Scene.Place.RadiusCm * 2.0f;
+		FCataclysmDeathGraves::BrokenRim(Scene.User, Scene.Place.At, Scene.Place.At + FVector::ForwardVector, WideCm, WideCm, Stays, Holds);
 	}
 
 	/** Its enchantment: dry earth fills the mouth of whoever is silenced, and trickles out until it may speak again. */
@@ -817,7 +821,7 @@ namespace CataclysmSkillVisualsDeathFile
 		// Exhume. The cut comes down through the enemy and runs on into the floor.
 		{TEXT("Death_Greataxe_Ultimate"), EMoment::Way, DeathSplit, ESize::Length, SplitCm, 3},
 		{TEXT("Death_Greataxe_Ultimate"), EMoment::Hit, DeathReaped, ESize::Body, BodyCm, StruckAtOnce},
-		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, DeathEarth, ESize::Body, BodyCm, 4},
+		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, DeathEarth, ESize::Body, ServantCapsuleCm, 4},
 
 		// Open Grave.
 		{TEXT("Death_Greataxe_Movement"), EMoment::Leave, DeathCrumbs, ESize::Body, BodyCm, 3},
@@ -828,7 +832,7 @@ namespace CataclysmSkillVisualsDeathFile
 
 		// Shallow Graves.
 		{TEXT("Death_Greataxe_Special"), EMoment::Cast, DeathCrumbs, ESize::Body, BodyCm, 3},
-		{TEXT("Death_Greataxe_Special"), EMoment::Rises, DeathEarth, ESize::Body, BodyCm, 8},
+		{TEXT("Death_Greataxe_Special"), EMoment::Rises, DeathEarth, ESize::Body, ServantCapsuleCm, 8},
 
 		// Pall of Ending. Dust breathes out over the floor to its edge, each second as it weakens.
 		{TEXT("Death_All_Aura"), EMoment::While, DeathPall, ESize::Radius, PallCm, 8},
@@ -878,7 +882,7 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
 		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, &HauledUpOnAChain, ESign::Chain},
 		{TEXT("Death_Greataxe_Movement"), EMoment::Mark, &HeapWhereItBegan, ESign::Earth},
-		{TEXT("Death_Greataxe_Movement"), EMoment::Ground, &CoffinsInTheWalls, ESign::Coffin},
+		{TEXT("Death_Greataxe_Movement"), EMoment::Ground, &CoffinsInTheWalls, ESign::Coffin, nullptr, nullptr, 2.0f, ESign::Earth},
 		{TEXT("Death_Greataxe_Movement"), EMoment::Hit, &MouthFullOfEarth, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Greataxe_Special"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
 		{TEXT("Death_Greataxe_Special"), EMoment::Rises, &HeldByTheAnkles, ESign::Arm, nullptr, nullptr, 2.5f},

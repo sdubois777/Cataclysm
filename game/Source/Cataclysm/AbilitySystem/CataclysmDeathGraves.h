@@ -47,6 +47,13 @@ struct CATACLYSM_API FCataclysmDeathGraves
 	/** A round patch frozen black without rime, a pale light deep in its cracks: ground that rots whoever stands on it and slows nobody. */
 	static ACataclysmModelLook* DeadEarth(const AActor& User, const FVector& At, float WideCm, float Seconds);
 
+	/**
+	 * Broken black earth along the edge of a pit that HAS depth, some of it out over the pit, and nothing in the middle. `LongCm` and `WideCm` are the pit's
+	 * own (`tools/death_ground_pictures.py`): as wide as long is round.
+	 */
+	static ACataclysmModelLook* BrokenRim(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, float WideCm, float Seconds,
+										  const FCataclysmModelHold& Holds = {});
+
 	/** A small heap of black earth. It falls flat as it ends. */
 	static ACataclysmModelLook* Heap(const AActor& User, const FVector& At, float WideCm, float Seconds, const FCataclysmModelHold& Holds = {});
 

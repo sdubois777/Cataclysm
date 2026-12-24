@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmDeathLookParts.h"
 
 #include "AbilitySystem/CataclysmDeathBelow.h"
+#include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
 #include "AbilitySystem/CataclysmDeathStones.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
@@ -179,6 +180,8 @@ namespace CataclysmSkillVisualsDeathStaffFile
 		const FVector Floor = Scene.Place.At - FVector(0.0, 0.0, Scene.User.GetSimpleCollisionHalfHeight());
 		const TWeakObjectPtr<ACataclysmGroundLook> Pit =
 			ACataclysmGroundLook::Open(const_cast<AActor&>(Scene.User), Scene.SkillRow, Floor, Scene.Place.RadiusCm, Death);
+		const float WideCm = Scene.Place.RadiusCm * 2.0f;
+		Scene.Shown.Add(FCataclysmDeathGraves::BrokenRim(Scene.User, Floor, Floor + FVector::ForwardVector, WideCm, WideCm, 0.0f));
 		Scene.Shown.AtTheEnd([Pit]
 		{
 			if (Pit.IsValid())
@@ -278,7 +281,7 @@ namespace CataclysmSkillVisualsDeathStaffFile
 
 		// Bone Choir. The mages' own bodies are `CataclysmMinionBodiesDeath.cpp`'s.
 		{TEXT("Death_Staff_Ultimate"), EMoment::Arrive, DeathChoir, ESize::Radius, ChoirCm, 4},
-		{TEXT("Death_Staff_Ultimate"), EMoment::Rises, DeathEarth, ESize::Body, BodyCm, 6},
+		{TEXT("Death_Staff_Ultimate"), EMoment::Rises, DeathEarth, ESize::Body, ServantCapsuleCm, 6},
 		{TEXT("Death_Staff_Ultimate"), EMoment::Hit, DeathRimeOn, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Staff_Ultimate"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},
 		// What the mages throw for as long as they stand.

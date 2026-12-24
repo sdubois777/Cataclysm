@@ -35,6 +35,8 @@ constexpr const TCHAR* DeathRimeOff = TEXT("/Game/Effects/Systems/Skills/NS_Deat
 
 // HOW LARGE EACH IS AT SCALE ONE, as `tools/generate_death_effects.py` builds it.
 constexpr float BodyCm = 180.0f;
+/** THE CAPSULE OF EVERY SERVANT IS THIS HIGH, whatever its body is: an effect with this number is as large at each as it was made. */
+constexpr float ServantCapsuleCm = 90.0f;
 constexpr float FliesCm = 400.0f;
 constexpr float WakeCm = 100.0f;
 constexpr float BreathCm = 400.0f;
@@ -45,7 +47,7 @@ constexpr ECataclysmVisualMoment BreathToTheUser = ECataclysmVisualMoment::Ruptu
 
 inline const FName Death(TEXT("Death"));
 
-/** Of a body, and at least 80 cm; of nothing, a man's. */
+/** Of a body as it is SEEN, and at least 80 cm; of nothing, a man's. */
 double HeightOf(const AActor* Body);
 ACharacter* EnemyOf(const FScene& Scene);
 
