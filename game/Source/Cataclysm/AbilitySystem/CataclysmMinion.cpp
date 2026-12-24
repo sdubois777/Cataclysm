@@ -1097,6 +1097,12 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 	// walked to. Nothing for a gadget whose summoner holds no reach.
 	Gadget->WalkAfterSummoner(DeviceStepSeconds);
 
+	// NOTHING IS FIRED BY A MACHINE THAT STILL UNFOLDS: see `SecondsToRise`.
+	if (Gadget->IsStillRising())
+	{
+		return;
+	}
+
 	// THE COPY OF THE SUMMONER'S LAST SKILL, ON ITS OWN CLOCK, BEFORE THE VOLLEY, which returns early for a gadget
 	// whose summoner holds no volley row. Ruled 2026-10-14. A copy's blows are the summoner's and do not come back on
 	// the gadget, but a gadget a copy has somehow ended fires no volley on this step.
@@ -2453,6 +2459,61 @@ bool ACataclysmMinion::StepNoDamageAndDrain()
 	return false;
 }
 
+float ACataclysmMinion::SecondsToRise(const FString& TypeName, bool bRaisedByARule)
+{
+	struct FRises
+	{
+		const TCHAR* Type;
+		float Seconds;
+		/** For one that a rule raised. */
+		float Raised;
+	};
+	static constexpr FRises Known[] = {
+		{TEXT("BarrowGuard"), 0.9f, 0.9f}, {TEXT("Husk"), 0.8f, 0.6f},		{TEXT("BoneReaper"), 1.2f, 1.2f},
+		{TEXT("SkeletalMage"), 0.8f, 0.8f}, {TEXT("Ballista"), 0.44f, 0.44f}, {TEXT("BoltTurret"), 0.42f, 0.42f},
+	};
+	for (const FRises& Each : Known)
+	{
+		if (TypeName == Each.Type)
+		{
+			return bRaisedByARule ? Each.Raised : Each.Seconds;
+		}
+	}
+	return 0.0f;
+}
+
+bool ACataclysmMinion::IsStillRising() const
+{
+	const UWorld* const World = GetWorld();
+	return World && World->GetTimeSeconds() < ActsFrom;
+}
+
+void ACataclysmMinion::StandsReady()
+{
+	const UWorld* const World = GetWorld();
+	const float Left = World ? ActsFrom - World->GetTimeSeconds() : 0.0f;
+	if (Left > 0.0f && GetLifeSpan() > Left)
+	{
+		SetLifeSpan(GetLifeSpan() - Left);
+	}
+	ActsFrom = 0.0f;
+}
+
+void ACataclysmMinion::HasRisen()
+{
+	const UWorld* const World = GetWorld();
+	RisenAtSeconds = World ? World->GetTimeSeconds() : 0.0f;
+	const float Sooner = SecondsToRise(TypeName) - SecondsToRise(TypeName, /*bRaisedByARule=*/true);
+	if (Sooner > 0.0f && ActsFrom > 0.0f)
+	{
+		ActsFrom -= Sooner;
+		if (GetLifeSpan() > Sooner)
+		{
+			SetLifeSpan(GetLifeSpan() - Sooner);
+		}
+	}
+}
+
 ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Location,
 										  float Lifetime, bool bBurns,
 										  const FString& InTypeName,
@@ -2668,7 +2729,10 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	const float DurationMultiplier =
 		UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_duration"), Minion->TypeTags);
 	const float Duration = Lifetime * DurationMultiplier;
-	Minion->SetLifeSpan(Duration > 0.0f ? Duration : Lifetime);
+	// AND ITS TIME BEGINS WHEN IT HAS RISEN: see `SecondsToRise`.
+	const float Rises = SecondsToRise(Minion->TypeName);
+	Minion->ActsFrom = Rises > 0.0f ? World->GetTimeSeconds() + Rises : 0.0f;
+	Minion->SetLifeSpan((Duration > 0.0f ? Duration : Lifetime) + Rises);
 	// AND REMEMBERED, because it is what Rekindled gives again when the time runs out. The demonic tree rework of
 	// 2026-11-24; see `LifeSpanExpired`.
 	Minion->GrantedLifetimeSeconds = Duration > 0.0f ? Duration : Lifetime;
@@ -6643,7 +6707,7 @@ bool ACataclysmMinion::CanFireAShot() const
 {
 	// A TRAP, AN IMP AND A MOTE ARE NO GADGET. STANDING AND ABLE TO ACT, for either kind.
 	if (!IsGadget() || IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(this)
-		|| UCataclysmSkillEffects::CannotAct(this))
+		|| UCataclysmSkillEffects::CannotAct(this) || IsStillRising())
 	{
 		return false;
 	}
@@ -6720,7 +6784,7 @@ ACataclysmMinion* ACataclysmMinion::GadgetThatCanFireNearestTo(const AActor* Pla
 bool ACataclysmMinion::AnswerWithItsOwnBlow(AActor* Enemy, float DamageMultiplier)
 {
 	if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(this)
-		|| UCataclysmSkillEffects::CannotAct(this))
+		|| UCataclysmSkillEffects::CannotAct(this) || IsStillRising())
 	{
 		return false;
 	}
@@ -6812,6 +6876,12 @@ void ACataclysmMinion::BeginMinionCharge(const FVector& ToPoint, float SpeedCmPe
 	{
 		return;
 	}
+	// ONE SENT TO CHARGE AS IT RISES IS UP AT ONCE, "as they rise" (Barrow Guard's skill enchantment, DTH-GS-U-4).
+	if (IsStillRising())
+	{
+		StandsReady();
+		UCataclysmMinionBodyComponent::StandsAlready(*this);
+	}
 	MinionChargeStart = GetActorLocation();
 	MinionChargeEnd = FVector(ToPoint.X, ToPoint.Y, MinionChargeStart.Z);
 	MinionChargeSpeedCmPerSecond = SpeedCmPerSecond;
@@ -6840,7 +6910,7 @@ void ACataclysmMinion::BeginPassesThroughEnemies(float SpeedCmPerSecond, float B
 bool ACataclysmMinion::BeginNextPass()
 {
 	UWorld* World = GetWorld();
-	if (!World || UCataclysmSkillEffects::IsDead(this))
+	if (!World || UCataclysmSkillEffects::IsDead(this) || IsStillRising())
 	{
 		return false;
 	}

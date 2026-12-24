@@ -2723,6 +2723,8 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 
   
 
+**What you summon strikes or shoots for the first time when it has finished rising or unfolding, and its time begins then.** Ruled 2026-12-23. A Barrow Guard needs 0.9 seconds, a Husk 0.8 (0.6 when a rule raises it), a Bone Reaper 1.2, a Skeletal Mage 0.8, a Ballista 0.44 and a Bolt Turret 0.42. Until then it neither walks nor strikes, and nothing can order it to. A summon with a limited life lives as much longer, so it deals what it always dealt. One put back by a save acts at once, and a skill or enchantment whose own text says that what it places is ready at once keeps its text.
+
 **A minion reaches its summoner through exactly three channels, and nothing else crosses.**
 
   

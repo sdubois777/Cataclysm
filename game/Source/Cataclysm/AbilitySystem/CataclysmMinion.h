@@ -147,6 +147,32 @@ public:
 								   float HealthPercent = 0.0f);
 
 	/**
+	 * WHAT THE PLAYER SUMMONS STRIKES FOR THE FIRST TIME WHEN IT HAS FINISHED RISING OR UNFOLDING, and its time begins then.
+	 * Ruled by the coordinating session, 2026-12-23. Until then its brain neither walks nor strikes, a machine fires no volley,
+	 * and no rule can order it to strike. ITS LIFE IS LONGER BY AS MUCH, so nothing is lost by it.
+	 *
+	 * These are the seconds for a row of game/Data/MinionTypes.csv: Death's four servants, the Ballista and the Bolt Turret, and
+	 * nought for every other type, which does not rise. A RULE'S HUSK, one that `HasRisen` was told of, is up sooner. The bodies
+	 * rise and unfold in the same seconds, and `Cataclysm.MinionBodies.ABodyIsUpWhenTheRuleSaysItIs` holds the two together.
+	 */
+	static float SecondsToRise(const FString& TypeName, bool bRaisedByARule = false);
+
+	/** Whether it is still rising or unfolding. False for one put back by a save, which does not rise. */
+	bool IsStillRising() const;
+
+	/** World seconds from which it acts. */
+	float ActsFromSeconds() const { return ActsFrom; }
+
+	/** It rose by a rule, now: "Risen" is shown over it, and it is up as soon as one a rule raised is. */
+	void HasRisen();
+
+	/** It stands ready at once and its life is not longer for it, as one put back by a save. */
+	void StandsReady();
+
+	/** Whether this skill row's own text says that what it places is ready at once: Iron Fortress's "fully armed immediately". */
+	static bool RowPlacesItReady(FName SkillRow) { return SkillRow == FName(TEXT("War_Spear_Ultimate")); }
+
+	/**
 	 * The imported minion type table, or null with the reason logged.
 	 *
 	 * Loads the DataTable ASSET rather than the CSV, which is what makes it work
@@ -2890,6 +2916,9 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float AttackIntervalSeconds = DefaultAttackIntervalSeconds;
+
+	/** See `ActsFromSeconds`. */
+	float ActsFrom = 0.0f;
 
 	/**
 	 * What this one's death explodes: how wide, and what it is worth.

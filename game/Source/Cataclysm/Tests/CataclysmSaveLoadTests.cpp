@@ -14428,6 +14428,7 @@ bool FCataclysmMinionsComeBackTest::RunTest(const FString&)
 	TestEqual(TEXT("the turret has the maximum and health it had"), MinionFigures(*Turret), Kept.TurretFigures);
 	TestEqual(TEXT("the imp has the maximum and health it had"), MinionFigures(*Imp), Kept.ImpFigures);
 	TestEqual(TEXT("the turret still never expires"), Turret->GetLifeSpan(), 0.0f, 0.001f);
+	TestFalse(TEXT("and it does not unfold a second time before it shoots"), Turret->IsStillRising());
 	TestEqual(TEXT("the imp has the 12 seconds it had left, not a fresh 30"), Imp->GetLifeSpan(), Kept.ImpLifeLeft, 0.1f);
 	TestEqual(TEXT("the trap has the time it had left"), Trap->GetLifeSpan(), Kept.TrapLifeLeft, 0.1f);
 	TestEqual(TEXT("the trap is still the Special slot's"), static_cast<int32>(Trap->SkillTrapSlot),
