@@ -2699,6 +2699,12 @@ public:
 	float WalkSpeedBaseCmPerSecond(float UncommandedCmPerSecond);
 
 	/**
+	 * The speed it was designed for in what it does now, in centimetres a second, before anything hastens or slows it. One speed for
+	 * most; a Hellhound prowls until it has noticed somebody.
+	 */
+	virtual float DesignedSpeedNowCmPerSecond() const { return DesignedWalkSpeedCmPerSecond; }
+
+	/**
 	 * A jog clip's play rate for the speed this creature walks at now. Untaken, `DesignedPlayRate` unchanged. While
 	 * something commands it, `DesignedPlayRate` scaled by its walking speed over `DesignedSpeedCmPerSecond` and clamped
 	 * to `MinimumPlayRate` and `MaximumPlayRate`. Issue #2793: a Hellhound thrall walking at 5.75 metres a second must

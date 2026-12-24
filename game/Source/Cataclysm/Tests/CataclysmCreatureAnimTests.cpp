@@ -469,10 +469,10 @@ namespace CataclysmCreatureAnimTest
 }
 
 /**
- * Slice 2 of issue #2976: the Hellhound, the Abyssal Warden, the Gatekeeper and the Succubus play
+ * Slice 2 of issue #2976: the Abyssal Warden, the Gatekeeper and the Succubus play
  * on the instance, and each one's hit reaction, an additive clip, is added to its idle and not to the reference pose.
- * Measured as the pose test above measures it. Also: the Hellhound idles on a full-pose clip. THE CORRUPTED SENTINEL WAS THE
- * FIFTH until 2026-12-23: its movements are its own since, and none of them is additive. A creature whose pack is absent is named in the skipped half. Prints
+ * Measured as the pose test above measures it. Also: the Hellhound idles on a full-pose clip. THE CORRUPTED SENTINEL AND THE
+ * HELLHOUND WERE TWO MORE until they had movements of our own, of which none is additive. A creature whose pack is absent is named in the skipped half. Prints
  * "SLICE 2 FLINCHES".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreatureAnimSlice2Test,
@@ -496,7 +496,6 @@ bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
 		FCreatureFlinch Found;
 	};
 	TArray<FRow> Rows;
-	Rows.Add({TEXT("the Hellhound"), MeasureAFlinch<ACataclysmHellhoundCharacter>(World, FVector(0.0f, 2000.0f, 0.0f))});
 	Rows.Add({TEXT("the Abyssal Warden"), MeasureAFlinch<ACataclysmAbyssalWardenCharacter>(World, FVector(0.0f, 4000.0f, 0.0f))});
 	Rows.Add({TEXT("the Gatekeeper"), MeasureAFlinch<ACataclysmGatekeeperCharacter>(World, FVector(0.0f, 6000.0f, 0.0f))});
 	Rows.Add({TEXT("the Succubus"), MeasureAFlinch<ACataclysmSuccubusCharacter>(World, FVector(0.0f, 8000.0f, 0.0f))});
@@ -547,34 +546,6 @@ bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
 		TestFalse(TEXT("the Hellhound's idle is a full-pose clip"), Hound->IdleAnimation->IsValidAdditive());
 		TestTrue(TEXT("and is the loop under the slot"), Instance && Instance->GetLoopClip() == Hound->IdleAnimation);
 		TestTrue(TEXT("and loops"), Instance && Instance->IsLoopLooping());
-
-		// THE IDLE CHANGED WHAT THE PLAYER SEES, SO IT IS MEASURED, as the coordinating session asked on 2026-11-28:
-		// `IggyScorch_Idle_HS` replaced the additive `IggyScorch_Idle`, whose reference sequence is `Idle_Pose`. Its
-		// length, and its mean bone distance, a second in, from `Idle_Pose` and from the reference pose. Recorded and
-		// not judged: whether the idle looks right is the owner's call in the packaged game.
-		UAnimSequence* IdlePose = Cast<UAnimSequence>(FSoftObjectPath(
-			TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations/Idle_Pose.Idle_Pose")).TryLoad());
-		USkeletalMesh* HoundBody = Hound->GetMesh()->GetSkeletalMeshAsset();
-		USkeletalMeshComponent* PoseMesh = IdlePose && HoundBody ? MakeSingleNodeMesh(World, HoundBody) : nullptr;
-		if (PoseMesh)
-		{
-			// THE REFERENCE SEQUENCE IN SINGLE-NODE MODE, which shows a full-pose clip correctly: the comparison only.
-			PoseMesh->PlayAnimation(IdlePose, /*bLooping=*/true);
-			Advance(Hound->GetMesh(), 1.0f);
-			Advance(PoseMesh, 1.0f);
-			const TArray<FVector> HoundIdle = BoneLocations(Hound->GetMesh());
-			AddInfo(FString::Printf(TEXT("SLICE 2 HOUND IDLE MEASURED: %s, %.4f s long, looping %s; a second in, mean bone "
-										 "distance from Idle_Pose (the additive's reference sequence) %.2f cm, from the "
-										 "reference pose %.2f cm"),
-									*Hound->IdleAnimation->GetName(), Hound->IdleAnimation->GetPlayLength(),
-									Instance && Instance->IsLoopLooping() ? TEXT("yes") : TEXT("NO"),
-									MeanDistance(HoundIdle, BoneLocations(PoseMesh)),
-									MeanDistance(HoundIdle, ReferenceLocations(HoundBody))));
-		}
-		else
-		{
-			AddInfo(TEXT("SLICE 2 HOUND IDLE MEASURED: Idle_Pose did not load, so the distance from it was not measured."));
-		}
 	}
 
 	if (!Absent.IsEmpty() || !(Hound && Hound->IdleAnimation))

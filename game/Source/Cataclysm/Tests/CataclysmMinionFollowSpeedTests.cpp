@@ -422,7 +422,7 @@ bool FCataclysmFollowSpeedNobodysCreaturesTest::RunTest(const FString&)
 	Brute->RefreshWalkSpeed();
 	TestEqual(TEXT("nobody's Imp walks at its designed 650"), FollowSpeedWalkOf(Imp),
 			  ACataclysmImpCharacter::DesignedWalkSpeedCmPerSecond, 0.01f);
-	TestEqual(TEXT("nobody's Hellhound at its designed 750"), FollowSpeedWalkOf(Hellhound),
+	TestEqual(TEXT("nobody's Hellhound, which has noticed nobody, at the 200 of its prowl"), FollowSpeedWalkOf(Hellhound),
 			  ACataclysmHellhoundCharacter::DesignedWalkSpeedCmPerSecond, 0.01f);
 	TestEqual(TEXT("nobody's Brute, not chasing, at its designed 250"), FollowSpeedWalkOf(Brute),
 			  ACataclysmBruteCharacter::DesignedWalkSpeedCmPerSecond, 0.01f);
@@ -508,7 +508,7 @@ bool FCataclysmFollowSpeedJogRateTest::RunTest(const FString&)
 	const float ImpRateNobodys = Nobodys->JogPlayRateAtItsWalkingSpeed(
 		Imp_t::JogPlayRate(), Imp_t::DesignedWalkSpeedCmPerSecond, Imp_t::MinimumPlayRate, Imp_t::MaximumPlayRate);
 	const float HoundRateTaken = Hound->JogPlayRateAtItsWalkingSpeed(Hellhound_t::JogPlayRate(),
-		Hellhound_t::DesignedWalkSpeedCmPerSecond, Hellhound_t::MinimumPlayRate, Hellhound_t::MaximumPlayRate);
+		Hellhound_t::DesignedChaseSpeedCmPerSecond, Hellhound_t::MinimumPlayRate, Hellhound_t::MaximumPlayRate);
 
 	TestEqual(TEXT("the taken Imp's jog plays at its designed rate times 500 over 650"), ImpRateTaken,
 			  FMath::Clamp(Imp_t::JogPlayRate() * CommandedAtDesigned / Imp_t::DesignedWalkSpeedCmPerSecond,

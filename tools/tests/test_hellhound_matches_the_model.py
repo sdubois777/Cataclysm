@@ -19,11 +19,12 @@ the design document does; Unreal works in centimetres. The factor of 100 is
 stated at each conversion rather than hidden in a helper.
 
 THE ONE NUMBER THIS FILE CANNOT CHECK AGAINST THE MODEL is the charge's speed.
-`ABILITIES["Hellhound"]` does not state one, and unlike the Abyssal Warden's it
-cannot be derived from a clip, because the Paragon Iggy and Scorch pack holds no
-charge animation. It is checked here against the two things that must stay true
-of it whatever it is: it has to beat walking, and it has to cross its range in a
-time a player can read.
+`ABILITIES["Hellhound"]` does not state one. It is checked here against the two
+things that must stay true of it whatever it is: it has to beat running, and it
+has to cross its range in a time a player can read.
+
+ITS BODIES AND MOVEMENTS ARE OUR OWN since 2026-12-24 and are checked against
+`CataclysmHellhoundBodies.h`, which names every one of them.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ if str(SIM) not in sys.path:
 CHARACTER_DIR = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
 HELLHOUND_HEADER = CHARACTER_DIR / "CataclysmHellhoundCharacter.h"
 HELLHOUND_SOURCE = CHARACTER_DIR / "CataclysmHellhoundCharacter.cpp"
+BODIES_HEADER = CHARACTER_DIR / "CataclysmHellhoundBodies.h"
 WARDEN_HEADER = CHARACTER_DIR / "CataclysmAbyssalWardenCharacter.h"
 ASSET_NOTES = REPO_ROOT / "game" / "docs" / "enemy-source-assets.md"
 
@@ -106,7 +108,9 @@ def hellrush():
      "critical strike multiplier"),
     ("DesignedEvasionPercent", "evasion", 1.0, "evasion"),
     ("DesignedWalkSpeedCmPerSecond", "move_speed", CM_PER_METRE,
-     "how fast it moves"),
+     "how fast it prowls while it has noticed nobody"),
+    ("DesignedChaseSpeedCmPerSecond", "chase_speed", CM_PER_METRE,
+     "how fast it runs once it has"),
     ("DesignedTurnRateDegreesPerSecond", "turn_rate_degrees", 1.0,
      "how fast it turns"),
 ])
@@ -144,22 +148,27 @@ def test_the_capsule_radius_is_the_designed_body_radius():
         "from body_radius in ARCHETYPES['Hellhound'].")
 
 
-def test_it_has_no_separate_chase_speed():
-    """`chase_speed` is 0.0, so it moves at one figure whether or not it has seen
-    anything -- the same arrangement the Abyssal Warden has and the opposite of
-    the Brute's.
+def test_it_prowls_until_it_has_noticed_somebody():
+    """Two speeds, ruled by the coordinating session on 2026-12-24. Until then it
+    ran at its full speed while it roamed too.
 
-    CHECKED IN THE C++ AS WELL AS IN THE MODEL, because a chase speed added to
-    the class without one in the model would be a creature that speeds up for a
-    reason nothing designed.
+    THE CLASS HAS TO ASK WHICH OF THEM HOLDS, or a second number is one nothing
+    reads: the base works its speed out from `DesignedSpeedNowCmPerSecond`.
     """
-    assert hellhound().chase_speed == pytest.approx(0.0), (
-        "the model now gives the Hellhound a chase speed, so the class needs "
-        "one too and this test needs rewriting.")
+    assert 0.0 < hellhound().move_speed < hellhound().chase_speed
 
-    assert "ChaseSpeed" not in source(HELLHOUND_HEADER), (
-        "CataclysmHellhoundCharacter.h mentions a chase speed and the model "
-        "designs none.")
+    asked = source(HELLHOUND_SOURCE)
+    start = asked.index("float ACataclysmHellhoundCharacter::DesignedSpeedNowCmPerSecond() const")
+    body = asked[start:asked.index("\n}", start)]
+    for needed in ("ECataclysmBrainAction::Idle", "ECataclysmBrainAction::Roaming",
+                   "return DesignedWalkSpeedCmPerSecond;",
+                   "return DesignedChaseSpeedCmPerSecond;"):
+        assert needed in body, f"DesignedSpeedNowCmPerSecond no longer holds {needed}"
+
+    base = source(CHARACTER_DIR / "CataclysmEnemyCharacter.cpp")
+    assert "WalkSpeedBaseCmPerSecond(DesignedSpeedNowCmPerSecond())" in base, (
+        "ACataclysmEnemyCharacter::RefreshWalkSpeed no longer asks which of its "
+        "designed speeds holds, so a Hellhound would never leave its prowl.")
 
 
 def test_it_is_the_fastest_creature_in_the_slice():
@@ -172,11 +181,12 @@ def test_it_is_the_fastest_creature_in_the_slice():
     """
     from cataclysm_sim.enemy_stats import archetype
 
-    mine = hellhound().move_speed
+    mine = hellhound().chase_speed
     for other in ("Brute", "Abyssal Warden"):
-        assert mine > archetype(other).move_speed, (
-            f"the Hellhound moves at {mine} m/s and the {other} at "
-            f"{archetype(other).move_speed}. The Hellhound is designed to be "
+        fastest = max(archetype(other).move_speed, archetype(other).chase_speed)
+        assert mine > fastest, (
+            f"the Hellhound runs at {mine} m/s and the {other} at "
+            f"{fastest}. The Hellhound is designed to be "
             f"the fastest thing in the roster; if that changed, its class "
             f"comments say the opposite.")
 
@@ -205,18 +215,16 @@ def test_the_bite_is_not_telegraphed():
 
 
 def test_the_bite_fits_inside_the_interval_between_bites():
-    """MEASURED, NOT ASSUMED. `tools/probe_hellhound_animation.py` read
-    Scorch_Primary_Fire_Med at 0.9667 seconds from the asset on 2026-08-20.
-
-    A clip longer than the interval means one bite is still playing when the
+    """A clip longer than the interval means one bite is still playing when the
     next begins. The header carries a static_assert for the same thing, and this
     is the copy continuous integration can run.
     """
-    clip = constant("MaulAnimationSeconds")
+    clip = constant("BiteSeconds", BODIES_HEADER)
     interval = constant("DesignedAttackIntervalSeconds")
     assert clip < interval, (
         f"the Hellhound's bite runs {clip} s and its bites are {interval} s "
         f"apart, so one would still be playing when the next began.")
+    assert 0.0 < constant("BiteMeetsSeconds", BODIES_HEADER) < clip
 
 
 # --------------------------------------------------------------------------
@@ -303,11 +311,11 @@ def test_the_charge_beats_walking_during_its_own_wind_up():
     """A charge covering less ground than the creature could walk while it winds
     up is strictly worse than not winding up at all.
 
-    THIS CREATURE IS THE ONE WHERE THAT NEARLY BITES. It walks at 7.5 metres per
+    THIS CREATURE IS THE ONE WHERE THAT NEARLY BITES. It runs at 7.5 metres per
     second, so 0.83 seconds of wind-up covers 6.2 of its 10 metre range and only
     the last 3.8 metres are worth charging.
     """
-    walk = constant("DesignedWalkSpeedCmPerSecond")
+    walk = constant("DesignedChaseSpeedCmPerSecond")
     wind_up = constant("HellrushWindUpSeconds")
     reach = constant("HellrushRangeCm")
 
@@ -325,12 +333,12 @@ def test_the_charge_beats_walking_during_its_own_wind_up():
 def test_the_charge_speed_beats_walking_and_reads_like_the_other_one():
     """THE ONE NUMBER ON THIS CREATURE THAT IS NOT IN THE MODEL.
 
-    The Abyssal Warden's charge speed falls out of its clip length; this creature
-    has no charge clip, so the number was chosen. What can still be checked is
+    The Abyssal Warden's charge speed falls out of its clip length; this
+    creature's was chosen, and its movement was made for it. What can still be checked is
     the two things that have to be true of it whatever it is.
     """
     speed = constant("HellrushSpeedCmPerSecond")
-    walk = constant("DesignedWalkSpeedCmPerSecond")
+    walk = constant("DesignedChaseSpeedCmPerSecond")
 
     assert speed > walk, (
         f"Hellrush travels at {speed} cm/s and the creature walks at {walk}, so "
@@ -406,39 +414,30 @@ def test_nothing_burns_its_own_side():
 # What its art can and cannot do
 # --------------------------------------------------------------------------
 
-def test_the_walk_needs_a_play_rate_the_project_allows():
-    """MEASURED, NOT GUESSED. `tools/measure_animation_stride.py` read the jog at
-    302.6 cm/s on 2026-08-20, with the idle at 0.0 as the control.
-
-    **THIS IS THE TIGHTEST FIT IN THE PROJECT.** 750 / 302.6 is 2.478 against a
-    ceiling of 2.5. The header carries a static_assert for the same thing; this
-    is the copy continuous integration can run, and it is what notices if the
-    designed speed is raised even slightly.
+def test_each_gait_was_made_for_the_speed_it_is_shown_at():
+    """A paw that carries stays where it is only when a gait plays at the rate it
+    was made for. The prowl, the gallop and the charge were each made for one
+    speed, so at the designed speeds the rate is 1 for all three.
     """
-    needed = (constant("DesignedWalkSpeedCmPerSecond")
-              / constant("AuthoredJogSpeedCmPerSecond"))
-    ceiling = constant("MaximumPlayRate")
-
-    assert needed <= ceiling, (
-        f"the Hellhound's walk needs a play rate of {needed:.3f} and the "
-        f"ceiling is {ceiling}. Above it the clip is clamped and its feet "
-        f"slide. There is no faster clip in the pack -- Travelmode_Fwd measures "
-        f"268.1 cm/s -- so the answer is an animation Blueprint or a slower "
-        f"designed speed.")
+    assert constant("ProwlCmPerSecond", BODIES_HEADER) == pytest.approx(constant("DesignedWalkSpeedCmPerSecond"))
+    assert constant("RunCmPerSecond", BODIES_HEADER) == pytest.approx(constant("DesignedChaseSpeedCmPerSecond"))
+    rush = re.search(r"RushCmPerSecond\s*=\s*([\d.]+)f\s*/\s*([\d.]+)f", source(BODIES_HEADER))
+    assert rush, "CataclysmHellhoundBodies.h no longer derives RushCmPerSecond"
+    assert float(rush.group(1)) / float(rush.group(2)) == pytest.approx(
+        constant("HellrushSpeedCmPerSecond"), rel=0.001)
+    assert (constant("DesignedWalkSpeedCmPerSecond") < constant("ProwlsUpToCmPerSecond")
+            < constant("DesignedChaseSpeedCmPerSecond"))
 
 
-def test_the_asset_notes_record_what_was_measured():
-    """The durable record of a measurement is the notes, not a comment in one
-    class. A figure in the C++ that the notes do not carry is one nobody can
-    check without opening the editor again.
-    """
+def test_the_asset_notes_name_its_bodies_and_its_movements():
+    """The durable record of what a creature wears is the notes."""
     notes = source(ASSET_NOTES)
-
-    for figure in ("302.6", "0.9667", "1.6667"):
-        assert figure in notes, (
-            f"game/docs/enemy-source-assets.md does not record {figure}, which "
-            f"CataclysmHellhoundCharacter.h depends on. Measurements belong in "
-            f"the notes as well as in the class.")
+    bodies = source(BODIES_HEADER)
+    listed = bodies[bodies.index("Movements[] = {"):]
+    movements = re.findall(r'TEXT\("(\w+)"\)', listed[:listed.index("};")])
+    assert len(movements) == len(set(movements)) == 22
+    for name in ["/Game/Models/Hellhound", *movements]:
+        assert name in notes, f"game/docs/enemy-source-assets.md does not name the Hellhound's {name}"
 
 
 # --------------------------------------------------------------------------

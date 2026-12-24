@@ -6134,7 +6134,7 @@ A walk-out wind-up has to last long enough for the slowest class to notice the m
 
   
 
-**One attack is excepted, by the project owner's own choice: the Hellhound's charge.** Its warning stays at 0.83 seconds, and its animation of 1.13 seconds is played faster to fit. The owner, asked about the area attacks, both charges included, answered on 2026-11-21: "Keep them as they are" (issue #2808).
+**The Hellhound's charge was the one exception until 2026-12-24.** The project owner kept its warning at 0.83 seconds (2026-11-21, "Keep them as they are", issue #2808), and its animation of 1.13 seconds was played faster to fit. Its own body has a movement of exactly 0.83.
 
   
 
@@ -7141,6 +7141,14 @@ The owner's Lich pack has five attack clips named only `Attack1` to `Attack5`. T
 
   
 
+**It prowls until it notices somebody, and then it runs.** It roams at 2.0 metres per second, its head low. When it notices the player it freezes for a moment and throws itself forward, and 0.4 seconds later it is at its full 7.5, the fastest of all creatures. It flees at that speed too. When it has lost whom it chased it prowls again. Until 2026-12-24 it moved at 7.5 while it roamed too.
+
+  
+
+**Its bite lands 0.3 seconds after it begins**, as its teeth meet, and misses whoever has left its reach by then. It snaps to its left and to its right in turn.
+
+  
+
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
 | Maul | Basic | Strike | `Radius=0.9; Angle=90; MaxTargets=1; Burn=1` | its 1.1 s attack interval | No |
@@ -7172,7 +7180,7 @@ The Attack Telegraphs subsection calls the Imp and the Hellhound "the two swarm 
 
   
 
-**Ten metres long, and that length is what makes it a charge rather than running.** During a 0.83 second wind-up the Hellhound could simply walk 6.2 metres at its own 7.5 metres per second. A charge shorter than that would be strictly worse than not winding up at all. Ten is also the range three of the four player Charge-mode skills use.
+**Ten metres long, and that length is what makes it a charge rather than running.** During a 0.83 second wind-up the Hellhound could simply run 6.2 metres at its own 7.5 metres per second. A charge shorter than that would be strictly worse than not winding up at all. Ten is also the range three of the four player Charge-mode skills use.
 
   
 

@@ -289,7 +289,7 @@ CATACLYSM_TEST(FCataclysmHitTimingWardenTest,
 }
 
 CATACLYSM_TEST(FCataclysmHitTimingHellhoundTest,
-	"Cataclysm.EnemyHitTiming.TheHellhoundsUnmeasuredBiteStillLandsAtOnce")
+	"Cataclysm.EnemyHitTiming.TheHellhoundsBiteLandsAsItsTeethMeet")
 {
 	using namespace CataclysmEnemyHitTimingTest;
 
@@ -308,15 +308,10 @@ CATACLYSM_TEST(FCataclysmHitTimingHellhoundTest,
 		return false;
 	}
 
-	// RULED 2026-11-02: no figure is invented for a clip that could not be read.
-	TestEqual(TEXT("its bite's strike is recorded as unmeasured"),
-		ACataclysmHellhoundCharacter::MaulStrikeSeconds, 0.0f);
-
 	const float Full = StruckHealth(Struck);
 	Hellhound->AttackTarget(Struck);
-	TestTrue(FString::Printf(TEXT("the bite takes health in the same call (%.2f to %.2f)"),
-		Full, StruckHealth(Struck)), StruckHealth(Struck) < Full);
-	TestFalse(TEXT("and leaves nothing waiting"), Hellhound->HasPendingBasicAttack());
+
+	CheckTheBlowWaitsForTheStrike(*this, World, Hellhound, Struck, Full, ACataclysmHellhoundCharacter::MaulStrikeSeconds);
 	return true;
 }
 
