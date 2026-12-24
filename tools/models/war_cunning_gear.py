@@ -23,34 +23,60 @@ STORM_CM = 700.0
 
 
 def clay_pot(seed=701):
-    """SMOKE BOMB: a clay pot as large as two fists, its neck stopped with a rag, held by its middle. One piece."""
+    """SMOKE BOMB: a clay pot as large as two fists, held by its middle. A piece of oiled leather is tied over its mouth and stands off below the cord. One piece."""
     p = Pieces(seed)
     p.piece(0, ZERO, 16)
-    p.turned((0, 0, -9), UP, [(0, 4.2), (1.2, 6.0), (5.5, 8.4), (10.5, 8.2), (14.5, 5.4), (16.5, 3.4), (18.5, 3.6), (19.6, 4.4)], around=14, dents=0.035, surface="earth", wear=0.25)
-    # A CORD ROUND ITS SHOULDER, and the rag in its neck.
-    p.coil((0, 0, 4.6), UP, 1.6, 6.6, 2, 0.5, 4, 9)
-    p.turned((0, 0, 10.2), UP, [(0, 3.3), (1.2, 4.1), (3.2, 2.6), (5.4, 0.7)], around=7, dents=0.2, surface="cloth")
+    p.turned((0, 0, -9), UP, [(0, 4.6), (1.0, 6.0), (3.4, 7.9), (6.6, 8.8), (9.6, 8.6), (12.2, 7.2), (14.2, 5.2), (15.6, 4.3), (17.4, 4.1)], around=20, dents=0.02, surface="earth", wear=0.25)
+    # THE LEATHER, from its middle over the rim, in under the cord and out again to a torn hem. Its folds begin at the rim.
+    a, fold, hem = np.arange(22) / 22 * 2 * np.pi, p.rng.uniform(0, 7, 3), p.rng.uniform(-1.3, 0.8, 22)
+    rings = []
+    for r, z, deep, torn in ((8.0, 4.6, 0.17, 1), (6.5, 6.0, 0.13, 0.5), (4.6, 7.2, 0.05, 0), (4.6, 8.0, 0.05, 0), (5.5, 9.0, 0.05, 0), (5.1, 10.2, 0.04, 0), (3.2, 10.9, 0.02, 0), (0.4, 11.1, 0, 0)):
+        wave = 0.6 * np.sin(5 * a + fold[0]) + 0.4 * np.sin(8 * a + fold[1])
+        far = r * (1 + deep * wave)
+        rings.append(np.column_stack((np.cos(a) * far, np.sin(a) * far, z + torn * hem + 0.25 * min(1, r / 6) ** 3 * np.sin(3 * a + fold[2]))))
+    p.loft(rings, "leather", "leather", wear=[0.3] * 22)
+    # THE CORD, three times round the neck and tight, and its two ends.
+    a = np.linspace(0, 6 * np.pi, 37)
+    p.rope(np.column_stack((np.cos(a) * 4.95, np.sin(a) * 4.95, np.linspace(6.9, 8.4, 37))), 0.45, 5, count=37)
+    for way in (1, -1):
+        p.rope([(4.9, 0, 7.6), (6.6, 1.0 * way, 7.4), (8.6, 2.6 * way, 5.2), (9.0, 3.2 * way, 2.0)], 0.4, 4, count=5)
     return {"ClayPot": (p, ZERO)}
+
+
+def legs(at):
+    """HOW THICK A LEG IS so many cm above the floor, and how far its middle is from the body's: both in cm. Above 84 they grow together into the hips."""
+    return np.interp(at, (10, 35, 50, 70, 84, 100), (5.6, 7.0, 7.4, 8.8, 11.0, 13.6)), np.interp(at, (10, 70, 84, 100), (10.5, 10.5, 8.0, 3.5))
 
 
 def wound_lash(seed=711):
     """ENTANGLE: dark leather wound round hips and legs from 16 to 96 cm. Zero is on the floor between the feet. Four windings (pieces 0 to 3, from below), and
-    the lash's end that hangs from the uppermost (4)."""
+    the lash's end that hangs from the uppermost (4). EACH WINDING RUNS ASLANT, twice round and across itself, and no two alike: level rings looked like a wire spring."""
     p = Pieces(seed)
-    for k, (low, high, turns, first) in enumerate(((16, 34, 1.6, 20), (38, 56, 1.5, 170), (60, 76, 1.5, 300), (80, 97, 1.7, 80))):
-        a = np.radians(first) + np.linspace(0, turns * 2 * np.pi, 26)
-        at = np.linspace(low, high, 26)
-        p.piece(k, (0, 0, (low + high) / 2), 26)
-        # OVER TWO LEGS BELOW AND THE HIPS ABOVE: an oval, wider across, that runs straight over the gap between the legs.
-        deep, wide = 9.5 + 5.5 * (at / 97), 17.5 + 1.5 * (at / 97)
-        r = np.maximum(np.abs(np.cos(a)) / deep, np.abs(np.sin(a)) / wide) ** -1
-        r = 0.45 * r + 0.55 * (np.cos(a) ** 2 / deep**2 + np.sin(a) ** 2 / wide**2) ** -0.5
-        p.rope(np.column_stack((np.cos(a) * r, np.sin(a) * r, at + 1.4 * np.sin(2.3 * a))), 1.75, 6, count=26, surface="leather")
+    for k, (middle, turns, first, leans, climbs) in enumerate(((25, 2.1, 20, 6.5, 4), (46, 2.0, 200, -8.0, 5), (66, 2.0, 330, 8.0, 4), (87, 2.15, 80, -6.0, 5))):
+        a = np.radians(first) + np.linspace(0, turns * 2 * np.pi, 33)
+        on = np.linspace(-1, 1, 33)
+        # THE SECOND TIME ROUND LEANS THE OTHER WAY, and lies on the first where they cross.
+        at = middle + climbs * on + leans * np.cos(a) * np.tanh(-2.5 * on)
+        p.piece(k, (0, 0, middle), 26)
+        # TIGHT ROUND TWO LEGS BELOW AND THE HIPS ABOVE: round each leg's outer side, and straight over the gap between them.
+        thick, apart = legs(at)
+        c, s = np.abs(np.cos(a)), np.abs(np.sin(a))
+        r = np.where(thick * s <= apart * c, thick / np.maximum(c, 1e-6), apart * s + np.sqrt(np.maximum(thick**2 - (apart * c) ** 2, 0)))
+        # WITH ROOM for the five times it is drawn tighter, and for what a soldier wears.
+        r += 2.9 + 1.1 * (1 + np.tanh(3 * on))
+        way = np.column_stack((np.cos(a) * r, np.sin(a) * r, at))
+        # FLAT ON THE BODY: 5 cm of plaited leather, 2 thick, its edges rounded.
+        ahead = unit(np.gradient(way, axis=0))
+        off = unit(np.cross(ahead, UP))
+        off *= np.sign((off * way * (1, 1, 0)).sum(1, keepdims=True))
+        up, turn = np.cross(off, ahead), np.arange(6) / 6 * 2 * np.pi
+        size = (1 + p.rng.uniform(-0.05, 0.05, (33, 6)))[..., None]
+        p.loft(way[:, None] + size * (2.5 * np.cos(turn)[None, :, None] * up[:, None] + 1.05 * np.sin(turn)[None, :, None] * off[:, None]), "leather", "leather")
         if k == 3:
             end = np.array((np.cos(a[-1]) * r[-1], np.sin(a[-1]) * r[-1], at[-1]))
     out = unit(end * (1, 1, 0))
     p.piece(4, end, 46, np.degrees(np.arctan2(out[1], out[0])))
-    p.rope([end, end + out * 4 + np.array((0, 0, -9.0)), end + out * 5.5 + np.array((0, 0, -26.0)), end + out * 4 + np.array((0, 0, -44.0))], 1.3, 5, count=9, surface="leather")
+    p.rope([end, end + out * 3 + np.array((0, 0, -9.0)), end + out * 4.5 + np.array((0, 0, -26.0)), end + out * 3 + np.array((0, 0, -44.0))], 1.6, 5, count=9, surface="leather")
     return {"WoundLash": (p, ZERO)}
 
 
@@ -76,14 +102,13 @@ def hook(seed=731):
     """WHIP SWING: a forged hook on the lash's end, 24 cm, that bites an enemy's shoulder. Zero is its point, +x leads back to the hand; the lash is one more
     piece (1) of 100 cm along +x, which the game makes as long as it has to be."""
     p = Pieces(seed)
-    p.piece(0, ZERO, 34)
-    a = np.linspace(-0.35, np.pi * 0.92, 12)
-    bend = np.column_stack((9.5 - 9.5 * np.cos(a), 0 * a, 10.5 * np.sin(a) - 1))
-    way = np.vstack((bend, [(20.5, 0, -7), (25, 0, -1), (30, 0, 0)]))
-    thick = np.concatenate((np.linspace(0.35, 2.4, 6), np.full(len(way) - 6, 2.4)))
-    p.iron(way, thick, thick, (0, 1, 0), 0.3, 5)
-    # A BARB inside its point, and the ring the lash is tied to.
-    p.blade([(1.2, 0, 2.0), (5.2, 0, 3.4), (8.0, 0, 1.2)], (0.6, 2.6, 0.2), 0.9, (0, 0, 1), 5, nicks=0.02, surface="steel")
+    p.piece(0, ZERO, 36)
+    # ONE SWEEP from its point, up and over, down into the shank: smooth, thickest over the bend.
+    way = [(0, 0, 0), (0.5, 0, 5.2), (4.2, 0, 11.0), (10.2, 0, 13.2), (16.2, 0, 11.2), (20.4, 0, 6.2), (24.6, 0, 1.6), (30.2, 0, 0)]
+    thick = (0.4, 2.0, 3.2, 3.7, 3.5, 3.0, 2.7, 2.6)
+    p.iron(way, thick, thick, (0, 1, 0), 0.7, 2.7, 0.06)
+    # A BARB, split off its inner side behind the point and leaning back.
+    p.blade([(0.1, 0, 1.2), (1.3, 0, 3.4), (4.4, 0, 5.6)], (0.8, 2.0, 0.2), 1.3, (1, 0, -1), 5, nicks=0.02, surface="steel")
     p.hoop((32.4, 0, 0), (0, 1, 0), 3.4, 1.1, 1.5, 12)
     p.coil((35, 0, 0), (1, 0, 0), 7, 1.9, 4, 0.7, 4, 8)
     p.piece(1, (36, 0, 0), 100)
@@ -108,7 +133,9 @@ def gear():
 
 
 #: The most triangles each may have. One player has one of each; of the wound lash there may be twelve.
-MOST = {"ClayPot": 900, "LyingSmoke": 5000, "WoundLash": 1800, "BladedLash": 3000, "Hook": 900}
+MOST = {"ClayPot": 1400, "LyingSmoke": 5000, "WoundLash": 1800, "BladedLash": 3000, "Hook": 1200}
+#: From how many degrees an edge is drawn sharp, where that is not 38: a lash of six sides is round, not square.
+SHARP = {"ClayPot": 62, "WoundLash": 65}
 CLOTHED = ("ClayPot",)
 
 
@@ -118,28 +145,105 @@ def count():
         print(f"{name}: {pile.triangles()} triangles of {MOST[name]}, {int(max(t[:, 0].max() for t in pile.pieces)) + 1} pieces, {np.round(low)} to {np.round(high)} cm")
 
 
+def in_grey(folder, models):
+    """EACH ALONE IN PLAIN GREY, before colour can hide a poor form: from four sides, from above and from below. `models` is name -> [(thing, where it stands)]."""
+    import bpy
+    from blender_kit import background, camera, plain
+    from mathutils import Matrix, Vector
+
+    scene, layer = bpy.context.scene, bpy.context.view_layer
+    before, layer.material_override = set(scene.objects), plain("grey", (0.30, 0.30, 0.30), 0.6)
+    background((0.6, 0.65, 0.75), 0.35)
+    for at, strength in (((-0.7, -1.0, 1.1), 3.2), ((1.0, -0.3, 0.2), 0.7)):
+        data = bpy.data.lights.new("sun", "SUN")
+        data.energy, data.angle = strength, 0.12
+        sun = bpy.data.objects.new("sun", data)
+        sun.rotation_euler = (-Vector(at)).to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(sun)
+    for thing in before:
+        thing.hide_render = True
+    turned = [Matrix.Rotation(np.radians(20), 4, "X") @ Matrix.Rotation(np.radians(k * 90), 4, "Z") for k in range(4)]
+    turned += [Matrix.Rotation(np.radians(k), 4, "X") for k in (90, -90)]
+    for name, parts in models.items():
+        corners = np.vstack([np.array([v.co for v in thing.data.vertices]) + at for thing, at in parts])
+        middle = (corners.min(0) + corners.max(0)) / 2
+        wide = 2.1 * np.linalg.norm(corners - middle, axis=1).max()
+
+        def show(spots, size, word, across, parts=parts, name=name):
+            made = []
+            for turn, where, about in spots:
+                for thing, at in parts:
+                    copy = thing.copy()
+                    copy.hide_render = False
+                    copy.matrix_world = Matrix.Translation(where) @ turn @ Matrix.Translation(np.asarray(at, float) - about)
+                    scene.collection.objects.link(copy)
+                    made.append(copy)
+            eye = camera((0, -3000, 0), (0, 0, 0))
+            eye.data.type, eye.data.ortho_scale = "ORTHO", across
+            machines_taken(folder, f"grey_{name}{word}", size)
+            for copy in made:
+                bpy.data.objects.remove(copy)
+
+        spots = [(turn, ((k % 3 - 1) * wide, 0, (0.5 - k // 3) * wide), middle) for k, turn in enumerate(turned)]
+        show(spots, (1800, 1200), "", 3 * wide)
+        if wide > 600:
+            # OF A LONG ONE ALSO A METRE AND A HALF OF IT, four metres out.
+            far = np.linalg.norm(corners[:, :2], axis=1)
+            about = corners[np.abs(far - 400) < 25].mean(0)
+            show([(turned[0], (0, 0, 40), about), (turned[4], (0, 0, -40), about)], (1800, 1200), "_near", 160)
+        if name == "Hook":
+            # THE HOOK WITHOUT ITS LASH, or it is a few points wide.
+            about = corners.min(0) + (21, 3, 9)
+            show([(turned[0], (0, 0, 9), about), (turned[4], (0, 0, -9), about)], (1800, 1200), "_near", 50)
+    layer.material_override = None
+    for thing in set(scene.objects) - before:
+        bpy.data.objects.remove(thing)
+    for thing in before:
+        thing.hide_render = False
+
+
+def machines_taken(folder, name, size):
+    import war_machines
+
+    war_machines.taken(folder, name, size)
+
+
 def main():
     arguments = sys.argv[sys.argv.index("--") + 1:]
     folder = pathlib.Path(arguments[0]).resolve()
     sys.path.append(arguments[arguments.index("--kit") + 1])
     import war_machines as machines
+    from war_machines_more import MORE
     from blender_kit import camera, fresh_scene, game_camera, person, use_graphics_card
 
     fresh_scene()
     war, cloth = machines.surface(folder), machines.surface(folder, True)
     # WHERE EACH STANDS IN THE PICTURE, and which way round (degrees about z).
     places = {"ClayPot": (-300, -34, 104, 0), "WoundLash": (-160, 0, 0, -90), "BladedLash": (0, 0, 118, -65), "Hook": (150, 0, 130, 180)}
+    use_graphics_card(96)
+    alone = {}
     for name, (pile, middle) in gear().items():
-        thing = machines.build(name, pile, np.asarray(middle, float), cloth if name in CLOTHED else war, 38)
+        thing = machines.build(name, pile, np.asarray(middle, float), cloth if name in CLOTHED else war, SHARP.get(name, 38))
         told_apart(thing, pile)
         machines.save_fbx(thing, folder)
-        x, y, z, faces = places[name]
+        alone[name] = [(thing, np.asarray(middle, float))]
+    # THE CLOUD HAS NO FORM OF ITS OWN: the game's material makes it.
+    cloud = alone.pop("LyingSmoke")[0][0]
+    # BESIDE THREE FINISHED MACHINES, which are the measure.
+    finished = {}
+    for name in ("DroppedAxe", "SpikePost", "WhipPost"):
+        finished[f"finished_{name}"] = [(machines.build(f"{name}_{part}", pile, np.asarray(middle, float), war, 38), np.asarray(middle, float))
+                                        for part, (pile, middle) in MORE[name]().items()]
+    in_grey(folder, alone | finished)
+    for thing in [cloud] + [thing for parts in finished.values() for thing, _ in parts]:
+        thing.hide_render = True
+    for name, (x, y, z, faces) in places.items():
+        thing = alone[name][0][0]
         thing.location = (x, y, z)
         thing.rotation_euler = (0, 0, np.radians(faces))
     for x in (-300, -160, 0, 162):
         person(place=(x, 0, 0))
     machines.dark_floor()
-    use_graphics_card(96)
     machines.two_lamps()
     game_camera(800, (-20, -80, 60))
     machines.taken(folder, "cunning_gear_game", (2560, 1440))

@@ -88,7 +88,7 @@ if (k < 3.5)
 {
     float s = t - 0.045 * k, In = saturate(s / 0.12), Late = 1 - In, Step = max(Shape.x, 0.3), Since = fmod(max(s - 0.2, 0), Step);
     // EACH STEP jerks it tighter, by less each time, and the one that jerks goes from below upward.
-    float Steps = min(floor(max(s - 0.2, 0) / Step), 6), Tight = 1 - 0.028 * Steps - 0.05 * exp(-14 * Since) * (Steps > 0 ? 1 : 0);
+    float Steps = min(floor(max(s - 0.2, 0) / Step), 6), Tight = 1 - 0.012 * Steps - 0.04 * exp(-14 * Since) * (Steps > 0 ? 1 : 0);
     float Falls = min(490 * Gone * Gone, Hang.z - 2), Flat = Hang.z > 2 ? saturate(Falls / (Hang.z - 2)) : 1;
     float Wide = (1 + 1.1 * Late * Late) * Tight * (1 + (0.35 + 0.25 * Lot.x) * smoothstep(0, 1, saturate(Gone / 0.2)));
     float A = -4.5 * Late * Late, C = cos(A), S = sin(A);

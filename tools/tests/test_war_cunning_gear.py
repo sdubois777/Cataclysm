@@ -57,8 +57,19 @@ def test_every_corner_is_told_its_piece_and_hangs_on_it(made):
 
 
 def test_what_winds_round_the_legs_leaves_room_for_them(made):
-    corners = made["WoundLash"].done()[0]
-    assert np.hypot(corners[:, 0], corners[:, 1]).min() > 9, "it runs through the legs"
+    pile = made["WoundLash"]
+    corners = pile.done()[0]
+    # AT ITS TIGHTEST too: five seconds, a turn tighter each.
+    each = float(re.search(r"Tight = 1 - ([\d.]+) \* Steps", moves.WOUND)[1])
+    drawn = corners * (1 - 5 * each, 1 - 5 * each, 1)
+    thick, apart = gear.legs(corners[:, 2])
+    for side in (-1, 1):
+        inside = thick - np.hypot(drawn[:, 0], drawn[:, 1] - side * apart)
+        assert inside.max() < 0.3, f"it runs {inside.max():.1f} cm deep through a leg"
+    # AND IT IS NO CAGE: on the outer sides half of it lies within 5 cm of the leg.
+    worn = corners[np.abs(corners[:, 1]) > 10.5]
+    thick, apart = gear.legs(worn[:, 2])
+    assert np.median(np.hypot(worn[:, 0], np.abs(worn[:, 1]) - apart) - thick) < 5
     assert corners[:, 2].min() > 0 and corners[:, 2].max() < 120, "it is not round hips and legs"
 
 
