@@ -21,9 +21,9 @@ enum class ECataclysmEnemyMoment : uint8
 	LetGo,
 	/** On a shot for as long as it flies, in place of the glow every shot has. */
 	Flight,
-	/** Once, where a shot stops or on whom an ordinary swing strikes. */
+	/** Once, where the blow lands: where a shot stops, on whom a swing or a charge strikes, or the middle of a circle or point of a cone. */
 	Strike,
-	/** On the floor under that, for `StaysSeconds`. */
+	/** On the floor under that, for `StaysSeconds`. For a charge once, in the middle of its lane and along it. */
 	Stays,
 	/** On the body, once, from the beginning of the death movement the row is named after. The effect holds its own delay. */
 	Dies,
@@ -43,7 +43,7 @@ enum class ECataclysmEnemyVisualSize : uint8
 /** One effect of one attack. The rows are in `CataclysmEnemyVisuals<Cataclysm>.cpp`. */
 struct FCataclysmEnemyVisual
 {
-	/** Whose it is: the creature's row in `game/Data/EnemyArchetypes.csv`. A modifier's row can stand here in the same way. */
+	/** Whose it is: the creature's row in `game/Data/EnemyArchetypes.csv`, or a modifier's name, which whoever draws it then gives. */
 	const TCHAR* Owner;
 	/** The attack's name in `EnemyAbilities()`, or `FCataclysmEnemyVisuals::Swing`. For `Dies`, how the death movement's name ends. */
 	const TCHAR* Name;
@@ -66,8 +66,8 @@ struct FCataclysmEnemyVisual
 /** What a creature's attack shows on its body before it lands. A creature has one, because it winds up one attack at a time. */
 struct CATACLYSM_API FCataclysmWindUpLook
 {
-	/** Shows this attack's, in place of any before it. */
-	void Begin(ACataclysmEnemyCharacter& Creature, FName Attack, int32 Ability);
+	/** Shows this attack's, in place of any before it. `Owner` as `FCataclysmEnemyVisuals` says. */
+	void Begin(ACataclysmEnemyCharacter& Creature, FName Attack, int32 Ability, FName Owner = NAME_None);
 
 	/** Ends it once the creature no longer winds that attack up, whatever broke it off. Asked every frame, and at a death. */
 	void EndIfBrokenOff(const ACataclysmEnemyCharacter& Creature);
@@ -94,6 +94,8 @@ private:
  * SHOT IN THE AIR IS NEVER TAKEN AWAY for another, because it is its own warning; one too many has the glow every shot has.
  *
  * EVERY ONE IS DRAWN BEFORE THE WARNINGS ON THE FLOOR, so none covers one.
+ *
+ * `Owner`, WHERE A FUNCTION HAS ONE, is whose rows are drawn. None is the creature's own; a modifier gives its name.
  */
 struct CATACLYSM_API FCataclysmEnemyVisuals
 {
@@ -119,17 +121,20 @@ struct CATACLYSM_API FCataclysmEnemyVisuals
 	/** What the rows of whoever attacks stand under. None for one that has none. */
 	static FName OwnerOf(const AActor* Attacker);
 
-	static FName AttackNamed(const ACataclysmCharacterBase& Attacker, int32 Ability);
-
 	/**
-	 * WHILE ONE LIVES, THIS CREATURE'S ATTACK IS LANDING: a shot fired is that attack's, and a blow shows that attack's strike in place of
-	 * the burst every blow draws. Around each call that makes a creature's attack.
+	 * WHILE ONE LIVES, THIS CREATURE'S ATTACK IS LANDING: a shot fired is that attack's, and once its strike was drawn its blows show that in
+	 * place of the burst every blow draws. Around each call that makes a creature's attack.
 	 */
 	struct CATACLYSM_API FScopedAttack
 	{
-		FScopedAttack(const AActor* Attacker, FName Attack);
-		/** One of its abilities, as it lands: its wind-up's look ends and what it lets go is drawn. */
-		FScopedAttack(AActor* Attacker, int32 Ability);
+		FScopedAttack(const AActor* Attacker, FName Attack, FName Owner = NAME_None);
+		/**
+		 * One of its abilities, as it lands: its wind-up's look ends, and what it lets go is drawn.
+		 *
+		 * A CIRCLE OR A CONE THE CONTROLLER WARNED OF is struck here too, once and where that warning lay. An attack that draws its own
+		 * warnings (`bDrawsNoMarker`) strikes where only its own code knows, which calls `PlayStrike` before its blows.
+		 */
+		FScopedAttack(AActor* Attacker, int32 Ability, const FVector& AimedAt);
 		/** A blow of a shot, which lands long after its attack. */
 		explicit FScopedAttack(const ACataclysmProjectile& Shot);
 		~FScopedAttack();
@@ -137,22 +142,38 @@ struct CATACLYSM_API FCataclysmEnemyVisuals
 		FScopedAttack& operator=(const FScopedAttack&) = delete;
 
 	private:
-		void Set(const AActor* Attacker, FName Attack);
+		void Set(const AActor* Attacker, FName Attack, FName Owner);
 		TWeakObjectPtr<const AActor> AttackerBefore;
 		FName AttackBefore;
+		FName OwnerBefore;
+		bool bStrikeBefore = false;
 	};
 
-	/** Whether the blow landing now is this attacker's and has a strike of its own. */
+	/** This one's attack that is landing now, or none. */
+	static FName LandingOf(const AActor* Attacker);
+
+	/** Whether the blow landing now is this attacker's and its strike was drawn, or will be where its shot stops. */
 	static bool DrawsTheBlowLanding(const AActor* Attacker);
 
 	/** Gives a shot its attack's flight. False when it has none, or none may begin: it then needs the glow every shot has. */
 	static bool BeginShot(ACataclysmProjectile& Shot);
 
-	/** Draws what an attack shows where it strikes, and what stays there. */
-	static void PlayStrike(const ACataclysmCharacterBase& Attacker, FName Attack, const FVector& At, float RadiusCm, const AActor* Struck);
+	/** Draws what an attack shows where it strikes, and what stays there. It is turned as its creature is where it strikes round itself. */
+	static void PlayStrike(const ACataclysmCharacterBase& Attacker, FName Attack, const FVector& At, float RadiusCm, const AActor* Struck,
+						   FName Owner = NAME_None);
+
+	/** Draws a charge's strike on one it runs through, before that blow. */
+	static void PlayOnTheOneRunThrough(const ACataclysmCharacterBase& Attacker, FName Attack, const AActor& Struck, FName Owner = NAME_None);
+
+	/** Draws what a charge leaves on the ground it runs over, once. */
+	static void PlayAlongItsLane(const ACataclysmCharacterBase& Attacker, FName Attack, const FVector& From, const FVector& To,
+								 float HalfWidthCm, FName Owner = NAME_None);
 
 	/** Draws an effect once at a place of its body. */
-	static void PlayOnTheBody(const ACataclysmCharacterBase& Attacker, FName Attack, ECataclysmEnemyMoment Moment);
+	static void PlayOnTheBody(const ACataclysmCharacterBase& Attacker, FName Attack, ECataclysmEnemyMoment Moment, FName Owner = NAME_None);
+
+	/** Keeps what hangs on a body in this size, however large that body is. Where it hangs moves out with the body. */
+	static void KeepItsSize(USceneComponent& Effect, const FVector& Size);
 
 	/** Draws what belongs to the movement a creature dies with. It hurts nobody: a death has no blow. */
 	static void PlayDeath(const ACataclysmCharacterBase& Creature, const FString& Movement);
@@ -173,6 +194,8 @@ struct CATACLYSM_API FCataclysmEnemyVisuals
 		const TCHAR* Path = nullptr;
 		FVector At = FVector::ZeroVector;
 		float Scale = 1.0f;
+		/** Which way it is turned, in degrees. */
+		float Yaw = 0.0f;
 	};
 
 	/** FOR TESTS ONLY: every effect counts as here or as missing, and what was asked for is kept. */
@@ -211,14 +234,20 @@ public:
 	static FVector LeftOf(const FVector& FromTheHand, float FlownCm);
 
 	/** False when none of its effects may be seen. */
-	bool Begin(ACataclysmProjectile& Shot, const ACataclysmCharacterBase& Attacker, FName Attack);
+	bool Begin(ACataclysmProjectile& Shot, const ACataclysmCharacterBase& Attacker, FName Attack, FName Owner);
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	FName Attack;
+	/** Whose rows it is drawn with. */
+	FName RowsOwner;
+
+	/** How high above the floor its effects were last told they are, or below nought before that. */
+	float ToldHeightCm = -1.0f;
 
 private:
+	void TellTheHeight();
 	void Stopped(ACataclysmProjectile* Shot);
 
 	/** From the shot to the place it is seen to come from, in the shot's own space. */

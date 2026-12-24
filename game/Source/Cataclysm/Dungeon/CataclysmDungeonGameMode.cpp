@@ -5724,7 +5724,7 @@ void ACataclysmDungeonGameMode::StepEchoesOfThePast(ACataclysmPlayerCharacter* P
 		if (One.Attack >= 0 && Echo->EnemyAbilities().IsValidIndex(One.Attack)
 			&& !(UCataclysmSilence::IsSilenced(Echo) && !Echo->EnemyAbilities()[One.Attack].bIsBasicAttack))
 		{
-			const FCataclysmEnemyVisuals::FScopedAttack Its(Echo, One.Attack);
+			const FCataclysmEnemyVisuals::FScopedAttack Its(Echo, One.Attack, Player->GetActorLocation());
 			Echo->UseEnemyAbility(One.Attack, Player, Player->GetActorLocation());
 		}
 		else

@@ -2063,7 +2063,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	AActor* LandsOn = WindUpStruckInstead.IsValid() ? WindUpStruckInstead.Get() : CurrentTarget.Get();
 	WindUpStruckInstead.Reset();
 	{
-		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Landing);
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Landing, WindUpAimedAt);
 		Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
 	}
 	if (LobWarning)
@@ -2554,8 +2554,9 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// IT BEGINS AND LANDS AT ONCE. See the wind-up above.
 	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
 	{
-		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Chosen);
-		Driven->UseEnemyAbility(Chosen, Target, AimPointFor(Driven, Target, Abilities[Chosen]));
+		const FVector AimedAt = AimPointFor(Driven, Target, Abilities[Chosen]);
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Chosen, AimedAt);
+		Driven->UseEnemyAbility(Chosen, Target, AimedAt);
 	}
 	++AbilitiesUsed;
 	// Announced as a skill used. See `ContinueWindUp`. Issue #41, slice 4.

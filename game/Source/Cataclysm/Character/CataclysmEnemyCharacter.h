@@ -2963,6 +2963,9 @@ public:
 	/** What the attack it is winding up shows on its body. `Tick` ends it once that attack is broken off. */
 	FCataclysmWindUpLook WindUpLook;
 
+	/** The attack whose charge it runs, for what its blows show. */
+	FName ChargeAttack;
+
 	/** Forgets the waiting blow without dealing it. PUBLIC FOR `UCataclysmCommand::Subjugate`: a creature taken in the
 	 *  middle of its swing does not strike the player it now fights for. */
 	void ForgetPendingBasicAttack();

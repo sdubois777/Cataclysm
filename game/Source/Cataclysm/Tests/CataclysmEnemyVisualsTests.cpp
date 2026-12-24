@@ -18,10 +18,14 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/Skeleton.h"
+#include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Engine/SkeletalMesh.h"
@@ -71,6 +75,31 @@ namespace CataclysmEnemyVisualsTest
 	{
 		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Actor);
 		return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	}
+
+	/** A floor of the level's own kind with its surface at this height. */
+	bool LayAFloor(UWorld* World, float SurfaceZ)
+	{
+		AActor* const Floor = Spawn<AActor>(World, FVector::ZeroVector);
+		if (!Floor)
+		{
+			return false;
+		}
+		UBoxComponent* const Block = NewObject<UBoxComponent>(Floor);
+		Block->InitBoxExtent(FVector(5000.0f, 5000.0f, 20.0f));
+		Block->SetCollisionProfileName(FName(TEXT("BlockAll")));
+		Block->SetCollisionObjectType(ECC_WorldStatic);
+		Floor->SetRootComponent(Block);
+		Block->RegisterComponent();
+		return Floor->SetActorLocation(FVector(0.0f, 0.0f, SurfaceZ - 20.0f));
+	}
+
+	/** One made-up row. */
+	FCataclysmEnemyVisual One(const TCHAR* Owner, const TCHAR* Name, EMoment Moment, const TCHAR* Path)
+	{
+		FCataclysmEnemyVisual Made{Owner, Name, Moment, Path};
+		Made.MostAtOnce = 4;
+		return Made;
 	}
 
 	/** Every moment of Soulfire, and an Imp's swing. The paths name nothing: whether they count as here is told. */
@@ -198,6 +227,14 @@ bool FCataclysmEnemyVisualsRowsTest::RunTest(const FString&)
 			TestTrue(What + TEXT(": and so has its blow"), Has(One.Key, Attack.Name, EMoment::Strike));
 			TestTrue(What + TEXT(": and its wind-up, unless a warning on the floor says it"),
 					 !Attack.bDrawsNoMarker || Has(One.Key, Attack.Name, EMoment::WindUp));
+			const auto Most = [&](EMoment Moment)
+			{
+				const FCataclysmEnemyVisual* const Row = FVisuals::Table().FindByPredicate([&](const FCataclysmEnemyVisual& Its)
+					{ return FName(Its.Owner) == One.Key && FName(Its.Name) == Attack.Name && Its.Moment == Moment; });
+				return Row ? Row->MostAtOnce : 0;
+			};
+			TestTrue(What + TEXT(": **a wind-up that is the only warning is seen as often as its shot**"),
+					 !Attack.bDrawsNoMarker || Most(EMoment::WindUp) >= Most(EMoment::Flight));
 		}
 	}
 	TestTrue(TEXT("the three shots of Demonic's creatures were asked"), Shots >= 3);
@@ -458,6 +495,210 @@ bool FCataclysmEnemyVisualsSwingTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("on what it struck"), Strikes[0].At, Target->GetActorLocation(), 1.0f);
 	TestEqual(TEXT("without the burst every blow draws"), UCataclysmImpactEffect::TimesAsked, BurstsBefore);
+	return true;
+}
+
+CATACLYSM_ENEMY_VISUALS_TEST(FCataclysmEnemyVisualsLandsTest, "Cataclysm.EnemyVisuals.WhatHasNoShotIsDrawnOnceWhereItsBlowLands")
+
+bool FCataclysmEnemyVisualsLandsTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnemyVisualsTest;
+	FVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheTable = {
+		One(TEXT("Brute"), TEXT("Stomp"), EMoment::Strike, TEXT("Shakes")),
+		One(TEXT("Brute"), TEXT("Stomp"), EMoment::Stays, TEXT("LiesBroken")),
+		One(TEXT("Shieldbearer"), TEXT("Wide Swing"), EMoment::Strike, TEXT("Sweeps")),
+		One(TEXT("Hellhound"), TEXT("Hellrush"), EMoment::Strike, TEXT("Burns")),
+		One(TEXT("Hellhound"), TEXT("Hellrush"), EMoment::Stays, TEXT("Furrows")),
+		One(TEXT("Imp"), FVisuals::Swing, EMoment::LetGo, TEXT("Swipes")),
+	};
+	Answer.InPlaceOfTheTable[0].Size = ECataclysmEnemyVisualSize::Radius;
+	Answer.InPlaceOfTheTable[0].MadeSizeCm = ACataclysmBruteCharacter::StompRadiusCm / 2.0f;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Uses = [](ACataclysmEnemyCharacter* Creature, int32 Ability, const FVector& AimedAt)
+	{
+		const FVisuals::FScopedAttack Its(Creature, Ability, AimedAt);
+		Creature->UseEnemyAbility(Ability, nullptr, AimedAt);
+	};
+
+	// A CIRCLE round itself, with two in it.
+	ACataclysmBruteCharacter* const Brute = Spawn<ACataclysmBruteCharacter>(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* const First = SpawnTarget(World, FVector(1.5f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* const Second = SpawnTarget(World, FVector(0.0f, 2.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: a Brute between two"), Brute && First && Second))
+	{
+		return false;
+	}
+	Brute->SetAttackDamage(StrikesFor);
+	int32 BurstsBefore = UCataclysmImpactEffect::TimesAsked;
+	Uses(Brute, ACataclysmBruteCharacter::StompAbility, Brute->GetActorLocation());
+	TestTrue(TEXT("set-up: it hurts both"), HealthOf(First) < 100000.0f && HealthOf(Second) < 100000.0f);
+	TArray<FVisuals::FAsked> Strikes = At(Answer, EMoment::Strike);
+	TArray<FVisuals::FAsked> Stay = At(Answer, EMoment::Stays);
+	if (!TestEqual(TEXT("**one strike, however many it hurts**"), Strikes.Num(), 1) || !TestEqual(TEXT("**and one that stays**"), Stay.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**both in the middle of the circle**"), FVector::Dist2D(Strikes[0].At, Brute->GetActorLocation()) < 1.0
+		&& FVector::Dist2D(Stay[0].At, Brute->GetActorLocation()) < 1.0);
+	TestEqual(TEXT("as wide as it strikes"), Strikes[0].Scale, 2.0f, 0.001f);
+	TestEqual(TEXT("without the burst every blow draws"), UCataclysmImpactEffect::TimesAsked, BurstsBefore);
+
+	// A CONE is turned to where it was aimed and not as the creature is.
+	Answer.Asked.Reset();
+	const FVector Far(100.0f * M, 0.0f, 0.0f);
+	ACataclysmShieldbearerCharacter* const Bearer = Spawn<ACataclysmShieldbearerCharacter>(World, Far);
+	const int32 Wide = Bearer ? Bearer->EnemyAbilities().IndexOfByPredicate([](const FCataclysmEnemyAbility& A) { return A.Name == FName(TEXT("Wide Swing")); }) : INDEX_NONE;
+	if (!TestTrue(TEXT("set-up: a Shieldbearer with a cone"), Wide != INDEX_NONE))
+	{
+		return false;
+	}
+	{
+		const FVisuals::FScopedAttack Its(Bearer, Wide, Far + FVector(0.0f, 2.0f * M, 0.0f));
+	}
+	Strikes = At(Answer, EMoment::Strike);
+	if (TestEqual(TEXT("one strike of the cone"), Strikes.Num(), 1))
+	{
+		TestTrue(TEXT("from its point"), FVector::Dist2D(Strikes[0].At, Far) < 1.0);
+		TestEqual(TEXT("**toward where it was aimed**"), Strikes[0].Yaw, 90.0f, 0.1f);
+	}
+
+	// A CHARGE strikes on whom it runs through and stays along its lane.
+	Answer.Asked.Reset();
+	const FVector There(0.0f, 100.0f * M, 0.0f);
+	ACataclysmHellhoundCharacter* const Hound = Spawn<ACataclysmHellhoundCharacter>(World, There);
+	ACataclysmEnemyCharacter* const InItsWay = SpawnTarget(World, There + FVector(3.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a Hellhound and someone in its way"), Hound && InItsWay))
+	{
+		return false;
+	}
+	Hound->SetAttackDamage(StrikesFor);
+	Uses(Hound, ACataclysmHellhoundCharacter::HellrushAbility, There + FVector(9.0f * M, 0.0f, 0.0f));
+	TestTrue(TEXT("set-up: it runs"), Hound->IsCharging());
+	TestEqual(TEXT("nothing strikes before it is there"), At(Answer, EMoment::Strike).Num(), 0);
+	BurstsBefore = UCataclysmImpactEffect::TimesAsked;
+	for (int32 Step = 0; Step < 200 && Hound->IsCharging(); ++Step)
+	{
+		Hound->AdvanceCharge(0.02f);
+	}
+	Strikes = At(Answer, EMoment::Strike);
+	Stay = At(Answer, EMoment::Stays);
+	TestEqual(TEXT("**one strike, on the one it ran through**"), Strikes.Num(), 1);
+	TestEqual(TEXT("without the burst every blow draws"), UCataclysmImpactEffect::TimesAsked, BurstsBefore);
+	if (TestEqual(TEXT("**one that stays, for the whole lane**"), Stay.Num(), 1))
+	{
+		TestTrue(TEXT("in the middle of it"), FVector::Dist2D(Stay[0].At, There + FVector(4.5f * M, 0.0f, 0.0f)) < 1.0);
+	}
+
+	// A SWING lets go as it lands.
+	Answer.Asked.Reset();
+	const FVector Beyond(0.0f, -100.0f * M, 0.0f);
+	ACataclysmImpCharacter* const Imp = Spawn<ACataclysmImpCharacter>(World, Beyond);
+	ACataclysmEnemyCharacter* const Clawed = SpawnTarget(World, Beyond + FVector(1.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: an Imp and someone to claw"), Imp && Clawed))
+	{
+		return false;
+	}
+	Imp->SetAttackDamage(StrikesFor);
+	BurstsBefore = UCataclysmImpactEffect::TimesAsked;
+	Imp->AttackTarget(Clawed);
+	if (Imp->HasPendingBasicAttack())
+	{
+		TestEqual(TEXT("not before it lands"), At(Answer, EMoment::LetGo).Num(), 0);
+		World->TimeSeconds += 2.0f;
+		Imp->LandPendingBasicAttack();
+	}
+	TestEqual(TEXT("**what a swing lets go is drawn, once**"), At(Answer, EMoment::LetGo).Num(), 1);
+	TestEqual(TEXT("**and a blow whose strike nobody drew keeps the burst**"), UCataclysmImpactEffect::TimesAsked, BurstsBefore + 1);
+	return true;
+}
+
+CATACLYSM_ENEMY_VISUALS_TEST(FCataclysmEnemyVisualsModifierTest, "Cataclysm.EnemyVisuals.AModifierDrawsRowsOfItsOwnOnAnyCreature")
+
+bool FCataclysmEnemyVisualsModifierTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnemyVisualsTest;
+	FVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheTable = {One(TEXT("Blazing"), TEXT("Burst"), EMoment::Strike, TEXT("Blazes")),
+								One(TEXT("Blazing"), TEXT("Burst"), EMoment::LetGo, TEXT("Flares"))};
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FName Blazing(TEXT("Blazing"));
+	const FName Burst(TEXT("Burst"));
+	ACataclysmImpCharacter* const Imp = Spawn<ACataclysmImpCharacter>(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("an Imp"), Imp))
+	{
+		return false;
+	}
+	FVisuals::PlayStrike(*Imp, Burst, FVector::ZeroVector, 0.0f, nullptr);
+	TestEqual(TEXT("CONTROL: without the modifier's name nothing is drawn"), Answer.Asked.Num(), 0);
+	const FVisuals::FScopedAttack Its(Imp, Burst, Blazing);
+	TestFalse(TEXT("its blow keeps the burst until its strike is drawn"), FVisuals::DrawsTheBlowLanding(Imp));
+	FVisuals::PlayOnTheBody(*Imp, Burst, EMoment::LetGo, Blazing);
+	FVisuals::PlayStrike(*Imp, Burst, FVector::ZeroVector, 0.0f, nullptr, Blazing);
+	TestEqual(TEXT("**with it both are**"), Answer.Asked.Num(), 2);
+	TestTrue(TEXT("and stands in the burst's place"), FVisuals::DrawsTheBlowLanding(Imp));
+	return true;
+}
+
+CATACLYSM_ENEMY_VISUALS_TEST(FCataclysmEnemyVisualsHeightTest, "Cataclysm.EnemyVisuals.AFlatShotKnowsHowHighItIsUntilItIsOnItsWay")
+
+bool FCataclysmEnemyVisualsHeightTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnemyVisualsTest;
+	FVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheTable = Rows();
+	FFight Fight;
+	constexpr float FloorZ = -120.0f;
+	if (!TestTrue(TEXT("set-up: a floor"), LayAFloor(Fight.World, FloorZ)) || !TestTrue(TEXT("set-up: she begins Soulfire"), Fight.BeginsSoulfire()))
+	{
+		return false;
+	}
+	ACataclysmProjectile* const Shot = Fight.LetsGo();
+	UCataclysmEnemyShotLook* const Look = Shot ? Shot->FindComponentByClass<UCataclysmEnemyShotLook>() : nullptr;
+	if (!TestNotNull(TEXT("set-up: her shot, with its look"), Look))
+	{
+		return false;
+	}
+	const FVector From = Shot->GetActorLocation();
+	const FVector Along = Shot->GetActorForwardVector();
+	TestTrue(TEXT("set-up: her hand is higher than its line"), Look->GetComponentLocation().Z > From.Z + 10.0);
+	for (const float Flown : {0.0f, 75.0f, 200.0f, 400.0f})
+	{
+		const FString Which = FString::Printf(TEXT("after %.0f cm: "), Flown);
+		Shot->SetActorLocation(From + Along * Flown);
+		if (Flown > 0.0f)
+		{
+			Look->TickComponent(0.01f, LEVELTICK_All, nullptr);
+		}
+		TestEqual(Which + TEXT("**its effect is told the height it has**"), Look->ToldHeightCm, static_cast<float>(Look->GetComponentLocation().Z) - FloorZ, 0.1f);
+	}
+	TestEqual(TEXT("which is that of its line in the end"), Look->ToldHeightCm, static_cast<float>(From.Z) - FloorZ, 0.1f);
+	TestFalse(TEXT("and from then on nothing is asked every frame"), Look->IsComponentTickEnabled());
+	return true;
+}
+
+CATACLYSM_ENEMY_VISUALS_TEST(FCataclysmEnemyVisualsSizeTest, "Cataclysm.EnemyVisuals.WhatHangsOnALargerBodyIsNotScaledTwice")
+
+bool FCataclysmEnemyVisualsSizeTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnemyVisualsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmEnemyCharacter* const Large = Spawn<ACataclysmEnemyCharacter>(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("a creature"), Large))
+	{
+		return false;
+	}
+	Large->SetActorScale3D(FVector(1.5));
+	USceneComponent* const Effect = NewObject<USceneComponent>(Large);
+	Effect->SetupAttachment(Large->GetRootComponent());
+	Effect->SetRelativeScale3D(FVector(1.5));
+	Effect->RegisterComponent();
+	TestEqual(TEXT("CONTROL: what hangs on it takes its scale as well"), Effect->GetComponentScale(), FVector(2.25), 0.001f);
+	FVisuals::KeepItsSize(*Effect, FVector(1.5));
+	TestEqual(TEXT("**and here it does not**"), Effect->GetComponentScale(), FVector(1.5), 0.001f);
 	return true;
 }
 

@@ -1905,6 +1905,9 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 	FVector Along = ChargeEndPoint - GetActorLocation();
 	Along.Z = 0.0f;
 	ChargeDirection = Along.GetSafeNormal();
+
+	ChargeAttack = FCataclysmEnemyVisuals::LandingOf(this);
+	FCataclysmEnemyVisuals::PlayAlongItsLane(*this, ChargeAttack, GetActorLocation(), ChargeEndPoint, HalfWidthCm);
 }
 
 FVector ACataclysmEnemyCharacter::GetVelocity() const
@@ -2104,7 +2107,11 @@ bool ACataclysmEnemyCharacter::StepCharge(float StepCm)
 
 		ChargeAlreadyHit.Add(Caught);
 		++ChargeHitCount;
-		UCataclysmSkillEffects::ApplyHit(this, Caught, ChargeDamagePercent, AbilityTags);
+		{
+			const FCataclysmEnemyVisuals::FScopedAttack ItsCharge(this, ChargeAttack);
+			FCataclysmEnemyVisuals::PlayOnTheOneRunThrough(*this, ChargeAttack, *Caught);
+			UCataclysmSkillEffects::ApplyHit(this, Caught, ChargeDamagePercent, AbilityTags);
+		}
 
 		// AND IT SHOVES WHAT IT RUNS THROUGH ASIDE, when the ability asked for
 		// it. The design settled on issue #310 that enemies displace the player
@@ -3218,6 +3225,7 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 {
 	const FName Swing(FCataclysmEnemyVisuals::Swing);
 	const FCataclysmEnemyVisuals::FScopedAttack ItsSwing(this, Swing);
+	FCataclysmEnemyVisuals::PlayOnTheBody(*this, Swing, ECataclysmEnemyMoment::LetGo);
 	if (Target)
 	{
 		FCataclysmEnemyVisuals::PlayStrike(*this, Swing, Target->GetActorLocation(), 0.0f, Target);

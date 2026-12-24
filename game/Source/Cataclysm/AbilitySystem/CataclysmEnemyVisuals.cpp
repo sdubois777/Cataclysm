@@ -39,6 +39,15 @@ namespace CataclysmEnemyVisualsFile
 	/** The attack landing now. See `FScopedAttack`. */
 	TWeakObjectPtr<const AActor> Attacker;
 	FName AttackLanding;
+	/** Whose rows that attack is drawn with. */
+	FName OwnerLanding;
+	/** Whether its strike was drawn, or will be where its shot stops. */
+	bool bItsStrikeIsDrawn = false;
+
+	FName OwnerOr(FName Owner, const ACataclysmCharacterBase& Creature)
+	{
+		return Owner.IsNone() ? FCataclysmEnemyVisuals::OwnerOf(&Creature) : Owner;
+	}
 
 	using FKey = TPair<FName, FName>;
 	using FRows = TArray<const FCataclysmEnemyVisual*>;
@@ -66,6 +75,13 @@ namespace CataclysmEnemyVisualsFile
 	TMap<FName, TArray<TWeakObjectPtr<UNiagaraComponent>>>& Seen()
 	{
 		static TMap<FName, TArray<TWeakObjectPtr<UNiagaraComponent>>> Now;
+		return Now;
+	}
+
+	/** Those let go that still fade. They count for no limit, and a floor taken down ends them too. */
+	TArray<TWeakObjectPtr<UNiagaraComponent>>& Fading()
+	{
+		static TArray<TWeakObjectPtr<UNiagaraComponent>> Now;
 		return Now;
 	}
 
@@ -109,6 +125,17 @@ namespace CataclysmEnemyVisualsFile
 	/** Lets one that its owner ends fade and go back to the engine's store. */
 	void LetFade(TArray<TWeakObjectPtr<UNiagaraComponent>>& Effects)
 	{
+		if (Effects.IsEmpty())
+		{
+			return;
+		}
+		// THEY COUNT NO LONGER, or a wind-up that is over would keep the next one from being seen.
+		for (TPair<FName, TArray<TWeakObjectPtr<UNiagaraComponent>>>& Of : Seen())
+		{
+			Of.Value.RemoveAllSwap([&Effects](const TWeakObjectPtr<UNiagaraComponent>& One) { return Effects.Contains(One); });
+		}
+		Fading().RemoveAllSwap([](const TWeakObjectPtr<UNiagaraComponent>& One) { return !One.IsValid() || !One->IsActive(); });
+		Fading().Append(Effects);
 		for (const TWeakObjectPtr<UNiagaraComponent>& One : Effects)
 		{
 			// ONLY WHILE IT IS STILL OURS. One that a world going down has already taken back is not given back twice.
@@ -151,7 +178,7 @@ namespace CataclysmEnemyVisualsFile
 		const TCHAR* const Path = bForThePlayer ? Row.PathForThePlayersSide : Row.Path;
 		if (TestAnswer)
 		{
-			TestAnswer->Asked.Add({FName(Row.Owner), FName(Row.Name), Row.Moment, Path, Spot.At, Spot.Scale});
+			TestAnswer->Asked.Add({FName(Row.Owner), FName(Row.Name), Row.Moment, Path, Spot.At, Spot.Scale, Spot.Yaw});
 			return nullptr;
 		}
 		UWorld* const World = Creature.GetWorld();
@@ -174,13 +201,15 @@ namespace CataclysmEnemyVisualsFile
 		{
 			return nullptr;
 		}
-		if (Spot.On && !Spot.Bone.IsNone())
+		if (Spot.On)
 		{
-			// UPRIGHT AND IN ITS OWN SIZE, however that bone is turned and that body is scaled.
-			Made->SetUsingAbsoluteRotation(true);
-			Made->SetUsingAbsoluteScale(true);
-			Made->SetWorldRotation(Facing);
-			Made->SetWorldScale3D(Size);
+			FCataclysmEnemyVisuals::KeepItsSize(*Made, Size);
+			// UPRIGHT, however a bone is turned. One that hangs on the body itself turns with it.
+			Made->SetUsingAbsoluteRotation(!Spot.Bone.IsNone());
+			if (!Spot.Bone.IsNone())
+			{
+				Made->SetWorldRotation(Facing);
+			}
 		}
 		Made->SetAllowScalability(false);
 		// COLOURED BEFORE IT STARTS, because its first particles take their colours as they are made.
@@ -206,6 +235,65 @@ namespace CataclysmEnemyVisualsFile
 		const FCataclysmBodyPoint Point = FCataclysmBodyPlaces::On(Creature, Row.Place);
 		return {Point.On, Point.Bone, Point.Offset, Point.Location(), static_cast<float>(Creature.GetActorRotation().Yaw),
 				ScaleFor(Row, 0.0f, &Creature)};
+	}
+
+	/** Toward a place, or as the creature is turned when it stands there itself. */
+	float YawToward(const ACataclysmCharacterBase& Creature, const FVector& Place)
+	{
+		const FVector Toward = Place - Creature.GetActorLocation();
+		return static_cast<float>(Toward.SizeSquared2D() > 1.0 ? Toward.Rotation().Yaw : Creature.GetActorRotation().Yaw);
+	}
+
+	/** Draws an attack's `Strike`, and says so for the blows that follow. */
+	void DrawStrike(const ACataclysmCharacterBase& Creature, FName Owner, FName Attack, FSpot Spot, float RadiusCm, const AActor* Struck)
+	{
+		if (!FCataclysmEnemyVisuals::HasOwn(Owner, Attack))
+		{
+			return;
+		}
+		for (const FCataclysmEnemyVisual* Row : RowsOf(Owner, Attack))
+		{
+			if (Row->Moment != EMoment::Strike)
+			{
+				continue;
+			}
+			Spot.Scale = ScaleFor(*Row, RadiusCm, Struck);
+			Draw(*Row, Creature, Spot, /*bEnded=*/false);
+			// ONE THE LIMIT REFUSED COUNTS TOO: the burst every blow draws never comes back in its place.
+			bItsStrikeIsDrawn |= Attacker.Get() == &Creature && AttackLanding == Attack && OwnerLanding == Owner;
+		}
+	}
+
+	/** Draws an attack's `Stays` on the floor, and ends each after its row's time. */
+	void DrawWhatStays(const ACataclysmCharacterBase& Creature, FName Owner, FName Attack, FSpot Spot, float RadiusCm)
+	{
+		UWorld* const World = Creature.GetWorld();
+		if (!World || !FCataclysmEnemyVisuals::HasOwn(Owner, Attack))
+		{
+			return;
+		}
+		Spot.At = CataclysmEffectPlacement::OnTheFloor(World, Spot.At);
+		for (const FCataclysmEnemyVisual* Row : RowsOf(Owner, Attack))
+		{
+			if (Row->Moment != EMoment::Stays)
+			{
+				continue;
+			}
+			Spot.Scale = ScaleFor(*Row, RadiusCm, nullptr);
+			UNiagaraComponent* const Made = Draw(*Row, Creature, Spot, /*bEnded=*/true);
+			if (!Made)
+			{
+				continue;
+			}
+			FTimerHandle Ends;
+			World->GetTimerManager().SetTimer(
+				Ends, FTimerDelegate::CreateWeakLambda(Made, [Effect = TWeakObjectPtr<UNiagaraComponent>(Made)]()
+				{
+					TArray<TWeakObjectPtr<UNiagaraComponent>> One = {Effect};
+					LetFade(One);
+				}),
+				FMath::Max(Row->StaysSeconds, 0.05f), /*bLoop=*/false);
+		}
 	}
 
 	/** A place on a body, or short of the wall it reaches through: a shot is never seen on the far side of one it has not passed. */
@@ -319,12 +407,6 @@ FName FCataclysmEnemyVisuals::OwnerOf(const AActor* Attacker)
 	return Creature ? Creature->ArchetypeRow : NAME_None;
 }
 
-FName FCataclysmEnemyVisuals::AttackNamed(const ACataclysmCharacterBase& Creature, int32 Ability)
-{
-	const TArray<FCataclysmEnemyAbility> Abilities = Creature.EnemyAbilities();
-	return Abilities.IsValidIndex(Ability) ? Abilities[Ability].Name : NAME_None;
-}
-
 int32 FCataclysmEnemyVisuals::WhichEnds(TConstArrayView<double> DistancesNow, double Distance, int32 MostAtOnce)
 {
 	if (DistancesNow.Num() < MostAtOnce)
@@ -356,12 +438,26 @@ void FCataclysmEnemyVisuals::EndAllIn(const UWorld* World)
 		}
 		Of.Value.RemoveAllSwap([World](const TWeakObjectPtr<UNiagaraComponent>& One) { return !IsSeenIn(One, World); });
 	}
+	for (const TWeakObjectPtr<UNiagaraComponent>& One : Fading())
+	{
+		if (IsSeenIn(One, World))
+		{
+			One->DeactivateImmediate();
+		}
+	}
+	Fading().RemoveAllSwap([](const TWeakObjectPtr<UNiagaraComponent>& One) { return !One.IsValid() || !One->IsActive(); });
 }
 
-void FCataclysmEnemyVisuals::PlayOnTheBody(const ACataclysmCharacterBase& Creature, FName Attack, ECataclysmEnemyMoment Moment)
+void FCataclysmEnemyVisuals::KeepItsSize(USceneComponent& Effect, const FVector& Size)
+{
+	Effect.SetUsingAbsoluteScale(true);
+	Effect.SetWorldScale3D(Size);
+}
+
+void FCataclysmEnemyVisuals::PlayOnTheBody(const ACataclysmCharacterBase& Creature, FName Attack, ECataclysmEnemyMoment Moment, FName Owner)
 {
 	using namespace CataclysmEnemyVisualsFile;
-	const FName Owner = OwnerOf(&Creature);
+	Owner = OwnerOr(Owner, Creature);
 	if (!HasOwn(Owner, Attack))
 	{
 		return;
@@ -390,99 +486,113 @@ void FCataclysmEnemyVisuals::PlayDeath(const ACataclysmCharacterBase& Creature, 
 }
 
 void FCataclysmEnemyVisuals::PlayStrike(const ACataclysmCharacterBase& Creature, FName Attack, const FVector& At, float RadiusCm,
-										const AActor* Struck)
+										const AActor* Struck, FName Owner)
 {
 	using namespace CataclysmEnemyVisualsFile;
-	UWorld* const World = Creature.GetWorld();
-	const FName Owner = OwnerOf(&Creature);
-	if (!World || !HasOwn(Owner, Attack))
-	{
-		return;
-	}
-	for (const FCataclysmEnemyVisual* Row : RowsOf(Owner, Attack))
-	{
-		if (Row->Moment != EMoment::Strike && Row->Moment != EMoment::Stays)
-		{
-			continue;
-		}
-		FSpot Spot;
-		Spot.At = Row->Moment == EMoment::Stays ? CataclysmEffectPlacement::OnTheFloor(World, At) : At;
-		Spot.Yaw = static_cast<float>((At - Creature.GetActorLocation()).Rotation().Yaw);
-		Spot.Scale = ScaleFor(*Row, RadiusCm, Struck);
-		UNiagaraComponent* const Made = Draw(*Row, Creature, Spot, /*bEnded=*/Row->Moment == EMoment::Stays);
-		if (Made && Row->Moment == EMoment::Stays)
-		{
-			FTimerHandle Ends;
-			World->GetTimerManager().SetTimer(
-				Ends, FTimerDelegate::CreateWeakLambda(Made, [Effect = TWeakObjectPtr<UNiagaraComponent>(Made)]()
-				{
-					TArray<TWeakObjectPtr<UNiagaraComponent>> One = {Effect};
-					LetFade(One);
-				}),
-				FMath::Max(Row->StaysSeconds, 0.05f), /*bLoop=*/false);
-		}
-	}
+	const FSpot Spot{nullptr, NAME_None, FVector::ZeroVector, At, YawToward(Creature, At)};
+	DrawStrike(Creature, OwnerOr(Owner, Creature), Attack, Spot, RadiusCm, Struck);
+	DrawWhatStays(Creature, OwnerOr(Owner, Creature), Attack, Spot, RadiusCm);
+}
+
+void FCataclysmEnemyVisuals::PlayOnTheOneRunThrough(const ACataclysmCharacterBase& Creature, FName Attack, const AActor& Struck, FName Owner)
+{
+	using namespace CataclysmEnemyVisualsFile;
+	const FVector At = Struck.GetActorLocation();
+	DrawStrike(Creature, OwnerOr(Owner, Creature), Attack, {nullptr, NAME_None, FVector::ZeroVector, At, YawToward(Creature, At)}, 0.0f, &Struck);
+}
+
+void FCataclysmEnemyVisuals::PlayAlongItsLane(const ACataclysmCharacterBase& Creature, FName Attack, const FVector& From, const FVector& To,
+											  float HalfWidthCm, FName Owner)
+{
+	using namespace CataclysmEnemyVisualsFile;
+	const float Along = static_cast<float>((To - From).Rotation().Yaw);
+	DrawWhatStays(Creature, OwnerOr(Owner, Creature), Attack, {nullptr, NAME_None, FVector::ZeroVector, (From + To) * 0.5, Along}, HalfWidthCm);
+}
+
+FName FCataclysmEnemyVisuals::LandingOf(const AActor* Of)
+{
+	using namespace CataclysmEnemyVisualsFile;
+	return Of && Attacker.Get() == Of ? AttackLanding : NAME_None;
 }
 
 bool FCataclysmEnemyVisuals::DrawsTheBlowLanding(const AActor* Of)
 {
 	using namespace CataclysmEnemyVisualsFile;
-	return Of && Attacker.Get() == Of && HasOwn(OwnerOf(Of), AttackLanding, EMoment::Strike);
+	return Of && Attacker.Get() == Of && bItsStrikeIsDrawn;
 }
 
 bool FCataclysmEnemyVisuals::BeginShot(ACataclysmProjectile& Shot)
 {
 	using namespace CataclysmEnemyVisualsFile;
 	const ACataclysmCharacterBase* const Creature = Cast<ACataclysmCharacterBase>(Shot.GetOwner());
-	if (!Creature || Attacker.Get() != Creature || !HasOwn(OwnerOf(Creature), AttackLanding, EMoment::Flight))
+	if (!Creature || Attacker.Get() != Creature || !HasOwn(OwnerLanding, AttackLanding, EMoment::Flight))
 	{
 		return false;
 	}
 	UCataclysmEnemyShotLook* const Look = NewObject<UCataclysmEnemyShotLook>(&Shot);
 	Look->SetupAttachment(Shot.GetRootComponent());
 	Look->RegisterComponent();
-	return Look->Begin(Shot, *Creature, AttackLanding);
+	return Look->Begin(Shot, *Creature, AttackLanding, OwnerLanding);
 }
 
-void FCataclysmEnemyVisuals::FScopedAttack::Set(const AActor* Of, FName Attack)
+void FCataclysmEnemyVisuals::FScopedAttack::Set(const AActor* Of, FName Attack, FName Owner)
 {
 	using namespace CataclysmEnemyVisualsFile;
 	AttackerBefore = Attacker;
 	AttackBefore = AttackLanding;
+	OwnerBefore = OwnerLanding;
+	bStrikeBefore = bItsStrikeIsDrawn;
 	Attacker = Of;
 	AttackLanding = Attack;
+	OwnerLanding = Owner.IsNone() ? OwnerOf(Of) : Owner;
+	bItsStrikeIsDrawn = false;
 }
 
-FCataclysmEnemyVisuals::FScopedAttack::FScopedAttack(const AActor* Of, FName Attack)
+FCataclysmEnemyVisuals::FScopedAttack::FScopedAttack(const AActor* Of, FName Attack, FName Owner)
 {
-	Set(Of, Attack);
+	Set(Of, Attack, Owner);
 }
 
-FCataclysmEnemyVisuals::FScopedAttack::FScopedAttack(AActor* Of, int32 Ability)
+FCataclysmEnemyVisuals::FScopedAttack::FScopedAttack(AActor* Of, int32 Ability, const FVector& AimedAt)
 {
 	const ACataclysmCharacterBase* const Body = Cast<ACataclysmCharacterBase>(Of);
-	const FName Attack = Body ? AttackNamed(*Body, Ability) : NAME_None;
-	Set(Of, Attack);
+	const TArray<FCataclysmEnemyAbility> Abilities = Body ? Body->EnemyAbilities() : TArray<FCataclysmEnemyAbility>();
+	const FName Attack = Abilities.IsValidIndex(Ability) ? Abilities[Ability].Name : NAME_None;
+	Set(Of, Attack, NAME_None);
 	if (ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Of))
 	{
 		Creature->WindUpLook.End();
 	}
-	if (Body)
+	if (!Abilities.IsValidIndex(Ability))
 	{
-		PlayOnTheBody(*Body, Attack, ECataclysmEnemyMoment::LetGo);
+		return;
+	}
+	PlayOnTheBody(*Body, Attack, ECataclysmEnemyMoment::LetGo);
+	if (const FCataclysmEnemyAbility& Its = Abilities[Ability]; Its.Shape == ECataclysmSkillShape::Strike && !Its.bDrawsNoMarker)
+	{
+		// ROUND ITSELF, AS ITS WARNING LAY, and a cone toward where it was aimed.
+		using namespace CataclysmEnemyVisualsFile;
+		const bool bCone = Its.ConeAngleDegrees > 0.0f && Its.ConeAngleDegrees < 360.0f;
+		const FSpot Spot{nullptr, NAME_None, FVector::ZeroVector, CataclysmEffectPlacement::OnTheFloor(Body, Body->GetActorLocation()),
+						 YawToward(*Body, bCone ? AimedAt : Body->GetActorLocation())};
+		DrawStrike(*Body, OwnerOf(Body), Attack, Spot, Its.MarkerRadiusCm, nullptr);
+		DrawWhatStays(*Body, OwnerOf(Body), Attack, Spot, Its.MarkerRadiusCm);
 	}
 }
 
 FCataclysmEnemyVisuals::FScopedAttack::FScopedAttack(const ACataclysmProjectile& Shot)
 {
 	const UCataclysmEnemyShotLook* const Look = Shot.FindComponentByClass<UCataclysmEnemyShotLook>();
-	Set(Shot.GetOwner(), Look ? Look->Attack : NAME_None);
+	Set(Shot.GetOwner(), Look ? Look->Attack : NAME_None, Look ? Look->RowsOwner : NAME_None);
+	CataclysmEnemyVisualsFile::bItsStrikeIsDrawn = Look && HasOwn(Look->RowsOwner, Look->Attack, ECataclysmEnemyMoment::Strike);
 }
 
 FCataclysmEnemyVisuals::FScopedAttack::~FScopedAttack()
 {
 	CataclysmEnemyVisualsFile::Attacker = AttackerBefore;
 	CataclysmEnemyVisualsFile::AttackLanding = AttackBefore;
+	CataclysmEnemyVisualsFile::OwnerLanding = OwnerBefore;
+	CataclysmEnemyVisualsFile::bItsStrikeIsDrawn = bStrikeBefore;
 }
 
 FCataclysmEnemyVisuals::FScopedTestAnswer::FScopedTestAnswer(bool bEveryEffectLoads)
@@ -496,17 +606,18 @@ FCataclysmEnemyVisuals::FScopedTestAnswer::~FScopedTestAnswer()
 	CataclysmEnemyVisualsFile::TestAnswer = nullptr;
 }
 
-void FCataclysmWindUpLook::Begin(ACataclysmEnemyCharacter& Creature, FName Attack, int32 Of)
+void FCataclysmWindUpLook::Begin(ACataclysmEnemyCharacter& Creature, FName Attack, int32 Of, FName Owner)
 {
 	using namespace CataclysmEnemyVisualsFile;
 	End();
-	if (!FCataclysmEnemyVisuals::HasOwn(Creature.ArchetypeRow, Attack, EMoment::WindUp))
+	Owner = OwnerOr(Owner, Creature);
+	if (!FCataclysmEnemyVisuals::HasOwn(Owner, Attack, EMoment::WindUp))
 	{
 		return;
 	}
 	bSeen = true;
 	Ability = Of;
-	for (const FCataclysmEnemyVisual* Row : RowsOf(Creature.ArchetypeRow, Attack))
+	for (const FCataclysmEnemyVisual* Row : RowsOf(Owner, Attack))
 	{
 		if (Row->Moment != EMoment::WindUp)
 		{
@@ -553,13 +664,14 @@ FVector UCataclysmEnemyShotLook::LeftOf(const FVector& FromTheHand, float FlownC
 	return Left;
 }
 
-bool UCataclysmEnemyShotLook::Begin(ACataclysmProjectile& Shot, const ACataclysmCharacterBase& Creature, FName Of)
+bool UCataclysmEnemyShotLook::Begin(ACataclysmProjectile& Shot, const ACataclysmCharacterBase& Creature, FName Of, FName Owner)
 {
 	using namespace CataclysmEnemyVisualsFile;
 	Attack = Of;
+	RowsOwner = Owner;
 	Shot.OnFinished.AddUObject(this, &UCataclysmEnemyShotLook::Stopped);
 	bool bSeen = false;
-	for (const FCataclysmEnemyVisual* Row : RowsOf(FCataclysmEnemyVisuals::OwnerOf(&Creature), Attack))
+	for (const FCataclysmEnemyVisual* Row : RowsOf(RowsOwner, Attack))
 	{
 		if (Row->Moment != EMoment::Flight)
 		{
@@ -579,6 +691,7 @@ bool UCataclysmEnemyShotLook::Begin(ACataclysmProjectile& Shot, const ACataclysm
 		}
 		bSeen |= Made || TestAnswer;
 	}
+	TellTheHeight();
 	return bSeen;
 }
 
@@ -592,24 +705,30 @@ void UCataclysmEnemyShotLook::TickComponent(float DeltaTime, ELevelTick TickType
 	}
 	const FVector Left = LeftOf(FromTheHand, static_cast<float>(FVector::Dist2D(Shot->StartedAt, Shot->GetActorLocation())));
 	SetRelativeLocation(Left);
-	if (Shot->FlightSeconds > 0.0f)
-	{
-		// ONE THAT CLIMBS AND FALLS has its shadow under it, so its effects are told how high it is.
-		const FVector Here = GetComponentLocation();
-		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Here, FloorZ))
-		{
-			for (const TWeakObjectPtr<UNiagaraComponent>& One : Effects)
-			{
-				if (One.IsValid())
-				{
-					One->SetVariableFloat(CataclysmEnemyVisualsFile::HeightAboveTheFloor, static_cast<float>(Here.Z) - FloorZ);
-				}
-			}
-		}
-	}
-	else if (Left.IsNearlyZero())
+	TellTheHeight();
+	// ONE THAT CLIMBS AND FALLS is told to its end. A flat one is told until it is on its true way, that once included.
+	if (Shot->FlightSeconds <= 0.0f && Left.IsNearlyZero())
 	{
 		SetComponentTickEnabled(false);
+	}
+}
+
+void UCataclysmEnemyShotLook::TellTheHeight()
+{
+	// ITS SHADOW AND WHAT DRIPS FROM IT LIE ON THE FLOOR, so its effects are told how high it is.
+	const FVector Here = GetComponentLocation();
+	float FloorZ = 0.0f;
+	if (!CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Here, FloorZ))
+	{
+		return;
+	}
+	ToldHeightCm = static_cast<float>(Here.Z) - FloorZ;
+	for (const TWeakObjectPtr<UNiagaraComponent>& One : Effects)
+	{
+		if (One.IsValid())
+		{
+			One->SetVariableFloat(CataclysmEnemyVisualsFile::HeightAboveTheFloor, ToldHeightCm);
+		}
 	}
 }
 
@@ -620,7 +739,7 @@ void UCataclysmEnemyShotLook::Stopped(ACataclysmProjectile* Shot)
 	// NOTHING BURSTS WHERE A SHOT WAS TAKEN OUT OF THE AIR OR SENT BACK.
 	if (Creature && !Shot->bConsumedByAVoidAura && !Shot->bCaughtByCoils && !Shot->SentBackBy.IsValid())
 	{
-		FCataclysmEnemyVisuals::PlayStrike(*Creature, Attack, Shot->GetActorLocation(), Shot->RadiusCm, nullptr);
+		FCataclysmEnemyVisuals::PlayStrike(*Creature, Attack, Shot->GetActorLocation(), Shot->RadiusCm, nullptr, RowsOwner);
 	}
 }
 
