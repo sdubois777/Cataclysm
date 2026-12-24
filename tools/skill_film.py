@@ -15,8 +15,8 @@ near as the wheel brings it and at a third of the speed; at the end the player s
 A part of the mode `close` shows at a third of the speed. A list that is longer than its `at_most` seconds is refused before the game
 starts. The game is started once for each weapon.
 
-THE GAME'S OWN FLOOR HAS NO LOOK YET, 2026-12-22: it is bright grey blocks. When the files of `STONE` are in the worktree (git ignores
-them), `show` lays that stone on floor and walls for the film.
+THE GAME'S OWN FLOOR HAS NO LOOK YET, 2026-12-22: it is bright grey blocks. `STONE` is laid on floor and walls for the film: our own
+pictures, made into materials by `tools/generate_film_stone.py`. Without its files the film shows the bright grey blocks.
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. The game is started
 once with `-CataclysmSkillFilm=<folder>` (`CataclysmSkillFilm.cpp` says what is in each scene) and quits by itself. Only a game
@@ -57,8 +57,8 @@ WALKING = "walking"
 NEAR_PICTURES_A_SECOND = 90
 NEAR = {"emberpierce": ((0.25, 1.35),), "ashwalk": ((0.25, 1.25),), "echo": ((0.25, 0.85), (1.7, 2.5)),
         "everywhere_at_once": ((0.25, 2.2),), "slipstream": ((0.25, 0.85), (1.85, 2.75)), "walking": ((0.1, 1.5),)}
-#: Floor and walls of a bought pack.
-STONE = ("MysticDungeon/Material/Instances/MI_Floor_Random_Tiles_A", "MysticDungeon/Material/Instances/MI_StoneWall_Block_A")
+#: Floor and walls of our own (`tools/generate_film_stone.py`).
+STONE = ("Film/M_Film_Floor", "Film/M_Film_Wall")
 #: Each film's name in the game's command, and what the owner reads on it.
 TAKES = {"emberpierce": "Emberpierce", "ashwalk": "Ashwalk", "echo": "Echo", "everywhere_at_once": "Everywhere at Once",
          "slipstream": "Slipstream"}
