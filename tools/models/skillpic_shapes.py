@@ -287,6 +287,42 @@ def staff():
     return iron, wood, coal
 
 
+def wand():
+    """The wand, 43 cm: a bent black wood, thin iron claws at its end round a small coal. Fields for iron, wood and coal; the hand holds the origin."""
+    p = spline(((0, 0, -12), (0.4, 0.1, -2), (-0.6, 0, 9), (0.5, -0.2, 18), (0, 0, 27)), 50)
+    t = np.linspace(0, 1, 50)
+    wood = Field((-3.2, -3.2, -14), (3.2, 3.2, 29), 0.1)
+    wood.add(Tube(p, np.interp(t, (0, 0.35, 0.8, 1), (1.25, 1.15, 0.8, 1.15)) + 0.12 * np.sin(t * 47) * np.sin(t * 19)), 0.05)
+    wood.add(Ball((0, 0, -12), (1.6, 1.6, 1.4)), 0.4)
+    wound_round(wood, (1.3, 1.2), 0.3, -9, 5, 13)
+    iron = Field((-5, -5, 24), (5, 5, 41), 0.09)
+    iron.add(Cone((0, 0, 25), (0, 0, 27.6), 1.35, 1.75), 0.15)
+    for k in range(3):
+        a = np.radians(25 + 120 * k)
+        way = np.array((np.cos(a), np.sin(a), 0))
+        line = spline(np.array([way * r + (0, 0, 27 + h) for r, h in ((1.2, 0), (3.3, 2.4), (3.6, 6), (2.3, 9.6), (0.9, 12.4))]), 22)
+        iron.add(Tube(line, np.interp(np.linspace(0, 1, 22), (0, 0.4, 1), (0.9, 0.65, 0.06))), 0.3)
+    coal = Field((-3, -3, 28), (3, 3, 35), 0.1)
+    coal.add(Ball((0, 0, 31.4), (2.2, 2.0, 2.4)), 0.05)
+    coal.cut(Ball((2, 1, 33), 1.0), 0.25)
+    coal.cut(Ball((-1.6, -1.6, 30.4), 1.0), 0.25)
+    return iron, wood, coal
+
+
+def whip_grip():
+    """The whip's grip, 33 cm: leather wound round wood, iron at both ends. The hand holds the origin."""
+    iron = Field((-3.2, -3.2, -17), (3.2, 3.2, 17.5), 0.1)
+    iron.add(Ball((0, 0, -14.2), (2.1, 2.1, 1.9)), 0.1)
+    iron.add(Cone((0, 0, -13), (0, 0, -10.8), 1.7, 1.55), 0.3)
+    for z in (9.2, 12.4):
+        iron.add(Cone((0, 0, z), (0, 0, z + 1.3), 1.75, 1.6), 0.15)
+    iron.add(Cone((0, 0, 13.6), (0, 0, 16.8), 1.4, 0.8), 0.2)
+    grip = Field((-2.4, -2.4, -12), (2.4, 2.4, 14), 0.1)
+    grip.add(Tube(((0, 0, -11), (0, 0, 0), (0, 0, 13)), (1.25, 1.45, 1.2)), 0.05)
+    wound_round(grip, (1.25, 1.42, 1.25), 0.36, -10.4, 9, 14)
+    return iron, grip
+
+
 def gloved_hand(step=0.13):
     """A right hand closed around a grip along Z, its arm going away toward -X. Fields for the glove, the plates on it, and the sleeve."""
     glove = Field((-24, -7.5, -9.5), (8, 9, 9.5), step)

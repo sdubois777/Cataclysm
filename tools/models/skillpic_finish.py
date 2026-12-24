@@ -79,6 +79,19 @@ LOOKS = {
     "basic_spear": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 5, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
     "basic_staff": {"back": ({"tall": 0.12, "tongue": 0.03, "way": (-0.9, 0.35)},), "front": ({"tall": 0.05, "tongue": 0.018},), "ramp": fire.BLOOD, "smoke": {"tall": 0.42, "tongue": 0.09, "way": (-1.0, 0.3), "base": 0.4}, "sparks": 5, "spread": 0.35, "haze": (0.06, 0.007, 0.004)},
     "basic_sword": {"back": ({"tall": 0.04, "tongue": 0.014},), "sparks": 14, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
+    # Wand, Whip
+    "hex_of_cinders": {"back": ({"tall": 0.07, "tongue": 0.018},), "ramp": fire.BLOOD, "lit": (3.8, 0.75, 0.14), "sparks": 16, "spread": 0.5, "haze": (0.10, 0.009, 0.005)},
+    "malefice": {"back": ({"tall": 0.06, "tongue": 0.018},), "ramp": fire.BLOOD, "lit": (3.8, 0.75, 0.14), "line": 1.2, "sparks": 12, "spread": 0.45, "haze": (0.16, 0.013, 0.007)},
+    "anathema": {"back": ({"tall": 0.09, "tongue": 0.02},), "front": ({"tall": 0.05, "tongue": 0.016},), "ramp": fire.BLOOD, "lit": (3.8, 0.75, 0.14), "sparks": 12, "spread": 0.5, "haze": (0.09, 0.008, 0.005)},
+    "foul_wake": {"back": ({"tall": 0.13, "tongue": 0.03},), "front": ({"tall": 0.12, "tongue": 0.028},), "ramp": fire.BLOOD, "smoke": {"tall": 0.55, "tongue": 0.10, "base": 0.5}, "sparks": 8, "spread": 0.35, "haze": (0.08, 0.010, 0.006)},
+    "whisper_of_madness": {"back": ({"tall": 0.10, "tongue": 0.03},), "front": ({"tall": 0.07, "tongue": 0.025},), "ramp": fire.BLOOD, "lit": (2.6, 0.30, 0.10), "smoke": {"tall": 0.30, "tongue": 0.08}, "sparks": 0, "spread": 0.45, "haze": (0.10, 0.008, 0.006)},
+    "basic_wand": {"back": ({"tall": 0.05, "tongue": 0.016},), "ramp": fire.BLOOD, "lit": (3.6, 0.7, 0.13), "smoke": {"tall": 0.16, "tongue": 0.04, "way": (-0.8, 0.2)}, "sparks": 4, "spread": 0.35, "haze": (0.06, 0.008, 0.005)},
+    "coil_of_embers": {"back": ({"tall": 0.07, "tongue": 0.02},), "line": 1.2, "sparks": 34, "spread": 0.45, "haze": (0.12, 0.022, 0.007)},
+    "searing_lash": {"back": ({"tall": 0.07, "tongue": 0.02},), "line": 1.3, "sparks": 30, "spread": 0.45, "haze": (0.10, 0.020, 0.007)},
+    "the_gathering": {"back": ({"tall": 0.05, "tongue": 0.018},), "smoke": {"tall": 0.2, "tongue": 0.06}, "line": 1.1, "sparks": 30, "spread": 0.4, "haze": (0.10, 0.018, 0.007)},
+    "reel": {"back": ({"tall": 0.06, "tongue": 0.02},), "line": 1.3, "sparks": 24, "spread": 0.4, "haze": (0.10, 0.018, 0.007)},
+    "tether": {"back": ({"tall": 0.07, "tongue": 0.02},), "line": 1.1, "sparks": 20, "spread": 0.5, "haze": (0.10, 0.018, 0.007)},
+    "basic_whip": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 7, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
     "pall_of_ending": {"back": (), "front": (), "light": 1.1, "haze": (0.030, 0.060, 0.082), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
 }
 

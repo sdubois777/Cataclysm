@@ -159,7 +159,7 @@ def harrower():
     bitten = top_of(things, (-17.0, 0)) + (0, -2, -7)
     z_ = np.array((-0.62, -0.42, 0.42))
     grip = frame(z_, (0.42, 0.05, -0.85))
-    weapon(shapes.axe(), grip, bitten - grip @ np.array((12.5, 0, 43)) * 1.1, 1.1, bright=2.5, glow=lambda c: np.clip((c[:, 0] - 9.5) / 8, 0, 1) * 0.8)
+    weapon(shapes.axe(), grip, bitten - grip @ np.array((12.5, 0, 43)) * 1.1, 1.1, bright=2.5, glow=lambda c: np.clip((c[:, 0] - 12.5) / 7, 0, 1) * 0.6)
     s.fuel_tube(bitten + np.linspace(-1, 1, 12)[:, None] * (4.5, -1.0, 2.0) + (0, -6, 2), np.full(12, 0.9), front=0.85, line=0.25)
     light(bitten + (2, -11, 3), 2.4e4, 3)
     # THE HEAD'S OUTLINE stands out from the dark.
@@ -265,12 +265,21 @@ def blood_pyre():
     rng = np.random.default_rng(3)
     t = np.linspace(0, 1, 70)
     start = at + (3, -4, 5)
-    p = start + np.stack((4 + 60 * t, 0 * t - 2, 76 * t - 112 * t**2), 1)
-    wide = np.interp(t, (0, 0.12, 0.45, 0.8, 1), (1.6, 4.4, 7.4, 6.4, 4.0)) * (1 + 0.28 * noise(np.stack((t * 40, 0 * t, 0 * t), 1), 5, 3))
-    corners, faces, _ = tube_mesh(p, wide, 28)
-    corners = corners + 1.6 * noise(corners, 5.5, 8)[:, None] * (0.4, 0.4, 1)
+    p = start + np.stack((4 + 56 * t, 0 * t - 2, 78 * t - 112 * t**2), 1)
+    wide = np.interp(t, (0, 0.12, 0.45, 0.8, 1), (1.6, 4.4, 7.6, 6.8, 4.0))
     blood = wet_blood()
-    kit.new_mesh("blood", corners, faces).data.materials.append(blood)
+    # MANY STRANDS that part and come together again, so that dark shows between them, each swelling and thinning.
+    for k in range(11):
+        first, last = rng.uniform(0, 0.25), rng.uniform(0.72, 1.0)
+        q = np.linspace(first, last, 90)
+        about = np.stack([np.interp(q, t, p[:, i]) for i in range(3)], 1)
+        room = np.interp(q, t, wide)
+        turn_, off = rng.uniform(0, 2 * np.pi), rng.uniform(0.25, 1.0)
+        angle = turn_ + rng.uniform(3, 7) * q * rng.choice((-1, 1))
+        line = about + (room * off)[:, None] * np.stack((0.5 * np.cos(angle), 0.6 * np.cos(angle), np.sin(angle)), 1)
+        thick = rng.uniform(0.9, 2.3) * (1 + 0.75 * noise(np.stack((q * 60 + 9 * k, 0 * q, 0 * q), 1), 5, 3 + k)) * np.interp(q, (first, first + 0.1, last - 0.12, last), (0.15, 1, 0.9, 0.1))
+        corners, faces, _ = tube_mesh(line, np.maximum(thick, 0.12), 16)
+        kit.new_mesh("blood", corners, faces).data.materials.append(blood)
     for _ in range(9):
         i = int(rng.uniform(0.15, 0.9) * 69)
         way = np.array((rng.uniform(-0.2, 0.9), -0.3, rng.uniform(-1, 0.9)))
@@ -287,13 +296,13 @@ def blood_pyre():
     s.fuel_tube(p + np.stack((0 * t, 0 * t - 1, wide * 0.95), 1), 0.6 + 0 * t, back=0.75, line=0.45)
     # THE FIRE where it lands.
     land = p[-1]
-    for x, high in ((-9, 16), (-3, 34), (4, 40), (10, 22)):
+    for x, high in ((-6, 12), (-2, 30), (3, 38), (7, 18)):
         q = np.linspace(0, 1, 20)
-        s.fuel_tube(land + np.stack((x * (1 - 0.4 * q), 6 + 0 * q, -4 + high * q), 1), np.interp(q, (0, 0.5, 1), (5.5, 4.0, 1.0)), back=0.95)
-    s.fuel_tube(land + np.linspace(-1, 1, 12)[:, None] * (15, 0, 0) + (0, -3, -5), np.full(12, 2.2), back=0.8, front=0.8)
+        s.fuel_tube(land + np.stack((x * (1 - 0.4 * q), 6 + 0 * q, -4 + high * q), 1), np.interp(q, (0, 0.5, 1), (3.4, 2.4, 0.5)), back=0.75)
+    s.fuel_tube(land + np.linspace(-1, 1, 12)[:, None] * (11, 0, 0) + (0, -3, -5), np.full(12, 1.6), back=0.6, front=0.6)
     light(land + (0, -6, 8), 9e4, 6)
     s.lights(p[35], 80, 1.0, key=1.9)
-    s.straight_view(98, (start[0] + 26, 0, start[2] + 2))
+    s.straight_view(104, (start[0] + 29, 0, start[2] - 3))
 
 
 def martyrs_ember():
@@ -303,9 +312,9 @@ def martyrs_ember():
     middle = np.array((1.0, -25, 129.0))
     corners, faces = s.rock(rng, 6.2, (1.1, 0.8, 0.95))
     coal = kit.new_mesh("coal", corners + middle, faces, smooth=False)
-    coal.data.materials.append(s.charred(4.2, 26, 0.16, (0.05, 0.02, 0.012), (0.3, 0.1, 0.05), None, 0.68))
-    light(middle + (0, -9, 1), 7e4, 5)
-    light(middle + (0, 6, 8), 3e4, 4)
+    coal.data.materials.append(s.charred(4.2, 8, 0.14, (0.05, 0.016, 0.010), (0.34, 0.09, 0.04), None, 0.60))
+    light(middle + (0, -12, 1), 3.4e4, 5)
+    light(middle + (0, 6, 8), 2.4e4, 4)
     s.lights((0, 0, 135), 75, 0.35, key=0.55)
     s.straight_view(84, (0, 0, 137))
 
@@ -319,7 +328,7 @@ def living_pyre():
         s.known_there(thing, fuel_back=np.full(len(c), 0.95), fuel_front=0.60 * (rough > 0.30), hot=np.clip(0.15 + 0.7 * rough, 0, 0.8))
     for x in (-66, -44, 44, 66):
         q = np.linspace(0, 1, 20)
-        s.fuel_tube(np.stack((x * (1 - 0.1 * q), 30 + 0 * q, 2 + (70 - 0.5 * abs(x)) * q), 1), np.full(20, 8.0), back=0.9)
+        s.fuel_tube(np.stack((x * (1 - 0.1 * q), 30 + 0 * q, 2 + (70 - 0.5 * abs(x)) * q), 1), np.interp(q, (0, 0.5, 1), (4.5, 3.5, 1.0)), back=0.75)
     s.lights((0, 0, 95), 130, 2.6, key=0.55)
     s.straight_view(204, (0, 0, 99), -5)
 
@@ -451,7 +460,7 @@ def infernal_plunge():
     for k in range(5):
         t = np.linspace(0, 1, 30)
         off = (k - 2) * 12.0
-        s.fuel_tube(np.stack((8 + off * (1 - 0.2 * t) + 6 * np.sin(2 * t + k) * t, 20 + 0 * t, 60 + 14 * abs(k - 2) + 230 * t), 1), np.interp(t, (0, 0.3, 1), (2.0, 7.0, 6.0)), back=0.95)
+        s.fuel_tube(np.stack((8 + off * (1 - 0.2 * t) + 6 * np.sin(2 * t + k) * t, 20 + 0 * t, 60 + 14 * abs(k - 2) + 230 * t), 1), np.interp(t, (0, 0.3, 1), (0.8, 2.6 - 0.5 * abs(k - 2), 0.6)), back=0.72)
     foot = np.array((14.0, -10.0))
 
     def hot(x, y, border):
@@ -509,7 +518,7 @@ def basic_axe():
     way = np.array((np.cos(a), -0.15, np.sin(a)))
     middle = np.array((-31.0, 0, 6))
     weapon(shapes.axe(), frame(way, (np.sin(a), 0.25, -np.cos(a))), middle, 1.0, bright=2.6)
-    for reach, wide in ((42, 1.9), (47, 2.6), (52, 1.7)):
+    for reach, wide in ((44, 2.6), (47.5, 3.2), (51, 2.4)):
         arc(middle + (0, 4, 0), reach, 52, -12, (0.2, wide), back=0.65, line=0.16)
     s.lights((0, 0, 0), 65, 0.4, key=1.6)
     s.straight_view(78, (-1, 0, 0))

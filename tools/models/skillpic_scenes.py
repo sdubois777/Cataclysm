@@ -849,7 +849,8 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     import skillpic_demonic
     import skillpic_demonic_b
-    pictures = PICTURES | skillpic_demonic.PICTURES | skillpic_demonic_b.PICTURES
+    import skillpic_demonic_c
+    pictures = PICTURES | skillpic_demonic.PICTURES | skillpic_demonic_b.PICTURES | skillpic_demonic_c.PICTURES
     for name in names:
         kit.fresh_scene()
         kit.use_graphics_card(int(samples))
