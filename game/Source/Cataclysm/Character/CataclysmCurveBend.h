@@ -46,6 +46,14 @@ struct FCataclysmCurveBend
 		{
 			return;
 		}
+		// AFTER A PAUSE IT BEGINS ANEW. Nobody calls this while the creature stands or bites and no bend is left to be seen, and how far it turned in
+		// all that time is not one frame's turn: its back would whip aside as it runs on.
+		if (Share <= 0.0f)
+		{
+			bWatching = false;
+			Rate = 0.0f;
+			Were.Reset();
+		}
 		const float Turns = bWatching ? FMath::FindDeltaAngleDegrees(LastYaw, YawDegrees) / Seconds : 0.0f;
 		bWatching = true;
 		LastYaw = YawDegrees;

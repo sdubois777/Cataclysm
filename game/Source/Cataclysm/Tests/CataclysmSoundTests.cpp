@@ -13,6 +13,7 @@
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGunnerCharacter.h"
+#include "Character/CataclysmHellhoundBodies.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
@@ -507,7 +508,18 @@ bool FCataclysmSoundVoiceTest::RunTest(const FString&)
 		InTheTable += Cue.Bus == ECataclysmSoundBus::Voice ? 1 : 0;
 	}
 	TestEqual(TEXT("every voice in the table belongs to one of these bodies"), Voices, InTheTable);
-	for (const TCHAR* Silent : {TEXT("/Game/Wraith/Mesh/SK_Wraith.SK_Wraith"), TEXT("/Game/ParagonGru/Body.Body"), TEXT("")})
+	// A BODY OF OUR OWN COMES FROM NO PACK. Every one that is to speak is asked for by the path it is worn from.
+	for (int32 Hound = 0; Hound < FCataclysmHellhoundBodies::Count; ++Hound)
+	{
+		const FString Mesh = FCataclysmHellhoundBodies::MeshPath(Hound);
+		for (const bool bDeath : {false, true})
+		{
+			const FCataclysmSoundCue* const Cue = FCataclysmSoundCues::VoiceFor(Mesh, bDeath);
+			TestEqual(FString::Printf(TEXT("**THE HOUND'S OWN BODIES KEEP ITS VOICE**: %s"), *Mesh), Cue ? FString(Cue->Name) : FString(TEXT("none")),
+					  FString(bDeath ? TEXT("Voice_Hellhound_Death") : TEXT("Voice_Hellhound_Attack")));
+		}
+	}
+	for (const TCHAR* Silent : {TEXT("/Game/Models/Imp/SK_Imp_1.SK_Imp_1"), TEXT("/Game/Wraith/Mesh/SK_Wraith.SK_Wraith"), TEXT("/Game/ParagonGru/Body.Body"), TEXT("")})
 	{
 		TestNull(*FString::Printf(TEXT("control: no voice for '%s'"), Silent), FCataclysmSoundCues::VoiceFor(Silent, true));
 	}

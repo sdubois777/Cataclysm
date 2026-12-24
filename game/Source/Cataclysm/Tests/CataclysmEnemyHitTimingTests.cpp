@@ -32,7 +32,7 @@
  *
  *   - nothing is dealt before the strike moment, and the whole blow after it,
  *     for the Brute, the Imp and the Abyssal Warden;
- *   - the Hellhound, whose bite could not be measured, still lands at once;
+ *   - the Hellhound's bite, which landed at once until 2026-12-24, waits too;
  *   - the Imp's two unmeasured swipes wait for the mean of its three measured;
  *   - a creature that dies, or is stunned, in the gap lands nothing;
  *   - a target that walks out of reach in the gap is missed, and a strike
