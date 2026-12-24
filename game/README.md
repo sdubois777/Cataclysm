@@ -135,13 +135,11 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Sixteen characters have art. Everything else is an engine primitive.** The
+- **Fifteen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
-  wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
-  Sevarog, and
-  the Corrupted Sentinel wears the siege lane minion from the Paragon
-  Minions pack. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
+  wears SM_Countess from the Paragon Countess pack, and the Gatekeeper wears
+  Sevarog. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
   Sparrow and Feng Mao, each in a skin the owner has still to confirm (slice 1a
   of the War creatures plan, 2026-12-10), and its Gunner, Diver and Centurion
   wear Murdock, Serath and Kwang the same way (slice 1b, the same day). The
@@ -155,8 +153,8 @@ by `git add` with no error and no warning. Guarded by
   2026-12-21). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
-  wear packs of their own, and the Imp, whose ten bodies are our own since
-  2026-12-23, are not in it, and nor are the graveyard's arch,
+  wear packs of their own, and the Imp and the Corrupted Sentinel, whose bodies
+  are our own since 2026-12-23, are not in it, and nor are the graveyard's arch,
   steps and bier or the soul ember, which are not characters. The
   training dummies are still primitive meshes from
   `/Engine/BasicShapes/`. **The Hellhound's mesh is two creatures**, a goblin

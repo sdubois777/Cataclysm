@@ -4,7 +4,12 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmEnemyController.h"
+#include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
@@ -14,6 +19,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
+#include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
 
 // WHAT THE TWO SHOTS ARE, as gameplay tags. Issue #666. See the header.
@@ -22,53 +28,53 @@ const TCHAR* ACataclysmCorruptedSentinelCharacter::SiegeBoltTags =
 const TCHAR* ACataclysmCorruptedSentinelCharacter::BrimstoneMortarTags =
 	TEXT("Type.Projectile, Type.Ranged");
 
-// THE SIEGE LANE MINION. The Imp is played by the MELEE lane minion out of the
-// same pack; they are separate meshes on separate skeletons, so the two
-// creatures share a folder and nothing else.
-const TCHAR* ACataclysmCorruptedSentinelCharacter::BodyMeshPath =
-	TEXT("/Game/ParagonMinions/Characters/Minions/Down_Minions/"
-		 "Meshes/Minion_Lane_Siege_Dawn.Minion_Lane_Siege_Dawn");
+const TCHAR* ACataclysmCorruptedSentinelCharacter::BodyMeshPath = TEXT("/Game/Models/Sentinel/SK_Sentinel.SK_Sentinel");
+const TCHAR* ACataclysmCorruptedSentinelCharacter::AnimationFolder = TEXT("/Game/Models/Sentinel/Clips");
 
-const TCHAR* ACataclysmCorruptedSentinelCharacter::AnimationFolder =
-	TEXT("/Game/ParagonMinions/Characters/Minions/Down_Minions/"
-		 "Animations/Siege");
+const TCHAR* ACataclysmCorruptedSentinelCharacter::WaitName = TEXT("Sentinel_Wait");
+const TCHAR* ACataclysmCorruptedSentinelCharacter::WalkName = TEXT("Sentinel_Walk");
+const TCHAR* ACataclysmCorruptedSentinelCharacter::AfraidName = TEXT("Sentinel_Afraid");
+const TCHAR* ACataclysmCorruptedSentinelCharacter::BoltName = TEXT("Sentinel_Bolt");
+const TCHAR* ACataclysmCorruptedSentinelCharacter::MortarName = TEXT("Sentinel_Mortar");
 
-// `Idle_Planted`, THE ROOTED IDLE, AND IT IS ONE POSE. 0.0333 seconds, which is
-// a single frame at 30 frames a second. The pack also ships `Idle` at 7.40
-// seconds, which is the creature standing still upright. Nothing plays it: nobody's
-// Sentinel never stands up, and one the player has taken stands up only to jog.
-const TCHAR* ACataclysmCorruptedSentinelCharacter::IdleAnimationName =
-	TEXT("Idle_Planted");
-
-// `Jog_Fwd_NonCombat`, THE STANDING JOG, FOR A SENTINEL THE PLAYER HAS TAKEN. Issue #2793: a thrall walks at its
-// commander's pace, and this is the one walking clip of the siege folder that is not a combat stance. Nobody's
-// Sentinel never walks, so it never plays it.
-const TCHAR* ACataclysmCorruptedSentinelCharacter::JogAnimationName =
-	TEXT("Jog_Fwd_NonCombat");
-
-// THE TWO ROOTED FIRING CLIPS, ALTERNATED. `game/docs/enemy-source-assets.md`
-// said before this creature was built that alternating them is what stops
-// continuous fire reading as one clip looping, and at 2.40 seconds played into a
-// 2.00 second interval there is no gap between one shot and the next at all.
-const TCHAR* ACataclysmCorruptedSentinelCharacter::FireAnimationNames
-	[FireAnimationCount] = {
-	TEXT("Fire_Planted"),
-	TEXT("Fire_Planted_B"),
+const TCHAR* ACataclysmCorruptedSentinelCharacter::DeathAnimationNames[DeathAnimationCount] = {
+	TEXT("Sentinel_Death_Slumps"),
+	TEXT("Sentinel_Death_Backfires"),
+	TEXT("Sentinel_Death_Topples"),
 };
 
-// EIGHT DEATHS, THE MOST IN THE PROJECT. Measured 2026-08-20 at 0.6333, 0.4667,
-// 0.4667, 0.4333, 0.5000, 0.4667, 0.6667 and 0.7667 seconds, every one of them
-// well inside UCataclysmEnemyDeath::LongestCorpseSeconds.
-const TCHAR* ACataclysmCorruptedSentinelCharacter::DeathAnimationNames
-	[DeathAnimationCount] = {
-	TEXT("Death_A"), TEXT("Death_B"), TEXT("Death_C"), TEXT("Death_D"),
-	TEXT("Death_E"), TEXT("Death_F"), TEXT("Death_G"), TEXT("Death_H"),
-};
+namespace
+{
+	/** What it shows struck and held; the first four in the order `SetHitReactionClipsIn` takes them. */
+	const TCHAR* const SentinelHeldAndStruckNames[] = {
+		TEXT("Sentinel_Struck_Front"), TEXT("Sentinel_Struck_Back"), TEXT("Sentinel_Struck_Left"),
+		TEXT("Sentinel_Struck_Right"), TEXT("Sentinel_Stun"),		TEXT("Sentinel_Stunned"),
+		TEXT("Sentinel_Fall"),		   TEXT("Sentinel_Down"),		TEXT("Sentinel_GetUp"),
+	};
+}
 
-// WHERE THE CLIP PATH HELPER WENT. See the note in CataclysmImpCharacter.cpp:
-// an identical copy in an anonymous namespace in each of the two files broke the
-// build as soon as both landed in the same unity blob. It is now
-// ACataclysmEnemyCharacter::ClipPathIn.
+const FName ACataclysmCorruptedSentinelCharacter::MuzzleBone(TEXT("Muzzle"));
+const FName ACataclysmCorruptedSentinelCharacter::WarningNumber(TEXT("Warning"));
+const FName ACataclysmCorruptedSentinelCharacter::WarningLeftNumber(TEXT("WarningLeft"));
+
+TArray<FString> ACataclysmCorruptedSentinelCharacter::Files()
+{
+	TArray<FString> All = {BodyMeshPath};
+	const auto Add = [&All](const TCHAR* Name) { All.Add(ClipPathIn(AnimationFolder, Name)); };
+	for (const TCHAR* const Name : {WaitName, WalkName, AfraidName, BoltName, MortarName})
+	{
+		Add(Name);
+	}
+	for (const TCHAR* const Name : SentinelHeldAndStruckNames)
+	{
+		Add(Name);
+	}
+	for (const TCHAR* const Name : DeathAnimationNames)
+	{
+		Add(Name);
+	}
+	return All;
+}
 
 /**
  * Seconds between shots, for tuning one while playing.
@@ -77,10 +83,8 @@ static TAutoConsoleVariable<float> CVarSentinelAttackInterval(
 	TEXT("Cataclysm.Sentinel.AttackInterval"),
 	0.0f,
 	TEXT("Seconds between the Corrupted Sentinel's shots. 0 uses its designed "
-		 "2.0. Below about 1.0 the firing clip has to be played faster than the "
-		 "2.5 ceiling allows and is clamped, so one shot is still playing when "
-		 "the next begins. Remember that its telegraph is half its interval, so "
-		 "shortening this shortens the warning too."),
+		 "1.0. Below that the movement of one bolt is still playing when the next "
+		 "begins, and is cut short by it."),
 	ECVF_Default);
 
 /**
@@ -98,7 +102,7 @@ static TAutoConsoleVariable<float> CVarSentinelMortarCooldown(
 ACataclysmCorruptedSentinelCharacter::ACataclysmCorruptedSentinelCharacter()
 {
 	// UpdateLoopingAnimation RUNS FROM Tick and is what returns the mesh to its
-	// rooted pose after a shot.
+	// stand or its walk after a shot, and ShowTheWarning lights its mortar's warning.
 	PrimaryActorTick.bCanEverTick = true;
 
 	// UNDERSCORED, BECAUSE THAT IS WHAT THE TABLE'S ROW IS CALLED.
@@ -109,12 +113,10 @@ ACataclysmCorruptedSentinelCharacter::ACataclysmCorruptedSentinelCharacter()
 	// `UCataclysmCreaturePanel::UnnamedCreature`.
 	ArchetypeRow = TEXT("Corrupted_Sentinel");
 
-	// ITS FOUR HIT REACTIONS, front, back, left and right: the ROOTED ones, `_Planted`, because this creature only
-	// ever stands planted -- its idle is `Idle_Planted` and its shots `Fire_Planted`. The siege folder's unsuffixed
-	// four are the minion standing up, which this creature never does. A judgement. Issue #745.
+	// ITS FOUR HIT REACTIONS, front, back, left and right. Issue #745.
 	SetHitReactionClipsIn(AnimationFolder,
-		TEXT("HitReact_Front_Planted"), TEXT("HitReact_Back_Planted"), TEXT("HitReact_Left_Planted"),
-		TEXT("HitReact_Right_Planted"));
+		TEXT("Sentinel_Struck_Front"), TEXT("Sentinel_Struck_Back"), TEXT("Sentinel_Struck_Left"),
+		TEXT("Sentinel_Struck_Right"));
 
 	// ITS "MELEE REACH" IS ITS SHOT'S RANGE, AND THAT IS NOT A MISUSE.
 	// `ACataclysmEnemyController::Think` treats the reach as the distance at
@@ -149,6 +151,8 @@ void ACataclysmCorruptedSentinelCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	ResolveBody(/*bIncludeAnimation=*/true);
+	// KEPT, so that the next Sentinel finds them.
+	FCataclysmReadyAssets::LoadAhead(Files(), /*bWait=*/false);
 	UpdateLoopingAnimation();
 }
 
@@ -156,6 +160,7 @@ void ACataclysmCorruptedSentinelCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateLoopingAnimation();
+	ShowTheWarning();
 }
 
 float ACataclysmCorruptedSentinelCharacter::AttackIntervalSecondsInUse()
@@ -276,30 +281,17 @@ void ACataclysmCorruptedSentinelCharacter::BeginEnemyAbilityWindUp(
 		return;
 	}
 
-	// THE CLIP RUNS ACROSS THE WHOLE INTERVAL, NOT ACROSS THE WIND-UP, AND THIS
-	// CREATURE IS THE ONLY ONE LIKE THAT.
-	//
-	// Every other creature here compresses its wind-up clip into the telegraph,
-	// because the clip IS the wind-up and the attack lands as it ends. A firing
-	// animation is not shaped that way: it aims, fires, and recovers, so the
-	// shot leaves part way through and the rest is the creature settling.
-	//
-	// Issue #369 already decided what rate to play it at -- "an enemy's attack
-	// animation is played to fit its designed attack interval" -- which for 2.40
-	// seconds into 1.00 is 2.40 (1.20 into 2.00 until issue #2808). Passing the interval as the window is that
-	// decision, and it means the clip finishes exactly as the next shot begins.
-	//
-	// SO THE BOLT LEAVES HALF WAY THROUGH THE CLIP. The quick cast is 0.5
-	// seconds of a 1.0 second window (issue #2808: it was a 1.0 second wind-up
-	// in a 2.0 second window until then). **THE SHELL LEAVES AFTER THE CLIP HAS
-	// ENDED**: the mortar's wind-up is 1.26 seconds and the window is now 1.0.
-	// It left at 1.26 of a 2.0 second window before. **Whether the visible
-	// muzzle flash agrees with either is unknown**: issue #478 is that the
-	// release moment inside `Fire_Planted` has never been measured, and
-	// `tools/measure_sentinel_release.py` records two ways of measuring it that
-	// both failed their control. The bolt's timing was changed without it, by
-	// the ruling of 2026-11-21.
-	PlayFireAnimation();
+	// EACH AS IT WAS MADE: the shot leaves the barrel in it when the wind-up ends (`BoltLeavesAtSeconds`,
+	// `MortarLeavesAtSeconds`).
+	const bool bTheMortar = Index == BrimstoneMortarAbility;
+	PlayOneShot(bTheMortar ? MortarAnimation.Get() : BoltAnimation.Get());
+	bOwesAShot = true;
+	if (bTheMortar && bDressed && GetWorld())
+	{
+		WarningBeganAt = GetWorld()->GetTimeSeconds();
+		ShellLeftAt = WarningStoppedAt = -1.0;
+		WarningIs = 0.0f;
+	}
 }
 
 void ACataclysmCorruptedSentinelCharacter::UseEnemyAbility(
@@ -309,14 +301,19 @@ void ACataclysmCorruptedSentinelCharacter::UseEnemyAbility(
 	{
 		return;
 	}
+	bOwesAShot = false;
 
-	// FROM THE MIDDLE OF THE CREATURE, WHICH IS A KNOWN APPROXIMATION. The Brute
-	// fires from the bone its rock hangs off, because issue #454 found a rock
-	// appearing at its waist while the animation threw it overhead. The same
-	// question is open here and cannot be answered yet: issue #478 could not
-	// even establish which bone carries this creature's muzzle, because three of
-	// the four weapon bones are not animated by its firing clips at all.
+	// FROM THE MIDDLE OF THE CREATURE, WHICH IS THE RULE: there it begins to fly and to strike. IT IS SEEN TO COME OUT OF THE
+	// BARREL and draws in to its own line within the first metres (`ACataclysmProjectile::IsDrawnFrom`).
 	const FVector From = GetActorLocation();
+	const auto SeenFromTheBarrel = [this](float WithinCm)
+	{
+		const USkeletalMeshComponent* const Figure = GetMesh();
+		if (LastShotFired && bDressed && Figure && Figure->DoesSocketExist(MuzzleBone))
+		{
+			LastShotFired->IsDrawnFrom(Figure->GetSocketLocation(MuzzleBone), WithinCm);
+		}
+	};
 
 	// WHAT EACH SHOT IS, from the header's two tag lists. Issue #666. Until then
 	// every enemy projectile but the Brute's rock was fired with no tags, so a hit
@@ -342,6 +339,7 @@ void ACataclysmCorruptedSentinelCharacter::UseEnemyAbility(
 			SiegeBoltDamagePercent, BoltTags, /*bInBurns=*/false,
 			/*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
 			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
+		SeenFromTheBarrel(/*WithinCm=*/250.0f);
 		return;
 	}
 
@@ -357,6 +355,12 @@ void ACataclysmCorruptedSentinelCharacter::UseEnemyAbility(
 			BrimstoneMortarPierce, /*bInReturns=*/false,
 			BrimstoneMortarDamagePercent, MortarTags, /*bInBurns=*/false,
 			/*InBodyMesh=*/nullptr, BrimstoneMortarFlightSecondsFor(AimedAt));
+		// THE SHELL OVER A LONGER WAY, for the barrel's mouth is 3.4 m up as it fires.
+		SeenFromTheBarrel(/*WithinCm=*/500.0f);
+		if (WarningBeganAt >= 0.0)
+		{
+			ShellLeftAt = GetWorld()->GetTimeSeconds();
+		}
 		return;
 	}
 }
@@ -377,35 +381,101 @@ float ACataclysmCorruptedSentinelCharacter::BrimstoneMortarFlightSecondsFor(
 		static_cast<float>(FVector::Dist2D(GetActorLocation(), LandsAt)));
 }
 
-float ACataclysmCorruptedSentinelCharacter::FirePlayRate()
+bool ACataclysmCorruptedSentinelCharacter::IsLoading(bool bTheMortar) const
 {
-	const float Interval = AttackIntervalSecondsInUse();
-	if (Interval <= 0.0f)
-	{
-		return 1.0f;
-	}
-
-	// NEVER SLOWER THAN AUTHORED, ONLY FASTER. The same rule every creature
-	// here uses. 2.40 seconds into a 1.00 second interval is 2.40, under the 2.5
-	// ceiling; it was 1.20 into 2.00 until issue #2808.
-	return FMath::Clamp(FMath::Max(1.0f, FireAnimationSeconds / Interval),
-						MinimumPlayRate, MaximumPlayRate);
+	const ACataclysmEnemyController* const Brain = Cast<ACataclysmEnemyController>(GetController());
+	return Brain && (bTheMortar ? Brain->WindingUpAbility == BrimstoneMortarAbility : Brain->WindingUpAbility != INDEX_NONE);
 }
 
-void ACataclysmCorruptedSentinelCharacter::PlayFireAnimation()
+void ACataclysmCorruptedSentinelCharacter::ShowTheWarning()
 {
-	if (FireAnimations.IsEmpty())
+	const UWorld* const World = GetWorld();
+	USkeletalMeshComponent* const Figure = GetMesh();
+	if (WarningBeganAt < 0.0 || !World || !Figure)
 	{
 		return;
 	}
+	const double Now = World->GetTimeSeconds();
+	float Left = 1.0f;
+	bool bOver = false;
+	if (ShellLeftAt >= 0.0)
+	{
+		// THE SHOT IS OUT: all of it dies down together.
+		WarningIs = 1.0f;
+		Left = FMath::Clamp(1.0f - static_cast<float>(Now - ShellLeftAt - WarningStaysSeconds) / WarningDiesSeconds, 0.0f, 1.0f);
+		bOver = Left <= 0.0f;
+	}
+	else if (WarningStoppedAt < 0.0 && !UCataclysmSkillEffects::IsDead(this) && IsLoading(/*bTheMortar=*/true))
+	{
+		WarningIs = FMath::Clamp(static_cast<float>(Now - WarningBeganAt) / BrimstoneMortarWindUpSeconds, 0.0f, 1.0f);
+	}
+	else
+	{
+		// STUNNED, SILENCED OR DEAD BEFORE THE SHOT: the light goes back the way it came, from wherever it was.
+		if (WarningStoppedAt < 0.0)
+		{
+			WarningStoppedAt = Now;
+		}
+		const float Since = static_cast<float>(Now - WarningStoppedAt) / WarningGoesBackSeconds;
+		bOver = Since >= 1.0f;
+		FCataclysmMinionBodies::TellTheMaterials(*Figure, WarningNumber, bOver ? 0.0f : WarningIs * (1.0f - Since));
+	}
+	if (WarningStoppedAt < 0.0)
+	{
+		FCataclysmMinionBodies::TellTheMaterials(*Figure, WarningNumber, bOver ? 0.0f : WarningIs);
+		FCataclysmMinionBodies::TellTheMaterials(*Figure, WarningLeftNumber, bOver ? 1.0f : Left);
+	}
+	if (bOver)
+	{
+		WarningBeganAt = ShellLeftAt = WarningStoppedAt = -1.0;
+		WarningIs = 0.0f;
+		GetWorldTimerManager().ClearTimer(WarningAfterDeath);
+	}
+}
 
-	// ALTERNATED RATHER THAN DRAWN. Two clips drawn at random repeat about half
-	// the time, which is exactly the "one clip looping" the pack's two firing
-	// clips exist to avoid.
-	const int32 Index = NextFireAnimation % FireAnimations.Num();
-	NextFireAnimation = (NextFireAnimation + 1) % FireAnimations.Num();
+void ACataclysmCorruptedSentinelCharacter::HandleDeath()
+{
+	Super::HandleDeath();
+	if (!bDressed || !GetWorld() || !GetMesh() || !UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	if (DiedWith)
+	{
+		FCataclysmMinionBodies::ItsGlowGoesOut(*GetMesh(), DiedWith->GetPlayLength());
+	}
+	if (WarningBeganAt >= 0.0)
+	{
+		// NOTHING OF A DEAD CREATURE RUNS EVERY FRAME, and the light is not to stay where it was.
+		GetWorldTimerManager().SetTimer(WarningAfterDeath, this, &ACataclysmCorruptedSentinelCharacter::ShowTheWarning, 0.02f,
+										/*bLoop=*/true);
+	}
+}
 
-	PlayOneShot(FireAnimations[Index].Get(), AttackIntervalSecondsInUse());
+float ACataclysmCorruptedSentinelCharacter::SeenHeightCm() const
+{
+	return bDressed ? BarHangsOverCm : 0.0f;
+}
+
+bool ACataclysmCorruptedSentinelCharacter::ShowItHeld()
+{
+	if (!bDressed)
+	{
+		return false;
+	}
+	const bool bWas = Held.IsShown();
+	const bool bIs = Held.Show(*this, IdleAnimation, IsPlayingAOneShot(),
+		[this](UAnimSequence* Once, UAnimSequence* Loop)
+		{
+			UCataclysmCreatureAnimInstance::PlayLoop(GetMesh(), Loop, /*bLooping=*/true);
+			PlayOneShot(Once);
+			CurrentLoopingAnimation = Loop;
+		});
+	if (bWas && !bIs)
+	{
+		CurrentLoopingAnimation = nullptr;
+	}
+	return bIs;
 }
 
 void ACataclysmCorruptedSentinelCharacter::UpdateLoopingAnimation()
@@ -417,43 +487,59 @@ void ACataclysmCorruptedSentinelCharacter::UpdateLoopingAnimation()
 
 	const UWorld* World = GetWorld();
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (!World || !MeshComponent)
+	if (!World || !MeshComponent || ShowItHeld())
 	{
 		return;
 	}
+
+	// FASTER ACROSS THE GROUND THAN THE THRESHOLD, from its own velocity as every other creature here chooses.
+	const bool bWalking = GetVelocity().Size2D() > WalkingThresholdCmPerSecond;
 
 	// A ONE-SHOT KEEPS THE MESH UNTIL IT ENDS. Its end is recorded rather than
 	// asked of the component, because a single-node instance reports its own
 	// position and not whether the caller considers it finished.
-	if (World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	if (IsPlayingAOneShot())
 	{
-		return;
+		// BUT NOT WHAT IS LEFT OF A SHOT ONCE IT WALKS: the shell's movement goes on for a second after the shell, and its paws
+		// would slide. AND NOT A SHOT THAT WAS STOPPED: it would be seen to fire, and nothing would leave the barrel.
+		const bool bAShot = LastPlayedAnimation && (LastPlayedAnimation == BoltAnimation || LastPlayedAnimation == MortarAnimation);
+		if (!bAShot || IsLoading(/*bTheMortar=*/false) || (!bWalking && !bOwesAShot))
+		{
+			return;
+		}
+		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent, BlendSeconds);
+		OneShotEndsAtSeconds = 0.0f;
+		bOwesAShot = false;
 	}
 
-	// STANDING ROOTED, OR JOGGING WHILE IT WALKS, chosen from its own velocity as every other creature here chooses.
-	// Until issue #2793 there was only the rooted pose; a Sentinel the player has taken walks at its commander's pace,
-	// and since the owner's "Walk everywhere" of 2026-11-27 nobody's walks too, toward a player it has noticed. NO UNROOTING CLIP BETWEEN THE TWO, a
-	// judgement of 2026-11-20: `PlantedExit` and `PlantedIntro` are in the pack and are not played.
-	const bool bWalking = GetVelocity().Size2D() > WalkingThresholdCmPerSecond;
 	UAnimSequence* Wanted = (bWalking && JogAnimation) ? JogAnimation.Get() : IdleAnimation.Get();
-	if (!Wanted || Wanted == CurrentLoopingAnimation)
+	FVector FledFrom;
+	if (bWalking && AfraidClip && UCataclysmFear::FleeSourceOf(this, FledFrom))
+	{
+		Wanted = AfraidClip;
+	}
+	if (!Wanted)
 	{
 		return;
 	}
 
-	CurrentLoopingAnimation = Wanted;
-
-	// LOOPED, EVEN THOUGH THE ROOTED POSE IS ONE FRAME. A single pose played once holds that
-	// pose anyway, and looping it costs nothing and means the branch does not
-	// have to know how long the clip is.
-	//
-	// THE JOG AT AN UNMEASURED 1.0, as `UnmeasuredJogPlayRate` records. Issue #2793.
-	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true,
-											 Wanted == JogAnimation ? UnmeasuredJogPlayRate : 1.0f);
+	// AT THE RATE FOR THE SPEED IT WALKS AT, which is its designed speed unless a commander or a charge gives it another. Issue
+	// #2793 and #2809.
+	const float Rate = bWalking ? JogPlayRateAtItsWalkingSpeed(WalkPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+															   MaximumPlayRate)
+								: 1.0f;
+	if (Wanted != CurrentLoopingAnimation)
+	{
+		CurrentLoopingAnimation = Wanted;
+		UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, Rate);
+	}
+	else if (bWalking && (bWalkSpeedFollowsACommander || IsCharging()))
+	{
+		UCataclysmCreatureAnimInstance::SetLoopPlayRate(MeshComponent, Rate);
+	}
 }
 
-float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation,
-													    float HoldSeconds)
+float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH, so the flinch is over. Issue #745, ruled 2026-11-02 (a).
 	ForgetFlinch();
@@ -466,19 +552,8 @@ float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation
 		return 0.0f;
 	}
 
-	const float Length = Animation->GetPlayLength();
-	if (Length <= 0.0f)
-	{
-		return 0.0f;
-	}
-
-	const float Hold = HoldSeconds > 0.0f ? HoldSeconds : Length;
-	const float Rate = FMath::Clamp(FMath::Max(1.0f, Length / Hold),
-									MinimumPlayRate, MaximumPlayRate);
-
-	// INTO THE SLOT OVER THE ROOTED POSE, issue #2976: its planted shots (`Fire_Planted`, `Fire_Planted_B`) and its hit
-	// reactions are additive clips, which single-node play showed on the reference pose.
-	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	// INTO THE SLOT OVER THE LOOP, issue #2976.
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, /*PlayRate=*/1.0f);
 	if (Seconds <= 0.0f)
 	{
 		return 0.0f;
@@ -489,7 +564,7 @@ float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
 	}
 
-	// CLEARED SO THE ROOTED POSE IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation
+	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation
 	// only acts on a change.
 	CurrentLoopingAnimation = nullptr;
 
@@ -505,7 +580,7 @@ bool ACataclysmCorruptedSentinelCharacter::IsPlayingAOneShot() const
 
 float ACataclysmCorruptedSentinelCharacter::PlayFlinchClip(UAnimSequence* Clip)
 {
-	// AT ITS AUTHORED SPEED, and `UpdateLoopingAnimation` puts the rooted pose back when it ends. Issue #745.
+	// AT ITS AUTHORED SPEED, and `UpdateLoopingAnimation` puts its stand or its walk back when it ends. Issue #745.
 	return PlayOneShot(Clip);
 }
 
@@ -522,38 +597,37 @@ bool ACataclysmCorruptedSentinelCharacter::ResolveBody(bool bIncludeAnimation)
 	if (!Body)
 	{
 		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
-			TEXT("Corrupted Sentinel art not found at %s, so it is keeping the "
-				 "placeholder cylinder. This is expected without the Paragon "
-				 "Minions pack; see game/docs/enemy-source-assets.md."),
+			TEXT("Corrupted Sentinel body not found at %s, so it is keeping the placeholder cylinder. Its files are made by "
+				 "tools/models/sentinel_models.py and brought in by tools/models/sentinel_import.py."),
 			BodyMeshPath);
 		return false;
 	}
+	bDressed = true;
 
 	MeshComponent->SetSkeletalMesh(Body);
 
-	// FEET ON THE CAPSULE BOTTOM, AND THE ENGINE'S YAW for a character mesh,
-	// which face -Y while the actor faces +X.
+	// FEET ON THE CAPSULE BOTTOM, ITS CHEST OVER THE MIDDLE, AND THE ENGINE'S YAW: the body faces +Y in its file while the actor
+	// faces +X.
 	MeshComponent->SetRelativeLocationAndRotation(
-		FVector(0.0f, 0.0f, -SentinelCapsuleHalfHeight),
+		FVector(-BodyLiesBackCm, 0.0f, -SentinelCapsuleHalfHeight),
 		FRotator(0.0f, -90.0f, 0.0f));
 
 	if (bIncludeAnimation)
 	{
-		IdleAnimation = Cast<UAnimSequence>(
-			FSoftObjectPath(ClipPathIn(AnimationFolder, IdleAnimationName))
-				.TryLoad());
-
-		// AND THE STANDING JOG, FOR A SENTINEL THE PLAYER HAS TAKEN. Issue #2793. Its absence is not reported below:
-		// nobody's Sentinel never plays it, and a taken one without it stands in its rooted pose as it walks.
-		JogAnimation = Cast<UAnimSequence>(
-			FSoftObjectPath(ClipPathIn(AnimationFolder, JogAnimationName)).TryLoad());
-
-		FireAnimations.Reset();
-		for (const TCHAR* Name : FireAnimationNames)
+		const auto Load = [](const TCHAR* Name)
 		{
-			FireAnimations.Add(Cast<UAnimSequence>(
-				FSoftObjectPath(ClipPathIn(AnimationFolder, Name)).TryLoad()));
-		}
+			return Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, Name)).TryLoad());
+		};
+		IdleAnimation = Load(WaitName);
+		JogAnimation = Load(WalkName);
+		AfraidClip = Load(AfraidName);
+		BoltAnimation = Load(BoltName);
+		MortarAnimation = Load(MortarName);
+		Held.Stun = Load(TEXT("Sentinel_Stun"));
+		Held.Stunned = Load(TEXT("Sentinel_Stunned"));
+		Held.Fall = Load(TEXT("Sentinel_Fall"));
+		Held.Down = Load(TEXT("Sentinel_Down"));
+		Held.GetUp = Load(TEXT("Sentinel_GetUp"));
 
 		// A NULL ENTRY IS KEPT rather than skipped, for the reason
 		// ACataclysmEnemyCharacter::PlayDeathAnimation gives: dropping one would
@@ -561,31 +635,25 @@ bool ACataclysmCorruptedSentinelCharacter::ResolveBody(bool bIncludeAnimation)
 		DeathAnimations.Reset();
 		for (const TCHAR* Name : DeathAnimationNames)
 		{
-			DeathAnimations.Add(Cast<UAnimSequence>(
-				FSoftObjectPath(ClipPathIn(AnimationFolder, Name)).TryLoad()));
+			DeathAnimations.Add(Load(Name));
 		}
 
 		// AND THE FOUR HIT REACTIONS, the same way. Issue #745.
 		LoadHitReactionClips();
 
-		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: its shots and hit reactions are additive. Issue #2976.
-		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
-
-		int32 ShotsFound = 0;
-		for (const TObjectPtr<UAnimSequence>& Clip : FireAnimations)
+		// THROUGH `UCataclysmCreatureAnimInstance`, which blends a shot over the loop and one loop into the next. Issue #2976.
+		if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
 		{
-			ShotsFound += Clip ? 1 : 0;
+			Plays->LoopBlendSeconds = BlendSeconds;
 		}
 
-		if (!IdleAnimation || ShotsFound == 0)
+		if (!IdleAnimation || !JogAnimation || !BoltAnimation || !MortarAnimation)
 		{
 			UE_LOG(LogCataclysm, Warning,
-				TEXT("Corrupted Sentinel animations missing: rooted idle %s, %d "
-					 "of %d firing clips. It will shoot with nothing to show "
-					 "for it. This is expected without the Paragon Minions "
-					 "pack."),
-				IdleAnimation ? TEXT("found") : TEXT("MISSING"),
-				ShotsFound, FireAnimationCount);
+				TEXT("Corrupted Sentinel movements missing: standing %s, walking %s, its bolt %s, its mortar %s. It will fight "
+					 "with nothing to show for it."),
+				IdleAnimation ? TEXT("found") : TEXT("MISSING"), JogAnimation ? TEXT("found") : TEXT("MISSING"),
+				BoltAnimation ? TEXT("found") : TEXT("MISSING"), MortarAnimation ? TEXT("found") : TEXT("MISSING"));
 		}
 	}
 

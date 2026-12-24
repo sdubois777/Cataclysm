@@ -26,7 +26,7 @@ as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`Par
 1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three, and slice 1b the other three.
 
 The Void's Cataclysm boss, the Void Nexus, wears `ParagonMinions/Characters/Minions/Prime_Helix`, a golem of the Minions
-pack that also dresses the Corrupted Sentinel (the owner's pick of 2026-12-21, "larger, black and purple"):
+pack that also dressed the Corrupted Sentinel until 2026-12-23 (the owner's pick of 2026-12-21, "larger, black and purple"):
 the mesh `Meshes/Prime_Helix` and, in `Animations`, the clips `Idle`, `Death`, `Attack_Special_1`, `_2` and `_3`,
 `Primary_Fire`, `Spawn` and `Hitreact_Fwd`, `_Bwd`, `_Left` and `_Right`. Its material folder holds three materials, which
 the game tints through their own parameters. The metal of its limbs is a fixed number in `M_Prime_Helix_Limbs_02`, so the
@@ -70,7 +70,7 @@ lengths, read in the editor on 2026-12-11.
 | Enemy | Skeletal mesh | Triangles | Bones |
 |---|---|:-:|:-:|
 | The Imp | `SK_Imp_1` to `SK_Imp_10`, our own, under `Models/Imp` | 7,540 to 7,730 | 31 |
-| The Corrupted Sentinel | `Minion_Lane_Siege_Dawn` | 10,379 | 39 |
+| The Corrupted Sentinel | `SK_Sentinel`, our own, under `Models/Sentinel` | 19,898 | 37 |
 | The Brute | `Rampage` | 52,174 | 207 |
 | The Succubus | `SM_Countess` | 78,957 | 126 |
 | The Abyssal Warden | `GruxMolten` | 82,225 | 96 |
@@ -138,7 +138,7 @@ of the 28 files exists there.
 | The Brute | `ParagonRampage/Characters/Heroes/Rampage/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 | The Abyssal Warden | `ParagonGrux/Characters/Heroes/Grux/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 | The Imp | `Models/Imp/Clips` | `Imp_Struck_Front` | `Imp_Struck_Back` | `Imp_Struck_Left` | `Imp_Struck_Right` |
-| The Corrupted Sentinel | `ParagonMinions/Characters/Minions/Down_Minions/Animations/Siege` | `HitReact_Front_Planted` | `HitReact_Back_Planted` | `HitReact_Left_Planted` | `HitReact_Right_Planted` |
+| The Corrupted Sentinel | `Models/Sentinel/Clips` | `Sentinel_Struck_Front` | `Sentinel_Struck_Back` | `Sentinel_Struck_Left` | `Sentinel_Struck_Right` |
 | The Hellhound | `ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations` | `IggyScorch_HitReact_Front` | `IggyScorch_HitReact_Back` | `IggyScorch_HitReact_Left` | `IggyScorch_HitReact_Right` |
 | The Gatekeeper | `ParagonSevarog/Characters/Heroes/Sevarog/Animations` | `Hitreact_Front` | `Hitreact_Back` | `Hitreact_Left` | `Hitreact_Right` |
 | The Succubus | `ParagonCountess/Characters/Heroes/Countess/Animations` | `Hitreact_Fwd` | `Hitreact_Bwd` | `Hitreact_Left` | `Hitreact_Right` |
@@ -163,7 +163,7 @@ its own length, which is the only limit on how often a creature flinches.
 | The Brute | 0.8667 | 0.8667 | 0.8667 | 0.8667 |
 | The Abyssal Warden | 0.8667 | 0.8667 | 0.8667 | 0.8667 |
 | The Imp | 0.33 | 0.33 | 0.33 | 0.33 |
-| The Corrupted Sentinel | 0.8000 | 0.8000 | 0.8000 | 0.8000 |
+| The Corrupted Sentinel | 0.40 | 0.40 | 0.40 | 0.40 |
 | The Hellhound | 0.8333 | 1.3333 | 0.8333 | 0.8333 |
 | The Gatekeeper | 1.7667 | 1.9000 | 1.9667 | 1.5667 |
 | The Succubus | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
@@ -181,12 +181,6 @@ its own length, which is the only limit on how often a creature flinches.
 3.0 second attack interval. A boss struck steadily would spend most of the
 time between its attacks flinching. Nothing refuses it, because the rulings name
 no exception for a boss; it is the first thing to look at in play.
-
-**The Corrupted Sentinel's are the `_Planted` four, a judgement.** Its siege
-folder has both: the unsuffixed four are the minion standing, and this creature
-never stands -- its idle is `Idle_Planted` and its shots `Fire_Planted` and
-`Fire_Planted_B`. The folder's `HitReact_Front_A` is a second front clip and is
-not used.
 
 **The Succubus's `Fwd` and `Bwd` are read as front and back**, the way the
 other packs' `Front` and `Back` read. Whether the Countess pack means "struck
@@ -213,7 +207,7 @@ Height and the authored physics shapes are the trustworthy numbers.
 | Enemy | Mesh height | Reference-pose X | Reference-pose Y |
 |---|:-:|:-:|:-:|
 | The Imp, until 2026-12-23 | 175.9 cm | 129.7 | 174.2 |
-| The Corrupted Sentinel | 196.2 cm | 155.9 | 211.1 |
+| The Corrupted Sentinel, until 2026-12-23 | 196.2 cm | 155.9 | 211.1 |
 | The Succubus | 180.8 cm | 112.3 | 89.7 |
 | The Hellhound | 212.5 cm | 81.0 | 225.2 |
 | The Brute | 221.2 cm | 347.3 | 185.5 |
@@ -277,7 +271,7 @@ being sped up, and the creature starts an attack it has not finished.
 |---|:-:|---|:-:|:-:|---|
 | Imp | 0.9 s | `Imp_Swipe_1` | 0.80 s | 1.00 | Passes as made |
 | Voidling | 0.9 s | `Attack_A_SetA` | 0.80 s | 1.00 | Passes as authored |
-| Corrupted Sentinel | 1.0 s | `Fire_Planted` | 2.40 s | **2.40** | Passes, sped up, under the 2.50 ceiling |
+| Corrupted Sentinel | 1.0 s | `Sentinel_Bolt` | 1.00 s | 1.00 | Passes as made, with nothing to spare |
 | Succubus | 1.0 s | `Primary_Attack_Normal` | 0.90 s | 1.00 | Passes as authored, by 0.10 s |
 | Lich | 1.0 s | `Anim_Attack4_Lich` | 1.00 s | 1.00 | Passes as authored, with nothing to spare |
 | Archer | 1.0 s | `Primary_Fire_Fast` | 0.60 s | 1.00 | Passes as authored |
@@ -293,29 +287,13 @@ being sped up, and the creature starts an attack it has not finished.
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
 
-**The Corrupted Sentinel is the only one of the seven Demonic enemies that needs any compression,
-and since issue #2808 it needs 2.40.** Death's Wraith needs 1.34: its two scythe swings,
-`Scythe_Attack2` and `Scythe_Attack5`, are 1.67 seconds each against a 1.25 second interval. Its two rooted firing clips are both 2.40
-seconds, and its interval has been 1.0 second since 2026-11-21, when the owner
-asked for its bolt every second ("a basic attack sort of thing"); the
-coordinating session accepted the faster rate the same day. Until then the
-interval was 2.0 and the rate 1.20, the gentlest scaling in the project. The pack
-has nothing shorter — its unrooted alternatives are 2.80. The Succubus's interval
-went from 2.6 to 1.0 on the same day; its 0.90 second clip still fits as authored. For comparison the Brute
+**None of the seven Demonic enemies needs any compression** since the Corrupted Sentinel has movements of its own
+(2026-12-23): its bolt runs for one second and leaves the barrel half a second in, as its wind-up ends. The art pack's clip
+it played until then was 2.40 seconds long and ran at 2.40 (1.20 until issue #2808 made its interval one second), and when
+the shot left the barrel in it was never measured, which was issue #478. Death's Wraith needs 1.34: its two scythe swings,
+`Scythe_Attack2` and `Scythe_Attack5`, are 1.67 seconds each against a 1.25 second interval. For comparison the Brute
 plays its walk at 1.11, its chase at 0.94 and its rip-and-throw montage at 1.00
 (1.67 until issue #416 made that attack's wind-up as long as its animation).
-
-**There is no gap between one shot and the next.** 2.40 ÷ 2.40 is exactly
-1.00, so the clip finishes as the next one starts (2.40 ÷ 1.20 = 2.00 before). The pack ships two rooted
-firing clips, `Fire_Planted` and `Fire_Planted_B`, and alternating them is what
-stops continuous fire reading as one clip looping. The Brute's fifth of a second
-of gap is not a designed margin to match: its clip happens to be 1.0 seconds
-against a 1.2 second interval.
-
-**Where the shot leaves the barrel inside `Fire_Planted` has not been measured**,
-so nothing yet lines the release up with the end of the telegraph's wind-up. That
-is the same gap this document records for every enemy below, and for the Sentinel
-it is issue #478.
 
 **The clip the Brute actually plays is not the shortest one, and it is longer
 than this table's figure.** The column above records the shortest usable attack
@@ -379,10 +357,11 @@ least as strongly as `Fire_Planted`.
 | **Corrupted Sentinel** | **526 cm/s** | `PlantedIntro` | **674 cm/s** | **FAILS: the clip that fires nothing moves faster** |
 
 **The Corrupted Sentinel cannot be measured this way and no figure for it is
-recorded below.** It is planted, so its hands barely move, and the intro clip
-that roots it moves them more than the firing clip does. That is the third method
-to fail on this creature; issue
-[#478](https://github.com/sdubois777/Cataclysm/issues/478) carries the other two.
+recorded below.** Its art pack's body was planted, so its hands barely moved, and the intro clip
+that rooted it moved them more than the firing clip did. That was the third method
+to fail on that body; issue
+[#478](https://github.com/sdubois777/Cataclysm/issues/478) carries the other two. **It is no longer worn**: since
+2026-12-23 the Sentinel's own movements state when each shot leaves the barrel, and the two rows below are the pack's.
 
 ### The measurements
 
@@ -453,10 +432,10 @@ Compel), which lands wherever the target stands, as it always did.
 0.276 s, which is a judgement and not a measurement: the three measured swipes
 connect within 0.066 s of one another.
 
-**And two creatures have no answer at all**, because their strike moment could
+**And one creature has no answer at all**, because its strike moment could
 not be measured: the Hellhound, whose bite still deals its damage at once, as
-before -- `MaulStrikeSeconds` is zero until the clip is read -- and the Corrupted
-Sentinel, which is the only one of the seven that fails the control outright.
+before -- `MaulStrikeSeconds` is zero until the clip is read. The Corrupted
+Sentinel was the other until it was given movements of its own on 2026-12-23.
 
 **Re-run the measurement after importing or replacing any of these:**
 
@@ -787,96 +766,35 @@ resulting person-sized imp reads as a swarm.
 The mesh has **one material slot**, `M00_Dawn_Melee`, so there is nothing on it
 to hide or recolour by section.
 
-### The Corrupted Sentinel — siege lane minion
+### The Corrupted Sentinel — our own
 
-Under `ParagonMinions/Characters/Minions/Down_Minions/Animations/Siege/`.
+A low four-legged beast in the skin of the imps, whose tail is a siege gun of iron carried over its back. Made with Blender by
+`tools/models/sentinel_models.py`, `sentinel_skin.py` and `sentinel_clips.py` and brought in by `sentinel_import.py`, all under
+`Models/Sentinel/`: `SK_Sentinel` and, in `Clips/`, seventeen movements. Until 2026-12-23 it wore the art pack's siege lane
+minion, `Minion_Lane_Siege_Dawn`; what was measured of that is in this file's history before that day.
 
-**Re-measured 2026-08-09** with `tools/probe_sentinel_animation.py`, because
-issue #369 derives a play rate from these figures and a derived number is only as
-good as the measurement under it. Every length below was read again from the
-asset and every one matched what was written here on 2026-08-07, except
-`Idle_Planted`, which had no figure at all.
-
-| Animation | Length | Note |
+| Movement | Length | Note |
 |---|:-:|---|
-| `Idle_Planted` | 0.03 | Rooted idle. **A single pose, not a loop** — one frame at 30 fps, the same shape as Rampage's `Ability_GroundSmash_Loop` |
-| `PlantedExit` | 0.50 | Unroots |
-| `PlantedIntro` | 0.63 | Roots itself in place |
-| `Fire_Planted` | 2.40 | Rooted attack. Played at **2.40** to fit the 1.0 s interval (1.20 to fit 2.0 s until issue #2808). #369 |
-| `Fire_Planted_B` | 2.40 | Second rooted attack. Same length, so the same 2.40 |
-| `MeleeAttack_A` | 2.40 | Close-range fallback |
-| `Fire_A`, `Fire_B`, `Fire_C` | 2.80 | Unrooted, slower still. Would need 1.40 |
+| `Sentinel_Wait` | 4.00 | Standing, a loop |
+| `Sentinel_Walk` | 0.76 | A loop, made for its 250 cm/s |
+| `Sentinel_Afraid` | 0.60 | A loop, while it flees |
+| `Sentinel_Bolt` | 1.00 | The bolt leaves the barrel at 0.50 |
+| `Sentinel_Mortar` | 2.30 | The shell leaves the barrel at 1.2571 |
+| `Sentinel_Struck_Front`, `_Back`, `_Left`, `_Right` | 0.40 | |
+| `Sentinel_Stun`, `Sentinel_Stunned` | 0.45, 1.80 | Going down once; the second is a loop |
+| `Sentinel_Fall`, `Sentinel_Down`, `Sentinel_GetUp` | 0.60, 1.60, 0.90 | Knocked down; the middle one is a loop |
+| `Sentinel_Death_Slumps`, `_Backfires`, `_Topples` | 1.70, 1.60, 1.50 | One of the three, drawn as it dies |
 
-It also carries `HitReact_Front_Planted`, `HitReact_Back_Planted`,
-`HitReact_Left_Planted` and `HitReact_Right_Planted`, **0.80 seconds each**, so it
-can take hits without leaving the rooted state. This is the only Paragon character
-that roots itself to attack.
+**Both shots are seen to leave the bone `Muzzle`**, 2.25 m up as it stands and 3.4 m as the shell leaves, and draw in to their
+own line within the first metres. Where a shot begins to fly and to strike is the middle of the creature, as before.
 
-**The rooted idle being one frame is what makes the rooted state cheap to hold.**
-A telegraph needs a wind-up that can be held open for a variable time, and a
-single pose does that with no seam. Rampage's 0.03 second
-`Ability_GroundSmash_Loop` exists for the same purpose and the Brute's C++ notes
-say so.
+**It stands 40 cm back in its capsule**, which is 70 cm in radius, half the width over its paws, and lies under its chest and
+forelegs: the head is then 55 cm out in front of it at most and the tail 160 cm behind. The capsule's half height is the 98.1 cm
+it had.
 
-**Measured again on 2026-08-20** when the creature was built. Every length above
-was read a third time and every one matched. Everything below is new.
-
-| Animation | Length | Note |
-|---|:-:|---|
-| `Idle` | 7.40 | The STANDING idle. Nothing plays it: nobody's Sentinel never stands up, and a taken one stands up only to jog |
-| `Death_A` | 0.63 | |
-| `Death_B` | 0.47 | |
-| `Death_C` | 0.47 | |
-| `Death_D` | 0.43 | |
-| `Death_E` | 0.50 | |
-| `Death_F` | 0.47 | |
-| `Death_G` | 0.67 | |
-| `Death_H` | 0.77 | |
-
-**The pack also carries a standing jog, which a Sentinel the player has taken plays.** Issue #2793: every minion
-walks at 1.25 times the player's speed, a thrall included, so a taken Sentinel walks. Listed from the folder in the
-main checkout on 2026-11-20 and NOT MEASURED: `Jog_Fwd_NonCombat` (the one played, at an unmeasured rate of 1.0),
-`Jog_Fwd_Combat`, `Jog_Bwd_Combat`, `Jog_Left_Combat`, `Jog_Right_Combat`, `Jog_Fwd_Start`, `Jog_Fwd_Stop`,
-`Jog_Fwd_NonCombat_Uphill` and `Jog_Fwd_NonCombat_Downhill`, with `ShuffleInPlace`, `Stun`, `KnockUp`, the four
-unrooted hit reactions, `HitReact_Front_A`, `CoreVibration` and a `Blendspaces` folder. `PlantedExit` and `PlantedIntro`, above, are not played: the taken
-Sentinel goes between the rooted pose and the jog with no transition, a judgement of 2026-11-20. The jog's authored
-speed, which a play rate fitted to the walking speed needs, is for `tools/probe_sentinel_animation.py` in the editor.
-
-**Eight deaths, which is the most in the project.** The Brute ships one, the
-Abyssal Warden and the Hellhound two, the Imp three.
-`ACataclysmEnemyCharacter::PlayDeathAnimation` draws one of however many it is
-given. All eight are inside `UCataclysmEnemyDeath::LongestCorpseSeconds`, which
-is 4.0, with more than three seconds to spare.
-
-The mesh, `Minion_Lane_Siege_Dawn`, measures **196.2 cm tall** with reference-pose
-bounds of 155.9 across X and 211.1 across Y, and carries **one material slot** on
-the skeleton `Minion_Lane_Siege_Skeleton`. It is worn at its authored size:
-`ACataclysmCorruptedSentinelCharacter::SentinelCapsuleHalfHeight` is 98.1.
-
-#### When the shot leaves the weapon is still unknown
-
-Issue [#478](https://github.com/sdubois777/Cataclysm/issues/478) asks for the
-release moment inside `Fire_Planted`, so the telegraph and the shot can be lined
-up the way `ACataclysmBruteCharacter::RockThrowStrikeIntoReleaseSeconds` lines up
-the thrown rock. **Two ways of measuring it have been tried and both failed their
-control**, so there is still no figure. `tools/measure_sentinel_release.py` is the
-script, and it reports no release moment rather than a number nobody should use.
-
-| Method | `Fire_Planted` | `PlantedIntro`, which fires nothing |
-|---|:-:|:-:|
-| Largest muzzle acceleration | 485 cm/s/s | **502 cm/s/s** |
-| Slide furthest from the gun body | 55.0 cm | **102.8 cm** |
-
-In both cases the clip with no shot in it reads at least as hard as the clip with
-one. The likely reason is the warning this file already gives about Rampage: a
-Paragon rig's weapon bones may be props the animator drives for effect rather
-than parts of a working weapon. **Of the four `gun_` and `weapon_gun_` bones the
-melee lane minion carries, this skeleton's firing clips drive only `gun_slide`**;
-`weapon_gun_r`, `gun_foregrip` and `gun_stock_retractor` are not animated at all.
-
-Until it is measured the creature fires at the end of its wind-up, which is what
-every other telegraphed ability in the project does. What is lost is only the
-guarantee that the visible muzzle flash agrees with it.
+Its two materials hold four numbers the game tells them: `Warning` and `WarningLeft`, the light in its cracks while the mortar
+loads and after the shell has left, and `FallsAt` and `BurnsOutIn`, when its glow begins to go out as it dies and how long that
+takes.
 
 ### The Brute — Rampage
 

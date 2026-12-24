@@ -5,7 +5,6 @@
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
-#include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
@@ -208,60 +207,19 @@ bool ACataclysmImpCharacter::ShowItHeld()
 	{
 		return false;
 	}
-	const bool bDown = UCataclysmSkillEffects::IsKnockedDown(this);
-	const EHeld Now = bDown ? EHeld::Down : UCataclysmSkillEffects::IsStunned(this) ? EHeld::Stunned : EHeld::Not;
-	USkeletalMeshComponent* const Figure = GetMesh();
-	const auto Begin = [this, Figure](EHeld What, UAnimSequence* First, UAnimSequence* Loop)
-	{
-		Held = What;
-		// THE LOOP LIES READY UNDER THE MOVEMENT THAT LEADS TO IT, so nothing else is seen as that one ends.
-		UCataclysmCreatureAnimInstance::PlayLoop(Figure, Loop, /*bLooping=*/true);
-		PlayOneShot(First);
-		CurrentLoopingAnimation = Loop;
-	};
-	if (Now == EHeld::Not)
-	{
-		if (Held != EHeld::Not)
+	const bool bWas = Held.IsShown();
+	const bool bIs = Held.Show(*this, IdleAnimation, IsPlayingAOneShot(),
+		[this](UAnimSequence* Once, UAnimSequence* Loop)
 		{
-			Held = EHeld::Not;
-			CurrentLoopingAnimation = nullptr;
-		}
-		return false;
-	}
-	if (Now == EHeld::Stunned)
+			UCataclysmCreatureAnimInstance::PlayLoop(GetMesh(), Loop, /*bLooping=*/true);
+			PlayOneShot(Once);
+			CurrentLoopingAnimation = Loop;
+		});
+	if (bWas && !bIs)
 	{
-		if (Held != EHeld::Stunned)
-		{
-			Begin(EHeld::Stunned, StunClip, StunnedClip);
-		}
-		return true;
+		CurrentLoopingAnimation = nullptr;
 	}
-
-	// IT GETS UP BEFORE THE RULE LETS IT GO, so that it stands when it may act again. Kept down longer, it falls once more.
-	float Left = 0.0f;
-	if (const UAbilitySystemComponent* const Its = GetAbilitySystemComponent())
-	{
-		for (const float Each : Its->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
-				 FGameplayTagContainer(UCataclysmSkillEffects::KnockedDownTag()))))
-		{
-			Left = FMath::Max(Left, Each);
-		}
-	}
-	const float GettingUp = GetUpClip ? GetUpClip->GetPlayLength() : 0.0f;
-	const bool bFalls = Held == EHeld::Down && GetWorld() && GetWorld()->GetTimeSeconds() < OneShotEndsAtSeconds;
-	if (Held != EHeld::Down && Held != EHeld::GetsUp)
-	{
-		Begin(EHeld::Down, FallClip, DownClip);
-	}
-	else if (Held == EHeld::GetsUp && Left > GettingUp + 0.1f)
-	{
-		Begin(EHeld::Down, FallClip, DownClip);
-	}
-	else if (Held == EHeld::Down && !bFalls && Left > 0.0f && Left <= GettingUp)
-	{
-		Begin(EHeld::GetsUp, GetUpClip, IdleAnimation);
-	}
-	return true;
+	return bIs;
 }
 
 void ACataclysmImpCharacter::UpdateLoopingAnimation()
@@ -439,11 +397,11 @@ void ACataclysmImpCharacter::LoadItsClips()
 		DeathAnimations.Add(Load(Movement));
 	}
 	AfraidClip = Load(TEXT("Afraid"));
-	StunClip = Load(TEXT("Stun"));
-	StunnedClip = Load(TEXT("Stunned"));
-	FallClip = Load(TEXT("Fall"));
-	DownClip = Load(TEXT("Down"));
-	GetUpClip = Load(TEXT("GetUp"));
+	Held.Stun = Load(TEXT("Stun"));
+	Held.Stunned = Load(TEXT("Stunned"));
+	Held.Fall = Load(TEXT("Fall"));
+	Held.Down = Load(TEXT("Down"));
+	Held.GetUp = Load(TEXT("GetUp"));
 	// AND THE FOUR HIT REACTIONS, the same way. Issue #745.
 	LoadHitReactionClips();
 }
@@ -456,17 +414,15 @@ float ACataclysmImpCharacter::SeenHeightCm() const
 void ACataclysmImpCharacter::HandleDeath()
 {
 	Super::HandleDeath();
-	const UWorld* const World = GetWorld();
-	if (!bDressed || !World || !GetMesh() || !UCataclysmSkillEffects::IsDead(this))
+	if (!bDressed || !GetMesh() || !UCataclysmSkillEffects::IsDead(this))
 	{
 		return;
 	}
 	// ITS COALS GO DARK over the movement it dies with. The material counts from this moment, for nothing of a dead creature runs.
 	if (DiedWith)
 	{
-		FCataclysmMinionBodies::TellTheMaterials(*GetMesh(), FCataclysmImpBodies::BurnsOutInNumber, DiedWith->GetPlayLength());
+		FCataclysmMinionBodies::ItsGlowGoesOut(*GetMesh(), DiedWith->GetPlayLength());
 	}
-	FCataclysmMinionBodies::TellTheMaterials(*GetMesh(), FCataclysmMinionBodies::FallsAtNumber, World->GetTimeSeconds());
 }
 
 bool ACataclysmImpCharacter::ResolveBody(bool bIncludeAnimation)

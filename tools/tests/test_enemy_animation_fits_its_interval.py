@@ -248,8 +248,7 @@ def test_each_play_rate_is_the_arithmetic_rather_than_a_typed_guess(
 
     THE COLUMN IS DERIVED, so it must never be edited on its own. Changing an
     interval or measuring a clip again changes the rate with it, and a rate left
-    behind is a figure somebody would then build a creature against. The
-    Sentinel's 1.20 is the only one in the table that is not 1.00.
+    behind is a figure somebody would then build a creature against.
     """
     for name, interval, clip, length, rate, _ in rows:
         expected = round(required_play_rate(length, interval), RATE_PLACES)
@@ -318,10 +317,8 @@ def test_each_verdict_is_the_arithmetic_rather_than_an_opinion(rows) -> None:
     against what the interval, the length and the ceiling actually give, so a row
     that says Passes while its clip cannot be compressed enough fails here.
 
-    A ROW MAY PASS WHILE ITS CLIP IS LONGER THAN ITS INTERVAL, and one does. The
-    Corrupted Sentinel's `Fire_Planted` is 2.40 s against 2.0 s and passes at a
-    play rate of 1.20. Before #369 that row was a recorded failure; the rule that
-    changed is written at the top of this file.
+    A ROW MAY PASS WHILE ITS CLIP IS LONGER THAN ITS INTERVAL: the Wraith's and
+    the Diver's do, sped up. The rule is written at the top of this file.
     """
     ceiling = maximum_play_rate()
 
@@ -340,8 +337,8 @@ def test_each_verdict_is_the_arithmetic_rather_than_an_opinion(rows) -> None:
 def test_a_recorded_failure_names_the_issue_tracking_it(rows) -> None:
     """So a known problem is tracked rather than tolerated.
 
-    NO ROW FAILS TODAY. The Corrupted Sentinel's did until #369 settled that its
-    firing clip is played at 1.20 to fit, and this check is kept for the next
+    NO ROW FAILS TODAY. The Corrupted Sentinel's did until #369 settled that a
+    clip too long is sped up, and this check is kept for the next
     one: the pack an enemy is cast from may simply not contain a clip short
     enough, and #369's own options were to cut the animation or to lengthen the
     interval. What must not happen is such a row sitting there as a permanent

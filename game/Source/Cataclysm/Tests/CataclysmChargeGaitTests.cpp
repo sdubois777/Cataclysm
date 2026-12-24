@@ -268,12 +268,12 @@ bool FCataclysmGatekeeperChargeGaitTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelChargeGaitTest,
-	"Cataclysm.ChargeGait.ASentinelCarryingInfernoChargeJogsAtItsUnmeasuredRateWhileItCharges",
+	"Cataclysm.ChargeGait.ASentinelCarryingInfernoChargeWalksAsFastAsItChargesUpToTheCap",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * ITS DESIGNED WALKING SPEED IS NOUGHT, since nobody's Sentinel walks, so there is no speed to scale its jog by: it
- * jogs at its unmeasured 1.0 (issue #2793), now chosen because it reports moving.
+ * Its walk was made for its designed 250 cm/s and is played for the speed it moves at, as every other creature's is. Until
+ * 2026-12-23 it wore an art pack's jog whose speed nobody had measured, at a rate of 1.
  */
 bool FCataclysmSentinelChargeGaitTest::RunTest(const FString&)
 {
@@ -286,9 +286,10 @@ bool FCataclysmSentinelChargeGaitTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	JogsThroughACharge<Sentinel_t>(*this, World, TEXT("The Corrupted Sentinel"),
-								   UCataclysmEnemyModifiers::InfernoChargeSpeedCmPerSecond,
-								   Sentinel_t::UnmeasuredJogPlayRate);
+	const float Speed = UCataclysmEnemyModifiers::InfernoChargeSpeedCmPerSecond;
+	JogsThroughACharge<Sentinel_t>(*this, World, TEXT("The Corrupted Sentinel"), Speed,
+								   CappedRate(Sentinel_t::WalkPlayRate, Speed, Sentinel_t::DesignedWalkSpeedCmPerSecond,
+											  Sentinel_t::MinimumPlayRate, Sentinel_t::MaximumPlayRate));
 	return true;
 }
 

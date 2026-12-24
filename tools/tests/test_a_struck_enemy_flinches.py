@@ -57,9 +57,9 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
         "Models/Imp/Clips",
         ("Imp_Struck_Front", "Imp_Struck_Back", "Imp_Struck_Left", "Imp_Struck_Right")),
     "CorruptedSentinel": (
-        "ParagonMinions/Characters/Minions/Down_Minions/Animations/Siege",
-        ("HitReact_Front_Planted", "HitReact_Back_Planted",
-         "HitReact_Left_Planted", "HitReact_Right_Planted")),
+        "Models/Sentinel/Clips",
+        ("Sentinel_Struck_Front", "Sentinel_Struck_Back",
+         "Sentinel_Struck_Left", "Sentinel_Struck_Right")),
     "Hellhound": (
         "ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations",
         ("IggyScorch_HitReact_Front", "IggyScorch_HitReact_Back",

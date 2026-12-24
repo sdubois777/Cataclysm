@@ -152,8 +152,6 @@ BASIC_ATTACK_CLIPS = {
     "Scorch_Primary_Fire_Med": "CataclysmHellhoundCharacter.cpp",
     "PrimaryAttack_LA_Fast": "CataclysmAbyssalWardenCharacter.cpp",
     "PrimaryAttack_RA_Fast": "CataclysmAbyssalWardenCharacter.cpp",
-    "Fire_Planted": "CataclysmCorruptedSentinelCharacter.cpp",
-    "Fire_Planted_B": "CataclysmCorruptedSentinelCharacter.cpp",
     "Primary_Attack_Normal": "CataclysmSuccubusCharacter.cpp",
     "Swing1_Medium": "CataclysmGatekeeperCharacter.cpp",
 }
@@ -202,8 +200,8 @@ def test_the_unmeasured_clips_are_named_rather_than_left_out():
                   if cell == "not measured"]
     assert unmeasured, (
         "no clip is recorded as unmeasured. Four were on 2026-08-21 -- two of "
-        "the Imp's five, the Hellhound's, and the Corrupted Sentinel's "
-        "Fire_Planted. If they have since been measured, this test's claim is "
+        "the melee lane minion's five, the Hellhound's, and the siege lane "
+        "minion's Fire_Planted. If they have since been measured, this test's claim is "
         "stale; if the rows were deleted, the table now overstates what is "
         "known.")
 

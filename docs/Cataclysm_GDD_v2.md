@@ -7376,7 +7376,7 @@ That ceiling is why the stomp is a ring. A slow-turning enemy whose only heavy a
 
   
 
-**The Corrupted Sentinel walks toward the player, plants and fires.** The owner, 2026-11-27, after a Horde quest dungeon: "same thing with corrupted sentinels. I thought we decided they should be able to move", and asked to choose, "Walk everywhere". That replaced this section's "never moves" and the role "Stationary ranged. Forces the player to stay mobile". **It walks at 2.5 metres per second**, slower than every class (3.5, 4.0 and 4.6), a judgement stated to the owner, so a player can always walk away from one. Once it has noticed the player it walks toward them, **stops where it has a clear shot within its bolt's 14 metres**, and fires; it walks again when the player breaks its line of sight or leaves its range. **It never retreats, and it never fires while it walks**: it stops before any cast begins. Walking it plays its jog; planted, its rooted pose. It has two abilities, unchanged: a bolt it fires constantly, half a second after deciding to and with no marker, and a shell it lobs over cover on a cooldown. **One the player has taken with Subjugate** follows its commander at a minion's pace, and jogs as it walks (issue #2793).
+**The Corrupted Sentinel walks toward the player, plants and fires.** The owner, 2026-11-27, after a Horde quest dungeon: "same thing with corrupted sentinels. I thought we decided they should be able to move", and asked to choose, "Walk everywhere". That replaced this section's "never moves" and the role "Stationary ranged. Forces the player to stay mobile". **It walks at 2.5 metres per second**, slower than every class (3.5, 4.0 and 4.6), a judgement stated to the owner, so a player can always walk away from one. Once it has noticed the player it walks toward them, **stops where it has a clear shot within its bolt's 14 metres**, and fires; it walks again when the player breaks its line of sight or leaves its range. **It never retreats, and it never fires while it walks**: it stops before any cast begins. It is a low four-legged beast whose tail is a siege gun, 0.70 metres in radius (0.48 until it was given a body of its own on 2026-12-23), and the cracks in its body light up while its mortar loads. It has two abilities, unchanged: a bolt it fires constantly, half a second after deciding to and with no marker, and a shell it lobs over cover on a cooldown. **One the player has taken with Subjugate** follows its commander at a minion's pace, and jogs as it walks (issue #2793).
 
   
 
@@ -7470,7 +7470,7 @@ A Sentinel that only shoots in straight lines is answered by one pillar until it
 | How it flies | an arc of 0.25 of the distance thrown | a projectile launched at 45 degrees, the angle that throws furthest, reaches an apex of a quarter of its range |
 | How long it is in the air | 1.69 s at full range | derived from the arc: `√(8 × Arc × range ÷ g)` |
 | How fast it lands | 1171 cm/s | under the 1200 ceiling the Brute's rock is held to, and a lob is fastest as it lands |
-| How near it will fire | 3.48 m | the marked circle's 3.0 m plus the creature's own 0.48 m body radius |
+| How near it will fire | 3.70 m | the marked circle's 3.0 m plus the creature's own 0.70 m body radius |
 | How often | every 8 seconds | inside the Special slot's 3 to 10 second band, and eight bolts between one shell and the next (four until the bolt became a second's, 2026-11-21) |
 
   

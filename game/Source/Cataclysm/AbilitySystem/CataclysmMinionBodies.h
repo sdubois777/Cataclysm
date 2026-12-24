@@ -292,6 +292,13 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	static const FName SeedNumber;
 	/** The second of the world in which a body falls apart: a servant's eyes go out from then on, and an imp's coals. */
 	static const FName FallsAtNumber;
+
+	/**
+	 * The glow of the body on `Shown` begins to go out now and is gone in `Seconds`. Its material counts from the moment it is told
+	 * (`FallsAtNumber`, `BurnsOutInNumber`), for nothing of a dead creature runs any more.
+	 */
+	static void ItsGlowGoesOut(UMeshComponent& Shown, float Seconds);
+	static const FName BurnsOutInNumber;
 	/** One for what serves the player: their own imp is white with ash, the enemy's is not. */
 	static const FName ServedNumber;
 

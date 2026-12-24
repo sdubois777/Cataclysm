@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHeldMovements.h"
 #include "CataclysmImpCharacter.generated.h"
 
 /**
@@ -442,20 +443,11 @@ private:
 	/** Loads every movement of its body. */
 	void LoadItsClips();
 
-	/**
-	 * Falls and lies while it is knocked down and gets up as that ends; goes down on one knee while it is
-	 * stunned. True while it is held, and then nothing else says what loops.
-	 */
+	/** Shows it stunned or knocked down. True while it is, and then nothing else says what loops. */
 	bool ShowItHeld();
 
-	enum class EHeld : uint8
-	{
-		Not,
-		Stunned,
-		Down,
-		GetsUp,
-	};
-	EHeld Held = EHeld::Not;
+	UPROPERTY(Transient)
+	FCataclysmHeldMovements Held;
 
 	int32 Body = INDEX_NONE;
 	/** Whether that body is on. */
@@ -463,14 +455,4 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UAnimSequence> AfraidClip;
-	UPROPERTY(Transient)
-	TObjectPtr<class UAnimSequence> StunClip;
-	UPROPERTY(Transient)
-	TObjectPtr<class UAnimSequence> StunnedClip;
-	UPROPERTY(Transient)
-	TObjectPtr<class UAnimSequence> FallClip;
-	UPROPERTY(Transient)
-	TObjectPtr<class UAnimSequence> DownClip;
-	UPROPERTY(Transient)
-	TObjectPtr<class UAnimSequence> GetUpClip;
 };

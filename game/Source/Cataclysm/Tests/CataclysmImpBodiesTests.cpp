@@ -239,7 +239,7 @@ bool FCataclysmImpBodiesDeathTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**THEY BEGIN TO AS IT DIES**"), Says(FCataclysmMinionBodies::FallsAtNumber, -1.0f),
 			  static_cast<float>(World->GetTimeSeconds()), 0.01f);
-	TestEqual(TEXT("**AND ARE OUT WITH ITS LAST MOVEMENT**"), Says(FCataclysmImpBodies::BurnsOutInNumber, -1.0f),
+	TestEqual(TEXT("**AND ARE OUT WITH ITS LAST MOVEMENT**"), Says(FCataclysmMinionBodies::BurnsOutInNumber, -1.0f),
 			  Imp->DiedWith->GetPlayLength(), 0.01f);
 	return true;
 }

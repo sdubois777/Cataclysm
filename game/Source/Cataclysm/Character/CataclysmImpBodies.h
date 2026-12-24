@@ -72,7 +72,4 @@ struct FCataclysmImpBodies
 
 	/** How long a change between two of its loops takes. The Voidling's (`ACataclysmVoidlingCharacter::OwnBlendSeconds`). */
 	static constexpr float BlendSeconds = 0.14f;
-
-	/** The second of the world in which its glow begins to go out is `FCataclysmMinionBodies::FallsAtNumber`; this is how long it takes. */
-	static constexpr const TCHAR* BurnsOutInNumber = TEXT("BurnsOutIn");
 };

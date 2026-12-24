@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHeldMovements.h"
 #include "CataclysmCorruptedSentinelCharacter.generated.h"
 
 /**
@@ -13,8 +14,8 @@
  * THE OWNER, 2026-11-27, after a Horde quest dungeon: "same thing with corrupted sentinels. I thought we decided they
  * should be able to move", and asked to choose, "Walk everywhere". That replaced the design's "The Corrupted Sentinel
  * never moves at any rarity" and "Stationary ranged. Forces the player to stay mobile". It walks at 2.5 m/s, slower
- * than every class (`DesignedWalkSpeedCmPerSecond`), and never retreats. While it walks it plays its jog; planted, its
- * rooted pose. It fires only planted: the brain stops it before any wind-up (`UseAbilitiesOn`), and without a clear shot
+ * than every class (`DesignedWalkSpeedCmPerSecond`), and never retreats. It wears a body of its own since 2026-12-23, a
+ * low four-legged beast whose tail is a siege gun. It fires only planted: the brain stops it before any wind-up (`UseAbilitiesOn`), and without a clear shot
  * (`HasAClearShotAt`) it uses no ability at all and closes on the player instead.
  *
  * WHAT IS BELOW WAS WRITTEN WHEN IT COULD NOT WALK, and the arguments for its reach and its mortar still hold: its
@@ -35,8 +36,7 @@
  *
  * **UNLESS THE PLAYER HAS TAKEN IT**, since issue #2793. The owner's ruling of
  * 2026-11-20 gives every minion 1.25 times the player's walking speed, a thrall
- * included, so a Sentinel taken by Subjugate follows its commander, and jogs
- * while it does (`JogAnimationName`). Nobody's Sentinel walks too since 2026-11-27, at its own 2.5 m/s.
+ * included, so a Sentinel taken by Subjugate follows its commander. Nobody's Sentinel walks too since 2026-11-27, at its own 2.5 m/s.
  *
  * **ITS BASIC ATTACK IS AN ENTRY IN `EnemyAbilities`, WHICH IS NEW HERE.** Every
  * other creature's basic attack is `MeleeReachCm` plus `AttackIntervalSeconds`
@@ -100,6 +100,10 @@ public:
 	virtual void UseEnemyAbility(int32 Index, AActor* Target,
 								 const FVector& AimedAt) override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
+
+	//~ What is seen of it.
+	virtual void HandleDeath() override;
+	virtual float SeenHeightCm() const override;
 
 	/**
 	 * Which entry of EnemyAbilities is which.
@@ -217,24 +221,35 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * The capsule's radius, in centimetres.
+	 * The capsule's radius, in centimetres: half the width of its body, which
+	 * stands on four legs, 139 cm across the paws. `body_radius` is 0.70.
 	 *
-	 * 48 IS THE ARCHETYPE DEFAULT AND IT IS NOT MEASURED. `body_radius` is 0.48
-	 * for this creature, which is what `enemy_stats.py` gives anything nobody has
-	 * measured, and issue #366 is that gap: only the Imp has a measured radius.
-	 * The mesh is 155.9 cm across in its reference pose, which overstates the
-	 * body because the arms are out, so this figure should be expected to move.
+	 * IT WAS 48, the archetype default, UNTIL 2026-12-23, when it was given a
+	 * body of its own. Ruled by the coordinating session that day: what the
+	 * player walks against is as wide as what they see.
 	 */
-	static constexpr float SentinelCapsuleRadius = 48.0f;
+	static constexpr float SentinelCapsuleRadius = 70.0f;
 
 	/**
 	 * Half the capsule's height, in centimetres.
 	 *
-	 * FROM THE MESH. `tools/probe_sentinel_animation.py` read
-	 * `Minion_Lane_Siege_Dawn` at 196.2 cm tall on 2026-08-20, so half of it is
-	 * 98.1. The mesh is dropped by exactly this in `ResolveBody`.
+	 * FROM THE BODY IT WORE UNTIL 2026-12-23, an art pack's of 196.2 cm. Its own
+	 * is 1.55 m high at the back and 2.25 m at its barrel's mouth, and the
+	 * height stayed. `ResolveBody` drops the mesh by this.
 	 */
 	static constexpr float SentinelCapsuleHalfHeight = 98.1f;
+
+	/**
+	 * How far behind the capsule's middle the middle between its paws lies.
+	 *
+	 * SO THE CAPSULE STANDS UNDER ITS CHEST AND FORELEGS: the head is then at
+	 * most 55 cm out in front of it, where a player who stands against it is,
+	 * and the tail 160 cm behind. Ruled 2026-12-23: no second blocking shape.
+	 */
+	static constexpr float BodyLiesBackCm = 40.0f;
+
+	/** Its height for its health bar, which hangs `UCataclysmCombatOverlay::AnchorMarginCm` above it: 2.45 m over the floor. */
+	static constexpr float BarHangsOverCm = 215.0f;
 
 	/**
 	 * How far away it notices somebody, in centimetres.
@@ -288,11 +303,9 @@ public:
 	 * **IT WAS 1.0 UNTIL THEN**, derived from a 2.1 metre lane by the walk-out
 	 * rule `0.4 + Radius / 3.5`.
 	 *
-	 * **THE VISIBLE SHOT DOES NOT LINE UP WITH THIS YET.** The firing clip plays
-	 * across the whole attack interval and the moment inside it where the
-	 * muzzle fires has never been measured (issue #478), so the bolt leaves at
-	 * half a second wherever the clip happens to be. Ruled 2026-11-21: change the
-	 * timing now and leave the clip until #478.
+	 * ITS BARREL IS SEEN TO FIRE AT THIS MOMENT since it has movements of its
+	 * own, 2026-12-23 (`BoltLeavesAtSeconds`); the art pack's was never
+	 * measured, which was issue #478.
 	 */
 	static constexpr float SiegeBoltWindUpSeconds = 0.5f;
 
@@ -346,10 +359,10 @@ public:
 	 * expression. A figure spelled as a sum is one the Python guard cannot see.
 	 *
 	 * THE COMMON FIGURE. A rarer Sentinel is bigger, and its minimum is this
-	 * plus `BodyGrowthCm()`, so the circle clears its body as it stands: 357.6
-	 * at Elite, 419.44 at the Cataclysm Boss rung. Issue #2716.
+	 * plus `BodyGrowthCm()`, so the circle clears its body as it stands: 384
+	 * at Elite, 474.18 at the Cataclysm Boss rung. Issue #2716.
 	 */
-	static constexpr float BrimstoneMortarMinimumRangeCm = 348.0f;
+	static constexpr float BrimstoneMortarMinimumRangeCm = 370.0f;
 
 	static_assert(
 		BrimstoneMortarMinimumRangeCm
@@ -373,8 +386,8 @@ public:
 	 * second interval, so its allowance is 2.1 metres and it uses all of it;
 	 * this one runs on its own 8 second cooldown, so its allowance is far larger
 	 * and 3.0 metres is well inside it. Both are also under
-	 * `telegraph_cap_metres`, which is 6.50 metres for every creature with a
-	 * 0.48 m body. `fits_its_cycle` in `enemy_abilities.py` checks both
+	 * `telegraph_cap_metres`, which is 6.50 metres for a creature with a
+	 * 0.48 m body and more for this one. `fits_its_cycle` in `enemy_abilities.py` checks both
 	 * conditions and both abilities pass, confirmed 2026-08-20.
 	 */
 	static constexpr float BrimstoneMortarWindUpSeconds = 1.2571f;
@@ -421,87 +434,87 @@ public:
 	float BrimstoneMortarFlightSecondsFor(const FVector& LandsAt) const;
 
 	// ----------------------------------------------------------------------
-	// Where its art lives
+	// Its body and its movements, our own: `tools/models/sentinel_models.py`
+	// and `sentinel_clips.py`
 	// ----------------------------------------------------------------------
 
 	static const TCHAR* BodyMeshPath;
 	static const TCHAR* AnimationFolder;
 
-	/** The rooted idle, which is a SINGLE POSE 0.03 seconds long rather than a
-	 *  loop. That is what makes a rooted state cheap to hold: a telegraph needs
-	 *  a wind-up that can be held open for a variable time, and one pose does
-	 *  that with no seam. Rampage's `Ability_GroundSmash_Loop` exists for the
-	 *  same reason and is the same 0.03 seconds. */
-	static const TCHAR* IdleAnimationName;
+	/** Every movement, by its name in the folder. */
+	static const TCHAR* WaitName;
+	static const TCHAR* WalkName;
+	static const TCHAR* AfraidName;
+	static const TCHAR* BoltName;
+	static const TCHAR* MortarName;
 
-	/** The STANDING jog, `Jog_Fwd_NonCombat`, which every Sentinel plays while it walks: until 2026-11-27 only a taken one did.
-	 *  Issue #2793. In the Paragon Minions siege folder beside the rooted clips, and not in
-	 *  `game/docs/enemy-source-assets.md`'s measured list until then. */
-	static const TCHAR* JogAnimationName;
+	/** Its body and all its movements: what is loaded ahead and kept, so that no Sentinel that comes stops the game. */
+	static TArray<FString> Files();
 
-	/** Faster than this across the ground, in centimetres a second, and it is walking, so it jogs. The Imp's
-	 *  figure. Issue #2793. */
+	/** Faster than this across the ground, in centimetres a second, and it is
+	 *  walking. The Imp's figure. Issue #2793. */
 	static constexpr float WalkingThresholdCmPerSecond = 10.0f;
 
+	/** The ground speed its walk was made for, its designed one: 1.90 m in 0.76 s. */
+	static constexpr float AuthoredWalkSpeedCmPerSecond = 250.0f;
+
+	/** The rate its walk is played at for its designed speed: 1. */
+	static constexpr float WalkPlayRate = DesignedWalkSpeedCmPerSecond / AuthoredWalkSpeedCmPerSecond;
+
 	/**
-	 * The rate the jog is played at: 1.0, UNMEASURED. Issue #2793, registered as unmeasured by the coordinating
-	 * session on 2026-11-20. Every other creature plays its jog at its walking speed over the clip's authored speed,
-	 * measured off the asset in the editor; this clip's authored speed has not been measured, which needs the editor
-	 * under the Unreal lock (`tools/probe_sentinel_animation.py`). Until it is, the feet may slide.
+	 * When the bolt and the shell leave the barrel in its two movements, in
+	 * seconds from their beginning: they were made for the two wind-ups, so
+	 * both are played as they are.
 	 */
-	static constexpr float UnmeasuredJogPlayRate = 1.0f;
+	static constexpr float BoltLeavesAtSeconds = 0.5f;
+	static constexpr float MortarLeavesAtSeconds = 1.2571f;
+	static_assert(BoltLeavesAtSeconds == SiegeBoltWindUpSeconds && MortarLeavesAtSeconds == BrimstoneMortarWindUpSeconds,
+		"A shot of the Corrupted Sentinel no longer leaves its barrel when it is seen to fire. Its movements are made by "
+		"tools/models/sentinel_clips.py for the two wind-ups.");
 
-	/** The two rooted firing clips, both 2.40 seconds. **They are alternated**,
-	 *  which is what stops continuous fire reading as one clip looping --
-	 *  `game/docs/enemy-source-assets.md` said so before this creature was
-	 *  built. */
-	static constexpr int32 FireAnimationCount = 2;
-	static const TCHAR* FireAnimationNames[FireAnimationCount];
+	/** How long the bolt's movement runs, in seconds: the interval between two. */
+	static constexpr float BoltAnimationSeconds = 1.0f;
+	static_assert(BoltAnimationSeconds <= DesignedAttackIntervalSeconds,
+		"The Corrupted Sentinel's bolt is seen for longer than the interval between two, so one would still be playing when "
+		"the next began.");
 
-	/** **EIGHT DEATHS, WHICH IS THE MOST IN THE PROJECT.** The Brute ships one,
-	 *  the Abyssal Warden and the Hellhound two, the Imp five. Measured 0.43 to
-	 *  0.77 seconds, all inside `UCataclysmEnemyDeath::LongestCorpseSeconds`. */
-	static constexpr int32 DeathAnimationCount = 8;
+	/** The barrel's mouth, a bone. ITS PLACE ONLY: which way a shot flies is the game's own. */
+	static const FName MuzzleBone;
+
+	/** Its head gives way; its barrel bursts; it falls on its side. Each dies one of them, chosen as it dies. */
+	static constexpr int32 DeathAnimationCount = 3;
 	static const TCHAR* DeathAnimationNames[DeathAnimationCount];
 
-	/**
-	 * How long each rooted firing clip runs, in seconds.
-	 *
-	 * MEASURED, NOT CHOSEN. `tools/probe_sentinel_animation.py` read 2.4000 from
-	 * both on 2026-08-20, which matched what was recorded on 2026-08-07.
-	 *
-	 * **IT IS LONGER THAN THE INTERVAL, AND THIS CREATURE IS THE ONLY ONE WHOSE
-	 * ATTACK CLIP IS.** Issue #369 settled what to do: the clip is played to fit
-	 * the interval, so 2.40 into 1.00 is a play rate of 2.40, under the 2.5
-	 * ceiling. It was 1.20 into a 2.00 interval, the gentlest rate scaling in the
-	 * project, until issue #2808 made the bolt a second's; the coordinating
-	 * session accepted the faster rate on 2026-11-21. The alternative clips the pack ships
-	 * -- `Fire_A`, `Fire_B` and `Fire_C` -- are 2.80 and are unrooted, so there
-	 * is nothing shorter to reach for.
-	 */
-	static constexpr float FireAnimationSeconds = 2.4f;
-
-	/** Play rate floor and ceiling, the same two figures every other creature
-	 *  clamps to. This creature's firing clip needs 2.40 (1.20 until issue #2808). */
+	/** Play rate floor and ceiling, the same two figures every other creature clamps to. */
 	static constexpr float MinimumPlayRate = 0.2f;
 	static constexpr float MaximumPlayRate = 2.5f;
 
-	static_assert(
-		FireAnimationSeconds / DesignedAttackIntervalSeconds <= MaximumPlayRate,
-		"The Corrupted Sentinel's firing clip no longer fits inside its attack "
-		"interval even at the play rate ceiling, so one shot would still be "
-		"playing when the next began. See tools/probe_sentinel_animation.py and "
-		"sim/cataclysm_sim/enemy_stats.py.");
+	/** How long a change between two of its loops takes, and out of a shot into its walk. It is heavy. */
+	static constexpr float BlendSeconds = 0.2f;
 
-	/** The play rate the firing clip needs to fit the interval. */
-	static float FirePlayRate();
+	// ----------------------------------------------------------------------
+	// The warning of its mortar: the cracks in its body light up from the belly
+	// up the tail into the barrel while it loads. A picture and no rule.
+	// ----------------------------------------------------------------------
+
+	/** The two numbers of its materials: how far the light has come, 0 to 1, and how much of it is left after the shot, 1 to 0. */
+	static const FName WarningNumber;
+	static const FName WarningLeftNumber;
+
+	/** After the shot the light stays for the first, then dies over the second. Without a shot it goes back over the third. */
+	static constexpr float WarningStaysSeconds = 0.05f;
+	static constexpr float WarningDiesSeconds = 0.8f;
+	static constexpr float WarningGoesBackSeconds = 0.2f;
+
+	/** Puts the light where it belongs now. Asked every frame while it loads and until the light is gone. PUBLIC FOR TESTS. */
+	void ShowTheWarning();
 
 	// ----------------------------------------------------------------------
 	// What it is wearing and playing
 	// ----------------------------------------------------------------------
 
 	/**
-	 * Puts the real mesh and its animations on, if the art pack is installed.
+	 * Puts its body and its movements on, if their files are there.
 	 *
 	 * PUBLIC SO A TEST CAN CALL IT, the same reason every other creature's is.
 	 *
@@ -509,19 +522,21 @@ public:
 	 */
 	bool ResolveBody(bool bIncludeAnimation = true);
 
-	/** Puts the rooted idle back on once a firing clip has finished. PUBLIC SO A
+	/** Puts the right loop on, or leaves a one-shot alone to finish. PUBLIC SO A
 	 *  TEST CAN DRIVE IT WITHOUT TICKING A WORLD. */
 	void UpdateLoopingAnimation();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> IdleAnimation;
 
-	/** `JogAnimationName`, loaded with the rest. Null without the Paragon Minions pack. Issue #2793. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> JogAnimation;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TArray<TObjectPtr<class UAnimSequence>> FireAnimations;
+	TObjectPtr<class UAnimSequence> BoltAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> MortarAnimation;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> CurrentLoopingAnimation;
@@ -534,18 +549,6 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float OneShotEndsAtSeconds = 0.0f;
 
-	/**
-	 * Which of the two firing clips the next shot plays.
-	 *
-	 * COUNTED RATHER THAN DRAWN, unlike the Imp's five claw swipes. Two clips
-	 * drawn at random repeat about half the time, which is exactly the "one clip
-	 * looping" the pack's two firing clips exist to avoid; alternating them
-	 * cannot. The Imp draws because ten of it fire at once and a shared counter
-	 * would put a whole pack in step.
-	 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	int32 NextFireAnimation = 0;
-
 	/** Whether an animation Blueprint took the mesh. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bAnimationBlueprintBound = false;
@@ -556,8 +559,32 @@ public:
 	TObjectPtr<class ACataclysmProjectile> LastShotFired;
 
 private:
-	/** Plays one clip once and records it. Returns how long it will take. */
-	float PlayOneShot(class UAnimSequence* Animation, float HoldSeconds = 0.0f);
+	/** Plays one clip once at the pace it was made for and records it. Returns how long it will take. */
+	float PlayOneShot(class UAnimSequence* Animation);
 
-	void PlayFireAnimation();
+	/** Shows it stunned or knocked down. True while it is, and then nothing else says what loops. */
+	bool ShowItHeld();
+
+	/** Whether its brain is in a wind-up, of its mortar alone or of either shot. */
+	bool IsLoading(bool bTheMortar) const;
+
+	UPROPERTY(Transient)
+	FCataclysmHeldMovements Held;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> AfraidClip;
+
+	/** Whether its own body is on. */
+	bool bDressed = false;
+
+	/** Whether a shot it began to load has not left yet: loading no longer and still owing it, it was stopped. */
+	bool bOwesAShot = false;
+
+	/** When its mortar began to load, in world seconds, or before nought while no warning is seen; when the shell left; when it was
+	 *  stopped instead, and how far the light had come then. */
+	double WarningBeganAt = -1.0;
+	double ShellLeftAt = -1.0;
+	double WarningStoppedAt = -1.0;
+	float WarningIs = 0.0f;
+	FTimerHandle WarningAfterDeath;
 };

@@ -2,6 +2,24 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Corrupted Sentinel wears a body of our own, is 70 centimetres in radius, and its mortar is seen to load
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED**: the body and its seventeen movements by the owner, 2026-12-23; its size in the rules by the coordinating session the same day.
+- **Its body's radius is 70 centimetres**, half the width over its paws, where it was the default of 48. What follows from it: a player and it stand 22
+  centimetres further apart when they touch; its mortar is not fired nearer than 3.70 metres, 3.84 for an Elite and 4.74 for a Cataclysm Boss (3.48, 3.58 and
+  4.19 before); an area or a shot meets it as much sooner. Its speed, its two wind-ups, their reaches, its damage and its health are as they were.
+- **There is one blocking shape, and the body stands 40 centimetres back in it**, so that it lies under the chest and the forelegs. The head stands at most 55
+  centimetres out in front, the tail about 160 behind. A second shape for the head was refused as more than the matter needs.
+- **Both shots are seen to leave the mouth of its gun** and draw in to their own line within the first metres. They begin, fly and strike where they did.
+- **While the mortar loads, the light in its cracks climbs from the belly into the barrel**, over the 1.26 seconds of the wind-up, and is gone within 0.85
+  seconds of the shell; if it is stunned, silenced or killed first, within 0.2. The circle on the ground is the warning, as before; this says which one fires.
+- **What is stopped is seen to stop**: a shot broken off does not go on as a movement, and one that walks away after its shell walks at once.
+- **It is stunned on its knees and falls when it is knocked down**, by the same code as the Imp (`FCataclysmHeldMovements`).
+
+---
+
 ## 2026-12-23 — The Imp wears ten bodies of our own, the enemy's and the player's, and the player's own climbs out of the ground before it strikes
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.

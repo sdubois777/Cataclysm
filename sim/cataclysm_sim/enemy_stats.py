@@ -565,6 +565,9 @@ ARCHETYPES: dict[str, Archetype] = {
             # class (3.5, 4.0, 4.6), so a player can always walk away from one.
             # Until then it was 0, "Stationary ranged".
             attack_interval=1.0, move_speed=2.5, energy_shield_fraction=0.35,
+            # 0.70, HALF THE WIDTH OF ITS OWN BODY over its paws, since 2026-12-23; it was
+            # the unmeasured default of 0.48. Its mortar's least distance follows it.
+            body_radius=0.70,
             # A construct rather than a living thing, so it is hard to hurt by
             # any means. It does not retreat, so it has to be able to take hits.
             resistance=20.0,

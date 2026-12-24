@@ -11,6 +11,7 @@
 #include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -474,7 +475,15 @@ UStaticMeshComponent* FCataclysmMinionBodies::MakePart(AActor& Owner, USceneComp
 
 const FName FCataclysmMinionBodies::SeedNumber(TEXT("Seed"));
 const FName FCataclysmMinionBodies::FallsAtNumber(TEXT("FallsAt"));
+const FName FCataclysmMinionBodies::BurnsOutInNumber(TEXT("BurnsOutIn"));
 const FName FCataclysmMinionBodies::ServedNumber(TEXT("Served"));
+
+void FCataclysmMinionBodies::ItsGlowGoesOut(UMeshComponent& Shown, float Seconds)
+{
+	const UWorld* const World = Shown.GetWorld();
+	TellTheMaterials(Shown, BurnsOutInNumber, Seconds);
+	TellTheMaterials(Shown, FallsAtNumber, World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f);
+}
 
 void FCataclysmMinionBodies::TellTheMaterials(UMeshComponent& Shown, FName Number, float Is)
 {

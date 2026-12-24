@@ -8,7 +8,6 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
-#include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
@@ -470,10 +469,10 @@ namespace CataclysmCreatureAnimTest
 }
 
 /**
- * Slice 2 of issue #2976: the Corrupted Sentinel, the Hellhound, the Abyssal Warden, the Gatekeeper and the Succubus play
+ * Slice 2 of issue #2976: the Hellhound, the Abyssal Warden, the Gatekeeper and the Succubus play
  * on the instance, and each one's hit reaction, an additive clip, is added to its idle and not to the reference pose.
- * Measured as the pose test above measures it. Also: the Sentinel's planted shot, an additive clip, plays into the slot;
- * and the Hellhound idles on a full-pose clip. A creature whose pack is absent is named in the skipped half. Prints
+ * Measured as the pose test above measures it. Also: the Hellhound idles on a full-pose clip. THE CORRUPTED SENTINEL WAS THE
+ * FIFTH until 2026-12-23: its movements are its own since, and none of them is additive. A creature whose pack is absent is named in the skipped half. Prints
  * "SLICE 2 FLINCHES".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreatureAnimSlice2Test,
@@ -497,7 +496,6 @@ bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
 		FCreatureFlinch Found;
 	};
 	TArray<FRow> Rows;
-	Rows.Add({TEXT("the Corrupted Sentinel"), MeasureAFlinch<ACataclysmCorruptedSentinelCharacter>(World, FVector(0.0f, 0.0f, 0.0f))});
 	Rows.Add({TEXT("the Hellhound"), MeasureAFlinch<ACataclysmHellhoundCharacter>(World, FVector(0.0f, 2000.0f, 0.0f))});
 	Rows.Add({TEXT("the Abyssal Warden"), MeasureAFlinch<ACataclysmAbyssalWardenCharacter>(World, FVector(0.0f, 4000.0f, 0.0f))});
 	Rows.Add({TEXT("the Gatekeeper"), MeasureAFlinch<ACataclysmGatekeeperCharacter>(World, FVector(0.0f, 6000.0f, 0.0f))});
@@ -528,29 +526,8 @@ bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
 		TestTrue(*FString::Printf(TEXT("%s's flinch is added: it is not the idle itself"), Row.Name), F.FromIdle > 0.1f);
 	}
 
-	// THE SENTINEL'S PLANTED SHOT, AN ADDITIVE CLIP, INTO THE SLOT OVER ITS ROOTED POSE.
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ACataclysmCorruptedSentinelCharacter* Sentinel = World->SpawnActor<ACataclysmCorruptedSentinelCharacter>(
-		ACataclysmCorruptedSentinelCharacter::StaticClass(), FVector(4000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
-	if (Sentinel)
-	{
-		Sentinel->ResolveBody(/*bIncludeAnimation=*/true);
-	}
-	UAnimSequence* Shot = Sentinel && Sentinel->FireAnimations.IsValidIndex(0) ? Sentinel->FireAnimations[0].Get() : nullptr;
-	if (Shot)
-	{
-		Sentinel->UpdateLoopingAnimation();
-		const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(Sentinel->GetMesh(), Shot);
-		const UCataclysmCreatureAnimInstance* Instance = UCataclysmCreatureAnimInstance::On(Sentinel->GetMesh());
-		AddInfo(FString::Printf(TEXT("SLICE 2 SHOT: %s additive %s, %.3f s, in the slot %s"), *Shot->GetName(),
-								Shot->IsValidAdditive() ? TEXT("yes") : TEXT("NO"), Seconds,
-								Instance && Instance->IsPlayingSlotAnimation(Shot, UCataclysmCreatureAnimInstance::SlotName)
-									? TEXT("yes") : TEXT("NO")));
-		TestTrue(TEXT("CONTROL: the Sentinel's planted shot is an additive clip"), Shot->IsValidAdditive());
-		TestTrue(TEXT("and plays into the slot over its rooted pose"),
-				 Seconds > 0.0f && Instance && Instance->IsPlayingSlotAnimation(Shot, UCataclysmCreatureAnimInstance::SlotName));
-	}
 
 	// THE HELLHOUND'S IDLE, A FULL POSE, AS THE LOOP UNDER THE SLOT.
 	ACataclysmHellhoundCharacter* Hound = World->SpawnActor<ACataclysmHellhoundCharacter>(
@@ -600,12 +577,11 @@ bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
 		}
 	}
 
-	if (!Absent.IsEmpty() || !Shot || !(Hound && Hound->IdleAnimation))
+	if (!Absent.IsEmpty() || !(Hound && Hound->IdleAnimation))
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(
-			TEXT("the packs of %s are not present%s%s, so for those nothing was played or measured."),
+			TEXT("the packs of %s are not present%s, so for those nothing was played or measured."),
 			Absent.IsEmpty() ? TEXT("no creature measured") : *FString::Join(Absent, TEXT(", ")),
-			Shot ? TEXT("") : TEXT("; the Sentinel's shot was not checked"),
 			Hound && Hound->IdleAnimation ? TEXT("") : TEXT("; the Hellhound's idle was not checked")));
 	}
 	return true;
