@@ -52,7 +52,7 @@ behind a switch of its own (`FCataclysmFloorPopulator::bTheGorgeIsPlaced` and `b
 
 **RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: the Gorge and the Splinterer as
 recommended there, the Splinterer stepping away at 4 metres. No more groups than today until the fights are measured in the game. Later that
-day: the ten Imps give way to TWO groups of three Voidlings and not to one, at two spots of the same room, so that they notice one after the other; five
+day: its shard strikes at 90 cm above the floor and is drawn as leaving the tear's middle, 158 cm up, coming down over its first 2 metres. And the ten Imps give way to TWO groups of three Voidlings and not to one, at two spots of the same room, so that they notice one after the other; five
 that cling stays the most. And the Splinterer's body and its second tear change their size by time in the game, because their movements hold none.
 
 **JUDGEMENT, this session's:**

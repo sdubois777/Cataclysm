@@ -271,6 +271,27 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererShardTest, "Cataclysm.Splinterer.It
 		});
 		TestTrue(bStays ? TEXT("**who stays is struck**") : TEXT("**who steps aside is not**"), bStays ? Lost > 1.0f : Lost == 0.0f);
 	}
+
+	// SEEN TO LEAVE THE TEAR HIGHER THAN IT STRIKES, whatever body the Splinterer wears.
+	Fight.PutThePlayer(90.0, 1500.0);
+	One->BeginEnemyAbilityWindUp(FSplinterer::ShardAbility, Fight.Player);
+	One->UseEnemyAbility(FSplinterer::ShardAbility, Fight.Player, Fight.Player->GetActorLocation());
+	ACataclysmProjectile* const Shard = One->LastShotFired;
+	if (!TestNotNull(TEXT("a shard"), Shard))
+	{
+		return false;
+	}
+	const FVector Leaves = Shard->GetActorLocation();
+	const auto High = [&] { return Shard->GetActorLocation().Z - One->TearAt.Z; };
+	TestEqual(TEXT("**it strikes at 90 cm**"), High(), 90.0, 0.5);
+	TestEqual(TEXT("**and is seen at the tear's middle, 158 cm up**"), High() + Shard->DrawnBesideBy().Z, 158.0, 0.5);
+	Shard->Step(0.04f);
+	const double Seen = Shard->DrawnBesideBy().Z;
+	TestTrue(TEXT("**it comes down as it flies**"), Seen > 1.0 && Seen < 67.0);
+	Shard->Step(0.06f);
+	TestTrue(TEXT("CONTROL: it has flown 2 metres"), FVector::Dist2D(Shard->GetActorLocation(), Leaves) >= 200.0);
+	TestTrue(TEXT("**and from there it is seen where it strikes**"), Shard->DrawnBesideBy().IsNearlyZero(0.1));
+	TestEqual(TEXT("the line it strikes on stayed level"), High(), 90.0, 0.5);
 	return true;
 }
 

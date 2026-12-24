@@ -181,6 +181,10 @@ void ACataclysmSplintererCharacter::UseEnemyAbility(int32 Index, AActor* Target,
 	LastShotFired = ACataclysmProjectile::Fire(
 		this, TearAt + Up, LaneTo + Up, ShardRadiusCm, ShardSpeedCmPerSecond, /*InPierce=*/100, /*bInReturns=*/false,
 		ShardDamagePercent, UCataclysmSkillShapes::TagsFromCell(ShardTags), /*bInBurns=*/false);
+	if (LastShotFired)
+	{
+		LastShotFired->IsDrawnFrom(TearAt + FVector(0.0, 0.0, ACataclysmSplintererTear::MiddleHighCm), ShardComesDownWithinCm);
+	}
 }
 
 // ---- Stepping through ------------------------------------------------------------------------------------------------

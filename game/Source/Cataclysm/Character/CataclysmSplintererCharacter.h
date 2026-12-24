@@ -115,6 +115,8 @@ public:
 	static constexpr float ShardDamagePercent = 200.0f;
 	/** Above the floor: the middle of a body. */
 	static constexpr float ShardHighCm = 90.0f;
+	/** IT IS SEEN TO LEAVE THE TEAR'S MIDDLE, higher than it strikes, and comes down to its line over so far. */
+	static constexpr float ShardComesDownWithinCm = 200.0f;
 	static const TCHAR* ShardTags;
 
 	static constexpr float StepsWithinCm = 400.0f;
