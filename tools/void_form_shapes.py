@@ -71,7 +71,7 @@ def arm() -> list[tuple[Corner, Corner, Corner]]:
             points.append(((along * ARM_LONG, ARM_THICK * math.cos(turn), ARM_THICK * flat * math.sin(turn)), (side / SIDES, along)))
     faces = _grid(points, RINGS, SIDES, 0)
     # TWO ROWS OF CUPS with teeth round their mouths. Where along the arm each sits is one number for all its corners, so that it is not bent.
-    profile = ((1.0, -0.2), (1.12, 0.40), (0.88, 0.58), (0.55, 0.28), (0.05, 0.10))
+    profile = ((1.0, -0.3), (1.10, 0.16), (0.88, 0.28), (0.55, 0.06), (0.05, -0.08))
     for cup in range(SUCKERS * 2):
         along = 0.10 + 0.84 * (cup // 2 + 0.5 * (cup % 2)) / SUCKERS
         wide = 0.40 * ARM_THICK
@@ -88,7 +88,7 @@ def arm() -> list[tuple[Corner, Corner, Corner]]:
         for tooth in range(TEETH):
             turn = (tooth + 0.5) / TEETH * math.tau
             first = len(points)
-            for out, down, aside, share in ((0.92, 0.52, -0.22, 0.0), (0.92, 0.52, 0.22, 0.0), (0.70, 0.40, 0.0, 0.2), (0.62, 0.86, 0.0, 0.96)):
+            for out, down, aside, share in ((0.92, 0.24, -0.22, 0.0), (0.92, 0.24, 0.22, 0.0), (0.70, 0.13, 0.0, 0.2), (0.58, 0.40, 0.0, 0.96)):
                 points.append((at(out, down, turn + aside), (4 + share, along)))
             faces += [tuple((points[first + i][0], points[first + i][1], first + i) for i in face) for face in ((3, 1, 0), (3, 2, 1), (3, 0, 2))]
     # THE HOLE IT COMES OUT OF, one hundred wide: its wet edge, and the dark in it.
@@ -200,8 +200,8 @@ def _splinter(points: list, number: int):
     sides = 3 + number % 3
     first = len(points)
     outline = [((1 + 0.35 * lot(side)) * math.cos((side + 0.3 * lot(side + 9)) / sides * math.tau),
-                (0.52 + 0.2 * lot(side + 20)) * math.sin((side + 0.3 * lot(side + 9)) / sides * math.tau)) for side in range(sides)]
-    rings = ((-9.0, 0.7), (2.0, 1.0), (14.0 + 3 * lot(31), 0.92), (25.0, 0.60))
+                (0.72 + 0.2 * lot(side + 20)) * math.sin((side + 0.3 * lot(side + 9)) / sides * math.tau)) for side in range(sides)]
+    rings = ((-9.0, 0.7), (2.0, 1.0), (14.0 + 3 * lot(31), 1.04), (25.0, 0.82))
     for ring, (x, wide) in enumerate(rings):
         for side in range(sides + 1):
             y, z = outline[side % sides]
@@ -211,7 +211,7 @@ def _splinter(points: list, number: int):
             points.append(((x_here, 4.2 * wide * (y + 0.18 * lot(on + ring * 5)), 4.2 * wide * (z + 0.12 * lot(on + ring * 3))),
                            (number + WITHIN * side / sides, (x_here + 9) / 43)))
     faces = _grid(points, len(rings) - 1, sides, first)
-    for ring, x, up in ((3, 29.0, True), (0, -9.0, False)):
+    for ring, x, up in ((3, 26.5, True), (0, -9.0, False)):
         tip = len(points)
         at = first + ring * (sides + 1)
         y, z = outline[number % sides]

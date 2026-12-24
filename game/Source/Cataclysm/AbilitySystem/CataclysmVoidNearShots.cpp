@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmVoidForm.h"
+#include "AbilitySystem/CataclysmVoidLooks.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmPlayerCharacter.h"
 
@@ -70,21 +71,49 @@ namespace CataclysmVoidNearShots
 	{
 		const FVector At = Stage.Spot(EnemiesAt[0], 95.0f);
 		const FVector To = Stage.Spot(FVector2D(20.0, 20.0), 100.0f);
-		Stage.Expect(FCataclysmVoidForms::Show(*Stage.Player, {Ask(ECataclysmVoidForm::Threads, At, To, 0.0f, 5.0f, 1.0f)}), TEXT("the threads"));
+		Stage.Expect(FCataclysmVoidForms::Show(*Stage.Player, {Ask(ECataclysmVoidForm::Threads, At, To, 0.0f, 9.0f, 1.0f)}), TEXT("the threads"));
 		Stage.SayWhere(TEXT("threads"), To, At);
+	}
+
+	/** WHAT A SKILL'S OWN ROW SAYS about one body, for so long, or until it is ended at 0. Answers the last of it. */
+	ACataclysmModelLook* AsItsRowSays(FStage& Stage, const TCHAR* Skill, ECataclysmVisualMoment Moment, AActor& Body, float Seconds)
+	{
+		const FCataclysmVoidLook* Row = FCataclysmVoidLooks::Rows().FindByPredicate(
+			[&](const FCataclysmVoidLook& One) { return FCString::Strcmp(One.SkillRow, Skill) == 0 && One.Moment == Moment; });
+		if (!Row)
+		{
+			return nullptr;
+		}
+		FCataclysmVisualPlace Place;
+		Place.At = Body.GetActorLocation();
+		Place.Toward = Place.At;
+		Place.Body = &Body;
+		TArray<FCataclysmVoidPart> Parts;
+		Row->Compose({*Stage.Player, *Body.GetWorld(), Place, Body.GetRootComponent()}, Parts);
+		ACataclysmModelLook* Last = nullptr;
+		for (FCataclysmVoidPart& Part : Parts)
+		{
+			for (FCataclysmVoidFormAsk& One : Part.Asks)
+			{
+				One.Seconds = Seconds;
+			}
+			Last = FCataclysmVoidForms::Show(*Stage.Player, Part.Asks, Part.Holds);
+		}
+		return Last;
 	}
 
 	void Glass(FStage& Stage)
 	{
-		TArray<FCataclysmVoidFormAsk> Asks;
-		for (const FVector2D& Where : EnemiesAt)
+		for (int32 Index = 0; Index < 3; ++Index)
 		{
-			Asks.Add(Ask(ECataclysmVoidForm::Shards, Stage.Spot(Where, 90.0f), Stage.Spot(Where, 90.0f), 130.0f, 61.0f, 1.7f));
+			if (AActor* Body = Stage.Staged[Index].Get())
+			{
+				Stage.Expect(AsItsRowSays(Stage, GraspingDark, ECataclysmVisualMoment::Wound, *Body, 1.7f), TEXT("the shards"));
+			}
 		}
-		Stage.Expect(FCataclysmVoidForms::Show(*Stage.Player, Asks), TEXT("the shards"));
 		const FVector Wide(20.0, 60.0, 80.0);
-		Stage.SayWhere(TEXT("shards"), Asks[0].At - Wide, Asks[0].At + Wide);
-		Stage.SayWhere(TEXT("shards_other"), Asks[1].At - Wide, Asks[1].At + Wide);
+		Stage.SayWhere(TEXT("shards"), Stage.Spot(EnemiesAt[0], 90.0f) - Wide, Stage.Spot(EnemiesAt[0], 90.0f) + Wide);
+		Stage.SayWhere(TEXT("shards_other"), Stage.Spot(EnemiesAt[1], 90.0f) - Wide, Stage.Spot(EnemiesAt[1], 90.0f) + Wide);
 	}
 
 	void OneTear(FStage& Stage)
@@ -119,19 +148,7 @@ namespace CataclysmVoidNearShots
 	/** As Pounce holds everyone it lands among. */
 	ACataclysmModelLook* TwoArmsThatGrip(FStage& Stage, AActor& Body)
 	{
-		constexpr float BodyCm = 19.0f;
-		TArray<FCataclysmVoidFormAsk> Asks;
-		for (const bool bFirst : {true, false})
-		{
-			const float ThickCm = bFirst ? 24.0f : 18.0f;
-			const FVector Out = FVector(FCataclysmVoidForms::GripsFromCm(BodyCm, ThickCm), 0.0, 0.0).RotateAngleAxis(bFirst ? 30.0 : 170.0, FVector::UpVector);
-			Asks.Add(Ask(ECataclysmVoidForm::Arm, Body.GetActorLocation() + Out, Body.GetActorLocation(), bFirst ? 83.0f : 50.0f, ThickCm, 0.8f));
-			Asks.Last().GripsCm = BodyCm;
-		}
-		FCataclysmModelHold Holds;
-		Holds.On = Body.GetRootComponent();
-		Holds.bKeepsItsDirection = true;
-		return FCataclysmVoidForms::Show(*Stage.Player, Asks, Holds);
+		return AsItsRowSays(Stage, Pounce, ECataclysmVisualMoment::Pinned, Body, 0.8f);
 	}
 
 	TArray<FString> Files()

@@ -84,7 +84,7 @@ namespace CataclysmVoidFormShots
 			Ask.Form = ECataclysmVoidForm::Threads;
 			Ask.At = Stage.Spot(EnemiesAt[Index], 70.0f);
 			Ask.Toward = Stage.Spot(FVector2D(30.0, 0.0), 25.0f);
-			Ask.SizeCm = 4.5f;
+			Ask.SizeCm = 8.0f;
 			Ask.Seconds = 1.1f;
 		}
 		FCataclysmVoidFormAsk& Shards = Asks.AddDefaulted_GetRef();

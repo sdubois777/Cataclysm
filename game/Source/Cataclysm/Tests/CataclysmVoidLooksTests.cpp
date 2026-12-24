@@ -119,10 +119,17 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksGripTest, "Cataclysm.VoidLooks.TwoU
 			continue;
 		}
 		TestTrue(*FString::Printf(TEXT("%s: NO TWO ALIKE"), Row->SkillRow), Said[0].LengthCm > Said[1].LengthCm * 1.2f && Said[0].SizeCm > Said[1].SizeCm * 1.2f);
+		TestTrue(*FString::Printf(TEXT("%s: the thick one lies round its middle"), Row->SkillRow), Said[0].Toward.Equals(Enemy->GetActorLocation(), 0.1));
+		if (Enemy->GetMesh()->GetBoneIndex(TEXT("calf_l")) != INDEX_NONE)
+		{
+			const auto Knee = [&](const TCHAR* Bone) { return FVector::Dist2D(Said[1].Toward, Enemy->GetMesh()->GetSocketLocation(Bone)); };
+			TestTrue(*FString::Printf(TEXT("%s: AND THE OTHER ROUND ONE LEG, not the air between them"), Row->SkillRow),
+					 FMath::Min(Knee(TEXT("calf_l")), Knee(TEXT("calf_r"))) < 15.0);
+		}
 		for (const FCataclysmVoidFormAsk& Ask : Said)
 		{
 			TestTrue(*FString::Printf(TEXT("%s: it lies round the body"), Row->SkillRow), Ask.GripsCm > 0.0f && Ask.GripsCm < Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius());
-			TestEqual(*FString::Printf(TEXT("%s: AND STANDS WHERE ITS MATERIAL THINKS"), Row->SkillRow), FVector::Dist2D(Ask.At, Enemy->GetActorLocation()),
+			TestEqual(*FString::Printf(TEXT("%s: AND STANDS WHERE ITS MATERIAL THINKS"), Row->SkillRow), FVector::Dist2D(Ask.At, Ask.Toward),
 					  static_cast<double>(FCataclysmVoidForms::GripsFromCm(Ask.GripsCm, Ask.SizeCm)), 0.1);
 			TestTrue(*FString::Printf(TEXT("%s: below the waist"), Row->SkillRow), Ask.LengthCm < High * 0.5);
 			TestEqual(*FString::Printf(TEXT("%s: only one that walks on drags it along"), Row->SkillRow), Ask.bGoesAlong, Row == Slowed);

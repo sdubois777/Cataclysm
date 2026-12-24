@@ -88,6 +88,10 @@ namespace CataclysmVoidFormFile
 			const FVector Looks = TowardCameraWithin(Ahead, -CameraLooks(World), 50.0);
 			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
 		}
+		if (Ask.Form == ECataclysmVoidForm::Shards && Ask.OnlyBundle > 0)
+		{
+			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector).ToOrientationQuat(), At);
+		}
 		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Drips)
 		{
 			// UNTURNED: a hole's material takes the world's directions for its own, and what hangs hangs down.
@@ -169,6 +173,10 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		if (Ask.Form == ECataclysmVoidForm::Mouth)
 		{
 			Piece.Bend = Ask.Shut;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Shards)
+		{
+			Piece.Bend = static_cast<float>(Ask.OnlyBundle);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Arm && Ask.GripsCm > 0.0f)
 		{

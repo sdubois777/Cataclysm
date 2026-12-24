@@ -19,6 +19,7 @@ from PIL import Image  # noqa: E402
 ABILITY = ROOT / "game/Source/Cataclysm/AbilitySystem"
 SCRIPT = (ROOT / "tools/generate_void_forms.py").read_text(encoding="utf-8")
 PLACED = (ABILITY / "CataclysmVoidForm.cpp").read_text(encoding="utf-8")
+ROWS = (ABILITY / "CataclysmSkillVisualsVoid.cpp").read_text(encoding="utf-8")
 #: The look made of models, which other damage types use too: what every material of one is told.
 LOOK = (ABILITY / "CataclysmModelLook.cpp").read_text(encoding="utf-8")
 LOOK_HEADER = (ABILITY / "CataclysmModelLook.h").read_text(encoding="utf-8")
@@ -157,6 +158,32 @@ def test_an_arm_that_grips_stands_where_its_material_thinks_it_does():
     along = re.search(r"constexpr float GoesAlong = ([\d.]+)f;", PLACED)[1]
     assert f"Along = Shape.z < -{float(along):.0f};" in SCRIPT and f"(Along ? {float(along):.0f} : 0)" in SCRIPT
     assert "Piece.Bend = -Ask.GripsCm - (Ask.bGoesAlong ? GoesAlong : 0.0f);" in PLACED
+
+
+def test_the_suckers_lie_flat_on_the_arm():
+    """Standing out by more than half the arm's own thickness, they looked like thorns from the game's camera (2026-12-24)."""
+    found = parts("SM_Void_Arm")
+    lowest = min(z for face in found[0] for (_, _, z), _, _ in face)
+    assert lowest - min(z for face in found[2] + found[4] for (_, _, z), _, _ in face) < 0.15 * shapes.ARM_THICK
+
+
+def test_a_rope_is_wide_enough_for_the_games_camera_and_they_lie_apart():
+    """The picture has 0.75 pixels to a centimetre. Ropes of three pixels, one over the other, with a line of light thinner than a pixel, were
+    drawn as loose grey hair (2026-12-24)."""
+    thin = float(re.search(r"float Fat = Shape\.y \* \(([\d.]+) \+", SCRIPT)[1])
+    apart = float(re.search(r"To\.y = \(k - 1\.5\) \* Shape\.y \* \([\d.]+ \* Fan \+ ([\d.]+) \* Mid", SCRIPT)[1])
+    assert apart > 2 * thin
+    asked = [float(size) for size in re.findall(r"Form\(EForm::Threads, .*?, 0\.0f, ([\d.]+)f, [\d.]+f\)", ROWS)]
+    assert len(asked) == 5 and all(2 * thin * size * 0.75 > 3.7 for size in asked), asked
+    skin = re.search(r'^THREAD_SKIN = WET \+ """(.*?)"""', SCRIPT, re.MULTILINE | re.DOTALL)[1]
+    low, high = map(float, re.search(r"smoothstep\((0\.\d+), (0\.\d+), Lights\)", skin).groups())
+    assert low <= 0.95 and "smoothstep" not in skin.split("Glow =")[1].split("Lights)", 1)[1]
+
+
+def test_the_game_and_the_material_mean_the_same_bundle_of_shards():
+    assert "Piece.Bend = static_cast<float>(Ask.OnlyBundle);" in PLACED and "Bundle.OnlyBundle = Index + 1;" in ROWS
+    assert "abs(Shape.z - 1 - Bundle) > 0.5 ? 0 : 1" in SCRIPT
+    assert len(re.findall(r"\{(?:Shoulder|Chest|Hip), (?:Side|FVector|Ahead)", ROWS)) == shapes.CRATERS
 
 
 def test_the_slime_on_the_body_moves_it_by_less_than_half_a_centimetre():

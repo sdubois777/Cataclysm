@@ -84,8 +84,8 @@ if (Grips)
         // JUST BEFORE, JUST AFTER AND AT ITS PLACE, so that the way it runs there is known.
         float u = saturate(s * Out + Off / Long) + (i == 0 ? -0.004 : i == 1 ? 0.004 : 0);
         float About = Hand * 6.2831853 * (0.28 * smoothstep(0.05, 0.42, u) + 1.42 * max(u - 0.26, 0));
-        float Away = lerp(Far, Round * Squeeze + 7 * Fat, smoothstep(0.06, 0.40, u)) + 7 * smoothstep(0.93, 1.02, u) * (1 + sin(Now * 4 + Seed * 30));
-        float High = Shape.x * sin(1.5707963 * saturate(u / 0.42)) + Shape.y * 1.5 * max(u - 0.42, 0) * (frac(Seed * 7) < 0.5 ? -1.0 : 1.0);
+        float Away = lerp(Far, Round * Squeeze + 7 * Fat, smoothstep(0.06, 0.40, u)) + 1.5 * smoothstep(0.93, 1.02, u) * (1 + sin(Now * 4 + Seed * 30));
+        float High = Shape.x * sin(1.5707963 * saturate(u / 0.42)) - Shape.y * (1.3 + 0.7 * frac(Seed * 7)) * max(u - 0.42, 0);
         float3 At = float3(Far - Away * cos(About), Away * sin(About), High);
         if (i == 0) Last = At;
         if (i == 1) D = normalize(At - Last + float3(0, 0, 0.00001));
@@ -209,18 +209,21 @@ float Pull = When.y > 0 ? saturate((t - 0.14) / max(When.y - 0.26, 0.08)) : 0;
 Pull *= Pull;
 float Loose = When.y > 0 ? 1 - smoothstep(0.12, 0.24, t) : 0.5;
 float Long = Shape.x, From = Pull * Long, Mid = 4 * s * (1 - s), Fan = pow(saturate(1 - s), 1.6);
-float Begins = min(From + 12, Long);
+float Begins = min(From + 6, Long);
 float3 To = float3(lerp(Begins, lerp(Begins, Long, Shot), s), 0, 0);
-To.y = (k == 1 || k == 2 ? 6.0 : -6.0) * Fan + Lot.x * (12 * Fan + 5) + Mid * (Loose * 30 * Lot.z + 1.2 * sin(Now * 5 + k * 2));
-To.z = (k - 1.5) * (11 * Fan + 1.5) - Mid * Loose * (14 + 17 * k + 14 * Lot.z) * saturate(Long / 220) + Mid * 1.2 * sin(Now * 7 + k);
+// APART IN THE MIDDLE by more than a rope is thick, or four of them were drawn as one bundle of hair (2026-12-24).
+To.y = (k - 1.5) * Shape.y * (0.55 * Fan + 1.15 * Mid + 0.12) + Lot.x * 5 * Fan + Mid * (Loose * 14 * Lot.z + 1.2 * sin(Now * 5 + k * 2));
+To.z = (k == 1 || k == 2 ? 1.0 : -0.7) * Shape.y * (1.1 * Fan + 0.12) - Mid * Loose * (14 + 13 * k + 14 * Lot.z) * saturate(Long / 220) + Mid * 1.2 * sin(Now * 7 + k);
 float About = (UV.x - Which) / 0.96 * 6.2831853, Goes = saturate(Left / 0.12);
 On = float2(Which + About / 6.2831853, s * Long / 60);
 Told = float4(See, t, Which, 1);
 if (Which < 3.5)
 {
     // THICK WHERE IT HOLDS, thin in the middle, with a few heavy places that run along it.
-    float Heavy = pow(saturate(sin(s * (13 + 6 * Lot.x) + k * 2 - Now * 1.6)), 4) + 0.5 * pow(saturate(sin(s * (31 + 9 * Lot.z) + k * 5 + Now)), 3);
-    float Fat = Shape.y * (0.36 + 0.62 * pow(saturate(1 - s), 12) + 0.4 * pow(saturate(s), 9) + 0.34 * Heavy) * (0.95 + 0.7 * Lot.z) * Goes * saturate(Shot * 6);
+    float Heavy = pow(saturate(sin(s * (13 + 6 * Lot.x) + k * 2 - Now * 1.6)), 4);
+    float Fat = Shape.y * (0.36 + 0.62 * pow(saturate(1 - s), 12) + 0.35 * pow(saturate(s), 9) + 0.30 * Heavy) * (1 + 0.4 * Lot.z) * Goes * saturate(Shot * 6);
+    // DRAWN TOGETHER AT BOTH ENDS, or one looks into a cut pipe.
+    Fat *= s < 0.001 || s > 0.999 ? 0.15 : 1;
     Bent = float3(0, cos(About), sin(About));
     To += Bent * Fat;
 }
@@ -239,7 +242,8 @@ else
 return To - P;
 """
 #: BROKEN BLACK GLASS STANDS OUT OF THE BODY round which this stands, in three bundles, at a shoulder, in the back and at a thigh, each in a crater of
-#: its own. `Shape` is the body's height and its width.
+#: its own. `Shape` is the body's height and its width, and WHICH BUNDLE THIS IS, from 1: then only that one is drawn, its root where this stands and
+#: pointing along X, so that the game can stand it on a bone. At 0 all three stand round the middle.
 STUCK = AGE + """
 float k = min(floor(UV.x), 11);
 bool Crater = k > 8.5;
@@ -250,7 +254,14 @@ float Turn = Bundle * 2.0944 + Seed * 6.2832 + 0.5 * sin(Seed * 50 + Bundle), Ta
 float High = Bundle < 0.5 ? 0.36 : Bundle < 1.5 ? 0.14 : -0.24, Off = Bundle < 1.5 ? 0.235 : 0.27, Rise = Bundle < 0.5 ? 0.95 : Bundle < 1.5 ? 0.45 : 0.1;
 float3 Out = normalize(float3(cos(Turn), sin(Turn), Rise)), Beside = float3(-sin(Turn), cos(Turn), 0), Above = cross(Out, Beside);
 float3 Root = float3(cos(Turn), sin(Turn), 0) * Shape.y * Off + float3(0, 0, High * Shape.x);
-float In = saturate((t - Bundle * 0.03 - Nth * 0.015) / 0.07), Goes = saturate(Left / 0.3), Big = Tall * Goes * saturate(In * 5);
+if (Shape.z > 0.5)
+{
+    Out = float3(1, 0, 0);
+    Beside = float3(0, 1, 0);
+    Above = float3(0, 0, 1);
+    Root = 0;
+}
+float In = saturate((t - Bundle * 0.03 - Nth * 0.015) / 0.07), Goes = saturate(Left / 0.3), Big = Tall * Goes * saturate(In * 5) * (Shape.z > 0.5 && abs(Shape.z - 1 - Bundle) > 0.5 ? 0 : 1);
 float3 D = Out;
 if (!Crater)
 {
@@ -263,7 +274,7 @@ if (!Crater)
     Above = cross(D, Rolled);
     Beside = Rolled;
 }
-float Long = Crater ? 1 : Nth < 0.5 ? 1.25 + 0.4 * Lot.z : 0.5 + 0.45 * Lot.z, Wide = Crater ? 1.4 : Nth < 0.5 ? 1.75 + 0.4 * Lot.y : 1.15 + 0.5 * Lot.y;
+float Long = Crater ? 1 : Nth < 0.5 ? 1.25 + 0.4 * Lot.z : 0.5 + 0.45 * Lot.z, Wide = Crater ? 0.95 : Nth < 0.5 ? 1.75 + 0.4 * Lot.y : 1.15 + 0.5 * Lot.y;
 float3 To = Root + D * ((P.x * Long + (Crater ? 2.5 : 0)) * Big + (Crater ? 0 : 110 * (1 - In))) + (Beside * P.y + Above * P.z) * Wide * Big;
 // A LENGTH THAT IS STRETCHED turns its faces outward.
 Bent = normalize(D * N.x / Long + (Beside * N.y + Above * N.z) / Wide);
@@ -317,14 +328,14 @@ ARM_SKIN = WET + """
 if (Told.z < 1.5)
 {
     // WET AND BLACK, its lights grey and long, not violet: with the slime's fine bumps it glittered.
-    Skin = normalize(lerp(Nn, Skin, 0.45));
-    Rough = 0.14 + 0.2 * (1 - Deep);
+    Skin = normalize(lerp(Nn, Skin, 0.25));
+    Rough = 0.20 + 0.15 * (1 - Deep);
     Rim = pow(1 - saturate(dot(Skin, V)), 2.4);
     Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.15, -0.3, 0.94))));
     Glow = float3(0.78, 0.80, 0.86) * (0.55 * pow(Up, 30) + 0.10 * pow(Up, 4)) * (0.35 + 0.65 * Deep) * Sheen + float3(0.40, 0.42, 0.52) * Rim * 0.035;
     float Fold = 0.5 + 0.5 * sin(On.y * 21 + 3.2 * (H - 0.75) + 1.3 * sin(On.x * 3.1416)), Deeper = lerp(0.35, 1, saturate(Told.w * 2));
     float Slope = cos(On.y * 21 + 3.2 * (H - 0.75) + 1.3 * sin(On.x * 3.1416)) * Deeper;
-    Skin = normalize(Skin - 0.5 * Slope * normalize(sign(Area) * (Uy.y * B + Ux.y * A) + 0.0000001));
+    Skin = normalize(Skin - 0.35 * Slope * normalize(sign(Area) * (Uy.y * B + Ux.y * A) + 0.0000001));
     Glow *= lerp(1, 0.12 + 0.88 * Fold * Fold, Deeper);
     Skins = lerp(Skins, float3(0.030, 0.026, 0.034), 0.5 * Fold);
 }
@@ -419,11 +430,12 @@ return Skins;
 #: has the slime's own skin.
 THREAD_SKIN = WET + """
 bool Patch = Told.z > 3.5 && Told.z < 4.5;
-Skin = normalize(lerp(Nn, Skin, Patch ? 0.6 : 0.05));
-Rough = 0.12;
+Skin = normalize(lerp(Nn, Skin, Patch ? 0.45 : 0));
+Rough = 0.28;
 float Lights = saturate(dot(Skin, normalize(V + normalize(float3(-0.25, 0.1, 1.0)) * 1.1)));
-Glow = float3(0.72, 0.76, 0.85) * (0.60 * smoothstep(0.972, 0.998, Lights) * (0.35 + 0.65 * smoothstep(0.7, 1.1, H)) + 0.03 * pow(Lights, 5)) * Sheen
-    + float3(0.45, 0.5, 0.6) * pow(1 - saturate(dot(Skin, V)), 3) * 0.05;
+// A THIRD OF THE ROPE WIDE, brighter and darker only slowly along it: a sharp line under a pixel wide, broken by the noise, was drawn as loose dots.
+float Runs = 0.55 + 0.45 * sin(On.y * 7.3 + Told.z * 2.1 - Now * 1.3);
+Glow = float3(0.72, 0.76, 0.85) * (0.46 * smoothstep(0.945, 0.995, Lights) * Runs * Runs + 0.012 * pow(Lights, 5)) * Sheen;
 return float3(0.006, 0.005, 0.007);
 """
 #: BLACK GLASS: each face takes the light as a whole, some bright and some black, and its broken edges glint white in places. What little violet
@@ -434,18 +446,19 @@ Skin = normalize(lerp(Nn, Skin, Crater ? 0.7 : 0.06));
 if (Crater)
 {
     // TORN AND BLACK, and light only down in the crack.
-    float Down = smoothstep(0.70, 0.95, On.y), Beats = 0.8 + 0.2 * sin(Now * 3.1 + Told.w * 6.28);
+    float Down = smoothstep(0.62, 0.80, On.y), Beats = 0.8 + 0.2 * sin(Now * 3.1 + Told.w * 6.28);
     Skins = float3(0.012, 0.010, 0.014);
-    Glow = Glow * (1 - Down) * 0.6 + Violet * Violet * Down * (0.55 * Beats + 1.2 * exp(-9 * Told.y));
+    Glow = Glow * (1 - Down) * 0.4 + Violet * Violet * Down * (0.16 * Beats + 0.5 * exp(-9 * Told.y));
     return Skins;
 }
 float Sides = 3 + fmod(Told.z, 3), Way = On.x * Sides, Face = floor(Way + 0.001), Beside = abs(frac(Way) - 0.5) * 2;
 float Own = frac(sin(Face * 12.9 + Told.z * 78.2) * 437.5453);
-Rough = 0.06;
+Rough = 0.22;
+Spec = 0.35;
 float Light = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
-float Edges = smoothstep(1 - min((abs(DDX(Way)) + abs(DDY(Way))) * 2.4 + 0.05, 0.5), 1.0, Beside) * smoothstep(0.45, 0.62, HIGH(float2(Told.z * 0.13 + Face * 0.31, On.y * 0.7)) / 1.5 + 0.12);
-Glow = float3(0.80, 0.84, 0.95) * (0.65 * pow(Light, 24) + 0.10 * pow(Light, 3) + 0.035 * Own + 0.55 * Edges) * Sheen;
-return float3(0.005, 0.005, 0.007) + 0.012 * Own;
+float Edges = smoothstep(1 - min((abs(DDX(Way)) + abs(DDY(Way))) * 1.6 + 0.04, 0.24), 1.0, Beside) * smoothstep(0.52, 0.66, HIGH(float2(Told.z * 0.13 + Face * 0.31, On.y * 0.7)) / 1.5 + 0.12);
+Glow = float3(0.80, 0.84, 0.95) * (0.45 * pow(Light, 24) + 0.03 * pow(Light, 3) + 0.012 * Own + 0.62 * Edges) * Sheen;
+return float3(0.004, 0.004, 0.006) + 0.004 * Own;
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False),
          "Drips": (HANG, THREAD_SKIN, False)}

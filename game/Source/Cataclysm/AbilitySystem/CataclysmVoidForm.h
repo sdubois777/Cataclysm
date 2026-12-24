@@ -81,6 +81,9 @@ struct FCataclysmVoidFormAsk
 
 	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
 	float RoundDegrees = 0.0f;
+
+	/** WHICH OF THE THREE BUNDLES OF SHARDS THIS IS, from 1: its root is at `At` and it points at `Toward`. At 0 it is all three round `At`. */
+	int32 OnlyBundle = 0;
 };
 
 /** THE VOID'S FORMS AS A LOOK MADE OF MODELS: which files each has, and where and which way round it stands. What a look can do while it lives,
