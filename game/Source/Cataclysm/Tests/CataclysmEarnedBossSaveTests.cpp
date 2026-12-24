@@ -9,6 +9,7 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
+#include "Interface/CataclysmEmpireMapLayout.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -64,7 +65,8 @@ namespace CataclysmEarnedBossSaveTest
 
 	/**
 	 * A tier 1 run that defeats three ordinary dungeons with named senders and sub-types, finishes its one Cataclysm,
-	 * which opens the boss, and defeats one more. Issue #3037, slice S2.
+	 * which opens the boss, and defeats one more. Issue #3037, slice S2. SINCE 2026-12-23 THREE CONTRIBUTIONS ARE LEFT OF
+	 * THE FOUR: the first Quest dungeon takes off the one its own Cataclysm sent, and the others find none.
 	 */
 	UCataclysmEmpireRun* RunWithContributions()
 	{
@@ -317,7 +319,10 @@ bool FCataclysmEarnedBossSaveNewShapeTest::RunTest(const FString& Parameters)
 	UCataclysmEmpireRun* Live = RunWithContributions();
 	const FCataclysmDungeon* LiveBoss = Live->FindCataclysmDungeon();
 	if (!TestNotNull(TEXT("set-up: the live run opened its boss"), LiveBoss)
-		|| !TestEqual(TEXT("set-up: four contributions were recorded"), Live->CataclysmContributions.Num(), 4)
+		|| !TestEqual(TEXT("set-up: four ordinary dungeons were defeated"), Live->BasicDungeonsCleared, 4)
+		|| !TestEqual(TEXT("set-up: the Quest dungeons took one of the four contributions off"),
+					  Live->ContributionsTakenByQuests, 1)
+		|| !TestEqual(TEXT("set-up: so three are left"), Live->CataclysmContributions.Num(), 3)
 		|| !TestTrue(TEXT("set-up: the boss has its arenas"), LiveBoss->Arenas.Num() > 0))
 	{
 		return false;
@@ -334,8 +339,10 @@ bool FCataclysmEarnedBossSaveNewShapeTest::RunTest(const FString& Parameters)
 							Restored->CataclysmContributions.Num(), Live->CataclysmContributions.Num(),
 							Boss ? Boss->Arenas.Num() : -1, LiveBoss->Arenas.Num()));
 
-	if (!TestEqual(TEXT("every contribution comes back"), Restored->CataclysmContributions.Num(),
-				   Live->CataclysmContributions.Num()))
+	TestEqual(TEXT("how many were taken off comes back"), Restored->ContributionsTakenByQuests,
+			  Live->ContributionsTakenByQuests);
+	if (!TestEqual(TEXT("every contribution comes back, and the one taken off does not"),
+				   Restored->CataclysmContributions.Num(), Live->CataclysmContributions.Num()))
 	{
 		return false;
 	}
@@ -356,8 +363,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossSaveOldShapeTest,
 
 /**
  * Issue #3037, slice S2, and the save rule of 2026-12-04: a field added without a version raise needs a test that a
- * file without it loads. The same run as above is written, and `CataclysmContributions` and the boss dungeon's
- * `Arenas` are taken out of the text, which is what a file written before slice S2 holds. It loads, and the conversion
+ * file without it loads. The same run as above is written, and `CataclysmContributions`, `ContributionsTakenByQuests`
+ * and the boss dungeon's `Arenas` are taken out of the text, which is what a file written before slice S2 holds. It loads, and the conversion
  * in `FCataclysmSaveApply::RunInto` gives it one contribution with no sender and no sub-type for each ordinary dungeon
  * defeated, and the boss one arena per active Cataclysm in order. The boss keeps its floors, which stay until slice
  * S3. Prints "BOSS OLD SHAPE".
@@ -384,6 +391,8 @@ bool FCataclysmEarnedBossSaveOldShapeTest::RunTest(const FString& Parameters)
 		}
 		const bool bHadContributions = Object->HasField(TEXT("CataclysmContributions"));
 		Object->RemoveField(TEXT("CataclysmContributions"));
+		const bool bHadTaken = Object->HasField(TEXT("ContributionsTakenByQuests"));
+		Object->RemoveField(TEXT("ContributionsTakenByQuests"));
 
 		bool bHadArenas = false;
 		const TArray<TSharedPtr<FJsonValue>>* Dungeons = nullptr;
@@ -402,14 +411,14 @@ bool FCataclysmEarnedBossSaveOldShapeTest::RunTest(const FString& Parameters)
 
 		Json.Reset();
 		FJsonSerializer::Serialize(Object.ToSharedRef(), TJsonWriterFactory<>::Create(&Json));
-		bRemovedBoth = bHadContributions && bHadArenas;
+		bRemovedBoth = bHadContributions && bHadTaken && bHadArenas;
 		return true;
 	};
 
 	UCataclysmEmpireRun* Restored = WrittenAndRestored(*this, *Live, ToOldShape);
 	// THE TEXT REALLY WAS IN THE OLD SHAPE, or the assertions below could pass for the wrong reason.
-	if (!TestTrue(TEXT("set-up: both fields were in the text and were taken out"), bRemovedBoth)
-		|| !TestNotNull(TEXT("a file without the two fields still loads"), Restored))
+	if (!TestTrue(TEXT("set-up: the three fields were in the text and were taken out"), bRemovedBoth)
+		|| !TestNotNull(TEXT("a file without the three fields still loads"), Restored))
 	{
 		return false;
 	}
@@ -517,6 +526,60 @@ bool FCataclysmEarnedBossSaveStoppedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and the other comes back living"),
 			 Restored->LivingCataclysms() == TArray<ECataclysmType>({Living}));
 	TestTrue(TEXT("CONTROL: a file without them stops none"), Old->StoppedCataclysms.IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossSaveWeakenedLineTest,
+	"Cataclysm.EarnedBossSave.TheMapSaysAQuestClearWeakenedTheBossAndSaysItAfterALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's rule of 2026-12-23: a Quest dungeon cleared takes the strength of one ordinary dungeon off its Cataclysm's
+ * boss, and the map's clear line says so, also after the load that a walk's end is. CONTROLS: a second Quest clear that
+ * finds nothing to take, and an ordinary clear after one that took something, say nothing of it. Prints "WEAKENED LINE".
+ */
+bool FCataclysmEarnedBossSaveWeakenedLineTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossSaveTest;
+
+	UCataclysmEmpireRun* Live = NewObject<UCataclysmEmpireRun>();
+	CataclysmTestRun::BeginFacing(*Live, {ECataclysmType::Void, ECataclysmType::Death}, /* Seed */ 3189);
+	Live->AdvanceDays(4);
+	const auto LineAfter = [](UCataclysmEmpireRun& Run)
+	{
+		Run.NoteClear(9, TEXT("the dungeon on a city"), 4); // As the dungeon's game mode does after every clear.
+		return UCataclysmEmpireMapLayout::LastClearLine(&Run);
+	};
+	const FString Plain = TEXT("Day 9: you cleared the dungeon on a city. The walk's 4 days ran.");
+
+	ClearOrdinary(*Live, ECataclysmType::Void, ECataclysmDungeonSubType::Elite);
+	ClearOrdinary(*Live, ECataclysmType::Death, ECataclysmDungeonSubType::Elite);
+	ClearOneByHand(*Live, ECataclysmDungeonType::Quest, ECataclysmType::Void);
+	const FString Weakened = LineAfter(*Live);
+	UCataclysmEmpireRun* Restored = WrittenAndRestored(*this, *Live, [](FString&) { return true; });
+	if (!TestNotNull(TEXT("the run comes back"), Restored))
+	{
+		return false;
+	}
+	const FString AfterALoad = UCataclysmEmpireMapLayout::LastClearLine(Restored);
+
+	ClearOneByHand(*Live, ECataclysmDungeonType::Quest, ECataclysmType::Void);
+	const FString NothingLeft = LineAfter(*Live);
+	ClearOneByHand(*Live, ECataclysmDungeonType::Quest, ECataclysmType::Death);
+	const FString Deaths = LineAfter(*Live);
+	ClearOrdinary(*Live, ECataclysmType::Death, ECataclysmDungeonSubType::Elite);
+	const FString Ordinary = LineAfter(*Live);
+
+	AddInfo(FString::Printf(TEXT("WEAKENED LINE: \"%s\"; loaded \"%s\"; nothing left \"%s\"; Death \"%s\"; ordinary \"%s\""),
+							*Weakened, *AfterALoad, *NothingLeft, *Deaths, *Ordinary));
+
+	TestEqual(TEXT("the line says whose boss lost the strength of one dungeon"), Weakened,
+			  Plain + TEXT(" It took the strength of one ordinary dungeon off the last boss of the Void."));
+	TestEqual(TEXT("and says the same after a load"), AfterALoad, Weakened);
+	TestEqual(TEXT("CONTROL: a Quest clear that finds none to take says nothing of it"), NothingLeft, Plain);
+	TestEqual(TEXT("another Cataclysm is named by its own name"), Deaths,
+			  Plain + TEXT(" It took the strength of one ordinary dungeon off the last boss of Death."));
+	TestEqual(TEXT("CONTROL: an ordinary clear says nothing of it"), Ordinary, Plain);
 	return true;
 }
 

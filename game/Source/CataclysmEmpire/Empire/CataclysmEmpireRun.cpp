@@ -173,6 +173,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	LastClearDay = INDEX_NONE;
 	LastClearDungeonName.Reset();
 	LastClearWalkDays = 0;
+	LastClearWeakenedTheBossOf = ECataclysmType::None;
 	LastDaysAway = FCataclysmDaysAway();
 	SurgesFromEmptyBoard = 0;
 	OwedDays = 0;
@@ -203,6 +204,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	CataclysmDungeonOpenedDay = 0;
 	CataclysmDungeonBaseFloors = 0;
 	CataclysmContributions.Reset();
+	ContributionsTakenByQuests = 0;
 	StoppedCataclysms.Reset(); // No boss of this run has died.
 
 	// AND IT IS NOT WON, AND CARRIES NO WIN LINE: the caller that begins the run after a win notes the last one's
@@ -2049,6 +2051,7 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 	// AND HOW MANY VOID STACKS ITS CLEAR TAKES OFF ITS CITY, none for a dungeon the Void did not send (2026-12-21).
 	const int32 VoidStacksCleared = Dungeon != nullptr ? Dungeon->VoidStacksItsClearRemoves() : 0;
 	LastBonusDungeonAdded = INDEX_NONE;
+	LastClearWeakenedTheBossOf = ECataclysmType::None;
 
 	// A CATACLYSM BOSS'S CLEAR STOPS THE CATACLYSMS OF ITS ARENAS AND EARNS ITS SHARE OF THE POINTS, both read before
 	// the dungeon leaves the board. Per-Cataclysm bosses, slice S3, 2026-12-09.
@@ -2160,6 +2163,21 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 		{
 			int32& Earned = QuestObjectivesByCataclysm.FindOrAdd(Sender);
 			++Earned;
+
+			// AND IT TAKES THE STRENGTH OF ONE ORDINARY DUNGEON OFF ITS CATACLYSM'S BOSS, the owner's decision of
+			// 2026-12-23, for every Cataclysm alike: the newest of those the same Cataclysm sent, as the model's
+			// `_finish_current` does. Nothing when it holds none, and nothing is kept for later.
+			//
+			// `BasicDungeonsCleared` STAYS, because it counts what the player cleared; what was taken is counted apart,
+			// so that a load does not fill the list up again.
+			const int32 Newest = CataclysmContributions.FindLastByPredicate(
+				[Sender](const FCataclysmContribution& Held) { return Held.Sender == Sender; });
+			if (Newest != INDEX_NONE)
+			{
+				CataclysmContributions.RemoveAt(Newest);
+				++ContributionsTakenByQuests;
+				LastClearWeakenedTheBossOf = Sender;
+			}
 		}
 
 		// AND THE CLEAR THAT MEETS THE REQUIREMENT OPENS THE BOSS DUNGEON, last in

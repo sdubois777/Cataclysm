@@ -469,7 +469,8 @@ class Simulation:
         self.basic_cleared = 0
         #: Each ordinary dungeon defeated, as (the Cataclysm that sent it, its
         #: sub-type), in the order they fell: what the earned boss's arenas
-        #: are made stronger by. One entry for every count in `basic_cleared`.
+        #: are made stronger by. One entry for every count in `basic_cleared`,
+        #: less those Quest dungeons took off (`quest_clear_weakens_boss`).
         #: The fight reads only the sender; the sub-type is kept because it is
         #: what the game's contribution records, and which statistic it raises
         #: is the sub-type table's (issue #3037, slice S3).
@@ -2155,6 +2156,15 @@ class Simulation:
             if d.source:
                 self.objectives_by_type[d.source] = (
                     self.objectives_by_type.get(d.source, 0) + 1)
+
+                # AND IT TAKES THE NEWEST OF ITS CATACLYSM'S CONTRIBUTIONS OFF
+                # THE BOSS, since 2026-12-23: `quest_clear_weakens_boss`.
+                # `basic_cleared` stays: it counts what was cleared.
+                if self.cfg.quest_clear_weakens_boss:
+                    held = [i for i, (sender, _) in enumerate(self.contributions)
+                            if sender == d.source]
+                    if held:
+                        del self.contributions[held[-1]]
 
             self._maybe_open_cataclysm()
 

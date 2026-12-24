@@ -585,7 +585,16 @@ FString UCataclysmEmpireMapLayout::LastClearLine(const UCataclysmEmpireRun* Run)
 		? FString(TEXT("The walk owed no whole day."))
 		: FString::Printf(TEXT("The walk's %d day%s ran."), Walk, Walk == 1 ? TEXT("") : TEXT("s"));
 
-	return FString::Printf(TEXT("Day %d: you cleared %s. %s"), Run->LastClearDay, *Where, *WalkPart);
+	// AND WHAT A QUEST DUNGEON'S CLEAR TOOK OFF THE LAST BOSS, the owner's rule of 2026-12-23: nothing when it took none.
+	FString WeakenedPart;
+	if (Run->LastClearWeakenedTheBossOf != ECataclysmType::None)
+	{
+		const FString Whose = Run->LastClearWeakenedTheBossOf == ECataclysmType::Void
+			? FString(TEXT("the Void")) : UCataclysmRoster::NameFor(Run->LastClearWeakenedTheBossOf).ToString();
+		WeakenedPart = FString::Printf(TEXT(" It took the strength of one ordinary dungeon off the last boss of %s."), *Whose);
+	}
+
+	return FString::Printf(TEXT("Day %d: you cleared %s. %s%s"), Run->LastClearDay, *Where, *WalkPart, *WeakenedPart);
 }
 
 namespace

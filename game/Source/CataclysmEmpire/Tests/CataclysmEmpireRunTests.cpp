@@ -8974,6 +8974,98 @@ bool FCataclysmEarnedBossContributionsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossQuestWeakensTest,
+	"Cataclysm.EarnedBoss.AQuestClearTakesTheNewestContributionOfItsOwnCataclysmOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's rule of 2026-12-23, for each of the four built Cataclysms alike: a Quest dungeon cleared takes the newest
+ * contribution its own Cataclysm sent off the list the last boss is strengthened by. It takes no other Cataclysm's and
+ * none that nobody sent, never goes below none, and keeps nothing for later. The count of ordinary dungeons defeated
+ * stays. Prints "QUEST WEAKENS".
+ */
+bool FCataclysmEarnedBossQuestWeakensTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossTest;
+
+	for (const ECataclysmType Own :
+		 {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Void})
+	{
+		const ECataclysmType Other = Own == ECataclysmType::Death ? ECataclysmType::War : ECataclysmType::Death;
+		const FString Name = UCataclysmRoster::NameFor(Own).ToString();
+		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+		CataclysmTestRun::BeginFacing(*Run, {Own, Other}, /* Seed */ 7);
+		Run->AdvanceDays(2);
+
+		const auto Place = [Run](ECataclysmDungeonType Kind, ECataclysmType Sender, ECataclysmDungeonSubType SubType)
+		{
+			FCataclysmDungeon Dungeon;
+			Dungeon.DungeonId = Run->NextDungeonId++;
+			Dungeon.Type = Kind;
+			Dungeon.Cataclysm = Sender;
+			Dungeon.SubType = SubType;
+			Dungeon.CityId = Run->Map->Cities[0].CityId;
+			Run->Dungeons.Add(Dungeon);
+			return Dungeon.DungeonId;
+		};
+		// WHAT IS HELD, as "own Siege, other Horde": the sender against this Cataclysm, and the sub-type.
+		const auto Held = [Run, Own]()
+		{
+			TArray<FString> Each;
+			for (const FCataclysmContribution& One : Run->CataclysmContributions)
+			{
+				Each.Add(FString::Printf(TEXT("%s %s"),
+										 One.Sender == Own ? TEXT("own")
+														   : One.Sender == ECataclysmType::None ? TEXT("nobody's")
+																								: TEXT("other"),
+										 *UCataclysmSurgeScheduler::SubTypeName(One.SubType)));
+			}
+			return FString::Join(Each, TEXT(", "));
+		};
+		const auto Named = [](const TCHAR* Who, ECataclysmDungeonSubType SubType)
+		{
+			return FString::Printf(TEXT("%s %s"), Who, *UCataclysmSurgeScheduler::SubTypeName(SubType));
+		};
+
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Siege));
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Elite));
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Other, ECataclysmDungeonSubType::Horde));
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, ECataclysmType::None, ECataclysmDungeonSubType::Timed));
+		const FString Siege = Named(TEXT("own"), ECataclysmDungeonSubType::Siege);
+		const FString Rest = Named(TEXT("other"), ECataclysmDungeonSubType::Horde) + TEXT(", ")
+			+ Named(TEXT("nobody's"), ECataclysmDungeonSubType::Timed);
+		const FString All = Siege + TEXT(", ") + Named(TEXT("own"), ECataclysmDungeonSubType::Elite) + TEXT(", ") + Rest;
+		TestEqual(FString::Printf(TEXT("%s: set-up: four are held"), *Name), Held(), All);
+
+		const auto ClearAQuest = [Run, Own, &Place]()
+		{ Run->ClearDungeon(Place(ECataclysmDungeonType::Quest, Own, ECataclysmDungeonSubType::None)); };
+		ClearAQuest();
+		TestEqual(FString::Printf(TEXT("%s: the first takes the newest of its own"), *Name), Held(),
+				  Siege + TEXT(", ") + Rest);
+		TestTrue(FString::Printf(TEXT("%s: and the run knows whose boss it weakened"), *Name),
+				 Run->LastClearWeakenedTheBossOf == Own);
+		ClearAQuest();
+		TestEqual(FString::Printf(TEXT("%s: the second takes the last of its own"), *Name), Held(), Rest);
+		ClearAQuest();
+		TestEqual(FString::Printf(TEXT("%s: the third finds none and takes nobody else's"), *Name), Held(), Rest);
+		TestTrue(FString::Printf(TEXT("%s: and weakened no boss"), *Name),
+				 Run->LastClearWeakenedTheBossOf == ECataclysmType::None);
+
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Siege));
+		TestEqual(FString::Printf(TEXT("%s: nothing was kept, so the next ordinary dungeon counts"), *Name), Held(),
+				  Rest + TEXT(", ") + Siege);
+		TestEqual(FString::Printf(TEXT("%s: two were taken in all"), *Name), Run->ContributionsTakenByQuests, 2);
+		TestEqual(FString::Printf(TEXT("%s: the ordinary dungeons defeated stay counted"), *Name),
+				  Run->BasicDungeonsCleared, 5);
+		AddInfo(FString::Printf(TEXT("QUEST WEAKENS: %s: \"%s\", %d taken, %d ordinary"), *Name, *Held(),
+								Run->ContributionsTakenByQuests, Run->BasicDungeonsCleared));
+
+		Run->Begin(/* Seed */ 7);
+		TestEqual(FString::Printf(TEXT("%s: a new run has taken none"), *Name), Run->ContributionsTakenByQuests, 0);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossArenasTest,
 	"Cataclysm.EarnedBoss.EachFinishedCataclysmOpensItsOwnBossOfOneArena",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

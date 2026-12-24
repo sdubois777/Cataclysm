@@ -2996,6 +2996,13 @@ public:
 	TArray<FCataclysmContribution> CataclysmContributions;
 
 	/**
+	 * `UCataclysmEmpireRun::ContributionsTakenByQuests`, so the conversion above counts those as named. No version was
+	 * raised: a file without it was written before any were taken, and loads as 0.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 ContributionsTakenByQuests = 0;
+
+	/**
 	 * The run before this one, when it was won: the day it was won, the tier it was played at, the Cataclysm whose boss
 	 * the win was paid for, and the passive points that paid. `UCataclysmEmpireRun::LastRunWonDay` and the three beside
 	 * it; issue #1324 slice 6e, 2026-11-03. A SCHEMA VERSION, 5: the upgrade step to version 5 (removed 2026-11-27) wrote "not won" -- 0, 0, `None` and
@@ -3076,6 +3083,10 @@ public:
 
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 LastClearWalkDays = 0;
+
+	/** `UCataclysmEmpireRun::LastClearWeakenedTheBossOf`. No version was raised: a file without it loads as `None`. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	ECataclysmType LastClearWeakenedTheBossOf = ECataclysmType::None;
 
 	/**
 	 * What the days of the last walk did while the player was away: `UCataclysmEmpireRun::LastDaysAway`, for the map's

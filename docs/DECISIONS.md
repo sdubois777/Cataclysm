@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Every Quest dungeon defeated takes the strength of one ordinary dungeon off the last boss
+
+**SAID FIRST.** Nobody has played it. The figures are from the simulation, which plays by a simple plan.
+
+**THE OWNER, 2026-12-23**, on a page with four picks, this rule among them, verbatim: "Your picks work". The page said: "every Quest dungeon you clear
+takes the strength of one ordinary dungeon off the last boss again. It would hold for all four Cataclysms, so there is no exception to learn."
+
+- **What is taken** is one contribution (issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037)): the newest one the same Cataclysm sent, with
+  its sub-type's strength, its part of the ability level and its 2% item quantity. The newest is what the simulation took; its fight does not read the
+  sub-type, so which one is taken is a judgement.
+- **Never below none, and nothing is kept for later.** A Quest dungeon defeated before any ordinary one of its Cataclysm takes nothing. So does one whose
+  Cataclysm has only contributions without a sender, which come from saves older than issue #3037.
+- **No floors are taken back**, because no boss dungeon has grown since 2026-12-09.
+- **The count of ordinary dungeons defeated stays as it is**: it says what the player cleared, and the empire tree reads it. The save holds how many were
+  taken, because a load gives an old file one contribution for each ordinary dungeon it does not name, and would have given back every one taken.
+- **The empire map says it** in the line after the clear.
+- **"Void countermeasures" is struck from the design**: it was never described, and clearing the Void's dungeons already takes stacks off a city.
+
+**WHY.** The Void's Quest dungeon goes to four floors and War's to eight, neither of which is built. The days that saves go into ordinary dungeons, and each
+of those strengthens the last boss, so the Void was won less often than before. Won in the simulation on commit `79300d1d3`, 4,000 campaigns a row, with
+those lengths; the first figure is a player who clears the most urgent dungeon first, the second one who goes for the Quest dungeons first:
+
+| | Without the rule | With it |
+|---|---|---|
+| Demonic alone | 35.8%, 35.1% | 48.5%, 47.9% |
+| Death alone | 51.8%, 56.8% | 57.2%, 58.3% |
+| War alone | 45.6%, 44.3% | 55.3%, 54.8% |
+| The Void alone | 47.8%, 47.8% | 52.7%, 52.6% |
+| All four at once | 23.3%, 25.1% | 25.9%, 26.5% |
+
+**The price:** each Cataclysm alone is won more often. If play shows it is too easy, the last boss is made stronger for all of them alike. The rule is built
+before the shorter Quest dungeons, and until those are built the figures above do not hold.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.

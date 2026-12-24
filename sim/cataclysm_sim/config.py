@@ -1315,6 +1315,13 @@ class TuningConfig:
         2: 10, 3: 20, 4: 25, 5: 28, 6: 44, 7: 60, 8: 75,
     })
 
+    # EVERY QUEST DUNGEON CLEARED TAKES THE STRENGTH OF ONE ORDINARY DUNGEON OFF
+    # THE LAST BOSS: the newest contribution its own Cataclysm sent, none when
+    # there is none, and nothing kept for later. The project owner decided it on
+    # 2026-12-23 for every Cataclysm alike (`docs/DECISIONS.md`). False is the
+    # rule before it, for the comparison.
+    quest_clear_weakens_boss: bool = True
+
     # Runs are long now that a 40-floor dungeon costs 40 days.
     max_days: int = 2500
 

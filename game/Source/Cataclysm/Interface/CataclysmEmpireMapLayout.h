@@ -499,6 +499,9 @@ public:
 	 * Issue #2733 slice 3, ruled by the coordinating session on 2026-11-17 (Q6): a walk's end returns the player to the
 	 * capital's map, and the map says what the walk did, as `LastDeathLine` says what a death cost.
 	 *
+	 * A Quest dungeon that weakened its Cataclysm's boss adds "It took the strength of one ordinary dungeon off the last
+	 * boss of Death.", since 2026-12-23.
+	 *
 	 * "a dungeon" when the clear's dungeon had no name. A walk that owed no whole day says so. A day count of one is
 	 * "1 day".
 	 *

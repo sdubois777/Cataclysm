@@ -1505,6 +1505,14 @@ public:
 	int32 LastClearWalkDays = 0;
 
 	/**
+	 * The Cataclysm whose boss the last clear took the strength of one ordinary dungeon off, or `None`. Set by
+	 * `ClearDungeon` and not by `NoteClear`. For `UCataclysmEmpireMapLayout::LastClearLine`. SAVED, because the return
+	 * to the map is a load; no version was raised, and a file without it loads as `None`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	ECataclysmType LastClearWeakenedTheBossOf = ECataclysmType::None;
+
+	/**
 	 * Of `UCataclysmSurgeScheduler::SurgesFired`, how many fired because the
 	 * board was empty rather than because the clock or a city's fall sent them.
 	 *
@@ -1789,7 +1797,8 @@ public:
 
 	/**
 	 * Every ordinary dungeon defeated this run, with its sender and sub-type, in the order defeated: one entry each time
-	 * `BasicDungeonsCleared` rises, before the boss opens and after. Issue #3037, slice S2; the model's
+	 * `BasicDungeonsCleared` rises, before the boss opens and after, LESS THOSE QUEST DUNGEONS TOOK OFF AGAIN: since
+	 * 2026-12-23 every Quest dungeon defeated removes the newest one its own Cataclysm sent. Issue #3037, slice S2; the model's
 	 * `Simulation.contributions`.
 	 *
 	 * ON THE RUN AND NOT ON THE BOSS DUNGEON, because most of them are earned before it exists. A Scout Parties bonus
@@ -1797,6 +1806,14 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<FCataclysmContribution> CataclysmContributions;
+
+	/**
+	 * How many contributions this run's Quest dungeons have taken off `CataclysmContributions`, for all Cataclysms
+	 * together. KEPT FOR THE LOAD, which gives an old file one contribution for each ordinary dungeon defeated that it
+	 * does not name (`FCataclysmSaveApply::RunInto`) and would otherwise give back every one taken.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 ContributionsTakenByQuests = 0;
 
 	/**
 	 * What the arena of `Arena` holds out of `Contributions`, in a boss dungeon whose arenas are `Arenas`. Issue #3037,
@@ -2185,6 +2202,10 @@ public:
 	 * CITY**, 1 for an ordinary one and 3 for a Hollow, while the city stands:
 	 * the owner's decision. `FCataclysmDungeon::VoidStacksItsClearRemoves` and
 	 * `UCataclysmEmpireMap::RemoveVoidStacks`.
+	 *
+	 * **AND SINCE 2026-12-23 A QUEST DUNGEON TAKES THE STRENGTH OF ONE
+	 * ORDINARY DUNGEON OFF ITS CATACLYSM'S BOSS**, the owner's decision:
+	 * `ContributionsTakenByQuests`.
 	 *
 	 * **AND SINCE 2026-11-02 IT IS WHERE THE CATACLYSM BOSS DUNGEON OPENS AND
 	 * GROWS.** A Quest clear that meets the requirement opens it

@@ -1041,6 +1041,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// writer of the clear's three.
 	Run.LastEmpirePointsAwarded = Record.LastEmpirePointsAwarded;
 	Run.NoteClear(Record.LastClearDay, Record.LastClearDungeonName, Record.LastClearWalkDays);
+	Run.LastClearWeakenedTheBossOf = Record.LastClearWeakenedTheBossOf;
 	Run.LastDaysAway = Record.LastDaysAway;
 	Run.ActiveCataclysms = Record.ActiveCataclysms;
 	Run.StoppedCataclysms = Record.StoppedCataclysms; // Empty from a file written before 2026-12-09.
@@ -1053,9 +1054,11 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	//
 	// (a) ONE CONTRIBUTION FOR EVERY ORDINARY DUNGEON DEFEATED THAT THE FILE DOES NOT NAME, with no sender and no
 	// sub-type: an older file counted them in `BasicDungeonsCleared` and recorded nothing else, so the fight spreads
-	// them evenly over every arena (`Simulation.arena_contributions`).
+	// them evenly over every arena (`Simulation.arena_contributions`). THOSE A QUEST DUNGEON TOOK OFF ARE NOT MISSING,
+	// so they are not given back.
 	Run.CataclysmContributions = Record.CataclysmContributions;
-	while (Run.CataclysmContributions.Num() < Run.BasicDungeonsCleared)
+	Run.ContributionsTakenByQuests = Record.ContributionsTakenByQuests;
+	while (Run.CataclysmContributions.Num() + Run.ContributionsTakenByQuests < Run.BasicDungeonsCleared)
 	{
 		Run.CataclysmContributions.Add(FCataclysmContribution());
 	}
