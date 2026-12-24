@@ -574,8 +574,8 @@ def grim_swath():
     way = np.array((0.80, 0.52, 0.20))
     weapon_at = np.array((-62.0, -52, 0))
     turn = frame(way, (0.50, -0.80, 0.10))
-    weapon(shapes.greataxe(), turn, weapon_at, 1.0, bright=2.5)
-    many = 5200
+    weapon(shapes.greataxe(), turn, weapon_at, 1.12, bright=4.2)
+    many = 2100
     x, y = rng.uniform(-90, 95, many), rng.uniform(-46, 80, many)
     cut = (y < 26 - 0.10 * x) & (x < 64)
     tall = np.where(cut, rng.uniform(3, 9, many), rng.uniform(34, 62, many))
@@ -586,7 +586,7 @@ def grim_swath():
     tall[loose & cut] = rng.uniform(18, 36, (loose & cut).sum())
     lean[loose & cut] = rng.uniform(0.8, 3.0, (loose & cut).sum())
     out = np.stack((np.cos(turn_), np.sin(turn_), 0 * turn_), 1)
-    side = np.stack((-np.sin(turn_), np.cos(turn_), 0 * turn_), 1) * rng.uniform(0.35, 0.75, many)[:, None]
+    side = np.stack((-np.sin(turn_), np.cos(turn_), 0 * turn_), 1) * rng.uniform(0.7, 1.5, many)[:, None]
     unit = 1 / np.sqrt(1 + lean**2)
     half = spot + out * (tall * lean * 0.4 * unit)[:, None] + np.outer(tall * 0.55 * unit, (0, 0, 1))
     tip = spot + out * (tall * lean * 1.3 * unit)[:, None] + np.outer(tall * 0.97 * unit, (0, 0, 1))
@@ -594,11 +594,11 @@ def grim_swath():
     k = np.arange(many)[:, None] * 5
     grass = kit.new_mesh("grass", corners, [*(k + (0, 1, 2, 3)).tolist(), *(k + (3, 2, 4)).tolist()], smooth=False)
     n = kit.Nodes("dead_grass")
-    n.set(Base_Color=n.mix((0.075, 0.072, 0.064), (0.32, 0.31, 0.275), n.fit(n.noise(13, 5, 0.65), 0.35, 0.65)), Roughness=0.85)
+    n.set(Base_Color=n.mix((0.030, 0.029, 0.026), (0.135, 0.130, 0.115), n.fit(n.noise(13, 5, 0.65), 0.35, 0.65)), Roughness=0.85)
     grass.data.materials.append(n.material)
     g.earth_floor((0, 10), (140, 110), step=1.0)
     a = np.radians(np.linspace(150, 58, 50))
-    wisp(np.stack((-30 + 84 * np.cos(a), -34 + 66 * np.sin(a), 16 + 0 * a), 1), np.linspace(0.2, 1.4, 50), back=0.5, line=0.25)
+    wisp(np.stack((-30 + 84 * np.cos(a), -34 + 66 * np.sin(a), 16 + 0 * a), 1), np.linspace(0.3, 2.6, 50), back=0.8, line=0.45)
     g.cold_lights((0, 0, 20), 120, 1.9)
     kit.camera((6, -210, 88), (4, 0, 21), 32)
 
@@ -632,13 +632,13 @@ def open_grave():
     z = 3.0 * ridges(at, 22, 7) * (1 - 0.4 * into) - 105 * into**0.8 - 3 * noise(at, 7, 5) * into + 7 * np.exp(-(((r - 98) / 7) ** 2))
     s.ground(x, y, z, g.earth(1.25), rime=0 * x, fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((np.hypot(x, y) - 118) / 26, 0, 1))
     rng = np.random.default_rng(4)
-    for k in range(9):
-        a = 2 * np.pi * k / 9 + rng.uniform(-0.2, 0.2)
+    for k in range(5):
+        a = 2 * np.pi * (k + 0.35) / 5 + rng.uniform(-0.12, 0.12)
         inward = np.array((-np.cos(a), -np.sin(a), rng.uniform(-0.50, -0.10)))
         turn = frame(inward, (-np.sin(a), np.cos(a), rng.uniform(-0.5, 0.5)))
         spot = np.array((np.cos(a) * 86, np.sin(a) * 86, rng.uniform(-62, -24)))
-        s.solid("coffin", g.coffin(84, 30, 20), g.old_wood(1.9), (0.5, 4), turn, spot)
-        if k % 3 == 1:
+        s.solid("coffin", g.coffin(104, 46, 28), g.old_wood(2.2), (0.5, 4), turn, spot)
+        if k in (1, 3):
             g.skeleton({"upperarm_l": (0.2, -0.2, 1), "forearm_l": (0.1, -0.3, 1), "upperarm_r": (-0.2, -0.2, 1), "forearm_r": (0, -0.4, 1)}, turn, spot - inward * 62, 0.86, only=("skull", "jaw", "arm_", "hand_", "metac", "prox", "midd", "dist", "spine", "ripc", "clav", "shou"))
     g.light((0, 0, -60), 1.6e5, 24)
     g.cold_lights((0, 0, 0), 220, 2.2)

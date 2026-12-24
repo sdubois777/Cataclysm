@@ -64,11 +64,12 @@ def void_stone():
     """The floor of the Void: dark grey stone, a little violet in it."""
     n = kit.Nodes("void_stone")
     fine, wide = n.noise(1.4, 7, 0.72), n.noise(14, 5, 0.6)
-    c = n.mix((0.050, 0.047, 0.054), (0.150, 0.142, 0.156), n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
+    c = n.mix((0.026, 0.024, 0.029), (0.086, 0.081, 0.092), n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
     c = n.mix(c, (0.012, 0.010, 0.014), n.layer("deep"))
     slime = n.layer("slime")
     c = n.mix(c, (0.010, 0.008, 0.012), slime)
-    n.set(Base_Color=c, Roughness=n.fit(slime, 0, 1, 0.80, 0.12), Specular_IOR_Level=n.fit(slime, 0, 1, 0.25, 0.85), Normal=n.bump(fine, 0.25), Emission_Color=VIOLET, Emission_Strength=n.math("MULTIPLY", n.layer("hot"), 6.0))
+    n.set(Base_Color=c, Roughness=n.fit(slime, 0, 1, 0.80, 0.16), Specular_IOR_Level=n.fit(slime, 0, 1, 0.25, 0.70), Normal=n.bump(fine, 0.25), Emission_Color=VIOLET, Emission_Strength=n.math("MULTIPLY", n.layer("hot"), 6.0))
+    n.set(Alpha=n.math("SUBTRACT", 1.0, n.layer("gone")))
     return n.material
 
 
@@ -346,9 +347,12 @@ def tear(line, widths, *, front=(0, -1.0, 0), lip=0.9, strands=9, seed=1, light_
     return sides
 
 
-def floor(middle, half, *, extra=None, slime_=None, hot=None, level=0.0, step=0.6, cell=16.0, seed=4, crack=0.5):
-    """The Void's stone floor; `extra(x, y)` bends it, `slime_(x, y)` says where it is wet and black."""
-    thing = stone_floor(middle, half, level, seed, crack, hot, step, cell, void_stone())
+def floor(middle, half, *, extra=None, slime_=None, hot=None, level=0.0, step=0.6, cell=16.0, seed=4, crack=0.5, open_=None):
+    """The Void's stone floor; `extra(x, y)` bends it, `slime_(x, y)` says where it is wet and black, `open_(x, y)` is 1 where there is none."""
+    def gone(x, y):
+        rim = np.clip((np.hypot((x - middle[0]) / half[0], (y - middle[1]) / half[1]) - 0.72) / 0.26, 0, 1)
+        return np.maximum(rim, open_(x, y)) if open_ else rim
+    thing = stone_floor(middle, half, level, seed, crack, hot, step, cell, void_stone(), gone)
     c = np.empty(len(thing.data.vertices) * 3, np.float32)
     thing.data.vertices.foreach_get("co", c)
     c = c.reshape(-1, 3)
@@ -381,11 +385,12 @@ def hole(place, reach, *, deep=1.9, folds=13, light_=6.0, seed=1, flat=1.0, rim=
     light(place + (0, 0, -deep * reach * 0.72), 26 * reach**2 * light_ / 6, reach * 0.25, (0.24, 0.08, 1.0))
 
 
-def lights(at, far, key=1.0, violet=0.55):
-    """The upper left light of all pictures, and violet from behind and below: a wet black form needs its edges seen."""
+def lights(at, far, key=1.0, violet=0.55, behind=1.0):
+    """The upper left light of all pictures, and violet from behind and below: a wet black form needs its edges seen. A wet floor needs little `behind`,
+    because it mirrors that lamp and turns white."""
     kit.lamp(kit.Vector(at) + kit.Vector((-0.85, -0.75, 1.0)) * far, at, far * 0.40, 30 * (far / 100) ** 2 * key, (0.93, 0.95, 1.0))
     kit.lamp(kit.Vector(at) + kit.Vector((0.95, 0.35, -0.25)) * far, at, far * 0.55, 34 * (far / 100) ** 2 * violet, (0.26, 0.12, 1.0))
-    kit.lamp(kit.Vector(at) + kit.Vector((-0.25, 1.0, 0.95)) * far, at, far * 0.7, 32 * (far / 100) ** 2 * key, (0.62, 0.62, 0.86))
+    kit.lamp(kit.Vector(at) + kit.Vector((-0.25, 1.0, 0.95)) * far, at, far * 0.7, 32 * (far / 100) ** 2 * key * behind, (0.62, 0.62, 0.86))
     kit.background((0.40, 0.38, 0.52), 0.07)
 
 

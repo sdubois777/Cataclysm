@@ -171,12 +171,12 @@ def dread_whisper():
 
 def gravity_well():
     """A round black throat in the floor; the floor flows into it in rings, with stones on it, and small arms stand at its rim."""
-    v.hole((0, 0, 0), 38, deep=1.5, folds=11, light_=8, seed=2, rim=0.12)
+    v.hole((0, 0, -3), 44, deep=1.25, folds=11, light_=9, seed=2, rim=0.12)
 
     def flow(x, y):
         r, b = np.hypot(x, y), np.arctan2(y, x)
         return np.where(r < 47, -14 * np.clip((47 - r) / 6, 0, 1) ** 2, 0) + 3.0 * np.sin(3 * b + r / 4.6) * np.exp(-(((r - 60) / 26) ** 2))
-    v.floor((0, 0), (125, 115), extra=flow, slime_=lambda x, y: np.clip(1.35 - np.hypot(x, y) / 82 + 0.30 * np.sin(3 * np.arctan2(y, x) + np.hypot(x, y) / 4.6), 0, 1), step=0.8, cell=16)
+    v.floor((0, 0), (125, 115), extra=flow, slime_=lambda x, y: np.clip(1.35 - np.hypot(x, y) / 82 + 0.30 * np.sin(3 * np.arctan2(y, x) + np.hypot(x, y) / 4.6), 0, 1), step=0.8, cell=16, open_=lambda x, y: 1.0 * (np.hypot(x, y) < 45))
     rng = np.random.default_rng(3)
     b, r = rng.uniform(0, 2 * np.pi, 44), rng.uniform(46, 96, 44)
     s.put_rocks(rng, np.stack((r * np.cos(b), r * np.sin(b), 3 + 0 * r), 1), rng.uniform(1.6, 5.4, 44), v.void_stone())
@@ -186,8 +186,8 @@ def gravity_well():
         aside = np.array((-np.sin(q), np.cos(q), 0)) * rng.choice((-1, 1))
         tall = rng.uniform(19, 33)
         v.arm((way * 35 + (0, 0, -9), way * 44 + (0, 0, tall * 0.45), way * 49 + aside * 4 + (0, 0, tall * 0.92), way * 53 + aside * 12 + (0, 0, tall), way * 52 + aside * 17 + (0, 0, tall * 0.75)), 4.4, inward=way, count=70, seed=k)
-    v.lights((0, 0, 0), 125, 1.3)
-    s.straight_view(168, (0, 0, -3), 40)
+    v.lights((0, 0, 0), 125, 1.5, 0.8, 0.25)
+    s.straight_view(158, (0, 0, -6), 48)
 
 
 def crush():
@@ -303,11 +303,21 @@ def glass_shard(rng, long, wide):
     return corners, faces
 
 
+def black_glass():
+    """A shard's stuff: black all over, violet only where one looks along its face."""
+    n = kit.Nodes("black_glass")
+    turned = n.tree.nodes.new("ShaderNodeLayerWeight")
+    turned.inputs["Blend"].default_value = 0.35
+    fine = n.noise(3, 5, 0.6)
+    n.set(Base_Color=n.mix((0.006, 0.005, 0.009), (0.030, 0.026, 0.040), n.fit(fine, 0.35, 0.65)), Roughness=0.10, Specular_IOR_Level=0.95, Normal=n.bump(fine, 0.12), Emission_Color=v.VIOLET, Emission_Strength=n.fit(turned.outputs["Facing"], 0.45, 0.95, 0.0, 1.6))
+    return n.material
+
+
 def shard_rain():
     """Black shards like broken glass hang in a fan behind a shoulder, their points forward; the first one flies."""
     rng = np.random.default_rng(12)
     person("across", _rotation((0, 0, 168)), (-6, -10, -112))
-    stuff = v.shard_stuff(2.6)
+    stuff = black_glass()
     for k in range(11):
         a = np.radians(158 - 13.6 * k)
         r = 44 + 4 * (k % 2)
@@ -315,7 +325,7 @@ def shard_rain():
         way = np.array((np.cos(a) * 0.42, 0.30, np.sin(a) * 0.9 + 0.1))
         c, f = glass_shard(rng, rng.uniform(27, 34), rng.uniform(4.2, 5.6))
         kit.new_mesh("shard", c @ frame(way, (np.sin(a), 0.3, -np.cos(a))).T + spot, f, smooth=False).data.materials.append(stuff)
-        s.fuel_tube(np.stack((spot - way * 10, spot + way * 12)) + (0, 7, 0), np.array((3.2, 0.8)), back=0.40)
+        s.fuel_tube(np.stack((spot - way * 13, spot, spot + way * 19)) + (0, 9, 0), np.array((4.5, 7.5, 1.5)), back=0.75)
     way = np.array((0.86, -0.42, 0.10))
     spot = np.array((26.0, -52, 6))
     c, f = glass_shard(rng, 40, 5.4)
@@ -353,7 +363,7 @@ def grasping_dark():
 def crack_together():
     """The lash has split into many black arms which slam enemies against one another."""
     for x, z, turn, tilt in ((-15, -34, 62, 20), (17, -33, -62, -20), (2, -49, 0, 0)):
-        v.dark_body("bound", _rotation((0, tilt, 0)) @ _rotation((0, 0, turn)), (x, 4, z), 0.58, 1.8)
+        v.dark_body("bound", _rotation((0, tilt, 0)) @ _rotation((0, 0, turn)), (x, 4, z), 0.58, 3.4)
     root = np.array((-60.0, -12, 48))
     rng = np.random.default_rng(3)
     v.arm((root + (-12, 0, 6), root, root + (15, 0, -7)), 9, tip=0.80, inward=(0, 0, -1), count=50, seed=1)
@@ -363,8 +373,8 @@ def crack_together():
         ring = np.array((x, 3, z)) + np.stack((r * np.cos(b), -r * 0.95 * np.abs(np.sin(b / 2 + 0.4)) - 1, r * 0.8 * np.sin(b) - 5 * a), 1)
         v.arm(np.vstack((root + (12, 0, -6 + 2 * k), root * 0.45 + ring[0] * 0.55 + (0, -7, 9 - 6 * k), ring)), 5.4, tip=0.12, inward=(x, 3, z), count=130, seed=k)
     v.splash(rng, (1, -12, 0), [(np.cos(b), -0.5, np.sin(b)) for b in np.linspace(0, 2 * np.pi, 19)], 26, 1.3, fall=0.1)
-    s.fuel_tube(np.array(((0, 20, -6), (0, 20, 0), (0, 20, 6.0))), np.full(3, 15.0), back=0.6)
-    v.lights((0, 0, 0), 90, 1.35)
+    s.fuel_tube(np.array(((0, 20, -6), (0, 20, 0), (0, 20, 6.0))), np.full(3, 21.0), back=0.95)
+    v.lights((0, 0, 0), 90, 1.8, 0.9)
     s.straight_view(116, (-4, 0, 2))
 
 
@@ -429,7 +439,7 @@ def weight():
     """The hammer's head has become one large black lump that drips."""
     way = np.array((0.46, 0.0, 0.89))
     turn = frame(way, (0.86, -0.25, -0.44))
-    place = np.array((-36.0, 0, -66))
+    place = np.array((13.0, 0, 20))   # the head lies at the hammer's own zero, its shaft runs to -112
     head, iron, shaft = shapes.hammer()[:3]
     s.solid("shaft", shaft, s.leather((0.050, 0.030, 0.020), (0.20, 0.13, 0.09)), (0.04, 2.0), turn, place)
     s.solid("iron", iron, s.black_steel(1.8), (0.03, 1.4), turn, place)
@@ -524,15 +534,15 @@ def fallen_moon():
 def gravity_drop():
     """Someone falls much too fast, the hammer first; below, the floor sinks in rings."""
     things, grips = person("overhead", _rotation((0, 0, 0)))
-    tip = kit.Matrix.Translation((8, 0, 72)) @ kit.Matrix.Rotation(np.radians(152), 4, "Y") @ kit.Matrix.Scale(0.44, 4) @ kit.Matrix.Translation((0, 0, -100))
+    tip = kit.Matrix.Translation((8, 0, 104)) @ kit.Matrix.Rotation(np.radians(152), 4, "Y") @ kit.Matrix.Scale(0.44, 4) @ kit.Matrix.Translation((0, 0, -100))
     for thing in things:
         thing.matrix_world = tip @ thing.matrix_world
     hold = np.array(tip @ kit.Vector(tuple((grips["r"][1] + grips["l"][1]) / 2)))
     head, iron, shaft = shapes.hammer()[:3]
     c, _ = kit.quads_of(head)
     way = np.array((-0.16, 0, -0.99))
-    turn = frame(way, (0.95, -0.25, -0.15)) * 0.62
-    place = hold - turn @ np.array((0, 0, c[:, 2].mean() * 0.42))
+    turn = frame(way, (0.95, -0.25, -0.15)) * 0.80
+    place = hold - turn @ np.array((-2.0, 0, -76))   # the hands hold the shaft far from the head
     s.solid("head", head, s.black_steel(2.8), (0.05, 1.6), turn, place)
     s.solid("iron", iron, s.black_steel(2.0), (0.03, 1.4), turn, place)
     s.solid("shaft", shaft, s.leather((0.050, 0.030, 0.020), (0.20, 0.13, 0.09)), (0.04, 2.0), turn, place)
@@ -552,8 +562,8 @@ def gravity_drop():
         step = np.floor(r / 11 + 0.5 * noise(np.stack((x, y, 0 * x), -1), 9, 3) * 0.5)
         return -np.interp(step, (0, 1, 2, 3, 4, 5, 6), (27, 21, 15.5, 10, 5.5, 2, 0))
     v.floor((end[0], 0), (118, 90), extra=rings, slime_=lambda x, y: 1.2 * np.exp(-((np.hypot(x - end[0], y) / 17) ** 2)), step=0.7, cell=12)
-    v.lights((0, 0, 40), 115, 1.5)
-    s.straight_view(150, (2, 0, 38), 19)
+    v.lights((0, 0, 40), 115, 1.6, 0.8, 0.5)
+    s.straight_view(158, (2, 0, 46), 21)
 
 
 def dent():
@@ -570,9 +580,9 @@ def dent():
         q = np.linspace(-0.2, 1, 12)
         c, f, _ = tube_mesh(np.array((x0, y0, -28.6)) + np.outer(q, (0, 0, size * 0.75)), size * np.sqrt(np.clip(1 - np.clip(q, 0, 1) ** 2, 0.01, 1)), 24)
         kit.new_mesh("bubble", c, f).data.materials.append(v.wet(1.2, 0.05))
-    light((4, 10, -16), 1.1e4, 12, v.VIOLET)
-    v.lights((0, 0, 0), 140, 1.5, 0.35)
-    s.straight_view(172, (0, 0, -8), 38)
+    light((4, 16, -14), 0.8e4, 12, v.VIOLET)
+    v.lights((0, 0, 0), 140, 2.0, 0.35, 0.12)
+    s.straight_view(156, (0, 0, -8), 42)
 
 
 # the aura -------------------------------------------------------------------------------------------------------------------------------------
@@ -581,7 +591,7 @@ def dent():
 def feeding_dark():
     """A ring of closed mouths in the floor; the nearest one has opened and swallows a dead enemy."""
     v.mouth((0, -14, 2), (0, -0.42, 0.90), 34, 27, rings=4, count=32, long=0.42, lip=0.18, light_=6, deep=1.2, seed=3)
-    v.dark_body("pierced", _rotation((158, 0, 0)) @ _rotation((0, 0, 30)), (5, -6, 58), 0.62, 2.0)
+    v.dark_body("pierced", _rotation((158, 0, 0)) @ _rotation((0, 0, 30)), (5, -6, 58), 0.66, 3.0)
     rng = np.random.default_rng(6)
     skin = v.wet()
     for k in range(6):
@@ -599,8 +609,8 @@ def feeding_dark():
             thing.data.materials.append(v.bone())
             s.known_there(thing, root=dark)
     v.floor((0, 14), (135, 105), slime_=lambda x, y: 1.2 * np.exp(-(((np.hypot(x / 84, (y - 12) / 62) - 1) / 0.13) ** 2)) + 1.2 * np.exp(-((np.hypot(x / 44, (y + 14) / 40)) ** 4)), step=0.9)
-    v.lights((0, 0, 18), 135, 1.35)
-    s.straight_view(178, (0, 0, 21), 27)
+    v.lights((0, 0, 18), 135, 1.7, 0.8, 0.2)
+    s.straight_view(160, (0, 0, 17), 36)
 
 
 PICTURES = {k.__name__: k for k in (unmaking, null_bolt, silence, step_between, dread_whisper, gravity_well, crush, no_way_out, fold_space, shard_rain, grasping_dark, crack_together, many_arms, dragged_under, snatch,

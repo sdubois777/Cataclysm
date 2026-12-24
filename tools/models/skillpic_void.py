@@ -70,8 +70,8 @@ def collapse():
         c = body_points(things)
         for q in range(3):
             v.thread(c[int(len(c) * (0.2 + 0.25 * q))], (0, 0, -26 + 9 * q), 0.8, 2.5, 7 * k + q)
-    light((0, 0, -30), 2.4e4, 8, v.VIOLET)
-    v.lights((0, 0, 0), 130, 1.0)
+    light((0, 0, -30), 4.0e4, 8, v.VIOLET)
+    v.lights((0, 0, 0), 130, 1.2, behind=0.5)
     s.straight_view(164, (0, 0, 6), 33)
 
 
@@ -317,8 +317,8 @@ def long_dark():
     def dark(x, y):
         at = np.stack((x, y, 0 * x), -1)
         return np.clip((r_of(x, y) - 47 + 6 * noise(at, 14, 3) + 3 * noise(at, 5, 4)) / 5, 0, 1)
-    v.floor((0, 0), (128, 128), slime_=lambda x, y: dark(x, y) * 1.2, step=0.8, cell=15, extra=lambda x, y: -2.5 * dark(x, y),
-            hot=lambda x, y, b: 0.22 * np.exp(-(((r_of(x, y) - 49 + 6 * noise(np.stack((x, y, 0 * x), -1), 14, 3)) / 2.2) ** 2)))
+    v.floor((0, 0), (170, 170), slime_=lambda x, y: dark(x, y) * 1.2, step=1.0, cell=21, crack=0.3, extra=lambda x, y: -2.5 * dark(x, y),
+            hot=lambda x, y, b: 0.30 * np.exp(-(((r_of(x, y) - 49 + 6 * noise(np.stack((x, y, 0 * x), -1), 14, 3)) / 2.2) ** 2)))
     things, grips = person("wide", _rotation((0, 0, 25)))
     for thing in things:
         thing.matrix_world = kit.Matrix.Scale(0.62, 4) @ thing.matrix_world
@@ -327,9 +327,11 @@ def long_dark():
     for k in range(7):
         a = 2 * np.pi * k / 7 + 0.3
         spot = np.array((78 * np.cos(a), 78 * np.sin(a), 0))
-        v.dark_body("stands", _rotation((0, 0, np.degrees(a) - 90)), spot, 0.50, 1.0)
-        light(spot + (10 * np.cos(a), 10 * np.sin(a), 8), 6.5e3, 5, v.VIOLET)
-    v.lights((0, 0, 20), 150, 1.2, 0.2)
+        v.dark_body("stands", _rotation((0, 0, np.degrees(a) - 90)), spot, 0.62, 0.8)
+        light(spot + (13 * np.cos(a), 13 * np.sin(a), 6), 2.2e4, 5, v.VIOLET)
+    # THE LIGHT IN THE MIDDLE falls steeply on the floor that is still bare.
+    light((-20, -20, 150), 1.6e5, 14, (0.93, 0.95, 1.0))
+    v.lights((0, 0, 20), 150, 0.5, 0.2, 0.15)
     kit.camera((0, -200, 395), (0, -4, 4), 27)
 
 
@@ -530,7 +532,7 @@ def pounce():
 
 def rip_away():
     """A hooked black hand tears a long wet strip out of an enemy's body."""
-    v.dark_body("pierced", _rotation((0, 0, 44)), (-28, 12, -72), 1.02, 1.6)
+    v.dark_body("pierced", _rotation((0, 0, 44)), (-34, 14, -72), 1.02, 2.8)
     wound = np.array((-22.0, -5, 0))
     pose_way = np.array((0.80, -0.20, 0.42))
     pose_way /= np.linalg.norm(pose_way)
@@ -551,7 +553,7 @@ def rip_away():
     t = np.linspace(0, 1, 80)
     line = wound + (grab - wound) * t[:, None] + np.outer(np.sin(np.pi * t), (0, -3, -6.0))
     u = np.linspace(-1, 1, 14)
-    wide = np.interp(t, (0, 0.15, 0.6, 1), (11, 7.5, 5.0, 4.0))
+    wide = np.interp(t, (0, 0.15, 0.6, 1), (15, 10.5, 7.0, 5.0))
     rag = 1 + 0.22 * noise(np.stack((t * 40, 0 * t, 0 * t), 1), 5, 3)
     net = np.stack([line + np.stack((0.35 * wide * k * rag, 1.2 * np.cos(3 * k + 6 * t), 0.92 * wide * k * rag), 1) for k in u])
     sheet(net.transpose(1, 0, 2), v.wet(), 1.8, 0, 2)
@@ -565,8 +567,9 @@ def rip_away():
     arm_ = hand + turn @ np.array((0, 1.5, -2)) - pose_way * -1 * (26 * a)[:, None]
     c, fc, _ = tube_mesh(arm_ + 5.8 * np.stack((np.cos(b) * 0.35, np.sin(b), np.cos(b) * 0.85), 1), 1.8 * np.interp(a, (0, 1), (1.2, 0.4)), 12)
     kit.new_mesh("creeps", c, fc).data.materials.append(v.wet())
-    light(wound + (2, -6, 0), 1.6e3, 4, v.VIOLET)
-    v.lights((0, 0, 0), 80, 1.4)
+    light(wound + (2, -6, 0), 5e3, 5, v.VIOLET)
+    s.fuel_tube(np.stack((wound + (0, 12, -9), wound + (0, 12, 9))), np.full(2, 12.0), back=0.7)
+    v.lights((0, 0, 0), 80, 1.7, 0.9)
     s.straight_view(98, (0, 0, 2))
 
 

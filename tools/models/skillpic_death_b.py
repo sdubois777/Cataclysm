@@ -341,15 +341,16 @@ def wraithwalk():
     for k in range(9):
         t = np.linspace(0, 1, 50)
         wisp(np.stack((10 - (40 + 7 * k) * t, 24 + 0 * t, 122 - 9 * k - 30 * t + 5 * np.sin(6 * t + k)), 1), np.interp(t, (0, 0.4, 1), (0.6, 3.2, 0.2)), back=0.42)
-    g.light((27, -2, 158), 5e3, 5)
-    g.cold_lights((0, 0, 95), 125, 2.6)
+    g.light((27, -2, 158), 1.2e4, 5)
+    g.light((-30, 60, 120), 9e4, 30)
+    g.cold_lights((0, 0, 95), 125, 4.2)
     s.straight_view(178, (0, 0, 98))
 
 
 def grave_mouth():
     """A grave gapes like a mouth, its edges thrown up like lips and set with bones; cold lights fly out of it."""
     def lips(x, y):
-        r = np.hypot(x / 45, (y - 3 * np.cos(x / 16)) / 21)
+        r = np.hypot(x / 45, (y - 3 * np.cos(x / 16)) / 28)
         into = np.clip((1.0 - r) / 0.30, 0, 1)
         return 11 * np.exp(-(((r - 1.16) / 0.20) ** 2)) * (1 + 0.25 * noise(np.stack((x, y, 0 * x), -1), 9, 3)) - 62 * into
     g.earth_floor((0, 0), (110, 95), extra=lips, step=0.7, rough=1.2)
@@ -357,19 +358,19 @@ def grave_mouth():
     bone = g.old_bone(1.3)
     for k in range(22):
         a = 2 * np.pi * k / 22 + rng.uniform(-0.05, 0.05)
-        spot = np.array((45 * np.cos(a) * 1.04, 21 * np.sin(a) * 1.06 + 3 * np.cos(45 * np.cos(a) / 16), 5.0))
+        spot = np.array((45 * np.cos(a) * 1.04, 28 * np.sin(a) * 1.05 + 3 * np.cos(45 * np.cos(a) / 16), 5.0))
         inward = np.array((-np.cos(a) * 0.8, -np.sin(a) * 0.8, 0.85))
         corners, faces = s.hull(shapes.spike(rng, rng.uniform(10, 19), rng.uniform(1.6, 2.6)), 0.0)
         kit.new_mesh("tooth", corners @ frame(inward, (0.3, 0.8, 0.2)).T + spot, faces).data.materials.append(bone)
     for k, (x, y, z) in enumerate(((-3, 0, 36), (19, 4, 54), (-24, 6, 58), (4, 2, 76), (33, 4, 82))):
         t = np.linspace(0, 1, 40)
         way = np.array((x, y, z)) * (1 - 0.55 * t[:, None]) + np.stack((3 * np.sin(5 * t + k), 0 * t, 0 * t), 1)
-        wisp(way, np.interp(t, (0, 0.06, 1), (2.4, 2.8, 0.2)), back=0.85)
-        s.fuel_tube(np.array((x, y - 1, z)) + np.linspace(-1, 1, 7)[:, None] * (0, 0, 1.1), np.full(7, 1.5), line=1.1, front=0.35)
-    g.light((0, 0, -12), 5e4, 12)
+        wisp(way, np.interp(t, (0, 0.07, 0.25, 1), (4.5, 6.0, 2.6, 0.2)), back=0.80)
+        s.fuel_tube(np.array((x, y - 1, z)) + np.linspace(-1, 1, 7)[:, None] * (0, 0, 2.6), 3.2 * np.sqrt(np.clip(1.05 - np.linspace(-1, 1, 7) ** 2, 0.02, 1)), line=0.9, front=0.6)
+    g.light((0, 6, -34), 1.6e4, 10)
     g.light((0, -4, 40), 8e3, 8)
     g.cold_lights((0, 0, 20), 100, 1.8)
-    s.straight_view(126, (0, 0, 34), 27)
+    s.straight_view(132, (0, 0, 28), 38)
 
 
 # the wand -------------------------------------------------------------------------------------------------------------------------------------
