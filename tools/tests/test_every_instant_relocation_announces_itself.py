@@ -13,11 +13,19 @@ COMMENTS ARE REMOVED BY TRACKING `/* */`, `//` AND STRING LITERALS, not by line
 prefix: a line of code that begins with `*` is not a comment, and the call can
 follow code on the same line. An apostrophe after a letter or digit is a C++
 digit separator and not a character literal.
+
+A STEP OF A MOVEMENT IS NOT A TELEPORT (2026-12-24), and the second half of this file says which function is which. A
+move made with `ETeleportType::TeleportPhysics`, or by `TeleportTo`, tells the renderer that nothing moved in that frame
+(`UPrimitiveComponent::OnUpdateTransform`, `USkinnedMeshComponent::OnUpdateTransform`). That is right for a jump from
+place to place. Made in every frame of a movement, the body is drawn grainy and without motion blur the whole way: seen
+on creatures climbing out of the ground. A function with a new teleport is named by a test until somebody has said here
+that it is a jump.
 """
 
 from __future__ import annotations
 
 import pathlib
+import re
 
 import pytest
 
@@ -82,6 +90,8 @@ SITES = (
     ("Dungeon/CataclysmFrameBenchmark.cpp", "bool Begin(", 1),
     # THE FILM OF FIVE SKILLS PUTTING ITS CHARACTER IN PLACE for each take (2026-12-22). The same: a switch, no Unreal test.
     ("AbilitySystem/CataclysmSkillFilm.cpp", "bool Stage(", 1),
+    # The film of a creature's movements puts the player on its mark before each take. A tool, never in play.
+    ("Character/CataclysmBodyFilm.cpp", "void PutPlayer(", 1),
     # AND THE MAW'S FIRST BITE, which puts the character where what it ate stood (2026-12-22). Its Unreal test checks where
     # the character ends (Cataclysm.MawBelly.).
     ("AbilitySystem/CataclysmEating.cpp", "void UCataclysmEating::MoveToWhatWasEaten(", 1),
@@ -168,10 +178,10 @@ def test_the_random_teleport_announces_itself_through_the_component():
 
 
 def test_every_call_is_listed_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the thirty, so a new relocation that
+    """THE CONTROL ON THE LIST: every library call in the game is one of the thirty-one, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 30
+    assert listed == 31
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":
@@ -187,3 +197,145 @@ def test_the_comment_stripper_keeps_code_and_drops_comments():
     text = ("void F()\n{\n\t// " + CALL + "A, B);\n\t/* " + CALL + "A, B); */\n\tint X = 1; " + CALL
             + "A, B);\n\t*Ptr = 2; " + CALL + "C, D);\n\tconst TCHAR* S = TEXT(\"" + CALL + "\");\n}\n")
     assert body_of(without_comments(text), "void F(").count(CALL) == 2
+
+
+# A STEP OF A MOVEMENT IS NOT A TELEPORT.
+
+#: What teleports a body: the engine's flag, or its own function, which uses the flag.
+TELEPORT = re.compile(r"ETeleportType::TeleportPhysics|(?<!\w)TeleportTo\(")
+
+#: What films, photographs and measures the game. It sets its scene in one frame, and nobody plays it.
+NOT_PLAYED = re.compile(r"(Shots|Film|Benchmark)\.cpp$")
+
+#: Each moves somebody ONCE for one cause: from place to place, or out of a body, a wall or a depth it ended in.
+JUMPS = frozenset({
+    "ACataclysmCenturionCharacter::ReturnToTheSword",
+    "ACataclysmChampionCharacter::RunBetweenTheSwords",
+    "ACataclysmDiverCharacter::LandTheDive",
+    "ACataclysmDungeonGameMode::MovePhylacteryRevived",
+    "ACataclysmDungeonGameMode::PlaceAtEntrance",
+    "ACataclysmDungeonGameMode::PlaceFollowersAround",
+    "ACataclysmDungeonGameMode::StepRealityRifts",
+    "ACataclysmDungeonGameMode::StepTheRealityChamber",
+    "ACataclysmEnemyCharacter::BeginPlay",
+    "ACataclysmEnemyCharacter::BeginTheClimb",
+    "ACataclysmEnemyCharacter::EndTheClimb",
+    "ACataclysmFloorSourceCharacter::BeginPlay",
+    "ACataclysmMinion::MoveGadgetTo",
+    "ACataclysmMinion::StepOutOfBodiesAfterACharge",
+    "ACataclysmPlayerCharacter::Revive",
+    "ACataclysmTerrain::SetBesideTheWall",
+    "ACataclysmVoidNexusCharacter::RaiseTheVoidlings",
+    # A Kingsfall nobody wound up: he is on the stone at once. His leap itself is in STEPS.
+    "ACataclysmWarlordCharacter::UseEnemyAbility",
+    "FCataclysmSaveApply::PlacementInto",
+    "StandBeside",
+    "StandFacing",
+    "UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly",
+    "UCataclysmDebuffSkill::BringCommandedTo",
+    "UCataclysmDeployableSkill::DeployOne",
+    "UCataclysmEating::MoveToWhatWasEaten",
+    "UCataclysmMovement::BlinkThroughEnemiesAutomatically",
+    "UCataclysmMovement::BringBackFromWhereItMayNotEnd",
+    "UCataclysmMovement::LeapWithoutSticking",
+    "UCataclysmMovement::NoteRelocatedInstantly",
+    "UCataclysmMovement::PlaceBesideInSight",
+    "UCataclysmMovement::StepOutOfEnemies",
+    "UCataclysmMovementSkill::ActivateAbility",
+    "UCataclysmMovementSkill::CarryEnemiesTo",
+    "UCataclysmMovementSkill::ChangeTheTwoPlaces",
+    "UCataclysmMovementSkill::LeapBack",
+    "UCataclysmMovementSkill::PutTheCarriedBack",
+    "UCataclysmMovementSkill::TradeBack",
+    "UCataclysmProjectileSkill::GoToTheShot",
+    # Only the step beside a body the carried enemy ended inside of. The pull itself goes by `MoveWithoutSticking`.
+    "UCataclysmSkillTemplate::ApplyForcedMovementTo",
+})
+
+#: Each runs again and again and teleports all the same, WITH THE REASON WHY NOBODY SEES IT.
+TELEPORT_AGAIN_AND_AGAIN = {
+    "ACataclysmDeviceWire::Span":
+        "its material is translucent and writes no movement, so the renderer is told nothing either way",
+    "ACataclysmMinion::KeepOnItsWearer":
+        "the model of a worn trap hangs on the player's own hips and moves with them",
+    "ACataclysmMinion::WalkAfterSummoner":
+        "a step every quarter of a second, more than a metre at a time: in the picture each step is a jump",
+    "ACataclysmMinion::StandGadgetOnTheFloor":
+        "once when a gadget is placed, and at each of the steps above",
+    "ACataclysmMinion::CreepTowardNearestEnemy":
+        "a step every quarter of a second, as above, and once back to the nearest ground",
+    "UCataclysmMovementSkill::FollowTheHost":
+        "the character is hidden for the whole stay inside an enemy",
+}
+
+#: The steps of movements that go on over several frames. NONE OF THEM TELEPORTS.
+STEPS = (
+    ("AbilitySystem/CataclysmMinion.cpp", "void ACataclysmMinion::StepMinionCharge("),
+    ("AbilitySystem/CataclysmMovement.cpp", "bool UCataclysmMovement::MoveWithoutSticking("),
+    ("AbilitySystem/CataclysmProjectile.cpp", "void ACataclysmProjectile::CarryBy("),
+    ("AbilitySystem/CataclysmSkillEffects.cpp", "bool UCataclysmSkillEffects::MoveSteadily("),
+    ("Character/CataclysmEnemyCharacter.cpp", "void ACataclysmEnemyCharacter::StepTheClimb("),
+    ("Character/CataclysmEventHorizon.cpp", "bool ACataclysmEventHorizon::Step("),
+    ("Character/CataclysmGraveGatekeeperCharacter.cpp", "void ACataclysmGraveGatekeeperCharacter::StepTheHarvest("),
+    ("Character/CataclysmGraveGatekeeperCharacter.cpp", "void ACataclysmGraveGatekeeperCharacter::StepTheReaping("),
+    ("Character/CataclysmPsykerCharacter.cpp", "void ACataclysmPsykerCharacter::StepTheJump("),
+    ("Character/CataclysmWarlordCharacter.cpp", "void ACataclysmWarlordCharacter::PlaceOnTheLeap("),
+    ("Character/CataclysmWarlordCharacter.cpp", "void ACataclysmWarlordCharacter::StepTheKingsfall("),
+    ("Character/CataclysmWarlordCharacter.cpp", "void ACataclysmWarlordCharacter::StepTheMakeWay("),
+    ("Character/CataclysmWarlordCharacter.cpp", "void ACataclysmWarlordCharacter::StepTheReforging("),
+    ("Dungeon/CataclysmFunerealProcession.cpp", "void ACataclysmFunerealProcession::DrawTheCoffin("),
+    ("Dungeon/CataclysmGraveSoulShard.cpp", "void ACataclysmGraveSoulShard::Step("),
+    ("Dungeon/CataclysmSoulEmber.cpp", "void ACataclysmSoulEmber::PlaceAt("),
+)
+
+#: What moves a body: a location set, an offset, the movement component, or the one function of the Warlord's leaps.
+MOVES = re.compile(r"\b(SetActorLocation|MoveWithoutSticking|SafeMoveUpdatedComponent|PlaceOnTheLeap)\(")
+
+
+def functions_that_teleport(code: str) -> set[str]:
+    """The function round each teleport in `code`, comments removed: the last line before it that begins in the first
+    column and opens a bracket. A teleport inside an indented function is reported with its line."""
+    found = set()
+    for teleport in TELEPORT.finditer(code):
+        opened = [m.group(1) for m in re.finditer(r"^(?![ \t#}{]).*?([\w:~]+)\(", code[:teleport.start()], re.M)]
+        found.add(opened[-1] if opened else f"line {code.count(chr(10), 0, teleport.start()) + 1}, no function found")
+    return found
+
+
+def test_every_teleport_is_a_jump_or_says_why_it_is_not_seen():
+    found = set()
+    for path in SOURCE.rglob("*"):
+        if path.suffix in (".cpp", ".h") and "Tests" not in path.parts and not NOT_PLAYED.search(path.name):
+            found |= functions_that_teleport(without_comments(path.read_text(encoding="utf-8")))
+    known = JUMPS | set(TELEPORT_AGAIN_AND_AGAIN)
+    new = found - known
+    assert not new, (
+        f"{sorted(new)} teleport and are not listed here. IS IT ONE STEP OF A MOVEMENT that goes on over several frames? "
+        "Then move it without ETeleportType::TeleportPhysics and add it to STEPS, because a teleport in every frame is "
+        "drawn grainy and without motion blur. Is it a jump, once for one cause? Then add it to JUMPS")
+    gone = known - found
+    assert not gone, f"{sorted(gone)} no longer teleport: take them out of this list"
+
+
+@pytest.mark.parametrize("relative, signature", STEPS, ids=[s[1] for s in STEPS])
+def test_a_step_of_a_movement_is_not_a_teleport(relative, signature):
+    body = body_of(without_comments((SOURCE / relative).read_text(encoding="utf-8")), signature)
+    assert MOVES.search(body), f"{signature} no longer moves anybody, so it proves nothing here: name what does"
+    assert not TELEPORT.search(body), (
+        f"{signature} runs in every frame of a movement and teleports: the renderer is told in each frame that nothing "
+        "moved, and the body is drawn grainy and without motion blur")
+
+
+def test_no_function_is_both_a_step_and_a_jump():
+    steps = {re.search(r"([\w:~]+)\($", signature).group(1) for _, signature in STEPS}
+    assert len(steps) == len(STEPS)
+    assert not steps & (JUMPS | set(TELEPORT_AGAIN_AND_AGAIN))
+    assert not JUMPS & set(TELEPORT_AGAIN_AND_AGAIN)
+
+
+def test_the_finder_names_the_function_round_a_teleport():
+    """THE CONTROL ON THE FINDER: both spellings are found, a comment's is not, and nor is a longer function name."""
+    text = ("void A::Tick(float Seconds)\n{\n\tSetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics);\n}\n"
+            "\nbool B::Jump()\n{\n\treturn TeleportTo(To, Facing);\n}\n"
+            "\nvoid C::Walk()\n{\n\t// ETeleportType::TeleportPhysics\n\tMayTeleportTo(To);\n}\n")
+    assert functions_that_teleport(without_comments(text)) == {"A::Tick", "B::Jump"}

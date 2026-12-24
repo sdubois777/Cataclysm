@@ -3403,9 +3403,12 @@ def test_commanders_aura_passes_the_commander_as_the_instigator_and_the_ally_as_
     game_mode = (EFFECTS_DIR / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8")
     step = body_of(game_mode, "void ACataclysmDungeonGameMode::StepCommandersAura(")
 
-    assert "ApplyTagForDuration" in step, (
-        "StepCommandersAura no longer grants the buff, so no ally is ever empowered.")
-    assert re.search(r"ApplyTagForDuration\(\s*\n?\s*Commander,\s*Ally,", step), (
+    # THE GRANT GOES THROUGH A FUNCTION that gives each creature the buff once in a beat (issue #3032), so the order is
+    # asked in both places: what the rule hands over, and what that function hands on.
+    once = body_of(game_mode, "void ACataclysmDungeonGameMode::RenewTheCommanderBuffOnce(")
+    assert re.search(r"ApplyTagForDuration\(\s*Giver,\s*Creature,", once), (
+        "RenewTheCommanderBuffOnce no longer passes the giver first and the creature that is empowered second.")
+    assert re.search(r"RenewTheCommanderBuffOnce\(\s*Renewed,\s*Commander,\s*Ally,", step), (
         "StepCommandersAura no longer passes the commanding creature first and the ally "
         "second. The order is (Instigator, Target): reversed, the rule buffs the "
         "commander and nothing else, and it compiles.")

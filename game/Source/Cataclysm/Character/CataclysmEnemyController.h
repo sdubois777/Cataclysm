@@ -1096,6 +1096,14 @@ public:
 	ECataclysmBrainAction SwingAtWhatIsInReach(class ACataclysmCharacterBase* Driven, AActor* Target);
 
 	/**
+	 * For a creature that needs free floor behind it (`ACataclysmEnemyCharacter::NeedsRoomBehindCm`) and has too little as it would
+	 * face `Target` from here: orders it to walk on towards them, and answers true. False, with nothing ordered, for every other
+	 * creature, for one that is pinned or held, and where less floor lies ahead than is missing behind, so that it never goes to
+	 * and fro. Asked by `Think` below a wind-up already running and before an attack is chosen.
+	 */
+	bool WalksOnForRoomBehind(class ACataclysmCharacterBase* Driven, AActor* Target);
+
+	/**
 	 * For a creature that circles its target before one of its attacks (`ACataclysmEnemyCharacter::CirclePlaceFor`):
 	 * sends it to the next place round them, facing the way it runs. Idle for a creature that is not circling, and
 	 * nothing is ordered. Asked by `Think` after `UseAbilitiesOn` chose nothing, so an attack no longer held back comes

@@ -28,6 +28,7 @@ class ACataclysmTelegraphMarker;
 class ACataclysmConsumptionDoubleCharacter;
 class ACataclysmCorruptedStalkerCharacter;
 class UDataTable;
+struct FGameplayTag;
 
 /**
  * The corrupted double's hunt across a dungeon's floors: the Corrupted Stalker's seven fields, bundled. Issue #2688,
@@ -2111,6 +2112,12 @@ private:
 	 */
 	void StepGraveTide(class ACataclysmPlayerCharacter* Player);
 
+	/**
+	 * An Imp that a rule raises from the ground claws its way out of it (ruled 2026-12-23): Grave Tide's, "rise from the ground",
+	 * and Cryptquake's, "from below". The other kinds have no movement for it and stand there at once.
+	 */
+	void LetAnImpClawOut(class ACataclysmEnemyCharacter* Risen) const;
+
 
 	/**
 	 * Volatile Evolution: give every wounded creature its chance of rising a rung of
@@ -3988,6 +3995,12 @@ public:
 	/** The trail patches standing now, of every Harbinger, or of `Harbinger` alone. */
 	int32 PlagueHarbingerTrailPatches(const ACataclysmEnemyCharacter* Harbinger = nullptr) const;
 
+	/**
+	 * For tests: how many times Commander's Aura and Hallowed Groundfall have granted the Commander buff on this game mode.
+	 * Each grants it to a creature at most once in a beat. Issue #3032.
+	 */
+	int32 TimesTheCommanderBuffWasRenewed() const { return CommanderBuffRenewals; }
+
 	/** Wings of the Host, for the panel and tests: the feather marks counting down now. */
 	TArray<class ACataclysmGroundZone*> WingsOfTheHostMarksNow() const;
 
@@ -4050,6 +4063,7 @@ public:
 	/**
 	 * Whether `Cell` is a floor cell beside a wall: at least one of its four neighbours is not floor,
 	 * a neighbour off the plan counting as not floor. Infested Veins' veins stand only on such cells.
+	 * On open ground (`FCataclysmFloorPlan::HasOpenEdge`) a neighbour must hold something solid.
 	 * Issues #1820 and #41.
 	 */
 	static bool InfestedVeinsCellIsBesideAWall(const FCataclysmFloorPlan& Plan, FIntPoint Cell);
@@ -4886,7 +4900,7 @@ public:
 	/**
 	 * Whether a straight line from the middle of `From` to the middle of `To` crosses only floor cells: the floor grid's
 	 * own line of sight, which no rock interrupts. Sampled every quarter cell. Pillars and other objects standing on a
-	 * floor cell do not block it. Public for tests.
+	 * floor cell do not block it. On open ground a trench or a depth does not either. Public for tests.
 	 */
 	static bool CellSeesCell(const struct FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
 	/**
@@ -6822,9 +6836,13 @@ private:
 	int32 SiegeLineBarricades = 0;
 	TArray<TWeakObjectPtr<ACataclysmFloorObstacle>> SiegeLinePillars;
 
+	/** On War's field, the ground between its trenches as sections (`SiegeLinesOnAField`). Empty on every other floor. */
+	FCataclysmFloorSections SiegeLineStrips;
+
 	/**
 	 * Called by `PopulateFloor` before `CloseTheSectionBarriers`, on a floor that is not a Horde arena: on a floor
-	 * carrying Siege Lines and divided into sections, works out the barricades (`SiegeLinesFor`) and raises their
+	 * carrying Siege Lines and divided into sections, works out the barricades (`SiegeLinesFor`, and on War's field
+	 * `SiegeLinesOnAField`) and raises their
 	 * pillars, unless closing them would strand a walkable cell, when it raises none and logs why. Raises nothing a
 	 * second time on a floor populated again.
 	 */
@@ -8334,6 +8352,20 @@ private:
 	 * every identifier on either side names its own rule.
 	 */
 	int32 CommandersAuraCommanders = 0;
+
+	/**
+	 * Grant the Commander buff to a creature unless this beat has already done so. Issue #3032, the frame rate: with many
+	 * commanders on a floor each creature's buff was renewed once for every commander near it, four times a second.
+	 *
+	 * WHAT THE CREATURE GETS IS THE SAME. The buff is one effect that a renewal lengthens to its full time and never
+	 * stacks, so a second renewal in the same beat finds the full time already there. Nor does it matter who gives it:
+	 * `UCataclysmSkillEffects::SecondsLaidOn` asks the giver only when the creature is its enemy.
+	 */
+	void RenewTheCommanderBuffOnce(TSet<const AActor*>& Renewed, AActor* Giver, AActor* Creature,
+								   const FGameplayTag& Empowered, float Seconds);
+
+	/** How many times `RenewTheCommanderBuffOnce` has granted, for `TimesTheCommanderBuffWasRenewed`. */
+	int32 CommanderBuffRenewals = 0;
 
 	/**
 	 * Anti-Magic Zones: the zones standing now, the clock that lays more, and the spell

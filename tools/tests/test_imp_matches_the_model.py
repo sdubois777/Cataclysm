@@ -18,9 +18,8 @@ the design document does; Unreal works in centimetres. The factor of 100 is
 stated at each conversion rather than hidden in a helper.
 
 THE ONE NUMBER HERE THAT CANNOT COME FROM THE MODEL is the creature's height.
-The design gives it a body radius and no height at all, so the capsule's
-half-height comes from the art, and the checks on it are against
-`game/docs/enemy-source-assets.md` rather than against the simulation.
+The design gives it a body radius and no height at all. The capsule kept the
+half-height of the body it wore until 2026-12-23, because what can be hit is a rule.
 """
 
 from __future__ import annotations
@@ -353,10 +352,8 @@ def test_the_swipe_fits_inside_the_interval_between_swipes():
     interval = constant("DesignedAttackIntervalSeconds")
 
     assert clip < interval, (
-        f"Attack_A_SetA is {clip} s and the designed interval is {interval} s, "
-        f"so one swipe would still be playing when the next began. The pack's "
-        f"_SetB variants are 0.8333 and its four unsuffixed attacks are 1.0000, "
-        f"which is why the class uses the _SetA five.")
+        f"A swipe is {clip} s and the designed interval is {interval} s, "
+        f"so one swipe would still be playing when the next began.")
 
 
 def test_it_draws_between_five_swipes_because_it_arrives_in_tens():
@@ -367,19 +364,19 @@ def test_it_draws_between_five_swipes_because_it_arrives_in_tens():
     assert swipes > 1, (
         "the Imp now plays a single claw swipe. Ten of them swinging the same "
         "0.8 second clip is the one place in this project where a single clip "
-        "is visibly wrong, and the Paragon Minions pack ships five that all fit "
-        "the interval.")
+        "is visibly wrong.")
     assert swipes <= pack, (
         f"the Imp draws between {swipes} swipes and only {pack} of it are "
         f"spawned, so some of them cannot be seen at all.")
 
 
-def test_it_has_five_ways_to_fall_over():
-    """More than any other creature in the project, and for a reason."""
-    assert whole_number_constant("DeathAnimationCount") == 5, (
-        "the Imp no longer loads five death clips. It is the creature that dies "
-        "ten at a time, and the Paragon Minions pack ships five deaths where "
-        "Rampage ships one.")
+def test_it_has_three_ways_to_fall_over():
+    """It is the creature that dies ten at a time: burnt out, thrown on its back, crawling."""
+    source_text = source(IMP_SOURCE)
+    deaths = re.search(r"DeathAnimationNames\[DeathAnimationCount\]\s*=\s*\{([^}]*)\}", source_text)
+    assert deaths, "CataclysmImpCharacter.cpp no longer lists DeathAnimationNames"
+    assert re.findall(r'TEXT\("(\w+)"\)', deaths.group(1)) == ["Death_BurntOut", "Death_Thrown", "Death_Crawls"]
+    assert whole_number_constant("DeathAnimationCount") == 3
 
 
 # --------------------------------------------------------------------------
@@ -432,75 +429,28 @@ def test_it_has_the_highest_evasion_in_the_slice():
 # Its art, and the one thing about it the model cannot decide
 # --------------------------------------------------------------------------
 
-def test_the_walk_needs_a_play_rate_the_project_allows():
-    """MEASURED, NOT GUESSED, AND THE MEASUREMENT NEEDED FIXING FIRST.
-
-    `tools/measure_animation_stride.py` read the planted foot through Epic's
-    `ik_foot_l` and `ik_foot_r`, and this rig has neither -- so both of the
-    Imp's walks and its idle all measured 0.0 cm/s and the walks looked like
-    idles. The tool now picks the rig from the bones a clip really drives.
-
-    A SMALLER MESH NEEDS A HIGHER RATE, which is the part that is easy to get
-    backwards: a scaled mesh takes a proportionally shorter stride, so its
-    planted foot travels more slowly and the clip has to run faster to keep up
-    with the same body.
-    """
-    scale = constant("ImpMeshScale")
-    authored = constant("AuthoredJogSpeedCmPerSecond") * scale
-    needed = constant("DesignedWalkSpeedCmPerSecond") / authored
-    ceiling = constant("MaximumPlayRate")
-
-    assert needed <= ceiling, (
-        f"the Imp's walk needs a play rate of {needed:.3f} at a mesh scale of "
-        f"{scale} and the ceiling is {ceiling}. Above it the clip is clamped "
-        f"and its feet slide. NonCombat_JogFwd_B at 382.6 cm/s is already the "
-        f"fastest walk in the pack, so the answers are a larger mesh, an "
-        f"animation Blueprint, or a slower designed speed. Issue #760.")
+def test_its_run_keeps_its_feet_on_the_floor():
+    """Its run was made for its designed speed, so it plays at its own pace. A faster Imp needs a new run, not a higher rate."""
+    authored = constant("AuthoredJogSpeedCmPerSecond") * constant("ImpMeshScale")
+    assert constant("DesignedWalkSpeedCmPerSecond") / authored == pytest.approx(1.0)
 
 
-def test_the_combat_walk_is_too_slow_for_this_creature_to_use():
-    """Which is why it wears a clip named for not being in combat.
-
-    Stated as a test rather than only as a comment, because it looks like a
-    mistake and is not one.
-    """
-    combat_walk_authored = 241.1
-    needed = constant("DesignedWalkSpeedCmPerSecond") / combat_walk_authored
-
-    assert needed > constant("MaximumPlayRate"), (
-        f"Combat_JogFwd measures {combat_walk_authored} cm/s and the creature "
-        f"moves at {constant('DesignedWalkSpeedCmPerSecond')}, which now needs "
-        f"a play rate of {needed:.3f} -- inside the "
-        f"{constant('MaximumPlayRate')} ceiling. If the designed speed dropped, "
-        f"the combat walk is usable again and the class should wear it.")
-
-    assert "NonCombat_JogFwd_B" in source(IMP_SOURCE), (
-        "the Imp no longer wears NonCombat_JogFwd_B, which is the only walk in "
-        "the pack fast enough for it.")
+def test_it_wears_nothing_from_an_art_pack():
+    """Its ten bodies and their movements are our own: the owner's word of 2026-12-22."""
+    for path in (IMP_HEADER, IMP_SOURCE, CHARACTER_DIR / "CataclysmImpBodies.h"):
+        assert "/Game/Paragon" not in source(path), f"{path.name} names a file of the Paragon packs"
 
 
-def test_the_capsule_half_height_comes_from_the_mesh():
-    """The design gives this creature a width and no height at all."""
-    mesh_height = 175.9
-    assert constant("ImpCapsuleHalfHeight") == pytest.approx(mesh_height / 2.0), (
-        f"ImpCapsuleHalfHeight is {constant('ImpCapsuleHalfHeight')} and the "
-        f"mesh measures {mesh_height} cm tall, so half of it is "
-        f"{mesh_height / 2.0}. The mesh is dropped by exactly this in "
-        f"ResolveBody, which is what puts its feet on the capsule's bottom.")
+def test_the_capsule_did_not_change_with_the_body():
+    """What can be hit, walked round and stood on is a rule: half of the 175.9 cm of the body it wore until 2026-12-23."""
+    assert constant("ImpCapsuleHalfHeight") == pytest.approx(175.9 / 2.0)
 
 
 def test_the_asset_notes_record_what_was_measured():
-    """The durable record of a measurement is the notes, not a comment in one
-    class. A figure in the C++ that the notes do not carry is one nobody can
-    check without opening the editor again.
-    """
+    """The durable record of a measurement is the notes, not a comment in one class."""
     notes = source(ASSET_NOTES)
-
-    for figure in ("382.6", "63.5", "175.9", "0.80"):
-        assert figure in notes, (
-            f"game/docs/enemy-source-assets.md does not record {figure}, which "
-            f"CataclysmImpCharacter.h depends on. Measurements belong in the "
-            f"notes as well as in the class.")
+    for figure in ("175.9", "0.80", "650 cm/s"):
+        assert figure in notes, f"game/docs/enemy-source-assets.md does not record {figure}, which CataclysmImpCharacter.h depends on"
 
 
 # --------------------------------------------------------------------------

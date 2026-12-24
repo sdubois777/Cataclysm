@@ -210,7 +210,8 @@
 				"bHasSplit": true,
 				"bIsASplitHalf": true,
 				"SplitHalfHealthAdded": 37.5,
-				"LowestHealthNotedForFeedingDark": 62.5
+				"LowestHealthNotedForFeedingDark": 62.5,
+				"WhichBody": 6
 			},
 			{
 				"ArchetypeRow": "AbyssalWarden",
@@ -277,7 +278,8 @@
 				"bHasSplit": false,
 				"bIsASplitHalf": false,
 				"SplitHalfHealthAdded": 0,
-				"LowestHealthNotedForFeedingDark": 100
+				"LowestHealthNotedForFeedingDark": 100,
+				"WhichBody": -1
 			}
 		],
 		"GroundItems": [
@@ -696,7 +698,8 @@
 				"HealthShare": 0.5,
 				"DamageShare": 0.75,
 				"RaisedAtRarityStep": 3,
-				"ReserveSharedBetween": 2
+				"ReserveSharedBetween": 2,
+				"BodyNumber": 3
 			}
 		]
 	},

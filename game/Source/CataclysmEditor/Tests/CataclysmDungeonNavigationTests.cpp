@@ -70,6 +70,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
+// The Corrupted Sentinel's width of 2026-12-23, round a corner.
+#include "Character/CataclysmCorruptedSentinelCharacter.h"
 
 /**
  * Whether a character can actually walk a generated dungeon floor.
@@ -1652,6 +1654,97 @@ bool FCataclysmCrowdDeadCreatureLeavesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("CONTROL: the crowd still holds its living neighbour"), Manager->IsAgentValid(LivingCrowd));
 	TestTrue(TEXT("CONTROL: which is still in crowd mode"), LivingCrowd->IsCrowdSimulationEnabled());
 
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWideSentinelRoundACornerTest,
+	"Cataclysm.SentinelBody.AHeraldWalksRoundTheCornerOfAWayTwoCellsWide",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The Corrupted Sentinel is 70 cm in radius since 2026-12-23, a Herald of it 121, and the narrowest ways of a floor are two
+ * cells, 8 metres. It is sent from one end of an L of that width to the other, through the crowd as in play: the crowd, its path
+ * follower and its movement ticked together. It arrives, on the floor, and never stood still for a second on the way.
+ *
+ * WHAT IT DOES NOT SHOW: two of them meeting in such a way, or a doorway narrower than a cell. Prints "WIDE SENTINEL".
+ */
+bool FCataclysmWideSentinelRoundACornerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	// THE L: six cells along X, then six along Y, two wide, solid all round.
+	const FIntPoint Begins(2, 2);
+	constexpr int32 Long = 6;
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls, [&Begins](FCataclysmFloorPlan& Plan)
+	{
+		for (ECataclysmFloorCell& Cell : Plan.Cells)
+		{
+			Cell = ECataclysmFloorCell::Solid;
+		}
+		for (int32 Along = 0; Along < Long; ++Along)
+		{
+			for (int32 Across = 0; Across < 2; ++Across)
+			{
+				Plan.Carve(Begins + FIntPoint(Along, Across));
+				Plan.Carve(Begins + FIntPoint(Long - 2 + Across, Along));
+			}
+		}
+		Plan.Entrance = Begins;
+		Plan.Exit = Begins + FIntPoint(Long - 1, Long - 1);
+	});
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	UCrowdManager* const Manager = UCrowdManager::GetCurrent(Setup.World);
+	const FVector Between(0.5 * FCataclysmFloorGenerator::CellSizeCm, 0.5 * FCataclysmFloorGenerator::CellSizeCm, 0.0);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedSentinelCharacter* const Wide = Setup.World->SpawnActor<ACataclysmCorruptedSentinelCharacter>(
+		ACataclysmCorruptedSentinelCharacter::StaticClass(),
+		Setup.Floor->WorldOfCell(Begins) + Between + FVector(0.0, 0.0, 180.0), FRotator::ZeroRotator, Params);
+	AAIController* const Brain = Wide ? Cast<AAIController>(Wide->GetController()) : nullptr;
+	UCrowdFollowingComponent* const Crowd = CrowdFollowingOf(Wide);
+	if (!TestNotNull(TEXT("set-up: a crowd manager"), Manager) || !TestNotNull(TEXT("set-up: a Sentinel with its brain"), Brain)
+		|| !TestNotNull(TEXT("set-up: walking through a crowd-following component"), Crowd))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	Wide->SetRarityStep(3);
+	TestEqual(TEXT("set-up: a Herald's body is 121 cm in radius"), Wide->GetCapsuleComponent()->GetScaledCapsuleRadius(), 120.96f, 0.05f);
+
+	const FVector Goal = Setup.Floor->WorldOfCell(Begins + FIntPoint(Long - 2, Long - 1)) + FVector(Between.X, 0.0, 0.0);
+	TestTrue(TEXT("set-up: its way to the other end is found"),
+			 Brain->MoveToLocation(Goal, /*AcceptanceRadius=*/50.0f) == EPathFollowingRequestResult::RequestSuccessful);
+
+	UCharacterMovementComponent* const Movement = Wide->GetCharacterMovement();
+	const FVector Began = Wide->GetActorLocation();
+	FVector SecondAgo = Began;
+	double LeastInASecond = 1.0e9;
+	int32 Frame = 0;
+	for (constexpr int32 Most = 30 * 25; Frame < Most && Crowd->GetStatus() == EPathFollowingStatus::Moving; ++Frame)
+	{
+		Setup.World->TimeSeconds += ClickedWalkStepSeconds;
+		Manager->Tick(ClickedWalkStepSeconds);
+		Crowd->TickComponent(ClickedWalkStepSeconds, LEVELTICK_All, nullptr);
+		Movement->TickComponent(ClickedWalkStepSeconds, LEVELTICK_All, nullptr);
+		if (Frame > 0 && Frame % 30 == 0)
+		{
+			LeastInASecond = FMath::Min(LeastInASecond, FVector::Dist2D(SecondAgo, Wide->GetActorLocation()));
+			SecondAgo = Wide->GetActorLocation();
+		}
+	}
+	const double Off = FVector::Dist2D(Wide->GetActorLocation(), Goal);
+	AddInfo(FString::Printf(TEXT("WIDE SENTINEL: %.0f cm in radius; from %s to %s in %.1f s, %.0f cm short; its slowest whole second %.0f cm"),
+							Wide->GetCapsuleComponent()->GetScaledCapsuleRadius(), *Began.ToCompactString(),
+							*Wide->GetActorLocation().ToCompactString(), Frame * ClickedWalkStepSeconds, Off, LeastInASecond));
+	TestTrue(TEXT("CONTROL: the other end is round the corner, more than 15 metres off"), FVector::Dist2D(Began, Goal) > 1500.0);
+	TestTrue(FString::Printf(TEXT("**IT CAME ROUND THE CORNER: %.0f cm from where it was sent**"), Off), Off < 250.0);
+	TestTrue(FString::Printf(TEXT("**AND NEVER STOOD STILL: at least %.0f cm in every second**"), LeastInASecond), LeastInASecond > 50.0);
+	TestTrue(TEXT("on the floor"), FMath::Abs(Wide->GetActorLocation().Z - Wide->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()) < 20.0);
 	TearDown(Setup);
 	return true;
 }

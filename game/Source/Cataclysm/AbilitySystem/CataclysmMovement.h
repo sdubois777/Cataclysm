@@ -261,6 +261,17 @@ public:
 	/** The nearest place to `Point` with ground under it, `InsideCm` from where the ground ends. */
 	static FVector NearestGround(const UWorld* World, const FVector& Point, float InsideCm);
 
+	/**
+	 * Where a floor's rule drops something round a player: `LeastCm` to `MostCm` from `Centre` in a drawn direction, at its
+	 * height. ON A FLOOR WITH A DEPTH, ONLY WHERE THERE IS GROUND: drawn again until there is, `GroundRoundDraws` times at
+	 * most, and then the ground nearest to the draw that keeps farthest from the player, so that what falls is never put under
+	 * the feet of somebody at the edge while there is ground elsewhere. On every other floor the first draw is the answer.
+	 */
+	static FVector GroundRound(const UWorld* World, const FVector& Centre, float LeastCm, float MostCm);
+
+	/** How often `GroundRound` draws before it takes the nearest ground. A judgement: on open ground the first few draws find it. */
+	static constexpr int32 GroundRoundDraws = 24;
+
 	/** Whether `Point` has ground under it. */
 	static bool IsOnGround(const UWorld* World, const FVector& Point);
 

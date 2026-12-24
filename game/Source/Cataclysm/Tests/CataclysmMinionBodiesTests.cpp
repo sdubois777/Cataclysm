@@ -257,17 +257,18 @@ namespace CataclysmMinionBodiesTest
 	TArray<FString> FaultsOf(TConstArrayView<const FCataclysmMinionBody*> Rows, TArray<FString>* NotMadeYet = nullptr)
 	{
 		TArray<FString> Faults;
-		TSet<FString> Keys;
+		/** Of each key named so far, whether every row of it has bones: a kind may have several such bodies and wears them in turn. */
+		TMap<FString, bool> Keys;
 		for (const FCataclysmMinionBody* Row : Rows)
 		{
 			const FString Key = FString::Printf(TEXT("%s/%s/%s"), Row->SkillRow ? Row->SkillRow : TEXT(""),
 												Row->TypeName ? Row->TypeName : TEXT(""), Row->DamageType ? Row->DamageType : TEXT(""));
-			bool bTwice = false;
-			Keys.Add(Key, &bTwice);
-			if (bTwice)
+			const bool* const bBonesBefore = Keys.Find(Key);
+			if (bBonesBefore && !(*bBonesBefore && Row->Skeletal))
 			{
 				Faults.Add(Key + TEXT(": named twice"));
 			}
+			Keys.Add(Key, Row->Skeletal && (!bBonesBefore || *bBonesBefore));
 			if (!Row->SkillRow && !Row->TypeName)
 			{
 				Faults.Add(Key + TEXT(": names neither a skill nor a type"));
@@ -1782,7 +1783,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesFirstBlow,
 /**
  * RULED 2026-12-23: what the player summons strikes or shoots for the first time when it has finished rising or unfolding, and
  * its time begins then. Two Barrow Guards, one made for 8 seconds and one that stands until it is destroyed, and a Ballista for
- * 8 seconds, each with the enemy in reach. CONTROLS: an Imp, which does not rise, strikes at once; a rule cannot order a blow of
+ * 8 seconds, each with the enemy in reach. CONTROLS: the Tyrant's minion, which does not rise, strikes at once; a rule cannot order a blow of
  * one that rises, and can when it stands.
  */
 bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
@@ -1804,8 +1805,8 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 	ACataclysmMinion* const Limited = Summon(TEXT("BarrowGuard"), 5.0f, -1.2f);
 	ACataclysmMinion* const Standing = Summon(TEXT("BarrowGuard"), 5.0f, 1.2f);
 	ACataclysmMinion* const Machine = Summon(TEXT("Ballista"), 5.0f, 6.0f);
-	ACataclysmMinion* const Imp = Summon(TEXT("Imp"), 6.2f, 0.0f);
-	if (!TestTrue(TEXT("set-up: all four"), Limited && Standing && Machine && Imp))
+	ACataclysmMinion* const Stands = Summon(TEXT("TyrantsMinion"), 6.2f, 0.0f);
+	if (!TestTrue(TEXT("set-up: all four"), Limited && Standing && Machine && Stands))
 	{
 		return false;
 	}
@@ -1818,13 +1819,13 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 	TestTrue(TEXT("set-up: both take their time"), GuardRises > 0.6f && BallistaUnfolds > 0.3f && BallistaUnfolds < GuardRises);
 	TestEqual(TEXT("**THE GUARD LIVES LONGER BY WHAT IT NEEDS TO RISE**"), Limited->GetLifeSpan(), 8.0f + GuardRises, 0.001f);
 	TestEqual(TEXT("**AND THE BALLISTA BY WHAT IT NEEDS TO UNFOLD**"), Machine->GetLifeSpan(), 8.0f + BallistaUnfolds, 0.001f);
-	TestEqual(TEXT("CONTROL: the Imp has its 8 seconds"), Imp->GetLifeSpan(), 8.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: the one that does not rise has its 8 seconds"), Stands->GetLifeSpan(), 8.0f, 0.001f);
 	TestEqual(TEXT("what a second life would give is the 8 seconds alone"), Limited->GrantedLifetimeSeconds, 8.0f, 0.001f);
 	TestFalse(TEXT("no rule can order a blow of one that rises"), Limited->AnswerWithItsOwnBlow(Enemy, 1.0f));
 	TestFalse(TEXT("and an unfolding machine is none that can fire"), Machine->CanFireAShotAt(Enemy));
 
 	Here.Run(0.35f);
-	TestTrue(TEXT("CONTROL: the Imp has struck"), Struck(Imp));
+	TestTrue(TEXT("CONTROL: the one that does not rise has struck"), Struck(Stands));
 	TestFalse(TEXT("**THE BALLISTA HAS NOT SHOT WHILE IT UNFOLDS**"), Struck(Machine));
 	Here.Run(0.4f);
 	TestTrue(TEXT("**IT SHOOTS WHEN IT STANDS**"), Struck(Machine));
@@ -1908,7 +1909,57 @@ bool FCataclysmBodiesUpInTime::RunTest(const FString&)
 					  Unfolds, Rule, 0.001f);
 		}
 	}
-	TestEqual(TEXT("four of Death's servants, the Ballista twice and the Bolt Turret"), Rising, 7);
+	TestEqual(TEXT("four of Death's servants, the Ballista twice, the Bolt Turret and the Imp's ten bodies"), Rising, 17);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesAfterALoad,
+	"Cataclysm.MinionBodies.ALoadGivesAMinionWithSeveralBodiesTheOneItWore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesAfterALoad::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	// THREE THAT FIT ALIKE, in place of the bodies of the other tests.
+	const TArray<FCataclysmMinionBody> Three = {{.TypeName = TEXT("SkillGadget"), .Parts = TurretParts},
+												{.TypeName = TEXT("SkillGadget"), .Parts = TrapParts},
+												{.TypeName = TEXT("SkillGadget"), .Parts = LanternParts}};
+	const FCataclysmMinionBodies::FScopedRows Instead(Three);
+
+	TArray<FCataclysmSavedMinion> Records;
+	TArray<const FCataclysmMinionBody*> Wore;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const ACataclysmMinion* const Made = Here.Make(TEXT("SkillGadget"), FVector(3.0f * M, (Index - 1) * 3.0f * M, 0.0f));
+		if (!TestNotNull(TEXT("set-up: a gadget"), Made))
+		{
+			return false;
+		}
+		Records.Add(FCataclysmSaveGather::MinionFrom(*Made));
+		Wore.Add(FCataclysmMinionBodies::For(*Made));
+	}
+	TestTrue(TEXT("CONTROL: three made in a row have three bodies"), Wore[0] != Wore[1] && Wore[1] != Wore[2] && Wore[0] != Wore[2]);
+	// THE LAST FIRST, so that its new place among all minions would give it another body.
+	int32 WouldDiffer = 0;
+	for (int32 Index = 2; Index >= 0; --Index)
+	{
+		const ACataclysmMinion* const Back = FCataclysmSaveApply::MinionInto(*Here.World, Records[Index], *Here.Player);
+		if (!TestNotNull(TEXT("set-up: it is back"), Back))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("**GADGET %d HAS THE BODY IT HAD**"), Index + 1), FCataclysmMinionBodies::For(*Back) == Wore[Index]);
+		TestEqual(TEXT("and will have it after the next load"), FCataclysmSaveGather::MinionFrom(*Back).BodyNumber, Records[Index].BodyNumber);
+		WouldDiffer += Back->SpawnOrder % 3 != Records[Index].BodyNumber % 3 ? 1 : 0;
+	}
+	TestTrue(TEXT("CONTROL: by its new place it would have had another"), WouldDiffer > 0);
+
+	// A SAVE WRITTEN BEFORE IT HELD THE NUMBER holds the place the body was chosen by.
+	FCataclysmSavedMinion Older = Records[1];
+	Older.BodyNumber = FCataclysmSavedMinion().BodyNumber;
+	const ACataclysmMinion* const FromOlder = FCataclysmSaveApply::MinionInto(*Here.World, Older, *Here.Player);
+	TestTrue(TEXT("**ONE OF AN OLDER SAVE HAS ITS BODY TOO**"), FromOlder && FCataclysmMinionBodies::For(*FromOlder) == Wore[1]);
 	return true;
 }
 

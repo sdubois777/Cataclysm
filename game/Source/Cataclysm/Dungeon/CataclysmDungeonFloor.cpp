@@ -883,7 +883,24 @@ bool ACataclysmDungeonFloor::BuildHiddenChamber(FIntPoint Origin, int32 Side)
 	// not noticed.
 	FNavigationSystem::UpdateComponentData(*ChamberGround);
 	FNavigationSystem::UpdateComponentData(*ChamberWalls);
+	ShowHiddenChamber(!HasOpenEdge());
 	return true;
+}
+
+void ACataclysmDungeonFloor::ShowHiddenChamber(bool bShown)
+{
+	for (UInstancedStaticMeshComponent* Part : {ChamberGround.Get(), ChamberWalls.Get()})
+	{
+		if (Part)
+		{
+			Part->SetVisibility(bShown);
+		}
+	}
+}
+
+bool ACataclysmDungeonFloor::HiddenChamberIsShown() const
+{
+	return !ChamberCells.IsEmpty() && ChamberGround && ChamberGround->IsVisible();
 }
 
 void ACataclysmDungeonFloor::ClearHiddenChamber()

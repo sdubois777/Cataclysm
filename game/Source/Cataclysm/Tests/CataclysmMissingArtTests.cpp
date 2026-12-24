@@ -6,6 +6,7 @@
 
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmBruteCharacter.h"
+#include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -90,7 +91,7 @@ namespace CataclysmMissingArtTest
 		return Imps;
 	}
 
-	/** Whether these Imps have their pack: true when the first wears its body, and then every one of them must. */
+	/** Whether the Imp's bodies are installed: true when the first wears one, and then every one of them must wear its own. */
 	bool WearTheirBody(FAutomationTestBase& Test, const TArray<ACataclysmImpCharacter*>& Imps)
 	{
 		if (Imps[0]->GetMesh()->GetSkeletalMeshAsset() == nullptr)
@@ -100,10 +101,10 @@ namespace CataclysmMissingArtTest
 		for (const ACataclysmImpCharacter* Imp : Imps)
 		{
 			const USkeletalMesh* Body = Imp->GetMesh()->GetSkeletalMeshAsset();
-			Test.TestEqual(TEXT("an Imp whose pack is installed wears its body"), Body ? Body->GetPathName() : FString(),
-						   FString(ACataclysmImpCharacter::BodyMeshPath));
+			Test.TestEqual(TEXT("an Imp whose bodies are installed wears its own"), Body ? Body->GetPathName() : FString(),
+						   FCataclysmImpBodies::MeshPath(Imp->GetBody()));
 		}
-		CataclysmTestSkip::ReportSkippedHalf(Test, TEXT("The Paragon Minions pack is installed, so no Imp here misses "
+		CataclysmTestSkip::ReportSkippedHalf(Test, TEXT("The Imp's bodies are installed, so no Imp here misses "
 														"its body. That each wears it is checked; what one without it "
 														"does is not."));
 		return true;
@@ -171,7 +172,7 @@ bool FCataclysmMissingArtPresentFileTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMissingArtImpsSearchTest,
-	"Cataclysm.MissingArt.FiveImpsWithoutTheirPackSearchForItAtMostOnce",
+	"Cataclysm.MissingArt.ImpsWithoutTheirBodiesSearchForEachOnce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmMissingArtImpsSearchTest::RunTest(const FString&)
@@ -185,6 +186,9 @@ bool FCataclysmMissingArtImpsSearchTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
+	// TEN FIRST, so that each of the ten bodies has been searched for: every Imp wears the next.
+	SpawnFiveImps(World);
+	SpawnFiveImps(World);
 	const int32 Before = CataclysmArtLookup::Searches();
 	const TArray<ACataclysmImpCharacter*> Imps = SpawnFiveImps(World);
 	const int32 Searches = CataclysmArtLookup::Searches() - Before;
@@ -193,14 +197,12 @@ bool FCataclysmMissingArtImpsSearchTest::RunTest(const FString&)
 		return true;
 	}
 
-	// AT MOST ONE, AND NOUGHT when an earlier test in this process already created an Imp.
-	TestTrue(FString::Printf(TEXT("five Imps search for the body they do not have at most once: %d"), Searches),
-			 Searches <= 1);
+	TestEqual(TEXT("five more Imps do not search again for bodies that are not there"), Searches, 0);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMissingArtImpsSayTest,
-	"Cataclysm.MissingArt.FiveImpsWithoutTheirPackSaySoAtMostOnce",
+	"Cataclysm.MissingArt.FiveImpsWithoutTheirBodiesSaySoAtMostOnce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmMissingArtImpsSayTest::RunTest(const FString&)
@@ -214,7 +216,7 @@ bool FCataclysmMissingArtImpsSayTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	FScopedLines Said(TEXT("Imp art not found at"));
+	FScopedLines Said(TEXT("Imp body not found at"));
 	const TArray<ACataclysmImpCharacter*> Imps = SpawnFiveImps(World);
 	const int32 Times = Said.Kept().Num();
 	if (!TestEqual(TEXT("set-up: five Imps"), Imps.Num(), 5) || WearTheirBody(*this, Imps))

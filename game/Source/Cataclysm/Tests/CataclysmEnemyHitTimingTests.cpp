@@ -325,20 +325,20 @@ CATACLYSM_TEST(FCataclysmHitTimingImpMeanTest,
 {
 	using Imp = ACataclysmImpCharacter;
 
-	// THE ORDER OF RendAnimationNames: A, B, C, D, E. B and C are not measured.
-	TestEqual(TEXT("Attack_A_SetA waits for its own 0.242"),
+	// THE ORDER OF RendAnimationNames. The first, fourth and fifth were measured, on the swipes A, D and E of its old art.
+	TestEqual(TEXT("the first waits for its own 0.242"),
 		Imp::RendStrikeSecondsFor(0), Imp::RendAStrikeSeconds);
-	TestEqual(TEXT("Attack_D_SetA waits for its own 0.278"),
+	TestEqual(TEXT("the fourth waits for its own 0.278"),
 		Imp::RendStrikeSecondsFor(3), Imp::RendDStrikeSeconds);
-	TestEqual(TEXT("Attack_E_SetA waits for its own 0.308"),
+	TestEqual(TEXT("the fifth waits for its own 0.308"),
 		Imp::RendStrikeSecondsFor(4), Imp::RendEStrikeSeconds);
 
 	const float Mean = (0.242f + 0.278f + 0.308f) / 3.0f;
 	TestEqual(TEXT("the unmeasured figure is the mean of the measured three, 0.276"),
 		Imp::RendUnmeasuredStrikeSeconds, Mean, 0.0001f);
-	TestEqual(TEXT("Attack_B_SetA, unmeasured, waits for the mean"),
+	TestEqual(TEXT("the second, unmeasured, waits for the mean"),
 		Imp::RendStrikeSecondsFor(1), Imp::RendUnmeasuredStrikeSeconds);
-	TestEqual(TEXT("Attack_C_SetA, unmeasured, waits for the mean"),
+	TestEqual(TEXT("the third, unmeasured, waits for the mean"),
 		Imp::RendStrikeSecondsFor(2), Imp::RendUnmeasuredStrikeSeconds);
 
 	TestEqual(TEXT("an index that is no swipe waits for nothing"),

@@ -201,7 +201,8 @@ void FCataclysmKneel::Refresh(ACharacter* Enemy)
 	{
 		return;
 	}
-	const bool bDown = Kneels(Enemy);
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Enemy);
+	const bool bDown = Kneels(Enemy) && !(Creature && Creature->ShowsItsOwnStun());
 	UAnimSequence* Clip = bDown ? ClipFor(Mesh->GetSkeletalMeshAsset()) : nullptr;
 	CataclysmKneelFile::Sag(*Enemy, bDown && !Clip);
 

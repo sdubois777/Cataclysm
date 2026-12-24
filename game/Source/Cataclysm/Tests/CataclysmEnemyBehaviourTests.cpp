@@ -551,6 +551,8 @@ bool FCataclysmImpChasesWhatItAttacksTest::RunTest(const FString&)
 		AddError(TEXT("Could not summon an imp."));
 		return false;
 	}
+	// UP ALREADY: how it climbs out of the ground is no matter of this test.
+	Imp->StandsReady();
 	ON_SCOPE_EXIT { if (IsValid(Imp)) { Imp->Destroy(); } };
 
 	// IT IS WHERE IT WAS PUT, which it was not before. As a bare AActor with no
@@ -821,8 +823,9 @@ bool FCataclysmDeployableDoesNotFollowTest::RunTest(const FString&)
 		return false;
 	}
 
-	// UNFOLDED ALREADY, so that what it does below is its own decision.
+	// UNFOLDED AND RISEN ALREADY, so that what each does below is its own decision.
 	Ballista->StandsReady();
+	Imp->StandsReady();
 
 	// THE CONTROL FIRST. Ten metres from the same deployer, in the same world,
 	// on the same pass -- so an `Idle` below cannot be following having failed

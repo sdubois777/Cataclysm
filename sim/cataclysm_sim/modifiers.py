@@ -237,3 +237,11 @@ HOLLOW_NEVER_DRAWS = ('Lightforged Walls', 'Those in the Dark', 'Supply Lines')
 assert any(name == HOLLOW_NEVER_DRAWS[0] for name, _ in MODIFIERS['Celestial'])
 assert any(name == HOLLOW_NEVER_DRAWS[1] for name, _ in MODIFIERS['Void'])
 assert any(name == HOLLOW_NEVER_DRAWS[2] for name, _ in MODIFIERS['War'])
+
+#: The rows a Horde and a Cataclysm dungeon never draw, since 2026-12-24: they
+#: need a floor made of halls, and in those two dungeons' arenas did nothing.
+#: The game's `UCataclysmDungeonModifierRules::RowsThatNeedHalls`.
+ARENA_NEVER_DRAWS = ('Lightforged Walls', 'Fragmented Reality', 'Soul Chains',
+                     'The Labrynth', 'Siege Lines')
+assert all(any(name == row for column in MODIFIERS.values() for name, _ in column)
+           for row in ARENA_NEVER_DRAWS)

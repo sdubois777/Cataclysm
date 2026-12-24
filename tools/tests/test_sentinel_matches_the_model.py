@@ -206,41 +206,21 @@ def test_the_capsule_radius_is_the_designed_body_radius():
     designed = sentinel().body_radius * CM_PER_METRE
     assert constant("SentinelCapsuleRadius") == pytest.approx(designed), (
         f"SentinelCapsuleRadius is {constant('SentinelCapsuleRadius')} and the "
-        f"model's body_radius is {sentinel().body_radius} m. That figure is the "
-        f"unmeasured default six creatures share, which is issue #366.")
+        f"model's body_radius is {sentinel().body_radius} m, which is half the "
+        f"width of its own body over the paws.")
 
 
-def test_the_capsule_half_height_comes_from_the_mesh():
-    """The design gives this creature a width and no height at all."""
-    mesh_height = 196.2
-    assert constant("SentinelCapsuleHalfHeight") == pytest.approx(
-        mesh_height / 2.0, abs=0.05), (
-        f"SentinelCapsuleHalfHeight is {constant('SentinelCapsuleHalfHeight')} "
-        f"and the mesh measures {mesh_height} cm tall, so half of it is "
-        f"{mesh_height / 2.0}.")
+def test_the_capsule_half_height_is_the_one_ruled():
+    """The design gives this creature a width and no height at all. 98.1 is half the height of the body it wore until
+    2026-12-23, and was kept, ruled that day, with the width of 70."""
+    assert constant("SentinelCapsuleHalfHeight") == pytest.approx(98.1, abs=0.05)
 
 
 def test_it_notices_two_metres_beyond_what_it_can_shoot():
-    """The Succubus's margin: it notices at 10 metres and shoots 8. A walker that
-    noticed only as far as it shoots would walk in from nowhere, so it notices a
-    player beyond its range and walks in to plant (the owner's "Walk everywhere",
-    2026-11-27). CONTROL: groups stand further apart than it notices, so walking
-    into one group does not pull the next; the coordinating session chose 16
-    metres over 17.5 for that reason."""
-    notices = constant("SentinelNoticeRadiusCm")
-    shoots = constant("SiegeBoltRangeCm")
-    assert notices == pytest.approx(shoots + 200.0), (
-        f"the Corrupted Sentinel notices at {notices} cm and shoots {shoots} cm; "
-        "the ruled margin is two metres.")
-    population = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmFloorPopulation.h").read_text(
-        encoding="utf-8")
-    generator = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmFloorGenerator.h").read_text(
-        encoding="utf-8")
-    cells = re.search(r"LeastCellsBetweenPacks\s*=\s*(\d+)\s*;", population)
-    cell = re.search(r"CellSizeCm\s*=\s*([0-9.]+)f\s*;", generator)
-    assert cells and cell, "the population's spacing constants were not found"
-    assert int(cells.group(1)) * float(cell.group(1)) >= notices, (
-        "groups now stand closer together than a Corrupted Sentinel notices.")
+    """The Succubus's margin: it notices at 10 metres and shoots 8. A walker that noticed only as far as it shoots would walk in
+    from nowhere, so it notices a player beyond its range and walks in to fire (the owner's "Walk everywhere", 2026-11-27). THAT
+    GROUPS STAND FURTHER APART THAN IT NOTICES is checked in `CataclysmFloorPopulationTests.cpp`."""
+    assert constant("SentinelNoticeRadiusCm") == pytest.approx(constant("SiegeBoltRangeCm") + 200.0)
 
 
 # --------------------------------------------------------------------------
@@ -467,49 +447,36 @@ def test_the_class_does_not_deal_a_free_melee_hit():
 # Its art
 # --------------------------------------------------------------------------
 
-def test_the_firing_clip_fits_the_interval_at_a_rate_the_project_allows():
-    """It is the only creature whose attack clip is LONGER than its interval.
-
-    Issue #369 settled what to do: the clip is played to fit the interval, which
-    for 2.40 seconds into 2.00 is 1.20.
-    """
-    clip = constant("FireAnimationSeconds")
-    interval = constant("DesignedAttackIntervalSeconds")
-    needed = clip / interval
-    ceiling = constant("MaximumPlayRate")
-
-    assert needed > 1.0, (
-        f"the firing clip is now {clip} s against a {interval} s interval, so "
-        f"it no longer needs speeding up. The comments calling this the only "
-        f"creature whose attack clip is longer than its interval are stale.")
-    assert needed <= ceiling, (
-        f"the firing clip needs a play rate of {needed:.3f} and the ceiling is "
-        f"{ceiling}. Above it the clip is clamped and one shot is still playing "
-        f"when the next begins. The pack's alternatives -- Fire_A, Fire_B and "
-        f"Fire_C -- are 2.80 s and unrooted, so there is nothing shorter.")
+def test_each_shot_leaves_the_barrel_as_its_wind_up_ends():
+    """Its two movements were made for the two wind-ups and are played as they are. Until 2026-12-23 it wore an art pack's
+    clip, 2.40 seconds long and played at 2.40, in which nobody could say when the shot left. Issue #478."""
+    assert constant("BoltLeavesAtSeconds") == constant("SiegeBoltWindUpSeconds")
+    assert constant("MortarLeavesAtSeconds") == constant("BrimstoneMortarWindUpSeconds")
+    assert constant("BoltAnimationSeconds") <= constant("DesignedAttackIntervalSeconds"), (
+        "one bolt's movement would still be playing when the next began")
 
 
-def test_it_alternates_two_firing_clips():
-    assert whole_number_constant("FireAnimationCount") == 2, (
-        "the Corrupted Sentinel no longer alternates two firing clips. "
-        "game/docs/enemy-source-assets.md says why it should: at a play rate of "
-        "1.20 there is no gap between one shot and the next, so a single clip "
-        "reads as one animation looping.")
+def test_its_walk_is_made_for_its_designed_speed():
+    assert constant("AuthoredWalkSpeedCmPerSecond") == pytest.approx(sentinel().move_speed * CM_PER_METRE), (
+        "sentinel_clips.py makes the walk for one speed, and its paws slide at any other played at a rate of 1")
 
 
-def test_it_has_eight_ways_to_fall_over():
-    """The most in the project. The Brute ships one, the Warden and the
-    Hellhound two, the Imp five."""
-    assert whole_number_constant("DeathAnimationCount") == 8
+def test_the_warning_is_gone_soon_after_the_shell():
+    """Ruled 2026-12-23: within 0.85 seconds, so that the light is not taken for the next shell's."""
+    assert constant("WarningStaysSeconds") + constant("WarningDiesSeconds") == pytest.approx(0.85)
 
 
-def test_the_asset_notes_record_what_was_measured():
+def test_its_body_is_its_own():
+    written = source(SENTINEL_SOURCE)
+    assert '"/Game/Models/Sentinel/SK_Sentinel.SK_Sentinel"' in written
+    assert "Paragon" not in written, "the Corrupted Sentinel wears nothing of an art pack since 2026-12-23"
+    assert whole_number_constant("DeathAnimationCount") == 3
+
+
+def test_the_asset_notes_record_its_body():
     notes = source(ASSET_NOTES)
-
-    for figure in ("2.40", "196.2", "0.03"):
-        assert figure in notes, (
-            f"game/docs/enemy-source-assets.md does not record {figure}, which "
-            f"CataclysmCorruptedSentinelCharacter.h depends on.")
+    for name in ("SK_Sentinel", "Sentinel_Bolt", "Sentinel_Mortar", "Muzzle"):
+        assert name in notes, f"game/docs/enemy-source-assets.md does not name {name}"
 
 
 # --------------------------------------------------------------------------
