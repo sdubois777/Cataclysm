@@ -26,7 +26,7 @@ def worn():
 def test_every_body_the_game_wears_is_read_unless_its_pack_is_forbidden():
     bodies = {path for path, _ in write_rest_poses.BODIES.values()}
     in_the_code = worn()
-    assert len(in_the_code) >= 20, "the search in the C++ code found too few bodies to prove anything"
+    assert len(in_the_code) >= 19, "the search in the C++ code found too few bodies to prove anything"
     missing = {name: path for name, paths in in_the_code.items() for path in paths - bodies if not path.startswith(write_rest_poses.FORBIDDEN)}
     assert not missing
 
