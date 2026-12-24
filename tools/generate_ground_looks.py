@@ -97,8 +97,10 @@ const float Aside = 0.006;
 float2 Rough = float2(Crust.SampleLevel(CrustSampler, Fine + float2(Aside, 0), 1).r - q.r, Crust.SampleLevel(CrustSampler, Fine + float2(0, Aside), 1).r - q.r) * 4.5
     + float2(Crust.SampleLevel(CrustSampler, Finer + float2(Aside, 0), 1).r - q2.r, Crust.SampleLevel(CrustSampler, Finer + float2(0, Aside), 1).r - q2.r) * 3;
 // THE HEAT LIES DEEP: none in the upper half of a wall. That it is strongest where the blow came down is in the pictures.
+// IN A SHALLOW CRACK DEEPER STILL: seen from above its walls are most of its width, and they made it a red smear (the film of 2026-12-24).
+float From = lerp(0.45, 0.2, saturate((DepthCm - 16) / 34));
 float Lot = Noise.SampleLevel(NoiseSampler, Q * 3.1 + Turn, 0).r;
-float Heat = saturate(pow(a.g, 1.2) * 1.2) * lerp(smoothstep(0.2, 0.55, Low), 1, Even);
+float Heat = saturate(pow(a.g, 1.2) * 1.2) * lerp(smoothstep(From, From + 0.35, Low), 1, Even);
 // A CRUST GROWS OVER IT within half a second; what stays open are thin uneven veins.
 float Veins = smoothstep(0.10, 0.65, q.g) * (0.45 + 0.8 * Lot) + 0.6 * smoothstep(0.25, 0.85, q2.g) * smoothstep(0.4, 0.7, Lot) + 0.10 * (1.1 - q.b);
 float Bare = lerp(1, saturate(Veins), smoothstep(0.08, 0.45, Burns));
@@ -151,9 +153,10 @@ if (Lava > 0)
     Warm *= 1 - Pool;
     N = normalize(lerp(N, float3((c.r - 0.5) * 0.6, (c2.r - 0.5) * 0.5, 1), Pool));
 }
-// BY HEAT: black, dark red, red, orange, and pale yellow only in the hottest. NEVER WEAKER BY COVER: over bare floor it turned pink.
+// BY HEAT: black, dark brown, orange, and pale yellow only in the hottest. NEVER WEAKER BY COVER: over bare floor it turned pink. NOT THE COLOUR
+// TIMES ITSELF, which of an orange is a flat red (2026-12-24).
 T = saturate(T);
-Glow = Fire * Fire * 1.5 * smoothstep(0.01, 0.30, T) * (0.3 + T) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, T), 1.5)
+Glow = Fire * 0.65 * smoothstep(0.01, 0.30, T) * (0.3 + T) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, T), 1.5)
     + lerp(Fire, 1, 0.25) * 4 * smoothstep(0.86, 1.0, T) + Fire * float3(0.26, 0.22, 0.2) * Warm;
 Cover = max(Cover, smoothstep(0.0, 0.12, T)) * Front;
 return Base;
@@ -194,18 +197,18 @@ float Lines = max(smoothstep(0.86, 0.99, 1 - abs(2 * Noise.Sample(NoiseSampler, 
 // HOT ALL ALONG AS IT BREAKS OUT, and in half a second only dark embers are left in the cracks of its head.
 float Comes = exp(-3.2 * Age) * Cold, AtTheHead = smoothstep(34.0, 6.0, length(P - Head));
 float Embers = AtTheHead * (0.16 + 0.05 * sin(Now * 1.7 + Its.z * 40)) * Cold;
-Glow = Fire * Lines * (2.8 * Comes + Embers * 2.2) + Fire * Fire * 0.5 * Comes * Rough + float3(1.0, 0.7, 0.35) * 1.6 * Lines * Comes * Comes;
+Glow = Fire * Lines * (2.8 * Comes + Embers * 2.2) + Fire * 0.25 * Comes * Rough + float3(1.0, 0.7, 0.35) * 1.6 * Lines * Comes * Comes;
 return float3(0.034, 0.031, 0.030) * (0.45 + 1.1 * Rough);
 """
 STONE = """
 float Age = max(Now - BornAt - Its.x, 0);
-// ITS SEAMS STILL GLOW, thin and dull: at the foot of one that rose, dark red after a second; on one that was thrown, on one in three, cold after
+// ITS SEAMS STILL GLOW, thin and dull: at the foot of one that rose, dark brown after a second; on one that was thrown, on one in three, cold after
 // half a second. Nothing else of it glows.
 float Heat = Its.y > 0 ? lerp(1.0, 0.22, smoothstep(0.15, 1.2, Age)) * (1 - 0.6 * smoothstep(1.2, 3.0, Age))
     : (Its.z > 0.66 ? 0.62 * (1 - smoothstep(0.1, 0.5, Age)) : 0);
 Heat = max(Heat, Glows);
 float Hot = saturate(S.a * 1.6) * Heat * (1 - smoothstep(0.0, 0.5, Now - ClosesAt));
-Glow = Fire * Fire * 1.5 * smoothstep(0.01, 0.30, Hot) * (0.3 + Hot) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, Hot), 1.5);
+Glow = Fire * 0.65 * smoothstep(0.01, 0.30, Hot) * (0.3 + Hot) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, Hot), 1.5);
 // BROKEN STONE IS DARKER THAN THE FLOOR'S OLD TOP, and grey as it is.
 float3 Broken = float3(0.072, 0.068, 0.064) * (0.25 + 1.9 * S.r), Top = float3(0.105, 0.102, 0.098) * (0.45 + S.r);
 return lerp(Broken, Top, 0.9 * S.g) * (0.35 + 0.65 * S.b);
