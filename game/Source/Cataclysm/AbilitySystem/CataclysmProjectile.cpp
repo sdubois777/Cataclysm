@@ -2465,6 +2465,11 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
 	// (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
+	// AND WHOEVER WAITS FOR IT IS TOLD IT WILL NOT COME DOWN. Not as the world itself goes. See `OnRemoved`.
+	if (!bFinishedAndSettled && EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		OnRemoved.Broadcast(this);
+	}
 	Super::EndPlay(EndPlayReason);
 }
 

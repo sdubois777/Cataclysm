@@ -1391,6 +1391,10 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 			return;
 		}
 		SlotsAlreadyPressedOnTheInventory.Add(SlotTag);
+		// SAID, ONCE A PRESS, so that a skill which did not start is told from one whose press never reached it. 2026-12-24.
+		++PressesToAScreen;
+		UE_LOG(LogCataclysm, Log, TEXT("PRESS TO A SCREEN: the key of %s was pressed over an open screen and starts no skill"),
+			   *SlotTag.ToString());
 
 		RightPressOnTheInventoryScreen();
 		return;
@@ -3256,6 +3260,9 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target, const bool bOnTheSpot)
 	{
 		return false;
 	}
+
+	// A USE NOTHING IS LEFT TO END KEEPS NO ATTACK WAITING, another skill's or the basic attack's own. 2026-12-24.
+	AbilitySystem->EndUsesNothingWillEnd(UCataclysmBasicAttack::HandleOf(AbilitySystem));
 
 	// AND NOT WHILE ANOTHER SKILL IS IN USE, OR A PRESS IS SAVED TO FIRE WHEN IT ENDS. The owner, 2026-12-12: "all
 	// abilities should be prevented from being used while another ability is in use". The saved press goes first: this

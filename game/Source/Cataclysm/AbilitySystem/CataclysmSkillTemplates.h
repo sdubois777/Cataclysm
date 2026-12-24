@@ -63,6 +63,8 @@ class CATACLYSM_API UCataclysmStrikeSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Strike; }
 
 	/** Once round for one that an enchantment or a node lets strike on every side, a level sweep for half a circle. */
@@ -1807,6 +1809,8 @@ class CATACLYSM_API UCataclysmProjectileSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Projectile; }
 
 	/** One that pierces strikes a line and not an area. One that does not lands where it was aimed. */
@@ -3397,6 +3401,15 @@ private:
 	void OnProjectileFinished(ACataclysmProjectile* Projectile);
 
 	/**
+	 * Called when one of this skill's shots is taken out of the world before it stopped (`ACataclysmProjectile::OnRemoved`):
+	 * the use waits for it no longer, and ends if it waited for nothing else. Nothing lands and nothing is left.
+	 */
+	void OnShotRemoved(ACataclysmProjectile* Shot);
+
+	/** A shot in the air for longer than this is waited for no more (`TellWhatRuns`): far above every row's flight. */
+	static constexpr double LongestFlightSeconds = 30.0;
+
+	/**
 	 * Called when a projectile a rack threw stops: what `FinishOneShot` leaves, and nothing about the use, which the rack's
 	 * count or its time ends. Issue #3098: until 2026-12-05 nothing was hooked to a rack's axe, so each skipped its ground,
 	 * its zone, the minions it detonates, the curses it spreads, the line it binds and the weapon it buries.
@@ -3511,6 +3524,8 @@ class CATACLYSM_API UCataclysmSelfBuffSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::SelfBuff; }
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
@@ -5217,6 +5232,8 @@ class CATACLYSM_API UCataclysmMovementSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	/** How far before the body that came out the line of its own effect ends: two fifths of the way when that is less. */
 	static constexpr double StopsShortOfTheBodyCm = 110.0;
 
@@ -7383,6 +7400,8 @@ class CATACLYSM_API UCataclysmSummonSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Summon; }
 
 	/**
@@ -8007,6 +8026,8 @@ class CATACLYSM_API UCataclysmDeployableSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	virtual ECataclysmSkillShape Shape() const override
 	{
 		return ECataclysmSkillShape::Deployable;
@@ -8195,6 +8216,8 @@ class CATACLYSM_API UCataclysmAuraSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const override;
+
 	UCataclysmAuraSkill();
 
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Aura; }

@@ -421,13 +421,76 @@ void UCataclysmAbilitySystemComponent::KeepThePress(const FGameplayAbilitySpecHa
 	SavedPlacing.Reset();
 }
 
+bool UCataclysmAbilitySystemComponent::EndAUseNothingWillEnd(const FGameplayAbilitySpecHandle Handle)
+{
+	const FGameplayAbilitySpec* const Spec = FindAbilitySpecFromHandle(Handle);
+	const UCataclysmSkillTemplate* const Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!Skill || !Spec->IsActive())
+	{
+		return false;
+	}
+	const bool bOnlyCounted = !Skill->IsActive();
+	if (!bOnlyCounted && !Skill->NothingWillEndThisUse())
+	{
+		return false;
+	}
+
+	++PressesUnanswered;
+	const FString Line = bOnlyCounted
+		? FString::Printf(TEXT("PRESS UNANSWERED: %s in %s is counted as running and does not run"), *Skill->SkillName,
+						  *CataclysmAbilitySlots::Tag(Skill->Slot).ToString())
+		: TEXT("PRESS UNANSWERED: ") + Skill->PressUnansweredLine();
+	if (GIsAutomationTesting)
+	{
+		UE_LOG(LogCataclysm, Error, TEXT("%s"), *Line);
+	}
+	else
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("%s"), *Line);
+	}
+
+	if (!bOnlyCounted)
+	{
+		CancelAbilityHandle(Handle);
+	}
+	if (FGameplayAbilitySpec* const Left = FindAbilitySpecFromHandle(Handle); Left && Left->IsActive())
+	{
+		const UGameplayAbility* const Instance = Left->GetPrimaryInstance();
+		if (Instance && !Instance->IsActive())
+		{
+			Left->ActiveCount = 0;
+			MarkAbilitySpecDirty(*Left);
+		}
+	}
+	return true;
+}
+
+void UCataclysmAbilitySystemComponent::EndUsesNothingWillEnd(const FGameplayAbilitySpecHandle Asked)
+{
+	EndAUseNothingWillEnd(Asked);
+	if (!WholeRunsInUse.IsEmpty())
+	{
+		for (const FGameplayAbilitySpecHandle& Running : WholeRunsInUse.Array())
+		{
+			EndAUseNothingWillEnd(Running);
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 {
 	TArray<FGameplayAbilitySpecHandle> ToActivate;
 	ToActivate.Reserve(InputPressedSpecHandles.Num());
 
+	// A USE THAT NOTHING IS LEFT TO END ENDS AS A KEY ASKS FOR IT, or for a skill that waits for it.
+	if (!InputPressedSpecHandles.IsEmpty() || SavedPress.IsValid())
+	{
+		EndUsesNothingWillEnd();
+	}
+
 	for (const FGameplayAbilitySpecHandle& Handle : InputPressedSpecHandles)
 	{
+		EndAUseNothingWillEnd(Handle);
 		FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(Handle);
 		if (!Spec || !Spec->Ability)
 		{

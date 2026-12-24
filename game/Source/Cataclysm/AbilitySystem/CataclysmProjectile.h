@@ -325,6 +325,14 @@ public:
 	FCataclysmProjectileFinished OnFinished;
 
 	/**
+	 * Broadcast once, INSTEAD OF `OnFinished`, when it is taken out of the world before it has stopped: by a change of floor or
+	 * a load, which clear every shot in the air. It lands nowhere, so nothing is left where it is. The firing skill listens,
+	 * because its use waits for its shots: until 2026-12-24 nothing told it, the use never ended, and its key did nothing
+	 * until the weapon was taken off.
+	 */
+	FCataclysmProjectileFinished OnRemoved;
+
+	/**
 	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
 	 * BEFORE `OnFinished`. The firing skill listens and fires the swords it splits into (Skirmish's skill enchantment,
 	 * WAR-SW-S-7, 2026-12-09), so they are counted as its use's before this one's finish is.

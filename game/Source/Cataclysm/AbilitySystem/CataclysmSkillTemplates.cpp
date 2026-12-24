@@ -239,6 +239,20 @@ namespace
 // Strike -- Molten Cleave, Searing Hook, Pyroclasm
 // ==========================================================================
 
+void UCataclysmStrikeSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the hold"), HoldTimer);
+	Runs.EndsIt(TEXT("the spin's end"), FinishTimer);
+	Runs.EndsIt(TEXT("the planted weapon's time"), WindowTimer);
+	// EACH OF THESE COUNTS ITS OWN BEATS AND ENDS THE USE AFTER THE LAST.
+	Runs.EndsIt(TEXT("the ring"), RingTimer);
+	Runs.EndsIt(TEXT("the hauls"), HaulTimer);
+	Runs.EndsIt(TEXT("the bowls"), BowlTimer);
+	Runs.EndsIt(TEXT("the wave"), WaveTimer);
+	Runs.AlsoRuns(TEXT("the spin"), RepeatTimer);
+}
+
 void UCataclysmStrikeSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -5777,6 +5791,7 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	Shot->CastBy = FreeRepeatCastBy;
 	Shot->StartedFrom = StartsFrom.Body;
 	Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
+	Shot->OnRemoved.AddUObject(this, &UCataclysmProjectileSkill::OnShotRemoved);
 
 	// AND COLLAPSING STAR'S ONE PULL OF THE USE GOES WITH ITS FIRST SHOT, which makes it where it bursts (2026-12-22).
 	Shot->bMakesTheCollapse = Shot->bStrikesAnArea && bCollapseIsDue;
@@ -6251,6 +6266,45 @@ void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
 		/*bInKeepsItsBlast=*/Params.Bounces <= 0);
 }
 
+void UCataclysmProjectileSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the cast's delay"), CastDelayTimer);
+	Runs.EndsIt(TEXT("the rack's time"), RackTimer);
+	Runs.EndsIt(TEXT("the lance's stay"), LanceStays);
+	Runs.EndsIt(TEXT("the spear's stay"), SpearStays);
+	for (const FTimerHandle& Each : EruptionTimers)
+	{
+		Runs.EndsIt(TEXT("an eruption"), Each);
+	}
+	// THROWN OR GATHERED UNTIL THE KEY COMES UP, OR UNTIL A STATED NUMBER IS OUT.
+	Runs.EndsIt(TEXT("the key"), (bHeldRackThisUse || bGathering) && Runs.World.GetTimerManager().IsTimerActive(ThrowTimer));
+	Runs.EndsIt(TEXT("the second bursts"), bWaitingForItsBolts && SecondBurstsPending > 0);
+	Runs.AlsoRuns(TEXT("the throws"), ThrowTimer);
+
+	// A SHOT THIS USE WAITS FOR, WHICH STOPS AT ITS RANGE, and none that has flown for longer than any row states.
+	const auto Count = [&Runs](const ACataclysmProjectile* const Shot)
+	{
+		if (IsValid(Shot) && !Shot->bFinished)
+		{
+			++Runs.ShotsInTheAir;
+			Runs.EndsIt(TEXT("a shot in the air"), Shot->GetGameTimeSinceCreation() < LongestFlightSeconds);
+		}
+	};
+	Count(InFlight);
+	for (const ACataclysmProjectile* const Each : AlsoInFlight)
+	{
+		Count(Each);
+	}
+	if (bWaitingForItsBolts)
+	{
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Each : RackShotsOfThisUse)
+		{
+			Count(Each.Get());
+		}
+	}
+}
+
 void UCataclysmProjectileSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -6265,6 +6319,9 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	bLanceStands = false;
 	bRecalling = false;
 	Recalls = 0;
+	// AND IT WAITS FOR NO SHOT OF AN EARLIER USE, which was cut short with one still in the air.
+	InFlight = nullptr;
+	AlsoInFlight.Reset();
 	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
 	{
 		return;
@@ -7704,6 +7761,44 @@ void UCataclysmProjectileSkill::OnRackShotFinished(ACataclysmProjectile* Project
 		bWaitingForItsBolts = false;
 		StopThrowing();
 	}
+}
+
+void UCataclysmProjectileSkill::OnShotRemoved(ACataclysmProjectile* Shot)
+{
+	// A RACK THAT WAITED FOR ITS BOLTS, as `OnRackShotFinished` ends it.
+	RackShotsOfThisUse.Remove(Shot);
+	if (bWaitingForItsBolts && IsActive() && RackShotsInTheAir() == 0 && SecondBurstsPending <= 0)
+	{
+		bWaitingForItsBolts = false;
+		StopThrowing();
+		return;
+	}
+
+	// ONE THIS USE DOES NOT WAIT FOR changes nothing: an earlier use's, or a rack's that throws on.
+	if (!Shot || (Shot != InFlight && !AlsoInFlight.Contains(Shot)))
+	{
+		return;
+	}
+	AlsoInFlight.Remove(Shot);
+	if (Shot == InFlight)
+	{
+		InFlight = nullptr;
+		if (!AlsoInFlight.IsEmpty())
+		{
+			InFlight = AlsoInFlight[0];
+			AlsoInFlight.RemoveAt(0);
+		}
+	}
+	if (InFlight || !IsActive())
+	{
+		return;
+	}
+	if (EruptionsPending > 0)
+	{
+		bWaitingForEruptions = true;
+		return;
+	}
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
 }
 
 void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
@@ -9554,6 +9649,17 @@ void UCataclysmProjectileSkill::Return()
 // ==========================================================================
 // SelfBuff -- Burning Wrath, Martyr's Ember
 // ==========================================================================
+
+void UCataclysmSelfBuffSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("its next press"), bHeldAsAura);
+	Runs.EndsIt(TEXT("its time"), FinishTimer);
+	Runs.EndsIt(TEXT("the caster's next step"), MovedCheckTimer);
+	Runs.EndsIt(TEXT("its gadget"), GadgetHoldTimer);
+	Runs.AlsoRuns(TEXT("its beat"), RepeatTimer);
+	Runs.AlsoRuns(TEXT("its seconds"), SecondTimer);
+}
 
 void UCataclysmSelfBuffSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
@@ -14851,6 +14957,21 @@ bool UCataclysmMovementSkill::CarriesOnWhomItReachesFirst() const
 		&& ForcedMovementNames(TEXT("Drag")) && !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"));
 }
 
+void UCataclysmMovementSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the way's end"), StopTimer);
+	Runs.EndsIt(TEXT("the return's window"), ReturnWindowTimer);
+	Runs.EndsIt(TEXT("the next rush"), RushTimer);
+	Runs.EndsIt(TEXT("the sink"), SinkTimer);
+	Runs.EndsIt(TEXT("the hang"), HangTimer);
+	Runs.EndsIt(TEXT("the time under the floor"), UnderTimer);
+	Runs.EndsIt(TEXT("the time inside an enemy"), StayTimer);
+	// A CHAIN FROM ENEMY TO ENEMY COUNTS ITS OWN STEPS AND ENDS THE USE AFTER THE LAST.
+	Runs.EndsIt(TEXT("the arrivals"), FlickerTimer);
+	Runs.AlsoRuns(TEXT("the walk"), AdvanceTimer);
+}
+
 void UCataclysmMovementSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -19629,6 +19750,12 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 	return Machine;
 }
 
+void UCataclysmDeployableSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the gadgets standing"), RecallCheckTimer);
+}
+
 void UCataclysmDeployableSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -20712,6 +20839,13 @@ ACataclysmMinion* UCataclysmSummonSkill::RaiseOneMoreIfRolled(const ACataclysmMi
 	return More;
 }
 
+void UCataclysmSummonSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("the rift's end"), CollapseTimer);
+	Runs.AlsoRuns(TEXT("what rises"), SpawnTimer);
+}
+
 void UCataclysmSummonSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -21335,6 +21469,14 @@ void UCataclysmAuraSkill::InputPressed(
 		EndAbility(Handle, ActorInfo, ActivationInfo,
 				   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
 	}
+}
+
+void UCataclysmAuraSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
+{
+	Super::TellWhatRuns(Runs);
+	Runs.EndsIt(TEXT("its next press"), Params.Duration <= 0.0f);
+	Runs.EndsIt(TEXT("its time"), FinishTimer);
+	Runs.AlsoRuns(TEXT("its beat"), PulseTimer);
 }
 
 void UCataclysmAuraSkill::ActivateAbility(
