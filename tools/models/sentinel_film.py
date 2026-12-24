@@ -66,6 +66,7 @@ class Actor:
             if glow != self.state:
                 share = np.clip((glow[0] * 1.12 - self.when[k]) / 0.12, 0, 1) * glow[1]
                 known = self.cold[k][3] + (self.lit[k][3] - self.cold[k][3]) * share[:, None]
+                known = known * (1, glow[2] if len(glow) > 2 else 1, 1, 1)  # a dead one goes dark
                 thing.data.color_attributes["Col"].data.foreach_set("color", known[self.corner[k]].astype(np.float32).ravel())
             thing.data.update()
             thing.location, thing.rotation_euler = place, (0, 0, np.radians(turn))
@@ -101,20 +102,21 @@ def sheet(folder, wanted):
 
 RATE = 30
 #: Each part: how long, at what speed, and how much of the screen is shown.
-PARTS = (("fight", 7.0, 1.0, 0.62), ("bolt", 2.4, 0.5, 0.34), ("mortar", 4.0, 0.6, 0.42), ("struck", 2.1, 1.0, 0.62), ("stunned", 3.4, 1.0, 0.56), ("afraid", 1.6, 1.0, 0.60), ("deaths", 2.4, 1.0, 0.66))
+PARTS = (("fight", 7.0, 1.0, 0.66), ("bolt", 2.4, 0.5, 0.38), ("mortar", 4.0, 0.6, 0.50), ("struck", 2.1, 1.0, 0.62), ("stunned", 3.4, 1.0, 0.56), ("afraid", 1.6, 1.0, 0.60), ("deaths", 2.4, 1.0, 0.80))
 #: The first part: where the Sentinel stands still, which way it looks, how long it walks until then, and what it does after that.
-STANDS_AT, LOOKS, WALKS = np.array((-150.0, 95.0, 0)), 52.0, 1.9
+STANDS_AT, LOOKS, WALKS = np.array((-165.0, 45.0, 0)), 62.0, 1.9
 FIGHTS = (("Walk", WALKS), ("Bolt", 1.0), ("Bolt", 1.0), ("Mortar", 2.3), ("Wait", 9.0))
-MAN = (150, -120, 0)
-#: The imps that run past it at the man: which, how far beside the Sentinel's line, when each arrives, and how far from the man it stops.
-RUNNERS = ((5, 130, 1.55, 105), (7, -110, 2.0, 95), (2, 215, 2.35, 110))
+MAN = (215, -120, 0)
+#: The imps that run past it at the man: which, how far beside the Sentinel's line, when each arrives, and on which side of the man it stops, in degrees.
+RUNNERS = ((5, 130, 1.55, 60), (7, -110, 2.0, -75), (2, 215, 2.35, 125))
+NEAR = 100
 #: Which Sentinel, where, which way it looks, clip after clip, and when it begins.
 SCENES = {
-    "bolt": ((0, 0, 40, 60, ("Bolt", "Wait"), 0.1),),
-    "mortar": ((0, 0, 30, 60, ("Mortar", "Wait"), 0.05),),
+    "bolt": ((0, -10, 0, 60, ("Bolt", "Wait"), 0.1),),
+    "mortar": ((0, -30, -80, 60, ("Mortar", "Wait"), 0.05),),
     "struck": tuple((k, x, y, 40, (f"Struck_{way}", "Wait"), 0.15 + 0.45 * k) for k, (x, y, way) in enumerate(((-250, 60, "Front"), (-30, 20, "Back"), (190, 60, "Left")))),
     "stunned": ((0, -150, 40, 40, ("Stun", "Stunned"), 0.15), (1, 130, 30, 40, ("Fall", "Down", "GetUp", "Wait"), 0.15)),
-    "deaths": ((0, -260, 70, 40, ("Death_Slumps",), 0.15), (1, -20, 60, 50, ("Death_Backfires",), 0.45), (2, 220, 20, 40, ("Death_Topples",), 0.3)),
+    "deaths": ((0, -330, 0, 40, ("Death_Slumps",), 0.15), (1, 40, -70, 20, ("Death_Backfires",), 0.45), (2, 300, 40, 55, ("Death_Topples",), 0.3)),
 }
 BLENDS = 0.18
 
@@ -151,13 +153,16 @@ def play(what, t, sentinels, imps):
             return
         pose, glow = in_turn(FIGHTS, t)
         sentinels[0].stands(pose, STANDS_AT - way * clips.WALK_SPEED * max(WALKS - t, 0), LOOKS, glow)
-        for which, beside, arrives, near in RUNNERS:
+        for which, beside, arrives, side in RUNNERS:
             imp = imps[which]
             imp.thing.hide_render = False
-            to = np.array(MAN, float) - (STANDS_AT + aside * beside)
-            far = np.linalg.norm(to)
-            to /= far
-            there, turn = np.array(MAN) - to * near, np.degrees(np.arctan2(to[0], -to[1]))
+            out = np.radians(side)
+            there = np.array(MAN) + NEAR * (-way * np.cos(out) + aside * np.sin(out))
+            to = there - (STANDS_AT + aside * beside)
+            to /= np.linalg.norm(to)
+            turn = np.degrees(np.arctan2(to[0], -to[1]))
+            faces = np.degrees(np.arctan2(MAN[0] - there[0], there[1] - MAN[1]))
+            turn += ((faces - turn + 180) % 360 - 180) * float(clips.ease((t - arrives) / 0.2))
             if t < arrives:
                 imp.stands(imp_moves.moment("Run", t + 0.13 * which), there - to * imp_moves.rig.RUN_SPEED * (arrives - t), turn)
             else:
@@ -167,6 +172,8 @@ def play(what, t, sentinels, imps):
     for which, x, y, turn, names, begins in SCENES[what]:
         sentinels[which].shown(True)
         pose, glow = in_turn([(name, 1.8 if name == "Down" else clips.CLIPS[name][1]) for name in names], t - begins)
+        if what == "deaths":
+            glow = (0.0, 1.0, 1 - float(np.clip((t - begins) / clips.CLIPS[names[0]][1], 0, 1)))
         sentinels[which].stands(pose, (x, y, 0), turn, glow)
 
 
@@ -176,7 +183,7 @@ def film(folder, rest):
     made = numbers(folder)
     sentinels = [Actor(folder, made) for _ in range(3)]
     imps = {which: imp_moves.Actor(folder, which, 0.94 + 0.03 * (which * 7 % 5)) for which, *_ in RUNNERS}
-    person = {"fight": kit.person(place=MAN), "stunned": kit.person(place=(-10, -120, 0)), "deaths": kit.person(place=(100, -150, 0)), "struck": kit.person(place=(80, -150, 0))}
+    person = {"fight": kit.person(place=MAN), "stunned": kit.person(place=(-10, -120, 0)), "deaths": kit.person(place=(-120, -190, 0)), "struck": kit.person(place=(80, -150, 0))}
     kit.game_camera(800, (0, 0, 60))
     bpy.context.scene.cycles.samples = 24
     bpy.context.scene.render.use_persistent_data = True

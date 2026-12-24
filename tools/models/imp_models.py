@@ -1,17 +1,14 @@
 """The Imp in Blender: light bodies out of the shapes, and a look at them.
 
     python blender_slot.py --background --factory-startup -t 4 --python imp_models.py -- look <folder> [near|game|pack|fire|own] ...
-    python blender_slot.py --background --factory-startup -t 4 --python imp_models.py -- export <folder>
 
-`export` writes `Imp_1.fbx` to `Imp_10.fbx`, each on the joints of `imp_shapes.py`, and `imp_pack.json`, which says of what parts each is made. The two lighter levels for the distance are Unreal's own work.
+`creature_export.py` writes the ten for Unreal, with their movements. The two lighter levels for the distance are Unreal's own work.
 
 The shapes are in `imp_shapes.py`, the pictures come from `imp_pictures.py` and have to lie in the folder already.
 """
 
 from __future__ import annotations
 
-import dataclasses
-import json
 import pathlib
 import sys
 
@@ -22,10 +19,10 @@ import imp_shapes as shapes  # noqa: E402
 import imp_skin  # noqa: E402
 import numpy as np  # noqa: E402
 import skill_models as shared  # noqa: E402
-from field import noise, ridges, spline  # noqa: E402
+from field import noise, ridges, sides_for, spline  # noqa: E402
 
 bpy = kit.bpy
-#: How many triangles the skin has, and how many sides and rows a horn, claw, tooth and eye.
+#: How many triangles the skin has, and at least how many sides and how many rows a horn, claw, tooth and eye; a thick one gets more sides (`sides_for`).
 SKIN = 6200
 ROUND = {"horn": (6, 7), "claw": (5, 4), "tooth": (4, 3), "eye": (8, 5)}
 #: How hot the corners of an eye are: so much that the material shows the heat of its picture as it is, middle to edge.
@@ -116,7 +113,7 @@ def body(one: shapes.Imp):
     all_corners, all_faces, all_places, all_known, all_share = [corners], [tuple(map(int, f)) for f in faces], [tuple(map(tuple, p)) for p in places], [known], [share]
     first = len(corners)
     for piece in m.grown:
-        how = ROUND[piece.kind]
+        how = max(ROUND[piece.kind][0], sides_for(piece.thick.max())), ROUND[piece.kind][1]
         points, quads, where = light_grown(piece, *how)
         out = points - np.repeat(points.reshape(how[1], how[0], 3).mean(1), how[0], 0)
         what = shapes.colours(m, points, out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-9), one.seed)
@@ -306,49 +303,10 @@ def look_pack(folder, what):
 # the files for the game ---------------------------------------------------------------------------------------------------------
 
 
-def rig():
-    """The joints as bones of Blender. Each bone points straight up, so all of them have the same directions and a movement can be written in the creature's own."""
-    data = bpy.data.armatures.new("root")
-    bones = bpy.data.objects.new("root", data)
-    bpy.context.scene.collection.objects.link(bones)
-    bpy.context.view_layer.objects.active = bones
-    bpy.ops.object.mode_set(mode="EDIT")
-    for name in shapes.BONES[1:]:  # THE ROOT BONE is the armature itself
-        bone = data.edit_bones.new(name)
-        bone.head = shapes.JOINTS[name]
-        bone.tail = shapes.JOINTS[name] + (0, 0, 5)
-        above = shapes.parent(name)
-        if above != "root":
-            bone.parent = data.edit_bones[above]
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return bones
-
-
-def export(folder, rest):
-    (folder / "imp_pack.json").write_text(json.dumps({k: dataclasses.asdict(one) for k, one in enumerate(PACK, 1)}, indent=1), encoding="utf-8")
-    for k, one in enumerate(PACK, 1):
-        if rest and str(k) not in rest:
-            continue
-        kit.fresh_scene()
-        bones, numbers = rig(), body(one)
-        thing = put(f"Imp_{k}", numbers, kit.plain("imp", (0.1, 0.1, 0.1)))
-        for n, name in enumerate(shapes.BONES):
-            mine = numbers[4][:, n]
-            group = thing.vertex_groups.new(name=name) if name != "root" else None
-            for corner in np.flatnonzero(mine > 0) if group else ():
-                group.add([int(corner)], float(mine[corner]), "REPLACE")
-        thing.parent = bones
-        thing.modifiers.new("Armature", "ARMATURE").object = bones
-        bpy.ops.export_scene.fbx(filepath=str(folder / f"Imp_{k}.fbx"), object_types={"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE",
-                                 use_mesh_modifiers=False, primary_bone_axis="Y", secondary_bone_axis="X", armature_nodetype="NULL", axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
-
-
 def main():
     what, folder, *rest = sys.argv[sys.argv.index("--") + 1 :]
     folder = pathlib.Path(folder)
-    if what == "export":
-        export(folder, rest)
-    elif {"pack", "fire", "own"} & set(rest):
+    if {"pack", "fire", "own"} & set(rest):
         look_pack(folder, rest)
     else:
         look(folder, rest)

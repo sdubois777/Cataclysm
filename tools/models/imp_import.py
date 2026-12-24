@@ -1,8 +1,9 @@
 """Brings the ten imps of `imp_models.py` into the game's files. Run inside the Unreal editor, by `tools/run_editor_python.py`.
 
-It reads `Imp_1.fbx` to `Imp_10.fbx` and the three `imp_*.png` from the folder named by `CATACLYSM_MODEL_FOLDER` and writes into `/Game/Models/Imp`:
+It reads what `creature_export.py` wrote (`Imp_1.fbx` to `Imp_10.fbx`, the movements and their list `imp_clips.json`) and the three `imp_*.png` from the folder named by `CATACLYSM_MODEL_FOLDER` and writes into `/Game/Models/Imp`:
 
     SK_Imp_1 to SK_Imp_10    the bodies, all on the one skeleton `SKEL_Imp`, which the first of them makes, and with the one `PA_Imp`
+    Clips/Imp_<movement>_HeavyR and _HeavyL   every movement, for a heavy right arm and for a heavy left one; `imp_pack.json` says which arm a body has
     T_Imp_*                  the three pictures all of them share
     M_Imp, MI_Imp_<tone>     the material, and one of its kind for each tone of skin; which body wears which is dealt out in `imp_models.py`
 
@@ -137,6 +138,24 @@ def body(number, wears, skeleton, physics):
     return made
 
 
+def movement(name, rate, seconds, skeleton):
+    ui = unreal.FbxImportUI()
+    ui.import_mesh = ui.import_materials = ui.import_textures = ui.create_physics_asset = False
+    ui.import_as_skeletal = ui.import_animations = True
+    ui.automated_import_should_detect_type = False
+    ui.mesh_type_to_import, ui.skeleton = unreal.FBXImportType.FBXIT_ANIMATION, skeleton
+    data = ui.anim_sequence_import_data
+    data.set_editor_property("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)
+    data.set_editor_property("use_default_sample_rate", False)
+    data.set_editor_property("custom_sample_rate", rate)
+    data.set_editor_property("remove_redundant_keys", False)
+    made = shared.bring(f"{shared.FOLDER}/{name}.fbx", name, ui, unreal.FbxFactory())
+    long = made.get_play_length()
+    if abs(long - seconds) > 0.51 / rate:
+        raise RuntimeError(f"{name} is {long} seconds long and not {seconds}")
+    return long
+
+
 def main():
     shared.HERE = HERE
     files = json.loads(pathlib.Path(shared.FOLDER, "imp_pack.json").read_text(encoding="utf-8"))
@@ -150,6 +169,13 @@ def main():
     shared.assets.save_loaded_asset(first)
     for number in range(2, len(files) + 1):
         body(number, wears[files[str(number)]["tone"]], skeleton, physics)
+    shared.HERE = f"{HERE}/Clips"
+    for name, clip in json.loads(pathlib.Path(shared.FOLDER, "imp_clips.json").read_text(encoding="utf-8")).items():
+        shared.say(f"movement {name}: {movement(name, clip['rate'], clip['seconds'], skeleton):.3f} seconds")
+    # THE SKELETON AND THE PHYSICS PARTS come out of the first body's import. A body without its skeleton on the disk is loaded without a word and never moves.
+    for one in (skeleton, physics):
+        if not shared.assets.save_loaded_asset(one, only_if_is_dirty=False):
+            raise RuntimeError(f"{one.get_name()} was not saved")
     shared.say("done")
 
 
