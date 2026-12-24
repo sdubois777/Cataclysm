@@ -3,6 +3,7 @@
 #include "Interface/CataclysmChoiceButton.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
@@ -109,7 +110,11 @@ void UCataclysmChoiceButton::RefreshPicture()
 		Left->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
 		Left->SetVerticalAlignment(VAlign_Center);
 		Row->AddChildToHorizontalBox(ChoiceLabel)->SetVerticalAlignment(VAlign_Center);
-		ChoiceButton->SetContent(Row);
+		// TO THE LEFT, so that the pictures of a column stand under one another whatever the length of their labels.
+		if (UButtonSlot* const Inside = Cast<UButtonSlot>(ChoiceButton->SetContent(Row)))
+		{
+			Inside->SetHorizontalAlignment(HAlign_Left);
+		}
 	}
 	if (PicturePath.IsEmpty())
 	{
