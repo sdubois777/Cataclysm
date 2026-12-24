@@ -88,6 +88,12 @@ namespace CataclysmSkillLooksHitTest
 			Held.Base = FName(*(TEXT("Weapon_") + Weapon));
 			Held.DamageTypes = {FName(*DamageType)};
 			FCataclysmItem Off, AlsoOff;
+			if (Weapon == TEXT("Shield"))
+			{
+				// A SHIELD ALONE HAS NO DAMAGE OF ITS OWN, and a blow without damage is never evaded: it is worn beside a sword.
+				Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon2, Off, AlsoOff);
+				Held.Base = TEXT("Weapon_Sword");
+			}
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			Equipment->RefreshAttributes(System);
 			for (const FGameplayAttribute& Pool : {UCataclysmVitalAttributeSet::GetMaxManaAttribute(), UCataclysmVitalAttributeSet::GetManaAttribute()})
@@ -168,8 +174,8 @@ namespace CataclysmSkillLooksHitTest
 	};
 
 	/**
-	 * One cast at an enemy two metres ahead, until its blow is seen or `Most` seconds are over. A SECOND USE after `Again` seconds, for a skill
-	 * whose blow is its second press (Echo's return, a weapon called back).
+	 * One cast at an enemy two metres ahead, or as far as a basic attack reaches, until its blow is seen or `Most` seconds are over. A SECOND USE
+	 * after `Again` seconds, for a skill whose blow is its second press (Echo's return, a weapon called back).
 	 */
 	FShown CastOnce(FName SkillRow, bool bEvades, float Most, float Again)
 	{
@@ -195,7 +201,9 @@ namespace CataclysmSkillLooksHitTest
 			User.Wears(*Worn);
 		}
 		UCataclysmSkillTemplate* const Skill = bBasic ? nullptr : User.Learn(SkillRow);
-		ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(2.0f * M, 0.0f, 0.0f));
+		// A BASIC ATTACK OF A SHORT WEAPON REACHES LESS FAR than that (the Dagger's and the Fist's 1.5 metres).
+		const float Reach = bBasic ? UCataclysmBasicAttack::ReachCmOf(User.System) : 0.0f;
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(Reach > 0.0f ? FMath::Min(Reach, 2.0f * M) : 2.0f * M, 0.0f, 0.0f));
 		const UCataclysmAbilitySystemComponent* const Its =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy));
 		if ((!bBasic && !Skill) || !Its)
@@ -230,7 +238,18 @@ namespace CataclysmSkillLooksHitTest
 				return UCataclysmBasicAttack::Swing(User.System, Enemy);
 			}
 			Skill->ClickedTarget = World->SpawnActor<ATargetPoint>(Enemy->GetActorLocation(), FRotator::ZeroRotator);
-			return User.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle());
+			if (User.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle()))
+			{
+				return true;
+			}
+			// ONE THAT STILL RUNS TAKES ITS SECOND PRESS AS A PRESS OF ITS KEY (a sword pulled out of the ground).
+			FGameplayAbilitySpec* const Spec = Skill->IsActive() ? User.System->FindAbilitySpecFromHandle(Skill->GetCurrentAbilitySpecHandle()) : nullptr;
+			if (Spec)
+			{
+				User.System->AbilitySpecInputReleased(*Spec);
+				User.System->AbilitySpecInputPressed(*Spec);
+			}
+			return Spec != nullptr;
 		};
 		if (!Use())
 		{

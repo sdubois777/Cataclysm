@@ -48,6 +48,7 @@
  * these. It has no automated test: it is a camera, and its pictures are its check.
  *
  * `-Scenes=film` saves 30 pictures a second of the Reaper walking up to the player at its own speed; the script joins them.
+ * `-Scenes=swing` saves the same of it raising its scythe over the half circle and striking, twice.
  * `-Scenes=cost` saves none: it logs the frame time with the Reaper's light on and off in turn.
  *
  * The creatures otherwise stand still, and the interface is taken away. The rest is the game: its floor, its light and its camera.
@@ -87,6 +88,8 @@ namespace CataclysmReaperShots
 		bool bWarning = false;
 		/** Whether the Reaper walks to the player, and every second frame is saved. */
 		bool bFilm = false;
+		/** And stands and strikes instead of walking. */
+		bool bSwings = false;
 		bool bCost = false;
 	};
 
@@ -124,6 +127,10 @@ namespace CataclysmReaperShots
 		Film.Stands.Add({FVector2D(200, 1230), static_cast<float>(FVector(-200, -1230, 0).Rotation().Yaw), true});
 		Film.bFilm = true;
 		All.Add(MoveTemp(Film));
+		FScene Swing{TEXT("swing"), {{FVector2D(150, 0), 180.0f, true}}, 500.0f};
+		Swing.bFilm = true;
+		Swing.bSwings = true;
+		All.Add(MoveTemp(Swing));
 		FScene Cost{TEXT("cost"), Between};
 		Cost.bCost = true;
 		All.Add(MoveTemp(Cost));
@@ -342,19 +349,44 @@ namespace CataclysmReaperShots
 		return nullptr;
 	}
 
+	/** The Reaper raises and strikes as its brain orders it in play: the raise, the blow a second later, and its interval. */
+	void SwingOneFrame(ACataclysmWraithCharacter& Reaper, int32 Since)
+	{
+		using Wraith = ACataclysmWraithCharacter;
+		const int32 Raise = FMath::RoundToInt(Wraith::ReaperReapWindUpSeconds * FramesPerSecond);
+		const int32 Turn = Since % (Raise + FMath::RoundToInt(Wraith::DesignedAttackIntervalSeconds * FramesPerSecond));
+		const FVector Feet = Reaper.GetActorLocation() - FVector(0, 0, Reaper.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		if (Turn == 0)
+		{
+			ACataclysmTelegraphMarker::ShowCone(&Reaper, Feet, Reaper.GetActorForwardVector(), Wraith::ReaperReapRadiusCm,
+												Wraith::ReaperReapAngleDegrees, Wraith::ReaperReapWindUpSeconds);
+			Reaper.BeginEnemyAbilityWindUp(Wraith::TheReapersReap, nullptr);
+		}
+		else if (Turn == Raise)
+		{
+			// AIMED WHERE NOBODY STANDS, so the player is there for the next one too.
+			Reaper.UseEnemyAbility(Wraith::TheReapersReap, nullptr, Reaper.GetActorLocation() - Reaper.GetActorForwardVector() * 100.0);
+		}
+	}
+
 	/** One frame of the film. Answers false when it is over. */
 	bool FilmOneFrame(const FRun& Run, int32 Since)
 	{
 		ACataclysmWraithCharacter* Reaper = TheReaper(Run);
+		const FScene& Scene = Run.Scenes[Run.Scene];
 		if (!Reaper || Since > FMath::RoundToInt(FilmSeconds * FramesPerSecond))
 		{
 			return false;
+		}
+		if (Scene.bSwings)
+		{
+			SwingOneFrame(*Reaper, Since);
 		}
 		// AT THE SPEED IT HAS IN PLAY, against a player who walks at the default speed.
 		Reaper->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 		Reaper->FollowThePlayersWalk(ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond);
 		const FVector Way = (Run.Player->GetActorLocation() - Reaper->GetActorLocation()) * FVector(1.0, 1.0, 0.0);
-		if (Way.Size2D() > NearestCm)
+		if (!Scene.bSwings && Way.Size2D() > NearestCm)
 		{
 			Reaper->SetActorRotation(FRotator(0.0, Way.Rotation().Yaw, 0.0));
 			Reaper->AddMovementInput(Way.GetSafeNormal2D(), 1.0f, /*bForce=*/true);
@@ -362,7 +394,7 @@ namespace CataclysmReaperShots
 		if (Since % FramesPerFilmPicture == 0)
 		{
 			FScreenshotRequest::RequestScreenshot(
-				Run.Folder / (Run.bDark ? TEXT("film_dark") : TEXT("film")) / FString::Printf(TEXT("%04d.png"), Since / FramesPerFilmPicture),
+				Run.Folder / (Scene.Name + (Run.bDark ? TEXT("_dark") : TEXT(""))) / FString::Printf(TEXT("%04d.png"), Since / FramesPerFilmPicture),
 				/*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 		}
 		return true;

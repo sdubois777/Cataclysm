@@ -480,6 +480,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** What `BeginWound` gave a latest end ends this many seconds from now instead: the same was laid again. Nothing for what has none. */
 	static void KeepFor(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Seconds);
 
+	/** The marks with a latest end that this skill of `User`'s has on `Struck` last so many seconds longer, because the curse they are of does. */
+	static void LengthenMarks(const AActor& User, const AActor& Struck, FName SkillRow, float Seconds);
+
 	/** Draws looks that last this many times as large as they are now. */
 	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);
 

@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmUntilOver.h"
 #include "Character/CataclysmEnemyController.h"
@@ -957,6 +958,49 @@ bool FCataclysmVoidHeldUnderTest::RunTest(const FString&)
 		// THE HOLD ALONE TAKES 115% let go after 1.15 seconds, and 200% held to its end.
 		TestTrue(TEXT("and the skill's own blow strikes it"), Taken.Lost() > Half * (Each == EHow::LetGo ? 1.2f : 2.1f));
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidHeldUnderIsSeenTest,
+	"Cataclysm.VoidHeldEnchantment.DraggedUnderHeldShowsTheHoleAsItsUserGoesDownAndNotAgainWhenTheyComeUp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The hole and the arm at the place left are drawn at the press, while the body is in sight; coming up draws the arrival alone. */
+bool FCataclysmVoidHeldUnderIsSeenTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	using EMoment = ECataclysmVisualMoment;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	UCataclysmMovementSkill* const Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Whip_Movement"));
+	if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+		|| !TestEqual(TEXT("set-up: the row gives its lines"), WearVoidRow(User, TEXT("Positive_Hold_Dragged_Under_to_stay_under_the_floor_for_u")), 2))
+	{
+		return false;
+	}
+	const auto Drawn = [&Answer](EMoment Moment)
+	{
+		return Answer.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
+	};
+	const FVector Went = User.Actor->GetActorLocation();
+	TestTrue(TEXT("it is pressed"), User.Use(Skill));
+	const auto Holes = Drawn(EMoment::Leave);
+	TestTrue(TEXT("set-up: the user is under the floor"), Skill->bUnderTheFloor);
+	TestTrue(TEXT("**THE HOLE OPENS AS THE USER GOES DOWN**"), Holes.Num() > 0 && FVector::Dist2D(Holes[0].At, Went) < 60.0);
+	TestEqual(TEXT("and nothing arrives yet"), Drawn(EMoment::Arrive).Num(), 0);
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	HeldLetGo(Skill);
+	TestFalse(TEXT("set-up: let go, the user is up"), Skill->bUnderTheFloor);
+	TestEqual(TEXT("**NO SECOND HOLE WHERE THE USER WENT DOWN A SECOND AGO**"), Drawn(EMoment::Leave).Num(), Holes.Num());
+	TestTrue(TEXT("the arrival is seen"), Drawn(EMoment::Arrive).Num() > 0);
 	return true;
 }
 

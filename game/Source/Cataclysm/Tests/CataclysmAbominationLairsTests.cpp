@@ -147,7 +147,8 @@ namespace CataclysmAbominationLairsTest
 
 	/**
 	 * Enters a two-floor dungeon of this kind and sender, Horde, carrying no modifiers, counting `Fallen` cities, with
-	 * only its boss on a floor, and walks to its last floor, a wave. Answers its last-floor Gatekeeper, or null.
+	 * only its boss on a floor, and walks to its last floor, a wave. Answers its last-floor boss, or null: a Gatekeeper, and
+	 * the Abyssal Warden where Demonic sent it (2026-12-23).
 	 */
 	ACataclysmEnemyCharacter* TheLastWavesGatekeeper(FAutomationTestBase& Test, UWorld* World, ECataclysmType Sender,
 													  int32 Fallen, ACataclysmDungeonGameMode*& OutMode)
@@ -187,7 +188,7 @@ namespace CataclysmAbominationLairsTest
 		}
 		for (ACataclysmEnemyCharacter* Enemy : OutMode->FloorEnemies)
 		{
-			if (IsValid(Enemy) && Enemy->IsA<ACataclysmGatekeeperCharacter>() && !UCataclysmSkillEffects::IsDead(Enemy))
+			if (IsValid(Enemy) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
 			{
 				return Enemy;
 			}
@@ -440,7 +441,7 @@ bool FCataclysmAbominationLairsBossTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("its gear's step is the lair's"), Boss->AbominationGearMore,
 			  FMath::Pow(UCataclysmSurgeScheduler::AbominationStep, 3.0f), 1e-5f);
 	TestFalse(TEXT("CONTROL: Demonic's Horde is no lair"), ControlMode->IsALair());
-	TestFalse(TEXT("CONTROL: its Gatekeeper is no Abomination"), ControlBoss->bIsTheCursedAbomination);
+	TestFalse(TEXT("CONTROL: its boss is no Abomination"), ControlBoss->bIsTheCursedAbomination);
 	TestEqual(TEXT("CONTROL: nor named one"), UCataclysmCombatOverlay::CursedAbominationTextFor(ControlBoss), FString());
 	TestEqual(TEXT("CONTROL: and its gear is not stepped"), ControlBoss->AbominationGearMore, 1.0f);
 	return true;

@@ -2693,8 +2693,8 @@ public:
 	/**
 	 * The row where death stalks the player and one blow of his kills. Issues #1820 and #41.
 	 *
-	 * "The embodiment of death slowly stalks the player. If they are hit by his scythe,
-	 * they instantly die." The design document does not mention the Reaper.
+	 * "The embodiment of death slowly stalks the player, raising his scythe over a marked half circle before each blow. If
+	 * they are hit by his scythe, they instantly die." The design document does not mention the Reaper.
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-24:
 	 * - AN ABYSSAL WARDEN AT THE COMMON RUNG (`TheReaperRung`), raised by the rule. A WRAITH SINCE 2026-11-26, the
@@ -2716,6 +2716,9 @@ public:
 	 *   owner's ruling of 2026-09-10 apply. The kill writes health directly, so Nothing
 	 *   Stops It, which saves only from a blow, cannot catch it: the row says "instantly
 	 *   die".
+	 * - EACH BLOW IS ANNOUNCED, the owner's ruling of 2026-12-23: the scythe is raised for one second over a marked half
+	 *   circle of 2.1 m, and whoever is outside it when it falls is missed. The next raise begins one attack interval, 1.25
+	 *   seconds, after the blow (`ACataclysmWraithCharacter::TheReapersReap`).
 	 * - IT GOES WITH THE FLOOR; the next floor carrying the row raises a new one.
 	 *
 	 * "SLOWLY" IS HALF THE PLAYER'S WALK since issue #2988; it was the Warden's 2.8 metres a second until then.
@@ -3105,6 +3108,15 @@ public:
 	 * touched. `ACataclysmFunerealProcession` is the rule on one floor and holds its figures.
 	 */
 	static const TCHAR* FunerealProcessionKey;
+
+	/**
+	 * The row whose wagon rolls to the way out of each floor while the player is with it, and whose dungeon is lost with it.
+	 *
+	 * "A supply cart must be escorted to the end of the dungeon. If the cart is destroyed, you lose."
+	 *
+	 * THE COORDINATING SESSION'S FIGURES OF 2026-12-23: `ACataclysmSupplyWagon` is the rule on one floor and holds them.
+	 */
+	static const TCHAR* SupplyLinesKey;
 
 	/**
 	 * The row whose dungeon begins with a debt the player pays in kills, blessed as they pay it and cursed on the

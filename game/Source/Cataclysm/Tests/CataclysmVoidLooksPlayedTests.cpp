@@ -115,6 +115,14 @@ namespace CataclysmVoidLooksPlayedTest
 		return Made;
 	}
 
+	/** AS EVERY ENEMY OF THE GAME THAT WALKS IS: with a body and with clips for dying (the Mannequin's last 0.93 to 1.13 s). The plain class has none,
+	 *  and one that dies without a clip leaves the world in the next frame, before any mouth has closed over it. */
+	bool WearsABodyThatDies(ACataclysmEnemyCharacter& Enemy)
+	{
+		return ACataclysmPlayerCharacter::WearTheMannequinsBody(Enemy.GetMesh(), Enemy.GetSimpleCollisionHalfHeight())
+			&& ACataclysmPlayerCharacter::LoadTheMannequinsDeathClips(Enemy.DeathAnimations) == Enemy.DeathAnimations.Num();
+	}
+
 	/** What was asked for at this moment of this skill on this body, by the forms alone or by the effects of slime alone. */
 	TArray<FCataclysmSkillVisuals::FAsked> AskedOn(const FCataclysmSkillVisuals::FScopedTestAnswer& Answer, const TCHAR* Skill, EMoment Moment,
 												   const AActor* Body, bool bForms)
@@ -167,7 +175,7 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedSwallowTest, "Cataclysm.VoidLooks
 		FVoidUser User(World, TEXT("Fist"));
 		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f));
 		UAbilitySystemComponent* Theirs = Enemy ? Enemy->GetAbilitySystemComponent() : nullptr;
-		if (!TestNotNull(TEXT("set-up: an enemy"), Theirs))
+		if (!TestNotNull(TEXT("set-up: an enemy"), Theirs) || !TestTrue(TEXT("set-up: with clips for dying"), WearsABodyThatDies(*Enemy)))
 		{
 			return false;
 		}
@@ -176,8 +184,9 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedSwallowTest, "Cataclysm.VoidLooks
 		{
 			return false;
 		}
-		CataclysmTestWorld::RunClock(World, 1.5f);
-		if (!TestTrue(TEXT("set-up: its body is still there"), IsValid(Enemy)))
+		// THE BLOW LANDS A THIRD OF A SECOND AFTER THE PRESS, and the body lies there for the length of its clip.
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		if (!TestTrue(*FString::Printf(TEXT("%s: set-up: its body is still there"), Case.What), IsValid(Enemy)))
 		{
 			return false;
 		}

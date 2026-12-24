@@ -61,7 +61,7 @@ namespace CataclysmSkillModelFile
 
 	/** The nearest a weapon of a wood stands to its middle, where the user is, and how much floor each has to itself. */
 	constexpr float NearestCm = 170.0f;
-	constexpr float FloorEachSquareCm = 330.0f * 330.0f;
+	constexpr float FloorEachSquareCm = 325.0f * 325.0f;
 	constexpr int32 FewestInAWood = 8;
 	/** Along a line one stands this far after another. */
 	constexpr float AlongEveryCm = 80.0f;

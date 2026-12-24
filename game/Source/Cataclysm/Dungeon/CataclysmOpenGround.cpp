@@ -1,0 +1,332 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Dungeon/CataclysmOpenGround.h"
+
+#include "Cataclysm.h"
+#include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmFieldGround.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmTownGround.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "HAL/PlatformTime.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/ConstructorHelpers.h"
+
+const FName ACataclysmOpenGround::EdgeProfile(TEXT("InvisibleWall"));
+
+namespace CataclysmOpenGround
+{
+	/** Mixed into the floor's seed, so what is only drawn takes no number from what is carved. */
+	constexpr int32 LookSalt = 0x6C6F6F6B;
+}
+
+FVector ACataclysmOpenGround::FromTheMiddle(const FCataclysmFloorPlan& Plan, double CellsX, double CellsY)
+{
+	// `CellsX` COUNTS FROM THE GRID'S CORNER and a cell's middle is its number and a half: `WorldOfCell` puts cell
+	// (Width - 1) / 2 on the middle of the floor.
+	const double Cell = FCataclysmFloorGenerator::CellSizeCm;
+	return FVector((CellsX - Plan.Width * 0.5) * Cell, (CellsY - Plan.Height * 0.5) * Cell, 0.0);
+}
+
+bool ACataclysmOpenGround::HidesWalkedGround(const FCataclysmFloorPlan& Plan, const FIntRect& Cells)
+{
+	for (int32 Y = Cells.Min.Y; Y < Cells.Max.Y; ++Y)
+	{
+		if (Plan.IsFloor(FIntPoint(Cells.Max.X, Y)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+ACataclysmOpenGround::FPlaces::FPlaces(const ACataclysmOpenGround& InGround, int32 Seed)
+	: Stream(FCataclysmFloorGenerator::SeedForFloor(Seed, CataclysmOpenGround::LookSalt)), Ground(InGround)
+{
+	Placed.SetNum(Ground.Drawn.Num());
+}
+
+void ACataclysmOpenGround::FPlaces::Put(int32 Kind, const FVector& Middle, const FVector& Size, const FRotator& Turn)
+{
+	const int32 Form = Ground.FirstForm(Kind) + Stream.RandRange(0, Ground.Kinds()[Kind].Forms - 1);
+	Placed[Form].Add(FTransform(Turn, Middle, Size / UnitCm));
+}
+
+void ACataclysmOpenGround::FPlaces::Stop(const FCataclysmGroundSolid& Solid)
+{
+	Stops.Add(FTransform(Yaw(Solid.YawDegrees), Solid.Foot + FVector(0.0, 0.0, Solid.Size.Z * 0.5), Solid.Size / UnitCm));
+}
+
+ACataclysmOpenGround::ACataclysmOpenGround()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(PiecesMobility);
+	SetRootComponent(Root);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(ACataclysmDungeonFloor::BlockMeshPath);
+	const auto Unseen = [this, Root](const TCHAR* Name, const FName& Profile)
+	{
+		UInstancedStaticMeshComponent* Made = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+		Made->SetupAttachment(Root);
+		Made->SetMobility(PiecesMobility);
+		Made->SetVisibility(false);
+		Made->SetCastShadow(false);
+		Made->SetCollisionProfileName(Profile);
+		// NOT TOLD TO THE NAVIGATION. The mesh ends where the ground does, and nothing here stands on walked ground.
+		Made->SetCanEverAffectNavigation(false);
+		if (Cube.Succeeded())
+		{
+			Made->SetStaticMesh(Cube.Object);
+		}
+		return Made;
+	};
+	Edge = Unseen(TEXT("Edge"), EdgeProfile);
+	Solids = Unseen(TEXT("Solids"), TEXT("BlockAll"));
+
+	AimSurface = CreateDefaultSubobject<UBoxComponent>(TEXT("AimSurface"));
+	AimSurface->SetupAttachment(Root);
+	AimSurface->SetMobility(PiecesMobility);
+	AimSurface->SetRelativeLocation(FVector(0.0, 0.0, -AimSurfaceBelowCm - AimSurfaceThickCm * 0.5f));
+	AimSurface->SetCanEverAffectNavigation(false);
+	AimSurface->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	AimSurface->SetCollisionObjectType(ECC_WorldDynamic);
+	AimSurface->SetCollisionResponseToAllChannels(ECR_Ignore);
+	AimSurface->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	AimSurface->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	AimSurface->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+}
+
+int32 ACataclysmOpenGround::FirstForm(int32 Kind) const
+{
+	int32 First = 0;
+	for (int32 Before = 0; Before < Kind; ++Before)
+	{
+		First += Kinds()[Before].Forms;
+	}
+	return First;
+}
+
+int32 ACataclysmOpenGround::PiecesOfKind(int32 Kind) const
+{
+	int32 Count = 0;
+	const int32 First = FirstForm(Kind);
+	for (int32 Form = 0; Form < Kinds()[Kind].Forms; ++Form)
+	{
+		const int32 Index = First + Form;
+		Count += Drawn.IsValidIndex(Index) && Drawn[Index] ? Drawn[Index]->GetInstanceCount() : 0;
+	}
+	return Count;
+}
+
+int64 ACataclysmOpenGround::TriangleCount() const
+{
+	int64 Triangles = 0;
+	for (int32 Kind = 0; Kind < Kinds().Num(); ++Kind)
+	{
+		Triangles += static_cast<int64>(PiecesOfKind(Kind)) * Kinds()[Kind].Triangles();
+	}
+	return Triangles;
+}
+
+UStaticMesh* ACataclysmOpenGround::MakeModel(int32 Kind, int32 Form, int32 Squares, UMaterialInterface* Material)
+{
+	static const FName Slot(TEXT("Grey"));
+	FMeshDescription Shape;
+	FStaticMeshAttributes Attributes(Shape);
+	Attributes.Register();
+	const int32 Points = 6 * (Squares + 1) * (Squares + 1);
+	Shape.ReserveNewVertices(Points);
+	Shape.ReserveNewVertexInstances(Points);
+	Shape.ReserveNewTriangles(12 * Squares * Squares);
+	const FPolygonGroupID Group = Shape.CreatePolygonGroup();
+	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector3f> Tangents = Attributes.GetVertexInstanceTangents();
+	TVertexInstanceAttributesRef<float> Signs = Attributes.GetVertexInstanceBinormalSigns();
+	TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+
+	const FVector Sides[6] = {FVector(1, 0, 0), FVector(-1, 0, 0), FVector(0, 1, 0),
+							  FVector(0, -1, 0), FVector(0, 0, 1), FVector(0, 0, -1)};
+	for (const FVector& Out : Sides)
+	{
+		const FVector Along = FMath::Abs(Out.Z) > 0.5 ? FVector(1, 0, 0) : FVector(0, 0, 1);
+		const FVector Across = FVector::CrossProduct(Out, Along);
+		const auto PointAt = [&](double U, double V)
+		{
+			return Shaped(Kind, Form, Out * 0.5 + Along * (U - 0.5) + Across * (V - 0.5)) * UnitCm;
+		};
+		TArray<FVertexInstanceID> Made;
+		Made.Reserve((Squares + 1) * (Squares + 1));
+		const double Step = 1.0 / Squares;
+		for (int32 J = 0; J <= Squares; ++J)
+		{
+			for (int32 I = 0; I <= Squares; ++I)
+			{
+				const double U = I * Step;
+				const double V = J * Step;
+				const FVector Here = PointAt(U, V);
+				// THE SHAPED SURFACE'S OWN NORMAL, from the points a little way along and across.
+				const double Little = 0.25 * Step;
+				const FVector DAlong = PointAt(U + Little, V) - PointAt(U - Little, V);
+				const FVector DAcross = PointAt(U, V + Little) - PointAt(U, V - Little);
+				const FVector Normal = FVector::CrossProduct(DAlong, DAcross).GetSafeNormal(UE_SMALL_NUMBER, Out);
+				const FVertexID Vertex = Shape.CreateVertex();
+				Positions[Vertex] = FVector3f(Here);
+				const FVertexInstanceID Corner = Shape.CreateVertexInstance(Vertex);
+				Normals[Corner] = FVector3f(Normal);
+				Tangents[Corner] = FVector3f(DAlong.GetSafeNormal(UE_SMALL_NUMBER, Along));
+				Signs[Corner] = 1.0f;
+				UVs.Set(Corner, 0, FVector2f(static_cast<float>(U), static_cast<float>(V)));
+				Made.Add(Corner);
+			}
+		}
+		for (int32 J = 0; J < Squares; ++J)
+		{
+			for (int32 I = 0; I < Squares; ++I)
+			{
+				const int32 A = J * (Squares + 1) + I;
+				const int32 B = A + 1;
+				const int32 C = A + Squares + 1;
+				const int32 D = C + 1;
+				// THE ENGINE DRAWS THE SIDE FROM WHICH THE CORNERS RUN CLOCKWISE.
+				Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Made[A], Made[C], Made[B]}));
+				Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Made[B], Made[C], Made[D]}));
+			}
+		}
+	}
+
+	UStaticMesh* Model = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
+	FStaticMaterial& Surface = Model->GetStaticMaterials().Emplace_GetRef(Material, Slot);
+#if WITH_EDITORONLY_DATA
+	// AN EDITOR BUILD LOOKS A TRIANGLE'S MATERIAL UP BY THIS NAME, which a packaged game does not have.
+	Surface.ImportedMaterialSlotName = Slot;
+#else
+	(void)Surface;
+#endif
+	// NO SECOND COPY OF ITS TRIANGLES FOR RAY TRACING, which the project does not draw with.
+	Model->bSupportRayTracing = false;
+	UStaticMesh::FBuildMeshDescriptionsParams Params;
+	Params.bMarkPackageDirty = false;
+	Params.bCommitMeshDescription = false;
+	Params.bFastBuild = true;
+	const TArray<const FMeshDescription*> Levels = {&Shape};
+	return Model->BuildFromMeshDescriptions(Levels, Params) ? Model : nullptr;
+}
+
+UInstancedStaticMeshComponent* ACataclysmOpenGround::AddPieces(const FName& Name, UStaticMesh* Mesh)
+{
+	UInstancedStaticMeshComponent* Made = NewObject<UInstancedStaticMeshComponent>(this, Name);
+	Made->SetMobility(PiecesMobility);
+	Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Made->SetCanEverAffectNavigation(false);
+	Made->SetStaticMesh(Mesh);
+	Made->SetupAttachment(GetRootComponent());
+	return Made;
+}
+
+void ACataclysmOpenGround::MakeTheForms(UMaterialInterface* Grey)
+{
+	if (!Drawn.IsEmpty())
+	{
+		return;
+	}
+	const double Began = FPlatformTime::Seconds();
+	for (int32 Kind = 0; Kind < Kinds().Num(); ++Kind)
+	{
+		// ONE GREY FOR EACH KIND, a little different for each model.
+		const FCataclysmGroundPieceKind& Models = Kinds()[Kind];
+		for (int32 Form = 0; Form < Models.Forms; ++Form)
+		{
+			UMaterialInterface* Paint = Grey;
+			if (UMaterialInstanceDynamic* Own = Grey ? UMaterialInstanceDynamic::Create(Grey, this) : nullptr)
+			{
+				const float Shade = Models.Grey * (0.94f + 0.12f * Form / FMath::Max(1, Models.Forms));
+				Own->SetVectorParameterValue(TEXT("Color"), FLinearColor(Shade, Shade, Shade));
+				Paint = Own;
+			}
+			UInstancedStaticMeshComponent* Pieces = AddPieces(FName(*FString::Printf(TEXT("Piece_%d_%d"), Kind, Form)),
+															  MakeModel(Kind, Form, Models.Squares, Paint));
+			Pieces->SetCastShadow(Models.bCastsShadow);
+			AddInstanceComponent(Pieces);
+			Pieces->RegisterComponent();
+			Drawn.Add(Pieces);
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d grey models made in %.0f ms, once for as long as such floors follow each other"),
+		   PlaceName(), Drawn.Num(), (FPlatformTime::Seconds() - Began) * 1000.0);
+}
+
+ACataclysmOpenGround* ACataclysmOpenGround::Raise(UWorld* World, const ACataclysmDungeonFloor& Floor,
+												  ACataclysmOpenGround* Standing)
+{
+	const ECataclysmFloorLayout Layout = Floor.GetPlan().Layout;
+	UClass* Wanted = Layout == ECataclysmFloorLayout::VoidTown	 ? ACataclysmTownGround::StaticClass()
+		: Layout == ECataclysmFloorLayout::WarField ? ACataclysmFieldGround::StaticClass()
+													: nullptr;
+	ACataclysmOpenGround* Raised = IsValid(Standing) ? Standing : nullptr;
+	// ANOTHER KIND OF PLACE HAS OTHER MODELS. AND THE PIECES ARE FIXED, so a floor standing somewhere else is given new
+	// ones; a floor has always stood at one place.
+	if (Raised && (Raised->GetClass() != Wanted || !Raised->GetActorLocation().Equals(Floor.GetActorLocation())))
+	{
+		Raised->Destroy();
+		Raised = nullptr;
+	}
+	if (!World || !Wanted)
+	{
+		return nullptr;
+	}
+	if (!Raised)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		return World->SpawnActor<ACataclysmOpenGround>(Wanted, Floor.GetActorLocation(), FRotator::ZeroRotator, Spawn);
+	}
+	Raised->Edge->ClearInstances();
+	Raised->Solids->ClearInstances();
+	for (UInstancedStaticMeshComponent* Pieces : Raised->Drawn)
+	{
+		if (Pieces)
+		{
+			Pieces->ClearInstances();
+		}
+	}
+	return Raised;
+}
+
+void ACataclysmOpenGround::Fill(const ACataclysmDungeonFloor& Floor, UMaterialInterface* Grey)
+{
+	MakeTheForms(Grey);
+	const double Began = FPlatformTime::Seconds();
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	const float Cell = FCataclysmFloorGenerator::CellSizeCm;
+
+	AimSurface->SetBoxExtent(FVector(Plan.Width * Cell * 0.5f + AimSurfaceMarginCm,
+									 Plan.Height * Cell * 0.5f + AimSurfaceMarginCm, AimSurfaceThickCm * 0.5f));
+	// ITS BODY MADE AGAIN, because the body of a component fixed in place is not resized where it stands.
+	AimSurface->RecreatePhysicsState();
+
+	// GATHERED FIRST AND GIVEN TO EACH COMPONENT IN ONE CALL, which costs far less than one call for each piece.
+	FPlaces Places(*this, Plan.Seed);
+	Place(Plan, Places);
+	Solids->AddInstances(Places.Stops, /*bShouldReturnIndices=*/false);
+	for (int32 Form = 0; Form < Drawn.Num(); ++Form)
+	{
+		if (Drawn[Form] && !Places.Placed[Form].IsEmpty())
+		{
+			Drawn[Form]->AddInstances(Places.Placed[Form], /*bShouldReturnIndices=*/false);
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d solid things, %d edge blocks and %lld triangles in %d models put up in %.0f ms"),
+		   PlaceName(), Places.Stops.Num(), Edge->GetInstanceCount(), TriangleCount(), Drawn.Num(),
+		   (FPlatformTime::Seconds() - Began) * 1000.0);
+}

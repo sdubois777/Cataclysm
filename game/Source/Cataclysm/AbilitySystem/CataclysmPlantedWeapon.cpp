@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
@@ -36,7 +37,7 @@ ACataclysmPlantedWeapon::ACataclysmPlantedWeapon()
 }
 
 ACataclysmPlantedWeapon* ACataclysmPlantedWeapon::Plant(
-	AActor* InCaster, const FVector& Where, const FString& InWeaponType,
+	AActor* InCaster, const FVector& Asked, const FString& InWeaponType,
 	ACataclysmGroundZone* InFire, float InMorePerSecond)
 {
 	if (!IsValid(InCaster))
@@ -65,6 +66,10 @@ ACataclysmPlantedWeapon* ACataclysmPlantedWeapon::Plant(
 			*GetNameSafe(InCaster), *Already->WeaponType);
 		return nullptr;
 	}
+
+	// IN GROUND, never over a town's depth, and far enough in for its owner to walk up to it.
+	constexpr float GroundInsideCm = 40.0f;
+	const FVector Where = UCataclysmMovement::NearestGround(World, Asked, GroundInsideCm);
 
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Owner = InCaster;

@@ -512,7 +512,7 @@ namespace CataclysmSkillVisualsDemonicFile
 
 		// Quarry: three claw marks over the prey, which jump to the next as it dies. ITS SKILL ENCHANTMENT: the user's creatures go up in embers and
 		// come out of them beside the prey.
-		{TEXT("Demonic_Staff_Support"), EMoment::Cursed, DemonicClaws, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Staff_Support"), EMoment::Cursed, DemonicClaws, ESize::Body, GlowBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Staff_Support"), EMoment::TornFree, DemonicClawJump, ESize::Length, WayLengthCm, 4},
 		// TWELVE CREATURES GO AND COME IN ONE FRAME WITH THE SAME EFFECT, which counts both.
 		{TEXT("Demonic_Staff_Support"), EMoment::Leave, DemonicCinders, ESize::Body, GlowBodyCm, 2 * StruckAtOnce},
@@ -552,7 +552,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		// Hex of Cinders: a sign drawn in the air, and burning letters that circle the enemy and close on it; what stays are glowing flakes. A burning one's
 		// fire leaps to those near it. ITS SKILL ENCHANTMENT: at each tick a spark flies to each enemy the splash reaches.
 		{TEXT("Demonic_Wand_Support"), EMoment::Cast, DemonicSign, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Wand_Support"), EMoment::Cursed, DemonicHex, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Wand_Support"), EMoment::Cursed, DemonicHex, ESize::Body, GlowBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Wand_Support"), EMoment::FireLeaps, DemonicLeap, ESize::Length, WayLengthCm, StruckAtOnce},
 		{TEXT("Demonic_Wand_Support"), EMoment::Splashes, DemonicHexSpark, ESize::Length, WayLengthCm, StruckAtOnce},
 

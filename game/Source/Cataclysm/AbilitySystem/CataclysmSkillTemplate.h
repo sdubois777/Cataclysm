@@ -1004,6 +1004,9 @@ public:
 	 */
 	void DrawThisUsesAimOffset();
 
+	/** The most degrees `DrawThisUsesAimOffset` may turn a use, either way, 0-180. 0 for the basic attack. */
+	float MostAimOffsetDegrees() const;
+
 	/**
 	 * Begin a new use of this skill: a new `UseNumber` and a new aim offset. Called by `CommitAndBegin` for every use,
 	 * and by `UCataclysmAuraSkill` for each pulse, because each pulse is one use (Q4).
@@ -2894,6 +2897,13 @@ protected:
 	 *  otherwise. Set by `LayWhatALandedShotCarries`, which changes nothing of the skill, and by `StrikeRoundAPoint`. Read by
 	 *  `ApplyForcedMovementTo`. */
 	mutable TOptional<FVector> ItsShotBurstsAt;
+
+	/**
+	 * Whether what this use's `Drag` takes along passes every other body on the way: a charge that runs on past the one enemy
+	 * it carries (Nail Down, 2026-12-23), so an enemy standing further along the run does not stop the carried one. Set only
+	 * while that blow lands. What it ends inside of, it is put beside.
+	 */
+	bool bCarriesPastOtherBodies = false;
 
 	/**
 	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a

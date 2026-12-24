@@ -132,7 +132,10 @@ void ACataclysmDiverCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Targ
 	}
 	// WHERE THE TARGET STANDS NOW, on the floor: the circle is drawn there, it lands there and it strikes round there.
 	const FVector Feet = FeetOf(this);
-	DiveLandsAt = DiveLandingFor(Feet, Target ? FeetOf(Target) : Feet);
+	// ON GROUND: a point on the way to a target out of its range may lie over a town's depth, and then the circle is drawn
+	// at the nearest ground to it.
+	DiveLandsAt = UCataclysmMovement::NearestGround(GetWorld(), DiveLandingFor(Feet, Target ? FeetOf(Target) : Feet),
+													UCataclysmTargeting::BodyRadiusOf(this));
 	bDiveLandingIsFixed = true;
 	// ITS LIFESPAN A BACKSTOP THAT OUTLASTS THE LANDING by a thinking interval, as its brain's own markers' do; the
 	// landing takes it away (`LandTheDive`), and so does a wind-up given up (`DropAbandonedOwnMarkers`).
@@ -158,7 +161,9 @@ void ACataclysmDiverCharacter::UseEnemyAbility(int32 Index, AActor* Target, cons
 		// Until 2026-12-22 it landed at the middle of the map.
 		if (!bDiveLandingIsFixed)
 		{
-			DiveLandsAt = DiveLandingFor(FeetOf(this), Target ? FeetOf(Target) : AimedAt);
+			DiveLandsAt = UCataclysmMovement::NearestGround(
+				GetWorld(), DiveLandingFor(FeetOf(this), Target ? FeetOf(Target) : AimedAt),
+				UCataclysmTargeting::BodyRadiusOf(this));
 		}
 		bDiveLandingIsFixed = false;
 		LandTheDive();

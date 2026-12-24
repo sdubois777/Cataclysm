@@ -1850,7 +1850,7 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
     AND THE LINE HIT IS HOLLOW STEP'S ALONE: a move a row launches forward
     through enemies (Recoil Dash, WAR-2HXB-M-5, accepted 2026-12-12) passes
     through bodies the same way but gains no line hit, so the line is hit on
-    `bHollowStep` and the passing on `bThroughEnemies`, which is either.
+    what makes up `bHollowStep` and the passing on `bThroughEnemies`, which is either.
 
     AND A PLOUGH (Shockwave Leap, WAR-HAM-M-4, accepted 2026-12-13) passes
     through bodies too, and hits the line once with its own narrower path,
@@ -1861,17 +1861,25 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
     may be put down on the side the character arrives from.
 
     THE MOVE'S ANSWER IS KEPT since 2026-12-21: whether a wall stopped it, which
-    ends what the arrival does where the character stands."""
+    ends what the arrival does where the character stands.
+
+    AND A MOVE THAT CROSSES THE EDGE OF A TOWN'S GROUND, a leap, a blink or a
+    return, goes by `LeapWithoutSticking` since 2026-12-23; every other one by
+    `MoveWithoutSticking`, as before."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
     templates = code_without_comments(SOURCE.parent / "CataclysmSkillTemplates.cpp")
     assert re.search(r"if \(bThroughEnemies\)\s*\{\s*PassThroughEnemies\(true\);\s*\}\s*"
-                     r"bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking\("
-                     r"Self, End - Self->GetActorLocation\(\)\);\s*"
+                     r"bStoppedByAWall = bCrossesTheEdge\s*"
+                     r"\? UCataclysmMovement::LeapWithoutSticking\(Self, End - Self->GetActorLocation\(\)\)\s*"
+                     r": UCataclysmMovement::MoveWithoutSticking\(Self, End - Self->GetActorLocation\(\)\);\s*"
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
-    assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
+    # A ROW THAT PASSES BODIES HITS THE LINE TOO, unless it states how many it strikes: Nail Down's one, 2026-12-23.
+    assert re.search(r"if \(PassesThroughEnemies\(\) \|\| \(bRowPasses && Params\.MaxTargets <= 0\)\)\s*"
+                     r"\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
+    assert re.search(r"const bool bHollowStep = bRowPasses \|\| PassesThroughEnemies\(\);", templates)
     # AND A LEAP OR A BLINK OF THE PLAYER'S SIDE since 2026-12-13 ("A Leap and a Blink clear a ring of bodies").
     assert re.search(r"const bool bThroughEnemies\s*=\s*bHollowStep \|\| bForwardThroughEnemies \|\| bPloughs "
                      r"\|\| bClearsBodies \|\| !EnemiesCarried\.IsEmpty\(\);", templates)

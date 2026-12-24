@@ -52,6 +52,8 @@ struct FCataclysmPlayerEffect
  * - every tag under the debuff roots, `UCataclysmDebuffs::TagsOn`: each damage over time, a stun, each named curse;
  * - the crowd control states that are not debuffs there: `State.KnockedDown`, `State.Pinned`, `State.Staggered`;
  * - every `Status.Buff` tag;
+ * - every self buff of the player's own that runs and grants more damage, with what it grants now: "Unbroken +35% damage
+ *   6s", so a bonus that rises and falls can be watched (issue #1171, the owner, 2026-12-23);
  * - every text the line above the bars showed before, by calling the same `UCataclysmCombatOverlay` function, so the
  *   words cannot drift apart: Feared, Maddened, Crippled, Weakened, Shredded, Stunned, Withering N/10, Withered,
  *   Touch of Nothing N, Negated, the held buff, the damage type immunities, the kept stacks and what is owed;

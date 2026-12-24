@@ -1354,6 +1354,9 @@ public:
 	 */
 	TWeakObjectPtr<AActor> CastBy;
 
+	/** The skill whose order the creature that shot this obeys, or null: Compel's (`ACataclysmCharacterBase::StrikesByOrderOf`). For its look alone. */
+	TWeakObjectPtr<const class UCataclysmSkillTemplate> ByOrderOf;
+
 	/**
 	 * A stand-in for the flying object, sized to BodyRadiusCm when it is fired.
 	 *

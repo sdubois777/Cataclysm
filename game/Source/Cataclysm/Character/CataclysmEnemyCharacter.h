@@ -413,6 +413,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	FName ArchetypeRow;
 
+	/**
+	 * The row its health, attack damage and armour are built from: its own, unless a class says another. A creature that is a
+	 * floor's boss keeps its own row for its name and its record and reads the Gatekeeper's here (2026-12-23), as every
+	 * floor's boss did before the Cataclysms had their own.
+	 */
+	virtual FName FiguresRow() const { return ArchetypeRow; }
+
 	// WHICH ROWS OF `game/Data/EnemyModifiers.csv` THIS CREATURE CARRIES IS `ModifierRows`, ON
 	// `ACataclysmCharacterBase` SINCE ISSUE #2899, so a player can carry one as well. THE DESIGN GIVES A
 	// CREATURE ONE PER RUNG ABOVE COMMON, up to five for a Cataclysm Boss. `SetRarityStep` tops the list up to the
@@ -1649,10 +1656,11 @@ public:
 		// long as the player stays away, so a modifier aura or charge of its own would be a second attack. Issue #2740.
 		// AND A CATACLYSM ARENA'S BOSS THAT IS STILL WAITING FOR THE PLAYER'S FIRST ACTION, which also pauses its modifier
 		// rows (`bWaitsForThePlayersFirstAction`).
-		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands.
+		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands. AND A HOLLOW'S SLEEPING BOSS, whose modifier
+		// rows would otherwise strike a player who holds a seal near him.
 		// AND A BEARER OF FUNEREAL PROCESSION IN ITS PLACE AT THE COFFIN, until it is sent to fight. Issue #3025.
 		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
-			|| bWaitsForThePlayersFirstAction || bClimbing || bBearsTheCoffin;
+			|| bWaitsForThePlayersFirstAction || bClimbing || bAsleepForTheFloorRule || bBearsTheCoffin;
 	}
 
 	/**
@@ -1666,13 +1674,14 @@ public:
 	 * - An echo of the past: issue #3033, the owner, 2026-12-02, "make sure minions can't target them either". It still
 	 *   strikes the player: its one strike is the game mode's own call, which asks only of its target.
 	 * - Obsidian Sarcophagi's coffin answers true in its own class (issue #2996).
+	 * - A Hollow's boss while it sleeps (`bAsleepForTheFloorRule`), 2026-12-23.
 	 *
 	 * The Reaper, a rift and the floor's other objects that cannot be hurt are still found and struck for nothing, as
 	 * their own rulings have them.
 	 */
 	virtual bool IsNeverATarget() const override
 	{
-		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast;
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast || bAsleepForTheFloorRule;
 	}
 
 	/**
@@ -2414,7 +2423,23 @@ public:
 	 * resolved blow. Its health clamp asks the fields apart, because the Reaper is held at its maximum and a
 	 * shrouded or phased creature where it is.
 	 */
-	bool TakesNoDamage() const { return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f; }
+	bool TakesNoDamage() const
+	{
+		return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f || bAsleepForTheFloorRule;
+	}
+
+	/**
+	 * Whether it sleeps for a floor's rule: the boss of a Hollow's last floor, until the floor's seals are shut. It does
+	 * nothing (`UCataclysmSkillEffects::CannotAct`), is nobody's target and takes no damage. The coordinating session,
+	 * 2026-12-23. A FIELD OF ITS OWN and not `bCannotBeHurt`, for the reason `bShrouded` is. Written by the dungeon game mode
+	 * (`SettleTheHollowsBoss`) on every beat, and by nothing else. Not saved: the seals are, and they decide it.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bAsleepForTheFloorRule = false;
+
+	/** Whether it came in a wave of a Hollow's seal. Written as it rises and by a load; the game mode counts them. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bFromAHollowsWave = false;
 
 	/**
 	 * Whether this creature's death is to pay nothing: a Blood Bond's elite, which dies because
@@ -2835,6 +2860,22 @@ public:
 	 */
 	virtual FString NameInsteadOfItsRow() const { return FString(); }
 
+	/**
+	 * How far back the player's camera moves while this one fights, in centimetres, or 0 for not at all. For a creature so
+	 * tall that the ordinary distance does not show it. Only the Void Nexus has one: the owner was asked about its room
+	 * alone, 2026-12-23. A creature that has one calls `KeepTheFightsCamera` itself.
+	 */
+	virtual float FightCameraDistanceCm() const { return 0.0f; }
+
+protected:
+	/** Tells the player's camera whether this one's fight is on. Said again it does nothing. */
+	void KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce = false);
+
+private:
+	bool bKeepsTheCamera = false;
+
+public:
+
 	// ----------------------------------------------------------------------
 	// Lining an attack animation up with the moment it deals damage
 	//
@@ -2987,8 +3028,21 @@ public:
 	 * the coordinating session ruled on 2026-11-18 that its swing is measured
 	 * when it lands, as every creature's ordinary attack is: the game mode calls
 	 * `AttackTarget` itself.
+	 *
+	 * A CREATURE WHOSE ORDINARY ATTACK IS AN ABILITY MAKES THAT ONE (`OrdinaryAttackAbility`): the Archer's arrow, the Lich's
+	 * bolt, the Gatekeeper's sweep. Their `AttackTarget` does nothing, so until 2026-12-23 an order did nothing either.
+	 * Ruled that day: at once, whatever its cooldown and the distance, and what it was about to do is dropped.
 	 */
 	void StrikeAsARuleOrders(AActor* Target);
+
+	/** The first of `EnemyAbilities` that is this creature's ordinary attack and deals damage, or INDEX_NONE: it swings. */
+	int32 OrdinaryAttackAbility() const;
+
+	/**
+	 * Lands the ordinary attack at `Index` on `Target` wherever it stands: a shot is aimed at it and flies as far as that is;
+	 * a sweep that does not reach it deals it the one blow besides. For a strike a rule ordered.
+	 */
+	void UseOrdinaryAttackOn(int32 Index, AActor* Target);
 
 	/** Whether an ordinary attack's blow is waiting to land. */
 	bool HasPendingBasicAttack() const { return PendingBasicAttackLandsAtSeconds >= 0.0f; }
@@ -3391,6 +3445,9 @@ private:
 
 	/** The skill whose order that blow obeys, or null (`StrikesByOrderOf`). */
 	TWeakObjectPtr<const UCataclysmSkillTemplate> PendingBasicAttackByOrderOf;
+
+	/** The same for an ordered attack that is an ability, from the order until it is made (`UseOrdinaryAttackOn`). */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> OrderedAttackByOrderOf;
 
 	/**
 	 * Whether the waiting blow misses a target that has left this creature's

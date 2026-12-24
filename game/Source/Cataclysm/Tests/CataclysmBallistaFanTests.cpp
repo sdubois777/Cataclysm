@@ -304,6 +304,8 @@ namespace CataclysmBallistaFanTest
 		ACataclysmEnemyCharacter* Measure = FanCreatureAt(World, FVector(0.0f, 8.0f * FanM, 0.0f));
 		if (Scene.Ballista && Measure)
 		{
+			// UNFOLDED: until it is, no rule can order a blow of it (`ACataclysmMinion::SecondsToRise`).
+			Scene.Ballista->StandsReady();
 			Scene.FanOneBlow = FanTakenBy(Measure, [&Scene, Measure]() { Scene.Ballista->AttackTarget(Measure); });
 			Measure->Destroy();
 		}

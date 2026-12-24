@@ -10,6 +10,7 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
+#include "Dungeon/CataclysmHollowSeals.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Dungeon/CataclysmTimedClock.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -143,8 +144,8 @@ public:
 	 * The end of a walk, in play: the character goes back to the capital, `L_Capital`, which opens the empire map once
 	 * it has loaded there. Issue #2733 slice 3, ruled by the coordinating session on 2026-11-17.
 	 *
-	 * TWO CALLERS, the two ways a walk ends: `GoDownOneFloor`, when the last floor's stairs have cleared the dungeon,
-	 * and `ACataclysmPlayerCharacter::Revive`, when a death has ended it. By then the walk's days have run, and a
+	 * THREE CALLERS, the three ways a walk ends: `GoDownOneFloor`, when the last floor's stairs have cleared the dungeon,
+	 * `ACataclysmPlayerCharacter::Revive`, when a death has ended it, and `EndTheDungeonForTheWagon`. By then the walk's days have run, and a
 	 * death's days and a win's next run with them. A trip is `TravelTo`: both records written, the character carried.
 	 *
 	 * A DEATH IN THE CATACLYSM'S OWN DUNGEON comes here too since issue #3034: it loses the run, and the capital the
@@ -582,16 +583,16 @@ public:
 	 * busy reviving." `docs/Cataclysm_GDD_v2.md`, Dungeon Basics, has the rule
 	 * and the days: 5 in Standard, 10 in Hardcore, 15 in Heretic.
 	 *
-	 * WHAT IT DOES, BY WHERE THE PLAYER DIED. Each row below the first is a
-	 * labelled judgement by the coordinating session under the owner's
-	 * delegation, 2026-10-09; `docs/DECISIONS.md` has them.
+	 * WHAT IT DOES, BY WHERE THE PLAYER DIED. The Quest row is the owner's of
+	 * 2026-12-23 ("also, dying causes the dungeon to resolve"), which replaced a
+	 * judgement of 2026-10-09; the rows after it are labelled judgements under
+	 * the owner's delegation. `docs/DECISIONS.md` has them.
 	 *
 	 *   an ordinary dungeon   it resolves at once, the walk ends, the days are
 	 *                         charged
-	 *   a Quest dungeon       nothing resolves and its city pays nothing, the
-	 *                         walk ends, the days are charged. Its relocation
-	 *                         clock is not touched by the death and runs on as
-	 *                         the days pass
+	 *   a Quest dungeon       exactly its timer running out: its city is hit,
+	 *                         its timer is full again and it may move; the walk
+	 *                         ends with nothing of it kept, the days are charged
 	 *   a Dungeon City        nothing resolves, the walk ends, the days are
 	 *                         charged
 	 *   the Cataclysm's own   THE RUN IS LOST, since issue #3034: nothing
@@ -1480,6 +1481,28 @@ public:
 	 * @return null for a creature with no class, which nothing should produce
 	 */
 	static TSubclassOf<ACataclysmEnemyCharacter> ClassFor(ECataclysmDungeonCreature Creature);
+
+	/**
+	 * The class a creature of this kind is at that rung: from the Boss rung on an Abyssal Warden is the Demonic floors' boss
+	 * and a Centurion is War's Champion, and everything else is the class of its kind. Asked where a creature is placed and
+	 * where a saved one is put back, so a record needs no field that says which it was. 2026-12-23.
+	 */
+	static TSubclassOf<ACataclysmEnemyCharacter> ClassAtRung(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung);
+
+	/**
+	 * `ClassAtRung` for a creature of the dungeon being walked: a Gatekeeper at the Boss rung is the Watcher in a dungeon the
+	 * Void sent. Not on a Cataclysm Boss's own floor, whose boss `CataclysmBossClassFor` names, and not in an Abomination
+	 * lair. 2026-12-23.
+	 */
+	TSubclassOf<ACataclysmEnemyCharacter> ClassAtRungHere(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung) const;
+
+	/**
+	 * ONE ANGLER'S PULL AT A TIME: whether one may begin now, and that one has begun, which keeps every other from beginning
+	 * for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23.
+	 */
+	bool APullMayBegin() const;
+	void NoteAPull(float Seconds);
+	double NoPullBeforeSeconds = 0.0;
 
 	// ----------------------------------------------------------------------
 	// The stairs down
@@ -3373,6 +3396,93 @@ public:
 	 */
 	bool IsARift() const;
 
+	// ----------------------------------------------------------------------
+	// A Hollow's seals: the Void's Quest dungeon, since 2026-12-23
+	// ----------------------------------------------------------------------
+
+	/** Whether the dungeon being walked is a Hollow: `FCataclysmDungeon::IsHollow`. False with nothing bound, as `IsARift`. */
+	bool IsAHollow() const;
+
+	/** One seal of a Hollow's floor: its rules, its cell and what is seen of it. */
+	struct FHollowSealHere
+	{
+		FCataclysmHollowSeal Rules;
+		FIntPoint Cell = FIntPoint(INDEX_NONE, INDEX_NONE);
+		TWeakObjectPtr<ACataclysmHollowSeal> Body;
+		/** Who comes in its waves, in order, each with its rung. Drawn from the floor's seed, so a load draws the same. */
+		TArray<FCataclysmEnemyPlacement> Roster;
+		/** The cracks of one of its waves, and of which. */
+		TArray<FIntPoint> Cracks;
+		int32 CracksOfWave = INDEX_NONE;
+	};
+
+	/** This floor's seals, in the order they were placed. Empty outside a Hollow. */
+	const TArray<FHollowSealHere>& HollowSealsNow() const { return HollowSeals; }
+
+	/** How many of them are shut. */
+	int32 HollowSealsShut() const;
+
+	/**
+	 * Whether this floor's seals hold the stairs: until the last is shut. False where none could be placed, so a floor is not
+	 * shut for ever.
+	 */
+	bool HollowSealsSealTheStairs() const;
+
+	/** Whether the last floor's boss sleeps: until every seal is shut and `FCataclysmHollowSeal::BossWakesSeconds` more. */
+	bool HollowsBossSleeps() const;
+
+	/** The cells kept free round the seals: each one's 3 by 3. */
+	TSet<FIntPoint> CellsRoundTheHollowsSeals() const;
+
+	/** How many creatures and voidlings are still to rise from a mark on the floor. */
+	int32 HollowStillToRise() const { return HollowRising.Num(); }
+
+	/** How many creatures of the seals' waves are alive on this floor. */
+	int32 HollowWaveCreaturesAlive() const;
+
+	/** And how many are still to come: under a mark, or waiting below for room or for their turn. */
+	int32 HollowWaveCreaturesToCome() const;
+
+	/**
+	 * What `StairsSealedBy` names while a seal is open, and the key the floor panel lists a Hollow's line by
+	 * (`UCataclysmFloorModifierPanelLayout::HollowKey` is the same text). Not a row of the modifier table.
+	 */
+	static constexpr const TCHAR* HollowSealKey = TEXT("Hollow_Seal");
+
+	/** The line over the game: how many seals are shut, or nothing once all are and the boss is awake. */
+	FString HollowGoalLine() const;
+
+	/** What to do, until the first seal of the dungeon's first floor is shut; and that the boss sleeps, on its floor. */
+	FString HollowHelpLine() const;
+
+	/** The seal the bar shows: the one stood on, or the one furthest on. Null while none is neither open nor shut. */
+	const FCataclysmHollowSeal* HollowSealOnTheBar() const;
+
+	// ----------------------------------------------------------------------
+	// A finished floor of a Quest dungeon, since 2026-12-23
+	// ----------------------------------------------------------------------
+	//
+	// THE COORDINATING SESSION, 2026-12-23: "ONE rule for every Quest dungeon with floors that are finished one by one: each
+	// finished floor drops one item, one rarity below the tier's best, where it was finished. So the Hollow's seals, the
+	// Rift's altars, and later War's siege floors. Not Death's, which is one fight."
+
+	/**
+	 * Whether this floor's own quest is done: a Rift's altars placed here all fallen, or a Hollow's seals shut; and in both no
+	 * boss standing that holds the stairs. False on a floor that asks nothing, a Rift's without an altar among them.
+	 */
+	bool IsTheQuestFloorDone() const;
+
+	/** Whether it was done and paid for. Saved with the floor, so a load does not pay a second time. */
+	bool IsTheQuestFloorFinished() const { return bQuestFloorFinished; }
+
+	/** Mixed into the floor's seed for the finished floor's item. The letters "done". */
+	static constexpr int32 QuestFloorDropsSalt = 0x646F6E65;
+
+	/** Mixed into the floor's seed for a seal's waves, and where their places among the floor's placements begin. */
+	static constexpr int32 HollowWavesSalt = 0x77617665;
+	static constexpr int32 HollowPlacesFrom = 100000;
+	static constexpr int32 HollowPlacesASeal = 1000;
+
 	/**
 	 * THE LICH'S RAISE THE FALLEN, 2026-11-26: how many of this floor's deaths it could raise lie within `RadiusCm` of
 	 * `At`, and raising up to `Most` of them, the most recent first. Each comes back where it fell as a Common of its own
@@ -3931,6 +4041,13 @@ public:
 	static TArray<FIntPoint> EternalChorusCells(const ACataclysmDungeonFloor& Floor, int32 Count, int32 Salt);
 
 	/**
+	 * The same, for things of this row, which are as wide as they look: only cells where none of them closes a way
+	 * (`FCataclysmPlacedThingRoom::MayStandAt`), and the others only when those run out. Null is the form above.
+	 */
+	static TArray<FIntPoint> EternalChorusCells(const ACataclysmDungeonFloor& Floor, int32 Count, int32 Salt,
+												const TSharedPtr<const struct FCataclysmPlacedThing>& Thing);
+
+	/**
 	 * Whether `Cell` is a floor cell beside a wall: at least one of its four neighbours is not floor,
 	 * a neighbour off the plan counting as not floor. Infested Veins' veins stand only on such cells.
 	 * Issues #1820 and #41.
@@ -4217,10 +4334,11 @@ public:
 	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;
 
 	/**
-	 * Where a rule standing an altar at the floor's exit puts it: THE EXIT CELL FOR THE FIRST, and for each after it the
-	 * next walkable cell beside the exit, so two altars never share a cell. The first is the earliest in a fixed order
-	 * of such rows the floor carries: Blood Altar, then Forced Tithes, then Pact of Temptation, then Sanctioned
-	 * Passage's Divine Gate. Issues #1820 and #41.
+	 * Where a rule standing an altar at the floor's exit puts it: ON A WALKABLE CELL BESIDE THE STAIRS, NEVER IN THEM, the
+	 * cells furthest from the entrance first, so none stands in the player's way to the stairs. Each rule has a cell of its
+	 * own, in a fixed order of such rows the floor carries: Blood Altar (which still stands on the exit itself), then
+	 * Forced Tithes, then Pact of Temptation, then Sanctioned Passage's Divine Gate. Issues #1820 and #41; beside the
+	 * stairs since 2026-12-23.
 	 */
 	FVector ExitAltarWorld(FName RuleKey) const;
 	TArray<ACataclysmEnemyCharacter*> GrimTotemElitesStanding() const;
@@ -4432,6 +4550,39 @@ public:
 
 	/** Funereal Procession, for tests: how many bearers come on the next floor if this one is left as it is. */
 	int32 ProcessionBearersLeftNow() const;
+
+	/** Supply Lines, for the panel, the floor map and tests: this floor's wagon, or null. */
+	class ACataclysmSupplyWagon* SupplyWagonNow() const;
+
+	/**
+	 * Whether this floor's things are being placed and Funereal Procession or Supply Lines will plan its way round them: a
+	 * thing then leaves the wide ways as they are (`FCataclysmFloorWay::StaysWide`).
+	 */
+	bool AWayIsYetToBePlanned() const;
+
+	/** How near `Where` comes to what the procession and the wagon have yet to go; the largest float where neither goes. */
+	float NearestToAWayAheadCm(const FVector& Where) const;
+
+	/** Supply Lines: a whole wagon's health here, `ACataclysmSupplyWagon::SecondsTheyNeed` of three ordinary enemies. */
+	float SupplyWagonFullHealth() const;
+
+	/** Supply Lines, for the save and tests: what the wagon has left, 0 to 1. Nought once it is destroyed. */
+	float SupplyWagonHealthNow() const;
+
+	/** Supply Lines: whether the wagon is not yet where the stairs open, or is destroyed and the dungeon lost. Asked by `StairsSealedBy`. */
+	bool SupplyWagonSealsTheStairs() const;
+
+	/**
+	 * SUPPLY LINES' WAGON IS DESTROYED, "you lose": the dungeon ends as it does when the player dies, without what a death
+	 * costs the player. It resolves at once, the walk's days run, a Rift brings its surge, no day of the lethality mode is
+	 * charged and no death is kept, and the player goes back to the capital. The coordinating session, 2026-12-23.
+	 *
+	 * @return whether the walk ended. False under the playtest switch and with no dungeon of the empire bound, as for a death.
+	 */
+	bool EndTheDungeonForTheWagon();
+
+	/** Supply Lines: the seconds between the wagon's end and the walk's, in which the wreck and the notice are seen. */
+	static constexpr float SupplyWagonLossSeconds = 4.0f;
 
 	/** Blood Debt, for the panel and tests: the kills paid toward the debt in this dungeon. */
 	int32 BloodDebtPaidHeld() const { return BloodDebtPaid; }
@@ -4842,6 +4993,9 @@ private:
 	static constexpr int32 ProcessionStartSalt = 0x636F6666;
 	static constexpr int32 ProcessionDropsSalt = 0x696E6C74;
 
+	/** Supply Lines: what a delivered wagon holds, its own draw from the floor's seed. */
+	static constexpr int32 SupplyWagonDropsSalt = 0x7761676E;
+
 	/** The coffin's certain items are what a last floor's Boss has in a dungeon this deep: two at the best, two below. */
 	static constexpr int32 ProcessionCoffinDropsAsFloors = 20;
 
@@ -4864,6 +5018,39 @@ private:
 	 * seals need no notice -- `RiftAltarsStandingNow` and `RiftBossNow` read the creatures -- so they open without one.
 	 */
 	void NoteDeathForTheRift(const struct FCataclysmDeathNotice& Notice);
+
+	/** A Hollow's seals, placed where a new floor is populated, after every other object of it. */
+	void PlaceTheHollow();
+
+	/** The seals destroyed, and everything of them forgotten. */
+	void ForgetTheHollow();
+
+	/** Who comes in each seal's waves: the floor's own kinds in their groups, drawn a second time for each seal. */
+	void DrawTheHollowsWaves();
+
+	/** A Hollow's beat: the seals held or draining, what rises, and the boss asleep or awake. */
+	void StepTheHollow(class ACataclysmPlayerCharacter* Player);
+
+	/** Those of the called waves whose turn it is and for whom there is room go under their marks. */
+	void SendTheHollowsWaves();
+
+	/** A mark on the floor where a voidling rises `FCataclysmHollowSeal::RiseWarningSeconds` later. */
+	void BeginAHollowVoidling(int32 SealIndex);
+
+	/** A shut seal is a light like the floor's others. */
+	void MakeALightOfTheShutSeal(int32 SealIndex);
+
+	/** One mark for each crack, in the Void's colour, that goes as its last creature has risen. It does no damage. */
+	void MarkWhereItRises(FIntPoint Cell);
+
+	/** Those whose mark is over come. */
+	void RaiseTheHollowsWaiting();
+
+	/** The floor's boss asleep or awake, as `HollowsBossSleeps` says. */
+	void SettleTheHollowsBoss();
+
+	/** A Quest floor's beat: the first one that finds it done pays its item and tells the run. */
+	void StepTheQuestFloor();
 
 	/** The starvation curse, as a floor carrying it begins: one more stack of one kind. */
 	void AddAStarvationCurse();
@@ -5267,7 +5454,8 @@ private:
 	 * Funereal Procession: the floor its start and its way are chosen on, THE SAME WHENEVER IT IS ASKED, so that a loaded
 	 * floor gives the way the saved distance belongs to. Every section barrier's cell is open, because the player opens it on
 	 * the way to the stairs, and `OutMayBeShut` names them. EVERY SHORTCUT GATE'S CELL IS ROCK, OPEN OR SHUT: some stay shut
-	 * for the whole floor, and there is always a way round a shortcut. So is every statue's, woken or not, and every chasm's.
+	 * for the whole floor, and there is always a way round a shortcut. So is every statue's, woken or not, and every chasm's,
+	 * and every cell that a solid thing took when the floor was built, broken since or not (`CellsTakenBeforeTheWays`).
 	 * A pillar or pit raised during play is not there, and none is raised on the way (`CellsHeldOrWarned`).
 	 */
 	struct FCataclysmFloorPlan PlanForTheProcession(TSet<FIntPoint>& OutMayBeShut) const;
@@ -5280,6 +5468,31 @@ private:
 
 	/** Funereal Procession: the panel's sentence when what is happening has changed. */
 	void ShowTheProcessionOnThePanel();
+
+	/**
+	 * Supply Lines: this floor's wagon beside the player's arrival, where a new floor is populated, with what health it has
+	 * left. `Saved` is a loaded walk's record, which says how far it had rolled. In an arena whose waves walk in and on a
+	 * Cataclysm boss's floor it stands aside and cannot be hurt. None on the dark floor under a chasm, nor once destroyed.
+	 */
+	void PlaceTheWagon(const struct FCataclysmSavedWalk* Saved = nullptr);
+
+	/** Supply Lines: this floor's wagon taken away. What health it has left is kept. */
+	void ForgetTheWagon();
+
+	/** Supply Lines, on the beat: the boss it waits for, its delivery, its loss, and the panel's sentence. */
+	void StepSupplyLines(class ACataclysmPlayerCharacter* Player);
+
+	/** Supply Lines: what the panel says of the wagon. */
+	FString SupplyWagonLine() const;
+
+	/** Whether an ended walk would end a dungeon of the empire here: one is bound, and the playtest switch is off. */
+	bool AWalkOfTheEmpireCanEndHere() const;
+
+	/**
+	 * What a death and Supply Lines' wagon share: the bound dungeon resolves if it is the kind that does, the walk ends and
+	 * its days run. `bADeath` also charges the death's days and keeps the death.
+	 */
+	bool EndTheWalkAsLost(class UCataclysmEmpireRun& Run, bool bADeath);
 
 	/** Quarantine Breach: this arena's containment, placed where a new arena is populated, holding one kind. */
 	void PlaceTheQuarantine();
@@ -5468,7 +5681,8 @@ private:
 	 * carves cells before this is asked still moves what another rule is given.
 	 */
 	static TArray<FIntPoint> FloorSourceCells(const ACataclysmDungeonFloor& Floor, int32 Count, bool bBesideAWallOnly,
-											  int32 Salt);
+											  int32 Salt,
+											  const TSharedPtr<const struct FCataclysmPlacedThing>& Thing = nullptr);
 
 	/** Infested Veins: this arena's veins, placed where a new arena is populated, and its count reset. */
 	void PlaceTheVeins();
@@ -7488,6 +7702,29 @@ private:
 	TWeakObjectPtr<ACataclysmEnemyCharacter> RiftBoss;
 	bool bRiftBossPlaced = false;
 
+	/** A Hollow's seals, and the marks on their cracks. */
+	TArray<FHollowSealHere> HollowSeals;
+	TMap<FIntPoint, TWeakObjectPtr<ACataclysmGroundZone>> HollowMarks;
+
+	/** One creature that rises when its mark is over. */
+	struct FHollowRiser
+	{
+		float SecondsLeft = 0.0f;
+		int32 SealIndex = INDEX_NONE;
+		/** Its place in the seal's list, or INDEX_NONE for a voidling. */
+		int32 Place = INDEX_NONE;
+		FIntPoint Cell = FIntPoint(INDEX_NONE, INDEX_NONE);
+	};
+	TArray<FHollowRiser> HollowRising;
+
+	/** Which seal the player stood on at the last beat, and how long ago the last one was shut. Neither is saved. */
+	int32 HollowSealStoodOn = INDEX_NONE;
+	float HollowSecondsSinceAllShut = 0.0f;
+
+	/** Whether this floor's quest was done and paid, and where its last part fell or was lit, once known. 2026-12-23. */
+	bool bQuestFloorFinished = false;
+	TOptional<FVector> QuestFloorLastPartAt;
+
 	/** Pestilent Empowerment: one beacon, and whether it has been counted, so a Horde arena's counts once. */
 	struct FPlagueBeacon
 	{
@@ -7582,8 +7819,23 @@ private:
 	 * last showed. The dead stay dead: the owner, "so the player can only claim the loot once". Issue #3025.
 	 */
 	TWeakObjectPtr<class ACataclysmFunerealProcession> FunerealProcession;
+
+	/** For the procession's way and the wagon's: the cells this floor's solid things took when they had all been placed. */
+	TSet<FIntPoint> CellsTakenBeforeTheWays;
 	int32 ProcessionBearersLeft = 6;
 	int32 ProcessionPanelKey = -1;
+
+	/**
+	 * Supply Lines: this floor's wagon, the health it began this floor with, whether it has been brought to the end of the
+	 * dungeon, whether the player has been told that it is lost, the time until the walk ends for it, and what the panel last
+	 * showed.
+	 */
+	TWeakObjectPtr<class ACataclysmSupplyWagon> SupplyWagon;
+	float SupplyWagonHealth = 1.0f;
+	bool bSupplyWagonDelivered = false;
+	bool bSupplyWagonLossTold = false;
+	FTimerHandle SupplyWagonLossTimer;
+	int32 SupplyWagonPanelKey = -1;
 
 	/**
 	 * Blood Debt: the kills paid in this dungeon, and the blessings and curse last written on the player. Issues

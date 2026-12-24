@@ -217,10 +217,19 @@ namespace CataclysmSkillVisualsFile
 		return KeptBy.ContainsByPredicate([&Enemy](const FGameplayTag& One) { return UCataclysmSkillEffects::HasTag(&Enemy, One); });
 	}
 
-	/** When each look with a latest end goes. Kept beside it, because `KeepFor` moves it. */
-	TMap<FObjectKey, double>& LatestEnds()
+	/** When a look with a latest end goes, and whose skill put it on whom. */
+	struct FLatestEnd
 	{
-		static TMap<FObjectKey, double> Now;
+		double Until = 0.0;
+		TWeakObjectPtr<const AActor> User;
+		TWeakObjectPtr<const AActor> Struck;
+		FName SkillRow;
+	};
+
+	/** Kept beside the look, because `KeepFor` and `LengthenMarks` move its end. */
+	TMap<FObjectKey, FLatestEnd>& LatestEnds()
+	{
+		static TMap<FObjectKey, FLatestEnd> Now;
 		return Now;
 	}
 
@@ -228,8 +237,8 @@ namespace CataclysmSkillVisualsFile
 	 * Ends what is on an enemy once it carries none of `KeptBy` any more, or after `AtMostSeconds` when that is above nought. ASKED FIVE TIMES A
 	 * SECOND, and by itself: what keeps it may end by its time, by a cleanse or by a death.
 	 */
-	void EndWithWhatKeepsIt(UObject& Shown, UWorld& World, AActor& Struck, TConstArrayView<FGameplayTag> KeptBy, float AtMostSeconds,
-							TFunction<void()> End)
+	void EndWithWhatKeepsIt(UObject& Shown, UWorld& World, const AActor& User, AActor& Struck, FName SkillRow, TConstArrayView<FGameplayTag> KeptBy,
+							float AtMostSeconds, TFunction<void()> End)
 	{
 		const FObjectKey Its(&Shown);
 		LatestEnds().Remove(Its);
@@ -242,7 +251,7 @@ namespace CataclysmSkillVisualsFile
 					It.RemoveCurrent();
 				}
 			}
-			LatestEnds().Add(Its, World.GetTimeSeconds() + AtMostSeconds);
+			LatestEnds().Add(Its, {World.GetTimeSeconds() + AtMostSeconds, &User, &Struck, SkillRow});
 		}
 		const TSharedRef<FTimerHandle> Asking = MakeShared<FTimerHandle>();
 		World.GetTimerManager().SetTimer(
@@ -250,8 +259,8 @@ namespace CataclysmSkillVisualsFile
 			FTimerDelegate::CreateWeakLambda(&Shown, [&World, Asking, Its, End = MoveTemp(End), Enemy = TWeakObjectPtr<AActor>(&Struck),
 													  Kept = TArray<FGameplayTag>(KeptBy)]()
 			{
-				const double* const Until = LatestEnds().Find(Its);
-				if ((Until && World.GetTimeSeconds() >= *Until) || !Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get())
+				const FLatestEnd* const Latest = LatestEnds().Find(Its);
+				if ((Latest && World.GetTimeSeconds() >= Latest->Until) || !Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get())
 					|| !StillCarries(*Enemy, Kept))
 				{
 					LatestEnds().Remove(Its);
@@ -935,7 +944,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 			continue;
 		}
 		Lasting.Add(Component);
-		EndWithWhatKeepsIt(*Component, *World, Struck, WhatKeeps(Visual, KeptBy), AtMostSeconds, [Component]() { Component->Deactivate(); });
+		EndWithWhatKeepsIt(*Component, *World, User, Struck, SkillRow, WhatKeeps(Visual, KeptBy), AtMostSeconds, [Component]() { Component->Deactivate(); });
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, User.GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
 	{
@@ -955,7 +964,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 		{
 			Worn().Add(Its, Made);
 			Lasting.Add(Made);
-			EndWithWhatKeepsIt(*Made, *World, Struck, KeptBy, AtMostSeconds, [Made, &Other]() { Other.End(*Made); });
+			EndWithWhatKeepsIt(*Made, *World, User, Struck, SkillRow, KeptBy, AtMostSeconds, [Made, &Other]() { Other.End(*Made); });
 		}
 	});
 	return Lasting;
@@ -1060,7 +1069,7 @@ void FCataclysmSkillVisuals::BeginHeldLine(const AActor& User, TConstArrayView<A
 	Lasting.RemoveAll([](const TWeakObjectPtr<UObject>& One) { return !One.IsValid(); });
 	if (!Lasting.IsEmpty())
 	{
-		CataclysmSkillVisualsFile::EndWithWhatKeepsIt(*Lasting[0], *World, *First, KeptBy, /*AtMostSeconds=*/0.0f, [Lasting]()
+		CataclysmSkillVisualsFile::EndWithWhatKeepsIt(*Lasting[0], *World, User, *First, SkillRow, KeptBy, /*AtMostSeconds=*/0.0f, [Lasting]()
 		{
 			TArray<TWeakObjectPtr<UObject>> Its = Lasting;
 			EndLasting(Its);
@@ -1095,9 +1104,20 @@ void FCataclysmSkillVisuals::KeepFor(const TArray<TWeakObjectPtr<UObject>>& Last
 	for (const TWeakObjectPtr<UObject>& One : Lasting)
 	{
 		const UWorld* const World = One.IsValid() ? One->GetWorld() : nullptr;
-		if (double* const Until = World ? CataclysmSkillVisualsFile::LatestEnds().Find(FObjectKey(One.Get())) : nullptr)
+		if (CataclysmSkillVisualsFile::FLatestEnd* const Latest = World ? CataclysmSkillVisualsFile::LatestEnds().Find(FObjectKey(One.Get())) : nullptr)
 		{
-			*Until = World->GetTimeSeconds() + Seconds;
+			Latest->Until = World->GetTimeSeconds() + Seconds;
+		}
+	}
+}
+
+void FCataclysmSkillVisuals::LengthenMarks(const AActor& User, const AActor& Struck, FName SkillRow, float Seconds)
+{
+	for (TPair<FObjectKey, CataclysmSkillVisualsFile::FLatestEnd>& One : CataclysmSkillVisualsFile::LatestEnds())
+	{
+		if (One.Value.User.Get() == &User && One.Value.Struck.Get() == &Struck && One.Value.SkillRow == SkillRow)
+		{
+			One.Value.Until += Seconds;
 		}
 	}
 }
@@ -1105,14 +1125,25 @@ void FCataclysmSkillVisuals::KeepFor(const TArray<TWeakObjectPtr<UObject>>& Last
 void FCataclysmSkillVisuals::Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times)
 {
 	using namespace CataclysmSkillVisualsFile;
+	TArray<TWeakObjectPtr<UObject>> Rest;
 	for (const TWeakObjectPtr<UObject>& One : Lasting)
 	{
 		AActor* const Shown = Cast<AActor>(One.Get());
-		// NOT SEEN ANY MORE AFTER THAT, and whoever holds it begins what is not seen again.
-		if (Shown && Others().ContainsByPredicate([Shown](const FCataclysmOtherLook* Other) { return Other->bBeginsAnewToResize && Other->End(*Shown); }))
+		if (!Shown || !Others().ContainsByPredicate([Shown](const FCataclysmOtherLook* Other) { return Other->bBeginsAnewToResize && Other->End(*Shown); }))
 		{
-			continue;
+			Rest.Add(One);
 		}
+	}
+	// ONE THAT BEGINS ANEW TAKES THE REST WITH IT: whoever holds them begins all of them again, and only once none is seen any more. Pall of
+	// Ending's mist stayed otherwise, and its grey floor never came back.
+	if (Rest.Num() < Lasting.Num())
+	{
+		EndLasting(Rest);
+		return;
+	}
+	for (const TWeakObjectPtr<UObject>& One : Lasting)
+	{
+		AActor* const Shown = Cast<AActor>(One.Get());
 		if (USceneComponent* const Its = Shown ? Shown->GetRootComponent() : Cast<USceneComponent>(One.Get()))
 		{
 			Its->SetRelativeScale3D(Its->GetRelativeScale3D() * Times);

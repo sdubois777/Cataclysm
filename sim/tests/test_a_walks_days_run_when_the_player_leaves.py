@@ -120,9 +120,9 @@ def test_leaving_credits_the_clear_and_then_runs_the_walks_days():
 
 
 def test_a_death_resolves_then_the_walk_runs_its_days_then_the_death_its_own():
-    """In a Quest dungeon, which a death does not resolve and which stays on
-    the map: its timer stays paused through the walk's days, and counts again
-    through the death's."""
+    """In a Quest dungeon, which stays on the map when the death resolves it,
+    since 2026-12-23: its timer is full from the death on, stays paused through
+    the walk's days, and counts again through the death's."""
     sim = simulation()
     city = an_outpost(sim)
     quest = walking(sim, DungeonType.QUEST, city, dies=True)
@@ -134,9 +134,10 @@ def test_a_death_resolves_then_the_walk_runs_its_days_then_the_death_its_own():
 
     assert sim.deaths == 1
     assert sim.day == day + WALK, "the walk's days did not run when the death ended it"
-    assert quest.resolve_in == 30.0, (
-        "the walked dungeon's timer moved in the walk's days, which were spent "
-        "inside it")
+    full = float(quest.resolve_max)
+    assert quest.resolve_in == full, (
+        "the walked dungeon's timer is not the full one its death gave it: it "
+        "moved in the walk's days, which were spent inside it")
     assert sim.dying and sim.days_remaining == sim.cfg.death_day_cost, (
         "the death's own days were not still to come after the walk's")
 
@@ -144,7 +145,7 @@ def test_a_death_resolves_then_the_walk_runs_its_days_then_the_death_its_own():
         sim.step(nobody_decides)
 
     assert sim.day == day + WALK + sim.cfg.death_day_cost
-    assert quest.resolve_in == 30.0 - sim.cfg.death_day_cost, (
+    assert quest.resolve_in == full - sim.cfg.death_day_cost, (
         "the Quest dungeon's timer did not count again through the death's days")
 
 

@@ -59,7 +59,8 @@ namespace CataclysmDemonicDeliveryTest
 
 	/** Unbroken, the Demonic Greatsword's support, verbatim. */
 	constexpr const TCHAR* UnbrokenCell =
-		TEXT("Duration=10; MoreDamagePer=5; ScalingSource=Second; Requires=Stationary; Immune=Displacement");
+		TEXT("Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MostMoreDamage=50; MovingLosesMoreDamage=10; "
+			 "Requires=Stationary; Immune=Displacement");
 	constexpr const TCHAR* UnbrokenTags = TEXT("Item.Weapon.Greatsword, Element.Demonic, Type.Buff, Stat.Offense.Global, "
 											   "Keyword.Stagger, Slot.Support");
 	constexpr const TCHAR* UnbrokenRowTags = TEXT("Item.Weapon.Greatsword, Element.Demonic, Slot.Support");
@@ -483,12 +484,12 @@ bool FCataclysmUnbrokenLeapsThenPlantsTest::RunTest(const FString&)
 		const float AlongCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
 		CataclysmTestWorld::RunClock(World, 1.2f);
 		AddInfo(FString::Printf(TEXT("UNBROKEN %s: the caster moved %.1f cm, to %.1f cm along X; the enemy stands at "
-									 "%.1f; the buff is %s; after 1.2 s the tally holds %d"),
+									 "%.1f; the buff is %s; after 1.2 s it grants %.2f%%"),
 								bRow ? TEXT("row") : TEXT("control"), MovedCm, AlongCm,
 								OnTheLine->GetActorLocation().X - Origin.X, Buff->IsActive() ? TEXT("running") : TEXT("over"),
-								Buff->SecondsHeld));
+								Buff->GrantedIncrease));
 		TestTrue(TEXT("the buff runs"), Buff->IsActive());
-		TestEqual(TEXT("STANDING STILL FOR A SECOND IS COUNTED, LEAP OR NO LEAP"), Buff->SecondsHeld, 1);
+		TestTrue(TEXT("STANDING STILL FOR A SECOND IS COUNTED, LEAP OR NO LEAP"), Buff->GrantedIncrease >= 12.5f);
 		if (bRow)
 		{
 			TestEqual(TEXT("THE CASTER LEAPS 8 M TOWARD THE AIM, NO FARTHER"), AlongCm, 800.0f, 10.0f);

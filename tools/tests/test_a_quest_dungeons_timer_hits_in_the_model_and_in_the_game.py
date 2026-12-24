@@ -223,8 +223,8 @@ def test_the_games_hit_reads_the_ordinary_row_of_the_host() -> None:
 
 def test_the_game_still_answers_ordinary_and_nothing_else() -> None:
     """THE HIT DID NOT COME BY THE OTHER ROUTE, which would be `Resolves()`
-    answering true for a Quest dungeon. That would also make a death in one
-    resolve it, and scale its hit by its depth."""
+    answering true for a Quest dungeon. That would also take it off the map
+    after its hit, and scale the hit by its depth."""
     if not SURGE_HEADER.is_file():
         pytest.skip(f"{SURGE_HEADER.name} is not present")
     header = SURGE_HEADER.read_text(encoding="utf-8")

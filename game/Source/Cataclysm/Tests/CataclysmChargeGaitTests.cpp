@@ -359,8 +359,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargeLosesTheStandingTallyTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * THE ONE READER OF A VELOCITY WHOSE BEHAVIOUR THE CHARGE NOW CHANGES IN PLAY. The Greatsword's Unbroken: "While you do
- * not move you gain 5% more damage every second ... The whole bonus is lost the instant you take a step", whose tally
+ * THE ONE READER OF A VELOCITY WHOSE BEHAVIOUR THE CHARGE NOW CHANGES IN PLAY. The Greatsword's Unbroken: "While you
+ * stand still you gain 12.5% more damage every second ... While you move, the bonus falls by 10% every second", whose count
  * asks `GetVelocity`. Until issue #2809 a creature holding it kept its tally through a charge, which moved it metres.
  * Only a Corrupted Stalker or a Worn Residue double with a Greatsword can hold it, and only one carrying Inferno Charge
  * can charge. THE CONTROL is the same skill on a creature standing beside it.
@@ -396,7 +396,8 @@ bool FCataclysmChargeLosesTheStandingTallyTest::RunTest(const FString&)
 		}
 		Skill->SkillName = TEXT("Unbroken");
 		Skill->Params = UCataclysmSkillShapes::ParseParams(
-			TEXT("Duration=10; MoreDamagePer=5; ScalingSource=Second; Requires=Stationary; Immune=Displacement"));
+			TEXT("Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MostMoreDamage=50; MovingLosesMoreDamage=10; "
+				 "Requires=Stationary; Immune=Displacement"));
 		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT(""));
 		TestTrue(TEXT("set-up: Unbroken goes up"),
 				 System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false));
@@ -413,14 +414,14 @@ bool FCataclysmChargeLosesTheStandingTallyTest::RunTest(const FString&)
 		return false;
 	}
 
-	// DRIVEN DIRECTLY, as `Cataclysm.Skills.ABuffsBonusGrowsEachSecondAndIsLostOnAStep` drives it: the count runs on the
+	// DRIVEN DIRECTLY, as `Cataclysm.Skills.UnbrokenGrowsWhileItsHolderStandsAndFallsWhileTheyMove` drives it: the count runs on the
 	// world's timer manager.
-	for (int32 Second = 0; Second < 2; ++Second)
+	for (int32 Beat = 0; Beat < 20; ++Beat)
 	{
-		Charging->SecondPassed();
-		Standing->SecondPassed();
+		Charging->StandingBeat();
+		Standing->StandingBeat();
 	}
-	TestEqual(TEXT("set-up: two seconds standing count two"), Charging->SecondsHeld, 2);
+	TestEqual(TEXT("set-up: two seconds standing give 25%"), Charging->GrantedIncrease, 25.0f, 0.01f);
 
 	Charger->BeginCharge(FVector(10 * M, 0.0f, 0.0f), UCataclysmEnemyModifiers::InfernoChargeSpeedCmPerSecond,
 						 /*HalfWidthCm=*/50.0f, /*DamagePercent=*/0.0f);
@@ -428,10 +429,13 @@ bool FCataclysmChargeLosesTheStandingTallyTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Charging->SecondPassed();
-	Standing->SecondPassed();
-	TestEqual(TEXT("a second charging loses the whole bonus"), Charging->SecondsHeld, 0);
-	TestEqual(TEXT("control: the one standing counts three"), Standing->SecondsHeld, 3);
+	for (int32 Beat = 0; Beat < 10; ++Beat)
+	{
+		Charging->StandingBeat();
+		Standing->StandingBeat();
+	}
+	TestEqual(TEXT("a second charging loses 10%"), Charging->GrantedIncrease, 15.0f, 0.01f);
+	TestEqual(TEXT("control: the one standing has 37.5%"), Standing->GrantedIncrease, 37.5f, 0.01f);
 	return true;
 }
 

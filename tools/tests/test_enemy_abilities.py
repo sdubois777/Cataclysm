@@ -3007,6 +3007,9 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
     # Its second, step 5b (2026-12-21).
     ("Voidling", "Voidling", "Gnaw", "Radius"): (
         "a quick swipe at {n} metres every",),
+    # Its caster, 2026-12-23.
+    ("Angler", "Angler", "Pull", "Radius"): (
+        "a circle {n} metres in radius for",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",

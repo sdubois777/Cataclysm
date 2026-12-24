@@ -1184,6 +1184,9 @@ public:
 	/** Whom the wind-up began on, when that is not its target: the one its basic attack swings at instead. */
 	TWeakObjectPtr<AActor> WindUpStruckInstead;
 
+	/** Whether the wind-up under way was ordered by a rule (`BeginOrderedAttack`), so it lands on `WindUpStruckInstead`. */
+	bool bWindUpOrderedByARule = false;
+
 	/** True only while it chooses a basic attack at what is in its reach: `ChooseAbility` then offers no other. */
 	bool bChoosingTheBasicAttackOnly = false;
 
@@ -1387,6 +1390,16 @@ private:
 	/** Every enemy within `CallsWithinCm` with a clear line to this one, and hostile to `Whom`, notices `Whom` too. */
 	void CallThoseNear(AActor* Whom) const;
 
+	/** Whether `Whom` is alive, shows itself and may be chosen by this enemy, however far off it is. */
+	bool MayGoAfter(class ACataclysmCharacterBase* Whom) const;
+
+	/** Whoever struck it in the last `ForgetsAfterSeconds` and may still be chosen, or null. */
+	AActor* StruckLatelyBy() const;
+
+	/** Who struck it last, and the world's seconds at which that is forgotten. Not saved. */
+	TWeakObjectPtr<AActor> StruckBy;
+	double StruckForgottenAtSeconds = -1.0;
+
 	/** Whom it noticed last, and the world's seconds at which it forgets it. Not saved: a floor loaded starts unaware. */
 	TWeakObjectPtr<AActor> NoticedLast;
 	double ForgetsAtSeconds = -1.0;
@@ -1581,6 +1594,9 @@ private:
 	 */
 	void DismissWindUpMarker();
 
+	/** Aims, marks, shows and announces a wind-up whose index and moment are already set: the brain's own and an ordered one. */
+	void BeginTheWindUp(ACataclysmCharacterBase* Driven, AActor* Target, int32 Chosen, const FCataclysmEnemyAbility& Ability);
+
 	/**
 	 * Give `Marker`, the circle a LOBBED ability drew where it comes down, to the shot `Driven` has just let go of, so
 	 * the circle stays until the shot lands. Issue #3217. The shot is the lobbed `ACataclysmProjectile` `Driven` owns
@@ -1612,6 +1628,16 @@ public:
 	 * #3037, P3) -- since a marker left up would warn of an attack that never comes. Safe with no wind-up.
 	 */
 	void CancelWindUp();
+
+	/**
+	 * Begins the ability at `Index` on `Target` at once because a RULE ordered it, in the place of whatever this creature was
+	 * winding up: its cooldown, its attack interval and the distance are not asked. The movement and the wind-up are the
+	 * ability's own, and it lands on `Target` wherever that stands then. Both clocks count from the landing, so its next own
+	 * attack waits its interval. 2026-12-23; called by `ACataclysmEnemyCharacter::StrikeAsARuleOrders` alone.
+	 *
+	 * @return false, with nothing changed, for an ability without a wind-up: the caller then lands it itself
+	 */
+	bool BeginOrderedAttack(int32 Index, AActor* Target);
 
 	/**
 	 * How far off a creature may be pointed and still be counted as facing its

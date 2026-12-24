@@ -23,6 +23,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -133,6 +134,17 @@ namespace CataclysmDeathLooksTest
 		return Made;
 	}
 
+	/** One with a body that every folder has. THE IMP'S OWN COMES FROM AN ART PACK that is on one machine alone, and what is asked here is of the signs. */
+	ACataclysmImpCharacter* DressedEnemyAt(UWorld* World, const FVector& Where)
+	{
+		ACataclysmImpCharacter* Made = World->SpawnActor<ACataclysmImpCharacter>(Where, FRotator::ZeroRotator);
+		if (Made && Made->GetMesh())
+		{
+			Made->GetMesh()->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube")));
+		}
+		return Made;
+	}
+
 	/** The most of this sign that were seen at once while so much time passed. */
 	int32 MostSeen(UWorld* World, ECataclysmDeathSign Sign, float Seconds)
 	{
@@ -217,7 +229,7 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksWoundTest, "Cataclysm.DeathLooks.
 	TArray<AActor*> Wounds;
 	for (int32 Index = 0; Index < 15; ++Index)
 	{
-		ACharacter* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(300.0, Index * 200.0, 96.0), FRotator::ZeroRotator);
+		ACharacter* Enemy = DressedEnemyAt(World, FVector(300.0, Index * 200.0, 96.0));
 		if (!TestNotNull(TEXT("set-up: an enemy"), Enemy) || !TestNotNull(TEXT("set-up: with a model"), Enemy->GetMesh()->GetSkeletalMeshAsset()))
 		{
 			return false;
@@ -485,7 +497,7 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksRimeTest, "Cataclysm.DeathLooks.R
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
-	ACataclysmImpCharacter* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(300.0, 0.0, 96.0), FRotator::ZeroRotator);
+	ACataclysmImpCharacter* Enemy = DressedEnemyAt(World, FVector(300.0, 0.0, 96.0));
 	if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: an enemy"), Enemy)
 		|| !TestNotNull(TEXT("set-up: with a model"), Enemy->GetMesh()->GetSkeletalMeshAsset()))
 	{

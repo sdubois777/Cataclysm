@@ -235,10 +235,12 @@ def controller_function_body(name: str) -> str:
 
 def test_the_controller_draws_the_marker_when_a_wind_up_starts() -> None:
     """Otherwise no enemy telegraphs anything at all."""
-    body = controller_function_body("UseAbilitiesOn")
-
-    assert "ShowWindUpMarker(Driven, Abilities[Chosen])" in body, (
-        "CataclysmEnemyController::UseAbilitiesOn does not draw a marker when "
+    # IN ONE FUNCTION SINCE 2026-12-23, which the brain's own wind-up and one a rule orders both call.
+    for starts in ("UseAbilitiesOn", "BeginOrderedAttack"):
+        assert "BeginTheWindUp(Driven, Target, " in controller_function_body(starts), (
+            f"CataclysmEnemyController::{starts} starts a wind-up without BeginTheWindUp, which draws its marker.")
+    assert "ShowWindUpMarker(Driven, Ability);" in controller_function_body("BeginTheWindUp"), (
+        "CataclysmEnemyController::BeginTheWindUp does not draw a marker when "
         "it starts a wind-up, so nothing in the game telegraphs anything and "
         "issue #396 is back."
     )

@@ -160,6 +160,7 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "RingRadius": "where what it places stands",
     "ConsumeBurn": "read with ScalingSource=Consume", "ChargeBreaksOn": "read with ChargeTime",
     "MinDamagePercent": "the ramp's floor, which is D", "MaxDamagePercent": "the ramp's ceiling, kept in ratio to D",
+    "MostMoreDamage": "read with its ScalingSource", "MovingLosesMoreDamage": "read with its ScalingSource",
     "MoreDamagePer": "read with its ScalingSource", "IncreasedDamagePer": "read with its ScalingSource",
     "StaggerAbovePercent": "read with Stagger", "EffectDuration": "read with its Effect",
     "EffectMagnitude": "read with its Effect or its pin", "ForcedMovementDuration": "read with ForcedMovement",
@@ -592,11 +593,12 @@ def scale_of(rows: list[Row], slot: str) -> float:
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:
     """The share of the floor's creatures that are heavily armoured: `ArmorShare` above 1.0, as
     `UCataclysmEnemyStrength::IsHeavilyArmoured` reads it, leaving out Baseline (a reading reference) and the
-    Gatekeeper (the boss guard), a judgement. A creature no ordinary run meets yet would have to be left out too; there is
-    none since the Void's Rift Duelist and Voidling joined on 2026-12-22, which moved the share from 5/14 to 5/16."""
+    Gatekeeper (the boss guard), a judgement. The Void's Rift Duelist and Voidling joined on 2026-12-22, which moved the share
+    from 5/14 to 5/16. THE ANGLER IS LEFT OUT until its own body is made, because no build the owner plays has it before
+    (2026-12-23). Counted, it makes the share 5/17 and Sundering Arc 310% instead of 309%."""
     with path.open(encoding="utf-8", newline="") as handle:
         rows = [row for row in csv.DictReader(handle)
-                if row["Name"] not in ("Baseline", "Gatekeeper")]
+                if row["Name"] not in ("Baseline", "Gatekeeper", "Angler")]
     return sum(1 for row in rows if float(row["ArmorShare"]) > 1.0) / len(rows)
 
 

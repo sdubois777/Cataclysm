@@ -524,6 +524,8 @@ bool FCataclysmShadowVowsAfterimageTest::RunTest(const FString&)
 		// THEN A SKILL ATTACK, which it repeats.
 		Rig.Uses(Rig.Attack, Creature->GetActorLocation());
 		Repeated[WithRow] = UCataclysmShadowImages::MakeAfterimageRepeats(Rig.Player);
+		// GRAVEPOINT HAS A MOVEMENT OF ITS OWN, so its blow falls when the figure that makes it strikes, and not in this instant.
+		CataclysmTestWorld::RunClock(World, 1.0f);
 		Lost[WithRow] = Was - HealthOf(Creature);
 		if (WithRow == 1)
 		{

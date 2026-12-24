@@ -38,7 +38,8 @@
 				"Demonic_Blood_Altar"
 			],
 			"ModifierScore": 25.0,
-			"bBonus": false
+			"bBonus": false,
+			"Place": "Carved"
 		}
 	],
 	"DungeonTimers": [
@@ -150,6 +151,7 @@
 				"EnergyShield": 0,
 				"MaxEnergyShield": 0,
 				"bRisenFromTheDead": true,
+				"bFromAHollowsWave": true,
 				"bCommandedByThePlayer": false,
 				"bSecondSelf": false,
 				"ReservedFervour": 0,
@@ -225,6 +227,7 @@
 				"EnergyShield": 60.5,
 				"MaxEnergyShield": 121,
 				"bRisenFromTheDead": false,
+				"bFromAHollowsWave": false,
 				"bCommandedByThePlayer": true,
 				"bSecondSelf": true,
 				"ReservedFervour": 30,
@@ -530,6 +533,23 @@
 				0,
 				2
 			],
+			"HollowSealSecondsHeld": [
+				120,
+				37.5
+			],
+			"HollowSealWaves": [
+				4,
+				1
+			],
+			"HollowSealRisen": [
+				0,
+				3
+			],
+			"HollowSealShut": [
+				true,
+				false
+			],
+			"bQuestFloorFinished": true,
 			"HeadstoneStates": [
 				0,
 				1,
@@ -772,12 +792,21 @@
 		],
 		"ProcessionCoffinHealth": 0.5,
 		"ProcessionWalkedCm": 1250,
-		"bProcessionOverHere": true
+		"bProcessionOverHere": true,
+		"SupplyWagonHealth": 0.75,
+		"SupplyWagonRolledCm": 640,
+		"bSupplyWagonDelivered": true
 	},
 	"QuestObjectives": 3,
 	"QuestObjectivesByCataclysm": {
 		"demonic": 2
 	},
+	"ContributionsTakenByQuests": 0,
+	"ContributionsOwedToQuests": {
+		"pestilence": 1
+	},
+	"LastClearWeakenedTheBossOf": "Pestilence",
+	"LastDeathCityTook": "2 Void stacks",
 	"BasicDungeonsCleared": 11,
 	"DungeonsCleared": 14,
 	"DungeonsDetonated": 5,
