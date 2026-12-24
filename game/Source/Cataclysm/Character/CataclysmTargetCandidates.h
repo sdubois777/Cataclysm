@@ -103,9 +103,12 @@ public:
 	 * @param Searcher  the creature looking; its side and Madness are read live
 	 * @param Origin    the centre of the sphere, which is where the searcher stands
 	 * @param RadiusCm  how far it notices, `ACataclysmCharacterBase::NoticesFromCm`
+	 * @param IsSeen    whether one that would be chosen is also seen, for a creature that looks in a cone (issue #3188);
+	 *                  one that is not is passed over and the next nearest asked. Asked last, because it may trace a line
 	 */
 	AActor* NearestHostile(const ACataclysmCharacterBase* Searcher,
-						   const FVector& Origin, float RadiusCm);
+						   const FVector& Origin, float RadiusCm,
+						   const TFunction<bool(const ACataclysmCharacterBase&)>& IsSeen = nullptr);
 
 	/**
 	 * How far away each hostile character within `Metres` is, in metres, for a

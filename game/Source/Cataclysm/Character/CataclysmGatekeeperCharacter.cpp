@@ -605,7 +605,8 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			ACataclysmImpCharacter* Imp =
 				World->SpawnActor<ACataclysmImpCharacter>(
 					ACataclysmImpCharacter::StaticClass(), Where,
-					FRotator::ZeroRotator, SpawnParams);
+					// THE WAY THE GATEKEEPER FACES, which is towards whom it fights: an imp sees in a cone. Issue #3188.
+					GetActorRotation(), SpawnParams);
 			if (!Imp)
 			{
 				continue;

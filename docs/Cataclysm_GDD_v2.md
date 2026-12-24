@@ -6803,7 +6803,7 @@ The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.p
 
   
 
-**Ruled 2026-12-06, built in part on 2026-12-23.** BUILT, with the ranged weapons' longer reach: being hit, the call and the five seconds before it forgets. NOT YET BUILT: the cone, the 3 metre ring and walls; until then every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+**Ruled 2026-12-06, built on 2026-12-23** (being hit, the call and the five seconds before it forgets) **and on 2026-12-24** (the cone, the 3 metre ring, walls and who keeps the radius). Until then every enemy noticed the nearest hostile within its notice distance, whichever way it faced and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
 
   
 
@@ -6815,7 +6815,7 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
 - **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
 - **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
-- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Until sight is built, the line of sight has no part in it.
+- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had, through walls too.
 - **What the ruling left open, decided by the coordinating session on 2026-12-23:**
   - any damage somebody hostile deals counts as being hit, a tick of burning or poison too, and every further damage starts the 5 seconds anew;
   - the attacker is the minion or thrall that dealt the damage; for a trap, a gadget, burning ground and every other device it is the player;
@@ -6825,8 +6825,10 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **Who keeps the radius, whichever way it faces:**
   - an enemy at the Boss or Cataclysm Boss rung notices anything hostile in the whole room or arena it stands in;
   - the creatures of a Horde wave, whose notice distance the arena multiplies so that the wave rushes the player;
-  - a rift's hunters, which notice the player from anywhere on the floor;
+  - a rift's hunters, which notice the player from anywhere on the floor, and every other enemy whose notice distance a rule makes larger;
+  - an enemy that Madness holds, which attacks whoever is nearest;
   - the player's minions and thralls.
+- **An enemy that arrives while the floor is played faces the nearest player within its notice distance**, so that what a rule sends at the player sees them. The floor's own enemies face the entrance until they walk about.
 - **Nothing is shown to the player**: no mark above an enemy's head and no cone on the ground. **This is the owner's exception, for this system, to the practice that every system needs a basic UI.**
 - **The plugin is not used.** The cone and the wall test are built in the game's own code, on top of the target search issue #1547 made cheap. The plugin stays installed in the engine and is not enabled in the project.
 - **Every number here is a placeholder to tune in play:** the 120° cone, the 3 metre ring, the 6 metre call and the 5 seconds to forget. The coordinating session ruled the first three under the owner's delegation of numbers the owner has not stated. The 5 seconds were proposed with the ruling, not derived from a source.

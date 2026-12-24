@@ -385,7 +385,8 @@ bool UCataclysmTargetCandidates::MayChoose(const ACataclysmCharacterBase* Search
 }
 
 AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase* Searcher,
-												   const FVector& Origin, float RadiusCm)
+												   const FVector& Origin, float RadiusCm,
+												   const TFunction<bool(const ACataclysmCharacterBase&)>& IsSeen)
 {
 	LookedAt = 0;
 	if (!Searcher || RadiusCm <= 0.0f)
@@ -420,7 +421,8 @@ AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase
 				FVector::DistSquared(Candidate->GetActorLocation(), Origin);
 			if (DistanceSquared >= NearestDistanceSquared
 				|| !CapsuleReachesInto(Candidate, Origin, RadiusCm)
-				|| !MayChoose(Searcher, Candidate, DistanceSquared))
+				|| !MayChoose(Searcher, Candidate, DistanceSquared)
+				|| (IsSeen && !IsSeen(*Candidate)))
 			{
 				continue;
 			}

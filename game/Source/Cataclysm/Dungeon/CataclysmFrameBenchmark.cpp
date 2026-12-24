@@ -319,8 +319,10 @@ namespace CataclysmFrameBenchmarkRun
 		}
 		FActorSpawnParameters Parameters;
 		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		// FACING THE MIDDLE OF THE RING, where the player stands: an enemy sees in a cone since 2026-12-24 (issue #3188).
+		const FVector Spot = RingSpot(Run, Number, HalfHeightOf(Class.GetDefaultObject()));
 		ACataclysmEnemyCharacter* Creature = Run.World->SpawnActor<ACataclysmEnemyCharacter>(
-			Class, RingSpot(Run, Number, HalfHeightOf(Class.GetDefaultObject())), FRotator::ZeroRotator, Parameters);
+			Class, Spot, FRotator(0.0, ((Run.Player.IsValid() ? Run.Player->GetActorLocation() : FVector::ZeroVector) - Spot).Rotation().Yaw, 0.0), Parameters);
 		if (!Creature)
 		{
 			return;

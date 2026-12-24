@@ -2828,6 +2828,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 											   UCataclysmDungeonModifierEffects::IllusoryEnemiesSalt),
 		FloorNumber));
 	TGuardValue<bool> IllusionsWhileBuilding(bIllusionsFromTheFloorsSeed, true);
+	TGuardValue<bool> TheFloorsOwn(bFillingTheFloor, true);
 
 	// FIRST, because this is called again every time the floor is replaced.
 	//
@@ -3598,6 +3599,28 @@ void ACataclysmDungeonGameMode::NoteAPull(float Seconds)
 	}
 }
 
+FRotator ACataclysmDungeonGameMode::FacingAPlayerWithin(const FVector& From, float WithinCm, const FRotator& Otherwise) const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return Otherwise;
+	}
+	double NearestCm = WithinCm;
+	FRotator Facing = Otherwise;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APawn* Player = It->IsValid() ? (*It)->GetPawn() : nullptr;
+		const FVector Toward = Player ? (Player->GetActorLocation() - From) * FVector(1.0, 1.0, 0.0) : FVector::ZeroVector;
+		if (!Toward.IsNearlyZero() && Toward.Size() <= NearestCm)
+		{
+			NearestCm = Toward.Size();
+			Facing = Toward.Rotation();
+		}
+	}
+	return Facing;
+}
+
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
 	int32 FixedRung)
@@ -3638,10 +3661,18 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	// FACING THE WAY THE PLAYER WILL COME FROM, flattened so nothing leans
 	// back to look up a slope. It costs nothing and it means a group reads as
 	// waiting rather than as six creatures pointing in six directions.
+	//
+	// ONE THAT ARRIVES WHILE THE FLOOR IS PLAYED FACES A PLAYER WITHIN ITS NOTICE, so that a rule which sends enemies at
+	// the player sends some that see them: an enemy sees in a cone since 2026-12-24 (issue #3188).
 	FVector Toward = CurrentFloor->EntranceWorld() - Where;
 	Toward.Z = 0.0f;
-	const FRotator Facing = Toward.IsNearlyZero()
+	FRotator Facing = Toward.IsNearlyZero()
 		? FRotator::ZeroRotator : Toward.Rotation();
+	if (!bFillingTheFloor)
+	{
+		Facing = FacingAPlayerWithin(
+			Where, Class.GetDefaultObject()->SightRadiusCm() * FMath::Max(0.0f, SightRadiusMultiplier), Facing);
+	}
 
 	ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
 		Class, Where, Facing, SpawnParams);
@@ -6974,7 +7005,7 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	ACataclysmGraveRisenCharacter* Risen = World->SpawnActor<ACataclysmGraveRisenCharacter>(
-		Class, Where, FRotator::ZeroRotator, Spawn);
+		Class, Where, FacingAPlayerWithin(Where, Class.GetDefaultObject()->SightRadiusCm(), FRotator::ZeroRotator), Spawn);
 	if (!Risen)
 	{
 		return nullptr;

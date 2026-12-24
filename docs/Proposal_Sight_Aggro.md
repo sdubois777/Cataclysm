@@ -1,6 +1,6 @@
 # Proposal: enemies notice the player by sight
 
-**Status: ruled by the owner on 2026-12-06, not yet built.** The ruling is in "Ruled 2026-12-06" below, and the
+**Status: ruled by the owner on 2026-12-06, built on 2026-12-23 and 2026-12-24.** The ruling is in "Ruled 2026-12-06" below, and the
 rules are in `docs/Cataclysm_GDD_v2.md` ("How an enemy notices the player"), with the sources in `docs/DECISIONS.md`.
 The plugin is not enabled in `game/Cataclysm.uproject`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
 

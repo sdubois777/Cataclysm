@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — An enemy sees in a cone and not through walls
+
+**SAID FIRST.** Nobody has played it. An enemy can now be passed or approached from behind, so some fights begin later than they did, and a player who comes
+round a corner is no longer awaited by enemies that noticed them through the wall.
+
+**The owner, 2026-12-06**, issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188), verbatim: "Cone for ordinary enemies (Recommended)" and
+"Yes, it can lose you (Recommended)". The rule and its numbers are in `docs/Cataclysm_GDD_v2.md`, "How an enemy notices the player": 120 degrees, 3 metres
+all round, 5 seconds out of sight. The first half, being hit and the call, was built on 2026-12-23. This is the rest, and nothing of the rule is left to build.
+
+**JUDGED WHILE BUILDING, to be objected to:**
+- **Every enemy whose notice distance a rule multiplies keeps noticing all round**, not only a Horde's wave and a rift's hunters: a rule that lets a
+  creature notice from across the floor means it to come.
+- **An enemy that Madness holds notices all round**, because Madness is "attacks anything nearby".
+- **What arrives during play faces the player**: reinforcements, a portal's creatures, what rises from a grave, the Gatekeeper's imps (which face as it does).
+- **A boss notices its whole room only where there is one**: a boss's room of its own, or a floor that is one open space. Elsewhere it has its own distance.
+- **A soldier of War is alerted by what its squadmate SEES**, in the squadmate's cone, as the call is.
+- **A line is traced from middle to middle**, the call's own test. Edges a body can look over, a trench or the Void's depth, hide nobody.
+- **The cost**: one line for an enemy that has noticed nobody and has somebody in its cone, and one for an enemy that chases, four times a second. Not measured.
+
+---
+
 ## 2026-12-24 — A gadget that follows the player and a trap that creeps move in every frame
 
 **SAID FIRST.** Nobody has played it. How far, how fast and to where they go is unchanged; only the drawing of the way is.

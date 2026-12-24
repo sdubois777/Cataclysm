@@ -8498,6 +8498,14 @@ private:
 	 */
 	float ArrivingSightRadiusMultiplier = 1.0f;
 
+	/** Whether `PopulateFloor` is putting down the floor's own creatures, which face the entrance. One that arrives while
+	 *  the floor is played faces the player instead (`SpawnPlacedCreature`). */
+	bool bFillingTheFloor = false;
+
+	/** The way to the nearest player within `WithinCm` of `From`, level, or `Otherwise` with none there. For a creature that
+	 *  is raised or sent during a fight, which would otherwise not see the player: issue #3188. */
+	FRotator FacingAPlayerWithin(const FVector& From, float WithinCm, const FRotator& Otherwise) const;
+
 	/**
 	 * Puts up to `WaveCreaturesPerFrame` more of the arriving wave on the floor,
 	 * and returns how many it put down.
