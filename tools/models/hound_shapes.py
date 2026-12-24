@@ -14,11 +14,11 @@ from field import Ball, Cone, Field, Tube, bone_weights, noise, sides_for, splin
 from imp_shapes import Grown
 from sentinel_shapes import Loft, slab, unit, v
 
-PARENT = {"root": None, "pelvis": "root", "loin": "pelvis", "chest": "loin", "neck_1": "chest", "neck_2": "neck_1", "head": "neck_2", "jaw": "head", "tail_1": "pelvis", "tail_2": "tail_1", "tail_3": "tail_2", "tail_4": "tail_3"}
+PARENT = {"root": None, "pelvis": "root", "loin": "pelvis", "waist": "loin", "chest": "waist", "neck_1": "chest", "neck_2": "neck_1", "head": "neck_2", "jaw": "head", "tail_1": "pelvis", "tail_2": "tail_1", "tail_3": "tail_2", "tail_4": "tail_3"}
 SIDE = {"blade": "chest", "upperarm": "blade", "forearm": "upperarm", "hand": "forearm", "claws": "hand", "thigh": "pelvis", "calf": "thigh", "foot": "calf", "toes": "foot"}
 BONES = (*PARENT, *(f"{name}_{s}" for s in "lr" for name in SIDE))
 #: The bones along the back, from the tail's tip to the skull; each moves what lies between it and the next one towards the head.
-ALONG = ("tail_4", "tail_3", "tail_2", "tail_1", "pelvis", "loin", "chest", "neck_1", "neck_2")
+ALONG = ("tail_4", "tail_3", "tail_2", "tail_1", "pelvis", "loin", "waist", "chest", "neck_1", "neck_2")
 STEP = 0.8
 
 
@@ -267,7 +267,7 @@ def round_the_chest(y, turn, s, out, rows=STARVED):
 def starved():
     """Thin, high on its legs and fast. The hide has torn off between the ribs and one sees the fire inside, from every side; the mouth is split to the breast; four eyes."""
     m = Hound("starved", 35, (-34, -140, -3), (34, 106, 142),
-              {"pelvis": (0, 48, 96), "loin": (0, 22, 101), "chest": (0, -12, 100), "neck_1": (0, -48, 98), "neck_2": (0, -69, 94), "head": (0, -90, 83), "jaw": (0, -90, 76),
+              {"pelvis": (0, 48, 96), "loin": (0, 33, 99.5), "waist": (0, 14, 101.5), "chest": (0, -7, 100.5), "neck_1": (0, -48, 98), "neck_2": (0, -69, 94), "head": (0, -90, 83), "jaw": (0, -90, 76),
                "tail_1": (0, 58, 92), "tail_2": (0, 71, 86), "tail_3": (0, 81, 73), "tail_4": (0, 87, 58)},
               {"blade": (7.5, -30, 112), "upperarm": (12.5, -51, 84), "forearm": (14, -29, 65), "hand": (14.5, -33, 27), "claws": (15, -39, 4.4), "thigh": (9, 50, 90), "calf": (14.5, 31, 65), "foot": (13.5, 67, 35), "toes": (14.5, 62, 4.4)}, (0, 91, 42))
     f, rng = m.flesh, m.rng

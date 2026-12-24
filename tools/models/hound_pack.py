@@ -92,7 +92,7 @@ HEAVY = np.array(((-60, 14, 75, 95, 56), (-46, 22, 77, 106, 49), (-26, 25, 75, 1
 def heavy():
     """Weight in front. The back has burst open over the fire, and the ribs have come through the hide: broken bones, no two alike."""
     m = Hound("heavy", 34, (-56, -128, -3), (56, 114, 138),
-              {"pelvis": (0, 44, 72), "loin": (0, 22, 76), "chest": (0, -14, 86), "neck_1": (0, -44, 88), "neck_2": (0, -60, 83), "head": (0, -76, 77), "jaw": (0, -77, 70),
+              {"pelvis": (0, 44, 72), "loin": (0, 30, 74.5), "waist": (0, 13, 78.5), "chest": (0, -7, 84), "neck_1": (0, -44, 88), "neck_2": (0, -60, 83), "head": (0, -76, 77), "jaw": (0, -77, 70),
                "tail_1": (0, 56, 67), "tail_2": (0, 70, 64), "tail_3": (0, 83, 54), "tail_4": (0, 92, 43)},
               {"blade": (15.5, -30, 101), "upperarm": (21.5, -51, 71), "forearm": (27, -28, 52), "hand": (27.5, -34, 21), "claws": (28, -41, 5.2), "thigh": (12.5, 44, 66), "calf": (19, 27, 47), "foot": (17.5, 59, 26), "toes": (19, 53, 4.7)}, (0, 100, 32))
     f, rng = m.flesh, m.rng
@@ -172,7 +172,7 @@ RAM = np.array(((-64, 17, 74, 94, 54), (-48, 23.5, 77, 104, 48), (-26, 25, 75, 1
 def ram():
     """Neck, shoulders and forehead. Two shoulder muscles stand high beside the backbone, and along it one long tear shows the fire; the horns lie close to the cheeks."""
     m = Hound("ram", 32, (-54, -130, -3), (54, 104, 130),
-              {"pelvis": (0, 42, 68), "loin": (0, 20, 73), "chest": (0, -14, 85), "neck_1": (0, -46, 86), "neck_2": (0, -63, 79), "head": (0, -80, 70), "jaw": (0, -81, 62),
+              {"pelvis": (0, 42, 68), "loin": (0, 28, 71), "waist": (0, 11, 76.5), "chest": (0, -8, 83), "neck_1": (0, -46, 86), "neck_2": (0, -63, 79), "head": (0, -80, 70), "jaw": (0, -81, 62),
                "tail_1": (0, 55, 63), "tail_2": (0, 66, 60), "tail_3": (0, 75, 53), "tail_4": (0, 81, 45)},
               {"blade": (14.5, -31, 104), "upperarm": (22.5, -53, 69), "forearm": (28.5, -30, 50), "hand": (29, -36, 20.5), "claws": (29.5, -43, 5.4), "thigh": (12.5, 42, 62), "calf": (19, 25, 44), "foot": (17.5, 56, 24.5), "toes": (19, 50, 4.7)}, (0, 86, 37))
     f, rng = m.flesh, m.rng
@@ -247,7 +247,7 @@ LONG = np.array(((-62, 7.6, 53, 63, 42), (-48, 11, 54, 72, 35), (-28, 14, 55, 76
 def long():
     """Low, long and thin. Four eyes, and a crest of eight uneven broken spines with fire at their feet."""
     m = Hound("long", 33, (-36, -122, -3), (36, 146, 113),
-              {"pelvis": (0, 46, 62), "loin": (0, 22, 67), "chest": (0, -12, 68), "neck_1": (0, -44, 66), "neck_2": (0, -60, 61), "head": (0, -75, 55), "jaw": (0, -75, 48),
+              {"pelvis": (0, 46, 62), "loin": (0, 31, 65.5), "waist": (0, 13, 67.5), "chest": (0, -7, 68), "neck_1": (0, -44, 66), "neck_2": (0, -60, 61), "head": (0, -75, 55), "jaw": (0, -75, 48),
                "tail_1": (0, 58, 58), "tail_2": (0, 76, 53), "tail_3": (0, 95, 42), "tail_4": (0, 112, 35)},
               {"blade": (9.0, -29, 86), "upperarm": (14, -47, 51), "forearm": (20.5, -23, 41), "hand": (19.5, -33, 19), "claws": (20, -41, 4.4), "thigh": (10, 47, 57), "calf": (19.5, 25, 44), "foot": (16.5, 63, 26), "toes": (17.5, 54, 4.4)}, (0, 136, 43))
     f, rng = m.flesh, m.rng

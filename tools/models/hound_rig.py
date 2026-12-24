@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from hound_shapes import BONES, parent
-from moving import bent_along, limb, turned
+from moving import angles, bent_along, limb, turned
 
 SIDES = (("l", 1), ("r", -1))
 
@@ -19,12 +19,16 @@ class Pose:
     body: tuple = (0.0, 0.0, 0.0)
     lean: tuple = (0.0, 0.0, 0.0)
     loin: tuple = (0.0, 0.0, 0.0)
+    waist: tuple = (0.0, 0.0, 0.0)
     chest: tuple = (0.0, 0.0, 0.0)
     neck: tuple = (0.0, 0.0, 0.0)
     nape: tuple = (0.0, 0.0, 0.0)
     head: tuple = (0.0, 0.0, 0.0)
     jaw: float = 0.0
     tail: tuple = ((0.0, 0.0, 0.0),) * 4
+    #: How far each shoulder blade has slid ahead over the ribs and how far it stands up, in cm.
+    blade_l: tuple = (0.0, 0.0)
+    blade_r: tuple = (0.0, 0.0)
     #: How far each paw stands from where it was built, and how far its heel is raised.
     hand_l: tuple = (0.0, 0.0, 0.0)
     hand_r: tuple = (0.0, 0.0, 0.0)
@@ -52,17 +56,18 @@ def solve(joints, pose: Pose):
     """The place and the turn of every bone: name to (3x3, place)."""
     turn, place = {"root": np.eye(3)}, {"root": np.zeros(3)}
 
-    def hang(name, own):
+    def hang(name, own, slid=(0, 0, 0)):
         above = parent(name)
         turn[name] = turn[above] @ own
-        place[name] = place[above] + turn[above] @ (joints[name] - joints[above])
+        place[name] = place[above] + turn[above] @ (joints[name] - joints[above] + slid)
 
     turn["pelvis"], place["pelvis"] = turned(*pose.lean), joints["pelvis"] + pose.body
-    for name, bend in (("loin", pose.loin), ("chest", pose.chest), ("neck_1", pose.neck), ("neck_2", pose.nape), ("head", pose.head), ("jaw", (pose.jaw, 0, 0)), *((f"tail_{k + 1}", bend) for k, bend in enumerate(pose.tail))):
+    for name, bend in (("loin", pose.loin), ("waist", pose.waist), ("chest", pose.chest), ("neck_1", pose.neck), ("neck_2", pose.nape), ("head", pose.head), ("jaw", (pose.jaw, 0, 0)), *((f"tail_{k + 1}", bend) for k, bend in enumerate(pose.tail))):
         hang(name, turned(*bend))
     for n, (s, _) in enumerate(SIDES):
-        # THE SHOULDER BLADE swings with the leg: that is half of a dog's reach.
-        hang(f"blade_{s}", turned(np.clip(0.42 * getattr(pose, f"hand_{s}")[1], -20, 20), 0, 0))
+        # THE SHOULDER BLADE is bound to the ribs by flesh alone: it swings with the leg, slides and lifts. That is half of a dog's reach.
+        ahead, up = getattr(pose, f"blade_{s}")
+        hang(f"blade_{s}", turned(np.clip(0.42 * getattr(pose, f"hand_{s}")[1], -20, 20), 0, 0), (0, -ahead, up))
         for upper, lower, end, paw, heel, close in (("upperarm", "forearm", "hand", "claws", pose.heels[n], pose.claws[n]), ("thigh", "calf", "foot", "toes", pose.heels[2 + n], pose.claws[2 + n])):
             u, w, e, p = (f"{name}_{s}" for name in (upper, lower, end, paw))
             hang(u, np.eye(3))
@@ -90,6 +95,46 @@ def solve(joints, pose: Pose):
             turn[e] = foot
             hang(p, turned(-min(heel, 45) if heel > 0 else 0, 0, 0) @ turned(close * 0.4, 0, 0))
     return {name: (turn[name], place[name]) for name in BONES}
+
+
+def carried(joints, pose: Pose, hips, chest):
+    """The same pose with hips and chest so high above (below) where they were built: the lean of the hips follows from it. How the back bends stays."""
+    own = {name: turned(*getattr(pose, name)) for name in ("loin", "waist")}
+    way = joints["loin"] - joints["pelvis"] + own["loin"] @ (joints["waist"] - joints["loin"] + own["waist"] @ (joints["chest"] - joints["waist"]))
+    _, y, z = turned(0, pose.lean[1], 0) @ way
+    far, up = np.hypot(y, z), joints["chest"][2] + chest - joints["pelvis"][2] - hips
+    pitch = np.pi - np.arcsin(np.clip(up / far, -1, 1)) - np.arctan2(z, y)
+    return replace(pose, body=(*pose.body[:2], hips), lean=(float(np.degrees((pitch + np.pi) % (2 * np.pi) - np.pi)), *pose.lean[1:]))
+
+
+def neck_of(joints, pose: Pose):
+    """Where the neck begins in a pose, and how long it is to the skull."""
+    return solve(joints, pose)["neck_1"][1], sum(np.linalg.norm(joints[b] - joints[a]) for a, b in (("neck_1", "neck_2"), ("neck_2", "head")))
+
+
+def headed(joints, pose: Pose, place, look=(0.0, 0.0, 0.0)):
+    """The same pose with the skull at a place and looking a way, whatever the chest does: the neck takes it up. A place too far away is reached for."""
+    bones = solve(joints, pose)
+    chest, start = bones["chest"][0], bones["neck_1"][1]
+    rest = joints["neck_2"] - joints["neck_1"], joints["head"] - joints["neck_2"]
+    lower, upper = limb(start, np.asarray(place, float), *rest, bent_along(*rest, np.asarray(place, float) - start))
+    return replace(pose, neck=angles(chest.T @ lower), nape=angles(lower.T @ upper), head=angles(upper.T @ turned(*look)))
+
+
+#: INTO A CURVE: how far each part turns towards the curve and the hips lean into it, in degrees for each 100 degrees a second, and how much later than the head it does (seconds).
+CURVE = {"head": (3.5, 0.0), "nape": (2.0, 0.02), "neck": (2.0, 0.04), "chest": (2.0, 0.07), "waist": (1.5, 0.10), "loin": (1.0, 0.12)}
+LEANS, CURVE_MOST, LEANS_MOST = (3.2, 0.06), 30.0, 8.0
+
+
+def into_a_curve(pose: Pose, rate):
+    """What the game adds while a hound turns. `rate(late)`: how fast it turned so many seconds ago, degrees a second, to its left above nought."""
+    whole = sum(much for much, _ in CURVE.values())
+
+    def by(much, late, most):
+        return float(np.clip(much * rate(late) / 100, -most, most))
+
+    turn = {name: tuple(np.add(getattr(pose, name), (0, 0, by(much, late, CURVE_MOST * much / whole)))) for name, (much, late) in CURVE.items()}
+    return replace(pose, lean=(pose.lean[0], pose.lean[1] + by(*LEANS, LEANS_MOST), pose.lean[2]), **turn)
 
 
 def moved(joints, corners, share, bones):

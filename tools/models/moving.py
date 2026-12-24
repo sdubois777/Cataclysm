@@ -17,6 +17,14 @@ def turned(pitch=0.0, roll=0.0, yaw=0.0):
     return z @ x @ y
 
 
+def angles(turn):
+    """The three numbers from which `turned` makes this matrix. Two sets of numbers make the same one; this gives that with the smaller roll, so that a neck may be drawn back beyond the upright."""
+    pitch, roll, yaw = (float(k) for k in np.degrees((np.arcsin(np.clip(turn[2, 1], -1, 1)), np.arctan2(-turn[2, 0], turn[2, 2]), np.arctan2(-turn[0, 1], turn[1, 1]))))
+    if abs(roll) > 90:
+        pitch, roll, yaw = (180 if pitch > 0 else -180) - pitch, roll - np.copysign(180, roll), yaw - np.copysign(180, yaw)
+    return float(pitch), float(roll), float(yaw)
+
+
 def _unit(way):
     return way / np.linalg.norm(way)
 
@@ -83,6 +91,11 @@ def through(times, values, t):
             rate[n] = np.where(a * b > 0, (w1 + w2) / (w1 / a + w2 / b), 0.0)
     h, q = wide[k], (t - times[k]) / wide[k]
     return ((1 + 2 * q) * (1 - q) ** 2 * values[k] + q * (1 - q) ** 2 * h * rate[k] + q * q * (3 - 2 * q) * values[k + 1] + q * q * (q - 1) * h * rate[k + 1])
+
+
+def circle(keys, share):
+    """The same soft line for a movement that goes round: `keys` are (share of the round, value), in order. So a landing can be short and hard and a flight long; a sine cannot."""
+    return float(through([k + n for n in (-1, 0, 1) for k, _ in keys], [(v,) for _ in range(3) for _, v in keys], share % 1.0)[0])
 
 
 def stepping(share, lands, reach, under, high, distance):
