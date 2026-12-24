@@ -72,7 +72,9 @@ namespace CataclysmEarnedBossSaveTest
 	{
 		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
 		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
-		Run->Begin(/* Seed */ 11, ECataclysmSurgeMode::Static, /* LethalityRung */ 0, /* DifficultyTier */ 1);
+		// DEMONIC, because its Quest dungeons take off two of its ordinary dungeons below: the one cleared before them and the
+		// one cleared after. Which Cataclysm a seed draws is not this test's to rely on.
+		CataclysmTestRun::BeginFacing(*Run, {ECataclysmType::Demonic}, /* Seed */ 11);
 		Run->AdvanceDays(4);
 
 		ClearOrdinary(*Run, ECataclysmType::Demonic, ECataclysmDungeonSubType::Siege);

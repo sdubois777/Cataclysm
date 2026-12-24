@@ -3106,7 +3106,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		PlaceTheChasms();
 
 		// AND FUNEREAL PROCESSION'S BEARERS AND COFFIN, those that are left, AFTER EVERYTHING THAT CLOSES A CELL: its way is
-		// chosen round the statues and the chasms. Issue #3025.
+		// chosen round the statues, the chasms and the things that are as wide as they look. Issue #3025. Those are kept as
+		// they stand now, so a floor loaded after one of them was broken has the way it had.
+		CellsTakenBeforeTheWays = FCataclysmPlacedThingRoom::CellsTakenOn(*CurrentFloor);
 		PlaceTheProcession();
 
 		// AND SUPPLY LINES' WAGON, for the same reason.
@@ -14366,6 +14368,10 @@ FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanForTheProcession(TSet<FIntPoi
 	{
 		Plan.Fill(Cell);
 	}
+	for (const FIntPoint& Cell : CellsTakenBeforeTheWays)
+	{
+		Plan.Fill(Cell);
+	}
 	return Plan;
 }
 
@@ -14513,6 +14519,29 @@ void ACataclysmDungeonGameMode::ShowTheProcessionOnThePanel()
 ACataclysmSupplyWagon* ACataclysmDungeonGameMode::SupplyWagonNow() const
 {
 	return SupplyWagon.Get();
+}
+
+bool ACataclysmDungeonGameMode::AWayIsYetToBePlanned() const
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	return bPlacingTheFloorsObjects
+		&& (FloorBrief.Modifiers.Contains(FName(Effects::FunerealProcessionKey))
+			|| FloorBrief.Modifiers.Contains(FName(Effects::SupplyLinesKey)));
+}
+
+float ACataclysmDungeonGameMode::NearestToAWayAheadCm(const FVector& Where) const
+{
+	// WHILE A NEW FLOOR'S THINGS ARE PLACED THESE TWO ARE STILL THE LAST FLOOR'S, or none.
+	float Nearest = TNumericLimits<float>::Max();
+	if (const ACataclysmFunerealProcession* Procession = FunerealProcession.Get(); Procession && !bPlacingTheFloorsObjects)
+	{
+		Nearest = Procession->NearestToTheirWayCm(Where);
+	}
+	if (const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get(); Wagon && !bPlacingTheFloorsObjects)
+	{
+		Nearest = FMath::Min(Nearest, Wagon->NearestToItsWayCm(Where));
+	}
+	return Nearest;
 }
 
 float ACataclysmDungeonGameMode::SupplyWagonHealthNow() const

@@ -14431,6 +14431,13 @@ bool UCataclysmMovementSkill::StaysWhereARowPutIt(const AActor* Target) const
 	{
 		return true;
 	}
+	// A CHARGE THAT CARRIES ITS ENEMY ON LEAVES A BOSS WHERE IT STANDS, though the Boss walked on while the charge ran: "a boss
+	// ... stops the run as before and is nailed where it stands" (2026-12-23). A killed enemy is taken along as before.
+	if (Target && Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies && Params.MaxTargets > 0
+		&& !UCataclysmSkillEffects::IsDead(Target) && !MayBeCarriedOn(Target))
+	{
+		return true;
+	}
 	return Target && Params.MovementMode == ECataclysmMovementMode::Leap
 		&& EnemiesCarried.ContainsByPredicate([Target](const TWeakObjectPtr<AActor>& Each) { return Each.Get() == Target; });
 }

@@ -755,6 +755,10 @@ War Banner, the three Battlefield Relics and the Portal.
 - **On the Void's town and War's battlefield that holds for every single way**, though another leads on: each of the three over a trench, each bridge and
   each street. The coordinating session, 2026-12-23. Nothing solid stands on the ground kept free for a squad either. On every other floor one of two
   ways may still be closed, and obstacles that a rule raises in a fight may close one of several ways on every floor.
+- **Nothing solid stands in the way of the wagon of Supply Lines or of Funereal Procession.** The coordinating session, 2026-12-23. A floor's things are
+  placed first and the two ways are planned after them, so the ways lead round the things. On a floor with one of these two modifiers no thing narrows a
+  way two cells across that is the only one, because six bearers side by side need both cells. A thing that is placed later keeps off what is left of
+  the two ways. A broken thing does not change them, so a loaded floor has the way its saved distance belongs to.
 - **Nothing moves what a modifier or a boss sets down**: no push, pull, drag, knockdown or exchange of places, whether it has its model yet or not, so
   that a player need not know which has one. It does not count as a moved enemy. Exceptions are only things whose own words say that they walk or are
   carried; none of the eighteen kinds that exist today does.

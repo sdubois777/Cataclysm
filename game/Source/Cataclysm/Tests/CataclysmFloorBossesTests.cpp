@@ -637,8 +637,12 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossChargesAnewTest, "Cataclysm.FloorBo
 	{
 		return false;
 	}
-	double Bearing = 0.0;
-	Fight.PutThePlayer(Bearing, 900.0);
+	// EACH TIME 8 m FROM WHERE IT NOW STANDS, 40 degrees beside the line to the middle. A charge runs its whole 12 m, past the
+	// player, and it begins the next from 12 m at most, so a place measured from the middle can lie too far from it.
+	constexpr double Apart = 800.0;
+	FVector Place = Fight.Room.At(0.0, Apart, 0.0);
+	const auto StandThePlayerThere = [&] { Fight.Player->SetActorLocation(FNexusFight::Standing(*Fight.Player, Place)); };
+	StandThePlayerThere();
 	WoundTo(Boss, 0.45f);
 	int32 Charges = 0;
 	bool bWasCharging = false;
@@ -659,12 +663,14 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossChargesAnewTest, "Cataclysm.FloorBo
 			const FVector Went = (Boss->GetActorLocation() - From).GetSafeNormal2D();
 			TestTrue(FString::Printf(TEXT("**charge %d goes for where the player now is** (cosine %.3f)"), Charges,
 									 FVector::DotProduct(Went, Toward)), FVector::DotProduct(Went, Toward) > 0.98);
-			Bearing += 120.0;
+			const FVector ToTheMiddle = (Fight.Room.Floor->GetActorLocation() - Boss->GetActorLocation()).GetSafeNormal2D();
+			Place = Boss->GetActorLocation() + ToTheMiddle.RotateAngleAxis(40.0, FVector::UpVector) * Apart;
+			Place.Z = Fight.Room.At(0.0, 0.0, 0.0).Z;
 		}
 		bWasCharging = Boss->IsCharging();
 		if (!bWasCharging)
 		{
-			Fight.PutThePlayer(Bearing, 900.0);
+			StandThePlayerThere();
 		}
 		FaceThePlayer(Fight, Boss);
 	};
