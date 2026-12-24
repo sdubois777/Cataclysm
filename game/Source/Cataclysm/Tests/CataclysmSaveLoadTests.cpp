@@ -16024,7 +16024,9 @@ bool FCataclysmSaveLoadBloodAltarTest::RunTest(const FString&)
 						TestEqual(TEXT("as full as it was"), Altar->Look->Progress(),
 								  static_cast<float>(Deaths) / Effects::BloodAltarDeathsToCeiling, 0.001f);
 						TestTrue(TEXT("at once"), Altar->Look->HasSettled());
-						TestEqual(TEXT("and brimful only when it was"), Altar->Look->PartMesh(2)->IsVisible(),
+						// A PART IS MADE WHEN IT IS FIRST SEEN, so the pool to the brim is not there at half, with or without the models.
+						const auto* const Brim = Altar->Look->PartMesh(2);
+						TestEqual(TEXT("and brimful only when it was"), Brim && Brim->IsVisible(),
 								  Deaths == Effects::BloodAltarDeathsToCeiling);
 					}
 				});

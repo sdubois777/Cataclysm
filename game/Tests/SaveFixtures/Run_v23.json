@@ -172,6 +172,7 @@
 				"SoulChainsGate": 1,
 				"FloorSection": 1,
 				"bIsPlaguebearer": true,
+				"InfernalSealQuarter": 3,
 				"bQuarantineReleased": false,
 				"FamishedDropsEaten": 2,
 				"FamishedHealthAdded": 37.5,
@@ -249,6 +250,7 @@
 				"SoulChainsGate": -1,
 				"FloorSection": -1,
 				"bIsPlaguebearer": false,
+				"InfernalSealQuarter": 0,
 				"bQuarantineReleased": true,
 				"FamishedDropsEaten": 0,
 				"FamishedHealthAdded": 0,
@@ -510,6 +512,9 @@
 			],
 			"bPlagueConvergenceBegun": true,
 			"PlagueConvergenceStacks": 3,
+			"BloodAltarDeaths": 17,
+			"BloodGatesSlain": 9,
+			"InfernalSealBearers": 4,
 			"InfectionBloomPatchPoints": [
 				{
 					"X": 400.5,
