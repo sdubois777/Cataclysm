@@ -1,5 +1,6 @@
-"""The clips of Death's servants (`tools/own_bodies_death.py`), on a body of straight limbs in the measures of the player's skeleton."""
+"""The clips of Death's servants (`tools/own_bodies_death.py`), on the player's skeleton."""
 import csv
+import json
 import math
 import re
 import sys
@@ -14,7 +15,7 @@ import own_movements as own  # noqa: E402
 
 STRAIGHT = (0.0, 0.0, 0.0, 1.0)
 #: The Bone Reaper is pulled up on its scythe joint after joint, the feet last.
-COMES_OUT_UNTIL = {"AS_BoneReaper_Rises": 1.06}
+COMES_OUT_UNTIL = {"AS_BoneReaper_Rises": 1.06, "AS_SkeletalMage_Rises": 0.62}
 WALKS = sorted(name for name, clip in dead.CLIPS.items() if "walk" in clip)
 FALLS = sorted(name for name, clip in dead.CLIPS.items() if "pieces" in clip)
 KEYED = sorted(name for name, clip in dead.CLIPS.items() if "keys" in clip)
@@ -22,23 +23,10 @@ WHOLE = sorted(set(dead.CLIPS) - set(FALLS))
 
 
 def body():
-    """The rest pose: arms half out, and each bone's parent. The left forearm lies along (1, 0, 0) of its own, as the skeleton has it."""
-    places = {"root": (0, 0, 0), "pelvis": (0, 2.3, 95.9), "neck_01": (0, -1.6, 152.8), "head": (0, 0.7, 162.6)}
-    parents = {"root": None, "pelvis": "root", "neck_01": "spine_05", "head": "neck_01"}
-    for n, bone in enumerate(own.SPINE):
-        places[bone] = (0, 2, 99.6 + 10.4 * n)
-        parents[bone] = own.SPINE[n - 1] if n else "pelvis"
-    for side, x in (("l", 1), ("r", -1)):
-        for bone, place, parent in (("clavicle", (1.4, -1.7, 146.3), "spine_05"), ("upperarm", (19, -2.6, 143.6), "clavicle"),
-                                    ("lowerarm", (35, -1.9, 120.9), "upperarm"), ("hand", (47.8, 15.7, 104.5), "lowerarm"),
-                                    ("thigh", (10, 2.5, 93.5), "pelvis"), ("calf", (12.3, 4.6, 50.3), "thigh"), ("foot", (14.1, -1, 8.2), "calf"),
-                                    ("ball", (15.8, 13.9, 0.8), "foot")):
-            places[f"{bone}_{side}"] = (x * place[0], place[1], place[2])
-            parents[f"{bone}_{side}"] = parent if parent in ("spine_05", "pelvis") else f"{parent}_{side}"
-    base = {bone: (tuple(map(float, place)), STRAIGHT) for bone, place in places.items()}
-    along = own.less(base["hand_l"][0], base["lowerarm_l"][0])
-    base["lowerarm_l"] = (base["lowerarm_l"][0], own.from_to((1.0, 0.0, 0.0), along))
-    return base, parents
+    """The player's skeleton at rest without its fingers, read out of the editor: where each bone is and how it is turned, and each bone's parent."""
+    bones = json.loads((Path(__file__).parent / "player_skeleton_at_rest.json").read_text(encoding="utf-8"))
+    base = {"root": ((0.0, 0.0, 0.0), STRAIGHT)} | {name: (tuple(bone["at"]), tuple(bone["turned"])) for name, bone in bones.items()}
+    return base, {"root": None} | {name: bone["parent"] for name, bone in bones.items()}
 
 
 BASE, PARENTS = body()
@@ -182,31 +170,51 @@ def test_the_guard_strikes_forward_of_itself_and_is_still_after_it():
 @pytest.mark.parametrize("name", ["AS_BarrowGuard_Waits", "AS_BarrowGuard_Runs"])
 def test_the_stone_stays_before_the_guard(name):
     for second, at in pictures(name, 30):
-        turns = at["lowerarm_l"][1]
+        turns = dead.stone_turns(at, BASE)
         assert own.turned(turns, dead.STONE_LOOKS)[1] > 0.93, second
         assert own.turned(turns, dead.STONE_CROWN)[2] > 0.93, second
 
 
 @pytest.mark.parametrize("name", [name for name in WHOLE if "_BarrowGuard_" in name])
 def test_the_stone_never_goes_through_the_skull(name):
-    """The skull with its helmet is a ball of 10.5 cm; the stone is 6 cm thick and its inner side 4.8 cm from the forearm."""
+    """The skull with its helmet is a ball of 10.5 cm; the stone's inner side is 6.3 cm from the forearm."""
     for second, at in pictures(name):
-        (place, turns), (elbow, forearm) = at["head"], at["lowerarm_l"]
+        (place, turns), elbow, forearm = at["head"], at["lowerarm_l"][0], dead.stone_turns(at, BASE)
         skull = own.add(place, own.turned(turns, own.turned(own.back(BASE["head"][1]), (0.0, 2.2, 8.4))))
         looks, crown, along = (own.turned(forearm, way) for way in (dead.STONE_LOOKS, dead.STONE_CROWN, (1.0, 0.0, 0.0)))
-        inner = own.add(own.times(own.add(elbow, at["hand_l"][0]), 0.5), own.times(looks, 4.8))
+        inner = own.add(own.times(own.add(elbow, at["hand_l"][0]), 0.5), own.times(looks, dead.STONE_BEFORE - dead.STONE_THICK / 2.0))
         x, y, z = (own.dot(own.less(skull, inner), way) for way in (along, crown, looks))
-        away = (max(abs(x) - 29.0, 0.0), max(y - 44.0, -25.0 - y, 0.0), max(abs(z - 3.0) - 3.0, 0.0))
+        away = (max(abs(x) - 29.0, 0.0), max(y - 44.0, -25.0 - y, 0.0), max(abs(z - dead.STONE_THICK / 2.0) - dead.STONE_THICK / 2.0, 0.0))
         assert own.size(away) > 10.5, f"{name} at {second:.2f}: {10.5 - own.size(away):.1f} cm deep"
+
+
+@pytest.mark.parametrize("name", [name for name in WHOLE if "_BarrowGuard_" in name])
+def test_the_stone_goes_through_none_of_the_guards_plates(name):
+    """`barrow_guard_plates.json` holds the outermost points of the shoulder plates, the breastplate and the helmet as they were built on 2026-12-23, each in the
+    space of the bones it hangs on, with the share of each bone."""
+    plates = json.loads((Path(__file__).parent / "barrow_guard_plates.json").read_text(encoding="utf-8"))
+    for second, at in pictures(name, 30):
+        turns = dead.stone_turns(at, BASE)
+        looks, crown, along = (own.turned(turns, way) for way in (dead.STONE_LOOKS, dead.STONE_CROWN, (1.0, 0.0, 0.0)))
+        middle = own.add(own.times(own.add(at["lowerarm_l"][0], at["hand_l"][0]), 0.5), own.times(looks, dead.STONE_BEFORE))
+        for plate, bones in plates.items():
+            for number in range(len(next(iter(bones.values()))["points"])):
+                point = (0.0, 0.0, 0.0)
+                for bone, hangs in bones.items():
+                    there = own.add(at[bone][0], own.turned(at[bone][1], hangs["points"][number]))
+                    point = own.add(point, own.times(there, hangs["share"]))
+                x, y, z = (own.dot(own.less(point, middle), way) for way in (along, crown, looks))
+                away = max(abs(x) - 29.0, y - 38.0, -37.0 - y, abs(z) - dead.STONE_THICK / 2.0)
+                assert away > 1.0, f"at {second:.2f}: the {plate} plate is {away:.1f} cm from the stone"
 
 
 def test_the_lid_is_the_first_thing_out_of_the_floor_and_lies_flat():
     at = dead.pose(BASE, PARENTS, "AS_BarrowGuard_Rises", 0.0)
     assert max(place[2] for bone, (place, _) in at.items() if bone != "root") < 0.0
-    assert max(corner[2] for corner in dead.shield_of(at)) < 0.0
+    assert max(corner[2] for corner in dead.shield_of(at, BASE)) < 0.0
     at = dead.pose(BASE, PARENTS, "AS_BarrowGuard_Rises", 0.2)
-    assert own.turned(at["lowerarm_l"][1], dead.STONE_LOOKS)[2] > 0.98
-    assert min(corner[2] for corner in dead.shield_of(at)) > at["head"][0][2]
+    assert own.turned(dead.stone_turns(at, BASE), dead.STONE_LOOKS)[2] > 0.98
+    assert min(corner[2] for corner in dead.shield_of(at, BASE)) > at["head"][0][2]
 
 
 @pytest.mark.parametrize("name", FALLS)
@@ -216,7 +224,7 @@ def test_a_body_comes_to_pieces_that_part_and_are_all_in_the_floor_at_the_end(na
     for first, piece in clip["pieces"].items():
         # THE STONE MAY STILL BE FALLING FLAT.
         assert lies[first][0][2] < piece["lies"] + 6.0, first
-    parted = [first for first in clip["pieces"] if PARENTS[first] != "root" and first in PARENTS
+    parted = [first for first in clip["pieces"] if PARENTS.get(first, "root") != "root"
               and abs(dead.far(lies[first][0], lies[PARENTS[first]][0]) - dead.far(BASE[first][0], BASE[PARENTS[first]][0])) > 5.0]
     assert len(parted) >= len(clip["pieces"]) // 2, parted
     end = dead.pose(BASE, PARENTS, name, clip["seconds"])
@@ -266,16 +274,63 @@ def test_the_husk_falls_on_what_is_within_its_reach():
     assert min(claw[1] + 17.0 for claw in claws) * big > 200.0 - 34.0, claws
 
 
-def test_nothing_above_the_mages_hips_moves_while_it_walks_but_the_skull():
-    seen = [at for _, at in pictures("AS_SkeletalMage_Walks", 30)]
-    for bone in ("spine_05", "upperarm_l", "upperarm_r", "hand_l", "hand_r"):
-        assert max(dead.far(at[bone][0], seen[0][bone][0]) for at in seen) < 5.0, bone
+def staff(at):
+    """The lower end of the Mage's staff, where the hand goes round it, and the light in its head."""
+    place, faces = at[dead.WEAPON_BONE]
+    grip = own.add(place, own.turned(faces, dead.STAFF_GRIP))
+    return own.less(grip, own.times(own.unit(own.turned(faces, dead.SWORD)), dead.STAFF_BELOW)), grip, own.add(place, own.turned(faces, dead.STAFF_LIGHT))
 
 
-def test_the_mages_skull_is_thrown_forward_and_it_stays_bent():
+@pytest.mark.parametrize("name", [name for name in WHOLE if "SkeletalMage" in name])
+def test_the_mages_hand_never_leaves_the_staff(name):
+    for second, at in pictures(name, 30):
+        held = own.add(at["hand_r"][0], own.turned(at["hand_r"][1], dead.STAFF_GRIP))
+        assert dead.far(held, staff(at)[1]) < 0.5, f"at {second:.2f}"
+
+
+def test_the_mage_leans_on_a_staff_that_does_not_move():
+    seen = [at for _, at in pictures("AS_SkeletalMage_Waits", 30)]
+    first = staff(seen[0])
+    assert abs(first[0][2]) < 0.5
+    assert max(dead.far(one, other) for at in seen for one, other in zip(staff(at), first, strict=True)) < 0.1
+    # HIS WEIGHT SLIPS ONTO IT ONCE: the whole chest drops.
+    assert max(at["spine_05"][0][2] for at in seen) - min(at["spine_05"][0][2] for at in seen) > 6.0
+
+
+def test_the_mage_sets_the_staff_down_once_in_two_steps_and_walks_past_it():
+    name, pace, plant = "AS_SkeletalMage_Walks", dead.pace_of("SkeletalMage"), dead.MAGE_WALKS["staff"]
+    where = [staff(dead.pose(BASE, PARENTS, name, plant["down"] + plant["stays"] * step / 8.0))[0] for step in range(9)]
+    stood = [(foot[0], foot[1] + pace * plant["stays"] * step / 8.0) for step, foot in enumerate(where)]
+    assert max(abs(foot[2]) for foot in where) < 0.1
+    assert max(math.dist(one, stood[0]) for one in stood) < 0.1
+    # AND IT IS OFF THE FLOOR while it is swung ahead, and never under it.
+    heights = [staff(at)[0][2] for _, at in pictures(name)]
+    assert max(heights) > 8.0 and min(heights) > -0.1
+
+
+def test_the_mage_tears_the_staff_off_the_floor_and_thrusts_its_head_forward():
     name = "AS_SkeletalMage_Throws"
-    before, thrown, held = (dead.pose(BASE, PARENTS, name, second)["head"][0] for second in (0.5, dead.CLIPS[name]["strike"], 0.85))
-    assert thrown[1] - before[1] > 50.0 and held[1] >= thrown[1], (before, thrown, held)
+    pulls, back, thrown = (staff(dead.pose(BASE, PARENTS, name, second)) for second in (0.16, 0.5, dead.CLIPS[name]["strike"]))
+    assert abs(pulls[0][2]) < 0.5 and back[0][2] > 30.0
+    assert back[2][1] < -20.0 and thrown[2][1] > 120.0, (back, thrown)
+
+
+def test_the_head_of_the_mages_staff_comes_out_first():
+    first = {}
+    for second, at in pictures("AS_SkeletalMage_Rises"):
+        for what, height in (("light", staff(at)[2][2]), ("skull", at["head"][0][2]), ("hips", at["pelvis"][0][2]), ("feet", min(at["foot_l"][0][2], at["foot_r"][0][2]))):
+            if height > 0.0:
+                first.setdefault(what, second)
+    assert first["light"] < first["skull"] - 0.04 and first["skull"] < first["hips"] - 0.1 and first["hips"] < first["feet"], first
+
+
+def test_the_mages_staff_topples_beside_him():
+    clip = dead.CLIPS["AS_SkeletalMage_FallsApart"]
+    lies = dead.pose(BASE, PARENTS, "AS_SkeletalMage_FallsApart", clip["sinks_from"])
+    foot, _, light = staff(lies)
+    assert -6.0 < foot[2] < 14.0 and -6.0 < light[2] < 22.0, (foot, light)
+    # BESIDE, NOT ACROSS: the whole of it is farther to the right than the hips.
+    assert max(foot[0], light[0]) < lies["pelvis"][0][0] - 15.0, (foot, light)
 
 
 #: The side of the scythe's blade, in the space of the hand: it is tilted by 40 degrees in its shaft.
@@ -286,7 +341,7 @@ TO_THE_BLADE = 98.0
 
 def scythe(at):
     """Where the blade of a picture begins and ends."""
-    hand, turn = at["hand_r"]
+    hand, turn = at[dead.WEAPON_BONE]
     root = own.add(own.add(hand, own.turned(turn, dead.GRIP)), own.times(own.turned(turn, dead.SHAFT), TO_THE_BLADE))
     return root, own.add(root, own.times(own.turned(turn, dead.BLADE), dead.BLADE_LONG))
 
@@ -294,7 +349,7 @@ def scythe(at):
 @pytest.mark.parametrize("name", ["AS_BoneReaper_Waits", "AS_BoneReaper_Strides"])
 def test_the_scythe_shows_its_flat_side_to_the_camera_above(name):
     for second, at in pictures(name, 30):
-        assert abs(own.turned(at["hand_r"][1], SIDE_OF_THE_BLADE)[2]) > 0.9, f"at {second:.2f}"
+        assert abs(own.turned(at[dead.WEAPON_BONE][1], SIDE_OF_THE_BLADE)[2]) > 0.9, f"at {second:.2f}"
 
 
 def test_the_blade_of_the_scythe_comes_out_first():
@@ -312,8 +367,9 @@ def test_the_reaper_mows_from_right_to_left_at_the_height_of_the_belly_and_the_b
     behind, blow, over = (scythe(dead.pose(BASE, PARENTS, name, second)) for second in (0.7, dead.CLIPS[name]["strike"], 1.0))
     assert behind[0][0] * big < -120.0 and over[0][0] * big > 120.0
     # The game measures its reach of 250 cm from middle to middle, and the enemy is about 35 cm to its front.
-    # AND THE CAMERA ABOVE SEES THE BROAD SIDE OF THE BLADE THEN.
-    assert abs(own.turned(dead.pose(BASE, PARENTS, name, dead.CLIPS[name]["strike"])["hand_r"][1], SIDE_OF_THE_BLADE)[2]) > 0.9
+    # AND THE CAMERA ABOVE SEES THE BROAD SIDE OF THE BLADE. Flatter than this a wrist cannot lay it in the moment of the blow.
+    for second in (0.75, dead.CLIPS[name]["strike"], 1.0):
+        assert abs(own.turned(dead.pose(BASE, PARENTS, name, second)[dead.WEAPON_BONE][1], SIDE_OF_THE_BLADE)[2]) > 0.8, second
     assert 215.0 < blow[0][1] * big < 290.0 and blow[0][0] < 0.0 < blow[1][0]
     heights = [scythe(at)[0][2] * big for second, at in pictures(name) if 0.7 <= second <= 0.96]
     assert max(heights) - min(heights) < 15.0 and 105.0 < min(heights) and max(heights) < 130.0
@@ -340,6 +396,59 @@ def test_the_husk_shows_the_camera_above_its_skull_its_spine_and_its_hands():
         assert neck[1] > hips[1] + 25.0 and all(at[f"hand_{side}"][0][1] > neck[1] + 10.0 for side in "lr"), f"at {second:.2f}"
 
 
+def arm_of(at, side):
+    """One arm as a real one is seen: how far the forearm is rolled from where the elbow's pin leaves it, how far the wrist is bent, and how far the hand is still turned
+    against the forearm, all in degrees. THE THREE PLACES of shoulder, elbow and wrist say how the pin lies; the bones' own turns say the rest."""
+    upper, lower, hand = (f"{bone}_{side}" for bone in ("upperarm", "lowerarm", "hand"))
+    along = own.unit(own.less(at[hand][0], at[lower][0]))
+    was = own.unit(own.less(BASE[hand][0], BASE[lower][0]))
+    pin = dead.hinge_of(BASE[upper][0], BASE[lower][0], BASE[hand][0])
+    # THE RADIUS SAYS THE ROLL: the ulna goes with the elbow's pin (`hinge_the_elbow`).
+    forearm, wrist = (own.after(at[bone][1], own.back(BASE[bone][1])) for bone in (f"lowerarm_twist_01_{side}", hand))
+    points = own.turned(wrist, was)
+    bend = math.degrees(math.atan2(own.size(own.cross(points, along)), own.dot(points, along)))
+    level = own.after(own.from_to(points, along), wrist)
+    straight = own.size(own.cross(own.less(at[lower][0], at[upper][0]), along)) < 2.0
+    rolls = 0.0 if straight else own.angle_about(along, dead.hinge_of(*(at[bone][0] for bone in (upper, lower, hand))), own.turned(forearm, pin))
+    return rolls, bend, abs(own.angle_about(along, own.turned(forearm, pin), own.turned(level, pin)))
+
+
+@pytest.mark.parametrize("name", WHOLE)
+def test_no_arm_does_what_a_real_one_cannot(name):
+    """Real bones hang on these joints. A forearm rolls 85 degrees to a side, a wrist bends by about 80, and what is left between the two would tear them apart. WHAT IS
+    STILL UNDER THE FLOOR IS SEEN BY NOBODY."""
+    for second, at in pictures(name, 30):
+        for side in "lr":
+            if max(at[f"lowerarm_{side}"][0][2], at[f"hand_{side}"][0][2]) > 0.0:
+                rolls, bend, torn = arm_of(at, side)
+                assert abs(rolls) < 86.0 and bend < 81.0 and torn < 30.0, f"at {second:.2f}: {side}: rolled {rolls:.0f}, bent {bend:.0f}, torn {torn:.0f}"
+
+
+@pytest.mark.parametrize("name", [name for name in WHOLE if "_BoneReaper_" in name])
+def test_the_reapers_hands_are_on_the_shaft(name):
+    held = 0
+    for second, at in pictures(name, 30):
+        place, faces = at[dead.WEAPON_BONE]
+        grip, shaft = own.add(place, own.turned(faces, dead.GRIP)), own.unit(own.turned(faces, dead.SHAFT))
+        # UNDER THE FLOOR ITS HAND IS NOT SEEN.
+        if at["lowerarm_r"][0][2] > 0.0:
+            assert dead.far(own.add(at["hand_r"][0], own.turned(at["hand_r"][1], dead.GRIP)), grip) < 2.5, f"at {second:.2f}"
+        if 0.47 < second < 1.32 and name.endswith("_Strikes"):
+            left = own.less(own.add(at["hand_l"][0], own.turned(at["hand_l"][1], own.times(dead.GRIP, -1.0))), grip)
+            assert own.size(own.across(left, shaft)) < 2.5, f"the left one at {second:.2f}"
+            held += 1
+    assert held > 20 or not name.endswith("_Strikes")
+
+
+@pytest.mark.parametrize("name", sorted(dead.SWUNG))
+def test_a_stored_arm_covers_its_clip_and_ends_in_the_stance(name):
+    clip = dead.CLIPS[name]
+    arm = dead.SWUNG[name]["r"]
+    assert len(arm["fingers"]) == len(arm["elbow"])
+    assert arm["from"] + arm["every"] * (len(arm["fingers"]) - 1) == pytest.approx(clip["seconds"])
+    same(dead.pose(BASE, PARENTS, f"AS_{clip['body']}_Waits", 0.0), dead.pose(BASE, PARENTS, name, clip["seconds"]), 0.1)
+
+
 def test_the_reaper_stands_still_before_it_mows():
     far = [scythe(dead.pose(BASE, PARENTS, "AS_BoneReaper_Strikes", second))[0] for second in (0.55, 0.65, 0.75)]
     assert max(dead.far(one, other) for one in far for other in far) < 16.0
@@ -350,8 +459,6 @@ def test_the_reaper_stands_still_before_it_mows():
 # --------------------------------------------------------------------------------------------------------------------
 REPOSITORY = Path(__file__).resolve().parents[2]
 WALKING = {"BarrowGuard": "Runs", "Husk": "Lurches", "BoneReaper": "Strides", "SkeletalMage": "Walks"}
-#: The opening of the mouth in the mesh of the Skeletal Mage at rest: across, forward, up.
-MOUTH_AT_REST = (0.0, 9.363, 161.475)
 
 
 def row_of(servant):
@@ -388,10 +495,9 @@ def test_the_feet_of_all_four_keep_to_the_floor_at_the_games_own_pace():
     assert all(row_of(servant).count(".WalkMadeCmPerSecond = FeetCmPerSecond") == 1 for servant in dead.HEIGHTS)
 
 
-def test_the_mages_bolt_leaves_from_its_mouth():
+def test_the_mages_bolt_leaves_from_the_light_in_the_staff():
     said = re.search(r"\.ThrowsFrom = FVector\((-?[\d.]+)f, (-?[\d.]+)f, (-?[\d.]+)f\)", row_of("SkeletalMage"))
     forward, across, up = map(float, said.groups())
-    head = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Throws", dead.CLIPS["AS_SkeletalMage_Throws"]["strike"])["head"]
-    mouth = own.add(head[0], own.turned(head[1], own.less(MOUTH_AT_REST, BASE["head"][0])))
+    light = staff(dead.pose(BASE, PARENTS, "AS_SkeletalMage_Throws", dead.CLIPS["AS_SkeletalMage_Throws"]["strike"]))[2]
     size = dead.HEIGHTS["SkeletalMage"] / 180.0
-    assert dead.far((-across, forward, up), tuple(size * one for one in mouth)) < 5.0
+    assert dead.far((-across, forward, up), tuple(size * one for one in light)) < 5.0

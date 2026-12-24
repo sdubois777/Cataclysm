@@ -12,7 +12,9 @@ with a jolt. They are slow into a blow and still after it. No two steps of a wal
 """
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 from own_movements import SPINE, TO_THE_LEFT, Body, across, add, after, angle_about, back, between, cross, dot, from_to, less, size, times, turn, turned, unit
 
@@ -26,11 +28,27 @@ WALKS_CM_PER_SECOND = 440.0
 #: skeleton and `barrow_guard` in `tools/models/death_servant_shapes.py`. The forearm itself runs along (1, 0, 0).
 SWORD, GRIP, SWORD_LONG = (-0.1905, -0.1231, 0.9739), (-10.893, 2.655, 3.325), 75.0
 STONE_LOOKS, STONE_CROWN = (0.0, 0.2690, 0.9631), (0.0, 0.9631, -0.2690)
+#: How far the middle of the stone is before the forearm, and how thick the stone is.
+STONE_BEFORE, STONE_THICK = 9.05, 5.5
 #: THE BONE REAPER'S SCYTHE hangs on its right hand by the same grip: which way its shaft runs to the blade, and how much of it is on either side
 #: of the grip; which way the blade goes from the end of it, and how far. The way of the right hand's fingers and its palm. THE LEFT HAND'S OWN
 #: DIRECTIONS ARE THE OPPOSITE ones of all of these.
 SHAFT, SHAFT_LONG, SHAFT_BELOW, BLADE, BLADE_LONG = SWORD, 101.0, 58.0, (-0.9763, -0.0800, -0.2011), 74.0
+#: THE SKELETAL MAGE'S STAFF, a spine with the pelvis on top, seen from the right hand: where the hand goes round it, how much of it is below that, and the light
+#: between the wings of the pelvis, where the bolt leaves. It points as the sword does. Measured by the session that builds the body, 2026-12-23.
+STAFF_GRIP, STAFF_BELOW, STAFF_LIGHT = (-8.9, 1.9, 3.3), 109.4, (-26.5, -12.1, 96.7)
+#: The Barrow Guard's sword lies there too: at `GRIP`, where the scythe is held, the bones of two fingers would run through it.
+SWORD_GRIP = STAFF_GRIP
 FINGERS, PALM = (-0.9943, -0.1051, 0.0177), (-0.1027, 0.9891, 0.1050)
+
+#: WHERE A LONG WEAPON HANGS. At rest this bone lies exactly on the right hand, so a weapon has the same place seen from either.
+WEAPON_BONE = "ik_hand_gun"
+#: How far a forearm rolls to each side, in degrees, from where the bent elbow leaves it. A living one goes about as far.
+MOST_ROLL = 85.0
+#: THE ARMS OF THE CLIPS IN WHICH A WEAPON IS SWUNG. `hold` finds an easy arm for one moment, but in a swing the easy arm of one moment is far from that of the next, and
+#: the arm would leap. So for these clips a search over every turn of the hand round the weapon and every place of the elbow has found the smoothest way through that keeps
+#: the forearm's roll and the wrist's bend small. {clip: {side: {"from": second, "every": seconds, "fingers": [way], "elbow": [way]}}}
+SWUNG = json.loads((Path(__file__).resolve().parent / "own_bodies_death_arms.json").read_text(encoding="utf-8"))
 
 RIGHT_SIDE, FORWARD, UP = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
 
@@ -69,6 +87,7 @@ def stand(base, parents, whose, now):
     the chest is shaken.
     """
     body = Body(base, parents)
+    body.rest, body.pins = base, {side: hinge_of(*(base[f"{bone}_{side}"][0] for bone in ("upperarm", "lowerarm", "hand"))) for side in "lr"}
     rest = {side: (body.at[f"foot_{side}"], body.at[f"ball_{side}"][0]) for side in "lr"}
     body.move("pelvis", now("pelvis"))
     body.turn_at("pelvis", turn(TO_THE_LEFT, now("hips_turn")))
@@ -90,8 +109,106 @@ def stand(base, parents, whose, now):
         body.turn_at(f"foot_{side}", after(after(tips, rotation), back(body.at[f"foot_{side}"][1])))
         body.turn_at(f"ball_{side}", turn(RIGHT_SIDE, now(f"heel_{side}")))
 
+    body.at.pop(WEAPON_BONE, None)
     ARMS[whose](body, now)
+    body.at.setdefault(WEAPON_BONE, body.at["hand_r"])
+    for side in "lr":
+        hinge_the_elbow(body, side)
     return sink(body, now("sunk"))
+
+
+def hinge_of(shoulder, elbow, wrist):
+    """The pin a bent elbow turns on, from the three places."""
+    return unit(cross(less(shoulder, elbow), less(wrist, elbow)))
+
+
+def best_elbow(body: Body, side, wrist, seat, toward):
+    """To which side the elbow goes when the hand is at `wrist`, turned as `seat`: the one that asks least of the arm. Every place on the circle the elbow can be on is
+    weighed: how far the forearm would have to roll, how far the wrist to bend, how far it is from `toward`, the side the key pose names. THE MIDDLE OF THE GOOD ONES and
+    not the best one alone, so that the elbow does not leap from one place to another between two pictures."""
+    first, second, last = (body.at[f"{bone}_{side}"][0] for bone in ("upperarm", "lowerarm", "hand"))
+    upper, lower = size(less(second, first)), size(less(last, second))
+    way = less(wrist, first)
+    far_ = min(max(size(way), abs(upper - lower) + 0.02), upper + lower - 0.02)
+    way = unit(way)
+    along = (upper * upper - lower * lower + far_ * far_) / (2.0 * far_)
+    out = math.sqrt(max(upper * upper - along * along, 0.0))
+    named = unit(across(toward, way))
+    rest_along = unit(less(body.rest[f"hand_{side}"][0], body.rest[f"lowerarm_{side}"][0]))
+    turns = after(seat, back(body.rest[f"hand_{side}"][1]))
+    weighed = []
+    for step in range(-12, 13):
+        goes = turned(turn(way, step * 10.0), named)
+        elbow = add(first, add(times(way, along), times(goes, out)))
+        forearm = unit(less(add(first, times(way, far_)), elbow))
+        pin = hinge_of(first, elbow, add(first, times(way, far_)))
+        points = turned(turns, rest_along)
+        bend = math.degrees(math.atan2(size(cross(points, forearm)), dot(points, forearm)))
+        level = turned(from_to(points, forearm), turned(turns, body.pins[side]))
+        rolls = abs(angle_about(forearm, pin, level))
+        weighed.append((max(0.0, rolls - 45.0) ** 2 / 500.0 + max(0.0, bend - 35.0) ** 2 / 300.0 + (step / 7.0) ** 2, goes))
+    least = min(cost for cost, _ in weighed)
+    middle = (0.0, 0.0, 0.0)
+    for cost, goes in weighed:
+        middle = add(middle, times(goes, math.exp(least - cost)))
+    return middle
+
+
+def as_far_as_it_rolls(wanted):
+    """How far a forearm rolls that should roll by `wanted`. PAST ITS END IT COMES BACK SLOWLY, to nought at half a circle, so that it never flips from one end to the
+    other between two pictures."""
+    over = abs(wanted) - MOST_ROLL
+    return wanted if over <= 0.0 else math.copysign(MOST_ROLL * (1.0 - over / (180.0 - MOST_ROLL)), wanted)
+
+
+def swung(name, side, second):
+    """The way the fingers point and the side the elbow is on, for one arm at one moment of a clip in `SWUNG`; otherwise None."""
+    arm = SWUNG.get(name, {}).get(side)
+    if arm is None:
+        return None
+    last = len(arm["fingers"]) - 1
+    along = min(max((second - arm["from"]) / arm["every"], 0.0), float(last))
+    first = min(int(along), last - 1)
+    part = along - first
+
+    def way(kept):
+        # A CURVE THROUGH ALL OF THEM, so that nothing stops at each.
+        one, two, three, four = (kept[min(max(index, 0), last)] for index in range(first - 1, first + 3))
+        return unit(tuple(0.5 * (2.0 * b + (c - a) * part + (2.0 * a - 5.0 * b + 4.0 * c - d) * part ** 2 + (3.0 * b - a - 3.0 * c + d) * part ** 3)
+                          for a, b, c, d in zip(one, two, three, four, strict=True)))
+    return way(arm["fingers"]), way(arm["elbow"])
+
+
+def follows_the_elbow(body: Body, side):
+    """The upper arm rolls in the shoulder, and the forearm and the hand go with the elbow like a door on its pin: a forearm that is not rolled at all."""
+    upper, lower, hand = (f"{bone}_{side}" for bone in ("upperarm", "lowerarm", "hand"))
+    wanted = hinge_of(*(body.at[bone][0] for bone in (upper, lower, hand)))
+    for bone, further in ((upper, lower), (lower, hand)):
+        along = unit(less(body.at[further][0], body.at[bone][0]))
+        pin = turned(after(body.at[bone][1], back(body.rest[bone][1])), body.pins[side])
+        # THE PLACES ARE RIGHT ALREADY: what hangs from the upper arm does not swing round with it.
+        stays = {one: body.at[one] for one in body.below(lower)} if bone == upper else {}
+        body.turn_at(bone, turn(along, angle_about(along, pin, wanted)))
+        body.at.update(stays)
+
+
+def hinge_the_elbow(body: Body, side):
+    """AN ELBOW ONLY BENDS. The ulna (`lowerarm`) follows the upper arm like a door on its pin; the forearm's roll is taken by the radius, half of it at
+    `lowerarm_twist_02`, all of it at `lowerarm_twist_01`, so that the two bones cross as real ones do. THE HAND AND ALL IT HOLDS STAY WHERE THEY ARE. Until
+    2026-12-23 the whole forearm rolled as one piece, and real bones came 2.2 cm apart."""
+    lower, hand, near, wrist = (f"{bone}_{side}" for bone in ("lowerarm", "hand", "lowerarm_twist_02", "lowerarm_twist_01"))
+    if near not in body.at:
+        return
+    rolled = {bone: body.at[bone] for bone in [lower, *body.below(hand)]}
+    follows_the_elbow(body, side)
+    along = unit(less(body.at[hand][0], body.at[lower][0]))
+    any_way = across(PALM, along)
+    rolls = angle_about(along, any_way, turned(after(rolled[lower][1], back(body.at[lower][1])), any_way))
+    for bone, share in ((near, 0.5), (wrist, 1.0)):
+        place, rotation = body.at[bone]
+        body.at[bone] = (place, after(turn(along, rolls * share), rotation))
+    del rolled[lower]
+    body.at.update(rolled)
 
 
 def sword_and_stone(body: Body, now):
@@ -99,9 +216,10 @@ def sword_and_stone(body: Body, now):
     pulled up, in degrees. `shield_elbow`: the way from the left shoulder to the elbow. `stone`, `crown`: the way the shield looks and where its
     upper end is."""
     shoulder = body.at["upperarm_r"][0]
-    body.reach("upperarm_r", "lowerarm_r", "hand_r", add(shoulder, now("sword_hand")), now("sword_elbow"))
-    body.lay_blade("lowerarm_r", "hand_r", SWORD, unit(now("sword")))
-    close_the_hand(body, "r", 28.0)
+    wrist = add(shoulder, now("sword_hand"))
+    # THE HAND TAKES THE SWORD FROM WHERE ITS FOREARM COMES. The edge goes with it, and only the way the sword points is the key pose's.
+    hold(body, "r", unit(now("sword")), now("sword_elbow"), lambda seat: wrist, grip=SWORD_GRIP, found=now("swung_r"))
+    close_the_hand(body, "r", 47.0)
 
     body.turn_at("clavicle_l", turn(FORWARD, -now("shrug")))
     shoulder, elbow = body.at["upperarm_l"][0], body.at["lowerarm_l"][0]
@@ -110,8 +228,21 @@ def sword_and_stone(body: Body, now):
     close_the_hand(body, "l", 34.0)
 
 
+def staff_and_claw(body: Body, now):
+    """The Skeletal Mage. `staff_foot`: where the lower end of the staff is, in the room. `staff`: the way from there to its head. The left hand is a claw."""
+    way = unit(now("staff"))
+    grip = add(add(now("staff_foot"), times(way, STAFF_BELOW)), (0.0, 0.0, now("sunk")))
+    body.turn_at("clavicle_r", turn(FORWARD, now("shrug_r")))
+    hold(body, "r", way, now("elbow_r"), lambda seat: less(grip, turned(seat, STAFF_GRIP)), STAFF_GRIP, now("swung_r"))
+    close_the_hand(body, "r", now("closed_r"))
+    # ITS FACE LOOKS FORWARD, whichever way the hand has gone round it, and down when it is laid forward.
+    seat = seat_of(way, turned(from_to(UP, way), FORWARD))
+    body.at[WEAPON_BONE] = (less(grip, turned(seat, STAFF_GRIP)), seat)
+    claw(body, "l", now)
+
+
 def two_claws(body: Body, now):
-    """The Husk and the Skeletal Mage, whose hands are empty."""
+    """The Husk, whose hands are empty."""
     for side in "lr":
         claw(body, side, now)
 
@@ -127,8 +258,10 @@ def claw(body: Body, side, now):
     body.reach(upper, lower, hand, add(times(goal, 1.0 - held), times(spot, held)), now(f"elbow_{side}"))
     along = unit(less(body.at[hand][0], body.at[lower][0]))
     palm = PALM if side == "r" else times(PALM, -1.0)
-    # THE FOREARM IS ROLLED, the wrist only bent.
-    body.turn_at(lower, turn(along, angle_about(along, turned(body.at[hand][1], palm), now(f"palm_{side}"))))
+    # THE FOREARM IS ROLLED, the wrist only bent; and no forearm rolls further than `MOST_ROLL`.
+    follows_the_elbow(body, side)
+    rolls = angle_about(along, turned(body.at[hand][1], palm), now(f"palm_{side}"))
+    body.turn_at(lower, turn(along, as_far_as_it_rolls(rolls)))
     looks = turned(body.at[hand][1], palm)
     body.turn_at(hand, turn(cross(along, looks), now(f"wrist_{side}")))
     close_the_hand(body, side, now(f"closed_{side}"))
@@ -141,36 +274,65 @@ def scythe(body: Body, now):
     swept, axis = turn(TO_THE_LEFT, now("sweep")), (body.at["pelvis"][0][0], body.at["pelvis"][0][1], 0.0)
     shaft, blade = unit(turned(swept, now("shaft"))), turned(swept, now("blade"))
     grip = add(add(axis, turned(swept, less(now("grip"), axis))), (0.0, 0.0, now("sunk")))
-    for side in "rl":
-        if side == "l" and not now("left_holds"):
-            claw(body, "l", now)
-            continue
-        upper, lower, hand = (f"{bone}_{side}" for bone in ("upperarm", "lowerarm", "hand"))
-        body.turn_at(f"clavicle_{side}", turn(FORWARD, now(f"shrug_{side}") * (-1.0 if side == "l" else 1.0)))
-        own = 1.0 if side == "r" else -1.0
-        there = grip if side == "r" else add(grip, times(shaft, now("left_on")))
-        # THE FINGERS of the right hand point where the blade goes; the left hand takes the shaft from the side it comes from.
-        points = blade if side == "r" else less(there, body.at[upper][0])
-        seat = from_to(times(SHAFT, own), shaft)
-        was, then = across(turned(seat, times(FINGERS, own)), shaft), across(points, shaft)
-        seat = after(turn(shaft, math.degrees(math.atan2(dot(cross(was, then), shaft), dot(was, then)))), seat)
-        body.reach(upper, lower, hand, less(there, turned(seat, times(GRIP, own))), now(f"elbow_{side}"))
-        along = unit(less(body.at[hand][0], body.at[lower][0]))
-        palm = times(PALM, own)
-        body.turn_at(lower, turn(along, angle_about(along, turned(body.at[hand][1], palm), turned(seat, palm))))
-        body.turn_at(hand, after(seat, back(body.at[hand][1])))
-        close_the_hand(body, side, now(f"closed_{side}"))
+    seat = seat_of(shaft, blade)
+    body.at[WEAPON_BONE] = (less(grip, turned(seat, GRIP)), seat)
+    take_the_shaft(body, "r", grip, shaft, now)
+    if now("left_holds"):
+        take_the_shaft(body, "l", add(grip, times(shaft, now("left_on"))), shaft, now)
+    else:
+        claw(body, "l", now)
+
+
+def seat_of(shaft, blade):
+    """How a hand is turned that holds a shaft pointing `shaft`, its fingers as nearly toward `blade` as the shaft lets them."""
+    seat = from_to(SHAFT, shaft)
+    was, then = across(turned(seat, FINGERS), shaft), across(blade, shaft)
+    return after(turn(shaft, math.degrees(math.atan2(dot(cross(was, then), shaft), dot(was, then)))), seat)
+
+
+def take_the_shaft(body: Body, side, there, shaft, now):
+    """The hand takes the shaft at `there` FROM WHERE ITS FOREARM COMES: it is turned round the shaft until the wrist is bent as little as can be. So the weapon
+    hangs on `WEAPON_BONE` and not on the hand; while it hung on the hand, the Bone Reaper's wrist was bent by 123 degrees (measured 2026-12-23)."""
+    body.turn_at(f"clavicle_{side}", turn(FORWARD, now(f"shrug_{side}") * (-1.0 if side == "l" else 1.0)))
+    grip = times(GRIP, 1.0 if side == "r" else -1.0)
+    hold(body, side, shaft, now(f"elbow_{side}"), lambda seat: less(there, turned(seat, grip)), found=now(f"swung_{side}"))
+    close_the_hand(body, side, now(f"closed_{side}"))
+
+
+def hold(body: Body, side, points, elbow, wrist_of, grip=GRIP, found=None):
+    """The hand holds a thing that `points` somewhere, and is turned round it until the wrist is bent as little as can be. `wrist_of`: where the wrist is when the hand
+    is turned so. `elbow`: the side the key pose names for the elbow. `found`: what `swung` says, which goes before both."""
+    upper, lower, hand = (f"{bone}_{side}" for bone in ("upperarm", "lowerarm", "hand"))
+    own = 1.0 if side == "r" else -1.0
+    seat = from_to(times(SHAFT, own), points)
+    comes_from = body.at[upper][0]
+    for _ in range(1 if found else 5):
+        there = add(wrist_of(seat), turned(seat, times(grip, own)))
+        was, then = across(turned(seat, times(FINGERS, own)), points), across(found[0] if found else less(there, comes_from), points)
+        seat = after(turn(points, math.degrees(math.atan2(dot(cross(was, then), points), dot(was, then)))), seat)
+        there = wrist_of(seat)
+        if found:
+            body.reach(upper, lower, hand, there, found[1])
+            break
+        body.reach(upper, lower, hand, there, best_elbow(body, side, there, seat, elbow))
+        comes_from = times(add(comes_from, body.at[lower][0]), 0.5)
+    follows_the_elbow(body, side)
+    along = unit(less(body.at[hand][0], body.at[lower][0]))
+    palm = times(PALM, own)
+    rolls = angle_about(along, turned(body.at[hand][1], palm), turned(seat, palm))
+    body.turn_at(lower, turn(along, as_far_as_it_rolls(rolls)))
+    body.turn_at(hand, after(seat, back(body.at[hand][1])))
 
 
 #: What each carries.
-ARMS = {"BarrowGuard": sword_and_stone, "Husk": two_claws, "BoneReaper": scythe, "SkeletalMage": two_claws}
+ARMS = {"BarrowGuard": sword_and_stone, "Husk": two_claws, "BoneReaper": scythe, "SkeletalMage": staff_and_claw}
 
 
 def sink(body: Body, deep):
     for bone, (place, rotation) in body.at.items():
         if bone != "root":
             body.at[bone] = (add(place, (0.0, 0.0, -deep)), rotation)
-    for bone, follows in (("ik_foot_l", "foot_l"), ("ik_foot_r", "foot_r"), ("ik_hand_l", "hand_l"), ("ik_hand_r", "hand_r"), ("ik_hand_gun", "hand_r")):
+    for bone, follows in (("ik_foot_l", "foot_l"), ("ik_foot_r", "foot_r"), ("ik_hand_l", "hand_l"), ("ik_hand_r", "hand_r")):
         if bone in body.at:
             body.at[bone] = body.at[follows]
     return body.at
@@ -241,7 +403,27 @@ def of_a_walk(walk, pace, second):
     drags = math.sin(math.pi * (since - first) / (circle - first)) ** 2 if since > first else 0.0
     for figure, by in walk["drags"].items():
         now[figure] = add(now[figure], times(by, drags)) if isinstance(by, tuple) else now[figure] + by * drags
+    if "staff" in walk:
+        on_a_staff(walk["staff"], now, pace, second, circle)
     return now
+
+
+def on_a_staff(staff, now, pace, second, circle):
+    """ONCE IN EVERY TWO STEPS THE STAFF IS SET DOWN, WITH ONE JOLT, and the body goes past it; then its lower end is dragged along the floor behind, and swung ahead
+    again. `down`: when it is set down. `stays`: how long. `drags`: how long it is dragged then. `ahead`: how far before the body it is set down. `out`: how far to
+    the side. `hand`: where the body carries the hand. `jolt`: what the setting down adds to the figures for a moment."""
+    since = (second - staff["down"]) % circle
+    behind, wide = staff["ahead"] - pace * staff["stays"], circle - staff["stays"] - staff["drags"]
+    y, z = staff["ahead"] - pace * since, 0.0
+    if since > staff["stays"]:
+        part = max(0.0, (since - staff["stays"] - staff["drags"]) / wide)
+        y = behind + (staff["ahead"] - behind) * part * part * (3.0 - 2.0 * part)
+        z = staff["lifts"] * math.sin(math.pi * part) ** 2
+    foot = (staff["out"], y, z)
+    now["staff_foot"], now["staff"] = foot, less(staff["hand"], foot)
+    jolt = (since / 0.05) * math.exp(1.0 - since / 0.05)
+    for figure, by in staff["jolt"].items():
+        now[figure] = add(now[figure], times(by, jolt)) if isinstance(by, tuple) else now[figure] + by * jolt
 
 
 # ---------------------------------------------------------------------------
@@ -261,6 +443,8 @@ def of_a_fall(body: Body, pieces, second, falls_with, sinks_from, sinks_by, ends
             # THE NEAREST PIECE ABOVE a bone has it.
             if bone not in whose or first in body.below(whose[bone]):
                 whose[bone] = first
+    # THE WEAPON'S BONE HANGS FROM NO PART OF THE BODY. When it is no piece of its own it goes with the right hand.
+    whose.setdefault(WEAPON_BONE, whose["hand_r"])
     sunk = sinks_by * max(0.0, (second - sinks_from) / (ends - sinks_from))
     moved = {}
     for first, piece in pieces.items():
@@ -284,19 +468,19 @@ def of_a_fall(body: Body, pieces, second, falls_with, sinks_from, sinks_by, ends
 
 #: How it stands: broad, the left side and the stone lid toward the enemy, the sword's point toward the floor.
 GUARD = {"pelvis": (0.0, -7.0, -21.0), "hips_lean": 8.0, "hips_turn": -14.0, "hips_side": 0.0, "chest_turn": -24.0, "lean": 25.0, "chest_side": 0.0, "head_turn": 0.0, "nod": 12.0,
-         "head_side": 0.0, "foot_l": (4.0, 17.0, 0.0), "foot_r": (-7.0, -19.0, 0.0), "heel_l": 0.0, "heel_r": 0.0, "sword_hand": (-13.0, 7.0, -48.0),
-         "sword_elbow": (-0.6, -0.7, -0.2), "sword": (-0.15, 0.6, -0.8), "shield_elbow": (0.28, 0.42, -0.86), "stone": (0.16, 1.0, 0.06),
+         "head_side": 0.0, "foot_l": (4.0, 17.0, 0.0), "foot_r": (-7.0, -19.0, 0.0), "heel_l": 0.0, "heel_r": 0.0, "sword_hand": (-14.0, 10.0, -46.0),
+         "sword_elbow": (0.76, -0.54, -0.35), "sword": (-0.15, 0.82, -0.55), "shield_elbow": (0.28, 0.70, -0.66), "stone": (0.16, 1.0, 0.06),
          "crown": (0.0, -0.06, 1.0), "shrug": 0.0, "sunk": 0.0}
 #: Under the lid, still in the floor.
-CROUCHED = {**GUARD, "pelvis": (0.0, -8.0, -42.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": 34.0, "nod": 34.0, "sword_hand": (-8.0, 18.0, -44.0), "sword": (0.0, 0.3, -1.0),
-            "foot_l": (2.0, 10.0, 0.0), "foot_r": (-4.0, -14.0, 0.0), "heel_r": 20.0, "shrug": 30.0, "shield_elbow": (0.2, 0.35, 0.92), "stone": (0.0, 0.06, 1.0), "crown": (0.0, -1.0, 0.06)}
+CROUCHED = {**GUARD, "pelvis": (0.0, -8.0, -42.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": 34.0, "nod": 34.0, "sword_hand": (-23.8, 14.2, -47.6), "sword": (0.287, 0.406, -0.977),
+            "foot_l": (2.0, 10.0, 0.0), "foot_r": (-4.0, -14.0, 0.0), "heel_r": 20.0, "shrug": 30.0, "shield_elbow": (0.34, 0.6, 0.7), "stone": (0.0, 0.06, 1.0), "crown": (0.0, -1.0, 0.06)}
 
 GUARD_RUNS = {
     "steps": (153.6, 129.7), "stands": (0.215, 0.195), "ahead": 0.44, "narrower": 2.0, "lifts": (5.0, 8.0), "swings_out": (15.0, 8.0), "rolls": 7.0,
     "heel": 34.0, "gives": (2.0, 5.0), "shakes": (9.0, 14.0), "twists": (11.0, 13.0), "carried": ("stone", "crown", "shield_elbow", "sword_hand", "sword"),
     # THE LID IS STONE: its side sinks, and the chest goes with it.
     "drags": {"pelvis": (4.0, 0.0, -1.0), "chest_side": 9.0, "head_side": 6.0, "shrug": -12.0, "crown": (0.17, 0.0, 0.0)},
-    "holds": {**GUARD, "pelvis": (0.0, 3.0, -8.5), "hips_lean": 0.0, "hips_turn": -8.0, "chest_turn": -20.0, "lean": 17.0, "nod": 9.0, "sword_hand": (-16.0, -16.0, -45.0),
+    "holds": {**GUARD, "sword_elbow": (-0.6, -0.7, -0.2), "pelvis": (0.0, 3.0, -8.5), "hips_lean": 0.0, "hips_turn": -8.0, "chest_turn": -20.0, "lean": 17.0, "nod": 9.0, "sword_hand": (-16.0, -16.0, -45.0),
               "sword": (-0.25, -0.75, -0.45), "shield_elbow": (0.28, 0.70, -0.66), "stone": (0.10, 1.0, -0.04), "crown": (0.0, 0.04, 1.0)}}
 
 #: What it comes to pieces in: when each lets go, how fast it is then, how far it goes to the side and forward, how it turns, and how high its joint lies.
@@ -363,23 +547,20 @@ HUSK_PIECES = {
 # The Skeletal Mage
 # ---------------------------------------------------------------------------
 
-#: How it stands: upright, the arms a little away from the body, the palms forward, the skull tilted back.
-MAGE = {"pelvis": (0.0, -9.0, -12.0), "hips_lean": 16.0, "hips_turn": 0.0, "hips_side": 0.0, "chest_turn": 0.0, "lean": 46.0, "chest_side": 6.0, "head_turn": 0.0, "nod": 14.0,
-        "head_side": 22.0, "foot_l": (-4.0, 3.0, 0.0), "foot_r": (4.0, -3.0, 0.0), "heel_l": 0.0, "heel_r": 0.0, "sunk": 0.0,
-        "claw_l": (24.0, 12.0, -43.0), "claw_r": (-24.0, 12.0, -43.0), "planted_l": 0.0, "planted_r": 0.0, "spot_l": (0.0, 0.0, 0.0), "spot_r": (0.0, 0.0, 0.0),
-        "elbow_l": (0.7, -0.7, 0.0), "elbow_r": (-0.7, -0.7, 0.0), "palm_l": (-0.1, 1.0, 0.2), "palm_r": (0.1, 1.0, 0.2), "wrist_l": -14.0, "wrist_r": -14.0,
-        "closed_l": 6.0, "closed_r": 6.0, "shrug_l": 0.0, "shrug_r": 0.0}
-#: Straight up, as if hung by the jaw.
-MAGE_HANGS = {"pelvis": (0.0, 0.0, 0.0), "lean": -6.0, "nod": -34.0, "claw_l": (5.0, 2.0, -54.0), "claw_r": (-5.0, 2.0, -54.0), "palm_l": (-1.0, 0.0, 0.0), "palm_r": (1.0, 0.0, 0.0),
-              "wrist_l": 12.0, "wrist_r": 12.0, "closed_l": 14.0, "closed_r": 14.0, "foot_l": (-5.0, 0.0, -5.0), "foot_r": (5.0, -2.0, -6.0), "heel_l": 34.0, "heel_r": 38.0}
+#: How it stands: bent, leaning on the staff in its right hand, one hip dropped; the left hand hangs before the knee. The stand the body was modelled in.
+MAGE = {"pelvis": (-3.5, -9.0, -9.5), "hips_lean": 14.0, "hips_turn": 10.0, "hips_side": -6.0, "chest_turn": -8.0, "lean": 31.0, "chest_side": -7.0, "head_turn": 10.0, "nod": 6.0,
+        "head_side": 9.0, "foot_l": (5.0, 17.0, 0.0), "foot_r": (-5.0, -14.0, 0.0), "heel_l": 0.0, "heel_r": 14.0, "sunk": 0.0,
+        "staff_foot": (-48.9, 41.4, 0.0), "staff": (0.05, -0.02, 1.0), "elbow_r": (-1.0, -0.2, -0.55), "closed_r": 47.0, "shrug_r": 10.0,
+        "claw_l": (1.0, 10.0, -52.0), "planted_l": 0.0, "spot_l": (0.0, 0.0, 0.0), "elbow_l": (0.30, -1.0, 0.0), "palm_l": (-0.7, -0.5, 0.0), "wrist_l": 22.0, "closed_l": 16.0, "shrug_l": 3.0}
 
-#: EVERYTHING ABOVE THE HIPS STAYS STILL, so it seems to be pushed along.
+#: IT LEANS ON THE STAFF AS IT WALKS: set down once in two steps, and everything above the hips drops onto it.
 MAGE_WALKS = {
-    "steps": (139.0, 117.9), "stands": (0.19, 0.18), "ahead": 0.48, "narrower": 4.0, "lifts": (12.0, 16.0), "swings_out": (0.0, 0.0), "rolls": 0.0,
-    "heel": 44.0, "gives": (0.0, 1.0), "shakes": (0.0, 3.0), "twists": (8.0, 0.0), "carried": (),
-    # The one thing that is uneven above the hips: the skull tips once in two steps.
-    "drags": {"head_side": 7.0},
-    "holds": {**MAGE, "pelvis": (0.0, 0.0, -9.0), "lean": 34.0, "nod": 2.0, "head_side": 12.0, "claw_l": (22.0, -4.0, -46.0), "claw_r": (-22.0, -4.0, -46.0)}}
+    "steps": (139.0, 117.9), "stands": (0.19, 0.18), "ahead": 0.48, "narrower": 4.0, "lifts": (12.0, 16.0), "swings_out": (0.0, 0.0), "rolls": 2.0,
+    "heel": 44.0, "gives": (0.0, 1.0), "shakes": (0.0, 3.0), "twists": (6.0, 3.0), "carried": (), "drags": {"head_side": 7.0},
+    "staff": {"down": 0.0, "stays": 0.18, "drags": 0.14, "ahead": 60.0, "out": -46.0, "lifts": 12.0, "hand": (-40.0, 38.0, 106.0),
+              "jolt": {"pelvis": (0.0, 0.0, -4.0), "lean": 7.0, "nod": 9.0, "chest_side": -4.0, "shrug_r": 9.0}},
+    "holds": {**MAGE, "pelvis": (0.0, 0.0, -9.0), "hips_lean": 8.0, "hips_turn": 0.0, "hips_side": 0.0, "chest_turn": -4.0, "lean": 30.0, "chest_side": -4.0, "head_turn": 0.0, "nod": 4.0,
+              "head_side": 5.0, "claw_l": (8.0, 2.0, -51.0)}}
 
 #: It drops straight down into its own linen, the skull last.
 MAGE_PIECES = {
@@ -395,6 +576,8 @@ MAGE_PIECES = {
     "upperarm_r": {"waits": 0.02, "starts": 80.0, "goes": (-8.0, 0.0), "about": (0.2, -1.0, 0.0), "turns": 60.0, "lies": 6.0},
     "lowerarm_l": {"waits": 0.01, "starts": 60.0, "goes": (4.0, 10.0), "about": (-0.6, 1.0, 0.0), "turns": 48.0, "lies": 5.0},
     "lowerarm_r": {"waits": 0.0, "starts": 60.0, "goes": (-6.0, 8.0), "about": (-0.6, -1.0, 0.0), "turns": 50.0, "lies": 5.0},
+    # THE STAFF TOPPLES BESIDE IT when nothing holds it any more, and lies there with the rest.
+    WEAPON_BONE: {"waits": 0.03, "starts": 90.0, "goes": (-24.0, 12.0), "about": (-0.94, -0.35, 0.0), "turns": 90.0, "lies": 11.0},
 }
 
 # /MAGE FIGURES
@@ -405,7 +588,7 @@ MAGE_PIECES = {
 #: How it stands: bent under its own hump, the scythe in the right hand and its blade on the floor behind it, broad side up; the left hand hangs before the knee.
 REAPER = {"pelvis": (0.0, -10.0, -16.0), "hips_lean": 22.0, "hips_turn": -10.0, "hips_side": 0.0, "chest_turn": -16.0, "lean": 60.0, "chest_side": -5.0, "head_turn": 6.0, "nod": 26.0,
           "head_side": 0.0, "foot_l": (3.0, 14.0, 0.0), "foot_r": (-5.0, -14.0, 0.0), "heel_l": 0.0, "heel_r": 0.0, "sunk": 0.0,
-          "sweep": -154.0, "grip": (28.5, 3.2, 63.9), "shaft": (0.0, 0.828, -0.56), "blade": (1.0, 0.0, 0.0), "left_holds": 0.0, "left_on": 16.0,
+          "sweep": -154.0, "grip": (28.5, 3.2, 63.9), "shaft": (0.0, 0.828, -0.56), "blade": (1.0, 0.0, 0.0), "left_holds": 0.0, "left_on": -30.4,
           "elbow_r": (-0.4, -1.0, 0.0), "elbow_l": (0.8, -0.3, -0.4), "closed_r": 62.0, "closed_l": 34.0, "shrug_r": 0.0, "shrug_l": 0.0,
           "claw_l": (8.0, 16.0, -50.0), "planted_l": 0.0, "spot_l": (0.0, 0.0, 0.0), "palm_l": (-0.6, -0.8, 0.0), "wrist_l": 14.0}
 
@@ -430,8 +613,8 @@ REAPER_PIECES = {
     "upperarm_r": {"waits": 0.2, "starts": 20.0, "goes": (-10.0, 0.0), "about": (0.2, -1.0, 0.0), "turns": 60.0, "lies": 6.0},
     "lowerarm_r": {"waits": 0.18, "starts": 20.0, "goes": (-6.0, 6.0), "about": (-0.6, -1.0, 0.0), "turns": 40.0, "lies": 5.0},
     "neck_01": {"waits": 0.24, "starts": 20.0, "goes": (6.0, 14.0), "about": (1.0, 0.4, 0.0), "turns": -46.0, "lies": 12.0},
-    # THE SCYTHE hangs on the hand and falls flat when nothing holds it any more.
-    "hand_r": {"waits": 0.08, "starts": 5.0, "goes": (-8.0, -4.0), "about": (-0.90, 0.44, 0.0), "turns": 31.0, "lies": 5.0},
+    # THE SCYTHE is a piece of its own and falls flat when nothing holds it any more. The hand goes with its forearm.
+    WEAPON_BONE: {"waits": 0.08, "starts": 5.0, "goes": (-8.0, -4.0), "about": (-0.90, 0.44, 0.0), "turns": 31.0, "lies": 5.0},
 }
 
 # /REAPER FIGURES
@@ -442,18 +625,19 @@ CLIPS = {
         {"at": 0.0, **CROUCHED, "sunk": 148.0},
         {"at": 0.14, "sunk": 134.0},
         {"at": 0.22, "sunk": 132.0},
-        {"at": 0.34, "pelvis": (0.0, -8.0, -42.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": 34.0, "nod": 34.0, "sword_hand": (-8.0, 18.0, -44.0), "sword": (0.0, 0.3, -1.0)},
+        {"at": 0.34, "pelvis": (0.0, -8.0, -42.0), "hips_turn": 0.0, "chest_turn": -2.6, "lean": 34.1, "nod": 34.0, "sword_hand": (-24.5, 6.2, -49.1), "sword": (0.29, 0.557, -0.981)},
         {"at": 0.44, "foot_l": (2.0, 10.0, 0.0), "foot_r": (-4.0, -14.0, 0.0), "heel_r": 20.0},
-        {"at": 0.5, "shrug": 30.0, "shield_elbow": (0.2, 0.35, 0.92), "stone": (0.0, 0.06, 1.0), "crown": (0.0, -1.0, 0.06), "lean": 24.0, "nod": 45.0},
+        {"at": 0.5, "shrug": 30.0, "shield_elbow": (0.34, 0.6, 0.7), "stone": (0.0, 0.06, 1.0), "crown": (0.0, -1.0, 0.06), "lean": 24.0, "nod": 45.0},
         {"at": 0.51, "foot_l": (3.0, 14.0, 12.0)},
         {"at": 0.58, "sunk": 0.0, "foot_l": GUARD["foot_l"]},
         {"at": 0.66, "heel_r": 0.0, "foot_r": GUARD["foot_r"]},
-        # THE ARM GOES FORWARD AS THE LID TIPS, and the chest back, so that the crown passes before the helmet.
-        {"at": 0.66, "lean": -8.0, "nod": 30.0},
-        {"at": 0.72, "pelvis": (0.0, -1.0, -11.0), "sword": GUARD["sword"]},
-        {"at": 0.74, "shrug": 0.0, "stone": (0.1, 1.0, 0.1), "crown": (0.0, -0.1, 1.0), "shield_elbow": (0.3, 0.95, 0.0)},
+        # THE ARM GOES FORWARD AS THE LID TIPS, and the chest back, so that the crown passes 2.5 cm before the helmet with its nose guard.
+        {"at": 0.6, "stone": (0.03, 0.49, 0.87), "crown": (0.0, -0.87, 0.49), "shield_elbow": (0.3, 0.79, 0.6), "shrug": 31.0, "nod": 46.0, "lean": 1.0},
+        {"at": 0.66, "lean": -10.5, "nod": 31.5},
+        {"at": 0.72, "pelvis": (0.0, -1.0, -11.0), "sword": (-0.053, 0.958, -0.458)},
+        {"at": 0.74, "shrug": 0.0, "stone": (0.1, 1.0, 0.1), "crown": (0.0, -0.1, 1.0), "shield_elbow": (0.3, 0.9, -0.3)},
         # THE LID GOES A LITTLE TOO FAR and comes back: it is stone.
-        {"at": 0.8, "stone": (0.14, 1.0, -0.1), "crown": (0.0, 0.1, 1.0), "shield_elbow": (0.28, 0.4, -0.9), "pelvis": (0.0, 1.0, -13.0), "lean": 14.0},
+        {"at": 0.8, "stone": (0.14, 1.0, -0.1), "crown": (0.0, 0.1, 1.0), "shield_elbow": (0.28, 0.70, -0.66), "pelvis": (0.0, 1.0, -13.0), "lean": 14.0},
         {"at": 0.9, **GUARD},
     ]},
     # Quite still. The skull snaps round to the left and back; then the lid slips and is jerked up. THE GAME BEGINS THE LOOP OF EACH GUARD ELSEWHERE.
@@ -465,9 +649,9 @@ CLIPS = {
         {"at": 1.40, "head_turn": 0.0, "head_side": 0.0},
         {"at": 2.10, "shrug": 0.0, "stone": GUARD["stone"], "crown": GUARD["crown"], "chest_side": 0.0, "lean": GUARD["lean"], "shield_elbow": GUARD["shield_elbow"], "nod": GUARD["nod"]},
         # THE LID SLIPS A HAND'S WIDTH, hangs there, and is jerked up again.
-        {"at": 2.22, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.24, 0.22, -0.95), "nod": 16.0},
-        {"at": 2.50, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.24, 0.22, -0.95), "nod": 16.0},
-        {"at": 2.60, "shrug": 6.0, "stone": (0.16, 1.0, 0.1), "crown": (-0.04, -0.1, 1.0), "chest_side": -2.0, "lean": 24.0, "shield_elbow": (0.28, 0.46, -0.84), "nod": 2.0},
+        {"at": 2.22, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.28, 0.58, -0.78), "nod": 16.0},
+        {"at": 2.50, "shrug": -20.0, "stone": (0.16, 1.0, -0.1), "crown": (0.26, 0.10, 1.0), "chest_side": 8.0, "lean": 31.0, "shield_elbow": (0.28, 0.58, -0.78), "nod": 16.0},
+        {"at": 2.60, "shrug": 6.0, "stone": (0.16, 1.0, 0.1), "crown": (-0.04, -0.1, 1.0), "chest_side": -2.0, "lean": 24.0, "shield_elbow": (0.28, 0.70, -0.66), "nod": 2.0},
         {"at": 2.70, "shrug": 0.0, "stone": GUARD["stone"], "crown": GUARD["crown"], "chest_side": 0.0, "lean": GUARD["lean"], "shield_elbow": GUARD["shield_elbow"], "nod": GUARD["nod"]},
         {"at": 3.0, **GUARD},
     ]},
@@ -476,17 +660,18 @@ CLIPS = {
     # The shield is thrown aside to the left, the sword comes down from above the right shoulder, and the shield closes again.
     "AS_BarrowGuard_Strikes": {"body": "BarrowGuard", "seconds": 1.0, "strike": 0.4, "keys": [
         {"at": 0.0, **GUARD},
-        {"at": 0.26, "pelvis": (-3.0, -7.0, -7.0), "hips_turn": -26.0, "chest_turn": -46.0, "lean": -5.0, "chest_side": -5.0, "nod": 4.0, "foot_l": GUARD["foot_l"],
-         "sword_hand": (-13.0, -8.0, 40.0), "sword_elbow": (-0.8, -0.1, 0.4), "sword": (0.05, -0.75, 0.62), "shield_elbow": (0.72, 0.5, -0.5), "stone": (0.9, 0.55, 0.1),
+        {"at": 0.26, "pelvis": (-3.0, -7.0, -7.0), "hips_turn": -26.0, "chest_turn": -52.3, "lean": -15.2, "chest_side": -5.0, "nod": 4.0, "foot_l": GUARD["foot_l"],
+         "sword_hand": (-37.3, -7.0, 34.1), "sword_elbow": (-0.8, -0.1, 0.4), "sword": (0.16, -0.623, 0.776), "shield_elbow": (0.72, 0.5, -0.5), "stone": (0.9, 0.55, 0.1),
          "crown": (-0.1, 0.0, 1.0)},
         {"at": 0.33, "foot_l": (5.0, 52.0, 8.0), "heel_r": 0.0, "foot_r": GUARD["foot_r"]},
-        {"at": 0.4, "through": True, "pelvis": (0.0, 50.0, -28.0), "hips_turn": 14.0, "chest_turn": 34.0, "lean": 33.0, "chest_side": 4.0, "nod": 8.0, "foot_l": (6.0, 82.0, 0.0), "heel_r": 62.0, "foot_r": GUARD["foot_r"],
-         "sword_hand": (15.0, 50.0, -10.0), "sword_elbow": (-0.6, -0.3, -0.7), "sword": (0.05, 0.96, -0.25), "shield_elbow": (0.9, 0.0, -0.42), "stone": (1.0, 0.25, 0.1),
+        {"at": 0.4, "through": True, "pelvis": (0.0, 50.0, -28.0), "hips_turn": 14.0, "chest_turn": 25.5, "lean": 37.5, "chest_side": 4.0, "nod": 8.0, "foot_l": (6.0, 82.0, 0.0), "heel_r": 62.0, "foot_r": GUARD["foot_r"],
+         "sword_hand": (12.7, 53.5, 2.2), "sword_elbow": (-0.6, -0.3, -0.7), "sword": (0.266, 0.757, -0.454), "shield_elbow": (0.9, 0.0, -0.42), "stone": (1.0, 0.25, 0.1),
          "crown": (-0.1, 0.0, 1.0)},
-        {"at": 0.48, "pelvis": (0.0, 52.0, -31.0), "chest_turn": 38.0, "lean": 38.0, "sword_hand": (18.0, 43.0, -26.0), "sword": (0.1, 0.82, -0.57)},
-        {"at": 0.64, "pelvis": (0.0, 52.0, -31.0), "hips_turn": 14.0, "chest_turn": 38.0, "lean": 38.0, "chest_side": 4.0, "foot_l": (6.0, 82.0, 0.0), "heel_r": 62.0, "foot_r": GUARD["foot_r"],
-         "sword_hand": (18.0, 43.0, -26.0), "sword_elbow": (-0.6, -0.3, -0.7), "sword": (0.1, 0.82, -0.57), "shield_elbow": (0.9, 0.0, -0.42), "stone": (1.0, 0.25, 0.1),
+        {"at": 0.48, "pelvis": (0.0, 52.0, -31.0), "chest_turn": 44.9, "lean": 37.0, "sword_hand": (22.5, 47.7, -15.9), "sword": (0.105, 0.694, -0.816)},
+        {"at": 0.64, "pelvis": (0.0, 52.0, -31.0), "hips_turn": 14.0, "chest_turn": 44.9, "lean": 37.0, "chest_side": 4.0, "foot_l": (6.0, 82.0, 0.0), "heel_r": 62.0, "foot_r": GUARD["foot_r"],
+         "sword_hand": (22.5, 47.7, -15.9), "sword_elbow": (-0.6, -0.3, -0.7), "sword": (0.105, 0.694, -0.816), "shield_elbow": (0.9, 0.0, -0.42), "stone": (1.0, 0.25, 0.1),
          "crown": (-0.1, 0.0, 1.0)},
+        {"at": 0.74, "sword_hand": (32.1, 36.4, -27.7), "sword": (-0.395, 0.881, -0.52)},
         {"at": 0.82, "foot_l": (5.0, 46.0, 7.0), "heel_r": 0.0, "foot_r": GUARD["foot_r"], "shield_elbow": (0.45, 0.85, -0.45), "stone": (0.4, 1.0, 0.0), "crown": (0.0, 0.0, 1.0)},
         {"at": 1.0, **GUARD},
     ]},
@@ -551,39 +736,51 @@ CLIPS = {
     # /THE HUSK
     # THE MAGE
     # Straight up and stiff, as if lifted by the jaw. The feet come out last and are set down one after the other.
+    # THE STAFF COMES FIRST: its head breaks the floor, and on it the Mage pulls himself up, hand and shoulder before the skull, bent all the while.
     "AS_SkeletalMage_Rises": {"body": "SkeletalMage", "seconds": 0.8, "strike": None, "keys": [
-        {"at": 0.0, **MAGE, **MAGE_HANGS, "sunk": 186.0},
-        {"at": 0.52, **MAGE_HANGS, "sunk": -7.0},
-        {"at": 0.6, "sunk": -7.0, "nod": -34.0, "foot_l": (-5.0, 0.0, -5.0), "heel_l": 34.0},
-        {"at": 0.68, "sunk": 0.0, "pelvis": (0.0, 0.0, -9.0), "lean": 6.0, "nod": 6.0, "foot_l": MAGE["foot_l"], "foot_r": MAGE["foot_r"], "heel_l": 0.0, "heel_r": 0.0},
+        {"at": 0.0, **MAGE, "sunk": 228.0, "staff_foot": (-40.0, 34.0, -218.0), "staff": (0.0, 0.02, 1.0), "pelvis": (0.0, -8.0, -4.0), "hips_lean": 4.0, "lean": 14.0, "nod": 20.0, "head_side": 0.0, "head_turn": 0.0,
+         "foot_l": (-3.0, 0.0, -5.0), "foot_r": (3.0, -4.0, -6.0), "heel_l": 34.0, "heel_r": 38.0, "shrug_r": 26.0, "claw_l": (8.0, 8.0, -52.0), "chest_side": 8.0},
+        {"at": 0.22, "staff_foot": (-40.0, 34.0, -92.0), "sunk": 126.0, "shrug_r": 30.0, "nod": 24.0, "lean": 14.0},
+        # IT STOPS THERE FOR A MOMENT, the staff alone and a hand.
+        {"at": 0.30, "staff_foot": (-40.0, 34.0, -88.0), "sunk": 122.0, "shrug_r": 30.0},
+        {"at": 0.52, "staff_foot": (-44.0, 38.0, 0.0), "sunk": 26.0, "staff": (0.03, 0.10, 1.0), "lean": 44.0, "nod": 30.0, "shrug_r": 34.0, "foot_l": (-3.0, 0.0, -5.0), "heel_l": 34.0, "foot_r": (3.0, -4.0, -6.0), "heel_r": 38.0,
+         "claw_l": (12.0, 22.0, -46.0), "chest_side": 8.0},
+        {"at": 0.62, "staff_foot": MAGE["staff_foot"], "sunk": 0.0, "pelvis": (-2.0, -9.0, -18.0), "foot_l": MAGE["foot_l"], "heel_l": 0.0, "foot_r": MAGE["foot_r"], "heel_r": 30.0},
+        {"at": 0.70, "lean": 42.0, "nod": 24.0},
         {"at": 0.8, **MAGE},
     ]},
-    # Nothing moves but the hands: the fingers close with a jolt, the arms are pulled up a little by it, and open again. Then the skull tips over.
+    # HE HANGS ON THE STAFF, and it does not move. Once his weight slips onto it with a jolt, and he pulls himself up again; then the skull tips over.
     "AS_SkeletalMage_Waits": {"body": "SkeletalMage", "seconds": 3.0, "strike": None, "loops": True, "keys": [
         {"at": 0.0, **MAGE},
-        {"at": 0.6, "closed_l": 6.0, "closed_r": 6.0, "claw_l": MAGE["claw_l"], "claw_r": MAGE["claw_r"], "wrist_l": -14.0, "wrist_r": -14.0},
-        {"at": 0.72, "closed_l": 62.0, "closed_r": 62.0, "claw_l": (29.0, 26.0, -28.0), "claw_r": (-29.0, 26.0, -28.0), "wrist_l": 34.0, "wrist_r": 34.0},
-        {"at": 1.05, "closed_l": 62.0, "closed_r": 62.0, "claw_l": (29.0, 26.0, -28.0), "claw_r": (-29.0, 26.0, -28.0), "wrist_l": 34.0, "wrist_r": 34.0},
-        {"at": 1.25, "closed_l": 6.0, "closed_r": 6.0, "claw_l": MAGE["claw_l"], "claw_r": MAGE["claw_r"], "wrist_l": -14.0, "wrist_r": -14.0},
-        {"at": 1.9, "head_side": MAGE["head_side"], "head_turn": 0.0, "nod": MAGE["nod"]},
-        {"at": 2.0, "head_side": -34.0, "head_turn": -20.0, "nod": -10.0},
-        {"at": 2.5, "head_side": -34.0, "head_turn": -20.0, "nod": -10.0},
-        {"at": 2.6, "head_side": MAGE["head_side"], "head_turn": 0.0, "nod": MAGE["nod"]},
+        {"at": 0.6, "pelvis": MAGE["pelvis"], "lean": MAGE["lean"], "chest_side": MAGE["chest_side"], "hips_side": MAGE["hips_side"], "shrug_r": MAGE["shrug_r"], "nod": MAGE["nod"], "closed_l": 16.0, "wrist_l": 22.0, "claw_l": MAGE["claw_l"]},
+        {"at": 0.70, "pelvis": (-6.0, -7.0, -14.5), "lean": 39.0, "chest_side": -15.0, "hips_side": -10.0, "shrug_r": 28.0, "nod": 21.0, "closed_l": 58.0, "wrist_l": 34.0, "claw_l": (4.0, 16.0, -48.0)},
+        {"at": 1.15, "pelvis": (-6.0, -7.0, -14.5), "lean": 39.0, "chest_side": -15.0, "hips_side": -10.0, "shrug_r": 28.0, "nod": 21.0, "closed_l": 58.0, "wrist_l": 34.0, "claw_l": (4.0, 16.0, -48.0)},
+        {"at": 1.40, "pelvis": MAGE["pelvis"], "lean": MAGE["lean"], "chest_side": MAGE["chest_side"], "hips_side": MAGE["hips_side"], "shrug_r": MAGE["shrug_r"], "nod": MAGE["nod"], "closed_l": 16.0, "wrist_l": 22.0, "claw_l": MAGE["claw_l"]},
+        {"at": 1.9, "head_side": MAGE["head_side"], "head_turn": MAGE["head_turn"], "nod": MAGE["nod"]},
+        {"at": 2.0, "head_side": -28.0, "head_turn": -18.0, "nod": -12.0},
+        {"at": 2.5, "head_side": -28.0, "head_turn": -18.0, "nod": -12.0},
+        {"at": 2.6, "head_side": MAGE["head_side"], "head_turn": MAGE["head_turn"], "nod": MAGE["nod"]},
         {"at": 3.0, **MAGE},
     ]},
     "AS_SkeletalMage_Walks": {"body": "SkeletalMage", "seconds": 0.6, "strike": None, "loops": True, "walk": MAGE_WALKS},
-    # It bends far back, both arms behind it, and throws the skull forward: the bolt leaves the mouth. It stays bent forward.
+    # He tears the staff off the floor and back over his shoulder, and thrusts its head forward, the long fingers of the left hand spread: the bolt leaves the staff.
     "AS_SkeletalMage_Throws": {"body": "SkeletalMage", "seconds": 1.2, "strike": 0.6, "keys": [
         {"at": 0.0, **MAGE},
-        {"at": 0.36, "head_side": 0.0, "chest_side": 0.0, "pelvis": (0.0, 9.0, -10.0), "hips_lean": 0.0, "lean": -44.0, "nod": -66.0, "claw_l": (24.0, -40.0, -24.0), "claw_r": (-24.0, -40.0, -24.0), "elbow_l": (0.7, 0.2, 0.7), "elbow_r": (-0.7, 0.2, 0.7),
-         "palm_l": (0.0, 0.3, -1.0), "palm_r": (0.0, 0.3, -1.0), "wrist_l": -20.0, "wrist_r": -20.0, "closed_l": 2.0, "closed_r": 2.0, "foot_r": MAGE["foot_r"], "heel_l": 0.0},
-        {"at": 0.52, "pelvis": (0.0, 9.0, -10.0), "lean": -48.0, "nod": -70.0, "claw_l": (24.0, -40.0, -24.0), "claw_r": (-24.0, -40.0, -24.0), "foot_r": MAGE["foot_r"], "heel_l": 0.0},
-        {"at": 0.56, "foot_r": (2.0, 16.0, 6.0)},
-        {"at": 0.6, "through": True, "pelvis": (0.0, 18.0, -13.0), "lean": 44.0, "nod": 6.0, "claw_l": (27.0, -44.0, -8.0), "claw_r": (-27.0, -44.0, -8.0), "foot_r": (2.0, 34.0, 0.0), "heel_l": 30.0},
-        {"at": 0.68, "pelvis": (0.0, 20.0, -17.0), "lean": 58.0, "nod": 20.0, "claw_l": (24.0, -46.0, 4.0), "claw_r": (-24.0, -46.0, 4.0), "heel_l": 34.0},
-        {"at": 0.88, "pelvis": (0.0, 20.0, -17.0), "lean": 58.0, "nod": 20.0, "claw_l": (24.0, -46.0, 4.0), "claw_r": (-24.0, -46.0, 4.0), "foot_r": (2.0, 34.0, 0.0), "heel_l": 34.0,
-         "elbow_l": (0.7, 0.2, 0.7), "elbow_r": (-0.7, 0.2, 0.7), "palm_l": (0.0, 0.3, -1.0), "palm_r": (0.0, 0.3, -1.0), "wrist_l": -20.0, "wrist_r": -20.0, "closed_l": 2.0, "closed_r": 2.0},
-        {"at": 1.04, "foot_r": (3.0, 14.0, 6.0), "heel_l": 6.0, "claw_l": (30.0, -22.0, -34.0), "claw_r": (-30.0, -22.0, -34.0)},
+        # HE PULLS AND IT DOES NOT COME YET.
+        {"at": 0.16, "staff_foot": MAGE["staff_foot"], "staff": MAGE["staff"], "pelvis": (-4.0, -4.0, -17.0), "lean": 40.0, "nod": 22.0, "chest_turn": -8.0, "shrug_r": 4.0, "claw_l": (6.0, 14.0, -46.0)},
+        {"at": 0.40, "staff_foot": (-50.0, 72.0, 44.0), "staff": (0.05, -0.62, 0.78), "pelvis": (0.0, -4.0, -10.0), "hips_lean": 0.0, "hips_turn": -12.0, "chest_turn": -34.0, "lean": -10.0, "chest_side": 0.0, "nod": -8.0, "head_turn": 0.0,
+         "head_side": 0.0, "shrug_r": 14.0, "claw_l": (12.0, 40.0, -20.0), "elbow_l": (0.8, -0.2, -0.5), "palm_l": (-0.3, 0.5, -0.8), "wrist_l": -24.0, "closed_l": 30.0, "foot_l": MAGE["foot_l"], "foot_r": MAGE["foot_r"], "heel_r": MAGE["heel_r"]},
+        {"at": 0.52, "staff_foot": (-50.0, 72.0, 46.0), "staff": (0.05, -0.68, 0.73), "pelvis": (0.0, -8.0, -12.0), "hips_turn": -14.0, "chest_turn": -38.0, "lean": -14.0, "nod": -12.0, "foot_l": MAGE["foot_l"], "claw_l": (12.0, 42.0, -18.0),
+         "closed_l": 30.0},
+        {"at": 0.56, "foot_l": (6.0, 30.0, 6.0)},
+        {"at": 0.6, "through": True, "staff_foot": (-46.0, -14.0, 48.0), "staff": (0.08, 0.72, 0.69), "pelvis": (0.0, 16.0, -18.0), "hips_turn": 10.0, "chest_turn": 10.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 32.0, "nod": 2.0, "foot_l": (7.0, 46.0, 0.0), "heel_r": 36.0,
+         "claw_l": (34.0, 26.0, -14.0), "wrist_l": -34.0, "closed_l": -10.0},
+        {"at": 0.68, "staff_foot": (-46.0, -16.0, 47.0), "staff": (0.10, 0.80, 0.60), "pelvis": (0.0, 19.0, -21.0), "chest_turn": 14.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 40.0, "nod": 8.0, "claw_l": (38.0, 20.0, -14.0), "closed_l": -10.0},
+        {"at": 0.86, "staff_foot": (-46.0, -16.0, 47.0), "staff": (0.10, 0.80, 0.60), "pelvis": (0.0, 19.0, -21.0), "hips_turn": 10.0, "chest_turn": 14.0, "elbow_r": (-0.3, 0.3, -1.0), "lean": 40.0, "nod": 8.0, "foot_l": (7.0, 46.0, 0.0), "heel_r": 36.0,
+         "claw_l": (38.0, 20.0, -14.0), "elbow_l": (0.8, -0.2, -0.5), "palm_l": (-0.3, 0.5, -0.8), "wrist_l": -34.0, "closed_l": -10.0},
+        {"at": 1.02, "foot_l": (6.0, 30.0, 6.0), "staff_foot": (-46.0, 24.0, 16.0), "staff": (0.06, 0.40, 0.90), "pelvis": (0.0, 2.0, -14.0), "claw_l": (20.0, 18.0, -40.0)},
+        # AND IT IS SET DOWN AGAIN, hard.
+        {"at": 1.10, "staff_foot": MAGE["staff_foot"], "staff": MAGE["staff"], "foot_l": MAGE["foot_l"], "pelvis": (-3.0, -7.0, -15.0), "lean": 38.0, "nod": 18.0, "heel_r": MAGE["heel_r"]},
         {"at": 1.2, **MAGE},
     ]},
     "AS_SkeletalMage_FallsApart": {"body": "SkeletalMage", "seconds": 0.6, "strike": None, "pieces": MAGE_PIECES, "stands": MAGE, "falls_with": 1700.0, "sinks_from": 0.44, "sinks_by": 64.0},
@@ -591,12 +788,12 @@ CLIPS = {
     # THE REAPER
     # The blade comes first, behind it, and its point goes into the floor. On it the long body is pulled up, joint after joint, and the blade is laid down.
     "AS_BoneReaper_Rises": {"body": "BoneReaper", "seconds": 1.2, "strike": None, "keys": [
-        {"at": 0.0, **REAPER, "sunk": 190.0, "pelvis": (0.0, -20.0, -6.0), "hips_lean": 0.0, "hips_turn": 0.0, "chest_turn": 0.0, "lean": 10.0, "nod": 6.0, "foot_l": (0.0, -20.0, -4.0), "foot_r": (0.0, -24.0, -4.0),
-         "heel_l": 30.0, "heel_r": 30.0, "claw_l": (4.0, 6.0, -52.0), "sweep": -154.0, "grip": (32.9, -4.6, -123.6), "shaft": (0.0, 0.714, 0.7), "blade": (0.8, 0.0, -0.6)},
-        {"at": 0.22, "sunk": 176.0, "sweep": -154.0, "grip": (32.9, -4.6, 5.4), "shaft": (0.0, 0.714, 0.7), "blade": (0.8, 0.0, -0.6)},
-        {"at": 0.3, "sunk": 170.0, "sweep": -154.0, "grip": (32.9, -4.6, 9.4), "shaft": (0.0, 0.714, 0.7), "blade": (0.65, 0.0, -0.76)},
-        {"at": 0.38, "sunk": 158.0, "sweep": -154.0, "grip": (32.9, -2.6, -34.6), "shaft": (0.0, 0.694, 0.72), "blade": (0.55, 0.0, -0.83), "lean": 10.0, "nod": 6.0},
-        {"at": 0.66, "sunk": 96.0, "sweep": -154.0, "grip": (32.9, -24.4, -3.2), "shaft": (0.0, 0.917, 0.4), "blade": (0.55, 0.0, -0.83), "lean": 40.0, "nod": 0.0, "chest_turn": -14.0, "claw_l": (10.0, 26.0, -34.0), "pelvis": (0.0, -20.0, -6.0)},
+        {"at": 0.0, **REAPER, "sunk": 190.0, "pelvis": (0.0, -20.0, -6.0), "hips_lean": 0.0, "hips_turn": 0.0, "chest_turn": -16.8, "lean": 4.7, "nod": 6.0, "foot_l": (0.0, -20.0, -4.0), "foot_r": (0.0, -24.0, -4.0),
+         "heel_l": 30.0, "heel_r": 30.0, "claw_l": (4.0, 6.0, -52.0), "sweep": -154.0, "grip": (36.5, -4.6, -113.0), "shaft": (0.009, 0.662, 0.574), "blade": (0.8, 0.0, -0.6)},
+        {"at": 0.22, "sunk": 176.0, "sweep": -154.0, "grip": (42.3, -10.3, 5.5), "shaft": (-0.119, 0.783, 0.701), "blade": (0.8, 0.0, -0.6)},
+        {"at": 0.3, "sunk": 170.0, "sweep": -154.0, "grip": (42.2, -4.1, 13.3), "shaft": (-0.06, 0.699, 0.615), "blade": (0.65, 0.0, -0.76)},
+        {"at": 0.38, "sunk": 158.0, "sweep": -154.0, "grip": (47.1, -6.9, -35.1), "shaft": (-0.118, 0.702, 0.69), "blade": (0.55, 0.0, -0.83), "lean": -0.4, "nod": 6.0},
+        {"at": 0.66, "sunk": 96.0, "sweep": -154.0, "grip": (41.0, -20.1, -3.0), "shaft": (-0.073, 0.988, 0.453), "blade": (0.55, 0.0, -0.83), "lean": 42.8, "nod": 0.0, "chest_turn": -15.6, "claw_l": (10.0, 26.0, -34.0), "pelvis": (0.0, -20.0, -6.0)},
         {"at": 0.88, "sunk": 34.0, "sweep": -154.0, "grip": (36.4, -47.6, 38.9), "shaft": (0.0, 0.999, -0.05), "blade": (0.55, 0.0, -0.83), "lean": 74.0, "hips_lean": 40.0, "nod": 30.0, "pelvis": (0.0, -28.0, -20.0),
          "foot_l": (0.0, -30.0, -2.0), "foot_r": (0.0, -36.0, -4.0), "heel_l": 44.0, "heel_r": 40.0},
         {"at": 1.0, "sunk": 0.0, "sweep": -154.0, "grip": (33.8, -31.9, 61.4), "shaft": (0.0, 0.954, -0.3), "blade": (0.7, 0.0, -0.7), "lean": 78.0, "hips_lean": 40.0, "nod": 40.0, "pelvis": (0.0, -22.0, -28.0), "chest_turn": -20.0,
@@ -621,24 +818,25 @@ CLIPS = {
         {"at": 0.0, **REAPER},
         # The hips go first and the blade stays where it is.
         {"at": 0.16, "sweep": -154.0, "grip": (25.9, 12.1, 60.0), "shaft": (0.0, 0.854, -0.52), "blade": (1.0, 0.0, 0.0), "pelvis": (0.0, -4.0, -20.0), "lean": 62.0, "claw_l": (4.0, 26.0, -44.0)},
-        {"at": 0.44, "sweep": -136.0, "grip": (29.0, 6.9, 96), "shaft": (0.0, 0.88, -0.47), "blade": (1.0, 0.0, 0.0), "pelvis": (0.0, -10.0, -16.0), "lean": 40.0, "chest_turn": -62.0, "hips_turn": -30.0,
-         "left_holds": 0.0, "claw_l": (-26.0, 34.0, -26.0)},
-        {"at": 0.46, "left_holds": 1.0, "left_on": 10.0, "elbow_l": (0.4, -0.4, 1.0)},
-        {"at": 0.62, "sweep": -120.0, "grip": (35.5, 1.0, 104), "shaft": (0.0, 0.94, -0.34), "blade": (1.0, 0.0, 0.0), "hips_turn": -42.0, "chest_turn": -92.0, "lean": 22.0, "hips_lean": 4.0, "nod": 14.0, "head_turn": 6.0,
-         "pelvis": (0.0, -14.0, -14.0), "left_on": 16.0, "foot_l": REAPER["foot_l"], "foot_r": REAPER["foot_r"], "elbow_l": (0.4, -0.4, 1.0), "elbow_r": REAPER["elbow_r"]},
-        {"at": 0.79, "sweep": -124.0, "grip": (36.5, -5.2, 104), "shaft": (0.0, 0.94, -0.34), "blade": (1.0, 0.0, 0.0), "hips_turn": -44.0, "chest_turn": -96.0, "lean": 20.0, "nod": 14.0, "head_turn": 6.0,
-         "pelvis": (0.0, -20.0, -20.0), "foot_l": REAPER["foot_l"], "left_on": 16.0, "elbow_l": (0.4, -0.4, 1.0)},
+        {"at": 0.44, "sweep": -142.8, "grip": (44.8, -3.0, 94.7), "shaft": (-0.099, 1.097, -0.362), "blade": (1.0, 0.0, 0.0), "pelvis": (-1.0, -3.2, -14.8), "lean": 39.9, "chest_turn": -60.7, "hips_turn": -31.5,
+         "left_holds": 0.0, "claw_l": (-24.7, 20.6, -3.1), "elbow_l": (0.52, 0.69, 0.5), "palm_l": (0.5, -0.27, -0.82), "wrist_l": 16.0},
+        {"at": 0.46, "left_holds": 1.0, "left_on": -30.4, "elbow_l": (0.4, -0.4, 1.0)},
+        {"at": 0.62, "sweep": -117.2, "grip": (38.9, -0.5, 94.3), "shaft": (-0.039, 0.751, -0.158), "blade": (1.0, 0.0, 0.0), "hips_turn": -43.8, "chest_turn": -99.3, "lean": 12.4, "hips_lean": 4.0, "nod": 14.0, "head_turn": 6.0,
+         "pelvis": (-0.6, -14.7, -14.6), "left_on": -30.4, "foot_l": REAPER["foot_l"], "foot_r": REAPER["foot_r"], "elbow_l": (0.4, -0.4, 1.0), "elbow_r": REAPER["elbow_r"]},
+        {"at": 0.79, "sweep": -129.7, "grip": (38.9, -25.4, 94.5), "shaft": (0.006, 1.231, -0.285), "blade": (1.0, 0.0, 0.0), "hips_turn": -43.1, "chest_turn": -104.7, "lean": 28.2, "nod": 14.0, "head_turn": 6.0,
+         "pelvis": (-3.5, -22.1, -16.2), "foot_l": REAPER["foot_l"], "left_on": -30.4, "elbow_l": (0.4, -0.4, 1.0)},
         {"at": 0.85, "foot_l": (6.0, 40.0, 7.0)},
-        {"at": 0.9, "through": True, "sweep": -16.0, "grip": (-32.0, 72.0, 106), "shaft": (0.24, 0.91, -0.34), "blade": (0.97, -0.25, 0.0), "hips_turn": -10.0, "chest_turn": -34.0, "lean": 40.0, "nod": 20.0, "head_turn": 0.0,
-         "pelvis": (0.0, 20.0, -20.0), "foot_l": (8.0, 62.0, 0.0), "foot_r": REAPER["foot_r"], "heel_r": 24.0, "left_on": 16.0, "elbow_l": (1.0, -0.4, 0.4), "elbow_r": (-0.8, -0.5, 0.0)},
-        {"at": 0.99, "sweep": 76.0, "grip": (-41.9, 75.8, 98), "shaft": (0.0, 0.94, -0.34), "hips_turn": 26.0, "chest_turn": 52.0, "lean": 48.0, "head_turn": 24.0, "pelvis": (0.0, 28.0, -26.0), "heel_r": 36.0, "elbow_r": (-0.4, 1.0, 0.0)},
-        {"at": 1.16, "sweep": 98.0, "grip": (-54.8, 65.0, 72), "shaft": (0.0, 0.88, -0.46), "blade": (1.0, 0.0, 0.0), "hips_turn": 34.0, "chest_turn": 66.0, "lean": 64.0, "head_turn": 30.0, "pelvis": (0.0, 30.0, -36.0),
-         "foot_l": (8.0, 62.0, 0.0), "foot_r": REAPER["foot_r"], "heel_r": 40.0, "left_on": 16.0, "left_holds": 1.0, "elbow_l": (0.8, -0.3, -0.4), "elbow_r": (-0.4, 1.0, 0.0), "nod": 26.0},
+        {"at": 0.9, "through": True, "sweep": -10.5, "grip": (-34.9, 82.1, 88.3), "shaft": (0.206, 0.97, -0.10), "blade": (0.97, -0.25, 0.0), "hips_turn": -6.2, "chest_turn": -62.2, "lean": 55.4, "nod": 20.0, "head_turn": 0.0,
+         "pelvis": (-5.4, 19.4, -17.8), "foot_l": (8.0, 62.0, 0.0), "foot_r": REAPER["foot_r"], "heel_r": 24.0, "left_on": -30.4, "elbow_l": (1.0, -0.4, 0.4), "elbow_r": (-0.8, -0.5, 0.0)},
+        {"at": 0.99, "sweep": 75.8, "grip": (-57.4, 73.8, 91.0), "shaft": (0.135, 1.079, -0.269), "hips_turn": 20.0, "chest_turn": 51.0, "lean": 31.4, "head_turn": 24.0, "pelvis": (-2.0, 26.2, -26.8), "heel_r": 36.0, "elbow_r": (-0.4, 1.0, 0.0)},
+        {"at": 1.16, "sweep": 97.9, "grip": (-60.8, 61.0, 66.7), "shaft": (0.091, 0.982, -0.411), "blade": (1.0, 0.0, 0.0), "hips_turn": 36.8, "chest_turn": 54.4, "lean": 47.2, "head_turn": 30.0, "pelvis": (-0.4, 29.2, -26.6),
+         "foot_l": (8.0, 62.0, 0.0), "foot_r": REAPER["foot_r"], "heel_r": 40.0, "left_on": -30.4, "left_holds": 1.0, "elbow_l": (0.8, -0.3, -0.4), "elbow_r": (-0.4, 1.0, 0.0), "nod": 26.0},
         # Upright past its right side, and down again behind it.
-        {"at": 1.32, "sweep": 30.0, "grip": (-39.6, 36.9, 92), "shaft": (0.0, 0.3, 0.95), "blade": (1.0, 0.0, 0.0), "lean": 38.0, "hips_turn": 6.0, "chest_turn": 4.0, "pelvis": (0.0, 14.0, -22.0), "heel_r": 12.0, "foot_l": (6.0, 46.0, 5.0),
+        {"at": 1.32, "sweep": 34.4, "grip": (-35.8, 40.6, 107.7), "shaft": (-0.184, 0.369, 0.841), "blade": (1.0, 0.0, 0.0), "lean": 19.1, "hips_turn": -7.9, "chest_turn": -11.0, "pelvis": (-4.8, 7.6, -22.5), "heel_r": 12.0, "foot_l": (6.0, 46.0, 5.0),
          "left_holds": 1.0},
-        {"at": 1.34, "left_holds": 0.0, "claw_l": (-14.0, 40.0, -26.0)},
-        {"at": 1.46, "sweep": -110.0, "grip": (26.4, 24.9, 84), "shaft": (0.0, 0.75, 0.66), "blade": (1.0, 0.0, 0.0), "lean": 50.0, "chest_turn": -16.0, "pelvis": (0.0, -4.0, -16.0), "heel_r": 0.0, "foot_l": REAPER["foot_l"],
+        # THE LEFT HAND LETS GO where it is.
+        {"at": 1.34, "left_holds": 0.0, "claw_l": (-23.1, 2.9, -41.3), "elbow_l": (-0.77, -0.5, 0.4), "palm_l": (-1.0, 0.0, 0.02), "wrist_l": 4.0},
+        {"at": 1.46, "claw_l": (-8.0, 22.0, -47.0), "elbow_l": (0.2, -1.0, 0.0), "palm_l": (-0.9, -0.5, 0.0), "sweep": -111.4, "grip": (23.3, 27.2, 81.0), "shaft": (-0.041, 0.78, 0.538), "blade": (1.0, 0.0, 0.0), "lean": 43.6, "chest_turn": -44.6, "pelvis": (-0.2, 2.0, -12.6), "heel_r": 0.0, "foot_l": REAPER["foot_l"],
          "elbow_r": REAPER["elbow_r"]},
         {"at": 1.6, **REAPER},
     ]},
@@ -655,14 +853,48 @@ def pace_of(body):
 def pose(base, parents, name, second):
     """Every bone of a clip at one moment, as {bone: (place, turning)} in the space of the mesh. `base` is the REST pose of the skeleton."""
     clip = CLIPS[name]
+
+    def standing(figure_of):
+        return stand(base, parents, clip["body"], lambda figure: swung(name, figure[-1], second) if figure.startswith("swung_") else figure_of(figure))
     if "walk" in clip:
-        now = of_a_walk(clip["walk"], pace_of(clip["body"]), second)
-        return stand(base, parents, clip["body"], now.__getitem__)
+        return standing(of_a_walk(clip["walk"], pace_of(clip["body"]), second).__getitem__)
     if "pieces" in clip:
         body = Body(base, parents)
-        body.at = stand(base, parents, clip["body"], clip["stands"].__getitem__)
+        body.at = standing(clip["stands"].__getitem__)
         return of_a_fall(body, clip["pieces"], second, clip["falls_with"], clip["sinks_from"], clip["sinks_by"], clip["seconds"])
-    return stand(base, parents, clip["body"], lambda figure: between(clip["keys"], figure, second))
+    return standing(lambda figure: between(clip["keys"], figure, second))
+
+
+def with_the_weapon(at, parents, there):
+    """The same moment with the weapon's bone, and what hangs from it, brought to `there`."""
+    place, rotation = at[WEAPON_BONE]
+    turns = after(there[1], back(rotation))
+    moved = dict(at)
+    for bone in at:
+        above = bone
+        while above is not None and above != WEAPON_BONE:
+            above = parents.get(above)
+        if above == WEAPON_BONE:
+            moved[bone] = (add(there[0], turned(turns, less(at[bone][0], place))), after(turns, at[bone][1]))
+    return moved
+
+
+def as_a_clip_keeps_it(at, base, parents):
+    """One moment as it is written into a clip: THE WEAPON'S BONE STANDS WHERE THE WEAPON WOULD BE IF THE RIGHT HAND WERE AT REST. The game puts it into
+    the hand after every movement and every blend (`UCataclysmCreatureAnimInstance::LetTheHandKeepItsWeapon`). So a hand never leaves its shaft between two
+    movements, though that bone does not hang from the hand, and in a movement that knows nothing of the weapon the hand simply keeps it."""
+    (hand, faces), (place, rotation) = at["hand_r"], at[WEAPON_BONE]
+    rest_place, rest_faces = base[WEAPON_BONE]
+    offset, turning = turned(back(faces), less(place, hand)), after(back(faces), rotation)
+    return with_the_weapon(at, parents, (add(rest_place, turned(rest_faces, offset)), after(rest_faces, turning)))
+
+
+def as_the_game_shows_it(kept, base, parents):
+    """The other way round, as the game does it."""
+    (hand, faces), (place, rotation) = kept["hand_r"], kept[WEAPON_BONE]
+    rest_place, rest_faces = base[WEAPON_BONE]
+    offset, turning = turned(back(rest_faces), less(place, rest_place)), after(back(rest_faces), rotation)
+    return with_the_weapon(kept, parents, (add(hand, turned(faces, offset)), after(faces, turning)))
 
 
 def slides_of(base, parents, name):
@@ -689,16 +921,21 @@ def slides_of(base, parents, name):
 def sword_of(at):
     """Where the grip and the point of the sword are."""
     place, turns = at["hand_r"]
-    grip = add(place, turned(turns, GRIP))
+    grip = add(place, turned(turns, SWORD_GRIP))
     return grip, add(grip, times(turned(turns, SWORD), SWORD_LONG))
 
 
-def shield_of(at):
+def stone_turns(at, base):
+    """How the stone is turned, for the directions `STONE_LOOKS` and `STONE_CROWN`. IT HANGS ON THE RADIUS (`lowerarm_twist_01`), because the ulna does not roll."""
+    return after(after(at["lowerarm_twist_01_l"][1], back(base["lowerarm_twist_01_l"][1])), base["lowerarm_l"][1])
+
+
+def shield_of(at, base):
     """The four corners of the stone, the crown first."""
     elbow, wrist = at["lowerarm_l"][0], at["hand_l"][0]
-    turns = at["lowerarm_l"][1]
+    turns = stone_turns(at, base)
     looks, crown, along = (turned(turns, way) for way in (STONE_LOOKS, STONE_CROWN, (1.0, 0.0, 0.0)))
-    middle = add(times(add(elbow, wrist), 0.5), times(looks, 7.8))
+    middle = add(times(add(elbow, wrist), 0.5), times(looks, STONE_BEFORE))
     return [add(middle, add(times(along, x), times(crown, z))) for x, z in ((-29.0, 38.0), (29.0, 38.0), (29.0, -19.5), (-29.0, -37.0))]
 
 
