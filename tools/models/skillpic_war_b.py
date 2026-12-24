@@ -918,13 +918,16 @@ def blood_and_iron():
 
 
 def basic_crossbow():
-    """The crossbow has just loosed; a short steel bolt is on its way."""
-    way = unit((0.88, -0.42, 0.24))
-    w.put_crossbow(aimed(way), (-24, 6, -13), 1.0, bolt=False, loosed=True, bright=1.6)
-    w.put_bolt(np.array((-24, 6, -9)) + way * 72, way, 25, 1.25, 1.0, 1.8)
-    streak(np.linspace(np.array((-24, 6, -9)) + way * 38, np.array((-24, 6, -9)) + way * 50, 12), 0.6, 0.5, 0.2)
+    """The crossbow from above, its bow across the picture: from the side it looks like a rifle. A short steel bolt is on its way."""
+    way = unit((0.74, -0.16, 0.65))
+    turn = aimed(way, (0.05, -0.95, 0.30))
+    place = np.array((-17.0, 6, -15))
+    w.put_crossbow(turn, place, 0.92, bolt=False, loosed=True, bright=1.6)
+    line = place + turn @ np.array((0, 4.0, 0))
+    w.put_bolt(line + way * 70, way, 25, 1.25, 1.0, 1.8)
+    streak(np.linspace(line + way * 34, line + way * 47, 12), 0.6, 0.5, 0.2)
     w.lights((0, 0, 0), 70, 1.4)
-    s.straight_view(80, (3, 0, 0), 12)
+    s.straight_view(88, (0, 0, 0), 4)
 
 
 def basic_2h_crossbow():
