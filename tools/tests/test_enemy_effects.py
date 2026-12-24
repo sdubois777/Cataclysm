@@ -103,22 +103,20 @@ def test_slag_glows_orange_and_never_yellow():
 
 
 def test_siege_bolt_splashes_and_its_drops_are_dark_within_a_second():
-    """The coordinating session, 2026-12-24: 10 to 20 drops of 3 to 25 cm, away from whoever shot; red stays under 140 as they go dark."""
-    strike = ENEMIES.SYSTEMS["NS_SiegeBolt_Strike"]
-    assert strike["Spots"]["material"] == "MI_FX_Splash" and strike["Spots"]["floor"]
-    assert 10 <= strike["Spots"]["burst"] <= 20 and strike["Spots"]["life"][1] < 1.0
-    assert not [name for name, spec in strike.items() if spec["colour"] in (ENEMIES.SOOT, ENEMIES.BLACK)]
-    # THE CRUST IS THE SAME DROP, and is there when the glow has gone.
-    assert {what: strike["Crust"][what] for what in ENEMIES.RAN} == {what: strike["Spots"][what] for what in ENEMIES.RAN}
-    assert strike["Crust"]["behind"] and strike["Crust"]["life"][0] > strike["Spots"]["life"][1]
-    drops = [(at_number(strike["Spots"]["at"], n), at_number(strike["Spots"]["size"], n)) for n in range(strike["Spots"]["burst"])]
-    assert all(3.0 <= side <= 25.0 and side <= long <= 25.0 for _, (side, long) in drops)
-    assert max(long for _, (_, long) in drops) >= 20.0 and min(long for _, (_, long) in drops) <= 9.0
-    assert max(long / side for _, (side, long) in drops) <= 1.5, "round patches and no leaves"
-    # Ahead along the shot's own way, and wider the farther out.
-    assert strike["Spots"]["follows"] and sum(place[0] for place, _ in drops) / len(drops) >= 35.0 and min(place[0] for place, _ in drops) >= -10.0
-    # The dark red that the material mixes is half the colour times itself: 0.26 is what the camera shows as 140.
-    assert 0.5 * brightness(ENEMIES.COOLING)[0] ** 2 <= 0.26
+    """The coordinating session, 2026-12-24: drops of 4 to 25 cm, away from whoever shot, close together where it struck and fewer farther out, each
+    turned at random. One particle draws the glow and the crust that is left of it."""
+    drops = ENEMIES.SYSTEMS["NS_SiegeBolt_Strike"]["Spots"]
+    assert drops["material"] == ENEMIES.SYSTEMS["NS_SiegeBolt_Flight"]["Spots"]["material"] == "M_FX_Spot"
+    assert drops["floor"] and drops["tilt"] == 180 and 20 <= drops["burst"] <= 30 and drops["alpha"] == "1.0 - {age}"
+    assert not [name for name, spec in ENEMIES.SYSTEMS["NS_SiegeBolt_Strike"].items() if spec["colour"] in (ENEMIES.SOOT, ENEMIES.BLACK)]
+    # THE GLOW IS GONE WITHIN A SECOND: the hottest place of the picture is 1, and the crust stays longer.
+    words = MATTER.WORDS["M_FX_Spot"][1]
+    hotter, dies = map(float, re.search(r"Heat \+ ([\d.]+) - ([\d.]+) \* Gone", words).groups())
+    assert (1.0 + hotter) / dies * drops["life"][1] <= 1.0 and float(re.search(r"smoothstep\(([\d.]+), 1\.0, Gone\)", words)[1]) > (1.0 + hotter) / dies
+    least, most = (float(re.search(way, drops["size"])[1]) for way in (r"\(([\d.]+) \+", r"\+ ([\d.]+) \* rand\(1\.0\) \* rand\(1\.0\)"))
+    assert least >= 4.0 and least + most <= 25.0
+    # THE PRODUCT OF TWO CHANCES is small more often than not: half of the drops lie within a fifth of the way.
+    assert drops["at"].startswith("float3(rand(125.0) * rand(1.0) - 10.0,")
 
 
 def test_what_leaves_the_mouth_is_black_and_the_shot_lights_little_of_the_floor():
@@ -135,6 +133,7 @@ def test_no_smoke_hides_a_person():
              if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "M_FX_Puff")}
     # THE MORTAR'S BALL IS THE EXCEPTION, by its approved line "thick smoke" (`test_the_mortar_leaves_nothing_burning`).
     assert smoke.pop(("NS_Mortar_Strike", "Smoke"))["material"] == "M_FX_Puff"
+    assert smoke.pop(("NS_Mortar_Strike", "Flash"))["life"][1] <= 0.08, "a flash wears the same cloud and is no smoke"
     assert {spec["material"] for spec in smoke.values()} == {"MI_FX_Billow"} and MATTER.INSTANCES["MI_FX_Billow"][2]["Cover"] <= 0.6
     assert {at: spec["life"][1] for at, spec in smoke.items() if spec["life"][1] > 0.8} == {}
     for at in (("NS_Soulfire_Strike", "Smoke"), ("NS_SiegeBolt_Strike", "Dust")):
@@ -171,14 +170,15 @@ def test_the_drops_of_slag_are_of_three_kinds_and_3_to_25_cm_long():
 
 
 def test_the_mortar_leaves_nothing_burning():
-    """The approved page: a black ball of burning pitch, one flash, thick smoke. The coordinating session, 2026-12-24: in the orange of Siege
-    Bolt's hit, and pale only in a core of a fist."""
+    """The approved page: "One pale yellow flash, thick smoke; nothing stays burning." The coordinating session, 2026-12-24: filled, 0.08 s at most, 60 to
+    70% of the marked circle wide, no wreath of flames, and after it only smoke and a few glowing lumps."""
     strike, flight = ENEMIES.SYSTEMS["NS_Mortar_Strike"], ENEMIES.SYSTEMS["NS_Mortar_Flight"]
-    assert max(spec["life"][1] for name, spec in strike.items() if name not in ("Smoke", "Lumps", "Hops")) <= 0.3
+    assert set(strike) == {"Flash", "Light", "Smoke", "Lumps", "Hops", "Cracks"}
+    assert max(strike[name]["life"][1] for name in ("Flash", "Light")) <= 0.08 and strike["Cracks"]["life"][1] <= 0.3
     assert not [name for name, spec in strike.items() if spec.get("floor") or "rate" in spec]
-    assert strike["Flash"]["colour"] == ENEMIES.SYSTEMS["NS_SiegeBolt_Strike"]["Flash"]["colour"] and strike["Flash"]["wide"][1] <= 520 / 3
-    # Of a soft light a little less than half its width is seen.
-    assert strike["Core"]["life"] == (0.05, 0.05) and strike["Core"]["wide"][1] <= 30
+    # Made for a radius of 300 cm; of a puff's picture the cloud fills 0.68.
+    assert strike["Flash"]["material"] == "M_FX_Puff" and strike["Flash"]["colour"].startswith(ENEMIES.PALE)
+    assert 0.6 <= 0.68 * min(strike["Flash"]["wide"]) / 600.0 <= 0.68 * max(strike["Flash"]["wide"]) / 600.0 <= 0.7
     assert flight["Pitch"]["colour"] == ENEMIES.PITCH and flight["Shadow"]["floor"] and "User.Floor" in flight["Shadow"]["size"]
 
 

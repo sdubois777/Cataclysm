@@ -12,9 +12,10 @@ warning.
 - **A blow** is 60 to 90 cm wide at the body: a star of light for 0.15 seconds, 11 pieces that fly away from whoever struck, dust for 0.4 seconds. The game
   now tells the effect where a blow came from; before, it said "up" for every blow, and the pieces flew all round.
 - **A swing** is a thin bright line in the outer 15 cm for 0.1 seconds, and only dust comes behind it.
-- **An area** shows how far it reached: low dust and six cracks run from the middle to its edge within a quarter of a second. They bend hard, are 10 cm
-  wide inside and 3 at the end, with broken rims a quarter as bright as the floor along their whole length. A thin glow lies in their inner half for 0.15
-  seconds. The rims go last, and all is gone after 0.8.
+- **An area** shows how far it reached: low dust and cracks run from the middle to its edge within a quarter of a second. They bend hard, narrow
+  evenly from 10 cm to 2.5 and end in a point, and their edges are broken. Toward the sun the floor's edge is a little lighter than the floor, and on the
+  other side lies its shadow. In the middle four slabs lie loose. A thin glow lies in the cracks' inner half for 0.15 seconds; all is gone after 0.8. The
+  cracks are as wide in a large area as in a small one: six up to a radius of 3 m, ten up to 7.7 m and sixteen beyond, each number a picture of its own.
 - **A wind-up** draws twelve flames of 8 to 40 cm into the hand, or splinters when the damage type's colour is a cold one, from uneven sides and not all at
   once. Its core is as large as a fist.
 - **Ground that hurts the player** is the stone itself, burnt, frozen or rotten and broken into pieces of different height. The colour is only deep in cracks 2 to
@@ -24,17 +25,17 @@ warning.
 - **All smoke is soft and half see-through** (`MI_FX_Billow`), and gone after about half a second. Where a shot strikes it stays below the knee.
   Dust is never lighter than the sunlit floor, at most 90 of 255. The mortar is the exception, by its approved line "thick smoke": one dense black ball of
   six large puffs lit from one side (`M_FX_Puff`), 1.6 m across after 0.15 seconds and 2.6 m after 0.6, its middle 80 to 100 cm above the floor, that thins
-  from 0.8 seconds on, outside first, and is gone after 1.4. Ten lumps of crust at most fly out of it. Its flash is orange, and pale yellow only in a core
-  as large as a fist.
+  from 0.8 seconds on, outside first, and is gone after 1.4. Ten lumps of crust at most fly out of it. Its flash is pale yellow, as its approved line says,
+  filled, about two thirds of the marked circle wide and gone after 0.08 seconds.
 - **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm, two thirds of it dark crust in large
-  plates, orange in the cracks between them and white-hot only in a small spot in front. It throws 16 drops on the floor, away from whoever shot, that go dark
-  through brown-red within a second. On the floor they are round, uneven patches; in the air a third are round lumps, a third threads and a third torn blobs.
+  plates, orange in the cracks between them and white-hot only in a small spot in front. It throws 24 drops on the floor, away from whoever shot, that go dark
+  through brown-red within a second. On the floor they have nine shapes, are 4 to 25 cm long and lie closest where it struck; in the air a third are round lumps, a third threads and a third torn blobs.
 
-Some of these measures are the coordinating session's second and third ones, after the pictures of the same day: slag was yellow, the ground's edge a glowing
-ring, the area's cracks twice like lightning, the dust nearly white, the wind-up like a flower, the drops of slag like petals, and the mortar's smoke first a
+Some of these measures are the coordinating session's second, third and fourth ones, after the pictures of the same day: slag was yellow, the ground's edge a glowing
+ring, the area's cracks twice like lightning and then like a drawn branch, the dust nearly white, the wind-up like a flower, the drops of slag like petals, and the mortar's smoke first a
 thin haze and then a flat black patch.
 
-The six new pictures and their materials are made by `tools/generate_matter_materials.py`.
+The eight new pictures and their materials are made by `tools/generate_matter_materials.py`.
 
 ---
 

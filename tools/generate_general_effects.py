@@ -64,12 +64,12 @@ IMPACT_POINT = {
     "Heart": {"material": "MI_FX_Glow", "burst": 3, "life": (0.15, 0.15), "wide": (30, 38), "tall": (72, 90), "at": "float3(0, 0, 0)", "tilt": 180,
               "colour": f"{FIRE} * 7.0 + 0.8", "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.45 * {age}", "toward": 80.0},
 }
-#: AN AREA LANDS ON THE FLOOR. Six broken cracks and low dust run out from the middle and reach the edge of what was struck within a quarter of a
-#: second; that is where both stop. `M_FX_Crack`: the alpha is the time that is left, and all else is in the shader. It starts ON the floor.
+#: AN AREA LANDS ON THE FLOOR. Broken cracks and low dust run out from the middle and reach the edge of what was struck within a quarter of a
+#: second; that is where both stop. `M_FX_Crack`: the alpha is the time that is left, and all else is in the shader, its turn too. It starts ON the floor.
 IMPACT_GROUND = {
     "Cracks": {"material": "M_FX_Crack", "burst": 1, "life": (CRACK_LASTS, CRACK_LASTS), "wide": (200.0 / REACHES, 200.0 / REACHES), "tall": (200.0 / REACHES, 200.0 / REACHES),
-               "at": f"float3(0, 0, (User.Floor + 2.0) / {SIZE})", "floor": True, "tilt": 180, "colour": f"{FIRE} * 1.5",
-               "alpha": "1.0 - {age}", "grow": "1.0", "behind": True},
+               "at": f"float3(0, 0, (User.Floor + 2.0) / {SIZE})", "floor": True, "colour": f"{FIRE} * 1.5",
+               "alpha": "1.0 - {age}", "grow": "1.0 - 0.0 * {age}", "behind": True},
     "Dust": {"material": "MI_FX_Billow", "burst": 20, "life": (0.4, 0.55), "wide": (34, 50), "tall": (24, 36),
              "at": f"{OUT} * (12.0 + rand(8.0)) + float3(0, 0, 9.0)", "speed": f"{OUT} * (640.0 + rand(90.0)) + float3(0, 0, 14.0 + rand(26.0))", "drag": 9.0,
              "tilt": 30, "colour": DUST, "alpha": "1.0 - {age}", "grow": f"0.45 + 0.65 * {EASE}"},

@@ -126,6 +126,8 @@ namespace CataclysmEnemyFilm
 			{TEXT("general_other"), {}, 7.5f},
 			{TEXT("general_near"), {}, 7.5f},
 			{TEXT("general_other_near"), {}, 7.5f},
+			{TEXT("area"), {}, 4.0f},
+			{TEXT("area_near"), {}, 4.0f},
 			{TEXT("cost"), Ten, 72.0f},
 		};
 	}
@@ -338,9 +340,15 @@ namespace CataclysmEnemyFilm
 		}
 	}
 
+	/** Two areas that strike one after the other, of 1.8 and of 5 metres, because the cracks have a picture for each size. */
+	bool IsArea(const FScene& Scene)
+	{
+		return FString(Scene.Name).StartsWith(TEXT("area"));
+	}
+
 	bool IsGeneral(const FScene& Scene)
 	{
-		return FString(Scene.Name).StartsWith(TEXT("general"));
+		return FString(Scene.Name).StartsWith(TEXT("general")) || IsArea(Scene);
 	}
 
 	bool IsOther(const FScene& Scene)
@@ -351,6 +359,10 @@ namespace CataclysmEnemyFilm
 	/** The damage types a scene of `general` shows, from left to right. As near as the wheel brings the camera, two have room. */
 	TArray<FName> TypesOf(const FScene& Scene)
 	{
+		if (IsArea(Scene))
+		{
+			return {TEXT("Demonic")};
+		}
 		if (!IsNear(Scene))
 		{
 			return IsOther(Scene) ? TArray<FName>{TEXT("Famine"), TEXT("Pestilence"), TEXT("Celestial"), TEXT("Chaos")}
@@ -391,6 +403,8 @@ namespace CataclysmEnemyFilm
 	constexpr float ShotAt = 3.8f;
 	constexpr float ShotSeconds = 0.4f;
 	constexpr float HurtsAt = 4.8f;
+	constexpr float SmallAreaAt = 0.5f;
+	constexpr float LargeAreaAt = 2.2f;
 
 	/** One frame of a scene of `general`. */
 	void ShowTheGeneral(FRun& Run, const FScene& Scene, int32 ASecond)
@@ -430,6 +444,14 @@ namespace CataclysmEnemyFilm
 			const FVector Middle = Run.Bodies[Index]->GetActorLocation();
 			const FVector Feet = Middle - FVector(0.0f, 0.0f, Half);
 			const FVector From = Middle - FVector(300.0f, 0.0f, 0.0f);
+			if (IsArea(Scene))
+			{
+				if (Now(SmallAreaAt) || Now(LargeAreaAt))
+				{
+					PlayGeneral(World, UCataclysmGroundEffect::SystemAssetPath, Feet, 0.0f, UCataclysmGroundEffect::ScaleFor(Now(SmallAreaAt) ? 180.0f : 500.0f), FVector::UpVector, Types[Index]);
+				}
+				continue;
+			}
 			if (Now(BlowAt))
 			{
 				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector(0.0, -1.0, 0.0), Types[Index]);

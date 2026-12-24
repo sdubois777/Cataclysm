@@ -1,4 +1,4 @@
-"""The six pictures of smoke, slag, drops and cracks are what their script draws, and the materials that wear them can be built."""
+"""The eight pictures of smoke, slag, drops and cracks are what their script draws, and the materials that wear them can be built."""
 import math
 import pathlib
 import re
@@ -41,7 +41,7 @@ def test_the_materials_wear_these_pictures_and_change_only_what_the_parent_has()
     for name, (shape, noise, numbers) in matter.INSTANCES.items():
         assert shape in matter.PICTURES and noise in MATERIALS.PICTURES, name
         assert set(numbers) <= set(MATERIALS.SCALARS), name
-    assert {shape for shape, *_ in [*matter.INSTANCES.values(), *matter.WORDS.values()]} == set(matter.PICTURES), "a picture nothing wears"
+    assert {shape for shape, *_ in matter.INSTANCES.values()} | {shape for shapes, _ in matter.WORDS.values() for shape in shapes.values()} == set(matter.PICTURES), "a picture nothing wears"
     assert not set(matter.INSTANCES) & set(MATERIALS.INSTANCES) and not set(matter.PICTURES) & set(MATERIALS.PICTURES)
 
 
@@ -56,52 +56,79 @@ def bends(corners):
     return [abs((after - before + math.pi) % math.tau - math.pi) for before, after in zip(turns, turns[1:], strict=False)]
 
 
-def test_an_area_breaks_in_a_star_of_a_few_bent_cracks_and_not_in_lightning():
-    """The coordinating session, 2026-12-24: 5 to 7 of them to 85 to 100% of the radius, a hard bend of 20 to 50 degrees every 30 to 60 cm, at
-    most two short side cracks each."""
-    lines = matter.star()
-    cracks, sides = [one for one in lines if len(one) > 2], [one for one in lines if len(one) == 2]
-    assert 5 <= len(cracks) <= 7 and lines == cracks + sides
+@pytest.mark.parametrize("name", sorted(matter.STARS))
+def test_an_area_breaks_in_a_star_of_a_few_bent_cracks_and_not_in_lightning(name):
+    """The coordinating session, 2026-12-24: 5 to 7 of them, 9 to 11 in a large area, to 85 to 100% of the radius, a hard bend of 20 to 50 degrees
+    every 30 to 60 cm, at most two short side cracks each."""
+    radius, count, begin = matter.STARS[name]
+    cracks, sides, _ = matter.star(name)
+    assert len(cracks) == count and (5 <= count <= 7 if radius < 300.0 else 9 <= count <= 11 if radius < 800.0 else count == 16)
     for corners in cracks:
-        assert math.hypot(*corners[0]) <= 10.0 and 0.85 <= math.hypot(*corners[-1]) / matter.RADIUS_CM <= 1.0
+        assert 0.7 * begin <= math.hypot(*corners[0]) <= 1.35 * begin and 0.85 <= math.hypot(*corners[-1]) / radius <= 1.0
         assert all(20.0 <= math.degrees(bend) <= 50.0 for bend in bends(corners))
-        assert all(30.0 <= math.dist(a, b) <= 60.0 for a, b in zip(corners, corners[1:-1], strict=False)) and math.dist(*corners[-2:]) <= 92.0
+        assert all(30.0 <= math.dist(a, b) <= 60.0 for a, b in zip(corners, corners[1:-1], strict=False)) and math.dist(*corners[-2:]) <= 100.0
         assert sum(side[0] in corners for side in sides) <= 2
-    assert all(any(side[0] in corners for corners in cracks) and math.dist(*side) <= 36.0 for side in sides)
+    assert all(any(side[0] in corners for corners in cracks) and sum(map(math.dist, side, side[1:])) <= 45.0 for side in sides)
 
 
-def test_the_rims_are_seen_along_the_whole_crack_and_the_glow_only_in_its_inner_half(made):
-    rims, opening, glow = (channel.tobytes() for channel in made["T_FX_Crack"].split())
-    size = made["T_FX_Crack"].width
-    cm = matter.RADIUS_CM / matter.REACHES * 2.0 / size
+def test_no_picture_of_cracks_is_stretched_more_than_one_and_six_tenths():
+    """Up to the largest area a skill strikes, 15 metres. Each picture is taken from where the one before it stops."""
+    drawn_for = [radius for radius, *_ in matter.STARS.values()]
+    assert drawn_for == sorted(drawn_for) and matter.STRETCHES <= 1.6 and drawn_for[-1] * matter.STRETCHES >= 1500.0
+    words = matter.WORDS["M_FX_Crack"][1]
+    for name in list(matter.STARS)[:-1]:
+        assert words.count(f"Radius < {round(matter.STARS[name][0] * matter.STRETCHES, 1)}") == 2, name
 
-    def across(channel, corners, how_far):
-        """How many centimetres of a line across this crack are bright, at a share of the radius."""
-        far = how_far * matter.RADIUS_CM
-        a, b = next((a, b) for a, b in zip(corners, corners[1:], strict=False) if math.hypot(*a) <= far <= math.hypot(*b))
-        t = (far - math.hypot(*a)) / (math.hypot(*b) - math.hypot(*a))
-        x, y, turn = a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), math.atan2(b[1] - a[1], b[0] - a[0])
-        spots = [(x - d * cm * math.sin(turn), y + d * cm * math.cos(turn)) for d in range(-round(14 / cm), round(14 / cm) + 1)]
-        return sum(channel[int(size / 2 - py / cm) * size + int(size / 2 + px / cm)] > 110 for px, py in spots) * cm
 
-    cracks = [one for one in matter.star() if len(one) > 2]
-    for corners in cracks:
-        for how_far, least, most in ((0.3, 6.0, 12.0), (0.8, 1.5, 6.5)):
-            wide = across(opening, corners, how_far)
-            assert least <= wide <= most and across(rims, corners, how_far) >= wide + 4.0, (how_far, wide)
-    assert 1.5 <= sum(across(glow, one, 0.3) for one in cracks) / len(cracks) <= 3.5
-    # The size of a spot's place from the middle, in the radius.
-    out = [math.hypot(spot % size + 0.5 - size / 2, spot // size + 0.5 - size / 2) * cm / matter.RADIUS_CM for spot in range(size * size) if glow[spot] > 25]
+@pytest.mark.parametrize("name", sorted(matter.STARS))
+def test_a_crack_narrows_evenly_to_a_point_and_glows_only_in_its_inner_half(made, name):
+    """10 cm wide where it begins, 2 to 3 shortly before its end. Its edge is where the first number is a half."""
+    near, _, glow = (channel.tobytes() for channel in made[name].split())
+    radius, size = matter.STARS[name][0], made[name].width
+    cm = radius / matter.REACHES * 2.0 / size
+
+    def across(channel, corners, share, least):
+        whole = sum(map(math.dist, corners, corners[1:]))
+        left = share * whole
+        for a, b in zip(corners, corners[1:], strict=False):
+            long = math.dist(a, b)
+            if left <= long:
+                break
+            left -= long
+        turn = math.atan2(b[1] - a[1], b[0] - a[0])
+        x, y = a[0] + left * math.cos(turn), a[1] + left * math.sin(turn)
+        tenths = [(x - d / 4 * math.sin(turn), y + d / 4 * math.cos(turn)) for d in range(-44, 45)]
+        return sum(channel[int(size / 2 - py / cm) * size + int(size / 2 + px / cm)] > least for px, py in tenths) / 4
+
+    cracks, _, _ = matter.star(name)
+    middling = {share: sum(across(near, one, share + beside, 127) for one in cracks for beside in (-0.02, 0.0, 0.02)) / len(cracks) / 3
+                for share in (0.12, 0.35, 0.6, 0.85)}
+    assert 8.0 <= middling[0.12] <= 11.0 and 1.7 <= middling[0.85] <= 4.2, middling
+    assert middling[0.12] > middling[0.35] > middling[0.6] > middling[0.85], middling
+    assert max(across(near, one, 0.997, 127) for one in cracks) <= 2.0, "it ends in a point"
+    assert 0.8 <= sum(across(glow, one, 0.25, 60) for one in cracks) / len(cracks) <= 3.0
+    out = [math.hypot(spot % size + 0.5 - size / 2, spot // size + 0.5 - size / 2) * cm / radius for spot in range(size * size) if glow[spot] > 25]
     assert max(out) <= 0.55
 
 
-def test_the_rims_go_last_and_all_is_gone_at_eight_tenths_of_a_second():
+def test_floor_is_seen_in_the_middle_of_a_struck_circle(made):
+    """Three or four loose slabs and no black blob (2026-12-24)."""
+    for name, (radius, count, begin) in matter.STARS.items():
+        near, size = made[name].getchannel(0), made[name].width
+        cm = radius / matter.REACHES * 2.0 / size
+        reach = int(0.75 * begin / cm)
+        inside = [near.getpixel((size // 2 + x, size // 2 + y)) for y in range(-reach, reach + 1) for x in range(-reach, reach + 1) if math.hypot(x, y) <= reach]
+        assert sum(value < 128 for value in inside) >= 0.55 * len(inside), name
+        assert len(matter.star(name)[2]) == count + 5, "a seam from crack to crack, one in the middle and four from it: four slabs"
+
+
+def test_the_glow_goes_first_and_all_is_gone_at_eight_tenths_of_a_second():
     words = matter.WORDS["M_FX_Crack"][1]
-    ends = {name: float(re.search(rf"{name} = .*smoothstep\([\d.]+, ([\d.]+), T\)", words)[1]) for name in ("Open", "Rim")}
-    glow = float(re.search(r"A\.b \* Here \* \(1 - smoothstep\([\d.]+, ([\d.]+), T\)", words)[1])
-    assert glow <= 0.2 < ends["Open"] < ends["Rim"] <= matter.CRACK_LASTS == 0.8
-    # A RIM LETS A QUARTER OF THE FLOOR'S BRIGHTNESS THROUGH, as a picture shows it: a twentieth of its light.
-    assert 0.9 <= float(re.search(r"Rim = A\.r \* ([\d.]+)", words)[1]) <= 0.97
+    stays = float(re.search(r"Stays = 1 - smoothstep\([\d.]+, ([\d.]+), T\)", words)[1])
+    glow = float(re.search(r"A\[0\]\.b \* In\.x \* \(1 - smoothstep\([\d.]+, ([\d.]+), T\)", words)[1])
+    assert glow <= 0.2 < 0.7 <= stays <= matter.CRACK_LASTS == 0.8
+    # THE EDGE TOWARD THE SUN IS A LITTLE LIGHTER than the floor and no lamp.
+    assert max(map(float, re.findall(r"0\.\d+", matter.LIP))) <= 0.06
 
 
 def test_the_smoke_is_lit_from_one_side(made):
@@ -139,11 +166,13 @@ def test_a_third_of_the_drops_are_lumps_a_third_threads_and_a_third_blobs(made):
             assert len(body) <= 0.8 * wide * tall
 
 
-def test_a_drop_on_the_floor_is_a_round_patch_without_a_tip(made):
-    picture, half = made["T_FX_Splash"], made["T_FX_Splash"].width / 2.0
-    edge = []
-    for turn in range(72):
-        way = turn / 72 * math.tau
-        edge.append(max(far for far in range(int(0.62 * half)) if picture.getpixel((int(half - 0.06 * half + far * math.cos(way)), int(half - 0.05 * half - far * math.sin(way)))) > 30))
-    assert max(edge) <= 1.9 * min(edge) and max(edge) >= 1.1 * min(edge)
-    assert max(abs(a - b) for a, b in zip(edge, edge[1:] + edge[:1], strict=True)) <= 0.12 * half
+def test_the_drops_on_the_floor_have_nine_shapes(made):
+    """The coordinating session, 2026-12-24: at least four. Any two differ in a sixth of what they cover together, however they are turned by a quarter."""
+    picture = made["T_FX_Spot"]
+    cell = picture.width // 3
+    small = [picture.crop((n % 3 * cell, n // 3 * cell, (n % 3 + 1) * cell, (n // 3 + 1) * cell)).resize((40, 40)) for n in range(9)]
+    shapes = [[{at for at, value in enumerate(one.rotate(90 * turn).tobytes()) if value > 40} for turn in range(4)] for one in small]
+    for n, first in enumerate(shapes):
+        assert len(first[0]) >= 200, n
+        for other in shapes[n + 1:]:
+            assert min(len(first[0] ^ turned) / len(first[0] | turned) for turned in other) >= 0.17, n

@@ -78,6 +78,7 @@ def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
     # The radius of the cracks' picture is the area's, and the shader reads the time that is left out of the alpha.
     assert MATTER.REACHES * area["Cracks"]["wide"][1] / 200.0 == pytest.approx(1.0)
     assert area["Cracks"]["life"] == (MATTER.CRACK_LASTS, MATTER.CRACK_LASTS) and area["Cracks"]["alpha"] == "1.0 - {age}"
+    assert "tilt" not in area["Cracks"], "the shader turns the picture, so that the sun stays where it is"
     begins, runs, seconds, bent = map(float, re.search(r"Come = ([\d.]+) \+ ([\d.]+) \* pow\(saturate\(T / ([\d.]+)\), ([\d.]+)\)",
                                                        MATTER.WORDS["M_FX_Crack"][1]).groups())
     assert begins + runs >= 1.0 and seconds <= 0.25 and bent < 1.0

@@ -1006,7 +1006,7 @@ numbers of its picture, so its dark side does not become transparent.
 
 **How the project's own effects are built.** Four scripts, each of which only builds from nothing:
 `tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials,
-`tools/generate_matter_materials.py` six more of each (soft smoke, lit smoke, slag, drops, splashes, cracks), and
+`tools/generate_matter_materials.py` eight more pictures and six materials (soft smoke, lit smoke, slag, drops in the air and on the floor, cracks), and
 `tools/generate_skill_effects.py` the systems, whose numbers can be read and changed there. The last one runs the
 engine's own Niagara tools from a script, without the open editor. `tools/run_editor_shares.py` runs a script that makes
 many things in up to three editors at once, as many as fit into the memory.
