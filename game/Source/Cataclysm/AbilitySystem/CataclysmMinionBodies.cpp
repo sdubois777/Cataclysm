@@ -399,7 +399,7 @@ TArray<FString> FCataclysmMinionBodies::FilesOf(const FCataclysmMinionBody& Body
 	}
 	AddFile(Files, Body.Skeletal);
 	for (const TCHAR* Clip :
-		 {Body.Clips.Rises, Body.Clips.Waits, Body.Clips.Walks, Body.Clips.Strikes, Body.Clips.FallsApart})
+		 {Body.Clips.Rises, Body.Clips.Waits, Body.Clips.Walks, Body.Clips.Strikes, Body.Clips.FallsApart, Body.Clips.Flinches})
 	{
 		AddFile(Files, Clip);
 	}

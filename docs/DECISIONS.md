@@ -229,6 +229,40 @@ pictures yet. The owner has seen the first twelve pictures and one sheet of them
 
 ---
 
+## 2026-12-24 — The Voidling wears its eight bodies of our own in play
+
+**SAID FIRST.** Nobody has played it with them. The project owner has had a film of its movements since the morning and has not yet said what they think of them: they
+judge them in play.
+
+**RULED** by the coordinating session, 2026-12-24, 13:36, on the project owner's request of the same hour: "Ok, my only request is I get a fresh build with all of
+the new stuff we have in it before we run out of our limit".
+- **A Voidling made from now on wears one of the eight**, each the next (`Cataclysm.OwnBodies` is 1). With that number at 0 it wears the art pack's body, as it did until
+  this day, and so it does where the files of its own are absent.
+- **Its letting go of the player has corrected forearms**, in the one movement `Cling_LetGo`.
+- Nothing of its rules changes: its health, its speed, its blow and how it clings are as they were.
+
+---
+
+## 2026-12-24 — A blow shakes Death's four servants, their bones lie for a second before they sink, and the Bone Reaper has his body
+
+**SAID FIRST.** Nobody has played it. It has been seen only in films taken in the game, on 2026-12-24.
+
+**RULED** by the coordinating session, 2026-12-24, for the player's own dead: Barrow Guard, Husk, Bone Reaper and Skeletal Mage.
+- **A landed blow shakes one of them for 0.27 seconds.** Only its trunk, skull and arms move, laid over what it does, so one that walks walks on. It is a picture:
+  nothing the servant does is stopped or delayed by it. The blows that count are those that make an enemy flinch: no tick of damage over time, none that
+  was evaded or mitigated to nothing.
+- **Head and shoulders go aside**, 23 to 25 centimetres at the skull and 37 on the Bone Reaper, and the far shoulder drops. A first one went 10 to 20 centimetres, mostly backward,
+  along the line on which the game's camera looks. Of films of both, on servants that walk, this one was picked: only in it the blow is seen.
+- **Never while it rises or strikes, and at most once in 1.5 seconds.** One that begins to strike ends it at once. A Barrow Guard strikes every 1.1 seconds with a movement of
+  1.0, so in a fight it is hardly ever seen on him; on one that walks it is.
+- **The bones of one that falls lie for a second and then sink into the floor in half a second.** They were gone a tenth of a second after they lay, which looked like
+  a fault. So its end is seen for 2.0 seconds, and the Bone Reaper's for 2.3. No more than twelve ends are seen at once, as before: the oldest goes first.
+- **The Husk's blow is made anew.** Both claws come down ahead of it, its trunk bends by 45 degrees at most, and its cloth falls behind the shoulder instead of before its bones.
+- **The Bone Reaper has the body made for him** and keeps the plain cone no longer. His scythe goes round his ribs, not through them. While he waits it leans on his hip.
+
+
+---
+
 ## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
@@ -196981,8 +197015,6 @@ the default short summary, so the FAILED lines `prove_guard` reads names from we
 
 ---
 
----
-
 ## 2026-09-23 — On a Chaotic Loot floor, an enemy drop's affix tiers are drawn evenly up to the difficulty's cap, and the cap stays
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmDropRoll.h` and `.cpp` (an even tier draw under the
@@ -199101,8 +199133,6 @@ matched its registration.
 
 All three printed `PROVED: True CRASHED: False`, with the broken file's SHA-256 the same before and
 after. **Only tests are measured, not assertions:** the restored run overwrites the log.
-
----
 
 ---
 
@@ -214126,8 +214156,6 @@ exist. A fragment identifying a family rather than one node is the right breadth
 
 ---
 
----
-
 ## 2026-09-13 — A modifier may ask which ailment the character at the other end of the blow is carrying, "enemies you have Weakened" means an enemy carrying Weaken, and a combination of two ailments is written out as its own name
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmStatPipeline.h` and
@@ -226300,7 +226328,6 @@ Issue [#1319](https://github.com/sdubois777/Cataclysm/issues/1319).
 
 ---
 
-
 ## 2026-09-05 — The Cataclysm boss dungeon grows on dungeons DEFEATED, not on dungeons failed
 
 **Affects:** `docs/Cataclysm_GDD_v2.md`. Applied. Issue
@@ -226345,7 +226372,6 @@ thirty dungeons meets the same boss as one that clears five. The rule is not in
 the model in either form, so the contradiction above never reached a number.
 
 ---
-
 
 ## 2026-09-05 — The dungeon modifier Weight column is a danger score, not a spawn frequency
 
@@ -226454,7 +226480,6 @@ already there is numeric and would pass whichever way the column is read — 20 
 
 ---
 
-
 ## 2026-09-05 — The Corrupted Stalker is granted separately and does not take a modifier slot
 
 **Affects:** `sim/cataclysm_sim/modifiers.py`. Applied. Issue
@@ -226520,7 +226545,6 @@ Modifier Score", so a separately granted Corrupted Stalker still adds its 20 to
 the dungeon it lands on. Granted separately is not granted weightlessly.
 
 ---
-
 
 ## 2026-09-05 — The empire tree comparison runs at two surge sizes, because that is the axis its ordering turns on
 
@@ -226625,7 +226649,6 @@ surge size, tier by tier. **Measured at the report's own sample size it does
 not**, at either tier — which is the finding the second block is paid for.
 
 ---
-
 
 ## 2026-09-05 — A near-unwinnable Last Stand is the intended design, and its four constants are not to be tuned
 
@@ -235608,7 +235631,6 @@ The condition is `seconds_after_foreign_damage`, beside
 window, so the two are doing separate work rather than being two names for one
 timer.
 
-
 ## 2026-08-25 — A node that reads like a rule change can still be a stat, and that is worth trying first
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.h` and
@@ -237702,7 +237724,6 @@ reduction, which turns a 4 second skill into one waiting 3.28 seconds.
 
 Nobody has played it.
 
-
 ## 2026-08-24 — A damage over time effect's stated number is per tick, not a total
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` section on Applying Damage Over Time and
@@ -237760,7 +237781,6 @@ real play rather than chosen to preserve a figure that came from a misreading.
 
 Nine of the eleven ailments state a duration of zero and zero damage, so this
 reading applies to Burn alone until #904 fills the rest in.
-
 
 ## 2026-08-23 — Every gear rarity drops at every difficulty tier; the cap becomes a penalty
 

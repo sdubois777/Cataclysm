@@ -104,6 +104,8 @@ struct FCataclysmBodyClips
 	const TCHAR* Walks = nullptr;
 	const TCHAR* Strikes = nullptr;
 	const TCHAR* FallsApart = nullptr;
+	/** How a blow it takes shakes it, or null for a body that no blow shakes. Laid over what it does, on its trunk and what hangs from that. */
+	const TCHAR* Flinches = nullptr;
 	/** The pace `Walks` was made for, so the feet keep to the floor at any other. */
 	float WalkMadeCmPerSecond = 0.0f;
 	/** How long `Rises` lasts for one that a rule raised (`ACataclysmMinion::RisenAtSeconds`), or nought for as long as the clip. */

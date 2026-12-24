@@ -6,7 +6,6 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBodyRemains.h"
-#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
@@ -114,7 +113,7 @@ namespace CataclysmMinionBodiesTest
 			{.TypeName = TEXT("BoltTurret"), .Parts = MissingParts},
 			{.TypeName = TEXT("BarrowGuard"),
 			 .Skeletal = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
-			 .Clips = {.Waits = Waits, .Walks = Walks, .Strikes = Strikes, .FallsApart = FallsApart,
+			 .Clips = {.Waits = Waits, .Walks = Walks, .Strikes = Strikes, .FallsApart = FallsApart, .Flinches = Strikes,
 					   .WalkMadeCmPerSecond = 500.0f}},
 			{.TypeName = TEXT("Husk"),
 			 .Skeletal = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
@@ -1423,6 +1422,155 @@ bool FCataclysmBodiesStrike::RunTest(const FString&)
 	Enemy->SetActorLocation(FVector(50.0f * M, 0.0f, 0.0f));
 	Here.Run(Walker->SecondsBetweenAttacks());
 	TestEqual(TEXT("nobody in reach, no swing"), Shown->StrikesAt(), Last, 0.001);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesFlinch,
+	"Cataclysm.MinionBodies.ABlowShakesAMinionAtMostOnceInOneAndAHalfSecondsAndNeverWhileItStrikes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Every blow here is an enemy's own ordinary attack, so the way from the damage to the body is walked too. CONTROLS: each blow takes health. */
+bool FCataclysmBodiesFlinch::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	ACataclysmMinion* const Struck = Here.MakeDressed(TEXT("BarrowGuard"));
+	ACataclysmMinion* const Plain = Here.MakeDressed(TEXT("SkeletalMage"), FVector(5.0f * M, 5.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* const Enemy = Here.Enemy(FVector(6.5f * M, 0.0f, 0.0f));
+	const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Struck);
+	const UCataclysmMinionBodyComponent* const PlainShown = ShownBy(*this, Plain);
+	if (!Shown || !PlainShown || !TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	StopBrain(*Struck);
+	StopBrain(*Plain);
+	StopBrain(*Enemy);
+	Enemy->SetAttackDamage(100.0f);
+	for (const ACataclysmMinion* const One : {Struck, Plain})
+	{
+		UAbilitySystemComponent* const Its = One->GetAbilitySystemComponent();
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+	}
+	const auto Blow = [this, Enemy](ACataclysmMinion& At)
+	{
+		const UAbilitySystemComponent* const Its = At.GetAbilitySystemComponent();
+		const float Before = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		Enemy->ACataclysmEnemyCharacter::AttackTarget(&At);
+		TestTrue(TEXT("CONTROL: the blow takes health"), Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) < Before);
+	};
+	const auto Now = [&Here]() { return static_cast<double>(Here.World->GetTimeSeconds()); };
+
+	TestTrue(TEXT("nothing has shaken it yet"), Shown->LastFlinchedAt() < 0.0);
+	Blow(*Struck);
+	const double First = Now();
+	TestEqual(TEXT("**A BLOW SHAKES IT**"), Shown->LastFlinchedAt(), First, 0.001);
+	Here.Run(1.0f);
+	Blow(*Struck);
+	TestEqual(TEXT("**a second later it is not shaken again**"), Shown->LastFlinchedAt(), First, 0.001);
+	Here.Run(0.6f);
+	Blow(*Struck);
+	const double Second = Now();
+	TestEqual(TEXT("and 1.6 seconds later it is"), Shown->LastFlinchedAt(), Second, 0.001);
+
+	Here.Run(2.0f);
+	Struck->AttackTarget(Enemy);
+	TestTrue(TEXT("set-up: it strikes"), UCataclysmCreatureAnimInstance::PlaysAOneShot(Shown->GetSkeletal()));
+	Blow(*Struck);
+	TestEqual(TEXT("**NEVER WHILE IT STRIKES**"), Shown->LastFlinchedAt(), Second, 0.001);
+
+	Blow(*Plain);
+	TestTrue(TEXT("one whose body has no such movement is not shaken"), PlainShown->LastFlinchedAt() < 0.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesJolt,
+	"Cataclysm.MinionBodies.AFlinchMovesTheTrunkAndLeavesTheHipsAndLegsToTheWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Two figures play one walk, and one of them is jolted by a clip made here: it bends the lowest bone of the back by 40 degrees and the left thigh too, in 0.2 s. */
+bool FCataclysmBodiesJolt::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	using Anim = UCataclysmCreatureAnimInstance;
+	USkeletalMesh* const Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+	UAnimSequence* const Walk = LoadObject<UAnimSequence>(nullptr, Walks);
+	if (!TestTrue(TEXT("set-up: the player's mesh and its walk"), Mesh && Walk))
+	{
+		return false;
+	}
+	const FName Back(TEXT("spine_01"));
+	const FName Thigh(TEXT("thigh_l"));
+	UAnimSequence* const Jolt = NewObject<UAnimSequence>(GetTransientPackage());
+	{
+		const FReferenceSkeleton& Bones = Mesh->GetSkeleton()->GetReferenceSkeleton();
+		Jolt->SetSkeleton(Mesh->GetSkeleton());
+		IAnimationDataController& Writes = Jolt->GetController();
+		Writes.InitializeModel();
+		Writes.OpenBracket(FText::FromString(TEXT("a test's clip")), /*bShouldTransact=*/false);
+		Writes.SetFrameRate(FFrameRate(30, 1), false);
+		Writes.SetNumberOfFrames(FFrameNumber(6), false);
+		for (const FName Bone : {Back, Thigh})
+		{
+			const FTransform Rest = Bones.GetRefBonePose()[Bones.FindBoneIndex(Bone)];
+			TArray<FVector> Places;
+			TArray<FQuat> Turns;
+			TArray<FVector> Sizes;
+			for (int32 Key = 0; Key <= 6; ++Key)
+			{
+				Places.Add(Rest.GetLocation());
+				Turns.Add(FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Key == 0 || Key == 6 ? 0.0 : 40.0)) * Rest.GetRotation());
+				Sizes.Add(FVector::OneVector);
+			}
+			Writes.AddBoneCurve(Bone, false);
+			Writes.SetBoneTrackKeys(Bone, Places, Turns, Sizes, false);
+		}
+		Writes.NotifyPopulated();
+		Writes.CloseBracket(false);
+	}
+	const FBodiesWorld Here;
+	const auto Figure = [&Here, Mesh, Walk]()
+	{
+		USkeletalMeshComponent* const Made = NewObject<USkeletalMeshComponent>(Here.Player);
+		Made->SetSkeletalMeshAsset(Mesh);
+		Made->RegisterComponentWithWorld(Here.World);
+		Anim::UseOn(Made);
+		Anim::PlayLoop(Made, Walk, /*bLooping=*/true, /*PlayRate=*/1.0f);
+		return Made;
+	};
+	USkeletalMeshComponent* const Shaken = Figure();
+	USkeletalMeshComponent* const Twin = Figure();
+	const auto Pass = [Shaken, Twin](float Seconds)
+	{
+		for (USkeletalMeshComponent* const One : {Shaken, Twin})
+		{
+			One->TickAnimation(Seconds, /*bNeedsValidRootMotion=*/false);
+			One->RefreshBoneTransforms(nullptr);
+		}
+	};
+	const auto Off = [Shaken, Twin](FName Bone)
+	{
+		return FVector::Dist(Shaken->GetSocketTransform(Bone, RTS_Component).GetLocation(), Twin->GetSocketTransform(Bone, RTS_Component).GetLocation());
+	};
+	const FName Head(TEXT("head"));
+	const FName Foot(TEXT("foot_l"));
+	Pass(0.1f);
+	TestTrue(TEXT("CONTROL: the two walk alike"), Off(Head) < 0.01 && Off(Foot) < 0.01);
+	const FVector FootBefore = Shaken->GetSocketTransform(Foot, RTS_Component).GetLocation();
+	TestEqual(TEXT("it says how long it lasts"), Anim::JoltOver(Shaken, Jolt, Back), 0.2f, 0.001f);
+	Pass(0.1f);
+	TestTrue(FString::Printf(TEXT("**THE SKULL IS JOLTED**: %.1f cm"), Off(Head)), Off(Head) > 15.0);
+	TestTrue(FString::Printf(TEXT("**THE LEGS WALK ON**: %.3f cm off"), Off(Foot)), Off(Foot) < 0.01);
+	TestTrue(TEXT("CONTROL: and they do walk"), FVector::Dist(FootBefore, Shaken->GetSocketTransform(Foot, RTS_Component).GetLocation()) > 2.0);
+	Pass(0.15f);
+	TestTrue(TEXT("it is over when its clip is"), Off(Head) < 0.01);
+	Anim::JoltOver(Shaken, Jolt, Back);
+	Pass(0.06f);
+	TestTrue(TEXT("CONTROL: a second one is seen"), Off(Head) > 15.0);
+	Anim::StopJolt(Shaken);
+	Pass(0.06f);
+	TestTrue(TEXT("**AND A BLOW OF ITS OWN ENDS IT AT ONCE**"), Off(Head) < 0.01);
 	return true;
 }
 

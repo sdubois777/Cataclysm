@@ -110,12 +110,12 @@ public:
 	static const TCHAR* BodyMeshPathInUse;
 	static const TCHAR* AnimationFolderPath;
 
-	// ---- The body made for it alone, not worn in play yet --------------------------------------------------------------
+	// ---- The body made for it alone, worn in play ----------------------------------------------------------------------
 
 	/**
 	 * THE BODIES MADE BY `tools/models/`, all of one shape with their eyes, teeth and tentacles set differently, on a
-	 * skeleton of their own. The owner asked for bodies of our own on 2026-12-22 and judges this one's movements next, so it
-	 * is worn only while `Cataclysm.OwnBodies` is 1. Nothing in their files comes from an art pack.
+	 * skeleton of their own. The owner asked for bodies of our own on 2026-12-22. It is worn while
+	 * `Cataclysm.OwnBodies` is 1, as it is in play; at 0 a Voidling wears the art pack's. Nothing in their files comes from an art pack.
 	 */
 	static const TArray<const TCHAR*>& OwnBodyMeshPaths();
 

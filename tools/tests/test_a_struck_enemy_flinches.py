@@ -217,7 +217,7 @@ def named_clips(creature: str) -> tuple[str, list[str]]:
         return the_imps_clips()
     text = read(cpp_of(creature))
     code = without_comments(text)
-    # THE CONSTRUCTOR'S, the body worn in play: a Voidling put into a body of its own names that body's clips besides.
+    # THE CONSTRUCTOR'S: for the Voidling those of the pack's body. A body of its own, worn in play, names that body's clips besides.
     made = code.find(f"ACataclysm{creature}Character::ACataclysm{creature}Character(")
     found = re.compile(r"SetHitReactionClipsIn\(\s*(.*?)\)\s*;", re.DOTALL).search(code, max(made, 0))
     assert found, (
