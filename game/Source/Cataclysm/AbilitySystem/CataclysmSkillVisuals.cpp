@@ -524,6 +524,14 @@ bool FCataclysmSkillVisuals::IsALine(FName SkillRow, ECataclysmVisualMoment Mome
 	});
 }
 
+bool FCataclysmSkillVisuals::IsAsWideAsItStrikes(FName SkillRow, ECataclysmVisualMoment Moment)
+{
+	return HasOwn(SkillRow) && CataclysmSkillVisualsFile::RowsOf(SkillRow).ContainsByPredicate([Moment](const FCataclysmSkillVisual* Row)
+	{
+		return Row->Moment == Moment && Row->Size == ECataclysmVisualSize::Radius;
+	});
+}
+
 const TCHAR* const FCataclysmSkillVisuals::Device = TEXT("Device");
 const TCHAR* const FCataclysmSkillVisuals::AnyStrike = TEXT("AnyStrike");
 

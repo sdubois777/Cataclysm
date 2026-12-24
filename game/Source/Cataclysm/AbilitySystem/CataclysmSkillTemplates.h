@@ -3407,6 +3407,15 @@ private:
 	void DrawTheLandingAt(const FVector& Where, const FVector& Toward) const;
 
 	/**
+	 * The skill's own look of a shot's end, once for each shot that flies, as `DrawTheLanding` is for a throw that lands at once. Nothing for
+	 * a skill without one: no general burst comes in its place. 2026-12-24.
+	 *
+	 * AS WIDE AS IT STRIKES (Blood Pyre's splash): wherever the shot bursts, whoever is there. A LOOK OF ONE SPOT (Malefice's puff): only where
+	 * the burst landed on nobody, because otherwise the blow it shows on whom it struck is at that spot.
+	 */
+	void DrawWhereAShotBurst(const ACataclysmProjectile& Shot) const;
+
+	/**
 	 * Called when a fired projectile stops. Leaves ground and ends the ability, unless the use ended as the projectile left
 	 * (`UseEndsAsItsShotsLeave`): then it leaves what it leaves and nothing about any use.
 	 */
