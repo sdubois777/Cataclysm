@@ -7,6 +7,7 @@
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmPlanChecks.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmPotions.h"
@@ -3231,6 +3232,32 @@ int32 UCataclysmDungeonModifierEffects::SiegeLinesOnAField(const FCataclysmFloor
 		}
 		return Cells;
 	};
+	// THE GROUND A BODY TWO CELLS WIDE REACHES NOW, and whether it still does with these cells shut. Asked against the plan as it
+	// is, because another rule may have put something on it already.
+	TArray<bool> Walked;
+	Walked.Init(false, Plan.Cells.Num());
+	for (int32 Index = 0; Index < Walked.Num(); ++Index)
+	{
+		Walked[Index] = Plan.IsFloor(Plan.CellAt(Index));
+	}
+	const TArray<bool> TwoWideNow = FCataclysmPlanChecks::ReachedTwoWide(Walked, Plan.Width, Plan.Height, Plan.Entrance);
+	const auto StaysTwoWide = [&Plan, &Walked, &TwoWideNow](const TArray<FIntPoint>& Shut)
+	{
+		TArray<bool> Left = Walked;
+		for (const FIntPoint& Cell : Shut)
+		{
+			Left[Plan.IndexOf(Cell)] = false;
+		}
+		const TArray<bool> Reached = FCataclysmPlanChecks::ReachedTwoWide(Left, Plan.Width, Plan.Height, Plan.Entrance);
+		for (int32 Index = 0; Index < Left.Num(); ++Index)
+		{
+			if (Left[Index] && TwoWideNow[Index] && !Reached[Index])
+			{
+				return false;
+			}
+		}
+		return true;
+	};
 	int32 Closed = 0;
 	for (int32 Number = 0; Number < Plan.Field.Trenches.Num(); ++Number)
 	{
@@ -3260,8 +3287,9 @@ int32 UCataclysmDungeonModifierEffects::SiegeLinesOnAField(const FCataclysmFloor
 					Shut.Append(CellsOf(Trench, Way));
 				}
 			}
-			// WITH EVERY TRENCH BEFORE IT ALREADY CLOSED SO, no ground may be cut off.
-			if (CataclysmFloorCanBlock(Plan, Shut, Plan.Entrance, Held))
+			// WITH EVERY TRENCH BEFORE IT ALREADY CLOSED SO, no ground may be cut off, for a body two cells wide either: a pit
+			// and stakes may leave one cell between two halves of a strip, joined for such a body only over the trench.
+			if (CataclysmFloorCanBlock(Plan, Shut, Plan.Entrance, Held) && StaysTwoWide(Shut))
 			{
 				OutBarricaded = Shut;
 				OutGaps.Append(CellsOf(Trench, Open));

@@ -355,7 +355,8 @@ it". So the place is decided first, and the modifiers are drawn out of those tha
   simulation leaves out the same five, so both draw from the same rows.
 - **A new row fails a test** until somebody has read what it does on open ground and put it on one of the two lists.
 - **Siege Lines on War's field:** at every trench barricades close two of the three ways, and a group of the floor's creatures holds the third. Which one stays
-  open is drawn from the floor's seed. The way the great sword lies over always stays open, so no barricade stands in the sword.
+  open is drawn from the floor's seed. The way the great sword lies over always stays open, so no barricade stands in the sword. A trench keeps all three ways
+  where closing two would cut off ground for a body two cells wide: 61 of 902 trenches on 200 fields.
 - **What falls near the player falls on ground** (Hallowed Groundfall, Judgment Zones, Infernal Rain, Singularity Wells, Anti-Magic Zones, Grasping Tentacles,
   Artillery Strike): on open ground a point past the edge is drawn again. In halls nothing changes.
 - **An edge is no wall.** Infested Veins and Angelic Wardens stand beside a house, a tent or a palisade, not at a trench. Grave Tide's dead do not count a trench
