@@ -1007,9 +1007,12 @@ void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed, float Seconds) cons
 
 void UCataclysmSkillTemplate::DrawWhatRose(AActor* Rose, bool bByItself) const
 {
-	if (IsValid(Rose) && DrawsItsOwnEffects())
+	if (IsValid(Rose) && Avatar() && DrawsItsOwnEffects())
 	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Rises, Rose->GetActorLocation(), Rose->GetActorLocation(), Rose, bByItself);
+		// WHAT IT CLIMBS OUT OF LIES ACROSS ITS WAY, and what burns in it lies along that.
+		const bool bOutOfTheFloor = ACataclysmGroundLook::OpenUnderWhatRises(*Avatar(), LooksAs(), *Rose, TypeItsEffectsAreDrawnAs()) != nullptr;
+		const FVector At = Rose->GetActorLocation();
+		DrawItsOwnEffects(ECataclysmVisualMoment::Rises, At, bOutOfTheFloor ? At + Rose->GetActorRightVector() * 100.0 : At, Rose, bByItself);
 		// NOBODY ENDS IT: it goes with the body it is on.
 		FCataclysmSkillVisuals::BeginLasting(Rose, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Stands, nullptr, NAME_None,
 											 FVector::ZeroVector, ScaledRadiusCm());

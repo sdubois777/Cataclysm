@@ -280,7 +280,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, c
 				continue;
 			}
 			Made->LeanASlab(OnTheFloor + From, FRotator(0.0f, Turn + Place.FacesDegrees, 0.0f).Vector(),
-							FMath::Clamp(RadiusCm * Row->SlabShare, 50.0f, 130.0f) * Lot.FRandRange(0.6f, 1.25f), Lot.FRandRange(15.0f, 50.0f),
+							FMath::Clamp(RadiusCm * Row->SlabShare, 50.0f, 130.0f) * Lot.FRandRange(0.6f, 1.25f), Lot.FRandRange(15.0f, 50.0f) * Row->SlabLeans,
 							static_cast<float>(From.Size2D()) / CataclysmGroundLookFile::BreaksCmASecond, Lot);
 		}
 		if (Row->Stones > 0)
@@ -327,13 +327,24 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenWhereItStruck(AActor& User, FNam
 	return Row ? OpenUntilShut(User, SkillRow, At, Row->WhereItStruckRadiusCm, Row->WhereItStruckSeconds, DamageType) : nullptr;
 }
 
-ACataclysmGroundLook* ACataclysmGroundLook::OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType, float Seconds)
+ACataclysmGroundLook* ACataclysmGroundLook::OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType, float Seconds,
+														  TOptional<float> FacingDegrees)
 {
-	return OpenUntilShut(User, SkillRow, At, RadiusCm, Seconds, DamageType);
+	return OpenUntilShut(User, SkillRow, At, RadiusCm, Seconds, DamageType, FacingDegrees);
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::OpenUnderWhatRises(AActor& User, FName SkillRow, const AActor& Rose, FName DamageType)
+{
+	const FCataclysmGroundLookRow* const Row = RowFor(SkillRow);
+	// ACROSS ITS WAY, so that its hands come down on a long edge.
+	return Row && Row->UnderWhatRisesCm > 0.0f
+		? OpenUntilShut(User, SkillRow, Rose.GetActorLocation(), Row->UnderWhatRisesCm, UnderWhatRisesSeconds, DamageType,
+						static_cast<float>(Rose.GetActorRotation().Yaw) + 90.0f)
+		: nullptr;
 }
 
 ACataclysmGroundLook* ACataclysmGroundLook::OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds,
-														  FName DamageType)
+														  FName DamageType, TOptional<float> FacingDegrees)
 {
 	float FloorZ = 0.0f;
 	if (RadiusCm <= 0.0f || !CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ))
@@ -341,7 +352,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenUntilShut(AActor& User, FName Sk
 		return nullptr;
 	}
 	At.Z = FloorZ;
-	ACataclysmGroundLook* Made = Open(User, SkillRow, At, RadiusCm, DamageType);
+	ACataclysmGroundLook* Made = Open(User, SkillRow, At, RadiusCm, DamageType, FacingDegrees);
 	if (Made)
 	{
 		FTimerHandle Closes;

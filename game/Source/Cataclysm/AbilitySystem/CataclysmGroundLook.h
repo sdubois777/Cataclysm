@@ -93,6 +93,12 @@ struct FCataclysmGroundLookRow
 	/** How long a slab that leans in it is, as a share of its radius. */
 	float SlabShare = 0.22f;
 
+	/** What a slab leans by, of the 15 to 50 degrees that one by a pit does. */
+	float SlabLeans = 1.0f;
+
+	/** Above nought: it opens under a servant that climbs out of it, this wide and across the way that one faces. */
+	float UnderWhatRisesCm = 0.0f;
+
 	/** Its damage type's, filled in as the types are joined. */
 	const FCataclysmGroundLookParts* Parts = nullptr;
 };
@@ -132,7 +138,11 @@ public:
 	/** The same at a place, as wide as `RadiusCm`, for a strike that leaves no terrain there. It closes after so many seconds. */
 	static constexpr float ForAWhileSeconds = 1.2f;
 	static ACataclysmGroundLook* OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType,
-											   float Seconds = ForAWhileSeconds);
+											   float Seconds = ForAWhileSeconds, TOptional<float> FacingDegrees = {});
+
+	/** Under a servant as it climbs out, for a skill whose row says so. It is cold when that one stands, and closes by itself. */
+	static constexpr float UnderWhatRisesSeconds = 0.4f;
+	static ACataclysmGroundLook* OpenUnderWhatRises(AActor& User, FName SkillRow, const AActor& Rose, FName DamageType);
 
 	/**
 	 * Break the floor open under the burning ground a skill has just left, for a skill whose row says so: a pool as large as a round one,
@@ -201,7 +211,8 @@ public:
 	static constexpr float HalfThicknessCm = 4.0f;
 
 private:
-	static ACataclysmGroundLook* OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds, FName DamageType);
+	static ACataclysmGroundLook* OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds, FName DamageType,
+												TOptional<float> FacingDegrees = {});
 	static ACataclysmGroundLook* Make(AActor& User, FName SkillRow, const FVector& OnTheFloor);
 	/** The one of this user's that is open here, for a look that a later blow opens further, or null. */
 	static ACataclysmGroundLook* OpenAt(const AActor& User, const FCataclysmGroundLookRow& Row, const FVector& OnTheFloor, float RadiusCm);

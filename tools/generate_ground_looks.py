@@ -54,6 +54,7 @@ LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0, "Stays": 0.65}, "Bowl": {"Spread
          "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42, "Stays": 0.7, "Cools": 0.5, "Shines": 0.5},
          "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35, "Stays": 0.3, "Cools": 1.0, "Even": 1.0, "Shines": 0.0},
          "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0},
+         "Tear": {"Spread": 0.2, "Steps": 28.0, "Stays": 0.6, "Cools": 0.8},
          # UNDER A WHOLE WOOD OF SPEARS THE FLOOR STAYS STONE: black over 24 m, dark spears on it were not to be seen (the film of 2026-12-24).
          "Singed": {"Spread": 0.4, "Steps": 6.0, "Char": 0.22, "Stays": 0.2, "Cools": 0.9, "Even": 1.0}}
 GROUND = """

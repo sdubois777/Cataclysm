@@ -208,7 +208,7 @@ points here.
 - **Unbroken's stone grows and falls with its rule**: plate after plate up the legs while the user stands, one after another breaks off while the user
   walks, and what is left shatters at the end as strongly as it was. The line in `docs/Skill_Looks.md` says so now. The new rule itself is another change.
 - **The Whole Weight and Nail Down break the floor flat**: cracks and burns alone. Raised rock, pits and open clefts belong to the Warhammer and to
-  Infernal Plunge.
+  Infernal Plunge, and since 2026-12-24 the one small cleft an imp climbs out of.
 - **Madness that a Demonic skill causes has one look**, whichever skill it is: red smoke out of the enemy's eyes. Impale's enchantment is the first to
   show it. Madness of another damage type shows what it showed before.
 - **Thicket's glow is strong only while a spear breaks out**, and dark embers after that.

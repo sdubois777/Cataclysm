@@ -2020,19 +2020,13 @@ HELL_PILLAR = {
 #: AND THE GROUND THAT BURNS THERE, made for a radius of 200 cm: low, dark, and smoking black.
 HELL_GROUND = darker(burning(80, 16))
 HELL_GROUND["Smoke"] |= {"rate": 12}
-#: SUMMON IMP, on the floor under the imp as it climbs out, made for its 90 cm: A FLAT BURNING SLIT, no cleft, torn open from its middle, with the marks of the
-#: claws that pull it apart on both sides.
+#: SUMMON IMP, out of the cleft it climbs out of, made for its 90 cm: a few flames, sparks and soot. The cleft itself, two meters long, is broken ground
+#: (`Tear` in `generate_ground_looks.py`), and the imp's own hands are on its edge (the owner's rule of 2026-12-23: stone first, a thin deep glow).
 SLIT = "float3((rand(2.0) - 1.0) * 74.0, (rand(2.0) - 1.0) * 5.0, 0.0) + "
 TEAR = {
-    "Slit": {"material": "MI_FX_Glow", "burst": 3, "life": (1.0, 1.25), "wide": (44, 58), "tall": (230, 250), "at": "float3(0, 0, 3)", "floor": True, "colour": f"{DIM_FIRE} * 3.4",
-             "alpha": "min(1.0, {age} * 9.0) * (1.0 - {age} * {age} * {age})", "grow": "0.35 + 0.65 * min(1.0, {age} * 7.0)", "behind": True},
-    "Heart": {"material": "MI_FX_Glow", "burst": 2, "life": (0.9, 1.0), "wide": (15, 19), "tall": (190, 200), "at": "float3(0, 0, 4)", "floor": True, "colour": f"({FIRE} * 0.8 + {DIM_FIRE}) * 4.0",
-              "alpha": "min(1.0, {age} * 9.0) * (1.0 - {age} * {age})", "grow": "0.35 + 0.65 * min(1.0, {age} * 7.0)"},
-    "Claws": {"material": "MI_FX_Claws", "burst": 2, "after": 0.08, "life": (1.2, 1.3), "wide": (52, 56), "tall": (58, 62), "at": f"float3({SIDE} * 34.0, {SIDE} * 38.0, 4)", "floor": True,
-              "colour": f"{DIM_FIRE} * 1.1 + {FIRE} * 0.3", "alpha": "min(1.0, {age} * 6.0) * (1.0 - {age} * {age})", "grow": "0.8 + 0.2 * min(1.0, {age} * 5.0)"},
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (220, 220), "tall": (130, 130), "at": on_the_floor("20.0"), "colour": f"{DIM_FIRE} * 5.0",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.08, 0.08), "wide": (46, 46), "tall": (62, 62), "at": on_the_floor("4.0"), "colour": f"{FIRE} * 2.6",
               "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.5 * {age}"},
-    "Curtain": {"material": "MI_FX_FlameDeep", "burst": 40, "life": (0.3, 0.95), "wide": (16, 34), "tall": (44, 110), "tilt": 10, "drag": 1.2, "at": SLIT + on_the_floor("8.0"),
+    "Curtain": {"material": "MI_FX_FlameDeep", "burst": 16, "life": (0.25, 0.7), "wide": (14, 28), "tall": (36, 84), "tilt": 10, "drag": 1.2, "at": SLIT + on_the_floor("8.0"),
                 "speed": "float3(0.0, 0.0, 60.0 + rand(150.0))", "colour": HELL, "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
     "Sparks": {"material": "MI_FX_Ember", "burst": 34, "life": (0.4, 1.0), "wide": (3, 7), "tall": (14, 34), "along": True, "drag": 1.0, "falls": -620, "at": SLIT + on_the_floor("10.0"),
                "speed": f"{OUT} * rand(120.0) + float3(0, 0, 130.0 + rand(300.0))", "colour": f"({DIM_FIRE} * 0.5 + {FIRE} * 0.5) * (4.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}",
