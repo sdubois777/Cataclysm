@@ -1611,8 +1611,23 @@ public:
 	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
 	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
 
-	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
-	void DrawItsCurseOn(AActor* Cursed) const;
+	/**
+	 * Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone: `Seconds`
+	 * later at the latest, or after as long as the skill lays it for when none is given. ANOTHER SKILL'S CURSE OF THE SAME KIND KEEPS IT NO LONGER.
+	 */
+	void DrawItsCurseOn(AActor* Cursed, float Seconds = 0.0f) const;
+
+	/** The seconds the longest of this skill's named effects lasts, nought for none. */
+	float LongestAppliedEffectSeconds() const;
+
+	/**
+	 * The same for a copy that a death has just passed on to `Next`: what the design gives the effect, whatever this skill states. LONGER FOR
+	 * ONE THAT CARRIED THIS SKILL'S CURSE ALREADY, which stands on: what is left of that, and never more than this skill lays.
+	 */
+	float SecondsOfACopyOn(const AActor* Next) const;
+
+	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
+	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom) const;
 
 	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
 	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;
@@ -3717,6 +3732,9 @@ protected:
 	 * @param Past       which way the effect goes on past each, or nought for away from the user
 	 */
 	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& StrikesAt, const FVector& Past = FVector::ZeroVector) const;
+
+	/** The same on those of them that the blow just struck did land on. For a blow that lays nothing else on whom it landed on. */
+	void DrawOnWhomItLanded(TConstArrayView<AActor*> Struck, const FVector& StrikesAt) const;
 
 	/**
 	 * THE SWEEP OF A STRIKE THAT AN ENCHANTMENT OR A NODE HAS WIDENED, as far as it reaches: half a circle toward `Toward`, or a whole one

@@ -458,6 +458,19 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, c
 	}
 }
 
+void UCataclysmSkillTemplate::DrawOnWhomItLanded(TConstArrayView<AActor*> Struck, const FVector& StrikesAt) const
+{
+	TArray<AActor*> Landed;
+	for (AActor* const One : Struck)
+	{
+		if (IsValid(One) && BlowLandedOn(One))
+		{
+			Landed.Add(One);
+		}
+	}
+	DrawOnTheStruck(Landed, StrikesAt);
+}
+
 void UCataclysmSkillTemplate::DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const
 {
 	if (From.IsEmpty() || !Avatar() || !DrawsItsOwnEffects())
@@ -677,9 +690,7 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
 	{
-		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs(),
-										   Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation(),
-										   WhatItsBlowsLeave());
+		DrawItsWoundOn(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
 		ShowWhatPins(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
 	}
 }
@@ -749,17 +760,59 @@ void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector&
 	Place.TimesAsLarge = FCataclysmSkillVisuals::BounceTimesAsLarge(Bounces);
 	Place.Strength = FCataclysmSkillVisuals::BounceStrength(Bounces);
 	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
-	FCataclysmSkillVisuals::BeginWound(*Self, *Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), CameFrom, WhatItsBlowsLeave());
+	DrawItsWoundOn(*Struck, CameFrom);
 	ShowWhatPins(*Struck, CameFrom);
 }
 
-void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed) const
+void UCataclysmSkillTemplate::DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom) const
+{
+	const AActor* const Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+	// THE WOUND OF A SKILL THAT HAS A LOOK FOR ITS CURSE IS THAT CURSE (Anathema's brand), and goes when it does. Any other is the sign of what
+	// the blow leaves, and stays for as long as the enemy carries that.
+	const TArray<FGameplayTag> Laid = FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed) ? NamedEffectTags() : TArray<FGameplayTag>();
+	FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, Laid.IsEmpty() ? WhatItsBlowsLeave() : Laid,
+									   ECataclysmVisualMoment::Wound, Laid.IsEmpty() ? 0.0f : LongestAppliedEffectSeconds());
+}
+
+float UCataclysmSkillTemplate::LongestAppliedEffectSeconds() const
+{
+	float Longest = 0.0f;
+	for (const FGameplayTag& One : NamedEffectTags())
+	{
+		Longest = FMath::Max(Longest, AppliedEffectSeconds(One));
+	}
+	return Longest;
+}
+
+float UCataclysmSkillTemplate::SecondsOfACopyOn(const AActor* Next) const
+{
+	const UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(Next);
+	float Longest = 0.0f;
+	for (const FGameplayTag& One : NamedEffectTags())
+	{
+		Longest = FMath::Max(Longest, UCataclysmSkillEffects::NumbersForEffectTag(One).DurationSeconds);
+		if (Its)
+		{
+			for (const float Left : Its->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(One))))
+			{
+				Longest = FMath::Max(Longest, FMath::Min(Left, AppliedEffectSeconds(One)));
+			}
+		}
+	}
+	return Longest;
+}
+
+void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed, float Seconds) const
 {
 	const TArray<FGameplayTag> Laid = NamedEffectTags();
 	if (const AActor* const Self = Avatar(); Self && IsValid(Cursed) && !Laid.IsEmpty())
 	{
 		FCataclysmSkillVisuals::BeginWound(*Self, *Cursed, LooksAs(), TypeItsEffectsAreDrawnAs(), Cursed->GetActorLocation(), Laid,
-										   ECataclysmVisualMoment::Cursed);
+										   ECataclysmVisualMoment::Cursed, Seconds > 0.0f ? Seconds : LongestAppliedEffectSeconds());
 	}
 }
 

@@ -373,10 +373,14 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/**
 	 * Puts a skill's `Wound` effects on an enemy, one of each, or those of another moment, and takes each off once the enemy carries none
 	 * of `KeptBy` any more. With none given, once it no longer burns.
+	 *
+	 * `AtMostSeconds` IS FOR WHAT BELONGS TO ONE SKILL (a hex's letter, a brand): it ends then, though something else's curse of the same kind
+	 * stands on. A new use begins it anew. NONE FOR A SIGN OF A CONDITION, which stays while the enemy carries that, whoever laid it.
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
-													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
+													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
+													  float AtMostSeconds = 0.0f);
 
 	/**
 	 * Puts a skill's `HeldLine` effects from the first of these to the last, and takes them off once the first carries none of `KeptBy` any
@@ -441,6 +445,12 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static bool IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& Lasting);
 
+	/** Draws looks that last this many times as large as they are now. */
+	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);
+
+	/** Whether one more of a skill's looks of a moment may begin without ending an older one. */
+	static bool HasRoomFor(FName SkillRow, ECataclysmVisualMoment Moment);
+
 	/** One effect asked for. Kept for tests: the harness has no rendering device, so none is ever made there. */
 	struct FAsked
 	{
@@ -483,6 +493,8 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TArray<const FCataclysmOtherLook*> InPlaceOfTheOtherLooks;
 		/** Both ends of every line that was moved (`FCataclysmLineBetween::Follow`), in order. */
 		TArray<TPair<FVector, FVector>> Followed;
+		/** As if as many of everything were seen as may be at once. */
+		bool bNoRoom = false;
 	};
 
 	/** Turns, moves and stretches looks that last so that they run from one point to another. For `FCataclysmLineBetween`. */
@@ -496,7 +508,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
  */
 struct CATACLYSM_API FCataclysmLineBetween
 {
-	/** Draws it. False, and it may be asked again, for a skill without a look for it or two points nearer than `ShortestLineCm`. */
+	/**
+	 * Draws it. False, and it may be asked again, for a skill without a look for it, two points nearer than `ShortestLineCm`, or as many lines
+	 * already as are seen at once: A LINE THAT IS SEEN IS NOT ENDED FOR ANOTHER, because it still holds.
+	 */
 	bool Begin(const AActor& User, FName SkillRow, FName DamageType, const FVector& From, const FVector& To, float Taut);
 
 	/** Where its ends are now and how taut it is, from 0 to 1. Nothing before `Begin`. */
@@ -505,7 +520,8 @@ struct CATACLYSM_API FCataclysmLineBetween
 	/** Lets it fade. */
 	void End();
 
-	bool HasBegun() const { return bHasBegun; }
+	/** Whether it is drawn now. Not any more once something else ended what was. */
+	bool HasBegun() const { return bHasBegun && FCataclysmSkillVisuals::IsAnySeen(Lasting); }
 
 private:
 	TArray<TWeakObjectPtr<UObject>> Lasting;

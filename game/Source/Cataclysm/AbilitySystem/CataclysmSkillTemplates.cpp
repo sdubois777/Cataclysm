@@ -14396,15 +14396,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 		HitScaledSharingWithAllies(Targets, Consumed, Allies);
 	}
 	// AND WHOM THE ARRIVAL'S BLOW LANDED ON SHOWS IT, as with every other strike (2026-12-23).
-	TArray<AActor*> Landed;
-	for (AActor* Target : Targets)
-	{
-		if (IsValid(Target) && BlowLandedOn(Target))
-		{
-			Landed.Add(Target);
-		}
-	}
-	DrawOnTheStruck(Landed, LeapsBackward() ? Start : End);
+	DrawOnWhomItLanded(Targets, LeapsBackward() ? Start : End);
 	IgniteAroundConsumed(Consumed);
 
 	// AND THE EFFECTS THE ROW NAMES, ON EVERY ENEMY THE ARRIVAL'S BLOW LANDED ON. Issue #2885, N22: the Sword's Pale
@@ -16047,6 +16039,7 @@ void UCataclysmMovementSkill::HaulTheLineIn(const FVector& Start, AActor* Hauled
 	// which pulls toward where the caster stands, the whole way (`ApplyPull` with no stated distance), and `Burn=1`.
 	const TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
 	HitScaledAsACharge(Targets, Consumed, 0.0f);
+	DrawOnWhomItLanded(Targets, Start);
 
 	// AND A CHARGE WHOSE ROW HAULS NOTHING PULLS THE AIMED ENEMY ALONE, the whole way, through the same pull: Grapple's
 	// skill enchantment (WAR-XB-M-1, accepted by the coordinating session 2026-12-19), "Aimed at an enemy, your Grapple
@@ -16389,6 +16382,7 @@ void UCataclysmMovementSkill::BurstTheDecoy(ACataclysmMinion* Decoy)
 	{
 		FCataclysmAreaStrike RoundTheDecoy(*this, AreaFor(Where, ScaledRadiusCm()), DecoyBurstPercent);
 		HitTargets(Caught, DecoyBurstPercent);
+		DrawOnWhomItLanded(Caught, Where);
 	}
 	++DecoysBurst;
 	DecoyBurstBlows += Caught.Num();
@@ -16709,6 +16703,7 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	}
 	HitScaledAsACharge(Caught, TArray<AActor*>(), WalkedCm);
 	StopKnockingAside();
+	DrawOnWhomItLanded(Caught, After);
 
 	// AND THE ROW'S NAMED EFFECTS ON WHAT THIS STEP'S BLOW LANDED ON, once each, since `Caught` holds only what no
 	// earlier step struck. Issue #2885, N22: the Spear's Pale Rider Cripples "everything in your path".
@@ -16801,6 +16796,8 @@ void UCataclysmMovementSkill::FinishAdvance()
 				   GetCurrentActivationInfo(), true, false);
 		return;
 	}
+
+	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Avatar());
 
 	// THE GROUND IS LEFT ALONG THE WHOLE WALK RATHER THAN AT EITHER END, which is
 	// what a charge already does and what "leave a trail of fire behind you"
@@ -19335,12 +19332,27 @@ void UCataclysmAuraSkill::DrawItsRings()
 			It.RemoveCurrent();
 		}
 	}
+	// AS WIDE AS THE PULSE REACHES NOW: what the user wears may have changed since a ring began.
+	const float ReachesCm = ScaledRadiusCm();
+	if (RingsDrawnCm > 0.0f && ReachesCm > 0.0f && FMath::Abs(ReachesCm - RingsDrawnCm) > 5.0f)
+	{
+		for (const auto& One : RingsDrawn)
+		{
+			FCataclysmSkillVisuals::Resize(One.Value, ReachesCm / RingsDrawnCm);
+		}
+		FCataclysmSkillVisuals::Resize(RingAtAPlace, ReachesCm / RingsDrawnCm);
+		RingsDrawnCm = ReachesCm;
+	}
+	else if (RingsDrawn.IsEmpty() && RingAtAPlace.IsEmpty())
+	{
+		RingsDrawnCm = ReachesCm;
+	}
 	for (AActor* const One : Carriers)
 	{
 		if (!RingsDrawn.Contains(One))
 		{
 			TArray<TWeakObjectPtr<UObject>> Began = FCataclysmSkillVisuals::BeginLasting(
-				One, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, nullptr, NAME_None, FVector::ZeroVector, ScaledRadiusCm());
+				One, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, nullptr, NAME_None, FVector::ZeroVector, RingsDrawnCm);
 			if (FCataclysmSkillVisuals::IsAnySeen(Began))
 			{
 				RingsDrawn.Add(One, MoveTemp(Began));
@@ -19350,7 +19362,7 @@ void UCataclysmAuraSkill::DrawItsRings()
 	if (!Carrier && (RingAtAPlace.IsEmpty() || !FCataclysmSkillVisuals::IsAnySeen(RingAtAPlace)))
 	{
 		RingAtAPlace = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While,
-															 Centre, ScaledRadiusCm());
+															 Centre, RingsDrawnCm);
 	}
 	ShowHowHotItIs();
 }
@@ -20908,7 +20920,7 @@ void UCataclysmDebuffSkill::ActivateAbility(
 									: AppliedEffectSeconds(Named[0]) * Scale;
 				++EnemiesAffected;
 				MarkedThisUse.Add(Target);
-				DrawItsCurseOn(Target);
+				DrawItsCurseOn(Target, LongestAppliedEffectSeconds() * Scale);
 				// AND ITS BURN TICKS SPLASH WHILE THE HEX LASTS, when a row says so (DEM-WND-P-6, 2026-12-21).
 				if (!Named.IsEmpty())
 				{
@@ -21200,8 +21212,10 @@ bool UCataclysmDebuffSkill::PassItOnOnce(FPassingOn& Passing)
 			}
 			const float Scale = CurseScaleOn(Next);
 			bool bLaid = false;
+			float Longest = 0.0f;
 			for (const TPair<FGameplayTag, float>& Each : Passing.Lays)
 			{
+				Longest = FMath::Max(Longest, Each.Value * Scale);
 				bLaid |= UCataclysmSkillEffects::ApplyNamedEffect(Caster, Next, Each.Key, Each.Value * Scale,
 																  Passing.Magnitude, Passing.DamageType);
 			}
@@ -21213,7 +21227,7 @@ bool UCataclysmDebuffSkill::PassItOnOnce(FPassingOn& Passing)
 			if (UCataclysmDebuffSkill* Cursing = Passing.Skill.Get())
 			{
 				Cursing->PassedOnTo.Add(Next);
-				Cursing->DrawItsCurseOn(Next);
+				Cursing->DrawItsCurseOn(Next, Longest);
 				Cursing->DrawItsOwnEffects(ECataclysmVisualMoment::HandedOn, From->GetActorLocation(), Next->GetActorLocation(), Next);
 			}
 			--Passing.Left;

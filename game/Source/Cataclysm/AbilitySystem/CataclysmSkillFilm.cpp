@@ -474,6 +474,11 @@ namespace CataclysmSkillFilm
 			Add({TEXT("worn_web"), 5.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)},
 				{FStand{FAt(160.0, 400.0), -90.0f}, FStand{FAt(-160.0, 400.0), -90.0f}, FStand{FAt(190.0, 680.0), -90.0f}, FStand{FAt(-170.0, 660.0), -90.0f}},
 				{FAct{PressSeconds, ESlot::Special, FAt(160.0, 400.0)}}, TEXT("Positive_Tether_binds_up_to_3_4_enemies_into_one_burning"));
+			// NOT FILMED BUT TIMED: four uses on twelve enemies within the eight seconds a chain holds, as many chains as are seen at once.
+			Add({TEXT("crowd_webs"), 7.0f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve,
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 330.0)}, FAct{1.9f, ESlot::Special, FAt(330.0, 0.0)},
+				 FAct{3.3f, ESlot::Special, FAt(0.0, -330.0)}, FAct{4.7f, ESlot::Special, FAt(-330.0, 0.0)}},
+				TEXT("Positive_Tether_binds_up_to_3_4_enemies_into_one_burning"));
 			return All;
 		}
 		if (Weapon == TEXT("Axe"))

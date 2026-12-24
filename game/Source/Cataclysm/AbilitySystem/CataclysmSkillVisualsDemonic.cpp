@@ -610,9 +610,10 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Whip_Movement"), EMoment::Dragged, DemonicHaulCord, ESize::Length, CordLengthCm, StruckAtOnce},
 
 		// Tether: the lash's tip flies there, and a burning chain hangs between the two for as long as it holds them (`FCataclysmLineBetween`).
+		// TWENTY-FOUR CHAINS: with its enchantment a use binds four enemies with six, and four uses' may hold at once.
 		{TEXT("Demonic_Whip_Special"), EMoment::Flight, DemonicLashTip, ESize::Body, FlightBodyCm, 4},
 		{TEXT("Demonic_Whip_Special"), EMoment::Hit, DemonicWelt, ESize::Body, NickBodyCm, StruckAtOnce},
-		{TEXT("Demonic_Whip_Special"), EMoment::Between, DemonicTether, ESize::Length, WayLengthCm, 6},
+		{TEXT("Demonic_Whip_Special"), EMoment::Between, DemonicTether, ESize::Length, WayLengthCm, 24},
 
 		// THE AURA, Conflagration: a ring of hellfire as wide as it reaches, and small flames at the feet of whoever stands in it.
 		{TEXT("Demonic_All_Aura"), EMoment::While, DemonicHellRing, ESize::Radius, AuraRadiusCm, 4},

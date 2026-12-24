@@ -7552,6 +7552,8 @@ private:
 	void DrawItsRings();
 	void EndItsRings();
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
+	/** How wide they are drawn: what the user wears may change the aura's reach while it is on. */
+	float RingsDrawnCm = 0.0f;
 	/** The ring where the enemy it was set on died. */
 	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
 

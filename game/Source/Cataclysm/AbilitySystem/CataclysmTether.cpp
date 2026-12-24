@@ -226,7 +226,7 @@ void ACataclysmTether::DrawItself()
 	}
 	else
 	{
-		// TWO THAT STAND IN ONE PLACE HAVE NO LINE YET, and are asked again in the next frame.
+		// TWO THAT STAND IN ONE PLACE HAVE NO LINE YET, nor has one while as many are seen as may be: asked again in the next frame.
 		Drawn.Begin(*User, LooksAs, LooksDamageType, From, To, Taut);
 	}
 }

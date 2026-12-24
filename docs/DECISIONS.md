@@ -13,8 +13,17 @@ the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted t
 - **What stays on the player's own body is strong for half a second and then quiet**: Coil of Embers' two coils and Conflagration's ring. The ring's flames
   never stand in front of an enemy's warning.
 - **The whip's lash is as long as it strikes** at any attack range.
+- **A sign of a condition stays for as long as the enemy carries that condition**, whoever laid it, and no other condition keeps it. **What belongs to
+  one skill** (the hex's letter, Anathema's brand) **stays exactly as long as that skill's own curse**, though another skill keeps a curse of the same
+  kind on the enemy. A new use begins it anew. This holds for all four Cataclysms.
+- **Up to 24 of Tether's chains are seen at once**, and one that found no room is drawn as soon as there is some. Before, a second use of the enchanted
+  Tether took the chains off the first, whose enemies were still held.
+- **A charge that is walked shows its blow on each enemy as it strikes them, and its arrival once**, at the end of the way out (Cinder Rush, Inexorable,
+  War's Shield Charge). Before, nobody it struck showed anything.
 
 **JUDGED by the session that builds the effects:**
+- **On the way back of a charge that drifts back, whoever is struck shows it as on the way out**, because the general burst is off for such a skill.
+- **An aura's ring grows and shrinks with its reach while it is on.** Before, it kept the size it had when the aura was switched on.
 - **Six moments are new for every damage type**: a line held between two bodies, a curse handed on, a burn that splashes, a buff that throws an enemy
   out, a shot caught by a buff, and a decoy that stands. Demonic is the only type with looks for them so far.
 - **The Wand's fire is the dark red of a curse, and its letters stand for no alphabet and no known symbol.**
