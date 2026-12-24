@@ -108,26 +108,28 @@ def malefice():
 
 
 def anathema():
-    """One large burning letter falls on a demon that looks up at us; its brow is branded already and its eyes glow red."""
-    things = imp("stands", _rotation((0, 0, -4)), (0, 0, 0), 1.0)
-    head = top_of(things, (0.0, 0), 5.0)
-    # THE BROW is the foremost place of the skull a little under its crest.
-    c = np.concatenate([s.as_it_is(k) for k in things])
-    c = c[(np.abs(c[:, 0] - head[0]) < 3) & (np.abs(c[:, 2] - head[2] + 13) < 2)]
-    brow = np.array((head[0], c[:, 1].min() - 1.2, head[2] - 12))
-    letter(1, brow, (1, 0, 0), (0, 0.45, 0.89), 5.2, 0.75, line=1.5, front=0.7)
+    """Everyone is damned at once: burning letters fall on three demons, each its own, and each has one burnt into its brow already."""
     rng = np.random.default_rng(5)
-    for k, (x, z, size) in enumerate(((1, 41, 15.5), (-37, 27, 7.5), (38, 21, 7.0))):
-        middle = head + np.array((x, 3 + 5 * (k % 2), z - 6.0))
-        letter((2, 3, 5)[k], middle, (np.cos(0.1 * k), 0, np.sin(0.1 * k)), (-np.sin(0.1 * k), 0, np.cos(0.1 * k)), size, 0.125 * size, line=0.85, back=0.8)
-        for _ in range(9 if k else 24):
+    for k, (x, y, big, turn) in enumerate(((0, -14, 0.74, -4), (-45, 30, 0.58, 14), (45, 34, 0.58, -20))):
+        things = imp("stands", _rotation((0, 0, turn)), (x, y, 0), big)
+        head = top_of(things, (float(x), y), 6.0)
+        # THE BROW is the foremost place of the skull a little under its crest.
+        c = np.concatenate([s.as_it_is(one) for one in things])
+        c = c[(np.abs(c[:, 0] - head[0]) < 3) & (np.abs(c[:, 2] - head[2] + 13 * big) < 2)]
+        if len(c):
+            letter((2, 3, 5)[k], np.array((head[0], c[:, 1].min() - 1.2, head[2] - 12 * big)), (1, 0, 0), (0, 0.45, 0.89), 5.2 * big, 0.75 * big, line=1.5, front=0.7)
+        size = 13.5 if k == 0 else 9.5
+        middle = head + np.array((0, 2, 30 if k == 0 else 24))
+        lean = 0.10 * (k - 1)
+        letter((2, 3, 5)[k], middle, (np.cos(lean), 0, np.sin(lean)), (-np.sin(lean), 0, np.cos(lean)), size, 0.115 * size, line=0.85, back=0.8)
+        for _ in range(26):
             # THE FALL: fine unequal streaks of heat above it.
-            t = np.linspace(0, 1, 16)
+            q = np.linspace(0, 1, 16)
             off = rng.uniform(-0.6, 0.6) * size
-            s.fuel_tube(np.stack((middle[0] + off + 0 * t, middle[1] + 3 + 0 * t, middle[2] + size * rng.uniform(0.2, 1.0) + size * rng.uniform(0.7, 2.2) * t), 1), rng.uniform(0.10, 0.34) * (1 - t) + 0.02, back=0.45, line=0.06)
-    light(head + (0, -30, 22), 6e4, 8, BLOOD_RED)
-    s.lights(head, 80, 0.8, key=1.5)
-    s.straight_view(112, head + (0, 0, 7), 6)
+            s.fuel_tube(np.stack((middle[0] + off + 0 * q, middle[1] + 3 + 0 * q, middle[2] + size * rng.uniform(0.2, 1.0) + size * rng.uniform(0.5, 1.9) * q), 1), rng.uniform(0.10, 0.34) * (1 - q) + 0.02, back=0.45, line=0.06)
+        light(middle + (0, -18, -8), 3.2e4, 6, BLOOD_RED)
+    s.lights((0, 0, 60), 105, 0.7, key=1.4)
+    s.straight_view(154, (0, 0, 66), 6)
 
 
 def foul_wake():
