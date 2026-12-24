@@ -191,6 +191,19 @@ enum class ECataclysmVisualMoment : uint8
 	FlightBack,
 	/** Under an enemy that a blow reached through the floor, beyond its own reach. The way there is `LineAhead`. */
 	FromBelow,
+	// AND WHAT WAR'S AXE AND FIST NEEDED, 2026-12-24.
+	/** Where an enemy bursts that the skill's own blow killed, as far as that reaches others (`UCataclysmWoundBurst::GoreFromDying`). */
+	Gore,
+	/** Where something the skill sent into a wall struck it, back the way it came: an enemy it knocked away, or the user who charged. */
+	AtTheWall,
+	/** On the user, as its buff turns a stagger aside. */
+	TurnedAside,
+	/** Where a shot that skips along the ground comes down, as far as it strikes there. */
+	Skips,
+	/** At the feet of an enemy the skill knocked away, from where it stood toward where it stands now, for as long as it is seen to slide there. */
+	Pushed,
+	/** Under the foot that a running charge has just set down. */
+	Stride,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -392,15 +405,17 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<TWeakObjectPtr<UObject>> BeginLasting(
 		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
 		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f,
-		bool bFromADevice = false, float Strength = 1.0f);
+		bool bFromADevice = false, float Strength = 1.0f, float Seconds = 0.0f);
 
 	/**
 	 * The same on the user's body, for one whose strength follows what its skill holds, counts or has walked: `Strength` is what its first
 	 * picture shows, and `SetStrength` every later one. Without it such a look begins at its strongest and falls (Inexorable's wall, 2026-12-23).
+	 * `Seconds` is how long the skill lasts, for a look that shows the time run out (Battle Rage's strip).
 	 */
-	static TArray<TWeakObjectPtr<UObject>> BeginLasting(AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, float Strength)
+	static TArray<TWeakObjectPtr<UObject>> BeginLasting(AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, float Strength,
+														  float Seconds = 0.0f)
 	{
-		return BeginLasting(User, SkillRow, DamageType, Moment, static_cast<USceneComponent*>(nullptr), NAME_None, FVector::ZeroVector, 0.0f, false, Strength);
+		return BeginLasting(User, SkillRow, DamageType, Moment, static_cast<USceneComponent*>(nullptr), NAME_None, FVector::ZeroVector, 0.0f, false, Strength, Seconds);
 	}
 
 	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
@@ -418,13 +433,13 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * `AtMostSeconds` IS FOR WHAT BELONGS TO ONE SKILL (a hex's letter, a brand): it ends then, though something else's curse of the same kind
 	 * stands on. A new use begins it anew. NONE FOR A SIGN OF A CONDITION, which stays while the enemy carries that, whoever laid it.
 	 * `LaidSeconds` only tells a look made of models how long the use's own effects last (`FCataclysmVisualPlace::LaidSeconds`).
-	 * The last two are the place's own.
+	 * The last three are the place's own.
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
 													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
 													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f, bool bFromADevice = false,
-													  bool bLaterBlow = false);
+													  bool bLaterBlow = false, float Strength = 1.0f);
 	/** REFUSED BY THE COMPILER: a yes or no where the seconds belong, which it would otherwise take as one second or none and say nothing. */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,

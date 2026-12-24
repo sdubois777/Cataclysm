@@ -67,9 +67,12 @@ public:
 
 	/** Once round for one that an enchantment or a node lets strike on every side, a level sweep for half a circle. */
 	virtual ECataclysmMovementPart BeginsWithMovement() const override;
+	virtual ECataclysmMovementPart EndsWithMovement() const override;
 
 	/** How wide this use strikes, in degrees, when that is a half or a whole circle and wider than its row says, else nought. */
 	float WidenedToDegrees(float SweptDegrees) const;
+	/** The movement this strike is widened to, or `Otherwise` when it is not, or when there is none for that. */
+	ECataclysmMovementPart WidenedMovementOr(ECataclysmMovementPart Otherwise) const;
 
 	/** A strike is aimed when it lands at the point or on the enemy aimed at, and not round its user or where that stood. */
 	virtual bool AimsItsArea() const override
@@ -4970,6 +4973,12 @@ private:
 	 * the duration" (issue #2972). Called from `NoteKill`, beside Butcher's Heat's `DurationPer`.
 	 */
 	void RefreshDurationForAKill();
+
+	/**
+	 * WHAT IT SHOWS ON THE BODY BEGINS ANEW, for `Seconds` more, because something befell the buff: a kill gave it its time back, a stagger was turned
+	 * aside. Nothing for one that a trap or a gadget gave.
+	 */
+	void ShowItAnew(float Seconds);
 
 	/** The handles `LayGrants` was given: damage modifiers, and stat lines. Empty while none is laid. */
 	TArray<int32> GrantDamageHandles;

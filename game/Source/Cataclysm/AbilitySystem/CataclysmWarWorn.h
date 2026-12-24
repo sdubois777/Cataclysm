@@ -15,6 +15,7 @@
  *   hangs until some is back.
  * - CLODS reach as high as the strongest slow that put them on.
  * - SKIRMISH'S SWORD stays for that skill's own seconds, and no longer than its slow.
+ * - CLEAVING BLOW'S ONE LARGE PLATE, beside whatever plates hang, as long as that skill's own share of the armor is gone.
  */
 struct CATACLYSM_API FCataclysmWarWorn
 {
@@ -54,6 +55,7 @@ struct CATACLYSM_API FCataclysmWarWorn
 		int32 Clods = 0;
 		int32 Cut = 0;
 		bool bSword = false;
+		bool bOnePlate = false;
 	};
 	static FHangs On(const AActor& Enemy);
 };

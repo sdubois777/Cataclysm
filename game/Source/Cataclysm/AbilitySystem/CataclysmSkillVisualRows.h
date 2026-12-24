@@ -30,4 +30,5 @@ namespace CataclysmSkillVisualRows
 	TConstArrayView<FCataclysmSkillVisual> War();
 	/** War's Warhammer and Greataxe. */
 	TConstArrayView<FCataclysmSkillVisual> WarHeavy();
+	TConstArrayView<FCataclysmSkillVisual> WarClose();
 }

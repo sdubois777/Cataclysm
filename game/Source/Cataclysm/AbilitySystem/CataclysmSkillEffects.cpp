@@ -70,6 +70,7 @@
 #include "Character/CataclysmCharacterBase.h"
 // For the boss check in ApplyStun: boss-ness lives on the enemy as its rarity
 // step, so rule three has to ask the enemy class. Issue #395.
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 // For a Corrupted Stalker's damage over time, which takes the multiplier its hits carry. Issue #2749.
@@ -5001,6 +5002,8 @@ namespace
 			Moved->StopFacingTheAim();
 		}
 		UCataclysmMovement::MoveWithoutSticking(Target, Asked, &RanAgainst);
+		// AN ENEMY IS SEEN TO GO THERE, whoever pushes, pulls, drags or throws it.
+		FCataclysmBodySlide::From(Target, Before);
 
 		// AND WHETHER SOMETHING SOLID STOPPED IT SHORT, for the War Fist's Haymaker (issue #2972): "If the target hits a
 		// wall or obstacle they take an additional 100% weapon damage from the impact." THE NARROWEST HONEST POINT, and

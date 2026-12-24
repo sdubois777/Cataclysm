@@ -30,6 +30,8 @@ enum class ECataclysmWarSign : uint8
 	RoundShield,
 	/** Skirmish's short sword, stuck slanting through the thigh that is nearer to where it came from. */
 	StuckSword,
+	/** AND CLEAVING BLOW'S ONE PLATE, torn half off: the first of `Plates`, twice as large, where that one hangs. */
+	OnePlate,
 	Count
 };
 
@@ -96,4 +98,19 @@ struct CATACLYSM_API FCataclysmWarSigns
 
 	/** Every file a sign may need, for `FCataclysmReadyAssets`. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmWarSign> Signs);
+
+	/**
+	 * Where a model made for a body sits on this one, for what War's skills wear or throw round an enemy: round the chest (its zero 46 cm under shoulders
+	 * 38 cm apart, facing +x), along a forearm from the elbow on (+x to the hand, 22 cm long), or on the floor between two feet that stand along y.
+	 */
+	enum class EPart : uint8 { Chest, LeftForearm, RightForearm, Feet };
+	struct FPlace
+	{
+		FTransform Stands;
+		USceneComponent* On = nullptr;
+		FName Bone;
+		/** Over the floor under it, as a material counts it: before the model was made larger or smaller. */
+		float HighCm = 0.0f;
+	};
+	static FPlace PlaceOf(const AActor& On, EPart Part);
 };

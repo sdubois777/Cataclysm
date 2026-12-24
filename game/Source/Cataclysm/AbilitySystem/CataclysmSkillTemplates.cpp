@@ -796,9 +796,20 @@ float UCataclysmStrikeSkill::WidenedToDegrees(float SweptDegrees) const
 
 ECataclysmMovementPart UCataclysmStrikeSkill::BeginsWithMovement() const
 {
+	// ONE THAT IS HELD BEGINS BY DRAWING BACK, widened or not: its blow is `EndsWithMovement`.
+	return Params.ChargeTime > 0.0f ? ECataclysmMovementPart::Start : WidenedMovementOr(ECataclysmMovementPart::Start);
+}
+
+ECataclysmMovementPart UCataclysmStrikeSkill::EndsWithMovement() const
+{
+	return Params.ChargeTime > 0.0f ? WidenedMovementOr(ECataclysmMovementPart::End) : ECataclysmMovementPart::End;
+}
+
+ECataclysmMovementPart UCataclysmStrikeSkill::WidenedMovementOr(ECataclysmMovementPart Otherwise) const
+{
 	const float Degrees = WidenedToDegrees(ArcDegrees());
 	const ECataclysmMovementPart Part = Degrees >= 270.0f ? ECataclysmMovementPart::Round : ECataclysmMovementPart::Wide;
-	return Degrees > 0.0f && FCataclysmSkillMovements::Find(LooksAs(), Part, 0) ? Part : ECataclysmMovementPart::Start;
+	return Degrees > 0.0f && FCataclysmSkillMovements::Find(LooksAs(), Part, 0) ? Part : Otherwise;
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeLineMetresStat = TEXT("strike_line_metres");
@@ -2949,6 +2960,13 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 		Shot->OnFinished.AddUObject(this, &UCataclysmStrikeSkill::FinishTheReturningThrow);
 	}
 
+	// WAR'S AXE TURNS OVER ONCE on the way (Cleaving Blow thrown, 2026-12-24). A shield, a scythe or a dagger flies as it is laid.
+	if (LooksAs() == FName(TEXT("War_Axe_Heavy")))
+	{
+		Shot->SpinsAsThrown(ThrownSpeedCmPerSecond / ReachCm);
+		Shot->TurnsOverInTheAir();
+	}
+
 	// IT STRIKES WHAT IT TOUCHES AND GOES OFF IN NO RADIUS. A shot that does not pierce otherwise stops at its first
 	// enemy and strikes everything within its width there, and a bash states one target.
 	Shot->bDetonatesWhenItStops = false;
@@ -4416,7 +4434,7 @@ void UCataclysmStrikeSkill::BeginTheHold()
 	}
 	HoldItsMovement();
 	if (const FCataclysmSkillMovement* const Falls =
-			bHoldsAMovement ? FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::End, 0) : nullptr)
+			bHoldsAMovement ? FCataclysmSkillMovements::Find(LooksAs(), EndsWithMovement(), 0) : nullptr)
 	{
 		// THE BODY BEGINS AS LONG BEFORE THE BLOW AS ITS CLIP TAKES TO IT. One let go sooner begins with its blow.
 		const float Marked = UCataclysmSwingTiming::MarkedStrikeSeconds(FCataclysmSkillMovements::ClipAt(Falls->Path));
@@ -6205,10 +6223,18 @@ static bool RollsOutOnItsEdge(FName SkillRow)
 	return SkillRow == FName(TEXT("War_Greataxe_Special"));
 }
 
+/** WAR'S THROWN AXE sticks for a moment in the last body it strikes, unless it flies back or skips on (`docs/Skill_Looks.md`, "War"). Only seen. */
+static bool SticksInTheLast(FName SkillRow)
+{
+	return SkillRow == FName(TEXT("War_Axe_Special"));
+}
+constexpr float SticksInTheLastSeconds = 1.0f;
+
 const TArray<FName>& UCataclysmProjectileSkill::SpinningThrowRows()
 {
 	static const TArray<FName> Rows = {
 		TEXT("War_Greataxe_Special"),
+		TEXT("War_Axe_Special"),
 		TEXT("Demonic_Greataxe_Special"),
 		TEXT("Demonic_Axe_Heavy"),
 		TEXT("Demonic_Axe_Ultimate"),
@@ -6705,6 +6731,20 @@ void UCataclysmProjectileSkill::ActivateAbility(
 				if (ACataclysmProjectile* Shot = Each.Get())
 				{
 					Shot->SkipsAlongTheGround(SkipLandingsWithRows(), SkipCm(), SkipRadiusCm(), FlightSeconds);
+					if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Skips))
+					{
+						// IT ASKS NOTHING OF THIS SKILL as it lands, which may be gone.
+						Shot->OnSkipLanded.AddWeakLambda(Shot, [By = TWeakObjectPtr<AActor>(Avatar()), Row = LooksAs(), Type = TypeItsEffectsAreDrawnAs(),
+																bDevice = CastingDevice() != nullptr](ACataclysmProjectile* Landed, float WithinCm)
+						{
+							FCataclysmVisualPlace Place;
+							Place.At = Landed->GetActorLocation();
+							Place.Toward = Place.At + Landed->TravelDirection().GetSafeNormal2D() * 100.0;
+							Place.RadiusCm = WithinCm;
+							Place.bFromADevice = bDevice;
+							FCataclysmSkillVisuals::Play(By.Get(), Row, ECataclysmVisualMoment::Skips, Type, Place);
+						});
+					}
 				}
 			}
 		}
@@ -7884,6 +7924,11 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		else
 		{
 			BuryInStruck(Struck);
+		}
+		if (AActor* const Last = SticksInTheLast(SkillRow) && !ParamsNow().bReturns && SkipLandingsWithRows() <= 0 ? Projectile->LastEnemyTouched() : nullptr;
+			IsValid(Last))
+		{
+			UCataclysmLodgedWeapon::LodgeIn(Last, SkillTags, Path.Num() > 1 ? Path[Path.Num() - 2] : Projectile->StartedAt, SticksInTheLastSeconds);
 		}
 
 		// AND A WEAPON THAT STRUCK NOBODY COMES BACK TO THE THROWER, WHEN A ROW SAYS SO: "With no enemy in reach, your
@@ -9901,7 +9946,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	else if (!Giver)
 	{
 		const float Begins = HowFullItsBlowIs();
-		LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins);
+		LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins, Lasts);
 		LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
 		// AND ITS STANCE, for a buff that runs out. NOT FOR ONE HELD AS AN AURA, which stays on for as long as the player likes.
 		if (!bHoldsAsAura)
@@ -11255,6 +11300,7 @@ AActor* UCataclysmSelfBuffSkill::ChainTheHit(AActor* Struck, float HitAsDealt, f
 			/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/true);
 	}
 	++HitsChained;
+	DrawItsOwnEffects(ECataclysmVisualMoment::Step, From, Nearest->GetActorLocation(), Nearest);
 	LastChainedAmount = Amount;
 	LastChainedOnto = Nearest;
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' chained a hit of %.1f from '%s' onto '%s' for %.1f."), *SkillName,
@@ -11460,7 +11506,10 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		AActor* Holder = Avatar();
 		if (Holder && Holder != Target && !UCataclysmSkillEffects::IsDead(Target) && !AtNoHealth(Target))
 		{
-			ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical);
+			if (ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical) && DrawsItsOwnEffects())
+			{
+				DrawItsWoundOn(*Target, Holder->GetActorLocation(), /*bFromADevice=*/false);
+			}
 			ApplyStatedHitMarksTo(Holder, Target);
 			// A ROW THAT THROWS INSTEAD OF DRAGGING (Death Grip, DTH-WHP-P-6) knocks the enemy back from the holder in
 			// place of the pull, and strikes it once if something solid stops it short; the buff's holds are laid as
@@ -11876,6 +11925,11 @@ bool UCataclysmSelfBuffSkill::TurnAStaggerIntoDamage(AActor* Target)
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' turned a stagger into %.1f%% increased damage for %.1fs."),
 		*Converting->SkillName, Bonus.Value, Converting->Params.StaggerBecomesDamageSeconds);
 
+	// AND IT IS SEEN: what is worn is struck and rings, for as long as the buff still runs.
+	Converting->ShowItAnew(FMath::Max(0.0f, World->GetTimerManager().GetTimerRemaining(Converting->FinishTimer)));
+	const FVector Struck = Target->GetActorLocation();
+	Converting->DrawItsOwnEffects(ECataclysmVisualMoment::TurnedAside, Struck, Struck + Target->GetActorForwardVector() * 100.0, Target);
+
 	// AND THE STAGGER TURNED RELEASES A SHOCKWAVE, for a row of `BuffStaggerShockwaveMetresStat` (Iron Skin's skill
 	// enchantment, WAR-FST-P-1, 2026-12-19): every living enemy within its reach of the wearer is staggered, through the
 	// one path every stagger takes. After the walk of the running buffs above, so a stagger it lays cannot change that list
@@ -11883,6 +11937,7 @@ bool UCataclysmSelfBuffSkill::TurnAStaggerIntoDamage(AActor* Target)
 	if (const float ShockCm = Converting->StaggerShockwaveCm(); ShockCm > 0.0f)
 	{
 		++Converting->StaggerShockwavesReleased;
+		Converting->DrawAsAnyStrike(ECataclysmVisualMoment::AllRound, Struck, Struck, ShockCm);
 		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Target, Target->GetActorLocation(), ShockCm))
 		{
 			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy)
@@ -12241,6 +12296,15 @@ void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Hand
 	const float SecondsLeft = FMath::Max(0.0f, World->GetTimerManager().GetTimerRemaining(FinishTimer));
 	PressAgainBlowPercent = PerSecond * SecondsLeft;
 	PressAgainStruck = Nearest;
+	{
+		// THE STRIP IS RIPPED OFF AND THE AXE CHOPS ONCE: the longer it would have lasted, the longer the sparks. BEFORE THE BLOW, which may kill.
+		MakeItsOwnMovement(ECataclysmMovementPart::Again);
+		const FVector Mine = Holder->GetActorLocation();
+		const FVector Way = Nearest->GetActorLocation() - Mine;
+		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Mine, Mine + Way.GetSafeNormal2D() * FMath::Clamp(Way.Size2D(), 100.0, 250.0), Nearest);
+		FCataclysmSkillVisuals::PlaySpent(*Holder, *Nearest, LooksAs(), TypeItsEffectsAreDrawnAs(),
+										  LastsThisCast > 0.0f ? FMath::Clamp(SecondsLeft / LastsThisCast, 0.0f, 1.0f) : 1.0f);
+	}
 	FCataclysmHitDelivery Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
 	Delivery.Skill = this;
@@ -13315,6 +13379,20 @@ void UCataclysmSelfBuffSkill::RefreshDurationForAKill()
 	++KillRefreshes;
 	World->GetTimerManager().SetTimer(
 		FinishTimer, this, &UCataclysmSelfBuffSkill::Finish, LastsThisCast, /*bLoop=*/false);
+	ShowItAnew(LastsThisCast);
+}
+
+void UCataclysmSelfBuffSkill::ShowItAnew(float Seconds)
+{
+	AActor* const Self = Avatar();
+	if (!Self || CastingDevice() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const float Begins = HowFullItsBlowIs();
+	FCataclysmSkillVisuals::EndLasting(LastingEffects);
+	LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins, Seconds);
+	LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
 }
 
 int32 UCataclysmSelfBuffSkill::TauntWhatIsNear()
@@ -18891,6 +18969,9 @@ float UCataclysmMovementSkill::HowFullItsBlowIs() const
 		: Super::HowFullItsBlowIs();
 }
 
+/** ONE STEP OF A CHARGE at a run: two of them to a turn of `Fist_Pounds`. */
+static constexpr float StrideCm = 165.0f;
+
 void UCataclysmMovementSkill::AdvanceOneStep()
 {
 	AActor* Self = Avatar();
@@ -18918,6 +18999,15 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Meter")))
 	{
 		FCataclysmSkillVisuals::SetStrength(FlightEffects, HowFullItsBlowIs());
+	}
+	// AND WHERE EACH FOOT COMES DOWN, left and right by turns, for one whose every step is felt (Bull Rush).
+	if (const int32 Strides = FMath::FloorToInt32(WalkedCm / StrideCm);
+		Strides > FMath::FloorToInt32((WalkedCm - static_cast<float>(FVector::Dist2D(Before, After))) / StrideCm)
+		&& FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Stride))
+	{
+		const FVector Way = Advance.GetSafeNormal2D();
+		const FVector Foot = After + Way * 25.0 + (FVector::UpVector ^ Way) * (Strides % 2 ? 16.0 : -16.0);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Stride, Foot, Foot + Way * 100.0, Self);
 	}
 
 	// A STEERED WALK TURNS TOWARD THE AIM BEFORE THE SEARCH, so the direction the movement component carries the
@@ -19291,6 +19381,10 @@ bool UCataclysmMovementSkill::BeginRebound(const FVector& Here, const FVector& W
 	// THE PUSH REPLACED, as the drift back replaces it, by one along the new way for the rebound's time, and the walk
 	// ends when that has run.
 	CarryTheWalkOnFor(Seconds);
+
+	// THE WALL CRACKS, AND THE BODY ROLLS OFF IT.
+	DrawItsOwnEffects(ECataclysmVisualMoment::AtTheWall, Here, Here + (Face.IsNearlyZero() ? Way : Face) * 100.0, Self);
+	MakeItsOwnMovement(ECataclysmMovementPart::Again);
 
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' rebounded off a wall at %s along %s, %.0fcm over %.2fs."), *SkillName,
 		   *Here.ToCompactString(), *Way.ToCompactString(), ReboundCm, Seconds);

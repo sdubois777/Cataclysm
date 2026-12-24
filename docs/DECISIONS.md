@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — Every enemy that is pushed, pulled or dragged is seen to go there
+
+**SAID FIRST.** Nobody has played it and no Unreal test has run when this is written.
+
+**RULED by the coordinating session:** this holds for every skill, enchantment and node, not for a few skills, because otherwise some enemies slide and others
+jump, and nobody understands why.
+- **Only the drawn body follows.** The enemy's place, the damage, the reach, aiming and warnings are at the new place at once, as before.
+- **It lasts by the distance:** 0.1 seconds and 0.025 seconds for each meter, at most 0.3 seconds; fast at first, slowing at the end. A second push while a body
+  slides begins where the body is seen.
+- **A death ends the slide where the body is seen.**
+- **It is not for** exchanges of places, random teleports, an enemy's own blink, whatever is Dragged Under, what a skill already carries or moves over time, and
+  what dungeon modifiers set down.
+
+---
+
+## 2026-12-24 — War's Axe and Fist have effects, models and movements of their own, and twelve skill enchantments change the picture
+
+**SAID FIRST.** Nobody has played it, no effect or model of it has been made in the engine and no Unreal test has run when this is written. What it costs the
+graphics card is not measured. It changes no damage and no reach. The looks are the lines the owner approved in `docs/Skill_Looks.md`; the coordinating session
+accepted the plan for both weapons, the wide swings of Unchained Fury included.
+
+**JUDGED by the session that builds the effects:**
+- **While Unchained Fury runs, every blow of the basic attack is a wide swing of the arms.** A buff may now name the movement of the basic attack for as long as
+  it lasts. The blow, its reach and its damage are the basic attack's own.
+- **A crack at a wall waits for the body.** The damage falls at once; the stones fall when the body is seen to arrive.
+- **What is worn on the body shows what befell the buff.** Each kill jerks Battle Rage's strip tight again; a stagger that Iron Skin turns aside makes its bands
+  ring.
+- **The Thrown Axe sticks for one second in the last body it struck,** unless it flies back or skips on. This is only seen.
+- **A held strike that an enchantment widens draws back as it always does and strikes with the wider movement.** Before, it would have made
+  the wide movement at the press and its usual blow at the end.
+- **The chance to reset Skull Splitter's cooldown has no look of its own:** the key in the skill bar is ready again, and the burst of the dead enemy is there with
+  or without it.
+
+---
+
 ## 2026-12-23 — War's Warhammer and Greataxe have effects and movements of their own, and thirteen skill enchantments change the picture
 
 **SAID FIRST.** Nobody has played it, no effect of it has been built and no Unreal test has run when this is written. What it costs the graphics card is not

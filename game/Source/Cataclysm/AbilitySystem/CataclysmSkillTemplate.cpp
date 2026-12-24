@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBerserkerStates.h"
+#include "AbilitySystem/CataclysmWarCloseLooks.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
 // For the share of a point-blank skill's blow struck at the allies inside its area. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
@@ -86,6 +87,7 @@
 #include "Character/CataclysmCharacterBase.h"
 // For a creature that died while its swing was waiting to connect. Issue #2877.
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
@@ -510,6 +512,11 @@ ECataclysmMovementPart UCataclysmSkillTemplate::BeginsWithMovement() const
 	return ECataclysmMovementPart::Start;
 }
 
+ECataclysmMovementPart UCataclysmSkillTemplate::EndsWithMovement() const
+{
+	return ECataclysmMovementPart::End;
+}
+
 void UCataclysmSkillTemplate::DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const
 {
 	DrawAsAnyStrike(bAllRound ? ECataclysmVisualMoment::AllRound : ECataclysmVisualMoment::HalfRound, At, Toward, RadiusCm);
@@ -620,6 +627,8 @@ namespace
 	/** A gadget's shot is drawn as a greater one from half as much damage again: the overcharged shot does two to four times it. */
 	constexpr float GreaterShotIsSeenFrom = 1.5f;
 	constexpr float GreaterShotIsLargerBy = 1.7f;
+	/** Unchained Fury: the knuckles land a third larger. */
+	constexpr float FuryIsLargerBy = 1.35f;
 
 	/** Whether a trap or a gadget of this damage type shows itself beside a skill's own line too: the Void's opens an eye whatever it casts. */
 	bool ADeviceAlwaysShowsItself(FName DamageType)
@@ -651,6 +660,12 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	Place.TimesAsLarge = bGreater && Moment == ECataclysmVisualMoment::Hit ? GreaterShotIsLargerBy : 1.0f;
 	// NOR DOES ONE A CLONE, A SHADOW OR A FIGURE MAKES: only the player's own movement tells which side the blade came from.
 	const ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
+	if (const ACataclysmPlayerCharacter* const Wild = Moment == ECataclysmVisualMoment::Hit ? Cast<ACataclysmPlayerCharacter>(Player) : nullptr;
+		Wild && Wild->BasicOfWhatLasts(LooksAs()))
+	{
+		// EVERY BLOW OF A FURY THAT SWINGS THE BASIC ATTACK WIDE is a larger one (Unchained Fury).
+		Place.TimesAsLarge *= FuryIsLargerBy;
+	}
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
 	Place.Strength = HowFullItsBlowIs();
@@ -732,8 +747,10 @@ void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& Struck
 	if (Self && PinSecondsStatedBy(Params) > 0.0f && !LeavesThePinOff(&Struck) && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Pinned))
 	{
 		const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+		// THROWN HIGH IT COMES APART over a wide circle, and each enemy gets a part of it: one of the bolas' three balls.
+		const float Share = RadiusIsAnAreaWithoutItsTag() ? FCataclysmWarCloseLooks::OneBallsStrength : 1.0f;
 		FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, MakeArrayView(&Pin, 1),
-										   ECataclysmVisualMoment::Pinned);
+										   ECataclysmVisualMoment::Pinned, 0.0f, 0.0f, CastingDevice() != nullptr, bRepeatsTheUse, Share);
 	}
 }
 
@@ -936,7 +953,7 @@ void UCataclysmSkillTemplate::LetGoOfItsMovement(bool bGivenUp, bool bAlways)
 	const bool bWasSeen = Holder && Holder->LetGoOfSkillMovement(LooksAs());
 	if ((bWasSeen || bAlways) && !bGivenUp)
 	{
-		MakeItsOwnMovement(ECataclysmMovementPart::End);
+		MakeItsOwnMovement(EndsWithMovement());
 	}
 }
 
@@ -6332,7 +6349,11 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ThrowsThisBlowCm <= 0.0f
 			 && ApplyKnockbackTo(Self, Target))
 	{
-		StrikeTheWallImpact(Self, Target);
+		StrikeTheWallImpact(Self, Target, &StoodBeforeTheShove);
+	}
+	if (!bRowPulls && ThrowsThisBlowCm <= 0.0f)
+	{
+		DrawItsPush(*Target, StoodBeforeTheShove);
 	}
 
 	// OR A NEAR ENEMY IS THROWN INSTEAD OF PULLED, FOR A ROW THAT SAYS SO (Beckon, 2026-12-23): toward the aim, as
@@ -6869,7 +6890,24 @@ bool UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) con
 	return bStoppedShort;
 }
 
-float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target) const
+void UCataclysmSkillTemplate::DrawItsPush(const AActor& Pushed, const FVector& Stood) const
+{
+	const FVector Stands = Pushed.GetActorLocation();
+	const double WayCm = FVector::Dist2D(Stood, Stands);
+	if (WayCm <= SeenAsDraggedCm || !Avatar() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Pushed))
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Stood;
+	Place.Toward = Stands;
+	Place.Body = &Pushed;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	Place.Seconds = FCataclysmBodySlide::SecondsFor(WayCm);
+	FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::Pushed, TypeItsEffectsAreDrawnAs(), Place);
+}
+
+float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target, const FVector* StoodAt) const
 {
 	if (Params.WallImpactPercent <= 0.0f || !IsValid(Self) || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
 	{
@@ -6887,6 +6925,26 @@ float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target)
 	const float Sent = UCataclysmSkillEffects::ApplyHit(Self, Target, Params.WallImpactPercent, SkillTags,
 														ImpactDelivery);
 	++WallImpactsStruck;
+	if (UWorld* const World = GetWorld(); World && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::AtTheWall))
+	{
+		// BACK THE WAY IT CAME, AND WHEN ITS BODY IS SEEN TO ARRIVE THERE. One that stood at the wall already strikes it at once.
+		const FVector At = Target->GetActorLocation();
+		const double WayCm = StoodAt ? FVector::Dist2D(*StoodAt, At) : 0.0;
+		const FVector Back = (WayCm > 1.0 ? *StoodAt : CastOrigin()) - At;
+		const FVector Toward = At + Back.GetSafeNormal2D() * 100.0;
+		if (WayCm > SeenAsDraggedCm)
+		{
+			FTimerHandle Arrives;
+			World->GetTimerManager().SetTimer(Arrives, FTimerDelegate::CreateWeakLambda(this, [this, At, Toward, Its = TWeakObjectPtr<AActor>(Target)]()
+			{
+				DrawItsOwnEffects(ECataclysmVisualMoment::AtTheWall, At, Toward, Its.Get());
+			}), FCataclysmBodySlide::SecondsFor(WayCm), /*bLoop=*/false);
+		}
+		else
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::AtTheWall, At, Toward, Target);
+		}
+	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' knocked %s into something solid, for an impact of %.0f%% weapon damage."),
 		   *SkillName, *GetNameSafe(Target), Params.WallImpactPercent);
 	return Sent;

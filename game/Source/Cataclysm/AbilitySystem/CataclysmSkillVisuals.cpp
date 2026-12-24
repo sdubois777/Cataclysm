@@ -331,7 +331,8 @@ TConstArrayView<FCataclysmSkillVisual> FCataclysmSkillVisuals::Table()
 	{
 		TArray<FCataclysmSkillVisual> Joined;
 		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic(), CataclysmSkillVisualRows::Death(), CataclysmSkillVisualRows::Void(),
-															   CataclysmSkillVisualRows::War(), CataclysmSkillVisualRows::WarHeavy()})
+															   CataclysmSkillVisualRows::War(), CataclysmSkillVisualRows::WarHeavy(),
+															   CataclysmSkillVisualRows::WarClose()})
 		{
 			Joined.Append(Type.GetData(), Type.Num());
 		}
@@ -645,16 +646,31 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves. The other moments stay where they happened: the user
 		// has gone from the place it left.
 		const bool bGoesAlong = (Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester
-								 || Moment == EMoment::Blocked || Moment == EMoment::Spent || Moment == EMoment::FireTaken)
+								 || Moment == EMoment::Blocked || Moment == EMoment::Spent || Moment == EMoment::FireTaken
+								 || Moment == EMoment::Pushed)
 			&& Place.Body && Place.Body->GetRootComponent();
+		USceneComponent* GoesWith = bGoesAlong ? Place.Body->GetRootComponent() : nullptr;
+		if (Moment == EMoment::Pushed && bGoesAlong)
+		{
+			// WITH THE BODY AS IT IS SEEN, which slides after the enemy is there already (`FCataclysmBodySlide`).
+			const ACharacter* const Slides = Cast<ACharacter>(Place.Body);
+			GoesWith = Slides && Slides->GetMesh() ? Slides->GetMesh() : GoesWith;
+		}
 		UNiagaraComponent* Component = bGoesAlong
 			? UNiagaraFunctionLibrary::SpawnSystemAttached(
-				  System, Place.Body->GetRootComponent(), NAME_None, Place.At, Facing, Size,
+				  System, GoesWith, NAME_None, Place.At, Facing, Size,
 				  EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, ENCPoolMethod::None,
 				  /*bAutoActivate=*/false)
 			: UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Place.At, Facing, Size,
 															 /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
 		Start(Component, Visual, DamageType, *User, Place);
+		if (Moment == EMoment::Pushed && Component && Place.Seconds > 0.0f)
+		{
+			// MADE TO RUN UNTIL IT IS STOPPED.
+			FTimerHandle Stops;
+			World->GetTimerManager().SetTimer(Stops, FTimerDelegate::CreateWeakLambda(Component, [Component]() { Component->Deactivate(); }),
+											  Place.Seconds, /*bLoop=*/false);
+		}
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, User->GetActorRotation().Yaw,
 			   [&](const FCataclysmOtherLook& Other) { Other.Play(*User, SkillRow, Moment, DamageType, Place); });
@@ -662,7 +678,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, USceneComponent* On, FName Socket,
-	const FVector& Offset, float RadiusCm, bool bFromADevice, float Strength)
+	const FVector& Offset, float RadiusCm, bool bFromADevice, float Strength, float Seconds)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UObject>> Lasting;
@@ -676,6 +692,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	Place.Body = User;
 	Place.RadiusCm = RadiusCm;
 	Place.Strength = Strength;
+	Place.Seconds = Seconds;
 	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
 	const bool bFlies = (Moment == ECataclysmVisualMoment::Flight || Moment == ECataclysmVisualMoment::FlightBack) && On;
 	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);
@@ -865,7 +882,7 @@ TArray<const AActor*> CataclysmSkillVisualRows::NearestOf(TConstArrayView<AActor
 
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
-	ECataclysmVisualMoment Moment, float AtMostSeconds, float LaidSeconds, bool bFromADevice, bool bLaterBlow)
+	ECataclysmVisualMoment Moment, float AtMostSeconds, float LaidSeconds, bool bFromADevice, bool bLaterBlow, float Strength)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UObject>> Lasting;
@@ -884,6 +901,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.bLaterBlow = bLaterBlow;
 	Place.Seconds = AtMostSeconds;
 	Place.LaidSeconds = LaidSeconds;
+	Place.Strength = Strength;
 	USceneComponent* On = Struck.GetRootComponent();
 	FName Bone;
 	if (Moment == ECataclysmVisualMoment::Mad)

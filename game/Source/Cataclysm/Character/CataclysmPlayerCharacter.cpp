@@ -571,7 +571,7 @@ FString ACataclysmPlayerCharacter::WeaponTypeOf(const FCataclysmItem* Weapon)
 bool ACataclysmPlayerCharacter::BeginsAUse(ECataclysmMovementPart Part)
 {
 	return Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round
-		|| Part == ECataclysmMovementPart::FromAStance;
+		|| Part == ECataclysmMovementPart::FromAStance || Part == ECataclysmMovementPart::ForTheBasic;
 }
 
 bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, const FCataclysmSkillMovement* Movement, float SwingSeconds,
@@ -621,10 +621,16 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 		SwingConnectsInSeconds = 0.0f;
 	}
 	// THE FEET STAY WHERE A STANCE HAS SET THEM (Unbroken: "fights without moving them"), for a strike that has such a movement.
+	// NOT WHILE THE LAST ONLY CHANGES THE BASIC ATTACK (`ForTheBasic`), which sets the feet nowhere.
 	const bool bFromAStance = Part == ECataclysmMovementPart::Start && !HeldMovements.IsEmpty() && HeldMovements.Last() != SkillRow
+		&& FCataclysmSkillMovements::Find(HeldMovements.Last(), ECataclysmMovementPart::Held, 0)
 		&& FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::FromAStance, 0);
 	const FCataclysmSkillMovement* Movement =
 		FCataclysmSkillMovements::Find(SkillRow, bFromAStance ? ECataclysmMovementPart::FromAStance : Part, SkillMovementsBegun);
+	if (const FCataclysmSkillMovement* const Wild = Part == ECataclysmMovementPart::Start ? BasicOfWhatLasts(SkillRow) : nullptr)
+	{
+		Movement = Wild;
+	}
 	if (!Movement)
 	{
 		return false;
@@ -661,6 +667,26 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	return true;
 }
 
+const FCataclysmSkillMovement* ACataclysmPlayerCharacter::BasicOfWhatLasts(FName SkillRow) const
+{
+	// THE SAME WEAPON'S: the fury of the fists changes nothing of what the other hand's weapon does.
+	const FString Row = SkillRow.ToString();
+	if (!Row.EndsWith(TEXT("_Basic")))
+	{
+		return nullptr;
+	}
+	for (int32 Index = HeldMovements.Num() - 1; Index >= 0; --Index)
+	{
+		if (const FCataclysmSkillMovement* const Its =
+				FCataclysmSkillMovements::Find(HeldMovements[Index], ECataclysmMovementPart::ForTheBasic, SkillMovementsBegun);
+			Its && HeldMovements[Index].ToString().StartsWith(Row.LeftChop(5)))
+		{
+			return Its;
+		}
+	}
+	return nullptr;
+}
+
 void ACataclysmPlayerCharacter::KeepTheHandEmpty()
 {
 	// ASKED OF THE CLIP AND NOT OF A CLOCK, so a swing that is held raised lets go later, and one that is cut short gives the weapon back.
@@ -691,7 +717,9 @@ void ACataclysmPlayerCharacter::FillTheHand()
 
 bool ACataclysmPlayerCharacter::HoldSkillMovement(FName SkillRow)
 {
-	if (!FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Held, 0))
+	// OR ONE THAT ONLY CHANGES THE BASIC ATTACK for as long as it lasts, and holds the body in nothing.
+	if (!FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Held, 0)
+		&& !FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::ForTheBasic, 0))
 	{
 		return false;
 	}

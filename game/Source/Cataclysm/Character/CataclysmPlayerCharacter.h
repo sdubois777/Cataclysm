@@ -845,6 +845,9 @@ public:
 	 */
 	void HoldTheSwingRaised(float Seconds);
 
+	/** The movement a skill that lasts now gives this basic attack in place of its own (`ECataclysmMovementPart::ForTheBasic`), or null. */
+	const FCataclysmSkillMovement* BasicOfWhatLasts(FName SkillRow) const;
+
 	/**
 	 * Keeps the body in a movement `SkillRow` has for as long as it lasts (`ECataclysmMovementPart::Held`), whenever no other movement
 	 * plays, until `LetGoOfSkillMovement`. With several held at once the last one is seen, and the one before it when that is let go of.

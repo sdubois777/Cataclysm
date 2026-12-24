@@ -1116,6 +1116,29 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |
 | Break the World opens three 6 meter bowls one after another in a line ahead of you | looks: the floor falls in three times, one bowl after another ahead of you, each with its own dust and fire. |
 
+### War Axe
+
+| Enchantment | What it changes |
+|---|---|
+| Battle Rage can be used again while it runs: doing so ends it with one axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left | looks: you rip the strip off your arm and chop once; the more cloth was still wound, the longer the sparks fly. |
+| Your Cleaving Blow is thrown: the axe flies up to 8 metres, chops the first enemy with the same armour reduction and bleed chance, and drops beside it; until you walk over it you fight unarmed | looks: the axe turns over once in the air, chops, and drops beside the enemy. It lies there, and your hand stays empty. |
+| Skull Splitter hits every enemy within 2.5 meters in a 90 degree arc, but deals 30% less damage, and each one it kills bursts in gore, as its kills already do | looks: the axe comes down slanting across everyone in front of you, and each one it kills bursts. |
+| Each kill with Skull Splitter has a 25%-50% chance to reset its cooldown | same look, because the enemy it killed bursts in either case and the key in the skill bar is ready again. |
+| Enemies your Headlong Charge knocks aside are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | looks: where a thrown enemy meets the next one, armor rings on armor with hard sparks, and both slide on. |
+| Enemies your Thrown Axe kills burst for 50% of the killing blow to every enemy within 4 meters | looks: the dead enemy slams onto the floor and dust jumps 4 meters around it. |
+| Your Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage | looks: the axe tears itself out of the last body and flies back to your hand; it does not stick in it. |
+| Your Thrown Axe skips along the ground down your aim instead of ricocheting: it lands 3 times, 4 metres apart, and each landing strikes every enemy within 2 metres with its 40% bleed chance | looks: the axe bounces three times along your aim; each landing splashes gravel and stone chips 2 meters around. |
+
+### War Fist
+
+| Enchantment | What it changes |
+|---|---|
+| While Iron Skin runs, each time it turns a stagger into its bonus damage, it also releases a 4 metre shockwave that staggers enemies for 1 second | looks: the iron bands shake, and dust jumps 4 meters around you. |
+| Your Haymaker knocks the target toward your cursor instead of straight away from you, up to 90 degrees off | looks: the two ruts run toward your cursor instead of straight away from you. |
+| During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage | looks: the loose chain end flies on past the first enemy and cracks across the next one. |
+| When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected direction | looks: the wall cracks and stones fall; you roll off it over your shoulder and run back, stamping. |
+| Your Bolas are lobbed to the aimed spot and wrap every enemy within 2.5 metres of where they land | looks: the bolas fly high and come apart; one spiked ball on its rope drops round each enemy's legs. |
+
 ### War Greataxe
 
 | Enchantment | What it changes |

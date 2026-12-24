@@ -9,6 +9,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -72,7 +73,9 @@ namespace CataclysmKneelFile
 			const FTransform Sag = SagOf(Enemy, FMath::InterpEaseOut(0.0f, 1.0f, Its->Share, 2.0f));
 			const FTransform Before = Its->Moved;
 			Its->Moved = Sag;
-			Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Before.Inverse() * Sag);
+			// ONE THAT SLIDES leans round its feet where it is seen, and those stand off by so much.
+			const FTransform Slid(FCataclysmBodySlide::OffsetNow(&Enemy));
+			Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Slid.Inverse() * Before.Inverse() * Sag * Slid);
 		}
 		if (!Its->bDown && Its->Share <= 0.0f && Its->Stopped <= 0.0f)
 		{

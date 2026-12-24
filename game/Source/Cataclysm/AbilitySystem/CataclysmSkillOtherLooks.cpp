@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
+#include "AbilitySystem/CataclysmWarCloseLooks.h"
 #include "AbilitySystem/CataclysmWarHeavyLooks.h"
 #include "AbilitySystem/CataclysmWarLooks.h"
 
@@ -11,6 +12,6 @@
 TConstArrayView<const FCataclysmOtherLook*> FCataclysmOtherLook::All()
 {
 	static const TArray<const FCataclysmOtherLook*> Kinds = {&ACataclysmSkillModel::Look, &FCataclysmVoidLooks::Look, &FCataclysmDeathLooks::Look, &FCataclysmWarLooks::Look(),
-														   &FCataclysmWarHeavyLooks::Look()};
+														   &FCataclysmWarHeavyLooks::Look(), &FCataclysmWarCloseLooks::Look()};
 	return Kinds;
 }

@@ -19,6 +19,9 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileFinished, ACataclysmProj
 /** Told once, when a projectile that comes back turns. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileTurnsBack, ACataclysmProjectile*);
 
+/** Told at each landing of a projectile that skips along the ground, and how wide it struck there. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FCataclysmProjectileSkipLanded, ACataclysmProjectile*, float);
+
 /** Told once, when a projectile that splits has stopped where it splits, before `OnFinished`. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileSplits, ACataclysmProjectile*);
 
@@ -221,6 +224,13 @@ public:
 	 * Said after `SpinsAsThrown`. What the shot strikes is unchanged.
 	 */
 	void RollsOnItsEdge() { OnItsEdge = 1.0f; }
+	/** The same, and it does not sink to the floor: a small axe that turns over in the air, blade over handle. */
+	void TurnsOverInTheAir()
+	{
+		OnItsEdge = 1.0f;
+		bTurnsOverInTheAir = true;
+	}
+	bool DoesTurnOverInTheAir() const { return bTurnsOverInTheAir; }
 	/** 1 on its edge, 0 lying flat. */
 	float HowFarOnItsEdge() const { return OnItsEdge; }
 
@@ -337,6 +347,9 @@ public:
 
 	/** Broadcast where it turns to come back, once it faces the hand. */
 	FCataclysmProjectileTurnsBack OnTurnedBack;
+
+	/** Broadcast at each landing of one that skips, once it has struck there (`SkipsAlongTheGround`). */
+	FCataclysmProjectileSkipLanded OnSkipLanded;
 
 	/**
 	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
@@ -1430,6 +1443,7 @@ private:
 	FTransform SpinLaid = FTransform::Identity;
 	float SpinTurnedDegrees = 0.0f;
 	/** See `RollsOnItsEdge`; and how long it takes to tip over. */
+	bool bTurnsOverInTheAir = false;
 	float OnItsEdge = 0.0f;
 	static constexpr float TipsOverInSeconds = 0.15f;
 

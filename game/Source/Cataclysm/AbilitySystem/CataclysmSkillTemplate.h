@@ -512,6 +512,9 @@ public:
 	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
 	virtual ECataclysmMovementPart BeginsWithMovement() const;
 
+	/** And which one is the blow of a use that was held, when it is let go. */
+	virtual ECataclysmMovementPart EndsWithMovement() const;
+
 	/**
 	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect AND NOT
 	 * WITH ATTACK RANGE, as a tagged one's does: an enchantment makes the strike a full circle, lobs the shot or turns the
@@ -2659,7 +2662,10 @@ protected:
 	 *
 	 * @return the damage the impact sent, before the target's mitigation; nought when none was struck
 	 */
-	float StrikeTheWallImpact(AActor* Self, AActor* Target) const;
+	float StrikeTheWallImpact(AActor* Self, AActor* Target, const FVector* StoodAt = nullptr) const;
+
+	/** An enemy this skill has just knocked away from `Stood`, for as long as it is seen to slide. Nothing for a skill without `Pushed`. */
+	void DrawItsPush(const AActor& Pushed, const FVector& Stood) const;
 
 	/**
 	 * Hold one target still for this skill's `StunSeconds`, if it states one.

@@ -330,7 +330,7 @@ void ACataclysmProjectile::TurnTheSpinningBody(float DeltaSeconds)
 		CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), GetActorLocation(), FloorZ);
 		const UStaticMesh* const Mesh = PlaceholderBody->GetStaticMesh();
 		const float LongestCm = Mesh ? static_cast<float>((Mesh->GetBounds().BoxExtent * SpinLaid.GetScale3D().GetAbs()).GetMax()) : 0.0f;
-		const float DropCm = FMath::Max(0.0f, static_cast<float>(GetActorLocation().Z) - FloorZ - LongestCm + CutsInCm);
+		const float DropCm = bTurnsOverInTheAir ? 0.0f : FMath::Max(0.0f, static_cast<float>(GetActorLocation().Z) - FloorZ - LongestCm + CutsInCm);
 		const FTransform Rolled(FQuat(FVector::UpVector, FMath::DegreesToRadians(-SpinTurnedDegrees)));
 		const FTransform Stood(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(90.0f * OnItsEdge)), FVector(0.0, 0.0, -DropCm * OnItsEdge));
 		PlaceholderBody->SetRelativeTransform(SpinLaid * Rolled * Stood);
@@ -1874,8 +1874,9 @@ bool ACataclysmProjectile::LandAndSkipOn()
 		}
 		LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
 		// NO CIRCLE IS DRAWN WHERE IT STRUCK. One was, for 0.4 seconds; the owner, 2026-12-14: "probably doesn't need to
-		// be there".
+		// be there". A SKILL MAY HAVE A LOOK FOR IT (2026-12-24).
 	}
+	OnSkipLanded.Broadcast(this, SkipStrikeRadiusCm * (bHalfAsWide ? UCataclysmAreaStrikes::HalfWidth : 1.0f));
 
 	if (SkipLandingsLeft <= 0)
 	{

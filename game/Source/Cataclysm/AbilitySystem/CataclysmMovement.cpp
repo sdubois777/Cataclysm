@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -394,6 +395,8 @@ void UCataclysmMovement::CountStepsHere(AActor* Character, const bool bStart)
 
 void UCataclysmMovement::NoteRelocatedInstantly(AActor* Character, const FVector& From)
 {
+	// WHOEVER EXCHANGES PLACES, TELEPORTS OR BLINKS IS SEEN THERE AT ONCE, also in the middle of a slide.
+	FCataclysmBodySlide::End(Character);
 	ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Character);
 	UCataclysmAbilitySystemComponent* Cataclysm =
 		Base ? Cast<UCataclysmAbilitySystemComponent>(Base->GetAbilitySystemComponent()) : nullptr;
