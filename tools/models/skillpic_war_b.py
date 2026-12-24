@@ -205,13 +205,15 @@ def gut_wire():
     c, f, _ = tube_mesh(line, np.full(len(line), 0.85), 10)
     kit.new_mesh("wire", c, f).data.materials.append(w.steel(3.0, 0.0))
     s.fuel_tube(line, np.full(len(line), 0.30), line=0.55)
-    cut = line[2:-2] - (0, 0.4, 0.6)
+    # THE BELLY gives only as many places as it is wide; the cut wants 24 of them, evenly.
+    on = line[1:-1]
+    cut = np.stack([np.interp(np.linspace(0.05, 0.95, 24), np.linspace(0, 1, len(on)), on[:, k]) for k in range(3)], 1) - (0, 0.4, 0.6)
     c, f, _ = tube_mesh(cut, 1.7 * np.sin(np.pi * np.linspace(0.05, 0.95, len(cut))), 10)
     kit.new_mesh("cut", c, f).data.materials.append(w.blood())
     rng = np.random.default_rng(4)
     for k in range(5):
         q = np.linspace(0, 1, 12)
-        c, f, _ = tube_mesh(cut[2 + 2 * k] - np.outer(q, (0, 0.8, rng.uniform(8, 24))), np.interp(q, (0, 0.7, 0.92, 1), (1.0, 0.5, 1.0, 0.1)), 9)
+        c, f, _ = tube_mesh(cut[3 + 4 * k] - np.outer(q, (0, 0.8, rng.uniform(8, 24))), np.interp(q, (0, 0.7, 0.92, 1), (1.0, 0.5, 1.0, 0.1)), 9)
         kit.new_mesh("run", c, f).data.materials.append(w.blood())
     for foot in (left, right):
         w.clods(rng, foot + np.stack((rng.normal(0, 9, 26), rng.normal(0, 5, 26), -42 + rng.uniform(-4, 14, 26)), 1), rng.uniform(1.0, 3.6, 26), 1.8)
