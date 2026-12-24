@@ -171,6 +171,16 @@ enum class ECataclysmVisualMoment : uint8
 	ThrownOut,
 	/** Where a buff catches a shot, toward whom it throws it back, or toward nobody. */
 	Caught,
+	// AND WHAT THE SKILL ENCHANTMENTS OF THE VOID'S FIST AND WHIP NEED, 2026-12-23.
+	/** Where the skill killed, once for that blow, toward the nearest of those who run from it because a row says so. Not when nobody runs. */
+	Frightens,
+	/**
+	 * At a place for as long as the skill holds or waits there, as wide as it reaches there: the point a strike comes out of, arms that wait
+	 * for the next enemy or grow where one died. Begun and ended by whoever begins it (`BeginStanding`). GROUND THAT LIES BY ITSELF is `LeftBehind`.
+	 */
+	HoldsAPlace,
+	/** Where the user will come up again, for as long as it is held under the floor. It is moved with the aim. */
+	Under,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -228,6 +238,8 @@ struct FCataclysmVisualPlace
 	bool bLaterBlow = false;
 	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
 	bool bByItself = false;
+	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). */
+	bool bTearsSomethingOut = false;
 	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. For what belongs to one skill's curse
 	 *  (`BeginWound`): how long that curse lasts. */
 	float Seconds = 0.0f;
@@ -482,6 +494,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** Draws looks that last this many times as large as they are now. */
 	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);
 
+	/** Puts looks that stand at a place (`BeginStanding`) at another one. Nothing opens again, so it may be asked every frame. */
+	static void MoveStanding(const TArray<TWeakObjectPtr<UObject>>& Lasting, const FVector& At);
+
 	/** Whether one more of a skill's looks of a moment may begin without ending an older one. */
 	static bool HasRoomFor(FName SkillRow, ECataclysmVisualMoment Moment);
 
@@ -510,6 +525,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		float Strength = 1.0f;
 		bool bFromACopy = false;
 		float LaidSeconds = 0.0f;
+		bool bTearsSomethingOut = false;
 	};
 
 	/**

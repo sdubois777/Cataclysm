@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmShotModels.h"
@@ -177,6 +178,7 @@ namespace CataclysmSkillVisualsFile
 				One.Body = Place.Body;
 				One.Seconds = Place.Seconds;
 				One.LaidSeconds = Place.LaidSeconds;
+				One.bTearsSomethingOut = Place.bTearsSomethingOut;
 				if (TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
 				{
 					continue;
@@ -292,7 +294,8 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale, Visual.Size, Scale * Visual.MadeSizeCm,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength, Place.bFromACopy});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength, Place.bFromACopy,
+								   Place.LaidSeconds, Place.bTearsSomethingOut});
 		}
 	}
 
@@ -1115,6 +1118,23 @@ void FCataclysmSkillVisuals::Resize(const TArray<TWeakObjectPtr<UObject>>& Lasti
 		if (USceneComponent* const Its = Shown ? Shown->GetRootComponent() : Cast<USceneComponent>(One.Get()))
 		{
 			Its->SetRelativeScale3D(Its->GetRelativeScale3D() * Times);
+		}
+	}
+}
+
+void FCataclysmSkillVisuals::MoveStanding(const TArray<TWeakObjectPtr<UObject>>& Lasting, const FVector& At)
+{
+	for (const TWeakObjectPtr<UObject>& One : Lasting)
+	{
+		AActor* const Shown = Cast<AActor>(One.Get());
+		if (ACataclysmModelLook* const Models = Cast<ACataclysmModelLook>(Shown))
+		{
+			// IT KEEPS TO THE FLOOR UNDER THE NEW PLACE when it lies on one.
+			Models->MoveTo(At);
+		}
+		else if (USceneComponent* const Its = Shown ? Shown->GetRootComponent() : Cast<USceneComponent>(One.Get()))
+		{
+			Its->SetWorldLocation(At);
 		}
 	}
 }

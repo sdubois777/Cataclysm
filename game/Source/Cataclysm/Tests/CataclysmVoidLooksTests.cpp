@@ -176,6 +176,10 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRingTest, "Cataclysm.VoidLooks.ARin
 	TestFalse(TEXT("it ends when its body is gone"), Ring.IsValid());
 	TestEqual(TEXT("and showed nothing more"), Shown->Num(), 2);
 	TestTrue(TEXT("CONTROL: the one at a place goes on"), Stays.IsValid() && AtAPlace->Num() == 3);
+	const FVector Next(-300.0, 250.0, 20.0);
+	FCataclysmSkillVisuals::MoveStanding({TWeakObjectPtr<UObject>(Stays.Get())}, Next);
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestTrue(TEXT("AND COMES UP WHERE IT WAS MOVED TO"), AtAPlace->Num() == 4 && AtAPlace->Last().Equals(Next, 0.1));
 	ACataclysmModelLook::EndWithTheFloor(*World);
 	TestFalse(TEXT("until the floor is left"), Stays.IsValid());
 	return true;
