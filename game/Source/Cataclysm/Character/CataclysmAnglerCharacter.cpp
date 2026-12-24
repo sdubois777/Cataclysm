@@ -39,6 +39,7 @@ ACataclysmAnglerCharacter::ACataclysmAnglerCharacter()
 	AbilitiesItStandsFor = {PullAbility, BoltAbility};
 	BodyScale = Body.MeshScale;
 	AuthoredJogSpeedCmPerSecond = Body.WalkSpeedCmPerSecond;
+	LoopBlendSeconds = Body.LoopBlendSeconds;
 	CapsuleHalfHeightCm = Body.CapsuleHalfHeightCm;
 	SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
 

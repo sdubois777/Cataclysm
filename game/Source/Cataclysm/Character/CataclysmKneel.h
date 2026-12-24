@@ -19,6 +19,8 @@ class USkeletalMesh;
  * under the same name in which they sag. A BODY WITHOUT A CLIP, the Lich's and the Wraith's among them, SAGS AND STANDS STILL (the coordinating session,
  * 2026-12-23): whatever it plays comes to a stop, it leans forward round its feet, and what floats or wears a robe to the floor sinks as well. That is done
  * from outside; its files stay unopened.
+ *
+ * A BODY MADE WITH A MOVEMENT FOR IT KNEELS BY ITSELF (`ACataclysmEnemyCharacter::ShowsItsOwnStun`): the Imp and the Corrupted Sentinel.
  */
 struct CATACLYSM_API FCataclysmKneel
 {

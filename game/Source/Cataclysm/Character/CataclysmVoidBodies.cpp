@@ -106,6 +106,7 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Watcher()
 		One.Idle = TEXT("Idle");
 		One.Walk = TEXT("Walk");
 		One.WalkSpeedCmPerSecond = 300.0f;
+		One.LoopBlendSeconds = 0.2f;
 		One.TurnLeft = TEXT("Turn_Left");
 		One.TurnRight = TEXT("Turn_Right");
 		One.Asleep = TEXT("Asleep");
@@ -167,6 +168,8 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Angler()
 		One.Idle = TEXT("Idle");
 		One.Walk = TEXT("Walk");
 		One.WalkSpeedCmPerSecond = 300.0f;
+		// ITS LONG ARM GOES FROM BEHIND IT TO BEFORE IT between walking and standing, up to 8 m of way for the hand.
+		One.LoopBlendSeconds = 0.35f;
 		One.Death = TEXT("Death");
 		for (const TCHAR*& From : One.Struck)
 		{

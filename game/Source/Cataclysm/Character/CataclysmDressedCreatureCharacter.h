@@ -206,6 +206,12 @@ protected:
 	 */
 	virtual void StepItsOwnRules() {}
 
+	/** How long one of its loops takes to come up out of the one before. Nought, a cut, unless its body says otherwise. */
+	float LoopBlendSeconds = 0.0f;
+
+	/** The loop it plays now, given the one it would play by standing or walking alone. */
+	virtual UAnimSequence* LoopInsteadOf(UAnimSequence* Usual) const { return Usual; }
+
 	/** Loads any clip the lists above do not name. Called by `ResolveBody` once the body itself has loaded. */
 	virtual void LoadItsOtherClips() {}
 

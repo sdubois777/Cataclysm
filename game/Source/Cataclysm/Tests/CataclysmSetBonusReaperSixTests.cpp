@@ -884,8 +884,8 @@ bool FCataclysmReaperSixLifetimeTest::RunTest(const FString&)
 	KillReaperSoulBody(Killed);
 	TestEqual(TEXT("control: an imp killed leaves one Soul"), ReaperSoulsIn(World).Num(), 1);
 
-	CataclysmTestWorld::RunClock(World, 1.5f);
-	TestFalse(TEXT("set-up: 1.5 s on, the imp told 1 s is gone"), IsValid(Timed));
+	CataclysmTestWorld::RunClock(World, 1.5f + ACataclysmMinion::SecondsToRise(TEXT("Imp")));
+	TestFalse(TEXT("set-up: half a second past its time, the imp told 1 s is gone"), IsValid(Timed));
 	TestEqual(TEXT("and its lifetime running out left no Soul"), ReaperSoulsIn(World).Num(), 1);
 	return true;
 }

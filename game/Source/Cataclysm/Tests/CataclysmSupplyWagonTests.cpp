@@ -12,11 +12,13 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "AssetCompilingManager.h"
 #include "Character/CataclysmBeaconCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -26,6 +28,7 @@
 #include "Dungeon/CataclysmSupplyWagonLook.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireRun.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -38,6 +41,7 @@
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "UObject/SoftObjectPath.h"
 
 /**
  * War_Supply_Lines: "A supply cart must be escorted to the end of the dungeon. If the cart is destroyed, you lose." The
@@ -360,6 +364,58 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonHeldUpTest,
 		InTheWay->Destroy();
 	}
 	TestTrue(TEXT("**and it arrives**"), RollTheWagonUntil(Scene, ECataclysmWagonState::AtTheWayOut));
+	return true;
+}
+
+/**
+ * A CREATURE BESIDE ITS WAY HOLDS IT WITH AN ARM, though its capsule is clear of it. Issue #3032: the arms are in no physics
+ * scene, so the wagon asks for them itself. The same creature at the same place without a model does not hold it.
+ */
+CATACLYSM_WAGON_TEST(FCataclysmWagonHeldByAnArmTest, "Cataclysm.SupplyWagon.AnArmInItsWayHoldsTheWagonAsABodyDoes")
+{
+	using namespace CataclysmSupplyWagonTest;
+	FWagonScene Scene;
+	USkeletalMesh* const Model = Cast<USkeletalMesh>(FSoftObjectPath(ACataclysmPlayerCharacter::BodyMeshPath).TryLoad());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	if (!TestNotNull(TEXT("set-up: the mannequin"), Model) || !BuildWagonFloor(*this, Scene))
+	{
+		return false;
+	}
+	RollTheWagon(Scene, 2.0f);
+
+	for (const bool bWithArms : {false, true})
+	{
+		const FString Which = bWithArms ? TEXT("with arms") : TEXT("without a model");
+		ACataclysmEnemyCharacter* const Beside = WagonStandIn(Scene.World, BeforeTheWagon(Scene, 250.0f));
+		if (!TestNotNull(TEXT("set-up: a creature"), Beside))
+		{
+			return false;
+		}
+		Beside->GetCapsuleComponent()->SetCapsuleSize(10.0f, 10.0f);
+		Beside->GetMesh()->SetSkeletalMesh(Model);
+
+		// ITS HAND HALF A METRE FROM THE MIDDLE OF THE WAY, and the rest of it farther out on the wagon's right. The wagon looks
+		// 80 cm to each side.
+		const FVector Right = Scene.Now()->GetActorRightVector();
+		const auto Arm = [Beside]() { return Beside->GetMesh()->GetSocketLocation(TEXT("hand_r")) - Beside->GetActorLocation(); };
+		Beside->SetActorRotation(FRotator(0.0, (-Right).Rotation().Yaw - Arm().Rotation().Yaw, 0.0));
+		const FVector Hand = BeforeTheWagon(Scene, 250.0f) + Right * 50.0 + FVector(0.0, 0.0, 95.0);
+		Beside->SetActorLocation(Hand - Arm());
+		const double AsideCm = FVector::DotProduct(Beside->GetActorLocation() - Scene.Now()->GroundPlace(), Right);
+		TestTrue(FString::Printf(TEXT("set-up: its capsule stands clear of the way (%.0f cm aside)"), AsideCm), AsideCm > 95.0);
+		if (!bWithArms)
+		{
+			Beside->GetMesh()->SetSkeletalMesh(nullptr);
+		}
+
+		const float From = Scene.Now()->WalkedCm();
+		RollTheWagon(Scene, 1.0f);
+		const float Rolled = Scene.Now()->WalkedCm() - From;
+		TestEqual(FString::Printf(TEXT("%s: whether it holds the wagon (%.0f cm rolled)"), *Which, Rolled),
+				  Scene.Now()->StateNow() == ECataclysmWagonState::Blocked, bWithArms);
+		TestEqual(FString::Printf(TEXT("%s: whether the wagon rolled two metres"), *Which), Rolled > 200.0f, !bWithArms);
+		Beside->Destroy();
+	}
 	return true;
 }
 

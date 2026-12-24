@@ -11,6 +11,7 @@
 #include "GameplayTagContainer.h"
 #include "Interface/CataclysmStatusLines.h"
 #include "Interface/CataclysmTextSizes.h"
+#include "Interface/CataclysmTextStretch.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -47,6 +48,40 @@ bool FCataclysmHudTextMeasuredOnceTest::RunTest(const FString&)
 	TestEqual(TEXT("the same letters as capitals are measured, being wider"), Measured, 3);
 	Ask(TEXT("Pyroclas"), 1.5f);
 	TestEqual(TEXT("and so is a text that is a part of it"), Measured, 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudRoomReservedOnceTest,
+	"Cataclysm.HudTextRoom.TheRoomForALongStretchIsAskedForOnceFromTheLastFramesLetters",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHudRoomReservedOnceTest::RunTest(const FString&)
+{
+	FCataclysmTextStretch Stretch;
+	Stretch.Count(TEXT("a text before any stretch"));
+	TestEqual(TEXT("outside a stretch nothing is asked for"), Stretch.CornersToReserve(), 0);
+
+	// THE FIRST FRAME HAS NOTHING TO GO BY.
+	Stretch.Begin();
+	Stretch.Count(TEXT("Elite"));
+	TestEqual(TEXT("the first frame asks for nothing"), Stretch.CornersToReserve(), 0);
+	Stretch.Count(TEXT("Stunned"));
+	Stretch.End();
+	Stretch.Count(TEXT("a drop's name after it"));
+
+	// TWELVE LETTERS LAST FRAME, AND A QUARTER MORE: fifteen, each nine times with four corners.
+	Stretch.Begin();
+	TestEqual(TEXT("the second asks for the first one's letters and a quarter more"), Stretch.CornersToReserve(), 15 * 9 * 4);
+	Stretch.Count(TEXT("   "));
+	TestEqual(TEXT("and asks again until the room is reserved"), Stretch.CornersToReserve(), 15 * 9 * 4);
+	Stretch.Reserved();
+	TestEqual(TEXT("and then no more"), Stretch.CornersToReserve(), 0);
+	Stretch.Count(TEXT("1234567"));
+	Stretch.End();
+	TestEqual(TEXT("nothing after it either"), Stretch.CornersToReserve(), 0);
+
+	Stretch.Begin();
+	TestEqual(TEXT("the third asks by the second one's ten letters"), Stretch.CornersToReserve(), 12 * 9 * 4);
 	return true;
 }
 

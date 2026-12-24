@@ -45,6 +45,7 @@
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "Character/CataclysmArtLookup.h"
+#include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTimerSpread.h"
 // For the capsule whose mask filter says which bodies pass through it. Issue #2861.
@@ -54,8 +55,6 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
-#include "PhysicsEngine/BodyInstance.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -63,6 +62,28 @@ ACataclysmCharacterBase::ACataclysmCharacterBase(const FObjectInitializer& Objec
 	: Super(ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = false;
+
+	// THE MODEL HAS NO BODY IN THE PHYSICS SCENE. Issue #3032. Its arms, legs and tail are asked by the searches that want
+	// them (`UCataclysmBodyParts`), and nothing else ever asked for them. The capsule stays there.
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void ACataclysmCharacterBase::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	if (UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld()))
+	{
+		Parts->SignIn(this);
+	}
+}
+
+void ACataclysmCharacterBase::PostUnregisterAllComponents()
+{
+	if (UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld()))
+	{
+		Parts->SignOut(this);
+	}
+	Super::PostUnregisterAllComponents();
 }
 
 void ACataclysmCharacterBase::WearBodyBeforeComponentsRegister(const TCHAR* BodyMeshPath)
@@ -95,39 +116,6 @@ void ACataclysmCharacterBase::WearBodyBeforeComponentsRegister(const TCHAR* Body
 	}
 }
 
-void ACataclysmCharacterBase::BringBodyPartsAlong(USceneComponent* /*MovedComponent*/, EUpdateTransformFlags /*MovedHow*/,
-												  ETeleportType /*MovedAs*/)
-{
-	USkeletalMeshComponent* MeshComponent = GetMesh();
-	const FBodyInstance* RootPart =
-		MeshComponent && MeshComponent->IsPhysicsStateCreated() ? MeshComponent->GetBodyInstance() : nullptr;
-	if (!RootPart || !RootPart->IsValidBodyInstance() || RootPart->InstanceBoneIndex == INDEX_NONE)
-	{
-		return;
-	}
-
-	// WHERE A SEARCH FINDS THE PART, against where the body has it. One part stands for all, because a move takes all of
-	// them along by the same distance. A turn on the spot is not measured: its parts wait for the physics step.
-	const FVector InTheScene =
-		RootPart->GetUnrealWorldTransform(/*bWithProjection=*/true, /*bForceGlobalPose=*/true).GetLocation();
-	const FVector OnTheBody = MeshComponent->GetBoneTransform(RootPart->InstanceBoneIndex).GetLocation();
-	if (FVector::DistSquared(InTheScene, OnTheBody) > FMath::Square(BodyPartsMayLagCm))
-	{
-		MeshComponent->UpdateKinematicBonesToAnim(MeshComponent->GetComponentSpaceTransforms(), ETeleportType::TeleportPhysics,
-												  /*bNeedsSkinning=*/false, EAllowKinematicDeferral::DisallowDeferral);
-	}
-}
-
-/**
- * FOR ONE MEASURING RUN ONLY, so that the same package can be played with the hand-over once a frame and without it. Issue
- * #3032. It goes out of the code when the gain is measured. Read when a character begins play.
- */
-static TAutoConsoleVariable<int32> CVarBodyPartsOnceAFrame(
-	TEXT("Cataclysm.BodyPartsOnceAFrame"), 1,
-	TEXT("1: the body parts of a character that begins play from now on go to the physics scene once a frame. "
-		 "0: after every move and every pose. For one measuring run of issue #3032."),
-	ECVF_Default);
-
 void ACataclysmCharacterBase::ShowTheObeyedBlow(const AActor* Struck) const
 {
 	if (const UCataclysmSkillTemplate* const Order = StrikesByOrderOf.Get(); Order && Struck)
@@ -143,19 +131,6 @@ void ACataclysmCharacterBase::BeginPlay()
 	// WHICH BODIES THIS ONE PASSES THROUGH, from the side its constructor gave it: the player's, and nought for a
 	// creature. Issue #2861. A summoned minion is given its side after this, and `SetGenericTeamId` writes it again.
 	RefreshPassThroughBody();
-
-	// ITS BODY PARTS GO TO THE PHYSICS SCENE ONCE A FRAME, every character's together, and after a jump at once. Issue
-	// #3032. See `BodyPartsMayLagCm`. The two lines belong together: without the second, a jump leaves the parts behind.
-	//
-	// ONLY IN A WORLD THAT STEPS ITS PHYSICS, as the game's does. In one that does not, which is almost every automation
-	// test's, the parts would wait for a step that never comes.
-	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (MeshComponent && GetWorld() && GetWorld()->bShouldSimulatePhysics
-		&& CVarBodyPartsOnceAFrame.GetValueOnGameThread() != 0)
-	{
-		MeshComponent->bDeferKinematicBoneUpdate = true;
-		MeshComponent->TransformUpdated.AddUObject(this, &ACataclysmCharacterBase::BringBodyPartsAlong);
-	}
 
 	// A REPEATING TIMER RATHER THAN A TICK. This is the only per-frame work any
 	// of these characters would have and it does not need a frame. The base

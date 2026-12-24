@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
 #include "Interface/CataclysmCityScreenLayout.h"
@@ -308,6 +309,8 @@ ACataclysmPlayerCharacter::ACataclysmPlayerCharacter()
 	// WHAT THE CHARACTER IS WEARING. Issue #828. Empty until something is
 	// equipped, which is the state every character was permanently in before.
 	Equipment = CreateDefaultSubobject<UCataclysmEquipmentComponent>(TEXT("Equipment"));
+
+	ClingingVoidlings = CreateDefaultSubobject<UCataclysmClingingVoidlings>(TEXT("ClingingVoidlings"));
 
 	// THE BODY IS PUT ON AFTER CONSTRUCTION, NOT HERE. Issue #1124. What used to
 	// be here was a cylinder and a cone from /Engine/BasicShapes, found with

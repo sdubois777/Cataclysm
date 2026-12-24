@@ -853,10 +853,18 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	StepTheClimb(DeltaSeconds);
 }
 
-void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ)
+float ACataclysmEnemyCharacter::ClimbDepthNow() const
+{
+	return bClimbing && ClimbLastsSeconds > 0.0f
+		? FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds / ClimbLastsSeconds * FCataclysmOpenGrave::ClimbSeconds)
+		: 0.0f;
+}
+
+void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ, float LastsSeconds)
 {
 	bClimbing = true;
 	ClimbSeconds = 0.0f;
+	ClimbLastsSeconds = LastsSeconds > 0.0f ? LastsSeconds : FCataclysmOpenGrave::ClimbSeconds;
 	ClimbStandingZ = StandingZ;
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
@@ -865,7 +873,7 @@ void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ)
 	}
 	// SET, NOT SWEPT: a swept move would stop at the floor it has to start under. Teleported, so no velocity is derived.
 	const FVector Here = GetActorLocation();
-	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - FCataclysmOpenGrave::ClimbDepthAt(0.0f)), /*bSweep=*/false,
+	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - ClimbDepthNow()), /*bSweep=*/false,
 					 nullptr, ETeleportType::TeleportPhysics);
 }
 
@@ -876,14 +884,15 @@ void ACataclysmEnemyCharacter::StepTheClimb(float Seconds)
 		return;
 	}
 	ClimbSeconds += FMath::Max(0.0f, Seconds);
-	if (ClimbSeconds >= FCataclysmOpenGrave::ClimbSeconds)
+	if (ClimbSeconds >= ClimbLastsSeconds)
 	{
 		EndTheClimb();
 		return;
 	}
+	// NOT AS A TELEPORT, as its beginning and its end are: one in every frame tells the renderer each time that nothing has moved, and
+	// the edge smoothing then draws older pictures of the body into the climb.
 	const FVector Here = GetActorLocation();
-	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds)),
-					 /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - ClimbDepthNow()), /*bSweep=*/false);
 }
 
 void ACataclysmEnemyCharacter::EndTheClimb()
@@ -900,6 +909,56 @@ void ACataclysmEnemyCharacter::EndTheClimb()
 	{
 		Movement->SetMovementMode(MOVE_Walking);
 	}
+}
+
+float ACataclysmEnemyCharacter::RoomToward(const FVector& Way, float UpToCm) const
+{
+	const UWorld* const World = GetWorld();
+	const FVector Flat = Way.GetSafeNormal2D();
+	if (!World || Flat.IsNearlyZero() || UpToCm <= 0.0f)
+	{
+		return FMath::Max(0.0f, UpToCm);
+	}
+	// AS WIDE AS A BODY IS, not as thin as a line, or the edge of a wall beside it is missed. Narrower than its own capsule, so a
+	// wall it stands against sideways is not in the way.
+	constexpr float HalfWidthCm = 40.0f;
+	FCollisionResponseParams Walls(ECR_Block);
+	Walls.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmRoomToward), /*bInTraceComplex=*/false, this);
+	const FVector From = GetActorLocation();
+	FHitResult Wall;
+	if (!World->SweepSingleByChannel(Wall, From, From + Flat * UpToCm, FQuat::Identity, ECC_Pawn,
+									 FCollisionShape::MakeSphere(HalfWidthCm), Query, Walls))
+	{
+		return UpToCm;
+	}
+	return FMath::Clamp(static_cast<float>((Wall.ImpactPoint - From) | Flat), 0.0f, UpToCm);
+}
+
+float ACataclysmEnemyCharacter::RoomMissingBehindCm(const FVector& Way) const
+{
+	const float Needs = NeedsRoomBehindCm * static_cast<float>(GetActorScale3D().X);
+	return Needs > 0.0f ? Needs - RoomToward(-Way, Needs) : 0.0f;
+}
+
+FRotator ACataclysmEnemyCharacter::FacingWithRoomBehind(const FRotator& Wished) const
+{
+	constexpr int32 Facings = 16;
+	FRotator Best = Wished;
+	float Least = RoomMissingBehindCm(Wished.Vector());
+	// THE NEAREST FIRST, to either side in turn, so that of two with the same room the nearer one stays.
+	for (int32 Step = 1; Step <= Facings && Least > 0.0f; ++Step)
+	{
+		const float Turn = (360.0f / Facings) * ((Step + 1) / 2) * (Step % 2 ? 1.0f : -1.0f);
+		const FRotator Facing(0.0f, Wished.Yaw + Turn, 0.0f);
+		const float Missing = RoomMissingBehindCm(Facing.Vector());
+		if (Missing < Least - 1.0f)
+		{
+			Least = Missing;
+			Best = Facing;
+		}
+	}
+	return Best;
 }
 
 FVector ACataclysmEnemyCharacter::LocationToSave() const

@@ -79,6 +79,8 @@ struct CATACLYSM_API FCataclysmVoidBody
 	const TCHAR* OpenedEnding = nullptr;
 	/** How fast it walks in `Walk` at the authored rate, in cm a second as it is seen in the game; 0 for not measured. */
 	float WalkSpeedCmPerSecond = 0.0f;
+	/** How long one loop takes to come up out of the one before. */
+	float LoopBlendSeconds = 0.0f;
 
 	/** How large the mesh is worn, before its rarity grows it. */
 	float MeshScale = 1.0f;

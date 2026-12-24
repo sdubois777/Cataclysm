@@ -495,9 +495,10 @@ def test_the_feet_of_all_four_keep_to_the_floor_at_the_games_own_pace():
     assert all(row_of(servant).count(".WalkMadeCmPerSecond = FeetCmPerSecond") == 1 for servant in dead.HEIGHTS)
 
 
-def test_the_mages_bolt_leaves_from_the_light_in_the_staff():
+def test_the_mages_bolt_leaves_his_open_mouth():
     said = re.search(r"\.ThrowsFrom = FVector\((-?[\d.]+)f, (-?[\d.]+)f, (-?[\d.]+)f\)", row_of("SkeletalMage"))
     forward, across, up = map(float, said.groups())
-    light = staff(dead.pose(BASE, PARENTS, "AS_SkeletalMage_Throws", dead.CLIPS["AS_SkeletalMage_Throws"]["strike"]))[2]
+    place, faces = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Throws", dead.CLIPS["AS_SkeletalMage_Throws"]["strike"])["head"]
+    mouth = own.add(place, own.turned(faces, dead.MOUTH))
     size = dead.HEIGHTS["SkeletalMage"] / 180.0
-    assert dead.far((-across, forward, up), tuple(size * one for one in light)) < 5.0
+    assert dead.far((-across, forward, up), tuple(size * one for one in mouth)) < 2.0

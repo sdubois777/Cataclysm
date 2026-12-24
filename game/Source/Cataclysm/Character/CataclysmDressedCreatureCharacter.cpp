@@ -252,7 +252,7 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 		// count as playing for one more step.
 		OneShotEndsAtSeconds = 0.0f;
 	}
-	UAnimSequence* Wanted = bMoving ? JogAnimation.Get() : IdleAnimation.Get();
+	UAnimSequence* Wanted = LoopInsteadOf(bMoving ? JogAnimation.Get() : IdleAnimation.Get());
 	if (!Wanted)
 	{
 		return;
@@ -381,7 +381,10 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 
 		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: every Paragon hero's hit reactions are additive. Issue #2976. A
 		// clip that is not additive plays over it just as well.
-		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
+		if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
+		{
+			Plays->LoopBlendSeconds = LoopBlendSeconds;
+		}
 
 		int32 Missing = (IdleAnimation ? 0 : 1) + (JogAnimation ? 0 : 1);
 		for (const TObjectPtr<UAnimSequence>& Clip : SwingAnimations)

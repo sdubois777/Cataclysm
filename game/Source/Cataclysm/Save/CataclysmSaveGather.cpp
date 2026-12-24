@@ -90,6 +90,7 @@ FCataclysmSavedCreature FCataclysmSaveGather::CreatureFrom(
 	Saved.SightRadiusMultiplier = Creature.SightRadiusMultiplier;
 	Saved.FloorRealityRow = Creature.FloorRealityRow;
 	Saved.LowestHealthNotedForFeedingDark = Creature.LowestHealthNotedForFeedingDark;
+	Saved.WhichBody = Creature.WhichBody;
 	// WHERE IT STANDS, which is where it is unless it is part-way into a movement a load does not resume (slice 3c).
 	Saved.Location = Creature.LocationToSave();
 
@@ -147,6 +148,7 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	Saved.TypeName = Minion.TypeName;
 	Saved.TypeTags = TagNamesOf(Minion.TypeTags);
 	Saved.SpawnOrder = Minion.SpawnOrder;
+	Saved.BodyNumber = Minion.BodyNumber;
 	Saved.Location = Minion.GetActorLocation();
 	Saved.Rotation = Minion.GetActorRotation();
 	Saved.Scale = Minion.GetActorScale3D();

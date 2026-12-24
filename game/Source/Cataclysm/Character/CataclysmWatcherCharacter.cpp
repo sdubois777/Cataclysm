@@ -727,7 +727,10 @@ bool ACataclysmWatcherCharacter::ResolveBody(bool bIncludeAnimation)
 		JogAnimation = ClipNow(Wears.Walk);
 		DeathAnimations = {ClipNow(Wears.Death)};
 		LoadHitReactionClips();
-		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
+		if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
+		{
+			Plays->LoopBlendSeconds = Wears.LoopBlendSeconds;
+		}
 		if (Missing > 0)
 		{
 			UE_LOG(LogCataclysm, Warning, TEXT("The Watcher: %d of its clips did not load from %s."), Missing,

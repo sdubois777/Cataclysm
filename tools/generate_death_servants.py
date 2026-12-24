@@ -27,7 +27,7 @@ from generate_ground_looks import NEVER, ONE, THREE, code, replace  # noqa: E402
 
 HERE, PICTURES = "/Game/Models/DeathServants", "T_Death_Servants_"
 SERVANTS = ("BarrowGuard", "Husk", "BoneReaper", "SkeletalMage")
-SCALARS = {"FallsAt": NEVER, "Seed": 0.0, "Lift": 0.10, "Deep": 0.9, "Least": 0.10}
+SCALARS = {"FallsAt": NEVER, "Seed": 0.0, "Lift": 0.10, "Deep": 0.9, "Least": 0.10, "Lighter": 1.0}
 
 #: LOOSE ENDS SWING, the more the farther from where they are tied. `Loose` is the corner's red. In the world, so that they swing the same however a bone turns.
 MOVES = """
@@ -37,11 +37,12 @@ float2 By = float2(5.0 * sin(Now * 1.7 + Seed * 6.28 + P.z * 0.05) + 1.8 * sin(N
 return float3(By * Far, -0.06 * dot(By, By) * Far);
 """
 #: The corner's red, green and blue: loose, lower jaw, how DARK it is (0 in the open, 1 in a deep fold or black earth). The picture's green is the shade in cracks.
-#: `Deep` is how much of the colour the deepest fold loses, and `Least` what always stays of it, folds and cracks together. THE LIGHT IS SMALL AND ONLY IN THE TWO EYES: deep AND near them, because folds everywhere are deep
+#: `Deep` is how much of the colour the deepest fold loses, and `Least` what always stays of it, folds and cracks together. `Lighter` multiplies the painted colour, so that a body
+#: can be tuned in the game's light without new pictures. THE LIGHT IS SMALL AND ONLY IN THE TWO EYES: deep AND near them, because folds everywhere are deep
 #: too, and the skulls on the Bone Reaper's hump have sockets. `SIDE`, `AHEAD` and `UP` are the eyes' place in `servant_places.json`.
 SKIN = """
 float Grain = Noise.Sample(NoiseSampler, UV * 7).r;
-float3 Skins = Colour * max(Least, (1 - Deep * Told.z) * lerp(0.25, 1, saturate(Mask.g / 0.8)));
+float3 Skins = Colour * Lighter * max(Least, (1 - Deep * Told.z) * lerp(0.25, 1, saturate(Mask.g / 0.8)));
 Rough = max(Mask.r, 0.7);
 // WHERE THERE IS NO LINEN the picture says so; threads thin out toward a loose end.
 Cover = Mask.b > 0.5 && (Told.x < 0.05 || Grain > 0.55 * Told.x - 0.25) ? 1 : 0;
@@ -80,7 +81,7 @@ def look(places: dict):
     moved = code(g, MOVES, {"P": at, "Loose": (corner, "R"), "Now": now, "Seed": told["Seed"]}, THREE)
     seen = code(g, with_eyes(places), {
         "UV": uv, "P": signs.carried(g, at), "Told": corner, "Colour": pictures["colour"], "Mask": pictures["rough_shade_cover"], "Now": now, "FallsAt": told["FallsAt"], "Seed": told["Seed"],
-        "Lift": told["Lift"], "Deep": told["Deep"], "Least": told["Least"], "Noise": signs.picture(g, signs.found(f"{fx.TEXTURES}/T_FX_Noise"), "MASKS")}, THREE,
+        "Lift": told["Lift"], "Deep": told["Deep"], "Least": told["Least"], "Lighter": told["Lighter"], "Noise": signs.picture(g, signs.found(f"{fx.TEXTURES}/T_FX_Noise"), "MASKS")}, THREE,
         (("Glow", THREE), ("Rough", ONE), ("Cover", ONE)))
     g.out(moved, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     g.out(pictures["normal"], unreal.MaterialProperty.MP_NORMAL)
