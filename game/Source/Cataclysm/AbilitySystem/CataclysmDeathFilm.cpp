@@ -357,7 +357,10 @@ namespace CataclysmDeathFilm
 		To.Add(TEXT("death_warrant"), 6.0f, FAt(0.0, -160.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 20.0), -90.0f}, Dark(120.0, 330.0, -90.0f)},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 20.0)}, FAct{2.8f, ESlot::BasicAttack}})
 			.Happens = {FHappens{2.6f, EKind::Weakened, 0}};
-		// WITH A SKILL ENCHANTMENT WORN. Mercy Stroke's and Danse Macabre's need a servant, and the Sword calls none.
+		// WITH A SKILL ENCHANTMENT WORN. The husk needs a moment to rise and to choose its enemy.
+		To.Add(TEXT("worn_dealt_by_a_husk"), 4.4f, FAt(0.0, -350.0), FAt(0.0, 100.0), {Dark(0.0, 170.0, -90.0f)},
+			   {FAct{2.0f, ESlot::Heavy, FAt(0.0, 170.0)}}, TEXT("Positive_Your_Mercy_Stroke_is_dealt_by_your_nearest_minio"))
+			.HuskAt = FAt(0.0, 50.0);
 		To.Add(TEXT("worn_longer_blood"), 5.0f, FAt(0.0, -160.0), FAt(0.0, 100.0), {Weak(0.0, 40.0, -90.0f), Dark(180.0, 160.0, -120.0f)},
 			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::BasicAttack}}, TEXT("Positive_While_Cold_Blood_lasts_your_kills_give_no_Fervou"));
 		To.Add(TEXT("worn_change_places"), 3.0f, FAt(0.0, -350.0), FAt(0.0, 100.0), {Dark(0.0, 200.0, -90.0f)},

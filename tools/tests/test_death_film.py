@@ -40,7 +40,7 @@ def test_what_the_player_wears_in_a_scene_is_a_row():
     with (ROOT / "game" / "Data" / "EnchantmentsPositive.csv").open(encoding="utf-8-sig") as rows:
         there = {next(iter(row.values())) for row in csv.DictReader(rows)}
     worn = re.findall(r'TEXT\("(Positive_\w+)"\)', SCENES)
-    assert len(worn) == 43
+    assert len(worn) == 44
     assert set(worn) <= there
 
 
