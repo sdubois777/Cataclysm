@@ -76,9 +76,9 @@ namespace CataclysmEveryLookIsSeenTest
 
 	enum class EUse { OnEnemies, OnNobody, Kills, OutOfATrap, OutOfAGadget };
 
-	struct FScene
+	struct FSceneOfUses
 	{
-		FScene(const FString& Weapon, const FString& Type, const FVector& InAim, EUse Use) : Stage(*Weapon, *Type), Aim(InAim)
+		FSceneOfUses(const FString& Weapon, const FString& Type, const FVector& InAim, EUse Use) : Stage(*Weapon, *Type), Aim(InAim)
 		{
 			if (Use != EUse::OnNobody && Stage.System)
 			{
@@ -132,7 +132,7 @@ namespace CataclysmEveryLookIsSeenTest
 
 	using FSeen = TSet<TPair<FName, EMoment>>;
 
-	void Note(const FScene& Scene, FSeen& Seen)
+	void Note(const FSceneOfUses& Scene, FSeen& Seen)
 	{
 		for (const FCataclysmSkillVisuals::FAsked& One : Scene.Stage.Answer.Asked)
 		{
@@ -144,7 +144,7 @@ namespace CataclysmEveryLookIsSeenTest
 	void UseFromADevice(const FString& Weapon, const FString& Type, FName Row, EUse Use, FSeen& Seen)
 	{
 		const FVector DeviceAt(0.0f, 6.0f * M, 0.0f);
-		FScene Scene(Weapon, Type, DeviceAt + FVector(1.2f * M, 0.0f, 0.0f), Use);
+		FSceneOfUses Scene(Weapon, Type, DeviceAt + FVector(1.2f * M, 0.0f, 0.0f), Use);
 		UCataclysmWeaponSlotsComponent* const Slots = Scene.Stage.Player ? Scene.Stage.Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
 		if (!Slots || !Scene.Stage.System)
 		{
@@ -187,7 +187,7 @@ namespace CataclysmEveryLookIsSeenTest
 		FCataclysmWeaponSkill Known;
 		const bool bKnown = bBasic || UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Row, Known);
 		const bool bNear = bBasic || Known.Shape == ECataclysmSkillShape::Strike;
-		FScene Scene(Weapon, Type, FVector((bNear ? 1.3f : 5.0f) * M, 0.0f, 0.0f), Use);
+		FSceneOfUses Scene(Weapon, Type, FVector((bNear ? 1.3f : 5.0f) * M, 0.0f, 0.0f), Use);
 		if (!bKnown || !Scene.Stage.System)
 		{
 			return false;
