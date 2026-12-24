@@ -18,7 +18,7 @@ import sys
 from skillpic_names import SAMPLE, all_names
 
 HERE = pathlib.Path(__file__).resolve().parent
-BODIES = tuple(f"person_{k}.blend" for k in ("stands", "runs", "wide", "low", "overhead", "turns", "across", "crossed", "hooks", "raises", "roars")) + tuple(f"imp_{k}.blend" for k in ("pierced", "stands", "bound", "climbs", "crouches"))
+BODIES = tuple(f"person_{k}.blend" for k in ("stands", "runs", "wide", "low", "overhead", "turns", "across", "crossed", "hooks", "raises", "roars", "strikes")) + tuple(f"imp_{k}.blend" for k in ("pierced", "stands", "bound", "climbs", "crouches"))
 #: Dots each way and samples of what Blender renders; how many Blenders and how many finishers run beside each other.
 DOTS, SAMPLES, BLENDERS, FINISHERS = 768, 96, 2, 3
 

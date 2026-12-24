@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import skillpic_scenes as s
 import skillpic_shapes as shapes
-from field import _rotation, noise, ridges, spline, tube_mesh
+from field import Ball, Field, _rotation, noise, ridges, spline, tube_mesh
 
 bpy, kit = s.bpy, s.kit
 BLOOD_RED = (1.0, 0.045, 0.006)
@@ -332,7 +332,13 @@ def blood_pyre():
     for x, high in ((-6, 12), (-2, 30), (3, 38), (7, 18)):
         q = np.linspace(0, 1, 20)
         s.fuel_tube(land + np.stack((x * (1 - 0.4 * q), 6 + 0 * q, -4 + high * q), 1), np.interp(q, (0, 0.5, 1), (3.4, 2.4, 0.5)), back=0.75)
-    s.fuel_tube(land + np.linspace(-1, 1, 12)[:, None] * (11, 0, 0) + (0, -3, -5), np.full(12, 1.6), back=0.6, front=0.6)
+    # A PUDDLE of the blood lies under it, and the fire runs out thin to both sides: with one thickness all along it stood there like a box.
+    f = Field((-24, -15, -4), (24, 15, 4), 0.4)
+    for x, y, a, b in ((0, 0, 15, 8.5), (-9, 2, 9, 6), (10, -2, 10, 5.5), (17, 1, 4, 3), (-18, -1, 3.5, 2.5)):
+        f.add(Ball((x, y, 0), (a, b, 1.5)), 1.5)
+    s.solid("blood", f, blood, (0.25, 4), None, land + (0, 0, -7))
+    q = np.linspace(-1, 1, 24)
+    s.fuel_tube(land + np.stack((13 * q, -2 - 5 * (1 - q**2), -6.4 + 0.5 * np.sin(9 * q)), 1), 1.7 * (1 - q**2) * (1 + 0.5 * np.sin(11 * q + 1)) + 0.1, back=0.6, front=0.5)
     light(land + (0, -6, 8), 9e4, 6)
     s.lights(p[35], 80, 1.0, key=1.9)
     s.straight_view(104, (start[0] + 29, 0, start[2] - 3))
@@ -403,7 +409,7 @@ def molten_cleave():
     _, border, _, _ = shapes.near_piece(x, y, sites)
     fire = hot(x, y, border)
     at = np.stack((x, y, 0 * x), -1)
-    s.ground(x, y, 1.5 * ridges(at, 13, 5) - 2.0 * np.clip(1 - border / 0.7, 0, 1) + 3.2 * np.clip(fire * 1.6, 0, 1) ** 0.5 + 1.6 * fire * noise(at, 4, 4), s.broken_stone(12), hot=fire * np.clip(0.62 + 1.1 * noise(at, 5.0, 6), 0.12, 1), deep=np.clip(1 - border / 0.7, 0, 1) * 0.7,
+    s.ground(x, y, 1.5 * ridges(at, 13, 5) - 2.0 * np.clip(1 - border / 0.7, 0, 1) + 3.2 * np.clip(fire * 1.6, 0, 1) ** 0.5 + 1.6 * fire * noise(at, 4, 4), s.broken_stone(12, (0.040, 0.035, 0.032), (0.150, 0.132, 0.120)), hot=fire * np.clip(0.62 + 1.1 * noise(at, 5.0, 6), 0.12, 1), deep=np.clip(1 - border / 0.7, 0, 1) * 0.7,
              fuel_back=0 * x, fuel_front=0.55 * (fire > 0.6), gone=np.clip((np.hypot(x, y - 10) - 92) / 26, 0, 1))
     end = np.array((50.0, -14, 13.0))
     turn = frame((0.36, 0.86, 0.36), (0.93, -0.36, 0.05))
