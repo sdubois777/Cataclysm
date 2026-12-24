@@ -21,6 +21,8 @@ import time
 from effect_shots import EDITOR, outside_the_repository
 
 MAP = "/Game/Maps/L_Dungeon"
+#: The films' own stone. It is there only while somebody has made it for a run (`generate_film_stone.py`).
+STONE = "-CataclysmBodyShotsFloor=/Game/Film/M_Film_Floor.M_Film_Floor -CataclysmBodyShotsWalls=/Game/Film/M_Film_Wall.M_Film_Wall"
 WIDTH, HEIGHT = 1920, 1080
 MOST_SECONDS = 2700.0
 #: What `CataclysmBodyShots.cpp` saves of a scene that is filmed, in a folder of the scene's name.
@@ -48,7 +50,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" '
-        f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmBodyShots={folder.as_posix()}"'
+        f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmBodyShots={folder.as_posix()}" {STONE}'
         + (f" -Scenes={scenes}" if scenes else ""))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

@@ -57,7 +57,8 @@
  *
  * THE SCENES `servants` AND `servants_5m` ARE A REAL FIGHT, filmed: the four rise, run to an enemy, strike it by their own brains and
  * fall apart. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
- * (`/Game/Film`, made for the run by death-looks' generate_film_stone.py and not kept), the servants on that stone almost black.
+ * (made for the run by generate_film_stone.py and not kept), the servants on that stone almost black. `-CataclysmBodyShotsFloor=` and
+ * `-CataclysmBodyShotsWalls=` name its materials, as the films' own options do: no packaged game holds them.
  */
 namespace CataclysmBodyShots
 {
@@ -430,9 +431,10 @@ namespace CataclysmBodyShots
 			UMaterialInterface* Look = Run.OwnLooks[Which].Get();
 			if (Scene.Stone != EStone::AsTheyAre)
 			{
-				const TCHAR* const File = Which == 0 ? TEXT("/Game/Film/M_Film_Floor.M_Film_Floor") : TEXT("/Game/Film/M_Film_Wall.M_Film_Wall");
-				UMaterialInterface* const Stone = LoadObject<UMaterialInterface>(nullptr, File);
-				UE_CLOG(!Stone, LogCataclysm, Error, TEXT("BODY SHOTS: %s stands on the game's own floor, because there is no %s"), *Scene.Name, File);
+				FString File;
+				FParse::Value(FCommandLine::Get(), Which == 0 ? TEXT("-CataclysmBodyShotsFloor=") : TEXT("-CataclysmBodyShotsWalls="), File);
+				UMaterialInterface* const Stone = File.IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr, *File);
+				UE_CLOG(!Stone, LogCataclysm, Error, TEXT("BODY SHOTS: %s stands on the game's own floor and walls, because there is no '%s'"), *Scene.Name, *File);
 				UMaterialInstanceDynamic* const Dark =
 					Stone && Scene.Stone == EStone::DarkStone ? UMaterialInstanceDynamic::Create(Stone, Floor) : nullptr;
 				if (Dark)
