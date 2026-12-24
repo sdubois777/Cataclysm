@@ -501,7 +501,7 @@ Bent = normalize(N + float3(0.25 * Shape.y * h, 0.22 * cos(A) * h, 0));
 Told = float4(See, t, h, smoothstep(0.72, 1.0, Gone));
 return To - P;
 """
-#: BLOOD FROZEN IN ICICLES OF DIRTY PALE ICE hangs along a blade. `Shape.x` is how long the row is. `More` says how many have been added to the first six, when the last of
+#: BLOOD FROZEN IN BLACK ICICLES hangs along a blade. `Shape.x` is how long the row is. `More` says how many have been added to the first six, when the last of
 #: them came, and how many hundredths of their length they all have. They grow one after another from the hand to the point, and fall together.
 ICICLES = AGE + """
 float k = floor(Piece.y), Came = k < 5.5 ? t - 0.30 - 0.09 * k : k - 5 < More.x - 0.5 ? 9 : k - 5 < More.x + 0.5 ? Now - More.y : -1;
@@ -586,14 +586,15 @@ Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
-#: DIRTY PALE ICE, as the coordinator judged it on 2026-12-24 in the dungeon's light, where black ones were not seen. Its picture's cover says how much is seen
-#: through toward the points.
+#: BLACK, as the owner approved it (`docs/Skill_Looks.md`); the model's own picture is of pale ice. Its picture's cover says how much is seen through toward the
+#: points.
 ICE_SKIN = DRY + """
 Cover *= Told.w > 0.5 || Of.b < Dots ? 0 : 1;
-// DIRTY PALE ICE, 55 to 65 of 100 bright: the picture lies at 50.
-Skins *= 1.4;
-Rough = 0.35;
-Glow = Skins * Lift;
+// FROZEN BLOOD IS NEARLY BLACK, about 10 of 100 bright: the model's picture is pale ice and lies at 50. ITS WET EDGE catches the light, or nobody sees it on a dark blade.
+Skins *= 0.047;
+float Wet = pow(1 - saturate(dot(Skin, normalize(-Where))), 3);
+Rough = 0.22;
+Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.16 * Wet;
 return Skins;
 """
 KNIFE_SKIN = DRY + """

@@ -63,7 +63,7 @@ enum class ECataclysmDeathSign : uint8
 	DeadHand,
 	/** Torn black burial cloth in the shape of a wearer, and nobody in it. */
 	Wraith,
-	/** A row of icicles of dirty pale ice along a blade. */
+	/** A row of black icicles, frozen blood, along a blade. */
 	Icicles,
 	/** Half a skull that comes up out of a device as a gravestone does. */
 	Skull,

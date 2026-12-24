@@ -67,7 +67,7 @@ One at a time, without haste.
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Basic attack** | A narrow, dull grey arc with a thin pale edge; fine dust falls from it. | In turn: a cut from the right, a cut back from the left. |
-| **Cold Blood** | Your blood creeps up the blade and freezes into icicles of dirty pale ice, longer the more Fervour you hold. After 6 seconds they drop. | Grips the blade with the bare hand, once and hard, and walks on. |
+| **Cold Blood** | Your blood creeps up the blade and freezes into black icicles, longer the more Fervour you hold. After 6 seconds they drop. | Grips the blade with the bare hand, once and hard, and walks on. |
 | **Mercy Stroke** | A dull, thin line crosses the enemy from shoulder to hip; then the blade falls exactly on it. A kill's pale breath flows to you. | Stretches the free hand toward the enemy to measure, lifts the sword high, lets it fall. |
 | **Danse Macabre** | A tall, bare skeleton whirls you by the hand behind enemy after enemy, black cloth around you both. Each kill's pale breath flows to you. | Arrives turning, cuts from behind, throws the free hand out for the next turn. |
 | **Pale Stride** | In mid-stride you are bare, dull bones. Rime climbs the enemy's legs. After a kill the edge of your blade stays pale: ready again. | One long stride: pushes off, glides upright, cuts upward as the front foot lands. |
