@@ -14709,9 +14709,18 @@ void ACataclysmDungeonGameMode::PlaceTheWagon(const FCataclysmSavedWalk* Saved)
 	}
 	else
 	{
-		for (const FVector2D& Point : FCataclysmFloorWay::ToTheExit(Plan, Plan.Entrance))
+		// ONE OF UP TO THREE. The owner, 2026-12-24: "Make it so that wagon doesn't always pick the shortest path to the stairs".
+		// NONE IS REFUSED FOR A BARRIER OF LIGHTFORGED WALLS: the sections lie in a row, and each barrier opens once the section
+		// on the player's side of it is cleared, so the player can open every barrier that any way meets.
+		const TArray<FCataclysmWayFound> Ways = FCataclysmFloorWay::WaysToTheExit(Plan, Plan.Entrance);
+		if (!Ways.IsEmpty())
 		{
-			Points.Add(CurrentFloor->WorldOfCellPosition(Point));
+			const FCataclysmWayFound& Taken = Ways[SupplyWagonWayIndex(CurrentFloor->GetPlan().Seed, Ways.Num())];
+			SupplyWagonWay = Taken.Which;
+			for (const FVector2D& Point : Taken.Points)
+			{
+				Points.Add(CurrentFloor->WorldOfCellPosition(Point));
+			}
 		}
 	}
 	ACataclysmSupplyWagon* Wagon = Points.IsEmpty() ? nullptr : World->SpawnActor<ACataclysmSupplyWagon>();
@@ -14765,6 +14774,11 @@ void ACataclysmDungeonGameMode::PlaceTheWagon(const FCataclysmSavedWalk* Saved)
 		   FloorNumber, Wagon->HealthShare() * 100.0f, (Way.LengthCm() - Wagon->WalkedCm()) / 100.0f,
 		   bAside ? TEXT(", and stands aside") : TEXT(""));
 	RefreshFloorModifierPanel();
+}
+
+int32 ACataclysmDungeonGameMode::SupplyWagonWayIndex(int32 FloorSeed, int32 Ways)
+{
+	return FRandomStream(FCataclysmFloorGenerator::SeedForFloor(FloorSeed, SupplyWagonWaySalt)).RandHelper(Ways);
 }
 
 bool ACataclysmDungeonGameMode::SupplyWagonSealsTheStairs() const
@@ -14856,6 +14870,7 @@ FString ACataclysmDungeonGameMode::SupplyWagonLine() const
 		return SupplyWagonHealth <= 0.0f ? TEXT("the wagon was destroyed") : TEXT("the wagon is not on this floor");
 	}
 	const TCHAR* Doing = TEXT("");
+	bool bHasAWayToGo = true;
 	switch (Wagon->StateNow())
 	{
 	case ECataclysmWagonState::Rolling:
@@ -14874,6 +14889,7 @@ FString ACataclysmDungeonGameMode::SupplyWagonLine() const
 		return TEXT("the wagon waits for this floor's boss to fall; nothing can hurt it here");
 	case ECataclysmWagonState::AtTheWayOut:
 		Doing = TEXT("the wagon is at the way out");
+		bHasAWayToGo = false;
 		break;
 	case ECataclysmWagonState::Delivered:
 		return TEXT("the wagon has reached the end of the dungeon");
@@ -14883,7 +14899,12 @@ FString ACataclysmDungeonGameMode::SupplyWagonLine() const
 		return TEXT("the wagon was destroyed");
 	}
 	// IN STEPS OF FIVE, ROUNDED UP, so that nought is never said of one that stands. The stairs are the seal's to say.
-	return FString::Printf(TEXT("%s, %d%% of its health left%s"), Doing, FMath::CeilToInt(Wagon->HealthShare() * 20.0f) * 5,
+	// WHICH WAY IT TAKES, so that a detour is seen to be meant.
+	const TCHAR* Which = SupplyWagonWay == ECataclysmWayLength::Longest ? TEXT("longest")
+		: SupplyWagonWay == ECataclysmWayLength::Middle ? TEXT("middle") : TEXT("shortest");
+	return FString::Printf(TEXT("%s, %d%% of its health left%s%s"), Doing, FMath::CeilToInt(Wagon->HealthShare() * 20.0f) * 5,
+						   bHasAWayToGo ? *FString::Printf(TEXT("; it takes the %s way, %d m"), Which,
+														   FMath::RoundToInt(Wagon->WayLengthCm() / 100.0f)) : TEXT(""),
 						   SupplyWagonSealsTheStairs() ? TEXT("; the stairs open when it is there") : TEXT(""));
 }
 

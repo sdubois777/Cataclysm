@@ -1123,6 +1123,20 @@ void ACataclysmHUD::DrawFloorMap()
 		Chevron(At + Out * (MarkSize * 0.5f + Size + 2.0f * Scale), Size, Colour);
 	};
 
+	// THE WAY SUPPLY LINES' WAGON HAS YET TO ROLL, a thin line under every mark, over floor nobody has seen too: the player sees
+	// that a detour is meant.
+	const TArray<FVector2D> WagonWay = Map::SupplyWagonWayToMark(*Mode);
+	for (int32 Index = 1; Index < WagonWay.Num(); ++Index)
+	{
+		FVector2D From = Map::ScreenOf(WagonWay[Index - 1], PlayerCell, Layout);
+		FVector2D To = Map::ScreenOf(WagonWay[Index], PlayerCell, Layout);
+		if (Map::ClipLineToArea(From, To, Layout))
+		{
+			DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X), static_cast<float>(To.Y),
+				UCataclysmCombatOverlay::ColourFromHex(Map::SupplyWagonHex), Map::SupplyWagonWayPxAt1080 * Scale);
+		}
+	}
+
 	// THE STAIRS, once their cell has been seen or after five minutes on the floor: an outline while something seals
 	// them and filled once they are open, at the map's edge when they lie beyond it.
 	const FLinearColor ExitColour = UCataclysmCombatOverlay::ColourFromHex(Map::ExitHex);

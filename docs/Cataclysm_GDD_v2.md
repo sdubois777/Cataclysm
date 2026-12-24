@@ -3166,6 +3166,10 @@ Reaper cannot be maddened**: it attacks the player and nobody else, so a madness
 
   
 
+**It does not always take the shortest way** (2026-12-24). On each floor up to three ways to the stairs are found: the shortest, the longest and one between them. The wagon takes one of them, each with the same chance, and the same floor always gives the same one. The longest is at most twice as long as the shortest. Two ways are different when at least a third of the longer one lies more than 12 meters from the other; a floor with only two different ways, or with one, chooses between those. The panel names the way and its length, and the floor map draws what is left of it.
+
+  
+
 **A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second and the Void Spear's Axis at 3, from the first second to the last, bosses too, all but the Void Nexus, which nothing moves, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it. The same holds for every steady pull on the player: the wells of a Void dungeon, the Harvest and the Reaping of the Death boss, and the pull and the drag of the Void Nexus. The project owner, 2026-12-22, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
 
   

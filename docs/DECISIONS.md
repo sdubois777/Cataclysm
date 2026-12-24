@@ -2,6 +2,33 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The wagon of Supply Lines takes the shortest, the middle or the longest way to the stairs
+
+**SAID FIRST.** Nobody has played it. No Unreal test of it had run when this was written, and how many floors have three ways was not yet measured.
+
+**The owner, 2026-12-24**, verbatim: "Make it so that wagon doesn't always pick the shortest path to the stairs by the way. Like if it maps 3 routes at the
+start and randomly picks one that would be good. Shortest/mid/longest type of deal". The figures are the coordinating session's. No genre research was done.
+
+| What | Ruled |
+| :-- | :-- |
+| Which one | drawn once when the floor is entered, each with the same chance, from the floor's seed. A load finds the same one, and the save has no field for it |
+| The longest | at most twice as long as the shortest |
+| The middle one | the way whose length is nearest to the middle of the two |
+| Two ways are different | when at least a third of the longer one lies more than 12 meters from the other. A swerve inside one room is no way of its own |
+| Fewer than three | with two different ways one of those two, with one that one |
+| Every way | is two cells wide, passes no place twice, enters the boss's room only at its end and goes round gates that may stay shut |
+| What the player sees | the panel names the way and its length while the wagon has a way to go, and the floor map draws the way it has yet to roll, over floor nobody has seen too |
+
+- **How they are found** (`FCataclysmFloorWay::WaysToTheExit`): the search for the shortest way is made again with a square of 5 by 5 cells closed on the way
+  already found, for every fourth cell of it, and once more on the ways that this gave, 80 searches at most. Each answer is therefore the shortest way of a
+  slightly smaller floor and has no dead end in it. The longest is the longest one that this finds.
+- **No way is refused for a barrier of Lightforged Walls.** The sections of a floor lie in a row and each barrier opens when the section before it is cleared,
+  so the player can open every barrier that any way meets.
+- **Funereal Procession keeps the shortest way.**
+- **The two soldiers who pull the wagon no longer wear Feng Mao's winter skin.** They wear his plain body, hold no weapon, and each has a rope to his shoulder.
+
+---
+
 ## 2026-12-24 — An enemy sees in a cone and not through walls
 
 **SAID FIRST.** Nobody has played it. An enemy can now be passed or approached from behind, so some fights begin later than they did, and a player who comes

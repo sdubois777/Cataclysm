@@ -297,6 +297,46 @@ bool UCataclysmFloorMap::SupplyWagonToMark(const ACataclysmDungeonGameMode& Mode
 	return true;
 }
 
+TArray<FVector2D> UCataclysmFloorMap::SupplyWagonWayToMark(const ACataclysmDungeonGameMode& Mode)
+{
+	TArray<FVector2D> Out;
+	FVector2D Unused;
+	if (SupplyWagonToMark(Mode, Unused))
+	{
+		for (const FVector& Point : Mode.SupplyWagonNow()->WayYetToRoll())
+		{
+			Out.Add(Mode.CurrentFloor->CellPositionOfWorld(Point));
+		}
+	}
+	return Out;
+}
+
+bool UCataclysmFloorMap::ClipLineToArea(FVector2D& From, FVector2D& To, const FCataclysmFloorMapLayout& Layout)
+{
+	const FBox2D Area = Layout.Area();
+	const FVector2D Along = To - From;
+	double Begins = 0.0;
+	double Ends = 1.0;
+	for (int32 Axis = 0; Axis < 2; ++Axis)
+	{
+		if (FMath::IsNearlyZero(Along[Axis]))
+		{
+			if (From[Axis] < Area.Min[Axis] || From[Axis] > Area.Max[Axis])
+			{
+				return false;
+			}
+			continue;
+		}
+		const double One = (Area.Min[Axis] - From[Axis]) / Along[Axis];
+		const double Other = (Area.Max[Axis] - From[Axis]) / Along[Axis];
+		Begins = FMath::Max(Begins, FMath::Min(One, Other));
+		Ends = FMath::Min(Ends, FMath::Max(One, Other));
+	}
+	To = From + Along * Ends;
+	From += Along * Begins;
+	return Begins < Ends;
+}
+
 void UCataclysmFloorMap::WagonEnds(const FVector2D& Centre, float SizePx, FVector2D OutEnds[24])
 {
 	// A box and two wheels, each four sides. Middle and half size in shares of the length, down the screen.
