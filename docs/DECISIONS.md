@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — The wagon of Supply Lines takes the shortest, the middle or the longest way to the stairs
 
-**SAID FIRST.** Nobody has played it. No Unreal test of it had run when this was written, and how many floors have three ways was not yet measured.
+**SAID FIRST.** Nobody has played it. Most floors of the Caverns and of the Void's towns have one way by these rules, so the wagon takes the shortest there.
 
 **The owner, 2026-12-24**, verbatim: "Make it so that wagon doesn't always pick the shortest path to the stairs by the way. Like if it maps 3 routes at the
 start and randomly picks one that would be good. Shortest/mid/longest type of deal". The figures are the coordinating session's. No genre research was done.
@@ -24,6 +24,16 @@ start and randomly picks one that would be good. Shortest/mid/longest type of de
   slightly smaller floor and has no dead end in it. The longest is the longest one that this finds.
 - **No way is refused for a barrier of Lightforged Walls.** The sections of a floor lie in a row and each barrier opens when the section before it is cleared,
   so the player can open every barrier that any way meets.
+- **Measured in the engine on 2026-12-24**, 40 generated floors of each layout, before anything is placed on them:
+
+  | Layout | Three ways | Two | One | Mean length of the shortest, over all floors | Mean length of the longest, over the floors with two or three |
+  | :-- | --: | --: | --: | --: | --: |
+  | Halls | 12 | 22 | 6 | 157 m | 210 m |
+  | Caverns | 3 | 11 | 26 | 135 m | 156 m |
+  | The Void's towns | 1 | 14 | 25 | 238 m | 298 m |
+  | War's fields | 39 | 1 | 0 | 192 m | 248 m |
+
+  The search takes 2.7 ms on the slowest of these floors.
 - **Funereal Procession keeps the shortest way.**
 - **The two soldiers who pull the wagon no longer wear Feng Mao's winter skin.** They wear his plain body, hold no weapon, and each has a rope to his shoulder.
 
