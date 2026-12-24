@@ -1,9 +1,17 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmChoiceButton.h"
+#include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/Texture2D.h"
 
 void UCataclysmChoiceButton::SetChoice(FName InValue, const FText& InLabel,
 									   bool bInChosen, bool bInAvailable)
@@ -78,8 +86,60 @@ void UCataclysmChoiceButton::SetDimmed(bool bInDimmed)
 	RefreshDisplay();
 }
 
+void UCataclysmChoiceButton::SetPicture(const FString& Path)
+{
+	PicturePath = Path;
+	RefreshDisplay();
+}
+
+void UCataclysmChoiceButton::RefreshPicture()
+{
+	if (!ChoiceButton || !ChoiceLabel || !WidgetTree || PicturePath == PictureShown)
+	{
+		return;
+	}
+	PictureShown = PicturePath;
+	if (!Picture)
+	{
+		// THE BUTTON HOLDS ONE CHILD, its label, so the two go into a row and the row into the button.
+		UHorizontalBox* const Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Picture = WidgetTree->ConstructWidget<UImage>();
+		Picture->SetDesiredSizeOverride(FVector2D(PictureSize, PictureSize));
+		ChoiceLabel->RemoveFromParent();
+		UHorizontalBoxSlot* const Left = Row->AddChildToHorizontalBox(Picture);
+		Left->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+		Left->SetVerticalAlignment(VAlign_Center);
+		Row->AddChildToHorizontalBox(ChoiceLabel)->SetVerticalAlignment(VAlign_Center);
+		// TO THE LEFT, so that the pictures of a column stand under one another whatever the length of their labels.
+		if (UButtonSlot* const Inside = Cast<UButtonSlot>(ChoiceButton->SetContent(Row)))
+		{
+			Inside->SetHorizontalAlignment(HAlign_Left);
+		}
+	}
+	if (PicturePath.IsEmpty())
+	{
+		Picture->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	// HIDDEN UNTIL IT IS HERE, keeping its room: an image without a picture is a white square.
+	Picture->SetVisibility(ESlateVisibility::Hidden);
+	const FSoftObjectPath Wanted(PicturePath);
+	UAssetManager::GetStreamableManager().RequestAsyncLoad(Wanted, FStreamableDelegate::CreateWeakLambda(this,
+		[this, Wanted, For = PicturePath]()
+		{
+			UTexture2D* const Here = Cast<UTexture2D>(Wanted.ResolveObject());
+			if (Here && Picture && PictureShown == For)
+			{
+				Picture->SetBrushFromTexture(Here);
+				Picture->SetVisibility(ESlateVisibility::HitTestInvisible);
+			}
+		}));
+}
+
 void UCataclysmChoiceButton::RefreshDisplay()
 {
+	RefreshPicture();
+
 	if (ChoiceLabel)
 	{
 		ChoiceLabel->SetText(Label);
