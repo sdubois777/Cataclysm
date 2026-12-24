@@ -34,6 +34,10 @@ will end it. Its row's seconds are not asked, because kills and worn rows length
 keys held, one no longer wipes the other's saved press; that is not in the build the owner played. In their logs it left the heavy attack without an answer 58
 times for a second or more.
 
+**AND A THIRD, FOUND BY A SEARCH OVER EVERY WEAPON OF THE FOUR CATACLYSMS** (2026-12-24). A skill whose cooldown is no longer than its swing began again inside its
+own swing while its key was held, ahead of the press that waited for it: Thrown Axe and Harrower, three uses in a row beside the Heavy. A held key now lets
+the waiting press go first. When no press waits, such a skill begins as its cooldown ends, as before. The owner's own pair of skills was not touched by it.
+
 **THE LOG SAYS** "PRESS UNANSWERED: ..." with what the use waits for when the second rule above acts, an error in a test and a warning in play, and "PRESS TO A
 SCREEN: ..." once when a press goes to an open screen.
 
