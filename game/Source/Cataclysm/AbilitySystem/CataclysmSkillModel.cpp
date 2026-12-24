@@ -76,6 +76,10 @@ namespace CataclysmSkillModelFile
 	constexpr float PlateGrowsInSeconds = 0.14f;
 	constexpr float PlateFallsForSeconds = 1.1f;
 	constexpr float PlateShrinksInSeconds = 0.25f;
+	/** How the cracks of the stone glow while it is worn, how much brighter at the first step, and how fast that is over. */
+	constexpr float CracksGlow = 0.8f;
+	constexpr float CracksBlaze = 2.6f;
+	constexpr float BlazesForSeconds = 0.35f;
 
 	/** Where a plate sits: from a bone toward the next one, how far along, and to which side of the leg it faces (degrees from the front). */
 	struct FPlatePlace
@@ -389,6 +393,11 @@ int32 ACataclysmSkillModel::PlatesAt(float Strength)
 	return Strength <= 0.0f ? 0 : FMath::Clamp(FMath::CeilToInt(Strength * MostPlates - 0.001f), 1, MostPlates);
 }
 
+int32 ACataclysmSkillModel::LeftWithoutTheTopmostRing(int32 Worn)
+{
+	return Worn <= 0 ? 0 : FMath::Max((Worn - 1) / PlatesInARing * PlatesInARing, 1);
+}
+
 bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 {
 	using namespace CataclysmSkillModelFile;
@@ -400,7 +409,7 @@ bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 		return false;
 	}
 	// ITS CRACKS GLOW for as long as it is worn.
-	Paint->SetScalarParameterValue(TEXT("Glows"), 0.8f);
+	Paint->SetScalarParameterValue(TEXT("Glows"), CracksGlow);
 	FindTheFloor(User);
 	const FVector Ahead = User.GetActorForwardVector();
 	for (int32 Index = 0; Index < MostPlates; ++Index)
@@ -446,7 +455,7 @@ void ACataclysmSkillModel::FindTheFloor(const AActor& User)
 	FloorZ = static_cast<float>(User.GetActorLocation().Z) - User.GetSimpleCollisionHalfHeight();
 }
 
-void ACataclysmSkillModel::WearPlates(int32 Count)
+void ACataclysmSkillModel::WearPlates(int32 Count, bool bShatters)
 {
 	for (; PlatesWorn < Count; ++PlatesWorn)
 	{
@@ -467,7 +476,7 @@ void ACataclysmSkillModel::WearPlates(int32 Count)
 	}
 	while (PlatesWorn > Count)
 	{
-		BreakOff(--PlatesWorn, /*bShatters=*/false);
+		BreakOff(--PlatesWorn, bShatters);
 	}
 	SetActorTickEnabled(true);
 }
@@ -494,6 +503,12 @@ void ACataclysmSkillModel::Tick(float DeltaSeconds)
 	using namespace CataclysmSkillModelFile;
 	Super::Tick(DeltaSeconds);
 	bool bMoves = false;
+	if (Blaze > 0.0f && Paint)
+	{
+		Blaze = FMath::Max(Blaze - DeltaSeconds / BlazesForSeconds, 0.0f);
+		Paint->SetScalarParameterValue(TEXT("Glows"), CracksGlow + CracksBlaze * Blaze * Blaze);
+		bMoves = true;
+	}
 	for (int32 Index = 0; Index < Plates.Num(); ++Index)
 	{
 		UStaticMeshComponent* const Plate = Plates[Index];
@@ -541,9 +556,27 @@ void ACataclysmSkillModel::Tick(float DeltaSeconds)
 void ACataclysmSkillModel::Strengthen(AActor& Shown, float Strength)
 {
 	ACataclysmSkillModel* const Its = Cast<ACataclysmSkillModel>(&Shown);
-	if (Its && Its->Kind == ECataclysmSkillModel::StoneOnTheLegs && !Its->bEnding && Its->PlatesWorn != PlatesAt(Strength))
+	if (!Its || Its->Kind != ECataclysmSkillModel::StoneOnTheLegs || Its->bEnding)
 	{
-		Its->WearPlates(PlatesAt(Strength));
+		return;
+	}
+	// AT THE FIRST STEP THE TOPMOST RING BURSTS OFF AT ONCE and every crack blazes. The rest breaks off one by one, as the bonus falls, and what
+	// burst off grows again only once the user stands.
+	const bool bFalls = Strength < Its->ToldStrength;
+	const bool bFirstStep = bFalls && Its->AtMostWhileWalking == MostPlates && Its->PlatesWorn > 0;
+	if (bFirstStep)
+	{
+		Its->AtMostWhileWalking = LeftWithoutTheTopmostRing(Its->PlatesWorn);
+		Its->Blaze = 1.0f;
+	}
+	else if (Strength > Its->ToldStrength)
+	{
+		Its->AtMostWhileWalking = MostPlates;
+	}
+	Its->ToldStrength = Strength;
+	if (const int32 Count = FMath::Min(PlatesAt(Strength), Its->AtMostWhileWalking); Its->PlatesWorn != Count)
+	{
+		Its->WearPlates(Count, /*bShatters=*/bFirstStep);
 	}
 }
 

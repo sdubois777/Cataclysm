@@ -409,7 +409,7 @@ DARK_STONE = "lerp(float3(0.045, 0.041, 0.038), float3(0.19, 0.178, 0.165), rand
 #: body 180 cm high.
 #: PAST THE BODY it struck: under it, from above, nothing would be seen.
 THUMP = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (260, 260), "tall": (200, 200),
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (110, 110), "tall": (90, 90),
               "at": "float3(0, 0, 10)", "colour": f"({FIRE} * 0.7 + 0.3) * 4.0", "alpha": "1.0 - 0.6 * {age}",
               "grow": "1.0 - 0.6 * {age}"},
     "Puff": {"material": "MI_FX_Dust", "burst": 15, "life": (0.45, 0.85), "wide": (100, 165), "tall": (90, 145),
@@ -902,10 +902,10 @@ FESTER = {
 } | swelling(0.0, 5, 4, 1.0) | swelling(0.7, 8, 7, 1.35) | swelling(1.3, 12, 12, 1.75)
 #: AND THE BURST: fire torn out of the body to 250 cm on every side.
 RUPTURE = {
-    "Scorch": LAYER["Scorch"] | {"wide": (430, 430), "tall": (430, 430)},
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (560, 560), "tall": (470, 470), "at": "float3(0, 0, 10)",
+    "Scorch": LAYER["Scorch"] | {"wide": (300, 300), "tall": (300, 300)},
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (200, 200), "tall": (190, 190), "at": "float3(0, 0, 10)",
               "colour": f"({FIRE} * 0.65 + 0.35) * 9.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}"},
-    "Light": LAYER["Light"] | {"light": 800.0, "life": (0.6, 0.6), "at": "float3(0, 0, 60)", "colour": f"{FIRE} * 32.0"},
+    "Light": LAYER["Light"] | {"light": 480.0, "life": (0.6, 0.6), "at": "float3(0, 0, 60)", "colour": f"{FIRE} * 16.0"},
     "Torn": {"material": "MI_FX_Flame", "burst": 34, "life": (0.35, 0.68), "wide": (60, 105), "tall": (130, 230), "at": f"{OUT} * 30.0 + float3(0, 0, rand(40.0) - 25.0)",
              "speed": f"{OUT} * (430.0 + rand(330.0)) + float3(0, 0, rand(130.0) - 20.0)", "drag": 3.2, "along": True,
              "colour": f"{FIRE} * (0.8 + rand(0.6))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.85 * {EASE}"},
@@ -1232,7 +1232,7 @@ PYRE = {
     "Smoke": {"material": "MI_FX_Smoke", "rate": 7, "life": (0.9, 1.6), "wide": (60, 110), "tall": (60, 110), "size": THICK, "at": f"{OUT} * 20.0 + float3(0, 0, 100.0)",
               "speed": "float3(10.0, 6.0, 90.0 + rand(50.0))", "drag": 0.4, "tilt": 180, "colour": f"{ASH} * 0.9", "alpha": "0.4 * (1.0 - {age})",
               "grow": f"0.5 + 0.8 * {EASE}", "behind": True},
-    "Light": {"light": 620.0, "rate": 7, "life": (0.3, 0.3), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 30)", "follows": True,
+    "Light": {"light": 440.0, "rate": 7, "life": (0.3, 0.3), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 30)", "follows": True,
               "colour": f"{FIRE} * (5.0 + 6.0 * {FULL})", "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
 }
 #: CINDER RUSH: a wedge of fire before the shoulder, made for a body and for a half width of 90 cm. Its point is ahead, along X.
@@ -1276,9 +1276,9 @@ BLOOD = {
 }
 SPLASH = {
     "Scorch": LAYER["Scorch"] | {"wide": (560, 560), "tall": (560, 560), "colour": f"{FIRE} * 0.6"},
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (360, 360), "tall": (220, 220), "at": on_the_floor("40.0"),
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (130, 130), "tall": (90, 90), "at": on_the_floor("40.0"),
               "colour": f"({FIRE} * 0.8 + 0.2) * 4.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"},
-    "Light": LAYER["Light"] | {"light": 650.0, "life": (0.6, 0.6), "at": "float3(0, 0, 20)", "colour": f"{FIRE} * 18.0"},
+    "Light": LAYER["Light"] | {"light": 440.0, "life": (0.6, 0.6), "at": "float3(0, 0, 20)", "colour": f"{FIRE} * 12.0"},
     "Sheet": {"material": "MI_FX_Smoke", "burst": 26, "life": (0.25, 0.5), "wide": (70, 120), "tall": (70, 130), "at": f"{OUT} * 30.0 + " + on_the_floor("22.0"),
               "speed": f"{OUT} * (420.0 + rand(340.0)) + float3(0, 0, 60.0 + rand(150.0))", "drag": 3.0, "falls": -500, "along": True,
               "colour": f"{BLOOD_DARK} * (0.7 + rand(1.2))", "alpha": "1.0 - {age} * {age}", "grow": f"0.4 + 0.7 * {EASE}"},
@@ -1748,9 +1748,9 @@ QUENCH = {
 def white_burst(after: float, many: float, wide: float) -> dict:
     """Where a fire that was put out bursts white, `wide` times as large as for one body."""
     return {
-        "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": after, "life": (0.1, 0.1), "wide": (300 * wide, 300 * wide), "tall": (330 * wide, 330 * wide), "at": "float3(0, 0, 10)",
+        "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": after, "life": (0.1, 0.1), "wide": (130 * wide, 130 * wide), "tall": (170 * wide, 170 * wide), "at": "float3(0, 0, 10)",
                   "colour": f"({FIRE} * 0.3 + 0.7) * 9.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
-        "Light": {"light": 380.0 * wide, "burst": 1, "after": after, "life": (0.45, 0.45), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)",
+        "Light": {"light": 240.0 * wide, "burst": 1, "after": after, "life": (0.45, 0.45), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)",
                   "colour": f"({FIRE} * 0.6 + 0.35) * 22.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
         "White": {"material": "MI_FX_Flame", "burst": round(13 * many), "after": after, "life": (0.22, 0.48), "wide": (40, 74), "tall": (90, 170), "along": True, "drag": 3.4,
                   "at": f"{OUT} * rand(16.0) + float3(0, 0, -30.0 + rand(60.0))", "speed": f"({OUT} + float3(0, 0, rand(1.1) - 0.2)) * (240.0 + rand({360.0 * wide:.1f}))",
@@ -1793,10 +1793,10 @@ DART = {
 INRUSH = {
     "In": {"material": "MI_FX_FlameDeep", "burst": 30, "life": (0.12, 0.15), "wide": (22, 40), "tall": (90, 170), "along": True, "at": f"{OUT} * (170.0 + rand(90.0)) + float3(0, 0, rand(60.0) - 30.0)",
            "speed": f"{OUT} * -1450.0", "colour": f"{DIM_FIRE} * 0.5 + {FIRE} * 0.4", "alpha": "min(1.0, {age} * 5.0)", "grow": "1.0 - 0.6 * {age}"},
-    "Scorch": LAYER["Scorch"] | {"after": 0.13, "wide": (480, 480), "tall": (480, 480), "colour": f"{FIRE} * 0.6"},
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.12, "life": (0.1, 0.1), "wide": (460, 460), "tall": (340, 340), "at": "float3(0, 0, 0)",
+    "Scorch": LAYER["Scorch"] | {"after": 0.13, "wide": (340, 340), "tall": (340, 340), "colour": f"{FIRE} * 0.6"},
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.12, "life": (0.1, 0.1), "wide": (170, 170), "tall": (140, 140), "at": "float3(0, 0, 0)",
               "colour": f"({FIRE} * 0.6 + 0.4) * 6.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}", "behind": True},
-    "Light": {"light": 650.0, "burst": 1, "after": 0.12, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)", "colour": f"{FIRE} * 24.0",
+    "Light": {"light": 440.0, "burst": 1, "after": 0.12, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)", "colour": f"{FIRE} * 14.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
     "Out": {"material": "MI_FX_Flame", "burst": 34, "after": 0.12, "life": (0.28, 0.6), "wide": (46, 84), "tall": (100, 190), "along": True, "drag": 3.0,
             "at": f"{OUT} * 36.0 + float3(0, 0, rand(50.0) - 35.0)", "speed": f"{OUT} * (520.0 + rand(380.0)) + float3(0, 0, rand(120.0) - 10.0)",
@@ -1823,9 +1823,9 @@ KINDLE = {name: spec | {"after": spec.get("after", 0.0) + 0.09} for name, spec i
 #: AND EACH FIRE THROWN AWAY FROM THE USER, its skill enchantment, made for 600 cm: a cone of fire along X.
 FAN_OUT = "float3(1.0, (rand(2.0) - 1.0) * 0.5, (rand(2.0) - 1.0) * 0.12)"
 CONE_BURST = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (260, 260), "tall": (260, 260), "at": "float3(30, 0, 10)", "follows": True,
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (120, 120), "tall": (120, 120), "at": "float3(30, 0, 10)", "follows": True,
               "colour": f"({FIRE} * 0.65 + 0.35) * 7.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}"},
-    "Light": {"light": 520.0, "burst": 1, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(190, 0, 40)", "follows": True, "colour": f"{FIRE} * 22.0",
+    "Light": {"light": 380.0, "burst": 1, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(190, 0, 40)", "follows": True, "colour": f"{FIRE} * 13.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
     "Fire": {"material": "MI_FX_Flame", "burst": 46, "life": (0.3, 0.65), "wide": (50, 96), "tall": (120, 230), "follows": True, "along": True, "drag": 2.3,
              "at": "float3(20.0 + rand(40.0), 0, rand(40.0) - 20.0)", "speed": f"{FAN_OUT} * (420.0 + rand(1350.0))", "colour": f"{DIM_FIRE} * 0.3 + {FIRE} * (0.45 + rand(0.4))",
@@ -2278,7 +2278,7 @@ LONG_LASH = {
                "drag": 1.4, "falls": -640, "follows": True, "along": True, "size": THICK, "colour": f"{FIRE} * (5.0 + rand(7.0))", "alpha": f"{PASSED} * (1.0 - {{age}} * {{age}})", "grow": "1.0 - 0.7 * {age}"},
     "Char": {"material": "MI_FX_Scorch", "burst": 1, "after": 0.06, "life": (0.9, 0.9), "wide": (34, 34), "tall": (520, 520), "at": "float3(250, 0, 1)", "follows": True, "floor": True, "size": f"float2({THICK}, {S})",
              "colour": f"{FIRE} * 0.7", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
-    "Light": {"light": 420.0, "burst": 1, "after": 0.06, "life": (0.35, 0.35), "wide": (1, 1), "tall": (1, 1), "at": "float3(430, 0, 40)", "follows": True, "colour": f"{FIRE} * 22.0",
+    "Light": {"light": 260.0, "burst": 1, "after": 0.06, "life": (0.35, 0.35), "wide": (1, 1), "tall": (1, 1), "at": "float3(430, 0, 40)", "follows": True, "colour": f"{FIRE} * 12.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
 } | snap("float3(486, 0, 0)", 0.1, 1.7)
 #: AND ON EACH ENEMY A GLOWING WELT, slanting across the side the lash came from.
@@ -2348,9 +2348,9 @@ HAUL_CORD = {
 }
 #: AND THE HEAP THEY LIE IN, for the two seconds before they can rise: low flames in their midst and smoke over them. NO HIGHER THAN THE KNEE, because they are to be struck there.
 HEAP = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.26, "life": (0.12, 0.12), "wide": (460, 460), "tall": (240, 240), "at": on_the_floor("50.0"), "colour": f"({FIRE} * 0.7 + 0.3) * 6.0",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.26, "life": (0.12, 0.12), "wide": (170, 170), "tall": (100, 100), "at": on_the_floor("50.0"), "colour": f"({FIRE} * 0.7 + 0.3) * 6.0",
               "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
-    "Light": {"light": 620.0, "burst": 1, "after": 0.26, "life": (0.7, 0.7), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("90.0"), "colour": f"{FIRE} * 24.0", "alpha": "(1.0 - {age}) * (1.0 - {age})",
+    "Light": {"light": 440.0, "burst": 1, "after": 0.26, "life": (0.7, 0.7), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("90.0"), "colour": f"{FIRE} * 14.0", "alpha": "(1.0 - {age}) * (1.0 - {age})",
               "grow": "1.0 - 0.1 * {age}"},
     "Burst": {"material": "MI_FX_Flame", "burst": 30, "after": 0.26, "life": (0.35, 0.75), "wide": (50, 90), "tall": (90, 170), "along": True, "drag": 3.4, "at": f"{OUT} * (30.0 + rand(60.0)) + " + on_the_floor("12.0"),
               "speed": f"{OUT} * (180.0 + rand(260.0)) + float3(0, 0, 30.0 + rand(110.0))", "colour": f"{DIM_FIRE} * 0.3 + {FIRE} * (0.5 + rand(0.4))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
@@ -2358,7 +2358,7 @@ HEAP = {
             "speed": "float3(0.0, 0.0, 10.0 + rand(24.0))", "colour": f"{DIM_FIRE} * (0.6 + rand(0.4)) + {FIRE} * 0.3", "alpha": "1.0 - {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}"},
     "Smoke": {"material": "MI_FX_Smoke", "burst": 20, "after": 0.35, "life": (1.0, 2.0), "wide": (90, 150), "tall": (90, 150), "tilt": 180, "drag": 0.5, "at": f"{OUT} * (150.0 * sqrt(rand(1.0))) + " + on_the_floor("50.0"),
               "speed": f"{OUT} * rand(14.0) + float3(0, 0, 40.0 + rand(50.0))", "colour": f"{ASH} * 0.8", "alpha": "0.42 * (1.0 - {age})", "grow": f"0.5 + 0.9 * {EASE}", "behind": True},
-    "Scorch": LAYER["Scorch"] | {"after": 0.26, "life": (2.2, 2.2), "wide": (460, 460), "tall": (460, 460), "colour": f"{FIRE} * 0.6"},
+    "Scorch": LAYER["Scorch"] | {"after": 0.26, "life": (2.2, 2.2), "wide": (360, 360), "tall": (360, 360), "colour": f"{FIRE} * 0.6"},
 }
 #: REEL, made for 1000 cm: the whip bites into the ground at the far end, and its taut burning line gets shorter from the hand on as the user is pulled along it.
 REEL_AT = f"float3({ALONG} * 985.0, 0.0, 0.0) + lerp(float3(0, 0, 14), {on_the_floor('6.0')}, {ALONG})"

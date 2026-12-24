@@ -54,6 +54,9 @@ public:
 
 	/** How many plates of stone are on the legs at a strength from 0 to 1. The whole of it at 1, and one as soon as there is any. */
 	static int32 PlatesAt(float Strength);
+	/** Four plates make one ring: feet, shins, knees, hips. How many are left once the topmost ring has burst off, and never fewer than one. */
+	static constexpr int32 PlatesInARing = 4;
+	static int32 LeftWithoutTheTopmostRing(int32 Worn);
 
 	int32 WeaponsStanding() const;
 	int32 PlatesOn() const { return PlatesWorn; }
@@ -75,7 +78,7 @@ private:
 	bool GrowOnTheLegs(FName DamageType, const AActor& User);
 	/** Where a plate that falls comes to rest: at this user's feet. */
 	void FindTheFloor(const AActor& User);
-	void WearPlates(int32 Count);
+	void WearPlates(int32 Count, bool bShatters = false);
 	void BreakOff(int32 Index, bool bShatters);
 
 	ECataclysmSkillModel Kind = ECataclysmSkillModel::WeaponInTheEnemy;
@@ -108,5 +111,10 @@ private:
 	TArray<FTransform> PlateSits;
 	TWeakObjectPtr<USkeletalMeshComponent> Legs;
 	int32 PlatesWorn = 0;
+	/** How strong it was told to be last, and the most plates it may wear until its user stands again: fewer from the first step on. */
+	float ToldStrength = 0.0f;
+	int32 AtMostWhileWalking = MostPlates;
+	/** How bright the cracks blaze beyond their own glow, from 1 at that first step down to 0. */
+	float Blaze = 0.0f;
 	float FloorZ = 0.0f;
 };

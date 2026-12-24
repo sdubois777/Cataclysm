@@ -2603,6 +2603,10 @@ bool FCataclysmLooksModelPlacesTest::RunTest(const FString&)
 	TestEqual(TEXT("a little, one plate"), ACataclysmSkillModel::PlatesAt(0.02f), 1);
 	TestEqual(TEXT("half, half of them"), ACataclysmSkillModel::PlatesAt(0.5f), ACataclysmSkillModel::MostPlates / 2);
 	TestEqual(TEXT("all of it, all of them"), ACataclysmSkillModel::PlatesAt(1.0f), ACataclysmSkillModel::MostPlates);
+	TestEqual(TEXT("**AT THE FIRST STEP THE HIPS' RING IS GONE**"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(16), 12);
+	TestEqual(TEXT("a ring not yet whole goes too"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(10), 8);
+	TestEqual(TEXT("of the first ring one plate stays while there is a bonus"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(3), 1);
+	TestEqual(TEXT("of none, none"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(0), 0);
 	TestTrue(TEXT("Impale's spear is a model"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Pinned).IsSet());
 	TestFalse(TEXT("and its blow is none"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Hit).IsSet());
 	return true;

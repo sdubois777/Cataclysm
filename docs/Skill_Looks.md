@@ -406,7 +406,7 @@ Greataxe that day, and said of it: "Looks right now".
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
-| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; while you walk it breaks off piece by piece, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
+| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; at your first step the topmost pieces burst off, then it breaks off piece by piece while you walk, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
 | **Inexorable** | A curved wall of fire runs ahead of you and grows brighter the farther you go. | Runs heavily behind the lowered sword. |
