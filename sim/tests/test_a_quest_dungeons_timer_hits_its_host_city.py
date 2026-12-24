@@ -417,11 +417,11 @@ class TestWhatDoesNotHit:
         assert sim.quest_hits == 0
         assert d.resolve_in == float(d.resolve_max)
 
-    def test_a_death_inside_one_still_resolves_nothing(self):
-        """The game's rule, unchanged: a death resolves an ordinary dungeon and
-        no other kind. The control is the timer on the same board, which does
-        take something."""
-        sim = simulation(HITS)
+    def test_a_death_inside_one_took_nothing_before_2026_12_23(self):
+        """With `death_resolves_quest_dungeon` off. The control is the timer on
+        the same board, which does take something. With it on a death IS that
+        timer: `test_a_death_resolves_an_ordinary_dungeon.py`."""
+        sim = simulation(HITS, death_resolves_quest_dungeon=False)
         city = a_city(sim)
         d = a_quest_dungeon(sim, city)
         before = health_of(sim)

@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A death in a Quest dungeon resolves it, exactly as its timer does
+
+**SAID FIRST.** Nobody has played it. The figures are from the simulation, which plays by a simple plan, and a row of 4,000 campaigns varies by about 0.8 points
+by chance alone, so most of the differences below are too small to be told from chance.
+
+**THE OWNER, 2026-12-23**, about the Void's Quest dungeon, verbatim: "also, dying causes the dungeon to resolve. You don't get progress points if you die". What
+resolving is for a Quest dungeon the owner had said on 2026-10-08: "Quest dungeons will do their city/population damage, and either refresh their timer and stay
+on that city, or potentially move to an adjacent city." Until now a death left a Quest dungeon as it was, a judgement of 2026-10-09.
+
+**RULED by the coordinating session the same day:** it holds for the Quest dungeons of every Cataclysm, so that dying is one rule in the whole game.
+- **It is the timer's own function**, not a second one: the city takes the hit, a Hollow's as 1, 2, then 3 void stacks; the timer is full again; the dungeon may
+  move. Nothing done in it is kept. A city felled by it falls as by a timer.
+- **A Rift** does the same, and the surge that a death in one brings (the owner, 2026-11-24) comes as before.
+- **Not touched:** a Dungeon City, which has no timer, and the Cataclysm's own dungeon and the Last Stand, where a death ends the run. The days a death costs are
+  paid as before.
+- The line after a death names what the city took. War's siege of several floors, which is not built, will follow the rule too.
+
+**WHAT IT COSTS**, won in the simulation on commit `3fce41f03`, 4,000 campaigns a row, the rule on the last boss below in both columns, War's Quest dungeon at its
+planned eight floors, a single Cataclysm at tier 1 and all four at tier 4. The first figure is a player who clears the most urgent dungeon first, the second one who
+goes for the Quest dungeons first:
+
+| | A death leaves it | A death resolves it |
+|---|---|---|
+| Demonic alone | 50.4%, 49.6% | 50.6%, 49.8% |
+| Death alone | 57.6%, 58.4% | 57.7%, 57.7% |
+| War alone | 56.3%, 55.5% | 57.8%, 56.2% |
+| The Void alone | 54.1%, 54.0% | 54.5%, 54.4% |
+| All four at once | 25.6%, 27.2% | 25.1%, 26.6% |
+
+The cities lost change by at most 0.08 a campaign. The simulation's switch is `death_resolves_quest_dungeon`.
+
+---
+
 ## 2026-12-23 — Every Quest dungeon defeated takes the strength of one ordinary dungeon off the last boss
 
 **SAID FIRST.** Nobody has played it. The figures are from the simulation, which plays by a simple plan.
