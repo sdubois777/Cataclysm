@@ -4,7 +4,8 @@
     python tools/enemy_film.py cost <worktree root> <a new or empty folder>
     python tools/enemy_film.py join <a folder a run filled>        # the films again, without the game
 
-IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build, and never while the owner plays.
+IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. It opens no window
+and makes no sound, and refuses to start while somebody plays, because both would lose speed.
 `CataclysmEnemyFilm.cpp` says what each scene shows. The game quits by itself, and only a game this script started is ever ended by it.
 Then `ffmpeg` joins the pictures of each scene into one silent MP4 in `<folder>/films`, and `<folder>/sheets` gets twelve pictures of each on
 one sheet.
@@ -34,7 +35,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], grou
     log = folder / "film.log"
     painted = f"-CataclysmEnemyFilmGround={ground} " if ground else ""
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ForceRes -ResX={size[0]} -ResY={size[1]} '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={size[0]} -ResY={size[1]} '
         # A FILM WAITS for what it shows; the game does not, and would leave out the first attack's (`FCataclysmReadyAssets`).
         f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -LiveCoding=false {painted}'
         f'-CataclysmEnemyFilmScenes={",".join(scenes)} "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
@@ -47,6 +48,11 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], grou
         game.wait(60)
         print(f"The game was still running after {MOST_SECONDS:.0f} seconds and was ended.")
     return log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+
+
+def somebody_plays() -> bool:
+    """Whether the packaged game runs."""
+    return "Cataclysm.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq Cataclysm.exe"], capture_output=True, text=True, check=False).stdout
 
 
 def pictures(folder: pathlib.Path, scene: str) -> list[pathlib.Path]:
@@ -90,6 +96,9 @@ def run(root: pathlib.Path, folder: pathlib.Path, scenes: tuple[str, ...], groun
     if not outside_the_repository(folder):
         print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
         return 2
+    if somebody_plays():
+        print("Cataclysm.exe runs: somebody plays. Nothing was started.")
+        return 3
     folder.mkdir(parents=True, exist_ok=True)
     if any(folder.iterdir()):
         print(f"{folder} is not empty; a run needs a folder of its own")

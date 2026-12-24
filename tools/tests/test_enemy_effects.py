@@ -68,7 +68,14 @@ def test_the_camera_and_the_script_name_the_same_scenes():
     assert sorted(there) == sorted([*enemy_film.SCENES, "cost"])
 
 
-def test_no_picture_goes_into_the_repository(tmp_path):
+def test_nothing_starts_while_somebody_plays(tmp_path, monkeypatch):
+    monkeypatch.setattr(enemy_film, "somebody_plays", lambda: True)
+    assert enemy_film.run(ROOT, tmp_path / "film", ("soulfire",), "", (640, 360)) == 3
+    assert not (tmp_path / "film").exists()
+
+
+def test_no_picture_goes_into_the_repository(tmp_path, monkeypatch):
+    monkeypatch.setattr(enemy_film, "somebody_plays", lambda: False)
     inside = ROOT / "game" / "Saved" / "a_folder_no_test_may_make"
     assert enemy_film.run(ROOT, inside, ("soulfire",), "", (640, 360)) == 2
     assert not inside.exists()

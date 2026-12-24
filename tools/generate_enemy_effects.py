@@ -151,8 +151,12 @@ SIEGE_FLIGHT = {
               "at": f"{OUT} * rand(24.0) + float3(0, 0, 1.5)", "floor": True, "colour": f"{FIRE} * (3.0 + rand(3.0))",
               "alpha": "({age} < 0.28 ? 0.0 : 1.0) * (1.0 - {age})", "grow": "1.0 - 0.3 * {age}"},
 }
-#: IT BREAKS where it stops: pieces of slag that fly on and fall, molten drops, dust. No fire stays.
+#: IT BREAKS AND SPLASHES where it stops: pieces of slag that fly on and fall, molten drops, dust. No fire stays.
 SIEGE_STRIKE = {
+    # WHERE THE SPLASH COMES DOWN, a fall later: spots that cool on the floor.
+    "Spots": {"material": "MI_FX_Ember", "burst": 16, "after": 0.3, "life": (0.9, 1.6), "wide": (12, 34), "tall": (12, 34),
+              "at": f"{OUT} * (18.0 + rand(62.0)) + float3(0, 0, 1.5)", "floor": True, "colour": f"{FIRE} * (3.0 + rand(3.0))",
+              "alpha": "1.0 - {age}", "grow": "1.0 - 0.25 * {age}"},
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (120, 120), "tall": (120, 120), "at": "float3(0, 0, 0)",
               "colour": f"({FIRE} * 0.6 + 0.4) * 10.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
     "Light": {"light": 360.0, "burst": 1, "life": (0.35, 0.35), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 10.0)", "colour": f"{FIRE} * 22.0",
