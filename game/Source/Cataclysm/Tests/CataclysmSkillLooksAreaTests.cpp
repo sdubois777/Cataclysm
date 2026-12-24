@@ -9,6 +9,9 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
@@ -162,6 +165,45 @@ namespace CataclysmSkillLooksAreaTest
 		return System && System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
 			< System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
 	}
+
+	/**
+	 * THE WORLD'S CLOCK, WITH THE USER CARRIED ALONG BY A CHARGE THAT IS WALKED (Cinder Rush, Inexorable, Shield Charge). The game's movement
+	 * component carries it there, and a test world runs timers only, so without this the user stands still and passes nobody.
+	 */
+	struct FWalkedClock
+	{
+		FWalkedClock(UWorld* InWorld, AActor* InUser, const FCataclysmSkillShapeParams& Params, const FVector& InAlong)
+			: World(InWorld), User(InUser), Along(InAlong),
+			  Seconds(Params.MovementMode == ECataclysmMovementMode::Charge ? Params.Duration : 0.0f),
+			  CmPerSecond(Seconds > 0.0f ? Params.RangeCm / Seconds : 0.0f)
+		{
+		}
+		void Run(float For)
+		{
+			constexpr float Step = 0.05f;
+			for (int32 Left = FMath::RoundToInt(For / Step); Left > 0; --Left)
+			{
+				if (Gone < Seconds)
+				{
+					User->SetActorLocation(User->GetActorLocation() + Along * CmPerSecond * Step);
+				}
+				Gone += Step;
+				CataclysmTestWorld::RunClock(World, Step);
+			}
+		}
+
+		UWorld* World;
+		AActor* User;
+		FVector Along;
+		float Seconds;
+		float CmPerSecond;
+		float Gone = 0.0f;
+	};
+
+	bool SetAlight(AActor* By, AActor* Enemy)
+	{
+		return Enemy && UCataclysmSkillEffects::ApplyBurn(By, Enemy, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksAreaTest,
@@ -178,7 +220,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 	}
 	// AND GRASPING DARK, which is made of models only and so has no row in that table.
 	Rows.Add(FName(TEXT("Void_Whip_Support")));
-	int32 Circles = 0, Grounds = 0, Terrains = 0, Ridges = 0, Probed = 0;
+	int32 Circles = 0, Ways = 0, Grounds = 0, Terrains = 0, Ridges = 0, RidgesDue = 0, Probed = 0;
 	for (const FName Row : Rows)
 	{
 		TArray<FString> Parts;
@@ -213,7 +255,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			// WHERE IT STRIKES: a strike from its user, ahead of it; a movement round where it comes down, to the side of its way.
 			const FVector Aim(6.0f * M, 0.0f, 0.0f);
 			const bool bReturns = Row == FName(TEXT("Demonic_Dagger_Special"));
-			const FVector Middle = bStrike || bReturns ? FVector::ZeroVector : Aim;
+			// FOUL WAKE SLIPS AWAY FROM THE AIM and strikes round where it was, where its ground burns too.
+			const FVector Middle = bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
 			const FVector Out = bStrike ? FVector::ForwardVector : FVector::RightVector;
 			ACataclysmEnemyCharacter* Inside = nullptr;
 			ACataclysmEnemyCharacter* Outside = nullptr;
@@ -228,15 +271,44 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				const float Body = 45.0f;
 				Inside = EnemyAt(World, Middle + Out * (Reach - 15.0f));
-				Outside = EnemyAt(World, Middle + Out * (Reach + 2.0f * Body + 15.0f));
+				// TOUCH OFF BURSTS ROUND WHOM IT STRIKES, so who stands outside its reach stands on the other side.
+				Outside = EnemyAt(World, Middle + (Skill->Params.ConsumeRadiusCm > 0.0f ? -Out : Out) * (Reach + 2.0f * Body + 15.0f));
+			}
+			const FVector InsideStood = Inside ? Inside->GetActorLocation() : FVector::ZeroVector;
+
+			// WHAT ITS TEXT ASKS FOR. Flashpoint goes to an enemy that burns, Touch Off strikes only those that do, and Vesselstep trades places
+			// with a creature of the user's.
+			const bool bToBurning = Skill->Params.Requires.Contains(TEXT("Burning"));
+			if (bToBurning && bMoves)
+			{
+				TestTrue(*(What + TEXT(": set-up: an enemy burns where it goes")), SetAlight(User.Character, EnemyAt(World, Aim)));
+			}
+			else if (bToBurning && Inside && Outside)
+			{
+				TestTrue(*(What + TEXT(": set-up: both burn")), SetAlight(User.Character, Inside) && SetAlight(User.Character, Outside));
+			}
+			if (bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Swap && !Skill->Params.bSwapsWithEnemy)
+			{
+				TestNotNull(*(What + TEXT(": set-up: a creature to trade with")),
+							ACataclysmMinion::Spawn(User.Character, Aim, /*Lifetime=*/20.0f, /*bBurns=*/false));
 			}
 			TestTrue(*(What + TEXT(": it is used")), User.UseAimedAt(*Skill, bReturns ? FVector::ZeroVector : Aim));
 			// PYROCLASM'S BURNING GROUND reaches farther than its blows and first strikes a second after it is laid, so who stands outside is
 			// asked before that. NOT CHECKED: the ground Emberhurl leaves along its way, because no shot flies in a test world.
 			constexpr float BeforeTheGroundStrikes = 0.9f;
-			CataclysmTestWorld::RunClock(World, BeforeTheGroundStrikes);
+			FWalkedClock Clock(World, User.Character, Skill->Params, FVector::ForwardVector);
+			// A BLOW THAT IS HELD FALLS WHEN IT HAS BEEN HELD ITS WHOLE TIME (Backswing, The Whole Weight).
+			Clock.Run(Skill->Params.ChargeTime + BeforeTheGroundStrikes);
+			// AND BURIED FIRE STRIKES WHEN THE SWORD IS PULLED OUT.
+			if (UCataclysmStrikeSkill* const Buried = bStrike && Skill->Params.bDisarmsUntilRecalled ? Cast<UCataclysmStrikeSkill>(Skill) : nullptr)
+			{
+				TestNotNull(*(What + TEXT(": set-up: the sword stands")), ACataclysmPlantedWeapon::HeldBy(User.Character));
+				Buried->PullTheWeaponFree();
+			}
+			// WHO BURNS ALREADY LOSES HEALTH TO THAT A SECOND AFTER IT WAS LIT, so for those skills both are asked before then.
 			const bool bStruckOutside = Outside && WasStruck(Outside);
-			CataclysmTestWorld::RunClock(World, (bMoves ? 1.6f : 1.0f) - BeforeTheGroundStrikes);
+			const bool bStruckInsideByNow = Inside && WasStruck(Inside);
+			Clock.Run((bMoves ? 1.6f : 1.0f) - BeforeTheGroundStrikes);
 			if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 			{
 				if (ACataclysmEnemyCharacter* Struck = EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f)))
@@ -247,7 +319,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			if (Inside && Outside)
 			{
 				++Probed;
-				TestTrue(*(What + TEXT(": an enemy just inside its reach is struck")), WasStruck(Inside));
+				TestTrue(*(What + TEXT(": an enemy just inside its reach is struck")), bToBurning ? bStruckInsideByNow : WasStruck(Inside));
 				TestFalse(*(What + TEXT(": and one just outside is not")), bStruckOutside);
 			}
 
@@ -268,13 +340,26 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				{
 					continue;
 				}
+				// A LOOK THAT RUNS BETWEEN TWO BODIES is as long as the way between them: the cord that drags an enemy in, and the spark that
+				// runs to a fire.
+				if (One.Moment == ECataclysmVisualMoment::Dragged || One.Moment == ECataclysmVisualMoment::FireLeaps)
+				{
+					++Ways;
+					const FVector To = One.Moment == ECataclysmVisualMoment::Dragged && Inside ? Inside->GetActorLocation() : Middle;
+					TestEqual(*FString::Printf(TEXT("%s: %s RUNS ALL THE WAY"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm,
+							  static_cast<float>(FVector::Dist2D(InsideStood, To)), 2.0f);
+					continue;
+				}
 				++Circles;
 				// An aura and a summons reach as far as their radius too. What makes terrain is as large as that.
 				const bool bByItsRadius = Reach > 0.0f && (bStrike || bMoves || bThrows || Skill->Params.TerrainSizeCm <= 0.0f);
-				const float Should = bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
+				// AND WHAT BURSTS ROUND EACH FIRE is as large as that burst, not as the circle in which fires are looked for.
+				const bool bBurstOfAFire = One.Moment == ECataclysmVisualMoment::Rupture && Skill->Params.ConsumeRadiusCm > 0.0f;
+				const float Should = bBurstOfAFire ? Skill->Params.ConsumeRadiusCm * Area : bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
 				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
 			}
+			RidgesDue += Skill->Params.Terrain == TEXT("Wall") ? 1 : 0;
 			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
 			{
 				++Terrains;
@@ -293,9 +378,9 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 		}
 	}
 	// THE CONTROL: this test looked at each kind.
-	TestTrue(*FString::Printf(TEXT("effects %d, terrains %d of them ridges %d, burning grounds %d, enemies placed %d times"), Circles, Terrains,
-							  Ridges, Grounds, Probed),
-			 Circles >= 30 && Terrains >= 12 && Ridges == 3 && Grounds >= 15 && Probed >= 27);
+	TestTrue(*FString::Printf(TEXT("effects %d, ways between two bodies %d, terrains %d of them ridges %d where %d uses should leave one, burning grounds %d, enemies placed %d times"),
+							  Circles, Ways, Terrains, Ridges, RidgesDue, Grounds, Probed),
+			 Circles >= 30 && Ways >= 6 && Terrains >= 12 && RidgesDue >= 3 && Ridges >= RidgesDue && Grounds >= 15 && Probed >= 27);
 	return true;
 }
 

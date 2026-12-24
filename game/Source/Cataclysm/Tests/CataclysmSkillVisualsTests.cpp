@@ -821,10 +821,10 @@ bool FCataclysmSkillVisualsTwelveTest::RunTest(const FString&)
 	TestEqual(TEXT("FULL OF THIS BLOW'S, THE NEW ONE IS LEFT OUT"), End({9, 9, 9}, 3), static_cast<int32>(INDEX_NONE));
 	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
-		// THE TWO WHOSE HIT IS NOT ON MANY: one enemy at a time, and the user's own body.
+		// THE THREE WHOSE HIT IS NOT ON MANY: one enemy at a time (Subjugate too, by its row's MaxTargets=1), and the user's own body.
 		const FString Row(Visual.SkillRow);
 		if ((Visual.Moment == EMoment::Hit || Visual.Moment == EMoment::Wound) && Row != TEXT("Demonic_Dagger_Ultimate")
-			&& Row != TEXT("Demonic_Dagger_Support"))
+			&& Row != TEXT("Demonic_Dagger_Support") && Row != TEXT("Demonic_Staff_Ultimate"))
 		{
 			TestEqual(*(Row + TEXT(": twelve at once")), Visual.MostAtOnce, 12);
 		}
