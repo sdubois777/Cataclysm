@@ -28,6 +28,7 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Centurion:			return TEXT("Centurion");
 	case ECataclysmDungeonCreature::RiftDuelist:		return TEXT("RiftDuelist");
 	case ECataclysmDungeonCreature::Voidling:			return TEXT("Voidling");
+	case ECataclysmDungeonCreature::Angler:				return TEXT("Angler");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -42,7 +43,15 @@ int32 FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout L
 
 ECataclysmDungeonCreature FCataclysmFloorPopulator::EscortFor(ECataclysmType Cataclysm)
 {
-	return Cataclysm == ECataclysmType::Death ? ECataclysmDungeonCreature::Lich : ECataclysmDungeonCreature::Succubus;
+	switch (Cataclysm)
+	{
+	case ECataclysmType::Death:
+		return ECataclysmDungeonCreature::Lich;
+	case ECataclysmType::Void:
+		return ECataclysmDungeonCreature::Angler;
+	default:
+		return ECataclysmDungeonCreature::Succubus;
+	}
 }
 
 FCataclysmFloorPopulator::FWarSquadShape FCataclysmFloorPopulator::WarSquadShapeFor(int32 SquadRung)
@@ -424,6 +433,13 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 				Boss.Rung = ACataclysmEnemyCharacter::FirstBossRarityStep;
 				WarBossAt = Out.Enemies.Num();
 			}
+			// ON THE DEMONIC CATACLYSM IT IS THE ABYSSAL WARDEN AT THE BOSS RUNG, approved by the owner on 2026-12-23. Not in
+			// the arena, which is the Psyker's. The other Cataclysms keep the Gatekeeper until their own bosses are built.
+			else if (!Brief.bArena && Brief.Cataclysm == ECataclysmType::Demonic)
+			{
+				Boss.Creature = ECataclysmDungeonCreature::AbyssalWarden;
+				Boss.Rung = ACataclysmEnemyCharacter::FirstBossRarityStep;
+			}
 
 			// `Pack` IS `INDEX_NONE` HERE. A boss is not one of the groups the
 			// floor is made of, so it is in no group and `PackCount` does not
@@ -653,6 +669,37 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
+	// ON A FLOOR WITH AN OPEN EDGE, a town or a War field, A GROUP STANDS WHERE THERE IS ROOM FOR A FIGHT: a free circle
+	// of 12 metres, which is the cell and the eight round it. Those cells are asked first, in the order the shuffle gave
+	// them, and a narrow place holds only a small group (below). 2026-12-23. IT DRAWS NO NUMBERS, and on every other layout nothing changes.
+	const bool bOpenEdge = Plan.HasOpenEdge();
+	const auto HasAFreeCircle = [&Plan](int32 Index)
+	{
+		const FIntPoint Cell = Plan.CellAt(Index);
+		for (int32 Y = -1; Y <= 1; ++Y)
+		{
+			for (int32 X = -1; X <= 1; ++X)
+			{
+				if (!Plan.IsFloor(Cell + FIntPoint(X, Y)))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	};
+	if (bOpenEdge && !bOrdered)
+	{
+		TArray<int32> InTheOpen;
+		TArray<int32> InAStreet;
+		for (const int32 Index : Candidates)
+		{
+			(HasAFreeCircle(Index) ? InTheOpen : InAStreet).Add(Index);
+		}
+		Candidates = MoveTemp(InTheOpen);
+		Candidates.Append(InAStreet);
+	}
+
 	/** Cells too close to a group already placed to hold the middle of another. */
 	TSet<int32> Claimed;
 
@@ -765,7 +812,9 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
 		// abandoned: two Brutes in a corridor that fits one is one Brute.
-		const int32 FullHere = FMath::Min(Kind.Count, Nearby.Num());
+		// NOR MORE THAN `MostInANarrowPlace` WHERE A FLOOR WITH AN OPEN EDGE HAS NO FREE CIRCLE.
+		const int32 Asked = bOpenEdge && !HasAFreeCircle(SiteIndex) ? FMath::Min(Kind.Count, MostInANarrowPlace) : Kind.Count;
+		const int32 FullHere = FMath::Min(Asked, Nearby.Num());
 		if (FullHere <= 0)
 		{
 			continue;
@@ -821,7 +870,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		{
 			FCataclysmEnemyPlacement Escort;
 			Escort.Cell = Plan.CellAt(Nearby[Spare].Value);
-			// THE SENDING CATACLYSM'S ESCORT: the Lich for Death, the Succubus otherwise. 2026-11-26.
+			// THE SENDING CATACLYSM'S ESCORT: `EscortFor`. 2026-11-26.
 			Escort.Creature = EscortFor(Brief.Cataclysm);
 			Escort.Pack = Pack;
 

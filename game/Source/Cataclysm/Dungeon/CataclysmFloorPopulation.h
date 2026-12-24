@@ -84,6 +84,12 @@ enum class ECataclysmDungeonCreature : uint8
 	 */
 	Voidling,
 
+	/**
+	 * The Void's caster, 2026-12-23, which pulls the player into company: the Void's escort in place of the Succubus
+	 * (`FCataclysmFloorPopulator::EscortFor`). After the Voidling, for the same reason.
+	 */
+	Angler,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };
@@ -123,8 +129,9 @@ struct CATACLYSM_API FCataclysmEnemyPlacement
 
 	/**
 	 * True for the one placement that is the floor's boss: the creature the population stands at the exit, or in the
-	 * boss room, on a floor whose brief puts a boss there. The Gatekeeper on every Cataclysm but War, and on War the
-	 * Champion, a Centurion at the Boss rung (War creature squads slice S2, 2026-12-12). The game mode names the floor's
+	 * boss room, on a floor whose brief puts a boss there. The Gatekeeper on Death and the Void, on War the
+	 * Champion, a Centurion at the Boss rung (War creature squads slice S2, 2026-12-12), and on the Demonic Cataclysm an
+	 * Abyssal Warden at the Boss rung (2026-12-23). The game mode names the floor's
 	 * boss by this rather than by its kind, since on War the boss is the same kind as its guard's leader.
 	 */
 	bool bFloorBoss = false;
@@ -357,6 +364,12 @@ public:
 	static constexpr int32 LeastCellsBetweenPacks = 4;
 
 	/**
+	 * The most creatures one group has where a floor with an open edge has no free circle of 12 metres: a street of a town,
+	 * a way over a trench. 2026-12-23. A War squad keeps its own size.
+	 */
+	static constexpr int32 MostInANarrowPlace = 3;
+
+	/**
 	 * How far from its own group's middle, in cells walked, a creature may stand.
 	 *
 	 * THREE CELLS IS 12 METRES. A group of ten Imps needs ten walkable cells and
@@ -385,8 +398,8 @@ public:
 
 	/**
 	 * The creature that escorts one group in `SuccubusEscortsOnePackIn` on a floor of this Cataclysm's dungeon: the
-	 * Lich for Death, which raises what the player kills beside the group it escorts, and the Succubus for every other
-	 * Cataclysm. The owner's ruling of 2026-11-26: "the Lich replaces the Succubus as the escort that joins one group in
+	 * Lich for Death, which raises what the player kills beside the group it escorts, the Angler for the Void
+	 * (2026-12-23), and the Succubus for every other Cataclysm. The owner's ruling of 2026-11-26: "the Lich replaces the Succubus as the escort that joins one group in
 	 * four". The escort is placed inside the same cells either way (`CataclysmPopulationSuccubusAuraCells`, 8 m), which
 	 * a raiser needs as much as a buffer: the deaths it raises are the group's.
 	 */

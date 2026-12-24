@@ -74,6 +74,7 @@
 #include "Player/CataclysmPowerScore.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmCombatSummary.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 // The floor under a gadget, which it is stood on at its placing and as it walks (2026-12-03).
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "Components/CapsuleComponent.h"
@@ -938,10 +939,12 @@ TArray<AActor*> ACataclysmMinion::HostilesWithin(float Reach) const
 	// of reach. The header says why both.
 	const FVector Here = GetActorLocation();
 	TArray<AActor*> Within = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, Here, Reach);
+	// To the edge of a thing a rule placed, which is as wide as it looks (2026-12-23).
 	const float Furthest = Reach + ReachAllowanceCm;
 	Within.RemoveAll([&Here, Furthest](const AActor* Each)
 	{
-		return !IsValid(Each) || FVector::Dist2D(Here, Each->GetActorLocation()) > Furthest;
+		return !IsValid(Each) || FVector::Dist2D(Here, Each->GetActorLocation())
+			> Furthest + FCataclysmPlacedThingRoom::SolidRadiusOf(Each);
 	});
 	return Within;
 }
@@ -1317,7 +1320,8 @@ AActor* ACataclysmMinion::SkillCopyTargetFor(const FCataclysmWeaponSkill& Skill)
 		return nullptr;
 	}
 	AActor* const Chosen = SkillCopyTarget();
-	return Chosen && FVector::Dist2D(GetActorLocation(), Chosen->GetActorLocation()) <= SkillReachCm + ReachAllowanceCm
+	return Chosen && FVector::Dist2D(GetActorLocation(), Chosen->GetActorLocation())
+			<= SkillReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Chosen)
 		? Chosen
 		: EnemyToCastAt(SkillReachCm, /*bOnlyInSight=*/false);
 }
@@ -1345,7 +1349,8 @@ AActor* ACataclysmMinion::SkillCopyTarget() const
 
 	// AND ONLY WHILE IT STANDS WITHIN THIS GADGET'S REACH, BY THE BRAIN'S OWN MEASURE: a choice beyond it is one the
 	// gadget does not fire at either, because a gadget does not walk. See `HostilesWithinReach`.
-	return FVector::Dist2D(GetActorLocation(), Chosen->GetActorLocation()) <= ReachCm + ReachAllowanceCm
+	return FVector::Dist2D(GetActorLocation(), Chosen->GetActorLocation())
+			<= ReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Chosen)
 		? Chosen
 		: nullptr;
 }
@@ -1529,7 +1534,9 @@ void ACataclysmMinion::MoveGadgetTo(const FVector& Location)
 {
 	// MOVED, NOT REPLACED: its health, its clock and its age are its own and stay. S6.
 	const FVector Was = GetActorLocation();
-	SetActorLocation(Location, /*bSweep=*/false, /*OutSweepHitResult=*/nullptr, ETeleportType::TeleportPhysics);
+	// AND ON GROUND: pointed over a town's depth, it goes to the nearest.
+	SetActorLocation(UCataclysmMovement::NearestGround(GetWorld(), Location, UCataclysmTargeting::BodyRadiusOf(this)),
+					 /*bSweep=*/false, /*OutSweepHitResult=*/nullptr, ETeleportType::TeleportPhysics);
 
 	// AN INSTANT RELOCATION, not ground walked. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(this, Was);
@@ -2131,7 +2138,8 @@ float ACataclysmMinion::SkillGadgetReachCm(const FCataclysmWeaponSkill& Held) co
 bool ACataclysmMinion::SkillGadgetReaches(const FCataclysmWeaponSkill& Held, const AActor* Enemy) const
 {
 	return IsValid(Enemy)
-		&& FVector::Dist2D(GetActorLocation(), Enemy->GetActorLocation()) <= SkillGadgetReachCm(Held) + ReachAllowanceCm;
+		&& FVector::Dist2D(GetActorLocation(), Enemy->GetActorLocation())
+			<= SkillGadgetReachCm(Held) + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Enemy);
 }
 
 bool ACataclysmMinion::SkillGadgetMayCast(const FCataclysmWeaponSkill& Held)
@@ -2575,8 +2583,12 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	SpawnParams.SpawnCollisionHandlingOverride =
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
+	// HALF A METRE FROM WHERE THE GROUND ENDS: its own width is known only once it is made.
+	constexpr float GroundInsideCm = 50.0f;
 	ACataclysmMinion* Minion = World->SpawnActor<ACataclysmMinion>(
-		ACataclysmMinion::StaticClass(), Location, FRotator::ZeroRotator, SpawnParams);
+		ACataclysmMinion::StaticClass(),
+		// ON GROUND, WHATEVER IT IS: a summon, a trap or a gadget asked for over a town's depth stands on the nearest.
+		UCataclysmMovement::NearestGround(World, Location, GroundInsideCm), FRotator::ZeroRotator, SpawnParams);
 	if (!Minion)
 	{
 		return nullptr;
@@ -5570,6 +5582,14 @@ bool ACataclysmMinion::CreepTowardNearestEnemy(float Seconds)
 	const TArray<AActor*> Near = HostilesWithin(Reach);
 	if (Near.IsEmpty())
 	{
+		// IT MAY CROSS A TOWN'S DEPTH ON ITS WAY AND NEVER STANDS OVER IT: with nothing left to go to, the nearest ground.
+		const FVector Stopped = GetActorLocation();
+		const FVector Ground = UCataclysmMovement::NearestGround(GetWorld(), Stopped, 0.0f);
+		if (!Ground.Equals(Stopped, 0.1))
+		{
+			SetActorLocation(Ground, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+			return true;
+		}
 		return false;
 	}
 	const FVector Here = GetActorLocation();
@@ -6778,7 +6798,8 @@ bool ACataclysmMinion::CanFireAShotAt(const AActor* Enemy) const
 		return SkillGadgetsSkill(Skill) && SkillGadgetMayCast(Skill) && SkillGadgetReaches(Skill, Enemy)
 			&& !WaitsForAFire(Skill);
 	}
-	if (FVector::Dist2D(GetActorLocation(), Enemy->GetActorLocation()) <= ReachCm + ReachAllowanceCm)
+	if (FVector::Dist2D(GetActorLocation(), Enemy->GetActorLocation())
+		<= ReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Enemy))
 	{
 		return true;
 	}

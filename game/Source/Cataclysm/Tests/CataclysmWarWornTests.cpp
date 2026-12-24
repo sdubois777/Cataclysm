@@ -67,6 +67,12 @@ namespace CataclysmWarWornTest
 			Held.Base = FName(*(FString(TEXT("Weapon_")) + Weapon));
 			Held.DamageTypes = {FName(TEXT("War"))};
 			FCataclysmItem Off, AlsoOff;
+			if (FCString::Strcmp(Weapon, TEXT("Shield")) == 0)
+			{
+				// BESIDE A SWORD: a shield alone has no damage, and a blow without damage is not struck a second time.
+				Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon2, Off, AlsoOff);
+				Held.Base = TEXT("Weapon_Sword");
+			}
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			Equipment->RefreshAttributes(System);
 			for (const FGameplayAttribute& Pool : {UCataclysmVitalAttributeSet::GetMaxManaAttribute(), UCataclysmVitalAttributeSet::GetManaAttribute(),

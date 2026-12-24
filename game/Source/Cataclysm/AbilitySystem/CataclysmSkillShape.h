@@ -380,6 +380,20 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float MoreDamagePer = 0.0f;
 
 	/**
+	 * A self buff whose bonus grows with time and falls while its holder moves: the Greatsword's Unbroken, "While you stand
+	 * still you gain 12.5% more damage every second, up to 50% ... While you move, the bonus falls by 10% every second."
+	 * `MoreDamagePer` with `ScalingSource=Second` is what a second standing adds, `MostMoreDamage` the most it reaches, and
+	 * `MovingLosesMoreDamage` what a second of moving takes, all in percentage points of more damage. A row states both or
+	 * neither. Counted in steps of a tenth of a second (`UCataclysmSelfBuffSkill::StandingBeat`). Issue #1171, the owner,
+	 * 2026-12-23.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MostMoreDamage = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MovingLosesMoreDamage = 0.0f;
+
+	/**
 	 * Percentage points of MORE damage on a blow landed from behind.
 	 *
 	 * ONE ROW STATES IT: the Dagger's Emberpierce, "the strike deals 40% more
@@ -1545,6 +1559,10 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * (`UCataclysmMovementSkill::BeginAdvance`); SINCE 2026-12-02 an instant charge reads it too, so Grapple, Reel, Retch
 	 * Rush and Severing Rush arrive where they were sent rather than against the first enemy body on the line (the
 	 * owner's report: "Grapple doesn't let you move past enemies"). The generator refuses it on anything but a charge.
+	 *
+	 * BESIDE `Requires=Target` THE RUN GOES ON PAST ITS ENEMY to the full range along the same line, and the enemy is
+	 * carried along by the row's Drag: Nail Down, 2026-12-23 (`UCataclysmMovementSkill::EnemyItRunsOnWith`). BESIDE A
+	 * Drag AND A MaxTargets, with nothing required, the run to the aim carries on whom it reaches first: Cavalry Charge.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bPassesThroughEnemies = false;
@@ -2157,6 +2175,14 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bTakesEnemiesAlong = false;
+
+	/**
+	 * `GroundAtStartOnly=1` on a Movement skill of `Mode=Blink` with a ground of its own: the ground is left where the blink
+	 * began and none where it arrives. Foul Wake, "The ground you fled burns" (2026-12-23); Ashwalk, "Both points burn",
+	 * states none. The parser refuses any figure but 1, and the key with another mode or with no ground.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bGroundAtStartOnly = false;
 
 	/**
 	 * THE VOID DAGGER'S (2026-12-22), three keys. `HitsAgainPercent=<percent>` and `HitsAgainAfter=<seconds>` on a

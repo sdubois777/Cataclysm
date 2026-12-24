@@ -87,10 +87,14 @@ struct CATACLYSM_API FCataclysmFloorModifierLine
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	bool bIsTheVoidlings = false;
 
+	/** Whether the line is a Hollow's (`UCataclysmFloorModifierPanelLayout::HollowKey`): not a row and not a modifier. */
+	bool bIsTheHollow = false;
+
 	/** Whether it is one of the lines above that are no row: named plainly, not dimmed and counted as no modifier. */
 	bool IsALineOfItsOwn() const
 	{
-		return bIsTheConsumptionDouble || bIsTheCataclysmBoss || bIsTheRiftAltars || bIsTheFloorBoss || bIsTheVoidlings;
+		return bIsTheConsumptionDouble || bIsTheCataclysmBoss || bIsTheRiftAltars || bIsTheHollow
+			|| bIsTheFloorBoss || bIsTheVoidlings;
 	}
 
 	/**
@@ -169,6 +173,16 @@ public:
 
 	/** What a Rift's line is named: the design's own words, section XI, "Infernal Rifts". */
 	static constexpr const TCHAR* RiftAltarsName = TEXT("Infernal Rift");
+
+	/**
+	 * The key the dungeon game mode lists a Hollow's line by, after the floor's rows, on every floor of one. 2026-12-23. Not
+	 * a row key, and the same text as `ACataclysmDungeonGameMode::HollowSealKey`, which `StairsSealedBy` names while a
+	 * seal of the floor is open.
+	 */
+	static constexpr const TCHAR* HollowKey = TEXT("Hollow_Seal");
+
+	/** What a Hollow's line is named. */
+	static constexpr const TCHAR* HollowName = TEXT("The Hollow");
 
 	/**
 	 * The key the dungeon game mode lists a boss floor's placed Boss by, after the floor's rows: every floor of an Elite

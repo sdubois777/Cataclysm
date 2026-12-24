@@ -77,7 +77,8 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 	using namespace CataclysmModelLookFile;
 	UWorld* World = User.GetWorld();
 	const FCataclysmModelPiece* First = Pieces.FindByPredicate(&IsReady);
-	if (!World || !First)
+	// NOR IN A WORLD THAT IS BEING TAKEN DOWN: what ends with its owner ends then too, and nothing can be put into such a world.
+	if (!World || World->IsCleanedUp() || !First)
 	{
 		return nullptr;
 	}
@@ -171,9 +172,9 @@ void ACataclysmModelLook::Draw()
 #if !UE_BUILD_SHIPPING
 	CataclysmModelLookFile::FWatch Watch;
 #endif
-	if (!TakeParts())
+	if (GetWorld()->IsCleanedUp() || !TakeParts())
 	{
-		// ITS FILES WENT WHILE IT WAITED: then none of it is drawn.
+		// ITS FILES, OR ITS WORLD, WENT WHILE IT WAITED: then none of it is drawn.
 		ToDraw.Reset();
 		return;
 	}

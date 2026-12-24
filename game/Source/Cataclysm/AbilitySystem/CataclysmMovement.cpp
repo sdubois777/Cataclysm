@@ -8,17 +8,27 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmOneOnOneArena.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/ScopeExit.h"
 
 namespace CataclysmMovementPlaces
 {
+/** How far from an open edge a body's middle is put, so none of the body is inside the edge. */
+float InsideTheEdgeCm(const AActor* Mover)
+{
+	// NEVER HALF A CELL OR MORE: ground one cell wide still has a middle.
+	return FMath::Min(UCataclysmTargeting::BodyRadiusOf(Mover) + 2.0f, 190.0f);
+}
+
 /** Whether `Mover`'s capsule, put at `At`, would be inside a living hostile creature's. No for a mover with no capsule. */
 bool WouldOverlapAnEnemy(const AActor* Mover, const FVector& At)
 {
@@ -71,7 +81,12 @@ FVector FirstPlaceBack(const FVector& Ended, const FVector& LineStart, const FVe
 FVector ClearOfEnemies(const AActor* Mover, const FVector& Ended, const FVector& LineStart)
 {
 	return FirstPlaceBack(Ended, LineStart, /*WithNone=*/Ended,
-						  [Mover](const FVector& At) { return !WouldOverlapAnEnemy(Mover, At); });
+						  [Mover](const FVector& At)
+						  {
+							  // AND WITH GROUND UNDER IT: the way back may cross a break in the ground.
+							  return !WouldOverlapAnEnemy(Mover, At)
+								  && (!Mover || UCataclysmMovement::IsOnGround(Mover->GetWorld(), At));
+						  });
 }
 
 /** The feet of `Creature` at the mover's own height, where a move beside it aims. */
@@ -101,6 +116,11 @@ bool RoomBehind(const AActor* Mover, const AActor* Creature, FVector& Spot)
 {
 	Spot = UCataclysmMovement::SpotBehind(Mover, Creature);
 	if (!FindRoom(Mover, Spot))
+	{
+		return false;
+	}
+	// A CREATURE WITH ITS BACK TO THE DEPTH HAS NO ROOM BEHIND IT, and the mover is put beside it.
+	if (!UCataclysmMovement::IsOnGround(Mover->GetWorld(), Spot))
 	{
 		return false;
 	}
@@ -152,17 +172,28 @@ bool UCataclysmMovement::ClearsBodies(const AActor* Mover)
 	return Base && Base->GetGenericTeamId() == UCataclysmTeams::IdFor(ECataclysmTeam::Players);
 }
 
-void UCataclysmMovement::BlinkThroughEnemies(AActor* Mover, const FVector& Delta)
+void UCataclysmMovement::BlinkThroughEnemies(AActor* Mover, const FVector& Delta, bool bCrossesTheEdge)
 {
 	ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Mover);
+	const auto Move = [&Delta, bCrossesTheEdge](AActor* Who)
+	{
+		if (bCrossesTheEdge)
+		{
+			LeapWithoutSticking(Who, Delta);
+		}
+		else
+		{
+			MoveWithoutSticking(Who, Delta);
+		}
+	};
 	if (!Base)
 	{
-		MoveWithoutSticking(Mover, Delta);
+		Move(Mover);
 		return;
 	}
 	const FVector From = Base->GetActorLocation();
 	Base->SetMovesThroughHostiles(true);
-	MoveWithoutSticking(Base, Delta);
+	Move(Base);
 	Base->SetMovesThroughHostiles(false);
 	StepOutOfEnemies(Base, From);
 }
@@ -260,7 +291,8 @@ bool UCataclysmMovement::AutomaticMoveMayEndAt(const AActor* Player, const FVect
 		return false;
 	}
 	const ACataclysmDungeonGameMode* Floor = ACataclysmDungeonGameMode::InWorld(Player->GetWorld());
-	return !(Floor && Floor->APlayerWouldFallAt(Spot)) && !ACataclysmOneOnOneArena::WouldBeLeft(Player, Spot)
+	return !(Floor && Floor->APlayerWouldFallAt(Spot)) && IsOnGround(Player->GetWorld(), Spot)
+		&& !ACataclysmOneOnOneArena::WouldBeLeft(Player, Spot)
 		&& !(Creature && ACataclysmOneOnOneArena::WouldBeLeft(Player, Creature->GetActorLocation()));
 }
 
@@ -393,10 +425,83 @@ void UCataclysmMovement::CountStepsHere(AActor* Character, const bool bStart)
 	}
 }
 
+FVector UCataclysmMovement::NearestGround(const UWorld* World, const FVector& Point, float InsideCm)
+{
+	const ACataclysmDungeonFloor* Floor = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
+	return Floor ? Floor->NearestGroundTo(Point, InsideCm) : Point;
+}
+
+bool UCataclysmMovement::IsOnGround(const UWorld* World, const FVector& Point)
+{
+	const ACataclysmDungeonFloor* Floor = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
+	return !Floor || Floor->HasGroundUnder(Point);
+}
+
+bool UCataclysmMovement::HasADepth(const UWorld* World)
+{
+	return ACataclysmDungeonFloor::FindWithAnOpenEdge(World) != nullptr;
+}
+
+bool UCataclysmMovement::LandingInReach(const AActor* Mover, const FVector& From, float ReachCm, FVector& InOutEnd)
+{
+	const ACataclysmDungeonFloor* Floor = Mover ? ACataclysmDungeonFloor::FindWithAnOpenEdge(Mover->GetWorld()) : nullptr;
+	if (!Floor)
+	{
+		return true;
+	}
+	const float Inside = CataclysmMovementPlaces::InsideTheEdgeCm(Mover);
+	if (!Floor->IsOverTheDepth(InOutEnd, Inside))
+	{
+		return true;
+	}
+	InOutEnd = Floor->NearestGroundTo(InOutEnd, Inside, &From, ReachCm);
+	return FVector::Dist2D(From, InOutEnd) >= LeastLeapCm;
+}
+
+void UCataclysmMovement::LetCrossTheEdge(AActor* Actor, bool bMayCross)
+{
+	const ACataclysmDungeonFloor* Floor = Actor ? ACataclysmDungeonFloor::FindWithAnOpenEdge(Actor->GetWorld()) : nullptr;
+	UPrimitiveComponent* Body = Actor ? Cast<UPrimitiveComponent>(Actor->GetRootComponent()) : nullptr;
+	if (Floor && Floor->OpenGround() && Body)
+	{
+		Body->IgnoreComponentWhenMoving(Floor->OpenGround()->Edge, bMayCross);
+	}
+}
+
+bool UCataclysmMovement::LeapWithoutSticking(AActor* Actor, const FVector& Delta)
+{
+	const ACataclysmDungeonFloor* Floor = Actor ? ACataclysmDungeonFloor::FindWithAnOpenEdge(Actor->GetWorld()) : nullptr;
+	if (!Floor)
+	{
+		return MoveWithoutSticking(Actor, Delta);
+	}
+	const FVector Began = Actor->GetActorLocation();
+	LetCrossTheEdge(Actor, true);
+	const bool bStopped = MoveWithoutSticking(Actor, Delta);
+	LetCrossTheEdge(Actor, false);
+	const FVector Ended = Actor->GetActorLocation();
+	const FVector Ground =
+		Floor->NearestGroundInTheOpen(Ended, CataclysmMovementPlaces::InsideTheEdgeCm(Actor), Began);
+	if (!Ground.Equals(Ended, 0.1))
+	{
+		Actor->SetActorLocation(Ground, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	return bStopped;
+}
+
 void UCataclysmMovement::NoteRelocatedInstantly(AActor* Character, const FVector& From)
 {
 	// WHOEVER EXCHANGES PLACES, TELEPORTS OR BLINKS IS SEEN THERE AT ONCE, also in the middle of a slide.
 	FCataclysmBodySlide::End(Character);
+	// WHATEVER PUT IT THERE, IT NEVER STAYS PAST AN OPEN EDGE. Nearly every instant move is noted here once it has
+	// ended, so a move nobody thought of, and one added later, ends on the nearest ground.
+	if (Character && !IsOnGround(Character->GetWorld(), Character->GetActorLocation()))
+	{
+		Character->SetActorLocation(
+			NearestGround(Character->GetWorld(), Character->GetActorLocation(),
+						  CataclysmMovementPlaces::InsideTheEdgeCm(Character)),
+			/*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	}
 	ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Character);
 	UCataclysmAbilitySystemComponent* Cataclysm =
 		Base ? Cast<UCataclysmAbilitySystemComponent>(Base->GetAbilitySystemComponent()) : nullptr;

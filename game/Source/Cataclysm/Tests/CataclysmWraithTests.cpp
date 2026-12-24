@@ -15,6 +15,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -438,11 +439,98 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithReaperTest, "Cataclysm.Wraith.AsTheReaperI
 	// ITS WALK IS HALF THE PLAYER'S SINCE ISSUE #2988, set on every beat by the game mode; here from the player's default.
 	Wraith->FollowThePlayersWalk(ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond);
 	TestTrue(TEXT("it is the Reaper"), Wraith->bIsTheReaper);
-	TestEqual(TEXT("with neither"), Wraith->EnemyAbilities().Num(), 0);
+	// ITS ONE ABILITY IS ITS SCYTHE, since 2026-12-23 raised for a second over a half circle; before it had none.
+	const TArray<FCataclysmEnemyAbility> Of = Wraith->EnemyAbilities();
+	if (!TestEqual(TEXT("with neither, and one ability"), Of.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("which is Reap"), Of[Wraith_t::TheReapersReap].Name, FName(TEXT("Reap")));
+	TestEqual(TEXT("**marked as a half circle**"), Of[0].ConeAngleDegrees, 180.0f, 0.01f);
+	TestEqual(TEXT("**of 2.1 m**"), Of[0].MarkerRadiusCm, 210.0f, 0.01f);
+	TestFalse(TEXT("**that is drawn**"), Of[0].bDrawsNoMarker);
+	TestEqual(TEXT("**for one second**"), Of[0].WindUpSeconds, 1.0f, 0.001f);
+	TestTrue(TEXT("and its basic attack still"), Of[0].bIsBasicAttack);
+	TestTrue(TEXT("begun nearer than the half circle's edge"), Of[0].MaxRangeCm < Of[0].MarkerRadiusCm);
+	TestTrue(TEXT("and wherever its brain stops walking"), Of[0].MaxRangeCm
+		>= ACataclysmEnemyController::ReachAgainstCm(Wraith, nullptr) + ACataclysmEnemyController::ContactToleranceCm);
 	TestEqual(*FString::Printf(TEXT("walking at half the player's walk: %.1f cm/s"), Wraith->GetCharacterMovement()->MaxWalkSpeed),
 			  Wraith->GetCharacterMovement()->MaxWalkSpeed,
 			  ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond * ACataclysmWraithCharacter::ReaperShareOfPlayersWalk, 0.5f);
 	TestTrue(TEXT("slower than the slowest class"), Wraith->GetCharacterMovement()->MaxWalkSpeed < 350.0f);
+	return true;
+}
+
+CATACLYSM_WRAITH_TEST(FCataclysmWraithReaperReapTest, "Cataclysm.Wraith.TheReapersBlowFallsOnItsMarkedHalfCircleAndNowhereElse")
+{
+	using namespace CataclysmWraithTest;
+	// THE OWNER, 2026-12-23: "He raises the scythe for one second over a marked half circle. Step out and he misses." Four
+	// stand in the half circle, one more than an ordinary Reap may catch, and all are struck; one behind it, and one 2.3 m
+	// ahead, are not, though the Reaper is turned round and pushed forward in between. CONTROLS: an ordinary Wraith still
+	// strikes at once by `AttackTarget`, which the Reaper's no longer does.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmWraithCharacter* Reaper = SpawnWraith(World, FVector::ZeroVector);
+	ACataclysmWraithCharacter* Ordinary = SpawnWraith(World, FVector(0.0f, 3000.0f, 0.0f));
+	ACataclysmEnemyCharacter* OrdinarysTarget = WraithTestTarget(World, FVector(120.0f, 3000.0f, 0.0f));
+	const FVector Within[] = {{200.0, 0.0, 0.0}, {120.0, 100.0, 0.0}, {30.0, 190.0, 0.0}, {30.0, -190.0, 0.0}};
+	const FVector Without[] = {{-120.0, 0.0, 0.0}, {230.0, 0.0, 0.0}};
+	TArray<ACataclysmEnemyCharacter*> In;
+	TArray<ACataclysmEnemyCharacter*> Out;
+	for (const FVector& Where : Within)
+	{
+		In.Add(WraithTestTarget(World, Where));
+	}
+	for (const FVector& Where : Without)
+	{
+		Out.Add(WraithTestTarget(World, Where));
+	}
+	if (!TestNotNull(TEXT("a Reaper"), Reaper) || !TestNotNull(TEXT("an ordinary Wraith"), Ordinary)
+		|| !TestNotNull(TEXT("its target"), OrdinarysTarget) || !TestFalse(TEXT("everybody round it"), In.Contains(nullptr) || Out.Contains(nullptr)))
+	{
+		return false;
+	}
+	Reaper->BecomeTheReaper();
+	Reaper->SetAttackDamage(50.0f);
+	Ordinary->SetAttackDamage(50.0f);
+	const float Whole = WraithTestHealthOf(In[0]);
+
+	Ordinary->AttackTarget(OrdinarysTarget);
+	TestTrue(TEXT("CONTROL: the ordinary Wraith's swing lands at once"), WraithTestHealthOf(OrdinarysTarget) < Whole);
+	Reaper->AttackTarget(In[0]);
+	TestEqual(TEXT("**the Reaper's does not**"), WraithTestHealthOf(In[0]), Whole, 0.01f);
+
+	Reaper->BeginEnemyAbilityWindUp(Wraith_t::TheReapersReap, In[0]);
+	const float RaisedAt = Reaper->LastPlayedRate;
+	TestEqual(TEXT("raising it strikes nobody"), WraithTestHealthOf(In[0]), Whole, 0.01f);
+	World->TimeSeconds += Wraith_t::ReaperReapWindUpSeconds;
+	Reaper->SetActorLocationAndRotation(FVector(60.0, 0.0, 0.0), FRotator(0.0, 180.0, 0.0));
+	Reaper->UseEnemyAbility(Wraith_t::TheReapersReap, In[0], FVector(200.0, 0.0, 0.0));
+	TestEqual(TEXT("**it caught the four in the half circle**"), Reaper->LastReapCaught, In.Num());
+	for (int32 Index = 0; Index < In.Num(); ++Index)
+	{
+		TestTrue(*FString::Printf(TEXT("**struck: %s**"), *Within[Index].ToString()), WraithTestHealthOf(In[Index]) < Whole);
+	}
+	for (int32 Index = 0; Index < Out.Num(); ++Index)
+	{
+		TestEqual(*FString::Printf(TEXT("**missed: %s**"), *Without[Index].ToString()), WraithTestHealthOf(Out[Index]), Whole, 0.01f);
+	}
+	if (Reaper->ReapAnimations.Num() > 0 && Reaper->ReapAnimations[0])
+	{
+		TestEqual(TEXT("the swing was slowed so that it comes down on the blow"), RaisedAt,
+				  Wraith_t::ReaperStrikeSecondsIntoClip / Wraith_t::ReaperReapWindUpSeconds, 0.001f);
+		TestEqual(TEXT("and runs at its own speed after it"), Reaper->GetMesh()->GetPlayRate(), 1.0f, 0.001f);
+		TestTrue(TEXT("for the rest of the clip"), Reaper->IsPlayingAOneShot());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the owner's Wraith pack is not present, so no swing was played and its "
+														 "slower raise was not checked; whom the blow strikes was."));
+	}
 	return true;
 }
 

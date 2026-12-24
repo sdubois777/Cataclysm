@@ -2404,6 +2404,11 @@ bool FCataclysmFloorBriefTwisterPoolTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// A ROW THAT DOES NOTHING, MADE UP HERE: every row of the table has done something since 2026-12-23 (Supply Lines was the
+	// last), and "no row that does nothing" below could not fail without one. Added after the surge, so no dungeon drew it.
+	FCataclysmDungeonModifier Idle = Run->ModifierPool[0];
+	Idle.RowKey = FName(TEXT("Test_ARowThatDoesNothing"));
+	Run->ModifierPool.Add(Idle);
 	Mode->SetEmpireRunForTests(Run);
 	if (!TestTrue(TEXT("the dungeon is entered"), Mode->EnterEmpireDungeon(Run->Dungeons[0].DungeonId)))
 	{
@@ -2415,9 +2420,9 @@ bool FCataclysmFloorBriefTwisterPoolTest::RunTest(const FString& Parameters)
 	{
 		Doing += UCataclysmDungeonModifierEffects::BuiltStateOf(Row.RowKey) != ECataclysmModifierBuilt::NotBuilt ? 1 : 0;
 	}
-	// SET-UP, NOT THE CHECK: the table must still hold a row that does nothing, or "no row that does nothing" below
-	// could not fail whatever the filter did. The day every row is built, this says so instead of passing for no reason.
-	if (!TestTrue(FString::Printf(TEXT("the table holds a row that does nothing (%d of %d do something)"), Doing,
+	// SET-UP, NOT THE CHECK: the pool must hold a row that does nothing, or "no row that does nothing" below could not fail
+	// whatever the filter did.
+	if (!TestTrue(FString::Printf(TEXT("set-up: the pool holds a row that does nothing (%d of %d do something)"), Doing,
 									 Run->ModifierPool.Num()),
 				  Doing < Run->ModifierPool.Num()))
 	{

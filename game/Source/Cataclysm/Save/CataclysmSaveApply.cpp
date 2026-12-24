@@ -27,6 +27,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
@@ -382,10 +383,13 @@ bool FCataclysmSaveApply::PlacementInto(
 	//
 	// NOT AT ALL FOR A RECORD WITH NO FLOOR, whose place belongs to another level: the capital's start, or a
 	// dungeon's entrance once its walk begins, is where the character arrives. Issue #2733 slice 3.
+	//
+	// BESIDE A THING THAT STANDS THERE NOW, because what a rule places has been as wide as it looks only since 2026-12-23,
+	// and an older save may hold a place inside one. The things stand already: the character is put back last.
 	if (bPutInPlace)
 	{
 		const FVector Was = Character.GetActorLocation();
-		Character.SetActorLocationAndRotation(Saved.Location,
+		Character.SetActorLocationAndRotation(FCataclysmPlacedThingRoom::PlaceFor(Character, Saved.Location),
 											  FRotator(0.0f, Saved.Yaw, 0.0f),
 											  /*bSweep=*/false, nullptr,
 											  ETeleportType::TeleportPhysics);
@@ -1024,6 +1028,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.LastDeathWalkDays = Record.LastDeathWalkDays;
 	Run.LastDeathDaysCost = Record.LastDeathDaysCost;
 	Run.LastDeathFallenCityIds = Record.LastDeathFallenCityIds;
+	Run.LastDeathCityTook = Record.LastDeathCityTook;
 	// THE CATACLYSM BOSS DUNGEON, since run record version 4 (issue #1324 slice 6b, 2026-11-02), so a restored run that
 	// had opened it does not open a second, and its depth is the floors it rolled plus the ordinary dungeons above.
 	Run.bCataclysmDungeonOpened = Record.bCataclysmDungeonOpened;
@@ -1042,6 +1047,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// writer of the clear's three.
 	Run.LastEmpirePointsAwarded = Record.LastEmpirePointsAwarded;
 	Run.NoteClear(Record.LastClearDay, Record.LastClearDungeonName, Record.LastClearWalkDays);
+	Run.LastClearWeakenedTheBossOf = Record.LastClearWeakenedTheBossOf;
 	Run.LastDaysAway = Record.LastDaysAway;
 	Run.ActiveCataclysms = Record.ActiveCataclysms;
 	Run.StoppedCataclysms = Record.StoppedCataclysms; // Empty from a file written before 2026-12-09.
@@ -1054,9 +1060,12 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	//
 	// (a) ONE CONTRIBUTION FOR EVERY ORDINARY DUNGEON DEFEATED THAT THE FILE DOES NOT NAME, with no sender and no
 	// sub-type: an older file counted them in `BasicDungeonsCleared` and recorded nothing else, so the fight spreads
-	// them evenly over every arena (`Simulation.arena_contributions`).
+	// them evenly over every arena (`Simulation.arena_contributions`). THOSE A QUEST DUNGEON TOOK OFF ARE NOT MISSING,
+	// so they are not given back.
 	Run.CataclysmContributions = Record.CataclysmContributions;
-	while (Run.CataclysmContributions.Num() < Run.BasicDungeonsCleared)
+	Run.ContributionsTakenByQuests = Record.ContributionsTakenByQuests;
+	Run.ContributionsOwedToQuests = Record.ContributionsOwedToQuests;
+	while (Run.CataclysmContributions.Num() + Run.ContributionsTakenByQuests < Run.BasicDungeonsCleared)
 	{
 		Run.CataclysmContributions.Add(FCataclysmContribution());
 	}
@@ -1069,6 +1078,17 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 		{
 			Standing.Arenas = Run.ActiveCataclysms;
 		}
+	}
+
+	// (c) A HOLLOW MADE BEFORE 2026-12-23, of 20 to 50 floors, IS GIVEN ITS FOUR. A no version raise as above, and a file
+	// written since holds none. After the clock, the cities and the dungeons, which it reads.
+	for (const int32 HollowId : Run.GiveOldHollowsFourFloors())
+	{
+		const FCataclysmDungeon* Now = Run.FindDungeon(HollowId);
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Save: Hollow %d was saved with the floors it had before 2026-12-23. It has %d now, "
+					"and %.0f days until it bites."),
+			   HollowId, Now->Floors, Run.Clock->DaysUntilResolveFor(HollowId));
 	}
 
 	OutWhy.Reset();

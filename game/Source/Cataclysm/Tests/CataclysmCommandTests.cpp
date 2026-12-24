@@ -37,6 +37,12 @@
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmImpCharacter.h"
+// An order over every kind of creature, and one to a shooter in the middle of another attack. 2026-12-23.
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "Character/CataclysmFloorSourceCharacter.h"
+#include "Character/CataclysmGunnerCharacter.h"
+#include "EngineUtils.h"
+#include "UObject/UObjectIterator.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/DataTable.h"
 #include "HAL/IConsoleManager.h"
@@ -1501,6 +1507,239 @@ bool FCataclysmCompelOrdersAStrikeTest::RunTest(const FString&)
 	TestTrue(TEXT("the enemy the bolt hit lost health to both"),
 		Struck.Health() < 1000.0f);
 
+	return true;
+}
+
+namespace CataclysmCommandTest
+{
+	/** Moves the clock by itself, so no brain thinks: past an appearance, and past any swing or wind-up. */
+	static void PassTime(UWorld* World, double Seconds)
+	{
+		World->TimeSeconds += Seconds;
+	}
+
+	/** Lands what `Creature` has begun and flies every shot in the world to its end, for at most four seconds. */
+	static void LetItLand(UWorld* World, ACataclysmEnemyCharacter* Creature)
+	{
+		PassTime(World, 5.0);
+		Creature->LandPendingBasicAttack();
+		if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Creature->GetController()))
+		{
+			Brain->LandWindUpIfDue();
+		}
+		for (int32 Frame = 0; Frame < 240; ++Frame)
+		{
+			TArray<ACataclysmProjectile*> Flying;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				if (IsValid(*It) && !It->bFinished)
+				{
+					Flying.Add(*It);
+				}
+			}
+			if (Flying.IsEmpty())
+			{
+				return;
+			}
+			for (ACataclysmProjectile* Shot : Flying)
+			{
+				if (IsValid(Shot) && !Shot->bFinished)
+				{
+					Shot->Step(1.0f / 60.0f);
+				}
+			}
+		}
+	}
+
+	/** An enemy to be struck: a million health, and nothing that could make a blow miss. */
+	static void MakeEasyToHit(FScopedCreature& Struck)
+	{
+		if (UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Struck.Actor))
+		{
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryOrderedCreatureStrikesTest,
+	"Cataclysm.Command.EveryKindOfCreatureStrikesTheEnemyARuleOrdersItOntoTwentyMetresAway",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * EVERY CREATURE CLASS THE GAME HAS, found by asking the engine, so a new creature is asked too without anybody remembering
+ * this test. Left out: what a floor rule places (`ACataclysmFloorSourceCharacter`: no brain, no attack). Each stands on the
+ * players' side, twenty metres from one enemy, which no ordinary attack reaches by itself, and is ordered to strike it. The
+ * enemy must lose health, whether by a swing, a shot or a sweep.
+ *
+ * Until 2026-12-23 the Archer, the Gunner, the Lich, the Succubus, the Corrupted Sentinel and the Gatekeeper did nothing.
+ * THE CONTROL: the enemy loses nothing in the same time without an order.
+ */
+bool FCataclysmEveryOrderedCreatureStrikesTest::RunTest(const FString&)
+{
+	using namespace CataclysmCommandTest;
+
+	TArray<UClass*> Kinds;
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		if (It->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
+			&& !It->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass()) && It->HasAnyClassFlags(CLASS_Native)
+			&& !It->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+		{
+			Kinds.Add(*It);
+		}
+	}
+	Kinds.Sort([](const UClass& A, const UClass& B) { return A.GetName() < B.GetName(); });
+	// ABOUT TWENTY-FIVE WHEN WRITTEN, the base class among them. Fewer than twenty means the search found too little to ask.
+	TestTrue(*FString::Printf(TEXT("set-up: the creature classes were found (%d)"), Kinds.Num()), Kinds.Num() >= 20);
+
+	for (UClass* Kind : Kinds)
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FScopedCreature Struck(World, FVector(20 * M, 0, 0), ECataclysmTeam::Monsters, 1000000.0f);
+		MakeEasyToHit(Struck);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Ordered =
+			World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		if (!TestNotNull(*FString::Printf(TEXT("%s: it stands"), *Kind->GetName()), Ordered))
+		{
+			continue;
+		}
+		Ordered->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Ordered->SetAttackDamage(100.0f);
+
+		LetItLand(World, Ordered);
+		const float Before = Struck.Health();
+		TestEqual(*FString::Printf(TEXT("%s, control: with no order the enemy loses nothing"), *Kind->GetName()), Before,
+				  1000000.0f);
+
+		Ordered->StrikeAsARuleOrders(Struck.Actor);
+		LetItLand(World, Ordered);
+		TestTrue(*FString::Printf(TEXT("%s: ORDERED, IT STRIKES THE ENEMY TWENTY METRES AWAY (it lost %.1f)"),
+								  *Kind->GetName(), Before - Struck.Health()),
+				 Struck.Health() < Before);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNothingARuleSetsDownIsTakenTest,
+	"Cataclysm.Command.NothingARuleSetsDownOnAFloorCanBeTakenThoughAnOrdinaryCreatureCan",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A beacon, a bloom, a pyre, an anchor, a standard, the supply wagon: EVERY CLASS BELOW `ACataclysmFloorSourceCharacter`,
+ * found by asking the engine, so a new one is asked too. Each stands alive on the monsters' side and is refused as no
+ * character, and stays on its side with no owner. Until 2026-12-23 Subjugate took them. Dominion and the Warzone's allies ask
+ * the same function. THE CONTROL: an ordinary Common creature is taken.
+ */
+bool FCataclysmNothingARuleSetsDownIsTakenTest::RunTest(const FString&)
+{
+	using namespace CataclysmCommandTest;
+
+	TArray<UClass*> Kinds;
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		if (It->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass()) && It->HasAnyClassFlags(CLASS_Native)
+			&& !It->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+		{
+			Kinds.Add(*It);
+		}
+	}
+	Kinds.Sort([](const UClass& A, const UClass& B) { return A.GetName() < B.GetName(); });
+	// TWENTY WHEN WRITTEN. Fewer than fifteen means the search found too little to ask.
+	TestTrue(*FString::Printf(TEXT("set-up: the classes a rule sets down were found (%d)"), Kinds.Num()),
+			 Kinds.Num() >= 15);
+	Kinds.Add(ACataclysmEnemyCharacter::StaticClass());
+
+	for (UClass* Kind : Kinds)
+	{
+		const bool bOrdinary = Kind == ACataclysmEnemyCharacter::StaticClass();
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FScopedCaster Commander(World, FVector::ZeroVector);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Set = World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector(5 * M, 0, 0),
+																					FRotator::ZeroRotator, Params);
+		if (!TestNotNull(*FString::Printf(TEXT("%s: it stands"), *Kind->GetName()), Set))
+		{
+			continue;
+		}
+		Set->SetHealth(1000.0f);
+		Set->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		TestFalse(*FString::Printf(TEXT("%s: set-up: it lives"), *Kind->GetName()), UCataclysmSkillEffects::IsDead(Set));
+
+		const ECataclysmSubjugateRefusal Why = UCataclysmCommand::WhySubjugateRefuses(Commander.Actor, Set);
+		const bool bTaken = UCataclysmCommand::Subjugate(Commander.Actor, Set);
+		if (bOrdinary)
+		{
+			TestTrue(TEXT("control: an ordinary Common creature is taken"),
+					 Why == ECataclysmSubjugateRefusal::None && bTaken);
+			continue;
+		}
+		TestTrue(*FString::Printf(TEXT("%s: IT IS REFUSED AS NO CHARACTER (%s)"), *Kind->GetName(),
+								  UCataclysmCommand::SubjugateRefusalName(Why)),
+				 Why == ECataclysmSubjugateRefusal::NotACharacter);
+		TestFalse(*FString::Printf(TEXT("%s: AND IS NOT TAKEN"), *Kind->GetName()), bTaken);
+		TestTrue(*FString::Printf(TEXT("%s: it stays the monsters' and nobody's"), *Kind->GetName()),
+				 UCataclysmTeams::TeamOf(Set) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters)
+					 && Set->GetOwner() != Commander.Actor);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCompelOrdersAShooterTest,
+	"Cataclysm.Command.CompelMakesATakenGunnerDropItsLongShotAndFireItsOrdinaryOneOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A taken Gunner stands twenty metres from the bolt's enemy, about to fire its long shot, The Eleven. Compel is cast. The
+ * long shot is dropped and never fired; the ordinary one is begun in its place, and it is the one attack that lands, on the
+ * enemy the bolt hit.
+ */
+bool FCataclysmCompelOrdersAShooterTest::RunTest(const FString&)
+{
+	using namespace CataclysmCommandTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FScopedCaster Commander(World, FVector::ZeroVector);
+	// WHERE THE BOLT GOES WITH NO CURSOR: fourteen metres along the facing. See the first Compel test.
+	FScopedCreature Struck(World, FVector(14 * M, 0, 0), ECataclysmTeam::Monsters, 1000000.0f);
+	MakeEasyToHit(Struck);
+
+	ACataclysmGunnerCharacter* Gunner =
+		World->SpawnActor<ACataclysmGunnerCharacter>(FVector(14 * M, 20 * M, 0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a Gunner"), Gunner))
+	{
+		return false;
+	}
+	Gunner->SetHealth(1000.0f);
+	Gunner->SetAttackDamage(100.0f);
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Gunner->GetController());
+	UCataclysmProjectileSkill* Compel = GrantSkill<UCataclysmProjectileSkill>(
+		Commander, ECataclysmAbilitySlot::Heavy,
+		TEXT("Range=14; Radius=5; Pierce=0; Speed=0; Burn=1; CommandStrike=1"), TEXT("Compel"));
+	if (!TestTrue(TEXT("set-up: it is taken"), UCataclysmCommand::Subjugate(Commander.Actor, Gunner))
+		|| !TestNotNull(TEXT("set-up: it has its brain"), Brain) || !TestNotNull(TEXT("set-up: Compel"), Compel))
+	{
+		return false;
+	}
+	Brain->WindingUpAbility = ACataclysmGunnerCharacter::TheElevenAbility;
+	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 1.0f;
+
+	TestTrue(TEXT("it activates"), Activate(Commander, Compel));
+	TestEqual(TEXT("one creature was ordered"), Compel->CommandedStrikes, 1);
+	TestEqual(TEXT("ITS ORDINARY SHOT IS BEGUN IN PLACE OF THE LONG ONE"), Brain->WindingUpAbility,
+			  static_cast<int32>(ACataclysmGunnerCharacter::SpreadShotAbility));
+	const float AfterTheBolt = Struck.Health();
+	const int32 UsedBefore = Brain->AbilitiesUsed;
+	LetItLand(World, Gunner);
+	TestEqual(TEXT("ONE ATTACK LANDED"), Brain->AbilitiesUsed, UsedBefore + 1);
+	TestTrue(TEXT("the long shot was never fired"), Gunner->LastLongShotFired == nullptr);
+	TestTrue(TEXT("AND THE ENEMY THE BOLT HIT IS HURT BY IT"), Struck.Health() < AfterTheBolt);
 	return true;
 }
 
@@ -4023,7 +4262,9 @@ bool FCataclysmShippedMachinesStandTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestTrue(TEXT("control: whose life span is 5 seconds"), FMath::IsNearlyEqual(Fleeting->GetLifeSpan(), 5.0f, 0.1f));
+	// AND WHAT IT NEEDS TO UNFOLD, because its time begins when it stands (ruled 2026-12-23).
+	const float Unfolds = ACataclysmMinion::SecondsToRise(TEXT("BoltTurret"));
+	TestEqual(TEXT("control: whose life span is 5 seconds once it stands"), Fleeting->GetLifeSpan(), 5.0f + Unfolds, 0.1f);
 
 	CataclysmTestWorld::RunClock(World, 6.0f);
 	TestFalse(TEXT("control: after 6 seconds it is gone"), IsValid(Fleeting) && !Fleeting->IsActorBeingDestroyed());

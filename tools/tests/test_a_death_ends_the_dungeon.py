@@ -60,10 +60,9 @@ def position_of(code: str, call: str, where: str) -> int:
 
 
 def test_a_death_resolves_then_leaves_then_charges() -> None:
-    """The ruled order, in the one function that does all three."""
-    code = code_of(read(GAME_MODE),
-                   "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
-    where = "ACataclysmDungeonGameMode::EndTheDungeonForADeath"
+    """The ruled order, in the one function that does all three: a death's and a lost supply wagon's since 2026-12-23."""
+    code = code_of(read(GAME_MODE), "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(")
+    where = "ACataclysmDungeonGameMode::EndTheWalkAsLost"
 
     resolve = position_of(code, "->ResolveDungeonOnDeath(", where)
     leave = position_of(code, "LeaveEmpireDungeon();", where)
@@ -76,8 +75,10 @@ def test_a_death_resolves_then_leaves_then_charges() -> None:
         "A death charges its days before the dungeon is left. The dungeon being "
         "stood in is the one timer that does not count down, so the days would "
         "pass with that timer stopped.")
-    assert "->DeathDayCost()" in code, (
-        "The days a death costs are no longer read from the run's lethality mode.")
+    assert "bADeath ? Run->DeathDayCost() : 0;" in code, (
+        "The days a death costs are no longer read from the run's lethality mode, or a lost wagon is charged them.")
+    kept = position_of(code, "Run->NoteDeath(", where)
+    assert code[:kept].rstrip().endswith("if (bADeath)\n\t{"), "a lost supply wagon is kept as the player's death"
 
 
 def test_the_playtest_switch_defaults_to_the_designed_behaviour() -> None:
@@ -97,7 +98,7 @@ def test_the_playtest_switch_defaults_to_the_designed_behaviour() -> None:
     code = code_of(text, "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
     where = "ACataclysmDungeonGameMode::EndTheDungeonForADeath"
     switch = position_of(code, "CVarDeathKeepsThePlayerInTheDungeon", where)
-    assert switch < position_of(code, "->ResolveDungeonOnDeath(", where), (
+    assert switch < position_of(code, "return EndTheWalkAsLost(*Run, /*bADeath=*/true);", where), (
         "The playtest switch is read after the dungeon has already resolved.")
 
 
@@ -125,27 +126,27 @@ def test_the_dungeon_is_ended_when_the_character_stands_back_up() -> None:
         "may be a step of one of the floor rules that leaving a dungeon empties.")
 
 
-def test_the_empire_asks_the_kind_before_it_resolves_and_refills_the_timer_after() -> None:
-    """A death never reaches the relocation, and the old days cannot resolve it twice."""
+def test_the_empire_asks_the_kind_and_refills_the_timer_before_it_resolves() -> None:
+    """Exactly what the clock does before a timer that ran out is acted on."""
     code = code_of(read(EMPIRE_RUN),
                    "FCataclysmDayReport UCataclysmEmpireRun::ResolveDungeonOnDeath(")
     where = "UCataclysmEmpireRun::ResolveDungeonOnDeath"
 
-    kind = position_of(code, "!Dungeon->Resolves()", where)
-    resolve = position_of(code, "ResolveDungeon(DungeonId, Report);", where)
+    kind = position_of(code, "!Dungeon->ResolvesOnDeath()", where)
+    counted = position_of(code, "++Timer->TimesResolved;", where)
     refill = position_of(code, "Timer->DaysUntilResolve = Timer->ResolveDays;", where)
+    resolve = position_of(code, "ResolveDungeon(DungeonId, Report);", where)
 
-    assert kind < resolve, (
-        "ResolveDungeonOnDeath calls ResolveDungeon before asking whether the "
-        "dungeon is a kind that resolves. For a Quest dungeon that call runs the "
-        "relocation, which belongs to its timer running out and not to a death.")
-    assert resolve < refill, (
-        "ResolveDungeonOnDeath refills the timer before the resolve. A resolve "
-        "that fells the city removes the dungeon, and its timer must be looked "
-        "for afterwards.")
+    assert kind < min(counted, refill), (
+        "ResolveDungeonOnDeath moves the timer before asking whether a death "
+        "resolves this kind of dungeon.")
+    assert max(counted, refill) < resolve, (
+        "ResolveDungeonOnDeath resolves before the timer is counted and full. A "
+        "Hollow's hit is sized by how often its timer has resolved, and the "
+        "clock counts it first.")
     assert "RelocateQuestDungeon" not in code, (
-        "ResolveDungeonOnDeath relocates a Quest dungeon. A death does not touch "
-        "its relocation clock.")
+        "ResolveDungeonOnDeath relocates a Quest dungeon itself. ResolveDungeon "
+        "does that, as at its timer.")
 
 
 def test_the_design_document_says_what_dying_in_a_quest_dungeon_does() -> None:
@@ -155,7 +156,10 @@ def test_the_design_document_says_what_dying_in_a_quest_dungeon_does() -> None:
     assert "what dying in one does is undecided" not in design, (
         "docs/Cataclysm_GDD_v2.md still says what dying in a Quest dungeon or a "
         "Dungeon City does is undecided. It was decided on 2026-10-09 and built.")
-    assert ("dying in a Quest dungeon or a Dungeon City costs the same days"
-            in design), (
-        "docs/Cataclysm_GDD_v2.md no longer says dying in a Quest dungeon or a "
-        "Dungeon City costs the same days. That is what the game mode does.")
+    assert "**Dying in a Quest dungeon resolves it too" in design, (
+        "docs/Cataclysm_GDD_v2.md no longer says dying in a Quest dungeon "
+        "resolves it. The owner ruled it on 2026-12-23 and the game does it.")
+    assert ("Dying in a Dungeon City, which has no timer, costs the same days "
+            "and resolves nothing" in design), (
+        "docs/Cataclysm_GDD_v2.md no longer says what dying in a Dungeon City "
+        "costs. That is what the game mode does.")

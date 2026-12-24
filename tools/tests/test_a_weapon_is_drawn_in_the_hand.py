@@ -32,6 +32,7 @@ under test. Somebody has to look.
 from __future__ import annotations
 
 import csv
+import math
 import pathlib
 import re
 
@@ -307,6 +308,15 @@ GRIPS = {
     "Weapon_Warhammer": (-19.0, 0.0),
 }
 
+#: The rows chosen from PICTURES of the character holding them, 2026-12-23, issue #1131: all six fields, in the order of
+#: `GRIP_FIELDS`. The owner: "my character holds the 1h crossbow by the neck instead of correctly by the handle."
+LAID = {
+    "Weapon_Crossbow": (18.0, 0.0, 0.0, -90.0, -90.0, 0.0),
+    "Weapon_Two_Handed_Crossbow": (18.0, 0.0, 0.0, -90.0, -90.0, 0.0),
+    "Weapon_Shield": (-8.0, -4.0, -8.0, -45.8, -163.4, 82.3),
+    "Weapon_Spear": (0.0, 0.0, 90.0, 0.0, 0.0, 0.0),
+}
+
 GRIP_FIELDS = ("GripX", "GripY", "GripZ", "GripPitch", "GripYaw", "GripRoll")
 
 
@@ -323,19 +333,47 @@ def test_each_corrected_row_holds_its_measured_grip_and_every_other_its_origin()
             grip_z, roll = GRIPS[row["Name"]]
             assert values == {"GripX": 0.0, "GripY": 0.0, "GripZ": grip_z, "GripPitch": 0.0, "GripYaw": 0.0,
                               "GripRoll": roll}, (row["Name"], values)
+        elif row["Name"] in LAID:
+            assert tuple(values[field] for field in GRIP_FIELDS) == LAID[row["Name"]], (row["Name"], values)
         else:
             assert all(value == 0.0 for value in values.values()), (row["Name"], values)
-    assert set(GRIPS) <= set(seen)
+    assert set(GRIPS) | set(LAID) <= set(seen)
     assert seen["Weapon_Greatsword"]["GripRoll"] == 180.0
+
+
+def test_a_crossbow_points_where_a_blade_points_with_its_bow_level():
+    """Its bow is at the mesh's -X and its trigger under +Z's far side, seen in the pictures. A blade points along the hand's +Z,
+    so -X goes there; and the mesh's top goes to the hand's -Y, which is up while the character stands."""
+    for name in ("Weapon_Crossbow", "Weapon_Two_Handed_Crossbow"):
+        row = next(r for r in rows(WEAPON_MESHES) if r["Name"] == name)
+        pitch, yaw, roll = (math.radians(float(row[f])) for f in ("GripPitch", "GripYaw", "GripRoll"))
+        # The first and the third row of the engine's `FRotationMatrix`: where the mesh's X and Z go.
+        x = (math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch))
+        z = (-(math.cos(roll) * math.sin(pitch) * math.cos(yaw) + math.sin(roll) * math.sin(yaw)),
+             math.cos(yaw) * math.sin(roll) - math.cos(roll) * math.sin(pitch) * math.sin(yaw), math.cos(roll) * math.cos(pitch))
+        assert [-value for value in x] == pytest.approx([0, 0, 1], abs=1e-6), name
+        assert z == pytest.approx((0, -1, 0), abs=1e-6), name
+
+
+def test_the_one_handed_crossbow_is_smaller_than_its_mesh():
+    """The owner: "The crossbow should probably also be smaller." 0.6 of the mesh's 89 cm is 53."""
+    scales = {row["Name"]: float(row["Scale"]) for row in rows(WEAPON_MESHES)}
+    assert scales["Weapon_Crossbow"] == 0.6
 
 
 def test_the_workbook_holds_the_grips_the_script_writes():
     import sys
     sys.path.insert(0, str(REPO_ROOT / "tools"))
     import apply_weapon_grips_2026_11_27 as script
+    import openpyxl
 
-    workbook = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
-    assert script.apply(workbook, check_only=True) == ["every grip is already written; nothing written"]
+    # ITS OWN FOUR ROWS. The rows of `LAID` were nought when it ran, and it refuses a sheet in which they are not.
+    book = openpyxl.load_workbook(REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx", read_only=True, data_only=True)
+    sheet = list(book["Weapon Meshes"].iter_rows(values_only=True))
+    book.close()
+    first = sheet[0].index("Grip X")
+    held = {row[0]: tuple(row[first:first + 6]) for row in sheet[1:]}
+    assert {name: held[name] for name in script.GRIPS} == {name: tuple(grip) for name, grip in script.GRIPS.items()}
     assert {name: (grip[2], grip[5]) for name, grip in script.GRIPS.items()} == {
         name.removeprefix("Weapon_"): grip for name, grip in GRIPS.items()}
 

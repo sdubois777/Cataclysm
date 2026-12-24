@@ -3178,6 +3178,14 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 						continue;
 					}
 
+					// AND SO IS A HOLLOW, the Void's, since 2026-12-23.
+					if (Dungeon.IsHollow())
+					{
+						TestEqual(TEXT("a landed Hollow is four floors"), Dungeon.Floors,
+								  UCataclysmSurgeScheduler::HollowFloors);
+						continue;
+					}
+
 					TestTrue(FString::Printf(
 						TEXT("landed Quest dungeon %d is %d floors, inside %d "
 							 "to %d"), Dungeon.DungeonId, Dungeon.Floors,
@@ -4470,8 +4478,13 @@ bool FCataclysmSurgeQuestSubTypeStreamTest::RunTest(const FString& Parameters)
 			else
 			{
 				TestEqual(TEXT("on the same city"), B.CityId, A.CityId);
-				TestEqual(TEXT("at the same depth"), B.Floors, A.Floors);
-				TestEqual(TEXT("with the same timer"), B.ResolveDays, A.ResolveDays);
+				// A HOLLOW KEEPS ITS CITY AND HAS FOUR FLOORS WITH THEIR TIMER, since 2026-12-23.
+				TestEqual(TEXT("at the same depth"), B.Floors,
+						  B.IsHollow() ? UCataclysmSurgeScheduler::HollowFloors : A.Floors);
+				if (!B.IsHollow())
+				{
+					TestEqual(TEXT("with the same timer"), B.ResolveDays, A.ResolveDays);
+				}
 			}
 
 			TestEqual(TEXT("a wave with no callback stamps nobody"),
@@ -4964,19 +4977,21 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 			TestEqual(TEXT("on the same city"), B.CityId, A.CityId);
 			TestEqual(TEXT("of the same kind"),
 					  static_cast<int32>(B.Type), static_cast<int32>(A.Type));
-			TestEqual(TEXT("at the same depth"), B.Floors, A.Floors);
-			TestEqual(TEXT("with the same timer"), B.ResolveDays, A.ResolveDays);
 			// A QUEST DUNGEON THE VOID SENDS IS A HOLLOW, since 2026-10-22, and
 			// the same dungeon sent by nobody rolls; ruled by the coordinating
-			// session that day. Every other dungeon's sub-type is compared.
+			// session that day. IT HAS FOUR FLOORS, since 2026-12-23. Every other
+			// dungeon's depth, timer and sub-type are compared.
 			if (B.Type == ECataclysmDungeonType::Quest)
 			{
+				TestEqual(TEXT("a Hollow has its four floors"), B.Floors, UCataclysmSurgeScheduler::HollowFloors);
 				TestEqual(TEXT("a Quest dungeon the Void sends is a Hollow"),
 						  static_cast<int32>(B.SubType),
 						  static_cast<int32>(ECataclysmDungeonSubType::Hollow));
 			}
 			else
 			{
+				TestEqual(TEXT("at the same depth"), B.Floors, A.Floors);
+				TestEqual(TEXT("with the same timer"), B.ResolveDays, A.ResolveDays);
 				TestEqual(TEXT("and the same sub-type"),
 						  static_cast<int32>(B.SubType), static_cast<int32>(A.SubType));
 			}
@@ -5139,14 +5154,14 @@ bool FCataclysmSurgeVoidPullTest::RunTest(const FString& Parameters)
 //
 // The owner, 2026-10-16, on the Void's Quest dungeons, verbatim: "So, maybe
 // Hollow works, but we shouldn't just flat out erase a city if they player
-// can't get to it in time." `Simulation.hollow_floor_minimum`,
-// `_hollow_stacks_for` and `hollow_hit_stacks` are the originals, and
+// can't get to it in time." Four floors and a hit of 1, 2, then 3 stacks since
+// 2026-12-23. `Simulation.hollow_hit_stacks` is the original, and
 // `tools/tests/test_the_hollow_in_the_model_and_in_the_game.py` compares the
-// game's arithmetic with them for every depth. These check the dungeon's own
+// game's arithmetic with it for every hit. These check the dungeon's own
 // answers, worked out by hand.
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeVoidQuestIsHollowTest,
-	"Cataclysm.Surge.TheVoidsQuestDungeonIsAHollowThatRemembersItsNaturalFloors",
+	"Cataclysm.Surge.TheVoidsQuestDungeonIsAHollowOfFourFloorsWhateverTheUpgradesAdd",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
@@ -5158,7 +5173,8 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 	UCataclysmEmpireMap* Map = MakeMap();
 
 	// TWO OUTPOSTS, ONE OF WHICH MAKES ITS DUNGEONS FIVE FLOORS DEEPER, so the
-	// floors an upgrade added are seen to be left out of `HollowFrom`.
+	// upgrade is seen to add none to a Hollow. A second one makes dungeons
+	// quicker to walk, which a Hollow's walk does follow.
 	const TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 2);
 	if (!TestEqual(TEXT("set-up: two Outposts were found"), Rim.Num(), 2))
 	{
@@ -5167,6 +5183,8 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 
 	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
 
+	const float Four = UCataclysmDayClock::ResolveDaysFor(UCataclysmSurgeScheduler::HollowFloors);
+	const float Jitter = UCataclysmSurgeScheduler::ResolveJitter;
 	TArray<ECataclysmType> Senders = UCataclysmRoster::All();
 	Senders.Add(ECataclysmType::None);
 
@@ -5203,20 +5221,20 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 								  static_cast<int32>(Made.SubType),
 								  static_cast<int32>(ECataclysmDungeonSubType::Hollow));
 						TestTrue(TEXT("and answers that it is one"), Made.IsHollow());
-						TestEqual(TEXT("it was made with its natural floors"),
-								  Made.HollowFrom, Made.Floors - Made.UpgradeFloors);
-						TestEqual(TEXT("which leave out what the city's upgrade added"),
-								  Made.UpgradeFloors, CityId == Rim[1] ? 5 : 0);
-						TestEqual(TEXT("and it is as deep as nobody's Quest dungeon from the same draws"),
-								  Made.Floors, Nobody.Floors);
-						TestEqual(TEXT("with the same timer"),
-								  Made.ResolveDays, Nobody.ResolveDays);
+						TestEqual(TEXT("**it has four floors**"), Made.Floors, 4);
+						TestEqual(TEXT("none of them from the city's upgrade"), Made.UpgradeFloors, 0);
+						TestEqual(TEXT("CONTROL: which gives nobody's its five"),
+								  Nobody.UpgradeFloors, CityId == Rim[1] ? 5 : 0);
+						TestEqual(TEXT("a walk of four days"), Made.WalkDays, 4.0f, 0.001f);
+						TestTrue(TEXT("and the timer of four floors"),
+								 Made.ResolveDays >= UCataclysmDayClock::WholeDays(Four * (1.0f - Jitter))
+								 && Made.ResolveDays <= UCataclysmDayClock::WholeDays(Four * (1.0f + Jitter)));
+						TestEqual(TEXT("and it took the draws nobody's Quest dungeon takes"),
+								  Stream.GetCurrentSeed(), Plain.GetCurrentSeed());
 					}
 					else
 					{
 						++Others;
-						TestEqual(TEXT("CONTROL: no other dungeon remembers a depth"),
-								  Made.HollowFrom, 0);
 						TestFalse(TEXT("CONTROL: and none is a Hollow"), Made.IsHollow());
 					}
 				}
@@ -5230,95 +5248,25 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeHollowMinimumTest,
-	"Cataclysm.Surge.AHollowShrinksToHalfItsNaturalFloorsRoundedUp",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSurgeHollowMinimumTest::RunTest(const FString& Parameters)
-{
-	auto Hollow = [](int32 MadeWith, int32 Floors, int32 UpgradeFloors)
-	{
-		FCataclysmDungeon Dungeon;
-		Dungeon.Type = ECataclysmDungeonType::Quest;
-		Dungeon.SubType = ECataclysmDungeonSubType::Hollow;
-		Dungeon.Cataclysm = ECataclysmType::Void;
-		Dungeon.HollowFrom = MadeWith;
-		Dungeon.Floors = Floors;
-		Dungeon.UpgradeFloors = UpgradeFloors;
-		return Dungeon;
-	};
-
-	// `max(1, ceil(made with x 0.5))`, worked out by hand.
-	TestEqual(TEXT("one made with 1 floor stops at 1"), Hollow(1, 1, 0).HollowMinimum(), 1);
-	TestEqual(TEXT("one made with 2 stops at 1"), Hollow(2, 2, 0).HollowMinimum(), 1);
-	TestEqual(TEXT("one made with 3 stops at 2, half rounded up"), Hollow(3, 3, 0).HollowMinimum(), 2);
-	TestEqual(TEXT("one made with 20 stops at 10"), Hollow(20, 20, 0).HollowMinimum(), 10);
-	TestEqual(TEXT("one made with 21 stops at 11"), Hollow(21, 21, 0).HollowMinimum(), 11);
-
-	// HOW FAR IT HAS LEFT TO GO.
-	TestEqual(TEXT("one made with 20 and still at 20 has 10 to lose"),
-			  Hollow(20, 20, 0).HollowFloorsLeftToLose(), 10);
-	TestEqual(TEXT("at 14 it has 4"), Hollow(20, 14, 0).HollowFloorsLeftToLose(), 4);
-	TestEqual(TEXT("at 10 it has none"), Hollow(20, 10, 0).HollowFloorsLeftToLose(), 0);
-	TestEqual(TEXT("one made with 1 cannot shrink"), Hollow(1, 1, 0).HollowFloorsLeftToLose(), 0);
-
-	// BY THE NATURAL FLOORS, AND NEVER DOWN TO NONE. An upgrade that added 3
-	// leaves 17 floors of which 14 are natural, so it stops at 13. One that
-	// took 15 off leaves 5 floors with all 20 natural: it would lose 10 by its
-	// natural floors, and loses 4, stopping at one.
-	TestEqual(TEXT("17 floors of which 3 an upgrade added have 4 to lose"),
-			  Hollow(20, 17, 3).HollowFloorsLeftToLose(), 4);
-	TestEqual(TEXT("5 floors after an upgrade took 15 have 4 to lose, never reaching nought"),
-			  Hollow(20, 5, -15).HollowFloorsLeftToLose(), 4);
-
-	// THE CONTROLS: THE SUB-TYPE DECIDES, AND A HOLLOW NOBODY GAVE A DEPTH TO
-	// KEEPS ITS FLOORS.
-	FCataclysmDungeon Horde = Hollow(20, 20, 0);
-	Horde.SubType = ECataclysmDungeonSubType::Horde;
-	TestEqual(TEXT("CONTROL: a Horde carrying the same figures has nothing to lose"),
-			  Horde.HollowFloorsLeftToLose(), 0);
-	TestEqual(TEXT("CONTROL: a Hollow made with nought has nothing to lose"),
-			  Hollow(0, 20, 0).HollowFloorsLeftToLose(), 0);
-
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeHollowStacksTest,
-	"Cataclysm.Surge.AHollowsHitAddsOneAtFullDepthRisingToThreeAtItsMinimum",
+	"Cataclysm.Surge.AHollowsHitsAddOneThenTwoThenThree",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSurgeHollowStacksTest::RunTest(const FString& Parameters)
 {
-	auto StacksAt = [](int32 MadeWith, int32 Natural)
+	FCataclysmDungeon Hollow;
+	Hollow.Type = ECataclysmDungeonType::Quest;
+	Hollow.SubType = ECataclysmDungeonSubType::Hollow;
+	Hollow.Cataclysm = ECataclysmType::Void;
+	Hollow.Floors = 4;
+
+	const int32 Expected[] = { 1, 2, 3, 3, 3 };
+	for (int32 Hit = 1; Hit <= 5; ++Hit)
 	{
-		FCataclysmDungeon Dungeon;
-		Dungeon.Type = ECataclysmDungeonType::Quest;
-		Dungeon.SubType = ECataclysmDungeonSubType::Hollow;
-		Dungeon.HollowFrom = MadeWith;
-		Dungeon.Floors = Natural;
-		return Dungeon.HollowStacksOnto(0);
-	};
-
-	// `1 + 2 x lost / span`, rounded half up, worked out by hand. Made with 20
-	// it stops at 10, so the span is 10.
-	TestEqual(TEXT("at its full 20 floors it adds 1"), StacksAt(20, 20), 1);
-	TestEqual(TEXT("at 18, 2 lost, 1.4 rounds to 1"), StacksAt(20, 18), 1);
-	TestEqual(TEXT("at 17, 3 lost, 1.6 rounds to 2"), StacksAt(20, 17), 2);
-	TestEqual(TEXT("in the middle, at 15, it adds 2"), StacksAt(20, 15), 2);
-	TestEqual(TEXT("at 12, 8 lost, 2.6 rounds to 3"), StacksAt(20, 12), 3);
-	TestEqual(TEXT("at its minimum, 10, it adds 3"), StacksAt(20, 10), 3);
-
-	// HALFWAY ROUNDS UP. Made with 8 it stops at 4, so one floor lost is 1.5.
-	TestEqual(TEXT("made with 8, one floor down, 1.5 rounds up to 2"), StacksAt(8, 7), 2);
-	TestEqual(TEXT("made with 8, three down, 2.5 rounds up to 3"), StacksAt(8, 5), 3);
-
-	// ONE THAT CANNOT SHRINK ADDS THE MOST.
-	TestEqual(TEXT("one made with 1 floor, which cannot shrink, adds 3"), StacksAt(1, 1), 3);
-
-	// AND OUTSIDE ITS RANGE IT IS HELD: deeper than it was made reads as full
-	// depth, shallower than its minimum as the minimum.
-	TestEqual(TEXT("deeper than it was made adds 1"), StacksAt(20, 25), 1);
-	TestEqual(TEXT("below its minimum adds 3"), StacksAt(20, 6), 3);
+		TestEqual(FString::Printf(TEXT("hit %d on a city with none"), Hit), Hollow.HollowStacksOnto(0, Hit),
+				  Expected[Hit - 1]);
+	}
+	TestEqual(TEXT("a hit nobody counted is read as the first"), Hollow.HollowStacksOnto(0, 0), 1);
 
 	return true;
 }
@@ -5329,12 +5277,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeHollowCapTest,
 
 bool FCataclysmSurgeHollowCapTest::RunTest(const FString& Parameters)
 {
-	// A HOLLOW AT ITS MINIMUM, WHICH ADDS 3 UNHELD.
-	FCataclysmDungeon Shrunk;
-	Shrunk.Type = ECataclysmDungeonType::Quest;
-	Shrunk.SubType = ECataclysmDungeonSubType::Hollow;
-	Shrunk.HollowFrom = 20;
-	Shrunk.Floors = 10;
+	FCataclysmDungeon Hollow;
+	Hollow.Type = ECataclysmDungeonType::Quest;
+	Hollow.SubType = ECataclysmDungeonSubType::Hollow;
+	Hollow.Floors = 4;
 
 	if (!TestEqual(TEXT("set-up: eight is the line"),
 				   UCataclysmSurgeScheduler::HollowCannotEraseBelow, 8)
@@ -5344,39 +5290,30 @@ bool FCataclysmSurgeHollowCapTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("on a city with none it adds its 3"), Shrunk.HollowStacksOnto(0), 3);
-	TestEqual(TEXT("on a city at 6 its 3 reach 9, which is allowed"), Shrunk.HollowStacksOnto(6), 3);
-	TestEqual(TEXT("on a city at 7 its 3 become 2, ending at 9"), Shrunk.HollowStacksOnto(7), 2);
+	// ITS THIRD HIT, WHICH ADDS 3 UNHELD.
+	TestEqual(TEXT("on a city at 6 its 3 reach 9, which is allowed"), Hollow.HollowStacksOnto(6, 3), 3);
+	TestEqual(TEXT("on a city at 7 its 3 become 2, ending at 9"), Hollow.HollowStacksOnto(7, 3), 2);
 
 	// AT 8 OR 9 IT IS NOT HELD, and the hit can erase.
-	TestEqual(TEXT("on a city at 8 it adds its 3"), Shrunk.HollowStacksOnto(8), 3);
-	TestEqual(TEXT("on a city at 9 it adds its 3"), Shrunk.HollowStacksOnto(9), 3);
+	TestEqual(TEXT("on a city at 8 it adds its 3"), Hollow.HollowStacksOnto(8, 3), 3);
+	TestEqual(TEXT("on a city at 9 it adds its 3"), Hollow.HollowStacksOnto(9, 3), 3);
 
 	// A HIT THAT WOULD NOT REACH TEN ANYWAY IS NOT TOUCHED.
-	FCataclysmDungeon Full = Shrunk;
-	Full.Floors = 20;
-	TestEqual(TEXT("a Hollow at full depth on a city at 7 adds its 1"), Full.HollowStacksOnto(7), 1);
+	TestEqual(TEXT("a first hit on a city at 7 adds its 1"), Hollow.HollowStacksOnto(7, 1), 1);
 
 	// NEVER BELOW NOUGHT, AND NEVER TO TEN FROM BELOW EIGHT, at every count.
 	for (int32 CityStacks = 0; CityStacks <= 12; ++CityStacks)
 	{
-		for (int32 Floors = 10; Floors <= 20; ++Floors)
+		for (int32 Hit = 1; Hit <= 5; ++Hit)
 		{
-			FCataclysmDungeon Any = Shrunk;
-			Any.Floors = Floors;
-			const int32 Added = Any.HollowStacksOnto(CityStacks);
-
-			if (Added < 0 || Added > 3
-				|| (CityStacks < 8 && CityStacks + Added >= 10))
+			const int32 Added = Hollow.HollowStacksOnto(CityStacks, Hit);
+			if (Added < 0 || Added > 3 || (CityStacks < 8 && CityStacks + Added >= 10))
 			{
-				AddError(FString::Printf(
-					TEXT("a Hollow at %d floors adds %d to a city at %d"),
-					Floors, Added, CityStacks));
+				AddError(FString::Printf(TEXT("hit %d adds %d to a city at %d"), Hit, Added, CityStacks));
 				return false;
 			}
 		}
 	}
-
 	return true;
 }
 

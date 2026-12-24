@@ -618,7 +618,7 @@ public:
 	 *   the default walk     the floors, a day each, two for a Cow Level; the walk is `EffectiveWalkDaysFor`
 	 *   the default depth    Basic and Quest: `Floors - UpgradeFloors`, the city's and the tree's floors being one net
 	 *                        figure; Fallen City: the more of its bosses and its tier's least floors; the boss dungeon:
-	 *                        its base and the floors the Basic clears added. A Hollow's own shrinking is not a removal
+	 *                        its base and the floors the Basic clears added
 	 *   floors cleared       the floor number less one
 	 *   kinds defeated       Basic, Quest and Cataclysm from their own counts; Fallen City as the clears left over
 	 *   Explorer cities      standing cities holding an upgrade whose row is in the Explorer branch

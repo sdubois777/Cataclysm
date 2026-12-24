@@ -503,22 +503,36 @@ HOOKS = {
             "UCataclysmCombatEvents::NoteCreatureBeginsAttack":
                 "announcing a creature beginning an attack, wound up or not, "
                 "which its voice begins with, issue #2817",
-            "UCataclysmCombatEvents::NoteWarning":
-                "announcing a wound-up attack that marked nothing on the "
-                "ground, which plays the cast sound, issue #2817",
             "UCataclysmEnemyModifiers::RevealForShadowStep":
                 "a creature carrying Death's Shadow Step being seen as its "
-                "ability begins, wound up or not, 2026-11-24",
-            "UCataclysmMinionThreat::NoteAttackBegun":
-                "the minion threat table hearing an attack begun at the "
-                "player or one of its minions as its wind-up starts, 2026-12-09",
+                "ability with no wind-up begins, 2026-11-24",
             "UCataclysmMadness::NoteAttackConnects":
                 "a creature's attack striking the creature itself when its stacks of madness ask for it, whether or not "
                 "the attack hit anybody (Broken Mind of the Avatar of Madness), 2026-12-22",
         },
         "questions": {
-            "UCataclysmCombatEvents::In",
             "UCataclysmCommand::AttackIntervalScaleFor",
+        },
+    },
+    # EVERY WIND-UP'S BEGINNING, the brain's own and one a rule orders. Out of `UseAbilitiesOn` since 2026-12-23.
+    "ACataclysmEnemyController::BeginTheWindUp": {
+        "file": CHARACTER / "CataclysmEnemyController.cpp",
+        "jobs": {
+            "UCataclysmCombatEvents::NoteCreatureBeginsAttack":
+                "announcing a creature beginning a wound-up attack, which "
+                "its voice begins with, issue #2817",
+            "UCataclysmCombatEvents::NoteWarning":
+                "announcing a wound-up attack that marked nothing on the "
+                "ground, which plays the cast sound, issue #2817",
+            "UCataclysmEnemyModifiers::RevealForShadowStep":
+                "a creature carrying Death's Shadow Step being seen as its "
+                "wind-up begins, 2026-11-24",
+            "UCataclysmMinionThreat::NoteAttackBegun":
+                "the minion threat table hearing an attack begun at the "
+                "player or one of its minions as its wind-up starts, 2026-12-09",
+        },
+        "questions": {
+            "UCataclysmCombatEvents::In",
         },
     },
     # A CREATURE'S OWN FRAME, WHICH NO AUTOMATION TEST TICKS. Issue #783. The
@@ -662,6 +676,8 @@ HOOKS = {
                 "what still holds the stairs, marked with an X, and the direction arrow (the owner, 2026-12-16)",
             "UCataclysmFloorMap::ProcessionToMark":
                 "Funereal Procession's coffin, which the map shows from the moment the floor begins, issue #3025",
+            "UCataclysmFloorMap::SupplyWagonToMark":
+                "Supply Lines' wagon, which the player must come back to wherever they are, 2026-12-23",
         },
         # The colours the map is drawn in, from their hex.
         "questions": {

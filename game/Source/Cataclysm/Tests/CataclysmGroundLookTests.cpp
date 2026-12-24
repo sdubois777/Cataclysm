@@ -58,7 +58,9 @@ bool FCataclysmGroundLookRowsTest::RunTest(const FString&)
 			TestTrue(*(File + TEXT(" is loaded ahead with its skill")), Ahead.Contains(File));
 		}
 	}
-	TestEqual(TEXT("four skills of the Demonic Warhammer and Death's Open Grave leave broken ground"), Breaks, 5);
+	// EACH IS IN THE PAGE OF LOOKS THE OWNER APPROVED: Unbroken's floor breaks where its skill enchantment plants the user, and Thicket's spears
+	// break out of the ground.
+	TestEqual(TEXT("four skills of the Demonic Warhammer, Unbroken, Thicket and Death's Open Grave leave broken ground"), Breaks, 7);
 	return true;
 }
 

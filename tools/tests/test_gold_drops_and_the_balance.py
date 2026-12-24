@@ -346,8 +346,9 @@ def test_the_empire_maps_status_line_shows_the_balance() -> None:  # G6
 
 @pytest.mark.parametrize("signature, before", [
     ("bool ACataclysmDungeonGameMode::ClearEmpireDungeon()", "FCataclysmPlayLoopLog::ClearLine("),
-    ("bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()", "FCataclysmPlayLoopLog::DeathLine("),
-], ids=["clear", "death"])
+    ("bool ACataclysmDungeonGameMode::EndTheWalkAsLost(", "FCataclysmPlayLoopLog::DeathLine("),
+    ("bool ACataclysmDungeonGameMode::EndTheWalkAsLost(", "FCataclysmPlayLoopLog::LostWagonLine("),
+], ids=["clear", "death", "wagon"])
 def test_a_walks_end_says_the_gold_it_picked_up(signature: str, before: str) -> None:
     walk_end = body("Dungeon/CataclysmDungeonGameMode.cpp", signature)
     said = "FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::GoldLineIn(this,"

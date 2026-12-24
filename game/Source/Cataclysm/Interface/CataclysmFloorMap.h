@@ -362,6 +362,16 @@ public:
 	static const TCHAR* ProcessionHex;
 	static constexpr float ProcessionMarkerPxAt1080 = 26.0f;
 
+	/** Where Supply Lines' wagon is, seen or not, from the moment the floor begins and until it is destroyed. */
+	static bool SupplyWagonToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition);
+
+	/** A wagon's outline as pairs of ends: its box, `SizePx` long and half as high, and a square wheel under each end. */
+	static void WagonEnds(const FVector2D& Centre, float SizePx, FVector2D OutEnds[24]);
+
+	/** The mark's colour, War's old canvas, and its size on a screen 1080 high. Judgements. */
+	static const TCHAR* SupplyWagonHex;
+	static constexpr float SupplyWagonMarkerPxAt1080 = 28.0f;
+
 	/**
 	 * Where the direction arrow is drawn: always on the square's edge, in the direction of `CellPosition` from the
 	 * player, even when it lies inside the square, because the map draws no creatures and the arrow gives a direction,
