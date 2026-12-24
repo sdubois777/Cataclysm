@@ -105,6 +105,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmRiftDuelistCharacter.h"
+#include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
@@ -15716,6 +15717,14 @@ int32 ACataclysmDungeonGameMode::TakeTheVoidlingsOff(const TCHAR* Why)
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("Voidlings: %s took %d off the player on floor %d"), Why, Off, FloorNumber);
 		VoidParasiteStacks = 0;
+		// THE BODIES DRAWN ON THE PLAYER let go. Where the count goes to nought without this, they are gone at once.
+		for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+		{
+			if (It->ClingingVoidlings)
+			{
+				It->ClingingVoidlings->LetGo();
+			}
+		}
 	}
 	return Off;
 }
@@ -17833,6 +17842,12 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 	for (ACataclysmVoidlingCharacter* Voidling : Clinging)
 	{
 		VoidParasiteStacks = Effects::VoidParasiteStacksAfterAttaching(VoidParasiteStacks);
+		// SEEN TO SPRING FROM WHERE IT STOOD, by a body that is only drawn.
+		if (Player->ClingingVoidlings && Voidling->IsInItsOwnBody())
+		{
+			Player->ClingingVoidlings->Springs(Voidling->GetMesh()->GetComponentTransform(),
+											   Voidling->GetMesh()->GetSkeletalMeshAsset());
+		}
 		Voidling->Destroy();
 		UE_LOG(LogCataclysm, Log, TEXT("Voidlings: one clings to the player on floor %d; %d cling"), FloorNumber,
 			   VoidParasiteStacks);

@@ -64,3 +64,12 @@ def test_the_reaper_does_not_stop_the_fight_it_appears_in() -> None:
 def test_a_weapon_that_comes_into_the_hand_asks_for_its_skills_files() -> None:
     slots = code(REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp")
     assert "FCataclysmSkillVisuals::LoadAhead(Looks" in slots
+
+
+def test_a_voidling_clings_without_waiting_for_the_disk():
+    """Its files are asked for when a Voidling appears, before it can reach the player."""
+    characters = REPO_ROOT / "game/Source/Cataclysm/Character"
+    clings = code(characters / "CataclysmClingingVoidlings.cpp")
+    assert not WAITS.search(clings)
+    assert "LoadOwnClip(" not in clings, "that one waits"
+    assert "LoadAhead(UCataclysmClingingVoidlings::WhatClings()" in code(characters / "CataclysmVoidlingCharacter.cpp")

@@ -292,6 +292,43 @@ Test: `Cataclysm.Terrain.`, with a guard proof.
 
 ---
 
+## 2026-12-23 — A test: a body of our own for the Voidling and five objects of the Void, made from nothing by scripts with Blender
+
+**SAID FIRST.** Normal play still shows the old body: `Cataclysm.OwnBodies` is 0. Nobody has played with the new one. **The owner saw the
+pictures and the film on 2026-12-23:** "The voidling is incredible, great job with that. One critique, the like pink looking lips can be made
+the same slimy black as the rest of the creature, it makes it look kinda odd right now." So the whole creature is black since then. Then: "one more
+thing for the voidling if you want. Make the teeth make sense and have a ton of them circling the entire inside of the mouth?" So 120 to 170 teeth
+stand in four or five closed rings down into the throat, as in a lamprey's mouth. The skeleton and the movements are still those of "Paragon: Minions"; only the body is ours. The own body has no
+voice of its own yet, because the game finds a creature's voice by the folder of its mesh.
+
+**THE OWNER'S WORDS, 2026-12-22.** "Hopefully blender works well and we can create all of our own enemy models instead of using the paragon
+packs. They're too high fidelity and too recognizable so I'd rather not use them if we don't need to." Then: "Not all paragon assets need to
+change. The ones we're using for War are pretty good and fit that theme well. And we're going for path of exile 2/d4." On packs: "if I wanted
+a pack of zombies we should be able to just generate a random pack without having to individually create models for every variant". On the
+Void: "eldritch horrors... and tentacles and a lot of eyes/teeth".
+
+**WHAT WAS MADE.** `tools/models/` holds the scripts. A creature is a formula of joined and cut shapes round the skeleton's joints, with
+eyes, teeth and tentacles set on it. The surface is made from the fine shape and drawn onto a light body of 11,000 to 12,000 triangles, one
+material and 22 bones; today's has 8,658 triangles, one material and 41 bones. One number makes one Voidling, always the same one. The
+numbers differ in eyes, teeth, tentacles, arms, legs, hump, mouth and tone, and all share one set of surface pictures. The five objects:
+a mouth in the paving, a split boulder with eyes, a column held by tentacles, an arch with teeth, a cocoon.
+
+**MEASURED**, 20 Voidlings round the player, medians of three rounds, this desktop. The game thread took 2.41 ms with today's body, 2.29 with
+the own body and 1.94 with the own body and three physics parts instead of 18. The whole frame took 4.98, 4.90 and 4.89 ms.
+
+**JUDGEMENTS**, the building session's.
+- **No bought or downloaded picture is used**, and nothing made from a pack is in the repository. The body lies in a folder git ignores,
+  because its file holds the pack's skeleton.
+- **The mouth opens and closes by the head's bone**, and the tentacles sway in the material. Neither needs a new bone or a new clip.
+- **Violet light is kept for the eyes and the throat.** Red stays the colour of a warning on the ground.
+- **One arm and one leg are always clearly the heavier**, because two alike read as a person.
+- **The builds of a pack are spread evenly and not drawn at random.** Two random draws came out nearly the same; a test found it.
+- **Three physics parts are measured and not switched on.** That changes what an explosion touches, and belongs to its own change.
+- **For the film alone no Voidling clings to the player** (`bNoneClings`, not in a shipping build). In play it clings within 1.5 m and is
+  gone, so its strike is seen mostly against minions.
+
+---
+
 ## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are

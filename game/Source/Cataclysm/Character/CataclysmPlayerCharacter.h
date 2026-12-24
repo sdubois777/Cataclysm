@@ -1029,6 +1029,10 @@ public:
 	 */
 	static float AttackClipPlayRate(float ClipSeconds, float SwingSeconds, float UseTime);
 
+	/** Draws the voidlings the player carries on the player's body. It changes no rule. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm")
+	TObjectPtr<class UCataclysmClingingVoidlings> ClingingVoidlings;
+
 protected:
 	virtual void InitAbilityActorInfo() override;
 

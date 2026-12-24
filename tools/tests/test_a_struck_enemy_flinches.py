@@ -204,7 +204,9 @@ def named_clips(creature: str) -> tuple[str, list[str]]:
     """The folder and the four names a creature passes to `SetHitReactionClipsIn`."""
     text = read(cpp_of(creature))
     code = without_comments(text)
-    found = re.search(r"SetHitReactionClipsIn\(\s*(.*?)\)\s*;", code, flags=re.DOTALL)
+    # THE CONSTRUCTOR'S, the body worn in play: a Voidling put into a body of its own names that body's clips besides.
+    made = code.find(f"ACataclysm{creature}Character::ACataclysm{creature}Character(")
+    found = re.compile(r"SetHitReactionClipsIn\(\s*(.*?)\)\s*;", re.DOTALL).search(code, max(made, 0))
     assert found, (
         f"Cataclysm{creature}Character.cpp never calls SetHitReactionClipsIn, so "
         f"the creature names no hit-reaction clips and never flinches. Issue #745.")
