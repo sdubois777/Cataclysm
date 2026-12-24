@@ -67,9 +67,10 @@ namespace CataclysmFrameBenchmark
 	/**
 	 * `-CataclysmBenchmarkChangeTo=Demonic_Dagger` puts that weapon into the hand on this frame, in the middle of the
 	 * fight, and `-CataclysmBenchmarkRest=<frames>` leaves its skills alone for so long afterwards. For what a change of
-	 * weapon costs and for whether the first use of its skills stops the game. The frame is measured and on a key beat.
+	 * weapon costs and for whether the first use of its skills stops the game. The frame is measured and is one
+	 * the skill keys go down in, as it was before they were moved half a second.
 	 */
-	constexpr int32 ChangeFrame = WarmUpFrames + 600;
+	constexpr int32 ChangeFrame = WarmUpFrames + 600 + FirstKeyFrame;
 
 	/** Whether the player strikes on `Frame`, when the weapon changes and `RestFrames` follow. */
 	CATACLYSM_API bool StrikesOn(int32 Frame, bool bChanges, int32 RestFrames);

@@ -131,7 +131,8 @@ bool FCataclysmFrameBenchmarkKeys::RunTest(const FString& Parameters)
 		}
 	}
 
-	TestEqual(TEXT("a weapon changes on a key beat"), ChangeFrame % FramesPerKeyBeat, 0);
+	TestTrue(TEXT("a weapon changes in a frame the keys go down in"),
+			 IsKeyDown(ECataclysmAbilitySlot::Heavy, ChangeFrame) && !IsKeyDown(ECataclysmAbilitySlot::Heavy, ChangeFrame - 1));
 	TestTrue(TEXT("without a change the player always strikes"), StrikesOn(ChangeFrame, false, 240));
 	TestTrue(TEXT("and strikes before one"), StrikesOn(ChangeFrame - 1, true, 240));
 	TestFalse(TEXT("rests from the change"), StrikesOn(ChangeFrame, true, 240));
