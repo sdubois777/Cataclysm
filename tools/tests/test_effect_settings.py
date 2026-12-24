@@ -9,14 +9,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("effect_settings", ROOT / "tools" / "effect_settings.py")
 SETTINGS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SETTINGS)
-#: MADE BEFORE THEIR SETTINGS WERE CHANGED, on 2026-12-23. When they are made again, record them and take them out here.
-MADE_AGAIN_LATER = ["NS_Death_Blood", "NS_Death_Breath", "NS_Death_Burst", "NS_Death_Earth", "NS_Death_Poison", "NS_Death_Rime_Off"]
+#: HOW MANY WERE MADE BEFORE THE MARKS BEGAN (`null` in the file), counted when the looks of the four Cataclysms came together. IT ONLY GETS LOWER: an effect
+#: that is made again gets its mark by itself, and this number follows.
+WITHOUT_A_MARK = 116
 
 
 def test_no_made_effect_is_older_than_its_settings():
     older, unknown = SETTINGS.judged(SETTINGS.settings())
     assert not older, "delete these files with `python tools/effect_settings.py delete-older` and make them again"
-    assert unknown == MADE_AGAIN_LATER
+    listed = sorted(name for name, one in SETTINGS.recorded().items() if one is None)
+    assert unknown == listed, "an effect made without the shared `build()`: compare its settings and `python tools/effect_settings.py record` it, or make it again"
+    assert len(listed) <= WITHOUT_A_MARK, "the list of those made before the marks only gets shorter"
     assert set(SETTINGS.recorded()) <= set(SETTINGS.settings()), "a mark of an effect that no script makes"
 
 
@@ -25,6 +28,8 @@ def test_a_changed_number_makes_a_made_effect_older(tmp_path):
     (tmp_path / "NS_One.uasset").touch()
     assert SETTINGS.judged({"NS_One": old, "NS_Not_Made": old}, tmp_path, made) == ([], ["NS_One"])
     assert not SETTINGS.is_older("NS_One", new, made), "nobody knows what it was made from"
+    made.write_text('{"NS_One": null}', encoding="utf-8")
+    assert SETTINGS.judged({"NS_One": new}, tmp_path, made) == ([], ["NS_One"]) and not SETTINGS.is_older("NS_One", new, made), "made before the marks began"
     SETTINGS.record({"NS_One": SETTINGS.mark(old)}, made)
     assert SETTINGS.judged({"NS_One": old}, tmp_path, made) == ([], []) and not SETTINGS.is_older("NS_One", old, made)
     assert SETTINGS.judged({"NS_One": new}, tmp_path, made) == (["NS_One"], []) and SETTINGS.is_older("NS_One", new, made)

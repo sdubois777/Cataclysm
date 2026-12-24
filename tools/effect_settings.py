@@ -8,6 +8,10 @@ WHY. `build()` in `tools/generate_skill_effects.py` leaves out every effect whos
 and kept their old files, and nobody was told (found on 2026-12-23). Now `build()` writes the mark of the settings beside the name of each effect it makes
 (`MADE`), and refuses to go on when a file is older than its settings. `tools/tests/test_effect_settings.py` says it on GitHub too.
 
+AN EFFECT WITHOUT A MARK, `null` in that file, was made before the marks began. Nobody knows from which settings, and none is given a mark for having a
+file: it gets one when it is made again, or when somebody has compared its settings and writes `record`. That list was written once, on 2026-12-24, when the
+looks of the four Cataclysms came together, and only gets shorter.
+
 WHAT THE MARK COVERS: the emitters of the effect, as the scripts state them. Not the materials, and not the code that turns settings into an effect.
 
 Pure Python, because the tests and the editor both use it. Only the command line loads the scripts with the settings, with nothing behind `unreal`.
@@ -52,13 +56,14 @@ def when_windows_lets(do: Callable[[], Any]) -> Any:
             time.sleep(0.01)
 
 
-def recorded(made: pathlib.Path = MADE) -> dict[str, str]:
+def recorded(made: pathlib.Path = MADE) -> dict[str, str | None]:
+    """The mark of each effect, and None for one that was made before the marks began."""
     return json.loads(when_windows_lets(lambda: made.read_text(encoding="utf-8"))) if made.is_file() else {}
 
 
 def is_older(name: str, emitters: Mapping, made: pathlib.Path = MADE) -> bool:
     """Whether its file was made from other settings than these. False for one that nobody recorded: then nobody knows."""
-    return recorded(made).get(name, mark(emitters)) != mark(emitters)
+    return recorded(made).get(name) not in (None, mark(emitters))
 
 
 @contextlib.contextmanager
@@ -103,7 +108,7 @@ def judged(systems: Mapping[str, Mapping], files: pathlib.Path = FILES, made: pa
     """The made effects that are older than their settings, and those that nobody recorded."""
     there = [name for name in systems if (files / f"{name}.uasset").is_file()]
     marks = recorded(made)
-    return (sorted(name for name in there if name in marks and marks[name] != mark(systems[name])), sorted(name for name in there if name not in marks))
+    return (sorted(name for name in there if marks.get(name) not in (None, mark(systems[name]))), sorted(name for name in there if marks.get(name) is None))
 
 
 def main(words: Iterable[str]) -> int:
