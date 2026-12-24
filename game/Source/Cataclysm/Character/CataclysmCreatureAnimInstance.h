@@ -132,6 +132,20 @@ public:
 	/** Takes what `HoldOver` laid over it off again, within `BlendSeconds`. */
 	static void LetGo(USkeletalMeshComponent* Mesh, float BlendSeconds);
 
+	/**
+	 * Lays over what plays, once, how `Clip` moves away from its own first moment: only on `FromBone` and what hangs from it, and
+	 * only the turning of the bones. The loop runs on under it, so one that walks walks on. For a flinch. How long it lasts, or 0
+	 * on a mesh without this instance.
+	 */
+	static float JoltOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, FName FromBone);
+
+	/** Lets what `JoltOver` laid over it go, within `JoltStopsInSeconds`. */
+	static void StopJolt(USkeletalMeshComponent* Mesh);
+	static constexpr float JoltStopsInSeconds = 0.05f;
+
+	/** Whether a one-shot plays, its blending out included. */
+	static bool PlaysAOneShot(const USkeletalMeshComponent* Mesh);
+
 	/** The clip laid over everything, or null when none is held; one that is only fading out is not held. */
 	UAnimSequence* GetHeldClip() const { return bHeld ? HeldClip : nullptr; }
 
@@ -191,6 +205,14 @@ private:
 
 	bool bHeld = false;
 	float HeldBlendSeconds = DefaultBlendSeconds;
+
+	/** See `JoltOver`. The requests are counted as those of the loop are. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> JoltClip;
+
+	FName JoltFromBone;
+	int32 JoltRequests = 0;
+	bool bJoltStops = false;
 
 	/** Copied back from the proxy after each update, for tests and the log. */
 	float HeldShareNow = 0.0f;

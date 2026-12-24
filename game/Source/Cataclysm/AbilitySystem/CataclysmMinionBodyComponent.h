@@ -56,6 +56,10 @@ public:
 	/** How long the first blow's clip takes to blend in at its strike. */
 	static constexpr float FirstStrikeBlendSeconds = 0.1f;
 
+	/** At most one blow in so many seconds shakes it, and from which bone on. */
+	static constexpr double FlinchesEverySeconds = 1.5;
+	static const FName FlinchesFromBone;
+
 	/** How often it asks again for files still on their way, and how many times before the cone stays. */
 	static constexpr float AskAgainSeconds = 0.25f;
 	static constexpr int32 AsksAtMost = 40;
@@ -86,6 +90,11 @@ public:
 	static void Armed(const ACataclysmMinion& Minion, bool bArmed);
 	/** It attacks `Target` now, which may be null. */
 	static void Strikes(const ACataclysmMinion& Minion, const AActor* Target);
+	/**
+	 * A blow has struck it, and not a tick of damage over time: its trunk and arms are jolted while its legs go on. False, and nothing
+	 * is shown, for one whose body has no such movement, one that rises or strikes, one that is stunned or dead, and too soon after the last.
+	 */
+	static bool Flinches(const ACataclysmMinion& Minion);
 	/** A bolt it has just fired is drawn from where its body throws it. The bolt itself is left as it is. */
 	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
 	/** A trap goes off, set off by `Enemy`, which may be null. */
@@ -123,6 +132,8 @@ public:
 	bool HasEnded() const { return bEnded; }
 	/** When the clip that plays strikes, in the world's seconds, or below nought. */
 	double StrikesAt() const { return ClipStrikesAt; }
+	/** When a blow last shook it, in the world's seconds, or below nought. */
+	double LastFlinchedAt() const { return FlinchedAt; }
 
 private:
 	static UCataclysmMinionBodyComponent* MakeOn(AActor& Owner, float Yaw, UPrimitiveComponent* InsteadOf);
@@ -209,6 +220,7 @@ private:
 	int32 Asks = 0;
 
 	double ClipStrikesAt = FCataclysmBodyPose::Never;
+	double FlinchedAt = FCataclysmBodyPose::Never;
 
 	FTimerHandle AskAgain;
 	FTimerHandle Stepping;

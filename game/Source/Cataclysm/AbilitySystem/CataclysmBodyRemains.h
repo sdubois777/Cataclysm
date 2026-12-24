@@ -25,7 +25,8 @@ class CATACLYSM_API ACataclysmBodyRemains : public AActor
 public:
 	/** The oldest goes when one more comes. */
 	static constexpr int32 MostAtOnce = 12;
-	static constexpr float MostSeconds = 1.0f;
+	/** LONG ENOUGH FOR A HEAP OF BONES to lie for a second and sink: the longest is the Bone Reaper's, 2.3 seconds. */
+	static constexpr float MostSeconds = 2.5f;
 
 	/** How long a body that explodes is drawn together before it is gone. */
 	static constexpr float DrawnTogetherSeconds = 0.12f;

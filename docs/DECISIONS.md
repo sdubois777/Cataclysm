@@ -2,6 +2,23 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — A blow shakes Death's four servants, their bones lie for a second before they sink, and the Bone Reaper has his body
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED** by the coordinating session, 2026-12-24, for the player's own dead: Barrow Guard, Husk, Bone Reaper and Skeletal Mage.
+- **A landed blow shakes one of them for 0.2 seconds.** Only its trunk, skull and arms move, laid over what it does, so one that walks walks on. It is a picture:
+  nothing the servant does is stopped or delayed by it. The blows that count are those that make an enemy flinch: no tick of damage over time, none that
+  was evaded or mitigated to nothing.
+- **Never while it rises or strikes, and at most once in 1.5 seconds.** One that begins to strike ends it at once. A Barrow Guard strikes every 1.1 seconds with a movement of
+  1.0, so in a fight it is hardly ever seen on him; on one that walks it is.
+- **The bones of one that falls lie for a second and then sink into the floor in half a second.** They were gone a tenth of a second after they lay, which looked like
+  a fault. So its end is seen for 2.0 seconds, and the Bone Reaper's for 2.3. No more than twelve ends are seen at once, as before: the oldest goes first.
+- **The Husk's blow is made anew.** Both claws come down ahead of it, its trunk bends by 45 degrees at most, and its cloth falls behind the shoulder instead of before its bones.
+- **The Bone Reaper has the body made for him** and keeps the plain cone no longer. His scythe goes round his ribs, not through them. While he waits it leans on his hip.
+
+---
+
 ## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.

@@ -74,6 +74,7 @@
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 // For the shelter a raised Shield Wall gives what stands behind it. The War weapon skills' slice WS4d, issue #2972.
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Soul a minion's death leaves, Reaper's Embrace's six-piece.
@@ -3913,6 +3914,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Cast<ACataclysmEnemyCharacter>(CataclysmDefendingBody(*this)))
 				{
 					Flinching->FlinchFrom(UCataclysmHitReaction::WhereTheBlowCameFrom(Data.EffectSpec, Flinching));
+				}
+				// THE SAME BLOWS SHAKE A MINION whose body has a movement for it: a picture only, it stops nothing the minion does.
+				else if (const ACataclysmMinion* const Struck = Cast<ACataclysmMinion>(CataclysmDefendingBody(*this)))
+				{
+					UCataclysmMinionBodyComponent::Flinches(*Struck);
 				}
 			}
 
