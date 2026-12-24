@@ -60,6 +60,8 @@ CLOSE = {
 #: stand once or twice on a floor.
 MOST, MORE = 15000, {"wagon": 25000}
 
+#: Of a thing that the game sets twice, only these states are written to files; the others are for the pictures.
+WRITTEN = {"threads": ("whole", "torn")}
 #: Which pictures have a second set beside them: the word in a part's name that says it wears that one, and how its files begin.
 SECOND = {"wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye")}
 
@@ -342,7 +344,7 @@ def export(pictures, folder, things):
     for thing in things or THINGS:
         name, _, _, first, *_ = THINGS[thing]
         done = set()
-        for state, (parts, life) in states_of(thing).items():
+        for state, (parts, life) in states_of(thing, WRITTEN.get(thing, ())).items():
             if sum(one[0].triangles() for one in parts.values()) > MORE.get(thing, MOST):
                 raise SystemExit(f"{thing} {state} has more than {MORE.get(thing, MOST)} triangles: nothing of it is written")
             for part, (pile, at, tilt, *size) in parts.items():
