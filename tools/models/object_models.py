@@ -64,7 +64,7 @@ CLOSE = {
 MOST, MORE = 15000, {"wagon": 25000}
 
 #: Of these things only these states are written to files; the others are for the pictures.
-WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",), "arms": ("bell", "stone1", "stone2", "stone3", "ridge", "slab", "slab_broken")}
+WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",), "arms": ("bell", "stone1", "stone2", "stone3", "ridge", "ridge_skull", "slab", "slab_broken")}
 #: Which pictures have a second set beside them: the word in a part's name that says it wears that one, and how its files begin.
 SECOND = {"wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye")}
 #: Picture sets without metal, whose third picture's blue is their cover: 0 where cloth has a hole.
@@ -133,7 +133,7 @@ def wears(folder, first, both_sides=False, life=1.0):
     if first == "demon":
         # OLD BLOOD has dried into the stone: its edge is uneven, and it is as dull as the stone.
         dried = n.math("MULTIPLY", n.fit(n.math("ADD", old, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(9, 5), 0.5), 0.9)), 0.30, 0.62), 0.90)
-        skin = n.mix(skin, (0.0080, 0.0021, 0.0018), dried)
+        skin = n.mix(skin, (0.0135, 0.0040, 0.0032), dried)
         dull = n.math("ADD", n.math("MULTIPLY", dull, n.math("SUBTRACT", 1.0, dried)), n.math("MULTIPLY", dried, 0.90))
         # IT TAKES THE LIGHT IN: without this its own skin is lighter than its colour.
         # FRESH BLOOD reflects little of the sky too: it is what is far redder than green in the picture.

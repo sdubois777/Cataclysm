@@ -88,17 +88,36 @@ def test_every_corner_of_a_piece_tells_the_material_its_number_and_where_the_pie
     assert seen == set(range(10)) and start == len(broken.second)
 
 
-def test_the_ridge_fits_to_itself_also_when_every_second_piece_is_turned_round():
-    bank = arms.Bank()
-    x, z = (k.ravel() for k in np.meshgrid(np.linspace(-46, 46, 47), np.linspace(-4, 60, 33)))
+def test_the_ridges_two_pieces_fit_to_each_other_also_when_one_is_turned_round():
+    x, z = (k.ravel() for k in np.meshgrid(np.linspace(-56, 56, 57), np.linspace(-4, 60, 33)))
+    ends, middles = [], []
+    for piece in arms.RIDGES.values():
+        bank = arms.Bank(piece["luck"])
+        for y, turned in ((-arms.HALF, False), (arms.HALF, False), (arms.HALF, True), (0.0, False)):
+            solid = bank(np.column_stack((-x if turned else x, np.full(len(x), y), z))) < 0
+            (ends if y else middles).append(solid)
+    assert 0.25 < ends[0].mean() < 0.9
+    assert all((one == ends[0]).all() for one in ends)
+    assert all((one != ends[0]).mean() > 0.05 for one in middles), "between its ends it is not the same everywhere"
+    assert (middles[0] != middles[1]).mean() > 0.03, "and the two pieces are not alike"
 
-    def solid(y, turned=False):
-        return bank(np.column_stack((-x if turned else x, np.full(len(x), y), z))) < 0
 
-    left, right, turned = solid(-arms.HALF), solid(arms.HALF), solid(arms.HALF, True)
-    assert left.mean() > 0.3
-    assert (left == right).all() and (left == turned).all()
-    assert (solid(0.0) != left).mean() > 0.05, "between its ends it is not the same everywhere"
+def test_only_one_piece_of_the_ridge_has_a_skull():
+    assert [bool(piece["skull"]) for piece in arms.RIDGES.values()] == [False, True]
+    for piece in arms.RIDGES.values():
+        # EVERY LONG BONE has one end in the earth and one above it.
+        assert all(a[2] < -3 and b[2] > 3 for _, a, b in piece["long"])
+
+
+def test_clods_are_of_very_different_size():
+    size = arms.clods(np.random.default_rng(1), 400)
+    assert 5 <= size.min() < 5.5 and 23 < size.max() <= 25 and np.median(size) < 10
+
+
+def test_the_bells_rust_is_only_in_patches_and_begins_below_its_crown(bell):
+    points, index = arms.bell_skin(arms.Arms(2), arms.OUTER, False)
+    rust = arms.rusty(np.asarray(points))
+    assert 0.08 < (rust > 0.5).mean() < 0.35 and (rust < 0.15).mean() > 0.4
 
 
 def test_twenty_four_ridge_pieces_close_into_a_ring():

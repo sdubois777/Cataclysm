@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
+import burial_cloth  # noqa: E402
 import dead_arms  # noqa: E402
 import death_reach_shapes as shapes  # noqa: E402
 
@@ -85,6 +86,27 @@ def test_the_wraith_has_the_size_and_the_pieces_asked_for():
         assert far[mine].max() == pytest.approx(1)
         # A STRIP moves at its root as the garment does there.
         assert far[mine].min() == pytest.approx((145 - corners[mine, 2].max()) / 145, abs=0.03)
+
+
+def test_the_wraiths_cloth_is_torn_into_three_flaps_that_stand_apart_at_the_hem():
+    ring = np.column_stack((np.cos(burial_cloth.angles()) * 17, np.sin(burial_cloth.angles()) * 30, np.full(burial_cloth.AROUND, 136.0)))
+    cloth = burial_cloth.hung(tuple(map(tuple, ring)))
+    beside = np.linalg.norm(cloth - np.roll(cloth, -1, 1), axis=2)
+    for column, begins in burial_cloth.TEARS:
+        above = int(begins * (burial_cloth.ROWS - 1)) - 1
+        assert beside[-1, column] > 9, "it gapes"
+        assert beside[above, column] < 6, "above the tear it is whole"
+        assert {column, column + 1} <= set(shapes.COLUMNS.tolist())
+    whole = [k for k in range(burial_cloth.AROUND) if k not in [c for c, _ in burial_cloth.TEARS]]
+    assert beside[:, whole].max() < 9, "nowhere else does it come apart"
+
+
+def test_the_ice_is_pale_and_lets_light_through_only_near_its_points():
+    colour, _, _, _, clear = shapes.painted("ice")
+    stored = shapes.stored(colour).mean(-1)
+    assert 0.42 < stored.mean() < 0.58, "in the sun it is then 55 to 65 % bright"
+    # THE FIRST ROW lies at the point.
+    assert clear[0].mean() < 0.65 and clear[len(clear) // 2 :].min() == 1
 
 
 @pytest.mark.parametrize("pose", dead_arms.POSES)

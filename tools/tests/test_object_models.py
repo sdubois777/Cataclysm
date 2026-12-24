@@ -231,7 +231,7 @@ def test_the_blood_of_the_gates_is_hidden_first_and_runs_from_the_signs_outer_en
         # THE SHEETS come first, one for each stroke, then what ran over the edge.
         pieces = gate_shapes.blood_in_the_sign(sign).corners
         corners, runs = np.vstack(pieces[: len(gate_shapes.SIGN)]), pieces[len(gate_shapes.SIGN) :]
-        assert len(runs) == len(gate_shapes.RUNS)
+        assert len(runs) == len(gate_shapes.RUNS[sign])
         for run in runs:
             assert run[:, 2].max() + gate_shapes.HALF_WAY < gate_shapes.TOP - 1, "it lies under the plates until the sign is full"
             assert 0.1 < run[:, 2].max() + gate_shapes.BRIMFUL - gate_shapes.TOP < 0.6

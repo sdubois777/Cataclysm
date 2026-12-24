@@ -367,7 +367,7 @@ BASIN, ROUND, DEEP = np.array((0.0, 0.0, 96.0)), 47.0, 21.0
 WET = "blood"
 #: Where along the table the gutter leaves the basin, toward its front.
 GUTTER = -25.0
-DRY, HALF_FULL, FULL = BASIN[2] - DEEP - 4, BASIN[2] - 11.0, BASIN[2] - 2.0
+DRY, HALF_FULL, FULL = BASIN[2] - DEEP - 4, BASIN[2] - 7.0, BASIN[2] - 2.0
 
 
 def blood_stone(seed=11, step=1.9):
@@ -411,10 +411,10 @@ def wet_places(p, corners):
     return np.column_stack(((corners[:, 0] - corners[:, 0].min()) / wide * tall / 200, low + (corners[:, 1] - corners[:, 1].min()) / wide * tall / 200))
 
 
-def surface_of_blood(p, radius=ROUND + 3):
+def surface_of_blood(p, radius=ROUND + 3, fresh=1.0):
     """The blood itself, a hand's breadth thick at the edge so that no gap shows: flat, a little raised at the stone as thick liquid is.
 
-    Thin and red at the stone, nearly black where it is deep; there a skin has begun to dry on it in patches, so that no lamp is mirrored whole."""
+    FRESH: clearly redder than the brown that has dried into the stone round it, because the player reads from it how strong the altar is."""
     n = p.sides(radius)
     a = np.arange(n) / n * 2 * np.pi
     corners = [np.array((0, 0, 0.0))]
@@ -426,7 +426,7 @@ def surface_of_blood(p, radius=ROUND + 3):
         faces += [(1 + i * n + k, 1 + (i + 1) * n + k, 1 + (i + 1) * n + (k + 1) % n, 1 + i * n + (k + 1) % n) for k in range(n)]
     places = wet_places(p, corners)
     of_ring = lambda values: np.repeat(values, (1, *[n] * 4))  # noqa: E731
-    p.add(corners, faces, [places[list(f)] for f in faces], of_ring((0.66, 0.60, 0.34, 0.15, 0.6)), shade=of_ring((0.10, 0.14, 0.34, 0.48, 0.35)))
+    p.add(corners, faces, [places[list(f)] for f in faces], of_ring((0.0, 0.02, 0.02, 0.05, 0.42)), shade=fresh * of_ring((0.62, 0.72, 0.82, 0.84, 0.45)))
 
 
 def on_stone(rock, start, towards):
@@ -436,50 +436,83 @@ def on_stone(rock, start, towards):
     return way[np.argmax(inside)] if inside.any() else None
 
 
-def pool(p, middle, size, seed):
-    """A wet pool on the floor: a round of uneven lobes with a smooth outline, thin as a leaf at its edge and nowhere thicker than half a centimetre."""
+def pool(p, middle, size, seed, fresh=False):
+    """A wet pool on the floor, thin as a leaf at its edge and nowhere thicker than half a centimetre. Slabs lie under it: it stands back a little on each of them and
+    has run on in the joints between two, so that its rim is not one smooth curve. Returns its outline and which way is out."""
     rng = np.random.default_rng(seed)
-    # A LOBE bends three times as sharply as the whole pool.
-    around = 3 * p.sides(max(size) * 1.25)
+    around = 3 * p.sides(max(size) * 1.25) if max(size) > 40 else 44
     a = np.arange(around) / around * 2 * np.pi
-    lobes = 1 + sum(k * np.sin(n * a + rng.uniform(0, 6)) for n, k in ((2, 0.13), (3, 0.10), (5, 0.055), (8, 0.03)))
+    small = min(1.0, min(size) / 45)
+    lobes = 1 + sum(k * np.sin(n * a + rng.uniform(0, 6)) for n, k in ((2, 0.13), (3, 0.10), (5, 0.055), (8, 0.03 * small)))
     edge = np.column_stack((np.cos(a) * size[0] * lobes, np.sin(a) * size[1] * lobes))
+    # SLABS as wide as the floor's: how far a place of the rim lies from the nearest joint.
+    slabs = np.stack(np.meshgrid(np.arange(-4, 5), np.arange(-4, 5)), -1).reshape(-1, 2) * 46.0 * max(small, 0.6)
+    slabs = slabs + rng.uniform(-15, 15, slabs.shape)
+    far_off = np.linalg.norm(edge[:, None] - slabs[None], axis=2)
+    two = np.argsort(far_off, axis=1)[:, :2]
+    joint = (np.take_along_axis(far_off, two[:, 1:], 1) - np.take_along_axis(far_off, two[:, :1], 1))[:, 0] / 2
+    # NOT EVERY JOINT is as deep: in some it ran far, in others hardly.
+    ran = rng.uniform(0.5, 9.5, len(slabs))[two.min(1)] * rng.uniform(0.6, 1.1, len(slabs))[two.max(1)]
+    out = 1.0 + ran * np.exp(-((joint / 3.6) ** 2)) - 2.2 * np.clip(joint / 16, 0, 1)
+    out = (np.roll(out, 1) + 2 * out + np.roll(out, -1)) / 4 * small
     way = np.roll(edge, -1, 0) - np.roll(edge, 1, 0)
     inward = unit(np.column_stack((-way[:, 1], way[:, 0])))
-    # HOW FAR IN from the outline, and how high.
-    profile = ((0.0, 0.03), (0.6, 0.16), (2.4, 0.32), (8.0, 0.42))
-    rings = [np.column_stack((edge + inward * far, np.full(around, up))) for far, up in profile]
+    # HOW FAR IN from the outline, how high, and how much of the run in a joint reaches there.
+    profile = ((0.0, 0.03, 1.0), (0.6, 0.16, 0.95), (2.4, 0.32, 0.7), (8.0, 0.42, 0.25))
+    rings = [np.column_stack((edge + inward * (far * small - out * share)[:, None], np.full(around, up))) for far, up, share in profile]
     last = len(profile) - 1
     corners = np.vstack((*rings, [(0, 0, 0.45)])) + (*middle, 0)
     faces = [(i * around + k, i * around + (k + 1) % around, (i + 1) * around + (k + 1) % around, (i + 1) * around + k) for i in range(last) for k in range(around)]
     faces += [(last * around + k, last * around + (k + 1) % around, (last + 1) * around) for k in range(around)]
     places = wet_places(p, corners)
-    p.add(corners, faces, [places[list(f)] for f in faces], np.repeat((0.65, 0.45, 0.18, 0.10, 0.25), (*[around] * 4, 1)), shade=np.repeat((0.30, 0.42, 0.44, 0.24, 0.12), (*[around] * 4, 1)))
+    # A SMALL FRESH ONE is red all over: it lies in the table's shadow and has to be seen there.
+    dry, light = ((0.30, 0.12, 0.05, 0.0, 0.0), (0.75, 0.95, 1.0, 1.0, 1.0)) if fresh else ((0.65, 0.45, 0.18, 0.10, 0.25), (0.30, 0.42, 0.44, 0.24, 0.12))
+    p.add(corners, faces, [places[list(f)] for f in faces], np.repeat(dry, (*[around] * 4, 1)), shade=np.repeat(light, (*[around] * 4, 1)))
+    return rings[0][:, :2] + middle, -inward
 
 
 #: Where it runs over: at which place along the table, to which side, half as wide as each stream is.
 STREAMS = ((GUTTER, 1, 4.6), (15, 1, 4.4), (-4, -1, 5.0))
 
 
+#: The pools of the full altar: middle, half as wide each way, seed, how many drops lie round it.
+POOLS = (((84, -5), (74, 98), 61, 40), ((-82, -6), (54, 62), 62, 24))
+
+
 def drop(p, at, size, long=1.0, degrees=0.0):
-    """One drop on the floor, a flat bead."""
-    n = p.sides(size * long, 8)
+    """One drop on the floor, a flat bead, round to egg-shaped: its blunt end lies ahead, where it was going."""
+    n = max(7, p.sides(size * long))
     a = np.arange(n) / n * 2 * np.pi
-    high = min(0.5, size * 0.2)
-    # A POINT runs away from where it fell.
-    tail = 1 + 0.5 * (long - 1) * np.maximum(np.cos(a), 0) ** 6
-    rings = [turn(np.column_stack((np.cos(a) * size * long * share * tail, np.sin(a) * size * share, 0 * a + up)), UP, degrees) for share, up in ((1.0, 0.05), (0.90, 0.62 * high), (0.62, 0.94 * high))]
+    high, egg = min(0.5, size * 0.2), 0.35 * (long - 1)
+    shares = ((1.0, 0.05), (0.72, 0.85 * high)) if size > 1.3 else ((1.0, 0.05),)
+    rings = [turn(np.column_stack((np.cos(a) * size * long * share, np.sin(a) * size * share * (1 + egg * np.cos(a)), 0 * a + up)), UP, degrees) for share, up in shares]
     corners = np.vstack((*rings, [(0, 0, high)])) + (*at, 0)
-    faces = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(2) for k in range(n)] + [(2 * n + k, 2 * n + (k + 1) % n, 3 * n) for k in range(n)]
+    last = len(rings) - 1
+    faces = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(last) for k in range(n)] + [(last * n + k, last * n + (k + 1) % n, (last + 1) * n) for k in range(n)]
     low, tall = p.strip(WET)
-    p.add(corners, faces, [np.stack((0.4 + (corners[list(f), 0] - at[0]) / 200, low + tall / 400 + (corners[list(f), 1] - at[1]) / 200), 1) for f in faces], shade=np.full(len(corners), 0.7))
+    p.add(corners, faces, [np.stack((0.4 + (corners[list(f), 0] - at[0]) / 200, low + tall / 400 + (corners[list(f), 1] - at[1]) / 200), 1) for f in faces], shade=np.full(len(corners), 0.62))
 
 
-def overflow(p, rock):
-    """When it is full it runs over the rim in three streams, over the table's edge and down its side, and from there it falls into the pool."""
-    for y, sign, wide in STREAMS:
+def splashes(p, edge, out, count, seed):
+    """Drops round a pool: many small ones close to it, few large ones, and the further out the fewer. None lies under the table."""
+    rng, lie = np.random.default_rng(seed), []
+    for size in np.sort(np.concatenate((rng.uniform(0.5, 1.2, round(count * 0.7)), rng.uniform(1.3, 3.0, round(count * 0.22)), rng.uniform(4.2, 6.0, max(1, round(count * 0.06))))))[::-1]:
+        for _ in range(60):
+            k = rng.integers(len(edge))
+            far = size + 1.5 + rng.exponential(13)
+            at = edge[k] + out[k] * far + rng.uniform(-3, 3, 2)
+            if (abs(at[0]) > 66 or abs(at[1]) > 140) and np.linalg.norm(edge - at, axis=1).min() > size * 1.5 + 0.8 and all(np.linalg.norm(at - other) > size * 1.5 + s * 1.5 + 0.5 for other, s in lie):
+                drop(p, at, size, 1 + min(far / 90, 0.45) * rng.uniform(0.3, 1), np.degrees(np.arctan2(out[k][1], out[k][0])) + rng.uniform(-20, 20))
+                lie.append((at, size))
+                break
+
+
+def overflow(p, rock, streams=STREAMS, pools=POOLS, level=FULL):
+    """When it is full it runs over the rim in three streams, over the table's edge and down its side, and from there it falls into the pool. Half full it has run
+    only through the gutter, and a small puddle lies there: from above the player reads dry, half and full by what is on the floor."""
+    for y, sign, wide in streams:
         # UNDER THE SURFACE it begins, so that nobody sees where.
-        way = [np.array((sign * 31.0, y, FULL - 3.2))]
+        way = [np.array((sign * 31.0, y, level - 3.2))]
         edge = max((on for z in np.linspace(68, 96, 15) if (on := on_stone(rock, (sign * 100, y, z), -AHEAD * sign)) is not None), key=lambda on: on[0] * sign)
         for x in np.linspace(46, abs(edge[0]) - 3, 5) * sign:
             on = on_stone(rock, (x, y + p.rng.uniform(-1.2, 1.2), 125), -UP)
@@ -513,12 +546,13 @@ def overflow(p, rock):
         if np.cross(b - a, c - b) @ (UP + AHEAD * sign * 0.2) < 0:
             faces = [f[::-1] for f in faces]
         p.add(rings.reshape(-1, 3), [tuple(i * 5 + j for i, j in f) for f in faces], [[down[i * 5 + j] for i, j in f] for f in faces], np.tile((0.5, 0.2, 0.05, 0.2, 0.5), n), shade=np.tile((0.35, 0.45, 0.40, 0.45, 0.35), n))
-    for middle, size, seed in (((84, -5), (74, 98), 61), ((-82, -6), (54, 62), 62)):
-        pool(p, middle, size, seed)
-        # DROPS beside it, thrown out where the streams fall.
-        for _ in range(9):
-            a, out = p.rng.uniform(-1.9, 1.9) + (np.pi if middle[0] < 0 else 0), p.rng.uniform(1.16, 1.5)
-            drop(p, (middle[0] + np.cos(a) * size[0] * out, middle[1] + np.sin(a) * size[1] * out), p.rng.uniform(1.6, 5.2), p.rng.uniform(1.0, 1.8), np.degrees(a))
+    for middle, size, seed, drops in pools:
+        edge, out = pool(p, middle, size, seed, fresh=level < FULL)
+        splashes(p, edge, out, drops, seed)
+
+
+#: What has run over when it is half full: only through the gutter, into a puddle as wide as two hands.
+FIRST = dict(streams=STREAMS[:1], pools=(((84, GUTTER - 1), (19, 21), 63, 9),), level=HALF_FULL)
 
 
 def half_cuff(p, middle, axis, side, start, stop, radius, wide, thick=1.4):
@@ -600,21 +634,22 @@ def blood_table():
     return p, rock
 
 
-def blood_state(level, runs=False):
+def blood_state(level, runs=None):
     def made():
         p, rock = blood_table()
         fill = Dark(502)
-        surface_of_blood(fill)
+        # HALF FULL the sky lies on it as a soft light and makes it paler: so that both are equally red.
+        surface_of_blood(fill, fresh=1.05 if level == FULL else 0.78)
         parts = {"table": (p, NOWHERE, NOWHERE)}
         if level > DRY:
             parts["blood"] = (fill, (*BASIN[:2], level), NOWHERE)
-        if runs:
+        if runs is not None:
             over = Dark(503)
-            overflow(over, rock)
+            overflow(over, rock, **runs)
             parts["overflow"] = (over, NOWHERE, NOWHERE)
         return parts
 
     return made
 
 
-BLOOD = {"dry": (blood_state(DRY), 1.0), "half": (blood_state(HALF_FULL), 1.0), "full": (blood_state(FULL, True), 1.0)}
+BLOOD = {"dry": (blood_state(DRY), 1.0), "half": (blood_state(HALF_FULL, FIRST), 1.0), "full": (blood_state(FULL, {}), 1.0)}

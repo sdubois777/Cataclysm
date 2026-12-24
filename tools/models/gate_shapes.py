@@ -249,7 +249,8 @@ SLANT = 1.9
 EMPTY, HALF_WAY, BRIMFUL = 11.2, 12.8, 15.0
 #: Where it was filled some ran over the edge: name of the stroke, how far along it, which side, how far it ran and how wide it is. They belong to the sheet and lie
 #: right only when that is full; before, they are hidden under the plates.
-RUNS = (("horn", 0.30, 1, 27, 8.4), ("horn", 0.375, 1, 13, 5.6), ("wedge", 0.32, -1, 18, 6.4))
+#: No two are alike: a long one on the right wing, a short one on the left wing's wedge, and the left horn has none.
+RUNS = {1: (("horn", 0.36, 1, 36, 9.0), ("wedge", 0.55, -1, 9, 4.6)), -1: (("wedge", 0.30, -1, 17, 6.6),)}
 #: THE SIGN, one across both wings: two horns that bend down to the lower bolt, and a wedge between them whose point is the middle bolt. Each a way of (from
 #: the middle seam, along the wing) with its width, from its outer end to the seam.
 SIGN = {
@@ -373,7 +374,7 @@ def blood_in_the_sign(sign):
         faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(len(rows) - 1) for i in range(n - 1)]
         places = spot(corners)
         p.add(corners, faces, [places[list(f)] for f in faces], np.concatenate(dry), shade=np.concatenate(shade))
-    for name, share, half, long, wide_ in RUNS:
+    for name, share, half, long, wide_ in RUNS[sign]:
         way, wide = sign_way(name, sign)
         k = round(share * (len(way) - 1))
         out = beside(way)[k] * half * sign

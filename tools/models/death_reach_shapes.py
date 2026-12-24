@@ -4,7 +4,7 @@
 
 writes `death_reach_colour.png`, `death_reach_normal.png` (Unreal's way round) and `death_reach_orm.png`. Lengths are centimetres, z is up, the front is +x.
 What a corner knows is the same as in `death_arms_shapes.py`: red and the second picture place say how far it lies from the thing's fixed end.
-NOTHING HERE IS METAL: the third picture's blue is its cover, 1 where there is cloth and 0 where it has a hole.
+NOTHING HERE IS METAL: the third picture's blue is its cover, 1 where there is cloth, 0 where it has a hole, and between .55 and 1 where ice lets the light through.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import burial_cloth  # noqa: E402
 import dead_arms  # noqa: E402
 from death_arms_shapes import Arms  # noqa: E402
 from field import noise, ridges, spline  # noqa: E402
@@ -85,20 +86,20 @@ BODY = np.array(((0.00, 170, 5, 14.5, 18), (0.05, 163, 4.5, 11.5, 14), (0.10, 15
 #: An empty sleeve: where its middle runs, and how wide it is there. The left one; the right one is held further forward.
 SLEEVES = ((((0, 11, 137), (2, 26, 129), (9, 34.5, 112), (21, 35, 94), (33, 32, 77)), (8.0, 9.6, 8.2, 8.4, 11.0)),
            (((0, -11, 137), (4, -26, 130), (15, -34, 116), (32, -32, 105), (50, -27, 93)), (8.0, 9.6, 8.2, 8.4, 10.5)))
-#: Strips that hang loose over it: at which angle (0 is the front), how far down they start, how long and how wide they are.
-STRIPS_AT = ((0.7, 0.30, 52, 7), (1.75, 0.22, 62, 6), (2.5, 0.18, 78, 9), (3.3, 0.24, 66, 6), (4.0, 0.20, 74, 8), (4.75, 0.42, 48, 6), (5.6, 0.34, 56, 7), (6.2, 0.55, 40, 5))
+#: Two pieces that were torn from its shoulders and hang loose: at which angle (0 is the front), how far down they start, how long and how wide they are.
+STRIPS_AT = ((2.45, 0.17, 66, 15), (4.35, 0.18, 44, 9))
 #: Above this height the garment hangs from its shoulders and does not move.
 SHOULDERS = 145.0
 
 
-def shell(p, grid, places, far, kept):
+def shell(p, grid, places, far, kept, looks=None):
     """A sheet given as rows of places round a body, closed to a ring: an outer skin, an inner one, and a rim wherever it ends or is torn."""
     rows, around = grid.shape[:2]
     before, after = np.roll(grid, 1, 1), np.roll(grid, -1, 1)
-    looks = np.cross(after - before, np.gradient(grid, axis=0))
     middle = grid.mean(1, keepdims=True)
-    looks = looks * np.sign(np.sum(looks * (grid - middle)))
-    looks = unit_rows(looks)
+    if looks is None:
+        looks = np.cross(after - before, np.gradient(grid, axis=0))
+        looks = unit_rows(looks * np.sign(np.sum(looks * (grid - middle))))
     inner = grid - looks * THICK
     index = np.arange(rows * around).reshape(rows, around)
     quads, spots, edges = [], [], {}
@@ -139,8 +140,10 @@ def shell(p, grid, places, far, kept):
         corners += [flat[j], flat[i], under[i], under[j]]
         light += [unit(np.cross(flat[i] - flat[j], under[i] - flat[i]))] * 4
         faces.append((4 * n, 4 * n + 1, 4 * n + 2, 4 * n + 3))
-        spots.append(np.array((t, s, s + (0, 0.004), t + (0, 0.004))))
-    p.put(np.array(corners), np.array(light), faces, spots, np.full(len(corners), 0.55), wear=[0.8] * len(faces))
+        # INTO THE CLOTH: beyond the picture's upper edge lies another thing's picture.
+        inward = np.array((0, -0.004 if s[1] > 0.95 else 0.004))
+        spots.append(np.array((t, s, s + inward, t + inward)))
+    p.put(np.array(corners), np.array(light), faces, spots, np.full(len(corners), 0.30), wear=[0.1] * len(faces))
     p.far += [far.ravel()[used]] * 2 + [np.array([far.ravel()[k] for (i, j), _ in rim for k in (j, i, i, j)])]
 
 
@@ -157,9 +160,12 @@ def ragged(a, seed, deep, points):
     return np.clip(out + points * np.where(luck > 0.55, 0.16, -0.10), 0.45, 1.25)
 
 
-#: The garment's columns round its wearer, and how far down each of them reaches.
-AROUND = 36
-HEM = ragged(np.arange(AROUND) / AROUND * 2 * np.pi, 41, 0.10, 0.8)
+#: Which columns of the hanging cloth's net the game's model takes, both sides of each tear among them, and which of its rows.
+COLUMNS = np.unique(np.concatenate([np.round(np.linspace(cut + 1, end, many)).astype(int) % burial_cloth.AROUND for cut, end, many in ((11, 43, 13), (43, 70, 11), (70, 111, 16))]))
+ROWS = (6, 12, 18, 23, 28, 34, 40, 47)
+#: Where the hanging cloth begins: so far down the garment, and so high on its picture.
+HANGS = 0.21
+BEGINS = 1 - HANGS / 1.25
 
 
 def ribbon(p, line, side, looks, wide, box, far):
@@ -185,43 +191,45 @@ def cloth():
     """A burial cloth on a bent wearer who is not there: an empty collar in place of a head, two empty sleeves held forward, the hem in rags, strips that hang loose."""
     p = Reach(1110)
     p.far = []
-    around, rows = AROUND, 12
-    a = np.arange(around) / around * 2 * np.pi
-    reach = HEM
-    share = np.concatenate((np.linspace(0, 0.21, 5), np.linspace(0.21, 1, rows - 4)[1:]))
-    t = np.where(share[:, None] <= 0.21, share[:, None], 0.21 + (share[:, None] - 0.21) / 0.79 * (reach[None] - 0.21))
-    high, front, thick, wide = (np.interp(t, BODY[:, 0], BODY[:, k]) for k in range(1, 5))
-    ring = np.stack((np.cos(a)[None] * 22 + 0 * t, np.sin(a)[None] * 22 + 0 * t, high * 0.35), -1)
-    # FOLDS run down it, shallow over the shoulders and deep at the hem.
-    loose = np.clip((t - 0.14) / 0.86, 0, 1)
-    folds = 0.07 + 0.25 * loose
-    bent = 1 + folds * (0.75 * np.sin(5 * a[None] + 2.4 * t + 0.6) + 0.55 * np.sin(9 * a[None] - 1.7 * t + 2.0) + 0.9 * noise(ring, 9, 42)) * np.clip(t * 9, 0.3, 1)
-    # A CHEST that is not there: it falls in at the front below the collar.
-    hollow = 1 - 0.38 * np.exp(-((a[None] + np.pi) % (2 * np.pi) - np.pi) ** 2 / 0.35) * np.exp(-(((t - 0.36) / 0.15) ** 2))
-
-    def at(angle, k):
-        return np.stack((front[k] + np.cos(angle) * thick[k] * bent[k] * hollow[k], np.sin(angle) * wide[k] * (0.5 + 0.5 * bent[k]), high[k]), -1)
-
-    grid = np.stack([at(a, k) for k in range(rows)])
-    grid[..., 2] += 2.2 * loose * noise(ring, 7, 43)
-    grid[..., 1] += 4.0 * loose**2 * np.sin(2.2 * t + 0.4)
+    around = burial_cloth.AROUND
+    a = burial_cloth.angles()
+    share = np.linspace(0, HANGS, 5)
+    high, front, thick, wide = (np.interp(share, BODY[:, 0], BODY[:, k])[:, None] for k in range(1, 5))
+    ring = np.stack(np.broadcast_arrays(np.cos(a)[None] * 22, np.sin(a)[None] * 22, high * 0.35), -1)
+    # OVER THE SHOULDERS it lies in shallow folds.
+    folds = 0.09 * (0.75 * np.sin(5 * a[None] + 2.4 * share[:, None] + 0.6) + 0.45 * np.sin(8 * a[None] + 2.0) + 0.6 * noise(ring, 14, 42)) * np.clip(share * 9, 0.3, 1)[:, None]
+    top = np.stack((front + np.cos(a) * thick * (1 + folds), np.sin(a) * wide * (1 + folds / 2), high + 0 * folds), -1)
     # THE COLLAR stands up behind, where a bent neck would be, and lies open in front down to the breast: there it falls apart to both sides and one sees into it.
     opens = np.exp(-(np.angle(np.exp(1j * a)) / 0.62) ** 2)
-    collar = np.clip(1 - share / 0.21, 0, 1)[:, None]
-    grid[..., 2] -= 31.0 * opens * collar ** 0.8 + 3.0 * collar * (0.5 + 0.5 * np.cos(a))
-    grid[..., 0] += 5.0 * opens * collar * (1 - collar) * 4 - 7.0 * (0.5 - 0.5 * np.cos(a)) * collar * (1 - collar) * 2
-    low, top = grid[..., 2].min(), grid[..., 2].max()
+    collar = np.clip(1 - share / HANGS, 0, 1)[:, None]
+    top[..., 2] -= 31.0 * opens * collar ** 0.8 + 3.0 * collar * (0.5 + 0.5 * np.cos(a))
+    top[..., 0] += 5.0 * opens * collar * (1 - collar) * 4 - 7.0 * (0.5 - 0.5 * np.cos(a)) * collar * (1 - collar) * 2
+    # BELOW THEM it hangs by its own weight.
+    grid = np.concatenate((top, burial_cloth.hung(tuple(map(tuple, top[-1].round(4))))[1:]))
+    rows = np.concatenate((np.arange(5), 4 + np.array(ROWS)))
+    low, highest = grid[rows][:, COLUMNS][..., 2].min(), grid[..., 2].max()
     # FROM NOUGHT to 170; above the shoulders nothing is stretched.
-    grid[..., 2] = np.where(grid[..., 2] < SHOULDERS, (grid[..., 2] - low) / (SHOULDERS - low) * SHOULDERS, SHOULDERS + (grid[..., 2] - SHOULDERS) / (top - SHOULDERS) * (170 - SHOULDERS))
-    far = np.clip((SHOULDERS - grid[..., 2]) / SHOULDERS, 0, 1)
-    edge = np.arange(around + 1) / around
-    down = 1 - np.column_stack((t, t[:, :1])) / 1.25
-    places = np.stack((np.broadcast_to(edge, (rows, around + 1)), down), -1)
-    shell(p, grid, on("cloth", places), far, np.ones((rows - 1, around), bool))
+    grid[..., 2] = np.where(grid[..., 2] < SHOULDERS, (grid[..., 2] - low) / (SHOULDERS - low) * SHOULDERS, SHOULDERS + (grid[..., 2] - SHOULDERS) / (highest - SHOULDERS) * (170 - SHOULDERS))
+    # ITS HEM is a metre wide.
+    grid[..., 1] *= np.interp(grid[..., 2], (0, 130), (0.86, 1))
+    # THE LIGHT is the whole net's, so that the folds stay round on the lighter model; at a tear a corner knows only its own side.
+    left, right = np.roll(grid, 1, 1), np.roll(grid, -1, 1)
+    for column, begins in burial_cloth.TEARS:
+        torn = 4 + int(np.ceil(begins * (burial_cloth.ROWS - 1)))
+        right[torn:, column], left[torn:, column + 1] = grid[torn:, column], grid[torn:, column + 1]
+    looks = unit_rows(np.cross(right - left, np.gradient(grid, axis=0)))
+    looks *= np.sign(np.sum(looks * (grid - grid.mean(1, keepdims=True))))
+    down = np.concatenate((np.repeat((1 - share / 1.25)[:, None], around, 1), BEGINS - np.linspace(0, 1, burial_cloth.ROWS)[1:, None] * burial_cloth.hem(a)[None] * burial_cloth.LONG / DOWN))
+    down = np.minimum(down, 0.997)
+    kept = np.array([[i < 4 or not burial_cloth.cut(rows[i + 1] - 4, left) for left in COLUMNS] for i in range(len(rows) - 1)])
+    few, spot = grid[rows][:, COLUMNS], np.append(COLUMNS, COLUMNS[0] + around) / around
+    places = np.stack((np.broadcast_to(spot, (len(rows), len(spot))), down[rows][:, np.append(COLUMNS, COLUMNS[0])]), -1)
+    far = np.clip((SHOULDERS - few[..., 2]) / SHOULDERS, 0, 1)
+    shell(p, few, on("cloth", places), far, kept, looks[rows][:, COLUMNS])
     for side, (middle, wide_) in enumerate(SLEEVES):
         count, long = 12, 8
         b = np.arange(count) / count * 2 * np.pi
-        ends = ragged(b, 51 + side, 0.16, 0.8)
+        ends = ragged(b, 51 + side, 0.07, 0.0)
         way = spline(middle, 40)
         s = np.linspace(0, 1, long)[:, None] * np.clip(ends, 0.55, 1.12)[None] / 1.12
         spot = np.stack([np.interp(s, np.linspace(0, 1, 40), way[:, k]) for k in range(3)], -1)
@@ -267,7 +275,7 @@ HANG = ((9.5, 12.4), (26.5, 7.2), (43.0, 14.0), (61.0, 8.6), (78.0, 11.2), (95.5
 
 
 def icicles():
-    """Black blood that froze as it dripped from a blade: twelve icicles along +x from nought to one metre, their roots at z = 0, tips down."""
+    """Dirty pale ice that hangs from a blade: twelve icicles along +x from nought to one metre, their roots at z = 0, tips down."""
     p, rng = Reach(1120), np.random.default_rng(77)
     p.far = []
     for k, (at, long) in enumerate(HANG):
@@ -305,7 +313,7 @@ def icicles():
                     places.append(on("ice", ((w, top), (u, top), ((u + w) / 2, 0.01))))
         p.number = k
         whole = np.vstack(corners)
-        p.put(whole, unit_rows(np.vstack(looks)), faces, places, np.full(len(whole), 0.7))
+        p.put(whole, unit_rows(np.vstack(looks)), faces, places, np.concatenate((np.full(len(whole) - sides, 0.7), np.full(sides, 0.42))))
         p.far.append(np.clip(-whole[:, 2] / -where(1.0)[2], 0, 1))
     p.number = 0
     far = np.concatenate(p.far)
@@ -346,11 +354,16 @@ def painted(name):
     if name == "ice":
         ring = np.stack((np.cos(u * 2 * np.pi) * 1.6, np.sin(u * 2 * np.pi) * 1.6, v * 12), -1)
         ring = stirred(ring, 0.9, 60)
-        bumps = 0.05 * noise(ring, 1.1, 5) + 0.025 * noise(ring, 0.45, 6)
-        frost = np.clip((v - 0.52) * 3.0 + 0.9 * noise(ring, 0.8, 7), 0, 1)
-        colour = mix((0.0032, 0.0011, 0.0013), (0.0085, 0.0021, 0.0023), np.clip(0.5 + 0.6 * noise(ring, 2.0, 8) - v * 0.5, 0, 1))
-        colour = mix(colour, (0.020, 0.015, 0.016), 0.22 * frost)
-        return colour, slopes(bumps + 0.02 * frost * noise(ring, 0.2, 9), 10 / wide, 12 / tall), 1 + 0 * u, 0.24 + 0.30 * frost, 1 + 0 * u
+        bumps = 0.030 * noise(ring, 1.1, 5) + 0.008 * noise(ring, 0.45, 6)
+        frost = np.clip((v - 0.42) * 2.4 + 0.9 * noise(ring, 0.8, 7), 0, 1)
+        # DIRTY PALE ICE: grey-white with frost at its root, clearer and a little darker toward the point, with threads of dirt frozen into it.
+        colour = mix((0.150, 0.182, 0.202), (0.215, 0.242, 0.252), np.clip(0.5 + 0.7 * noise(ring, 2.0, 8), 0, 1))
+        colour = mix(colour, (0.275, 0.292, 0.296), 0.7 * frost)
+        dirt = np.clip(1.6 * noise(ring * (1, 1, 0.16), 0.7, 11) + 0.6 * noise(ring, 2.4, 12) - 0.35, 0, 1)
+        colour = mix(colour, (0.086, 0.076, 0.061), 0.65 * dirt)
+        # A LITTLE SEE-THROUGH at the point: that is what the third picture's blue says for ice.
+        clear = np.interp(v + 0.05 * noise(ring, 0.9, 13), (0, 0.10, 0.45), (0.55, 0.68, 1.0))
+        return colour, slopes(bumps + 0.02 * frost * noise(ring, 0.2, 9), 10 / wide, 12 / tall), 1 + 0 * u, 0.20 + 0.34 * frost, clear
     round_, down, turns = (ROUND, DOWN, 1) if name == "cloth" else (52.0, 78.0, 2)
     a = u * turns * 2 * np.pi
     side = np.floor(u * turns)
@@ -364,7 +377,7 @@ def painted(name):
     # STAINS AND DUST run down the cloth.
     blot = stirred(spot * (1, 1, 0.45), 5.0, 40)
     broad, middle, small = noise(blot, 24, 23), noise(blot, 7, 24), noise(blot, 2.2, 25)
-    worn = np.clip(ridges(spot * (1, 1, 0.22), 9, 26, 3) * 2.2 - 1.05 + 0.35 * middle, 0, 1)
+    worn = np.clip(0.9 * noise(blot, 13, 26) + 0.5 * middle + 0.3 * small - 0.25, 0, 1)
     dust = np.clip(far * 1.1 - 0.72 + 0.55 * middle + 0.30 * small + 0.35 * broad, 0, 1)
     colour = mix((0.0085, 0.0082, 0.0095), (0.0190, 0.0180, 0.0195), np.clip(0.5 + 0.5 * middle + 0.3 * slub, 0, 1))
     colour = mix(colour, (0.050, 0.047, 0.046), 0.55 * worn)
@@ -374,15 +387,20 @@ def painted(name):
     crease = ridges(spot * (1, 1, 0.30), 6, 28, 3)
     # HOLES: few and small above, large and long below; threads still cross their edges.
     gone = 1.15 * noise(stirred(spot * (1, 1, 0.26), 2.2, 80), 6.0, 81) + 0.30 * small + 0.26 * noise(spot * (1, 1, 0.05), 0.55, 83)
-    cover = np.clip((np.interp(far, (0, 0.25, 0.6, 1.0, 1.25), (2.0, 1.02, 0.80, 0.60, 0.42)) - gone) * 9 + 0.5, 0, 1)
+    cover = np.clip((np.interp(far, (0, 0.25, 0.6, 1.0, 1.25), (2.2, 1.45, 1.20, 1.00, 0.85)) - gone) * 9 + 0.5, 0, 1)
     # ITS RIM is frayed: threads of uneven length.
-    hem = (v * down) / (4.5 + 4 * noise(spot * (1, 1, 0.02), 0.8, 82))
+    thread, coarse = noise(spot * (1, 1, 0.02), 0.8, 82), noise(spot * (1, 1, 0.05), 3.5, 84)
+    hem = (v * down) / (4.5 + 4 * thread)
     if name == "cloth":
-        end = 1 - np.interp(u * AROUND, np.arange(AROUND + 1), np.append(HEM, HEM[0])) / 1.25
-        thread = noise(spot * (1, 1, 0.02), 0.7, 82)
-        hem = (v - end) * down / np.clip(11.0 + 19.0 * thread + 9.0 * noise(spot * (1, 1, 0.05), 3.5, 84), 1.5, 36)
+        end = BEGINS - burial_cloth.hem(a[0]) * burial_cloth.LONG / DOWN
+        hem = (v - end) * down / np.clip(3.0 + 4.0 * thread + 3.5 * coarse, 0.5, 11)
+        for column, begins in burial_cloth.TEARS:
+            # AT A TEAR threads hang out of both edges; the cloth is about twice as wide there as its picture.
+            beside = np.abs(u - (column + 0.5) / burial_cloth.AROUND) * 2 * round_ - round_ / burial_cloth.AROUND
+            edge = beside / np.clip(1.2 + 1.3 * noise(spot * (0.05, 0.05, 1), 0.8, 85) + 1.6 * noise(spot, 5, 86), 0.3, 5)
+            hem = np.where(v < BEGINS - begins * burial_cloth.hem(a[0]) * burial_cloth.LONG / DOWN, np.minimum(hem, edge), hem)
     cover = np.minimum(cover, np.clip(hem * 1.6 - 0.2, 0, 1))
-    return colour, slopes(0.035 * weave + 0.05 * slub + 0.55 * crease + 0.20 * small, round_ * turns / wide, down / tall), np.clip(0.55 + 0.6 * crease, 0, 1), np.clip(0.88 + 0.06 * small - 0.12 * stain, 0, 1), cover
+    return colour, slopes(0.035 * weave + 0.05 * slub + 0.14 * crease + 0.16 * small, round_ * turns / wide, down / tall), np.clip(0.75 + 0.25 * crease, 0, 1), np.clip(0.88 + 0.06 * small - 0.12 * stain, 0, 1), cover
 
 
 def skin():
