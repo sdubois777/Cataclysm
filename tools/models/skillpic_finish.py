@@ -66,7 +66,7 @@ LOOKS = {
     "skewer": {"back": ({"tall": 0.12, "tongue": 0.025},), "front": ({"tall": 0.05, "tongue": 0.016},), "line": 1.5, "sparks": 40},
     "held_fast": {"back": ({"tall": 0.12, "tongue": 0.022},), "line": 1.4, "sparks": 24, "spread": 0.45, "haze": (0.12, 0.022, 0.008)},
     "thicket": {"back": ({"tall": 0.10, "tongue": 0.022},), "sparks": 40, "spread": 0.4, "haze": (0.16, 0.026, 0.007)},
-    "quarry": {"torn": 0.5, "back": (), "front": ({"tall": 0.07, "tongue": 0.02},), "ramp": fire.BLOOD, "lit": (3.4, 0.55, 0.10), "smoke": {"tall": 0.3, "tongue": 0.08}, "sparks": 10, "spread": 0.5, "haze": (0.09, 0.008, 0.005)},
+    "quarry": {"torn": 0.8, "rough": 0.9, "back": (), "front": ({"tall": 0.07, "tongue": 0.02},), "ramp": fire.BLOOD, "lit": (3.4, 0.55, 0.10), "smoke": {"tall": 0.3, "tongue": 0.08}, "sparks": 10, "spread": 0.5, "haze": (0.09, 0.008, 0.005)},
     "compel": {"back": ({"tall": 0.05, "tongue": 0.016},), "ramp": fire.BLOOD, "lit": (3.8, 0.85, 0.18), "line": 1.3, "sparks": 18, "spread": 0.45, "haze": (0.10, 0.010, 0.006)},
     "subjugate": {"back": ({"tall": 0.09, "tongue": 0.02},), "ramp": fire.BLOOD, "smoke": {"tall": 0.4, "tongue": 0.1}, "sparks": 14, "spread": 0.4, "haze": (0.10, 0.009, 0.005)},
     "vesselstep": {"back": ({"tall": 0.62, "tongue": 0.045, "base": 0.35}, {"tall": 0.30, "tongue": 0.03}), "front": ({"tall": 0.16, "tongue": 0.025, "thin": 0.3},), "ramp": fire.BLOOD, "torn": 0.8, "lit": (3.2, 0.5, 0.09), "sparks": 26, "spread": 0.5, "haze": (0.08, 0.007, 0.004)},

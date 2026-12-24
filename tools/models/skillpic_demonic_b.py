@@ -268,8 +268,8 @@ def basic_spear():
         q = np.linspace(0, 1, 30)
         off = rng.choice((-1, 1)) * rng.uniform(4.5, 7.5)
         first = rng.uniform(16, 74)
-        s.fuel_tube(place + np.outer(first + (117 - first) * q, way) + np.outer(off * np.clip((1 - q) / 0.30, 0, 1) ** 0.7, (0, 0.3, 1)) + (0, 5, 0), rng.uniform(0.10, 0.34) * np.interp(q, (0, 0.8, 1), (0.05, 1, 0.4)), line=0.75, back=0.2)
-    snap(tip, 7, rng, 21)
+        s.fuel_tube(place + np.outer(first + (117 - first) * q, way) + np.outer(0.75 * off * np.clip((1 - q) / 0.30, 0, 1) ** 0.7, (0, 0.3, 1)) + (0, 5, 0), rng.uniform(0.10, 0.34) * np.interp(q, (0, 0.8, 1), (0.05, 1, 0.4)), line=0.75, back=0.2)
+    snap(tip, 7, rng, 17, way=(1, 0.1))
     s.lights((0, 0, 0), 60, 0.35, key=1.5)
     s.straight_view(82, (4, 0, -3))
 
