@@ -55,6 +55,8 @@ NAILED = {"pelvis": (0.0, 12.0, -34.0), "hips_turn": 4.0, "chest_turn": 8.0, "le
 #: Flashpoint: bent far forward in the run, the sword drawn back beside the hip with its point ahead.
 DARTS = {"pelvis": (0.0, 8.0, -26.0), "hips_turn": -18.0, "chest_turn": -46.0, "lean": 40.0, **ARMS, "hand_r": (-32.0, -4.0, 86.0),
          "hand_l": (20.0, 44.0, 96.0), "blade": (0.15, 1.0, 0.0)}
+#: Its long, low stride.
+LOW_STRIDES = {"foot_l": (2.0, 44.0, 8.0), "foot_r": (0.0, -30.0, 8.0)}
 #: And at the end of it: the whole arm and the sword straight ahead.
 THRUST = {"pelvis": (0.0, 20.0, -32.0), "hips_turn": 16.0, "chest_turn": 34.0, "lean": 24.0, **ARMS, "hand_r": (0.0, 90.0, 112.0),
           "hand_l": (40.0, -20.0, 96.0), "blade": (0.0, 1.0, 0.0), "foot_l": (4.0, -12.0, 0.0), "foot_r": (0.0, 46.0, 0.0)}
@@ -620,11 +622,17 @@ CLIPS = {
         {"at": 1.2, **NOTHING, **AXE},
     ]},
     # Flashpoint's way, 0.3 seconds: one long low stride.
-    "PM_Own_Sword_Dart": {"seconds": 0.3, "strike": None, "goes_on": True, "drags": True, "lifts": 45.0, "lands_with": "PM_Own_Sword_Through", "keys": [
+    "PM_Own_Sword_Dart": {"seconds": 4 / 30, "strike": None, "goes_on": True, "lifts": 45.0, "keys": [
         {"at": 0.0, **NOTHING, **AXE},
-        {"at": 0.07, **DARTS, "foot_l": (2.0, 44.0, 8.0), "foot_r": (0.0, -30.0, 8.0)},
-        {"at": 0.17, **DARTS, "pelvis": (0.0, 8.0, -29.0), "foot_l": (2.0, 2.0, 0.0), "foot_r": (0.0, 6.0, 24.0)},
-        {"at": 0.3, **THRUST},
+        {"at": 4 / 30, **NOTHING, **DARTS, **LOW_STRIDES},
+    ]},
+    # AND THE DASH, two quick strides with the sword behind, over and over (`Held`): the enemy may be fourteen metres away.
+    "PM_Own_Sword_Run": {"seconds": 8 / 30, "strike": None, "comes_from_another": True, "goes_on": True, "lifts": 45.0, "keys": [
+        {"at": 0.0, **NOTHING, **DARTS, **LOW_STRIDES},
+        {"at": 2 / 30, **DARTS, "pelvis": (0.0, 8.0, -29.0), "foot_l": (2.0, 2.0, 0.0), "foot_r": (0.0, 6.0, 24.0)},
+        {"at": 4 / 30, **DARTS, "foot_l": (2.0, -30.0, 8.0), "foot_r": (0.0, 44.0, 8.0)},
+        {"at": 6 / 30, **DARTS, "pelvis": (0.0, 8.0, -29.0), "foot_l": (2.0, 6.0, 24.0), "foot_r": (0.0, 2.0, 0.0)},
+        {"at": 8 / 30, **NOTHING, **DARTS, **LOW_STRIDES},
     ]},
     # And as it ends: held in the enemy for a moment, and drawn back.
     "PM_Own_Sword_Through": {"seconds": 0.8, "strike": 0.1, "comes_from_another": True, "both_feet": True, "keys": [

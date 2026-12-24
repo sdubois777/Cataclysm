@@ -211,9 +211,10 @@ def test_a_cut_out_of_a_stance_leaves_the_feet_where_the_stance_set_them():
                 assert own.size(own.less(at[foot][0], stands[foot][0])) < 0.5, f"{name}, picture {frame}: {foot}"
 
 
-def test_the_run_goes_on_where_the_way_into_it_ends():
+@pytest.mark.parametrize(("way", "round_and_round"), [("Spear_Level", "Spear_Run"), ("Sword_Dart", "Sword_Run")])
+def test_the_run_goes_on_where_the_way_into_it_ends(way, round_and_round):
     base, parents = body()
-    into, run = CLIPS["PM_Own_Spear_Level"], CLIPS["PM_Own_Spear_Run"]
+    into, run = CLIPS[f"PM_Own_{way}"], CLIPS[f"PM_Own_{round_and_round}"]
     there, here = own.pose(base, parents, into["keys"], into["seconds"], BLADE), own.pose(base, parents, run["keys"], 0.0, BLADE)
     assert all(own.size(own.less(there[bone][0], here[bone][0])) < 0.1 for bone in base)
 

@@ -223,9 +223,10 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Sword_Ultimate"), EPart::Start, OURS("Sword_Snuff"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
 		{TEXT("Demonic_Sword_Special"), EPart::Start, OURS("Sword_Flint"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
 
-		// Flashpoint: a low dash, and a thrust at the end of it.
-		{TEXT("Demonic_Sword_Movement"), EPart::Held, OURS("Sword_Dart"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
-		{TEXT("Demonic_Sword_Movement"), EPart::End, OURS("Sword_Through"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		// Flashpoint: down into a low dash, its strides for as long as the way is, and a thrust at the end of it.
+		{TEXT("Demonic_Sword_Movement"), EPart::SetsOff, OURS("Sword_Dart"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Movement"), EPart::Held, OURS("Sword_Run"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Movement"), EPart::End, OURS("Sword_Through"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Strikes},
 
 		// AND ITS STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS, as with every weapon held in one hand.
 		{TEXT("Demonic_Sword_Basic"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},

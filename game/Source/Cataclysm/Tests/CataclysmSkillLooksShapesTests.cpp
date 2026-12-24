@@ -2125,7 +2125,7 @@ namespace CataclysmSkillLooksShapesTest
 		TArray<FCataclysmSkillMovement> Rows;
 		for (const FCataclysmSkillMovement& Row : FCataclysmSkillMovements::Table())
 		{
-			if (Row.SkillRow == TEXT("Demonic_Spear_Movement"))
+			if (FString(Row.SkillRow) == TEXT("Demonic_Spear_Movement"))
 			{
 				Rows.Add({TEXT("Demonic_Spear_Movement"), Row.Part, Row.Part == EPart::Held ? Turn : Stab, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f,
 						  ECataclysmMovementHand::Both});
