@@ -360,7 +360,96 @@ def fuse(_=None):
     return m
 
 
-CREATURES = {"hellhound": {"mix": sinew, "cage": cage, "ram": ram, "fuse": fuse}}
+def starved(_=None):
+    """D: STARVED, the recommended one. Thin, high on its legs and fast, so that nobody takes it for the Sentinel. Its ribs are those of a real dog; the hide has
+    torn off between them on both flanks and one sees the fire inside. The mouth is split to the breast; four eyes; a few uneven spines along the back."""
+    m = Idea((-46, -140, -3), (46, 104, 150), 35, 1.1)
+    m.skin = "hound"
+    f = m.flesh
+    rows = np.array(((-60, 8, 90, 103, 76), (-46, 11.5, 89, 110, 66), (-28, 17, 88, 112, 61), (-8, 18.5, 89, 111, 61), (10, 16, 92, 109, 69), (26, 9.5, 96, 107, 84), (42, 8.5, 96, 106, 85), (60, 7, 90, 98, 80)), float)
+    f.add(Loft(tuple(map(tuple, rows))), 1)
+    f.add(Tube((v(0, -48, 98), v(0, -68, 95), v(0, -88, 83)), (9, 7.6, 7.2)), 6)
+
+    def round_the_chest(y, turn, s, out):
+        """A place on the chest: `turn` from the spine down to the breastbone. A rib runs outward and back, then forward again."""
+        a = np.radians(turn)
+        y = y + 11 * np.sin(a) - 5 * (1 - np.cos(a)) / 2
+        wide, mid, top, low = (np.interp(y, rows[:, 0], rows[:, k]) for k in (1, 2, 3, 4))
+        return np.stack((s * (wide + out) * np.sin(a), y, mid + np.where(np.cos(a) > 0, top - mid + out, mid - low + out) * np.cos(a)), -1)
+
+    ribs = np.array((-39, -30, -21, -12, -3, 6, 15), float)
+    for s in (1, -1):
+        for k in range(len(ribs) - 1):  # THE FIRE: the flesh between two ribs is gone
+            if (k, s) == (0, -1):
+                continue
+            ends = (25 + m.rng.uniform(-5, 7), (118, 132, 138, 134, 120, 104)[k] + m.rng.uniform(-9, 6))
+            turns = np.linspace(*ends, 9)
+            y = (ribs[k] + ribs[k + 1]) / 2
+            f.cut(Tube(round_the_chest(y, turns, s, 0.5), np.interp(np.arange(9), (0, 1.5, 6.5, 8), (1.2, 3.9, 3.9, 1.2)) * m.rng.uniform(0.86, 1.06)), 0.5)
+            for turn in turns[1:-1:2]:
+                f.add(Ball(round_the_chest(y, turn, s, -5.2), m.rng.uniform(2.2, 3.8, 3)), 0.6)
+                m.coal(round_the_chest(y, turn, s, -3.5), 6.4, 1.0)
+        for k, y in enumerate(ribs):  # THE RIBS lie on the flesh, bare where the hide is gone
+            ends = (14, (150, 152, 150, 146, 138, 126, 112)[k])
+            if (k, s) in ((3, 1), (5, -1)):  # broken: the lower half is gone
+                ends = (14, 84)
+            m.bone(round_the_chest(y, np.linspace(*ends, 7), s, 0.6), np.array((1.0, 1.7, 1.9, 1.95, 1.85, 1.6, 0.8)) * (1.0 if k < 5 else 0.85), shown=(0.42, 0.78))
+        # THE NECK: two thin cords on each side; shoulder blade and hip bone stand up under the hide.
+        m.muscle(v(5 * s, -88, 88), v(8 * s, -68, 100), v(10 * s, -44, 106), thick=4.4, soft=1.0)
+        m.muscle(v(7 * s, -86, 78), v(9 * s, -68, 84), v(12 * s, -50, 84), thick=4.0, soft=1.0)
+        f.add(Tube((v(5.5 * s, -30, 116), v(11 * s, -36, 106), v(14 * s, -42, 92)), (2.6, 3.6, 3.0)), 2.0)
+        f.add(Tube((v(4 * s, 36, 105), v(9.5 * s, 42, 105), v(11 * s, 54, 97)), (2.6, 3.8, 3.0)), 1.6)
+    spine(m, spline(np.array(((0, -46, 108), (0, -20, 110), (0, 8, 107), (0, 34, 104), (0, 56, 97)), float), 15), (3, 4.5, 3.5, 4.5, 2.5), 2.7, 2.5)
+    foreleg(m, 1, (13, -42, 88), (18, -26, 66), (17, -56, 28), (18, -65, 4.5), 0.76, (-34, -11, 13, 36))
+    foreleg(m, -1, (13, -42, 88), (18, -18, 64), (18, -24, 26), (19, -33, 4.5), 0.76, (-34, -11, 13, 36))
+    hindleg(m, 1, (10, 48, 90), (17, 22, 64), (15, 62, 38), (17, 50, 4.5), 0.78, (-30, -10, 12, 32))
+    hindleg(m, -1, (10, 48, 90), (17, 32, 61), (15, 82, 33), (18, 74, 4.5), 0.78, (-30, -10, 12, 32))
+    # THE CREST: eight spines, no two alike, the glow only at the root.
+    line = spline(np.array(((0, -80, 91), (0, -62, 103), (0, -40, 112), (0, -12, 113), (0, 16, 110), (0, 40, 107), (0, 56, 98)), float), 8)
+    for p, tall, broken, lean in zip(line, (12, 27, 16, 31, 13, 24, 9, 14), (0, 0, 1, 0, 0, 1, 0, 0), (-2, 1.5, 2, -1, 3, -2.5, 1, -1), strict=True):
+        way = v(lean, 0.9 * tall, 0.85 * tall)
+        m.bone((p - v(0, 0, 4), p + 0.5 * way * (1, 0.7, 1), p + way), (2.4, 1.8, 1.3 if broken else 0.2), shown=(0.1, 0.5) if broken else (0.2, 0.9))
+        f.cut(Ball(p + v(0, -3.6, 1), (2.0, 2.6, 3.0)), 0.6)
+        m.coal(p + v(0, -3.4, -1), 4.2, 0.9)
+    f.add(Tube(spline(np.array(((0, 58, 92), (0, 70, 88), (3, 82, 72), (8, 88, 54), (12, 92, 44)), float), 9), (5, 3.8, 3.0, 2.6, 2.3, 2.0, 1.8, 1.4, 0.7)), 3)
+    # THE HEAD: long and flat, the mouth split to the breast, the teeth close beside each other.
+    h = Skull((0, -90, 82), 17, -9, 1.12, 32)
+    f.add(h.ball((0, 6, 3), (10.0, 14, 7.6)), 3)
+    f.add(Tube((h(0, 14, 3), h(0, 25, 0), h(0, 35, -1)), np.array((6.8, 5.2, 4.6)) * h.size), 1.6)
+    for s in (1, -1):
+        f.add(Tube((h(4.6 * s, 12, 0), h(5.4 * s, 24, -1), h(3.2 * s, 35, -2)), np.array((4.4, 3.7, 3.7)) * h.size), 1.0)
+        f.add(Tube((h(2.6 * s, 21, 5.6), h(7.6 * s, 17, 8.6), h(11 * s, 6, 8.2)), np.array((1.6, 2.4, 1.8)) * h.size), 0.7)
+        f.add(Tube((h(9 * s, -4, -2), h.jaw(8.6 * s, 2, -1), h.jaw(7.4 * s, 20, 0), h.jaw(2.8 * s, 34, 1)), np.array((3.4, 4.0, 3.2, 3.0)) * h.size), 1.0)
+        for k in (0, 1):  # what is left of the cheek: two strings across the split
+            f.add(Tube((h((8.6 - 0.6 * k) * s, 3 + 5 * k, -2), h((9.6 - 0.6 * k) * s, 3 + 5 * k, -6), h.jaw((8.8 - 0.6 * k) * s, 4 + 5 * k, 1)), (1.3, 0.9, 1.3)), 0.6)
+        f.add(Tube((h(8 * s, -2, -8), v(6.5 * s, -78, 74), v(5 * s, -62, 74)), (2.4, 2.2, 1.2)), 1.0)
+        m.eye(h(6.8 * s, 16.5, 5.2), 0.8 * h.ways[1] + 0.9 * s * h.ways[0] + 0.4 * h.ways[2], 2.3, 1.7)
+        m.eye(h(8.8 * s, 7.5, 6.0), 0.3 * h.ways[1] + s * h.ways[0] + 0.5 * h.ways[2], 1.7, 1.6)
+        f.cut(h.ball((2.0 * s, 38.5, -0.5), (1.5, 3, 2)), 0.4)
+        for jaw, first, last, count, tall in ((False, 6, 34.5, 9, (5, 5, 5.5, 5, 7, 6, 5.5, 11, 7)), (True, 7, 33.5, 9, (4.5, 5, 5, 6, 5, 6.5, 5, 11, 6))):
+            along = np.linspace(first, last, count) + m.rng.uniform(-0.5, 0.5, count)
+            side = np.interp(along, (6, 20, 30, 35), (8.0, 6.9, 5.2, 2.9)) if not jaw else np.interp(along, (6, 20, 30, 34), (8.2, 7.0, 4.8, 2.4))
+            teeth(m, h, [(x * s, a, long * m.rng.uniform(0.85, 1.12), 1.15 + 0.06 * long) for x, a, long in zip(side, along, tall, strict=True)], jaw)
+    f.add(Tube((h(6.5, 1, 8), h(10.5, -8, 13), h(12, -22, 14)), np.array((2.6, 2.9, 0.6)) * h.size), 0.9)  # one ear; the other is a torn stump
+    f.add(Tube((h(-6.5, 1, 8), h(-9.5, -4, 11)), np.array((2.8, 2.0)) * h.size), 0.9)
+    f.cut(h.ball((-11, -5.5, 12.5), (2.4, 2.6, 2.2)), 0.4)
+    f.cut(Tube((h(0, 20, -6), h(0, 2, -8), v(0, -76, 73), v(0, -62, 73)), (4.4, 4.6, 4.4, 2.6)), 0.8)
+    for p in (h(0, 14, -7), h(0, 0, -8), v(0, -78, 74), v(0, -66, 74)):
+        m.coal(p, 7.5, 1.0)
+    slab(f, h(0, 4, 10), h.ways[2] - 0.15 * h.ways[1], 11, 13, 8, 1.6, 0.3, 4)
+    slab(f, h(0.5, 15, 7.4), h.ways[2] + 0.1 * h.ways[1], 7, 10, -6, 1.5, 0.3, 9)
+    m.crust = [(h(0, 3, 10), 10.0), (h(0, 14, 7), 6.5)]
+    for s in (1, -1):
+        for place, way, wide, long, lean in ((v(15 * s, -42, 97), (s, 0, 0.6), 9, 12, 12 * s), (v(9 * s, -36, 110), (s, 0.1, 1.2), 8, 10, -14 * s)):
+            slab(f, place, way, wide, long, lean, 1.7, 0.8, 3 + s + long)
+            m.crust.append((place, 8.5))
+    m.torn = [(v(16, -8, 88), 21), (v(-16, -4, 88), 21), (v(13, 14, 94), 12), (v(-14, -30, 80), 12), (v(13, 40, 82), 11), (v(-14, 46, 86), 9), (v(-16, 28, 66), 9), (v(16, -30, 74), 8), (v(-17, -30, 78), 9), (v(18, -44, 46), 7), (v(8, -68, 86), 8), (v(-7, -76, 92), 7),
+              (h(7, 24, -1), 11), (h(-6, 28, -1), 10), (h(-10, 2, -3), 8), (h.jaw(7, 16, -1), 10), (h.jaw(-7, 24, -1), 8), (v(0, -56, 74), 9), (v(15, 60, 40), 9), (v(-9, -58, 98), 9), (v(9, -52, 104), 8), (v(17, 30, 76), 11),
+              (v(17, -52, 34), 6), (v(12, 56, 98), 8), (v(-12, 30, 100), 8)]
+    return m
+
+
+CREATURES = {"hellhound": {"starved": starved, "mix": sinew, "cage": cage, "ram": ram, "fuse": fuse}}
 MOST = 16000
 
 
