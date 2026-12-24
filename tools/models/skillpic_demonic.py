@@ -141,13 +141,18 @@ def carom():
     z_ = np.array((-0.52, 0.10, 0.85))
     turn = frame(z_, (0.85, -0.35, 0.5))
     weapon(shapes.axe(), turn, place - turn @ np.array((4, 0, 36)) * 0.98, 0.98, glow=lambda c: edge_of_the_axe(c) * 0.9, fuel=lambda c: (0.5 * edge_of_the_axe(c, broad=2.5), 0 * c[:, 0]))
-    corners = np.array(((-40, 8, 20), (-13, 6, -25), (-33, 6, -2), (-8, 5, 26), (10, 4, 6)), float)
+    # THE WAY goes up and down like saw teeth, and at each corner stands a burst, larger than the one before.
+    corners = np.array(((-39, 8, -13), (-33, 7, 19), (-20, 6, -27), (-9, 5, 24), (8, 4, 2)), float)
+    rng = np.random.default_rng(5)
+    q = np.linspace(0, 1, 30)
     for k, (a, b) in enumerate(zip(corners[:-1], corners[1:], strict=True)):
-        t = np.linspace(0, 1, 24)[:, None]
-        bend = np.sin(np.pi * t) * np.array((0.0, 0, -2.0))
-        s.fuel_tube(a + (b - a) * t + bend, np.full(24, 0.35 + 0.28 * k), back=0.35 + 0.18 * k, line=0.12 + 0.22 * k)
+        for _ in range(4):
+            off = rng.normal(0, 0.5 + 0.2 * k, 3) * (1, 0, 1)
+            s.fuel_tube(a + (b - a) * q[:, None] + np.sin(np.pi * q)[:, None] * off, rng.uniform(0.18, 0.42) * (0.7 + 0.3 * k) * np.interp(q, (0, 0.15, 1), (0.3, 1, 0.7)), back=0.35 + 0.2 * k, line=0.05 + 0.10 * k)
     for k, at in enumerate(corners[1:4]):
-        s.fuel_tube(at + np.linspace(-1, 1, 5)[:, None] * (0.8, 0, 0.8), np.full(5, 1.3 + 0.8 * k), back=0.6 + 0.2 * k, line=0.5 + 0.25 * k)
+        for b in np.linspace(0, 2 * np.pi, 10)[:-1] + rng.uniform(-0.25, 0.25, 9):
+            far = rng.uniform(3, 6.5) * (0.7 + 0.35 * k)
+            s.fuel_tube(at + np.outer(np.linspace(0, far, 8), (np.cos(b), 0, np.sin(b))), np.linspace(0.45 + 0.12 * k, 0.04, 8), back=0.8, line=0.35 + 0.2 * k)
     s.lights((0, 0, 0), 60, 0.55, key=1.2)
     s.straight_view(80)
 
@@ -338,13 +343,12 @@ def cinder_rush():
     things, _ = person("low", _rotation((0, 0, 74)))
     tip = np.array((104.0, -6, 78.0))
     rng = np.random.default_rng(9)
-    # THE WEDGE: lines that begin at its tip and run back above and below the body.
-    for k in range(9):
-        t = np.linspace(0, 1, 40)
-        side = np.interp(k, (0, 8), (-1, 1))
-        p = np.stack((tip[0] - 132 * t, tip[1] + 0 * t - 6 * (1 - abs(side)), tip[2] + side * (10 * np.sqrt(t) + 66 * t) + 4 * np.sin(5 * t + k)), 1)
-        outer = abs(side) > 0.8
-        s.fuel_tube(p, np.interp(t, (0, 0.2, 1), (3.0, 2.4, 0.3) if outer else (1.6, 0.9, 0.1)), back=0.75 if outer else 0.4, line=0.75 if outer else 0.05)
+    # THE WEDGE stands like water before a ship: threads that leave its tip, bend round the body above and below, and end at unequal lengths.
+    for k in range(34):
+        t = np.linspace(0, 1, 40) * rng.uniform(0.45, 1)
+        side = rng.choice((-1, 1)) * rng.uniform(0.62, 1.0) if k < 26 else rng.uniform(-0.6, 0.6)
+        p = np.stack((tip[0] + 3 - 128 * t**1.35, tip[1] + 0 * t - 6 * (1 - abs(side)), tip[2] + side * 74 * t**0.62 + 1.6 * np.sin(8 * t + k)), 1)
+        s.fuel_tube(p, rng.uniform(0.5, 1.5) * np.interp(t / t[-1], (0, 0.15, 0.6, 1), (0.8, 1.2, 1.0, 0.05)), back=rng.uniform(0.6, 1.0), line=rng.uniform(0.02, 0.22))
     at = tip - np.stack((rng.uniform(-8, 120, 240), rng.normal(0, 14, 240), rng.normal(0, 26, 240)), 1)
     s.flakes(at, rng.uniform(0.5, 2.0, 240), s.light_itself((1.0, 0.17, 0.014), 6), 6)
     light(tip + (-12, -22, 0), 2.6e5, 10)
@@ -533,10 +537,10 @@ def basic_fist():
     only_near(things, at + (-14, 0, 0), 26)
     knuckles = at + np.array((8.0, -3.0, 0.5))
     rng = np.random.default_rng(4)
-    for a in np.radians((-78, -46, -12, 24, 55, 88)):
+    for a in np.radians(np.linspace(-95, 100, 17) + rng.uniform(-6, 6, 17)):
         way = np.array((np.cos(a), 0, np.sin(a)))
         t = np.linspace(0, 1, 8)[:, None]
-        s.fuel_tube(knuckles + way * (1 + rng.uniform(4, 9.5) * t), np.interp(t[:, 0], (0, 1), (0.75, 0.05)), line=1.0, front=0.3)
+        s.fuel_tube(knuckles + way * (0.4 + rng.uniform(2.5, 9.5) * t), np.interp(t[:, 0], (0, 1), (rng.uniform(0.18, 0.42), 0.03)), line=1.0, front=0.3)
     light(knuckles + (3, -4, 0), 1.4e4, 2, (1.0, 0.62, 0.35))
     s.lights(at, 50, 0.4, key=1.5)
     s.straight_view(56, at + (-6, 0, 1))
