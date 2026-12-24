@@ -1643,6 +1643,16 @@ public:
 	virtual float SecondsUntilTheBodyIsThere() const { return 0.0f; }
 
 	/**
+	 * SHOWS SOMETHING SO MANY SECONDS FROM NOW, ALSO WHEN THE USE IS OVER BY THEN. The end of a use clears every timer that is bound to the skill
+	 * (`UGameplayAbility::EndAbility`), and a strike and a blink end in the call that struck: this one is bound to the user's body. Nothing is shown for a
+	 * skill, or a body, that is gone.
+	 */
+	FTimerHandle ShowLater(float InSeconds, TFunction<void()>&& Shows) const;
+
+	/** Where the blade breaks off that reaches whom an added strike strikes, told where the user stands (Whirlwind of Steel). */
+	virtual FVector WhereItReachesOutFrom(const FVector& User) const { return User; }
+
+	/**
 	 * Whether whom a blow of this skill lands on shows that without the general burst: by the skill's own `Hit`, or by the mark of its damage
 	 * type. A SKILL WITH OTHER LOOKS AND NEITHER OF THESE KEEPS THE GENERAL BURST (Held Fast's rings alone hid whom they struck, 2026-12-23).
 	 */

@@ -34,6 +34,9 @@ namespace CataclysmBodySlideFile
 		FVector Way = FVector::ForwardVector;
 		double FallsAt = 0.0;
 		double GetsUpAt = 0.0;
+		/** How far over it is, from nought to one, and how far it was as it was last kicked. */
+		float Share = 0.0f;
+		float From = 0.0f;
 		/** And how it is turned so far, in the space of the actor, before the slide moves it. */
 		FTransform Turned;
 		bool bStepping = false;
@@ -120,11 +123,12 @@ namespace CataclysmBodySlideFile
 		}
 		const float Falls = FMath::Clamp(static_cast<float>(Now - Its->FallsAt) / FCataclysmBodySlide::FallsOverSeconds, 0.0f, 1.0f);
 		const float Up = FMath::Clamp(static_cast<float>(Now - Its->GetsUpAt) / FCataclysmBodySlide::GetsUpSeconds, 0.0f, 1.0f);
-		const float Share = Falls * Falls * (1.0f - FMath::SmoothStep(0.0f, 1.0f, Up));
+		const float Share = FMath::Lerp(Its->From, 1.0f, Falls * Falls) * (1.0f - FMath::SmoothStep(0.0f, 1.0f, Up));
 		const FTransform Turned = Up >= 1.0f ? FTransform::Identity : LiesAt(Enemy, Its->Way, Share);
 		const FTransform Slid(FCataclysmBodySlide::OffsetNow(&Enemy));
 		Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Slid.Inverse() * Its->Turned.Inverse() * Turned * Slid);
 		Its->Turned = Turned;
+		Its->Share = Share;
 		if (Up >= 1.0f)
 		{
 			Tipped().Remove(&Enemy);
@@ -241,14 +245,15 @@ float FCataclysmBodySlide::Tip(AActor* Moved, const FVector& Stood)
 			It.RemoveCurrent();
 		}
 	}
-	// KICKED AGAIN ON ITS BACK it only lies longer.
+	// KICKED AGAIN it goes on from how far over it is, and the way it fell.
 	const bool bLiesAlready = Tipped().Contains(Enemy);
 	FTipped& Now = Tipped().FindOrAdd(Enemy);
 	if (!bLiesAlready)
 	{
 		Now.Way = Way;
-		Now.FallsAt = Its->BeganAt;
 	}
+	Now.From = Now.Share;
+	Now.FallsAt = Its->BeganAt;
 	Now.GetsUpAt = Its->BeganAt + Its->Seconds + LiesOnSeconds;
 	if (!Now.bStepping)
 	{

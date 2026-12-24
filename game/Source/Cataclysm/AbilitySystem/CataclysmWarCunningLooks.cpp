@@ -70,6 +70,7 @@ namespace CataclysmWarCunningLooksFile
 		{TEXT("War_Whip_Heavy"), EMoment::Wound, ESign::OpenCut, 3},
 		{TEXT("War_Whip_Heavy"), EMoment::Wound, ESign::LeatherEnds, 1, 2.0f},
 		{TEXT("War_Whip_Ultimate"), EMoment::Wound, ESign::OpenCut, 1},
+		{TEXT("War_Whip_Ultimate"), EMoment::Wound, ESign::Earth, 2},
 		{TEXT("War_Whip_Special"), EMoment::Wound, ESign::OpenCut, 1},
 		{TEXT("War_Whip_Special"), EMoment::Pinned, ESign::Spike, 1},
 	};
@@ -93,6 +94,8 @@ namespace CataclysmWarCunningLooksFile
 		FName SkillRow;
 		FVector At = FVector::ZeroVector;
 		float RadiusCm = 0.0f;
+		/** The smoke's pot breaks then: before that there is nothing to tear. */
+		double OutAt = 0.0;
 		double TornAt = -1.0;
 		TArray<TWeakObjectPtr<ACataclysmModelLook>> Looks;
 	};
@@ -266,6 +269,7 @@ namespace CataclysmWarCunningLooksFile
 		if (Moment == EMoment::LeftBehind && SkillRow == FName(SmokeBomb))
 		{
 			// THE POT IS IN THE HAND UNTIL IT BREAKS, and the smoke rolls out then. `Seconds` says when; nought for a cloud that comes from no hand.
+			Its.OutAt = (User.GetWorld() ? User.GetWorld()->GetTimeSeconds() : 0.0) + Place.Seconds;
 			Its.Looks.Add(ShowTheSmoke(User, Place.At, Place.RadiusCm, Place.Seconds, FVector2D::ZeroVector, NoHole));
 			if (Place.Seconds > 0.0f)
 			{
@@ -379,7 +383,7 @@ bool FCataclysmWarCunningLooks::TearTheSmoke(const AActor& User, const AActor& A
 		FShown& Its = Each.Value;
 		ACataclysmModelLook* const Whole = Cast<ACataclysmModelLook>(Each.Key.Get());
 		if (!Whole || Whole->IsEnding() || Its.User != &User || Its.SkillRow != FName(SmokeBomb) || FVector::Dist2D(Its.At, Stands) > Its.RadiusCm
-			|| (Its.TornAt >= 0.0 && Now - Its.TornAt < HoleEverySeconds))
+			|| Now < Its.OutAt || (Its.TornAt >= 0.0 && Now - Its.TornAt < HoleEverySeconds))
 		{
 			continue;
 		}

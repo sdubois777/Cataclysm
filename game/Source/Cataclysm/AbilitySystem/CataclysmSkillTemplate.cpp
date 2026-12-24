@@ -570,12 +570,13 @@ void UCataclysmSkillTemplate::DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> 
 	if (Avatar() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::ReachesOut))
 	{
 		// ONE BLADE BREAKS OFF, and its splinters go on from there to each: toward the nearest, half the way to it and no farther out than half the whip.
-		const TArray<const AActor*> Nearest = CataclysmSkillVisualRows::NearestOf(Struck, At, CataclysmSkillVisualRows::StruckAtOnce);
+		const FVector Turns = WhereItReachesOutFrom(At);
+		const TArray<const AActor*> Nearest = CataclysmSkillVisualRows::NearestOf(Struck, Turns, CataclysmSkillVisualRows::StruckAtOnce);
 		if (!Nearest.IsEmpty())
 		{
 			constexpr double FarthestOutCm = 350.0;
-			const FVector To = FCataclysmBodySlide::SeenAt(*Nearest[0]) - At;
-			const FVector Breaks = At + To.GetSafeNormal() * FMath::Min(To.Size() * 0.5, FarthestOutCm);
+			const FVector To = FCataclysmBodySlide::SeenAt(*Nearest[0]) - Turns;
+			const FVector Breaks = Turns + To.GetSafeNormal() * FMath::Min(To.Size() * 0.5, FarthestOutCm);
 			for (const AActor* const One : Nearest)
 			{
 				DrawItsOwnEffects(ECataclysmVisualMoment::ReachesOut, Breaks, FCataclysmBodySlide::SeenAt(*One), One);
@@ -603,21 +604,37 @@ bool UCataclysmSkillTemplate::DrawWhatBurstOut(const AActor& Struck, const FVect
 	return true;
 }
 
+FTimerHandle UCataclysmSkillTemplate::ShowLater(float InSeconds, TFunction<void()>&& Shows) const
+{
+	FTimerHandle Then;
+	AActor* const Body = Avatar();
+	if (UWorld* const World = Body ? Body->GetWorld() : nullptr)
+	{
+		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Body,
+			[Skill = TWeakObjectPtr<const UCataclysmSkillTemplate>(this), What = MoveTemp(Shows)]()
+			{
+				if (Skill.IsValid() && Skill->Avatar())
+				{
+					What();
+				}
+			}), InSeconds, /*bLoop=*/false);
+	}
+	return Then;
+}
+
 void UCataclysmSkillTemplate::ShowWhomARowPushed(AActor& Pushed, const FVector& Stood) const
 {
 	const float Later = SecondsUntilTheBodyIsThere();
 	FCataclysmBodySlide::Wait(&Pushed, Later);
-	const UWorld* const World = GetWorld();
-	if (World && Later > 0.0f)
+	if (Later > 0.0f)
 	{
-		FTimerHandle Lands;
-		World->GetTimerManager().SetTimer(Lands, FTimerDelegate::CreateWeakLambda(this, [this, Slides = TWeakObjectPtr<AActor>(&Pushed), Stood]()
+		ShowLater(Later, [this, Slides = TWeakObjectPtr<AActor>(&Pushed), Stood]()
 		{
 			if (Slides.IsValid())
 			{
 				DrawItsPush(*Slides, Stood);
 			}
-		}), Later, /*bLoop=*/false);
+		});
 	}
 	else
 	{
@@ -7014,7 +7031,7 @@ float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target,
 	const float Sent = UCataclysmSkillEffects::ApplyHit(Self, Target, Params.WallImpactPercent, SkillTags,
 														ImpactDelivery);
 	++WallImpactsStruck;
-	if (UWorld* const World = GetWorld(); World && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::AtTheWall))
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::AtTheWall))
 	{
 		// BACK THE WAY IT CAME, AND WHEN ITS BODY IS SEEN TO ARRIVE THERE. One that stood at the wall already strikes it at once.
 		const FVector At = Target->GetActorLocation();
@@ -7023,11 +7040,10 @@ float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target,
 		const FVector Toward = At + Back.GetSafeNormal2D() * 100.0;
 		if (const float Until = FCataclysmBodySlide::SecondsUntilSeenAt(Target, At); Until > 0.0f)
 		{
-			FTimerHandle Arrives;
-			World->GetTimerManager().SetTimer(Arrives, FTimerDelegate::CreateWeakLambda(this, [this, At, Toward, Its = TWeakObjectPtr<AActor>(Target)]()
+			ShowLater(Until, [this, At, Toward, Its = TWeakObjectPtr<AActor>(Target)]()
 			{
 				DrawItsOwnEffects(ECataclysmVisualMoment::AtTheWall, At, Toward, Its.Get());
-			}), Until, /*bLoop=*/false);
+			});
 		}
 		else
 		{
@@ -7239,10 +7255,9 @@ void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, cons
 															 TypeItsEffectsAreDrawnAs());
 				}
 			};
-			if (UWorld* const World = GetWorld(); World && Until > 0.0f)
+			if (Until > 0.0f)
 			{
-				FTimerHandle Arrives;
-				World->GetTimerManager().SetTimer(Arrives, FTimerDelegate::CreateWeakLambda(this, Meet), Until, /*bLoop=*/false);
+				ShowLater(Until, Meet);
 			}
 			else
 			{

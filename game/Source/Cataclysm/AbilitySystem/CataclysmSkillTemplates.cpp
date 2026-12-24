@@ -660,6 +660,7 @@ void UCataclysmStrikeSkill::ShowTheSpin()
 {
 	FCataclysmSkillVisuals::EndLasting(SpinLooks);
 	SpinBeganAtYaw.Reset();
+	SpinStandsAt.Reset();
 	AActor* const Self = Avatar();
 	const UWorld* const World = GetWorld();
 	if (!Self || !World || Params.Duration <= 0.0f || Params.Interval <= 0.0f || Params.ChargeTime > 0.0f || !DrawsItsOwnEffects()
@@ -679,6 +680,7 @@ void UCataclysmStrikeSkill::ShowTheSpin()
 	// ROUND A PLACE: where it was left as a storm, or where the gadget, the trap or the copy that makes it stands.
 	FCataclysmVisualPlace Place;
 	Place.At = bStrikesAtAFixedPoint ? FixedStrikePoint : CastOrigin();
+	SpinStandsAt = Place.At;
 	Place.Toward = Place.At + Ahead * 100.0;
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Seconds = SecondsOfOneTurn();
@@ -5175,6 +5177,7 @@ void UCataclysmStrikeSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(FinishTimer);
 		FCataclysmSkillVisuals::EndLasting(SpinLooks);
 		SpinBeganAtYaw.Reset();
+		SpinStandsAt.Reset();
 
 		// AND NO DEATH LENGTHENS IT ANY MORE.
 		if (UCataclysmCombatEvents* Events = SpinDeathHandle.IsValid() ? UCataclysmCombatEvents::In(World) : nullptr)
@@ -13935,6 +13938,11 @@ float UCataclysmMovementSkill::SwingRound(const FVector& From, const FVector& To
 	const UWorld* const World = GetWorld();
 	const FVector Way = To - From;
 	const FVector Ahead = Way.GetSafeNormal2D();
+	if (Player && World)
+	{
+		// THE LANDING OF A SWING BEFORE THIS ONE THAT IS STILL TO COME IS NOT SHOWN: its boots never got there.
+		World->GetTimerManager().ClearTimer(BootsLand);
+	}
 	if (!Player || !World || !DrawsItsOwnEffects() || Way.Size2D() < ShortestSwingCm || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Swung))
 	{
 		return 0.0f;
@@ -13972,8 +13980,7 @@ float UCataclysmMovementSkill::SwingRound(const FVector& From, const FVector& To
 void UCataclysmMovementSkill::LandTheSwing(float InSeconds, TConstArrayView<AActor*> Struck)
 {
 	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Avatar());
-	UWorld* const World = GetWorld();
-	if (!Player || !World)
+	if (!Player)
 	{
 		return;
 	}
@@ -13985,8 +13992,7 @@ void UCataclysmMovementSkill::LandTheSwing(float InSeconds, TConstArrayView<AAct
 			Landed.Add(One);
 		}
 	}
-	FTimerHandle Lands;
-	World->GetTimerManager().SetTimer(Lands, FTimerDelegate::CreateWeakLambda(this, [this, Landed, Movements = Player->SkillMovementsMade()]()
+	BootsLand = ShowLater(InSeconds, [this, Landed, Movements = Player->SkillMovementsMade()]()
 	{
 		const ACataclysmPlayerCharacter* const Lander = Cast<ACataclysmPlayerCharacter>(Avatar());
 		if (!Lander || UCataclysmSkillEffects::IsDead(Lander))
@@ -14009,7 +14015,7 @@ void UCataclysmMovementSkill::LandTheSwing(float InSeconds, TConstArrayView<AAct
 			}
 		}
 		DrawOnTheStruck(There, Stands);
-	}), InSeconds, /*bLoop=*/false);
+	});
 }
 
 float UCataclysmMovementSkill::SecondsUntilTheBodyIsThere() const

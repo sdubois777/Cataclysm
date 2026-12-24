@@ -127,6 +127,8 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningSmokeTornTest, "Cataclysm.WarCunn
 		return false;
 	}
 	TestEqual(TEXT("**THE POT IS IN THE HAND** beside it"), Seen(), 2);
+	TestFalse(TEXT("**SMOKE THAT IS NOT OUT YET IS NOT TORN**"), FCataclysmWarCunningLooks::TearTheSmoke(*Scene.Player, *Enemy));
+	TestEqual(TEXT("and the pot is still in the hand"), Seen(), 2);
 	Scene.Wait(0.6f);
 	TestEqual(TEXT("and gone when it broke"), Seen(), 1);
 	TestTrue(TEXT("**A MISSED BLOW TEARS IT**"), FCataclysmWarCunningLooks::TearTheSmoke(*Scene.Player, *Enemy));
@@ -265,6 +267,18 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningWhirlwindTest, "Cataclysm.WarCunn
 		{
 			return false;
 		}
+		if (bLeft)
+		{
+			// THE USER HAS GONE, and a blade breaks off the lash that turns where it was left.
+			AActor* const Reached = Scene.EnemyAt(FVector(6.0f * M, 0.0f, 0.0f));
+			Scene.Player->SetActorLocation(FVector(0.0f, 9.0f * M, 0.0f));
+			Storm->DrawWhomAnAddedStrikeHit({Reached}, Scene.Player->GetActorLocation());
+			const auto Splinters = Scene.At(Whirlwind, EMoment::ReachesOut);
+			if (TestEqual(TEXT("set-up: one splinter"), Splinters.Num(), 1))
+			{
+				TestTrue(TEXT("**FROM THE STORM AND NOT FROM THE USER**"), FVector::Dist2D(Splinters[0].At, FVector(3.0f * M, 0.0f, 0.0f)) < 0.5f * M);
+			}
+		}
 		Scene.Wait(6.0f);
 		const TArray<FTold> Lash = ToldAt(EMoment::While);
 		if (!TestEqual(TEXT("**ONE LASH**"), Lash.Num(), 1))
@@ -331,9 +345,61 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningSwingTest, "Cataclysm.WarCunningL
 	}
 	TestEqual(TEXT("no dust before the boots are there"), Scene.At(WhipSwing, EMoment::Arrive).Num(), 0);
 	TestTrue(TEXT("it says so"), Swing->SecondsUntilTheBodyIsThere() > 0.1f);
+	TestFalse(TEXT("**THE USE IS OVER BEFORE THE BOOTS LAND**"), Swing->IsActive());
 	Scene.Wait(UCataclysmMovementSkill::SwingsForSeconds + 0.1f);
 	TestEqual(TEXT("**THEN DUST**"), Scene.At(WhipSwing, EMoment::Arrive).Num(), 1);
 	TestTrue(TEXT("and the blow on whom it struck"), Scene.At(WhipSwing, EMoment::Hit).Num() >= 1);
+	return true;
+}
+
+CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningSwingAgainTest, "Cataclysm.WarCunningLooks.ARowsPushIsSeenAfterTheSwingsUseHasEndedAndASecondSwingTakesTheFirstLandingAway")
+{
+	using namespace CataclysmWarCunningLooksTest;
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(99.9f);
+	{
+		// AS THE ENCHANTMENT DOES IT: a row that knocks back whom the swing strikes.
+		const FStage Scene(TEXT("Whip"));
+		UCataclysmMovementSkill* const Swing = Scene.Learn<UCataclysmMovementSkill>(WhipSwing);
+		ACataclysmEnemyCharacter* const Enemy = Scene.EnemyAt(FVector(8.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up"), Swing && Enemy))
+		{
+			return false;
+		}
+		FCataclysmPoolAction Throws;
+		Throws.Event = FName(TEXT("hit_dealt"));
+		Throws.TriggerKey = Throws.ResetKey = FName(TEXT("WarCunningTest:throws"));
+		Throws.Percent = 5.0f;
+		Throws.bKnockBackTarget = true;
+		Throws.RequiredTags = Swing->SkillTags;
+		Scene.System->SetPoolActions({Throws});
+		const FVector Stood = Enemy->GetActorLocation();
+		if (!TestTrue(TEXT("set-up: Whip Swing is used"), Scene.Uses(Swing, Stood)))
+		{
+			return false;
+		}
+		TestTrue(TEXT("set-up: the enemy is thrown at once"), FVector::Dist2D(Enemy->GetActorLocation(), Stood) > 3.0f * M);
+		TestFalse(TEXT("set-up: and the use is over"), Swing->IsActive());
+		TestEqual(TEXT("no dust before the boots are there"), Scene.At(WhipSwing, EMoment::Pushed).Num(), 0);
+		Scene.Wait(UCataclysmMovementSkill::SwingsForSeconds + 0.1f);
+		const auto Dust = Scene.At(WhipSwing, EMoment::Pushed);
+		if (TestEqual(TEXT("**THEN DUST BEHIND WHOM THEY KICKED**"), Dust.Num(), 1))
+		{
+			TestTrue(TEXT("from where it stood"), FVector::Dist2D(Dust[0].At, Stood) < 0.2f * M);
+		}
+	}
+	const FStage Scene(TEXT("Whip"));
+	UCataclysmMovementSkill* const Swing = Scene.Learn<UCataclysmMovementSkill>(WhipSwing);
+	if (!TestTrue(TEXT("set-up: Whip Swing is used"), Scene.Uses(Swing, FVector(8.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	Scene.Wait(0.1f);
+	Swing->SwingRound(Scene.Player->GetActorLocation(), Scene.Player->GetActorLocation() + FVector(0.0f, 5.0f * M, 0.0f), nullptr);
+	Scene.Wait(0.5f);
+	TestEqual(TEXT("**THE FIRST LANDING IS NOT SHOWN ANY MORE**"), Scene.At(WhipSwing, EMoment::Arrive).Num(), 0);
+	Swing->LandTheSwing(UCataclysmMovementSkill::SwingsForSeconds, {});
+	Scene.Wait(0.5f);
+	TestEqual(TEXT("CONTROL: one that nothing took away is"), Scene.At(WhipSwing, EMoment::Arrive).Num(), 1);
 	return true;
 }
 

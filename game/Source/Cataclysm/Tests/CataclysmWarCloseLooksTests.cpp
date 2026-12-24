@@ -530,9 +530,42 @@ CATACLYSM_WAR_CLOSE_TEST(FCataclysmWarCloseHaymakerTest, "Cataclysm.WarCloseLook
 		TestTrue(TEXT("the way it was thrown"), (Ruts[0].Toward - Ruts[0].At).GetSafeNormal2D().X > 0.99);
 		TestTrue(*FString::Printf(TEXT("set-up: it went %.0f cm"), FVector::Dist2D(Stood, Stands)), FVector::Dist2D(Stood, Stands) > (bWall ? 0.5 * M : 3.8 * M));
 		TestEqual(TEXT("**NO CRACK BEFORE ITS BODY IS THERE**"), Scene.At(Haymaker, EMoment::AtTheWall).Num(), 0);
+		TestFalse(TEXT("**AND THE USE IS OVER BY THEN**"), Skill->IsActive());
 		Scene.Wait(FCataclysmBodySlide::SecondsFor(FVector::Dist2D(Stood, Stands)) + 0.1f);
 		TestEqual(bWall ? TEXT("**THEN THE WALL CRACKS**") : TEXT("CONTROL: there is no wall"), Scene.At(Haymaker, EMoment::AtTheWall).Num(), bWall ? 1 : 0);
 	}
+	return true;
+}
+
+CATACLYSM_WAR_CLOSE_TEST(FCataclysmWarCloseMeetTest, "Cataclysm.WarCloseLooks.WhereAThrownBodyMeetsAnotherIsSeenAfterTheUseHasEnded")
+{
+	using namespace CataclysmWarCloseLooksTest;
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(99.9f);
+	const FStage Scene(TEXT("Fist"));
+	UCataclysmSkillTemplate* const Skill = Scene.Learn(Haymaker);
+	ACataclysmEnemyCharacter* const Enemy = Scene.EnemyAt(FVector(1.5f * M, 0.0f, 0.0f));
+	const ACataclysmEnemyCharacter* const Behind = Scene.EnemyAt(FVector(4.0f * M, 0.0f, 0.0f));
+	Scene.Wears({{UCataclysmSkillTemplate::KnockbackThrowsIntoOthersPercentStat, 50.0f}});
+	if (!TestTrue(TEXT("set-up: Haymaker is used"), Enemy && Behind && Scene.Uses(Skill, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	for (float Waited = 0.0f; Skill->ThrownIntoOthersStruck == 0 && Waited < 3.0f; Waited += 0.01f)
+	{
+		CataclysmTestWorld::RunClock(Scene.World, 0.01f, 0.01f);
+	}
+	const auto Met = [&]()
+	{
+		return Scene.Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One)
+		{
+			return One.Moment == EMoment::StruckAgain || One.Moment == EMoment::ThrownInto;
+		}).Num();
+	};
+	TestTrue(TEXT("set-up: it was thrown into the other"), Skill->ThrownIntoOthersStruck > 0);
+	TestFalse(TEXT("set-up: and the use is over"), Skill->IsActive());
+	TestEqual(TEXT("nothing before its body is there"), Met(), 0);
+	Scene.Wait(0.5f);
+	TestTrue(TEXT("**THEN IT IS SEEN WHERE THEY MET**"), Met() > 0);
 	return true;
 }
 

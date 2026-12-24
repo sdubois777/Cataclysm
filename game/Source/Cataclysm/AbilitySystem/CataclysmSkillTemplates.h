@@ -1737,6 +1737,9 @@ private:
 	TArray<TWeakObjectPtr<UObject>> SpinLooks;
 	TOptional<float> SpinBeganAtYaw;
 	double SpinBeganAt = 0.0;
+	/** And where it turns when it is not round the user: left standing, or a device's. */
+	TOptional<FVector> SpinStandsAt;
+	virtual FVector WhereItReachesOutFrom(const FVector& User) const override { return SpinStandsAt.Get(User); }
 	/** Set while one turn of it is drawn: how far round its rut begins, as a share of a turn, so that no two lie on one another. */
 	TOptional<float> RutBegins;
 	/** The seconds between two swings of this spin, asked of the user now. */
@@ -5235,6 +5238,15 @@ public:
 
 	virtual float SecondsUntilTheBodyIsThere() const override;
 
+	/**
+	 * THE BODY SWINGS ROUND THE HOOK to where the character stands already, for a skill with a look for that (`ECataclysmVisualMoment::Swung`): place, stun
+	 * and every blow are there at once, and what follows waits for none of it. Answers in how many seconds its boots are seen to land; nought when it does
+	 * not swing.
+	 */
+	float SwingRound(const FVector& From, const FVector& To, const AActor* Hooked);
+	/** What its landing shows, so many seconds later: dust, the movement of the legs, and the blow on whom it landed. */
+	void LandTheSwing(float InSeconds, TConstArrayView<AActor*> Struck);
+
 	/** A charge strikes along its path, which has no centre. */
 	virtual bool StrikesAnArea() const override
 	{
@@ -7220,15 +7232,8 @@ private:
 	void LandTheLeap();
 
 	/** What is drawn where a move began and along its way. Where a decoy will stand nothing falls to ash: it stands there. */
-	/**
-	 * THE BODY SWINGS ROUND THE HOOK to where the character stands already, for a skill with a look for that (`ECataclysmVisualMoment::Swung`): place, stun
-	 * and every blow are there at once, and what follows waits for none of it. Answers in how many seconds its boots are seen to land; nought when it does
-	 * not swing.
-	 */
-	float SwingRound(const FVector& From, const FVector& To, const AActor* Hooked);
-	/** What its landing shows, so many seconds later: dust, the movement of the legs, and the blow on whom it landed. */
-	void LandTheSwing(float InSeconds, TConstArrayView<AActor*> Struck);
 	double BootsLandAt = -1.0;
+	FTimerHandle BootsLand;
 
 	void DrawTheDeparture(const FVector& From, const FVector& To);
 
