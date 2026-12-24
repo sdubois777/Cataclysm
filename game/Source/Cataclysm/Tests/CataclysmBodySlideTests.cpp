@@ -262,6 +262,74 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideLeansTest, "Cataclysm.BodySlide.ASt
 	return true;
 }
 
+CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSpearTest, "Cataclysm.BodySlide.OneOnASpearIsSeenToRideAlongAndIsHeavedToWhereTheRulesPutIt")
+{
+	using namespace CataclysmBodySlideTest;
+	const FLane Lane;
+	if (!TestTrue(TEXT("set-up"), Lane.IsReady()))
+	{
+		return false;
+	}
+	const FVector Stood = Lane.Enemy->GetActorLocation();
+	const FVector By(6.0f * M, 2.0f * M, 0.0f);
+	FCataclysmBodySlide::HangOnASpear(Lane.Enemy, By, 0.1f, 0.2f);
+	CataclysmTestWorld::RunClock(Lane.World, 0.075f, 0.025f);
+	TestTrue(TEXT("**UNTIL THE SPEAR IS THERE IT STANDS**"), Lane.Behind() < 0.1 && FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
+	CataclysmTestWorld::RunClock(Lane.World, 0.125f, 0.025f);
+	TestTrue(*FString::Printf(TEXT("**HALF THE WAY AT HALF THE RUN** (%.0f of %.0f cm)"), Lane.Behind(), By.Size()),
+			 Lane.Behind() > 0.35 * By.Size() && Lane.Behind() < 0.65 * By.Size());
+	TestTrue(TEXT("THE RULES HAVE IT WHERE IT STOOD"), FVector::Dist(Lane.Enemy->GetActorLocation(), Stood) < 0.1);
+	const auto LeansNow = [&]()
+	{
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FCataclysmBodySlide::TransformNow(Lane.Enemy).GetRotation().GetUpVector().Z, -1.0, 1.0)));
+	};
+	TestTrue(*FString::Printf(TEXT("it leans back (%.0f degrees)"), LeansNow()), LeansNow() > 15.0 && LeansNow() < 35.0);
+	CataclysmTestWorld::RunClock(Lane.World, 0.15f, 0.025f);
+	TestTrue(TEXT("**AND HANGS AT THE END OF THE RUN**"), FVector::Dist(Lane.Seen(), Stood + By) < 1.0);
+
+	// AND THE RULES PUT IT DOWN NEAR THERE, as a drag to a runner's feet does.
+	const FVector Ends = Stood + By - FVector(2.0f * M, 0.0f, 0.0f);
+	Lane.Enemy->SetActorLocation(Ends);
+	FCataclysmBodySlide::From(Lane.Enemy, Stood);
+	TestTrue(TEXT("it is seen where it hung"), FVector::Dist(Lane.Seen(), Stood + By) < 1.0);
+	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::HeaveSeconds * 0.5f, 0.02f);
+	TestTrue(TEXT("**HEAVED HIGH ON THE WAY**"), Lane.Seen().Z - Ends.Z > 1.0 * M);
+	CataclysmTestWorld::RunClock(Lane.World, 1.0f, 0.025f);
+	TestTrue(TEXT("**AND THEN WHERE THE RULES HAVE IT**"), Lane.Behind() < 0.1 && !FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
+	TestTrue(TEXT("upright again"), LeansNow() < 0.1);
+	return true;
+}
+
+CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideLetGoTest, "Cataclysm.BodySlide.OneThatASpearLetsGoSlidesBackToWhereItStands")
+{
+	using namespace CataclysmBodySlideTest;
+	// LET GO, AND FORGOTTEN by a runner that is gone.
+	for (const bool bForgotten : {false, true})
+	{
+		const FLane Lane;
+		if (!TestTrue(TEXT("set-up"), Lane.IsReady()))
+		{
+			return false;
+		}
+		const FVector Stood = Lane.Enemy->GetActorLocation();
+		FCataclysmBodySlide::HangOnASpear(Lane.Enemy, FVector(6.0f * M, 0.0f, 0.0f), 0.0f, 0.2f);
+		CataclysmTestWorld::RunClock(Lane.World, 0.25f, 0.025f);
+		TestTrue(TEXT("set-up: it hangs"), Lane.Behind() > 5.0 * M);
+		if (!bForgotten)
+		{
+			FCataclysmBodySlide::LetGo(Lane.Enemy);
+			TestTrue(TEXT("**IT IS NOT GONE FROM THERE AT ONCE**"), Lane.Behind() > 5.0 * M);
+		}
+		CataclysmTestWorld::RunClock(Lane.World, 1.5f, 0.025f);
+		TestTrue(bForgotten ? TEXT("**FORGOTTEN, IT COMES BACK**") : TEXT("**IT COMES BACK**"), FVector::Dist(Lane.Seen(), Stood) < 0.1);
+		TestTrue(TEXT("and hangs on nothing"), !FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
+		// ONE THAT HANGS ON NO SPEAR is not touched by it.
+		FCataclysmBodySlide::LetGo(Lane.Enemy);
+		TestTrue(TEXT("CONTROL"), FCataclysmBodySlide::OffsetNow(Lane.Enemy).IsZero());
+	}
+	return true;
+}
+
 #undef CATACLYSM_BODY_SLIDE_TEST
 
 #endif // WITH_AUTOMATION_TESTS

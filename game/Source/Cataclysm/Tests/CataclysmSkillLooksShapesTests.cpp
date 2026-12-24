@@ -2186,6 +2186,50 @@ bool FCataclysmLooksNailDownTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksFlashpointGoesOnTest, "Cataclysm.SkillLooksShapes.FlashpointGoingOnIsSeenAsItsFirstDashIs")
+
+/** "Flashpoint carries on through enemies to the next burning enemy": one 4 m ahead, the next 4 m to the side of that one. CONTROL: without the row, one. */
+bool FCataclysmLooksFlashpointGoesOnTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bGoesOn : {false, true})
+	{
+		TArray<TPair<const TCHAR*, float>> Worn;
+		if (bGoesOn)
+		{
+			Worn = {{UCataclysmMovementSkill::MovementLeapChainReachMetresStat, 8.0f}, {UCataclysmMovementSkill::MovementLeapChainLeapsStat, 1.0f}};
+		}
+		FSkillInUse Scene(TEXT("Sword"), TEXT("Demonic_Sword_Movement"), Worn);
+		ACataclysmEnemyCharacter* const First = EnemyAt(Scene.World, FVector(4.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* const Next = EnemyAt(Scene.World, FVector(4.0f * M, 4.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: Flashpoint and two enemies"), Scene.Its && First && Next))
+		{
+			return false;
+		}
+		for (ACataclysmEnemyCharacter* const One : {First, Next})
+		{
+			TestTrue(TEXT("set-up: it burns"), UCataclysmSkillEffects::ApplyBurn(Scene.User.Character, One, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true));
+		}
+		if (!TestTrue(TEXT("set-up: it is used"), Scene.User.UseAimedAt(*Scene.Its, First->GetActorLocation())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(Scene.World, 2.0f);
+		const int32 Dashes = bGoesOn ? 2 : 1;
+		const auto Ways = Scene.At(EMoment::Way);
+		const auto Arrivals = Scene.At(EMoment::Arrive);
+		TestEqual(bGoesOn ? TEXT("**EACH DASH HAS ITS STREAK**") : TEXT("CONTROL: one dash, one streak"), Ways.Num(), Dashes);
+		TestEqual(bGoesOn ? TEXT("**AND ITS OWN BURST**") : TEXT("CONTROL: one burst"), Arrivals.Num(), Dashes);
+		TestTrue(TEXT("whom it strikes shows it"), Scene.At(EMoment::Hit).Num() >= Dashes);
+		if (bGoesOn && Ways.Num() == 2 && Arrivals.Num() == 2)
+		{
+			TestTrue(TEXT("the second goes to the second enemy"), FVector::Dist2D(Arrivals[1].At, Next->GetActorLocation()) < 2.0f * M);
+			TestTrue(TEXT("from where the first ended"), FVector::Dist2D(Ways[1].At, Arrivals[0].At) < 50.0f);
+		}
+	}
+	return true;
+}
+
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSkewersPatchTest, "Cataclysm.SkillLooksShapes.SkewersPatchBurnsWithItsSpearSlantingTheWayItFlew")
 
 bool FCataclysmLooksSkewersPatchTest::RunTest(const FString&)

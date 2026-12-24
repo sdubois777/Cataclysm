@@ -19,6 +19,10 @@ namespace CataclysmBodySlideFile
 		FVector Moved = FVector::ZeroVector;
 		double BeganAt = 0.0;
 		float Seconds = 0.0f;
+		/** So high in the middle of its way: a heave. */
+		float HighCm = 0.0f;
+		/** On a spear: `Start` is how far it is taken from where it stands, and it stays there. */
+		bool bHangs = false;
 		bool bStepping = false;
 	};
 	TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FSlides>& Sliding()
@@ -37,6 +41,8 @@ namespace CataclysmBodySlideFile
 		/** How far over it is, from nought to one, and how far it was as it was last kicked. */
 		float Share = 0.0f;
 		float From = 0.0f;
+		/** How far over it goes: all the way, or only leaning back on a spear. */
+		float Most = 1.0f;
 		/** And how it is turned so far, in the space of the actor, before the slide moves it. */
 		FTransform Turned;
 		bool bStepping = false;
@@ -48,6 +54,9 @@ namespace CataclysmBodySlideFile
 	}
 
 	const FName HookName(TEXT("HangsOnTheSeenBody"));
+
+	/** One that hangs on a spear so long after the run has ended is let go: whoever ran with it is gone. */
+	constexpr float ForgottenAfterSeconds = 0.5f;
 
 	/** The part its looks hang on, or null while nothing has hung on it. */
 	USceneComponent* HookOf(const ACataclysmEnemyCharacter& Enemy)
@@ -82,12 +91,25 @@ namespace CataclysmBodySlideFile
 		}
 		Its->bStepping = false;
 		const double Left = FMath::Min(1.0 - (World->GetTimeSeconds() - Its->BeganAt) / Its->Seconds, 1.0);
-		if (Left <= 0.0)
+		if (Its->bHangs && World->GetTimeSeconds() > Its->BeganAt + Its->Seconds + ForgottenAfterSeconds)
+		{
+			FCataclysmBodySlide::LetGo(&Enemy);
+			return;
+		}
+		if (Its->bHangs)
+		{
+			MoveTheBody(Enemy, *Its, Its->Start * (1.0 - FMath::Max(Left, 0.0)));
+		}
+		else if (Left <= 0.0)
 		{
 			FCataclysmBodySlide::End(&Enemy);
 			return;
 		}
-		MoveTheBody(Enemy, *Its, Its->Start * (Left * Left));
+		else
+		{
+			// HEAVED OVER it goes as evenly as it is thrown, and in a bow.
+			MoveTheBody(Enemy, *Its, Its->HighCm > 0.0f ? Its->Start * Left + FVector(0.0, 0.0, Its->HighCm * 4.0 * Left * (1.0 - Left)) : Its->Start * (Left * Left));
+		}
 		Its->bStepping = true;
 		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(&Enemy, [&Enemy]() { Step(Enemy); }));
 	}
@@ -123,7 +145,7 @@ namespace CataclysmBodySlideFile
 		}
 		const float Falls = FMath::Clamp(static_cast<float>(Now - Its->FallsAt) / FCataclysmBodySlide::FallsOverSeconds, 0.0f, 1.0f);
 		const float Up = FMath::Clamp(static_cast<float>(Now - Its->GetsUpAt) / FCataclysmBodySlide::GetsUpSeconds, 0.0f, 1.0f);
-		const float Share = FMath::Lerp(Its->From, 1.0f, Falls * Falls) * (1.0f - FMath::SmoothStep(0.0f, 1.0f, Up));
+		const float Share = FMath::Lerp(Its->From, Its->Most, Falls * Falls) * (1.0f - FMath::SmoothStep(0.0f, 1.0f, Up));
 		const FTransform Turned = Up >= 1.0f ? FTransform::Identity : LiesAt(Enemy, Its->Way, Share);
 		const FTransform Slid(FCataclysmBodySlide::OffsetNow(&Enemy));
 		Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Slid.Inverse() * Its->Turned.Inverse() * Turned * Slid);
@@ -167,15 +189,77 @@ void FCataclysmBodySlide::From(AActor* Moved, const FVector& Before)
 		return;
 	}
 	FSlides& Its = Sliding().FindOrAdd(Enemy);
+	// OFF THE SPEAR IT HUNG ON, over the runner's head and down.
+	const bool bHeaved = Its.bHangs;
+	Its.bHangs = false;
+	Its.HighCm = bHeaved ? HeaveHighCm : 0.0f;
 	Its.Start = Way;
-	Its.Seconds = SecondsFor(Way.Size());
+	Its.Seconds = bHeaved ? HeaveSeconds : SecondsFor(Way.Size());
 	Its.BeganAt = World->GetTimeSeconds();
+	if (FTipped* const Leans = bHeaved ? Tipped().Find(Enemy) : nullptr)
+	{
+		Leans->GetsUpAt = Its.BeganAt + HeaveSeconds;
+	}
 	// THIS FRAME TOO, or the body is seen for one picture where it ends.
 	MoveTheBody(*Enemy, Its, Way);
 	if (!Its.bStepping)
 	{
 		Step(*Enemy);
 	}
+}
+
+void FCataclysmBodySlide::HangOnASpear(AActor* Carried, const FVector& By, float After, float Seconds)
+{
+	using namespace CataclysmBodySlideFile;
+	ACataclysmEnemyCharacter* const Enemy = Cast<ACataclysmEnemyCharacter>(Carried);
+	UWorld* const World = Enemy ? Enemy->GetWorld() : nullptr;
+	if (!World || !Enemy->GetMesh() || Seconds <= 0.0f || By.Size() < ShortestCm)
+	{
+		return;
+	}
+	// A SLIDE IT IS STILL IN ENDS: the spear takes it from where it stands.
+	End(Enemy);
+	FSlides& Its = Sliding().FindOrAdd(Enemy);
+	Its.Start = By;
+	Its.Seconds = Seconds;
+	Its.BeganAt = World->GetTimeSeconds() + FMath::Max(After, 0.0f);
+	Its.bHangs = true;
+	// LEANING BACK, the way it is pushed.
+	FTipped& Leans = Tipped().FindOrAdd(Enemy);
+	Leans.Way = By.GetSafeNormal2D();
+	Leans.From = Leans.Share;
+	Leans.Most = HangsLeaningShare;
+	Leans.FallsAt = Its.BeganAt;
+	Leans.GetsUpAt = Its.BeganAt + Seconds + ForgottenAfterSeconds;
+	if (!Leans.bStepping)
+	{
+		StepTipped(*Enemy);
+	}
+	Step(*Enemy);
+}
+
+void FCataclysmBodySlide::LetGo(AActor* Carried)
+{
+	using namespace CataclysmBodySlideFile;
+	ACataclysmEnemyCharacter* const Enemy = HangsOnASpear(Carried) ? Cast<ACataclysmEnemyCharacter>(Carried) : nullptr;
+	if (!Enemy || !Enemy->GetWorld())
+	{
+		return;
+	}
+	Sliding().FindChecked(Enemy).bHangs = false;
+	if (FTipped* const Leans = Tipped().Find(Enemy))
+	{
+		Leans->GetsUpAt = Enemy->GetWorld()->GetTimeSeconds();
+	}
+	From(Enemy, Enemy->GetActorLocation());
+}
+
+bool FCataclysmBodySlide::HangsOnASpear(const AActor* One)
+{
+	using namespace CataclysmBodySlideFile;
+	const ACataclysmEnemyCharacter* const Enemy = Sliding().IsEmpty() ? nullptr : Cast<ACataclysmEnemyCharacter>(One);
+	const FSlides* const Its = Enemy ? Sliding().Find(const_cast<ACataclysmEnemyCharacter*>(Enemy)) : nullptr;
+	return Its && Its->bHangs;
 }
 
 void FCataclysmBodySlide::End(AActor* Moved)
@@ -185,6 +269,11 @@ void FCataclysmBodySlide::End(AActor* Moved)
 	FSlides* const Its = Enemy ? Sliding().Find(Enemy) : nullptr;
 	if (Its)
 	{
+		// TAKEN OFF A SPEAR it stands up again, whatever took it off.
+		if (FTipped* const Leans = Its->bHangs && Enemy->GetWorld() ? Tipped().Find(Enemy) : nullptr)
+		{
+			Leans->GetsUpAt = FMath::Min(Leans->GetsUpAt, Enemy->GetWorld()->GetTimeSeconds());
+		}
 		MoveTheBody(*Enemy, *Its, FVector::ZeroVector);
 		Sliding().Remove(Enemy);
 	}
@@ -208,13 +297,13 @@ float FCataclysmBodySlide::SecondsUntilSeenAt(const AActor* Moved, const FVector
 	using namespace CataclysmBodySlideFile;
 	const ACataclysmEnemyCharacter* const Enemy = Sliding().IsEmpty() ? nullptr : Cast<ACataclysmEnemyCharacter>(Moved);
 	const FSlides* const Its = Enemy ? Sliding().Find(const_cast<ACataclysmEnemyCharacter*>(Enemy)) : nullptr;
-	if (!Its || !Enemy->GetWorld())
+	if (!Its || Its->bHangs || !Enemy->GetWorld())
 	{
 		return 0.0f;
 	}
 	// AS `Step` MOVES IT: what is left of the way is the square of what is left of the time.
 	const double LeftThere = FMath::Clamp(FVector::Dist2D(Where, Enemy->GetActorLocation()) / FMath::Max(Its->Start.Size2D(), 1.0), 0.0, 1.0);
-	const double At = Its->BeganAt + Its->Seconds * (1.0 - FMath::Sqrt(LeftThere));
+	const double At = Its->BeganAt + Its->Seconds * (1.0 - (Its->HighCm > 0.0f ? LeftThere : FMath::Sqrt(LeftThere)));
 	return static_cast<float>(FMath::Max(At - Enemy->GetWorld()->GetTimeSeconds(), 0.0));
 }
 
@@ -253,6 +342,7 @@ float FCataclysmBodySlide::Tip(AActor* Moved, const FVector& Stood)
 		Now.Way = Way;
 	}
 	Now.From = Now.Share;
+	Now.Most = 1.0f;
 	Now.FallsAt = Its->BeganAt;
 	Now.GetsUpAt = Its->BeganAt + Its->Seconds + LiesOnSeconds;
 	if (!Now.bStepping)

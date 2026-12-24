@@ -18309,6 +18309,17 @@ void UCataclysmMovementSkill::DartOnTo(AActor* Next)
 	StepOutOfEnemies(SelfWas);
 	ArrivedAt = Self->GetActorLocation();
 
+	// SEEN AS THE FIRST DASH WAS (2026-12-24): a streak where it went and the inrush where it stopped. THE BLOW FALLS NOW, so the body is there
+	// a few pictures later and no more.
+	if (ACataclysmPlayerCharacter* const Runner = Cast<ACataclysmPlayerCharacter>(Self); Runner && FVector::Dist2D(SelfWas, ArrivedAt) > 1.0)
+	{
+		Runner->SetActorRotation(FRotator(0.0, (ArrivedAt - SelfWas).Rotation().Yaw, 0.0));
+		Runner->FlyTheBodyHereFrom(SelfWas, FMath::Min(DartsOnForSeconds, SecondsBetweenArrivals * 0.5f), 0.0f);
+	}
+	DrawTheDeparture(SelfWas, ArrivedAt);
+	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
+	MakeItsOwnMovement(ECataclysmMovementPart::End);
+
 	// WHO STANDS BY THE LINE TO IT, as the first arrival's are found (`ActivateAbility`): every enemy within the
 	// skill's radius of the line, leaving out what an earlier burst of this use struck unless the skill can shotgun.
 	// THE ENEMY IT DARTS TO IS STRUCK whatever the search answers. And the allies on it, when a row strikes allies too.
@@ -18348,6 +18359,7 @@ void UCataclysmMovementSkill::DartOnTo(AActor* Next)
 	KnockAsideAlong(SelfWas, To);
 	HitScaledAsACharge(Struck, Consumed, static_cast<float>(FVector::Dist2D(SelfWas, ArrivedAt)), Allies);
 	StopKnockingAside();
+	DrawOnWhomItLanded(Struck, ArrivedAt);
 	IgniteAroundConsumed(Consumed);
 	LayTheRowsEffectsOn(Struck);
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' carried on to %s and struck %d (%d more to go)."), *SkillName, *GetNameSafe(Next),

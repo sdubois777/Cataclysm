@@ -5941,6 +5941,9 @@ public:
 	 */
 	static constexpr float SecondsPerChainedLeap = 0.3f;
 
+	/** For how long the body of a player is seen to dash on to the next enemy, whom it strikes at once (Flashpoint). */
+	static constexpr float DartsOnForSeconds = 0.09f;
+
 	/**
 	 * The leaps, or a charge's darts, this use has chained after its first landing, and every enemy its slams have struck.
 	 * Read by tests.
