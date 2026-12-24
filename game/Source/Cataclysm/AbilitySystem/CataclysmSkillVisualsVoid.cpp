@@ -109,44 +109,168 @@ namespace CataclysmSkillVisualsVoidFile
 
 	// ---------------------------------------------------------------- what several skills show
 
-	/** Three small arms round the feet of an enemy that is held, until they are ended: with the pin of Pounce and Snatch, and with Grasping Dark's cripple. */
-	void HoldTheFeet(const FScene& Scene, FParts& Parts)
+	/** Its drawn body, when that has all of these bones; else null, for a ghost and for a creature whose model is not here. */
+	USkeletalMeshComponent* BodyWith(const AActor* Of, std::initializer_list<const TCHAR*> Bones)
+	{
+		const ACharacter* Character = Cast<ACharacter>(Of);
+		USkeletalMeshComponent* Mesh = Character ? Character->GetMesh() : nullptr;
+		if (!Mesh || !Mesh->GetSkeletalMeshAsset())
+		{
+			return nullptr;
+		}
+		for (const TCHAR* Bone : Bones)
+		{
+			if (Mesh->GetBoneIndex(Bone) == INDEX_NONE)
+			{
+				return nullptr;
+			}
+		}
+		return Mesh;
+	}
+
+	/**
+	 * Two arms out of the floor, until they are ended: a thick one round the hips, a thinner one ROUND ONE LEG. No two are alike. With both round
+	 * the middle of an enemy that stands with its legs apart, the lower one lay round the air between them (2026-12-24).
+	 */
+	void Grip(const FScene& Scene, FParts& Parts, bool bGoesAlong)
 	{
 		const AActor* Held = Scene.Place.Body;
 		if (!Held)
 		{
 			return;
 		}
-		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		Part.Holds.On = FCataclysmBodySlide::HangsOn(*Held);
 		const double Round = RadiusOf(Held);
 		const double Times = FMath::Clamp(Round / 34.0, 1.0, 2.5);
-		const double Begins = FMath::FRand() * 120.0;
-		for (int32 Index = 0; Index < 3; ++Index)
+		const bool bLeft = FMath::RandBool();
+		const TCHAR* const Thigh = bLeft ? TEXT("thigh_l") : TEXT("thigh_r");
+		const TCHAR* const Shin = bLeft ? TEXT("calf_l") : TEXT("calf_r");
+		const TCHAR* const Hips = TEXT("pelvis");
+		const USkeletalMeshComponent* Mesh = BodyWith(Held, {Thigh, Shin, Hips});
+		const double Floor = Held->GetActorLocation().Z - 0.5 * HeightOf(Held);
+		const double Begins = FMath::FRand() * 360.0;
+		// ON THE DRAWN BODY, which comes along later than the actor when it is pulled (`FCataclysmBodySlide`).
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Holds.On = FCataclysmBodySlide::HangsOn(*Held);
+		Part.Holds.bKeepsItsDirection = true;
+		for (int32 Index = 0; Index < 2; ++Index)
 		{
-			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * 120.0, FVector::UpVector);
-			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, FCataclysmBodySlide::SeenAt(*Held) + Out * (Round + 12.0), FCataclysmBodySlide::SeenAt(*Held),
-																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), /*Seconds=*/0.0f, Index * 0.05f));
-			Arm.Bend = 2.4f;
+			const bool bHips = Index == 0;
+			const bool bLeg = !bHips && Mesh;
+			// BELOW ITS WAIST, so that no warning is hidden behind what stays for seconds.
+			FVector Middle = FCataclysmBodySlide::SeenAt(*Held);
+			double High = HeightOf(Held) * (bHips ? 0.47 : 0.28);
+			if (bLeg)
+			{
+				// A LITTLE OVER THE KNEE.
+				Middle = FMath::Lerp(Mesh->GetSocketLocation(Shin), Mesh->GetSocketLocation(Thigh), 0.3);
+				High = FMath::Clamp(Middle.Z - Floor, 20.0, 0.38 * HeightOf(Held));
+			}
+			else if (Mesh)
+			{
+				// ROUND THE HIPS THEMSELVES: a body leans, and round the middle of the shape it collides with the loop hung before it in the air
+				// (2026-12-24).
+				Middle = Mesh->GetSocketLocation(Hips);
+				High = FMath::Clamp(Middle.Z - Floor, 0.38 * HeightOf(Held), 0.49 * HeightOf(Held));
+			}
+			// A BODY IS THINNER than the shape it collides with, and a leg thinner still.
+			const float Thick = static_cast<float>(Round * (bLeg ? 0.22 : 0.42));
+			const float SizeCm = static_cast<float>((bHips ? 26.0 : 18.0) * Times);
+			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * FMath::FRandRange(110.0, 200.0), FVector::UpVector);
+			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(
+				Form(EForm::Arm, Middle + Out * FCataclysmVoidForms::GripsFromCm(Thick, SizeCm), Middle, static_cast<float>(High), SizeCm,
+					 /*Seconds=*/0.0f, Index * 0.07f));
+			Arm.GripsCm = Thick;
+			Arm.bGoesAlong = bGoesAlong;
+		}
+	}
+	/** With the pin of Pounce and Snatch: the enemy stands still, and the floor is broken where the arms come out. */
+	void HoldTheFeet(const FScene& Scene, FParts& Parts)
+	{
+		Grip(Scene, Parts, /*bGoesAlong=*/false);
+	}
+	/** With Grasping Dark's cripple: the enemy walks on, slowed, and drags them along. */
+	void HoldOnToTheSlowed(const FScene& Scene, FParts& Parts)
+	{
+		Grip(Scene, Parts, /*bGoesAlong=*/true);
+	}
+
+	/** Pounce: strands hang from the hands, the elbows and the chin while the slime covers the body. Only the user's own body has it. */
+	void StrandsFromTheBody(const FScene& Scene, FParts& Parts)
+	{
+		const ACharacter* Body = Cast<ACharacter>(&Scene.User);
+		USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
+		if (!Mesh || Scene.Place.bFromADevice || Scene.Place.bFromACopy)
+		{
+			return;
+		}
+		constexpr float Seconds = 0.7f;
+		for (const TCHAR* Bone : {TEXT("hand_l"), TEXT("hand_r"), TEXT("lowerarm_l"), TEXT("lowerarm_r"), TEXT("head")})
+		{
+			if (Mesh->DoesSocketExist(Bone))
+			{
+				const FVector At = Mesh->GetSocketLocation(Bone);
+				FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+				Part.Asks.Add(Form(EForm::Drips, At, At, /*LengthCm=*/34.0f, /*SizeCm=*/5.0f, Seconds));
+				Part.Holds.On = Mesh;
+				Part.Holds.Bone = Bone;
+				Part.Holds.bKeepsItsDirection = true;
+			}
 		}
 	}
 
-	/** Splinters in the body for as long as it carries the Void Splinter. */
+	/** Splinters in the body for as long as it carries the Void Splinter: a bundle out of one shoulder, one out of the back and one out of the other
+	 *  hip, on its bones. One without them has all three round its middle. */
 	void ShardsInTheBody(const FScene& Scene, FParts& Parts)
 	{
-		if (const AActor* Struck = Scene.Place.Body)
+		const AActor* Struck = Scene.Place.Body;
+		if (!Struck)
 		{
-			FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-			Part.Holds.On = Scene.On;
-			Part.Asks.Add(Form(EForm::Shards, Struck->GetActorLocation(), Struck->GetActorLocation(), static_cast<float>(HeightOf(Struck) * 0.72),
-							   static_cast<float>(RadiusOf(Struck) * 1.8), /*Seconds=*/0.0f));
+			return;
+		}
+		const float HighCm = static_cast<float>(HeightOf(Struck) * 0.72);
+		const float WideCm = static_cast<float>(RadiusOf(Struck) * 1.8);
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Holds.On = Scene.On;
+		const bool bLeft = FMath::RandBool();
+		const TCHAR* const Shoulder = bLeft ? TEXT("upperarm_l") : TEXT("upperarm_r");
+		const TCHAR* const Hip = bLeft ? TEXT("thigh_r") : TEXT("thigh_l");
+		constexpr const TCHAR* Chest = TEXT("spine_03");
+		USkeletalMeshComponent* Mesh = BodyWith(Struck, {Shoulder, Hip, Chest});
+		if (!Mesh)
+		{
+			Part.Asks.Add(Form(EForm::Shards, Struck->GetActorLocation(), Struck->GetActorLocation(), HighCm, WideCm, /*Seconds=*/0.0f));
+			return;
+		}
+		if (Scene.On)
+		{
+			// WITH THE CHEST: it leans, turns and falls with the body.
+			Part.Holds.On = Mesh;
+			Part.Holds.Bone = Chest;
+		}
+		const FVector Ahead = Struck->GetActorForwardVector();
+		const FVector Side = Struck->GetActorRightVector() * (bLeft ? -1.0 : 1.0);
+		const struct
+		{
+			const TCHAR* Bone;
+			FVector Way;
+			/** How far the skin is from the bone, as a share of the body's radius. */
+			double Skin;
+		} Bundles[] = {{Shoulder, Side * 0.55 + FVector::UpVector - Ahead * 0.15, 0.20},
+					   {Chest, FVector::UpVector * 0.45 - Ahead, 0.32},
+					   {Hip, Ahead * 0.55 - Side + FVector::UpVector * 0.15, 0.24}};
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Bundles); ++Index)
+		{
+			const FVector Way = Bundles[Index].Way.GetSafeNormal();
+			const FVector At = Mesh->GetSocketLocation(Bundles[Index].Bone) + Way * Bundles[Index].Skin * RadiusOf(Struck);
+			FCataclysmVoidFormAsk& Bundle = Part.Asks.Add_GetRef(Form(EForm::Shards, At, At + Way * 100.0, HighCm, WideCm, /*Seconds=*/0.0f));
+			Bundle.OnlyBundle = Index + 1;
 		}
 	}
 
 	/** Threads over the way an enemy is dragged, from where it stood to where it stands. */
 	void ThreadsOverTheWay(const FScene& Scene, FParts& Parts)
 	{
-		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.At, Scene.Place.Toward, 0.0f, 5.0f, 0.4f));
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.At, Scene.Place.Toward, 0.0f, 9.0f, 0.4f));
 	}
 
 	// ---------------------------------------------------------------- the Fist: it eats
@@ -221,7 +345,77 @@ namespace CataclysmSkillVisualsVoidFile
 		AtTheUser.At = Scene.User.GetActorLocation();
 		AtTheUser.bFromADevice = AtTheUser.bFromACopy = false;
 		const FHand Hand = HandOf({Scene.User, Scene.World, AtTheUser}, false);
-		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.Body->GetActorLocation() + FVector(0.0, 0.0, 15.0), Hand.At, 0.0f, 6.0f, 0.55f));
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Asks.Add(Form(EForm::Threads, Scene.Place.Body->GetActorLocation() + FVector(0.0, 0.0, 15.0), Hand.At, 0.0f, 10.0f, 0.55f));
+		if (Scene.Place.bTearsSomethingOut)
+		{
+			// THE STRIP ENDS IN AN EYE, which looks at whom it was torn out of. It is in the hand as the strip has come in.
+			constexpr float WideCm = 24.0f;
+			Part.Asks.Add(Form(EForm::Eye, Hand.At, Scene.Place.Body->GetActorLocation(), WideCm, WideCm, 0.55f, 0.35f));
+		}
+	}
+
+	// ---------------------------------------------------------------- the Fist's skill enchantments (the owner's approved page of 2026-12-23)
+
+	/** Appetite: what is left of the health goes on. A strip runs from the dead to the next, and a mouth half as large bites it. */
+	void TheBiteGoesOn(const FScene& Scene, FParts& Parts)
+	{
+		const FVector& Next = Scene.Place.Toward;
+		const double Round = RadiusOf(Scene.Place.Body);
+		const FVector ToTheDead = (Scene.Place.At - Next).GetSafeNormal2D(UE_SMALL_NUMBER, -Scene.User.GetActorForwardVector());
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Asks.Add(Form(EForm::Threads, Scene.Place.At, Next, 0.0f, 8.0f, 0.35f));
+		Part.Asks.Add(Form(EForm::Mouth, Next + ToTheDead * Round * 1.2, Next, static_cast<float>(Round * 1.8),
+						   static_cast<float>(FMath::Max(HeightOf(Scene.Place.Body) * 0.5, Round * 1.8)), 0.45f, 0.1f));
+	}
+
+	/** Beckon: the arm has hold of a near enemy, lifts it and hurls it away. */
+	void TheArmHurls(const FScene& Scene, FParts& Parts)
+	{
+		ArmFromTheHand(Scene, Parts, Scene.Place.Toward, /*ThickCm=*/24.0f, /*Bend=*/1.6f);
+	}
+
+	/** Swallow: an arm shoots out of the mouth to where the enemy stood, and draws back with it. */
+	void AnArmOutOfTheMouth(const FScene& Scene, FParts& Parts)
+	{
+		FCataclysmVisualPlace FromTheUser = Scene.Place;
+		FromTheUser.At = Scene.User.GetActorLocation();
+		FromTheUser.Toward = Scene.Place.At;
+		ArmFromTheHand({Scene.User, Scene.World, FromTheUser}, Parts, Scene.Place.At, /*ThickCm=*/18.0f, /*Bend=*/0.4f);
+	}
+
+	/** Swallow: over the dead the mouth turns to those who run, and gapes once. */
+	void TheMouthGapes(const FScene& Scene, FParts& Parts)
+	{
+		const FVector Up(0.0, 0.0, 20.0);
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Mouth, Scene.Place.At + Up, Scene.Place.Toward + Up, 110.0f, 170.0f, 0.6f));
+	}
+
+	/** Rip Away: a dark hole in the face, where the eye was, for as long as the enemy is mad. */
+	void HoleInTheFace(const FScene& Scene, FParts& Parts)
+	{
+		const AActor* Mad = Scene.Place.Body;
+		if (!Mad)
+		{
+			return;
+		}
+		const ACharacter* Body = Cast<ACharacter>(Mad);
+		USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
+		const FName Head(TEXT("head"));
+		const FVector Ahead = Mad->GetActorForwardVector();
+		const double High = HeightOf(Mad);
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		// ONE WITHOUT SUCH A BONE has its head where its height says.
+		FVector At = Mad->GetActorLocation() + FVector(0.0, 0.0, High * 0.38);
+		Part.Holds.On = Scene.On;
+		if (Mesh && Mesh->DoesSocketExist(Head))
+		{
+			At = Mesh->GetSocketLocation(Head);
+			Part.Holds = {Mesh, Head};
+		}
+		const float WideCm = static_cast<float>(FMath::Clamp(High * 0.09, 13.0, 40.0));
+		const FVector Eye = At + Ahead * High * 0.07 + FVector(0.0, 0.0, High * 0.03);
+		Part.Asks.Add(Form(EForm::Tear, Eye, Eye + (FVector::UpVector ^ Ahead).GetSafeNormal() * WideCm, WideCm, WideCm * 0.8f, /*Seconds=*/0.0f));
 	}
 
 	// ---------------------------------------------------------------- the Whip: the lash is an arm
@@ -253,7 +447,7 @@ namespace CataclysmSkillVisualsVoidFile
 			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + (Index + FMath::FRand() * 0.7) * 360.0 / Each, FVector::UpVector);
 			const FVector At = Scene.Place.At + Out * Scene.Place.RadiusCm * FMath::Sqrt(FMath::FRandRange(0.08, 0.88));
 			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, At, At + FMath::VRand() * 100.0, FMath::FRandRange(115.0f, 150.0f),
-																   FMath::FRandRange(12.0f, 17.0f), 1.3f, FMath::FRand() * 0.3f));
+																   FMath::FRandRange(17.0f, 23.0f), 1.3f, FMath::FRand() * 0.3f));
 			Arm.Bend = FMath::FRandRange(1.3f, 2.2f);
 		}
 	}
@@ -312,6 +506,54 @@ namespace CataclysmSkillVisualsVoidFile
 																   static_cast<float>(FMath::Clamp(Reach * 0.08, 18.0, 45.0)), 0.7f, -0.1f));
 			Arm.Bend = 2.1f;
 		}
+	}
+
+	// ---------------------------------------------------------------- the Whip's skill enchantments
+
+	/** Crack Together: the dark that ties the enemies together runs from the one that is struck to another. */
+	void ThreadsBetweenTheBound(const FScene& Scene, FParts& Parts)
+	{
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.At, Scene.Place.Toward, 0.0f, 7.0f, 0.4f));
+	}
+
+	/** Dragged Under: a flat dark stain where the user will come up, with bubbles in it. */
+	void StainWithBubbles(const FScene& Scene, FParts& Parts)
+	{
+		const FVector& At = Scene.Place.At;
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Asks.Add(Form(EForm::Hole, At, At, /*flat*/ 0.0f, 120.0f, /*Seconds=*/0.0f));
+		constexpr int32 Bubbles = 5;
+		for (int32 Index = 0; Index < Bubbles; ++Index)
+		{
+			const FVector Its = At + FVector::ForwardVector.RotateAngleAxis(Index * 137.5, FVector::UpVector) * (8.0 + 8.0 * Index);
+			FCataclysmVoidFormAsk& Bubble = Part.Asks.Add_GetRef(
+				Form(EForm::Mouth, Its, Its + FVector::UpVector * 100.0, 9.0f, 15.0f + 4.0f * (Index % 3), /*Seconds=*/0.0f, Index * 0.09f));
+			Bubble.bOutOfABody = Bubble.bInTheFloor = true;
+			Bubble.Shut = 0.97f;
+		}
+	}
+
+	/** Snatch: the arms wait in a low ring and feel around. They stand until they seize somebody, so they stay under the waist. */
+	void LowRingWaiting(const FScene& Scene, FParts& Parts)
+	{
+		constexpr int32 Arms = 9;
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		for (int32 Index = 0; Index < Arms; ++Index)
+		{
+			const FVector Out = FVector::ForwardVector.RotateAngleAxis((Index + 0.4 * FMath::FRand()) * 360.0 / Arms, FVector::UpVector);
+			const FVector At = Scene.Place.At + Out * Scene.Place.RadiusCm * 0.95;
+			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, At, At + FMath::VRand() * 100.0, FMath::FRandRange(80.0f, 110.0f),
+																   FMath::FRandRange(15.0f, 20.0f), /*Seconds=*/0.0f, FMath::FRand() * 0.3f));
+			Arm.Bend = FMath::FRandRange(1.2f, 2.0f);
+		}
+	}
+
+	/** Many Arms, out of one point: a deep hole that stays as long as the arms strike out of it. */
+	void DeepHoleAtThePoint(const FScene& Scene, FParts& Parts)
+	{
+		const FVector& At = Scene.Place.At;
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Hole, At, At, 420.0f, static_cast<float>(FMath::Clamp(Scene.Place.RadiusCm * 0.3, 140.0, 320.0)),
+												  /*Seconds=*/0.0f));
 	}
 
 	// ---------------------------------------------------------------- the aura, with any weapon
@@ -377,7 +619,7 @@ namespace CataclysmSkillVisualsVoidFile
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
 		for (const AActor* Caught : UCataclysmTargeting::FindEnemiesInSphere(&Scene.World, &Scene.User, Scene.Place.At, Scene.Place.RadiusCm, StruckAtOnce))
 		{
-			Part.Asks.Add(Form(EForm::Threads, Caught->GetActorLocation(), Scene.Place.At, 0.0f, 4.5f, 0.5f));
+			Part.Asks.Add(Form(EForm::Threads, Caught->GetActorLocation(), Scene.Place.At, 0.0f, 8.0f, 0.5f));
 		}
 	}
 
@@ -447,7 +689,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_All_Aura"), EMoment::Eaten, Drink, ESize::Length, DrinkLengthCm, 6},
 	};
 
-	/** AND THE SEVEN FORMS. */
+	/** AND THE FORMS. */
 	constexpr FCataclysmVoidLook Forms[] = {
 		{TEXT("Void_Device"), EMoment::DeviceStrikes, &DeviceStrikes, EForm::Eye},
 		{TEXT("Void_Device"), EMoment::DeviceFlares, &DeviceFlares, EForm::Eye},
@@ -455,28 +697,40 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_AnyStrike"), EMoment::HalfRound, &HalfRound, EForm::Tear},
 		{TEXT("Void_AnyStrike"), EMoment::AllRound, &AllRound, EForm::Tear},
 		{TEXT("Void_AnyStrike"), EMoment::Phantom, &CutInTheBody, EForm::Tear},
+		{TEXT("Void_AnyStrike"), EMoment::Mad, &HoleInTheFace, EForm::Tear},
 
 		{TEXT("Void_Fist_Support"), EMoment::While, &MouthsInThePalms, EForm::Mouth},
 		{TEXT("Void_Fist_Support"), EMoment::Eaten, &OneBite, EForm::Mouth},
+		{TEXT("Void_Fist_Support"), EMoment::HandedOn, &TheBiteGoesOn, EForm::Mouth, EForm::Threads},
 		{TEXT("Void_Fist_Heavy"), EMoment::Way, &OneThickArm, EForm::Arm},
 		{TEXT("Void_Fist_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Fist_Heavy"), EMoment::ThrownOut, &TheArmHurls, EForm::Arm},
 		{TEXT("Void_Fist_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Fist_Ultimate"), EMoment::Way, &MouthOverTheEnemy, EForm::Mouth},
+		{TEXT("Void_Fist_Ultimate"), EMoment::Dragged, &AnArmOutOfTheMouth, EForm::Arm},
+		{TEXT("Void_Fist_Ultimate"), EMoment::Frightens, &TheMouthGapes, EForm::Mouth},
+		{TEXT("Void_Fist_Movement"), EMoment::Leave, &StrandsFromTheBody, EForm::Drips},
 		{TEXT("Void_Fist_Movement"), EMoment::Pinned, &HoldTheFeet, EForm::Arm},
-		{TEXT("Void_Fist_Special"), EMoment::Hit, &StripToTheHand, EForm::Threads},
+		{TEXT("Void_Fist_Special"), EMoment::Hit, &StripToTheHand, EForm::Threads, EForm::Eye},
 
 		{TEXT("Void_Whip_Basic"), EMoment::Way, &OneLash, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::While, &ArmsFeelingAround, EForm::Arm, EForm::Count, 0.5f},
-		{TEXT("Void_Whip_Support"), EMoment::Cursed, &HoldTheFeet, EForm::Arm},
+		{TEXT("Void_Whip_Support"), EMoment::HoldsAPlace, &ArmsFeelingAround, EForm::Arm, EForm::Count, 0.5f},
+		{TEXT("Void_Whip_Support"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Whip_Heavy"), EMoment::Way, &ThreeLashes, EForm::Arm},
 		{TEXT("Void_Whip_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Whip_Heavy"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},
+		{TEXT("Void_Whip_Heavy"), EMoment::HandedOn, &ThreadsBetweenTheBound, EForm::Threads},
 		{TEXT("Void_Whip_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Whip_Ultimate"), EMoment::Way, &RingBeatingOutward, EForm::Arm},
 		{TEXT("Void_Whip_Ultimate"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Whip_Ultimate"), EMoment::HoldsAPlace, &DeepHoleAtThePoint, EForm::Hole},
+		{TEXT("Void_Whip_Movement"), EMoment::Under, &StainWithBubbles, EForm::Hole, EForm::Mouth},
 		{TEXT("Void_Whip_Movement"), EMoment::Leave, &PulledUnder, EForm::Hole, EForm::Arm},
 		{TEXT("Void_Whip_Movement"), EMoment::Arrive, &SetDown, EForm::Hole, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Arrive, &RingClosing, EForm::Arm},
+		{TEXT("Void_Whip_Special"), EMoment::HoldsAPlace, &LowRingWaiting, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Whip_Special"), EMoment::Pinned, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},

@@ -1721,6 +1721,9 @@ public:
 	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
 	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
 
+	/** The same for what a use leaves behind, which is over by then: `LooksAs` and `Type` are that use's. Nothing for less than `SeenAsDraggedCm`. */
+	static void DrawTheWayItWasDragged(const AActor& User, FName LooksAs, FName Type, const FVector& Stood, const AActor& Moved);
+
 	/**
 	 * Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone: `Seconds`
 	 * later at the latest, or after as long as the skill lays it for when none is given. ANOTHER SKILL'S CURSE OF THE SAME KIND KEEPS IT NO LONGER.
@@ -3072,12 +3075,14 @@ protected:
 	 *                          it strikes", the Singularity's tree)
 	 * @param bOutsideTheHalving  earlier drags do not shorten this one, and it does not shorten later ones: for a sentence that
 	 *                          says where the enemy ends, which the halving would make false (Weight, ruled 2026-12-23)
+	 * @param Moved  told of each it asked to move, and where that stood, so that whoever asks can show it
 	 * @return whom it asked to move, nearest first
 	 */
 	static TArray<AActor*> DragTowardFor(AActor* Self, const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
-										 TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false);
+										 TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving,
+										 TFunctionRef<void(const FVector& Stood, AActor& One)> Moved);
 
-	/** `DragTowardFor` this skill's user. */
+	/** `DragTowardFor` this skill's user, with the way each was moved drawn (`ECataclysmVisualMoment::Dragged`). */
 	TArray<AActor*> DragToward(const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
 							   TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false) const;
 

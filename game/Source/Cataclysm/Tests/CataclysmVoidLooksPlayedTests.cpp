@@ -96,6 +96,18 @@ namespace CataclysmVoidLooksPlayedTest
 			return System->TryActivateAbility(Handle) ? Skill : nullptr;
 		}
 
+		/** The area of effect it wears from now on, in percent. */
+		void WearsArea(float Percent) const
+		{
+			FCataclysmStatModifier Worn;
+			Worn.Bucket = ECataclysmStatBucket::Flat;
+			Worn.Source = ECataclysmModifierSource::Enchantment;
+			Worn.Value = Percent;
+			TMap<FName, FCataclysmStatInputs> Lines;
+			Lines.FindOrAdd(FName(UCataclysmItemModifiers::AreaOfEffectStat)).Modifiers.Add(Worn);
+			System->SetStatInputs(MoveTemp(Lines));
+		}
+
 		ACataclysmPlayerCharacter* Character = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
 	};
@@ -343,6 +355,72 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedShadowTest, "Cataclysm.VoidLooks.
 	{
 		TestTrue(TEXT("as a copy's"), Arms.Last().bFromACopy);
 		TestTrue(TEXT("from where the shadow stands"), FVector::Dist2D(Arms.Last().At, Shadow) < 60.0);
+	}
+	return true;
+}
+
+CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedRingTest, "Cataclysm.VoidLooks.AnAurasRingIsNeverGoneLongerThanOneBeatHoweverOftenItsReachChanges")
+{
+	using namespace CataclysmVoidLooksPlayedTest;
+	struct FCase
+	{
+		const TCHAR* Weapon;
+		const TCHAR* Aura;
+	};
+	for (const FCase& Case : {FCase{TEXT("Fist"), TEXT("Void_All_Aura")}, FCase{TEXT("Whip"), TEXT("Void_Whip_Support")}})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks.Add(&FCataclysmVoidLooks::Look);
+		FVoidUser User(World, Case.Weapon);
+		if (!TestNotNull(TEXT("set-up: a player"), User.System))
+		{
+			return false;
+		}
+		User.WearsArea(100.0f);
+		UCataclysmSkillTemplate* Skill = User.Uses(Case.Aura, FVector(M, 0.0f, 0.0f));
+		if (!TestNotNull(*FString::Printf(TEXT("%s: set-up: it is on"), Case.Aura), Skill))
+		{
+			return false;
+		}
+		constexpr float Step = 0.05f;
+		const float Beat = Skill->Params.Interval;
+		const float Before = Skill->ScaledRadiusCm();
+		float Gone = 0.0f;
+		float LongestGone = 0.0f;
+		// NOBODY ELSE IS THERE, so every look that is not on its way out is of the ring.
+		const auto Passes = [&](float Seconds)
+		{
+			for (int32 Index = 0; Index < FMath::RoundToInt32(Seconds / Step); ++Index)
+			{
+				CataclysmTestWorld::RunClock(World, Step, Step);
+				bool bSeen = false;
+				for (TActorIterator<ACataclysmModelLook> It(World); It; ++It)
+				{
+					bSeen |= !It->IsEnding();
+				}
+				Gone = bSeen ? 0.0f : Gone + Step;
+				LongestGone = FMath::Max(LongestGone, Gone);
+			}
+		};
+		if (!TestTrue(TEXT("set-up: it beats"), Beat > 0.0f))
+		{
+			return false;
+		}
+		// LESS THAN THE EIGHT SECONDS GRASPING DARK LASTS.
+		for (const float Percent : {120.0f, 140.0f, 160.0f, 180.0f})
+		{
+			User.WearsArea(Percent);
+			Passes(Beat);
+		}
+		TestEqual(TEXT("set-up: its reach has changed"), Skill->ScaledRadiusCm(), Before * 1.8f, 1.0f);
+		Passes(2.0f * Beat);
+		TestTrue(*FString::Printf(TEXT("%s: NOTHING IS SEEN FOR %.2f s AT MOST, and a beat is %.2f s"), Case.Aura, LongestGone, Beat), LongestGone <= Beat + 1.5f * Step);
+		const int32 Last = Answer.Asked.FindLastByPredicate(
+			[&](const FCataclysmSkillVisuals::FAsked& One) { return One.SkillRow == FName(Case.Aura) && One.Moment == EMoment::While; });
+		TestTrue(*FString::Printf(TEXT("%s: AND TWO BEATS AFTER THE LAST CHANGE IT IS AS LARGE AS THE AURA REACHES"), Case.Aura),
+				 Gone == 0.0f && Last != INDEX_NONE && FMath::IsNearlyEqual(Answer.Asked[Last].DrawnCm, Skill->ScaledRadiusCm(), 6.0f));
 	}
 	return true;
 }

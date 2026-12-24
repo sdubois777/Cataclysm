@@ -1,0 +1,239 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "AbilitySystem/CataclysmSkillFilm.h"
+
+#if !UE_BUILD_SHIPPING
+
+#include "Character/CataclysmLegionaryCharacter.h"
+
+/** The Void's scenes for the film of the skills, `-CataclysmSkillFilmType=Void`. RIGHT IN THE PICTURE IS +Y. */
+namespace CataclysmVoidFilm
+{
+	using namespace CataclysmSkillFilm;
+	using ESlot = ECataclysmAbilitySlot;
+	using FAt = FVector2D;
+	using FStands = std::initializer_list<FStand>;
+	using FActs = std::initializer_list<FAct>;
+
+	/** A dark body beside the Imp's pale one: black slime has to be read on both. */
+	UClass* Soldier()
+	{
+		return ACataclysmLegionaryCharacter::StaticClass();
+	}
+	FStand Dark(double X, double Y, float Yaw)
+	{
+		return FStand{FAt(X, Y), Yaw, 0.0f, &Soldier};
+	}
+	/** One that a blow leaves near its death or kills. */
+	FStand Weak(double X, double Y, float Yaw, float Health)
+	{
+		return FStand{FAt(X, Y), Yaw, Health};
+	}
+
+	struct FScenes
+	{
+		TArray<FTake> All;
+
+		void Add(const TCHAR* Name, float Seconds, FAt PlayerAt, FAt WarningAt, FStands Enemies, FActs Acts, const TCHAR* Wears = nullptr)
+		{
+			FTake& Take = All.AddDefaulted_GetRef();
+			Take.Name = Name;
+			Take.Seconds = Seconds;
+			Take.PlayerAt = PlayerAt;
+			Take.WarningAt = WarningAt;
+			Take.Enemies = Enemies;
+			Take.Acts = Acts;
+			Take.Wears = Wears;
+			Take.bStartsEmpty = true;
+		}
+
+		/** At 100, 150 and 200 percent area of effect, with the skill's reach as a ring round `Ring` and an enemy just inside it. */
+		void AddSizes(const TCHAR* What, float Seconds, ESlot Slot, FAt PlayerAt, FAt Ring, FAt Aim, double Inside)
+		{
+			FTake Take;
+			Take.Seconds = Seconds;
+			Take.PlayerAt = PlayerAt;
+			Take.RingOf = Slot;
+			Take.RingAt = Ring;
+			Take.bStartsEmpty = true;
+			AddAtThreeSizes(All, What, Take, {FStand{Ring + FAt(0.0, Inside), -90.0f}}, {FAct{PressSeconds, Slot, Aim}});
+		}
+
+		/** Each skill set down as a trap and as a gadget: the player walks away, and it acts from where it stands. */
+		void AddDevices()
+		{
+			const struct
+			{
+				const TCHAR* Name;
+				ESlot Slot;
+				const TCHAR* Wears;
+			} Devices[] = {
+				{TEXT("trap_basic"), ESlot::BasicAttack, TEXT("Positive_Your_basic_attack_is_converted_into_a_placeable")},
+				{TEXT("gadget_basic"), ESlot::BasicAttack, TEXT("Positive_Your_basic_attack_is_converted_into_a_deployable")},
+				{TEXT("trap_heavy"), ESlot::Heavy, TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable")},
+				{TEXT("gadget_heavy"), ESlot::Heavy, TEXT("Positive_Your_heavy_attack_is_converted_into_a_deployable")},
+				{TEXT("trap_special"), ESlot::Special, TEXT("Positive_Your_special_ability_is_converted_into_a_placeab")},
+				{TEXT("gadget_special"), ESlot::Special, TEXT("Positive_Your_special_ability_is_converted_into_a_deploya")},
+				{TEXT("trap_support"), ESlot::Support, TEXT("Positive_Your_support_ability_is_converted_into_a_placeab")},
+				{TEXT("gadget_support"), ESlot::Support, TEXT("Positive_Your_support_ability_is_converted_into_a_deploya")},
+				{TEXT("trap_ultimate"), ESlot::Ultimate, TEXT("Positive_Your_ultimate_ability_is_converted_into_a_placea")},
+				{TEXT("gadget_ultimate"), ESlot::Ultimate, TEXT("Positive_Your_ultimate_ability_is_converted_into_a_deploy")},
+			};
+			for (const auto& Device : Devices)
+			{
+				// WITHIN 1.5 M OF IT, the Fist's reach: a gadget does not act on one beyond.
+				Add(Device.Name, 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0), {FStand{FAt(90.0, 150.0), 180.0f}, Dark(-80.0, 200.0, 0.0f)},
+					{FAct{PressSeconds, Device.Slot, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}}, Device.Wears);
+			}
+		}
+
+		/** The aura, which every weapon has, with two that die in it. Its key again at the end, so that it does not burn on in the next scene. */
+		void AddAura()
+		{
+			Add(TEXT("feeding_dark"), 5.6f, FAt(0.0, -160.0), FAt(0.0, 200.0),
+				{Weak(20.0, -40.0, -90.0f, 1.0f), Dark(-220.0, 160.0, 0.0f), Weak(60.0, 330.0, -90.0f, 1.0f), Dark(240.0, 260.0, 180.0f)},
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 100.0)}, FAct{1.5f, ESlot::BasicAttack}, FAct{2.2f, ESlot::None, FAt(0.0, 4000.0), 0.7f},
+				 FAct{3.2f, ESlot::BasicAttack}, FAct{5.3f, ESlot::Aura, FAt(0.0, 100.0)}});
+		}
+
+		/** And with each of its two skill enchantments: a first bite at half health, and a Support skill that lasts longer for each death. */
+		void AddAuraWorn()
+		{
+			Add(TEXT("worn_feeding_half"), 4.0f, FAt(0.0, -160.0), FAt(0.0, 200.0), {Weak(20.0, -40.0, -90.0f, 2000.0f), Dark(-220.0, 160.0, 0.0f)},
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 100.0)}, FAct{1.5f, ESlot::BasicAttack}, FAct{3.7f, ESlot::Aura, FAt(0.0, 100.0)}},
+				TEXT("Positive_The_first_time_an_enemy_within_Feeding_Dark_fall"));
+			All.Last().Happens.Add({1.4f, FHappens::EKind::HasLeft, 0, 0.51f});
+			Add(TEXT("worn_feeding_support"), 5.0f, FAt(0.0, -160.0), FAt(0.0, 200.0), {Weak(20.0, -40.0, -90.0f, 1.0f), Dark(-220.0, 160.0, 0.0f)},
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 100.0)}, FAct{1.0f, ESlot::Support, FAt(0.0, 100.0)}, FAct{2.4f, ESlot::BasicAttack},
+				 FAct{4.7f, ESlot::Aura, FAt(0.0, 100.0)}},
+				TEXT("Positive_Each_death_within_Feeding_Dark_also_makes_your_r"));
+		}
+
+		/** Sideways along a row of enemies, back the other way and then away from them, striking at the nearest all the time. */
+		void AddWalking()
+		{
+			Add(TEXT("walking"), 3.8f, FAt(-200.0, -60.0), FAt(0.0, 70.0),
+				{FStand{FAt(-200.0, 70.0), -90.0f}, Dark(0.0, 70.0, -90.0f), FStand{FAt(200.0, 70.0), -90.0f}, Dark(400.0, 70.0, -90.0f)},
+				{FAct{0.1f, ESlot::None, FAt(4000.0, -60.0), 1.2f}, FAct{1.3f, ESlot::None, FAt(-4000.0, -60.0), 1.2f},
+				 FAct{2.5f, ESlot::None, FAt(-200.0, -4000.0), 1.2f}, FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack},
+				 FAct{1.6f, ESlot::BasicAttack}, FAct{2.3f, ESlot::BasicAttack}, FAct{3.0f, ESlot::Heavy}});
+		}
+	};
+
+	void Fist(FScenes& To)
+	{
+		To.Add(TEXT("basic"), 2.8f, FAt(0.0, -110.0), FAt(0.0, 100.0), {Dark(0.0, 20.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+		// FROM NEARLY ITS WHOLE REACH, so that the way it is dragged is seen.
+		To.Add(TEXT("beckon"), 3.4f, FAt(0.0, -220.0), FAt(0.0, 150.0), {Dark(0.0, 240.0, -90.0f), FStand{FAt(200.0, 260.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 240.0)}});
+		To.Add(TEXT("rip_away"), 2.6f, FAt(0.0, -80.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 80.0), -90.0f}, Dark(180.0, 160.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 80.0)}});
+		// ONE OF THEM IS LEFT NEARLY DEAD BY THE BLOW, and what is in the hands takes it.
+		To.Add(TEXT("appetite"), 5.0f, FAt(0.0, -110.0), FAt(0.0, 100.0), {Weak(0.0, 20.0, -90.0f, 60.0f), Dark(150.0, 150.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack},
+				FAct{2.6f, ESlot::BasicAttack}, FAct{3.2f, ESlot::BasicAttack}, FAct{3.8f, ESlot::BasicAttack}});
+		To.Add(TEXT("pounce"), 3.6f, FAt(0.0, -450.0), FAt(0.0, 100.0),
+			   {FStand{FAt(150.0, 90.0), 180.0f}, Dark(-150.0, 140.0, 0.0f), FStand{FAt(60.0, 230.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 60.0)}});
+		To.Add(TEXT("swallow"), 3.0f, FAt(0.0, -80.0), FAt(0.0, 100.0), {Weak(0.0, 90.0, -90.0f, 1.0f), Dark(200.0, 180.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 90.0)}});
+		To.Add(TEXT("swallow_lives"), 3.0f, FAt(0.0, -80.0), FAt(0.0, 100.0), {Dark(0.0, 90.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 90.0)}});
+		// WITH A SKILL ENCHANTMENT WORN.
+		To.Add(TEXT("worn_beckon_drags"), 4.6f, FAt(0.0, -220.0), FAt(0.0, 150.0), {Dark(0.0, 160.0, -90.0f), FStand{FAt(230.0, 200.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(230.0, 200.0)}, FAct{2.2f, ESlot::Heavy, FAt(0.0, 160.0)}},
+			   TEXT("Positive_Beckon_also_drags_every_splintered_enemy_within"));
+		To.Add(TEXT("worn_beckon_throws"), 3.4f, FAt(0.0, -200.0), FAt(0.0, 150.0), {Dark(0.0, -70.0, -90.0f), FStand{FAt(20.0, 280.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 260.0)}}, TEXT("Positive_Used_on_an_enemy_within_2_meters_of_you_Beckon"));
+		To.Add(TEXT("worn_rip_away"), 5.0f, FAt(0.0, -80.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 80.0), -90.0f}, Dark(180.0, 160.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 80.0)}}, TEXT("Positive_Rip_Away_tears_out_an_eye_the_enemy_goes_mad_fo"));
+		To.Add(TEXT("worn_appetite"), 4.0f, FAt(0.0, -110.0), FAt(0.0, 100.0), {Weak(0.0, 20.0, -90.0f, 60.0f), Dark(220.0, 130.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}, FAct{2.6f, ESlot::BasicAttack}},
+			   TEXT("Positive_When_Appetite_kills_an_enemy_the_health_it_stil"));
+		To.Add(TEXT("worn_pounce"), 5.0f, FAt(0.0, -450.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, -60.0), -90.0f}, Dark(330.0, 230.0, 180.0f), FStand{FAt(-120.0, 560.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, -80.0)}}, TEXT("Positive_After_landing_Pounce_leaps_on_to_the_nearest_en"));
+		To.Add(TEXT("worn_swallow_reaches"), 3.4f, FAt(0.0, -420.0), FAt(0.0, 100.0), {Dark(0.0, 260.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 260.0)}}, TEXT("Positive_Swallow_reaches_up_to_8_meters_the_enemy_is_dra"));
+		To.Add(TEXT("worn_swallow_frightens"), 4.0f, FAt(0.0, -80.0), FAt(0.0, 100.0),
+			   {Weak(0.0, 90.0, -90.0f, 1.0f), Dark(220.0, 200.0, 180.0f), FStand{FAt(-240.0, 180.0), 0.0f}},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 90.0)}}, TEXT("Positive_When_Swallow_kills_every_other_enemy_within_8_m"));
+		To.AddSizes(TEXT("pounce"), 2.4f, ESlot::Movement, FAt(0.0, -450.0), FAt(0.0, 60.0), FAt(0.0, 60.0), 190.0);
+	}
+
+	void Whip(FScenes& To)
+	{
+		To.Add(TEXT("basic"), 2.8f, FAt(0.0, -200.0), FAt(0.0, 100.0), {Dark(0.0, 50.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+		To.Add(TEXT("crack_together"), 3.4f, FAt(0.0, -240.0), FAt(0.0, 150.0),
+			   {FStand{FAt(-50.0, -20.0), -90.0f}, Dark(70.0, 80.0, -90.0f), FStand{FAt(-20.0, 230.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}});
+		To.Add(TEXT("snatch"), 3.8f, FAt(0.0, -520.0), FAt(0.0, 100.0),
+			   {FStand{FAt(230.0, 80.0), 180.0f}, Dark(-220.0, 130.0, 0.0f), FStand{FAt(40.0, 330.0), -90.0f}, Dark(-60.0, -130.0, 90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}});
+		To.Add(TEXT("dragged_under"), 3.4f, FAt(0.0, -330.0), FAt(0.0, 200.0),
+			   {FStand{FAt(140.0, -330.0), 180.0f}, Dark(-130.0, -250.0, 0.0f), FStand{FAt(130.0, 330.0), 180.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 270.0)}});
+		To.Add(TEXT("grasping_dark"), 6.4f, FAt(0.0, -200.0), FAt(0.0, 200.0),
+			   {FStand{FAt(200.0, 60.0), 180.0f}, Dark(-230.0, 110.0, 0.0f), FStand{FAt(60.0, 330.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{2.2f, ESlot::None, FAt(0.0, 4000.0), 0.8f}});
+		To.Add(TEXT("many_arms"), 5.6f, FAt(0.0, 0.0), FAt(0.0, 300.0),
+			   {FStand{FAt(0.0, 260.0), -90.0f}, Dark(280.0, -180.0, 180.0f), FStand{FAt(-320.0, 160.0), 0.0f}, Dark(-180.0, -380.0, 90.0f),
+				FStand{FAt(360.0, 420.0), 180.0f}, Dark(60.0, 640.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 260.0)}});
+		// WITH A SKILL ENCHANTMENT WORN.
+		To.Add(TEXT("worn_crack_together"), 5.0f, FAt(0.0, -240.0), FAt(0.0, 150.0),
+			   {FStand{FAt(-50.0, -20.0), -90.0f}, Dark(70.0, 80.0, -90.0f), FStand{FAt(-20.0, 230.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}, FAct{1.6f, ESlot::BasicAttack}, FAct{2.3f, ESlot::BasicAttack}, FAct{3.0f, ESlot::BasicAttack}},
+			   TEXT("Positive_The_enemies_Crack_Together_drags_to_one_place_ar"));
+		To.Add(TEXT("worn_snatch_to_you"), 3.8f, FAt(0.0, -520.0), FAt(0.0, 100.0), {FStand{FAt(180.0, 80.0), 180.0f}, Dark(-180.0, 130.0, 0.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}}, TEXT("Positive_The_arms_of_Snatch_bring_what_they_seize_to_your"));
+		// THE SECOND ENEMY IS PULLED INTO THE WAITING ARMS by Crack Together, because nobody walks in these scenes.
+		To.Add(TEXT("worn_snatch_waits"), 6.4f, FAt(0.0, -320.0), FAt(0.0, 100.0), {FStand{FAt(60.0, 60.0), 180.0f}, Dark(-60.0, 440.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 20.0)}, FAct{3.0f, ESlot::None, FAt(0.0, 4000.0), 0.35f}, FAct{3.6f, ESlot::Heavy, FAt(0.0, 440.0)}},
+			   TEXT("Positive_The_arms_of_Snatch_stay_at_the_point_for_5_secon"));
+		To.Add(TEXT("worn_dragged_under"), 4.6f, FAt(0.0, -330.0), FAt(0.0, 200.0), {FStand{FAt(140.0, -330.0), 180.0f}, Dark(130.0, 330.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(-250.0, 100.0), 0.0f, 1.7f}, FAct{0.8f, ESlot::None, FAt(0.0, 270.0)}},
+			   TEXT("Positive_Hold_Dragged_Under_to_stay_under_the_floor_for_u"));
+		To.Add(TEXT("worn_grasping_dark"), 6.4f, FAt(0.0, -200.0), FAt(0.0, 200.0),
+			   {Weak(60.0, 60.0, -90.0f, 1.0f), Dark(200.0, 160.0, 180.0f), Weak(-60.0, 20.0, -90.0f, 1.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack}},
+			   TEXT("Positive_Where_an_enemy_dies_in_Grasping_Dark_more_arms"));
+		To.Add(TEXT("worn_many_arms"), 5.6f, FAt(0.0, -560.0), FAt(0.0, 300.0),
+			   {FStand{FAt(0.0, 260.0), -90.0f}, Dark(280.0, -40.0, 180.0f), FStand{FAt(-320.0, 160.0), 0.0f}, Dark(60.0, 520.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 200.0)}}, TEXT("Positive_Many_Arms_comes_out_of_a_point_up_to_10_meters_a"));
+		To.Add(TEXT("worn_many_arms_kills"), 6.4f, FAt(0.0, 0.0), FAt(0.0, 300.0),
+			   {Weak(0.0, 260.0, -90.0f, 1.0f), Dark(280.0, -180.0, 180.0f), Weak(-320.0, 160.0, 0.0f, 1.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 260.0)}}, TEXT("Positive_Each_enemy_that_dies_in_Many_Arms_adds_one_lash"));
+		To.AddSizes(TEXT("grasping_dark"), 2.8f, ESlot::Support, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0), 420.0);
+		To.AddSizes(TEXT("many_arms"), 2.6f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0), 700.0);
+		To.AddSizes(TEXT("dragged_under"), 2.4f, ESlot::Movement, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 230.0);
+		To.AddSizes(TEXT("snatch"), 2.6f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 230.0);
+	}
+
+	TArray<FTake> Takes(const FString& Weapon)
+	{
+		FScenes Scenes;
+		if (Weapon == TEXT("Fist"))
+		{
+			Fist(Scenes);
+		}
+		else if (Weapon == TEXT("Whip"))
+		{
+			Whip(Scenes);
+		}
+		else
+		{
+			return Scenes.All;
+		}
+		Scenes.AddDevices();
+		Scenes.AddAura();
+		Scenes.AddAuraWorn();
+		Scenes.AddWalking();
+		return MoveTemp(Scenes.All);
+	}
+	const FTakesOf Void(TEXT("Void"), &Takes);
+}
+
+#endif // !UE_BUILD_SHIPPING
