@@ -24074,6 +24074,8 @@ namespace CataclysmStatExemptionTest
 			Commander.Actor->SetOwner(Side);
 			Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
 			Enemy->SetHealth(100000.0f);
+			// RISEN ALREADY: what is still rising strikes nobody.
+			Imp->StandsReady();
 			Stat = Army::StrikesWhatYouHitPercentStat;
 			Value = 25.0f;
 			Read = [&, Enemy]()

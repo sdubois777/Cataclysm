@@ -213,6 +213,16 @@ bool FCataclysmImpBodiesClawOutTest::RunTest(const FString&)
 		return false;
 	}
 	const double Floor = Boss->GetActorLocation().Z - Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	// EACH TEN METRES FROM THE NEXT. They come out at places drawn by chance, and this world has no floor: one that stands over another
+	// that is still in the ground would settle on its head.
+	for (int32 Index = 0; Index < Boss->CalledImps.Num(); ++Index)
+	{
+		if (ACataclysmImpCharacter* const Imp = Boss->CalledImps[Index].Get())
+		{
+			Imp->SetActorLocation(FVector(1000.0 * (Index + 1), 0.0, Imp->GetActorLocation().Z), /*bSweep=*/false, nullptr,
+								  ETeleportType::TeleportPhysics);
+		}
+	}
 	for (int32 Index = 0; Index < Boss->CalledImps.Num(); ++Index)
 	{
 		ACataclysmImpCharacter* const Imp = Boss->CalledImps[Index].Get();
@@ -333,6 +343,8 @@ bool FCataclysmImpBodiesHeldTest::RunTest(const FString&)
 	TestFalse(TEXT("set-up: the stun is over"), UCataclysmSkillEffects::IsStunned(Imp));
 	TestEqual(TEXT("**THEN IT STANDS AGAIN**"), Loops(), FString(TEXT("Wait")));
 
+	// WHAT WAS JUST STUNNED CANNOT BE KNOCKED DOWN until the time after a stun is over.
+	Pass(UCataclysmSkillEffects::StunImmunityWindowSeconds);
 	if (!TestTrue(TEXT("set-up: it is knocked down"),
 				  UCataclysmSkillEffects::ApplyKnockdown(Other, Imp, 2.0f, 0.0f, /*bKnockdownIsDesigned=*/true)))
 	{

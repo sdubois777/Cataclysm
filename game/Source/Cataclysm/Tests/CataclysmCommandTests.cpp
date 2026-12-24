@@ -4689,6 +4689,14 @@ bool FCataclysmResummonCapTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedCaster Summoner(World, FVector::ZeroVector, /*Pool=*/30.0f);
+	// ON THE PLAYER'S SIDE, through a creature that owns it: a summoner on no side has imps that kill one another in this time.
+	ACataclysmEnemyCharacter* const Side = World->SpawnActor<ACataclysmEnemyCharacter>(FVector(0, 500 * M, 0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("a side for the summoner"), Side))
+	{
+		return false;
+	}
+	Side->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	Summoner.Actor->SetOwner(Side);
 	UCataclysmSummonSkill* Skill = GrantSummon(Summoner);
 	if (!TestNotNull(TEXT("a summon skill"), Skill))
 	{

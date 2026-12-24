@@ -66,6 +66,8 @@ namespace CataclysmSentinelBodyTest
 	void BeginsToLoad(Sentinel_t* Sentinel, int32 Ability)
 	{
 		BrainOf(Sentinel)->WindingUpAbility = Ability;
+		// NEVER DUE BY ITSELF: the brain runs with the clock, and without a time of its own it would fire in the next frame.
+		BrainOf(Sentinel)->WindUpLandsAt = 1.0e6f;
 		Sentinel->BeginEnemyAbilityWindUp(Ability, nullptr);
 	}
 
@@ -346,6 +348,8 @@ bool FCataclysmSentinelBodyHeldTest::RunTest(const FString&)
 	TestFalse(TEXT("set-up: the stun is over"), UCataclysmSkillEffects::IsStunned(Sentinel));
 	TestEqual(TEXT("**THEN IT STANDS AGAIN**"), Loops(), FString(TEXT("Sentinel_Wait")));
 
+	// WHAT WAS JUST STUNNED CANNOT BE KNOCKED DOWN until the time after a stun is over.
+	Pass(World, Sentinel, UCataclysmSkillEffects::StunImmunityWindowSeconds);
 	if (!TestTrue(TEXT("set-up: it is knocked down"),
 				  UCataclysmSkillEffects::ApplyKnockdown(Other, Sentinel, 2.0f, 0.0f, /*bKnockdownIsDesigned=*/true)))
 	{
