@@ -1459,6 +1459,63 @@ bool FCataclysmRingsOverAUseTest::RunTest(const FString&)
 }
 
 /**
+ * THE OWNER'S SIX SKILLS, two of them in use, AND THEN A STUN OF A SECOND OR THE INVENTORY OPENED AND CLOSED in the middle: the Heavy
+ * with each other skill in both orders, and afterwards a fresh press of the Heavy starts it.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPairsBrokenIntoTest,
+	"Cataclysm.EverySkillAnswers.TheHeavyBesideAnotherSkillThroughAStunAndThroughAnOpenInventory",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPairsBrokenIntoTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	int32 Broken = 0;
+	for (const ECataclysmAbilitySlot Other : EveryOtherKey())
+	{
+		for (int32 Which = 0; Which < 4; ++Which)
+		{
+			const bool bStun = Which < 2;
+			const bool bHeavyFirst = Which % 2 == 0;
+			FEveryPlayerOfASet Player(TheOwnersSet(), TEXT("game=/Script/Cataclysm.CataclysmDungeonGameMode"));
+			const FKeyedPlayer& Keys = Player.Keys;
+			if (!TestTrue(*(TEXT("set-up: the owner's set ") + Player.WhyNot), Player.WhyNot.IsEmpty() && Player.On(Other)))
+			{
+				return false;
+			}
+			const ECataclysmAbilitySlot First = bHeavyFirst ? ECataclysmAbilitySlot::Heavy : Other;
+			const ECataclysmAbilitySlot Second = bHeavyFirst ? Other : ECataclysmAbilitySlot::Heavy;
+			const FString What = FString::Printf(TEXT("%s first, then %s, %s: "), *Player.On(First)->SkillName, *Player.On(Second)->SkillName,
+												 bStun ? TEXT("a stun of a second") : TEXT("the inventory"));
+			Keys.Press(First, 2);
+			Keys.Down(Second);
+			Keys.Frames(4);
+			if (bStun)
+			{
+				UCataclysmSkillEffects::ApplyStun(Player.Enemy->Actor, Keys.Player, 1.0f, 0.0f, /*bStunIsDesigned=*/true);
+				Broken += UCataclysmSkillEffects::IsStunned(Keys.Player) ? 1 : 0; // A Shield Charge cannot be stunned.
+				Keys.Frames(20);
+			}
+			else
+			{
+				Keys.Controller->SetInventoryOpenForTest(true);
+				Keys.Controller->SetCursorOverInterfaceForTest(true);
+				Keys.Frames(3);
+				Broken += Keys.World->IsPaused() ? 1 : 0;
+				Keys.Press(ECataclysmAbilitySlot::Heavy, 2);
+				Keys.Controller->SetInventoryOpenForTest(false);
+				Keys.Controller->SetCursorOverInterfaceForTest(false);
+				Keys.Frames(2);
+			}
+			Keys.Up(Second);
+			Keys.Frames(60);
+			TestEqual(*(What + TEXT("nothing is wrong with the Heavy afterwards")), Player.WhatIsWrongWithTheHeavy(), FString());
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d of 20 cases were broken into"), Broken));
+	return TestTrue(TEXT("set-up: most of the twenty cases were broken into"), Broken >= 15);
+}
+
+/**
  * A PRESS OF A SKILL'S KEY THAT NEVER REACHES THE GAME IS SAID ONCE, WITH WHAT STOOD IN ITS WAY, and no other press is. The rule
  * first, in all its cases; then a key that goes on to the controller, and one that a widget would have taken.
  */

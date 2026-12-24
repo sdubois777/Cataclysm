@@ -193,6 +193,7 @@ void ACataclysmPlayerController::WatchThePresses()
 	{
 		PressWatch = MakeShared<FCataclysmPressWatch>(*this);
 		FSlateApplication::Get().RegisterInputPreProcessor(PressWatch);
+		UE_LOG(LogCataclysm, Log, TEXT("PRESS WATCH: on")); // So that a log without a "PRESS NEVER ARRIVED" line says something.
 	}
 }
 
