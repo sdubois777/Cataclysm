@@ -1620,6 +1620,7 @@ SPEARHEAD = {
 #: THICKET BREAKS OUT over 1200 cm, from the middle outward as its spears do (`ACataclysmSkillModel`): dust, broken floor and sparks at the foot of each.
 WOOD_AT = f"sqrt(frac({NUMBER} * 0.7548777 + 0.31))"
 WOOD_OUT = f"(Particles.Age < {WOOD_AT} * 0.45 ? 0.0 : 1.0)"
+WOOD_PLACE = f"{OUT} * (160.0 + {WOOD_AT} * 1000.0)"
 THICKET = {
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (620, 620), "tall": (260, 260), "at": on_the_floor("40.0"), "colour": f"({FIRE} * 0.7 + 0.3) * 4.0",
               "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"},
@@ -1638,6 +1639,12 @@ THICKET = {
               "at": f"{OUT} * (160.0 + {WOOD_AT} * 1000.0) + " + on_the_floor("14.0"), "speed": f"{OUT} * (40.0 + rand(120.0)) + float3(0, 0, 160.0 + rand(220.0))", "colour": DARK_STONE,
               "alpha": f"{WOOD_OUT} * (1.0 - {{age}} * {{age}} * {{age}})", "grow": "1.0 - 0.3 * {age}"},
 }
+WOOD_ALONG = f"frac({NUMBER} * 0.7548777 + 0.31)"
+#: AS A WALL, its skill enchantment: the same along a line, one after another away from the user. Made for 1000 cm, and each as large at any length.
+THICKET_LINE = {
+    name: {key: said.replace(WOOD_PLACE, f"float3({WOOD_AT} * 1000.0, (rand(2.0) - 1.0) * 90.0 * {BESIDE}, 0.0)").replace(WOOD_AT, WOOD_ALONG)
+           if isinstance(said, str) else said for key, said in spec.items()} | {"follows": True} | ({"size": THICK} if "material" in spec else {})
+    for name, spec in THICKET.items()}
 #: MADNESS THAT A DEMONIC SKILL LAID, one look whatever skill it was: red smoke out of the enemy's two eyes. It begins at the head and faces as that does.
 EYES = f"float3(11.0, {SIDE} * 4.0, 4.0)"
 MADNESS = {
@@ -1671,7 +1678,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_Burden_Demonic": BURDEN, "NS_Topple_Demonic": TOPPLE, "NS_ToppleRound_Demonic": TOPPLE_ROUND, "NS_Bulwark_Demonic": BULWARK,
            "NS_Smoulder_Demonic": SMOULDER, "NS_Simmer_Demonic": SIMMER, "NS_Pillar_Demonic": PILLAR, "NS_Shatter_Demonic": SHATTER,
            "NS_Thrust_Demonic": THRUST, "NS_Pierce_Demonic": PIERCE, "NS_Lance_Demonic": LANCE, "NS_Skewer_Demonic": SKEWER,
-           "NS_Bar_Demonic": BAR, "NS_Spearhead_Demonic": SPEARHEAD, "NS_Thicket_Demonic": THICKET, "NS_Madness_Demonic": MADNESS}
+           "NS_Bar_Demonic": BAR, "NS_Spearhead_Demonic": SPEARHEAD, "NS_Thicket_Demonic": THICKET, "NS_ThicketLine_Demonic": THICKET_LINE, "NS_Madness_Demonic": MADNESS}
 
 
 def stop(why: str) -> None:

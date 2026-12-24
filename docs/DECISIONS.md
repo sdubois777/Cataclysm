@@ -2,6 +2,32 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Demonic Greatsword and Spear have effects, movements and models of their own, and Demonic madness is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with four corrections, which are the first four
+points here.
+
+**RULED by the coordinating session:**
+- **Unbroken's stone grows and falls with its rule**: plate after plate up the legs while the user stands, one after another breaks off while the user
+  walks, and what is left shatters at the end as strongly as it was. The line in `docs/Skill_Looks.md` says so now. The new rule itself is another change.
+- **The Whole Weight and Nail Down break the floor flat**: cracks and burns alone. Raised rock, pits and open clefts belong to the Warhammer and to
+  Infernal Plunge.
+- **Madness that a Demonic skill causes has one look**, whichever skill it is: red smoke out of the enemy's eyes. Impale's enchantment is the first to
+  show it. Madness of another damage type shows what it showed before.
+- **Thicket's glow is strong only while a spear breaks out**, and dark embers after that.
+
+**JUDGED by the session that builds the effects:**
+- **The spear in the hand stays seen** when Impale, Nail Down and Skewer leave one behind: the player goes on fighting with it. The one that is left is a
+  second likeness.
+- **What is held grows**: the blade heats over the whole time a swing can be held, the arc is as strong as the hold was, and Buried Fire's column as
+  strong as the sword stood long.
+- **Inexorable's wall is half as bright as it can get after the skill's own 14 metres**, so that its enchantment's 28 metres are seen to go on growing.
+- **A thicket has at most forty spears**, however large it is, and none nearer than 1.7 metres to its user.
+- **Neither weapon has a clip of its own for a strike that an enchantment widens to half a circle**: both take the Greataxe's level swing.
+
+---
+
 ## 2026-12-23 — The Demonic Axe and Fist have effects, movements and burning ground of their own, and every skill of the five Demonic weapons built so far has an enchantment that is seen
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines

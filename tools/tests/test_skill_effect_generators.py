@@ -73,12 +73,23 @@ def test_every_number_inside_rand_has_a_point(spec):
     assert not whole
 
 
+def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
+    said = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillModel.cpp").read_text(encoding="utf-8")
+    ground = (ROOT / "tools/generate_ground_looks.py").read_text(encoding="utf-8")
+    shown = set(re.findall(r'TEXT\("/Game/Effects/\w+/(\w+)\.', said))
+    assert {"M_FX_HotIron", "M_FX_Rock"} < shown
+    for name in shown:
+        built = name.removeprefix("SM_FX_Stone_") if name.startswith("SM_FX_Stone_") else name
+        assert f'"{built}"' in ground, name
+
+
 def test_what_ends_by_itself_and_what_lasts():
     lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds",
                      *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
-                                                         "HeldFire", "Comet"))}
+                                                         "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Lance", "Skewer", "Bar",
+                                                         "Madness"))}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -102,7 +113,11 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Whirl", "Lodged", "Cord", "Hook", "Wedge", "Skid", "Coal", "Streak")),
             ("NS_Chop_Demonic", "NS_Nick_Demonic"), ("NS_Rack_Demonic", "NS_Nick_Demonic"), ("NS_Butcher_Demonic", "NS_Chop_Demonic", "NS_Nick_Demonic"),
             ("NS_KillCut_Demonic", "NS_Streak_Demonic", "NS_Bite_Demonic"), ("NS_Pyre_Demonic", "NS_Body_Glow"), ("NS_Blood_Demonic", "NS_Splash_Demonic"),
-            ("NS_TallFire_Demonic", "NS_Splash_Demonic"), ("NS_HeldFire_Demonic", "NS_Body_Glow"), ("NS_Comet_Demonic", "NS_Slam_Demonic"))
+            ("NS_TallFire_Demonic", "NS_Splash_Demonic"), ("NS_HeldFire_Demonic", "NS_Body_Glow"), ("NS_Comet_Demonic", "NS_Slam_Demonic"),
+            # The Greatsword and the Spear: what is held on a weapon ends in its blow, and what flies, runs or stays has its flash where it strikes.
+            ("NS_Slant_Demonic", "NS_Nick_Demonic"), ("NS_Thrust_Demonic", "NS_Nick_Demonic"), ("NS_Heft_Demonic", "NS_Reap_Demonic", "NS_Bite_Demonic"),
+            ("NS_Burden_Demonic", "NS_Topple_Demonic"), ("NS_Smoulder_Demonic", "NS_Simmer_Demonic", "NS_Pillar_Demonic"),
+            *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Answer", "Bulwark", "Pierce", "Lance", "Skewer", "Bar", "Madness")))
 ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
 
 

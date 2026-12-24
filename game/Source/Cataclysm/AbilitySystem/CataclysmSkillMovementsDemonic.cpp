@@ -155,6 +155,59 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Fist_Basic"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Fist_Heavy"), EPart::Wide, OURS("Fist_Sweep"), EGoes::FromTheRight},
 		{TEXT("Demonic_Fist_Heavy"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE GREATSWORD (2026-12-23). The basic attack: a slanting cut down, and a rising one from the other side.
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Start, OURS("Greatsword_Slant"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Start, OURS("Greatsword_Rise"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Both},
+
+		// Unbroken: the feet set wide, and fought from there without moving them.
+		{TEXT("Demonic_Greatsword_Support"), EPart::Start, OURS("Greatsword_Plant"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Support"), EPart::Held, OURS("Greatsword_Stand"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Support"), EPart::End, OURS("Greatsword_Ease"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Backswing: drawn far back and held there, then let go. Its skill enchantment: a short cut at whoever strikes, and the hold goes on.
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::Start, OURS("Greatsword_Draw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::Held, OURS("Greatsword_Drawn"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::End, OURS("Greatsword_Loose"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::Again, OURS("Greatsword_Answer"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// The Whole Weight: held overhead, and brought down with the whole body.
+		{TEXT("Demonic_Greatsword_Ultimate"), EPart::Start, OURS("Greatsword_Raise"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Ultimate"), EPart::Held, OURS("Greatsword_Raised"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Ultimate"), EPart::End, OURS("Greatsword_Fall"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Inexorable: run heavily behind the lowered sword.
+		{TEXT("Demonic_Greatsword_Movement"), EPart::Held, OURS("Greatsword_Advance"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Movement"), EPart::End, OURS("Greatsword_Halt"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Buried Fire: driven in with both hands, and torn out upward.
+		{TEXT("Demonic_Greatsword_Special"), EPart::Start, OURS("Greatsword_Bury"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Special"), EPart::End, OURS("Greatsword_Free"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE SPEAR (2026-12-23). The basic attack: a thrust at the chest, and a lower one with half a step.
+		{TEXT("Demonic_Spear_Basic"), EPart::Start, OURS("Spear_Thrust"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Basic"), EPart::Start, OURS("Spear_Low"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Impale: a long lunge that lets go of the spear.
+		{TEXT("Demonic_Spear_Heavy"), EPart::Start, OURS("Spear_Lunge"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Nail Down: run with the spear level, then stab down. Its skill enchantment: over them all, and down spear first.
+		{TEXT("Demonic_Spear_Movement"), EPart::Held, OURS("Spear_Run"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Movement"), EPart::Air, OURS("Spear_Vault"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Movement"), EPart::End, OURS("Spear_Nail"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Skewer: a step, and thrown overarm. Held Fast: the spear set on the ground, and a look around. Thicket: driven into the ground.
+		{TEXT("Demonic_Spear_Special"), EPart::Start, OURS("Spear_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Support"), EPart::Start, OURS("Spear_Set"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Ultimate"), EPart::Start, OURS("Spear_Drive"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// AND THESE TWO WEAPONS' STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS.
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Basic"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Basic"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Heavy"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Heavy"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};
 #undef COUNTESS
 #undef OURS

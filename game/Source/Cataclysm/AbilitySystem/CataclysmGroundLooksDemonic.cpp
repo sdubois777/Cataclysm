@@ -17,6 +17,7 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr const TCHAR* Blazing = TEXT("/Game/Effects/Systems/Skills/NS_Blazing_Demonic.NS_Blazing_Demonic");
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
 	constexpr const TCHAR* TallFire = TEXT("/Game/Effects/Systems/Skills/NS_TallFire_Demonic.NS_TallFire_Demonic");
+	constexpr const TCHAR* Simmer = TEXT("/Game/Effects/Systems/Skills/NS_Simmer_Demonic.NS_Simmer_Demonic");
 	constexpr const TCHAR* Settle = TEXT("/Game/Effects/Systems/Skills/NS_Settle_Demonic.NS_Settle_Demonic");
 	constexpr const TCHAR* StonePaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
 	const TCHAR* const Flying[] = {
@@ -71,6 +72,12 @@ namespace CataclysmGroundLooksDemonicFile
 		{TEXT("Demonic_Axe_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
 		{TEXT("Demonic_Fist_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
 		{TEXT("Demonic_Fist_Special"), Burnt, 6.0f, 0, 0.0f, 0.0f, TallFire},
+		// THE GREATSWORD AND THE SPEAR: FLAT CRACKS AND BURNS ONLY, no stone thrown, no slab leaning and no open cleft. Those are the Warhammer's.
+		{TEXT("Demonic_Greatsword_Support"), Split, 14.0f, 0, 0.0f, 0.0f, nullptr, false, {SplitTwo, SplitThree}},
+		{TEXT("Demonic_Greatsword_Ultimate"), Split, 16.0f, 0, 420.0f, 3.5f, nullptr, false, {SplitTwo, SplitThree}},
+		{TEXT("Demonic_Greatsword_Special"), Split, 16.0f, 0, 0.0f, 0.0f, Simmer, false, {SplitTwo, SplitThree}},
+		{TEXT("Demonic_Spear_Movement"), Split, 14.0f, 0, 150.0f, 3.0f, nullptr, false, {SplitTwo, SplitThree}},
+		{TEXT("Demonic_Spear_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f},
 	};
 
 	const FCataclysmGroundLookParts Parts = {Settle, StonePaint, Flying, Slabs, Tall};

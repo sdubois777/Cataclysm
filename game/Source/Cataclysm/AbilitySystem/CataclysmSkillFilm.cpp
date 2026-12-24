@@ -228,6 +228,72 @@ namespace CataclysmSkillFilm
 			Take.RingAt = Ring;
 			AddAtThreeSizes(All, What, Take, {FStand{Ring + FAt(0.0, 190.0), -90.0f}}, {FAct{PressSeconds, Slot, Aim}});
 		};
+		if (Weapon == TEXT("Greatsword"))
+		{
+			using EHappens = FHappens::EKind;
+			const std::initializer_list<FStand> InFront = {FStand{FAt(0.0, 230.0), -90.0f}, FStand{FAt(200.0, 180.0), 180.0f}, FStand{FAt(-190.0, 160.0), 0.0f}};
+			// STANDS FOUR SECONDS, WALKS, STANDS AGAIN, and is over.
+			Add({TEXT("unbroken"), 12.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 230.0)}, FAct{5.0f, ESlot::None, FAt(0.0, -4000.0), 1.5f}});
+			Add({TEXT("backswing"), 4.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 230.0), 0.0f, 2.3f}});
+			Add({TEXT("whole_weight"), 6.4f, FAt(0.0, 0.0), FAt(0.0, 300.0)},
+				{FStand{FAt(0.0, 300.0), -90.0f}, FStand{FAt(420.0, 380.0), 180.0f}, FStand{FAt(-420.0, 380.0), 0.0f}, FStand{FAt(0.0, 750.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+			Happens({{1.0f, EHappens::StrikesThePlayer, 0, 0.05f}, {1.7f, EHappens::StrikesThePlayer, 0, 0.05f}, {2.4f, EHappens::StrikesThePlayer, 0, 0.05f}});
+			Add({TEXT("inexorable"), 3.6f, FAt(0.0, -700.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -150.0), -90.0f}, FStand{FAt(120.0, 250.0), -90.0f}, FStand{FAt(-90.0, 500.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 700.0)}});
+			Add({TEXT("buried_fire"), 11.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 0.7f}, FAct{8.6f, ESlot::Special, FAt(0.0, 230.0)}});
+			Add({TEXT("basic"), 3.6f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 60.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.3f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_leap"), 3.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 420.0), -90.0f}}, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}},
+				TEXT("Positive_Unbroken_leaps_you_to_a_point_within_8_meters_an"));
+			Add({TEXT("worn_cut_back"), 4.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 230.0), 0.0f, 2.3f}},
+				TEXT("Positive_While_you_hold_Backswing_each_enemy_that_strike"));
+			Happens({{1.0f, EHappens::StrikesThePlayer, 1, 0.02f}, {1.7f, EHappens::StrikesThePlayer, 2, 0.02f}});
+			Add({TEXT("worn_whole_circle"), 5.6f, FAt(0.0, 0.0), FAt(0.0, 300.0)}, AllRound, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
+				TEXT("Positive_The_Whole_Weight_strikes_a_full_circle"));
+			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -1400.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -500.0), -90.0f}, FStand{FAt(80.0, 700.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 1400.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
+			Add({TEXT("worn_called_back"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 1.0f}, FAct{6.2f, ESlot::Special, FAt(0.0, 230.0)}},
+				TEXT("Positive_Pulling_Buried_Fire_free_throws_the_greatsword_b"));
+			return All;
+		}
+		if (Weapon == TEXT("Spear"))
+		{
+			const std::initializer_list<FStand> InALine = {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(40.0, 330.0), -90.0f}, FStand{FAt(-30.0, 560.0), -90.0f}};
+			Add({TEXT("impale"), 5.6f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}}, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			Add({TEXT("nail_down"), 5.0f, FAt(0.0, -700.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 0.0), -90.0f}, FStand{FAt(300.0, 200.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 400.0)}});
+			Add({TEXT("skewer"), 6.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 560.0)}});
+			// ONE IS NAILED FIRST, and the spearheads come down on that one.
+			Add({TEXT("held_fast"), 7.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(260.0, 200.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{1.9f, ESlot::Support, FAt(0.0, 100.0)}});
+			Add({TEXT("thicket"), 14.5f, FAt(0.0, 0.0), FAt(0.0, 400.0)},
+				{FStand{FAt(0.0, 300.0), -90.0f}, FStand{FAt(500.0, 100.0), 180.0f}, FStand{FAt(-420.0, -300.0), 0.0f}, FStand{FAt(200.0, -700.0), 90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+			Add({TEXT("basic"), 3.2f, FAt(0.0, -160.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 60.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.1f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}});
+			Add({TEXT("worn_madness"), 5.6f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(150.0, 130.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{2.4f, ESlot::Heavy, FAt(0.0, 100.0)}},
+				TEXT("Positive_Impale_has_a_25_40_chance_to_lay_Madness_on_it"));
+			Add({TEXT("worn_torn_out"), 5.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 100.0), -90.0f}, FStand{FAt(180.0, 220.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{2.4f, ESlot::Heavy, FAt(0.0, 100.0)}},
+				TEXT("Positive_Impaling_an_enemy_that_is_already_pinned_tears_t"));
+			Add({TEXT("worn_vault"), 5.0f, FAt(0.0, -600.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 200.0), -90.0f}, FStand{FAt(120.0, 230.0), 180.0f}, FStand{FAt(-110.0, 250.0), 0.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}}, TEXT("Positive_Nail_Down_becomes_a_vault_you_leap_onto_the_nea"));
+			Add({TEXT("worn_patch"), 6.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 560.0)}},
+				TEXT("Positive_Skewer_leaves_a_patch_of_fire_3_meters_across_fo"));
+			Add({TEXT("worn_longer_tail"), 3.4f, FAt(0.0, -500.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 560.0)}},
+				TEXT("Positive_Skewer_deals_15_25_more_damage_to_each_enemy_f"));
+			Add({TEXT("worn_ring"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, AllRound, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 170.0)}},
+				TEXT("Positive_Using_Held_Fast_strikes_every_enemy_within_5_met"));
+			Add({TEXT("worn_wall"), 6.0f, FAt(0.0, -900.0), FAt(0.0, 200.0)}, InALine, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 600.0)}},
+				TEXT("Positive_Thicket_rises_as_a_30_meter_long_4_meter_wide_w"));
+			return All;
+		}
 		if (Weapon == TEXT("Axe"))
 		{
 			using EHappens = FHappens::EKind;

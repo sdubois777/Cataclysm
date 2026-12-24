@@ -71,6 +71,27 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DemonicHeldFire = TEXT("/Game/Effects/Systems/Skills/NS_HeldFire_Demonic.NS_HeldFire_Demonic");
 	constexpr const TCHAR* DemonicPrimed = TEXT("/Game/Effects/Systems/Skills/NS_Primed_Demonic.NS_Primed_Demonic");
 	constexpr const TCHAR* DemonicComet = TEXT("/Game/Effects/Systems/Skills/NS_Comet_Demonic.NS_Comet_Demonic");
+	// The Greatsword's and the Spear's, 2026-12-23.
+	constexpr const TCHAR* DemonicSlant = TEXT("/Game/Effects/Systems/Skills/NS_Slant_Demonic.NS_Slant_Demonic");
+	constexpr const TCHAR* DemonicHeft = TEXT("/Game/Effects/Systems/Skills/NS_Heft_Demonic.NS_Heft_Demonic");
+	constexpr const TCHAR* DemonicReap = TEXT("/Game/Effects/Systems/Skills/NS_Reap_Demonic.NS_Reap_Demonic");
+	constexpr const TCHAR* DemonicAnswer = TEXT("/Game/Effects/Systems/Skills/NS_Answer_Demonic.NS_Answer_Demonic");
+	constexpr const TCHAR* DemonicBurden = TEXT("/Game/Effects/Systems/Skills/NS_Burden_Demonic.NS_Burden_Demonic");
+	constexpr const TCHAR* DemonicTopple = TEXT("/Game/Effects/Systems/Skills/NS_Topple_Demonic.NS_Topple_Demonic");
+	constexpr const TCHAR* DemonicToppleRound = TEXT("/Game/Effects/Systems/Skills/NS_ToppleRound_Demonic.NS_ToppleRound_Demonic");
+	constexpr const TCHAR* DemonicBulwark = TEXT("/Game/Effects/Systems/Skills/NS_Bulwark_Demonic.NS_Bulwark_Demonic");
+	constexpr const TCHAR* DemonicSmoulder = TEXT("/Game/Effects/Systems/Skills/NS_Smoulder_Demonic.NS_Smoulder_Demonic");
+	constexpr const TCHAR* DemonicPillar = TEXT("/Game/Effects/Systems/Skills/NS_Pillar_Demonic.NS_Pillar_Demonic");
+	constexpr const TCHAR* DemonicShatter = TEXT("/Game/Effects/Systems/Skills/NS_Shatter_Demonic.NS_Shatter_Demonic");
+	constexpr const TCHAR* DemonicThrust = TEXT("/Game/Effects/Systems/Skills/NS_Thrust_Demonic.NS_Thrust_Demonic");
+	constexpr const TCHAR* DemonicPierce = TEXT("/Game/Effects/Systems/Skills/NS_Pierce_Demonic.NS_Pierce_Demonic");
+	constexpr const TCHAR* DemonicLance = TEXT("/Game/Effects/Systems/Skills/NS_Lance_Demonic.NS_Lance_Demonic");
+	constexpr const TCHAR* DemonicSkewer = TEXT("/Game/Effects/Systems/Skills/NS_Skewer_Demonic.NS_Skewer_Demonic");
+	constexpr const TCHAR* DemonicBar = TEXT("/Game/Effects/Systems/Skills/NS_Bar_Demonic.NS_Bar_Demonic");
+	constexpr const TCHAR* DemonicSpearhead = TEXT("/Game/Effects/Systems/Skills/NS_Spearhead_Demonic.NS_Spearhead_Demonic");
+	constexpr const TCHAR* DemonicThicket = TEXT("/Game/Effects/Systems/Skills/NS_Thicket_Demonic.NS_Thicket_Demonic");
+	constexpr const TCHAR* DemonicThicketLine = TEXT("/Game/Effects/Systems/Skills/NS_ThicketLine_Demonic.NS_ThicketLine_Demonic");
+	constexpr const TCHAR* DemonicMadness = TEXT("/Game/Effects/Systems/Skills/NS_Madness_Demonic.NS_Madness_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// HOW LARGE EACH IS AT SCALE ONE, measured in pictures at the game's camera on 2026-12-22 (`tools/effect_shots.py`).
@@ -104,6 +125,16 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float PyreRadiusCm = 400.0f;
 	constexpr float WedgeHalfWidthCm = 90.0f;
 	constexpr float SplashRadiusCm = 300.0f;
+	/** The Greatsword's and the Spear's. */
+	constexpr float SlantLengthCm = 230.0f;
+	constexpr float ReapLengthCm = 450.0f;
+	constexpr float AnswerLengthCm = 200.0f;
+	constexpr float ToppleCm = 900.0f;
+	constexpr float BuriedRadiusCm = 400.0f;
+	constexpr float ThrustLengthCm = 330.0f;
+	constexpr float PierceLengthCm = 400.0f;
+	constexpr float ThicketRadiusCm = 1200.0f;
+	constexpr float ThicketLengthCm = 1000.0f;
 	/** The skill enchantments'. */
 	constexpr float RuptureRadiusCm = 250.0f;
 	/** Echo's burst. OUR OWN since 2026-12-23: the pack's stayed 3 m wide however far Echo struck. */
@@ -234,6 +265,8 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_AnyStrike"), EMoment::StruckAgain, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_AnyStrike"), EMoment::Phantom, DemonicGash, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_AnyStrike"), EMoment::Blast, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
+		// AND AN ENEMY THAT ANY DEMONIC SKILL HAS DRIVEN MAD: red smoke out of its eyes, for as long as it is.
+		{TEXT("Demonic_AnyStrike"), EMoment::Mad, DemonicMadness, ESize::Body, GlowBodyCm, StruckAtOnce},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
@@ -301,6 +334,70 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Fist_Special"), EMoment::Flight, DemonicBlood, ESize::Body, FlightBodyCm, 4},
 		{TEXT("Demonic_Fist_Special"), EMoment::Arrive, DemonicSplash, ESize::Radius, SplashRadiusCm, 6},
 		{TEXT("Demonic_Fist_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// THE GREATSWORD, 2026-12-23. Its basic attack: the longest and thinnest arc of all, and hardly a spark.
+		{TEXT("Demonic_Greatsword_Basic"), EMoment::Way, DemonicSlant, ESize::Length, SlantLengthCm, 2},
+		{TEXT("Demonic_Greatsword_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Unbroken: plates of stone on the legs (`ACataclysmSkillModel`), and what is left of them bursts at the end. Its skill enchantment: a burning
+		// way through the air, and the floor breaks where it plants the user.
+		{TEXT("Demonic_Greatsword_Support"), EMoment::Finish, DemonicShatter, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greatsword_Support"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 2},
+		{TEXT("Demonic_Greatsword_Support"), EMoment::Ground, DemonicThump, ESize::Body, NickBodyCm, 2},
+
+		// Backswing: hot on the blade while it is held, and an arc as strong as that was long. Its skill enchantment: whoever strikes is cut for it.
+		{TEXT("Demonic_Greatsword_Heavy"), EMoment::Weapon, DemonicHeft, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greatsword_Heavy"), EMoment::Way, DemonicReap, ESize::Length, ReapLengthCm, 2},
+		{TEXT("Demonic_Greatsword_Heavy"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Greatsword_Heavy"), EMoment::Answers, DemonicAnswer, ESize::Length, AnswerLengthCm, 4},
+
+		// The Whole Weight: fire climbs from the raised sword and comes down as half a circle, or with its skill enchantment as a whole one.
+		{TEXT("Demonic_Greatsword_Ultimate"), EMoment::Weapon, DemonicBurden, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greatsword_Ultimate"), EMoment::Way, DemonicTopple, ESize::Length, ToppleCm, 2},
+		{TEXT("Demonic_Greatsword_Ultimate"), EMoment::AllRound, DemonicToppleRound, ESize::Radius, ToppleCm, 2},
+		{TEXT("Demonic_Greatsword_Ultimate"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Inexorable: a wall of fire curved before the body, brighter with every metre.
+		{TEXT("Demonic_Greatsword_Movement"), EMoment::Carried, DemonicBulwark, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greatsword_Movement"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Buried Fire: the standing sword among cracks that brighten, and the column as it is torn out. Its skill enchantment: it flies back burning.
+		{TEXT("Demonic_Greatsword_Special"), EMoment::Open, DemonicSmoulder, ESize::Radius, BuriedRadiusCm, 2},
+		{TEXT("Demonic_Greatsword_Special"), EMoment::Arrive, DemonicPillar, ESize::Radius, BuriedRadiusCm, 2},
+		{TEXT("Demonic_Greatsword_Special"), EMoment::Way, DemonicStreak, ESize::Length, WayLengthCm, 2},
+		{TEXT("Demonic_Greatsword_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// THE SPEAR, 2026-12-23. Its basic attack: one thin straight streak, and one spark at its end.
+		{TEXT("Demonic_Spear_Basic"), EMoment::Way, DemonicThrust, ESize::Length, ThrustLengthCm, 2},
+		{TEXT("Demonic_Spear_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Impale: the spear stays in the enemy (`ACataclysmSkillModel`) with fire on its shaft. Its skill enchantment: torn out of one already nailed.
+		{TEXT("Demonic_Spear_Heavy"), EMoment::Way, DemonicPierce, ESize::Length, PierceLengthCm, 2},
+		{TEXT("Demonic_Spear_Heavy"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Spear_Heavy"), EMoment::Pinned, DemonicLodged, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Spear_Heavy"), EMoment::Rupture, DemonicRupture, ESize::Radius, RuptureRadiusCm, 2},
+
+		// Nail Down: fire off the level spear as it runs, a long streak where it ran, and the enemy nailed into cracked ground.
+		{TEXT("Demonic_Spear_Movement"), EMoment::Carried, DemonicLance, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Spear_Movement"), EMoment::Way, DemonicPierce, ESize::Length, PierceLengthCm, 2},
+		{TEXT("Demonic_Spear_Movement"), EMoment::Arrive, DemonicThump, ESize::Body, NickBodyCm, 2},
+		{TEXT("Demonic_Spear_Movement"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Spear_Movement"), EMoment::Pinned, DemonicLodged, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Skewer: a burning spear through all of them, and one bar that holds the line. Its skill enchantments: it stands in its own patch of fire,
+		// and its tail grows with each one it runs through.
+		{TEXT("Demonic_Spear_Special"), EMoment::Flight, DemonicSkewer, ESize::Body, FlightBodyCm, 6},
+		{TEXT("Demonic_Spear_Special"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Spear_Special"), EMoment::HeldLine, DemonicBar, ESize::Length, WayLengthCm, 4},
+
+		// Held Fast: over each one that is nailed a small burning spearhead gathers and strikes down, once a second.
+		{TEXT("Demonic_Spear_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Spear_Support"), EMoment::Pinned, DemonicSpearhead, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Thicket: spears out of the ground everywhere, or as a wall with its skill enchantment, and dust and fire at the foot of each as it breaks out.
+		{TEXT("Demonic_Spear_Ultimate"), EMoment::Ground, DemonicThicket, ESize::Radius, ThicketRadiusCm, 2},
+		{TEXT("Demonic_Spear_Ultimate"), EMoment::LineAhead, DemonicThicketLine, ESize::Length, ThicketLengthCm, 2},
+		{TEXT("Demonic_Spear_Ultimate"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 
 		// THE LAST SEVEN SKILL ENCHANTMENTS of the Dagger, the Warhammer and the Greataxe that looked as the skill does without them, 2026-12-23:
 		// a burning line to where the player points; flames off the body while each hit counts as from behind; feet dragged behind the thrown

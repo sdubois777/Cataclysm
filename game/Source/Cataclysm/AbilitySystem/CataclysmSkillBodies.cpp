@@ -301,6 +301,9 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 		{TEXT("Demonic_Greataxe_Ultimate"), 0.2f, 0.6f, true},
 		{TEXT("Demonic_Greataxe_Support"), 0.0f, 0.6f, true},
 		{TEXT("Demonic_Axe_Support"), 0.0f, 0.6f, true},
+		// BACKSWING: "the blade heats from red to white while you hold" (the approved page).
+		{TEXT("Demonic_Greatsword_Heavy"), 1.0f, 0.75f, true},
+		{TEXT("Demonic_Greatsword_Ultimate"), 0.3f, 0.7f, true},
 	};
 	for (const FWeaponHeat& Row : Rows)
 	{
