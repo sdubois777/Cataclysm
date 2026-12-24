@@ -141,11 +141,47 @@ bool FCataclysmPlacedThingRoom::EveryWayStaysOpen(const FCataclysmFloorPlan& Pla
 	return Areas <= CataclysmFloorAreaCount(Plan);
 }
 
+bool FCataclysmPlacedThingRoom::NoWayBesideIsClosed(const FCataclysmFloorPlan& Plan, const TArray<FVector>& Things,
+													float WalkerRadius)
+{
+	/** So far round a thing: both sides of a trench, and not the next way over it, which is four cells on or more. */
+	constexpr int32 Near = 2;
+
+	if (!Plan.HasOpenEdge())
+	{
+		return true;
+	}
+	for (const FVector& Thing : Things)
+	{
+		// THE GROUND ROUND IT AS A FLOOR OF ITS OWN, on which no other way leads on.
+		const FIntPoint First(FMath::RoundToInt32(Thing.X) - Near, FMath::RoundToInt32(Thing.Y) - Near);
+		FCataclysmFloorPlan Round;
+		Round.Reset(2 * Near + 1, 2 * Near + 1);
+		for (int32 Index = 0; Index < Round.Cells.Num(); ++Index)
+		{
+			if (Plan.IsFloor(First + Round.CellAt(Index)))
+			{
+				Round.Carve(Round.CellAt(Index));
+			}
+		}
+		TArray<FVector> Here;
+		for (const FVector& One : Things)
+		{
+			Here.Add(One - FVector(First.X, First.Y, 0.0));
+		}
+		if (!EveryWayStaysOpen(Round, Here, WalkerRadius))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 bool FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(const FCataclysmFloorPlan& Plan,
 																const TArray<FIntPoint>& ClosedBarriers,
 																const TArray<FVector>& Things, float WalkerRadius)
 {
-	if (!EveryWayStaysOpen(Plan, Things, WalkerRadius))
+	if (!EveryWayStaysOpen(Plan, Things, WalkerRadius) || !NoWayBesideIsClosed(Plan, Things, WalkerRadius))
 	{
 		return false;
 	}
@@ -158,7 +194,7 @@ bool FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(const FCataclysm
 	{
 		Open.Carve(Cell);
 	}
-	return EveryWayStaysOpen(Open, Things, WalkerRadius);
+	return EveryWayStaysOpen(Open, Things, WalkerRadius) && NoWayBesideIsClosed(Open, Things, WalkerRadius);
 }
 
 float FCataclysmPlacedThingRoom::WidestWalkerOn(const ACataclysmDungeonFloor& Floor)
