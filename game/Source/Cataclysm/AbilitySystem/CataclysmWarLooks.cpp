@@ -317,7 +317,8 @@ namespace CataclysmWarLooksFile
 			FCataclysmWarPaint::Dent(User);
 			return;
 		}
-		if (SparksFromTheRim(SkillRow, Moment) && HoldsTheStance(User))
+		// NOT AT A BLOW THAT A TRAP, A GADGET OR A COPY STRIKES: the user's own arm does nothing then.
+		if (SparksFromTheRim(SkillRow, Moment) && !Place.bFromADevice && !Place.bFromACopy && HoldsTheStance(User))
 		{
 			SparkFromTheRim(User);
 		}

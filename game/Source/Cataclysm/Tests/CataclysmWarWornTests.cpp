@@ -314,10 +314,12 @@ CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornSparksTest, "Cataclysm.WarWorn.SparksJu
 	{
 		return false;
 	}
-	const auto SparksOf = [&](EMoment Moment)
+	const auto SparksOf = [&](EMoment Moment, bool bFromADevice = false, bool bFromACopy = false)
 	{
 		const int32 Before = FCataclysmWarLooks::SparksAsked;
 		FCataclysmVisualPlace Place;
+		Place.bFromADevice = bFromADevice;
+		Place.bFromACopy = bFromACopy;
 		Place.At = Place.Toward = User.Character->GetActorLocation();
 		Place.Body = User.Character;
 		FCataclysmSkillVisuals::Play(User.Character, TEXT("War_Sword_Support"), Moment, TEXT("War"), Place);
@@ -330,6 +332,8 @@ CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornSparksTest, "Cataclysm.WarWorn.SparksJu
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestTrue(TEXT("sparks as it begins"), FCataclysmWarLooks::SparksAsked > Before);
 	TestEqual(TEXT("CONTROL: and with it at an attack"), SparksOf(EMoment::Hit), 1);
+	TestEqual(TEXT("none at the blow of a trap or a gadget"), SparksOf(EMoment::Hit, /*bFromADevice=*/true), 0);
+	TestEqual(TEXT("nor at a copy's"), SparksOf(EMoment::Hit, /*bFromADevice=*/false, /*bFromACopy=*/true), 0);
 	return true;
 }
 
