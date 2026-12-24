@@ -1,5 +1,6 @@
 """Every skill of the four Cataclysms that have pictures has one, every picture has a skill, and the assets are made from the pictures that lie there."""
 
+import hashlib
 import json
 import pathlib
 import re
@@ -90,6 +91,19 @@ def test_a_changed_picture_and_a_missing_asset_are_imported_again(tmp_path):
         (assets / f"{name}.uasset").write_bytes(b"")
     record = {name: skill_pictures.digest(source / f"{name}.jpg") for name in ("same", "lost")} | {"changed": "another"}
     assert skill_pictures.to_import(source, assets, record) == ["changed", "lost", "new"]
+
+
+def test_a_pointer_of_git_lfs_counts_as_the_picture_it_names(tmp_path):
+    # GITHUB'S MACHINES FETCH NO LFS FILE. The checksum of the pointer itself is never the recorded one.
+    recorded = hashlib.sha256(b"the picture").hexdigest()
+    for name, oid in (("same", recorded), ("changed", "0" * 64)):
+        (tmp_path / f"{name}.jpg").write_bytes(f"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize 11\n".encode())
+        (tmp_path / f"{name}.uasset").write_bytes(b"")
+    assert skill_pictures.to_import(tmp_path, tmp_path, {"same": recorded, "changed": recorded}) == ["changed"]
+
+    (tmp_path / "broken.jpg").write_bytes(b"version https://git-lfs.github.com/spec/v1\nsize 11\n")
+    with pytest.raises(ValueError, match="broken.jpg"):
+        skill_pictures.digest(tmp_path / "broken.jpg")
 
 
 def test_the_record_names_only_pictures_that_are_there():

@@ -77,7 +77,14 @@ def drawn_as(words: str) -> str:
 
 
 def digest(path: pathlib.Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """The picture's checksum, also where git LFS left only a pointer to it, as on GitHub's machines: the pointer names the same checksum."""
+    data = path.read_bytes()
+    if not data.startswith(b"version https://git-lfs"):
+        return hashlib.sha256(data).hexdigest()
+    named = re.search(rb"^oid sha256:([0-9a-f]{64})\r?$", data, re.MULTILINE)
+    if named is None:
+        raise ValueError(f"{path} is a git LFS pointer that names no checksum")
+    return named.group(1).decode()
 
 
 def recorded() -> dict[str, str]:
