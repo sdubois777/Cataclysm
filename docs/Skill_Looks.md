@@ -406,7 +406,7 @@ Greataxe that day, and said of it: "Looks right now".
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
-| **Unbroken** | Dark stone with glowing cracks grows up your legs, more each second; it shatters when you take a step. | Sets the feet wide and fights without moving them. |
+| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; while you walk it breaks off piece by piece, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
 | **Inexorable** | A curved wall of fire runs ahead of you and grows brighter the farther you go. | Runs heavily behind the lowered sword. |
@@ -544,6 +544,12 @@ pale burst.
 **With a Death weapon** there is no fire in any of them: small pale cuts and dust for a hit that strikes again, one long thin pale cut with dry dust for a
 phantom blade, and bone splinters and dust as far as it strikes for whatever explodes. Remains that a skill detonates burst in the same way.
 
+**The Void's own:** a hit that strikes again shows a small splash of black slime; a phantom blade opens a small slanting tear in the enemy, which shuts
+again in half a second; an explosion is a burst of slime as wide as it strikes.
+
+**And round a gadget that holds a Void skill:** a wet black line in the floor where it ends, with a thin violet edge and small bubbles. No mouths, which are
+the ring of Feeding Dark.
+
 ## What grows, and what stays in an enemy
 
 Built 2026-12-23 for every damage type. The Demonic Axe and Fist are the first to use it.
@@ -638,6 +644,83 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Cinder Rush no longer moves you: you stand and send the rush ahead as a 10 meter wave of fire that knocks aside everything it passes, with 100% burn chance, and leaves the same trail | looks: you stand and push with both arms, and the wedge of fire runs ahead alone with its burning track. |
 | Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of the impact damage each | looks: the blood splashes up again three times, once a second, and no tall fire stands there. |
 
+### Demonic Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Unbroken leaps you to a point within 8 meters and plants you there | looks: a burning trail runs through the air behind you, and flat glowing cracks open under your feet where you come down. |
+| While you hold Backswing, each enemy that strikes you in melee is cut at once for 30% of the damage gathered so far, and the hold goes on | looks: a short, narrow arc runs from the held blade to that enemy, as hot as the blade is, and your body makes a short cut at it. |
+| You can walk at 30% speed while holding Backswing, but a full hold takes 3 seconds | same look, because the blade heats in the same way, only over 3 seconds, and your body walks with the sword held back. |
+| The Whole Weight strikes a full circle | looks: the fire falls all the way round you, a whole circle in place of half of one. |
+| Inexorable charges 28 meters instead of 14 in the same 1.5 seconds, still gaining 3% more damage for every meter it runs | looks: the wall of fire grows on past where it otherwise ends, and its edge turns white. |
+| Pulling Buried Fire free throws the greatsword back to your hand through every enemy between, at the eruption's damage | looks: a burning streak runs from the column of fire back to your hand, through everyone between. |
+
+### Demonic Spear
+
+| Enchantment | What it changes |
+|---|---|
+| Impale has a 25%-40% chance to lay Madness on its target: held in place, it attacks whatever stands beside it | looks: red smoke comes out of the enemy's eyes for as long as it is mad, as from every enemy a Demonic skill drives mad. |
+| Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | looks: the spear in the enemy is gone, and fire and splinters burst out to all sides, as far as it strikes. |
+| Nail Down becomes a vault: you leap onto the nearest enemy within 12 meters, passing over everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds | looks: you go over everyone with the spear pointing down, and the floor cracks and burns under each enemy it nails. |
+| Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through | looks: with each enemy it runs through, the spear's tail of fire is longer and brighter. |
+| Skewer leaves a patch of fire 3 meters across for 3-5 seconds where the spear comes to rest | looks: the spear stands slanting in the middle of that patch and glows for as long as the patch burns. |
+| Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage | looks: a ring of fire runs out from you to 5 meters as you set the spear down. |
+| Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you face | looks: the spears break out one after another in a straight wall, with dust and sparks at the foot of each. |
+
+### Demonic Staff
+
+| Enchantment | What it changes |
+|---|---|
+| Marking a quarry brings every creature you command to its side at once | looks: each creature goes up in embers where it stood and comes out of embers beside the marked enemy. |
+| Compel can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands | looks: a thin line of fire runs from your staff into that creature, and the lance leaves its body. |
+| Compel's lance arcs on to 2-3 more enemies within 6 meters, and your minions split their strike between all of them | looks: the lance bends on from enemy to enemy. |
+| For 8 seconds after Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them | looks: for those 8 seconds the chains stay dark on its body; then they begin to glow. |
+| Vesselstep's burning ground follows the creature you traded with for its 4 seconds | looks: the burning ground moves along under that creature. |
+| Summon Imp is thrown: the imp lands at the aimed point up to 12 meters away and bursts for 80% weapon damage in 3 meters as it arrives | looks: the imp flies as a burning bundle and bursts out of it on the ground, as wide as it strikes. |
+| Summon Imp tears out 2 imps at once, each lasting 12 seconds | same look, because two tears open and an imp climbs out of each. |
+
+### Demonic Sword
+
+| Enchantment | What it changes |
+|---|---|
+| While Ashen Edge lasts, every third hit you land on a burning enemy consumes its fire for 50% more damage | looks: at the third hit that enemy's fire is pulled into the blade, and its glowing edge flares white. |
+| Quench cuts twice: a second cut follows for 60% of the damage | same look, because a second arc and a second cut of the body follow the first. |
+| Quench cuts a full circle around you, but deals 20% less damage | looks: the arc goes all the way round, and the body turns with it. |
+| Extinction puts every fire out into one enemy: the burning enemy with the most health takes the hit of every burn consumed, and the others take none | looks: the fires of all the others fly to that one enemy, and one large white burst follows there. |
+| Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown | looks: the killed enemy's last fire flies into the sword, which glows for a moment. |
+| Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each | same look, because each next dash has its own streak of sparks and its own burst. |
+| Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle | looks: each burst is a cone of fire that points away from you. |
+
+### Demonic Wand
+
+| Enchantment | What it changes |
+|---|---|
+| Each burn tick on a hexed enemy splashes 20% of its damage to enemies within 3 meters | looks: at each tick a spark flies from the hexed enemy to each one the splash reaches. |
+| Malefice has 100% Shred chance, so it always has a curse to copy | same look, because the black threads already show the curse that is copied. |
+| Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach | looks: the bolt bends in the air, and its trail draws the bend behind it. |
+| Anathema hauls every enemy it damns into a heap at your feet, so the mad attack one another | looks: black threads run to every enemy it damns and drag it in. |
+| Foul Wake leaves a burning after-image at your start that every enemy within 8 meters attacks for 3 seconds, then it bursts for 80% weapon damage | looks: the shape does not sink. It stands and burns brighter for the 3 seconds, then bursts as wide as it strikes. |
+| Madness spreads: every 2 seconds it passes from a mad enemy to one more enemy within 4 meters, up to 3 | looks: the thread of red smoke goes on from one enemy's ear to the next. |
+
+### Demonic Whip
+
+| Enchantment | What it changes |
+|---|---|
+| While Coil of Embers lasts, an enemy projectile that comes within 3 meters of you is caught in the coils and thrown back at the nearest enemy within 15 meters for 40% weapon damage | looks: a coil closes round the shot where it is caught, before it flies back. |
+| Searing Lash cracks behind you as well, for 70% of its damage | looks: a second lash cracks out behind you. |
+| Searing Lash has 100% Weaken chance | same look, because the game's own sign over a weakened enemy shows it. |
+| The Gathering gathers the heap at the aimed point up to 12 meters away instead of at your feet | looks: the burning cords run to the aimed point instead of to you, and the smoking heap lies there. |
+| Reel can be thrown at an enemy: you stay put and haul it to you, dragging everything between | looks: you stand, throw the whip and pull with both arms, and a burning cord drags each enemy in. |
+| Tether binds up to 3-4 enemies into one burning web instead of 2 | looks: a burning chain hangs between each two of them. |
+| Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | same look, because red smoke comes from the eyes of whoever is mad. |
+
+### Demonic aura, with any weapon
+
+| Enchantment | What it changes |
+|---|---|
+| When a burning enemy dies inside your Conflagration, its burn passes to 2-3 enemies instead of 1 | looks: a flame leaps from it to each of them. |
+| Your Conflagration has 100% Cripple chance against every enemy it burns | same look, because the game's own sign over a crippled enemy shows it. |
+
 ### Demonic Warhammer
 
 | Enchantment | What it changes |
@@ -653,8 +736,7 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 ## Void
 
 Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three
-questions). The lines for the enchantments of these skills are in the document of the skill
-enchantments, not here. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
+questions). What the enchantments of these skills change is at the end of this part. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
 violet light only at edges and deep inside, teeth of pale bone. No pink flesh, and no red, because
 red is for warnings.
 
@@ -797,3 +879,116 @@ For every weapon.
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Feeding Dark** | A ring of small, closed mouths in the floor, quiet and dark. When an enemy dies, the nearest mouth opens and swallows it; a violet light runs under the floor to you. | One hand down toward the floor; you keep walking. |
+
+### What the Void's skill enchantments change
+
+Approved by the owner on 2026-12-23 ("Yes, all six", to the page with these 59 lines and to three questions). Each line says
+what the enchantment adds to the picture of its skill. The rules above hold here too. None of them can drop before its look is in
+the game. **●** marks the one of each of the 41 skills that is drawn first.
+
+**The owner's answers:** all 59 lines as written; Rip Away leaves a dark hole in the enemy's face for 3 seconds, of black slime
+and without blood, which shows which enemy is maddened; small eyes show that Fall Inward and Trade Places can be used again.
+
+#### Greatsword: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Erasure: full circle after a movement skill | The tear runs all the way round you and closes as a ring. |
+| Erasure: the cut stays 2 seconds | The tear stays as a thin slit at hip height and opens wide at each enemy it cuts. |
+| ● Swallowed Light: the store bursts out | All eyes on the blade open at once, and their violet light breaks out as far as it strikes. |
+| Swallowed Light: swallows a shot | An eye on the blade turns to the shot; the shot becomes a thread and is sucked in. |
+| ● Dark Star: hangs before it bursts | The ball stops, sinks to knee height and turns; threads pull the enemies toward it until it bursts. |
+| Dark Star: drags to its own center | The same burst. The threads run to the ball, not to you. |
+| ● Collapse: leaves a hole | A deep hole stays open at your feet for 4 seconds, with threads to every enemy it draws. |
+| ● Fall Inward: ready again | With four enemies dragged, a large eye opens on the sword: you can fall again. |
+
+#### Dagger: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Hollow Edge: the second hit moves on | The wound leaves the dead body as a small tear, darts to the next enemy and opens there. |
+| ● Absent Cut: cuts splintered enemies too | At your stab, a small tear opens and closes in each of them, where their shards are stuck. |
+| ● Under Its Skin: on into the next enemy | You shoot out of the split back as slime, straight into the next enemy, which swells at once. |
+| Under Its Skin: you steer the enemy | The swollen enemy walks in jerks. All the eyes on its skin look where you aim. |
+| ● Slip Out: farther for each kill | The dead enemy is sucked into your black smear, which grows longer and runs on. |
+| ● Trade Places: trade back | A small eye sits on the enemy for 4 seconds: you can still trade. Then the two tears open again. |
+| Trade Places: others attack it | A large eye opens above the enemy that now stands there. All the others turn toward it. |
+
+#### Spear: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Long Dark: throws near enemies away | At your hit, small arms come out of the dark floor and fling the enemy outward. |
+| ● Lance of Nothing: comes back | At its end the tear turns over and runs back to you, opening at every enemy again. |
+| Lance of Nothing: also from the Axis | A second dark line runs out of the standing spear at the same moment as yours. |
+| ● Axis: pull the spear back | The column falls off the spear. It flies back to your hand and drags everyone behind it on threads. |
+| ● Vanishing Point: drags to where you arrive | The threads run to the place where you appear, and the violet point opens there. |
+| ● Anchor: flies on to the next enemy | The spear tears itself out of the dead enemy and flies on; its arms wrap the next one. |
+| Anchor: takes the farthest enemy | The same throw. It passes the others and grips the farthest one. |
+
+#### Fist: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Appetite: the bite goes on | A small mouth jumps from the dead enemy to the next one and bites it. |
+| ● Beckon: drags splintered enemies too | Threads run to you from the shards in every one of them. |
+| Beckon: throws a near enemy | The black arm lifts the enemy and hurls it away instead of tearing it back. |
+| ● Swallow: reaches 8 meters | An arm shoots out of the mouth, grabs the enemy and pulls it in. |
+| Swallow: the others flee | After the kill the mouth turns to the others and opens wide once. Then they run. |
+| ● Pounce: leaps on | The slime stays on your back and throws you up again at once, up to two more times. |
+| ● Rip Away: tears out an eye | The black strip ends in a violet eye. A dark hole stays in the enemy's face while it is mad. |
+
+#### Wand: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Unmaking: the curse passes on | The eye above the dead enemy closes, glides over and opens above the next one. |
+| ● Null Bolt: an eye opens where it ends | A violet eye, large as a head, floats at knee height, looks at an enemy and spits a black drop. |
+| Null Bolt: turns toward an enemy | The same ball. Its path bends. |
+| ● Silence: a scream at the end | The black skin over the mouth bursts, and a ring of slime flies out as far as it strikes. |
+| ● Step Between: leaves a tear | The tear stays, from one place to the other, no higher than the hip. Eyes look out of it. |
+| ● Dread Whisper: they come to you | The shadow with teeth bends over the enemy and pushes it toward you. Its arms hang down. |
+
+#### Staff: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Gravity Well: closes at its end | Teeth come out of the hole's edge, and it snaps shut like a mouth. |
+| Gravity Well: follows your aim | The hole glides over the floor, and the slime flows after it. |
+| ● Crush: drags first | Threads pull the enemies together. Then the black ball closes round them. |
+| Crush: strikes the whole well | The ball is as large as the well and is pressed down into the hole. |
+| ● No Way Out: drags back | A low fold of black skin stays as a ring. Threads pull back whoever crosses it. |
+| ● Fold Space: changes the two places | Two round pieces of floor turn over like pages. Everyone who stood on one now stands on the other. |
+| ● Shard Rain: a shard flies on | The shard pulls itself out of the dead enemy and flies into the next one. |
+| Shard Rain: hold to gather | The shards form a slow ring around you, more and more. Then all of them fly at once. |
+
+#### Whip: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Grasping Dark: more arms where one dies | The arms pull the dead enemy down, and a new group of arms grows in that place. |
+| ● Crack Together: binds them | The lash's arms stay wrapped around them. At each hit violet light runs from one to the others. |
+| ● Many Arms: out of a point | The arms come out of a deep hole where you aim. The threads lead there, not to you. |
+| Many Arms: a lash for each kill | The same arms. Each death adds one, so they beat longer. |
+| ● Dragged Under: stay under | The hole closes. A flat, dark stain with bubbles moves with your aim: there you come up. |
+| ● Snatch: brings them to your feet | The ring of arms closes, then threads drag what it holds to your feet. |
+| Snatch: waits for one more | The arms stay in a low ring for 5 seconds and feel around, then seize the next enemy. |
+
+#### Warhammer: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Weight: drags at its end | The black lump drops off the hammer, and threads tear everyone down to your feet. |
+| ● Fault: the second blow where you stand | The eyes in the cracks follow you. The second blow opens new cracks under you. |
+| Fault: drags before the second blow | Threads come out of the cracks and pull everyone to the middle. |
+| ● Fallen Moon: rolls on | The moon rolls 10 meters, its huge eye turning over and over, and leaves a trail of slime. |
+| ● Gravity Drop: hang in the air | You hang curled up above the point. Below you the floor sinks ring by ring, and threads pull. |
+| ● Dent: slopes inward | The slime runs down to the middle without stopping, and threads pull the enemies with it. |
+| Dent: grows | A stronger form of the same: the hollow gets one ring wider each time. |
+
+#### Aura: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Feeding Dark: pays at half health | At half health the nearest mouth takes a first bite, and the violet light already runs to you. |
+| Feeding Dark: a longer Support skill | At each death the light does not end at your feet. It climbs into your weapon. |

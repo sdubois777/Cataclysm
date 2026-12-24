@@ -45,6 +45,14 @@ namespace CataclysmSkillFilm
 			PlayerHasLeft,
 			/** The player's blows are critical this often, in percent. */
 			StrikesCritically,
+			/** This enemy burns. */
+			Burns,
+			/** This enemy has this share of its health left. */
+			HasLeft,
+			/** This enemy carries a curse of the player's, a lowered resistance. */
+			IsCursed,
+			/** This enemy shoots at the player. */
+			Shoots,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;

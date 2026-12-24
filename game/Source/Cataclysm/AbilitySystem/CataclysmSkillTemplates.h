@@ -1585,6 +1585,23 @@ private:
 	/** True between `BeginTheHold` and whatever ends the hold. */
 	bool bHolding = false;
 
+	/** What shows on the user and its weapon while the swing is held back, as full as the hold is, and what tells it that. */
+	TArray<TWeakObjectPtr<UObject>> HoldLooks;
+	FTimerHandle HoldLooksTimer;
+	void ShowHowFullTheHoldIs() const;
+
+	/** When the body begins to fall into the blow of a hold that runs its whole length, so that both meet. */
+	FTimerHandle BodyFallsTimer;
+
+	/** A figure of damage as a share of the way from the least a held swing lands for to the most, from 0 to 1. */
+	float ShareOfTheHold(float Percent) const;
+
+public:
+	virtual float SecondsItsWeaponHeats() const override;
+	virtual float HowFullItsBlowIs() const override;
+
+protected:
+
 	/** True while a cut `HoldCutsMeleeAttackersPercentStat` gives is struck, so a blow it brings back cuts nothing. */
 	bool bCuttingAMeleeAttacker = false;
 
@@ -4591,6 +4608,17 @@ private:
 	 */
 	void ShowHowFullItIs() const;
 
+	/** The same figure, or nothing for a buff that holds and counts nothing. */
+	TOptional<float> HowFullItIs() const;
+
+	virtual float HowFullItsBlowIs() const override { return HowFullItIs().Get(1.0f); }
+
+	/** How wide the floor breaks where a row's leap plants the user. */
+	static constexpr float StampsRadiusCm = 170.0f;
+
+	/** What this buff shows on an enemy that is held, begun again at every repeat; for one that acts on the pinned alone (Held Fast). */
+	void ShowOnThePinned(AActor& Held) const;
+
 	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
 	int32 UnitsGranted = 0;
 
@@ -5851,6 +5879,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	void AdvanceOneStep();
 
+	/** For a charge that is worth more with every metre, how much of twice its row's own way it has run: half when it runs that way out. */
+	virtual float HowFullItsBlowIs() const override;
+
 	/**
 	 * Whether a skill this character is running is walking it right now.
 	 *
@@ -6504,8 +6535,11 @@ private:
 	/** The leap's end: its activation again for everything but the move, neither committing nor paying. */
 	void LandTheLeap();
 
-	/** What is drawn where a move began and along its way. */
+	/** What is drawn where a move began and along its way. Where a decoy will stand nothing falls to ash: it stands there. */
 	void DrawTheDeparture(const FVector& From, const FVector& To);
+
+	/** The decoy looks like the user made of embers and burns brighter until it bursts, for a skill with a look for it (`Stands`). */
+	void ShowTheDecoy(ACataclysmMinion& Decoy) const;
 
 	/** The second of the two alone: a charge that runs draws it as it arrives, so that nothing lies on the way before the body has passed. */
 	void DrawTheWay(const FVector& From, const FVector& To);
@@ -7521,6 +7555,8 @@ private:
 	void DrawItsRings();
 	void EndItsRings();
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
+	/** How wide they are drawn: what the user wears may change the aura's reach while it is on. */
+	float RingsDrawnCm = 0.0f;
 	/** The ring where the enemy it was set on died. */
 	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
 
@@ -7534,6 +7570,8 @@ private:
 	void DrawWhoIsInside();
 	/** What each wears. EMPTY FOR AN ENEMY whose look ends by itself with what the aura laid on it. */
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnEnemies;
+	/** And the sign of its ailment (`Wound`), for a skill with a look for that beside `Cursed`. It ends with the ailment alone. */
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> WoundsOnEnemies;
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnItsSide;
 
 public:

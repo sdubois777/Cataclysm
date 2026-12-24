@@ -49,9 +49,11 @@ class Kind:
 
 KINDS = {
     # The arms come at 0.2 and last 1.6, the tears at 1.9, threads and shards at 3.2, holes at 5.0, a mouth and an eye at 6.7.
-    "Void": Kind((0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4, 5.07, 5.2, 5.8, 6.8, 7.1, 7.47),
+    # Then what lasts, from 8.0 to 10.4: hands, a hold and the ring; one is swallowed at 9.6, and the whole body is black at 10.8.
+    "Void": Kind((0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4, 5.07, 5.2, 5.8, 6.8, 7.1, 7.47,
+                  8.1, 8.5, 9.4, 9.7, 9.8, 10.0, 10.5, 10.87, 11.0),
                  {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8,
-                  "mouth": 7.1, "eye": 7.1}),
+                  "mouth": 7.1, "eye": 7.1, "hands": 9.4, "hold": 9.4, "ring": 9.4, "swallowed": 9.8, "whole_body": 11.0}),
     # THE SAME TIMES AS THE LIST `Moments` in `CataclysmDeathSignShots.cpp`: each sign alone, on the pale and the dark body at once.
     "Death": Kind((0.4, 0.5, 0.7, 1.4, 1.7, 1.8, 2.4, 3.2, 3.9, 4.8, 5.6, 6.4, 7.0, 7.8, 8.6, 9.6, 10.2, 10.8, 12.1, 12.7, 13.3, 14.2, 14.4, 14.6,
                    15.07, 15.2, 15.4, 16.2, 17.3, 18.2, 19.5, 19.8, 20.1, 21.0, 21.4, 22.0, 22.9, 23.1, 23.5),

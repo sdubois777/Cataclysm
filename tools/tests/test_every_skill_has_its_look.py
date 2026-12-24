@@ -16,9 +16,9 @@ SOURCE = ROOT / "game/Source/Cataclysm/AbilitySystem"
 TABLES = {"effect": "CataclysmSkillVisuals*.cpp", "movement": "CataclysmSkillMovements*.cpp"}
 
 #: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
-#: owner's rule was read to cover those too. The Warhammer's six, the Greataxe's six and the six of the Demonic Axe and of its Fist, and those of Death's Dagger and of its Greataxe and its aura have both since 2026-12-23. ONLY EVER LOWER THESE, in the
-#: change that shortens the list.
-AT_MOST = {"effect": 235, "movement": 235}
+#: owner's rule was read to cover those too. ONLY EVER LOWER THESE, in the change that
+#: shortens the list.
+AT_MOST = {"effect": 185, "movement": 185}
 
 
 def rows_of(name):
@@ -76,15 +76,13 @@ def test_the_waiting_list_only_gets_shorter(kind):
 
 
 def enchantments_of_skills_with_effects():
-    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own."""
+    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own. An aura is every
+    weapon's ("All"), so its enchantments name none."""
     asked = {}
     for skill in with_one("effect"):
         damage, rest = skill.split("_", 1)
         weapon, slot = rest.rsplit("_", 1)
-        asked[skill] = {f"Element.{damage}", f"Slot.{slot}"}
-        # AN AURA IS EVERY WEAPON'S (`Death_All_Aura`), so its enchantments name none.
-        if weapon != "All":
-            asked[skill].add(f"Item.Weapon.{weapon.replace('_', '')}")
+        asked[skill] = {f"Element.{damage}", f"Slot.{slot}"} | ({f"Item.Weapon.{weapon.replace('_', '')}"} if weapon != "All" else set())
     return {row["Enchantment"] for row in rows_of("EnchantmentEffects.csv")
             if any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
 

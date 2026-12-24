@@ -19,9 +19,13 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmClassStats.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerClassStats.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/CataclysmDataRows.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -46,7 +50,7 @@ namespace CataclysmSkillLooksAreaTest
 
 	struct FWearer
 	{
-		FWearer(UWorld* World, const FString& Weapon, int32 Gems)
+		FWearer(UWorld* World, const FString& Weapon, int32 Gems, const FString& DamageType = TEXT("Demonic"))
 		{
 			State = World->SpawnActor<ACataclysmPlayerState>();
 			APlayerController* Controller = World->SpawnActor<APlayerController>();
@@ -57,7 +61,7 @@ namespace CataclysmSkillLooksAreaTest
 			}
 			Controller->SetPlayerState(State);
 			Controller->Possess(Character);
-			State->SetCreationChoice(FName(*Weapon), FName(TEXT("Demonic")));
+			State->SetCreationChoice(FName(*Weapon), FName(*DamageType));
 			State->SetLevelAndExperience(100, 0);
 			System = State->GetCataclysmAbilitySystemComponent();
 			UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
@@ -67,7 +71,7 @@ namespace CataclysmSkillLooksAreaTest
 			}
 			FCataclysmItem Held;
 			Held.Base = FName(*(TEXT("Weapon_") + Weapon));
-			Held.DamageTypes = {FName(TEXT("Demonic"))};
+			Held.DamageTypes = {FName(*DamageType)};
 			FCataclysmItem Off, AlsoOff;
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			FCataclysmItem Helm;
@@ -87,7 +91,7 @@ namespace CataclysmSkillLooksAreaTest
 			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 200.0f);
 		}
 
-		/** The skill of the Demonic table with this row, as a weapon grants it. */
+		/** The skill with this row, as a weapon grants it. */
 		UCataclysmSkillTemplate* Learn(FName SkillRow) const
 		{
 			FCataclysmWeaponSkill Row;
@@ -132,6 +136,26 @@ namespace CataclysmSkillLooksAreaTest
 		return Made;
 	}
 
+	/** What this character's reach is without a gem: its class's own area, and what its weapon adds before the gems do. FROM THE TABLES. */
+	struct FOwnArea
+	{
+		float OfTheClass = 1.0f;
+		float OfTheWeapon = 0.0f;
+	};
+	FOwnArea OwnArea(const FString& Weapon, const FString& DamageType)
+	{
+		FOwnArea Own;
+		const FString Stat(UCataclysmItemModifiers::AreaOfEffectStat);
+		Own.OfTheClass = UCataclysmClassStats::BaseFor(UCataclysmPlayerClassStats::LoadTable(),
+			UCataclysmPlayerClassStats::ClassFor(UCataclysmPassiveTree::LoadNodeTable(), FCataclysmPassiveAllocation(), FName(*DamageType)), Stat, 100) / 100.0f;
+		const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+		if (const FCataclysmItemBaseRow* Base = Bases ? Bases->FindRow<FCataclysmItemBaseRow>(FName(*(TEXT("Weapon_") + Weapon)), TEXT("OwnArea"), false) : nullptr)
+		{
+			Own.OfTheWeapon = (Base->Implicit1Stat == Stat ? Base->Implicit1AtZero : Base->Implicit2Stat == Stat ? Base->Implicit2AtZero : 0) / 100.0f;
+		}
+		return Own;
+	}
+
 	bool WasStruck(const AActor* Enemy)
 	{
 		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Enemy);
@@ -152,6 +176,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 	{
 		Rows.Add(FName(Visual.SkillRow));
 	}
+	// AND GRASPING DARK, which is made of models only and so has no row in that table.
+	Rows.Add(FName(TEXT("Void_Whip_Support")));
 	int32 Circles = 0, Grounds = 0, Terrains = 0, Ridges = 0, Probed = 0;
 	for (const FName Row : Rows)
 	{
@@ -166,14 +192,15 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 			ON_SCOPE_EXIT { World->DestroyWorld(false); };
 			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
-			FWearer User(World, Parts[1], Gems);
+			FWearer User(World, Parts[1], Gems, Parts[0]);
 			UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Row) : nullptr;
 			const FString What = FString::Printf(TEXT("%s at %d percent"), *Row.ToString(), 100 + 50 * Gems);
 			if (!TestNotNull(*(What + TEXT(": set-up: the skill")), Skill))
 			{
 				continue;
 			}
-			const float Area = 1.0f + 0.5f * Gems;
+			const FOwnArea Own = OwnArea(Parts[1], Parts[0]);
+			const float Area = Own.OfTheClass * (1.0f + Own.OfTheWeapon + 0.5f * Gems);
 			TestEqual(*(What + TEXT(": set-up: what the helm gives")), Skill->AreaOfEffectMultiplier(), Area, 0.001f);
 			const bool bGrows = Skill->SkillTags.HasTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE"))));
 			// WORKED OUT FROM THE ROW, not asked of the skill.
@@ -226,6 +253,11 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 
 			for (const FCataclysmSkillVisuals::FAsked& One : Answer.Asked)
 			{
+				// A LOOK MADE OF MODELS ON A WOUNDED ENEMY is as large as that enemy, and nothing says so but the look itself.
+				if (!One.Path && One.Moment == ECataclysmVisualMoment::Wound)
+				{
+					continue;
+				}
 				const bool bRadius = One.Size == ECataclysmVisualSize::Radius;
 				if (!bRadius && !(bStrike && One.Size == ECataclysmVisualSize::Length))
 				{
@@ -240,7 +272,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				// An aura and a summons reach as far as their radius too. What makes terrain is as large as that.
 				const bool bByItsRadius = Reach > 0.0f && (bStrike || bMoves || bThrows || Skill->Params.TerrainSizeCm <= 0.0f);
 				const float Should = bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
-				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path), One.DrawnCm, Should,
+				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
 			}
 			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)

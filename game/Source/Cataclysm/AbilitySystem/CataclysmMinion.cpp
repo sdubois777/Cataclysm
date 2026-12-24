@@ -3047,6 +3047,11 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			   *TypeName, *GetName(), *GetNameSafe(Target), Damage, Resolved.Landed(), Resolved.DealtToHealth,
 			   Resolved.bEvaded ? TEXT(", evaded") : TEXT(""),
 			   Resolved.bRefusedByImmunityToAttacker ? TEXT(", refused by immunity") : TEXT(""));
+		// AND AN ORDERED ONE IS SEEN, once: not the same blow struck again.
+		if (Resolved.Landed() > 0.0f && !bStrikingAgain)
+		{
+			ShowTheObeyedBlow(Target);
+		}
 		// AND THE SAME BLOW, ON A CREATURE, FOR THE FLOOR'S COMBAT SUMMARY (`CataclysmCombatSummary`), 2026-12-20.
 		if (Cast<ACataclysmEnemyCharacter>(Target))
 		{

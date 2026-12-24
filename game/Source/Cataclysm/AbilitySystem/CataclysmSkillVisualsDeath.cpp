@@ -393,8 +393,8 @@ namespace CataclysmSkillVisualsDeathFile
 		});
 	}
 
-	/** And on each enemy as the blow lands: the shadow that turned under it cuts. ONE THAT HAS NONE gets its own, which only cuts: a trap's or a gadget's
-	 *  blow, a second blow of the same use, and an enemy that came near while the user turned. */
+	/** And on each enemy as the blow lands: the shadow that turned under it cuts. ONE THAT HAS NONE gets its own, which only cuts: a trap's, a gadget's
+	 *  or a clone's blow, a second blow of the same use, and an enemy that came near while the user turned. */
 	void ShadowCuts(const FScene& Scene)
 	{
 		const ACharacter* Enemy = EnemyOf(Scene);
@@ -402,7 +402,7 @@ namespace CataclysmSkillVisualsDeathFile
 		{
 			return;
 		}
-		const FTurning* Its = Scene.Place.bFromADevice ? nullptr : Turning().Find(Enemy);
+		const FTurning* Its = Scene.Place.bFromADevice || Scene.Place.bFromACopy ? nullptr : Turning().Find(Enemy);
 		if (Its && Its->User.Get() == &Scene.User)
 		{
 			ACataclysmModelLook* Shadow = Its->Shadow.IsValid() && !Its->Shadow->IsEnding() ? Its->Shadow.Get() : nullptr;
@@ -868,13 +868,14 @@ namespace CataclysmSkillVisualsDeathFile
 		});
 	}
 
-	/** Exhume: the user hauls it up on a chain. NOT FROM A TRAP OR A GADGET, and not one that comes back by itself: the user's hands do nothing then. */
+	/** Exhume: the user hauls it up on a chain. NOT FROM A TRAP, A GADGET OR A CLONE, and not one that comes back by itself: the user's hands
+	 *  do nothing then. */
 	void HauledUpOnAChain(const FScene& Scene)
 	{
 		constexpr float HaulsSeconds = 1.25f;
 		const ACharacter* User = Cast<ACharacter>(&Scene.User);
 		const USkeletalMeshComponent* Body = User ? User->GetMesh() : nullptr;
-		if (!Body || Scene.Place.bFromADevice || Scene.Place.bByItself)
+		if (!Body || Scene.Place.bFromADevice || Scene.Place.bFromACopy || Scene.Place.bByItself)
 		{
 			return;
 		}

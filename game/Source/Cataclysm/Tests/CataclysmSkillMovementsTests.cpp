@@ -17,6 +17,7 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
@@ -554,6 +555,79 @@ bool FCataclysmSkillMovementsHeldTest::RunTest(const FString&)
 	Pass(0.5f);
 	TestNull(TEXT("**AND THE BODY IS FREE**"), Playing());
 	TestFalse(TEXT("let go of twice, it was not"), Player->LetGoOfSkillMovement(Stance));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsLetsGoTest,
+	"Cataclysm.SkillMovements.AThrowLeavesTheHandEmptyUntilItIsOverAndACutOutOfAStanceIsItsOwn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillMovementsLetsGoTest::RunTest(const FString&)
+{
+	using EPart = ECataclysmMovementPart;
+	const FName Throw(TEXT("War_Sword_Heavy"));
+	const FName Cut(TEXT("War_Sword_Basic"));
+	const FName Stance(TEXT("War_Sword_Support"));
+	const TCHAR* const Turn = TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Dagger_Turn.PM_Own_Dagger_Turn");
+	const TCHAR* const Stab = TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Dagger_Stab.PM_Own_Dagger_Stab");
+	FCataclysmSkillMovements::FScopedTestRows Rows({
+		{TEXT("War_Sword_Heavy"), EPart::Start, Stab, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f, ECataclysmMovementHand::Both, /*bLetsGo=*/true},
+		{TEXT("War_Sword_Basic"), EPart::Start, Stab, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f, ECataclysmMovementHand::Both},
+		{TEXT("War_Sword_Basic"), EPart::FromAStance, Turn, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f, ECataclysmMovementHand::Both},
+		{TEXT("War_Sword_Support"), EPart::Held, Turn, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f, ECataclysmMovementHand::Both}});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	USkeletalMeshComponent* Mesh = Player ? Player->GetMesh() : nullptr;
+	const UStaticMeshComponent* Hand = nullptr;
+	if (Player)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> All(Player);
+		UStaticMeshComponent** Found = All.FindByPredicate([](const UStaticMeshComponent* One) { return One->GetFName() == TEXT("RightHandWeapon"); });
+		Hand = Found ? *Found : nullptr;
+	}
+	if (!TestTrue(TEXT("set-up: a player's body and its hand"), Mesh && Mesh->GetAnimInstance() && Hand && FCataclysmSkillMovements::ClipAt(Stab)))
+	{
+		return false;
+	}
+	const auto Pass = [&](float Seconds)
+	{
+		for (float Gone = 0.0f; Gone < Seconds; Gone += 0.05f)
+		{
+			Mesh->TickAnimation(0.05f, /*bNeedsValidRootMotion=*/false);
+			CataclysmTestWorld::RunClock(World, 0.05f);
+		}
+	};
+	// THE STAB STRIKES AT 0.34 OF 0.95 SECONDS.
+	TestTrue(TEXT("set-up: it throws"), Player->PlaySkillMovement(Throw, EPart::Start));
+	Pass(0.2f);
+	TestTrue(TEXT("CONTROL: the weapon is in the hand before the blow"), Hand->GetVisibleFlag());
+	Pass(0.25f);
+	TestFalse(TEXT("**THE HAND IS EMPTY AFTER IT**"), Hand->GetVisibleFlag());
+	Pass(1.0f);
+	TestTrue(TEXT("**AND HOLDS IT AGAIN ONCE THE MOVEMENT IS OVER**"), Hand->GetVisibleFlag());
+
+	TestTrue(TEXT("set-up: it throws again"), Player->PlaySkillMovement(Throw, EPart::Start));
+	Pass(0.45f);
+	TestFalse(TEXT("CONTROL: empty"), Hand->GetVisibleFlag());
+	TestTrue(TEXT("set-up: and cuts at once"), Player->PlaySkillMovement(Cut, EPart::Start));
+	TestTrue(TEXT("**THE NEXT MOVEMENT HAS THE WEAPON**"), Hand->GetVisibleFlag());
+	Pass(0.45f);
+	TestTrue(TEXT("and keeps it"), Hand->GetVisibleFlag());
+	const auto PartNow = [Player]() { return Player->LastMovementBegun() ? static_cast<int32>(Player->LastMovementBegun()->Part) : -1; };
+	TestEqual(TEXT("CONTROL: a cut with free feet"), PartNow(), static_cast<int32>(EPart::Start));
+
+	TestTrue(TEXT("set-up: a stance"), Player->HoldSkillMovement(Stance));
+	TestTrue(TEXT("set-up: a cut in it"), Player->PlaySkillMovement(Cut, EPart::Start));
+	TestEqual(TEXT("**OUT OF THE STANCE IT IS THE OTHER ONE**"), PartNow(), static_cast<int32>(EPart::FromAStance));
+	TestTrue(TEXT("and its blow waits for it as any swing's"), Player->SecondsUntilTheSwingConnects() > 0.0f);
+	Player->LetGoOfSkillMovement(Stance);
+	TestTrue(TEXT("set-up: a cut after it"), Player->PlaySkillMovement(Cut, EPart::Start));
+	TestEqual(TEXT("free again"), PartNow(), static_cast<int32>(EPart::Start));
 	return true;
 }
 

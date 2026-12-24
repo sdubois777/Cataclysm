@@ -5,7 +5,9 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -19,6 +21,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Misc/ScopeExit.h"
@@ -69,7 +72,7 @@ namespace CataclysmDeviceLooksTest
 		}
 
 		/** The row that makes a slot's skill a gadget's or a trap's, as the item would build it. */
-		void Turns(ECataclysmAbilitySlot Slot, const TCHAR* Stat) const
+		void Turns(ECataclysmAbilitySlot Slot, const TCHAR* Stat, const TCHAR* Also = nullptr, float Much = 0.0f) const
 		{
 			FCataclysmStatModifier Row;
 			Row.Bucket = ECataclysmStatBucket::Flat;
@@ -80,6 +83,11 @@ namespace CataclysmDeviceLooksTest
 			FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Stat));
 			Line.Base = 0.0f;
 			Line.Modifiers.Add(Row);
+			if (Also)
+			{
+				Row.Value = Much;
+				Stats.FindOrAdd(FName(Also)).Modifiers.Add(Row);
+			}
 			System->SetStatInputs(MoveTemp(Stats));
 		}
 
@@ -144,7 +152,7 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 {
 	using namespace CataclysmDeviceLooksTest;
 	int32 Casts = 0, Wounds = 0, Buffs = 0;
-	for (const TCHAR* Weapon : {TEXT("Dagger"), TEXT("Warhammer"), TEXT("Greataxe")})
+	for (const TCHAR* Weapon : {TEXT("Dagger"), TEXT("Warhammer"), TEXT("Greataxe"), TEXT("Wand"), TEXT("Whip")})
 	{
 		for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::BasicAttack, ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special,
 												 ECataclysmAbilitySlot::Support, ECataclysmAbilitySlot::Ultimate})
@@ -238,6 +246,52 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 	TestTrue(TEXT("control: casts were made"), Casts >= 18);
 	TestTrue(TEXT("control: a wound was left"), Wounds >= 2);
 	TestTrue(TEXT("control: a buff was given"), Buffs >= 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapsSpearLooksTest,
+								 "Cataclysm.SkillLooksDevice.ATrapsSkewerLeavesItsSpearLeaningAwayFromTheTrap",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Skewer with its patch of fire, out of a trap 6 m beside the player. */
+bool FCataclysmTrapsSpearLooksTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeviceLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	FCaster User(World, TEXT("Spear"));
+	if (!TestNotNull(TEXT("set-up: the player's weapon slots"), User.Slots))
+	{
+		return false;
+	}
+	User.Turns(ECataclysmAbilitySlot::Special, UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat,
+			   UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, 4.0f);
+	ACataclysmMinion* const Trap = ACataclysmMinion::PlaceSkillTrap(User.Player, ECataclysmAbilitySlot::Special, DeviceAt);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, EnemyIsAt);
+	if (!TestTrue(TEXT("set-up: a trap and an enemy"), Trap && Enemy))
+	{
+		return false;
+	}
+	const FBody Before(*User.Player);
+	const FVector Stands = Trap->GetActorLocation();
+	TestTrue(TEXT("set-up: it casts"), Trap->TriggerSkillTrap(Enemy, /*bEvenForADeadPlayer=*/false, /*bEvenWhileItWaits=*/true));
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	for (int32 Step = 0; Step < 200; ++Step)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			It->Step(0.02f);
+		}
+	}
+	TestEqual(TEXT("the player's body makes no movement"), FBody(*User.Player).Moved, Before.Moved);
+	const FCataclysmSkillVisuals::FAsked* const Left = Answer.Asked.FindByPredicate(
+		[](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::LeftBehind; });
+	if (TestNotNull(TEXT("**ITS PATCH IS SEEN**"), Left))
+	{
+		const FVector Leans = (Left->Toward - Left->At).GetSafeNormal2D();
+		TestTrue(TEXT("**THE SPEAR LEANS THE WAY FROM THE TRAP**"), FVector::DotProduct(Leans, (Left->At - Stands).GetSafeNormal2D()) > 0.98);
+	}
 	return true;
 }
 

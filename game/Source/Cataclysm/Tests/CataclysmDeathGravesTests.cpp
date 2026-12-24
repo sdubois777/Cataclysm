@@ -21,9 +21,15 @@ namespace CataclysmDeathGravesTest
 	TArray<FTransform> PlacesOf(const ACataclysmModelLook& Look)
 	{
 		TArray<FTransform> All;
-		TInlineComponentArray<UInstancedStaticMeshComponent*> Drawn(&Look);
-		for (const UInstancedStaticMeshComponent* One : Drawn)
+		// ONE THAT WAITS FOR ITS TURN IS DRAWN NOW. What it is drawn with belongs to the store and hangs on the look.
+		const_cast<ACataclysmModelLook&>(Look).Draw();
+		for (const USceneComponent* Hangs : Look.GetRootComponent()->GetAttachChildren())
 		{
+			const UInstancedStaticMeshComponent* One = Cast<UInstancedStaticMeshComponent>(Hangs);
+			if (!One)
+			{
+				continue;
+			}
 			for (int32 Index = 0; Index < One->GetInstanceCount(); ++Index)
 			{
 				One->GetInstanceTransform(Index, All.AddDefaulted_GetRef(), /*bWorldSpace=*/true);

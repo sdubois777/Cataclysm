@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmModelLookShots.h"
+#include "AbilitySystem/CataclysmModelLookStore.h"
 
 #if !UE_BUILD_SHIPPING
 
@@ -50,7 +51,9 @@ namespace CataclysmModelLookShots
 	constexpr float RestSeconds = 0.6f;
 	constexpr float CostSeconds = 2.5f;
 	/** One strike on twelve, so many times and so far apart. ALL TWELVE TOGETHER MAY TAKE ONE MILLISECOND (the coordinator, 2026-12-23). */
-	constexpr int32 StrikesOnTwelve = 5;
+	constexpr int32 StrikesOnTwelve = 7;
+	/** A strike's work is looked for in so many frames from its own: what is made new may be spread over three, and is sent on as a frame ends. */
+	constexpr int32 FramesOfAStrike = 5;
 	constexpr float StrikeOnTwelveEverySeconds = 1.0f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
@@ -89,6 +92,8 @@ namespace CataclysmModelLookShots
 		/** Which part of the cost is measured: -1 not yet, 0 nothing, 1 the list's costliest, 2 one strike on twelve enemies. */
 		int32 Cost = -1;
 		TArray<float> GpuMs;
+		/** The game thread's whole time of each frame while strikes on twelve are measured. */
+		TArray<float> GameMs;
 		TArray<TWeakObjectPtr<AActor>> Twelve;
 	};
 	TUniquePtr<FRun> GRun;
@@ -334,6 +339,19 @@ namespace CataclysmModelLookShots
 		{
 			return false;
 		}
+		if (const FStatUnitData* Times = GEngine->GameViewport->GetStatUnitData())
+		{
+			Run.GameMs.Add(Times->RawGameThreadTime);
+		}
+		if (Run.Frame > Every && Run.Frame % Every == FramesOfAStrike && Run.GameMs.Num() > FramesOfAStrike + 20)
+		{
+			// THE WHOLE FRAME, because `Show` alone does not know what its looks cost when the frame ends.
+			const TArray<float> Its(Run.GameMs.GetData() + Run.GameMs.Num() - FramesOfAStrike, FramesOfAStrike);
+			TArray<float> Quiet(Run.GameMs.GetData() + Run.GameMs.Num() - FramesOfAStrike - 20, 20);
+			Quiet.Sort();
+			UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS COST: the longest of its %d frames took %.3f ms of the game thread, and the 20 before it %.3f in the middle"),
+				   FramesOfAStrike, FMath::Max(Its), Quiet[Quiet.Num() / 2]);
+		}
 		if (Run.Frame == 0)
 		{
 			for (int32 Index = 0; Index < ACataclysmModelLook::MostEnemies; ++Index)
@@ -350,6 +368,8 @@ namespace CataclysmModelLookShots
 			{
 				++There;
 			}
+			const UCataclysmModelLookStore* Store = Run.World->GetSubsystem<UCataclysmModelLookStore>();
+			const int32 InTheStore = Store ? Store->Num() : 0;
 			FCataclysmModelLookSpent::Now = {};
 			const double Before = FPlatformTime::Seconds();
 			for (const TWeakObjectPtr<AActor>& Body : Run.Twelve)
@@ -361,10 +381,10 @@ namespace CataclysmModelLookShots
 				   Run.List.OnOneBodyIs, Ms, Run.Frame / Every, StrikesOnTwelve);
 			const FCataclysmModelLookSpent& Spent = FCataclysmModelLookSpent::Now;
 			UE_LOG(LogCataclysm, Display,
-				   TEXT("MODEL LOOKS COST: of that the actors %.3f ms, components and materials %.3f, into the world %.3f, onto the body %.3f; %d looks were there before"),
-				   Spent.Actor, Spent.PartsAndPaints, Spent.IntoTheWorld, Spent.OntoTheBody, There);
+				   TEXT("MODEL LOOKS COST: of that the actors %.3f ms, components and materials %.3f, into the world %.3f, onto the body %.3f; %d looks were there before, %d of them in the store"),
+				   Spent.Actor, Spent.PartsAndPaints, Spent.IntoTheWorld, Spent.OntoTheBody, There, InTheStore);
 		}
-		return Run.Frame++ < Every * StrikesOnTwelve;
+		return Run.Frame++ < Every * StrikesOnTwelve + FramesOfAStrike;
 	}
 
 	/** Answers whether there is more to measure. */

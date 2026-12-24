@@ -46,7 +46,7 @@ def test_every_name_the_game_sets_is_one_the_materials_read():
 
 def test_both_sides_agree_on_the_numbers_of_each_form():
     # THE ORDER IS THE MEANING: late, seconds, own number | length, size, bend | see through.
-    told = re.search(r"const float Told\[\] = \{(.*?)\};", LOOK, re.DOTALL)[1]
+    told = re.search(r"ToDraw\.Add\(\{Kind, Place\(Piece\), \{(.*?)\}\}\);", LOOK, re.DOTALL)[1]
     names = ["LateSeconds", "Seconds", "Own", "LengthCm", "SizeCm", "Bend", "SeeThrough"]
     assert list(dict.fromkeys(re.findall(r"Piece\.(\w+)", told))) == names
     # WHAT GROWS AND WHAT DISSOLVES is found by its place among them.
@@ -54,7 +54,8 @@ def test_both_sides_agree_on_the_numbers_of_each_form():
     assert {name: names[int(at)] for name, at in places.items()} == {"Length": "LengthCm", "Size": "SizeCm", "SeeThrough": "SeeThrough"}
     # AND THE VOID HANDS EACH ON under its own name.
     for name in ("LateSeconds", "Seconds", "SizeCm", "Bend", "SeeThrough"):
-        assert f"Piece.{name} = Ask.{name};" in PLACED
+        # A TEAR IS TOLD HOW FAR ROUND IT RUNS where every other form is told its bend.
+        assert re.search(rf"Piece\.{name} = (?:Ask\.Form == ECataclysmVoidForm::Tear \? .*RoundDegrees\) : )?Ask\.{name};", PLACED)
     assert "Piece.LengthCm = " in PLACED
     assert "NumbersEach = 7" in LOOK_HEADER and "for at in (0, 3)" in SCRIPT and "data_index=6" in SCRIPT
     closing = re.search(r"ClosingSeconds = ([\d.]+)f;", LOOK_HEADER)[1]
@@ -170,3 +171,16 @@ def test_every_list_of_the_game_is_known_to_the_tool_and_measured_while_it_is_sh
         assert max(*kind.moments, *kind.measured.values()) < seconds
         first = min(float(at) for at in re.findall(r"\{([\d.]+)f, &", code))
         assert kind.before < first <= min(kind.moments)
+
+
+def test_the_slime_on_the_hands_is_told_only_what_its_material_reads():
+    slime, header = ((ABILITY / f"CataclysmVoidSlime.{kind}").read_text(encoding="utf-8") for kind in ("cpp", "h"))
+    told = set(re.findall(r'Set(?:Scalar|Vector)ParameterValue\(TEXT\("(\w+)"', slime))
+    assert told == {"HandR", "HandL", "ReachR", "ReachL", "Violet"}
+    assert "/Game/Effects/Materials/M_Void_Slime.M_Void_Slime" in slime and 'fx.create("M_Void_Slime"' in SCRIPT
+    made = re.search(r"^def coat\(noise\).*?(?=^def )", SCRIPT, re.MULTILINE | re.DOTALL)[0]
+    scalars = re.search(r"^COAT_SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE)[1]
+    assert all(f'"{name}"' in made + scalars for name in told)
+    # HOW LONG IT TAKES TO DRAW BACK is said on both sides.
+    goes = re.search(r"GoesSeconds = ([\d.]+)f;", header)[1]
+    assert f"saturate((ClosesAt + {goes} - Now) / {goes})" in SCRIPT

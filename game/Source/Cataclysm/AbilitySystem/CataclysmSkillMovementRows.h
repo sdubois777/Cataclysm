@@ -9,4 +9,5 @@ namespace CataclysmSkillMovementRows
 {
 	TConstArrayView<FCataclysmSkillMovement> Demonic();
 	TConstArrayView<FCataclysmSkillMovement> Death();
+	TConstArrayView<FCataclysmSkillMovement> Void();
 }

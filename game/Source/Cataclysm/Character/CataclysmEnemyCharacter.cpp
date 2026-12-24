@@ -1147,6 +1147,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	}
 
 	PendingBasicAttackTarget = Target;
+	PendingBasicAttackByOrderOf = StrikesByOrderOf;
 	PendingBasicAttackLandsAtSeconds = World->GetTimeSeconds() + DelaySeconds;
 
 	// IN REACH NOW MEANS IT MUST STILL BE IN REACH THEN. The same test the brain
@@ -1207,6 +1208,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 
 	AActor* Target = PendingBasicAttackTarget.Get();
 	const bool bMustStayInReach = bPendingBasicAttackMustStayInReach;
+	const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(StrikesByOrderOf, PendingBasicAttackByOrderOf);
 	ForgetPendingBasicAttack();
 
 	if (!Target)
@@ -1234,6 +1236,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 void ACataclysmEnemyCharacter::ForgetPendingBasicAttack()
 {
 	PendingBasicAttackTarget = nullptr;
+	PendingBasicAttackByOrderOf = nullptr;
 	PendingBasicAttackLandsAtSeconds = -1.0f;
 	bPendingBasicAttackMustStayInReach = false;
 }
@@ -3250,9 +3253,14 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	{
 		AbilitySystemComponent->SetAttacksFirstHitPending(true);
 	}
+	FCataclysmDamageResult Resolved;
 	UCataclysmSkillEffects::ApplyHit(
 		this, Target, AttackPercentOfOwnDamage,
-		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags), FCataclysmHitDelivery(), &Resolved);
+	if (Resolved.Landed() > 0.0f)
+	{
+		ShowTheObeyedBlow(Target);
+	}
 	UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 }
 

@@ -380,7 +380,7 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksPaleHandTest, "Cataclysm.DeathLoo
 
 	// A TRAP'S SECOND BLOW: a trap strikes with an arm of its own.
 	FCataclysmSkillVisuals::BeginWound(*User.Player, *Enemy, TEXT("Death_Dagger_Heavy"), TEXT("Death"), FVector(400.0, 0.0, 0.0), {UCataclysmDebuffs::NecrosisTag()},
-									   EMoment::Wound, /*bFromADevice=*/true, /*bLaterBlow=*/true);
+									   EMoment::Wound, /*AtMostSeconds=*/0.0f, /*LaidSeconds=*/0.0f, /*bFromADevice=*/true, /*bLaterBlow=*/true);
 	TestEqual(TEXT("and none for a trap's"), Drawn(*World, ECataclysmDeathSign::Arm).Num(), 0);
 	return true;
 }

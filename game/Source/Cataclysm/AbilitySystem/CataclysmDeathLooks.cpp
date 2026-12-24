@@ -231,7 +231,9 @@ namespace CataclysmDeathLooksFile
 }
 
 const FCataclysmOtherLook FCataclysmDeathLooks::Look = {&CataclysmDeathLooksFile::Has, &CataclysmDeathLooksFile::FilesOf, &CataclysmDeathLooksFile::Play,
-														&CataclysmDeathLooksFile::Begin, &CataclysmDeathLooksFile::End};
+														&CataclysmDeathLooksFile::Begin, &CataclysmDeathLooksFile::End, /*SetStrength=*/nullptr,
+														// PALL OF ENDING'S GREY FLOOR is laid anew as wide as the aura reaches by then.
+														/*bBeginsAnewToResize=*/true};
 
 void FCataclysmDeathLooks::ShowABurst(const AActor& Minion, const FString& Kind, const FVector& At, float RadiusCm)
 {

@@ -2,6 +2,110 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — What each of the Void's 59 skill enchantments adds to the picture of its skill
+
+**SAID FIRST.** None of it is drawn when this is written, and nobody has seen it.
+
+**RULED by the owner** ("Yes, all six", to a page with 59 lines and three picks). The lines are in `docs/Skill_Looks.md`, "What the Void's skill
+enchantments change".
+- **All 59 as written.** One for each of the 41 skills is drawn first, each together with its weapon. The other 18 come later.
+- **Rip Away leaves a dark hole in the face of the enemy it maddens, for 3 seconds**: black slime and no blood. It shows which enemy is mad. The milder
+  way, only a violet eye in the player's hand, was not taken.
+- **Small eyes show that Fall Inward and Trade Places can be used again**, because the player's own eyes are on the fight then and not on the skill bar.
+
+**An enchantment does not drop before its look is in the game.** That is the older rule and is unchanged.
+
+---
+
+## 2026-12-23 — The Demonic Wand, the Whip and the aura have effects and movements of their own, which completes the Demonic Cataclysm's eleven weapons
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons and the aura with the first three points here.
+
+**RULED by the coordinating session:**
+- **A trap or a gadget swings nothing and lifts no arm**, so what begins the look comes out of the device: Whisper's thread of smoke runs from the device
+  to the enemy.
+- **What stays on the player's own body is strong for half a second and then quiet**: Coil of Embers' two coils and Conflagration's ring. The ring's flames
+  never stand in front of an enemy's warning.
+- **The whip's lash is as long as it strikes** at any attack range.
+- **A sign of a condition stays for as long as the enemy carries that condition**, whoever laid it, and no other condition keeps it. **What belongs to
+  one skill** (the hex's letter, Anathema's brand) **stays exactly as long as that skill's own curse**, though another skill keeps a curse of the same
+  kind on the enemy. A new use begins it anew. This holds for all four Cataclysms.
+- **Up to 24 of Tether's chains are seen at once**, and one that found no room is drawn as soon as there is some. Before, a second use of the enchanted
+  Tether took the chains off the first, whose enemies were still held.
+- **A charge that is walked shows its blow on each enemy as it strikes them, and its arrival once**, at the end of the way out (Cinder Rush, Inexorable,
+  War's Shield Charge). Before, nobody it struck showed anything.
+
+**JUDGED by the session that builds the effects:**
+- **On the way back of a charge that drifts back, whoever is struck shows it as on the way out**, because the general burst is off for such a skill.
+- **An aura's ring grows and shrinks with its reach while it is on.** Before, it kept the size it had when the aura was switched on.
+- **Six moments are new for every damage type**: a line held between two bodies, a curse handed on, a burn that splashes, a buff that throws an enemy
+  out, a shot caught by a buff, and a decoy that stands. Demonic is the only type with looks for them so far.
+- **The Wand's fire is the dark red of a curse, and its letters stand for no alphabet and no known symbol.**
+- **Searing Lash is not drawn wider with area of effect**, because area of effect changes nothing about what it strikes. Attack range does.
+- **The Gathering's heap is drawn as large as the heap is**, about two metres, and not as wide as the 14 metres it gathers from.
+- **Foul Wake's after-image looks like the player made of embers**, in the pose in which the player left. Without the enchantment that figure falls to ash.
+- **The Whip's basic attack uses the two cracks the Void's looks already made**, because the owner approved the same two movements for both.
+
+---
+
+## 2026-12-23 — The Demonic Staff and Sword have effects and movements of their own, and a fire that is taken, sent on or obeyed is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with the first three points here.
+
+**RULED by the coordinating session:**
+- **A thrall that its old pack still takes for one of its own shows it**: the chains stay dark for those 8 seconds and begin to glow after them.
+- **Extinction's dark blink takes away the light of the enemies' fires alone**, never the screen's and never a warning's.
+- **The Staff's ball is not the Succubus' Soulfire**: 22 centimetres, closed and round, dark red without white, slow, and it ends in a soft puff.
+- **What Compel orders is seen when it lands**: the fire comes with the blow of the thrall or minion, not with the order. A blow that is dropped,
+  evaded or never made shows none.
+- **The general burst stays away only from a skill with a look for its blow.** One with other looks alone shows its blows too (next list).
+
+**JUDGED by the session that builds the effects:**
+- **Four moments are new for every damage type**: an enemy's fire is taken from it, fire goes from one enemy to others, a creature strikes by the
+  player's order, and a creature belongs to the player from now on. Demonic is the only type with looks for them so far.
+- **The Staff's fire is darker and redder than the other weapons', with black smoke**, because it curses and calls and does not cut.
+- **Ashen Edge's blade is ash with a glowing edge**, and not hot metal; the edge alone flares when a third hit takes a fire.
+- **The imp comes out of a flat burning slit.** An open cleft belongs to the Warhammer. The imp's own climbing waits for a clip on its body.
+- **Subjugate's chains are flat links of fire** that the effect draws, not a model.
+- **A skill with looks of its own and none for its blow leaves the small mark of its damage type** on whom it strikes, as an extra strike does. A type
+  without such a mark keeps the general burst. Held Fast, whose enchantment strikes everybody within 5 metres, is one such skill.
+- **Twelve taken creatures show whose they are.** A thirteenth waits until one of them is gone, and takes it from nobody.
+- **A creature taken by Dominion shows nothing yet.** Its look is one of the class trees' looks, which the owner sees on a page of their own.
+- **A Staff's ball that strikes nobody goes out with its puff** where its way ended. No other basic attack shows that.
+
+---
+
+## 2026-12-23 — The Demonic Greatsword and Spear have effects, movements and models of their own, and Demonic madness is seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines
+the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons with four corrections, which are the first four
+points here.
+
+**RULED by the coordinating session:**
+- **Unbroken's stone grows and falls with its rule**: plate after plate up the legs while the user stands, one after another breaks off while the user
+  walks, and what is left shatters at the end as strongly as it was. The line in `docs/Skill_Looks.md` says so now. The new rule itself is another change.
+- **The Whole Weight and Nail Down break the floor flat**: cracks and burns alone. Raised rock, pits and open clefts belong to the Warhammer and to
+  Infernal Plunge.
+- **Madness that a Demonic skill causes has one look**, whichever skill it is: red smoke out of the enemy's eyes. Impale's enchantment is the first to
+  show it. Madness of another damage type shows what it showed before.
+- **Thicket's glow is strong only while a spear breaks out**, and dark embers after that.
+
+**JUDGED by the session that builds the effects:**
+- **The spear is in the hand again** once the movement of Impale, Nail Down or Skewer is over, though one stands where it struck: the player goes on
+  fighting with it. The one that is left is a second likeness.
+- **Unbroken's cuts are made from the hips up**: the basic attack has two clips of its own for a user who stands in it, and the feet stay.
+- **What is held grows**: the blade heats over the whole time a swing can be held, the arc is as strong as the hold was, and Buried Fire's column as
+  strong as the sword stood long.
+- **Inexorable's wall is half as bright as it can get after the skill's own 14 metres**, so that its enchantment's 28 metres are seen to go on growing.
+- **A thicket has at most forty spears**, however large it is. None of a round one stands nearer than 1.7 metres to its user; its skill enchantment's wall has no such rule.
+- **The hand is empty after a throw** (Skewer, Carom, Harrower) and after Impale, from the blow until the movement is over. Emberhurl and Butcher's Bill keep the weapon in the hand: they throw many, one after the other.
+- **A line shorter than 30 centimetres is not drawn**: a sword called back by a user who stands where it stood shows its landing and no way.
+- **Neither weapon has a clip of its own for a strike that an enchantment widens to half a circle**: both take the Greataxe's level swing.
+
+---
+
 ## 2026-12-23 — The Demonic Axe and Fist have effects, movements and burning ground of their own, and every skill of the five Demonic weapons built so far has an enchantment that is seen
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. The looks are the lines

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
 #include "CataclysmTether.generated.h"
@@ -126,6 +127,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Tether")
 	bool IsHolding() const;
 
+	/** What it is drawn as taut as, from 0 at `SlackUntil` of its length or less to 1 at the whole of it. A line that holds no distance: 0. */
+	float Tautness() const;
+	static constexpr float SlackUntil = 0.6f;
+
+	/** Draws it, or moves what is drawn to where its ends are now. Its tick calls this; public because a test's clock moves no actor. */
+	void DrawItself();
+
+	/** Whether the skill that made it has a look for it and it is drawn. */
+	bool IsDrawn() const { return Drawn.HasBegun(); }
+
 	/** How far apart the two ends are right now, along the ground. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Tether")
 	float SeparationCm() const;
@@ -152,8 +163,16 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	/** Only to keep what is drawn on both ends, and only for a line that is drawn: everything it does is `Check`'s. */
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	/** What it is drawn with, and as which skill: read as it is made, since the line outlives the skill. */
+	FCataclysmLineBetween Drawn;
+	FName LooksAs;
+	FName LooksDamageType;
+	void KeepItsLooks(const UGameplayAbility* MadeBy);
 	/** Whose skill made it. The burn is credited to this character. */
 	UPROPERTY()
 	TWeakObjectPtr<AActor> Caster;

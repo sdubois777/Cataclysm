@@ -5,6 +5,7 @@
 
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "Animation/AnimSequence.h"
@@ -97,7 +98,7 @@ UPoseableMeshComponent* FCataclysmSkillBodies::StandIn(AActor& On, const ACharac
 
 bool FCataclysmSkillBodies::FallsToAsh(FName SkillRow)
 {
-	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate");
+	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate") || SkillRow == TEXT("Demonic_Wand_Movement");
 }
 
 AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType)
@@ -119,6 +120,71 @@ AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At
 		return nullptr;
 	}
 	return Ash;
+}
+
+bool FCataclysmSkillBodies::SinksAway(FName SkillRow)
+{
+	return SkillRow == TEXT("Void_Whip_Movement");
+}
+
+AActor* FCataclysmSkillBodies::SinkAway(const ACharacter& Of, const FVector& At)
+{
+	UWorld* World = Of.GetWorld();
+	const USkeletalMeshComponent* Theirs = Of.GetMesh();
+	AActor* Figure = World && Theirs && Theirs->GetSkeletalMeshAsset() ? World->SpawnActor<AActor>() : nullptr;
+	if (!Figure)
+	{
+		return nullptr;
+	}
+	USceneComponent* Root = NewObject<USceneComponent>(Figure);
+	Figure->SetRootComponent(Root);
+	Root->RegisterComponent();
+	Figure->SetActorLocation(At);
+	Figure->SetLifeSpan(SinkSeconds + 0.05f);
+
+	const auto Dress = [](UMeshComponent& Part, const UMeshComponent& Like)
+	{
+		Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part.SetCanEverAffectNavigation(false);
+		Part.RegisterComponent();
+		for (int32 Slot = 0; Slot < Part.GetNumMaterials(); ++Slot)
+		{
+			Part.SetMaterial(Slot, Like.GetMaterial(Slot));
+		}
+	};
+	UPoseableMeshComponent* Look = NewObject<UPoseableMeshComponent>(Figure);
+	Look->SetupAttachment(Root);
+	Look->SetSkinnedAssetAndUpdate(Theirs->GetSkeletalMeshAsset());
+	Dress(*Look, *Theirs);
+	Look->SetWorldTransform(Theirs->GetRelativeTransform() * FTransform(Of.GetActorQuat(), At));
+	Look->CopyPoseFromSkeletalComponent(const_cast<USkeletalMeshComponent*>(Theirs));
+	// AND WHAT IS IN ITS HANDS.
+	TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
+	for (const UStaticMeshComponent* One : Held)
+	{
+		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible())
+		{
+			UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
+			Copied->SetStaticMesh(One->GetStaticMesh());
+			Copied->SetupAttachment(Look, One->GetAttachSocketName());
+			Copied->SetRelativeTransform(One->GetRelativeTransform());
+			Dress(*Copied, *One);
+		}
+	}
+
+	// ITS WHOLE HEIGHT AND A LITTLE MORE, so that nothing of it is left over the floor when it is taken away.
+	const double Down = (Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0) * 2.0 + 30.0;
+	const double Began = World->GetTimeSeconds();
+	FTimerManagerTimerParameters EachFrame;
+	EachFrame.bLoop = true;
+	EachFrame.bMaxOncePerFrame = true;
+	FTimerHandle Sinking;
+	Figure->GetWorldTimerManager().SetTimer(Sinking, FTimerDelegate::CreateWeakLambda(Figure, [Figure, At, Down, Began]()
+	{
+		const double Part = FMath::Clamp((Figure->GetWorld()->GetTimeSeconds() - Began) / SinkSeconds, 0.0, 1.0);
+		Figure->SetActorLocation(At - FVector(0.0, 0.0, Down * Part * Part));
+	}), 0.001f, EachFrame);
+	return Figure;
 }
 
 namespace CataclysmSkillBodiesFile
@@ -233,10 +299,24 @@ TArray<TWeakObjectPtr<UPrimitiveComponent>> FCataclysmSkillBodies::Hide(const AC
 {
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> Hidden;
 	TInlineComponentArray<UMeshComponent*> Parts(&Body);
+	// AND THE STONE A SKILL HAS GROWN ON IT, which is an actor of its own whose plates hang on the body's bones (Unbroken).
+	if (Body.GetMesh())
+	{
+		TArray<USceneComponent*> OnItsBones;
+		Body.GetMesh()->GetChildrenComponents(/*bIncludeAllDescendants=*/true, OnItsBones);
+		for (USceneComponent* const One : OnItsBones)
+		{
+			if (UMeshComponent* const Plate = Cast<UMeshComponent>(One); Plate && Cast<ACataclysmSkillModel>(Plate->GetOwner()))
+			{
+				Parts.Add(Plate);
+			}
+		}
+	}
 	for (UMeshComponent* Part : Parts)
 	{
-		// WHAT IS NOT DRAWN ANYWAY IS LEFT ALONE, so that showing the rest again never shows it.
-		if (Part && Part->IsVisible() && !Part->bHiddenInGame)
+		// WHAT SOMETHING ELSE HAS HIDDEN IS LEFT ALONE, so that showing the rest again never shows it. A hand that has just thrown its weapon
+		// is not drawn either and is hidden all the same: its weapon is given back while the body may still be away.
+		if (Part && !Part->bHiddenInGame)
 		{
 			Part->SetHiddenInGame(true);
 			Hidden.Add(Part);
@@ -301,6 +381,13 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 		{TEXT("Demonic_Greataxe_Ultimate"), 0.2f, 0.6f, true},
 		{TEXT("Demonic_Greataxe_Support"), 0.0f, 0.6f, true},
 		{TEXT("Demonic_Axe_Support"), 0.0f, 0.6f, true},
+		// BACKSWING: "the blade heats from red to white while you hold" (the approved page).
+		{TEXT("Demonic_Greatsword_Heavy"), 1.0f, 0.75f, true},
+		{TEXT("Demonic_Greatsword_Ultimate"), 0.3f, 0.7f, true},
+		// ASHEN EDGE: "the blade turns grey and crumbling, embers along its edge" (the approved page).
+		{TEXT("Demonic_Sword_Support"), 1.0f, 0.95f, true, 2.4f},
+		// AND ANY WEAPON THAT THE LAST FIRE OF SOMEBODY IT KILLED FLIES INTO (Flashpoint's skill enchantment).
+		{TEXT("Demonic_AnyStrike"), 0.6f, 0.7f, false},
 	};
 	for (const FWeaponHeat& Row : Rows)
 	{
@@ -330,6 +417,22 @@ namespace CataclysmSkillBodiesFile
 	{
 		static TMap<TObjectKey<UStaticMeshComponent>, TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>> Glows;
 		return Glows;
+	}
+
+	/** The glow of a hot weapon on its model, at its hottest after so many seconds, and until then growing. */
+	UMaterialInstanceDynamic* LayTheGlowOn(UStaticMeshComponent& Model, UMaterialInterface& Material, float EndZ, float HotCm, float White,
+										   FName DamageType, float HottestInSeconds)
+	{
+		const float Now = static_cast<float>(Model.GetWorld()->GetTimeSeconds());
+		UMaterialInstanceDynamic* const Paint = UMaterialInstanceDynamic::Create(&Material, &Model);
+		Colour(*Paint, DamageType);
+		Paint->SetScalarParameterValue(TEXT("EndZ"), EndZ);
+		Paint->SetScalarParameterValue(TEXT("HotCm"), FMath::Max(HotCm, 1.0f));
+		Paint->SetScalarParameterValue(TEXT("White"), White);
+		Paint->SetScalarParameterValue(TEXT("StartedAt"), Now);
+		Paint->SetScalarParameterValue(TEXT("HottestAt"), Now + HottestInSeconds);
+		Model.SetOverlayMaterial(Paint);
+		return Paint;
 	}
 
 	/** Takes `Paint` off this weapon after `Seconds`, unless another glow lies on it by then, and shows again what lasts under it. */
@@ -370,10 +473,11 @@ float FCataclysmSkillBodies::StrikingEndCm(const UStaticMeshComponent& Weapon)
 	return static_cast<float>(Whole.Max.Z - Hand > Hand - Whole.Min.Z ? Whole.Max.Z - Hand : Whole.Min.Z - Hand);
 }
 
-UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds)
+UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds,
+															FName HeldFor)
 {
 	const FWeaponHeat* Row = WeaponHeatOf(SkillRow);
-	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, SkillRow) : nullptr;
+	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, HeldFor.IsNone() ? SkillRow : HeldFor) : nullptr;
 	UWorld* World = Body.GetWorld();
 	UMaterialInterface* Material = Weapon && World ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
 	if (!Material)
@@ -382,16 +486,11 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Bo
 	}
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	const float Blow = Now + FMath::Max(BlowInSeconds, 0.08f);
-	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Weapon);
-	CataclysmSkillBodiesFile::Colour(*Paint, DamageType);
 	const float EndCm = StrikingEndCm(*Weapon);
 	const double Hand = Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z;
-	Paint->SetScalarParameterValue(TEXT("EndZ"), static_cast<float>(Hand) + EndCm);
-	Paint->SetScalarParameterValue(TEXT("HotCm"), FMath::Max(FMath::Abs(EndCm) * Row->Part, 1.0f));
-	Paint->SetScalarParameterValue(TEXT("White"), Row->White);
-	Paint->SetScalarParameterValue(TEXT("StartedAt"), Now);
-	Paint->SetScalarParameterValue(TEXT("HottestAt"), Blow);
-	Weapon->SetOverlayMaterial(Paint);
+	UMaterialInstanceDynamic* const Paint = CataclysmSkillBodiesFile::LayTheGlowOn(
+		*Weapon, *Material, static_cast<float>(Hand) + EndCm, FMath::Abs(EndCm) * Row->Part, Row->White, DamageType, Blow - Now);
+	Paint->SetScalarParameterValue(TEXT("AshCm"), Row->AshCm);
 	if (Row->bForAsLongAsItLasts)
 	{
 		auto& Glows = CataclysmSkillBodiesFile::LastingGlows();
@@ -410,6 +509,30 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Bo
 	Paint->SetScalarParameterValue(TEXT("CoolsAt"), Blow + 0.1f);
 	CataclysmSkillBodiesFile::TakeOffAfter(*Weapon, *Paint, Blow - Now + 0.1f + CoolsInSeconds);
 	return Paint;
+}
+
+UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatAModel(UStaticMeshComponent& Model, const FVector& StrikingPart, float Part, float White,
+															FName DamageType, float HottestInSeconds)
+{
+	UMaterialInterface* const Material = Model.GetWorld() ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
+	return Material ? CataclysmSkillBodiesFile::LayTheGlowOn(Model, *Material, static_cast<float>(StrikingPart.Z),
+															 FMath::Abs(static_cast<float>(StrikingPart.Z)) * Part, White, DamageType,
+															 FMath::Max(HottestInSeconds, 0.08f))
+					: nullptr;
+}
+
+void FCataclysmSkillBodies::FlareUp(UMaterialInstanceDynamic& Glow, const UWorld& World)
+{
+	Glow.SetScalarParameterValue(TEXT("FlaredAt"), static_cast<float>(World.GetTimeSeconds()));
+}
+
+void FCataclysmSkillBodies::CoolAModel(const UStaticMeshComponent& Model)
+{
+	UMaterialInstanceDynamic* const Paint = Cast<UMaterialInstanceDynamic>(Model.GetOverlayMaterial());
+	if (Paint && Model.GetWorld())
+	{
+		Paint->SetScalarParameterValue(TEXT("CoolsAt"), static_cast<float>(Model.GetWorld()->GetTimeSeconds()));
+	}
 }
 
 void FCataclysmSkillBodies::CoolWeapon(const ACharacter& Body, const UMaterialInstanceDynamic* Only)

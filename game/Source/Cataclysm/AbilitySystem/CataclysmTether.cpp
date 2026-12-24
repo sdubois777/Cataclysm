@@ -24,7 +24,12 @@ ACataclysmTether::ACataclysmTether()
 	// Nothing to do per frame. It measures itself on a timer four times a
 	// second, and a tick would run that fifteen times more often for the same
 	// result. The same reason ACataclysmGroundZone gives.
-	PrimaryActorTick.bCanEverTick = false;
+	//
+	// EXCEPT TO KEEP WHAT IS DRAWN ON BOTH ENDS, since 2026-12-23: a line whose skill has a look for it turns its tick on. After
+	// everything has moved, so that it is not a frame behind.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
 	bReplicates = true;
 
 	Anchor = CreateDefaultSubobject<USceneComponent>(TEXT("Anchor"));
@@ -88,6 +93,7 @@ ACataclysmTether* ACataclysmTether::Bind(AActor* Caster,
 	Line->SkillThatBoundIt = BoundBy;
 	// AND ITS ROW, read now, while the skill is there. Issue #2764, slice 2a.
 	Line->SkillRowItWasBoundWith = UCataclysmSkillLevels::RowThatLevels(BoundBy);
+	Line->KeepItsLooks(BoundBy);
 	// AND ITS TAGS, for when it has gone. Issue #2683.
 	if (const UCataclysmSkillTemplate* Binding = Cast<UCataclysmSkillTemplate>(BoundBy))
 	{
@@ -134,6 +140,7 @@ ACataclysmTether* ACataclysmTether::Join(AActor* Caster, AActor* First, AActor* 
 	}
 	Line->Caster = Caster;
 	Line->SkillThatBoundIt = JoinedBy;
+	Line->KeepItsLooks(JoinedBy);
 	if (const UCataclysmSkillTemplate* Joining = Cast<UCataclysmSkillTemplate>(JoinedBy))
 	{
 		Line->SkillTagsItWasBoundWith = Joining->SkillTags;
@@ -167,6 +174,66 @@ void ACataclysmTether::BeginPlay()
 			CheckTimer, this, &ACataclysmTether::Check,
 			SecondsPerCheck, /*bLoop=*/true, /*InFirstDelay=*/SecondsPerCheck);
 	}
+	if (FCataclysmSkillVisuals::HasFor(LooksAs, ECataclysmVisualMoment::Between))
+	{
+		DrawItself();
+		SetActorTickEnabled(true);
+	}
+}
+
+void ACataclysmTether::KeepItsLooks(const UGameplayAbility* MadeBy)
+{
+	if (const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(MadeBy))
+	{
+		LooksAs = Skill->LooksAs();
+		LooksDamageType = UCataclysmDamageCalculation::DamageTypeFromTags(Skill->SkillTags);
+	}
+}
+
+void ACataclysmTether::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	DrawItself();
+}
+
+void ACataclysmTether::EndPlay(const EEndPlayReason::Type Reason)
+{
+	Drawn.End();
+	Super::EndPlay(Reason);
+}
+
+void ACataclysmTether::DrawItself()
+{
+	const AActor* const User = Caster.Get();
+	if (!User || !IsHolding())
+	{
+		// `Check` takes the line away within a quarter of a second. What is drawn goes at once.
+		Drawn.End();
+		SetActorTickEnabled(false);
+		return;
+	}
+	// AT THE CHEST, a little above the middle of the body.
+	const auto ChestOf = [](const AActor& End)
+	{
+		return End.GetActorLocation() + FVector(0.0, 0.0, End.GetSimpleCollisionHalfHeight() * 0.25);
+	};
+	const FVector From = ChestOf(*First);
+	const FVector To = ChestOf(*Second);
+	const float Taut = Tautness();
+	if (Drawn.HasBegun())
+	{
+		Drawn.Follow(From, To, Taut);
+	}
+	else
+	{
+		// TWO THAT STAND IN ONE PLACE HAVE NO LINE YET, nor has one while as many are seen as may be: asked again in the next frame.
+		Drawn.Begin(*User, LooksAs, LooksDamageType, From, To, Taut);
+	}
+}
+
+float ACataclysmTether::Tautness() const
+{
+	return MaxSeparationCm > 0.0f ? FMath::Clamp((SeparationCm() / MaxSeparationCm - SlackUntil) / (1.0f - SlackUntil), 0.0f, 1.0f) : 0.0f;
 }
 
 bool ACataclysmTether::IsHolding() const
