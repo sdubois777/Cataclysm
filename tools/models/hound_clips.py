@@ -308,16 +308,25 @@ def braking(h, t, whole=0.60):
 
 def struck(way):
     """The struck side gives: the back rounds or bends away from the blow, the head last; the paws stay."""
-    dx, dy, arch, roll, yaw = {"front": (0, 9, 34, 0, 0), "back": (0, -7, -18, 0, 0), "left": (-7, 1, 10, -7, -15), "right": (7, 1, 10, 7, 15)}[way]
+    dx, dy, arch, roll, yaw = {"back": (0, -7, -18, 0, 0), "left": (-7, 1, 10, -7, -15), "right": (7, 1, 10, 7, 15)}[way]
 
     def at(h, t, whole=0.33):
         g, late = swell(t, (0.0, 0.06), 0.08, whole - 0.03), swell(t, (0.02, 0.10), 0.12, whole)
         tall, pitch = 0.45 + 0.55 * h.breast / 59, 6 * np.sign(dy) * (dx == 0)
-        pose = replace(STAND, body=(dx * g, dy * g, 0), lean=(0, roll * g, -0.5 * yaw * g), **spine((arch + h.hollow * (arch > 30)) * g, yaw * g, 0.6 * roll * g), blade_l=(0, 3 * g), blade_r=(0, 3 * g))
+        pose = replace(STAND, body=(dx * g, dy * g, 0), lean=(0, roll * g, -0.5 * yaw * g), **spine(arch * g, yaw * g, 0.6 * roll * g), blade_l=(0, 3 * g), blade_r=(0, 3 * g))
         pose = carried(h.joints, pose, -2 - (9 * (dy > 0) + 2) * tall * g, -2 - (5 + 5 * (dy < 0)) * tall * g)
         return replace(pose, neck=(4 - 0.12 * arch * g - 1.5 * pitch * late, 0, 0.9 * yaw * late), nape=(2 - pitch * late, 0, 0.9 * yaw * late), head=(-4 - 1.5 * pitch * late, 1.5 * roll * late, 0.8 * yaw * late), jaw=2 + 16 * late, tail=tuple((-8 * late, 0, -0.55 * yaw * late * (0.6 + 0.25 * k)) for k in range(4)))
 
     return at
+
+
+def struck_in_the_face(h, t, whole=0.33):
+    """The blow the player sees most, and from above: the head is thrown to the left and up, the left shoulder drops under it, the hips swing the other way and the tail comes last. The paws stay."""
+    g, head, late = swell(t, (0.0, 0.06), 0.08, whole - 0.03), swell(t, (0.0, 0.07), 0.10, whole - 0.01), swell(t, (0.03, 0.13), 0.16, whole)
+    tall = 0.45 + 0.55 * h.breast / 59
+    pose = replace(STAND, body=(-3 * g, (2 + 0.1 * h.breast) * g, 0), lean=(0, 3 * g, -9 * g), **spine((30 + 0.8 * h.hollow) * g, 14 * g, 10 * g), blade_l=(-2 * g, -2 * g), blade_r=(2 * g, 5 * g))
+    pose = carried(h.joints, pose, -2 - 0.17 * h.breast * tall * g, -2 - 5 * tall * g)
+    return replace(pose, neck=(4 - 14 * head, 3 * head, 8 * head), nape=(2 - 11 * head, 0, 6 * head), head=(-4 - 10 * head, -9 * head, 8 * head), jaw=2 + 20 * head, tail=tuple((-7 * late, 0, (9 + 2 * k) * late) for k in range(4)))
 
 
 def reeling(h, t, whole=1.4):
@@ -438,7 +447,8 @@ CLIPS = {
     "Rush_WindUp": (winding_up, WIND_UP, False, 60),
     "Rush": (rushing, RUSH, True, 60),
     "Rush_End": (braking, 0.60, False, 60),
-    **{f"Struck_{way.title()}": (struck(way), 0.33, False, 60) for way in ("front", "back", "left", "right")},
+    **{f"Struck_{way.title()}": (struck(way), 0.33, False, 60) for way in ("back", "left", "right")},
+    "Struck_Front": (struck_in_the_face, 0.33, False, 60),
     "Stun": (to_its_knees, 0.30, False, 60),
     "Stunned": (reeling, 1.4, True, 30),
     "Fall": (falling, 0.35, False, 60),
