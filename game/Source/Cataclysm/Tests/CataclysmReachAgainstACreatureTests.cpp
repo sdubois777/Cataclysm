@@ -881,7 +881,7 @@ bool FCataclysmReachLegendaryHellhoundTest::RunTest(const FString& Parameters)
 	using namespace CataclysmReachAgainstACreatureTest;
 
 	// A LEGENDARY HELLHOUND'S BODY IS 69.12 CM, so it touches the player at 111.12 cm, 19 cm beyond the 92 it reached
-	// before. Its bite lands at once (`MaulStrikeSeconds` is unmeasured, issue #783), so the order is what is in
+	// before. Its bite lands 0.30 s after it is ordered (`MaulStrikeSeconds`), and the order is what is in
 	// question; Hellrush starts at 622.5 cm, so at contact it has no ability to spend.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))

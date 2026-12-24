@@ -183,8 +183,30 @@ const TCHAR* FCataclysmSoundCues::BusName(const ECataclysmSoundBus Bus)
 	}
 }
 
+namespace
+{
+	/** A folder of bodies of our own, and whose two voices of the table above those bodies speak with. */
+	struct FCataclysmOwnBodyVoice
+	{
+		const TCHAR* Folder;
+		const TCHAR* Speaker;
+	};
+
+	/** A BODY OF OUR OWN COMES FROM NO PACK, so which voice it has is written here: one row for each folder. */
+	constexpr FCataclysmOwnBodyVoice GOwnBodyVoices[] = {
+		{TEXT("/Game/Models/Hellhound/"), TEXT("Hellhound")},
+	};
+}
+
 const FCataclysmSoundCue* FCataclysmSoundCues::VoiceFor(const FString& BodyMeshPath, const bool bDeath)
 {
+	for (const FCataclysmOwnBodyVoice& Own : GOwnBodyVoices)
+	{
+		if (BodyMeshPath.StartsWith(Own.Folder))
+		{
+			return Find(FName(FString::Printf(TEXT("Voice_%s_%s"), Own.Speaker, bDeath ? TEXT("Death") : TEXT("Attack"))));
+		}
+	}
 	// "/Game/<pack>/": the first two parts of the path.
 	int32 End = INDEX_NONE;
 	int32 Slashes = 0;

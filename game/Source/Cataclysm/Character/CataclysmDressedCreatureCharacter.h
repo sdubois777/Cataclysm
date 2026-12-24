@@ -243,7 +243,7 @@ protected:
 	/**
 	 * The ordinary attack as a swing: the next swing clip, fitted inside the attack interval, and the blow dealt to
 	 * `Target` when that clip strikes (`StrikeWhenTheSwingConnects`), at its own `SwingStrikeSeconds` divided by the
-	 * rate it plays at. A swing NOT MEASURED lands at once, as the Hellhound's and the Wraith's do until their clips are
+	 * rate it plays at. A swing NOT MEASURED lands at once, as the Wraith's does until its clips are
 	 * read.
 	 */
 	void PlaySwingAt(AActor* Target);

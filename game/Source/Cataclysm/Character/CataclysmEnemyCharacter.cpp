@@ -1168,9 +1168,9 @@ float ACataclysmEnemyCharacter::BasicAttackStrikeDelaySeconds(float StrikeSecond
 															  float PlayRate)
 {
 	// NOT MEASURED LANDS AT ONCE, exactly as every ordinary attack did before
-	// issue #783. The Hellhound is the creature this is for: its clip's three
-	// rules disagree by 0.338 s and it beats its control only 3.7 times, so no
-	// figure is recorded for it and none is invented here.
+	// issue #783. The Wraith is the creature this is for: no figure is recorded
+	// for its clips and none is invented here. The Hellhound was the first until
+	// it got movements of its own, whose moment is known, on 2026-12-24.
 	if (StrikeSeconds <= 0.0f)
 	{
 		return 0.0f;
@@ -1200,7 +1200,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	if (DelaySeconds <= 0.0f || !World)
 	{
 		// AT ONCE, AND THEREFORE EXACTLY AS BEFORE: no reach test, no state
-		// test, the same call in the same frame. The Hellhound takes this path.
+		// test, the same call in the same frame. A swing not measured takes this path.
 		ACataclysmEnemyCharacter::AttackTarget(Target);
 		return;
 	}

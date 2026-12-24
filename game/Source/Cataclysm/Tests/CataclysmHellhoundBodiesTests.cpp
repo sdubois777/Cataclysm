@@ -380,6 +380,17 @@ bool FCataclysmHellhoundBodiesBendTest::RunTest(const FString&)
 	Turn(Bend, Yaw, -100.0f, 0.2f, false);
 	TestFalse(TEXT("**AND NOT AT ALL AS IT BITES OR LIES**"), Bend.IsSeen());
 
+	// AFTER A BITE, in which nobody watches, it has turned with whom it bites and runs on straight ahead.
+	Yaw += 90.0f;
+	float Most = 0.0f;
+	for (int32 Index = 0; Index < 30; ++Index)
+	{
+		Turn(Bend, Yaw, 0.0f, Frame, true);
+		Most = FMath::Max(Most, FMath::Abs(All(Bend)) + FMath::Abs(Bend.LeanDegrees()));
+	}
+	TestTrue(TEXT("CONTROL: it bends again when there is a curve"), Bend.IsSeen());
+	TestEqual(TEXT("**WHAT IT TURNED WHILE IT BIT DOES NOT BEND IT AS IT RUNS ON**"), Most, 0.0f, 0.001f);
+
 	// DRAWN: two hounds run, and one of them turns to its right.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))

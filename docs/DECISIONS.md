@@ -279,6 +279,8 @@ pictures yet. The owner has seen the first twelve pictures and one sheet of them
 - **Its fire says what it does.** It grows to twice its brightness over the charge's warning, stays so in the charge and goes back in 0.4 seconds; it goes out as it dies.
 - **It bends into the curves it runs**, its head first and its hips last, at most 30 degrees, and leans 8 at most. That is a picture; where it goes is not changed by it.
 - **A blow throws a running hound's neck and head aside and its legs run on.** One that stands flinches with its whole body.
+- **It keeps its two voices**, one as it attacks and one as it dies, though a voice belongs to the bought pack a body comes from and these bodies come from none.
+  A small table in `CataclysmSoundCues.cpp` says which voice the bodies of a folder of our own have; one without a row there is silent.
 
 
 ---
