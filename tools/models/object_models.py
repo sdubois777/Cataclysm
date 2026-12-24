@@ -26,7 +26,7 @@ bpy = kit.bpy
 #: how far apart its states stand in the picture from the game's camera, and how they are turned there.
 #: Each state is what makes its parts and how much LIFE it shows, 0 to 1. A part with the same name in two states is the same model.
 THINGS = {
-    "wagon": ("War_SupplyWagon", "wagon_shapes", "STATES", "war", 390, -68),
+    "wagon": ("War_SupplyWagon", "wagon_shapes", "STATES", "war_things", 390, -68),
     "rift": ("Demonic_RiftAltar", "altar_shapes", "RIFT", "demon", 390, -70),
     "pact": ("Demonic_PactAltar", "altar_shapes", "PACT", "demon", 340, -70),
     "blood": ("Demonic_BloodAltar", "altar_shapes", "BLOOD", "demon", 340, -58),
@@ -34,13 +34,17 @@ THINGS = {
     "beacon": ("Demonic_InfernalBeacon", "gate_shapes", "BEACON", "demon", 300, -75),
     "gates": ("Demonic_BloodGates", "gate_shapes", "GATES", "demon", 470, -80),
     "seal": ("Demonic_InfernalSeal", "gate_shapes", "SEAL", "demon", 360, -80),
-    "fury": ("War_RelicFury", "relic_shapes", "FURY", "war", 340, -75),
-    "haste": ("War_RelicHaste", "relic_shapes", "HASTE", "war", 340, -75),
-    "bulwark": ("War_RelicBulwark", "relic_shapes", "BULWARK", "war", 340, -75),
+    "fury": ("War_RelicFury", "relic_shapes", "FURY", "war_things", 340, -75),
+    "haste": ("War_RelicHaste", "relic_shapes", "HASTE", "war_things", 340, -75),
+    "bulwark": ("War_RelicBulwark", "relic_shapes", "BULWARK", "war_things", 340, -75),
     "anchor": ("Demonic_SoulAnchor", "psyker_shapes", "ANCHOR", "demon", 390, -80),
     "conduit": ("Demonic_PsychicConduit", "psyker_shapes", "CONDUIT", "demon", 390, -80),
     "pillar": ("Demonic_StonePillar", "psyker_shapes", "PILLAR", "demon", 340, -80),
 }
+
+
+#: What a thing may have in one state, all its parts together (the order of 2026-12-23).
+MOST = 6000
 
 
 def states_of(thing, only=()):
@@ -79,13 +83,13 @@ def wears(folder, first, both_sides=False, life=1.0):
     _, rough, metal = split(shown("orm", True))[:3]
     cold = corner.outputs["Alpha"]
     heat, metal = n.math("MULTIPLY", n.math("MULTIPLY", metal, n.math("SUBTRACT", 1.0, cold)), life), n.math("MULTIPLY", metal, cold)
-    lit = n.mix((0.62, 0.62, 0.64), (1.22, 1.18, 1.12), shade) if first == "war" else n.mix((0.22, 0.22, 0.23), (1.35, 1.30, 1.26), shade)
+    lit = n.mix((0.62, 0.62, 0.64), (1.22, 1.18, 1.12), shade) if first.startswith("war") else n.mix((0.22, 0.22, 0.23), (1.35, 1.30, 1.26), shade)
     multiply = n.tree.nodes.new("ShaderNodeMix")
     multiply.data_type, multiply.blend_type = "RGBA", "MULTIPLY"
     for k, v in ((0, 1.0), (6, shown("colour", False)), (7, lit)):
         n.put(multiply.inputs[k], v)
     wear = n.math("MULTIPLY", worn, n.fit(n.noise(5, 4), 0.42, 0.62))
-    bright = n.mix((0.165, 0.128, 0.092) if first == "war" else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
+    bright = n.mix((0.165, 0.128, 0.092) if first.startswith("war") else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
     n.set(Base_Color=n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), Metallic=metal,
           Roughness=n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16))),
           Emission_Color=n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
@@ -158,7 +162,9 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
         kit.person(place=(-190, 30, 0))
         kit.lamp((-380, -420, 520), (0, 0, 60), 160, 700, (1.0, 0.93, 0.85)).data.shape = "DISK"
         far = max(250.0, *np.ptp(np.vstack([np.vstack(p.corners) + at for p, at, *_ in parts.values()]), axis=0))
-        middle = max(50.0, 0.42 * max((np.vstack(p.corners) + at)[:, 2].max() for p, at, *_ in parts.values()))
+        high = max((np.vstack(p.corners) + at)[:, 2].max() for p, at, *_ in parts.values())
+        far = max(far, 1.75 * high)
+        middle = max(50.0, 0.42 * high)
         kit.camera((-0.75 * far, -1.15 * far, 0.95 * far), (0, 0, middle), 50 if middle == 50 else 42)
         kit.picture(folder / f"{thing}_near_{name}.png", (1600, 1150))
 
@@ -169,6 +175,8 @@ def export(pictures, folder, things):
         name, _, _, first, *_ = THINGS[thing]
         done = set()
         for state, (parts, life) in states_of(thing).items():
+            if sum(one[0].triangles() for one in parts.values()) > MOST:
+                raise SystemExit(f"{thing} {state} has more than {MOST} triangles: nothing of it is written")
             for part, (pile, at, tilt, *size) in parts.items():
                 print("OM2 place", state, "life", life, f"{name}_{part}", np.round(at, 1).tolist(), "turned", np.round(tilt, 1).tolist(), *(("size", size[0]) if size else ()))
                 if part in done:

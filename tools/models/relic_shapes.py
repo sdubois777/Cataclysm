@@ -1,7 +1,7 @@
 """The three relics of War that lie on a battlefield: a giant's sword in a block, a war drum on crossed poles, a giant's shield against heaped earth.
 
 Lengths are centimetres, z is up, a thing's zero lies on the floor in its middle and its front looks toward +x. After the page of looks the
-owner approved on 2026-12-23. All of it is numbers in War's pictures (`war_surfaces.py`), so no part needs Blender.
+owner approved on 2026-12-23. All of it is numbers in War's pictures (`war_things_surfaces.py`), so no part needs Blender.
 Each relic is `whole` until it is used and `broken` afterwards. A small oil lamp stands beside each whole one; its flame is an effect of the game's.
 """
 
@@ -12,16 +12,16 @@ from wagon_shapes import AHEAD, LEFT, NOWHERE, UP, Stack
 
 MOST = 6000
 #: What the drum is covered with: the name of a strip in War's pictures.
-SKIN = "leather"
+SKIN = "linen"
 
 
 class Relic(Stack):
     def lamp(self, at, fallen=False):
         """A clay lamp as large as a fist with a blackened spout. Fallen it lies on its side: its light has gone out."""
         first = self.piece()
-        self.turned((0, 0, 0), UP, [(0, 6.5), (2, 9), (6, 10), (9.5, 6.5), (10, 3.2)], "shell", 9, 0.05)
-        self.turned((7, 0, 4.5), (1, 0, 0.55), [(0, 3.4), (7, 2.6), (8.5, 1.5)], "shell", 6, 0.05)
-        self.rope([(-8, 0, 3), (-14, 0, 6), (-13, 0, 11), (-6, 0, 10)], 1.4, 4, count=6, surface="shell")
+        self.turned((0, 0, 0), UP, [(0, 6.5), (2, 9), (6, 10), (9.5, 6.5), (10, 3.2)], "leather", 9, 0.05)
+        self.turned((7, 0, 4.5), (1, 0, 0.55), [(0, 3.4), (7, 2.6), (8.5, 1.5)], "leather", 6, 0.05)
+        self.rope([(-8, 0, 3), (-14, 0, 6), (-13, 0, 11), (-6, 0, 10)], 1.4, 4, count=6, surface="leather")
         self.lay(first, UP, self.rng.uniform(-30, 30))
         if fallen:
             self.lay(first, AHEAD, 96)
@@ -61,7 +61,7 @@ def block(p, cracked=False):
                     ring.append((sx * (half[0] * share - dx * cut), sy * (half[1] * share - dy * cut), z * half[2]))
             rings.append(np.array(ring) + p.rng.uniform(-2.2, 2.2, (8, 3)))
         first = p.piece()
-        p.loft(np.array(rings), "shell", "shell", seen_from=UP)
+        p.loft(np.array(rings), "stone", "stone", seen_from=UP)
         p.lay(first, UP, spun)
         if cracked and k:
             p.lay(first, LEFT, (0, 17, -34)[k])

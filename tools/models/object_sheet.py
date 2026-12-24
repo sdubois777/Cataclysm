@@ -1,8 +1,9 @@
 """One sheet for a group of things: what `object_models.py look` rendered, put together with a grey copy, for a person to judge.
 
-    python object_sheet.py <folder of pictures> <sheet.png> <title> <thing> [<thing> ...]
+    python object_sheet.py <folder of pictures> <sheet.png or .jpg> <title> <thing>[=<words>] [<thing> ...] [--owner]
 
 For each thing: its states from the game's camera on the dark and on the light floor, both again in grey, and each state from near.
+With `--owner` the sheet is for the project's owner: each state large from near, then all of them from the game's camera on the dark floor over the whole width.
 """
 
 from __future__ import annotations
@@ -42,17 +43,29 @@ def rows_of(folder, thing):
     yield row([Image.open(p).convert("RGB") for p in near], [p.stem.split("_near_")[1] for p in near])
 
 
+def owners_rows(folder, thing):
+    thing, _, words = thing.partition("=")
+    words = words or thing
+    near = [Image.open(p).convert("RGB") for p in sorted(folder.glob(f"{thing}_near_*.png"), key=lambda p: p.stat().st_mtime)]
+    states = [p.stem.split("_near_")[1] for p in sorted(folder.glob(f"{thing}_near_*.png"), key=lambda p: p.stat().st_mtime)]
+    yield row(near, [f"{words}: {state}" for state in states])
+    seen = Image.open(folder / f"{thing}_game_dark.png").convert("RGB")
+    # ONLY THE PART WITH THINGS IN IT, so that they are as large as the sheet allows.
+    yield row([seen.crop((round(0.03 * seen.width), round(0.10 * seen.height), round(0.97 * seen.width), round(0.90 * seen.height)))], ["the same as the player sees it, 8 m away"])
+
+
 def main():
-    folder, target, title, *things = sys.argv[1:]
+    owner = "--owner" in sys.argv
+    folder, target, title, *things = [a for a in sys.argv[1:] if a != "--owner"]
     head = Image.new("RGB", (WIDE, 62), GROUND)
     ImageDraw.Draw(head).text((GAP, 14), title, INK, written(30))
-    rows = [head] + [one for thing in things for one in rows_of(pathlib.Path(folder), thing)]
+    rows = [head] + [one for thing in things for one in (owners_rows if owner else rows_of)(pathlib.Path(folder), thing)]
     sheet = Image.new("RGB", (WIDE, sum(r.height for r in rows)), GROUND)
     y = 0
     for one in rows:
         sheet.paste(one, (0, y))
         y += one.height
-    sheet.save(target)
+    sheet.save(target, quality=93)
     print("wrote", target, sheet.size)
 
 

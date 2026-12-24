@@ -5,6 +5,7 @@ of those this file checks what goes in: the stone before thinning, its cracks, a
 """
 
 import pathlib
+import re
 import sys
 
 import numpy as np
@@ -18,6 +19,7 @@ import gate_shapes  # noqa: E402
 import psyker_shapes  # noqa: E402
 import relic_shapes  # noqa: E402
 import wagon_shapes  # noqa: E402
+import war_things_surfaces  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -115,14 +117,15 @@ def test_every_corner_of_the_wagon_has_its_place_and_its_colour(wagon):
                 assert colour.min() >= 0 and colour.max() <= 1 and (colour[:, 3] == 1).all(), name
 
 
-def test_the_strips_of_the_demonic_pictures_fill_them_without_a_gap():
-    ends = sorted(demon_surfaces.STRIPS.values())
+@pytest.mark.parametrize("module", [demon_surfaces, war_things_surfaces])
+def test_the_strips_of_a_set_of_pictures_fill_it_without_a_gap(module):
+    ends = sorted(module.STRIPS.values())
     assert ends[0][0] == 0 and ends[-1][1] == 1
     assert all(a[1] == b[0] for a, b in zip(ends[:-1], ends[1:], strict=True))
-    assert set(demon_surfaces.STRIPS) == set(demon_surfaces.SURFACES)
+    assert set(module.STRIPS) == set(module.SURFACES)
 
 
-@pytest.mark.parametrize("make, size", [(altar_shapes.altar_stone, (240, 240, 130)), (altar_shapes.pact_stone, (150, 170, 170)), (altar_shapes.blood_stone, (120, 260, 110))])
+@pytest.mark.parametrize("make, size", [(altar_shapes.altar_stone, (240, 240, 95)), (altar_shapes.pact_stone, (150, 170, 170)), (altar_shapes.blood_stone, (120, 260, 110))])
 def test_an_altars_stone_is_one_piece_of_the_size_of_the_page_of_looks(make, size):
     rock = make(step=COARSE)
     inside = rock.field.d < 0
@@ -205,3 +208,43 @@ def test_a_relic_of_war_has_the_height_of_the_page_and_falls_below_the_whole_one
 def test_the_iron_things_of_demonic_modifiers_keep_to_their_triangles(table):
     for state, (make, _) in getattr(gate_shapes, table).items():
         assert sum(pile.triangles() for pile, *_ in make().values()) <= gate_shapes.MOST, state
+
+
+def test_the_pact_altar_holds_out_as_many_hands_as_the_game_offers_pacts():
+    header = pathlib.Path(__file__).resolve().parents[2] / "game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h"
+    offered = int(re.search(r"PactsOffered = (\d+);", header.read_text(encoding="utf-8")).group(1))
+    assert len(altar_shapes.HANDS) == offered
+    # EACH AT A HEIGHT OF ITS OWN, all of them with the palm to the sky.
+    heights = sorted(palm[2] for _, palm, _, _ in altar_shapes.HANDS)
+    assert min(np.diff(heights)) > 25
+    assert all(altar_shapes.unit(looks)[2] > 0.9 for _, _, looks, _ in altar_shapes.HANDS)
+
+
+def test_the_blood_runs_over_the_outside_of_the_table_and_stands_two_metres_wide_on_the_floor():
+    rock, over = altar_shapes.blood_stone(step=COARSE), demon_parts.Dark(1)
+    altar_shapes.overflow(over, rock)
+    streams, pools = over.corners[: len(altar_shapes.STREAMS)], over.corners[len(altar_shapes.STREAMS) :]
+    for stream in streams:
+        # THE MIDDLE OF A STREAM lies on the stone and not in it: once all three were hidden inside.
+        middle = stream.reshape(-1, 5, 3)[1:-1, 2]
+        assert (rock.field.at(middle) > -0.5).mean() > 0.8
+        assert stream[:, 2].max() > altar_shapes.BASIN[2] - 4 and stream[:, 2].min() < 4
+    assert np.ptp(pools[0], axis=0)[:2].max() == pytest.approx(200, abs=35)
+    assert all(pool[:, 2].max() < 3 for pool in pools)
+
+
+def test_each_side_of_the_rifts_altar_has_a_face_and_one_eye_that_still_burns():
+    rock = altar_shapes.altar_stone(step=COARSE)
+    assert len(rock.carved) == len(rock.eyes) == len(altar_shapes.FACES) == 4
+    for (at, _), (degrees, *_) in zip(rock.carved, altar_shapes.FACES, strict=True):
+        off = np.degrees(np.arctan2(at[1], at[0])) - degrees
+        assert abs((off + 180) % 360 - 180) < 12, degrees
+
+
+def test_the_claws_of_the_rifts_altar_end_at_the_height_of_the_page_of_looks():
+    # 1.3 m on the page; the claws were made 1.53 m high at first, and the altar is meant to be low.
+    for k, (degrees, high) in enumerate(altar_shapes.CLAWS):
+        rock = demon_parts.Rock((-110, -110, 40), (110, 110, 170), COARSE, k)
+        altar_shapes.claw(rock, degrees, high, 70 + k)
+        top = rock.points[rock.field.d < 0][:, 2].max()
+        assert 115 < top < 147, (k, top)

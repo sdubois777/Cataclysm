@@ -22,7 +22,9 @@ SIZE = 1024
 CM = LONG_CM / SIZE
 
 #: Where each surface lies, from the picture's lower edge.
-STRIPS = {"stone": (0.00, 0.35), "iron": (0.35, 0.49), "worn": (0.49, 0.56), "coal": (0.56, 0.74), "blood": (0.74, 0.84), "skin": (0.84, 0.94), "horn": (0.94, 1.00)}
+STRIPS = {"stone": (0.00, 0.30), "iron": (0.38, 0.51), "worn": (0.51, 0.57), "coal": (0.57, 0.74), "blood": (0.74, 0.84), "skin": (0.84, 0.94), "horn": (0.94, 1.00), "lit": (0.30, 0.38)}
+#: How hot the strip `lit` can be: it is the same stone, for the places that coals beside it shine on.
+SHONE = 0.40
 
 
 class Dark(Strip):
@@ -69,9 +71,11 @@ class Dark(Strip):
         return (second - near) / 2, mine
 
 
-def stone():
-    """Hewn black stone: the strokes of a pointed iron, soot, ash that stays in the hollows, and thin old splits."""
-    s = Dark("stone")
+def stone(name="stone"):
+    """Hewn black stone: the strokes of a pointed iron, soot, ash that stays in the hollows, and thin old splits.
+
+    `lit` is the same stone where the light of coals falls on it: what stands out catches more of it than the hollows."""
+    s = Dark(name)
     broad, grain = s.rough(17, 1, 5), s.rough(2.2, 2, 5)
     # THE STROKES lie side by side in patches, and each patch was hewn from another side.
     patch = s.n(13, 3)
@@ -93,7 +97,7 @@ def stone():
     colour = mix(colour, (0.036, 0.020, 0.014), 0.55 * step(s.rough(26, 9, 3), 0.08, 0.6))
     colour = mix(colour, (0.115, 0.108, 0.102), 0.62 * step(s.rough(8, 10, 5) - 0.5 * broad, 0.22, 0.85))
     colour = mix(colour, (0.003, 0.003, 0.003), np.maximum(split, 0.5 * pits))
-    return colour, high, 0.80 + 0.10 * grain - 0.16 * step(broad, 0.3, 0.9), np.zeros_like(broad)
+    return colour, high, 0.80 + 0.10 * grain - 0.16 * step(broad, 0.3, 0.9), np.zeros_like(broad) if name == "stone" else SHONE * (0.35 + 0.65 * step(high, -0.35, 0.45)) * (1 - split)
 
 
 def forged(name):
@@ -161,7 +165,7 @@ def horn():
     return mix(colour, (0.012, 0.008, 0.006), split), 0.05 * fibres + 0.04 * old - 0.16 * split, 0.52 + 0.12 * fibres + 0.1 * old, np.zeros_like(old)
 
 
-SURFACES = {"stone": stone, "iron": lambda: forged("iron"), "worn": lambda: forged("worn"), "coal": coal, "blood": blood, "skin": skin, "horn": horn}
+SURFACES = {"stone": stone, "lit": lambda: stone("lit"), "iron": lambda: forged("iron"), "worn": lambda: forged("worn"), "coal": coal, "blood": blood, "skin": skin, "horn": horn}
 
 
 def pictures(only=()):

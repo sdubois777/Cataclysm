@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 from demon_parts import AHEAD, LEFT, UP, Block, Crack, Dark, Drum, Rock
-from field import Cone
+from field import Ball, Cone, Tube
 from war_parts import turn, unit
 
 NOWHERE = (0.0, 0.0, 0.0)
@@ -19,29 +19,108 @@ MOST = 6000
 
 # the Rift's altar ------------------------------------------------------------------------------------------------------------
 
-#: The middle of the bowl's rim, how wide the bowl is, and the four corners that stand up like horns: where, how high, how they lean.
+#: The middle of the bowl's rim, how wide the bowl is, and the three claws that hold it: at which turn each stands and how high it reaches.
 RIM, WIDE = np.array((2.0, -1.0, 93.0)), 43.0
-CORNERS = (((62, 58), 132, (9, 11)), ((-60, 60), 118, (-13, 8)), ((-62, -57), 128, (-7, -12)), ((60, -60), 103, (10, -6)))
+CLAWS = ((-62, 134), (58, 125), (176, 138))
+#: Of each side's horned face only a part is left: which half was struck off, and how far beyond the nose the break runs.
+FACES = ((0, 1, 13), (90, -1, 16), (180, -1, 10), (270, 1, 17))
+
+
+def horned_face(rock, degrees, gone, beyond, seed, big=1.32):
+    """A devil's face as high as an arm is long, carved out of one side: brow, sunken eyes, snout, bared teeth, and a horn that curls out of the wall."""
+    rng = np.random.default_rng(seed)
+    out = turn(AHEAD, UP, degrees)
+    side = np.cross(UP, out)
+    start, _ = rock.field.hit(out * 130 + UP * 48, -out)
+    rock.carved.append((start, 62.0))
+    at = lambda s, up, deep: start + big * (side * s + UP * up + out * (deep - 0.07 * up))  # noqa: E731
+    cone = lambda a, b, ra, rb: Cone(at(*a), at(*b), ra * big, rb * big)  # noqa: E731
+    tube = lambda way, radii: Tube([at(*p) for p in way], [r * big for r in radii])  # noqa: E731
+    # FIRST THE HOLLOW it was carved in, so that the face stands in a shadow of its own.
+    for up, wide in ((-12, 27), (9, 36)):
+        rock.field.cut(cone((-wide, up, 8), (wide, up, 8), 11, 11), 2)
+    rock.field.add(cone((0, 7, -7), (0, -17, -5), 21, 14), 1.0)
+    for k in (-1, 1):
+        # THE BROW runs down to the nose: that is what makes it look angry from above.
+        rock.field.add(tube([(1.5 * k, 8, 9), (11 * k, 14, 13), (22 * k, 22, 5)], [4.2, 5.0, 3.8]), 0.8)
+        rock.field.add(tube([(18 * k, 2, 7), (13 * k, -6, 11), (9 * k, -13, 9)], [3.6, 4.0, 2.6]), 1.0)
+        rock.field.cut(Ball(at(10 * k, 3.5, 13), (6.2 * big,) * 3), 0.4)
+        if k != gone:
+            rock.eyes.append(at(10 * k, 3.5, 9))
+            rock.field.add(tube([(17 * k, 23, 0), (30 * k, 31, 8), (41 * k, 25, 14), (43 * k, 9, 13), (35 * k, 1, 9)], [6.2, 5.8, 4.8, 3.4, 1.2]), 1.0)
+        else:
+            rock.field.add(tube([(17 * k, 23, 0), (25 * k, 29, 5)], [6.2, 5.2]), 1.0)
+    rock.field.add(tube([(0, 9, 11), (0, -1, 15), (0, -6, 16)], [3.0, 3.6, 5.0]), 0.8)
+    rock.field.add(tube([(-14, -23, 6), (0, -28, 11), (14, -23, 6)], [3.6, 5.0, 3.6]), 1.0)
+    rock.field.cut(tube([(-14, -13, 10), (0, -17, 13), (14, -13, 10)], [3.4, 5.0, 3.4]), 0.4)
+    for s, long in ((-9.5, 10), (-3.6, 6), (3.6, 6), (9.5, 10)):
+        rock.field.add(cone((s, -22, 11.5 - 0.25 * abs(s)), (s * 1.04, -22 + long, 12.5 - 0.25 * abs(s)), 2.4, 0.6), 0.3)
+    # A PART WAS STRUCK OFF: one slanting blow, beside the nose.
+    blow = Block(at(gone * (beyond + 24), rng.uniform(-6, 6), 13), (30 * big, 48 * big, 80 * big), UP, degrees, (0.9, 0.9), 3, seed + 7, 0.1)
+    blow.normals = turn(blow.normals, out, gone * rng.uniform(8, 20))
+    rock.field.cut(blow, 0.6)
+
+
+def eyes(p, rock):
+    """What burns in the eyes that are left: the only light on its walls while it is whole."""
+    for at in rock.eyes:
+        p.coal(at, 5.2, 1.0)
+
+
+def claw(rock, degrees, high, seed, broken=False):
+    """One of the three claws of stone that grow out of the block and close over the bowl's rim."""
+    rng = np.random.default_rng(seed)
+    out = turn(AHEAD, UP, degrees)
+    side = np.cross(UP, out)
+    way = [RIM * (1, 1, 0) + out * far + side * rng.uniform(-3, 3) + UP * up for far, up in ((60, 62), (70, 88), (69, 111), (58, high - 11), (38, high), (20, high - 13))]
+    radii = [19, 15.5, 12.0, 9.6, 6.6, 1.6]
+    if broken:
+        way, radii = way[:3], [19, 15.5, 13.5]
+    rock.field.add(Tube(way, radii), 3.0)
+    # KNUCKLES where it bends, and a ridge down its back.
+    for k in (1, 3) if not broken else (1,):
+        rock.field.add(Ball(way[k] + out * 3, (radii[k] * 1.12,) * 3), 2.0)
+    if not broken:
+        for k in (1, 2, 3):
+            rock.field.add(Cone(way[k] + out * radii[k] * 0.6, way[k] + out * (radii[k] + 6.5) + UP * 5, 4.6, 0.9), 1.2)
 
 
 def altar_stone(seed=3, step=1.9):
-    """A square block on a broken slab, its four corners drawn up; the bowl's bed is cut into its top."""
-    rock = Rock((-142, -142, -6), (142, 142, 146), step, seed)
+    """A square block on a broken slab, a horned face carved in each side, the bowl's bed cut into its top."""
+    rock = Rock((-142, -142, -6), (142, 142, 112), step, seed)
     rock.add(Block((-4, 3, 4), (218, 212, 24), UP, 3, (0.95, 0.94), 10, 21, 0.13), Block((64, -70, 4), (92, 86, 21), UP, 27, (0.9, 0.9), 6, 22), Block((-78, 66, 3), (76, 90, 19), UP, -18, (0.9, 0.9), 6, 23))
-    rock.add(Block((0, 0, 48), (152, 148, 84), UP, -4, (0.88, 0.90), 7, 24, 0.09))
-    for k, ((x, y), high, lean) in enumerate(CORNERS):
-        for part, (low, up, wide) in enumerate(((60, 104, 40), (92, high, 25))):
-            middle = np.array((x * (1 - 0.06 * part) + lean[0] * part, y * (1 - 0.06 * part) + lean[1] * part, (low + up) / 2))
-            block = Block(middle, (wide, wide * 0.92, up - low), UP, 20 * k + 24 * part, (0.62, 0.55) if part else (0.8, 0.82), 5, 30 + 2 * k + part, 0.13)
-            block.normals = turn(turn(block.normals, LEFT, lean[0] * 0.9), AHEAD, -lean[1] * 0.9)
-            rock.add(block)
-    rock.field.cut(Drum(RIM - (0, 0, 16), 90, WIDE - 6, WIDE + 24), 1.0)
+    rock.add(Block((0, 0, 48), (152, 148, 84), UP, -4, (0.88, 0.90), 6, 24, 0.07))
+    # A HEAVY RIM above the faces, broken away at two corners.
+    rock.add(Block((-2, 1, 84), (150, 146, 15), UP, -4, (0.95, 0.96), 8, 25, 0.12))
+    for k, (degrees, gone, beyond) in enumerate(FACES):
+        horned_face(rock, degrees - 4, gone, beyond, 60 + k)
+    rock.field.cut(Drum(RIM - (0, 0, 16), 24, WIDE - 6, WIDE + 6), 1.0)
     return rock
+
+
+def claws(p, lost=(), only=None, step=1.9):
+    """The three claws of a paler stone that hold the bowl, so that they stand out against the sooty block from above. `lost` is broken off."""
+    for k, (degrees, high) in enumerate(CLAWS):
+        if only is not None and k not in only:
+            continue
+        out = turn(AHEAD, UP, degrees) * 52 + RIM * (1, 1, 0)
+        rock = Rock((*(out[:2] - 50), 46), (*(out[:2] + 50), high + 14), step, 80 + k)
+        claw(rock, degrees, high, 70 + k, k in lost)
+        p.stone(rock, 130 if k in lost else 260, rough=0.6, ash=1.0, shone=GLOW, pale=0.30)
+
+
+#: The light of the bowl's coals on the stone round it and on the inner sides of the claws: from where, how far, how strong.
+GLOW = (((*RIM[:2], RIM[2] + 9), 78.0, 1.0),)
+
+
+def light_of(rock):
+    return (*GLOW, *(((at + unit(at * (1, 1, 0)) * 6), 21.0, 0.9) for at in rock.eyes))
 
 
 #: The two sheets that split it: each runs through the middle, and together they part it in four.
 def altar_cracks(wide=1.0):
-    return Crack((3, -4, 60), (1, 0.42, 0.10), 11.5 * wide, 128, 17, 51, 12), Crack((-3, 5, 58), (-0.38, 1, -0.08), 10.0 * wide, 128, 17, 52, 12)
+    # THEY END AT THE RIM: the claws stand beside them and stay whole.
+    return Crack((3, -4, 50), (1, 0.42, 0.10), 17.0 * wide, 172, 23, 51, 12, top=101), Crack((-3, 5, 48), (-0.38, 1, -0.08), 15.0 * wide, 172, 23, 52, 12, top=101)
 
 
 def bowl(p, at, wide, burn=1.0):
@@ -54,60 +133,60 @@ def bowl(p, at, wide, burn=1.0):
 
 
 #: The four chains: where each leaves the altar, and where its stake stands in the floor. No two are equally long or tight.
-TIES = (((78, 14, 58), (176, 34), 5), ((12, 78, 50), (44, 170), 9), ((-80, -8, 62), (-168, -38), 4), ((-16, -78, 46), (-6, -186), 12))
+TIES = (((66, 62, 66), (150, 118), 5), ((-64, 64, 58), (-96, 168), 9), ((-68, -60, 68), (-158, -110), 4), ((62, -66, 52), (92, -170), 12))
 
 
 def stake(p, at, lean, high=24):
     """A forged iron spike, four-sided, driven aslant into the floor; blows have spread its head and bent it over."""
     first = p.piece()
     p.iron([(0, 0, -5), (0.6, 0.3, high * 0.6), (-0.5, 0.8, high)], (7.4, 7.0, 6.4), (6.8, 6.4, 6.0), AHEAD, 1.3, 14, 0.4)
-    p.iron([(-0.7, 0.6, high - 1.5), (-1.6, 1.4, high + 3.5)], (12.5, 9.5), (11, 9), AHEAD, 2.6, 9, 0.7, "worn")
+    p.iron([(-0.7, 0.6, high - 1.5), (-1.6, 1.4, high + 3.5)], (12.5, 9.5), (11, 9), AHEAD, 2.6, 9, 0.7)
     lean = unit(lean)
     p.lay(first, np.cross(UP, lean), np.degrees(np.arccos(lean[2])))
     p.lay(first, to=(*at, 0))
 
 
 def altar_iron(p, rock, loose=()):
-    p.girdle(rock, (0, 0, 57), (0.03, -0.02, 1), 9, 2.2, 12)
     for k, (root, foot, sag) in enumerate(TIES):
         root, foot = np.array(root, float), np.array((*foot, 14.0))
         out = unit(root * (1, 1, 0))
         p.ring(root + out * 3, np.cross(out, UP), 7, 1.9, 4, 8)
         if k in loose:
             # THIS CHAIN HAS BROKEN: one end lies on the floor beside the altar.
-            p.chain([root + out * 9 - (0, 0, 5), root + out * 14 - (0, 0, root[2] - 6), root * (0.7, 0.7, 0) + foot * (0.36, 0.36, 0) + (0, 0, 2.5)], 15, 2.0)
+            p.chain([root + out * 9 - (0, 0, 5), root + out * 14 - (0, 0, root[2] - 6), root * (0.7, 0.7, 0) + foot * (0.36, 0.36, 0) + (0, 0, 2.5)], 18, 2.2)
         else:
-            p.chain([root + out * 9 - (0, 0, 4), foot], 15, 2.0, sag=sag)
+            p.chain([root + out * 9 - (0, 0, 4), foot], 18, 2.2, sag=sag)
         stake(p, foot[:2] + out[:2] * 3, out + (0, 0, 1.8))
 
 
 def rift_whole():
     p, rock = Dark(301), altar_stone()
     altar_iron(p, rock)
-    p.stone(rock, 2500)
+    p.stone(rock, 2700, ash=0.3, shone=light_of(rock), pale=-0.06)
+    claws(p)
+    eyes(p, rock)
     bowl(p, RIM, WIDE)
     return {"whole": (p, NOWHERE, NOWHERE)}
 
 
 def rift_cracked():
-    """Two deep cracks burn through it from rim to floor, a corner is off, a chain has broken."""
+    """Two wide clefts burn through it from the rim down to the floor, a claw is off and lies before it, a chain has broken."""
     p, rock = Dark(301), altar_stone()
     altar_iron(p, rock, (0,))
-    off = Crack((60, 56, 96), (0.55, 0.3, 1), 1, 90, 1, 53, 6)
-    corner = Crack((46, 44, 96), (1, 1, 0.3), 1, 90, 1, 54, 4)
     first = p.piece()
     p.sunk = False
-    p.stone(rock.piece((off, 1), (corner, 1)), 170)
-    p.lay(first, (1, -1, 0), 104, about=(66, 64, 112))
-    p.lay(first, UP, 40, about=(66, 64, 112))
-    p.lay(first, to=(62, 34, 0))
+    fallen = Rock((-40, -40, 60), (110, 40, 170), 1.9, 5)
+    claw(fallen, 0, CLAWS[0][1], 70)
+    p.stone(fallen.piece((Crack((60, 0, 104), (0, 0.1, 1), 1, 90, 1, 53, 5), 1)), 210, pale=0.30)
+    p.lay(first, LEFT, 96, about=(60, 0, 110))
+    p.lay(first, UP, -74, about=(60, 0, 110))
+    p.lay(first, to=(6, -132, 0))
     p.on_floor(first, 2)
     p.sunk = True
-    # THE CORNER IS TAKEN OUT where both sheets agree.
-    rock.field.d = np.maximum(rock.field.d, np.minimum(off.side(rock.points), corner.side(rock.points)) + 0.6).astype(np.float32)
-    p.stone(rock.crack(*altar_cracks()), 2650)
+    p.stone(rock.crack(*altar_cracks()), 2540, ash=0.3, shone=light_of(rock), pale=-0.06)
+    claws(p, (0,))
+    eyes(p, rock)
     bowl(p, RIM, WIDE)
-    p.lay(first, to=NOWHERE)
     return {"cracked": (p, NOWHERE, NOWHERE)}
 
 
@@ -117,14 +196,14 @@ def rift_broken():
     The bowl has rolled off to the front and lies on its rim, its dead coals before it."""
     p, rock, (one, two) = Dark(321), altar_stone(), altar_cracks()
     ground = Crack((0, 0, 21), (0.03, 0.02, 1), 1, 200, 1, 55, 2)
-    p.stone(rock.piece((ground, -1)).crack(one, two), 620)
+    p.stone(rock.piece((ground, -1)).crack(one, two), 520)
     # EACH QUARTER: on which side of both sheets, where it lies, how far it is turned and how deep it sits between the slabs.
     for a, b, to, spun, deep in ((1, 1, (84, 80), 24, 6), (-1, 1, (-72, 90), -31, 9), (-1, -1, (-88, -62), 12, 4), (1, -1, (66, -90), -20, 11)):
         part, first = rock.piece((one, a), (two, b), (ground, 1), gap=1.5), p.piece()
         spots = part.points[part.field.d < 0]
         middle = spots.mean(0)
         p.sunk = False
-        p.stone(part, 520)
+        p.stone(part, 560, ash=0.3, pale=-0.04)
         # ITS FLATTEST WAY is turned up, so that it lies as low as it can.
         flat = np.linalg.eigh(np.cov((spots - middle)[::7].T))[1][:, 0]
         flat = flat * np.sign(flat[2])
@@ -132,6 +211,18 @@ def rift_broken():
         p.lay(first, UP, spun, about=middle)
         p.lay(first, to=(to[0] - middle[0], to[1] - middle[1], 0))
         p.on_floor(first, deep)
+    # TWO CLAWS lie apart, broken off; the third burst with the stone under it.
+    for k, to, spun in ((0, (120, 92), 40), (2, (-138, 18), 160)):
+        first = p.piece()
+        p.sunk = False
+        claws(p, only=(k,))
+        p.lay(first, turn(LEFT, UP, CLAWS[k][0]), 98)
+        middle = np.vstack(p.corners[first:]).mean(0)
+        p.lay(first, to=-middle)
+        p.lay(first, UP, spun)
+        p.lay(first, to=(*to, 0))
+        p.on_floor(first, 2)
+        p.cool(first)
     first = p.piece()
     bowl(p, NOWHERE, WIDE, 0.6)
     p.lay(first, (0.35, 1, 0), 63)
@@ -153,7 +244,8 @@ RIFT = {"whole": (rift_whole, 1.0), "cracked": (rift_cracked, 1.0), "broken": (r
 # the altar of Pact of Temptation ---------------------------------------------------------------------------------------------
 
 #: The three hands: where the arm leaves the stone, where the palm's middle lies, which way the palm looks, and how large the hand is.
-HANDS = (((8, -30, 84), (66, -66, 104), (0.30, -0.12, 1), 1.30), ((8, 8, 116), (78, 2, 134), (0.42, 0.05, 1), 1.42), ((10, 42, 62), (66, 66, 76), (0.26, 0.2, 1), 1.24))
+#: The page of looks gives it three, one for each pact the game offers (`PactsOffered`).
+HANDS = (((4, -36, 78), (62, -66, 122), (0.16, -0.10, 1), 1.85), ((2, 4, 118), (56, 14, 172), (0.20, 0.02, 1), 2.05), ((6, 44, 54), (70, 78, 88), (0.18, 0.12, 1), 1.75))
 
 
 def pact_stone(seed=7, step=1.9):
@@ -184,29 +276,31 @@ def hand(palm, looks, arm, size, closed, seed, left):
     side = np.cross(looks, ahead) * (1 if left else -1)
     rock = Rock(palm - 34 * size, palm + 34 * size, 1.15, seed)
     at = lambda a, s, u: palm + size * (a * ahead + s * side + u * looks)  # noqa: E731
-    # THE ARM: two cuffs over each other, and a wrist.
-    rock.field.add(Cone(at(-27, 0, -7), at(-12, 0, -4), 6.4 * size, 5.4 * size), 0.8)
-    # EACH CUFF is a short funnel that opens toward the fingers.
-    for a, wide in ((-29, 6.2), (-21, 5.8)):
-        rock.field.add(Cone(at(a, 0, -7.4), at(a + 5.5, 0, -6.2), wide * size, (wide + 2.4) * size), 0.4)
-    for s in (-6.5, -2.2, 2.2, 6.5):
-        rock.field.add(Cone(at(-9, s * 0.8, -3.6), at(8, s * 1.12, -2.4), 4.0 * size, 4.3 * size), 1.2)
-    # FOUR FINGERS and a thumb, each of three plates that overlap: thick at the near end, thinner where the next one begins.
-    for k, s in enumerate((-9.0, -3.1, 3.0, 8.8)):
-        long = (0.92, 1.06, 1.0, 0.80)[k] * rng.uniform(0.95, 1.05)
-        spread, bend = s * (0.020 if closed else 0.034), np.array((68, 158, 238) if closed else (14, 46, 84)) + rng.uniform(-9, 9, 3)
+    # THE WRIST is bent: the forearm's two bars come from below, the palm lies flat on them like a dish.
+    for s in (-3.0, 3.0):
+        rock.field.add(Tube([at(-15, s * 0.9, -20), at(-13.5, s, -9), at(-7, s, -4.2)], [2.5 * size, 2.9 * size, 2.5 * size]), 0.5)
+    # THE PALM is four bars with gaps between them, held by a plate behind.
+    for s in (-7.2, -2.4, 2.4, 7.0):
+        rock.field.add(Cone(at(-9, s * 0.62, -3.6), at(9, s * 1.24, -2.2), 2.5 * size, 2.7 * size), 0.6)
+    rock.field.add(Cone(at(-5, -4.0, -4.8), at(-3, 4.0, -4.8), 3.6 * size, 3.6 * size), 1.0)
+    # FOUR FINGERS and a thumb, bony: thin between the joints, thick at them, a pointed claw at the end.
+    for k, s in enumerate((-9.6, -3.2, 3.2, 9.4)):
+        long = (0.98, 1.16, 1.08, 0.86)[k] * (0.84 if closed else 1.0) * rng.uniform(0.94, 1.06)
+        spread, bend = s * (0.020 if closed else 0.058), np.array((68, 158, 238) if closed else (16, 52, 88)) + rng.uniform(-11, 11, 3)
         here = at(10, s, -1.6)
-        for part, (length, thick) in enumerate(((11.5, 3.5), (9.0, 3.05), (7.6, 2.6))):
+        for part, (length, thick) in enumerate(((12.0, 3.1), (9.6, 2.9), (9.4, 2.4)) if closed else ((12.0, 2.5), (9.6, 2.15), (9.4, 1.9))):
             b = np.radians(bend[part])
             way = unit(np.cos(b) * (ahead + spread * side) + np.sin(b) * looks)
             there = here + way * length * long * size
-            rock.field.add(Cone(here - way * 1.2 * size, there, thick * size, thick * (0.74 if part < 2 else 0.28) * size), 0.5)
+            rock.field.add(Ball(here, (thick * 1.32 * size,) * 3), 0.6)
+            rock.field.add(Cone(here, there, thick * size, thick * (0.80 if part < 2 else 0.20) * size), 0.6)
             here = there
-    here = at(-3, -9.5, -1.0)
-    for length, thick, way in ((10, 3.9, (0.45, -0.8, 0.45)) if not closed else (9, 3.9, (0.55, -0.35, 0.8)), (8.5, 3.2, (0.62, -0.42, 0.75)) if not closed else (9.5, 3.2, (0.55, 0.75, 0.40)), (7, 2.7, (0.60, 0.05, 0.95)) if not closed else (7, 2.7, (0.15, 1.0, 0.05))):
+    here = at(-3, -8.5, -1.6)
+    for length, thick, way in ((11, 2.9, (0.35, -0.95, 0.30)) if not closed else (9, 2.9, (0.55, -0.35, 0.8)), (9.5, 2.4, (0.55, -0.60, 0.70)) if not closed else (9.5, 2.4, (0.55, 0.75, 0.40)), (8.5, 2.0, (0.55, 0.0, 0.95)) if not closed else (7, 2.0, (0.15, 1.0, 0.05))):
         way = unit(way[0] * ahead + way[1] * side + way[2] * looks)
         there = here + way * length * size
-        rock.field.add(Cone(here - way * size, there, thick * size, thick * 0.6 * size), 0.5)
+        rock.field.add(Ball(here, (thick * 1.25 * size,) * 3), 0.6)
+        rock.field.add(Cone(here, there, thick * size, thick * (0.7 if thick > 2 else 0.2) * size), 0.6)
         here = there
     return rock
 
@@ -216,15 +310,26 @@ def hands(closed):
     for k, (root, palm, looks, size) in enumerate(HANDS):
         p.sunk = False
         rock = hand(palm, looks, root, size, closed, 420 + k, k != 0)
-        p.stone(rock, 640, rough=0.28, chips=4.0, ash=0.35, surface="iron")
-        # THE ARM: a square forged bar out of the stone, twisted once, into the cuff.
-        wrist = np.asarray(palm, float) - ahead_of(palm, looks, root) * 31 * size - unit(looks) * 7.6 * size
-        p.iron([np.asarray(root, float) - unit(wrist - root) * 10, root, wrist], 9.5, 8.5, UP, 1.6, 15, 0.4)
-        p.ring(np.asarray(root, float) + unit(wrist - root) * 7, wrist - root, 8.6, 2.4, 4, 8, "iron")
+        root, palm, up, ahead = np.asarray(root, float), np.asarray(palm, float), unit(looks), ahead_of(palm, looks, root)
+        # THE FLAME'S LIGHT on the inside of the fingers; on a fist only the knuckles still glow, as iron does that was just let go.
+        light = ((palm + ahead * 5 * size + up * 7 * size, 24 * size, 0.62),) if not closed else ((palm + ahead * 19 * size + up * 1.5 * size, 11 * size, 0.55),)
+        p.stone(rock, 830, rough=0.22, chips=3.0, ash=0.35, surface="iron", shone=light)
+        # THE ARM rises steeply out of the stone: two forged bars like the bones of a forearm, a torn cuff where they end in the wrist.
+        side = unit(np.cross(up, ahead))
+        wrist = palm - ahead * 15 * size - up * 19 * size
+        elbow = root * 0.45 + wrist * 0.55 + (wrist - root) * (1, 1, 0) * 0.28 - (0, 0, 12)
+        before = len(p.colours)
+        for s in (-1, 1):
+            p.iron([root - unit(elbow - root) * 14 + side * 4 * s, elbow + side * 6.5 * s, wrist + side * 2.8 * s * size], (8.0, 7.0, 6.6), (7.6, 6.6, 6.4), AHEAD, 1.4, 22, 0.4)
+        for colour in p.colours[before:]:
+            colour[:, 1] *= 0.3
+        along = unit(wrist - elbow)
+        p.turned(wrist - along * 15, along, [(0, 6.6 * size), (7, 6.0 * size), (18, 8.8 * size), (17, 8.0 * size), (7, 5.2 * size)], "iron", 9, 0.09, ends=False, wear=0.25)
+        p.ring(root + unit(elbow - root) * 7, elbow - root, 12.5, 2.6, 4, 8, "iron")
         if not closed:
-            up = unit(looks)
-            for a, size_ in ((0, 5.6), (2.3, 3.6), (4.4, 3.2)):
-                p.coal(np.asarray(palm, float) + ahead_of(palm, looks, root) * 6.5 * size + up * (3.4 + (a == 0) * 2.0) + (a > 0) * 4.6 * np.array((np.cos(a), np.sin(a), 0)), size_ * size, 0.95 if a == 0 else 0.6)
+            # A HANDFUL OF EMBERS, one large piece in the middle of smaller ones.
+            for a, off, size_, hot in ((0, 0, 5.4, 1.0), (0.4, 6.2, 3.5, 0.8), (2.0, 5.6, 4.0, 1.0), (3.4, 6.4, 3.2, 0.6), (4.9, 5.6, 3.7, 0.9)):
+                p.coal(palm + ahead * 5.0 * size + up * (4.6 if a == 0 else 2.6) * size + off * size * 0.9 * (np.cos(a) * ahead + np.sin(a) * side), size_ * size, hot)
     return p
 
 
@@ -232,7 +337,7 @@ def pact_base():
     p, rock = Dark(401), pact_stone()
     p.girdle(rock, (-14, 2, 64), (-0.22, 0.05, 1), 8, 2.0, 11)
     # AN OLD CHAIN over its shoulder that holds nothing any more.
-    p.stone(rock, 2300)
+    p.stone(rock, 1980, ash=0.5)
     p.chain([(-2, -56, 66), (10, -66, 34), (30, -74, 3), (62, -78, 2.5)], 14, 1.9)
     return p
 
@@ -245,7 +350,7 @@ def pact_taken():
     return {"stone": (pact_base(), NOWHERE, NOWHERE), "hands_closed": (hands(True), NOWHERE, NOWHERE)}
 
 
-PACT = {"offering": (pact_offering, 1.0), "taken": (pact_taken, 0.0)}
+PACT = {"offering": (pact_offering, 1.0), "taken": (pact_taken, 1.0)}
 
 
 # the Blood Altar -------------------------------------------------------------------------------------------------------------
@@ -287,36 +392,80 @@ def surface_of_blood(p, radius=ROUND + 3):
     p.add(corners, faces, [np.stack(((corners[list(f), 0] + 70) / 200, v[list(f)]), 1) for f in faces], shade=np.full(len(corners), 0.6))
 
 
+def on_stone(rock, start, towards):
+    """The first place where the stone is met on the way from `start`, or None."""
+    way = np.asarray(start, float) + unit(towards) * np.linspace(0, 130, 260)[:, None]
+    inside = rock.field.at(way) < 0
+    return way[np.argmax(inside)] if inside.any() else None
+
+
+def pool(p, middle, size, seed, around=38):
+    """A wet pool on the floor: a round of uneven lobes, a finger high at its rim, calm in its middle."""
+    rng = np.random.default_rng(seed)
+    a = np.arange(around) / around * 2 * np.pi
+    lobes = 1 + sum(k * np.sin(n * a + rng.uniform(0, 6)) for n, k in ((2, 0.13), (3, 0.10), (5, 0.055), (8, 0.03)))
+    rings = [np.column_stack((np.cos(a) * size[0] * lobes * share, np.sin(a) * size[1] * lobes * share, np.full(around, up))) for share, up in ((1.0, 0.3), (0.965, 1.5), (0.7, 1.8))]
+    corners = np.vstack((*rings, [(0, 0, 1.8)])) + (*middle, 0)
+    faces = [(i * around + k, i * around + (k + 1) % around, (i + 1) * around + (k + 1) % around, (i + 1) * around + k) for i in range(2) for k in range(around)]
+    faces += [(2 * around + k, 2 * around + (k + 1) % around, 3 * around) for k in range(around)]
+    low, tall = p.strip(WET)
+    v = low + (tall - np.abs((corners[:, 1] + 400) % (2 * tall) - tall)) / 200
+    p.add(corners, faces, [np.stack(((corners[list(f), 0] + 200) / 200, v[list(f)]), 1) for f in faces], shade=np.full(len(corners), 0.45))
+
+
+#: Where it runs over: at which place along the table, to which side, how wide each stream is.
+STREAMS = ((-22, 1, 8.5), (17, 1, 6.5), (-3, -1, 7.5))
+
+
 def overflow(p, rock):
-    """When it is full it runs over: in thick threads across the table's edge and down its side, one of them to the floor."""
-    for y, sign, thick, down in ((-18, 1, 4.6, 8), (-7, 1, 3.4, 46), (12, 1, 3.9, 30), (27, -1, 4.2, 16), (-34, 1, 2.8, 60), (-20, -1, 3.2, 50)):
-        way, seen = [], np.linspace(118, 60, 120)
-        for x in np.linspace(36, 84, 25) * sign:
-            inside = rock.field.at(np.column_stack((np.full(120, x), np.full(120, y), seen))) < 0
-            if inside.any():
-                way.append((x, y, seen[np.argmax(inside)]))
-        edge = way[-1]
-        way = way[::5] + [edge]
-        for z in np.linspace(edge[2] - 6, down, 6):
-            x = np.linspace(90, 10, 160) * sign
-            on = x[np.argmax(rock.field.at(np.column_stack((x, np.full(160, y), np.full(160, z)))) < 0)]
-            way.append((on, y + p.rng.uniform(-1.6, 1.6), z))
-        # HALF SUNK into the stone, so that no thread hovers over it.
-        p.rope(np.array(way), thick, 5, count=11, surface=WET, soft=0.22)
-        if down < 10:
-            a = np.arange(9) / 9 * 2 * np.pi
-            pool = np.column_stack((way[-1][0] + sign * 8 + np.cos(a) * p.rng.uniform(12, 20, 9), y + np.sin(a) * p.rng.uniform(15, 26, 9), np.full(9, 9.5)))
-            corners = np.vstack((pool, pool.mean(0) + (0, 0, 2.6)))
-            low, _ = p.strip(WET)
-            spots = np.column_stack(((corners[:, 0] + 90) / 200, low + ((corners[:, 1] - corners[:, 1].min()) % 14) / 200))
-            p.add(corners, [(k, (k + 1) % 9, 9) for k in range(9)], [spots[[k, (k + 1) % 9, 9]] for k in range(9)], shade=np.full(10, 0.6))
+    """When it is full it runs over the rim in three thick streams, down both long sides, and stands on the floor in a pool of two metres."""
+    for y, sign, wide in STREAMS:
+        way = [np.array((sign * 38.0, y, FULL + 0.6))]
+        for x in np.linspace(46, 76, 7) * sign:
+            on = on_stone(rock, (x, y + p.rng.uniform(-1.5, 1.5), 125), -UP)
+            if on is not None and on[2] > 70:
+                way.append(on)
+        for z in np.linspace(way[-1][2] - 9, 2, 8):
+            y += p.rng.uniform(-3.2, 3.2)
+            on = on_stone(rock, (sign * 100, y, z), -AHEAD * sign)
+            if on is not None:
+                way.append(on)
+        out = way[-1] + (sign * 14, 0, 0)
+        way.append(np.array((out[0], out[1], 1.0)))
+        # A STREAM IS FLAT: broad where it comes over the edge, narrower as it falls, broad again where it stands.
+        way = np.array(way)
+        far = np.linspace(0, 1, len(way))
+        broad = wide * np.interp(far, (0, 0.3, 0.75, 1), (1.35, 1.1, 0.75, 1.5)) * p.rng.uniform(0.85, 1.15, len(way))
+        rings = []
+        for k in range(len(way)):
+            along = unit(way[min(k + 1, len(way) - 1)] - way[max(k - 1, 0)])
+            off = unit(np.cross(along, LEFT) * sign)
+            rings.append([way[k] + LEFT * s * broad[k] * sign + off * up for s, up in ((-1, -1.6), (-0.62, 1.7), (0, 2.6), (0.62, 1.7), (1, -1.6))])
+        rings = np.array(rings)[:, ::-1]
+        n = len(rings)
+        low, tall = p.strip(WET)
+        down = [(np.linalg.norm(at - way[0]) / 200, low + (0.1 + 0.8 * j / 4) * min(tall, 2 * wide) / 200) for at in way for j in range(5)]
+        faces = [((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)) for i in range(n - 1) for j in range(4)]
+        a, b, c = rings[0, 0], rings[0, 1], rings[1, 1]
+        if np.cross(b - a, c - b) @ (UP + AHEAD * sign * 0.2) < 0:
+            faces = [f[::-1] for f in faces]
+        p.add(rings.reshape(-1, 3), [tuple(i * 5 + j for i, j in f) for f in faces], [[down[i * 5 + j] for i, j in f] for f in faces], shade=np.full(5 * n, 0.55))
+    pool(p, (88, -4), (78, 98), 61)
+    pool(p, (-84, -6), (52, 58), 62, 24)
 
 
 def blood_table():
     p, rock = Dark(501), blood_stone()
     p.stone(rock, 3700)
     # IRON FOR WRISTS AND ANKLES at the corners, worn bright inside, and a band that keeps the cracked end together.
-    p.girdle(rock, (0, -98, 84), LEFT, 9, 2.0, 10)
+    strap = [on_stone(rock, (sign * 100, -98, z), -AHEAD * sign) for sign, zs in ((-1, (74, 84, 92)), (1, (92, 84, 74))) for z in zs]
+    over = [on_stone(rock, (x, -98, 130), -UP) for x in (-44, -20, 6, 30, 46)]
+    way = np.array([*strap[:3], *over, *strap[3:]])
+    middle = np.array((0, -98, 84.0))
+    before = len(p.colours)
+    p.iron(way + 1.4 * np.array([unit((at - middle) * (1, 0, 1.6)) for at in way]), 9, 2.2, UP, 0.4, 16, 0.3)
+    for colour in p.colours[before:]:
+        colour[:, 1] *= 0.3
     for at, foot in (((47, 100, 98), (74, 112, 60)), ((-49, 97, 98), (-72, 92, 52)), ((48, -84, 98), (75, -92, 44)), ((-50, -78, 98), (-73, -70, 66))):
         side = np.sign(at[0])
         p.ring(np.array(at) + (side * 7, 0, 0.5), UP, 6.5, 1.8, 4, 8)

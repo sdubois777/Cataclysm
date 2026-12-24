@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 from altar_shapes import NOWHERE, stake
 from demon_parts import AHEAD, LEFT, UP, Block, Crack, Dark, Rock
-from field import Cone, noise
+from field import Tube, noise
 from war_parts import smooth_way, turn, unit
 
 MOST = 6000
@@ -150,23 +150,34 @@ EMBER = np.array((3.0, -4.0, 178.0))
 
 
 def horn(k):
-    """A curved horn of black stone in rings, split at its foot. Its zero is where it comes out of the floor; it leans toward -x of its own."""
-    _, _, high, thick, bend = HORNS[k]
+    """A curved, three-edged horn of black stone, thin lines of growth round it, split at its foot; the ember lights its inner side.
+
+    Its zero is where it comes out of the floor; it leans toward -x of its own."""
+    a, far, high, thick, bend = HORNS[k]
     rng = np.random.default_rng(640 + k)
-    rock = Rock((-bend - 34, -46, -34), (80, 46, high + 12), 1.9, 64 + k)
-    s = np.linspace(0, 1, 13)
+    rock = Rock((-bend - 34, -46, -34), (84, 46, high + 12), 1.9, 64 + k)
+    s = np.linspace(0, 1, 15)
     way = np.stack((40 * np.sin(np.pi * s**0.85) - bend * s**2.6, 7 * np.sin(4 * s + k), -26 + (high + 26) * (s - 0.10 * s**3) / 0.9), 1)
-    for i in range(12):
-        # EACH RING begins a little thicker than the one below it ended, as a horn's do.
-        a, b = thick * (1 - s[i]) ** 0.72 + 2.6, thick * (1 - s[i + 1]) ** 0.72 + 1.4
-        rock.field.add(Cone(way[i], way[i + 1], a * rng.uniform(1.10, 1.22), b * rng.uniform(0.84, 0.94)), 0.3)
-    for a in (40, 170, 285):
-        a = np.radians(a + 20 * k)
-        rock.add(Block((np.cos(a) * thick * 0.95, np.sin(a) * thick * 0.95, 6), (26, 22, 38), (-np.sin(a), np.cos(a), 0), 24, (0.6, 0.6), 5, 700 + 10 * k + int(a), 0.14))
-    rock.crack(Crack(way[4] + (0, 0, 6), (0.5, 0.3, 1), 3.2, 40, 9, 65 + k, 7))
+    wide = thick * (1 - s) ** 0.66 * (1 + 0.28 * np.exp(-s * 9)) + 1.1
+    rock.field.add(Tube(way, wide * 0.93), 0.3)
+    # THREE EDGES run up it and wind a little: they catch the light where a round horn would look like a hose.
+    for edge in (15, 128, 236):
+        b = np.radians(edge + 70 * s + 25 * k)
+        rock.field.add(Tube(way + (wide * 0.72)[:, None] * np.stack((np.cos(b), np.sin(b), 0 * b), 1), wide * 0.36 + 0.4), 2.2)
+    # THE LINES OF GROWTH are narrow cuts, closer to each other toward the foot, some of them deep.
+    x, y, z = (rock.points[..., i] for i in range(3))
+    level, up = z + 0.22 * x + 0.10 * y + 2.2 * noise(rock.points, 22, 66 + k), 8.0
+    while up < high * 0.86:
+        rock.field.d = (rock.field.d + min(rng.uniform(1.2, 3.4), 0.24 * thick * (1 - up / high) ** 0.66) * np.exp(-(((level - up) / 1.9) ** 2))).astype(np.float32)
+        up += rng.uniform(9, 17) * (1 + up / high)
+    for turned_ in (40, 170, 285):
+        b = np.radians(turned_ + 20 * k)
+        rock.add(Block((np.cos(b) * thick * 0.95, np.sin(b) * thick * 0.95, 6), (26, 22, 38), (-np.sin(b), np.cos(b), 0), 24, (0.6, 0.6), 5, 700 + 10 * k + int(b), 0.14))
+    rock.crack(Crack(way[4] + (0, 0, 6), (0.5, 0.3, 1), 4.2, 46, 10, 65 + k, 7))
     p = Dark(650 + k)
     p.sunk = False
-    p.stone(rock, 1650, heat=0.8)
+    foot = np.array((np.cos(np.radians(a)) * far, np.sin(np.radians(a)) * far, 0))
+    p.stone(rock, 1650, rough=0.7, ash=0.45, shone=((turn(EMBER - foot, UP, -a), 125, 0.85),))
     return p
 
 
@@ -186,7 +197,7 @@ def conduit(up=1.0, fall=0.0, burning=True):
         for k, (a, far, high, *_) in enumerate(HORNS):
             at = np.array((np.cos(np.radians(a)) * far, np.sin(np.radians(a)) * far, -(1 - up) * (high + 12)))
             # TURNED ABOUT ITS OWN FOOT: first outward, then to its place in the ring.
-            parts[f"horn{k + 1}"] = (horn(k), at + (0, 0, 20 if fall else 0), (0.0, fall * (1, 0.96, 1.02)[k], a + (9, -14, 11)[k] * (fall > 0)))
+            parts[f"horn{k + 1}"] = (horn(k), at + (0, 0, 20 if fall else 0), (0.0, fall * (1, 0.96, 0.95)[k], a + (9, -14, 11)[k] * (fall > 0)))
         if burning:
             parts["ember"] = (ember(), EMBER * (1, 1, up), NOWHERE)
         return parts

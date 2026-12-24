@@ -92,10 +92,11 @@ class Drum:
 class Crack:
     """A bent sheet through a stone, `wide` cm open. `where` is a place on it, `across` the way that is square to it; it ends `far` from `where`.
 
-    `coarse` makes the sheet's bends larger: a break through a stone of four metres has not the bumps of one through a small stone."""
+    `coarse` makes the sheet's bends larger: a break through a stone of four metres has not the bumps of one through a small stone. Nothing is cracked
+    above the height `top`."""
 
-    def __init__(self, where, across, wide=3.0, far=90.0, deep=13.0, seed=0, bend=7.0, coarse=1.0):
-        self.coarse = coarse
+    def __init__(self, where, across, wide=3.0, far=90.0, deep=13.0, seed=0, bend=7.0, coarse=1.0, top=1e9):
+        self.coarse, self.top = coarse, top
         self.where, self.across, self.wide, self.far, self.deep, self.seed, self.bend = np.asarray(where, float), unit(across), wide, far, deep, seed, bend
 
     def side(self, p):
@@ -106,7 +107,7 @@ class Crack:
         """How far a point is from the open crack's walls, less than 0 inside. It grows thinner toward its end, never the same twice."""
         away = np.linalg.norm(p - self.where, axis=-1) / self.far
         wide = self.wide * np.clip(1.15 - away, 0, 1) ** 0.6 * (1 + 0.45 * noise(p, 15, self.seed + 2))
-        return np.where(away < 1.15, np.abs(self.side(p)) - wide / 2, 9.0)
+        return np.where((away < 1.15) & (p[..., 2] < self.top), np.abs(self.side(p)) - wide / 2, 9.0)
 
 
 class Rock:
@@ -114,6 +115,8 @@ class Rock:
 
     def __init__(self, low, high, step=1.7, seed=0):
         self.field, self.seed, self.cracks, self.before = Field(low, high, step), seed, [], None
+        #: Carved places (where, how wide): they are neither chipped nor thinned as the rest of the stone is.
+        self.carved, self.eyes = [], []
         axes = [self.field.low[i] + step * np.arange(self.field.size[i]) for i in range(3)]
         self.points = np.stack(np.meshgrid(*axes, indexing="ij"), -1)
 
@@ -136,6 +139,7 @@ class Rock:
         """What lies on the given sides of cracks: (crack, 1 or -1) each. A new rock."""
         one = object.__new__(Rock)
         one.field, one.seed, one.cracks, one.points, one.before = object.__new__(Field), self.seed, [], self.points, None
+        one.carved, one.eyes = self.carved, self.eyes
         one.field.low, one.field.step, one.field.size, one.field.hung = self.field.low, self.field.step, self.field.size, []
         d = self.field.d
         for c, sign in sides:
@@ -237,7 +241,7 @@ class Dark(Pile):
             away = unit(x * one + y * two)
             low, up = (axis * (s * high / 2 + self.rng.uniform(-0.4, 0.4)) for s in (-1, 1))
             rings.append((on + low, on + up, on + up + away * thick, on + low + away * thick))
-        self.loft(np.array(rings), surface, None, own_sides=True, wear=(0.3, 0.8, 0.8, 0.8), closed=True)
+        self.loft(np.array(rings), surface, None, own_sides=True, wear=(0.1, 0.35, 0.35, 0.35), closed=True)
 
     # what burns -------------------------------------------------------------------------------------------------
 
@@ -271,10 +275,10 @@ class Dark(Pile):
 
     # stone ------------------------------------------------------------------------------------------------------
 
-    def stone(self, rock, most, rough=1.0, chips=9.0, heat=1.0, ash=1.0, inside=0.0, surface="stone"):
+    def stone(self, rock, most, rough=1.0, chips=9.0, heat=1.0, ash=1.0, inside=0.0, surface="stone", shone=(), pale=0.0):
         """A rock as at most `most` triangles in the stone's picture; the walls of its cracks wear the coals'. Only Blender can do this.
 
-        `inside`: how much the broken faces of a `piece` still burn."""
+        `inside`: how much the broken faces of a `piece` still burn. `shone`: where coals lie and how far their light reaches on this stone. `pale`: lighter (more than 0) or sootier than other stone."""
         import blender_kit as kit
 
         bpy = kit.bpy
@@ -285,17 +289,24 @@ class Dark(Pile):
         big, gap = shards(corners, chips * 2.4, rock.seed + 41)
         small, near = shards(corners, chips, rock.seed + 42)
         calm = np.clip(1 - hot * 3, 0.15, 1)
-        off = 1.7 * big + 1.0 * small - 0.9 * np.exp(-gap / 0.9) - 0.4 * np.exp(-near / 0.6) + 0.5 * (ridges(corners, 6, rock.seed + 43, 2) - 0.6)
+        # NOT ALL EDGES ARE EQUALLY SHARP: here a big calm face, beside it a place full of small splinters.
+        torn = np.clip(0.75 + 1.5 * noise(corners, 34, rock.seed + 46), 0.12, 1.7)
+        off = (0.6 + 0.8 * torn) * big + torn * (1.3 * small - 0.6 * np.exp(-near / 0.6)) - 0.9 * np.exp(-gap / 0.9) + 0.5 * (ridges(corners, 6, rock.seed + 43, 2) - 0.6)
+        care = np.zeros(len(corners))
+        for at, wide in rock.carved:
+            care = np.maximum(care, np.clip(1.5 - 1.5 * np.linalg.norm(corners - at, axis=1) / wide, 0, 1))
+        off = off * (1 - 0.85 * care)
         thing = kit.new_mesh("stone", corners + away * (rough * calm * off)[:, None], faces)
         bpy.context.view_layer.objects.active = thing
         thing.select_set(True)
         group = thing.vertex_groups.new(name="thin")
         # THE WEIGHT SAYS HOW MUCH MAY GO: all of it where the stone is cold, less at the walls of a crack.
+        keep = np.maximum(hot, 0.9 * care)
         for level in range(4):
-            group.add(np.flatnonzero(hot > level * 0.2 if level else hot >= 0).tolist(), 1 - level * 0.3, "REPLACE")
+            group.add(np.flatnonzero(keep > level * 0.2 if level else keep >= 0).tolist(), 1 - level * 0.3, "REPLACE")
         change = thing.modifiers.new("fewer", "DECIMATE")
         change.ratio, change.use_collapse_triangulate = most / (2 * len(faces)), True
-        if (hot > 0.2).any():
+        if (keep > 0.2).any():
             change.vertex_group, change.vertex_group_factor = "thin", 0.6
         bpy.ops.object.modifier_apply(modifier=change.name)
         thing.data.validate()
@@ -310,7 +321,9 @@ class Dark(Pile):
         hot = self.heat_of(rock, corners, away, inside) * heat
         burns = hot[faces].mean(1) > 0.10
         places = np.empty((len(faces), 3, 2))
-        for own, name in ((burns, "coal"), (~burns, surface)):
+        light = self.light_on(corners, away, shone)
+        lit = ~burns & (light[faces].mean(1) > 0.04) & (surface == "stone")
+        for own, name in ((burns, "coal"), (lit, "lit"), (~burns & ~lit, surface)):
             if own.any():
                 low, high = STRIPS[name]
                 places[own] = kit.laid(corners, faces[own], uv[own], (0.0, low + EDGE, 1.0, high - low - 2 * EDGE), 1 / CM, SIZE)
@@ -318,15 +331,28 @@ class Dark(Pile):
         # EDGES ARE RUBBED LIGHT where little stone lies behind them; ash and dust lie on what looks up.
         edge = np.clip(1.25 + rock.field.at(corners - away * 5.0) / 4.0, 0, 1) * np.clip(open_ * 1.6 - 0.6, 0, 1)
         dust = np.clip(away[:, 2] * 1.3 - 0.25, 0, 1) * np.clip(0.75 + 0.7 * noise(corners, 21, rock.seed + 44), 0, 1)
-        shade = np.clip(0.12 + 0.42 * open_ + 0.42 * ash * dust + 0.10 * noise(corners, 30, rock.seed + 45), 0, 1)
+        shade = np.clip(0.12 + pale + 0.42 * open_ + 0.42 * ash * dust + 0.10 * noise(corners, 30, rock.seed + 45), 0, 1)
         first = len(self.faces)
         self.add(corners, [tuple(f) for f in faces], places, shade=shade, burn=np.where(hot > 0.02, hot, 0))
         for k, face in enumerate(faces, first):
             self.colours[k][:, 1] = edge[face]
+            if lit[k - first] or (surface != "stone" and light[face].max() > 0.02):
+                self.colours[k][:, 3] = 1 - light[face]
         return self
 
     #: Whether what lies under the floor is left out. A piece that is turned over later needs all its sides.
     sunk = True
+
+    @staticmethod
+    def light_on(corners, away, shone):
+        """How much light of the coals at `shone` (place, reach, strength) falls on each corner: more the nearer it is and the more it looks at them."""
+        out = np.zeros(len(corners))
+        for at, reach, strong in shone:
+            way = np.asarray(at, float) - corners
+            far = np.linalg.norm(way, axis=1)
+            faces_it = np.clip((away * way).sum(1) / np.maximum(far, 1e-6) + 0.12, 0, 1)
+            out = np.maximum(out, strong * np.clip(1 - far / reach, 0, 1) ** 1.4 * faces_it)
+        return np.clip(out, 0, 1)
 
     def heat_of(self, rock, corners, away, inside):
         """How hot a place on a stone is: the walls of its cracks, hottest at the bottom, uneven along their way."""
