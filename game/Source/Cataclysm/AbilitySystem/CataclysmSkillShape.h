@@ -1561,7 +1561,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * owner's report: "Grapple doesn't let you move past enemies"). The generator refuses it on anything but a charge.
 	 *
 	 * BESIDE `Requires=Target` THE RUN GOES ON PAST ITS ENEMY to the full range along the same line, and the enemy is
-	 * carried along by the row's Drag: Nail Down, 2026-12-23 (`UCataclysmMovementSkill::EnemyItRunsOnWith`).
+	 * carried along by the row's Drag: Nail Down, 2026-12-23 (`UCataclysmMovementSkill::EnemyItRunsOnWith`). BESIDE A
+	 * Drag AND A MaxTargets, with nothing required, the run to the aim carries on whom it reaches first: Cavalry Charge.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bPassesThroughEnemies = false;

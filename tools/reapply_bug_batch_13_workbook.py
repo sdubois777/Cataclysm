@@ -1,5 +1,5 @@
 """Bug batch 13 in the workbook, 2026-12-23: Unbroken's bonus falls while its holder moves (issue #1171), The Reaper
-warns of each blow, and five movement skills do what their texts say. `docs/DECISIONS.md` has an entry for each.
+warns of each blow, and six movement skills do what their texts say. `docs/DECISIONS.md` has an entry for each.
 
     python tools/reapply_bug_batch_13_workbook.py            # write, then run tools/generate_datatables.py
     python tools/reapply_bug_batch_13_workbook.py --check    # say what would change, write nothing
@@ -15,7 +15,8 @@ WHAT IT WRITES:
   that was fled burns. Its words stay.
 - WEAPON SKILLS, `MaxTargets=1` for Lunge and Emberhaul, whose words name the first enemy, and the mana cost that
   `tools/skill_costs.py` gives a move striking one enemy: 14 and 17, from 17 and 19.
-- WEAPON SKILLS, `PassesThroughEnemies=1` for Nail Down, which carries its enemy to the end of the run. Its words stay.
+- WEAPON SKILLS, `PassesThroughEnemies=1` for Nail Down and Cavalry Charge, which carry their enemy to the end of the run.
+  Their words stay.
 - WEAPON SKILLS, the words of Grapple, which name the strike on its way.
 - DUNGEON MODIFIERS, the words of The Reaper: his scythe is raised over a marked half circle before each blow.
 
@@ -71,6 +72,10 @@ CELLS = (
      "ForcedMovementDuration=3",
      "Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; Burn=1; Requires=Target; "
      "ForcedMovement=Pin, Drag; ForcedMovementDuration=3"),
+    ("Weapon Skills", "Skill Name", "Cavalry Charge", "Shape Params",
+     "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3",
+     "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; "
+     "SetsOffTrapsWithin=3"),
     ("Weapon Skills", "Skill Name", "Grapple", "Skill Description",
      "Fire a grappling bolt at a location within 14 meters and pull yourself there, leaving a trip mine at your departure "
      "point.",

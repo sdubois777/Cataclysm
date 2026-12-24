@@ -12307,8 +12307,18 @@ AActor* UCataclysmMovementSkill::EnemyItRunsOnWith(const FVector& Start) const
 		return nullptr;
 	}
 	AActor* const Reached = RequiredEnemyFrom(Start);
-	return CanBeRelocatedByARow(Reached) && !UCataclysmSkillEffects::RefusesToBeMoved(Avatar(), Reached) ? Reached
-																										  : nullptr;
+	return MayBeCarriedOn(Reached) ? Reached : nullptr;
+}
+
+bool UCataclysmMovementSkill::MayBeCarriedOn(const AActor* Reached) const
+{
+	return CanBeRelocatedByARow(Reached) && !UCataclysmSkillEffects::RefusesToBeMoved(Avatar(), Reached);
+}
+
+bool UCataclysmMovementSkill::CarriesOnWhomItReachesFirst() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies && Params.MaxTargets > 0
+		&& ForcedMovementNames(TEXT("Drag")) && !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"));
 }
 
 void UCataclysmMovementSkill::ActivateAbility(
@@ -12666,7 +12676,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	FVector End = ConditionalDestination(Start);
 	// AND WHOM IT CARRIES ON WITH TO THE END OF THE RUN, asked once for the use, while that enemy still stands where it
 	// stood (Nail Down, 2026-12-23).
-	AActor* const RunsOnWith = EnemyItRunsOnWith(Start);
+	AActor* RunsOnWith = EnemyItRunsOnWith(Start);
 
 	// RECOIL DASH LAUNCHED FORWARD (WAR-2HXB-M-5, 2026-12-12): asked once for the use. It sends a backward move to the
 	// aim (`ConditionalDestination`, above), passes the move through enemy bodies with no line hit, and strikes a
@@ -12911,6 +12921,28 @@ void UCataclysmMovementSkill::ActivateAbility(
 		Hooked = SteppedBehind ? SteppedBehind : EnemyHookedFrom(Start);
 	}
 
+	// AND WHOM A CHARGE TO THE AIM CARRIES ON WITH (Cavalry Charge, 2026-12-23), here because the end of its run is final: the
+	// first it reaches, and as many more as its row strikes. ONE OF THEM THAT NOTHING MAY DRAG, and the run passes no body and
+	// stops at the first, as every charge without the key does.
+	bool bStopsAtWhomItReaches = false;
+	if (CarriesOnWhomItReachesFirst())
+	{
+		for (AActor* Reached : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Self, Start, End, ScaledRadiusCm(),
+																	   Params.MaxTargets))
+		{
+			if (!MayBeCarriedOn(Reached))
+			{
+				RunsOnWith = nullptr;
+				bStopsAtWhomItReaches = true;
+				break;
+			}
+			if (!RunsOnWith)
+			{
+				RunsOnWith = Reached;
+			}
+		}
+	}
+
 	// WHO THE ARRIVAL STRIKES, on the line or round the ends from `Start` to `End`, and the allies it reaches. Asked
 	// here, before the move, and again after it only when a wall stopped the move short of `End` (2026-12-21, below).
 	TArray<AActor*> Targets;
@@ -13085,8 +13117,10 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// was aimed; Reel, Retch Rush and Severing Rush state it for the same reason. The line is struck as before: the
 	// targets above were found along the whole line from `Start` to `End`, before the move.
 	//
-	// BUT A CHARGE SENT AT AN ENEMY PASSES ONLY WHEN IT RUNS ON WITH IT: one that nothing may drag stops it (Nail Down).
+	// BUT A CHARGE SENT AT AN ENEMY PASSES ONLY WHEN IT RUNS ON WITH IT: one that nothing may drag stops it (Nail Down). And
+	// so for one that carries on whom it reaches first (Cavalry Charge).
 	const bool bRowPasses = Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies
+		&& !bStopsAtWhomItReaches
 		&& (RunsOnWith || (!RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"))));
 	const bool bHollowStep = bRowPasses || PassesThroughEnemies();
 	// AND A MOVE A ROW LAUNCHES FORWARD THROUGH ENEMIES PASSES THE SAME WAY (WAR-2HXB-M-5, 2026-12-12), but gains no

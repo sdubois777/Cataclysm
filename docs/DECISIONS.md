@@ -12,7 +12,7 @@ thrall, and a floor that asks for its destruction could no longer be finished by
 
 ---
 
-## 2026-12-23 — Five movement skills do what their texts say
+## 2026-12-23 — Six movement skills do what their texts say
 
 **SAID FIRST.** Nobody has played any of it, and no Unreal test of it had run when this was written.
 
@@ -26,8 +26,12 @@ code:
 - **Nail Down carries its enemy to the end of the run.** It stopped at the enemy, so there was nothing to carry. The run now goes on along the same line to its
   full 12 meters, or to the wall that stops it, and the one enemy is taken along and nailed there. It is a drag as Reel's is: a second move of the same enemy
   within 5 seconds takes it half as far. Enemies further along are passed and not struck. A boss, and an enemy that cannot be moved, stops the run as before and
-  is nailed where it stands. This amends "stop at their enemy | unchanged (ruled)" of 2026-12-02 for this one skill. Its vault (DEM-SPR-M-3) stays a leap onto
-  the enemy.
+  is nailed where it stands. This amends "stop at their enemy | unchanged (ruled)" of 2026-12-02 for this skill and the next. Its vault (DEM-SPR-M-3) stays a
+  leap onto the enemy.
+- **Cavalry Charge carries the first enemy in its path to the end of the run**, by the same rule: "impaling the first enemy in your path and carrying them with
+  you". It runs its whole way to the aim, 8 meters at most. Enemies further along are passed and not struck; a boss, and an enemy that cannot be moved, stops the
+  run. The slam and the traps within 3 meters go off at the end, centred on the carried enemy. With nobody in its path it runs as before. Its enchantment that
+  impales three (WAR-SPR-M-3) carries all three, and one of the three that cannot be moved stops the run.
 - **Grapple's text names its strike**: "...pull yourself there, striking every enemy on your way and leaving a trip mine at your departure point."
 - **Foul Wake burns only the ground that was fled** (`GroundAtStartOnly=1`, a new key). Ashwalk's text names both points and keeps both.
 
@@ -59,7 +63,7 @@ coordinating session:
 
 "Slip backward 8 meters and leave your curse behind you." The row had no `Backward=1`, so the player went toward the aim. It has it now, as Recoil Dash
 does; the words stay. The burning ground and the after-image of its enchantment (DEM-WND-M-1) lie where the player started. **AMENDED the same day** by
-the entry on five movement skills above: the ground where the player arrives does not burn.
+the entry on six movement skills above: the ground where the player arrives does not burn.
 
 ---
 

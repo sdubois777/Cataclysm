@@ -254,10 +254,13 @@ ROWS: tuple[WarRow, ...] = (
     # carrying them with you. On arrival, slam them into the ground -- any active trap within 3 meters of the landing
     # point is immediately triggered centered on the slammed enemy." The impaling and the carrying are Nail Down's: a
     # charge capped at one target that drags it to where the charge stops. A charge that arrives at once, which is
-    # what W11 is heard on. Reading 11: skill traps only, through the existing set-off.
+    # what W11 is heard on. Reading 11: skill traps only, through the existing set-off. AND IT RUNS ON PAST THE ENEMY WITH
+    # IT since 2026-12-23 (`PassesThroughEnemies=1`, docs/DECISIONS.md); the cell before it is `replaces`.
     WarRow("Spear", "Movement", "Movement",
-           "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3",
-           needs=("W11",)),
+           "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; "
+           "SetsOffTrapsWithin=3",
+           needs=("W11",),
+           replaces="Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3"),
     # HAYMAKER: "deals massive damage to a single target and knocks them back 4 meters. If the target hits a wall or
     # obstacle they take an additional 100% weapon damage from the impact." The Demonic Fist's Searing Hook's cone and
     # cap, with the impact.

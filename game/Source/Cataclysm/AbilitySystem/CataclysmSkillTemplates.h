@@ -5529,6 +5529,16 @@ public:
 	 */
 	AActor* EnemyItRunsOnWith(const FVector& Start) const;
 
+	/** Whether a charge may carry `Reached` on with it: anything but a Boss, what nothing moves, and what refuses it. */
+	bool MayBeCarriedOn(const AActor* Reached) const;
+
+	/**
+	 * Whether this is a charge to the AIM that carries on whom it reaches first: `PassesThroughEnemies=1`, a `Drag`, a stated
+	 * `MaxTargets` and nothing it requires. "Impaling the first enemy in your path and carrying them with you" (Cavalry
+	 * Charge, ruled 2026-12-23). Reel, which states no number, carries everybody it strikes and is none of these.
+	 */
+	bool CarriesOnWhomItReachesFirst() const;
+
 	/**
 	 * The enemy this use is aimed AT, from `Start`: the aimed point lies within its body, some of its body is within the
 	 * skill's range, and the user sees it. Null for a use aimed at the ground or at a wall. For Whip Swing's stun, "If hooked

@@ -686,6 +686,110 @@ bool FCataclysmNailDownRunsOnTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCavalryChargeRunsOnTest,
+	"Cataclysm.MoveStoppedByAWall.CavalryChargeCarriesTheFirstEnemyInItsPathToTheAimAndABossStopsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Sprint forward at high speed for up to 8 meters, impaling the first enemy in your path and carrying them with you." THE
+ * ROW'S OWN CELL, aimed 8 m along. Its first enemy stands 3 m along and another 4 m along, on the same line.
+ *
+ * The user ends 8 m along, the first enemy lies at their feet past the other, which was neither struck nor moved, and the
+ * traps are asked for round the carried enemy. WITH THE WALL, whose near face is 6 m along, both stop there. A BOSS stops the
+ * run and stays. WITH NOBODY IN ITS PATH it runs the 8 m, and the traps are asked for where it ends. CONTROL: the cell
+ * without `PassesThroughEnemies=1` stops at the first enemy, as the row did until 2026-12-23.
+ */
+bool FCataclysmCavalryChargeRunsOnTest::RunTest(const FString&)
+{
+	using namespace CataclysmMovesAtAWallTest;
+
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FCataclysmWeaponSkillRow* Row =
+		Skills ? Skills->FindRow<FCataclysmWeaponSkillRow>(TEXT("War_Spear_Movement"), TEXT("Cavalry Charge")) : nullptr;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: Cavalry Charge's row"), Row) || !TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	enum class ECase : uint8 { Open, Wall, Boss, Nobody, WithoutTheKey };
+	int32 Lane = 0;
+	for (const ECase Case : {ECase::Open, ECase::Wall, ECase::Boss, ECase::Nobody, ECase::WithoutTheKey})
+	{
+		const FVector Origin(0.0f, LaneApart * Lane++, 0.0f);
+		// NOBODY IN ITS PATH: both stand 4 m to the side of it.
+		const float Aside = Case == ECase::Nobody ? 4.0f * M : 0.0f;
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(3.0f * M, Aside, 0.0f));
+		ACataclysmEnemyCharacter* Beyond = EnemyAt(World, Origin + FVector(4.0f * M, Aside, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and two enemies"), User && First && Beyond)
+			|| (Case == ECase::Wall && !TestNotNull(TEXT("set-up: the wall"), WallIn(World, Origin))))
+		{
+			return false;
+		}
+		if (Case == ECase::Boss)
+		{
+			First->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+			if (!TestTrue(TEXT("set-up: the first is a Boss"), First->IsBoss()))
+			{
+				return false;
+			}
+		}
+		const FString Cell = Case == ECase::WithoutTheKey
+			? Row->ShapeParams.Replace(TEXT("PassesThroughEnemies=1; "), TEXT(""))
+			: Row->ShapeParams;
+		UCataclysmMovementSkill* Skill = Grant(User, *Cell, TEXT("Cavalry Charge"));
+		if (!TestTrue(TEXT("set-up: Cavalry Charge is used"),
+					  UseAimedAt(User, Skill, Origin + FVector(8.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		const float UserAlong = Along(User, Origin);
+		const float FirstAlong = Along(First, Origin);
+		const float Touching = User->GetSimpleCollisionRadius() + First->GetSimpleCollisionRadius();
+		AddInfo(FString::Printf(TEXT("case %d: the user ends %.1f cm along and the enemy %.1f; it lost %.1f, the other %.1f"),
+								static_cast<int32>(Case), UserAlong, FirstAlong, LostBy(First), LostBy(Beyond)));
+		TestEqual(TEXT("THE ONE BEYOND IS NOT STRUCK"), LostBy(Beyond), 0.0f);
+		TestEqual(TEXT("nor moved"), Along(Beyond, Origin), 4.0f * M, 1.0f);
+		if (Case != ECase::Nobody)
+		{
+			TestEqual(TEXT("THE TRAPS ARE ASKED FOR ROUND THE FIRST ENEMY, WHERE IT LIES"),
+					  static_cast<float>(FVector::Dist2D(Skill->TrapSetOffCentre, First->GetActorLocation())), 0.0f, 1.0f);
+		}
+		switch (Case)
+		{
+		case ECase::Open:
+			TestTrue(TEXT("the first is struck"), LostBy(First) > 0.0f);
+			TestEqual(TEXT("THE USER RUNS THE FULL 8 M. If not, DT_WeaponSkills may be older than the CSV"), UserAlong,
+					  8.0f * M, 10.0f);
+			TestTrue(TEXT("AND THE FIRST LIES AT THEIR FEET, PAST THE OTHER"),
+					 FirstAlong > 4.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+			break;
+		case ECase::Wall:
+			TestTrue(TEXT("THE WALL STOPS THE USER"), StoppedAtTheWall(UserAlong));
+			TestTrue(TEXT("and the first was carried on from where it stood"), FirstAlong > 3.5f * M);
+			break;
+		case ECase::Boss:
+			TestTrue(TEXT("A BOSS STOPS THE USER"), UserAlong < 3.0f * M);
+			TestEqual(TEXT("AND STAYS WHERE IT STOOD"), FirstAlong, 3.0f * M, 10.0f);
+			break;
+		case ECase::Nobody:
+			TestEqual(TEXT("with nobody in its path the user runs the 8 m"), UserAlong, 8.0f * M, 10.0f);
+			TestEqual(TEXT("and the traps are asked for where they end"),
+					  static_cast<float>(FVector::Dist2D(Skill->TrapSetOffCentre, User->GetActorLocation())), 0.0f, 1.0f);
+			TestEqual(TEXT("and nobody is struck"), LostBy(First), 0.0f);
+			break;
+		case ECase::WithoutTheKey:
+			TestTrue(TEXT("control: without the key the user stops at the first enemy"), UserAlong < 3.0f * M);
+			TestEqual(TEXT("control: which is where it stood"), FirstAlong, 3.0f * M, 10.0f);
+			break;
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstEnemyInThePathTest,
 	"Cataclysm.MoveStoppedByAWall.LungeAndEmberhaulStrikeTheFirstEnemyInTheirPathAndNotTheOneBehindIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

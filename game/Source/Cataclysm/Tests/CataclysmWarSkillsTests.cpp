@@ -200,7 +200,7 @@ namespace CataclysmWarSkillsTest
 	 * `BattleRageCell` above is compared, because these tests read the cell and not the DataTable asset.
 	 */
 	const TCHAR* const CavalryChargeCell =
-		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
+		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
 	const TCHAR* const HaymakerCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100");
 	const TCHAR* const SunderingThrowCell =
 		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=1800; LandsAtAim=1; GroundRadius=2; GroundDuration=5; "
