@@ -31,6 +31,7 @@ namespace CataclysmEveryLookIsSeenTest
 		/** The end of the names it is for: a whole row's name, or what several end with. */
 		const TCHAR* Row;
 		EMoment Moment;
+		const TCHAR* MomentsName;
 		const TCHAR* Why;
 	};
 
@@ -38,35 +39,37 @@ namespace CataclysmEveryLookIsSeenTest
 	const TCHAR* const Tree = TEXT("only a node of a class tree asks for it");
 	const TCHAR* const AnyRow = TEXT("");
 
+#define CATACLYSM_NOT_REACHED(Row, Moment, Why) FNotReached{Row, EMoment::Moment, TEXT(#Moment), Why}
 	const FNotReached NotReachedHere[] = {
 		// WHAT AN ENCHANTMENT ADDS, whatever skill has a look for it.
-		{AnyRow, EMoment::Crossed, Enchantment},
-		{AnyRow, EMoment::Step, Enchantment},
-		{AnyRow, EMoment::Fester, Enchantment},
-		{AnyRow, EMoment::Round, Enchantment},
-		{AnyRow, EMoment::Wave, Enchantment},
-		{AnyRow, EMoment::Back, Enchantment},
-		{AnyRow, EMoment::LeftBehind, Enchantment},
-		{AnyRow, EMoment::AtAPlace, Enchantment},
-		{AnyRow, EMoment::HeldOn, Enchantment},
-		{AnyRow, EMoment::Answers, Enchantment},
+		CATACLYSM_NOT_REACHED(AnyRow, Crossed, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, Step, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, Fester, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, Round, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, Wave, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, Back, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, LeftBehind, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, AtAPlace, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, HeldOn, Enchantment),
+		CATACLYSM_NOT_REACHED(AnyRow, Answers, Enchantment),
 		// WHAT NEEDS MORE THAN ENEMIES ON AN EMPTY FLOOR.
-		{AnyRow, EMoment::OnHeavyArmour, TEXT("only an enemy in heavy armor shows it")},
-		{AnyRow, EMoment::AtTheWall, TEXT("only a wall in the way shows it")},
-		{AnyRow, EMoment::Blocked, TEXT("only a blocked blow shows it")},
-		{AnyRow, EMoment::Stuck, TEXT("only a shot that a raised wall stops shows it")},
+		CATACLYSM_NOT_REACHED(AnyRow, OnHeavyArmour, TEXT("only an enemy in heavy armor shows it")),
+		CATACLYSM_NOT_REACHED(AnyRow, AtTheWall, TEXT("only a wall in the way shows it")),
+		CATACLYSM_NOT_REACHED(AnyRow, Blocked, TEXT("only a blocked blow shows it")),
+		CATACLYSM_NOT_REACHED(AnyRow, Stuck, TEXT("only a shot that a raised wall stops shows it")),
 		// ROWS OF ANY STRIKE, which belong to no skill.
-		{TEXT("_AnyStrike"), EMoment::HalfRound, Enchantment},
-		{TEXT("_AnyStrike"), EMoment::AllRound, Enchantment},
-		{TEXT("_AnyStrike"), EMoment::StruckAgain, Enchantment},
-		{TEXT("_AnyStrike"), EMoment::Phantom, Enchantment},
-		{TEXT("_AnyStrike"), EMoment::Blast, Enchantment},
-		{TEXT("_AnyStrike"), EMoment::FireLeaps, Enchantment},
-		{TEXT("_AnyStrike"), EMoment::Mad, TEXT("only madness asks for it")},
+		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), HalfRound, Enchantment),
+		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), AllRound, Enchantment),
+		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), StruckAgain, Enchantment),
+		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), Phantom, Enchantment),
+		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), Blast, Enchantment),
+		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), FireLeaps, Enchantment),
+		CATACLYSM_NOT_REACHED(TEXT("_AnyStrike"), Mad, TEXT("only madness asks for it")),
 		// WHAT TRAPS AND GADGETS DO THAT CARRY MORE THAN A SKILL.
-		{TEXT("_Device"), EMoment::DeviceBursts, Tree},
-		{TEXT("_Device"), EMoment::DeviceHolds, Tree},
+		CATACLYSM_NOT_REACHED(TEXT("_Device"), DeviceBursts, Tree),
+		CATACLYSM_NOT_REACHED(TEXT("_Device"), DeviceHolds, Tree),
 	};
+#undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
 	constexpr EMoment LastMoment = EMoment::ReachesOut;
@@ -282,6 +285,7 @@ namespace CataclysmEveryLookIsSeenTest
 			return Entry.Moment == Look.Value && Look.Key.ToString().EndsWith(Entry.Row);
 		};
 		int32 Shown = 0;
+		TArray<FString> Excused;
 		for (const TPair<FName, EMoment>& Look : Due)
 		{
 			if (Seen.Contains(Look))
@@ -289,7 +293,11 @@ namespace CataclysmEveryLookIsSeenTest
 				++Shown;
 				continue;
 			}
-			if (!MakeArrayView(NotReachedHere).ContainsByPredicate([&](const FNotReached& Entry) { return IsFor(Entry, Look); }))
+			if (const FNotReached* const Entry = MakeArrayView(NotReachedHere).FindByPredicate([&](const FNotReached& One) { return IsFor(One, Look); }))
+			{
+				Excused.Add(FString::Printf(TEXT("%s %s (%s)"), *Look.Key.ToString(), Entry->MomentsName, Entry->Why));
+			}
+			else
 			{
 				Test.AddError(FString::Printf(TEXT("%s HAS A LOOK THAT NO USE ASKED FOR: moment %d of ECataclysmVisualMoment, counted from 0"),
 											  *Look.Key.ToString(), static_cast<int32>(Look.Value)));
@@ -299,9 +307,11 @@ namespace CataclysmEveryLookIsSeenTest
 		{
 			const TArray<TPair<FName, EMoment>> Its = Due.FilterByPredicate([&](const TPair<FName, EMoment>& Look) { return IsFor(Entry, Look); });
 			const bool bAllSeen = !Its.IsEmpty() && !Its.ContainsByPredicate([&](const TPair<FName, EMoment>& Look) { return !Seen.Contains(Look); });
-			Test.TestFalse(*FString::Printf(TEXT("the list of what is not reached names '%s' at moment %d (%s), and every use asked for it"), Entry.Row,
-											static_cast<int32>(Entry.Moment), Entry.Why), bAllSeen);
+			Test.TestFalse(*FString::Printf(TEXT("the list of what is not reached names '%s' at moment %s (%s), and a use asked for each of them"), Entry.Row,
+											Entry.MomentsName, Entry.Why), bAllSeen);
 		}
+		// NAMED, BECAUSE ONE WHOSE MOMENT ORDINARY USES ASK FOR AS WELL COULD STAND HERE UNSEEN. A reader decides which of them needs a use of its own.
+		Test.AddInfo(FString::Printf(TEXT("%s, excused by the list alone, %d: %s"), *Type, Excused.Num(), *FString::Join(Excused, TEXT("; "))));
 		Test.AddInfo(FString::Printf(TEXT("%s: %d skills used, %d looks, %d of them asked for."), *Type, Used, Due.Num(), Shown));
 		return Test.TestTrue(TEXT("control: most of the looks were asked for"), Used >= 5 && Shown * 2 > Due.Num());
 	}

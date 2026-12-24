@@ -11,14 +11,14 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "Tests"
 LIST = TESTS / "CataclysmEveryLookIsSeenTests.cpp"
-ENTRY = re.compile(r'^\t\t\{(?:AnyRow|TEXT\("\w+"\)), EMoment::(\w+), (?:\w+|TEXT\("[^"]+"\))\},', re.MULTILINE)
+ENTRY = re.compile(r'^\t\tCATACLYSM_NOT_REACHED\((?:AnyRow|TEXT\("\w+"\)), (\w+), (?:\w+|TEXT\("[^"]+"\))\),', re.MULTILINE)
 
 
 def _left_out() -> list[str]:
     text = LIST.read_text(encoding="utf-8-sig")
     block = text[text.index("NotReachedHere[] = {") : text.index("/** The last moment there is.")]
     moments = ENTRY.findall(block)
-    assert len(moments) == block.count("EMoment::"), "an entry of the list is written in a way this test does not read"
+    assert len(moments) == block.count("CATACLYSM_NOT_REACHED(") + block.count("{", block.index("{") + 1), "an entry of the list is written in a way this test does not read"
     return moments
 
 
