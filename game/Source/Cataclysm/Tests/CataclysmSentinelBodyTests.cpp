@@ -332,13 +332,17 @@ bool FCataclysmSentinelBodyHeldTest::RunTest(const FString&)
 	const auto Played = [Sentinel]() { return GetNameSafe(Sentinel->LastPlayedAnimation); };
 
 	Sentinel->UpdateLoopingAnimation();
+	const FTransform Stood = Sentinel->GetMesh()->GetRelativeTransform();
 	if (!TestTrue(TEXT("set-up: it is stunned"), UCataclysmSkillEffects::ApplyStun(Other, Sentinel, 1.0f, 0.0f, /*bStunIsDesigned=*/true)))
 	{
 		return false;
 	}
 	Sentinel->UpdateLoopingAnimation();
 	TestEqual(TEXT("**IT GOES DOWN, AND STAYS**"), Played() + TEXT(" ") + Loops(), FString(TEXT("Sentinel_Stun Sentinel_Stunned")));
-	Pass(World, Sentinel, 1.2f);
+	Pass(World, Sentinel, 0.5f);
+	TestTrue(TEXT("**NOTHING ELSE STOPS IT OR LEANS IT**, as a body with no movement for it is"), Sentinel->GetMesh()->GlobalAnimRateScale == 1.0f
+			 && Sentinel->GetMesh()->GetRelativeTransform().Equals(Stood, 0.001));
+	Pass(World, Sentinel, 0.7f);
 	TestFalse(TEXT("set-up: the stun is over"), UCataclysmSkillEffects::IsStunned(Sentinel));
 	TestEqual(TEXT("**THEN IT STANDS AGAIN**"), Loops(), FString(TEXT("Sentinel_Wait")));
 

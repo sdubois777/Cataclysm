@@ -1896,12 +1896,13 @@ bool FCataclysmSaveRunFileWithoutATrapStandingForEach::RunTest(const FString&)
 }
 
 /**
- * A RUN FILE WRITTEN BEFORE A MACHINE'S PIN, A BOLTED ATTACK'S PIN AND DAMAGE OVER TIME AND THE WAY A WIRE LIES WERE SAVED
- * STILL LOADS, with none of the four. The keys came on 2026-12-23 (Ballista and Gut Wire), after version 23 files were written without them.
+ * A RUN FILE WRITTEN BEFORE A MACHINE'S PIN, A BOLTED ATTACK'S PIN AND DAMAGE OVER TIME, THE WAY A WIRE LIES AND WHETHER A
+ * TRAP IS WORN WERE SAVED STILL LOADS, with none of the six. The keys came on 2026-12-23 (Ballista, Gut Wire, Snare Line),
+ * after version 23 files were written without them.
  * `FCataclysmSaveApply::MinionInto` then takes the first from the skill's row and the last from the way the player faces, as
  * `Cataclysm.WarFollowsItsText.` and `Cataclysm.SaveLoad.` test.
  *
- * Built as the test above builds its older file: from the committed one, with the four keys taken out.
+ * Built as the test above builds its older file: from the committed one, with the six keys taken out.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutPinsAndFacing,
 	"Cataclysm.SaveRecords.ARunFileWithoutAMachinesPinsAndAWiresDirectionStillLoads",
@@ -1910,7 +1911,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutPinsAndFacing,
 bool FCataclysmSaveRunFileWithoutPinsAndFacing::RunTest(const FString&)
 {
 	const TCHAR* const Keys[] = {TEXT("PinSecondsItsBlowsLay"), TEXT("BoltedAttackPins"),
-								 TEXT("BoltedAttackDamageOverTime"), TEXT("SkillTrapFacing")};
+								 TEXT("BoltedAttackDamageOverTime"), TEXT("SkillTrapFacing"),
+								 TEXT("SkillTrapWornRearmSeconds"), TEXT("SkillTrapWornHeightCm")};
 	FString Text;
 	FString Reason;
 	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
@@ -1970,6 +1972,7 @@ bool FCataclysmSaveRunFileWithoutPinsAndFacing::RunTest(const FString&)
 	TestEqual(TEXT("no bolted attack's pin"), Read->Floor.Minions[0].BoltedAttackPins.Num(), 0);
 	TestEqual(TEXT("nor its damage over time"), Read->Floor.Minions[0].BoltedAttackDamageOverTime.Num(), 0);
 	TestTrue(TEXT("and no direction"), Read->Floor.Minions[0].SkillTrapFacing.IsNearlyZero());
+	TestEqual(TEXT("and it is not worn"), Read->Floor.Minions[0].SkillTrapWornRearmSeconds, 0.0f);
 	TestEqual(TEXT("its bolted attack's figure still reads"), Read->Floor.Minions[0].BoltedAttackFigures.Num(), 1);
 
 	// AND NOTHING ELSE OF THE MINION WAS LOST WITH IT.

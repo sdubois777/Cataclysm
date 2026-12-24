@@ -277,7 +277,8 @@ namespace CataclysmMinionBodiesTest
 			{
 				Faults.Add(Key + TEXT(": is not either parts or one mesh with bones"));
 			}
-			if (Row->Parts.Num() > FCataclysmMinionBodies::MostParts)
+			const bool bRoundWall = Row->TypeName && FString(Row->TypeName) == FCataclysmMinionBodies::ShieldWallRound;
+			if (Row->Parts.Num() > (bRoundWall ? FCataclysmMinionBodies::MostPartsOfTheRoundWall : FCataclysmMinionBodies::MostParts))
 			{
 				Faults.Add(Key + TEXT(": has too many parts"));
 			}
@@ -1170,6 +1171,8 @@ bool FCataclysmBodiesOfWar::RunTest(const FString&)
 		{TEXT("War_Crossbow_Movement"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_TripMine_box")},
 		{TEXT("War_Crossbow_Ultimate"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_TailMine_tail")},
 		{TEXT("War_2H_Crossbow_Special"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_BoltTrap_base")},
+		{TEXT("War_Shield_Special"), FCataclysmMinionBodies::ShieldWall, TEXT("None"), TEXT("War_ShieldWall_shield")},
+		{TEXT("War_Shield_Special"), FCataclysmMinionBodies::ShieldWallRound, TEXT("None"), TEXT("War_ShieldWallRound_shield")},
 		{TEXT("None"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_TrapLid_frame")},
 		{TEXT("None"), TEXT("SkillGadget"), TEXT("War"), TEXT("War_Gadget_frame")},
 		{TEXT("None"), TEXT("SkillTrap"), TEXT("Death"), TEXT("Device_IronJaw_frame")},

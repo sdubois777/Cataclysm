@@ -41,6 +41,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void AttackTarget(AActor* Target) override;
 	virtual bool IsPlayingAOneShot() const override;
+	virtual bool FloatsOrWearsARobe() const override { return true; }
 	virtual float PlayFlinchClip(class UAnimSequence* Clip) override;
 	virtual float DesignedSecondsBetweenAttacks() const override;
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;

@@ -246,6 +246,16 @@ struct FCataclysmEnchantmentRow : public FTableRowBase
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment")
 	int32 SetId = 0;
+
+	/**
+	 * Whether this benefit's rule is in the game and its picture is not, ruled by the coordinating session 2026-12-23: a
+	 * line that adds something to be seen reaches a player only when that can be seen. NO DROP, NO LESSON AND NO FORGE
+	 * OFFERS IT: `UCataclysmDropRoll::EnchantmentCandidatesFor` and `EnchantmentRowsPerBand`, and
+	 * `UCataclysmForge::IsLearnableEnchantment`, leave it out. One already worn works. From the workbook's column "Waits For Its
+	 * Look"; False on every drawback.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment")
+	bool WaitsForItsLook = false;
 };
 
 /** One enemy modifier. Source: Enemy Modifiers, which is stored as a matrix. */

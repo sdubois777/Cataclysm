@@ -575,6 +575,7 @@ private:
 
 	/** Shows it stunned or knocked down. True while it is, and then nothing else says what loops. */
 	bool ShowItHeld();
+	virtual bool ShowsItsOwnStun() const override { return bDressed && Held.Stunned; }
 
 	/** Whether its brain is in a wind-up, of its mortar alone or of either shot. */
 	bool IsLoading(bool bTheMortar) const;

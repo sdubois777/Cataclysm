@@ -158,6 +158,14 @@ protected:
 		Loop = Instance->LoopClip;
 		LoopRate = Instance->LoopRate;
 		bLoopLooping = Instance->bLoopLooping;
+		if (Held != Instance->HeldClip)
+		{
+			Held = Instance->HeldClip;
+			HeldTime = 0.0f;
+			HeldShare = 0.0f;
+		}
+		bHeld = Instance->bHeld;
+		HeldBlendSeconds = Instance->HeldBlendSeconds;
 		bBonesLeaveTheirPlaces = Instance->bBonesLeaveTheirPlaces;
 		bHandKeepsItsWeapon = Instance->bHandKeepsItsWeapon;
 		if (Instance->LoopRequests != LoopRequestsSeen)
@@ -193,6 +201,16 @@ protected:
 		if (bTentaclesTrail)
 		{
 			Tentacles.Step(InContext.GetDeltaTime());
+		}
+
+		// THE CLIP HELD OVER ALL, on a clock of its own. It carries no notifies, so it needs no tick record.
+		if (Held)
+		{
+			const float Step = InContext.GetDeltaTime();
+			HeldShare = FMath::Clamp(HeldShare + (bHeld ? Step : -Step) / FMath::Max(HeldBlendSeconds, UE_KINDA_SMALL_NUMBER),
+									 0.0f, 1.0f);
+			HeldTime = HeldShare > 0.0f ? FMath::Fmod(HeldTime + Step, FMath::Max(Held->GetPlayLength(), UE_KINDA_SMALL_NUMBER))
+										: 0.0f;
 		}
 
 		// THE LOOP, TICKED AS THE ENGINE'S SINGLE-NODE PLAYER TICKS A SEQUENCE: through a tick record, which advances
@@ -234,6 +252,7 @@ protected:
 		if (SlotNodeWeight <= ZERO_ANIMWEIGHT_THRESH)
 		{
 			EvaluateLoop(Output);
+			LayHeldOver(Output);
 			return;
 		}
 
@@ -250,15 +269,35 @@ protected:
 		FAnimationPoseData OutputPoseData(Output);
 		SlotEvaluatePose(UCataclysmCreatureAnimInstance::SlotName, SourcePoseData, SourceWeight, OutputPoseData,
 						 SlotNodeWeight, TotalNodeWeight);
+		LayHeldOver(Output);
 	}
 
 	virtual void PostUpdate(UAnimInstance* InAnimInstance) const override
 	{
 		FAnimInstanceProxy::PostUpdate(InAnimInstance);
 		CastChecked<UCataclysmCreatureAnimInstance>(InAnimInstance)->LoopTimeSeconds = LoopTime;
+		CastChecked<UCataclysmCreatureAnimInstance>(InAnimInstance)->HeldShareNow = HeldShare;
 	}
 
 private:
+	/** Blends the held clip over what the loop and the slot made. */
+	void LayHeldOver(FPoseContext& Output) const
+	{
+		if (!Held || HeldShare <= 0.0f)
+		{
+			return;
+		}
+		FPoseContext Over(Output);
+		FAnimationPoseData OverData(Over);
+		Held->GetAnimationPose(OverData, FAnimExtractContext(static_cast<double>(HeldTime), /*bInExtractRootMotion=*/false,
+															 FDeltaTimeRecord(), /*bInLooping=*/true));
+		const float Share = FMath::SmoothStep(0.0f, 1.0f, HeldShare);
+		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+		{
+			Output.Pose[Bone].BlendWith(Over.Pose[Bone], Share);
+		}
+	}
+
 	/** Where a bone is in the space of the mesh. */
 	template <typename PoseOfBone>
 	static FTransform InTheMesh(const FBoneContainer& Bones, FCompactPoseBoneIndex Bone, const PoseOfBone& Pose)
@@ -361,6 +400,12 @@ private:
 
 	bool bTentaclesTrail = false;
 	FCataclysmTrailingBones Tentacles;
+
+	UAnimSequence* Held = nullptr;
+	bool bHeld = false;
+	float HeldBlendSeconds = 0.0f;
+	float HeldTime = 0.0f;
+	float HeldShare = 0.0f;
 
 	FGraphTraversalCounter SlotRegistration;
 	float SlotNodeWeight = 0.0f;
@@ -521,6 +566,28 @@ void UCataclysmCreatureAnimInstance::StopOneShots(USkeletalMeshComponent* Mesh, 
 	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))
 	{
 		Instance->StopSlotAnimation(BlendOutSeconds, SlotName);
+	}
+}
+
+bool UCataclysmCreatureAnimInstance::HoldOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, float BlendSeconds)
+{
+	UCataclysmCreatureAnimInstance* Instance = On(Mesh);
+	if (!Instance || !Clip || Clip->IsValidAdditive())
+	{
+		return false;
+	}
+	Instance->HeldClip = Clip;
+	Instance->HeldBlendSeconds = BlendSeconds;
+	Instance->bHeld = true;
+	return true;
+}
+
+void UCataclysmCreatureAnimInstance::LetGo(USkeletalMeshComponent* Mesh, float BlendSeconds)
+{
+	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))
+	{
+		Instance->HeldBlendSeconds = BlendSeconds;
+		Instance->bHeld = false;
 	}
 }
 

@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmEventHorizon.h"
 
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -119,5 +120,16 @@ void ACataclysmEventHorizon::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Drawing->Dismiss();
 	}
 	Ring.Reset();
+	// ENDED BEFORE IT CLOSED, WHAT IT WAS DRAWING LIES WHERE IT GOT TO, and never over a town's depth.
+	if (!bClosed && EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		for (const FDrawnDrop& One : Drawn)
+		{
+			if (ACataclysmDroppedItem* Drop = One.Drop.Get())
+			{
+				Drop->SetActorLocation(UCataclysmMovement::NearestGround(GetWorld(), Drop->GetActorLocation(), 40.0f));
+			}
+		}
+	}
 	Super::EndPlay(EndPlayReason);
 }

@@ -53,7 +53,8 @@ def test_the_design_documents_table_is_what_the_model_computes() -> None:
     # THREE SINCE 2026-11-26: the Lich's Grave Bolt joined Soulfire and Siege Bolt.
     # FOUR SINCE 2026-12-10: War's Archer's Arrow (slice 1a of the War creatures plan).
     # FIVE THE SAME DAY: War's Gunner's Spread Shot (slice 1b).
-    assert len(quick) == 5, quick
+    # SIX SINCE 2026-12-23: the Void's Angler's Bolt.
+    assert len(quick) == 6, quick
     for enemy, ability in quick:
         owner = "the Succubus" if enemy == "Succubus" else f"the {enemy}"
         row = (f"| {owner[0].upper() + owner[1:]}'s {ability.name} "

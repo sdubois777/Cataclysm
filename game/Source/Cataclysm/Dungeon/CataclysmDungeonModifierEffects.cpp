@@ -222,6 +222,9 @@ const TCHAR* UCataclysmDungeonModifierEffects::InsanityBurstsKey =
 const TCHAR* UCataclysmDungeonModifierEffects::FunerealProcessionKey =
 	TEXT("Death_Funereal_Procession");
 
+const TCHAR* UCataclysmDungeonModifierEffects::SupplyLinesKey =
+	TEXT("War_Supply_Lines");
+
 const TCHAR* UCataclysmDungeonModifierEffects::BloodDebtKey =
 	TEXT("War_Blood_Debt");
 
@@ -835,6 +838,7 @@ ECataclysmModifierBuilt UCataclysmDungeonModifierEffects::BuiltStateOf(FName Row
 		|| RowKey == FName(MindShatteringIllusionsKey)
 		|| RowKey == FName(LuxuryHoardersKey)
 		|| RowKey == FName(FunerealProcessionKey)
+		|| RowKey == FName(SupplyLinesKey)
 		|| RowKey == FName(BloodDebtKey)
 		|| RowKey == FName(QuarantineBreachKey)
 		|| RowKey == FName(InfectionBloomKey)
@@ -1150,6 +1154,7 @@ TArray<FName> UCataclysmDungeonModifierEffects::KeysWithARule()
 		FName(LuxuryHoardersKey),
 		FName(InsanityBurstsKey),
 		FName(FunerealProcessionKey),
+		FName(SupplyLinesKey),
 		FName(BloodDebtKey),
 		FName(QuarantineBreachKey),
 		FName(InfectionBloomKey),
@@ -2833,21 +2838,6 @@ float UCataclysmDungeonModifierEffects::BloodDebtDamageMorePercentFor(int32 Bles
 float UCataclysmDungeonModifierEffects::BloodDebtCurseLessPercentFor(int32 Paid, int32 Owed, bool bOnTheFinalBossFloor)
 {
 	return bOnTheFinalBossFloor && Paid < Owed ? BloodDebtCurseLessPercent : 0.0f;
-}
-
-bool UCataclysmDungeonModifierEffects::FunerealProcessionIsDue(float SecondsSinceLast)
-{
-	return SecondsSinceLast >= FunerealProcessionSecondsBetween;
-}
-
-float UCataclysmDungeonModifierEffects::FunerealProcessionLastsSeconds()
-{
-	return FunerealProcessionTravelsCm / FunerealProcessionSpeedCmPerSecond;
-}
-
-float UCataclysmDungeonModifierEffects::FunerealProcessionBurn(float MaximumHealth)
-{
-	return FMath::Max(0.0f, MaximumHealth) * FunerealProcessionPercentPerSecond / 100.0f;
 }
 
 bool UCataclysmDungeonModifierEffects::InsanityBurstsIsDue(float SecondsSinceLast)

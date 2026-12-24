@@ -210,8 +210,8 @@ CITED_PASSAGES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
     (
         "the longest range in the game, cited by docs/DECISIONS.md",
-        "**14 metres**, which is the longest range any player attack reaches",
-        ("and no attack states more",),
+        "**14 metres**. No basic attack of the player reaches farther",
+        ("Four skills reach 15",),
     ),
 )
 

@@ -64,8 +64,11 @@ def position_of(code: str, call: str, where: str) -> int:
 
 
 def the_death_handler() -> str:
-    return code_of(GAME_MODE,
-                   "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
+    """What a death runs: its own function, which ends in the one it shares with a lost supply wagon since 2026-12-23."""
+    own = code_of(GAME_MODE, "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()")
+    assert own.rstrip().endswith("return EndTheWalkAsLost(*Run, /*bADeath=*/true);"), (
+        "a death no longer ends in EndTheWalkAsLost, which this check reads after it")
+    return own + "\n" + code_of(GAME_MODE, "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(")
 
 
 def test_the_playtest_switch_is_read_before_the_lost_run_branch() -> None:

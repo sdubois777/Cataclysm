@@ -8,6 +8,7 @@
 #include "CataclysmBuriedWeapon.generated.h"
 
 class UStaticMeshComponent;
+class USceneComponent;
 
 /**
  * A weapon left in a creature, which tears free when it dies and buries itself
@@ -160,6 +161,9 @@ public:
 	 * A second burial in the same creature moves the drawn weapon rather than
 	 * drawing another.
 	 *
+	 * AND IT SHOWS WHAT THE THROWING SKILL'S LOOKS HAVE FOR IT (`ECataclysmVisualMoment::Buried`), on the weapon, or on the
+	 * creature where no weapon is drawn, until it is out: torn free, taken out, or gone with the body. 2026-12-23.
+	 *
 	 * @return whether a weapon is drawn
 	 */
 	bool DrawIn(const FVector& CameFrom);
@@ -167,13 +171,17 @@ public:
 	/**
 	 * What `DrawIn` does, for any host and any skill's tags: draw the weapon `InSkillTags` name (`WeaponBaseFor`) in
 	 * `Host`, its blade toward the host's middle from `CameFrom`, into `InOutDrawn`, which is made and attached to the host
-	 * on the first call and moved on later ones. Shared with `UCataclysmLodgedWeapon` (Gravepoint's thrown dagger,
+	 * on the first call and moved on later ones. ON THE NEAREST PART OF ITS BODY (`PartNearest`), so that it goes with a body
+	 * that is dragged, thrown, staggers or falls (ordered by the coordinating session 2026-12-23). Shared with `UCataclysmLodgedWeapon` (Gravepoint's thrown dagger,
 	 * DTH-DAG-H-6, 2026-12-12), so a weapon left in a creature is drawn one way.
 	 *
 	 * @return whether a weapon is drawn: false without the mesh, as `DrawIn`
 	 */
 	static bool DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags, const FVector& CameFrom,
 							 TObjectPtr<UStaticMeshComponent>& InOutDrawn);
+
+	/** The bone of a creature's drawn body nearest a place, and that body; its root and no bone for one without a body. */
+	static USceneComponent* PartNearest(const AActor& Host, const FVector& Where, FName& OutBone);
 
 	/** The weapon drawn in the creature, or null when no mesh loaded. Read by tests. */
 	UPROPERTY(Transient)
@@ -294,6 +302,15 @@ public:
 	 */
 	UPROPERTY()
 	int64 LodgedOrder = 0;
+
+	/** What the throwing skill shows on it, while it is in the creature. */
+	TArray<TWeakObjectPtr<UObject>> Looks;
+
+protected:
+	/** Takes the drawn weapon and what is shown on it away with the component, however the component ends. */
+	virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
+
+public:
 
 	/**
 	 * Whether, finding no living enemy within `RangeCm` when its host dies, it returns to its thrower rather than

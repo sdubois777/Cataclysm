@@ -2687,8 +2687,9 @@ bool UCataclysmForge::IsLearnableEnchantment(FName Positive, const UDataTable* P
 		? PositiveTable->FindRow<FCataclysmEnchantmentRow>(Positive, TEXT("UCataclysmForge::IsLearnableEnchantment"),
 														   /*bWarnIfMissing=*/false)
 		: nullptr;
-	// "Set enchantments are never learned and stay random only" (#2919, recorded 2026-12-17).
-	return Row != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Row) == 0;
+	// "Set enchantments are never learned and stay random only" (#2919, recorded 2026-12-17). NOR IS ONE WHOSE PICTURE IS NOT IN
+	// THE GAME YET (2026-12-23): it is not taught, not listed and not offered (`ChosenEnchantmentCandidatesFor` asks here too).
+	return Row != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Row) == 0 && !Row->WaitsForItsLook;
 }
 
 TArray<FName> UCataclysmForge::EnchantmentsTaughtByDismantling(const FCataclysmItem& Item, const TArray<FName>& Learned,

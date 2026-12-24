@@ -81,7 +81,7 @@ public:
 
 	/**
 	 * Whether a creature is one a boss fight raised: a Soul Anchor, a Psychic Conduit, one of the Psyker's split
-	 * bodies, a Risen of the Death arena, or one of its active headstones. Read by the class, so the bosses' own files
+	 * bodies, a Risen of the Death arena, an eye the Watcher dropped, or one of its active headstones. Read by the class, so the bosses' own files
 	 * need no change.
 	 */
 	static bool RaisedByTheFight(const AActor* Creature);

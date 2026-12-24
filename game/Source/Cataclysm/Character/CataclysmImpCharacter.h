@@ -461,6 +461,7 @@ private:
 
 	/** Shows it stunned or knocked down. True while it is, and then nothing else says what loops. */
 	bool ShowItHeld();
+	virtual bool ShowsItsOwnStun() const override { return bDressed && Held.Stunned; }
 
 	UPROPERTY(Transient)
 	FCataclysmHeldMovements Held;

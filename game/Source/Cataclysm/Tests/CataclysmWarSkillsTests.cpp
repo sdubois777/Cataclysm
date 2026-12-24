@@ -10,7 +10,9 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
@@ -198,7 +200,7 @@ namespace CataclysmWarSkillsTest
 	 * `BattleRageCell` above is compared, because these tests read the cell and not the DataTable asset.
 	 */
 	const TCHAR* const CavalryChargeCell =
-		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
+		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
 	const TCHAR* const HaymakerCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100");
 	const TCHAR* const SunderingThrowCell =
 		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=1800; LandsAtAim=1; GroundRadius=2; GroundDuration=5; "
@@ -2772,7 +2774,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsGrappleTest,
 
 /**
  * Grapple's own cell, granted on the Movement key and used aimed 20 m east: "Fire a grappling bolt at a location within
- * 14 meters and pull yourself there, leaving a trip mine at your departure point." The player is pulled to about 14 m
+ * 14 meters and pull yourself there, striking every enemy on your way and leaving a trip mine at your departure point." The player is pulled to about 14 m
  * east (the aim clamped to the range), and one trip mine stands where it set out, holding Grapple's row made a 3 m
  * blast, Grapple's name and its Crossbow tags, with the machinery's trigger radius. THE CONTROL: aimed 6 m east, within
  * the range, it is pulled 6 m and not 14, and leaves a second mine where that pull began.
@@ -5680,8 +5682,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSkullSplitterNoChainTest,
 /**
  * Assertion (c) of the plan's section 3. Skull Splitter kills a creature left at 1 health; a second creature 4 m from it,
  * also at 1 health, is bled by the gore. A third stands 7.5 m from the dead target -- outside the first gore -- and 3.5 m
- * from the second. The second is walked (bleed ticks only on a moving carrier, issue #918) and the clock run until the
- * bleed kills it, the wait bounded and measured. Its killing blow is a TICK, which the killing-blow lookup passes over,
+ * from the second. The clock is run until the bleed kills the second where it stands, the wait bounded and measured. Its
+ * killing blow is a TICK, which the killing-blow lookup passes over,
  * so the third creature is never bled: no second gore. THE SET-UP CONTROLS: the third carried no bleed before, and the
  * second did die.
  */
@@ -5721,22 +5723,13 @@ bool FCataclysmWarSkillsSkullSplitterNoChainTest::RunTest(const FString&)
 	TestEqual(TEXT("set-up: the creature 7.5 m off, outside the first gore, does not bleed"),
 			  WarSkillsBleedPerSecond(Beyond), 0.0f);
 
-	// WALKED, so the bleed ticks: 5 cm a step along +X, which keeps the third creature within 5 m of it (3.5 m apart at
-	// the start, under 4.7 m after three seconds), and told so, as the bleed movement tests tell theirs.
-	UCataclysmAbilitySystemComponent* BledSystem = WarSkillsSystemOf(Bled);
-	if (!TestNotNull(TEXT("set-up: the bled creature's ability system"), BledSystem))
-	{
-		return false;
-	}
 	const double Began = World->GetTimeSeconds();
 	for (int32 Step = 0; Step < 60 && !UCataclysmSkillEffects::IsDead(Bled); ++Step)
 	{
-		Bled->SetActorLocation(Bled->GetActorLocation() + FVector(5.0f, 0.0f, 0.0f));
-		BledSystem->NoteMovedMetres(0.05f);
 		CataclysmTestWorld::RunClock(World, 0.05f, 0.05f);
 	}
 	const float Took = static_cast<float>(World->GetTimeSeconds() - Began);
-	if (!TestTrue(FString::Printf(TEXT("set-up: the gore's bleed killed the walked creature (%.2f s of walking)"), Took),
+	if (!TestTrue(FString::Printf(TEXT("set-up: the gore's bleed killed the creature (%.2f s)"), Took),
 				  UCataclysmSkillEffects::IsDead(Bled)))
 	{
 		return false;
@@ -5904,6 +5897,14 @@ bool FCataclysmWarSkillsVanishingTrapStrikesEachTest::RunTest(const FString&)
 	const float ThirdLost = WarSkillsHealthLost(Third);
 	TestTrue(FString::Printf(TEXT("and is struck (%.1f)"), ThirdLost), ThirdLost > 0.0f);
 	TestEqual(TEXT("it has struck three"), Trap->SkillTrapEnemiesStruck.Num(), 3);
+
+	// THE BLEEDS TAKEN OFF, since they tick on an enemy that stands still (issue #2929) and only the trap's own blows are
+	// asked about below. No time has passed since the three were struck, so none has ticked.
+	for (ACataclysmEnemyCharacter* One : {First, Second, Third})
+	{
+		WarSkillsSystemOf(One)->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(UCataclysmDebuffs::BleedTag()));
+		TestEqual(TEXT("set-up: it no longer bleeds"), WarSkillsBleedPerSecond(One), 0.0f);
+	}
 
 	// THE LIFE, MEASURED: the clock run a twentieth at a time until the trap is gone, at most 7 seconds.
 	for (int32 Step = 0; Step < 140 && !WarSkillsTrapIsSpent(Trap); ++Step)
@@ -7067,26 +7068,34 @@ bool FCataclysmWarSkillsWhirlwindOfSteelTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// THE BLOWS ALONE, from the notice each sends, and not every loss of health: a creature that stands still bleeds too
+	// (#2929), so its bleeding alone would be counted as being struck again.
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("set-up: the world announces hits"), Events))
+	{
+		return false;
+	}
+	int32 TimesStruck = 0;
+	const FDelegateHandle Listening = Events->OnHit.AddLambda([&TimesStruck, Inside](const FCataclysmHitNotice& Notice)
+	{
+		TimesStruck += Notice.Target == Inside && !Notice.bDamageOverTime && Notice.DealtToHealth > 0.0f ? 1 : 0;
+	});
 	TestTrue(TEXT("Whirlwind of Steel is spun"), Spinner.Use(Whirl));
 
 	const double Began = World->GetTimeSeconds();
 	float MostStated = 0.0f;
-	int32 TimesStruck = 0;
-	float LastLost = WarSkillsHealthLost(Inside);
 	bool bOutsideEverCrippled = false;
 	for (int32 Step = 0; Step < 100 && Whirl->IsActive(); ++Step)
 	{
 		CataclysmTestWorld::RunClock(World, 0.05f);
 		MostStated = FMath::Max(MostStated, UCataclysmSkillEffects::StatedStrengthOn(Inside, Cripple));
-		const float Lost = WarSkillsHealthLost(Inside);
-		TimesStruck += Lost > LastLost + 0.01f ? 1 : 0;
-		LastLost = Lost;
 		bOutsideEverCrippled = bOutsideEverCrippled || UCataclysmSkillEffects::HasTag(Outside, Cripple);
 	}
+	Events->OnHit.Remove(Listening);
 	const float Lasted = static_cast<float>(World->GetTimeSeconds() - Began);
 	TestFalse(TEXT("the spin has ended"), Whirl->IsActive());
 	TestTrue(FString::Printf(TEXT("after about 4 seconds (%.2f s)"), Lasted), Lasted >= 3.9f && Lasted <= 4.2f);
-	TestTrue(FString::Printf(TEXT("the creature inside was struck repeatedly (%d times seen)"), TimesStruck),
+	TestTrue(FString::Printf(TEXT("the creature inside was struck repeatedly (%d blows)"), TimesStruck),
 			 TimesStruck >= 2);
 	TestEqual(TEXT("and Crippled, stated at 30"), MostStated, 30.0f, 0.01f);
 	TestTrue(TEXT("and it bleeds"), WarSkillsBleedPerSecond(Inside) > 0.0f);

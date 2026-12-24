@@ -263,6 +263,7 @@ void ACataclysmVoidNexusCharacter::GoOnFromASave(float Seconds, const TArray<int
 	{
 		return;
 	}
+	bGoesOnFromASave = true;
 	SecondsBeforeTheLoad = Fight::ResumeAt(Seconds);
 	DevoursLanded = Fight::DevoursBy(SecondsBeforeTheLoad);
 	ErasesBegun = Fight::ErasesDueBy(SecondsBeforeTheLoad);
@@ -293,6 +294,7 @@ FVector ACataclysmVoidNexusCharacter::FloorBelowIt() const
 void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	StepTheCamera();
 
 	// NOTHING OF ITS OWN WHILE IT WAITS FOR THE PLAYER'S FIRST ACTION, its pull and its clock included.
 	const UWorld* World = GetWorld();
@@ -319,6 +321,24 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 	StepDevour();
 	LetALitSealTakeThemOff();
 	DrawThemIn(DeltaSeconds);
+}
+
+void ACataclysmVoidNexusCharacter::StepTheCamera()
+{
+	bool bLives = false;
+	bool bIsHere = false;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		if (!UCataclysmSkillEffects::IsDead(*It))
+		{
+			bLives = true;
+			bIsHere |= FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < ACataclysmDungeonFloor::NexusRoomWallRadiusCm;
+		}
+	}
+	bGoesOnFromASave &= bLives;
+	KeepTheFightsCamera(bIsHere && !UCataclysmSkillEffects::IsDead(this)
+							&& (!bWaitsForThePlayersFirstAction || bGoesOnFromASave),
+						/*bAtOnce=*/bWaitsForThePlayersFirstAction);
 }
 
 ACataclysmDungeonGameMode* ACataclysmVoidNexusCharacter::Dungeon() const
@@ -754,10 +774,12 @@ void ACataclysmVoidNexusCharacter::HandleDeath()
 		Brain->CancelWindUp();
 	}
 	Super::HandleDeath();
+	KeepTheFightsCamera(false);
 }
 
 void ACataclysmVoidNexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClearTheFloorOfItsAttacks();
+	KeepTheFightsCamera(false);
 	Super::EndPlay(EndPlayReason);
 }

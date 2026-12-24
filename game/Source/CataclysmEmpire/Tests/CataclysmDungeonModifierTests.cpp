@@ -461,11 +461,8 @@ bool FCataclysmDungeonModifierRunTest::RunTest(const FString& Parameters)
 
 	for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
 	{
-		// A RIFT CARRIES EIGHT WHATEVER THE TIER, since issue #51 slice B2 (seed 42 at tier 4 faces Demonic, so a
-		// Quest dungeon of its wave can be one). The pool here holds four rows a Cataclysm, sixteen at tier 4.
-		const int32 Wanted = Dungeon.IsARift()
-			? UCataclysmDungeonModifierRules::RiftModifierCount
-			: UCataclysmDungeonModifierRules::CountFor(4, Dungeon.SubType);
+		// A RIFT TOO: it is a Sacrificial dungeon since issue #3028 and carries what one carries.
+		const int32 Wanted = UCataclysmDungeonModifierRules::CountFor(4, Dungeon.SubType);
 
 		TestEqual(FString::Printf(
 			TEXT("dungeon %d carries %d modifiers"), Dungeon.DungeonId, Wanted),
@@ -1466,6 +1463,36 @@ bool FCataclysmDungeonModifierRiftGuideTest::RunTest(const FString& Parameters)
 	WithoutIt.RemoveAt(1);
 	TestEqual(TEXT("CONTROL: a pool without the Guide loses nothing at tier 1"), Rules::RiftPoolFor(WithoutIt, 1).Num(),
 			  2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModifierHollowPoolTest,
+	"Cataclysm.DungeonModifiers.AHollowsPoolLeavesOutWhatKeepsThePlayerFromASeal",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmDungeonModifierRules::HollowPoolFor`: without Lightforged Walls, Those in the Dark and Supply Lines at every
+ * tier, and without the Demonic Guide at tier 1. CONTROL: the other rows stay, in their order.
+ */
+bool FCataclysmDungeonModifierHollowPoolTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierTest;
+	using Rules = UCataclysmDungeonModifierRules;
+
+	TArray<FCataclysmDungeonModifier> Pool;
+	Pool.Add(Make(TEXT("Demonic_Blood_Bond"), ECataclysmType::Demonic, 20.0f));
+	Pool.Add(Make(TEXT("Demonic_Demonic_Guide"), ECataclysmType::Demonic, 10.0f));
+	Pool.Add(Make(TEXT("Void_Those_in_the_Dark"), ECataclysmType::Void, 20.0f));
+	Pool.Add(Make(TEXT("Celestial_Lightforged_Walls"), ECataclysmType::Celestial, 10.0f));
+	Pool.Add(Make(TEXT("Void_Shadowy_Enemies"), ECataclysmType::Void, 10.0f));
+	Pool.Add(Make(TEXT("War_Supply_Lines"), ECataclysmType::War, 20.0f));
+
+	const TArray<FCataclysmDungeonModifier> First = Rules::HollowPoolFor(Pool, 1);
+	TestTrue(TEXT("at tier 1 four rows go and the others keep their order"),
+			 First.Num() == 2 && First[0].RowKey == Pool[0].RowKey && First[1].RowKey == Pool[4].RowKey);
+	const TArray<FCataclysmDungeonModifier> Second = Rules::HollowPoolFor(Pool, 2);
+	TestTrue(TEXT("at tier 2 the Guide stays and the three still go"),
+			 Second.Num() == 3 && Second[1].RowKey == Rules::DemonicGuideKey() && Second[2].RowKey == Pool[4].RowKey);
 	return true;
 }
 

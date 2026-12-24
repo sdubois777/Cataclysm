@@ -12,6 +12,8 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 
+const AActor* UCataclysmImpactEffect::DrawnOtherwiseOn = nullptr;
+
 const TCHAR* UCataclysmImpactEffect::SystemAssetPath =
 	TEXT("/Game/Effects/Systems/Impacts/NS_Impact_Point.NS_Impact_Point");
 

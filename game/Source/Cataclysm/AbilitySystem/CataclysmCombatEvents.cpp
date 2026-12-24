@@ -18,6 +18,8 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmCharacterBase.h"
+// For the enemy that notices who struck it. 2026-12-23.
+#include "Character/CataclysmEnemyController.h"
 // For Death's Final Curse, paid where a skill use is announced. 2026-11-24.
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmMinionThreat.h"
@@ -232,6 +234,20 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	if (!Hit.bIsDamageOverTime && !Hit.bIsConvertedDamage)
 	{
 		UCataclysmMinionThreat::NoteBlow(AttackerOf(Data.EffectSpec.GetContext()), Target);
+	}
+
+	// AN ENEMY THAT LOSES ANYTHING TO DAMAGE NOTICES WHO DEALT IT, wherever that one stands: the owner's ruling of
+	// 2026-12-06 (issue #3188), and the coordinating session's of 2026-12-23 that a tick counts too, or a group burning from
+	// afar would stand still until it is dead. Not an evaded blow and not one that took nothing. A BLOW THAT KILLS COUNTS:
+	// the creatures beside the dead one are called. The dealer when it is a character, so the minion and not its
+	// commander; the effect's instigator for a projectile or burning ground.
+	if (!Hit.bIsConvertedDamage && !Outcome.bEvaded
+		&& Outcome.DealtToHealth + Outcome.AbsorbedByShield + Outcome.AbsorbedByMana + Outcome.AbsorbedByTemporary > 0.0f)
+	{
+		const FGameplayEffectContextHandle& From = Data.EffectSpec.GetContext();
+		AActor* const Dealer = CombatEventsDealtBy(From);
+		ACataclysmEnemyController::NoteDamage(Target, Cast<ACataclysmCharacterBase>(Dealer) ? Dealer
+																							: From.GetInstigator());
 	}
 
 	// NOTHING TO DO FOR MOST BLOWS IN A WORLD NOBODY LISTENS TO. A blow that did
@@ -564,19 +580,27 @@ void UCataclysmCombatEvents::DoWorkAfterDeaths()
 
 void UCataclysmCombatEvents::NoteSkillUsed(AActor* User, const FString& SkillName,
 										   const FGameplayTagContainer& SkillTags,
-										   ECataclysmAbilitySlot Slot, const FVector* Aim, bool bHasCooldown)
+										   ECataclysmAbilitySlot Slot, const FVector* Aim, bool bHasCooldown,
+										   bool bOnlySwitchedOn)
 {
 	// DEATH'S FINAL CURSE IS PAID HERE, BEFORE THE ANNOUNCEMENT AND WHETHER OR NOT ANYTHING LISTENS, 2026-11-24, ahead of
 	// its window: "causing them to take damage when using abilities". This is the one place every skill paid for is
 	// announced -- the eight shapes, the basic attack and a trap's press -- so one call reaches every use, and the
 	// basic attack is told apart by its slot. It does nothing for a user who is not cursed.
-	UCataclysmEnemyModifiers::FinalCurseOnSkillUse(User, Slot == ECataclysmAbilitySlot::BasicAttack);
+	// AND NOTHING FOR AN AURA SWITCHED ON, which is no use of a skill (2026-12-23).
+	if (!bOnlySwitchedOn)
+	{
+		UCataclysmEnemyModifiers::FinalCurseOnSkillUse(User, Slot == ECataclysmAbilitySlot::BasicAttack);
+	}
 
 	// AND DEATH'S SHADOW STEP ON A USER WEARING IT: an attack has begun, so it is seen now and for a second after.
 	// Issue #2899 (2026-11-26), a player wearing it: every skill used is an attack here, the basic attack included,
 	// because the row's "when not attacking" names none. A creature is also revealed by its brain, as before. Nothing for
-	// a user not wearing it.
-	UCataclysmEnemyModifiers::RevealForShadowStep(User);
+	// a user not wearing it, and nothing for an aura switched on, which is no attack.
+	if (!bOnlySwitchedOn)
+	{
+		UCataclysmEnemyModifiers::RevealForShadowStep(User);
+	}
 
 	UCataclysmCombatEvents* Events = User ? In(User->GetWorld()) : nullptr;
 	if (!Events || !Events->OnSkillUsed.IsBound())
@@ -592,8 +616,9 @@ void UCataclysmCombatEvents::NoteSkillUsed(AActor* User, const FString& SkillNam
 	Notice.Location = User->GetActorLocation();
 	Notice.Aim = Aim ? *Aim : Notice.Location;
 	Notice.bHasCooldown = bHasCooldown;
+	Notice.bOnlySwitchedOn = bOnlySwitchedOn;
 
-	++Events->SkillUses;
+	Events->SkillUses += bOnlySwitchedOn ? 0 : 1;
 	Events->OnSkillUsed.Broadcast(Notice);
 }
 

@@ -104,6 +104,184 @@ namespace CataclysmSkillMovementsDemonicFile
 
 		// Emberhurl: once round, and thrown with both hands.
 		{TEXT("Demonic_Greataxe_Special"), EPart::Start, OURS("Axe_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE AXE, in one hand (2026-12-23). Its clips are `Hatchet`, because `Axe` is the greataxe's. The basic attack: a chop from above, and a
+		// cut from the other side.
+		{TEXT("Demonic_Axe_Basic"), EPart::Start, OURS("Hatchet_Chop"), EGoes::NotAcross},
+		{TEXT("Demonic_Axe_Basic"), EPart::Start, OURS("Hatchet_Cut"), EGoes::FromTheLeft},
+
+		// Butcher's Heat: a hard shake of the shoulders, the axe swung once at the wrist.
+		{TEXT("Demonic_Axe_Support"), EPart::Start, OURS("Hatchet_Heat"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Carom: thrown from above the shoulder, and caught as it comes back.
+		{TEXT("Demonic_Axe_Heavy"), EPart::Start, OURS("Hatchet_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes, /*bLetsGo=*/true},
+		{TEXT("Demonic_Axe_Heavy"), EPart::End, OURS("Hatchet_Catch"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Butcher's Bill: the right and the left throw in turn, once for each axe.
+		{TEXT("Demonic_Axe_Ultimate"), EPart::Again, OURS("Hatchet_Right"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Axe_Ultimate"), EPart::Again, OURS("Hatchet_Left"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Emberhaul: dragged by the cord, leaning back against it, and the axe torn out as the feet catch.
+		{TEXT("Demonic_Axe_Movement"), EPart::Air, OURS("Hatchet_Haul"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Axe_Movement"), EPart::End, OURS("Hatchet_Haul_End"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+
+		// Harrower: a low, hard throw with one arm.
+		{TEXT("Demonic_Axe_Special"), EPart::Start, OURS("Hatchet_Low"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes, /*bLetsGo=*/true},
+
+		// THE FIST (2026-12-23). The basic attack: a straight punch, and a hook with the other hand.
+		{TEXT("Demonic_Fist_Basic"), EPart::Start, OURS("Fist_Punch"), EGoes::NotAcross},
+		{TEXT("Demonic_Fist_Basic"), EPart::Start, OURS("Fist_Hook"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Martyr's Ember: both arms crossed before the chest and pressed in.
+		{TEXT("Demonic_Fist_Support"), EPart::Start, OURS("Fist_Cross"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Searing Hook: wound up low behind the hip, and the whole body turned into it.
+		{TEXT("Demonic_Fist_Heavy"), EPart::Start, OURS("Fist_Sear"), EGoes::FromTheRight},
+
+		// Living Pyre: the arms thrown wide and the head back.
+		{TEXT("Demonic_Fist_Ultimate"), EPart::Start, OURS("Fist_Pyre"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Cinder Rush: run bent low with the shoulder first. SENT AHEAD, its skill enchantment: both arms push it away.
+		{TEXT("Demonic_Fist_Movement"), EPart::Held, OURS("Fist_Rush"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Fist_Movement"), EPart::Again, OURS("Fist_Shove"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Blood Pyre: hurled underhand with the whole arm.
+		{TEXT("Demonic_Fist_Special"), EPart::Start, OURS("Fist_Hurl"), EGoes::NotAcross},
+
+		// AND THESE TWO WEAPONS' STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS.
+		{TEXT("Demonic_Axe_Basic"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Axe_Basic"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
+		{TEXT("Demonic_Fist_Basic"), EPart::Wide, OURS("Fist_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Fist_Basic"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Fist_Heavy"), EPart::Wide, OURS("Fist_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Fist_Heavy"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE GREATSWORD (2026-12-23). The basic attack: a slanting cut down, and a rising one from the other side.
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Start, OURS("Greatsword_Slant"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Start, OURS("Greatsword_Rise"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Both},
+
+		// Unbroken: the feet set wide, and fought from there without moving them.
+		{TEXT("Demonic_Greatsword_Basic"), EPart::FromAStance, OURS("Greatsword_Slant_Planted"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Basic"), EPart::FromAStance, OURS("Greatsword_Rise_Planted"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Support"), EPart::Start, OURS("Greatsword_Plant"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Support"), EPart::Held, OURS("Greatsword_Stand"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Support"), EPart::End, OURS("Greatsword_Ease"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Backswing: drawn far back and held there, then let go. Its skill enchantment: a short cut at whoever strikes, and the hold goes on.
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::Start, OURS("Greatsword_Draw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::Held, OURS("Greatsword_Drawn"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::End, OURS("Greatsword_Loose"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Heavy"), EPart::Again, OURS("Greatsword_Answer"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// The Whole Weight: held overhead, and brought down with the whole body.
+		{TEXT("Demonic_Greatsword_Ultimate"), EPart::Start, OURS("Greatsword_Raise"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Ultimate"), EPart::Held, OURS("Greatsword_Raised"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Ultimate"), EPart::End, OURS("Greatsword_Fall"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Inexorable: run heavily behind the lowered sword.
+		{TEXT("Demonic_Greatsword_Movement"), EPart::Held, OURS("Greatsword_Advance"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Movement"), EPart::End, OURS("Greatsword_Halt"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Buried Fire: driven in with both hands, and torn out upward.
+		{TEXT("Demonic_Greatsword_Special"), EPart::Start, OURS("Greatsword_Bury"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Special"), EPart::End, OURS("Greatsword_Free"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE SPEAR (2026-12-23). The basic attack: a thrust at the chest, and a lower one with half a step.
+		{TEXT("Demonic_Spear_Basic"), EPart::Start, OURS("Spear_Thrust"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Basic"), EPart::Start, OURS("Spear_Low"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Impale: a long lunge that lets go of the spear.
+		{TEXT("Demonic_Spear_Heavy"), EPart::Start, OURS("Spear_Lunge"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both, /*bLetsGo=*/true},
+
+		// Nail Down: run with the spear level, then stab down. Its skill enchantment: over them all, and down spear first.
+		{TEXT("Demonic_Spear_Movement"), EPart::SetsOff, OURS("Spear_Level"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Movement"), EPart::Held, OURS("Spear_Run"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Movement"), EPart::Air, OURS("Spear_Vault"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Movement"), EPart::End, OURS("Spear_Nail"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+
+		// Skewer: a step, and thrown overarm. Held Fast: the spear set on the ground, and a look around. Thicket: driven into the ground.
+		{TEXT("Demonic_Spear_Special"), EPart::Start, OURS("Spear_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both, /*bLetsGo=*/true},
+		{TEXT("Demonic_Spear_Support"), EPart::Start, OURS("Spear_Set"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Ultimate"), EPart::Start, OURS("Spear_Drive"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// AND THESE TWO WEAPONS' STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS.
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greatsword_Basic"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Basic"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Basic"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Heavy"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Spear_Heavy"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE SWORD (2026-12-23), in one hand. The basic attack: a cut from the right, and one back from the left.
+		{TEXT("Demonic_Sword_Basic"), EPart::Start, OURS("Sword_Right"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Basic"), EPart::Start, OURS("Sword_Left"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Strikes},
+
+		// Ashen Edge: the free hand drawn along the blade. Quench: one level cut. Extinction: raised, and its point turned down hard. Touch Off: struck
+		// on the ground like a flint.
+		{TEXT("Demonic_Sword_Support"), EPart::Start, OURS("Sword_Edge"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Sword_Heavy"), EPart::Start, OURS("Sword_Quench"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Ultimate"), EPart::Start, OURS("Sword_Snuff"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Special"), EPart::Start, OURS("Sword_Flint"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+
+		// Flashpoint: down into a low dash, its strides for as long as the way is, and a thrust at the end of it.
+		{TEXT("Demonic_Sword_Movement"), EPart::SetsOff, OURS("Sword_Dart"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Movement"), EPart::Held, OURS("Sword_Run"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Movement"), EPart::End, OURS("Sword_Through"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Strikes},
+
+		// AND ITS STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS, as with every weapon held in one hand.
+		{TEXT("Demonic_Sword_Basic"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Basic"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Heavy"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Sword_Heavy"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+
+		// THE STAFF (2026-12-23). The basic attack: its head pushed forward, and swung up from below.
+		{TEXT("Demonic_Staff_Basic"), EPart::Start, OURS("Staff_Push"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Basic"), EPart::Start, OURS("Staff_Up"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Quarry: pointed at the prey. Compel: thrust forward with both hands. Subjugate: held out while the free hand slowly closes. Vesselstep: its
+		// foot struck on the ground where the user comes out. Summon Imp: pulled up as if tearing cloth.
+		{TEXT("Demonic_Staff_Support"), EPart::Start, OURS("Staff_Point"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Strikes},
+		{TEXT("Demonic_Staff_Heavy"), EPart::Start, OURS("Staff_Compel"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Ultimate"), EPart::Start, OURS("Staff_Close"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Movement"), EPart::End, OURS("Staff_Strike"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Staff_Special"), EPart::Start, OURS("Staff_Tear"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE WAND (2026-12-23), flicked from the wrist. The basic attack: outward, and back across the body.
+		{TEXT("Demonic_Wand_Basic"), EPart::Start, OURS("Wand_Out"), EGoes::NotAcross},
+		{TEXT("Demonic_Wand_Basic"), EPart::Start, OURS("Wand_Back"), EGoes::NotAcross},
+
+		// Hex of Cinders: a quick sign drawn in the air. Malefice: flung from beside the ear. Anathema: both arms lifted, and torn down. Foul Wake:
+		// gliding backward, the wand sweeping across in front. Whisper of Madness: lifted to the lips.
+		{TEXT("Demonic_Wand_Support"), EPart::Start, OURS("Wand_Sign"), EGoes::NotAcross},
+		{TEXT("Demonic_Wand_Heavy"), EPart::Start, OURS("Wand_Fling"), EGoes::NotAcross},
+		{TEXT("Demonic_Wand_Ultimate"), EPart::Start, OURS("Wand_Condemn"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Wand_Movement"), EPart::End, OURS("Wand_Slip"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Wand_Special"), EPart::Start, OURS("Wand_Whisper"), EGoes::NotAcross},
+
+		// THE WHIP (2026-12-23). The basic attack: cracked from above the head, and from the side, low.
+		{TEXT("Demonic_Whip_Basic"), EPart::Start, OURS("Whip_Over"), EGoes::NotAcross},
+		{TEXT("Demonic_Whip_Basic"), EPart::Start, OURS("Whip_Side"), EGoes::FromTheRight},
+
+		// Coil of Embers: swung once round over the head, while the user walks on. Searing Lash: far back, and cracked with the whole body. The
+		// Gathering: once round, then a pull with both arms. Tether: cracked twice.
+		{TEXT("Demonic_Whip_Support"), EPart::Start, OURS("Whip_Coil"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("Demonic_Whip_Heavy"), EPart::Start, OURS("Whip_Lash"), EGoes::NotAcross},
+		{TEXT("Demonic_Whip_Ultimate"), EPart::Start, OURS("Whip_Gather"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Whip_Special"), EPart::Start, OURS("Whip_Twice"), EGoes::NotAcross},
+
+		// Reel: thrown, and pulled after it by the arm. Its skill enchantment: the user stays, and hauls the enemy in with both hands.
+		{TEXT("Demonic_Whip_Movement"), EPart::Air, OURS("Whip_Reel"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Whip_Movement"), EPart::End, OURS("Whip_Reel_End"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Whip_Movement"), EPart::Again, OURS("Whip_Haul"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// AND ITS STRIKES THAT AN ENCHANTMENT OR A NODE WIDENS.
+		{TEXT("Demonic_Whip_Basic"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
+		{TEXT("Demonic_Whip_Basic"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
+		{TEXT("Demonic_Whip_Heavy"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
+		{TEXT("Demonic_Whip_Heavy"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
+
+		// THE AURA, Conflagration, with any weapon: the free hand lifts a flame, while the user walks on.
+		{TEXT("Demonic_All_Aura"), EPart::Start, OURS("Aura_Kindle"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};
 #undef COUNTESS
 #undef OURS

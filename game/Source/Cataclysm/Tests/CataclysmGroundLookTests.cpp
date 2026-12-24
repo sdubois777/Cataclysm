@@ -58,7 +58,7 @@ bool FCataclysmGroundLookRowsTest::RunTest(const FString&)
 			TestTrue(*(File + TEXT(" is loaded ahead with its skill")), Ahead.Contains(File));
 		}
 	}
-	TestEqual(TEXT("four skills of the Warhammer leave broken ground"), Breaks, 4);
+	TestEqual(TEXT("four skills of the Demonic Warhammer and Death's Open Grave leave broken ground"), Breaks, 5);
 	return true;
 }
 

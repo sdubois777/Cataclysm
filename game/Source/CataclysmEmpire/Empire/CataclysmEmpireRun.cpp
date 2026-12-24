@@ -169,10 +169,12 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	LastDeathWalkDays = 0;
 	LastDeathDaysCost = 0;
 	LastDeathFallenCityIds.Reset();
+	LastDeathCityTook.Reset();
 	// AND NO CLEAR YET. Issue #2733 slice 3.
 	LastClearDay = INDEX_NONE;
 	LastClearDungeonName.Reset();
 	LastClearWalkDays = 0;
+	LastClearWeakenedTheBossOf = ECataclysmType::None;
 	LastDaysAway = FCataclysmDaysAway();
 	SurgesFromEmptyBoard = 0;
 	OwedDays = 0;
@@ -203,6 +205,8 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	CataclysmDungeonOpenedDay = 0;
 	CataclysmDungeonBaseFloors = 0;
 	CataclysmContributions.Reset();
+	ContributionsTakenByQuests = 0;
+	ContributionsOwedToQuests.Reset();
 	StoppedCataclysms.Reset(); // No boss of this run has died.
 
 	// AND IT IS NOT WON, AND CARRIES NO WIN LINE: the caller that begins the run after a win notes the last one's
@@ -333,28 +337,40 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 
 	// THE CATACLYSMS STILL ACTIVE: a stopped one's modifiers leave the pool (the owner's ruling of 2026-12-06), as the
 	// model's `_stop_cataclysm` rebuilds `modifier_pool`.
-	const TArray<FCataclysmDungeonModifier> Pool =
+	TArray<FCataclysmDungeonModifier> Pool =
 		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms());
 
+	// A HOLLOW'S HOLDS NO ROW THAT KEEPS THE PLAYER FROM ITS SEALS (`HollowPoolFor`), 2026-12-23.
+	if (Dungeon.IsHollow())
+	{
+		Pool = UCataclysmDungeonModifierRules::HollowPoolFor(Pool, DifficultyTier);
+	}
+
+	// A RIFT CARRIES WHAT ANY SACRIFICIAL DUNGEON OF THE TIER DOES, two a tier: the owner, 2026-12-02, issue #3028,
+	// "I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." Until
+	// then it always carried eight (2026-11-24).
 	const int32 Count = UCataclysmDungeonModifierRules::CountFor(
 		DifficultyTier, Dungeon.SubType);
 
-	TArray<FCataclysmDungeonModifier> Drawn =
-		UCataclysmDungeonModifierRules::Draw(Pool, Count, Draws); // `ModifierStream` but for a bonus dungeon (slice 9).
+	// ONE A TIER IS STILL TAKEN FROM `Draws` FOR A RIFT, AND THROWN AWAY, so every later dungeon's modifiers are what
+	// they were before Rifts drew from a stream of their own, below. Issue #51 slice B2.
+	const int32 FromTheSharedStream = Dungeon.IsARift()
+		? UCataclysmDungeonModifierRules::CountFor(DifficultyTier, ECataclysmDungeonSubType::None)
+		: Count;
 
-	// A RIFT CARRIES EIGHT, WHATEVER THE TIER: the owner, 2026-11-24, "Rifts always have 8 dungeon modifiers. Keep it
-	// spicy" (`UCataclysmDungeonModifierRules::RiftModifierCount`). Issue #51 slice B2. THE ORDINARY COUNT ABOVE IS
-	// STILL DRAWN FROM `Draws` AND THROWN AWAY, so every later dungeon's modifiers are what they were; the eight come
-	// from the Rift's own stream (`UCataclysmSurgeScheduler::RiftSeedFor`), with no repeats, as any dungeon's do.
+	TArray<FCataclysmDungeonModifier> Drawn = UCataclysmDungeonModifierRules::Draw(
+		Pool, FromTheSharedStream, Draws); // `ModifierStream` but for a bonus dungeon (slice 9).
+
+	// A RIFT'S COME FROM ITS OWN STREAM (`UCataclysmSurgeScheduler::RiftSeedFor`), with no repeats, as any dungeon's do.
 	// AT TIER 1, NEVER THE DEMONIC GUIDE: the owner, 2026-11-25, "Make demonic guide not spawn on the Rifts" and "at
 	// least not on t1" (`UCataclysmDungeonModifierRules::RiftPoolFor`). This is the only draw that reaches a tier 1
-	// Rift: its sub-type is Elite, so no floor redraws its rows, and Reality Twister is a Chaos row a tier 1 pool lacks.
+	// Rift: only a Volatile dungeon's floors redraw their rows, and Reality Twister is a Chaos row a tier 1 pool lacks.
 	if (Dungeon.IsARift())
 	{
 		FRandomStream RiftDraws(UCataclysmSurgeScheduler::RiftSeedFor(
 			CorruptedStalkerSeed, Dungeon.DungeonId, UCataclysmSurgeScheduler::RiftModifierDraw));
 		Drawn = UCataclysmDungeonModifierRules::Draw(UCataclysmDungeonModifierRules::RiftPoolFor(Pool, DifficultyTier),
-													 UCataclysmDungeonModifierRules::RiftModifierCount, RiftDraws);
+													 Count, RiftDraws);
 	}
 
 	Dungeon.Modifiers = UCataclysmDungeonModifierRules::KeysOf(Drawn);
@@ -740,10 +756,6 @@ FCataclysmDayReport UCataclysmEmpireRun::AdvanceDay()
 	// resolves below on the city it was moved to, as the model's does.
 	ApplySiegeDamage(Report);
 
-	// A HOLLOW LOSES ITS FLOOR FOR THE DAY, before its timer is acted on, which
-	// is where `Simulation.step` calls `_hollow_shrink`. Since 2026-10-22.
-	ShrinkHollows(Today);
-
 	for (const int32 DungeonId : Resolved)
 	{
 		// A SCOUT PARTIES BONUS DUNGEON LEAVES INSTEAD, with no consequence (issue #2741 slice 9, V16).
@@ -1123,7 +1135,7 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 
 				// A HOLLOW ADDS VOID STACKS INSTEAD, since 2026-10-22, and takes
 				// no defence and no people: the Void's Quest dungeon, whose hit
-				// adds 1 to 3 by how far it has shrunk and never erases a city
+				// adds 1, then 2, then 3 (`HollowStacksOnto`) and never erases a city
 				// below eight. `Simulation._quest_hit` makes the same choice in
 				// the same place. SO ITS TWO FIGURES ARE NOUGHT, put through the
 				// very `Damage` call every Quest hit makes, and its stacks are
@@ -1131,8 +1143,10 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 				// something. It is still counted, reported and refreshed below
 				// exactly as any Quest hit is.
 				const bool bHollow = Dungeon->IsHollow();
-				const int32 HollowStacks =
-					bHollow ? Dungeon->HollowStacksOnto(Host->VoidStacks) : 0;
+				const FCataclysmDungeonTimer* HollowTimer = bHollow ? Clock->FindTimer(DungeonId) : nullptr;
+				const int32 HollowStacks = bHollow
+					? Dungeon->HollowStacksOnto(Host->VoidStacks, HollowTimer != nullptr ? HollowTimer->TimesResolved : 1)
+					: 0;
 				if (bHollow)
 				{
 					Ordinary.DefenceDamage = 0.0f;
@@ -1327,51 +1341,50 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 	}
 }
 
-void UCataclysmEmpireRun::ShrinkHollows(int32 Today)
+int32 UCataclysmEmpireRun::FloorOfAnOldHollow(int32 FloorWalked, int32 FloorsItHad)
 {
+	// NEVER PAST THE FOURTH: the last floor holds the boss, and the player has not beaten it.
+	constexpr int32 NewFloors = UCataclysmSurgeScheduler::HollowFloors;
+	const int32 Had = FMath::Max(1, FloorsItHad);
+	return FMath::Min(NewFloors - 1, NewFloors * FMath::Clamp(FloorWalked - 1, 0, Had) / Had) + 1;
+}
+
+TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors()
+{
+	TArray<int32> Changed;
 	if (Clock == nullptr)
 	{
-		return;
+		return Changed;
 	}
-
-	// THE ONE THE PLAYER IS INSIDE IS LEFT AS IT IS. Its walk was fixed when
-	// the player went in, and the game mode read its floors then.
-	const int32 Inside = Clock->CurrentDungeonId;
-
+	constexpr int32 NewFloors = UCataclysmSurgeScheduler::HollowFloors;
+	const float Longest = UCataclysmDayClock::WholeDays(UCataclysmDayClock::ResolveDaysFor(NewFloors));
 	for (FCataclysmDungeon& Dungeon : Dungeons)
 	{
-		// NOT ON THE DAY IT WAS MADE: a Hollow a surge landed this morning
-		// starts shrinking tomorrow, as the model's does.
-		if (!Dungeon.IsHollow() || Dungeon.SpawnedDay >= Today
-			|| Dungeon.DungeonId == Inside)
+		if (!Dungeon.IsHollow() || Dungeon.HollowFrom <= 0)
 		{
 			continue;
 		}
+		Dungeon.HollowFrom = 0;
+		Dungeon.Floors = NewFloors;
+		Dungeon.UpgradeFloors = 0;
 
-		const int32 Lose = FMath::Min(
-			UCataclysmSurgeScheduler::HollowFloorsLostPerDay,
-			Dungeon.HollowFloorsLeftToLose());
+		// THE WALK AS `MakeDungeon` GIVES IT: a day a floor, less what the city's upgrade takes off, never below one.
+		const FCataclysmCity* City = Map != nullptr ? Map->Find(Dungeon.CityId) : nullptr;
+		const float Quicker =
+			City != nullptr ? City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer) : 0.0f;
+		Dungeon.WalkDays = FMath::Max(1.0f, NewFloors * UCataclysmDayClock::DaysPerFloor - Quicker);
 
-		if (Lose <= 0)
+		Dungeon.ResolveDays = FMath::Min(Dungeon.ResolveDays, Longest);
+		Clock->SetFloors(Dungeon.DungeonId, NewFloors);
+		if (FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
+				[Id = Dungeon.DungeonId](const FCataclysmDungeonTimer& One) { return One.DungeonId == Id; }))
 		{
-			continue;
+			Timer->ResolveDays = FMath::Min(Timer->ResolveDays, Longest);
+			Timer->DaysUntilResolve = FMath::Min(Timer->DaysUntilResolve, Longest);
 		}
-
-		Dungeon.Floors -= Lose;
-
-		// THE WALK COMES DOWN BY WHAT THOSE FLOORS COST, AND NEVER BELOW A DAY.
-		// NOUGHT MEANS NOBODY SET IT, and then the walk already follows the
-		// floors -- see `EffectiveWalkDaysFor` -- so it is left
-		// at nought rather than turned into a figure nobody chose.
-		if (Dungeon.WalkDays > 0.0f)
-		{
-			Dungeon.WalkDays = FMath::Max(
-				1.0f, Dungeon.WalkDays - Lose * UCataclysmDayClock::DaysPerFloor);
-		}
-
-		// AND THE CLOCK'S COPY OF ITS FLOORS, NOT ITS TIMER.
-		Clock->SetFloors(Dungeon.DungeonId, Dungeon.Floors);
+		Changed.Add(Dungeon.DungeonId);
 	}
+	return Changed;
 }
 
 void UCataclysmEmpireRun::RelocateQuestDungeon(int32 DungeonId,
@@ -2049,6 +2062,7 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 	// AND HOW MANY VOID STACKS ITS CLEAR TAKES OFF ITS CITY, none for a dungeon the Void did not send (2026-12-21).
 	const int32 VoidStacksCleared = Dungeon != nullptr ? Dungeon->VoidStacksItsClearRemoves() : 0;
 	LastBonusDungeonAdded = INDEX_NONE;
+	LastClearWeakenedTheBossOf = ECataclysmType::None;
 
 	// A CATACLYSM BOSS'S CLEAR STOPS THE CATACLYSMS OF ITS ARENAS AND EARNS ITS SHARE OF THE POINTS, both read before
 	// the dungeon leaves the board. Per-Cataclysm bosses, slice S3, 2026-12-09.
@@ -2128,10 +2142,22 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 
 		// AND IT IS A CONTRIBUTION TO THE BOSS'S FIGHT, with the Cataclysm that sent it and its sub-type, as the model's
 		// `_finish_current` appends `(d.source, d.subtype)`. Issue #3037, slice S2.
-		FCataclysmContribution Contribution;
-		Contribution.Sender = Sender;
-		Contribution.SubType = SubType;
-		CataclysmContributions.Add(Contribution);
+		//
+		// UNLESS A QUEST DUNGEON OF THE SAME CATACLYSM, CLEARED WHEN IT HELD NONE, WAITS FOR ONE: then it is taken at once,
+		// and the order of clearing does not matter. 2026-12-23; see `ContributionsOwedToQuests`.
+		int32* Owed = ContributionsOwedToQuests.Find(Sender);
+		if (Owed != nullptr && *Owed > 0)
+		{
+			--*Owed;
+			++ContributionsTakenByQuests;
+		}
+		else
+		{
+			FCataclysmContribution Contribution;
+			Contribution.Sender = Sender;
+			Contribution.SubType = SubType;
+			CataclysmContributions.Add(Contribution);
+		}
 
 		// AND A BOSS ALREADY STANDING GROWS BY IT, since 2026-11-02: the ordinary
 		// dungeons defeated after it opened count as well as those before.
@@ -2160,6 +2186,25 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 		{
 			int32& Earned = QuestObjectivesByCataclysm.FindOrAdd(Sender);
 			++Earned;
+
+			// AND IT TAKES THE STRENGTH OF ONE ORDINARY DUNGEON OFF ITS CATACLYSM'S BOSS, the owner's decision of
+			// 2026-12-23, for every Cataclysm alike: the newest of those the same Cataclysm sent, as the model's
+			// `_finish_current` does. When it holds none, the next one it sends is taken as it is cleared, above.
+			//
+			// `BasicDungeonsCleared` STAYS, because it counts what the player cleared; what was taken is counted apart,
+			// so that a load does not fill the list up again.
+			const int32 Newest = CataclysmContributions.FindLastByPredicate(
+				[Sender](const FCataclysmContribution& Held) { return Held.Sender == Sender; });
+			if (Newest != INDEX_NONE)
+			{
+				CataclysmContributions.RemoveAt(Newest);
+				++ContributionsTakenByQuests;
+			}
+			else
+			{
+				++ContributionsOwedToQuests.FindOrAdd(Sender);
+			}
+			LastClearWeakenedTheBossOf = Sender;
 		}
 
 		// AND THE CLEAR THAT MEETS THE REQUIREMENT OPENS THE BOSS DUNGEON, last in
@@ -3242,12 +3287,9 @@ FCataclysmDayReport UCataclysmEmpireRun::ResolveDungeonOnDeath(int32 DungeonId)
 	Report.Day = Clock->Day;
 
 	const FCataclysmDungeon* Dungeon = FindDungeon(DungeonId);
-	if (Dungeon == nullptr || !Dungeon->Resolves())
+	if (Dungeon == nullptr || !Dungeon->ResolvesOnDeath())
 	{
-		// NOT THERE, OR A KIND THAT DOES NOT RESOLVE. Nothing is touched, and
-		// `ResolveDungeon` is deliberately not called: for a Quest dungeon it
-		// runs the relocation, which belongs to the timer running out and draws
-		// from the run's chance. See the header.
+		// NOT THERE, OR A DUNGEON CITY OR THE CATACLYSM'S OWN. Nothing is touched.
 		return Report;
 	}
 
@@ -3259,43 +3301,27 @@ FCataclysmDayReport UCataclysmEmpireRun::ResolveDungeonOnDeath(int32 DungeonId)
 
 	Report.Resolved.Add(DungeonId);
 
-	// THE SAME FUNCTION A TIMER RUNNING OUT REACHES, so the consequence, the
-	// count and a city falling are one rule and not two.
-	//
-	// `Dungeon` IS NOT READ AGAIN BELOW. A resolve can fell the city, and
-	// `CityFell` removes every dungeon standing on it from `Dungeons`, this one
-	// included, so the pointer may no longer point at anything.
-	ResolveDungeon(DungeonId, Report);
-
-	// AND STIMULUS PACKAGE'S CHECK, AFTER THE DEATH'S BITE (issue #2741 slice 6b, B2).
-	NotePopulationAgainstHalf();
-
-	// THE REFILL, KEPT FOR THE ONE CASE IT STILL SERVES. Since 2026-10-13 an
-	// ordinary dungeon that hits its city leaves the map inside
-	// `ResolveDungeon`, timer and all, and one whose hit fells the city is
-	// absorbed there. In both cases no timer is found here and this does
-	// nothing, which is the right answer for a dungeon that is gone.
-	//
-	// THE CASE LEFT IS AN ORDINARY DUNGEON STANDING ON A CITY THAT HAD ALREADY
-	// FALLEN. `ResolveDungeon` returns for it before any damage and before the
-	// removal, so it stays on the map, and its timer is set back to full here
-	// exactly as `UCataclysmDayClock::AdvanceDay` leaves a timer that ran out.
-	// Without that the days a death costs would be counted against whatever
-	// the timer had left. A test places such a dungeon by hand; whether play
-	// can put one there was not established. Kept by ruling, 2026-10-13.
-	//
-	// LOOKED UP NOW AND NOT BEFORE THE RESOLVE, for the reason above.
-	FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
-		[DungeonId](const FCataclysmDungeonTimer& Candidate)
-		{
-			return Candidate.DungeonId == DungeonId;
-		});
-
-	if (Timer != nullptr)
+	// COUNTED AND FULL AGAIN BEFORE IT IS ACTED ON, as `UCataclysmDayClock::AdvanceDay` leaves a timer that ran out: a
+	// Hollow's hit is sized by how often its timer has resolved. Until 2026-12-23 this came after the resolve, when only
+	// an ordinary dungeon got here, whose timer leaves the clock with it. One whose city had already fallen stays, and
+	// keeps the full timer, so the days a death costs are not counted against what the timer had left.
+	if (FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
+			[DungeonId](const FCataclysmDungeonTimer& Candidate) { return Candidate.DungeonId == DungeonId; }))
 	{
 		++Timer->TimesResolved;
 		Timer->DaysUntilResolve = Timer->ResolveDays;
 	}
+
+	// THE SAME FUNCTION A TIMER RUNNING OUT REACHES, so the consequence, the
+	// count, a city falling and a Quest dungeon's move are one rule and not two.
+	//
+	// `Dungeon` IS NOT READ AGAIN BELOW. A resolve can fell the city, and
+	// `CityFell` removes dungeons from `Dungeons`, so the pointer may no longer
+	// point at anything.
+	ResolveDungeon(DungeonId, Report);
+
+	// AND STIMULUS PACKAGE'S CHECK, AFTER THE DEATH'S BITE (issue #2741 slice 6b, B2).
+	NotePopulationAgainstHalf();
 
 	Report.bPillarExposed = Map->IsPillarExposed();
 
@@ -3385,13 +3411,14 @@ void UCataclysmEmpireRun::NoteClear(int32 Day, const FString& DungeonName, int32
 }
 
 void UCataclysmEmpireRun::NoteDeath(int32 Day, const FString& DungeonName, int32 WalkDays, int32 DaysCost,
-									const TArray<int32>& FallenCityIds)
+									const TArray<int32>& FallenCityIds, const FString& CityTook)
 {
 	LastDeathDay = Day;
 	LastDeathDungeonName = DungeonName;
 	LastDeathWalkDays = WalkDays;
 	LastDeathDaysCost = DaysCost;
 	LastDeathFallenCityIds = FallenCityIds;
+	LastDeathCityTook = CityTook;
 
 	// AND RELENTLESS PURSUIT'S CLEARS IN A ROW END HERE, at every death the run hears of (D5). Issue #2741 slice 5b.
 	ClearsSinceLastDeath = 0;

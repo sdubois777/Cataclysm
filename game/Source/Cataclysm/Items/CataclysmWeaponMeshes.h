@@ -134,4 +134,18 @@ public:
 	 */
 	static FTransform ThrownFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale,
 		bool bSpins = false);
+
+	/** How much of the way from its origin to its far end the part of a weapon that strikes lies: an axe's edge, a blade near its point. */
+	static constexpr double StrikingPartOfItsLength = 0.85;
+
+	/** Where that is, in the mesh's own space. */
+	static FVector StrikingPart(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds);
+
+	/** How a weapon sits in a body: one with an edge has its haft down and back out of it, one with a point its hilt up and back out of it. */
+	static constexpr double LodgedEdgePitch = -35.0;
+	static constexpr double LodgedPointPitch = -105.0;
+
+	/** Where a weapon lies whose striking part is at `Where` in a body it flew into along `Toward`. */
+	static FTransform LodgedFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale, const FVector& Where,
+		const FVector& Toward);
 };

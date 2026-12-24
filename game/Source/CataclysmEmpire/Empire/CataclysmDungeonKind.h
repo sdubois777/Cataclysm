@@ -84,3 +84,18 @@ enum class ECataclysmDungeonSubType : uint8
 	Hollow       = 8,
 	Ascendant    = 9,
 };
+
+/**
+ * Which place every floor of a dungeon is. A SAVED RUN HOLDS THE NAME, so a name here is not changed once a build with it
+ * has been played.
+ */
+UENUM(BlueprintType)
+enum class ECataclysmDungeonPlace : uint8
+{
+	/** Halls, or for one dungeon in three caverns, as its seed says. */
+	Carved,
+	/** The Void's town over its depth. */
+	VoidTown,
+	/** War's battlefield before the city. */
+	WarField,
+};

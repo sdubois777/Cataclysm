@@ -150,7 +150,9 @@ by `git add` with no error and no warning. Guarded by
   Cataclysm's boss, wears the Paragon Minions pack's golem, Prime Helix, in
   black and purple, and the Void's Voidling wears that pack's melee lane minion
   in its Dusk colours (steps 6 and 5b of the Void plan,
-  2026-12-21). The count is of character classes
+  2026-12-21). Until their own bodies are made, the Void's Watcher wears the
+  Gatekeeper's, its dropped eyes the Voidling's and its Angler the Succubus's;
+  `CataclysmVoidBodies.cpp` alone says so (2026-12-23). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
   wear packs of their own, and the Imp and the Corrupted Sentinel, whose bodies
@@ -516,6 +518,14 @@ by `git add` with no error and no warning. Guarded by
   prints, so the same floors can be opened again (step 5a of the Void plan,
   2026-12-21).
 
+  **`Cataclysm.VoidTown [tier] [seed] yes` does the same for the Void and makes
+  every floor of that dungeon a town** over a depth, in plain grey blocks: the first
+  of four steps, and no other dungeon uses it yet. It throws away the run in
+  progress in the same way (`docs/DECISIONS.md`, 2026-12-23).
+
+  **`Cataclysm.WarField [tier] [seed] yes` does the same for War**: every floor is a
+  battlefield with trenches across it, in plain grey blocks, the first of three steps.
+
   **Clicking a city opens its screen.** `UCataclysmCityScreenWidget` shows what
   the city is worth, the dungeons standing on it soonest to bite first, what it
   has already built, and one button per upgrade it can still buy; pressing one
@@ -763,7 +773,14 @@ fails afterwards unless the editor's own log says the script both started and
 finished without errors. Run the editor by hand and neither is checked. It works
 with the editor open.
 
-**It also lists every file the run left changed.** Running the editor dirties the
+**`tools/run_editor_shares.py` runs one script in up to three editors at once**,
+and starts them again until the script has nothing left to make. Only a script
+that says which things it takes can be run so; the top of that file says how.
+It checks each start as `tools/run_editor_python.py` does, and lists the changed files
+once for the whole run. No real editor had been started by it when this was
+written (2026-12-23).
+
+**`tools/run_editor_python.py` also lists every file the run left changed.** Running the editor dirties the
 working tree in ways the script did not ask for: it re-saves assets it merely
 happened to load. A re-saved `.uasset` is a new git LFS object rather than a
 readable diff, so one committed by accident inside a pull request about something

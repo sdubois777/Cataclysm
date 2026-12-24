@@ -147,6 +147,10 @@ public:
 	virtual bool ResolveBody(bool bIncludeAnimation = true) override;
 	virtual FString NameInsteadOfItsRow() const override { return NexusName; }
 
+	/** The whole of its 7.2 m and the seals round it, at the furthest the wheel reaches. The owner, 2026-12-23. */
+	virtual float FightCameraDistanceCm() const override { return NexusCameraCm; }
+	static constexpr float NexusCameraCm = 1200.0f;
+
 	/** What the boss bar calls it. */
 	static const TCHAR* NexusName;
 
@@ -273,6 +277,12 @@ private:
 
 	/** The voidlings that cling to a player on a lit seal come off. */
 	void LetALitSealTakeThemOff();
+
+	/** The camera stands back while it fights a living player in its room, and from a load on before its fight goes on. */
+	void StepTheCamera();
+
+	/** Whether a load put its fight back, until the player dies. */
+	bool bGoesOnFromASave = false;
 
 	/** The dungeon its room is a floor of, which raises voidlings and counts those that cling. Null in a room alone. */
 	class ACataclysmDungeonGameMode* Dungeon() const;

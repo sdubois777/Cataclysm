@@ -41,8 +41,11 @@
 #include "Character/CataclysmEnemyDeath.h"
 // For the line that says a creature died, and who struck it last. Issue #2874.
 #include "Character/CataclysmHitLog.h"
+#include "Character/CataclysmKneel.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmChampionCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
@@ -66,6 +69,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 // For loading the hit-reaction clips by path. Issue #745.
@@ -234,6 +238,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		// to run twice.
 		return;
 	}
+
+	// STUNNED OR NOT, IT FALLS NOW: the knee fades under the clip of its death.
+	FCataclysmKneel::Refresh(this);
 
 	// AND THE LOG SAYS THE CREATURE DIED, which it did not until issue #2874. On 2026-11-24 a Boss Brute's swing killed
 	// the owner 0.36 s after the owner's 438 critical on it, and nothing could say whether the Brute was already dead.
@@ -1155,6 +1162,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	}
 
 	PendingBasicAttackTarget = Target;
+	PendingBasicAttackByOrderOf = StrikesByOrderOf;
 	PendingBasicAttackLandsAtSeconds = World->GetTimeSeconds() + DelaySeconds;
 
 	// IN REACH NOW MEANS IT MUST STILL BE IN REACH THEN. The same test the brain
@@ -1170,10 +1178,71 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 
 void ACataclysmEnemyCharacter::StrikeAsARuleOrders(AActor* Target)
 {
+	// WHAT IT WAS ABOUT TO DO IS DROPPED, so an order is never a second attack beside one already begun.
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (Brain)
+	{
+		Brain->CancelWindUp();
+	}
+	OrderedAttackByOrderOf = StrikesByOrderOf;
+
+	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY makes that one: its `AttackTarget` does nothing. Until 2026-12-23 an order
+	// did nothing at all for these.
+	const int32 Ordinary = OrdinaryAttackAbility();
+	if (Ordinary != INDEX_NONE)
+	{
+		if (!Brain || !Brain->BeginOrderedAttack(Ordinary, Target))
+		{
+			UseOrdinaryAttackOn(Ordinary, Target);
+		}
+		return;
+	}
+
 	// THE VIRTUAL, so the creature's own swing plays and its own strike times
 	// the blow. The flag is put back however `AttackTarget` returns.
 	TGuardValue<bool> OrderedByARule(bStrikeOrderedByARule, true);
 	AttackTarget(Target);
+}
+
+int32 ACataclysmEnemyCharacter::OrdinaryAttackAbility() const
+{
+	return EnemyAbilities().IndexOfByPredicate([](const FCataclysmEnemyAbility& Ability)
+	{
+		return Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f;
+	});
+}
+
+void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
+{
+	const TArray<FCataclysmEnemyAbility> Abilities = EnemyAbilities();
+	if (!Target || !Abilities.IsValidIndex(Index))
+	{
+		return;
+	}
+	const UCataclysmAbilitySystemComponent* Struck =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	const uint32 Before = Struck ? Struck->GetResolvedHitStamp() : 0;
+	// THE ORDER GOES WITH IT, so that its blow is seen as the ordering skill's when it lands. A shot takes it along (`ACataclysmProjectile`).
+	const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(StrikesByOrderOf, OrderedAttackByOrderOf);
+	OrderedAttackByOrderOf = nullptr;
+
+	// A SHOT FLIES TO WHERE IT IS AIMED, however far that is, and a wall stops it.
+	UseEnemyAbility(Index, Target, Target->GetActorLocation());
+
+	// A SWEEP REACHES ONLY WHAT STANDS ROUND THE CREATURE. An enemy it did not reach takes its one blow all the same, as an
+	// ordered swing lands wherever its target stands.
+	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile)
+	{
+		if (!Struck || Struck->GetResolvedHitStamp() == Before)
+		{
+			UCataclysmSkillEffects::ApplyHit(this, Target, Abilities[Index].DamagePercent,
+											 UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		}
+		if (Struck && Struck->GetResolvedHitStamp() != Before && Struck->GetLastResolvedHit().Landed() > 0.0f)
+		{
+			ShowTheObeyedBlow(Target);
+		}
+	}
 }
 
 bool ACataclysmEnemyCharacter::EchoStandsWithinItsStrike() const
@@ -1215,6 +1284,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 
 	AActor* Target = PendingBasicAttackTarget.Get();
 	const bool bMustStayInReach = bPendingBasicAttackMustStayInReach;
+	const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(StrikesByOrderOf, PendingBasicAttackByOrderOf);
 	ForgetPendingBasicAttack();
 
 	if (!Target)
@@ -1242,6 +1312,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 void ACataclysmEnemyCharacter::ForgetPendingBasicAttack()
 {
 	PendingBasicAttackTarget = nullptr;
+	PendingBasicAttackByOrderOf = nullptr;
 	PendingBasicAttackLandsAtSeconds = -1.0f;
 	bPendingBasicAttackMustStayInReach = false;
 }
@@ -1620,6 +1691,16 @@ int32 ACataclysmEnemyCharacter::NoteHealthForFeedingDark(float HealthPercentNow,
 	return Steps;
 }
 
+bool ACataclysmEnemyCharacter::NoteFellBelowHalfForFeedingDark(float HealthPercentNow)
+{
+	if (IsBoss() || HealthPercentNow < 0.0f || HealthPercentNow >= 50.0f || LowestHealthNotedForFeedingDark < 50.0f)
+	{
+		return false;
+	}
+	LowestHealthNotedForFeedingDark = HealthPercentNow;
+	return true;
+}
+
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();
@@ -1725,6 +1806,13 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 		return;
 	}
 
+	// AND SO DOES A BEARER IN ITS PLACE AT FUNEREAL PROCESSION'S COFFIN: nothing makes a funeral hurry. Issue #3025.
+	if (bBearsTheCoffin && CoffinWalkSpeedCmPerSecond > 0.0f)
+	{
+		Movement->MaxWalkSpeed = CoffinWalkSpeedCmPerSecond;
+		return;
+	}
+
 	// A COMMANDED CREATURE WALKS FROM ITS COMMANDER'S SPEED, NOT ITS OWN. Issue #2793, the owner's ruling of
 	// 2026-11-20: every minion walks at 1.25 times the player's speed. Asked before the refusal below, because that
 	// refusal is what kept a Corrupted Sentinel the player had taken rooted where it stood: designed at nought, it was
@@ -1819,6 +1907,12 @@ void ACataclysmEnemyCharacter::SetGuideWalkSpeed(float CmPerSecond)
 	RefreshWalkSpeed();
 }
 
+void ACataclysmEnemyCharacter::SetCoffinWalkSpeed(float CmPerSecond)
+{
+	CoffinWalkSpeedCmPerSecond = FMath::Max(0.0f, CmPerSecond);
+	RefreshWalkSpeed();
+}
+
 float ACataclysmEnemyCharacter::WalkSpeedBaseCmPerSecond(float UncommandedCmPerSecond)
 {
 	// NOUGHT FOR EVERY CREATURE NOBODY HAS TAKEN, so every one of them walks as it was designed. Issue #2793.
@@ -1870,7 +1964,7 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 	// interrupt one; a pit is somewhere the creature is standing before it
 	// decides, so the decision is what is refused. The creature keeps walking,
 	// which is the ordinary way out of a hole.
-	if (ACataclysmTerrain::IsStandingIn(this, ECataclysmTerrainKind::Pit))
+	if (ACataclysmTerrain::IsHeldInAPit(this))
 	{
 		return;
 	}
@@ -2616,9 +2710,11 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
 
-	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
-	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
-	if (IsA<ACataclysmGatekeeperCharacter>())
+	// AND NO GATEKEEPER, NOR EITHER OTHER FLOOR'S BOSS, DRAWS VOID TWIN, which would stand a second one beside it: a floor's
+	// boss or a Cataclysm's own is one creature, and its floor knows it by this class. So its panel never names a modifier
+	// that does nothing. 2026-12-22, and the Abyssal Warden and the Champion as bosses 2026-12-23.
+	if (IsA<ACataclysmGatekeeperCharacter>() || IsA<ACataclysmAbyssalWardenBossCharacter>()
+		|| IsA<ACataclysmChampionCharacter>())
 	{
 		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
 	}
@@ -3258,9 +3354,14 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	{
 		AbilitySystemComponent->SetAttacksFirstHitPending(true);
 	}
+	FCataclysmDamageResult Resolved;
 	UCataclysmSkillEffects::ApplyHit(
 		this, Target, AttackPercentOfOwnDamage,
-		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags), FCataclysmHitDelivery(), &Resolved);
+	if (Resolved.Landed() > 0.0f)
+	{
+		ShowTheObeyedBlow(Target);
+	}
 	UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 }
 
@@ -3268,15 +3369,14 @@ void ACataclysmEnemyCharacter::StrikeItself()
 {
 	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY, a shot for example, cannot aim it at itself: what one blow of it deals lands at
 	// once. Every other one makes its swing, and the blow lands when the swing connects.
-	for (const FCataclysmEnemyAbility& Ability : EnemyAbilities())
+	const int32 Ordinary = OrdinaryAttackAbility();
+	if (Ordinary != INDEX_NONE)
 	{
-		if (Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f)
-		{
-			PlayAttackAnimation();
-			UCataclysmSkillEffects::ApplyHit(this, this, Ability.DamagePercent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
-			UCataclysmMadness::NoteAttackConnects(this, Ability.DamagePercent);
-			return;
-		}
+		const float Percent = EnemyAbilities()[Ordinary].DamagePercent;
+		PlayAttackAnimation();
+		UCataclysmSkillEffects::ApplyHit(this, this, Percent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+		UCataclysmMadness::NoteAttackConnects(this, Percent);
+		return;
 	}
 	AttackTarget(this);
 }
@@ -3311,6 +3411,15 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	{
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
+
+	// NOBODY APPEARS OVER A TOWN'S DEPTH, whatever calls it there: an Imp a Gatekeeper calls to a random point, a pyre
+	// raised beside a player, and whatever is added later. It begins on the nearest ground (2026-12-23).
+	if (!UCataclysmMovement::IsOnGround(GetWorld(), GetActorLocation()))
+	{
+		SetActorLocation(
+			UCataclysmMovement::NearestGround(GetWorld(), GetActorLocation(), UCataclysmTargeting::BodyRadiusOf(this)),
+			/*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	}
 }
 
 void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -3327,6 +3436,26 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void ACataclysmEnemyCharacter::KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce)
+{
+	if (bFightIsOn == bKeepsTheCamera || FightCameraDistanceCm() <= 0.0f || !GetWorld())
+	{
+		return;
+	}
+	bKeepsTheCamera = bFightIsOn;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		if (bFightIsOn)
+		{
+			It->BeginAFightsCamera(this, FightCameraDistanceCm(), bAtOnce);
+		}
+		else
+		{
+			It->EndAFightsCamera(this);
+		}
+	}
+}
+
 void ACataclysmEnemyCharacter::InitAbilityActorInfo()
 {
 	if (!AbilitySystemComponent)
@@ -3335,6 +3464,9 @@ void ACataclysmEnemyCharacter::InitAbilityActorInfo()
 	}
 
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+	// STUNNED, IT DROPS TO ONE KNEE, whoever stunned it. The owner, 2026-12-23.
+	FCataclysmKneel::Watch(this);
 
 	// Now that the attribute sets are registered, whatever health and attack
 	// damage a spawner asked for before this point can finally be written.

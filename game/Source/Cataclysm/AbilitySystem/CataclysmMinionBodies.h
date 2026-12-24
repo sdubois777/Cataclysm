@@ -245,9 +245,12 @@ private:
 struct CATACLYSM_API FCataclysmMinionBodies
 {
 	static constexpr int32 MostParts = 6;
+	/** AND FOR ONE BODY SEVEN, the coordinating session's ruling of 2026-12-23: `ShieldWallRound`, an iron shield and three panels a side. */
+	static constexpr int32 MostPartsOfTheRoundWall = 7;
 
 	/** The `TypeName` of what a skill puts on the floor that is no minion (`UCataclysmMinionBodyComponent::GiveTo`). */
 	static constexpr const TCHAR* ShieldWall = TEXT("ShieldWall");
+	static constexpr const TCHAR* ShieldWallRound = TEXT("ShieldWallRound");
 	static constexpr const TCHAR* StandingSword = TEXT("StandingSword");
 
 	/** The colour a part's light has, as its material names it. */

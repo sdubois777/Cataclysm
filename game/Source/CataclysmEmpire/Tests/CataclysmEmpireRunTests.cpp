@@ -2517,9 +2517,8 @@ bool FCataclysmEmpireRunQuestRefreshTest::RunTest(const FString& Parameters)
 				// the coordinating session that day. Its stacks are worked out
 				// from `HollowStacksOnto`, in the order the timers ran out,
 				// each against the running total, starting from the city's
-				// stacks this morning. The dungeon is read as it stands now:
-				// it shrank this morning before its hit, and a move does not
-				// change its floors. The clean-day filter above already keeps
+				// stacks this morning. Which hit it was is the clock's own
+				// count, which a move does not change. The clean-day filter above already keeps
 				// out a city with an ordinary dungeon on it, so nothing else
 				// adds stacks to a city checked here.
 				int32 QuestTimersHere = 0;
@@ -2547,7 +2546,9 @@ bool FCataclysmEmpireRunQuestRefreshTest::RunTest(const FString& Parameters)
 						continue;
 					}
 
-					StacksExpected += Hollow->HollowStacksOnto(StacksExpected);
+					const FCataclysmDungeonTimer* Counted = Run->Clock->FindTimer(OtherId);
+					StacksExpected += Hollow->HollowStacksOnto(
+						StacksExpected, Counted != nullptr ? Counted->TimesResolved : 0);
 				}
 
 				// THE ORDINARY ROW OF THE HOST'S TIER, READ FROM THE TABLE.
@@ -4347,7 +4348,7 @@ bool FCataclysmEmpireRunDeathResolvesTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunDeathSparesOtherKindsTest,
-	"Cataclysm.EmpireRun.ADeathResolvesNothingInAQuestDungeonADungeonCityOrADungeonThatIsNotThere",
+	"Cataclysm.EmpireRun.ADeathResolvesNothingInADungeonCityOrADungeonThatIsNotThere",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parameters)
@@ -4356,27 +4357,20 @@ bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parame
 
 	const int32 DiedIn = 9001;
 
-	// EACH KIND THAT DOES NOT RESOLVE, ON A STANDING CITY, CARRYING DAMAGE. A
-	// Quest dungeon, a Dungeon City and the Cataclysm's own dungeon carry none
-	// in the game; here each is given 100 and 40 so a mistaken resolve shows.
+	// EACH KIND A DEATH DOES NOT RESOLVE, ON A STANDING CITY, CARRYING DAMAGE. A
+	// Dungeon City and the Cataclysm's own dungeon carry none in the game; here
+	// each is given 100 and 40 so a mistaken resolve shows. A Quest dungeon was
+	// the third until 2026-12-23; the next test is its own.
 	//
-	// THREE DAYS LEFT ON A TIMER OF TWENTY-FIVE, which was a Quest dungeon's
-	// flat timer until 2026-10-19; since then the game draws a Quest timer from
-	// the depth, and twenty-five here is only a figure longer than the days
-	// left. Since 2026-10-13 that timer hits the host city when it runs out;
-	// it does so in both passes alike, so the comparison below is unchanged.
-	// Each kind is then run on for five days twice, once
-	// after the call and once without it, and the two must agree: the call
-	// moved no timer and drew nothing from the run's chance, so the move a
-	// Quest dungeon makes when its clock runs out comes out the same.
-	const ECataclysmDungeonType Kinds[3] = {
-		ECataclysmDungeonType::Quest,
+	// THREE DAYS LEFT ON A TIMER OF TWENTY-FIVE. Each kind is run on for five
+	// days twice, once after the call and once without it, and the two must
+	// agree: the call moved no timer and drew nothing from the run's chance.
+	const ECataclysmDungeonType Kinds[2] = {
 		ECataclysmDungeonType::FallenCity,
 		ECataclysmDungeonType::Cataclysm};
-	const TCHAR* const KindNames[3] = {
-		TEXT("Quest dungeon"), TEXT("Dungeon City"), TEXT("Cataclysm dungeon")};
+	const TCHAR* const KindNames[2] = {TEXT("Dungeon City"), TEXT("Cataclysm dungeon")};
 
-	for (int32 Index = 0; Index < 3; ++Index)
+	for (int32 Index = 0; Index < 2; ++Index)
 	{
 		const TCHAR* const Kind = KindNames[Index];
 
@@ -4483,7 +4477,7 @@ bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parame
 	}
 
 	// THE CONTROL THAT THE DAMAGE WAS REAL. The same dungeon as an ordinary one
-	// does cost its city, so the three kinds above were spared by their kind.
+	// does cost its city, so the two kinds above were spared by their kind.
 	{
 		UCataclysmEmpireRun* Run = MakeEmptyRun(1);
 		const int32 CityId = FirstStandingOutpost(*Run);
@@ -4508,6 +4502,95 @@ bool FCataclysmEmpireRunDeathSparesOtherKindsTest::RunTest(const FString& Parame
 				  Run->DungeonsDetonated, 1);
 	}
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunDeathInAQuestDungeonTest,
+	"Cataclysm.EmpireRun.ADeathInAQuestDungeonIsItsTimerRunningOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner, 2026-12-23: "also, dying causes the dungeon to resolve". A Hollow's first death adds one Void stack and its
+ * second two, as its timer's hits do; a Horde's takes defence and people; the timer is full again each time, the dungeon
+ * stays on the map, and over forty runs it sometimes moves and sometimes does not. One whose hit fells its city moves on.
+ * CONTROL: an ordinary dungeon, after the same death, is off the map.
+ */
+bool FCataclysmEmpireRunDeathInAQuestDungeonTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEmpireRunTest;
+
+	const int32 DiedIn = 9001;
+	int32 Moved = 0;
+	int32 Stayed = 0;
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		for (const bool bHollow : { true, false })
+		{
+			UCataclysmEmpireRun* Run = MakeEmptyRun(Seed);
+			const int32 CityId = FirstStandingOutpost(*Run);
+			if (CityId == INDEX_NONE)
+			{
+				AddError(TEXT("set-up: the map has no Outpost"));
+				return false;
+			}
+			PlaceDungeon(*Run, DiedIn, ECataclysmDungeonType::Quest,
+						 bHollow ? ECataclysmDungeonSubType::Hollow : ECataclysmDungeonSubType::Horde,
+						 *Run->Map->Find(CityId), 25.0f);
+			for (int32 Death = 1; Death <= 2; ++Death)
+			{
+				Run->Clock->EnterDungeon(DiedIn);
+				GiveDamageAndDaysLeft(*Run, DiedIn, 0.0f, 0.0f, 3.0f);
+				const int32 Host = Run->FindDungeon(DiedIn)->CityId;
+				const FCataclysmCity Before = *Run->Map->Find(Host);
+				const int32 DayBefore = Run->Day();
+				const FCataclysmDayReport Report = Run->ResolveDungeonOnDeath(DiedIn);
+				const FCataclysmCity& After = *Run->Map->Find(Host);
+				const FCataclysmDungeon* Still = Run->FindDungeon(DiedIn);
+				const FCataclysmDungeonTimer* Timer = Run->Clock->FindTimer(DiedIn);
+				if (Still == nullptr || Timer == nullptr)
+				{
+					AddError(TEXT("a Quest dungeon left the map at a death"));
+					return false;
+				}
+				const FString Which = FString::Printf(TEXT("seed %d, %s, death %d: "), Seed,
+													  bHollow ? TEXT("Hollow") : TEXT("Horde"), Death);
+				TestEqual(*(Which + TEXT("**Void stacks added**")), After.VoidStacks - Before.VoidStacks,
+						  bHollow ? Death : 0);
+				TestTrue(*(Which + TEXT("**defence and people taken**")),
+						 bHollow ? After.Defence == Before.Defence && After.Population == Before.Population
+								 : After.Defence < Before.Defence && After.Population < Before.Population);
+				TestEqual(*(Which + TEXT("**its timer is full**")), Timer->DaysUntilResolve, 25.0f, 0.001f);
+				TestEqual(*(Which + TEXT("counted once more")), Timer->TimesResolved, Death);
+				TestTrue(*(Which + TEXT("the report names it")), Report.Resolved.Contains(DiedIn));
+				TestEqual(*(Which + TEXT("no day passed")), Run->Day(), DayBefore);
+				++(Still->CityId == Host ? Stayed : Moved);
+			}
+			TestEqual(TEXT("two deaths are two hits"), Run->QuestHits, 2);
+			TestEqual(TEXT("and none is an ordinary dungeon's"), Run->DungeonsDetonated, 0);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("QUEST DEATHS: moved %d, stayed %d"), Moved, Stayed));
+	TestTrue(TEXT("**it sometimes moves**"), Moved > 0);
+	TestTrue(TEXT("**and sometimes stays**"), Stayed > 0);
+
+	// THE HIT THAT FELLS ITS CITY: the same fall a timer's hit brings, and the dungeon moves on.
+	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
+	const int32 CityId = FirstStandingOutpost(*Run);
+	Run->Map->FindMutable(CityId)->Defence = 1.0f;
+	PlaceDungeon(*Run, DiedIn, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Horde, *Run->Map->Find(CityId), 25.0f);
+	const FCataclysmDayReport Fell = Run->ResolveDungeonOnDeath(DiedIn);
+	TestTrue(TEXT("**the city fell**"), Run->Map->Find(CityId)->bFallen && Fell.Fallen.Contains(CityId));
+	const FCataclysmDungeon* MovedOn = Run->FindDungeon(DiedIn);
+	if (TestNotNull(TEXT("the Quest dungeon stands"), MovedOn))
+	{
+		TestNotEqual(TEXT("**on another city**"), MovedOn->CityId, CityId);
+	}
+
+	UCataclysmEmpireRun* Ordinary = MakeEmptyRun(1);
+	PlaceDungeon(*Ordinary, DiedIn, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None,
+				 *Ordinary->Map->Find(FirstStandingOutpost(*Ordinary)), 25.0f);
+	Ordinary->ResolveDungeonOnDeath(DiedIn);
+	TestNull(TEXT("CONTROL: an ordinary dungeon has left the map"), Ordinary->FindDungeon(DiedIn));
 	return true;
 }
 
@@ -7577,15 +7660,14 @@ bool FCataclysmEmpireRunVoidSiegeBitesTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// The Hollow: it shrinks a floor a day, and its hit adds stacks -- 2026-10-22
+// The Hollow: four floors, and its hits add stacks -- 2026-10-22, 2026-12-23
 // ---------------------------------------------------------------------------
 //
 // The owner, 2026-10-16, on the Void's Quest dungeons, verbatim: "So, maybe
 // Hollow works, but we shouldn't just flat out erase a city if they player
-// can't get to it in time." Ruled by the coordinating session on 2026-10-22:
-// it shrinks to half its natural floors and its walk with it, never while the
-// player is inside, its timer does not move, and its hit adds 1 to 3 stacks
-// and no damage, never erasing a city below eight.
+// can't get to it in time." Its hits add 1, then 2, then 3 stacks and no damage,
+// never erasing a city below eight. Until 2026-12-23 it had 20 to 50 floors and
+// lost one a day; a run saved then is given four floors on loading.
 //
 // EVERY TEST BELOW STARTS FROM `MakeEmptyRun` AND STOPS WELL BEFORE DAY 26. Since
 // issue #2865 a day that ends with only Quest dungeons standing brings a wave of
@@ -7609,273 +7691,158 @@ namespace CataclysmEmpireRunTest
 	}
 
 	/**
-	 * Puts a Hollow on a city: a Quest dungeon the Void sent, made with
-	 * `MadeWith` natural floors and standing at `Floors`, none of them added
-	 * by an upgrade, with its walk written out as one day for each floor so
-	 * that its shrinking shows. The clock's copy of its floors is set to match.
+	 * Puts a Hollow on a city: a Quest dungeon the Void sent, of four floors,
+	 * whose timer has run out `HitsBefore` times. The clock's copy of its floors
+	 * is set to match.
 	 */
 	void PlaceHollow(UCataclysmEmpireRun& Run, int32 DungeonId,
 					 const FCataclysmCity& City, float ResolveDays,
-					 int32 MadeWith, int32 Floors)
+					 int32 HitsBefore)
 	{
+		constexpr int32 Floors = UCataclysmSurgeScheduler::HollowFloors;
 		PlaceDungeon(Run, DungeonId, ECataclysmDungeonType::Quest,
 					 ECataclysmDungeonSubType::Hollow, City, ResolveDays);
 
 		if (FCataclysmDungeon* Hollow = Arrange(Run, DungeonId))
 		{
 			Hollow->Cataclysm = ECataclysmType::Void;
-			Hollow->HollowFrom = MadeWith;
 			Hollow->Floors = Floors;
 			Hollow->UpgradeFloors = 0;
 			Hollow->WalkDays = Floors * UCataclysmDayClock::DaysPerFloor;
 		}
 
 		Run.Clock->SetFloors(DungeonId, Floors);
+		if (FCataclysmDungeonTimer* Timer = Run.Clock->Timers.FindByPredicate(
+				[DungeonId](const FCataclysmDungeonTimer& One) { return One.DungeonId == DungeonId; }))
+		{
+			Timer->TimesResolved = HitsBefore;
+		}
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunHollowShrinksTest,
-	"Cataclysm.EmpireRun.AHollowLosesAFloorADayToItsMinimumAndItsWalkFollowsButNotItsTimer",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunHollowKeepsItsFloorsTest,
+	"Cataclysm.EmpireRun.AHollowKeepsItsFourFloorsAndItsHitsAddOneThenTwoThenThree",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmEmpireRunHollowShrinksTest::RunTest(const FString& Parameters)
+/**
+ * A Hollow nobody walks, over three hits on one city: its floors and its walk never change, and the city gains 1, then 2,
+ * then 3 Void stacks. CONTROL: a Horde beside it, hit for hit, adds none.
+ */
+bool FCataclysmEmpireRunHollowKeepsItsFloorsTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmEmpireRunTest;
 
 	const int32 HollowId = 9951;
 	const int32 HordeId = 9952;
-
 	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
-
 	const TArray<int32> Outposts = StandingOutposts(*Run, 2);
 	if (!TestEqual(TEXT("set-up: the map has two Outposts standing"), Outposts.Num(), 2))
 	{
 		return false;
 	}
+	PlaceHollow(*Run, HollowId, *Run->Map->Find(Outposts[0]), 60.0f, 0);
+	PlaceDungeon(*Run, HordeId, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Horde,
+				 *Run->Map->Find(Outposts[1]), 60.0f);
+	SendFrom(*Run, HordeId, ECataclysmType::Death, 20);
 
-	// A HOLLOW MADE WITH 20 FLOORS, WHICH STOPS AT 10. On the other Outpost,
-	// the control: a Quest dungeon of the same depth Death sent, a Horde, with
-	// the same walk. Both timers are 60 days, so neither runs out here.
-	PlaceHollow(*Run, HollowId, *Run->Map->Find(Outposts[0]), 60.0f, 20, 20);
-	PlaceDungeon(*Run, HordeId, ECataclysmDungeonType::Quest,
-				 ECataclysmDungeonSubType::Horde, *Run->Map->Find(Outposts[1]), 60.0f);
-
-	FCataclysmDungeon* Horde = Arrange(*Run, HordeId);
-	if (!TestNotNull(TEXT("set-up: the Horde is on the map"), Horde))
+	const int32 Carried[] = { 1, 3, 6 };
+	for (int32 Hit = 0; Hit < 3; ++Hit)
 	{
-		return false;
-	}
-	Horde->Cataclysm = ECataclysmType::Death;
-	Horde->WalkDays = 20.0f;
-
-	for (int32 Day = 1; Day <= 12; ++Day)
-	{
+		ResolveOnTheNextDay(*Run, HollowId);
+		ResolveOnTheNextDay(*Run, HordeId);
 		const FCataclysmDayReport Report = Run->AdvanceDay();
-
 		const FCataclysmDungeon* Hollow = Run->FindDungeon(HollowId);
-		const FCataclysmDungeonTimer* Timer = Run->Clock->FindTimer(HollowId);
-		if (!TestEqual(TEXT("set-up: no timer ran out"), Report.Resolved.Num(), 0)
-			|| !TestNotNull(TEXT("the Hollow is on the map"), Hollow)
-			|| !TestNotNull(TEXT("and on the clock"), Timer))
+		if (!TestTrue(TEXT("both timers ran out"),
+					  Report.Resolved.Contains(HollowId) && Report.Resolved.Contains(HordeId))
+			|| !TestNotNull(TEXT("the Hollow is on the map"), Hollow))
 		{
 			return false;
 		}
-
-		// ONE A DAY UNTIL 10, AND THEN NONE.
-		const int32 Expected = FMath::Max(10, 20 - Day);
-
-		TestEqual(FString::Printf(TEXT("after %d days it is %d floors deep"), Day, Expected),
-				  Hollow->Floors, Expected);
-		TestEqual(FString::Printf(TEXT("after %d days its walk is %d days"), Day, Expected),
-				  Hollow->WalkDays, static_cast<float>(Expected), 0.001f);
-		TestEqual(FString::Printf(TEXT("after %d days the clock's copy of its floors is %d"),
-								  Day, Expected),
-				  Timer->Floors, Expected);
-
-		// THE TIMER IS THE ONE IT WAS MADE WITH, COUNTING DOWN AS ANY DOES.
-		TestEqual(FString::Printf(TEXT("after %d days it still refills to 60"), Day),
-				  Timer->ResolveDays, 60.0f, 0.001f);
-		TestEqual(FString::Printf(TEXT("after %d days it has %d left"), Day, 60 - Day),
-				  Timer->DaysUntilResolve, static_cast<float>(60 - Day), 0.001f);
+		TestEqual(FString::Printf(TEXT("**after hit %d the city carries %d**"), Hit + 1, Carried[Hit]),
+				  Run->Map->Find(Outposts[0])->VoidStacks, Carried[Hit]);
+		TestEqual(TEXT("CONTROL: and the Horde's none"), Run->Map->Find(Outposts[1])->VoidStacks, 0);
+		TestEqual(TEXT("it still has four floors"), Hollow->Floors, 4);
+		TestEqual(TEXT("and its walk of four days"), Hollow->WalkDays, 4.0f, 0.001f);
 	}
-
-	const FCataclysmDungeon* Stopped = Run->FindDungeon(HollowId);
-	if (TestNotNull(TEXT("the Hollow is still on the map"), Stopped))
-	{
-		TestEqual(TEXT("it stopped at its minimum"), Stopped->Floors, Stopped->HollowMinimum());
-		TestEqual(TEXT("and still remembers the 20 it was made with"), Stopped->HollowFrom, 20);
-	}
-
-	// THE CONTROL: A QUEST DUNGEON THAT IS NOT A HOLLOW KEEPS ITS DEPTH.
-	const FCataclysmDungeon* Kept = Run->FindDungeon(HordeId);
-	const FCataclysmDungeonTimer* KeptTimer = Run->Clock->FindTimer(HordeId);
-	if (TestNotNull(TEXT("CONTROL: the Horde is on the map"), Kept)
-		&& TestNotNull(TEXT("CONTROL: and on the clock"), KeptTimer))
-	{
-		TestEqual(TEXT("CONTROL: it is still 20 floors deep"), Kept->Floors, 20);
-		TestEqual(TEXT("CONTROL: with its 20 day walk"), Kept->WalkDays, 20.0f, 0.001f);
-		TestEqual(TEXT("CONTROL: and the clock's copy says 20"), KeptTimer->Floors, 20);
-		TestEqual(TEXT("CONTROL: its timer counted down the same 12 days"),
-				  KeptTimer->DaysUntilResolve, 48.0f, 0.001f);
-	}
-
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunHollowMadeTodayTest,
-	"Cataclysm.EmpireRun.AHollowDoesNotShrinkOnTheDayItWasMade",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunOldHollowsTest,
+	"Cataclysm.EmpireRun.AHollowOfAnOldRunIsGivenFourFloorsAndTheWalkGoesOnAtTheMatchingOne",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmEmpireRunHollowMadeTodayTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmEmpireRunTest;
-
-	const int32 NewId = 9953;
-	const int32 OldId = 9954;
-
-	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
-
-	const TArray<int32> Outposts = StandingOutposts(*Run, 2);
-	if (!TestEqual(TEXT("set-up: the map has two Outposts standing"), Outposts.Num(), 2))
-	{
-		return false;
-	}
-
-	// TWO HOLLOWS MADE WITH 20. `New` carries the day about to begin, as one a
-	// surge lands that morning does; `Old`, the control, yesterday's.
-	PlaceHollow(*Run, NewId, *Run->Map->Find(Outposts[0]), 60.0f, 20, 20);
-	PlaceHollow(*Run, OldId, *Run->Map->Find(Outposts[1]), 60.0f, 20, 20);
-
-	FCataclysmDungeon* New = Arrange(*Run, NewId);
-	if (!TestNotNull(TEXT("set-up: the new Hollow is on the map"), New))
-	{
-		return false;
-	}
-	New->SpawnedDay = Run->Day() + 1;
-
-	Run->AdvanceDay();
-
-	const FCataclysmDungeon* NewAfterOne = Run->FindDungeon(NewId);
-	const FCataclysmDungeon* OldAfterOne = Run->FindDungeon(OldId);
-	if (!TestNotNull(TEXT("the new Hollow is on the map"), NewAfterOne)
-		|| !TestNotNull(TEXT("and the old one"), OldAfterOne))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("on the day it was made it keeps its 20 floors"), NewAfterOne->Floors, 20);
-	TestEqual(TEXT("CONTROL: one made the day before loses one"), OldAfterOne->Floors, 19);
-
-	Run->AdvanceDay();
-
-	TestEqual(TEXT("the next day it loses its first"), Run->FindDungeon(NewId)->Floors, 19);
-	TestEqual(TEXT("CONTROL: and the old one its second"), Run->FindDungeon(OldId)->Floors, 18);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunHollowWalkedTest,
-	"Cataclysm.EmpireRun.AHollowDoesNotShrinkWhileThePlayerIsInsideAndResumesWhenTheyLeave",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmEmpireRunHollowWalkedTest::RunTest(const FString& Parameters)
+/**
+ * `GiveOldHollowsFourFloors`, worked out by hand. Floor 11 of 20: ten done, so it goes on at floor 3 of four. One
+ * nobody is in, with 3 days left of 60: it keeps its 3 and refills to 16. CONTROLS: a Hollow made today, and a Horde
+ * carrying the old field, are as they were; asked again, nothing changes.
+ */
+bool FCataclysmEmpireRunOldHollowsTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmEmpireRunTest;
 
 	const int32 WalkedId = 9955;
-	const int32 LeftAloneId = 9956;
-
+	const int32 WaitingId = 9956;
+	const int32 NewId = 9957;
+	const int32 HordeId = 9958;
 	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
-
 	const TArray<int32> Outposts = StandingOutposts(*Run, 2);
 	if (!TestEqual(TEXT("set-up: the map has two Outposts standing"), Outposts.Num(), 2))
 	{
 		return false;
 	}
-
-	PlaceHollow(*Run, WalkedId, *Run->Map->Find(Outposts[0]), 60.0f, 20, 20);
-	PlaceHollow(*Run, LeftAloneId, *Run->Map->Find(Outposts[1]), 60.0f, 20, 20);
-
-	// THE PLAYER GOES INTO ONE, which is `UCataclysmDayClock::CurrentDungeonId`.
+	auto Timer = [Run](int32 Id)
+	{
+		return Run->Clock->Timers.FindByPredicate([Id](const FCataclysmDungeonTimer& One) { return One.DungeonId == Id; });
+	};
+	for (const int32 Id : { WalkedId, WaitingId, NewId })
+	{
+		PlaceHollow(*Run, Id, *Run->Map->Find(Outposts[0]), 60.0f, 2);
+		if (Id != NewId)
+		{
+			FCataclysmDungeon* Old = Arrange(*Run, Id);
+			Old->HollowFrom = 26;
+			Old->Floors = 20;
+			Old->UpgradeFloors = 3;
+			Old->WalkDays = 20.0f;
+			Run->Clock->SetFloors(Id, 20);
+		}
+	}
+	Timer(WaitingId)->DaysUntilResolve = 3.0f;
+	PlaceDungeon(*Run, HordeId, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Horde,
+				 *Run->Map->Find(Outposts[1]), 60.0f);
+	SendFrom(*Run, HordeId, ECataclysmType::Death, 20);
+	Arrange(*Run, HordeId)->HollowFrom = 20;
 	Run->Clock->EnterDungeon(WalkedId);
+	Run->OwedDays = 10;
 
-	Run->AdvanceDays(3);
+	const TArray<int32> Changed = Run->GiveOldHollowsFourFloors();
+	TestTrue(TEXT("the two old ones are changed and no other"),
+			 Changed.Num() == 2 && Changed.Contains(WalkedId) && Changed.Contains(WaitingId));
 
-	const FCataclysmDungeon* Walked = Run->FindDungeon(WalkedId);
-	const FCataclysmDungeon* LeftAlone = Run->FindDungeon(LeftAloneId);
-	if (!TestNotNull(TEXT("the walked Hollow is on the map"), Walked)
-		|| !TestNotNull(TEXT("and the other"), LeftAlone))
+	for (const int32 Id : { WalkedId, WaitingId })
 	{
-		return false;
+		const FCataclysmDungeon& Now = *Run->FindDungeon(Id);
+		TestEqual(TEXT("**four floors**"), Now.Floors, 4);
+		TestEqual(TEXT("none added by an upgrade"), Now.UpgradeFloors, 0);
+		TestEqual(TEXT("and no old depth"), Now.HollowFrom, 0);
+		TestEqual(TEXT("a walk of four days"), Now.WalkDays, 4.0f, 0.001f);
+		TestEqual(TEXT("the timer of four floors"), Now.ResolveDays, 16.0f, 0.001f);
+		TestEqual(TEXT("on the clock as well"), Timer(Id)->ResolveDays, 16.0f, 0.001f);
+		TestEqual(TEXT("with four floors there"), Timer(Id)->Floors, 4);
+		TestEqual(TEXT("and the two hits it has made"), Timer(Id)->TimesResolved, 2);
 	}
+	TestEqual(TEXT("the walked one had 60 days left and has 16"), Timer(WalkedId)->DaysUntilResolve, 16.0f, 0.001f);
+	TestEqual(TEXT("**the other had 3 and keeps them**"), Timer(WaitingId)->DaysUntilResolve, 3.0f, 0.001f);
+	TestEqual(TEXT("**ten of twenty floors done goes on at floor 3 of four**"),
+			  UCataclysmEmpireRun::FloorOfAnOldHollow(11, 20), 3);
+	TestEqual(TEXT("the first floor is the first"), UCataclysmEmpireRun::FloorOfAnOldHollow(1, 50), 1);
+	TestEqual(TEXT("the last floor is the last"), UCataclysmEmpireRun::FloorOfAnOldHollow(20, 20), 4);
+	TestEqual(TEXT("**and none is past the last**"), UCataclysmEmpireRun::FloorOfAnOldHollow(5, 1), 4);
+	TestEqual(TEXT("the days the walk owes are untouched"), Run->OwedDays, 10);
 
-	TestEqual(TEXT("three days inside it and it is still 20 floors deep"), Walked->Floors, 20);
-	TestEqual(TEXT("with its 20 day walk"), Walked->WalkDays, 20.0f, 0.001f);
-	TestEqual(TEXT("and the clock's copy still says 20"),
-			  Run->Clock->FindTimer(WalkedId)->Floors, 20);
-	TestEqual(TEXT("CONTROL: the one nobody is inside lost three"), LeftAlone->Floors, 17);
-
-	// THE PLAYER LEAVES, AND IT RESUMES.
-	Run->Clock->LeaveDungeon();
-	Run->AdvanceDay();
-
-	TestEqual(TEXT("the day after the player leaves it loses one"),
-			  Run->FindDungeon(WalkedId)->Floors, 19);
-	TestEqual(TEXT("CONTROL: and the other its fourth"),
-			  Run->FindDungeon(LeftAloneId)->Floors, 16);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunHollowMovedOrFallenTest,
-	"Cataclysm.EmpireRun.AHollowThatHasMovedOrStandsOnAFallenCityGoesOnShrinking",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmEmpireRunHollowMovedOrFallenTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmEmpireRunTest;
-
-	const int32 OnTheFallenId = 9957;
-	const int32 MovedId = 9958;
-
-	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
-
-	const TArray<int32> Outposts = StandingOutposts(*Run, 3);
-	if (!TestEqual(TEXT("set-up: the map has three Outposts standing"), Outposts.Num(), 3))
-	{
-		return false;
-	}
-
-	// ONE ON A CITY THAT THEN FALLS. A fall the run did not cause leaves it
-	// there, which is the case `CityFell` finds nowhere to send one.
-	PlaceHollow(*Run, OnTheFallenId, *Run->Map->Find(Outposts[0]), 60.0f, 20, 20);
-	if (!TestTrue(TEXT("set-up: the city under it falls"), Run->Map->Fall(Outposts[0])))
-	{
-		return false;
-	}
-
-	// ONE THAT HAS MOVED: made on one Outpost and standing on another, as a
-	// move leaves it.
-	PlaceHollow(*Run, MovedId, *Run->Map->Find(Outposts[1]), 60.0f, 20, 20);
-	if (FCataclysmDungeon* Moved = Arrange(*Run, MovedId))
-	{
-		Moved->CityId = Outposts[2];
-	}
-
-	Run->AdvanceDays(2);
-
-	const FCataclysmDungeon* OnTheFallen = Run->FindDungeon(OnTheFallenId);
-	const FCataclysmDungeon* Moved = Run->FindDungeon(MovedId);
-	if (!TestNotNull(TEXT("the Hollow on the fallen city is on the map"), OnTheFallen)
-		|| !TestNotNull(TEXT("and the one that moved"), Moved))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("set-up: it still stands on the fallen city"), OnTheFallen->CityId, Outposts[0]);
-	TestEqual(TEXT("and has lost two floors in two days"), OnTheFallen->Floors, 18);
-	TestEqual(TEXT("set-up: the other still stands where it moved to"), Moved->CityId, Outposts[2]);
-	TestEqual(TEXT("and has lost two as well"), Moved->Floors, 18);
+	TestEqual(TEXT("CONTROL: a Hollow made today keeps its timer"), Timer(NewId)->ResolveDays, 60.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: a Horde carrying the field keeps its floors"), Run->FindDungeon(HordeId)->Floors, 20);
+	TestEqual(TEXT("asked again it changes nothing"), Run->GiveOldHollowsFourFloors().Num(), 0);
 
 	return true;
 }
@@ -7891,8 +7858,8 @@ bool FCataclysmEmpireRunHollowHitTest::RunTest(const FString& Parameters)
 	const int32 QuestId = 9961;
 
 	// TWO RUNS FROM ONE SEED, A QUEST DUNGEON OF 10 FLOORS ON THE SAME OUTPOST
-	// WITH ONE DAY LEFT. In `Run` it is a Hollow made with 20, at its minimum,
-	// so its hit adds 3. In `Control` it is a Horde Death sent.
+	// WITH ONE DAY LEFT. In `Run` it is a Hollow that has hit twice, so this
+	// hit adds 3. In `Control` it is a Horde Death sent.
 	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
 	UCataclysmEmpireRun* Control = MakeEmptyRun(1);
 
@@ -7904,7 +7871,7 @@ bool FCataclysmEmpireRunHollowHitTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	PlaceHollow(*Run, QuestId, *Run->Map->Find(CityId), 25.0f, 20, 10);
+	PlaceHollow(*Run, QuestId, *Run->Map->Find(CityId), 25.0f, 2);
 	ResolveOnTheNextDay(*Run, QuestId);
 
 	PlaceDungeon(*Control, QuestId, ECataclysmDungeonType::Quest,
@@ -7918,10 +7885,8 @@ bool FCataclysmEmpireRunHollowHitTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("set-up: the Hollow is on the map"), Placed)
 		|| !TestNotNull(TEXT("set-up: and the city"), City)
 		|| !TestNotNull(TEXT("set-up: and the control's city"), ControlCity)
-		|| !TestEqual(TEXT("set-up: a Hollow at its minimum adds 3"),
-					  Placed->HollowStacksOnto(0), 3)
-		|| !TestEqual(TEXT("set-up: and has nothing left to lose"),
-					  Placed->HollowFloorsLeftToLose(), 0))
+		|| !TestEqual(TEXT("set-up: a Hollow's third hit adds 3"),
+					  Placed->HollowStacksOnto(0, 3), 3))
 	{
 		return false;
 	}
@@ -7974,7 +7939,7 @@ bool FCataclysmEmpireRunHollowCapTest::RunTest(const FString& Parameters)
 
 	const int32 QuestId = 9962;
 
-	// TWO RUNS FROM ONE SEED, THE SAME HOLLOW AT ITS MINIMUM, WHICH ADDS 3, ON
+	// TWO RUNS FROM ONE SEED, THE SAME HOLLOW AT ITS THIRD HIT, WHICH ADDS 3, ON
 	// THE SAME OUTPOST. In `Held` the city carries 7, so 3 would erase it; in
 	// `Control` it carries 5, and 3 bring it to 8 unheld.
 	UCataclysmEmpireRun* Held = MakeEmptyRun(1);
@@ -7990,7 +7955,7 @@ bool FCataclysmEmpireRunHollowCapTest::RunTest(const FString& Parameters)
 
 	for (UCataclysmEmpireRun* Each : { Held, Control })
 	{
-		PlaceHollow(*Each, QuestId, *Each->Map->Find(CityId), 25.0f, 20, 10);
+		PlaceHollow(*Each, QuestId, *Each->Map->Find(CityId), 25.0f, 2);
 		ResolveOnTheNextDay(*Each, QuestId);
 	}
 
@@ -8030,7 +7995,7 @@ bool FCataclysmEmpireRunHollowErasesTest::RunTest(const FString& Parameters)
 
 	const int32 QuestId = 9963;
 
-	// THREE RUNS FROM ONE SEED, THE SAME HOLLOW AT ITS MINIMUM, WHICH ADDS 3, ON
+	// THREE RUNS FROM ONE SEED, THE SAME HOLLOW AT ITS THIRD HIT, WHICH ADDS 3, ON
 	// THE SAME OUTPOST. At 8 and at 9 the hit is not held and erases the city;
 	// at 7, the control, it is held at 9 and the city stands.
 	const int32 Before[] = { 8, 9, 7 };
@@ -8051,7 +8016,7 @@ bool FCataclysmEmpireRunHollowErasesTest::RunTest(const FString& Parameters)
 			return false;
 		}
 
-		PlaceHollow(Each, QuestId, *Each.Map->Find(CityId), 25.0f, 20, 10);
+		PlaceHollow(Each, QuestId, *Each.Map->Find(CityId), 25.0f, 2);
 		ResolveOnTheNextDay(Each, QuestId);
 		Each.Map->FindMutable(CityId)->VoidStacks = Before[Index];
 	}
@@ -8102,7 +8067,7 @@ bool FCataclysmEmpireRunHollowErasesTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunNotAHollowTest,
-	"Cataclysm.EmpireRun.AQuestDungeonThatIsNotAHollowNeitherShrinksNorAddsStacks",
+	"Cataclysm.EmpireRun.AQuestDungeonThatIsNotAHollowAddsNoStacks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireRunNotAHollowTest::RunTest(const FString& Parameters)
@@ -8123,9 +8088,7 @@ bool FCataclysmEmpireRunNotAHollowTest::RunTest(const FString& Parameters)
 	// a wave would land on day 2, and a Siege in it on this Outpost would bite before the Horde's hit on day 6.
 	HoldTheBoard(*Run, 9965);
 
-	// A HORDE DEATH SENT, 20 FLOORS DEEP, CARRYING THE SAME `HollowFrom` A
-	// HOLLOW WOULD, so it is the sub-type that decides and not the field. Its
-	// timer runs out on the sixth day.
+	// A HORDE DEATH SENT, 20 FLOORS DEEP. Its timer runs out on the sixth day.
 	PlaceDungeon(*Run, QuestId, ECataclysmDungeonType::Quest,
 				 ECataclysmDungeonSubType::Horde, *Run->Map->Find(CityId), 25.0f);
 	FCataclysmDungeon* Horde = Arrange(*Run, QuestId);
@@ -8134,7 +8097,6 @@ bool FCataclysmEmpireRunNotAHollowTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Horde->Cataclysm = ECataclysmType::Death;
-	Horde->HollowFrom = 20;
 	Horde->WalkDays = 20.0f;
 
 	Run->AdvanceDays(4);
@@ -8971,6 +8933,107 @@ bool FCataclysmEarnedBossContributionsTest::RunTest(const FString& Parameters)
 			 Run->CataclysmContributions[0].Sender == ECataclysmType::Demonic);
 	TestTrue(TEXT("and its sub-type"), Run->CataclysmContributions[0].SubType == ECataclysmDungeonSubType::Siege);
 	TestTrue(TEXT("one nobody sent has no sender"), Run->CataclysmContributions[1].Sender == ECataclysmType::None);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossQuestWeakensTest,
+	"Cataclysm.EarnedBoss.AQuestClearTakesTheNewestContributionOfItsOwnCataclysmOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's rule of 2026-12-23, for each of the four built Cataclysms alike: a Quest dungeon cleared takes the newest
+ * contribution its own Cataclysm sent off the list the last boss is strengthened by. It takes no other Cataclysm's and
+ * none that nobody sent. When there is none it takes the next one its own Cataclysm sends, so the order of clearing does
+ * not matter. The count of ordinary dungeons defeated stays. Prints "QUEST WEAKENS".
+ */
+bool FCataclysmEarnedBossQuestWeakensTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossTest;
+
+	for (const ECataclysmType Own :
+		 {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Void})
+	{
+		const ECataclysmType Other = Own == ECataclysmType::Death ? ECataclysmType::War : ECataclysmType::Death;
+		const FString Name = UCataclysmRoster::NameFor(Own).ToString();
+		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+		CataclysmTestRun::BeginFacing(*Run, {Own, Other}, /* Seed */ 7);
+		Run->AdvanceDays(2);
+
+		const auto Place = [Run](ECataclysmDungeonType Kind, ECataclysmType Sender, ECataclysmDungeonSubType SubType)
+		{
+			FCataclysmDungeon Dungeon;
+			Dungeon.DungeonId = Run->NextDungeonId++;
+			Dungeon.Type = Kind;
+			Dungeon.Cataclysm = Sender;
+			Dungeon.SubType = SubType;
+			Dungeon.CityId = Run->Map->Cities[0].CityId;
+			Run->Dungeons.Add(Dungeon);
+			return Dungeon.DungeonId;
+		};
+		// WHAT IS HELD, as "own Siege, other Horde": the sender against this Cataclysm, and the sub-type.
+		const auto Held = [Run, Own]()
+		{
+			TArray<FString> Each;
+			for (const FCataclysmContribution& One : Run->CataclysmContributions)
+			{
+				Each.Add(FString::Printf(TEXT("%s %s"),
+										 One.Sender == Own ? TEXT("own")
+														   : One.Sender == ECataclysmType::None ? TEXT("nobody's")
+																								: TEXT("other"),
+										 *UCataclysmSurgeScheduler::SubTypeName(One.SubType)));
+			}
+			return FString::Join(Each, TEXT(", "));
+		};
+		const auto Named = [](const TCHAR* Who, ECataclysmDungeonSubType SubType)
+		{
+			return FString::Printf(TEXT("%s %s"), Who, *UCataclysmSurgeScheduler::SubTypeName(SubType));
+		};
+
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Siege));
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Elite));
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Other, ECataclysmDungeonSubType::Horde));
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, ECataclysmType::None, ECataclysmDungeonSubType::Timed));
+		const FString Siege = Named(TEXT("own"), ECataclysmDungeonSubType::Siege);
+		const FString Rest = Named(TEXT("other"), ECataclysmDungeonSubType::Horde) + TEXT(", ")
+			+ Named(TEXT("nobody's"), ECataclysmDungeonSubType::Timed);
+		const FString All = Siege + TEXT(", ") + Named(TEXT("own"), ECataclysmDungeonSubType::Elite) + TEXT(", ") + Rest;
+		TestEqual(FString::Printf(TEXT("%s: set-up: four are held"), *Name), Held(), All);
+
+		const auto ClearAQuest = [Run, Own, &Place]()
+		{ Run->ClearDungeon(Place(ECataclysmDungeonType::Quest, Own, ECataclysmDungeonSubType::None)); };
+		ClearAQuest();
+		TestEqual(FString::Printf(TEXT("%s: the first takes the newest of its own"), *Name), Held(),
+				  Siege + TEXT(", ") + Rest);
+		TestTrue(FString::Printf(TEXT("%s: and the run knows whose boss it weakened"), *Name),
+				 Run->LastClearWeakenedTheBossOf == Own);
+		ClearAQuest();
+		TestEqual(FString::Printf(TEXT("%s: the second takes the last of its own"), *Name), Held(), Rest);
+		ClearAQuest();
+		TestEqual(FString::Printf(TEXT("%s: the third finds none and takes nobody else's"), *Name), Held(), Rest);
+		TestEqual(FString::Printf(TEXT("%s: so it waits for the next"), *Name),
+				  Run->ContributionsOwedToQuests.FindRef(Own), 1);
+
+		const FString OtherElite = TEXT(", ") + Named(TEXT("other"), ECataclysmDungeonSubType::Elite);
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Other, ECataclysmDungeonSubType::Elite));
+		TestEqual(FString::Printf(TEXT("%s: another Cataclysm's next one is not taken"), *Name), Held(), Rest + OtherElite);
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Siege));
+		TestEqual(FString::Printf(TEXT("%s: its own next one is"), *Name), Held(), Rest + OtherElite);
+		TestEqual(FString::Printf(TEXT("%s: and it waits no more"), *Name), Run->ContributionsOwedToQuests.FindRef(Own), 0);
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Siege));
+		TestEqual(FString::Printf(TEXT("%s: the one after that counts"), *Name), Held(),
+				  Rest + OtherElite + TEXT(", ") + Siege);
+		TestEqual(FString::Printf(TEXT("%s: three were taken in all"), *Name), Run->ContributionsTakenByQuests, 3);
+		TestEqual(FString::Printf(TEXT("%s: the ordinary dungeons defeated stay counted"), *Name),
+				  Run->BasicDungeonsCleared, 7);
+		ClearAQuest(); // Takes the last held.
+		ClearAQuest(); // Waits, so the new run below has something to forget.
+		AddInfo(FString::Printf(TEXT("QUEST WEAKENS: %s: \"%s\", %d taken, %d ordinary"), *Name, *Held(),
+								Run->ContributionsTakenByQuests, Run->BasicDungeonsCleared));
+
+		Run->Begin(/* Seed */ 7);
+		TestEqual(FString::Printf(TEXT("%s: a new run has taken none"), *Name), Run->ContributionsTakenByQuests, 0);
+		TestTrue(FString::Printf(TEXT("%s: and none waits"), *Name), Run->ContributionsOwedToQuests.IsEmpty());
+	}
 	return true;
 }
 

@@ -86,6 +86,7 @@
 #include "GameFramework/Actor.h"
 // For the test that the bar, the check and the payment agree on a skill's cost.
 #include "Interface/CataclysmCombatOverlay.h"
+#include "Interface/CataclysmPlayerEffects.h"
 #include "Interface/CataclysmSkillBar.h"
 #include "Interface/CataclysmCharacterSheetLayout.h"
 #include "Items/CataclysmEquipmentComponent.h"
@@ -2975,6 +2976,12 @@ bool FCataclysmAuraHeldKeyDoesNotRestartItTest::RunTest(const FString&)
 		AddError(TEXT("Could not grant the aura."));
 		return false;
 	}
+
+	// WITH A PRICE OF ITS OWN IT IS USED AND NOT ONLY SWITCHED ON, which costs no health since 2026-12-23. So a second start
+	// would still be seen.
+	Caster.Set(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1'000.0f);
+	Caster.Set(UCataclysmVitalAttributeSet::GetManaAttribute(), 1'000.0f);
+	Aura->ManaCostOverride = 1.0f;
 
 	TestTrue(TEXT("the key goes down and the aura comes on"),
 			 Activate(Caster, Aura));
@@ -6666,7 +6673,7 @@ bool FCataclysmGroundCarriesACurseTest::RunTest(const FString&)
 	UCataclysmMovementSkill* Slip = GrantSkill<UCataclysmMovementSkill>(
 		Caster, ECataclysmAbilitySlot::Movement,
 		TEXT("Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; "
-			 "GroundDuration=6; GroundPercent=16.7; Effect=Shred"),
+			 "GroundDuration=6; GroundPercent=16.7; Effect=Shred; Backward=1"),
 		TEXT("Foul Wake"),
 		TEXT("Item.Weapon.Wand, Element.Demonic, Type.AOE.Persistent"));
 	if (!Slip)
@@ -8008,7 +8015,7 @@ bool FCataclysmChargeCappedToOneTargetPinsOneTest::RunTest(const FString&)
 
 	UCataclysmMovementSkill* NailDown = GrantSkill<UCataclysmMovementSkill>(
 		Caster, ECataclysmAbilitySlot::Movement,
-		TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Burn=1; "
+		TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; Burn=1; "
 			 "Requires=Target; ForcedMovement=Pin, Drag; "
 			 "ForcedMovementDuration=3"),
 		TEXT("Nail Down"));
@@ -8427,9 +8434,11 @@ bool FCataclysmPitRefusesAMovementSkillTest::RunTest(const FString&)
 	// near the other.
 	FScopedFighter Free(World, FVector::ZeroVector);
 	FScopedFighter Trapped(World, FVector(30 * M, 0, 0));
+	FScopedFighter Digger(World, FVector(-30 * M, 0, 0));
 
+	// THE PIT IS SOMEBODY ELSE'S, an enemy's: these bare fighters are all each other's enemies.
 	ACataclysmTerrain* Hole = ACataclysmTerrain::Spawn(
-		Trapped.Actor, ECataclysmTerrainKind::Pit,
+		Digger.Actor, ECataclysmTerrainKind::Pit,
 		Trapped.Actor->GetActorLocation(), Trapped.Actor->GetActorLocation(),
 		/*SizeCm=*/5 * M, /*Duration=*/12.0f, /*HoldSeconds=*/2.0f);
 	if (!Hole)
@@ -8477,6 +8486,21 @@ bool FCataclysmPitRefusesAMovementSkillTest::RunTest(const FString&)
 	// already spent the mana and started the cooldown.
 	TestEqual(TEXT("and spends no mana"), Trapped.Mana(), TrappedManaBefore,
 			  0.01f);
+
+	// BUT ONE'S OWN PIT HOLDS NOBODY OF ONE'S OWN: "enemies in the grave cannot charge or leap" (2026-12-23).
+	ACataclysmTerrain* Own = ACataclysmTerrain::Spawn(
+		Digger.Actor, ECataclysmTerrainKind::Pit, Digger.Actor->GetActorLocation(), Digger.Actor->GetActorLocation(),
+		/*SizeCm=*/5 * M, /*Duration=*/12.0f, /*HoldSeconds=*/2.0f);
+	UCataclysmMovementSkill* DiggersStep = GrantSkill<UCataclysmMovementSkill>(
+		Digger, ECataclysmAbilitySlot::Movement, Row, TEXT("Ashwalk"));
+	if (!TestTrue(TEXT("set-up: a pit of its own under the digger, and a movement skill"), Own && DiggersStep))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { if (IsValid(Own)) { Own->Destroy(); } };
+	TestTrue(TEXT("the digger stands in its own pit"),
+			 ACataclysmTerrain::IsStandingIn(Digger.Actor, ECataclysmTerrainKind::Pit));
+	TestTrue(TEXT("**and may use a movement skill out of it**"), Activate(Digger, DiggersStep));
 
 	return true;
 }
@@ -9744,7 +9768,7 @@ bool FCataclysmSkillStatedImmunityTest::RunTest(const FString&)
 	// `Keyword.Stagger` is described as "stagger and knockback effects".
 	UCataclysmSelfBuffSkill* Unbroken = GrantSkill<UCataclysmSelfBuffSkill>(
 		Immune, ECataclysmAbilitySlot::Support,
-		TEXT("Duration=10; MoreDamagePer=5; ScalingSource=Second; "
+		TEXT("Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MostMoreDamage=50; MovingLosesMoreDamage=10; "
 			 "Requires=Stationary; Immune=Displacement"),
 		TEXT("Unbroken"));
 	if (!Unbroken)
@@ -9780,6 +9804,24 @@ bool FCataclysmSkillStatedImmunityTest::RunTest(const FString&)
 										  /*DurationSeconds=*/1.5f,
 										  /*DamageDealt=*/0.0f,
 										  /*bStunIsDesigned=*/true));
+
+	// "WHILE YOU STAND STILL": THE SAME HOLDER WALKING IS SHOVED, AND STANDING AGAIN IS NOT. 2026-12-23.
+	UPrimitiveComponent* Root = Cast<UPrimitiveComponent>(Immune.Actor->GetRootComponent());
+	if (!TestNotNull(TEXT("set-up: a root to move"), Root))
+	{
+		return false;
+	}
+	Root->ComponentVelocity = FVector(200.0f, 0.0f, 0.0f);
+	TestTrue(TEXT("**walking, the holder is shoved**"),
+		UCataclysmSkillEffects::ApplyKnockback(Attacker.Actor, Immune.Actor, /*DistanceCm=*/4 * M));
+	const float Shoved = static_cast<float>(Immune.Actor->GetActorLocation().X);
+	TestTrue(TEXT("**and has moved**"), Shoved > ImmuneWas + 1.0f);
+	TestTrue(TEXT("while the skill still runs"), Unbroken->IsActive());
+
+	Root->ComponentVelocity = FVector::ZeroVector;
+	TestFalse(TEXT("**standing again, the holder is not**"),
+		UCataclysmSkillEffects::ApplyKnockback(Attacker.Actor, Immune.Actor, /*DistanceCm=*/4 * M));
+	TestEqual(TEXT("and stays there"), static_cast<float>(Immune.Actor->GetActorLocation().X), Shoved, 1.0f);
 
 	return true;
 }
@@ -9856,16 +9898,14 @@ bool FCataclysmCrowdControlImmunityCoversAllTest::RunTest(const FString&)
 // ==========================================================================
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBonusGrowsWhileStandingStillTest,
-	"Cataclysm.Skills.ABuffsBonusGrowsEachSecondAndIsLostOnAStep",
+	"Cataclysm.Skills.UnbrokenGrowsWhileItsHolderStandsAndFallsWhileTheyMove",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBonusGrowsWhileStandingStillTest::RunTest(const FString&)
 {
-	// THE GREATSWORD'S UNBROKEN: "plant yourself for 10 seconds. While you do not
-	// move you gain 5% more damage every second and cannot be staggered. The
-	// whole bonus is lost the instant you take a step." Its
-	// `ScalingSource=Second` was one of the sources nothing counted until
-	// 2026-09-02, and the second half of `Requires=Stationary` was never judged.
+	// THE GREATSWORD'S UNBROKEN: "Plant yourself for 10 seconds. While you stand still you gain 12.5% more damage every
+	// second, up to 50%, and cannot be staggered. While you move, the bonus falls by 10% every second." The owner agreed on
+	// 2026-12-23 (issue #1171); until then one step took the whole bonus.
 	using namespace CataclysmSkillTest;
 
 	UWorld* World = MakeWorld();
@@ -9875,69 +9915,83 @@ bool FCataclysmBonusGrowsWhileStandingStillTest::RunTest(const FString&)
 
 	UCataclysmSelfBuffSkill* Unbroken = GrantSkill<UCataclysmSelfBuffSkill>(
 		Caster, ECataclysmAbilitySlot::Support,
-		TEXT("Duration=10; MoreDamagePer=5; ScalingSource=Second; "
+		TEXT("Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MostMoreDamage=50; MovingLosesMoreDamage=10; "
 			 "Requires=Stationary; Immune=Displacement"),
 		TEXT("Unbroken"));
-	if (!Unbroken)
+	UPrimitiveComponent* Root = Cast<UPrimitiveComponent>(Caster.Actor->GetRootComponent());
+	if (!TestNotNull(TEXT("set-up: Unbroken is granted"), Unbroken) || !TestNotNull(TEXT("set-up: a root to move"), Root))
 	{
-		AddError(TEXT("Could not grant Unbroken."));
 		return false;
 	}
-
 	TestTrue(TEXT("it activates"), Activate(Caster, Unbroken));
+	TestEqual(TEXT("casting it alone grants nothing"), Unbroken->GrantedIncrease, 0.0f);
 
-	// CASTING IT IS WORTH NOTHING ON ITS OWN, which is what "every second" says:
-	// no time has passed at the moment it goes up.
-	TestEqual(TEXT("casting it alone has counted no seconds"),
-		Unbroken->SecondsHeld, 0);
-
-	// DRIVEN DIRECTLY, because the count runs on the world's timer manager and a
-	// world built by `UWorld::CreateWorld` is never ticked. The same reason
-	// `RepeatTick` and `NoteBlowTaken` are public.
-	Unbroken->SecondPassed();
-	Unbroken->SecondPassed();
-	Unbroken->SecondPassed();
-
-	TestEqual(TEXT("three seconds standing still count three"),
-		Unbroken->SecondsHeld, 3);
-
-	// THE STEP. What the check reads is `AActor::GetVelocity`, which on a bare
-	// test actor comes from its root component rather than from a movement
-	// component it does not have.
-	UPrimitiveComponent* Root =
-		Cast<UPrimitiveComponent>(Caster.Actor->GetRootComponent());
-	if (!Root)
+	// DRIVEN DIRECTLY, because the beats run on the world's timer manager and this world is never ticked.
+	const auto Beats = [Unbroken](int32 Tenths)
 	{
-		AddError(TEXT("The test fighter has no primitive root to move."));
-		return false;
-	}
+		for (int32 Beat = 0; Beat < Tenths; ++Beat)
+		{
+			Unbroken->StandingBeat();
+		}
+	};
+	// AND WHAT THE LIST ABOVE THE PLAYER'S BARS SAYS OF IT. It has no seconds here: this world's clock never starts it.
+	const auto Shown = [&Caster]
+	{
+		for (const FCataclysmPlayerEffect& Entry : UCataclysmPlayerEffects::EntriesFor(Caster.Actor))
+		{
+			if (Entry.Name.StartsWith(TEXT("Unbroken")))
+			{
+				return Entry.Name;
+			}
+		}
+		return FString();
+	};
+	TestEqual(TEXT("**the display names it with nothing granted yet**"), Shown(), FString(TEXT("Unbroken +0% damage")));
+
+	Beats(10);
+	TestEqual(TEXT("**a second standing gives 12.5%**"), Unbroken->GrantedIncrease, 12.5f, 0.01f);
+	Beats(30);
+	TestEqual(TEXT("**four seconds give 50%**"), Unbroken->GrantedIncrease, 50.0f, 0.01f);
+	Beats(20);
+	TestEqual(TEXT("**and it stops there**"), Unbroken->GrantedIncrease, 50.0f, 0.01f);
+	TestEqual(TEXT("**the display says so**"), Shown(), FString(TEXT("Unbroken +50% damage")));
 
 	Root->ComponentVelocity = FVector(200.0f, 0.0f, 0.0f);
+	if (!TestFalse(TEXT("set-up: the fighter now moves"), Caster.Actor->GetVelocity().IsNearlyZero()))
+	{
+		return false;
+	}
+	Beats(1);
+	TestEqual(TEXT("**a tenth of a second of moving takes 1%, not everything**"), Unbroken->GrantedIncrease, 49.0f, 0.01f);
+	Beats(14);
+	TestEqual(TEXT("**a second and a half takes 15%**"), Unbroken->GrantedIncrease, 35.0f, 0.01f);
+	TestEqual(TEXT("**and the display follows it down**"), Shown(), FString(TEXT("Unbroken +35% damage")));
 
-	// THE PRECONDITION IS ASSERTED RATHER THAN ASSUMED, and this is the whole
-	// reason. If the velocity above did not take, the check below would read a
-	// stationary character, the tally would climb, and the test would fail for a
-	// reason that looks nothing like "the fake step did not work". This line
-	// says which of the two happened.
-	TestFalse(TEXT("the fighter now reports that it is moving"),
-		Caster.Actor->GetVelocity().IsNearlyZero());
-
-	Unbroken->SecondPassed();
-
-	TestEqual(TEXT("a step loses the whole bonus"), Unbroken->SecondsHeld, 0);
-
-	// AND STANDING STILL AGAIN BUILDS IT BACK, which is the reading taken: the
-	// row says the BONUS is lost, not the skill, and the Greatsword's Backswing
-	// shows the sheet says "loses the swing entirely" when it means that.
 	Root->ComponentVelocity = FVector::ZeroVector;
-	TestTrue(TEXT("and now reports that it is still"),
-		Caster.Actor->GetVelocity().IsNearlyZero());
+	Beats(4);
+	TestEqual(TEXT("**standing again builds on what is left**"), Unbroken->GrantedIncrease, 40.0f, 0.01f);
 
-	Unbroken->SecondPassed();
+	Root->ComponentVelocity = FVector(200.0f, 0.0f, 0.0f);
+	Beats(60);
+	TestEqual(TEXT("moving long enough leaves nothing, and never less"), Unbroken->GrantedIncrease, 0.0f, 0.01f);
+	TestTrue(TEXT("and the skill still runs"), Unbroken->IsActive());
 
-	TestEqual(TEXT("and standing still again starts it building"),
-		Unbroken->SecondsHeld, 1);
+	// THE NEXT USE STARTS FROM NOTHING.
+	Root->ComponentVelocity = FVector::ZeroVector;
+	Beats(20);
+	TestTrue(TEXT("set-up: a bonus held at its end"), Unbroken->GrantedIncrease > 20.0f);
+	Caster.AbilitySystem->CancelAbilityHandle(Unbroken->GetCurrentAbilitySpecHandle());
+	TestTrue(TEXT("used again"), Activate(Caster, Unbroken));
+	TestEqual(TEXT("it starts from nothing"), Unbroken->GrantedIncrease, 0.0f, 0.01f);
 
+	// AND THE ROW'S TWO NEW KEYS STAND ONLY TOGETHER, BESIDE A BONUS COUNTED IN SECONDS.
+	for (const TCHAR* Cell : {TEXT("Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MostMoreDamage=50"),
+							  TEXT("Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MovingLosesMoreDamage=10"),
+							  TEXT("Duration=10; MoreDamagePer=12.5; ScalingSource=Kill; MostMoreDamage=50; "
+								   "MovingLosesMoreDamage=10")})
+	{
+		TestFalse(FString::Printf(TEXT("refused: %s"), Cell), UCataclysmSkillShapes::ParseParams(Cell).bValid);
+	}
 	return true;
 }
 
@@ -34100,14 +34154,16 @@ bool FCataclysmImmuneAfterFifteenLapseTest::RunTest(const FString&)
 	TestFalse(TEXT("nor the second"), IsImmuneTo(Second, Wearer));
 	TestEqual(TEXT("and the first holds no standing time for the wearer"), EngagedFor(First, Wearer), -1.0f, 0.001f);
 
-	// THE NEXT FIRST HIT ON THE FIRST CREATURE IS A TICK, AND IT STARTS A FRESH 15 SECONDS.
+	// A TICK STARTS NO TIME, BECAUSE IT IS NO HIT (2026-12-23). THE NEXT HIT STARTS A FRESH 15 SECONDS.
 	TestTrue(TEXT("a tick of the wearer's now takes health from the first creature"),
 			 LostTo(Wearer, First, 1) > 0.0f);
+	TestEqual(TEXT("and starts no time for the wearer"), EngagedFor(First, Wearer), -1.0f, 0.001f);
+	TestTrue(TEXT("a hit takes health from it too"), LostTo(Wearer, First, 0) > 0.0f);
 	TestEqual(TEXT("and starts its time for the wearer from nought"), EngagedFor(First, Wearer), 0.0f, 0.001f);
 
 	// THE WEARER IS IN COMBAT AGAIN, AND THE SECOND CREATURE IS STILL OPEN: its time was written in the combat that
 	// lapsed, and no time is cleared, so this is the reading that shows an old time does not come back.
-	TestTrue(TEXT("set-up: the tick put the wearer back in combat"),
+	TestTrue(TEXT("set-up: that hit put the wearer back in combat"),
 			 Wearer.AbilitySystem->SecondsInCombat() >= 0.0f);
 	TestFalse(TEXT("the second creature, struck 18.5 seconds ago in the lapsed combat, is not immune"),
 			  IsImmuneTo(Second, Wearer));
@@ -34121,10 +34177,10 @@ bool FCataclysmImmuneAfterFifteenLapseTest::RunTest(const FString&)
 
 	// 14.5 SECONDS AFTER THE TICK THE FIRST IS OPEN, AND AT 15 IT IS IMMUNE AGAIN.
 	FightOn(World, Wearer.AbilitySystem, 12.5f);
-	TestFalse(TEXT("14.5 seconds after the tick the first creature is not immune"), IsImmuneTo(First, Wearer));
+	TestFalse(TEXT("14.5 seconds after that hit the first creature is not immune"), IsImmuneTo(First, Wearer));
 	TestTrue(TEXT("and a hit still takes health from it"), LostTo(Wearer, First, 0) > 0.0f);
 	FightOn(World, Wearer.AbilitySystem, 0.5f);
-	TestTrue(TEXT("exactly 15 seconds after the tick the first creature is immune again"), IsImmuneTo(First, Wearer));
+	TestTrue(TEXT("exactly 15 seconds after that hit the first creature is immune again"), IsImmuneTo(First, Wearer));
 	TestEqual(TEXT("and a hit takes nothing from it"), LostTo(Wearer, First, 0), 0.0f, 0.0f);
 	TestFalse(TEXT("the second creature, 13 seconds after its own, is not"), IsImmuneTo(Second, Wearer));
 	FightOn(World, Wearer.AbilitySystem, 2.0f);

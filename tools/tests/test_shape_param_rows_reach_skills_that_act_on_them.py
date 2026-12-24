@@ -119,6 +119,20 @@ def refused_on(skill: dict, stat: str) -> list[str]:
          "EnchantmentEffects": [row(f"{skill['SkillName']}#1", stat, f"{weapon}, {element}, {slot}")]})
 
 
+def test_a_row_may_make_a_leap_of_a_charge_that_passes_through_enemies():
+    """Nail Down's vault. The charge's own key says nothing on a leap, so the game leaves it unread and so does the check.
+    A terrain with no size is still refused."""
+    passing = dict(NAIL_DOWN, ShapeParams=NAIL_DOWN["ShapeParams"] + "; PassesThroughEnemies=1")
+    tags = "Item.Weapon.Spear, Element.Demonic, Slot.Movement"
+
+    def said(stat: str) -> list[str]:
+        return refuse_a_shape_row_its_skills_ignore(
+            {"WeaponSkills": [passing], "EnchantmentEffects": [row("Nail Down#1", stat, tags)]})
+
+    assert said("shape_mode_leap") == []
+    assert len(said("shape_terrain_thicket")) == 1
+
+
 def test_a_curse_that_passes_on_at_death_needs_the_skills_own_reach():
     """Hex of Cinders states no `OnDeathRange`, and the game marks a curse to pass on only with one above nought."""
     problems = refused_on(HEX_OF_CINDERS, "shape_on_death_spread_debuff")

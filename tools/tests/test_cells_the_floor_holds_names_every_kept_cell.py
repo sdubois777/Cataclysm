@@ -25,6 +25,8 @@ HOLDS = "TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const"
 # EVERY KEPT CELL OR POSITION THAT IS NOT HELD, AND WHY THAT IS SAFE. A name here must be a member the search finds, and
 # must not also be read by CellsTheFloorHolds.
 HARMLESS = {
+    "HollowMarks": "the drawn marks on the cracks of a Hollow's seals, by cell; the creatures that climb out there are in "
+                   "HollowRising, whose cells are held",
     "LuxuryHoards": "read only by the floor panel's count; nothing is placed or routed from it",
     "PlagueHarbingerTrails": "LastPatchAt is where a Harbinger last laid a patch; it lays new ones only where it "
                              "walks, and it cannot walk into an obstacle",

@@ -240,16 +240,17 @@ namespace CataclysmSkillEnchantmentRollTest
 	}
 
 	/** One line of a made enchantment table, in the columns `game/Data/EnchantmentsPositive.csv` has. */
-	FString TableLine(const FString& Name, int32 Weight, const TCHAR* Tags, bool bNegative = false)
+	FString TableLine(const FString& Name, int32 Weight, const TCHAR* Tags, bool bNegative = false,
+					  bool bWaitsForItsLook = false)
 	{
-		return FString::Printf(TEXT("%s,%s,Generic,%d.0,\"%s\",%s,,0"), *Name, *Name, Weight, Tags,
-							   bNegative ? TEXT("True") : TEXT("False"));
+		return FString::Printf(TEXT("%s,%s,Generic,%d.0,\"%s\",%s,,0,%s"), *Name, *Name, Weight, Tags,
+							   bNegative ? TEXT("True") : TEXT("False"), bWaitsForItsLook ? TEXT("True") : TEXT("False"));
 	}
 
 	/** A table made from those lines, or null with the problems reported. */
 	UDataTable* MadeTable(FAutomationTestBase& Test, const TArray<FString>& Lines)
 	{
-		FString Csv = TEXT("Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId\n");
+		FString Csv = TEXT("Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId,WaitsForItsLook\n");
 		for (const FString& Line : Lines)
 		{
 			Csv += Line + TEXT("\n");

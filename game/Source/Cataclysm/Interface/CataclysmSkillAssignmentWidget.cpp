@@ -625,17 +625,17 @@ FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill
 	Box.bCostPaidFromHealth =
 		UCataclysmGameplayAbility::CostPool(Abilities) == UCataclysmVitalAttributeSet::GetHealthAttribute();
 	Box.HealthCostPercent = Priced->ManaCostPaidAsHealthPercent(Abilities);
-	Box.CooldownLength = Priced->GetBaseCooldown() > 0.0f
-		? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Priced->GetBaseCooldown(),
-															 Priced->SkillTagsForStats())
-		: 0.0f;
+	// EVERY FIGURE IS ASKED WITH THE HOLDER'S ABILITY SYSTEM HANDED IN: `Priced` has no holder, so a function that asks the
+	// skill for its own answers wrongly, and one that asks through the engine stops the game while a call stack is written.
+	Box.CooldownLength = UCataclysmSkillBar::CooldownLengthFor(*Priced, Abilities);
+	Box.AuraReserves = UCataclysmSkillBar::AuraReserveFor(*Priced, Abilities);
 	// AND A SKILL WITH NO COOLDOWN SHOWS ITS USE TIME, a Heavy since 2026-12-16, by the skill bar's own function, so the
 	// screen and the bar state one figure.
 	Box.UseTimeSeconds = UCataclysmSkillBar::UseTimeSecondsFor(*Priced, Abilities, Box.CooldownLength);
-	if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Priced))
+	const APawn* Body = Holder->GetPawn();
+	if (Body)
 	{
-		Box.ReserveEach = Maker->FervourReserveOfOne(Holder->GetPawn());
-		Box.ReserveNoun = UCataclysmSkillBar::ReserveNounFor(*Maker);
+		UCataclysmSkillBar::StateWhatEachReserves(Box, Priced, Body);
 	}
 	return UCataclysmSkillBar::CostLineFor(Box);
 }

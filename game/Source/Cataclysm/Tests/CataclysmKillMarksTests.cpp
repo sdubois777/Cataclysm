@@ -357,8 +357,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKillMarksBloodDebtTest,
 
 /**
  * Blood Debt through the game's own announcement of an afflicted death. A creature carries the holder's ten-second Bleed
- * at 5 a tick, whose damage left is held to four seconds of movement: 20. When it dies, an Elite 5 metres off is given a
- * Bleed of the holder's holding the same 20, over 2 seconds. THE CONTROLS: a Common creature 3 metres off, nearer and
+ * at 5 a tick, so 50 is left. When it dies, an Elite 5 metres off is given a Bleed of the holder's holding the same 50,
+ * over 2 seconds. THE CONTROLS: a Common creature 3 metres off, nearer and
  * weaker, gets none; a Boss 12 metres off, beyond the 10, gets none; and a second creature carrying only the holder's
  * Poison passes nothing to an Elite beside it, the row asking for a Bleed.
  */
@@ -391,12 +391,12 @@ bool FCataclysmKillMarksBloodDebtTest::RunTest(const FString&)
 		return false;
 	}
 	const float Left = UCataclysmDebuffs::BleedLeftLaidBy(Dead, Holder);
-	TestEqual(TEXT("set-up: the Bleed has 20 left"), Left, 20.0f, 0.001f);
+	TestEqual(TEXT("set-up: the Bleed has 50 left"), Left, 50.0f, 0.001f);
 
 	UCataclysmContagion::AnnounceAfflictedDeath(Dead);
 	TestTrue(TEXT("the Elite 5 metres off now bleeds from the holder"),
 			 UCataclysmDebuffs::CarriesPoisonOrBleedLaidBy(Elite, Holder));
-	TestEqual(TEXT("holding the 20 left"), UCataclysmDebuffs::BleedLeftLaidBy(Elite, Holder), 20.0f, 0.001f);
+	TestEqual(TEXT("holding the 50 left"), UCataclysmDebuffs::BleedLeftLaidBy(Elite, Holder), 50.0f, 0.001f);
 	TestFalse(TEXT("control: the Common one, nearer and weaker, does not"),
 			  UCataclysmDebuffs::CarriesPoisonOrBleedLaidBy(Common, Holder));
 	TestFalse(TEXT("control: the Boss 12 metres off, beyond the 10, does not"),
@@ -415,9 +415,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKillMarksBloodDebtMarkedTest,
 /**
  * Blood Debt's doubling, the owner's edit of the Shadow tree (slice S3, 2026-12-20): "doubled if that enemy is
  * Deathmarked", read as marked by the holder's own Deathmark (`HoldsShadowMarkOn`). The holder holds one mark, which
- * goes to an Elite 5 metres from a bleeding Common; when the Common dies, the Elite is given a Bleed holding 40, twice
- * the 20 left. THE CONTROL: the same pair 40 metres away, beyond the mark's 15, where the Elite is unmarked, and it is
- * given the 20. Prints "BLOOD DEBT MARKED".
+ * goes to an Elite 5 metres from a bleeding Common; when the Common dies, the Elite is given a Bleed holding 100,
+ * twice the 50 left. THE CONTROL: the same pair 40 metres away, beyond the mark's 15, where the Elite is unmarked, and it is
+ * given the 50. Prints "BLOOD DEBT MARKED".
  */
 bool FCataclysmKillMarksBloodDebtMarkedTest::RunTest(const FString&)
 {
@@ -461,9 +461,9 @@ bool FCataclysmKillMarksBloodDebtMarkedTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("BLOOD DEBT MARKED: left %.2f, passed to the marked Elite %.2f; left %.2f, passed to "
 								 "the unmarked Elite %.2f"),
 							Left, Passed, FarLeft, FarPassed));
-	TestEqual(TEXT("set-up: each Bleed has 20 left"), Left + FarLeft, 40.0f, 0.001f);
-	TestEqual(TEXT("the marked Elite is given twice the 20"), Passed, 40.0f, 0.001f);
-	TestEqual(TEXT("CONTROL: the unmarked Elite is given the 20"), FarPassed, 20.0f, 0.001f);
+	TestEqual(TEXT("set-up: each Bleed has 50 left"), Left + FarLeft, 100.0f, 0.001f);
+	TestEqual(TEXT("the marked Elite is given twice the 50"), Passed, 100.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: the unmarked Elite is given the 50"), FarPassed, 50.0f, 0.001f);
 	return true;
 }
 

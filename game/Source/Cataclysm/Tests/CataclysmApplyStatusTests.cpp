@@ -123,7 +123,7 @@ namespace CataclysmApplyStatusTest
 	/** What the running effect granting `Granted` on `Actor` has left to deal. */
 	/**
 	 * What one tick of the one running effect granting `Granted` on `Actor` deals, before defences, or -1 when there is
-	 * not exactly one or it has more than one modifier. Issue #918: what a bleed has left is held to four of these.
+	 * not exactly one or it has more than one modifier. What a bleed has left is counted in these.
 	 */
 	float PerTickOn(const AActor* Actor, const FGameplayTag& Granted)
 	{
@@ -604,13 +604,8 @@ CATACLYSM_TEST(FCataclysmSecondBleedTest,
 		{
 			return false;
 		}
-		// WHAT A BLEED HAS LEFT IS HELD TO ITS FOUR SECONDS OF MOVEMENT. Issue #918, ruled 2026-10-31. Its timer has
-		// five ticks; the target, a plain actor no sample reads, never moves, so none of the four seconds is spent and
-		// four ticks are what it can deal. Each figure below is that capped one; the comparisons are unchanged.
-		TestTrue(*FString::Printf(TEXT("set-up: its %.2f s hold more than four ticks, so the cap is what binds"), Whole),
-			Whole > 4.0f + 0.05f);
-		TestEqual(TEXT("what it has to deal is four of its ticks, what its four seconds of movement allow"),
-			Normal, 4.0f * NormalTick, 0.01f);
+		// FIVE TICKS, ALL ITS TIMER HAS: the target stands still, and a bleed ticks on it all the same (issue #2929).
+		TestEqual(TEXT("what it has to deal is five of its ticks"), Normal, 5.0f * NormalTick, 0.01f);
 
 		CataclysmTestWorld::RunClock(World, 1.5f);
 		const float Later = SecondsLeftOn(Target.Actor, Bleed);
@@ -628,7 +623,7 @@ CATACLYSM_TEST(FCataclysmSecondBleedTest,
 		TestTrue(*FString::Printf(TEXT("and replaces it, dealing more: %.1f against %.1f"), Stronger, Normal),
 			Stronger > Normal * 1.5f);
 		const float StrongerTick = PerTickOn(Target.Actor, Bleed);
-		TestEqual(TEXT("a new bleed, so four of its ticks again"), Stronger, 4.0f * StrongerTick, 0.01f);
+		TestEqual(TEXT("a new bleed, so five of its ticks again"), Stronger, 5.0f * StrongerTick, 0.01f);
 
 		CataclysmTestWorld::RunClock(World, 1.5f);
 		Strike(50.0f);
@@ -637,8 +632,8 @@ CATACLYSM_TEST(FCataclysmSecondBleedTest,
 			SecondsLeftOn(Target.Actor, Bleed), Whole, 0.05f);
 		TestTrue(*FString::Printf(TEXT("without weakening it: %.1f to deal"), RemainingOn(Target.Actor, Bleed)),
 			RemainingOn(Target.Actor, Bleed) > Normal * 1.5f);
-		TestEqual(TEXT("still four of the stronger one's ticks"), RemainingOn(Target.Actor, Bleed),
-			4.0f * StrongerTick, 0.01f);
+		TestEqual(TEXT("still five of the stronger one's ticks"), RemainingOn(Target.Actor, Bleed),
+			5.0f * StrongerTick, 0.01f);
 	}
 	return true;
 }

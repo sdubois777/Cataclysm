@@ -61,6 +61,20 @@ TArray<FCataclysmFloorModifierLine> UCataclysmFloorModifierPanelLayout::LinesFor
 			continue;
 		}
 
+		// AND A HOLLOW'S LINE, NO ROW EITHER: named for what it is, with what is still to do. 2026-12-23.
+		if (Key == FName(HollowKey))
+		{
+			Line.bIsTheHollow = true;
+			Line.Built = ECataclysmModifierBuilt::Built;
+			Line.Name = HollowName;
+			if (const FString* Counting = LiveCounts.Find(Key))
+			{
+				Line.LiveCount = *Counting;
+			}
+			Lines.Add(MoveTemp(Line));
+			continue;
+		}
+
 		// AND A BOSS FLOOR'S PLACED BOSS: no row, named for what it is, with whether it seals the stairs. Issue #3047 B-2.
 		if (Key == FName(FloorBossKey))
 		{

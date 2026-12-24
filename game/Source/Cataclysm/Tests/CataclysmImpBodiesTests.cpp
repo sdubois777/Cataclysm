@@ -317,6 +317,7 @@ bool FCataclysmImpBodiesHeldTest::RunTest(const FString&)
 
 	Imp->UpdateLoopingAnimation();
 	TestEqual(TEXT("set-up: it stands"), Loops(), FString(TEXT("Wait")));
+	const FTransform Stood = Imp->GetMesh()->GetRelativeTransform();
 	if (!TestTrue(TEXT("set-up: it is stunned"), UCataclysmSkillEffects::ApplyStun(Other, Imp, 1.5f, 0.0f, /*bStunIsDesigned=*/true)))
 	{
 		return false;
@@ -326,6 +327,8 @@ bool FCataclysmImpBodiesHeldTest::RunTest(const FString&)
 	TestEqual(TEXT("**AND KNEELS**"), Loops(), FString(TEXT("Stunned")));
 	Pass(1.0f);
 	TestEqual(TEXT("as long as it is stunned"), Loops(), FString(TEXT("Stunned")));
+	TestTrue(TEXT("**NOTHING ELSE STOPS IT OR LEANS IT**, as a body with no movement for it is"), Imp->GetMesh()->GlobalAnimRateScale == 1.0f
+			 && Imp->GetMesh()->GetRelativeTransform().Equals(Stood, 0.001));
 	Pass(0.7f);
 	TestFalse(TEXT("set-up: the stun is over"), UCataclysmSkillEffects::IsStunned(Imp));
 	TestEqual(TEXT("**THEN IT STANDS AGAIN**"), Loops(), FString(TEXT("Wait")));

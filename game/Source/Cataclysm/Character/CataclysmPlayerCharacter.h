@@ -460,6 +460,23 @@ public:
 	 */
 	float GetTargetCameraDistance() const { return TargetCameraDistance; }
 
+	/** The camera's distance this moment, which on its way to another one is neither. For tests. */
+	float CameraDistanceNow() const;
+
+	/**
+	 * Moves the camera back to `DistanceCm` for a fight, within `FightCameraGlideSeconds` or at once, and remembers where it
+	 * was. The project owner, 2026-12-23. Never nearer than it is and never past `MaxCameraDistance`. ONE TURN OF THE WHEEL
+	 * AND THE DISTANCE IS THE PLAYER'S AGAIN: nothing moves the camera by itself for the rest of that fight, its end
+	 * included. Asked again for the same fight it does nothing.
+	 */
+	void BeginAFightsCamera(const AActor* Fight, float DistanceCm, bool bAtOnce);
+
+	/** That fight is over: back to the distance before it, unless the player has turned the wheel. */
+	void EndAFightsCamera(const AActor* Fight);
+
+	/** Its way back and forth for a fight, slower than a wheel notch (`CameraZoomInterpSpeed`). A judgement. */
+	static constexpr float FightCameraGlideSeconds = 1.0f;
+
 	/**
 	 * How long the player lies dead before coming back, in seconds.
 	 *
@@ -535,6 +552,9 @@ public:
 	 * display asks every frame. The one place the notice's seconds are counted.
 	 */
 	bool DeathCostNoticeIsUpAt(float WorldSeconds) const;
+
+	/** Shows `Notice` where a death's cost is shown and for as long: what else ends a walk, Supply Lines' wagon. */
+	void PostNotice(const FString& Notice);
 
 	/** The world's time the notice was posted at, or -1 when none has been. For tests. */
 	float DeathCostNoticePostedAtSeconds() const { return DeathCostNoticePostedAt; }
@@ -828,7 +848,16 @@ public:
 	 *                      fast as it was made
 	 * @return whether one began
 	 */
-	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
+	virtual bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f) override;
+	virtual bool MakesSkillMovements() const override { return true; }
+
+	/**
+	 * What that and a creature in the player's body do alike: plays `Movement` on `Mesh`, in the left hand's slot with `bLeft`. For a part a
+	 * use begins with, `OutConnectsInSeconds` is set to when the swing connects, and is left alone for every other.
+	 */
+	static bool PlayTheMovementOn(USkeletalMeshComponent* Mesh, const FCataclysmSkillMovement* Movement, float SwingSeconds, float UseTime,
+								  bool bLeft, float& OutConnectsInSeconds);
+	static bool BeginsAUse(ECataclysmMovementPart Part);
 
 	/**
 	 * Stops the swing now playing with the weapon raised and lets it go on `Seconds` later, for a blow that a worn row delays by as much
@@ -846,6 +875,9 @@ public:
 
 	/** @return whether the body was in it, and in no other movement, as it was let go of */
 	bool LetGoOfSkillMovement(FName SkillRow);
+
+	/** The movement last begun, a row of the table, or null. Read by tests. */
+	const FCataclysmSkillMovement* LastMovementBegun() const { return LastSkillMovement; }
 
 	/** The skill whose movement the body is held in now, or none. Read by tests. */
 	FName HeldInTheMovementOf() const { return HeldMovements.IsEmpty() ? NAME_None : HeldMovements.Last(); }
@@ -884,10 +916,10 @@ public:
 	static float HeightInTheAir(float Share);
 
 	/** Whether the last movement's clip cuts from the left as it was made, when that was one of `SkillRow`'s. */
-	bool BladeCameFromTheLeft(FName SkillRow) const;
+	virtual bool BladeCameFromTheLeft(FName SkillRow) const override;
 
 	/** Whether that movement was made with the left hand, so that everything about it is the other way round. */
-	bool StruckWithTheLeft(FName SkillRow) const;
+	virtual bool StruckWithTheLeft(FName SkillRow) const override;
 
 	/**
 	 * Whether the left hand is the one that makes this skill's blow: as its movement went, and for a skill without one the left hand when
@@ -1166,6 +1198,14 @@ protected:
 	/** Whether that one was made with the left hand. */
 	bool bLastMovementWasTheLefts = false;
 
+	/** The hand whose weapon that movement lets go of (`FCataclysmSkillMovement::bLetsGo`), the movement as it plays, and when in it. */
+	TWeakObjectPtr<UStaticMeshComponent> HandThatLetsGo;
+	TWeakObjectPtr<class UAnimMontage> LetsGoIn;
+	float LetsGoAtSeconds = 0.0f;
+	FTimerHandle HandTimer;
+	void KeepTheHandEmpty();
+	void FillTheHand();
+
 	/** The skills that hold the body in a movement, the last one seen, and the clip one of them plays now. */
 	TArray<FName> HeldMovements;
 	TWeakObjectPtr<class UAnimMontage> HeldMontage;
@@ -1414,6 +1454,16 @@ private:
 	/** Where the camera is heading. Set from the boom's own length at BeginPlay,
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
+
+	/** The fight the camera has moved back for, the distance before it, and whether the wheel has been turned since. */
+	TWeakObjectPtr<const AActor> CameraFight;
+	float CameraDistanceBeforeTheFight = 0.0f;
+	bool bWheelTurnedInTheFight = false;
+
+	/** Where its glide for a fight began, and how long it has glided: below nought when it does not. */
+	float CameraGlidesFrom = 0.0f;
+	float CameraHasGlidedSeconds = -1.0f;
+	void GlideTheCameraTo(float DistanceCm);
 
 	int32 PutOnAFloor = 0;
 

@@ -38,7 +38,8 @@
 				"Demonic_Blood_Altar"
 			],
 			"ModifierScore": 25.0,
-			"bBonus": false
+			"bBonus": false,
+			"Place": "Carved"
 		}
 	],
 	"DungeonTimers": [
@@ -625,6 +626,8 @@
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,
 				"bSkillTrapStaysForEach": true,
+				"SkillTrapWornRearmSeconds": 3,
+				"SkillTrapWornHeightCm": -40.5,
 				"BoltedAttackSlots": [
 					"Heavy"
 				],
@@ -761,7 +764,22 @@
 		"TimedSecondsLeft": 187.5,
 		"TimedSecondsGiven": 642.5,
 		"GoldDroppedThisWalk": 1234,
-		"GoldPickedUpThisWalk": 1000
+		"GoldPickedUpThisWalk": 1000,
+		"ProcessionBearersLeft": 4,
+		"ProcessionBearersHealth": [
+			0.75,
+			0.5,
+			0,
+			0.25,
+			0,
+			1
+		],
+		"ProcessionCoffinHealth": 0.5,
+		"ProcessionWalkedCm": 1250,
+		"bProcessionOverHere": true,
+		"SupplyWagonHealth": 0.75,
+		"SupplyWagonRolledCm": 640,
+		"bSupplyWagonDelivered": true
 	},
 	"QuestObjectives": 3,
 	"QuestObjectivesByCataclysm": {

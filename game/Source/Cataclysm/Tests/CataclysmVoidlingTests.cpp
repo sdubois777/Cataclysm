@@ -933,7 +933,7 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingPartsTest, "Cataclysm.Voidling.NoFloor
 	Mode->BruteRarityStep = 0;
 	Mode->AbyssalWardenRarityStep = 0;
 	Mode->CorruptedSentinelRarityStep = 0;
-	Mode->SuccubusRarityStep = 0;
+	Mode->AnglerRarityStep = 0;
 	const FName Chains(VoidlingRules::SoulChainsKey);
 	const TArray<FName> Rows = {FName(VoidlingRules::MarchOfProgressKey), FName(VoidlingRules::FieldMedicKey),
 								FName(VoidlingRules::PlagueHarbingersKey), FName(VoidlingRules::PlaguebearerKey),
