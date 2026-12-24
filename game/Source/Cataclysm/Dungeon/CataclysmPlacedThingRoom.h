@@ -41,8 +41,16 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	static bool EveryWayStaysOpen(const FCataclysmFloorPlan& Plan, const TArray<FVector>& Things, float WalkerRadius);
 
 	/**
-	 * The same, asked twice where section barriers are closed: on `Plan`, in which their cells are rock, and with those cells
-	 * open, as they will be. The row before a closed barrier is a dead end only until it opens.
+	 * On a floor with an open edge, the Void's town or War's field, whether each way beside `Things` stays open ITSELF, though
+	 * another leads on: a way over a trench, a bridge or a street, none of which has a detour within two cells. The
+	 * coordinating session, 2026-12-23. Yes on every other floor, where one of two ways may be closed.
+	 */
+	static bool NoWayBesideIsClosed(const FCataclysmFloorPlan& Plan, const TArray<FVector>& Things, float WalkerRadius);
+
+	/**
+	 * `EveryWayStaysOpen` and `NoWayBesideIsClosed`, asked twice where section barriers are closed: on `Plan`, in which their
+	 * cells are rock, and with those cells open, as they will be. The row before a closed barrier is a dead end only until it
+	 * opens.
 	 */
 	static bool EveryWayStaysOpenBesideBarriers(const FCataclysmFloorPlan& Plan, const TArray<FIntPoint>& ClosedBarriers,
 												const TArray<FVector>& Things, float WalkerRadius);
