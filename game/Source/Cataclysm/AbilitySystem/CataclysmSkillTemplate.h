@@ -166,6 +166,26 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
+	 * Whether a figure of embers makes this use's movement: the copy a dungeon's Echo Chamber makes of a skill that has effects of its own
+	 * (2026-12-23). It is cast from the place where the player stood (`bFreeRepeatHasOrigin`), and its blow waits until the figure strikes
+	 * (`FCataclysmSkillBodies::GhostStrikesInSeconds`). Set by `UCataclysmTriggeredSkill::Trigger`, cleared when the use ends.
+	 */
+	bool bMadeByAFigure = false;
+
+	/** The glow this use laid on the weapon in the hand, kept until the use ends so that it takes off that one and no other. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> WeaponGlow;
+
+	/** What shows where this use's strike will fall, from the beginning of its swing until then. See `ECataclysmVisualMoment::Cast`. */
+	TArray<TWeakObjectPtr<UObject>> StrikeToCome;
+
+	/** Whether this use holds its user's body in a movement of its own. See `HoldItsMovement`. */
+	bool bHoldsAMovement = false;
+
+	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
+	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
+
+	/**
 	 * The way a free start points when it is aimed at the very place it is cast from: a trap's cast round the enemy that set
 	 * it off, or at its own place with nobody near. Ruled by the coordinating session 2026-12-23: from the trap through the
 	 * enemy, or, with no enemy, the way the player was aiming when the trap was placed. Read by `AimDirection` alone; zero, for
@@ -441,6 +461,9 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	float ScaledRadiusCm() const;
+
+	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
+	virtual ECataclysmMovementPart BeginsWithMovement() const;
 
 	/**
 	 * How far `Skill` is sure to reach from where `User` has it cast: its row's figure, less whatever shortens it for this user
@@ -1503,6 +1526,45 @@ public:
 	 */
 	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
 
+	/** Keeps the user's body in this skill's `ECataclysmMovementPart::Held` until the use ends. Nothing for a skill without one. */
+	void HoldItsMovement();
+
+	/**
+	 * Shows this skill on what a shot of its landed on: the blow, and the wound on the side the shot came from. Asked by the shot
+	 * (`ACataclysmProjectile::HitOne`), which may outlive the use, and so says itself whether a trap or a gadget threw it.
+	 * AT MOST TWELVE IN ONE FRAME, as a blow's (`DrawOnTheStruck`). A shot's blast strikes the nearest first, so those are the ones.
+	 */
+	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const;
+	mutable double ShotsDrawnAtSeconds = -1.0;
+	mutable int32 ShotsDrawnThen = 0;
+
+	/**
+	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's
+	 * own look for it, or the one any strike of its damage type has. Nothing for a skill without effects of its own.
+	 */
+	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
+
+	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
+	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;
+
+	/**
+	 * What this skill's blows may leave on an enemy, as the tags it then carries: its burn, its stated ailment, its named effects. The effect
+	 * on a wound goes on for as long as one of them does.
+	 */
+	TArray<FGameplayTag> WhatItsBlowsLeave() const;
+
+	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
+	static constexpr double SeenAsDraggedCm = 30.0;
+
+	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
+	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
+
+	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
+	void DrawItsCurseOn(AActor* Cursed) const;
+
+	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. */
+	void DrawWhatRose(AActor* Rose) const;
+
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;
 
@@ -1529,9 +1591,10 @@ public:
 	 * tags, so the row's Required Tags decide which skills it reaches.
 	 *
 	 * IT REACHES ONLY A SKILL THAT WAITS BEFORE A BLOW: a strike, a projectile
-	 * skill and a curse, the three shapes that call `WhenTheSwingConnects`. A
-	 * movement skill, a self buff, a summon, a deployable, an aura and a strike
-	 * that is held never ask, so a row naming one of them delays nothing.
+	 * skill and a curse, through `WhenTheSwingConnects`. A summon waits there
+	 * too since 2026-12-23, for its body and not for such a row. A movement
+	 * skill, a self buff, a deployable, an aura and a strike that is held never
+	 * ask, so a row naming one of them delays nothing.
 	 *
 	 * THE COST AND THE COOLDOWN ARE PAID AT THE PRESS, before the delay, because
 	 * `CommitAndBegin` has returned before the wait is asked for.
@@ -2195,6 +2258,9 @@ protected:
 	/** Whether that is another place than the avatar's own. */
 	bool StartsElsewhere() const { return bFreeRepeatHasOrigin || StartsFrom.IsSet(); }
 
+	/** The trap or gadget, or other minion, that casts this use, or null: then the user's own body shows nothing of it (2026-12-23). */
+	const ACataclysmMinion* CastingDevice() const;
+
 	/** Have this use start from `Body`, or from the avatar for null. See `StartsFrom`. */
 	void StartFrom(AActor* Body);
 
@@ -2809,6 +2875,13 @@ protected:
 
 	/** Set while Binary's second strike is made, which has no second of its own. */
 	bool bStrikesTheSecondCentre = false;
+
+	/**
+	 * How many of the places on struck enemies Binary's other centre needs, at most half of them, and when: both strike in one frame, and
+	 * the first may be drawn after the second. See `DrawOnTheStruck`.
+	 */
+	int32 PlacesKeptForAnotherCentre = 0;
+	double PlacesKeptAtSeconds = -1.0;
 
 	/** What the attack of the last area strike had bought with Fervour, which its second strike keeps. */
 	float BoughtByTheLastStrike = 0.0f;
@@ -3578,11 +3651,42 @@ protected:
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
 
 	/**
+	 * `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the strike first, because only so many show it at once
+	 * (`CataclysmSkillVisualRows::StruckAtOnce`).
+	 *
+	 * @param StrikesAt  where the strike happens, which is not the player's place for a device's, a copy's or a second centre's
+	 * @param Past       which way the effect goes on past each, or nought for away from the user
+	 */
+	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& StrikesAt, const FVector& Past = FVector::ZeroVector) const;
+
+	/**
+	 * THE SWEEP OF A STRIKE THAT AN ENCHANTMENT OR A NODE HAS WIDENED, as far as it reaches: half a circle toward `Toward`, or a whole one
+	 * round `At`. The skill's own look for it, or the one any strike has (`FCataclysmSkillVisuals::AnyStrike`).
+	 */
+	void DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const;
+
+	/** Draws a moment that is the skill's own when it has a look for it, and otherwise the one any strike of its damage type has. */
+	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const;
+
+	/**
+	 * THE SKILL'S STRIKE AT A PLACE THE USE ITSELF DID NOT GO TO, `RadiusCm` wide: Binary's second centre, Satellite's four, and where
+	 * Heaviest Body moves one. What bursts out of the ground and the ground itself for a while, or what a landing draws, or a whole sweep.
+	 * Only the look. False, and nothing drawn, for a skill without effects of its own.
+	 */
+	bool DrawTheStrikeAt(const FVector& At, float RadiusCm) const;
+
+	/** The seconds a worn row puts before this blow (`BlowDelaySecondsStat`), nought for a later blow of a use. */
+	float SecondsARowDelaysTheBlow() const;
+
+	/**
 	 * Terrain this use has left that `only_one_persistent_area` must not end when the same use leaves more: Break the
 	 * World's bowls (`UCataclysmStrikeSkill::SlamOpensBowlsInALineStat`), which count as ONE area (ruled 2026-12-19).
 	 * Empty for every other use, so every earlier terrain ends as before. Filled and emptied by the use that keeps them.
 	 */
 	TArray<TWeakObjectPtr<AActor>> TerrainKeptByThisUse;
+
+	/** Whom the blow just made threw up, for the wall about to rise under them. See `ACataclysmTerrain::SetBesideTheWall`. */
+	mutable TArray<TWeakObjectPtr<AActor>> ThrownByThisBlow;
 
 	/**
 	 * Take the health this cast costs, and generate Fervour from it.

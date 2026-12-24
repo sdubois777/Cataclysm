@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmSkillMovementRows.h"
 
 #include "Animation/AnimSequence.h"
 #include "HAL/IConsoleManager.h"
@@ -9,57 +10,40 @@
 
 namespace CataclysmSkillMovementsFile
 {
-	using EPart = ECataclysmMovementPart;
-	using EGoes = ECataclysmBladeGoes;
-	using EHand = ECataclysmMovementHand;
-
-// Clips made from a hero pack by `tools/generate_player_movements.py`; `tools/player_movements.json` says what each shows.
-#define COUNTESS(Clip) TEXT("/Game/PlayerMovementsFromPacks/PM_Countess_" Clip ".PM_Countess_" Clip)
-
-// Clips made by us from key poses, `tools/own_movements.py`. In git.
-#define OURS(Clip) TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_" Clip ".PM_Own_" Clip)
-
-	// THE SECONDS ARE READ OFF THE CLIPS AS FIGURES OF LINES (`tools/draw_player_movements.py`, 2026-12-22), and are to be
-	// judged in the game.
-	constexpr FCataclysmSkillMovement Rows[] = {
-		// THE BASIC ATTACK: three short right-handed cuts in turn, so that a held attack does not repeat itself. Each is
-		// fitted to the time between two swings.
-		{TEXT("Demonic_Dagger_Basic"), EPart::Start, COUNTESS("Primary_Attack_Fast_V1"), EGoes::FromTheRight},
-		{TEXT("Demonic_Dagger_Basic"), EPart::Start, COUNTESS("Primary_Attack_B_Fast_InMotion"), EGoes::FromTheLeft},
-		{TEXT("Demonic_Dagger_Basic"), EPart::Start, COUNTESS("Primary_Attack_B_Normal"), EGoes::FromTheLeft, 0.0f, 0.6f},
-
-		// Emberpierce: the dagger drawn back to the hip and driven forward, the foot stepping after it.
-		{TEXT("Demonic_Dagger_Heavy"), EPart::Start, OURS("Dagger_Stab"), EGoes::NotAcross},
-
-		// Slipstream: a short gesture above the hips, the dagger turned over before the chest. The attacks after it are the
-		// movement of the eight seconds.
-		{TEXT("Demonic_Dagger_Support"), EPart::Start, OURS("Dagger_Turn"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
-
-		// Everywhere at Once: her right-handed cuts in turn, each from just before it strikes, because the blow lands as the
-		// user arrives. At the end the user turns once and comes down on one knee.
-		{TEXT("Demonic_Dagger_Ultimate"), EPart::Again, COUNTESS("Primary_Attack_Fast_V1"), EGoes::FromTheRight, 0.10f, 0.42f},
-		{TEXT("Demonic_Dagger_Ultimate"), EPart::Again, COUNTESS("Primary_Attack_B_Fast_InMotion"), EGoes::FromTheLeft, 0.07f, 0.37f},
-		{TEXT("Demonic_Dagger_Ultimate"), EPart::Again, COUNTESS("Primary_Attack_B_Normal"), EGoes::FromTheLeft, 0.08f, 0.45f},
-		{TEXT("Demonic_Dagger_Ultimate"), EPart::End, COUNTESS("Ability_RMB"), EGoes::NotAcross, 0.10f, 0.0f, EHand::Both},
-
-		// Ashwalk: comes out of the ash on one knee and stands up.
-		{TEXT("Demonic_Dagger_Movement"), EPart::End, COUNTESS("Ability_Q"), EGoes::NotAcross, 0.10f, 0.0f, EHand::Both},
-
-		// Echo: both arms back and down, leaving the image, before the clip's own push forward. Back at it, on one knee.
-		{TEXT("Demonic_Dagger_Special"), EPart::Start, COUNTESS("Ability_E"), EGoes::NotAcross, 0.0f, 0.45f, EHand::Both},
-		{TEXT("Demonic_Dagger_Special"), EPart::End, COUNTESS("Ability_Q"), EGoes::NotAcross, 0.10f, 0.0f, EHand::Both},
-	};
-
 	TAutoConsoleVariable<int32> CVarSkillMovements(
 		TEXT("Cataclysm.SkillMovements"), 1,
 		TEXT("1: a skill with movements of its own makes them. 0: it moves as every skill moved before, to compare the two."));
-#undef COUNTESS
-#undef OURS
+
+	FCataclysmSkillMovements::FScopedTestRows* TestRows = nullptr;
+}
+
+FCataclysmSkillMovements::FScopedTestRows::FScopedTestRows(TArray<FCataclysmSkillMovement>&& InRows) : Rows(MoveTemp(InRows))
+{
+	CataclysmSkillMovementsFile::TestRows = this;
+}
+
+FCataclysmSkillMovements::FScopedTestRows::~FScopedTestRows()
+{
+	CataclysmSkillMovementsFile::TestRows = nullptr;
 }
 
 TConstArrayView<FCataclysmSkillMovement> FCataclysmSkillMovements::Table()
 {
-	return CataclysmSkillMovementsFile::Rows;
+	if (CataclysmSkillMovementsFile::TestRows)
+	{
+		return CataclysmSkillMovementsFile::TestRows->Rows;
+	}
+	// ONE ARRAY FOR EACH DAMAGE TYPE, joined once. A type's file is named in `CataclysmSkillMovementRows.h`.
+	static const TArray<FCataclysmSkillMovement> All = []
+	{
+		TArray<FCataclysmSkillMovement> Joined;
+		for (const TConstArrayView<FCataclysmSkillMovement>& Type : {CataclysmSkillMovementRows::Demonic()})
+		{
+			Joined.Append(Type.GetData(), Type.Num());
+		}
+		return Joined;
+	}();
+	return All;
 }
 
 bool FCataclysmSkillMovements::HasOwn(FName SkillRow)

@@ -65,6 +65,12 @@ class CATACLYSM_API UCataclysmStrikeSkill : public UCataclysmSkillTemplate
 public:
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Strike; }
 
+	/** Once round for one that an enchantment or a node lets strike on every side, a level sweep for half a circle. */
+	virtual ECataclysmMovementPart BeginsWithMovement() const override;
+
+	/** How wide this use strikes, in degrees, when that is a half or a whole circle and wider than its row says, else nought. */
+	float WidenedToDegrees(float SweptDegrees) const;
+
 	/** A strike is aimed when it lands at the point or on the enemy aimed at, and not round its user or where that stood. */
 	virtual bool AimsItsArea() const override
 	{
@@ -269,6 +275,9 @@ public:
 	 * `bCentredOnAnEnemy` and `LastEnemyCastOn`.
 	 */
 	FVector SwingApex();
+
+	/** Shows where the blow of a swing that begins now will fall (`ECataclysmVisualMoment::Cast`), until it falls. */
+	void ShowTheStrikeToCome();
 
 	/** Whether the last swing was centred on an enemy rather than on where it was cast from. Read by tests. */
 	bool bCentredOnAnEnemy = false;
@@ -1470,6 +1479,9 @@ private:
 	void BeginTheWave(const FVector& Apex, const FVector& Facing, float SwingPercent,
 					  const TArray<AActor*>& SwingStruck);
 
+	/** Shows the wave as it sets out, for a skill with effects of its own: `Wave`, or a sweep as far as it comes. */
+	void DrawTheWave() const;
+
 	/** One look of the wave: strike every enemy its edge has newly reached; end the use when it is out. */
 	void TravelTheWave();
 
@@ -2323,7 +2335,7 @@ public:
 	 * Infernal Plunge's thrown greataxe (DEM-GAX-M-6, 2026-12-13). Nothing for a null shot, tags that throw no weapon,
 	 * or a mesh that did not load.
 	 */
-	static void DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags, FName Row);
+	static void DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags, FName Row, float TimesAsLarge = 1.0f);
 
 	/**
 	 * The bases whose projectile skills throw the weapon itself. Skirmish and Sundering Throw (the Sword and the
@@ -3527,7 +3539,10 @@ public:
 	int32 CooldownsReturned = 0;
 
 	/** The effects of its own playing on its user's body while it lasts. See `FCataclysmSkillVisuals`. */
-	TArray<TWeakObjectPtr<class UFXSystemComponent>> LastingEffects;
+	TArray<TWeakObjectPtr<UObject>> LastingEffects;
+
+	/** Whether this use laid the glow on its user's body, and so takes it off. */
+	bool bHeatedTheBody = false;
 
 	/**
 	 * How many landed blows this buff has laid its ailment, its forced movement and its effect on, this activation, for
@@ -4260,6 +4275,17 @@ private:
 	 */
 	void RaiseItsWall();
 
+	/**
+	 * Shows the buff on whom it helps (`Sheltered`), for a skill with a look for it: each ally it has given its figures, and whoever of the
+	 * user's side stands behind its wall. Takes it off whoever it no longer does. ASKS AGAIN BY ITSELF twice a second while that may change,
+	 * which is for as long as the wall stands, even after the buff.
+	 */
+	void DrawWhoItShelters();
+	static constexpr float ShelterDrawnEverySeconds = 0.5f;
+	FTimerHandle ShelterDrawTimer;
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnItsSide;
+	virtual void OnRemoveAbility(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec) override;
+
 	/** What `CloudLaidThisCast` and `WallRaisedThisCast` answer. */
 	TWeakObjectPtr<ACataclysmGroundZone> CloudThisCast;
 	TWeakObjectPtr<ACataclysmTerrain> WallThisCast;
@@ -4392,6 +4418,10 @@ private:
 	/** The skill and use of the blow `NoteBlowLandedInUse` is telling, for the length of that call. */
 	const UGameplayAbility* SpendingSkillNow = nullptr;
 	int32 SpendingUseNow = 0;
+
+	/** The attack this buff has already been shown at, so that one attack on many enemies shows it once. */
+	TWeakObjectPtr<const UGameplayAbility> AttackShownOf;
+	int32 AttackShownInUse = 0;
 
 	/** The use whose struck enemies `StruckInEchoUse` holds, and those enemies, directly or by an echo. */
 	TWeakObjectPtr<const UGameplayAbility> EchoUseSkill;
@@ -4537,6 +4567,10 @@ private:
 	 * more damage for every 4 Fervour you hold".
 	 */
 	int32 ScalingCount() const;
+
+	/** How large the fire on the user's weapon and shoulders is for so many units: a half more for four, and no larger after eight. */
+	static float FlameSizeFor(int32 Units);
+	void SizeItsFlames();
 
 	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
 	int32 UnitsGranted = 0;
@@ -4917,6 +4951,9 @@ public:
 	/** Where the leap began, which the return goes back to. Read by tests. */
 	FVector ReturnTo = FVector::ZeroVector;
 
+	/** What is shown there while a press goes back (`Mark`). */
+	TArray<TWeakObjectPtr<UObject>> MarkOfTheReturn;
+
 	/**
 	 * `movement_rushes_while_held` and `movement_rush_metres`: "Hold Severing Rush to rush 3 times in a row, each 6 meters
 	 * toward where you aim" (Severing Rush's skill enchantment, DTH-FST-M-1, accepted by the coordinating session
@@ -4942,6 +4979,9 @@ public:
 	 * long enough for each rush to be seen as its own, short enough that three read as one press.
 	 */
 	static constexpr float SecondsBetweenRushes = 0.2f;
+
+	/** And after a rush that was itself seen to run (`LeapSeconds`), which needs no more than a moment on the feet. A judgement, 2026-12-23. */
+	static constexpr float SecondsAfterARushThatRan = 0.05f;
 
 	/** How many rushes this use has made. Read by tests. */
 	int32 RushesMade = 0;
@@ -4980,6 +5020,52 @@ public:
 
 	/** The seconds a row's `MovementBlinkFliesSecondsStat` makes this skill's blink a flight: nought, not a blink, or none. */
 	float FliesForSecondsWithRows() const;
+
+	/**
+	 * A PLAYER'S LEAP TAKES THIS LONG, at normal attack speed, and its blow comes at the end. The coordinating session's ruling of
+	 * 2026-12-23, from the owner's "I don't want a character that's standing still": until then a leap put the character
+	 * where it landed in the frame of the press, and nobody saw one. EVERY `Mode=Leap`, of every damage type.
+	 *
+	 * THE CHARACTER IS MOVED AT THE PRESS, as it always was, and only the drawn body and the camera fly
+	 * (`ACataclysmPlayerCharacter::FlyTheBodyHereFrom`), so nothing that happens in the air leaves it in a wall or over a hole.
+	 * What strikes characters where it lands strikes it in the air too. Everything else the skill does, its blow, its
+	 * ground, its trap where it left, happens at the end, on whoever stands there then. No other skill starts before that,
+	 * and no trap or gadget is set down: a press waits for it (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`). Stairs and
+	 * rifts wait for it too. A LEAP WHOSE CHARACTER IS PUT SOMEWHERE ELSE ALL THE SAME ends without its blow.
+	 *
+	 * AT ONCE, AS BEFORE: a leap cast by a trap, a gadget or a follower, which has no body to fly; a burst from the sink; one
+	 * a lethal hit makes; one that steps behind an enemy or trades places; and the leaps a row chains after the first.
+	 *
+	 * A CHARGE THAT STATES NO `Duration` TAKES AS LONG, IN THE SAME WAY AND WITH THE SAME EXCEPTIONS, along the ground (ruled by the
+	 * coordinating session, 2026-12-23): Flashpoint, Pale Stride, Lean Lunge, Emberhaul, Grapple, Cavalry Charge, Lunge, Nail Down, Retch
+	 * Rush, Severing Rush and Reel. What is said here and below of a leap in the air is true of such a charge under way.
+	 * NOT AS A WALKED CHARGE, which `BeginAdvance` runs. That one goes its whole range toward the aim, strikes in searches a tenth of a
+	 * second apart and knows only its blow, its named effects and its ground. These eleven go to a point or to an enemy, strike in one
+	 * attack paid for the whole way, and do at the arrival what a walked charge has never done: a stated number of enemies, the burn they
+	 * use up, the ones they drag along, the traps they leave and set off, the use a kill gives back.
+	 */
+	static constexpr float LeapSeconds = 0.3f;
+
+	/** How high the drawn body goes. A leap that ploughs along the ground (`Ploughs`) stays on it. */
+	static constexpr float LeapHighestCm = 190.0f;
+
+	/** Whether this use takes `LeapSeconds`: a leap, or a charge that states no duration, that a player's own body makes. */
+	bool TakesTimeInTheAir() const;
+
+	/** Whether `Who` is in the air of a leap now, or on the way of a charge that takes as long. */
+	static bool IsInTheAir(const AActor* Who);
+
+	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
+	static void ForgetItsOwnKeyInTheAir(const AActor* Who);
+
+	/** Whether `Who` is in the air of a leap whose own key was pressed again there. */
+	static bool ItsOwnKeyWaitsInTheAir(const AActor* Who);
+
+	/** True from the press of such a leap until its blow. Read by tests. */
+	bool bInTheAir = false;
+
+	/** A LEAP IN THE AIR IS A BLOW TO COME, so what follows the use starts after the landing (`CastAfterTheUse`). */
+	virtual bool ItsBodysBlowIsToCome() const override { return bInTheAir || Super::ItsBodysBlowIsToCome(); }
 
 	/** True from the start of a blink's flight until it lands. Read by tests. */
 	bool bFlying = false;
@@ -6385,6 +6471,41 @@ private:
 	 */
 	bool bLandingFromTheFlight = false;
 
+	/** Move the character to where the leap or the charge ends, and have the body go there. False when this use takes no time. */
+	bool BeginTheLeap(const FVector& From, const FVector& To);
+
+	/** The leap's end: its activation again for everything but the move, neither committing nor paying. */
+	void LandTheLeap();
+
+	/** What is drawn where a move began and along its way. */
+	void DrawTheDeparture(const FVector& From, const FVector& To);
+
+	/** The second of the two alone: a charge that runs draws it as it arrives, so that nothing lies on the way before the body has passed. */
+	void DrawTheWay(const FVector& From, const FVector& To);
+
+	/**
+	 * WHOM A CHARGE UNDER WAY GOES TO, for a row that goes to an enemy (`RequiredEnemyFrom`), chosen at the press. The arrival strikes that
+	 * enemy although it has walked on meanwhile, before all others, unless it is dead, out of sight, or farther from where the user stands
+	 * then than the skill's radius and `MayHaveWalkedOnCm`: carried off by something else. FOR A ROW THAT GOES TO NOBODY it is whoever
+	 * stopped it on its way, so that one who steps in behind the runner is not struck in its place.
+	 */
+	TWeakObjectPtr<AActor> ChargesAt;
+	static constexpr float MayHaveWalkedOnCm = 300.0f;
+
+	/** Who burned on the way of a charge as it was pressed, for one that uses burns up: a fire that goes out while it runs was paid for. */
+	TArray<TWeakObjectPtr<AActor>> BurnedAtThePress;
+
+	/** Where the leap under way put the character, and whether a wall stopped it before the point aimed at. */
+	FVector LeapLandsAt = FVector::ZeroVector;
+	bool bLeapMetAWall = false;
+
+	/** `ACataclysmPlayerCharacter::TimesPutOnAFloor` as the leap began. */
+	int32 FloorsBeforeTheLeap = 0;
+
+	/** The leap's own key, while it is in the air: up again, and pressed again after that. The press is answered as it lands. */
+	bool bKeyCameUpInTheAir = false;
+	bool bPressedAgainInTheAir = false;
+
 	/**
 	 * Begin a blink's flight from `From` to `To` over `Seconds`: through enemy bodies, untargetable, moved by a root motion
 	 * force, striking each enemy crossed once each `SecondsPerAdvanceStep`. False, and nothing begun, when the two points
@@ -6397,6 +6518,25 @@ private:
 
 	/** The end of a flight: its last step, the force taken off, the bodies solid again, and the use run to its landing. */
 	void LandTheFlight();
+
+	/**
+	 * What a flight looks like, for a skill with effects of its own: the body falls to ash where it leaves and is not drawn, a cloud
+	 * flies in its place, and `FormsAgainSeconds` before the end the body begins to form in it.
+	 */
+	void TurnToAsh(const FVector& From, const FVector& To, float Seconds);
+	void BeginToForm();
+
+	/** The body as it was, on every way out of a flight. */
+	void BeABodyAgain();
+
+	static constexpr float FormsAgainSeconds = 0.35f;
+
+	/** Whether this flight drew its beginning, so that its landing does not draw it again. */
+	bool bFlightIsDrawn = false;
+	FTimerHandle FormsTimer;
+	TArray<TWeakObjectPtr<class UPrimitiveComponent>> HiddenForTheFlight;
+	TArray<TWeakObjectPtr<UObject>> FlightEffects;
+	TWeakObjectPtr<class UPoseableMeshComponent> FormingBody;
 
 	/** After a rush: true, and the next is due, when a row gives more and the key is still held. */
 	bool ChainAnotherRush();
@@ -7036,6 +7176,12 @@ private:
 	 */
 	void RecordTheSkillOn(ACataclysmMinion* Minion) const;
 
+	/** Everything a use does once the body's gesture reaches its point: take, throw, open a rift, or strike and raise. */
+	void SummonAtTheBlow();
+
+	/** What is drawn at the rift for as long as it is open. */
+	TArray<TWeakObjectPtr<UObject>> RiftEffects;
+
 	/** Fixed at activation: a rift does not follow the cursor. */
 	FVector RiftLocation = FVector::ZeroVector;
 
@@ -7340,6 +7486,22 @@ public:
 private:
 	/** Whether this activation took a hold, so `EndAbility` gives one back. */
 	bool bTookAReservation = false;
+
+	/** Shows a ring round whoever carries one now, and ends it round whoever no longer does. Asked at the start and after every pulse. */
+	void DrawItsRings();
+	void EndItsRings();
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
+	/** The ring where the enemy it was set on died. */
+	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
+
+	/**
+	 * Shows the aura on the enemies it has hold of (`Cursed`) and on its own side (`Sheltered`), for a skill with a look for either, and
+	 * takes it off whoever it no longer does. As many as may show it at once. Asked when the rings are, which end both.
+	 */
+	void DrawWhoIsInside();
+	/** What each wears. EMPTY FOR AN ENEMY whose look ends by itself with what the aura laid on it. */
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnEnemies;
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnItsSide;
 
 public:
 

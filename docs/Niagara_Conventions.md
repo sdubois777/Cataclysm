@@ -324,7 +324,8 @@ rather than technique.
    way: `Color`, set by its own type before the effect starts, moved nothing in any of
    the nine that have it (2026-12-22). They carry no effect type of
    ours, so `FCataclysmSkillVisuals` (`CataclysmSkillVisuals.h`) limits how many of
-   each play at once.
+   each play at once. **No skill plays one since 2026-12-23**: their size does not follow
+   the scale they are spawned with, and what is drawn has to be as large as what is struck.
 
 ---
 
@@ -1095,6 +1096,26 @@ assets cannot be read without it. A system whose geometry reaches below its spaw
 point -- a cylinder centred on its pivot and scaled up, for instance -- would still
 draw under the floor, and checking that needs the editor. `docs/DECISIONS.md`,
 2026-11-24, lists every spawn site that was checked.
+
+### Ground that breaks is a picture with depth, stones, and little fire
+
+The owner said of the first Warhammer film "a little too cartoony I think?"
+(2026-12-23). What followed from it, for every type that breaks the floor:
+
+- **The hole is a decal, the stones are meshes.** `ACataclysmGroundLook` lays the
+  picture (depth, heat, light) into the floor and stands real stones on it, which
+  cast shadows. Each type names its rows and its stones in a file of its own.
+- **Glowing ground is mostly dark.** Two thirds or more is near-black crust; the
+  heat shows in thin uneven veins, brightest at the deepest places.
+- **It cools.** Half its heat is gone after 0.4 seconds, and the lights over it
+  cool in the same way. It closes from the rim inward; the whole patch never
+  fades like a drawing.
+- **No outline, no rings.** A glowing line round a shape, and a bubble drawn as a
+  ring, look drawn. A dark broken edge and solid drops do not.
+- **Broken stone has the floor's own colour, darker.** Sizes differ widely: two
+  thirds of what flies is smaller than 12 cm, a few pieces are large.
+- **No shape twice side by side.** Pictures and stones are turned at random, and a
+  crack has three pictures.
 
 ### MEASURED 2026-08-22: the colours are being used about forty times too dim
 
