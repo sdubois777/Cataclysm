@@ -83,6 +83,12 @@ struct CATACLYSM_API FCataclysmBodySlide
 	static FTransform TransformNow(const AActor* Moved);
 
 	/**
+	 * Where the model of a character stands by the RULES, in the world: where it is drawn, without what a slide, a fall or a spear does to the picture. For
+	 * whoever asks of a drawn body where it can be STRUCK (`FCataclysmBodyShapes`): that is at its new place from the first moment, limbs and all.
+	 */
+	static FTransform StandsByTheRules(const USceneComponent& Body);
+
+	/**
 	 * What a look hangs on that goes with a whole enemy and with none of its bones: a plain part of it that goes with its SEEN body, made when it is first asked
 	 * for. The root of anything that never slides.
 	 */
