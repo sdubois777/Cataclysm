@@ -1,0 +1,247 @@
+"""Brings the things of `object_models.py` into the game's files, with their pictures and materials. Run inside the Unreal editor:
+
+    set CATACLYSM_MODEL_FOLDER to a folder with the .fbx files and the pictures (<set>_colour.png, <set>_normal.png, <set>_orm.png)
+    python tools/run_editor_python.py --allow-rendering tools/models/object_import.py
+
+`--allow-rendering` is required: without a renderer Unreal 5.9 compiles no material here. Every thing whose files lie in the folder comes in,
+into the names that `CataclysmPlacedThingRows.cpp` and `CataclysmSupplyWagonLook.cpp` ask for: `/Game/Models/<Cataclysm>Things/SM_<file>`.
+
+IT NEVER WRITES OVER A MODEL. Over one that exists Unreal 5.9 can take its newer importer, which drops the settings below; `run_editor_python.py`
+switches that off (`OLDER_FBX_IMPORTER`), and `model` refuses what the newer one made. When a model is there already, nothing is made and the message names it: MOVE ITS .uasset AWAY FIRST, and those of the pictures and materials too if they are to change.
+Pictures and materials that exist are used as they are, so a further thing comes in alone. Nothing here comes from an art pack.
+
+THE CORNERS' COLOUR, as `object_models.wears` shows it in Blender: red, how far cloth swings, and on Demonic stone how much old blood is on it;
+green, a worn edge, and on fresh blood how wet it is; blue, how light the piece is beside its neighbours; alpha 1 where the third picture's blue is
+metal and less where it is heat. The third picture: red, how open to the light; green, how rough; blue, metal or heat.
+
+LIFE, 0 to 1, is how much of the heat glows. The game sets it for each thing as custom primitive data (`UCataclysmPlacedThingLook::LifeParameter`).
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import sys
+
+import unreal
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import import_machines as shared  # noqa: E402
+
+#: By the first word of a file: its pictures and material, and those of the parts whose name holds the word given first.
+SETS = {
+    "Demonic": ("demon", "head", "rift"),
+    "War": ("wagon", "cloth", "wagon_cloth"),
+}
+#: The material of each set of pictures.
+MATERIALS = {"demon": "M_Demonic_Things", "rift": "M_Demonic_Heads", "wagon": "M_War_Things", "wagon_cloth": "M_War_ThingsCloth"}
+#: As `UCataclysmPlacedThingLook` names it and where it stands in the custom primitive data.
+LIFE_PARAMETER, LIFE_INDEX = "Life", 0
+#: How bright full heat is, how much of that comes and goes, and in how many seconds.
+GLOW, SWELL, SWELL_SECONDS = 3.0, 0.14, 4.5
+#: How far a torn rag's free end swings, in cm.
+CLOTH_SWINGS_CM = 5.0
+#: How many of its triangles a model keeps at each level. The engine sets the distances so that no change is seen.
+LEVELS = (1.0, 0.5, 0.2)
+#: A thing of very many triangles loses more of them at its second level.
+LEVELS_OF = {"SoulAnchor": (1.0, 0.4, 0.2)}
+#: Clouds that repeat, with their middle and how far they reach to both sides, and how many cm of a thing they cover.
+CLOUDS, CLOUDS_MIDDLE, CLOUDS_REACH, CLOUDS_CM = "/Game/Effects/Textures/T_FX_Noise", 0.64, 0.34, 34.0
+
+assets = unreal.EditorAssetLibrary
+
+
+def say(text):
+    unreal.log(f"PLACED THINGS: {text}")
+
+
+def place_of(stem):
+    return f"/Game/Models/{stem.split('_')[0]}Things"
+
+
+def set_of(stem):
+    """Which pictures a file wears."""
+    cataclysm, _, part = stem.split("_", 2)
+    plain, word, other = SETS[cataclysm]
+    return other if word in part else plain
+
+
+def pictures(folder, first, place):
+    """The three pictures of a set. Those that are in the game already are used as they are."""
+    made = {}
+    for name in ("colour", "normal", "orm"):
+        title = f"T_{MATERIALS[first].removeprefix('M_')}_{name}"
+        if assets.does_asset_exist(f"{place}/{title}"):
+            made[name] = assets.load_asset(f"{place}/{title}")
+            continue
+        one = shared.bring(folder / f"{first}_{name}.png", place, title)
+        one.set_editor_property("srgb", name == "colour")
+        kind = {"normal": unreal.TextureCompressionSettings.TC_NORMALMAP, "orm": unreal.TextureCompressionSettings.TC_MASKS}
+        one.set_editor_property("compression_settings", kind.get(name, unreal.TextureCompressionSettings.TC_DEFAULT))
+        assets.save_loaded_asset(one)
+        made[name] = one
+    return made
+
+
+class Material(shared.Material):
+    def less(self, one, pin=""):
+        rest = self.node("OneMinus")
+        self.link(one, pin, rest, "")
+        return rest
+
+    def held(self, one):
+        """Never below 0 nor above 1."""
+        kept = self.node("Saturate")
+        self.link(one, "", kept, "")
+        return kept
+
+    def share(self, one, low, high):
+        """0 where it is `low`, 1 where it is `high`, evenly between."""
+        return self.held(self.two("Divide", self.two("Subtract", one, self.number(low)), self.number(high - low)))
+
+    def times(self, one, value, pin=""):
+        return self.two("Multiply", one, self.number(value), pin)
+
+    def clouds(self):
+        """Uneven patches that lie on the thing itself, from 0 to 1 and mostly about a half."""
+        there = self.node("TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
+                          transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        self.link(self.node("WorldPosition"), "", there, "")
+        # SEEN ASLANT, so that no upright or level side is drawn out into stripes.
+        flat, up = self.node("ComponentMask", r=True, g=True, b=False, a=False), self.node("ComponentMask", r=False, g=False, b=True, a=False)
+        self.link(there, "", flat, "")
+        self.link(there, "", up, "")
+        aslant = self.two("Multiply", up, self.node("Constant2Vector", r=0.43, g=0.61))
+        picture = self.node("TextureSample", texture=assets.load_asset(CLOUDS), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        self.link(self.two("Divide", self.two("Add", flat, aslant), self.number(CLOUDS_CM)), "", picture, "UVs")
+        return self.share(self.times(picture, 1.0, "R"), CLOUDS_MIDDLE - CLOUDS_REACH, CLOUDS_MIDDLE + CLOUDS_REACH)
+
+
+def material(first, place, made):
+    """As `object_models.wears` shows it. `blood`: this set has old and fresh blood on it."""
+    war, cloth, blood = first.startswith("wagon"), first.endswith("_cloth"), first == "demon"
+    m = Material(place, MATERIALS[first])
+    corner, rest, patches = m.node("VertexColor"), m.picture(made["orm"], "MASKS"), m.clouds()
+    colour = m.picture(made["colour"], "COLOR")
+    # THE THIRD PICTURE'S BLUE is metal where the corner's alpha is 1 and heat where it is less.
+    metal, heat = m.two("Multiply", rest, corner, "B", "A"), m.two("Multiply", rest, m.less(corner, "A"), "B")
+    piece = m.between(m.colour(*((0.62, 0.62, 0.64) if war else (0.22, 0.22, 0.23))), m.colour(*((1.22, 1.18, 1.12) if war else (1.35, 1.30, 1.26))), corner, "B")
+    skin = m.two("Multiply", colour, piece, "RGB")
+    rough, worn, wet, fresh = m.times(rest, 1.0, "G"), m.times(corner, 1.0, "G"), None, None
+    if blood:
+        # FRESH BLOOD is far redder than green in the picture. Wet, it is smoother and not worn.
+        fresh = m.share(m.two("Subtract", colour, m.times(colour, 4.0, "G"), "R"), 0.002, 0.010)
+        wet = m.two("Multiply", worn, fresh)
+        rough = m.two("Subtract", rough, m.times(wet, 0.14))
+        worn = m.two("Multiply", worn, m.less(fresh))
+    # WORN EDGES RUBBED BRIGHT, in patches.
+    worn = m.two("Multiply", worn, m.share(patches, 0.42, 0.62))
+    bright = m.between(m.colour(*((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074))), m.colour(0.27, 0.265, 0.26), metal)
+    skin = m.between(skin, bright, m.times(worn, 0.62))
+    rough = m.two("Subtract", rough, m.times(m.two("Multiply", worn, metal), 0.16))
+    if blood:
+        # OLD BLOOD has dried into the stone: its edge is uneven, and it is as dull as the stone.
+        dried = m.times(m.share(m.two("Add", m.times(corner, 1.0, "R"), m.times(m.two("Subtract", patches, m.number(0.5)), 0.6)), 0.30, 0.62), 0.90)
+        skin = m.between(skin, m.colour(0.0135, 0.0040, 0.0032), dried)
+        rough = m.between(rough, m.number(0.90), dried)
+        # BLOOD TAKES THE LIGHT IN, and wet blood reflects some of it.
+        takes = m.two("Subtract", m.two("Max", dried, fresh), m.times(wet, 0.4))
+        m.end(m.two("Subtract", m.number(0.5), m.times(takes, 0.42)), "", "SPECULAR")
+    m.end(skin, "", "BASE_COLOR")
+    m.end(metal, "", "METALLIC")
+    m.end(rough, "", "ROUGHNESS")
+    m.end(rest, "R", "AMBIENT_OCCLUSION")
+    m.end(m.picture(made["normal"], "NORMAL"), "RGB", "NORMAL")
+    # WHAT GLOWS, as far as the thing lives, and slowly more and less.
+    life = m.node("ScalarParameter", parameter_name=LIFE_PARAMETER, default_value=1.0, use_custom_primitive_data=True, primitive_data_index=LIFE_INDEX)
+    heat = m.two("Multiply", heat, life)
+    breath = m.node("Sine", period=SWELL_SECONDS)
+    m.link(m.node("Time"), "", breath, "")
+    strength = m.node("Power", const_exponent=1.3)
+    m.link(heat, "", strength, "Base")
+    glow = m.two("Multiply", m.node("ScalarParameter", parameter_name="Glow", default_value=GLOW),
+                 m.two("Add", m.number(1.0), m.two("Multiply", breath, m.node("ScalarParameter", parameter_name="Swell", default_value=SWELL))))
+    burning = m.between(m.colour(0.55, 0.018, 0.002), m.colour(1.0, 0.26, 0.040), heat)
+    m.end(m.two("Multiply", burning, m.two("Multiply", strength, glow)), "", "EMISSIVE_COLOR")
+    if cloth:
+        m.made.set_editor_property("two_sided", True)
+        clock = m.node("Time")
+
+        def wave(speed, later):
+            turn = m.node("Sine", period=1.0)
+            m.link(m.two("Add", m.times(clock, speed), m.times(corner, later, "R")), "", turn, "")
+            return turn
+
+        flat = m.two("AppendVector", wave(0.35, -0.6), m.times(wave(0.8, -1.1), 0.35))
+        whole = m.two("AppendVector", flat, m.number(0.0))
+        m.end(m.two("Multiply", m.times(whole, CLOTH_SWINGS_CM), corner, "", "R"), "", "WORLD_POSITION_OFFSET")
+    return m.finish()
+
+
+def model(file, wears):
+    """One static mesh: no collision, and two simpler levels for the distance. What is wrong with it comes back, or nothing."""
+    ui = unreal.FbxImportUI()
+    ui.import_as_skeletal = ui.import_materials = ui.import_textures = ui.import_animations = False
+    ui.import_mesh, ui.automated_import_should_detect_type = True, False
+    ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
+    data = ui.static_mesh_import_data
+    for name, value in (("combine_meshes", True), ("auto_generate_collision", False), ("generate_lightmap_u_vs", False),
+                        ("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS),
+                        ("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)):
+        data.set_editor_property(name, value)
+    made = shared.bring(file, place_of(file.stem), f"SM_{file.stem}", ui, unreal.FbxFactory())
+    came = type(made.get_editor_property("asset_import_data")).__name__
+    if "Fbx" not in came:
+        raise RuntimeError(f"{file.stem} was brought in by another importer ({came}), which drops this script's settings")
+    # MEASURED BEFORE THE CLOTH'S BOX IS MADE LARGER.
+    wrong = shared.differs(file, made.get_bounding_box())
+    made.set_material(0, wears)
+    # AN EDITOR SUBSYSTEM has no instance in a script run of Unreal 5.9: the class's own object answers instead.
+    meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
+    settings = meshes.get_lod_build_settings(made, 0)
+    # A STRIP OF THE PICTURES IS RUN ALONG SEVERAL TIMES, and half precision would lose dots there.
+    for name, value in (("use_full_precision_u_vs", True), ("generate_lightmap_u_vs", False), ("recompute_normals", False)):
+        settings.set_editor_property(name, value)
+    meshes.set_lod_build_settings(made, 0, settings)
+    levels = unreal.StaticMeshReductionOptions(auto_compute_lod_screen_size=True, reduction_settings=[
+        unreal.StaticMeshReductionSettings(percent_triangles=share, screen_size=1.0) for share in LEVELS_OF.get(file.stem.split("_")[1], LEVELS)])
+    if meshes.set_lods(made, levels) != len(LEVELS):
+        raise RuntimeError(f"{file.stem} did not get its {len(LEVELS)} levels")
+    if meshes.get_simple_collision_count(made):
+        raise RuntimeError(f"{file.stem} collides, and only the game may say what does")
+    if file.stem.split("_", 1)[1].startswith("SupplyWagon_cloth"):
+        for side in ("positive_bounds_extension", "negative_bounds_extension"):
+            made.set_editor_property(side, unreal.Vector(CLOTH_SWINGS_CM, CLOTH_SWINGS_CM, CLOTH_SWINGS_CM))
+    assets.save_loaded_asset(made)
+    say(f"{file.stem}: {[made.get_num_triangles(level) for level in range(len(LEVELS))]} triangles, "
+        f"seen from {[round(size, 3) for size in meshes.get_lod_screen_sizes(made)]} of the screen on")
+    return wrong
+
+
+def main():
+    folder = pathlib.Path(os.environ["CATACLYSM_MODEL_FOLDER"])
+    files = sorted(folder.glob("*.fbx"))
+    if not files:
+        raise RuntimeError(f"no .fbx file lies in {folder}")
+    sets = {set_of(file.stem): place_of(file.stem) for file in files}
+    needed = [folder / f"{first}_{name}.png" for first, place in sets.items() for name in ("colour", "normal", "orm")
+              if not assets.does_asset_exist(f"{place}/T_{MATERIALS[first].removeprefix('M_')}_{name}")]
+    if missing := [str(one) for one in needed if not one.is_file()]:
+        raise RuntimeError(f"nothing was made, because these pictures are missing: {missing}")
+    if not assets.does_asset_exist(CLOUDS):
+        raise RuntimeError(f"nothing was made, because {CLOUDS} is missing: tools/generate_effect_materials.py makes it")
+    if there := [path for file in files if assets.does_asset_exist(path := f"{place_of(file.stem)}/SM_{file.stem}")]:
+        raise RuntimeError(f"nothing was made, because {len(there)} of {len(files)} models are there already. Move their .uasset files away first: {there}")
+    wears = {}
+    for first, place in sets.items():
+        path = f"{place}/{MATERIALS[first]}"
+        wears[first] = assets.load_asset(path) if assets.does_asset_exist(path) else material(first, place, pictures(folder, first, place))
+    # AFTER ALL OF THEM, so that one run names every model that came in wrong.
+    if wrong := [one for one in [model(file, wears[set_of(file.stem)]) for file in files] if one]:
+        raise RuntimeError(f"{len(wrong)} models are not as large as in their files: {'; '.join(wrong)}")
+    say(f"done: {len(files)} models as large as Blender made them, {len(wears)} materials")
+
+
+if __name__ == "__main__":
+    main()

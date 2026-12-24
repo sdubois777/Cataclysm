@@ -42,6 +42,8 @@ struct FCataclysmPlacedMove
 		Awake,
 		/** With what its rule counts, between `Starts` and `Ends` of 0 to 1. */
 		Progress,
+		/** Once its part's `Sign` is there: a seal's quarter falls into its place. */
+		Sign,
 		Gone,
 		Other,
 	};
@@ -51,6 +53,8 @@ struct FCataclysmPlacedMove
 	float Seconds = 0.5f;
 	float Starts = 0.0f;
 	float Ends = 1.0f;
+	/** Only while this one of the thing's signs is there (`SetSigns`): a wing falls open to the floor where there is ground for it. */
+	int32 OnSign = INDEX_NONE;
 	/** The place, the turn and the size it has at the movement's end, seen from where it began. */
 	FVector Moved = FVector::ZeroVector;
 	FQuat Turned = FQuat::Identity;
@@ -65,7 +69,16 @@ struct FCataclysmPlacedPart
 	uint8 SeenIn = 0;
 	/** Where its zero point stands, from the thing's: on the floor under its middle, its front along +X. In cm. */
 	FVector Place = FVector::ZeroVector;
+	/** How it is turned there before it moves, and how large: its file holds it upright and at its own size. */
+	FQuat Turned = FQuat::Identity;
+	FVector Scaled = FVector::OneVector;
 	TArray<FCataclysmPlacedMove> Moves;
+
+	/** Seen only while the rule's count, 0 to 1, is at least `SeenFrom` and below `SeenTo`: what runs over a full basin. */
+	float SeenFrom = 0.0f;
+	float SeenTo = 2.0f;
+	/** Seen only while this one of the thing's signs is there (`SetSigns`), for what comes back one by one in any order. */
+	int32 Sign = INDEX_NONE;
 };
 
 /**
@@ -91,7 +104,7 @@ struct FCataclysmPlacedThing
 	/** The sign of life in its material in each state, 0 to 1: embers, a small flame, an eye. */
 	float Life[static_cast<int32>(ECataclysmPlacedState::Count)] = {};
 
-	/** What `Progress` counts as once it is gone: a coffin whose lord came has lost all its bands. */
+	/** What `Progress` counts as once it is `Gone`: a coffin whose lord came has lost all its bands. */
 	float ProgressWhenGone = 0.0f;
 
 	/** How long it lies there broken; 0 is until the floor is left. */
@@ -182,9 +195,12 @@ public:
 
 	void SetState(ECataclysmPlacedState Now, bool bAtOnce = false);
 	void SetProgress(float Now, bool bAtOnce = false);
+	/** Which of its signs are there, one bit for each. */
+	void SetSigns(uint32 Now, bool bAtOnce = false);
 
 	ECataclysmPlacedState State() const { return Shows; }
 	float Progress() const { return RuleProgress; }
+	uint32 Signs() const { return SignsThere; }
 	float Life() const { return LifeNow; }
 	const FCataclysmPlacedRow& Row() const { return Its; }
 
@@ -193,6 +209,9 @@ public:
 
 	/** Whether its files are here and it is drawn. */
 	bool IsShown() const { return bShown; }
+
+	/** Whether nothing of it is on its way to where its state wants it. */
+	bool HasSettled() const { return bShown && !IsComponentTickEnabled(); }
 
 	/** The mesh of its part number `Index`, or null while it has none. */
 	UStaticMeshComponent* PartMesh(int32 Index) const;
@@ -213,11 +232,13 @@ private:
 	void ShowTheParts();
 	void Place();
 	bool Settle(float Seconds);
-	float Target(const FCataclysmPlacedMove& Move) const;
+	float Target(const FCataclysmPlacedPart& Part, const FCataclysmPlacedMove& Move) const;
+	bool IsSeen(const FCataclysmPlacedPart& Part) const;
 
 	FCataclysmPlacedRow Its;
 	ECataclysmPlacedState Shows = ECataclysmPlacedState::Unused;
 	float RuleProgress = 0.0f;
+	uint32 SignsThere = 0;
 	float LifeNow = 0.0f;
 	float Waited = 0.0f;
 	bool bShown = false;

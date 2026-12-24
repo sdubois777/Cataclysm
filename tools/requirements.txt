@@ -11,4 +11,6 @@ openpyxl==3.1.5
 Pillow==12.2.0
 
 # tools/ground_pictures.py and its test, which make and check the height pictures of broken ground.
+# And the tests of tools/models/, which read the shapes of the model scripts without Blender: inside Blender those
+# scripts use the numpy that Blender brings. docs/DECISIONS.md, 2026-12-23.
 numpy==2.3.2

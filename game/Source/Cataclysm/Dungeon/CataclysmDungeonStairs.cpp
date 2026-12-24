@@ -29,8 +29,10 @@ namespace
 ACataclysmDungeonStairs::ACataclysmDungeonStairs()
 {
 	// NOTHING TO TICK. It looks for the player on a timer instead, a quarter of a
-	// second apart, which is four looks a second rather than sixty or more.
-	PrimaryActorTick.bCanEverTick = false;
+	// second apart, which is four looks a second rather than sixty or more. It ticks only while its blocks come up from
+	// under what lay on them.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
@@ -87,28 +89,109 @@ void ACataclysmDungeonStairs::BuildSteps()
 
 	for (int32 Tier = 0; Tier < TierCount; ++Tier)
 	{
-		// THE OUTERMOST STEP IS THE WIDEST AND THE LOWEST. Each one inside it is
-		// a step narrower and a step taller, so from above the marker reads as
-		// squares inside squares and from the side as steps.
-		const float Width = WidestTierCm - Tier * TierNarrowingCm;
-		const float Height = (Tier + 1) * TierRiseCm;
-
-		// THE BLOCK'S MIDDLE SITS AT HALF ITS HEIGHT, so its underside rests on
-		// the walking surface and its top is `Height` above it. The engine's cube
-		// has its origin at its own middle.
-		FTransform Where;
-		Where.SetScale3D(FVector(Width / DungeonStairsUnitCubeSizeCm,
-								 Width / DungeonStairsUnitCubeSizeCm,
-								 Height / DungeonStairsUnitCubeSizeCm));
-		Where.SetLocation(FVector(0.0f, 0.0f, Height * 0.5f));
-
-		Steps->AddInstance(Where);
+		Steps->AddInstance(StepAt(Tier));
 	}
+}
+
+FTransform ACataclysmDungeonStairs::StepAt(int32 Tier) const
+{
+	// THE OUTERMOST STEP IS THE WIDEST AND THE LOWEST. Each one inside it is
+	// a step narrower and a step taller, so from above the marker reads as
+	// squares inside squares and from the side as steps.
+	const float Width = WidestTierCm - Tier * TierNarrowingCm;
+	const float Height = HeightOfStep(Tier);
+
+	// THE BLOCK'S MIDDLE SITS AT HALF ITS HEIGHT, so its underside rests on
+	// the walking surface and its top is `Height` above it. The engine's cube
+	// has its origin at its own middle.
+	FTransform Where;
+	Where.SetScale3D(FVector(Width / DungeonStairsUnitCubeSizeCm,
+							 Width / DungeonStairsUnitCubeSizeCm,
+							 Height / DungeonStairsUnitCubeSizeCm));
+	Where.SetLocation(FVector(0.0f, 0.0f, Height * 0.5f));
+	return Where;
+}
+
+float ACataclysmDungeonStairs::HeightOfStep(int32 Tier) const
+{
+	const float Own = (Tier + 1) * TierRiseCm;
+	return AreDown() ? FMath::Lerp(FMath::Min(Own, LidCm), Own, FMath::SmoothStep(0.0f, 1.0f, Up)) : Own;
+}
+
+void ACataclysmDungeonStairs::PlaceTheSteps()
+{
+	if (!Steps)
+	{
+		return;
+	}
+	for (int32 Tier = 0; Tier < StepBlockCount(); ++Tier)
+	{
+		Steps->UpdateInstanceTransform(Tier, StepAt(Tier), /*bWorldSpace=*/false, /*bMarkRenderStateDirty=*/true,
+									   /*bTeleport=*/true);
+	}
+	Steps->SetVisibility(!AreDown() || Up > 0.0f);
+}
+
+void ACataclysmDungeonStairs::LieUnder(float TopCm)
+{
+	if (LidCm == TopCm && !bRises)
+	{
+		return;
+	}
+	LidCm = TopCm;
+	Up = 0.0f;
+	bRises = false;
+	SetActorTickEnabled(false);
+	PlaceTheSteps();
+}
+
+void ACataclysmDungeonStairs::Rise(float AfterSeconds, bool bAtOnce)
+{
+	if (!AreDown() || (bRises && !bAtOnce))
+	{
+		return;
+	}
+	RisesAfterSeconds = AfterSeconds;
+	bRises = true;
+	SetActorTickEnabled(true);
+	if (bAtOnce)
+	{
+		AdvanceSteps(AfterSeconds + RisesInSeconds);
+	}
+}
+
+void ACataclysmDungeonStairs::AdvanceSteps(float Seconds)
+{
+	if (!bRises)
+	{
+		return;
+	}
+	const float Over = Seconds - RisesAfterSeconds;
+	RisesAfterSeconds = FMath::Max(0.0f, RisesAfterSeconds - Seconds);
+	Up = FMath::Min(1.0f, Up + FMath::Max(0.0f, Over) / RisesInSeconds);
+	if (Up >= 1.0f)
+	{
+		LidCm = 0.0f;
+		bRises = false;
+		bWaitsForItsLid = false;
+		SetActorTickEnabled(false);
+	}
+	PlaceTheSteps();
+}
+
+void ACataclysmDungeonStairs::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	AdvanceSteps(DeltaSeconds);
 }
 
 void ACataclysmDungeonStairs::PlaceAt(const FVector& Where)
 {
 	SetActorLocation(Where);
+
+	// NOTHING LIES ON THEM AT A NEW PLACE until a rule of that floor lays it there.
+	Rise(0.0f, /*bAtOnce=*/true);
+	bWaitsForItsLid = false;
 
 	if (StepBlockCount() != TierCount)
 	{
@@ -154,6 +237,12 @@ bool ACataclysmDungeonStairs::LookForThePlayer()
 	// NOT IN THE AIR OF A LEAP ONTO THEM, NOR INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE FLOOR: the character stands here already
 	// or is carried here, and what it still has to do belongs to this floor. The next look finds it.
 	if (!Pawn || UCataclysmMovementSkill::IsInTheAir(Pawn) || UCataclysmMovementSkill::IsSinking(Pawn))
+	{
+		return false;
+	}
+
+	// NOR DOWN A WAY THAT IS STILL SEEN SHUT: the wings swing open and the blocks come up first, two seconds at most.
+	if (bWaitsForItsLid)
 	{
 		return false;
 	}

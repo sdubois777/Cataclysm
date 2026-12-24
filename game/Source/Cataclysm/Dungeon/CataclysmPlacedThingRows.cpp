@@ -49,7 +49,8 @@ namespace CataclysmPlacedThingRowsFile
 		}
 
 		FRow& Part(const TCHAR* Name, uint8 SeenIn, const FVector& Place = FVector::ZeroVector,
-				   TArray<FMove> Moves = {})
+				   TArray<FMove> Moves = {}, const FQuat& Turned = FQuat::Identity,
+				   const FVector& Scaled = FVector::OneVector)
 		{
 			FCataclysmPlacedPart& One = Thing.Parts.AddDefaulted_GetRef();
 			const FString Package = Begins + Name;
@@ -57,6 +58,23 @@ namespace CataclysmPlacedThingRowsFile
 			One.SeenIn = SeenIn;
 			One.Place = Place;
 			One.Moves = MoveTemp(Moves);
+			One.Turned = Turned;
+			One.Scaled = Scaled;
+			return *this;
+		}
+
+		/** The part just written is seen only while the rule's count is at least `From` and below `To`. */
+		FRow& While(float From, float To = 2.0f)
+		{
+			Thing.Parts.Last().SeenFrom = From;
+			Thing.Parts.Last().SeenTo = To;
+			return *this;
+		}
+
+		/** The part just written is seen only once this sign is there. */
+		FRow& Once(int32 Sign)
+		{
+			Thing.Parts.Last().Sign = Sign;
 			return *this;
 		}
 	};
@@ -71,6 +89,34 @@ namespace CataclysmPlacedThingRowsFile
 		One.Turned = Turned;
 		One.Scaled = Scaled;
 		return One;
+	}
+
+	/** A movement by the rule's count, from one share of it to another. */
+	FMove Counted(float Starts, float Ends, float Seconds, const FVector& Moved, const FVector& Scaled = FVector::OneVector)
+	{
+		FMove One = Move(EBy::Progress, Seconds, Moved, FQuat::Identity, Scaled);
+		One.Starts = Starts;
+		One.Ends = Ends;
+		return One;
+	}
+
+	/**
+	 * A PLACE AND A TURN OF THE MODEL'S OWN, as `tools/models/object_places.json` gives them: there left is +Y, and the
+	 * degrees are about X, then Y, then Z. `tools/tests/test_object_import.py` holds the rows against that file.
+	 */
+	FVector ModelAt(double Ahead, double Left, double Up)
+	{
+		return FVector(Ahead, -Left, Up);
+	}
+	FQuat ModelTurned(double AboutX, double AboutY, double AboutZ)
+	{
+		return FRotator(-AboutY, -AboutZ, AboutX).Quaternion();
+	}
+
+	/** Where the zero of a part goes that is turned about its pins, `High` over that zero and along X. */
+	FVector PinnedAt(double High, double Degrees)
+	{
+		return ModelAt(0.0, High * FMath::Sin(FMath::DegreesToRadians(Degrees)), High * (1.0 - FMath::Cos(FMath::DegreesToRadians(Degrees))));
 	}
 
 	/** Tipped over toward `Out`, a direction along the floor. */
@@ -95,29 +141,41 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 	using Effects = UCataclysmDungeonModifierEffects;
 	const TCHAR* const Of = TEXT("Demonic");
 	{
-		FRow Row(Of, TEXT("RiftAltar"), 240.0f, 130.0f);
+		// TWO HORNED HEADS ON ITS FRONT. As it breaks one falls off and lies before it, and the other is gone.
+		FRow Row(Of, TEXT("RiftAltar"), 240.0f, 145.0f);
 		Row.Thing.Creature = TEXT("CataclysmRiftAltarCharacter");
+		const FVector HeadAt = ModelAt(62.7, -67.3, 81.0);
+		const FQuat HeadTurned = ModelTurned(38.5, 0.0, 60.9);
 		Row.Life(0.6f, 1.0f, 1.0f, 0.0f)
 			.Part(TEXT("whole"), Whole)
 			.Part(TEXT("cracked"), Damaged)
-			.Part(TEXT("broken"), Gone);
+			.Part(TEXT("broken"), Gone)
+			.Part(TEXT("head_left"), Standing, ModelAt(65.8, 61.4, 84.0), {}, ModelTurned(38.5, 0.0, 116.7))
+			.Part(TEXT("head_right"), Always, HeadAt,
+				  {Move(EBy::Gone, 0.5f, ModelAt(142.0, -86.0, 39.3) - HeadAt,
+						ModelTurned(14.0, 0.0, 56.0) * HeadTurned.Inverse())}, HeadTurned);
 		Add(Out, Row);
 	}
 	{
 		// TWO FANGS AND A TEAR THAT WIDENS UNTIL THE RIFT IS AT ITS STRONGEST. Broken, the fangs lie crossed on the scar.
 		FRow Row(Of, TEXT("AbyssalRift"), 450.0f, 540.0f);
 		Row.Thing.Creature = TEXT("CataclysmRiftCharacter");
-		const auto Fang = [](float Side)
+		// EACH FANG'S FOOT STAYS WHERE IT BROKE THROUGH THE FLOOR, and the fang turns about it: so many degrees when the tear is
+		// narrow, when it is wide, and when the rift is broken.
+		const auto Fang = [](double Narrow, double Wide, double Crossed)
 		{
 			return TArray<FMove>{
-				Move(EBy::Progress, 0.5f, FVector(0.0f, 60.0f * Side, 0.0f)),
-				Move(EBy::Gone, 0.9f, FVector(0.0f, 0.0f, 20.0f), Tipped(FVector(0.0f, -Side, 0.0f), 75.0f))};
+				Move(EBy::Progress, 0.5f, FVector::ZeroVector, ModelTurned(Wide - Narrow, 0.0, 0.0)),
+				Move(EBy::Gone, 0.9f, FVector::ZeroVector, ModelTurned(Crossed - Narrow, 0.0, 0.0))};
 		};
+		constexpr double TearNarrow = 0.55;
+		constexpr double TearWide = 1.5;
 		Row.Life(0.6f, 1.0f, 1.0f, 0.0f)
-			.Part(TEXT("fang_left"), Always, FVector(0.0f, -100.0f, 0.0f), Fang(-1.0f))
-			.Part(TEXT("fang_right"), Always, FVector(0.0f, 100.0f, 0.0f), Fang(1.0f))
+			.Part(TEXT("fang_left"), Always, ModelAt(-12.0, 150.0, 0.0), Fang(6.0, -8.0, 33.0), ModelTurned(6.0, 0.0, 0.0))
+			.Part(TEXT("fang_right"), Always, ModelAt(10.0, -146.0, 0.0), Fang(-7.0, 8.0, -30.0), ModelTurned(-7.0, 0.0, 0.0))
 			.Part(TEXT("tear"), Standing, FVector::ZeroVector,
-				  {Move(EBy::Progress, 0.5f, FVector::ZeroVector, FQuat::Identity, FVector(1.0f, 2.0f, 1.0f))})
+				  {Move(EBy::Progress, 0.5f, FVector::ZeroVector, FQuat::Identity, FVector(1.0, TearWide / TearNarrow, 1.0))},
+				  FQuat::Identity, FVector(1.0, TearNarrow, 1.0))
 			.Part(TEXT("scar"), Gone);
 		Add(Out, Row);
 	}
@@ -148,9 +206,10 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Add(Out, Row);
 	}
 	{
-		FRow Row(Of, TEXT("PactAltar"), 180.0f, 170.0f);
+		// ITS THREE HANDS CLOSE TO FISTS when a pact is taken, and one dull red line between two fingers is all that still glows.
+		FRow Row(Of, TEXT("PactAltar"), 180.0f, 205.0f);
 		Row.Thing.Rule = FName(Effects::PactOfTemptationKey);
-		Row.Life(1.0f, 1.0f, 1.0f, 0.0f)
+		Row.Life(1.0f, 1.0f, 1.0f, 0.15f)
 			.Part(TEXT("stone"), Always)
 			.Part(TEXT("hands_open"), Standing)
 			.Part(TEXT("hands_closed"), Gone);
@@ -162,7 +221,95 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Row.Thing.Rule = FName(Effects::InfernalBeaconsKey);
 		Row.Life(0.0f, 0.0f, 0.0f, 1.0f)
 			.Part(TEXT("basket"), Always)
-			.Part(TEXT("coal"), Always);
+			.Part(TEXT("coal"), Always, ModelAt(3.0, -2.0, 192.0));
+		Add(Out, Row);
+	}
+	{
+		// THE BASIN FILLS WITH THE DEATHS, full at the most the rule counts. From near the half some runs over: it comes out of
+		// the stone, a little smaller at first than it was made.
+		FRow Row(Of, TEXT("BloodAltar"), 240.0f, 134.0f);
+		Row.Thing.Rule = FName(Effects::BloodAltarKey);
+		constexpr double Dry = 71.0;
+		constexpr double Half = 89.0;
+		constexpr double Full = 96.0;
+		const FVector Shrunk(0.955, 0.955, 0.955);
+		const FVector Grown = FVector::OneVector / Shrunk;
+		Row.Life(1.0f, 1.0f, 1.0f, 1.0f, 1.0f)
+			.Part(TEXT("table"), Always)
+			.Part(TEXT("blood"), Always, ModelAt(0.0, 0.0, Dry),
+				  {Counted(0.0f, 0.5f, 1.0f, FVector(0.0, 0.0, Half - Dry)), Counted(0.5f, 1.0f, 1.0f, FVector(0.0, 0.0, Full - Half))})
+			.While(0.001f, 1.0f)
+			.Part(TEXT("blood_full"), Always, ModelAt(0.0, 0.0, Full))
+			.While(1.0f)
+			.Part(TEXT("overflow"), Always, FVector::ZeroVector, {Counted(0.4f, 0.5f, 0.5f, FVector::ZeroVector, Grown)},
+				  FQuat::Identity, Shrunk)
+			.While(0.4f, 1.0f)
+			.Part(TEXT("overflow_full"), Always)
+			.While(1.0f);
+		Add(Out, Row);
+	}
+	{
+		// TWO WINGS OVER THE STAIRS. Their groove fills with the deaths that count; then the bolts burst and the wings fall open to
+		// both sides like the doors of a cellar, each on its back with its hinges on the frame and its far edge on the floor. NOBODY
+		// SHALL WALK THROUGH STANDING IRON, the coordinating session's ruling of 2026-12-24. Sign 0 is "there is ground for the left
+		// one", sign 1 for the right (`ACataclysmDungeonGameMode::WingsWithGround`); one without stays upright, at the wall.
+		// `Damaged` IS THE GATES UNDER THE INFERNAL SEAL, whose iron lies where the bolts stand up.
+		FRow Row(Of, TEXT("BloodGates"), 412.0f, 40.0f);
+		Row.Thing.Rule = FName(Effects::BloodGatesKey);
+		constexpr double Hinge = 196.0;
+		constexpr double Empty = 11.2;
+		constexpr double Brimful = 15.0;
+		constexpr double Pins = 18.0;
+		constexpr double Upright = 90.0;
+		constexpr double Opened = 183.0;
+		// AND BREAKS INTO THE FLOOR, which hides its lower part: iron as thick as a shin would hide the feet of who walks over it.
+		constexpr double Sunk = 21.0;
+		const auto Swings = [](double Way, int32 Sign)
+		{
+			// TWO TURNS, because one of more than half a circle would go round the other way.
+			FMove Further = Move(EBy::Gone, 1.2f, PinnedAt(Pins, Way * Opened) - PinnedAt(Pins, Way * Upright) - FVector(0.0, 0.0, Sunk),
+								 ModelTurned(Way * (Opened - Upright), 0.0, 0.0));
+			Further.OnSign = Sign;
+			return TArray<FMove>{Move(EBy::Gone, 1.2f, PinnedAt(Pins, Way * Upright), ModelTurned(Way * Upright, 0.0, 0.0)), Further};
+		};
+		const auto Rises = TArray<FMove>{Counted(0.0f, 1.0f, 1.0f, FVector(0.0, 0.0, Brimful - Empty))};
+		Row.Life(1.0f, 1.0f, 1.0f, 0.0f)
+			.Part(TEXT("sill"), Always)
+			.Part(TEXT("wing_left"), Always, ModelAt(0.0, Hinge, 0.0), Swings(-1.0, 0))
+			.Part(TEXT("wing_right"), Always, ModelAt(0.0, -Hinge, 0.0), Swings(1.0, 1))
+			.Part(TEXT("blood_left"), Standing, ModelAt(0.0, Hinge, Empty), Rises)
+			.Part(TEXT("blood_right"), Standing, ModelAt(0.0, -Hinge, Empty), Rises)
+			.Part(TEXT("bolts"), Whole)
+			.Part(TEXT("bolts_burst"), Gone, FVector(0.0, 0.0, 32.0),
+				  {Move(EBy::Gone, 0.45f, FVector(0.0, 0.0, -32.0), FQuat::Identity, FVector(2.0, 2.0, 1.0))},
+				  FQuat::Identity, FVector(0.5, 0.5, 1.0));
+		Add(Out, Row);
+	}
+	{
+		// THE ROUND SEAL WITHOUT ITS QUARTERS. Each falls into its place when its bearer is dead, in any order: a sign each. With
+		// the last it breaks along two of its claws (`Other`), and its halves slide off the rising stairs and lean on their blocks
+		// (`Gone`). COUNT 1 IS "IT LIES ON THE WINGS OF THE BLOOD GATES", as high as their ribs.
+		FRow Row(Of, TEXT("InfernalSeal"), 380.0f, 37.0f);
+		Row.Thing.Rule = FName(Effects::InfernalSealsKey);
+		constexpr double OnTheWings = 28.0;
+		const FMove Raised = Counted(0.0f, 1.0f, 0.8f, FVector(0.0, 0.0, OnTheWings));
+		Row.Life(1.0f, 1.0f, 1.0f, 0.0f, 0.0f).Part(TEXT("bed"), Standing, FVector::ZeroVector, {Raised});
+		const TCHAR* const Quarters[Effects::InfernalSealsPieces] = {TEXT("quarter1"), TEXT("quarter2"), TEXT("quarter3"),
+																	 TEXT("quarter4")};
+		for (int32 Index = 0; Index < Effects::InfernalSealsPieces; ++Index)
+		{
+			Row.Part(Quarters[Index], Standing, FVector(0.0, 0.0, 170.0),
+					 {Raised, Move(EBy::Sign, 0.45f, FVector(0.0, 0.0, -170.0))}, ModelTurned(0.0, 0.0, 90.0 * Index))
+				.Once(Index);
+		}
+		const auto Half = [&Raised](const FVector& Cracks, const FVector& Slides, const FQuat& Leans)
+		{
+			return TArray<FMove>{Raised, Move(EBy::Other, 0.3f, Cracks), Move(EBy::Gone, 0.9f, Slides, Leans)};
+		};
+		Row.Part(TEXT("half_near"), Gone | Other, FVector::ZeroVector,
+				 Half(ModelAt(3.0, 6.0, 0.0), ModelAt(-4.0, 106.0, 58.0), ModelTurned(-21.8, 0.0, 6.0)))
+			.Part(TEXT("half_far"), Gone | Other, FVector::ZeroVector,
+				  Half(ModelAt(-4.0, -5.0, 0.0), ModelAt(9.0, -114.0, 55.5), ModelTurned(21.8, 0.0, -8.0)));
 		Add(Out, Row);
 	}
 }

@@ -2815,6 +2815,9 @@ public:
 	 * right now, which is false on a floor without the row and on the last floor.
 	 */
 	int32 BloodGatesSlainCount() const { return BloodGatesSlain; }
+
+	/** How many deaths this floor's Blood Altar was fed, for tests. */
+	int32 BloodAltarDeathsNow() const { return BloodAltarDeaths; }
 	int32 BloodGatesPlacedCount() const;
 	bool BloodGatesSealTheStairs() const;
 
@@ -3130,6 +3133,29 @@ public:
 	int32 InfernalSealPiecesHeld() const { return InfernalSealPieces; }
 	int32 InfernalSealPiecesNeeded() const;
 	bool InfernalSealsSealTheStairs() const;
+
+	/**
+	 * WHAT IS SEEN OF THE THREE RULES THAT COUNT DEATHS, where their models are in the game: the Blood Altar beside the stairs,
+	 * whose basin fills; the wings of the Blood Gates on the stairs, whose groove fills and which swing open; the Infernal Seal
+	 * on the stairs, whose quarters its bearers carry on their backs. The coordinating session, 2026-12-24.
+	 *
+	 * IT READS THE RULES' OWN COUNTS AND CHANGES NONE. Asked on every beat; and `bAtOnce` when a floor is entered or loaded, so
+	 * that what stands there is as far as the count at once. WITHOUT A MODEL NOTHING IS PLACED and the rule looks as before.
+	 *
+	 * WHILE SOMETHING LIES ON THE STAIRS THEIR BLOCKS ARE DOWN (`ACataclysmDungeonStairs::LieUnder`). With both rules on a floor
+	 * the seal lies on the wings, and the blocks come up when both are open.
+	 */
+	void ShowWhatTheRulesCount(bool bAtOnce = false);
+
+	/** The model of one of those three on this floor, or null. */
+	class ACataclysmRuleModel* RuleModelNow(FName Rule) const;
+	/** The open wings that have ground to lie on, with nothing solid there: the signs of `Gates`' row. */
+	uint32 WingsWithGround(const class ACataclysmRuleModel& Gates) const;
+
+	/** How high the stairs are to walk on under the wings, under the seal, and under both. */
+	static constexpr float GatesLidCm = 19.0f;
+	static constexpr float SealLidCm = 24.0f;
+	static constexpr float BothLidCm = 45.0f;
 
 	/**
 	 * EVERY ROW SEALING THE STAIRS NOW, by its key; empty when they are open. `HandleStairsTaken` refuses while any
@@ -7372,6 +7398,15 @@ private:
 	TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> InfernalSealBearers;
 	TArray<bool> InfernalSealBearerGave;
 	int32 InfernalSealPieces = 0;
+
+	/** The models of the rules that count, by their rule. See `ShowWhatTheRulesCount`. */
+	TMap<FName, TWeakObjectPtr<class ACataclysmRuleModel>> RuleModels;
+
+	/** Which way the wings of the Blood Gates are hinged: not on the side the player comes from. In degrees. */
+	float YawOfWhatLiesOnTheStairs() const;
+	void ShowTheBloodAltar(bool bAtOnce);
+	void ShowWhatLiesOnTheStairs(bool bAtOnce);
+	void ShowTheSealsQuartersOnTheirBearers();
 
 	/**
 	 * Sanctioned Passage: this floor's gate; whether its channel has begun and the seconds channelled; each creature the

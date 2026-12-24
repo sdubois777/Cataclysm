@@ -101,6 +101,12 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	 */
 	static bool TakeRoom(AActor& Thing, UCataclysmPlacedThingLook& Look);
 
+	/**
+	 * The body of a thing that took its room: it stops whoever walks into it and nothing else. A shot, a line of sight and the
+	 * cursor pass it, as they passed the thing without a model.
+	 */
+	static class UCapsuleComponent* GiveBody(AActor& Thing, const FCataclysmPlacedThing& Row);
+
 	/** Takes that back, for a thing that is used up and still stands. */
 	static void GiveUpRoom(AActor& Thing, UCataclysmPlacedThingLook& Look);
 };

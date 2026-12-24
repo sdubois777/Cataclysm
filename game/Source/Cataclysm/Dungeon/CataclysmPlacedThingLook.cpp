@@ -196,6 +196,12 @@ bool UCataclysmPlacedThingLook::TryToShow()
 	return true;
 }
 
+bool UCataclysmPlacedThingLook::IsSeen(const FCataclysmPlacedPart& Part) const
+{
+	return (Part.SeenIn & CataclysmSeenIn(Shows)) != 0 && RuleProgress >= Part.SeenFrom && RuleProgress < Part.SeenTo
+		&& (Part.Sign == INDEX_NONE || (SignsThere & (1u << Part.Sign)) != 0);
+}
+
 void UCataclysmPlacedThingLook::ShowTheParts()
 {
 	if (!bShown)
@@ -204,7 +210,7 @@ void UCataclysmPlacedThingLook::ShowTheParts()
 	}
 	for (int32 Index = 0; Index < Its->Parts.Num(); ++Index)
 	{
-		const bool bSeen = (Its->Parts[Index].SeenIn & CataclysmSeenIn(Shows)) != 0;
+		const bool bSeen = IsSeen(Its->Parts[Index]);
 		if (!Meshes[Index] && bSeen)
 		{
 			UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(GetOwner());
@@ -226,10 +232,14 @@ void UCataclysmPlacedThingLook::ShowTheParts()
 	Place();
 }
 
-float UCataclysmPlacedThingLook::Target(const FCataclysmPlacedMove& Move) const
+float UCataclysmPlacedThingLook::Target(const FCataclysmPlacedPart& Part, const FCataclysmPlacedMove& Move) const
 {
 	using EBy = FCataclysmPlacedMove::EBy;
-	const bool bUp = Shows == ECataclysmPlacedState::Gone || Shows == ECataclysmPlacedState::Other;
+	const bool bUp = Shows == ECataclysmPlacedState::Gone;
+	if (Move.OnSign != INDEX_NONE && (SignsThere & (1u << Move.OnSign)) == 0)
+	{
+		return 0.0f;
+	}
 	switch (Move.By)
 	{
 	case EBy::Arriving:
@@ -239,6 +249,8 @@ float UCataclysmPlacedThingLook::Target(const FCataclysmPlacedMove& Move) const
 	case EBy::Progress:
 		return FMath::Clamp(((bUp ? Its->ProgressWhenGone : RuleProgress) - Move.Starts)
 								/ FMath::Max(KINDA_SMALL_NUMBER, Move.Ends - Move.Starts), 0.0f, 1.0f);
+	case EBy::Sign:
+		return Part.Sign != INDEX_NONE && (SignsThere & (1u << Part.Sign)) != 0 ? 1.0f : 0.0f;
 	case EBy::Gone:
 		return Shows == ECataclysmPlacedState::Gone ? 1.0f : 0.0f;
 	default:
@@ -254,7 +266,7 @@ bool UCataclysmPlacedThingLook::Settle(float Seconds)
 	{
 		for (const FCataclysmPlacedMove& Move : Part.Moves)
 		{
-			const float To = Target(Move);
+			const float To = Target(Part, Move);
 			float& Amount = Amounts[At++];
 			Amount = CataclysmPlacedThingLookFile::Toward(Amount, To, Seconds, Move.Seconds);
 			bSettled &= Amount == To;
@@ -273,13 +285,13 @@ void UCataclysmPlacedThingLook::Place()
 	{
 		const FCataclysmPlacedPart& Part = Its->Parts[Index];
 		FVector Where = Part.Place;
-		FQuat Turn = FQuat::Identity;
-		FVector Size = FVector::OneVector;
+		FQuat Turn = Part.Turned;
+		FVector Size = Part.Scaled;
 		for (const FCataclysmPlacedMove& Move : Part.Moves)
 		{
 			// WHAT BREAKS FALLS, faster and faster; what opens or grows begins and ends gently.
 			const float Done = Amounts[At++];
-			const float Amount = Move.By == EBy::Gone || Move.By == EBy::Other ? Done * Done
+			const float Amount = Move.By == EBy::Gone || Move.By == EBy::Other || Move.By == EBy::Sign ? Done * Done
 				: Move.By == EBy::Progress ? Done : FMath::SmoothStep(0.0f, 1.0f, Done);
 			Where += Move.Moved * Amount;
 			Turn = FQuat::Slerp(FQuat::Identity, Move.Turned, Amount) * Turn;
@@ -344,6 +356,18 @@ void UCataclysmPlacedThingLook::SetProgress(float Now, bool bAtOnce)
 		return;
 	}
 	RuleProgress = Clamped;
+	ShowTheParts();
+	Advance(bAtOnce ? UE_BIG_NUMBER : 0.0f);
+}
+
+void UCataclysmPlacedThingLook::SetSigns(uint32 Now, bool bAtOnce)
+{
+	if (!Its.IsValid() || (Now == SignsThere && !bAtOnce))
+	{
+		return;
+	}
+	SignsThere = Now;
+	ShowTheParts();
 	Advance(bAtOnce ? UE_BIG_NUMBER : 0.0f);
 }
 

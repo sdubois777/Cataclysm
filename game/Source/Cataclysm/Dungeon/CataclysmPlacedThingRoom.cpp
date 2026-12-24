@@ -5,11 +5,13 @@
 #include "AbilitySystem/CataclysmMovement.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorWay.h"
+#include "Dungeon/CataclysmRuleModel.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -271,6 +273,13 @@ TArray<FVector> FCataclysmPlacedThingRoom::SolidOn(const ACataclysmDungeonFloor&
 	{
 		Add(*It);
 	}
+	for (TActorIterator<ACataclysmRuleModel> It(Floor.GetWorld()); It; ++It)
+	{
+		if (!ButOfRules.Contains(It->RuleKey))
+		{
+			Add(*It);
+		}
+	}
 	return Out;
 }
 
@@ -402,6 +411,23 @@ bool FCataclysmPlacedThingRoom::TakeRoom(AActor& Thing, UCataclysmPlacedThingLoo
 	Thing.AddInstanceComponent(Round);
 	Round->RegisterComponent();
 	return true;
+}
+
+UCapsuleComponent* FCataclysmPlacedThingRoom::GiveBody(AActor& Thing, const FCataclysmPlacedThing& Row)
+{
+	UCapsuleComponent* Body = NewObject<UCapsuleComponent>(&Thing);
+	Body->InitCapsuleSize(RadiusOf(Row), HalfHeightOf(Row));
+	Body->SetRelativeLocation(FVector(0.0f, 0.0f, HalfHeightOf(Row)));
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Body->SetCollisionObjectType(ECC_WorldDynamic);
+	Body->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	Body->SetGenerateOverlapEvents(false);
+	Body->CanCharacterStepUpOn = ECB_No;
+	Body->SetCanEverAffectNavigation(false);
+	Body->SetupAttachment(Thing.GetRootComponent());
+	Body->RegisterComponent();
+	return Body;
 }
 
 void FCataclysmPlacedThingRoom::GiveUpRoom(AActor& Thing, UCataclysmPlacedThingLook& Look)

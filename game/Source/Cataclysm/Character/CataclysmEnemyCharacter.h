@@ -2527,6 +2527,9 @@ public:
 	 */
 	bool bIsASealBearer = false;
 
+	/** Which quarter of the Infernal Seal it carries, 0 to 3; read only while it is a bearer. */
+	int32 SealQuarter = 0;
+
 	/**
 	 * Whether this creature's death pays the player loot and experience. False for a
 	 * creature `bRisenFromTheDead` marks, and for one `bDiesUnpaid` marks. Asked by

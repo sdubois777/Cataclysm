@@ -28,6 +28,7 @@
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmRuleModel.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -255,6 +256,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	if (!bKeepTheRulesCreatures || bCarryFollowers)
 	{
 		Destroyed += FloorContentsDestroyEvery<ACataclysmFloorHazardSource>(World);
+		// AND WHAT IS SEEN OF THE RULES THAT COUNT, the Blood Altar and what lies on the stairs: on a save's restore they are
+		// the rebuilt floor's.
+		Destroyed += FloorContentsDestroyEvery<ACataclysmRuleModel>(World);
 		// AND A RULE'S PILLARS AND PITS, which close cells of the floor they stood on. Issues #1820 and #41. At a floor
 		// change the game mode removes them first, giving their cells back.
 		Destroyed += FloorContentsDestroyEvery<ACataclysmFloorObstacle>(World);
