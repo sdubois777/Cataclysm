@@ -367,6 +367,20 @@ FTransform FCataclysmBodySlide::TransformNow(const AActor* Moved)
 	return Its ? Its->Turned * Slid : Slid;
 }
 
+FTransform FCataclysmBodySlide::StandsByTheRules(const USceneComponent& Body)
+{
+	using namespace CataclysmBodySlideFile;
+	const FTransform& Drawn = Body.GetComponentTransform();
+	const AActor* const Whose = Body.GetOwner();
+	// ASKED FOR EVERY CREATURE IN EVERY SEARCH, and nearly always nothing slides.
+	if (!Whose || (Sliding().IsEmpty() && Tipped().IsEmpty()))
+	{
+		return Drawn;
+	}
+	const FTransform Moved = TransformNow(Whose);
+	return Moved.Equals(FTransform::Identity) ? Drawn : Drawn.GetRelativeTransform(Whose->GetActorTransform()) * Moved.Inverse() * Whose->GetActorTransform();
+}
+
 USceneComponent* FCataclysmBodySlide::HangsOn(const AActor& One)
 {
 	using namespace CataclysmBodySlideFile;

@@ -48,12 +48,62 @@ namespace CataclysmEveryLookIsSeenTest
 	};
 
 	const TCHAR* const NoBuffOfDeaths = TEXT("no buff of Death's has a look yet");
+	const TCHAR* const AnotherSkillsStrike = TEXT("a sweep or a strike that something else adds to a skill");
+	const TCHAR* const AnEchoOrABurst = TEXT("the echo of a blow, or what bursts at an end or a death, from a passive or an item");
+	/** THE ONE LOOK HERE THAT THE GAME DOES NOT ASK FOR TODAY: a gadget holds a buff round itself only when the buff's row states what it requires. */
+	const TCHAR* const NoBuffIsHeldRoundAGadget = TEXT("no skill of this damage type is one that a gadget holds round itself");
 
 #define CATACLYSM_NOT_REACHED(Row, Moment, Why) FNotReached{Row, EMoment::Moment, TEXT(#Moment), Why}
 	const FNotReached NotReachedHere[] = {
 		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceGives, NoBuffOfDeaths),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceGiven, NoBuffOfDeaths),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Device"), DeviceHolds, NoBuffOfDeaths),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_AnyStrike"), HalfRound, AnotherSkillsStrike),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_AnyStrike"), Phantom, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_AnyStrike"), Blast, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("Death_AnyStrike"), HalfRound, AnotherSkillsStrike),
+		CATACLYSM_NOT_REACHED(TEXT("Death_AnyStrike"), AllRound, AnotherSkillsStrike),
+		CATACLYSM_NOT_REACHED(TEXT("Death_AnyStrike"), Phantom, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("Death_AnyStrike"), Blast, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), HalfRound, AnotherSkillsStrike),
+		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), AllRound, AnotherSkillsStrike),
+		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), Phantom, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), Blast, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("War_AnyStrike"), HalfRound, AnotherSkillsStrike),
+		CATACLYSM_NOT_REACHED(TEXT("War_AnyStrike"), AllRound, AnotherSkillsStrike),
+		CATACLYSM_NOT_REACHED(TEXT("War_AnyStrike"), Phantom, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("War_AnyStrike"), Blast, AnEchoOrABurst),
+		CATACLYSM_NOT_REACHED(TEXT("War_Device"), DeviceHolds, NoBuffIsHeldRoundAGadget),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Device"), DeviceHolds, NoBuffIsHeldRoundAGadget),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Dagger_Heavy"), TornFree, TEXT("the thrown dagger stands in its enemy for 4 seconds, longer than a use here is watched")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Dagger_Special"), Leave, TEXT("the second press has to come while the knife flies")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Dagger_Special"), Arrive, TEXT("the second press has to come while the knife flies")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Greataxe_Movement"), Back, TEXT("the way back is asked for by a key pressed anew after the landing")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Greataxe_Support"), Rupture, TEXT("the slow lasts 8 seconds, longer than a use here is watched")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_All_Aura"), FireLeaps, TEXT("one that burns has to die beside another inside the aura")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Axe_Movement"), AtAPlace, TEXT("the axe is thrown at a place only where nobody is in reach")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Dagger_Support"), Arrive, TEXT("a movement skill has to end while the buff runs")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Fist_Heavy"), Step, TEXT("somebody has to have struck the user before the use")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Fist_Support"), Spent, TEXT("its store has to hold something when a blow lands")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Fist_Support"), Step, TEXT("its store has to hold something when a blow lands")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Greataxe_Ultimate"), Step, TEXT("the nearest enemy has to stand farther off than a step is long")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Greatsword_Heavy"), Answers, TEXT("somebody has to strike the user while the key is held")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Greatsword_Special"), Way, TEXT("the sword is pulled out by a key pressed anew")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Greatsword_Special"), Arrive, TEXT("the sword is pulled out by a key pressed anew")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Greatsword_Special"), Hit, TEXT("the sword is pulled out by a key pressed anew")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Greatsword_Support"), Finish, TEXT("it has to run out by itself after its 10 seconds")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Staff_Heavy"), Ordered, TEXT("a creature that obeys has to stand where it can strike whom the lance hits")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Sword_Support"), FireTaken, TEXT("it takes three blows on one that burns")),
+		CATACLYSM_NOT_REACHED(TEXT("Demonic_Warhammer_Heavy"), ThrownInto, TEXT("whoever is knocked back has to be thrown into another")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Way, TEXT("the buff is ended by a key pressed anew beside an enemy")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Spent, TEXT("the buff is ended by a key pressed anew beside an enemy")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Greataxe_Heavy"), Recalled, TEXT("another skill, the thrown axe, has to be in the air")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Heavy"), LineAhead, TEXT("its shockwave is a share of the blow, and the blow of a shield alone deals nothing here")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Support"), Spent, TEXT("it is spent by the next attack while its store holds something")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Ultimate"), AllRound, TEXT("its enchantment strikes with what its user lost shortly before it ended")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Sword_Heavy"), LineAhead, TEXT("its enchantment asks for a critical strike")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Whip_Heavy"), Rupture, TEXT("its enchantment asks for a critical strike on one that bleeds")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Whip_Ultimate"), ReachesOut, TEXT("its enchantment asks for a critical strike")),
 	};
 #undef CATACLYSM_NOT_REACHED
 

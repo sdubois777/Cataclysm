@@ -25,6 +25,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTaunt.h"
@@ -4400,7 +4401,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsDeathRattleTest,
  * that dies while it rattles rises at once as a husk, the same husk Shallow Graves raises ... Each husk lasts 8 seconds
  * and reserves Fervour while it stands." Two creatures, 6 m and about 6.3 m off, are Crippled at 20 for 8 s, and THE
  * CONTROL 13 m off, beyond the curse's 12 m, is not. The first's death raises a husk where it fell, lasting 8 s,
- * reserving Shallow Graves' 3 and taunting within its 4 m; the second still stands, so one husk stands.
+ * reserving Shallow Graves' 3 and taunting within its 4 m; the second still stands, so one husk stands. AND IT IS SEEN
+ * RISING, in Death Rattle's looks: until 2026-12-24 nothing asked for them.
  */
 bool FCataclysmDeathSkillsDeathRattleTest::RunTest(const FString&)
 {
@@ -4412,6 +4414,7 @@ bool FCataclysmDeathSkillsDeathRattleTest::RunTest(const FString&)
 		return false;
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
 
 	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Greataxe"), ECataclysmAbilitySlot::Support);
 	const FGameplayTag Cripple = DeathSkillStatus(TEXT("Cripple"));
@@ -4446,6 +4449,15 @@ bool FCataclysmDeathSkillsDeathRattleTest::RunTest(const FString&)
 	TestFalse(TEXT("control: the creature 13 m off, beyond the 12 m, is not"),
 			  Beyond.AbilitySystem->HasMatchingGameplayTag(Cripple));
 
+	const FName ItsRow(TEXT("Death_Greataxe_Support"));
+	const auto Seen = [&Answer, ItsRow](ECataclysmVisualMoment Moment)
+	{
+		return Answer.Asked.FilterByPredicate([ItsRow, Moment](const FCataclysmSkillVisuals::FAsked& One)
+		{
+			return One.SkillRow == ItsRow && One.Moment == Moment;
+		});
+	};
+	TestEqual(TEXT("control: nothing is seen rising yet"), Seen(ECataclysmVisualMoment::Rises).Num(), 0);
 	const FVector DiedAt = First.Actor->GetActorLocation();
 	DeathSkillKillCreature(First);
 	Husks = UCataclysmCommand::MinionsOfTypeCommandedBy(Caster.Actor, TEXT("Husk"));
@@ -4459,6 +4471,12 @@ bool FCataclysmDeathSkillsDeathRattleTest::RunTest(const FString&)
 			  8.0f + ACataclysmMinion::SecondsToRise(TEXT("Husk"), /*bRaisedByARule=*/true), DeathSkillAllowance);
 	TestEqual(TEXT("reserving Shallow Graves' 3 Fervour"), Husks[0]->ReservedFervour, 3.0f, DeathSkillAllowance);
 	TestEqual(TEXT("and taunting within its 4 m"), Husks[0]->TauntRadiusCm, 4.0f * DeathSkillMetre, DeathSkillAllowance);
+	const auto Rising = Seen(ECataclysmVisualMoment::Rises);
+	if (TestEqual(TEXT("**IT IS SEEN RISING**, once"), Rising.Num(), 1))
+	{
+		TestTrue(TEXT("on the husk"), Rising[0].Body.Get() == Husks[0]);
+	}
+	TestTrue(TEXT("**AND WEARS WHAT TELLS IT IS THE CASTER'S**"), !Seen(ECataclysmVisualMoment::Stands).IsEmpty());
 	return true;
 }
 

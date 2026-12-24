@@ -272,6 +272,14 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSpearTest, "Cataclysm.BodySlide.One
 	}
 	const FVector Stood = Lane.Enemy->GetActorLocation();
 	const FVector By(6.0f * M, 2.0f * M, 0.0f);
+	// WHERE ITS FEET ARE SEEN, given as where the whole body would stand: it leans round them, so the middle of its model swings out farther.
+	const FTransform MeshStood = Lane.Enemy->GetMesh()->GetRelativeTransform();
+	const auto FeetSeen = [&]()
+	{
+		const FVector Feet(0.0, 0.0, -Lane.Enemy->GetSimpleCollisionHalfHeight());
+		const FVector Now = Lane.Enemy->GetMesh()->GetRelativeTransform().TransformPosition(MeshStood.InverseTransformPosition(Feet));
+		return Lane.Enemy->GetActorLocation() + Lane.Enemy->GetActorTransform().TransformVector(Now - Feet);
+	};
 	FCataclysmBodySlide::HangOnASpear(Lane.Enemy, By, 0.1f, 0.2f, FCataclysmBodySlide::HeaveHighCm);
 	CataclysmTestWorld::RunClock(Lane.World, 0.075f, 0.025f);
 	TestTrue(TEXT("**UNTIL THE SPEAR IS THERE IT STANDS**"), Lane.Behind() < 0.1 && FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
@@ -285,17 +293,17 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSpearTest, "Cataclysm.BodySlide.One
 	};
 	TestTrue(*FString::Printf(TEXT("it leans back (%.0f degrees)"), LeansNow()), LeansNow() > 15.0 && LeansNow() < 35.0);
 	CataclysmTestWorld::RunClock(Lane.World, 0.15f, 0.025f);
-	// THE BODY AS A WHOLE IS THERE, and its model a hand's breadth from that, because it leans.
+	// THE BODY AS A WHOLE IS THERE, and its feet a hand's breadth from that at the most.
 	constexpr double LeaningCm = 10.0;
 	TestTrue(TEXT("**AND HANGS AT THE END OF THE RUN**"), FVector::Dist(FCataclysmBodySlide::SeenAt(*Lane.Enemy), Stood + By) < 1.0
-														  && FVector::Dist(Lane.Seen(), Stood + By) < LeaningCm);
+														  && FVector::Dist(FeetSeen(), Stood + By) < LeaningCm);
 
 	// AND THE RULES PUT IT DOWN NEAR THERE, as a run does that slams its load down.
 	const FVector Ends = Stood + By - FVector(2.0f * M, 0.0f, 0.0f);
 	Lane.Enemy->SetActorLocation(Ends);
 	FCataclysmBodySlide::From(Lane.Enemy, Stood);
 	TestTrue(TEXT("it is seen where it hung"), FVector::Dist(FCataclysmBodySlide::SeenAt(*Lane.Enemy), Stood + By) < 1.0
-											   && FVector::Dist(Lane.Seen(), Stood + By) < LeaningCm);
+											   && FVector::Dist(FeetSeen(), Stood + By) < LeaningCm);
 	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::HeaveSeconds * 0.5f, 0.02f);
 	TestTrue(TEXT("**HEAVED HIGH ON THE WAY**"), Lane.Seen().Z - Ends.Z > 0.7 * FCataclysmBodySlide::HeaveHighCm);
 	CataclysmTestWorld::RunClock(Lane.World, 1.0f, 0.025f);

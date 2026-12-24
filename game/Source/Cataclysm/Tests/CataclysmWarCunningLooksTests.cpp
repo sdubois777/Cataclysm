@@ -98,6 +98,11 @@ CATACLYSM_WAR_CUNNING_TEST(FCataclysmWarCunningFilesTest, "Cataclysm.WarCunningL
 		const TArray<FString> Ahead = FCataclysmSkillVisuals::FilesOf({FName(Row)});
 		for (const FString& File : Ahead)
 		{
+			if (Lacks && File.StartsWith(TEXT("/Game/PlayerMovementsFromPacks/")))
+			{
+				// REPORTED ABOVE AS NOT LOOKED AT.
+				continue;
+			}
 			++Files;
 			TestNotNull(*(File + TEXT(" is there")), LoadObject<UObject>(nullptr, *File));
 		}

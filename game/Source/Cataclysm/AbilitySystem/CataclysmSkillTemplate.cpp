@@ -4128,7 +4128,13 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 	// spreading curse above is; what rises is read from the Summon row of this skill's damage type that raises the kind.
 	if (Applied > 0 && !Params.RisesAs.IsEmpty() && UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Rise")))
 	{
-		UCataclysmRisingCurse::MarkOn(Target, Self, Params.RisesAs, Type.ToString(), Laying, SnareBanksUpTo());
+		if (UCataclysmRisingCurse* const Mark =
+				UCataclysmRisingCurse::MarkOn(Target, Self, Params.RisesAs, Type.ToString(), Laying, SnareBanksUpTo()))
+		{
+			// WHAT RISES ARRIVES IN THIS SKILL'S LOOKS, a second later or eight.
+			Mark->LooksAs = LooksAs();
+			Mark->DrawnAs = TypeItsEffectsAreDrawnAs();
+		}
 	}
 
 	return Applied;

@@ -12,6 +12,7 @@
 #include "Animation/AnimSequence.h"
 #include "AssetCompilingManager.h"
 #include "Character/CataclysmBodyParts.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmVoidlingCharacter.h"
@@ -172,10 +173,17 @@ namespace CataclysmBodyPartTest
 			}
 		}
 
-		/** Where the outermost part belongs now, from the pose and the place of the body. */
-		FVector WhereItBelongs() const
+		/** Where the outermost part is DRAWN now. A push or a pull is seen a moment later than the rules have it. */
+		FVector WhereItIsDrawn() const
 		{
 			return Body->GetBoneTransform(OutermostBone).TransformPosition(MiddleInBone);
+		}
+
+		/** Where the outermost part belongs now by the rules, from the pose and the place of the body. */
+		FVector WhereItBelongs() const
+		{
+			const FTransform InTheModel = Body->GetBoneTransform(OutermostBone).GetRelativeTransform(Body->GetComponentTransform());
+			return (InTheModel * FCataclysmBodySlide::StandsByTheRules(*Body)).TransformPosition(MiddleInBone);
 		}
 
 		/** Whether the search every round area uses finds the creature within 3 cm of a point. */
@@ -836,7 +844,14 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartSameFrameTest,
 
 	FVector Before = Dressed.WhereItBelongs();
 	TestTrue(TEXT("set-up: the pull moves it"), UCataclysmSkillEffects::ApplyPull(Dressed.Seeker, Creature, 500.0f));
+	// THE RULES HAVE IT THERE AT ONCE, and the picture slides after: it is struck at its new place, and not where it is still drawn.
+	TestTrue(TEXT("set-up: its hand is still drawn where it was before the pull"), FVector::Dist(Before, Dressed.WhereItIsDrawn()) < 5.0);
 	IsHereNow(TEXT("a pull"), Before);
+	const FVector Middle = Dressed.WhereItBelongs();
+	TestTrue(TEXT("a ray down through its hand meets it where it is now"),
+			 UCataclysmBodyParts::In(World)->FirstMetByRay(Middle + FVector(0.0, 0.0, 300.0), Middle - FVector(0.0, 0.0, 300.0)) == Creature);
+	TestNull(TEXT("and one through the hand that is still drawn meets nobody"),
+			 UCataclysmBodyParts::In(World)->FirstMetByRay(Before + FVector(0.0, 0.0, 300.0), Before - FVector(0.0, 0.0, 300.0)));
 
 	Before = Dressed.WhereItBelongs();
 	TestTrue(TEXT("set-up: it teleports"),
