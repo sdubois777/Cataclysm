@@ -1,0 +1,15 @@
+{"type": "Void", "file": "void_fist_and_whip", "at_most": 40, "parts": [
+    {"weapon": "Fist", "take": "basic", "says": "Fist: basic attack", "mode": "after", "from": 0.1, "to": 2.2},
+    {"weapon": "Fist", "take": "beckon", "says": "Beckon", "mode": "after", "from": 0.2, "to": 3.0},
+    {"weapon": "Fist", "take": "rip_away", "says": "Rip Away", "mode": "after", "from": 0.2, "to": 2.2},
+    {"weapon": "Fist", "take": "appetite", "says": "Appetite", "mode": "after", "from": 0.2, "to": 4.4},
+    {"weapon": "Fist", "take": "pounce", "says": "Pounce", "mode": "after", "from": 0.2, "to": 2.8},
+    {"weapon": "Fist", "take": "swallow", "says": "Swallow", "mode": "after", "from": 0.2, "to": 2.6},
+    {"weapon": "Whip", "take": "basic", "says": "Whip: basic attack", "mode": "after", "from": 0.1, "to": 2.2},
+    {"weapon": "Whip", "take": "crack_together", "says": "Crack Together", "mode": "after", "from": 0.2, "to": 2.8},
+    {"weapon": "Whip", "take": "snatch", "says": "Snatch", "mode": "after", "from": 0.2, "to": 3.2},
+    {"weapon": "Whip", "take": "dragged_under", "says": "Dragged Under", "mode": "after", "from": 0.2, "to": 2.6},
+    {"weapon": "Whip", "take": "grasping_dark", "says": "Grasping Dark", "mode": "after", "from": 0.2, "to": 4.4},
+    {"weapon": "Whip", "take": "many_arms", "says": "Many Arms", "mode": "after", "from": 0.2, "to": 5.0},
+    {"weapon": "Whip", "take": "feeding_dark", "says": "Feeding Dark", "mode": "after", "from": 1.2, "to": 5.0}
+]}
