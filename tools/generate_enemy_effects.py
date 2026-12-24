@@ -26,7 +26,8 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import generate_skill_effects as skills  # noqa: E402 -- it lies beside this file, and the editor does not look there
-from generate_skill_effects import ASH, DUST_COLOUR, EASE, FIRE, NUMBER, OUT, ROUND  # noqa: E402
+from generate_matter_materials import DUST  # noqa: E402
+from generate_skill_effects import ASH, EASE, FIRE, NUMBER, OUT, ROUND  # noqa: E402
 
 FOLDER = "/Game/Effects/Systems/Enemies"
 #: Every direction, spread evenly, where `OUT` lies flat.
@@ -36,8 +37,18 @@ AROUND = f"float3(cos({ROUND}) * sqrt(1.0 - {HIGH} * {HIGH}), sin({ROUND}) * sqr
 ACROSS = f"float3(0.0, cos({ROUND}), sin({ROUND}))"
 #: A SPELL'S FIRE: the type's own colour with most of its yellow taken out, so it is dark red and never orange.
 DEEP = f"({FIRE} * float3(0.75, 0.26, 0.2))"
-#: What a lump of molten slag glows in: orange that turns yellow where it is hottest, and never white.
-SLAG = f"({FIRE} * float3(1.0, 1.75, 1.6))"
+#: The thin yellow rim round Soulfire's white heart.
+RIM = f"({FIRE} * float3(1.0, 1.75, 1.6))"
+#: WHAT MOLTEN SLAG GLOWS IN: orange (255, 110, 25), and never yellow. Much brighter than once this colour the camera turns it yellow.
+SLAG = f"({FIRE} * float3(1.0, 1.02, 0.9))"
+#: `MI_FX_Slag` draws its cracks 25 times as bright as this, and the plates of crust about as bright.
+CRUST = f"({SLAG} * 0.046)"
+#: A drop of it in the air, orange to its edge.
+MOLTEN = f"({SLAG} * (0.75 + rand(0.25)))"
+#: MOLTEN STONE THAT GOES DARK: `MI_FX_Splash` turns it orange, then brown-red with less than 140 of red, then nothing. Never bright red.
+COOLING = f"({SLAG} * 0.68 + float3(0.0, 0.025, 0.008))"
+#: Smoke that is black without a trace of red: a machine's, and burning pitch's. Some clouds paler, so that it is round on a dark floor too.
+BLACK = "(float3(0.011, 0.0106, 0.0102) * (0.5 + rand(1.6)))"
 #: Nearly white, and only ever small.
 WHITE = f"({FIRE} * 0.35 + float3(0.65, 0.6, 0.55))"
 #: SMOKE THAT IS BLACK and not grey, on any floor.
@@ -90,7 +101,7 @@ SOULFIRE_FLIGHT = {
              "at": f"{ACROSS} * rand(18.0) + float3(14.0 - rand(22.0), 0, 0)", "speed": f"float3(-120.0 - rand(420.0), 0, 0) + {ACROSS} * (10.0 + rand(60.0))",
              "follows": True, "along": True, "colour": f"{DEEP} * (0.4 + rand(0.45))", "alpha": "1.0 - {age}", "grow": "1.0 - 0.75 * {age}"},
     "Rim": {"material": "MI_FX_Glow", "rate": 26, "life": (0.09, 0.14), "wide": (66, 78), "tall": (66, 78), "at": f"{ACROSS} * rand(3.0) + float3(6.0, 0, 0)",
-            "follows": True, "colour": f"{SLAG} * 1.6", "alpha": UP_AND_DOWN, "grow": "1.0"},
+            "follows": True, "colour": f"{RIM} * 1.6", "alpha": UP_AND_DOWN, "grow": "1.0"},
     "Heart": {"material": "MI_FX_Glow", "rate": 26, "life": (0.09, 0.14), "wide": (36, 46), "tall": (36, 46), "at": f"{ACROSS} * rand(3.0) + float3(7.0, 0, 0)",
               "follows": True, "colour": f"{WHITE} * 6.0", "alpha": UP_AND_DOWN, "grow": "1.0"},
 }
@@ -119,7 +130,7 @@ SIEGE_GLOW = {
     "Heat": {"material": "MI_FX_Glow", "burst": 1, "after": 0.1, "life": (0.46, 0.46), "wide": (96, 96), "tall": (96, 96), "at": "float3(0, 0, 0)", "follows": True,
              "colour": f"{FIRE} * 1.6", "alpha": "{age} * {age} * (1.0 - pow({age}, 10.0))", "grow": "0.5 + 0.5 * {age}", "behind": True},
     "Light": {"light": 220.0, "burst": 1, "after": 0.1, "life": (0.46, 0.46), "wide": (1, 1), "tall": (1, 1), "at": "float3(12.0, 0, 0)", "follows": True,
-              "colour": f"{FIRE} * 16.0", "alpha": "{age} * {age} * (1.0 - pow({age}, 10.0))", "grow": "1.0"},
+              "colour": f"{FIRE} * 5.3", "alpha": "{age} * {age} * (1.0 - pow({age}, 10.0))", "grow": "1.0"},
     "Bore": {"material": "MI_FX_Glow", "burst": 2, "after": 0.1, "life": (0.43, 0.46), "wide": (30, 30), "tall": (30, 30), "at": "float3(-12.0, 0, 0)", "follows": True,
              "colour": f"({FIRE} * 0.8 + 0.2) * 8.0", "alpha": "{age} * (1.0 - pow({age}, 10.0))", "grow": "0.5 + 0.5 * {age}"},
     "Falls": {"material": "MI_FX_Ember", "rate": 26, "life": (0.3, 0.55), "wide": (4, 7), "tall": (8, 16), "at": f"{AROUND} * 7.0",
@@ -132,76 +143,84 @@ SIEGE_FIRE = {
              "colour": f"({FIRE} * 0.8 + 0.2) * 8.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.4 * {age}"},
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (150, 150), "tall": (150, 150), "at": "float3(12.0, 0, 0)",
               "follows": True, "colour": f"({FIRE} * 0.7 + 0.3) * 9.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.6 * {age}"},
-    "Light": {"light": 360.0, "burst": 1, "life": (0.18, 0.18), "wide": (1, 1), "tall": (1, 1), "at": "float3(20.0, 0, 0)", "follows": True, "colour": f"{FIRE} * 24.0",
+    "Light": {"light": 360.0, "burst": 1, "life": (0.18, 0.18), "wide": (1, 1), "tall": (1, 1), "at": "float3(20.0, 0, 0)", "follows": True, "colour": f"{FIRE} * 8.0",
               "alpha": "1.0 - {age}", "grow": "1.0"},
     "Tongue": {"material": "MI_FX_Flame", "burst": 6, "life": (0.09, 0.18), "wide": (24, 40), "tall": (80, 140), "at": "float3(20.0, 0, 0)",
                "speed": f"float3(420.0 + rand(260.0), 0, 0) + {ACROSS} * rand(60.0)", "follows": True, "drag": 4.0, "along": True,
                "colour": f"{FIRE} * (0.9 + rand(0.5))", "alpha": "1.0 - {age}", "grow": f"0.5 + 0.5 * {EASE}"},
     "Smoke": {"material": "MI_FX_Billow", "burst": 10, "life": (0.4, 0.6), "wide": (40, 70), "tall": (40, 70), "at": "float3(10.0, 0, 0)",
               "speed": f"float3(60.0 + rand(120.0), 0, 0) + {ACROSS} * (50.0 + rand(60.0)) + float3(0, 0, 20.0)", "follows": True, "drag": 2.5,
-              "tilt": 180, "colour": f"{ASH} * 1.1", "alpha": "1.0 - {age}", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
+              "tilt": 180, "colour": BLACK, "alpha": "1.0 - {age}", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
     "Sparks": {"material": "MI_FX_Ember", "burst": 16, "life": (0.25, 0.6), "wide": (3, 6), "tall": (18, 36), "at": "float3(14.0, 0, 0)",
                "speed": f"float3(220.0 + rand(300.0), 0, 0) + {ACROSS} * rand(130.0)", "follows": True, "drag": 2.0, "falls": -500, "along": True,
                "colour": f"{FIRE} * (7.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
 }
-#: A HEAVY LUMP OF SLAG: plates of dark crust with bright orange between them, and a white-hot front, that sheds drops of molten stone. Little smoke, and brown, where the
-#: Succubus's is black: from the first moment one can tell the two.
+#: A HEAVY LUMP OF SLAG: large plates of dark crust, orange only in the cracks between them, and a small white-hot front, that sheds drops of
+#: molten stone. It leaves no smoke, where the Succubus's leaves much: from the first moment one can tell the two.
 SIEGE_FLIGHT = {
     "Sparks": {"material": "MI_FX_Ember", "rate": 90, "life": (0.06, 0.16), "wide": (3, 6), "tall": (18, 38), "at": f"{ACROSS} * rand(18.0) - float3(10.0, 0, 0)",
                "speed": f"float3(-180.0 - rand(420.0), 0, 0) + {ACROSS} * rand(70.0)", "follows": True, "along": True,
-               "colour": f"{SLAG} * (2.0 + rand(2.4))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
+               "colour": f"{SLAG} * (1.2 + rand(1.2))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
     "Light": {"light": 280.0, "rate": 14, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, -20.0)", "follows": True,
-              "colour": f"{SLAG} * 6.0", "alpha": UP_AND_DOWN, "grow": "1.0"},
-    # THE LUMP: 45 cm of dark crust, and between its pieces it glows bright orange. Two of them, that show each other's seams at the edge.
+              "colour": f"{SLAG} * 2.0", "alpha": UP_AND_DOWN, "grow": "1.0"},
+    # THE LUMP: 45 cm of dark crust in large plates, and only the cracks between them glow. ONE PLACE, so that the next stands where the last did.
     "Heat": {"material": "MI_FX_Glow", "rate": 20, "life": (0.12, 0.16), "wide": (110, 124), "tall": (110, 124), "at": "float3(0, 0, 0)", "follows": True,
-             "colour": f"{SLAG} * 0.7", "alpha": UP_AND_DOWN, "grow": "1.0", "behind": True},
-    "Lump": {"material": "MI_FX_Slag", "rate": 24, "life": (0.125, 0.125), "wide": (56, 56), "tall": (56, 56), "at": f"float3(fmod({NUMBER}, 2.0) * -9.0, 0, 0)",
-             "speed": "float3(1.0, 0.0, 0.0)", "follows": True, "along": True, "colour": f"{SLAG} * float3(0.09, 0.062, 0.045)", "alpha": "1.0 - 0.0 * {age}",
-             "grow": f"1.0 - 0.1 * fmod({NUMBER}, 2.0) + 0.0 * {{age}}"},
+             "colour": f"{SLAG} * 0.3", "alpha": UP_AND_DOWN, "grow": "1.0", "behind": True},
+    "Lump": {"material": "MI_FX_Slag", "rate": 24, "life": (0.09, 0.09), "wide": (64, 64), "tall": (64, 64), "at": "float3(0, 0, 0)",
+             "speed": "float3(1.0, 0.0, 0.0)", "follows": True, "along": True, "colour": CRUST, "alpha": "1.0 - 0.0 * {age}",
+             "grow": "1.0"},
     # WHITE-HOT IN FRONT, as the page says, and no lamp: a low ragged heat on its forward side.
-    "Front": {"material": "MI_FX_Flame", "rate": 46, "life": (0.07, 0.11), "wide": (12, 20), "tall": (18, 30), "at": f"{ACROSS} * rand(11.0) + float3(20.0, 0, 0)",
+    "Front": {"material": "MI_FX_Flame", "rate": 40, "life": (0.07, 0.11), "wide": (8, 13), "tall": (12, 20), "at": f"{ACROSS} * rand(8.0) + float3(21.0, 0, 0)",
               "follows": True, "tilt": 180, "colour": f"{SLAG} * 1.7", "alpha": UP_AND_DOWN, "grow": "1.0"},
-    "Drops": {"material": "MI_FX_Chunk", "rate": 30, "life": (0.5, 0.62), "wide": (6, 12), "tall": (11, 22), "at": f"{AROUND} * rand(14.0)",
-              "speed": f"{AROUND} * (40.0 + rand(70.0)) + float3(0, 0, 50.0 + rand(80.0))", "falls": -980, "along": True, "colour": f"{SLAG} * (1.6 + rand(1.2))",
+    "Drops": {"material": "MI_FX_Splash", "rate": 30, "life": (0.5, 0.62), "wide": (6, 12), "tall": (11, 22), "at": f"{AROUND} * rand(14.0)",
+              "speed": f"{AROUND} * (40.0 + rand(70.0)) + float3(0, 0, 50.0 + rand(80.0))", "falls": -980, "along": True, "colour": MOLTEN,
               "alpha": "1.0 - 0.3 * pow({age}, 6.0)", "grow": "1.0 - 0.2 * {age}"},
     # AND WHERE THEY LAND, a fall later, each is a flat splash that glows for a second and turns black.
-    "Spots": {"material": "MI_FX_Splash", "rate": 22, "life": (1.2, 1.5), "wide": (18, 38), "tall": (18, 38),
-              "at": f"{OUT} * rand(34.0) + float3(0, 0, 1.5)", "floor": True, "tilt": 180, "colour": f"{SLAG} * float3(0.8, 0.58, 0.45)",
+    "Spots": {"material": "MI_FX_Splash", "rate": 22, "life": (1.2, 1.5), "wide": (6, 15), "tall": (9, 22),
+              "at": f"{OUT} * rand(34.0) + float3(0, 0, 1.5)", "floor": True, "tilt": 180, "colour": COOLING,
               "alpha": "({age} < 0.35 ? 0.0 : 1.0) * (1.35 - 1.35 * {age})", "grow": "1.0"},
 }
+#: SIXTEEN DROPS of 3 to 25 cm that ran on away from whoever shot. Their places and sizes follow from their numbers, so that the crust under
+#: them is the same drop: it stays when the glow has drawn back from its edge.
+DROP = f"pow(frac({NUMBER} * 0.7548777 + 0.2), 1.6)"
+AHEAD = f"(100.0 * pow(frac({NUMBER} * 0.618034 + 0.35), 0.8))"
+RAN = {"material": "MI_FX_Splash", "burst": 16, "after": 0.2, "follows": True, "floor": True, "wide": (1, 1), "tall": (1, 1),
+       "size": f"float2(3.0 + 9.0 * {DROP}, 7.0 + 18.0 * {DROP}) * {skills.S}",
+       "at": f"float3({AHEAD} - 8.0, (frac({NUMBER} * 0.5698403 + 0.1) - 0.5) * (30.0 + 0.75 * {AHEAD}), 1.5)"}
 #: IT BREAKS AND SPLASHES where it stops: pieces of slag that fly on and fall, molten drops, dust. No fire stays.
 SIEGE_STRIKE = {
-    # WHERE THE SPLASH COMES DOWN, a fall later: flat patches that cool and turn black.
-    "Spots": {"material": "MI_FX_Splash", "burst": 16, "after": 0.2, "life": (0.7, 0.95), "wide": (24, 58), "tall": (24, 58),
-              "at": f"{OUT} * (8.0 + rand(74.0)) + float3(0, 0, 1.5)", "floor": True, "tilt": 180, "colour": f"{SLAG} * float3(0.9, 0.65, 0.5)",
-              "alpha": "1.0 - {age}", "grow": "0.85 + 0.15 * {age}"},
+    # WHERE THE SPLASH COMES DOWN, a fall later. The glow is dark within a second; the black crust under it goes after that.
+    "Crust": RAN | {"life": (1.3, 1.3), "colour": "float3(0.11, 0.095, 0.085)", "alpha": "1.0 - pow({age}, 5.0)", "grow": "1.0 - 0.02 * {age}", "behind": True},
+    "Spots": RAN | {"life": (0.75, 0.75), "colour": COOLING, "alpha": "1.0 - 0.9 * {age}", "grow": "0.98 - 0.1 * {age}"},
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (120, 120), "tall": (120, 120), "at": "float3(0, 0, 0)",
-              "colour": f"{SLAG} * 6.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
-    "Light": {"light": 300.0, "burst": 1, "life": (0.3, 0.3), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 10.0)", "colour": f"{SLAG} * 11.0",
+              "colour": f"{SLAG} * 4.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Light": {"light": 300.0, "burst": 1, "life": (0.3, 0.3), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 10.0)", "colour": f"{SLAG} * 3.7",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0"},
     "Pieces": {"material": "MI_FX_Slag", "burst": 7, "follows": True, "life": (0.45, 0.8), "wide": (10, 22), "tall": (12, 26), "at": f"{AROUND} * rand(14.0)",
                "speed": f"{AROUND} * (40.0 + rand(200.0)) + float3(30.0, 0, 110.0 + rand(160.0))", "drag": 0.8, "falls": -980, "tilt": 180, "spin": 620,
-               "colour": f"{SLAG} * float3(0.09, 0.062, 0.045)", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.8 * pow({age}, 5.0)"},
-    "Drops": {"material": "MI_FX_Chunk", "burst": 34, "follows": True, "life": (0.35, 0.7), "wide": (4, 13), "tall": (12, 30), "at": f"{AROUND} * rand(16.0)",
+               "colour": CRUST, "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.8 * pow({age}, 5.0)"},
+    "Drops": {"material": "MI_FX_Splash", "burst": 34, "follows": True, "life": (0.35, 0.7), "wide": (4, 13), "tall": (12, 30), "at": f"{AROUND} * rand(16.0)",
               "speed": f"{AROUND} * (15.0 + rand(250.0)) + float3(20.0, 0, 50.0 + rand(210.0))", "drag": 0.8, "falls": -980, "along": True,
-              "colour": f"{SLAG} * (1.6 + rand(2.4))", "alpha": "1.0 - 0.4 * pow({age}, 4.0)", "grow": "1.0 - 0.5 * {age}"},
+              "colour": MOLTEN, "alpha": "1.0 - 0.4 * pow({age}, 4.0)", "grow": "1.0 - 0.5 * {age}"},
     "Fire": {"material": "MI_FX_Flame", "burst": 9, "life": (0.12, 0.26), "wide": (34, 56), "tall": (50, 86), "at": f"{AROUND} * 8.0",
              "speed": f"{AROUND} * (110.0 + rand(110.0))", "drag": 4.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": "1.0 - {age}",
              "grow": f"0.5 + 0.6 * {EASE}"},
-    "Dust": {"material": "MI_FX_Billow", "burst": 10, "life": (0.35, 0.5), "wide": (44, 70), "tall": (28, 42), "at": f"{OUT} * rand(24.0) + {LOW}",
-             "speed": f"{OUT} * (70.0 + rand(90.0)) + float3(0, 0, 12.0)", "drag": 2.0, "tilt": 25, "colour": f"{DUST_COLOUR} * 0.8",
+    "Dust": {"material": "MI_FX_Billow", "burst": 5, "life": (0.35, 0.5), "wide": (44, 70), "tall": (28, 42), "at": f"{OUT} * rand(24.0) + {LOW}",
+             "speed": f"{OUT} * (70.0 + rand(90.0)) + float3(0, 0, 12.0)", "drag": 2.0, "tilt": 25, "colour": DUST,
              "alpha": "1.0 - {age}", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
 }
+#: A place in the upper half of a ball, spread evenly, for smoke that lies on the floor as a dome.
+BALL = f"({AROUND} * float3(1.0, 1.0, 0.35) * pow(frac({NUMBER} * 0.7548777), 0.4) + float3(0, 0, 0.22))"
 #: PITCH: black, with a dull shine where the light falls on it.
-PITCH = f"({ASH} * 0.5 + float3(0.03, 0.027, 0.025))"
+PITCH = "float3(0.21, 0.19, 0.175)"
 #: THE MORTAR IS FIRED UPWARD with a short dull flash and a thick ball of black smoke, where Siege Bolt's shot is bright and flat.
 MORTAR_FIRE = {
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (110, 110), "tall": (110, 110), "at": "float3(10, 0, 10)", "follows": True,
-              "colour": f"{SLAG} * 3.5", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.6 * {age}"},
-    "Light": {"light": 260.0, "burst": 1, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(10, 0, 20)", "colour": f"{SLAG} * 6.0",
+              "colour": f"{RIM} * 3.5", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Light": {"light": 260.0, "burst": 1, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(10, 0, 20)", "colour": f"{RIM} * 2.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0"},
     "Smoke": {"material": "MI_FX_Billow", "burst": 16, "follows": True, "life": (0.4, 0.6), "wide": (46, 84), "tall": (46, 84), "at": f"{AROUND} * rand(12.0)",
-              "speed": f"{AROUND} * (50.0 + rand(60.0)) + float3(50.0 + rand(60.0), 0, 90.0 + rand(140.0))", "drag": 2.2, "tilt": 180, "colour": SOOT,
+              "speed": f"{AROUND} * (50.0 + rand(60.0)) + float3(50.0 + rand(60.0), 0, 90.0 + rand(140.0))", "drag": 2.2, "tilt": 180, "colour": BLACK,
               "alpha": "1.0 - {age}", "grow": f"0.4 + 0.9 * {EASE}"},
     "Sparks": {"material": "MI_FX_Ember", "burst": 10, "follows": True, "life": (0.2, 0.5), "wide": (3, 6), "tall": (14, 26), "at": f"{AROUND} * 8.0",
                "speed": f"{AROUND} * 90.0 + float3(110.0, 0, 200.0 + rand(200.0))", "drag": 1.4, "falls": -900, "along": True,
@@ -213,7 +232,7 @@ MORTAR_FLIGHT = {
     "Shadow": {"material": "MI_FX_Billow", "rate": 60, "life": (0.05, 0.05), "wide": (120, 120), "tall": (120, 120), "at": "float3(0, 0, 1.0)", "floor": True,
                "size": "1.0 - 0.55 * saturate(User.Floor / 500.0)", "colour": "float3(0.0, 0.0, 0.0)", "alpha": "0.75 + 0.0 * {age}", "grow": "1.0", "behind": True},
     "Smoke": {"material": "MI_FX_Billow", "rate": 90, "life": (0.4, 0.6), "wide": (56, 100), "tall": (56, 100), "at": f"{AROUND} * rand(14.0)",
-              "speed": f"{AROUND} * rand(26.0) + float3(0, 0, 14.0 + rand(26.0))", "drag": 0.8, "tilt": 180, "colour": SOOT,
+              "speed": f"{AROUND} * rand(26.0) + float3(0, 0, 14.0 + rand(26.0))", "drag": 0.8, "tilt": 180, "colour": BLACK,
               "alpha": "min(1.0, {age} * 10.0) * (1.0 - {age} * {age})", "grow": f"0.45 + 0.75 * {EASE}", "behind": True},
     "Licks": {"material": "MI_FX_FlameDeep", "rate": 80, "life": (0.1, 0.24), "wide": (14, 30), "tall": (30, 66), "at": f"{ACROSS} * rand(20.0) - float3(6.0, 0, 0)",
               "speed": f"float3(-90.0 - rand(260.0), 0, 0) + {ACROSS} * rand(40.0)", "follows": True, "along": True,
@@ -223,27 +242,39 @@ MORTAR_FLIGHT = {
     "Seams": {"material": "MI_FX_FlameDeep", "rate": 34, "life": (0.1, 0.18), "wide": (12, 22), "tall": (16, 32), "at": f"{ACROSS} * rand(17.0) - float3(rand(14.0), 0, 0)",
               "follows": True, "tilt": 180, "colour": f"{DEEP} * 1.1", "alpha": "0.6 * sin({age} * 3.14159)", "grow": "1.0"},
 }
-#: Pitch burns with a smoke that is grey without a trace of red: some clouds paler, so that the ball is round on a dark floor too.
-PITCH_SMOKE = "float3(0.013, 0.0125, 0.012)"
-#: ONE PALE YELLOW FLASH AND THICK SMOKE over the circle it strikes, made for a radius of 300 cm. Lumps of pitch fly and fall; nothing stays burning.
+#: LUMPS OF CRUST OUT OF THE PITCH, ten at most, 6 to 25 cm. All of a lump follows from its number: `Lumps` flies until it lands, `Hops` is the
+#: same lump from there on, and `Cracks` the glow in it for its first 0.3 seconds.
+FATE = f"frac({NUMBER} * 0.7548777 + 0.15)"
+UP = f"(190.0 + 150.0 * frac({NUMBER} * 0.5698403 + 0.6))"
+OUTWARD = f"(70.0 + 210.0 * frac({NUMBER} * 0.618034 + 0.25))"
+FALLS = -980.0
+#: When it lands: gravity is the same at every size, and a larger mortar throws higher.
+LANDS = f"({UP} * {skills.S} / 490.0)"
+ON_FLOOR = skills.on_the_floor("7.0")
+LUMP_SIZE = f"float2(5.5 + 15.0 * {FATE}, 7.0 + 18.0 * {FATE}) * {skills.S}"
+THROWN = {"burst": 10, "wide": (1, 1), "tall": (1, 1), "size": LUMP_SIZE, "at": f"{OUT} * 14.0 + {ON_FLOOR}", "speed": f"{OUT} * {OUTWARD} + float3(0, 0, {UP})",
+          "falls": FALLS, "spin": 420}
+#: The stone of a crust in the light of the room.
+LIT = "(float3(0.40, 0.36, 0.33) * (0.8 + rand(0.4)))"
+#: ONE PALE YELLOW FLASH, no wider than the ball, and then ONE DENSE BALL OF BLACK SMOKE: 1.6 m across after 0.15 s, 2.6 m after 0.6 s, not seen
+#: through; it thins from 0.8 s on and is gone after 1.4. Made for a radius of 300 cm. Nothing stays burning.
 MORTAR_STRIKE = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (520, 520), "tall": (420, 420), "at": "float3(0, 0, 40)",
-              "colour": "float3(7.0, 5.4, 2.4)", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"},
-    "Light": {"light": 520.0, "burst": 1, "life": (0.22, 0.22), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 60)", "colour": "float3(22.0, 17.0, 8.0)",
-              "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0"},
-    "Burst": {"material": "MI_FX_FlameDeep", "burst": 18, "life": (0.12, 0.24), "wide": (60, 110), "tall": (120, 210), "at": f"{OUT} * 20.0 + float3(0, 0, 20)",
-              "speed": f"{OUT} * (420.0 + rand(520.0)) + float3(0, 0, 80.0 + rand(160.0))", "drag": 6.0, "along": True, "colour": "float3(1.0, 0.62, 0.22) * (0.7 + rand(0.5))",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.05, 0.05), "wide": (173, 173), "tall": (140, 140), "at": "float3(0, 0, 40)",
+              "colour": "float3(7.0, 5.4, 2.4)", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.3 * {age}"},
+    "Light": {"light": 175.0, "burst": 1, "life": (0.05, 0.05), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 50)", "colour": "float3(9.0, 7.0, 3.3)",
+              "alpha": "1.0 - 0.5 * {age}", "grow": "1.0"},
+    "Burst": {"material": "MI_FX_FlameDeep", "burst": 14, "life": (0.1, 0.18), "wide": (40, 70), "tall": (80, 140), "at": f"{OUT} * 20.0 + float3(0, 0, 20)",
+              "speed": f"{OUT} * (380.0 + rand(420.0)) + float3(0, 0, 80.0 + rand(160.0))", "drag": 6.0, "along": True, "colour": "float3(1.0, 0.62, 0.22) * (0.6 + rand(0.4))",
               "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
-    "Pitch": {"material": "MI_FX_Chunk", "burst": 20, "life": (0.5, 0.9), "wide": (12, 32), "tall": (16, 40), "at": f"{OUT} * rand(30.0) + float3(0, 0, 20)",
-              "speed": f"{OUT} * (60.0 + rand(260.0)) + float3(0, 0, 180.0 + rand(260.0))", "drag": 0.5, "falls": -980, "tilt": 180, "spin": 540,
-              "colour": PITCH, "alpha": "1.0 - 0.0 * {age}", "grow": "1.0 - pow({age}, 5.0)"},
-    "Roll": {"material": "MI_FX_Billow", "burst": 34, "after": 0.03, "life": (0.45, 0.65), "wide": (130, 200), "tall": (50, 76), "at": f"{OUT} * (20.0 + rand(60.0)) + {LOW}",
-             "speed": f"{OUT} * (260.0 + rand(420.0)) + float3(0, 0, 10.0 + rand(30.0))", "drag": 3.2, "tilt": 20, "colour": SOOT,
-             "alpha": "1.0 - {age}", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
-    # A DENSE BALL where it strikes: each cloud is half see-through, and many lie over each other. Never higher than 1.2 m, gone after 0.8 s.
-    "Smoke": {"material": "MI_FX_Billow", "burst": 40, "after": 0.03, "life": (0.6, 0.75), "wide": (110, 150), "tall": (70, 100),
-              "at": f"{OUT} * rand(80.0) + {skills.on_the_floor('16.0 + rand(24.0)')}", "speed": f"{OUT} * (40.0 + rand(130.0)) + float3(0, 0, 20.0 + rand(25.0))",
-              "drag": 2.5, "tilt": 25, "colour": f"{PITCH_SMOKE} * (0.5 + rand(1.5))", "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.5 + 0.55 * {EASE}", "behind": True},
+    "Smoke": {"material": "MI_FX_Murk", "burst": 34, "life": (1.4, 1.4), "wide": (120, 152), "tall": (108, 136), "at": f"{BALL} * 14.0 + {skills.on_the_floor('14.0')}",
+              "speed": f"{BALL} * 470.0", "drag": 4.2, "tilt": 180, "spin": 34, "colour": BLACK, "alpha": "saturate((1.4 - Particles.Age) / 0.6) + 0.0 * {age}",
+              "grow": "0.45 + 0.55 * (1.0 - pow(1.0 - {age}, 5.0))", "behind": True},
+    "Lumps": THROWN | {"material": "MI_FX_Chunk", "life": (0.8, 0.8), "colour": LIT, "alpha": "1.0 - 0.0 * {age}", "grow": f"step(Particles.Age, {LANDS})"},
+    # ONE BOUNCE. IT IS THERE FROM THE START AND NOT SEEN before the lump has landed: a particle can only begin at one time for all of them.
+    "Hops": THROWN | {"material": "MI_FX_Chunk", "life": (1.1, 1.1), "colour": LIT, "at": f"{OUT} * (14.0 + {OUTWARD} * 0.6 * {LANDS}) + {ON_FLOOR} - float3(0, 0, 1.3 * {UP} * {LANDS})",
+                      "speed": f"{OUT} * {OUTWARD} * 0.4 + float3(0, 0, 2.3 * {UP})", "alpha": f"step({LANDS}, Particles.Age) * (1.0 - 0.0 * {{age}})",
+                      "grow": f"saturate(({LANDS} * 1.45 - Particles.Age) / 0.12) + 0.0 * {{age}}"},
+    "Cracks": THROWN | {"material": "MI_FX_Slag", "life": (0.3, 0.3), "colour": CRUST, "alpha": "1.0 - 0.0 * {age}", "grow": "1.0"},
 }
 #: THE BARREL BURSTS in the Sentinel's death `Death_Backfires`: a coal swells in the mouth, and at 0.55 s of the movement slag is thrown out of it.
 #: The smoke that follows comes out where the torn mouth is by then. Nothing lies on the floor, and all is gone two seconds after the burst.
@@ -251,24 +282,24 @@ BACKFIRES_AT = 0.55
 SENTINEL_BACKFIRES = {
     "Coal": {"material": "MI_FX_Glow", "burst": 2, "after": 0.15, "life": (0.42, 0.42), "wide": (44, 44), "tall": (44, 44), "at": "float3(0, 0, 0)", "follows": True,
              "colour": f"{SLAG} * 6.0", "alpha": "{age} * (1.0 - pow({age}, 14.0))", "grow": "0.4 + 0.6 * {age}"},
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": BACKFIRES_AT, "life": (0.08, 0.08), "wide": (170, 170), "tall": (170, 170), "at": "float3(0, 0, 0)",
-              "colour": f"{SLAG} * 7.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
-    "Light": {"light": 420.0, "burst": 1, "after": BACKFIRES_AT, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)",
-              "colour": f"{SLAG} * 13.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0"},
-    "Slag": {"material": "MI_FX_Slag", "burst": 9, "after": BACKFIRES_AT, "life": (0.6, 1.1), "wide": (14, 32), "tall": (16, 38), "at": f"{AROUND} * 12.0",
-             "speed": f"{AROUND} * (140.0 + rand(220.0)) + float3(0, 0, 150.0 + rand(170.0))", "drag": 0.7, "falls": -980, "tilt": 180, "spin": 560,
-             "colour": f"{SLAG} * float3(0.09, 0.062, 0.045)", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.8 * pow({age}, 5.0)"},
-    "Drops": {"material": "MI_FX_Chunk", "burst": 36, "after": BACKFIRES_AT, "life": (0.45, 1.0), "wide": (5, 15), "tall": (13, 32), "at": f"{AROUND} * 8.0",
-              "speed": f"{AROUND} * (40.0 + rand(340.0)) + float3(0, 0, 110.0 + rand(170.0))", "drag": 0.8, "falls": -980, "along": True,
-              "colour": f"{SLAG} * (1.6 + rand(2.4))", "alpha": "1.0 - pow({age}, 3.0)", "grow": "1.0 - 0.4 * {age}"},
-    "Fire": {"material": "MI_FX_Flame", "burst": 8, "after": BACKFIRES_AT, "life": (0.12, 0.28), "wide": (32, 52), "tall": (54, 92), "at": f"{AROUND} * 8.0",
-             "speed": f"{AROUND} * (120.0 + rand(110.0))", "drag": 4.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": "1.0 - {age}",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": BACKFIRES_AT, "life": (0.08, 0.08), "wide": (255, 255), "tall": (255, 255), "at": "float3(0, 0, 0)",
+              "colour": f"{SLAG} * 5.0", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Light": {"light": 630.0, "burst": 1, "after": BACKFIRES_AT, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)",
+              "colour": f"{SLAG} * 6.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0"},
+    "Slag": {"material": "MI_FX_Slag", "burst": 9, "after": BACKFIRES_AT, "life": (0.6, 1.1), "wide": (21, 48), "tall": (24, 57), "at": f"{AROUND} * 18.0",
+             "speed": f"{AROUND} * (210.0 + rand(330.0)) + float3(0, 0, 190.0 + rand(210.0))", "drag": 0.7, "falls": -980, "tilt": 180, "spin": 560,
+             "colour": CRUST, "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.8 * pow({age}, 5.0)"},
+    "Drops": {"material": "MI_FX_Splash", "burst": 36, "after": BACKFIRES_AT, "life": (0.45, 1.0), "wide": (8, 22), "tall": (20, 48), "at": f"{AROUND} * 12.0",
+              "speed": f"{AROUND} * (60.0 + rand(510.0)) + float3(0, 0, 140.0 + rand(210.0))", "drag": 0.8, "falls": -980, "along": True,
+              "colour": MOLTEN, "alpha": "1.0 - 0.7 * pow({age}, 3.0)", "grow": "1.0 - 0.4 * {age}"},
+    "Fire": {"material": "MI_FX_Flame", "burst": 8, "after": BACKFIRES_AT, "life": (0.12, 0.28), "wide": (48, 78), "tall": (81, 138), "at": f"{AROUND} * 12.0",
+             "speed": f"{AROUND} * (180.0 + rand(165.0))", "drag": 4.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": "1.0 - {age}",
              "grow": f"0.5 + 0.6 * {EASE}"},
-    "Smoke": {"material": "MI_FX_Billow", "burst": 14, "after": BACKFIRES_AT + 0.03, "life": (0.5, 0.8), "wide": (60, 104), "tall": (60, 104), "at": f"{AROUND} * rand(20.0)",
-              "speed": f"{AROUND} * (60.0 + rand(60.0)) + float3(0, 0, 60.0 + rand(60.0))", "drag": 1.4, "tilt": 180, "colour": SOOT,
+    "Smoke": {"material": "MI_FX_Billow", "burst": 14, "after": BACKFIRES_AT + 0.03, "life": (0.5, 0.8), "wide": (90, 156), "tall": (90, 156), "at": f"{AROUND} * rand(30.0)",
+              "speed": f"{AROUND} * (90.0 + rand(90.0)) + float3(0, 0, 60.0 + rand(60.0))", "drag": 1.4, "tilt": 180, "colour": BLACK,
               "alpha": "1.0 - {age}", "grow": f"0.45 + 0.85 * {EASE}", "behind": True},
     "Reek": {"material": "MI_FX_Billow", "burst": 9, "after": BACKFIRES_AT + 0.3, "life": (0.4, 0.6), "wide": (40, 72), "tall": (40, 72), "at": f"{AROUND} * rand(12.0)",
-             "speed": f"{AROUND} * rand(26.0) + float3(0, 0, 70.0 + rand(60.0))", "drag": 0.8, "tilt": 180, "colour": SOOT,
+             "speed": f"{AROUND} * rand(26.0) + float3(0, 0, 70.0 + rand(60.0))", "drag": 0.8, "tilt": 180, "colour": BLACK,
              "alpha": "0.85 * min(1.0, {age} * 6.0) * (1.0 - {age})", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
 }
 

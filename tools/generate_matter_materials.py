@@ -10,8 +10,9 @@ IN THE EDITOR it imports the pictures and builds the instances of `M_FX_Sprite`.
     MI_FX_Billow    SMOKE AND DUST THAT IS SOFT. `MI_FX_Smoke` is eaten away as it grows old, which gives it a hard, grainy edge; at a
                     distance of eight metres it looked like splashed paint (the coordinating session, 2026-12-24). This one only thins
                     out, and one billow alone hides less than half of what is behind it.
-    MI_FX_Slag      a lump of molten stone: plates of dark crust, and between them what still glows.
-    MI_FX_Splash    molten stone that came down on the floor. It cools as its alpha falls: orange, dark red, black.
+    MI_FX_Murk      the same billows, dense: a ball of black smoke.
+    MI_FX_Slag      a lump of molten stone: large plates of dark crust, and what still glows only in the cracks between them.
+    MI_FX_Splash    a drop of molten stone that came down on the floor, long in the direction it flew. It cools from its edge inward.
     MI_FX_Break     cracks that run out from the middle to the edge of a struck circle. ITS ALPHA IS HOW FAR THEY HAVE COME: the picture is
                     darker the farther out, and the material eats its darkest parts first.
 """
@@ -33,6 +34,12 @@ if unreal is None:
     import generate_effect_textures as drawing  # noqa: E402
 
 SIZE = 256
+
+
+#: DUST THAT IS THE COLOUR OF THE FLOOR IT CAME FROM: at its lightest 110 of 255, or it looks like torn paper (2026-12-24).
+DUST = "(float3(0.088, 0.081, 0.072) * (0.7 + rand(0.4)))"
+#: What one picture needs more of than the others: its lines are two centimetres wide in a circle of two metres.
+FINER = {"T_FX_Break": 512}
 
 
 def smoothly(low: float, high: float, value: float) -> float:
@@ -79,74 +86,82 @@ def plates(seed: int, count: int):
 
 
 def slag() -> list[float]:
-    on, noise = plates(6, 24), drawing.clouds(31, 6, 6, 3)
+    """A FEW LARGE PLATES OF CRUST: two thirds of it are dark. The seams between them differ in width, and some are closed."""
+    on, noise = plates(14, 11), drawing.clouds(31, 6, 6, 3)
 
     def at(x: float, y: float) -> float:
         far = drawing.angular(x, y, 17, 9)
         torn = at_spot(noise, x, y)
-        body = smoothly(1.0, 0.94, far + 0.12 * (torn - 0.5))
-        seam, plate = on(x + 0.24 * (torn - 0.5), y - 0.24 * (torn - 0.5))
-        # WIDE SEAMS: about a third of the lump glows. The plates do not lie equally high, so some hide their seam.
-        glows = 1.0 - smoothly(0.02, 0.065 + 0.035 * (plate % 3), seam)
-        crust = 0.12 + 0.10 * torn + 0.05 * max(0.0, y)
-        return body * max(crust, glows * (0.75 + 0.25 * torn))
+        body = smoothly(1.0, 0.95, far + 0.12 * (torn - 0.5))
+        seam, plate = on(x + 0.20 * (torn - 0.5), y - 0.20 * (torn - 0.5))
+        wide = 0.065 + 0.04 * (plate % 3)
+        # DEEP: hottest in its middle, and the crust beside it still warm.
+        glows = (1.0 - smoothly(0.25 * wide, wide, seam)) * (0.62 + 0.38 * torn)
+        crust = 0.03 + 0.10 * torn * torn + 0.035 * (plate % 2) + 0.04 * max(0.0, y)
+        return body * max(crust, glows)
     return drawing.drawn(at)
 
 
 def splash() -> list[float]:
-    """A flat patch with an uneven edge, and the drops that landed beside it. Longer tongues made it a leaf."""
-    rng = random.Random(41)
-    drops = [(out * math.cos(t), out * math.sin(t), size) for t, out, size in
-             ((rng.random() * math.tau, 0.60 + 0.26 * rng.random(), 0.03 + 0.08 * rng.random()) for _ in range(12))]
-    round_it, noise = drawing.clouds(47, 9, 9, 2), drawing.clouds(43, 6, 6, 4)
+    """A DROP THAT RAN ON where it came down: heavy above, torn below, with two that came off it. Hottest in its middle, so the crust
+    grows from its edge inward as it cools. It is drawn long: `tall` lies in the direction it flew."""
+    edge, noise = drawing.clouds(47, 5, 4, 3), drawing.clouds(43, 6, 6, 4)
 
     def at(x: float, y: float) -> float:
-        out, torn = math.hypot(x, y), at_spot(noise, x, y)
-        # READ ALONG A CIRCLE, so that each direction has a length of its own.
-        reach = 0.36 + 0.30 * at_spot(round_it, 0.62 * x / max(out, 1e-6), 0.62 * y / max(out, 1e-6)) + 0.34 * (torn - 0.5)
-        inside = 1.0 - out / min(0.92, reach)
-        for dx, dy, size in drops:
-            inside = max(inside, 1.0 - math.hypot(x - dx, (y - dy) * 1.3) / size)
-        return smoothly(0.0, 0.22, inside) * (0.40 + 0.25 * smoothly(0.0, 0.6, inside) + 0.75 * (torn - 0.35))
+        torn = at_spot(noise, x, y)
+        up = (y + 0.94) / 1.88
+        width = (0.22 + 0.52 * smoothly(0.0, 0.75, up)) * math.sqrt(max(0.0, 1.0 - max(0.0, (up - 0.62) / 0.38) ** 2)) * smoothly(0.0, 0.22, up)
+        inside = 1.0 - abs(x + 0.30 * (at_spot(edge, 0.0, y) - 0.5)) / max(1e-6, width * (0.55 + 0.9 * at_spot(edge, x, y)))
+        for dx, dy, size in ((0.42, -0.62, 0.13), (-0.38, -0.30, 0.10)):
+            inside = max(inside, 1.0 - math.hypot(x - dx, (y - dy) * 0.7) / size)
+        return smoothly(0.0, 0.12, inside) * drawing.fall(math.hypot(x, y) * 0.96, 0.12) * (0.22 + 0.62 * smoothly(0.05, 0.75, inside)) * (0.8 + 0.4 * (torn - 0.5))
     return drawing.drawn(at)
 
 
 def cracked() -> list[float]:
-    """Eleven cracks from the middle to 0.96 of the picture's half width, each with side branches: hot and thin in the heart, dark beside it."""
+    """BROKEN GROUND AND NO LIGHTNING: eleven cracks from the middle to 0.96 of the picture's half width, each between two dark, broken rims.
+    They run out to nothing; only near the middle does anything glow in them, and in the outer third hardly a trace."""
     rng = random.Random(59)
     lines = []
 
     def run(x: float, y: float, turn: float, far: float, wide: float, branches: int) -> None:
+        begin = math.hypot(x, y)
         while math.hypot(x, y) < far:
-            step = 0.07 + 0.05 * rng.random()
-            to = turn + rng.uniform(-0.55, 0.55)
+            step = 0.05 + 0.09 * rng.random()
+            to = turn + rng.uniform(-0.75, 0.75)
             nx, ny = x + step * math.cos(to), y + step * math.sin(to)
-            if math.hypot(nx, ny) > 0.96:
-                nx, ny = nx * 0.96 / math.hypot(nx, ny), ny * 0.96 / math.hypot(nx, ny)
-            lines.append((x, y, nx, ny, wide * (1.0 - 0.55 * math.hypot(x, y))))
+            if math.hypot(nx, ny) > 0.955:
+                nx, ny = nx * 0.955 / math.hypot(nx, ny), ny * 0.955 / math.hypot(nx, ny)
+            left = 1.0 - (math.hypot(x, y) - begin) / max(0.05, far - begin)
+            lines.append((x, y, nx, ny, wide * (0.30 + 0.70 * left) * rng.uniform(0.7, 1.35)))
             x, y = nx, ny
-            if branches and math.hypot(x, y) > 0.25 and rng.random() < 0.3:
+            if branches and math.hypot(x, y) > 0.18 and rng.random() < 0.45:
                 branches -= 1
-                run(x, y, turn + rng.choice((-0.8, 0.8)), min(0.95, math.hypot(x, y) + 0.3), wide * 0.6, 0)
+                run(x, y, turn + rng.choice((-0.9, 0.9)), min(0.93, math.hypot(x, y) + rng.uniform(0.12, 0.3)), wide * 0.55, 0)
             if math.hypot(x, y) > 0.94:
                 return
     for n in range(11):
-        turn = (n + rng.uniform(-0.3, 0.3)) / 11 * math.tau
-        run(0.0, 0.0, turn, 0.95, 0.026, 2)
+        turn = (n + rng.uniform(-0.35, 0.35)) / 11 * math.tau
+        run(0.0, 0.0, turn, 0.945 if n % 3 else 0.80, 0.0135, 3)
+    size, broken, fine = drawing.SIZE, drawing.clouds(61, 11, 11, 3), drawing.clouds(67, 5, 5, 2)
     # EACH LINE IS DRAWN ONLY WHERE IT CAN BE SEEN: a whole picture for each of two hundred would take minutes.
-    made = [0.0] * (SIZE * SIZE)
+    made = [0.0] * (size * size)
     for ax, ay, bx, by, wide in lines:
-        about = wide * 2.6
-        left, right = (max(0, int((v + 1.0) / 2.0 * SIZE) + d) for v, d in ((min(ax, bx) - about, 0), (max(ax, bx) + about, 2)))
-        top, low = (max(0, int((1.0 - v) / 2.0 * SIZE) + d) for v, d in ((max(ay, by) + about, 0), (min(ay, by) - about, 2)))
-        for row in range(top, min(SIZE, low)):
-            for column in range(left, min(SIZE, right)):
-                x, y = (column + 0.5) / SIZE * 2.0 - 1.0, 1.0 - (row + 0.5) / SIZE * 2.0
+        about = wide * 2.0 + 0.065
+        left, right = (max(0, int((v + 1.0) / 2.0 * size) + d) for v, d in ((min(ax, bx) - about, 0), (max(ax, bx) + about, 2)))
+        top, low = (max(0, int((1.0 - v) / 2.0 * size) + d) for v, d in ((max(ay, by) + about, 0), (min(ay, by) - about, 2)))
+        for row in range(top, min(size, low)):
+            for column in range(left, min(size, right)):
+                x, y = (column + 0.5) / size * 2.0 - 1.0, 1.0 - (row + 0.5) / size * 2.0
+                out = math.hypot(x, y)
+                if out > 0.97:
+                    continue
                 t = min(1.0, max(0.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / max((bx - ax) ** 2 + (by - ay) ** 2, 1e-9)))
-                away = math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) / wide
-                hot, dark = math.exp(-3.0 * away * away), smoothly(2.4, 1.2, away)
-                value = max(0.92 * hot, 0.13 * dark) * (1.0 - 0.55 * math.hypot(x, y))
-                made[row * SIZE + column] = max(made[row * SIZE + column], value)
+                away = math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
+                spot = row * size + column
+                hot = math.exp(-1.6 * (away / wide) ** 2) * (0.13 + 0.67 * smoothly(0.66, 0.12, out)) * (0.55 + 0.55 * fine[spot])
+                rim = smoothly(0.0, 0.010, wide * 1.0 + 0.10 * max(0.0, broken[spot] - 0.42) * (1.15 - out) - away)
+                made[spot] = max(made[spot], hot, rim * (0.105 - 0.03 * out))
     return made
 
 
@@ -154,13 +169,23 @@ def cracked() -> list[float]:
 PICTURES = {"T_FX_Billow": billow, "T_FX_Slag": slag, "T_FX_Splash": splash, "T_FX_Break": cracked}
 INSTANCES = {
     "MI_FX_Billow": ("T_FX_Billow", "T_FX_Noise", {"NoiseSpeed": 0.15, "NoiseAmount": 0.25, "Wobble": 0.12, "Softness": 1.0, "Heat": 1.6, "Cover": 0.6}),
-    "MI_FX_Slag": ("T_FX_Slag", "T_FX_Noise", {"NoiseScale": 0.8, "NoiseSpeed": 0.35, "NoiseAmount": 0.35, "Wobble": 0.0, "Softness": 0.1, "Heat": 24.0,
+    # A BALL OF BLACK SMOKE that cannot be seen through: the same billows, each of which hides what is behind it.
+    "MI_FX_Murk": ("T_FX_Billow", "T_FX_Noise", {"NoiseSpeed": 0.2, "NoiseAmount": 0.35, "Wobble": 0.14, "Softness": 1.0, "Heat": 4.0, "Cover": 1.0, "Falloff": 0.7}),
+    "MI_FX_Slag": ("T_FX_Slag", "T_FX_Noise", {"NoiseScale": 0.8, "NoiseSpeed": 0.35, "NoiseAmount": 0.2, "Wobble": 0.0, "Softness": 0.1, "Heat": 24.0,
                                                "Cover": 1.0, "Falloff": 0.05, "FadeNear": 2.0}),
     "MI_FX_Splash": ("T_FX_Splash", "T_FX_Noise", {"NoiseScale": 0.7, "NoiseSpeed": 0.0, "NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                    "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.7, "FadeNear": 0.5}),
     "MI_FX_Break": ("T_FX_Break", "T_FX_Noise", {"NoiseAmount": 0.0, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.12, "Heat": 1.0,
                                                  "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.62, "FadeNear": 0.5}),
 }
+
+
+def picture(name: str):
+    usual, drawing.SIZE = drawing.SIZE, FINER.get(name, drawing.SIZE)
+    try:
+        return drawing.picture(name)
+    finally:
+        drawing.SIZE = usual
 
 
 def build() -> None:
@@ -180,7 +205,7 @@ def main() -> int:
     drawing.PICTURES = PICTURES
     wrong = []
     for name in PICTURES:
-        path, made = drawing.FOLDER / f"{name}.png", drawing.picture(name)
+        path, made = drawing.FOLDER / f"{name}.png", picture(name)
         if not check:
             made.save(path)
             print(f"wrote {path.name}")

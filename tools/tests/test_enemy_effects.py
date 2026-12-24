@@ -36,6 +36,29 @@ ENEMIES = tables("generate_enemy_effects", generate_skill_effects=SKILLS)
 EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()]
 
 
+def at_number(text, number, age=0.0):
+    """What one of the script's expressions gives for the particle with this number, at size 1 with the floor 100 cm below. Not for one with `rand`."""
+    words = text.replace(SKILLS.S, "1.0").replace("(float)Particles.UniqueID", f"{number}.0").replace("Particles.Age", str(age)).replace("User.Floor", "100.0")
+
+    def times(one, other):
+        return tuple(a * b for a, b in zip(one, other, strict=True)) if isinstance(other, Many) else tuple(a * other for a in one)
+
+    class Many(tuple):
+        __mul__ = __rmul__ = lambda self, other: Many(times(self, other))
+        __add__ = lambda self, other: Many(a + b for a, b in zip(self, other, strict=True))
+        __sub__ = lambda self, other: Many(a - b for a, b in zip(self, other, strict=True))
+
+    allowed = {"float2": lambda *of: Many(of), "float3": lambda *of: Many(of), "frac": lambda of: of % 1.0, "step": lambda edge, of: float(of >= edge),
+               "saturate": lambda of: min(max(of, 0.0), 1.0), "cos": math.cos, "sin": math.sin, "sqrt": math.sqrt, "pow": pow}
+    return eval(words, {"__builtins__": {}}, allowed)  # noqa: S307 -- our own script's numbers
+
+
+def brightness(text):
+    """The three numbers of a colour in the Demonic type's fire, with every `rand` at its most."""
+    words = text.replace(SKILLS.FIRE, "float3(1.0, 0.194618, 0.027321)").replace("rand", "")
+    return at_number(words, 0)
+
+
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_is_one_the_builder_can_make(spec):
     assert spec.get("material") in WORN if "light" not in spec else "material" not in spec
@@ -48,7 +71,7 @@ def test_the_engine_reads_its_numbers_as_they_are_meant(spec):
     """`rand(25)` is another function than `rand(25.0)`, and `pow` of a number below nought is no number."""
     words = [text for text in spec.values() if isinstance(text, str)]
     assert not [text for text in words if re.search(r"rand\(\d+\)", text)]
-    assert not [text for text in words if re.search(r"pow\((?!\{age\},|1\.0 - \{age\},)", text)]
+    assert not [text for text in words if re.search(r"pow\((?!\{age\},|1\.0 - \{age\},|frac\()", text)]
 
 
 def test_the_table_names_each_effect_the_script_builds():
@@ -66,22 +89,51 @@ def test_the_two_fireballs_can_be_told_apart():
     assert soulfire["Rim"]["wide"][1] < 80 and soulfire["Heart"]["wide"][1] < 50
     assert not [name for name, spec in siege.items() if ENEMIES.DEEP in spec["colour"]]
     # THE LUMP IS 45 CM: its picture reaches 0.8 of its half width on the average.
-    assert siege["Lump"]["material"] == "MI_FX_Slag" and ENEMIES.SLAG in siege["Lump"]["colour"] and "falls" in siege["Drops"]
-    assert 43.0 <= 0.8 * siege["Lump"]["wide"][1] <= 47.0
+    assert siege["Lump"]["material"] == "MI_FX_Slag" and siege["Lump"]["colour"] == ENEMIES.CRUST and "falls" in siege["Drops"]
+    assert 43.0 <= 0.7 * siege["Lump"]["wide"][1] <= 47.0
 
 
-def test_siege_bolt_splashes_and_its_splashes_are_dark_within_a_second():
-    """The coordinating session, 2026-12-24: 10 to 20 glowing splashes on the floor, in place of a black cloud."""
+def test_slag_glows_orange_and_never_yellow():
+    """The pictures of 2026-12-24: 24 times (0.09, 0.021, 0.0019) came out of the game's camera as 255, 206, 70, a yellow ball with spots."""
+    for name in ("Lump", "Slag"):
+        for system in ("NS_SiegeBolt_Flight", "NS_SiegeBolt_Strike", "NS_Sentinel_Backfires"):
+            for spec in (one for at, one in ENEMIES.SYSTEMS[system].items() if at == name):
+                red, green, blue = (one * (0.5 + MATTER.INSTANCES["MI_FX_Slag"][2]["Heat"]) for one in brightness(spec["colour"]))
+                assert 0.9 <= red <= 1.3 and green <= 0.25 * red and blue <= 0.06 * red, (system, name)
+
+
+def test_siege_bolt_splashes_and_its_drops_are_dark_within_a_second():
+    """The coordinating session, 2026-12-24: 10 to 20 drops of 3 to 25 cm, away from whoever shot; red stays under 140 as they go dark."""
     strike = ENEMIES.SYSTEMS["NS_SiegeBolt_Strike"]
     assert strike["Spots"]["material"] == "MI_FX_Splash" and strike["Spots"]["floor"]
     assert 10 <= strike["Spots"]["burst"] <= 20 and strike["Spots"]["life"][1] < 1.0
-    assert not [name for name, spec in strike.items() if spec["colour"] == ENEMIES.SOOT]
+    assert not [name for name, spec in strike.items() if spec["colour"] in (ENEMIES.SOOT, ENEMIES.BLACK)]
+    # THE CRUST IS THE SAME DROP, and is there when the glow has gone.
+    assert {what: strike["Crust"][what] for what in ENEMIES.RAN} == {what: strike["Spots"][what] for what in ENEMIES.RAN}
+    assert strike["Crust"]["behind"] and strike["Crust"]["life"][0] > strike["Spots"]["life"][1]
+    drops = [(at_number(strike["Spots"]["at"], n), at_number(strike["Spots"]["size"], n)) for n in range(strike["Spots"]["burst"])]
+    assert all(3.0 <= side <= 25.0 and side <= long <= 25.0 for _, (side, long) in drops)
+    assert max(long for _, (_, long) in drops) >= 20.0 and min(long for _, (_, long) in drops) <= 9.0
+    # Ahead along the shot's own way, and wider the farther out.
+    assert strike["Spots"]["follows"] and sum(place[0] for place, _ in drops) / len(drops) >= 35.0 and min(place[0] for place, _ in drops) >= -10.0
+    # The dark red that the material mixes is half the colour times itself: 0.26 is what the camera shows as 140.
+    assert 0.5 * brightness(ENEMIES.COOLING)[0] ** 2 <= 0.26
+
+
+def test_what_leaves_the_mouth_is_black_and_the_shot_lights_little_of_the_floor():
+    """The pictures of 2026-12-24: a round dark red patch at the mouth, and four metres of floor coloured by the lump. A third of 16, 24 and 11."""
+    mouth = ENEMIES.SYSTEMS["NS_SiegeBolt_Fire"]
+    assert mouth["Smoke"]["colour"] == ENEMIES.BLACK and ENEMIES.FIRE not in ENEMIES.BLACK and "User." not in ENEMIES.BLACK
+    for system, before in (("NS_SiegeBolt_Fire", 24.0), ("NS_SiegeBolt_Flight", 6.0), ("NS_SiegeBolt_Strike", 11.0)):
+        assert float(re.search(r"\* (\d+\.\d+)$", ENEMIES.SYSTEMS[system]["Light"]["colour"])[1]) <= before / 2.9, system
 
 
 def test_no_smoke_hides_a_person():
     """Soft, half see-through and gone after about half a second; where a shot strikes, below the knee, which is 50 cm high (2026-12-24)."""
     smoke = {(system, name): spec for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()
-             if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust")}
+             if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "MI_FX_Murk")}
+    # THE MORTAR'S BALL IS THE EXCEPTION, by its approved line "thick smoke" (`test_the_mortar_leaves_nothing_burning`).
+    assert smoke.pop(("NS_Mortar_Strike", "Smoke"))["material"] == "MI_FX_Murk"
     assert {spec["material"] for spec in smoke.values()} == {"MI_FX_Billow"} and MATTER.INSTANCES["MI_FX_Billow"][2]["Cover"] <= 0.6
     assert {at: spec["life"][1] for at, spec in smoke.items() if spec["life"][1] > 0.8} == {}
     for at in (("NS_Soulfire_Strike", "Smoke"), ("NS_SiegeBolt_Strike", "Dust")):
@@ -111,18 +163,45 @@ def test_what_burns_in_the_hand_is_gone_a_tenth_of_a_second_after_the_throw():
 def test_the_mortar_leaves_nothing_burning():
     """The approved page: a black ball of burning pitch, one pale yellow flash, thick smoke."""
     strike, flight = ENEMIES.SYSTEMS["NS_Mortar_Strike"], ENEMIES.SYSTEMS["NS_Mortar_Flight"]
-    dark = (ENEMIES.SOOT, ENEMIES.PITCH, ENEMIES.PITCH_SMOKE)
-    assert max(spec["life"][1] for spec in strike.values() if not spec["colour"].startswith(dark)) <= 0.25
+    dark = (ENEMIES.BLACK, ENEMIES.LIT)
+    assert max(spec["life"][1] for spec in strike.values() if spec["colour"] not in dark) <= 0.3
     assert not [name for name, spec in strike.items() if spec.get("floor") or "rate" in spec]
-    # THICK: many clouds over each other in a ball of smoke, at most 1.2 m high and gone 0.8 seconds after the strike.
+    assert strike["Flash"]["life"] == strike["Light"]["life"] == (0.05, 0.05) and strike["Flash"]["wide"][1] <= 520 / 3
+    # ONE DENSE BALL: 1.6 m across after 0.15 s and 2.6 m after 0.6, whole until 0.8 s and gone after 1.4.
     ball = strike["Smoke"]
-    assert ball["burst"] >= 25 and ball["after"] + ball["life"][1] <= 0.8 and "rand(80.0)" in ball["at"]
-    highest = 16.0 + 24.0 + (20.0 + 25.0) / ball["drag"]
-    assert "16.0 + rand(24.0)" in ball["at"] and "20.0 + rand(25.0)" in ball["speed"]
-    leaning = math.radians(ball["tilt"])
-    half = math.hypot(ball["wide"][1] / 2.0 * math.sin(leaning), ball["tall"][1] / 2.0 * math.cos(leaning)) * 1.05
-    assert highest + half <= 120.0
+    assert ball["burst"] >= 25 and "after" not in ball and ball["life"] == (1.4, 1.4) and MATTER.INSTANCES["MI_FX_Murk"][2]["Cover"] == 1.0
+
+    def across(age):
+        far = 14.0 + float(re.search(r"\* (\d+\.\d)$", ball["speed"])[1]) * (1.0 - math.exp(-ball["drag"] * age)) / ball["drag"]
+        # A cloud of `MI_FX_Billow`'s picture is seen to about a third of its half width.
+        return 2.0 * far + 0.35 * sum(ball["wide"]) / 2.0 * (0.45 + 0.55 * (1.0 - (1.0 - age / 1.4) ** 5))
+    assert 145.0 <= across(0.15) <= 175.0 and 240.0 <= across(0.6) <= 290.0
+    alpha = [at_number(ball["alpha"].replace("{age}", "0.0"), 0, age) for age in (0.0, 0.79, 1.1, 1.4)]
+    assert alpha[:2] == [1.0, 1.0] and alpha[2] == pytest.approx(0.5) and alpha[3] == 0.0
     assert flight["Pitch"]["colour"] == ENEMIES.PITCH and flight["Shadow"]["floor"] and "User.Floor" in flight["Shadow"]["size"]
+
+
+def test_each_lump_of_the_mortar_lands_and_hops_once():
+    """`Lumps`, `Hops` and `Cracks` are three pictures of one lump: at the moment it lands the first is in the place of the second."""
+    strike = ENEMIES.SYSTEMS["NS_Mortar_Strike"]
+    lumps, hops, cracks = (strike[name] for name in ("Lumps", "Hops", "Cracks"))
+    assert lumps["burst"] == hops["burst"] == cracks["burst"] <= 10 and cracks["life"] == (0.3, 0.3)
+    assert not [name for spec in (lumps, hops, cracks) for name in ("at", "speed", "size", "tilt", "drag") if "rand" in str(spec.get(name, "")) or name in ("tilt", "drag") and name in spec]
+    assert {what: cracks[what] for what in ENEMIES.THROWN} == {what: lumps[what] for what in ENEMIES.THROWN}
+
+    def place(spec, number, age):
+        start, speed = at_number(spec["at"], number), at_number(spec["speed"], number)
+        return tuple(a + v * age + pull * age * age / 2.0 for a, v, pull in zip(start, speed, (0.0, 0.0, spec["falls"]), strict=True))
+
+    sizes = []
+    for number in range(lumps["burst"]):
+        lands = at_number(ENEMIES.LANDS, number)
+        sizes += at_number(lumps["size"], number)
+        assert place(lumps, number, lands) == pytest.approx(place(hops, number, lands)) and place(lumps, number, lands)[2] == pytest.approx(-93.0)
+        assert [at_number(lumps["grow"], number, lands + late) for late in (-0.01, 0.01)] == [1.0, 0.0]
+        assert [at_number(hops["alpha"].replace("{age}", "0.0"), number, lands + late) for late in (-0.01, 0.01)] == [0.0, 1.0]
+        assert lands < lumps["life"][0] and at_number(hops["grow"].replace("{age}", "0.0"), number, hops["life"][0]) == 0.0
+    assert 5.5 <= min(sizes) and 20.0 <= max(sizes) <= 25.0
 
 
 def test_the_bursting_barrel_harms_nobody_and_is_soon_gone():

@@ -16,7 +16,8 @@ copies of a bought pack's flames slid over each other. The pieces are our own pi
 
 WHY THERE IS NO RING. The first build had a thin bright ring at the edge. The owner played it and said, on 2026-12-12: "These look a
 little better, but I think we can get rid of the rings on the outside and make them a bit easier to see". So the stone is whole up to its
-edge, which is broken off unevenly, by 28 cm at the most and never outside the true edge, and a crack like the others closes it all round.
+edge, which is broken off unevenly, by 28 cm at the most and never outside the true edge, and a crack closes it all round. That crack is dark
+and glows in about a third of its length only: in the pictures of 2026-12-24 a glow all the way round was a ring again.
 
 READABLE ON EVERY FLOOR: the dark stone shows on a light floor and the cracks shine on a dark one. Unlit, for the
 reason `generate_telegraph_material.py` gives: brightness that comes from the material does not depend on the room's lighting.
@@ -29,7 +30,7 @@ only what the asset looks like opened on its own. They are kept equal to the gam
   Intensity    scalar   how far above one the cracks shine where they are hottest
   DimIntensity scalar   how brightly the broken stone is drawn; below one, so it darkens a light floor
   Opacity      scalar   how much of the floor it hides
-  Floor        scalar   the least a crack ever shines, as a fraction of its brightest, so none goes out
+  Floor        scalar   how brightly the two thirds of the cracks shine that are not hot, as a fraction of the brightest, before it is squared
   Gain         scalar   how hard the two sliding noises' product is pushed toward full heat
   PanSpeed     scalar   how fast the heat wanders, in the picture's widths a second
   TileCm       scalar   how many centimetres of floor the picture covers, from WORLD position, so a lane does not stretch it
@@ -103,13 +104,17 @@ float ReachCm = 1 / max(length(Grows), 1e-5);
 // THE EDGE IS BROKEN OFF piece by piece, a low piece further in than a high one.
 float Torn = min(UnevenCm, 0.2 * ReachCm) * saturate(0.9 - 0.75 * A.r + 0.5 * (Edge - 0.5));
 float In = (1 - Where) * ReachCm - Torn;
-// THE COLOUR WANDERS in the cracks: about a third of them are hot, and none goes out.
-float Lot = lerp(Floor, 1, smoothstep(0.6, 0.95, saturate(NoiseA * NoiseB * Gain)));
-// ONE MORE CRACK FOLLOWS THE EDGE, seven centimetres inside it: it closes the ground all round. No ring: it is as uneven as the edge is.
-float Close = (In - 7) / 1.7, Beside = (In - 7) / 4;
-float Vein = max(smoothstep(0.25, 0.8, A.g), (0.35 + 0.4 * Lot) * exp(-Close * Close));
-float Wall = max(smoothstep(0.0, 0.3, A.g), exp(-Beside * Beside));
-float Heat = Vein * Lot;
+// THE FIRE WANDERS in the cracks: about a third of them shine, the others are dark in the same colour.
+float Fire = smoothstep(1.25, 1.65, NoiseA * NoiseB * Gain);
+// SOME CRACKS RUN OUT: where the still noise is low only the middle of a wide one is left, and further on nothing.
+float Vein = smoothstep(0.25, 0.8, A.g - 0.6 * (1 - smoothstep(0.46, 0.58, Still)));
+// ONE MORE CRACK FOLLOWS THE EDGE, seven centimetres inside it, and closes the ground all round. IT IS DARK, and glows deep down in about a
+// third of its length, 2 to 5 cm wide. How fast `In` grows over the floor makes centimetres of it: beside a high piece it jumps.
+float2 Climbs = float2(ddx(In) * AcrossY.y - ddy(In) * AcrossX.y, ddy(In) * AcrossX.x - ddx(In) * AcrossY.x) / (abs(Turned) < 1e-9 ? 1e-9 : Turned);
+float Beside = abs(In - 7) / clamp(length(Climbs), 0.4, 3);
+float Rim = exp(-Beside * Beside / 2.6) * smoothstep(0.66, 0.76, Still);
+float Wall = max(smoothstep(0.0, 0.3, A.g), exp(-Beside * Beside / 12));
+float Heat = max(Vein * Fire, 0.75 * Rim);
 // EACH PIECE STANDS AT A HEIGHT OF ITS OWN: the side toward the dungeon's sun is light, the one behind a higher piece dark, and the walls
 // of a crack darker still.
 float Lit = saturate(0.45 + (A.r - Toward.r) * 5);
@@ -117,9 +122,10 @@ float Rough = 0.3 + A.b * (0.45 + 0.55 * B.b);
 float Stone = lerp(0.45, 1.35, A.r) * (0.3 + 1.4 * Lit) * Rough * (1 - 0.8 * Wall) * (1 + 0.9 * (1 - smoothstep(0, 4, In)));
 float Grey = dot(Colour, 1.0 / 3.0);
 // THE SATURATED COLOUR ALONE MADE DEMONIC'S RED LIKE A WARNING: half of it is the paler one that a hotter fire has, which is orange.
-float3 Hot = lerp(max(lerp(Grey.xxx, Colour, Saturation), 0), sqrt(Colour), 0.55);
+float3 Pure = max(lerp(Grey.xxx, Colour, Saturation), 0);
+float3 Hot = lerp(Pure, sqrt(Colour), 0.55);
 Seen = saturate(max(Opacity, Heat)) * smoothstep(0, 1.5, In);
-return lerp(Grey.xxx, Colour, 0.3) * (DimIntensity * 0.32 * Stone) + Hot * (Intensity * Heat * Heat * Vein + DimIntensity * 0.35 * Wall * Lot * Lot);
+return lerp(Grey.xxx, Colour, 0.3) * (DimIntensity * 0.32 * Stone) + Hot * (Intensity * Heat * Heat) + Pure * (0.5 * Intensity * Floor * Floor * Vein * (1 - Fire));
 """
 
 
@@ -168,7 +174,8 @@ def build() -> None:
     look = code(g, LOOK, {
         "A": cracks(across), "B": cracks(g.add(g.times(across, 1.9), 0.37)),
         "Toward": cracks(g.add(across, g.pair(*TOWARD_THE_SUN))), "Across": across, "TileCm": scalar(TILE_PARAMETER_NAME, DEFAULT_TILE_CM),
-        "Edge": sliding(1.3, (0.0, 0.0), 0.0), "NoiseA": sliding(0.45, PAN_A, 0.0), "NoiseB": sliding(0.77, PAN_B, 0.4), "Where": out, "Colour": vector(COLOUR_PARAMETER_NAME, DEFAULT_COLOUR),
+        "Edge": sliding(1.3, (0.0, 0.0), 0.0), "Still": sliding(1.1, (0.0, 0.0), 0.2),
+        "NoiseA": sliding(0.45, PAN_A, 0.0), "NoiseB": sliding(0.77, PAN_B, 0.4), "Where": out, "Colour": vector(COLOUR_PARAMETER_NAME, DEFAULT_COLOUR),
         "Saturation": scalar(SATURATION_PARAMETER_NAME, DEFAULT_SATURATION), "Intensity": scalar(INTENSITY_PARAMETER_NAME, DEFAULT_INTENSITY),
         "DimIntensity": scalar(DIM_INTENSITY_PARAMETER_NAME, DEFAULT_DIM_INTENSITY), "Opacity": scalar(OPACITY_PARAMETER_NAME, DEFAULT_OPACITY),
         "Floor": scalar(FLOOR_PARAMETER_NAME, DEFAULT_FLOOR), "Gain": scalar(GAIN_PARAMETER_NAME, DEFAULT_GAIN),

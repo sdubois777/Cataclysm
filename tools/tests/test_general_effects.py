@@ -3,7 +3,7 @@ import math
 import re
 
 import pytest
-from test_enemy_effects import ROOT, SKILLS, SOURCE, WORN, tables
+from test_enemy_effects import MATTER, ROOT, SKILLS, SOURCE, WORN, at_number, tables
 
 GENERAL = tables("generate_general_effects", generate_skill_effects=SKILLS)
 EFFECTS = {name: emitters for systems in GENERAL.SYSTEMS.values() for name, (_, emitters) in systems.items()}
@@ -74,17 +74,23 @@ def test_a_blow_is_found_at_once_and_its_pieces_fly_away_from_whoever_struck():
 def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
     area = EFFECTS["NS_Impact_Ground"]
     assert max(spec["life"][1] for spec in area.values()) <= 0.65
-    for name in ("Cracks", "Front"):
-        assert area[name]["floor"] and "User.Floor" in area[name]["at"], "it starts on the floor, not at a body's middle"
-    # The cracks' picture reaches 0.96 of its half width and the ring's 0.8 to 0.85.
-    assert 0.95 <= 0.96 * area["Cracks"]["wide"][1] / 200.0 <= 1.0 and 0.95 <= 0.82 * area["Front"]["wide"][1] / 200.0 <= 1.02
+    assert area["Cracks"]["floor"] and "User.Floor" in area["Cracks"]["at"], "it starts on the floor, not at a body's middle"
+    # The cracks' picture reaches 0.96 of its half width.
+    assert 0.95 <= 0.96 * area["Cracks"]["wide"][1] / 200.0 <= 1.0
     begins, runs = map(float, re.match(r"min\(1\.0, (\d\.\d+) \+ \{age\} \* (\d\.\d+)\)", area["Cracks"]["alpha"]).groups())
     assert (1.0 - begins) / runs * area["Cracks"]["life"][1] <= 0.25
-    faster = float(re.search(r"min\(1\.0, \{age\} \* (\d\.\d+)\)", area["Front"]["grow"])[1])
-    assert area["Front"]["life"][1] / faster <= 0.25
     # The dust runs with them: slowed by the air, it is within 15 cm of the edge by then.
     dust = area["Dust"]
     assert 85.0 <= 12.0 + 640.0 * (1.0 - math.exp(-dust["drag"] * 0.25)) / dust["drag"] + dust["wide"][0] / 2.0 <= 115.0
+
+
+def test_dust_is_never_lighter_than_the_sunlit_floor():
+    """The pictures of 2026-12-24: it was nearly white. One colour for all of it, half as much as before, and nothing that is a ring of dust."""
+    dust = {name: emitters["Dust"] for name, emitters in EFFECTS.items() if "Dust" in emitters}
+    assert {name: spec["burst"] for name, spec in dust.items()} == {"NS_Impact_Point": 3, "NS_Strike_Arc": 11, "NS_Impact_Ground": 20}
+    assert {spec["colour"] for spec in dust.values()} == {MATTER.DUST} and {spec["material"] for spec in dust.values()} == {"MI_FX_Billow"}
+    lightest = max(at_number(MATTER.DUST.replace("rand(0.4)", "0.4"), 0))
+    assert lightest * (0.5 + MATTER.INSTANCES["MI_FX_Billow"][2]["Heat"]) * 0.6 <= 0.16, "0.16 is 110 of 255"
 
 
 def test_a_swings_light_is_a_thin_line_in_its_outer_fifteen_centimetres():
@@ -118,6 +124,21 @@ def test_a_beginning_is_seen_from_its_first_moment():
     assert begins["Heart"]["wide"][1] <= 24
     # DRAWN INTO THE HAND: flames in a warm colour's, splinters in a cold one's, and never both.
     assert begins["Flames"]["alpha"].startswith(GENERAL.WARM) and begins["Splinters"]["alpha"].startswith(f"(1.0 - {GENERAL.WARM})")
-    assert not [name for name in ("Smoke", "Flames", "Splinters", "Drawn") if f"{GENERAL.AROUND} * (-" not in begins[name]["speed"]]
+    assert f"{GENERAL.AROUND} * (-" in begins["Smoke"]["speed"]
+    # NO FLOWER, 2026-12-24: 9 to 14 tongues of 8 to 40 cm from uneven sides, that start at different times and end in the hand.
+    for name in ("Flames", "Splinters"):
+        many = range(begins[name]["burst"])
+        assert 9 <= len(many) <= 14 and begins[name]["speed"].startswith(f"{GENERAL.FROM} * -")
+        long = [at_number(GENERAL.LONG, n) for n in many]
+        assert 8.0 <= min(long) <= 14.0 and 32.0 <= max(long) <= 40.0
+        sides = sorted(math.degrees(at_number(GENERAL.SIDE, n)) % 360.0 for n in many)
+        between = [after - before for before, after in zip(sides, [*sides[1:], sides[0] + 360.0], strict=True)]
+        assert max(between) >= 4.0 * min(between), "they stand as evenly as petals"
+        starts = [at_number(GENERAL.STARTS, n) for n in many]
+        assert min(starts) == 0.0 and max(starts) >= 0.12 and len(set(starts)) == len(starts)
+        for number in many:
+            # Seen from its start on, and not after it has come to the hand.
+            seen = [at_number(GENERAL.SEEN, number, age / 100.0) for age in range(45)]
+            assert not any(seen[:int(starts[number] * 100.0)]) and max(seen) > 0.9 and seen[-1] == 0.0
     assert begins["Smoke"]["alpha"].startswith("min(1.0, 0.5 +") and begins["Heart"]["grow"].startswith("0.35 +")
     assert max(spec["life"][1] for spec in begins.values()) <= 0.45

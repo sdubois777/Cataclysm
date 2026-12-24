@@ -12,15 +12,23 @@ warning.
 - **A blow** is 60 to 90 cm wide at the body: a star of light for 0.15 seconds, 11 pieces that fly away from whoever struck, dust for 0.4 seconds. The game
   now tells the effect where a blow came from; before, it said "up" for every blow, and the pieces flew all round.
 - **A swing** is a thin bright line in the outer 15 cm for 0.1 seconds, and only dust comes behind it.
-- **An area** shows how far it reached: a front of dust and eleven cracks run from the middle to its edge within a quarter of a second.
-- **A wind-up** draws flames into the hand, or splinters when the damage type's colour is a cold one. Its core is as large as a fist.
+- **An area** shows how far it reached: low dust and eleven cracks run from the middle to its edge within a quarter of a second. The cracks have dark broken
+  rims, are bright near the middle only, and run out.
+- **A wind-up** draws twelve flames of 8 to 40 cm into the hand, or splinters when the damage type's colour is a cold one, from uneven sides and not all at
+  once. Its core is as large as a fist.
 - **Ground that hurts the player** is the stone itself, burnt, frozen or rotten and broken into pieces of different height. The colour is only deep in cracks 2 to
-  4 cm wide, bright in about a third of them. The edge is broken off unevenly, up to 28 cm inside the true edge and never outside it, and closed all round.
+  4 cm wide, bright in about a third of them and dark red or dark blue in the others. The edge is broken off unevenly, up to 28 cm inside the true edge and
+  never outside it. A dark crack closes it all round and glows in about a third of its length.
   Demonic's is dark orange.
 - **All smoke is soft and half see-through** (`MI_FX_Billow`), and gone after about half a second. Where a shot strikes it stays below the knee.
-  The mortar is the exception, by its approved line "thick smoke": a dense ball where it strikes, at most 1.2 m high and gone after 0.8 seconds.
-- **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm that glows bright orange between plates of dark crust, and
-  throws 16 glowing splashes on the floor that are dark within a second.
+  Dust is never lighter than the sunlit floor. The mortar is the exception, by its approved line "thick smoke": one dense black ball (`MI_FX_Murk`), 1.6 m
+  across after 0.15 seconds and 2.6 m after 0.6, that thins from 0.8 seconds on and is gone after 1.4. Ten lumps of crust at most fly out of it.
+- **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm, two thirds of it dark crust in large
+  plates, orange in the cracks between them and white-hot only in a small spot in front. It throws 16 drops on the floor, away from whoever shot, that go dark
+  through brown-red within a second.
+
+Some of these measures are the coordinating session's second ones, after the pictures of the same day: slag was yellow, the ground's edge a glowing ring, the
+area's cracks like lightning, the dust nearly white, the wind-up like a flower, and the mortar's smoke a thin haze.
 
 The four new pictures and their materials are made by `tools/generate_matter_materials.py`.
 

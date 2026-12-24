@@ -1001,6 +1001,7 @@ a flame being turned down.
 
 **Smoke and dust are the exception, since 2026-12-24.** Eaten away, a soft cloud gets a hard, grainy edge, and from eight metres it
 looked like splashed paint. `MI_FX_Billow` thins out instead: its edge is as wide as the whole shape (`Softness` 1).
+`MI_FX_Murk` is the same cloud not seen through, for the one ball of smoke that is meant to be dense.
 
 **How the project's own effects are built.** Four scripts, each of which only builds from nothing:
 `tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials,

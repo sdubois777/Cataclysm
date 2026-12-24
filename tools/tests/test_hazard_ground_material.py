@@ -13,6 +13,9 @@ import ast
 import pathlib
 import re
 
+import numpy as np
+from PIL import Image
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERATOR = ROOT / "tools" / "generate_hazard_ground_material.py"
 SOURCE = ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
@@ -98,11 +101,11 @@ def test_the_defaults_are_easy_to_see_on_a_light_floor_and_a_dark_one() -> None:
     The owner played the first build of this material, 0.45 at its brightest, and asked for it to be "a bit easier to
     see"; it was faint on the light graveyard floor. So the crust hides at least 0.6 of the floor. A dim colour below
     one darkens a light floor, a bright one above one glows on a dark floor, and a saturation above one moves a pale
-    colour away from a grey floor. No crack goes out, since 2026-12-23: the cracks are what a dark floor shows of it.
+    colour away from a grey floor. The cracks that are not hot stay dark red or dark blue: they are what a dark floor shows of it.
     """
     opacity = header_float("HazardOpacity")
     assert opacity >= 0.6, "ground less than 0.6 opaque was too faint on a light floor"
-    assert 0.3 <= header_float("HazardFloor") < 1.0, "a crack that goes out is not seen, and one that never changes does not move"
+    assert 0.3 <= header_float("HazardFloor") < 1.0, "a crack that is black is not seen, and one that never changes does not move"
     assert header_float("HazardIntensity") > 1.0, "an intensity of one or less does not glow on a dark floor"
     assert header_float("HazardDimIntensity") < 1.0, "a dim colour of one or more lightens a light floor"
     assert header_float("HazardSaturation") > 1.0, "a saturation of one or less leaves a pale colour pale"
@@ -114,6 +117,22 @@ def test_the_edge_is_uneven_and_never_outside_the_true_one() -> None:
     constants = generator_constants()
     assert "float In = (1 - Where) * ReachCm - Torn;" in constants["LOOK"] and "saturate(0.9 - 0.75 * A.r" in constants["LOOK"]
     assert not any(name.startswith("RIM_") for name in constants), "the generator still builds a ring"
+
+
+def test_the_edge_and_the_cracks_glow_in_about_a_third_of_their_length() -> None:
+    """By the coordinating session's order of 2026-12-24: a glow all round was a ring again. The shares come from the picture that decides."""
+    look = str(generator_constants()["LOOK"])
+    still = re.search(r"float Rim = .* \* smoothstep\(([\d.]+), ([\d.]+), Still\);", look)
+    fire = re.search(r"float Fire = smoothstep\(([\d.]+), ([\d.]+), NoiseA \* NoiseB \* Gain\);", look)
+    assert still and fire, "the glow of the edge and of the cracks is no longer limited by the noise"
+    noise = np.asarray(Image.open(ROOT / "game" / "SourceArt" / "Effects" / "T_FX_Noise.png").convert("L"), dtype=float)[::4, ::4].ravel() / 255
+    other = np.random.default_rng(1).permutation(noise)
+    edge = np.mean(noise > (float(still[1]) + float(still[2])) / 2)
+    cracks = np.mean(noise * other * header_float("HazardGain") > (float(fire[1]) + float(fire[2])) / 2)
+    assert 0.25 <= edge <= 0.45, f"the edge glows in {edge:.0%} of its length"
+    assert 0.2 <= cracks <= 0.45, f"{cracks:.0%} of the cracks are hot"
+    # The crack itself goes all round: what darkens the stone at the edge does not ask the noise.
+    assert "exp(-Beside * Beside / 12)" in look
 
 
 def test_the_marker_hides_every_telegraph_band_when_it_draws_the_hazard_look() -> None:

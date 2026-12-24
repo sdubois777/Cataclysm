@@ -17,7 +17,7 @@ from test_enemy_effects import MATERIALS  # noqa: E402
 def made():
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(drawing, "PICTURES", matter.PICTURES)
-        return {name: drawing.picture(name) for name in matter.PICTURES}
+        return {name: matter.picture(name) for name in matter.PICTURES}
 
 
 @pytest.mark.parametrize("name", sorted(matter.PICTURES))
@@ -30,8 +30,8 @@ def test_the_file_is_what_the_script_draws(made, name):
 
 @pytest.mark.parametrize("name", sorted(matter.PICTURES))
 def test_a_shape_is_black_all_round_its_edge(made, name):
-    picture, last = made[name], drawing.SIZE - 1
-    assert max(picture.getpixel(at) for i in range(drawing.SIZE) for at in ((i, 0), (i, last), (0, i), (last, i))) == 0
+    picture, last = made[name], made[name].width - 1
+    assert max(picture.getpixel(at) for i in range(last + 1) for at in ((i, 0), (i, last), (0, i), (last, i))) == 0
 
 
 def test_the_materials_wear_these_pictures_and_change_only_what_the_parent_has():
@@ -42,16 +42,22 @@ def test_the_materials_wear_these_pictures_and_change_only_what_the_parent_has()
 
 
 def test_about_a_third_of_the_lump_glows(made):
+    """And the dark crust covers the other two."""
     body = [value for value in made["T_FX_Slag"].tobytes() if value > 20]
-    assert 0.25 <= sum(value > 110 for value in body) / len(body) <= 0.5
+    assert 0.25 <= sum(value > 110 for value in body) / len(body) <= 0.4
 
 
 def test_the_cracks_are_darker_the_farther_out(made):
     """The material eats the darkest parts first, so the cracks run out from the middle as the particle's alpha rises."""
-    picture, half = made["T_FX_Break"], drawing.SIZE / 2.0
-
-    def brightest(low, high):
-        return max(picture.getpixel((x, y)) for x in range(drawing.SIZE) for y in range(drawing.SIZE)
-                   if low <= ((x + 0.5 - half) ** 2 + (y + 0.5 - half) ** 2) ** 0.5 / half < high)
-    rings = [brightest(n / 10, (n + 1) / 10) for n in range(9)]
-    assert rings == sorted(rings, reverse=True) and rings[-1] > 70, rings
+    picture = made["T_FX_Break"]
+    size, half = picture.width, picture.width / 2.0
+    brightest = [0] * 10
+    for spot, value in enumerate(picture.tobytes()):
+        ring = int(((spot % size + 0.5 - half) ** 2 + (spot // size + 0.5 - half) ** 2) ** 0.5 / half * 10.0)
+        if ring < 10:
+            brightest[ring] = max(brightest[ring], value)
+    # The first tenth is where they all begin, and no brighter than the next.
+    rings = brightest[1:9]
+    assert rings == sorted(rings, reverse=True), rings
+    # BRIGHT ONLY NEAR THE MIDDLE, the outer third nearly dark, and still drawn to the edge: 2026-12-24, when they lay there like lightning.
+    assert rings[0] >= 170 and 20 <= rings[7] <= rings[5] <= 90, rings
