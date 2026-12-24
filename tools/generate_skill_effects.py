@@ -1872,11 +1872,27 @@ class System:
         unreal.log(f"Built {self.path}: {len(SYSTEMS[self.name])} emitters, {file.stat().st_size} bytes.")
 
 
+#: AN EDITOR THAT MADE ALL OF THEM ONE AFTER THE OTHER GREW TO 29 GB (Death's, 2026-12-23), so one makes at most this many, and one of more
+#: than so many emitters is made in an editor of its own. The script then logs `GOES_ON`, and is started again until it does not.
+#: `obj gc` collects at once, where `SystemLibrary.collect_garbage` only asks for it in the next frame, and a script run has none (read in
+#: Unreal 5.9's `UnrealEngine.cpp`). It keeps every saved asset that is loaded, so only a new editor frees those.
+MOST_IN_ONE_EDITOR = 4
+MOST_EMITTERS_BESIDE_OTHERS = 6
+GOES_ON = "More effects are still to be made: start this script again. Left: "
+
+
 def build() -> None:
+    made = 0
+    full = False
     for name, emitters in SYSTEMS.items():
         if unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{name}"):
             unreal.log(f"{name} is there already.")
             continue
+        large = len(emitters) > MOST_EMITTERS_BESIDE_OTHERS
+        if full or made == MOST_IN_ONE_EDITOR or (made and large):
+            left = sum(not unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{one}") for one in SYSTEMS)
+            unreal.log(f"{GOES_ON}{left}")
+            return
         system = System(name)
         for emitter, spec in emitters.items():
             system.emitter(emitter, spec)
@@ -1886,6 +1902,9 @@ def build() -> None:
         system.emitter("Last", emitters[next(iter(emitters))])
         tool("RemoveEmitter", emitterRef=system.at("Last"))
         system.save()
+        made += 1
+        full = large
+        unreal.SystemLibrary.execute_console_command(None, "obj gc")
 
 
 if __name__ == "__main__":

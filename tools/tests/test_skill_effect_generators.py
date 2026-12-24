@@ -11,6 +11,7 @@ import math
 import pathlib
 import re
 import sys
+import types
 from unittest import mock
 
 import pytest
@@ -204,6 +205,42 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
 def test_the_game_plays_only_systems_the_script_builds():
     built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
+
+
+def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_left(monkeypatch):
+    """Ten are missing and the sixth has seven emitters: it is made alone, and only the last start says nothing."""
+    systems = {f"NS_{number}": dict.fromkeys(range(7 if number == 5 else 6)) for number in range(12)}
+    there = {"NS_10", "NS_11"}
+    said, swept = [], []
+
+    class Made:
+        def __init__(self, name):
+            self.name = name
+
+        def emitter(self, *_):
+            pass
+
+        def at(self, *_):
+            return {}
+
+        def save(self):
+            there.add(self.name)
+
+    monkeypatch.setattr(EFFECTS, "SYSTEMS", systems)
+    monkeypatch.setattr(EFFECTS, "System", Made)
+    monkeypatch.setattr(EFFECTS, "tool", lambda *_, **__: None)
+    monkeypatch.setattr(EFFECTS, "unreal", types.SimpleNamespace(
+        log=said.append, SystemLibrary=types.SimpleNamespace(execute_console_command=lambda _, said: swept.append(said)),
+        EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda path: path.rsplit("/", 1)[1] in there)))
+    counts, more = [], []
+    for _ in range(4):
+        before = len(there)
+        said.clear()
+        EFFECTS.build()
+        counts.append(len(there) - before)
+        more.append([line.removeprefix(EFFECTS.GOES_ON) for line in said if line.startswith(EFFECTS.GOES_ON)])
+    assert counts == [4, 1, 1, 4] and more == [["6"], ["5"], ["4"], []]
+    assert swept == ["obj gc"] * 10
 
 
 def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():
