@@ -412,12 +412,13 @@ return To - P;
 """
 #: REQUIEM: one ridge of black earth full of old bones rolls out from the user's feet. Twenty-four pieces of one model lie in a ring, and each is moved outward along X
 #: and widened, so that the ring stays shut. `Shape` is how far it goes, how high it is, and in how many seconds it is there. Then the floor closes over it.
+#: THE JOINTS ARE 240 CM APART in the model, where all four ends have one shape; it reaches 9 cm past each, and that closes the ring's outer side.
 #: BELOW NOUGHT its height says that this piece lies the other way round in the ring, front to back and side to side.
 RIDGE = AGE + """
 float Lies = Shape.y < 0 ? -1 : 1;
 float3 Is = float3(P.xy * Lies, P.z);
 float u = saturate(t / max(Shape.z, 0.05)), Deep = (Shape.z > 0.6 ? 0.6 : 1) * lerp(0.4, 1, u), At = lerp(50, Shape.x - 45 * Deep, u);
-float Wide = 6.28318 * At / 24 / 240 * 1.12, Ends = saturate((t - Shape.z) / 0.32), Around = (Seed + Is.y / 240 / 24) * 6.28318;
+float Wide = 6.28318 * At / 24 / 240, Ends = saturate((t - Shape.z) / 0.32), Around = (Seed + Is.y / 240 / 24) * 6.28318;
 // NOT EQUALLY HIGH ALL ROUND, and the same on both sides of every joint.
 float High = abs(Shape.y) / 60 * (0.90 + 0.10 * sin(Around * 7 + 1) + 0.08 * sin(Around * 17)) * smoothstep(0.0, 0.18, u) * (1 - Ends * Ends);
 float3 To = Is * float3(Deep, Wide, High);
