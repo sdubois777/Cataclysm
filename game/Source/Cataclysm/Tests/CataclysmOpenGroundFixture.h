@@ -240,6 +240,19 @@ namespace CataclysmOpenGroundFixture
 			}
 		}
 
+		/** THE LEAP IS REMOVED BEFORE ITS WORLD IS DESTROYED, or the engine reports a skill still in use as that world goes: with
+		 *  the player state owned by its controller the skill counts as in use after it has ended, and ending it once more
+		 *  changes nothing. `ObserveEachSwingThenRemoveTheStrikes` (CataclysmWhipAimTests.cpp) says what is known of it. */
+		~FLeapingPlayer()
+		{
+			if (System && Leap)
+			{
+				System->ClearAbility(Leap->GetCurrentAbilitySpecHandle());
+			}
+		}
+		FLeapingPlayer(const FLeapingPlayer&) = delete;
+		FLeapingPlayer& operator=(const FLeapingPlayer&) = delete;
+
 		bool IsUsable() const { return Leap && Body->GetController() == Controller; }
 		float Mana() const { return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()); }
 		bool IsOnCooldown() const

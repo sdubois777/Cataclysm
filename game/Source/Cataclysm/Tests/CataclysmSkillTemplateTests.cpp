@@ -9981,6 +9981,8 @@ bool FCataclysmBonusGrowsWhileStandingStillTest::RunTest(const FString&)
 	Beats(20);
 	TestTrue(TEXT("set-up: a bonus held at its end"), Unbroken->GrantedIncrease > 20.0f);
 	Caster.AbilitySystem->CancelAbilityHandle(Unbroken->GetCurrentAbilitySpecHandle());
+	// ITS COOLDOWN IS CLEARED, or the first use's own refuses the second: this world's clock never runs.
+	UCataclysmSkillEffects::RemoveEffectsGranting(Caster.Actor, UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Support));
 	TestTrue(TEXT("used again"), Activate(Caster, Unbroken));
 	TestEqual(TEXT("it starts from nothing"), Unbroken->GrantedIncrease, 0.0f, 0.01f);
 

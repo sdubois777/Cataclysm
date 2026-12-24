@@ -7748,6 +7748,15 @@ bool FCataclysmEmpireRunHollowKeepsItsFloorsTest::RunTest(const FString& Paramet
 	const int32 Carried[] = { 1, 3, 6 };
 	for (int32 Hit = 0; Hit < 3; ++Hit)
 	{
+		// EACH BACK ON ITS CITY: after a hit a Quest dungeon goes on to a neighbour half of the time (`QuestMoveChance`).
+		FCataclysmDungeon* TheHollow = Arrange(*Run, HollowId);
+		FCataclysmDungeon* TheHorde = Arrange(*Run, HordeId);
+		if (!TestTrue(TEXT("set-up: both dungeons stand"), TheHollow && TheHorde))
+		{
+			return false;
+		}
+		TheHollow->CityId = Outposts[0];
+		TheHorde->CityId = Outposts[1];
 		ResolveOnTheNextDay(*Run, HollowId);
 		ResolveOnTheNextDay(*Run, HordeId);
 		const FCataclysmDayReport Report = Run->AdvanceDay();
