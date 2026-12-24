@@ -117,6 +117,9 @@ namespace CataclysmSkillMovementsDeathFile
 		{TEXT("Death_Wand_Special"), EPart::Start, OURS("Wand_Hold_Back"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 		{TEXT("Death_Wand_Special"), EPart::Again, OURS("Wand_Jerk_Right"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 		{TEXT("Death_Wand_Special"), EPart::Again, OURS("Wand_Jerk_Left"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// THE STAFF. Bone Choir: the head bowed over the upright staff; head and both arms go up as they rise.
+		{TEXT("Death_Staff_Ultimate"), EPart::Start, OURS("Staff_Choir"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};
 #undef COUNTESS
 #undef OURS

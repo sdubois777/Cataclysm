@@ -630,6 +630,44 @@ SYSTEMS |= {
         "Light": {"light": 130.0, "rate": 4, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)", "colour": f"{ICE} * 1.6", "follows": True,
                   "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
     },
+    # THE STAFF'S. BONE CHOIR, 500 cm: the two mages sing out a ring of rime. A low front of it runs out along the floor, as far as the blow strikes, and lies
+    # there a moment as a dirty white crust; loose crystals jump up behind the front.
+    "NS_Death_Choir": {
+        "Front": dust(58, (0.42, 0.62), (74, 128), f"{OUT} * 70.0 + " + effects.on_the_floor("20.0"), f"{OUT} * (1420.0 + rand(120.0))", "0.6 * (1.0 - {age} * {age})",
+                      drag=2.9, colour=RIME, tilt=14),
+        "Crust": {"material": TORN, "burst": 60, "after": 0.1, "life": (0.9, 1.5), "wide": (34, 78), "tall": (26, 58), "at": f"{OUT} * (150.0 + 335.0 * sqrt({ALONG})) + float3(0.0, 0.0, 1.5)",
+                  "floor": True, "tilt": 180, "colour": RIME, "alpha": "0.8 * min(1.0, {age} * 9.0) * (1.0 - {age} * {age})", "grow": f"0.6 + 0.4 * {EASE}", "behind": True},
+        "Crystals": {"material": CHIP, "burst": 84, "after": 0.06, "life": (0.4, 0.75), "wide": (3, 8), "tall": (6, 17), "at": f"{OUT} * (60.0 + 400.0 * {ALONG}) + " + effects.on_the_floor("6.0"),
+                     "speed": f"{OUT} * (50.0 + rand(110.0)) + float3(0.0, 0.0, 90.0 + rand(190.0))", "falls": -760, "tilt": 180, "spin": 260, "colour": RIME,
+                     "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
+        "Edge": dust(44, (0.4, 0.65), (44, 76), f"{OUT} * (466.0 + rand(28.0)) + " + effects.on_the_floor("11.0"), f"{OUT} * 12.0", "0.6 * sin({age} * 3.14159)", colour=RIME, after=0.3),
+    },
+    # RIME TAKES HOLD of whoever that or its enchantment's strip slows: a puff of it at the legs, from the side it comes from (-X). For a body 180 cm high.
+    "NS_Death_Rime_On": {
+        "Puff": dust(7, (0.35, 0.6), (28, 48), f"{OUT} * 16.0 + float3(-14.0, 0.0, -66.0 + rand(40.0))", f"{OUT} * 26.0 + float3(30.0, 0.0, 14.0)", "0.55 * (1.0 - {age})", drag=2.2,
+                     colour=RIME),
+        "Crystals": {"material": CHIP, "burst": 14, "life": (0.3, 0.5), "wide": (3, 6), "tall": (6, 14), "at": f"{OUT} * 22.0 + float3(-10.0, 0.0, -76.0 + rand(50.0))",
+                     "speed": f"{OUT} * -22.0 + float3(0.0, 0.0, 26.0 + rand(40.0))", "tilt": 180, "colour": RIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": "0.5 + 0.5 * {age}"},
+    },
+    # WHAT A SKELETAL MAGE THROWS, along X: a splinter of old bone, a hand long, in the breath it was sung out with. One small cold light. In its own space.
+    "NS_Death_Sung_Bone": {
+        "Bone": {"material": CHIP, "rate": 40, "life": (0.05, 0.05), "wide": (6, 6), "tall": (20, 20), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(2.0, 0.0, 0.0)",
+                 "follows": True, "along": True, "size": THICK, "colour": "float3(0.560, 0.460, 0.290)", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.02 * {age}"},
+        "Breath": {"material": BREATH, "rate": 30, "life": (0.16, 0.28), "wide": (12, 20), "tall": (46, 78), "at": f"float3(-14.0, 0.0, 0.0) + {OUT} * 4.0",
+                   "speed": f"float3(-190.0, 0.0, 0.0) + {OUT} * 26.0", "follows": True, "along": True, "size": THICK, "colour": f"{ICE} * 0.35 + 0.16",
+                   "alpha": "0.6 * sin((0.2 + 0.8 * {age}) * 3.14159)", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+        "Light": {"light": 90.0, "rate": 5, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)", "colour": f"{ICE} * 1.1", "follows": True,
+                  "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
+    },
+    # AND THE LINE BETWEEN THE TWO, for its enchantment, 600 cm along X from one to the other and on the floor: mist that creeps, and a crust of rime under it. In
+    # its own space, because the two walk.
+    "NS_Death_Cold_Strip": {
+        "Creeps": {"material": DUSTY, "rate": 26, "life": (1.0, 1.7), "wide": (110, 180), "tall": (38, 62), "at": f"float3({ALONG} * 600.0, (rand(2.0) - 1.0) * 24.0 * {effects.BESIDE}, 0.0) + "
+                   + effects.on_the_floor(f"18.0 / {S}"), "speed": "float3((rand(2.0) - 1.0) * 24.0, 0.0, 0.0)", "follows": True, "size": THICK, "tilt": 8, "colour": MIST,
+                   "alpha": "0.45 * sin({age} * 3.14159)", "grow": "0.7 + 0.4 * {age}"},
+        "Crust": {"material": TORN, "rate": 24, "life": (0.8, 1.3), "wide": (44, 84), "tall": (28, 50), "at": f"float3({ALONG} * 600.0, (rand(2.0) - 1.0) * 30.0 * {effects.BESIDE}, 1.5)",
+                  "floor": True, "follows": True, "size": THICK, "tilt": 180, "colour": RIME, "alpha": "0.85 * sin({age} * 3.14159)", "grow": "0.8 + 0.2 * {age}", "behind": True},
+    },
 }
 
 

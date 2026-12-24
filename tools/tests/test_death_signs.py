@@ -124,7 +124,7 @@ def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake", "NS_Death_Mouth",
                      "NS_Death_Pall", "NS_Death_Device_Holds", "NS_Death_Mist", "NS_Death_Sheds", "NS_Death_Splinter", "NS_Death_Gnaws", "NS_Death_Wisp",
-                     "NS_Death_Flakes", "NS_Death_Flare"}
+                     "NS_Death_Flakes", "NS_Death_Flare", "NS_Death_Sung_Bone", "NS_Death_Cold_Strip"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 

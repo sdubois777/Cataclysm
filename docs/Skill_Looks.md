@@ -999,6 +999,12 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | When you return to your Grave Return's shade, every enemy within 4 meters of where you left is dragged with you and dropped around the shade, inside its arrival burst | looks: a bone hook on a chain runs from you to each enemy you bring, and they are dropped round the bursting grave. |
 | Your Restless Spirits are loosed all at once in a ring around you | looks: the faces rise in one circle around you, look outward and leave together; none clings to your shoulders first. |
 
+### Death Staff
+
+| Enchantment | What it changes |
+|---|---|
+| Your Bone Choir calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds | looks: a low strip of mist and rime lies on the floor from one mage to the other and moves as they move, and rime climbs whoever steps into it. |
+
 ### Death, every weapon's aura
 
 | Enchantment | What it changes |

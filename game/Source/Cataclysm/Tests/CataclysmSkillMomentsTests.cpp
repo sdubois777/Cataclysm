@@ -7,11 +7,14 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -155,6 +158,15 @@ namespace CataclysmSkillMomentsTest
 			}
 			return bMine;
 		}};
+
+	/** What was asked for at this moment of this skill. */
+	TArray<FCataclysmSkillVisuals::FAsked> AskedAt(const FCataclysmSkillVisuals::FScopedTestAnswer& Answer, const TCHAR* Row, EMoment Moment, const TCHAR* Path)
+	{
+		return Answer.Asked.FilterByPredicate([&](const FCataclysmSkillVisuals::FAsked& One)
+		{
+			return One.SkillRow == Row && One.Moment == Moment && One.Path && FString(One.Path).Contains(Path);
+		});
+	}
 
 	void Shows(FCataclysmSkillVisuals::FScopedTestAnswer& Answer, const TCHAR* Row, EMoment Moment)
 	{
@@ -411,6 +423,140 @@ bool FCataclysmMomentOfTheRingTest::RunTest(const FString&)
 			CataclysmTestWorld::RunClock(World, 0.01f);
 		}
 		TestEqual(TEXT("**AND ALL ARE GONE AS THE SHOTS LEAVE**"), Ended, Shots);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMomentOfTheMagesBoltTest,
+	"Cataclysm.SkillMoments.ASkeletalMagesBoltIsASungBoneThatBreaksOnWhatItStrikesAndNoOtherMinionsIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMomentOfTheMagesBoltTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillMomentsTest;
+	const TCHAR* const Choir = TEXT("Death_Staff_Ultimate");
+	for (const TCHAR* const Kind : {TEXT("SkeletalMage"), TEXT("Ballista")})
+	{
+		const bool bMage = FString(Kind) == TEXT("SkeletalMage");
+		const FString Of = FString(TEXT(", ")) + Kind;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		FUser User(World, TEXT("Staff"));
+		ACataclysmMinion* Thrower = User.System ? ACataclysmMinion::Spawn(User.Character, FVector(0.0f, 10.0f * M, 0.0f), 60.0f, /*bBurns=*/false, Kind) : nullptr;
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(8.0f * M, 10.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up") + Of, Thrower && Enemy) || !TestEqual(TEXT("set-up: of its kind") + Of, Thrower->TypeName, FString(Kind)))
+		{
+			return false;
+		}
+		Thrower->AttackChosenByItsBrain(Enemy);
+		const TArray<TWeakObjectPtr<ACataclysmProjectile>> Bolts = Thrower->BoltsOfTheLastShot;
+		if (!TestTrue(TEXT("set-up: it throws") + Of, !Bolts.IsEmpty() && Bolts[0].IsValid()))
+		{
+			return false;
+		}
+		TestEqual(bMage ? TEXT("**ITS BOLT IS A SUNG BONE**") : TEXT("CONTROL: a ballista's is none"), AskedAt(Answer, Choir, EMoment::Flight, TEXT("Sung_Bone")).Num(),
+				  bMage ? 1 : 0);
+		const int32 BurstsBefore = UCataclysmImpactEffect::TimesAsked;
+		for (int32 Step = 0; Step < 600; ++Step)
+		{
+			for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : Bolts)
+			{
+				if (Bolt.IsValid() && !Bolt->bFinished)
+				{
+					Bolt->Step(1.0f / 60.0f);
+				}
+			}
+		}
+		const TArray<FCataclysmSkillVisuals::FAsked> Breaks = AskedAt(Answer, Choir, EMoment::Finish, TEXT("Splinter_Breaks"));
+		TestEqual(bMage ? TEXT("**IT BREAKS WHERE IT STRIKES**") : TEXT("CONTROL: a ballista's does not"), Breaks.Num(), bMage ? 1 : 0);
+		if (bMage && Breaks.Num() == 1)
+		{
+			TestTrue(TEXT("on whom it struck"), Breaks[0].Body.Get() == Enemy);
+			TestTrue(TEXT("onward along its flight"), (Breaks[0].Toward - Breaks[0].At).GetSafeNormal2D().X > 0.95);
+			TestEqual(TEXT("**AND THE BURST OF EVERY BLOW IS NOT DRAWN OVER IT**"), UCataclysmImpactEffect::TimesAsked, BurstsBefore);
+			Thrower->AttackTarget(Enemy);
+			TestTrue(TEXT("CONTROL: a blow of its own without a bolt draws that burst"), UCataclysmImpactEffect::TimesAsked > BurstsBefore);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMomentOfTheJoinedLineTest,
+	"Cataclysm.SkillMoments.AnEnemyIsShownOnceEachTimeItStepsOntoTheLineBetweenTwoMages",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMomentOfTheJoinedLineTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillMomentsTest;
+	const TCHAR* const Row = TEXT("Death_Staff_Ultimate");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	FUser User(World, TEXT("Staff"));
+	const UCataclysmSkillTemplate* Choir = User.System ? User.Learn(Row) : nullptr;
+	const auto MageAt = [&](double Y) { return ACataclysmMinion::Spawn(User.Character, FVector(4.0f * M, Y, 0.0f), 60.0f, /*bBurns=*/false, TEXT("SkeletalMage")); };
+	ACataclysmMinion* One = Choir ? MageAt(-6.0f * M) : nullptr;
+	ACataclysmMinion* Other = Choir ? MageAt(6.0f * M) : nullptr;
+	ACataclysmTether* Line = One && Other ? ACataclysmTether::Join(User.Character, One, Other, 50.0f, 40.0f, 2.0f, Choir) : nullptr;
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(9.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: two mages joined by a line, and an enemy"), Line && Enemy))
+	{
+		return false;
+	}
+	const auto StandsAt = [&](double X)
+	{
+		Enemy->SetActorLocation(FVector(X, 0.0, 0.0), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		Line->Check();
+		return AskedAt(Answer, Row, EMoment::Crossed, TEXT("Rime_On")).Num();
+	};
+	TestEqual(TEXT("CONTROL: nothing beside the line"), StandsAt(9.0 * M), 0);
+	TestEqual(TEXT("**AS IT STEPS ONTO THE LINE**"), StandsAt(4.0 * M), 1);
+	TestEqual(TEXT("set-up: it is slowed there"), Line->LastCheckCrippled, 1);
+	TestEqual(TEXT("**NOT AGAIN WHILE IT STANDS THERE**"), StandsAt(4.0 * M), 1);
+	TestEqual(TEXT("nor as it leaves"), StandsAt(9.0 * M), 1);
+	TestEqual(TEXT("**AND AGAIN AS IT COMES BACK**"), StandsAt(4.0 * M), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMomentOfTheChoirTest,
+	"Cataclysm.SkillMoments.TheSungRingIsAsWideAsItStrikesAtHalfWholeAndDoubleArea",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Bone Choir, with an enemy just inside what it reaches and one just outside. */
+bool FCataclysmMomentOfTheChoirTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillMomentsTest;
+	const TCHAR* const Row = TEXT("Death_Staff_Ultimate");
+	for (const float Percent : {50.0f, 100.0f, 200.0f})
+	{
+		const FString With = FString::Printf(TEXT(", at %.0f percent"), Percent);
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		FUser User(World, TEXT("Staff"));
+		UCataclysmSkillTemplate* Choir = User.System ? User.Learn(Row) : nullptr;
+		if (!TestNotNull(TEXT("set-up: Bone Choir") + With, Choir))
+		{
+			return false;
+		}
+		Wears(User, {{UCataclysmItemModifiers::AreaOfEffectStat, Percent}});
+		const float ReachCm = Choir->ScaledRadiusCm();
+		TestEqual(TEXT("set-up: it reaches as far as the area says") + With, ReachCm, 5.0f * M * Percent / 100.0f, 1.0f);
+		const FVector Aimed(6.0f * M, 0.0f, 0.0f);
+		const AActor* Inside = EnemyAt(World, Aimed + FVector(0.0, ReachCm - 20.0, 0.0));
+		const AActor* Outside = EnemyAt(World, Aimed - FVector(0.0, ReachCm + 2.0 * M, 0.0));
+		TestTrue(TEXT("set-up: used") + With, Inside && Outside && User.UseAimedAt(*Choir, Aimed));
+		CataclysmTestWorld::RunClock(World, 2.0f);
+		const TArray<FCataclysmSkillVisuals::FAsked> Ring = AskedAt(Answer, Row, EMoment::Arrive, TEXT("Choir"));
+		if (TestEqual(TEXT("**ONE RING IS SUNG**") + With, Ring.Num(), 1))
+		{
+			TestEqual(TEXT("**AS WIDE AS IT STRIKES**") + With, Ring[0].DrawnCm, ReachCm, 1.0f);
+			TestTrue(TEXT("where it strikes") + With, FVector::Dist2D(Ring[0].At, Aimed) < 5.0);
+		}
+		const TArray<FCataclysmSkillVisuals::FAsked> Struck = AskedAt(Answer, Row, EMoment::Hit, TEXT("Rime_On"));
+		TestTrue(TEXT("**RIME COMES ON THE ONE INSIDE AND ON NOBODY ELSE**") + With, Struck.Num() == 1 && Struck[0].Body.Get() == Inside);
+		TestEqual(TEXT("**AND TWO MAGES CLIMB OUT**") + With, AskedAt(Answer, Row, EMoment::Rises, TEXT("Death_Earth")).Num(), 2);
 	}
 	return true;
 }

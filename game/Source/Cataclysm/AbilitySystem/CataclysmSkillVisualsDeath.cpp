@@ -897,6 +897,7 @@ TConstArrayView<FCataclysmSkillVisual> CataclysmSkillVisualRows::Death()
 		TArray<FCataclysmSkillVisual> Joined(CataclysmSkillVisualsDeathFile::Effects, UE_ARRAY_COUNT(CataclysmSkillVisualsDeathFile::Effects));
 		Joined.Append(CataclysmDeathLookParts::GreatswordEffects());
 		Joined.Append(CataclysmDeathLookParts::WandEffects());
+		Joined.Append(CataclysmDeathLookParts::StaffEffects());
 		return Joined;
 	}();
 	return All;
@@ -910,6 +911,7 @@ TConstArrayView<FCataclysmDeathLook> CataclysmSkillVisualRows::DeathSigns()
 		TArray<FCataclysmDeathLook> Joined(CataclysmSkillVisualsDeathFile::Signs, UE_ARRAY_COUNT(CataclysmSkillVisualsDeathFile::Signs));
 		Joined.Append(CataclysmDeathLookParts::GreatswordSigns());
 		Joined.Append(CataclysmDeathLookParts::WandSigns());
+		Joined.Append(CataclysmDeathLookParts::StaffSigns());
 		return Joined;
 	}();
 	return All;

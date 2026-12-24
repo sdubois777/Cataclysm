@@ -9,6 +9,7 @@
 #include "CataclysmDeathLooks.generated.h"
 
 class ACataclysmMinion;
+class ACataclysmProjectile;
 
 /**
  * ONE LOOK OF DEATH'S, MADE OF SEVERAL SIGNS: it holds them, does what has to be done again and again while it lasts, and ends all of them
@@ -109,6 +110,13 @@ struct CATACLYSM_API FCataclysmDeathLooks
 	static void ShowAHeldWispFly(AActor& Curser, const FVector& To);
 	/** A soul that found no other host comes back: once it is there its face waits behind the shoulder, until it lodges or its wait is over. */
 	static void SoulComesBackTo(AActor& Thrower, FName SkillRow);
+	/** What a Skeletal Mage throws is a splinter of old bone in a thin breath, WHOEVER RAISED THE MAGE and though the skill is no longer held. Nothing for a
+	 *  bolt of another kind of minion. */
+	static void DressABolt(ACataclysmMinion& Thrower, ACataclysmProjectile& Bolt);
+	/** Whether that minion's bolt shows by itself what it does to whom it strikes, in place of the general burst. */
+	static bool BreaksABolt(const ACataclysmMinion& Thrower);
+	/** It breaks there, and rime sits on whom it slowed. ASKED FOR AFTER THE BLOW, which lays the slow. `Flew` is the way it came. */
+	static void ShowABoltBreak(const ACataclysmMinion& Thrower, const AActor& Struck, const FVector& Flew);
 	/** What `FCataclysmOtherLook::All` lists. */
 	static const FCataclysmOtherLook Look;
 };

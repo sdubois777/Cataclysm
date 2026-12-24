@@ -1,4 +1,4 @@
-"""Death's own clips (`tools/own_movements_death.py` and `own_movements_death_2.py`), on the body of straight limbs that `test_own_movements.py` bends.
+"""Death's own clips (`tools/own_movements_death.py`, `own_movements_death_2.py` and `own_movements_death_3.py`), on the body of straight limbs that `test_own_movements.py` bends.
 
 WHAT HOLDS FOR EVERY CLIP is tested there, Death's included; here stands what only these have to do."""
 from __future__ import annotations
@@ -15,9 +15,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import own_movements as own  # noqa: E402
 import own_movements_death as death  # noqa: E402
 import own_movements_death_2 as second_file  # noqa: E402
+import own_movements_death_3 as third_file  # noqa: E402
 from test_own_movements import BLADE, body  # noqa: E402
 
-CLIPS = {**death.CLIPS, **second_file.CLIPS}
+CLIPS = {**death.CLIPS, **second_file.CLIPS, **third_file.CLIPS}
 
 
 def frames(name):
@@ -87,6 +88,13 @@ def test_requiem_sings_with_the_head_back_and_then_sinks():
     keys, strike = CLIPS["PM_Own_Wand_Requiem"]["keys"], CLIPS["PM_Own_Wand_Requiem"]["strike"]
     assert own.between(keys, "lean", strike) < -20.0 and own.between(keys, "lean", strike - 0.2) > 0.0
     assert own.between(keys, "pelvis", 1.5)[2] < -45.0
+
+
+def test_bone_choir_is_bowed_at_its_burst_and_sings_with_the_head_back_as_the_mages_rise():
+    keys, strike = CLIPS["PM_Own_Staff_Choir"]["keys"], CLIPS["PM_Own_Staff_Choir"]["strike"]
+    assert own.between(keys, "lean", strike) > 28.0 and own.between(keys, "lean", strike + 0.6) < -12.0
+    rest, bowed, sings = (own.between(keys, "hand_l" if side == "l" else "hand_r", second)[2] for side, second in (("r", 0.0), ("r", strike), ("l", strike + 0.6)))
+    assert bowed < rest and sings > 165.0
 
 
 @pytest.mark.parametrize("name", [name for name in CLIPS if "_Axe_" in name and name != "PM_Own_Axe_Shake"])

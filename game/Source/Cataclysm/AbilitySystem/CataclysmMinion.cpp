@@ -3598,6 +3598,8 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 			Bolt->CarriesAMachinesBlow(this, AimedAt, Figures, Factor);
 			Bolt->JoinsAUse(Shot, Number);
 			BoltsOfTheLastShot.Add(Bolt);
+			// DRESSED FIRST, so that what it wears begins at the body's hand or mouth with the rest of the shot.
+			FCataclysmDeathLooks::DressABolt(*this, *Bolt);
 			UCataclysmMinionBodyComponent::Throws(*this, *Bolt);
 		}
 		return Bolt;
