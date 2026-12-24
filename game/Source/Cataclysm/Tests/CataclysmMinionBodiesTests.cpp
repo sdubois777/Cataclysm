@@ -1806,10 +1806,11 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 		}
 		return Pair;
 	};
-	const FSummon Limited = Summon(TEXT("BarrowGuard"), -60.0f);
-	const FSummon Standing = Summon(TEXT("BarrowGuard"), -30.0f);
-	const FSummon Machine = Summon(TEXT("Ballista"), 30.0f);
-	const FSummon Imp = Summon(TEXT("Imp"), 60.0f);
+	// ALL WITHIN 20 METRES OF THE PLAYER: one further away walks back and does not fight (`ACataclysmMinion`'s leash).
+	const FSummon Limited = Summon(TEXT("BarrowGuard"), -12.0f);
+	const FSummon Standing = Summon(TEXT("BarrowGuard"), -6.0f);
+	const FSummon Machine = Summon(TEXT("Ballista"), 6.0f);
+	const FSummon Imp = Summon(TEXT("Imp"), 12.0f);
 	for (const FSummon& Each : {Limited, Standing, Machine, Imp})
 	{
 		if (!TestTrue(TEXT("set-up: a summon and its enemy"), Each.Made && Each.Enemy))
@@ -1845,7 +1846,7 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 	TestEqual(TEXT("the one that stands for good still does"), Standing.Made->GetLifeSpan(), 0.0f, 0.001f);
 
 	// A RULE'S HUSK IS UP SOONER, and its life is longer by that alone.
-	const FSummon Husk = Summon(TEXT("Husk"), 90.0f);
+	const FSummon Husk = Summon(TEXT("Husk"), 17.0f);
 	if (!TestNotNull(TEXT("set-up: a husk"), Husk.Made))
 	{
 		return false;
@@ -1857,7 +1858,7 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 	TestEqual(TEXT("**AND ACTS WHEN THAT IS OVER**"), Husk.Made->ActsFromSeconds() - static_cast<float>(Here.World->GetTimeSeconds()), Raised, 0.001f);
 
 	// ONE SENT TO CHARGE AS IT RISES IS UP AT ONCE, as Barrow Guard's enchantment says.
-	const FSummon Charges = Summon(TEXT("BarrowGuard"), 120.0f);
+	const FSummon Charges = Summon(TEXT("BarrowGuard"), -17.0f);
 	Charges.Made->BeginMinionCharge(Charges.Made->GetActorLocation() + FVector(5.0f * M, 0.0f, 0.0f), 800.0f,
 									ECataclysmMinionChargeLays::TheSummonsEffects, /*bThroughBodies=*/true);
 	TestFalse(TEXT("**A GUARD THAT CHARGES AS IT RISES IS UP**"), Charges.Made->IsStillRising());
