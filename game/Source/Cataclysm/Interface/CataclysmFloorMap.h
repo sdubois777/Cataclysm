@@ -365,6 +365,13 @@ public:
 	/** Where Supply Lines' wagon is, seen or not, from the moment the floor begins and until it is destroyed. */
 	static bool SupplyWagonToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition);
 
+	/** The way the wagon has yet to roll, in cell coordinates, over floor nobody has seen too. Empty when it goes nowhere. */
+	static TArray<FVector2D> SupplyWagonWayToMark(const ACataclysmDungeonGameMode& Mode);
+	static constexpr float SupplyWagonWayPxAt1080 = 2.0f;
+
+	/** Cuts a line to the part of it inside the map's square; false when none of it is. */
+	static bool ClipLineToArea(FVector2D& From, FVector2D& To, const FCataclysmFloorMapLayout& Layout);
+
 	/** A wagon's outline as pairs of ends: its box, `SizePx` long and half as high, and a square wheel under each end. */
 	static void WagonEnds(const FVector2D& Centre, float SizePx, FVector2D OutEnds[24]);
 

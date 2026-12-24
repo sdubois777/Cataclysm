@@ -68,15 +68,12 @@ namespace
 	}
 }
 
-TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From)
+namespace
 {
-	TArray<FVector2D> Out;
-	if (!Plan.IsFloor(From) || !Plan.IsFloor(Plan.Exit))
-	{
-		return Out;
-	}
-
-	// THE SHORTEST WAY OVER THE OPEN CORNERS, in eight directions, searched from the way out.
+/** The shortest way from `From` to `Plan`'s exit over the corners that are open in `Open`. Empty when they do not lead there. */
+TArray<FVector2D> FloorWayOverCorners(const FCataclysmFloorPlan& Plan, const FCataclysmFloorPlan& Open, FIntPoint From)
+{
+	// IN EIGHT DIRECTIONS, searched from the way out.
 	struct FReached
 	{
 		float Cost = 0.0f;
@@ -91,7 +88,7 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 	for (const FIntPoint& Around : FloorWayCornersOfACell)
 	{
 		const FIntPoint Corner = Plan.Exit + Around;
-		if (FloorWayCornerOpen(Plan, Corner))
+		if (Open.IsFloor(Corner))
 		{
 			Cost[Plan.IndexOf(Corner)] = 0.0f;
 			Heap.HeapPush({0.0f, Plan.IndexOf(Corner)});
@@ -111,10 +108,9 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 			for (int32 X = -1; X <= 1; ++X)
 			{
 				const FIntPoint There = Here + FIntPoint(X, Y);
-				if ((X == 0 && Y == 0) || !FloorWayCornerOpen(Plan, There)
+				if ((X == 0 && Y == 0) || !Open.IsFloor(There)
 					|| (X != 0 && Y != 0
-						&& (!FloorWayCornerOpen(Plan, Here + FIntPoint(X, 0))
-							|| !FloorWayCornerOpen(Plan, Here + FIntPoint(0, Y)))))
+						&& (!Open.IsFloor(Here + FIntPoint(X, 0)) || !Open.IsFloor(Here + FIntPoint(0, Y)))))
 				{
 					continue;
 				}
@@ -134,45 +130,30 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 	for (const FIntPoint& Around : FloorWayCornersOfACell)
 	{
 		const FIntPoint Corner = From + Around;
-		if (FloorWayCornerOpen(Plan, Corner)
+		if (Open.IsFloor(Corner)
 			&& Cost[Plan.IndexOf(Corner)] < (At == INDEX_NONE ? TNumericLimits<float>::Max() : Cost[At]))
 		{
 			At = Plan.IndexOf(Corner);
 		}
 	}
 
-	if (At == INDEX_NONE)
-	{
-		// NO WAY TWO CELLS WIDE: from cell to cell, along the shortest walk.
-		const TArray<int32> Left = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
-		FIntPoint Here = From;
-		if (Left[Plan.IndexOf(Here)] == INDEX_NONE)
-		{
-			return Out;
-		}
-		Out.Add(FVector2D(Here));
-		while (Here != Plan.Exit)
-		{
-			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
-			{
-				if (Plan.IsFloor(Here + Step) && Left[Plan.IndexOf(Here + Step)] == Left[Plan.IndexOf(Here)] - 1)
-				{
-					Here += Step;
-					break;
-				}
-			}
-			Out.Add(FVector2D(Here));
-		}
-		return Out;
-	}
-
+	// THE START MAY BE CUT OFF: its cost is then still the largest there is, and there is no corner to begin with.
 	TArray<FVector2D> Corners;
 	for (; At != INDEX_NONE; At = Next[At])
 	{
 		Corners.Add(FVector2D(Plan.CellAt(At)) + FVector2D(0.5, 0.5));
 	}
+	return Corners;
+}
 
-	// AND STRAIGHT ACROSS OPEN GROUND: from each point to the last one it has a clear way to.
+/** `Corners` made straight across open ground, from each point to the last one it has a clear way to, and on to the exit. */
+TArray<FVector2D> FloorWayMadeStraight(const FCataclysmFloorPlan& Plan, const TArray<FVector2D>& Corners)
+{
+	TArray<FVector2D> Out;
+	if (Corners.IsEmpty())
+	{
+		return Out;
+	}
 	Out.Add(Corners[0]);
 	for (int32 Here = 0; Here < Corners.Num() - 1;)
 	{
@@ -185,6 +166,261 @@ TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan,
 		Here = Far;
 	}
 	Out.Add(FVector2D(Plan.Exit));
+	return Out;
+}
+
+/** The cells that are closed round a place of a way, two to each side of it, and how far apart those places are. */
+constexpr int32 FloorWayClosedEachSide = 2;
+constexpr double FloorWayCloseEvery = 4.0;
+
+/** Nothing is closed within three cells of either end. */
+constexpr int32 FloorWayFromAnEnd = FloorWayClosedEachSide + 3;
+
+/** No more ways than this are searched for on one floor. */
+constexpr int32 FloorWayMostSearches = 80;
+
+/** The place `Along` cells of a way in cell coordinates. */
+FVector2D FloorWayPlaceAt(const TArray<FVector2D>& Way, double Along)
+{
+	for (int32 Index = 1; Index < Way.Num(); ++Index)
+	{
+		const double Leg = FVector2D::Distance(Way[Index - 1], Way[Index]);
+		if (Along <= Leg)
+		{
+			return Leg > 0.0 ? FMath::Lerp(Way[Index - 1], Way[Index], FMath::Max(0.0, Along) / Leg) : Way[Index];
+		}
+		Along -= Leg;
+	}
+	return Way.IsEmpty() ? FVector2D::ZeroVector : Way.Last();
+}
+
+/** A place of every cell's length of a way, both ends among them. */
+TArray<FVector2D> FloorWayPlacesOf(const TArray<FVector2D>& Way)
+{
+	TArray<FVector2D> Out;
+	double Next = 0.0;
+	double Before = 0.0;
+	for (int32 Index = 1; Index < Way.Num(); ++Index)
+	{
+		const double Leg = FVector2D::Distance(Way[Index - 1], Way[Index]);
+		for (; Leg > 0.0 && Next <= Before + Leg; Next += 1.0)
+		{
+			Out.Add(FMath::Lerp(Way[Index - 1], Way[Index], (Next - Before) / Leg));
+		}
+		Before += Leg;
+	}
+	if (!Way.IsEmpty())
+	{
+		Out.Add(Way.Last());
+	}
+	return Out;
+}
+
+double FloorWayDistanceTo(const TArray<FVector2D>& Way, const FVector2D& Place)
+{
+	double Nearest = Way.IsEmpty() ? TNumericLimits<double>::Max() : FVector2D::Distance(Way[0], Place);
+	for (int32 Index = 1; Index < Way.Num(); ++Index)
+	{
+		Nearest = FMath::Min(Nearest, FVector2D::Distance(FMath::ClosestPointOnSegment2D(Place, Way[Index - 1], Way[Index]), Place));
+	}
+	return Nearest;
+}
+}
+
+TArray<FVector2D> FCataclysmFloorWay::ToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From)
+{
+	TArray<FVector2D> Out;
+	if (!Plan.IsFloor(From) || !Plan.IsFloor(Plan.Exit))
+	{
+		return Out;
+	}
+	Out = FloorWayMadeStraight(Plan, FloorWayOverCorners(Plan, FloorWayOpenCorners(Plan), From));
+	if (!Out.IsEmpty())
+	{
+		return Out;
+	}
+
+	// NO WAY TWO CELLS WIDE: from cell to cell, along the shortest walk.
+	const TArray<int32> Left = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
+	FIntPoint Here = From;
+	if (Left[Plan.IndexOf(Here)] == INDEX_NONE)
+	{
+		return Out;
+	}
+	Out.Add(FVector2D(Here));
+	while (Here != Plan.Exit)
+	{
+		for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+		{
+			if (Plan.IsFloor(Here + Step) && Left[Plan.IndexOf(Here + Step)] == Left[Plan.IndexOf(Here)] - 1)
+			{
+				Here += Step;
+				break;
+			}
+		}
+		Out.Add(FVector2D(Here));
+	}
+	return Out;
+}
+
+double FCataclysmFloorWay::LengthOf(const TArray<FVector2D>& Way)
+{
+	double Length = 0.0;
+	for (int32 Index = 1; Index < Way.Num(); ++Index)
+	{
+		Length += FVector2D::Distance(Way[Index - 1], Way[Index]);
+	}
+	return Length;
+}
+
+bool FCataclysmFloorWay::AreDifferentWays(const TArray<FVector2D>& One, const TArray<FVector2D>& Other)
+{
+	const bool bOneIsLonger = LengthOf(One) >= LengthOf(Other);
+	const TArray<FVector2D>& Shorter = bOneIsLonger ? Other : One;
+	const TArray<FVector2D> Places = FloorWayPlacesOf(bOneIsLonger ? One : Other);
+	int32 Apart = 0;
+	for (const FVector2D& Place : Places)
+	{
+		Apart += FloorWayDistanceTo(Shorter, Place) > DiffersBeyondCells ? 1 : 0;
+	}
+	return !Places.IsEmpty() && Apart >= DiffersByShare * Places.Num();
+}
+
+bool FCataclysmFloorWay::PassesAPlaceTwice(const TArray<FVector2D>& Way)
+{
+	constexpr int32 LaterByCells = 8;
+	constexpr double WithinCells = 1.5;
+	const TArray<FVector2D> Places = FloorWayPlacesOf(Way);
+	for (int32 Early = 0; Early < Places.Num(); ++Early)
+	{
+		for (int32 Late = Early + LaterByCells; Late < Places.Num(); ++Late)
+		{
+			if (FVector2D::DistSquared(Places[Early], Places[Late]) < FMath::Square(WithinCells))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From)
+{
+	TArray<FCataclysmWayFound> Out;
+	const TArray<FVector2D> Shortest = ToTheExit(Plan, From);
+	if (Shortest.IsEmpty())
+	{
+		return Out;
+	}
+	const double Least = LengthOf(Shortest);
+	Out.Add({ECataclysmWayLength::Shortest, Shortest, Least});
+	const FCataclysmFloorPlan Open = FloorWayOpenCorners(Plan);
+	if (FloorWayOverCorners(Plan, Open, From).IsEmpty())
+	{
+		return Out; // Not two cells wide, and no other is looked for.
+	}
+
+	// EVERY OTHER WAY IS THE SHORTEST OF THE SAME FLOOR WITH A FEW SQUARES CLOSED, so that none runs into a dead end or turns
+	// for nothing: first with one square on the shortest way, then with one more on each way that this gave.
+	struct FOther
+	{
+		TArray<FVector2D> Points;
+		double Length = 0.0;
+		TArray<FIntPoint> Closed;
+	};
+	TArray<FOther> Others;
+	TArray<TArray<FVector2D>> Looked;
+	int32 Searches = 0;
+	const auto SearchRound = [&](const TArray<FVector2D>& Way, const TArray<FIntPoint>& ClosedAlready)
+	{
+		const double Length = LengthOf(Way);
+		for (double Along = FloorWayCloseEvery; Along < Length && Searches < FloorWayMostSearches; Along += FloorWayCloseEvery)
+		{
+			const FVector2D Place = FloorWayPlaceAt(Way, Along);
+			const FIntPoint Middle(FMath::RoundToInt32(Place.X), FMath::RoundToInt32(Place.Y));
+			const auto IsNear = [&Middle](const FIntPoint& End)
+			{
+				return FMath::Max(FMath::Abs(Middle.X - End.X), FMath::Abs(Middle.Y - End.Y)) < FloorWayFromAnEnd;
+			};
+			// NOR AT THE ROOM OF THE BOSS, which has one doorway.
+			if (IsNear(From) || IsNear(Plan.Exit) || Plan.IsInBossRoomOrItsWall(Middle))
+			{
+				continue;
+			}
+			FOther One;
+			One.Closed = ClosedAlready;
+			One.Closed.Add(Middle);
+			FCataclysmFloorPlan Left = Open;
+			for (const FIntPoint& Square : One.Closed)
+			{
+				// A CORNER LIES BETWEEN ITS CELL AND THE NEXT ONE, so the corners of the cell before the square go too.
+				for (int32 Y = -FloorWayClosedEachSide - 1; Y <= FloorWayClosedEachSide; ++Y)
+				{
+					for (int32 X = -FloorWayClosedEachSide - 1; X <= FloorWayClosedEachSide; ++X)
+					{
+						Left.Fill(Square + FIntPoint(X, Y));
+					}
+				}
+			}
+			++Searches;
+			// MADE STRAIGHT LAST, because that costs more than the search: not a way already looked at, nor one that is the
+			// shortest with a swerve in it.
+			const TArray<FVector2D> Corners = FloorWayOverCorners(Plan, Left, From);
+			if (Corners.IsEmpty() || Looked.Contains(Corners))
+			{
+				continue;
+			}
+			Looked.Add(Corners);
+			if (!AreDifferentWays(Corners, Shortest))
+			{
+				continue;
+			}
+			One.Points = FloorWayMadeStraight(Plan, Corners);
+			One.Length = LengthOf(One.Points);
+			if (One.Length <= LongestIsAtMost * Least && AreDifferentWays(One.Points, Shortest)
+				&& !PassesAPlaceTwice(One.Points))
+			{
+				Others.Add(MoveTemp(One));
+			}
+		}
+	};
+	SearchRound(Shortest, {});
+	const auto LongestFirst = [](const FOther& A, const FOther& B) { return A.Length > B.Length; };
+	Others.StableSort(LongestFirst);
+	TArray<FOther> Seeds;
+	for (const FOther& One : Others)
+	{
+		if (!Seeds.ContainsByPredicate([&One](const FOther& Seed) { return !AreDifferentWays(One.Points, Seed.Points); }))
+		{
+			Seeds.Add(One);
+		}
+	}
+	for (const FOther& Seed : Seeds)
+	{
+		SearchRound(Seed.Points, Seed.Closed);
+	}
+	if (Others.IsEmpty())
+	{
+		return Out;
+	}
+	Others.StableSort(LongestFirst);
+	const FOther& Longest = Others[0];
+
+	const double Middle = (Least + Longest.Length) * 0.5;
+	const FOther* Between = nullptr;
+	for (const FOther& One : Others)
+	{
+		if ((!Between || FMath::Abs(One.Length - Middle) < FMath::Abs(Between->Length - Middle))
+			&& AreDifferentWays(One.Points, Longest.Points))
+		{
+			Between = &One;
+		}
+	}
+	if (Between)
+	{
+		Out.Add({ECataclysmWayLength::Middle, Between->Points, Between->Length});
+	}
+	Out.Add({ECataclysmWayLength::Longest, Longest.Points, Longest.Length});
 	return Out;
 }
 
@@ -286,6 +522,23 @@ float FCataclysmFloorWay::NearestCm(const FVector& Where, float FromCm) const
 		}
 	}
 	return static_cast<float>(Nearest);
+}
+
+TArray<FVector> FCataclysmFloorWay::PointsFrom(float FromCm) const
+{
+	TArray<FVector> Out;
+	if (!Points.IsEmpty())
+	{
+		Out.Add(At(FromCm));
+	}
+	for (int32 Index = 0; Index < Points.Num(); ++Index)
+	{
+		if (Along[Index] > FromCm)
+		{
+			Out.Add(Points[Index]);
+		}
+	}
+	return Out;
 }
 
 void FCataclysmFloorWay::AddCellsAt(float AlongCm, TSet<FIntPoint>& Out) const

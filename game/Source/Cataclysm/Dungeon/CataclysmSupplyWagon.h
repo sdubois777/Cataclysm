@@ -169,6 +169,9 @@ public:
 	/** The cells it has yet to roll over. For obstacles a rule puts on the floor. */
 	TSet<FIntPoint> CellsStillToRoll() const;
 
+	/** Where it is and every point it still turns at on its way; none when it goes nowhere. The floor map's line. */
+	TArray<FVector> WayYetToRoll() const { return HasAWayToGo() ? Way.PointsFrom(Along) : TArray<FVector>(); }
+
 	/** How near `Where` comes to the way it has yet to roll; the largest float when it goes nowhere. For solid things. */
 	float NearestToItsWayCm(const FVector& Where) const;
 

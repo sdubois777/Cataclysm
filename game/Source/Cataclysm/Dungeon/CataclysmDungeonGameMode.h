@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmFloorWay.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmHollowSeals.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
@@ -4595,6 +4596,16 @@ public:
 	class ACataclysmSupplyWagon* SupplyWagonNow() const;
 
 	/**
+	 * Supply Lines: which of a floor's `Ways` ways its wagon takes, each with the same chance, by the floor's seed: a load
+	 * finds the same one and the save needs no field for it.
+	 */
+	static int32 SupplyWagonWayIndex(int32 FloorSeed, int32 Ways);
+	static constexpr int32 SupplyWagonWaySalt = 0x77617933;
+
+	/** Whether that is the shortest way of this floor, the middle one or the longest. */
+	ECataclysmWayLength SupplyWagonWayNow() const { return SupplyWagonWay; }
+
+	/**
 	 * Whether this floor's things are being placed and Funereal Procession or Supply Lines will plan its way round them: a
 	 * thing then leaves the wide ways as they are (`FCataclysmFloorWay::StaysWide`).
 	 */
@@ -7889,6 +7900,9 @@ private:
 	bool bSupplyWagonLossTold = false;
 	FTimerHandle SupplyWagonLossTimer;
 	int32 SupplyWagonPanelKey = -1;
+
+	/** Supply Lines: which of this floor's ways the wagon takes. */
+	ECataclysmWayLength SupplyWagonWay = ECataclysmWayLength::Shortest;
 
 	/**
 	 * Blood Debt: the kills paid in this dungeon, and the blessings and curse last written on the player. Issues
