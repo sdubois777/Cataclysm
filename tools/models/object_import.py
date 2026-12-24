@@ -6,8 +6,8 @@
 `--allow-rendering` is required: without a renderer Unreal 5.9 compiles no material here. Every thing whose files lie in the folder comes in,
 into the names that `CataclysmPlacedThingRows.cpp` and `CataclysmSupplyWagonLook.cpp` ask for: `/Game/Models/<Cataclysm>Things/SM_<file>`.
 
-IT NEVER WRITES OVER A MODEL. Over a model that exists Unreal 5.9 uses its newer importer, which drops the settings below. So when one is there
-already, nothing is made and the message names it: MOVE ITS .uasset AWAY FIRST, and those of the pictures and materials too if they are to change.
+IT NEVER WRITES OVER A MODEL. Over one that exists Unreal 5.9 can take its newer importer, which drops the settings below; `run_editor_python.py`
+switches that off (`OLDER_FBX_IMPORTER`), and `model` refuses what the newer one made. When a model is there already, nothing is made and the message names it: MOVE ITS .uasset AWAY FIRST, and those of the pictures and materials too if they are to change.
 Pictures and materials that exist are used as they are, so a further thing comes in alone. Nothing here comes from an art pack.
 
 THE CORNERS' COLOUR, as `object_models.wears` shows it in Blender: red, how far cloth swings, and on Demonic stone how much old blood is on it;
