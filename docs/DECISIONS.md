@@ -2,6 +2,21 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The crossbows are held at the trigger, the shield on the arm and the spear along its shaft (#1131)
+
+**SAID FIRST.** Nobody has played it. It was judged from pictures of the character standing and running, not attacking, and the Two-Handed Crossbow was not
+photographed at its size of 1.75.
+
+The owner: "my character holds the 1h crossbow by the neck instead of correctly by the handle. The crossbow should probably also be smaller".
+
+- **Both crossbows** are held at the trigger and point where a blade points, with the bow level. They lay across the hand.
+- **The one-handed Crossbow is drawn at 0.6 of its mesh**, 53 cm wide instead of 89. That size is a judgement. The Two-Handed Crossbow keeps the owner's 1.75.
+- **The shield** turns its outer face away from the body, with the arm behind it. It lay flat in the hand.
+- **The spear** is held 90 cm from its end instead of at the very end.
+- **The axe, the greataxe and the staff** were looked at and stay as they were; so do our own wand and whip, which are in the game's files now.
+
+---
+
 ## 2026-12-23 — What a rule sets down on a floor cannot be taken
 
 **SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.

@@ -19,6 +19,8 @@ WHAT IT WRITES:
   Their words stay.
 - WEAPON SKILLS, the words of Grapple, which name the strike on its way.
 - DUNGEON MODIFIERS, the words of The Reaper: his scythe is raised over a marked half circle before each blow.
+- WEAPON MESHES, how the crossbows, the shield and the spear lie in the hand, and the size of the Crossbow (issue #1131), chosen
+  from the pictures of `tools/weapon_grip_pictures.py`. The Two-Handed Crossbow keeps the owner's size of 1.75.
 
 Cells are found by what they hold, never by position. It refuses a cell that holds neither the old nor the new, reads the file
 back and refuses if any other cell changed. Run on a workbook that already holds the edit, it finds nothing to write.
@@ -85,6 +87,14 @@ CELLS = (
      "The embodiment of death slowly stalks the player. If they are hit by his scythe, they instantly die.",
      "The embodiment of death slowly stalks the player, raising his scythe over a marked half circle before each blow. If "
      "they are hit by his scythe, they instantly die."),
+    *(("Weapon Meshes", "Base Name", base, column, before, after) for base, column, before, after in (
+        ("Crossbow", "Scale", 1, 0.6), ("Crossbow", "Grip X", 0, 18),
+        ("Crossbow", "Grip Pitch", 0, -90), ("Crossbow", "Grip Yaw", 0, -90),
+        ("Two-Handed Crossbow", "Grip X", 0, 18),
+        ("Two-Handed Crossbow", "Grip Pitch", 0, -90), ("Two-Handed Crossbow", "Grip Yaw", 0, -90),
+        ("Shield", "Grip X", 0, -8), ("Shield", "Grip Y", 0, -4), ("Shield", "Grip Z", 0, -8),
+        ("Shield", "Grip Pitch", 0, -45.8), ("Shield", "Grip Yaw", 0, -163.4), ("Shield", "Grip Roll", 0, 82.3),
+        ("Spear", "Grip Z", 0, 90))),
 )
 
 
