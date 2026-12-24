@@ -158,6 +158,19 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	float AuraReserves = 0.0f;
 
 	/**
+	 * Whether this box's skill is an aura, or a buff held as one, that is ON. Its box then has a border and a glow
+	 * (`UCataclysmSkillBar::AuraBorderFor`). The owner, 2026-12-24: "Aura should have a border or something that shows when
+	 * they're active as well." Of the skill and not of the key, so it goes with the skill to another key. False for every
+	 * other skill, a buff that runs for its time included.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	bool bAuraOn = false;
+
+	/** The colour of that border: `UCataclysmSkillBar::AuraBorderColour` of the skill's damage type. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	FLinearColor AuraColour = FLinearColor::White;
+
+	/**
 	 * Whether a press of this box places a gadget, so the gadget rule applies (V5g, 2026-11-25): a skill gadget's slot,
 	 * or a War deployable whose set holds a gadget. The pop-up then says the rule (`UCataclysmSkillBar::GadgetPressRule`).
 	 */
@@ -313,6 +326,13 @@ struct CATACLYSM_API FCataclysmSkillBoxText
 	FCataclysmPlacedText Level;
 	FCataclysmPlacedText Uses;
 	TArray<FCataclysmPlacedText> Name;
+};
+
+/** One strip of the border or the glow of an aura's box, and how strong it is drawn. See `UCataclysmSkillBar::AuraBorderFor`. */
+struct CATACLYSM_API FCataclysmBoxGlowPart
+{
+	FBox2D Where = FBox2D(ForceInit);
+	float Strength = 0.0f;
 };
 
 /**
@@ -895,6 +915,26 @@ public:
 	 * pop-up says. So it covers neither the key, nor the seconds left, nor the uses held.
 	 */
 	static FCataclysmSkillBoxLock LockFor(const FVector2D& Origin, float Scale = 1.0f);
+
+	/** The border round the box of an aura that is on, just outside its picture, and the glow from its edge inward. */
+	static constexpr float AuraBorderPx = 3.0f;
+	static constexpr float AuraGlowPx = 6.0f;
+	/** The dark line outside that border, which parts it from a light floor. With it two such boxes side by side just touch. */
+	static constexpr float AuraEdgePx = 1.0f;
+	/** The border and its glow go slowly between these shares of their strength, once there and back in this many seconds. */
+	static constexpr float AuraBreathLeast = 0.75f;
+	static constexpr float AuraBreathSeconds = 2.0f;
+	/** The least light the border's colour has, of white's 1, so that a dark damage type's is seen on every floor. */
+	static constexpr float AuraColourLeastLight = 0.5f;
+
+	/** Four strips closed round the box at `Origin` and then six rings of four, weaker inward. No two cover one another. */
+	static TArray<FCataclysmBoxGlowPart> AuraBorderFor(const FVector2D& Origin, float Scale, double Seconds);
+
+	/** The share of its strength the border has at `Seconds`. */
+	static float AuraBreathAt(double Seconds);
+
+	/** `Primary` with white mixed in until it has `AuraColourLeastLight`. */
+	static FLinearColor AuraBorderColour(const FLinearColor& Primary);
 
 	/** Everything written on and under the box at `Origin`, on a bar drawn at `Scale`. */
 	static FCataclysmSkillBoxText BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,

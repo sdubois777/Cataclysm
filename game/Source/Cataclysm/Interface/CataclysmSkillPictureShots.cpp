@@ -23,6 +23,7 @@
 #include "Items/CataclysmItem.h"
 #include "Misc/OutputDevice.h"
 #include "Misc/Paths.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "Player/CataclysmGameUserSettings.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
@@ -32,11 +33,12 @@
 /**
  * `Cataclysm.SkillPictureShots <folder> <damage type>_<weapon type>`: DEVELOPMENT ONLY, never in a shipped build. 2026-12-24:
  * photographs the skill bar and the skills page with nobody at the keyboard, and quits the game. It puts that weapon into the
- * hand, then captures the whole screen at the interface sizes 100% and 150%: the bar with every skill ready, the skills page,
- * the bar without mana, and the bar with every skill locked. The files are `<what>_<size>.png` in the folder.
+ * hand, then captures the whole screen at the interface sizes 100% and 150%: the bar with every skill ready, the same with the
+ * weapon's aura switched on, the skills page, the bar without mana, and the bar with every skill locked. The files are
+ * `<what>_<size>.png` in the folder, and beside the first two `<what>_<size>.csv`, what 100 frames of each cost.
  *
  * EACH CAPTURE WRITES A "SKILL PICTURE SHOT" LINE with what the bar's own reading said in that frame: how many boxes hold a
- * skill, how many of their pictures are there, how many are locked and how many cannot be paid. So a capture can be checked
+ * skill, how many of their pictures are there, how many are locked, how many cannot be paid and how many auras are on. So a capture can be checked
  * against what the code says it shows. It has no automated test: it is a camera, and its captures are its check. IT CHANGES
  * THE CHARACTER, so use it in `L_Sandbox`, which saves nothing. The interface size is not written to the settings file.
  */
@@ -44,12 +46,13 @@ namespace CataclysmSkillPictureShots
 {
 	/** Real seconds: until the first capture, for the weapon's files and the shaders; between two; from a change to its capture. */
 	constexpr float Before = 20.0f;
-	constexpr float Between = 4.0f;
+	constexpr float Between = 6.0f;
 	constexpr float Settling = 2.5f;
 
 	enum class EWhat : uint8
 	{
 		Ready,
+		AuraOn,
 		Page,
 		NoMana,
 		Locked
@@ -60,6 +63,7 @@ namespace CataclysmSkillPictureShots
 		switch (What)
 		{
 		case EWhat::Ready: return TEXT("bar_ready");
+		case EWhat::AuraOn: return TEXT("bar_aura_on");
 		case EWhat::Page: return TEXT("page");
 		case EWhat::NoMana: return TEXT("bar_no_mana");
 		default: return TEXT("bar_locked");
@@ -102,6 +106,15 @@ namespace CataclysmSkillPictureShots
 		Abilities.SetStatInputs(MoveTemp(Stats));
 	}
 
+	/** A press of the Aura key, as the key makes it. */
+	void PressTheAura(UCataclysmAbilitySystemComponent& Abilities)
+	{
+		const FGameplayTag Key = CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Aura);
+		Abilities.AbilityInputTagPressed(Key);
+		Abilities.ProcessAbilityInput();
+		Abilities.AbilityInputTagReleased(Key);
+	}
+
 	void SetSize(int32 Percent)
 	{
 		if (UCataclysmGameUserSettings* Settings = UCataclysmGameUserSettings::Get())
@@ -135,12 +148,14 @@ namespace CataclysmSkillPictureShots
 		int32 Pictures = 0;
 		int32 Locked = 0;
 		int32 Unpaid = 0;
+		int32 AurasOn = 0;
 		for (const FCataclysmSkillBarSlot& Box : UCataclysmSkillBar::Read(Controller->GetPawn(), /*bWithThePopupsFacts=*/false))
 		{
 			Skills += Box.bFilled ? 1 : 0;
 			Pictures += IsHere(Box.PicturePath) ? 1 : 0;
 			Locked += Box.bLocked ? 1 : 0;
 			Unpaid += Box.bFilled && !Box.bAffordable ? 1 : 0;
+			AurasOn += Box.bAuraOn ? 1 : 0;
 		}
 		int32 Buttons = 0;
 		int32 ButtonPictures = 0;
@@ -156,8 +171,16 @@ namespace CataclysmSkillPictureShots
 											  /*bInShowUI=*/true, /*bAddFilenameSuffix=*/false);
 		UE_LOG(LogCataclysm, Log,
 			   TEXT("SKILL PICTURE SHOT %s %d: %d skills on the bar, %d with their picture, %d locked, %d not to be paid; "
-					"%d buttons that ask for a picture, %d have it"),
-			   Name(What), Percent, Skills, Pictures, Locked, Unpaid, Buttons, ButtonPictures);
+					"%d buttons that ask for a picture, %d have it; %d auras on"),
+			   Name(What), Percent, Skills, Pictures, Locked, Unpaid, Buttons, ButtonPictures, AurasOn);
+#if CSV_PROFILER
+		// WHAT THE BAR COSTS WITH AND WITHOUT AN AURA'S BORDER, half a second later, when the picture is written.
+		if (What == EWhat::Ready || What == EWhat::AuraOn)
+		{
+			const FString File = FString::Printf(TEXT("%s_%d.csv"), Name(What), Percent);
+			After(0.5f, [Folder, File]() { FCsvProfiler::Get()->BeginCapture(/*InNumFramesToCapture=*/100, Folder, File); });
+		}
+#endif
 	}
 
 	/** Puts the weapon into the hand. False, with a line in the log, when it cannot. */
@@ -199,7 +222,7 @@ namespace CataclysmSkillPictureShots
 
 		const FString Folder = Args[0];
 		float At = Before;
-		for (const EWhat What : { EWhat::Ready, EWhat::Page, EWhat::NoMana, EWhat::Locked })
+		for (const EWhat What : { EWhat::Ready, EWhat::AuraOn, EWhat::Page, EWhat::NoMana, EWhat::Locked })
 		{
 			for (const int32 Percent : { 100, 150 })
 			{
@@ -213,6 +236,11 @@ namespace CataclysmSkillPictureShots
 						Controller->ToggleSkillAssignment();
 					}
 					UCataclysmAbilitySystemComponent* Abilities = AbilitiesIn(World);
+					// ON BEFORE ITS FIRST CAPTURE AND OFF AGAIN AFTER ITS LAST.
+					if (Abilities && Percent == 100 && (What == EWhat::AuraOn || What == EWhat::Page))
+					{
+						PressTheAura(*Abilities);
+					}
 					if (Abilities && What == EWhat::Locked)
 					{
 						LockEverySkill(*Abilities);
@@ -232,7 +260,7 @@ namespace CataclysmSkillPictureShots
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSkillPictureShotsCommand(
 	TEXT("Cataclysm.SkillPictureShots"),
-	TEXT("DEVELOPMENT ONLY. Capture the skill bar (ready, without mana, locked) and the skills page at the interface sizes "
+	TEXT("DEVELOPMENT ONLY. Capture the skill bar (ready, with an aura on, without mana, locked) and the skills page at the interface sizes "
 		 "100% and 150%, then quit: Cataclysm.SkillPictureShots <folder> Demonic_Dagger."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CataclysmSkillPictureShots::Begin));
 
