@@ -122,9 +122,9 @@ def phone_row(folder, one):
     return out
 
 
-def fitted(picture, wide, high, words):
-    """The middle of a picture, as much of it as the frame's form allows, with words in its lower left corner."""
-    out = ImageOps.fit(picture, (wide, high), Image.LANCZOS)
+def fitted(picture, wide, high, words, low=0.5):
+    """As much of a picture as the frame's form allows, with words in its lower left corner: its middle, or with `low` 1 its lower part."""
+    out = ImageOps.fit(picture, (wide, high), Image.LANCZOS, centering=(0.5, low))
     draw = ImageDraw.Draw(out)
     draw.text((16, high - 44), words, INK, written(28), stroke_width=2, stroke_fill=(0, 0, 0))
     return out
@@ -143,7 +143,7 @@ def screen(folder, things):
         out.paste(fitted(near[k], 1920 - wide - gap, small, named[k][1]), (wide + gap, (k - 1) * (small + gap)))
     room = folder / f"{thing}_room.png"
     seen = Image.open(room).convert("RGB") if room.is_file() else in_play(folder, thing, "dark")
-    out.paste(fitted(seen, wide, 1080 - high - gap, "As the player sees them, 8 m away"), (0, high + gap))
+    out.paste(fitted(seen, wide, 1080 - high - gap, "As the player sees them, 8 m away", 1.0), (0, high + gap))
     return out
 
 

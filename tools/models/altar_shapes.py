@@ -409,18 +409,21 @@ def wet_places(p, corners):
 
 
 def surface_of_blood(p, radius=ROUND + 3):
-    """The blood itself, a hand's breadth thick at the edge so that no gap shows: flat, a little raised at the stone as thick liquid is."""
+    """The blood itself, a hand's breadth thick at the edge so that no gap shows: flat, a little raised at the stone as thick liquid is.
+
+    Thin and red at the stone, nearly black where it is deep; there a skin has begun to dry on it in patches, so that no lamp is mirrored whole."""
     n = p.sides(radius)
     a = np.arange(n) / n * 2 * np.pi
     corners = [np.array((0, 0, 0.0))]
-    for share, up in ((0.6, 0.0), (0.90, 0.03), (0.96, 0.15), (1.0, 0.4)):
+    for share, up in ((0.62, 0.0), (0.86, 0.03), (0.95, 0.15), (1.0, 0.4)):
         corners += list(np.stack((np.cos(a) * radius * share, np.sin(a) * radius * share, 0 * a + up), 1))
     corners = np.array(corners)
     faces = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
     for i in range(3):
         faces += [(1 + i * n + k, 1 + (i + 1) * n + k, 1 + (i + 1) * n + (k + 1) % n, 1 + i * n + (k + 1) % n) for k in range(n)]
     places = wet_places(p, corners)
-    p.add(corners, faces, [places[list(f)] for f in faces], shade=np.full(len(corners), 0.6))
+    of_ring = lambda values: np.repeat(values, (1, *[n] * 4))  # noqa: E731
+    p.add(corners, faces, [places[list(f)] for f in faces], of_ring((0.48, 0.42, 0.10, 0.0, 0.45)), shade=of_ring((0.0, 0.10, 0.60, 0.95, 0.8)))
 
 
 def on_stone(rock, start, towards):
@@ -448,7 +451,7 @@ def pool(p, middle, size, seed):
     faces = [(i * around + k, i * around + (k + 1) % around, (i + 1) * around + (k + 1) % around, (i + 1) * around + k) for i in range(last) for k in range(around)]
     faces += [(last * around + k, last * around + (k + 1) % around, (last + 1) * around) for k in range(around)]
     places = wet_places(p, corners)
-    p.add(corners, faces, [places[list(f)] for f in faces], shade=np.repeat((0.10, 0.25, 0.5, 0.75, 0.8), (*[around] * 4, 1)))
+    p.add(corners, faces, [places[list(f)] for f in faces], np.repeat((0.55, 0.25, 0.0, 0.10, 0.40), (*[around] * 4, 1)), shade=np.repeat((0.7, 0.95, 0.80, 0.22, 0.0), (*[around] * 4, 1)))
 
 
 #: Where it runs over: at which place along the table, to which side, half as wide as each stream is.
@@ -472,7 +475,8 @@ def drop(p, at, size, long=1.0, degrees=0.0):
 def overflow(p, rock):
     """When it is full it runs over the rim in three streams, over the table's edge and down its side, and from there it falls into the pool."""
     for y, sign, wide in STREAMS:
-        way = [np.array((sign * 38.0, y, FULL + 0.6))]
+        # UNDER THE SURFACE it begins, so that nobody sees where.
+        way = [np.array((sign * 31.0, y, FULL - 3.2))]
         edge = max((on for z in np.linspace(68, 96, 15) if (on := on_stone(rock, (sign * 100, y, z), -AHEAD * sign)) is not None), key=lambda on: on[0] * sign)
         for x in np.linspace(46, abs(edge[0]) - 3, 5) * sign:
             on = on_stone(rock, (x, y + p.rng.uniform(-1.2, 1.2), 125), -UP)
