@@ -83,7 +83,7 @@ namespace CataclysmSkillVisualsWarCloseFile
 
 		// Thrown Axe: it rings off each body it turns at.
 		{TEXT("War_Axe_Special"), EMoment::Flight, Flies, ESize::Body, BodyCm, 6},
-		{TEXT("War_Axe_Special"), EMoment::Hit, Rings, ESize::Body, BodyCm, 8},
+		{TEXT("War_Axe_Special"), EMoment::Hit, Rings, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Axe_Special"), EMoment::TurnsBack, Torn, ESize::Body, BodyCm, 3},
 		{TEXT("War_Axe_Special"), EMoment::FlightBack, Flies, ESize::Body, BodyCm, 3},
 		{TEXT("War_Axe_Special"), EMoment::Skips, Heave, ESize::Radius, HeaveRadiusCm, 6},
