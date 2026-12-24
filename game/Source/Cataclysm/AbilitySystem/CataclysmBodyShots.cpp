@@ -6,12 +6,16 @@
 
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -21,6 +25,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -44,6 +49,7 @@
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Player/CataclysmPlayerController.h"
 #include "SceneView.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
@@ -61,8 +67,9 @@
  * none: it logs the frame time of twenty Ballistas in a fight, with their bodies and with the plain cone in turn; `cost_servants` that of
  * Death's four servants, five of each, whose bodies have bones and clips.
  *
- * THE SCENES `servants` AND `servants_5m` ARE A REAL FIGHT, filmed: the four rise, run to an enemy, strike it by their own brains and
- * fall apart. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
+ * THE SCENES `servants` AND `servants_5m` ARE A REAL FIGHT, filmed: the player raises the four with the skills that raise them, by the keys
+ * that cast them, so that nothing here can differ from the game; they run to an enemy, strike it by their own brains and fall apart. `mage` is
+ * the same with one Skeletal Mage and nobody else. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
  * (made for the run by generate_film_stone.py and not kept), the servants on that stone almost black. `-CataclysmBodyShotsFloor=` and
  * `-CataclysmBodyShotsWalls=` name its materials, as the films' own options do: no packaged game holds them.
  */
@@ -78,8 +85,10 @@ namespace CataclysmBodyShots
 	constexpr float GoesOffAtSeconds = 3.0f;
 	constexpr float EndsAtSeconds = 4.2f;
 	/** The servants' fight: how long it is filmed, and when they end. */
-	constexpr float FightSeconds = 9.0f;
-	constexpr float FightEndsAtSeconds = 7.0f;
+	constexpr float FightSeconds = 12.0f;
+	constexpr float FightEndsAtSeconds = 10.0f;
+	/** How long a key is held that casts. */
+	constexpr float KeyHeldSeconds = 0.1f;
 	/** How bright the films' stone is as a dark floor. Its own number is 0.5. */
 	constexpr float DarkStone = 0.08f;
 	constexpr int32 CostTurns = 12;
@@ -118,6 +127,16 @@ namespace CataclysmBodyShots
 		DarkStone,
 	};
 
+	/** A press of the key of the slot `Slot` with the weapon `Weapon` of Death in the hand, `Seconds` into the film, pointed at `At`. */
+	struct FCast
+	{
+		float Seconds = 0.0f;
+		const TCHAR* Weapon = nullptr;
+		ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::Ultimate;
+		FVector2D At = FVector2D::ZeroVector;
+		bool bAtTheEnemy = false;
+	};
+
 	struct FScene
 	{
 		FString Name;
@@ -128,6 +147,12 @@ namespace CataclysmBodyShots
 		/** Filmed while what stands here fights an enemy by its own brain. */
 		bool bFight = false;
 		EStone Stone = EStone::AsTheyAre;
+		/** What the player casts in a film of a fight. `Stands` is then only what has to be loaded, and is gone when the film begins. */
+		TArray<FCast> Casts;
+		/** Where the enemy of a fight stands from the player. */
+		FVector2D EnemyAt = FVector2D(0, 300);
+		/** Of what has been raised only the first stays, so that it is seen alone. */
+		bool bOneAlone = false;
 	};
 
 	const TCHAR* const War = TEXT("War");
@@ -171,6 +196,10 @@ namespace CataclysmBodyShots
 										 {EMade::Minion, nullptr, TEXT("BoneReaper"), FVector2D(190, -150)},
 										 {EMade::Minion, nullptr, TEXT("Husk"), FVector2D(-150, -180)},
 										 {EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(-190, -400)}};
+		const TArray<FCast> Raises = {{0.3f, TEXT("Greatsword"), ECataclysmAbilitySlot::Ultimate, FVector2D(100, 0)},
+									  {1.9f, TEXT("Greataxe"), ECataclysmAbilitySlot::Special, FVector2D(-120, -300)},
+									  {3.5f, TEXT("Greataxe"), ECataclysmAbilitySlot::Ultimate, FVector2D(0, 300), /*bAtTheEnemy=*/true},
+									  {5.1f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(120, -330)}};
 		return {{TEXT("five"), Five},
 				{TEXT("five_5m"), Five, 500.0f},
 				{TEXT("others"), Others},
@@ -181,8 +210,12 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
 				{.Name = TEXT("room_dark"), .Stands = Five, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
-				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone},
-				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone},
+				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
+				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
+				// THE MAGE ALONE: he throws from 9 m, so an enemy 12.8 m away makes him walk first.
+				{.Name = TEXT("mage"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(130, -500)}}, .bFilm = true, .bFight = true,
+				 .Stone = EStone::DarkStone, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, -500)}},
+				 .EnemyAt = FVector2D(130, 780), .bOneAlone = true},
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
 				{TEXT("worn_and_echo"),
 				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
@@ -458,6 +491,26 @@ namespace CataclysmBodyShots
 				if (Part)
 				{
 					Part->SetMaterial(0, Look);
+					// THE NEAR WALL'S SHADOW lies black over the lower edge of a picture on the dark stone.
+					Part->SetCastShadow(Which == 0 || Scene.Stone != EStone::DarkStone);
+				}
+			}
+		}
+	}
+
+	/** The player's figure is white in the game today. In a picture on the dark stone it is dark grey, and white again in the others. */
+	void PaintThePlayer(ACataclysmPlayerCharacter& Player, bool bDark)
+	{
+		USkeletalMeshComponent* const Figure = Player.GetMesh();
+		for (int32 Slot = 0; Figure && Slot < Figure->GetNumMaterials(); ++Slot)
+		{
+			Figure->SetMaterial(Slot, nullptr);
+			UMaterialInstanceDynamic* const Grey = bDark ? Figure->CreateDynamicMaterialInstance(Slot) : nullptr;
+			for (const TCHAR* const Tint : {TEXT("Paint Tint"), TEXT("Base Color"), TEXT("LogoTint")})
+			{
+				if (Grey)
+				{
+					Grey->SetVectorParameterValue(Tint, FLinearColor(0.03f, 0.03f, 0.033f));
 				}
 			}
 		}
@@ -488,6 +541,7 @@ namespace CataclysmBodyShots
 		Player.TeleportTo(Run.Middle + FVector(0, 0, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0, -150.0, 0.0), /*bIsATest=*/false, /*bNoCheck=*/true);
 		Player.AddCameraZoom((Player.GetTargetCameraDistance() - Scene.CameraCm) / 100.0f);
+		PaintThePlayer(Player, Scene.Stone == EStone::DarkStone);
 		for (const FStand& One : Scene.Stands)
 		{
 			AActor* const Made = Make(Run, One);
@@ -572,6 +626,38 @@ namespace CataclysmBodyShots
 		}
 	}
 
+	/** Presses or lets go the key of one cast, as the player does. */
+	void PressTheKey(const FRun& Run, const FCast& One, bool bDown)
+	{
+		ACataclysmPlayerCharacter* const Player = Run.Player.Get();
+		ACataclysmPlayerController* const Controller = Cast<ACataclysmPlayerController>(Player->GetController());
+		UCataclysmAbilitySystemComponent* const System = Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+		UCataclysmWeaponSlotsComponent* const Slots = Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+		if (!Controller || !System || !Slots)
+		{
+			return;
+		}
+		if (!bDown)
+		{
+			System->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(One.Slot));
+			return;
+		}
+		Slots->SetDamageType(TEXT("Death"));
+		Slots->EquipWeaponType(One.Weapon);
+		// THREE OF THE FOUR ARE ULTIMATES, whose wait and whose price are longer and higher than this film.
+		const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(One.Slot));
+		System->RefillSkillCharges(Cools);
+		System->RemoveActiveEffectsWithGrantedTags(Cools);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(),
+										System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
+		const FCataclysmFervourSource FervourLogSource(System, TEXT("the film of the servants"));
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+										System->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
+		const FVector Point = Run.Middle + FVector(One.At, 0.0);
+		Controller->PointCursorForTest(One.bAtTheEnemy ? Run.Enemy.Get() : nullptr, Point);
+		System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(One.Slot), &Point);
+	}
+
 	/** One frame of the film. Answers false when it is over. */
 	bool FilmOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
@@ -579,16 +665,43 @@ namespace CataclysmBodyShots
 		{
 			// STAGED ANEW with every file at hand, so that their opening is filmed too.
 			Stage(Run, Scene);
+			if (!Scene.Casts.IsEmpty())
+			{
+				ClearTheStage(Run);
+			}
 			if (Scene.bFight)
 			{
-				PutTheEnemy(Run, FVector(0.0, 300.0, 100.0));
+				PutTheEnemy(Run, FVector(Scene.EnemyAt, 100.0));
+			}
+		}
+		const auto IsNow = [Since](float Seconds) { return Since == FMath::RoundToInt(Seconds * FramesPerSecond); };
+		for (const FCast& One : Scene.Casts)
+		{
+			if (IsNow(One.Seconds) || IsNow(One.Seconds + KeyHeldSeconds))
+			{
+				PressTheKey(Run, One, /*bDown=*/IsNow(One.Seconds));
+			}
+		}
+		if (!Scene.Casts.IsEmpty())
+		{
+			// WHATEVER HAS RISEN BY NOW.
+			Run.Staged.Reset();
+			for (TActorIterator<ACataclysmMinion> Risen(Run.World.Get()); Risen; ++Risen)
+			{
+				if (Scene.bOneAlone && !Run.Staged.IsEmpty())
+				{
+					Risen->Destroy();
+				}
+				else
+				{
+					Run.Staged.Add(*Risen);
+				}
 			}
 		}
 		if (Scene.bFight && Since % FMath::RoundToInt(0.2f * FramesPerSecond) == 0)
 		{
 			SayWhatTheyDo(Run);
 		}
-		const auto IsNow = [Since](float Seconds) { return Since == FMath::RoundToInt(Seconds * FramesPerSecond); };
 		for (int32 Index = 0; Index < Run.Staged.Num(); ++Index)
 		{
 			ACataclysmMinion* const Minion = Cast<ACataclysmMinion>(Run.Staged[Index].Get());
@@ -781,7 +894,9 @@ namespace CataclysmBodyShots
 		}
 		const TPair<const TCHAR*, const TCHAR*> Settings[] = {{TEXT("Cataclysm.DungeonSeed"), TEXT("547")},
 															  {TEXT("Cataclysm.DungeonFloor"), TEXT("1")},
-															  {TEXT("Cataclysm.DungeonLayout"), TEXT("0")}};
+															  {TEXT("Cataclysm.DungeonLayout"), TEXT("0")},
+															  // AN ULTIMATE IS NOT A BEGINNER'S.
+															  {TEXT("Cataclysm.PlayerLevel"), TEXT("100")}};
 		for (const TPair<const TCHAR*, const TCHAR*>& One : Settings)
 		{
 			if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(One.Key))

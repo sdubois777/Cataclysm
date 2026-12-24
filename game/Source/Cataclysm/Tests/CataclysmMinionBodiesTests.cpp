@@ -20,6 +20,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
+#include "Animation/AnimData/IAnimationDataController.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
@@ -30,6 +31,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -1667,6 +1669,102 @@ bool FCataclysmBodiesComeApart::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s comes apart: the thigh is %.1f cm from the hip"), Servant, Apart), Apart > 18.0);
 		Left[0]->Destroy();
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesKeepTheirWeapon,
+	"Cataclysm.MinionBodies.AWeaponStaysInTheHandBetweenTwoMovementsAndInOneThatKnowsNothingOfIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A long weapon hangs on a bone of the root's, not of the hand's. Two clips are made here: each turns the right arm in the shoulder
+ * another way, and neither has a track for the weapon's bone. A third moves that bone 12 cm from its place at rest, which means that
+ * the weapon lies 12 cm off in the hand. CONTROLS: the same body without the rule leaves the weapon hanging in the air, and the hand
+ * is truly between its two places when the blend is measured.
+ */
+bool FCataclysmBodiesKeepTheirWeapon::RunTest(const FString&)
+{
+	using Anim = UCataclysmCreatureAnimInstance;
+	USkeletalMesh* const Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+	if (!TestNotNull(TEXT("set-up: the player's mesh"), Mesh))
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Bones = Mesh->GetSkeleton()->GetReferenceSkeleton();
+	const auto Clip = [Mesh, &Bones](FName Bone, const FQuat& Turned, const FVector& Moved)
+	{
+		const FTransform Rest = Bones.GetRefBonePose()[Bones.FindBoneIndex(Bone)];
+		UAnimSequence* const Made = NewObject<UAnimSequence>(GetTransientPackage());
+		Made->SetSkeleton(Mesh->GetSkeleton());
+		IAnimationDataController& Writes = Made->GetController();
+		Writes.InitializeModel();
+		Writes.OpenBracket(FText::FromString(TEXT("a test's clip")), /*bShouldTransact=*/false);
+		Writes.SetFrameRate(FFrameRate(30, 1), false);
+		Writes.SetNumberOfFrames(FFrameNumber(60), false);
+		Writes.AddBoneCurve(Bone, false);
+		TArray<FVector> Places;
+		TArray<FQuat> Turns;
+		TArray<FVector> Sizes;
+		Places.Init(Rest.GetLocation() + Moved, 61);
+		Turns.Init(Turned * Rest.GetRotation(), 61);
+		Sizes.Init(FVector::OneVector, 61);
+		Writes.SetBoneTrackKeys(Bone, Places, Turns, Sizes, false);
+		Writes.NotifyPopulated();
+		Writes.CloseBracket(false);
+		return Made;
+	};
+	UAnimSequence* const Raised = Clip(TEXT("upperarm_r"), FQuat(FVector::XAxisVector, UE_DOUBLE_HALF_PI), FVector::ZeroVector);
+	UAnimSequence* const Swung = Clip(TEXT("upperarm_r"), FQuat(FVector::YAxisVector, UE_DOUBLE_HALF_PI), FVector::ZeroVector);
+	UAnimSequence* const Shifted = Clip(Anim::WeaponBone, FQuat::Identity, FVector(0.0f, 0.0f, 12.0f));
+
+	const CataclysmMinionBodiesTest::FBodiesWorld Here;
+	const auto Figure = [&Here, Mesh](bool bKeeps)
+	{
+		USkeletalMeshComponent* const Made = NewObject<USkeletalMeshComponent>(Here.Player);
+		Made->SetSkeletalMeshAsset(Mesh);
+		Made->RegisterComponentWithWorld(Here.World);
+		Anim::UseOn(Made);
+		if (bKeeps)
+		{
+			Anim::LetTheHandKeepItsWeapon(Made);
+		}
+		return Made;
+	};
+	const auto Pass = [](USkeletalMeshComponent& One, float Seconds)
+	{
+		One.TickAnimation(Seconds, /*bNeedsValidRootMotion=*/false);
+		One.RefreshBoneTransforms(nullptr);
+	};
+	const auto Place = [](const USkeletalMeshComponent& One, FName Bone) { return One.GetSocketTransform(Bone, RTS_Component).GetLocation(); };
+	const auto Gap = [&Place](const USkeletalMeshComponent& One) { return FVector::Dist(Place(One, Anim::HandBone), Place(One, Anim::WeaponBone)); };
+
+	USkeletalMeshComponent* const Holds = Figure(/*bKeeps=*/true);
+	USkeletalMeshComponent* const Without = Figure(/*bKeeps=*/false);
+	for (USkeletalMeshComponent* const One : {Holds, Without})
+	{
+		Anim::PlayLoop(One, Raised, /*bLooping=*/true, /*PlayRate=*/1.0f);
+		Pass(*One, 0.1f);
+	}
+	const FVector HandRaised = Place(*Holds, Anim::HandBone);
+	TestTrue(FString::Printf(TEXT("CONTROL: without the rule the weapon hangs in the air, %.1f cm from the hand"), Gap(*Without)), Gap(*Without) > 25.0);
+	TestTrue(FString::Printf(TEXT("**THE WEAPON IS IN THE HAND in a clip that knows nothing of it: %.2f cm"), Gap(*Holds)), Gap(*Holds) < 0.1);
+	TestTrue(TEXT("and it is turned as the hand is"), Holds->GetSocketTransform(Anim::HandBone, RTS_Component).GetRotation().AngularDistance(
+				 Holds->GetSocketTransform(Anim::WeaponBone, RTS_Component).GetRotation()) < 0.01);
+
+	Anim::PlayOneShot(Holds, Swung, 1.0f, /*BlendInSeconds=*/0.2f, /*BlendOutSeconds=*/0.2f);
+	Pass(*Holds, 0.1f);
+	const FVector Between = Place(*Holds, Anim::HandBone);
+	const double BetweenGap = Gap(*Holds);
+	Pass(*Holds, 0.3f);
+	const FVector HandSwung = Place(*Holds, Anim::HandBone);
+	TestTrue(TEXT("CONTROL: in the middle of the blend the hand is at neither end"),
+			 FVector::Dist(Between, HandRaised) > 10.0 && FVector::Dist(Between, HandSwung) > 10.0);
+	TestTrue(FString::Printf(TEXT("**AND IT STAYS THERE IN THE MIDDLE OF A BLEND: %.2f cm"), BetweenGap), BetweenGap < 0.1);
+
+	USkeletalMeshComponent* const Lies = Figure(/*bKeeps=*/true);
+	Anim::PlayLoop(Lies, Shifted, /*bLooping=*/true, /*PlayRate=*/1.0f);
+	Pass(*Lies, 0.1f);
+	TestEqual(TEXT("**A CLIP SAYS HOW IT LIES IN THE HAND**: 12 cm off"), Gap(*Lies), 12.0, 0.1);
 	return true;
 }
 

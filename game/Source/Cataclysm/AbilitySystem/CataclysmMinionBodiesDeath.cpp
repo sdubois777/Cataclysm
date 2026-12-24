@@ -63,7 +63,7 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::Death()
 				   .FallsApart = CATACLYSM_SERVANT_CLIP("SkeletalMage_FallsApart"),
 				   .WalkMadeCmPerSecond = FeetCmPerSecond},
 		 .SkeletalSize = 185.0f / MadeCm,
-		 .ThrowsFrom = FVector(58.0f, 0.0f, 146.0f),
+		 .ThrowsFrom = FVector(137.0f, 33.0f, 195.0f),
 		 .EndSeconds = 0.6f},
 	};
 	return Rows;

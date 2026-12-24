@@ -10,6 +10,8 @@
 #include "Components/SkeletalMeshComponent.h"
 
 const FName UCataclysmCreatureAnimInstance::SlotName(TEXT("DefaultSlot"));
+const FName UCataclysmCreatureAnimInstance::HandBone(TEXT("hand_r"));
+const FName UCataclysmCreatureAnimInstance::WeaponBone(TEXT("ik_hand_gun"));
 int32 UCataclysmCreatureAnimInstance::AdditiveClipsRefused = 0;
 
 /**
@@ -32,6 +34,7 @@ protected:
 		LoopRate = Instance->LoopRate;
 		bLoopLooping = Instance->bLoopLooping;
 		bBonesLeaveTheirPlaces = Instance->bBonesLeaveTheirPlaces;
+		bHandKeepsItsWeapon = Instance->bHandKeepsItsWeapon;
 		if (Instance->LoopRequests != LoopRequestsSeen)
 		{
 			LoopRequestsSeen = Instance->LoopRequests;
@@ -67,7 +70,19 @@ protected:
 
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
-		if (bBonesLeaveTheirPlaces)
+		MixWhatPlays(Output);
+		if (bHandKeepsItsWeapon)
+		{
+			// LAST OF ALL, when nothing moves the hand any more.
+			PutTheWeaponIntoTheHand(Output);
+		}
+		return true;
+	}
+
+	bool MixWhatPlays(FPoseContext& Output)
+	{
+		// WHERE A CLIP PUTS THE WEAPON is a place and no turning, so it too needs the places out of the clip.
+		if (bBonesLeaveTheirPlaces || bHandKeepsItsWeapon)
 		{
 			// EACH TIME: the engine clears this whenever it makes its list of bones anew, as at a change of detail.
 			GetRequiredBones().SetDisableRetargeting(true);
@@ -102,6 +117,52 @@ protected:
 	}
 
 private:
+	/** Where a bone is in the space of the mesh. */
+	template <typename PoseOfBone>
+	static FTransform InTheMesh(const FBoneContainer& Bones, FCompactPoseBoneIndex Bone, const PoseOfBone& Pose)
+	{
+		FTransform There = Pose(Bone);
+		for (FCompactPoseBoneIndex Above = Bones.GetParentBoneIndex(Bone); Above.IsValid(); Above = Bones.GetParentBoneIndex(Above))
+		{
+			There *= Pose(Above);
+		}
+		return There;
+	}
+
+	/** See `LetTheHandKeepItsWeapon`. What the clips moved the weapon's bone by, from its place at rest, it is moved by in the hand. */
+	void PutTheWeaponIntoTheHand(FPoseContext& Output)
+	{
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		if (BonesSeen != Bones.GetSerialNumber())
+		{
+			// THE ENGINE MAKES ITS LIST OF BONES ANEW, as at a change of detail, and a mesh may do without either of the two.
+			BonesSeen = Bones.GetSerialNumber();
+			const auto Named = [&Bones](FName Name)
+			{
+				const int32 InMesh = Bones.GetPoseBoneIndexForBoneName(Name);
+				return InMesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(InMesh));
+			};
+			Hand = Named(UCataclysmCreatureAnimInstance::HandBone);
+			Weapon = Named(UCataclysmCreatureAnimInstance::WeaponBone);
+			if (Hand.IsValid() && Weapon.IsValid())
+			{
+				const auto AtRest = [&Bones](FCompactPoseBoneIndex Bone) -> const FTransform& { return Bones.GetRefPoseTransform(Bone); };
+				WeaponAtRest = InTheMesh(Bones, Weapon, AtRest);
+				HeldAtRest = WeaponAtRest.GetRelativeTransform(InTheMesh(Bones, Hand, AtRest));
+			}
+		}
+		if (!Hand.IsValid() || !Weapon.IsValid())
+		{
+			return;
+		}
+		const auto Now = [&Output](FCompactPoseBoneIndex Bone) -> const FTransform& { return Output.Pose[Bone]; };
+		FTransform There = InTheMesh(Bones, Weapon, Now).GetRelativeTransform(WeaponAtRest) * HeldAtRest * InTheMesh(Bones, Hand, Now);
+		const FCompactPoseBoneIndex Above = Bones.GetParentBoneIndex(Weapon);
+		There = Above.IsValid() ? There.GetRelativeTransform(InTheMesh(Bones, Above, Now)) : There;
+		There.NormalizeRotation();
+		Output.Pose[Weapon] = There;
+	}
+
 	/** The loop's pose; the reference pose with none, as a creature with no clip stands. Never additive (refused). */
 	void EvaluateLoop(FPoseContext& Output) const
 	{
@@ -120,6 +181,12 @@ private:
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
 	bool bBonesLeaveTheirPlaces = false;
+	bool bHandKeepsItsWeapon = false;
+	int32 BonesSeen = INDEX_NONE;
+	FCompactPoseBoneIndex Hand = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex Weapon = FCompactPoseBoneIndex(INDEX_NONE);
+	FTransform WeaponAtRest = FTransform::Identity;
+	FTransform HeldAtRest = FTransform::Identity;
 	int32 LoopRequestsSeen = 0;
 	float LoopTime = 0.0f;
 	FDeltaTimeRecord DeltaTimeRecord;
@@ -134,6 +201,14 @@ private:
 FAnimInstanceProxy* UCataclysmCreatureAnimInstance::CreateAnimInstanceProxy()
 {
 	return new FCataclysmCreatureAnimInstanceProxy(this);
+}
+
+void UCataclysmCreatureAnimInstance::LetTheHandKeepItsWeapon(USkeletalMeshComponent* Mesh)
+{
+	if (UCataclysmCreatureAnimInstance* const Instance = On(Mesh))
+	{
+		Instance->bHandKeepsItsWeapon = true;
+	}
 }
 
 void UCataclysmCreatureAnimInstance::LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh)
