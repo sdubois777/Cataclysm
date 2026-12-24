@@ -152,7 +152,11 @@ def boxes(log: str) -> dict[tuple[str, str], tuple[int, int, int, int]]:
     found = {}
     for floor, name, *ends in re.findall(r"MODEL LOOK AT: (\w+) (\w+) (-?\d+) (-?\d+) (-?\d+) (-?\d+)", log):
         x, y, u, v = map(int, ends)
-        found[floor, name] = (max(min(x, u) - 40, 0), max(min(y, v) - 30, 0), min(max(x, u) + 40, WIDTH), min(max(y, v) + 30, HEIGHT))
+        box = (max(min(x, u) - 40, 0), max(min(y, v) - 30, 0), min(max(x, u) + 40, WIDTH), min(max(y, v) + 30, HEIGHT))
+        if box[0] >= box[2] or box[1] >= box[3]:
+            print(f"{floor}: {name} stands outside the picture, so it is not measured")
+            continue
+        found[floor, name] = box
     return found
 
 
