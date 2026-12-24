@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
@@ -2283,6 +2284,38 @@ bool FCataclysmLooksModelPlacesTest::RunTest(const FString&)
 	TestEqual(TEXT("all of it, all of them"), ACataclysmSkillModel::PlatesAt(1.0f), ACataclysmSkillModel::MostPlates);
 	TestTrue(TEXT("Impale's spear is a model"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Pinned).IsSet());
 	TestFalse(TEXT("and its blow is none"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Hit).IsSet());
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksHiddenStoneTest, "Cataclysm.SkillLooksShapes.TheStoneOnABodyIsHiddenWithItAndNothingElseThatHangsThere")
+
+bool FCataclysmLooksHiddenStoneTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FUser User(World, TEXT("Greatsword"));
+	ACataclysmSkillModel* const Stone = World->SpawnActor<ACataclysmSkillModel>();
+	ACataclysmEnemyCharacter* const Clings = EnemyAt(World, FVector(M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up"), User.Character && User.Character->GetMesh() && Stone && Clings))
+	{
+		return false;
+	}
+	const auto HangOn = [&User](AActor* Whose)
+	{
+		UStaticMeshComponent* const Made = NewObject<UStaticMeshComponent>(Whose);
+		Made->SetupAttachment(User.Character->GetMesh());
+		Made->RegisterComponent();
+		return Made;
+	};
+	const UStaticMeshComponent* const Plate = HangOn(Stone);
+	const UStaticMeshComponent* const Another = HangOn(Clings);
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> Hidden = FCataclysmSkillBodies::Hide(*User.Character);
+	TestTrue(TEXT("CONTROL: the body is hidden"), User.Character->GetMesh()->bHiddenInGame);
+	TestTrue(TEXT("**ITS STONE IS HIDDEN WITH IT**"), Plate->bHiddenInGame);
+	TestFalse(TEXT("an enemy that hangs on it is not"), Another->bHiddenInGame);
+	FCataclysmSkillBodies::Show(Hidden);
+	TestFalse(TEXT("**AND SEEN AGAIN WITH IT**"), Plate->bHiddenInGame);
 	return true;
 }
 

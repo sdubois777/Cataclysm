@@ -73,6 +73,8 @@ private:
 	bool StandInTheGround(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, const AActor& User);
 	bool RaiseAWood(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place);
 	bool GrowOnTheLegs(FName DamageType, const AActor& User);
+	/** Where a plate that falls comes to rest: at this user's feet. */
+	void FindTheFloor(const AActor& User);
 	void WearPlates(int32 Count);
 	void BreakOff(int32 Index, bool bShatters);
 
