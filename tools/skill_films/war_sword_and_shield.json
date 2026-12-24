@@ -1,0 +1,16 @@
+{"type": "War", "file": "war_sword_and_shield", "at_most": 40, "parts": [
+    {"weapon": "Sword", "take": "basic", "says": "Sword: basic attack", "mode": "after", "from": 0.1, "to": 2.0},
+    {"weapon": "Sword", "take": "combat_stance", "says": "Combat Stance", "mode": "after", "from": 0.2, "to": 2.9},
+    {"weapon": "Sword", "take": "rending_strike", "says": "Rending Strike", "mode": "after", "from": 0.2, "to": 2.4},
+    {"weapon": "Sword", "take": "rending_strike", "says": "Rending Strike, near", "mode": "close", "from": 0.4, "to": 1.0},
+    {"weapon": "Sword", "take": "bladestorm", "says": "Bladestorm", "mode": "after", "from": 0.2, "to": 4.0},
+    {"weapon": "Sword", "take": "lunge", "says": "Lunge", "mode": "after", "from": 0.2, "to": 1.8},
+    {"weapon": "Sword", "take": "skirmish", "says": "Skirmish", "mode": "after", "from": 0.2, "to": 2.4},
+    {"weapon": "Shield", "right_hand": "Sword", "take": "braced_guard", "says": "Shield: Braced Guard, and the hit after it", "mode": "after", "from": 0.2, "to": 4.7},
+    {"weapon": "Shield", "right_hand": "Sword", "take": "shield_bash", "says": "Shield Bash", "mode": "after", "from": 0.2, "to": 2.4},
+    {"weapon": "Shield", "right_hand": "Sword", "take": "shield_bash", "says": "Shield Bash, near", "mode": "close", "from": 0.5, "to": 1.0},
+    {"weapon": "Shield", "right_hand": "Sword", "take": "fortress", "says": "Fortress", "mode": "after", "from": 0.2, "to": 4.2},
+    {"weapon": "Shield", "right_hand": "Sword", "take": "shield_charge", "says": "Shield Charge", "mode": "after", "from": 0.2, "to": 2.4},
+    {"weapon": "Shield", "right_hand": "Sword", "take": "shield_wall", "says": "Shield Wall", "mode": "after", "from": 0.2, "to": 2.8},
+    {"weapon": "Sword", "take": "blood_and_iron", "says": "Blood and Iron", "mode": "after", "from": 0.2, "to": 3.0}
+]}
