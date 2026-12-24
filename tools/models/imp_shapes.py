@@ -21,10 +21,11 @@ def v(*p):
 
 
 #: The bones of the middle and of the left side: where each starts. The right side is the left one turned over.
-MIDDLE = {"root": v(0, 0, 0), "pelvis": v(0, 16, 50), "spine_1": v(0, 18, 62), "spine_2": v(0, 12, 79), "spine_3": v(0, -3, 89), "neck": v(0, -17, 82), "head": v(0, -29, 70), "jaw": v(0, -27, 67)}
+MIDDLE = {"root": v(0, 0, 0), "pelvis": v(0, 16, 50), "spine_1": v(0, 18, 62), "spine_2": v(0, 12, 79), "spine_3": v(0, -3, 89), "neck": v(0, -17, 82), "head": v(0, -29, 70), "jaw": v(0, -27, 67),
+          "tail_1": v(0, 22, 48), "tail_2": v(0, 36, 40), "tail_3": v(0, 50, 31)}
 SIDE = {"collar": v(5, 0, 91), "upperarm": v(19, -5, 85), "forearm": v(33, 5, 57), "hand": v(29, -14, 32), "claws": v(29, -18, 27), "thumb": v(26, -16, 29),
         "thigh": v(9, 16, 48), "calf": v(17, -4, 33), "foot": v(13, 19, 16), "toes": v(15, 6, 4)}
-PARENT = {"root": None, "pelvis": "root", "spine_1": "pelvis", "spine_2": "spine_1", "spine_3": "spine_2", "neck": "spine_3", "head": "neck", "jaw": "head",
+PARENT = {"root": None, "pelvis": "root", "spine_1": "pelvis", "spine_2": "spine_1", "spine_3": "spine_2", "neck": "spine_3", "head": "neck", "jaw": "head", "tail_1": "pelvis", "tail_2": "tail_1", "tail_3": "tail_2",
           "collar": "spine_3", "upperarm": "collar", "forearm": "upperarm", "hand": "forearm", "claws": "hand", "thumb": "hand", "thigh": "pelvis", "calf": "thigh", "foot": "calf", "toes": "foot"}
 JOINTS = MIDDLE | {f"{name}_{s}": p * (sign, 1, 1) for s, sign in (("l", 1), ("r", -1)) for name, p in SIDE.items()}
 BONES = tuple(JOINTS)
@@ -357,11 +358,17 @@ def _tail(one, m, rng):
     points = spline([v(x * side, y, z) for x, y, z in TAILS[one.tail]], 16)
     share = np.linspace(0, 1, 16)
     thick = (3.6 if one.tail == "stump" else 3.4) * (1 - 0.72 * share) * (1 + 0.14 * np.sin(share * 26))
-    m.field.add(Tube(points, thick), 2.5, "pelvis")
+    # ITS THREE BONES each move the points behind them, so that it swings and lies on the floor.
+    on = ["pelvis" if p[1] < 23 else f"tail_{min(int(1 + (p[1] - 22) / 14), 3)}" for p in points]
+    for bone in dict.fromkeys(on):
+        mine = [k for k, name in enumerate(on) if name == bone]
+        upto = min(mine[-1] + 2, len(points))
+        if upto - mine[0] > 1:
+            m.field.add(Tube(points[mine[0] : upto], thick[mine[0] : upto]), 2.5, bone)
     if one.tail != "stump":
         end = points[-1] - points[-2]
         end /= np.linalg.norm(end)
-        m.grown.append(Grown("horn", np.array((points[-1] - end, points[-1] + end * 3.5 + v(0, 0, 0.8), points[-1] + end * 7)), np.array((1.5, 1.2, 0.1)), "pelvis"))
+        m.grown.append(Grown("horn", np.array((points[-1] - end, points[-1] + end * 3.5 + v(0, 0, 0.8), points[-1] + end * 7)), np.array((1.5, 1.2, 0.1)), on[-1]))
 
 
 # the limbs ----------------------------------------------------------------------------------------------------------------

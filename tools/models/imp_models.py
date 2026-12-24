@@ -75,7 +75,7 @@ def light_skin(m, most, seed):
     return corners, faces, places, away
 
 
-def light_grown(one, sides, rows):
+def light_grown(one, sides, rows, seam=0.0):
     """A horn, claw or tooth as a light tube along its strip of the picture. An end that is thick is a break and gets a lid."""
     count = len(one.row)
     row = spline(one.row, rows) if rows > 2 else one.row[[0, -1]]
@@ -87,7 +87,7 @@ def light_grown(one, sides, rows):
     for k in range(rows):
         up = up - along[k] * (up @ along[k])
         up /= np.linalg.norm(up)
-        side, a = np.cross(along[k], up), np.arange(sides) / sides * 2 * np.pi
+        side, a = np.cross(along[k], up), np.arange(sides) / sides * 2 * np.pi + seam
         corners.append(row[k] + thick[k] * (np.cos(a)[:, None] * side + np.sin(a)[:, None] * up))
     x, y, wide, high = pictures.STRIPS[one.kind]
     u = x + wide * (0.01 + 0.98 * np.interp(np.linspace(0, 1, rows), (0, 1), one.shown))

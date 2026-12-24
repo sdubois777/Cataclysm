@@ -297,10 +297,10 @@ def worn(folder, glow=1.7, edge=0.02, first="void", light=VIOLET, third="rough_s
 
 
 def stone_floor(light):
-    """Worn slabs, dark or light, so that a black thing is judged against something and not against plain grey."""
+    """Worn slabs, dark (False), light (True) or "middle", so that a black thing is judged against something and not against plain grey."""
     n = kit.Nodes("floor")
     wide, fine, cracks = n.noise(90, 6, 0.6), n.noise(7, 6, 0.65), n.fit(n.cells(120), 0.030, 0.012)
-    low, high = ((0.105, 0.098, 0.090), (0.23, 0.215, 0.195)) if light else ((0.020, 0.018, 0.019), (0.050, 0.046, 0.045))
+    low, high = ((0.055, 0.051, 0.047), (0.125, 0.117, 0.107)) if light == "middle" else ((0.105, 0.098, 0.090), (0.23, 0.215, 0.195)) if light else ((0.020, 0.018, 0.019), (0.050, 0.046, 0.045))
     colour = n.mix(low, high, n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.6), n.math("MULTIPLY", fine, 0.4)), 0.36, 0.64))
     n.set(Base_Color=n.mix(colour, (0.008, 0.007, 0.008), cracks), Roughness=n.fit(fine, 0.3, 0.7, 0.62, 0.92))
     n.set(Normal=n.bump(n.math("SUBTRACT", fine, cracks), 1.6))

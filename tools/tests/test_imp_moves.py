@@ -103,3 +103,16 @@ def test_a_soft_line_meets_its_poses_and_never_swings_beyond_them():
         assert np.allclose(moving.through(times, values, t), there)
     line = np.array([moving.through(times, values, t) for t in np.linspace(0, 1, 500)])
     assert (line >= values.min(0) - 1e-9).all() and (line <= values.max(0) + 1e-9).all()
+
+
+@pytest.mark.parametrize("clip", rig.CLIPS)
+def test_the_tail_never_goes_through_the_floor_unless_the_hips_do(clip):
+    if clip == "Climb":  # it comes up out of the ground
+        return
+    for pose in poses(clip)[1][::4]:
+        bones = rig.solve(pose)
+        if bones["tail_1"][1][2] > rig.LIES[0]:
+            for k, name in enumerate(("tail_1", "tail_2", "tail_3")):
+                turn, place = bones[name]
+                end = place + turn @ (rig.TAIL_ENDS[k] - JOINTS[name])
+                assert end[2] > rig.LIES[k] - 0.5, (clip, name)
