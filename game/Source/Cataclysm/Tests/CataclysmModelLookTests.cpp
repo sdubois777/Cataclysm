@@ -463,7 +463,15 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookShadowTest, "Cataclysm.ModelLook.On
 	{
 		return false;
 	}
-	TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(Look);
+	// BY WHAT HANGS ON IT: the store owns every part, so that the next look can use it.
+	TArray<UInstancedStaticMeshComponent*> Parts;
+	for (USceneComponent* Hangs : Look->GetRootComponent()->GetAttachChildren())
+	{
+		if (UInstancedStaticMeshComponent* Part = Cast<UInstancedStaticMeshComponent>(Hangs))
+		{
+			Parts.Add(Part);
+		}
+	}
 	TestEqual(TEXT("two drawn things"), Parts.Num(), 2);
 	int32 Cast = 0;
 	int32 CastNone = 0;
