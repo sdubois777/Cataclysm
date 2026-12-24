@@ -43,6 +43,8 @@ NOT_A_MOVE = {
     "UCataclysmMovementSkill::TradeBack": "Trade Places changes places with the same enemy again; no move that counts, ruled 2026-12-23",
     "UCataclysmMovementSkill::ChangeTheTwoPlaces": (
         "Fold Space puts those near its two places each where the others stood, as one that changes places does"),
+    "UCataclysmSkillTemplate::ApplyForcedMovementTo": (
+        "it only puts whom a charge carried beside a body it ended inside of; the pull that carried it has noted the move"),
 }
 
 #: What moves an enemy and is no displacement by the shared rule, so the search below cannot find it.
