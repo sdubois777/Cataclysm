@@ -3144,6 +3144,94 @@ bool FCataclysmLooksSpentBallTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksShotsEndTest, "Cataclysm.SkillLooksShapes.EveryShotThatFliesShowsWhereItComesDown")
+
+/**
+ * EVERY SKILL WHOSE SHOT TAKES TIME TO FLY AND THAT HAS A LOOK FOR ITS END, with the game's own rows, because Blood Pyre had a splash that no use
+ * of it ever asked for. A LOOK AS WIDE AS THE SKILL STRIKES comes in every use. ONE OF A SINGLE SPOT comes only where the shot landed on nobody:
+ * on empty ground, and at an enemy that evaded it.
+ */
+bool FCataclysmLooksShotsEndTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	enum class EMeets { Nobody, AnEnemy, OneThatEvades };
+	TSet<FName> Rows;
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	{
+		if (Visual.Moment == EMoment::Arrive)
+		{
+			Rows.Add(FName(Visual.SkillRow));
+		}
+	}
+	int32 Wide = 0, Spots = 0, Piercing = 0;
+	for (const FName Row : Rows)
+	{
+		FCataclysmWeaponSkill Skill;
+		if (!UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Row, Skill)
+			|| Skill.Shape != ECataclysmSkillShape::Projectile || Skill.Params.SpeedCmPerSecond <= 0.0f)
+		{
+			continue;
+		}
+		TArray<FString> Parts;
+		Row.ToString().ParseIntoArray(Parts, TEXT("_"));
+		for (const EMeets Meets : {EMeets::Nobody, EMeets::AnEnemy, EMeets::OneThatEvades})
+		{
+			const FString What = FString::Printf(TEXT("%s, %s"), *Row.ToString(),
+				Meets == EMeets::Nobody ? TEXT("onto empty ground") : Meets == EMeets::AnEnemy ? TEXT("onto an enemy") : TEXT("onto one that evades"));
+			const CataclysmTestWorld::FScopedEvasionRoll Rolls(0.0f);
+			FSkillInUse Scene(*Parts[1], *Row.ToString());
+			const FVector Aim(6.0f * M, 0.0f, 0.0f);
+			ACataclysmEnemyCharacter* const Enemy = Meets == EMeets::Nobody ? nullptr : EnemyAt(Scene.World, Aim);
+			if (Meets == EMeets::OneThatEvades && !TestTrue(*(What + TEXT(": set-up: it evades")), CataclysmTestLooks::MakeItEvade(Enemy)))
+			{
+				continue;
+			}
+			if (!TestTrue(*(What + TEXT(": set-up: it is used")), Scene.Its && Scene.User.UseAimedAt(*Scene.Its, Aim)))
+			{
+				continue;
+			}
+			CataclysmTestWorld::RunClock(Scene.World, 1.5f);
+			TArray<ACataclysmProjectile*> Shots;
+			for (TActorIterator<ACataclysmProjectile> It(Scene.World); It; ++It)
+			{
+				Shots.Add(*It);
+			}
+			if (!TestEqual(*(What + TEXT(": set-up: one shot flies")), Shots.Num(), 1))
+			{
+				continue;
+			}
+			TestEqual(*(What + TEXT(": nothing has come down while it flies")), Scene.At(EMoment::Arrive).Num(), 0);
+			Fly(Scene.World, 5.0f);
+			const auto Ends = Scene.At(EMoment::Arrive);
+			// A SHOT THAT PIERCES COMES DOWN NOWHERE: Wraith Knife's row is the player's own arrival at the knife.
+			if (Skill.Params.Pierce > 0)
+			{
+				++Piercing;
+				TestEqual(*(What + TEXT(": CONTROL: ONE THAT PIERCES SHOWS NO END")), Ends.Num(), 0);
+				continue;
+			}
+			const bool bWide = FCataclysmSkillVisuals::IsAsWideAsItStrikes(Row, EMoment::Arrive);
+			++(bWide ? Wide : Spots);
+			const bool bLands = Meets == EMeets::AnEnemy;
+			TestEqual(*(What + TEXT(": set-up: the blow it shows")), Scene.At(EMoment::Hit).Num(), bLands ? 1 : 0);
+			if (TestEqual(*(What + TEXT(": **ITS END IS SEEN ONCE, UNLESS ITS BLOW SHOWS THAT SPOT**")), Ends.Num(), bWide || !bLands ? 1 : 0)
+				&& Ends.Num() == 1)
+			{
+				TestTrue(*(What + TEXT(": **WHERE THE SHOT IS**")), FVector::Dist2D(Ends[0].At, Shots[0]->GetActorLocation()) < 1.0f);
+				TestTrue(*(What + TEXT(": and that is far from the hand")), Ends[0].At.X > 4.0f * M);
+				if (bWide)
+				{
+					TestEqual(*(What + TEXT(": **AS LARGE AS IT STRIKES**")), Ends[0].DrawnCm, Shots[0]->RadiusCm, 1.0f);
+				}
+			}
+		}
+	}
+	TestTrue(TEXT("control: a splash was looked for, onto each of the three"), Wide >= 3);
+	TestTrue(TEXT("control: and a puff"), Spots >= 3);
+	TestTrue(TEXT("control: and a shot that pierces"), Piercing >= 3);
+	return true;
+}
+
 // WHAT THE WAND, THE WHIP AND THE AURA NEEDED, 2026-12-23.
 
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksTetherTest,
