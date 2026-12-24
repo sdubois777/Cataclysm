@@ -29,8 +29,9 @@ def graph_of(name):
     graph = creature.Graph(name)
     graph.corner("Cold")
     graph.inputs["Later"] = graph.places(which=1), ""
-    for number, value in ((skin.WARNING, 0.0), (skin.LEFT, 1.0), (imp_skin.BURN, 1.0), (imp_skin.STRENGTH, 8.0)):
+    for number, value in ((skin.WARNING, 0.0), (skin.LEFT, 1.0), (imp_skin.STRENGTH, 8.0)):
         graph.number(number, value)
+    graph.burns(0.85)
     return graph
 
 

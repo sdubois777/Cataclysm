@@ -7,7 +7,7 @@ It reads what `creature_export.py` wrote (`Imp_1.fbx` to `Imp_10.fbx`, the movem
     T_Imp_*                  the three pictures all of them share
     M_Imp, MI_Imp_<tone>     the material, and one of its kind for each tone of skin; which body wears which is dealt out in `imp_models.py`
 
-THE NUMBERS OF THE MATERIAL: `Burn` 1 alive, 0 dead; `Served` 1 for the player's own; `GlowStrength`, to be set by eye in the game. Its steps stand
+THE NUMBERS OF THE MATERIAL: `FallsAt` the second of the world in which it dies, `BurnsOutIn` in how many seconds its glow goes out; `Served` 1 for the player's own; `GlowStrength`, to be set by eye in the game. Its steps stand
 in `imp_skin.py`. IN THE GAME THE FRONT IS +Y, as with every creature that comes out of Blender by these scripts: turn the mesh by -90 degrees.
 
 THE BODY STANDS 1.04 TO 1.12 M HIGH, lower than the capsule of today's Imp: its health bar has to hang by the body's height, not by the capsule's.
@@ -26,9 +26,11 @@ import imp_skin  # noqa: E402
 import voidling_import as shared  # noqa: E402
 
 HERE = "/Game/Models/Imp"
+#: When each swipe strikes, in seconds after its start: the times are the game's own, and `imp_rig.py` drew the swipes to them.
+STRIKES = {f"Imp_Swipe_{k}_Heavy{side}": seconds for k, seconds in ((1, 0.242), (2, 0.276), (3, 0.308)) for side in "RL"}
 
 
-def material(made, name="M_Imp", tone=(1, 1, 1)):
+def material(made, name="M_Imp", tone=(1, 1, 1), goes_dark_in=1.0):
     graph = creature.Graph(name)
     graph.corner("Corner")
     lower = graph.places(imp_skin.BARE)
@@ -36,8 +38,9 @@ def material(made, name="M_Imp", tone=(1, 1, 1)):
         graph.picture(f"Crust{what}", made[name], kind)
         graph.picture(f"Bare{what}", made[name], kind, lower)
     graph.inputs["Tone"] = graph.node("VectorParameter", parameter_name=imp_skin.TONE, default_value=unreal.LinearColor(*tone, 1)), ""
-    for name, value in ((imp_skin.BURN, 1.0), (imp_skin.SERVED, 0.0), (imp_skin.STRENGTH, 8.0)):
+    for name, value in ((imp_skin.SERVED, 0.0), (imp_skin.STRENGTH, 8.0)):
         graph.number(name, value)
+    graph.burns(goes_dark_in)
     return graph.finish(imp_skin.CODE, imp_skin.ANSWERS)
 
 
@@ -67,7 +70,7 @@ def main():
             creature.named(skeleton, "SKEL_Imp")
             creature.named(physics, "PA_Imp")
             shared.assets.save_loaded_asset(made)
-    creature.movements("imp_clips.json", skeleton, physics)
+    creature.movements("imp_clips.json", skeleton, physics, STRIKES)
     shared.say("done")
 
 

@@ -6,11 +6,16 @@ The folder comes from `CATACLYSM_MODEL_FOLDER`, as in `voidling_import.py`, whos
 import json
 import pathlib
 
+import imp_skin
 import unreal
 import voidling_import as shared
 
 THREE, ONE = unreal.CustomMaterialOutputType.CMOT_FLOAT3, unreal.CustomMaterialOutputType.CMOT_FLOAT1
 INTO = {"return": "MP_BASE_COLOR", "Normal": "MP_NORMAL", "Rough": "MP_ROUGHNESS", "Shade": "MP_AMBIENT_OCCLUSION", "Metal": "MP_METALLIC", "Light": "MP_EMISSIVE_COLOR"}
+
+
+#: The track of a clip that holds the moment of its blow.
+STRIKES = "SwingConnects"
 
 
 def fresh(name, kind, factory):
@@ -39,6 +44,20 @@ class Graph:
 
     def number(self, name, value):
         self.inputs[name] = self.node("ScalarParameter", parameter_name=name, default_value=value), ""
+
+    def burns(self, seconds):
+        """`Burn` as the text reads it: the number of that name, and from the second `FallsAt` on it goes to 0 within `BurnsOutIn`."""
+        clock, pins = self.node("Custom", code=imp_skin.CLOCK, output_type=ONE, description="BurnsByTheClock"), []
+        feeds = {name: self.node("ScalarParameter", parameter_name=name, default_value=value) for name, value in ((imp_skin.BURN, 1.0), (imp_skin.FALLS_AT, imp_skin.NEVER), (imp_skin.BURNS_OUT_IN, seconds))}
+        feeds["Now"] = self.node("Time")
+        for name in feeds:
+            pin = unreal.CustomInput()
+            pin.set_editor_property("input_name", name)
+            pins.append(pin)
+        clock.set_editor_property("inputs", pins)
+        for name, one in feeds.items():
+            self.link(one, "", clock, name)
+        self.inputs[imp_skin.BURN] = clock, ""
 
     def corner(self, name):
         """The corner's colour with its alpha."""
@@ -130,7 +149,7 @@ def named(thing, name):
         shared.assets.save_loaded_asset(thing)
 
 
-def movement(name, rate, seconds, skeleton):
+def movement(name, rate, seconds, skeleton, strikes=None):
     ui = unreal.FbxImportUI()
     ui.import_mesh = ui.import_materials = ui.import_textures = ui.create_physics_asset = False
     ui.import_as_skeletal = ui.import_animations = True
@@ -141,17 +160,25 @@ def movement(name, rate, seconds, skeleton):
     data.set_editor_property("use_default_sample_rate", False)
     data.set_editor_property("custom_sample_rate", rate)
     data.set_editor_property("remove_redundant_keys", False)
-    long = shared.bring(f"{shared.FOLDER}/{name}.fbx", name, ui, unreal.FbxFactory()).get_play_length()
+    clip = shared.bring(f"{shared.FOLDER}/{name}.fbx", name, ui, unreal.FbxFactory())
+    long = clip.get_play_length()
     if abs(long - seconds) > 0.51 / rate:
         raise RuntimeError(f"{name} is {long} seconds long and not {seconds}")
-    shared.say(f"movement {name}: {long:.3f} seconds")
+    if strikes is not None:  # the moment of the blow, which the player's own read out of the clip
+        library = unreal.AnimationLibrary
+        library.add_animation_notify_track(clip, STRIKES, unreal.LinearColor(1.0, 0.4, 0.1, 1.0))
+        library.remove_animation_notify_events_by_track(clip, STRIKES)
+        library.add_animation_notify_event(clip, STRIKES, strikes, unreal.CataclysmSwingConnectsNotify)
+        if not shared.assets.save_loaded_asset(clip, only_if_is_dirty=False):
+            raise RuntimeError(f"{name} was not saved")
+    shared.say(f"movement {name}: {long:.3f} seconds" + ("" if strikes is None else f", strikes at {strikes}"))
 
 
-def movements(listed, skeleton, physics):
+def movements(listed, skeleton, physics, strikes=None):
     """Every movement of the list, into `Clips`. Then the skeleton and the physics parts are saved: a body without its skeleton on the disk never moves."""
     here, shared.HERE = shared.HERE, f"{shared.HERE}/Clips"
     for name, clip in json.loads(pathlib.Path(shared.FOLDER, listed).read_text(encoding="utf-8")).items():
-        movement(name, clip["rate"], clip["seconds"], skeleton)
+        movement(name, clip["rate"], clip["seconds"], skeleton, (strikes or {}).get(name))
     shared.HERE = here
     for one in (skeleton, physics):
         if not shared.assets.save_loaded_asset(one, only_if_is_dirty=False):

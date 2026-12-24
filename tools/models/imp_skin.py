@@ -6,6 +6,10 @@ well the crust has held, 0 for an eye, whose glow stands in the picture.
 
 #: THE ONE NUMBER FOR THE GLOW: 1 alive, 0 dead, and all between while it dies.
 BURN = "Burn"
+#: THE GLOW GOES OUT BY THE CLOCK, so that nothing in the game runs for a dead one: the second of the world in which it dies, and in how many seconds it goes dark.
+#: What the text below reads as `Burn` is this; `Burn` itself stays as a number for pictures and for other uses.
+FALLS_AT, BURNS_OUT_IN, NEVER = "FallsAt", "BurnsOutIn", 1000000.0
+CLOCK = "return saturate(Burn) * (1 - saturate((Now - FallsAt) / max(BurnsOutIn, 0.01)));"
 #: 1 for the player's own imps: white with ash, and no glow but in the eyes.
 SERVED = "Served"
 #: How bright a coal's edge is, and the skin's tone.

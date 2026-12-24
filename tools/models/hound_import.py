@@ -6,7 +6,7 @@ It reads what `creature_export.py -- hound <folder>` wrote and the three `hound_
     Clips/Hound_<Kind>_<movement>            21 movements for EACH body. A body plays its own: the bones have the same names but not the same lengths
     M_Hound, T_Hound_*                       one material for all four and its three pictures; its steps are the imps', in `imp_skin.py`
 
-THE NUMBERS OF THE MATERIAL: `Burn` 1 alive, 0 dead; `GlowStrength`, to be set by eye in the game. IN THE GAME THE FRONT IS +Y: turn the mesh by -90 degrees.
+THE NUMBERS OF THE MATERIAL: `FallsAt` the second of the world in which it dies, `BurnsOutIn` in how many seconds its glow goes out (1.6 for `Death_BurnsOut`); `GlowStrength`, to be set by eye in the game. IN THE GAME THE FRONT IS +Y: turn the mesh by -90 degrees.
 THE BONES' PLACES COME FROM THE MOVEMENT, never from the skeleton: translation retargeting stays on "Animation", which is what a new skeleton has.
 """
 
@@ -25,7 +25,7 @@ KINDS = ("Starved", "Heavy", "Ram", "Long")
 
 def main():
     shared.HERE = "/Game/Models/Hellhound"
-    wears = {"hound": imp_import.material(shared.pictures("hound", "Hound", "rough_shade_heat"), "M_Hound", imp_skin.TONES["black"])}
+    wears = {"hound": imp_import.material(shared.pictures("hound", "Hound", "rough_shade_heat"), "M_Hound", imp_skin.TONES["black"], 1.2)}
     skeleton = physics = None
     for kind in KINDS:
         made = creature.body(f"Hound_{kind}", f"SK_Hound_{kind}", wears, skeleton, physics)

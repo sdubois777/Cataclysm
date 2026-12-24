@@ -1,5 +1,6 @@
 """The Imp's own body: its joints, its parts, how a pack is put together, how it stands, and where it glows."""
 
+import inspect
 import pathlib
 import re
 import sys
@@ -9,6 +10,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
 import imp_pictures as pictures  # noqa: E402
+import imp_rig  # noqa: E402
 import imp_shapes as shapes  # noqa: E402
 import imp_skin  # noqa: E402
 
@@ -168,3 +170,20 @@ def test_the_import_feeds_every_name_the_skin_reads():
     assert 'picture(f"Crust{what}"' in text and 'picture(f"Bare{what}"' in text
     for name in imp_skin.ANSWERS:
         assert re.search(rf"^{name} = ", imp_skin.CODE, re.M) and f'"{name}": "MP_' in text
+
+
+@pytest.mark.parametrize(("now", "left"), [(99.0, 1.0), (100.0, 1.0), (100.5, 0.5), (101.0, 0.0), (500.0, 0.0)])
+def test_the_glow_goes_out_by_the_clock(now, left):
+    text = imp_skin.CLOCK.removeprefix("return ").rstrip(";")
+    known = {"saturate": lambda x: min(max(x, 0.0), 1.0), "max": max, "Now": now, "FallsAt": 100.0, "BurnsOutIn": 1.0}
+    assert eval(text, known | {"Burn": 1.0}) == pytest.approx(left)
+    assert eval(text, known | {"Burn": 0.0}) == 0  # and still by hand
+    assert eval(text, known | {"Burn": 1.0, "FallsAt": imp_skin.NEVER}) == 1
+
+
+def test_the_swipes_are_marked_when_they_strike():
+    text = (pathlib.Path(imp_skin.__file__).parent / "imp_import.py").read_text(encoding="utf-8")
+    marked = {int(k): float(when) for k, when in re.findall(r"\((\d), (0\.\d+)\)", text)}
+    drawn = {k: inspect.signature(make).parameters["blow"].default for k, make in enumerate((imp_rig.swipe_light, imp_rig.swipe_heavy, imp_rig.swipe_both), 1)}
+    assert marked == drawn
+    assert '"imp_clips.json", skeleton, physics, STRIKES)' in text
