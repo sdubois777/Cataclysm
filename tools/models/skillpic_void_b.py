@@ -222,31 +222,33 @@ def crush():
 
 
 def no_way_out():
-    """Walls of black skin have risen in a ring and fold inward over a crowd, like a sack being drawn shut; we look down through what is left open."""
+    """A wall of black skin has risen behind a crowd and folds over it from above, like a sack being drawn shut; in front it is still low."""
     rng = np.random.default_rng(6)
-    a = np.linspace(0, 2 * np.pi, 361)
-    q = np.linspace(0, 1, 70)
-    # EACH FOLD ends in a tongue of its own length, so the opening is ragged and not a neat ring.
-    tongue = 0.5 + 0.5 * np.sin(9 * a + 1.2 * np.sin(2 * a))
+    a = np.linspace(-0.5 * np.pi, 1.5 * np.pi, 361)
+    q = np.linspace(0, 1, 80)
+    # HOW HIGH it stands: a hand's breadth in front, twice a man's height behind.
+    high = 0.10 + 0.90 * (0.5 + 0.5 * np.sin(a)) ** 0.8
     net = []
     for u in q:
-        r = np.interp(u, (0, 0.10, 0.45, 0.70, 1), (78, 68, 66, 56, 27)) - 9 * tongue * u**3
-        z = np.interp(u, (0, 0.10, 0.45, 0.70, 0.88, 1), (-3, 6, 36, 50, 55, 51)) + 4 * np.sin(4 * a + 0.6) * u
-        fold = 1 + (0.02 + 0.08 * u) * np.sin(18 * a + 2.4 * np.sin(2 * a))
-        net.append(np.stack((r * fold * np.cos(a), r * fold * np.sin(a), z + 2.0 * np.cos(18 * a) * u), 1))
-    skin = sheet(np.array(net), v.wet(1.5), 3.0, 0, 1)
+        r = np.interp(u, (0, 0.08, 0.45, 0.70, 0.88, 1), (84, 74, 76, 60, 26, -4))
+        r = 74 + (r - 74) * high
+        z = np.interp(u, (0, 0.08, 0.45, 0.70, 0.88, 1), (-3, 10, 74, 104, 108, 92)) * high
+        fold = 1 + (0.015 + 0.05 * u) * np.sin(22 * a + 2.4 * np.sin(2 * a))
+        ragged = 7 * np.sin(11 * a + 2 * np.sin(3 * a)) * high * np.clip((u - 0.7) / 0.3, 0, 1)
+        net.append(np.stack((r * fold * np.cos(a), r * fold * np.sin(a), z + ragged), 1))
+    skin = sheet(np.array(net), v.wet(1.4), 3.0, 0, 1)
     skin.name = "sack"
-    for _ in range(16):
-        # THREADS are drawn tight across the opening.
-        b = rng.uniform(0, 2 * np.pi)
-        e = b + rng.uniform(0.5, 1.1)
-        v.thread((31 * np.cos(b), 31 * np.sin(b), 51), (31 * np.cos(e), 31 * np.sin(e), 51), rng.uniform(0.5, 1.0), 3, int(rng.integers(99)))
-    for x, y, turn in ((-20, 6, 35), (18, 2, -30), (1, 24, 0), (-3, -16, 10)):
-        v.dark_body("stands", _rotation((-14, 0, turn)), (x, y, 0), 0.42, 3.0)
-    v.floor((0, 0), (125, 118), slime_=lambda x, y: 1.2 * np.exp(-(((np.hypot(x, y) - 76) / 10) ** 2)), step=0.9)
-    light((0, 6, 40), 5.0e4, 14, v.VIOLET)
-    v.lights((0, 0, 30), 130, 1.5)
-    s.straight_view(176, (0, 0, 18), 52)
+    for _ in range(18):
+        # THREADS are drawn from the torn edge down to the low wall in front.
+        b = rng.uniform(0.25, np.pi - 0.25)
+        e = -rng.uniform(0.35, np.pi - 0.35)
+        v.thread((14 * np.cos(b), 6 + 10 * np.sin(b), 94), (74 * np.cos(e), 74 * np.sin(e), 9), rng.uniform(0.5, 1.1), 5, int(rng.integers(99)))
+    for x, y, turn in ((-27, 2, 30), (26, 0, -28), (0, 22, 4), (-3, -22, -8)):
+        v.dark_body("stands", _rotation((0, 0, turn)), (x, y, 0), 0.46, 3.0)
+    v.floor((0, 0), (135, 118), slime_=lambda x, y: 1.2 * np.exp(-(((np.hypot(x, y) - 78) / 11) ** 2)), step=0.9)
+    light((0, 30, 62), 6.0e4, 14, v.VIOLET)
+    v.lights((0, 0, 45), 140, 1.5)
+    s.straight_view(190, (0, 0, 48), 16)
 
 
 def fold_space():

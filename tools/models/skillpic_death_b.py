@@ -364,13 +364,13 @@ def grave_mouth():
     g.clods(rng, np.stack((x, y, rng.uniform(3, 15, 170)), 1), rng.uniform(1.2, 5.0, 170))
     for k, (x, y, z) in enumerate(((-3, 0, 36), (19, 4, 54), (-24, 6, 58), (4, 2, 76), (33, 4, 82))):
         t = np.linspace(0, 1, 40)
-        way = np.array((x, y, z)) * (1 - 0.55 * t[:, None]) + np.stack((3 * np.sin(5 * t + k), 0 * t, 0 * t), 1)
-        wisp(way, np.interp(t, (0, 0.06, 0.25, 1), (1.6, 2.6, 1.3, 0.1)), back=0.75)
-        s.fuel_tube(np.array((x, y - 1, z)) + np.linspace(-1, 1, 7)[:, None] * (0, 0, 1.4), 1.6 * np.sqrt(np.clip(1.05 - np.linspace(-1, 1, 7) ** 2, 0.02, 1)), line=1.5, front=0.5)
+        way = np.array((x, y, z)) * (1 - 1.45 * t[:, None]) + np.stack((3 * np.sin(5 * t + k), 0 * t, 0 * t), 1)
+        wisp(way, np.interp(t, (0, 0.06, 0.25, 1), (2.6, 4.2, 2.6, 0.3)), back=0.85, front=0.12)
+        s.fuel_tube(np.array((x, y - 1, z)) + np.linspace(-1, 1, 7)[:, None] * (0, 0, 2.2), 2.5 * np.sqrt(np.clip(1.05 - np.linspace(-1, 1, 7) ** 2, 0.02, 1)), line=1.5, front=0.5)
         g.light((x, y - 5, z), 2.2e3, 2)
-    g.light((0, 0, -56), 6e4, 12)
-    g.cold_lights((0, 0, 20), 100, 1.8)
-    s.straight_view(158, (0, 0, 22), 42)
+    g.light((0, 0, -40), 3.2e5, 14)
+    g.cold_lights((0, 0, 20), 100, 1.3)
+    s.straight_view(142, (0, 0, 27), 40)
 
 
 # the wand -------------------------------------------------------------------------------------------------------------------------------------

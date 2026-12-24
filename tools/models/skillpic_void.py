@@ -496,7 +496,7 @@ def swallow():
 def pounce():
     """Someone in a leap, black slime over head and back like an animal's hide, its mane streaming behind; small arms already wait below."""
     yaw = _rotation((0, 0, 62))
-    things, _ = person("runs", yaw @ _rotation((24, 0, 0)), (-4, 0, 30))
+    things, _ = person("runs", yaw @ _rotation((36, 0, 0)), (-34, 0, 66))
     for thing in things:
         if not thing.name.startswith(("face", "eyes", "mask", "shoulder")):
             thing.data.materials.clear()
@@ -524,7 +524,7 @@ def pounce():
         tall, lean = rng.uniform(24, 42), np.array((-np.cos(b), -np.sin(b), 0))
         v.arm((spot, spot + (0, 0, tall * 0.5), spot + lean * 5 + (0, 0, tall * 0.9), spot + lean * 15 + (0, 0, tall)), 4.6, inward=tuple(lean), count=60, seed=k)
     v.lights((0, 0, 90), 150, 1.5)
-    s.straight_view(218, (4, 0, 96), 6)
+    s.straight_view(238, (8, 0, 104), 6)
 
 
 def rip_away():
