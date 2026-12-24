@@ -27,10 +27,15 @@ def iron_weapon(fields, turn, place, big=1.0, bright=2.4):
 
 
 def streak(points, wide, much=0.9, back=0.35):
-    """The path of a blade: bright steel grey, thin at its beginning."""
+    """The path of a blade: steel grey, thin at its beginning, torn into unequal pieces."""
     points = np.asarray(points, float)
-    t = np.linspace(0, 1, len(points))
-    s.fuel_tube(points, np.asarray(wide, float) * np.interp(t, (0, 0.8, 1), (0.05, 1, 0.5)), line=much, back=back)
+    q = np.linspace(0, 1, 260)
+    points = np.stack([np.interp(q, np.linspace(0, 1, len(points)), points[:, k]) for k in range(3)], 1)
+    seed = int(abs(points[0]).sum() * 97) % 1000
+    along = np.stack((q * 100, 0 * q, 0 * q), 1)
+    torn = np.clip(0.42 + 1.25 * noise(along, 9, seed) + 0.5 * noise(along, 2.5, seed + 1), 0.03, 1.25)
+    points = points + (0.5 * noise(along, 14, seed + 2))[:, None] * (0.4, 0.4, 1)
+    s.fuel_tube(points, 0.72 * float(wide) * torn * np.interp(q, (0, 0.8, 1), (0.05, 1, 0.5)), line=much, back=back)
 
 
 def moved(things, matrix):
@@ -109,8 +114,8 @@ def lunge():
     rng = np.random.default_rng(4)
     w.spark_fan(rng, tip - way * 6, w.fan(rng, 20, 90, 270), rng.uniform(8, 24, 20), 0.5)
     w.flash(tip + (-8, -14, 4), 3e3, 3)
-    w.floor((0, 0), (150, 70), step=0.9)
-    w.lights((0, 0, 70), 130, 1.4)
+    w.floor((0, 0), (170, 110), step=0.9)
+    w.lights((0, 0, 70), 130, 1.5)
     s.straight_view(204, (6, 0, 74), 5)
 
 
@@ -212,15 +217,15 @@ def warlords_decree():
         near = top[np.abs((top - top.mean(0)) @ np.array((np.cos(a), np.sin(a), 0))) < 2.6]
         s.flakes(near[rng.integers(0, len(near), 260)] + (0, 0, 0.5), rng.uniform(0.3, 1.0, 260), chalk, k)
     w.ring_of_dust((0, 0, 4), 68, 8, 0.0, 0.0)
-    for r, much in ((66, 0.75), (75, 0.45)):
+    for r, much in ((66, 1.0), (76, 0.75), (86, 0.4)):
         a = np.linspace(0, 2 * np.pi, 120)
         p = np.stack((r * np.cos(a), r * np.sin(a), 5 + 0 * a), 1)
         s.fuel_tube(p, 3.4 * (1 + 0.6 * noise(p, 9, 2)), front=much)
     a = rng.uniform(0, 2 * np.pi, 110)
     r = rng.uniform(52, 64, 110)
     w.chips(rng, np.stack((r * np.cos(a), r * np.sin(a), rng.uniform(2, 9, 110)), 1), rng.uniform(0.8, 3.0, 110), w.stone(1.2))
-    w.lights((0, 0, 0), 175, 1.35, 0.4)
-    kit.camera((0, -200, 395), (0, -3, 0), 27)
+    w.lights((0, 0, 0), 175, 1.7, 0.4)
+    kit.camera((0, -200, 395), (0, -3, 0), 25)
 
 
 def leaping_cleave():
@@ -349,7 +354,7 @@ def shield_wall():
         w.put_bolt(np.array((x, 7.0, z)), way, 34, 1.0, 1.0, 1.4, wood=True)
     w.streamer(((-28, 2, 92), (-34, -5, 80), (-30, -8, 62), (-36, -7, 47.0)), (9, 11, 9), 3)
     w.streamer(((31, 2, 90), (36, -5, 79), (32, -7, 65.0)), (8, 9, 7), 5)
-    w.ground((0, 0), (145, 70))
+    w.ground((0, 0), (165, 120))
     w.lights((0, 0, 45), 130, 1.35)
     s.straight_view(186, (0, 0, 47), 7)
 

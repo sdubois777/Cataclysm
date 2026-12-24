@@ -64,16 +64,16 @@ def earth(bright=1.0):
     def make(n):
         fine, wide = n.noise(1.6, 8, 0.75), n.noise(11, 5, 0.6)
         c = n.mix([k * bright for k in (0.028, 0.019, 0.012)], [k * bright for k in (0.135, 0.094, 0.062)], n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
-        n.set(Base_Color=n.mix(c, [k * bright for k in (0.25, 0.205, 0.155)], n.fit(n.noise(0.9, 5, 0.8), 0.66, 0.74, 0, 0.8)), Roughness=0.95, Specular_IOR_Level=0.2, Normal=n.bump(n.math("ADD", fine, n.cells(1.4)), 0.5))
+        n.set(Base_Color=n.mix(c, [k * bright for k in (0.25, 0.205, 0.155)], n.fit(n.noise(0.9, 5, 0.8), 0.66, 0.74, 0, 0.8)), Roughness=0.95, Specular_IOR_Level=0.2, Normal=n.bump(n.math("ADD", fine, n.cells(1.4)), 0.5), Alpha=n.math("SUBTRACT", 1.0, n.layer("gone")))
     return _one(f"brown_earth_{bright}", make)
 
 
 def stone(bright=1.0):
     def make(n):
         fine, wide = n.noise(1.2, 7, 0.72), n.noise(14, 5, 0.6)
-        c = n.mix([k * bright for k in (0.085, 0.078, 0.070)], [k * bright for k in (0.26, 0.242, 0.22)], n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
+        c = n.mix([k * bright for k in (0.040, 0.037, 0.033)], [k * bright for k in (0.130, 0.121, 0.110)], n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.5), n.math("MULTIPLY", fine, 0.5)), 0.36, 0.64))
         c = n.mix(c, (0.014, 0.012, 0.010), n.layer("deep"))
-        n.set(Base_Color=n.mix(c, [k * bright for k in (0.42, 0.40, 0.37)], n.math("MULTIPLY", s.worn_edge(n), 0.55)), Roughness=0.88, Specular_IOR_Level=0.3, Normal=n.bump(fine, 0.3))
+        n.set(Base_Color=n.mix(c, [k * bright for k in (0.25, 0.235, 0.215)], n.math("MULTIPLY", s.worn_edge(n), 0.55)), Roughness=0.88, Specular_IOR_Level=0.3, Normal=n.bump(fine, 0.3), Alpha=n.math("SUBTRACT", 1.0, n.layer("gone")))
     return _one(f"war_stone_{bright}", make)
 
 
@@ -109,12 +109,13 @@ def ring_of_dust(middle, reach, wide=5.0, much=0.7, front=0.35, flat=1.0):
 
 
 def spark_fan(rng, foot, ways, longs, thick=0.24, much=1.0):
-    """Short white sparks: straight thin lines from one place."""
-    for way, long in zip(ways, longs, strict=True):
-        way = np.asarray(way, float) / np.linalg.norm(way)
-        off = rng.uniform(0.15, 0.6) * long
-        t = np.linspace(0, 1, 10)
-        s.fuel_tube(np.asarray(foot, float) + way * off + np.outer(t, way * long), thick * np.interp(t, (0, 0.7, 1), (0.3, 1.0, 0.25)), line=much)
+    """Short white sparks from one place: a few long ones, many short ones, thin, each a little bent by its fall."""
+    for way, long in zip(np.repeat(ways, 3, 0), np.repeat(longs, 3), strict=True):
+        way = np.asarray(way, float) / np.linalg.norm(way) + rng.normal(0, 0.16, 3)
+        far = long * (0.25 + 1.35 * rng.uniform(0, 1) ** 1.6)
+        t = np.linspace(rng.uniform(0.05, 0.55), 1, 14)
+        fall = np.outer(t**2, (0, 0, -0.16 * far))
+        s.fuel_tube(np.asarray(foot, float) + np.outer(t, way * far * 1.25) + fall, thick * rng.uniform(0.22, 0.58) * np.interp(t, (t[0], 0.5 + t[0] / 2, 1), (0.05, 1.0, 0.10)), line=much)
 
 
 def fan(rng, many, low=0.0, high=360.0, y=-0.35):
@@ -165,7 +166,8 @@ def ground(middle, half, *, extra=None, step=0.6, seed=3, rough=1.4, level=0.0):
     z = level + rough * (1.6 * ridges(at, 14, seed) + 0.8 * noise(at, 4.5, seed + 1) + 0.5 * noise(at, 2.0, seed + 2))
     if extra:
         z = z + extra(x, y)
-    return s.ground(x, y, z, earth(1.15), fuel_back=0 * x, fuel_front=0 * x)
+    far = np.hypot((x - middle[0]) / half[0], (y - middle[1]) / half[1])
+    return s.ground(x, y, z, earth(1.15), fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((far - 0.74) / 0.24, 0, 1))
 
 
 # plates and shields ---------------------------------------------------------------------------------------------------------------------------
