@@ -25,6 +25,9 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** Whether this skill's own look of the mark it leaves (`Mark`) shows the user itself, so that no copy of embers stands there. */
 	static bool LeavesItsOwnFigure(FName SkillRow);
 
+	/** Whether what lodges in an enemy is a figure of this skill's own (`Buried`), so that no copy of the weapon is drawn in the body. */
+	static bool BuriesItsOwnFigure(FName SkillRow);
+
 	/** Whether the user of this skill falls to ash where it leaves. */
 	static bool FallsToAsh(FName SkillRow);
 

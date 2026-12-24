@@ -3293,6 +3293,9 @@ private:
 	/** Start the rack: throw the first and set the timer for the rest. */
 	void BeginEmptyingTheRack();
 
+	/** What sits on the user while a rack is emptied, for a skill whose shots wait on its shoulders (`Shoulders`). Ended with the use. */
+	TArray<TWeakObjectPtr<UObject>> RackLooks;
+
 	/** One throw of a rack at `Aim`: every projectile it has, fanned. The first of them, or null when none has a speed. */
 	ACataclysmProjectile* LooseOneThrow(AActor* Self, const FVector& From, const FVector& Aim);
 

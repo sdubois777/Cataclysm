@@ -101,6 +101,11 @@ bool FCataclysmSkillBodies::LeavesItsOwnFigure(FName SkillRow)
 	return SkillRow == TEXT("Death_Wand_Movement");
 }
 
+bool FCataclysmSkillBodies::BuriesItsOwnFigure(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Wand_Heavy");
+}
+
 bool FCataclysmSkillBodies::FallsToAsh(FName SkillRow)
 {
 	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate") || SkillRow == TEXT("Demonic_Wand_Movement");

@@ -54,6 +54,12 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Earth.SM_Death_Earth"), TEXT("/Game/Effects/Materials/M_Death_Earth.M_Death_Earth")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Banner.SM_Death_Banner"), TEXT("/Game/Effects/Materials/M_Death_Banner.M_Death_Banner")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Soul_Flies.SM_Death_Soul_Flies"), TEXT("/Game/Effects/Materials/M_Death_Soul_Flies.M_Death_Soul_Flies")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Toll.SM_Death_Toll"), TEXT("/Game/Effects/Materials/M_Death_Toll.M_Death_Toll")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Stone.SM_Death_Stone"), TEXT("/Game/Effects/Materials/M_Death_Stone.M_Death_Stone")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Slab.SM_Death_Slab"), TEXT("/Game/Effects/Materials/M_Death_Slab.M_Death_Slab")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Slab_Broken.SM_Death_Slab_Broken"), TEXT("/Game/Effects/Materials/M_Death_Slab_Broken.M_Death_Slab_Broken")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Ridge.SM_Death_Ridge"), TEXT("/Game/Effects/Materials/M_Death_Ridge.M_Death_Ridge")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Shade.SM_Death_Shade"), TEXT("/Game/Effects/Materials/M_Death_Shade.M_Death_Shade")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 
@@ -72,6 +78,9 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid_2.SM_Death_Coffin_Lid_2")},
 		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Rope.SM_Death_Rope")},
 		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Hook.SM_Death_Hook")},
+		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_2.SM_Death_Stone_2")},
+		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_3.SM_Death_Stone_3")},
+		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Skull.SM_Death_Skull")},
 	};
 
 	/** A time that never comes. */

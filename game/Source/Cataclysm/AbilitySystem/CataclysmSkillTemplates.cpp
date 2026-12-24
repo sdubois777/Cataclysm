@@ -8311,6 +8311,13 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 		}
 	}
 
+	// WHAT WAITS ON THE USER'S SHOULDERS IS THERE BEFORE THE FIRST GOES. Nothing on the user for a trap's or a gadget's.
+	FCataclysmSkillVisuals::EndLasting(RackLooks);
+	if (AActor* const Self = Avatar(); Self && DrawsItsOwnEffects() && !CastingDevice() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Shoulders))
+	{
+		RackLooks = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Shoulders);
+	}
+
 	// THE FIRST GOES AT ONCE, so a skill with a long interval is not silent for
 	// a third of a second after the button was pressed.
 	ThrowOne();
@@ -8611,6 +8618,7 @@ void UCataclysmProjectileSkill::EndAbility(
 	// THE AXES ALREADY THROWN FLY ON. Each is an actor of its own and nothing
 	// here reaches it. `FlightTimer` is declared and never set, so there is
 	// nothing of it to clear.
+	FCataclysmSkillVisuals::EndLasting(RackLooks);
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(ThrowTimer);

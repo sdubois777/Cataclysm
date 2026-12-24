@@ -975,6 +975,30 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Within 6 seconds you may cast Open Grave again to leap back to where you started, leaving the pit behind | looks: a small heap of black earth marks where you sprang off, and falls flat as you land on it. |
 | Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | looks: a narrow grave breaks open under the feet of each enemy, and the husk in it holds its ankles. |
 
+### Death Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Your Grave Muster becomes one call: it Cripples every enemy within 8 meters by 40% for 4 seconds at once, and each minion within it carries the 25% increased damage for 8 seconds wherever it goes | looks: one ring of low mist rolls out and is gone, without gravestones; your minions' eyes stay bright for as long as the call helps them. |
+| Your Gravebell leaves a patch of grave-cold 3 meters across at your feet for 3-5 seconds | looks: a round patch of black, frozen earth lies there with a pale light deep in its cracks, and without rime, because it slows nobody. |
+| Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | looks: the greatsword hangs point down in the air and swings out through the line and back as a bell does, shedding rust. |
+| Your Barrow Guards charge the farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path | looks: the guards come out of their graves already running, shields first, and earth falls off them all the way. |
+| Hold Barrow Leap to sink into the barrow where you stand instead of leaping: for up to 2 seconds nothing can touch you, and when you let go you burst out with the landing's Cripple and detonations | looks: a grave slab closes over you and trembles more and more; then it breaks open from below and its pieces fly. |
+| Shades of your Wailing Host pass through enemies, striking each one they pass, instead of stopping at one | looks: each face flies into the chest and out at the back with a cold line behind it, and turns to the next enemy. |
+
+### Death Wand
+
+| Enchantment | What it changes |
+|---|---|
+| Your Soul Snare drags every snared enemy 3 meters toward where you aimed | looks: a thin grey rope runs from each enemy to one knot in the middle; the knot sinks into the floor and pulls them all. |
+| Your Soul Snare holds up to 6 of the wisps it frees instead of letting them loose; using Soul Snare again releases every held wisp at once where you aim | looks: each wisp it holds is a small cold light that hangs still at your wand; at the next snare all of them fly where you point. |
+| When its host dies, your Hungering Soul splits and flies into the 2 nearest enemies, up to 4 souls at once | looks: the face tears down the middle, and each half grows whole again on its way to its own host. |
+| With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | looks: the face comes back and waits behind your shoulder, until your next hit sends it into that enemy or its wait is over. |
+| Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each enemy once as it passes | looks: the ridge of black earth is narrow and runs on as far as the ring strikes, and reaches each enemy as the ring does. |
+| Returning leaves a new shade where you were, so you may return again within 8 seconds | looks: where you leave to return, a second grave opens with your pale shade in it, as the first one did. |
+| When you return to your Grave Return's shade, every enemy within 4 meters of where you left is dragged with you and dropped around the shade, inside its arrival burst | looks: a bone hook on a chain runs from you to each enemy you bring, and they are dropped round the bursting grave. |
+| Your Restless Spirits are loosed all at once in a ring around you | looks: the faces rise in one circle around you, look outward and leave together; none clings to your shoulders first. |
+
 ### Death, every weapon's aura
 
 | Enchantment | What it changes |

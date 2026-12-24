@@ -3,7 +3,7 @@
 #include "AbilitySystem/CataclysmMinionBodyRows.h"
 
 /**
- * Death's four servants. Their clips come from `tools/own_bodies_death.py`, and `tools/tests/test_own_bodies_death.py` holds these rows
+ * Death's four servants, and the faces of Wailing Host. The servants' clips come from `tools/own_bodies_death.py`, and `tools/tests/test_own_bodies_death.py` holds these rows
  * to it: the heights, the lengths, the pace of the feet and the place of the Mage's mouth. ONE WHOSE MESH IS NOT IN THE CONTENT YET keeps the
  * plain cone until the file is there.
  */
@@ -16,6 +16,19 @@ namespace CataclysmMinionBodiesDeathFile
 	constexpr float MadeCm = 180.0f;
 	/** The pace the feet keep to the floor at: that of all four in `game/Data/MinionTypes.csv`. */
 	constexpr float FeetCmPerSecond = 440.0f;
+
+	/**
+	 * A STARVED FACE AS LARGE AS A CHEST with grave linen behind it, a pale thing of the ground like the ones that Death's Wand lets fly: it tears up out of
+	 * the floor and hangs at the height of a chest. Its mesh and its material come from `tools/generate_death_signs.py`.
+	 */
+	const FCataclysmBodyPart ShadeParts[] = {
+		{.Mesh = TEXT("/Game/Effects/Meshes/SM_Death_Shade.SM_Death_Shade"),
+		 .OpenAt = FVector(0.0f, 0.0f, 130.0f),
+		 .ClosedMoved = FVector(0.0f, 0.0f, -190.0f),
+		 .Starts = 0.0f,
+		 .Lasts = 0.4f,
+		 .Job = ECataclysmBodyPartJob::Head},
+	};
 }
 
 TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::Death()
@@ -65,6 +78,8 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::Death()
 		 .SkeletalSize = 185.0f / MadeCm,
 		 .ThrowsFrom = FVector(137.0f, 33.0f, 195.0f),
 		 .EndSeconds = 0.6f},
+		// IT SCREAMS INTO THE ENEMY'S FACE: at a strike it goes forward, which is backward by less than nothing.
+		{.TypeName = TEXT("Shade"), .Parts = ShadeParts, .RocksBackCm = -55.0f, .RocksForSeconds = 0.5f},
 	};
 	return Rows;
 }

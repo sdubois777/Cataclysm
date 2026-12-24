@@ -8,6 +8,8 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "CataclysmDeathLooks.generated.h"
 
+class ACataclysmMinion;
+
 /**
  * ONE LOOK OF DEATH'S, MADE OF SEVERAL SIGNS: it holds them, does what has to be done again and again while it lasts, and ends all of them
  * together. It draws nothing itself.
@@ -99,6 +101,14 @@ struct CATACLYSM_API FCataclysmDeathLooks
 	static void ShowABurst(const AActor& Minion, const FString& Kind, const FVector& At, float RadiusCm);
 	/** REMAINS THAT A SKILL DETONATES burst as those do, whatever weapon the skill belongs to: only the Necromancer's tree leaves any. */
 	static void ShowRemainsBurst(const AActor& Caster, const FVector& At, float RadiusCm);
+	/** A wisp rose where a cursed enemy died, or from the wand that held it: a small cold light in the place of its plain body. Nothing for another kind. */
+	static void DressARisen(AActor& Curser, ACataclysmMinion& Risen, const FString& Kind);
+	/** So many small cold lights hang still at the wand of whoever holds that many wisps. Nought for none. */
+	static void ShowHeldWisps(AActor& Curser, int32 Count);
+	/** One of them flies to where it rises. */
+	static void ShowAHeldWispFly(AActor& Curser, const FVector& To);
+	/** A soul that found no other host comes back: once it is there its face waits behind the shoulder, until it lodges or its wait is over. */
+	static void SoulComesBackTo(AActor& Thrower, FName SkillRow);
 	/** What `FCataclysmOtherLook::All` lists. */
 	static const FCataclysmOtherLook Look;
 };

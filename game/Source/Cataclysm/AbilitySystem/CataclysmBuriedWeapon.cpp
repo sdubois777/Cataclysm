@@ -6,6 +6,8 @@
 // For the colour of what the throwing skill shows on it, and those looks. 2026-12-23.
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
@@ -186,7 +188,15 @@ FName UCataclysmBuriedWeapon::WeaponBaseFor(const FGameplayTagContainer& InSkill
 
 bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 {
-	const bool bDrawn = DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
+	// A SKILL WHOSE OWN FIGURE IS WHAT LODGES has no weapon in the body beside it (Hungering Soul's starved face).
+	const bool bOwnFigure = FCataclysmSkillBodies::BuriesItsOwnFigure(SkillRow);
+	if (bOwnFigure && DrawnWeapon)
+	{
+		// ONE THAT ANOTHER SKILL LODGED HERE BEFORE IT.
+		DrawnWeapon->DestroyComponent();
+		DrawnWeapon = nullptr;
+	}
+	const bool bDrawn = !bOwnFigure && DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
 
 	// WHAT THE THROWING SKILL SHOWS ON IT, begun again where it now is. The looks are the thrower's, so nothing without one.
 	FCataclysmSkillVisuals::EndLasting(Looks);
@@ -768,6 +778,7 @@ UCataclysmWaitingWeapon* UCataclysmWaitingWeapon::ReturnTo(AActor* Thrower, cons
 		TEXT("%s%s weapon returns to %s from %.1f m away, back in %.2f s and waiting %.0f s for the next blow it lands."),
 		UCataclysmBuriedWeapon::LogPrefix, *CataclysmBuriedWeaponLeap::WhoseWeapon(Carried.SkillName), *GetNameSafe(Thrower),
 		DistanceCm / 100.0f, Waiting->ArrivesAtSeconds - Now, WaitsSeconds);
+	FCataclysmDeathLooks::SoulComesBackTo(*Thrower, Carried.SkillRow);
 	return Waiting;
 }
 

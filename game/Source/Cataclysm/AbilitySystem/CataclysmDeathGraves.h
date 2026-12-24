@@ -44,6 +44,9 @@ struct CATACLYSM_API FCataclysmDeathGraves
 	static ACataclysmModelLook* Earth(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, float WideCm, bool bFrozen, float Seconds,
 									  const FCataclysmModelHold& Holds = {});
 
+	/** A round patch frozen black without rime, a pale light deep in its cracks: ground that rots whoever stands on it and slows nobody. */
+	static ACataclysmModelLook* DeadEarth(const AActor& User, const FVector& At, float WideCm, float Seconds);
+
 	/** A small heap of black earth. It falls flat as it ends. */
 	static ACataclysmModelLook* Heap(const AActor& User, const FVector& At, float WideCm, float Seconds, const FCataclysmModelHold& Holds = {});
 

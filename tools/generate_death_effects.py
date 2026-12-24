@@ -474,6 +474,164 @@ SYSTEMS = {
     },
 }
 
+#: Rust: old brown iron. DULL AND BROWN, never red.
+RUST = "lerp(float3(0.052, 0.034, 0.020), float3(0.170, 0.118, 0.070), rand(1.0))"
+#: Chips of the grave slab: grey stone, lighter than the floor they fall on.
+STONE = "lerp(float3(0.110, 0.108, 0.102), float3(0.360, 0.350, 0.325), rand(1.0))"
+#: Low mist: a cold grey, never white.
+MIST = "float3(0.200, 0.214, 0.222)"
+#: Half of Gravebell's angle of 140 degrees, and how long the bell takes through it: `FCataclysmDeathStones::TollsInSeconds`.
+TOLL_HALF, TOLL_RUN = 1.2217, 0.2
+
+#: THE GREATSWORD'S AND THE WAND'S, 2026-12-23.
+SYSTEMS |= {
+    # THE GREATSWORD'S BASIC SWING, 300 cm: long and dark, its pale edge thin as a thread. Black earth crumbles where it ends, at the left (-Y).
+    "NS_Death_Arc": {
+        "Shade": edge(242.0, 1.05, 0.08, 0.16, 84.0, "float3(0.038, 0.038, 0.041)", 36, behind=True),
+        "Edge": edge(284.0, 1.05, 0.08, 0.11, 8.0, f"{COLD} * 1.2", 44),
+        "Ends": earth(26, (0.4, 0.7), "float3(128.0 + rand(30.0), -222.0 - rand(26.0), rand(20.0) - 10.0)",
+                      "float3(-90.0 + rand(90.0), -40.0 - rand(140.0), 30.0 + rand(130.0))", follows=True, after=0.06, wide=(4, 11), tall=(5, 13)),
+        "Dust": dust(9, (0.4, 0.75), (34, 60), "float3(136.0, -232.0, 0.0)", "float3(-50.0, -40.0 - rand(60.0), rand(20.0))", "0.55 * (1.0 - {age})", follows=True, after=0.06,
+                     drag=2.2, falls=-170),
+    },
+    # GRAVE MUSTER'S MIST, 800 cm, on the user for as long as it lasts: low, thin, and thickest at its edge, so that one sees where it ends.
+    "NS_Death_Mist": {
+        "Lies": {"material": DUSTY, "rate": 20, "life": (1.8, 3.0), "wide": (150, 260), "tall": (54, 92), "at": f"{OUT} * (90.0 + rand(560.0)) + " + effects.on_the_floor("20.0"),
+                 "speed": f"{OUT} * (14.0 + rand(26.0))", "tilt": 10, "colour": MIST, "alpha": "0.20 * sin({age} * 3.14159)", "grow": "0.7 + 0.4 * {age}"},
+        "Edge": {"material": DUSTY, "rate": 26, "life": (1.2, 2.0), "wide": (120, 200), "tall": (44, 74), "at": f"{OUT} * (700.0 + rand(74.0)) + " + effects.on_the_floor("17.0"),
+                 "speed": f"{OUT} * rand(16.0)", "tilt": 10, "colour": MIST, "alpha": "0.34 * sin({age} * 3.14159)", "grow": "0.7 + 0.4 * {age}"},
+    },
+    # ITS ENCHANTMENT, ONE CALL, 800 cm: one ring of mist rolls out along the floor and is gone.
+    "NS_Death_Mist_Out": {
+        "Rolls": dust(64, (0.6, 0.85), (110, 180), f"{OUT} * 90.0 + " + effects.on_the_floor("22.0"), f"{OUT} * (1980.0 + rand(180.0))", "0.55 * (1.0 - {age} * {age})",
+                      drag=2.7, colour=MIST, tilt=12),
+        "Edge": dust(60, (0.35, 0.6), (60, 100), f"{OUT} * (752.0 + rand(40.0)) + " + effects.on_the_floor("13.0"), f"{OUT} * 16.0", "0.5 * sin({age} * 3.14159)", colour=MIST,
+                     after=0.42, tilt=12),
+    },
+    # GRAVEBELL, 450 cm: rust falls out of the bell all along its way, and dust jumps as it passes over the floor.
+    "NS_Death_Rust": {
+        "Flakes": swath(90, TOLL_HALF, TOLL_RUN, 270.0, 440.0, "40.0 + rand(90.0)", "WAY * (60.0 + rand(180.0)) + float3(0.0, 0.0, -20.0 + rand(70.0))", material=CHIP,
+                        life=(0.5, 0.95), wide=(3, 9), tall=(4, 13), falls=-520, drag=1.0, tilt=180, spin=420, colour=RUST, alpha="1.0 - {age} * {age} * {age} * {age}",
+                        grow="1.0 - 0.1 * {age}"),
+        "Powder": swath(26, TOLL_HALF, TOLL_RUN, 280.0, 430.0, "50.0 + rand(50.0)", "WAY * (50.0 + rand(90.0)) + float3(0.0, 0.0, -10.0)", material=DUSTY,
+                        life=(0.45, 0.8), wide=(46, 82), tall=(40, 70), drag=2.0, falls=-90, tilt=180, colour=f"{RUST} * 1.3", alpha="0.5 * (1.0 - {age})",
+                        grow=f"0.4 + 0.7 * {EASE}", behind=True),
+        "Line": edge(438.0, TOLL_HALF, TOLL_RUN, 0.14, 9.0, f"{COLD} * 0.7", 50),
+        "Floor": swath(30, TOLL_HALF, TOLL_RUN, 60.0, 430.0, "10.0", "WAY * (40.0 + rand(70.0)) + float3(0.0, 0.0, 18.0 + rand(34.0))", material=DUSTY, life=(0.4, 0.75),
+                       wide=(60, 104), tall=(36, 62), drag=2.4, tilt=20, colour=DUST, alpha="0.4 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True),
+    },
+    # BARROW GUARD, 500 cm: two graves burst open, and earth and mist fly as far as the blow strikes.
+    "NS_Death_Barrow": {
+        "Mist": dust(48, (0.6, 1.0), (100, 170), f"{OUT} * 60.0 + " + effects.on_the_floor("24.0"), f"{OUT} * (1180.0 + rand(170.0))", "0.55 * (1.0 - {age})", drag=2.75,
+                     colour=MIST, tilt=16),
+        "Edge": dust(44, (0.35, 0.6), (50, 86), f"{OUT} * (462.0 + rand(30.0)) + " + effects.on_the_floor("12.0"), f"{OUT} * 14.0 + float3(0.0, 0.0, rand(40.0))",
+                     "0.6 * sin({age} * 3.14159)", after=0.24),
+        "Earth": earth(110, (0.55, 0.95), f"{OUT} * (30.0 + rand(90.0)) + " + effects.on_the_floor("8.0"),
+                       f"{OUT} * (150.0 + rand(520.0)) + float3(0.0, 0.0, 180.0 + rand(330.0))", wide=(6, 19), tall=(7, 24), drag=0.5),
+    },
+    # BARROW LEAP, 400 cm: the slab cracks under the heels. Chips of stone and mist go out to the edge.
+    "NS_Death_Slab": {
+        "Chips": {"material": CHIP, "burst": 96, "life": (0.5, 0.9), "wide": (4, 13), "tall": (6, 19), "at": f"{OUT} * (20.0 + rand(110.0)) + " + effects.on_the_floor("12.0"),
+                  "speed": f"{OUT} * (120.0 + rand(470.0)) + float3(0.0, 0.0, 120.0 + rand(270.0))", "falls": -980, "drag": 0.5, "tilt": 180, "spin": 520, "colour": STONE,
+                  "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Mist": dust(40, (0.5, 0.9), (84, 146), f"{OUT} * 60.0 + " + effects.on_the_floor("20.0"), f"{OUT} * (930.0 + rand(120.0))", "0.55 * (1.0 - {age})", drag=2.75,
+                     colour=MIST, tilt=16),
+        "Edge": dust(38, (0.35, 0.6), (44, 74), f"{OUT} * (368.0 + rand(26.0)) + " + effects.on_the_floor("11.0"), f"{OUT} * 12.0 + float3(0.0, 0.0, rand(36.0))",
+                     "0.6 * sin({age} * 3.14159)", after=0.22),
+        "Powder": dust(16, (0.45, 0.8), (60, 104), f"{OUT} * rand(90.0) + " + effects.on_the_floor("18.0"), f"{OUT} * 60.0 + float3(0.0, 0.0, 70.0 + rand(110.0))",
+                       "0.6 * (1.0 - {age})", drag=2.0, falls=-180, colour=f"{STONE} * 0.8"),
+    },
+    # RUST FALLS OFF THE GREATSWORD that Gravebell's enchantment throws. For a shot, at scale one.
+    "NS_Death_Flakes": {
+        "Flakes": {"material": CHIP, "rate": 60, "life": (0.4, 0.8), "wide": (3, 8), "tall": (4, 11), "at": f"{OUT} * rand(24.0) + float3(0.0, 0.0, -40.0 + rand(90.0))",
+                   "speed": f"{OUT} * rand(70.0)", "falls": -620, "drag": 0.8, "tilt": 180, "spin": 420, "colour": RUST, "alpha": "1.0 - {age} * {age} * {age} * {age}",
+                   "grow": "1.0 - 0.1 * {age}"},
+        "Powder": {"material": DUSTY, "rate": 18, "life": (0.4, 0.75), "wide": (40, 70), "tall": (34, 58), "at": f"{OUT} * rand(20.0)", "speed": "float3(0.0, 0.0, -10.0)",
+                   "falls": -60, "tilt": 180, "colour": f"{RUST} * 1.3", "alpha": "0.42 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+    },
+    # A MINION'S EYES FLARE UP, X the way it looks, with its head: two small cold lights in the sockets and their shine. For a body 180 cm high.
+    "NS_Death_Flare": {
+        "Eyes": {"material": BREATH, "rate": 44, "life": (0.16, 0.26), "wide": (6, 9), "tall": (6, 9), "at": "float3(9.5, 3.3 * sign(rand(2.0) - 1.0), 0.0)",
+                 "speed": "float3(0.0, 0.0, 3.0)", "follows": True, "tilt": 180, "colour": f"{ICE} * 2.0 + 0.4", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.3 * {age}"},
+        "Smoke": {"material": BREATH, "rate": 20, "life": (0.24, 0.4), "wide": (4, 7), "tall": (16, 28), "at": "float3(8.5, 3.3 * sign(rand(2.0) - 1.0), 2.0)",
+                  "speed": "float3(-20.0, 0.0, 34.0 + rand(30.0))", "along": True, "colour": f"{ICE} * 0.6 + 0.12", "alpha": "0.7 * (1.0 - {age})", "grow": "1.0 - 0.6 * {age}"},
+        "Light": {"light": 90.0, "rate": 4, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(16, 0, 0)", "colour": f"{ICE} * 1.4", "follows": True,
+                  "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
+    },
+    # EARTH FALLS OFF A GUARD that runs, for a body 180 cm high.
+    "NS_Death_Sheds": {
+        "Clods": {"material": "MI_FX_Chunk", "rate": 46, "life": (0.4, 0.7), "wide": (5, 13), "tall": (6, 16), "at": f"{OUT} * rand(26.0) + float3(0.0, 0.0, -40.0 + rand(115.0))",
+                  "speed": f"{OUT} * rand(50.0)", "falls": -780, "tilt": 180, "spin": 300, "colour": EARTH, "alpha": "1.0 - {age} * {age} * {age} * {age}",
+                  "grow": "1.0 - 0.1 * {age}"},
+        "Dust": {"material": DUSTY, "rate": 16, "life": (0.4, 0.75), "wide": (50, 86), "tall": (40, 68), "at": f"{OUT} * rand(24.0) + float3(0.0, 0.0, -70.0 + rand(90.0))",
+                 "speed": "float3(0.0, 0.0, 10.0)", "falls": -40, "tilt": 180, "colour": DUST, "alpha": "0.45 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+    },
+    # THE WAND'S SPLINTER flies along X: a chip of bone 26 cm long, and a thin cold streak behind it. In its own space.
+    "NS_Death_Splinter": {
+        "Bone": {"material": CHIP, "rate": 40, "life": (0.05, 0.05), "wide": (7, 7), "tall": (27, 27), "at": "float3(0.0, 0.0, 0.0)", "speed": "float3(2.0, 0.0, 0.0)",
+                 "follows": True, "along": True, "size": THICK, "colour": "float3(0.640, 0.540, 0.365)", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - 0.02 * {age}"},
+        "Streak": {"material": EDGE, "rate": 34, "life": (0.12, 0.18), "wide": (5, 8), "tall": (90, 130), "at": "float3(-48.0 - rand(30.0), 0.0, 0.0)",
+                   "speed": "float3(-120.0, 0.0, 0.0)", "follows": True, "along": True, "size": THICK, "colour": f"{COLD} * 0.8", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
+    },
+    # AND BREAKS TO DUST where it strikes. For a body 180 cm high.
+    "NS_Death_Splinter_Breaks": {
+        "Dust": dust(9, (0.35, 0.65), (24, 44), f"{OUT} * 8.0 + float3(-10.0, 0.0, 16.0)", f"{OUT} * (50.0 + rand(40.0))", "0.7 * (1.0 - {age})", drag=2.0, falls=-140,
+                     colour=f"{BONE} * 0.55"),
+        "Bits": {"material": CHIP, "burst": 14, "life": (0.3, 0.55), "wide": (2, 5), "tall": (4, 10), "at": f"{OUT} * 6.0 + float3(-10.0, 0.0, 16.0)",
+                 "speed": f"{OUT} * (50.0 + rand(120.0)) + float3(0.0, 0.0, 20.0 + rand(90.0))", "falls": -760, "tilt": 180, "spin": 500, "colour": BONE,
+                 "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+        "Line": {"material": EDGE, "burst": 1, "life": (0.12, 0.12), "wide": (7, 7), "tall": (64, 64), "at": "float3(-10.0, 0.0, 16.0)", "speed": "float3(0.0, 3.0, 3.6)",
+                 "follows": True, "along": True, "colour": f"{COLD} * 1.1", "alpha": "1.0 - {age}", "grow": "1.0 - 0.3 * {age}"},
+    },
+    # SOUL SNARE'S LOOP flies 400 cm along X, opens as it flies, and drops onto them. Short strokes laid round, each a little farther round than the last.
+    "NS_Death_Loop": {
+        "Loop": {"material": EDGE, "burst": 30, "life": (0.3, 0.3), "wide": (5, 5), "tall": (22, 22), "size": THICK, "follows": True, "along": True,
+                 "at": f"float3(cos({NUMBER} * 0.20944) * 26.0, sin({NUMBER} * 0.20944) * 26.0, 20.0)",
+                 "speed": f"float3(1250.0 + cos({NUMBER} * 0.20944) * 90.0 - sin({NUMBER} * 0.20944) * 14.0, sin({NUMBER} * 0.20944) * 90.0 + cos({NUMBER} * 0.20944) * 14.0, 60.0)",
+                 "falls": -420, "colour": "float3(0.420, 0.410, 0.370)", "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 + 0.6 * {age}"},
+        "Tail": {"material": BREATH, "burst": 10, "life": (0.22, 0.34), "wide": (8, 14), "tall": (70, 120), "at": f"float3({ALONG} * 120.0, 0.0, 16.0)",
+                 "speed": "float3(900.0 + rand(200.0), 0.0, 20.0)", "follows": True, "along": True, "size": THICK, "colour": f"{ICE} * 0.4 + 0.2", "alpha": "0.7 * (1.0 - {age})",
+                 "grow": "1.0 - 0.4 * {age}"},
+    },
+    # HUNGERING SOUL GNAWS in the chest of its host, X toward the user, until the host dies: dry crumbs and dust fall out. For a body 180 cm high.
+    "NS_Death_Gnaws": {
+        "Crumbs": {"material": CHIP, "rate": 15, "life": (0.4, 0.6), "wide": (3, 7), "tall": (4, 10), "at": "float3(8.0 + rand(5.0), (rand(2.0) - 1.0) * 8.0, 12.0 + rand(10.0))",
+                   "speed": "float3(26.0 + rand(46.0), (rand(2.0) - 1.0) * 30.0, rand(40.0))", "falls": -720, "follows": True, "tilt": 180, "spin": 320,
+                   "colour": "float3(0.110, 0.104, 0.092)", "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Dust": {"material": DUSTY, "rate": 7, "life": (0.5, 0.85), "wide": (22, 40), "tall": (18, 32), "at": "float3(10.0, 0.0, 14.0)",
+                 "speed": "float3(24.0, (rand(2.0) - 1.0) * 14.0, -6.0)", "falls": -110, "follows": True, "tilt": 180, "colour": DUST, "alpha": "0.5 * (1.0 - {age})",
+                 "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
+    },
+    # REQUIEM'S RIDGE BREAKS THE FLOOR where it has come to, 500 cm round the user. THE GAME PLAYS IT AGAIN each few hundredths of a second, as Grim
+    # Swath's wave, so that it is seen where it strikes, however far that is.
+    "NS_Death_Ridge_Line": {
+        "Earth": earth(40, (0.35, 0.65), f"{OUT} * (462.0 + rand(34.0)) + " + effects.on_the_floor("14.0"), f"{OUT} * (70.0 + rand(150.0)) + float3(0.0, 0.0, 110.0 + rand(190.0))",
+                       wide=(6, 16), tall=(7, 20), size=THICK),
+        "Dust": dust(22, (0.4, 0.75), (80, 136), f"{OUT} * (430.0 + rand(40.0)) + " + effects.on_the_floor("20.0"), f"{OUT} * 60.0 + float3(0.0, 0.0, 20.0 + rand(40.0))",
+                     "0.5 * (1.0 - {age})", drag=2.4, colour=f"{DUST} * 0.7", size=THICK),
+    },
+    # GRAVE RETURN: the grave bursts open, 300 cm, and throws earth back over all who stand round it.
+    "NS_Death_Opens": {
+        "Column": earth(70, (0.55, 0.95), f"{OUT} * rand(60.0) + " + effects.on_the_floor("8.0"), f"{OUT} * (60.0 + rand(150.0)) + float3(0.0, 0.0, 300.0 + rand(330.0))",
+                        wide=(6, 18), tall=(7, 23)),
+        "Out": earth(80, (0.4, 0.7), f"{OUT} * (30.0 + rand(40.0)) + " + effects.on_the_floor("12.0"), f"{OUT} * (420.0 + rand(330.0)) + float3(0.0, 0.0, 60.0 + rand(130.0))",
+                     drag=1.6, wide=(5, 14), tall=(6, 17)),
+        "Dust": dust(34, (0.45, 0.85), (76, 130), f"{OUT} * 50.0 + " + effects.on_the_floor("20.0"), f"{OUT} * (700.0 + rand(90.0)) + float3(0.0, 0.0, 10.0)", "0.65 * (1.0 - {age})",
+                     drag=2.8, colour=f"{DUST} * 0.7"),
+        "Edge": dust(34, (0.3, 0.55), (40, 68), f"{OUT} * (272.0 + rand(24.0)) + " + effects.on_the_floor("11.0"), f"{OUT} * 14.0", "0.55 * sin({age} * 3.14159)", after=0.2),
+    },
+    # THE WISP: a small cold light with a tail. It hangs still where nothing carries it on. Its middle is the light's.
+    "NS_Death_Wisp": {
+        "Heart": {"material": BREATH, "rate": 22, "life": (0.22, 0.34), "wide": (17, 26), "tall": (17, 26), "at": f"{OUT} * rand(2.0)", "speed": "float3(0.0, 0.0, 4.0)",
+                  "tilt": 180, "colour": f"{ICE} * 1.1 + 0.3", "alpha": "sin({age} * 3.14159)", "grow": "0.8 + 0.3 * {age}", "follows": True},
+        "Tail": {"material": BREATH, "rate": 26, "life": (0.32, 0.55), "wide": (7, 13), "tall": (24, 44), "at": f"{OUT} * rand(4.0) + float3(0.0, 0.0, 4.0)",
+                 "speed": "float3((rand(2.0) - 1.0) * 10.0, (rand(2.0) - 1.0) * 10.0, 40.0 + rand(40.0))", "along": True, "colour": f"{ICE} * 0.5 + 0.18",
+                 "alpha": "0.8 * (1.0 - {age})", "grow": "1.0 - 0.6 * {age}"},
+        "Light": {"light": 130.0, "rate": 4, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)", "colour": f"{ICE} * 1.6", "follows": True,
+                  "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
+    },
+}
+
 
 def instances() -> None:
     parent = unreal.EditorAssetLibrary.load_asset(f"{fx.MATERIALS}/M_FX_Sprite") or fx.stop("M_FX_Sprite is not there")

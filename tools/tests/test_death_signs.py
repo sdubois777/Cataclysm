@@ -15,6 +15,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import death_ground_pictures as PITS  # noqa: E402, N812
 
 SCRIPT = (ROOT / "tools" / "generate_death_signs.py").read_text(encoding="utf-8")
+#: Where Death's effects are given to its skills.
+LOOKS = ("CataclysmSkillVisualsDeath.cpp", "CataclysmDeathLookParts.h", "CataclysmDeathLookParts.cpp", "CataclysmSkillVisualsDeathGreatsword.cpp", "CataclysmSkillVisualsDeathWand.cpp")
 
 
 def tables(name: str, **known):
@@ -38,7 +40,8 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
     assert [(name, model) for name, model, *_ in signs] == [
         ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
         ("String", "bone_necklace"), ("Grass", "grass_1"), ("Chain", "chain"), ("Coffin", "coffin_whole"), ("Bell", "husk_bell"), ("Earth", "burial_cloth"),
-        ("Banner", "linen"), ("Soul_Flies", "face")]
+        ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
+        ("Shade", "face")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
@@ -47,9 +50,9 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         if name in ("Bones", "Linen"):
             assert "min(floor(Piece.y), 2)" in text
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
-        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies"))
+        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade"))
         assert f"{skin} = " + ('"""' if name in ("Hour", "Earth") else "DRY") in SCRIPT
-    assert SCRIPT.count("Of.b > 0.5") == 4, "linen, burial cloth, grass and the linen behind a soul are cut out by their picture"
+    assert SCRIPT.count("Of.b > 0.5") == 5, "linen, burial cloth, grass and the linen behind a soul and a shade are cut out by their picture"
 
 
 def test_a_clocks_hand_cuts_when_it_stops_and_a_cloths_hem_reaches_as_far_as_it_cuts():
@@ -120,7 +123,8 @@ def test_death_has_no_fire_and_no_flash():
 def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake", "NS_Death_Mouth",
-                     "NS_Death_Pall", "NS_Death_Device_Holds"}
+                     "NS_Death_Pall", "NS_Death_Device_Holds", "NS_Death_Mist", "NS_Death_Sheds", "NS_Death_Splinter", "NS_Death_Gnaws", "NS_Death_Wisp",
+                     "NS_Death_Flakes", "NS_Death_Flare"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 
@@ -134,7 +138,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
-    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 8
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 11
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.
@@ -145,17 +149,17 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert f"(Now - RimeEnds) / {seconds['RimeGoes']})" in SCRIPT
     assert f"(Now - RotEnds) / {seconds['RotGoes'].rstrip('0').rstrip('.')})" in SCRIPT
     # EVERY SYSTEM IS IN A PICTURE OR BELONGS TO A SKILL, and none that is not made.
-    rows = "".join((folder / name).read_text(encoding="utf-8") for name in ("CataclysmSkillVisualsDeath.cpp", "CataclysmDeathGround.cpp"))
+    rows = "".join((folder / name).read_text(encoding="utf-8") for name in (*LOOKS, "CataclysmDeathGround.cpp"))
     assert set(re.findall(r'TEXT\("(/Game/[\w/]+)\.NS_', shots + rows)) == {f"{EFFECTS.FOLDER}/{name}" for name in DEATH.SYSTEMS}
 
 
 def test_a_row_says_the_size_its_effect_is_made_at():
     """What a skill strikes is drawn as wide as it strikes only when both say the same number."""
-    rows = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisualsDeath.cpp").read_text(encoding="utf-8")
+    rows = "".join((ROOT / "game/Source/Cataclysm/AbilitySystem" / name).read_text(encoding="utf-8") for name in LOOKS)
     systems = dict(re.findall(r'TCHAR\* (\w+) = TEXT\("[\w/]+/(\w+)\.', rows))
     sizes = {name: float(value) for name, value in re.findall(r"constexpr float (\w+Cm) = ([\d.]+)f;", rows)}
     drawn = re.findall(r'\{TEXT\("\w+"\), [\w:]+, (\w+), ESize::Radius, (\w+), ', rows)
-    assert len(drawn) >= 9
+    assert len(drawn) >= 15
     for effect, size in drawn:
         made, farthest = sizes[size], 0.0
         for spec in DEATH.SYSTEMS[systems[effect]].values():
@@ -190,6 +194,36 @@ def test_open_graves_pit_reaches_its_rim_and_is_as_deep_as_the_game_draws_it():
     assert re.findall(r'"Death_Greataxe_Movement"\), OpenGrave, ([\d.]+)f, 0,', rows) == [f"{deep:.1f}"] and radius == 500.0
     script = (ROOT / "tools/generate_death_grounds.py").read_text(encoding="utf-8")
     assert set(re.findall(r"MI_Death_Ground_(\w+)\.", rows)) == set(PITS.everything()) == set(re.findall(r'"(\w+)": \{"Spread"', script))
+
+
+def test_grave_returns_grave_is_as_long_as_a_body_and_as_deep_as_the_game_draws_it():
+    a, _, radius, deep = PITS.everything()["OneGrave"]
+    x, y = PITS.grid(a.shape[0])
+    hollow = a[..., 0] > 0.25
+    # LONGER THAN IT IS WIDE, along the way it faces, and inside its own square.
+    assert np.abs(x[hollow]).max() > 1.8 * np.abs(y[hollow]).max() and np.abs(x[hollow]).max() < 1.0
+    rows = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGround.cpp").read_text(encoding="utf-8")
+    assert re.findall(r'"Death_Wand_Movement"\), OneGrave, ([\d.]+)f, 0,', rows) == [f"{deep:.1f}"]
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.cpp").read_text(encoding="utf-8")
+    assert float(re.search(r"GraveHalfCm = ([\d.]+)f;", code)[1]) == radius
+
+
+def test_the_bell_tolls_through_the_blows_own_angle_as_fast_as_its_rust_falls():
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.h").read_text(encoding="utf-8")
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.cpp").read_text(encoding="utf-8")
+    half, runs = re.search(r"const float Half = ([\d.]+), Runs = ([\d.]+);", SCRIPT).groups()
+    assert float(runs) == DEATH.TOLL_RUN == float(re.search(r"TollsInSeconds = ([\d.]+)f;", header)[1])
+    skills = (ROOT / "game/Data/WeaponSkills.csv").read_text(encoding="utf-8")
+    angle = float(re.search(r"^Death_Greatsword_Heavy,.*?Angle=(\d+)", skills, re.MULTILINE)[1])
+    assert float(half) == DEATH.TOLL_HALF and abs(DEATH.TOLL_HALF - np.radians(angle) / 2) < 0.001
+    # THE GAME TELLS THE BELL WHEN, through a parameter that only the bell has.
+    assert 'Tolls(TEXT("Tolls"))' in code and '"Toll": {"Tolls": ' in SCRIPT and "Tolls.x" in SCRIPT
+
+
+def test_requiems_ridge_is_a_shut_ring_of_as_many_pieces_as_the_game_lays():
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.h").read_text(encoding="utf-8")
+    pieces = int(re.search(r"RidgePieces = (\d+);", code)[1])
+    assert f"float Wide = 6.28318 * At / {pieces} / 240 * 1.12" in SCRIPT and f"Around = (Seed + P.y / 240 / {pieces}) * 6.28318;" in SCRIPT
 
 
 def test_the_pall_reaches_as_far_as_its_aura_and_hangs_as_a_banner():

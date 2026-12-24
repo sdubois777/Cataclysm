@@ -72,6 +72,51 @@ namespace CataclysmSkillMovementsDeathFile
 		// A STRIKE THAT AN ENCHANTMENT OR A NODE WIDENS to a whole circle. To half of one its own swings go far enough.
 		{TEXT("Death_Greataxe_Basic"), EPart::Round, OURS("Axe_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Death_Greataxe_Heavy"), EPart::Round, OURS("Axe_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE GREATSWORD. A slanting cut down, and a rising one from the other side.
+		{TEXT("Death_Greatsword_Basic"), EPart::Start, OURS("Greatsword_Slant"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greatsword_Basic"), EPart::Start, OURS("Greatsword_Rise"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greatsword_Basic"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greatsword_Basic"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Grave Muster: upright in both hands, one heavy step, and onto the shoulder.
+		{TEXT("Death_Greatsword_Support"), EPart::Start, OURS("Greatsword_Muster"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Gravebell: the sword hangs and sways back once, then goes through and carries its user along.
+		{TEXT("Death_Greatsword_Heavy"), EPart::Start, OURS("Greatsword_Toll"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greatsword_Heavy"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Barrow Guard: the sword planted, a knee down behind it, up again together with the guards.
+		{TEXT("Death_Greatsword_Ultimate"), EPart::Start, OURS("Greatsword_Barrow"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Barrow Leap: the sword trailing low, the knees high; then both heels come down.
+		{TEXT("Death_Greatsword_Movement"), EPart::Air, OURS("Greatsword_Knees"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greatsword_Movement"), EPart::End, OURS("Greatsword_Stamp"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Wailing Host: the point drawn through the floor, and black earth flung toward the place.
+		{TEXT("Death_Greatsword_Special"), EPart::Start, OURS("Greatsword_Drag"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// THE WAND. A flick of the wrist outward, and one back across the body.
+		{TEXT("Death_Wand_Basic"), EPart::Start, OURS("Wand_Out"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("Death_Wand_Basic"), EPart::Start, OURS("Wand_Back"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Soul Snare: a small loop is thrown, then drawn tight to the hip.
+		{TEXT("Death_Wand_Support"), EPart::Start, OURS("Wand_Snare"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Hungering Soul: the jerking wand held back with both hands, let go, and half a step back.
+		{TEXT("Death_Wand_Heavy"), EPart::Start, OURS("Wand_Hunger"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Requiem: the wand on the heart, the head back, then down onto one knee.
+		{TEXT("Death_Wand_Ultimate"), EPart::Start, OURS("Wand_Requiem"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Grave Return: out of the shade that stays; and upright out of the grave.
+		{TEXT("Death_Wand_Movement"), EPart::Start, OURS("Wand_Step_Out"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("Death_Wand_Movement"), EPart::End, OURS("Wand_Rise"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Restless Spirits: leaning back against the pull; then one shoulder jerks, and the other.
+		{TEXT("Death_Wand_Special"), EPart::Start, OURS("Wand_Hold_Back"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("Death_Wand_Special"), EPart::Again, OURS("Wand_Jerk_Right"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("Death_Wand_Special"), EPart::Again, OURS("Wand_Jerk_Left"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 	};
 #undef COUNTESS
 #undef OURS
