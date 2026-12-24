@@ -187,11 +187,11 @@ def put_dagger(turn, place, big=1.0, glow=None, fuel=None):
     return made
 
 
-def put_hammer(turn, place, big=1.0, glow=None, fuel=None):
+def put_hammer(turn, place, big=1.0, glow=None, fuel=None, bright=2.4):
     head, iron, shaft = shapes.hammer()
     paint = lambda c: {**({"glow": glow(c)} if glow else {}), **(dict(zip(("fuel_back", "fuel_front"), fuel(c), strict=True)) if fuel else {})}  # noqa: E731
-    solid("head", head, hot_iron() if glow else black_steel(2.4), (0.16, 5.0), np.asarray(turn) * big, place, paint)
-    solid("iron", iron, hot_iron(0.8) if glow else black_steel(2.0), (0.05, 2.0), np.asarray(turn) * big, place, paint)
+    solid("head", head, hot_iron() if glow else black_steel(bright, (0.62, 0.56, 0.51) if bright < 2 else (0.42, 0.38, 0.35)), (0.16, 5.0), np.asarray(turn) * big, place, paint)
+    solid("iron", iron, hot_iron(0.8) if glow else black_steel(bright * 0.85), (0.05, 2.0), np.asarray(turn) * big, place, paint)
     solid("shaft", shaft, leather((0.050, 0.030, 0.020), (0.20, 0.13, 0.09)), (0.08, 3.0), np.asarray(turn) * big, place)
 
 
@@ -204,7 +204,7 @@ def rock(rng, size, stretch=(1, 1, 1), tip=1.0):
     return hull(p * np.asarray(stretch) * size, size * 0.05)
 
 
-def hull(p, blunt):
+def hull(p, blunt, cuts=3):
     """The stone around some places, its edges a little worn."""
     import bmesh
     one = bmesh.new()
@@ -215,12 +215,56 @@ def hull(p, blunt):
     bmesh.ops.delete(one, geom=loose, context="VERTS")
     bmesh.ops.bevel(one, geom=list(one.edges), offset=blunt, segments=2, affect="EDGES")
     bmesh.ops.triangulate(one, faces=one.faces)
-    bmesh.ops.subdivide_edges(one, edges=one.edges, cuts=3, use_grid_fill=True)
+    bmesh.ops.subdivide_edges(one, edges=one.edges, cuts=cuts, use_grid_fill=True)
     one.verts.index_update()
     corners = np.array([v.co for v in one.verts])
     faces = [[v.index for v in f.verts] for f in one.faces]
     one.free()
     return corners, faces
+
+
+def slab(rng, outline, thick, turn, place, material, layers=None, blunt=1.2):
+    """A broken piece of the floor: `outline` is its flat shape, a row of corners without a dent; its top lies at 0 before it is turned."""
+    outline = np.asarray(outline, float)
+    middle, size = outline.mean(0), np.ptp(outline, axis=0).mean()
+    parts = np.concatenate([outline + (np.roll(outline, -1, 0) - outline) * q for q in (0, 0.36, 0.70)])
+    parts = parts + (parts - middle) / size * rng.uniform(-0.02, 0.10, (len(parts), 1)) * size * 0.5
+    top = np.column_stack((parts, rng.uniform(-0.05, 0.05, len(parts)) * thick))
+    low = np.column_stack((middle + (parts - middle) * rng.uniform(0.80, 0.98, (len(parts), 1)), -thick * rng.uniform(0.75, 1.1, len(parts))))
+    corners, faces = hull(np.concatenate((top, low)), blunt, 7)
+    corners = corners + np.array((0, 0, 1.0)) * (thick * 0.20 * (ridges(corners + rng.uniform(0, 900, 3), size * 0.30, 3, 4) - 0.6))[:, None] + noise(corners, thick * 0.6, 8)[:, None] * ((corners - (*middle, 0)) * (1, 1, 0)) / size * thick * 0.14
+    thing = kit.new_mesh("slab", corners @ np.asarray(turn).T + place, faces, smooth=False)
+    thing.data.materials.append(material)
+    for key, value in (layers(corners @ np.asarray(turn).T + place) if layers else {}).items():
+        kit.paint(thing, key, value)
+    return thing
+
+
+def cell(sites, k, far=2000.0):
+    """The outline of the ground that is nearer to site `k` than to any other."""
+    shape = [np.array(q, float) for q in ((-far, -far), (far, -far), (far, far), (-far, far))]
+    for j, other in enumerate(sites):
+        if j == k:
+            continue
+        way, middle = other - sites[k], (other + sites[k]) / 2
+        new = []
+        for a, b in zip(shape, shape[1:] + shape[:1], strict=True):
+            da, db = (a - middle) @ way, (b - middle) @ way
+            if da <= 0:
+                new.append(a)
+            if da * db < 0:
+                new.append(a + (b - a) * da / (da - db))
+        shape = new
+    return np.array(shape)
+
+
+def glow_at(place, watts, size=10, colour=(1.0, 0.27, 0.04)):
+    """A small light in the scene, for what something that burns throws on what is beside it."""
+    lamp = bpy.data.lights.new("glow", "POINT")
+    lamp.energy, lamp.color, lamp.shadow_soft_size = watts, colour, size
+    thing = bpy.data.objects.new("glow", lamp)
+    thing.location = place
+    bpy.context.scene.collection.objects.link(thing)
 
 
 def put_rocks(rng, places, sizes, material, stretch=(1, 1, 1), tip=1.0, deep=0.06, turns=None, layers=None):
@@ -431,32 +475,59 @@ def grid(low, high, step):
 
 
 def groundbreaker():
-    """One long jagged crack that runs through the floor from near to far, its edges pushed up, fire deep in it."""
+    """The floor breaks open toward us: thick slabs stand up on both sides of the crack, the fire is deep down in it, and it is white where it still runs on."""
     rng = np.random.default_rng(12)
-    x, y = grid((-260, -190), (260, 420), 1.3)
-    main = shapes.jagged(rng, (-58, -200), (42, 300), 9, 48)
-    far, along = shapes.from_line(x, y, main)
-    side = np.full(x.shape, 1e9)
-    half = np.interp(along, (0, 0.35, 0.8, 1), (20, 17, 10, 5)) + 5 * shapes.noise(np.stack((x, y, 0 * x), -1), 22, 3)
-    gap = far - half
-    for start, end, wide in (((-52, -95), (-210, -60), 8), ((-8, 5), (165, -52), 10), ((8, 120), (-120, 215), 6), ((60, -20), (130, 60), 5)):
-        line = shapes.jagged(rng, start, end, 5, 17)
-        d, t = shapes.from_line(x, y, line)
-        side = np.minimum(side, d - wide * (1 - t) - 0.5)
-    gap = np.minimum(gap, side)
+    line = np.array(((-52, 480), (-14, 350), (-44, 240), (2, 150), (-26, 62), (16, -20), (-2, -92)), float)
+    x, y = grid((-400, -270), (400, 760), 1.7)
     at = np.stack((x, y, 0 * x), -1)
-    sites = rng.uniform((-200, -180), (200, 270), (70, 2))
-    which, border, dx, dy = shapes.near_piece(x, y, sites)
-    lean = rng.uniform(-0.10, 0.10, (70, 2))
-    near = np.exp(-np.clip(gap, 0, 500) / 48)
-    lift = 26 * near + near * (lean[which][..., 0] * dx + lean[which][..., 1] * dy) * 2.2 + 3.0 * ridges(at, 30, 7) - 5 * np.exp(-border / 2.2) * (0.3 + near)
-    fall = np.clip(-gap / 7, 0, 1)
-    z = lift * (1 - fall) - fall * (52 + 14 * noise(at, 13, 9))
-    hot = np.clip(-gap / 7, 0, 1) * np.clip(0.42 + 0.6 * noise(at, 17, 11) + 0.55 * np.clip(-gap / 20, 0, 1), 0.10, 1)
-    rim = np.clip(1 - np.abs(gap - 0.5) / 5.0, 0, 1) * 0.55
-    ground(x, y, z, broken_stone(11), hot=np.maximum(hot, rim), deep=np.clip(-gap / 4, 0, 1) * 0.8, fuel_back=0 * x, fuel_front=0.5 * (gap < -12), gone=0 * x)
-    lights((0, 20, 0), 330, 0.35, key=1.5)
-    kit.camera((0, -330, 420), (0, 22, -5), 40)
+    far, along = shapes.from_line(x, y, line)
+    sites = rng.uniform((-340, -280), (340, 480), (95, 2))
+    _, border, _, _ = shapes.near_piece(x + 14 * noise(at, 60, 21), y + 14 * noise(at, 60, 22), sites)
+    gap = far - np.interp(along, (0, 0.7, 0.97, 1), (20, 21, 14, 4)) - 3 * noise(at, 14, 3)
+    fall = np.clip(-gap / 5, 0, 1)
+    # BEFORE IT, where the blow still goes, the floor only has thin cracks.
+    ahead = np.full(x.shape, 1e9)
+    for end in ((-66, -205), (24, -225), (92, -160)):
+        d, t = shapes.from_line(x, y, shapes.jagged(rng, line[-1], end, 11, 9))
+        ahead = np.minimum(ahead, d - 2.3 * (1 - t) - 0.9 * noise(at, 9, 5))
+    thin = np.clip(1 - ahead / 1.6, 0, 1)
+    z = 4 * ridges(at @ _rotation((0, 0, 31)).T, 44, 7) - 5 * np.exp(-border / 2.5) - fall * (46 + 10 * noise(at, 20, 9)) - 9 * thin
+    front = np.exp(-np.hypot(x - line[-1, 0], y - line[-1, 1]) / 42)
+    hot = np.clip(-gap / 7 - 0.75, 0, 1) * np.clip(0.50 + 0.30 * noise(at, 26, 11) + 0.9 * front, 0.2, 1) * np.clip(1.15 - y / 560, 0.2, 1)
+    ground(x, y, z, broken_stone(16, (0.040, 0.036, 0.034), (0.13, 0.115, 0.105)), hot=np.maximum(hot, thin * np.clip(front * 1.3 - 0.05, 0, 0.7)), deep=np.clip(np.maximum(fall, thin) + 0.0, 0, 1) * 0.9, fuel_back=0 * x,
+           fuel_front=0.55 * (hot > 0.55), gone=0 * x)
+    stone = broken_stone(0, (0.105, 0.093, 0.085), (0.50, 0.45, 0.41))
+    long = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    for side in (-1, 1):
+        s = long[-1] - 4
+        while s > 40:
+            size = rng.uniform(84, 122)
+            mid = s - size / 2
+            here = np.array([np.interp(mid, long, line[:, k]) for k in (0, 1)])
+            a, b = (np.array([np.interp(q, long, line[:, k]) for k in (0, 1)]) for q in (max(mid - 26, 0), min(mid + 26, long[-1])))
+            way = (b - a) / np.linalg.norm(b - a)
+            out = np.array((-way[1], way[0])) * side
+            out = out if out[0] * side > 0 else -out
+            deep = rng.uniform(84, 118)
+            # THE SLAB'S OWN SHAPE: along the crack in its first number, away from it in its second; it hinges on its far edge.
+            shape = np.array(((-0.52, 0.0), (0.12, -0.13), (0.52, 0.04), (0.44, 0.72), (0.05, 1.05), (-0.42, 0.84))) * (size, deep) + rng.uniform(-6, 6, (6, 2)) - (0, deep)
+            tilt = np.radians(np.interp(mid / long[-1], (0, 0.6, 1), (22, 36, 46)) + rng.uniform(-6, 6))
+            up = np.array((0, 0, 1.0))
+            flat = np.stack((np.r_[way, 0], np.r_[out, 0], up), 1)
+            lean = flat @ np.array(((1, 0, 0), (0, np.cos(tilt), -np.sin(tilt)), (0, np.sin(tilt), np.cos(tilt)))).T
+            place = np.r_[here + out * (30 + deep * np.cos(tilt)), 3.0]
+            slab(rng, shape, rng.uniform(24, 33), lean, place, stone)
+            s -= size * rng.uniform(0.93, 1.02)
+    for q, watts in ((0.15, 0.6), (0.33, 0.8), (0.5, 1.0), (0.66, 1.2), (0.80, 1.4), (0.92, 1.6)):
+        spot = [np.interp(q * long[-1], long, line[:, k]) for k in (0, 1)]
+        glow_at((*spot, -14), watts * 5.5e5, 8)
+    glow_at((line[-1, 0], line[-1, 1] + 4, 46), 9e5, 12, (1.0, 0.36, 0.08))
+    core = np.array(((12, -50, -20), (9, -72, -9), (2, -90, 0), (3, -103, 3)), float)
+    fuel_tube(core, (1.2, 2.8, 3.6, 0.8), line=1.0)
+    places = np.stack((rng.uniform(-120, 120, 18), rng.uniform(-110, 60, 18), rng.uniform(35, 170, 18)), 1)
+    put_rocks(rng, places, rng.uniform(3, 11, 18), stone)
+    lights((0, 20, 0), 420, 0.25, key=1.75)
+    kit.camera((0, -390, 500), (0, 22, 4), 38)
 
 
 def molten_crush():
@@ -498,31 +569,56 @@ def molten_crush():
 
 
 def break_the_world():
-    """The whole floor broken into slabs that slope down to the hammer standing in the middle; fire between all of them."""
+    """The hammer's head in the middle, and the whole floor round it broken into a few great slabs that have sunk and tipped, deep fire far down between them."""
     rng = np.random.default_rng(31)
-    x, y = grid((-640, -600), (640, 800), 2.6)
-    rings, sites = ((0, 1), (125, 6), (275, 9), (440, 12), (610, 15), (790, 18)), []
-    for r, many in rings:
+    sites = []
+    for r, many, turn in ((190, 5, 0.35), (400, 8, 0.1), (640, 11, 0.3), (900, 14, 0.0)):
         for k in range(many):
-            a = 2 * np.pi * (k + rng.uniform(-0.24, 0.24) + 0.5 * (many % 2)) / many
-            sites.append((np.cos(a) * r * rng.uniform(0.9, 1.1), np.sin(a) * r * rng.uniform(0.9, 1.1)))
-    sites = np.array(sites)
-    at = np.stack((x, y, 0 * x), -1)
-    wx, wy = x + 16 * noise(at, 60, 1) + 6 * noise(at, 18, 2), y + 16 * noise(at, 60, 3) + 6 * noise(at, 18, 4)
-    which, border, dx, dy = shapes.near_piece(wx, wy, sites)
-    home = np.hypot(*sites.T)
-    lean = rng.uniform(-0.16, 0.16, (len(sites), 2)) + sites / np.maximum(home, 60)[:, None] * 0.34
-    sunk = -135 * np.clip(1 - home / 520, 0, 1) ** 1.1 + rng.uniform(-14, 14, len(sites))
-    open_ = 5.5 + 9.5 * np.clip(1 - np.hypot(x, y) / 560, 0, 1)
-    fall = np.clip(1 - (border - open_) / 5, 0, 1)
-    top = sunk[which] + lean[which][..., 0] * dx + lean[which][..., 1] * dy + 7 * ridges(at, 70, 7) - 5 * np.exp(-np.clip(border - open_, 0, 99) / 6)
-    z = top * (1 - fall) - fall * (200 + 20 * noise(at, 40, 9))
-    hot = fall * np.clip(0.75 + 0.5 * noise(at, 70, 11), 0.3, 1)
-    ground(x, y, z, broken_stone(12), hot=hot * np.clip(1.25 - np.hypot(x, y) / 700, 0.25, 1), deep=fall * 0.85, fuel_back=0 * x, fuel_front=0.8 * (fall > 0.9) * (np.hypot(x, y) < 240), gone=0 * x)
-    # THE HAMMER stands head down, its shaft up.
-    put_hammer(_rotation((4, -15, 0)) @ _rotation((180, 0, 0)) @ _rotation((0, 0, 28)), (0, 0, -62), 7.4, None, lambda c: (0.9 * (c[:, 2] > 5), 0 * c[:, 0]))
-    lights((0, 0, 0), 900, 0.35, key=1.6)
-    kit.camera((0, -760, 860), (0, 15, -5), 44)
+            a = 2 * np.pi * (k + turn + rng.uniform(-0.16, 0.16)) / many
+            sites.append(np.array((np.cos(a), np.sin(a))) * r * rng.uniform(0.93, 1.07))
+    sites = np.array([(0.0, 0.0), *sites])
+    stone = broken_stone(0, (0.115, 0.102, 0.093), (0.55, 0.50, 0.455))
+    for k in range(len(sites)):
+        home = np.hypot(*sites[k])
+        # WHERE THE HAMMER went in there is no slab left, only the hole with the fire in it.
+        if home > 800 or k == 0:
+            continue
+        shape = cell(sites, k)
+        middle = shape.mean(0)
+        open_ = np.interp(home, (0, 200, 420, 700), (12, 19, 15, 7))
+        shape = (shape - middle) * (1 - 2 * open_ / np.ptp(shape, axis=0).mean())
+        # EACH HAS SUNK as far as it lies near the hammer, and tips to it, but none like the one beside it.
+        sunk = 150 * np.clip(1 - home / 620, 0, 1) - (-1) ** k * rng.uniform(22, 78) * (home > 50) * np.interp(home, (200, 640), (1, 0.45))
+        inward = -sites[k] / max(home, 1)
+        steep = np.radians(rng.uniform(10, 30)) * (home > 50)
+        axis = np.array((-inward[1], inward[0], 0)) if home > 50 else np.array((1.0, 0, 0))
+        cross = np.array(((0, -axis[2], axis[1]), (axis[2], 0, -axis[0]), (-axis[1], axis[0], 0)))
+        turn = np.eye(3) + np.sin(steep) * cross + (1 - np.cos(steep)) * cross @ cross
+        if (turn @ np.r_[inward, 0])[2] > 0:
+            turn = turn.T
+        turn = turn @ _rotation((rng.uniform(-7, 7), rng.uniform(-7, 7), 0))
+        slab(rng, shape, rng.uniform(80, 120), turn, np.r_[middle, -sunk], stone, blunt=3.0)
+    x, y = grid((-900, -800), (900, 1000), 4)
+    at, r = np.stack((x, y, 0 * x), -1), np.hypot(x, y)
+    # THE FIRE is narrow and only in the middle of each gap; toward the stone it is dark red, then black.
+    _, border, _, _ = shapes.near_piece(x + 12 * noise(at, 60, 12), y + 12 * noise(at, 60, 13), sites)
+    hot = np.clip(1.06 - border / 25, 0, 1) ** 1.2 * np.clip(0.80 + 0.45 * noise(at, 55, 11), 0.3, 1) * np.clip(1.25 - r / 800, 0.06, 1)
+    under = np.clip((205 - r - 26 * noise(at, 60, 14)) / 60, 0, 1)
+    hot = np.maximum(hot, under * np.clip(0.42 + 0.75 * ridges(at, 95, 15) ** 3, 0, 1))
+    ground(x, y, -245 + 95 * under + 20 * noise(at, 80, 4), broken_stone(9), hot=hot, deep=0.9 + 0 * x, fuel_back=0 * x, fuel_front=0.45 * (r < 330) * (hot > 0.6), gone=0 * x)
+    for a in np.linspace(0, 2 * np.pi, 5, endpoint=False) + 0.4:
+        glow_at((np.cos(a) * 170, np.sin(a) * 170, -170), 6e6, 30, (1.0, 0.20, 0.025))
+    # THE HAMMER, head down, much larger than a hand could hold: it is what one must see first.
+    put_hammer(_rotation((10, -17, 0)) @ _rotation((180, 0, 0)) @ _rotation((0, 0, 24)), (8, -6, 12), 11.5, None, None, 0.42)
+    many = 34
+    a, out = rng.uniform(0, 2 * np.pi, many), rng.uniform(265, 470, many)
+    places = np.stack((np.cos(a) * out, np.sin(a) * out * 0.8, rng.uniform(40, 330, many)), 1)
+    put_rocks(rng, places, rng.uniform(7, 30, many), stone, (1.0, 0.8, 0.7))
+    # THE DUST: where it comes from, a ring low round the head.
+    q = np.linspace(0, 2 * np.pi, 60)
+    fuel_tube(np.stack((np.cos(q) * 235, np.sin(q) * 215, 0 * q - 20), 1), 50, back=1.0)
+    lights((0, 0, 0), 900, 0.22, key=1.75)
+    kit.camera((0, -800, 930), (0, 20, -20), 42)
 
 
 def crater():
@@ -622,73 +718,54 @@ def conflagration():
     kit.camera((0, -520, 330), (0, 0, 66), 41)
 
 
-def linen_strip(rng, top, wide, long, blow, seed, thick=0.35):
-    """A torn strip of grey linen that hangs from `top`: corner points and faces of its front and back, holes left out."""
-    rows, columns = int(long / 0.22), int(wide / 0.22)
-    v, u = np.meshgrid(np.linspace(0, 1, rows), np.linspace(-0.5, 0.5, columns), indexing="ij")
-    down = v * long
-    at = np.stack((u * wide, 0 * u, down), -1) + seed * 50.0
-    narrow = 1 - 0.35 * v**1.5
-    x = top[0] + u * wide * narrow + blow * v**1.6 * long * 0.4 + 1.6 * noise(at * (0, 0, 1), 15, 2) * v
-    y = top[1] + 1.7 * np.sin(u * 11 + 2.2 * noise(at, 18, 4) + seed) * (0.35 + 0.65 * v) + 2.6 * noise(at, 14, 5) * v
-    z = top[2] - down + 0.6 * noise(at, 9, 6)
-    # TORN at its end, in from its sides, and moth-eaten.
-    end = long * (0.80 + 0.20 * noise(at * (1, 0, 0), wide * 0.19, 7)) - down - 2.5 * np.abs(noise(at * (1, 0, 0), 1.0, 8)) * 3
-    edge = (0.5 - np.abs(u)) * wide - 0.8 - 1.3 * noise(at, 5, 9)
-    holes = 0.62 - (noise(at * (1.3, 1, 0.7), 5.0, 10) + 0.4 * noise(at, 1.9, 11)) - 0.25 * v
-    keep = (np.minimum(np.minimum(end, edge), holes * 4) > 0).ravel()
-    corners = np.stack((x, y, z), -1).reshape(-1, 3)
-    a = (np.arange(rows - 1)[:, None] * columns + np.arange(columns - 1)[None]).ravel()
-    faces = np.stack((a, a + 1, a + columns + 1, a + columns), 1)
-    faces = faces[keep[faces].all(1)]
-    return corners, faces
-
-
 def pall_of_ending():
-    """An enemy's arm, held out, and the grave linen that hangs from it and weighs it down."""
-    f = shapes.Field((-50, -12, -30), (50, 12, 18), 0.22)
-    f.add(shapes.Tube(((-50, 2, 7), (-24, 1, 7.5), (-3, 0, 2.5), (13, -1, -1.5)), (8.6, 7.4, 5.4, 3.4)), 2)
-    f.add(shapes.Ball((19.5, -1.5, -3.6), (6.6, 5.6, 3.3), (0, 16, 0)), 2.5)
-    # THE HAND hangs from the wrist, its long fingers open, each seen beside the next.
-    for k, (y, long) in enumerate(((-5.6, 15.5), (-2.0, 19.0), (1.8, 20.0), (5.2, 17.5))):
-        lean = np.radians((96, 70, 46, 20)[k])
-        out, bent = np.array((np.cos(lean), 0, -np.sin(lean))), np.array((np.cos(lean + 0.55), 0, -np.sin(lean + 0.55)))
-        a = np.array((20.0 + 1.6 * k, y * 0.75, -5.4 + 1.0 * k))
-        b = a + out * long * 0.48
-        c = b + (out + bent) / 2 * long * 0.30
-        d = c + bent * long * 0.24
-        f.add(shapes.Tube((a, b, c, d), (1.70, 1.35, 1.15, 0.85)), 0.5)
-        for knuckle, r in ((a, 2.0), (b, 1.75), (c, 1.45)):
-            f.add(shapes.Ball(knuckle, r), 0.5)
-        f.add(shapes.Cone(d, d + bent * 4.6, 0.85, 0.06), 0.3)
-    f.add(shapes.Tube(((13.5, -6.0, -3), (14.5, -8.6, -8.5), (12.5, -8.8, -14)), (2.1, 1.5, 0.85)), 0.8)
-    f.add(shapes.Cone((12.5, -8.8, -14), (11.0, -8.8, -17.5), 0.85, 0.06), 0.3)
-    skin = kit.Nodes("dead_skin")
-    fine, wide = skin.noise(0.7, 6, 0.7), skin.noise(6, 5, 0.6)
-    c = skin.mix((0.10, 0.085, 0.062), (0.36, 0.31, 0.225), skin.fit(wide, 0.32, 0.68))
-    c = skin.mix(c, (0.62, 0.56, 0.44), skin.math("MULTIPLY", worn_edge(skin, 0.5, 0.58), skin.fit(fine, 0.3, 0.7, 0.3, 1.0)))
-    skin.set(Base_Color=c, Roughness=0.7, Normal=skin.bump(skin.math("ADD", fine, wide), 0.35))
-    turn = _rotation((0, 7, 0))
-    solid("arm", f, skin.material, (0.22, 3.0), turn, (0, 0, 14), None)
-    grey = cloth((0.21, 0.205, 0.19), (0.52, 0.51, 0.475), 0.3)
-    # THE LINEN wound around the arm, and what hangs from it.
-    for k, x in enumerate((-31, -25, -18, -10.5, -3.5, 3.0)):
-        r = np.interp(x, (-31, -3, 13), (8.6, 6.4, 4.4))
-        z = np.interp(x, (-50, -24, -3, 13), (7, 7.5, 2.5, -1.5))
-        a = np.linspace(0, 2 * np.pi, 40)
-        band = shapes.Field((x - 9, -12, z - 12), (x + 9, 13, z + 12), 0.24)
-        for off in (-1.5, 0, 1.5):
-            band.add(shapes.Tube(np.stack((x + off + (1.5 + 0.7 * (k % 2)) * np.cos(a + k), 0.5 + r * np.cos(a), z + r * np.sin(a)), 1), 0.95), 1.1)
-        solid("band", band, grey, (0.14, 2.2), turn, (0, 0, 14))
+    """From above: a hooded figure on ground that has lost its colour as far as the aura reaches; outside of it the earth is dark and grown over."""
     rng = np.random.default_rng(6)
-    for k, (x, wide_, long, y) in enumerate(((-27, 13, 50, -5), (-15, 11, 40, -6.0), (-5, 12, 56, -4.5), (6, 9, 36, -4), (-21, 11, 58, 4), (0, 10, 47, 4.5), (11, 6, 24, 3))):
-        z = np.interp(x, (-50, -24, -3, 13), (7, 7.5, 2.5, -1.5))
-        top = turn @ np.array((x, y, z - 1)) + (0, 0, 14)
-        corners, faces = linen_strip(rng, top, wide_, long, 0.10, k + 1)
-        thing = kit.new_mesh("linen", corners, faces)
-        thing.data.materials.append(grey)
-    lights((0, 0, 0), 90, 0.9, cold=True, key=1.35)
-    straight_view(80, (3, 0, -7))
+    reach = 205.0
+    x, y = grid((-560, -400), (560, 760), 2.0)
+    at = np.stack((x, y, 0 * x), -1)
+    r = np.hypot(x, y) + 13 * noise(at, 48, 3) + 6 * noise(at, 15, 4)
+    dead = np.clip((reach - r) / 14, 0, 1)
+    sites = rng.uniform((-430, -410), (430, 470), (300, 2))
+    _, border, _, _ = shapes.near_piece(x + 11 * noise(at, 32, 21) + 4 * noise(at, 11, 22), y + 11 * noise(at, 32, 23) + 4 * noise(at, 11, 24), sites)
+    crack = np.clip(1 - border / 2.4, 0, 1) * dead
+    z = 5 * ridges(at, 60, 7) * (1 - 0.5 * dead) + dead * 1.2 * np.clip(border / 5, 0, 1) - 7 * crack
+    n = kit.Nodes("earth")
+    fine, wide = n.noise(5, 7, 0.7), n.noise(42, 5, 0.6)
+    living = n.mix((0.010, 0.012, 0.006), (0.030, 0.034, 0.014), n.fit(wide, 0.32, 0.68))
+    grey = n.mix((0.105, 0.102, 0.097), (0.290, 0.283, 0.268), n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.6), n.math("MULTIPLY", fine, 0.4)), 0.36, 0.64))
+    colour = n.mix(n.mix(living, grey, n.layer("dead")), (0.006, 0.006, 0.007), n.layer("crack"))
+    n.set(Base_Color=colour, Roughness=0.92, Specular_IOR_Level=0.2, Normal=n.bump(fine, 1.6))
+    ground(x, y, z, n.material, dead=dead, crack=crack * 0.95, fuel_back=np.exp(-(((r - reach - 6) / 15) ** 2)), fuel_front=0 * x)
+    # GRASS outside, thick and dark; inside only a few blades are left, grey and lying down.
+    for name, many, colours, inside in (("grass", 26000, ((0.012, 0.018, 0.006), (0.050, 0.062, 0.020)), False), ("dead_grass", 2600, ((0.10, 0.097, 0.09), (0.34, 0.33, 0.30)), True)):
+        a, far = rng.uniform(0, 2 * np.pi, many * 2), np.sqrt(rng.uniform(0, 1, many * 2)) * 570
+        spot = np.stack((np.cos(a) * far, np.sin(a) * far, 0 * a), 1)
+        ragged = np.hypot(*spot[:, :2].T) + 13 * noise(spot, 48, 3) + 6 * noise(spot, 15, 4)
+        spot = spot[(ragged < reach - 8) & (ragged > 45) if inside else ragged > reach - 5][:many]
+        m = len(spot)
+        high = rng.uniform(10, 25, m) * (0.62 if inside else 1)
+        lean, way = rng.uniform(0.15, 0.7, m) * (2.2 if inside else 1), rng.uniform(0, 2 * np.pi, m)
+        out = np.stack((np.cos(way), np.sin(way), 0 * way), 1)
+        side = np.stack((-np.sin(way), np.cos(way), 0 * way), 1) * rng.uniform(0.9, 1.7, m)[:, None]
+        half = spot + out * (high * lean * 0.35)[:, None] + np.outer(high * 0.6, (0, 0, 1))
+        tip = spot + out * (high * lean)[:, None] + np.outer(high * np.clip(1.05 - 0.4 * lean, 0.1, 1), (0, 0, 1))
+        corners = np.stack((spot - side, spot + side, half + side * 0.7, half - side * 0.7, tip), 1).reshape(-1, 3)
+        k = np.arange(m)[:, None] * 5
+        blades = kit.new_mesh(name, corners, [*(k + (0, 1, 2, 3)).tolist(), *(k + (3, 2, 4)).tolist()], smooth=False)
+        g = kit.Nodes(name)
+        g.set(Base_Color=g.mix(*colours, g.fit(g.noise(26, 4, 0.6), 0.35, 0.65)), Roughness=0.8)
+        blades.data.materials.append(g.material)
+    put_figure("stands", cloth((0.030, 0.029, 0.029), (0.16, 0.155, 0.15)), black_steel(1.0, (0.36, 0.36, 0.37)), cloth((0.022, 0.021, 0.022), (0.13, 0.125, 0.125)), _rotation((0, 0, 20)) * 1.62, rough=0.14, step=0.7)
+    # A LONG TORN ROBE down to the ground, so that from above it is one dark form.
+    robe = shapes.Field((-46, -46, -2), (46, 46, 104), 0.8)
+    for k in range(17):
+        a = 2 * np.pi * k / 17
+        way, end = np.array((np.cos(a), np.sin(a), 0)), rng.uniform(1, 13)
+        robe.add(shapes.Tube((way * 12 + (0, 0, 98), way * 19 + (0, 0, 60), way * rng.uniform(26, 33) + (0, 0, end)), (6.5, 5.6, 3.0)), 3.0)
+    solid("robe", robe, cloth((0.024, 0.023, 0.024), (0.13, 0.125, 0.125)), (0.2, 5), np.eye(3) * 1.62)
+    lights((0, 0, 60), 460, 0.5, cold=True, key=1.35)
+    kit.camera((0, -500, 660), (0, 22, 50), 36)
 
 
 PICTURES = {k.__name__: k for k in (slipstream, emberpierce, everywhere_at_once, ashwalk, echo, groundbreaker, molten_crush, break_the_world, crater, upthrust, conflagration, pall_of_ending)}

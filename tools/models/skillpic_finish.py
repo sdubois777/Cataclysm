@@ -18,7 +18,7 @@ SIZE = 256
 #: The size all of it is worked out at: twice the picture. Larger takes three times as long and shows nothing more.
 WORK = 512
 #: For each picture: the fires behind and in front (what `burn` takes; lengths are shares of the picture's width), how strong the thin line is,
-#: how much light spreads, the colour of the ground's own glow, where it lies (across, down, how wide) and how bright all of it is.
+#: `mist` lies where the first layer says: its colour, how thick, how far it spreads and how far it rises. How much light spreads, the colour of the ground's own glow, where it lies (across, down, how wide) and how bright all of it is.
 DEFAULT = {"back": ({"tall": 0.42, "tongue": 0.045},), "front": ({"tall": 0.22, "tongue": 0.035},), "line": 1.0, "spread": 0.55, "haze": (0.30, 0.045, 0.008), "at": (0.5, 0.6, 0.42), "light": 1.0,
            "sparks": 60, "ramp": fire.EMBER}
 LOOKS = {
@@ -27,13 +27,13 @@ LOOKS = {
     "everywhere_at_once": {"back": ({"tall": 0.12, "tongue": 0.026},), "line": 1.1, "sparks": 40},
     "ashwalk": {"back": ({"tall": 0.34, "tongue": 0.03, "way": (-1.0, 0.25), "thin": 0.25},), "front": ({"tall": 0.12, "tongue": 0.02, "way": (-1.0, 0.3)},), "sparks": 90},
     "echo": {"back": ({"tall": 0.40, "tongue": 0.05, "base": 0.35},), "spread": 0.45},
-    "groundbreaker": {"front": ({"tall": 0.17, "tongue": 0.03},), "sparks": 46},
+    "groundbreaker": {"front": ({"tall": 0.09, "tongue": 0.018},), "line": 1.6, "spread": 0.20, "sparks": 34},
     "molten_crush": {"back": ({"tall": 0.26, "tongue": 0.04},), "front": ({"tall": 0.07, "tongue": 0.022},), "line": 1.3, "sparks": 90},
-    "break_the_world": {"front": ({"tall": 0.10, "tongue": 0.022},), "sparks": 40},
+    "break_the_world": {"back": (), "front": ({"tall": 0.05, "tongue": 0.016},), "sparks": 26, "spread": 0.40, "mist": ((0.20, 0.155, 0.12), 0.80, 0.075, 0.05)},
     "crater": {"front": ({"tall": 0.20, "tongue": 0.03, "thin": 0.3},), "sparks": 110},
     "upthrust": {"back": ({"tall": 0.22, "tongue": 0.035},), "front": ({"tall": 0.12, "tongue": 0.026},), "sparks": 60},
     "conflagration": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.35},), "front": ({"tall": 0.26, "tongue": 0.045, "base": 0.3},), "light": 0.8, "at": (0.5, 0.62, 0.40)},
-    "pall_of_ending": {"light": 1.35, "haze": (0.030, 0.060, 0.082), "at": (0.5, 0.80, 0.40), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
+    "pall_of_ending": {"back": (), "front": (), "light": 1.1, "haze": (0.030, 0.060, 0.082), "ramp": fire.COLD, "sparks": 0, "spread": 0.3, "mist": ((0.20, 0.27, 0.33), 0.55, 0.022, 0.02)},
 }
 
 
@@ -106,6 +106,11 @@ def finish(name, folder):
     light = light + fires(fuel[..., 0], look["back"], n, seed, look["ramp"])
     cover = np.clip(form[..., 3:], 0, 1)
     light = light * (1 - cover) + form[..., :3] * look["light"]
+    if "mist" in look:
+        colour, thick, spread, rise = look["mist"]
+        cloud = fire.blurred(np.roll(fuel[..., 0], -int(rise * n), 0), spread * n) * np.clip(0.15 + 1.5 * fire.layered((n, n), n / 4, seed + 3, 4), 0, 1.4)
+        cloud = np.clip(cloud * thick, 0, 0.9)[..., None]
+        light = light * (1 - cloud) + np.array(colour, np.float32) * cloud
     burning = fires(fuel[..., 1], look["front"], n, seed + 50, look["ramp"])
     line = fire.blurred(fuel[..., 2], max(1, n // 260))[..., None] * np.array((3.6, 1.7, 0.5), np.float32) * look["line"]
     light = light + burning + line
