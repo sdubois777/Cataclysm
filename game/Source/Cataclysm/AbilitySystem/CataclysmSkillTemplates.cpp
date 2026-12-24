@@ -11780,7 +11780,9 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 		PassThroughEnemies(true);
 	}
 	FHitResult Met;
-	bLeapMetAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - From, &Met);
+	// A LEAP CROSSES THE EDGE OF A TOWN'S GROUND; a charge stops at it.
+	bLeapMetAWall = bCharges ? UCataclysmMovement::MoveWithoutSticking(Self, To - From, &Met)
+							 : UCataclysmMovement::LeapWithoutSticking(Self, To - From);
 	if (bThrough)
 	{
 		PassThroughEnemies(false);
