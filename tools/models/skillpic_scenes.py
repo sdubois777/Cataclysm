@@ -6,7 +6,7 @@ writes `<name>.npz` for each: `form`, the light that reaches the camera in strai
 behind the form in the first layer, in front of it in the second, and in the third the thin line that glows by itself. `skillpic_finish.py` makes
 the picture out of them. NOTHING HERE USES AN ART PACK.
 
-The runner of "ashwalk" and the enemy of "emberpierce" and "slipstream" are finished bodies: `person_runs.blend` from `person_models.py`,
+The person of "ashwalk", "echo" and "pall_of_ending" and the enemy of "emberpierce" and "slipstream" are finished bodies: `person_runs.blend` and `person_stands.blend` from `person_models.py`,
 `imp_pierced.blend` and `imp_crouches.blend` from `skillpic_imp.py`. SKILLPIC_BODIES names the folder they lie in.
 """
 
@@ -191,26 +191,36 @@ def put_body(name, turn=None, place=(0, 0, 0)):
     return list(group.all_objects)
 
 
+def as_it_is(thing):
+    """The thing with its changes worked into its corners; it gives where they are."""
+    seen_ = bpy.context.evaluated_depsgraph_get()
+    mesh = bpy.data.meshes.new_from_object(thing.evaluated_get(seen_), depsgraph=seen_)
+    thing.modifiers.clear()
+    thing.data = mesh
+    p = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", p)
+    world = np.array(thing.matrix_world)
+    return p.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]
+
+
+def known_there(thing, **layers):
+    for name, values in layers.items():
+        thing.data.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", np.asarray(values, np.float32))
+
+
 def fallen_to_ash(body, far):
     """Takes away what the ash has eaten of a body: `far` says how far each place is from the edge. It gives the places that are gone."""
-    seen_, gone = bpy.context.evaluated_depsgraph_get(), []
+    import bmesh
+    gone = []
     for thing in body:
-        mesh = bpy.data.meshes.new_from_object(thing.evaluated_get(seen_), depsgraph=seen_)
-        thing.modifiers.clear()
-        thing.data = mesh
-        p = np.empty(len(mesh.vertices) * 3)
-        mesh.vertices.foreach_get("co", p)
-        world = np.array(thing.matrix_world)
-        p = p.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]
+        p = as_it_is(thing)
         d = far(p)
         gone.append(p[d < 3])
-        for name, values in {"glow": np.clip(1 - d / 8, 0, 1), "fuel_back": 0.85 * (d < 4), "fuel_front": 0.4 * (d < 1.5)}.items():
-            mesh.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", values.astype(np.float32))
-        import bmesh
+        known_there(thing, glow=np.clip(1 - d / 8, 0, 1), fuel_back=0.85 * (d < 4), fuel_front=0.4 * (d < 1.5))
         one = bmesh.new()
-        one.from_mesh(mesh)
+        one.from_mesh(thing.data)
         bmesh.ops.delete(one, geom=[v for v, k in zip(one.verts, d, strict=True) if k < 0], context="VERTS")
-        one.to_mesh(mesh)
+        one.to_mesh(thing.data)
         one.free()
     for material in {k for thing in body for k in thing.data.materials}:
         glowing_edge(material)
@@ -396,16 +406,21 @@ def slipstream():
     arm = pointing(-way, 158)
     solid("glove", glove, leather((0.075, 0.045, 0.030), (0.30, 0.20, 0.14)), (0.07, 1.5), arm, (2, 0, 9))
     solid("plates", plates, black_steel(2.0, (0.75, 0.70, 0.66)), (0.05, 1.8), arm, (2, 0, 9), lambda c: {"fuel_back": 0.8 * (c[:, 2] > 1) * (c[:, 0] < -8), "fuel_front": 0 * c[:, 0]})
-    # THE ENEMY crouches, its open back turned up to us, and does not see it coming.
-    big, turned_ = 0.54, _rotation((0, 0, -112))
-    put_body("imp_crouches", turned_ * big, np.array((-13, 2, -25)) - turned_ @ np.array((0, 4, 73)) * big)
+    # THE ENEMY crouches and looks away to the left: it does not see what comes from behind.
+    big, turned_ = 0.50, _rotation((0, 0, -76)) @ np.diag((-1.0, 1, 1))  # its thin arm is on our side, so that the head is seen
+    put_body("imp_crouches", turned_ * big, np.array((-13, 2, -25)) - turned_ @ np.array((0, -5, 73)) * big)
+    # THE WAY HERE lies behind the enemy, a few thin lines of heat that end at the hand.
+    for k, wide in enumerate((1.5, 1.1, 0.8)):
+        t = np.linspace(0, 1, 40)
+        a = -1.25 + 2.3 * t
+        fuel_tube(np.stack((6 - 2 * k + (20 - 2.5 * k) * np.cos(a), 5 + 0 * t, -12 + 1.5 * k + (25 - 3 * k) * np.sin(a)), 1), wide * np.interp(t, (0, 0.6, 1), (0.1, 1, 0.5)), back=0.9, line=0.5)
     wound = bpy.data.lights.new("wound", "POINT")
-    wound.energy, wound.color, wound.shadow_soft_size = 5e4, (1.0, 0.30, 0.05), 2
+    wound.energy, wound.color, wound.shadow_soft_size = 2.4e4, (1.0, 0.30, 0.05), 2
     thing = bpy.data.objects.new("wound", wound)
     thing.location = (-12, -4, -25)
     bpy.context.scene.collection.objects.link(thing)
     lights((0, 0, 0), 60, 0.9)
-    straight_view(67, (-9.5, 0, -12.5))
+    straight_view(69, (-10.5, 0, -13.5))
 
 
 def emberpierce():
@@ -479,25 +494,22 @@ def ashwalk():
         q = np.linspace(0, 1, 24)
         w = 54 + 13 * k + rng.uniform(-4, 4)
         fuel_tube(np.stack((-10 - (70 + 8 * (k % 3)) * q, 0 * q + 6, w + 20 * np.sin(2.6 * q + 0.5) * q + 4 * np.sin(9 * q + k)), 1), np.interp(q, (0, 0.3, 1), (2.4, 1.5, 0.2)), back=0.62)
-    lights((0, 0, 90), 150, 1.3, key=1.3)
-    straight_view(156, (-9, 0, 92))
+    lights((0, 0, 90), 150, 0.95, key=0.75)
+    straight_view(170, (-10, 0, 90))
 
 
 def echo():
     """What stays behind: a copy of you made of embers, seen from the front, empty behind its hood."""
-    def layers(c):
+    crust = [charred(cell, 11, 0.10, (0.045, 0.024, 0.016), (0.42, 0.13, 0.055), "hot", 0.58) for cell in (12, 9)]
+    for thing in put_body("person_stands"):
+        c = as_it_is(thing)
         up = np.clip((c[:, 2] - 96) / 60, 0, 1)
         far = np.hypot(c[:, 0], (c[:, 2] - 160) / 1.2)
-        return {"fuel_back": 0.95 * (up > 0.15) * (c[:, 1] > -12), "fuel_front": 0 * up, "hot": np.clip(1.15 - 0.3 * up - far / 260, 0.25, 1)}
-    crust = [charred(cell, 11, 0.10, (0.045, 0.024, 0.016), (0.42, 0.13, 0.055), "hot", 0.58) for cell in (12, 9, 15)]
-    put_figure("arms_back", *crust, None, (0, 0, 0), 0.6, layers, step=0.55)
-    hollow = shapes.Field((-14, -34, 142), (14, 4, 182), 0.5)
-    hollow.add(shapes.Ball((0, -14.5, 161), (8.2, 6.5, 11)), 1)
-    solid("hollow", hollow, light_itself((1.0, 0.17, 0.014), 1.5))
-    for side in (1, -1):
-        eye = shapes.Field((-14, -40, 150), (14, -8, 176), 0.3)
-        eye.add(shapes.Ball((side * 3.4, -21.5, 163.6), (2.1, 1.4, 1.0), (0, side * 18, 0)), 0.1)
-        solid("eye", eye, light_itself((1.0, 0.75, 0.4), 16))
+        face = thing.name.startswith(("face", "mask"))
+        known_there(thing, fuel_back=0.95 * (up > 0.15) * (c[:, 1] > -12), fuel_front=0 * up, hot=np.clip(1.15 - 0.3 * up - far / 260, 0.25, 1) * (not face))
+        iron = any("steel" in k.name for k in thing.data.materials)
+        thing.data.materials.clear()
+        thing.data.materials.append(light_itself((1.0, 0.75, 0.4), 16) if thing.name.startswith("eyes") else charred(12, 0, 0.1, (0.008, 0.005, 0.004), (0.03, 0.016, 0.01)) if face else crust[iron])
     lights((0, 0, 145), 100, 1.8, key=0.55)
     straight_view(108, (0, 0, 145), 4)
 
@@ -789,14 +801,7 @@ def pall_of_ending():
         g = kit.Nodes(name)
         g.set(Base_Color=g.mix(*colours, g.fit(g.noise(26, 4, 0.6), 0.35, 0.65)), Roughness=0.8)
         blades.data.materials.append(g.material)
-    put_figure("stands", cloth((0.030, 0.029, 0.029), (0.16, 0.155, 0.15)), black_steel(1.0, (0.36, 0.36, 0.37)), cloth((0.022, 0.021, 0.022), (0.13, 0.125, 0.125)), _rotation((0, 0, 20)) * 1.62, rough=0.14, step=0.7)
-    # A LONG TORN ROBE down to the ground, so that from above it is one dark form.
-    robe = shapes.Field((-46, -46, -2), (46, 46, 104), 0.8)
-    for k in range(17):
-        a = 2 * np.pi * k / 17
-        way, end = np.array((np.cos(a), np.sin(a), 0)), rng.uniform(1, 13)
-        robe.add(shapes.Tube((way * 12 + (0, 0, 98), way * 19 + (0, 0, 60), way * rng.uniform(26, 33) + (0, 0, end)), (6.5, 5.6, 3.0)), 3.0)
-    solid("robe", robe, cloth((0.024, 0.023, 0.024), (0.13, 0.125, 0.125)), (0.2, 5), np.eye(3) * 1.62)
+    put_body("person_stands", _rotation((0, 0, 14)) * 1.62)
     lights((0, 0, 60), 460, 0.5, cold=True, key=1.35)
     kit.camera((0, -500, 660), (0, 22, 50), 36)
 

@@ -4,6 +4,7 @@
 
 Without names it makes all of them. `pictures/<name>.png` in that folder are the results, 256 dots each way, and `sheet.png` shows them large and on
 the bar. BLENDER_COMMAND says how to start Blender, words apart; on the shared desktop that is the script that hands out places for it.
+SKILLPIC_BODIES names the folder with the finished bodies; `person_models.py` and `skillpic_imp.py` make them and say how.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 NAMES = ("slipstream", "emberpierce", "everywhere_at_once", "ashwalk", "echo", "pall_of_ending", "groundbreaker", "molten_crush", "break_the_world", "crater", "upthrust", "conflagration")
+BODIES = ("person_runs.blend", "person_stands.blend", "imp_pierced.blend", "imp_crouches.blend")
 #: Dots each way and samples of what Blender renders; how many Blenders and how many finishers run beside each other.
 DOTS, SAMPLES, BLENDERS, FINISHERS = 768, 96, 2, 3
 
@@ -35,6 +37,9 @@ def main():
     folder, names = pathlib.Path(sys.argv[1]).resolve(), sys.argv[2:] or list(NAMES)
     if unknown := set(names) - set(NAMES):
         sys.exit(f"no such picture: {', '.join(sorted(unknown))}")
+    bodies = pathlib.Path(os.environ.get("SKILLPIC_BODIES", ""))
+    if missing := [k for k in BODIES if not (bodies / k).is_file()]:
+        sys.exit(f"SKILLPIC_BODIES must name a folder with {', '.join(missing)}: person_models.py and skillpic_imp.py make them")
     blender = shlex.split(os.environ.get("BLENDER_COMMAND", "blender"))
     beside_each_other([*blender, "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(HERE / "skillpic_scenes.py"), "--", str(folder / "seen"), str(DOTS), str(SAMPLES)], names, BLENDERS)
     beside_each_other([sys.executable, str(HERE / "skillpic_finish.py"), str(folder / "seen"), str(folder / "pictures")], names, FINISHERS)

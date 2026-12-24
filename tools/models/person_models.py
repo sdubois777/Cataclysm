@@ -47,7 +47,7 @@ POSES = {
              "leg_l": ((9, -37, 13), (0.1, -1, 0.2), 2, -14, 8), "leg_r": ((-7, 50, 36), (-0.1, -1, -0.5), -4, 62, 38), "fists": (0.95, 0.95)},
     # STRIKES down from above the right shoulder, the weight on the left foot in front.
     "strikes": {"at": (0, -4, -15), "pelvis": (8, 0, 14), "belly": (4, 6, -10), "chest": (0, 6, -22), "neck": (4, 0, 10), "head": (4, 0, 18),
-                "upperarm_l": (0.78, 0.30, -0.66), "forearm_l": (0.62, -0.62, -0.50), "hand_l": (0.55, -0.70, -0.40), "collar_r": (-1, 0.10, 0.42), "upperarm_r": (-0.72, 0.10, 0.80), "forearm_r": (0.22, -0.10, 1), "hand_r": (0.25, -0.35, 1),
+                "upperarm_l": (0.78, 0.30, -0.66), "forearm_l": (0.62, -0.62, -0.50), "hand_l": (0.55, -0.70, -0.40), "collar_r": (-1, 0.12, 0.25), "upperarm_r": (-0.86, -0.12, 0.36), "forearm_r": (0.10, 0.22, 1), "hand_r": (0.10, 0.30, 1), "round_the_forearm": {"hand_r": 32},
                 "leg_l": ((20, -36, 10), (0.25, -1, 0), 10, 0, 4), "leg_r": ((-20, 31, 12), (-0.75, -1, 0), -48, 9, 12), "fists": (0.45, 1.0)},
 }
 
@@ -222,6 +222,9 @@ def turned_to(pose):
             old, new = old / np.linalg.norm(old), new / np.linalg.norm(new)
             hinge = np.cross(old, new)
             mine = (about(hinge, np.arctan2(np.linalg.norm(hinge), old @ new)) if np.linalg.norm(hinge) > 1e-6 else np.eye(3)) @ turn
+        if name in pose.get("round_the_forearm", ()):
+            a, b = BONES[above]
+            mine = about(turn @ (b - a), np.radians(pose["round_the_forearm"][name])) @ mine
         out[name] = (mine, here)
     return out
 
@@ -319,18 +322,27 @@ def garments(corners, faces, trunk):
     x, y, z = corners.T
     out = {}
     # THE COAT'S UPPER PART and sleeves: the form of the body without its muscles, wide enough to fold.
-    arm = np.abs(x) > 17.5
-    keep = trunk & (z > 98) & (z < 152.5) & ~((np.abs(x) > 39.2) | (arm & (z < 97))) & (np.hypot(x, y - 0) > 0)
+    arm = np.abs(x) > 24
+    keep = trunk & (z > 92) & (z < 152.5) & ~((np.abs(x) > 39.2) | (arm & (z < 97))) & (np.hypot(x, y - 0) > 0)
     keep &= ~((np.hypot(x, y + 1) < 8.6) & (z > 148))
     used, f = part_of(corners, faces, keep)
     p = corners[used]
     e = edges_of(f)
     first = p + away_from(p, f) * 1.0
-    p = smoothed(first, e, 26, None, 0.55)
+    # THE LOWER EDGE and the ends of the sleeves stay where they are while the rest is smoothed, and all of them are held: belt and steel go over them.
+    lower, ends = np.zeros(len(p), bool), np.zeros(len(p), bool)
+    for loop, _ in rim_of(f):
+        if p[loop][:, 2].max() < 97 and np.abs(p[loop][:, 0]).max() < 24:
+            lower[loop] = True
+        elif np.abs(p[loop][:, 0].mean()) > 30:
+            ends[loop] = True
+    p = smoothed(first, e, 26, lower | ends, 0.55)
     n = away_from(p, f)
     p = p + n * np.maximum(1.2 - ((p - corners[used]) * n).sum(1), 0.0)[:, None] + n * 0.35
-    waist = p[:, 2] < 103
-    wrist = (np.abs(p[:, 0]) > 37.3) & (p[:, 2] < 101)
+    waist = lower | ((p[:, 2] < 102) & (np.abs(p[:, 0]) < 24))
+    wrist = ends | ((np.abs(p[:, 0]) > 37.3) & (p[:, 2] < 101))
+    if not (ends[p[:, 0] > 0].any() and ends[p[:, 0] < 0].any() and lower.any()):
+        raise RuntimeError("the coat is not held at both wrists and the waist")
     collar = np.zeros(len(p), bool)
     for loop, _ in rim_of(f):
         if p[loop][:, 2].mean() > 140:
@@ -568,7 +580,47 @@ def plate(name, sheet, steel, *, thick=0.28, rim=0.42, rivets=(), rivet=0.42, ri
         add(name + "_rivet", *ball(flat[k] + n[k] * 0.06, rivet, 0.62, n[k]), steel)
 
 
-def limb_sheet(surface, turn, at, start, end, middle, open_, off, keel=0.0, rows=26, columns=60, least=0.0, most=20.0):
+def in_the_middle(surface, turn, at, start, end):
+    """The two ends of a limb's own middle line, near `start` and `end` in the body as it was made: a bone does not lie in the middle of the flesh."""
+    way = (end - start) / np.linalg.norm(end - start)
+    one = np.cross(way, (0.3, 0.8, 0.5))
+    one /= np.linalg.norm(one)
+    two = np.cross(way, one)
+    a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+    ways = np.cos(a)[:, None] * one + np.sin(a)[:, None] * two
+    t, off = np.linspace(0, 1, 9), []
+    for share in t:
+        place = turn @ (start + (end - start) * share) + at
+        off.append((ways * np.array([surface.outermost(place, turn @ w, 14.0) for w in ways])[:, None]).mean(0))
+    line = np.polynomial.polynomial.polyfit(t, np.array(off), 1)
+    return start + line[0], end + line[0] + line[1]
+
+
+def pressed_under(places, sheet, start, end, middle, open_, turn, at, room):
+    """Cloth under a plate of `limb_sheet` lies at least `room` below its outer side; next to the plate it rises again."""
+    long = np.linalg.norm(end - start)
+    way = (end - start) / long
+    front = middle - way * (middle @ way)
+    front /= np.linalg.norm(front)
+    side = np.cross(way, front)
+    local, grid = (places - at) @ turn - start, (sheet - at) @ turn - start
+    flat = grid - (grid @ way)[..., None] * way
+    r = np.linalg.norm(flat, axis=2)
+    t = local @ way / long
+    across = local - (local @ way)[:, None] * way
+    far = np.linalg.norm(across, axis=1)
+    a = np.degrees(np.arctan2(across @ side, across @ front))
+    i = np.clip(t, 0, 1) * (r.shape[0] - 1)
+    j = (np.clip(a, -open_, open_) + open_) / (2 * open_) * (r.shape[1] - 1)
+    low, left = np.minimum(i.astype(int), r.shape[0] - 2), np.minimum(j.astype(int), r.shape[1] - 2)
+    u, v = i - low, j - left
+    most = (1 - u) * ((1 - v) * r[low, left] + v * r[low, left + 1]) + u * ((1 - v) * r[low + 1, left] + v * r[low + 1, left + 1])
+    beside = np.hypot(np.maximum(np.maximum(-t, t - 1), 0) * long, np.maximum(np.abs(a) - open_, 0) / 57.3 * far)
+    most = most - room + beside * 0.9
+    return places + across @ turn.T * np.minimum(1, most / np.maximum(far, 1e-6) - 1).clip(None, 0)[:, None]
+
+
+def limb_sheet(surface, turn, at, start, end, middle, open_, off, keel=0.0, rows=26, columns=60, least=0.0, most=20.0, limb=None, over=0.9):
     """Steel round a limb: from `start` to `end` along the bone in the body as it was made, `open_` degrees to each side of the direction `middle`."""
     way = (end - start) / np.linalg.norm(end - start)
     front = middle - way * (middle @ way)
@@ -576,11 +628,14 @@ def limb_sheet(surface, turn, at, start, end, middle, open_, off, keel=0.0, rows
     side = np.cross(way, front)
     a = np.radians(np.linspace(-open_, open_, columns))
     t = np.linspace(0, 1, rows)
-    r = np.empty((rows, columns))
+    r, bare = np.empty((rows, columns)), np.zeros((rows, columns))
     for i in range(rows):
         place = turn @ (start + (end - start) * t[i]) + at
         for j in range(columns):
             r[i, j] = max(surface.outermost(place, turn @ (front * np.cos(a[j]) + side * np.sin(a[j])), 14.0), least)
+            if limb is not None:  # it is strapped tight: a fold of the sleeve is pressed down and does not lift the steel
+                bare[i, j] = limb.outermost(place, turn @ (front * np.cos(a[j]) + side * np.sin(a[j])), 14.0)
+                r[i, j] = min(r[i, j], bare[i, j] + over)
     r = np.minimum(r, most)
     # SMITHS DO NOT FOLLOW EVERY FOLD: the smoothest round form that still goes round it.
     for _ in range(14):
@@ -588,6 +643,7 @@ def limb_sheet(surface, turn, at, start, end, middle, open_, off, keel=0.0, rows
         r = np.maximum(r * 0.999, 0.2 * (q[1:-1, 1:-1] + q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]))
     r = np.repeat(np.maximum(r.mean(1, keepdims=True), np.quantile(r, 0.85, axis=1, keepdims=True) * 0.97), columns, 1) * 0.65 + r * 0.35
     r = np.minimum(r, np.linspace(most, most * 0.80, rows)[:, None]) if most < 20 else r
+    r = np.maximum(r, bare + 0.5) if limb is not None else r
     r = r + off + keel * np.maximum(np.cos(a), 0)[None] ** 14
     local = start + (end - start) * t[:, None, None] + r[..., None] * (front * np.cos(a)[None, :, None] + side * np.sin(a)[None, :, None])
     return local @ turn.T + at
@@ -864,10 +920,18 @@ def dressed(parts, turns, look, pose):
         sole = Field((-7, front - 3, -3), (7, back + 3, 4), 0.14)
         rows = ((front + 3.6, inner * 1.0, 2.2), (front + 6, inner * 0.7, 3.1), (front + 9.5, inner * 0.1, 3.7), ((front + back) / 2 + 1, 0, 2.9), (back - 8, 0, 2.9), (back - 5.0, 0, 3.2))
         for v, u, wide in rows:
-            sole.add(Cone((u, v, 0.35), (u, v, 0.4), wide, wide), 1.2)
+            sole.add(Cone((u, v, 0.35), (u, v, 0.4), wide - 0.1, wide - 0.1), 1.2)
         sole.cut(Block((0, 0, 10.75), (30, 40, 10), 0.3), 0.15)
         sole.cut(Block((0, 0, -10.1), (30, 40, 10), 0.3), 0.15)
         sole.add(Block((0, back - 4.6, -0.35), (3.0, 3.1, 0.75), 0.6), 0.15)
+        # THE UPPER LEATHER goes straight down to the sole, so that no gap shows between them.
+        welt = Field((-7, front - 3, -1), (7, back + 3, 5), 0.14)
+        for v, u, wide in rows:
+            welt.add(Cone((u, v, 1.7), (u, v, 1.8), wide + 0.15, wide + 0.15), 1.2)
+        welt.cut(Block((0, 0, -9.6), (30, 40, 10), 0.3), 0.15)
+        welt.cut(Block((0, 0, 13.0), (30, 40, 10), 0.3), 1.2)
+        q_, f_ = kit.quads_of(welt)
+        add("welt", there(bent(q_)), f_, look["boot"])
         q_, f_ = kit.quads_of(sole)
         add("sole", there(bent(q_)), f_, look["leather_dark"])
         for k in (1, 5):
@@ -887,6 +951,22 @@ def dressed(parts, turns, look, pose):
             far = np.linalg.norm(way)
             p[row, j] = middle + way / far * (far + share * (inside.outermost(middle, way, 40) + 0.55 + 0.5 * j / 170 - far))
     parts["skirt"] = (p.reshape(-1, 3), f)
+    # THE FOREARMS' STEEL is measured first and the sleeves are pressed down under it, as the straps do.
+    coat_p, coat_f = parts["coat"]
+    sleeve, bracers = np.array([limb[near.find(Vector(k))[1]] for k in coat_p]), {}
+    for side, arm in (("l", 1), ("r", 2)):
+        turn, at = turns[f"forearm_{side}"]
+        a, b = BONES[f"forearm_{side}"]
+        at = at - turn @ a
+        out = np.array((0.9 if side == "l" else -0.9, 0.1, 0.42))
+        bare = (body, body_f[(limb[body_f] == arm).all(1)])
+        a, b = in_the_middle(Surface([bare]), turn, at, a + (b - a) * 0.30, a + (b - a) * 0.99)
+        sheet = limb_sheet(Surface([bare, (coat_p, coat_f[(sleeve[coat_f] == arm).all(1)])]), turn, at, a, b, out, 128, 0.20, 0.35, most=5.4, limb=Surface([bare]))
+        mine = sleeve == arm
+        coat_p = coat_p.copy()
+        coat_p[mine] = pressed_under(coat_p[mine], sheet, a, b, out, 128, turn, at, 0.75)
+        bracers[side] = sheet, a, b
+    parts["coat"] = (coat_p, coat_f)
     hems = []
     for name, material, thick in (("coat", look["coat"], 0.35), ("skirt", look["coat"], 0.42), ("hood", look["hood"], 0.42), ("cape", look["hood"], 0.42)):
         p, f = parts[name]
@@ -906,12 +986,10 @@ def dressed(parts, turns, look, pose):
         out = np.array((0.9 if side == "l" else -0.9, 0.1, 0.42))
         arm = 1 if side == "l" else 2
         coat_p, coat_f = parts["coat"]
-        mine = np.array([limb[near.find(Vector(k))[1]] for k in coat_p])
-        under_parts = [(body, body_f[(limb[body_f] == arm).all(1)]), (coat_p, coat_f[(mine[coat_f] == arm).all(1)])]
-        under = Surface(under_parts)
-        sheet = limb_sheet(under, turn, at, a + (b - a) * 0.30, a + (b - a) * 0.99, out, 128, 0.45, 0.35, most=5.6)
+        under_parts = [(body, body_f[(limb[body_f] == arm).all(1)]), (coat_p, coat_f[(sleeve[coat_f] == arm).all(1)])]
+        sheet, a, b = bracers[side]
         plate("bracer", sheet, look["steel"], rivets=[(r, c) for r in (0.16, 0.84) for c in (0.07, 0.30, 0.70, 0.93)], rims=(True, True, True, True))
-        for share in (0.42, 0.80):
+        for share in (0.17, 0.72):
             line, ways, axis = band("bracer_strap", Surface([(sheet.reshape(-1, 3), grid_faces(*sheet.shape[:2])), *under_parts]), turn @ (a + (b - a) * share) + at, turn @ (b - a), turn @ out, 2.0, look["leather"], thick=0.35, off=0.12, count=120, smooth=3)
             buckle(line[16 if side == "r" else -16], ways[16 if side == "r" else -16], axis, 1.35, look["steel"])
         worn = Surface([boots[side], (body, body_f[(limb[body_f] == (3 if side == "l" else 4)).all(1)])])
@@ -1041,10 +1119,14 @@ def dressed(parts, turns, look, pose):
         along = np.cross(way, reach_)
         along /= np.linalg.norm(along)
         along = along if along[1] > 0 else -along  # out at the little finger's side is the pommel
+        # THE FIST holds it aslant, so that the blade leads the blow and is seen from above too.
+        along = along * 0.88 - reach_ * 0.47
+        along /= np.linalg.norm(along)
         hold = a + reach_ * 8.6 - way / np.linalg.norm(way) * 2.6
-        x_ = reach_ - along * (reach_ @ along)
+        x_ = way - along * (way @ along)
+        x_ = np.cross(x_, along)
         x_ /= np.linalg.norm(x_)
-        own = np.stack((x_, np.cross(along, x_), along), 1)
+        own = np.stack((x_, np.cross(along, x_), along), 1) @ _rotation((0, 0, -12))  # so that its flat side is seen from in front, from behind and from the game's camera
         sword(turn @ own, turn @ (hold - along * 8 - a) + at, look, sheathed=False, bare=True)
 
 
@@ -1101,7 +1183,7 @@ def look(folder, names, size=900):
             kit.background((0.45, 0.46, 0.48), 0.55)
             tag = f"{name}_{'grey' if plain else 'colour'}"
             for view, place, wide, dots in (("front", (-150, -470, 150), 23, (size, size)), ("back", (190, 450, 170), 23, (size, size))):
-                kit.camera(place, (0, 0, 92), wide)
+                kit.camera(place, (0, 0, 122 if name == "strikes" else 92), wide * (1.35 if name == "strikes" else 1))
                 kit.picture(folder / f"{tag}_{view}.png", dots)
             kit.game_camera(800, (0, 0, 90))
             kit.picture(folder / f"{tag}_game.png", (2560, 1440), (0.40, 0.30, 0.60, 0.66))
