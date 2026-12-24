@@ -3,7 +3,8 @@
     python tools/run_editor_python.py --allow-rendering tools/generate_death_signs.py
 
 NOT RUN YET (2026-12-23). `--allow-rendering` is required from 5.9: without a renderer it refuses to compile a material. THE MODELS COME FIRST:
-`tools/models/skill_import.py` brings them and their one set of pictures into `MODELS`; without them this stops and says which is missing. It
+`tools/models/skill_import.py` brought the first ones and their one set of pictures into `MODELS`, `tools/import_death_models.py` the twelve after them with two sets
+more; without them this stops and says which is missing. It
 puts its materials on copies of them in `/Game/Effects/Meshes`, so run this again after every such import.
 
 It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, `M_Death_Soul`, the same model once more, pale and pulled half out of its body,
@@ -35,6 +36,16 @@ from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # no
 FOUR, TWO = unreal.CustomMaterialOutputType.CMOT_FLOAT4, unreal.CustomMaterialOutputType.CMOT_FLOAT2
 SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Lift": 0.10}
 MODELS, PICTURES = "/Game/Models/DeathThings", "T_Death_Things_"
+#: THE TWELVE MODELS OF 2026-12-24 wear two sets of pictures of their own. Their third picture says it in another order: red is shade, green is roughness, blue is
+#: cover in the second set and metal, which is not read, in the first. AND THEIR SECOND ROW STANDS UPRIGHT IN THE FILE: the importer turns every row over, which the
+#: older models were written for and these were not.
+ARMS, REACHES = "T_Death_Arms_", "T_Death_Reach_"
+THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover"}
+WEARS = {"Toll": ARMS, "Stone": ARMS, "Slab": ARMS, "Slab_Broken": ARMS, "Ridge": ARMS,
+         "Dead_Arm": REACHES, "Dead_Hand": REACHES, "Wraith": REACHES, "Icicles": REACHES}
+UPRIGHT = """
+Piece.y = 1 - Piece.y;
+"""
 
 #: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
 AGE = """
@@ -381,10 +392,10 @@ return To - P;
 """
 #: THE SAME SLAB IN TEN PIECES, each thrown outward from the slab's middle. `Shape` is how fast outward, in cm a second, how many hundredths of its size it has, and
 #: how fast upward: slowly it only cracks under a weight, fast it bursts open from below. Each piece says where its own middle is: `Piece.x` along the
-#: slab, the rest of `Piece.y` across it.
+#: slab, the rest of `Piece.y` across it, from the side that was at -Y in Blender and is at +Y here.
 CRACKS = AGE + """
 float k = floor(Piece.y), Large = Shape.y / 100, Lot = frac(sin(k * 12.9 + Seed * 78.2) * 43758.5453);
-float3 Middle = float3((Piece.x - 0.5) * 85.5, (frac(Piece.y) / 0.95 - 0.5) * 65.6, 4) * Large;
+float3 Middle = float3((Piece.x - 0.5) * 85.5, (0.5 - frac(Piece.y) / 0.95) * 65.6, 4) * Large;
 float3 Out = normalize(float3(Middle.xy + 0.01, 0)), About = float3(-Out.y, Out.x, 0);
 float Up = Shape.z * (0.75 + 0.5 * Lot), Air = 2 * Up / 980, At = clamp(t - 0.05, 0, Air), Share = At / max(Air, 0.01);
 // IT COMES TO REST A LITTLE ASLANT, and one that was thrown high has gone round once before.
@@ -530,10 +541,20 @@ Skins = lerp(Skins, float3(0.018, 0.014, 0.011), saturate(1.1 - Told.w / 22) * s
 Glow = Skins * Lift;
 return Skins;
 """
+#: STONE AND IRON THAT ARE DIRTY ENOUGH in their own picture. A slab and its ten pieces look the same, or it would change colour as it breaks.
+PLAIN_SKIN = DRY + """
+Glow = Skins * Lift;
+return Skins;
+"""
 #: A whole slab, which is gone at once when it is told so.
 LID_SKIN = DRY + """
 Cover *= Told.w < 0 ? 0 : 1;
-Skins = lerp(Skins, float3(0.018, 0.014, 0.011), 0.6 * smoothstep(0.5, 0.75, Grain));
+Glow = Skins * Lift;
+return Skins;
+"""
+#: BLACK-BROWN IRON that comes out of dust and goes back into it.
+IRON_SKIN = DRY + """
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
@@ -555,13 +576,20 @@ Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
-#: NEARLY BLACK, as the owner approved it; what makes it seen is the wet edge that catches the light on every side.
+#: THE WEARER NOBODY IS IN. Its picture is black cloth already; only the dust along its hem is lighter.
+SHROUD_SKIN = DRY + """
+Skins *= lerp(0.9, 1.9, smoothstep(0.78, 0.98, Told.z + (Grain - 0.5) * 0.2));
+float Threads = 0.5 + 0.5 * sin(UV.x * 900);
+Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: DIRTY PALE ICE, as the coordinator judged it on 2026-12-24 in the dungeon's light, where black ones were not seen. Its picture's cover says how much is seen
+#: through toward the points.
 ICE_SKIN = DRY + """
-Cover *= Told.w > 0.5 ? 0 : 1;
-float Wet = pow(1 - saturate(dot(Skin, normalize(-Where))), 3);
-Skins = lerp(float3(0.016, 0.010, 0.011), float3(0.05, 0.06, 0.07), 0.5 * Told.z * Grain);
-Rough = 0.22;
-Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.16 * Wet;
+Cover *= Told.w > 0.5 || Of.b < Dots ? 0 : 1;
+Rough = 0.35;
+Glow = Skins * Lift;
 return Skins;
 """
 KNIFE_SKIN = DRY + """
@@ -847,12 +875,14 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Bell": ("SM_Death_husk_bell", BELL, ARM_SKIN, False), "Earth": ("SM_Death_burial_cloth", EARTH, EARTH_SKIN, True),
          "Banner": ("SM_Death_linen", BANNER, LINEN_SKIN, True), "Soul_Flies": ("SM_Death_face", SOUL_FLIES, FACE_SKIN, True),
          # THE GREATSWORD'S AND THE WAND'S.
-         "Toll": ("SM_Death_bell", TOLL, ARM_SKIN, False), "Stone": ("SM_Death_gravestone_1", COFFIN, BONE_SKIN, False),
-         "Slab": ("SM_Death_slab", LID, LID_SKIN, False), "Slab_Broken": ("SM_Death_slab_broken", CRACKS, BONE_SKIN, False),
+         "Toll": ("SM_Death_bell", TOLL, IRON_SKIN, False), "Stone": ("SM_Death_gravestone_1", COFFIN, BONE_SKIN, False),
+         "Slab": ("SM_Death_slab", LID, LID_SKIN, False), "Slab_Broken": ("SM_Death_slab_broken", CRACKS, PLAIN_SKIN, False),
          "Ridge": ("SM_Death_ridge", RIDGE, SPINE_SKIN, False), "Shade": ("SM_Death_face", SHADE, SHADE_SKIN, True),
          # THE STAFF'S AND THE SWORD'S.
          "Dead_Arm": ("SM_Death_dead_arm", REACH, BONE_SKIN, False), "Dead_Hand": ("SM_Death_dead_arm_shut", GRIPS, BONE_SKIN, False),
-         "Wraith": ("SM_Death_wraith", WRAITH, CLOTH_SKIN, True), "Icicles": ("SM_Death_icicles", ICICLES, ICE_SKIN, False)}
+         "Wraith": ("SM_Death_wraith", WRAITH, SHROUD_SKIN, True), "Icicles": ("SM_Death_icicles", ICICLES, ICE_SKIN, False),
+         # IT COMES UP AS A GRAVESTONE DOES, in the older pictures.
+         "Skull": ("SM_Death_skull_half", COFFIN, BONE_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
@@ -860,7 +890,6 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
           # A ROPE AND A BONE HOOK hang and are hauled as the chain is: each runs along X from its fixed end.
           "Rope": ("SM_Death_rope", "Chain"), "Hook": ("SM_Death_hook", "Chain"),
           "Stone_2": ("SM_Death_gravestone_2", "Stone"), "Stone_3": ("SM_Death_gravestone_3", "Stone"),
-          "Skull": ("SM_Death_skull_half", "Stone"),
           # ONE PIECE OF SIX has the skull in it.
           "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
@@ -902,6 +931,9 @@ def picture(g, texture, kind: str):
 
 def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     replace(f"{fx.MATERIALS}/M_Death_{name}")
+    wears = WEARS.get(name, PICTURES)
+    if wears != PICTURES:
+        moves, skin = UPRIGHT + moves, skin.replace("float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb", "float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).grb")
     made = fx.create(f"M_Death_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
     fx.set_and_check(made, "tangent_space_normal", False)
@@ -925,9 +957,9 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
         THREE, (("Bent", THREE), ("Told", FOUR)))
     look = code(g, skin, {
         "N": carried(g, turned(g, (its, "Bent"), True)), "Told": carried(g, (its, "Told")), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
-        "Lift": numbers["Lift"], "Colour": picture(g, found(f"{MODELS}/{PICTURES}colour"), "COLOR"),
-        "Normals": picture(g, found(f"{MODELS}/{PICTURES}normal"), "NORMAL"),
-        "Mask": picture(g, found(f"{MODELS}/{PICTURES}rough_shade_cover"), "MASKS"),
+        "Lift": numbers["Lift"], "Colour": picture(g, found(f"{MODELS}/{wears}colour"), "COLOR"),
+        "Normals": picture(g, found(f"{MODELS}/{wears}normal"), "NORMAL"),
+        "Mask": picture(g, found(f"{MODELS}/{wears}{THIRD[wears]}"), "MASKS"),
         "Where": g.node(unreal.MaterialExpressionWorldPosition,
                         world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
         "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)

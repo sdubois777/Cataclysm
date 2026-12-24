@@ -231,13 +231,13 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesRidgeTest, "Cataclysm.DeathSton
 				TestTrue(TEXT("**SOME OF EACH KIND LIE THE OTHER WAY ROUND**"), Turned > 0 && Turned < Kind->GetInstanceCount());
 			}
 			High.Add(FMath::Abs(Told(Ridge[0], SizeAt)));
-			TestEqual(TEXT("no skull where the user sings"), Drawn(*Scene.World, ESign::Stone, 3).Num(), 0);
+			TestEqual(TEXT("no skull where the user sings"), Drawn(*Scene.World, ESign::Skull).Num(), 0);
 
 			Place.bFromADevice = true;
 			Place.At += FVector(0.0, 5000.0, 0.0);
 			Place.Toward += FVector(0.0, 5000.0, 0.0);
 			FCataclysmDeathLooks::Look.Play(*Scene.User, Row, EMoment::Way, TEXT("Death"), Place);
-			TestEqual(TEXT("**a skull sings on a device**"), Drawn(*Scene.World, ESign::Stone, 3).Num(), 1);
+			TestEqual(TEXT("**a skull sings on a device**"), Drawn(*Scene.World, ESign::Skull).Num(), 1);
 			CataclysmTestWorld::RunClock(Scene.World, 3.0f);
 			TestEqual(TEXT("and the floor is closed again"), Drawn(*Scene.World, ESign::Ridge).Num(), 0);
 		}

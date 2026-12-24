@@ -158,9 +158,7 @@ ACataclysmModelLook* FCataclysmDeathStones::StoneAt(const AActor& User, const FV
 ACataclysmModelLook* FCataclysmDeathStones::SkullOn(const AActor& User, const FVector& At, const FVector& Toward, float Seconds)
 {
 	using namespace CataclysmDeathStonesFile;
-	/** The order in which `FCataclysmDeathSigns::ModelOf` has them. */
-	constexpr int32 Skull = 3;
-	FCataclysmModelPiece Piece = PieceOf(ESign::Stone, Seconds, Skull);
+	FCataclysmModelPiece Piece = PieceOf(ESign::Skull, Seconds);
 	// ITS HEAD BACK, as one that sings.
 	Piece.Stands = FTransform(LevelWay(At, Toward).ToOrientationQuat() * FQuat(FRotator(24.0, 0.0, 0.0)), At);
 	Piece.LengthCm = 40.0f;

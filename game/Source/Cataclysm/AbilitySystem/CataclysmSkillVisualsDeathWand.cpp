@@ -460,7 +460,7 @@ namespace CataclysmSkillVisualsDeathWandFile
 		{TEXT("Death_Wand_Heavy"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Wand_Heavy"), EMoment::Buried, &BitesInTheChest, ESign::Shade, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Wand_Heavy"), EMoment::TornFree, &TearsFree, ESign::Shade, nullptr, nullptr, 0.4f},
-		{TEXT("Death_Wand_Ultimate"), EMoment::Way, &RidgeRolls, ESign::Ridge, nullptr, nullptr, 2.0f, ESign::Stone},
+		{TEXT("Death_Wand_Ultimate"), EMoment::Way, &RidgeRolls, ESign::Ridge, nullptr, nullptr, 2.0f, ESign::Skull},
 		{TEXT("Death_Wand_Ultimate"), EMoment::Wave, &NarrowRidgeRuns, ESign::Ridge},
 		{TEXT("Death_Wand_Ultimate"), EMoment::Hit, &RimeClimbs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f, ESign::Earth},
 		{TEXT("Death_Wand_Movement"), EMoment::Mark, &GraveWithTheShade, ESign::Count, FCataclysmDeathSigns::SoulMaterial},

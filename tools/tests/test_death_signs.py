@@ -42,7 +42,7 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
         ("String", "bone_necklace"), ("Grass", "grass_1"), ("Chain", "chain"), ("Coffin", "coffin_whole"), ("Bell", "husk_bell"), ("Earth", "burial_cloth"),
         ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
-        ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles")]
+        ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
@@ -54,7 +54,25 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
         assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith"))
         assert f"{skin} = " + ('"""' if name in ("Hour", "Earth") else "DRY") in SCRIPT
-    assert SCRIPT.count("Of.b > 0.5") == 5, "linen, burial cloth, grass and the linen behind a soul and a shade are cut out by their picture"
+    assert SCRIPT.count("Of.b > 0.5") == 6, "linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
+
+
+def test_the_twelve_models_wear_their_own_pictures_and_their_pieces_are_counted_the_right_way():
+    signs = tables("generate_death_signs", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock())
+    brought = tables("import_death_models", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock(), generate_death_signs=signs)
+    # EVERY MODEL THAT IS BROUGHT IN is one sign's or stands beside one, and just those signs wear the new pictures.
+    whose = {model: name for name, (model, *_) in signs.SIGNS.items()} | {model: name for model, name in signs.OTHERS.values()}
+    assert {whose[f"SM_Death_{name}"] for name in brought.NAMES} == set(signs.WEARS)
+    assert {model for model, name in whose.items() if name in signs.WEARS} == {f"SM_Death_{name}" for name in brought.NAMES}
+    assert set(brought.SETS) == set(signs.WEARS.values()) == set(signs.THIRD) - {signs.PICTURES}
+    # THE THIRD PICTURE'S ORDER is changed in the one line that reads it, which every skin of theirs has.
+    for name in signs.WEARS:
+        assert signs.SIGNS[name][2].count("float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb") == 1, name
+    assert SCRIPT.count('.replace("float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb", "float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).grb")') == 1
+    # A PIECE'S NUMBER AS THE IMPORTER LEAVES IT, 1 minus what the file has, and as the material then reads it.
+    assert signs.UPRIGHT.strip() == "Piece.y = 1 - Piece.y;"
+    # ACROSS THE SLAB the file counts from its side at -Y, which the importer lays at +Y.
+    assert "(0.5 - frac(Piece.y) / 0.95) * 65.6" in signs.SIGNS["Slab_Broken"][1]
 
 
 def test_a_clocks_hand_cuts_when_it_stops_and_a_cloths_hem_reaches_as_far_as_it_cuts():
@@ -141,7 +159,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
-    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 12
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 11
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.

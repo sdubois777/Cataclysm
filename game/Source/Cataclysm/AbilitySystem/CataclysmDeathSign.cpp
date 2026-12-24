@@ -64,6 +64,7 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Dead_Hand.SM_Death_Dead_Hand"), TEXT("/Game/Effects/Materials/M_Death_Dead_Hand.M_Death_Dead_Hand")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Wraith.SM_Death_Wraith"), TEXT("/Game/Effects/Materials/M_Death_Wraith.M_Death_Wraith")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Icicles.SM_Death_Icicles"), TEXT("/Game/Effects/Materials/M_Death_Icicles.M_Death_Icicles")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Skull.SM_Death_Skull"), TEXT("/Game/Effects/Materials/M_Death_Skull.M_Death_Skull")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 
@@ -84,7 +85,6 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Hook.SM_Death_Hook")},
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_2.SM_Death_Stone_2")},
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_3.SM_Death_Stone_3")},
-		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Skull.SM_Death_Skull")},
 		{ECataclysmDeathSign::Ridge, TEXT("/Game/Effects/Meshes/SM_Death_Ridge_Skull.SM_Death_Ridge_Skull")},
 	};
 

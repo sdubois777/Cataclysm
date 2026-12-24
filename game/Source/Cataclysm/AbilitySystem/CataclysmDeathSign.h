@@ -46,7 +46,7 @@ enum class ECataclysmDeathSign : uint8
 	// THE GREATSWORD'S AND THE WAND'S, placed by `FCataclysmDeathStones`.
 	/** A cracked iron bell, tall as a man, that swings through a blow behind the blade. */
 	Toll,
-	/** Leaning gravestones, three kinds; and half a skull that comes up out of a device as they do. */
+	/** Leaning gravestones, three kinds. */
 	Stone,
 	/** A grave slab that closes over its user. */
 	Slab,
@@ -63,8 +63,10 @@ enum class ECataclysmDeathSign : uint8
 	DeadHand,
 	/** Torn black burial cloth in the shape of a wearer, and nobody in it. */
 	Wraith,
-	/** A row of icicles of near-black blood along a blade. */
+	/** A row of icicles of dirty pale ice along a blade. */
 	Icicles,
+	/** Half a skull that comes up out of a device as a gravestone does. */
+	Skull,
 	Count
 };
 
