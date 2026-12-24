@@ -21,4 +21,7 @@ struct CATACLYSM_API FCataclysmWarLooks
 	 * (`FCataclysmWarWorn`).
 	 */
 	static TArray<FCataclysmWarSignAsk> SignsFor(FName SkillRow, ECataclysmVisualMoment Moment);
+
+	/** How often sparks were to jump from the rim of Combat Stance's shield. For a test, which draws none. */
+	static int32 SparksAsked;
 };

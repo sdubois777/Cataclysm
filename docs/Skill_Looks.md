@@ -547,7 +547,7 @@ A trap is armed when one part of it snaps up. If nobody comes, it goes slack or 
 ### Out of a trap or a gadget, and with more area
 
 - **Combat Stance with a shield in the left hand** takes no second one: the sparks jump from that shield's rim and the cloth hangs on it. With a second weapon
-  there, the small shield is strapped to the outside of the forearm.
+  there, the small shield is strapped to the outside of the forearm. Given by a trap or a gadget it brings no shield, and so no sparks.
 - **Fortress's shields** stand on the floor and do not turn with you.
 - **Blows with the weapon in hand:** an arm of oak and iron snaps out with a plain copy of your weapon, strikes once and snaps back. For Haymaker it is an iron-shod ram.
 - **Spins** (Bladestorm, Annihilator, Whirlwind of Steel): an iron post turns the blades, the greataxe or the lash, and you do not turn with it.

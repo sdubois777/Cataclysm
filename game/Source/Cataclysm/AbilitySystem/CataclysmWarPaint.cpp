@@ -7,12 +7,17 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystemGlobals.h"
 #include "AnimationRuntime.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ReferenceSkeleton.h"
@@ -143,7 +148,19 @@ UStaticMeshComponent* FCataclysmWarPaint::ShieldOf(const AActor& Bearer)
 TOptional<FCataclysmWarPaint::FHeldShield> FCataclysmWarPaint::RealShieldOf(const AActor& Bearer)
 {
 	UStaticMeshComponent* const Held = ShieldOf(Bearer);
-	if (!Held)
+	const UCataclysmEquipmentComponent* const Worn = Bearer.FindComponentByClass<UCataclysmEquipmentComponent>();
+	const UDataTable* const Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!Held || !Worn || !Bases)
+	{
+		return {};
+	}
+	// WHAT THE ITEM IS, and not the shape of its model: a crossbow is as broad as a shield.
+	const FCataclysmItem* InRightHand = nullptr;
+	const FCataclysmItem* InLeftHand = nullptr;
+	ACataclysmPlayerCharacter::WeaponsInHands(Worn, InRightHand, InLeftHand);
+	const FCataclysmItemBaseRow* const Base =
+		InLeftHand ? Bases->FindRow<FCataclysmItemBaseRow>(InLeftHand->Base, TEXT("RealShieldOf"), /*bWarnIfRowMissing=*/false) : nullptr;
+	if (!Base || !Base->WeaponType.Equals(TEXT("Shield"), ESearchCase::IgnoreCase))
 	{
 		return {};
 	}
@@ -151,10 +168,6 @@ TOptional<FCataclysmWarPaint::FHeldShield> FCataclysmWarPaint::RealShieldOf(cons
 	const FVector& Size = Bounds.BoxExtent;
 	const int32 Thin = Size.X <= Size.Y && Size.X <= Size.Z ? 0 : Size.Y <= Size.Z ? 1 : 2;
 	const int32 Ways[] = {(Thin + 1) % 3, (Thin + 2) % 3};
-	if (FMath::Min(Size[Ways[0]], Size[Ways[1]]) < 0.4 * FMath::Max(Size[Ways[0]], Size[Ways[1]]))
-	{
-		return {};
-	}
 	FHeldShield Its;
 	Its.On = Held;
 	FVector Half[2] = {FVector::ZeroVector, FVector::ZeroVector};

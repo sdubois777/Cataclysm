@@ -49,7 +49,7 @@ struct CATACLYSM_API FCataclysmWarPaint
 		FVector Across = FVector::ZeroVector;
 		FVector Up = FVector::ZeroVector;
 	};
-	/** Unset with an empty hand or with a second weapon in it: a shield is wide in two ways, a blade in one. */
+	/** Unset with an empty hand, with any item in it that is no shield, and for whoever wears no items. */
 	static TOptional<FHeldShield> RealShieldOf(const AActor& Bearer);
 
 	static FString DentsFile();

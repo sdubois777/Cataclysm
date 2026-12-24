@@ -127,6 +127,7 @@ namespace CataclysmWarLooksFile
 	/** At another place of the rim each time. Made about its own middle, with +X leading out of the shield. */
 	void SparkFromTheRim(const AActor& User)
 	{
+		++FCataclysmWarLooks::SparksAsked;
 		// BEFORE WHAT WARNS OF A BLOW, as every effect of a skill is (`CataclysmSkillVisuals.cpp`).
 		constexpr int32 BeforeWarnings = -10;
 		UNiagaraSystem* const System = FCataclysmReadyAssets::Get<UNiagaraSystem>(RimSparks);
@@ -140,6 +141,23 @@ namespace CataclysmWarLooksFile
 		{
 			Shown->SetTranslucentSortPriority(BeforeWarnings);
 		}
+	}
+
+	/**
+	 * Whether this body holds up the stance's own shield, or its cloth on a real one, now or while that still falls. NOT WHEN A TRAP OR A GADGET GAVE
+	 * THE STANCE: the user's arm is empty then, and sparks would jump from nothing.
+	 */
+	bool HoldsTheStance(const AActor& User)
+	{
+		for (const TPair<TWeakObjectPtr<AActor>, FWorn>& Each : AllWorn())
+		{
+			if (Each.Value.On == &User && Each.Value.Moment == EMoment::While && SparksFromTheRim(Each.Value.SkillRow, EMoment::While)
+				&& Each.Value.Looks.ContainsByPredicate([](const TWeakObjectPtr<ACataclysmModelLook>& One) { return One.IsValid(); }))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
@@ -301,7 +319,7 @@ namespace CataclysmWarLooksFile
 			FCataclysmWarPaint::Dent(User);
 			return;
 		}
-		if (SparksFromTheRim(SkillRow, Moment))
+		if (SparksFromTheRim(SkillRow, Moment) && HoldsTheStance(User))
 		{
 			SparkFromTheRim(User);
 		}
@@ -412,9 +430,9 @@ namespace CataclysmWarLooksFile
 				Worn.Looks.Add(Look);
 			}
 		}
-		if (SparksFromTheRim(SkillRow, Moment))
+		if (SparksFromTheRim(SkillRow, Moment) && !Worn.Looks.IsEmpty())
 		{
-			SparkFromTheRim(User);
+			SparkFromTheRim(Body);
 		}
 		for (const FGear& Row : Gear)
 		{
@@ -453,6 +471,8 @@ namespace CataclysmWarLooksFile
 		return true;
 	}
 }
+
+int32 FCataclysmWarLooks::SparksAsked = 0;
 
 const FCataclysmOtherLook& FCataclysmWarLooks::Look()
 {

@@ -11,6 +11,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -132,7 +134,7 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignStanceTest, "Cataclysm.WarSign.CombatSt
 	using namespace CataclysmWarSignTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const ACataclysmPlayerCharacter* Body = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmPlayerCharacter* const Body = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
 	UStaticMeshComponent* Hand = nullptr;
 	for (UStaticMeshComponent* One : TInlineComponentArray<UStaticMeshComponent*>(Body))
 	{
@@ -152,8 +154,33 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignStanceTest, "Cataclysm.WarSign.CombatSt
 	const TArray<FCataclysmWarSigns::FPlaced> Free = Places();
 	TestTrue(TEXT("on a free fist it faces along the arm"), Free.Num() == 1 && Free[0].Piece.Stands.GetUnitAxis(EAxis::X).Equals(Arm, 0.01));
 
-	Hand->SetVisibility(true);
-	Hand->SetStaticMesh(Blade);
+	// THE ITEM FIRST AND THEN ITS MODEL: without the pack of weapons the hand's own drawing leaves it empty.
+	const auto Wears = [Body, Hand](const TCHAR* Left, UStaticMesh* Model)
+	{
+		int32 Slot = 0;
+		for (const FName Base : {FName(TEXT("Weapon_Sword")), FName(Left)})
+		{
+			FCataclysmItem Item;
+			Item.Base = Base;
+			Item.DamageTypes = {FName(TEXT("War"))};
+			FCataclysmItem Off, AlsoOff;
+			Body->GetEquipment()->EquipInto(Item, Slot++ == 0 ? ECataclysmGearSlot::Weapon1 : ECataclysmGearSlot::Weapon2, Off, AlsoOff);
+		}
+		Hand->SetVisibility(true);
+		Hand->SetStaticMesh(Model);
+		const FCataclysmItem* const Has = Body->GetEquipment()->EquippedAt(ECataclysmGearSlot::Weapon2);
+		return Has && Has->Base == FName(Left);
+	};
+	// THE BROAD MODEL FOR A CROSSBOW AND AN AXE: whatever its shape, neither is a shield.
+	for (const TCHAR* const Other : {TEXT("Weapon_Crossbow"), TEXT("Weapon_Axe"), TEXT("Weapon_Sword")})
+	{
+		TestTrue(*FString::Printf(TEXT("set-up: a sword and %s"), Other), Wears(Other, Broad));
+		const TArray<FCataclysmWarSigns::FPlaced> Beside = Places();
+		TestTrue(*FString::Printf(TEXT("**%s IS NO SHIELD**: the small one is there"), Other),
+				 Beside.Num() == 1 && FString(Beside[0].Piece.Model) == FString(Free[0].Piece.Model));
+		TestTrue(TEXT("and the sparks are at its rim"), FCataclysmWarSigns::RimOfTheStance(*Body, 0.3f).On != Hand);
+	}
+	TestTrue(TEXT("set-up: two swords"), Wears(TEXT("Weapon_Sword"), Blade));
 	const TArray<FCataclysmWarSigns::FPlaced> Strapped = Places();
 	if (TestEqual(TEXT("with a second sword it is there too"), Strapped.Num(), 1))
 	{
@@ -162,7 +189,7 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignStanceTest, "Cataclysm.WarSign.CombatSt
 				 && (Strapped[0].Piece.Stands.GetUnitAxis(EAxis::X) | Body->GetActorRightVector()) < -0.5);
 	}
 
-	Hand->SetStaticMesh(Broad);
+	TestTrue(TEXT("set-up: a sword and a shield"), Wears(TEXT("Weapon_Shield"), Broad));
 	const TArray<FCataclysmWarSigns::FPlaced> Real = Places();
 	if (TestEqual(TEXT("with a shield"), Real.Num(), 1))
 	{

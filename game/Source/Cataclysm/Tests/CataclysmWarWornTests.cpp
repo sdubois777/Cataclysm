@@ -301,6 +301,38 @@ CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornLongerTest, "Cataclysm.WarWorn.ALongerE
 	return true;
 }
 
+/** Combat Stance given by a trap or a gadget shows no shield on the user (`UCataclysmBuffSkill`), and used by the user itself it does. */
+CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornSparksTest, "Cataclysm.WarWorn.SparksJumpOnlyFromAShieldThatIsThere")
+{
+	using namespace CataclysmWarWornTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks.Add(&FCataclysmWarLooks::Look());
+	const FWarUser User(World, TEXT("Sword"));
+	if (!TestNotNull(TEXT("set-up"), User.System))
+	{
+		return false;
+	}
+	const auto SparksOf = [&](EMoment Moment)
+	{
+		const int32 Before = FCataclysmWarLooks::SparksAsked;
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = User.Character->GetActorLocation();
+		Place.Body = User.Character;
+		FCataclysmSkillVisuals::Play(User.Character, TEXT("War_Sword_Support"), Moment, TEXT("War"), Place);
+		return FCataclysmWarLooks::SparksAsked - Before;
+	};
+	TestEqual(TEXT("**WITHOUT THE STANCE'S SHIELD NO SPARKS AT AN ATTACK**"), SparksOf(EMoment::Hit), 0);
+	TestEqual(TEXT("nor at the sweep"), SparksOf(EMoment::AllRound), 0);
+	const int32 Before = FCataclysmWarLooks::SparksAsked;
+	TestTrue(TEXT("set-up: Combat Stance is used"), User.Uses(TEXT("War_Sword_Support"), nullptr));
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestTrue(TEXT("sparks as it begins"), FCataclysmWarLooks::SparksAsked > Before);
+	TestEqual(TEXT("CONTROL: and with it at an attack"), SparksOf(EMoment::Hit), 1);
+	return true;
+}
+
 /** Fortress by the game, and the user turns a quarter round inside it. */
 CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornRingTest, "Cataclysm.WarWorn.FortressRingDoesNotTurnWithTheUser")
 {
