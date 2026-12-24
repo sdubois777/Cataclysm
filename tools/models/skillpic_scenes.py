@@ -5,11 +5,15 @@
 writes `<name>.npz` for each: `form`, the light that reaches the camera in straight numbers with its cover, and `fuel`, where something burns:
 behind the form in the first layer, in front of it in the second, and in the third the thin line that glows by itself. `skillpic_finish.py` makes
 the picture out of them. NOTHING HERE USES AN ART PACK.
+
+The runner of "ashwalk" and the enemy of "emberpierce" and "slipstream" are finished bodies: `person_runs.blend` from `person_models.py`,
+`imp_pierced.blend` and `imp_crouches.blend` from `skillpic_imp.py`. SKILLPIC_BODIES names the folder they lie in.
 """
 
 from __future__ import annotations
 
 import math
+import os
 import pathlib
 import sys
 
@@ -170,6 +174,47 @@ def put_figure(pose, cloth_, plates_, cloak_, turn=None, place=(0, 0, 0), rough=
             p = np.stack(np.meshgrid(*[f.low[i] + f.step * np.arange(f.size[i]) for i in range(3)], indexing="ij"), -1)
             f.d = np.maximum(f.d, np.clip(-eaten(p) * 0.35, -9, 9)).astype(np.float32)
         solid(name, f, material, (rough * (0.4 if name == "plates" else 1), 5), turn, place, layers)
+
+
+def put_body(name, turn=None, place=(0, 0, 0)):
+    """A finished body out of its own file, moved here as one."""
+    path = pathlib.Path(os.environ["SKILLPIC_BODIES"]) / f"{name}.blend"
+    with bpy.data.libraries.load(str(path), link=False) as (_, want):
+        want.collections = [name.split("_")[0]]
+    group = want.collections[0]
+    bpy.context.scene.collection.children.link(group)
+    move = np.eye(4)
+    move[:3, :3], move[:3, 3] = np.eye(3) if turn is None else turn, place
+    for k in group.all_objects:
+        k.matrix_world = kit.Matrix((move @ np.array(k.matrix_world)).tolist())
+    bpy.context.view_layer.update()
+    return list(group.all_objects)
+
+
+def fallen_to_ash(body, far):
+    """Takes away what the ash has eaten of a body: `far` says how far each place is from the edge. It gives the places that are gone."""
+    seen_, gone = bpy.context.evaluated_depsgraph_get(), []
+    for thing in body:
+        mesh = bpy.data.meshes.new_from_object(thing.evaluated_get(seen_), depsgraph=seen_)
+        thing.modifiers.clear()
+        thing.data = mesh
+        p = np.empty(len(mesh.vertices) * 3)
+        mesh.vertices.foreach_get("co", p)
+        world = np.array(thing.matrix_world)
+        p = p.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]
+        d = far(p)
+        gone.append(p[d < 3])
+        for name, values in {"glow": np.clip(1 - d / 8, 0, 1), "fuel_back": 0.85 * (d < 4), "fuel_front": 0.4 * (d < 1.5)}.items():
+            mesh.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", values.astype(np.float32))
+        import bmesh
+        one = bmesh.new()
+        one.from_mesh(mesh)
+        bmesh.ops.delete(one, geom=[v for v, k in zip(one.verts, d, strict=True) if k < 0], context="VERTS")
+        one.to_mesh(mesh)
+        one.free()
+    for material in {k for thing in body for k in thing.data.materials}:
+        glowing_edge(material)
+    return np.concatenate(gone)
 
 
 def put_dagger(turn, place, big=1.0, glow=None, fuel=None):
@@ -351,16 +396,16 @@ def slipstream():
     arm = pointing(-way, 158)
     solid("glove", glove, leather((0.075, 0.045, 0.030), (0.30, 0.20, 0.14)), (0.07, 1.5), arm, (2, 0, 9))
     solid("plates", plates, black_steel(2.0, (0.75, 0.70, 0.66)), (0.05, 1.8), arm, (2, 0, 9), lambda c: {"fuel_back": 0.8 * (c[:, 2] > 1) * (c[:, 0] < -8), "fuel_front": 0 * c[:, 0]})
-    # THE ENEMY has its back to us and does not see it coming.
-    dark = charred(2.4, 0, 0.05, (0.024, 0.021, 0.020), (0.12, 0.10, 0.09))
-    put_figure("hunched", dark, black_steel(0.9), None, _rotation((0, 0, 196)) * 0.40, (-19, 12, -76), 0.7, step=0.8, hood=False, cloak=False, bulk=1.2, horns=True)
+    # THE ENEMY crouches, its open back turned up to us, and does not see it coming.
+    big, turned_ = 0.54, _rotation((0, 0, -112))
+    put_body("imp_crouches", turned_ * big, np.array((-13, 2, -25)) - turned_ @ np.array((0, 4, 73)) * big)
     wound = bpy.data.lights.new("wound", "POINT")
     wound.energy, wound.color, wound.shadow_soft_size = 5e4, (1.0, 0.30, 0.05), 2
     thing = bpy.data.objects.new("wound", wound)
     thing.location = (-12, -4, -25)
     bpy.context.scene.collection.objects.link(thing)
-    lights((0, 0, 0), 60, 1.3)
-    straight_view(57, (-8.2, 0, -7.0))
+    lights((0, 0, 0), 60, 0.9)
+    straight_view(67, (-9.5, 0, -12.5))
 
 
 def emberpierce():
@@ -368,25 +413,18 @@ def emberpierce():
     way = np.array((0.88, -0.10, -0.46))
     way /= np.linalg.norm(way)
     put_dagger(pointing(way, 62), -way * 23, 1.18, lambda c: np.clip((c[:, 2] - 9) / 14, 0, 1) * 0.9)
-    big, chest = 0.47, np.array((5.0, 0, 114))
-    place = np.array((4.0, 0, 0)) - chest * big
-
-    def layers(c):
-        at = (c - chest) * big
-        near = np.minimum(np.linalg.norm(at + way * 8, axis=1), np.linalg.norm(at - way * 8, axis=1))
-        return {"hot": np.clip(1.15 - near / 13, 0, 1) ** 1.6}
-    burnt = charred(6.0, 24, 0.12, (0.040, 0.030, 0.026), (0.17, 0.135, 0.115), "hot", 0.60)
-    put_figure("pierced", burnt, black_steel(1.0), None, np.eye(3) * big, place, 0.7, layers, step=0.6, hood=False, cloak=False, bulk=1.12, horns=True)
+    big, chest, turned_ = 0.74, np.array((0, -2, 88)), _rotation((0, 0, 14))
+    put_body("imp_pierced", turned_ * big, np.array((3.0, 0, 0)) - turned_ @ chest * big)
     # THE LINE OF FIRE, thin, through the wound and out of the picture.
     t = np.linspace(0, 1, 30)[:, None]
     line = way * (11 + 36 * t) + (4, 0, 0)
     fuel_tube(line, np.interp(t[:, 0], (0, 0.25, 1), (1.6, 1.0, 0.45)), front=1.0, line=1.0)
     lamp = bpy.data.lights.new("wound", "POINT")
-    lamp.energy, lamp.color, lamp.shadow_soft_size = 9e4, (1.0, 0.33, 0.06), 3
+    lamp.energy, lamp.color, lamp.shadow_soft_size = 2.6e4, (1.0, 0.33, 0.06), 3
     thing = bpy.data.objects.new("wound", lamp)
     thing.location = way * 14 + np.array((4, -9, 0))
     bpy.context.scene.collection.objects.link(thing)
-    lights((0, 0, 0), 60, 1.3)
+    lights((0, 0, 0), 60, 0.55)
     straight_view(59, (0, 0, 4.5))
 
 
@@ -415,15 +453,10 @@ def ashwalk():
         ragged = 13 * noise(c, 15, 4) + 7 * noise(c, 6, 5) + 3.5 * noise(c, 2.6, 6)
         return c[..., 0] + 0.25 * (c[..., 2] - 80) + 4 + ragged
 
-    def layers(c):
-        d = far(c)
-        return {"glow": np.clip(1 - d / 8, 0, 1), "fuel_back": 0.85 * (d < 4), "fuel_front": 0.4 * (d < 1.5)}
-    put_figure("runs", glowing_edge(cloth((0.060, 0.050, 0.044), (0.21, 0.175, 0.15))), glowing_edge(black_steel(1.6, (0.60, 0.55, 0.50))), glowing_edge(cloth((0.050, 0.030, 0.024), (0.20, 0.12, 0.09))), None, (0, 0, 0), 0.35, layers, far, step=0.62)
+    body = put_body("person_runs", _rotation((0, 0, 72)))
+    at = fallen_to_ash(body, far)
     rng = np.random.default_rng(8)
     # WHERE THE BODY WAS there is ash in its shape still, and the farther it is from what is left, the farther it has blown.
-    whole = shapes.figure("runs", step=1.6)[0]
-    at = whole.low + whole.step * np.argwhere(whole.d < 2.5)
-    at = at[far(at) < 3]
     at = at[rng.choice(len(at), 4200)] + rng.normal(0, 1.2, (4200, 3))
     gone = np.clip(-far(at) / 45, 0, 1)
     at = at + np.stack((-46 * gone**1.5 * rng.uniform(0.3, 1.5, 4200), rng.normal(0, 5, 4200) * gone, 16 * gone**1.3 * rng.normal(0.4, 0.7, 4200)), 1)
@@ -736,7 +769,7 @@ def pall_of_ending():
     grey = n.mix((0.105, 0.102, 0.097), (0.290, 0.283, 0.268), n.fit(n.math("ADD", n.math("MULTIPLY", wide, 0.6), n.math("MULTIPLY", fine, 0.4)), 0.36, 0.64))
     colour = n.mix(n.mix(living, grey, n.layer("dead")), (0.006, 0.006, 0.007), n.layer("crack"))
     n.set(Base_Color=colour, Roughness=0.92, Specular_IOR_Level=0.2, Normal=n.bump(fine, 1.6))
-    ground(x, y, z, n.material, dead=dead, crack=crack * 0.95, fuel_back=np.exp(-(((r - reach - 6) / 15) ** 2)), fuel_front=0 * x)
+    ground(x, y, z, n.material, dead=dead, crack=crack * 0.95)
     # GRASS outside, thick and dark; inside only a few blades are left, grey and lying down.
     for name, many, colours, inside in (("grass", 26000, ((0.012, 0.018, 0.006), (0.050, 0.062, 0.020)), False), ("dead_grass", 2600, ((0.10, 0.097, 0.09), (0.34, 0.33, 0.30)), True)):
         a, far = rng.uniform(0, 2 * np.pi, many * 2), np.sqrt(rng.uniform(0, 1, many * 2)) * 570

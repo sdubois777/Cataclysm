@@ -33,7 +33,7 @@ LOOKS = {
     "crater": {"front": ({"tall": 0.20, "tongue": 0.03, "thin": 0.3},), "sparks": 110},
     "upthrust": {"back": ({"tall": 0.22, "tongue": 0.035},), "front": ({"tall": 0.12, "tongue": 0.026},), "sparks": 60},
     "conflagration": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.35},), "front": ({"tall": 0.26, "tongue": 0.045, "base": 0.3},), "light": 0.8, "at": (0.5, 0.62, 0.40)},
-    "pall_of_ending": {"back": (), "front": (), "light": 1.1, "haze": (0.030, 0.060, 0.082), "ramp": fire.COLD, "sparks": 0, "spread": 0.3, "mist": ((0.20, 0.27, 0.33), 0.55, 0.022, 0.02)},
+    "pall_of_ending": {"back": (), "front": (), "light": 1.1, "haze": (0.030, 0.060, 0.082), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
 }
 
 
