@@ -68,6 +68,8 @@
 #include "Character/CataclysmComparisonStandIn.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
+#include "Player/CataclysmPressWatch.h"
+#include "Framework/Application/SlateApplication.h"
 
 ACataclysmPlayerController::ACataclysmPlayerController()
 {
@@ -158,6 +160,7 @@ void ACataclysmPlayerController::BeginPlay()
 	// something nothing had chosen. Setting it here means the mode a screen
 	// restores IS the mode the game started in, because they are one function.
 	ApplyPlayingInputMode();
+	WatchThePresses();
 
 	// THE PLAYER'S INTERFACE SIZE, from this machine's settings file, handed to the engine's interface scale before
 	// anything is drawn. Only a local player has a screen to draw on. Owner, 2026-12-16; `UCataclysmGameUserSettings`.
@@ -173,12 +176,23 @@ bool ACataclysmPlayerController::bTreatTestsAsTheGameForTest = false;
 void ACataclysmPlayerController::SetPlayer(UPlayer* InPlayer)
 {
 	Super::SetPlayer(InPlayer);
+	WatchThePresses();
 
 	// THE SECOND ROUTE TO THE SAVED SIZE: see the declaration.
 	if (ShouldApplySavedInterfaceSize(Cast<ULocalPlayer>(InPlayer) != nullptr,
 									  GIsAutomationTesting && !bTreatTestsAsTheGameForTest))
 	{
 		ApplySavedInterfaceSize();
+	}
+}
+
+void ACataclysmPlayerController::WatchThePresses()
+{
+	// FROM `BeginPlay` AND `SetPlayer`, whichever knows first that this is the player who sits here.
+	if (!PressWatch && !GIsAutomationTesting && IsLocalPlayerController() && FSlateApplication::IsInitialized())
+	{
+		PressWatch = MakeShared<FCataclysmPressWatch>(*this);
+		FSlateApplication::Get().RegisterInputPreProcessor(PressWatch);
 	}
 }
 
@@ -213,6 +227,11 @@ void ACataclysmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 		UCataclysmHudScale::SetPlayerScale(InterfaceScaleBeforePlay);
 		InterfaceScaleBeforePlay = -1.0f;
 	}
+	if (PressWatch && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(PressWatch);
+	}
+	PressWatch.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -1350,6 +1369,7 @@ void ACataclysmPlayerController::RefreshFloorMapSeen()
 void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 {
 	++AbilityPressesCount; // Read by tests: `AbilityPressesSeen`.
+	++AbilityPressesBySlot.FindOrAdd(SlotTag); // Read by `FCataclysmPressWatch`.
 	// A MOUSE PRESS THAT LANDS ON AN OPEN SCREEN IS A SCREEN CLICK AND NOT A
 	// SKILL. The left button has worked that way since issue #731. The right
 	// button did not, so right clicking an item both failed to wear it and
@@ -2246,6 +2266,21 @@ FKey ACataclysmPlayerController::KeyForAbilitySlot(FGameplayTag SlotTag) const
 	// schemes bind the Support slot differently.
 	const TArray<FKey> Keys = Input->QueryKeysMappedToAction(Action);
 	return Keys.Num() > 0 ? Keys[0] : FKey();
+}
+
+FGameplayTag ACataclysmPlayerController::SlotOfKey(const FKey& Key) const
+{
+	if (HeldInputConfig && Key.IsValid())
+	{
+		for (const FCataclysmAbilityInputAction& Binding : HeldInputConfig->GetAbilityActions())
+		{
+			if (KeyForAbilitySlot(Binding.SlotTag) == Key)
+			{
+				return Binding.SlotTag;
+			}
+		}
+	}
+	return FGameplayTag();
 }
 
 bool ACataclysmPlayerController::CursorIsOverInterface() const

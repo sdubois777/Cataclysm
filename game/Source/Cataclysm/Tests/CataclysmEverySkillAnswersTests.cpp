@@ -22,6 +22,7 @@
 #include "Math/RandomStream.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Player/CataclysmPressWatch.h"
 #include "Tests/CataclysmKeyedPlayer.h"
 #include "Tests/CataclysmVoidSkillFixture.h"
 
@@ -1003,7 +1004,8 @@ namespace CataclysmEverySkillAnswersTest
 		TUniquePtr<FLastVoidCreature> Enemy;
 		FString WhyNot;
 
-		explicit FEveryPlayerOfASet(const FEverySet& Set)
+		explicit FEveryPlayerOfASet(const FEverySet& Set, const TCHAR* GameOption = TEXT("game=/Script/Engine.GameModeBase"))
+			: Keys(GameOption)
 		{
 			ACataclysmPlayerState* const State = Keys.Player ? Keys.Player->GetPlayerState<ACataclysmPlayerState>() : nullptr;
 			UCataclysmEquipmentComponent* const Equipment = Keys.Player ? Keys.Player->GetEquipment() : nullptr;
@@ -1284,6 +1286,205 @@ bool FCataclysmHeavyBesideTheOthersTest::RunTest(const FString&)
 		++Weapons;
 	}
 	return TestTrue(TEXT("set-up: more than thirty weapons were asked"), Weapons > 30);
+}
+
+/**
+ * BOTH ATTACK KEYS HELD, AS THE OWNER PLAYS: the two skills take turns. In their logs of 2026-12-20 to 23 the Heavy's key was held
+ * beside another attack key 144 times while the other skill began again and again, once thirteen times in ten seconds, because
+ * each held key wiped the other's saved press on every frame. `UCataclysmAbilitySystemComponent::KeepThePress`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTwoAttackKeysHeldTest,
+	"Cataclysm.EverySkillAnswers.TwoAttackKeysHeldForTenSecondsTakeTurns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTwoAttackKeysHeldTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	TArray<FEverySet> Sets = {TheOwnersSet()};
+	for (const TCHAR* const Type : {TEXT("War"), TEXT("Demonic")})
+	{
+		FEverySet& Axe = Sets.AddDefaulted_GetRef();
+		Axe.Name = FString(Type) + TEXT(" Axe");
+		Axe.Worn.Emplace(ECataclysmGearSlot::Weapon1, FString(TEXT("Weapon_Axe")), FString(Type));
+	}
+	for (const FEverySet& Set : Sets)
+	{
+		FEveryPlayerOfASet Player(Set);
+		const FKeyedPlayer& Keys = Player.Keys;
+		const ECataclysmAbilitySlot Slots[] = {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special};
+		const UCataclysmSkillTemplate* const Skills[] = {Player.WhyNot.IsEmpty() ? Player.On(Slots[0]) : nullptr,
+														 Player.WhyNot.IsEmpty() ? Player.On(Slots[1]) : nullptr};
+		if (!TestTrue(*FString::Printf(TEXT("%s: set-up: a skill on each key (%s)"), *Set.Name, *Player.WhyNot), Skills[0] && Skills[1]))
+		{
+			continue;
+		}
+		int32 InARow[] = {0, 0};
+		int32 MostInARow = 0;
+		Keys.Down(Slots[0]);
+		Keys.Down(Slots[1]);
+		for (int32 Frame = 0; Frame < 600; ++Frame)
+		{
+			if (Frame % 30 == 0)
+			{
+				Keys.Fill();
+				Player.Enemy->Actor->SetActorLocation(FVector(150.0f, 0.0f, 0.0f));
+			}
+			const int32 Before[] = {Keys.StartsOf(Skills[0]), Keys.StartsOf(Skills[1])};
+			// READY BUT FOR THE USE THAT RUNS: `IsReadyToUse` answers no while another skill keeps it waiting.
+			const auto Waits = [&Skills](const int32 Which) { return Skills[Which]->GetCooldownTimeRemaining() <= 0.0f; };
+			const bool bWaits[] = {Waits(0), Waits(1)};
+			Keys.Frames(1);
+			for (int32 Which = 0; Which < 2; ++Which)
+			{
+				if (Keys.StartsOf(Skills[Which]) > Before[Which])
+				{
+					InARow[Which] = bWaits[1 - Which] ? InARow[Which] + 1 : 0;
+					InARow[1 - Which] = 0;
+					MostInARow = FMath::Max(MostInARow, InARow[Which]);
+				}
+			}
+		}
+		Keys.Up(Slots[0]);
+		Keys.Up(Slots[1]);
+		const FString What = FString::Printf(TEXT("%s: %s began %d times and %s %d times in ten seconds, at most %d in a row while the other waited"),
+			*Set.Name, *Skills[0]->SkillName, Keys.StartsOf(Skills[0]), *Skills[1]->SkillName, Keys.StartsOf(Skills[1]), MostInARow);
+		AddInfo(What);
+		TestTrue(*(What + TEXT(": each at least three times")), Keys.StartsOf(Skills[0]) >= 3 && Keys.StartsOf(Skills[1]) >= 3);
+		TestTrue(*(What + TEXT(": never three in a row")), MostInARow < 3);
+	}
+	return true;
+}
+
+/**
+ * GEAR PUT ON OVER A USE THAT IS NOT OVER, as in the owner's log of 2026-12-23, 18:36:13 to 18:36:27: Restless Spirits begins, some
+ * of its six are away, no enemy is near any more, the inventory opens and the dungeon stands still, two rings go on, the inventory
+ * closes, and the right button is pressed again. Twice: the button up before the screen opens, and let go of over it.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRingsOverAUseTest,
+	"Cataclysm.EverySkillAnswers.TheHeavyAfterTwoRingsWentOnInTheMiddleOfItsUse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRingsOverAUseTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	for (const bool bHeldOverTheScreen : {false, true})
+	{
+		const FString What = bHeldOverTheScreen ? TEXT("let go over the screen: ") : TEXT("let go before the screen: ");
+		FEveryPlayerOfASet Player(TheOwnersSet(), TEXT("game=/Script/Cataclysm.CataclysmDungeonGameMode"));
+		const FKeyedPlayer& Keys = Player.Keys;
+		UCataclysmInventoryComponent* const Bag = Keys.Player ? Keys.Player->GetInventory() : nullptr;
+		if (!TestTrue(*(What + TEXT("set-up: the owner's set in a dungeon ") + Player.WhyNot), Player.WhyNot.IsEmpty() && Bag))
+		{
+			return false;
+		}
+		constexpr ECataclysmAbilitySlot Heavy = ECataclysmAbilitySlot::Heavy;
+		int32 Away = 0;
+		const FDelegateHandle Counts = Keys.World->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateLambda(
+			[&Away](AActor* Made) { Away += Cast<ACataclysmProjectile>(Made) ? 1 : 0; }));
+		Keys.Down(Heavy);
+		Keys.Frames(2);
+		if (!bHeldOverTheScreen)
+		{
+			Keys.Up(Heavy);
+		}
+		for (int32 Frame = 0; Frame < 120 && Away < 3; ++Frame)
+		{
+			Keys.Frames(1);
+		}
+		Keys.World->RemoveOnActorSpawnedHandler(Counts);
+		TestTrue(*FString::Printf(TEXT("%sset-up: three spirits are away (%d) and the use goes on"), *What, Away),
+				 Away == 3 && EveryRuns(Keys, Player.On(Heavy)->GetCurrentAbilitySpecHandle()));
+		Player.Enemy->Actor->SetActorLocation(FVector(100000.0f, 0.0f, 0.0f));
+
+		Keys.Controller->SetInventoryOpenForTest(true);
+		Keys.Controller->SetCursorOverInterfaceForTest(true);
+		Keys.Frames(3);
+		TestTrue(*(What + TEXT("set-up: the inventory pauses the dungeon")), Keys.World->IsPaused());
+		if (bHeldOverTheScreen)
+		{
+			Keys.Up(Heavy);
+			Keys.Frames(3);
+		}
+		for (const TCHAR* const Base : {TEXT("Ring_Band"), TEXT("Ring_Loop")})
+		{
+			// THE CLICK ITSELF, through the controller, and then what it does to a cell: a test world has no cursor to find one.
+			Keys.Press(Heavy, 2);
+			FCataclysmItem Ring;
+			Ring.Base = FName(Base);
+			TestEqual(*(What + TEXT("set-up: a ring goes on")), Keys.Controller->RightPressOnCarriedCell(Keys.Player, Bag->AddItem(Ring)),
+					  ECataclysmWearResult::Worn);
+		}
+		Keys.Controller->SetInventoryOpenForTest(false);
+		Keys.Controller->SetCursorOverInterfaceForTest(false);
+		Keys.Frames(2);
+		TestFalse(*(What + TEXT("set-up: the inventory closed, the game runs")), Keys.World->IsPaused());
+
+		const int32 Before = Keys.StartsOf(Player.On(Heavy));
+		const int32 Arrived = Keys.Controller->AbilityPressesSeen();
+		Keys.Down(Heavy);
+		EveryLetPassWhile(Keys, [&]() { return Keys.StartsOf(Player.On(Heavy)) == Before; });
+		Keys.Up(Heavy);
+		Keys.Frames(1);
+		TestTrue(*(What + TEXT("the press reaches the game")), Keys.Controller->AbilityPressesSeen() > Arrived);
+		TestTrue(*(What + TEXT("**a fresh press of the right button starts it, with no enemy near**")),
+				 Keys.StartsOf(Player.On(Heavy)) > Before);
+		TestEqual(*(What + TEXT("and nothing is wrong with it afterwards")), Player.WhatIsWrongWithTheHeavy(), FString());
+	}
+	return true;
+}
+
+/**
+ * A PRESS OF A SKILL'S KEY THAT NEVER REACHES THE GAME IS SAID ONCE, WITH WHAT STOOD IN ITS WAY, and no other press is. The rule
+ * first, in all its cases; then a key that goes on to the controller, and one that a widget would have taken.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPressNeverArrivedTest,
+	"Cataclysm.EverySkillAnswers.APressThatNeverArrivesIsSaidOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPressNeverArrivedTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	for (int32 Case = 0; Case < 32; ++Case)
+	{
+		FCataclysmPressWatch::FFacts Facts;
+		Facts.bArrived = (Case & 1) != 0;
+		Facts.bHasACharacter = (Case & 2) == 0;
+		Facts.bLetTheWalkRun = (Case & 4) != 0;
+		Facts.bPausedByAScreen = (Case & 8) != 0;
+		Facts.bTyped = (Case & 16) != 0;
+		TestEqual(*FString::Printf(TEXT("case %d: only a press that nothing explains gets a line"), Case),
+				  FCataclysmPressWatch::GetsALine(Facts), Case == 0);
+	}
+
+	FKeyedPlayer Keys;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	constexpr ECataclysmAbilitySlot Heavy = ECataclysmAbilitySlot::Heavy;
+	FCataclysmPressWatch Watch(*Keys.Controller);
+	int32 Asked = 0;
+	const auto Where = [&Asked]() { ++Asked; return FString(TEXT("under the cursor a box")); };
+
+	Watch.WentDown(Keys.KeyOf(Heavy), 10, /*bTyped=*/false, Where);
+	Keys.Press(Heavy, 2);
+	Watch.Look(12);
+	TestEqual(TEXT("a press that arrives gets no line"), Watch.LinesSaid(), 0);
+
+	Watch.WentDown(Keys.KeyOf(Heavy), 20, /*bTyped=*/false, Where);
+	Watch.Look(21);
+	TestEqual(TEXT("one frame is too early to say"), Watch.LinesSaid(), 0);
+	Watch.Look(22);
+	Watch.Look(23);
+	TestEqual(TEXT("a press that does not arrive gets one line, once"), Watch.LinesSaid(), 1);
+	TestEqual(TEXT("which names the key, its slot, what lay there and the pause"), Watch.LastLine(),
+			  FString::Printf(TEXT("PRESS NEVER ARRIVED: %s of %s; under the cursor a box; paused no"), *Keys.KeyOf(Heavy).ToString(),
+							  *CataclysmAbilitySlots::Tag(Heavy).ToString()));
+	Watch.WentDown(EKeys::F12, 30, /*bTyped=*/false, Where);
+	Watch.Look(32);
+	TestEqual(TEXT("a key of no skill gets none"), Watch.LinesSaid(), 1);
+	TestEqual(TEXT("and nobody looks what lay under it"), Asked, 2);
+	return true;
 }
 
 #endif // WITH_AUTOMATION_TESTS
