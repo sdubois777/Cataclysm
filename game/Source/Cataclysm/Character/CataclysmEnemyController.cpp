@@ -1556,6 +1556,14 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// NO ROOM BEHIND IT FOR ITS OWN BODY: IT WALKS ON BEFORE IT STANDS TO ATTACK, or half of it would be in the wall. Only a creature
+	// that needs that room, the Corrupted Sentinel; every other goes on below unchanged. Ruled 2026-12-24.
+	if (WalksOnForRoomBehind(Driven, Target))
+	{
+		LastAction = ECataclysmBrainAction::Chasing;
+		return LastAction;
+	}
+
 	// THE REACH AGAINST THIS TARGET, which is the designed reach against the player and longer against a wider body.
 	// Issue #2706; see `ReachAgainstCm`. The chase below aims short of it, and `IsInReach` decides with it.
 	const float Reach = ReachAgainstCm(Driven, Target);
@@ -2487,6 +2495,39 @@ ECataclysmBrainAction ACataclysmEnemyController::SwingAtWhatIsInReach(ACataclysm
 		UseAbilitiesOn(Driven, Near, FVector::Dist2D(Driven->GetActorLocation(), Near->GetActorLocation()));
 	bChoosingTheBasicAttackOnly = false;
 	return Swung;
+}
+
+bool ACataclysmEnemyController::WalksOnForRoomBehind(ACataclysmCharacterBase* Driven, AActor* Target)
+{
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Driven);
+	if (!Creature || !Target || Creature->NeedsRoomBehindCm <= 0.0f || UCataclysmSkillEffects::IsPinned(Driven) || Creature->IsHeld())
+	{
+		return false;
+	}
+	FVector ToTarget = Target->GetActorLocation() - Driven->GetActorLocation();
+	ToTarget.Z = 0.0;
+	const float Missing = Creature->RoomMissingBehindCm(ToTarget);
+	// A CENTIMETRE IS NOT WORTH A STEP.
+	if (Missing <= 1.0f)
+	{
+		return false;
+	}
+	// HOW FAR IT CAN WALK: to the wall ahead or to its target, whichever is nearer.
+	const float OwnRadius = Driven->GetSimpleCollisionRadius();
+	const float Ahead = FMath::Min(Creature->RoomToward(ToTarget, Missing + OwnRadius) - OwnRadius,
+								   static_cast<float>(ToTarget.Size2D()) - OwnRadius - Target->GetSimpleCollisionRadius());
+	if (Ahead < Missing - 1.0f)
+	{
+		return false;
+	}
+	FaceTravelDirection(Driven);
+	FAIMoveRequest Request = MakeChaseMoveRequest(Target, /*ReachCm=*/0.0f);
+	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+	{
+		Request.SetUsePathfinding(false);
+		MoveTo(Request);
+	}
+	return true;
 }
 
 ECataclysmBrainAction ACataclysmEnemyController::CircleRoundTo(ACataclysmCharacterBase* Driven, AActor* Target)

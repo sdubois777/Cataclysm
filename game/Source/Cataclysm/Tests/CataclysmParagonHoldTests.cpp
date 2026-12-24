@@ -4,7 +4,6 @@
 
 #if WITH_AUTOMATION_TESTS
 
-#include "Character/CataclysmImpCharacter.h"
 #include "Curves/CurveFloat.h"
 #include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
@@ -23,7 +22,7 @@
  * the one in the second is gone. THE CONTROL is that second object: it shows the collection really frees an object
  * nothing holds, so the first surviving is the hold's doing and not the test world's.
  *
- * THE PARAGON HALF, where the art exists: the Imp's body mesh lies under `ParagonPrefix`, and the hold keeps it. Without
+ * THE PARAGON HALF, where the art exists: the Voidling's body mesh lies under `ParagonPrefix`, and the hold keeps it. Without
  * the Paragon Minions pack, as in a worktree, it reports that half skipped. Prints "HOLD".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmParagonHoldTest,
@@ -71,16 +70,16 @@ bool FCataclysmParagonHoldTest::RunTest(const FString& Parameters)
 			  FreeObject.IsValid());
 
 	// THE PARAGON HALF.
-	UObject* ImpBody = FSoftObjectPath(ACataclysmImpCharacter::BodyMeshPath).TryLoad();
-	if (!ImpBody)
+	UObject* VoidlingBody = FSoftObjectPath(TEXT("/Game/ParagonMinions/Characters/Minions/Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk.Minion_Lane_Melee_Dusk")).TryLoad();
+	if (!VoidlingBody)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is absent, so the Imp's mesh being under the Paragon prefix and held is not checked; "
+			TEXT("the Paragon Minions pack is absent, so the Voidling's mesh being under the Paragon prefix and held is not checked; "
 				 "the hold's mechanism above is"));
 		return true;
 	}
-	TestTrue(FString::Printf(TEXT("the Imp's mesh package %s is under the Paragon prefix"), *ImpBody->GetPackage()->GetName()),
-			 ImpBody->GetPackage()->GetName().StartsWith(UCataclysmParagonHold::ParagonPrefix()));
+	TestTrue(FString::Printf(TEXT("the Voidling's mesh package %s is under the Paragon prefix"), *VoidlingBody->GetPackage()->GetName()),
+			 VoidlingBody->GetPackage()->GetName().StartsWith(UCataclysmParagonHold::ParagonPrefix()));
 	const int32 ParagonAdded = Hold->HoldNowForTests(UCataclysmParagonHold::ParagonPrefix());
 	AddInfo(FString::Printf(TEXT("HOLD: %d Paragon objects held"), ParagonAdded));
 	TestTrue(TEXT("the hold takes the loaded Paragon objects"), ParagonAdded > 0);

@@ -135,13 +135,11 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Seventeen characters have art. Everything else is an engine primitive.** The
+- **Fifteen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
-  wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
-  Sevarog, and the Imp and
-  the Corrupted Sentinel wear the melee and siege lane minions from the Paragon
-  Minions pack. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
+  wears SM_Countess from the Paragon Countess pack, and the Gatekeeper wears
+  Sevarog. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
   Sparrow and Feng Mao, each in a skin the owner has still to confirm (slice 1a
   of the War creatures plan, 2026-12-10), and its Gunner, Diver and Centurion
   wear Murdock, Serath and Kwang the same way (slice 1b, the same day). The
@@ -151,26 +149,24 @@ by `git add` with no error and no warning. Guarded by
   (slice L1a, 2026-12-11; the helm is provisional). The Void Nexus, the Void
   Cataclysm's boss, wears the Paragon Minions pack's golem, Prime Helix, in
   black and purple, and the Void's Voidling wears that pack's melee lane minion
-  in its Dusk colours, smaller than the Imp's (steps 6 and 5b of the Void plan,
+  in its Dusk colours (steps 6 and 5b of the Void plan,
   2026-12-21). Until their own bodies are made, the Void's Watcher wears the
   Gatekeeper's, its dropped eyes the Voidling's and its Angler the Succubus's;
   `CataclysmVoidBodies.cpp` alone says so (2026-12-23). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
-  wear packs of their own, are not in it, and nor are the graveyard's arch,
-  steps and bier or the soul ember, which are not characters. The player,
-  the summoned imp and the training dummies are still primitive meshes from
+  wear packs of their own, and the Imp and the Corrupted Sentinel, whose bodies
+  are our own since 2026-12-23, are not in it, and nor are the graveyard's arch,
+  steps and bier or the soul ember, which are not characters. The
+  training dummies are still primitive meshes from
   `/Engine/BasicShapes/`. **The Hellhound's mesh is two creatures**, a goblin
   riding a fire-breathing mount, because the pack holds one skeletal mesh for
   the pair and there is no separate mount to load; whether the rider should be
   hidden is issue
-  [#756](https://github.com/sdubois777/Cataclysm/issues/756). **The Imp is worn
-  at the size it was authored, which makes it 1.76 metres tall**, because its
-  shoulders measure 63.5 cm apart against the 60 cm its designed body radius
-  gives it — so the mesh already is the width the design asks for, and scaling
-  it down to look small would need a walk played faster than the engine allows.
-  Whether a pack of ten person-sized imps reads as a swarm is issue
-  [#760](https://github.com/sdubois777/Cataclysm/issues/760). The six free
+  [#756](https://github.com/sdubois777/Cataclysm/issues/756). **The Imp stands
+  1.04 to 1.12 metres high** since 2026-12-23, which answers issue
+  [#760](https://github.com/sdubois777/Cataclysm/issues/760): the person-sized
+  minion it wore before is gone. The six free
   Paragon packs that will play the seven vertical slice enemies are downloaded
   into `Content/` but are excluded from git, so on a fresh clone both fall back
   to a primitive and say so in the log. **Only the Brute has an animation

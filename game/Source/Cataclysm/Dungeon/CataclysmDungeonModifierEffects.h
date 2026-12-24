@@ -2075,7 +2075,9 @@ public:
 	 * from the entrance, which the player reaches after crossing the gap; one group a gap, each group used once, the
 	 * nearest unused group on that side winning.
 	 *
-	 * IT DOES NOTHING on a floor with no sections: a Horde arena, a floor carrying Shadowy Enemies (which refuses
+	 * ON WAR'S FIELD IT CLOSES WAYS OVER THE TRENCHES INSTEAD (`SiegeLinesOnAField`), since 2026-12-23.
+	 *
+	 * IT DOES NOTHING on any other floor with no sections: a Horde arena, a floor carrying Shadowy Enemies (which refuses
 	 * sections, for Lightforged Walls' reason), a Halls floor on which the search finds none, and a floor whose
 	 * barricades would strand a walkable cell. The floor panel says so.
 	 */
@@ -2092,6 +2094,24 @@ public:
 	 */
 	static int32 SiegeLinesFor(const FCataclysmFloorSections& Sections, TArray<FIntPoint>& OutBarricaded,
 							   TArray<FIntPoint>& OutGaps);
+
+	/**
+	 * The same row on War's field (`ECataclysmFloorLayout::WarField`), ruled 2026-12-23: AT EVERY TRENCH BARRICADES CLOSE
+	 * TWO OF ITS THREE WAYS AND A SQUAD HOLDS THE THIRD. Which one stays open is drawn from the floor's seed, trench by
+	 * trench; a way the great sword lies over stays open, so nothing stands in the sword. A trench where no two ways can
+	 * close without cutting off ground, for a body two cells wide too, or without closing a cell of `Held`, keeps all three:
+	 * 61 of 902 trenches on 200 fields, because there the ground beside the trench is one only over two of its ways.
+	 *
+	 * `OutBarricaded` is every cell that holds a pillar, `OutGaps` the two cells of each open way, a pair a trench, and
+	 * `OutStrips` the ground between the trenches as sections, 0 the arrival's, with no boundary: `SiegeLinesHoldTheGaps`
+	 * asks it which side of a gap is the far one. Returns how many trenches are closed so. Nothing on another layout.
+	 */
+	static int32 SiegeLinesOnAField(const FCataclysmFloorPlan& Plan, const TSet<FIntPoint>& Held,
+									TArray<FIntPoint>& OutBarricaded, TArray<FIntPoint>& OutGaps,
+									FCataclysmFloorSections& OutStrips);
+
+	/** Mixed with a field's seed and a trench's number for the way that stays open. */
+	static constexpr int32 SiegeLinesOpenWaySalt = 0x5D0B;
 
 	/**
 	 * The section on a gap's far side: the highest-numbered section among its four neighbours, since section 0 holds

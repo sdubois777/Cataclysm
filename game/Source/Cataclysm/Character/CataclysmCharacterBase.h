@@ -249,6 +249,12 @@ public:
 	 */
 	static constexpr float BasicShapeSize = 100.0f;
 
+	/**
+	 * How high above its feet its body is seen to end, for one whose body is lower than its capsule: its bar and the numbers of
+	 * the blows on it hang there. Nought for every other, whose bounds say it (`UCataclysmCombatOverlay::AnchorHeightFor`).
+	 */
+	virtual float SeenHeightCm() const { return 0.0f; }
+
 	//~ IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	//~ End IAbilitySystemInterface
@@ -653,23 +659,10 @@ public:
 	bool MovesThroughHostiles() const;
 
 	/**
-	 * How far a move may leave its body parts behind it in the physics scene, until the frame's physics step brings them up
-	 * to date: half a metre. Issue #3032.
-	 *
-	 * THE BODY PARTS are the arms, legs and tail that a model's physics asset gives it. A round area hits a character that
-	 * it touches at the capsule or at one of them (`UCataclysmTargeting::FindEnemiesInSphere`). Since 2026-12-21 they are
-	 * handed to the physics scene once a frame, every character's together as the physics step begins, with the engine's
-	 * own switch `bDeferKinematicBoneUpdate`. Before, each was handed over after every step and again after every pose.
-	 *
-	 * THE POSE HAS TO BE FINISHED BY THEN, or the parts are one frame late. The engine lets it finish after the step unless
-	 * `game/Config/DefaultEngine.ini` says otherwise, with `tick.AnimationDelaysEndGroup=0`.
-	 *
-	 * A JUMP IS HANDED OVER AT ONCE, by `BringBodyPartsAlong`. A skill that moves a character and then searches an area in
-	 * the same call must not find it where it no longer is. MEASURED BY THE DISTANCE and not by the word "teleport",
-	 * because a blink (`UCataclysmMovement::MoveWithoutSticking`) and several bosses move far without saying it. Half a
-	 * metre is more than a step of the fastest designed walk at 20 frames a second: the Hellhound's 750 cm make 37.5.
+	 * Whether a round area and the mouse find this character at its arms, legs and tail (`UCataclysmBodyParts`), and not only
+	 * at its capsule. Issue #3032. No for one whose model is only a picture.
 	 */
-	static constexpr float BodyPartsMayLagCm = 50.0f;
+	virtual bool BodyPartsCanBeStruck() const { return true; }
 
 	/** Hit the given target once. Called by the controller when it is in reach. */
 	virtual void AttackTarget(AActor* Target) {}
@@ -947,6 +940,11 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	/** Its body parts can be struck from here on (`UCataclysmBodyParts`), before `BeginPlay` and in the frame it appears. */
+	virtual void PostRegisterAllComponents() override;
+	/** And no longer from here on. `Destroy` comes here before it returns. */
+	virtual void PostUnregisterAllComponents() override;
+
 	/**
 	 * Put the model at `BodyMeshPath` on this character's mesh component, if it
 	 * has none yet. Issue #1542.
@@ -975,9 +973,6 @@ protected:
 	 * art pack. BeginPlay's own load says so in the log.
 	 */
 	void WearBodyBeforeComponentsRegister(const TCHAR* BodyMeshPath);
-
-	/** After each move of the body: hands its parts over at once when they are more than `BodyPartsMayLagCm` behind. */
-	void BringBodyPartsAlong(USceneComponent* MovedComponent, EUpdateTransformFlags MovedHow, ETeleportType MovedAs);
 
 	/**
 	 * Set by `PlayAttackAnimation` in whichever class overrides it, and read

@@ -3723,22 +3723,26 @@ def test_refusing_the_last_stand_really_refuses_it(throughput_run):
     # boss opens per Cataclysm, and no tier 4 seed of 0 to 29 that opens the
     # Last Stand runs to the last day refusing it -- every one ends at a boss.
     cfg = ns["base_config"](tier=4, boss_rule="half")
-    # SEED 0 SINCE 2026-10-30. Seed 1 stopped opening the Last Stand at tier 4
-    # when each active Cataclysm began sending quest dungeons at its tier-1
-    # rate (`Simulation.quest_chance`): it now ends on day 483 in the earned
-    # dungeon. Seed 0 opens the Last Stand and runs to the last day refusing it.
-    s = ns["_Ledger"](cfg, seed=0)
-    r = s.run(ns["ledger_policy"](policies.ALL["triage"],
-                                  refuse_last_stand=True))
-    assert s.last_stand is not None, (
-        "seed 1 no longer opens the Last Stand at tier 4, so this test cannot "
-        "check that refusing it works. Find a seed that does.")
-    assert not s.entered_last_stand, (
-        "the refusing policy entered the Last Stand anyway.")
-    assert r.survived_days == cfg.max_days, (
-        f"the refusing campaign ended on day {r.survived_days} rather than "
-        f"running to {cfg.max_days}, so something else is ending it and "
-        "section 5's comparison is not what it says it is.")
+    # THE FIRST SEED THAT SHOWS IT, AND NOT A PINNED ONE, SINCE 2026-12-24. A
+    # pinned seed stopped opening the Last Stand whenever a rule moved a draw,
+    # and that day seed 0 opened it on GitHub's machines and not on the desktop,
+    # from the same commit.
+    opened = []
+    for seed in range(30):
+        s = ns["_Ledger"](cfg, seed=seed)
+        r = s.run(ns["ledger_policy"](policies.ALL["triage"],
+                                      refuse_last_stand=True))
+        assert not s.entered_last_stand, (
+            f"the refusing policy entered the Last Stand anyway, on seed {seed}.")
+        if s.last_stand is not None:
+            opened.append((seed, r.survived_days))
+            if r.survived_days == cfg.max_days:
+                return
+    pytest.fail(
+        f"no seed of 0 to 29 opens the Last Stand at tier 4 and runs to day "
+        f"{cfg.max_days} refusing it. Those that open it, with the day they "
+        f"ended: {opened}. Something else is ending them, and section 5's "
+        "comparison is not what it says it is.")
 
 
 def test_the_throughput_script_measures_the_cadence_scripts_world(

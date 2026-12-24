@@ -31,22 +31,20 @@
  *    creature uses would break that arithmetic and nothing on screen would say
  *    so. `ItCarriesItsDesignedProfile` checks the live capsule.
  *
- * 2. TEN OF THEM NOT ALL SWINGING THE SAME CLIP. The pack ships five claw
- *    swipes that fit the attack interval and the creature draws one per swing.
- *    One clip is right for a creature you meet alone; ten of them in step is the
- *    one place in this project where a single clip is visibly wrong.
- *    `ItDrawsBetweenSeveralClawSwipes` spawns a pack and requires the draws to
- *    differ.
+ * 2. TEN OF THEM NOT ALL SWINGING THE SAME CLIP. The creature draws one of
+ *    five swipes per swing. One clip is right for a creature you meet alone;
+ *    ten of them in step is the one place in this project where a single clip
+ *    is visibly wrong. `ItDrawsBetweenSeveralClawSwipes` spawns a pack and
+ *    requires the draws to differ.
  *
  * 3. OFFERING THE BRAIN NOTHING TO CHOOSE. `EnemyAbilities` is deliberately not
  *    overridden, so this creature has no ability at all, which is what the
  *    design says of it in as many words. A test is what tells an ability added
  *    by accident from one added on purpose.
  *
- * 4. WEARING ITS ART AT THE SIZE IT WAS AUTHORED. That is a decision rather than
- *    a default -- see `ACataclysmImpCharacter::ImpMeshScale` -- and it is tied
- *    to the play rate its walk needs, which a scale change would push past the
- *    ceiling.
+ * 4. WEARING ITS BODY AT THE SIZE IT WAS MADE IN, which is tied to the play
+ *    rate its run needs. Its ten bodies have a group of their own,
+ *    `Cataclysm.ImpBodies.`.
  *
  * WHAT THESE DELIBERATELY DO NOT CHECK. Whether the pack queues into rings. The
  * design says the ring is what crowd avoidance produces, and no test here moves
@@ -276,7 +274,7 @@ bool FCataclysmImpWearsItsMeshAndHidesThePlaceholder::RunTest(const FString&)
 	const bool bDressed = Imp->ResolveBody(/*bIncludeAnimation=*/true);
 
 	// THE RELATIONSHIP RATHER THAN AN ABSOLUTE, so this runs the same on a
-	// machine with the Paragon Minions pack and on one without.
+	// machine with the Imp's bodies and on one without.
 	TestEqual(
 		TEXT("the placeholder is hidden exactly when the real mesh resolved"),
 		Imp->PlaceholderBody->IsVisible(), !bDressed);
@@ -284,7 +282,7 @@ bool FCataclysmImpWearsItsMeshAndHidesThePlaceholder::RunTest(const FString&)
 	if (!bDressed)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so what was checked "
+			TEXT("the Imp's bodies are not present, so what was checked "
 				 "is that the placeholder is KEPT rather than that it is "
 				 "hidden, and neither the mesh nor any of its clips was loaded. "
 				 "Both directions matter; only one ran here."));
@@ -301,11 +299,7 @@ bool FCataclysmImpWearsItsMeshAndHidesThePlaceholder::RunTest(const FString&)
 	TestNotNull(TEXT("it is wearing a skeletal mesh"),
 		MeshComponent->GetSkeletalMeshAsset());
 
-	// **AT THE SIZE IT WAS AUTHORED, WHICH IS A DECISION.** The mesh's shoulders
-	// measure 63.5 cm apart against the 60 cm this creature's designed body
-	// radius gives it, so the art already is the width the design asks for.
-	// Scaling it down would also raise the play rate its walk needs, because a
-	// smaller mesh takes a shorter stride. Issue #760.
+	// AT THE SIZE IT WAS MADE IN.
 	TestEqual(TEXT("the mesh is worn at its designed scale"),
 		MeshComponent->GetRelativeScale3D().X,
 		static_cast<double>(Imp_t::ImpMeshScale));
@@ -323,7 +317,7 @@ bool FCataclysmImpWearsItsMeshAndHidesThePlaceholder::RunTest(const FString&)
 	TestNotNull(TEXT("its standing clip loaded"), Imp->IdleAnimation.Get());
 	TestNotNull(TEXT("its walking clip loaded"), Imp->JogAnimation.Get());
 
-	// FIVE CLAW SWIPES AND FIVE DEATHS, and the counts matter rather than only
+	// FIVE CLAW SWIPES AND THREE DEATHS, and the counts matter rather than only
 	// that something loaded: the draw is over however many entries there are.
 	TestEqual(TEXT("it loaded every claw swipe it draws between"),
 		Imp->RendAnimations.Num(), Imp_t::RendAnimationCount);
@@ -420,7 +414,7 @@ bool FCataclysmImpDrawsBetweenSeveralClawSwipes::RunTest(const FString&)
 	if (!bDressed || Swung == 0)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so there are no claw "
+			TEXT("the Imp's bodies are not present, so there are no claw "
 				 "swipes to draw between. Whether a pack draws more than one "
 				 "was NOT checked on this machine."));
 		return true;
@@ -439,12 +433,11 @@ bool FCataclysmImpDrawsBetweenSeveralClawSwipes::RunTest(const FString&)
 		Drawn.Num() > 1);
 
 	// AND EVERY CLIP DRAWN IS ONE OF THE CREATURE'S OWN CLAW SWIPES, which is
-	// what would catch a draw running off the end of the array. Checked against
-	// the clips the pack really loaded rather than against a list written here,
-	// so the two cannot disagree.
+	// what would catch a draw running off the end of the array. THREE
+	// MOVEMENTS, EACH FOR EITHER HEAVY ARM: twelve Imps wear all ten bodies.
 	TestEqual(FString::Printf(
 			TEXT("the pack loaded %d distinct claw swipes"), Available.Num()),
-		Available.Num(), Imp_t::RendAnimationCount);
+		Available.Num(), 6);
 
 	for (const UAnimSequence* Played : Drawn)
 	{
@@ -487,7 +480,7 @@ bool FCataclysmImpReturnsToARestingPoseAfterASwipe::RunTest(const FString&)
 	if (!bDressed || !Imp->IdleAnimation || Imp->RendAnimations.IsEmpty())
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Minions pack is not present, so there are no clips "
+			TEXT("the Imp's bodies are not present, so there are no clips "
 				 "to move between. Whether a swipe gives the mesh back was NOT "
 				 "checked on this machine."));
 		return true;
@@ -577,19 +570,6 @@ bool FCataclysmImpWalksRatherThanSlides::RunTest(const FString&)
 			Imp_t::MaximumPlayRate - Imp_t::JogPlayRate()),
 		Imp_t::JogPlayRate() > Imp_t::MinimumPlayRate
 		&& Imp_t::JogPlayRate() < Imp_t::MaximumPlayRate);
-
-	// AND THE COMBAT WALK REALLY IS TOO SLOW TO USE, which is why this creature
-	// wears a clip named for not being in combat. Stated out loud because it
-	// looks like a mistake and is not one. `Combat_JogFwd` measures 241.1 cm/s.
-	constexpr float CombatWalkAuthoredCmPerSecond = 241.1f;
-	const float CombatWalkRate = Imp_t::DesignedWalkSpeedCmPerSecond
-		/ (CombatWalkAuthoredCmPerSecond * Imp_t::ImpMeshScale);
-
-	TestTrue(FString::Printf(
-			TEXT("the pack's combat walk would need a rate of %.3f, above the "
-				 "%.1f ceiling"),
-			CombatWalkRate, Imp_t::MaximumPlayRate),
-		CombatWalkRate > Imp_t::MaximumPlayRate);
 
 	return true;
 }

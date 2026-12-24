@@ -64,6 +64,9 @@ import unreal
 #: THIRTEEN CLIPS FOR SEVEN CREATURES. The Imp draws from five, the Corrupted
 #: Sentinel alternates two, and the Abyssal Warden swings left and right.
 #:
+#: THE IMP'S FIVE AND THE SENTINEL'S TWO ARE THE ART PACK'S, which they wore until
+#: 2026-12-23. Their own movements were made for the moment of the blow or the shot.
+#:
 #: AND FOUR MORE FOR THE PLAYER, ADDED 2026-09-01 FOR ISSUE #1133. The player
 #: character got a body and a swing on 2026-09-01 and has the same fault the
 #: creatures have: its damage lands at the instant the ability activates, and

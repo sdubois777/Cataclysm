@@ -405,6 +405,7 @@ void UCataclysmMinionBodyComponent::MakeSkeletal()
 	Skeletal->SetRelativeScale3D(FVector(Body->SkeletalSize));
 	Skeletal->SetSkeletalMeshAsset(FCataclysmReadyAssets::Get<USkeletalMesh>(Body->Skeletal));
 	FCataclysmMinionBodies::TellTheMaterials(*Skeletal, FCataclysmMinionBodies::SeedNumber, OwnShare());
+	FCataclysmMinionBodies::TellTheMaterials(*Skeletal, FCataclysmMinionBodies::ServedNumber, 1.0f);
 	// NO POSE IS WORKED OUT THAT NOBODY SEES, and one far away less often.
 	Skeletal->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	Skeletal->bEnableUpdateRateOptimizations = true;

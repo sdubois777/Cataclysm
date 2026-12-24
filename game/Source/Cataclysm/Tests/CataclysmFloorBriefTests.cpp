@@ -1938,9 +1938,17 @@ bool FCataclysmFloorBriefEnteringCarriesThePoolTest::RunTest(const FString& Para
 	// **NARROWED TO THE CATACLYSMS THE RUN IS FACING, NOT THE WHOLE TABLE.** A
 	// floor that could re-draw from all 123 rows would put a Celestial modifier
 	// in a run that is not facing the Celestial Cataclysm.
-	const TArray<FCataclysmDungeonModifier> Expected =
-		UCataclysmDungeonModifierRules::PoolFor(Run->ModifierPool,
-												Run->ActiveCataclysms);
+	//
+	// AND WITHOUT THE ROWS THAT DO NOTHING ON THIS DUNGEON'S FLOORS, since 2026-12-23.
+	const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::LeftOutOf(Dungeon);
+	const TArray<FCataclysmDungeonModifier> Expected = UCataclysmDungeonModifierRules::PoolWithout(
+		UCataclysmDungeonModifierRules::PoolFor(Run->ModifierPool, Run->ActiveCataclysms), LeftOut);
+	int32 LeftOutButCarried = 0;
+	for (const FCataclysmDungeonModifier& Row : Mode->DungeonModifierPool)
+	{
+		LeftOutButCarried += LeftOut.Contains(Row.RowKey) ? 1 : 0;
+	}
+	TestEqual(TEXT("and none that does nothing on its floors"), LeftOutButCarried, 0);
 	TestEqual(TEXT("and the modifiers its floors may draw from"),
 			  Mode->DungeonModifierPool.Num(), Expected.Num());
 	TestTrue(TEXT("which is fewer than the whole table"),
@@ -2415,10 +2423,13 @@ bool FCataclysmFloorBriefTwisterPoolTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// WITHOUT THE ROWS THAT DO NOTHING ON THIS DUNGEON'S FLOORS, since 2026-12-23.
+	const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::LeftOutOf(Run->Dungeons[0]);
 	int32 Doing = 0;
 	for (const FCataclysmDungeonModifier& Row : Run->ModifierPool)
 	{
-		Doing += UCataclysmDungeonModifierEffects::BuiltStateOf(Row.RowKey) != ECataclysmModifierBuilt::NotBuilt ? 1 : 0;
+		Doing += UCataclysmDungeonModifierEffects::BuiltStateOf(Row.RowKey) != ECataclysmModifierBuilt::NotBuilt
+			&& !LeftOut.Contains(Row.RowKey) ? 1 : 0;
 	}
 	// SET-UP, NOT THE CHECK: the pool must hold a row that does nothing, or "no row that does nothing" below could not fail
 	// whatever the filter did.
@@ -2430,13 +2441,16 @@ bool FCataclysmFloorBriefTwisterPoolTest::RunTest(const FString& Parameters)
 	}
 	int32 DoingNothing = 0;
 	int32 NotFaced = 0;
+	int32 LeftOutButCarried = 0;
 	for (const FCataclysmDungeonModifier& Row : Mode->DungeonEveryBuiltModifier)
 	{
+		LeftOutButCarried += LeftOut.Contains(Row.RowKey) ? 1 : 0;
 		DoingNothing += UCataclysmDungeonModifierEffects::BuiltStateOf(Row.RowKey) == ECataclysmModifierBuilt::NotBuilt ? 1 : 0;
 		NotFaced += Run->ActiveCataclysms.Contains(Row.Cataclysm) ? 0 : 1;
 	}
 	TestEqual(TEXT("every row that does something is carried"), Mode->DungeonEveryBuiltModifier.Num(), Doing);
 	TestEqual(TEXT("and no row that does nothing"), DoingNothing, 0);
+	TestEqual(TEXT("nor one that does nothing on this dungeon's floors"), LeftOutButCarried, 0);
 	TestTrue(FString::Printf(TEXT("%d of them are of a Cataclysm this run is not facing"), NotFaced), NotFaced > 0);
 
 	Mode->LeaveEmpireDungeon();

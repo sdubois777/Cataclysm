@@ -43,7 +43,9 @@ class CATACLYSM_API ACataclysmVoidlingCharacter : public ACataclysmDressedCreatu
 public:
 	ACataclysmVoidlingCharacter();
 
+	virtual void BeginPlay() override;
 	virtual void AttackTarget(AActor* Target) override;
+	virtual void HandleDeath() override;
 	virtual float DesignedSecondsBetweenAttacks() const override;
 	virtual float RoamRadiusCm() const override { return VoidlingRoamRadiusCm; }
 
@@ -55,6 +57,14 @@ public:
 	 * because every other thing a creature does to the player stops for both (`UCataclysmFear::FleeSourceOf`).
 	 */
 	bool MayClingTo(const AActor* Player) const;
+
+#if !UE_BUILD_SHIPPING
+	/**
+	 * FOR THE BODY FILM ONLY (`CataclysmBodyFilm.cpp`), which sets it: no voidling clings, so that one can be seen striking
+	 * and twenty stay to be measured. A shipping build does not have it.
+	 */
+	static bool bNoneClings;
+#endif
 
 	// ---- Its figures, the model's; the archetype row `Voidling` sets its health and damage -----------------------------
 
@@ -99,4 +109,72 @@ public:
 
 	static const TCHAR* BodyMeshPathInUse;
 	static const TCHAR* AnimationFolderPath;
+
+	// ---- The body made for it alone, not worn in play yet --------------------------------------------------------------
+
+	/**
+	 * THE BODIES MADE BY `tools/models/`, all of one shape with their eyes, teeth and tentacles set differently, on a
+	 * skeleton of their own. The owner asked for bodies of our own on 2026-12-22 and judges this one's movements next, so it
+	 * is worn only while `Cataclysm.OwnBodies` is 1. Nothing in their files comes from an art pack.
+	 */
+	static const TArray<const TCHAR*>& OwnBodyMeshPaths();
+
+	/** The movements of that skeleton, all worked out by `tools/models/voidling_rig.py`. */
+	static const TCHAR* OwnAnimationFolderPath;
+
+	/** One of those movements by its name there, such as `Run`; null where its files are not installed. */
+	static UAnimSequence* LoadOwnClip(const TCHAR* Name);
+
+	/** Where that movement lies. */
+	static FString OwnClipPath(const TCHAR* Name);
+
+	/**
+	 * How fast its own run carries it at the size it was made: `RUN_SPEED` there, which is its designed speed over its size,
+	 * so the run plays at its own pace and the hands and feet stand still on the floor.
+	 */
+	static constexpr float OwnRunSpeedCmPerSecond = DesignedWalkSpeedCmPerSecond / VoidlingMeshScale;
+
+	/** How long a change between two of its own movements takes. A JUDGEMENT. */
+	static constexpr float OwnBlendSeconds = 0.14f;
+
+	/** Moved over the floor faster than this without walking, it is being dragged, in cm a second. A JUDGEMENT. */
+	static constexpr float DraggedAtCmPerSecond = 60.0f;
+
+	/** Which of its own bodies the `Number`th Voidling wears: each in turn. */
+	static int32 OwnBodyFor(int32 Number);
+
+	/** Whether Voidlings made from now on wear a body of their own: `Cataclysm.OwnBodies`. */
+	static bool WearsItsOwnBody();
+
+	/** Names one of its own bodies before `BeginPlay` dresses it. False, and nothing changes, when its file is not here. */
+	bool ChooseItsOwnBody(int32 Which);
+
+	/** Whether it wears a body of its own now, with that body's movements. */
+	bool IsInItsOwnBody() const { return bInItsOwnBody; }
+
+protected:
+	virtual void StepItsOwnRules() override;
+	virtual void LoadItsOtherClips() override;
+	/** In its own body: on its back while knocked down, swaying while stunned, scraping while dragged, fleeing while afraid. */
+	virtual UAnimSequence* LoopInsteadOf(UAnimSequence* Usual) const override;
+
+private:
+	bool bInItsOwnBody = false;
+
+	/** The climb out of the ground was begun, so the clip of it is not begun again. */
+	bool bClimbShown = false;
+
+	bool bDragged = false;
+	FVector WasAt = FVector::ZeroVector;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> ClimbClip;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> StunnedClip;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> DownClip;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> DraggedClip;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> AfraidClip;
 };

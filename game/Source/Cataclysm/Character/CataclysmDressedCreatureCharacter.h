@@ -206,6 +206,9 @@ protected:
 	 */
 	virtual void StepItsOwnRules() {}
 
+	/** The loop it plays now, given the one it would play by standing or walking alone. */
+	virtual UAnimSequence* LoopInsteadOf(UAnimSequence* Usual) const { return Usual; }
+
 	/** Loads any clip the lists above do not name. Called by `ResolveBody` once the body itself has loaded. */
 	virtual void LoadItsOtherClips() {}
 

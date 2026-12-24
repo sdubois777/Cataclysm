@@ -4672,4 +4672,49 @@ bool FCataclysmHordeGroupPerFrameCapTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeRoomBehindTest,
+	"Cataclysm.Sentinel.OnAFilledFloorEachStandsWithItsBackToTheMostRoom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The rule itself is in `CataclysmCorruptedSentinelTests.cpp`; this asks whether a real floor's walls are met by it, and followed. */
+bool FCataclysmDungeonModeRoomBehindTest::RunTest(const FString&)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonGameMode* Mode = SpawnMode(World);
+	if (!TestNotNull(TEXT("the game mode"), Mode) || !TestNotNull(TEXT("a floor"), Mode->BuildFloor()) || !TestTrue(TEXT("creatures"), Mode->PopulateFloor() > 0))
+	{
+		return false;
+	}
+	int32 Asked = 0;
+	int32 WallsMet = 0;
+	for (const ACataclysmEnemyCharacter* Enemy : Mode->FloorEnemies)
+	{
+		if (!IsValid(Enemy) || Enemy->NeedsRoomBehindCm <= 0.0f)
+		{
+			continue;
+		}
+		++Asked;
+		const float Missing = Enemy->RoomMissingBehindCm(Enemy->GetActorForwardVector());
+		float Least = Missing;
+		for (int32 Step = 0; Step < 16; ++Step)
+		{
+			const float There = Enemy->RoomMissingBehindCm(FRotator(0.0f, Enemy->GetActorRotation().Yaw + 22.5f * Step, 0.0f).Vector());
+			Least = FMath::Min(Least, There);
+			WallsMet += There > 1.0f ? 1 : 0;
+		}
+		TestTrue(FString::Printf(TEXT("%s: %.0f cm are missing behind it, and %.0f in its best facing"), *Enemy->GetName(), Missing, Least),
+				 Missing <= Least + 1.5f);
+	}
+	TestTrue(TEXT("set-up: Sentinels stand on the floor"), Asked > 0);
+	AddInfo(FString::Printf(TEXT("%d asked; a wall was met in %d of %d facings"), Asked, WallsMet, Asked * 16));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

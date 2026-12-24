@@ -72,6 +72,9 @@ class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 public:
 	ACataclysmMinion();
 
+	/** ONLY AT ITS CAPSULE. What a minion wears is a picture that nothing finds, with bones or without (`FCataclysmMinionBodies`). */
+	virtual bool BodyPartsCanBeStruck() const override { return false; }
+
 	/**
 	 * How far it can reach, in centimetres, when its type states nothing.
 	 *
@@ -151,8 +154,9 @@ public:
 	 * Ruled by the coordinating session, 2026-12-23. Until then its brain neither walks nor strikes, a machine fires no volley,
 	 * and no rule can order it to strike. ITS LIFE IS LONGER BY AS MUCH, so nothing is lost by it.
 	 *
-	 * These are the seconds for a row of game/Data/MinionTypes.csv: Death's four servants, the Ballista and the Bolt Turret, and
-	 * nought for every other type, which does not rise. A RULE'S HUSK, one that `HasRisen` was told of, is up sooner. The bodies
+	 * These are the seconds for a row of game/Data/MinionTypes.csv: Death's four servants, the Ballista, the Bolt Turret and the
+	 * Imp, which climbs out of the ground, and nought for every other type, which does not rise. A RULE'S HUSK OR IMP, one that
+	 * `HasRisen` was told of, is up sooner. The bodies
 	 * rise and unfold in the same seconds, and `Cataclysm.MinionBodies.ABodyIsUpWhenTheRuleSaysItIs` holds the two together.
 	 */
 	static float SecondsToRise(const FString& TypeName, bool bRaisedByARule = false);
@@ -222,6 +226,12 @@ public:
 	 * imps in one frame.
 	 */
 	int64 SpawnOrder = 0;
+
+	/**
+	 * What chooses among several bodies that fit it alike (`FCataclysmMinionBodies::For`): its `SpawnOrder` when it was FIRST made.
+	 * A load makes it anew with another order and gives it this number back, so that it wears the body it wore.
+	 */
+	int64 BodyNumber = 0;
 
 	/**
 	 * World time this one rose from a cursed enemy's death, or a negative number

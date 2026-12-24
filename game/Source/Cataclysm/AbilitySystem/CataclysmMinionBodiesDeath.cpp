@@ -76,7 +76,8 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::Death()
 				   .FallsApart = CATACLYSM_SERVANT_CLIP("SkeletalMage_FallsApart"),
 				   .WalkMadeCmPerSecond = FeetCmPerSecond},
 		 .SkeletalSize = 185.0f / MadeCm,
-		 .ThrowsFrom = FVector(137.0f, 33.0f, 195.0f),
+		 // HIS OPEN MOUTH as the staff comes down (`docs/Skill_Looks.md`, Bone Choir).
+		 .ThrowsFrom = FVector(48.0f, 4.0f, 139.0f),
 		 .EndSeconds = 0.6f},
 		// IT SCREAMS INTO THE ENEMY'S FACE: at a strike it goes forward, which is backward by less than nothing.
 		{.TypeName = TEXT("Shade"), .Parts = ShadeParts, .RocksBackCm = -55.0f, .RocksForSeconds = 0.5f},

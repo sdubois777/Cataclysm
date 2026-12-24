@@ -2,6 +2,82 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED** by the coordinating session, 2026-12-24. With its new body the Sentinel's back half stood in the wall behind it, because only its capsule of 70
+centimetres is held off a wall and its tail reaches 160 behind its middle. It turns to the player wherever it stands, so moving it once would not do.
+- **It needs 165 centimetres of free floor behind its middle**, at the size it has; a rarer and larger one needs as much more. With less, it walks towards its
+  target by its ordinary walk until it has them, and then fires. It stands 70 at least, its own radius, so a Common one
+  walks 95 at most, 0.4 seconds at its 2.5 metres per second.
+- **It stays where it is** while a wind-up runs, while it is pinned or held, and where less floor lies ahead, up to a wall or to its target, than is missing
+  behind. So it never goes to and fro, and in a passage too short for it its tail is in the wall, as before.
+- **Only walls count**, and whatever else a walking body cannot pass. Other creatures do not.
+- **Where a floor is filled it is set down with its back to the most room**, as near as that allows to facing the entrance.
+- **It is a number of the kind of creature, 0 for every other** (`NeedsRoomBehindCm`), and nothing changes for those.
+
+Refused: a second, invisible part behind it that only walls stop, because it can catch on corners; and leaving it as it was.
+
+---
+
+## 2026-12-23 — The Imps the Gatekeeper calls claw their way out of the ground and do nothing before they stand
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED** by the coordinating session, 2026-12-23, on the project owner's standing word that the design is kept over the code. The design has said "3 Imps claw
+out of the ground" from the beginning; in the game they stood there at once and could strike.
+- **It takes an Imp 0.9 seconds, the length of its movement for it and what the player's own takes.** Until it stands it does nothing hostile, and it can be
+  struck. It is the climb of the Death arena's Risen (`BeginTheClimb`), which takes those 1.5 seconds.
+- **The Imps among Grave Tide's waves and Cryptquake's swarms come the same way**, because those rules say "rise from the ground" and "from below". Their
+  other kinds have no movement for it and stand there at once, as before.
+- **Every other Imp a rule brings stands there at once, as before**, because the text says nothing of the ground: Necrotic Bloom and Infection Bloom (out of
+  the flower), Plague Convergence, the War Banner's and the control points' waves, Trick or Treat, Abyssal Rifts and Portal Unleashing (out of the rift and
+  the portal).
+
+---
+
+## 2026-12-23 — The Corrupted Sentinel wears a body of our own, is 70 centimetres in radius, and its mortar is seen to load
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED**: the body and its seventeen movements by the owner, 2026-12-23; its size in the rules by the coordinating session the same day.
+- **Its body's radius is 70 centimetres**, half the width over its paws, where it was the default of 48. What follows from it: a player and it stand 22
+  centimetres further apart when they touch; its mortar is not fired nearer than 3.70 metres, 3.84 for an Elite and 4.74 for a Cataclysm Boss (3.48, 3.58 and
+  4.19 before); an area or a shot meets it as much sooner. Its speed, its two wind-ups, their reaches, its damage and its health are as they were.
+- **There is one blocking shape, and the body stands 40 centimetres back in it**, so that it lies under the chest and the forelegs. The head stands at most 55
+  centimetres out in front, the tail about 160 behind. A second shape for the head was refused as more than the matter needs.
+- **Both shots are seen to leave the mouth of its gun** and draw in to their own line within the first metres. They begin, fly and strike where they did.
+- **While the mortar loads, the light in its cracks climbs from the belly into the barrel**, over the 1.26 seconds of the wind-up, and is gone within 0.85
+  seconds of the shell; if it is stunned, knocked down or killed first, within 0.2. The circle on the ground is the warning, as before; this says which one fires.
+- **What is stopped is seen to stop**: a shot broken off does not go on as a movement, and one that walks away after its shell walks at once.
+- **It is stunned on its knees and falls when it is knocked down**, by the same code as the Imp (`FCataclysmHeldMovements`). Held down for less time than
+  falling and getting up take, 1.5 seconds here, it does both faster, and stands when it may act again.
+- **In one of its three deaths the barrel bursts**, 0.55 seconds after it began: the light runs from there back down the tail within 0.85. THE BURST ITSELF, an
+  effect at the mouth of the gun, is not in this change; it comes with the effects of the enemies' attacks.
+
+---
+
+## 2026-12-23 — The Imp wears ten bodies of our own, the enemy's and the player's, and the player's own climbs out of the ground before it strikes
+
+**SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
+
+**RULED**: the bodies by the owner, who wants creatures of our own in place of the art packs' (2026-12-22) and approved the look of these; what follows from
+them by the coordinating session.
+- **Ten bodies, each imp the next**, so that a pack is ten different ones. The player's own imps wear the same ten, white with ash and without the glow, and
+  trot upright where the enemy's run on all fours. Nothing of the Paragon minion is left on the Imp; without the files it is the plain cylinder.
+- **No rule of the enemy's Imp changes**: speed, interval, reach, damage, evasion and its capsule are as they were, and so is the moment each of its five
+  swipes lands. There are three movements for the five; each takes the one whose blow falls nearest, at most 0.002 seconds away.
+- **The player's own imp takes 0.9 seconds to climb out, 0.6 when a rule raises it**, and the rule of the entry below holds for it: it strikes first when it
+  stands, and lives as much longer. The entry below left imps out because they did not rise then.
+- **What holds an Imp is seen**, by a movement of its own and not by the general knee, which leaves it and the Sentinel alone: it kneels while it is stunned, falls and lies while it is knocked down, and stands up in the last 0.45 seconds of that, so
+  that it stands when it may act again. In a knockdown shorter than falling and getting up it does both faster.
+- **A load gives each creature the body it wore**, the Imp, the Voidling and those of the player's own that have several. The saves hold it as one more
+  number; an older save loads, and its Imps are given bodies as new ones are.
+- **Its health bar hangs over the body**, which is 1.1 metres high, and not over the capsule of 1.76 metres.
+
+---
+
 ## 2026-12-23 — What each of the Void's 59 skill enchantments adds to the picture of its skill
 
 **SAID FIRST.** None of it is drawn when this is written, and nobody has seen it.
@@ -260,6 +336,31 @@ Grave, Grave Mouth and Grave Return.
 
 **NOT DRAWN YET:** the smaller bodies of Exhume's enchantment with their broken blades; and Pall of Ending does not dull a weapon that is part of a
 minion's own body.
+
+---
+
+## 2026-12-23 — A floor modifier that does nothing on a place is never drawn there, and Siege Lines gets a form on War's field
+
+**SAID FIRST.** Nobody has played it, no Unreal test of it had run when this was written, and nothing of it has been seen in a picture. Which row works on open
+ground was read from the code, row by row, for all 123.
+
+The Void's town and War's field have no walls round them. Ruled by the coordinating session: "a player would be shown a rule that does not exist and be paid for
+it". So the place is decided first, and the modifiers are drawn out of those that work in it.
+
+- **One list for each place** (`UCataclysmDungeonModifierRules::LeftOutOf`). In the town: Lightforged Walls, Fragmented Reality, Soul Chains, The Labrynth and
+  Siege Lines. On the field: the same without Siege Lines. It holds for a dungeon's own modifiers, for a Volatile dungeon's new ones on each floor and for the one
+  Reality Twister adds. All five stay in the game: carved dungeons have them. Warzone Control Points is drawn everywhere, because only its shortcut is missing.
+- **In caverns too**, for the rows a rule draws for one floor. A dungeon that carries one of the five itself is made of halls, as before.
+- **A Horde dungeon and a Cataclysm dungeon carry none of the five either**, whatever their place (ruled 2026-12-24): their floors are arenas and not halls. The
+  simulation leaves out the same five, so both draw from the same rows.
+- **A new row fails a test** until somebody has read what it does on open ground and put it on one of the two lists.
+- **Siege Lines on War's field:** at every trench barricades close two of the three ways, and a group of the floor's creatures holds the third. Which one stays
+  open is drawn from the floor's seed. The way the great sword lies over always stays open, so no barricade stands in the sword. A trench keeps all three ways
+  where closing two would cut off ground for a body two cells wide: 61 of 902 trenches on 200 fields.
+- **What falls near the player falls on ground** (Hallowed Groundfall, Judgment Zones, Infernal Rain, Singularity Wells, Anti-Magic Zones, Grasping Tentacles,
+  Artillery Strike): on open ground a point past the edge is drawn again. In halls nothing changes.
+- **An edge is no wall.** Infested Veins and Angelic Wardens stand beside a house, a tent or a palisade, not at a trench. Grave Tide's dead do not count a trench
+  as something that hides them. Reality Rifts' hidden chamber is not drawn until the player is inside it.
 
 ---
 
@@ -980,6 +1081,87 @@ use them.
 
 ---
 
+## 2026-12-23 — A creature's arms, legs and tail are struck where they are drawn, without being in the physics scene
+
+**SAID FIRST.** Nobody has played it. Issue #3032, a steady 60 frames a second.
+
+**WHAT WAS WRONG** (measured on 2026-12-23 in the test fight at 2560x1080): the body parts of every creature, about 15 each, were moved in the engine's
+physics scene in every frame. With them standing still a middle frame took 9.8 ms and not 13.3. Three searches read them, and nothing else on purpose:
+a round area, a blast that can strike its own wearer, and the description of the creature under the mouse.
+
+**RULED by the coordinating session:**
+- **The parts are in no physics scene.** Those three searches ask the parts of the creatures near them, with the engine's own shapes and its own two
+  tests. Capsules stay in the scene and are found as before.
+- **A search finds a part where it is drawn.** What the player sees is what is hit. Until now a part could lie up to half a metre behind its body within
+  a frame. A creature that appeared, was pulled or was teleported in this frame is found where it is now.
+- **A husk of Spent Souls Rise rises behind a creature.** The node says "Every 10 Fervour you spend creates a Risen minion." and names no creature in the
+  way, but the capsules and arms of creatures cut the line short. Only walls do now.
+
+- **What a minion of the player wears is a picture.** It is found at its capsule alone, as before. Death's servants and the Imps have models with body
+  parts, and those were never in the scene. `ACataclysmMinion::BodyPartsCanBeStruck` says so.
+- **The supply wagon asks them too**, a fourth search, written while the parts were still in the scene. An enemy's arm in its way holds it up as before.
+
+**WHAT IT SAVES**, measured on 2026-12-24 in the test fight at 2560x1080, one packaged game that could be played both ways, in milliseconds a frame:
+
+| | runs | middle | 99 of 100 at most | longest |
+|---|---|---|---|---|
+| before | 5 | 13.30 | 22.19 | 34.70 |
+| parts in no scene | 3 | 9.58 | 12.51 | 21.53 |
+
+One of the five runs before was disturbed; without it they are 13.04, 18.89 and 28.35. With the parts in no scene 1 or 2 of 1,000 frames took longer than
+16.7 ms, and 40 to 90 before. What the searches now do themselves costs 0.17 ms a frame. With War's crossbow, whose shots are many, 12 of 1,000 frames
+took longer; that is one run. The switch that made the comparison is gone, and `Cataclysm.BodyPartsOnceAFrame` of 2026-12-21 with it.
+
+**TESTS.** `Cataclysm.BodyParts.`: every model is struck where the physics scene had it, and every kind of creature and minion has only its capsule in the
+scene, by name.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmBodyParts.*`, `game/Source/Cataclysm/Character/CataclysmCharacterBase.*`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmMinion.h`, `game/Source/Cataclysm/AbilitySystem/CataclysmTargeting.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmDeployableSelfBlast.cpp`, `game/Source/Cataclysm/Dungeon/CataclysmSupplyWagon.cpp` and
+`game/Source/Cataclysm/Interface/CataclysmHUD.cpp`.
+
+---
+
+## 2026-12-23 — The display reserves the room for its longest stretch of texts once in a frame
+
+**SAID FIRST.** Nobody has played it. Measured on 2026-12-24 in the test fight: the display takes 0.26 milliseconds less of the game thread in a frame.
+The whole frame is not measurably shorter. Issue #3032: the frame rate.
+
+**WHY.** A recorded run of the fixed fight, made before the outline became one call, shows 76 texts drawn one after another in each frame:
+the names over creatures, the status words and the damage numbers. The engine puts them into one buffer, reserves room for the first of them only and moves
+everything each time the buffer is full. About eight calls in each frame were slow there, 0.34 milliseconds together. That these are the
+moves is inferred from their number and place; no timer names them.
+
+**WHAT CHANGED.** After the first of these texts, room is reserved for as many letters as the last frame had, and a quarter more, a judgement.
+
+**WHAT DOES NOT CHANGE.** The same letters are drawn at the same places in the same order.
+
+**TESTS.** `Cataclysm.HudTextRoom.` holds how much room is asked for and when. No automation test draws the display.
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmHUD.*` and `CataclysmTextStretch.*`.
+
+---
+
+## 2026-12-23 — Two dungeon rules renew a creature's buff once in a beat instead of once for every giver
+
+**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+
+**WHY.** Four times a second Commander's Aura renewed the buff of each creature once for every commander within 8 metres of it, and
+Hallowed Groundfall once for every crater it stood in. With Commander's Aura that beat cost about 4.5 milliseconds in one frame of
+fifteen in the fixed fight. How much of it is the renewing and how much is the search for the allies is not known.
+
+**WHAT CHANGED.** Each beat renews each creature once, from the first commander or crater that reaches it.
+
+**WHAT DOES NOT CHANGE.** Which creatures hold the buff, how strong it is and when it ends. The buff is one effect that a renewal brings
+back to its full second and never stacks, and its length does not depend on who gives it. Plague Harbingers already worked this way.
+
+**TESTS.** `Cataclysm.CommanderBuffRenewedOnce.`: a creature between two commanders, and one in several craters, is renewed once and has one
+buff with its full time left.
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.*`.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
@@ -1246,6 +1428,43 @@ Test: `Cataclysm.Terrain.`, with a guard proof.
 - The Greataxe's basic attack is dark red without fire, so that a skill always stands out from it.
 
 **DAMAGE, RANGE AND COOLDOWNS ARE UNCHANGED.**
+
+---
+
+## 2026-12-23 — A test: a body of our own for the Voidling and five objects of the Void, made from nothing by scripts with Blender
+
+**SAID FIRST.** Normal play still shows the old body: `Cataclysm.OwnBodies` is 0. Nobody has played with the new one. **The owner saw the
+pictures and the film on 2026-12-23:** "The voidling is incredible, great job with that. One critique, the like pink looking lips can be made
+the same slimy black as the rest of the creature, it makes it look kinda odd right now." So the whole creature is black since then. Then: "one more
+thing for the voidling if you want. Make the teeth make sense and have a ton of them circling the entire inside of the mouth?" So 120 to 170 teeth
+stand in four or five closed rings down into the throat, as in a lamprey's mouth. The skeleton and the movements are still those of "Paragon: Minions"; only the body is ours. The own body has no
+voice of its own yet, because the game finds a creature's voice by the folder of its mesh.
+
+**THE OWNER'S WORDS, 2026-12-22.** "Hopefully blender works well and we can create all of our own enemy models instead of using the paragon
+packs. They're too high fidelity and too recognizable so I'd rather not use them if we don't need to." Then: "Not all paragon assets need to
+change. The ones we're using for War are pretty good and fit that theme well. And we're going for path of exile 2/d4." On packs: "if I wanted
+a pack of zombies we should be able to just generate a random pack without having to individually create models for every variant". On the
+Void: "eldritch horrors... and tentacles and a lot of eyes/teeth".
+
+**WHAT WAS MADE.** `tools/models/` holds the scripts. A creature is a formula of joined and cut shapes round the skeleton's joints, with
+eyes, teeth and tentacles set on it. The surface is made from the fine shape and drawn onto a light body of 11,000 to 12,000 triangles, one
+material and 22 bones; today's has 8,658 triangles, one material and 41 bones. One number makes one Voidling, always the same one. The
+numbers differ in eyes, teeth, tentacles, arms, legs, hump, mouth and tone, and all share one set of surface pictures. The five objects:
+a mouth in the paving, a split boulder with eyes, a column held by tentacles, an arch with teeth, a cocoon.
+
+**MEASURED**, 20 Voidlings round the player, medians of three rounds, this desktop. The game thread took 2.41 ms with today's body, 2.29 with
+the own body and 1.94 with the own body and three physics parts instead of 18. The whole frame took 4.98, 4.90 and 4.89 ms.
+
+**JUDGEMENTS**, the building session's.
+- **No bought or downloaded picture is used**, and nothing made from a pack is in the repository. The body lies in a folder git ignores,
+  because its file holds the pack's skeleton.
+- **The mouth opens and closes by the head's bone**, and the tentacles sway in the material. Neither needs a new bone or a new clip.
+- **Violet light is kept for the eyes and the throat.** Red stays the colour of a warning on the ground.
+- **One arm and one leg are always clearly the heavier**, because two alike read as a person.
+- **The builds of a pack are spread evenly and not drawn at random.** Two random draws came out nearly the same; a test found it.
+- **Three physics parts are measured and not switched on.** That changes what an explosion touches, and belongs to its own change.
+- **For the film alone no Voidling clings to the player** (`bNoneClings`, not in a shipping build). In play it clings within 1.5 m and is
+  gone, so its strike is seen mostly against minions.
 
 ---
 

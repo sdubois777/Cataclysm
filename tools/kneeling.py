@@ -37,7 +37,7 @@ FINGERS = ("index", "middle", "ring", "pinky", "thumb")
 
 
 #: Kinds that cannot kneel, and how they hang instead.
-SAGS = {"CorruptedSentinel": {}, "Gatekeeper": {"floats": True}, "VoidNexus": {"floats": True}}
+SAGS = {"Gatekeeper": {"floats": True}, "VoidNexus": {"floats": True}}
 #: A boss cannot be stunned; the Voidling gets a body of its own, and its pose is made with it.
 LEFT_OUT = ("Warlord", "Voidling")
 

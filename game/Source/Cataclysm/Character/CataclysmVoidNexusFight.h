@@ -25,6 +25,20 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 	static constexpr float SecondsBetweenAttacks = 1.9f;
 
 	/**
+	 * HOW FAST IT TURNS, in degrees a second, ruled by the coordinating session on 2026-12-23: slowly between its attacks, so
+	 * whoever dashes past it stands behind it for up to a second and a half; and while it winds one up just so fast that it
+	 * looks at the marked place when the blow falls, because the blow goes there whichever way its body looks.
+	 */
+	static constexpr float TurnDegreesPerSecond = 120.0f;
+	static constexpr float MostTurnDegreesPerSecond = 180.0f;
+
+	/** The speed that turns it `Degrees` in the `Seconds` left of a warning, and never more than the most. */
+	static float WindUpTurnDegreesPerSecond(float Degrees, float Seconds)
+	{
+		return Seconds > 0.0f ? FMath::Min(Degrees / Seconds, MostTurnDegreesPerSecond) : MostTurnDegreesPerSecond;
+	}
+
+	/**
 	 * SMASH, at a player within 6 m: a third of a circle in front of it, and every third one all the way round, which is
 	 * warned for longer because a player beside the boss has 6 m to walk.
 	 */
