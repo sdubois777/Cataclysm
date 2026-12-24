@@ -6,6 +6,7 @@
 #include "GameplayTagContainer.h"
 
 class AActor;
+class ACataclysmEnemyCharacter;
 class UFXSystemAsset;
 class UFXSystemComponent;
 class USceneComponent;
@@ -97,7 +98,7 @@ enum class ECataclysmVisualMoment : uint8
 	// AND TWO THINGS A SKILL DOES TO AN ENEMY.
 	/** From where an enemy stood to where the skill has pulled it, on its body. */
 	Dragged,
-	/** On an enemy the skill killed because its blow left it below a share of its health, toward the user. */
+	/** On an enemy the skill killed because its blow left it below a share of its health, or whose death gave the skill back, toward the user. */
 	Eaten,
 	// AND WHAT WAR'S SKILLS NEEDED FIRST, 2026-12-23.
 	/** On the user, toward the attacker, as a blow is blocked during a buff that stores or returns what is blocked. */
@@ -106,7 +107,8 @@ enum class ECataclysmVisualMoment : uint8
 	Spent,
 	/** On whoever of the user's side its aura, its buff or its wall helps, the user included, for as long as it does. */
 	Sheltered,
-	/** Along a line from the user, as far as a strike reaches that an enchantment adds to a skill. A row of `AnyStrike`, or the skill's own. */
+	/** Along a line from the user, as far as a strike reaches that an enchantment adds to a skill. A row of `AnyStrike`, or the skill's own. AND FOR
+	 *  BURSTS THAT AN ENCHANTMENT THROWS AWAY FROM THE USER, from the enemy each comes from. */
 	LineAhead,
 	// AND WHAT DEATH'S GREATAXE NEEDED, 2026-12-23: three things an enchantment adds.
 	/**
@@ -128,7 +130,8 @@ enum class ECataclysmVisualMoment : uint8
 	// AND A WEAPON LEFT IN AN ENEMY, 2026-12-23 (`UCataclysmBuriedWeapon`).
 	/** On the weapon that stays in an enemy, or on that enemy where no weapon is drawn, until it is out of it. */
 	Buried,
-	/** Along the line from the body a buried weapon tears free of to the next it strikes, on that next one. */
+	/** Along the line from the body a buried weapon tears free of to the next it strikes, on that next one. And from a marked enemy that died to
+	 *  the next one its mark goes to. */
 	TornFree,
 	// AND THREE THAT AN ENCHANTMENT OF THE AXE, THE WARHAMMER AND THE GREATAXE ADDS, 2026-12-23.
 	/** Where a charge that needs an enemy went to the aimed place in its stead, because a row lets it. */
@@ -146,6 +149,16 @@ enum class ECataclysmVisualMoment : uint8
 	Answers,
 	/** At the head of an enemy for as long as it is mad, whatever skill made it so: one look for each damage type (`BeginOnTheMad`). */
 	Mad,
+	// AND WHAT THE SWORD AND THE STAFF NEEDED, 2026-12-23.
+	/** On an enemy whose fire the skill puts out, toward whoever takes it. */
+	FireTaken,
+	/** From where the skill's fire was to an enemy it leaps on to, on that one. The skill's own look, or the one of `AnyStrike`. */
+	FireLeaps,
+	/** From a creature the user commands to the enemy it strikes by the user's order, on that enemy. */
+	Ordered,
+	/** On a creature taken from the enemy's side for as long as it is the user's (`BeginOnTheCommanded`): dark, at no strength, while its old
+	 *  pack still counts it as one of theirs. */
+	Commanded,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -352,6 +365,12 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * skill that did it, or none when it was a hit of the weapon's.
 	 */
 	static void BeginOnTheMad(const AActor& By, AActor& Mad, FName SkillRow);
+
+	/**
+	 * Shows that this creature belongs to the player now, from its take or its return with a saved game until its death or its release: the look
+	 * of the skill that took it, or the one its commander's damage type has. ASKED AGAIN AS OFTEN AS ONE LIKES: nothing happens while it shows.
+	 */
+	static void BeginOnTheCommanded(const AActor& Commander, ACataclysmEnemyCharacter& Taken);
 
 	/** Draws the user's store being spent on this enemy (`Spent`), larger the more of what it may hold was spent. */
 	static void PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds);

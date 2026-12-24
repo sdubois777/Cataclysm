@@ -3157,6 +3157,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// struck in the same attack, after them, for their share of the figure an unconsumed enemy is struck for. AND WHEN THE
 	// SWINGS FROM ITS OWN GROUND STRIKE ANYBODY (DEM-GAX-H-6, 2026-12-21), after those, for theirs.
 	const float UsersPercent = DamagePercent >= 0.0f ? DamagePercent : PercentHitScaledGivesAnAlly(Consumed);
+	const int32 PutIntoOneBefore = ConsumedIntoOneHits;
 	TArray<AActor*> StruckTogether = Targets;
 	StruckTogether.Append(Rear);
 	StruckTogether.Append(FromGround);
@@ -3482,8 +3483,47 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		}
 		// `Landed` AND NOT `BlowLandedOn`, whose record the blows since the swing's own have emptied. AND WITH ONE IN TURN THE FIRE
 		// GOES ON PAST THE ENEMY, away from the device, as the flicker's goes away from the user.
-		DrawOnTheStruck(Landed, Apex, bOneInTurn ? Way : FVector::ZeroVector);
+		//
+		// AND WHEN EVERY FIRE WENT INTO ONE ENEMY, ON THAT ONE ALONE (Extinction, DEM-SW-U-5): the others were not struck. Their fire flies
+		// there, and what follows is as large as there were fires.
+		if (AActor* const AllInto = ConsumedIntoOneHits > PutIntoOneBefore ? ConsumedIntoOneLastTarget.Get() : nullptr)
+		{
+			TArray<AActor*> Others = Consumed;
+			Others.Remove(AllInto);
+			for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Others, AllInto->GetActorLocation(), CataclysmSkillVisualRows::StruckAtOnce))
+			{
+				DrawFireLeaping(One->GetActorLocation(), *AllInto);
+			}
+			DrawOnTheStruck(MakeArrayView(&AllInto, 1), Apex);
+			FCataclysmSkillVisuals::PlaySpent(*Self, *AllInto, LooksAs(), TypeItsEffectsAreDrawnAs(),
+											  static_cast<float>(Consumed.Num()) / CataclysmSkillVisualRows::StruckAtOnce);
+		}
+		else
+		{
+			DrawOnTheStruck(Landed, Apex, bOneInTurn ? Way : FVector::ZeroVector);
+		}
 		DrawOnTheStruck(LandedElsewhere, Apex);
+		// AND FOR TOUCH OFF THE SPARK THAT RUNS TO EACH FIRE, AND WHAT BURSTS THERE: a circle, or the cone a row throws away from the user.
+		if (bBursts)
+		{
+			const float ConeCm = BurstIsACone() ? ConsumeSpreadConeCmWithRows() * AreaOfEffectMultiplier() : 0.0f;
+			for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Consumed, Apex, CataclysmSkillVisualRows::StruckAtOnce))
+			{
+				const FVector There = One->GetActorLocation();
+				DrawFireLeaping(Apex, *One);
+				if (ConeCm > 0.0f)
+				{
+					// AS `EnemiesTheConeReaches` AIMS IT.
+					FVector Off = (There - CastOrigin()).GetSafeNormal2D();
+					Off = Off.IsNearlyZero() ? Self->GetActorForwardVector().GetSafeNormal2D() : Off;
+					DrawAsAnyStrike(ECataclysmVisualMoment::LineAhead, There, There + Off * ConeCm, ConeCm, One);
+				}
+				else
+				{
+					DrawAsAnyStrike(ECataclysmVisualMoment::Rupture, There, There, Params.ConsumeRadiusCm * AreaOfEffectMultiplier(), One);
+				}
+			}
+		}
 	}
 	else if (bOneInTurn)
 	{
@@ -8071,6 +8111,7 @@ TArray<AActor*> UCataclysmProjectileSkill::EnemiesItArcsOnTo(const TArray<AActor
 			break;
 		}
 		DrawTheLandingAt(Next->GetActorLocation(), Next->GetActorLocation() - From->GetActorLocation());
+		DrawFireLeaping(From->GetActorLocation(), *Next);
 		ArcedTo.Add(Next);
 		From = Next;
 	}
@@ -8123,6 +8164,16 @@ int32 UCataclysmProjectileSkill::Land()
 		// AND THE AREA IS SEEN, whether or not anybody stood in it.
 		DrawTheLanding();
 	}
+	// AND THE LINE A LANCE GOES, which has no flight of its own to show, for a skill that has a look for it (Compel). AND THE LINE TO THE
+	// CREATURE IT IS CAST THROUGH.
+	if (ScaledProjectileSpeed() <= 0.0f)
+	{
+		if (const AActor* const Through = StartsFrom.Body.Get(); Through && Through != Self)
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Step, Self->GetActorLocation(), Through->GetActorLocation(), Through);
+		}
+		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Origin, Destination);
+	}
 	// AND THOSE IT ARCS ON TO, WHEN A ROW SAYS SO (Compel's skill enchantment, DEM-STF-H-2, 2026-12-21), struck with them.
 	Targets.Append(EnemiesItArcsOnTo(Targets));
 
@@ -8149,13 +8200,16 @@ int32 UCataclysmProjectileSkill::Land()
 	// dealt. Ruled by the coordinating session 2026-11-17 (issue #2580): a projectile delivers what any hit does, and
 	// until then neither a beam's landing nor a flying shot's contact laid a named effect. No projectile row states
 	// one today, so no row changes for this.
+	TArray<AActor*> Landed;
 	for (AActor* Target : Targets)
 	{
 		if (BlowLandedOn(Target))
 		{
 			ApplyNamedEffectsTo(Target);
+			Landed.Add(Target);
 		}
 	}
+	DrawOnTheStruck(Landed, Destination);
 	if (StruckWearer)
 	{
 		StrikeTheWearerInItsDeployablesBlast(StruckWearer, GetDamagePercent());
@@ -11410,6 +11464,10 @@ bool UCataclysmSelfBuffSkill::NoteBurningHitLanded(AActor* Target, float HitDama
 		return false;
 	}
 	++FiresConsumedByHits;
+	if (Target && Avatar())
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::FireTaken, Target->GetActorLocation(), Avatar()->GetActorLocation(), Target);
+	}
 	// AND THE CONSUMED FIRE SPREADS AS ASHEN EDGE SAYS ANY FIRE CONSUMED WHILE IT LASTS DOES, by the buff's own area of
 	// effect, never back to the enemy it was taken from.
 	LastConsumedFireLit =
@@ -14184,15 +14242,20 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// Inert for a movement skill that does not state `ConsumeBurn`.
 	TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
 	// AND A FIRE THAT WENT OUT WHILE THE CHARGE RAN COUNTS AS TAKEN: it burned as the use was paid for. See `BurnedAtThePress`.
+	const int32 SeenTaken = FMath::Min(Consumed.Num(), CataclysmSkillVisualRows::StruckAtOnce);
+	TArray<AActor*> WentOutBefore;
 	for (const TWeakObjectPtr<AActor>& Burned : BurnedAtThePress)
 	{
 		if (AActor* const One = bLandsALeap ? Burned.Get() : nullptr; One && Targets.Contains(One) && !Consumed.Contains(One))
 		{
 			Consumed.Add(One);
 			FiresTakenForTheBlow.Add(One);
+			WentOutBefore.Add(One);
 		}
 	}
 	BurnedAtThePress.Reset();
+	DrawTheFireTaken(WentOutBefore, CataclysmSkillVisualRows::StruckAtOnce - SeenTaken);
+	const bool bItWaited = !CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo());
 
 	// A CHARGE'S BLOW IS TOLD HOW FAR THE CHARGE WENT: from where it began to
 	// where it arrived, along the ground, as a walked charge's tally is
@@ -14317,6 +14380,20 @@ void UCataclysmMovementSkill::ActivateAbility(
 				RefundCooldown();
 				break;
 			}
+		}
+	}
+
+	// AND THE ONE WHOSE DEATH GAVE THE SKILL BACK SHOWS IT, the first of them, by the row's own words or by a worn row's (Flashpoint: "killing
+	// an enemy with Flashpoint's burst resets Flashpoint's cooldown").
+	if (bItWaited && CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo()))
+	{
+		AActor* const* const Killed = Targets.FindByPredicate([this](const AActor* One)
+		{
+			return IsValid(One) && (UCataclysmSkillEffects::IsDead(One) || AtNoHealth(One));
+		});
+		if (Killed)
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, (*Killed)->GetActorLocation(), Self->GetActorLocation(), *Killed);
 		}
 	}
 
@@ -18098,6 +18175,7 @@ bool UCataclysmSummonSkill::Possess()
 			const float IgnoredFor = IgnoredByOldPackSecondsWithRows();
 			const UWorld* World = Taken->GetWorld();
 			Taken->IgnoredByOldPackUntilSeconds = IgnoredFor > 0.0f && World ? World->GetTimeSeconds() + IgnoredFor : -1.0;
+			FCataclysmSkillVisuals::BeginOnTheCommanded(*Self, *Taken);
 		}
 		UCataclysmCommand::ClampFervourToSpendable(Self);
 	}
@@ -18664,6 +18742,7 @@ ACataclysmProjectile* UCataclysmSummonSkill::ThrowTheSummon()
 	Shot->bStrikesOnlyWhereItLands = true;
 	Shot->bDetonatesWhenItStops = false;
 	Shot->OnFinished.AddUObject(this, &UCataclysmSummonSkill::ThrownSummonLanded);
+	FCataclysmSkillVisuals::BeginFlight(Self, *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), ThrownSummonBodyRadiusCm, CastingDevice() != nullptr);
 	++SummonsThrown;
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw what it raises %.0fcm, %.2f seconds in the air."),
@@ -21054,7 +21133,12 @@ int32 UCataclysmDebuffSkill::BringCommandedTo(const AActor* Marked)
 		const FVector Was = Creature->GetActorLocation();
 		Creature->TeleportTo(Spot, Creature->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
 		UCataclysmMovement::NoteRelocatedInstantly(Creature, Was);
-		++Brought;
+		if (++Brought <= CataclysmSkillVisualRows::StruckAtOnce)
+		{
+			const FVector Is = Creature->GetActorLocation();
+			DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Was, Is, Creature);
+			DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Is, Marked->GetActorLocation(), Creature);
+		}
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' brought %d of %d creatures to %s."), *SkillName, Brought, Army.Num(),
 		   *GetNameSafe(Marked));

@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -737,6 +738,9 @@ void UCataclysmNecromancerArmy::ThrallStep(AActor* Character, const AActor* Comm
 	{
 		return;
 	}
+
+	// AND IT SHOWS WHOSE IT IS, however it came to be: taken by a skill, by a follower's death, or back from a saved game.
+	FCataclysmSkillVisuals::BeginOnTheCommanded(*Commander, *Thrall);
 
 	// ITS TAKING SKILL'S LEVEL FACTOR, as a minion's summoning skill's.
 	if (!Thrall->TakenBySkillRow.IsNone())

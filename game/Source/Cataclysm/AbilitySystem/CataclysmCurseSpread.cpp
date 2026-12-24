@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
 #include "GameFramework/Actor.h"
@@ -146,6 +147,7 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 		{
 			Passed->LaidBy = LaidBy;
 			LaidBy->DrawItsCurseOn(Next[0]);
+			LaidBy->DrawItsOwnEffects(ECataclysmVisualMoment::TornFree, Dying->GetActorLocation(), Next[0]->GetActorLocation(), Next[0]);
 		}
 
 		UE_LOG(LogCataclysm, Verbose,

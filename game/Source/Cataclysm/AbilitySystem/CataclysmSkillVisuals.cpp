@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
 #include "AbilitySystem/CataclysmCastEffect.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
@@ -20,6 +21,7 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/SceneComponent.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmDropRoll.h"
@@ -590,7 +592,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves. The other moments stay where they happened: the user
 		// has gone from the place it left.
 		const bool bGoesAlong = (Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester
-								 || Moment == EMoment::Blocked || Moment == EMoment::Spent)
+								 || Moment == EMoment::Blocked || Moment == EMoment::Spent || Moment == EMoment::FireTaken)
 			&& Place.Body && Place.Body->GetRootComponent();
 		UNiagaraComponent* Component = bGoesAlong
 			? UNiagaraFunctionLibrary::SpawnSystemAttached(
@@ -784,6 +786,27 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	return Lasting;
 }
 
+TArray<const AActor*> CataclysmSkillVisualRows::NearestOf(TConstArrayView<AActor*> These, const FVector& To, int32 Most)
+{
+	TArray<const AActor*> Nearest;
+	for (const AActor* One : These)
+	{
+		if (IsValid(One))
+		{
+			Nearest.Add(One);
+		}
+	}
+	Nearest.StableSort([&To](const AActor& One, const AActor& Other)
+	{
+		return FVector::DistSquared2D(One.GetActorLocation(), To) < FVector::DistSquared2D(Other.GetActorLocation(), To);
+	});
+	if (Nearest.Num() > FMath::Max(0, Most))
+	{
+		Nearest.SetNum(FMath::Max(0, Most));
+	}
+	return Nearest;
+}
+
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
 	ECataclysmVisualMoment Moment)
@@ -883,6 +906,61 @@ void FCataclysmSkillVisuals::BeginOnTheMad(const AActor& By, AActor& Mad, FName 
 		const FGameplayTag Its = UCataclysmTeams::MadnessTag();
 		BeginWound(By, Mad, Row, Drawn, By.GetActorLocation(), MakeArrayView(&Its, 1), ECataclysmVisualMoment::Mad);
 	}
+}
+
+void FCataclysmSkillVisuals::BeginOnTheCommanded(const AActor& Commander, ACataclysmEnemyCharacter& Taken)
+{
+	UWorld* const World = Taken.GetWorld();
+	if (!World || Taken.ShownAsCommandedBy == &Commander || UCataclysmSkillEffects::IsDead(&Taken))
+	{
+		return;
+	}
+	// ITS SKILL'S DAMAGE TYPE IS THE FIRST WORD OF ITS ROW. A creature no skill took (Dominion) has no row.
+	FString Type;
+	FString Rest;
+	Taken.TakenBySkillRow.ToString().Split(TEXT("_"), &Type, &Rest);
+	const FName Drawn = TypeOrOf(&Commander, Type.IsEmpty() ? NAME_None : FName(*Type));
+	const FName Row = HasFor(Taken.TakenBySkillRow, ECataclysmVisualMoment::Commanded) ? Taken.TakenBySkillRow : ForType(AnyStrike, Drawn);
+	if (!HasFor(Row, ECataclysmVisualMoment::Commanded))
+	{
+		return;
+	}
+	const TArray<TWeakObjectPtr<UObject>> Shown = BeginLasting(&Taken, Row, Drawn, ECataclysmVisualMoment::Commanded);
+	if (!AnyBegan(Shown))
+	{
+		return;
+	}
+	Taken.ShownAsCommandedBy = &Commander;
+
+	const auto Fullness = [](const ACataclysmEnemyCharacter& Its, const UWorld& In)
+	{
+		return Its.IgnoredByOldPackUntilSeconds > In.GetTimeSeconds() ? 0.0f : 1.0f;
+	};
+	const TSharedRef<float> Now = MakeShared<float>(Fullness(Taken, *World));
+	SetStrength(Shown, *Now);
+	const TSharedRef<FTimerHandle> Asking = MakeShared<FTimerHandle>();
+	World->GetTimerManager().SetTimer(
+		*Asking,
+		FTimerDelegate::CreateWeakLambda(&Taken, [&Taken, World, Asking, Shown, Now, Fullness]()
+		{
+			const AActor* const By = Taken.ShownAsCommandedBy.Get();
+			if (By && !UCataclysmSkillEffects::IsDead(&Taken) && UCataclysmCommand::CommanderOf(&Taken) == By)
+			{
+				if (const float Next = Fullness(Taken, *World); Next != *Now)
+				{
+					*Now = Next;
+					SetStrength(Shown, Next);
+				}
+				return;
+			}
+			Taken.ShownAsCommandedBy.Reset();
+			TArray<TWeakObjectPtr<UObject>> Its = Shown;
+			EndLasting(Its);
+			// A COPY OF THE HANDLE, AND NOTHING AFTER IT, as in `EndWithWhatKeepsIt`.
+			FTimerHandle Mine = *Asking;
+			World->GetTimerManager().ClearTimer(Mine);
+		}),
+		0.2f, /*bLoop=*/true);
 }
 
 void FCataclysmSkillVisuals::BeginHeldLine(const AActor& User, TConstArrayView<AActor*> Line, FName SkillRow, FName DamageType,

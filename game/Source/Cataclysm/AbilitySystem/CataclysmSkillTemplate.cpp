@@ -449,29 +449,33 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, c
 	{
 		return;
 	}
-	TArray<const AActor*> Nearest;
-	for (const AActor* One : Struck)
-	{
-		if (IsValid(One))
-		{
-			Nearest.Add(One);
-		}
-	}
-	Nearest.StableSort([&StrikesAt](const AActor& One, const AActor& Other)
-	{
-		return FVector::DistSquared2D(One.GetActorLocation(), StrikesAt) < FVector::DistSquared2D(Other.GetActorLocation(), StrikesAt);
-	});
 	// THE REST ARE NOT ASKED FOR AT ALL, so a blow on forty costs what one on twelve does.
 	const UWorld* const World = GetWorld();
 	const int32 Kept = World && World->GetTimeSeconds() == PlacesKeptAtSeconds ? PlacesKeptForAnotherCentre : 0;
-	const int32 Most = FMath::Max(0, CataclysmSkillVisualRows::StruckAtOnce - Kept);
-	if (Nearest.Num() > Most)
-	{
-		Nearest.SetNum(Most);
-	}
-	for (const AActor* One : Nearest)
+	for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Struck, StrikesAt, CataclysmSkillVisualRows::StruckAtOnce - Kept))
 	{
 		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation() + Past, One);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const
+{
+	if (From.IsEmpty() || !Avatar() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FVector Into = CastOrigin();
+	for (const AActor* One : CataclysmSkillVisualRows::NearestOf(From, Into, Most))
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::FireTaken, One->GetActorLocation(), Into, One);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawFireLeaping(const FVector& From, const AActor& To) const
+{
+	if (Avatar() && DrawsItsOwnEffects())
+	{
+		DrawAsAnyStrike(ECataclysmVisualMoment::FireLeaps, From, To.GetActorLocation(), 0.0f, &To);
 	}
 }
 
@@ -504,12 +508,14 @@ void UCataclysmSkillTemplate::DrawAnAddedStep(const FVector& From, const AActor&
 	DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There, &Struck);
 }
 
-void UCataclysmSkillTemplate::DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const
+void UCataclysmSkillTemplate::DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm,
+											  const AActor* Body) const
 {
 	FCataclysmVisualPlace Place;
 	Place.At = At;
 	Place.Toward = Toward;
 	Place.RadiusCm = RadiusCm;
+	Place.Body = Body;
 	Place.bFromADevice = CastingDevice() != nullptr;
 	const FName Type = TypeItsEffectsAreDrawnAs();
 	FCataclysmSkillVisuals::Play(Avatar(),
@@ -3907,6 +3913,11 @@ int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeAmong(const TArray<AActo
 				Body->AttackTarget(Target);
 			}
 			++CommandedStrikes;
+			// AND THE PLAYER SEES WHICH CREATURE STRUCK, from across the room too. As many as a blow shows at once.
+			if (IsValid(Target) && CommandedStrikes <= CataclysmSkillVisualRows::StruckAtOnce)
+			{
+				DrawItsOwnEffects(ECataclysmVisualMoment::Ordered, Striker->GetActorLocation(), Target->GetActorLocation(), Target);
+			}
 		}
 	}
 
@@ -3963,6 +3974,7 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 			TEXT("'%s' consumed the burn from %d of %d targets."),
 			*SkillName, Consumed.Num(), Targets.Num());
 	}
+	DrawTheFireTaken(Consumed, CataclysmSkillVisualRows::StruckAtOnce);
 
 	return Consumed;
 }
@@ -4088,6 +4100,7 @@ int32 UCataclysmSkillTemplate::SetAlightAround(const TArray<AActor*>& Consumed, 
 	}
 
 	int32 Lit = 0;
+	TArray<const AActor*> SeenReached;
 	for (AActor* One : Consumed)
 	{
 		if (!IsValid(One))
@@ -4116,6 +4129,12 @@ int32 UCataclysmSkillTemplate::SetAlightAround(const TArray<AActor*>& Consumed, 
 												  /*DealtBy=*/nullptr, /*Skill=*/this))
 			{
 				++Lit;
+				// ONE LINE TO EACH, from the first fire that reached it, and as many as a blow shows at once.
+				if (SeenReached.Num() < CataclysmSkillVisualRows::StruckAtOnce && !SeenReached.Contains(Caught))
+				{
+					SeenReached.Add(Caught);
+					DrawFireLeaping(One->GetActorLocation(), *Caught);
+				}
 			}
 		}
 	}
@@ -4251,7 +4270,10 @@ int32 UCataclysmSkillTemplate::SpreadFireAround(AActor* From)
 											  /*bBurnIsDesigned=*/true,
 											  /*DealtBy=*/nullptr, /*Skill=*/this))
 		{
-			++Lit;
+			if (++Lit <= CataclysmSkillVisualRows::StruckAtOnce)
+			{
+				DrawFireLeaping(From->GetActorLocation(), *Caught);
+			}
 		}
 	}
 

@@ -1593,6 +1593,12 @@ public:
 	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
 	void DrawItsCurseOn(AActor* Cursed) const;
 
+	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
+	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;
+
+	/** Shows this skill's fire leaping from `From` to this enemy (`ECataclysmVisualMoment::FireLeaps`). */
+	void DrawFireLeaping(const FVector& From, const AActor& To) const;
+
 	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. */
 	void DrawWhatRose(AActor* Rose) const;
 
@@ -3697,7 +3703,8 @@ protected:
 	void DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const;
 
 	/** Draws a moment that is the skill's own when it has a look for it, and otherwise the one any strike of its damage type has. */
-	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const;
+	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm,
+						 const AActor* Body = nullptr) const;
 
 	/**
 	 * THE SKILL'S STRIKE AT A PLACE THE USE ITSELF DID NOT GO TO, `RadiusCm` wide: Binary's second centre, Satellite's four, and where
