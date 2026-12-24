@@ -41,7 +41,7 @@ LOOKS = {
     "emberhaul": {"back": ({"tall": 0.09, "tongue": 0.018},), "line": 1.7, "sparks": 30, "spread": 0.45, "haze": (0.12, 0.022, 0.006)},
     "searing_hook": {"back": ({"tall": 0.22, "tongue": 0.035}, {"tall": 0.12, "tongue": 0.02, "way": (-0.8, 0.5)}), "sparks": 60},
     "blood_pyre": {"back": ({"tall": 0.13, "tongue": 0.022},), "line": 1.0, "sparks": 16, "spread": 0.35, "haze": (0.10, 0.010, 0.005)},
-    "martyrs_ember": {"back": (), "front": ({"tall": 0.10, "tongue": 0.02},), "sparks": 10, "spread": 0.4, "haze": (0.05, 0.010, 0.004)},
+    "martyrs_ember": {"back": (), "sparks": 10, "spread": 0.4, "haze": (0.05, 0.010, 0.004)},
     "living_pyre": {"back": ({"tall": 0.55, "tongue": 0.055, "base": 0.35}, {"tall": 0.30, "tongue": 0.03}), "front": ({"tall": 0.22, "tongue": 0.03, "thin": 0.35},), "sparks": 90, "light": 0.9},
     "cinder_rush": {"back": ({"tall": 0.20, "tongue": 0.03, "way": (-1.0, 0.25)},), "smoke": {"tall": 0.45, "tongue": 0.08, "way": (-1.0, 0.35), "base": 0.4}, "line": 1.2, "sparks": 40, "spread": 0.4, "haze": (0.10, 0.018, 0.006)},
     "molten_cleave": {"back": (), "front": ({"tall": 0.05, "tongue": 0.016},), "sparks": 34, "spread": 0.35},
@@ -54,6 +54,31 @@ LOOKS = {
     "basic_axe": {"back": ({"tall": 0.06, "tongue": 0.02, "way": (0.3, 1)},), "sparks": 26, "spread": 0.3, "haze": (0.08, 0.020, 0.008)},
     "basic_fist": {"back": (), "front": ({"tall": 0.04, "tongue": 0.014},), "sparks": 8, "spread": 0.35, "haze": (0.07, 0.020, 0.010)},
     "basic_greataxe": {"back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.6, 0.6)},), "ramp": fire.BLOOD, "sparks": 24, "spread": 0.3, "haze": (0.07, 0.014, 0.008)},
+    # Greatsword, Spear, Staff, Sword
+    "unbroken": {"back": (), "sparks": 10, "spread": 0.35, "haze": (0.08, 0.018, 0.008)},
+    "backswing": {"back": ({"tall": 0.12, "tongue": 0.025, "way": (-0.6, 0.8)},), "sparks": 30, "spread": 0.6},
+    "the_whole_weight": {"back": ({"tall": 0.34, "tongue": 0.045}, {"tall": 0.16, "tongue": 0.025}), "front": ({"tall": 0.12, "tongue": 0.022, "thin": 0.4},), "sparks": 70},
+    "inexorable": {"back": ({"tall": 0.36, "tongue": 0.05, "base": 0.3},), "sparks": 70, "light": 0.95},
+    "buried_fire": {"back": (), "sparks": 14, "spread": 0.4, "haze": (0.12, 0.022, 0.008)},
+    "impale": {"back": (), "front": ({"tall": 0.12, "tongue": 0.022},), "sparks": 20, "spread": 0.4, "haze": (0.12, 0.022, 0.008)},
+    "nail_down": {"back": (), "sparks": 22, "spread": 0.4, "haze": (0.10, 0.018, 0.006)},
+    "skewer": {"back": ({"tall": 0.12, "tongue": 0.025},), "front": ({"tall": 0.05, "tongue": 0.016},), "line": 1.5, "sparks": 40},
+    "held_fast": {"back": ({"tall": 0.12, "tongue": 0.022},), "line": 1.4, "sparks": 24, "spread": 0.45, "haze": (0.12, 0.022, 0.008)},
+    "thicket": {"back": ({"tall": 0.10, "tongue": 0.022},), "sparks": 40, "spread": 0.4, "haze": (0.16, 0.026, 0.007)},
+    "quarry": {"back": (), "front": ({"tall": 0.07, "tongue": 0.02},), "ramp": fire.BLOOD, "lit": (3.4, 0.55, 0.10), "smoke": {"tall": 0.3, "tongue": 0.08}, "sparks": 10, "spread": 0.5, "haze": (0.09, 0.008, 0.005)},
+    "compel": {"back": ({"tall": 0.05, "tongue": 0.016},), "ramp": fire.BLOOD, "lit": (3.8, 0.85, 0.18), "line": 1.3, "sparks": 18, "spread": 0.45, "haze": (0.10, 0.010, 0.006)},
+    "subjugate": {"back": ({"tall": 0.09, "tongue": 0.02},), "ramp": fire.BLOOD, "smoke": {"tall": 0.4, "tongue": 0.1}, "sparks": 14, "spread": 0.4, "haze": (0.10, 0.009, 0.005)},
+    "vesselstep": {"back": ({"tall": 0.40, "tongue": 0.05, "base": 0.4},), "front": ({"tall": 0.14, "tongue": 0.025},), "ramp": fire.BLOOD, "lit": (3.2, 0.5, 0.09), "sparks": 26, "spread": 0.5, "haze": (0.08, 0.007, 0.004)},
+    "summon_imp": {"back": ({"tall": 0.34, "tongue": 0.05},), "ramp": fire.BLOOD, "smoke": {"tall": 0.5, "tongue": 0.1, "base": 0.3}, "sparks": 24, "spread": 0.45, "haze": (0.10, 0.010, 0.005)},
+    "ashen_edge": {"back": (), "sparks": 0, "spread": 0.4, "haze": (0.05, 0.030, 0.022)},
+    "quench": {"back": ({"tall": 0.10, "tongue": 0.022, "way": (0.2, 1)},), "mist": ((0.46, 0.48, 0.50), 0.55, 0.13, 0.30), "sparks": 20, "spread": 0.4, "haze": (0.08, 0.030, 0.020)},
+    "extinction": {"back": ({"tall": 0.05, "tongue": 0.018},), "ramp": ((0.0, (0, 0, 0)), (0.3, (0.16, 0.12, 0.10)), (0.6, (0.85, 0.74, 0.64)), (1.0, (3.0, 2.8, 2.6))), "sparks": 0, "spread": 0.6, "haze": (0.016, 0.014, 0.014)},
+    "flashpoint": {"back": ({"tall": 0.10, "tongue": 0.022, "way": (-1, 0.15)},), "line": 1.2, "sparks": 30},
+    "touch_off": {"back": ({"tall": 0.07, "tongue": 0.02},), "front": ({"tall": 0.06, "tongue": 0.018},), "line": 1.4, "sparks": 20, "spread": 0.4, "haze": (0.08, 0.018, 0.008)},
+    "basic_greatsword": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 3, "spread": 0.25, "haze": (0.07, 0.020, 0.010)},
+    "basic_spear": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 5, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
+    "basic_staff": {"back": ({"tall": 0.12, "tongue": 0.03, "way": (-0.9, 0.35)},), "front": ({"tall": 0.05, "tongue": 0.018},), "ramp": fire.BLOOD, "smoke": {"tall": 0.42, "tongue": 0.09, "way": (-1.0, 0.3), "base": 0.4}, "sparks": 5, "spread": 0.35, "haze": (0.06, 0.007, 0.004)},
+    "basic_sword": {"back": ({"tall": 0.04, "tongue": 0.014},), "sparks": 14, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
     "pall_of_ending": {"back": (), "front": (), "light": 1.1, "haze": (0.030, 0.060, 0.082), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
 }
 
@@ -140,7 +165,7 @@ def finish(name, folder):
         cloud = np.clip(cloud * thick, 0, 0.9)[..., None]
         light = light * (1 - cloud) + np.array(colour, np.float32) * cloud
     burning = fires(fuel[..., 1], look["front"], n, seed + 50, look["ramp"])
-    line = fire.blurred(fuel[..., 2], max(1, n // 260))[..., None] * np.array((3.6, 1.7, 0.5), np.float32) * look["line"]
+    line = fire.blurred(fuel[..., 2], max(1, n // 260))[..., None] * np.array(look.get("lit", (3.6, 1.7, 0.5)), np.float32) * look["line"]
     light = light + burning + line
     light = light + sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed)
     bright = np.minimum(np.maximum(light - 0.55, 0), 6)

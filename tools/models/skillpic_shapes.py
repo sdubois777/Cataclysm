@@ -191,6 +191,102 @@ def greataxe():
     return head, iron, shaft
 
 
+def wound_round(field, radius, thick, low, high, times, middle=(0, 0)):
+    """A cord wound round a grip."""
+    t = np.linspace(0, 1, int(16 * times) + 20)
+    a = t * 2 * np.pi * times
+    r = np.interp(t, np.linspace(0, 1, len(radius)), radius)
+    field.add(Tube(np.stack((middle[0] + r * np.cos(a), middle[1] + r * np.sin(a), low + (high - low) * t), 1), thick), 0.15)
+
+
+def sword():
+    """The one-handed sword: steel and grip. The blade is 86 cm long, the hand holds the origin."""
+    steel = Field((-13, -3.2, -16), (13, 3.2, 96), 0.2)
+    at = (6, 9, 30, 62, 80, 88, 94)
+    wide = (3.3, 3.2, 2.9, 2.5, 2.0, 1.2, 0.05)
+    steel.add(Blade(at, wide, (0.75, 0.72, 0.62, 0.50, 0.42, 0.30, 0.06), (8, 66)), 0.1)
+    for z, side, deep in ((22, 1, 0.3), (37, -1, 0.45), (49, 1, 0.35), (58, -1, 0.3), (71, 1, 0.4)):
+        steel.cut(Ball((side * (np.interp(z, at, wide) + 0.2), 0, z), (0.3 + deep, 2, 0.7), (0, side * 25, 0)), 0.1)
+    bar = spline(((-11.5, 0, 8.6), (-6, 0, 5.9), (0, 0, 5.2), (6, 0, 5.9), (11.5, 0, 8.6)), 24)
+    steel.add(Tube(bar, np.interp(np.linspace(-1, 1, 24), (-1, -0.8, 0, 0.8, 1), (0.95, 0.7, 1.35, 0.7, 0.95))), 0.4)
+    steel.add(Box((0, 0, 5.2), (2.6, 1.5, 1.4), 0.4), 0.4)
+    steel.add(Ball((0, 0, -11.5), (2.6, 1.5, 2.6)), 0.3)
+    steel.add(Cone((0, 0, -9.5), (0, 0, -7.6), 1.6, 1.35), 0.3)
+    grip = Field((-3, -3, -10), (3, 3, 6), 0.12)
+    grip.add(Tube(((0, 0, -9), (0, 0, -2), (0, 0, 5)), (1.2, 1.5, 1.35)), 0.1)
+    wound_round(grip, (1.2, 1.45, 1.3), 0.4, -8.2, 4.2, 10)
+    return steel, grip
+
+
+def greatsword():
+    """The two-handed sword, 178 cm long: a second guard of two teeth on the blade, a long grip. The upper hand holds the origin."""
+    steel = Field((-19, -4.2, -38), (19, 4.2, 142), 0.3)
+    at = (6, 12, 26, 28, 60, 108, 126, 138)
+    wide = (3.6, 3.5, 3.5, 5.4, 5.2, 4.6, 3.4, 0.05)
+    steel.add(Blade(at, wide, (1.3, 1.25, 1.2, 1.1, 0.95, 0.75, 0.55, 0.06), (30, 96)), 0.1)
+    for side in (-1, 1):
+        steel.add(Tube(spline(((side * 2.5, 0, 25), (side * 6.5, 0, 25.6), (side * 9.6, 0, 30.5)), 10), np.interp(np.linspace(0, 1, 10), (0, 1), (1.7, 0.15))), 0.8)
+    for z, side, deep in ((40, 1, 0.6), (55, -1, 0.8), (69, 1, 0.5), (83, -1, 0.9), (97, 1, 0.7), (113, -1, 0.5)):
+        steel.cut(Ball((side * (np.interp(z, at, wide) + 0.3), 0, z), (0.5 + deep, 3, 1.2), (0, side * 25, 0)), 0.15)
+    bar = spline(((-17.0, 0, 9.4), (-9, 0, 5.2), (0, 0, 4.4), (9, 0, 5.2), (17.0, 0, 9.4)), 30)
+    steel.add(Tube(bar, np.interp(np.linspace(-1, 1, 30), (-1, -0.82, 0, 0.82, 1), (1.5, 0.95, 2.0, 0.95, 1.5))), 0.5)
+    steel.add(Box((0, 0, 4.6), (3.6, 2.2, 2.2), 0.6), 0.6)
+    steel.add(Ball((0, 0, -32), (3.1, 2.4, 3.1)), 0.3)
+    steel.add(Cone((0, 0, -34), (0, 0, -37.4), 1.5, 0.2), 0.8)
+    grip = Field((-3.4, -3.4, -31), (3.4, 3.4, 5), 0.16)
+    grip.add(Tube(((0, 0, -30), (0, 0, -14), (0, 0, 4)), (1.45, 1.75, 1.65)), 0.1)
+    wound_round(grip, (1.45, 1.7, 1.6), 0.5, -28.5, 2.4, 20)
+    return steel, grip
+
+
+def spear():
+    """The spear, 205 cm: a long leaf of steel with two wings under it, a socket with nails, the shaft. The hand holds the origin."""
+    steel = Field((-9.5, -3, 88), (9.5, 3, 142), 0.2)
+    steel.add(Blade((104, 108, 113, 119, 128, 135, 140.5), (1.3, 2.6, 4.7, 5.0, 3.5, 1.7, 0.04), (1.0, 1.05, 1.0, 0.85, 0.65, 0.45, 0.05), (0, 0)), 0.1)
+    steel.add(Cone((0, 0, 90), (0, 0, 107), 2.0, 1.35), 0.5)
+    steel.add(Cone((0, 0, 104), (0, 0, 134), 1.0, 0.25), 0.4)
+    for side in (-1, 1):
+        steel.add(Tube(spline(((side * 1.2, 0, 98.5), (side * 5.2, 0, 99.4), (side * 8.2, 0, 104.0)), 10), np.interp(np.linspace(0, 1, 10), (0, 0.6, 1), (1.25, 0.9, 0.12))), 0.7)
+        for z in (92, 95.4):
+            steel.add(Ball((0, side * 1.95, z), (0.6, 0.45, 0.6)), 0.1)
+    for z, side in ((117, 1), (124, -1), (130, 1)):
+        steel.cut(Ball((side * (np.interp(z, (113, 119, 128, 135), (4.7, 5.0, 3.5, 1.7)) + 0.3), 0, z), (0.8, 2, 0.8)), 0.1)
+    shaft = Field((-3, -3, -68), (3, 3, 92), 0.2)
+    p = np.linspace(-66, 91, 40)
+    shaft.add(Tube(np.stack((0.35 * np.sin(p / 23), 0.25 * np.sin(p / 17 + 1), p), 1), 1.55), 0.1)
+    wound_round(shaft, (1.6, 1.6), 0.45, -12, 14, 17)
+    wound_round(shaft, (1.65, 1.65), 0.5, 80, 90, 7)
+    shaft.add(Cone((0, 0, -62), (0, 0, -67.5), 1.9, 0.9), 0.3)
+    return steel, shaft
+
+
+def staff():
+    """The staff, 178 cm: a bent, knotted wood that ends in four claws of black iron round a coal. Fields for iron, wood and coal."""
+    p = spline(((0, 0, -74), (1.2, 0.5, -40), (-0.8, 0, -8), (0.6, -0.5, 26), (-1.4, 0.4, 56), (0, 0, 84)), 70)
+    t = np.linspace(0, 1, 70)
+    wood = Field((-7, -7, -77), (7, 7, 88), 0.24)
+    wood.add(Tube(p, np.interp(t, (0, 0.4, 0.8, 1), (1.4, 1.75, 2.1, 2.9)) + 0.25 * np.sin(t * 61) * np.sin(t * 23)), 0.1)
+    for k, z in enumerate((-30, 12, 38, 61)):
+        a = 2.4 * k
+        at = p[int(np.argmin(np.abs(p[:, 2] - z)))]
+        wood.add(Cone(at, at + np.array((np.cos(a) * 4.0, np.sin(a) * 4.0, 2.6)), 1.5, 0.5), 1.6)
+    wound_round(wood, (1.95, 2.0), 0.5, -9, 9, 11)
+    iron = Field((-14, -14, 76), (14, 14, 117), 0.2)
+    iron.add(Cone((0, 0, 78), (0, 0, 86), 3.0, 4.0), 0.3)
+    for k in range(4):
+        a = np.radians(38 + 90 * k)
+        way = np.array((np.cos(a), np.sin(a), 0))
+        long = (1.0, 0.82, 1.08, 0.9)[k]
+        line = spline(np.array([way * r + (0, 0, 84 + h * long) for r, h in ((2.6, 0), (9.2, 6), (11.4, 15), (8.2, 24), (2.8, 30.5))]), 26)
+        iron.add(Tube(line, np.interp(np.linspace(0, 1, 26), (0, 0.35, 0.7, 1), (2.2, 1.75, 1.15, 0.12))), 0.8)
+        iron.add(Ball(line[9], (1.9, 1.9, 1.5)), 0.6)
+    coal = Field((-7, -7, 88), (7, 7, 105), 0.2)
+    coal.add(Ball((0, 0, 96), (6.0, 5.6, 6.4), (12, 30, 0)), 0.1)
+    for at, r in (((5, 2, 99), 2.6), ((-4, -4, 98), 2.4), ((1, -5, 91.5), 2.8), ((-4.5, 3, 92), 2.6)):
+        coal.cut(Ball(at, r), 0.5)
+    return iron, wood, coal
+
+
 def gloved_hand(step=0.13):
     """A right hand closed around a grip along Z, its arm going away toward -X. Fields for the glove, the plates on it, and the sleeve."""
     glove = Field((-24, -7.5, -9.5), (8, 9, 9.5), step)

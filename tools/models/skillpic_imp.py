@@ -1,6 +1,6 @@
 """The enemy that is struck in the skill bar's pictures: our own Imp, finer than in the game and in a pose for each picture.
 
-    blender --background --factory-startup --python skillpic_imp.py -- <folder with imp_models.py> <folder with imp_colour.png> <folder for the results>
+    blender --background --factory-startup --python skillpic_imp.py -- <folder with imp_models.py> <folder with imp_colour.png> <folder for the results> [poses]
 
 It asks the Imp's own scripts for the body, the bones and the material and writes `imp_<pose>.blend` with one collection, `imp`. The Imp's folder
 is only read. NOTHING HERE USES AN ART PACK.
@@ -13,6 +13,7 @@ import sys
 
 sys.dont_write_bytecode = True
 SCRIPTS, PICTURES, OUT = (pathlib.Path(k) for k in sys.argv[sys.argv.index("--") + 1:][:3])
+ONLY = sys.argv[sys.argv.index("--") + 4:]
 sys.path.insert(0, str(SCRIPTS))
 import blender_kit as kit  # noqa: E402
 import imp_models as imps  # noqa: E402
@@ -27,7 +28,11 @@ POSES = {
     "pierced": rig.Pose(body=(0, 10, 58), lean=(-8, 0, 8), back=(-26, 0, 0), head=(-10, 6, -14), jaw=34, hand_l=(48, -20, 50), hand_r=(-46, -34, 38), foot_l=(16, 2, 0), foot_r=(-17, 22, 0), hands=(-20, -10), claws=(20, 25), feet=(10, 30),
                         tail=(20, 0, -20, 20, 30, 30)),
     # IT STANDS upright, turned to us, the head pulled aside from what struck its right shoulder.
-    "stands": rig.changed(rig.STAND, lean=(12, 6, 0), back=(4, 6, 0), head=(-14, 16, 18), jaw=34),
+    "stands": rig.Pose(body=(0, 8, 57), lean=(0, 3, 0), back=(-16, 3, 0), head=(2, 14, 14), jaw=34, hand_l=(44, -24, 34), hand_r=(-40, -26, 30), foot_l=(17, 0, 0), foot_r=(-18, 14, 0), hands=(-10, -10), claws=(25, 25), feet=(10, 20), tail=(20, 0, -20, 20, 30, 30)),
+    # BOUND: the head forced down, the arms pulled to its back.
+    "bound": rig.Pose(body=(0, 8, 55), lean=(8, 0, 0), back=(-6, 0, 0), head=(26, 0, 6), jaw=26, hand_l=(25, 18, 46), hand_r=(-25, 18, 46), foot_l=(17, 0, 0), foot_r=(-18, 12, 0), hands=(-10, -10), claws=(40, 40), feet=(10, 20), tail=(20, 0, -20, 20, 30, 30)),
+    # IT CLIMBS out of something: both hands on the edge before it, the head up.
+    "climbs": rig.Pose(body=(0, 8, 55), lean=(8, 0, 0), back=(-10, 0, 0), head=(4, 0, 6), jaw=36, hand_l=(37, -30, 44), hand_r=(-37, -30, 44), foot_l=(17, 0, 0), foot_r=(-18, 12, 0), hands=(20, 20), claws=(35, 35), feet=(10, 20), tail=(20, 0, -20, 20, 30, 30)),
     # IT CROUCHES and does not know what comes down on it.
     "crouches": rig.changed(rig.STAND, lean=(34, 0, 0), back=(8, 0, 0), head=(-52, 0, -4), jaw=22),
 }
@@ -41,6 +46,8 @@ def main():
     kit.fresh_scene()
     corners, faces, places, known, share = imps.body(one)
     for name, pose in POSES.items():
+        if ONLY and name not in ONLY:
+            continue
         kit.fresh_scene()
         bones = rig.solve(pose)
         bones = bones if one.heavy == "r" else rig.turned_over(bones)

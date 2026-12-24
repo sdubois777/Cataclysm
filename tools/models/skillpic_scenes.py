@@ -439,6 +439,9 @@ def emberpierce():
     thing = bpy.data.objects.new("wound", lamp)
     thing.location = way * 14 + np.array((4, -9, 0))
     bpy.context.scene.collection.objects.link(thing)
+    # THE HEAD'S OUTLINE: a cool light from behind on the left and above, so that it is seen when the picture is small.
+    kit.lamp((-34, 46, 52), (2, 0, 17), 26, 34, (1.0, 0.86, 0.74))
+    kit.lamp((40, 44, 40), (4, 0, 17), 22, 22, (1.0, 0.50, 0.24))
     lights((0, 0, 0), 60, 0.55)
     straight_view(59, (0, 0, 4.5))
 
@@ -845,7 +848,8 @@ def main():
     folder, size = pathlib.Path(folder), int(size)
     folder.mkdir(parents=True, exist_ok=True)
     import skillpic_demonic
-    pictures = PICTURES | skillpic_demonic.PICTURES
+    import skillpic_demonic_b
+    pictures = PICTURES | skillpic_demonic.PICTURES | skillpic_demonic_b.PICTURES
     for name in names:
         kit.fresh_scene()
         kit.use_graphics_card(int(samples))

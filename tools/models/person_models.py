@@ -74,6 +74,10 @@ POSES = {
     "raises": {"armed": False, "at": (0, 0, -6), "pelvis": (0, 0, 8), "belly": (-2, 0, 4), "chest": (-4, 0, 8), "neck": (4, 0, -6), "head": (6, 0, -10),
                "upperarm_l": (0.45, 0.10, -0.90), "forearm_l": (0.10, -0.80, -0.55), "hand_l": (0.0, -0.8, -0.5), "upperarm_r": (-0.72, -0.55, -0.42), "forearm_r": (0.02, -0.28, 1), "hand_r": (0.05, -0.20, 1),
                "leg_l": ((20, -14, 10), (0.4, -1, 0), 18, 0, 4), "leg_r": ((-20, 12, 10), (-0.4, -1, 0), -24, 0, 4), "fists": (0.95, 1.0)},
+    # ROARS: the feet far apart and the knees bent, the arms low and wide, the hands open, the head back.
+    "roars": {"armed": False, "at": (0, 0, -14), "pelvis": (6, 0, 8), "belly": (-8, 0, 4), "chest": (-14, 0, 4), "neck": (-14, 0, -4), "head": (-20, 0, -8),
+              "upperarm_l": (0.80, 0.10, -0.62), "forearm_l": (0.80, -0.62, 0.22), "hand_l": (0.62, -0.50, 0.60), "upperarm_r": (-0.72, 0.22, -0.70), "forearm_r": (-0.84, -0.50, 0.02), "hand_r": (-0.72, -0.50, 0.45),
+              "leg_l": ((34, -22, 10), (0.6, -1, 0), 30, 0, 4), "leg_r": ((-33, 14, 10), (-0.7, -1, 0), -38, 0, 4), "fists": (0.20, 0.20)},
     # THE ARMS CROSSED over the chest, pulled tight, the head bent.
     "crossed": {"armed": False, "at": (0, 0, -4), "pelvis": (2, 0, 0), "belly": (6, 0, 0), "chest": (8, 0, 0), "neck": (10, 0, 0), "head": (12, 0, 0),
                 "upperarm_l": (0.28, -0.62, -0.74), "forearm_l": (-0.78, -0.12, 0.62), "hand_l": (-0.75, 0.05, 0.66), "upperarm_r": (-0.28, -0.34, -0.90), "forearm_r": (0.80, -0.16, 0.58), "hand_r": (0.76, 0.05, 0.64),

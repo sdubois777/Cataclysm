@@ -60,6 +60,13 @@ def edge_of_the_greataxe(c, up=88.0, broad=2.4):
     return np.clip(1 - np.abs(28.0 - 7.5 * ((c[:, 2] - up + 0.5) / 24.0) ** 2 - np.abs(c[:, 0])) / broad, 0, 1)
 
 
+def top_of(things, spot, near=3.0):
+    """The highest place of a body over a spot of the floor."""
+    c = np.concatenate([s.as_it_is(k) for k in things])
+    c = c[np.hypot(c[:, 0] - spot[0], 0 * c[:, 1]) < near]
+    return c[np.argmax(c[:, 2])]
+
+
 def light(place, watts, size=4, colour=(1.0, 0.27, 0.04)):
     one = bpy.data.lights.new("own", "POINT")
     one.energy, one.color, one.shadow_soft_size = watts, colour, size
@@ -138,7 +145,7 @@ def carom():
     for k, (a, b) in enumerate(zip(corners[:-1], corners[1:], strict=True)):
         t = np.linspace(0, 1, 24)[:, None]
         bend = np.sin(np.pi * t) * np.array((0.0, 0, -2.0))
-        s.fuel_tube(a + (b - a) * t + bend, np.full(24, 0.30 + 0.16 * k), back=0.35 + 0.12 * k, line=0.25 + 0.22 * k)
+        s.fuel_tube(a + (b - a) * t + bend, np.full(24, 0.35 + 0.28 * k), back=0.35 + 0.18 * k, line=0.12 + 0.22 * k)
     for k, at in enumerate(corners[1:4]):
         s.fuel_tube(at + np.linspace(-1, 1, 5)[:, None] * (0.8, 0, 0.8), np.full(5, 1.3 + 0.8 * k), back=0.6 + 0.2 * k, line=0.5 + 0.25 * k)
     s.lights((0, 0, 0), 60, 0.55, key=1.2)
@@ -146,91 +153,85 @@ def carom():
 
 
 def harrower():
-    """The axe has bitten deep into a horned enemy's shoulder and stays there; only the wound glows."""
-    turn, big = _rotation((0, 0, 12)), 0.92
-    imp("stands", turn, (0, 0, 0), big)
-    bitten = np.array((-17.0, -7, 84.0)) * big
-    z_ = np.array((-0.55, -0.36, 0.52))
-    grip = frame(z_, (0.42, 0.12, -0.80))
-    weapon(shapes.axe(), grip, bitten - grip @ np.array((13.5, 0, 43)), 1.0, bright=2.4, glow=lambda c: np.clip((c[:, 0] - 9.5) / 8, 0, 1) * 0.9)
-    s.fuel_tube(bitten + np.linspace(-1, 1, 12)[:, None] * (5.0, -1.0, 4.0) + (0, -5, 0), np.full(12, 0.9), front=0.8, line=0.35)
-    light(bitten + (0, -9, -1), 3.2e4, 3)
-    s.lights((0, 0, 70), 75, 0.5, key=1.25)
-    s.straight_view(82, (-4, 0, 80), 6)
+    """The axe has bitten deep into a horned enemy's shoulder and stays there; only the wound burns."""
+    big = 0.92
+    things = imp("stands", _rotation((0, 0, 10)), (0, 0, 0), big)
+    bitten = top_of(things, (-17.0, 0)) + (0, -2, -7)
+    z_ = np.array((-0.62, -0.42, 0.42))
+    grip = frame(z_, (0.42, 0.05, -0.85))
+    weapon(shapes.axe(), grip, bitten - grip @ np.array((12.5, 0, 43)) * 1.1, 1.1, bright=2.5, glow=lambda c: np.clip((c[:, 0] - 9.5) / 8, 0, 1) * 0.8)
+    s.fuel_tube(bitten + np.linspace(-1, 1, 12)[:, None] * (4.5, -1.0, 2.0) + (0, -6, 2), np.full(12, 0.9), front=0.85, line=0.25)
+    light(bitten + (2, -11, 3), 2.4e4, 3)
+    # THE HEAD'S OUTLINE stands out from the dark.
+    kit.lamp((60, 60, 150), (0, 0, 100), 26, 40, (1.0, 0.55, 0.30))
+    s.lights((0, 0, 90), 80, 0.5, key=1.5)
+    s.straight_view(88, bitten + (12, 0, 0), 4)
 
 
 def butchers_heat():
-    """A fist holds the axe upright; dark red heat and black smoke rise from the arm and the iron."""
-    turn = _rotation((0, 0, 26))
-    things, grips = person("raises", turn)
+    """A fist holds the axe upright before us; dark red heat and black smoke rise from the arm and the iron."""
+    turn = _rotation((0, 0, 62))
+    things, grips = person("hooks", turn)
     hand, at = grips["r"]
-    up = hand[:, 2]
-    grip = frame(up, (-0.80, -0.50, 0))
-    weapon(shapes.axe(), grip, at, 1.0, bright=2.2, fuel=lambda c: (0.9 * (c[:, 2] > 25), 0 * c[:, 0]))
-    middle = at + up * 14
-    only_near(things, middle + (0, 0, -26), 40)
+    only_near(things, at + (-16, 0, 0), 30)
+    up = np.array((0.10, -0.12, 1.0))
+    weapon(shapes.axe(), frame(up, (0.90, -0.42, 0)), at, 1.05, bright=2.4, glow=lambda c: edge_of_the_axe(c, broad=2.4) * 0.35, fuel=lambda c: (1.0 * (c[:, 2] > 20), 0.25 * edge_of_the_axe(c, broad=3)))
     for thing in things:
         if not thing.hide_render and thing.type == "MESH":
-            c = np.array([k.co for k in thing.data.vertices]) @ np.array(thing.matrix_world)[:3, :3].T + np.array(thing.matrix_world)[:3, 3]
-            near = np.linalg.norm(c - at, axis=1) < 34
-            s.known_there(thing, fuel_back=0.95 * near, fuel_front=0.0 * near)
-    s.lights(middle, 75, 1.2, key=1.1)
-    s.straight_view(88, middle + (0, 0, 1))
+            c = s.as_it_is(thing)
+            near = (np.linalg.norm(c - at - (-14, 0, 0), axis=1) < 24) & (c[:, 0] > at[0] - 34)
+            s.known_there(thing, fuel_back=1.0 * near, fuel_front=0.0 * near)
+    light(at + (-4, 14, 30), 7e4, 8, BLOOD_RED)
+    s.lights(at + (0, 0, 14), 75, 1.0, key=1.2)
+    s.straight_view(92, at + (-4, 0, 17))
 
 
 def butchers_bill():
-    """Axes fly at us in a fan, large in front and small behind, each with a short tail of flame."""
+    """Axes fly out to all sides from the middle, heads first, each with a short tail of flame."""
     rng = np.random.default_rng(12)
     fields = shapes.axe()
-    source = np.array((0, 230, 4.0))
-    ways = [(-0.02, -0.10, 12, 1.15), (-27, 14, 60, 1), (27, 11, 55, 1), (-20, -21, 85, 1), (22, -20, 80, 1), (1, 28, 100, 1), (-46, -4, 118, 1), (46, -7, 120, 1), (-40, 34, 140, 1), (40, 34, 140, 1), (0, -36, 135, 1), (-13, 14, 175, 1), (14, 12, 180, 1), (12, -14, 185, 1), (-13, -13, 190, 1)]
-    for k, (x, z, y, big) in enumerate(ways):
-        place = np.array((x, y, z), float)
-        spin = 35 + 137.5 * k
-        a = np.radians(spin)
-        turn = frame((np.cos(a), -0.25, np.sin(a)), (-np.sin(a), -0.15 + 0.3 * rng.random(), np.cos(a)))
-        weapon(fields, turn, place - turn @ np.array((2, 0, 26)) * 0.62 * big, 0.62 * big, bright=1.8, glow=lambda c: edge_of_the_axe(c, broad=3) * 1.0)
-        back = source - place
-        back /= np.linalg.norm(back)
-        out = np.array((x, 0, z), float)
-        out /= max(np.linalg.norm(out), 1)
-        t = np.linspace(0, 1, 20)[:, None]
-        s.fuel_tube(place + (back * 46 - out * 13) * t + (0, 3, 0), np.interp(t[:, 0], (0, 0.3, 1), (3.4, 2.6, 0.2)), back=0.8, line=0.10)
-    light((0, 150, 0), 9e5, 20)
-    s.lights((0, 30, 0), 80, 0.7, key=1.25)
-    kit.camera((0, -150, 0), (0, 0, 0), 30)
+    for many, reach, big, deep, first in ((7, 29, 0.74, 0, 14), (9, 15, 0.42, 60, 34), (8, 6, 0.24, 110, 5)):
+        for k in range(many):
+            a = np.radians(first + 360 / many * k + rng.uniform(-7, 7))
+            out = np.array((np.cos(a), 0, np.sin(a)))
+            turn = frame(out + np.array((0, -0.35, 0)), (-np.sin(a), 0.25, np.cos(a)))
+            place = out * (reach + rng.uniform(-4, 4)) + (0, deep, 0)
+            weapon(fields, turn, place - turn @ np.array((0, 0, 44)) * big + out * 6, big, bright=2.0, glow=lambda c: edge_of_the_axe(c, broad=3))
+            t = np.linspace(0, 1, 16)[:, None]
+            s.fuel_tube(place - out * 13 * big / 0.74 * t + (0, 6, 0), np.interp(t[:, 0], (0, 0.4, 1), (2.6, 2.2, 0.3)) * big / 0.74, back=0.75, line=0.06)
+    light((0, 40, 0), 1.6e5, 10)
+    s.lights((0, 0, 0), 80, 0.5, key=1.35)
+    kit.camera((0, -230, 0), (0, 0, 0), 25)
 
 
 def emberhaul():
-    """The axe has bitten above on the right; a tight burning cord goes from it to a fist below on the left."""
+    """The axe has bitten into rock above on the right; a tight burning cord goes from it to a fist below on the left."""
     turn = _rotation((0, 0, 58))
     things, grips = person("hooks", turn)
     hand, at = grips["r"]
-    only_near(things, at + (-14, 0, -4), 36)
-    goal = at + np.array((66, 8, 62.0))
-    # A PILLAR OF DARK ROCK that the axe is stuck in.
+    only_near(things, at + (-10, 0, -2), 26)
+    goal = at + np.array((60, 4, 68.0))
     rng = np.random.default_rng(4)
     for k in range(5):
-        corners, faces = s.rock(rng, 17, (1.0, 0.9, 1.7), 0.9)
-        thing = kit.new_mesh("rock", corners @ _rotation(rng.uniform(-20, 20, 3)).T + goal + (17 + 4 * (k % 2), 8, 30 - 19 * k), faces, smooth=False)
+        corners, faces = s.rock(rng, 15, (1.0, 0.9, 1.6), 0.9)
+        thing = kit.new_mesh("rock", corners @ _rotation(rng.uniform(-20, 20, 3)).T + goal + (17 + 4 * (k % 2), 8, 24 - 17 * k), faces, smooth=False)
         thing.data.materials.append(s.charred(11, 0, 0.1, (0.040, 0.036, 0.034), (0.17, 0.15, 0.135)))
-    way = at - goal
-    way /= np.linalg.norm(way)
-    grip = frame(-way * 0.55 + np.array((-0.28, -0.35, 0.80)), (0.93, 0.1, -0.1))
-    head = goal + (3, -3, 2)
-    weapon(shapes.axe(), grip, head - grip @ np.array((11, 0, 44)), 1.0, bright=2.4, glow=lambda c: np.clip((c[:, 0] - 11) / 6, 0, 1) * 0.8)
-    foot = head - grip @ np.array((11, 0, 44)) + grip @ np.array((0.8, 0, -16))
+    grip, big = frame((0.42, -0.16, 0.86), (0.90, 0.05, -0.42)), 0.95
+    place = goal + (3, -3, 2) - grip @ np.array((11, 0, 44)) * big
+    weapon(shapes.axe(), grip, place, big, bright=2.7, glow=lambda c: np.clip((c[:, 0] - 11) / 6, 0, 1) * 0.8)
+    foot = place + grip @ np.array((0.8, 0, -14)) * big
+    way = (at - foot) / np.linalg.norm(at - foot)
     t = np.linspace(0, 1, 60)[:, None]
     line = foot + (at - foot) * t
+    side = np.cross(way, (0, 1.0, 0))
     for k in range(2):
-        a = 2 * np.pi * (7 * t[:, 0] + k / 2)
-        side, high = np.cross(way, (0, 1.0, 0)), np.array((0, 1.0, 0))
-        s.fuel_tube(line + 0.75 * (np.cos(a)[:, None] * side + np.sin(a)[:, None] * high), np.full(60, 0.62), back=0.45, line=0.9)
+        a = 2 * np.pi * (6 * t[:, 0] + k / 2)
+        s.fuel_tube(line + 0.85 * (np.cos(a)[:, None] * side + np.sin(a)[:, None] * (0, 1.0, 0)), np.full(60, 0.72), back=0.55, line=0.9)
     light(at + (4, -8, 6), 1.6e4, 3)
     light(goal + (-4, -10, 0), 3e4, 4)
     middle = (at + goal) / 2
-    s.lights(middle, 90, 0.7, key=1.15)
-    s.straight_view(124, middle + (-3, 0, 2))
+    s.lights(middle, 90, 0.7, key=1.35)
+    s.straight_view(104, middle + (0, 0, 1))
 
 
 # the fist -------------------------------------------------------------------------------------------------------------------------------------
@@ -257,23 +258,21 @@ def searing_hook():
 
 
 def blood_pyre():
-    """An open hand below on the left, and the thick bow of dark blood it has thrown, burning only along its edge."""
-    turn = _rotation((0, 0, 0))
-    things, grips = person("wide", turn)
+    """An open hand on the left, the thick bow of dark blood it has thrown, burning along its edge, and a tall fire where it lands."""
+    things, grips = person("wide", _rotation((0, 0, 0)))
     hand, at = grips["l"]
-    only_near(things, at + (-14, 0, -14), 26)
+    only_near(things, at + (-10, 0, -10), 24)
     rng = np.random.default_rng(3)
     t = np.linspace(0, 1, 70)
-    start = at + hand @ np.array((0, 0, 0)) + (1, -4, 4)
-    p = start + np.stack((6 + 66 * t, 0 * t - 2, 54 * t - 62 * t**2), 1)
-    wide = np.interp(t, (0, 0.12, 0.45, 0.8, 1), (1.4, 3.6, 6.4, 5.0, 1.2)) * (1 + 0.28 * noise(np.stack((t * 40, 0 * t, 0 * t), 1), 5, 3))
+    start = at + (3, -4, 5)
+    p = start + np.stack((4 + 60 * t, 0 * t - 2, 76 * t - 112 * t**2), 1)
+    wide = np.interp(t, (0, 0.12, 0.45, 0.8, 1), (1.6, 4.4, 7.4, 6.4, 4.0)) * (1 + 0.28 * noise(np.stack((t * 40, 0 * t, 0 * t), 1), 5, 3))
     corners, faces, _ = tube_mesh(p, wide, 28)
     corners = corners + 1.6 * noise(corners, 5.5, 8)[:, None] * (0.4, 0.4, 1)
     blood = wet_blood()
     kit.new_mesh("blood", corners, faces).data.materials.append(blood)
     for _ in range(9):
-        a = rng.uniform(0.15, 0.9)
-        i = int(a * 69)
+        i = int(rng.uniform(0.15, 0.9) * 69)
         way = np.array((rng.uniform(-0.2, 0.9), -0.3, rng.uniform(-1, 0.9)))
         end = p[i] + way / np.linalg.norm(way) * rng.uniform(9, 17)
         q = np.linspace(0, 1, 14)[:, None]
@@ -285,9 +284,16 @@ def blood_pyre():
     ways /= np.linalg.norm(ways, axis=1, keepdims=True)
     for k in range(many):
         drops(rng, p[i[k]], ways[k:k + 1], rng.uniform(0.3, 1.1, 1), rng.uniform(8, 20, 1), blood, 0.0)
-    s.fuel_tube(p + np.stack((0 * t, 0 * t - 1, wide * 0.95), 1), 0.55 + 0 * t, back=0.75, line=0.55)
-    s.lights(p[35], 80, 0.9, key=1.7)
-    s.straight_view(98, (start + p[-1]) / 2 + (-9, 0, 5))
+    s.fuel_tube(p + np.stack((0 * t, 0 * t - 1, wide * 0.95), 1), 0.6 + 0 * t, back=0.75, line=0.45)
+    # THE FIRE where it lands.
+    land = p[-1]
+    for x, high in ((-9, 16), (-3, 34), (4, 40), (10, 22)):
+        q = np.linspace(0, 1, 20)
+        s.fuel_tube(land + np.stack((x * (1 - 0.4 * q), 6 + 0 * q, -4 + high * q), 1), np.interp(q, (0, 0.5, 1), (5.5, 4.0, 1.0)), back=0.95)
+    s.fuel_tube(land + np.linspace(-1, 1, 12)[:, None] * (15, 0, 0) + (0, -3, -5), np.full(12, 2.2), back=0.8, front=0.8)
+    light(land + (0, -6, 8), 9e4, 6)
+    s.lights(p[35], 80, 1.0, key=1.9)
+    s.straight_view(98, (start[0] + 26, 0, start[2] + 2))
 
 
 def martyrs_ember():
@@ -298,7 +304,6 @@ def martyrs_ember():
     corners, faces = s.rock(rng, 6.2, (1.1, 0.8, 0.95))
     coal = kit.new_mesh("coal", corners + middle, faces, smooth=False)
     coal.data.materials.append(s.charred(4.2, 26, 0.16, (0.05, 0.02, 0.012), (0.3, 0.1, 0.05), None, 0.68))
-    s.fuel_tube(middle + np.linspace(-1, 1, 6)[:, None] * (4, 0, 1), np.full(6, 2.2), front=0.45)
     light(middle + (0, -9, 1), 7e4, 5)
     light(middle + (0, 6, 8), 3e4, 4)
     s.lights((0, 0, 135), 75, 0.35, key=0.55)
@@ -306,15 +311,17 @@ def martyrs_ember():
 
 
 def living_pyre():
-    """The whole body burns: arms wide, the head thrown back, flames to the picture's edge."""
-    things, _ = person("wide", _rotation((0, 0, 10)))
+    """The whole body burns: feet apart, arms low and wide, the head back; flames on every side to the picture's edge."""
+    things, _ = person("roars", _rotation((0, 0, 8)))
     for thing in things:
         c = s.as_it_is(thing)
-        up = np.clip((c[:, 2] - 20) / 80, 0.15, 1)
-        rough = noise(c, 14, 3)
-        s.known_there(thing, fuel_back=0.95 * up, fuel_front=0.55 * (rough > 0.25) * up, hot=np.clip(0.25 + 0.6 * rough, 0, 0.8))
-    s.lights((0, 0, 105), 130, 2.4, key=0.45)
-    s.straight_view(190, (0, 0, 106), -6)
+        rough = noise(c, 16, 3)
+        s.known_there(thing, fuel_back=np.full(len(c), 0.95), fuel_front=0.60 * (rough > 0.30), hot=np.clip(0.15 + 0.7 * rough, 0, 0.8))
+    for x in (-66, -44, 44, 66):
+        q = np.linspace(0, 1, 20)
+        s.fuel_tube(np.stack((x * (1 - 0.1 * q), 30 + 0 * q, 2 + (70 - 0.5 * abs(x)) * q), 1), np.full(20, 8.0), back=0.9)
+    s.lights((0, 0, 95), 130, 2.6, key=0.55)
+    s.straight_view(204, (0, 0, 99), -5)
 
 
 def cinder_rush():
@@ -328,7 +335,7 @@ def cinder_rush():
         side = np.interp(k, (0, 8), (-1, 1))
         p = np.stack((tip[0] - 132 * t, tip[1] + 0 * t - 6 * (1 - abs(side)), tip[2] + side * (10 * np.sqrt(t) + 66 * t) + 4 * np.sin(5 * t + k)), 1)
         outer = abs(side) > 0.8
-        s.fuel_tube(p, np.interp(t, (0, 0.2, 1), (3.0, 2.4, 0.3) if outer else (1.6, 0.9, 0.1)), back=0.75 if outer else 0.4, line=0.75 if outer else 0.18)
+        s.fuel_tube(p, np.interp(t, (0, 0.2, 1), (3.0, 2.4, 0.3) if outer else (1.6, 0.9, 0.1)), back=0.75 if outer else 0.4, line=0.75 if outer else 0.05)
     at = tip - np.stack((rng.uniform(-8, 120, 240), rng.normal(0, 14, 240), rng.normal(0, 26, 240)), 1)
     s.flakes(at, rng.uniform(0.5, 2.0, 240), s.light_itself((1.0, 0.17, 0.014), 6), 6)
     light(tip + (-12, -22, 0), 2.6e5, 10)
@@ -347,7 +354,7 @@ def molten_cleave():
     def hot(x, y, border):
         d = bow(x, y)
         t = np.clip((x + 78) / 130, 0, 1) * (x < 46)
-        wide = 5.2 * t**0.6 + 0.2
+        wide = 7.5 * t**0.6 + 0.2
         return np.clip(1.25 - d / np.maximum(wide, 0.1), 0, 1) * (t > 0) * (0.6 + 0.4 * t)
     x, y = s.grid((-120, -80), (120, 130), 0.7)
     rng = np.random.default_rng(6)
@@ -361,49 +368,52 @@ def molten_cleave():
     turn = frame((0.36, 0.86, 0.36), (0.93, -0.36, 0.05))
     weapon(shapes.greataxe(), turn, end - turn @ np.array((8, 0, 88)), 1.0, bright=2.2, glow=lambda c: edge_of_the_greataxe(c, broad=5) * (c[:, 0] < 0) * 0.95)
     hotter = s.light_itself((1.0, 0.30, 0.05), 11)
-    many = 26
-    a = rng.uniform(150, 215, many)
+    many = 15
+    a = rng.uniform(140, 200, many)
     ways = np.stack((np.cos(np.radians(a)), np.sin(np.radians(a)) - 0.3, rng.uniform(0.15, 0.7, many)), 1)
-    drops(rng, end + (-20, -8, 0), ways, rng.uniform(0.5, 1.9, many), rng.uniform(4, 52, many), hotter, 0.004)
+    drops(rng, end + (-20, -8, 0), ways, rng.uniform(0.4, 1.3, many), rng.uniform(8, 60, many), hotter, 0.004)
     light((20, -30, 16), 6e4, 8)
     s.lights((0, 0, 0), 120, 0.4, key=1.35)
     kit.camera((0, -165, 150), (4, -2, 4), 36)
 
 
 def emberhurl():
-    """The greataxe spins flat, seen from above as a wheel; a thin burning way leads to it."""
-    fields = shapes.greataxe()
-    middle = np.array((9.0, 0, 9.0))
-    a = np.radians(128)
-    turn = frame((np.cos(a), 0.0, np.sin(a)), (-np.sin(a), 0, np.cos(a)))
-    weapon(fields, turn, middle - turn @ np.array((0, 0, 34)) * 0.62, 0.62, bright=2.2, glow=lambda c: edge_of_the_greataxe(c) * 0.9)
-    for start in (128, 308):
-        for k, reach in enumerate((40, 33, 25)):
-            arc(middle + (0, 5, 0), reach * (1.0 if start == 128 else 0.96), start - 128 + 12 * k, start - 6, (0.15, 1.5 - 0.35 * k), flat=(1, 0, 1), back=0.62 - 0.12 * k, line=0.55 - 0.18 * k)
-    t = np.linspace(0, 1, 30)[:, None]
-    begin = np.array((-52.0, 8, -52.0))
-    for k in (-1, 0, 1):
-        off = np.array((1, 0, -1.0)) * 5.5 * k
-        s.fuel_tube(begin + off + (middle - begin - off * 0.4) * t * 0.62, np.interp(t[:, 0], (0, 1), (0.3, 0.9)), back=0.4, line=0.35)
-    s.lights((0, 0, 0), 75, 0.5, key=1.3)
-    s.straight_view(98)
+    """The greataxe spins flat through the air, a thin burning ring round it; under it the way it came burns on dark stone."""
+    big, high = 0.80, 34.0
+    middle = np.array((8.0, 0, high))
+    a = np.radians(148)
+    turn = frame((np.cos(a), np.sin(a), 0.06), (-np.sin(a), np.cos(a), 0))
+    weapon(shapes.greataxe(), turn, middle - turn @ np.array((0, 0, 36)) * big, big, bright=2.6, glow=lambda c: edge_of_the_greataxe(c) * 0.9)
+    for start in (148, 328):
+        for k, reach in enumerate((52, 45)):
+            arc(middle, reach, start - 150 + 25 * k, start - 14, (0.1, 1.5 - 0.5 * k), flat=(1, 1, 0), back=0.7 - 0.2 * k, line=0.45 - 0.15 * k)
+
+    def hot(x, y, border):
+        d = np.abs(y + 4 - 0.55 * x - 4 * noise(np.stack((x, y, 0 * x), -1), 20, 5))
+        return np.clip(1.3 - d / 5.5, 0, 1) * (x < 20) * np.clip(0.8 + 0.5 * noise(np.stack((x, y, 0 * x), -1), 6, 4), 0, 1)
+    stone_floor((0, 0), (110, 95), 0, 23, 0.6, hot, 0.7, 20.0)
+    t = np.linspace(0, 1, 40)
+    s.fuel_tube(np.stack((-95 + 100 * t, -4 + 0.55 * (-95 + 100 * t), 1 + 0 * t), 1), np.full(40, 2.0), back=0.75, front=0.3)
+    light((-40, -30, 14), 6e4, 8)
+    s.lights((0, 0, 20), 110, 0.45, key=1.45)
+    kit.camera((0, -205, 165), (2, 2, 22), 32)
 
 
 def burning_wrath():
-    """The greataxe held across the chest under a hood thrown back a little; dark red fire and smoke break out of both shoulders."""
+    """The greataxe held across the chest under a hood; dark red fire and smoke break out of both shoulders and the iron."""
     things, grips = person("across", _rotation((0, 0, -4)))
     a, b = grips["r"][1], grips["l"][1]
     way = (b - a) / np.linalg.norm(b - a)
     turn = frame(way, (way[2], -0.35, -way[0]))
-    weapon(shapes.greataxe(), turn, a - way * 34 + np.array((0, -1.5, 0)), 0.86, bright=2.2, glow=lambda c: edge_of_the_greataxe(c) * 0.7)
+    weapon(shapes.greataxe(), turn, a - way * 8 + np.array((0, -1.5, 0)), 0.86, bright=2.4, glow=lambda c: edge_of_the_greataxe(c) * 0.7, fuel=lambda c: (0.9 * (c[:, 2] > 60), 0.3 * edge_of_the_greataxe(c)))
     for side in (-1, 1):
         t = np.linspace(-1, 1, 14)[:, None]
-        s.fuel_tube(np.array((side * 21.0, 6, 150)) + t * (8 * side, 0, -3.0), np.full(14, 5.0), back=1.0)
+        s.fuel_tube(np.array((side * 21.0, 6, 150)) + t * (8 * side, 0, -3.0), np.full(14, 6.0), back=1.0)
     s.fuel_tube(np.linspace(-1, 1, 14)[:, None] * (20, 0, 0) + (0, 14, 142), np.full(14, 4.0), back=0.8)
     for x in (-34, 34):
         light((x, 18, 168), 1.5e5, 8, BLOOD_RED)
-    s.lights((0, 0, 145), 95, 0.8, key=1.05)
-    s.straight_view(120, (2, 0, 146), -5)
+    s.lights((0, 0, 145), 95, 0.8, key=1.2)
+    s.straight_view(136, (9, 0, 146), -5)
 
 
 def pyroclasm():
@@ -431,33 +441,33 @@ def pyroclasm():
 
 
 def infernal_plunge():
-    """Someone comes down, the axe over the head, in a trail of fire; below, the floor breaks open."""
-    lift = np.array((-6.0, 0, 62))
-    things, grips = person("overhead", _rotation((0, 0, 58)) @ _rotation((12, 0, 0)), lift)
-    a, b = grips["r"][1], grips["l"][1]
-    way = np.array((-0.55, 0.05, 0.62))
-    turn = frame(way, (0.62, 0.35, 0.55))
-    weapon(shapes.greataxe(), turn, (a + b) / 2 - way / np.linalg.norm(way) * 22, 0.92, bright=2.4, glow=lambda c: edge_of_the_greataxe(c) * 0.9)
+    """Someone comes down, the axe drawn back over the head, in a trail of fire; below, the floor breaks open."""
+    lift = np.array((8.0, 0, 26))
+    things, grips = person("overhead", _rotation((0, 0, 58)) @ _rotation((14, 0, 0)), lift)
+    hands = (grips["r"][1] + grips["l"][1]) / 2
+    way = np.array((-0.86, 0.10, 0.36))
+    turn = frame(way, (0.36, -0.15, 0.86))
+    weapon(shapes.greataxe(), turn, hands - turn[:, 2] * 12, 0.92, bright=2.8, glow=lambda c: edge_of_the_greataxe(c) * 0.9, fuel=lambda c: (0.9 * (c[:, 2] > 60), 0 * c[:, 0]))
     for k in range(5):
         t = np.linspace(0, 1, 30)
-        off = (k - 2) * 13.0
-        s.fuel_tube(np.stack((-4 + off * (1 - 0.3 * t) + 8 * np.sin(2 * t + k) * t, 16 + 0 * t, 120 + 10 * abs(k - 2) * -1 + 150 * t), 1), np.interp(t, (0, 0.4, 1), (5.5, 4.0, 0.5)), back=0.85 if k in (1, 2, 3) else 0.6)
+        off = (k - 2) * 12.0
+        s.fuel_tube(np.stack((8 + off * (1 - 0.2 * t) + 6 * np.sin(2 * t + k) * t, 20 + 0 * t, 60 + 14 * abs(k - 2) + 230 * t), 1), np.interp(t, (0, 0.3, 1), (2.0, 7.0, 6.0)), back=0.95)
     foot = np.array((14.0, -10.0))
 
     def hot(x, y, border):
         r = np.hypot(x - foot[0], (y - foot[1]) * 1.3)
-        return np.clip(1.15 - border / (0.6 + 7.0 * np.exp(-r / 26)), 0, 1) * np.exp(-r / 62) * 1.25
-    stone_floor((14, 0), (150, 90), 0, 8, 1.0, hot, 0.9, 26.0)
+        return np.clip(1.15 - border / (0.6 + 8.0 * np.exp(-r / 26)), 0, 1) * np.exp(-r / 60) * 1.25
+    stone_floor((14, 0), (160, 95), 0, 8, 1.0, hot, 0.9, 26.0)
     rng = np.random.default_rng(2)
-    for _ in range(16):
+    for _ in range(14):
         an = rng.uniform(0, 2 * np.pi)
-        r = rng.uniform(18, 66)
-        corners, faces = s.rock(rng, rng.uniform(3, 9), (1.2, 1.0, 0.7))
-        thing = kit.new_mesh("rock", corners @ _rotation(rng.uniform(0, 360, 3)).T + (foot[0] + r * np.cos(an), foot[1] + 0.6 * r * np.sin(an), rng.uniform(4, 34)), faces, smooth=False)
+        r = rng.uniform(26, 78)
+        corners, faces = s.rock(rng, rng.uniform(4, 10), (1.2, 1.0, 0.7))
+        thing = kit.new_mesh("rock", corners @ _rotation(rng.uniform(0, 360, 3)).T + (foot[0] + r * np.cos(an), foot[1] + 0.6 * r * np.sin(an), rng.uniform(4, 30)), faces, smooth=False)
         thing.data.materials.append(s.charred(9, 0, 0.1, (0.05, 0.044, 0.04), (0.2, 0.175, 0.16)))
-    light((foot[0], foot[1] - 14, 22), 5e5, 14)
-    s.lights((0, 0, 130), 220, 0.7, key=1.25)
-    s.straight_view(275, (4, 0, 118), 13)
+    light((foot[0], foot[1] - 14, 22), 4e5, 14)
+    s.lights((0, 0, 130), 220, 1.0, key=1.6)
+    s.straight_view(286, (0, 0, 131), 11)
 
 
 # the basic attacks: quieter than any skill ----------------------------------------------------------------------------------------------------
@@ -494,29 +504,31 @@ def basic_warhammer():
 
 
 def basic_axe():
-    """The axe at the end of a chop, a short thick arc behind it, sparks that fall."""
-    a = np.radians(-22)
+    """The axe at the end of a chop, a short thick arc of fire above its blade, sparks that fall."""
+    a = np.radians(-20)
     way = np.array((np.cos(a), -0.15, np.sin(a)))
-    turn = frame(way, (np.sin(a), 0.25, -np.cos(a)))
-    weapon(shapes.axe(), turn, np.array((-31.0, 0, 9)), 1.0, bright=2.4)
-    arc(np.array((-31.0, 3, 9)), 58, 34, -14, (0.3, 2.6), back=0.55, line=0.22)
-    s.lights((0, 0, 0), 65, 0.4, key=1.45)
+    middle = np.array((-31.0, 0, 6))
+    weapon(shapes.axe(), frame(way, (np.sin(a), 0.25, -np.cos(a))), middle, 1.0, bright=2.6)
+    for reach, wide in ((42, 1.9), (47, 2.6), (52, 1.7)):
+        arc(middle + (0, 4, 0), reach, 52, -12, (0.2, wide), back=0.65, line=0.16)
+    s.lights((0, 0, 0), 65, 0.4, key=1.6)
     s.straight_view(78, (-1, 0, 0))
 
 
 def basic_fist():
-    """A straight punch that comes at us, a small hard flash at the knuckles."""
-    things, grips = person("hooks", _rotation((0, 0, 30)))
+    """A straight punch from the side, a small hard flash at the knuckles."""
+    things, grips = person("hooks", _rotation((0, 0, 58)))
     at = grips["r"][1]
-    only_near(things, at + (0, 14, 0), 34)
-    knuckles = at + np.array((3.5, -9.0, 1.0))
-    for k, a in enumerate(np.radians((12, 74, 141, 197, 258, 318))):
+    only_near(things, at + (-14, 0, 0), 26)
+    knuckles = at + np.array((8.0, -3.0, 0.5))
+    rng = np.random.default_rng(4)
+    for a in np.radians((-78, -46, -12, 24, 55, 88)):
         way = np.array((np.cos(a), 0, np.sin(a)))
         t = np.linspace(0, 1, 8)[:, None]
-        s.fuel_tube(knuckles + way * (3 + (7 + 3 * (k % 2)) * t), np.interp(t[:, 0], (0, 1), (0.5, 0.05)), line=1.3, front=0.3)
-    light(knuckles + (0, -4, 0), 1.6e4, 2, (1.0, 0.62, 0.35))
-    s.lights(at, 50, 0.4, key=1.4)
-    s.straight_view(54, at + (-1, 0, 0))
+        s.fuel_tube(knuckles + way * (1 + rng.uniform(4, 9.5) * t), np.interp(t[:, 0], (0, 1), (0.75, 0.05)), line=1.0, front=0.3)
+    light(knuckles + (3, -4, 0), 1.4e4, 2, (1.0, 0.62, 0.35))
+    s.lights(at, 50, 0.4, key=1.5)
+    s.straight_view(56, at + (-6, 0, 1))
 
 
 def basic_greataxe():
