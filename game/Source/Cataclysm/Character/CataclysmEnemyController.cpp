@@ -563,6 +563,27 @@ void ACataclysmEnemyController::NoteDamage(const AActor* Struck, AActor* DealtBy
 	}
 }
 
+void ACataclysmEnemyController::TellOfItsMakersNotice(const APawn* Maker, const ACataclysmCharacterBase* Brought)
+{
+	// NOT ASKED WHETHER THE MAKER LIVES: a body that gets up again is told what it knew when it fell.
+	const ACataclysmEnemyController* Its = Maker ? Cast<ACataclysmEnemyController>(Maker->GetController()) : nullptr;
+	ACataclysmEnemyController* Brain = Brought ? Cast<ACataclysmEnemyController>(Brought->GetController()) : nullptr;
+	if (!Its || !Brain || !Brain->KeepsWhomItNoticed())
+	{
+		return;
+	}
+	// THE TARGET FIRST, because a boss of an arena remembers nobody: it sees everyone.
+	AActor* Whom = Its->CurrentTarget.Get();
+	if (!Whom && Its->HasNoticedSomebody())
+	{
+		Whom = Its->NoticedLast.Get();
+	}
+	if (Cast<ACataclysmCharacterBase>(Whom) && UCataclysmTargeting::IsHostileTo(Whom, Brought))
+	{
+		Brain->Notice(Whom, /*bByItself=*/false);
+	}
+}
+
 bool ACataclysmEnemyController::CannotLook(const ACataclysmCharacterBase& Driven)
 {
 	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(&Driven);

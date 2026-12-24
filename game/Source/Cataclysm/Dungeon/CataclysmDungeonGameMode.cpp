@@ -5702,6 +5702,7 @@ int32 ACataclysmDungeonGameMode::RaiseTheFallenNear(ACataclysmEnemyCharacter* Ra
 					* ACataclysmLichCharacter::RaisedHealthShare);
 		}
 		FloorEnemies.Add(Risen);
+		ACataclysmEnemyController::TellOfItsMakersNotice(Raiser, Risen);
 		++Raised;
 		UE_LOG(LogCataclysm, Log, TEXT("Raise the Fallen: %s raised a %s at %.0f%% health"),
 			   Raiser ? *Raiser->GetName() : TEXT("nobody"), CataclysmDungeonCreatureName(Dead.Kind),
@@ -7033,6 +7034,7 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	GiveTheRisenTheBosssFigures(*Risen, Boss, /*bFullHealth=*/true);
 	CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Risen));
 	GraveRisen.Add(Risen);
+	ACataclysmEnemyController::TellOfItsMakersNotice(&Boss, Risen);
 	// AND IT CLIMBS OUT, from below the height it was raised at, doing nothing hostile until it stands (slice 3c, G6).
 	// RAISED BY WHAT ITS RUNG ADDED TO ITS HALF HEIGHT: `Where` stands a creature of the class's own size, and the
 	// Herald rung makes it 1.728 times that, which would otherwise leave its lower part in the ground when it stands.
@@ -16929,6 +16931,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::PlaceACommonBeside(const AC
 	if (Placed)
 	{
 		FloorEnemies.Add(Placed);
+		ACataclysmEnemyController::TellOfItsMakersNotice(&Living, Placed);
 	}
 	return Placed;
 }
@@ -26968,6 +26971,7 @@ void ACataclysmDungeonGameMode::NoteDeathForUndyingWill(const FCataclysmDeathNot
 	}
 	UCataclysmEnemyModifiers::MakeUndyingWillRisen(Risen);
 	FloorEnemies.Add(Risen);
+	ACataclysmEnemyController::TellOfItsMakersNotice(Fallen, Risen);
 
 	UE_LOG(LogCataclysm, Log, TEXT("Undying Will: %s (%s) rose again at rung %d with %.0f%% health and %.0f%% increased damage"),
 		   *Fallen->GetName(), CataclysmDungeonCreatureName(Kind), Fallen->RarityStep,
@@ -27007,6 +27011,7 @@ void ACataclysmDungeonGameMode::NoteDeathForHaunting(const FCataclysmDeathNotice
 	}
 	UCataclysmEnemyModifiers::MakeSpectralCopy(Copy);
 	FloorEnemies.Add(Copy);
+	ACataclysmEnemyController::TellOfItsMakersNotice(Fallen, Copy);
 
 	UE_LOG(LogCataclysm, Log, TEXT("Haunting: %s (%s) left a spectral copy at %.0f%% health"),
 		   *Fallen->GetName(), CataclysmDungeonCreatureName(Kind),
@@ -27068,6 +27073,7 @@ void ACataclysmDungeonGameMode::NoteDeathForDeadRising(
 	}
 	Risen->bRisenFromTheDead = true;
 	FloorEnemies.Add(Risen);
+	ACataclysmEnemyController::TellOfItsMakersNotice(Fallen, Risen);
 	++DeadRisingRisen;
 
 	UE_LOG(LogCataclysm, Log,
@@ -31032,6 +31038,7 @@ void ACataclysmDungeonGameMode::StepRoyalGuard(ACataclysmPlayerCharacter* Player
 			}
 
 			FloorEnemies.Add(Called);
+			ACataclysmEnemyController::TellOfItsMakersNotice(Creature, Called);
 			++Arrived;
 		}
 

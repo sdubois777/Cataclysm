@@ -864,6 +864,13 @@ public:
 	static void NoteDamage(const AActor* Struck, AActor* DealtBy);
 
 	/**
+	 * What an enemy brings into the fight -- raises, calls, splits off, or leaves behind when it dies -- knows at once whom
+	 * that enemy goes after or noticed last, wherever they stand, and forgets by the ordinary rule. Nothing when the maker
+	 * had noticed nobody. The coordinating session, 2026-12-24 (issue #3188). Told where each is made, once it has its side.
+	 */
+	static void TellOfItsMakersNotice(const APawn* Maker, const ACataclysmCharacterBase* Brought);
+
+	/**
 	 * Whom it noticed within the last `ForgetsAfterSeconds` and may still choose, or null: not one that has died, has
 	 * vanished or is hostile no longer. `ChooseTarget` answers this when nothing hostile is within its notice distance.
 	 */

@@ -17,6 +17,9 @@ all round, 5 seconds out of sight. The first half, being hit and the call, was b
 - **An enemy that Madness holds notices all round**, because Madness is "attacks anything nearby".
 - **The Psyker's three bodies and the eyes the Watcher drops notice all round**, as the bosses do whose fight they are: they stand or lie where they were put
   and never walk to look. With the cone alone a body that had landed facing away never cast, and an eye never burned a lane.
+- **What an enemy brings into the fight knows at once whom that enemy has noticed** (the coordinating session, the same day): what a Lich raises, a
+  Gatekeeper calls or the Grave Gatekeeper's graves give up, a Royal Guard, a Void Twin's second half, and the body that Undying Will, Haunting or Dead Rising
+  leaves. It then forgets as every enemy does. Where a rule and no enemy brings it (Divine Resurgence, a portal), it faces the player within its notice.
 - **What arrives during play faces the player**: reinforcements, a portal's creatures, what rises from a grave, the Gatekeeper's imps (which face as it does).
 - **A boss notices its whole room only where there is one**: a boss's room of its own, or a floor that is one open space. Elsewhere it has its own distance.
 - **A soldier of War is alerted by what its squadmate SEES**, in the squadmate's cone, as the call is.

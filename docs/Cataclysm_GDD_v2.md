@@ -6819,6 +6819,7 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **An ordinary enemy that has noticed nobody sees in a cone.** The cone is 120° wide, centred on the way the enemy faces, and reaches as far as its notice distance. A wall between the enemy and a target blocks it. The enemy also notices anything hostile within 3 metres of it, whichever way it faces.
 - **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
 - **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
+- **What an enemy raises, calls, splits off or leaves behind when it dies knows at once whom that enemy has noticed**, and forgets them as every enemy does. What belongs to a boss, as a Psyker's three bodies and a Watcher's dropped eyes do, notices to every side as the boss does.
 - **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
 - **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had, through walls too.
 - **What the ruling left open, decided by the coordinating session on 2026-12-23:**
