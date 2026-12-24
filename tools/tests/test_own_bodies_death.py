@@ -47,8 +47,8 @@ def test_a_servant_has_its_six(servant, clips):
 
 
 @pytest.mark.parametrize("name", dead.CLIPS)
-def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
-    frames = dead.CLIPS[name]["seconds"] * 30
+def test_a_clip_ends_on_one_of_its_sixty_pictures_a_second(name):
+    frames = dead.CLIPS[name]["seconds"] * 60
     assert frames == pytest.approx(round(frames), abs=1e-6)
 
 
@@ -105,17 +105,53 @@ def test_what_is_not_a_walk_goes_out_from_the_stance_and_back_to_it(servant):
 
 
 @pytest.mark.parametrize("servant", sorted(dead.HEIGHTS))
-def test_a_flinch_is_short_and_moves_the_skull_and_an_arm_but_neither_hips_nor_legs(servant):
+def test_a_flinch_throws_head_and_shoulders_aside_and_leaves_hips_and_legs(servant):
     """The game lays it over the trunk alone (`UCataclysmMinionBodyComponent::FlinchesFromBone`), so what moves below it would never be seen."""
-    name = f"AS_{servant}_Flinches"
-    assert dead.CLIPS[name]["seconds"] == pytest.approx(0.2)
-    first, struck = (dead.pose(BASE, PARENTS, name, second) for second in (0.0, 0.06))
-    big = dead.HEIGHTS[servant] / 180.0
-    # 1.2 PIXELS A CENTIMETRE from the game's camera.
-    assert dead.far(first["head"][0], struck["head"][0]) * big > 6.0
-    assert max(dead.far(first[f"hand_{side}"][0], struck[f"hand_{side}"][0]) for side in "lr") * big > 8.0
+    name, big = f"AS_{servant}_Flinches", dead.HEIGHTS[servant] / 180.0
+    assert dead.CLIPS[name]["seconds"] == pytest.approx(0.25)
+    first, struck, held, later = (dead.pose(BASE, PARENTS, name, second) for second in (0.0, 0.06, 0.10, 0.115))
+
+    def went(bone):
+        return [big * one for one in own.less(struck[bone][0], first[bone][0])]
+
+    def shoulders(at):
+        across = own.less(at["upperarm_l"][0], at["upperarm_r"][0])
+        return math.degrees(math.atan2(across[1], across[0]))
+
+    low, high = (32.0, 38.0) if servant == "BoneReaper" else (22.0, 28.0)
+    assert low <= own.size(went("head")) <= high
+    assert abs(went("head")[0]) > 2.0 * abs(went("head")[1]), "it goes back more than aside"
+    assert dead.far(struck["head"][0], held["head"][0]) < 0.05
+    assert 25.0 <= abs(shoulders(struck) - shoulders(first)) <= 31.0
+    # THE FAR SHOULDER is the one on the side the head goes to.
+    aside, other = ("l", "r") if went("head")[0] > 0.0 else ("r", "l")
+    assert went(f"upperarm_{aside}")[2] < -5.0 < 2.0 < went(f"upperarm_{other}")[2]
+    # ON ALL FOUR THAT ARM IS THE FREE ONE, or the one with the stone, and it comes after.
+    assert dead.far(struck[f"hand_{aside}"][0], later[f"hand_{aside}"][0]) * big > 14.0
     for bone in ("pelvis", *(f"{part}_{side}" for part in ("thigh", "calf", "foot", "ball") for side in "lr")):
         assert dead.far(first[bone][0], struck[bone][0]) < 0.05, bone
+
+
+@pytest.mark.parametrize("servant", sorted(dead.HEIGHTS))
+def test_no_arm_jumps_in_a_flinch(servant):
+    """AN ELBOW MAY LIE ON EITHER SIDE OF ITS LINE, and a hand that holds a thing goes over from one to the other at once. The game lays the turnings over a walk, and what the
+    hand holds goes with them: the Bone Reaper's scythe jumped by a third of a right angle between two pictures (seen in a drawing of 2026-12-24)."""
+    pictures = [own.local(dead.pose(BASE, PARENTS, f"AS_{servant}_Flinches", frame / 60.0), PARENTS) for frame in range(16)]
+    for bone in (f"{part}_{side}" for part in ("upperarm", "lowerarm", "hand") for side in "lr"):
+        for frame, (was, now) in enumerate(zip(pictures, pictures[1:], strict=False)):
+            turns = math.degrees(2.0 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(was[bone][1], now[bone][1], strict=True))))))
+            assert turns < (22.0 if frame < 7 else 10.5), f"{bone} at {frame / 60.0:.2f}: {turns:.0f} degrees"
+
+
+def test_the_mages_staff_stands_still_while_he_is_shaken_and_his_hand_stays_on_it():
+    def grip(at, bone):
+        return own.add(at[bone][0], own.turned(at[bone][1], dead.STAFF_GRIP))
+
+    first = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Flinches", 0.0)
+    for frame in range(16):
+        at = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Flinches", frame / 60.0)
+        assert dead.far(at[dead.WEAPON_BONE][0], first[dead.WEAPON_BONE][0]) < 0.05
+        assert dead.far(grip(at, "hand_r"), grip(at, dead.WEAPON_BONE)) < 1.0
 
 
 @pytest.mark.parametrize("name", WALKS)

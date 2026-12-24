@@ -684,10 +684,13 @@ CLIPS = {
     "AS_BarrowGuard_FallsApart": {"body": "BarrowGuard", "seconds": 2.0, "strike": None, "pieces": GUARD_PIECES, "stands": GUARD, "falls_with": 1700.0,
                                   "sinks_from": 1.5, "sinks_by": 55.0},
     # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
-    "AS_BarrowGuard_Flinches": {"body": "BarrowGuard", "seconds": 0.2, "strike": None, "keys": [
+    # HEAD AND TRUNK GO ASIDE, across the line of the blow: back along it, nobody sees them move from the game's camera. The far shoulder drops; what the arms carry comes 0.05 s later.
+    "AS_BarrowGuard_Flinches": {"body": "BarrowGuard", "seconds": 0.25, "strike": None, "keys": [
         {"at": 0.0, **GUARD},
-        {"at": 0.06, "chest_turn": -8.0, "lean": 5.0, "chest_side": 7.0, "nod": 20.0, "head_side": -12.0, "shrug": 16.0, "sword_hand": (-22.0, 2.0, -42.0)},
-        {"at": 0.2, **GUARD},
+        {"at": 0.06, "chest_turn": 4.0, "lean": 18.0, "chest_side": 20.0, "head_turn": 14.0, "nod": -10.0, "head_side": 30.0, "shrug": -10.0, "sword_hand": (-14.0, 4.0, -46.0), "shield_elbow": GUARD["shield_elbow"], "stone": GUARD["stone"], "crown": GUARD["crown"]},
+        {"at": 0.10, "chest_turn": 4.0, "lean": 18.0, "chest_side": 20.0, "head_turn": 14.0, "nod": -10.0, "head_side": 30.0, "shrug": -10.0, "sword_hand": (-26.0, 10.0, -42.0)},
+        {"at": 0.115, "shield_elbow": (0.62, 0.42, -0.66), "stone": (0.62, 0.8, 0.1), "crown": (0.22, -0.06, 1.0)},
+        {"at": 0.25, **GUARD},
     ]},
     # THE HUSK
     # It gets up off the ground from lying. It lies flat just under the floor: one claw comes out and hooks into it, then the other, the body comes up between
@@ -747,10 +750,12 @@ CLIPS = {
     # It falls forward on its face, and skin and bone lie flat there.
     "AS_Husk_FallsApart": {"body": "Husk", "seconds": 2.0, "strike": None, "pieces": HUSK_PIECES, "stands": HUSK, "falls_with": 1900.0, "sinks_from": 1.5, "sinks_by": 72.0},
     # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
-    "AS_Husk_Flinches": {"body": "Husk", "seconds": 0.2, "strike": None, "keys": [
+    "AS_Husk_Flinches": {"body": "Husk", "seconds": 0.25, "strike": None, "keys": [
         {"at": 0.0, **HUSK},
-        {"at": 0.06, "chest_turn": -10.0, "lean": 20.0, "chest_side": -9.0, "nod": 16.0, "head_side": -6.0, "claw_l": (22.0, 26.0, -38.0), "claw_r": (-24.0, 30.0, -36.0), "shrug_l": 16.0, "shrug_r": 20.0},
-        {"at": 0.2, **HUSK},
+        {"at": 0.06, "chest_turn": -14.0, "lean": 34.0, "chest_side": -26.0, "head_turn": -20.0, "nod": -22.0, "head_side": -20.0, "claw_l": (12.0, 16.0, -49.0), "claw_r": (-3.0, 30.0, -45.0), "shrug_l": 6.0, "shrug_r": -14.0},
+        {"at": 0.10, "chest_turn": -14.0, "lean": 34.0, "chest_side": -26.0, "head_turn": -20.0, "nod": -22.0, "head_side": -20.0, "shrug_l": 6.0, "shrug_r": -14.0},
+        {"at": 0.115, "claw_l": (-2.0, 34.0, -38.0), "claw_r": (-26.0, 22.0, -42.0)},
+        {"at": 0.25, **HUSK},
     ]},
     # /THE HUSK
     # THE MAGE
@@ -804,10 +809,12 @@ CLIPS = {
     ]},
     "AS_SkeletalMage_FallsApart": {"body": "SkeletalMage", "seconds": 2.0, "strike": None, "pieces": MAGE_PIECES, "stands": MAGE, "falls_with": 1700.0, "sinks_from": 1.5, "sinks_by": 64.0},
     # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
-    "AS_SkeletalMage_Flinches": {"body": "SkeletalMage", "seconds": 0.2, "strike": None, "keys": [
+    "AS_SkeletalMage_Flinches": {"body": "SkeletalMage", "seconds": 0.25, "strike": None, "keys": [
         {"at": 0.0, **MAGE},
-        {"at": 0.06, "chest_turn": 8.0, "lean": 11.0, "chest_side": 4.0, "nod": 26.0, "head_side": -10.0, "claw_l": (24.0, 24.0, -36.0), "shrug_l": 18.0, "shrug_r": 22.0},
-        {"at": 0.2, **MAGE},
+        {"at": 0.06, "chest_turn": 18.0, "lean": 24.0, "chest_side": 15.0, "head_turn": 30.0, "nod": -6.0, "head_side": 32.0, "claw_l": (6.0, 24.0, -44.0), "shrug_l": -8.0, "shrug_r": 14.0},
+        {"at": 0.10, "chest_turn": 18.0, "lean": 24.0, "chest_side": 15.0, "head_turn": 30.0, "nod": -6.0, "head_side": 32.0, "shrug_l": -8.0, "shrug_r": 14.0},
+        {"at": 0.115, "claw_l": (30.0, 14.0, -40.0)},
+        {"at": 0.25, **MAGE},
     ]},
     # /THE MAGE
     # THE REAPER
@@ -871,10 +878,13 @@ CLIPS = {
     ]},
     "AS_BoneReaper_FallsApart": {"body": "BoneReaper", "seconds": 2.3, "strike": None, "pieces": REAPER_PIECES, "stands": REAPER, "falls_with": 1400.0, "sinks_from": 1.8, "sinks_by": 64.0},
     # A BLOW SHAKES IT. The game takes from here only how the trunk, the skull and the arms move away from the first moment, and lays that over whatever the servant does.
-    "AS_BoneReaper_Flinches": {"body": "BoneReaper", "seconds": 0.2, "strike": None, "keys": [
+    # THE SCYTHE SWINGS ROUND WITH HIS TRUNK. Held where it was, his elbow went over to its other side, and in the game the whole scythe jumped.
+    "AS_BoneReaper_Flinches": {"body": "BoneReaper", "seconds": 0.25, "strike": None, "keys": [
         {"at": 0.0, **REAPER},
-        {"at": 0.06, "chest_turn": -4.0, "lean": 42.0, "chest_side": 6.0, "nod": 44.0, "head_turn": 0.0, "head_side": 12.0, "claw_l": (18.0, 24.0, -44.0), "grip": (28.5, 3.2, 70.0), "shrug_l": 16.0, "shrug_r": 6.0},
-        {"at": 0.2, **REAPER},
+        {"at": 0.06, "chest_turn": 10.0, "lean": 50.0, "chest_side": 12.0, "head_turn": 26.0, "nod": 14.0, "head_side": 26.0, "claw_l": (2.0, 22.0, -49.0), "sweep": -144.0, "grip": (27.0, -4.0, 70.0), "shrug_l": -14.0, "shrug_r": 4.0},
+        {"at": 0.10, "chest_turn": 10.0, "lean": 50.0, "chest_side": 12.0, "head_turn": 26.0, "nod": 14.0, "head_side": 26.0, "sweep": -144.0, "grip": (27.0, -4.0, 70.0), "shrug_l": -14.0, "shrug_r": 4.0},
+        {"at": 0.115, "claw_l": (28.0, 12.0, -44.0)},
+        {"at": 0.25, **REAPER},
     ]},
     # /THE REAPER
 }
