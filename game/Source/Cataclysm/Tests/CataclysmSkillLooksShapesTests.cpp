@@ -3612,6 +3612,18 @@ bool FCataclysmLooksTetherRoomTest::RunTest(const FString&)
 	TestFalse(TEXT("ended by something else, it counts as drawn no more"), Line->IsDrawn());
 	Line->DrawItself();
 	TestTrue(TEXT("**AND IS DRAWN AGAIN**"), Signs.Lasting.Num() == 2 && Line->IsDrawn());
+
+	// THE SAME TWO BOUND ONCE MORE, the other way round: one chain is seen between them, until that line has gone.
+	ACataclysmTether* const Second = ACataclysmTether::Bind(Scene.User.Character, {Line->Second.Get(), Line->First.Get()}, 500.0f, 20.0f, 50.0f, Tether);
+	if (!TestNotNull(TEXT("set-up: they are bound again"), Second))
+	{
+		return false;
+	}
+	Second->DrawItself();
+	TestTrue(TEXT("**TWO BOUND TWICE HAVE ONE CHAIN**"), Signs.Lasting.Num() == 2 && !Second->IsDrawn());
+	Line->Destroy();
+	Second->DrawItself();
+	TestTrue(TEXT("**WHICH STAYS WHEN THE FIRST LINE ENDS**"), Signs.Lasting.Num() == 3 && Second->IsDrawn());
 	return true;
 }
 

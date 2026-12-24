@@ -17,6 +17,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 
 ACataclysmTether::ACataclysmTether()
@@ -224,11 +225,26 @@ void ACataclysmTether::DrawItself()
 	{
 		Drawn.Follow(From, To, Taut);
 	}
-	else
+	else if (!IsDrawnByAnother())
 	{
 		// TWO THAT STAND IN ONE PLACE HAVE NO LINE YET, nor has one while as many are seen as may be: asked again in the next frame.
 		Drawn.Begin(*User, LooksAs, LooksDamageType, From, To, Taut);
 	}
+}
+
+bool ACataclysmTether::IsDrawnByAnother() const
+{
+	// ONE CHAIN FOR TWO THAT ARE BOUND TWICE. Tether binds those nearest its user, so a user who stands still binds the same ones with each use,
+	// and the second chain would lie on the first. When that one ends, this one is drawn in the next frame.
+	for (TActorIterator<ACataclysmTether> Other(GetWorld()); Other; ++Other)
+	{
+		if (*Other != this && Other->LooksAs == LooksAs && Other->IsDrawn()
+			&& ((Other->First == First && Other->Second == Second) || (Other->First == Second && Other->Second == First)))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 float ACataclysmTether::Tautness() const
