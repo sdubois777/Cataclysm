@@ -216,6 +216,13 @@ def test_the_capsule_half_height_is_the_one_ruled():
     assert constant("SentinelCapsuleHalfHeight") == pytest.approx(98.1, abs=0.05)
 
 
+def test_it_notices_two_metres_beyond_what_it_can_shoot():
+    """The Succubus's margin: it notices at 10 metres and shoots 8. A walker that noticed only as far as it shoots would walk in
+    from nowhere, so it notices a player beyond its range and walks in to fire (the owner's "Walk everywhere", 2026-11-27). THAT
+    GROUPS STAND FURTHER APART THAN IT NOTICES is checked in `CataclysmFloorPopulationTests.cpp`."""
+    assert constant("SentinelNoticeRadiusCm") == pytest.approx(constant("SiegeBoltRangeCm") + 200.0)
+
+
 # --------------------------------------------------------------------------
 # Siege Bolt, the telegraphed basic attack
 # --------------------------------------------------------------------------

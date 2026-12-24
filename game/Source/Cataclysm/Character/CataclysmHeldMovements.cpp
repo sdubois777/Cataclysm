@@ -19,7 +19,7 @@ bool FCataclysmHeldMovements::Show(const ACataclysmCharacterBase& Creature, UAni
 		if (Now != EHeld::Stunned)
 		{
 			Now = EHeld::Stunned;
-			Begins(Stun, Stunned);
+			Begins(Stun, Stunned, 0.0f);
 		}
 		return true;
 	}
@@ -34,16 +34,19 @@ bool FCataclysmHeldMovements::Show(const ACataclysmCharacterBase& Creature, UAni
 		}
 	}
 	const float GettingUp = GetUp ? GetUp->GetPlayLength() : 0.0f;
-	if (Now == EHeld::Not || Now == EHeld::Stunned || (Now == EHeld::GetsUp && Left > GettingUp + 0.1f))
+	const float Falling = Fall ? Fall->GetPlayLength() : 0.0f;
+	if (Now == EHeld::Not || Now == EHeld::Stunned || (Now == EHeld::GetsUp && Left > WasLeft + 0.01f))
 	{
-		// AND ONCE MORE IF IT IS KEPT DOWN while it gets up.
+		// AND ONCE MORE IF IT IS KNOCKED DOWN AGAIN while it gets up. ITS SHARE OF A TIME TOO SHORT FOR BOTH.
 		Now = EHeld::Down;
-		Begins(Fall, Down);
+		Begins(Fall, Down, Falling * FMath::Min(1.0f, Left / FMath::Max(Falling + GettingUp, UE_KINDA_SMALL_NUMBER)));
 	}
 	else if (Now == EHeld::Down && !bOnceStillPlays && Left > 0.0f && Left <= GettingUp)
 	{
+		// ALL THAT IS LEFT and no more, so that it stands when it may act again.
 		Now = EHeld::GetsUp;
-		Begins(GetUp, StandsWith);
+		Begins(GetUp, StandsWith, Left);
 	}
+	WasLeft = Left;
 	return true;
 }

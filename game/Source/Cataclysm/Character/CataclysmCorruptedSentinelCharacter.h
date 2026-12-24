@@ -506,6 +506,14 @@ public:
 	static constexpr float WarningDiesSeconds = 0.8f;
 	static constexpr float WarningGoesBackSeconds = 0.2f;
 
+	/**
+	 * THE DEATH IN WHICH ITS BARREL BURSTS, by its place in `DeathAnimationNames`: this long after it began the barrel bursts, the
+	 * light stands in it and runs back down the tail over the second. The burst itself is an effect of its own.
+	 */
+	static constexpr int32 BackfiresDeath = 1;
+	static constexpr float BurstsAfterSeconds = 0.55f;
+	static constexpr float BurstRunsBackSeconds = 0.85f;
+
 	/** Puts the light where it belongs now. Asked every frame while it loads and until the light is gone. PUBLIC FOR TESTS. */
 	void ShowTheWarning();
 
@@ -559,8 +567,11 @@ public:
 	TObjectPtr<class ACataclysmProjectile> LastShotFired;
 
 private:
-	/** Plays one clip once at the pace it was made for and records it. Returns how long it will take. */
-	float PlayOneShot(class UAnimSequence* Animation);
+	/**
+	 * Plays one clip once and records it: at the pace it was made for, or faster when it is longer than `WithinSeconds`, which is
+	 * nought for no limit. Returns how long it will take.
+	 */
+	float PlayOneShot(class UAnimSequence* Animation, float WithinSeconds = 0.0f);
 
 	/** Shows it stunned or knocked down. True while it is, and then nothing else says what loops. */
 	bool ShowItHeld();
@@ -586,5 +597,7 @@ private:
 	double ShellLeftAt = -1.0;
 	double WarningStoppedAt = -1.0;
 	float WarningIs = 0.0f;
+	/** When the barrel of a dying one bursts, in world seconds, or before nought. */
+	double BarrelBurstsAt = -1.0;
 	FTimerHandle WarningAfterDeath;
 };

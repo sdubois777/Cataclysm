@@ -11,11 +11,15 @@
 #include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
+#include "Save/CataclysmSaveApply.h"
+#include "Save/CataclysmSaveGather.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -108,6 +112,76 @@ bool FCataclysmImpBodiesInTurnTest::RunTest(const FString&)
 			TestTrue(FString::Printf(TEXT("**%s OF BODY %d IS THE ONE FOR ITS ARM**"), Clip ? *Clip->GetName() : TEXT("nothing"), Body + 1),
 					 Clip && Clip->GetName().EndsWith(Arm));
 		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpBodiesAfterALoadTest,
+	"Cataclysm.ImpBodies.ALoadGivesAnImpAndAVoidlingTheBodyTheyWore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmImpBodiesAfterALoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpBodiesTest;
+	// THE VOIDLING WEARS ITS OWN BODIES ONLY WITH THIS SWITCH, until the owner has judged them.
+	IConsoleVariable* const OwnBodies = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.OwnBodies"));
+	if (!TestNotNull(TEXT("the switch for the bodies of our own"), OwnBodies))
+	{
+		return false;
+	}
+	const int32 WasSet = OwnBodies->GetInt();
+	OwnBodies->SetWithCurrentPriority(1);
+	ON_SCOPE_EXIT { OwnBodies->SetWithCurrentPriority(WasSet); };
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const TSubclassOf<ACataclysmEnemyCharacter> Kinds[] = {ACataclysmImpCharacter::StaticClass(), ACataclysmVoidlingCharacter::StaticClass()};
+	for (const TSubclassOf<ACataclysmEnemyCharacter>& Kind : Kinds)
+	{
+		TArray<FCataclysmSavedCreature> Records;
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			ACataclysmEnemyCharacter* const Made =
+				World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector(300.0f * Index, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+			if (!TestNotNull(TEXT("set-up: one of them"), Made)
+				|| !TestTrue(TEXT("set-up: it has chosen a body"), Made->WhichBody != INDEX_NONE))
+			{
+				return false;
+			}
+			Made->SetHealth(100.0f);
+			Records.Add(FCataclysmSaveGather::CreatureFrom(*Made));
+			TestEqual(TEXT("the save says which"), Records.Last().WhichBody, Made->WhichBody);
+		}
+		TestTrue(TEXT("CONTROL: three made in a row wear three bodies"),
+				 Records[0].WhichBody != Records[1].WhichBody && Records[1].WhichBody != Records[2].WhichBody);
+		// THE LAST FIRST, so that counting on would give each another one.
+		for (int32 Index = 2; Index >= 0; --Index)
+		{
+			const ACataclysmEnemyCharacter* const Back = FCataclysmSaveApply::CreatureInto(*World, Records[Index]);
+			if (!TestNotNull(TEXT("set-up: it is back"), Back))
+			{
+				return false;
+			}
+			TestEqual(FString::Printf(TEXT("**%s %d WEARS THE BODY IT WORE**"), *Kind->GetName(), Index + 1), Back->WhichBody,
+					  Records[Index].WhichBody);
+			const ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Back);
+			if (Imp && Imp->GetMesh() && Imp->GetMesh()->GetSkeletalMeshAsset())
+			{
+				TestEqual(TEXT("and is seen in it"), Imp->GetMesh()->GetSkeletalMeshAsset()->GetPathName(),
+						  FCataclysmImpBodies::MeshPath(Records[Index].WhichBody));
+			}
+		}
+		// A SAVE WRITTEN BEFORE IT SAID WHICH.
+		FCataclysmSavedCreature Older = Records[0];
+		Older.WhichBody = FCataclysmSavedCreature().WhichBody;
+		const ACataclysmEnemyCharacter* const FromOlder = FCataclysmSaveApply::CreatureInto(*World, Older);
+		TestTrue(TEXT("**ONE OF AN OLDER SAVE IS GIVEN A BODY AS A NEW ONE IS**"), FromOlder && FromOlder->WhichBody >= 0);
 	}
 	return true;
 }

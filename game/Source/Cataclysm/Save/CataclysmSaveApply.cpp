@@ -287,6 +287,14 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// overlapping would silently thin out a restored floor.
 	Parameters.SpawnCollisionHandlingOverride =
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// WHICH OF ITS KIND'S BODIES IT WORE, before it is dressed, which it is as it is made.
+	Parameters.CustomPreSpawnInitialization = [Which = Saved.WhichBody](AActor* Made)
+	{
+		if (ACataclysmEnemyCharacter* const Its = Cast<ACataclysmEnemyCharacter>(Made))
+		{
+			Its->WhichBody = Which;
+		}
+	};
 
 	ACataclysmEnemyCharacter* Creature = World.SpawnActor<ACataclysmEnemyCharacter>(
 		Class, Saved.Location, FRotator(0.0f, Saved.Yaw, 0.0f), Parameters);
@@ -689,6 +697,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	}
 	const float Now = World.GetTimeSeconds();
 
+	// THE BODY IT WORE, before it is dressed, which it is with the next tick. A file without the number holds the order it was chosen by.
+	Minion->BodyNumber = FMath::Max<int64>(0, Saved.BodyNumber > 0 ? Saved.BodyNumber : Saved.SpawnOrder);
 	Minion->SetActorRotation(Saved.Rotation);
 	Minion->SetActorScale3D(Saved.Scale);
 	Minion->TypeTags = TagsNamed(Saved.TypeTags);

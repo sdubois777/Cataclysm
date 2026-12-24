@@ -2554,6 +2554,7 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// only, like every spawn, so a plain counter is enough.
 	static int64 NextSpawnOrder = 0;
 	Minion->SpawnOrder = ++NextSpawnOrder;
+	Minion->BodyNumber = Minion->SpawnOrder;
 
 	// WHEN IT CAME UNDER COMMAND, for A Second Self's "held longest". Issue #1515.
 	Minion->CommandedSinceSeconds = World->GetTimeSeconds();

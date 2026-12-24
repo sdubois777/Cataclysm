@@ -30,9 +30,12 @@ out of the ground" from the beginning; in the game they stood there at once and 
   centimetres out in front, the tail about 160 behind. A second shape for the head was refused as more than the matter needs.
 - **Both shots are seen to leave the mouth of its gun** and draw in to their own line within the first metres. They begin, fly and strike where they did.
 - **While the mortar loads, the light in its cracks climbs from the belly into the barrel**, over the 1.26 seconds of the wind-up, and is gone within 0.85
-  seconds of the shell; if it is stunned, silenced or killed first, within 0.2. The circle on the ground is the warning, as before; this says which one fires.
+  seconds of the shell; if it is stunned, knocked down or killed first, within 0.2. The circle on the ground is the warning, as before; this says which one fires.
 - **What is stopped is seen to stop**: a shot broken off does not go on as a movement, and one that walks away after its shell walks at once.
-- **It is stunned on its knees and falls when it is knocked down**, by the same code as the Imp (`FCataclysmHeldMovements`).
+- **It is stunned on its knees and falls when it is knocked down**, by the same code as the Imp (`FCataclysmHeldMovements`). Held down for less time than
+  falling and getting up take, 1.5 seconds here, it does both faster, and stands when it may act again.
+- **In one of its three deaths the barrel bursts**, 0.55 seconds after it began: the light runs from there back down the tail within 0.85. THE BURST ITSELF, an
+  effect at the mouth of the gun, is not in this change; it comes with the effects of the enemies' attacks.
 
 ---
 
@@ -49,7 +52,9 @@ them by the coordinating session.
 - **The player's own imp takes 0.9 seconds to climb out, 0.6 when a rule raises it**, and the rule of the entry below holds for it: it strikes first when it
   stands, and lives as much longer. The entry below left imps out because they did not rise then.
 - **What holds an Imp is seen**: it kneels while it is stunned, falls and lies while it is knocked down, and stands up in the last 0.45 seconds of that, so
-  that it stands when it may act again.
+  that it stands when it may act again. In a knockdown shorter than falling and getting up it does both faster.
+- **A load gives each creature the body it wore**, the Imp, the Voidling and those of the player's own that have several. The saves hold it as one more
+  number; an older save loads, and its Imps are given bodies as new ones are.
 - **Its health bar hangs over the body**, which is 1.1 metres high, and not over the capsule of 1.76 metres.
 
 ---

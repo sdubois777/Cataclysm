@@ -242,10 +242,10 @@ bool ACataclysmImpCharacter::ShowItHeld()
 	}
 	const bool bWas = Held.IsShown();
 	const bool bIs = Held.Show(*this, IdleAnimation, IsPlayingAOneShot(),
-		[this](UAnimSequence* Once, UAnimSequence* Loop)
+		[this](UAnimSequence* Once, UAnimSequence* Loop, float WithinSeconds)
 		{
 			UCataclysmCreatureAnimInstance::PlayLoop(GetMesh(), Loop, /*bLooping=*/true);
-			PlayOneShot(Once);
+			PlayOneShot(Once, WithinSeconds);
 			CurrentLoopingAnimation = Loop;
 		});
 	if (bWas && !bIs)
@@ -350,16 +350,16 @@ float ACataclysmImpCharacter::PlayOneShot(UAnimSequence* Animation,
 	// stretching a short clip across a long window was tried and read as slow
 	// motion. A clip shorter than its window holds its last pose instead.
 	//
-	// NOTHING HERE NEEDS IT TODAY. A swipe is 0.8 seconds inside an 0.9 second
-	// interval, so the rate is 1. This exists so that replacing a clip cannot
-	// silently start a movement the creature does not finish.
+	// NO SWIPE NEEDS IT TODAY: one is 0.8 seconds inside an 0.9 second interval,
+	// so the rate is 1. Falling and getting up again within a short knockdown do
+	// (`FCataclysmHeldMovements`).
 	const float Hold = HoldSeconds > 0.0f ? HoldSeconds : Length;
 	const float Rate = FMath::Clamp(FMath::Max(1.0f, Length / Hold),
 									MinimumPlayRate, MaximumPlayRate);
 
-	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`: a swipe blends over the idle or the jog,
-	// and a hit reaction, which is an additive clip, is added to it. Issue #2976. Without the art there is no instance
-	// and no clip, and nothing plays.
+	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, where it blends over the wait or the run. Issue
+	// #2976. A hit reaction is a movement of the whole body as a swipe is, and takes the loop's place while it plays. Without the
+	// art there is no instance and no clip, and nothing plays.
 	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
 	if (Seconds <= 0.0f)
 	{
@@ -404,8 +404,8 @@ void ACataclysmImpCharacter::NameItsHitReactions(int32 ForBody)
 
 void ACataclysmImpCharacter::ChooseItsBody(int32 Which)
 {
-	Body = FCataclysmImpBodies::BodyFor(Which);
-	NameItsHitReactions(Body);
+	WhichBody = FCataclysmImpBodies::BodyFor(Which);
+	NameItsHitReactions(WhichBody);
 }
 
 void ACataclysmImpCharacter::LoadItsClips()
@@ -413,7 +413,7 @@ void ACataclysmImpCharacter::LoadItsClips()
 	const auto Load = [this](const TCHAR* Movement)
 	{
 		return Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(FCataclysmImpBodies::ClipFolder,
-															 *FCataclysmImpBodies::ClipName(Movement, Body))).TryLoad());
+															 *FCataclysmImpBodies::ClipName(Movement, WhichBody))).TryLoad());
 	};
 	IdleAnimation = Load(TEXT("Wait"));
 	JogAnimation = Load(TEXT("Run"));
@@ -468,12 +468,9 @@ void ACataclysmImpCharacter::HandleDeath()
 
 bool ACataclysmImpCharacter::ResolveBody(bool bIncludeAnimation)
 {
-	// EACH IMP THE NEXT OF THE TEN, so that a pack is ten different ones.
-	if (Body == INDEX_NONE)
-	{
-		static int32 Number = 0;
-		ChooseItsBody(Number++);
-	}
+	// EACH IMP THE NEXT OF THE TEN, so that a pack is ten different ones. One that has its body, after a load too, keeps it.
+	static int32 Number = 0;
+	ChooseItsBody(WhichBody == INDEX_NONE ? Number++ : WhichBody);
 
 	USkeletalMeshComponent* MeshComponent = GetMesh();
 	if (!MeshComponent)
@@ -481,7 +478,7 @@ bool ACataclysmImpCharacter::ResolveBody(bool bIncludeAnimation)
 		return false;
 	}
 
-	const FString Path = FCataclysmImpBodies::MeshPath(Body);
+	const FString Path = FCataclysmImpBodies::MeshPath(WhichBody);
 	USkeletalMesh* const Worn = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(*Path));
 	if (!Worn)
 	{

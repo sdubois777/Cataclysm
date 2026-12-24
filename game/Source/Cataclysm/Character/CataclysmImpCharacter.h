@@ -363,7 +363,7 @@ public:
 	void ClawOutOfTheGround(double FloorZ);
 
 	/** Which of the ten it wears, or `INDEX_NONE` before one was chosen. */
-	int32 GetBody() const { return Body; }
+	int32 GetBody() const { return WhichBody; }
 
 	/** Standing and walking, once loaded. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -465,7 +465,6 @@ private:
 	UPROPERTY(Transient)
 	FCataclysmHeldMovements Held;
 
-	int32 Body = INDEX_NONE;
 	/** Whether that body is on. */
 	bool bDressed = false;
 

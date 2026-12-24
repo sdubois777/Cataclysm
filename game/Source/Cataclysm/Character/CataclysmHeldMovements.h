@@ -10,7 +10,8 @@ class UAnimSequence;
 
 /**
  * What a creature shows while it is held. STUNNED: it goes down once and stays there. KNOCKED DOWN: it falls once, lies, and
- * gets up as that ends, so that it stands when the rule lets it act again. For creatures whose movements were made with these five.
+ * gets up as that ends, so that it stands when the rule lets it act again; held for less time than both take, it does both
+ * faster. For creatures whose movements were made with these five.
  */
 USTRUCT()
 struct FCataclysmHeldMovements
@@ -31,8 +32,11 @@ struct FCataclysmHeldMovements
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> GetUp;
 
-	/** Plays the first once and lets the second lie ready under it as the loop, so that nothing else is seen as the first ends. */
-	using FBegins = TFunctionRef<void(UAnimSequence* Once, UAnimSequence* Loop)>;
+	/**
+	 * Plays the first once, faster when it is longer than `WithinSeconds`, which is nought for no limit, and lets the second lie
+	 * ready under it as the loop, so that nothing else is seen as the first ends.
+	 */
+	using FBegins = TFunctionRef<void(UAnimSequence* Once, UAnimSequence* Loop, float WithinSeconds)>;
 
 	/**
 	 * Asked every frame by the creature itself. `StandsWith` is the loop it gets up into, `bOnceStillPlays` whether the last thing
@@ -54,4 +58,6 @@ private:
 		GetsUp,
 	};
 	EHeld Now = EHeld::Not;
+	/** For how long it was still knocked down at the last call. More of it now: it was knocked down again. */
+	float WasLeft = 0.0f;
 };

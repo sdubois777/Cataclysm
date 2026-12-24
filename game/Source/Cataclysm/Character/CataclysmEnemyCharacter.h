@@ -2015,6 +2015,12 @@ public:
 	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
 	float LowestHealthNotedForFeedingDark = 100.0f;
 
+	/**
+	 * WHICH OF ITS KIND'S BODIES IT WEARS, counted from 0; `INDEX_NONE` for a kind with one body and until one was chosen. Chosen
+	 * once: it is saved, and a load gives it back before the creature is dressed (`FCataclysmSaveApply::CreatureInto`).
+	 */
+	int32 WhichBody = INDEX_NONE;
+
 	/** The share Ground Down or the Siphon takes off both speeds right now, the
 	 *  larger of the two, 0 to 100. */
 	float GroundDownPercentNow() const;

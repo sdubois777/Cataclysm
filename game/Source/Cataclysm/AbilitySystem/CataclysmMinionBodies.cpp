@@ -375,8 +375,9 @@ const FCataclysmMinionBody* FCataclysmMinionBodies::For(const ACataclysmMinion& 
 		SkillRow = Minion.SkillTrapOwnRow.RowName;
 	}
 	const TArray<const FCataclysmMinionBody*> Fit = FindAll(SkillRow, Minion.TypeName, DamageTypeInside(Minion));
-	// EACH THE NEXT, by its place among all minions, so that one keeps its body however often it is asked for.
-	return Fit.IsEmpty() ? nullptr : Fit[Minion.SpawnOrder % Fit.Num()];
+	// EACH THE NEXT, by its place among all minions as it was first made, so that one keeps its body however often it is asked for
+	// and after a load.
+	return Fit.IsEmpty() ? nullptr : Fit[Minion.BodyNumber % Fit.Num()];
 }
 
 FName FCataclysmMinionBodies::DamageTypeInside(const ACataclysmMinion& Minion)

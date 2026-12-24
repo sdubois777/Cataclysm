@@ -225,6 +225,12 @@ public:
 	int64 SpawnOrder = 0;
 
 	/**
+	 * What chooses among several bodies that fit it alike (`FCataclysmMinionBodies::For`): its `SpawnOrder` when it was FIRST made.
+	 * A load makes it anew with another order and gives it this number back, so that it wears the body it wore.
+	 */
+	int64 BodyNumber = 0;
+
+	/**
 	 * World time this one rose from a cursed enemy's death, or a negative number
 	 * if it never did. Issue #1479: the Ritualist's starting node raises "a
 	 * lesser imp that fights for you" and the status line says "Risen" over it

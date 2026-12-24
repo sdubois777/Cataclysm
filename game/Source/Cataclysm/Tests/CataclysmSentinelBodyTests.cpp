@@ -358,4 +358,114 @@ bool FCataclysmSentinelBodyHeldTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelBodyShortKnockdownTest,
+	"Cataclysm.SentinelBody.KnockedDownForLessTimeThanItNeedsItDoesBothFasterAndStandsWhenItMayAct",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSentinelBodyShortKnockdownTest::RunTest(const FString&)
+{
+	using namespace CataclysmSentinelBodyTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	Sentinel_t* const Other = SpawnSentinel(World, FVector(0.0, 3000.0, 0.0));
+	if (!TestNotNull(TEXT("who knocks it down"), Other)
+		|| SkippedWithoutFiles(*this, Other, TEXT("whether it stands in time after a short knockdown was not checked.")))
+	{
+		return true;
+	}
+	constexpr float Step = 0.02f;
+	for (const float Held : {1.0f, 0.5f})
+	{
+		// A NEW ONE EACH TIME, so that nothing is left of the last.
+		Sentinel_t* const Sentinel = SpawnSentinel(World, FVector(Held * 2000.0f, 0.0, 0.0));
+		if (!TestNotNull(TEXT("a Sentinel"), Sentinel)
+			|| !TestTrue(TEXT("set-up: it is knocked down"),
+						 UCataclysmSkillEffects::ApplyKnockdown(Other, Sentinel, Held, 0.0f, /*bKnockdownIsDesigned=*/true)))
+		{
+			return false;
+		}
+		const auto Played = [Sentinel]() { return Sentinel->LastPlayedAnimation ? Sentinel->LastPlayedAnimation->GetName() : FString(); };
+		Sentinel->UpdateLoopingAnimation();
+		TestEqual(TEXT("it falls"), Played(), FString(TEXT("Sentinel_Fall")));
+		float Down = 0.0f;
+		float RoseAfter = -1.0f;
+		while (UCataclysmSkillEffects::IsKnockedDown(Sentinel) && Down < 3.0f)
+		{
+			CataclysmTestWorld::RunClock(World, Step, Step);
+			Down += Step;
+			Sentinel->UpdateLoopingAnimation();
+			if (RoseAfter < 0.0f && Played() == TEXT("Sentinel_GetUp"))
+			{
+				RoseAfter = Down;
+			}
+		}
+		TestEqual(TEXT("set-up: it was held that long"), Down, Held, 0.05f);
+		// FALLING TAKES 0.6 S AND GETTING UP 0.9, so two fifths of a time too short for both.
+		TestEqual(FString::Printf(TEXT("**HELD FOR %.1f S IT GETS UP AFTER ITS SHARE OF THEM**"), Held), RoseAfter, Held * 0.4f, 0.05f);
+		TestTrue(TEXT("**AND IS UP WHEN IT MAY ACT AGAIN**"),
+				 Sentinel->OneShotEndsAtSeconds <= static_cast<float>(World->GetTimeSeconds()) + Step + UE_KINDA_SMALL_NUMBER);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSentinelBodyBurstTest,
+	"Cataclysm.SentinelBody.AsItsBarrelBurstsTheLightRunsBackDownTheTailAndInNoOtherDeath",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSentinelBodyBurstTest::RunTest(const FString&)
+{
+	using namespace CataclysmSentinelBodyTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	for (const bool bBursts : {true, false})
+	{
+		Sentinel_t* const Sentinel = SpawnSentinel(World, FVector(bBursts ? 0.0 : 2000.0, 0.0, 0.0));
+		if (!TestNotNull(TEXT("a Sentinel"), Sentinel)
+			|| SkippedWithoutFiles(*this, Sentinel, TEXT("whether its light runs back as its barrel bursts was not checked.")))
+		{
+			return true;
+		}
+		if (!TestTrue(TEXT("set-up: the death in which it bursts is the second"),
+					  Sentinel->DeathAnimations.IsValidIndex(Sentinel_t::BackfiresDeath)
+						  && Sentinel->DeathAnimations[Sentinel_t::BackfiresDeath]
+						  && Sentinel->DeathAnimations[Sentinel_t::BackfiresDeath]->GetName().EndsWith(TEXT("Death_Backfires"))))
+		{
+			return false;
+		}
+		// WHICHEVER IS DRAWN IS THE ONE THIS IS ABOUT.
+		for (int32 Index = 0; Index < Sentinel->DeathAnimations.Num(); ++Index)
+		{
+			if (bBursts)
+			{
+				Sentinel->DeathAnimations[Index] = Sentinel->DeathAnimations[Sentinel_t::BackfiresDeath];
+			}
+			else if (Index == Sentinel_t::BackfiresDeath)
+			{
+				Sentinel->DeathAnimations[Index] = nullptr;
+			}
+		}
+		Sentinel->SetHealth(0.0f);
+		Sentinel->HandleDeath();
+		const auto Warning = [Sentinel]() { return Says(Sentinel, Sentinel_t::WarningNumber); };
+		const float Lit = bBursts ? 1.0f : 0.0f;
+		CataclysmTestWorld::RunClock(World, 0.5f, 0.02f);
+		TestEqual(TEXT("before the burst no light runs"), Warning(), 0.0f, 0.001f);
+		CataclysmTestWorld::RunClock(World, 0.1f, 0.02f);
+		TestEqual(TEXT("**IT STANDS IN THE BARREL AS THAT BURSTS**, and in no other death"), Warning(), Lit * 0.94f, 0.05f);
+		CataclysmTestWorld::RunClock(World, 0.4f, 0.02f);
+		TestEqual(TEXT("**THEN IT RUNS BACK**"), Warning(), Lit * 0.47f, 0.05f);
+		CataclysmTestWorld::RunClock(World, 0.5f, 0.02f);
+		TestEqual(TEXT("**AND IS GONE**"), Warning(), 0.0f, 0.001f);
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

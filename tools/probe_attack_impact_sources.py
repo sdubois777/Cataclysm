@@ -36,36 +36,18 @@ import unreal
 #: `PrimaryAttack_RA_Fast`, and it lists one clip each for three creatures that
 #: alternate between several.
 #:
-#: THIRTEEN CLIPS FOR SEVEN CREATURES. The Imp draws from five, the Corrupted
-#: Sentinel alternates two, and the Abyssal Warden swings left and right. Each
+#: SIX CLIPS FOR FIVE CREATURES; the Abyssal Warden swings left and right. Each
 #: has its own damage moment and none of them can be assumed to match another.
+#: THE IMP AND THE CORRUPTED SENTINEL ARE NOT HERE. Until 2026-12-23 they wore an
+#: art pack's clips, five and two of them, which this probe read on 2026-08-21.
+#: Their own movements were made for the moment at which the blow falls or the
+#: shot leaves, so there is nothing to look for in them.
 CLIPS = [
     # (creature, clip path, the C++ constant that names it)
     ("Brute",
      "/Game/ParagonRampage/Characters/Heroes/Rampage/Animations/"
      "Attack_Biped_Melee_A",
      "ACataclysmBruteCharacter::AttackAnimationPath"),
-
-    ("Imp",
-     "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee/"
-     "Attack_A_SetA",
-     "ACataclysmImpCharacter::AttackAnimationNames[0]"),
-    ("Imp",
-     "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee/"
-     "Attack_B_SetA",
-     "ACataclysmImpCharacter::AttackAnimationNames[1]"),
-    ("Imp",
-     "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee/"
-     "Attack_C_SetA",
-     "ACataclysmImpCharacter::AttackAnimationNames[2]"),
-    ("Imp",
-     "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee/"
-     "Attack_D_SetA",
-     "ACataclysmImpCharacter::AttackAnimationNames[3]"),
-    ("Imp",
-     "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee/"
-     "Attack_E_SetA",
-     "ACataclysmImpCharacter::AttackAnimationNames[4]"),
 
     ("Hellhound",
      "/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations/"
@@ -80,15 +62,6 @@ CLIPS = [
      "/Game/ParagonGrux/Characters/Heroes/Grux/Animations/"
      "PrimaryAttack_RA_Fast",
      "ACataclysmAbyssalWardenCharacter::RightSwingAnimationPath"),
-
-    ("Corrupted Sentinel",
-     "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Siege/"
-     "Fire_Planted",
-     "ACataclysmCorruptedSentinelCharacter::FireAnimationNames[0]"),
-    ("Corrupted Sentinel",
-     "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Siege/"
-     "Fire_Planted_B",
-     "ACataclysmCorruptedSentinelCharacter::FireAnimationNames[1]"),
 
     ("Succubus",
      "/Game/ParagonCountess/Characters/Heroes/Countess/Animations/"

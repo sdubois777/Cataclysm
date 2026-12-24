@@ -121,7 +121,7 @@ ACataclysmCorruptedSentinelCharacter::ACataclysmCorruptedSentinelCharacter()
 	// ITS "MELEE REACH" IS ITS SHOT'S RANGE, AND THAT IS NOT A MISUSE.
 	// `ACataclysmEnemyController::Think` treats the reach as the distance at
 	// which the creature stops walking and starts attacking, and for a creature
-	// that shoots 14 metres and cannot walk at all, that distance is 14 metres.
+	// that shoots 14 metres that distance is 14 metres.
 	// `ATTACK_REACH['Corrupted Sentinel']` in the model is 14.0 for the same
 	// reason: it is the basic attack's own range.
 	MeleeReachCm = SiegeBoltRangeCm;
@@ -136,12 +136,9 @@ ACataclysmCorruptedSentinelCharacter::ACataclysmCorruptedSentinelCharacter()
 	GetCapsuleComponent()->InitCapsuleSize(SentinelCapsuleRadius,
 										   SentinelCapsuleHalfHeight);
 
-	// ZERO, AND IT IS THE ONLY ZERO IN THE ROSTER. An enemy that does not set
-	// this moves at Unreal's default 600 cm/s, which would turn a turret into a
-	// slow melee creature and remove the one thing it is for. It still TURNS,
-	// which is what lets a rooted creature track a player who circles it.
-	// A SENTINEL THE PLAYER HAS TAKEN IS GIVEN ITS COMMANDER'S PACE, by
-	// `RefreshWalkSpeed`, and this figure is what it goes back to. Issue #2793.
+	// STATED, BECAUSE AN ENEMY THAT STATES NONE MOVES AT UNREAL'S DEFAULT 600 CM/S. It walks toward a player it has noticed and
+	// stands to fire. A SENTINEL THE PLAYER HAS TAKEN IS GIVEN ITS COMMANDER'S PACE, by `RefreshWalkSpeed`, and this figure is what
+	// it goes back to. Issue #2793.
 	GetCharacterMovement()->MaxWalkSpeed = DesignedWalkSpeedCmPerSecond;
 	GetCharacterMovement()->RotationRate =
 		FRotator(0.0f, DesignedTurnRateDegreesPerSecond, 0.0f);
@@ -391,11 +388,28 @@ void ACataclysmCorruptedSentinelCharacter::ShowTheWarning()
 {
 	const UWorld* const World = GetWorld();
 	USkeletalMeshComponent* const Figure = GetMesh();
-	if (WarningBeganAt < 0.0 || !World || !Figure)
+	if (!World || !Figure)
 	{
 		return;
 	}
 	const double Now = World->GetTimeSeconds();
+	if (BarrelBurstsAt >= 0.0 && Now >= BarrelBurstsAt)
+	{
+		// ITS BARREL HAS BURST: the light runs from there back down the tail, whatever it did before.
+		const float Is = FMath::Clamp(1.0f - static_cast<float>(Now - BarrelBurstsAt) / BurstRunsBackSeconds, 0.0f, 1.0f);
+		FCataclysmMinionBodies::TellTheMaterials(*Figure, WarningNumber, Is);
+		FCataclysmMinionBodies::TellTheMaterials(*Figure, WarningLeftNumber, 1.0f);
+		if (Is <= 0.0f)
+		{
+			BarrelBurstsAt = WarningBeganAt = -1.0;
+			GetWorldTimerManager().ClearTimer(WarningAfterDeath);
+		}
+		return;
+	}
+	if (WarningBeganAt < 0.0)
+	{
+		return;
+	}
 	float Left = 1.0f;
 	bool bOver = false;
 	if (ShellLeftAt >= 0.0)
@@ -411,7 +425,7 @@ void ACataclysmCorruptedSentinelCharacter::ShowTheWarning()
 	}
 	else
 	{
-		// STUNNED, SILENCED OR DEAD BEFORE THE SHOT: the light goes back the way it came, from wherever it was.
+		// STUNNED, KNOCKED DOWN OR KILLED BEFORE THE SHOT: the light goes back the way it came, from wherever it was.
 		if (WarningStoppedAt < 0.0)
 		{
 			WarningStoppedAt = Now;
@@ -429,7 +443,10 @@ void ACataclysmCorruptedSentinelCharacter::ShowTheWarning()
 	{
 		WarningBeganAt = ShellLeftAt = WarningStoppedAt = -1.0;
 		WarningIs = 0.0f;
-		GetWorldTimerManager().ClearTimer(WarningAfterDeath);
+		if (BarrelBurstsAt < 0.0)
+		{
+			GetWorldTimerManager().ClearTimer(WarningAfterDeath);
+		}
 	}
 }
 
@@ -444,7 +461,11 @@ void ACataclysmCorruptedSentinelCharacter::HandleDeath()
 	{
 		FCataclysmMinionBodies::ItsGlowGoesOut(*GetMesh(), DiedWith->GetPlayLength());
 	}
-	if (WarningBeganAt >= 0.0)
+	if (DiedWith && DeathAnimations.IsValidIndex(BackfiresDeath) && DiedWith == DeathAnimations[BackfiresDeath])
+	{
+		BarrelBurstsAt = GetWorld()->GetTimeSeconds() + BurstsAfterSeconds;
+	}
+	if (WarningBeganAt >= 0.0 || BarrelBurstsAt >= 0.0)
 	{
 		// NOTHING OF A DEAD CREATURE RUNS EVERY FRAME, and the light is not to stay where it was.
 		GetWorldTimerManager().SetTimer(WarningAfterDeath, this, &ACataclysmCorruptedSentinelCharacter::ShowTheWarning, 0.02f,
@@ -465,10 +486,10 @@ bool ACataclysmCorruptedSentinelCharacter::ShowItHeld()
 	}
 	const bool bWas = Held.IsShown();
 	const bool bIs = Held.Show(*this, IdleAnimation, IsPlayingAOneShot(),
-		[this](UAnimSequence* Once, UAnimSequence* Loop)
+		[this](UAnimSequence* Once, UAnimSequence* Loop, float WithinSeconds)
 		{
 			UCataclysmCreatureAnimInstance::PlayLoop(GetMesh(), Loop, /*bLooping=*/true);
-			PlayOneShot(Once);
+			PlayOneShot(Once, WithinSeconds);
 			CurrentLoopingAnimation = Loop;
 		});
 	if (bWas && !bIs)
@@ -539,7 +560,7 @@ void ACataclysmCorruptedSentinelCharacter::UpdateLoopingAnimation()
 	}
 }
 
-float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation)
+float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation, float WithinSeconds)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH, so the flinch is over. Issue #745, ruled 2026-11-02 (a).
 	ForgetFlinch();
@@ -553,7 +574,8 @@ float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation
 	}
 
 	// INTO THE SLOT OVER THE LOOP, issue #2976.
-	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, /*PlayRate=*/1.0f);
+	const float Rate = WithinSeconds > 0.0f ? FMath::Max(1.0f, Animation->GetPlayLength() / WithinSeconds) : 1.0f;
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
 	if (Seconds <= 0.0f)
 	{
 		return 0.0f;

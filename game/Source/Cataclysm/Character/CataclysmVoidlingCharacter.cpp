@@ -63,7 +63,8 @@ bool ACataclysmVoidlingCharacter::WearsItsOwnBody()
 
 bool ACataclysmVoidlingCharacter::ChooseItsOwnBody(int32 Which)
 {
-	const TCHAR* Path = OwnBodyMeshPaths()[OwnBodyFor(Which)];
+	WhichBody = OwnBodyFor(Which);
+	const TCHAR* Path = OwnBodyMeshPaths()[WhichBody];
 	if (!CataclysmArtLookup::TryLoad(Path))
 	{
 		return false;
@@ -193,8 +194,9 @@ void ACataclysmVoidlingCharacter::BeginPlay()
 	// BEFORE `Super`, which dresses it. A body already chosen, by the film of the bodies, is left alone.
 	if (WearsItsOwnBody() && BodyMeshPath == BodyMeshPathInUse)
 	{
+		// AND ONE THAT A LOAD PUTS BACK WEARS THE BODY IT WORE.
 		static int32 Number = 0;
-		ChooseItsOwnBody(Number++);
+		ChooseItsOwnBody(WhichBody == INDEX_NONE ? Number++ : WhichBody);
 	}
 	Super::BeginPlay();
 }
