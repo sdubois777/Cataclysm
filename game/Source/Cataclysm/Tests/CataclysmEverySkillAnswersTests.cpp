@@ -328,6 +328,7 @@ namespace CataclysmEverySkillAnswersTest
 				EveryLetPass(*Keys, 0.1f);
 			}
 			Keys->Up(Slot);
+			Keys->Frames(1); // SEEN UP, or the next use's press of the same key is no fresh one, which an aura asks for.
 			if (Keys->StartsOf(Skill) == Before && !(bRunsOn && Row.Shape == ECataclysmSkillShape::Deployable))
 			{
 				Test.AddError(What + TEXT(": a fresh press, held for two seconds, did not start it"));
