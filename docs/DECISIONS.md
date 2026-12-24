@@ -29,8 +29,8 @@ the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted t
   never stand in front of an enemy's warning.
 - **The whip's lash is as long as it strikes** at any attack range.
 - **A sign of a condition stays for as long as the enemy carries that condition**, whoever laid it, and no other condition keeps it. **What belongs to
-  one skill** (the hex's letter, Anathema's brand) **stays exactly as long as that skill's own curse**, though another skill keeps a curse of the same
-  kind on the enemy. A new use begins it anew. This holds for all four Cataclysms.
+  one skill** (the hex's letter, Anathema's brand, Conflagration's flames at the feet) **stays exactly as long as that skill's own curse or fire**,
+  though another skill keeps one of the same kind on the enemy. A new use begins it anew. This holds for all four Cataclysms.
 - **Up to 24 of Tether's chains are seen at once**, and one that found no room is drawn as soon as there is some. Before, a second use of the enchanted
   Tether took the chains off the first, whose enemies were still held. **Two enemies that are bound twice show one chain**: Tether binds those
   nearest its user, so a second use from the same place would lay its chains on those already seen.

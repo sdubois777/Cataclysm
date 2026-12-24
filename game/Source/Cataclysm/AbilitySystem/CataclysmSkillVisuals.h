@@ -468,6 +468,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** What keeps one of these on an enemy: its own condition when its row names one, else `KeptBy`. */
 	static TArray<FGameplayTag> WhatKeeps(const FCataclysmSkillVisual& Visual, TConstArrayView<FGameplayTag> KeptBy);
 
+	/** What `BeginWound` gave a latest end ends this many seconds from now instead: the same was laid again. Nothing for what has none. */
+	static void KeepFor(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Seconds);
+
 	/** Draws looks that last this many times as large as they are now. */
 	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);
 

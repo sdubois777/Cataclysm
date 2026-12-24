@@ -217,6 +217,13 @@ namespace CataclysmSkillVisualsFile
 		return KeptBy.ContainsByPredicate([&Enemy](const FGameplayTag& One) { return UCataclysmSkillEffects::HasTag(&Enemy, One); });
 	}
 
+	/** When each look with a latest end goes. Kept beside it, because `KeepFor` moves it. */
+	TMap<FObjectKey, double>& LatestEnds()
+	{
+		static TMap<FObjectKey, double> Now;
+		return Now;
+	}
+
 	/**
 	 * Ends what is on an enemy once it carries none of `KeptBy` any more, or after `AtMostSeconds` when that is above nought. ASKED FIVE TIMES A
 	 * SECOND, and by itself: what keeps it may end by its time, by a cleanse or by a death.
@@ -224,15 +231,30 @@ namespace CataclysmSkillVisualsFile
 	void EndWithWhatKeepsIt(UObject& Shown, UWorld& World, AActor& Struck, TConstArrayView<FGameplayTag> KeptBy, float AtMostSeconds,
 							TFunction<void()> End)
 	{
-		const double Until = AtMostSeconds > 0.0f ? World.GetTimeSeconds() + AtMostSeconds : TNumericLimits<double>::Max();
+		const FObjectKey Its(&Shown);
+		LatestEnds().Remove(Its);
+		if (AtMostSeconds > 0.0f)
+		{
+			for (auto It = LatestEnds().CreateIterator(); It; ++It)
+			{
+				if (!It.Key().ResolveObjectPtr())
+				{
+					It.RemoveCurrent();
+				}
+			}
+			LatestEnds().Add(Its, World.GetTimeSeconds() + AtMostSeconds);
+		}
 		const TSharedRef<FTimerHandle> Asking = MakeShared<FTimerHandle>();
 		World.GetTimerManager().SetTimer(
 			*Asking,
-			FTimerDelegate::CreateWeakLambda(&Shown, [&World, Asking, Until, End = MoveTemp(End), Enemy = TWeakObjectPtr<AActor>(&Struck),
+			FTimerDelegate::CreateWeakLambda(&Shown, [&World, Asking, Its, End = MoveTemp(End), Enemy = TWeakObjectPtr<AActor>(&Struck),
 													  Kept = TArray<FGameplayTag>(KeptBy)]()
 			{
-				if (World.GetTimeSeconds() >= Until || !Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get()) || !StillCarries(*Enemy, Kept))
+				const double* const Until = LatestEnds().Find(Its);
+				if ((Until && World.GetTimeSeconds() >= *Until) || !Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get())
+					|| !StillCarries(*Enemy, Kept))
 				{
+					LatestEnds().Remove(Its);
 					End();
 					// A COPY OF THE HANDLE, AND NOTHING AFTER IT: clearing the timer destroys this function and with it `Asking`, and
 					// the engine writes to the handle it was given once more afterwards.
@@ -1062,6 +1084,18 @@ TArray<FGameplayTag> FCataclysmSkillVisuals::WhatKeeps(const FCataclysmSkillVisu
 	// A TAG THAT DOES NOT EXIST IS CARRIED BY NOBODY, so a misspelt one shows nothing for longer than a moment.
 	return Visual.KeptByTag ? TArray<FGameplayTag>{FGameplayTag::RequestGameplayTag(FName(Visual.KeptByTag), /*ErrorIfNotFound=*/false)}
 							: TArray<FGameplayTag>(KeptBy);
+}
+
+void FCataclysmSkillVisuals::KeepFor(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Seconds)
+{
+	for (const TWeakObjectPtr<UObject>& One : Lasting)
+	{
+		const UWorld* const World = One.IsValid() ? One->GetWorld() : nullptr;
+		if (double* const Until = World ? CataclysmSkillVisualsFile::LatestEnds().Find(FObjectKey(One.Get())) : nullptr)
+		{
+			*Until = World->GetTimeSeconds() + Seconds;
+		}
+	}
 }
 
 void FCataclysmSkillVisuals::Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times)
