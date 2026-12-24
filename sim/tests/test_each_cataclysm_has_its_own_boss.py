@@ -335,10 +335,55 @@ class TestItsContributions:
     def test_its_arena_holds_its_own_senders_and_a_share_of_the_unplaced(self):
         sim = campaign(2)
         first, second = sim.active_types
-        sim.contributions = [(first, ""), (first, ""), (second, ""), ("", "")]
         finish_by_quests(sim, first)
+        sim.contributions = [(first, ""), (first, ""), (second, ""), ("", "")]  # After the quests, which take some off.
         boss, = bosses_on_the_board(sim)
         assert sim.arena_contributions(boss) == [2.0 + 1.0 / 2]
+
+
+class TestAQuestClearWeakensTheBoss:
+    """The project owner's rule of 2026-12-23, `quest_clear_weakens_boss`."""
+
+    def quest(self, sim, sender):
+        d = sim._make_dungeon(DungeonType.QUEST, outpost(sim))
+        d.source = sender
+        clear(sim, d)
+
+    def ordinary(self, sim, sender):
+        d = sim._make_dungeon(DungeonType.BASIC, outpost(sim))
+        d.source, d.subtype = sender, "Siege"
+        clear(sim, d)
+
+    def test_the_order_of_clearing_does_not_matter(self):
+        sim = campaign(2)
+        first, second = sim.active_types
+        self.quest(sim, first)
+        self.quest(sim, first)
+        self.ordinary(sim, second)
+        assert sim.contributions == [(second, "Siege")]
+        self.ordinary(sim, first)
+        self.ordinary(sim, first)
+        assert sim.contributions == [(second, "Siege")]
+        self.ordinary(sim, first)
+        assert sim.contributions == [(second, "Siege"), (first, "Siege")]
+
+    def test_it_takes_the_newest_of_its_own_and_never_below_none(self):
+        sim = campaign(2)
+        first, second = sim.active_types
+        sim.contributions = [(first, "Siege"), (first, "Elite"), (second, "Horde"), ("", "Timed")]
+        self.quest(sim, first)
+        assert sim.contributions == [(first, "Siege"), (second, "Horde"), ("", "Timed")]
+        self.quest(sim, first)
+        self.quest(sim, first)
+        assert sim.contributions == [(second, "Horde"), ("", "Timed")]
+
+    def test_without_the_rule_it_takes_none(self):
+        sim = campaign(2)
+        sim.cfg.quest_clear_weakens_boss = False
+        first = sim.active_types[0]
+        sim.contributions = [(first, "Siege")]
+        self.quest(sim, first)
+        assert sim.contributions == [(first, "Siege")]
 
 
 class TestThePolicies:

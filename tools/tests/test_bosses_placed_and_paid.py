@@ -115,12 +115,13 @@ def test_the_floor_boss_is_recorded_wherever_a_boss_is_placed_or_restored():
     mode = squeezed(code(GAME_MODE))
     # BY THE POPULATION'S FLAG, `bFloorBoss`, since War creature squads slice S2 (2026-12-12): a War floor's boss is a
     # Centurion in its guard's pack, so neither its kind nor its pack names it.
-    recorded = "elseif(Placement.bFloorBoss&&FloorBrief.bBossAtTheExit){FloorBoss=Enemy;}"
+    # AND PUT TO SLEEP AT ONCE on a Hollow's last floor, `SettleTheHollowsBoss`, 2026-12-23.
+    recorded = "elseif(Placement.bFloorBoss&&FloorBrief.bBossAtTheExit){FloorBoss=Enemy;SettleTheHollowsBoss();}"
     assert recorded in mode, "a floor put down at once does not record its boss"
     assert "elseif(WaveStillToArrive[Index].bFloorBoss&&FloorBrief.bBossAtTheExit){FloorBoss=Enemy;}" in mode, (
         "a wave that arrives does not record its boss")
     assert ("if(FloorBrief.bBossAtTheExit&&!IsTheCataclysmBossFloor()&&CouldBeTheFloorsBoss(Creature)"
-            "&&!Saved.bRisenFromTheDead&&Saved.RaisedBy==NAME_None){FloorBoss=&Creature;}") in mode, (
+            "&&!Saved.bRisenFromTheDead&&Saved.RaisedBy==NAME_None){FloorBoss=&Creature;SettleTheHollowsBoss();}") in mode, (
         "a load does not find the floor's boss again, so it would die unpaid")
     fan_out = squeezed(body(GAME_MODE, "void ACataclysmDungeonGameMode::OnSomethingDied("))
     assert "NoteDeathForTheFloorBoss(Notice);" in fan_out

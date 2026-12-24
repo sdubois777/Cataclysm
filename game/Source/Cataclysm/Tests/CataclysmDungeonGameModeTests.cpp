@@ -1413,7 +1413,7 @@ bool FCataclysmDungeonModePopulatesTest::RunTest(const FString& Parameters)
 			continue;
 		}
 
-		if (Enemy->IsA(ACataclysmGatekeeperCharacter::StaticClass()))
+		if (ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Enemy))
 		{
 			++Bosses;
 		}
@@ -2711,7 +2711,7 @@ bool FCataclysmDungeonModeHordeLastWaveIsClearedTest::RunTest(const FString& Par
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
 	{
 		if (IsValid(Enemy)
-			&& Enemy->IsA(ACataclysmGatekeeperCharacter::StaticClass()))
+			&& ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Enemy))
 		{
 			Boss = Enemy.Get();
 			continue;
@@ -2719,7 +2719,7 @@ bool FCataclysmDungeonModeHordeLastWaveIsClearedTest::RunTest(const FString& Par
 		Wave.Add(Enemy.Get());
 	}
 
-	if (!TestNotNull(TEXT("the last wave has a Gatekeeper in it"), Boss))
+	if (!TestNotNull(TEXT("the last wave has a boss in it"), Boss))
 	{
 		return false;
 	}

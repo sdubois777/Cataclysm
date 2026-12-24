@@ -4245,8 +4245,9 @@ def test_chaos_touched_row_still_adds_a_random_buff_or_debuff_each_floor_until_c
 def test_the_reaper_row_still_stalks_slowly_and_kills_with_one_hit_of_the_scythe():
     """The phrases the rule's readings rest on.
 
-    "The embodiment of death slowly stalks the player. If they are hit by his scythe, they
-    instantly die." SLOWLY is why the Reaper is a creature slower than every class; STALKS is
+    "The embodiment of death slowly stalks the player, raising his scythe over a marked half
+    circle before each blow. If they are hit by his scythe, they instantly die." THE MARKED HALF
+    CIRCLE is the owner's ruling of 2026-12-23: its blow is announced. SLOWLY is why the Reaper is a creature slower than every class; STALKS is
     why it notices the player from anywhere on the floor; HIT BY HIS SCYTHE is why only its
     own landed blow kills; INSTANTLY DIE is why the kill goes straight to health, past
     Nothing Stops It; and the row gives no figure, which is why ten seconds is a ruling. If
@@ -4255,7 +4256,8 @@ def test_the_reaper_row_still_stalks_slowly_and_kills_with_one_hit_of_the_scythe
     words = flat(rows()["Death_The_Reaper"]["Description"])
     lower = words.lower()
 
-    for phrase in ("slowly stalks the player", "hit by his scythe", "instantly die"):
+    for phrase in ("slowly stalks the player", "raising his scythe over a marked half circle before each blow",
+                   "hit by his scythe", "instantly die"):
         assert phrase in lower, (
             f"Death_The_Reaper no longer says {phrase.upper()!r}. A reading of the rule rests "
             "on it; see TheReaperKey in CataclysmDungeonModifierEffects.h. " + words)
@@ -4771,6 +4773,28 @@ def test_funereal_procession_row_has_six_bosses_a_coffin_and_loot_that_is_paid_o
         assert phrase in lower, (
             f"Death_Funereal_Procession no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
             "FunerealProcessionKey in CataclysmDungeonModifierEffects.h. " + words)
+
+
+def test_supply_lines_row_still_has_a_cart_to_escort_whose_end_loses_the_dungeon():
+    """The phrases the rule's readings rest on, and that the row states no figure of its own.
+
+    ESCORTED is that it rolls only while the player is near; TO THE END OF THE DUNGEON is that it comes along from floor
+    to floor and is delivered on the last; IF THE CART IS DESTROYED, YOU LOSE is that the walk ends.
+    """
+    words = flat(rows()["War_Supply_Lines"]["Description"])
+    lower = words.lower()
+    for phrase in ("supply cart must be escorted", "to the end of the dungeon", "if the cart is destroyed, you lose"):
+        assert phrase in lower, (
+            f"War_Supply_Lines no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
+            "SupplyLinesKey in CataclysmDungeonModifierEffects.h. " + words)
+    assert not re.search(r"\d", words), "the row states a figure now; ACataclysmSupplyWagon must hold that one: " + words
+
+
+def test_every_row_has_a_rule():
+    """THE LAST ROW WITHOUT ONE WAS SUPPLY LINES, built on 2026-12-23. A row added without a rule is named here."""
+    code = "".join(path.read_text(encoding="utf-8") for path in EFFECTS_DIR.glob("*.cpp"))
+    without = [key for key in rows() if f'"{key}"' not in code]
+    assert not without, f"rows of DungeonModifiers.csv that no code of the Dungeon folder names: {without}"
 
 
 def test_insanity_bursts_row_still_has_bursts_that_take_control_attack_allies_or_debilitate():

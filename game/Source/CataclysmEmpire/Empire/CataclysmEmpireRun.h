@@ -1442,7 +1442,7 @@ public:
 	 *
 	 * KEPT THE WAY THE LAST HIT IS KEPT, and for the same reason: until this nothing on screen said what a death
 	 * cost, and `ACataclysmDungeonGameMode::EndTheDungeonForADeath` worked out every figure and only logged it.
-	 * `NoteDeath` writes all five fields at once, with what that function computed and nothing else.
+	 * `NoteDeath` writes all six fields at once, with what that function computed and nothing else.
 	 * `UCataclysmEmpireMapLayout::LastDeathLine` turns them into a line, which the empire screen shows while the
 	 * death is the most recent thing it has a line for and the heads-up display shows when the player stands up.
 	 *
@@ -1474,13 +1474,20 @@ public:
 
 	/**
 	 * The cities the death's resolve felled, in the order the resolve reported them: `FCataclysmDayReport::Fallen`
-	 * of `ResolveDungeonOnDeath`. Empty when none fell, which is every death in a Quest dungeon or a Dungeon City.
+	 * of `ResolveDungeonOnDeath`. Empty when none fell, which is every death in a Dungeon City.
 	 *
 	 * NOT A CITY THE DAYS AFTERWARDS FELLED. Those are each day's own report's, and the last hit's line if a hit
 	 * felled nothing; the ruling counts the cities that fell as a result of the death.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<int32> LastDeathFallenCityIds;
+
+	/**
+	 * What the death's resolve took from the dungeon's city, as the line says it: "Outpost (-3,0) lost 45 defence and 30
+	 * people", or "Outpost (-3,0) took 2 Void stacks". Empty when it took nothing. Since 2026-12-23.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	FString LastDeathCityTook;
 
 	/**
 	 * The day of the player's last clear of a dungeon of the empire, or `INDEX_NONE` when there has been none this run.
@@ -1503,6 +1510,14 @@ public:
 	/** The whole days the walk had spent, which ran when the clear ended it. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LastClearWalkDays = 0;
+
+	/**
+	 * The Cataclysm whose boss the last clear took the strength of one ordinary dungeon off, now or from the next one
+	 * (`ContributionsOwedToQuests`), or `None` after any clear but a Quest dungeon's. Set by `ClearDungeon` and not by `NoteClear`. For `UCataclysmEmpireMapLayout::LastClearLine`. SAVED, because the return
+	 * to the map is a load; no version was raised, and a file without it loads as `None`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	ECataclysmType LastClearWeakenedTheBossOf = ECataclysmType::None;
 
 	/**
 	 * Of `UCataclysmSurgeScheduler::SurgesFired`, how many fired because the
@@ -1789,7 +1804,8 @@ public:
 
 	/**
 	 * Every ordinary dungeon defeated this run, with its sender and sub-type, in the order defeated: one entry each time
-	 * `BasicDungeonsCleared` rises, before the boss opens and after. Issue #3037, slice S2; the model's
+	 * `BasicDungeonsCleared` rises, before the boss opens and after, LESS THOSE QUEST DUNGEONS TOOK OFF AGAIN: since
+	 * 2026-12-23 every Quest dungeon defeated removes the newest one its own Cataclysm sent, or the next. Issue #3037, slice S2; the model's
 	 * `Simulation.contributions`.
 	 *
 	 * ON THE RUN AND NOT ON THE BOSS DUNGEON, because most of them are earned before it exists. A Scout Parties bonus
@@ -1797,6 +1813,23 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<FCataclysmContribution> CataclysmContributions;
+
+	/**
+	 * How many contributions this run's Quest dungeons have taken off `CataclysmContributions`, for all Cataclysms
+	 * together. KEPT FOR THE LOAD, which gives an old file one contribution for each ordinary dungeon defeated that it
+	 * does not name (`FCataclysmSaveApply::RunInto`) and would otherwise give back every one taken.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 ContributionsTakenByQuests = 0;
+
+	/**
+	 * For each Cataclysm, how many of its next ordinary dungeons will not strengthen its boss: one for every Quest dungeon
+	 * cleared while it held no contribution of its own. `ClearDungeon` counts it down, so the order of clearing does not
+	 * matter. ABOVE NOUGHT ONLY WHILE THAT CATACLYSM HOLDS NONE. SAVED; no version was raised, and a file without it
+	 * loads as empty. Not `QuestObjectivesByCataclysm`, which `FinishTheCataclysm` also writes.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	TMap<ECataclysmType, int32> ContributionsOwedToQuests;
 
 	/**
 	 * What the arena of `Arena` holds out of `Contributions`, in a boss dungeon whose arenas are `Arenas`. Issue #3037,
@@ -2053,8 +2086,8 @@ public:
 	 * this runs nothing after a win: the walk's owed days are not run, the coordinating session's ruling R6 of
 	 * 2026-11-02 (issue #1324 slice 6e).
 	 *
-	 * CALLED BEFORE THE CLOCK IS TOLD THE PLAYER HAS LEFT, so the dungeon walked keeps its timer paused and a Hollow
-	 * walked keeps its floors through these days, which were spent inside it. A cleared dungeon is off the clock
+	 * CALLED BEFORE THE CLOCK IS TOLD THE PLAYER HAS LEFT, so the dungeon walked keeps its timer paused through
+	 * these days, which were spent inside it. A cleared dungeon is off the clock
 	 * already.
 	 *
 	 * @return one report per day run, oldest first. Empty when nothing was owed.
@@ -2186,6 +2219,10 @@ public:
 	 * the owner's decision. `FCataclysmDungeon::VoidStacksItsClearRemoves` and
 	 * `UCataclysmEmpireMap::RemoveVoidStacks`.
 	 *
+	 * **AND SINCE 2026-12-23 A QUEST DUNGEON TAKES THE STRENGTH OF ONE
+	 * ORDINARY DUNGEON OFF ITS CATACLYSM'S BOSS**, the owner's decision:
+	 * `ContributionsTakenByQuests`.
+	 *
 	 * **AND SINCE 2026-11-02 IT IS WHERE THE CATACLYSM BOSS DUNGEON OPENS AND
 	 * GROWS.** A Quest clear that meets the requirement opens it
 	 * (`OpenCataclysmDungeonIfEarned`, last in the Quest branch), and an
@@ -2204,6 +2241,24 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Empire")
 	bool ClearDungeon(int32 DungeonId);
+
+	/**
+	 * Turns every Hollow of a run saved before 2026-12-23 (`FCataclysmDungeon::HollowFrom` above nought) into one of
+	 * `UCataclysmSurgeScheduler::HollowFloors` floors. Called once, by a load.
+	 *
+	 * ITS TIMER keeps the days it has left, but no more than a dungeon of four floors is given, and refills to no more
+	 * than that. HOW OFTEN IT HAS HIT is the timer's own count and stays, so its next hit is worked out from it.
+	 *
+	 * THE ONE THE PLAYER WAS INSIDE goes on at the matching floor, `FloorOfAnOldHollow`, which the load asks. The days
+	 * the walk owes are not touched.
+	 *
+	 * @return the identifiers of those it changed.
+	 */
+	TArray<int32> GiveOldHollowsFourFloors();
+
+	/** The floor of four that matches floor `FloorWalked` of an old Hollow's `FloorsItHad`: four times the floors done over
+	 *  the floors it had, rounded down, and one more. */
+	static int32 FloorOfAnOldHollow(int32 FloorWalked, int32 FloorsItHad);
 
 	// ----------------------------------------------------------------------
 	// Empire upgrade points a defeat earns -- issue #52, the first slice
@@ -2295,8 +2350,7 @@ public:
 	 * despawn." THAT IS BUILT IN `ResolveDungeon` SINCE 2026-10-13, which both
 	 * resolve paths reach, this one and the timer's.
 	 *
-	 * WHAT IT DOES FOR AN ORDINARY DUNGEON, the only kind whose
-	 * `FCataclysmDungeon::Resolves` answers true:
+	 * WHAT IT DOES FOR AN ORDINARY DUNGEON:
 	 *
 	 *   1. Its consequence lands on its city through `ResolveDungeon`, the same
 	 *      function a timer running out reaches, so the points, the count in
@@ -2312,12 +2366,15 @@ public:
 	 *
 	 * IT DOES NOT STAY ON THE MAP, except in case 3.
 	 *
-	 * WHAT IT DOES FOR EVERY OTHER KIND: NOTHING AT ALL. A Quest dungeon, a
-	 * Dungeon City and the Cataclysm's own dungeon do not resolve, so no city is
-	 * touched, no timer is moved and nothing is drawn from the run's chance.
-	 * **IT DOES NOT CALL `ResolveDungeon` FOR THEM, AND THAT IS DELIBERATE**:
-	 * for a Quest dungeon that function runs the relocation, which belongs to
-	 * its timer running out and not to a death.
+	 * A QUEST DUNGEON TOO, since 2026-12-23: the owner, "also, dying causes the
+	 * dungeon to resolve. You don't get progress points if you die". Exactly
+	 * its timer running out: its count of resolves goes up by one, its timer is
+	 * full again, its city is hit (a Hollow adds its Void stacks), and it may
+	 * move. `Resolved` names it, as a day's report names a Quest timer. Until
+	 * then, by a judgement of 2026-10-09, a death touched none.
+	 *
+	 * WHAT IT DOES FOR EVERY OTHER KIND: NOTHING. A Dungeon City and the
+	 * Cataclysm's own dungeon have no timer that resolves them.
 	 *
 	 * NO DAY PASSES. The days a death costs are charged by the caller, after it
 	 * has left the dungeon, through `AdvanceDays` and `DeathDayCost` below.
@@ -2427,7 +2484,7 @@ public:
 	void NoteClear(int32 Day, const FString& DungeonName, int32 WalkDays);
 
 	void NoteDeath(int32 Day, const FString& DungeonName, int32 WalkDays, int32 DaysCost,
-				   const TArray<int32>& FallenCityIds);
+				   const TArray<int32>& FallenCityIds, const FString& CityTook = FString());
 
 	// ----------------------------------------------------------------------
 	// City upgrades
@@ -2743,29 +2800,6 @@ private:
 	void ApplySiegeDamage(FCataclysmDayReport& OutReport);
 
 	/**
-	 * Every Hollow made before today loses a floor, down to its minimum.
-	 *
-	 * A PORT OF `Simulation._hollow_shrink`, since 2026-10-22, called where
-	 * `Simulation.step` calls it: after the day's Siege bites and before any
-	 * timer is acted on. `UCataclysmSurgeScheduler::HollowFloorsLostPerDay` a
-	 * day, never past `FCataclysmDungeon::HollowFloorsLeftToLose`.
-	 *
-	 * ITS WALK SHRINKS WITH IT AND ITS TIMER DOES NOT. `WalkDays` comes down by
-	 * what the lost floors cost, never below one day, ruled by the
-	 * coordinating session that day. The clock's copy of its floors follows,
-	 * `UCataclysmDayClock::SetFloors`; its timer is left alone, so a Hollow
-	 * bites on the schedule its first depth gave it. Depth and reward are one
-	 * axis and shrink together.
-	 *
-	 * NOT ON THE DAY IT WAS MADE, and NOT WHILE THE PLAYER IS INSIDE IT
-	 * (`UCataclysmDayClock::CurrentDungeonId`): the walk was fixed when the
-	 * player went in, a judgement the model makes and the game copies. It
-	 * resumes the day after the player leaves. A Hollow that has moved, or
-	 * stands on a fallen city, goes on shrinking.
-	 */
-	void ShrinkHollows(int32 Today);
-
-	/**
 	 * A city fell: its ordinary dungeons are absorbed into the one it becomes,
 	 * its Quest dungeons move, and its fall fires a surge when
 	 * `UCataclysmSurgeScheduler::IsDueOnCityFall` says one is due, which since
@@ -2781,7 +2815,7 @@ private:
 	 *
 	 * **NO CITY FALLS WHILE THE PLAYER IS INSIDE A DUNGEON**, since 2026-10-24: the days a walk spends are run when
 	 * the player leaves, `SettleDaysOwed`. So this never meets a dungeon the player is still walking in play. A
-	 * Quest dungeon whose death left it on the map moves like any other in the days settled after the death.
+	 * Quest dungeon that a death resolved stays on the map and moves like any other in the days settled after the death.
 	 *
 	 * THE MOVES' DRAWS COME BEFORE THE DUNGEON CITY AND THE FALL'S SURGE, the
 	 * order `Simulation._fall` takes them in.

@@ -174,12 +174,15 @@ namespace CataclysmArenaContributionsTest
 			&& Test.TestEqual(TEXT("set-up: and it is walked as two floors"), Out.Mode->ChooseTotalFloors(), 2);
 	}
 
-	/** The Gatekeeper, or the Psyker, which is one, that the population placed on this floor, or null. */
+	/**
+	 * The Gatekeeper, or the Psyker, which is one, that the population placed on this floor, or null. On a Demonic floor
+	 * that is no arena, the Abyssal Warden at the Boss rung (2026-12-23).
+	 */
 	ACataclysmEnemyCharacter* FloorGatekeeper(const ACataclysmDungeonGameMode* Mode)
 	{
 		for (ACataclysmEnemyCharacter* Enemy : Mode->FloorEnemies)
 		{
-			if (IsValid(Enemy) && Enemy->IsA<ACataclysmGatekeeperCharacter>())
+			if (IsValid(Enemy) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Enemy))
 			{
 				return Enemy;
 			}

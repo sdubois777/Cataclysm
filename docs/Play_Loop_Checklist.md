@@ -191,6 +191,12 @@ The days away are the two numbers after "while away, days": 12 days in the examp
 
   `PLAY LOOP: in the capital on day 20, tier 1: 10 dungeons standing, 0 cities fallen; level 5, 40 experience into it; while away, days 12 to 20: dungeons resolved: 7 (the Timed dungeon on Bulwark (1,2)); cities hit: Bulwark (1,2) lost 300 defence and 600 people; cities fallen: none; no surge`
 
+- **A dungeon with Supply Lines is also lost with its wagon.** The wagon destroyed, the screen says so, and four seconds
+  later the game goes back to the capital. No day is charged for a death, and the map says nothing of one. In the log,
+  in place of the death:
+
+  `PLAY LOOP: lost dungeon 7 on floor 3 of 8 with its supply wagon: back to the capital`
+
 ### 11. Buy a city upgrade with gold
 
 - **Open a city's screen** from the map. Its slot line ends with the balance: "0 of 3 upgrade slots filled.   10,342

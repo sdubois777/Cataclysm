@@ -114,6 +114,9 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	/** A death that ended a walk. */
 	static FString DeathLine(int32 DungeonId, int32 Floor, int32 Floors, int32 DaysTheDeathCost);
 
+	/** Supply Lines' wagon destroyed, which ended a walk. */
+	static FString LostWagonLine(int32 DungeonId, int32 Floor, int32 Floors);
+
 	/**
 	 * A death that lost the run: in an arena of the Cataclysm boss dungeon (issue #3034), or by the player's corrupted
 	 * double on any floor of any dungeon (issue #2693).

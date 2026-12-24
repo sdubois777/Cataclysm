@@ -275,6 +275,9 @@ private:
 	 *  many items the last floor's boss would drop now. */
 	void DrawTimedClock();
 
+	/** A Hollow's seals: how many are shut, a bar for the one being held, and what to do. 2026-12-23. */
+	void DrawTheHollowsSeals();
+
 	/**
 	 * "Press any key or button to resume", centred, while the player's controller says a resumed walk is held
 	 * (`ACataclysmPlayerController::IsHeldUntilFirstInput`). Issue #2970. The heads-up display is drawn while the game

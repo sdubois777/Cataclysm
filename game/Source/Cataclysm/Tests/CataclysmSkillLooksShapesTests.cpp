@@ -31,6 +31,7 @@
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -43,6 +44,7 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
@@ -2181,6 +2183,22 @@ bool FCataclysmLooksNailDownTest::RunTest(const FString&)
 		CataclysmTestWorld::RunClock(Scene.World, 1.5f);
 		TestEqual(TEXT("**AND STABS DOWN AT THE END**"), PartNow(), static_cast<int32>(EPart::End));
 		TestTrue(TEXT("no longer running"), Scene.User.Character->HeldInTheMovementOf().IsNone());
+		if (!bVaults)
+		{
+			// THE ENEMY STOOD AT SIX METRES and is carried to the end of a run of twelve.
+			TestTrue(*FString::Printf(TEXT("set-up: the enemy was carried on (now at %.0f cm)"), Enemy->GetActorLocation().X),
+					 Enemy->GetActorLocation().X > 9.0f * M);
+			const auto Blows = Scene.At(EMoment::Hit);
+			if (TestTrue(TEXT("**THE BLOW IS SEEN ON IT**, once"), Blows.Num() == 1 && Blows[0].Body.Get() == Enemy))
+			{
+				TestEqual(TEXT("**WHERE IT WAS MET**"), FVector::Dist2D(Blows[0].At, FVector(6.0f * M, 0.0f, 0.0f)), 0.0, 30.0);
+			}
+			const auto Pins = Scene.At(EMoment::Pinned);
+			if (TestTrue(TEXT("**AND THE SPEAR IN IT**"), Pins.Num() > 0))
+			{
+				TestTrue(TEXT("**WHERE THE RUN ENDS**, on that enemy"), Pins[0].Body.Get() == Enemy && Pins[0].At.X > 9.0f * M);
+			}
+		}
 	}
 	return true;
 }
@@ -2232,6 +2250,16 @@ bool FCataclysmLooksUnbrokenTest::RunTest(const FString&)
 		TestEqual(TEXT("**STONE IS ON THE LEGS**"), Scene.At(EMoment::While).Num(), 1);
 		TestEqual(bLeaps ? TEXT("**THE LEAP IS SEEN**") : TEXT("CONTROL: no leap"), Scene.At(EMoment::Step).Num(), bLeaps ? 1 : 0);
 		TestEqual(TEXT("CONTROL: nothing shatters yet"), Scene.At(EMoment::Finish).Num(), 0);
+		if (!bLeaps && TestTrue(TEXT("set-up: the stone was told how high it is"), !Scene.Answer.Strengths.IsEmpty()))
+		{
+			// 12.5% OF 50% AFTER ONE SECOND.
+			const float Grown = Scene.Answer.Strengths.Last();
+			TestTrue(*FString::Printf(TEXT("**IT GROWS AS THE BONUS DOES** (%.2f)"), Grown), Grown > 0.15f && Grown < 0.35f);
+			Scene.User.Character->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
+			Cast<UCataclysmSelfBuffSkill>(Scene.Its)->StandingBeat();
+			TestTrue(TEXT("**AND IS LOWER AS SOON AS ITS HOLDER WALKS**"), Scene.Answer.Strengths.Last() < Grown);
+			Scene.User.Character->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+		}
 		CataclysmTestWorld::RunClock(Scene.World, 11.0f);
 		const auto Ends = Scene.At(EMoment::Finish);
 		if (TestEqual(TEXT("**WHAT IS LEFT SHATTERS AT THE END**"), Ends.Num(), 1))
@@ -2789,6 +2817,54 @@ bool FCataclysmLooksObeyedTest::RunTest(const FString&)
 		}
 		TestFalse(TEXT("and no later strike obeys that order"), Brute->StrikesByOrderOf.IsValid() || Brute->HasPendingBasicAttack());
 	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksObeyedShotTest, "Cataclysm.SkillLooksShapes.AShotOrderedByCompelIsSeenWhenItLandsAndNotBefore")
+
+/** An Archer's ordinary attack is a shot, which an order has made it fire since 2026-12-23. */
+bool FCataclysmLooksObeyedShotTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Compel = TEXT("Demonic_Staff_Heavy");
+	const CataclysmTestWorld::FScopedEvasionRoll Rolls(99.9f);
+	FSkillInUse Scene(TEXT("Staff"), Compel);
+	Give(Scene.Answer, Compel, {EMoment::Ordered}, ESize::Length);
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmArcherCharacter* const Archer =
+		Scene.World->SpawnActor<ACataclysmArcherCharacter>(FVector(0.0f, 6.0f * M, 0.0f), FRotator::ZeroRotator, Spawn);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(Scene.World, FVector(8.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Compel, an Archer and an enemy"), Scene.Its && Archer && Enemy))
+	{
+		return false;
+	}
+	// WITHOUT A BRAIN IT SHOOTS AT ONCE; with one it draws its bow first, and the order waits with that.
+	Archer->AutoPossessAI = EAutoPossessAI::Disabled;
+	Archer->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Archer->SetAttackDamage(50.0f);
+	if (!TestTrue(TEXT("set-up: the Archer is the user's"), UCataclysmCommand::Subjugate(Scene.User.Character, Archer)))
+	{
+		return false;
+	}
+	const auto LetItFly = [&Scene, Archer, Enemy]()
+	{
+		for (int32 Step = 0; Step < 60 && Scene.At(EMoment::Ordered).IsEmpty(); ++Step)
+		{
+			Fly(Scene.World, 0.05f);
+		}
+	};
+	Archer->UseEnemyAbility(0, Enemy, Enemy->GetActorLocation());
+	LetItFly();
+	TestEqual(TEXT("CONTROL: its own shot is no order's"), Scene.At(EMoment::Ordered).Num(), 0);
+	{
+		const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(Archer->StrikesByOrderOf,
+																			  TWeakObjectPtr<const UCataclysmSkillTemplate>(Scene.Its));
+		Archer->StrikeAsARuleOrders(Enemy);
+	}
+	TestEqual(TEXT("**NOTHING IS SEEN WHILE IT FLIES**"), Scene.At(EMoment::Ordered).Num(), 0);
+	LetItFly();
+	TestTrue(TEXT("**THE SHOT IS SEEN WHERE IT LANDS**, once"), OnlyOn(Scene.At(EMoment::Ordered), Enemy));
 	return true;
 }
 

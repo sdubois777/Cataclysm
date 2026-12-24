@@ -67,7 +67,8 @@ namespace CataclysmWarDeathDeliveryTwoTest
 
 	/** Cavalry Charge, the War Spear's movement, verbatim. */
 	constexpr const TCHAR* CavalryChargeCell =
-		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
+		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; "
+			 "SetsOffTrapsWithin=3");
 	constexpr const TCHAR* CavalryChargeTags = TEXT("Item.Weapon.Spear, Element.War, Type.Strike, Type.Melee, Keyword.CC, "
 													"Type.Trap, Keyword.Charge, Slot.Movement");
 	constexpr const TCHAR* CavalryChargeRowTags = TEXT("Item.Weapon.Spear, Element.War, Slot.Movement");

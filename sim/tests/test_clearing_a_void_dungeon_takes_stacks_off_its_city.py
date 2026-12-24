@@ -9,7 +9,7 @@ to be retaken, as they weren't consumed by the void. Otherwise you could have on
 void stack when the city falls and lose it forever."
 
 What a dungeon's timer adds is `test_a_void_dungeon_adds_stacks_and_ten_erase_a_city.py`
-and `test_a_hollow_shrinks_and_its_hit_adds_stacks.py`.
+and `test_a_hollow_is_four_floors_and_its_hits_add_stacks.py`.
 
 EVERY CASE HAS A CONTROL: another Cataclysm's dungeon, or the rule off.
 """

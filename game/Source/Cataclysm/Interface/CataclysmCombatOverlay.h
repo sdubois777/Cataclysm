@@ -829,6 +829,9 @@ public:
 	/** "Pole-Bearer" under each of Funereal Procession's six, and "Coffin" under the coffin once it can be broken. */
 	static FString ProcessionTextFor(const AActor* Actor);
 
+	/** "Supply Wagon" under the bar of Supply Lines' wagon. */
+	static FString SupplyWagonTextFor(const AActor* Actor);
+
 	/**
 	 * "Beacon" under the health bar of a living plague beacon, or empty. Issues #1820 and #41. Beside
 	 * the other floor sources' words, for their reason: it says what the creature is.

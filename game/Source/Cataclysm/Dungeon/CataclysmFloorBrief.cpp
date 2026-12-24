@@ -118,6 +118,17 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 		return ECataclysmFloorLayout::Arena;
 	}
 
+	// THE VOID'S TOWN AND WAR'S FIELD, for a dungeon marked as one (2026-12-23). ORDINARY DUNGEONS ARE NOT: they are Halls and
+	// Caverns until those places have their own look.
+	if (Dungeon.Place == ECataclysmDungeonPlace::VoidTown)
+	{
+		return ECataclysmFloorLayout::VoidTown;
+	}
+	if (Dungeon.Place == ECataclysmDungeonPlace::WarField)
+	{
+		return ECataclysmFloorLayout::WarField;
+	}
+
 	// ONE DUNGEON IN THREE IS A CAVERN, from the dungeon's seed, unless the layout was chosen by hand, the dungeon
 	// needs Halls, or it was set to something other than Halls already. Issue #3036.
 	if (!Dungeon.bLayoutChosenByHand && !Dungeon.bNeedsHalls && Dungeon.Layout == ECataclysmFloorLayout::Halls

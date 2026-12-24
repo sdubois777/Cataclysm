@@ -152,7 +152,9 @@ by `git add` with no error and no warning. Guarded by
   Cataclysm's boss, wears the Paragon Minions pack's golem, Prime Helix, in
   black and purple, and the Void's Voidling wears that pack's melee lane minion
   in its Dusk colours, smaller than the Imp's (steps 6 and 5b of the Void plan,
-  2026-12-21). The count is of character classes
+  2026-12-21). Until their own bodies are made, the Void's Watcher wears the
+  Gatekeeper's, its dropped eyes the Voidling's and its Angler the Succubus's;
+  `CataclysmVoidBodies.cpp` alone says so (2026-12-23). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
   wear packs of their own, are not in it, and nor are the graveyard's arch,
@@ -519,6 +521,14 @@ by `git add` with no error and no warning. Guarded by
   what it earns. A number after the tier is the run's seed, which the line always
   prints, so the same floors can be opened again (step 5a of the Void plan,
   2026-12-21).
+
+  **`Cataclysm.VoidTown [tier] [seed] yes` does the same for the Void and makes
+  every floor of that dungeon a town** over a depth, in plain grey blocks: the first
+  of four steps, and no other dungeon uses it yet. It throws away the run in
+  progress in the same way (`docs/DECISIONS.md`, 2026-12-23).
+
+  **`Cataclysm.WarField [tier] [seed] yes` does the same for War**: every floor is a
+  battlefield with trenches across it, in plain grey blocks, the first of three steps.
 
   **Clicking a city opens its screen.** `UCataclysmCityScreenWidget` shows what
   the city is worth, the dungeons standing on it soonest to bite first, what it

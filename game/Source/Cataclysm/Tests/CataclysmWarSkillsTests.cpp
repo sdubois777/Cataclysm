@@ -200,7 +200,7 @@ namespace CataclysmWarSkillsTest
 	 * `BattleRageCell` above is compared, because these tests read the cell and not the DataTable asset.
 	 */
 	const TCHAR* const CavalryChargeCell =
-		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
+		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
 	const TCHAR* const HaymakerCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100");
 	const TCHAR* const SunderingThrowCell =
 		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=1800; LandsAtAim=1; GroundRadius=2; GroundDuration=5; "
@@ -2774,7 +2774,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsGrappleTest,
 
 /**
  * Grapple's own cell, granted on the Movement key and used aimed 20 m east: "Fire a grappling bolt at a location within
- * 14 meters and pull yourself there, leaving a trip mine at your departure point." The player is pulled to about 14 m
+ * 14 meters and pull yourself there, striking every enemy on your way and leaving a trip mine at your departure point." The player is pulled to about 14 m
  * east (the aim clamped to the range), and one trip mine stands where it set out, holding Grapple's row made a 3 m
  * blast, Grapple's name and its Crossbow tags, with the machinery's trigger radius. THE CONTROL: aimed 6 m east, within
  * the range, it is pulled 6 m and not 14, and leaves a second mine where that pull began.
