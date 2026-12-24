@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmFloorWay.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -25,20 +26,58 @@ namespace CataclysmPlacedThingRoomFile
 		return static_cast<float>(FVector::Dist2D(Floor.WorldOfCell(FIntPoint(0, 0)), Floor.WorldOfCell(FIntPoint(1, 0))));
 	}
 
+	/** Whose floor it is, or null. */
+	const ACataclysmDungeonGameMode* ModeOf(const ACataclysmDungeonFloor& Floor)
+	{
+		for (TActorIterator<ACataclysmDungeonGameMode> It(Floor.GetWorld()); It; ++It)
+		{
+			if (It->CurrentFloor == &Floor)
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+
+	/** Whether a thing of `Row` at `Where`, the last of `Things`, leaves the wagon's and the procession's ways free. */
+	bool KeepsOffTheWaysOfOthers(const ACataclysmDungeonFloor& Floor, const FCataclysmPlacedThing& Row, const FVector& Where,
+								 const TArray<FVector>& Things)
+	{
+		const ACataclysmDungeonGameMode* Mode = ModeOf(Floor);
+		if (!Mode)
+		{
+			return true;
+		}
+		const float Needs = FCataclysmPlacedThingRoom::RadiusOf(Row) + FCataclysmPlacedThingRoom::WidestCreatureRadiusCm;
+		if (!Mode->AWayIsYetToBePlanned())
+		{
+			return Mode->NearestToAWayAheadCm(Where) >= Needs;
+		}
+		FCataclysmFloorPlan Before = Floor.GetPlan();
+		for (const FIntPoint& Barrier : Mode->ClosedSectionBarrierCells())
+		{
+			Before.Carve(Barrier);
+		}
+		FCataclysmFloorPlan After = Before;
+		for (const FIntPoint& Cell :
+			 FCataclysmPlacedThingRoom::CellsTakenBy(Things, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor)))
+		{
+			After.Fill(Cell);
+		}
+		return FCataclysmFloorWay::StaysWide(Before, After);
+	}
+
 	/** Every way round `Things` on this floor, with `AlsoClosed` and the chasms no way and the barriers closed and open. */
 	bool WaysStayOpen(const ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& AlsoClosed, const TArray<FVector>& Things)
 	{
 		FCataclysmFloorPlan Plan = Floor.GetPlan();
 		TArray<FIntPoint> Barriers;
-		for (TActorIterator<ACataclysmDungeonGameMode> It(Floor.GetWorld()); It; ++It)
+		if (const ACataclysmDungeonGameMode* Mode = ModeOf(Floor))
 		{
-			if (It->CurrentFloor == &Floor)
+			Barriers = Mode->ClosedSectionBarrierCells();
+			for (const FIntPoint& Chasm : Mode->ThoseInTheDarkChasmCellsNow())
 			{
-				Barriers = It->ClosedSectionBarrierCells();
-				for (const FIntPoint& Chasm : It->ThoseInTheDarkChasmCellsNow())
-				{
-					Plan.Fill(Chasm);
-				}
+				Plan.Fill(Chasm);
 			}
 		}
 		for (const FIntPoint& Cell : AlsoClosed)
@@ -237,10 +276,15 @@ TArray<FVector> FCataclysmPlacedThingRoom::SolidOn(const ACataclysmDungeonFloor&
 
 TSet<FIntPoint> FCataclysmPlacedThingRoom::CellsTakenOn(const ACataclysmDungeonFloor& Floor)
 {
+	return CellsTakenBy(SolidOn(Floor), WidestWalkerOn(Floor));
+}
+
+TSet<FIntPoint> FCataclysmPlacedThingRoom::CellsTakenBy(const TArray<FVector>& Things, float WalkerRadius)
+{
 	TSet<FIntPoint> Out;
-	for (const FVector& Thing : SolidOn(Floor))
+	for (const FVector& Thing : Things)
 	{
-		const double Free = Thing.Z + WidestWalkerOn(Floor) - CataclysmPlacedThingRoomFile::Hair;
+		const double Free = Thing.Z + WalkerRadius - CataclysmPlacedThingRoomFile::Hair;
 		for (int32 Y = FMath::FloorToInt32(Thing.Y - Free); Y <= FMath::CeilToInt32(Thing.Y + Free); ++Y)
 		{
 			for (int32 X = FMath::FloorToInt32(Thing.X - Free); X <= FMath::CeilToInt32(Thing.X + Free); ++X)
@@ -316,7 +360,8 @@ bool FCataclysmPlacedThingRoom::MayStandAt(const ACataclysmDungeonFloor& Floor, 
 	}
 	TArray<FVector> Things = Others;
 	Things.Add(InCells(Floor, *Row, Where));
-	return !OnASquadsPlace(Floor.GetPlan(), Things.Last()) && CataclysmPlacedThingRoomFile::WaysStayOpen(Floor, {}, Things);
+	return !OnASquadsPlace(Floor.GetPlan(), Things.Last()) && CataclysmPlacedThingRoomFile::WaysStayOpen(Floor, {}, Things)
+		&& CataclysmPlacedThingRoomFile::KeepsOffTheWaysOfOthers(Floor, *Row, Where, Things);
 }
 
 bool FCataclysmPlacedThingRoom::OnASquadsPlace(const FCataclysmFloorPlan& Plan, const FVector& Thing)

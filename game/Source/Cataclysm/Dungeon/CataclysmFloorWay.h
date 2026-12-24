@@ -25,6 +25,12 @@ struct CATACLYSM_API FCataclysmFloorWay
 	static TArray<FVector2D> ToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From);
 
 	/**
+	 * Whether what is wide still gets everywhere on `After` that it gets on `Before`, going to the exit down the middle of
+	 * ways two cells across. `After` is `Before` with some cells closed. Yes where no such way leads to the exit already.
+	 */
+	static bool StaysWide(const FCataclysmFloorPlan& Before, const FCataclysmFloorPlan& After);
+
+	/**
 	 * This way through the world's points `InPoints`. `InMayBeShut` is the cells of `InFloor` that a barrier shuts until it
 	 * opens.
 	 */
@@ -35,6 +41,9 @@ struct CATACLYSM_API FCataclysmFloorWay
 
 	/** The point `AlongCm` of the way from its beginning, and never past its end. */
 	FVector At(float AlongCm) const;
+
+	/** How near `Where` comes to the part of the way from `FromCm` to its end, seen from above; the largest float with no way. */
+	float NearestCm(const FVector& Where, float FromCm) const;
 
 	/** Every cell that something as wide as the way was chosen for is on or beside, `AlongCm` of the way. */
 	void AddCellsAt(float AlongCm, TSet<FIntPoint>& Out) const;

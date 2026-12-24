@@ -349,11 +349,20 @@ bool ACataclysmFunerealProcession::IsTheWayShut() const
 	return Way.IsShutBetween(Along, Along + ProcessionFrontCm * BodyScale);
 }
 
+bool ACataclysmFunerealProcession::HasAWayToGo() const
+{
+	return Phase == ECataclysmProcessionPhase::Carrying || Phase == ECataclysmProcessionPhase::Fighting
+		|| Phase == ECataclysmProcessionPhase::Returning;
+}
+
 TSet<FIntPoint> ACataclysmFunerealProcession::CellsStillToWalk() const
 {
-	const bool bWalks = Phase == ECataclysmProcessionPhase::Carrying || Phase == ECataclysmProcessionPhase::Fighting
-		|| Phase == ECataclysmProcessionPhase::Returning;
-	return bWalks ? Way.CellsBetween(Along, Way.LengthCm()) : TSet<FIntPoint>();
+	return HasAWayToGo() ? Way.CellsBetween(Along, Way.LengthCm()) : TSet<FIntPoint>();
+}
+
+float ACataclysmFunerealProcession::NearestToTheirWayCm(const FVector& Where) const
+{
+	return HasAWayToGo() ? Way.NearestCm(Where, Along) : TNumericLimits<float>::Max();
 }
 
 FVector ACataclysmFunerealProcession::SlotAt(const FVector& Middle, float Facing, int32 Slot, int32 Standing) const
