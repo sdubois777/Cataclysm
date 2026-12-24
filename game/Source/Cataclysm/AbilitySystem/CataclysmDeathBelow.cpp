@@ -7,6 +7,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Algo/MinElement.h"
 #include "GameFramework/Character.h"
 
 const FName FCataclysmDeathBelow::More(TEXT("More"));
@@ -37,13 +38,15 @@ int32 FCataclysmDeathBelow::ArmsFor(float RadiusCm)
 	return FMath::Clamp(FMath::RoundToInt32(MostArms * FMath::Square(RadiusCm / WholeAtCm)), 6, MostArms);
 }
 
-ACataclysmModelLook* FCataclysmDeathBelow::ArmsReach(const AActor& User, const FVector& Middle, float RadiusCm, float Seconds)
+ACataclysmModelLook* FCataclysmDeathBelow::ArmsReach(const AActor& User, const FVector& Middle, float RadiusCm, float Seconds, TConstArrayView<FVector> Legs)
 {
 	using namespace CataclysmDeathBelowFile;
 	/** Between one and the next, as the seeds of a sunflower lie: the circle is filled evenly and shows no rows. */
 	constexpr double GoldenDegrees = 137.508;
 	constexpr float HighCm = 75.0f;
-	constexpr float LeansDegrees = 14.0f;
+	/** Beside the legs and not all in one line at them. */
+	constexpr double BesideDegrees = 12.0;
+	constexpr double WithNobodyDegrees = 50.0;
 	/** They do not all come at once. */
 	constexpr float LastComesAfterSeconds = 0.16f;
 	const int32 Count = ArmsFor(RadiusCm);
@@ -57,12 +60,16 @@ ACataclysmModelLook* FCataclysmDeathBelow::ArmsReach(const AActor& User, const F
 		const double Out = RadiusCm * 0.97 * FMath::Sqrt((Index + 0.5) / Count);
 		const FVector Side = FRotator(0.0, TurnedBy + GoldenDegrees * Index, 0.0).Vector();
 		FCataclysmModelPiece& Arm = Pieces.Add_GetRef(PartOf(ESign::DeadArm, Seconds));
-		// ITS PALM TOWARD THE MIDDLE, more or less.
-		Arm.Stands = FTransform(FRotator(0.0, (-Side).Rotation().Yaw + FMath::FRandRange(-50.0, 50.0), 0.0), Middle + Side * Out);
+		const FVector Comes = Middle + Side * Out;
+		// TOWARD THE LEGS IT REACHES FOR; where nobody stands toward the middle, more or less.
+		const FVector* Nearest = Algo::MinElementBy(Legs, [&Comes](const FVector& One) { return FVector::DistSquared2D(One, Comes); });
+		const FVector Way = ((Nearest ? *Nearest : Middle) - Comes).GetSafeNormal2D(UE_SMALL_NUMBER, -Side);
+		const double Beside = Nearest ? BesideDegrees : WithNobodyDegrees;
+		Arm.Stands = FTransform(FRotator(0.0, Way.Rotation().Yaw + FMath::FRandRange(-Beside, Beside), 0.0), Comes);
 		Arm.OverTheFloorCm = 0.0f;
 		Arm.LateSeconds = FMath::FRandRange(0.0f, LastComesAfterSeconds);
 		Arm.LengthCm = HighCm * Larger * FMath::FRandRange(0.8f, 1.2f);
-		Arm.SizeCm = LeansDegrees;
+		Arm.SizeCm = FMath::FRandRange(LeansAtLeastDegrees, LeansAtMostDegrees);
 		Arm.bCastsShadow = true;
 	}
 	return ACataclysmModelLook::Show(User, Pieces);

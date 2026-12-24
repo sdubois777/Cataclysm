@@ -4,15 +4,18 @@
 
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDeathBelow.h"
+#include "AbilitySystem/CataclysmDeathBones.h"
 #include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -194,8 +197,47 @@ namespace CataclysmSkillVisualsDeathSwordFile
 
 	// ---------------------------------------------------------------- Danse Macabre
 
+	USkeletalMesh* BareBones()
+	{
+		return FCataclysmReadyAssets::Get<USkeletalMesh>(FCataclysmDeathBones::Model);
+	}
+
+	/** A tall, bare skeleton whirls the user by the hand, from the first arrival to the end. */
+	void SkeletonLeads(const FScene& Scene)
+	{
+		if (ACharacter* User = Cast<ACharacter>(const_cast<AActor*>(&Scene.User)))
+		{
+			FCataclysmDeathBones::Leads(*User, BareBones(), Scene.Shown);
+		}
+	}
+
+	/** OUT OF A TRAP OR A GADGET it dances without the user: at each blow it stands behind the one that is struck, and cuts. */
+	void SkeletonDancesAlone(const FScene& Scene)
+	{
+		constexpr double BetweenThemCm = 62.0;
+		const ACharacter* User = Cast<ACharacter>(&Scene.User);
+		const AActor* Struck = Scene.Place.Body;
+		if (!Scene.Place.bFromADevice || !User || !Struck)
+		{
+			return;
+		}
+		const FVector Middle = Struck->GetActorLocation();
+		FVector Feet = Middle - Struck->GetActorForwardVector().GetSafeNormal2D() * (Struck->GetSimpleCollisionRadius() + BetweenThemCm);
+		ClothOpens(Scene, Feet, Middle, User, 0.7f);
+		Feet.Z = Middle.Z - Struck->GetSimpleCollisionHalfHeight();
+		// ONE WAY AND THEN THE OTHER, as the user does.
+		static bool bFromTheLeft = false;
+		bFromTheLeft = !bFromTheLeft;
+		FCataclysmDeathBones::DancesAlone(*User, BareBones(), Feet, Middle, bFromTheLeft, Scene.Shown);
+	}
+
 	void ClothAtTheArrival(const FScene& Scene)
 	{
+		// A COPY'S CLOTH opens where the skeleton stands, and nobody arrives.
+		if (Scene.Place.bFromADevice)
+		{
+			return;
+		}
 		ClothOpens(Scene, Scene.Place.At, Scene.Place.Toward, &Scene.User, 0.7f);
 	}
 
@@ -211,6 +253,15 @@ namespace CataclysmSkillVisualsDeathSwordFile
 	}
 
 	// ---------------------------------------------------------------- Pale Stride
+
+	/** In mid-stride the user is bare bones, for as long as the stride is in the air. */
+	void BaresTheBones(const FScene& Scene)
+	{
+		if (ACharacter* User = Cast<ACharacter>(const_cast<AActor*>(&Scene.User)))
+		{
+			FCataclysmDeathBones::InPlaceOf(*User, BareBones(), Scene.Shown);
+		}
+	}
 
 	void RimeOfTheStride(const FScene& Scene)
 	{
@@ -368,7 +419,7 @@ namespace CataclysmSkillVisualsDeathSwordFile
 		{TEXT("Death_Sword_Ultimate"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Sword_Ultimate"), BreathToTheUser, DeathBreath, ESize::Length, BreathCm, 6},
 
-		// Pale Stride. THE BARE BONES OF THE USER IN MID-STRIDE WAIT FOR THEIR MODEL.
+		// Pale Stride.
 		{TEXT("Death_Sword_Movement"), EMoment::Arrive, DeathCutUp, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Sword_Movement"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Sword_Movement"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},
@@ -384,10 +435,14 @@ namespace CataclysmSkillVisualsDeathSwordFile
 		// THE SECONDS ARE A TRAP'S OR A GADGET'S, whose blow falls at once. The line of the user's own swing goes with its blow.
 		{TEXT("Death_Sword_Heavy"), EMoment::Cast, &LineFromShoulderToHip, ESign::Count, nullptr, nullptr, 0.25f},
 		{TEXT("Death_Sword_Heavy"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
+		{TEXT("Death_Sword_Ultimate"), EMoment::Carried, &SkeletonLeads, ESign::Count, FCataclysmDeathBones::Model, FCataclysmDeathBones::LeadsClip},
+		// AS LONG AS ITS CUT. The next blow is 0.33 seconds later.
+		{TEXT("Death_Sword_Ultimate"), EMoment::Hit, &SkeletonDancesAlone, ESign::Cloth, FCataclysmDeathBones::Model, nullptr, FCataclysmDeathBones::EachCutSeconds},
 		{TEXT("Death_Sword_Ultimate"), EMoment::Way, &ClothAtTheArrival, ESign::Cloth, nullptr, nullptr, 0.8f},
 		{TEXT("Death_Sword_Ultimate"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Sword_Ultimate"), EMoment::Step, &MinionOutOfTheCloth, ESign::Cloth, nullptr, nullptr, 1.0f},
 		{TEXT("Death_Sword_Movement"), EMoment::Leave, &EdgeIsUsed, ESign::Count, nullptr, nullptr, 0.1f},
+		{TEXT("Death_Sword_Movement"), EMoment::Carried, &BaresTheBones, ESign::Count, FCataclysmDeathBones::Model},
 		{TEXT("Death_Sword_Movement"), EMoment::Hit, &RimeOfTheStride, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Sword_Movement"), EMoment::Eaten, &EdgeStaysPale, ESign::Count, FCataclysmDeathSigns::EdgeMaterial, nullptr, 0.1f},
 		{TEXT("Death_Sword_Movement"), EMoment::Step, &ClothsOverBoth, ESign::Cloth, nullptr, nullptr, 1.0f},

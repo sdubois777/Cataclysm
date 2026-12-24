@@ -48,8 +48,12 @@ struct CATACLYSM_API FCataclysmDeathStones
 
 	/** One ridge of black earth full of old bones that rolls outward on every side, `ReachCm` far in `OverSeconds`, and sinks. */
 	static ACataclysmModelLook* RidgeRolls(const AActor& User, const FVector& At, float ReachCm, float HighCm, float OverSeconds);
-	/** ONE MODEL, drawn this many times as one thing. */
+	/** Two models, drawn this many times in all: one in `RidgeSkullEach` has a skull in it, and some of each lie the other way round, so that the ring repeats nowhere. */
 	static constexpr int32 RidgePieces = 24;
+	static constexpr int32 RidgeSkullEach = 6;
+	/** Which model of `ECataclysmDeathSign::Ridge` this piece of the ring is: 0, or 1 for the one with the skull. */
+	static int32 RidgeModelOf(int32 Piece);
+	static bool RidgeLiesTurned(int32 Piece);
 
 	/** A starved face that looks toward `Toward`, this long with its linen. `HalfTorn`: 1 or 2 for the half that is missing and grows whole again. */
 	static ACataclysmModelLook* Face(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, ECataclysmShadeDoes Does, float Seconds,

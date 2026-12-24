@@ -7,10 +7,12 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDeathBelow.h"
+#include "AbilitySystem/CataclysmDeathBones.h"
 #include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -22,6 +24,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -32,6 +35,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -46,6 +50,8 @@ namespace CataclysmDeathBelowTest
 	constexpr float M = 100.0f;
 	/** Where a piece is told how long it is, among the numbers of its material (`ACataclysmModelLook::NumbersEach`). */
 	constexpr int32 LengthAt = 3;
+	/** And how far it leans, for an arm. */
+	constexpr int32 LeanAt = 4;
 
 	/** A player who holds this weapon of Death, and can learn its skills. */
 	struct FUser
@@ -216,6 +222,24 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowArmsTest, "Cataclysm.DeathBelow.A
 		}
 		TestTrue(*FString::Printf(TEXT("**THE FARTHEST STANDS AT THE EDGE OF %.0f cm AND NOT BEYOND IT**, not at %.0f"), RadiusCm, Farthest), Farthest <= RadiusCm && Farthest > RadiusCm * 0.8);
 		TestTrue(TEXT("and there are some on every side"), !Quarters.Contains(0));
+
+		// WHOM THEY REACH FOR: two enemies, off the middle.
+		const FVector Legs[] = {Middle + FVector(0.5 * RadiusCm, 0.0, 90.0), Middle + FVector(-0.3 * RadiusCm, 0.4 * RadiusCm, 90.0)};
+		const UInstancedStaticMeshComponent* Reach = PiecesOf(FCataclysmDeathBelow::ArmsReach(*User, Middle, RadiusCm, 2.4f, Legs), ESign::DeadArm);
+		if (!TestNotNull(TEXT("arms with somebody to reach for"), Reach))
+		{
+			return false;
+		}
+		for (int32 Index = 0; Index < Reach->GetInstanceCount(); ++Index)
+		{
+			FTransform Stands;
+			Reach->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
+			const FVector At = Stands.GetLocation();
+			const FVector& Nearer = FVector::DistSquared2D(At, Legs[0]) < FVector::DistSquared2D(At, Legs[1]) ? Legs[0] : Legs[1];
+			TestTrue(TEXT("**EACH LEANS TOWARD THE LEGS NEAREST TO IT**"), (Stands.GetUnitAxis(EAxis::X) | (Nearer - At).GetSafeNormal2D()) > 0.97);
+			const float Leans = Reach->PerInstanceSMCustomData[Index * ACataclysmModelLook::NumbersEach + LeanAt];
+			TestTrue(*FString::Printf(TEXT("**AND SO FAR THAT MORE THAN ITS HAND IS SEEN FROM ABOVE**, 35 to 50 degrees and not %.1f"), Leans), Leans >= 35.0f && Leans <= 50.0f);
+		}
 		CataclysmTestWorld::RunClock(World, 3.0f);
 		TestEqual(TEXT("**NONE STAYS**"), LooksIn(World).Num(), 0);
 	}
@@ -707,6 +731,135 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowStrideTest, "Cataclysm.DeathBelow
 			TestTrue(TEXT("**TO WHERE THE USER STOOD**, over the enemy"), FMath::Abs(Cloths[0].Toward.X) < 50.0f && Cloths[0].Body.Get() == Enemy);
 		}
 	}
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowBonesTest, "Cataclysm.DeathBelow.TheUserIsBareBonesInMidStrideAloneAndNeverStaysHidden")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Sword_Movement");
+	// ONCE FROM THE BEGINNING OF THE STRIDE, and over as it lands.
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		const FUser User(World, TEXT("Sword"));
+		UCataclysmMovementSkill* Stride = User.Learn<UCataclysmMovementSkill>(Row);
+		if (!TestTrue(TEXT("set-up: Pale Stride and an enemy"), Stride && EnemyAt(World, FVector(6.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		TestTrue(TEXT("set-up: used"), User.UseAimedAt(*Stride, FVector(6.0f * M, 0.0f, 0.0f)));
+		TestEqual(TEXT("**THE BONES ARE ASKED FOR ONCE, AT THE PRESS**"), AskedAt(Answer, Row, EMoment::Carried).Num(), 1);
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestEqual(TEXT("and not again"), AskedAt(Answer, Row, EMoment::Carried).Num(), 1);
+		TestTrue(TEXT("**AND THE BODY IS SEEN**"), IsSeen(*User.Character) && !User.Character->GetMesh()->bHiddenInGame);
+	}
+
+	// WITH ANY BODY IN THE SKELETON'S PLACE: how it is hung on the user, and every way in which it ends.
+	USkeletalMesh* Bones = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube"));
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	USkeletalMeshComponent* Mesh = User ? User->GetMesh() : nullptr;
+	if (!TestTrue(TEXT("set-up: a user and a body to put in its place"), Bones && Mesh))
+	{
+		return false;
+	}
+	if (!Mesh->GetSkeletalMeshAsset())
+	{
+		Mesh->SetSkeletalMeshAsset(Bones);
+	}
+	const auto Begin = [&] { return ACataclysmDeathShown::Begin(*World, User->GetRootComponent(), User->GetActorLocation()); };
+
+	ACataclysmDeathShown* Without = Begin();
+	TestNull(TEXT("without its file there are no bones"), FCataclysmDeathBones::InPlaceOf(*User, nullptr, *Without));
+	TestFalse(TEXT("**AND THEN NOBODY IS HIDDEN**"), static_cast<bool>(Mesh->bHiddenInGame));
+	Without->End();
+
+	ACataclysmDeathShown* Shown = Begin();
+	const TWeakObjectPtr<USkeletalMeshComponent> Look = FCataclysmDeathBones::InPlaceOf(*User, Bones, *Shown);
+	if (!TestTrue(TEXT("the bones"), Look.IsValid()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**IN THE PLACE OF THE BODY**, which is not seen meanwhile"), Mesh->bHiddenInGame && !Look->bHiddenInGame && Look->IsVisible());
+	TestTrue(TEXT("**IN THE USER'S OWN POSE** and place"), Look->LeaderPoseComponent.Get() == Mesh && Look->GetAttachParent() == Mesh
+			 && Look->GetComponentLocation().Equals(Mesh->GetComponentLocation(), 0.1));
+	// A SECOND ONE AT THE SAME TIME hides nothing, so its end shows nothing too early.
+	ACataclysmDeathShown* Second = Begin();
+	TestNull(TEXT("no second bones over the first"), FCataclysmDeathBones::InPlaceOf(*User, Bones, *Second));
+	Second->End();
+	TestTrue(TEXT("and the body stays hidden"), static_cast<bool>(Mesh->bHiddenInGame));
+	Shown->End();
+	TestTrue(TEXT("**AT THE END THE BODY IS BACK AND THE BONES ARE GONE, IN ONE MOMENT**"), !Mesh->bHiddenInGame && !Look.IsValid());
+
+	ACataclysmDeathShown* CutOff = Begin();
+	FCataclysmDeathBones::InPlaceOf(*User, Bones, *CutOff);
+	CutOff->Destroy();
+	TestFalse(TEXT("**ALSO WHEN THE LOOK IS TAKEN AWAY FROM OUTSIDE**"), static_cast<bool>(Mesh->bHiddenInGame));
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathBelowDancerTest, "Cataclysm.DeathBelow.TheSkeletonLeadsTheUserForTheWholeDanceAndDancesAloneForADevice")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Sword_Ultimate");
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		const FUser User(World, TEXT("Sword"));
+		UCataclysmMovementSkill* Dance = User.Learn<UCataclysmMovementSkill>(Row);
+		if (!TestTrue(TEXT("set-up: Danse Macabre and an enemy"), Dance && EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		TestTrue(TEXT("set-up: used"), User.UseAimedAt(*Dance, FVector(4.0f * M, 0.0f, 0.0f)));
+		CataclysmTestWorld::RunClock(World, 2.0f);
+		TestTrue(TEXT("set-up: it arrived several times"), AskedAt(Answer, Row, EMoment::Way).Num() >= 3);
+		TestEqual(TEXT("**ONE DANCER FOR ALL OF IT**, not one for each arrival"), AskedAt(Answer, Row, EMoment::Carried).Num(), 1);
+	}
+
+	const UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, FCataclysmDeathBones::LeadsClip);
+	const FCataclysmSkillMovement* Cuts[] = {FCataclysmSkillMovements::Find(Row, ECataclysmMovementPart::Again, 0), FCataclysmSkillMovements::Find(Row, ECataclysmMovementPart::Again, 1)};
+	if (!TestTrue(TEXT("the user's two cuts"), Cuts[0] && Cuts[1] && FString(Cuts[0]->Path).Contains(TEXT("Dance_Right")) && FString(Cuts[1]->Path).Contains(TEXT("Dance_Left"))))
+	{
+		return false;
+	}
+	USkeletalMesh* Bones = LoadObject<USkeletalMesh>(nullptr, FCataclysmDeathBones::Model);
+	if (!Clip || !Bones || !FCataclysmSkillMovements::HasOwn(Row))
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the skeleton's model or the clips of the dance are not made yet, so nothing dances"));
+		return true;
+	}
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FUser User(World, TEXT("Sword"));
+	ACataclysmDeathShown* Shown = ACataclysmDeathShown::Begin(*World, User.Character->GetRootComponent(), User.Character->GetActorLocation());
+	const TWeakObjectPtr<USkeletalMeshComponent> Led = FCataclysmDeathBones::Leads(*User.Character, Bones, *Shown);
+	if (!TestTrue(TEXT("the dancer"), Led.IsValid()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**TALLER THAN THE USER AND GOES WITH THEM**"), Led->GetAttachParent() == User.Character->GetMesh()
+			 && FMath::IsNearlyEqual(Led->GetRelativeScale3D().Z, static_cast<double>(FCataclysmDeathBones::Taller), 0.001));
+	for (int32 Cut = 0; Cut < 2; ++Cut)
+	{
+		User.Character->GetMesh()->GetAnimInstance()->PlaySlotAnimationAsDynamicMontage(FCataclysmSkillMovements::ClipAt(Cuts[Cut]->Path), TEXT("DefaultSlot"), 0.0f, 0.0f, 1.0f, 1, 0.0f, 0.1f);
+		TestEqual(TEXT("**ITS HAND GOES WHERE THE USER'S IS**, in either cut"), FCataclysmDeathBones::LeadsAt(*User.Character->GetMesh()), FCataclysmDeathBones::EachCutSeconds * Cut + 0.1f, 0.02f);
+	}
+	Shown->End();
+	TestFalse(TEXT("**IT IS GONE AS THE DANCE ENDS**"), Led.IsValid());
+
+	ACataclysmDeathShown* Alone = ACataclysmDeathShown::Begin(*World, nullptr, FVector(900.0, 0.0, 0.0));
+	const TWeakObjectPtr<USkeletalMeshComponent> Dances = FCataclysmDeathBones::DancesAlone(*User.Character, Bones, FVector(900.0, 0.0, 0.0), FVector(900.0, 300.0, 0.0), false, *Alone);
+	if (TestTrue(TEXT("the dancer of a device"), Dances.IsValid()))
+	{
+		TestTrue(TEXT("**STANDS WHERE IT WAS PUT, AND NOT ON THE USER**"), !Dances->GetAttachParent() && Dances->GetComponentLocation().Equals(FVector(900.0, 0.0, 0.0), 0.1));
+	}
+	Alone->End();
+	TestFalse(TEXT("and goes with its look"), Dances.IsValid());
 	return true;
 }
 

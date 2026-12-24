@@ -192,6 +192,18 @@ ACataclysmModelLook* FCataclysmDeathStones::SlabBreaks(const AActor& User, const
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Pieces, 1));
 }
 
+int32 FCataclysmDeathStones::RidgeModelOf(int32 Piece)
+{
+	return Piece % RidgeSkullEach == 2 ? 1 : 0;
+}
+
+bool FCataclysmDeathStones::RidgeLiesTurned(int32 Piece)
+{
+	// NO EVEN TURN AND TURN ABOUT, which would be seen as a pattern. Two of the four skulls are among them.
+	constexpr uint32 Turned = 0b101101001010011001010110;
+	return (Turned >> (Piece % RidgePieces)) & 1u;
+}
+
 ACataclysmModelLook* FCataclysmDeathStones::RidgeRolls(const AActor& User, const FVector& At, float ReachCm, float HighCm, float OverSeconds)
 {
 	using namespace CataclysmDeathStonesFile;
@@ -202,11 +214,12 @@ ACataclysmModelLook* FCataclysmDeathStones::RidgeRolls(const AActor& User, const
 	Pieces.Reserve(RidgePieces);
 	for (int32 Index = 0; Index < RidgePieces; ++Index)
 	{
-		FCataclysmModelPiece& Piece = Pieces.Add_GetRef(PieceOf(ESign::Ridge, OverSeconds + SinksSeconds));
+		FCataclysmModelPiece& Piece = Pieces.Add_GetRef(PieceOf(ESign::Ridge, OverSeconds + SinksSeconds, RidgeModelOf(Index)));
 		Piece.Own = static_cast<float>(Index) / static_cast<float>(RidgePieces);
 		Piece.Stands = FTransform(FRotator(0.0, 360.0 * Index / RidgePieces, 0.0), Floor);
 		Piece.LengthCm = ReachCm;
-		Piece.SizeCm = HighCm;
+		// BELOW NOUGHT FOR ONE THAT LIES THE OTHER WAY ROUND: the material pushes every piece outward along its own X, so the place may not be turned.
+		Piece.SizeCm = RidgeLiesTurned(Index) ? -HighCm : HighCm;
 		Piece.Bend = OverSeconds;
 	}
 	return ACataclysmModelLook::Show(User, Pieces);

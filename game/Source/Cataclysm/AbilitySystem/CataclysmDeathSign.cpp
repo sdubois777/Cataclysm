@@ -85,6 +85,7 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_2.SM_Death_Stone_2")},
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_3.SM_Death_Stone_3")},
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Skull.SM_Death_Skull")},
+		{ECataclysmDeathSign::Ridge, TEXT("/Game/Effects/Meshes/SM_Death_Ridge_Skull.SM_Death_Ridge_Skull")},
 	};
 
 	/** A time that never comes. */

@@ -5,7 +5,9 @@
 """
 from __future__ import annotations
 
-from own_movements import CARRIED, HELD, NOTHING
+import math
+
+from own_movements import CARRIED, HELD, NOTHING, between
 
 ARMS = {"by_key_r": 1.0, "by_key_l": 1.0}
 #: The staff is carried as every long weapon is. The left hand is on it above the right one.
@@ -165,7 +167,7 @@ CLIPS = {
     # Danse Macabre: arrives turning, cuts from behind, throws the free hand out for the next turn. ONE ARRIVAL EACH, a third of a second.
     "PM_Own_Sword_Dance_Right": {"seconds": 12 / 30, "strike": 0.08, "comes_from_another": True, "goes_on": True, "keys": [
         {"at": 0.0, **NOTHING, "pelvis": (0.0, 0.0, -8.0), "hips_turn": -34.0, "chest_turn": -70.0, "lean": 4.0, **ARMS, "hand_r": (-52.0, 6.0, 128.0),
-         "hand_l": (8.0, 46.0, 126.0), "blade": (-0.8, 0.2, 0.3)},
+         "hand_l": (34.0, 42.0, 138.0), "blade": (-0.8, 0.2, 0.3)},
         {"at": 0.08, "through": True, "pelvis": (0.0, 6.0, -12.0), "hips_turn": 0.0, "chest_turn": 6.0, "lean": 8.0, **ARMS, "hand_r": (-4.0, 74.0, 122.0),
          "hand_l": (40.0, 16.0, 118.0), "blade": (0.0, 1.0, 0.0)},
         {"at": 0.18, "pelvis": (0.0, 4.0, -6.0), "hips_turn": 26.0, "chest_turn": 60.0, "lean": -4.0, **ARMS, "hand_r": (44.0, 46.0, 110.0), "hand_l": (54.0, -34.0, 132.0),
@@ -174,13 +176,13 @@ CLIPS = {
          "blade": (0.9, -0.1, 0.1)},
     ]},
     "PM_Own_Sword_Dance_Left": {"seconds": 12 / 30, "strike": 0.08, "comes_from_another": True, "goes_on": True, "keys": [
-        {"at": 0.0, **NOTHING, "pelvis": (0.0, 0.0, -8.0), "hips_turn": 34.0, "chest_turn": 72.0, "lean": 4.0, **ARMS, "hand_r": (40.0, 36.0, 124.0), "hand_l": (44.0, -50.0, 130.0),
+        {"at": 0.0, **NOTHING, "pelvis": (0.0, 0.0, -8.0), "hips_turn": 34.0, "chest_turn": 72.0, "lean": 4.0, **ARMS, "hand_r": (40.0, 36.0, 124.0), "hand_l": (44.0, -50.0, 140.0),
          "blade": (0.9, -0.1, 0.2)},
         {"at": 0.08, "through": True, "pelvis": (0.0, 6.0, -12.0), "hips_turn": 0.0, "chest_turn": -2.0, "lean": 8.0, **ARMS, "hand_r": (-8.0, 74.0, 120.0),
          "hand_l": (38.0, 6.0, 118.0), "blade": (0.0, 1.0, 0.0)},
-        {"at": 0.18, "pelvis": (0.0, 4.0, -6.0), "hips_turn": -26.0, "chest_turn": -56.0, "lean": -4.0, **ARMS, "hand_r": (-62.0, 14.0, 116.0), "hand_l": (12.0, 62.0, 138.0),
+        {"at": 0.18, "pelvis": (0.0, 4.0, -6.0), "hips_turn": -26.0, "chest_turn": -56.0, "lean": -4.0, **ARMS, "hand_r": (-62.0, 14.0, 116.0), "hand_l": (38.0, 42.0, 134.0),
          "blade": (-0.9, 0.2, 0.0)},
-        {"at": 12 / 30, "pelvis": (0.0, 0.0, -4.0), "hips_turn": -34.0, "chest_turn": -70.0, "lean": -6.0, **ARMS, "hand_r": (-56.0, 2.0, 118.0), "hand_l": (0.0, 60.0, 144.0),
+        {"at": 12 / 30, "pelvis": (0.0, 0.0, -4.0), "hips_turn": -34.0, "chest_turn": -70.0, "lean": -6.0, **ARMS, "hand_r": (-56.0, 2.0, 118.0), "hand_l": (34.0, 42.0, 138.0),
          "blade": (-0.8, -0.2, 0.2)},
     ]},
     # Pale Stride: one long stride. Pushes off, glides upright.
@@ -222,3 +224,41 @@ CLIPS = {
         {"at": 1.1, **NOTHING, **SWORD},
     ]},
 }
+
+#: THE TALL SKELETON THAT LEADS THE USER through Danse Macabre: so many times as tall, as `FCataclysmDeathBones::Taller` draws it, so every place in its clip is that
+#: much smaller. IT WHIRLS ROUND THE USER with the hand it holds, and its own arm is so far away.
+TALLER, ARM_CM, PER_SECOND = 1.15, 42.0, 60
+
+
+def partner():
+    """The keys of its clip, one for each picture: the user's cut from the right and then the one from the left, with its right hand at the user's left one."""
+    cuts = [CLIPS[f"PM_Own_Sword_Dance_{side}"] for side in ("Right", "Left")]
+    long = round(cuts[0]["seconds"] * PER_SECOND)
+
+    def held(frame):
+        """Where the user's free hand is, and where the skeleton stands."""
+        cut, at = cuts[min(frame // long, 1)], frame if frame < 2 * long else frame - 1e-6
+        x, y, z = between(cut["keys"], "hand_l", (at - long * min(frame // long, 1)) / PER_SECOND)
+        out = math.hypot(x, y)
+        return (x, y, z), out, (x * (1 + ARM_CM / out), y * (1 + ARM_CM / out))
+
+    keys = []
+    for frame in range(2 * long + 1):
+        (x, y, z), _, stands = held(frame)
+        (_, _, before), (_, _, then) = held(max(frame - 1, 0)), held(min(frame + 1, 2 * long))
+        # IT FACES THE USER. What trails is said in its own directions: +X to its left, +Y before it.
+        faces = math.atan2(-x, -y)
+        went = [(b - a) * PER_SECOND / 2 / TALLER for a, b in zip(before, then, strict=True)]
+        beside = went[0] * math.cos(faces) - went[1] * math.sin(faces)
+        # ITS FEET ARE OFF THE FLOOR and lag behind the way it goes, so they glide nowhere.
+        lags = max(-24.0, min(24.0, -0.05 * beside))
+        turns = 360.0 / math.tau * faces
+        keys.append({"at": frame / PER_SECOND, **NOTHING, **ARMS, "pelvis": (0.25 * lags, -2.0, 7.0), "hips_turn": 14.0, "chest_turn": 38.0, "lean": 3.0,
+                     "hand_r": (0.0, ARM_CM / TALLER, z / TALLER), "hand_l": (54.0 + 0.3 * lags, -16.0, 134.0), "blade": (0.0, 1.0, 0.2),
+                     "foot_l": (2.0 + lags, -10.0, 13.0), "foot_r": (-2.0 + 1.2 * lags, -22.0, 20.0),
+                     # A TURN THAT DOES NOT JUMP by a whole one between two pictures.
+                     "spins": turns if turns > 0.0 else turns + 360.0, "stands": (stands[0] / TALLER, stands[1] / TALLER, 0.0)})
+    return {"seconds": 2 * long / PER_SECOND, "strike": None, "comes_from_another": True, "goes_on": True, "lifts": 30.0, "both_feet": True, "upright": True, "keys": keys}
+
+
+CLIPS["PM_Own_Sword_Partner"] = partner()

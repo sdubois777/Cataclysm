@@ -401,15 +401,18 @@ return To - P;
 """
 #: REQUIEM: one ridge of black earth full of old bones rolls out from the user's feet. Twenty-four pieces of one model lie in a ring, and each is moved outward along X
 #: and widened, so that the ring stays shut. `Shape` is how far it goes, how high it is, and in how many seconds it is there. Then the floor closes over it.
+#: BELOW NOUGHT its height says that this piece lies the other way round in the ring, front to back and side to side.
 RIDGE = AGE + """
+float Lies = Shape.y < 0 ? -1 : 1;
+float3 Is = float3(P.xy * Lies, P.z);
 float u = saturate(t / max(Shape.z, 0.05)), Deep = (Shape.z > 0.6 ? 0.6 : 1) * lerp(0.4, 1, u), At = lerp(50, Shape.x - 45 * Deep, u);
-float Wide = 6.28318 * At / 24 / 240 * 1.12, Ends = saturate((t - Shape.z) / 0.32), Around = (Seed + P.y / 240 / 24) * 6.28318;
+float Wide = 6.28318 * At / 24 / 240 * 1.12, Ends = saturate((t - Shape.z) / 0.32), Around = (Seed + Is.y / 240 / 24) * 6.28318;
 // NOT EQUALLY HIGH ALL ROUND, and the same on both sides of every joint.
-float High = Shape.y / 60 * (0.90 + 0.10 * sin(Around * 7 + 1) + 0.08 * sin(Around * 17)) * smoothstep(0.0, 0.18, u) * (1 - Ends * Ends);
-float3 To = P * float3(Deep, Wide, High);
+float High = abs(Shape.y) / 60 * (0.90 + 0.10 * sin(Around * 7 + 1) + 0.08 * sin(Around * 17)) * smoothstep(0.0, 0.18, u) * (1 - Ends * Ends);
+float3 To = Is * float3(Deep, Wide, High);
 To.x += At;
 To.z += 1.5 * sin(Now * 57 + Around * 40) * (1 - Ends);
-Bent = normalize(N / max(float3(Deep, Wide, High), 0.05));
+Bent = normalize(float3(N.xy * Lies, N.z) / max(float3(Deep, Wide, High), 0.05));
 Told = float4(See, t, Ends, To.z);
 return To - P;
 """
@@ -857,7 +860,9 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
           # A ROPE AND A BONE HOOK hang and are hauled as the chain is: each runs along X from its fixed end.
           "Rope": ("SM_Death_rope", "Chain"), "Hook": ("SM_Death_hook", "Chain"),
           "Stone_2": ("SM_Death_gravestone_2", "Stone"), "Stone_3": ("SM_Death_gravestone_3", "Stone"),
-          "Skull": ("SM_Death_skull_half", "Stone")}
+          "Skull": ("SM_Death_skull_half", "Stone"),
+          # ONE PIECE OF SIX has the skull in it.
+          "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
 TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)}}
 #: Those whose moves read the corners' own colours.

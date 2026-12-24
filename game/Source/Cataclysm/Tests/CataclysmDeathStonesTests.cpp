@@ -211,13 +211,26 @@ CATACLYSM_DEATH_STONES_TEST(FCataclysmDeathStonesRidgeTest, "Cataclysm.DeathSton
 			Place.Strength = Strength;
 			FCataclysmDeathLooks::Look.Play(*Scene.User, Row, EMoment::Way, TEXT("Death"), Place);
 			const TArray<const UInstancedStaticMeshComponent*> Ridge = Drawn(*Scene.World, ESign::Ridge);
-			if (!TestEqual(TEXT("one ridge, one thing to draw"), Ridge.Num(), 1))
+			const TArray<const UInstancedStaticMeshComponent*> Skulls = Drawn(*Scene.World, ESign::Ridge, 1);
+			if (!TestTrue(TEXT("one ridge, two things to draw"), Ridge.Num() == 1 && Skulls.Num() == 1))
 			{
 				return false;
 			}
-			TestEqual(TEXT("of all its pieces"), Ridge[0]->GetInstanceCount(), FCataclysmDeathStones::RidgePieces);
-			TestEqual(TEXT("as far as it strikes"), Told(Ridge[0], LengthAt), ReachCm, 0.1f);
-			High.Add(Told(Ridge[0], SizeAt));
+			TestEqual(TEXT("of all its pieces"), Ridge[0]->GetInstanceCount() + Skulls[0]->GetInstanceCount(), FCataclysmDeathStones::RidgePieces);
+			TestEqual(TEXT("**ONE WITH A SKULL FOR FIVE WITHOUT**"), Ridge[0]->GetInstanceCount(), 5 * Skulls[0]->GetInstanceCount());
+			for (const UInstancedStaticMeshComponent* Kind : {Ridge[0], Skulls[0]})
+			{
+				int32 Turned = 0;
+				for (int32 Index = 0; Index < Kind->GetInstanceCount(); ++Index)
+				{
+					const int32 First = Index * ACataclysmModelLook::NumbersEach;
+					TestEqual(TEXT("each as far as it strikes"), Told(Kind, First + LengthAt), ReachCm, 0.1f);
+					TestEqual(TEXT("**AND ALL EQUALLY HIGH**, whichever way round they lie"), FMath::Abs(Told(Kind, First + SizeAt)), FMath::Abs(Told(Ridge[0], SizeAt)), 0.01f);
+					Turned += Told(Kind, First + SizeAt) < 0.0f ? 1 : 0;
+				}
+				TestTrue(TEXT("**SOME OF EACH KIND LIE THE OTHER WAY ROUND**"), Turned > 0 && Turned < Kind->GetInstanceCount());
+			}
+			High.Add(FMath::Abs(Told(Ridge[0], SizeAt)));
 			TestEqual(TEXT("no skull where the user sings"), Drawn(*Scene.World, ESign::Stone, 3).Num(), 0);
 
 			Place.bFromADevice = true;

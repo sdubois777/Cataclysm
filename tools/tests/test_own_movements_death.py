@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 import pathlib
+import re
 import sys
 
 import pytest
@@ -150,6 +151,28 @@ def test_the_dance_cuts_from_the_right_and_from_the_left_in_turn():
         there, here = own.between(ends["keys"], "hand_r", ends["seconds"]), own.between(begins["keys"], "hand_r", 0.0)
         assert math.dist(there, here) < 15.0, (there, here)
     assert pointing("PM_Own_Sword_Dance_Right", 0.0)[0] < -0.5 and pointing("PM_Own_Sword_Dance_Left", 0.0)[0] > 0.5
+
+
+def test_the_skeleton_holds_the_users_free_hand_through_both_cuts_and_glides_nowhere():
+    """Its clip is played beside the user's, picture for picture (`FCataclysmDeathBones::Leads`), and drawn `Taller` times as large."""
+    header = (pathlib.Path(__file__).resolve().parents[2] / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathBones.h").read_text(encoding="utf-8")
+    said = {name: float(number) for name, number in re.findall(r"constexpr float (\w+) = ([\d.]+)f;", header)}
+    each = said["EachCutSeconds"]
+    assert said["Taller"] == third_file.TALLER and CLIPS["PM_Own_Sword_Partner"]["seconds"] == pytest.approx(2 * each)
+    its = {round(second * 60): at for second, at in frames("PM_Own_Sword_Partner")}
+    base, _ = body()
+    for late, side in ((0, "Right"), (round(each * 60), "Left")):
+        assert CLIPS[f"PM_Own_Sword_Dance_{side}"]["seconds"] == pytest.approx(each)
+        for second, at in frames(f"PM_Own_Sword_Dance_{side}"):
+            there = own.times(its[late + round(second * 60)]["hand_r"][0], third_file.TALLER)
+            # THE TEST'S BODY has straight limbs of round lengths, so its arms do not reach every place to the centimetre.
+            assert math.dist(there, at["hand_l"][0]) < 14.0, (side, second, there, at["hand_l"][0])
+    for number, at in its.items():
+        assert all(at[foot][0][2] - base[foot][0][2] > 8.0 for foot in ("foot_l", "foot_r")), number
+        middle = [third_file.TALLER * at["pelvis"][0][axis] for axis in (0, 1)]
+        assert middle[0] > 45.0 and math.hypot(*middle) > 70.0, f"picture {number}: it stands in the user or before the enemy, at {middle}"
+    first, last = its[0], its[len(its) - 1]
+    assert all(math.dist(first[bone][0], last[bone][0]) < 4.0 for bone in base), "it jumps where its clip begins again"
 
 
 def test_mercy_stroke_measures_and_lifts_high_before_it_falls():

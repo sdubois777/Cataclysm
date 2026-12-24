@@ -15,8 +15,13 @@ class UStaticMeshComponent;
  */
 struct CATACLYSM_API FCataclysmDeathBelow
 {
-	/** Arms of the dead shoot up all over a circle and grope toward its middle. */
-	static ACataclysmModelLook* ArmsReach(const AActor& User, const FVector& Middle, float RadiusCm, float Seconds);
+	/**
+	 * Arms of the dead shoot up all over a circle, each leaning toward the nearest of these legs; with nobody there toward its middle. FROM THE GAME'S CAMERA AN ARM
+	 * THAT STANDS UPRIGHT SHOWS ONLY ITS HAND.
+	 */
+	static ACataclysmModelLook* ArmsReach(const AActor& User, const FVector& Middle, float RadiusCm, float Seconds, TConstArrayView<FVector> Legs = {});
+	static constexpr float LeansAtLeastDegrees = 35.0f;
+	static constexpr float LeansAtMostDegrees = 50.0f;
 	/** How many a circle of this size has. */
 	static int32 ArmsFor(float RadiusCm);
 	static constexpr int32 MostArms = 24;

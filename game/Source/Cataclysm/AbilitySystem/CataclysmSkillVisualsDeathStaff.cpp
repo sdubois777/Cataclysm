@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "NiagaraSystem.h"
@@ -63,7 +64,12 @@ namespace CataclysmSkillVisualsDeathStaffFile
 	{
 		constexpr float HoldsSeconds = 2.0f;
 		constexpr float GoesSeconds = 0.45f;
-		Scene.Shown.Add(FCataclysmDeathBelow::ArmsReach(Scene.User, Scene.Place.At, Scene.Place.RadiusCm, HoldsSeconds + GoesSeconds));
+		TArray<FVector> Legs;
+		for (const AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(&Scene.World, &Scene.User, Scene.Place.At, Scene.Place.RadiusCm))
+		{
+			Legs.Add(Enemy->GetActorLocation());
+		}
+		Scene.Shown.Add(FCataclysmDeathBelow::ArmsReach(Scene.User, Scene.Place.At, Scene.Place.RadiusCm, HoldsSeconds + GoesSeconds, Legs));
 	}
 
 	void HeldByTheLegs(const FScene& Scene)

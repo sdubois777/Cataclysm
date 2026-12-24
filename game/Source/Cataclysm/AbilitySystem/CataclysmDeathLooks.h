@@ -81,7 +81,7 @@ struct FCataclysmDeathLook
 	ECataclysmVisualMoment Moment;
 	/** Shows them. Never null. IT MAY SHOW NONE. */
 	void (*Compose)(const FCataclysmDeathScene& Scene);
-	/** What it may show, for the files: signs, and materials of the bodies. */
+	/** What it may show, for the files: signs, and any other two: a material of a body, a body of its own, a clip of that body. */
 	ECataclysmDeathSign Sign = ECataclysmDeathSign::Count;
 	const TCHAR* Material = nullptr;
 	const TCHAR* AndMaterial = nullptr;

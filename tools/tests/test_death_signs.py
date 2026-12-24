@@ -141,7 +141,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
-    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 11
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 12
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.
@@ -226,7 +226,7 @@ def test_the_bell_tolls_through_the_blows_own_angle_as_fast_as_its_rust_falls():
 def test_requiems_ridge_is_a_shut_ring_of_as_many_pieces_as_the_game_lays():
     code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathStones.h").read_text(encoding="utf-8")
     pieces = int(re.search(r"RidgePieces = (\d+);", code)[1])
-    assert f"float Wide = 6.28318 * At / {pieces} / 240 * 1.12" in SCRIPT and f"Around = (Seed + P.y / 240 / {pieces}) * 6.28318;" in SCRIPT
+    assert f"float Wide = 6.28318 * At / {pieces} / 240 * 1.12" in SCRIPT and f"Around = (Seed + Is.y / 240 / {pieces}) * 6.28318;" in SCRIPT
 
 
 def test_the_pall_reaches_as_far_as_its_aura_and_hangs_as_a_banner():
