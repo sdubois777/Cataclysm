@@ -9018,7 +9018,7 @@ void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, 
 }
 
 void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent,
-													FName Named)
+													FName Named, FName LooksAs, FName DrawnAsType)
 {
 	const UWorld* World = GetWorld();
 	if (!World || Members.Num() < 2 || Seconds <= 0.0f || Percent <= 0.0f)
@@ -9026,11 +9026,12 @@ void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Membe
 		return;
 	}
 	const double Now = World->GetTimeSeconds();
-	Bonds.RemoveAll([Now](const FBoundTogether& Each) { return Each.EndsAtSeconds <= Now; });
 	FBoundTogether Bond;
 	Bond.EndsAtSeconds = Now + Seconds;
 	Bond.Percent = Percent;
 	Bond.Named = Named;
+	Bond.LooksAs = LooksAs;
+	Bond.DrawnAsType = DrawnAsType;
 	for (AActor* Each : Members)
 	{
 		// OUT OF ANY EARLIER BOND, which goes on between those left in it.
@@ -9040,7 +9041,55 @@ void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Membe
 		}
 		Bond.Members.Add(Each);
 	}
+	// WHAT SHOWED THE EARLIER ONES GOES FIRST, so that nobody wears two.
+	ShowTheBonds();
+	for (AActor* Each : Members)
+	{
+		if (TArray<TWeakObjectPtr<UObject>> Its = FCataclysmSkillVisuals::BeginLasting(Each, LooksAs, DrawnAsType, ECataclysmVisualMoment::Cursed);
+			!Its.IsEmpty())
+		{
+			Bond.Shown.Add(Each, MoveTemp(Its));
+		}
+	}
+	if (!Bond.Shown.IsEmpty())
+	{
+		World->GetTimerManager().SetTimer(BondsShownTimer, this, &UCataclysmAbilitySystemComponent::ShowTheBonds, 0.2f, /*bLoop=*/true);
+	}
 	Bonds.Add(MoveTemp(Bond));
+}
+
+void UCataclysmAbilitySystemComponent::ShowTheBonds()
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	bool bAnyShown = false;
+	for (FBoundTogether& Bond : Bonds)
+	{
+		int32 Living = 0;
+		for (const TWeakObjectPtr<AActor>& Each : Bond.Members)
+		{
+			Living += Each.IsValid() && !UCataclysmSkillEffects::IsDead(Each.Get()) ? 1 : 0;
+		}
+		const bool bHolds = Bond.EndsAtSeconds > Now && Living > 1;
+		for (auto It = Bond.Shown.CreateIterator(); It; ++It)
+		{
+			if (!bHolds || !It.Key().IsValid() || !Bond.Members.Contains(It.Key()) || UCataclysmSkillEffects::IsDead(It.Key().Get()))
+			{
+				FCataclysmSkillVisuals::EndLasting(It.Value());
+				It.RemoveCurrent();
+			}
+		}
+		bAnyShown |= !Bond.Shown.IsEmpty();
+	}
+	Bonds.RemoveAll([Now](const FBoundTogether& Each) { return Each.EndsAtSeconds <= Now; });
+	if (!bAnyShown)
+	{
+		World->GetTimerManager().ClearTimer(BondsShownTimer);
+	}
 }
 
 void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, float Damage)
@@ -9052,7 +9101,7 @@ void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, fl
 		return;
 	}
 	const double Now = World->GetTimeSeconds();
-	const FBoundTogether* const Found = Bonds.FindByPredicate([Struck, Now](const FBoundTogether& Each)
+	FBoundTogether* const Found = Bonds.FindByPredicate([Struck, Now](const FBoundTogether& Each)
 	{
 		return Each.EndsAtSeconds > Now
 			&& Each.Members.ContainsByPredicate([Struck](const TWeakObjectPtr<AActor>& Who) { return Who.Get() == Struck; });
@@ -9060,6 +9109,26 @@ void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, fl
 	if (!Found)
 	{
 		return;
+	}
+	// WHERE IT GOES IS SEEN FIRST, while everybody is still there, and at most so often on each.
+	for (const TWeakObjectPtr<AActor>& Each : Found->Members)
+	{
+		const AActor* const Other = Each.Get();
+		if (!Other || Other == Struck || UCataclysmSkillEffects::IsDead(Other))
+		{
+			continue;
+		}
+		double* const Lit = Found->LitAtSeconds.Find(Each);
+		if (Lit && Now - *Lit < PassedOnIsShownEverySeconds)
+		{
+			continue;
+		}
+		Found->LitAtSeconds.Add(Each, Now);
+		FCataclysmVisualPlace Place;
+		Place.At = Struck->GetActorLocation();
+		Place.Toward = Other->GetActorLocation();
+		Place.Body = Other;
+		FCataclysmSkillVisuals::Play(Self, Found->LooksAs, ECataclysmVisualMoment::HandedOn, Found->DrawnAsType, Place);
 	}
 	// A COPY: a death below may set off what binds others.
 	const FBoundTogether Bond = *Found;
