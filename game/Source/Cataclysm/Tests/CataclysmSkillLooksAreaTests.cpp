@@ -176,6 +176,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 	{
 		Rows.Add(FName(Visual.SkillRow));
 	}
+	// AND GRASPING DARK, which is made of models only and so has no row in that table.
+	Rows.Add(FName(TEXT("Void_Whip_Support")));
 	int32 Circles = 0, Grounds = 0, Terrains = 0, Ridges = 0, Probed = 0;
 	for (const FName Row : Rows)
 	{
@@ -261,8 +263,15 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				{
 					continue;
 				}
+				// A SIGN ON A BODY has no reach of its own: only a look that is no effect (no path) is asked for without one.
+				if (!One.Path && One.DrawnCm <= 0.0f)
+				{
+					continue;
+				}
 				++Circles;
-				const float Should = Reach > 0.0f && (bStrike || bMoves || bThrows) ? Reach : Skill->Params.TerrainSizeCm * Area;
+				// An aura and a summons reach as far as their radius too. What makes terrain is as large as that.
+				const bool bByItsRadius = Reach > 0.0f && (bStrike || bMoves || bThrows || Skill->Params.TerrainSizeCm <= 0.0f);
+				const float Should = bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
 				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
 			}
