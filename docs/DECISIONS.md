@@ -33,7 +33,7 @@ nobody inside. `Cataclysm.SingularityTree.AUseThatStrikesOverSeveralFrames...` h
 `Cataclysm.FrameBenchmark.` holds the keys' half second.
 
 **Affects:** `UCataclysmAuraSkill::StrikeOfTheBeat`, `UCataclysmSkillTemplate::BeginTheBlows`, `StrikeNext` and `FinishTheBlows`,
-`CataclysmBlowsInHand.h`, `Dungeon/CataclysmFrameBenchmark.*`.
+`game/Source/Cataclysm/AbilitySystem/CataclysmBlowsInHand.h` and `game/Source/Cataclysm/Dungeon/CataclysmFrameBenchmark.*`.
 
 ---
 
