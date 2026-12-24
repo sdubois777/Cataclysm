@@ -39,7 +39,7 @@ STONES = {"Flying_1": 11, "Flying_2": 15, "Flying_3": 20, "Flying_4": 26, "Flyin
 #: The one set of pictures all of them wear.
 STONES_N, STONES_S = "T_Stones_N", "T_Stones_S"
 #: The lava of Infernal Plunge fills the same broken pit.
-SAME_PICTURE = {"Lava": "Pit"}
+SAME_PICTURE = {"Lava": "Pit", "Singed": "Burnt"}
 #: What `CataclysmGroundLook.cpp` sets. `Spread` is how long the break takes to reach the edge, `Steps` how finely the sight is followed.
 SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "HotAt": 0.0, "ClosesAt": NEVER, "Turn": 0.0, "Spread": 0.12, "Steps": 32.0, "Lava": 0.0,
            "Char": 0.0, "Stays": 0.14, "Cools": 1.0, "Even": 0.0, "Shines": 1.0}
@@ -53,7 +53,9 @@ LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0, "Stays": 0.65}, "Bowl": {"Spread
          "Crack_3": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7},
          "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42, "Stays": 0.7, "Cools": 0.5, "Shines": 0.5},
          "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35, "Stays": 0.3, "Cools": 1.0, "Even": 1.0, "Shines": 0.0},
-         "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0}}
+         "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0},
+         # UNDER A WHOLE WOOD OF SPEARS THE FLOOR STAYS STONE: black over 24 m, dark spears on it were not to be seen (the film of 2026-12-24).
+         "Singed": {"Spread": 0.4, "Steps": 6.0, "Char": 0.22, "Stays": 0.2, "Cools": 0.9, "Even": 1.0}}
 GROUND = """
 float Age = max(Now - BornAt, 0), Closing = Now - ClosesAt, Burns = max(Now - max(BornAt, HotAt), 0);
 float Grow = 1.7 * saturate(Age / Spread);
@@ -194,11 +196,11 @@ float Age = max(Now - BornAt - Its.x, 0), Cold = 1 - smoothstep(0.0, 0.5, Now - 
 float Rough = Noise.Sample(NoiseSampler, P.xz / 24 + Its.z).r * 0.6 + Noise.Sample(NoiseSampler, P.yz / 13 + Its.z).r * 0.4;
 float Lines = max(smoothstep(0.86, 0.99, 1 - abs(2 * Noise.Sample(NoiseSampler, P.xz / 15 + Its.z).r - 1)),
                   smoothstep(0.88, 0.99, 1 - abs(2 * Noise.Sample(NoiseSampler, P.yz / 11 - Its.z).r - 1)));
-// HOT ALL ALONG AS IT BREAKS OUT, and in half a second only dark embers are left in the cracks of its head.
-float Comes = exp(-3.2 * Age) * Cold, AtTheHead = smoothstep(34.0, 6.0, length(P - Head));
-float Embers = AtTheHead * (0.16 + 0.05 * sin(Now * 1.7 + Its.z * 40)) * Cold;
-Glow = Fire * Lines * (2.8 * Comes + Embers * 2.2) + Fire * 0.25 * Comes * Rough + float3(1.0, 0.7, 0.35) * 1.6 * Lines * Comes * Comes;
-return float3(0.034, 0.031, 0.030) * (0.45 + 1.1 * Rough);
+// HOT ALL ALONG AS IT BREAKS OUT. THEN IT BURNS ON for as long as it stands: its head hot, the shaft below it with glowing cracks.
+float Comes = exp(-3.2 * Age) * Cold, Far = length(P - Head), AtTheHead = smoothstep(75.0, 20.0, Far);
+float Embers = (AtTheHead * 0.75 + 0.22 * smoothstep(190.0, 60.0, Far)) * (0.85 + 0.15 * sin(Now * 1.7 + Its.z * 40)) * Cold;
+Glow = Fire * Lines * (2.8 * Comes + Embers * 2.2) + Fire * (0.25 * Comes + 0.5 * AtTheHead * Cold) * Rough + float3(1.0, 0.7, 0.35) * 1.6 * Lines * Comes * Comes;
+return float3(0.085, 0.080, 0.077) * (0.45 + 1.1 * Rough);
 """
 STONE = """
 float Age = max(Now - BornAt - Its.x, 0);

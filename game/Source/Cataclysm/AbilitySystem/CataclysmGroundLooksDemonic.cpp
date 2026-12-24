@@ -13,6 +13,7 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr const TCHAR* Lava = TEXT("/Game/Effects/Materials/MI_FX_Ground_Lava.MI_FX_Ground_Lava");
 	constexpr const TCHAR* Slag = TEXT("/Game/Effects/Materials/MI_FX_Ground_Slag.MI_FX_Ground_Slag");
 	constexpr const TCHAR* Burnt = TEXT("/Game/Effects/Materials/MI_FX_Ground_Burnt.MI_FX_Ground_Burnt");
+	constexpr const TCHAR* Singed = TEXT("/Game/Effects/Materials/MI_FX_Ground_Singed.MI_FX_Ground_Singed");
 	constexpr const TCHAR* LavaBubbles = TEXT("/Game/Effects/Systems/Skills/NS_Lava_Demonic.NS_Lava_Demonic");
 	constexpr const TCHAR* Blazing = TEXT("/Game/Effects/Systems/Skills/NS_Blazing_Demonic.NS_Blazing_Demonic");
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
@@ -79,7 +80,7 @@ namespace CataclysmGroundLooksDemonicFile
 		{TEXT("Demonic_Greatsword_Ultimate"), Split, 16.0f, 0, 420.0f, 3.5f, nullptr, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Greatsword_Special"), Split, 16.0f, 0, 0.0f, 0.0f, Simmer, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Spear_Movement"), Split, 14.0f, 0, 150.0f, 3.0f, nullptr, false, {SplitTwo, SplitThree}},
-		{TEXT("Demonic_Spear_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f},
+		{TEXT("Demonic_Spear_Ultimate"), Singed, 6.0f, 0, 0.0f, 0.0f},
 		// THE STAFF: both ends of Vesselstep, in the dark fire of a curse.
 		{TEXT("Demonic_Staff_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, HellGround},
 		// THE WAND: what Foul Wake fled, in low and dirty flames.

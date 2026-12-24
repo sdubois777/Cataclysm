@@ -306,6 +306,8 @@ bool ACataclysmSkillModel::RaiseAWood(FName SkillRow, FName DamageType, const FC
 	{
 		return false;
 	}
+	// THICKER THAN THE ONE IN A HAND: at its own size a shaft is one or two dots wide from the game's distance.
+	Scale *= 1.6f;
 
 	const FVector Along(Place.Toward.X - Place.At.X, Place.Toward.Y - Place.At.Y, 0.0);
 	// A LINE IS SEVERAL TIMES AS LONG AS IT IS WIDE. A circle's `Toward` may lie anywhere in it.
@@ -357,10 +359,10 @@ bool ACataclysmSkillModel::RaiseAWood(FName SkillRow, FName DamageType, const FC
 			continue;
 		}
 		Foot.Z = ItsZ;
-		// ITS POINT BETWEEN A WAIST AND A HEAD HIGH, leaning away from the middle as if it had been driven through from there.
+		// ITS POINT BETWEEN A CHEST AND A HAND ABOVE A HEAD HIGH, leaning away from the middle as if it had been driven through from there.
 		const FVector Out = bALine ? FQuat(FVector::UpVector, FMath::FRandRange(-2.4f, 2.4f)).RotateVector(Along.GetSafeNormal())
 								   : FVector(One.X, One.Y, 0.0).GetSafeNormal();
-		const float HighCm = FMath::FRandRange(105.0f, 168.0f);
+		const float HighCm = FMath::FRandRange(135.0f, 215.0f);
 		const FQuat Leans = FQuat(FVector::CrossProduct(FVector::UpVector, Out), FMath::DegreesToRadians(FMath::FRandRange(4.0f, 21.0f)));
 		const FQuat Turned = Leans * PointUp * FQuat(Striking.GetSafeNormal(), FMath::FRandRange(0.0f, UE_TWO_PI));
 		const FVector Point = Foot + Leans.RotateVector(FVector::UpVector) * HighCm;

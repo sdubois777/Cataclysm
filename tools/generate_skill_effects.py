@@ -1583,9 +1583,9 @@ SHATTER = {
 }
 #: THE SPEAR'S BASIC ATTACK, made for 330 cm: one thin straight streak, and one spark at its end.
 THRUST = {
-    "Streak": {"material": "MI_FX_Slash", "burst": 1, "life": (0.15, 0.15), "wide": (12, 12), "tall": (300, 300), "at": "float3(170, 0, 0)", "speed": "float3(5, 0, 0)",
+    "Streak": {"material": "MI_FX_Slash", "burst": 1, "life": (0.24, 0.24), "wide": (26, 26), "tall": (300, 300), "at": "float3(170, 0, 0)", "speed": "float3(5, 0, 0)",
                "follows": True, "along": True, "size": f"float2({THICK}, {S})", "colour": f"{DIM_FIRE} * 0.4 + {FIRE} * 0.5", "alpha": HEAD, "grow": "1.0 - 0.3 * {age}"},
-    "Beside": {"material": "MI_FX_Slash", "burst": 3, "life": (0.1, 0.18), "wide": (4, 8), "tall": (110, 200), "at": "float3(120.0 + rand(130.0), (rand(2.0) - 1.0) * 12.0, (rand(2.0) - 1.0) * 9.0)",
+    "Beside": {"material": "MI_FX_Slash", "burst": 3, "life": (0.16, 0.26), "wide": (8, 14), "tall": (110, 200), "at": "float3(120.0 + rand(130.0), (rand(2.0) - 1.0) * 12.0, (rand(2.0) - 1.0) * 9.0)",
                "speed": "float3(5, 0, 0)", "follows": True, "along": True, "size": f"float2({THICK}, {S})", "colour": f"{DIM_FIRE} * 0.6", "alpha": HEAD, "grow": "1.0 - 0.3 * {age}"},
     "Spark": {"material": "MI_FX_Ember", "burst": 1, "after": 0.05, "life": (0.12, 0.12), "wide": (26, 26), "tall": (60, 60), "at": "float3(318, 0, 0)", "speed": "float3(60, 0, 0)",
               "drag": 3.0, "follows": True, "along": True, "size": THICK, "colour": f"{FIRE} * 7.0 + 1.0", "alpha": "1.0 - {age}", "grow": "1.0 - 0.6 * {age}"},
@@ -1600,7 +1600,7 @@ PIERCE = {
     "Sparks": {"material": "MI_FX_Ember", "burst": 26, "after": 0.07, "life": (0.25, 0.6), "wide": (4, 8), "tall": (20, 46), "at": "float3(370, 0, 0)",
                "speed": f"float3(280.0 + rand(420.0), {SIDE} * rand(120.0), 20.0 + rand(150.0))", "drag": 1.4, "falls": -700, "follows": True, "along": True, "size": THICK,
                "colour": f"{FIRE} * (4.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
-    "Light": {"light": 320.0, "burst": 1, "after": 0.05, "life": (0.3, 0.3), "wide": (1, 1), "tall": (1, 1), "at": "float3(330, 0, 20)", "follows": True, "colour": f"{FIRE} * 14.0",
+    "Light": {"light": 200.0, "burst": 1, "after": 0.05, "life": (0.3, 0.3), "wide": (1, 1), "tall": (1, 1), "at": "float3(330, 0, 20)", "follows": True, "colour": f"{FIRE} * 8.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
 }
 #: NAIL DOWN, while it runs: the head of the level spear burns ahead of the user. Made for a body of 180 cm.
@@ -1619,16 +1619,16 @@ LANCE = {
 }
 #: SKEWER FLIES with a straight tail of fire, and with each enemy it has run through that is longer and brighter, for its skill enchantment.
 SKEWER = {
-    "Head": {"material": "MI_FX_Glow", "rate": 14, "life": (0.12, 0.2), "wide": (56, 72), "tall": (56, 72), "at": "float3(60, 0, 0)", "follows": True,
+    "Head": {"material": "MI_FX_Glow", "rate": 14, "life": (0.12, 0.2), "wide": (30, 38), "tall": (30, 38), "at": "float3(60, 0, 0)", "follows": True,
              "colour": f"({FIRE} * 0.9 + 0.1) * (1.6 + 2.4 * {FULL})", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.2 * {age}"},
-    "Tail": {"material": "MI_FX_FlameDeep", "rate": 150, "life": (0.12, 0.44), "wide": (16, 34), "tall": (80, 150), "at": f"float3(50.0 - rand(120.0), 0, 0) + {OUT} * rand(7.0)",
-             "speed": f"float3(60.0, 0.0, 0.0) + {OUT} * rand(14.0) + float3(0, 0, rand(20.0))", "along": True, "drag": 1.0,
+    "Tail": {"material": "MI_FX_FlameDeep", "rate": 200, "life": (0.2, 0.42), "wide": (26, 44), "tall": (140, 220), "at": "float3(10.0 - rand(150.0), 0, 0)",
+             "speed": "float3(60.0, 0.0, rand(12.0))", "along": True, "drag": 1.0,
              "colour": f"{DIM_FIRE} * (0.6 + rand(0.4)) + {FIRE} * (0.25 + 0.6 * {FULL})", "alpha": f"saturate(1.0 - {{age}} * (2.0 - 1.0 * {FULL}))",
              "grow": f"(0.8 + 0.7 * {FULL}) * (1.0 - 0.5 * {{age}})"},
     "Sparks": {"material": "MI_FX_Ember", "rate": 70, "life": (0.25, 0.65), "wide": (4, 8), "tall": (16, 38), "at": f"float3(30.0 - rand(80.0), 0, 0) + {OUT} * 6.0", "along": True,
                "speed": f"{OUT} * (30.0 + rand(120.0)) + float3(80.0, 0, 10.0 + rand(80.0))", "drag": 1.2, "falls": -600, "colour": f"{FIRE} * (4.0 + rand(7.0))",
                "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
-    "Light": {"light": 280.0, "rate": 12, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(20, 0, 20)", "follows": True, "colour": f"{FIRE} * (6.0 + 8.0 * {FULL})",
+    "Light": {"light": 200.0, "rate": 12, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(20, 0, 20)", "follows": True, "colour": f"{FIRE} * (6.0 + 8.0 * {FULL})",
               "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
 }
 #: THE LINE IT HOLDS TOGETHER: one thin burning bar from the first to the last, for as long as it holds them. Made for 400 cm, and as thick at any length.
@@ -1643,16 +1643,16 @@ BAR = {
 }
 #: HELD FAST, over an enemy that is pinned: a small burning spearhead strikes down into it, and the next one gathers above. Begun again every second.
 SPEARHEAD = {
-    "Strikes": {"material": "MI_FX_Slash", "burst": 2, "life": (0.14, 0.18), "wide": (12, 22), "tall": (150, 170), "at": "float3(0, 0, 90)", "speed": "float3(0, 0, -420.0)", "follows": True,
+    "Strikes": {"material": "MI_FX_Slash", "burst": 2, "life": (0.2, 0.24), "wide": (30, 46), "tall": (240, 270), "at": "float3(0, 0, 135)", "speed": "float3(0, 0, -420.0)", "follows": True,
                 "along": True, "colour": f"{DIM_FIRE} * 0.4 + {FIRE} * 1.1", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.1, "life": (0.09, 0.09), "wide": (80, 80), "tall": (80, 80), "at": "float3(0, 0, 14)", "follows": True,
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.1, "life": (0.09, 0.09), "wide": (60, 60), "tall": (60, 60), "at": "float3(0, 0, 14)", "follows": True,
               "colour": f"({FIRE} * 0.85 + 0.15) * 3.5", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"},
-    "Sparks": {"material": "MI_FX_Ember", "burst": 12, "after": 0.1, "life": (0.25, 0.5), "wide": (4, 7), "tall": (14, 32), "at": "float3(0, 0, 16)", "along": True, "drag": 1.4,
+    "Sparks": {"material": "MI_FX_Ember", "burst": 20, "after": 0.1, "life": (0.25, 0.5), "wide": (4, 7), "tall": (14, 32), "at": "float3(0, 0, 16)", "along": True, "drag": 1.4,
                "speed": f"{OUT} * (70.0 + rand(180.0)) + float3(0, 0, 60.0 + rand(150.0))", "falls": -700, "colour": f"{FIRE} * (4.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.7 * {age}"},
-    "Gathers": {"material": "MI_FX_Slash", "burst": 2, "after": 0.35, "life": (0.7, 0.72), "wide": (13, 20), "tall": (54, 64), "at": "float3(0, 0, 138)", "speed": "float3(0, 0, -6.0)",
+    "Gathers": {"material": "MI_FX_Slash", "burst": 2, "after": 0.35, "life": (0.7, 0.72), "wide": (30, 40), "tall": (110, 125), "at": "float3(0, 0, 165)", "speed": "float3(0, 0, -6.0)",
                 "follows": True, "along": True, "colour": f"{DIM_FIRE} * 0.5 + {FIRE} * 0.9", "alpha": "min(1.0, {age} * 2.2)", "grow": "0.5 + 0.5 * min(1.0, {age} * 2.0)"},
-    "Embers": {"material": "MI_FX_Ember", "burst": 7, "after": 0.45, "life": (0.4, 0.7), "wide": (3, 5), "tall": (8, 18), "at": f"{OUT} * rand(9.0) + float3(0, 0, 118.0 + rand(30.0))",
+    "Embers": {"material": "MI_FX_Ember", "burst": 7, "after": 0.45, "life": (0.4, 0.7), "wide": (3, 5), "tall": (8, 18), "at": f"{OUT} * rand(9.0) + float3(0, 0, 135.0 + rand(50.0))",
                "speed": f"{OUT} * rand(16.0) + float3(0, 0, -10.0 - rand(40.0))", "drag": 0.8, "along": True, "colour": f"{FIRE} * (3.0 + rand(5.0))",
                "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.6 * {age}"},
 }
@@ -1661,14 +1661,14 @@ WOOD_AT = f"sqrt(frac({NUMBER} * 0.7548777 + 0.31))"
 WOOD_OUT = f"(Particles.Age < {WOOD_AT} * 0.45 ? 0.0 : 1.0)"
 WOOD_PLACE = f"{OUT} * (160.0 + {WOOD_AT} * 1000.0)"
 THICKET = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (620, 620), "tall": (260, 260), "at": on_the_floor("40.0"), "colour": f"({FIRE} * 0.7 + 0.3) * 4.0",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (200, 200), "tall": (100, 100), "at": on_the_floor("40.0"), "colour": f"({FIRE} * 0.7 + 0.3) * 4.0",
               "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"},
-    "Light": {"light": 1300.0, "burst": 1, "life": (0.8, 0.8), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("160.0"), "colour": f"{FIRE} * 14.0",
+    "Light": {"light": 700.0, "burst": 1, "life": (0.8, 0.8), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("160.0"), "colour": f"{FIRE} * 7.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
     "Dust": {"material": "MI_FX_Dust", "burst": 44, "life": (0.9, 1.5), "wide": (90, 160), "tall": (80, 140), "tilt": 180, "drag": 2.0, "at": f"{OUT} * (160.0 + {WOOD_AT} * 1000.0) + " + on_the_floor("30.0"),
              "speed": f"{OUT} * (30.0 + rand(70.0)) + float3(0, 0, 60.0 + rand(90.0))", "colour": f"{DUST_COLOUR} * (0.5 + rand(0.4))", "alpha": f"{WOOD_OUT} * 0.65 * (1.0 - {{age}})",
              "grow": f"0.4 + 0.8 * {EASE}"},
-    "Spurts": {"material": "MI_FX_FlameDeep", "burst": 60, "life": (0.6, 0.95), "wide": (22, 44), "tall": (90, 170), "drag": 1.2, "along": True,
+    "Spurts": {"material": "MI_FX_FlameDeep", "burst": 80, "life": (0.6, 1.1), "wide": (26, 50), "tall": (110, 220), "drag": 1.2, "along": True,
                "at": f"{OUT} * (160.0 + {WOOD_AT} * 1000.0) + " + on_the_floor("30.0"), "speed": f"{OUT} * 30.0 + float3(0, 0, 120.0 + rand(200.0))",
                "colour": f"{DIM_FIRE} * (0.6 + rand(0.4)) + {FIRE} * 0.3", "alpha": f"{WOOD_OUT} * (1.0 - {{age}})", "grow": f"0.4 + 0.6 * {EASE}"},
     "Sparks": {"material": "MI_FX_Ember", "burst": 110, "life": (0.7, 1.4), "wide": (4, 9), "tall": (18, 44), "along": True, "drag": 0.8, "falls": -500,
