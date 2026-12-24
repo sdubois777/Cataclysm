@@ -174,7 +174,7 @@ def normal_of(lift, per_cm):
 def pictures():
     """Three pictures between 0 and 1, the first row at the bottom. The colour is light, not yet turned into what a file holds."""
     colour, normal, third = np.zeros((SIZE, SIZE, 3)), np.ones((SIZE, SIZE, 3)) * (0.5, 0.5, 1), np.ones((SIZE, SIZE, 3)) * (0.8, 1, 0)
-    for box, parts, per_cm in [(CRUST, crust(), FINE), ((CRUST[0], CRUST[1] - BARE, *CRUST[2:]), flesh(), FINE), *((STRIPS[k], strip(k), 10.0) for k in STRIPS)]:
+    for box, parts, per_cm in [(CRUST, crust(), FINE), ((CRUST[0], CRUST[1] - BARE, *CRUST[2:]), flesh(), FINE), *((STRIPS[k], strip(k), 10.0 * SIZE / 1024) for k in STRIPS)]:
         x, y = round(box[0] * SIZE), round(box[1] * SIZE)
         lift, tint, rough, shade, heat = parts
         here = slice(y, y + lift.shape[0]), slice(x, x + lift.shape[1])

@@ -157,7 +157,7 @@ def in_the_room(folder, what):
     import imp_moves
 
     made = {name: body(name) for name in HOUNDS}
-    for skin in [k for k in ("grey", "colour") if k in what]:
+    for skin in [k for k in ("grey", "colour", "sentinel") if k in what]:
         bpy.ops.wm.open_mainfile(filepath=ROOM)
         there, scene = set(bpy.data.objects), bpy.context.scene
         for k in there:
@@ -169,6 +169,13 @@ def in_the_room(folder, what):
             stuff = sentinel.greyed(stuff)
             for k, name in enumerate(HOUNDS):
                 put(name, *made[name], stuff, rig.WALKS, (-330 + 220 * k, -20, 0), 32)
+        elif skin == "sentinel":  # the ram is a horned beast on four legs too: it must not be taken for a small Sentinel
+            own = pathlib.Path("C:/sm1_shots/hand_sentinel_1")
+            bones = sentinel.rig.solve(sentinel.rig.STANDS["bolt"])
+            for part, one in zip(sentinel.body(), (imp_models.material(own, calm=sentinel.CALM), sentinel.forged(own)), strict=True):
+                sentinel.put("sentinel", part, one, bones, (-90, -40, 0), 35)
+            for x, y, turn in ((150, 20, 35), (330, -40, -70), (-330, 20, 80)):
+                put("ram", *made["ram"], stuff, rig.WALKS, (x, y, 0), turn)
         else:
             for name, x, y, turn, stand in EIGHT:
                 put(name, *made[name], stuff, getattr(rig, stand), (x, y, 0), turn)

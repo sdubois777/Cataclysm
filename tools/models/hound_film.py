@@ -2,7 +2,7 @@
 
 blender --background --python hound_film.py -- <folder> bodies                         works the four bodies out once and keeps them there
                                                <folder> measure                        what does not fit, for every hound and movement
-                                               <folder> strip <hound> <movement> ...   eight poses side by side, from the side and from in front
+                                               <folder> strip <hound|all> <movement> ...   six poses side by side, from the side and from above
                                                <folder> film <hound> <movement>        every picture of it, for a film
 """
 
@@ -59,21 +59,26 @@ def measure(folder):
             print(f"SM1 {name:8} {clip:15} paw off {far[0]:5.1f} {far[1]:16} deepest {deep[0]:5.1f} at {deep[1]:4} farthest between pictures {jump:5.1f} round {slides:4.1f}", flush=True)
 
 
-def strip(folder, name, wanted, count=8):
-    """The poses stand behind each other to the left and are seen exactly from the side, then turned to half in front."""
+def strip(folder, name, wanted, count=6):
+    """Time runs from left to right: exactly from the side, and below it from the game's sixty degrees and half in front. Bright and without perspective, to judge poses."""
     made, joints = kept(folder)[name]
-    h = size(name, made, joints)
+    h, wide = size(name, made, joints), 250
     for clip in wanted or clips.CLIPS:
         make, whole, repeats, _ = clips.CLIPS[clip]
         shared.stage(True)
-        bpy.context.scene.cycles.samples = 16
+        sun = bpy.data.lights.new("bright", "SUN")
+        sun.energy, lamp = 4.0, bpy.data.objects.new("bright", sun)
+        lamp.rotation_euler = np.radians((45, 0, -60))
+        bpy.context.scene.collection.objects.link(lamp)
         stuff = imp_models.material(folder / "hound")
-        wide = 215
-        for row, turn in enumerate((0, 50)):
-            for k in range(count):
-                models.put(f"{clip}_{row}_{k}", made, joints, stuff, make(h, whole * k / (count if repeats else count - 1)), (0, (k - (count - 1) / 2) * wide, 0) if row == 0 else (520, (k - (count - 1) / 2) * wide, 0), turn)
-        kit.camera((-1900, 0, 900), (210, 0, 60), 50)
-        kit.picture(folder / f"strip_{name}_{clip}.png", (2400, 900))
+        poses = [make(h, whole * k / (count if repeats else count - 1)) for k in range(count)]
+        for row, (turn, eye, at, high) in enumerate(((0, (-1500, 0, 60), (0, 0, 60), 0), (-40, (-750, 0, 1300), (0, 0, 0), 0))):
+            things = [models.put(f"{clip}_{row}_{k}", made, joints, stuff, pose, (0, ((count - 1) / 2 - k) * wide, high), turn) for k, pose in enumerate(poses)]
+            kit.camera(eye, at).data.type = "ORTHO"
+            bpy.context.scene.camera.data.ortho_scale = count * wide
+            kit.picture(folder / f"strip_{name}_{clip}_{row}.png", (2100, 300 + 60 * row))
+            for thing in things:
+                bpy.data.objects.remove(thing)
 
 
 def film(folder, name, clip, rate=30):
@@ -99,7 +104,8 @@ def main():
     elif what == "measure":
         measure(folder)
     elif what == "strip":
-        strip(folder, rest[0], rest[1:])
+        for name in models.HOUNDS if rest[0] == "all" else [rest[0]]:
+            strip(folder, name, rest[1:])
     else:
         film(folder, *rest)
 

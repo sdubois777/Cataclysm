@@ -152,14 +152,14 @@ def biting(side):
 
     def at(h, t, whole=0.90):
         s = side
-        draws = replace(STAND, body=(1.5 * s, 7, -5 - h.sinks), lean=(-2, 0, 3 * s), loin=(-3, 0, 3 * s), chest=(-4, 3 * s, 5 * s), neck=(-15, 0, 10 * s), nape=(-10, 0, 12 * s), head=(14, 9 * s, 8 * s), jaw=16, claws=(12, 12, 14, 14), tail=((6, 0, -8 * s),) * 4)
-        open_ = replace(STAND, body=(0, -3, -6 - h.sinks), lean=(2, 0, 0), loin=(3, 0, 0), chest=(3, 2 * s, 0), neck=(2, 0, 2 * s), nape=(2, 0, 3 * s), head=(-6, 10 * s, 2 * s), jaw=20, claws=(8, 8, 18, 18), tail=((0, 0, -3 * s),) * 4)
-        shuts = replace(STAND, body=(-1 * s, -9, -7 - h.sinks), lean=(3, 0, -2 * s), loin=(4, 0, -2 * s), chest=(4, 0, -3 * s), neck=(10, 0, -5 * s), nape=(6, 0, -5 * s), head=(-10, 12 * s, -3 * s), jaw=-19, claws=(14, 14, 20, 20), tail=((-4, 0, 6 * s),) * 4)
-        tears = replace(shuts, body=(1 * s, -1, -5 - h.sinks), chest=(0, 4 * s, 5 * s), neck=(-2, 0, 10 * s), nape=(-4, 0, 12 * s), head=(4, -14 * s, 13 * s), tail=((4, 0, -8 * s),) * 4)
-        back = replace(shuts, body=(0, -2, -4 - h.sinks), chest=(1, -2 * s, -3 * s), neck=(3, 0, -5 * s), nape=(1, 0, -7 * s), head=(-1, 10 * s, -9 * s), jaw=-12, tail=((3, 0, 6 * s),) * 4)
+        draws = replace(STAND, body=(2 * s, 15, -8 - h.sinks), lean=(-3, 0, 4 * s), loin=(-3, 0, 3 * s), chest=(-4, 3 * s, 5 * s), neck=(-20, 0, 13 * s), nape=(-13, 0, 14 * s), head=(20, 10 * s, 8 * s), jaw=18, claws=(12, 12, 14, 14), tail=((6, 0, -8 * s),) * 4)
+        open_ = replace(STAND, body=(0, -8, -8 - h.sinks), lean=(3, 0, 0), loin=(3, 0, 0), chest=(3, 2 * s, 0), neck=(2, 0, 2 * s), nape=(2, 0, 3 * s), head=(-6, 10 * s, 2 * s), jaw=20, claws=(8, 8, 18, 18), tail=((0, 0, -3 * s),) * 4)
+        shuts = replace(STAND, body=(-1 * s, -20, -9 - h.sinks), lean=(4, 0, -2 * s), loin=(-3, 0, -2 * s), chest=(3, 0, -3 * s), neck=(10, 0, -5 * s), nape=(6, 0, -5 * s), head=(-10, 12 * s, -3 * s), jaw=-19, claws=(14, 14, 20, 20), tail=((-4, 0, 6 * s),) * 4)
+        tears = replace(shuts, body=(1 * s, -4, -8 - h.sinks), chest=(-2, 4 * s, 6 * s), neck=(-6, 0, 13 * s), nape=(-6, 0, 15 * s), head=(8, -18 * s, 16 * s), tail=((4, 0, -8 * s),) * 4)
+        back = replace(shuts, body=(0, -6, -6 - h.sinks), chest=(1, -2 * s, -3 * s), neck=(3, 0, -5 * s), nape=(1, 0, -7 * s), head=(-1, 10 * s, -9 * s), jaw=-12, tail=((3, 0, 6 * s),) * 4)
         paw = "hand_l" if s > 0 else "hand_r"
-        near = (0.0, -9.0, 0.0)
-        keys = [(0.0, STAND), (0.17, replace(draws, **{paw: (0, -3, 5)})), (0.26, replace(open_, **{paw: near})), (BITE_LANDS, replace(shuts, **{paw: near})), (0.45, replace(tears, **{paw: near})), (0.58, replace(back, **{paw: near})), (0.72, replace(STAND, **{paw: (0, -5, 3)})), (whole, STAND)]
+        near = (0.0, -20.0, 0.0)
+        keys = [(0.0, STAND), (0.17, replace(draws, **{paw: (0, -5, 7)})), (0.26, replace(open_, **{paw: near})), (BITE_LANDS, replace(shuts, **{paw: near})), (0.45, replace(tears, **{paw: near})), (0.58, replace(back, **{paw: near})), (0.72, replace(STAND, **{paw: (0, -9, 4)})), (whole, STAND)]
         return along(keys, t)
 
     return at
@@ -167,15 +167,15 @@ def biting(side):
 
 def winding_up(h, t, whole=WIND_UP):
     """The warning: it sinks on to its forelegs and scrapes the floor twice, the hips stay high and the hind paws dig in; the mouth opens over the fire. At the end it is a drawn spring."""
-    much = ease(t / 0.30)
+    tall, much = h.breast / 59, ease(t / 0.30)
     late = ease((t - 0.45) / (whole - 0.45))
     a = 2 * np.pi * (t - 0.22) / 0.26
     scrape = swell(t, (0.18, 0.24), 0.66, 0.74)
     back = scrape * (0.5 - 0.5 * np.cos(a))  # the paw drags back over the floor and is lifted forward again
     lift = scrape * max(np.sin(a) * -1, 0) * 6
     shakes = 0.8 * late * np.sin(2 * np.pi * 14 * t)
-    return Pose(body=(shakes, 9 * much + 5 * late, -(6 + 0.55 * h.sinks) * much - 4 * late), lean=(5 * much + 1 * late, 0, 0), loin=(3 * much - 4 * late, 0, 0), chest=(4 * much - 2 * late, 0, shakes),
-                neck=(1 * much + 4 * late, 0, 0), nape=(-4 * much + 2 * late, 0, 0), head=(-7 * much - 2 * late, 0, 1.5 * shakes), jaw=2 + 8 * much + 10 * late,
+    return Pose(body=(shakes, 11 * much + 6 * late, -(4 + 0.55 * h.sinks) * much - 5 * late), lean=((11 * much + 3 * late) * tall, 0, 0), loin=((5 * much - 4 * late) * tall, 0, 0), chest=((6 * much - 1 * late) * tall, 0, shakes),
+                neck=((-9 * much + 2 * late) * tall, 0, 0), nape=((-8 * much + 1 * late) * tall, 0, 0), head=(-9 * much - 3 * late, 0, 1.5 * shakes), jaw=2 + 8 * much + 10 * late,
                 hand_l=(3 * much, -4 * much, 0), hand_r=(-3 * much, -7 * much + 11 * back, lift), foot_l=(3 * much, 5 * much, 0), foot_r=(-3 * much, -3 * much, 0), heels=(0, 16 * back, 12 * late, 12 * late), claws=(16 * much, 20 * much, 26 * much, 26 * much),
                 tail=((14 * much, 0, shakes), (10 * much, 0, 2 * shakes), (6 * much, 0, 3 * shakes), (4 * much, 0, 4 * shakes)))
 

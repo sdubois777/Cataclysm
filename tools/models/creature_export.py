@@ -1,9 +1,10 @@
-"""Writes the imps and the Corrupted Sentinel with every movement as FBX for Unreal, and reads a file back to see that it says what was worked out.
+"""Writes the imps, the Corrupted Sentinel and the four Hellhounds with every movement as FBX for Unreal, and reads a file back to see that it says what was worked out.
 
-    python blender_slot.py --geometry --background --factory-startup --python creature_export.py -- <imp|sentinel> <folder> [bodies|clips|check] [<name> ...]
+    python blender_slot.py --geometry --background --factory-startup --python creature_export.py -- <imp|sentinel|hound> <folder> [bodies|clips|check] [<name> ...]
 
 THE SKELETON is the same in a body's file and in a movement's: every bone points straight up at rest, and the bone `root` is the armature itself.
 THE IMP'S MOVEMENTS are written twice, for a heavy right arm and a heavy left one: `..._HeavyR`, `..._HeavyL`.
+THE HOUNDS have one skeleton by name, but each its own joints: their movements are written once for each body and take their joints' places along.
 """
 
 from __future__ import annotations
@@ -15,6 +16,10 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
+import hound_clips  # noqa: E402
+import hound_models  # noqa: E402
+import hound_rig  # noqa: E402
+import hound_shapes  # noqa: E402
 import imp_models  # noqa: E402
 import imp_rig  # noqa: E402
 import imp_shapes  # noqa: E402
@@ -32,7 +37,21 @@ UP = np.array(((1.0, 0, 0), (0, 0, -1), (0, 1, 0)))
 
 
 #: Bones that only mark a place and move nothing: on which bone, and how far from it. The game finds them by name like a socket.
-MARKS = {sentinel_shapes: {"Muzzle": ("gun", np.array((0.0, sentinel_shapes.GUN_LONG, 0.0)))}, imp_shapes: {}}
+MARKS = {sentinel_shapes: {"Muzzle": ("gun", np.array((0.0, sentinel_shapes.GUN_LONG, 0.0)))}}
+
+
+class Hound:
+    """One of the four as this file takes a creature: its bones, where its joints are, and its body in numbers."""
+
+    BONES, parent = hound_shapes.BONES, staticmethod(hound_shapes.parent)
+
+    def __init__(self, name):
+        self.name = name
+        self.made, self.JOINTS = hound_models.body(name)
+        self.size = hound_clips.size(name, self.JOINTS, self.made[0], self.made[4])
+
+    def clips(self):
+        return {f"Hound_{self.name.title()}_{clip}": (lambda t, make=make: make(self.size, t), lambda pose: hound_rig.solve(self.JOINTS, pose), whole, rate) for clip, (make, whole, _, rate) in hound_clips.CLIPS.items()}
 
 
 def skeleton(shapes):
@@ -47,7 +66,7 @@ def skeleton(shapes):
         above = shapes.parent(name)
         if above != "root":
             bone.parent = data.edit_bones[above]
-    for name, (above, away) in MARKS[shapes].items():
+    for name, (above, away) in MARKS.get(shapes, {}).items():
         bone = data.edit_bones.new(name)
         bone.parent, bone.head, bone.tail = data.edit_bones[above], shapes.JOINTS[above] + away, shapes.JOINTS[above] + away + (0, 0, 5)
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -70,6 +89,8 @@ def closed(creature, name, shapes, folder):
     for k, corner in enumerate(mesh.vertices):
         for group in corner.groups:
             hangs[k, shapes.BONES.index(names[group.group])] = group.weight
+    if creature == "hound":
+        return no_floor_through(name, shapes, corners, hangs, [tuple(f.vertices) for f in mesh.polygons])
     # WHAT GREW FROM THE FLESH is left out: its places lie in the strips at the picture's lower edge. The iron has a picture of its own.
     strips, places = pictures_of.STRIPS["horn"][1] + pictures_of.STRIPS["horn"][3], mesh.uv_layers[0].uv
     faces = [tuple(f.vertices) for f in mesh.polygons if mesh.materials[f.material_index].name.startswith("Sentinel_Iron") or places[f.loop_start].vector[1] >= strips]
@@ -91,6 +112,19 @@ def closed(creature, name, shapes, folder):
     else:
         asked("head", whole, sentinel_shapes.Head(), **sentinel_shapes.HEAD_LOOKED_AT, most=4.0, trunk=of(("neck", "chest", "blade_l", "blade_r")))
         asked("barrel", ["gun", f"tail_{sentinel_shapes.SEGMENTS}"], Barrel(), at=(0, 0, 0), back=0, half=34, far=0, most=5.0, deep=160, within=17, widest=40)  # outside lies the gap under a loose hoop; what is left inside are the splits in the torn iron
+
+
+def no_floor_through(name, shapes, corners, hangs, faces):
+    """A hound is open between its legs and between its teeth. So this asks only of its rib cage and of its skull above the mouth: every line through them meets something."""
+    ribs = corners[hangs[:, [hound_shapes.BONES.index(k) for k in ("chest", "loin")]].sum(1) > 0.6]
+    joints, skull = shapes.JOINTS, hound_models.HOUNDS[shapes.name]().skull
+    back = sorted((joints["chest"][1], joints["loin"][1]))
+    parts = {"rib cage": openings.inside(ribs, back[0] + 3, back[1] - 3, joints["chest"][2] + 3), "skull": np.array([skull(side, ahead, up) for side in (-3, 0, 3) for ahead in (0, 4, 8, 12, 16) for up in (2, 4, 6)])}
+    for what, points in parts.items():
+        lost = [int(openings.missed(corners, faces, points, look).sum()) for look in openings.views((0, -0.2, 1.0), (0, 1, 0), 100, 80)]
+        print("SM1 closed", name, what, "views with a gap", sum(k > 0 for k in lost), "of 100, most lines through", max(lost), "of", len(points), flush=True)
+        if max(lost):
+            raise RuntimeError(f"one sees the floor through the {what} of {name}")
 
 
 class Barrel:
@@ -145,7 +179,7 @@ def clip(shapes, bones, poses, rate, path):
     before = {}
     for frame, pose in enumerate(poses):
         for bone in bones.pose.bones:
-            if bone.name in MARKS[shapes]:
+            if bone.name in MARKS.get(shapes, {}):
                 continue
             (turn, place), above = pose[bone.name], shapes.parent(bone.name)
             over, at = pose[above]
@@ -166,8 +200,10 @@ def pictures(make, solve, whole, rate):
     return [solve(make(whole * k / count)) for k in range(count + 1)]
 
 
-def all_clips(creature):
+def all_clips(creature, shapes=None):
     """Name of the file, and how to work the movement out."""
+    if creature == "hound":
+        return shapes.clips()
     if creature == "sentinel":
         return {f"Sentinel_{name}": (make, sentinel_rig.solve, whole, rate) for name, (make, whole, _, rate) in sentinel_clips.CLIPS.items()}
     out = {}
@@ -186,7 +222,9 @@ def sentinels_parts():
     return out
 
 
-def all_bodies(creature):
+def all_bodies(creature, shapes=None):
+    if creature == "hound":
+        return {f"Hound_{shapes.name.title()}": lambda: [("hound", shapes.made)]}
     if creature == "sentinel":
         return {"Sentinel": sentinels_parts}
     return {f"Imp_{k}": lambda one=one: [("imp", imp_models.body(one))] for k, one in enumerate(imp_models.PACK, 1)}
@@ -195,7 +233,7 @@ def all_bodies(creature):
 def check(shapes, creature, folder, names):
     """Reads each file as a stranger would and compares where its bones are with what was worked out."""
     worst = 0.0
-    for name, (make, solve, whole, rate) in all_clips(creature).items():
+    for name, (make, solve, whole, rate) in all_clips(creature, shapes).items():
         if names and name not in names:
             continue
         kit.fresh_scene()
@@ -209,7 +247,7 @@ def check(shapes, creature, folder, names):
             bpy.context.scene.frame_set(int(first) + k)
             for bone in bones.pose.bones:
                 there = np.array(bones.matrix_world @ bone.head)
-                on, away = MARKS[shapes].get(bone.name, (bone.name, np.zeros(3)))
+                on, away = MARKS.get(shapes, {}).get(bone.name, (bone.name, np.zeros(3)))
                 turn, place = poses[k][on]
                 off = max(off, np.linalg.norm(there - place - turn @ away))
                 # HOW IT IS TURNED, against the first picture: a reader gives bones directions of its own, but keeps them through the movement.
@@ -224,11 +262,19 @@ def check(shapes, creature, folder, names):
 
 def main():
     creature, folder, *rest = sys.argv[sys.argv.index("--") + 1 :]
-    folder, shapes = pathlib.Path(folder), {"imp": imp_shapes, "sentinel": sentinel_shapes}[creature]
+    folder = pathlib.Path(folder)
     what = {"bodies", "clips", "check"} & set(rest) or {"bodies", "clips", "check"}
     names = [k for k in rest if k not in what]
+    if creature != "hound":
+        return one(creature, {"imp": imp_shapes, "sentinel": sentinel_shapes}[creature], folder, what, names)
+    for name in hound_models.HOUNDS:
+        if not names or any(k.startswith(f"Hound_{name.title()}") for k in names):
+            one(creature, Hound(name), folder, what, names)
+
+
+def one(creature, shapes, folder, what, names):
     if "bodies" in what:
-        for name, parts in all_bodies(creature).items():
+        for name, parts in all_bodies(creature, shapes).items():
             if not names or name in names:
                 body(shapes, name, parts(), folder / f"{name}.fbx")
                 closed(creature, name, shapes, folder)
@@ -237,11 +283,11 @@ def main():
     if "clips" in what:
         kit.fresh_scene()
         bones, known = skeleton(shapes), {}
-        for name, (make, solve, whole, rate) in all_clips(creature).items():
+        for name, (make, solve, whole, rate) in all_clips(creature, shapes).items():
             known[name] = {"seconds": whole, "rate": rate}
             if not names or name in names:
                 clip(shapes, bones, pictures(make, solve, whole, rate), rate, folder / f"{name}.fbx")
-        (folder / f"{creature}_clips.json").write_text(json.dumps(known, indent=1), encoding="utf-8")
+        (folder / f"{creature}{'_' + shapes.name if creature == 'hound' else ''}_clips.json").write_text(json.dumps(known, indent=1), encoding="utf-8")
     if "check" in what:
         check(shapes, creature, folder, names)
 

@@ -97,3 +97,30 @@ def head_windows(flesh, h, at, back, half, far, count=300, meets=None, widest=60
         return ((p - joint) @ ahead > back) & (np.linalg.norm(p - middle, axis=1) < far)
 
     return windows(meets or of_field(flesh, belongs), middle, views(ahead + (0.35 if widest > 45 else 0) * up, up, count, widest), half, **more)
+
+
+def missed(corners, faces, points, look):
+    """Which of the lines through `points` along `look` meet none of the faces: there one sees the floor through the body. In numbers alone, without Blender."""
+    side = np.cross((0.0, 0.0, 1.0), look)
+    side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-3 else np.array((1.0, 0, 0))
+    flat = np.stack((side, np.cross(look, side)), 1)
+    three = np.array([(f[0], f[k], f[k + 1]) for f in faces for k in range(1, len(f) - 1)])
+    drawn, dots = (corners @ flat)[three], points @ flat
+    drawn = drawn[((drawn.max(1) >= dots.min(0)) & (drawn.min(1) <= dots.max(0))).all(1)]
+    across = []
+    for k in range(3):
+        a, way = drawn[:, k], drawn[:, (k + 1) % 3] - drawn[:, k]
+        across.append(way[:, 0] * (dots[:, None, 1] - a[:, 1]) - way[:, 1] * (dots[:, None, 0] - a[:, 0]))
+    return ~((np.min(across, 0) >= 0) | (np.max(across, 0) <= 0)).any(1)
+
+
+def inside(corners, low, high, top, slices=6, count=60):
+    """Points inside a rib cage: in each slice between `low` and `high` along the body an oval that keeps to seven tenths of its flesh. `top`: bones that stand out above it do not count."""
+    k = np.arange(count) + 0.5
+    far, turn, out = np.sqrt(k / count), k * np.pi * (3 - np.sqrt(5)), []
+    for y in np.linspace(low, high, slices):
+        here = corners[(abs(corners[:, 1] - y) < 3.5) & (corners[:, 2] < top)][:, (0, 2)]
+        a, b = np.quantile(here, (0.08, 0.92), axis=0)
+        x, z = ((a + b) / 2 + 0.35 * (b - a) * far[:, None] * np.stack((np.cos(turn), np.sin(turn)), 1)).T
+        out.append(np.stack((x, 0 * x + y, z), 1))
+    return np.vstack(out)

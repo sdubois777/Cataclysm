@@ -1,6 +1,8 @@
 """The Hellhound's own skin: burnt hide drawn tight, and raw muscle where it is torn open. Crust only on its forehead and shoulders.
 
-    python tools/models/hound_pictures.py <folder>
+    python tools/models/hound_pictures.py <folder> [2048]
+
+With 2048 they are twice as fine and called hound_...png: these go into the game. Without it they are the 1024 ones the work is looked at with.
 
 The pictures lie as those of the imps do and are read by the same material: `CALM` is the crust, `BROKEN` the hide, `COALS` the coals, and `BARE` below each
 of them the muscle. Hide and muscle run along the picture's long side, because `blender_kit.laid` turns the long side of each piece of skin that way.
@@ -66,6 +68,13 @@ def bone(wide, high):
     return 0.05 * fine - 0.20 * split - 0.05 * pores, colour, np.clip(0.55 + 0.12 * fine + 0.2 * charred, 0.3, 1), np.clip(1 - 0.6 * split - 0.3 * pores, 0, 1), 0 * fine
 
 
+def finer(size):
+    """The same skin with more dots for each centimetre: everything keeps its place in the picture."""
+    global SIZE, FINE
+    FINE, SIZE = FINE * size / SIZE, size
+    imp.SIZE, imp.FINE = SIZE, FINE
+
+
 def pictures():
     colour, normal, third = imp.pictures()
     x, y, wide, high = (round(k * SIZE) for k in BROKEN)
@@ -80,8 +89,12 @@ def pictures():
 def main():
     folder = pathlib.Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
+    called = "imp"
+    if len(sys.argv) > 2:
+        finer(int(sys.argv[2]))
+        called = "hound"
     for name, picture in zip(("colour", "normal", "rough_shade_heat"), pictures(), strict=True):
-        imp.save(folder / f"imp_{name}.png", imp.to_file(picture) if name == "colour" else picture)
+        imp.save(folder / f"{called}_{name}.png", imp.to_file(picture) if name == "colour" else picture)
 
 
 if __name__ == "__main__":

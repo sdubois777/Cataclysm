@@ -12,6 +12,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
 import hound_clips as clips  # noqa: E402
 import hound_rig as rig  # noqa: E402
 import hound_shapes as shapes  # noqa: E402
+import openings  # noqa: E402
 from hound_pack import HOUNDS  # noqa: E402
 from moving import as_row  # noqa: E402
 
@@ -108,3 +109,14 @@ def test_a_paw_on_the_floor_goes_back_as_fast_as_the_hound_runs(pack, clip, spee
         seen += down.sum()
         assert np.allclose(rates, speed, rtol=0.02), paw
     assert seen > 40
+
+
+def test_the_see_through_test_finds_a_gap_and_only_a_gap():
+    corners = np.array([(x, y, z) for x in (-10, 10) for y in (-10, 10) for z in (0, 20)], float)
+    walls = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    points = np.array([(0, 0, 10), (4, 3, 12)], float)
+    for look in openings.views((0, -0.2, 1.0), (0, 1, 0), 40, 80):
+        assert not openings.missed(corners, walls, points, look).any()
+    up = np.array((0, 0, 1.0))
+    assert not openings.missed(corners, walls[:-1], points, up).any()  # one lid is enough to hide the floor
+    assert openings.missed(corners, walls[:-2], points, up).all()  # without both one looks through
