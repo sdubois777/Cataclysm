@@ -68,8 +68,8 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 */
 	bool bNeedsHalls = false;
 
-	/** Every floor of it is the Void's town, whatever `Layout` says (`FCataclysmDungeon::bVoidTown`), 2026-12-23. */
-	bool bVoidTown = false;
+	/** The place every floor of it is, whatever `Layout` says (`FCataclysmDungeon::Place`), 2026-12-23. */
+	ECataclysmDungeonPlace Place = ECataclysmDungeonPlace::Carved;
 
 	/** The run's difficulty tier, 1 to 8. It sets how many modifiers a floor carries. */
 	int32 DifficultyTier = 1;

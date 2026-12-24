@@ -252,7 +252,8 @@ public:
 	static bool PlaceBehindInSight(AActor* Mover, const AActor* Creature);
 
 	// ------------------------------------------------------------------------------------------------------------------
-	// A FLOOR WITH A DEPTH: the Void's town (`docs/DECISIONS.md`, 2026-12-23). Its ground ends at an edge that stops
+	// A FLOOR WITH A DEPTH: the Void's town, and War's field, whose trenches and whose plain below count as one
+	// (`docs/DECISIONS.md`, 2026-12-23). Its ground ends at an edge that stops
 	// every body, and a leap or a blink that lands on ground may cross it. On every other floor each of these answers as
 	// if there were ground everywhere, and changes nothing.
 	// ------------------------------------------------------------------------------------------------------------------

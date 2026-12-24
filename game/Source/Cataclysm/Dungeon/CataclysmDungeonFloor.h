@@ -12,7 +12,7 @@ class ACataclysmArenaGate;
 class ACataclysmArenaStands;
 class ACataclysmBreakablePillar;
 class ACataclysmNexusSeal;
-class ACataclysmTownGround;
+class ACataclysmOpenGround;
 class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
@@ -606,48 +606,48 @@ public:
 	bool IsNexusRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmNexusRoom; }
 
 	/**
-	 * Whether the floor built is the Void's town: ground with a torn edge and the depth beyond it, rather than halls in
-	 * rock. Its ground is a block a cell as everywhere, not drawn; `TownGround` holds the rest.
+	 * Whether the ground of the floor built ends at an open edge rather than at rock: the Void's town over its depth, or
+	 * War's field with its trenches. Its ground is a block a cell as everywhere, not drawn; `OpenGround` holds the rest.
 	 */
-	bool IsTown() const { return Plan.Layout == ECataclysmFloorLayout::VoidTown; }
+	bool HasOpenEdge() const { return Plan.HasOpenEdge(); }
 
-	/** The town's edge, houses and what is drawn of it, raised by `Build`; null on any other floor. */
-	ACataclysmTownGround* TownGround() const { return Town; }
+	/** The edge, the solid things and what is drawn of such a floor, raised by `Build`; null on any other floor. */
+	ACataclysmOpenGround* OpenGround() const { return PastTheGround; }
 
-	/** The built town in `World`, or null when the floor there is anything else. */
-	static const ACataclysmDungeonFloor* FindTown(const UWorld* World);
+	/** The built floor with an open edge in `World`, or null when the floor there is anything else. */
+	static const ACataclysmDungeonFloor* FindWithAnOpenEdge(const UWorld* World);
 
 	/**
-	 * Whether a body whose middle is at `World` has the town's ground under it, `InsideCm` or more from the edge. True on
+	 * Whether a body whose middle is at `World` has ground under it, `InsideCm` or more from an open edge. True on
 	 * every other floor, whose ground ends at walls no body passes.
 	 */
-	bool HasTownGroundUnder(const FVector& World, float InsideCm = 0.0f) const;
+	bool HasGroundUnder(const FVector& World, float InsideCm = 0.0f) const;
 
 	/**
-	 * The nearest place to `World` with the town's ground under it and `InsideCm` free to every side where the ground ends,
+	 * The nearest place to `World` with ground under it and `InsideCm` free to every side where the ground ends,
 	 * at `World`'s own height. `World` itself on every other floor.
 	 *
 	 * WITH `From`, only places within `ReachCm` of it along the ground are answered with, and `From` when none is.
 	 */
-	FVector NearestTownGround(const FVector& World, float InsideCm, const FVector* From = nullptr,
+	FVector NearestGroundTo(const FVector& World, float InsideCm, const FVector* From = nullptr,
 							  float ReachCm = 0.0f) const;
 
 	/**
-	 * Whether a body whose middle is at `World` is over the town's depth, or stands on ground less than `InsideCm` from it.
-	 * NO FOR A HOUSE, A WALL, A FOUNTAIN, A COLUMN, A TOMB AND A RUIN, and for ground beside one: a move aimed there is
+	 * Whether a body whose middle is at `World` is past an open edge, over the Void's depth, a trench or the plain below a
+	 * War field, or stands on ground less than `InsideCm` from one. NO FOR A HOUSE, A WALL, STAKES AND EVERY OTHER SOLID, and for ground beside one: a move aimed there is
 	 * stopped by the solid thing, as on every other floor. No on every other floor.
 	 */
 	bool IsOverTheDepth(const FVector& World, float InsideCm = 0.0f) const;
 
 	/**
-	 * The nearest place to `World` as `NearestTownGround` answers, among those with NO SOLID CELL ON THE STRAIGHT LINE from
+	 * The nearest place to `World` as `NearestGroundTo` answers, among those with NO SOLID CELL ON THE STRAIGHT LINE from
 	 * `World`: a body that a house stopped over the depth is put on ground on its own side of the house. `CameFrom` is
 	 * answered with when a solid cell stands before every other place, since the way a body came was free.
 	 */
-	FVector NearestTownGroundInTheOpen(const FVector& World, float InsideCm, const FVector& CameFrom) const;
+	FVector NearestGroundInTheOpen(const FVector& World, float InsideCm, const FVector& CameFrom) const;
 
-	/** Whether `Cell` of the town is a house, a wall or another solid thing: neither ground nor the depth. */
-	bool IsATownSolid(FIntPoint Cell) const;
+	/** Whether something solid stands on `Cell` of a floor with an open edge: neither ground nor past the edge. */
+	bool IsASolidCell(FIntPoint Cell) const;
 
 	/** Whether the floor built is one of the four above: a room whose boss begins on the cell of the way out, its middle. */
 	bool IsACataclysmsRoom() const { return IsRoundRoom() || IsGraveyard() || IsColosseum() || IsNexusRoom(); }
@@ -740,7 +740,8 @@ public:
 	 *
 	 * A CATACLYSM BOSS ROOM NEEDS NONE. Its wall is `RoundRoom`'s and its pillars are actors of their own. Issue #3037.
 	 *
-	 * NOR DOES A TOWN: the same pieces stand at the same places and are its unseen edge (`ACataclysmTownGround::Edge`).
+	 * NOR DOES A TOWN OR A WAR FIELD: the same pieces stand at the same places and are its unseen edge
+	 * (`ACataclysmOpenGround::Edge`).
 	 */
 	static int32 WallPiecesFor(const FCataclysmFloorPlan& Plan);
 
@@ -781,9 +782,9 @@ private:
 	/** Destroys every section `ColosseumStands` holds and empties it. */
 	void DestroyColosseumStands();
 
-	/** See `TownGround`. Destroyed by `Build` for any floor that is not a town, and by the floor's own end. */
+	/** See `OpenGround`. Destroyed by `Build` for any floor without an open edge, and by the floor's own end. */
 	UPROPERTY()
-	TObjectPtr<ACataclysmTownGround> Town;
+	TObjectPtr<ACataclysmOpenGround> PastTheGround;
 
 	/** `Build`'s Nexus room: the three sections and the five seals. */
 	bool BuildTheNexusRoom();

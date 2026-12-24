@@ -4821,6 +4821,8 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
 **The Void's town is the one floor with a larger grid**, up to 62 cells on its longer axis (2026-12-23). It has as much ground to walk on as any other floor: the rest of its grid is depth. No ordinary dungeon uses it yet; `docs/DECISIONS.md` has its rules.
 
+**War's battlefield is one size**, 40 by 26 cells inside its palisade, with four or five trenches across it and three ways over each (2026-12-23). No ordinary dungeon uses it yet either; its rules are in the same document.
+
   
 
 **More than one layout family carves that grid**, so floors differ by theme rather than all looking alike:

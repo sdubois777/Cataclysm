@@ -18,7 +18,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmRoundMesh.h"
-#include "Dungeon/CataclysmTownGround.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -335,8 +335,8 @@ int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
 	{
 		return 0;
 	}
-	// NOR HAS A TOWN: its pieces are its unseen edge.
-	if (InPlan.Layout == ECataclysmFloorLayout::VoidTown)
+	// NOR HAS A TOWN OR A WAR FIELD: the pieces are its unseen edge.
+	if (InPlan.HasOpenEdge())
 	{
 		return 0;
 	}
@@ -414,16 +414,16 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	DestroyColosseumStands();
 	DestroyNexusSeals();
 	HideTheGraveyardDressing();
-	// AND A TOWN'S EDGE AND HOUSES, unless a town follows, which uses its models again.
-	if (Town && !IsTown())
+	// AND A TOWN'S OR A WAR FIELD'S PIECES. When a floor with an open edge follows, `Raise` below keeps or replaces them.
+	if (PastTheGround && !HasOpenEdge())
 	{
-		Town->Destroy();
-		Town = nullptr;
+		PastTheGround->Destroy();
+		PastTheGround = nullptr;
 	}
 	if (Ground)
 	{
-		// A TOWN DRAWS ITS OWN GROUND over these blocks, which stay what is stood on.
-		Ground->SetVisibility(!IsTown());
+		// SUCH A FLOOR DRAWS ITS OWN GROUND over these blocks, which stay what is stood on.
+		Ground->SetVisibility(!HasOpenEdge());
 	}
 
 	if (!Ground || !Walls || Plan.Cells.Num() <= 0)
@@ -607,16 +607,16 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	const float OutTo = Cell * 0.5f + WallThicknessCm * 0.5f;
 	const FVector Up(0.0f, 0.0f, WallHeightCm * 0.5f);
 
-	// WHERE A TOWN'S GROUND ENDS STANDS NO WALL but the same pieces unseen, which stop bodies and let shots pass.
+	// AT AN OPEN EDGE STANDS NO WALL but the same pieces unseen, which stop bodies and let shots pass.
 	UInstancedStaticMeshComponent* Sides = Walls;
-	if (IsTown())
+	if (HasOpenEdge())
 	{
-		Town = ACataclysmTownGround::Raise(GetWorld(), *this, Town);
-		if (!Town)
+		PastTheGround = ACataclysmOpenGround::Raise(GetWorld(), *this, PastTheGround);
+		if (!PastTheGround)
 		{
 			return false;
 		}
-		Sides = Town->Edge;
+		Sides = PastTheGround->Edge;
 	}
 
 	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
@@ -670,9 +670,9 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		}
 	}
 
-	if (Town)
+	if (PastTheGround)
 	{
-		Town->Fill(*this, Ground->GetMaterial(0));
+		PastTheGround->Fill(*this, Ground->GetMaterial(0));
 	}
 
 	// TELL THE NAVIGATION SYSTEM THE GEOMETRY CHANGED. It notices a component
@@ -1210,10 +1210,10 @@ void ACataclysmDungeonFloor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		DestroyColosseumGates();
 		DestroyColosseumStands();
 		DestroyNexusSeals();
-		if (Town)
+		if (PastTheGround)
 		{
-			Town->Destroy();
-			Town = nullptr;
+			PastTheGround->Destroy();
+			PastTheGround = nullptr;
 		}
 	}
 	Super::EndPlay(EndPlayReason);
@@ -1302,7 +1302,7 @@ FIntPoint ACataclysmDungeonFloor::CellOfWorld(FVector World) const
 FVector ACataclysmDungeonFloor::OutOfTheRock(const FVector& World) const
 {
 	const bool bCarvedFromItsSeed = Plan.Layout == ECataclysmFloorLayout::Halls
-		|| Plan.Layout == ECataclysmFloorLayout::Caverns || Plan.Layout == ECataclysmFloorLayout::Arena || IsTown();
+		|| Plan.Layout == ECataclysmFloorLayout::Caverns || Plan.Layout == ECataclysmFloorLayout::Arena || HasOpenEdge();
 	const FIntPoint Here = CellOfWorld(World);
 	if (!bCarvedFromItsSeed || Plan.IsFloor(Here) || IsAHiddenChamberCell(Here))
 	{
@@ -1327,13 +1327,13 @@ FVector ACataclysmDungeonFloor::OutOfTheRock(const FVector& World) const
 	return Nearest;
 }
 
-const ACataclysmDungeonFloor* ACataclysmDungeonFloor::FindTown(const UWorld* World)
+const ACataclysmDungeonFloor* ACataclysmDungeonFloor::FindWithAnOpenEdge(const UWorld* World)
 {
 	if (World)
 	{
 		for (TActorIterator<ACataclysmDungeonFloor> It(World); It; ++It)
 		{
-			if (IsValid(*It) && It->IsTown() && It->IsBuilt())
+			if (IsValid(*It) && It->HasOpenEdge() && It->IsBuilt())
 			{
 				return *It;
 			}
@@ -1342,9 +1342,9 @@ const ACataclysmDungeonFloor* ACataclysmDungeonFloor::FindTown(const UWorld* Wor
 	return nullptr;
 }
 
-bool ACataclysmDungeonFloor::HasTownGroundUnder(const FVector& World, float InsideCm) const
+bool ACataclysmDungeonFloor::HasGroundUnder(const FVector& World, float InsideCm) const
 {
-	if (!IsTown())
+	if (!HasOpenEdge())
 	{
 		return true;
 	}
@@ -1364,10 +1364,10 @@ bool ACataclysmDungeonFloor::HasTownGroundUnder(const FVector& World, float Insi
 		&& (FMath::Abs(Off.Y) <= Free || Plan.IsFloor(Here + FIntPoint(0, Off.Y > 0.0 ? 1 : -1)));
 }
 
-FVector ACataclysmDungeonFloor::NearestTownGround(const FVector& World, float InsideCm, const FVector* From,
+FVector ACataclysmDungeonFloor::NearestGroundTo(const FVector& World, float InsideCm, const FVector* From,
 												  float ReachCm) const
 {
-	if (HasTownGroundUnder(World, InsideCm))
+	if (HasGroundUnder(World, InsideCm))
 	{
 		return World;
 	}
@@ -1393,23 +1393,21 @@ FVector ACataclysmDungeonFloor::NearestTownGround(const FVector& World, float In
 	return Nearest;
 }
 
-bool ACataclysmDungeonFloor::IsATownSolid(FIntPoint Cell) const
+bool ACataclysmDungeonFloor::IsASolidCell(FIntPoint Cell) const
 {
-	const int32 Index = Plan.IndexOf(Cell);
-	// THE CHAMBER LAST, asked only of a cell that is solid in the plan: a line across a town asks this of every step.
-	return IsTown() && Plan.Town.Cells.IsValidIndex(Index) && Plan.Town.Cells[Index] != ECataclysmTownCell::Depth
-		&& !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell);
+	// THE CHAMBER LAST, asked only of a cell that is solid in the plan: a line across a floor asks this of every step.
+	return Plan.HasASolidOn(Cell) && !IsAHiddenChamberCell(Cell);
 }
 
 bool ACataclysmDungeonFloor::IsOverTheDepth(const FVector& World, float InsideCm) const
 {
-	if (!IsTown())
+	if (!HasOpenEdge())
 	{
 		return false;
 	}
 	const auto Deep = [this](FIntPoint Cell)
 	{
-		return !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell) && !IsATownSolid(Cell);
+		return !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell) && !IsASolidCell(Cell);
 	};
 	const FIntPoint Here = CellOfWorld(World);
 	if (!Plan.IsFloor(Here))
@@ -1422,10 +1420,10 @@ bool ACataclysmDungeonFloor::IsOverTheDepth(const FVector& World, float InsideCm
 		|| (FMath::Abs(Off.Y) > Free && Deep(Here + FIntPoint(0, Off.Y > 0.0 ? 1 : -1)));
 }
 
-FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World, float InsideCm,
+FVector ACataclysmDungeonFloor::NearestGroundInTheOpen(const FVector& World, float InsideCm,
 														   const FVector& CameFrom) const
 {
-	if (HasTownGroundUnder(World, InsideCm))
+	if (HasGroundUnder(World, InsideCm))
 	{
 		return World;
 	}
@@ -1442,7 +1440,7 @@ FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World,
 	// is that deep inside a solid thing.
 	FVector Open = World;
 	const FIntPoint Here = CellOfWorld(World);
-	if (IsATownSolid(Here))
+	if (IsASolidCell(Here))
 	{
 		double OpenCm = TNumericLimits<double>::Max();
 		for (int32 Y = -4; Y <= 4; ++Y)
@@ -1452,7 +1450,7 @@ FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World,
 				const FIntPoint Cell = Here + FIntPoint(X, Y);
 				const FVector Point = IntoTheCell(Cell, Half - 1.0f);
 				const double Cm = FVector::DistSquared2D(Point, World);
-				if (Cm < OpenCm && !IsATownSolid(Cell))
+				if (Cm < OpenCm && !IsASolidCell(Cell))
 				{
 					OpenCm = Cm;
 					Open = Point;
@@ -1467,7 +1465,7 @@ FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World,
 		const int32 Steps = FMath::CeilToInt32(FVector::Dist2D(Open, Place) / EveryCm);
 		for (int32 Step = 1; Step < Steps; ++Step)
 		{
-			if (IsATownSolid(CellOfWorld(FMath::Lerp(Open, Place, static_cast<double>(Step) / Steps))))
+			if (IsASolidCell(CellOfWorld(FMath::Lerp(Open, Place, static_cast<double>(Step) / Steps))))
 			{
 				return true;
 			}
@@ -1504,7 +1502,7 @@ FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World,
 			return Inside;
 		}
 	}
-	return HasTownGroundUnder(CameFrom) ? FVector(CameFrom.X, CameFrom.Y, World.Z) : NearestTownGround(World, InsideCm);
+	return HasGroundUnder(CameFrom) ? FVector(CameFrom.X, CameFrom.Y, World.Z) : NearestGroundTo(World, InsideCm);
 }
 
 FVector ACataclysmDungeonFloor::NextCellTowardTheExit(const FVector& From) const

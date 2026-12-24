@@ -39,7 +39,7 @@
 			],
 			"ModifierScore": 25.0,
 			"bBonus": false,
-			"bVoidTown": false
+			"Place": "Carved"
 		}
 	],
 	"DungeonTimers": [

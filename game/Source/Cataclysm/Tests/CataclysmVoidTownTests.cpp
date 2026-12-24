@@ -37,6 +37,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
+#include "Tests/CataclysmOpenGroundFixture.h"
 #include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -50,70 +51,11 @@
  */
 namespace CataclysmVoidTownTest
 {
+	using namespace CataclysmOpenGroundFixture;
+
 	FCataclysmFloorPlan Town(int32 Seed, int32 FloorNumber = 1, bool bBossRoom = false)
 	{
-		FCataclysmFloorRequest Request;
-		Request.DungeonSeed = Seed;
-		Request.FloorNumber = FloorNumber;
-		Request.Layout = ECataclysmFloorLayout::VoidTown;
-		Request.bBossRoom = bBossRoom;
-		Request.bExitAlongTheWalk = true;
-		return FCataclysmFloorGenerator::Generate(Request);
-	}
-
-	/** Whether the cell and the eight round it are all walked on: a circle of 12 m. */
-	bool HasRoomForAFight(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
-	{
-		for (int32 Y = -1; Y <= 1; ++Y)
-		{
-			for (int32 X = -1; X <= 1; ++X)
-			{
-				if (!Plan.IsFloor(Cell + FIntPoint(X, Y)))
-				{
-					return false;
-				}
-			}
-		}
-		return true;
-	}
-
-	/** Whether a body two cells wide can stand with its corner here. */
-	bool TwoWideAt(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
-	{
-		return Plan.IsFloor(Cell) && Plan.IsFloor(Cell + FIntPoint(1, 0)) && Plan.IsFloor(Cell + FIntPoint(0, 1))
-			&& Plan.IsFloor(Cell + FIntPoint(1, 1));
-	}
-
-	/** How many of the places where a body two cells wide can stand it cannot walk to from the first of them. */
-	int32 TwoWideCutOff(const FCataclysmFloorPlan& Plan)
-	{
-		TSet<FIntPoint> All;
-		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
-		{
-			if (TwoWideAt(Plan, Plan.CellAt(Index)))
-			{
-				All.Add(Plan.CellAt(Index));
-			}
-		}
-		if (All.IsEmpty())
-		{
-			return 1;
-		}
-		TArray<FIntPoint> Open = {*All.CreateConstIterator()};
-		TSet<FIntPoint> Reached(Open);
-		while (!Open.IsEmpty())
-		{
-			const FIntPoint Here = Open.Pop();
-			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
-			{
-				if (All.Contains(Here + Step) && !Reached.Contains(Here + Step))
-				{
-					Reached.Add(Here + Step);
-					Open.Add(Here + Step);
-				}
-			}
-		}
-		return All.Num() - Reached.Num();
+		return Made(ECataclysmFloorLayout::VoidTown, Seed, FloorNumber, bBossRoom);
 	}
 
 	/** Whether two blocks share a street for two cells or more. */
@@ -122,156 +64,6 @@ namespace CataclysmVoidTownTest
 		const int32 GapX = FMath::Max(A.Min.X, B.Min.X) - FMath::Min(A.Max.X, B.Max.X);
 		const int32 GapY = FMath::Max(A.Min.Y, B.Min.Y) - FMath::Min(A.Max.Y, B.Max.Y);
 		return (GapX <= 4 && GapY <= -2) || (GapY <= 4 && GapX <= -2);
-	}
-
-	/** A town built in a world, and a break in its ground: walked ground, one to three cells of depth, walked ground. */
-	struct FBrokenGround
-	{
-		UWorld* World = nullptr;
-		ACataclysmDungeonFloor* Floor = nullptr;
-		FIntPoint Near = FIntPoint(-1, -1);
-		FIntPoint Over = FIntPoint(-1, -1);
-		FIntPoint Far = FIntPoint(-1, -1);
-		bool bFound = false;
-
-		FBrokenGround()
-		{
-			World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-			Floor = World ? World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator) : nullptr;
-			for (int32 Seed = 1; Floor && Seed <= 40 && !bFound; ++Seed)
-			{
-				const FCataclysmFloorPlan Plan = Town(Seed);
-				Find(Plan);
-				if (bFound)
-				{
-					Floor->Build(Plan);
-				}
-			}
-		}
-
-		~FBrokenGround()
-		{
-			if (World)
-			{
-				World->DestroyWorld(false);
-			}
-		}
-
-		/** The cell and the one on each side of it across the line, so a body's width has room. */
-		static bool Wide(const FCataclysmFloorPlan& Plan, FIntPoint Cell, FIntPoint Across)
-		{
-			return Plan.IsFloor(Cell) && Plan.IsFloor(Cell + Across) && Plan.IsFloor(Cell - Across);
-		}
-
-		static bool Deep(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
-		{
-			const int32 Index = Plan.IndexOf(Cell);
-			return Index != INDEX_NONE && Plan.Town.Cells[Index] == ECataclysmTownCell::Depth;
-		}
-
-		void Find(const FCataclysmFloorPlan& Plan)
-		{
-			for (int32 Index = 0; Index < Plan.Cells.Num() && !bFound; ++Index)
-			{
-				const FIntPoint Cell = Plan.CellAt(Index);
-				for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(0, 1)})
-				{
-					const FIntPoint Across(Step.Y, Step.X);
-					// NO WALKED GROUND BESIDE THE FIRST CELL OF DEPTH: it would be as near to its middle as the ground before
-					// it, and a leap aimed there would rightly go to it.
-					if (bFound || !Wide(Plan, Cell, Across) || !Deep(Plan, Cell + Step) || !Deep(Plan, Cell + Step * 2)
-						|| Plan.IsFloor(Cell + Step + Across) || Plan.IsFloor(Cell + Step - Across)
-						|| !Wide(Plan, Cell + Step * 3, Across))
-					{
-						continue;
-					}
-					Near = Cell;
-					Over = Cell + Step;
-					Far = Cell + Step * 3;
-					bFound = true;
-				}
-			}
-		}
-
-		/** The middle of a cell, `Height` above the ground. */
-		FVector At(FIntPoint Cell, float Height) const
-		{
-			return Floor->WorldOfCell(Cell) + FVector(0.0f, 0.0f, Height);
-		}
-
-		/** Puts a character on a cell and gives where it stands. */
-		FVector Stand(ACharacter* Who, FIntPoint Cell) const
-		{
-			// 2 CM CLEAR OF THE GROUND, so no sweep begins inside it.
-			const FVector Place = At(Cell, Who->GetSimpleCollisionHalfHeight() + 2.0f);
-			Who->SetActorLocation(Place, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
-			return Place;
-		}
-	};
-
-	/**
-	 * A player with the game's own controller, 1,000 mana, and a leap of 10 m that costs mana and has a cooldown. The
-	 * player state is the controller's, as in the game: without that the skill finds no cursor.
-	 */
-	struct FLeapingPlayer
-	{
-		ACataclysmPlayerController* Controller = nullptr;
-		ACataclysmPlayerCharacter* Body = nullptr;
-		UCataclysmAbilitySystemComponent* System = nullptr;
-		UCataclysmMovementSkill* Leap = nullptr;
-
-		FLeapingPlayer(UWorld* World, const FVector& Place)
-		{
-			Controller = World->SpawnActor<ACataclysmPlayerController>();
-			FActorSpawnParameters Owned;
-			Owned.Owner = Controller;
-			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>(Owned);
-			Body = World->SpawnActor<ACataclysmPlayerCharacter>(Place, FRotator::ZeroRotator);
-			if (!Controller || !State || !Body)
-			{
-				return;
-			}
-			Controller->SetPlayerState(State);
-			Controller->Possess(Body);
-			System = State->GetCataclysmAbilitySystemComponent();
-			if (!System)
-			{
-				return;
-			}
-			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
-			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
-			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
-				UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, /*Level=*/1, Body);
-			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
-			Leap = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
-			if (Leap)
-			{
-				Leap->SkillName = TEXT("A leap");
-				Leap->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=10; Radius=3"));
-				Leap->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Slot.Movement"));
-				Leap->ManaCostOverride = 40.0f;
-				Leap->CooldownOverride = 4.0f;
-			}
-		}
-
-		bool IsUsable() const { return Leap && Body->GetController() == Controller; }
-		float Mana() const { return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()); }
-		bool IsOnCooldown() const
-		{
-			return System->HasMatchingGameplayTag(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Movement));
-		}
-
-		/** The movement key pressed with the cursor at `Point`. */
-		void PressAt(const FVector& Point) const
-		{
-			Controller->PointCursorForTest(nullptr, Point);
-			System->TryActivateAbility(Leap->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
-		}
-	};
-
-	bool IsSolid(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
-	{
-		return Plan.IndexOf(Cell) != INDEX_NONE && !Plan.IsFloor(Cell) && !FBrokenGround::Deep(Plan, Cell);
 	}
 
 	/** The longest unbroken part of the straight line between two places that lies in solid cells, in cm. */
@@ -283,7 +75,7 @@ namespace CataclysmVoidTownTest
 		for (int32 Step = 0; Step <= Steps; ++Step)
 		{
 			const FIntPoint Cell = Floor.CellOfWorld(FMath::Lerp(From, To, static_cast<double>(Step) / Steps));
-			Running = IsSolid(Floor.GetPlan(), Cell) ? Running + 1 : 0;
+			Running = Floor.GetPlan().HasASolidOn(Cell) ? Running + 1 : 0;
 			Longest = FMath::Max(Longest, Running);
 		}
 		return Longest;
@@ -389,6 +181,35 @@ bool FCataclysmVoidTownPlanTest::RunTest(const FString&)
 	{
 		TestTrue(TEXT("each of the four outlines is among them"), Count > 0);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownUnchangedTest,
+	"Cataclysm.VoidTown.TwoHundredTownsAreTheOnesFromBeforeWarsField",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * War's field took over one of the town's checks on 2026-12-23, and no town may change by that: every cell and both ends of
+ * 200 towns, in one number. The number was printed by a stand-alone build of the generator whose 200 towns were the same,
+ * character for character, as those of the code before. CHANGE IT ONLY WITH A CHANGE THAT IS MEANT TO CHANGE TOWNS.
+ */
+bool FCataclysmVoidTownUnchangedTest::RunTest(const FString&)
+{
+	uint32 Sum = 2166136261u;
+	const auto Add = [&Sum](int32 Value) { Sum = (Sum ^ static_cast<uint32>(Value)) * 16777619u; };
+	for (int32 Seed = 1; Seed <= 200; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = CataclysmVoidTownTest::Town(Seed, 1, Seed % 4 == 0);
+		for (const int32 Value : {Plan.Width, Plan.Height, Plan.Entrance.X, Plan.Entrance.Y, Plan.Exit.X, Plan.Exit.Y})
+		{
+			Add(Value);
+		}
+		for (const ECataclysmTownCell Cell : Plan.Town.Cells)
+		{
+			Add(static_cast<int32>(Cell));
+		}
+	}
+	TestEqual(TEXT("**the 200 towns, in one number**"), static_cast<int64>(Sum), static_cast<int64>(2061729085));
 	return true;
 }
 
@@ -511,11 +332,12 @@ bool FCataclysmVoidTownPiecesTest::RunTest(const FString&)
 	};
 
 	const FCataclysmFloorPlan First = Town(1);
-	if (!TestTrue(TEXT("a town is built"), Floor->Build(First) && Floor->TownGround() != nullptr))
+	if (!TestTrue(TEXT("a town is built"), Floor->Build(First) && Floor->OpenGround() != nullptr))
 	{
 		return false;
 	}
-	ACataclysmTownGround* Pieces = Floor->TownGround();
+	const ACataclysmOpenGround* Pieces = Floor->OpenGround();
+	TestTrue(TEXT("they are the town's"), Pieces->IsA<ACataclysmTownGround>());
 	// THE SAME CELLS AS ANOTHER LAYOUT need this many pieces of wall.
 	FCataclysmFloorPlan AsHalls = First;
 	AsHalls.Layout = ECataclysmFloorLayout::Halls;
@@ -548,7 +370,7 @@ bool FCataclysmVoidTownPiecesTest::RunTest(const FString&)
 
 	const FCataclysmFloorPlan Second = Town(2);
 	Floor->Build(Second);
-	TestTrue(TEXT("a following town keeps the actor and its models"), Floor->TownGround() == Pieces);
+	TestTrue(TEXT("a following town keeps the actor and its models"), Floor->OpenGround() == Pieces);
 	FCataclysmFloorPlan SecondAsHalls = Second;
 	SecondAsHalls.Layout = ECataclysmFloorLayout::Halls;
 	TestEqual(TEXT("with its own edge and nothing of the first"), Pieces->Edge->GetInstanceCount(),
@@ -559,11 +381,11 @@ bool FCataclysmVoidTownPiecesTest::RunTest(const FString&)
 	Request.FloorNumber = 1;
 	Request.Layout = ECataclysmFloorLayout::Halls;
 	Floor->Build(FCataclysmFloorGenerator::Generate(Request));
-	TestNull(TEXT("**Halls have no town**"), Floor->TownGround());
+	TestNull(TEXT("**Halls have no town**"), Floor->OpenGround());
 	TestEqual(TEXT("and none is left in the world"), TownActors(), 0);
 	TestTrue(TEXT("their ground is drawn"), Floor->Ground->IsVisible());
 	TestTrue(TEXT("and their walls stand"), Floor->WallBlockCount() > 0);
-	TestNull(TEXT("and the world has no floor with a depth"), ACataclysmDungeonFloor::FindTown(World));
+	TestNull(TEXT("and the world has no floor with a depth"), ACataclysmDungeonFloor::FindWithAnOpenEdge(World));
 	return true;
 }
 
@@ -571,106 +393,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownEdgeTest,
 	"Cataclysm.VoidTown.TheEdgeStopsAWalkAndAPushAndLetsAShotAndALeapOver",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/**
- * Across a break two cells wide, for the player's character and for a creature: the move a dash, a push, a pull and a drag
- * all make stops at the edge with the body on ground; the same distance as a leap lands on the ground beyond; a leap aimed
- * at the depth lands on ground; and a leap whose reach holds no ground but where its user stands is not one. A line drawn
- * as a shot flies crosses the break, and the cursor over the depth finds a place at the ground's height. Prints "EDGE".
- */
+/** Across a break two cells wide: everything `CataclysmOpenGroundFixture::TheEdgeHolds` asks. */
 bool FCataclysmVoidTownEdgeTest::RunTest(const FString&)
 {
 	using namespace CataclysmVoidTownTest;
 
-	const FBrokenGround Break;
+	const FBrokenGround Break(ECataclysmFloorLayout::VoidTown);
 	if (!TestTrue(TEXT("set-up: a town with ground on both sides of two cells of depth"), Break.bFound))
 	{
 		return false;
 	}
-	ACataclysmPlayerCharacter* Player = Break.World->SpawnActor<ACataclysmPlayerCharacter>(
-		Break.At(Break.Near, 100.0f), FRotator::ZeroRotator);
-	ACataclysmEnemyCharacter* Creature = Break.World->SpawnActor<ACataclysmEnemyCharacter>(
-		Break.At(Break.Far, 100.0f), FRotator::ZeroRotator);
-	if (!TestTrue(TEXT("set-up: a player and a creature"), Player && Creature))
-	{
-		return false;
-	}
-	ACharacter* const Both[] = {Player, Creature};
-	for (ACharacter* Who : Both)
-	{
-		// THE OTHER OUT OF THE WAY, so nothing but the edge can stop the move.
-		ACharacter* Other = Who == Player ? static_cast<ACharacter*>(Creature) : Player;
-		Other->SetActorLocation(Break.Floor->EntranceWorld() + FVector(0.0f, 0.0f, 200.0f), false, nullptr,
-								ETeleportType::TeleportPhysics);
-		const TCHAR* Name = Who == Player ? TEXT("the player") : TEXT("a creature");
-		const float Radius = UCataclysmTargeting::BodyRadiusOf(Who);
-
-		const FVector From = Break.Stand(Who, Break.Near);
-		const FVector Across = Break.At(Break.Far, From.Z - Break.Floor->GetActorLocation().Z) - From;
-		const bool bStopped = UCataclysmMovement::MoveWithoutSticking(Who, Across);
-		const FVector Walked = Who->GetActorLocation();
-		TestTrue(FString::Printf(TEXT("**%s, moved over the ground, is stopped**"), Name), bStopped);
-		TestTrue(FString::Printf(TEXT("**and its whole body is on ground**, %s"), *Walked.ToCompactString()),
-				 Break.Floor->HasTownGroundUnder(Walked, Radius - 5.0f));
-		TestTrue(TEXT("after going as far as the edge"), FVector::Dist2D(From, Walked) > 50.0f);
-
-		Break.Stand(Who, Break.Near);
-		UCataclysmMovement::LeapWithoutSticking(Who, Across);
-		const FVector Leapt = Who->GetActorLocation();
-		TestTrue(FString::Printf(TEXT("**the same distance as a leap takes %s to the ground beyond** (%.1f cm short)"), Name,
-								 FVector::Dist2D(Leapt, From + Across)),
-				 FVector::Dist2D(Leapt, From + Across) < 5.0f);
-
-		Break.Stand(Who, Break.Near);
-		UCataclysmMovement::LeapWithoutSticking(Who, Break.At(Break.Over, 0.0f) - Break.At(Break.Near, 0.0f));
-		TestTrue(FString::Printf(TEXT("**a leap of %s that ends over the depth ends on ground**"), Name),
-				 Break.Floor->HasTownGroundUnder(Who->GetActorLocation(), Radius));
-
-		Break.Stand(Who, Break.Near);
-		Who->SetActorLocation(Break.At(Break.Over, From.Z), false, nullptr, ETeleportType::TeleportPhysics);
-		UCataclysmMovement::NoteRelocatedInstantly(Who, From);
-		TestTrue(FString::Printf(TEXT("**%s put over the depth by any other move is brought to ground**"), Name),
-				 Break.Floor->HasTownGroundUnder(Who->GetActorLocation(), Radius));
-	}
-
-	// THE LANDING ASKED BEFORE A SKILL IS PAID FOR. The user stands as near the edge as a body can.
-	const FVector Middle = Break.Stand(Player, Break.Near);
-	UCataclysmMovement::MoveWithoutSticking(Player, Break.At(Break.Far, 0.0f) - Break.At(Break.Near, 0.0f));
-	const FVector AtTheEdge = Player->GetActorLocation();
-	FVector Lands = Break.At(Break.Over, AtTheEdge.Z);
-	TestFalse(TEXT("**with no ground in reach but its own, a leap does not happen**"),
-			  UCataclysmMovement::LandingInReach(Player, AtTheEdge, 20.0f, Lands));
-	Lands = Break.At(Break.Far, AtTheEdge.Z);
-	const FVector Asked = Lands;
-	TestTrue(TEXT("aimed at ground it lands where it was aimed"),
-			 UCataclysmMovement::LandingInReach(Player, AtTheEdge, 2000.0f, Lands) && Lands.Equals(Asked, 0.1));
-	Lands = Break.At(Break.Over + (Break.Over - Break.Near), AtTheEdge.Z);
-	TestTrue(TEXT("aimed at the depth it lands on the ground nearest to that"),
-			 UCataclysmMovement::LandingInReach(Player, AtTheEdge, 2000.0f, Lands)
-				 && Break.Floor->HasTownGroundUnder(Lands, UCataclysmTargeting::BodyRadiusOf(Player))
-				 // HALF A CELL TO THE NEAREST GROUND, and a body's width into it.
-				 && FVector::Dist2D(Lands, Break.At(Break.Over + (Break.Over - Break.Near), 0.0f)) < 300.0);
-	TestFalse(TEXT("a move the player did not choose may not end over the depth"),
-			  UCataclysmMovement::AutomaticMoveMayEndAt(Player, Break.At(Break.Over, AtTheEdge.Z)));
-	TestTrue(TEXT("and may end on ground"), UCataclysmMovement::AutomaticMoveMayEndAt(Player, Middle));
-
-	// BOTH OUT OF THE LINE, so nothing but the edge could stop the shot.
-	for (ACharacter* Who : Both)
-	{
-		Who->SetActorLocation(Break.Floor->EntranceWorld() + FVector(0.0f, 0.0f, 200.0f), false, nullptr,
-							  ETeleportType::TeleportPhysics);
-	}
-	FHitResult Hit;
-	TestFalse(TEXT("**a shot crosses the break**"),
-			  Break.World->LineTraceSingleByChannel(Hit, Break.At(Break.Near, 90.0f), Break.At(Break.Far, 90.0f),
-													ECC_Visibility));
-	const bool bFound = Break.World->LineTraceSingleByChannel(Hit, Break.At(Break.Over, 1000.0f),
-															  Break.At(Break.Over, -1000.0f), ECC_Visibility);
-	AddInfo(FString::Printf(TEXT("EDGE: near %s, over %s, far %s; at the edge %.1f cm from the cell's middle; the cursor over "
-								 "the depth finds %.1f cm"),
-							*Break.Near.ToString(), *Break.Over.ToString(), *Break.Far.ToString(),
-							FVector::Dist2D(Middle, AtTheEdge), Hit.ImpactPoint.Z));
-	TestTrue(TEXT("**the cursor over the depth finds a place at the ground's height**"),
-			 bFound && FMath::Abs(Hit.ImpactPoint.Z - Break.Floor->GetActorLocation().Z) < 5.0f);
+	TheEdgeHolds(*this, Break);
 	return true;
 }
 
@@ -690,7 +423,7 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 	using namespace CataclysmVoidTownTest;
 
 	const FIntPoint Steps[4] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)};
-	FBrokenGround Break;
+	FBrokenGround Break(ECataclysmFloorLayout::VoidTown);
 	if (!TestTrue(TEXT("set-up: a town"), Break.bFound))
 	{
 		return false;
@@ -735,11 +468,11 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 				}
 				// HOW FAR AHEAD THE FIRST CELL IS THAT IS NOT DEPTH, and whether something solid stands on it.
 				int32 Ahead = 1;
-				while (Ahead <= 4 && FBrokenGround::Deep(Plan, Cell + Step * Ahead))
+				while (Ahead <= 4 && Deep(Plan, Cell + Step * Ahead))
 				{
 					++Ahead;
 				}
-				const bool bSolidOverTheDepth = Ahead > 1 && IsSolid(Plan, Cell + Step * Ahead);
+				const bool bSolidOverTheDepth = Ahead > 1 && Plan.HasASolidOn(Cell + Step * Ahead);
 				if (bSolidOverTheDepth)
 				{
 					// JUST BEFORE THE SOLID CELL, and a little inside it, where a house that stands inside its cells stops a body.
@@ -750,15 +483,15 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 						const FVector Outside = Last + Way * FMath::Min(200.0f + Past, 199.0f);
 						const FVector CameFrom = Break.At(Cell, 100.0f);
 						const double Began = FPlatformTime::Seconds();
-						const FVector Now = Floor->NearestTownGroundInTheOpen(Stopped, 36.0f, CameFrom);
+						const FVector Now = Floor->NearestGroundInTheOpen(Stopped, 36.0f, CameFrom);
 						const double Took = (FPlatformTime::Seconds() - Began) * 1000000.0;
 						LongestMicroseconds = FMath::Max(LongestMicroseconds, Took);
 						AllMicroseconds += Took;
 						++Tried;
 						// 10 CM OF SLACK: the line is looked at every 10 cm, so a corner narrower than that may be cut.
 						BehindNow += SolidCmBetween(*Floor, Outside, Now) > 10 ? 1 : 0;
-						BehindBefore += SolidCmBetween(*Floor, Outside, Floor->NearestTownGround(Stopped, 36.0f)) > 10 ? 1 : 0;
-						OffTheGround += Floor->HasTownGroundUnder(Now, 35.0f) ? 0 : 1;
+						BehindBefore += SolidCmBetween(*Floor, Outside, Floor->NearestGroundTo(Stopped, 36.0f)) > 10 ? 1 : 0;
+						OffTheGround += Floor->HasGroundUnder(Now, 35.0f) ? 0 : 1;
 					}
 				}
 				if (!FBrokenGround::Wide(Plan, Cell, Across))
@@ -782,7 +515,7 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 							 Player.Mana() < ManaWas);
 					TestTrue(TEXT("and its cooldown runs"), Player.IsOnCooldown());
 					TestTrue(TEXT("**and it ends at the house's wall**"), FVector::Dist2D(AtTheHouse, Ended) < 80.0);
-					TestTrue(TEXT("on ground"), Floor->HasTownGroundUnder(Ended, 30.0f));
+					TestTrue(TEXT("on ground"), Floor->HasGroundUnder(Ended, 30.0f));
 					FVector Lands = Break.At(Cell + Step, AtTheHouse.Z);
 					const FVector Asked = Lands;
 					TestTrue(TEXT("and where it is aimed is left alone"),
@@ -805,7 +538,7 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 					AddInfo(FString::Printf(TEXT("TOWN HOUSE: seed %d, from %s over the depth toward %s: ended on %s"), Seed,
 											*Cell.ToString(), *(Cell + Step * Ahead).ToString(),
 											*Floor->CellOfWorld(Ended).ToString()));
-					TestTrue(TEXT("**and it ends on ground**"), Floor->HasTownGroundUnder(Ended, 30.0f));
+					TestTrue(TEXT("**and it ends on ground**"), Floor->HasGroundUnder(Ended, 30.0f));
 					TestTrue(TEXT("**with nothing solid between the house's wall and there**"),
 							 SolidCmBetween(*Floor, Break.At(Cell + Step * (Ahead - 1), 100.0f) + Way * 199.0f, Ended)
 								 <= 10);
@@ -829,59 +562,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownRefusedLeapTest,
 	"Cataclysm.VoidTown.ALeapWithNoGroundInReachCostsNothingAndAShortClickOverTheDepthWalksToGround",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/**
- * THROUGH A REAL PRESS: aimed at the depth before the player's feet, with no ground nearer than their own, the leap spends no
- * mana, starts no cooldown and moves nobody; the same press aimed over the break pays and lands beyond it. AND A SHORT CLICK
- * over the depth sends the character to the ground nearest to the click, while a click on ground sends it exactly there.
- */
+/** Everything `CataclysmOpenGroundFixture::ALeapWithNoGroundCostsNothing` asks, in a town. */
 bool FCataclysmVoidTownRefusedLeapTest::RunTest(const FString&)
 {
 	using namespace CataclysmVoidTownTest;
 
-	const FBrokenGround Break;
+	const FBrokenGround Break(ECataclysmFloorLayout::VoidTown);
 	if (!TestTrue(TEXT("set-up: a town with ground on both sides of two cells of depth"), Break.bFound))
 	{
 		return false;
 	}
-	const FLeapingPlayer Player(Break.World, Break.At(Break.Near, 100.0f));
-	if (!TestTrue(TEXT("set-up: a player with a leap"), Player.IsUsable()))
-	{
-		return false;
-	}
-	Break.Stand(Player.Body, Break.Near);
-	UCataclysmMovement::MoveWithoutSticking(Player.Body, Break.At(Break.Far, 0.0f) - Break.At(Break.Near, 0.0f));
-	const FVector AtTheEdge = Player.Body->GetActorLocation();
-	const float ManaWas = Player.Mana();
-
-	Player.PressAt(Break.At(Break.Over, 0.0f));
-	AddInfo(FString::Printf(TEXT("TOWN REFUSED LEAP: from %s on %s, aimed over %s: ended on %s, %.1f cm away"),
-							*AtTheEdge.ToCompactString(), *Break.Near.ToString(), *Break.Over.ToString(),
-							*Break.Floor->CellOfWorld(Player.Body->GetActorLocation()).ToString(),
-							FVector::Dist2D(AtTheEdge, Player.Body->GetActorLocation())));
-	TestEqual(TEXT("**a leap with no ground in reach but its user's own spends no mana**"), Player.Mana(), ManaWas);
-	TestFalse(TEXT("**and starts no cooldown**"), Player.IsOnCooldown());
-	TestTrue(TEXT("and moves nobody"), Player.Body->GetActorLocation().Equals(AtTheEdge, 0.1));
-
-	// THE CONTROL: the same press, aimed at ground.
-	Player.PressAt(Break.At(Break.Far, 0.0f));
-	TestTrue(TEXT("the same press aimed at the ground beyond spends mana"), Player.Mana() < ManaWas);
-	TestTrue(TEXT("starts the cooldown"), Player.IsOnCooldown());
-	TestTrue(TEXT("and lands there"), Break.Floor->CellOfWorld(Player.Body->GetActorLocation()) == Break.Far);
-
-	// THE CLICK. The button let go of at once, with the cursor where it is given.
-	const auto Click = [&Player](const FVector& Point)
-	{
-		Player.Controller->SetCachedDestinationForTest(Point);
-		Player.Controller->ReleaseTheButtonForTest();
-		return Player.Controller->LastClickWalkDestinationForTest();
-	};
-	const FVector OverTheDepth = Break.At(Break.Over, 0.0f);
-	const FVector Ordered = Click(OverTheDepth);
-	TestTrue(FString::Printf(TEXT("**a short click over the depth orders a walk to ground**, %s"), *Ordered.ToCompactString()),
-			 Break.Floor->HasTownGroundUnder(Ordered, UCataclysmTargeting::BodyRadiusOf(Player.Body) - 1.0f));
-	TestTrue(TEXT("and to the ground nearest to the click"), FVector::Dist2D(Ordered, OverTheDepth) < 300.0);
-	const FVector OnGround = Break.At(Break.Near, 0.0f);
-	TestTrue(TEXT("a click on ground orders a walk exactly there"), Click(OnGround).Equals(OnGround, 0.1));
+	ALeapWithNoGroundCostsNothing(*this, Break);
 	return true;
 }
 
@@ -889,49 +580,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownThingsTest,
 	"Cataclysm.VoidTown.WhatIsDroppedOrSummonedOverTheDepthLiesOnGround",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** Gold dropped, a minion and a creature called over the depth are on the nearest ground; on ground each is where asked. */
+/** Everything `CataclysmOpenGroundFixture::WhatIsDroppedLiesOnGround` asks, in a town. */
 bool FCataclysmVoidTownThingsTest::RunTest(const FString&)
 {
 	using namespace CataclysmVoidTownTest;
 
-	const FBrokenGround Break;
+	const FBrokenGround Break(ECataclysmFloorLayout::VoidTown);
 	if (!TestTrue(TEXT("set-up: a town with ground on both sides of two cells of depth"), Break.bFound))
 	{
 		return false;
 	}
-	ACataclysmPlayerCharacter* Player = Break.World->SpawnActor<ACataclysmPlayerCharacter>(
-		Break.At(Break.Near, 100.0f), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("set-up: a player"), Player))
-	{
-		return false;
-	}
-	for (const FIntPoint& Cell : {Break.Over, Break.Far})
-	{
-		const bool bOver = Cell == Break.Over;
-		const FVector Asked = Break.At(Cell, 60.0f);
-		const ACataclysmDroppedItem* Gold =
-			UCataclysmDropSpawner::PutOnTheFloor(Break.World, Asked, FCataclysmItem(), NAME_None, 0, /*Gold=*/10);
-		const ACataclysmMinion* Minion = ACataclysmMinion::Spawn(Player, Asked, 30.0f, false);
-		FActorSpawnParameters Always;
-		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const ACataclysmEnemyCharacter* Creature = Break.World->SpawnActor<ACataclysmEnemyCharacter>(
-			ACataclysmEnemyCharacter::StaticClass(), Break.At(Cell, 100.0f), FRotator::ZeroRotator, Always);
-		if (!TestTrue(TEXT("a pile of gold, a minion and a creature"), Gold && Minion && Creature))
-		{
-			return false;
-		}
-		TestTrue(FString::Printf(TEXT("**gold dropped %s lies on ground**"), bOver ? TEXT("over the depth") : TEXT("on it")),
-				 Break.Floor->HasTownGroundUnder(Gold->GetActorLocation()));
-		TestTrue(FString::Printf(TEXT("**a minion called %s stands on ground**"), bOver ? TEXT("over the depth") : TEXT("on it")),
-				 Break.Floor->HasTownGroundUnder(Minion->GetActorLocation()));
-		TestTrue(FString::Printf(TEXT("**a creature called %s stands on ground**"), bOver ? TEXT("over the depth") : TEXT("on it")),
-				 Break.Floor->HasTownGroundUnder(Creature->GetActorLocation()));
-		if (!bOver)
-		{
-			TestTrue(TEXT("control: on ground the gold lies where it was dropped"),
-					 FVector::Dist2D(Gold->GetActorLocation(), Asked) < 1.0f);
-		}
-	}
+	WhatIsDroppedLiesOnGround(*this, Break);
 	return true;
 }
 
@@ -963,12 +622,14 @@ bool FCataclysmVoidTownLineTest::RunTest(const FString&)
 		}
 		if (bTown)
 		{
-			const FString Why = FCataclysmOpenDungeon::OpenATown(World, {TEXT("nine")});
+			const FString Why = FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::VoidTown, {TEXT("nine")});
 			TestTrue(FString::Printf(TEXT("a word it does not know is named, and how the line is written: %s"), *Why),
-					 Why.Contains(TEXT("nine")) && Why.Contains(FCataclysmOpenDungeon::TownUsageText()));
+					 Why.Contains(TEXT("nine"))
+						 && Why.Contains(FCataclysmOpenDungeon::PlaceUsageText(ECataclysmDungeonPlace::VoidTown)));
 		}
-		const FString Said = bTown ? FCataclysmOpenDungeon::OpenATown(World, {TEXT("2"), TEXT("77")})
-								   : FCataclysmOpenDungeon::Open(World, {TEXT("void"), TEXT("2"), TEXT("77")});
+		const FString Said = bTown
+			? FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::VoidTown, {TEXT("2"), TEXT("77")})
+			: FCataclysmOpenDungeon::Open(World, {TEXT("void"), TEXT("2"), TEXT("77")});
 		const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(World, /*bStartIfNone=*/false);
 		const FCataclysmDungeon* Walked = Run ? Run->FindDungeon(Mode->EmpireDungeonId) : nullptr;
 		if (!TestNotNull(TEXT("a dungeon is walked"), Walked))
@@ -976,7 +637,8 @@ bool FCataclysmVoidTownLineTest::RunTest(const FString&)
 			return false;
 		}
 		TestTrue(TEXT("the Void sent it"), Walked->Cataclysm == ECataclysmType::Void);
-		TestEqual(TEXT("**the dungeon is marked as a town when the line asked for one**"), Walked->bVoidTown, bTown);
+		TestEqual(TEXT("**the dungeon is marked as a town when the line asked for one**"), 
+				  Walked->Place == ECataclysmDungeonPlace::VoidTown, bTown);
 		int32 Towns = 0;
 		for (int32 Floor = 1; Floor <= Walked->Floors; ++Floor)
 		{
@@ -984,14 +646,14 @@ bool FCataclysmVoidTownLineTest::RunTest(const FString&)
 				== ECataclysmFloorLayout::VoidTown ? 1 : 0;
 		}
 		TestEqual(TEXT("**every floor of it is a town, or none is**"), Towns, bTown ? Walked->Floors : 0);
-		const ACataclysmDungeonFloor* Built = ACataclysmDungeonFloor::FindTown(World);
+		const ACataclysmDungeonFloor* Built = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
 		TestEqual(TEXT("and so is the floor that was built"), Built != nullptr, bTown);
 		int32 Creatures = 0;
 		int32 OffTheGround = 0;
 		for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 		{
 			++Creatures;
-			OffTheGround += Built && !Built->HasTownGroundUnder(It->GetActorLocation()) ? 1 : 0;
+			OffTheGround += Built && !Built->HasGroundUnder(It->GetActorLocation()) ? 1 : 0;
 		}
 		AddInfo(FString::Printf(TEXT("TOWN LINE: %s | %d creatures"), *Said, Creatures));
 		TestTrue(TEXT("with creatures on it"), Creatures > 0);
@@ -1005,8 +667,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownSavedTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The mark is on the dungeon and in the run's file, so a walk saved in a town is loaded in one; with the dungeon's seed the
- * same floor is made, which `Cataclysm.Dungeon.TheSameSeedGivesTheSameFloor` asks of every layout. A file from before
+ * The place is on the dungeon and in the run's file, so a walk saved in a town or on War's field is loaded in one; with the
+ * dungeon's seed the same floor is made, which `Cataclysm.Dungeon.TheSameSeedGivesTheSameFloor` asks of every layout. A file from before
  * 2026-12-23 has no such line: it loads, and its dungeon is no town. No save version was raised.
  */
 bool FCataclysmVoidTownSavedTest::RunTest(const FString&)
@@ -1019,12 +681,12 @@ bool FCataclysmVoidTownSavedTest::RunTest(const FString&)
 		return false;
 	}
 	Text.ReplaceInline(TEXT("\r\n"), TEXT("\n"));
-	const FString Line = TEXT(",\n\t\t\t\"bVoidTown\": false");
+	const FString Line = TEXT(",\n\t\t\t\"Place\": \"Carved\"");
 	if (!TestTrue(TEXT("set-up: the example file has the line"), Text.Contains(Line)))
 	{
 		return false;
 	}
-	const auto MarkIn = [this](const FString& File, const TCHAR* What) -> TOptional<bool>
+	const auto PlaceIn = [this](const FString& File, const TCHAR* What) -> TOptional<ECataclysmDungeonPlace>
 	{
 		ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
 		FString Message;
@@ -1035,11 +697,22 @@ bool FCataclysmVoidTownSavedTest::RunTest(const FString&)
 		{
 			return {};
 		}
-		return Read->Dungeons[0].bVoidTown;
+		return Read->Dungeons[0].Place;
 	};
+	const auto With = [&Text, &Line](const TCHAR* Place)
+	{
+		return Text.Replace(*Line, *FString::Printf(TEXT(",\n\t\t\t\"Place\": \"%s\""), Place));
+	};
+	// EACH CONTROLLED BY ANOTHER ANSWER when nothing was read, so a file that did not load passes none.
 	TestTrue(TEXT("**a town is loaded as one**"),
-			 MarkIn(Text.Replace(*Line, TEXT(",\n\t\t\t\"bVoidTown\": true")), TEXT("a run with a town")).Get(false));
-	TestFalse(TEXT("**a file without the line has none**"), MarkIn(Text.Replace(*Line, TEXT("")), TEXT("an older run")).Get(true));
+			 PlaceIn(With(TEXT("VoidTown")), TEXT("a run with a town")).Get(ECataclysmDungeonPlace::Carved)
+				 == ECataclysmDungeonPlace::VoidTown);
+	TestTrue(TEXT("**and a battlefield as one**"),
+			 PlaceIn(With(TEXT("WarField")), TEXT("a run with a battlefield")).Get(ECataclysmDungeonPlace::Carved)
+				 == ECataclysmDungeonPlace::WarField);
+	TestTrue(TEXT("**a file without the line has neither**"),
+			 PlaceIn(Text.Replace(*Line, TEXT("")), TEXT("an older run")).Get(ECataclysmDungeonPlace::VoidTown)
+				 == ECataclysmDungeonPlace::Carved);
 	return true;
 }
 

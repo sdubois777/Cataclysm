@@ -14,14 +14,14 @@
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
-#include "Dungeon/CataclysmTownGround.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/ScopeExit.h"
 
 namespace CataclysmMovementPlaces
 {
-/** How far from the edge of a town's ground a body's middle is put, so none of the body is inside the edge. */
+/** How far from an open edge a body's middle is put, so none of the body is inside the edge. */
 float InsideTheEdgeCm(const AActor* Mover)
 {
 	// NEVER HALF A CELL OR MORE: ground one cell wide still has a middle.
@@ -82,7 +82,7 @@ FVector ClearOfEnemies(const AActor* Mover, const FVector& Ended, const FVector&
 	return FirstPlaceBack(Ended, LineStart, /*WithNone=*/Ended,
 						  [Mover](const FVector& At)
 						  {
-							  // AND WITH GROUND UNDER IT: the way back may cross a break in a town.
+							  // AND WITH GROUND UNDER IT: the way back may cross a break in the ground.
 							  return !WouldOverlapAnEnemy(Mover, At)
 								  && (!Mover || UCataclysmMovement::IsOnGround(Mover->GetWorld(), At));
 						  });
@@ -426,51 +426,51 @@ void UCataclysmMovement::CountStepsHere(AActor* Character, const bool bStart)
 
 FVector UCataclysmMovement::NearestGround(const UWorld* World, const FVector& Point, float InsideCm)
 {
-	const ACataclysmDungeonFloor* Town = ACataclysmDungeonFloor::FindTown(World);
-	return Town ? Town->NearestTownGround(Point, InsideCm) : Point;
+	const ACataclysmDungeonFloor* Floor = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
+	return Floor ? Floor->NearestGroundTo(Point, InsideCm) : Point;
 }
 
 bool UCataclysmMovement::IsOnGround(const UWorld* World, const FVector& Point)
 {
-	const ACataclysmDungeonFloor* Town = ACataclysmDungeonFloor::FindTown(World);
-	return !Town || Town->HasTownGroundUnder(Point);
+	const ACataclysmDungeonFloor* Floor = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
+	return !Floor || Floor->HasGroundUnder(Point);
 }
 
 bool UCataclysmMovement::HasADepth(const UWorld* World)
 {
-	return ACataclysmDungeonFloor::FindTown(World) != nullptr;
+	return ACataclysmDungeonFloor::FindWithAnOpenEdge(World) != nullptr;
 }
 
 bool UCataclysmMovement::LandingInReach(const AActor* Mover, const FVector& From, float ReachCm, FVector& InOutEnd)
 {
-	const ACataclysmDungeonFloor* Town = Mover ? ACataclysmDungeonFloor::FindTown(Mover->GetWorld()) : nullptr;
-	if (!Town)
+	const ACataclysmDungeonFloor* Floor = Mover ? ACataclysmDungeonFloor::FindWithAnOpenEdge(Mover->GetWorld()) : nullptr;
+	if (!Floor)
 	{
 		return true;
 	}
 	const float Inside = CataclysmMovementPlaces::InsideTheEdgeCm(Mover);
-	if (!Town->IsOverTheDepth(InOutEnd, Inside))
+	if (!Floor->IsOverTheDepth(InOutEnd, Inside))
 	{
 		return true;
 	}
-	InOutEnd = Town->NearestTownGround(InOutEnd, Inside, &From, ReachCm);
+	InOutEnd = Floor->NearestGroundTo(InOutEnd, Inside, &From, ReachCm);
 	return FVector::Dist2D(From, InOutEnd) >= LeastLeapCm;
 }
 
 void UCataclysmMovement::LetCrossTheEdge(AActor* Actor, bool bMayCross)
 {
-	const ACataclysmDungeonFloor* Town = Actor ? ACataclysmDungeonFloor::FindTown(Actor->GetWorld()) : nullptr;
+	const ACataclysmDungeonFloor* Floor = Actor ? ACataclysmDungeonFloor::FindWithAnOpenEdge(Actor->GetWorld()) : nullptr;
 	UPrimitiveComponent* Body = Actor ? Cast<UPrimitiveComponent>(Actor->GetRootComponent()) : nullptr;
-	if (Town && Town->TownGround() && Body)
+	if (Floor && Floor->OpenGround() && Body)
 	{
-		Body->IgnoreComponentWhenMoving(Town->TownGround()->Edge, bMayCross);
+		Body->IgnoreComponentWhenMoving(Floor->OpenGround()->Edge, bMayCross);
 	}
 }
 
 bool UCataclysmMovement::LeapWithoutSticking(AActor* Actor, const FVector& Delta)
 {
-	const ACataclysmDungeonFloor* Town = Actor ? ACataclysmDungeonFloor::FindTown(Actor->GetWorld()) : nullptr;
-	if (!Town)
+	const ACataclysmDungeonFloor* Floor = Actor ? ACataclysmDungeonFloor::FindWithAnOpenEdge(Actor->GetWorld()) : nullptr;
+	if (!Floor)
 	{
 		return MoveWithoutSticking(Actor, Delta);
 	}
@@ -480,7 +480,7 @@ bool UCataclysmMovement::LeapWithoutSticking(AActor* Actor, const FVector& Delta
 	LetCrossTheEdge(Actor, false);
 	const FVector Ended = Actor->GetActorLocation();
 	const FVector Ground =
-		Town->NearestTownGroundInTheOpen(Ended, CataclysmMovementPlaces::InsideTheEdgeCm(Actor), Began);
+		Floor->NearestGroundInTheOpen(Ended, CataclysmMovementPlaces::InsideTheEdgeCm(Actor), Began);
 	if (!Ground.Equals(Ended, 0.1))
 	{
 		Actor->SetActorLocation(Ground, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
@@ -490,7 +490,7 @@ bool UCataclysmMovement::LeapWithoutSticking(AActor* Actor, const FVector& Delta
 
 void UCataclysmMovement::NoteRelocatedInstantly(AActor* Character, const FVector& From)
 {
-	// WHATEVER PUT IT THERE, IT NEVER STAYS OVER A TOWN'S DEPTH. Nearly every instant move is noted here once it has
+	// WHATEVER PUT IT THERE, IT NEVER STAYS PAST AN OPEN EDGE. Nearly every instant move is noted here once it has
 	// ended, so a move nobody thought of, and one added later, ends on the nearest ground.
 	if (Character && !IsOnGround(Character->GetWorld(), Character->GetActorLocation()))
 	{

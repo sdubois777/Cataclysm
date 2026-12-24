@@ -103,11 +103,11 @@ public class Cataclysm : ModuleRules
 
 			// The Death boss's graveyard test reads the steps mesh's vertex positions from its mesh description, which
 			// the editor keeps whatever the renderer. That test names a mesh description type inside
-			// WITH_EDITORONLY_DATA, and the Void town's models are made of one; no header in this module does, so it is
-			// private for Niagara's reason above.
+			// WITH_EDITORONLY_DATA, and the grey models of the Void's town and War's field are made of one; no header
+			// in this module does, so it is private for Niagara's reason above.
 			"MeshDescription",
 
-			// The Void town's grey models are made in code when the first town is built (`ACataclysmTownGround`), through the
+			// Those grey models are made in code when the first such floor is built (`ACataclysmOpenGround`), through the
 			// engine's own mesh description of a static mesh, which this module names. Private: no header here does.
 			"StaticMeshDescription",
 

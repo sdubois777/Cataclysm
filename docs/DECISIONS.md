@@ -270,6 +270,53 @@ Test: `Cataclysm.Terrain.`, with a guard proof.
 
 ---
 
+## 2026-12-23 — War's battlefield as a floor, in grey: trenches that leaps and shots cross, three ways over each
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first of three
+steps; the next two give it its ground and its large things.
+
+**WHERE IT COMES FROM.** The owner approved three pictures of War's battlefield on 2026-12-23: "Yes, build it". The size, the number of trenches and
+of ways over them, and the rule for leaps and shots are the coordinating session's, of the same day. The other numbers are judgements of the
+session that built it.
+
+**THE CONSOLE LINE `Cataclysm.WarField [tier] [seed] yes`** walks a dungeon of War whose every floor is the field, with War's own squads and loot. It
+throws away the run in progress, as `Cataclysm.VoidTown` does. The dungeon carries the place as a town's does (`FCataclysmDungeon::Place`).
+
+**THE PLAN.** One size, 40 by 26 cells, which is 160 by 104 m. The player arrives at the bottom of the picture; the stairs and the city are at the
+top, because the camera never turns.
+- Four or five trenches lie right across it, one cell wide, with 20 to 32 m of ground between them.
+- **Three ways lead over each trench**, 8 m wide, at most 40 m from one to the next. No way lies straight behind one of the trench before it. Round a
+  trench to the ground straight behind it is at most 48 m.
+- A way has boards, or is filled up with earth. On half of the floors the great sword lies over a filled one, flat in the mud; one walks over it.
+- Four gun pits, whose places the plan keeps as a list, because the siege floors will mark them on the map and have them cleared one by one. A camp
+  of two or three tents. Rows of stakes with gaps of 8 m. In each strip of ground but the
+  first a place of 20 by 20 m stays free for a squad.
+- A palisade closes the field at the sides and behind the player. At the far end the ground ends above the plain with the city.
+- 850 to 1,000 cells to walk on, beside today's middle floor of 969.
+- **THE WALK TO THE STAIRS IS 220 TO 260 M**, over 1,000 seeds. 250 m or more was planned, and 9 of those 1,000 have it: with three ways over every
+  trench one of them nearly always leads straight on. A longer walk needs fewer ways or a longer field.
+- A field with a boss keeps its last strip for the boss.
+
+**BECAUSE IT IS ONE SIZE, its walk and its openness hardly change from floor to floor.** The test that asks both of every layout leaves it out; one of
+its own asks that the trenches, the ways and the sword change.
+
+**THE EDGE IS THE TOWN'S.** A trench and the drop at the far end stop every body and let shots over; leaps and blinks cross; nobody falls in; a leap
+that would end in one is not made and costs nothing. The rules are in the entry below, "The Void's town as a floor".
+**Creatures that strike walk round a trench, and those that shoot shoot over it.**
+
+**THE EDGE IS SEEN.** The camera looks from one side, so of a trench across the picture only the far wall shows. A light border, 30 cm wide, lies on the
+ground along every edge, and the ways over have none across them.
+
+**WHAT TOWN AND FIELD SHARE STANDS ONCE:** the check that everything is reached by a passage two cells wide, and everything about the edge and the grey
+pieces (`ACataclysmOpenGround`). A test holds that 200 towns are the same, cell for cell, as before.
+
+**NOT DONE.** Some dungeon modifiers work on the ordinary halls only, War's Siege Lines with its barricades among them. A dungeon of battlefields can
+draw one, and then it does nothing. The same holds for the town. This has to be settled before an ordinary dungeon uses either floor.
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a field costs in frame time and on the stairs, and whether one names every way over a trench at a glance.
+
+---
+
 ## 2026-12-23 — The Void's town as a floor, in grey: a floor over a depth, which leaps cross and nothing falls into
 
 **SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first of four
@@ -280,7 +327,7 @@ worlds with natural edges and not halls with other textures.
 
 **THE CONSOLE LINE `Cataclysm.VoidTown [tier] [seed] yes`** walks a dungeon of the Void whose every floor is a town, with the creatures and the loot
 any Void dungeon has. It throws away the run in progress, as `Cataclysm.OpenDungeon` does. The dungeon carries the mark
-(`FCataclysmDungeon::bVoidTown`), so a walk saved in a town loads the same town. **No save version is raised:** an older file has no such dungeon and
+(`FCataclysmDungeon::Place`), so a walk saved in a town loads the same town. **No save version is raised:** an older file has no such dungeon and
 keeps the default.
 
 **THE PLAN.**

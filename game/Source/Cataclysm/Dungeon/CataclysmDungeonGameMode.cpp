@@ -271,7 +271,8 @@ namespace
 		TEXT("Cataclysm.DungeonLayout"),
 		GCataclysmDungeonLayoutOverride,
 		TEXT("Which layout family carves the floor. -1 uses the game mode's own "
-			 "setting, 0 Halls, 1 Caverns, 2 Arena. For the Void's town use Cataclysm.VoidTown."),
+			 "setting, 0 Halls, 1 Caverns, 2 Arena. For the Void's town use Cataclysm.VoidTown, "
+			 "for War's field Cataclysm.WarField."),
 		ECVF_Default);
 
 	/**
@@ -1868,7 +1869,7 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 		&& GCataclysmDungeonLayoutOverride < static_cast<int32>(ECataclysmFloorLayout::Count))
 		|| BoundDungeon() == nullptr;
 	Dungeon.bNeedsHalls = ModifiersNeedHalls(Dungeon.Modifiers);
-	Dungeon.bVoidTown = BoundDungeon() != nullptr && BoundDungeon()->bVoidTown;
+	Dungeon.Place = BoundDungeon() != nullptr ? BoundDungeon()->Place : ECataclysmDungeonPlace::Carved;
 	Dungeon.ModifierPool = DungeonModifierPool;
 	Dungeon.EveryBuiltModifier = DungeonEveryBuiltModifier;
 	// AND THE DUNGEON'S OWN SEED, NOT THE DARK FLOOR'S, for an Ascendant's Edicts, which are drawn once for the whole

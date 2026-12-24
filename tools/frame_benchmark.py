@@ -405,7 +405,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                                                    "Death staff; compare only runs with the same one")
     play.add_argument("--change-to", default="", help="a weapon that comes into the hand in the middle of the fight")
     play.add_argument("--rest", type=int, default=0, help="for how many frames its skills are left alone after that")
-    play.add_argument("--floor", default="", choices=["", "town"], help="the Void's town in place of the Halls")
+    play.add_argument("--floor", default="", choices=["", "town", "field"],
+                      help="the Void's town or War's field in place of the Halls")
     play.add_argument("--quiet", action="store_true", help="without sound; compare only runs that are alike in this")
     play.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                       help="a console variable to start with, to price one thing by turning it off")

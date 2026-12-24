@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmRoster.h"
 #include "Misc/Optional.h"
 
@@ -70,18 +71,21 @@ struct CATACLYSM_API FCataclysmOpenDungeon
 	static int32 DungeonToWalk(const UCataclysmEmpireRun& Run, bool bNoHorde = false);
 
 	/** The whole command: read the line, begin the run, and walk the dungeon. Answers what to print, whatever happened. */
-	static FString Open(UWorld* World, const TArray<FString>& Words) { return OpenAs(World, Words, /*bAsATown=*/false); }
+	static FString Open(UWorld* World, const TArray<FString>& Words)
+	{
+		return OpenAs(World, Words, ECataclysmDungeonPlace::Carved);
+	}
 
 	/**
-	 * `Cataclysm.VoidTown [tier] [seed] yes`: the same for the Void, and every floor of the dungeon it walks is a TOWN
-	 * (`FCataclysmDungeon::bVoidTown`), with the creatures and the loot any Void dungeon has. The town is not finished and
-	 * no other dungeon uses it (2026-12-23).
+	 * `Cataclysm.VoidTown [tier] [seed] yes` and `Cataclysm.WarField [tier] [seed] yes`: the same for the Void or for War, and
+	 * every floor of the dungeon it walks is that place (`FCataclysmDungeon::Place`), with the creatures and the loot any
+	 * dungeon of that Cataclysm has. Neither place is finished and no other dungeon uses one (2026-12-23).
 	 */
-	static FString OpenATown(UWorld* World, const TArray<FString>& Words);
+	static FString OpenAPlace(UWorld* World, ECataclysmDungeonPlace Place, const TArray<FString>& Words);
 
-	/** How that line is written: what one that is not understood is answered with. */
-	static FString TownUsageText();
+	/** How such a line is written: what one that is not understood is answered with. */
+	static FString PlaceUsageText(ECataclysmDungeonPlace Place);
 
 private:
-	static FString OpenAs(UWorld* World, const TArray<FString>& Words, bool bAsATown);
+	static FString OpenAs(UWorld* World, const TArray<FString>& Words, ECataclysmDungeonPlace Place);
 };

@@ -40,8 +40,12 @@
 // The crowd on a navigable floor. Issue #761. (AIController.h is above.)
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
-// And round a break in a town, 2026-12-23.
+// Round a break in a town, 2026-12-23.
 #include "Character/CataclysmVoidlingCharacter.h"
+// And round a trench of War's field, or a shot over it, the same day.
+#include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmLegionaryCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
 #include "Dungeon/CataclysmTownPlan.h"
 // The ring of the player's and the monsters' Imps round the guide, 2026-12-02.
 #include "AbilitySystem/CataclysmTeams.h"
@@ -3282,21 +3286,22 @@ bool FCataclysmStalkerWalksByAccelerationTest::RunTest(const FString& Parameters
 
 namespace CataclysmTownNavTest
 {
-	/** Two cells of walked ground with two or three cells of depth between them in a straight line. */
+	/** Two cells of walked ground with a few cells of depth, or a trench, between them in a straight line. */
 	struct FBreak
 	{
 		FIntPoint Near;
 		FIntPoint Far;
 	};
 
-	/** The breaks of a town, each cell on either side with walked ground beside it too. */
+	/** The breaks of a floor with an open edge, each cell on either side with walked ground beside it too: two or three cells
+	 *  of depth in a town, one cell in a War field, whose trenches are one cell wide. */
 	TArray<FBreak> BreaksOf(const FCataclysmFloorPlan& Plan)
 	{
 		TArray<FBreak> Found;
+		const bool bField = Plan.Layout == ECataclysmFloorLayout::WarField;
 		const auto IsDepth = [&Plan](FIntPoint Cell)
 		{
-			const int32 Index = Plan.IndexOf(Cell);
-			return Index != INDEX_NONE && Plan.Town.Cells[Index] == ECataclysmTownCell::Depth;
+			return Plan.IndexOf(Cell) != INDEX_NONE && !Plan.IsFloor(Cell) && !Plan.HasASolidOn(Cell);
 		};
 		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 		{
@@ -3310,7 +3315,8 @@ namespace CataclysmTownNavTest
 					++Deep;
 				}
 				const FIntPoint Far = Cell + Step * (Deep + 1);
-				if ((Deep == 2 || Deep == 3) && Plan.IsFloor(Cell) && Plan.IsFloor(Cell + Across) && Plan.IsFloor(Cell - Across)
+				const bool bWideEnough = bField ? Deep == 1 : Deep == 2 || Deep == 3;
+				if (bWideEnough && Plan.IsFloor(Cell) && Plan.IsFloor(Cell + Across) && Plan.IsFloor(Cell - Across)
 					&& Plan.IsFloor(Far) && Plan.IsFloor(Far + Across) && Plan.IsFloor(Far - Across))
 				{
 					Found.Add({Cell, Far});
@@ -3339,7 +3345,7 @@ namespace CataclysmTownNavTest
 			const int32 Parts = FMath::Max(1, FMath::CeilToInt32(Along.Size2D() / 50.0));
 			for (int32 Part = 0; Part <= Parts; ++Part)
 			{
-				OutOff += Setup.Floor->HasTownGroundUnder(Begins + Along * (static_cast<double>(Part) / Parts)) ? 0 : 1;
+				OutOff += Setup.Floor->HasGroundUnder(Begins + Along * (static_cast<double>(Part) / Parts)) ? 0 : 1;
 			}
 		}
 		return Result.Path->GetLength();
@@ -3399,93 +3405,220 @@ bool FCataclysmTownWayRoundTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace CataclysmTownNavTest
+{
+	/**
+	 * Creatures of each kind, one after another, see the player across a break and walk round it to them by their own brains.
+	 * Each comes within five metres, and on no frame is it over the break. Prints "CHASE ROUND".
+	 */
+	void TheyComeRound(FAutomationTestBase& Test, ECataclysmFloorLayout Layout, TConstArrayView<UClass*> Kinds)
+	{
+		using namespace CataclysmDungeonNavTest;
+		using namespace CataclysmSteadyWalkTest;
+
+		for (UClass* Kind : Kinds)
+		{
+			// THE SAME FLOOR AND THE SAME BREAK FOR EACH, in a world of its own: the first break whose way round is 20 to 60 m.
+			FNavigableFloor Setup;
+			FBreak Chosen{FIntPoint(-1, -1), FIntPoint(-1, -1)};
+			double Way = -1.0;
+			for (int32 Seed = 1; Seed <= 20 && Way < 0.0; ++Seed)
+			{
+				TearDown(Setup);
+				Setup = Build(Seed, Layout);
+				if (!Setup.IsReady())
+				{
+					break;
+				}
+				for (const FBreak& One : BreaksOf(Setup.Floor->GetPlan()))
+				{
+					int32 Off = 0;
+					const double Length = WayBetween(Setup, One.Near, One.Far, Off);
+					if (Length >= 2000.0 && Length <= 6000.0)
+					{
+						Chosen = One;
+						Way = Length;
+						break;
+					}
+				}
+			}
+			ON_SCOPE_EXIT { TearDown(Setup); };
+			if (!Test.TestTrue(FString::Printf(TEXT("set-up: a floor with a break one walks 20 to 60 m round: %s"), *Setup.Trouble),
+						  Way > 0.0))
+			{
+				return;
+			}
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+				ACataclysmPlayerCharacter::StaticClass(), Setup.Floor->WorldOfCell(Chosen.Far) + FVector(0.0, 0.0, 100.0),
+				FRotator::ZeroRotator, Params);
+			ACataclysmEnemyCharacter* Creature = Setup.World->SpawnActor<ACataclysmEnemyCharacter>(
+				Kind, Setup.Floor->WorldOfCell(Chosen.Near) + FVector(0.0, 0.0, 120.0), FRotator::ZeroRotator, Params);
+			if (!Test.TestTrue(TEXT("set-up: a player who can be chased and a creature with its brain"),
+						  Player && Creature && Cast<ACataclysmEnemyController>(Creature->GetController())
+							  && MakeItAPlayerToChase(*Setup.World, *Player)))
+			{
+				return;
+			}
+			// THROUGH THE MULTIPLIER, which every kind is asked through: an Imp's own ten metres are fixed, and `NoticeRadiusCm`
+			// never reaches it. The way round leads farther off than ten metres.
+			Creature->SightRadiusMultiplier = 6000.0f / FMath::Max(1.0f, Creature->SightRadiusCm());
+			Creature->SetAttackDamage(0.0f);
+
+			// AT MOST THE WAY AT 100 CM A SECOND, and five seconds more.
+			const int32 MostFrames = FMath::CeilToInt32((Way / 100.0 + 5.0) / StepSeconds);
+			int32 Frames = 0;
+			int32 OverTheDepth = 0;
+			double Apart = FVector::Dist2D(Creature->GetActorLocation(), Player->GetActorLocation());
+			const double ApartAtFirst = Apart;
+			for (; Frames < MostFrames && Apart > 500.0; ++Frames)
+			{
+				++GFrameCounter;
+				Setup.World->Tick(LEVELTICK_All, StepSeconds);
+				OverTheDepth += Setup.Floor->HasGroundUnder(Creature->GetActorLocation()) ? 0 : 1;
+				Apart = FVector::Dist2D(Creature->GetActorLocation(), Player->GetActorLocation());
+			}
+			Test.AddInfo(FString::Printf(TEXT("CHASE ROUND: %s, %.0f m apart, %.0f m round: %.0f m apart after %.1f s, %d frames over "
+										 "the depth"),
+									*Kind->GetName(), ApartAtFirst / 100.0, Way / 100.0, Apart / 100.0, Frames * StepSeconds,
+									OverTheDepth));
+			Test.TestTrue(TEXT("set-up: it began on the other side"), ApartAtFirst > 700.0);
+			Test.TestTrue(FString::Printf(TEXT("**%s came round to the player**"), *Kind->GetName()), Apart <= 500.0);
+			Test.TestEqual(FString::Printf(TEXT("**frames on which %s was over the depth**"), *Kind->GetName()), OverTheDepth, 0);
+		}
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTownChaseRoundTest,
 	"Cataclysm.VoidTown.CreaturesWalkRoundABreakToThePlayer",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/**
- * An Imp, a Brute and a Voidling, one after another, see the player across a break and walk round it to them by their own
- * brains. Each comes within five metres, and on no frame is it over the depth. Prints "TOWN CHASE".
- */
+/** An Imp, a Brute and a Voidling in a town: everything `TheyComeRound` asks. */
 bool FCataclysmTownChaseRoundTest::RunTest(const FString& Parameters)
+{
+	CataclysmTownNavTest::TheyComeRound(*this, ECataclysmFloorLayout::VoidTown,
+										{ACataclysmImpCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass(),
+										 ACataclysmVoidlingCharacter::StaticClass()});
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFieldWayRoundTest,
+	"Cataclysm.WarField.AWayLeadsRoundEveryTrenchAndNeverOverIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two fields, with the navigation mesh every creature walks by. From before a trench to the ground straight behind it there is
+ * a whole way at every place, at most 48 metres long, and no place on it is over the trench. Prints "FIELD WAYS".
+ */
+bool FCataclysmFieldWayRoundTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+	using namespace CataclysmTownNavTest;
+
+	int32 Breaks = 0;
+	int32 WithNoWay = 0;
+	int32 Off = 0;
+	double Longest = 0.0;
+	for (const int32 Seed : {1, 2})
+	{
+		FNavigableFloor Setup = Build(Seed, ECataclysmFloorLayout::WarField);
+		ON_SCOPE_EXIT { TearDown(Setup); };
+		if (!TestTrue(FString::Printf(TEXT("a navigable field was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+		{
+			return false;
+		}
+		for (const FBreak& One : BreaksOf(Setup.Floor->GetPlan()))
+		{
+			const double Way = WayBetween(Setup, One.Near, One.Far, Off);
+			++Breaks;
+			WithNoWay += Way < 0.0 ? 1 : 0;
+			Longest = FMath::Max(Longest, Way);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("FIELD WAYS: %d places before a trench, %d with no way round, the longest way %.0f m, %d places "
+								 "over a trench"),
+							Breaks, WithNoWay, Longest / 100.0, Off));
+	TestTrue(TEXT("set-up: at least fifty places were asked"), Breaks >= 50);
+	TestEqual(TEXT("**places with no way round the trench**"), WithNoWay, 0);
+	TestTrue(TEXT("**no way is longer than 48 m**"), Longest <= 4800.0);
+	TestEqual(TEXT("**places on those ways with no ground under them**"), Off, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFieldChaseRoundTest,
+	"Cataclysm.WarField.CreaturesThatStrikeWalkRoundATrenchToThePlayer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** A Legionary, a Shieldbearer and a Brute on a field: everything `TheyComeRound` asks, across a trench. */
+bool FCataclysmFieldChaseRoundTest::RunTest(const FString& Parameters)
+{
+	CataclysmTownNavTest::TheyComeRound(*this, ECataclysmFloorLayout::WarField,
+										{ACataclysmLegionaryCharacter::StaticClass(),
+										 ACataclysmShieldbearerCharacter::StaticClass(),
+										 ACataclysmBruteCharacter::StaticClass()});
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFieldShotsOverTest,
+	"Cataclysm.WarField.AnArcherShootsThePlayerAcrossATrenchAndStaysWhereItIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An Archer with its own brain, its own sight and a trench between it and the player, 8 metres away: within ten seconds its
+ * arrow hurts the player, and until then it has stayed on its own side. Prints "FIELD ARCHER".
+ */
+bool FCataclysmFieldShotsOverTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonNavTest;
 	using namespace CataclysmSteadyWalkTest;
 	using namespace CataclysmTownNavTest;
 
-	UClass* const Kinds[] = {ACataclysmImpCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass(),
-							 ACataclysmVoidlingCharacter::StaticClass()};
-	for (UClass* Kind : Kinds)
+	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::WarField);
+	ON_SCOPE_EXIT { TearDown(Setup); };
+	const TArray<FBreak> Breaks = Setup.IsReady() ? BreaksOf(Setup.Floor->GetPlan()) : TArray<FBreak>();
+	if (!TestTrue(FString::Printf(TEXT("set-up: a navigable field with a trench: %s"), *Setup.Trouble), Breaks.Num() > 0))
 	{
-		// THE SAME TOWN AND THE SAME BREAK FOR EACH, in a world of its own: the first break whose way round is 20 to 60 m.
-		FNavigableFloor Setup;
-		FBreak Chosen{FIntPoint(-1, -1), FIntPoint(-1, -1)};
-		double Way = -1.0;
-		for (int32 Seed = 1; Seed <= 20 && Way < 0.0; ++Seed)
-		{
-			TearDown(Setup);
-			Setup = Build(Seed, ECataclysmFloorLayout::VoidTown);
-			if (!Setup.IsReady())
-			{
-				break;
-			}
-			for (const FBreak& One : BreaksOf(Setup.Floor->GetPlan()))
-			{
-				int32 Off = 0;
-				const double Length = WayBetween(Setup, One.Near, One.Far, Off);
-				if (Length >= 2000.0 && Length <= 6000.0)
-				{
-					Chosen = One;
-					Way = Length;
-					break;
-				}
-			}
-		}
-		ON_SCOPE_EXIT { TearDown(Setup); };
-		if (!TestTrue(FString::Printf(TEXT("set-up: a town with a break one walks 20 to 60 m round: %s"), *Setup.Trouble),
-					  Way > 0.0))
-		{
-			return false;
-		}
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
-			ACataclysmPlayerCharacter::StaticClass(), Setup.Floor->WorldOfCell(Chosen.Far) + FVector(0.0, 0.0, 100.0),
-			FRotator::ZeroRotator, Params);
-		ACataclysmEnemyCharacter* Creature = Setup.World->SpawnActor<ACataclysmEnemyCharacter>(
-			Kind, Setup.Floor->WorldOfCell(Chosen.Near) + FVector(0.0, 0.0, 120.0), FRotator::ZeroRotator, Params);
-		if (!TestTrue(TEXT("set-up: a player who can be chased and a creature with its brain"),
-					  Player && Creature && Cast<ACataclysmEnemyController>(Creature->GetController())
-						  && MakeItAPlayerToChase(*Setup.World, *Player)))
-		{
-			return false;
-		}
-		// THROUGH THE MULTIPLIER, which every kind is asked through: an Imp's own ten metres are fixed, and `NoticeRadiusCm`
-		// never reaches it. The way round leads farther off than ten metres.
-		Creature->SightRadiusMultiplier = 6000.0f / FMath::Max(1.0f, Creature->SightRadiusCm());
-		Creature->SetAttackDamage(0.0f);
-
-		// AT MOST THE WAY AT 100 CM A SECOND, and five seconds more.
-		const int32 MostFrames = FMath::CeilToInt32((Way / 100.0 + 5.0) / StepSeconds);
-		int32 Frames = 0;
-		int32 OverTheDepth = 0;
-		double Apart = FVector::Dist2D(Creature->GetActorLocation(), Player->GetActorLocation());
-		const double ApartAtFirst = Apart;
-		for (; Frames < MostFrames && Apart > 500.0; ++Frames)
-		{
-			++GFrameCounter;
-			Setup.World->Tick(LEVELTICK_All, StepSeconds);
-			OverTheDepth += Setup.Floor->HasTownGroundUnder(Creature->GetActorLocation()) ? 0 : 1;
-			Apart = FVector::Dist2D(Creature->GetActorLocation(), Player->GetActorLocation());
-		}
-		AddInfo(FString::Printf(TEXT("TOWN CHASE: %s, %.0f m apart, %.0f m round: %.0f m apart after %.1f s, %d frames over "
-									 "the depth"),
-								*Kind->GetName(), ApartAtFirst / 100.0, Way / 100.0, Apart / 100.0, Frames * StepSeconds,
-								OverTheDepth));
-		TestTrue(TEXT("set-up: it began on the other side"), ApartAtFirst > 1100.0);
-		TestTrue(FString::Printf(TEXT("**%s came round to the player**"), *Kind->GetName()), Apart <= 500.0);
-		TestEqual(FString::Printf(TEXT("**frames on which %s was over the depth**"), *Kind->GetName()), OverTheDepth, 0);
+		return false;
 	}
+	const FBreak& Chosen = Breaks[Breaks.Num() / 2];
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+		ACataclysmPlayerCharacter::StaticClass(), Setup.Floor->WorldOfCell(Chosen.Far) + FVector(0.0, 0.0, 100.0),
+		FRotator::ZeroRotator, Params);
+	ACataclysmArcherCharacter* Archer = Setup.World->SpawnActor<ACataclysmArcherCharacter>(
+		ACataclysmArcherCharacter::StaticClass(), Setup.Floor->WorldOfCell(Chosen.Near) + FVector(0.0, 0.0, 100.0),
+		FRotator::ZeroRotator, Params);
+	if (!TestTrue(TEXT("set-up: a player who can be hurt and an Archer with its brain"),
+				  Player && Archer && Cast<ACataclysmEnemyController>(Archer->GetController())
+					  && MakeItAPlayerToChase(*Setup.World, *Player)))
+	{
+		return false;
+	}
+	Archer->SetAttackDamage(20.0f);
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	const float HealthWas = Player->GetAbilitySystemComponent()->GetNumericAttribute(Health);
+	const FCataclysmFloorPlan& Plan = Setup.Floor->GetPlan();
+	const int32 TrenchX = Chosen.Near.X + 1;
+	int32 OnTheOtherSide = 0;
+	int32 Frames = 0;
+	float HealthIs = HealthWas;
+	for (; Frames < FMath::CeilToInt32(10.0 / StepSeconds) && HealthIs >= HealthWas; ++Frames)
+	{
+		++GFrameCounter;
+		Setup.World->Tick(LEVELTICK_All, StepSeconds);
+		const FIntPoint Cell = Setup.Floor->CellOfWorld(Archer->GetActorLocation());
+		OnTheOtherSide += Cell.X >= TrenchX || !Plan.IsFloor(Cell) ? 1 : 0;
+		HealthIs = Player->GetAbilitySystemComponent()->GetNumericAttribute(Health);
+	}
+	AddInfo(FString::Printf(TEXT("FIELD ARCHER: from %s to %s over a trench: health %.1f, then %.1f after %.1f s"),
+							*Chosen.Near.ToString(), *Chosen.Far.ToString(), HealthWas, HealthIs, Frames * StepSeconds));
+	TestTrue(TEXT("set-up: the player has health"), HealthWas > 0.0f);
+	TestTrue(TEXT("set-up: the trench lies between them"),
+			 Chosen.Far.X == TrenchX + 1 && !Plan.IsFloor(FIntPoint(TrenchX, Chosen.Near.Y)));
+	TestTrue(TEXT("**its arrow crosses the trench and hurts the player**"), HealthIs < HealthWas);
+	TestEqual(TEXT("**frames on which it was in or past the trench**"), OnTheOtherSide, 0);
 	return true;
 }
 

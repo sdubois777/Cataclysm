@@ -2277,6 +2277,13 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 		FCataclysmTownMaker::Make(Town, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
 		return Town;
 	}
+	// AND WAR'S FIELD BY ITS OWN MAKER, whose size is the same on every seed.
+	if (Request.Layout == ECataclysmFloorLayout::WarField)
+	{
+		FCataclysmFloorPlan Field;
+		FCataclysmFieldMaker::Make(Field, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
+		return Field;
+	}
 
 	FCataclysmFloorPlan Plan;
 

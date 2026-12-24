@@ -775,6 +775,13 @@ bool FCataclysmFloorPlayVarietyTest::RunTest(const FString& Parameters)
 
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
+		// NOT WAR'S FIELD, which is one size, 160 by 104 metres, by the coordinating session's word of 2026-12-23, so its walk
+		// and its openness hardly change: 55 to 62 cells and 73 to 76% over these sixty floors. What does change is held by
+		// `Cataclysm.WarField.SixtyFloorsOfADungeonAreLaidOutDifferently`.
+		if (Layout == ECataclysmFloorLayout::WarField)
+		{
+			continue;
+		}
 		TArray<int32> Walks;
 		TArray<int32> OpenPercents;
 

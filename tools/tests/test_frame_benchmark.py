@@ -191,7 +191,10 @@ def test_a_change_of_weapon_in_the_fight_reaches_the_game(tmp_path: pathlib.Path
 
 
 def test_a_named_floor_reaches_the_game(tmp_path: pathlib.Path) -> None:
-    assert "-CataclysmBenchmarkFloor=town" in bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path, floor="town")
+    source = (REPO_ROOT / "game/Source/Cataclysm/Dungeon/CataclysmFrameBenchmark.cpp").read_text(encoding="utf-8")
+    for floor in ("town", "field"):
+        assert f"-CataclysmBenchmarkFloor={floor}" in bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path, floor=floor)
+        assert f'TEXT("{floor}")' in source
     assert not any("Floor" in word for word in bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path))
 
 

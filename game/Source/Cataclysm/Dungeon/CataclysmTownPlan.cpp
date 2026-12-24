@@ -4,6 +4,7 @@
 
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmPlanChecks.h"
 #include "Math/RandomStream.h"
 
 namespace
@@ -1467,50 +1468,7 @@ namespace
 		{
 			Open[Index] = IsOpenCell(Cells[Index]);
 		}
-		TArray<bool> Fits;
-		Fits.Init(false, Total);
-		for (int32 Index = 0; Index < Width * (Height - 1) - 1; ++Index)
-		{
-			Fits[Index] = Open[Index] && Open[Index + 1] && Open[Index + Width] && Open[Index + Width + 1];
-		}
-
-		// THE ARRIVAL MAY BELONG TO TWO PIECES that touch only in it: the larger is the town.
-		const int32 Arrival = IndexOf(Entrance.X, Entrance.Y);
-		const int32 Steps[4] = {1, -1, Width, -Width};
-		TArray<int32> Best;
-		for (const int32 Start : {Arrival, Arrival - 1, Arrival - Width, Arrival - Width - 1})
-		{
-			if (!Fits[Start])
-			{
-				continue;
-			}
-			TArray<int32> Found;
-			Found.Reserve(Total);
-			Fits[Start] = false;
-			Found.Add(Start);
-			for (int32 Read = 0; Read < Found.Num(); ++Read)
-			{
-				for (const int32 Step : Steps)
-				{
-					const int32 Next = Found[Read] + Step;
-					if (Fits[Next])
-					{
-						Fits[Next] = false;
-						Found.Add(Next);
-					}
-				}
-			}
-			if (Found.Num() > Best.Num())
-			{
-				Best = MoveTemp(Found);
-			}
-		}
-		TArray<bool> Stays;
-		Stays.Init(false, Total);
-		for (const int32 Index : Best)
-		{
-			Stays[Index] = Stays[Index + 1] = Stays[Index + Width] = Stays[Index + Width + 1] = true;
-		}
+		const TArray<bool> Stays = FCataclysmPlanChecks::ReachedTwoWide(Open, Width, Height, Entrance);
 		for (int32 Index = 0; Index < Total; ++Index)
 		{
 			if (Open[Index] && !Stays[Index])
