@@ -1,4 +1,4 @@
-"""The film of the Voidling's own body: how its pictures are joined, and that the body is not worn in play before it is judged."""
+"""The film of the Voidling's own body: how its pictures are joined, and that the body is worn in play."""
 from __future__ import annotations
 
 import pathlib
@@ -55,8 +55,8 @@ def test_two_takes_stand_side_by_side_in_one_picture(tmp_path: pathlib.Path, mon
     assert made[0].getpixel((10, 20)) == (255, 0, 0) and made[0].getpixel((118, 20)) == (0, 0, 255)
 
 
-def test_the_own_body_is_not_worn_in_play_until_the_owner_has_judged_it() -> None:
-    assert re.search(r'TEXT\("Cataclysm\.OwnBodies"\), 0,', VOIDLING)
+def test_the_own_body_is_worn_in_play() -> None:
+    assert re.search(r'TEXT\("Cataclysm\.OwnBodies"\), 1,', VOIDLING)
 
 
 def test_the_bodies_the_game_names_are_the_ones_the_import_makes() -> None:
