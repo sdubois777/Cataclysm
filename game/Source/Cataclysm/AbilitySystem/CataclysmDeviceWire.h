@@ -20,7 +20,7 @@ class UStaticMeshComponent;
  *
  * IT DOES NOTHING BUT SHOW ITSELF. Which enemies cross a wire is measured by
  * `UCataclysmAbilitySystemComponent::StepCatsCradle` against the devices' own places, never against this actor, so a
- * wire that failed to spawn changes nothing in play. No collision, no tick, no shadow.
+ * wire that failed to spawn changes nothing in play. No collision and no shadow, and a tick only between two devices.
  *
  * ONE ACTOR FOR EACH WIRE, held and re-stretched by the player's ability system component at its step, and taken down
  * there when its pair is no longer within reach, when a device is gone, or when the player no longer holds the option.
@@ -54,6 +54,10 @@ public:
 	/** Re-stretch this wire from `From` to `To`: its place, its turn and its length. */
 	void Span(const FVector& From, const FVector& To);
 
+	/** Hang between `From` and `To` from now on, and go with them in every frame: a gadget that follows moves in each. */
+	void HangBetween(const AActor* From, const AActor* To);
+	virtual void Tick(float DeltaSeconds) override;
+
 	/** How long the wire is drawn, in centimetres, along the floor and up. */
 	float GetLengthCm() const { return LengthCm; }
 
@@ -75,4 +79,6 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> Paint;
 
 	float LengthCm = 0.0f;
+
+	TWeakObjectPtr<const AActor> Ends[2];
 };

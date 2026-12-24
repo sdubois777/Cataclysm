@@ -10861,7 +10861,7 @@ int32 UCataclysmAbilitySystemComponent::StepCatsCradle()
 		}
 	}
 
-	// SEEN (ruled C2): one wire for each pair, re-stretched at this step; what is left over taken down.
+	// SEEN (ruled C2): one wire for each pair, which goes with its two devices; what is left over taken down.
 	DeviceWires.RemoveAll([](const TObjectPtr<ACataclysmDeviceWire>& Wire) { return !IsValid(Wire); });
 	while (DeviceWires.Num() > Pairs.Num())
 	{
@@ -10873,10 +10873,11 @@ int32 UCataclysmAbilitySystemComponent::StepCatsCradle()
 		const FVector To = Pairs[Index].Value->GetActorLocation();
 		if (DeviceWires.IsValidIndex(Index))
 		{
-			DeviceWires[Index]->Span(From, To);
+			DeviceWires[Index]->HangBetween(Pairs[Index].Key, Pairs[Index].Value);
 		}
 		else if (ACataclysmDeviceWire* Made = ACataclysmDeviceWire::Stretch(World, Player, From, To))
 		{
+			Made->HangBetween(Pairs[Index].Key, Pairs[Index].Value);
 			DeviceWires.Add(Made);
 		}
 	}

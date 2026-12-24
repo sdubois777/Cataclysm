@@ -1054,11 +1054,11 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 {
 	ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Character);
 
-	// CREEPING MINES FIRST, for a skill trap and a War trap alike (V5a, ruled CM1), so the trap's own check runs from
-	// where it has crept to. A War trap had no step before; this is its one.
+	// CREEPING MINES FIRST, for a skill trap and a War trap alike (V5a, ruled CM1). A War trap had no step before; this is
+	// its one. IT CHOOSES HERE AND CREEPS IN `Tick`, in every frame.
 	if (Gadget && Gadget->IsTrap() && !UCataclysmSkillEffects::IsDead(Gadget))
 	{
-		Gadget->CreepTowardNearestEnemy(DeviceStepSeconds);
+		Gadget->ChooseWhatToCreepTo();
 	}
 
 	// A SCRAP TRAP'S STEP, AND NOTHING OF A GADGET'S (V5b1): it is a trap now.
@@ -1097,9 +1097,9 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 	// AND ITS OWN READINGS: Overclock, the fall below a quarter, regeneration (the War trees' window 2, 2026-11-28).
 	Gadget->StepGadgetReadings(DeviceStepSeconds);
 
-	// WALKING ARSENAL (V5b3), BEFORE ANYTHING THE GADGET FIRES ON THIS STEP, so what it fires is fired from where it has
-	// walked to. Nothing for a gadget whose summoner holds no reach.
-	Gadget->WalkAfterSummoner(DeviceStepSeconds);
+	// WALKING ARSENAL (V5b3): whether it sets off after its summoner. It walks in `Tick`, in every frame. Nothing for a
+	// gadget whose summoner holds no reach.
+	Gadget->ChooseWhetherToFollow();
 
 	// NOTHING IS FIRED BY A MACHINE THAT STILL UNFOLDS: see `SecondsToRise`.
 	if (Gadget->IsStillRising())
@@ -2807,8 +2807,8 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	GadgetStep(Minion);
 
 	// AND A MINION THAT WALKS WALKS AT ITS SUMMONER'S PACE FROM ITS FIRST FRAME, and every frame after. Issue #2793.
-	// Only such a minion ticks: a deployable stays where it is put and has nothing to do per frame.
-	Minion->SetActorTickEnabled(!Minion->StaysWhereItIsPut());
+	// Only such a minion ticks, and a device on its way: a deployable stays where it is put and has nothing to do per frame.
+	Minion->TickWhileItMoves();
 	Minion->RefreshWalkSpeed();
 
 	// AND WHAT IT LOOKS LIKE, a machine turned as its summoner stands. No rule reads it.
@@ -2825,6 +2825,16 @@ void ACataclysmMinion::Tick(float DeltaSeconds)
 	AdvanceMinionCharge(DeltaSeconds);
 	// A WORN TRAP GOES WHERE ITS WEARER GOES, every frame, so it is drawn on the player and not a quarter second behind.
 	KeepOnItsWearer();
+	// AND A GADGET ON ITS WAY TO THE PLAYER, OR A TRAP ON ITS WAY TO AN ENEMY, which its step of a quarter of a second chose.
+	// Until 2026-12-24 that step moved it too, more than a metre at once, four times a second.
+	WalkAfterSummoner(DeltaSeconds);
+	CreepTowardNearestEnemy(DeltaSeconds);
+}
+
+void ACataclysmMinion::TickWhileItMoves()
+{
+	SetActorTickEnabled(!StaysWhereItIsPut() || IsWorn() || bWalkingToRingPlace || CreepsTo.IsValid()
+						|| CreepsToGround.IsSet());
 }
 
 void ACataclysmMinion::WearOn(AActor* Wearer, float RearmSeconds)
@@ -5429,10 +5439,21 @@ int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target, const FCataclysmVoll
 	return Fired;
 }
 
+void ACataclysmMinion::ChooseWhetherToFollow()
+{
+	// IT SETS OFF ONLY WHEN IT IS BEYOND THE REACH, as it always did, so a gadget the player put down within it stays
+	// where it was put while the player stands. 2026-12-03, accepted by the coordinating session (A).
+	const AActor* const Player = Summoner.Get();
+	bWalkingToRingPlace = FollowsItsSummoner() && !IsActorBeingDestroyed()
+		&& (bWalkingToRingPlace
+			|| FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) > GadgetFollowWithinCmFor(Player));
+	TickWhileItMoves();
+}
+
 bool ACataclysmMinion::WalkAfterSummoner(float Seconds)
 {
-	if (!FollowsItsSummoner() || IsActorBeingDestroyed() || Seconds <= 0.0f || UCataclysmSkillEffects::IsDead(this)
-		|| UCataclysmSkillEffects::CannotAct(this))
+	if (!bWalkingToRingPlace || !FollowsItsSummoner() || IsActorBeingDestroyed() || Seconds <= 0.0f
+		|| UCataclysmSkillEffects::IsDead(this) || UCataclysmSkillEffects::CannotAct(this))
 	{
 		return false;
 	}
@@ -5451,18 +5472,7 @@ bool ACataclysmMinion::WalkAfterSummoner(float Seconds)
 	}
 	const FVector Here = GetActorLocation();
 
-	// IT SETS OFF ONLY WHEN IT IS BEYOND THE REACH, as it always did, so a gadget the player put down within it stays
-	// where it was put while the player stands. 2026-12-03, accepted by the coordinating session (A).
-	if (!bWalkingToRingPlace)
-	{
-		if (FVector::Dist2D(Player->GetActorLocation(), Here) <= Within)
-		{
-			return false;
-		}
-		bWalkingToRingPlace = true;
-	}
-
-	// AND IT WALKS TO ITS OWN PLACE ON THE RING, NOT STRAIGHT AT THE PLAYER. Straight at the player, every follower ended
+	// IT WALKS TO ITS OWN PLACE ON THE RING, NOT STRAIGHT AT THE PLAYER. Straight at the player, every follower ended
 	// at one point behind it, and a Cat's Cradle wire between two of them had next to no length to cross.
 	const FVector Toward = GadgetRingPlaceFor(Player, Within) - Here;
 	const float Left = Toward.Size2D();
@@ -5472,11 +5482,11 @@ bool ACataclysmMinion::WalkAfterSummoner(float Seconds)
 		return false;
 	}
 	const float Step = FMath::Min(Speed * Seconds, Left);
-	SetActorLocation(Here + Toward.GetSafeNormal2D() * Step, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorLocation(Here + Toward.GetSafeNormal2D() * Step);
 
 	// AND STOOD ON THE FLOOR UNDER IT, searched for from the player's height: across the flat alone, a gadget kept the
 	// height it was placed at, and following the player up a step or a slope left it inside the higher ground.
-	StandGadgetOnTheFloor(this, Player->GetActorLocation().Z);
+	StandGadgetOnTheFloor(this, Player->GetActorLocation().Z, /*bWalking=*/true);
 	if (Left - Step <= GadgetRingArriveWithinCm)
 	{
 		bWalkingToRingPlace = false;
@@ -5538,7 +5548,7 @@ FVector ACataclysmMinion::GadgetRingPlaceFor(const AActor* Player, float CapCm) 
 	return Place;
 }
 
-bool ACataclysmMinion::StandGadgetOnTheFloor(ACataclysmMinion* Gadget, float SearchFromZ)
+bool ACataclysmMinion::StandGadgetOnTheFloor(ACataclysmMinion* Gadget, float SearchFromZ, bool bWalking)
 {
 	if (!IsValid(Gadget) || !Gadget->IsGadget() || !Gadget->GetCapsuleComponent())
 	{
@@ -5557,29 +5567,34 @@ bool ACataclysmMinion::StandGadgetOnTheFloor(ACataclysmMinion* Gadget, float Sea
 		return false;
 	}
 	At.Z = StandingZ;
-	Gadget->SetActorLocation(At, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	Gadget->SetActorLocation(At, /*bSweep=*/false, nullptr, bWalking ? ETeleportType::None : ETeleportType::TeleportPhysics);
 	return true;
 }
 
-bool ACataclysmMinion::CreepTowardNearestEnemy(float Seconds)
+void ACataclysmMinion::ChooseWhatToCreepTo()
 {
-	if (!IsTrap() || IsActorBeingDestroyed() || Seconds <= 0.0f || (IsSkillTrap() && !bSkillTrapArmed))
+	CreepsTo.Reset();
+	CreepsToGround.Reset();
+	// WHATEVER IS CHOSEN BELOW, it ticks for as long as there is something to creep to.
+	ON_SCOPE_EXIT { TickWhileItMoves(); };
+	// A WORN TRAP GOES WHERE ITS WEARER GOES and nowhere else.
+	if (!IsTrap() || IsWorn() || IsActorBeingDestroyed() || (IsSkillTrap() && !bSkillTrapArmed))
 	{
-		return false;
+		return;
 	}
 	AActor* const Player = Summoner.Get();
-	const float Speed = TrapCreepCmPerSecondFor(Player);
+	CreepCmPerSecond = TrapCreepCmPerSecondFor(Player);
 	const float Reach = TrapCreepReachCmFor(Player);
-	if (Speed <= 0.0f || Reach <= 0.0f)
+	if (CreepCmPerSecond <= 0.0f || Reach <= 0.0f)
 	{
-		return false;
+		return;
 	}
 	// NOT WHILE AN ENEMY IS ALREADY WITHIN ITS TRIGGER RADIUS: then it goes off rather than moves.
 	const float Trigger =
 		IsSkillTrap() ? SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()) : ReachCm;
 	if (!(IsSkillTrap() ? HostilesThatWouldSetItOff(Trigger) : HostilesWithin(Trigger)).IsEmpty())
 	{
-		return false;
+		return;
 	}
 	const TArray<AActor*> Near = HostilesWithin(Reach);
 	if (Near.IsEmpty())
@@ -5589,20 +5604,29 @@ bool ACataclysmMinion::CreepTowardNearestEnemy(float Seconds)
 		const FVector Ground = UCataclysmMovement::NearestGround(GetWorld(), Stopped, 0.0f);
 		if (!Ground.Equals(Stopped, 0.1))
 		{
-			SetActorLocation(Ground, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
-			return true;
+			CreepsToGround = Ground;
 		}
+		return;
+	}
+	CreepsTo = Near[0];
+}
+
+bool ACataclysmMinion::CreepTowardNearestEnemy(float Seconds)
+{
+	const AActor* const Enemy = CreepsTo.Get();
+	if ((!Enemy && !CreepsToGround.IsSet()) || Seconds <= 0.0f || IsWorn() || IsActorBeingDestroyed()
+		|| UCataclysmSkillEffects::IsDead(this))
+	{
 		return false;
 	}
 	const FVector Here = GetActorLocation();
-	const FVector Toward = Near[0]->GetActorLocation() - Here;
-	const float Distance = Toward.Size2D();
-	const float Step = FMath::Min(Speed * Seconds, Distance);
+	const FVector Toward = (Enemy ? Enemy->GetActorLocation() : CreepsToGround.GetValue()) - Here;
+	const float Step = FMath::Min(CreepCmPerSecond * Seconds, static_cast<float>(Toward.Size2D()));
 	if (Step <= 0.0f)
 	{
 		return false;
 	}
-	SetActorLocation(Here + Toward.GetSafeNormal2D() * Step, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorLocation(Here + Toward.GetSafeNormal2D() * Step);
 	return true;
 }
 

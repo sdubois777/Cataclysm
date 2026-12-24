@@ -2,6 +2,20 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — A gadget that follows the player and a trap that creeps move in every frame
+
+**SAID FIRST.** Nobody has played it. How far, how fast and to where they go is unchanged; only the drawing of the way is.
+
+Walking Arsenal moved a gadget almost two metres at once, four times a second, and Creeping Mines moved a trap 75 cm at once. This changes the ruling CM2 of
+2026-11-25, "moved in steps", which was marked as a point for play-testing. Now the step of a quarter of a second only chooses: whether a gadget sets off,
+and which enemy a trap goes to. Between two steps the gadget or the trap moves in every frame, and it ticks only while it has somewhere to go. A wire of
+Cat's Cradle goes with its two devices in every frame.
+
+**What follows.** A trap's own check for an enemy runs before that quarter of a second's way and no longer after it, so it can go off up to a quarter of a
+second later than before. A trap over a town's depth with no enemy left creeps back to the ground at its own speed; until now it was put there at once.
+
+---
+
 ## 2026-12-24 — The Two-Handed Crossbow is drawn at 1.40 of its mesh, from 1.75
 
 **SAID FIRST.** Judged from pictures; nobody has played it. **Chosen by the coordinating session**, not by the owner, who had been told that it chooses.

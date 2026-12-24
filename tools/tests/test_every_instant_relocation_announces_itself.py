@@ -258,12 +258,8 @@ TELEPORT_AGAIN_AND_AGAIN = {
         "its material is translucent and writes no movement, so the renderer is told nothing either way",
     "ACataclysmMinion::KeepOnItsWearer":
         "the model of a worn trap hangs on the player's own hips and moves with them",
-    "ACataclysmMinion::WalkAfterSummoner":
-        "a step every quarter of a second, more than a metre at a time: in the picture each step is a jump",
     "ACataclysmMinion::StandGadgetOnTheFloor":
-        "once when a gadget is placed, and at each of the steps above",
-    "ACataclysmMinion::CreepTowardNearestEnemy":
-        "a step every quarter of a second, as above, and once back to the nearest ground",
+        "once when a gadget is placed; with bWalking, which is every frame of a following gadget's walk, it does not",
     "UCataclysmMovementSkill::FollowTheHost":
         "the character is hidden for the whole stay inside an enemy",
 }
@@ -271,6 +267,8 @@ TELEPORT_AGAIN_AND_AGAIN = {
 #: The steps of movements that go on over several frames. NONE OF THEM TELEPORTS.
 STEPS = (
     ("AbilitySystem/CataclysmMinion.cpp", "void ACataclysmMinion::StepMinionCharge("),
+    ("AbilitySystem/CataclysmMinion.cpp", "bool ACataclysmMinion::WalkAfterSummoner("),
+    ("AbilitySystem/CataclysmMinion.cpp", "bool ACataclysmMinion::CreepTowardNearestEnemy("),
     ("AbilitySystem/CataclysmMovement.cpp", "bool UCataclysmMovement::MoveWithoutSticking("),
     ("AbilitySystem/CataclysmProjectile.cpp", "void ACataclysmProjectile::CarryBy("),
     ("AbilitySystem/CataclysmSkillEffects.cpp", "bool UCataclysmSkillEffects::MoveSteadily("),
@@ -324,6 +322,14 @@ def test_a_step_of_a_movement_is_not_a_teleport(relative, signature):
     assert not TELEPORT.search(body), (
         f"{signature} runs in every frame of a movement and teleports: the renderer is told in each frame that nothing "
         "moved, and the body is drawn grainy and without motion blur")
+
+
+def test_a_following_gadget_is_stood_on_the_floor_without_a_teleport():
+    code = without_comments((SOURCE / "AbilitySystem" / "CataclysmMinion.cpp").read_text(encoding="utf-8"))
+    assert re.search(r"StandGadgetOnTheFloor\(this, Player->GetActorLocation\(\)\.Z,\s*true\);",
+                     body_of(code, "bool ACataclysmMinion::WalkAfterSummoner("))
+    assert "bWalking ? ETeleportType::None : ETeleportType::TeleportPhysics" in body_of(
+        code, "bool ACataclysmMinion::StandGadgetOnTheFloor(")
 
 
 def test_no_function_is_both_a_step_and_a_jump():
