@@ -357,10 +357,10 @@ bool FCataclysmLooksSummonTest::RunTest(const FString&)
 	CataclysmTestWorld::RunClock(World, 1.5f);
 	TestEqual(TEXT("**at the blow both guards rise**"), Skill->LivingMinionCount(), 2);
 	TestEqual(TEXT("the gesture, once"), AskedAt(Answer, EMoment::Cast).Num(), 1);
-	TestEqual(TEXT("each guard's arrival"), AskedAt(Answer, EMoment::Rises).Num(), 2);
+	TestEqual(TEXT("each guard's arrival"), EffectsOf(AskedAt(Answer, EMoment::Rises)).Num(), 2);
 	TestEqual(TEXT("and what each wears while it stands"), AskedAt(Answer, EMoment::Stands).Num(), 2);
-	TestEqual(TEXT("the enemy struck"), AskedAt(Answer, EMoment::Hit).Num(), 1);
-	const TArray<FCataclysmSkillVisuals::FAsked> Ring = AskedAt(Answer, EMoment::Arrive);
+	TestEqual(TEXT("the enemy struck"), EffectsOf(AskedAt(Answer, EMoment::Hit)).Num(), 1);
+	const TArray<FCataclysmSkillVisuals::FAsked> Ring = EffectsOf(AskedAt(Answer, EMoment::Arrive));
 	if (TestEqual(TEXT("the ring, once"), Ring.Num(), 1))
 	{
 		TestEqual(TEXT("as wide as it strikes"), Ring[0].DrawnCm, Skill->ScaledRadiusCm(), 0.1f);
@@ -496,14 +496,14 @@ bool FCataclysmLooksCurseTest::RunTest(const FString&)
 	}
 	CataclysmTestWorld::RunClock(World, 1.5f);
 	TestEqual(TEXT("the gesture, once"), AskedAt(Answer, EMoment::Cast).Num(), 1);
-	TArray<FCataclysmSkillVisuals::FAsked> On = AskedAt(Answer, EMoment::Cursed);
+	TArray<FCataclysmSkillVisuals::FAsked> On = EffectsOf(AskedAt(Answer, EMoment::Cursed));
 	if (!TestEqual(TEXT("**the curse on the one enemy it takes**"), On.Num(), 1))
 	{
 		return false;
 	}
 	TestTrue(TEXT("the first"), FVector::Dist2D(On[0].At, First->GetActorLocation()) < 1.0);
 	TestTrue(TEXT("set-up: it passes on"), UCataclysmCurseSpread::SpreadFromDying(First) > 0);
-	On = AskedAt(Answer, EMoment::Cursed);
+	On = EffectsOf(AskedAt(Answer, EMoment::Cursed));
 	if (TestEqual(TEXT("**and on the one it passes to**"), On.Num(), 2))
 	{
 		TestTrue(TEXT("the second"), FVector::Dist2D(On[1].At, Second->GetActorLocation()) < 1.0);
@@ -599,7 +599,7 @@ namespace CataclysmSkillLooksShapesTest
 
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksOtherTest, "Cataclysm.SkillLooksShapes.ALookMadeOfModelsIsShownAndEndedAsAnEffectIs")
 
-/** Death Warrant with a sign and no row at all: it counts as the skill's own look, is loaded ahead, is worn once and ends with the curse. */
+/** Death Warrant with a sign and no effect of its own at its curse: it counts as the skill's own look, is loaded ahead, is worn once and ends with the curse. */
 bool FCataclysmLooksOtherTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillLooksShapesTest;

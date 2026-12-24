@@ -261,7 +261,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 
 			// WHERE IT STRIKES: a strike from its user, ahead of it; a movement round where it comes down, to the side of its way.
 			const FVector Aim(6.0f * M, 0.0f, 0.0f);
-			const bool bReturns = Row == FName(TEXT("Demonic_Dagger_Special"));
+			// ECHO AND GRAVE RETURN leave a mark first and strike round it at the second use.
+			const bool bReturns = bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Recall;
 			// FOUL WAKE SLIPS AWAY FROM THE AIM and strikes round where it was, where its ground burns too.
 			const FVector Middle = bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
 			const FVector Out = bStrike ? FVector::ForwardVector : FVector::RightVector;
