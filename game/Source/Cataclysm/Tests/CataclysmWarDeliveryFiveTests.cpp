@@ -825,6 +825,18 @@ bool FCataclysmWarDeliveryFiveBentWallBodyTest::RunTest(const FString&)
 			TestTrue(TEXT("it stands where the caster stood"), FVector::Dist2D(Shown->GetStand()->GetComponentLocation(), User->GetActorLocation()) < 1.0);
 			TestTrue(TEXT("facing what the wall faces"), Shown->GetStand()->GetForwardVector().Equals(Wall->ShelterFront, 0.01));
 		}
+		// AND A BLOW LANDED WHILE IT STANDS RAISES NO OTHER.
+		ACataclysmEnemyCharacter* const Struck = UserAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+		if (TestNotNull(TEXT("set-up: somebody to strike"), Struck))
+		{
+			Skill->NoteBlowLanded(Struck, Struck->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
+		}
+		int32 Walls = 0;
+		for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
+		{
+			++Walls;
+		}
+		TestEqual(TEXT("**A BLOW RAISES NO SECOND WALL**"), Walls, 1);
 	}
 	return true;
 }

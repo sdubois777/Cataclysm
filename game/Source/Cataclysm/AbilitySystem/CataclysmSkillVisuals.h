@@ -364,6 +364,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** Whether one of a skill's looks of a moment is drawn as long as the way from where it begins to where it goes. */
 	static bool IsALine(FName SkillRow, ECataclysmVisualMoment Moment);
 
+	/** Whether one of a skill's looks of a moment is drawn as wide as the skill strikes, so that it shows more than one spot. */
+	static bool IsAsWideAsItStrikes(FName SkillRow, ECataclysmVisualMoment Moment);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 

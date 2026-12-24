@@ -169,6 +169,9 @@ public:
 	/** The cells it has yet to roll over. For obstacles a rule puts on the floor. */
 	TSet<FIntPoint> CellsStillToRoll() const;
 
+	/** How near `Where` comes to the way it has yet to roll; the largest float when it goes nowhere. For solid things. */
+	float NearestToItsWayCm(const FVector& Where) const;
+
 	/** Where it is, on the ground: what the floor map marks. */
 	FVector GroundPlace() const { return Ground; }
 
@@ -176,6 +179,9 @@ public:
 	const UCataclysmSupplyWagonLook* Drawn() const { return Look; }
 
 private:
+	/** Whether it rolls, or will again: not in an arena, nor once it is delivered or destroyed. */
+	bool HasAWayToGo() const;
+
 	/** How far it may roll now: to the end of its way, or to where it waits for the boss. */
 	float StopsAtCm() const;
 

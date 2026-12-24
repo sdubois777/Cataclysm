@@ -1782,54 +1782,46 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesFirstBlow,
 /**
  * RULED 2026-12-23: what the player summons strikes or shoots for the first time when it has finished rising or unfolding, and
  * its time begins then. Two Barrow Guards, one made for 8 seconds and one that stands until it is destroyed, and a Ballista for
- * 8 seconds, each with an enemy in reach. CONTROLS: an Imp, which does not rise, strikes at once; a rule cannot order a blow of
+ * 8 seconds, each with the enemy in reach. CONTROLS: an Imp, which does not rise, strikes at once; a rule cannot order a blow of
  * one that rises, and can when it stands.
  */
 bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 {
 	using namespace CataclysmMinionBodiesTest;
 	const FBodiesWorld Here;
-	struct FSummon
+	// ONE ENEMY FOR ALL FOUR, and each in reach of it: a minion fights the enemy nearest to its PLAYER, so with an enemy each the
+	// two furthest from the player walk to another's instead of striking.
+	ACataclysmEnemyCharacter* const Enemy = Here.Enemy(FVector(5.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
 	{
-		ACataclysmMinion* Made = nullptr;
-		ACataclysmEnemyCharacter* Enemy = nullptr;
+		return false;
+	}
+	StopBrain(*Enemy);
+	const auto Summon = [&Here](const TCHAR* Type, float AheadMetres, float AcrossMetres)
+	{
+		return ACataclysmMinion::Spawn(Here.Player, FVector(AheadMetres * M, AcrossMetres * M, 0.0f), /*Lifetime=*/8.0f, /*bBurns=*/false, Type);
 	};
-	const auto Summon = [&Here](const TCHAR* Type, float AcrossMetres)
+	ACataclysmMinion* const Limited = Summon(TEXT("BarrowGuard"), 5.0f, -1.2f);
+	ACataclysmMinion* const Standing = Summon(TEXT("BarrowGuard"), 5.0f, 1.2f);
+	ACataclysmMinion* const Machine = Summon(TEXT("Ballista"), 5.0f, 6.0f);
+	ACataclysmMinion* const Imp = Summon(TEXT("Imp"), 6.2f, 0.0f);
+	if (!TestTrue(TEXT("set-up: all four"), Limited && Standing && Machine && Imp))
 	{
-		const FVector Where(5.0f * M, AcrossMetres * M, 0.0f);
-		FSummon Pair;
-		Pair.Made = ACataclysmMinion::Spawn(Here.Player, Where, /*Lifetime=*/8.0f, /*bBurns=*/false, Type);
-		Pair.Enemy = Here.Enemy(Where + FVector(1.2f * M, 0.0f, 0.0f));
-		if (Pair.Enemy)
-		{
-			StopBrain(*Pair.Enemy);
-		}
-		return Pair;
-	};
-	const FSummon Limited = Summon(TEXT("BarrowGuard"), -60.0f);
-	const FSummon Standing = Summon(TEXT("BarrowGuard"), -30.0f);
-	const FSummon Machine = Summon(TEXT("Ballista"), 30.0f);
-	const FSummon Imp = Summon(TEXT("Imp"), 60.0f);
-	for (const FSummon& Each : {Limited, Standing, Machine, Imp})
-	{
-		if (!TestTrue(TEXT("set-up: a summon and its enemy"), Each.Made && Each.Enemy))
-		{
-			return false;
-		}
+		return false;
 	}
 	// AS EVERY SKILL MAKES ONE THAT STANDS.
-	Standing.Made->SetLifeSpan(0.0f);
-	const auto Struck = [](const FSummon& Each) { return Each.Made->AttacksMade > 0 || !Each.Made->BoltsOfTheLastShot.IsEmpty(); };
+	Standing->SetLifeSpan(0.0f);
+	const auto Struck = [](const ACataclysmMinion* Each) { return Each->AttacksMade > 0 || !Each->BoltsOfTheLastShot.IsEmpty(); };
 
 	const float GuardRises = ACataclysmMinion::SecondsToRise(TEXT("BarrowGuard"));
 	const float BallistaUnfolds = ACataclysmMinion::SecondsToRise(TEXT("Ballista"));
 	TestTrue(TEXT("set-up: both take their time"), GuardRises > 0.6f && BallistaUnfolds > 0.3f && BallistaUnfolds < GuardRises);
-	TestEqual(TEXT("**THE GUARD LIVES LONGER BY WHAT IT NEEDS TO RISE**"), Limited.Made->GetLifeSpan(), 8.0f + GuardRises, 0.001f);
-	TestEqual(TEXT("**AND THE BALLISTA BY WHAT IT NEEDS TO UNFOLD**"), Machine.Made->GetLifeSpan(), 8.0f + BallistaUnfolds, 0.001f);
-	TestEqual(TEXT("CONTROL: the Imp has its 8 seconds"), Imp.Made->GetLifeSpan(), 8.0f, 0.001f);
-	TestEqual(TEXT("what a second life would give is the 8 seconds alone"), Limited.Made->GrantedLifetimeSeconds, 8.0f, 0.001f);
-	TestFalse(TEXT("no rule can order a blow of one that rises"), Limited.Made->AnswerWithItsOwnBlow(Limited.Enemy, 1.0f));
-	TestFalse(TEXT("and an unfolding machine is none that can fire"), Machine.Made->CanFireAShotAt(Machine.Enemy));
+	TestEqual(TEXT("**THE GUARD LIVES LONGER BY WHAT IT NEEDS TO RISE**"), Limited->GetLifeSpan(), 8.0f + GuardRises, 0.001f);
+	TestEqual(TEXT("**AND THE BALLISTA BY WHAT IT NEEDS TO UNFOLD**"), Machine->GetLifeSpan(), 8.0f + BallistaUnfolds, 0.001f);
+	TestEqual(TEXT("CONTROL: the Imp has its 8 seconds"), Imp->GetLifeSpan(), 8.0f, 0.001f);
+	TestEqual(TEXT("what a second life would give is the 8 seconds alone"), Limited->GrantedLifetimeSeconds, 8.0f, 0.001f);
+	TestFalse(TEXT("no rule can order a blow of one that rises"), Limited->AnswerWithItsOwnBlow(Enemy, 1.0f));
+	TestFalse(TEXT("and an unfolding machine is none that can fire"), Machine->CanFireAShotAt(Enemy));
 
 	Here.Run(0.35f);
 	TestTrue(TEXT("CONTROL: the Imp has struck"), Struck(Imp));
@@ -1841,26 +1833,26 @@ bool FCataclysmBodiesFirstBlow::RunTest(const FString&)
 	Here.Run(0.45f);
 	TestTrue(TEXT("**THE GUARD STRIKES WHEN IT IS UP**"), Struck(Limited));
 	TestTrue(TEXT("**AND SO DOES THE OTHER**"), Struck(Standing));
-	TestTrue(TEXT("a rule can order it now"), Limited.Made->AnswerWithItsOwnBlow(Limited.Enemy, 1.0f));
-	TestEqual(TEXT("the one that stands for good still does"), Standing.Made->GetLifeSpan(), 0.0f, 0.001f);
+	TestTrue(TEXT("a rule can order it now"), Limited->AnswerWithItsOwnBlow(Enemy, 1.0f));
+	TestEqual(TEXT("the one that stands for good still does"), Standing->GetLifeSpan(), 0.0f, 0.001f);
 
 	// A RULE'S HUSK IS UP SOONER, and its life is longer by that alone.
-	const FSummon Husk = Summon(TEXT("Husk"), 90.0f);
-	if (!TestNotNull(TEXT("set-up: a husk"), Husk.Made))
+	ACataclysmMinion* const Husk = Summon(TEXT("Husk"), 5.0f, 12.0f);
+	if (!TestNotNull(TEXT("set-up: a husk"), Husk))
 	{
 		return false;
 	}
-	Husk.Made->HasRisen();
+	Husk->HasRisen();
 	const float Raised = ACataclysmMinion::SecondsToRise(TEXT("Husk"), /*bRaisedByARule=*/true);
 	TestTrue(TEXT("set-up: sooner than one a skill raises"), Raised > 0.0f && Raised < ACataclysmMinion::SecondsToRise(TEXT("Husk")));
-	TestEqual(TEXT("**A RULE'S HUSK LIVES LONGER BY ITS SHORTER RISE**"), Husk.Made->GetLifeSpan(), 8.0f + Raised, 0.001f);
-	TestEqual(TEXT("**AND ACTS WHEN THAT IS OVER**"), Husk.Made->ActsFromSeconds() - static_cast<float>(Here.World->GetTimeSeconds()), Raised, 0.001f);
+	TestEqual(TEXT("**A RULE'S HUSK LIVES LONGER BY ITS SHORTER RISE**"), Husk->GetLifeSpan(), 8.0f + Raised, 0.001f);
+	TestEqual(TEXT("**AND ACTS WHEN THAT IS OVER**"), Husk->ActsFromSeconds() - static_cast<float>(Here.World->GetTimeSeconds()), Raised, 0.001f);
 
 	// ONE SENT TO CHARGE AS IT RISES IS UP AT ONCE, as Barrow Guard's enchantment says.
-	const FSummon Charges = Summon(TEXT("BarrowGuard"), 120.0f);
-	Charges.Made->BeginMinionCharge(Charges.Made->GetActorLocation() + FVector(5.0f * M, 0.0f, 0.0f), 800.0f,
+	ACataclysmMinion* const Charges = Summon(TEXT("BarrowGuard"), 5.0f, -12.0f);
+	Charges->BeginMinionCharge(Charges->GetActorLocation() + FVector(5.0f * M, 0.0f, 0.0f), 800.0f,
 									ECataclysmMinionChargeLays::TheSummonsEffects, /*bThroughBodies=*/true);
-	TestFalse(TEXT("**A GUARD THAT CHARGES AS IT RISES IS UP**"), Charges.Made->IsStillRising());
+	TestFalse(TEXT("**A GUARD THAT CHARGES AS IT RISES IS UP**"), Charges->IsStillRising());
 	return true;
 }
 

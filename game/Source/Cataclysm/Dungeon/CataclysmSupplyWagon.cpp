@@ -224,10 +224,19 @@ float ACataclysmSupplyWagon::HealthShare() const
 		: 0.0f;
 }
 
+bool ACataclysmSupplyWagon::HasAWayToGo() const
+{
+	return !bAside && State != ECataclysmWagonState::Delivered && State != ECataclysmWagonState::Destroyed;
+}
+
 TSet<FIntPoint> ACataclysmSupplyWagon::CellsStillToRoll() const
 {
-	return bAside || State == ECataclysmWagonState::Delivered || State == ECataclysmWagonState::Destroyed
-		? TSet<FIntPoint>() : Way.CellsBetween(Along, Way.LengthCm());
+	return HasAWayToGo() ? Way.CellsBetween(Along, Way.LengthCm()) : TSet<FIntPoint>();
+}
+
+float ACataclysmSupplyWagon::NearestToItsWayCm(const FVector& Where) const
+{
+	return HasAWayToGo() ? Way.NearestCm(Where, Along) : TNumericLimits<float>::Max();
 }
 
 float ACataclysmSupplyWagon::StopsAtCm() const
