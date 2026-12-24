@@ -2,6 +2,7 @@
 
 #include "Empire/CataclysmDungeonModifier.h"
 #include "Empire/CataclysmSeedMix.h"
+#include "Empire/CataclysmSurge.h"
 
 #include "HAL/IConsoleManager.h"
 
@@ -146,14 +147,8 @@ const TArray<FName>& UCataclysmDungeonModifierRules::RowsThatNeedHalls()
 	return Rows;
 }
 
-const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeonPlace Place,
-															 ECataclysmDungeonSubType SubType)
+const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeonPlace Place)
 {
-	// ITS WAVES ARE FOUGHT IN ONE ROOM, whatever its place (`FCataclysmDungeonFloorRules::LayoutFor`).
-	if (SubType == ECataclysmDungeonSubType::Horde)
-	{
-		return RowsThatNeedHalls();
-	}
 	static const TArray<FName> None;
 	static const TArray<FName> Field = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Chaos_Fragmented_Reality")),
 										 FName(TEXT("Death_Soul_Chains")), FName(TEXT("Chaos_The_Labrynth")) };
@@ -167,6 +162,16 @@ const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeon
 		break;
 	}
 	return None;
+}
+
+const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(const FCataclysmDungeon& Dungeon)
+{
+	// THE TWO KINDS WHOSE FLOORS ARE ARENAS (`FCataclysmDungeonFloorRules::LayoutFor`).
+	if (Dungeon.SubType == ECataclysmDungeonSubType::Horde || Dungeon.Type == ECataclysmDungeonType::Cataclysm)
+	{
+		return RowsThatNeedHalls();
+	}
+	return LeftOutOf(Dungeon.Place);
 }
 
 TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::PoolWithout(

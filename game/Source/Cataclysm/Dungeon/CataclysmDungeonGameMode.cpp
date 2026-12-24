@@ -1931,7 +1931,8 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	// the dungeon: the two differ whenever several Cataclysms are active.
 	Dungeon.ArenaCataclysm = Dungeon.bCataclysmArenas ? CataclysmTheBossBelongsTo() : ECataclysmType::None;
 	// AND ON A CARVED DUNGEON THAT IS NOT MADE OF HALLS no rule draws a floor a row that needs them: it would do nothing
-	// there and still be named and paid for. 2026-12-23. A town's and a field's pools were narrowed when they were filled.
+	// there and still be named and paid for. 2026-12-23. A town's, a field's and a
+	// Cataclysm dungeon's pools were narrowed when they were filled.
 	const ECataclysmFloorLayout Carved = FCataclysmDungeonFloorRules::LayoutFor(Dungeon, 1);
 	if (BoundDungeon() != nullptr
 		&& (Carved == ECataclysmFloorLayout::Caverns || Carved == ECataclysmFloorLayout::Arena))
@@ -21151,7 +21152,7 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 	}
 
 	// NOR A ROW THAT DOES NOTHING ON THIS DUNGEON'S FLOORS, whichever rule draws it for a floor. 2026-12-23.
-	const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::LeftOutOf(Dungeon.Place, Dungeon.SubType);
+	const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::LeftOutOf(Dungeon);
 	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolWithout(DungeonModifierPool, LeftOut);
 	DungeonEveryBuiltModifier = UCataclysmDungeonModifierRules::PoolWithout(DungeonEveryBuiltModifier, LeftOut);
 }

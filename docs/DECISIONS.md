@@ -14,8 +14,8 @@ it". So the place is decided first, and the modifiers are drawn out of those tha
   Siege Lines. On the field: the same without Siege Lines. It holds for a dungeon's own modifiers, for a Volatile dungeon's new ones on each floor and for the one
   Reality Twister adds. All five stay in the game: carved dungeons have them. Warzone Control Points is drawn everywhere, because only its shortcut is missing.
 - **In caverns too**, for the rows a rule draws for one floor. A dungeon that carries one of the five itself is made of halls, as before.
-- **A Horde dungeon carries none of the five either**, whatever its place (ruled 2026-12-24): its floors are one arena and not halls. The simulation leaves out the
-  same five, so both draw from the same rows.
+- **A Horde dungeon and a Cataclysm dungeon carry none of the five either**, whatever their place (ruled 2026-12-24): their floors are arenas and not halls. The
+  simulation leaves out the same five, so both draw from the same rows.
 - **A new row fails a test** until somebody has read what it does on open ground and put it on one of the two lists.
 - **Siege Lines on War's field:** at every trench barricades close two of the three ways, and a group of the floor's creatures holds the third. Which one stays
   open is drawn from the floor's seed. The way the great sword lies over always stays open, so no barricade stands in the sword.
