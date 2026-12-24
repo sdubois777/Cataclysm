@@ -266,7 +266,8 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 				}
 				else if (bGorge && bSplinterer && Kind.Creature == ECreature::Imp)
 				{
-					Kind = { ECreature::Voidling, 3, Kind.Weight };
+					// TWO GROUPS OF THREE, at two spots of one room.
+					Kind = { ECreature::Voidling, 3, Kind.Weight, ECreature::Count, 2 };
 				}
 			}
 			return Kinds;
@@ -410,6 +411,46 @@ namespace
 		}
 		return Site;
 	}
+}
+
+bool FCataclysmFloorPopulator::IsOpenFloorBetween(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To)
+{
+	// EIGHT LOOKS A CELL, so a corner that is only just cut is seen.
+	const FIntPoint Way = To - From;
+	const int32 Looks = 8 * FMath::Max3(FMath::Abs(Way.X), FMath::Abs(Way.Y), 1);
+	for (int32 Look = 0; Look <= Looks; ++Look)
+	{
+		const double Along = static_cast<double>(Look) / Looks;
+		if (!Plan.IsFloor(From + FIntPoint(FMath::RoundToInt(Way.X * Along), FMath::RoundToInt(Way.Y * Along))))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+int32 FCataclysmFloorPopulator::FindsASecondSpot(const FCataclysmFloorPlan& Plan, int32 Site, const TArray<int32>& FromSite,
+												 const TArray<int32>& FromEntrance, TFunctionRef<bool(int32)> MayHoldAGroup)
+{
+	int32 Best = INDEX_NONE;
+	int32 BestDiffers = -1;
+	for (int32 Index = 0; Index < FromSite.Num(); ++Index)
+	{
+		if (FromSite[Index] < LeastCellsBetweenPacks || FromSite[Index] > MostCellsToTheSecondSpot
+			|| FromEntrance[Index] < LeastCellsFromEntranceOn(Plan.Layout))
+		{
+			// `INDEX_NONE`, which is nowhere to walk to, is less than both.
+			continue;
+		}
+		// TIES GO TO THE LOWER CELL INDEX, so the same seed gives the same floor.
+		const int32 Differs = FMath::Abs(FromEntrance[Index] - FromEntrance[Site]);
+		if (Differs > BestDiffers && MayHoldAGroup(Index) && IsOpenFloorBetween(Plan, Plan.CellAt(Site), Plan.CellAt(Index)))
+		{
+			Best = Index;
+			BestDiffers = Differs;
+		}
+	}
+	return Best;
 }
 
 FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
@@ -908,6 +949,44 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			++Placed;
 		}
 
+		// AND ITS SECOND GROUP AT ANOTHER SPOT OF THE SAME ROOM, for a kind that stands as two. With no such spot the first
+		// stands alone and only it is counted, so another group is drawn for what is missing. NOT IN A WAVE, which is one
+		// crowd with no two spots in it, for the same reason.
+		if (Kind.Groups > 1 && bSpreadOut)
+		{
+			const int32 Second = FindsASecondSpot(Plan, SiteIndex, FromSite, FromEntrance, [&](int32 Index)
+			{
+				return !Claimed.Contains(Index) && !Occupied.Contains(Index)
+					&& !Plan.IsInBossRoomOrItsWall(Plan.CellAt(Index));
+			});
+			if (Second != INDEX_NONE)
+			{
+				const TArray<int32> FromSecond = CataclysmFloorDistancesFrom(Plan, Plan.CellAt(Second));
+				for (int32 Index = 0; Index < FromSecond.Num(); ++Index)
+				{
+					if (FromSecond[Index] != INDEX_NONE && FromSecond[Index] < LeastCellsBetweenPacks)
+					{
+						Claimed.Add(Index);
+					}
+				}
+				const TArray<TPair<int32, int32>> There = CataclysmCellsNear(
+					FromSecond, FromEntrance, Occupied, MostCellsFromPackSite, KeepOut);
+				const int32 SecondPack = Out.PackCount++;
+				Out.PackSites.Add(Plan.CellAt(Second));
+				for (int32 Member = 0; Member < FMath::Min(Kind.Count, There.Num()); ++Member)
+				{
+					FCataclysmEnemyPlacement Placement;
+					Placement.Cell = Plan.CellAt(There[Member].Value);
+					Placement.Creature = Kind.Creature;
+					Placement.Pack = SecondPack;
+					Out.Enemies.Add(Placement);
+					Occupied.Add(There[Member].Value);
+					++Placed;
+					++Budget;
+				}
+			}
+		}
+
 		// AND ONE GROUP IN FOUR IS JOINED BY A SUCCUBUS. See
 		// `SuccubusEscortsOnePackIn` for why one is never placed on its own.
 		if (Stream.RandRange(0, SuccubusEscortsOnePackIn - 1) != 0)
@@ -931,7 +1010,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// nearest one left, so if that is beyond the aura then every later one is
 		// too, and this group goes without.
 		const int32 Spare = HowManyHere;
-		if (Nearby.IsValidIndex(Spare)
+		if (Nearby.IsValidIndex(Spare) && !Occupied.Contains(Nearby[Spare].Value)
 			&& Nearby[Spare].Key <= CataclysmPopulationSuccubusAuraCells)
 		{
 			FCataclysmEnemyPlacement Escort;

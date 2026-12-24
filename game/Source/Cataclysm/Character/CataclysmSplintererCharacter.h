@@ -7,14 +7,58 @@
 #include "CataclysmSplintererCharacter.generated.h"
 
 class ACataclysmProjectile;
+class UStaticMeshComponent;
+
+/**
+ * The Splinterer's second tear: 3 metres from its target while it warns of a shard, and where it will come out while it is
+ * gone. Drawing only. ITS SIZE IS KEPT HERE BY TIME, because the movements of its own model hold none (`splinterer_handover.md`):
+ * from nothing in its first 0.15 seconds, and to nothing in the last 0.15 of the 0.35 in which it shuts. A flat ball stands
+ * in for the model until that is in the game.
+ */
+UCLASS(NotPlaceable, Transient)
+class CATACLYSM_API ACataclysmSplintererTear : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACataclysmSplintererTear();
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Opens one on the floor at `Feet`, its front towards `Toward`. */
+	static ACataclysmSplintererTear* Open(UWorld* World, const FVector& Feet, const FVector& Toward);
+
+	/** It shuts, and is gone when it has. */
+	void Shut();
+	bool IsShutting() const { return ShutForSeconds >= 0.0f; }
+
+	/** How large it is, 0 to 1. */
+	float SizeNow() const;
+
+	static constexpr float GrowsSeconds = 0.15f;
+	static constexpr float ShutSeconds = 0.35f;
+	/** Its middle above the floor, and how wide and high it is. */
+	static constexpr float MiddleHighCm = 158.0f;
+	static constexpr float WideCm = 68.0f;
+	static constexpr float HighCm = 120.0f;
+
+private:
+	void ShowItsSize();
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Ball;
+
+	float OpenForSeconds = 0.0f;
+	float ShutForSeconds = -1.0f;
+};
 
 /**
  * The Splinterer, the Void's far shooter, one alone. The owner agreed to it on 2026-12-24. IT IS THE ONE SHOOTER WHOSE SHOT
  * DOES NOT COME FROM IT: a tear opens 3 metres from its target, on a side or behind them where the floor is free, and a
  * shard flies out of it down a marked lane through the place where they stood.
  *
- * WHEN SOMEBODY IS WITHIN 4 METRES it goes into its tear and comes out of another 8 metres away, which opens as it goes, so
- * the player sees where. For the half second between it is nowhere: nothing strikes it.
+ * WHEN SOMEBODY IS WITHIN 4 METRES it folds into its tear in half a second, is nowhere for another half, in which nothing
+ * strikes it and a second tear stands open 8 metres away, and unfolds out of that one in half a second more. While it folds and
+ * unfolds it stands still and can be struck. ITS SIZE IS KEPT HERE BY TIME, because its movements hold none.
  *
  * ITS BODY stands in `FCataclysmVoidBodies::Splinterer`; no floor holds it before its own is there
  * (`FCataclysmFloorPopulator::bTheSplintererIsPlaced`). The figures are the simulation's
@@ -34,7 +78,7 @@ public:
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
-	virtual bool IsChannellingItsOwnAttack() const override { return IsGone(); }
+	virtual bool IsChannellingItsOwnAttack() const override { return Steps != ESteps::Not; }
 	virtual void HandleDeath() override;
 	virtual float RoamRadiusCm() const override { return SplintererRoamRadiusCm; }
 
@@ -78,7 +122,15 @@ public:
 	/** THE LEAST IT GOES where a wall is near; with no floor so far it stays and shoots. */
 	static constexpr float StepsAtLeastCm = 500.0f;
 	static constexpr float StepCooldownSeconds = 10.0f;
+	/** Going in, nowhere, coming out: the lengths of `Step_Through` and `Arrive`, and the pause between. */
+	static constexpr float FoldsSeconds = 0.5f;
 	static constexpr float GoneSeconds = 0.5f;
+	static constexpr float UnfoldsSeconds = 0.5f;
+	/** The last of the first and the first of the last, in which its size goes to nothing and comes back. */
+	static constexpr float ShrinksSeconds = 0.12f;
+	/** Its own tear's middle as it stands, for a body without the bone `tear`. */
+	static constexpr float OwnTearAheadCm = 52.0f;
+	static constexpr float OwnTearHighCm = 160.0f;
 
 	/** Where a tear opens beside one who stands at `Feet`, and where the lane out of it ends; false with no floor round them. */
 	bool FindsATear(const FVector& Feet, FVector& OutTear, FVector& OutEnd) const;
@@ -87,7 +139,17 @@ public:
 	bool FindsAWayOut(const FVector& Near, FVector& OutPlace) const;
 
 	/** Whether it is between its two tears now. */
-	bool IsGone() const { return GoneSinceSeconds >= 0.0; }
+	bool IsGone() const { return Steps == ESteps::Gone; }
+
+	/** Where it is in its step through the tears. */
+	enum class ESteps : uint8 { Not, GoesIn, Gone, ComesOut };
+	ESteps Steps = ESteps::Not;
+
+	/** How large its body is now, 0 to 1 of what it is worn at. */
+	float SizeNow() const;
+
+	/** The second tear, if one stands: beside its target or where it comes out. */
+	TWeakObjectPtr<ACataclysmSplintererTear> Tear;
 
 	/** The tear its shard comes out of, and the lane's end. */
 	FVector TearAt = FVector::ZeroVector;
@@ -101,10 +163,18 @@ public:
 
 protected:
 	virtual void StepItsOwnRules() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	void GoIn();
+	void Begin(ESteps What);
+	void BeGone();
 	void ComeOut();
+	bool IsStoppedByAnother() const;
+	void WearItsSize();
+	void OpenATear(const FVector& Feet, const FVector& Toward);
+	void ShutTheTear();
 
-	double GoneSinceSeconds = -1.0;
+	double StepSinceSeconds = 0.0;
+	float WornAt = 1.0f;
+	TWeakObjectPtr<AActor> LeavesBecauseOf;
 };

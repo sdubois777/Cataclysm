@@ -51,7 +51,9 @@ behind a switch of its own (`FCataclysmFloorPopulator::bTheGorgeIsPlaced` and `b
 **RULED by the owner**, on 2026-12-24, "build the creatures": the six creatures and what each does (section X).
 
 **RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: the Gorge and the Splinterer as
-recommended there, the Splinterer stepping away at 4 metres. No more groups than today until the fights are measured in the game.
+recommended there, the Splinterer stepping away at 4 metres. No more groups than today until the fights are measured in the game. Later that
+day: the ten Imps give way to TWO groups of three Voidlings and not to one, at two spots of the same room, so that they notice one after the other; five
+that cling stays the most. And the Splinterer's body and its second tear change their size by time in the game, because their movements hold none.
 
 **JUDGEMENT, this session's:**
 - **The Gorge's lane is struck once, as it arrives**, and the flight itself touches nobody, so what is marked and what hurts are the same.
@@ -60,6 +62,11 @@ recommended there, the Splinterer stepping away at 4 metres. No more groups than
 - **The Splinterer must see the player**, as the Corrupted Sentinel must, though its shard starts elsewhere.
 - **A tear never opens on the way to the Splinterer**, within 60 degrees of it: the side it does not look from is what makes it itself.
 - **The Imps leave the Void with the last of the Demonic groups**, when both switches are on, and not with one of them.
+- **"The same room" is open floor in a straight line** between the two groups' middles, 16 to 24 metres on foot; a Voidling notices at 10. With no
+  such spot one group stands, and the floor draws another group for what is missing. A Horde wave, one crowd, has single groups of three.
+- **The Splinterer can be struck, and stopped, for the half second in which it folds into its tear**, and again for the half second in which it unfolds. It
+  is nowhere only for the half second between. A stun or a pin while it folds keeps it where it is.
+- **It chooses where it comes out when it is gone**, not when it begins to fold, so a player who runs round it meanwhile is not met there.
 - **The Gorge's slap has no mark on the floor**, as agreed, though the simulation's rule would ask for one: an arm that rises for 0.6 seconds.
 
 ---

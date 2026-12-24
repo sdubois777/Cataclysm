@@ -489,15 +489,32 @@ public:
 
 		/** The LAST of its `Count` is one of these; `Count`, the enumerator, is none and all are alike. 2026-12-24. */
 		ECataclysmDungeonCreature LastOne = ECataclysmDungeonCreature::Count;
+
+		/** 2 for a kind that stands as TWO groups of `Count`, at two spots of one room (`FindsASecondSpot`). 2026-12-24. */
+		int32 Groups = 1;
 	};
+
+	/**
+	 * THE SECOND SPOT OF A KIND THAT STANDS AS TWO GROUPS, or `INDEX_NONE`: in the same room, which is open floor all the way
+	 * in a straight line, from `LeastCellsBetweenPacks` to `MostCellsToTheSecondSpot` cells from the first. Of those the
+	 * one whose way from the entrance differs most from the first's, so that the two groups notice the player one after the
+	 * other. `FromSite` and `FromEntrance` are walking distances. IT DRAWS NO NUMBERS.
+	 */
+	static int32 FindsASecondSpot(const FCataclysmFloorPlan& Plan, int32 Site, const TArray<int32>& FromSite,
+								  const TArray<int32>& FromEntrance, TFunctionRef<bool(int32)> MayHoldAGroup);
+
+	/** Whether every cell a straight line between two cells crosses is floor. */
+	static bool IsOpenFloorBetween(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
+
+	static constexpr int32 MostCellsToTheSecondSpot = 6;
 
 	/**
 	 * WHICH OF THE CREATURES THAT WAIT FOR THEIR OWN BODIES A FLOOR MAY HOLD. False until the body is in the game and seen;
 	 * with every one false each floor holds exactly the groups it held before. Constants in play: only a test writes them.
 	 *
 	 * On a Void floor the Gorge alone takes the two Brutes' group, one of it; the Splinterer alone the Corrupted Sentinel's.
-	 * With both, one of each takes the Abyssal Warden's, and three Voidlings the ten Imps', so that no Demonic creature is
-	 * left. The owner agreed to these groups on 2026-12-24.
+	 * With both, one of each takes the Abyssal Warden's, and two groups of three Voidlings the ten Imps', so that no
+	 * Demonic creature is left. The owner agreed to these groups on 2026-12-24.
 	 */
 	static bool bTheGorgeIsPlaced;
 	static bool bTheSplintererIsPlaced;

@@ -11,10 +11,14 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
+#include "UObject/ConstructorHelpers.h"
 
 // THE ARCHER'S ARROW'S: a thing that flies and is no spell.
 const TCHAR* ACataclysmSplintererCharacter::ShardTags = TEXT("Type.Ranged, Type.Projectile");
@@ -66,8 +70,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmSplintererCharacter::EnemyAbilities() c
 		// THE SEARCH FOR A PLACE LAST, and only with somebody near enough.
 		FVector Place;
 		const bool bNear = FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) <= StepsWithinCm;
-		if (UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself() || ACataclysmTerrain::IsHeldInAPit(this)
-			|| (bNear && !FindsAWayOut(FeetOf(Target), Place)))
+		if (IsStoppedByAnother() || (bNear && !FindsAWayOut(FeetOf(Target), Place)))
 		{
 			Step.Phase = PhaseNeverReached;
 		}
@@ -138,6 +141,7 @@ void ACataclysmSplintererCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 		TearAt = Feet + Way * FMath::Min(static_cast<double>(TearFromTheTargetCm), FVector::Dist2D(GetActorLocation(), Feet));
 		LaneTo = TearAt - Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), TearAt, -Way, ShardLaneCm);
 	}
+	OpenATear(TearAt, LaneTo);
 	MarkUntilTheStrike(ShardAbility, ACataclysmTelegraphMarker::ShowNarrowLine(
 		this, TearAt, LaneTo, ShardRadiusCm, ShardWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
@@ -152,7 +156,8 @@ void ACataclysmSplintererCharacter::UseEnemyAbility(int32 Index, AActor* Target,
 	{
 		if (FindsAWayOut(Target ? FeetOf(Target) : AimedAt, ComesOutAt))
 		{
-			GoIn();
+			LeavesBecauseOf = Target;
+			Begin(ESteps::GoesIn);
 		}
 		return;
 	}
@@ -165,7 +170,12 @@ void ACataclysmSplintererCharacter::UseEnemyAbility(int32 Index, AActor* Target,
 		// WITH NO WARNING OF ITS OWN, as an echo of the past makes its one attack, and nowhere for a tear.
 		return;
 	}
+	if (OwnMarkersAbility != ShardAbility)
+	{
+		OpenATear(TearAt, LaneTo);
+	}
 	DismissOwnMarkers();
+	ShutTheTear();
 	const FVector Up(0.0, 0.0, ShardHighCm);
 	// THROUGH EVERYBODY IN ITS LANE, not into the first.
 	LastShotFired = ACataclysmProjectile::Fire(
@@ -208,15 +218,40 @@ bool ACataclysmSplintererCharacter::FindsAWayOut(const FVector& Near, FVector& O
 	return true;
 }
 
-void ACataclysmSplintererCharacter::GoIn()
+bool ACataclysmSplintererCharacter::IsStoppedByAnother() const
 {
-	GoneSinceSeconds = GetWorld()->GetTimeSeconds();
+	return UCataclysmSkillEffects::CannotAct(this) || UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself()
+		|| ACataclysmTerrain::IsHeldInAPit(this);
+}
+
+void ACataclysmSplintererCharacter::Begin(ESteps What)
+{
+	Steps = What;
+	StepSinceSeconds = GetWorld()->GetTimeSeconds();
+}
+
+void ACataclysmSplintererCharacter::BeGone()
+{
+	// WHERE TO IS CHOSEN NOW, half a second after it began to go, because whoever is near has moved since.
+	const AActor* Near = LeavesBecauseOf.Get();
+	if (IsStoppedByAnother() || (Near && !FindsAWayOut(FeetOf(Near), ComesOutAt)))
+	{
+		Begin(ESteps::Not);
+		return;
+	}
+	Begin(ESteps::Gone);
 	BeNowhere(true);
+	OpenATear(ComesOutAt, Near ? FeetOf(Near) : FeetOf(this));
 }
 
 void ACataclysmSplintererCharacter::ComeOut()
 {
-	GoneSinceSeconds = -1.0;
+	// THE SECOND TEAR GOES in the moment it comes out: its own is there.
+	if (Tear.IsValid())
+	{
+		Tear->Destroy();
+	}
+	Begin(ESteps::ComesOut);
 	const FVector Was = GetActorLocation();
 	const FVector Standing = ComesOutAt + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0);
 	// THERE FIRST, so the engine looks for room for it: beside whoever stands on that place and not inside them.
@@ -230,19 +265,170 @@ void ACataclysmSplintererCharacter::ComeOut()
 void ACataclysmSplintererCharacter::StepItsOwnRules()
 {
 	const UWorld* World = GetWorld();
-	if (World && IsGone() && World->GetTimeSeconds() >= GoneSinceSeconds + GoneSeconds)
+	if (!World)
+	{
+		return;
+	}
+	const double For = World->GetTimeSeconds() - StepSinceSeconds;
+	if (Steps == ESteps::GoesIn && IsStoppedByAnother())
+	{
+		// STOPPED AS IT FOLDS, it stays where it is, at its whole size.
+		Begin(ESteps::Not);
+	}
+	else if (Steps == ESteps::GoesIn && For >= FoldsSeconds)
+	{
+		BeGone();
+	}
+	else if (Steps == ESteps::Gone && For >= GoneSeconds)
 	{
 		ComeOut();
+	}
+	else if (Steps == ESteps::ComesOut && For >= UnfoldsSeconds)
+	{
+		Begin(ESteps::Not);
+	}
+	WearItsSize();
+
+	// A SHARD THAT NEVER COMES SHUTS ITS TEAR TOO: its lane is taken away when its brain gives it up.
+	if (Steps == ESteps::Not && OwnMarkersAbility != ShardAbility)
+	{
+		ShutTheTear();
 	}
 }
 
 void ACataclysmSplintererCharacter::HandleDeath()
 {
 	Super::HandleDeath();
-	if (UCataclysmSkillEffects::IsDead(this) && IsGone())
+	if (UCataclysmSkillEffects::IsDead(this))
 	{
-		// WHAT BURNED IN IT KILLED IT ON THE WAY: seen to die where it went in, and nobody's target any more.
-		GoneSinceSeconds = -1.0;
-		SetActorHiddenInGame(false);
+		if (IsGone())
+		{
+			// WHAT BURNED IN IT KILLED IT ON THE WAY: seen to die where it went in.
+			SetActorHiddenInGame(false);
+		}
+		// AT ITS WHOLE SIZE, because its Tick ends here.
+		Steps = ESteps::Not;
+		WearItsSize();
+		ShutTheTear();
 	}
+}
+
+void ACataclysmSplintererCharacter::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Tear.IsValid())
+	{
+		Tear->Destroy();
+	}
+	Super::EndPlay(Reason);
+}
+
+// ---- Its size, and its second tear -----------------------------------------------------------------------------------
+
+float ACataclysmSplintererCharacter::SizeNow() const
+{
+	const UWorld* World = GetWorld();
+	const float For = World ? static_cast<float>(World->GetTimeSeconds() - StepSinceSeconds) : 0.0f;
+	switch (Steps)
+	{
+	case ESteps::GoesIn:
+		return FMath::Clamp((FoldsSeconds - For) / ShrinksSeconds, 0.0f, 1.0f);
+	case ESteps::Gone:
+		return 0.0f;
+	case ESteps::ComesOut:
+		return FMath::Clamp(For / ShrinksSeconds, 0.0f, 1.0f);
+	default:
+		return 1.0f;
+	}
+}
+
+void ACataclysmSplintererCharacter::WearItsSize()
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	const float Size = SizeNow();
+	if (!Body || Size == WornAt)
+	{
+		return;
+	}
+	WornAt = Size;
+	// ABOUT ITS OWN TEAR, which stays where it is while the rest goes into it. The bone is asked where the pose has it, in
+	// the mesh's own measure, which the component's size does not change.
+	static const FName TearBone(TEXT("tear"));
+	const FVector Whole(0.0, 0.0, -CapsuleHalfHeightCm);
+	const FVector ToTheTear = Body->DoesSocketExist(TearBone)
+		? Body->GetRelativeRotation().RotateVector(
+			  Body->GetSocketTransform(TearBone, RTS_Component).GetLocation() * BodyScale)
+		: FVector(OwnTearAheadCm, 0.0, OwnTearHighCm);
+	// NEVER QUITE NOTHING: a size of 0 has no inverse, which what hangs on a bone asks for.
+	Body->SetRelativeScale3D(FVector(BodyScale * FMath::Max(Size, 0.01f)));
+	Body->SetRelativeLocation(Whole + ToTheTear * (1.0 - Size));
+}
+
+void ACataclysmSplintererCharacter::OpenATear(const FVector& Feet, const FVector& Toward)
+{
+	ShutTheTear();
+	Tear = ACataclysmSplintererTear::Open(GetWorld(), Feet, Toward);
+}
+
+void ACataclysmSplintererCharacter::ShutTheTear()
+{
+	if (Tear.IsValid() && !Tear->IsShutting())
+	{
+		Tear->Shut();
+	}
+}
+
+ACataclysmSplintererTear::ACataclysmSplintererTear()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Floor")));
+	Ball = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Ball"));
+	Ball->SetupAttachment(RootComponent);
+	Ball->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ball->SetRelativeLocation(FVector(0.0, 0.0, MiddleHighCm));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (Sphere.Succeeded())
+	{
+		Ball->SetStaticMesh(Sphere.Object);
+	}
+	ShowItsSize();
+}
+
+ACataclysmSplintererTear* ACataclysmSplintererTear::Open(UWorld* World, const FVector& Feet, const FVector& Toward)
+{
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return World ? World->SpawnActor<ACataclysmSplintererTear>(Feet, (Toward - Feet).GetSafeNormal2D().Rotation(), Spawn) : nullptr;
+}
+
+void ACataclysmSplintererTear::Shut()
+{
+	ShutForSeconds = 0.0f;
+}
+
+float ACataclysmSplintererTear::SizeNow() const
+{
+	const float Grown = FMath::Clamp(OpenForSeconds / GrowsSeconds, 0.0f, 1.0f);
+	return IsShutting() ? FMath::Min(Grown, FMath::Clamp((ShutSeconds - ShutForSeconds) / GrowsSeconds, 0.0f, 1.0f)) : Grown;
+}
+
+void ACataclysmSplintererTear::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	OpenForSeconds += DeltaSeconds;
+	if (IsShutting())
+	{
+		ShutForSeconds += DeltaSeconds;
+		if (ShutForSeconds >= ShutSeconds)
+		{
+			Destroy();
+			return;
+		}
+	}
+	ShowItsSize();
+}
+
+void ACataclysmSplintererTear::ShowItsSize()
+{
+	// A BALL OF ONE METRE, pressed flat towards its front.
+	Ball->SetRelativeScale3D(FVector(0.1, WideCm / 100.0, HighCm / 100.0) * FMath::Max(SizeNow(), 0.01f));
 }

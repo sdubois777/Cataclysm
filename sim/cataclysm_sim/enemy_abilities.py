@@ -2173,8 +2173,9 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # Used when somebody is within 4 metres, which no parameter says. It hurts nobody.
             params={"Mode": "Blink", "Range": 8},
             cooldown=10.0,
-            note="When somebody is within 4 metres it goes into its tear, is gone for half a second and comes out of a "
-                 "second tear 8 metres away, which opens as it goes. While it is gone nothing strikes it.",
+            note="When somebody is within 4 metres it folds into its tear in half a second, is gone for half a second and "
+                 "unfolds in half a second out of a second tear 8 metres away, which opens as it goes. While it is gone "
+                 "nothing strikes it.",
         ),
         Ability(
             name="Shard",

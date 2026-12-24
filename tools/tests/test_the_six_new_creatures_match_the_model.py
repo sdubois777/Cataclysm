@@ -87,6 +87,8 @@ def test_the_splinterers_attacks_are_the_models():
     assert math.isclose(constant("ShardWindUpSeconds", header), warning_seconds(shard))
     assert math.isclose(constant("ShardReachCm", header), ATTACK_REACH["Splinterer"] * CM_PER_METRE)
     assert is_telegraphed(shard, "Splinterer") and not is_telegraphed(step, "Splinterer")
+    assert {constant(name, header) for name in ("FoldsSeconds", "GoneSeconds", "UnfoldsSeconds")} == {0.5}
+    assert step.note.count("half a second") == 3
 
 
 def test_the_unburieds_attacks_are_the_models():

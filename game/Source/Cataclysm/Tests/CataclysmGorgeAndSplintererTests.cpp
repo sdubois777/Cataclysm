@@ -45,6 +45,54 @@ namespace CataclysmGorgeAndSplintererTest
 		const bool bWasSplinterer;
 	};
 
+	/** Pairs of Voidling groups drawn as one kind on twenty floors of a Void dungeon, and what is wrong with any. */
+	int32 PairsOfVoidlingGroups(TArray<FString>& OutWrong)
+	{
+		using FPopulator = FCataclysmFloorPopulator;
+		FCataclysmFloorBrief Brief;
+		Brief.Cataclysm = ECataclysmType::Void;
+		int32 Pairs = 0;
+		for (int32 Seed = 11; Seed < 31; ++Seed)
+		{
+			const FCataclysmFloorPlan Plan = CataclysmVoidNexusTest::NexusPlan(Seed, 2, ECataclysmFloorLayout::Halls);
+			if (!Plan.IsBuilt())
+			{
+				continue;
+			}
+			const FCataclysmFloorPopulation Floor = FPopulator::Populate(Plan, 1.0f, Brief);
+			TMap<int32, int32> Voidlings;
+			for (const FCataclysmEnemyPlacement& Enemy : Floor.Enemies)
+			{
+				if (Enemy.Creature == ECataclysmDungeonCreature::Voidling)
+				{
+					++Voidlings.FindOrAdd(Enemy.Pack);
+				}
+			}
+			for (const TPair<int32, int32>& Group : Voidlings)
+			{
+				if (Group.Value > 3)
+				{
+					OutWrong.Add(FString::Printf(TEXT("seed %d: a group of %d"), Seed, Group.Value));
+				}
+				// THE SECOND GROUP IS THE NEXT IN NUMBER. Two groups of the sixth kind may follow each other too, which stand
+				// at least as far apart and as a rule farther, so only those in one room and near are counted.
+				if (!Voidlings.Contains(Group.Key + 1))
+				{
+					continue;
+				}
+				const FIntPoint One = Floor.PackSites[Group.Key];
+				const FIntPoint Other = Floor.PackSites[Group.Key + 1];
+				const int32 Apart = CataclysmFloorDistancesFrom(Plan, One)[Plan.IndexOf(Other)];
+				if (Apart < FPopulator::LeastCellsBetweenPacks)
+				{
+					OutWrong.Add(FString::Printf(TEXT("seed %d: two groups %d cells apart"), Seed, Apart));
+				}
+				Pairs += Apart <= FPopulator::MostCellsToTheSecondSpot && FPopulator::IsOpenFloorBetween(Plan, One, Other) ? 1 : 0;
+			}
+		}
+		return Pairs;
+	}
+
 	/** What twenty floors of a Void dungeon hold. */
 	TMap<ECataclysmDungeonCreature, int32> WhatVoidFloorsHold(int32& OutGroupsOfBoth)
 	{
@@ -226,7 +274,7 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererShardTest, "Cataclysm.Splinterer.It
 	return true;
 }
 
-CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.WhenSomebodyIsNearItIsGoneForHalfASecondAndComesOutEightMetresAway")
+CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.WhenSomebodyIsNearItFoldsIntoItsTearIsGoneForHalfASecondAndComesOutEightMetresAway")
 {
 	using namespace CataclysmGorgeAndSplintererTest;
 	FNexusFight Fight(*this);
@@ -245,11 +293,25 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 	Fight.PutThePlayer(180.0, 250.0);
 	const FVector Near = Fight.Player->GetActorLocation();
 	FVector Was = FVector::ZeroVector;
-	for (int32 Steps = 0; Steps < 60 && !One->IsGone(); ++Steps)
+	float FoldedFor = 0.0f;
+	float Smallest = 1.0f;
+	for (int32 Steps = 0; Steps < 80 && !One->IsGone(); ++Steps)
 	{
 		Was = One->GetActorLocation();
 		Fight.Pass(One, 0.05f, [&] { Fight.Player->SetActorLocation(Near); });
+		if (One->Steps == FSplinterer::ESteps::GoesIn)
+		{
+			FoldedFor += 0.05f;
+			Smallest = FMath::Min(Smallest, One->SizeNow());
+			if (FoldedFor < 0.3f)
+			{
+				TestEqual(TEXT("**at first at its whole size**"), One->SizeNow(), 1.0f);
+				TestTrue(TEXT("**and there to be struck**"), Takes(Fight, One) > 1.0f);
+			}
+		}
 	}
+	TestTrue(FString::Printf(TEXT("**it folds for half a second: %.2f**"), FoldedFor), FMath::IsNearlyEqual(FoldedFor, 0.5f, 0.11f));
+	TestTrue(FString::Printf(TEXT("**and shrinks at the end: %.2f**"), Smallest), Smallest < 0.7f);
 	if (!TestTrue(TEXT("**2.5 m from somebody it leaves**"), One->IsGone()))
 	{
 		return false;
@@ -259,12 +321,26 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 			  UCataclysmTargeting::FindEnemiesInSphere(Fight.Room.World, Fight.Player, Was, 300.0f).Num(), 0);
 	TestTrue(TEXT("the second tear is 8 m from the first"),
 			 FMath::IsNearlyEqual(FVector::Dist2D(One->ComesOutAt, Was), FSplinterer::StepsAwayCm, 60.0));
-	Fight.Pass(One, FSplinterer::GoneSeconds + 0.1f, [&] { Fight.Player->SetActorLocation(Near); });
+	TestTrue(TEXT("**and it stands open there while it is gone**"),
+			 One->Tear.IsValid() && FVector::Dist2D(One->Tear->GetActorLocation(), One->ComesOutAt) < 1.0);
+	float Smaller = 1.0f;
+	Fight.Pass(One, FSplinterer::GoneSeconds + 0.1f, [&]
+	{
+		Fight.Player->SetActorLocation(Near);
+		Smaller = One->IsGone() ? 1.0f : FMath::Min(Smaller, One->SizeNow());
+	});
 	TestFalse(TEXT("**half a second later it is back**"), One->IsGone());
+	TestTrue(FString::Printf(TEXT("**it grew out of the tear: %.2f**"), Smaller), Smaller < 1.0f);
+	TestFalse(TEXT("the second tear went as it came out"), One->Tear.IsValid());
 	TestFalse(TEXT("drawn"), One->IsHidden());
 	TestTrue(TEXT("**at the second tear**"), FVector::Dist2D(One->GetActorLocation(), One->ComesOutAt) < 60.0);
 	TestTrue(TEXT("CONTROL: and there it is found"),
 			 UCataclysmTargeting::FindEnemiesInSphere(Fight.Room.World, Fight.Player, One->GetActorLocation(), 300.0f).Contains(One));
+
+	Fight.Pass(One, FSplinterer::UnfoldsSeconds, [&] { Fight.Player->SetActorLocation(Near); });
+	TestTrue(TEXT("**and stands at its whole size, where a body stands**"), One->Steps == FSplinterer::ESteps::Not
+			 && One->GetMesh()->GetRelativeLocation().Equals(FVector(0.0, 0.0, -FCataclysmVoidBodies::Splinterer().CapsuleHalfHeightCm), 0.1)
+			 && One->GetMesh()->GetRelativeScale3D().Equals(FVector(FCataclysmVoidBodies::Splinterer().MeshScale), 0.001));
 
 	// AND NOT AGAIN AT ONCE.
 	bool bAgain = false;
@@ -277,6 +353,48 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 	return true;
 }
 
+CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererSizeTest, "Cataclysm.Splinterer.StunnedAsItFoldsItStaysAtItsWholeSizeAndItsTearsOpenAndShutByTime")
+{
+	using namespace CataclysmGorgeAndSplintererTest;
+	FNexusFight Fight(*this);
+	FSplinterer* One = StandOne<FSplinterer>(*this, Fight, 0.0, 0.0, /*bWithItsBrain=*/false);
+	if (!One)
+	{
+		return false;
+	}
+	Fight.PutThePlayer(180.0, 250.0);
+	const FVector Was = One->GetActorLocation();
+	One->UseEnemyAbility(FSplinterer::StepAbility, Fight.Player, Was);
+	Fight.Pass(One, 0.45f);
+	TestTrue(TEXT("set-up: it is smaller already"), One->SizeNow() < 1.0f);
+	TestTrue(TEXT("set-up: stunned"), UCataclysmSkillEffects::ApplyStun(Fight.Player, One, 1.0f, 100.0f, /*bStunIsDesigned=*/true));
+	Fight.Pass(One, 0.5f);
+	TestTrue(TEXT("**stunned as it folds it does not go**"), One->Steps == FSplinterer::ESteps::Not && !One->IsHidden()
+			 && FVector::Dist2D(One->GetActorLocation(), Was) < 5.0);
+	TestEqual(TEXT("**and has its whole size**"), One->SizeNow(), 1.0f);
+
+	// THE SHARD'S TEAR: there with the warning, away 0.35 seconds after the blow.
+	One->BeginEnemyAbilityWindUp(FSplinterer::ShardAbility, Fight.Player);
+	ACataclysmSplintererTear* const Tear = One->Tear.Get();
+	if (!TestNotNull(TEXT("**a tear opens with the warning**"), Tear))
+	{
+		return false;
+	}
+	TestTrue(TEXT("where the shard leaves"), FVector::Dist2D(Tear->GetActorLocation(), One->TearAt) < 1.0);
+	TestEqual(TEXT("**from nothing**"), Tear->SizeNow(), 0.0f);
+	Tear->Tick(0.2f);
+	TestEqual(TEXT("to its size in 0.15 seconds"), Tear->SizeNow(), 1.0f);
+	One->UseEnemyAbility(FSplinterer::ShardAbility, Fight.Player, Fight.Player->GetActorLocation());
+	TestTrue(TEXT("**with the blow it begins to shut**"), Tear->IsShutting());
+	Tear->Tick(0.19f);
+	TestEqual(TEXT("at first at its size"), Tear->SizeNow(), 1.0f);
+	Tear->Tick(0.1f);
+	TestTrue(TEXT("then smaller"), Tear->SizeNow() < 0.5f && Tear->SizeNow() > 0.0f);
+	Tear->Tick(0.1f);
+	TestFalse(TEXT("**and it is gone**"), IsValid(Tear));
+	return true;
+}
+
 // ---- Both on a floor -------------------------------------------------------------------------------------------------
 
 CATACLYSM_VOID_PAIR_TEST(FCataclysmVoidPairSwitchTest, "Cataclysm.VoidDungeon.NeitherTheGorgeNorTheSplintererIsOnAFloorWhileItsSwitchIsOff")
@@ -286,6 +404,8 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmVoidPairSwitchTest, "Cataclysm.VoidDungeon.Ne
 	TestFalse(TEXT("**the Gorge waits for its body**"), FCataclysmFloorPopulator::bTheGorgeIsPlaced);
 	TestFalse(TEXT("**and the Splinterer**"), FCataclysmFloorPopulator::bTheSplintererIsPlaced);
 	int32 OfBoth = 0;
+	TArray<FString> Wrong;
+	const int32 PairsNow = PairsOfVoidlingGroups(Wrong);
 	const TMap<ECreature, int32> Now = WhatVoidFloorsHold(OfBoth);
 	TestTrue(TEXT("CONTROL: the floors hold Brutes, Wardens, Sentinels and Imps"),
 			 Now.Contains(ECreature::Brute) && Now.Contains(ECreature::AbyssalWarden)
@@ -316,6 +436,13 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmVoidPairSwitchTest, "Cataclysm.VoidDungeon.Ne
 			TestFalse(FString::Printf(TEXT("**with both no %s is left**"), CataclysmDungeonCreatureName(Demon)), Held.Contains(Demon));
 		}
 		TestTrue(TEXT("**and some groups are of one Gorge and one Splinterer**"), OfBoth > 0);
+		const int32 Pairs = PairsOfVoidlingGroups(Wrong);
+		TestTrue(FString::Printf(TEXT("**two groups of Voidlings stand in the Imps' place, in one room: %d pairs, %d with the "
+									  "switches off**"), Pairs, PairsNow), Pairs >= 5 && Pairs > 2 * PairsNow);
+		TestTrue(TEXT("CONTROL: there are more Voidlings than with the switches off"),
+				 Held.FindRef(ECreature::Voidling) > Now.FindRef(ECreature::Voidling));
+		TestTrue(FString::Printf(TEXT("**no group is larger than three and none nearer to the other than 16 m: %s**"),
+								 *FString::Join(Wrong, TEXT("; "))), Wrong.IsEmpty());
 	}
 	TestTrue(TEXT("the Gorge has its class"),
 			 ACataclysmDungeonGameMode::ClassFor(ECreature::Gorge) == ACataclysmGorgeCharacter::StaticClass());

@@ -8095,11 +8095,11 @@ It must see the player within 14 metres. A second tear opens 3 metres from the p
 
 #### **Somebody near makes it leave**
 
-When somebody is within 4 metres it goes into its tear, is gone for half a second and comes out of a second tear 8 metres away, straight away from them where the floor allows. While it is gone nothing strikes it; what already burns in it goes on. With less than 5 metres of free floor on every side it stays and shoots.
+When somebody is within 4 metres it folds into its tear in half a second, is gone for half a second and unfolds in half a second out of a second tear 8 metres away, straight away from them where the floor allows. The second tear stands open while it is gone. While it folds and unfolds it stands still and can be struck, and stunned or pinned as it folds it stays where it is. While it is gone nothing strikes it; what already burns in it goes on. With less than 5 metres of free floor on every side it stays and shoots.
 
 #### **Where the two stand**
 
-With both bodies in the game no Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and three Voidlings the ten Imps'.
+With both bodies in the game no Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and two groups of three Voidlings the ten Imps'. Those two stand in one room, 16 to 24 metres apart along the way between them, one nearer to the entrance than the other where the room allows, so that the player wakes one and then the other. Where a room has no second spot only one group stands there.
 
 # **XI. Cataclysm Quest Mechanics**
 
