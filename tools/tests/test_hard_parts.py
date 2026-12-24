@@ -1,0 +1,89 @@
+"""A stiff part must stay where it stands in the skin, and the skin of a limb that only passes near it must not follow it."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
+import hard_parts  # noqa: E402
+from moving import turned  # noqa: E402
+
+NAMES, ROUND, LONG = ("hips", "chest", "leg"), 24, 41
+
+
+def tube(middle, radius, high, step, first):
+    """A tube along y whose faces look outward."""
+    a = np.arange(ROUND) / ROUND * 2 * np.pi
+    corners = np.array([(middle[0] + radius * np.cos(k), y, middle[1] + radius * np.sin(k)) for y in np.linspace(*high, step) for k in a])
+    faces = [(first + i * ROUND + k, first + (i + 1) * ROUND + k, first + (i + 1) * ROUND + (k + 1) % ROUND, first + i * ROUND + (k + 1) % ROUND) for i in range(step - 1) for k in range(ROUND)]
+    return corners, faces
+
+
+def body():
+    """A trunk that bends in its middle, a leg close beside it that is not joined to it there, and a spine of eight sides that stands on the bend."""
+    trunk, faces = tube((0, 0), 10, (-40, 40), LONG, 0)
+    share = np.zeros((len(trunk), 3))
+    share[:, 1] = np.clip(0.5 - trunk[:, 1] / 30, 0, 1)
+    share[:, 0] = 1 - share[:, 1]
+    rings = [(z, 2.0 * (1 - k / 6)) for k, z in enumerate((7, 9, 11, 14, 18, 22))]
+    a = np.arange(8) / 8 * 2 * np.pi
+    spine = np.array([(r * np.cos(k), 3 + r * np.sin(k), z) for z, r in rings for k in a])
+    first = len(trunk)
+    faces = faces + [(first + i * 8 + k, first + i * 8 + (k + 1) % 8, first + (i + 1) * 8 + (k + 1) % 8, first + (i + 1) * 8 + k) for i in range(5) for k in range(8)]
+    own = np.zeros((len(spine), 3))
+    own[:, 1] = 1
+    return np.vstack((trunk, spine)), faces, np.vstack((share, own))
+
+
+JOINTS = {"hips": np.zeros(3), "chest": np.zeros(3), "leg": np.zeros(3)}
+POSES = [("bent", {"hips": (np.eye(3), np.zeros(3)), "chest": (turned(25, 0, 10), np.zeros(3)), "leg": (np.eye(3), np.zeros(3))})]
+
+
+def test_a_spine_on_one_bone_slides_and_a_held_one_does_not():
+    corners, faces, share = body()
+    before = hard_parts.slides(corners, faces, share, NAMES, JOINTS, POSES)
+    assert len(before) == 1
+    assert before[0][3] > hard_parts.SLIDES
+    after = hard_parts.slides(corners, faces, hard_parts.held(corners, faces, share, (), (0, 1)), NAMES, JOINTS, POSES)
+    assert after[0][3] < 0.3
+    assert after[0][5] < hard_parts.BENDS
+
+
+def test_a_claw_keeps_its_bone_and_the_skin_goes_with_it():
+    corners, faces, share = body()
+    out = hard_parts.held(corners, faces, share, (1,), (0, 1))
+    skin, (spine,) = hard_parts.parts(corners, faces)
+    assert np.allclose(out[spine.corners], (0, 1, 0))
+    assert np.allclose(out[spine.feet[0][3]], (0, 1, 0))
+    far = np.linalg.norm(corners[:skin] - spine.feet[0][1], axis=1) > hard_parts.GONE * spine.feet[0][2]
+    assert np.array_equal(out[:skin][far], share[:skin][far])
+
+
+@pytest.mark.parametrize("stays", [(), (1,)])
+def test_every_corner_still_hangs_wholly_on_at_most_four_bones(stays):
+    corners, faces, share = body()
+    out = hard_parts.held(corners, faces, share, stays, (0, 1))
+    assert np.allclose(out.sum(1), 1)
+    assert (out > 0).sum(1).max() <= 4
+
+
+def test_skin_that_is_near_but_not_joined_does_not_follow():
+    corners, faces, share = body()
+    trunk = ROUND * LONG
+    leg, more = tube((6.8, 12), 3.0, (-8, 14), 12, trunk)
+    joined = np.vstack((corners[:trunk], leg, corners[trunk:]))
+    faces = [f for f in faces if max(f) < trunk] + more + [tuple(k + len(leg) for k in f) for f in faces if min(f) >= trunk]
+    shares = np.vstack((share[:trunk], np.tile((0.0, 0, 1), (len(leg), 1)), share[trunk:]))
+    skin, (spine,) = hard_parts.parts(joined, faces)
+    assert skin == trunk + len(leg)
+    _, place, wide, near = spine.feet[0]
+    away = np.linalg.norm(joined[trunk:skin] - place, axis=1)
+    assert away.min() < hard_parts.GONE * wide  # near enough that it would follow if nearness alone counted
+    assert near.max() < trunk
+    out = hard_parts.held(joined, faces, shares, (), (0, 1))
+    assert np.array_equal(out[trunk:skin], shares[trunk:skin])
+    assert not np.array_equal(out[:trunk], shares[:trunk])
