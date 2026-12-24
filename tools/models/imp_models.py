@@ -19,6 +19,7 @@ import imp_shapes as shapes  # noqa: E402
 import imp_skin  # noqa: E402
 import numpy as np  # noqa: E402
 import skill_models as shared  # noqa: E402
+import stuck_parts  # noqa: E402
 from field import noise, ridges, sides_for, spline  # noqa: E402
 
 bpy = kit.bpy
@@ -126,7 +127,8 @@ def body(one: shapes.Imp):
         all_known.append(what)
         all_share.append(mine)
         first += len(points)
-    out = np.vstack(all_corners), all_faces, all_places, np.vstack(all_known), np.vstack(all_share)
+    corners, stays = np.vstack(all_corners), [k for k, bone in enumerate(shapes.BONES) if bone.split("_")[0] in ("head", "jaw", "claws", "thumb", "toes")]
+    out = corners, all_faces, all_places, np.vstack(all_known), stuck_parts.held(corners, all_faces, np.vstack(all_share), stays, roots=True)
     print("SM1 imp", *one.parts(), "triangles", sum(len(f) - 2 for f in all_faces), "corners", first, "height", round(float(corners[:, 2].max())), flush=True)
     return out
 

@@ -19,6 +19,7 @@ import sentinel_iron  # noqa: E402
 import sentinel_rig as rig  # noqa: E402
 import sentinel_shapes as shapes  # noqa: E402
 import skill_models as shared  # noqa: E402
+import stuck_parts  # noqa: E402
 from field import noise, ridges, sides_for  # noqa: E402
 
 bpy = kit.bpy
@@ -195,6 +196,8 @@ def body(warning=0.0):
     corners, away, known, share = (np.vstack(k) for k in ((corners, points), (away, ways), (known, np.stack((np.clip(dark, 0, 1), 0 * one, one, one), 1)), (share, bones)))
     faces, places = [*faces, *(tuple(int(k) + len(corners) - len(points) for k in f) for f in sides)], [*places, *(tuple(map(tuple, p)) for p in laid)]
     iron = corners, faces, places, known, share, away
+    stays = [k for k, bone in enumerate(shapes.BONES) if bone.split("_")[0] in ("head", "jaw", "claws", "toes")]
+    flesh, iron = ((*part[:4], share, *part[5:]) for part, share in zip((flesh, iron), stuck_parts.on_the_sentinel(flesh, iron, stays), strict=True))
     count = [sum(len(f) - 2 for f in part[1]) for part in (flesh, iron)]
     print("SM1 sentinel triangles: flesh", count[0], "iron", count[1], "together", sum(count), flush=True)
     return flesh, iron

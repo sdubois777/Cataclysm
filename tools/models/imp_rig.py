@@ -223,12 +223,13 @@ def run(t):
         at[name], up[name] = stepping(share, lands, reach, under, high, RUN_SPEED * BOUND)
     a = 2 * np.pi * share
     # LONG in the leap (0.90), drawn together when the hind feet land (0.47).
-    long = np.cos(a - 2 * np.pi * 0.90)
-    tips = np.sin(a - 2 * np.pi * 0.85)  # nose down while the hands stand, up while the feet push
+    long = np.cos(a - 2 * np.pi * 0.92)
+    # THE HEAD STAYS CALM (11 cm up and down, it was 31): the trunk tips a little earlier, so that it lifts the chest while the back's bend lowers it.
+    tips = np.sin(a - 2 * np.pi * 0.725)
     side = np.sin(a + 0.9)
-    lean = 47 + 12 * tips
-    back = 14 - 24 * long
-    return Pose(body=(1.8 * side, 13 - 2 * long, 46 + 5.5 * np.cos(a - 2 * np.pi * 0.86) + 2 * np.cos(2 * a - 1.0)), lean=(lean, -7 * side, 4 * side), back=(back, -3 * side, -5 * side),
+    lean = 47 + 13.3 * tips
+    back = 14 - 22.6 * long
+    return Pose(body=(1.8 * side, 13 - 2 * long, 46 + 4.5 * np.cos(a - 2 * np.pi * 0.90) + 1.9 * np.cos(2 * a - 1.0)), lean=(lean, -7 * side, 5 * side), back=(back, -3 * side, -7 * side),
                 head=(-0.86 * (lean + back) + 14 + 5 * np.sin(a - 1.4), 5 * side, 3 * side), jaw=9 + 7 * np.sin(a - 0.6),
                 hand_l=tuple(at["hand_l"]), hand_r=tuple(at["hand_r"]), foot_l=tuple(at["foot_l"]), foot_r=tuple(at["foot_r"]),
                 hands=(-48 + 88 * up["hand_l"], -52 + 82 * up["hand_r"]), claws=(38 * up["hand_l"], 30 * up["hand_r"]),

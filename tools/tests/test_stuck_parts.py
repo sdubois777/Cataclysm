@@ -100,3 +100,37 @@ def test_a_horn_of_many_corners_is_still_a_hard_part():
     out = stuck_parts.held(corners, faces, share, (), (0, 1))
     assert not np.allclose(out[trunk:], (0, 1, 0))
     assert stuck_parts.slides(corners, faces, out, NAMES, JOINTS, POSES)[0][3] < 0.3
+
+
+def arch():
+    """A trunk, and over it a horn that is thick where it grows and whose thin end curves back into the skin, on a bone the skin at its root follows by half."""
+    trunk, faces = tube((0, 0), 10, (-40, 40), LONG, 0)
+    share = np.zeros((len(trunk), 3))
+    share[:, 1] = np.clip(0.5 - trunk[:, 1] / 30, 0, 1)
+    share[:, 0] = 1 - share[:, 1]
+    a, rings = np.arange(8) / 8 * 2 * np.pi, []
+    for k in np.linspace(0, np.pi, 24):
+        middle, thick = np.array((0, 8 - 8 * np.cos(k), 9 + 9 * np.sin(k))), 1.8 - k * 0.4
+        out = np.array((0, -np.cos(k), np.sin(k)))
+        rings.append([middle + thick * (np.cos(q) * np.array((1.0, 0, 0)) + np.sin(q) * out) for q in a])
+    first, horn = len(trunk), np.array(rings).reshape(-1, 3)
+    faces = faces + [(first + i * 8 + k, first + i * 8 + (k + 1) % 8, first + (i + 1) * 8 + (k + 1) % 8, first + (i + 1) * 8 + k) for i in range(23) for k in range(8)]
+    return np.vstack((trunk, horn)), faces, np.vstack((share, np.tile((0.0, 1, 0), (len(horn), 1))))
+
+
+def test_a_horn_grows_from_its_thick_end_only_when_roots_are_asked_for():
+    corners, faces, share = arch()
+    _, (both,) = stuck_parts.parts(corners, faces)
+    assert len(both.feet) == 2
+    _, (one,) = stuck_parts.parts(corners, faces, share=share)
+    assert len(one.feet) == 1
+    assert abs(one.feet[0][1][1]) < 1.5  # the thick end stands at y 0, the thin one at y 16
+    out = stuck_parts.held(corners, faces, share, (), (), roots=True)
+    skin = ROUND * LONG
+    thin = np.linalg.norm(corners[:skin] - (0, 16, 10), axis=1) < 3
+    assert thin.any()
+    assert np.array_equal(out[:skin][thin], share[:skin][thin])
+    assert np.allclose(out.sum(1), 1)
+    before = stuck_parts.slides(corners, faces, share, NAMES, JOINTS, POSES, roots=True)[0][3]
+    after = stuck_parts.slides(corners, faces, out, NAMES, JOINTS, POSES, roots=True)[0][3]
+    assert before > stuck_parts.SLIDES > after
