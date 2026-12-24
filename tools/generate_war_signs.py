@@ -69,12 +69,17 @@ def model(name: str):
     task.options, task.factory = ui, unreal.FbxFactory()
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     made = found(f"{MODELS}/SM_War_{name}")
-    if made.get_num_uv_channels(0) != 4:
-        fx.stop(f"{name} has {made.get_num_uv_channels(0)} rows of picture places and not 4, so its pieces would not move")
+    # A SCRIPT RUN HAS NO INSTANCE of this subsystem (Unreal 5.9); the class's own object answers as well.
+    meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
+    rows = meshes.get_num_uv_channels(made, 0)
+    if rows != 4:
+        fx.stop(f"{name} has {rows} rows of picture places and not 4, so its pieces would not move")
     # HALF NUMBERS WOULD ROUND the places where the pieces hang, and the pieces would come apart at their seams.
-    settings = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_lod_build_settings(made, 0)
+    settings = meshes.get_lod_build_settings(made, 0)
     settings.set_editor_property("use_full_precision_u_vs", True)
-    unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_lod_build_settings(made, 0, settings)
+    meshes.set_lod_build_settings(made, 0, settings)
+    if not meshes.get_lod_build_settings(made, 0).get_editor_property("use_full_precision_u_vs"):
+        fx.stop(f"{name} did not take full numbers for the places where its pieces hang")
     return made
 
 
