@@ -1443,6 +1443,13 @@ namespace CataclysmSkillFilm
 		{
 			const float Every = Take.Enemies[Index].StrikesEvery;
 			ACataclysmEnemyCharacter* const Striker = Run.Staged[Index].Get();
+			// WHERE IT STOOD IS WHAT ITS WALK IS MEASURED FROM, so one that a trap drags off does not set out again.
+			const FStand& Stood = Take.Enemies[Index];
+			if (Striker && Stood.Walks > 0.0f && Seconds >= Stood.WalksFrom
+				&& FVector::Dist2D(Striker->GetActorLocation(), Spot(Run, Stood.At, 0.0f)) < Stood.Walks)
+			{
+				Striker->AddMovementInput(FRotator(0.0f, Stood.Yaw, 0.0f).Vector(), 1.0f, /*bForce=*/true);
+			}
 			if (Every <= 0.0f || !Striker)
 			{
 				continue;

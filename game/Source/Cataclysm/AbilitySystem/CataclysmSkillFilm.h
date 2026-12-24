@@ -71,6 +71,9 @@ namespace CataclysmSkillFilm
 		UClass* (*Kind)() = nullptr;
 		/** It strikes the player every so many seconds, and each of its blows is blocked; or nought for one that does nothing. */
 		float StrikesEvery = 0.0f;
+		/** It walks this many cm the way it looks, from this moment of the scene on, or nought for one that stands: so that a trap has somebody to go off under. */
+		float Walks = 0.0f;
+		float WalksFrom = 0.0f;
 	};
 
 	struct FTake

@@ -25,6 +25,13 @@ namespace CataclysmWarCunningFilm
 	{
 		return FStand{FAt(X, Y), Yaw, Health, []() -> UClass* { return ACataclysmLegionaryCharacter::StaticClass(); }};
 	}
+	/** One that walks so many cm the way it looks, from this moment of the scene on. */
+	FStand Walks(FStand Who, float Cm, float From)
+	{
+		Who.Walks = Cm;
+		Who.WalksFrom = From;
+		return Who;
+	}
 	FStand Heavy(double X, double Y, float Yaw)
 	{
 		return FStand{FAt(X, Y), Yaw, 0.0f, []() -> UClass* { return ACataclysmBruteCharacter::StaticClass(); }};
@@ -81,22 +88,23 @@ namespace CataclysmWarCunningFilm
 		const FStands Many = {FStand{FAt(-150.0, 60.0), 0.0f}, Dark(140.0, 90.0, 180.0f), FStand{FAt(10.0, 210.0), -90.0f}, Dark(-220.0, 230.0, -90.0f),
 							  FStand{FAt(240.0, 260.0), -90.0f}, Dark(60.0, 380.0, -90.0f), FStand{FAt(-120.0, 400.0), -90.0f}, Dark(-330.0, 30.0, 0.0f)};
 		To.Add(TEXT("smoke_bomb"), 5.0f, FAt(0.0, 0.0), FAt(180.0, 100.0), Many, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}});
-		To.Add(TEXT("gut_wire"), 4.4f, FAt(0.0, -200.0), FAt(200.0, 200.0), {Dark(0.0, 260.0, -90.0f), FStand{FAt(190.0, 120.0), -90.0f}},
+		To.Add(TEXT("gut_wire"), 4.4f, FAt(0.0, -200.0), FAt(200.0, 200.0), {Walks(Dark(0.0, 260.0, -90.0f), 330.0f, 1.3f), FStand{FAt(190.0, 120.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 0.0)}, FAct{1.0f, ESlot::None, FAt(0.0, -4000.0), 0.5f}});
 		To.Add(TEXT("thousand_cuts"), 6.4f, FAt(0.0, 0.0), FAt(300.0, 300.0), {Dark(20.0, 560.0, -90.0f), FStand{FAt(520.0, 60.0), 180.0f}, FStand{FAt(-480.0, 220.0), 0.0f}},
 			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 100.0)}});
-		To.Add(TEXT("vanishing_trap"), 4.6f, FAt(0.0, 0.0), FAt(0.0, -300.0), {Dark(0.0, 260.0, -90.0f), FStand{FAt(140.0, 200.0), -120.0f}},
+		To.Add(TEXT("vanishing_trap"), 4.6f, FAt(0.0, 0.0), FAt(0.0, -300.0), {Walks(Dark(0.0, 330.0, -90.0f), 330.0f, 1.0f), FStand{FAt(110.0, -330.0), 180.0f}},
 			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, -650.0)}});
-		To.Add(TEXT("proximity_mine"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0), {Dark(20.0, 420.0, -90.0f), FStand{FAt(-190.0, 380.0), -90.0f}},
+		// ITS ENEMY COMES WITHIN 3 METERS OF THE HOLE and no nearer, which sets it off: the pot hops to it.
+		To.Add(TEXT("proximity_mine"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0), {Walks(Dark(20.0, 420.0, -90.0f), 125.0f, 1.3f), FStand{FAt(-190.0, 380.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}, FAct{0.9f, ESlot::None, FAt(0.0, -4000.0), 0.6f}});
 		To.Add(TEXT("basic"), 3.0f, FAt(0.0, -100.0), FAt(0.0, 100.0), {Heavy(0.0, 60.0, -90.0f)},
 			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
 		// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
 		To.Add(TEXT("worn_smoke_thrown"), 5.0f, FAt(0.0, -550.0), FAt(100.0, 200.0), {Dark(-60.0, 150.0, -90.0f), FStand{FAt(120.0, 220.0), -90.0f}, FStand{FAt(20.0, 340.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}}, TEXT("Positive_Your_Smoke_Bomb_is_thrown_up_to_10_metres_and_yo"));
-		To.Add(TEXT("worn_wire_cuts_all"), 4.2f, FAt(0.0, -200.0), FAt(200.0, 200.0), {Dark(0.0, 110.0, -90.0f), FStand{FAt(90.0, 130.0), -90.0f}, FStand{FAt(-90.0, 140.0), -90.0f}},
+		To.Add(TEXT("worn_wire_cuts_all"), 4.2f, FAt(0.0, -200.0), FAt(200.0, 200.0), {Walks(Dark(0.0, 110.0, -90.0f), 230.0f, 1.3f), Walks(FStand{FAt(90.0, 130.0), -90.0f}, 230.0f, 1.3f), Walks(FStand{FAt(-90.0, 140.0), -90.0f}, 230.0f, 1.3f)},
 			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 0.0)}, FAct{1.0f, ESlot::None, FAt(0.0, -4000.0), 0.5f}}, TEXT("Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of"));
-		To.Add(TEXT("worn_wire_stays"), 6.4f, FAt(0.0, -200.0), FAt(200.0, 200.0), {Dark(0.0, 160.0, -90.0f), FStand{FAt(20.0, 420.0), -90.0f}, Dark(0.0, 680.0, -90.0f)},
+		To.Add(TEXT("worn_wire_stays"), 6.4f, FAt(0.0, -200.0), FAt(200.0, 200.0), {Walks(Dark(0.0, 160.0, -90.0f), 420.0f, 1.3f), Walks(FStand{FAt(20.0, 420.0), -90.0f}, 680.0f, 1.3f), Walks(Dark(0.0, 680.0, -90.0f), 940.0f, 1.3f)},
 			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 0.0)}, FAct{1.0f, ESlot::None, FAt(0.0, -4000.0), 0.8f}}, TEXT("Positive_Your_Gut_Wire_is_not_used_up_it_cuts_each_enemy"));
 		To.Add(TEXT("worn_ring_round_it"), 5.4f, FAt(0.0, -550.0), FAt(300.0, 300.0), {Dark(0.0, 60.0, -90.0f), FStand{FAt(-230.0, 260.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 60.0)}}, TEXT("Positive_Your_Death_by_a_Thousand_Cuts_lays_its_ring_of_m"));
@@ -116,7 +124,7 @@ namespace CataclysmWarCunningFilm
 			   {FStand{FAt(-330.0, 120.0), 0.0f}, Dark(300.0, 60.0, 180.0f), FStand{FAt(40.0, 460.0), -90.0f}, Dark(-120.0, -330.0, 90.0f)}, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 200.0)}});
 		To.Add(TEXT("whip_swing"), 4.0f, FAt(0.0, -500.0), FAt(200.0, 200.0), {Dark(0.0, 300.0, -90.0f), FStand{FAt(-120.0, 260.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 300.0)}});
-		To.Add(TEXT("snare_line"), 5.4f, FAt(0.0, 0.0), FAt(200.0, -200.0), {Dark(20.0, 520.0, -90.0f), FStand{FAt(-260.0, 560.0), -90.0f}},
+		To.Add(TEXT("snare_line"), 5.4f, FAt(0.0, 0.0), FAt(200.0, -200.0), {Walks(Dark(20.0, 520.0, -90.0f), 150.0f, 1.6f), FStand{FAt(-260.0, 560.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}, FAct{0.9f, ESlot::None, FAt(0.0, -4000.0), 0.5f}});
 		To.Add(TEXT("basic"), 3.4f, FAt(0.0, -150.0), FAt(0.0, 100.0), {Heavy(0.0, 100.0, -90.0f)},
 			   {FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});
@@ -135,7 +143,7 @@ namespace CataclysmWarCunningFilm
 			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 200.0)}, FAct{1.4f, ESlot::None, FAt(0.0, -4000.0), 0.8f}}, TEXT("Positive_Your_Whirlwind_of_Steel_is_left_as_a_7_meter_sto"));
 		To.Add(TEXT("worn_kicks"), 4.4f, FAt(0.0, -500.0), FAt(200.0, 100.0), {Dark(0.0, 200.0, -90.0f), FStand{FAt(-100.0, 170.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}}, TEXT("Positive_Your_Whip_Swing_throws_every_enemy_it_strikes_4"));
-		To.Add(TEXT("worn_seizes_all"), 5.4f, FAt(0.0, 0.0), FAt(200.0, -200.0), {Dark(20.0, 420.0, -90.0f), FStand{FAt(-250.0, 360.0), -90.0f}, FStand{FAt(270.0, 330.0), -90.0f}},
+		To.Add(TEXT("worn_seizes_all"), 5.4f, FAt(0.0, 0.0), FAt(200.0, -200.0), {Dark(20.0, 350.0, -90.0f), FStand{FAt(-230.0, 300.0), -90.0f}, FStand{FAt(250.0, 280.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}, FAct{0.9f, ESlot::None, FAt(0.0, -4000.0), 0.5f}}, TEXT("Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete"));
 		To.Add(TEXT("worn_on_the_back"), 6.4f, FAt(0.0, -200.0), FAt(200.0, -100.0), {Dark(20.0, 260.0, -90.0f), FStand{FAt(-250.0, 420.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}, FAct{1.2f, ESlot::None, FAt(0.0, 4000.0), 0.5f}}, TEXT("Positive_Your_Snare_Line_is_worn_instead_of_placed_it_fo"));
