@@ -253,7 +253,9 @@ bool ACataclysmSkillModel::StandInTheGround(FName SkillRow, FName DamageType, co
 	float Floor = 0.0f;
 	FVector Where = Place.At;
 	Where.Z = (CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Where, Floor) ? Floor : static_cast<float>(Where.Z)) - 12.0f;
-	const FVector Flew = (Where - User.GetActorLocation()).GetSafeNormal2D();
+	// THE WAY IT CAME, which is from its user only when nothing says so: a trap may have thrown it.
+	const FVector Along = Place.Toward - Place.At;
+	const FVector Flew = (Along.Size2D() > 1.0 ? Along : Where - User.GetActorLocation()).GetSafeNormal2D();
 	Weapon = NewObject<UStaticMeshComponent>(this);
 	Weapon->SetupAttachment(GetRootComponent());
 	Weapon->SetStaticMesh(Shape);

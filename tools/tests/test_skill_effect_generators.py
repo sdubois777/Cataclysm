@@ -11,6 +11,7 @@ import math
 import pathlib
 import re
 import sys
+import types
 from unittest import mock
 
 import pytest
@@ -88,7 +89,7 @@ def test_what_ends_by_itself_and_what_lasts():
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds",
                      *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
-                                                         "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Lance", "Skewer", "Bar",
+                                                         "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Lance", "Skewer", "Skewered", "Bar",
                                                          "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle"))}
 
 
@@ -117,7 +118,7 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # The Greatsword and the Spear: what is held on a weapon ends in its blow, and what flies, runs or stays has its flash where it strikes.
             ("NS_Slant_Demonic", "NS_Nick_Demonic"), ("NS_Thrust_Demonic", "NS_Nick_Demonic"), ("NS_Heft_Demonic", "NS_Reap_Demonic", "NS_Bite_Demonic"),
             ("NS_Burden_Demonic", "NS_Topple_Demonic"), ("NS_Smoulder_Demonic", "NS_Simmer_Demonic", "NS_Pillar_Demonic"),
-            *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Answer", "Bulwark", "Pierce", "Lance", "Skewer", "Bar", "Madness")),
+            *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Answer", "Bulwark", "Pierce", "Lance", "Skewer", "Skewered", "Bar", "Madness")),
             # The Sword and the Staff: a fire that is taken or leaps has its flash on the enemy it leaves, and what is held or flies has it where it ends.
             ("NS_Fence_Demonic", "NS_Nick_Demonic"), *((f"NS_{name}_Demonic", "NS_Taken_Demonic") for name in ("Ashes", "Quench", "Leap")),
             ("NS_Dart_Demonic", "NS_Inrush_Demonic"), ("NS_Fuse_Demonic", "NS_Rupture_Demonic"), ("NS_CoalBall_Demonic", "NS_Puff_Demonic"),
@@ -209,6 +210,42 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
 def test_the_game_plays_only_systems_the_script_builds():
     built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
+
+
+def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_left(monkeypatch):
+    """Ten are missing and the sixth has seven emitters: it is made alone, and only the last start says nothing."""
+    systems = {f"NS_{number}": dict.fromkeys(range(7 if number == 5 else 6)) for number in range(12)}
+    there = {"NS_10", "NS_11"}
+    said, swept = [], []
+
+    class Made:
+        def __init__(self, name):
+            self.name = name
+
+        def emitter(self, *_):
+            pass
+
+        def at(self, *_):
+            return {}
+
+        def save(self):
+            there.add(self.name)
+
+    monkeypatch.setattr(EFFECTS, "SYSTEMS", systems)
+    monkeypatch.setattr(EFFECTS, "System", Made)
+    monkeypatch.setattr(EFFECTS, "tool", lambda *_, **__: None)
+    monkeypatch.setattr(EFFECTS, "unreal", types.SimpleNamespace(
+        log=said.append, SystemLibrary=types.SimpleNamespace(execute_console_command=lambda _, said: swept.append(said)),
+        EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda path: path.rsplit("/", 1)[1] in there)))
+    counts, more = [], []
+    for _ in range(4):
+        before = len(there)
+        said.clear()
+        EFFECTS.build()
+        counts.append(len(there) - before)
+        more.append([line.removeprefix(EFFECTS.GOES_ON) for line in said if line.startswith(EFFECTS.GOES_ON)])
+    assert counts == [4, 1, 1, 4] and more == [["6"], ["5"], ["4"], []]
+    assert swept == ["obj gc"] * 10
 
 
 def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():

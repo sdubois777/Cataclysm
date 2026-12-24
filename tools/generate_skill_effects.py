@@ -1482,6 +1482,21 @@ BULWARK = {
     "Light": {"light": 460.0, "rate": 10, "life": (0.2, 0.2), "wide": (1, 1), "tall": (1, 1), "at": "float3(90, 0, 0)", "follows": True,
               "colour": f"{FIRE} * (5.0 + 14.0 * {FULL})", "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
 }
+#: THE FIRE SKEWER'S SPEAR STANDS IN, made for a radius of 150 cm: the floor scorched under it, low flames out to the edge, and embers. The spear
+#: is a model of its own (`ACataclysmSkillModel`), so the fire is seen without it as well.
+SKEWERED = {
+    "Char": {"material": "MI_FX_Scorch", "rate": 1.4, "life": (1.5, 1.5), "wide": (290, 290), "tall": (290, 290), "at": "float3(0, 0, 1)", "floor": True,
+             "colour": f"{FIRE} * 0.6", "alpha": "0.85 * sin({age} * 3.14159)", "grow": "0.97 + 0.03 * {age}", "behind": True},
+    "Rim": {"material": "MI_FX_FlameDeep", "rate": 46, "life": (0.35, 0.7), "wide": (13, 24), "tall": (24, 48), "tilt": 12, "drag": 0.8,
+            "at": f"{OUT} * (118.0 + rand(26.0)) + " + on_the_floor("9.0"), "speed": "float3(0.0, 0.0, 18.0 + rand(30.0))",
+            "colour": f"{DARK_RED} * (0.6 + rand(0.4)) + {FIRE} * 0.3", "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
+    "Licks": {"material": "MI_FX_Flame", "rate": 26, "life": (0.35, 0.75), "wide": (14, 28), "tall": (36, 84), "tilt": 12, "drag": 0.8,
+              "at": f"{OUT} * (8.0 + 90.0 * rand(1.0)) + " + on_the_floor("12.0"), "speed": "float3(0.0, 0.0, 26.0 + rand(50.0))",
+              "colour": f"{FIRE} * (0.5 + rand(0.4))", "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
+    "Embers": {"material": "MI_FX_Ember", "rate": 16, "life": (0.6, 1.3), "wide": (3, 7), "tall": (9, 22), "along": True, "drag": 0.6,
+               "at": f"{OUT} * (130.0 * sqrt(rand(1.0))) + " + on_the_floor("8.0"), "speed": f"{OUT} * rand(20.0) + float3(0, 0, 50.0 + rand(130.0))",
+               "colour": f"{FIRE} * (4.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+}
 #: BURIED FIRE, round the standing sword over 400 cm: heat out of the cracks, hardly there at first and strong at the end.
 SMOULDER = {
     "Licks": {"material": "MI_FX_FlameDeep", "rate": 58, "life": (0.4, 0.85), "wide": (14, 30), "tall": (34, 80), "tilt": 12, "drag": 0.8,
@@ -2034,7 +2049,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_Streak_Demonic": STREAK, "NS_Comet_Demonic": COMET, "NS_HeldFire_Demonic": HELD_FIRE, "NS_Primed_Demonic": PRIMED,
            "NS_Slant_Demonic": SLANT, "NS_Heft_Demonic": HEFT, "NS_Reap_Demonic": REAP, "NS_Answer_Demonic": ANSWER,
            "NS_Burden_Demonic": BURDEN, "NS_Topple_Demonic": TOPPLE, "NS_ToppleRound_Demonic": TOPPLE_ROUND, "NS_Bulwark_Demonic": BULWARK,
-           "NS_Smoulder_Demonic": SMOULDER, "NS_Simmer_Demonic": SIMMER, "NS_Pillar_Demonic": PILLAR, "NS_Shatter_Demonic": SHATTER,
+           "NS_Smoulder_Demonic": SMOULDER, "NS_Skewered_Demonic": SKEWERED, "NS_Simmer_Demonic": SIMMER, "NS_Pillar_Demonic": PILLAR, "NS_Shatter_Demonic": SHATTER,
            "NS_Thrust_Demonic": THRUST, "NS_Pierce_Demonic": PIERCE, "NS_Lance_Demonic": LANCE, "NS_Skewer_Demonic": SKEWER,
            "NS_Bar_Demonic": BAR, "NS_Spearhead_Demonic": SPEARHEAD, "NS_Thicket_Demonic": THICKET, "NS_ThicketLine_Demonic": THICKET_LINE, "NS_Madness_Demonic": MADNESS,
            "NS_Fence_Demonic": FENCE, "NS_Ashes_Demonic": ASHES, "NS_Taken_Demonic": TAKEN, "NS_Leap_Demonic": LEAP, "NS_Quench_Demonic": QUENCH,
@@ -2222,11 +2237,27 @@ class System:
         unreal.log(f"Built {self.path}: {len(SYSTEMS[self.name])} emitters, {file.stat().st_size} bytes.")
 
 
+#: AN EDITOR THAT MADE ALL OF THEM ONE AFTER THE OTHER GREW TO 29 GB (Death's, 2026-12-23), so one makes at most this many, and one of more
+#: than so many emitters is made in an editor of its own. The script then logs `GOES_ON`, and is started again until it does not.
+#: `obj gc` collects at once, where `SystemLibrary.collect_garbage` only asks for it in the next frame, and a script run has none (read in
+#: Unreal 5.9's `UnrealEngine.cpp`). It keeps every saved asset that is loaded, so only a new editor frees those.
+MOST_IN_ONE_EDITOR = 4
+MOST_EMITTERS_BESIDE_OTHERS = 6
+GOES_ON = "More effects are still to be made: start this script again. Left: "
+
+
 def build() -> None:
+    made = 0
+    full = False
     for name, emitters in SYSTEMS.items():
         if unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{name}"):
             unreal.log(f"{name} is there already.")
             continue
+        large = len(emitters) > MOST_EMITTERS_BESIDE_OTHERS
+        if full or made == MOST_IN_ONE_EDITOR or (made and large):
+            left = sum(not unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{one}") for one in SYSTEMS)
+            unreal.log(f"{GOES_ON}{left}")
+            return
         system = System(name)
         for emitter, spec in emitters.items():
             system.emitter(emitter, spec)
@@ -2236,6 +2267,9 @@ def build() -> None:
         system.emitter("Last", emitters[next(iter(emitters))])
         tool("RemoveEmitter", emitterRef=system.at("Last"))
         system.save()
+        made += 1
+        full = large
+        unreal.SystemLibrary.execute_console_command(None, "obj gc")
 
 
 if __name__ == "__main__":

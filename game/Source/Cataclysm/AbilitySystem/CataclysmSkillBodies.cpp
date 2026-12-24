@@ -235,8 +235,9 @@ TArray<TWeakObjectPtr<UPrimitiveComponent>> FCataclysmSkillBodies::Hide(const AC
 	TInlineComponentArray<UMeshComponent*> Parts(&Body);
 	for (UMeshComponent* Part : Parts)
 	{
-		// WHAT IS NOT DRAWN ANYWAY IS LEFT ALONE, so that showing the rest again never shows it.
-		if (Part && Part->IsVisible() && !Part->bHiddenInGame)
+		// WHAT SOMETHING ELSE HAS HIDDEN IS LEFT ALONE, so that showing the rest again never shows it. A hand that has just thrown its weapon
+		// is not drawn either and is hidden all the same: its weapon is given back while the body may still be away.
+		if (Part && !Part->bHiddenInGame)
 		{
 			Part->SetHiddenInGame(true);
 			Hidden.Add(Part);

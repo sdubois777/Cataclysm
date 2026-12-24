@@ -517,6 +517,7 @@ void UCataclysmSkillTemplate::DrawAsAnyStrike(ECataclysmVisualMoment Moment, con
 	Place.RadiusCm = RadiusCm;
 	Place.Body = Body;
 	Place.bFromADevice = CastingDevice() != nullptr;
+	Place.Strength = HowFullItsBlowIs();
 	const FName Type = TypeItsEffectsAreDrawnAs();
 	FCataclysmSkillVisuals::Play(Avatar(),
 								 FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)
@@ -5056,6 +5057,7 @@ FCataclysmUseFigures UCataclysmSkillTemplate::FiguresOfThisUse() const
 	Figures.FervourSpent = FervourSpentByThisUse;
 	Figures.CastBy = FreeRepeatCastBy;
 	Figures.Start = StartsFrom;
+	Figures.HowFullItWas = HowFullItsBlowIs();
 	return Figures;
 }
 
@@ -7908,7 +7910,7 @@ FName UCataclysmSkillTemplate::MergeKeyFor(FName Source) const
 }
 
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location,
-															  float AtLeastCm)
+															  float AtLeastCm, const FVector& CameAlong)
 {
 	// A SKILL THAT STATES GROUND KEEPS ITS OWN AND GETS NONE FROM A ROW. Ruled 2026-10-06.
 	if (Params.LeavesGround())
@@ -7934,8 +7936,13 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 	// SHOWN AS THE SKILL'S OWN LOOK FOR IT, AS WIDE AS IT IS: one merged into an earlier patch has grown by now.
 	if (Zone && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::LeftBehind))
 	{
-		Zone->ShowAs(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind,
-														   Zone->GetActorLocation(), Zone->RadiusCm));
+		FCataclysmVisualPlace Place;
+		Place.At = Zone->GetActorLocation();
+		// THE WAY IT CAME, for a weapon that stands in it.
+		Place.Toward = Place.At + CameAlong.GetSafeNormal2D() * 100.0;
+		Place.RadiusCm = Zone->RadiusCm;
+		Place.bFromADevice = CastingDevice() != nullptr;
+		Zone->ShowAs(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind, Place));
 	}
 	return Zone;
 }

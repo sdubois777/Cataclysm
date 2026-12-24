@@ -32,6 +32,8 @@ LONG = {"hand_r": (-28.0, 18.0, 104.0), "hand_l": (25.0, 15.0, 100.0), "blade": 
 #: Unbroken: the feet wide, the knees bent, the greatsword upright before the chest.
 PLANTED = {"pelvis": (0.0, -2.0, -14.0), "hips_turn": 0.0, "chest_turn": 6.0, "lean": 8.0, **BOTH, "hand_r": (-6.0, 40.0, 108.0),
            "blade": (0.05, 0.15, 1.0), "foot_l": (12.0, 10.0, 0.0), "foot_r": (-12.0, -8.0, 0.0)}
+#: AND ITS FEET, for a cut that is made out of that stance: "it fights without moving them".
+FEET_SET = {key: PLANTED[key] for key in ("foot_l", "foot_r")}
 #: Backswing: turned far to the right on bent knees, the greatsword behind the hip.
 DRAWN = {"pelvis": (-6.0, -12.0, -22.0), "hips_turn": -40.0, "chest_turn": -84.0, "lean": 14.0, **BOTH, "hand_r": (-50.0, -12.0, 100.0),
          "blade": (-0.3, -1.0, 0.05), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)}
@@ -44,6 +46,7 @@ BEHIND_IT = {"pelvis": (0.0, 4.0, -20.0), "hips_turn": -4.0, "chest_turn": -10.0
 #: Nail Down: running, the spear level at the hip.
 LEVELLED = {"pelvis": (0.0, 8.0, -20.0), "hips_turn": -14.0, "chest_turn": -24.0, "lean": 28.0, **BOTH, "hand_r": (-24.0, 18.0, 96.0),
             "blade": (0.2, 1.0, 0.0), "shaft_at": 40.0}
+STRIDES = {"foot_l": (2.0, 40.0, 6.0), "foot_r": (-2.0, -30.0, 12.0)}
 #: And as the run ends: the spear driven down through the enemy into the floor.
 NAILED = {"pelvis": (0.0, 12.0, -34.0), "hips_turn": 4.0, "chest_turn": 8.0, "lean": 44.0, **BOTH, "hand_r": (-6.0, 56.0, 96.0),
           "blade": (0.05, 0.55, -0.85), "shaft_at": 26.0, "foot_l": (6.0, 36.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)}
@@ -264,6 +267,27 @@ CLIPS = {
          "blade": (-0.7, 0.1, 0.8), "foot_r": (-2.0, 26.0, 0.0)},
         {"at": 0.8, **NOTHING, **LONG},
     ]},
+    # THE SAME TWO OUT OF UNBROKEN'S STANCE (`FromAStance`): from the hips up, the feet where they are.
+    "PM_Own_Greatsword_Slant_Planted": {"seconds": 0.8, "strike": 0.3, "comes_from_another": True, "goes_on": True, "keys": [
+        {"at": 0.0, **NOTHING, **PLANTED},
+        {"at": 0.15, "pelvis": (-3.0, -5.0, -12.0), "hips_turn": -14.0, "chest_turn": -50.0, "lean": 0.0, **BOTH, "hand_r": (-36.0, 0.0, 148.0),
+         "blade": (-0.4, -0.7, 0.6), **FEET_SET},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 3.0, -17.0), "hips_turn": 6.0, "chest_turn": 18.0, "lean": 20.0, **BOTH, "hand_r": (-4.0, 58.0, 108.0),
+         "blade": (0.05, 1.0, 0.0), **FEET_SET},
+        {"at": 0.43, "pelvis": (3.0, 3.0, -21.0), "hips_turn": 16.0, "chest_turn": 56.0, "lean": 26.0, **BOTH, "hand_r": (30.0, 36.0, 78.0),
+         "blade": (0.8, 0.3, -0.45), **FEET_SET},
+        {"at": 0.8, **NOTHING, **PLANTED},
+    ]},
+    "PM_Own_Greatsword_Rise_Planted": {"seconds": 0.8, "strike": 0.3, "comes_from_another": True, "goes_on": True, "keys": [
+        {"at": 0.0, **NOTHING, **PLANTED},
+        {"at": 0.15, "pelvis": (4.0, -3.0, -20.0), "hips_turn": 16.0, "chest_turn": 58.0, "lean": 20.0, **BOTH, "hand_r": (30.0, 26.0, 82.0),
+         "blade": (0.8, -0.1, -0.5), **FEET_SET},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 3.0, -15.0), "hips_turn": -4.0, "chest_turn": -8.0, "lean": 12.0, **BOTH, "hand_r": (-6.0, 56.0, 110.0),
+         "blade": (0.0, 1.0, 0.05), **FEET_SET},
+        {"at": 0.43, "pelvis": (-3.0, 1.0, -11.0), "hips_turn": -16.0, "chest_turn": -54.0, "lean": -4.0, **BOTH, "hand_r": (-44.0, 14.0, 150.0),
+         "blade": (-0.7, 0.1, 0.8), **FEET_SET},
+        {"at": 0.8, **NOTHING, **PLANTED},
+    ]},
     # Unbroken: the feet are set wide one after the other, and the greatsword comes upright before the chest.
     "PM_Own_Greatsword_Plant": {"seconds": 0.6, "strike": None, "goes_on": True, "upright": True, "keys": [
         {"at": 0.0, **NOTHING, **LONG},
@@ -448,13 +472,18 @@ CLIPS = {
         {"at": 0.9, "foot_l": (3.0, 28.0, 8.0), "foot_r": (-2.0, -5.0, 1.0)},
         {"at": 1.1, **NOTHING, **LONG, "shaft_at": 46.0},
     ]},
-    # Nail Down's way, 0.3 seconds: two long strides behind the level spear.
-    "PM_Own_Spear_Run": {"seconds": 0.3, "strike": None, "goes_on": True, "drags": True, "lifts": 45.0, "lands_with": "PM_Own_Spear_Nail", "keys": [
+    # Nail Down: the spear comes level as the first stride begins (`SetsOff`),
+    "PM_Own_Spear_Level": {"seconds": 4 / 30, "strike": None, "goes_on": True, "lifts": 45.0, "keys": [
         {"at": 0.0, **NOTHING, **LONG, "shaft_at": 46.0},
-        {"at": 0.07, **LEVELLED, "foot_l": (2.0, 40.0, 8.0), "foot_r": (-2.0, -24.0, 6.0)},
-        {"at": 0.16, **LEVELLED, "pelvis": (0.0, 8.0, -24.0), "foot_l": (2.0, -24.0, 8.0), "foot_r": (-2.0, 26.0, 24.0)},
-        {"at": 0.22, **LEVELLED, "foot_l": (4.0, 10.0, 24.0), "foot_r": (-4.0, 10.0, 2.0)},
-        {"at": 0.3, **NAILED},
+        {"at": 4 / 30, **NOTHING, **LEVELLED, **STRIDES},
+    ]},
+    # AND THE RUN, two long strides behind it, over and over (`Held`).
+    "PM_Own_Spear_Run": {"seconds": 10 / 30, "strike": None, "comes_from_another": True, "goes_on": True, "lifts": 45.0, "keys": [
+        {"at": 0.0, **NOTHING, **LEVELLED, **STRIDES},
+        {"at": 2.5 / 30, **LEVELLED, "pelvis": (0.0, 8.0, -25.0), "foot_l": (2.0, 6.0, 0.0), "foot_r": (-2.0, 4.0, 28.0)},
+        {"at": 5 / 30, **LEVELLED, "chest_turn": -18.0, "foot_l": (2.0, -30.0, 12.0), "foot_r": (-2.0, 40.0, 6.0)},
+        {"at": 7.5 / 30, **LEVELLED, "pelvis": (0.0, 8.0, -25.0), "foot_l": (2.0, 4.0, 28.0), "foot_r": (-2.0, 6.0, 0.0)},
+        {"at": 10 / 30, **NOTHING, **LEVELLED, **STRIDES},
     ]},
     # And where the run ends: held down for a moment, and torn out again.
     "PM_Own_Spear_Nail": {"seconds": 0.9, "strike": 0.1, "comes_from_another": True, "upright": True, "keys": [

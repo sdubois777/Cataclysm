@@ -325,7 +325,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static FRotator FacingFor(const FCataclysmVisualPlace& Place, float UserYaw);
 
 	/**
-	 * Draws a skill's effects of one moment. Nothing when `HasOwn` is false. `Moment` must not be `While`, which
+	 * Draws a skill's effects of one moment. Nothing when `HasOwn` is false, and no line shorter than `ShortestLineCm`. `Moment` must not be `While`, which
 	 * `BeginLasting` draws.
 	 */
 	static void Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
@@ -338,15 +338,24 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<TWeakObjectPtr<UObject>> BeginLasting(
 		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
 		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f,
-		bool bFromADevice = false);
+		bool bFromADevice = false, float Strength = 1.0f);
+
+	/**
+	 * The same on the user's body, for one whose strength follows what its skill holds, counts or has walked: `Strength` is what its first
+	 * picture shows, and `SetStrength` every later one. Without it such a look begins at its strongest and falls (Inexorable's wall, 2026-12-23).
+	 */
+	static TArray<TWeakObjectPtr<UObject>> BeginLasting(AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, float Strength)
+	{
+		return BeginLasting(User, SkillRow, DamageType, Moment, static_cast<USceneComponent*>(nullptr), NAME_None, FVector::ZeroVector, 0.0f, false, Strength);
+	}
 
 	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
-	static TArray<TWeakObjectPtr<UObject>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType);
+	static TArray<TWeakObjectPtr<UObject>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType, float Strength = 1.0f);
 
 	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without.
 	 *  As wide as it strikes to each side, for one that is sized by a radius. A shot whose own may not begin keeps the usual ones. */
 	static TArray<TWeakObjectPtr<UObject>> BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType,
-														   float StrikesToEachSideCm = 0.0f, bool bFromADevice = false);
+														   float StrikesToEachSideCm = 0.0f, bool bFromADevice = false, float Strength = 1.0f);
 
 	/**
 	 * Puts a skill's `Wound` effects on an enemy, one of each, or those of another moment, and takes each off once the enemy carries none
@@ -374,6 +383,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * of the skill that took it, or the one its commander's damage type has. ASKED AGAIN AS OFTEN AS ONE LIKES: nothing happens while it shows.
 	 */
 	static void BeginOnTheCommanded(const AActor& Commander, ACataclysmEnemyCharacter& Taken);
+
+	/** What is sized by a line has none to follow when it begins and ends in one place: a sword called back on the spot. */
+	static constexpr float ShortestLineCm = 30.0f;
 
 	/** Draws the user's store being spent on this enemy (`Spent`), larger the more of what it may hold was spent. */
 	static void PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds);

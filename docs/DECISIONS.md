@@ -39,12 +39,15 @@ points here.
 - **Thicket's glow is strong only while a spear breaks out**, and dark embers after that.
 
 **JUDGED by the session that builds the effects:**
-- **The spear in the hand stays seen** when Impale, Nail Down and Skewer leave one behind: the player goes on fighting with it. The one that is left is a
-  second likeness.
+- **The spear is in the hand again** once the movement of Impale, Nail Down or Skewer is over, though one stands where it struck: the player goes on
+  fighting with it. The one that is left is a second likeness.
+- **Unbroken's cuts are made from the hips up**: the basic attack has two clips of its own for a user who stands in it, and the feet stay.
 - **What is held grows**: the blade heats over the whole time a swing can be held, the arc is as strong as the hold was, and Buried Fire's column as
   strong as the sword stood long.
 - **Inexorable's wall is half as bright as it can get after the skill's own 14 metres**, so that its enchantment's 28 metres are seen to go on growing.
-- **A thicket has at most forty spears**, however large it is, and none nearer than 1.7 metres to its user.
+- **A thicket has at most forty spears**, however large it is. None of a round one stands nearer than 1.7 metres to its user; its skill enchantment's wall has no such rule.
+- **The hand is empty after a throw** (Skewer, Carom, Harrower) and after Impale, from the blow until the movement is over. Emberhurl and Butcher's Bill keep the weapon in the hand: they throw many, one after the other.
+- **A line shorter than 30 centimetres is not drawn**: a sword called back by a user who stands where it stood shows its landing and no way.
 - **Neither weapon has a clip of its own for a strike that an enchantment widens to half a circle**: both take the Greataxe's level swing.
 
 ---
