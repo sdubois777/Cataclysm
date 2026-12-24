@@ -47,7 +47,7 @@ public:
 
 	/** The most weapons in a wood, and the plates on a pair of legs. */
 	static constexpr int32 MostInAWood = 40;
-	static constexpr int32 MostPlates = 10;
+	static constexpr int32 MostPlates = 16;
 
 	/** Where the weapons of a wood stand, flat and from its middle: over a circle this wide, none nearer than a body needs. */
 	static TArray<FVector2D> PlacesInACircle(float RadiusCm);

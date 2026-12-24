@@ -223,8 +223,9 @@ namespace CataclysmSkillFilm
 			Happens({{1.0f, EHappens::StrikesThePlayer, 1, 0.02f}, {1.7f, EHappens::StrikesThePlayer, 2, 0.02f}});
 			Add({TEXT("worn_whole_circle"), 5.6f, FAt(0.0, 0.0), FAt(0.0, 300.0)}, AllRound, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
 				TEXT("Positive_The_Whole_Weight_strikes_a_full_circle"));
-			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -1400.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -500.0), -90.0f}, FStand{FAt(80.0, 700.0), -90.0f}},
-				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 1400.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
+			// FROM THE EDGE OF THE OPEN FLOOR and no farther: from 1400 cm the player stood outside the room and fell (the film of 2026-12-24).
+			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -800.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -100.0), -90.0f}, FStand{FAt(80.0, 600.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 2000.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
 			Add({TEXT("worn_called_back"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
 				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 1.0f}, FAct{6.2f, ESlot::Special, FAt(0.0, 230.0)}},
 				TEXT("Positive_Pulling_Buried_Fire_free_throws_the_greatsword_b"));
