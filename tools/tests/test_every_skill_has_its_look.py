@@ -76,12 +76,13 @@ def test_the_waiting_list_only_gets_shorter(kind):
 
 
 def enchantments_of_skills_with_effects():
-    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own."""
+    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own. An aura is every
+    weapon's ("All"), so its enchantments name none."""
     asked = {}
     for skill in with_one("effect"):
         damage, rest = skill.split("_", 1)
         weapon, slot = rest.rsplit("_", 1)
-        asked[skill] = {f"Item.Weapon.{weapon.replace('_', '')}", f"Element.{damage}", f"Slot.{slot}"}
+        asked[skill] = {f"Element.{damage}", f"Slot.{slot}"} | ({f"Item.Weapon.{weapon.replace('_', '')}"} if weapon != "All" else set())
     return {row["Enchantment"] for row in rows_of("EnchantmentEffects.csv")
             if any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
 
