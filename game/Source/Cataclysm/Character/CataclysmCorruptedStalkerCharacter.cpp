@@ -23,6 +23,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmClassStats.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -260,6 +261,27 @@ void ACataclysmCorruptedStalkerCharacter::PlayAttackAnimation()
 	SwingConnectsInSeconds =
 		ACataclysmPlayerCharacter::PlayTheMannequinsSwing(GetMesh(), GetAbilitySystemComponent(), AttackAnimations,
 														  NextAttackAnimation);
+}
+
+bool ACataclysmCorruptedStalkerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds, float UseTime)
+{
+	if (ACataclysmPlayerCharacter::BeginsAUse(Part))
+	{
+		SwingConnectsInSeconds = 0.0f;
+	}
+	const FCataclysmSkillMovement* const Movement = FCataclysmSkillMovements::Find(SkillRow, Part, SkillMovementsBegun);
+	if (!ACataclysmPlayerCharacter::PlayTheMovementOn(GetMesh(), Movement, SwingSeconds, UseTime, /*bLeft=*/false, SwingConnectsInSeconds))
+	{
+		return false;
+	}
+	++SkillMovementsBegun;
+	LastSkillMovement = Movement;
+	return true;
+}
+
+bool ACataclysmCorruptedStalkerCharacter::BladeCameFromTheLeft(FName SkillRow) const
+{
+	return LastSkillMovement && SkillRow == LastSkillMovement->SkillRow && LastSkillMovement->Goes == ECataclysmBladeGoes::FromTheLeft;
 }
 
 void ACataclysmCorruptedStalkerCharacter::DrawWornWeapons(const UCataclysmEquipmentComponent* Wardrobe)

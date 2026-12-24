@@ -959,6 +959,10 @@ public:
 	TWeakObjectPtr<class ACataclysmRecallMarker> AurasImage;
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> AurasRing;
 
+	/** What its damage type draws in place of that ring (`ECataclysmVisualMoment::DeviceHolds`), and whether it was begun. Read by tests. */
+	TArray<TWeakObjectPtr<UObject>> AurasLooks;
+	bool bAurasLooksBegun = false;
+
 	/** The skill they were made for: with another in the slot they are taken away and made anew. */
 	FName AurasRow;
 
@@ -3176,7 +3180,7 @@ private:
 	/** The player's burning image stands at this gadget. */
 	void ShowAurasImage(const FCataclysmWeaponSkill& Skill);
 
-	/** A ring of `WithinCm` lies round this gadget, in the skill's colour. */
+	/** What the skill's damage type draws round a gadget that holds one, `WithinCm` wide; a plain ring in its colour for a type that has nothing. */
 	void ShowAurasRing(const FCataclysmWeaponSkill& Skill, float WithinCm);
 
 	/** Whether an enemy within `WithinCm` of this minion burns now. */

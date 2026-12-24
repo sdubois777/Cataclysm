@@ -26,7 +26,7 @@ MAY_WAIT = {
     "CataclysmKneelShots.cpp": "takes pictures of the kneeling soldiers; nobody plays it",
     "CataclysmArmourShots.cpp": "takes pictures of two bodies in every armour; nobody plays it",
     "CataclysmParticleEffect.cpp": "what creatures and the floor wear, as they are made",
-    "CataclysmSplineEffect.cpp": "the Grave Gatekeeper's beam, a boss's and not a player's",
+    "CataclysmSplineEffect.cpp": "the Grave Gatekeeper's beam, asked for early as the boss comes onto the floor",
     "CataclysmTelegraphMarker.cpp": "an enemy's warning must never be missing; its material is asked for early",
 }
 
@@ -61,6 +61,12 @@ def test_the_reaper_does_not_stop_the_fight_it_appears_in() -> None:
     assert len(loaded) >= 14, loaded
     assert not {name for name in loaded if name not in asked}, "the Reaper loads a file nobody asked for early"
     assert "ReaperSkinPaths()" in asked and "HitReactionClipPaths" in asked
+
+
+def test_the_grave_gatekeepers_beam_is_asked_for_as_it_comes_onto_the_floor() -> None:
+    boss = code(REPO_ROOT / "game/Source/Cataclysm/Character/CataclysmGraveGatekeeperCharacter.cpp")
+    start = boss.index("::BeginPlay()")
+    assert "FCataclysmReadyAssets::LoadAhead({FString(ACataclysmSplineEffect::SiphonSystemPath)}" in boss[start:boss.index("\n}", start)]
 
 
 def test_a_weapon_that_comes_into_the_hand_asks_for_its_skills_files() -> None:

@@ -1,0 +1,210 @@
+"""The clips of the Demonic Axe and Fist, from key poses as in `tools/own_movements.py`, which says what each figure means.
+
+`tools/generate_own_movements.py` makes them. `docs/Skill_Looks.md` says what each must show. The one-handed axe is `Hatchet` here, because
+`PM_Own_Axe_...` are the greataxe's. The Fist's basic attack uses the punches in `tools/own_movements_void.py`, which are for everybody.
+"""
+from __future__ import annotations
+
+from own_movements import NOTHING
+
+ARMS = {"by_key_r": 1.0, "by_key_l": 1.0}
+#: A one-handed axe at rest, and bare hands at rest, near the standing pose's so that the way into a movement is short.
+AXE = {"hand_r": (-30.0, 2.0, 95.0), "hand_l": (25.0, 15.0, 100.0), "blade": (0.0, 1.0, 0.3)}
+BARE = {"hand_r": (-26.0, 8.0, 96.0), "hand_l": (26.0, 18.0, 96.0), "blade": (0.0, 1.0, 0.1)}
+
+#: Emberhaul: dragged by the cord, the body leaning back against it, both hands on it, the feet sliding ahead.
+DRAGGED = {"pelvis": (0.0, -16.0, -24.0), "hips_turn": -10.0, "chest_turn": -16.0, "lean": -20.0, **ARMS, "hand_r": (-10.0, 48.0, 116.0),
+           "hand_l": (6.0, 38.0, 110.0), "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 30.0, 0.0), "foot_r": (-6.0, 6.0, 0.0)}
+#: And as it arrives: the feet catch, both hands on the haft.
+CATCHES = {"pelvis": (0.0, 10.0, -26.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": 22.0, **ARMS, "hand_r": (-4.0, 58.0, 112.0),
+           "hand_l": (8.0, 48.0, 102.0), "blade": (0.0, 1.0, 0.2), "foot_l": (6.0, 30.0, 0.0), "foot_r": (-6.0, 0.0, 0.0)}
+#: Cinder Rush: bent low, the left shoulder first, both fists tight at the ribs.
+RUSHES = {"pelvis": (0.0, 6.0, -22.0), "hips_turn": -12.0, "chest_turn": -46.0, "lean": 48.0, **ARMS, "hand_r": (-26.0, 18.0, 92.0),
+          "hand_l": (12.0, 46.0, 104.0), "blade": (0.1, 0.9, 0.3)}
+#: Living Pyre: the arms thrown wide, the head back.
+WIDE_OPEN = {"pelvis": (0.0, 5.0, -10.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": -24.0, **ARMS, "hand_r": (-66.0, 6.0, 132.0),
+             "hand_l": (66.0, 6.0, 132.0), "blade": (-0.8, 0.2, 0.5), "foot_l": (9.0, 6.0, 0.0), "foot_r": (-9.0, -6.0, 0.0)}
+
+CLIPS = {
+    # ------------------------------------------------------------------ THE AXE
+    # Basic attack, one: a chop down from above the right shoulder, the left foot stepping into it.
+    "PM_Own_Hatchet_Chop": {"seconds": 0.7, "strike": 0.26, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.13, "pelvis": (-2.0, -6.0, -3.0), "hips_turn": -16.0, "chest_turn": -38.0, "lean": -8.0, **ARMS, "hand_r": (-34.0, -4.0, 178.0),
+         "hand_l": (16.0, 40.0, 122.0), "blade": (-0.1, -0.7, 0.7), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.2, "foot_l": (2.0, 14.0, 7.0)},
+        {"at": 0.26, "through": True, "pelvis": (0.0, 14.0, -16.0), "hips_turn": 12.0, "chest_turn": 26.0, "lean": 24.0, **ARMS,
+         "hand_r": (0.0, 74.0, 116.0), "hand_l": (36.0, 4.0, 108.0), "blade": (0.1, 1.0, -0.1), "foot_l": (4.0, 26.0, 0.0)},
+        {"at": 0.36, "pelvis": (2.0, 15.0, -20.0), "hips_turn": 18.0, "chest_turn": 40.0, "lean": 32.0, **ARMS, "hand_r": (20.0, 60.0, 74.0),
+         "hand_l": (40.0, -6.0, 104.0), "blade": (0.4, 0.7, -0.6), "foot_l": (4.0, 26.0, 0.0)},
+        {"at": 0.54, "foot_l": (2.0, 12.0, 6.0)},
+        {"at": 0.7, **NOTHING, **AXE},
+    ]},
+    # Basic attack, two: a cut across from the left hip to the far right, the right foot stepping into it.
+    "PM_Own_Hatchet_Cut": {"seconds": 0.7, "strike": 0.26, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.13, "pelvis": (3.0, -4.0, -8.0), "hips_turn": 20.0, "chest_turn": 50.0, "lean": 8.0, **ARMS, "hand_r": (34.0, 28.0, 112.0),
+         "hand_l": (44.0, 6.0, 122.0), "blade": (0.9, -0.1, 0.2), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.2, "foot_r": (0.0, 14.0, 7.0)},
+        {"at": 0.26, "through": True, "pelvis": (0.0, 10.0, -14.0), "hips_turn": -4.0, "chest_turn": -6.0, "lean": 14.0, **ARMS,
+         "hand_r": (-6.0, 76.0, 118.0), "hand_l": (34.0, 18.0, 112.0), "blade": (0.1, 1.0, 0.0), "foot_r": (0.0, 26.0, 0.0)},
+        {"at": 0.37, "pelvis": (-3.0, 10.0, -12.0), "hips_turn": -22.0, "chest_turn": -50.0, "lean": 10.0, **ARMS, "hand_r": (-66.0, 34.0, 124.0),
+         "hand_l": (12.0, 40.0, 112.0), "blade": (-0.9, 0.4, 0.1), "foot_r": (0.0, 26.0, 0.0)},
+        {"at": 0.54, "foot_r": (0.0, 12.0, 6.0)},
+        {"at": 0.7, **NOTHING, **AXE},
+    ]},
+    # Butcher's Heat: both arms shaken loose, down and out, twice, and the axe gripped hard before the chest.
+    "PM_Own_Hatchet_Heat": {"seconds": 1.0, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.12, "lean": 8.0, **ARMS, "hand_r": (-44.0, 10.0, 84.0), "hand_l": (44.0, 10.0, 84.0), "blade": (-0.3, 0.8, -0.5)},
+        {"at": 0.21, "lean": 4.0, **ARMS, "hand_r": (-34.0, 14.0, 96.0), "hand_l": (34.0, 14.0, 96.0), "blade": (0.1, 1.0, 0.2)},
+        {"at": 0.3, "lean": 9.0, **ARMS, "hand_r": (-45.0, 8.0, 83.0), "hand_l": (45.0, 8.0, 83.0), "blade": (-0.3, 0.8, -0.5)},
+        {"at": 0.5, "pelvis": (0.0, 2.0, -9.0), "chest_turn": 6.0, "lean": 16.0, **ARMS, "hand_r": (-14.0, 40.0, 114.0), "hand_l": (12.0, 40.0, 106.0),
+         "blade": (0.3, 0.3, 0.9), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.76, "pelvis": (0.0, 2.0, -11.0), "chest_turn": 6.0, "lean": 19.0, **ARMS, "hand_r": (-13.0, 38.0, 112.0), "hand_l": (11.0, 38.0, 104.0),
+         "blade": (0.3, 0.3, 0.9), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 1.0, **NOTHING, **AXE},
+    ]},
+    # Carom: thrown overarm, a long step into it.
+    "PM_Own_Hatchet_Throw": {"seconds": 0.9, "strike": 0.36, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.18, "pelvis": (-4.0, -12.0, -8.0), "hips_turn": -34.0, "chest_turn": -74.0, "lean": -10.0, **ARMS, "hand_r": (-36.0, -34.0, 162.0),
+         "hand_l": (10.0, 58.0, 138.0), "blade": (-0.1, -0.9, 0.4), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.27, "foot_l": (4.0, 22.0, 9.0)},
+        {"at": 0.36, "through": True, "pelvis": (0.0, 20.0, -16.0), "hips_turn": 14.0, "chest_turn": 34.0, "lean": 20.0, **ARMS,
+         "hand_r": (-4.0, 82.0, 150.0), "hand_l": (40.0, 0.0, 104.0), "blade": (0.0, 1.0, 0.2), "foot_l": (6.0, 42.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.48, "pelvis": (2.0, 22.0, -20.0), "hips_turn": 24.0, "chest_turn": 56.0, "lean": 32.0, **ARMS, "hand_r": (28.0, 64.0, 86.0),
+         "hand_l": (42.0, -14.0, 100.0), "blade": (0.5, 0.7, -0.4), "foot_l": (6.0, 42.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.68, "foot_l": (3.0, 20.0, 8.0)},
+        {"at": 0.9, **NOTHING, **AXE},
+    ]},
+    # AND CAUGHT as it comes back: the hand goes out to meet it, and gives way with it. Nothing below the hips.
+    "PM_Own_Hatchet_Catch": {"seconds": 0.5, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.1, "chest_turn": 14.0, "hips_turn": 0.0, "lean": 4.0, **ARMS, "hand_r": (-22.0, 58.0, 134.0), "hand_l": (30.0, 10.0, 104.0),
+         "blade": (-0.2, 0.5, 0.9)},
+        {"at": 0.22, "chest_turn": -34.0, "hips_turn": 0.0, "lean": -4.0, **ARMS, "hand_r": (-48.0, 0.0, 122.0), "hand_l": (22.0, 28.0, 108.0),
+         "blade": (-0.3, 0.2, 1.0)},
+        {"at": 0.5, **NOTHING, **AXE},
+    ]},
+    # Butcher's Bill: SHORT THROWS WITHOUT A PAUSE, right and left in turn. Each ends with the other arm drawn back.
+    "PM_Own_Hatchet_Right": {"seconds": 0.4, "strike": 0.1, "comes_from_another": True, "goes_on": True, "keys": [
+        {"at": 0.0, **NOTHING, "pelvis": (0.0, 0.0, -12.0), "hips_turn": -14.0, "chest_turn": -40.0, "lean": 8.0, **ARMS, "hand_r": (-40.0, -16.0, 146.0),
+         "hand_l": (14.0, 54.0, 124.0), "blade": (-0.2, -0.6, 0.8), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+        {"at": 0.1, "through": True, "pelvis": (0.0, 5.0, -14.0), "hips_turn": 8.0, "chest_turn": 22.0, "lean": 16.0, **ARMS, "hand_r": (-10.0, 80.0, 132.0),
+         "hand_l": (36.0, 14.0, 118.0), "blade": (0.0, 1.0, 0.0), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+        {"at": 0.24, "pelvis": (0.0, 0.0, -12.0), "hips_turn": 14.0, "chest_turn": 40.0, "lean": 8.0, **ARMS, "hand_r": (-14.0, 54.0, 124.0),
+         "hand_l": (40.0, -16.0, 146.0), "blade": (0.2, 0.9, 0.3), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+        {"at": 0.4, "pelvis": (0.0, 0.0, -12.0), "hips_turn": 14.0, "chest_turn": 40.0, "lean": 8.0, **ARMS, "hand_r": (-14.0, 54.0, 122.0),
+         "hand_l": (40.0, -16.0, 144.0), "blade": (0.2, 0.9, 0.3), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+    ]},
+    "PM_Own_Hatchet_Left": {"seconds": 0.4, "strike": 0.1, "comes_from_another": True, "goes_on": True, "keys": [
+        {"at": 0.0, **NOTHING, "pelvis": (0.0, 0.0, -12.0), "hips_turn": 14.0, "chest_turn": 40.0, "lean": 8.0, **ARMS, "hand_r": (-14.0, 54.0, 124.0),
+         "hand_l": (40.0, -16.0, 146.0), "blade": (0.2, 0.9, 0.3), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+        {"at": 0.1, "through": True, "pelvis": (0.0, 5.0, -14.0), "hips_turn": -8.0, "chest_turn": -22.0, "lean": 16.0, **ARMS, "hand_l": (10.0, 80.0, 132.0),
+         "hand_r": (-36.0, 14.0, 118.0), "blade": (-0.2, 0.7, 0.6), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+        {"at": 0.24, "pelvis": (0.0, 0.0, -12.0), "hips_turn": -14.0, "chest_turn": -40.0, "lean": 8.0, **ARMS, "hand_l": (14.0, 54.0, 124.0),
+         "hand_r": (-40.0, -16.0, 146.0), "blade": (-0.2, -0.6, 0.8), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+        {"at": 0.4, "pelvis": (0.0, 0.0, -12.0), "hips_turn": -14.0, "chest_turn": -40.0, "lean": 8.0, **ARMS, "hand_l": (14.0, 54.0, 122.0),
+         "hand_r": (-40.0, -16.0, 144.0), "blade": (-0.2, -0.6, 0.8), "foot_l": (8.0, 12.0, 0.0), "foot_r": (-8.0, -12.0, 0.0)},
+    ]},
+    # Emberhaul's way, 0.3 seconds: the axe is thrown from the hip, and the cord it left drags the body after it on sliding feet.
+    "PM_Own_Hatchet_Haul": {"seconds": 0.3, "strike": None, "goes_on": True, "drags": True, "lands_with": "PM_Own_Hatchet_Haul_End",
+                             "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.07, "pelvis": (0.0, 8.0, -14.0), "hips_turn": 10.0, "chest_turn": 26.0, "lean": 16.0, **ARMS, "hand_r": (-4.0, 78.0, 122.0),
+         "hand_l": (32.0, 12.0, 108.0), "blade": (0.0, 1.0, 0.1), "foot_l": (2.0, 12.0, 4.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.14, **DRAGGED},
+        {"at": 0.22, **DRAGGED},
+        {"at": 0.3, **CATCHES},
+    ]},
+    # And at the enemy: the feet catch, both hands on the haft, and the axe is torn back out of it.
+    "PM_Own_Hatchet_Haul_End": {"seconds": 0.8, "strike": 0.1, "comes_from_another": True, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **DRAGGED},
+        {"at": 0.1, **CATCHES},
+        {"at": 0.24, "pelvis": (0.0, 8.0, -26.0), "hips_turn": 4.0, "chest_turn": 8.0, "lean": 20.0, **ARMS, "hand_r": (-6.0, 56.0, 112.0),
+         "hand_l": (6.0, 46.0, 102.0), "blade": (0.0, 1.0, 0.3), "foot_l": (6.0, 30.0, 0.0), "foot_r": (-6.0, 0.0, 0.0)},
+        {"at": 0.4, "pelvis": (-2.0, -8.0, -14.0), "hips_turn": -20.0, "chest_turn": -48.0, "lean": -6.0, **ARMS, "hand_r": (-52.0, -4.0, 128.0),
+         "hand_l": (14.0, 40.0, 112.0), "blade": (-0.3, 0.5, 0.8), "foot_l": (6.0, 30.0, 0.0), "foot_r": (-6.0, 0.0, 0.0)},
+        {"at": 0.6, "foot_l": (3.0, 14.0, 7.0)},
+        {"at": 0.8, **NOTHING, **AXE},
+    ]},
+    # Harrower: low and hard, with one arm, from behind the hip and under the shoulder.
+    "PM_Own_Hatchet_Low": {"seconds": 0.8, "strike": 0.3, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **AXE},
+        {"at": 0.15, "pelvis": (-4.0, -10.0, -22.0), "hips_turn": -34.0, "chest_turn": -76.0, "lean": 20.0, **ARMS, "hand_r": (-52.0, -40.0, 88.0),
+         "hand_l": (6.0, 50.0, 112.0), "blade": (-0.4, -0.8, 0.1), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.23, "foot_l": (4.0, 24.0, 7.0)},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 20.0, -32.0), "hips_turn": 16.0, "chest_turn": 34.0, "lean": 34.0, **ARMS,
+         "hand_r": (-6.0, 88.0, 88.0), "hand_l": (44.0, -8.0, 96.0), "blade": (0.0, 1.0, 0.0), "foot_l": (6.0, 44.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 0.42, "pelvis": (2.0, 22.0, -32.0), "hips_turn": 26.0, "chest_turn": 60.0, "lean": 34.0, **ARMS, "hand_r": (40.0, 62.0, 112.0),
+         "hand_l": (44.0, -20.0, 92.0), "blade": (0.8, 0.5, 0.3), "foot_l": (6.0, 44.0, 0.0), "foot_r": (-4.0, -8.0, 0.0)},
+        {"at": 0.62, "foot_l": (3.0, 20.0, 7.0)},
+        {"at": 0.8, **NOTHING, **AXE},
+    ]},
+
+    # ------------------------------------------------------------------ THE FIST
+    # Martyr's Ember: both arms crossed over the chest and tightened, the body closing round them.
+    "PM_Own_Fist_Cross": {"seconds": 0.9, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **BARE},
+        {"at": 0.18, "lean": -8.0, **ARMS, "hand_r": (-48.0, 26.0, 118.0), "hand_l": (48.0, 26.0, 118.0), "blade": (-0.4, 0.8, 0.4)},
+        {"at": 0.36, "pelvis": (0.0, 0.0, -8.0), "lean": 18.0, **ARMS, "hand_r": (13.0, 30.0, 124.0), "hand_l": (-13.0, 25.0, 118.0), "blade": (0.6, 0.2, 0.8)},
+        {"at": 0.62, "pelvis": (0.0, 0.0, -12.0), "lean": 26.0, **ARMS, "hand_r": (16.0, 28.0, 122.0), "hand_l": (-16.0, 23.0, 116.0), "blade": (0.6, 0.2, 0.8)},
+        {"at": 0.9, **NOTHING, **BARE},
+    ]},
+    # Searing Hook: wound up low, almost at the floor behind the hip, and one wide hook with the whole body behind it.
+    "PM_Own_Fist_Sear": {"seconds": 1.0, "strike": 0.42, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **BARE},
+        {"at": 0.24, "pelvis": (-6.0, -12.0, -34.0), "hips_turn": -38.0, "chest_turn": -86.0, "lean": 26.0, **ARMS, "hand_r": (-54.0, -38.0, 66.0),
+         "hand_l": (2.0, 44.0, 122.0), "blade": (-0.5, -0.4, -0.3), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.34, "foot_l": (4.0, 22.0, 8.0)},
+        {"at": 0.42, "through": True, "pelvis": (0.0, 20.0, -20.0), "hips_turn": 12.0, "chest_turn": 24.0, "lean": 18.0, **ARMS,
+         "hand_r": (-8.0, 84.0, 134.0), "hand_l": (40.0, 0.0, 118.0), "blade": (0.4, 0.9, 0.1), "foot_l": (6.0, 40.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.56, "pelvis": (4.0, 22.0, -18.0), "hips_turn": 34.0, "chest_turn": 80.0, "lean": 14.0, **ARMS, "hand_r": (54.0, 40.0, 146.0),
+         "hand_l": (40.0, -26.0, 112.0), "blade": (0.9, 0.0, 0.3), "foot_l": (6.0, 40.0, 0.0), "foot_r": (-2.0, 0.0, 0.0)},
+        {"at": 0.78, "foot_l": (3.0, 18.0, 8.0)},
+        {"at": 1.0, **NOTHING, **BARE},
+    ]},
+    # Living Pyre: drawn together, then the arms thrown wide and the head back.
+    "PM_Own_Fist_Pyre": {"seconds": 1.1, "strike": None, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **BARE},
+        {"at": 0.2, "pelvis": (0.0, 0.0, -20.0), "lean": 34.0, **ARMS, "hand_r": (-10.0, 34.0, 104.0), "hand_l": (10.0, 34.0, 104.0), "blade": (0.5, 0.5, 0.4)},
+        {"at": 0.42, **WIDE_OPEN},
+        {"at": 0.76, **WIDE_OPEN, "lean": -27.0},
+        {"at": 1.1, **NOTHING, **BARE},
+    ]},
+    # Cinder Rush: THE WHOLE RUN, two strides, over and over (`Held`): its last pose is its first.
+    "PM_Own_Fist_Rush": {"seconds": 0.5, "strike": None, "comes_from_another": True, "goes_on": True, "lifts": 40.0, "keys": [
+        {"at": 0.0, **NOTHING, **RUSHES, "foot_l": (0.0, 46.0, 4.0), "foot_r": (0.0, -40.0, 14.0)},
+        {"at": 0.125, "pelvis": (0.0, 6.0, -27.0), "foot_l": (0.0, 4.0, 0.0), "foot_r": (0.0, 0.0, 30.0)},
+        {"at": 0.25, "pelvis": (0.0, 6.0, -22.0), "chest_turn": -40.0, "foot_l": (0.0, -40.0, 14.0), "foot_r": (0.0, 46.0, 4.0)},
+        {"at": 0.375, "pelvis": (0.0, 6.0, -27.0), "foot_l": (0.0, 0.0, 30.0), "foot_r": (0.0, 4.0, 0.0)},
+        {"at": 0.5, **NOTHING, **RUSHES, "foot_l": (0.0, 46.0, 4.0), "foot_r": (0.0, -40.0, 14.0)},
+    ]},
+    # AS A WAVE THAT RUNS AHEAD ALONE, its skill enchantment: the user stands and pushes with both arms.
+    "PM_Own_Fist_Shove": {"seconds": 0.8, "strike": 0.26, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **BARE},
+        {"at": 0.15, "pelvis": (0.0, -10.0, -12.0), "lean": -4.0, **ARMS, "hand_r": (-24.0, 14.0, 124.0), "hand_l": (24.0, 14.0, 124.0),
+         "blade": (0.0, 0.5, 0.9), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.21, "foot_l": (4.0, 20.0, 8.0)},
+        {"at": 0.26, "pelvis": (0.0, 18.0, -22.0), "lean": 24.0, **ARMS, "hand_r": (-14.0, 86.0, 120.0), "hand_l": (14.0, 86.0, 120.0),
+         "blade": (0.0, 0.7, 0.7), "foot_l": (6.0, 38.0, 0.0), "foot_r": (-4.0, -4.0, 0.0)},
+        {"at": 0.44, "pelvis": (0.0, 20.0, -23.0), "lean": 26.0, **ARMS, "hand_r": (-16.0, 88.0, 118.0), "hand_l": (16.0, 88.0, 118.0),
+         "blade": (0.0, 0.7, 0.7), "foot_l": (6.0, 38.0, 0.0), "foot_r": (-4.0, -4.0, 0.0)},
+        {"at": 0.62, "foot_l": (3.0, 18.0, 7.0)},
+        {"at": 0.8, **NOTHING, **BARE},
+    ]},
+    # Blood Pyre: the open hand scooped up from the hip and the blood hurled out of it, up and away.
+    "PM_Own_Fist_Hurl": {"seconds": 0.9, "strike": 0.32, "both_feet": True, "keys": [
+        {"at": 0.0, **NOTHING, **BARE},
+        {"at": 0.17, "pelvis": (-4.0, -10.0, -20.0), "hips_turn": -28.0, "chest_turn": -62.0, "lean": 12.0, **ARMS, "hand_r": (-46.0, -32.0, 80.0),
+         "hand_l": (14.0, 46.0, 116.0), "blade": (-0.3, 0.2, 0.6), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.25, "foot_l": (4.0, 18.0, 7.0)},
+        {"at": 0.32, "through": True, "pelvis": (0.0, 14.0, -14.0), "hips_turn": 10.0, "chest_turn": 26.0, "lean": 6.0, **ARMS,
+         "hand_r": (-10.0, 78.0, 138.0), "hand_l": (40.0, 2.0, 106.0), "blade": (0.0, 0.7, 0.8), "foot_l": (4.0, 32.0, 0.0)},
+        {"at": 0.46, "pelvis": (2.0, 15.0, -10.0), "hips_turn": 18.0, "chest_turn": 42.0, "lean": -4.0, **ARMS, "hand_r": (6.0, 62.0, 178.0),
+         "hand_l": (42.0, -8.0, 104.0), "blade": (0.2, 0.2, 1.0), "foot_l": (4.0, 32.0, 0.0)},
+        {"at": 0.7, "foot_l": (2.0, 15.0, 7.0)},
+        {"at": 0.9, **NOTHING, **BARE},
+    ]},
+}

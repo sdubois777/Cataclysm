@@ -44,8 +44,9 @@ def test_every_damage_type_with_effects_has_its_own_for_traps_and_widened_strike
     """A trap that holds a Death skill must not show Demonic fire, so each type names its own (2026-12-23)."""
     text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES["effect"])))
     have = set(re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+)', text))
-    needs = {("Device", moment) for moment in ("DeviceStrikes", "DeviceFlares", "DevicePulls", "DeviceWave", "DeviceBursts", "DeviceGives", "DeviceGiven")}
-    needs |= {("AnyStrike", "HalfRound"), ("AnyStrike", "AllRound")}
+    needs = {("Device", moment) for moment in ("DeviceStrikes", "DeviceFlares", "DevicePulls", "DeviceWave", "DeviceBursts", "DeviceGives", "DeviceGiven",
+                                                   "DeviceHolds")}
+    needs |= {("AnyStrike", moment) for moment in ("HalfRound", "AllRound", "StruckAgain", "Phantom", "Blast")}
     types = {name.split("_", 1)[0] for name in with_one("effect")}
     assert "Demonic" in types
     missing = sorted((f"{kind}_{name}", moment) for kind in types for name, moment in needs if (f"{kind}_{name}", moment) not in have)

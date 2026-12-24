@@ -456,6 +456,9 @@ public:
 	 */
 	void CarryItsFirer(AActor* Firer);
 
+	/** What is drawn on the firer while it is carried. Set by the skill, ended with the carry. */
+	TArray<TWeakObjectPtr<UObject>> CarriedLooks;
+
 	/** Whether this shot is carrying its firer now. Read by the firing skill and by tests. */
 	bool IsCarryingItsFirer() const { return Carried.IsValid() && !bFinished; }
 
@@ -653,6 +656,9 @@ public:
 	 * and the packaged log had no line saying how far a bolt flew or why it stopped.
 	 */
 	const TCHAR* WhyItStopped() const { return StopReason; }
+
+	/** Whether its flight ended back at its thrower, by its own way there or because the thrower called it back. */
+	bool HasComeBack() const;
 
 	/**
 	 * End the flight where it is now, for `Why`, as any other end does (`Finish`): its listeners are told and it goes.

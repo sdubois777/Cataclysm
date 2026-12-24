@@ -15,6 +15,9 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DevicePull = TEXT("/Game/Effects/Systems/Skills/NS_Device_Pull.NS_Device_Pull");
 	constexpr const TCHAR* DeviceWave = TEXT("/Game/Effects/Systems/Skills/NS_Device_Wave.NS_Device_Wave");
 	constexpr const TCHAR* DeviceGiven = TEXT("/Game/Effects/Systems/Skills/NS_Device_Given.NS_Device_Given");
+	constexpr const TCHAR* DeviceHolds = TEXT("/Game/Effects/Systems/Skills/NS_Device_Holds.NS_Device_Holds");
+	/** Made for the 8 m of a buff that a gadget holds round itself. */
+	constexpr float HoldsRadiusCm = 800.0f;
 	constexpr const TCHAR* SweepHalf = TEXT("/Game/Effects/Systems/Skills/NS_Sweep_Half.NS_Sweep_Half");
 	constexpr const TCHAR* SweepRound = TEXT("/Game/Effects/Systems/Skills/NS_Sweep_Round.NS_Sweep_Round");
 	constexpr const TCHAR* DemonicLayer = TEXT("/Game/Effects/Systems/Skills/NS_Layer_Demonic.NS_Layer_Demonic");
@@ -47,6 +50,27 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DemonicRupture = TEXT("/Game/Effects/Systems/Skills/NS_Rupture_Demonic.NS_Rupture_Demonic");
 	constexpr const TCHAR* DemonicRidgeRing = TEXT("/Game/Effects/Systems/Skills/NS_RidgeRing_Demonic.NS_RidgeRing_Demonic");
 	constexpr const TCHAR* DemonicReturn = TEXT("/Game/Effects/Systems/Skills/NS_Return_Demonic.NS_Return_Demonic");
+	// The Axe's and the Fist's, 2026-12-23.
+	constexpr const TCHAR* DemonicChop = TEXT("/Game/Effects/Systems/Skills/NS_Chop_Demonic.NS_Chop_Demonic");
+	constexpr const TCHAR* DemonicButcher = TEXT("/Game/Effects/Systems/Skills/NS_Butcher_Demonic.NS_Butcher_Demonic");
+	constexpr const TCHAR* DemonicWhirl = TEXT("/Game/Effects/Systems/Skills/NS_Whirl_Demonic.NS_Whirl_Demonic");
+	constexpr const TCHAR* DemonicRack = TEXT("/Game/Effects/Systems/Skills/NS_Rack_Demonic.NS_Rack_Demonic");
+	constexpr const TCHAR* DemonicBite = TEXT("/Game/Effects/Systems/Skills/NS_Bite_Demonic.NS_Bite_Demonic");
+	constexpr const TCHAR* DemonicCord = TEXT("/Game/Effects/Systems/Skills/NS_Cord_Demonic.NS_Cord_Demonic");
+	constexpr const TCHAR* DemonicSkid = TEXT("/Game/Effects/Systems/Skills/NS_Skid_Demonic.NS_Skid_Demonic");
+	constexpr const TCHAR* DemonicLodged = TEXT("/Game/Effects/Systems/Skills/NS_Lodged_Demonic.NS_Lodged_Demonic");
+	constexpr const TCHAR* DemonicKillCut = TEXT("/Game/Effects/Systems/Skills/NS_KillCut_Demonic.NS_KillCut_Demonic");
+	constexpr const TCHAR* DemonicKnuckle = TEXT("/Game/Effects/Systems/Skills/NS_Knuckle_Demonic.NS_Knuckle_Demonic");
+	constexpr const TCHAR* DemonicCoal = TEXT("/Game/Effects/Systems/Skills/NS_Coal_Demonic.NS_Coal_Demonic");
+	constexpr const TCHAR* DemonicHook = TEXT("/Game/Effects/Systems/Skills/NS_Hook_Demonic.NS_Hook_Demonic");
+	constexpr const TCHAR* DemonicPyre = TEXT("/Game/Effects/Systems/Skills/NS_Pyre_Demonic.NS_Pyre_Demonic");
+	constexpr const TCHAR* DemonicWedge = TEXT("/Game/Effects/Systems/Skills/NS_Wedge_Demonic.NS_Wedge_Demonic");
+	constexpr const TCHAR* DemonicBlood = TEXT("/Game/Effects/Systems/Skills/NS_Blood_Demonic.NS_Blood_Demonic");
+	constexpr const TCHAR* DemonicSplash = TEXT("/Game/Effects/Systems/Skills/NS_Splash_Demonic.NS_Splash_Demonic");
+	constexpr const TCHAR* DemonicStreak = TEXT("/Game/Effects/Systems/Skills/NS_Streak_Demonic.NS_Streak_Demonic");
+	constexpr const TCHAR* DemonicHeldFire = TEXT("/Game/Effects/Systems/Skills/NS_HeldFire_Demonic.NS_HeldFire_Demonic");
+	constexpr const TCHAR* DemonicPrimed = TEXT("/Game/Effects/Systems/Skills/NS_Primed_Demonic.NS_Primed_Demonic");
+	constexpr const TCHAR* DemonicComet = TEXT("/Game/Effects/Systems/Skills/NS_Comet_Demonic.NS_Comet_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// HOW LARGE EACH IS AT SCALE ONE, measured in pictures at the game's camera on 2026-12-22 (`tools/effect_shots.py`).
@@ -72,6 +96,14 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float PlungeRadiusCm = 500.0f;
 	constexpr float FlightBodyCm = 180.0f;
 	constexpr float FlightRadiusCm = 150.0f;
+	/** The Axe's and the Fist's. */
+	constexpr float ChopLengthCm = 180.0f;
+	constexpr float CordLengthCm = 1000.0f;
+	constexpr float KillCutRadiusCm = 100.0f;
+	constexpr float HookLengthCm = 250.0f;
+	constexpr float PyreRadiusCm = 400.0f;
+	constexpr float WedgeHalfWidthCm = 90.0f;
+	constexpr float SplashRadiusCm = 300.0f;
 	/** The skill enchantments'. */
 	constexpr float RuptureRadiusCm = 250.0f;
 	/** Echo's burst. OUR OWN since 2026-12-23: the pack's stayed 3 m wide however far Echo struck. */
@@ -195,14 +227,92 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Device"), EMoment::DeviceBursts, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
 		{TEXT("Demonic_Device"), EMoment::DeviceGives, DemonicWay, ESize::Length, WayLengthCm, 4},
 		{TEXT("Demonic_Device"), EMoment::DeviceGiven, DeviceGiven, ESize::Body, GlowBodyCm, 3},
+		{TEXT("Demonic_Device"), EMoment::DeviceHolds, DeviceHolds, ESize::Radius, HoldsRadiusCm, 12},
 		// AND WHAT ANY STRIKE SHOWS that an enchantment or a node has widened. SIX, as many as Molten Cleave's own arcs from its slag.
 		{TEXT("Demonic_AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 6},
 		{TEXT("Demonic_AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 6},
+		{TEXT("Demonic_AnyStrike"), EMoment::StruckAgain, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_AnyStrike"), EMoment::Phantom, DemonicGash, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_AnyStrike"), EMoment::Blast, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
 		{TEXT("Demonic_Greataxe_Support"), EMoment::Weapon, DemonicBlaze, ESize::Body, GlowBodyCm, 6},
 		{TEXT("Demonic_Greataxe_Support"), EMoment::Shoulders, DemonicBlaze, ESize::Body, GlowBodyCm, 6},
+
+		// THE AXE, 2026-12-23. Its basic attack: a short, thick arc and sparks that fall to the floor.
+		{TEXT("Demonic_Axe_Basic"), EMoment::Way, DemonicChop, ESize::Length, ChopLengthCm, 2},
+		{TEXT("Demonic_Axe_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Butcher's Heat: dark red heat off the axe and the arms, higher and brighter with every kill. ITS SKILL ENCHANTMENT'S burning cut lies
+		// where an enemy fell, and runs into the user who walks over it.
+		{TEXT("Demonic_Axe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Axe_Support"), EMoment::Weapon, DemonicButcher, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Axe_Support"), EMoment::Shoulders, DemonicButcher, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Axe_Support"), EMoment::LeftBehind, DemonicKillCut, ESize::Radius, KillCutRadiusCm, 8},
+		{TEXT("Demonic_Axe_Support"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 3},
+
+		// Carom: the axe spins from one enemy to the next, and each blow is brighter than the last.
+		{TEXT("Demonic_Axe_Heavy"), EMoment::Flight, DemonicWhirl, ESize::Body, FlightBodyCm, 6},
+		{TEXT("Demonic_Axe_Heavy"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Butcher's Bill: a short tail of flame on each axe and no more, because thirty are thrown in eight seconds.
+		{TEXT("Demonic_Axe_Ultimate"), EMoment::Flight, DemonicRack, ESize::Body, FlightBodyCm, 30},
+		{TEXT("Demonic_Axe_Ultimate"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Emberhaul: the burning cord to where the axe bit, and the feet that are dragged there. INTO A WALL OR THE FLOOR, its skill enchantment:
+		// splinters of stone and no wound.
+		{TEXT("Demonic_Axe_Movement"), EMoment::Leave, DemonicCord, ESize::Length, CordLengthCm, 2},
+		{TEXT("Demonic_Axe_Movement"), EMoment::Carried, DemonicSkid, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Axe_Movement"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Axe_Movement"), EMoment::AtAPlace, DemonicThump, ESize::Body, NickBodyCm, 2},
+
+		// Harrower: the axe stays in the enemy and burns there, and a streak of fire goes with it into the next.
+		{TEXT("Demonic_Axe_Special"), EMoment::Flight, DemonicWhirl, ESize::Body, FlightBodyCm, 6},
+		{TEXT("Demonic_Axe_Special"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Axe_Special"), EMoment::Buried, DemonicLodged, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Axe_Special"), EMoment::TornFree, DemonicStreak, ESize::Length, WayLengthCm, 4},
+
+		// THE FIST, 2026-12-23. NO ARC for its basic attack, as the approved page says: a small, hard flash at the knuckles.
+		{TEXT("Demonic_Fist_Basic"), EMoment::Hit, DemonicKnuckle, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Martyr's Ember: a coal in the chest, as bright as the store is full, and every blow that spends from it lets fire out. ITS SKILL
+		// ENCHANTMENT: a tongue of fire from the one struck to the enemy nearest it.
+		{TEXT("Demonic_Fist_Support"), EMoment::While, DemonicCoal, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Fist_Support"), EMoment::Spent, DemonicGash, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Fist_Support"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 4},
+
+		// Searing Hook: half a circle of fire, thicker and hotter the more health is missing. THE STREAK is the skill enchantment that carries the
+		// user to whoever struck last.
+		{TEXT("Demonic_Fist_Heavy"), EMoment::Way, DemonicHook, ESize::Length, HookLengthCm, 2},
+		{TEXT("Demonic_Fist_Heavy"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Fist_Heavy"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 2},
+
+		// Living Pyre: flames out of the whole body and to the edge of its circle, higher with every hit taken.
+		{TEXT("Demonic_Fist_Ultimate"), EMoment::While, DemonicPyre, ESize::Radius, PyreRadiusCm, 3},
+
+		// Cinder Rush: a wedge of fire before the shoulder. SENT AHEAD, its skill enchantment: the wedge alone.
+		{TEXT("Demonic_Fist_Movement"), EMoment::Carried, DemonicWedge, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Fist_Movement"), EMoment::Flight, DemonicWedge, ESize::Radius, WedgeHalfWidthCm, 3},
+		{TEXT("Demonic_Fist_Movement"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// Blood Pyre: dark blood that burns as it flies, and splashes. The tall fire that stands there is `ACataclysmGroundLook`'s. SIX, because a
+		// skill enchantment makes it splash three times more.
+		{TEXT("Demonic_Fist_Special"), EMoment::Flight, DemonicBlood, ESize::Body, FlightBodyCm, 4},
+		{TEXT("Demonic_Fist_Special"), EMoment::Arrive, DemonicSplash, ESize::Radius, SplashRadiusCm, 6},
+		{TEXT("Demonic_Fist_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// THE LAST SEVEN SKILL ENCHANTMENTS of the Dagger, the Warhammer and the Greataxe that looked as the skill does without them, 2026-12-23:
+		// a burning line to where the player points; flames off the body while each hit counts as from behind; feet dragged behind the thrown
+		// axe; a low fire round one who holds Burning Wrath; a burning line for each step of Pyroclasm; fire where two thrown enemies meet;
+		// and a trail through the air behind Crater's long leap.
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 2},
+		{TEXT("Demonic_Dagger_Support"), EMoment::Arrive, DemonicPrimed, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greataxe_Special"), EMoment::Carried, DemonicSkid, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greataxe_Support"), EMoment::HeldOn, DemonicHeldFire, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greataxe_Ultimate"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 3},
+		{TEXT("Demonic_Warhammer_Heavy"), EMoment::ThrownInto, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Warhammer_Movement"), EMoment::Carried, DemonicComet, ESize::Body, GlowBodyCm, 2},
 	};
 }
 

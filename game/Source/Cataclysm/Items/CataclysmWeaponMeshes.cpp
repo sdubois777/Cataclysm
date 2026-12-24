@@ -175,6 +175,28 @@ FTransform UCataclysmWeaponMeshes::ThrownFor(const UDataTable* Table, FName Base
 	return FTransform(ThrownTurnFrom(Grip), FVector(-Lead * Drawn, 0.0f, 0.0f), FVector(Drawn));
 }
 
+FVector UCataclysmWeaponMeshes::StrikingPart(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds)
+{
+	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
+	const FVector Leading = Grip.Quaternion().Inverse().RotateVector(FVector::UpVector);
+	const double Lead = FVector::DotProduct(MeshBounds.Origin, Leading) + (Leading.GetAbs() | MeshBounds.BoxExtent);
+	return Leading * Lead * StrikingPartOfItsLength;
+}
+
+FTransform UCataclysmWeaponMeshes::LodgedFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale,
+	const FVector& Where, const FVector& Toward)
+{
+	const float Drawn = Scale > 0.0f ? Scale : 1.0f;
+	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
+	// THE WIDTH OF THE MESH LIES ALONG X, so a weapon with an edge stands across its own way into the body, and one with a point along it.
+	const FString Name = Base.ToString();
+	const bool bHasAPoint = !Name.EndsWith(TEXT("axe"), ESearchCase::IgnoreCase) && !Name.EndsWith(TEXT("hammer"), ESearchCase::IgnoreCase);
+	const FQuat Turn = FRotator(bHasAPoint ? LodgedPointPitch : LodgedEdgePitch, Toward.Rotation().Yaw, 0.0f).Quaternion() * Grip.Quaternion();
+	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), FVector(Drawn));
+}
+
 FTransform UCataclysmWeaponMeshes::GripFor(const UDataTable* Table, FName Base, float Scale)
 {
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);

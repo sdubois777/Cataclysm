@@ -90,7 +90,7 @@ bool UCataclysmTriggeredSkill::FindSkillRowNamed(FName Named, const FString& Dam
 bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 									   float DamageShare, bool bPaysCost, const FVector* CastFrom, AActor* CastBy,
 									   float RadiusShare, const FCataclysmUseFigures* LaterBlowOf,
-									   const FVector* Facing, float TimeShare, bool bMadeByAFigure)
+									   const FVector* Facing, float TimeShare, bool bMadeByAFigure, float FigureWithinSeconds)
 {
 	UCataclysmAbilitySystemComponent* System =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
@@ -135,6 +135,7 @@ bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeapon
 	// `UCataclysmSkillTemplate::FreeRepeatCastBy`.
 	Template->FreeRepeatCastBy = CastBy;
 	Template->bMadeByAFigure = bMadeByAFigure;
+	Template->FigureWithinSeconds = FigureWithinSeconds;
 	// AND THE USE IT IS A LATER BLOW OF, when the caller gives that use's figures (Fault's second blow, 2026-12-21). WHO
 	// CAST IT COMES WITH THEM, held weakly, so a trap used up in between is still named as the caster it was.
 	if (LaterBlowOf)
