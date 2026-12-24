@@ -189,6 +189,8 @@ speed, the three that fight first and the ten seconds are our judgement.**
 - **A player who leaves the floor first finds the living ones on the next floor.** If all six are dead and the coffin was left unbroken, it is lost.
 - **In their places they walk through everybody and everybody through them**, so that nobody can hold the coffin up by standing in front of it. They are
   solid when they fight. One that something holds back for three seconds is put in its place.
+- **They round a corner on their feet.** Each walks to where its place will be. Until later on this day they aimed along the coffin's present direction, fell
+  behind at every corner, and the coffin stood for three seconds until they were put in their places, up to three times at one corner.
 - **The player's minions attack them as they attack any creature**, and so begin the fight.
 - **A bearer the player takes for their own counts as fallen**, and pays nothing.
 - **A bearer is a Boss but no floor's boss**: its death does not do what a dungeon rule ties to the floor's boss, such as clearing Raw Sewage. It does

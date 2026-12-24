@@ -356,9 +356,9 @@ TSet<FIntPoint> ACataclysmFunerealProcession::CellsStillToWalk() const
 	return bWalks ? Way.CellsBetween(Along, Way.LengthCm()) : TSet<FIntPoint>();
 }
 
-FVector ACataclysmFunerealProcession::SlotAt(const FVector& Middle, int32 Slot, int32 Standing) const
+FVector ACataclysmFunerealProcession::SlotAt(const FVector& Middle, float Facing, int32 Slot, int32 Standing) const
 {
-	return Middle + FRotator(0.0f, Yaw, 0.0f).RotateVector(FVector(PlaceBesideTheCoffin(Slot, Standing) * BodyScale, 0.0));
+	return Middle + FRotator(0.0f, Facing, 0.0f).RotateVector(FVector(PlaceBesideTheCoffin(Slot, Standing) * BodyScale, 0.0));
 }
 
 void ACataclysmFunerealProcession::SetPhase(ECataclysmProcessionPhase NewPhase)
@@ -458,7 +458,7 @@ void ACataclysmFunerealProcession::PutInItsPlace(ACataclysmEnemyCharacter& Beare
 {
 	const float HalfHeight =
 		Bearer.GetCapsuleComponent() ? Bearer.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
-	const FVector There = SlotAt(Ground, Slot, Standing) + FVector(0.0, 0.0, HalfHeight);
+	const FVector There = SlotAt(Ground, Yaw, Slot, Standing) + FVector(0.0, 0.0, HalfHeight);
 	Bearer.SetActorLocationAndRotation(There, FRotator(0.0f, Yaw, 0.0f));
 	Bearer.CoffinPlace = There;
 }
@@ -511,7 +511,7 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
 		Behind = FMath::Max(Behind, static_cast<float>(FVector::Dist2D(There[Slot]->GetActorLocation(),
-																	   SlotAt(Ground, Slot, There.Num()))));
+																	   SlotAt(Ground, Yaw, Slot, There.Num()))));
 	}
 	if (Behind <= ProcessionBehindCm)
 	{
@@ -545,11 +545,20 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 		Yaw = FMath::FixedTurn(Yaw, static_cast<float>((Ahead - Ground).Rotation().Yaw),
 							   ProcessionTurnDegreesPerSecond * Seconds);
 	}
-	const FVector Forward = FRotator(0.0f, Yaw, 0.0f).Vector() * (bShut ? 0.0f : ProcessionAheadCm);
+	// EACH GOES TO WHERE ITS PLACE WILL BE once the coffin has gone that far, turned as far as it turns in that time. Aimed
+	// along the coffin's present direction they fell behind at every corner, and the coffin stood until they were put in their
+	// places (2026-12-23). While the coffin waits for them they go to their places beside it.
+	const bool bGoesOn = !bShut && Behind <= ProcessionBehindCm;
+	const FVector Middle = bGoesOn ? Ahead : Ground;
+	const FVector Beyond = Way.At(Along + (bGoesOn ? 2.0f : 1.0f) * ProcessionAheadCm);
+	const float YawThen = (Beyond - Middle).IsNearlyZero(1.0)
+		? Yaw
+		: FMath::FixedTurn(Yaw, static_cast<float>((Beyond - Middle).Rotation().Yaw),
+						   ProcessionTurnDegreesPerSecond * ProcessionAheadCm / WalkCmPerSecond);
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
 		ACataclysmEnemyCharacter& Bearer = *There[Slot];
-		const FVector Goal = SlotAt(Ground, Slot, There.Num()) + Forward;
+		const FVector Goal = SlotAt(Middle, YawThen, Slot, There.Num());
 		Bearer.CoffinPlace = FVector(Goal.X, Goal.Y, Bearer.GetActorLocation().Z);
 		Bearer.SetCoffinWalkSpeed(WalkCmPerSecond
 								  * FMath::Clamp(static_cast<float>(FVector::Dist2D(Bearer.GetActorLocation(), Goal))
@@ -600,7 +609,7 @@ void ACataclysmFunerealProcession::StepReturning(float Seconds)
 	bool bAllThere = true;
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
-		const FVector Place = SlotAt(Ground, Slot, There.Num());
+		const FVector Place = SlotAt(Ground, Yaw, Slot, There.Num());
 		There[Slot]->CoffinPlace = FVector(Place.X, Place.Y, There[Slot]->GetActorLocation().Z);
 		bAllThere &= FVector::Dist2D(There[Slot]->GetActorLocation(), Place) <= ProcessionBehindCm;
 	}

@@ -179,7 +179,8 @@ public:
 	const UStaticMeshComponent* CoffinDrawn() const { return CoffinLook; }
 
 private:
-	FVector SlotAt(const FVector& Middle, int32 Slot, int32 Standing) const;
+	/** Where the bearer in `Slot` of `Standing` belongs with the coffin's middle there and facing that way. */
+	FVector SlotAt(const FVector& Middle, float Facing, int32 Slot, int32 Standing) const;
 	void SetPhase(ECataclysmProcessionPhase NewPhase);
 	void SeeWhoFell();
 	void BeginTheFight();

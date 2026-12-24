@@ -39218,6 +39218,76 @@ bool FCataclysmProcessionDeadTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// THEY ROUND EVERY CORNER ON THEIR FEET: nobody is put in its place on three floors' whole ways, though the ways turn. Only
+// putting one there moves a bearer within the procession's own step, because in this world the test walks them.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionCornerTest,
+	"Cataclysm.DungeonModifierEffects.PoleBearersRoundEveryCornerWithoutBeingPutInTheirPlaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionCornerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
+	float Turned = 0.0f;
+	int32 PutInTheirPlaces = 0;
+	for (int32 FloorNumber = 2; Mode && FloorNumber <= 4; ++FloorNumber)
+	{
+		if (FloorNumber > 2 && !TestTrue(TEXT("set-up: the next floor was reached"), Mode->GoToFloor(FloorNumber)))
+		{
+			return false;
+		}
+		Mode->ClearFloorEnemies();
+		ACataclysmFunerealProcession* Procession = Mode->FunerealProcessionNow();
+		if (!TestNotNull(TEXT("set-up: it has the procession"), Procession))
+		{
+			return false;
+		}
+		constexpr float StepSeconds = 0.1f;
+		const float Needed = Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond;
+		float Taken = 0.0f;
+		for (; Taken < 3.0f * Needed && Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying; Taken += StepSeconds)
+		{
+			FVector Walked[ACataclysmFunerealProcession::Bearers];
+			for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+			{
+				ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+				if (!TestNotNull(TEXT("set-up: all six stand"), Bearer))
+				{
+					return false;
+				}
+				Bearer->SetActorLocation(FMath::VInterpConstantTo(Bearer->GetActorLocation(), Bearer->CoffinPlace,
+																 StepSeconds, Bearer->CoffinWalkSpeedCmPerSecond));
+				Walked[Index] = Bearer->GetActorLocation();
+			}
+			const float Faced = static_cast<float>(Procession->GetActorRotation().Yaw);
+			Procession->Step(StepSeconds);
+			Turned += FMath::Abs(FMath::FindDeltaAngleDegrees(
+				Faced, static_cast<float>(Procession->GetActorRotation().Yaw)));
+			for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+			{
+				const ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+				PutInTheirPlaces += Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying && Bearer
+						&& FVector::Dist2D(Bearer->GetActorLocation(), Walked[Index]) > 1.0 ? 1 : 0;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("floor %d: %.0f m in %.0f seconds, %.0f without a corner"), FloorNumber,
+								Procession->WayLengthCm() / 100.0f, Taken, Needed));
+		TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
+	}
+	TestTrue(FString::Printf(TEXT("set-up: their ways turned (%.0f degrees)"), Turned), Turned >= 90.0f);
+	TestEqual(TEXT("**nobody was put in its place**"), PutInTheirPlaces, 0);
+	return true;
+}
+
 // A HORDE ARENA HAS NO WAY OUT TO CARRY A COFFIN TO, SO NO PROCESSION WALKS THERE, AND THE NEXT DUNGEON HAS SIX AGAIN.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionHordeTest,
 	"Cataclysm.DungeonModifierEffects.NoFunerealProcessionWalksInAHordeArena",
