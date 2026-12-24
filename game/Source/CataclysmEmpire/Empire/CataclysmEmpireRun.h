@@ -1505,8 +1505,8 @@ public:
 	int32 LastClearWalkDays = 0;
 
 	/**
-	 * The Cataclysm whose boss the last clear took the strength of one ordinary dungeon off, or `None`. Set by
-	 * `ClearDungeon` and not by `NoteClear`. For `UCataclysmEmpireMapLayout::LastClearLine`. SAVED, because the return
+	 * The Cataclysm whose boss the last clear took the strength of one ordinary dungeon off, now or from the next one
+	 * (`ContributionsOwedToQuests`), or `None` after any clear but a Quest dungeon's. Set by `ClearDungeon` and not by `NoteClear`. For `UCataclysmEmpireMapLayout::LastClearLine`. SAVED, because the return
 	 * to the map is a load; no version was raised, and a file without it loads as `None`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -1798,7 +1798,7 @@ public:
 	/**
 	 * Every ordinary dungeon defeated this run, with its sender and sub-type, in the order defeated: one entry each time
 	 * `BasicDungeonsCleared` rises, before the boss opens and after, LESS THOSE QUEST DUNGEONS TOOK OFF AGAIN: since
-	 * 2026-12-23 every Quest dungeon defeated removes the newest one its own Cataclysm sent. Issue #3037, slice S2; the model's
+	 * 2026-12-23 every Quest dungeon defeated removes the newest one its own Cataclysm sent, or the next. Issue #3037, slice S2; the model's
 	 * `Simulation.contributions`.
 	 *
 	 * ON THE RUN AND NOT ON THE BOSS DUNGEON, because most of them are earned before it exists. A Scout Parties bonus
@@ -1814,6 +1814,15 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 ContributionsTakenByQuests = 0;
+
+	/**
+	 * For each Cataclysm, how many of its next ordinary dungeons will not strengthen its boss: one for every Quest dungeon
+	 * cleared while it held no contribution of its own. `ClearDungeon` counts it down, so the order of clearing does not
+	 * matter. ABOVE NOUGHT ONLY WHILE THAT CATACLYSM HOLDS NONE. SAVED; no version was raised, and a file without it
+	 * loads as empty. Not `QuestObjectivesByCataclysm`, which `FinishTheCataclysm` also writes.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	TMap<ECataclysmType, int32> ContributionsOwedToQuests;
 
 	/**
 	 * What the arena of `Arena` holds out of `Contributions`, in a boss dungeon whose arenas are `Arenas`. Issue #3037,

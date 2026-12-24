@@ -1045,6 +1045,9 @@ bool FCataclysmCityScreenQuestKindTest::RunTest(const FString& Parameters)
 		{
 			Dungeon.Type = Dungeon.DungeonId == 742 ? ECataclysmDungeonType::Basic : ECataclysmDungeonType::Quest;
 			Dungeon.SubType = ECataclysmDungeonSubType::Elite;
+			// SENT BY DEATH, all but the first, which names nobody. Since 2026-12-23 a Quest dungeon's line ends with whose
+			// last boss its clear weakens.
+			Dungeon.Cataclysm = Dungeon.DungeonId == 740 ? ECataclysmType::None : ECataclysmType::Death;
 		}
 	}
 
@@ -1061,7 +1064,8 @@ bool FCataclysmCityScreenQuestKindTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the Quest dungeon on the first city is named a Quest dungeon"), OnTheFirst[0],
 			  FString(TEXT("Elite Quest, 22 floors, walk 22 days, 7 days until it bites")));
 	TestEqual(TEXT("and so is the one on the second"), OnTheSecond[0],
-			  FString(TEXT("Elite Quest, 23 floors, walk 23 days, 15 days until it bites")));
+			  FString(TEXT("Elite Quest, 23 floors, walk 23 days, 15 days until it bites. Clearing it takes the strength of one "
+						   "ordinary dungeon off the last boss of Death.")));
 	TestEqual(TEXT("CONTROL: the Basic dungeon beside it names its sub-type only"), OnTheSecond[1],
 			  FString(TEXT("Elite, 9 floors, walk 9 days, 30 days until it bites")));
 	return true;

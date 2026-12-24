@@ -475,6 +475,9 @@ class Simulation:
         #: what the game's contribution records, and which statistic it raises
         #: is the sub-type table's (issue #3037, slice S3).
         self.contributions: list[tuple[str, str]] = []
+        #: For each Cataclysm, how many of its next ordinary dungeons add no
+        #: contribution: one for every Quest dungeon cleared while it held none.
+        self.contributions_owed: dict[str, int] = {}
         #: The earned boss's depth before any growth: what it rolled when it
         #: opened, 0 until then. Its depth is this plus `basic_cleared` times
         #: `cataclysm_floors_per_dungeon_cleared`, worked out again on every
@@ -2128,7 +2131,11 @@ class Simulation:
         # `cataclysm_floors_per_dungeon_cleared`.
         if d.dtype is DungeonType.BASIC:
             self.basic_cleared += 1
-            self.contributions.append((d.source, d.subtype))
+            # A QUEST DUNGEON THAT FOUND NONE TO TAKE TAKES THIS ONE.
+            if self.contributions_owed.get(d.source, 0) > 0:
+                self.contributions_owed[d.source] -= 1
+            else:
+                self.contributions.append((d.source, d.subtype))
             # AND AN EARNED BOSS ALREADY OPEN GROWS BY IT, since 2026-11-02.
             # The design's Dungeon Basics bullet counts every ordinary dungeon
             # defeated, before the boss opens and after.
@@ -2165,6 +2172,9 @@ class Simulation:
                             if sender == d.source]
                     if held:
                         del self.contributions[held[-1]]
+                    else:
+                        self.contributions_owed[d.source] = (
+                            self.contributions_owed.get(d.source, 0) + 1)
 
             self._maybe_open_cataclysm()
 

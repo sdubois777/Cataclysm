@@ -1316,8 +1316,8 @@ class TuningConfig:
     })
 
     # EVERY QUEST DUNGEON CLEARED TAKES THE STRENGTH OF ONE ORDINARY DUNGEON OFF
-    # THE LAST BOSS: the newest contribution its own Cataclysm sent, none when
-    # there is none, and nothing kept for later. The project owner decided it on
+    # THE LAST BOSS: the newest contribution its own Cataclysm sent, or the
+    # next one it sends when it holds none. The project owner decided it on
     # 2026-12-23 for every Cataclysm alike (`docs/DECISIONS.md`). False is the
     # rule before it, for the comparison.
     quest_clear_weakens_boss: bool = True

@@ -8552,9 +8552,10 @@ add are about one in fifteen of its depth.
 **Every ordinary dungeon defeated is one contribution to the boss of the Cataclysm that sent it**, in place of one
 floor. Retaken Dungeon Cities do not count. **Every Quest dungeon defeated takes one contribution off again** (the
 project owner, 2026-12-23): the newest one its own Cataclysm sent, whatever its sub-type, with all that the
-contribution gave, its item quantity included. When its Cataclysm has none left it takes nothing, and nothing is kept
-for later. It never takes another Cataclysm's, nor one whose sender an old save did not record. The empire map says so
-after the clear: "It took the strength of one ordinary dungeon off the last boss of Death." The project owner's lean in
+contribution gave, its item quantity included. When its Cataclysm has none, it takes the next one instead: that ordinary
+dungeon does not strengthen the boss, so the order of clearing does not matter. It never takes another Cataclysm's, nor one whose sender an old save did not record. The empire map says so
+after the clear: "It took the strength of one ordinary dungeon off the last boss of Death.", or "The next ordinary dungeon
+of Death will not strengthen its last boss."; the city screen says it before the dungeon is entered. The project owner's lean in
 #3037 was that
 dungeons defeated give "the boss health/damage/etc. Maybe a different stat based on what type of dungeon contributed."
 **Each contribution is sized to be worth +2% of the boss's danger**, and the defeated dungeon's sub-type decides the

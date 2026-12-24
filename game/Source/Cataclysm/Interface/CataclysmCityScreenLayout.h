@@ -270,6 +270,10 @@ public:
 	 * A DUNGEON THE VOID SENT, ON A CITY HOLDING VOID STACKS, ENDS WITH WHAT
 	 * CLEARING IT TAKES OFF, since 2026-12-21: "..., 9 days until it bites,
 	 * clearing it removes 3 Void stacks". Never more than the city holds.
+	 *
+	 * A QUEST DUNGEON THAT NAMES ITS SENDER ENDS WITH WHOSE LAST BOSS ITS CLEAR
+	 * WEAKENS, since 2026-12-23: ". Clearing it takes the strength of one
+	 * ordinary dungeon off the last boss of Death."
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static TArray<FString> DungeonLinesFor(const UCataclysmEmpireRun* Run,

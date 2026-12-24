@@ -618,6 +618,7 @@ bool FCataclysmSaveGather::ProgressFrom(const UCataclysmEmpireRun& Run,
 	// AND ITS CONTRIBUTIONS, issue #3037 slice S2. The arenas travel on the boss dungeon itself, in `Dungeons`.
 	Record.CataclysmContributions = Run.CataclysmContributions;
 	Record.ContributionsTakenByQuests = Run.ContributionsTakenByQuests;
+	Record.ContributionsOwedToQuests = Run.ContributionsOwedToQuests;
 	// THE WIN OF THE RUN BEFORE THIS ONE, since run record version 5 (issue #1324 slice 6e, 2026-11-03), for the line
 	// the new run's map shows.
 	Record.LastRunWonDay = Run.LastRunWonDay;

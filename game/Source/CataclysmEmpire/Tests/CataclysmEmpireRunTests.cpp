@@ -8981,8 +8981,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossQuestWeakensTest,
 /**
  * The owner's rule of 2026-12-23, for each of the four built Cataclysms alike: a Quest dungeon cleared takes the newest
  * contribution its own Cataclysm sent off the list the last boss is strengthened by. It takes no other Cataclysm's and
- * none that nobody sent, never goes below none, and keeps nothing for later. The count of ordinary dungeons defeated
- * stays. Prints "QUEST WEAKENS".
+ * none that nobody sent. When there is none it takes the next one its own Cataclysm sends, so the order of clearing does
+ * not matter. The count of ordinary dungeons defeated stays. Prints "QUEST WEAKENS".
  */
 bool FCataclysmEarnedBossQuestWeakensTest::RunTest(const FString& Parameters)
 {
@@ -9048,20 +9048,29 @@ bool FCataclysmEarnedBossQuestWeakensTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%s: the second takes the last of its own"), *Name), Held(), Rest);
 		ClearAQuest();
 		TestEqual(FString::Printf(TEXT("%s: the third finds none and takes nobody else's"), *Name), Held(), Rest);
-		TestTrue(FString::Printf(TEXT("%s: and weakened no boss"), *Name),
-				 Run->LastClearWeakenedTheBossOf == ECataclysmType::None);
+		TestEqual(FString::Printf(TEXT("%s: so it waits for the next"), *Name),
+				  Run->ContributionsOwedToQuests.FindRef(Own), 1);
 
+		const FString OtherElite = TEXT(", ") + Named(TEXT("other"), ECataclysmDungeonSubType::Elite);
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Other, ECataclysmDungeonSubType::Elite));
+		TestEqual(FString::Printf(TEXT("%s: another Cataclysm's next one is not taken"), *Name), Held(), Rest + OtherElite);
 		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Siege));
-		TestEqual(FString::Printf(TEXT("%s: nothing was kept, so the next ordinary dungeon counts"), *Name), Held(),
-				  Rest + TEXT(", ") + Siege);
-		TestEqual(FString::Printf(TEXT("%s: two were taken in all"), *Name), Run->ContributionsTakenByQuests, 2);
+		TestEqual(FString::Printf(TEXT("%s: its own next one is"), *Name), Held(), Rest + OtherElite);
+		TestEqual(FString::Printf(TEXT("%s: and it waits no more"), *Name), Run->ContributionsOwedToQuests.FindRef(Own), 0);
+		Run->ClearDungeon(Place(ECataclysmDungeonType::Basic, Own, ECataclysmDungeonSubType::Siege));
+		TestEqual(FString::Printf(TEXT("%s: the one after that counts"), *Name), Held(),
+				  Rest + OtherElite + TEXT(", ") + Siege);
+		TestEqual(FString::Printf(TEXT("%s: three were taken in all"), *Name), Run->ContributionsTakenByQuests, 3);
 		TestEqual(FString::Printf(TEXT("%s: the ordinary dungeons defeated stay counted"), *Name),
-				  Run->BasicDungeonsCleared, 5);
+				  Run->BasicDungeonsCleared, 7);
+		ClearAQuest(); // Takes the last held.
+		ClearAQuest(); // Waits, so the new run below has something to forget.
 		AddInfo(FString::Printf(TEXT("QUEST WEAKENS: %s: \"%s\", %d taken, %d ordinary"), *Name, *Held(),
 								Run->ContributionsTakenByQuests, Run->BasicDungeonsCleared));
 
 		Run->Begin(/* Seed */ 7);
 		TestEqual(FString::Printf(TEXT("%s: a new run has taken none"), *Name), Run->ContributionsTakenByQuests, 0);
+		TestTrue(FString::Printf(TEXT("%s: and none waits"), *Name), Run->ContributionsOwedToQuests.IsEmpty());
 	}
 	return true;
 }

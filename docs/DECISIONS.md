@@ -12,12 +12,14 @@ takes the strength of one ordinary dungeon off the last boss again. It would hol
 - **What is taken** is one contribution (issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037)): the newest one the same Cataclysm sent, with
   its sub-type's strength, its part of the ability level and its 2% item quantity. The newest is what the simulation took; its fight does not read the
   sub-type, so which one is taken is a judgement.
-- **Never below none, and nothing is kept for later.** A Quest dungeon defeated before any ordinary one of its Cataclysm takes nothing. So does one whose
-  Cataclysm has only contributions without a sender, which come from saves older than issue #3037.
+- **The order of clearing does not matter.** A Quest dungeon that finds no contribution of its Cataclysm takes the next one, counted for each Cataclysm and
+  saved. The coordinating session, 2026-12-23: the owner read "every Quest dungeon you clear" and "no exception to learn", and a player who clears the Quest
+  dungeon first must not lose what it gives. Contributions without a sender, from saves older than issue #3037, are never taken.
 - **No floors are taken back**, because no boss dungeon has grown since 2026-12-09.
 - **The count of ordinary dungeons defeated stays as it is**: it says what the player cleared, and the empire tree reads it. The save holds how many were
   taken, because a load gives an old file one contribution for each ordinary dungeon it does not name, and would have given back every one taken.
-- **The empire map says it** in the line after the clear.
+- **The empire map says it** in the line after the clear, also when the next ordinary dungeon is the one taken. **The city screen says it before** the dungeon
+  is entered.
 - **"Void countermeasures" is struck from the design**: it was never described, and clearing the Void's dungeons already takes stacks off a city.
 
 **WHY.** The Void's Quest dungeon goes to four floors and War's to eight, neither of which is built. The days that saves go into ordinary dungeons, and each

@@ -3002,6 +3002,10 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 ContributionsTakenByQuests = 0;
 
+	/** `UCataclysmEmpireRun::ContributionsOwedToQuests`. No version was raised: a file without it loads as empty. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<ECataclysmType, int32> ContributionsOwedToQuests;
+
 	/**
 	 * The run before this one, when it was won: the day it was won, the tier it was played at, the Cataclysm whose boss
 	 * the win was paid for, and the passive points that paid. `UCataclysmEmpireRun::LastRunWonDay` and the three beside

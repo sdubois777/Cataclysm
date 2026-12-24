@@ -205,6 +205,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	CataclysmDungeonBaseFloors = 0;
 	CataclysmContributions.Reset();
 	ContributionsTakenByQuests = 0;
+	ContributionsOwedToQuests.Reset();
 	StoppedCataclysms.Reset(); // No boss of this run has died.
 
 	// AND IT IS NOT WON, AND CARRIES NO WIN LINE: the caller that begins the run after a win notes the last one's
@@ -2131,10 +2132,22 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 
 		// AND IT IS A CONTRIBUTION TO THE BOSS'S FIGHT, with the Cataclysm that sent it and its sub-type, as the model's
 		// `_finish_current` appends `(d.source, d.subtype)`. Issue #3037, slice S2.
-		FCataclysmContribution Contribution;
-		Contribution.Sender = Sender;
-		Contribution.SubType = SubType;
-		CataclysmContributions.Add(Contribution);
+		//
+		// UNLESS A QUEST DUNGEON OF THE SAME CATACLYSM, CLEARED WHEN IT HELD NONE, WAITS FOR ONE: then it is taken at once,
+		// and the order of clearing does not matter. 2026-12-23; see `ContributionsOwedToQuests`.
+		int32* Owed = ContributionsOwedToQuests.Find(Sender);
+		if (Owed != nullptr && *Owed > 0)
+		{
+			--*Owed;
+			++ContributionsTakenByQuests;
+		}
+		else
+		{
+			FCataclysmContribution Contribution;
+			Contribution.Sender = Sender;
+			Contribution.SubType = SubType;
+			CataclysmContributions.Add(Contribution);
+		}
 
 		// AND A BOSS ALREADY STANDING GROWS BY IT, since 2026-11-02: the ordinary
 		// dungeons defeated after it opened count as well as those before.
@@ -2166,7 +2179,7 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 
 			// AND IT TAKES THE STRENGTH OF ONE ORDINARY DUNGEON OFF ITS CATACLYSM'S BOSS, the owner's decision of
 			// 2026-12-23, for every Cataclysm alike: the newest of those the same Cataclysm sent, as the model's
-			// `_finish_current` does. Nothing when it holds none, and nothing is kept for later.
+			// `_finish_current` does. When it holds none, the next one it sends is taken as it is cleared, above.
 			//
 			// `BasicDungeonsCleared` STAYS, because it counts what the player cleared; what was taken is counted apart,
 			// so that a load does not fill the list up again.
@@ -2176,8 +2189,12 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 			{
 				CataclysmContributions.RemoveAt(Newest);
 				++ContributionsTakenByQuests;
-				LastClearWeakenedTheBossOf = Sender;
 			}
+			else
+			{
+				++ContributionsOwedToQuests.FindOrAdd(Sender);
+			}
+			LastClearWeakenedTheBossOf = Sender;
 		}
 
 		// AND THE CLEAR THAT MEETS THE REQUIREMENT OPENS THE BOSS DUNGEON, last in

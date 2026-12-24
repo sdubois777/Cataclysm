@@ -569,6 +569,12 @@ FString UCataclysmEmpireMapLayout::LastDeathLine(const UCataclysmEmpireRun* Run)
 						   Run->LastDeathDay, *Where, *WalkPart, *CostPart, *FellPart);
 }
 
+FString UCataclysmEmpireMapLayout::NameInASentence(ECataclysmType Cataclysm)
+{
+	return Cataclysm == ECataclysmType::Void ? FString(TEXT("the Void"))
+											 : UCataclysmRoster::NameFor(Cataclysm).ToString();
+}
+
 FString UCataclysmEmpireMapLayout::LastClearLine(const UCataclysmEmpireRun* Run)
 {
 	// NOTHING TO SAY: no run, a run that has not begun, or no clear yet, which `INDEX_NONE` marks because a clear can be
@@ -585,13 +591,18 @@ FString UCataclysmEmpireMapLayout::LastClearLine(const UCataclysmEmpireRun* Run)
 		? FString(TEXT("The walk owed no whole day."))
 		: FString::Printf(TEXT("The walk's %d day%s ran."), Walk, Walk == 1 ? TEXT("") : TEXT("s"));
 
-	// AND WHAT A QUEST DUNGEON'S CLEAR TOOK OFF THE LAST BOSS, the owner's rule of 2026-12-23: nothing when it took none.
+	// AND WHAT A QUEST DUNGEON'S CLEAR TOOK OFF THE LAST BOSS, the owner's rule of 2026-12-23. While its Cataclysm waits
+	// for ordinary dungeons to take, the clear found none, so the line says what will happen instead.
 	FString WeakenedPart;
 	if (Run->LastClearWeakenedTheBossOf != ECataclysmType::None)
 	{
-		const FString Whose = Run->LastClearWeakenedTheBossOf == ECataclysmType::Void
-			? FString(TEXT("the Void")) : UCataclysmRoster::NameFor(Run->LastClearWeakenedTheBossOf).ToString();
-		WeakenedPart = FString::Printf(TEXT(" It took the strength of one ordinary dungeon off the last boss of %s."), *Whose);
+		const FString Whose = NameInASentence(Run->LastClearWeakenedTheBossOf);
+		const int32 Owed = Run->ContributionsOwedToQuests.FindRef(Run->LastClearWeakenedTheBossOf);
+		WeakenedPart = Owed <= 0
+			? FString::Printf(TEXT(" It took the strength of one ordinary dungeon off the last boss of %s."), *Whose)
+			: Owed == 1
+			? FString::Printf(TEXT(" The next ordinary dungeon of %s will not strengthen its last boss."), *Whose)
+			: FString::Printf(TEXT(" The next %d ordinary dungeons of %s will not strengthen its last boss."), Owed, *Whose);
 	}
 
 	return FString::Printf(TEXT("Day %d: you cleared %s. %s%s"), Run->LastClearDay, *Where, *WalkPart, *WeakenedPart);

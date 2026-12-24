@@ -349,6 +349,24 @@ class TestAQuestClearWeakensTheBoss:
         d.source = sender
         clear(sim, d)
 
+    def ordinary(self, sim, sender):
+        d = sim._make_dungeon(DungeonType.BASIC, outpost(sim))
+        d.source, d.subtype = sender, "Siege"
+        clear(sim, d)
+
+    def test_the_order_of_clearing_does_not_matter(self):
+        sim = campaign(2)
+        first, second = sim.active_types
+        self.quest(sim, first)
+        self.quest(sim, first)
+        self.ordinary(sim, second)
+        assert sim.contributions == [(second, "Siege")]
+        self.ordinary(sim, first)
+        self.ordinary(sim, first)
+        assert sim.contributions == [(second, "Siege")]
+        self.ordinary(sim, first)
+        assert sim.contributions == [(second, "Siege"), (first, "Siege")]
+
     def test_it_takes_the_newest_of_its_own_and_never_below_none(self):
         sim = campaign(2)
         first, second = sim.active_types

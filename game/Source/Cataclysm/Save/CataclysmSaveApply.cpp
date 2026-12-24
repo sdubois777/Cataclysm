@@ -1058,6 +1058,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// so they are not given back.
 	Run.CataclysmContributions = Record.CataclysmContributions;
 	Run.ContributionsTakenByQuests = Record.ContributionsTakenByQuests;
+	Run.ContributionsOwedToQuests = Record.ContributionsOwedToQuests;
 	while (Run.CataclysmContributions.Num() + Run.ContributionsTakenByQuests < Run.BasicDungeonsCleared)
 	{
 		Run.CataclysmContributions.Add(FCataclysmContribution());
