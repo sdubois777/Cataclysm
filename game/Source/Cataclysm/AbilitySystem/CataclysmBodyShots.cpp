@@ -62,6 +62,8 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Player/CataclysmPlayerController.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "SceneView.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
@@ -1363,6 +1365,29 @@ namespace CataclysmBodyShots
 		return false;
 	}
 
+	/**
+	 * `-NoGeneralEffects`: the five effects every hit, shot, swing, cast and zone without a look of its own is drawn with are taken away as soon as
+	 * they are made, after the actors have moved and before the picture is drawn. FOR A CHECKOUT WITHOUT THE FILES THEY ARE MADE OF, where
+	 * each would be a grey square.
+	 */
+	void TakeTheGeneralEffectsAway(UWorld* World, ELevelTick, float)
+	{
+		static const TSet<FName> General = {TEXT("NS_Impact_Point"), TEXT("NS_Impact_Ground"), TEXT("NS_Proj_Body"), TEXT("NS_Cast_Windup"),
+											TEXT("NS_Strike_Arc")};
+		TArray<UNiagaraComponent*> Gone;
+		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
+		{
+			if (It->GetWorld() == World && It->GetAsset() && General.Contains(It->GetAsset()->GetFName()))
+			{
+				Gone.Add(*It);
+			}
+		}
+		for (UNiagaraComponent* const One : Gone)
+		{
+			One->DestroyComponent();
+		}
+	}
+
 	/** After the engine is up and before the first level loads, so the floor is built from these settings. */
 	void Prepare()
 	{
@@ -1401,6 +1426,10 @@ namespace CataclysmBodyShots
 		FApp::SetFixedDeltaTime(1.0 / FramesPerSecond);
 		FApp::SetUseFixedTimeStep(true);
 		FTSTicker::GetCoreTicker().AddTicker(TEXT("CataclysmBodyShots"), 0.0f, &Tick);
+		if (FParse::Param(FCommandLine::Get(), TEXT("NoGeneralEffects")))
+		{
+			FWorldDelegates::OnWorldPostActorTick.AddStatic(&TakeTheGeneralEffectsAway);
+		}
 	}
 
 	const FDelayedAutoRegisterHelper Register(

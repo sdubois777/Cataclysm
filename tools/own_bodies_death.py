@@ -35,8 +35,10 @@ STONE_BEFORE, STONE_THICK = 9.05, 5.5
 #: DIRECTIONS ARE THE OPPOSITE ones of all of these.
 SHAFT, SHAFT_LONG, SHAFT_BELOW, BLADE, BLADE_LONG = SWORD, 101.0, 58.0, (-0.9763, -0.0800, -0.2011), 74.0
 #: THE SKELETAL MAGE'S STAFF, a spine with the pelvis on top, seen from the right hand: where the hand goes round it, how much of it is below that, and the light
-#: between the wings of the pelvis, where the bolt leaves. It points as the sword does. Measured by the session that builds the body, 2026-12-23.
+#: between the wings of the pelvis. It points as the sword does. Measured by the session that builds the body, 2026-12-23.
 STAFF_GRIP, STAFF_BELOW, STAFF_LIGHT = (-8.9, 1.9, 3.3), 109.4, (-26.5, -12.1, 96.7)
+#: HIS OPEN MOUTH, where his bolts leave (`docs/Skill_Looks.md`, Bone Choir), seen from the head: (0, 9.4, 160.3) at rest in his 185 cm, `SkeletalMage_places.json`.
+MOUTH = (-6.6, 8.5, 0.0)
 #: The Barrow Guard's sword lies there too: at `GRIP`, where the scythe is held, the bones of two fingers would run through it.
 SWORD_GRIP = STAFF_GRIP
 FINGERS, PALM = (-0.9943, -0.1051, 0.0177), (-0.1027, 0.9891, 0.1050)

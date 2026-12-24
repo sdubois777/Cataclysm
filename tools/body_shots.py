@@ -9,10 +9,13 @@ scene) and quits by itself. Only a game this script started is ever ended by it.
 IT TAKES NOTHING WHILE SOMEBODY PLAYS: it looks for a minute whether `Cataclysm.exe` runs, and gives up the moment it does. It
 does not wait for the game to be closed, because Unreal is held meanwhile.
 
+CATACLYSM_NO_GENERAL_EFFECTS=1 leaves out the general hit, shot, swing, cast and zone effects, for a checkout that lacks the files they are made of.
+
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public: the floor in the pictures may wear a bought pack.
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import subprocess
 import sys
@@ -51,7 +54,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmBodyShots={folder.as_posix()}" {STONE}'
-        + (f" -Scenes={scenes}" if scenes else ""))
+        + (f" -Scenes={scenes}" if scenes else "") + (" -NoGeneralEffects" if os.environ.get("CATACLYSM_NO_GENERAL_EFFECTS") else ""))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
         time.sleep(1)
