@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/DecalComponent.h"
@@ -222,7 +223,7 @@ namespace CataclysmSkillVisualsDeathFile
 	{
 		FCataclysmDeathSignAsk Shadow;
 		Shadow.Sign = ESign::Hour;
-		Shadow.At = Enemy.GetActorLocation();
+		Shadow.At = FCataclysmBodySlide::SeenAt(Enemy);
 		Shadow.Toward = Toward;
 		Shadow.LengthCm = static_cast<float>(FMath::Clamp(HeightOf(&Enemy) * 1.05, 120.0, 320.0));
 		Shadow.SizeCm = static_cast<float>(FMath::Clamp(Enemy.GetSimpleCollisionRadius() * 2.0, 50.0, 160.0));
@@ -306,7 +307,7 @@ namespace CataclysmSkillVisualsDeathFile
 			// IT GOES ALONG WITH ITS ENEMY AND DOES NOT TURN WITH IT: its own turning is what is seen. NOT HUNG ON IT AS OTHER SIGNS ARE, which end with their
 			// body: the blow lets go of it, and it still cuts under one that this blow kills.
 			const FRotator Lies = Made->GetActorRotation();
-			Made->AttachToComponent(Enemy->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
+			Made->AttachToComponent(FCataclysmBodySlide::HangsOn(*Enemy), FAttachmentTransformRules::KeepWorldTransform);
 			Made->GetRootComponent()->SetUsingAbsoluteRotation(true);
 			Made->SetActorRotation(Lies);
 			All.Add(Enemy, FTurning{Made, &Scene.User});

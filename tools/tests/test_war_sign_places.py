@@ -63,7 +63,7 @@ def test_the_game_keeps_each_sign_as_long_as_its_material_needs_to_end_it():
         else:
             found |= dict.fromkeys(waiting or ["others"], float(seconds))
             waiting = []
-    kinds = {"Plates": "Plates", "Earth": "Earth", "Bolt": "Iron", "Stake": "Iron", "Spike": "Iron", "RoundShield": "RoundShield", "StuckSword": "Blade"}
+    kinds = {"Plates": "Plates", "OnePlate": "Plates", "Earth": "Earth", "Bolt": "Iron", "Stake": "Iron", "Spike": "Iron", "RoundShield": "RoundShield", "StuckSword": "Blade"}
     assert set(found) == set(kinds) | {"others"}
     assert all(found[sign] == moves.CLOSING[kind] for sign, kind in kinds.items())
     assert {moves.CLOSING[kind] for kind in ("Leather", "Cloth", "Cut")} == {found["others"]}

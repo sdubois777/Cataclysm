@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 
@@ -117,14 +118,14 @@ namespace CataclysmSkillVisualsVoidFile
 			return;
 		}
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		Part.Holds.On = Held->GetRootComponent();
+		Part.Holds.On = FCataclysmBodySlide::HangsOn(*Held);
 		const double Round = RadiusOf(Held);
 		const double Times = FMath::Clamp(Round / 34.0, 1.0, 2.5);
 		const double Begins = FMath::FRand() * 120.0;
 		for (int32 Index = 0; Index < 3; ++Index)
 		{
 			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * 120.0, FVector::UpVector);
-			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, Held->GetActorLocation() + Out * (Round + 12.0), Held->GetActorLocation(),
+			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, FCataclysmBodySlide::SeenAt(*Held) + Out * (Round + 12.0), FCataclysmBodySlide::SeenAt(*Held),
 																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), /*Seconds=*/0.0f, Index * 0.05f));
 			Arm.Bend = 2.4f;
 		}

@@ -42,8 +42,13 @@ with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "gene
     VOID = tables("generate_void_effects")
     DEATH = tables("generate_death_effects")
     WAR = tables("generate_war_effects")
+    with mock.patch.dict(sys.modules, {"generate_war_effects": WAR}):
+        WAR_HEAVY = tables("generate_war_heavy")
+        with mock.patch.dict(sys.modules, {"generate_war_heavy": WAR_HEAVY}):
+            WAR_CLOSE = tables("generate_war_close")
+            WAR_CUNNING = tables("generate_war_cunning")
 #: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
-SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS}
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS}
 #: Every system that skills play.
 PLAYABLE = {**SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
@@ -96,7 +101,7 @@ def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, DEATH)), "two scripts would build the same file"
+    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, DEATH)), "two scripts would build the same file"
     lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
@@ -105,7 +110,7 @@ def test_what_ends_by_itself_and_what_lasts():
                                                          "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
                                                          "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
-                     "NS_War_Device_Holds"}
+                     "NS_War_Device_Holds", "NS_War_Grinds", "NS_War_Crumbles", "NS_War_Saw", "NS_War_Furrow", "NS_War_Slides", "NS_War_Taut"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -146,6 +151,12 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_War_Cut", "NS_War_Nick"), ("NS_War_Thrust", "NS_War_Torn", "NS_War_Drops"), ("NS_War_Flies", "NS_War_Nick", "NS_War_Drags"),
             # Its Shield ploughs until the heap bursts, and the aura begins with a stamp and goes on as a beat.
             ("NS_War_Ploughs", "NS_War_Heaped"), ("NS_War_Jump", "NS_War_Beat"),
+            # Its Warhammer: grit trembles or jumps until the floor slams up, and the boulder crumbles until it bursts. Its Greataxe saws until it turns.
+            ("NS_War_Grinds", "NS_War_World"), ("NS_War_Crumbles", "NS_War_Boulder"), ("NS_War_Saw", "NS_War_Heaped"),
+            # Its Axe is quiet in the air: the spark and the drops are the enemy's.
+            ("NS_War_Chop", "NS_War_Nick"),
+            # Its Dagger: prints and smoke carry no spark, for nobody is struck there. Its Whip: a tie begins as the lash that is thrown strikes.
+            ("NS_War_Prints", "NS_War_Round"), ("NS_War_Clay", "NS_War_Nick"), ("NS_War_Taut", "NS_War_Leather"),
             # The edge of a gadget's aura lies there quietly; what flashes is the buff that arrives in it.
             ("NS_War_Device_Holds", "NS_War_Device_Given"),
             # A blow blocked by Fortress stops dead and is thrown back.
@@ -194,7 +205,7 @@ class Place(tuple):
 def lowest(spec: dict, scale: float, floor: float) -> float:
     """How far above the floor a particle begins at the least."""
     said = EFFECTS.place_of(spec)
-    for name, number in ((EFFECTS.NUMBER, "7.0"), (EFFECTS.S, str(scale)), ("User.Floor", str(floor))):
+    for name, number in ((EFFECTS.NUMBER, "7.0"), (EFFECTS.S, str(scale)), ("User.Floor", str(floor)), ("User.Strength", "1.0")):
         said = said.replace(name, number)
     heights = []
     for most in (False, True):
@@ -221,7 +232,7 @@ def drawn_by_radius_in(played: str):
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=", 1) for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
-        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 

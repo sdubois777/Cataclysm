@@ -13,6 +13,8 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr const TCHAR* Lava = TEXT("/Game/Effects/Materials/MI_FX_Ground_Lava.MI_FX_Ground_Lava");
 	constexpr const TCHAR* Slag = TEXT("/Game/Effects/Materials/MI_FX_Ground_Slag.MI_FX_Ground_Slag");
 	constexpr const TCHAR* Burnt = TEXT("/Game/Effects/Materials/MI_FX_Ground_Burnt.MI_FX_Ground_Burnt");
+	constexpr const TCHAR* Tear = TEXT("/Game/Effects/Materials/MI_FX_Ground_Tear.MI_FX_Ground_Tear");
+	constexpr const TCHAR* Singed = TEXT("/Game/Effects/Materials/MI_FX_Ground_Singed.MI_FX_Ground_Singed");
 	constexpr const TCHAR* LavaBubbles = TEXT("/Game/Effects/Systems/Skills/NS_Lava_Demonic.NS_Lava_Demonic");
 	constexpr const TCHAR* Blazing = TEXT("/Game/Effects/Systems/Skills/NS_Blazing_Demonic.NS_Blazing_Demonic");
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
@@ -57,6 +59,19 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr FCataclysmSlabPlace LavaSlabs[] = {
 		{0.90f, -0.10f, -17.0f}, {0.27f, 0.90f, 76.0f}, {-0.70f, -0.03f, -178.0f}, {-0.74f, -0.40f, -153.0f}};
 
+	/** Along both long sides of the cleft an imp climbs out of, thicker toward its middle. */
+	constexpr FCataclysmSlabPlace TearSlabs[] = {
+		{0.42f, 0.25f, 82.0f}, {-0.34f, 0.27f, 97.0f}, {0.12f, -0.31f, -88.0f}, {-0.58f, -0.19f, -108.0f}, {0.70f, -0.15f, -70.0f}};
+
+	/** Summon Imp's: hardly raised slabs and nothing thrown. Rocks are the Warhammer's. */
+	FCataclysmGroundLookRow TheTear()
+	{
+		FCataclysmGroundLookRow One{TEXT("Demonic_Staff_Special"), Tear, 60.0f, 0, 0.0f, 0.0f, nullptr, false, {}, TearSlabs};
+		One.SlabLeans = 0.3f;
+		One.UnderWhatRisesCm = 105.0f;
+		return One;
+	}
+
 	/** THE DEPTHS WERE LOOKED AT, 2026-12-23: 80 cm carries from the game's camera, and at 140 a small pit's walls show stripes. */
 	const FCataclysmGroundLookRow DemonicRows[] = {
 		{TEXT("Demonic_Warhammer_Movement"), Pit, 80.0f, 54, 0.0f, 0.0f, nullptr, false, {}, PitSlabs},
@@ -79,9 +94,10 @@ namespace CataclysmGroundLooksDemonicFile
 		{TEXT("Demonic_Greatsword_Ultimate"), Split, 16.0f, 0, 420.0f, 3.5f, nullptr, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Greatsword_Special"), Split, 16.0f, 0, 0.0f, 0.0f, Simmer, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Spear_Movement"), Split, 14.0f, 0, 150.0f, 3.0f, nullptr, false, {SplitTwo, SplitThree}},
-		{TEXT("Demonic_Spear_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f},
+		{TEXT("Demonic_Spear_Ultimate"), Singed, 6.0f, 0, 0.0f, 0.0f},
 		// THE STAFF: both ends of Vesselstep, in the dark fire of a curse.
-		{TEXT("Demonic_Staff_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, HellGround},
+		{TEXT("Demonic_Staff_Movement"), Singed, 6.0f, 0, 0.0f, 0.0f, HellGround},
+		TheTear(),
 		// THE WAND: what Foul Wake fled, in low and dirty flames.
 		{TEXT("Demonic_Wand_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, WakeGround},
 	};

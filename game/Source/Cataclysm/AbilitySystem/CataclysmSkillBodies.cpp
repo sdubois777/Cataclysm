@@ -116,6 +116,11 @@ bool FCataclysmSkillBodies::FallsToAsh(FName SkillRow)
 	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate") || SkillRow == TEXT("Demonic_Wand_Movement");
 }
 
+bool FCataclysmSkillBodies::KicksOffTheirFeet(FName SkillRow)
+{
+	return SkillRow == TEXT("War_Whip_Movement");
+}
+
 AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType)
 {
 	UWorld* World = Of.GetWorld();

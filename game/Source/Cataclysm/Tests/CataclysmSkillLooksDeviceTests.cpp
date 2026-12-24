@@ -333,7 +333,12 @@ bool FCataclysmDevicesShotLooksTest::RunTest(const FString&)
 			TestTrue(*(What + TEXT(": set-up: it struck")), !At(ECataclysmVisualMoment::Hit).IsEmpty());
 			const bool bWide = FCataclysmSkillVisuals::IsAsWideAsItStrikes(Row, ECataclysmVisualMoment::Arrive);
 			++(bWide ? Wide : Spots);
-			const TArray<FCataclysmSkillVisuals::FAsked> Ends = At(ECataclysmVisualMoment::Arrive);
+			TArray<FCataclysmSkillVisuals::FAsked> Ends = At(ECataclysmVisualMoment::Arrive);
+			// ONE LOOK OF AN EFFECT AND OF MODELS is one end (Catapult Stone's boulder).
+			if (Ends.ContainsByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; }))
+			{
+				Ends.RemoveAll([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path == nullptr; });
+			}
 			TestEqual(*(What + TEXT(": **ITS END IS SEEN ONCE FOR EACH SHOT, UNLESS ITS BLOW SHOWS THAT SPOT**")), Ends.Num(), bWide ? Shots : 0);
 			for (const FCataclysmSkillVisuals::FAsked& One : Ends)
 			{

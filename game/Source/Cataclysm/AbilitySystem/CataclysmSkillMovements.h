@@ -34,6 +34,18 @@ enum class ECataclysmMovementPart : uint8
 	FromAStance,
 	/** In place of `Start`, 2026-12-24, for a strike that one of the user's creatures deals for them: the body only orders it. */
 	ByAnother,
+	/** In place of `Air` for a leap that a row makes plough the ground: it stays on its feet all the way (Shockwave Leap's skill enchantment). */
+	Ploughs,
+	/**
+	 * FOR THE BASIC ATTACK'S `Start` WHILE THIS SKILL LASTS, 2026-12-24: rows of the skill that lasts, and not of the basic attack. Unchained Fury's
+	 * wide, wild swings. Several rows are played in turn. The one begun last of those that last is asked.
+	 */
+	ForTheBasic,
+	/**
+	 * IN PLACE OF `Start` FOR A USE THAT AN ENCHANTMENT MAKES ANOTHER THING OF, 2026-12-24: a pot or a mine that is thrown and not laid at the feet, a
+	 * spinning whip that is left standing. A skill with no row for it begins as always.
+	 */
+	Otherwise,
 };
 
 /** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */

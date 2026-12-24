@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayAbilitySpecHandle.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmBasicAttack.generated.h"
 
@@ -190,6 +191,9 @@ public:
 	 * not a crossbow's.
 	 */
 	static FGameplayTagContainer BasicAttackTagsOf(const UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/** The handle of the skill in the basic attack slot, or an invalid one. */
+	static FGameplayAbilitySpecHandle HandleOf(const UCataclysmAbilitySystemComponent* AbilitySystem);
 
 	/**
 	 * `SecondsBetweenSwingsFor` asked with a skill's own tags rather than the basic attack's: the swing of the skill

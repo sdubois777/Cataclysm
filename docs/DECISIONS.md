@@ -2,6 +2,183 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — An enemy that Nail Down or Cavalry Charge carries lies ahead of the runner at the end of the run, and hangs on the spear until then
+
+**SAID FIRST.** Nobody has played it and no Unreal test has run when this is written.
+
+**RULED by the coordinating session:**
+- **Whom such a run carries is laid ahead of the runner, at the spear's point, in the direction of the run**, and the runner does not turn round. Nail Down "runs
+  with the spear level, then stabs down"; Cavalry Charge "heaves the load up with both arms, slams it down over the knee". The player can go on striking forward.
+  This amends the entry of 2026-12-23, under which the enemy lay at the runner's feet, on the side it came from.
+- **Several lie side by side ahead**, inside the radius of the blow. In front of a wall or an open edge they lie as far ahead as there is floor for the body; with
+  no room at all, at the runner's feet as before.
+- **Reel and every other drag stay as they are**: a whip drags behind itself, a spear pushes ahead.
+- **During the run only the drawn body hangs on the spear.** The blow falls at the end of the run and is seen there, on whom it landed.
+- **An enemy that evades the blow is not moved.** Its drawn body comes off the spear and slides back to where it stands.
+
+**JUDGED by the session that builds the effects:** what is slammed down is heaved up first and strikes the floor 0.16 seconds after the run ends; what is nailed down stays
+where it hangs. Damage and the pin come at the end of the run at once.
+
+**Tests of 2026-12-23 that follow this ruling:** `CavalryChargeCarriesTheFirstEnemyInItsPathToTheAimAndABossStopsIt`, the one of Nail Down beside it,
+`CavalryChargeCarriesTheFirstEnemyAndCentresItsTrapSetOffOnIt`, `CavalryChargeWithTwoMoreTargetsImpalesThreeAndCarriesThemAll` and `NailDownIsRunAndVaultsOnlyWithItsEnchantment`.
+
+---
+
+## 2026-12-24 — War's Dagger and Whip have effects, models and movements of their own, and fifteen skill enchantments change the picture
+
+**SAID FIRST.** Nobody has played it, no effect or model of it has been made in the engine and no Unreal test has run when this is written. What it costs the
+graphics card is not measured. It changes no damage, no reach and no time. The looks are the lines the owner approved in `docs/Skill_Looks.md`.
+
+**RULED by the coordinating session:**
+- **Whip Swing is seen to swing.** The character stands at the end at once, and place, blow and stun are there at once, as the skill's text says. The drawn body
+  flies there in 0.25 seconds in a bow to the side round the hook, the boots a hand above the floor; the camera goes straight. The enemy sinks to one knee as
+  the boots land. Whatever the player does next waits for none of it. If it looks wrong in the film, only the lash and the landing are kept.
+- **Whom its boots throw away is off its feet.** It is tipped over backward while it slides and gets up at the end. A Boss that cannot be pushed is neither
+  tipped nor moved.
+- **The smoke is judged first where many enemies stand in it**, with two warnings in it.
+
+**JUDGED by the session that builds the effects:**
+- **A trap may go off in a way of its own:** then neither its skill's stroke nor the common sign of a device is shown with it.
+- **The smoke comes as the pot breaks**, a quarter of a second after the press; whom it hides and slows it hides and slows from the press on.
+- **A blow that misses whoever stands in the smoke tears a hole in it**, at most once in 0.65 seconds.
+- **The bladed lash turns once for each blow**, so what is seen passes over an enemy as often as it is struck. Everyone within its reach is struck at once, as
+  before, and not when a blade passes over them.
+- **The splinters of a broken blade show whom they reach** in place of a ring 12 meters wide, which would say that everybody inside it is struck. Twelve at most
+  are drawn.
+- **It swings to the side that is open**, the right one first, and straight between two walls.
+- **Without a look of their own:** Smoke Bomb's reset of the movement skill, which the key in the skill bar shows, and the Snare Line's stronger bleeding.
+
+---
+
+## 2026-12-24 — Every enemy that is pushed, pulled or dragged is seen to go there
+
+**SAID FIRST.** Nobody has played it and no Unreal test has run when this is written.
+
+**RULED by the coordinating session:** this holds for every skill, enchantment and node, not for a few skills, because otherwise some enemies slide and others
+jump, and nobody understands why.
+- **Only the drawn body follows.** The enemy's place, the damage, the reach, aiming and warnings are at the new place at once, as before.
+- **It lasts by the distance:** 0.1 seconds and 0.025 seconds for each meter, at most 0.3 seconds; fast at first, slowing at the end. A second push while a body
+  slides begins where the body is seen.
+- **Every slide runs to its end, dead or alive.** One that dies of the push falls while it flies. Until later the same day a death ended the slide where the
+  body was seen; then an enemy killed by the blow that pushes it stayed where it stood, meters away from its own place, its ruts and the crack in the wall.
+- **What belongs to the enemy is where its body is seen:** the bar and the name over it, the damage number, the burst of the blow, and the wounds, clods, plates
+  and ropes that hang on it. The burst stays where the blow landed; the body slides out of it.
+- **Where two bodies meet, what is seen waits for the one that flies**, as a crack in a wall does: the second stands until it is reached.
+- **It is not for** exchanges of places, random teleports, an enemy's own blink, whatever is Dragged Under, what a skill already carries or moves over time, and
+  what dungeon modifiers set down.
+
+---
+
+## 2026-12-24 — War's Axe and Fist have effects, models and movements of their own, and twelve skill enchantments change the picture
+
+**SAID FIRST.** Nobody has played it, no effect or model of it has been made in the engine and no Unreal test has run when this is written. What it costs the
+graphics card is not measured. It changes no damage and no reach. The looks are the lines the owner approved in `docs/Skill_Looks.md`; the coordinating session
+accepted the plan for both weapons, the wide swings of Unchained Fury included.
+
+**JUDGED by the session that builds the effects:**
+- **While Unchained Fury runs, every blow of the basic attack is a wide swing of the arms.** A buff may now name the movement of the basic attack for as long as
+  it lasts. The blow, its reach and its damage are the basic attack's own.
+- **A crack at a wall waits for the body.** The damage falls at once; the stones fall when the body is seen to arrive.
+- **What is worn on the body shows what befell the buff.** Each kill jerks Battle Rage's strip tight again; a stagger that Iron Skin turns aside makes its bands
+  ring.
+- **The Thrown Axe sticks for one second in the last body it struck,** unless it flies back or skips on. This is only seen.
+- **A held strike that an enchantment widens draws back as it always does and strikes with the wider movement.** Before, it would have made
+  the wide movement at the press and its usual blow at the end.
+- **A held blow counts as widened from 30 degrees more than its row states** (Skull Splitter, from 60 to 90), so that it comes down slanting. Sweeps are still
+  drawn as wide only from 170 degrees.
+- **A stance is kept while a later buff only changes the basic attack**, and Battle Rage's second press moves the body only when no other skill does.
+- **The chance to reset Skull Splitter's cooldown has no look of its own:** the key in the skill bar is ready again, and the burst of the dead enemy is there with
+  or without it.
+
+---
+
+## 2026-12-24 — An aura goes on and off by a fresh press and its box has a border while it is on; a press always gets a skill going again; a key gets its skill back with the weapon
+
+**SAID FIRST.** Nobody has played it. Why the owner's heavy attacks stopped answering is **not proved**: two causes were found and corrected, and neither is
+shown to be theirs.
+
+**THE OWNER'S WORDS, 2026-12-24:** "I've noticed in game sometimes my heavy attack will stop working until I unequip/requip my weapon, and you can't toggle
+the auras on/off. They're permanently on unless you unequip the weapon. Aura should have a border or something that shows when they're active as well." Asked
+whether it was always Restless Spirits: "Others too". Shown pictures of the bar with an aura off and on, for a Demonic and a Void weapon, at 100% and 150%:
+"the auras look great". So the border's shape, colour and glow stay as they are.
+
+**RULED BY THE COORDINATING SESSION**, 2026-12-24, and not by the owner:
+
+- **An aura goes on or off only by a key that has just gone down.** A held key does neither, however long it is held. A press kept for a leap's landing counts
+  as one fresh press. The same for a buff that a row holds as an aura, on every key. Until now a held key pressed again in every frame, so the press that
+  switched an aura off switched it on one frame later.
+- **While it is on, its box has a closed border of 3 pixels** at 100% interface size in its damage type's colour, made lighter until it stands out, and a glow
+  of 6 pixels inward; both go between 75% and 100% of their strength in 2 seconds. It goes with the skill and not with the key. Nothing else has it: not a
+  buff that runs for its time, nor an aura that does.
+- **A key whose skill left with a weapon gets it back when the weapon comes back**, if what the game put there in its place came from a weapon that was
+  already worn then, or is gone itself. The owner's shield had put Fortress on the Ultimate key while the wand was off for 1.3 seconds, and Requiem had to be
+  put back by hand. **A skill of a weapon put on later keeps its key as long as that weapon is worn**, and so does one the player has put there by hand
+  meanwhile: the owner's rule of issue 837, "the keys stay as they are", stays for both. What the player chose by hand returned already.
+- **A use that nothing will end any more is ended by the next press, which starts the skill.** So a weapon never has to come off for it, whatever the cause.
+  It is looked for when a key is pressed, for that skill and for every skill the press would wait for.
+
+**JUDGED WHILE BUILDING, to be objected to:** a use is over its time when it has run for a second and no timer and no shot in flight is left that
+will end it. Its row's seconds are not asked, because kills and worn rows lengthen a use. A load forgets which skill left with a weapon.
+
+**THE TWO CAUSES CORRECTED.** A shot taken out of the world in flight never told its skill, whose use then waited for ever. And since #3511, with two attack
+keys held, one no longer wipes the other's saved press; that is not in the build the owner played. In their logs it left the heavy attack without an answer 58
+times for a second or more.
+
+**AND A THIRD, FOUND BY A SEARCH OVER EVERY WEAPON OF THE FOUR CATACLYSMS** (2026-12-24). A skill whose cooldown is no longer than its swing began again inside its
+own swing while its key was held, ahead of the press that waited for it: Thrown Axe and Harrower, three uses in a row beside the Heavy. A held key now lets
+the waiting press go first. When no press waits, such a skill begins as its cooldown ends, as before. The owner's own pair of skills was not touched by it.
+
+**THE LOG SAYS** "PRESS UNANSWERED: ..." with what the use waits for when the second rule above acts, an error in a test and a warning in play, and "PRESS TO A
+SCREEN: ..." once when a press goes to an open screen.
+
+**TESTS.** `Cataclysm.AuraKey.`, `Cataclysm.AuraBorder.`, `Cataclysm.EverySkillAnswers.` and `Cataclysm.SkillDefaults.AKeyGetsItsSkillBackWithTheWeaponThatTookIt`
+and `Cataclysm.SkillDefaults.AWeaponPutOnLaterKeepsItsKeysWhenTheOldOneComesBackInTheOtherHand`
+
+---
+
+## 2026-12-24 — Motion blur is off in the whole game
+
+**SAID FIRST.** Nobody has played it. It was judged from pictures.
+
+**THE COORDINATING SESSION DECIDED IT** on 2026-12-24. The owner is told and may object.
+
+Nobody had chosen motion blur: the engine turns it on by itself, with an amount of 0.5 worked out for 30 frames a second. That smears about 17 ms of
+movement at any frame rate: the floor, by the coordinating session's figure about 8 cm of it, and whatever crosses the picture while the player runs. In
+pictures of the Void's effects with and without it, it smeared the Void's mouth while that opens and shuts. It is not why the Void's thin threads break
+into grains: they do so in both.
+
+**SEEN AND MEASURED,** 2560 by 1080, the player running over the new stone, without it and with it: with it the joints of the floor, the other bodies and
+the rings of the warnings are smeared sideways, and the player's own body hardly. It costs 0.18 to 0.20 ms of the graphics card in three views.
+
+`r.DefaultFeature.MotionBlur=False` in `game/Config/DefaultEngine.ini` turns it off. A camera or a volume that sets a blur of its own could still turn it on;
+the test looks for one in the game's code.
+
+**TEST.** `tools/tests/test_motion_blur_is_off.py`
+
+---
+
+## 2026-12-24 — Every skill of Demonic, Death, War and Void has its own picture, in the skill bar and on the skills page
+
+**SAID FIRST.** When this was written nobody had seen it in the game: the code had been read by the compiler only, and the game's files did not hold the
+pictures yet. The owner has seen the first twelve pictures and one sheet of them at the size of the bar.
+
+**THE OWNER'S WORDS, 2026-12-23**, to a sheet of twelve: "Yes, make all the skill pictures in this style".
+
+- **222 pictures of 256 by 256 dots:** 209 skills and the basic attacks of 13 weapons, made with Blender from our own models, by the scripts
+  `tools/models/skillpic_*.py` of the branch `feat/skill-pictures`. Nothing bought or downloaded is in one. Each shows what the approved line of its skill says. As JPEG they take 6.1 MB together.
+- **No list says which picture belongs to which skill.** The name is made of the damage type, the weapon and the skill's name
+  (`FCataclysmSkillPictures`, `tools/skill_pictures.py`). `tools/tests/test_skill_pictures.py` names each skill of the four without a picture and each
+  picture without a skill.
+- **Locked:** grey at a third of the brightness, with a small lock in the place of the skill's level. **Not enough mana or Fervour:** half as bright and
+  dark blue. **Cooldown:** the same dark sweep and seconds as before, over the picture.
+- **The name moves to the pop-up** for a skill with a picture. A slot turned into a trap or a gadget keeps its skill's picture and has "Trap" or "Gadget"
+  under it, because the picture does not say that a press places something.
+- **A skill without a picture, and an empty slot, look as before.** That is every skill of the Cataclysms that are not finished.
+- **The basic attack has its picture on the skills page only.** The bar has no box for it.
+- **No frame waits for a picture.** They load when the weapon is put on.
+
+---
+
 ## 2026-12-24 — The Corrupted Sentinel walks on until its body has room behind it before it fires, so that it does not stand in a wall
 
 **SAID FIRST.** Nobody has played it, and it has been neither built nor seen in the game when this is written.
@@ -18,6 +195,66 @@ centimetres is held off a wall and its tail reaches 160 behind its middle. It tu
 - **It is a number of the kind of creature, 0 for every other** (`NeedsRoomBehindCm`), and nothing changes for those.
 
 Refused: a second, invisible part behind it that only walls stop, because it can catch on corners; and leaving it as it was.
+
+---
+
+## 2026-12-23 — War's Warhammer and Greataxe have effects and movements of their own, and thirteen skill enchantments change the picture
+
+**SAID FIRST.** Nobody has played it, no effect of it has been built and no Unreal test has run when this is written. What it costs the graphics card is not
+measured. It changes no damage and no reach. **One time changes: see the leap that goes on, below.** The looks are the lines the owner approved in
+`docs/Skill_Looks.md`; the coordinating session accepted the plan for both weapons.
+
+**RULED by the coordinating session:**
+- **The floor is whole again without a jump.** A plate that rose sinks back into its place in its last 0.2 seconds; it does not vanish.
+- **A ring of plates can be read in grey from 8 meters** in the dungeon's light: the top of a raised plate is lighter than the floor in the sun, its broken
+  sides are clearly darker.
+- **The picture shows what the game does.** Shockwave Leap stuns enemies within 1.5 meters of where it lands; those drop to one knee, and everyone it strikes is pushed back 3 meters with the dust.
+- **No fire and no even glow.** What sets these two weapons apart from the Demonic ones is the way the ground breaks: plates of floor thrown up in rings and
+  in lines, trenches of dark earth with leaning slabs, dust, and sparks only where iron meets iron.
+
+**JUDGED by the session that builds the effects:**
+- **A leap that goes on to another enemy flies there.** Savage Leap's enchantment (and Pounce's, which uses the same code) set the player down beside the next
+  enemy at once and struck 0.3 seconds later. Now the body flies there and strikes as it lands. **Ruled: the 0.3 seconds stay; the first third the body
+  stands in its slam, with the axe in the floor, and the other two it flies.** The player's place changes as the flight begins, as in any leap, and goes to
+  the enemy that is nearest then. From the first landing to the last the player takes no step of their own, or the slam would fall away from that enemy. Each
+  further landing throws up fewer splinters: 70%, then 40%.
+- **Annihilator's last blow with its enchantment sends a crack to everyone it strikes**, inside its circle too, at most to the nearest twelve.
+- **Up to eight dark strips hang on the axe during Blood Frenzy**, one for each enemy that bled when it was used. One dry cloth hangs there with none, so
+  that the buff is always seen.
+- **Spinning Axe rolls out on its edge and comes back lying flat**, so that both ways can be told apart. What it strikes is the same.
+- **Worldbreaker's floor trembles where it will strike** for as long as the hammer is held up, on both of its forms.
+- **Plates hang from an enemy by how much armor it lost**: one for each Earthquake, three for a Catapult Stone, one for each turn of Annihilator, at most eight
+  of all skills together.
+
+---
+
+## 2026-12-23 — The dungeons with walls wear our own stone in a darker light from the side
+
+**SAID FIRST.** Nobody has played it. It was judged from pictures of the running game.
+
+**THE OWNER, 2026-12-23,** shown three pairs of pictures, today's grey cubes beside the new light and stone: "I'll leave them as your call".
+**THE COORDINATING SESSION CHOSE** the new light and the stone, on three conditions it had told the owner: at most 0.4 ms more of the graphics card
+in each view, wall tops darker than the floor with fewer loose stones, and no slab longer than 80 cm.
+
+**WHERE IT HOLDS.** It is the stone of the dungeons with walls, and what every other floor wears until its Cataclysm's own world is built; it
+replaces none of those worlds. The Nexus room keeps its black stone. The Void's town and War's field have ground of their own and share only the light.
+
+**THE LIGHT** has its numbers in one place, `tools/dungeon_light.py`, with the three rules for later worlds: the sunlight goes to the lower right of
+the picture, the sun and the sky make it dark and never the exposure, and a creature in a wall's shade stays readable.
+
+**THE STONE** is made from scratch by `tools/models/stone_pictures.py`, `tools/models/dungeon_wall_tops.py` and `tools/generate_dungeon_stone.py`.
+Nothing of it is bought. The pieces on top of the walls are only seen: the plain cubes under them go on carrying the walking, the shots and the
+navigation.
+
+**MEASURED on 2026-12-24,** 2560 by 1080, against the grey cubes: 0.11 ms more of the graphics card in a room, 0.10 in a corridor and 0.09 in a
+room with twelve enemies. An earlier run, with the pieces in the indirect light, had 0.41, 0.24 and 0.23. Shadows from the pieces would make it
+0.58, 0.16 and 0.21, so they cast none. The ground in the sun measured 57 of 255 in one view and 87 in another; the light's own rule says 60 to 75.
+
+**A FLOOR WITH LIMITED SIGHT IS HALF A STOP DARKER, NOT TWO.** The camera's old values were made for the grey cubes. In the new light they
+left a dark creature within the sight as black as the picture's edge. The two new values are a judgement. In pictures with them a Voidling is seen
+3 m away and 8.5 m away, and the floor is still plainly darker than without the modifier: 67 of 255 beside the player instead of 96.
+
+**TESTS.** `Cataclysm.DungeonStone.`, `tools/tests/test_the_dungeon_light.py`, `tools/tests/test_the_dungeon_stone.py`
 
 ---
 
@@ -161,10 +398,10 @@ the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted t
 points here.
 
 **RULED by the coordinating session:**
-- **Unbroken's stone grows and falls with its rule**: plate after plate up the legs while the user stands, one after another breaks off while the user
-  walks, and what is left shatters at the end as strongly as it was. The line in `docs/Skill_Looks.md` says so now. The new rule itself is another change.
+- **Unbroken's stone grows and falls with its rule**: plate after plate up the legs while the user stands. At the first step
+  the topmost ring bursts off at once and every crack blazes (2026-12-24); then one after another breaks off while the user walks, and what is left shatters at the end as strongly as it was. The line in `docs/Skill_Looks.md` says so now. The new rule itself is another change.
 - **The Whole Weight and Nail Down break the floor flat**: cracks and burns alone. Raised rock, pits and open clefts belong to the Warhammer and to
-  Infernal Plunge.
+  Infernal Plunge, and since 2026-12-24 the one small cleft an imp climbs out of.
 - **Madness that a Demonic skill causes has one look**, whichever skill it is: red smoke out of the enemy's eyes. Impale's enchantment is the first to
   show it. Madness of another damage type shows what it showed before.
 - **Thicket's glow is strong only while a spear breaks out**, and dark embers after that.
@@ -401,7 +638,7 @@ code:
 - **Emberhaul strikes one enemy**, "the first enemy within 12 meters". The others on the way are burnt by the line of fire. Its mana cost falls from 19 to 17
   by the same rule; the cooldown stays 4.4 seconds.
 - **Nail Down carries its enemy to the end of the run.** It stopped at the enemy, so there was nothing to carry. The run now goes on along the same line to its
-  full 12 meters, or to the wall that stops it, and the one enemy is taken along and nailed there. It is a drag as Reel's is: a second move of the same enemy
+  full 12 meters, or to the wall that stops it, and the one enemy is taken along and nailed there (since 2026-12-24 ahead of the runner). It is a drag as Reel's is: a second move of the same enemy
   within 5 seconds takes it half as far. Enemies further along are passed and not struck. A boss, and an enemy that cannot be moved, stops the run as before and
   is nailed where it stands. This amends "stop at their enemy | unchanged (ruled)" of 2026-12-02 for this skill and the next. Its vault (DEM-SPR-M-3) stays a
   leap onto the enemy.

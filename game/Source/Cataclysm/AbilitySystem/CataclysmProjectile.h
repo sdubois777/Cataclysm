@@ -16,6 +16,12 @@ class UStaticMeshComponent;
 /** Told when a projectile has finished flying, and where it stopped. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileFinished, ACataclysmProjectile*);
 
+/** Told once, when a projectile that comes back turns. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileTurnsBack, ACataclysmProjectile*);
+
+/** Told at each landing of a projectile that skips along the ground, and how wide it struck there. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FCataclysmProjectileSkipLanded, ACataclysmProjectile*, float);
+
 /** Told once, when a projectile that splits has stopped where it splits, before `OnFinished`. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileSplits, ACataclysmProjectile*);
 
@@ -214,6 +220,23 @@ public:
 	float ThrownTurnsPerSecond() const { return SpinTurnsPerSecond; }
 
 	/**
+	 * Stand the drawn body on its edge and roll it along the floor as a wheel rolls, until it turns to come back; then it tips over and spins flat.
+	 * Said after `SpinsAsThrown`. What the shot strikes is unchanged.
+	 */
+	void RollsOnItsEdge() { OnItsEdge = 1.0f; }
+	/** The same, and it does not sink to the floor: a small axe that turns over in the air, blade over handle. */
+	void TurnsOverInTheAir()
+	{
+		OnItsEdge = 1.0f;
+		bTurnsOverInTheAir = true;
+	}
+	bool DoesTurnOverInTheAir() const { return bTurnsOverInTheAir; }
+	/** On its way back it flies still, handle first. Only seen. */
+	void ComesBackHandleFirst() { bBackHandleFirst = true; }
+	/** 1 on its edge, 0 lying flat. */
+	float HowFarOnItsEdge() const { return OnItsEdge; }
+
+	/**
 	 * A SHOT THAT IS ONLY SEEN, falling from the sky onto `Where` in `Seconds`: the owner, 2026-12-14, "Artillery strike
 	 * and barrage and any of those kinda rain of arrow type skills should show actual projectiles falling from the sky as
 	 * well btw", and "this applies to enemy abilities as well." Approved plan of 2026-12-14 (docs/DECISIONS.md).
@@ -323,6 +346,20 @@ public:
 
 	/** Broadcast once, when it stops. The firing skill listens so it can leave ground. */
 	FCataclysmProjectileFinished OnFinished;
+
+	/** Broadcast where it turns to come back, once it faces the hand. */
+	FCataclysmProjectileTurnsBack OnTurnedBack;
+
+	/** Broadcast at each landing of one that skips, once it has struck there (`SkipsAlongTheGround`). */
+	FCataclysmProjectileSkipLanded OnSkipLanded;
+
+	/**
+	 * Broadcast once, INSTEAD OF `OnFinished`, when it is taken out of the world before it has stopped: by a change of floor or
+	 * a load, which clear every shot in the air. It lands nowhere, so nothing is left where it is. The firing skill listens,
+	 * because its use waits for its shots: until 2026-12-24 nothing told it, the use never ended, and its key did nothing
+	 * until the weapon was taken off.
+	 */
+	FCataclysmProjectileFinished OnRemoved;
 
 	/**
 	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
@@ -1424,6 +1461,11 @@ private:
 	float SpinTurnsPerSecond = 0.0f;
 	FTransform SpinLaid = FTransform::Identity;
 	float SpinTurnedDegrees = 0.0f;
+	/** See `RollsOnItsEdge`; and how long it takes to tip over. */
+	bool bTurnsOverInTheAir = false;
+	bool bBackHandleFirst = false;
+	float OnItsEdge = 0.0f;
+	static constexpr float TipsOverInSeconds = 0.15f;
 
 	/** Turn the body on by this step's share of its spin. */
 	void TurnTheSpinningBody(float DeltaSeconds);

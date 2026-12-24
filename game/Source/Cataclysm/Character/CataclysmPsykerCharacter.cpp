@@ -17,6 +17,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmArtLookup.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
@@ -551,6 +552,8 @@ bool ACataclysmPsykerCharacter::Ascend()
 		return false;
 	}
 	bAirborne = true;
+	// ITS BODY'S OWN HEIGHT IS KEPT NOW, so it may not stand off its place by a slide.
+	FCataclysmBodySlide::End(this);
 
 	// ITS MESH RISES AND ITS CAPSULE STAYS ON THE FLOOR, so every skill still reaches it.
 	if (USkeletalMeshComponent* MeshComponent = GetMesh())
@@ -615,6 +618,7 @@ bool ACataclysmPsykerCharacter::BeginTheFall()
 	}
 	bAirborne = false;
 	bHasFallen = true;
+	FCataclysmBodySlide::End(this);
 
 	if (IsCharging())
 	{

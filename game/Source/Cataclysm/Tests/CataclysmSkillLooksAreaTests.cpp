@@ -251,7 +251,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			const FOwnArea Own = OwnArea(Parts[1], Parts[0]);
 			const float Area = Own.OfTheClass * (1.0f + Own.OfTheWeapon + 0.5f * Gems);
 			TestEqual(*(What + TEXT(": set-up: what the helm gives")), Skill->AreaOfEffectMultiplier(), Area, 0.001f);
-			const bool bGrows = Skill->SkillTags.HasTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE"))));
+			// WITH THE TAG, OR WHERE THE RADIUS IS AN AREA WITHOUT IT (the rule of 2026-12-23), as Warcry's is.
+			const bool bGrows = Skill->SkillTags.HasTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE")))) || Skill->RadiusIsAnAreaWithoutItsTag();
 			// WORKED OUT FROM THE ROW, not asked of the skill.
 			const float Reach = Skill->Params.RadiusCm * (bGrows ? Area : 1.0f);
 			const bool bStrike = Skill->IsA<UCataclysmStrikeSkill>();
@@ -267,7 +268,11 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			// ECHO AND GRAVE RETURN leave a mark first and strike round it at the second use.
 			const bool bReturns = bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Recall;
 			// FOUL WAKE SLIPS AWAY FROM THE AIM and strikes round where it was, where its ground burns too.
-			const FVector Middle = bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
+			// A TRAP THAT STRIKES DOES SO ROUND THE ENEMY THAT SET IT OFF (ruled 2026-11-28), here one a meter beside it; one that pulls strikes from itself.
+			const bool bTrap = Skill->Params.bPlacesTrap;
+			const bool bRoundWhoTripsIt = bTrap && Skill->Params.ForcedMovement.IsEmpty();
+			const FVector Middle = bRoundWhoTripsIt ? FVector(1.0f * M, 0.0f, 0.0f)
+				: bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
 			const FVector Out = bStrike ? FVector::ForwardVector : FVector::RightVector;
 			ACataclysmEnemyCharacter* Inside = nullptr;
 			ACataclysmEnemyCharacter* Outside = nullptr;
@@ -277,6 +282,10 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				CataclysmTestWorld::RunClock(World, 0.2f);
 				User.Character->SetActorLocation(Aim);
 				Answer.Asked.Reset();
+			}
+			if (bRoundWhoTripsIt)
+			{
+				TestNotNull(*(What + TEXT(": set-up: one to set it off")), EnemyAt(World, Middle));
 			}
 			if (bCircle)
 			{
@@ -309,7 +318,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			constexpr float BeforeTheGroundStrikes = 0.9f;
 			FWalkedClock Clock(World, User.Character, Skill->Params, FVector::ForwardVector);
 			// A BLOW THAT IS HELD FALLS WHEN IT HAS BEEN HELD ITS WHOLE TIME (Backswing, The Whole Weight).
-			Clock.Run(Skill->Params.ChargeTime + BeforeTheGroundStrikes);
+			// AND A TRAP HAS TO ARM FIRST.
+			Clock.Run(Skill->Params.ChargeTime + (bTrap ? ACataclysmMinion::SkillTrapArmSeconds : 0.0f) + BeforeTheGroundStrikes);
 			// AND BURIED FIRE STRIKES WHEN THE SWORD IS PULLED OUT.
 			if (UCataclysmStrikeSkill* const Buried = bStrike && Skill->Params.bDisarmsUntilRecalled ? Cast<UCataclysmStrikeSkill>(Skill) : nullptr)
 			{
@@ -362,6 +372,14 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				}
 				// A LOOK THAT RUNS BETWEEN TWO BODIES is as long as the way between them: the cord that drags an enemy in, and the spark that
 				// runs to a fire.
+				if (One.Moment == ECataclysmVisualMoment::AtTheDevice && !bRadius)
+				{
+					++Ways;
+					// FROM THE TOP OF THE TRAP TO THE CHEST, so a little longer than the way along the floor.
+					TestEqual(*FString::Printf(TEXT("%s: %s RUNS FROM THE TRAP TO WHOM IT LASHES"), *What, One.Path), One.DrawnCm,
+							  static_cast<float>(FVector::Dist2D(InsideStood, Middle)), 15.0f);
+					continue;
+				}
 				if (One.Moment == ECataclysmVisualMoment::Dragged || One.Moment == ECataclysmVisualMoment::FireLeaps)
 				{
 					++Ways;
@@ -379,7 +397,9 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				const bool bBurstOfAFire = One.Moment == ECataclysmVisualMoment::Rupture && Skill->Params.ConsumeRadiusCm > 0.0f;
 				const float Should = bStopsAtTheFirst ? ACataclysmProjectile::DefaultBodyRadiusCm
 					: bBurstOfAFire ? Skill->Params.ConsumeRadiusCm * Area
-					: bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
+					: bByItsRadius ? Reach
+					// WITH NO RADIUS BUT ITS GROUND'S, that (Smoke Bomb).
+					: Skill->Params.TerrainSizeCm > 0.0f ? Skill->Params.TerrainSizeCm * Area : Skill->Params.GroundRadiusCm * Area;
 				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
 			}
