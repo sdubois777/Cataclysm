@@ -69,9 +69,12 @@ public:
 
 	/** Once round for one that an enchantment or a node lets strike on every side, a level sweep for half a circle. */
 	virtual ECataclysmMovementPart BeginsWithMovement() const override;
+	virtual ECataclysmMovementPart EndsWithMovement() const override;
 
 	/** How wide this use strikes, in degrees, when that is a half or a whole circle and wider than its row says, else nought. */
 	float WidenedToDegrees(float SweptDegrees) const;
+	/** The movement this strike is widened to, or `Otherwise` when it is not, or when there is none for that. */
+	ECataclysmMovementPart WidenedMovementOr(ECataclysmMovementPart Otherwise) const;
 
 	/** A strike is aimed when it lands at the point or on the enemy aimed at, and not round its user or where that stood. */
 	virtual bool AimsItsArea() const override
@@ -309,6 +312,8 @@ public:
 
 	/** Shows where the blow of a swing that begins now will fall (`ECataclysmVisualMoment::Cast`), until it falls. */
 	void ShowTheStrikeToCome();
+
+	virtual float HowMuchTheArmourTakes() const override;
 
 	/** Whether the last swing was centred on an enemy rather than on where it was cast from. Read by tests. */
 	bool bCentredOnAnEnemy = false;
@@ -1729,6 +1734,19 @@ private:
 
 	/** What shows on the user and its weapon while the swing is held back, as full as the hold is, and what tells it that. */
 	TArray<TWeakObjectPtr<UObject>> HoldLooks;
+
+	/** What a spin shows for as long as it turns (Whirlwind of Steel's bladed lash), which way that pointed as it began, and when. */
+	TArray<TWeakObjectPtr<UObject>> SpinLooks;
+	TOptional<float> SpinBeganAtYaw;
+	double SpinBeganAt = 0.0;
+	/** And where it turns when it is not round the user: left standing, or a device's. */
+	TOptional<FVector> SpinStandsAt;
+	virtual FVector WhereItReachesOutFrom(const FVector& User) const override { return SpinStandsAt.Get(User); }
+	/** Set while one turn of it is drawn: how far round its rut begins, as a share of a turn, so that no two lie on one another. */
+	TOptional<float> RutBegins;
+	/** The seconds between two swings of this spin, asked of the user now. */
+	float SecondsOfOneTurn() const;
+	void ShowTheSpin();
 	FTimerHandle HoldLooksTimer;
 	void ShowHowFullTheHoldIs() const;
 
@@ -3210,6 +3228,13 @@ private:
 	 * (WAR-2HXB-U-5, the approved plan of 2026-12-14). Cleared by `EndAbility`.
 	 */
 	FTimerHandle FallTimer;
+
+	/** Shows the user's body and the place while a shot is made ready (`ECataclysmVisualMoment::Readies`), until `Seconds` from now. */
+	void ShowItIsMadeReady(float Seconds);
+
+	/** BEFORE A BLOW AT A DISTANCE THAT ITS USER WAITS FOR, the body comes down: its `End` movement strikes so long after it begins. */
+	static constexpr float ComesDownInSeconds = 0.15f;
+	FTimerHandle ComesDownTimer;
 
 	/**
 	 * For `PullsAtDelayStart=1` (Fallen Moon, 2026-12-21), called once as the row's `CastDelay` begins: draw every enemy
@@ -4752,6 +4777,9 @@ private:
 
 	/** What `CloudLaidThisCast` and `WallRaisedThisCast` answer. */
 	TWeakObjectPtr<ACataclysmGroundZone> CloudThisCast;
+
+	/** The cloud in the skill's own look, for one that has one: it rolls out as the pot breaks, or at once when that was thrown. */
+	void ShowTheCloud(bool bThrown);
 	TWeakObjectPtr<ACataclysmTerrain> WallThisCast;
 
 	/** Lay this row's ring of traps at the cast (P18), into `RingTrapsThisCast`. Nothing for a row stating none. */
@@ -5012,6 +5040,12 @@ private:
 	 */
 	void RefreshDurationForAKill();
 
+	/**
+	 * WHAT IT SHOWS ON THE BODY BEGINS ANEW, for `Seconds` more, because something befell the buff: a kill gave it its time back, a stagger was turned
+	 * aside. Nothing for one that a trap or a gadget gave.
+	 */
+	void ShowItAnew(float Seconds);
+
 	/** The handles `LayGrants` was given: damage modifiers, and stat lines. Empty while none is laid. */
 	TArray<int32> GrantDamageHandles;
 	TArray<int32> GrantLineHandles;
@@ -5244,6 +5278,24 @@ public:
 	static constexpr double BitesAheadCm = 90.0;
 
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Movement; }
+
+	/** A blink that is seen to swing: how long, how far to the side of the straight line at most, and how high the boots are over the floor. */
+	static constexpr float SwingsForSeconds = 0.25f;
+	static constexpr float SwingsAsideCm = 250.0f;
+	static constexpr float SwingsHighCm = 12.0f;
+	/** A shorter way than this is a step, and nobody swings. */
+	static constexpr float ShortestSwingCm = 100.0f;
+
+	virtual float SecondsUntilTheBodyIsThere() const override;
+
+	/**
+	 * THE BODY SWINGS ROUND THE HOOK to where the character stands already, for a skill with a look for that (`ECataclysmVisualMoment::Swung`): place, stun
+	 * and every blow are there at once, and what follows waits for none of it. Answers in how many seconds its boots are seen to land; nought when it does
+	 * not swing.
+	 */
+	float SwingRound(const FVector& From, const FVector& To, const AActor* Hooked);
+	/** What its landing shows, so many seconds later: dust, the movement of the legs, and the blow on whom it landed. */
+	void LandTheSwing(float InSeconds, TConstArrayView<AActor*> Struck);
 
 	/** A charge strikes along its path, which has no centre. */
 	virtual bool StrikesAnArea() const override
@@ -5602,6 +5654,12 @@ public:
 	/** Whether `Who` is in the air of a leap now, or on the way of a charge that takes as long. */
 	static bool IsInTheAir(const AActor* Who);
 
+	/**
+	 * Whether `Who` leaps on from enemy to enemy now, between the first landing and the last: it takes no step of its own, or the slam
+	 * would fall away from the enemy it leapt to. Nothing else that waits for a leap in the air waits for this.
+	 */
+	static bool IsLeapingOn(const AActor* Who);
+
 	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
 	static void ForgetItsOwnKeyInTheAir(const AActor* Who);
 
@@ -5932,6 +5990,9 @@ public:
 	 * its own where a chained flicker's 0.15 is a blur.
 	 */
 	static constexpr float SecondsPerChainedLeap = 0.3f;
+
+	/** For how long the body of a player is seen to dash on to the next enemy, whom it strikes at once (Flashpoint). */
+	static constexpr float DartsOnForSeconds = 0.09f;
 
 	/**
 	 * The leaps, or a charge's darts, this use has chained after its first landing, and every enemy its slams have struck.
@@ -7050,6 +7111,30 @@ private:
 	/** One chained leap: to the next enemy, slam there, and end the use when there is no next or no leap left. */
 	void LeapOnOnce();
 
+	/**
+	 * A PLAYER'S BODY IS SEEN TO FLY THERE, 2026-12-23: the character is moved as the leap begins, its body flies after it for the time between two
+	 * slams, and `LeapOnOnce` slams where it has landed. Any other body goes in the instant of its slam, as before.
+	 */
+	void SetOffTo(AActor* Next);
+
+	/**
+	 * THE FIRST THIRD OF THE TIME BETWEEN TWO SLAMS IT STANDS, so that the slam's own movement is seen, and the other two it flies (ruled by the
+	 * coordinating session, 2026-12-23). The time itself is as long as before. Then `KickOff`: to whoever is nearest at that moment.
+	 */
+	static constexpr float StandsForShare = 1.0f / 3.0f;
+	void StandBeforeTheNextLeap();
+	void KickOff();
+	FTimerHandle KickOffTimer;
+	bool bHasKickedOff = false;
+
+	/** From the first landing to the last: only a player's own body, which is what flies. */
+	bool bLeapsOnInTheAir = false;
+	bool bLeapOnMetAWall = false;
+	TWeakObjectPtr<AActor> LeapingOnTo;
+
+	/** How much smaller each further landing of a chain is drawn. */
+	static constexpr float EachFurtherLandingIsLess = 0.3f;
+
 	/** One chained dart of a charge: along the line to `Next`, striking what stands by it as the first arrival did. */
 	void DartOnTo(AActor* Next);
 
@@ -7226,6 +7311,9 @@ private:
 	void LandTheLeap();
 
 	/** What is drawn where a move began and along its way. Where a decoy will stand nothing falls to ash: it stands there. */
+	double BootsLandAt = -1.0;
+	FTimerHandle BootsLand;
+
 	void DrawTheDeparture(const FVector& From, const FVector& To);
 
 	/** The first of the two alone: a stay under the floor draws it as it begins, and the way when it comes up. */
@@ -7248,6 +7336,27 @@ private:
 
 	/** Whether that enemy is carried on to the end of the run (Nail Down, Cavalry Charge): decided at the press as well. */
 	bool bRunsOnWithWhomItCharges = false;
+
+	/**
+	 * WHOM A CHARGE CARRIES ON HANGS ON ITS SPEAR WHILE IT RUNS (Nail Down, Cavalry Charge, 2026-12-24): each from the moment in which the runner reaches it, ahead of
+	 * the runner and one behind another. Only their drawn bodies: the rules move them where the run ends. `First` is the one it runs on with.
+	 */
+	void HangOnTheSpear(AActor* First, const FVector& From, const FVector& To, float Seconds);
+	void LetGoOfTheSpear();
+	TArray<TWeakObjectPtr<AActor>> OnTheSpear;
+	static constexpr float SpearHoldsAheadCm = 70.0f;
+
+	/** Whether what it carries is heaved up and slammed down where the run ends (Cavalry Charge), and not nailed there (Nail Down). */
+	bool HeavesItsLoad() const;
+
+	/**
+	 * AHEAD OF THE RUNNER, AT THE SPEAR'S POINT, in the direction of the run, several side by side within the reach of the blow (ruled 2026-12-24). In front of a wall or
+	 * an open edge as far ahead as there is floor for the body, and with no room at all at the runner's feet, as before.
+	 */
+	virtual FVector WhereTheRunLaysDown(const AActor& Carried) const override;
+	/** The direction the run under way took, level, and whom it has laid down already. Set as its blow falls. */
+	FVector RanAlong = FVector::ZeroVector;
+	mutable TArray<const AActor*> LaidDown;
 
 	/** Who burned on the way of a charge as it was pressed, for one that uses burns up: a fire that goes out while it runs was paid for. */
 	TArray<TWeakObjectPtr<AActor>> BurnedAtThePress;

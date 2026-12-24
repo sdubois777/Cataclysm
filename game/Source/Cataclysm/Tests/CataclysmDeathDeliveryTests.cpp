@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWoundBurst.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
@@ -1073,6 +1074,9 @@ bool FCataclysmPaleStrideSwapsWithItsTargetTest::RunTest(const FString&)
 			User, ECataclysmAbilitySlot::Movement, PaleStrideCell, PaleStrideTags, TEXT("Pale Stride"));
 		const FVector UserWas = User->GetActorLocation();
 		const FVector TargetWas = Target->GetActorLocation();
+		// ITS BODY IS STILL ON THE WAY FROM AN EARLIER PUSH. An exchange of places is seen at once and never slides.
+		FCataclysmBodySlide::From(Target, TargetWas + FVector(0.0f, 2.0f * M, 0.0f));
+		TestFalse(TEXT("set-up: the enemy's body slides"), FCataclysmBodySlide::OffsetNow(Target).IsZero());
 		if (!TestTrue(TEXT("set-up: Pale Stride is used"), Use(User, Skill)))
 		{
 			return false;
@@ -1085,6 +1089,7 @@ bool FCataclysmPaleStrideSwapsWithItsTargetTest::RunTest(const FString&)
 			TestTrue(TEXT("THE USER STANDS WHERE THE ENEMY STOOD"), Apart(User, TargetWas) < 50.0f);
 			TestTrue(TEXT("AND THE ENEMY WHERE THE USER STOOD"), Apart(Target, UserWas) < 50.0f);
 			TestTrue(TEXT("and the skill says it swapped with that enemy"), Skill->StrideSwappedWith.Get() == Target);
+			TestTrue(TEXT("AND ITS BODY IS SEEN THERE AT ONCE"), FCataclysmBodySlide::OffsetNow(Target).IsZero());
 			TestTrue(TEXT("THE ENEMY IS CUT"), LostBy(Target) > 0.0f);
 			TestTrue(TEXT("AND CRIPPLED"), IsCrippled(Target));
 		}

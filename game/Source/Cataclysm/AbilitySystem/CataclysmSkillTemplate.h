@@ -236,6 +236,12 @@ public:
 	 */
 	virtual float HowFullItsBlowIs() const { return 1.0f; }
 
+	/**
+	 * How strong the look on an enemy in heavy armor is (`ECataclysmVisualMoment::OnHeavyArmour`), from 0 to 1: a third for a blow like every other,
+	 * and up to 1 where that enemy takes for several what the blow would have done to them.
+	 */
+	virtual float HowMuchTheArmourTakes() const { return 1.0f / 3.0f; }
+
 	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
 	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
 
@@ -527,6 +533,9 @@ public:
 
 	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
 	virtual ECataclysmMovementPart BeginsWithMovement() const;
+
+	/** And which one is the blow of a use that was held, when it is let go. */
+	virtual ECataclysmMovementPart EndsWithMovement() const;
 
 	/**
 	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect AND NOT
@@ -1654,6 +1663,28 @@ public:
 	 */
 	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const;
 
+	/** What an enemy still had to suffer has just been paid at once: the skill's own look for it (Flaying Lash). False without one. */
+	bool DrawWhatBurstOut(const AActor& Struck, const FVector& Stood) const;
+
+	/**
+	 * A row of this skill's has just pushed this enemy, which stood at `Stood`: its body follows once the user's is there (`SecondsUntilTheBodyIsThere`), dust
+	 * behind it, and is off its feet for a skill that kicks (`FCataclysmSkillBodies::KicksOffTheirFeet`).
+	 */
+	void ShowWhomARowPushed(AActor& Pushed, const FVector& Stood) const;
+
+	/** How long the user's drawn body still needs to where the character stands already, for a blink that is seen to swing there. */
+	virtual float SecondsUntilTheBodyIsThere() const { return 0.0f; }
+
+	/**
+	 * SHOWS SOMETHING SO MANY SECONDS FROM NOW, ALSO WHEN THE USE IS OVER BY THEN. The end of a use clears every timer that is bound to the skill
+	 * (`UGameplayAbility::EndAbility`), and a strike and a blink end in the call that struck: this one is bound to the user's body. Nothing is shown for a
+	 * skill, or a body, that is gone.
+	 */
+	FTimerHandle ShowLater(float InSeconds, TFunction<void()>&& Shows) const;
+
+	/** Where the blade breaks off that reaches whom an added strike strikes, told where the user stands (Whirlwind of Steel). */
+	virtual FVector WhereItReachesOutFrom(const FVector& User) const { return User; }
+
 	/**
 	 * Whether whom a blow of this skill lands on shows that without the general burst: by the skill's own `Hit`, or by the mark of its damage
 	 * type. A SKILL WITH OTHER LOOKS AND NEITHER OF THESE KEEPS THE GENERAL BURST (Held Fast's rings alone hid whom they struck, 2026-12-23).
@@ -1707,6 +1738,10 @@ public:
 
 	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
 	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice = false) const;
+
+	/** The same for an ailment that a ROW laid by this use on enemies it does not strike (Blood Frenzy's skill enchantment): on those that carry it now, the
+	 *  nearest twelve. */
+	void DrawWhatARowLaid(TConstArrayView<AActor*> On, const FGameplayTag& Ailment) const;
 
 	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
 	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;
@@ -2703,7 +2738,10 @@ protected:
 	 *
 	 * @return the damage the impact sent, before the target's mitigation; nought when none was struck
 	 */
-	float StrikeTheWallImpact(AActor* Self, AActor* Target) const;
+	float StrikeTheWallImpact(AActor* Self, AActor* Target, const FVector* StoodAt = nullptr) const;
+
+	/** An enemy this skill has just knocked away from `Stood`, for as long as it is seen to slide. Nothing for a skill without `Pushed`. */
+	void DrawItsPush(const AActor& Pushed, const FVector& Stood) const;
 
 	/**
 	 * Hold one target still for this skill's `StunSeconds`, if it states one.
@@ -2955,6 +2993,9 @@ protected:
 	 * while that blow lands. What it ends inside of, it is put beside.
 	 */
 	bool bCarriesPastOtherBodies = false;
+
+	/** Where such a run puts down one it carries. Its user's own place for every skill that carries nobody (`UCataclysmMovementSkill`). */
+	virtual FVector WhereTheRunLaysDown(const AActor& Carried) const { return CastOrigin(); }
 
 	/**
 	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a

@@ -103,6 +103,43 @@ def burnt(seed=31, size=1024):
     return finished(np.clip(depth, 0, 1) * inside, glow * inside, 0.93 * burnt_ * inside, size)
 
 
+def tear(seed=57, size=1024):
+    """A cleft that something climbs out of: twice the radius long, along x, a hand's width at its pointed ends and 45 cm of 100 in its middle.
+    Its edges are broken straight pieces, a step below the edge catches the light, and only the bottom is hot."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(size)
+    xb, yb = x + 0.03 * (noise(rng, 40, size) - 0.5), y + 0.035 * (noise(rng, 34, size) - 0.5)
+
+    def edge(count, rough):
+        """How far off the middle line one side breaks: corners at uneven places, and straight between them."""
+        at = np.sort(np.r_[-1.0, np.linspace(-0.86, 0.86, count) + rng.uniform(-0.07, 0.07, count), 1.0])
+        wide = 0.235 * np.clip(1 - np.abs(at) ** 1.7, 0, 1) * rng.uniform(1 - rough, 1 + rough, len(at))
+        return np.interp(xb, at, wide, left=-0.2, right=-0.2)
+
+    corners = np.linspace(-1, 1, 8)
+    middle = np.interp(xb, corners, rng.uniform(-0.05, 0.05, 8))
+    # BELOW NOUGHT INSIDE of the cleft: as far as to the nearer of its two sides.
+    upper, lower = edge(9, 0.3), edge(8, 0.34)
+    into = np.minimum(upper - (yb - middle), lower + (yb - middle))
+    grain = 0.6 * noise(rng, 60, size) + 0.4 * noise(rng, 150, size)
+    ledge = 0.24 * smooth(0.0, 0.018, into) * (0.7 + 0.6 * noise(rng, 16, size))
+    depth = np.clip(ledge + 0.78 * smooth(0.035, 0.105, into + 0.03 * (grain - 0.5)) - 0.06 * grain * (into > 0), 0, 1)
+    glow = smooth(0.1, 0.2, into) * (0.55 + 0.45 * smooth(0.3, 0.6, noise(rng, 14, size))) * smooth(0.95, 0.55, np.abs(x))
+    # THIN CRACKS RUN OFF FROM ITS CORNERS into the floor.
+    cracks = np.zeros_like(x)
+    for _ in range(11):
+        px, side = rng.uniform(-0.8, 0.8), rng.choice((-1, 1))
+        py, way = side * 0.2 * (1 - abs(px) ** 1.7), np.pi / 2 * side + rng.uniform(-0.8, 0.8)
+        for left in range(4, 0, -1):
+            qx, qy = px + 0.075 * np.cos(way), py + 0.075 * np.sin(way)
+            t = np.clip(((xb - px) * (qx - px) + (yb - py) * (qy - py)) / 0.075 ** 2, 0, 1)
+            cracks = np.maximum(cracks, smooth(0.0032 * left, 0.0012 * left, np.hypot(xb - px - t * (qx - px), yb - py - t * (qy - py))) * (0.12 + 0.05 * left))
+            px, py, way = qx, qy, way + rng.uniform(-0.75, 0.75)
+    cover = np.maximum(smooth(-0.004, 0.004, into), smooth(0.0, 0.1, cracks))
+    inside = smooth(1.2, 1.08, np.hypot(x, y))
+    return finished(np.maximum(depth, cracks) * inside, glow * inside, cover * inside, size)
+
+
 def rock(seed=21, size=512):
     """The surface of a broken rock, which repeats without a seam: R how high, G how near a deep crack, B how open to the light."""
     rng = np.random.default_rng(seed)
@@ -166,7 +203,7 @@ def packed(source, folder):
 
 def everything():
     """Each look's name, its two pictures, its radius and depth in play."""
-    return {"Slag": (*slag(), 500.0, 25.0), "Burnt": (*burnt(), 500.0, 6.0)}
+    return {"Slag": (*slag(), 500.0, 25.0), "Burnt": (*burnt(), 500.0, 6.0), "Tear": (*tear(), 105.0, 60.0)}
 
 
 def write(folder):

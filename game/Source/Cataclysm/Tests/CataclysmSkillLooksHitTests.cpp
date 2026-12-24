@@ -203,7 +203,9 @@ namespace CataclysmSkillLooksHitTest
 		UCataclysmSkillTemplate* const Skill = bBasic ? nullptr : User.Learn(SkillRow);
 		// A BASIC ATTACK OF A SHORT WEAPON REACHES LESS FAR than that (the Dagger's and the Fist's 1.5 metres).
 		const float Reach = bBasic ? UCataclysmBasicAttack::ReachCmOf(User.System) : 0.0f;
-		ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(Reach > 0.0f ? FMath::Min(Reach, 2.0f * M) : 2.0f * M, 0.0f, 0.0f));
+		// A WIRE IS TRIPPED BY WHO TOUCHES IT, so the enemy stands on the line where it is laid.
+		const float WireAt = Skill && Skill->Params.bTrapIsAWire ? Skill->Params.TrapLaidAheadCm : 0.0f;
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(WireAt > 0.0f ? WireAt : Reach > 0.0f ? FMath::Min(Reach, 2.0f * M) : 2.0f * M, 0.0f, 0.0f));
 		const UCataclysmAbilitySystemComponent* const Its =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy));
 		if ((!bBasic && !Skill) || !Its)

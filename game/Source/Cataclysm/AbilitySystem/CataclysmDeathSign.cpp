@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "Character/CataclysmBodySlide.h"
 #include "AnimationRuntime.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -336,10 +337,10 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenOnTheArmsOf(const AActor
 		}
 		else
 		{
-			Ask.At = Enemy.GetActorLocation() + FVector(0.0, 0.0, High * 0.12)
+			Ask.At = FCataclysmBodySlide::SeenAt(Enemy) + FVector(0.0, 0.0, High * 0.12)
 				+ Enemy.GetActorRightVector() * Enemy.GetSimpleCollisionRadius() * (bLeft ? -0.9 : 0.9);
 			Ask.Toward = Ask.At + Enemy.GetActorForwardVector();
-			Holds = {Enemy.GetRootComponent()};
+			Holds = {FCataclysmBodySlide::HangsOn(Enemy)};
 		}
 		// IT LETS GO OF THE ARM as it ends, and falls where it hung.
 		Holds.bStaysWhereItEnds = true;
@@ -382,7 +383,7 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenRound(const AActor& User
 			const FVector Out = Wearer.GetActorForwardVector().RotateAngleAxis((Index + 0.37 * Which) * 360.0 / Wrap.Many, FVector::UpVector);
 			FCataclysmDeathSignAsk& Ask = Asks.AddDefaulted_GetRef();
 			Ask.Sign = ECataclysmDeathSign::Linen;
-			Ask.At = Wearer.GetActorLocation() + Out * Round * Wrap.Out + FVector(0.0, 0.0, Half * Wrap.Up);
+			Ask.At = FCataclysmBodySlide::SeenAt(Wearer) + Out * Round * Wrap.Out + FVector(0.0, 0.0, Half * Wrap.Up);
 			// ROUND THE BODY, so that the strips of one wrap hang side by side.
 			Ask.Toward = Ask.At + FVector::CrossProduct(FVector::UpVector, Out);
 			Ask.LengthCm = static_cast<float>(Half) * Wrap.Long;
@@ -390,7 +391,7 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenRound(const AActor& User
 			Ask.LateSeconds = 0.05f * Index;
 		}
 		FCataclysmModelHold Holds;
-		Holds.On = Mesh && Mesh->GetBoneIndex(Wrap.Bone) != INDEX_NONE ? Mesh : Wearer.GetRootComponent();
+		Holds.On = Mesh && Mesh->GetBoneIndex(Wrap.Bone) != INDEX_NONE ? Mesh : FCataclysmBodySlide::HangsOn(Wearer);
 		Holds.Bone = Holds.On == Mesh ? Wrap.Bone : NAME_None;
 		Holds.bStaysWhereItEnds = true;
 		if (ACataclysmModelLook* One = Show(User, Asks, Holds))
@@ -501,7 +502,7 @@ ACataclysmModelLook* FCataclysmDeathSigns::HandsAtTheAnkles(const AActor& User, 
 	constexpr float SecondLateSeconds = 0.07f;
 	const UCapsuleComponent* Capsule = Enemy.GetCapsuleComponent();
 	const USkeletalMeshComponent* Body = Enemy.GetMesh();
-	const FVector Floor = Enemy.GetActorLocation() - FVector(0.0, 0.0, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f);
+	const FVector Floor = FCataclysmBodySlide::SeenAt(Enemy) - FVector(0.0, 0.0, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f);
 	const FVector Along = Lies.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
 	TArray<FCataclysmModelPiece> Pieces;
@@ -522,7 +523,7 @@ ACataclysmModelLook* FCataclysmDeathSigns::HandsAtTheAnkles(const AActor& User, 
 		Arm.Bend = KindHolds;
 	}
 	FCataclysmModelHold Holds;
-	Holds.On = Enemy.GetRootComponent();
+	Holds.On = FCataclysmBodySlide::HangsOn(Enemy);
 	return ACataclysmModelLook::Show(User, Pieces, Holds);
 }
 

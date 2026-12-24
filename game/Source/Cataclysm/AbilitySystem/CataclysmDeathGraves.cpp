@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -93,14 +94,14 @@ ACataclysmModelLook* FCataclysmDeathGraves::StringRound(const AActor& User, cons
 	const bool bNeck = Body && Body->GetBoneIndex(Neck) != INDEX_NONE;
 	FCataclysmModelPiece Bones = PieceOf(ESign::String, Seconds);
 	// A BODY WITHOUT A NECK wears it as high as a man's shoulders are.
-	const FVector At = bNeck ? Body->GetBoneLocation(Neck) : Wearer.GetActorLocation() + FVector(0.0, 0.0, High * 0.28);
+	const FVector At = bNeck ? Body->GetBoneLocation(Neck) : FCataclysmBodySlide::SeenAt(Wearer) + FVector(0.0, 0.0, High * 0.28);
 	const FVector Ahead = PulledTo ? LevelWay(At, *PulledTo) : Wearer.GetActorForwardVector().GetSafeNormal2D();
 	Bones.Stands = FTransform(Ahead.ToOrientationQuat(), At);
 	Bones.LengthCm = static_cast<float>(FMath::Clamp(High * (bNeck ? 0.27 : 0.38), 26.0, 220.0));
 	Bones.SizeCm = static_cast<float>(FMath::Clamp(High / 1.8, 55.0, 260.0));
 	Bones.Bend = PulledTo ? 1.0f : 0.0f;
 	FCataclysmModelHold Holds;
-	Holds.On = bNeck ? static_cast<USceneComponent*>(Body) : Wearer.GetRootComponent();
+	Holds.On = bNeck ? static_cast<USceneComponent*>(Body) : FCataclysmBodySlide::HangsOn(Wearer);
 	Holds.Bone = bNeck ? Neck : NAME_None;
 	Holds.bStaysWhereItEnds = true;
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Bones, 1), Holds);
@@ -279,7 +280,7 @@ ACataclysmModelLook* FCataclysmDeathGraves::BannerOn(const AActor& User, const A
 	const double Behind = FMath::Max(14.0, static_cast<double>(Carrier.GetSimpleCollisionRadius())) * 0.75;
 	const FVector Ahead = Carrier.GetActorForwardVector().GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, Ahead);
-	const FVector Back = Carrier.GetActorLocation() - Ahead * Behind;
+	const FVector Back = FCataclysmBodySlide::SeenAt(Carrier) - Ahead * Behind;
 	/** From the hips to well over the head, so that it is seen over a crowd. */
 	const double TopCm = High * 0.98;
 	const double LowestCm = -High * 0.12;
@@ -313,7 +314,7 @@ ACataclysmModelLook* FCataclysmDeathGraves::BannerOn(const AActor& User, const A
 	Cloth.SizeCm = static_cast<float>(High * 0.12);
 	FCataclysmModelHold Holds;
 	// UPRIGHT, so on the body as a whole and not on a bone.
-	Holds.On = Carrier.GetRootComponent();
+	Holds.On = FCataclysmBodySlide::HangsOn(Carrier);
 	Holds.bStaysWhereItEnds = true;
 	return ACataclysmModelLook::Show(User, Pieces, Holds);
 }

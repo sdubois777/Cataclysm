@@ -331,7 +331,10 @@ namespace CataclysmEverySkillAnswersTest
 
 			// NO OTHER SKILL KEEPS THIS ONE WAITING, asked before anything is taken away: "will stop working until I
 			// unequip/requip my weapon" (the owner, 2026-12-24) is what such a skill would look like. A swing's time may pass first.
-			EveryLetPassWhile(*Keys, [&]() { return Keys->System->ASkillInUseBlocks(Handle); });
+			// AND A THROWN WEAPON COMES BACK, which no skill of that weapon begins without (Sundering Throw, five seconds). One that this
+			// skill still holds in the ground is left there: its next press pulls it free.
+			EveryLetPassWhile(*Keys, [&]() { return Keys->System->ASkillInUseBlocks(Handle)
+				|| (!EveryRuns(*Keys, Handle) && EveryWeaponIsAway(*Keys)); });
 			if (Keys->System->ASkillInUseBlocks(Handle))
 			{
 				Test.AddError(What + TEXT(": another skill in use keeps it waiting for ever: ") + EveryOtherInUse(*Keys, Handle));
@@ -1003,6 +1006,7 @@ namespace CataclysmEverySkillAnswersTest
 		FKeyedPlayer Keys;
 		TUniquePtr<FLastVoidCreature> Enemy;
 		FString WhyNot;
+		bool bNoRoomForItsTrap = false; // The Heavy places a trap and all Fervour is reserved: refused by the rule, and no fault.
 
 		explicit FEveryPlayerOfASet(const FEverySet& Set, const TCHAR* GameOption = TEXT("game=/Script/Engine.GameModeBase"))
 			: Keys(GameOption)
@@ -1071,8 +1075,9 @@ namespace CataclysmEverySkillAnswersTest
 			const FGameplayAbilitySpecHandle Handle = On(ECataclysmAbilitySlot::Heavy)->GetCurrentAbilitySpecHandle();
 			for (int32 Twice = 0; Twice < 2; ++Twice)
 			{
-				EveryLetPassWhile(Keys, [&]() { return Keys.System->ASkillInUseBlocks(Handle) || EveryRuns(Keys, Handle)
-					|| EveryWeaponIsAway(Keys) || UCataclysmSkillEffects::IsStunned(Keys.Player); });
+				// A PRESS THAT IS STILL SAVED BEGINS FIRST, and may take the weapon away (Buried Fire, ten seconds).
+				EveryLetPassWhile(Keys, [&]() { return Keys.System->HasASavedPress() || Keys.System->ASkillInUseBlocks(Handle)
+					|| EveryRuns(Keys, Handle) || EveryWeaponIsAway(Keys) || UCataclysmSkillEffects::IsStunned(Keys.Player); });
 			}
 			if (Keys.System->ASkillInUseBlocks(Handle))
 			{
@@ -1092,6 +1097,11 @@ namespace CataclysmEverySkillAnswersTest
 			EveryLetPassWhile(Keys, [&]() { return Keys.StartsOf(Heavy) == Before; });
 			Keys.Up(ECataclysmAbilitySlot::Heavy);
 			Keys.Frames(1);
+			if (Keys.StartsOf(Heavy) == Before && Heavy->PressRefusalLine(Keys.System).Contains(TEXT("can be placed no")))
+			{
+				bNoRoomForItsTrap = true;
+				return FString();
+			}
 			if (Keys.StartsOf(Heavy) == Before)
 			{
 				return TEXT("A FRESH PRESS HELD FOR TEN SECONDS DOES NOT START IT, and nothing blocks it: ") + EveryOtherInUse(Keys, Handle);
@@ -1105,6 +1115,7 @@ namespace CataclysmEverySkillAnswersTest
 		int32 Cases = 0;
 		int32 BothStarted = 0;
 		int32 Wrong = 0;
+		int32 NoRoom = 0;
 	};
 
 	/** The Heavy with each other skill of `Set`, in both orders, at three moments. */
@@ -1161,6 +1172,7 @@ namespace CataclysmEverySkillAnswersTest
 				++Count.Cases;
 				Count.BothStarted += Keys.StartsOf(Begun) > 0 && Keys.StartsOf(Next) > 0 ? 1 : 0;
 				const FString Wrong = Player.WhatIsWrongWithTheHeavy();
+				Count.NoRoom += Player.bNoRoomForItsTrap ? 1 : 0;
 				if (!Wrong.IsEmpty())
 				{
 					++Count.Wrong;
@@ -1217,6 +1229,8 @@ namespace CataclysmEverySkillAnswersTest
 			}
 			++Count.Cases;
 			const FString Wrong = Player->WhatIsWrongWithTheHeavy();
+			Count.NoRoom += Player->bNoRoomForItsTrap ? 1 : 0;
+			Player->bNoRoomForItsTrap = false;
 			if (!Wrong.IsEmpty())
 			{
 				++Count.Wrong;
@@ -1246,7 +1260,8 @@ bool FCataclysmHeavyBesideTheOthersTest::RunTest(const FString&)
 	const bool bAll = FPlatformMisc::GetEnvironmentVariable(TEXT("CATACLYSM_HEAVY_PAIRS")) == TEXT("all");
 	const auto Say = [this](const TCHAR* What, const FEveryCount& Count)
 	{
-		AddInfo(FString::Printf(TEXT("%s: %d cases, both skills started in %d, %d wrong"), What, Count.Cases, Count.BothStarted, Count.Wrong));
+		AddInfo(FString::Printf(TEXT("%s: %d cases, both skills started in %d, %d wrong, %d refused because all Fervour is reserved"), What, Count.Cases,
+			Count.BothStarted, Count.Wrong, Count.NoRoom));
 	};
 
 	FEveryCount Owners;
@@ -1292,6 +1307,8 @@ bool FCataclysmHeavyBesideTheOthersTest::RunTest(const FString&)
  * BOTH ATTACK KEYS HELD, AS THE OWNER PLAYS: the two skills take turns. In their logs of 2026-12-20 to 23 the Heavy's key was held
  * beside another attack key 144 times while the other skill began again and again, once thirteen times in ten seconds, because
  * each held key wiped the other's saved press on every frame. `UCataclysmAbilitySystemComponent::KeepThePress`.
+ *
+ * AND WITH A COOLDOWN SHORTER THAN THE SWING, as gear makes it: the skill began again inside its own swing, before the one that waited.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTwoAttackKeysHeldTest,
 	"Cataclysm.EverySkillAnswers.TwoAttackKeysHeldForTenSecondsTakeTurns",
@@ -1303,14 +1320,22 @@ bool FCataclysmTwoAttackKeysHeldTest::RunTest(const FString&)
 	TArray<FEverySet> Sets = {TheOwnersSet()};
 	for (const TCHAR* const Type : {TEXT("War"), TEXT("Demonic")})
 	{
-		FEverySet& Axe = Sets.AddDefaulted_GetRef();
+		FEverySet Axe;
 		Axe.Name = FString(Type) + TEXT(" Axe");
 		Axe.Worn.Emplace(ECataclysmGearSlot::Weapon1, FString(TEXT("Weapon_Axe")), FString(Type));
+		Sets.Add(Axe);
+		Axe.Name += TEXT(", half the cooldown");
+		Sets.Add(Axe);
 	}
 	for (const FEverySet& Set : Sets)
 	{
 		FEveryPlayerOfASet Player(Set);
 		const FKeyedPlayer& Keys = Player.Keys;
+		if (UCataclysmSkillTemplate* const Short = Player.WhyNot.IsEmpty() ? Player.On(ECataclysmAbilitySlot::Special) : nullptr;
+			Short && Set.Name.EndsWith(TEXT("half the cooldown")))
+		{
+			Short->CooldownOverride = Short->GetBaseCooldown() * 0.5f;
+		}
 		const ECataclysmAbilitySlot Slots[] = {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special};
 		const UCataclysmSkillTemplate* const Skills[] = {Player.WhyNot.IsEmpty() ? Player.On(Slots[0]) : nullptr,
 														 Player.WhyNot.IsEmpty() ? Player.On(Slots[1]) : nullptr};

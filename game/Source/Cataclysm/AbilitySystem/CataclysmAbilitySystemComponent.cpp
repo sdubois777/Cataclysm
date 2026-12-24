@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
+#include "AbilitySystem/CataclysmWarCunningLooks.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 // For ON_SCOPE_EXIT, which drains the queued deaths after the depth guard ends.
 #include "Misc/ScopeExit.h"
@@ -605,6 +606,19 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		{
 			KeepThePress(Handle, Pressed->SkillName);
 			continue;
+		}
+		// NOR DOES A HELD KEY BEGIN ITS SKILL AGAIN INSIDE THAT SKILL'S OWN SWING WHILE ANOTHER SKILL'S PRESS WAITS FOR IT. A cooldown no
+		// longer than the swing let it, each time before the swing was over, and the other key stayed without an answer: Thrown Axe
+		// beside a Heavy, three uses in a row (2026-12-24). When nobody waits it begins as its cooldown ends, as before.
+		if (Pressed && SavedPress.IsValid() && SavedPress != Handle && !KeysJustDown.Contains(Handle)
+			&& !Pressed->NeverWaitsForAnotherSkill())
+		{
+			const UWorld* const World = GetWorld();
+			const float* const ItsOwnEnds = SwingsInUse.Find(Handle);
+			if (World && ItsOwnEnds && World->GetTimeSeconds() < *ItsOwnEnds)
+			{
+				continue;
+			}
 		}
 
 		// Remote activation is left on, which is what makes this work off the
@@ -5223,6 +5237,12 @@ void UCataclysmAbilitySystemComponent::NoteEvaded(const AActor* Attacker, bool b
 	if (MeleeOrRanged.IsValid())
 	{
 		KindOfBlow.AddTag(MeleeOrRanged);
+	}
+
+	// AND SEEN, for one who stands in smoke of its own: the blow tears a hole in that.
+	if (const AActor* const Self = GetAvatarActor(); Self && Attacker)
+	{
+		FCataclysmWarCunningLooks::TearTheSmoke(*Self, *Attacker);
 	}
 
 	ActOnEvent(FName(TEXT("dodge")), &KindOfBlow, /*EventAmount=*/0.0f, /*bLanded=*/true, Attacker);
@@ -12723,7 +12743,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					if (UCataclysmSkillEffects::DealRemainingDamageOverTime(
 							Self, const_cast<AActor*>(EventTarget), Action.Percent, Action.Ailment, /*bEndEach=*/false) > 0)
 					{
-						FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						const UCataclysmSkillTemplate* const Its = SkillARowNames(Action);
+						if (!Its || !Its->DrawWhatBurstOut(*EventTarget, Stood))
+						{
+							FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						}
 					}
 				}
 				NoteTriggerFired(Action);
@@ -13263,7 +13287,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				NoteTriggerFired(Action);
 				if (Action.bKnockBackTarget)
 				{
+					const FVector Stood = Other->GetActorLocation();
 					UCataclysmSkillEffects::ApplyKnockback(Self, Other, Action.Percent * 100.0f);
+					if (const UCataclysmSkillTemplate* const Its = SkillARowNames(Action))
+					{
+						Its->ShowWhomARowPushed(*Other, Stood);
+					}
 				}
 				else if (const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Other))
 				{
@@ -13901,6 +13930,18 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (bRolledOnAny)
 				{
 					NoteTriggerFired(Action);
+				}
+				// AND IT IS SEEN ON THEM AS THE SKILL'S OWN WOUND, where a use of a skill the row names rolled it (Blood Frenzy's).
+				if (const FCataclysmAilmentKind* const Kind = !EventTarget && !Action.RequiredTags.IsEmpty() ? UCataclysmAilments::KindWithTag(Action.Ailment) : nullptr)
+				{
+					for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+					{
+						if (const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+							Skill && Skill->IsActive() && Skill->SkillTags.HasAll(Action.RequiredTags))
+						{
+							Skill->DrawWhatARowLaid(Rolled, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+						}
+					}
 				}
 			}
 			continue;

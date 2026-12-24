@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmWarSign.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -124,7 +125,7 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignBonesTest, "Cataclysm.WarSign.EachSitsO
 		TestTrue(TEXT("leans to where it came from"), (Bolt[0].Piece.Stands.GetUnitAxis(EAxis::X) | Body->GetActorRightVector()) > 0.95);
 		TestTrue(TEXT("goes through the nearer foot"),
 				 FVector::Dist2D(Bolt[0].Piece.Stands.GetLocation(), Mesh->GetSocketLocation(TEXT("foot_r"))) < 1.0);
-		TestTrue(TEXT("and does not follow the leg"), Bolt[0].Holds.Bone.IsNone() && Bolt[0].Holds.On == Body->GetRootComponent());
+		TestTrue(TEXT("and does not follow the leg"), Bolt[0].Holds.Bone.IsNone() && Bolt[0].Holds.On == FCataclysmBodySlide::HangsOn(*Body));
 	}
 	return true;
 }
@@ -252,7 +253,7 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignNoBonesTest, "Cataclysm.WarSign.ABodyWi
 		{
 			const FTransform& Stands = OnSmall[One].Piece.Stands;
 			TestTrue(*FString::Printf(TEXT("sign %d hangs on the body itself"), Index),
-					 OnSmall[One].Holds.On == Small->GetRootComponent() && OnSmall[One].Holds.Bone.IsNone());
+					 OnSmall[One].Holds.On == FCataclysmBodySlide::HangsOn(*Small) && OnSmall[One].Holds.Bone.IsNone());
 			TestTrue(*FString::Printf(TEXT("sign %d is on it and not elsewhere"), Index),
 					 Stands.GetLocation().Size2D() < 60.0 && Stands.GetLocation().Z > -5.0 && Stands.GetLocation().Z < 180.0);
 			TestTrue(*FString::Printf(TEXT("sign %d is larger on the larger body"), Index),

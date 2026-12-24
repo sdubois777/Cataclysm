@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -274,6 +275,14 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 			++Laid;
 		}
 	}
+
+	// AND IT IS SEEN TO BURST, as far as that reaches, away from whoever struck it, and the wounds it cut.
+	FCataclysmVisualPlace Bursts;
+	Bursts.At = Dying->GetActorLocation();
+	Bursts.Toward = Bursts.At + (Bursts.At - Caster->GetActorLocation()).GetSafeNormal2D() * 100.0;
+	Bursts.RadiusCm = WithinCm;
+	FCataclysmSkillVisuals::Play(Caster, Skill->LooksAs(), ECataclysmVisualMoment::Gore, Skill->TypeItsEffectsAreDrawnAs(), Bursts);
+	Skill->DrawWhatARowLaid(Caught, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
 
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s's blow killed %s, which exploded in gore: %s at %.1f times laid on %d within %.1f m."),

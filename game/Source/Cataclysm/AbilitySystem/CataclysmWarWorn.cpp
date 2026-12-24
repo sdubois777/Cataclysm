@@ -31,7 +31,13 @@ namespace CataclysmWarWornFile
 	constexpr FSource Sources[] = {
 		{TEXT("Rending Strike_ArmourRemoved"), FCataclysmWarWorn::PlatesOfRendingStrike},
 		{TEXT("Bladestorm_ArmourRemoved"), FCataclysmWarWorn::PlatesOfOneBladestormBlow},
+		// WORLDBREAKER HAS NONE: it takes all the armor there is, and every plate drops off at once.
+		{TEXT("Earthquake_ArmourRemoved"), FCataclysmWarWorn::PlatesOfEarthquake},
+		{TEXT("Catapult Stone_ArmourRemoved"), FCataclysmWarWorn::PlatesOfCatapultStone},
+		{TEXT("Annihilator_ArmourRemoved"), FCataclysmWarWorn::PlatesOfOneAnnihilatorTurn},
 	};
+	/** CLEAVING BLOW IS NOT AMONG THEM: its one plate is a sign of its own. */
+	constexpr const TCHAR* TornHalfOff = TEXT("Cleaving Blow_ArmourRemoved");
 
 	/** Plates that came together: from the first number to before the last. */
 	struct FPlates
@@ -59,6 +65,7 @@ namespace CataclysmWarWornFile
 		FSign Clods;
 		FSign Cut;
 		FSign Sword;
+		FSign Torn;
 		double SwordUntil = 0.0;
 		/** One number for all its plates, so that a piece that is drawn anew sways on as it did. */
 		float Own = 0.0f;
@@ -191,7 +198,7 @@ namespace CataclysmWarWornFile
 		if (!World || !Theirs || UCataclysmSkillEffects::IsDead(&Enemy))
 		{
 			SetPlates(Enemy, Its, 0);
-			for (FSign* const Each : {&Its.Clods, &Its.Cut, &Its.Sword})
+			for (FSign* const Each : {&Its.Clods, &Its.Cut, &Its.Sword, &Its.Torn})
 			{
 				CloseAll(Each->Looks);
 			}
@@ -203,15 +210,17 @@ namespace CataclysmWarWornFile
 		SetSign(Enemy, Its.Cut, ESign::OpenCut, UCataclysmSkillEffects::HasTag(&Enemy, UCataclysmDebuffs::BleedTag()), Now);
 		SetSign(Enemy, Its.Sword, ESign::StuckSword,
 				Now < Its.SwordUntil && UCataclysmSkillEffects::HasTag(&Enemy, UCataclysmDebuffs::CrippleTag()), Now);
+		SetSign(Enemy, Its.Torn, ESign::OnePlate, Theirs->PlacedStacksNow(FName(TornHalfOff)) > 0 && Theirs->ArmourRemovedPercentNow() < 100.0f, Now);
 		// WITH NO ARMOR LEFT NOTHING HANGS, and some may be back before the last of it has run out.
 		return Its.PlatesSeen > 0 || Theirs->ArmourRemovedPercentNow() > 0.0f || Now - Its.PlatesAskedAt <= WaitsSeconds || Its.Clods.Asked > 0
-			|| Its.Cut.Asked > 0 || Its.Sword.Asked > 0;
+			|| Its.Cut.Asked > 0 || Its.Sword.Asked > 0 || Its.Torn.Asked > 0;
 	}
 }
 
 bool FCataclysmWarWorn::Follows(ECataclysmWarSign Sign)
 {
-	return Sign == ECataclysmWarSign::Plates || Sign == ECataclysmWarSign::Earth || Sign == ECataclysmWarSign::OpenCut || Sign == ECataclysmWarSign::StuckSword;
+	return Sign == ECataclysmWarSign::Plates || Sign == ECataclysmWarSign::Earth || Sign == ECataclysmWarSign::OpenCut || Sign == ECataclysmWarSign::StuckSword
+		|| Sign == ECataclysmWarSign::OnePlate;
 }
 
 int32 FCataclysmWarWorn::PlatesSaid(const AActor& Enemy)
@@ -258,7 +267,8 @@ void FCataclysmWarWorn::PutOn(AActor& Enemy, const FCataclysmWarSignAsk& Ask, fl
 	}
 	else
 	{
-		FSign& Sign = Ask.Sign == ESign::Earth ? Its.Clods : Ask.Sign == ESign::OpenCut ? Its.Cut : Its.Sword;
+		FSign& Sign = Ask.Sign == ESign::Earth ? Its.Clods : Ask.Sign == ESign::OpenCut ? Its.Cut
+			: Ask.Sign == ESign::OnePlate ? Its.Torn : Its.Sword;
 		if (Ask.Sign == ESign::StuckSword)
 		{
 			// A SECOND SWORD STICKS where the first fell out.
@@ -302,6 +312,7 @@ FCataclysmWarWorn::FHangs FCataclysmWarWorn::On(const AActor& Enemy)
 		Now.Clods = Its->Clods.Seen;
 		Now.Cut = Its->Cut.Seen;
 		Now.bSword = Its->Sword.Seen > 0;
+		Now.bOnePlate = Its->Torn.Seen > 0;
 	}
 	return Now;
 }

@@ -19,6 +19,7 @@
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "Items/CataclysmMawGear.h"
 #include "Character/CataclysmBodyParts.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -1739,7 +1740,8 @@ TArray<ACataclysmHUD::FOverhead> ACataclysmHUD::FindOverheads()
 			continue;
 		}
 
-		const FVector Anchor = Character->GetActorLocation()
+		// OVER THE BODY AS IT IS SEEN, which slides after a push has moved the enemy.
+		const FVector Anchor = FCataclysmBodySlide::SeenAt(*Character)
 			+ FVector(0.0f, 0.0f, UCataclysmCombatOverlay::AnchorHeightFor(Character));
 
 		// THE DEPTH IS THE PROJECTION'S OWN ANSWER and not a clamped one, since false is passed. The engine's own
