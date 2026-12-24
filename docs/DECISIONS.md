@@ -9,7 +9,8 @@ shown to be theirs.
 
 **THE OWNER'S WORDS, 2026-12-24:** "I've noticed in game sometimes my heavy attack will stop working until I unequip/requip my weapon, and you can't toggle
 the auras on/off. They're permanently on unless you unequip the weapon. Aura should have a border or something that shows when they're active as well." Asked
-whether it was always Restless Spirits: "Others too".
+whether it was always Restless Spirits: "Others too". Shown pictures of the bar with an aura off and on, for a Demonic and a Void weapon, at 100% and 150%:
+"the auras look great". So the border's shape, colour and glow stay as they are.
 
 **RULED BY THE COORDINATING SESSION**, 2026-12-24, and not by the owner:
 
