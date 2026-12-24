@@ -262,7 +262,7 @@ def test_the_demons_die_at_the_owners_pace_and_deaths_new_groups_too(six_run):
     assert paces[72.0, "* Death"] == pytest.approx(72.0, rel=0.08)
 
 
-def test_the_recommended_numbers_show_what_the_approved_ones_hid(six_run):
+def test_the_numbers_they_are_built_with_show_what_the_approved_ones_hid(six_run):
     """What the page of numbers of 2026-12-24 rests on: a Common creature with the approved numbers dies first."""
     seen = six_run[1]["SEEN"]
     for name in ("Unburied", "Gorge", "Splinterer", "Nailer"):
@@ -270,7 +270,8 @@ def test_the_recommended_numbers_show_what_the_approved_ones_hid(six_run):
     for name in ("Gorge", "Splinterer"):
         assert seen[f"* {name}"][0] >= 1.0, name
     assert seen["* Unburied"][0] >= 0.25
-    assert seen["* Nailer"][0] == 0.0 and seen["* Nailer"][3] >= 1.0
+    # RULED: a Common Nailer shows its chains in at least half of the fights.
+    assert seen["* Nailer"][0] >= 0.5
 
 
 # --------------------------------------------------------------------------

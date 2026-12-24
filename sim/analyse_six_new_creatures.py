@@ -5,7 +5,8 @@ kills for each minute of fighting. The player's strength is not guessed: it is t
 die at that pace. It is a small model of distances and clocks, not of the game: no walls, no rarity mix (every creature is
 Common, and the pace absorbs the rest), no crowd control, no healing.
 
-A row with a star is a group with the numbers this session recommends; one without has the numbers of the approved page.
+A row with a star has the numbers the creatures are built with; one without has the numbers of the approved page. A row is
+the middle of `RUNS` fights, 40; the figures on the page of numbers of 2026-12-24 came from 200.
 
 Run from `sim/`: `python -u analyse_six_new_creatures.py`
 """
@@ -64,7 +65,7 @@ class Kind:
     deep: bool = False              #: cannot be struck in the second its circle warns, down below
     under_ground: bool = False      #: comes up beside the player, `RISE_AT_ONCE` at the same moment
     sheds: tuple[float, ...] = ()   #: the shares of its health at which two Unburied climb out
-    nails: bool = False
+    nails: int = 0                  #: how many it throws in one movement
     steps_away: float = 0.0         #: steps through its tear when the player is this near
 
 
@@ -100,7 +101,7 @@ PALLBEARER = Kind("Pallbearer", 2.2, 1.7, 2.5, 2.8,
                   guard=0.5, open_after="Coffin blow", open_for=2.9)
 NAILER = Kind("Nailer", 0.9, 0.55, 0.5, 3.0,
               (Attack("Chains", 250, 1.3, 1.6, 0.0, 14.0, 1.5 + BODY), Attack("Coffin nail", 100, 0.8, 1.2, 2.0, 14.0, 1.0 + BODY)),
-              keeps_at=14.0, nails=True)
+              keeps_at=14.0, nails=1)
 WALKING_GRAVE = Kind("Walking Grave", 3.5, 1.8, 3.0, 2.0,
                      (Attack("Falls forward", 250, 1.6, 2.8, 7.0, 5.0, 4.0 - 1.0 + BODY),
                       Attack("Open grave", 150, 1.3, 1.8, 10.0, 8.0, 0.7 + BODY)), sheds=(0.75, 0.50, 0.25))
@@ -114,22 +115,24 @@ def hits(kind: Kind, **percent: float) -> tuple[Attack, ...]:
     return tuple(replace(a, percent=percent.get(a.name.replace(" ", "_"), a.percent)) for a in kind.attacks)
 
 
-#: THE SAME SIX AS THIS SESSION RECOMMENDS THEM, after the first run: see the page of numbers.
-RECOMMENDED = {
+NAILERS_HEALTH = 1.1
+#: THE SAME SIX AS THEY ARE BUILT, after the first run, ruled by the coordinating session on 2026-12-24.
+BUILT = {
     # ITS CIRCLE IS LAID WHILE IT STILL RUNS: it runs 5 metres in the second its warning lasts, and arrives as it comes up.
     "Unburied": replace(UNBURIED, deep=True, attacks=(replace(UNBURIED.attacks[0], reach=5.0), UNBURIED.attacks[1])),
     "Pallbearer": replace(PALLBEARER, resistance=15.0),
-    "Nailer": replace(NAILER, health=1.3, resistance=20.0, armor=1.0, 
-                      attacks=tuple(replace(a, every=1.2, busy=1.2) if a.name == "Coffin nail" else a
-                                    for a in hits(NAILER, Coffin_nail=150, Chains=300))),
+    # THREE NAILS IN ONE MOVEMENT, at 0.8, 1.4 and 2.0 seconds, then the chains at once, then 4 seconds without nails: ruled by
+    # the coordinating session, 2026-12-24. Only the first nail stands where the player does.
+    "Nailer": replace(NAILER, health=NAILERS_HEALTH, resistance=20.0, armor=1.0, nails=3, attacks=(
+        Attack("Chains", 300, 1.3, 1.3, 0.0, 14.0, 1.0 + BODY), Attack("Coffin nail", 150, 0.8, 2.0, 7.3, 14.0, 1.0 + BODY))),
     "Walking Grave": replace(WALKING_GRAVE, resistance=35.0, attacks=hits(WALKING_GRAVE, Falls_forward=300, Open_grave=200)),
     "Gorge": replace(GORGE, resistance=35.0, attacks=hits(GORGE, Bite=300)),
     "Splinterer": replace(SPLINTERER, steps_away=4.0, health=1.0, resistance=20.0, shield=0.35, attacks=hits(SPLINTERER, Shard=200)),
 }
 
 
-def recommended(groups):
-    return tuple((count, RECOMMENDED.get(kind.name, kind)) for count, kind in groups)
+def as_built(groups):
+    return tuple((count, BUILT.get(kind.name, kind)) for count, kind in groups)
 
 
 #: What takes a place, and whose.
@@ -238,7 +241,7 @@ def fight(groups, strength: float, steps_out: float, rng: random.Random) -> Resu
                         o.open_until = now + k.open_for
                         result.opened += 1
                     if k.nails and attack.name == "Coffin nail":
-                        o.nails = [t for t in o.nails if now - t < 8.0] + [now]
+                        o.nails = [t for t in o.nails if now - t < 8.0] + [now] * k.nails
                     marked = attack.way_out > 0.0
                     if not marked or rng.random() >= steps_out:
                         result.lost += costs(k, attack)
@@ -343,7 +346,7 @@ def main() -> None:
               f"{'marks':>7}{'opened':>8}")
         for place, old, groups in PLACES:
             count, kind = DEMONS[old]
-            for who in (((count, kind),), groups, recommended(groups)):
+            for who in (((count, kind),), groups, as_built(groups)):
                 stands, half, out = (average(who, strength, share) for share in (0.0, 0.5, 1.0))
                 name = " + ".join(f"{n} {k.name}" for n, k in who)
                 name = ("* " if who is not groups and place and who != ((count, kind),) else "  ") + name
@@ -353,7 +356,7 @@ def main() -> None:
             if places is None:
                 rows = [((c, k),) for c, k in DEMONS.values()]
             else:
-                rows = [recommended(g) if name[0] == "*" else g for p, _, g in PLACES if p.endswith(places)] + [(DEMONS["Hellhound"],)]
+                rows = [as_built(g) if name[0] == "*" else g for p, _, g in PLACES if p.endswith(places)] + [(DEMONS["Hellhound"],)]
             total = [average(r, strength, 0.5) for r in rows]
             seconds, kills = sum(t.seconds for t in total), sum(t.kills for t in total)
             PACES[pace, name] = kills / seconds * 60.0
@@ -364,7 +367,7 @@ def main() -> None:
     print("    (comes up, coffin blow, chains, a coffin falls off, bite, steps through); by rarity, whose health grows 1.85 times a step")
     print(f"{'':20}{'Common':>9}{'Elite':>9}{'Legendary':>11}{'Herald':>9}")
     for count, kind in ((10, UNBURIED), (2, PALLBEARER), (1, NAILER), (1, WALKING_GRAVE), (1, GORGE), (1, SPLINTERER)):
-        for mark, who in (("  ", kind), ("* ", RECOMMENDED[kind.name])):
+        for mark, who in (("  ", kind), ("* ", BUILT[kind.name])):
             seen = [average(((count, who),), paces[KILLS_PER_MINUTE] / es.HEALTH_PER_STEP ** step, 0.5).trick / count
                     for step in range(4)]
             SEEN[(mark + kind.name).strip()] = seen
