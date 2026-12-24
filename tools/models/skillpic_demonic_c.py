@@ -7,8 +7,8 @@ from __future__ import annotations
 import numpy as np
 import skillpic_scenes as s
 import skillpic_shapes as shapes
-from field import Field, Tube, _rotation, noise, spline, tube_mesh
-from skillpic_demonic import BLOOD_RED, frame, imp, kit, light, only_near, person, stone_floor, top_of
+from field import Field, Tube, _rotation, noise, spline
+from skillpic_demonic import BLOOD_RED, burning_lash, frame, imp, kit, light, only_near, person, snap, stone_floor, top_of
 from skillpic_demonic_b import chain
 
 
@@ -25,39 +25,6 @@ def put_whip_grip(turn, place, big=1.0):
     turn = np.asarray(turn, float) * big
     s.solid("iron", iron, s.black_steel(1.9), (0.04, 1.6), turn, place)
     s.solid("grip", grip, s.leather((0.050, 0.030, 0.020), (0.20, 0.13, 0.09)), (0.04, 2.0), turn, place)
-
-
-def burning_lash(points, thick=1.5, tip=0.35, heat=9.0, fire=0.55, count=None):
-    """A lash of three charred leather strands twisted round each other; fire shows between them and licks up off them."""
-    points = np.asarray(points, float)
-    long = np.linalg.norm(np.diff(points, axis=0), axis=1).sum()
-    line = spline(points, count or int(min(900, 8 + long / thick * 5)))
-    way = np.gradient(line, axis=0)
-    way /= np.linalg.norm(way, axis=1, keepdims=True)
-    one = np.cross(way, (0.21, 0.9, 0.37))
-    one /= np.linalg.norm(one, axis=1, keepdims=True)
-    two = np.cross(way, one)
-    gone = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
-    r = thick * np.interp(gone / gone[-1], (0, 1), (1, tip))
-    turn = np.cumsum(np.gradient(gone) / (r * 1.55))
-    skin = s.leather((0.034, 0.020, 0.014), (0.21, 0.125, 0.080))
-    for k in range(3):
-        a = 2 * np.pi * k / 3 + turn
-        c, f, _ = tube_mesh(line + (0.60 * r)[:, None] * (np.cos(a)[:, None] * one + np.sin(a)[:, None] * two), 0.47 * r, 9)
-        kit.new_mesh("strand", c, f).data.materials.append(skin)
-    c, f, _ = tube_mesh(line, 0.56 * r, 10)
-    kit.new_mesh("core", c, f).data.materials.append(s.light_itself((1.0, 0.20, 0.016), heat))
-    s.fuel_tube(line + (0, thick, 0), 0.8 * r, back=fire)
-    s.fuel_tube(line - (0, thick * 1.2, 0), 0.30 * r, front=0.55 * fire)
-    return line
-
-
-def snap(at, size, rng, many=17):
-    """The bright end of a crack: many fine rays of unequal length."""
-    for a in np.linspace(0, 2 * np.pi, many + 1)[:-1] + rng.uniform(-0.15, 0.15, many):
-        q = np.linspace(0, 1, 8)
-        s.fuel_tube(at + np.outer(0.4 + rng.uniform(0.3, 1.0) * size * q, (np.cos(a), -0.1, np.sin(a))), size * rng.uniform(0.02, 0.05) * (1 - 0.93 * q), line=1.1, back=0.3)
-    light(at + (0, -6, 0), 160 * size**2, 2)
 
 
 #: Letters of no real script: strokes in a box from -1 to 1, each a row of places.

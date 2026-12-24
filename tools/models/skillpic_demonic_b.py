@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import skillpic_scenes as s
 import skillpic_shapes as shapes
-from field import Ball, Field, _rotation, noise, ridges, spline, tube_mesh
+from field import Ball, Field, _rotation, noise, ridges, tube_mesh
 from skillpic_demonic import BLOOD_RED, arc, drops, frame, imp, kit, light, only_near, person, stone_floor
 
 
@@ -470,12 +470,18 @@ def touch_off():
     rng = np.random.default_rng(16)
     for k, (x, y) in enumerate(((-48, 6), (44, -8), (-22, 44), (38, 36), (-34, -30), (16, -36))):
         goal = np.array((x, y, 1.2))
-        p = np.stack([foot + (goal - foot) * q + np.array((*rng.normal(0, 2.6, 2), 0)) * (0 < q < 1) for q in np.linspace(0, 1, 13)])
-        p = spline(p, 50)
-        s.fuel_tube(p, np.full(50, 0.55), back=0.3, line=0.95)
+        base = np.stack([foot + (goal - foot) * q + np.array((*rng.normal(0, 2.4, 2), 0)) * (0 < q < 1) for q in np.linspace(0, 1, 13)])
+        for one in range(5):
+            # SPARKS RUN in thin threads beside each other that turn sharply; the first is the brightest.
+            p = base + np.stack([np.array((*rng.normal(0, 0.35 + 0.35 * one, 2), 0)) * (0 < q < 1) for q in range(13)]) * (np.arange(13) < 12)[:, None]
+            q = np.linspace(0, 12, 60)
+            p = np.stack([np.interp(q, np.arange(13), p[:, i]) for i in range(3)], 1)
+            s.fuel_tube(p, np.full(60, 0.30 if one == 0 else rng.uniform(0.08, 0.17)), back=0.35, line=1.1 if one == 0 else 0.6)
+        at = base[rng.integers(1, 13, 34)] + rng.normal(0, 1, (34, 3)) * (2.4, 2.4, 1.6) + (0, 0, 2.2)
+        s.flakes(at, rng.uniform(0.15, 0.50, 34), s.light_itself((1.0, 0.25, 0.03), 9), k)
         for b in np.linspace(0, np.pi, 11) + rng.uniform(-0.12, 0.12, 11):
             out = np.array((np.cos(b), -0.2, 0.9 * np.sin(b)))
-            s.fuel_tube(goal + np.outer(np.linspace(0, rng.uniform(5, 13) * (1 + 0.3 * (k % 2)), 8), out), np.linspace(0.62, 0.05, 8), back=0.9, line=0.55)
+            s.fuel_tube(goal + np.outer(np.linspace(0, rng.uniform(5, 13) * (1 + 0.3 * (k % 2)), 8), out), np.linspace(0.30, 0.03, 8), back=0.9, line=0.8)
         light(goal + (0, -3, 8), 1.6e4, 4)
     drops(rng, foot, [np.array((np.cos(a), -0.3, abs(np.sin(a)) + 0.15)) for a in rng.uniform(0, np.pi, 18)], rng.uniform(0.18, 0.5, 18), rng.uniform(5, 20, 18), s.light_itself((1.0, 0.42, 0.09), 13), 0.01)
     light(foot + (0, -6, 6), 2.4e4, 3)

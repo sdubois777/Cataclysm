@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import skillpic_scenes as s
 import skillpic_shapes as shapes
-from field import _rotation, noise, ridges, tube_mesh
+from field import _rotation, noise, ridges, spline, tube_mesh
 
 bpy, kit = s.bpy, s.kit
 BLOOD_RED = (1.0, 0.045, 0.006)
@@ -124,6 +124,39 @@ def wet_blood():
     return n.material
 
 
+def burning_lash(points, thick=1.5, tip=0.35, heat=9.0, fire=0.55, count=None):
+    """A lash of three charred leather strands twisted round each other; fire shows between them and licks up off them."""
+    points = np.asarray(points, float)
+    long = np.linalg.norm(np.diff(points, axis=0), axis=1).sum()
+    line = spline(points, count or int(min(900, 8 + long / thick * 5)))
+    way = np.gradient(line, axis=0)
+    way /= np.linalg.norm(way, axis=1, keepdims=True)
+    one = np.cross(way, (0.21, 0.9, 0.37))
+    one /= np.linalg.norm(one, axis=1, keepdims=True)
+    two = np.cross(way, one)
+    gone = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    r = thick * np.interp(gone / gone[-1], (0, 1), (1, tip))
+    turn = np.cumsum(np.gradient(gone) / (r * 1.55))
+    skin = s.leather((0.034, 0.020, 0.014), (0.21, 0.125, 0.080))
+    for k in range(3):
+        a = 2 * np.pi * k / 3 + turn
+        c, f, _ = tube_mesh(line + (0.60 * r)[:, None] * (np.cos(a)[:, None] * one + np.sin(a)[:, None] * two), 0.47 * r, 9)
+        kit.new_mesh("strand", c, f).data.materials.append(skin)
+    c, f, _ = tube_mesh(line, 0.56 * r, 10)
+    kit.new_mesh("core", c, f).data.materials.append(s.light_itself((1.0, 0.20, 0.016), heat))
+    s.fuel_tube(line + (0, thick, 0), 0.8 * r, back=fire)
+    s.fuel_tube(line - (0, thick * 1.2, 0), 0.30 * r, front=0.55 * fire)
+    return line
+
+
+def snap(at, size, rng, many=17):
+    """The bright end of a crack: many fine rays of unequal length."""
+    for a in np.linspace(0, 2 * np.pi, many + 1)[:-1] + rng.uniform(-0.15, 0.15, many):
+        q = np.linspace(0, 1, 8)
+        s.fuel_tube(at + np.outer(0.4 + rng.uniform(0.3, 1.0) * size * q, (np.cos(a), -0.1, np.sin(a))), size * rng.uniform(0.02, 0.05) * (1 - 0.93 * q), line=1.1, back=0.3)
+    light(at + (0, -6, 0), 160 * size**2, 2)
+
+
 def only_near(things, middle, reach):
     """Hides what lies wholly farther away than `reach`: a picture of an arm needs no legs."""
     for thing in things:
@@ -225,13 +258,7 @@ def emberhaul():
     place = goal + (3, -3, 2) - grip @ np.array((11, 0, 44)) * big
     weapon(shapes.axe(), grip, place, big, bright=2.7, glow=lambda c: np.clip((c[:, 0] - 11) / 6, 0, 1) * 0.8)
     foot = place + grip @ np.array((0.8, 0, -14)) * big
-    way = (at - foot) / np.linalg.norm(at - foot)
-    t = np.linspace(0, 1, 60)[:, None]
-    line = foot + (at - foot) * t
-    side = np.cross(way, (0, 1.0, 0))
-    for k in range(2):
-        a = 2 * np.pi * (6 * t[:, 0] + k / 2)
-        s.fuel_tube(line + 0.85 * (np.cos(a)[:, None] * side + np.sin(a)[:, None] * (0, 1.0, 0)), np.full(60, 0.72), back=0.55, line=0.9)
+    burning_lash(foot + (at - foot) * np.linspace(0, 1, 20)[:, None], 1.5, 1.0, 9.0, 0.45)
     light(at + (4, -8, 6), 1.6e4, 3)
     light(goal + (-4, -10, 0), 3e4, 4)
     middle = (at + goal) / 2
@@ -271,18 +298,19 @@ def blood_pyre():
     t = np.linspace(0, 1, 70)
     start = at + (3, -4, 5)
     p = start + np.stack((4 + 56 * t, 0 * t - 2, 78 * t - 112 * t**2), 1)
-    wide = np.interp(t, (0, 0.12, 0.45, 0.8, 1), (1.6, 4.4, 7.6, 6.8, 4.0))
+    wide = np.interp(t, (0, 0.12, 0.45, 0.8, 1), (1.2, 4.0, 9.5, 10.5, 7.0))
     blood = wet_blood()
     # MANY STRANDS that part and come together again, so that dark shows between them, each swelling and thinning.
-    for k in range(11):
-        first, last = rng.uniform(0, 0.25), rng.uniform(0.72, 1.0)
+    for k in range(17):
+        first = rng.uniform(0, 0.55)
+        last = min(1.0, first + rng.uniform(0.22, 0.6))
         q = np.linspace(first, last, 90)
         about = np.stack([np.interp(q, t, p[:, i]) for i in range(3)], 1)
         room = np.interp(q, t, wide)
         turn_, off = rng.uniform(0, 2 * np.pi), rng.uniform(0.25, 1.0)
         angle = turn_ + rng.uniform(3, 7) * q * rng.choice((-1, 1))
         line = about + (room * off)[:, None] * np.stack((0.5 * np.cos(angle), 0.6 * np.cos(angle), np.sin(angle)), 1)
-        thick = rng.uniform(0.9, 2.3) * (1 + 0.75 * noise(np.stack((q * 60 + 9 * k, 0 * q, 0 * q), 1), 5, 3 + k)) * np.interp(q, (first, first + 0.1, last - 0.12, last), (0.15, 1, 0.9, 0.1))
+        thick = rng.uniform(0.45, 1.45) * (1 + 0.75 * noise(np.stack((q * 60 + 9 * k, 0 * q, 0 * q), 1), 5, 3 + k)) * np.interp(q, (first, first + 0.1, last - 0.12, last), (0.15, 1, 0.9, 0.1))
         corners, faces, _ = tube_mesh(line, np.maximum(thick, 0.12), 16)
         kit.new_mesh("blood", corners, faces).data.materials.append(blood)
     for _ in range(9):
@@ -292,12 +320,12 @@ def blood_pyre():
         q = np.linspace(0, 1, 14)[:, None]
         c, f, _ = tube_mesh(p[i] + (end - p[i]) * q - np.array((0, 0, 3.0)) * q**2, np.interp(q[:, 0], (0, 0.45, 0.8, 0.93, 1), (2.4, 0.8, 0.55, 1.25, 0.2)), 12)
         kit.new_mesh("blood", c, f).data.materials.append(blood)
-    many = 40
+    many = 110
     i = rng.integers(8, 69, many)
     ways = rng.normal(0, 1, (many, 3)) * (1, 0.3, 1) + (0.4, 0, 0)
     ways /= np.linalg.norm(ways, axis=1, keepdims=True)
     for k in range(many):
-        drops(rng, p[i[k]], ways[k:k + 1], rng.uniform(0.3, 1.1, 1), rng.uniform(8, 20, 1), blood, 0.0)
+        drops(rng, p[i[k]], ways[k:k + 1], 0.2 + 1.0 * rng.uniform(0, 1, 1) ** 2.5, rng.uniform(4, 20, 1), blood, 0.0)
     s.fuel_tube(p + np.stack((0 * t, 0 * t - 1, wide * 0.95), 1), 0.6 + 0 * t, back=0.75, line=0.45)
     # THE FIRE where it lands.
     land = p[-1]
@@ -375,16 +403,16 @@ def molten_cleave():
     _, border, _, _ = shapes.near_piece(x, y, sites)
     fire = hot(x, y, border)
     at = np.stack((x, y, 0 * x), -1)
-    s.ground(x, y, 1.5 * ridges(at, 13, 5) - 2.0 * np.clip(1 - border / 0.7, 0, 1) + 3.2 * np.clip(fire * 1.6, 0, 1) ** 0.5 + 0.9 * fire * noise(at, 3, 4), s.broken_stone(12), hot=fire * np.clip(0.80 + 0.5 * noise(at, 4.5, 6), 0, 1), deep=np.clip(1 - border / 0.7, 0, 1) * 0.7,
+    s.ground(x, y, 1.5 * ridges(at, 13, 5) - 2.0 * np.clip(1 - border / 0.7, 0, 1) + 3.2 * np.clip(fire * 1.6, 0, 1) ** 0.5 + 1.6 * fire * noise(at, 4, 4), s.broken_stone(12), hot=fire * np.clip(0.62 + 1.1 * noise(at, 5.0, 6), 0.12, 1), deep=np.clip(1 - border / 0.7, 0, 1) * 0.7,
              fuel_back=0 * x, fuel_front=0.55 * (fire > 0.6), gone=np.clip((np.hypot(x, y - 10) - 92) / 26, 0, 1))
     end = np.array((50.0, -14, 13.0))
     turn = frame((0.36, 0.86, 0.36), (0.93, -0.36, 0.05))
     weapon(shapes.greataxe(), turn, end - turn @ np.array((8, 0, 88)), 1.0, bright=2.2, glow=lambda c: edge_of_the_greataxe(c, broad=5) * (c[:, 0] < 0) * 0.95)
     hotter = s.light_itself((1.0, 0.30, 0.05), 11)
-    many = 15
-    a = rng.uniform(140, 200, many)
-    ways = np.stack((np.cos(np.radians(a)), np.sin(np.radians(a)) - 0.3, rng.uniform(0.15, 0.7, many)), 1)
-    drops(rng, end + (-20, -8, 0), ways, rng.uniform(0.4, 1.3, many), rng.uniform(8, 60, many), hotter, 0.004)
+    many = 46
+    a = rng.normal(172, 20, many)
+    ways = np.stack((np.cos(np.radians(a)), np.sin(np.radians(a)) - 0.3, rng.uniform(0.1, 0.9, many)), 1)
+    drops(rng, end + (-20, -8, 0), ways, 0.16 + 0.85 * rng.uniform(0, 1, many) ** 4, rng.uniform(6, 62, many), hotter, 0.006)
     light((20, -30, 16), 6e4, 8)
     s.lights((0, 0, 0), 120, 0.4, key=1.35)
     kit.camera((0, -165, 150), (4, -2, 4), 36)
@@ -523,9 +551,9 @@ def basic_axe():
     middle = np.array((-31.0, 0, 6))
     weapon(shapes.axe(), frame(way, (np.sin(a), 0.25, -np.cos(a))), middle, 1.0, bright=2.6)
     rng = np.random.default_rng(3)
-    for reach in np.linspace(41, 53, 11):
+    for reach in np.linspace(40, 54, 26):
         # MANY THIN STREAKS of unequal length lie side by side: one broad one would be a flat band.
-        arc(middle + (0, 4, 0), reach + rng.normal(0, 0.4), rng.uniform(34, 62), rng.uniform(-13, -6), (0.05, rng.uniform(0.35, 0.95)), back=rng.uniform(0.6, 1.0), line=rng.uniform(0.05, 0.40))
+        arc(middle + (0, 4 + rng.uniform(-2, 2), 0), reach + rng.normal(0, 0.4), rng.uniform(12, 62), rng.uniform(-13, -2), (0.03, 0.10 + 0.55 * rng.uniform(0, 1) ** 2), back=rng.uniform(0.3, 1.0), line=rng.uniform(0.0, 0.45))
     s.lights((0, 0, 0), 65, 0.4, key=1.6)
     s.straight_view(78, (-1, 0, 0))
 
@@ -537,10 +565,13 @@ def basic_fist():
     only_near(things, at + (-14, 0, 0), 26)
     knuckles = at + np.array((8.0, -3.0, 0.5))
     rng = np.random.default_rng(4)
-    for a in np.radians(np.linspace(-95, 100, 17) + rng.uniform(-6, 6, 17)):
-        way = np.array((np.cos(a), 0, np.sin(a)))
-        t = np.linspace(0, 1, 8)[:, None]
-        s.fuel_tube(knuckles + way * (0.4 + rng.uniform(2.5, 9.5) * t), np.interp(t[:, 0], (0, 1), (rng.uniform(0.18, 0.42), 0.03)), line=1.0, front=0.3)
+    for _ in range(70):
+        # SPARKS THROWN OFF: each a short piece of its own bow, most of them close to the knuckles, thin and unequal.
+        a, far = np.radians(rng.normal(5, 52)), 1.5 + 11 * rng.uniform(0, 1) ** 2.2
+        way = np.array((np.cos(a), rng.uniform(-0.5, 0.5), np.sin(a)))
+        t = np.linspace(rng.uniform(0.35, 0.75), 1, 7)[:, None] * far
+        s.fuel_tube(knuckles + way * t - np.array((0, 0, 0.012)) * t**2, np.linspace(0.03, rng.uniform(0.07, 0.19), 7), line=rng.uniform(0.5, 1.2))
+    s.fuel_tube(knuckles + np.linspace(-1, 1, 8)[:, None] * (0.3, 0, 2.6), 0.9 * np.sqrt(1.02 - np.linspace(-1, 1, 8) ** 2), line=1.0, front=0.6)
     light(knuckles + (3, -4, 0), 1.4e4, 2, (1.0, 0.62, 0.35))
     s.lights(at, 50, 0.4, key=1.5)
     s.straight_view(56, at + (-6, 0, 1))

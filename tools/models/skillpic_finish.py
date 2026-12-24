@@ -39,7 +39,7 @@ LOOKS = {
     "harrower": {"torn": 0.6, "back": (), "front": ({"tall": 0.11, "tongue": 0.02},), "sparks": 14, "spread": 0.35, "haze": (0.10, 0.018, 0.006)},
     "butchers_heat": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.3},), "ramp": fire.BLOOD, "smoke": {"tall": 0.55, "tongue": 0.10, "base": 0.4}, "sparks": 6, "haze": (0.10, 0.008, 0.004), "spread": 0.3},
     "butchers_bill": {"torn": 0.5, "back": ({"tall": 0.12, "tongue": 0.03},), "sparks": 70},
-    "emberhaul": {"back": ({"tall": 0.09, "tongue": 0.018},), "line": 1.7, "sparks": 30, "spread": 0.45, "haze": (0.12, 0.022, 0.006)},
+    "emberhaul": {"torn": 0.5, "back": ({"tall": 0.09, "tongue": 0.018},), "line": 1.3, "sparks": 30, "spread": 0.45, "haze": (0.12, 0.022, 0.006)},
     "searing_hook": {"torn": 0.5, "rough": 1.0, "line": 0.35, "back": ({"tall": 0.22, "tongue": 0.035}, {"tall": 0.12, "tongue": 0.02, "way": (-0.8, 0.5)}), "sparks": 60},
     "blood_pyre": {"torn": 0.7, "back": ({"tall": 0.13, "tongue": 0.022},), "line": 1.0, "sparks": 16, "spread": 0.35, "haze": (0.10, 0.010, 0.005)},
     "martyrs_ember": {"back": (), "sparks": 10, "spread": 0.4, "haze": (0.05, 0.010, 0.004)},
