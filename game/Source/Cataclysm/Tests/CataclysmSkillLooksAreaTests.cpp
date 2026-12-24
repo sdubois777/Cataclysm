@@ -282,14 +282,16 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				User.Character->SetActorLocation(Aim);
 				Answer.Asked.Reset();
 			}
-			if (bRoundWhoTripsIt)
+			// ONE THAT STRIKES A SINGLE ENEMY (Gut Wire) strikes the one that set it off, so that is the one inside its reach.
+			const bool bOnlyWhoTripsIt = bRoundWhoTripsIt && Skill->Params.MaxTargets == 1;
+			if (bRoundWhoTripsIt && !bOnlyWhoTripsIt)
 			{
 				TestNotNull(*(What + TEXT(": set-up: one to set it off")), EnemyAt(World, Middle));
 			}
 			if (bCircle)
 			{
 				const float Body = 45.0f;
-				Inside = EnemyAt(World, Middle + Out * (Reach - 15.0f));
+				Inside = EnemyAt(World, bOnlyWhoTripsIt ? Middle : Middle + Out * (Reach - 15.0f));
 				// TOUCH OFF BURSTS ROUND WHOM IT STRIKES, so who stands outside its reach stands on the other side.
 				Outside = EnemyAt(World, Middle + (Skill->Params.ConsumeRadiusCm > 0.0f ? -Out : Out) * (Reach + 2.0f * Body + 15.0f));
 			}

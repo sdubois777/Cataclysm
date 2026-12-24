@@ -235,7 +235,8 @@ CATACLYSM_WAR_CLOSE_TEST(FCataclysmWarCloseRageTest, "Cataclysm.WarCloseLooks.AK
 	{
 		return false;
 	}
-	TestEqual(TEXT("one stamp"), Scene.At(BattleRage, EMoment::Stamp).Num(), 1);
+	TestEqual(TEXT("**ONE STAMP**"), Scene.At(BattleRage, EMoment::Cast).Num(), 1);
+	TestEqual(TEXT("CONTROL: and none of a device's"), Scene.At(BattleRage, EMoment::Stamp).Num(), 0);
 	const TArray<FTold> First = ToldAt(EMoment::While);
 	if (!TestEqual(TEXT("**THE STRIP IS ON**"), First.Num(), 1))
 	{
@@ -249,6 +250,7 @@ CATACLYSM_WAR_CLOSE_TEST(FCataclysmWarCloseRageTest, "Cataclysm.WarCloseLooks.AK
 	{
 		TestEqual(TEXT("for the whole time"), Second[1].Place.Seconds, 8.0f, 0.01f);
 	}
+	TestEqual(TEXT("**WITHOUT ANOTHER STAMP**"), Scene.At(BattleRage, EMoment::Cast).Num(), 1);
 	Scene.Wait(6.0f);
 	TestTrue(TEXT("set-up: it runs on"), Rage->IsActive());
 	const ACataclysmEnemyCharacter* const Enemy = Scene.EnemyAt(FVector(1.5f * M, 0.0f, 0.0f));
@@ -260,7 +262,9 @@ CATACLYSM_WAR_CLOSE_TEST(FCataclysmWarCloseRageTest, "Cataclysm.WarCloseLooks.AK
 	const auto Sparks = Scene.At(BattleRage, EMoment::Spent);
 	if (TestEqual(TEXT("**AND SPARKS**"), Sparks.Num(), 1) && Enemy)
 	{
-		TestEqual(TEXT("**FOR AS MUCH AS WAS STILL WOUND**"), Sparks[0].Strength, 0.25f, 0.03f);
+		// A QUARTER OF ITS TIME IS LEFT, so a quarter of the way from the smallest to the largest.
+		TestEqual(TEXT("**FOR AS MUCH AS WAS STILL WOUND**"), Sparks[0].DrawnCm / (Enemy->GetSimpleCollisionHalfHeight() * 2.0f),
+				  FCataclysmSkillVisuals::SpentTimesAsLarge(0.25f), 0.03f);
 	}
 	return true;
 }

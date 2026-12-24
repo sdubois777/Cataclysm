@@ -10154,6 +10154,11 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	}
 	else if (!Giver)
 	{
+		// WHAT ITS USER'S BODY DOES ONCE AS IT BEGINS: Battle Rage's stamp.
+		if (Self)
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), Self->GetActorLocation(), Self);
+		}
 		const float Begins = HowFullItsBlowIs();
 		LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins, Lasts);
 		LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));

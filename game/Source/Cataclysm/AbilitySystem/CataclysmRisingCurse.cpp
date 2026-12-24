@@ -3,15 +3,40 @@
 #include "AbilitySystem/CataclysmRisingCurse.h"
 
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+
+namespace CataclysmRisingCurseFile
+{
+	/** ITS ARRIVAL AND WHAT IT WEARS WHILE IT STANDS, as `UCataclysmSkillTemplate::DrawWhatRose` shows what a summon raised. Nobody pressed for it. */
+	void ShowWhatRose(AActor& Curser, ACataclysmMinion& Rose, const FCataclysmRiseFigures& Figures)
+	{
+		if (Figures.LooksAs.IsNone() || !FCataclysmSkillVisuals::HasOwn(Figures.LooksAs))
+		{
+			return;
+		}
+		const bool bOutOfTheFloor = ACataclysmGroundLook::OpenUnderWhatRises(Curser, Figures.LooksAs, Rose, Figures.DrawnAs) != nullptr;
+		FCataclysmVisualPlace Place;
+		Place.At = Rose.GetActorLocation();
+		Place.Toward = bOutOfTheFloor ? Place.At + Rose.GetActorRightVector() * 100.0 : Place.At;
+		Place.RadiusCm = Figures.RadiusCm;
+		Place.Body = &Rose;
+		Place.bByItself = true;
+		FCataclysmSkillVisuals::Play(&Curser, Figures.LooksAs, ECataclysmVisualMoment::Rises, Figures.DrawnAs, Place);
+		// NOBODY ENDS IT: it goes with the body it is on.
+		FCataclysmSkillVisuals::BeginLasting(&Rose, Figures.LooksAs, Figures.DrawnAs, ECataclysmVisualMoment::Stands, nullptr, NAME_None,
+											 FVector::ZeroVector, Figures.RadiusCm);
+	}
+}
 
 UCataclysmRisingCurse* UCataclysmRisingCurse::MarkOn(AActor* Target, AActor* Curser, const FString& RisesAs,
 													 const FString& DamageType, const TArray<FGameplayTag>& Laid,
@@ -71,6 +96,8 @@ FCataclysmRiseFigures UCataclysmRisingCurse::Figures() const
 	Out.RadiusCm = RadiusCm;
 	Out.bTaunts = bTaunts;
 	Out.bBurns = bBurns;
+	Out.LooksAs = LooksAs;
+	Out.DrawnAs = DrawnAs;
 	return Out;
 }
 
@@ -179,6 +206,7 @@ ACataclysmMinion* UCataclysmRisingCurse::RaiseAt(AActor* Curser, const FVector& 
 
 	UE_LOG(LogCataclysm, Display, TEXT("%s and rose as %s's %s for %s, lasting %.1f s and reserving %.0f Fervour."), Why,
 		   *Figures.FromRow, *Figures.Kind, *GetNameSafe(Curser), Lasts, Reserve);
+	CataclysmRisingCurseFile::ShowWhatRose(*Curser, *Risen, Figures);
 	return Risen;
 }
 
