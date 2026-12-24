@@ -1,0 +1,207 @@
+"""The things that dungeon rules place, on their way into the game: the game's tables, the places the export wrote down and the import script agree."""
+
+from __future__ import annotations
+
+import ast
+import importlib
+import json
+import pathlib
+import re
+import sys
+import types
+from unittest import mock
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+MODELS, DUNGEON = ROOT / "tools" / "models", ROOT / "game" / "Source" / "Cataclysm" / "Dungeon"
+PLACES = json.loads((MODELS / "object_places.json").read_text(encoding="utf-8"))
+ROWS = (DUNGEON / "CataclysmPlacedThingRows.cpp").read_text(encoding="utf-8")
+WAGON = (DUNGEON / "CataclysmSupplyWagonLook.cpp").read_text(encoding="utf-8")
+#: Which of a thing's states each of the game's is, in the order Unused, Awake, Damaged, Gone.
+STATES = {
+    "RiftAltar": ("whole", "whole", "cracked", "broken"),
+    "AbyssalRift": ("narrow", "narrow", "narrow", "closed"),
+    "InfernalBeacon": ("unlit", "unlit", "unlit", "lit"),
+    "PactAltar": ("offering", "offering", "offering", "taken"),
+}
+SEEN = {"Always": (1, 1, 1, 1), "Standing": (1, 1, 1, 0), "Whole": (1, 1, 0, 0), "Damaged": (0, 0, 1, 0), "Gone": (0, 0, 0, 1)}
+NUMBER = r"(-?[\d.]+)f?"
+THREE = rf"\({NUMBER}, {NUMBER}, {NUMBER}\)"
+
+
+def row(name):
+    text = re.search(rf'FRow Row\(Of, TEXT\("{name}"\).*?Add\(Out, Row\);', ROWS, re.S)
+    assert text, f"the game has no row for {name}"
+    return text[0]
+
+
+def parts_of(name):
+    """Each part of a row: when it is seen, and the text that places and moves it."""
+    found = re.split(r'\.Part\(TEXT\("(\w+)"\), (\w+)', row(name))[1:]
+    return {part: (seen, rest) for part, seen, rest in zip(found[::3], found[1::3], found[2::3], strict=True)}
+
+
+def three(match):
+    return [float(number) for number in match.groups()] if match else [0.0, 0.0, 0.0]
+
+
+@pytest.mark.parametrize("thing", STATES)
+def test_the_game_shows_in_each_state_the_parts_the_model_has_in_it(thing):
+    parts = parts_of(thing)
+    for number, state in enumerate(STATES[thing]):
+        assert {part for part, (seen, _) in parts.items() if SEEN[seen][number]} == set(PLACES[f"Demonic_{thing}"][state]["parts"]), state
+
+
+@pytest.mark.parametrize("thing", ["InfernalBeacon", "PactAltar", "AbyssalRift"])
+def test_every_part_begins_where_the_model_has_it(thing):
+    first = PLACES[f"Demonic_{thing}"][STATES[thing][0]]["parts"]
+    for part, (_, text) in parts_of(thing).items():
+        if part in first:
+            assert three(re.match(rf", ModelAt{THREE}", text)) == first[part]["at"], part
+
+
+def test_the_altars_heads_hang_where_the_model_has_them_and_one_falls():
+    whole, broken = (PLACES["Demonic_RiftAltar"][state]["parts"] for state in ("whole", "broken"))
+    text, parts = row("RiftAltar"), parts_of("RiftAltar")
+    assert three(re.search(rf"HeadAt = ModelAt{THREE}", text)) == whole["head_right"]["at"]
+    assert three(re.search(rf"HeadTurned = ModelTurned{THREE}", text)) == whole["head_right"]["turned"]
+    assert three(re.search(rf"ModelAt{THREE} - HeadAt", parts["head_right"][1])) == broken["head_right"]["at"]
+    assert three(re.search(rf"ModelTurned{THREE} \* HeadTurned.Inverse", parts["head_right"][1])) == broken["head_right"]["turned"]
+    assert three(re.search(rf"ModelAt{THREE}", parts["head_left"][1])) == whole["head_left"]["at"]
+    assert three(re.search(rf"ModelTurned{THREE}", parts["head_left"][1])) == whole["head_left"]["turned"]
+    assert PLACES["Demonic_RiftAltar"]["cracked"]["parts"]["head_left"] == whole["head_left"]
+
+
+def test_the_fangs_turn_about_their_feet_as_far_as_the_model_does_and_the_tear_opens_as_wide():
+    states = [PLACES["Demonic_AbyssalRift"][state]["parts"] for state in ("narrow", "wide", "closed")]
+    for part in ("fang_left", "fang_right"):
+        text = parts_of("AbyssalRift")[part][1]
+        assert three(re.search(rf"Fang{THREE}", text)) == [state[part]["turned"][0] for state in states]
+        assert three(re.search(rf"ModelTurned{THREE}", text)) == states[0][part]["turned"]
+        assert all(state[part]["at"] == states[0][part]["at"] and state[part]["turned"][1:] == [0, 0] for state in states)
+    for name, state in (("TearNarrow", states[0]), ("TearWide", states[1])):
+        assert float(re.search(rf"{name} = {NUMBER};", row("AbyssalRift"))[1]) == state["tear"]["size"][1]
+
+
+def test_the_wagons_parts_are_where_the_model_has_them():
+    table = re.findall(rf'{{TEXT\("(\w+)"\), \w+, FVector(?:{THREE}|::ZeroVector), FVector(?:{THREE}|::ZeroVector), {NUMBER}}}', WAGON)
+    wagon = PLACES["War_SupplyWagon"]
+    assert {part for part, *_ in table} == {part for state in wagon.values() for part in state["parts"]}
+    for part, *numbers, _ in table:
+        # LEFT IS -Y IN THE ENGINE.
+        at = [float(number or 0) for number in numbers]
+        for state, (ahead, right, up) in (("whole", at[:3]), ("damaged", at[3:])):
+            if part in wagon[state]["parts"]:
+                assert [ahead, -right, up] == wagon[state]["parts"][part]["at"], (part, state)
+    pitch, yaw, roll = three(re.search(rf"WagonLeans{THREE}", WAGON))
+    assert {tuple(one["turned"]) for part, one in wagon["damaged"]["parts"].items() if part.startswith("wheel")} == {(roll, -pitch, -yaw)}
+
+
+def test_a_part_with_the_same_name_is_the_same_model_in_every_state():
+    """The export writes one file for each name, so a second model under a name would be lost."""
+    for thing, states in PLACES.items():
+        sizes = {}
+        for state in states.values():
+            for part, one in state["parts"].items():
+                assert sizes.setdefault(part, one["triangles"]) == one["triangles"], f"{thing} {part}"
+
+
+CORNERS = [(-10.0, -2.0, 0.0), (30.0, 5.0, 40.0)]
+FILES = [f"{thing}_{part}" for thing, states in PLACES.items() for part in {part: 0 for state in states.values() for part in state["parts"]}]
+
+
+@pytest.fixture
+def imports(tmp_path, monkeypatch):
+    """The import script with every file from Blender in its folder. `unreal` answers anything it is asked."""
+    unreal = mock.MagicMock()
+    monkeypatch.setitem(sys.modules, "unreal", unreal)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    for name in ("object_import", "import_machines"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    sys.path.insert(0, str(MODELS))
+    script = importlib.import_module("object_import")
+    monkeypatch.setenv("CATACLYSM_MODEL_FOLDER", str(tmp_path))
+    monkeypatch.setattr(script.shared.fbx_size, "corners", lambda file: tuple(map(tuple, CORNERS)))
+    for name in FILES:
+        (tmp_path / f"{name}.fbx").write_bytes(b"")
+    for first in script.MATERIALS:
+        for name in ("colour", "normal", "orm"):
+            (tmp_path / f"{first}_{name}.png").write_bytes(b"")
+    script.there = {script.CLOUDS}
+    script.brought = []
+    script.importer = "FbxStaticMeshImportData"
+    script.assets.does_asset_exist.side_effect = lambda path: path in script.there
+    script.shared.tools.create_asset.side_effect = lambda name, place, *_: script.there.add(f"{place}/{name}") or mock.MagicMock()
+
+    def load(path):
+        script.there.add(path)
+        script.brought.append(path)
+        one = mock.MagicMock()
+        one.get_bounding_box.return_value = types.SimpleNamespace(min=types.SimpleNamespace(x=-10.0, y=-5.0, z=0.0), max=types.SimpleNamespace(x=30.0, y=2.0, z=40.0))
+        one.get_editor_property.side_effect = lambda _: type(script.importer, (), {})()
+        return one
+
+    unreal.load_asset.side_effect = load
+    meshes = unreal.get_editor_subsystem.return_value
+    meshes.set_lods.return_value, meshes.get_simple_collision_count.return_value, meshes.get_lod_screen_sizes.return_value = 3, 0, [1.0, 0.4, 0.1]
+    yield script
+    for name in ("object_import", "import_machines"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+
+
+def test_the_import_makes_every_model_the_game_asks_for(imports):
+    imports.main()
+    asked = {f"/Game/Models/DemonicThings/SM_Demonic_{thing}_{part}" for thing in STATES for part in parts_of(thing)}
+    asked |= {f"/Game/Models/WarThings/SM_War_SupplyWagon_{part}" for part in re.findall(r'{TEXT\("(\w+)"\), Wagon', WAGON)}
+    assert len(asked) == 26
+    assert asked <= imports.there
+    assert "/Game/Models/%sThings/SM_%s_%s_" in ROWS and "/Game/Models/WarThings/%s.%s" in WAGON
+
+
+def test_nothing_is_made_over_a_model_that_is_there(imports):
+    imports.there.add("/Game/Models/DemonicThings/SM_Demonic_RiftAltar_whole")
+    with pytest.raises(RuntimeError, match="Move their .uasset files away first.*RiftAltar_whole"):
+        imports.main()
+    assert not imports.brought
+
+
+def test_a_missing_picture_ends_the_import_before_anything_is_made(imports, tmp_path):
+    (tmp_path / "rift_orm.png").unlink()
+    with pytest.raises(RuntimeError, match="nothing was made.*rift_orm"):
+        imports.main()
+    assert not imports.brought
+
+
+def test_a_model_that_the_newer_importer_made_is_refused(imports):
+    imports.importer = "InterchangeAssetImportData"
+    with pytest.raises(RuntimeError, match="another importer"):
+        imports.main()
+
+
+def test_a_further_thing_comes_in_alone_with_the_pictures_that_are_there(imports, tmp_path):
+    imports.main()
+    for file in tmp_path.glob("*.fbx"):
+        file.unlink()
+    (tmp_path / "Demonic_SoulAnchor_whole.fbx").write_bytes(b"")
+    imports.brought.clear()
+    imports.main()
+    assert imports.brought == ["/Game/Models/DemonicThings/SM_Demonic_SoulAnchor_whole"]
+
+
+def test_a_file_wears_the_pictures_it_was_judged_in(imports):
+    """`object_models.py` runs only in Blender, so its tables are read out of its text."""
+    tables = {line.targets[0].id: line.value for line in ast.parse((MODELS / "object_models.py").read_text(encoding="utf-8")).body
+              if isinstance(line, ast.Assign) and isinstance(line.targets[0], ast.Name) and line.targets[0].id in ("THINGS", "SECOND")}
+    things, second = (ast.literal_eval(tables[name]) for name in ("THINGS", "SECOND"))
+    worn = {name: first for name, _, _, first, *_ in things.values()}
+    for thing, states in PLACES.items():
+        word, other = second[worn[thing]]
+        for part in {part for state in states.values() for part in state["parts"]}:
+            assert imports.set_of(f"{thing}_{part}") == (other if word in part else worn[thing]), (thing, part)
+
+
+def test_the_sign_of_life_has_the_name_and_the_place_the_code_sets(imports):
+    code = (DUNGEON / "CataclysmPlacedThingLook.h").read_text(encoding="utf-8")
+    assert f'LifeParameter = TEXT("{imports.LIFE_PARAMETER}")' in code
+    assert f"LifeDataIndex = {imports.LIFE_INDEX};" in code

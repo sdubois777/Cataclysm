@@ -273,8 +273,8 @@ void UCataclysmPlacedThingLook::Place()
 	{
 		const FCataclysmPlacedPart& Part = Its->Parts[Index];
 		FVector Where = Part.Place;
-		FQuat Turn = FQuat::Identity;
-		FVector Size = FVector::OneVector;
+		FQuat Turn = Part.Turned;
+		FVector Size = Part.Scaled;
 		for (const FCataclysmPlacedMove& Move : Part.Moves)
 		{
 			// WHAT BREAKS FALLS, faster and faster; what opens or grows begins and ends gently.

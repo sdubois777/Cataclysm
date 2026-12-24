@@ -149,7 +149,7 @@ class Solid:
         d = np.zeros(size, np.float32)
         grid.copyToArray(d)
         self.field = Field.__new__(Field)
-        self.field.low, self.field.step, self.field.size, self.field.d = self.low, step, size, d * step
+        self.field.low, self.field.step, self.field.size, self.field.far, self.field.d = self.low, step, size, reach, d * step
         self.high = self.low + (size - 1) * step
 
     def box(self):

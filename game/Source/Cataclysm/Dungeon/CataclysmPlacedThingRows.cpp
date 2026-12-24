@@ -49,7 +49,8 @@ namespace CataclysmPlacedThingRowsFile
 		}
 
 		FRow& Part(const TCHAR* Name, uint8 SeenIn, const FVector& Place = FVector::ZeroVector,
-				   TArray<FMove> Moves = {})
+				   TArray<FMove> Moves = {}, const FQuat& Turned = FQuat::Identity,
+				   const FVector& Scaled = FVector::OneVector)
 		{
 			FCataclysmPlacedPart& One = Thing.Parts.AddDefaulted_GetRef();
 			const FString Package = Begins + Name;
@@ -57,6 +58,8 @@ namespace CataclysmPlacedThingRowsFile
 			One.SeenIn = SeenIn;
 			One.Place = Place;
 			One.Moves = MoveTemp(Moves);
+			One.Turned = Turned;
+			One.Scaled = Scaled;
 			return *this;
 		}
 	};
@@ -71,6 +74,19 @@ namespace CataclysmPlacedThingRowsFile
 		One.Turned = Turned;
 		One.Scaled = Scaled;
 		return One;
+	}
+
+	/**
+	 * A PLACE AND A TURN OF THE MODEL'S OWN, as `tools/models/object_places.json` gives them: there left is +Y, and the
+	 * degrees are about X, then Y, then Z. `tools/tests/test_object_import.py` holds the rows against that file.
+	 */
+	FVector ModelAt(double Ahead, double Left, double Up)
+	{
+		return FVector(Ahead, -Left, Up);
+	}
+	FQuat ModelTurned(double AboutX, double AboutY, double AboutZ)
+	{
+		return FRotator(-AboutY, -AboutZ, AboutX).Quaternion();
 	}
 
 	/** Tipped over toward `Out`, a direction along the floor. */
@@ -95,29 +111,41 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 	using Effects = UCataclysmDungeonModifierEffects;
 	const TCHAR* const Of = TEXT("Demonic");
 	{
-		FRow Row(Of, TEXT("RiftAltar"), 240.0f, 130.0f);
+		// TWO HORNED HEADS ON ITS FRONT. As it breaks one falls off and lies before it, and the other is gone.
+		FRow Row(Of, TEXT("RiftAltar"), 240.0f, 145.0f);
 		Row.Thing.Creature = TEXT("CataclysmRiftAltarCharacter");
+		const FVector HeadAt = ModelAt(62.7, -67.3, 81.0);
+		const FQuat HeadTurned = ModelTurned(38.5, 0.0, 60.9);
 		Row.Life(0.6f, 1.0f, 1.0f, 0.0f)
 			.Part(TEXT("whole"), Whole)
 			.Part(TEXT("cracked"), Damaged)
-			.Part(TEXT("broken"), Gone);
+			.Part(TEXT("broken"), Gone)
+			.Part(TEXT("head_left"), Standing, ModelAt(65.8, 61.4, 84.0), {}, ModelTurned(38.5, 0.0, 116.7))
+			.Part(TEXT("head_right"), Always, HeadAt,
+				  {Move(EBy::Gone, 0.5f, ModelAt(142.0, -86.0, 39.3) - HeadAt,
+						ModelTurned(14.0, 0.0, 56.0) * HeadTurned.Inverse())}, HeadTurned);
 		Add(Out, Row);
 	}
 	{
 		// TWO FANGS AND A TEAR THAT WIDENS UNTIL THE RIFT IS AT ITS STRONGEST. Broken, the fangs lie crossed on the scar.
 		FRow Row(Of, TEXT("AbyssalRift"), 450.0f, 540.0f);
 		Row.Thing.Creature = TEXT("CataclysmRiftCharacter");
-		const auto Fang = [](float Side)
+		// EACH FANG'S FOOT STAYS WHERE IT BROKE THROUGH THE FLOOR, and the fang turns about it: so many degrees when the tear is
+		// narrow, when it is wide, and when the rift is broken.
+		const auto Fang = [](double Narrow, double Wide, double Crossed)
 		{
 			return TArray<FMove>{
-				Move(EBy::Progress, 0.5f, FVector(0.0f, 60.0f * Side, 0.0f)),
-				Move(EBy::Gone, 0.9f, FVector(0.0f, 0.0f, 20.0f), Tipped(FVector(0.0f, -Side, 0.0f), 75.0f))};
+				Move(EBy::Progress, 0.5f, FVector::ZeroVector, ModelTurned(Wide - Narrow, 0.0, 0.0)),
+				Move(EBy::Gone, 0.9f, FVector::ZeroVector, ModelTurned(Crossed - Narrow, 0.0, 0.0))};
 		};
+		constexpr double TearNarrow = 0.55;
+		constexpr double TearWide = 1.5;
 		Row.Life(0.6f, 1.0f, 1.0f, 0.0f)
-			.Part(TEXT("fang_left"), Always, FVector(0.0f, -100.0f, 0.0f), Fang(-1.0f))
-			.Part(TEXT("fang_right"), Always, FVector(0.0f, 100.0f, 0.0f), Fang(1.0f))
+			.Part(TEXT("fang_left"), Always, ModelAt(-12.0, 150.0, 0.0), Fang(6.0, -8.0, 33.0), ModelTurned(6.0, 0.0, 0.0))
+			.Part(TEXT("fang_right"), Always, ModelAt(10.0, -146.0, 0.0), Fang(-7.0, 8.0, -30.0), ModelTurned(-7.0, 0.0, 0.0))
 			.Part(TEXT("tear"), Standing, FVector::ZeroVector,
-				  {Move(EBy::Progress, 0.5f, FVector::ZeroVector, FQuat::Identity, FVector(1.0f, 2.0f, 1.0f))})
+				  {Move(EBy::Progress, 0.5f, FVector::ZeroVector, FQuat::Identity, FVector(1.0, TearWide / TearNarrow, 1.0))},
+				  FQuat::Identity, FVector(1.0, TearNarrow, 1.0))
 			.Part(TEXT("scar"), Gone);
 		Add(Out, Row);
 	}
@@ -148,7 +176,7 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Add(Out, Row);
 	}
 	{
-		FRow Row(Of, TEXT("PactAltar"), 180.0f, 170.0f);
+		FRow Row(Of, TEXT("PactAltar"), 180.0f, 205.0f);
 		Row.Thing.Rule = FName(Effects::PactOfTemptationKey);
 		Row.Life(1.0f, 1.0f, 1.0f, 0.0f)
 			.Part(TEXT("stone"), Always)
@@ -162,7 +190,7 @@ void CataclysmPlacedThingRowsFile::Demonic(TArray<FCataclysmPlacedRow>& Out)
 		Row.Thing.Rule = FName(Effects::InfernalBeaconsKey);
 		Row.Life(0.0f, 0.0f, 0.0f, 1.0f)
 			.Part(TEXT("basket"), Always)
-			.Part(TEXT("coal"), Always);
+			.Part(TEXT("coal"), Always, ModelAt(3.0, -2.0, 192.0));
 		Add(Out, Row);
 	}
 }

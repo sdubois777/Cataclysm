@@ -65,6 +65,9 @@ struct FCataclysmPlacedPart
 	uint8 SeenIn = 0;
 	/** Where its zero point stands, from the thing's: on the floor under its middle, its front along +X. In cm. */
 	FVector Place = FVector::ZeroVector;
+	/** How it is turned there before it moves, and how large: its file holds it upright and at its own size. */
+	FQuat Turned = FQuat::Identity;
+	FVector Scaled = FVector::OneVector;
 	TArray<FCataclysmPlacedMove> Moves;
 };
 

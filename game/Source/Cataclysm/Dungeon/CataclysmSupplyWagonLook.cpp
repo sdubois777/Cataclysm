@@ -30,23 +30,23 @@ namespace
 	/**
 	 * HOW FAR THE DAMAGED WAGON LEANS, onto its broken wheel at the back on the right: its front up, its right side down.
 	 *
-	 * THESE AND EVERY PLACE BELOW ARE THE MODEL'S OWN (`tools/models/wagon_shapes.py`), where left is +Y. In the engine left
-	 * is -Y, so each sideways place has the other sign here. TO BE LOOKED AT in the first picture of the imported model.
+	 * THESE AND EVERY PLACE BELOW ARE THE MODEL'S OWN (`tools/models/object_places.json`), where left is +Y. In the engine left
+	 * is -Y, so each sideways place has the other sign here. `tools/tests/test_object_import.py` holds them against that file.
 	 */
-	const FRotator WagonLeans(4.3f, 0.2f, 4.7f);
+	const FRotator WagonLeans(4.4f, 0.2f, 4.6f);
 
 	const FCataclysmWagonPart WagonParts[] = {
 		{TEXT("body"), WagonWholeOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
 		{TEXT("cloth"), WagonWholeOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
 		{TEXT("body_damaged"), WagonDamagedOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
 		{TEXT("cloth_damaged"), WagonDamagedOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
-		{TEXT("ropes"), WagonWhileItDrives, FVector::ZeroVector, FVector(-5.1, 5.5, 14.1), 0.0f},
-		{TEXT("wheel_back_left"), WagonWhileItDrives, FVector(-84.0, -76.0, 52.0), FVector(-87.9, -71.7, 51.7), 52.0f},
-		{TEXT("wheel_back_right"), WagonWholeOnly, FVector(-84.0, 76.0, 52.0), FVector::ZeroVector, 52.0f},
+		{TEXT("ropes"), WagonWhileItDrives, FVector::ZeroVector, FVector(-5.2, 5.4, 14.5), 0.0f},
+		{TEXT("wheel_back_left"), WagonWhileItDrives, FVector(-84.0, -78.0, 52.0), FVector(-88.0, -73.8, 51.7), 52.0f},
+		{TEXT("wheel_back_right"), WagonWholeOnly, FVector(-84.0, 78.0, 52.0), FVector::ZeroVector, 52.0f},
 		// IT HAS LOST A THIRD OF ITS RIM, so it is dragged and does not turn.
-		{TEXT("wheel_back_right_broken"), WagonDamagedOnly, FVector::ZeroVector, FVector(-87.5, 79.7, 39.2), 0.0f},
-		{TEXT("wheel_front_left"), WagonWhileItDrives, FVector(80.0, -76.0, 45.0), FVector(76.1, -71.8, 57.1), 45.0f},
-		{TEXT("wheel_front_right"), WagonWhileItDrives, FVector(80.0, 76.0, 45.0), FVector(76.6, 79.7, 44.7), 45.0f},
+		{TEXT("wheel_back_right_broken"), WagonDamagedOnly, FVector::ZeroVector, FVector(-87.5, 81.7, 39.1), 0.0f},
+		{TEXT("wheel_front_left"), WagonWhileItDrives, FVector(80.0, -78.0, 45.0), FVector(76.1, -73.9, 57.3), 45.0f},
+		{TEXT("wheel_front_right"), WagonWhileItDrives, FVector(80.0, 78.0, 45.0), FVector(76.5, 81.6, 44.7), 45.0f},
 		{TEXT("broken"), WagonBrokenOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
 		{TEXT("cloth_broken"), WagonBrokenOnly, FVector::ZeroVector, FVector::ZeroVector, 0.0f},
 	};

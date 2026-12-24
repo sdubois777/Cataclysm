@@ -129,7 +129,8 @@ class Rock:
         """Open cracks: only as deep as each one says, so that a stone stays one stone."""
         # HOW DEEP a place lies is asked of the stone as it was before: a crack is cold at its rim and hot below.
         self.before = Field.__new__(Field)
-        self.before.low, self.before.step, self.before.size, self.before.d = self.field.low, self.field.step, self.field.size, self.field.d.copy()
+        self.before.low, self.before.step, self.before.size, self.before.far = self.field.low, self.field.step, self.field.size, self.field.far
+        self.before.d = self.field.d.copy()
         for c in cracks:
             self.field.d = np.maximum(self.field.d, -np.maximum(c.gap(self.points), -self.field.d - c.deep)).astype(np.float32)
             self.cracks.append(c)
@@ -140,7 +141,7 @@ class Rock:
         one = object.__new__(Rock)
         one.field, one.seed, one.cracks, one.points, one.before = object.__new__(Field), self.seed, [], self.points, None
         one.carved = self.carved
-        one.field.low, one.field.step, one.field.size, one.field.hung = self.field.low, self.field.step, self.field.size, []
+        one.field.low, one.field.step, one.field.size, one.field.far, one.field.hung = self.field.low, self.field.step, self.field.size, self.field.far, []
         d = self.field.d
         for c, sign in sides:
             d = np.maximum(d, gap - sign * c.side(self.points))

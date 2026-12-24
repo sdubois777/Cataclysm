@@ -320,6 +320,44 @@ bool FCataclysmPlacedThingsProgressTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A PART CAN STAND TURNED AND SIZED BEFORE IT MOVES, as the fangs of the Abyssal Rift lean in over a narrow tear, and what a
+// movement turns and sizes is added to that.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsStandsTurnedTest,
+								 "Cataclysm.PlacedThings.APartStandsTurnedAndSizedBeforeItMoves",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsStandsTurnedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmPlacedThing Rift;
+	Rift.Name = TEXT("Rift");
+	FCataclysmPlacedPart& Fang = Rift.Parts.Add_GetRef(Shape(TEXT("Cube"), Always));
+	Fang.Turned = FRotator(0.0f, 30.0f, 0.0f).Quaternion();
+	Fang.Scaled = FVector(1.0f, 0.5f, 1.0f);
+	FCataclysmPlacedMove Opens;
+	Opens.By = FCataclysmPlacedMove::EBy::Progress;
+	Opens.Turned = FRotator(0.0f, 20.0f, 0.0f).Quaternion();
+	Opens.Scaled = FVector(1.0f, 3.0f, 1.0f);
+	Fang.Moves.Add(Opens);
+	const FCataclysmPlacedThings::FScopedRows Rows({Rift});
+	AActor* Thing = World->SpawnActor<ACataclysmFloorObject>(FVector::ZeroVector, FRotator::ZeroRotator);
+	UCataclysmPlacedThingLook* Look = UCataclysmPlacedThingLook::PutOn(*Thing, FCataclysmPlacedThings::All()[0], 0.0f);
+	if (!TestNotNull(TEXT("it has a look"), Look) || !TestNotNull(TEXT("and its part is drawn"), Look->PartMesh(0)))
+	{
+		return false;
+	}
+	const UStaticMeshComponent* Mesh = Look->PartMesh(0);
+	TestEqual(TEXT("before it moves it is turned"), Mesh->GetRelativeRotation().Yaw, 30.0, 0.01);
+	TestEqual(TEXT("and sized"), Mesh->GetRelativeScale3D().Y, 0.5, 0.001);
+	Look->SetProgress(1.0f, /*bAtOnce=*/true);
+	TestEqual(TEXT("a movement turns it further"), Mesh->GetRelativeRotation().Yaw, 50.0, 0.01);
+	TestEqual(TEXT("and makes it so many times as large"), Mesh->GetRelativeScale3D().Y, 1.5, 0.001);
+	return true;
+}
+
 // WITHOUT ITS FILES A THING IS AS IT WAS: the grey cylinder stays, no wreck is left, and an object's name is where it was.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsMissingTest,
 								 "Cataclysm.PlacedThings.WithoutItsModelsAThingIsAsItWas",

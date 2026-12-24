@@ -48,6 +48,9 @@ THINGS = {
 }
 
 
+#: Where the parts of each exported thing belong in each of its states: from its zero on the floor, in cm, left is +y; the turn about x, then y, then z, in degrees.
+PLACES = pathlib.Path(__file__).resolve().with_name("object_places.json")
+
 #: What is looked at from 1.5 m: in which state, which place, and from which side.
 CLOSE = {
     "anchor": {"whole": (((-2, 0, 190), (1, 0.3, 0.7)), ((60, 8, 130), (0.8, -0.8, 0.8)))},
@@ -464,18 +467,23 @@ def look(pictures, folder, thing, how=("near", "game"), only=()):
 
 
 def export(pictures, folder, things):
-    """One file for each part of each state, its own zero at the file's zero; the places of the parts are printed and stand in the thing's own file."""
+    """One file for each part of each state, its own zero at the file's zero. Where the parts belong in each state goes into `PLACES`, which the game's tables are held against."""
     for thing in things or THINGS:
         name, _, _, first, *_ = THINGS[thing]
-        done = set()
+        done, places = {}, {}
         for state, (parts, life) in states_of(thing, WRITTEN.get(thing, ())).items():
             if sum(one[0].triangles() for one in parts.values()) > MORE.get(thing, MOST):
                 raise SystemExit(f"{thing} {state} has more than {MORE.get(thing, MOST)} triangles: nothing of it is written")
-            for part, (pile, at, tilt, *size) in parts.items():
-                print("OM2 place", state, "life", life, f"{name}_{part}", np.round(at, 1).tolist(), "turned", np.round(tilt, 1).tolist(), *(("size", size[0]) if size else ()))
+            places[state] = {"life": life, "parts": {part: {"at": np.round(at, 1).tolist(), "turned": np.round(tilt, 1).tolist(), "size": list(size[0]) if size else [1, 1, 1], "triangles": pile.triangles()} for part, (pile, at, tilt, *size) in parts.items()}}
+            for part, (pile, *_) in parts.items():
+                corners, _, _, colours = pile.done()
+                made = np.vstack((np.asarray(corners, float).reshape(-1, 1), np.vstack(colours).reshape(-1, 1)))
                 if part in done:
+                    # THE SAME NAME IS THE SAME FILE: another model under it would be lost without a word.
+                    if done[part].shape != made.shape or not np.allclose(done[part], made):
+                        raise SystemExit(f"{thing} {state}: {part} is another model than in the state before, and needs a name of its own")
                     continue
-                done.add(part)
+                done[part] = made
                 kit.fresh_scene()
                 # ITS MATERIAL SLOT is named after the pictures it wears.
                 word, second = SECOND.get(first, ("cloth", f"{first}_cloth"))
@@ -483,6 +491,10 @@ def export(pictures, folder, things):
                 one.select_set(True)
                 bpy.ops.export_scene.fbx(filepath=str(folder / f"{one.name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False,
                                          mesh_smooth_type="FACE", colors_type="LINEAR", apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE")
+        known = json.loads(PLACES.read_text(encoding="utf-8")) if PLACES.is_file() else {}
+        known[f"{name}_{thing}" if name in ("Death",) else name] = places
+        PLACES.write_text(json.dumps(dict(sorted(known.items())), indent=1) + "\n", encoding="utf-8", newline="\n")
+        print("OM2 written", name, len(done), "files", flush=True)
 
 
 def main():

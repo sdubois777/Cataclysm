@@ -648,11 +648,11 @@ def blood_state(level, runs=None):
         surface_of_blood(fill, rock=rock if level == FULL else None, wet=1.0 if level == FULL else 0.0)
         parts = {"table": (p, NOWHERE, NOWHERE)}
         if level > DRY:
-            parts["blood"] = (fill, (*BASIN[:2], level), NOWHERE)
+            parts["blood_full" if level == FULL else "blood"] = (fill, (*BASIN[:2], level), NOWHERE)
         if runs is not None:
             over = Dark(503)
             overflow(over, rock, **runs)
-            parts["overflow"] = (over, NOWHERE, NOWHERE)
+            parts["overflow" if runs else "overflow_full"] = (over, NOWHERE, NOWHERE)
         return parts
 
     return made
