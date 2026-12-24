@@ -21,6 +21,9 @@ enum class ECataclysmAbilitySlot : uint8;
  * and with its own drops, and once `GroupSize` have died a group of that many comes in together. `MinionCount` minions fight beside the character, every skill key
  * but the movement one is pressed on a fixed beat, and dropped items lie on the floor under the ordinary interface.
  *
+ * `-CataclysmBenchmarkFloor=town` plays the same fight on a floor of the Void's town (2026-12-23), and `=field` on
+ * War's battlefield, to price those floors.
+ *
  * WHY THE GAME'S CLOCK IS FIXED. Every frame advances the game by one sixtieth of a second however long it took, so
  * frame 1,000 is the same moment of the same fight on a fast build and a slow one. What is recorded is the real time
  * each frame took. Without this a slower build would play fewer frames of the fight and be compared on another scene.

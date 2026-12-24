@@ -364,6 +364,12 @@ public:
 	static constexpr int32 LeastCellsBetweenPacks = 4;
 
 	/**
+	 * The most creatures one group has where a floor with an open edge has no free circle of 12 metres: a street of a town,
+	 * a way over a trench. 2026-12-23. A War squad keeps its own size.
+	 */
+	static constexpr int32 MostInANarrowPlace = 3;
+
+	/**
 	 * How far from its own group's middle, in cells walked, a creature may stand.
 	 *
 	 * THREE CELLS IS 12 METRES. A group of ten Imps needs ten walkable cells and

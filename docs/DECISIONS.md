@@ -2,6 +2,53 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — War's battlefield as a floor, in grey: trenches that leaps and shots cross, three ways over each
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first of three
+steps; the next two give it its ground and its large things.
+
+**WHERE IT COMES FROM.** The owner approved three pictures of War's battlefield on 2026-12-23: "Yes, build it". The size, the number of trenches and
+of ways over them, and the rule for leaps and shots are the coordinating session's, of the same day. The other numbers are judgements of the
+session that built it.
+
+**THE CONSOLE LINE `Cataclysm.WarField [tier] [seed] yes`** walks a dungeon of War whose every floor is the field, with War's own squads and loot. It
+throws away the run in progress, as `Cataclysm.VoidTown` does. The dungeon carries the place as a town's does (`FCataclysmDungeon::Place`).
+
+**THE PLAN.** One size, 40 by 26 cells, which is 160 by 104 m. The player arrives at the bottom of the picture; the stairs and the city are at the
+top, because the camera never turns.
+- Four or five trenches lie right across it, one cell wide, with 20 to 32 m of ground between them.
+- **Three ways lead over each trench**, 8 m wide, at most 40 m from one to the next. No way lies straight behind one of the trench before it. Round a
+  trench to the ground straight behind it is at most 48 m.
+- A way has boards, or is filled up with earth. On half of the floors the great sword lies over a filled one, flat in the mud; one walks over it.
+- Four gun pits, whose places the plan keeps as a list, because the siege floors will mark them on the map and have them cleared one by one. A camp
+  of two or three tents. Rows of stakes with gaps of 8 m. In each strip of ground but the
+  first a place of 20 by 20 m stays free for a squad.
+- A palisade closes the field at the sides and behind the player. At the far end the ground ends above the plain with the city.
+- 850 to 1,000 cells to walk on, beside today's middle floor of 969.
+- **THE WALK TO THE STAIRS IS 220 TO 260 M**, over 1,000 seeds. 250 m or more was planned, and 9 of those 1,000 have it: with three ways over every
+  trench one of them nearly always leads straight on. A longer walk needs fewer ways or a longer field.
+- A field with a boss keeps its last strip for the boss.
+
+**BECAUSE IT IS ONE SIZE, its walk and its openness hardly change from floor to floor.** The test that asks both of every layout leaves it out; one of
+its own asks that the trenches, the ways and the sword change.
+
+**THE EDGE IS THE TOWN'S.** A trench and the drop at the far end stop every body and let shots over; leaps and blinks cross; nobody falls in; a leap
+that would end in one is not made and costs nothing. The rules are in the entry below, "The Void's town as a floor".
+**Creatures that strike walk round a trench, and those that shoot shoot over it.**
+
+**THE EDGE IS SEEN.** The camera looks from one side, so of a trench across the picture only the far wall shows. A light border, 30 cm wide, lies on the
+ground along every edge, and the ways over have none across them.
+
+**WHAT TOWN AND FIELD SHARE STANDS ONCE:** the check that everything is reached by a passage two cells wide, and everything about the edge and the grey
+pieces (`ACataclysmOpenGround`). A test holds that 200 towns are the same, cell for cell, as before.
+
+**NOT DONE.** Some dungeon modifiers work on the ordinary halls only, War's Siege Lines with its barricades among them. A dungeon of battlefields can
+draw one, and then it does nothing. The same holds for the town. This has to be settled before an ordinary dungeon uses either floor.
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a field costs in frame time and on the stairs, and whether one names every way over a trench at a glance.
+
+---
+
 ## 2026-12-23 — The Void has its own floor boss, the Watcher, and its own caster, the Angler
 
 **NEITHER GOES INTO A BUILD FOR THE OWNER BEFORE ITS OWN BODY IS THERE AND SEEN.** The fights are written; the Watcher wears the Gatekeeper's body and the Angler
@@ -549,6 +596,53 @@ Test: `Cataclysm.Terrain.`, with a guard proof.
 - The Greataxe's basic attack is dark red without fire, so that a skill always stands out from it.
 
 **DAMAGE, RANGE AND COOLDOWNS ARE UNCHANGED.**
+
+---
+
+## 2026-12-23 — The Void's town as a floor, in grey: a floor over a depth, which leaps cross and nothing falls into
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first of four
+steps; the next three give it its look.
+
+**WHERE IT COMES FROM.** The owner approved three pictures of a Void town on 2026-12-23. The owner's words on dungeons, 2026-12-21: they are small
+worlds with natural edges and not halls with other textures.
+
+**THE CONSOLE LINE `Cataclysm.VoidTown [tier] [seed] yes`** walks a dungeon of the Void whose every floor is a town, with the creatures and the loot
+any Void dungeon has. It throws away the run in progress, as `Cataclysm.OpenDungeon` does. The dungeon carries the mark
+(`FCataclysmDungeon::Place`), so a walk saved in a town loads the same town. **No save version is raised:** an older file has no such dungeon and
+keeps the default.
+
+**THE PLAN.**
+- Four outlines: one piece, two pieces joined by bridges, a ring round a hole, a long ridge. Two following floors never share one.
+- Ten to fifteen places, joined by streets: a gate, squares, yards, gardens, rows of houses, broken ground, and a chapel that holds the stairs. No two
+  of one kind stand side by side, and no passage is under two cells, which is 8 m.
+- 600 cells or more to walk on, and at most 420 m to the stairs. Both limits are today's floors': over 200 floors of halls and caverns the middle
+  one had 969 cells and the longest walk was 420 m. Over the same 200 seeds the towns have 711 to 1,166 cells, middle 951, and 164 to 408 m,
+  middle 248.
+- **A TOWN'S GRID IS LARGER THAN 48 CELLS A SIDE**, up to 62. The number of creatures for each cell stays as it is, so a smaller town would have had
+  fewer. From corner to corner it has at most 75 cells, because three rules need a creature to see 300 m across a floor.
+
+**GROUPS.** A group stands where the cell and the eight round it are free, which is a circle of 12 m. A street holds three creatures at most.
+
+**THE EDGE. NOBODY FALLS.** An unseen edge stands where the ground ends, by the rule of the game's pits: it stops every body and lets shots over. A run, a
+dash, a push, a pull and a drag stop there, the player's and an enemy's.
+- **A leap and a blink cross it**, the player's and an enemy's, when they land on ground. Aimed at the depth, they land on the nearest ground in
+  their reach. With no ground in reach but where the user stands, the move does not happen and costs nothing. A move whose way is drawn only
+  after it is paid for, a random direction or a turned aim, is paid for and lands on the nearest ground in its reach.
+- **A house, a wall, a fountain, a column, a tomb and a ruin stop a leap as a wall does on every other floor**: a move aimed at one is paid for, is
+  stopped by it and strikes where it ends. One stopped over the depth is put on the nearest ground with nothing solid between, so never behind it.
+- **A short click over the depth walks to the ground nearest to it.** Steering with the button held stops at the edge.
+- **Every other instant move that ends over the depth ends on the nearest ground.** One place sees to it
+  (`UCataclysmMovement::NoteRelocatedInstantly`), so a move added later keeps the rule too. A move the player did not choose is not made toward the
+  depth, as with a chasm.
+- **What a player picks up, a summon, a trap, a gadget, a planted weapon and a creature called to a free point never lie over the depth**: they go to
+  the nearest ground.
+- The cursor over the depth finds a place at the ground's height, so a skill can be aimed there.
+
+**WHAT STANDS BETWEEN THE CAMERA AND GROUND ONE CAN WALK ON IS LOW**, 85 cm, so no house hides a fight. Shots pass over a low thing as over any
+low wall. A judgement of the session that built it.
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a town costs in frame time and on the stairs. The pull request holds the figures.
 
 ---
 

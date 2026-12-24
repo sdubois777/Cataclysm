@@ -942,6 +942,9 @@ public:
 	 */
 	void DrawThisUsesAimOffset();
 
+	/** The most degrees `DrawThisUsesAimOffset` may turn a use, either way, 0-180. 0 for the basic attack. */
+	float MostAimOffsetDegrees() const;
+
 	/**
 	 * Begin a new use of this skill: a new `UseNumber` and a new aim offset. Called by `CommitAndBegin` for every use,
 	 * and by `UCataclysmAuraSkill` for each pulse, because each pulse is one use (Q4).

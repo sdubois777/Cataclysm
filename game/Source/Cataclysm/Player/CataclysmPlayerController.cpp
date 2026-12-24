@@ -43,6 +43,7 @@
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
@@ -2910,7 +2911,11 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 		// still ran, because a click on a drop's name loots it in either scheme.
 		if (bMayOrderAWalk)
 		{
-			UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, CachedDestination);
+			// OVER A TOWN'S DEPTH THERE IS NOTHING TO WALK ON, and a walk ordered there would not begin: the nearest ground
+			// to the click instead. The click itself on every other floor.
+			LastClickWalkDestination = UCataclysmMovement::NearestGround(
+				GetWorld(), CachedDestination, UCataclysmTargeting::BodyRadiusOf(GetPawn()));
+			UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, LastClickWalkDestination);
 		}
 	}
 

@@ -516,7 +516,8 @@ bool UCataclysmEnemyModifiers::PhaseStep(AActor* Character, float StepSeconds)
 		return false;
 	}
 	const FVector Was = Enemy->GetActorLocation();
-	UCataclysmMovement::MoveWithoutSticking(Enemy, Step * PhasewalkerDistanceCm);
+	// A PHASE CROSSES A TOWN'S DEPTH when it lands on ground, and otherwise ends on the nearest (2026-12-23).
+	UCataclysmMovement::LeapWithoutSticking(Enemy, Step * PhasewalkerDistanceCm);
 
 	// A PHASE IS AN INSTANT RELOCATION, not ground walked. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Enemy, Was);

@@ -3308,6 +3308,15 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	{
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
+
+	// NOBODY APPEARS OVER A TOWN'S DEPTH, whatever calls it there: an Imp a Gatekeeper calls to a random point, a pyre
+	// raised beside a player, and whatever is added later. It begins on the nearest ground (2026-12-23).
+	if (!UCataclysmMovement::IsOnGround(GetWorld(), GetActorLocation()))
+	{
+		SetActorLocation(
+			UCataclysmMovement::NearestGround(GetWorld(), GetActorLocation(), UCataclysmTargeting::BodyRadiusOf(this)),
+			/*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	}
 }
 
 void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
