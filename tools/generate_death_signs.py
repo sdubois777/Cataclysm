@@ -732,12 +732,13 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
         // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
         float Turn = atan2(w.y, w.x), Far = length(w);
         float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
+        // NOT BRIGHTER THAN A WHITE SHIRT: at nearly twice this colour it was drawn at 141 of 255 and its lightest tenth at 169, a shirt beside it at 100 and 119.
         // A THIRD OF THE RING IS EMPTY, in three or four places, so that it is no star.
         float Gap = smoothstep(-0.38, 0.02, 0.60 * sin(Turn * 2 + Own * 7.1) + 0.55 * sin(Turn * 5 + Own * 13.7));
         float Reaches = (0.12 + 0.98 * smoothstep(0.34, 0.80, Needle) * Gap) * Opens * (1 - Gone);
         float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.44, 0.62, 0.55 * Branch + 0.45 * C + 0.22 * (1 - Far));
         High = 5 * White * (0.5 + C);
-        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.085, 0.088, 0.086), float3(0.200, 0.212, 0.216), C), White);
+        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.044, 0.046, 0.045), float3(0.104, 0.110, 0.112), C), White);
         Cover = max(saturate((White - 0.35) / 0.3 + 0.5), Far < 0.75 * Reaches && B > 0.52 ? 1 : 0);
     }
     else if (Kind > 1.5 && Kind < 2.5)
