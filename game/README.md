@@ -767,7 +767,14 @@ fails afterwards unless the editor's own log says the script both started and
 finished without errors. Run the editor by hand and neither is checked. It works
 with the editor open.
 
-**It also lists every file the run left changed.** Running the editor dirties the
+**`tools/run_editor_shares.py` runs one script in up to three editors at once**,
+and starts them again until the script has nothing left to make. Only a script
+that says which things it takes can be run so; the top of that file says how.
+It checks each start as `tools/run_editor_python.py` does, and lists the changed files
+once for the whole run. No real editor had been started by it when this was
+written (2026-12-23).
+
+**`tools/run_editor_python.py` also lists every file the run left changed.** Running the editor dirties the
 working tree in ways the script did not ask for: it re-saves assets it merely
 happened to load. A re-saved `.uasset` is a new git LFS object rather than a
 readable diff, so one committed by accident inside a pull request about something

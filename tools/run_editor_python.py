@@ -332,6 +332,49 @@ def script_outcome(log_text: str) -> str:
 ALLOW_RENDERING = "-AllowCommandletRendering"
 
 
+def editor_command(script: pathlib.Path, log: pathlib.Path, allow_rendering: bool) -> list[str]:
+    """What starts an editor that runs `script` and writes its log to `log`. `run_editor_shares.py` starts its editors
+    with this too."""
+    # `-script=` MUST be absolute. A relative path resolves from the engine's own
+    # binaries directory, not from here, and fails with `Could not load Python
+    # file 'C:/Program Files/.../Engine/Binaries/tools/...'`.
+    return [str(EDITOR_CMD), str(PROJECT_FILE), "-run=pythonscript",
+            f"-script={script}", f"-abslog={log}",
+            "-unattended", "-nopause", "-nosplash",
+            # NO MCP SERVER IN THIS EDITOR EITHER: it started one on port 8000 like the test editor (the forge's asset
+            # run, 2026-11-19). `unreal_build.MCP_SERVER_OFF` says why. Issue #2745.
+            MCP_SERVER_OFF, *([ALLOW_RENDERING] if allow_rendering else [])]
+
+
+def read_log_of_success(script: pathlib.Path, log: pathlib.Path) -> str:
+    """The log of an editor that has ended, or CannotRunEditorScript unless it says that `script` ran without errors."""
+    if not log.is_file():
+        raise CannotRunEditorScript(
+            f"{log} was not written. The editor produced no log at all, "
+            "which usually means it failed to start.")
+
+    log_text = log.read_text(encoding="utf-8", errors="replace")
+
+    if not script_started(log_text, script):
+        raise CannotRunEditorScript(
+            f"The editor ran and exited without ever starting {script.name}.\n"
+            f"  Read {log} for what it did instead.\n"
+            "  The usual causes are a project whose C++ modules are not built "
+            "(issue #279) and a -script= path the engine could not resolve.")
+
+    outcome = script_outcome(log_text)
+    if outcome == "failed":
+        raise CannotRunEditorScript(
+            f"{script.name} ran and reported errors.\n"
+            f"  Read {log}; the failing lines are logged under LogPython.")
+    if outcome == "unknown":
+        raise CannotRunEditorScript(
+            f"{script.name} started but the commandlet reported neither success "
+            f"nor failure.\n  Read {log}. The editor may have been killed "
+            "part way through.")
+    return log_text
+
+
 def run(script: pathlib.Path, timeout: float = 1800.0,
         changes: list[tuple[str, str]] | None = None, allow_rendering: bool = False) -> str:
     """Run one script inside the editor and return what the log said.
@@ -363,16 +406,8 @@ def run(script: pathlib.Path, timeout: float = 1800.0,
             "  Another process is holding it. Close whatever is reading it and "
             "run this again.") from locked
 
-    # `-script=` MUST be absolute. A relative path resolves from the engine's own
-    # binaries directory, not from here, and fails with `Could not load Python
-    # file 'C:/Program Files/.../Engine/Binaries/tools/...'`.
     subprocess.run(
-        [str(EDITOR_CMD), str(PROJECT_FILE), "-run=pythonscript",
-         f"-script={script}", f"-abslog={RUN_LOG}",
-         "-unattended", "-nopause", "-nosplash",
-         # NO MCP SERVER IN THIS EDITOR EITHER: it started one on port 8000 like the test editor (the forge's asset
-         # run, 2026-11-19). `unreal_build.MCP_SERVER_OFF` says why. Issue #2745.
-         MCP_SERVER_OFF, *([ALLOW_RENDERING] if allow_rendering else [])],
+        editor_command(script, RUN_LOG, allow_rendering),
         capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False,
         creationflags=BELOW_NORMAL)
 
@@ -383,31 +418,7 @@ def run(script: pathlib.Path, timeout: float = 1800.0,
     if changes is not None:
         changes[:] = changes_between(before, working_tree_state())
 
-    if not RUN_LOG.is_file():
-        raise CannotRunEditorScript(
-            f"{RUN_LOG} was not written. The editor produced no log at all, "
-            "which usually means it failed to start.")
-
-    log_text = RUN_LOG.read_text(encoding="utf-8", errors="replace")
-
-    if not script_started(log_text, script):
-        raise CannotRunEditorScript(
-            f"The editor ran and exited without ever starting {script.name}.\n"
-            f"  Read {RUN_LOG} for what it did instead.\n"
-            "  The usual causes are a project whose C++ modules are not built "
-            "(issue #279) and a -script= path the engine could not resolve.")
-
-    outcome = script_outcome(log_text)
-    if outcome == "failed":
-        raise CannotRunEditorScript(
-            f"{script.name} ran and reported errors.\n"
-            f"  Read {RUN_LOG}; the failing lines are logged under LogPython.")
-    if outcome == "unknown":
-        raise CannotRunEditorScript(
-            f"{script.name} started but the commandlet reported neither success "
-            f"nor failure.\n  Read {RUN_LOG}. The editor may have been killed "
-            "part way through.")
-    return log_text
+    return read_log_of_success(script, RUN_LOG)
 
 
 def main(argv: list[str] | None = None) -> int:
