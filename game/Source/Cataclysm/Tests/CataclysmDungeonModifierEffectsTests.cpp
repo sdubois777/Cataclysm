@@ -47441,8 +47441,10 @@ bool FCataclysmTithesAltarTest::RunTest(const FString& Parameters)
 		Objects += It->RuleKey == TithesRow ? 1 : 0;
 	}
 	TestEqual(TEXT("one altar on the floor"), Objects, 1);
-	TestEqual(TEXT("on the exit cell"),
-			  static_cast<float>(FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld())), 0.0f, 1.0f);
+	// BESIDE THE STAIRS AND NOT IN THEM, since 2026-12-23: one cell away, straight or across a corner.
+	const double FromTheStairs = FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld());
+	TestTrue(FString::Printf(TEXT("on a cell beside the exit: %.1f cm from it"), FromTheStairs),
+			 FromTheStairs > 399.0 && FromTheStairs < 567.0);
 	TestEqual(TEXT("named"), Altar->DisplayName, FString(TEXT("Tithe Altar")));
 	TestEqual(TEXT("placed by the row"), Altar->RuleKey, TithesRow);
 	if (TestEqual(TEXT("four choices"), Altar->Choices.Num(), 4))
@@ -48009,8 +48011,10 @@ bool FCataclysmPactAltarTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	ACataclysmFloorObject* Altar = Mode->PactAltarNow();
-	TestEqual(TEXT("on the exit cell"),
-			  static_cast<float>(FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld())), 0.0f, 1.0f);
+	// BESIDE THE STAIRS AND NOT IN THEM, since 2026-12-23: one cell away, straight or across a corner.
+	const double FromTheStairs = FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld());
+	TestTrue(FString::Printf(TEXT("on a cell beside the exit: %.1f cm from it"), FromTheStairs),
+			 FromTheStairs > 399.0 && FromTheStairs < 567.0);
 	TestEqual(TEXT("named"), Altar->DisplayName, FString(TEXT("Pact Altar")));
 	TestEqual(TEXT("placed by the row"), Altar->RuleKey, PactRow);
 	if (TestEqual(TEXT("three pacts offered"), Altar->Choices.Num(), 3))
@@ -49924,7 +49928,7 @@ bool FCataclysmPassageGateTest::RunTest(const FString& Parameters)
 
 	const ACataclysmDungeonFloor* Floor = Mode->CurrentFloor.Get();
 	const FVector At = Gate->GetActorLocation();
-	TestTrue(TEXT("not on the exit cell, the Tithe Altar's"), FVector::Dist2D(At, Floor->ExitWorld()) > 1.0f);
+	TestTrue(TEXT("not on the exit cell, the stairs'"), FVector::Dist2D(At, Floor->ExitWorld()) > 1.0f);
 	TestTrue(TEXT("nor on the altar"), FVector::Dist2D(At, Mode->TitheAltarNow()->GetActorLocation()) > 1.0f);
 	bool bOnACellBeside = false;
 	const FIntPoint Exit = Floor->GetPlan().Exit;

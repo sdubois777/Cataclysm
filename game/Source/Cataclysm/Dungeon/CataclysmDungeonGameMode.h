@@ -4041,6 +4041,13 @@ public:
 	static TArray<FIntPoint> EternalChorusCells(const ACataclysmDungeonFloor& Floor, int32 Count, int32 Salt);
 
 	/**
+	 * The same, for things of this row, which are as wide as they look: only cells where none of them closes a way
+	 * (`FCataclysmPlacedThingRoom::MayStandAt`), and the others only when those run out. Null is the form above.
+	 */
+	static TArray<FIntPoint> EternalChorusCells(const ACataclysmDungeonFloor& Floor, int32 Count, int32 Salt,
+												const TSharedPtr<const struct FCataclysmPlacedThing>& Thing);
+
+	/**
 	 * Whether `Cell` is a floor cell beside a wall: at least one of its four neighbours is not floor,
 	 * a neighbour off the plan counting as not floor. Infested Veins' veins stand only on such cells.
 	 * Issues #1820 and #41.
@@ -4327,10 +4334,11 @@ public:
 	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;
 
 	/**
-	 * Where a rule standing an altar at the floor's exit puts it: THE EXIT CELL FOR THE FIRST, and for each after it the
-	 * next walkable cell beside the exit, so two altars never share a cell. The first is the earliest in a fixed order
-	 * of such rows the floor carries: Blood Altar, then Forced Tithes, then Pact of Temptation, then Sanctioned
-	 * Passage's Divine Gate. Issues #1820 and #41.
+	 * Where a rule standing an altar at the floor's exit puts it: ON A WALKABLE CELL BESIDE THE STAIRS, NEVER IN THEM, the
+	 * cells furthest from the entrance first, so none stands in the player's way to the stairs. Each rule has a cell of its
+	 * own, in a fixed order of such rows the floor carries: Blood Altar (which still stands on the exit itself), then
+	 * Forced Tithes, then Pact of Temptation, then Sanctioned Passage's Divine Gate. Issues #1820 and #41; beside the
+	 * stairs since 2026-12-23.
 	 */
 	FVector ExitAltarWorld(FName RuleKey) const;
 	TArray<ACataclysmEnemyCharacter*> GrimTotemElitesStanding() const;
@@ -5580,7 +5588,8 @@ private:
 	 * carves cells before this is asked still moves what another rule is given.
 	 */
 	static TArray<FIntPoint> FloorSourceCells(const ACataclysmDungeonFloor& Floor, int32 Count, bool bBesideAWallOnly,
-											  int32 Salt);
+											  int32 Salt,
+											  const TSharedPtr<const struct FCataclysmPlacedThing>& Thing = nullptr);
 
 	/** Infested Veins: this arena's veins, placed where a new arena is populated, and its count reset. */
 	void PlaceTheVeins();

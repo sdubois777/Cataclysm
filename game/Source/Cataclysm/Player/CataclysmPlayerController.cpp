@@ -13,6 +13,7 @@
 #include "Interface/CataclysmCityScreenWidget.h"
 #include "Interface/CataclysmChoicePanelWidget.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Interface/CataclysmEmpireTreeWidget.h"
 #include "Interface/CataclysmForgeWidget.h"
@@ -2882,9 +2883,7 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 		if (ACataclysmFloorObject* Object = FloorObjectUnderCursor())
 		{
 			const APawn* ControlledPawn = GetPawn();
-			if (ControlledPawn
-				&& UCataclysmDropPickup::IsWithinPickupRange(ControlledPawn->GetActorLocation(),
-															 Object->GetActorLocation()))
+			if (ControlledPawn && Object->IsWithinReachOf(ControlledPawn->GetActorLocation()))
 			{
 				OpenChoicePanel(Object);
 				PendingObject = nullptr;
@@ -2942,11 +2941,15 @@ void ACataclysmPlayerController::UpdatePendingObject()
 		}
 		return;
 	}
-	if (!UCataclysmDropPickup::IsWithinPickupRange(ControlledPawn->GetActorLocation(), Object->GetActorLocation()))
+	if (!Object->IsWithinReachOf(ControlledPawn->GetActorLocation()))
 	{
 		return;
 	}
-	// ARRIVED: its choices open, and this click is finished.
+	// ARRIVED: its choices open, and this click is finished. The walk ends here at a thing that cannot be walked into.
+	if (FCataclysmPlacedThingRoom::SolidRadiusOf(Object) > 0.0f)
+	{
+		StopMovement();
+	}
 	OpenChoicePanel(Object);
 	PendingObject = nullptr;
 }
