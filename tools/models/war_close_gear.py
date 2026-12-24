@@ -168,7 +168,12 @@ def spiked_ball(p, at, size=5.4, spikes=9):
         z = 1 - 2 * (k + 0.5) / spikes
         a = 2.399963 * k + 0.4
         out = np.array((np.cos(a) * np.sqrt(1 - z * z), np.sin(a) * np.sqrt(1 - z * z), z))
-        p.turned(at + out * size * 0.8, out, [(0, 1.45), (size * 0.18, 1.0), (size * 0.85, 0.12)], around=6, dents=0.0, surface="steel", ends=False, wear=0.7)
+        # DARK IRON LIKE THE BALL, and ground bright on the last 5 mm alone.
+        foot, bright = at + out * size * 0.8, size * 0.85 - 0.5
+        # IT COMES OUT OF THE BALL 1 cm thick: its foot is inside.
+        there = float(np.interp(bright, (size * 0.18, size * 0.85), (1.0, 0.12)))
+        p.turned(foot, out, [(size * 0.12, 1.08), (bright, there)], around=6, dents=0.0, ends=False)
+        p.turned(foot, out, [(bright, there), (size * 0.85, 0.12)], around=6, dents=0.0, surface="steel", ends=False, wear=0.4)
 
 
 def bolas_in_the_air(seed=641):
