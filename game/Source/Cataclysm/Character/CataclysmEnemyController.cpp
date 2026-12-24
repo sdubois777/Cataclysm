@@ -379,7 +379,7 @@ bool ACataclysmEnemyController::HasNoticedSomebody() const
 bool ACataclysmEnemyController::NoticesByEye() const
 {
 	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Body());
-	return Enemy && KeepsWhomItNoticed() && !Enemy->IsBoss() && Enemy->SightRadiusMultiplier <= 1.0f
+	return Enemy && KeepsWhomItNoticed() && !Enemy->NoticesAllRound() && Enemy->SightRadiusMultiplier <= 1.0f
 		&& !UCataclysmTeams::IsMaddened(Enemy)
 		&& UCataclysmTeams::TeamOf(Enemy) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters);
 }

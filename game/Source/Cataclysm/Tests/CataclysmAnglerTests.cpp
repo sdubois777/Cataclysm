@@ -191,6 +191,7 @@ CATACLYSM_ANGLER_TEST(FCataclysmAnglerOneAtATimeTest, "Cataclysm.Angler.OnePullA
 	{
 		return false;
 	}
+	Second->SetActorRotation(FRotator(0.0f, -90.0f, 0.0f)); // It looks at the player (issue #3188).
 	int32 MostAtOnce = 0;
 	int32 Pulls = 0;
 	int32 Shots = 0;

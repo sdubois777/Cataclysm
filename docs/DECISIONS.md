@@ -15,6 +15,8 @@ all round, 5 seconds out of sight. The first half, being hit and the call, was b
 - **Every enemy whose notice distance a rule multiplies keeps noticing all round**, not only a Horde's wave and a rift's hunters: a rule that lets a
   creature notice from across the floor means it to come.
 - **An enemy that Madness holds notices all round**, because Madness is "attacks anything nearby".
+- **The Psyker's three bodies and the eyes the Watcher drops notice all round**, as the bosses do whose fight they are: they stand or lie where they were put
+  and never walk to look. With the cone alone a body that had landed facing away never cast, and an eye never burned a lane.
 - **What arrives during play faces the player**: reinforcements, a portal's creatures, what rises from a grave, the Gatekeeper's imps (which face as it does).
 - **A boss notices its whole room only where there is one**: a boss's room of its own, or a floor that is one open space. Elsewhere it has its own distance.
 - **A soldier of War is alerted by what its squadmate SEES**, in the squadmate's cone, as the call is.

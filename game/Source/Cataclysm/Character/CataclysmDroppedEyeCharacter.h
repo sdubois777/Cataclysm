@@ -35,6 +35,8 @@ public:
 	/** It lies where it fell: nothing moves a floor source, and its brain, which sees that far, orders no walk. */
 	virtual float AttackReachCm() const override { return 10000.0f; }
 	virtual float SightRadiusCm() const override { return 2000.0f; }
+	/** To every side, as the Watcher that dropped it: it lies there and turns only to burn. */
+	virtual bool NoticesAllRound() const override { return true; }
 	virtual float RoamRadiusCm() const override { return 0.0f; }
 
 	static const TCHAR* EyeName;

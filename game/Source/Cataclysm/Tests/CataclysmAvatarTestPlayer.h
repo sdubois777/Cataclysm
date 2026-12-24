@@ -90,6 +90,12 @@ namespace CataclysmAvatarTest
 		return Made;
 	}
 
+	/** Turn a creature to the player: it sees in a cone and would not know of one behind it (issue #3188). */
+	inline void LooksAt(const FSingularityPlayer& Player, ACataclysmEnemyCharacter* Creature)
+	{
+		Creature->SetActorRotation((Player.Character->GetActorLocation() - Creature->GetActorLocation()).GetSafeNormal2D().Rotation());
+	}
+
 	/** Give a creature its brain back, which `SingularityCreatureAt` takes away. Nothing ticks it: a test asks it. */
 	inline ACataclysmEnemyController* BrainOf(ACataclysmEnemyCharacter* Creature)
 	{

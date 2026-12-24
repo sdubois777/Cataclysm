@@ -2184,6 +2184,12 @@ public:
 	virtual bool HuntsOnlyThePlayer() const { return false; }
 
 	/**
+	 * Whether it notices whoever is within its notice distance, behind it and behind a wall too, and not only what it sees
+	 * (issue #3188): a boss, and what is a part of a boss's fight and cannot turn or walk to look. 2026-12-24.
+	 */
+	virtual bool NoticesAllRound() const { return IsBoss(); }
+
+	/**
 	 * Whether this creature is an arena boss of a Cataclysm boss dungeon, or one of the bodies such a boss splits into.
 	 * Set by `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`, which marks every arena's boss when the population
 	 * places it and again when a load puts it back, and copied to the Psyker's Mirror Split bodies. While it is set,

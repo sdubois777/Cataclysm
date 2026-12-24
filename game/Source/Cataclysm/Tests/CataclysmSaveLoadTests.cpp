@@ -16024,8 +16024,13 @@ bool FCataclysmSaveLoadBloodAltarTest::RunTest(const FString&)
 						TestEqual(TEXT("as full as it was"), Altar->Look->Progress(),
 								  static_cast<float>(Deaths) / Effects::BloodAltarDeathsToCeiling, 0.001f);
 						TestTrue(TEXT("at once"), Altar->Look->HasSettled());
-						TestEqual(TEXT("and brimful only when it was"), Altar->Look->PartMesh(2)->IsVisible(),
-								  Deaths == Effects::BloodAltarDeathsToCeiling);
+						// WITHOUT ITS MODEL THE THIRD PART IS NOT THERE: a failure, and no crash that takes the other tests with it.
+						const auto* const Brim = Altar->Look->PartMesh(2);
+						if (TestNotNull(TEXT("the altar's model is in the project"), Brim))
+						{
+							TestEqual(TEXT("and brimful only when it was"), Brim->IsVisible(),
+									  Deaths == Effects::BloodAltarDeathsToCeiling);
+						}
 					}
 				});
 		});
