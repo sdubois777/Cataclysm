@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmDeathBelow.h"
 
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "Character/CataclysmBodyBones.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -91,9 +92,9 @@ ACataclysmModelLook* FCataclysmDeathBelow::HandsRoundTheLegs(const AActor& User,
 	{
 		// TWO AT THE ANKLES AND ONE HIGHER UP, each from another side.
 		const bool bLeft = Index != 1;
-		const FName Leg(bLeft ? TEXT("foot_l") : TEXT("foot_r"));
+		const FName Leg = FCataclysmBodyBones::Find(Body, bLeft ? ECataclysmBodyPart::LeftFoot : ECataclysmBodyPart::RightFoot);
 		const FVector Beside = Enemy.GetActorRightVector() * (bLeft ? -0.4 : 0.4) * Enemy.GetSimpleCollisionRadius();
-		FVector At = Body && Body->GetBoneIndex(Leg) != INDEX_NONE ? Body->GetBoneLocation(Leg) : Enemy.GetActorLocation() + Beside;
+		FVector At = Leg.IsNone() ? Enemy.GetActorLocation() + Beside : Body->GetBoneLocation(Leg);
 		At.Z = FeetOf(Enemy) + High * (Index == 2 ? KneeShare : AnkleShare);
 		FCataclysmModelPiece& Hand = Pieces.Add_GetRef(PartOf(ESign::DeadHand, 0.0f));
 		Hand.Stands = FTransform(FRotator(0.0, Turned + 120.0 * Index + FMath::FRandRange(-20.0, 20.0), 0.0), At);
