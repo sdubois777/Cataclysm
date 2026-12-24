@@ -151,9 +151,9 @@ bool ACataclysmDungeonStairs::LookForThePlayer()
 	const APlayerController* Controller =
 		World ? World->GetFirstPlayerController() : nullptr;
 	const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
-	// NOT IN THE AIR OF A LEAP ONTO THEM: the character stands here already, and the blow it still has to give belongs to this floor. The
-	// next look finds it.
-	if (!Pawn || UCataclysmMovementSkill::IsInTheAir(Pawn))
+	// NOT IN THE AIR OF A LEAP ONTO THEM, NOR INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE FLOOR: the character stands here already
+	// or is carried here, and what it still has to do belongs to this floor. The next look finds it.
+	if (!Pawn || UCataclysmMovementSkill::IsInTheAir(Pawn) || UCataclysmMovementSkill::IsSinking(Pawn))
 	{
 		return false;
 	}

@@ -119,7 +119,7 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
     ("AbilitySystem/CataclysmWadeIn.cpp", "FCataclysmWadeIn::Step", DAMAGE_OVER_TIME_DELIVERY, 0): _WADE_IN,
     **{("Dungeon/CataclysmDungeonGameMode.cpp", f"ACataclysmDungeonGameMode::{step}", DAMAGE_OVER_TIME_DELIVERY, 0): _FLOOR
        for step in ("StepPlagueConvergence", "StepRawSewage", "StepSwarmOfLocusts", "StepInfestedHoard",
-                    "StepFunerealProcession", "StepInfestedVeins", "StepBloodPrice", "StepNecroticGround",
+                    "StepInfestedVeins", "StepBloodPrice", "StepNecroticGround",
                     # DEMONIC GUIDE'S DRAIN on a player beyond its chain, the owner's ruling of 2026-12-02.
                     "StepDemonicGuide")},
 }

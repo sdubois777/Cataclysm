@@ -321,7 +321,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Greatsword', 'Special', 'Wailing Host',
         ('Five wailing shades tear out of the ground at a point up to 10 meters away and hurl themselves '
          'at the nearest enemies, which pay them little attention. Each lasts 6 seconds and reserves '
-         'Fervour while it is out.'),
+         '3 Fervour while it is out.'),
         ('Item.Weapon.Greatsword, Element.Death, Type.Minion, Type.Summon, Keyword.Summon'),
         'Summon',
         ('Range=10; Radius=3; Count=5; Duration=6; Minions=Shade:5; FervourReserve=3'),
@@ -331,7 +331,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Rattle the bones of up to 8 enemies within 5 meters of a point up to 12 meters away. For 8 '
          'seconds each is Crippled, moving and attacking 20% slower, and any that dies while it rattles '
          'rises at once as a husk, the same husk Shallow Graves raises, that fights for you and turns the '
-         'enemies around it on itself. Each husk lasts 8 seconds and reserves Fervour while it stands.'),
+         'enemies around it on itself. Each husk lasts 8 seconds and reserves 3 Fervour while it stands.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.AOE.PointBlank, Type.Debuff, Type.Minion, Keyword.Summon, Trigger.OnDeath, '
          'Type.Ranged, Keyword.CC'),
         'Debuff',
@@ -376,8 +376,8 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Greataxe', 'Special', 'Shallow Graves',
         ('Four husks claw out of shallow graves at a point up to 10 meters away and lurch at the nearest '
-         'enemies. Every enemy within 4 meters of a husk turns on it and attacks it until it falls; Bosses'
-         ' are not fooled. Each lasts 8 seconds and reserves Fervour while it stands.'),
+         'enemies. Every enemy within 4 meters of a husk turns on it and attacks it until it falls; Bosses '
+         'are not fooled. Each lasts 8 seconds and reserves 3 Fervour while it stands.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.Minion, Type.Summon, Keyword.Summon, Keyword.CC'),
         'Summon',
         ('Range=10; Radius=4; Count=4; Duration=8; Minions=Husk:4; FervourReserve=3; Taunts=1'),
@@ -424,8 +424,8 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Staff', 'Special', 'Grave Mouth',
         ('Tear open a grave-mouth at a point up to 12 meters away. For 4 seconds a wisp flies out of it '
-         'every half second, 8 in all, and hurls itself at the nearest enemy. When the grave closes, every'
-         ' wisp still out bursts at once. Each wisp lasts until the grave closes and reserves Fervour '
+         'every half second, 8 in all, and hurls itself at the nearest enemy. When the grave closes, every '
+         'wisp still out bursts at once. Each wisp lasts until the grave closes and reserves 2 Fervour '
          'while it is out.'),
         ('Item.Weapon.Staff, Element.Death, Type.Minion, Type.Summon, Keyword.Summon'),
         'Summon',
@@ -437,7 +437,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Snare the souls of up to 6 enemies within 4 meters of a point up to 14 meters away. For 10 '
          'seconds their Death resistance is cut by 15, and any that dies snared lets loose a wisp, the '
          'same wisp Grave Mouth tears free, that hurls itself at the nearest enemy and fights for you for '
-         '4 seconds.'),
+         '4 seconds. Each wisp reserves 2 Fervour while it is out.'),
         ('Item.Weapon.Wand, Element.Death, Type.AOE.PointBlank, Type.Spell, Type.Debuff, Stat.Defense.Resist, Type.Minion, '
          'Keyword.Summon, Trigger.OnDeath, Type.Ranged'),
         'Debuff',
@@ -461,23 +461,25 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Wand', 'Ultimate', 'Requiem',
         ("Sing the requiem and spend every Fervour you hold, the Ultimate's 50 among it. A wave of grave-"
-         'cold rolls out 14 meters for 250% weapon damage, 1% more for every Fervour spent, to at most '
-         '700%, and Cripples everything it touches, 40% slower for 6 seconds.'),
+         'cold rolls out 14 meters for 400% weapon damage, 1% more for every Fervour spent, to at most '
+         '1100%, and Cripples everything it touches, 40% slower for 6 seconds.'),
         ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Type.Debuff, '
          'Stat.Offense.Global, Stat.Resource.ClassResource, Keyword.CC'),
         'Strike',
         ('Radius=14; Angle=360; Effect=Cripple; EffectMagnitude=40; EffectDuration=6; '
-         'SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=700'),
-        damage=250, mana=117, cooldown=15.6, needs=('N13',)),
+         'SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=1100'),
+        # 400% SINCE 2026-12-23 (#3019); it was 250%, at most 700%. Its mana and cooldown are still those of 250%.
+        damage=400, mana=117, cooldown=15.6, needs=('N13',)),
     DeathRow(
         'Wand', 'Movement', 'Grave Return',
         ('Leave a shade of yourself where you stand. For 8 seconds you may return to it from anywhere '
-         'within 14 meters. As you arrive it bursts, throwing every enemy within 3 meters 3 meters back, '
-         'and every minion of yours within it explodes too.'),
+         'within 14 meters. As you arrive it bursts for 150% weapon damage, throwing every enemy within '
+         '3 meters 3 meters back, and every minion of yours within it explodes too.'),
         ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Keyword.Summon, Keyword.CC'),
         'Movement',
         ('Mode=Recall; Range=14; Radius=3; EffectDuration=8; Knockback=3; Detonates=1'),
-        mana=17, cooldown=4.8, needs=('N3',)),
+        # 150% SINCE 2026-12-23 (#3019); it was the slot's 100%.
+        damage=150, mana=22, cooldown=4.8, needs=('N3',)),
     DeathRow(
         'Wand', 'Special', 'Restless Spirits',
         ('Let six restless spirits loose over 2 seconds. Each flies at the nearest enemy within 12 meters '
@@ -520,7 +522,8 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Fist', 'Movement', 'Severing Rush',
         ('Rush 12 meters through everything in your way, knocking each enemy 2 meters aside and opening a '
-         'Bleed on it. A Bleed hurts only while its victim moves, so whatever chases you pays for it.'),
+         'Bleed on it. A Bleed deals double damage while its victim moves, so whatever chases you pays more '
+         'for it.'),
         ('Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Keyword.DoT.Bleed, Keyword.CC'),
         'Movement',
         ('Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed; PassesThroughEnemies=1'),
@@ -552,9 +555,9 @@ ROWS: tuple[DeathRow, ...] = (
         damage=233, mana=16, cooldown=1.6, needs=()),
     DeathRow(
         'Whip', 'Ultimate', 'Last Toll',
-        ('Crack the whip in a ring 12 meters wide. Every enemy it catches is dragged to your feet for 350%'
-         ' weapon damage, given Necrosis and knocked down for 1.5 seconds, and every enemy it kills gives '
-         'you 5 Fervour.'),
+        ('Crack the whip in a ring 12 meters around you. Every enemy it catches is dragged to your feet '
+         'for 350% weapon damage, given Necrosis and knocked down for 1.5 seconds, and every enemy it '
+         'kills gives you 5 Fervour.'),
         ('Item.Weapon.Whip, Element.Death, Type.Strike, Type.Melee, Type.AOE.PointBlank, Keyword.CC, '
          'Keyword.Stagger, Keyword.DoT.Necrosis, Stat.Resource.ClassResource, Trigger.OnKill'),
         'Strike',

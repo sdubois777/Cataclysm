@@ -812,7 +812,7 @@ bool FCataclysmMinionGearStruckRecordTimeTest::RunTest(const FString&)
 			  Enemy.AbilitySystem->SecondsSinceStruckBy(You.AbilitySystem), 1.5f,
 			  0.001f);
 	TestTrue(TEXT("and the first-hit record still holds you"),
-			 Enemy.AbilitySystem->WasStruckBy(You.AbilitySystem));
+			 Enemy.AbilitySystem->WasHitBy(You.AbilitySystem));
 
 	UCataclysmSkillEffects::ApplyDirectDamage(You.Actor, Enemy.Actor, 1.0f);
 	TestEqual(TEXT("and a second blow makes it this instant again"),
@@ -883,13 +883,13 @@ bool FCataclysmMinionGearFirstStruckTimeTest::RunTest(const FString&)
 
 	// CLEARED WHERE `StruckBy` IS CLEARED: when the character struck is revived.
 	if (!TestTrue(TEXT("set-up: the most recent record holds you before the clearing"),
-				  Enemy.AbilitySystem->WasStruckBy(You.AbilitySystem)))
+				  Enemy.AbilitySystem->WasHitBy(You.AbilitySystem)))
 	{
 		return false;
 	}
 	Enemy.AbilitySystem->ClearWhatDeathEnds();
 	TestFalse(TEXT("control: the clearing emptied the most recent record"),
-			  Enemy.AbilitySystem->WasStruckBy(You.AbilitySystem));
+			  Enemy.AbilitySystem->WasHitBy(You.AbilitySystem));
 	TestEqual(TEXT("and the first time with it"),
 			  Enemy.AbilitySystem->SecondsSinceFirstStruckBy(You.AbilitySystem), -1.0f,
 			  0.001f);
@@ -901,15 +901,15 @@ bool FCataclysmMinionGearFirstStruckTimeTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionGearFirstStruckKindsTest,
-	"Cataclysm.MinionGear.ATickStartsTheFirstStruckTimeAndARowsBlowAndAConsequenceOfADeathDoNot",
+	"Cataclysm.MinionGear.OnlyAHitStartsTheFirstStruckTimeNoTickNoRowsBlowAndNoConsequenceOfADeath",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Which blows start the first-struck time. Ruled 2026-10-12: the blows that
- * write the first-hit record, and no others.
+ * Which blows start the first-struck time: hits, and no others. A tick started
+ * it by the ruling of 2026-10-12, which the one of 2026-12-23 replaced.
  *
  * THREE ENEMIES, ONE KIND OF BLOW EACH, and a plain blow on each afterwards.
- * The plain blow is the control: it starts the time on the two enemies whose
+ * The plain blow is the control: it starts the time on the three enemies whose
  * marked blow did not, which shows those enemies could be recorded at all.
  */
 bool FCataclysmMinionGearFirstStruckKindsTest::RunTest(const FString&)
@@ -955,8 +955,12 @@ bool FCataclysmMinionGearFirstStruckKindsTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("a tick is a first blow and starts the time"),
-			  Ticked.AbilitySystem->SecondsSinceFirstStruckBy(You.AbilitySystem), 0.0f, 0.001f);
+	TestEqual(TEXT("**a tick is no hit and does not start the time**"),
+			  Ticked.AbilitySystem->SecondsSinceFirstStruckBy(You.AbilitySystem), -1.0f, 0.001f);
+	TestTrue(TEXT("but it is written down as damage dealt a moment ago"),
+			 Ticked.AbilitySystem->SecondsSinceStruckBy(You.AbilitySystem) >= 0.0f);
+	TestEqual(TEXT("**nor does it start the time towards an enemy's immunity**"),
+			  Ticked.AbilitySystem->SecondsSinceEngagedBy(You.AbilitySystem), -1.0f, 0.001f);
 	TestEqual(TEXT("a row's answer to an event does not"),
 			  Answered.AbilitySystem->SecondsSinceFirstStruckBy(You.AbilitySystem), -1.0f, 0.001f);
 	TestEqual(TEXT("and the consequence of a death does not"),
@@ -966,8 +970,8 @@ bool FCataclysmMinionGearFirstStruckKindsTest::RunTest(const FString&)
 	Dealt(Ticked, FCataclysmHitDelivery());
 	Dealt(Answered, FCataclysmHitDelivery());
 	Dealt(Blasted, FCataclysmHitDelivery());
-	TestEqual(TEXT("a plain blow 2 seconds later does not move the time the tick started"),
-			  Ticked.AbilitySystem->SecondsSinceFirstStruckBy(You.AbilitySystem), 2.0f, 0.001f);
+	TestEqual(TEXT("control: a plain blow 2 seconds later starts the time the tick did not"),
+			  Ticked.AbilitySystem->SecondsSinceFirstStruckBy(You.AbilitySystem), 0.0f, 0.001f);
 	TestEqual(TEXT("control: it starts the time the row's blow did not"),
 			  Answered.AbilitySystem->SecondsSinceFirstStruckBy(You.AbilitySystem), 0.0f, 0.001f);
 	TestEqual(TEXT("control: and the time the consequence of a death did not"),

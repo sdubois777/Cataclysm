@@ -49,14 +49,15 @@ ASSET_RECORD = REPO_ROOT / "game" / "docs" / "weapon-source-assets.md"
 
 #: Bases that are meant to draw nothing, and why each one does.
 #:
-#: THE FIST IS A DESIGN DECISION AND THE OTHER TWO ARE A GAP IN THE ART. Unarmed
-#: should show no weapon. The Wand and the Whip have nothing suitable in the
-#: weapons pack, which is worth telling apart from the Fist because buying
-#: another pack fixes two of these three and should not fix the first.
+#: THE FIST IS A DESIGN DECISION: unarmed should show no weapon.
 DRAWS_NOTHING = {
     "Weapon_Fist": "unarmed draws nothing, by design",
-    "Weapon_Wand": "nothing suitable in the weapons pack",
-    "Weapon_Whip": "nothing suitable in the weapons pack",
+}
+
+#: The two weapons drawn with our own models, issue #3180. They are no part of the weapons pack.
+OUR_OWN = {
+    "Weapon_Wand": "/Game/Models/Weapons/SM_Weapon_Wand",
+    "Weapon_Whip": "/Game/Models/Weapons/SM_Weapon_Whip",
 }
 
 
@@ -176,11 +177,11 @@ def test_the_four_scaled_two_handed_bases_share_the_ruled_scale():
             "pack already, and issue #1130's ruling left it at 1.")
 
 
-def test_the_bases_that_draw_nothing_are_the_expected_three():
-    """Drawing nothing is deliberate for three bases and a mistake anywhere else.
+def test_only_the_fist_draws_nothing():
+    """Drawing nothing is deliberate for the Fist and a mistake anywhere else.
 
-    PINNED SO THAT A FOURTH CANNOT APPEAR QUIETLY. If a weapons pack is bought
-    that covers the Wand or the Whip, this test is what says so.
+    THE WAND AND THE WHIP DREW NOTHING TOO until 2026-12-23. The owner, 2026-12-05: "second weapon is a wand, but there
+    isn't a wand in my second hand." Issue #3180.
     """
     empty = {r["Name"] for r in rows(WEAPON_MESHES) if not r["Mesh"]}
 
@@ -192,6 +193,14 @@ def test_the_bases_that_draw_nothing_are_the_expected_three():
           "lost its mesh, say why in this table rather than only in the data.")
 
 
+def test_the_wand_and_the_whip_are_drawn_with_our_own_models():
+    drawn = {r["Name"]: r["Mesh"] for r in rows(WEAPON_MESHES)}
+    assert {name: drawn[name] for name in OUR_OWN} == OUR_OWN
+    # LOADED BY PATH AT RUN TIME, so the packaged game has them only if their folder is named here.
+    config = read(REPO_ROOT / "game" / "Config" / "DefaultGame.ini")
+    assert '+DirectoriesToAlwaysCook=(Path="/Game/Models")' in config
+
+
 def test_the_meshes_named_exist_when_the_weapons_pack_is_installed():
     """The paths are real, checked against disk rather than trusted.
 
@@ -200,7 +209,7 @@ def test_the_meshes_named_exist_when_the_weapons_pack_is_installed():
     Paragon packs, so a fresh checkout and continuous integration have none of
     it. A skip here means this check did not run, not that it passed.
     """
-    named = [r for r in rows(WEAPON_MESHES) if r["Mesh"]]
+    named = [r for r in rows(WEAPON_MESHES) if r["Mesh"] and r["Name"] not in OUR_OWN]
     assert named, "no row names a mesh at all, so this check has nothing to do."
 
     present = [r for r in named

@@ -260,9 +260,7 @@ void UCataclysmMadness::NoteEnemyHit(AActor* Striker, AActor* Struck)
 		Theirs->Madness.LastEnemyHit = Struck;
 		if (UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Struck))
 		{
-			FCataclysmMadnessState::FHitBy& Hit = Its->Madness.HitBy.FindOrAdd(Theirs);
-			Hit.bWasTheFirst = Hit.LastAtSeconds < 0.0f;
-			Hit.LastAtSeconds = MadnessNow(Its);
+			Its->Madness.HitBy.FindOrAdd(Theirs).LastAtSeconds = MadnessNow(Its);
 		}
 	}
 }
@@ -272,19 +270,6 @@ float UCataclysmMadness::SecondsSinceHitBy(const AActor* Enemy, const UCataclysm
 	const UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Enemy);
 	const FCataclysmMadnessState::FHitBy* const Hit = Its ? Its->Madness.HitBy.Find(By) : nullptr;
 	return Hit ? MadnessSecondsSince(Its, Hit->LastAtSeconds) : -1.0f;
-}
-
-bool UCataclysmMadness::TakeTheFirstHit(AActor* Enemy, const UCataclysmAbilitySystemComponent* By)
-{
-	UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Enemy);
-	FCataclysmMadnessState::FHitBy* const Hit = Its ? Its->Madness.HitBy.Find(By) : nullptr;
-	const bool bFirst = Hit && Hit->bWasTheFirst;
-	if (Hit)
-	{
-		// TAKEN, so that a blow this tree calls no hit, an explosion at a death for example, cannot read it again.
-		Hit->bWasTheFirst = false;
-	}
-	return bFirst;
 }
 
 bool UCataclysmMadness::StrikesOnlyItself(const AActor* Enemy)
@@ -304,6 +289,59 @@ bool UCataclysmMadness::PassesOver(const AActor* Enemy, const AActor* Candidate)
 		|| UCataclysmMadnessFear::DoesNotNotice(Enemy, Candidate);
 }
 
+bool UCataclysmMadness::SetUpon(AActor* Enemy, AActor* Victim, float Seconds)
+{
+	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Enemy);
+	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	// NOR THE REAPER, which attacks only the player (the owner's rule; `UCataclysmSkillTemplate::IsImmuneTo` has it for madness).
+	if (!Creature || !Theirs || !IsValid(Victim) || Victim == Enemy || Seconds <= 0.0f || Creature->IsBoss()
+		|| Creature->HuntsOnlyThePlayer()
+		|| UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(Victim) || UCataclysmTeams::IsMaddened(Enemy))
+	{
+		return false;
+	}
+	// THE NEWEST PLACE OF THE SAME SKILL WINS; WHAT ANYTHING ELSE MAKES IT DO STAYS.
+	if (!VictimOf(Enemy) && TargetForcedOn(Creature))
+	{
+		return false;
+	}
+	Theirs->Madness.SetUpon = Victim;
+	Theirs->Madness.SetUponUntilSeconds = static_cast<double>(MadnessNow(Theirs)) + Seconds;
+	return true;
+}
+
+AActor* UCataclysmMadness::VictimOf(const AActor* Enemy)
+{
+	const UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	AActor* const Victim = Theirs ? Theirs->Madness.SetUpon.Get() : nullptr;
+	return Victim && MadnessNow(Theirs) < Theirs->Madness.SetUponUntilSeconds && !UCataclysmSkillEffects::IsDead(Victim)
+		? Victim
+		: nullptr;
+}
+
+void UCataclysmMadness::SendTo(AActor* Enemy, const FVector& Where, float Seconds)
+{
+	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Enemy);
+	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	if (Creature && Theirs && !Creature->IsBoss() && !Creature->HuntsOnlyThePlayer())
+	{
+		Theirs->Madness.SentTo = Where;
+		Theirs->Madness.SentUntilSeconds = static_cast<double>(MadnessNow(Theirs)) + Seconds;
+	}
+}
+
+bool UCataclysmMadness::WalksWhereItIsSent(const AActor* Enemy, FVector& OutWhere)
+{
+	const UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	if (!Theirs || MadnessNow(Theirs) >= Theirs->Madness.SentUntilSeconds || VictimOf(Enemy)
+		|| UCataclysmTeams::IsMaddened(Enemy))
+	{
+		return false;
+	}
+	OutWhere = Theirs->Madness.SentTo;
+	return true;
+}
+
 AActor* UCataclysmMadness::TargetForcedOn(const ACataclysmCharacterBase* Enemy)
 {
 	const UCataclysmAbilitySystemComponent* const Theirs = MadnessEnemy(Enemy) ? MadnessSystemOf(Enemy) : nullptr;
@@ -317,6 +355,11 @@ AActor* UCataclysmMadness::TargetForcedOn(const ACataclysmCharacterBase* Enemy)
 	}
 	if (!UCataclysmTeams::IsMaddened(Enemy))
 	{
+		// WHOM A SKILL HAS SET IT UPON (`SetUpon`), before the mad one Mob Rule draws it to.
+		if (AActor* const Victim = VictimOf(Enemy))
+		{
+			return Victim;
+		}
 		AActor* const Mad = Theirs->Madness.DrawnTo.Get();
 		const UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Mad);
 		// "FOR AS LONG AS IT IS MAD": a madness that ended since is over, though another may have begun.

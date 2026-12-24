@@ -660,6 +660,8 @@ HOOKS = {
                 "2026-12-16)",
             "UCataclysmFloorMap::ObjectivesToMark":
                 "what still holds the stairs, marked with an X, and the direction arrow (the owner, 2026-12-16)",
+            "UCataclysmFloorMap::ProcessionToMark":
+                "Funereal Procession's coffin, which the map shows from the moment the floor begins, issue #3025",
         },
         # The colours the map is drawn in, from their hex.
         "questions": {

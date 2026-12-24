@@ -37,7 +37,7 @@ namespace CataclysmRiftMapTest
 		FCataclysmDungeon Dungeon;
 		Dungeon.DungeonId = DungeonId;
 		Dungeon.Type = ECataclysmDungeonType::Quest;
-		Dungeon.SubType = Sender == ECataclysmType::Demonic ? ECataclysmDungeonSubType::Elite
+		Dungeon.SubType = Sender == ECataclysmType::Demonic ? ECataclysmDungeonSubType::Sacrificial
 															: ECataclysmDungeonSubType::Horde;
 		Dungeon.Cataclysm = Sender;
 		Dungeon.CityId = CityId;

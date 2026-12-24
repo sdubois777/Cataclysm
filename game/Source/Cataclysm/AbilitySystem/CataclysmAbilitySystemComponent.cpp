@@ -44,6 +44,7 @@
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 // For the cooldown tags and the self buffs a respawn tells apart. Issue #1535.
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmRowAreas.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
@@ -467,6 +468,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 	// owner, 2026-12-12: "Save the latest press (Recommended)": the last skill pressed while another was in use fires
 	// when that use ends, and pays nothing until then. A pause or a stun keeps it (this function is not called on
 	// those frames); a death and the controller letting go of the pawn forget it (`ForgetTheSavedPress`).
+	FGameplayAbilitySpecHandle WaitedToStart;
 	if (SavedPress.IsValid())
 	{
 		FGameplayAbilitySpec* const Waiting = FindAbilitySpecFromHandle(SavedPress);
@@ -496,6 +498,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		{
 			ToActivate.Remove(SavedPress);
 			ToActivate.Insert(SavedPress, 0);
+			WaitedToStart = SavedPress;
 			ForgetTheSavedPress();
 		}
 	}
@@ -568,6 +571,14 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		}
 		// AND WHAT WAITED FOR ITS END, #2472.
 		ActOnWhatWaitedForTheAbilityList();
+	}
+
+	// ONE THAT WAITED AND WHOSE KEY CAME UP MEANWHILE IS TOLD SO AS IT STARTS, for no release will come: a tapped Shard Rain
+	// (2026-12-23), or any other skill that goes on until its key is let go, would otherwise start as one that is held.
+	if (FGameplayAbilitySpec* Waited = FindAbilitySpecFromHandle(WaitedToStart);
+		Waited && Waited->IsActive() && !Waited->InputPressed)
+	{
+		AbilitySpecInputReleased(*Waited);
 	}
 
 	for (const FGameplayAbilitySpecHandle& Handle : InputReleasedSpecHandles)
@@ -3066,7 +3077,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 				Cast<const UCataclysmAbilitySystemComponent>(
 					UCataclysmTargeting::AbilitySystemOf(Target)))
 		{
-			State.bTargetStruckByYou = Struck->WasStruckBy(State.AskingAbilitySystem);
+			// A BLOW THAT IS NO HIT IS NEVER THE FIRST HIT, whether or not one has landed (`FPricingABlow`, 2026-12-23).
+			const UCataclysmAbilitySystemComponent* const Dealing =
+				Cast<const UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem);
+			State.bTargetStruckByYou =
+				Struck->WasHitBy(State.AskingAbilitySystem) || (Dealing && Dealing->bBlowInHandIsNoHit);
 			State.bTargetCritByYou =
 				Struck->WasCriticallyStruckBy(State.AskingAbilitySystem);
 			State.SecondsSinceStruckByYou =
@@ -6012,6 +6027,12 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 	}
 }
 
+void UCataclysmAbilitySystemComponent::SaveTheLatestPress(const FGameplayAbilitySpecHandle& Handle)
+{
+	ForgetTheSavedPress();
+	SavedPress = Handle;
+}
+
 void UCataclysmAbilitySystemComponent::ForgetTheSavedPress()
 {
 	SavedPress = FGameplayAbilitySpecHandle();
@@ -7439,16 +7460,28 @@ void UCataclysmAbilitySystemComponent::ReceivePlacedStack(FName Key,
 	Held.Kind = Kind;
 }
 
+bool UCataclysmAbilitySystemComponent::LengthenPlacedStack(FName Key, float Seconds)
+{
+	const UWorld* World = GetWorld();
+	FPlacedStack* Held = PlacedStacks.Find(Key);
+	if (!World || !Held || Held->Count <= 0 || World->GetTimeSeconds() - Held->GrantedAtSeconds > Held->WindowSeconds)
+	{
+		return false;
+	}
+	Held->WindowSeconds += FMath::Max(0.0f, Seconds);
+	return true;
+}
+
 bool UCataclysmAbilitySystemComponent::NoteStruckBy(
-	const UAbilitySystemComponent* Striker, bool bCritical)
+	const UAbilitySystemComponent* Striker, bool bCritical, bool bAHit)
 {
 	if (!Striker)
 	{
 		return false;
 	}
-	// ASKED BEFORE THE WRITE BELOW, so the answer is about the blows before this
-	// one. Issue #1833 group E part 1.
-	const bool bFirst = !StruckBy.Contains(Striker);
+	// ASKED BEFORE THE WRITE BELOW, so the answer is about the hits before this
+	// one. Issue #1833 group E part 1. ONLY A HIT IS ONE, since 2026-12-23.
+	const bool bFirst = bAHit && !FirstStruckBy.Contains(Striker);
 	// WITH THE TIME, which Set Upon reads. Issue #1515. A later blow from the
 	// same striker overwrites it, so the entry is always the most recent.
 	const UWorld* World = GetWorld();
@@ -7472,8 +7505,10 @@ bool UCataclysmAbilitySystemComponent::NoteStruckBy(
 	// when this blow is the one that begins the striker's combat the striker
 	// still reads as out of combat here and the time is written; the combat
 	// then begins at this same world time, and the time stands from then on.
+	//
+	// AND ONLY A HIT WRITES IT, as only a hit is a first hit (2026-12-23).
 	const float* Engaged = EngagedBy.Find(Striker);
-	if (!Engaged || !EngagementStands(*Engaged, Striker, Now))
+	if (bAHit && (!Engaged || !EngagementStands(*Engaged, Striker, Now)))
 	{
 		EngagedBy.Add(Striker, Now);
 	}
@@ -7484,10 +7519,10 @@ bool UCataclysmAbilitySystemComponent::NoteStruckBy(
 	return bFirst;
 }
 
-bool UCataclysmAbilitySystemComponent::WasStruckBy(
+bool UCataclysmAbilitySystemComponent::WasHitBy(
 	const UAbilitySystemComponent* Striker) const
 {
-	return Striker && StruckBy.Contains(Striker);
+	return Striker && FirstStruckBy.Contains(Striker);
 }
 
 bool UCataclysmAbilitySystemComponent::WasCriticallyStruckBy(
@@ -8928,7 +8963,8 @@ void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor*
 }
 
 void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-															const FGameplayTagContainer* EventTags)
+															const FGameplayTagContainer* EventTags,
+															float PassesOnWithinCm)
 {
 	const UWorld* World = GetWorld();
 	if (!World || !Target || Share <= 0.0f)
@@ -8945,6 +8981,8 @@ void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target,
 	{
 		Echo.Tags = *EventTags;
 	}
+	Echo.PassesOnWithinCm = PassesOnWithinCm;
+	Echo.LastSeenAt = Target->GetActorLocation();
 	PendingEchoes.Add(Echo);
 }
 
@@ -8961,7 +8999,65 @@ void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, 
 		if (Running && Running->Shape() == ECataclysmSkillShape::SelfBuff && Running->Params.HitsAgainPercent > 0.0f)
 		{
 			HoldAnEchoOfThisHit(Target, HitBeingAnnouncedSent * Running->Params.HitsAgainPercent / 100.0f,
-								Running->Params.HitsAgainAfterSeconds, EventTags);
+								Running->Params.HitsAgainAfterSeconds, EventTags,
+								Running->FromWornRows(UCataclysmSelfBuffSkill::HitsAgainPassesOnWithinMetresStat) * 100.0f);
+		}
+	}
+}
+
+void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent,
+													FName Named)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Members.Num() < 2 || Seconds <= 0.0f || Percent <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	Bonds.RemoveAll([Now](const FBoundTogether& Each) { return Each.EndsAtSeconds <= Now; });
+	FBoundTogether Bond;
+	Bond.EndsAtSeconds = Now + Seconds;
+	Bond.Percent = Percent;
+	Bond.Named = Named;
+	for (AActor* Each : Members)
+	{
+		// OUT OF ANY EARLIER BOND, which goes on between those left in it.
+		for (FBoundTogether& Earlier : Bonds)
+		{
+			Earlier.Members.Remove(Each);
+		}
+		Bond.Members.Add(Each);
+	}
+	Bonds.Add(MoveTemp(Bond));
+}
+
+void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, float Damage)
+{
+	const UWorld* World = GetWorld();
+	AActor* const Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+	if (!World || !Self || !Struck || Damage <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const FBoundTogether* const Found = Bonds.FindByPredicate([Struck, Now](const FBoundTogether& Each)
+	{
+		return Each.EndsAtSeconds > Now
+			&& Each.Members.ContainsByPredicate([Struck](const TWeakObjectPtr<AActor>& Who) { return Who.Get() == Struck; });
+	});
+	if (!Found)
+	{
+		return;
+	}
+	// A COPY: a death below may set off what binds others.
+	const FBoundTogether Bond = *Found;
+	for (const TWeakObjectPtr<AActor>& Each : Bond.Members)
+	{
+		AActor* const Other = Each.Get();
+		if (Other && Other != Struck && !UCataclysmSkillEffects::IsDead(Other))
+		{
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Damage * Bond.Percent / 100.0f,
+													  FCataclysmHitDelivery::NotAHit(Bond.Named));
 		}
 	}
 }
@@ -8978,7 +9074,13 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 	TArray<FPendingEcho> Due;
 	for (int32 Index = PendingEchoes.Num() - 1; Index >= 0; --Index)
 	{
-		if (!PendingEchoes[Index].Target.IsValid() || PendingEchoes[Index].DueAtSeconds <= Now)
+		const AActor* Awaited = PendingEchoes[Index].Target.Get();
+		if (Awaited && !UCataclysmSkillEffects::IsDead(Awaited))
+		{
+			PendingEchoes[Index].LastSeenAt = Awaited->GetActorLocation();
+		}
+		// ONE THAT PASSES ON WAITS OUT ITS TIME, whether or not its first target is still there.
+		if ((!Awaited && PendingEchoes[Index].PassesOnWithinCm <= 0.0f) || PendingEchoes[Index].DueAtSeconds <= Now)
 		{
 			Due.Add(PendingEchoes[Index]);
 			PendingEchoes.RemoveAt(Index);
@@ -8987,6 +9089,13 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 	for (int32 Index = Due.Num() - 1; Index >= 0; --Index)
 	{
 		AActor* Target = Due[Index].Target.Get();
+		if (Self && Due[Index].PassesOnWithinCm > 0.0f && (!Target || UCataclysmSkillEffects::IsDead(Target)))
+		{
+			// NEAREST FIRST, as the search answers, and it answers the living.
+			const TArray<AActor*> Near = UCataclysmTargeting::FindEnemiesInSphere(
+				GetWorld(), Self, Due[Index].LastSeenAt, Due[Index].PassesOnWithinCm, /*MaxTargets=*/1);
+			Target = Near.IsEmpty() ? nullptr : Near[0];
+		}
 		if (!Self || !Target || UCataclysmSkillEffects::IsDead(Target))
 		{
 			continue;
@@ -10888,6 +10997,17 @@ void UCataclysmAbilitySystemComponent::SendBlowToDevice(ACataclysmMinion* Device
 	}
 }
 
+/**
+ * THE DELIVERY OF A BLOW A ROW DEALS IN ANSWER TO AN EVENT, with nothing else said of it. Ruled for every such blow on
+ * 2026-12-23: it does not use the wearer's first hit up, and it sets off none of the wearer's on-hit effects.
+ */
+static FCataclysmHitDelivery ARowsAnswerDelivery()
+{
+	FCataclysmHitDelivery Delivery;
+	Delivery.bIsARowsAnswerToAnEvent = true;
+	return Delivery;
+}
+
 int32 UCataclysmAbilitySystemComponent::ChainFromStruck(const FCataclysmPoolAction& Action, const AActor* Struck)
 {
 	AActor* Self = GetAvatarActor();
@@ -10910,7 +11030,7 @@ int32 UCataclysmAbilitySystemComponent::ChainFromStruck(const FCataclysmPoolActi
 		}
 		// A BLOW OF THE SHARE, MEETING THIS ENEMY'S DEFENCES as a blow does. ACT ON EVENT IS DEPTH ONE, so it raises none
 		// of this character's rows, this chain included.
-		UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Share);
+		UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Share, ARowsAnswerDelivery());
 		if (++Chained >= Wanted)
 		{
 			break;
@@ -11827,7 +11947,9 @@ void UCataclysmAbilitySystemComponent::StartWhatFollowsTheUse()
 		return ActivatableAbilities.Items.ContainsByPredicate([](const FGameplayAbilitySpec& Spec)
 		{
 			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
-			return Skill && Skill->IsActive() && Skill->ItsBodysBlowIsToCome();
+			// HELD BACK BY ITS PLAYER COUNTS AS WAITING: the blow comes when it is let go.
+			return Skill && Skill->IsActive()
+				&& (Skill->ItsBodysBlowIsToCome() || (!Skill->bFreeRepeatHasOrigin && Skill->HoldsItsBlowBack()));
 		});
 	};
 	while (!WhatFollows.IsEmpty() && !ABlowWaits())
@@ -12217,6 +12339,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		PendingOverkillExplosionSharePercent = 0.0f;
 		// AND THE TRAP KILL'S EXPLOSION, for the same reason (traps layer 4, F10 to F12).
 		PendingKillingBlowExplosionSharePercent = 0.0f;
+		PendingKillingBlowExplosionRadiusCm = 0.0f;
 		// AND THE OVERKILL EXPLOSION'S RADIUS AND THE FERRYMAN'S BURST, for the same reason (the Death trees' slice C4c1).
 		PendingOverkillExplosionRadiusCm = 0.0f;
 		PendingSlainBurstSharePercent = 0.0f;
@@ -12481,7 +12604,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					for (AActor* Other : UCataclysmTargeting::FindEnemiesInSphere(
 							 Self->GetWorld(), Self, Self->GetActorLocation(),
-							 NearbyActionRadiusCm))
+							 NearbyActionRadiusCm * FCataclysmRowAreas::OfTheSkillARowNames(this, Action.RequiredTags)))
 					{
 						UCataclysmSkillEffects::DealRemainingDamageOverTime(
 							Self, Other, Action.Percent, Action.Ailment, /*bEndEach=*/true);
@@ -12725,7 +12848,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount);
+				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount, ARowsAnswerDelivery());
 			}
 			continue;
 		}
@@ -13040,7 +13163,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 						- Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()));
 					if (Missing > 0.0f)
 					{
-						UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Missing * Action.Percent / 100.0f);
+						UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Missing * Action.Percent / 100.0f,
+																  ARowsAnswerDelivery());
 					}
 				}
 			}
@@ -13259,7 +13383,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					else if (Action.bUseHitsAllNearby)
 					{
 						// THE FURTHEST OF THE ROWS THAT PASSED, in centimetres.
-						PendingUseHitsAllCm = FMath::Max(PendingUseHitsAllCm, Action.UseHitsAllMetres * 100.0f);
+						PendingUseHitsAllCm = FMath::Max(PendingUseHitsAllCm, Action.UseHitsAllMetres * 100.0f
+							* FCataclysmRowAreas::OfTheSkillARowNames(this, Action.RequiredTags));
 					}
 					else
 					{
@@ -13379,6 +13504,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				StackedThisEvent.Add(Action.TriggerKey);
 				PendingKillingBlowExplosionSharePercent =
 					FMath::Max(PendingKillingBlowExplosionSharePercent, Action.Percent);
+				PendingKillingBlowExplosionRadiusCm = FMath::Max(PendingKillingBlowExplosionRadiusCm,
+					UCataclysmSkillEffects::KillingBlowExplosionRadiusCm
+						* FCataclysmRowAreas::OfTheSkillARowNames(this, Action.RequiredTags));
 			}
 			continue;
 		}
@@ -13633,7 +13761,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (Action.EventValue > 0.0f)
 				{
 					Rolled = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Roller, Roller->GetActorLocation(),
-																	  Action.EventValue * 100.0f);
+																	  Action.EventValue * 100.0f
+							* FCataclysmRowAreas::OfTheSkillARowNames(this, Action.RequiredTags));
 				}
 				else if (EventTarget)
 				{
@@ -15012,6 +15141,15 @@ UCataclysmAbilitySystemComponent::HexThatSplashesBurnTicks() const
 		: nullptr;
 }
 
+void UCataclysmAbilitySystemComponent::LengthenHexThatSplashesBurnTicks(const AActor* Hexer,
+																		const TArray<FGameplayTag>& Curses, float Seconds)
+{
+	if (HexThatSplashesBurnTicks() && BurnTickHex.Hexer.Get() == Hexer && Curses.Contains(BurnTickHex.HexTag))
+	{
+		BurnTickHex.UntilSeconds += Seconds;
+	}
+}
+
 int32 UCataclysmAbilitySystemComponent::AddSkillBuffStatLine(FName Stat, const FCataclysmStatModifier& Modifier)
 {
 	// REFUSED AS `AddStatModifier` REFUSES, for its reason: a buff asking for a line it may not grant is a mistake in
@@ -15182,7 +15320,7 @@ bool UCataclysmAbilitySystemComponent::ApplyStatusOf(const FCataclysmPoolAction&
  */
 static FCataclysmHitDelivery ActOnNearbyNotTheWeaponsOwnBlowDelivery()
 {
-	FCataclysmHitDelivery Delivery;
+	FCataclysmHitDelivery Delivery = ARowsAnswerDelivery();
 	Delivery.bCannotBeRetaliatedAgainst = true;
 	Delivery.bCannotCriticallyStrike = true;
 	Delivery.bCarriesNoWeaponSubType = true;
@@ -15228,6 +15366,10 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		return;
 	}
 
+	// A ROW OF ONE SKILL REACHES WITH THAT SKILL'S AREA OF EFFECT, and a line is that much wider; a row of no single skill as
+	// it is written. Ruled 2026-12-23; see `FCataclysmRowAreas`.
+	const float Area = FCataclysmRowAreas::OfTheSkillARowNames(this, Action.RequiredTags);
+
 	// A SMITE SIZED BY A HIT NEEDS A HIT THAT TOOK SOMETHING, AND REACHES ITS OWN RADIUS. The War vow options' second
 	// slice, V2b, 2026-11-25: the row's Event Value in metres, which the generator requires. A hit that took nothing
 	// from health, or a row with no radius, does nothing and searches nothing.
@@ -15252,7 +15394,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		// DELIVERED AS A SHARE OF A BLOW, so what the first hit already counted is not counted again. See
 		// `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 		const FCataclysmHitDelivery NotTheWeaponsOwnBlow = ActOnNearbyNotTheWeaponsOwnBlowDelivery();
-		for (AActor* Other : UCataclysmTargeting::FindEnemiesInLine(World, Self, Start, End, /*HalfWidthCm=*/100.0f))
+		for (AActor* Other : UCataclysmTargeting::FindEnemiesInLine(World, Self, Start, End, /*HalfWidthCm=*/100.0f * Area))
 		{
 			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, NotTheWeaponsOwnBlow);
 		}
@@ -15276,8 +15418,8 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		return;
 	}
 	const float RadiusCm = bByRecentDamage
-		? FMath::Max(Action.EventValue, UCataclysmRetaliation::RadiusMetresFor(this)) * 100.0f
-		: (bByHit || bByMaximumHealth) ? Action.EventValue * 100.0f : NearbyActionRadiusCm;
+		? FMath::Max(Action.EventValue * Area, UCataclysmRetaliation::RadiusMetresFor(this)) * 100.0f
+		: ((bByHit || bByMaximumHealth) ? Action.EventValue * 100.0f : NearbyActionRadiusCm) * Area;
 
 	// THE SEARCH THE PLAYER'S OWN NOVAS MAKE (`UCataclysmNova`): every living
 	// character with an ability system that the wearer's side counts as an
@@ -15338,7 +15480,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// is: "Smite ... a nova at 100% of weapon damage", the judgement of
 			// 2026-09-11. ACT ON EVENT IS DEPTH ONE, so these hits fire none of
 			// the wearer's own `hit_dealt` or `critical_strike` rows.
-			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent);
+			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent, FGameplayTagContainer(), ARowsAnswerDelivery());
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::SmiteByArmour)
@@ -15356,7 +15498,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 				* UCataclysmSkillEffects::KeptUnderWitheredTouch(Self);
 			if (Amount > 0.0f)
 			{
-				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount);
+				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount, ARowsAnswerDelivery());
 			}
 			continue;
 		}

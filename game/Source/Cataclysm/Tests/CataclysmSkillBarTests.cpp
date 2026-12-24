@@ -1845,7 +1845,7 @@ bool FCataclysmSkillBarClearOfTheMapTest::RunTest(const FString& Parameters)
 {
 	// THE MAP'S SQUARE, AND HOW FAR OUTSIDE IT A MARK HELD ON ITS EDGE DRAWS ITS CHEVRON: `DrawFloorMap`'s EdgeChevron
 	// puts the chevron's tip `MarkSize / 2 + EdgeChevronPxAt1080 + 2` beyond the mark, all times the display's scale,
-	// for the stairs, what holds them and Legendary drops: `UCataclysmFloorMap::EdgeMarkReachPx`. A Python check holds
+	// for the stairs, what holds them, the coffin and Legendary drops: `UCataclysmFloorMap::EdgeMarkReachPx`. A Python check holds
 	// that expression.
 	//
 	// AT EVERY SCREEN HEIGHT CHECKED AND AT INTERFACE SIZES OF 100%, 130% AND 150%, the heads-up display scaling's second

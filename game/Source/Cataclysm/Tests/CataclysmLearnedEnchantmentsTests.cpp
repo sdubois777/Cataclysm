@@ -807,10 +807,12 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	Scene.State->SetOwnLearnedEnchantments({MoreHealth, SwordSkill});
 	const TArray<FCataclysmLearnedEnchantment> List = UCataclysmForgeCraft::LearnedEnchantmentListFor(Scene.World);
 	int32 Sets = 0;
+	int32 Waiting = 0;
 	for (const FName Row : Positives->GetRowNames())
 	{
 		const FCataclysmEnchantmentRow* Found = Positives->FindRow<FCataclysmEnchantmentRow>(Row, TEXT("LE9"), false);
 		Sets += Found != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Found) > 0 ? 1 : 0;
+		Waiting += Found != nullptr && Found->WaitsForItsLook ? 1 : 0;
 	}
 	auto Find = [&List](FName Row) { return List.FindByPredicate([Row](const FCataclysmLearnedEnchantment& Line)
 		{ return Line.Positive == Row; }); };
@@ -822,9 +824,10 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	{
 		LearnedCount += Line.bLearned ? 1 : 0;
 	}
-	AddInfo(FString::Printf(TEXT("LEARNED LIST: %d rows of %d, %d sets' left out; %d learned"), List.Num(),
-							Positives->GetRowNames().Num(), Sets, LearnedCount));
-	TestEqual(TEXT("**every row but the sets'**"), List.Num(), Positives->GetRowNames().Num() - Sets);
+	AddInfo(FString::Printf(TEXT("LEARNED LIST: %d rows of %d, %d sets' and %d that wait for their look left out; %d learned"),
+							List.Num(), Positives->GetRowNames().Num(), Sets, Waiting, LearnedCount));
+	TestEqual(TEXT("**every row but the sets' and those that wait for their look**"), List.Num(),
+			  Positives->GetRowNames().Num() - Sets - Waiting);
 	// 502 SINCE DEMONIC'S SECOND DELIVERY BATCH (2026-12-18): four benefit rows, none of them a set's. It was 498.
 	// 503 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC (2026-12-18): that batch's fifth row, DEM-GAX-H-1, not a set's.
 	// 504 SINCE PALE VAULT'S FISSURE (2026-12-19): one row, DTH-SPR-M-5, not a set's. PREDICTED, not yet measured.
@@ -842,6 +845,8 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	// `apply_code_built_rows_batch13_2026_12_21`): seven rows, none of them a set's. PREDICTED, not yet measured.
 	// 585 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE (2026-12-22,
 	// `apply_code_built_rows_batch14_2026_12_22`): ten rows, none of them a set's. PREDICTED, not yet measured.
+	// STILL 585 WITH THE ENCHANTMENTS FOR SINGLE VOID SKILLS (2026-12-23, `apply_void_skill_enchantments_2026_12_23`): each
+	// waits for its look and joins this list when that is in the game (`FCataclysmEnchantmentRow::WaitsForItsLook`).
 	TestEqual(TEXT("as measured: 585"), List.Num(), 585);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the

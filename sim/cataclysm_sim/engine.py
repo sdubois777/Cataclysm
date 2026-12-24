@@ -554,18 +554,14 @@ class Simulation:
         n_mods = cfg.modifiers_per_tier * cfg.tier
         if subtype == "Sacrificial":
             n_mods *= cfg.sacrificial_modifier_multiplier
-        # A RIFT CARRIES `rift_modifiers` WHEN SET, whatever the tier: the
-        # owner, 2026-11-24, issue #51, "Rifts always have 8 dungeon modifiers.
-        # Keep it spicy". Drawn as any dungeon's are, so fewer only if the pool
-        # holds fewer, which no pool does (the smallest column is 12).
+        # A RIFT IS A SACRIFICIAL DUNGEON and so carries the double above: the
+        # owner, 2026-12-02, issue #3028. Until then it always carried eight.
         a_rift = (cfg.demonic_rifts and dtype is DungeonType.QUEST
                   and source == "Demonic")
-        if a_rift and cfg.rift_modifiers > 0:
-            n_mods = cfg.rift_modifiers
         pool = self.modifier_pool
         # A RIFT AT TIER 1 NEVER DRAWS THE DEMONIC GUIDE: the owner, 2026-11-25,
         # "Make demonic guide not spawn on the Rifts" and "at least not on t1"
-        # (`TuningConfig.rift_without_the_guide_up_to_tier`). Its eight come
+        # (`TuningConfig.rift_without_the_guide_up_to_tier`). Its two come
         # from the pool without that row; above the tier, from the whole pool.
         if a_rift and cfg.tier <= cfg.rift_without_the_guide_up_to_tier:
             pool = [row for row in pool if row[0] != DEMONIC_GUIDE]

@@ -54,14 +54,14 @@ namespace CataclysmFourthSkillEnchantmentTest
 	constexpr float Health = 100000.0f;
 	constexpr float LaneApart = 80.0f * M;
 
-	/** Sundering Arc, the War Greataxe's heavy, verbatim, and its 309%. */
+	/** Sundering Arc, the War Greataxe's heavy, verbatim, and its 306%. */
 	constexpr const TCHAR* SunderingArcCell = TEXT("Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20");
 	constexpr const TCHAR* SunderingArcTags =
 		TEXT("Item.Weapon.Greataxe, Element.War, Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.DoT.Bleed, "
 			 "Stat.Defense.Armor, Slot.Heavy");
 	constexpr const TCHAR* SunderingArcRowTags = TEXT("Item.Weapon.Greataxe, Element.War, Slot.Heavy");
 
-	/** Gut Wire, the War Dagger's heavy, verbatim, and its 288%. */
+	/** Gut Wire, the War Dagger's heavy, verbatim, and its 284%. */
 	constexpr const TCHAR* GutWireCell =
 		TEXT("PlacesTrap=1; ArmingSeconds=0; LaidAsWire=1; LaidAhead=1; TriggerRadius=1.25; Radius=1; Angle=360; "
 			 "MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2");
@@ -557,7 +557,7 @@ bool FCataclysmSunderingArcOntoOneTest::RunTest(const FString&)
 			Wear(User, {{UCataclysmStrikeSkill::StrikeOntoOneArmouredPercentPerOtherStat, 25.0f, SunderingArcRowTags}});
 		}
 		UCataclysmStrikeSkill* Arc = Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, SunderingArcCell,
-																  SunderingArcTags, TEXT("Sundering Arc"), 309.0f);
+																  SunderingArcTags, TEXT("Sundering Arc"), 306.0f);
 		if (!TestTrue(TEXT("set-up: Sundering Arc is used"), UseAfresh(User, Arc, ECataclysmAbilitySlot::Heavy)))
 		{
 			return false;
@@ -642,7 +642,7 @@ bool FCataclysmGutWireStandsForEachTest::RunTest(const FString&)
 			Wear(User, {Stands, {UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 360.0f, GutWireRowTags}});
 		}
 		UCataclysmStrikeSkill* Wire = Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, GutWireCell,
-																   GutWireTags, TEXT("Gut Wire"), 288.0f);
+																   GutWireTags, TEXT("Gut Wire"), 284.0f);
 		if (!TestTrue(TEXT("set-up: Gut Wire is used"), UseAfresh(User, Wire, ECataclysmAbilitySlot::Heavy)))
 		{
 			return false;

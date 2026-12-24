@@ -617,7 +617,8 @@ public:
 	 * Whether this character's capsule passes through every other character's, both ways, whatever its bits say: it
 	 * ignores the `ECC_Pawn` channel, which every character's capsule is. Its object type stays `ECC_Pawn`, so a target
 	 * search still finds it. Nought here; Demonic Guide's guide answers true, the owner's ruling of 2026-12-02: "It
-	 * should also be able to phase through you/minion/enemies/etc." Read by `RefreshPassThroughBody`.
+	 * should also be able to phase through you/minion/enemies/etc.", and so do Funereal Procession's bearers in their
+	 * places at the coffin. Read by `RefreshPassThroughBody`, which makes a body solid again when the answer changes.
 	 */
 	virtual bool PassesThroughEveryBody() const { return false; }
 
@@ -876,6 +877,10 @@ public:
 	 */
 	FVector FearSource = FVector::ZeroVector;
 
+	/** Whether that fear draws this character in instead, and to whom; to `FearSource` with nobody. Written with it by every fear. */
+	bool bFearDrawsIn = false;
+	TWeakObjectPtr<const AActor> FearDrawnTo;
+
 	/**
 	 * The Fervour this character holds back from its commander's pool while it
 	 * is commanded, or zero. Issues #1160 and #1934.
@@ -1000,6 +1005,9 @@ protected:
 
 	/** Whether a move, and whether a walk, passes through hostile creatures now; and the capsule told of either. */
 	bool bMovesThroughHostiles = false;
+
+	/** Whether `RefreshPassThroughBody` has made the capsule ignore every character's, so that it knows to undo it. */
+	bool bIgnoresEveryBody = false;
 	bool bWalksThroughHostiles = false;
 	void WriteMovesThroughHostiles();
 

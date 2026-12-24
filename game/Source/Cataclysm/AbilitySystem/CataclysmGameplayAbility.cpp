@@ -233,21 +233,25 @@ FString UCataclysmGameplayAbility::DisplayedDescription() const
 
 float UCataclysmGameplayAbility::GetBaseCooldown() const
 {
+	// THE MEMBER AND NOT `GetCurrentActorInfo`, which ensures on a class default object: that one has none, and keeps its
+	// slot's figure.
+	return BaseCooldownFor(CurrentActorInfo ? CurrentActorInfo->AbilitySystemComponent.Get() : nullptr);
+}
+
+float UCataclysmGameplayAbility::BaseCooldownFor(const UAbilitySystemComponent* AbilitySystem) const
+{
 	// NO COOLDOWN FOR THE ULTIMATE OF A CHARACTER HOLDING MANA WEAVER'S TEN-PIECE BONUS, ruled 2026-10-14: "Your
 	// ultimate ability no longer has a cooldown." Here, the one place the base is read, so the check, the start, the
 	// charges and the skill-used notice all agree. ABOVE THE OVERRIDE, so a skill stating a cooldown of its own has
-	// none in that slot either. The character is the one this instance was granted to: `CurrentActorInfo`, read as
-	// the member because `GetCurrentActorInfo` ensures on a class default object, which has none and keeps its
-	// slot's figure.
-	if (GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate && CurrentActorInfo
-		&& UltimateCostDoublesByARow(CurrentActorInfo->AbilitySystemComponent.Get()))
+	// none in that slot either.
+	if (UltimateCostDoublesByARow(AbilitySystem))
 	{
 		return 0.0f;
 	}
 	// A WORN ROW'S FIGURE REPLACES THE SKILL'S OWN AND THE SLOT'S: Gallows Chain's skill enchantment, DTH-WHP-S-6, ruled
 	// 2026-12-13, "but its cooldown is 4 seconds". Read here, the one place the base is read, so the check, the start,
 	// the charges and recovery all work from it. See `SkillCooldownSecondsStat`.
-	if (const float SetByARow = CooldownSetByARow(); SetByARow > 0.0f)
+	if (const float SetByARow = CooldownSetByARowOf(AbilitySystem); SetByARow > 0.0f)
 	{
 		return SetByARow;
 	}
@@ -264,10 +268,13 @@ const TCHAR* UCataclysmGameplayAbility::SkillCooldownSecondsStat = TEXT("skill_c
 float UCataclysmGameplayAbility::CooldownSetByARow() const
 {
 	// THE MEMBER AND NOT `GetCurrentActorInfo`, for the reason `GetBaseCooldown` gives: a class default object has none.
+	return CooldownSetByARowOf(CurrentActorInfo ? CurrentActorInfo->AbilitySystemComponent.Get() : nullptr);
+}
+
+float UCataclysmGameplayAbility::CooldownSetByARowOf(const UAbilitySystemComponent* AbilitySystem) const
+{
 	// ASKED ONLY WHEN SOME ROW STATES THE STAT AT ALL, since this is on the path of every press and of the skill bar.
-	const UCataclysmAbilitySystemComponent* Mine = CurrentActorInfo
-		? Cast<UCataclysmAbilitySystemComponent>(CurrentActorInfo->AbilitySystemComponent.Get())
-		: nullptr;
+	const UCataclysmAbilitySystemComponent* Mine = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
 	if (!Mine || !Mine->GetStatInputs(FName(SkillCooldownSecondsStat)))
 	{
 		return 0.0f;

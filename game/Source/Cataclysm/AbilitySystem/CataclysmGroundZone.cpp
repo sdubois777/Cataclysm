@@ -35,6 +35,7 @@
 // For walking the level's patches to answer whether a character is standing in
 // one of its own. Issue #1162.
 #include "EngineUtils.h"
+#include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
 
 ACataclysmGroundZone::ACataclysmGroundZone()
@@ -499,7 +500,38 @@ void ACataclysmGroundZone::FollowTheCreature(AActor* Creature)
 void ACataclysmGroundZone::TickOnlyWhileNeeded()
 {
 	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f
-						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f);
+						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f || AimFollowPerSecond > 0.0f);
+}
+
+void ACataclysmGroundZone::FollowTheAimAt(float CentimetresPerSecond, float WithinCm)
+{
+	AimFollowPerSecond = FMath::Max(0.0f, CentimetresPerSecond);
+	AimFollowWithinCm = FMath::Max(0.0f, WithinCm);
+	TickOnlyWhileNeeded();
+}
+
+void ACataclysmGroundZone::WidenTo(float InRadiusCm)
+{
+	if (InRadiusCm <= RadiusCm)
+	{
+		return;
+	}
+	RadiusCm = InRadiusCm;
+	// DRAWN AGAIN AT THE NEW SIZE for what is left of its life, as `TakeOverFrom` draws a merged patch.
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(GetLifeSpan());
+	MarkTheHazard();
+}
+
+void ACataclysmGroundZone::ClosesNow()
+{
+	// TAKEN OUT BEFORE IT IS CALLED, so what it does cannot make it happen a second time.
+	const TFunction<void(const FVector&)> Closing = MoveTemp(AsItEnds);
+	AsItEnds = nullptr;
+	if (Closing)
+	{
+		Closing(Centre());
+	}
 }
 
 TArray<TWeakObjectPtr<ACataclysmGroundZone>> ACataclysmGroundZone::EnemyPullZones;
@@ -544,6 +576,14 @@ bool ACataclysmGroundZone::AnotherPullIsNearer(const FVector& Point) const
 	return false;
 }
 
+TArray<AActor*> ACataclysmGroundZone::EnemiesInside(const AActor& Of) const
+{
+	return IsWedge()
+		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), &Of, GetActorLocation(), GetActorForwardVector(), RadiusCm,
+												 WedgeDegrees)
+		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), &Of, GetActorLocation(), FarEnd, RadiusCm);
+}
+
 int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 {
 	AActor* Source = GetOwner();
@@ -557,10 +597,7 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 	FVector Middle = Centre();
 	// "YOUR PULLS PUSH ENEMIES AWAY INSTEAD": Inversion turns this one round too, and drives them out of the patch.
 	const bool bAway = UCataclysmEnemyMoves::TurnsPullsRound(Source);
-	const TArray<AActor*> Inside = IsWedge()
-		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Source, GetActorLocation(), GetActorForwardVector(), RadiusCm,
-												 WedgeDegrees)
-		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm);
+	const TArray<AActor*> Inside = EnemiesInside(*Source);
 	// AND HEAVIEST BODY DRAWS THEM TO THE STRONGEST NEAR ITS CENTRE, who stays where it is while it is not alone inside.
 	const AActor* const Heaviest = bAway ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Source, Middle);
 	if (Heaviest && !(Inside.Num() == 1 && Inside[0] == Heaviest))
@@ -636,6 +673,24 @@ void ACataclysmGroundZone::FollowStep(float StepSeconds)
 	}
 
 	const AActor* Leader = GetOwner();
+
+	// TOWARD WHERE ITS OWNER AIMS, no further from the owner than the skill reaches. See `FollowTheAimAt`.
+	if (StepSeconds > 0.0f && AimFollowPerSecond > 0.0f && IsValid(Leader))
+	{
+		const APawn* Body = Cast<APawn>(Leader);
+		const ACataclysmPlayerController* Player = Body ? Cast<ACataclysmPlayerController>(Body->GetController()) : nullptr;
+		FVector Aim;
+		if (Player && Player->AimPointUnderCursor(Aim))
+		{
+			FVector FromTheOwner = Aim - Leader->GetActorLocation();
+			FromTheOwner.Z = 0.0;
+			FVector ToIt = Leader->GetActorLocation() + FromTheOwner.GetClampedToMaxSize2D(AimFollowWithinCm) - Centre();
+			ToIt.Z = 0.0;
+			MoveBy(ToIt.GetClampedToMaxSize2D(AimFollowPerSecond * StepSeconds));
+		}
+		return;
+	}
+
 	if (StepSeconds <= 0.0f || FollowsItsOwnerAtPercent <= 0.0f || !IsValid(Leader))
 	{
 		return;
@@ -1012,6 +1067,9 @@ void ACataclysmGroundZone::LifeSpanExpired()
 	// RECORDED BEFORE THE BASE DESTROYS THIS, because the base call is what
 	// reaches EndPlay, and EndPlay is where the flag is read.
 	bExpiredNaturally = true;
+
+	// AND IT CLOSES, for ground a row gives an end of its own.
+	ClosesNow();
 
 	Super::LifeSpanExpired();
 }
