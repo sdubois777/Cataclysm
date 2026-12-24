@@ -501,7 +501,7 @@ Bent = normalize(N + float3(0.25 * Shape.y * h, 0.22 * cos(A) * h, 0));
 Told = float4(See, t, h, smoothstep(0.72, 1.0, Gone));
 return To - P;
 """
-#: BLOOD FROZEN IN BLACK ICICLES hangs along a blade. `Shape.x` is how long the row is. `More` says how many have been added to the first six, when the last of
+#: BLOOD FROZEN IN ICICLES OF DIRTY PALE ICE hangs along a blade. `Shape.x` is how long the row is. `More` says how many have been added to the first six, when the last of
 #: them came, and how many hundredths of their length they all have. They grow one after another from the hand to the point, and fall together.
 ICICLES = AGE + """
 float k = floor(Piece.y), Came = k < 5.5 ? t - 0.30 - 0.09 * k : k - 5 < More.x - 0.5 ? 9 : k - 5 < More.x + 0.5 ? Now - More.y : -1;
@@ -590,6 +590,8 @@ return Skins;
 #: through toward the points.
 ICE_SKIN = DRY + """
 Cover *= Told.w > 0.5 || Of.b < Dots ? 0 : 1;
+// DIRTY PALE ICE, 55 to 65 of 100 bright: the picture lies at 50.
+Skins *= 1.4;
 Rough = 0.35;
 Glow = Skins * Lift;
 return Skins;
