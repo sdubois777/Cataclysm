@@ -1592,9 +1592,10 @@ bool FCataclysmBodiesComeApart::RunTest(const FString&)
 	}
 	const FBodiesWorld Here;
 	const FCataclysmMinionBodies::FScopedRows Scoped(Real);
-	const auto HipToThigh = [](USkeletalMeshComponent& Figure)
+	// THE TEST'S CLOCK MOVES NO ANIMATION (`RunClock` moves the time and the timers), so the seconds are given to the figure here.
+	const auto HipToThigh = [](USkeletalMeshComponent& Figure, float Seconds)
 	{
-		Figure.TickAnimation(0.0f, /*bNeedsValidRootMotion=*/false);
+		Figure.TickAnimation(Seconds, /*bNeedsValidRootMotion=*/false);
 		Figure.RefreshBoneTransforms(nullptr);
 		return FVector::Dist(Figure.GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation(),
 							 Figure.GetSocketTransform(TEXT("thigh_l"), RTS_Component).GetLocation());
@@ -1618,15 +1619,14 @@ bool FCataclysmBodiesComeApart::RunTest(const FString&)
 			return false;
 		}
 		// 10.2 CM IN THE SKELETON; 21 to 31 cm in the clips 0.3 s into the fall.
-		TestTrue(FString::Printf(TEXT("%s holds together while it stands"), Servant), HipToThigh(*Shown->GetSkeletal()) < 12.0);
+		TestTrue(FString::Printf(TEXT("%s holds together while it stands"), Servant), HipToThigh(*Shown->GetSkeletal(), 0.0f) < 12.0);
 		Stands->HandleDeath();
 		const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
 		if (!TestEqual(FString::Printf(TEXT("%s leaves its remains"), Servant), Left.Num(), 1) || !Left[0]->GetSkeletal())
 		{
 			return false;
 		}
-		Here.Run(0.3f);
-		const double Apart = HipToThigh(*Left[0]->GetSkeletal());
+		const double Apart = HipToThigh(*Left[0]->GetSkeletal(), 0.3f);
 		TestTrue(FString::Printf(TEXT("%s comes apart: the thigh is %.1f cm from the hip"), Servant, Apart), Apart > 18.0);
 		Left[0]->Destroy();
 	}
