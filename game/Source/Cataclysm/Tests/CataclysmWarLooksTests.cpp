@@ -59,7 +59,9 @@ CATACLYSM_WAR_LOOKS_TEST(FCataclysmWarLooksKindTest, "Cataclysm.WarLooks.EachSki
 	{
 		++Skills;
 		TestTrue(*FString::Printf(TEXT("%s shows models"), Skill), Look.Has(FName(Skill), {}));
-		TestTrue(*FString::Printf(TEXT("%s names their files"), Skill), Look.FilesOf(FName(Skill)).Num() >= 2);
+		// BRACED GUARD SHOWS DENTS in the shield that is held already, which is one material and no model.
+		const int32 AtLeast = FName(Skill) == FName(TEXT("War_Shield_Support")) ? 1 : 2;
+		TestTrue(*FString::Printf(TEXT("%s names their files"), Skill), Look.FilesOf(FName(Skill)).Num() >= AtLeast);
 		TestTrue(*FString::Printf(TEXT("%s has effects as well"), Skill), FCataclysmSkillVisuals::Table().ContainsByPredicate(
 			[Skill](const FCataclysmSkillVisual& Row) { return FName(Row.SkillRow) == FName(Skill); }));
 	}

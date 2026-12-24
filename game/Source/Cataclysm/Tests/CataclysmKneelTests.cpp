@@ -5,7 +5,9 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -78,7 +80,15 @@ bool FCataclysmKneelWhenTest::RunTest(const FString&)
 	TestFalse(TEXT("CONTROL: an enemy that is not stunned does not kneel"), FCataclysmKneel::Kneels(Stunned));
 	TestTrue(TEXT("set-up: the stun lands"), UCataclysmSkillEffects::ApplyStun(By, Stunned, 1.5f, 1.0f, /*bStunIsDesigned=*/true));
 	TestTrue(TEXT("a stunned enemy kneels"), FCataclysmKneel::Kneels(Stunned));
-	TestTrue(TEXT("set-up: the knockdown lands"), UCataclysmSkillEffects::ApplyKnockdown(By, Stunned, 1.5f, 1.0f, /*bKnockdownIsDesigned=*/true));
+	// THE GAME REFUSES A KNOCKDOWN WITHIN FIVE SECONDS OF A STUN (`StunImmuneTag`), so the second state is put on by its tag.
+	UAbilitySystemComponent* const Holds = UCataclysmTargeting::AbilitySystemOf(Stunned);
+	if (!TestNotNull(TEXT("set-up: the stunned one's abilities"), Holds))
+	{
+		return false;
+	}
+	Holds->AddLooseGameplayTag(UCataclysmSkillEffects::KnockedDownTag());
+	TestTrue(TEXT("set-up: it is stunned still, and knocked down"),
+			 UCataclysmSkillEffects::IsStunned(Stunned) && UCataclysmSkillEffects::IsKnockedDown(Stunned));
 	TestFalse(TEXT("knocked down as well, it lies and does not kneel"), FCataclysmKneel::Kneels(Stunned));
 
 	TestTrue(TEXT("set-up: the other stun lands"), UCataclysmSkillEffects::ApplyStun(By, Dies, 1.5f, 1.0f, /*bStunIsDesigned=*/true));
