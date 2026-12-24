@@ -153,6 +153,26 @@ public:
 														   int32 DifficultyTier);
 
 	/**
+	 * THE ONE LIST OF THE ROWS THAT DO NOTHING ON A PLACE'S FLOORS, so none of them is drawn there: a player would be shown
+	 * a rule that does not exist and be paid for it. The coordinating session, 2026-12-23. `CARVED` LEAVES OUT NONE: a
+	 * dungeon that draws one of these is made of Halls, where every row works. A carved dungeon that is NOT made of Halls
+	 * leaves out `RowsThatNeedHalls` when a rule draws a row for one floor
+	 * (`ACataclysmDungeonGameMode::DungeonIdentity`).
+	 *
+	 * LIGHTFORGED WALLS, FRAGMENTED REALITY AND SIEGE LINES need a floor in sections, SOUL CHAINS and THE LABRYNTH a second
+	 * way round, and an open place is planned with neither. SIEGE LINES WORKS ON WAR'S FIELD, where it closes ways over the
+	 * trenches. A row that gets its form on a place comes off that place's list; a new place gets its own.
+	 */
+	static const TArray<FName>& LeftOutOf(ECataclysmDungeonPlace Place);
+
+	/** The five rows that do nothing on a floor that is not Halls, unless the place gives them a form of its own. */
+	static const TArray<FName>& RowsThatNeedHalls();
+
+	/** `Pool` without the rows of `LeftOut`, the others in their order. */
+	static TArray<FCataclysmDungeonModifier> PoolWithout(const TArray<FCataclysmDungeonModifier>& Pool,
+														 const TArray<FName>& LeftOut);
+
+	/**
 	 * How many modifiers a dungeon of this tier and sub-type carries.
 	 *
 	 * @param DifficultyTier the run's tier, 1 to 8. Clamped at zero from below,

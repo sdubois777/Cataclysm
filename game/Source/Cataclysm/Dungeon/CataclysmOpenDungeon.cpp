@@ -208,6 +208,8 @@ FString FCataclysmOpenDungeon::OpenAs(UWorld* World, const TArray<FString>& Word
 				[DungeonId](const FCataclysmDungeon& Each) { return Each.DungeonId == DungeonId; }))
 		{
 			Marked->Place = Place;
+			// AND ITS MODIFIERS ARE DRAWN AGAIN, out of those that work in the place.
+			Run->GiveModifiers(*Marked);
 		}
 	}
 	const FString Refusal = FCataclysmWalkFromTheScreen::Walk(Run, Mode, DungeonId, Capital);

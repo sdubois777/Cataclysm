@@ -423,6 +423,15 @@ public:
 	 */
 	bool BuildHiddenChamber(FIntPoint Origin, int32 Side);
 
+	/**
+	 * Draws the hidden chamber, or does not; its ground carries and its walls stop either way. `BuildHiddenChamber` leaves
+	 * it undrawn on a floor with an open edge, where no rock hides it, and drawn on every other.
+	 */
+	void ShowHiddenChamber(bool bShown);
+
+	/** Whether the hidden chamber is drawn. */
+	bool HiddenChamberIsShown() const;
+
 	/** Removes the hidden chamber's blocks and forgets its cells. `Build` calls it, so a new floor begins with none. */
 	void ClearHiddenChamber();
 

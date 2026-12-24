@@ -138,6 +138,38 @@ TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::HollowPoolFor(
 	});
 }
 
+const TArray<FName>& UCataclysmDungeonModifierRules::RowsThatNeedHalls()
+{
+	static const TArray<FName> Rows = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Chaos_Fragmented_Reality")),
+										FName(TEXT("Death_Soul_Chains")), FName(TEXT("Chaos_The_Labrynth")),
+										FName(TEXT("War_Siege_Lines")) };
+	return Rows;
+}
+
+const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeonPlace Place)
+{
+	static const TArray<FName> None;
+	static const TArray<FName> Field = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Chaos_Fragmented_Reality")),
+										 FName(TEXT("Death_Soul_Chains")), FName(TEXT("Chaos_The_Labrynth")) };
+	switch (Place)
+	{
+	case ECataclysmDungeonPlace::VoidTown:
+		return RowsThatNeedHalls();
+	case ECataclysmDungeonPlace::WarField:
+		return Field;
+	case ECataclysmDungeonPlace::Carved:
+		break;
+	}
+	return None;
+}
+
+TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::PoolWithout(
+	const TArray<FCataclysmDungeonModifier>& Pool, const TArray<FName>& LeftOut)
+{
+	return Pool.FilterByPredicate(
+		[&LeftOut](const FCataclysmDungeonModifier& Row) { return !LeftOut.Contains(Row.RowKey); });
+}
+
 bool UCataclysmDungeonModifierRules::CarriesTheCorruptedStalker(int32 RunStalkerSeed, int32 WalkSeed)
 {
 	const float Pinned = CVarCorruptedStalkerRoll.GetValueOnAnyThread();

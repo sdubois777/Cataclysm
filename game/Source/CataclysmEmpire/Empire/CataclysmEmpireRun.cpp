@@ -345,6 +345,9 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 	{
 		Pool = UCataclysmDungeonModifierRules::HollowPoolFor(Pool, DifficultyTier);
 	}
+	// NOR DOES A TOWN'S OR A BATTLEFIELD'S HOLD A ROW THAT DOES NOTHING THERE, so a dungeon's `Place` is decided before this.
+	Pool = UCataclysmDungeonModifierRules::PoolWithout(
+		Pool, UCataclysmDungeonModifierRules::LeftOutOf(Dungeon.Place));
 
 	// A RIFT CARRIES WHAT ANY SACRIFICIAL DUNGEON OF THE TIER DOES, two a tier: the owner, 2026-12-02, issue #3028,
 	// "I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." Until
