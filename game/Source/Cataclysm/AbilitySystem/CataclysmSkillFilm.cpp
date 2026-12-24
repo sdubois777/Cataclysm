@@ -28,14 +28,18 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "DrawDebugHelpers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "UnrealClient.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -82,7 +86,8 @@
  * `close` GOES A NINETIETH and saves every frame, so that its film runs at a third of it.
  *
  * THE GAME'S FLOOR IS STILL BLOCKS WITHOUT A LOOK, bright grey, 2026-12-22. `-CataclysmSkillFilmFloor=` and
- * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone.
+ * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone. `-CataclysmSkillFilmSun=yaw,pitch,intensity,red,green,blue`
+ * and `-CataclysmSkillFilmSky=intensity,red,green,blue` give the level's two lights other numbers (`tools/dungeon_light.py`), also for the film alone.
  * The enemies stand still and do not die unless a scene says so, and the interface is taken away. The rest is the game: its floor, its light, its
  * camera and its own use of each skill. It has no automated test: it is a camera, and its films are its check.
  */
@@ -811,6 +816,51 @@ namespace CataclysmSkillFilm
 			if (Part)
 			{
 				Part->SetMaterial(0, Look);
+			}
+		}
+	}
+
+	/** The numbers after an option, or none. Another count than `Many` is said and not used. */
+	TArray<float> Numbers(const TCHAR* Option, int32 Many)
+	{
+		FString Said;
+		TArray<float> All;
+		if (FParse::Value(FCommandLine::Get(), Option, Said, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Parts;
+			Said.ParseIntoArray(Parts, TEXT(","));
+			for (const FString& Part : Parts)
+			{
+				All.Add(FCString::Atof(*Part));
+			}
+			if (All.Num() != Many)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: %s takes %d numbers and not %d"), Option, Many, All.Num());
+				All.Reset();
+			}
+		}
+		return All;
+	}
+
+	void LightAsAsked(UWorld& World)
+	{
+		if (const TArray<float> Sun = Numbers(TEXT("-CataclysmSkillFilmSun="), 6); !Sun.IsEmpty())
+		{
+			for (TActorIterator<ADirectionalLight> One(&World); One; ++One)
+			{
+				One->SetActorRotation(FRotator(Sun[1], Sun[0], 0.0f));
+				One->GetLightComponent()->SetIntensity(Sun[2]);
+				One->GetLightComponent()->SetLightColor(FLinearColor(Sun[3], Sun[4], Sun[5]));
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the sun is as asked"));
+			}
+		}
+		if (const TArray<float> Sky = Numbers(TEXT("-CataclysmSkillFilmSky="), 4); !Sky.IsEmpty())
+		{
+			for (TActorIterator<ASkyLight> One(&World); One; ++One)
+			{
+				One->GetLightComponent()->SetIntensity(Sky[0]);
+				One->GetLightComponent()->SetLightColor(FLinearColor(Sky[1], Sky[2], Sky[3]));
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the sky is as asked"));
 			}
 		}
 	}
@@ -1547,6 +1597,7 @@ namespace CataclysmSkillFilm
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
 		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
 		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
+		LightAsAsked(*Floor.GetWorld());
 		FString Wanted;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
 		{
