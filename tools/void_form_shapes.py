@@ -194,28 +194,31 @@ def threads() -> list[tuple[Corner, Corner, Corner]]:
 
 
 def _splinter(points: list, number: int):
-    """Broken glass: three to five uneven sides, thick on one side and thin on the other, its end broken off aslant. No two are alike."""
+    """Broken glass: three to five uneven sides, thick on one side and thin on the other, narrower toward its end, which is broken off aslant. No two are alike."""
     def lot(k):
         return math.sin(number * 12.7 + k * 5.3) * 0.5 + math.sin(number * 3.1 + k * 9.7) * 0.5
     sides = 3 + number % 3
     first = len(points)
     outline = [((1 + 0.35 * lot(side)) * math.cos((side + 0.3 * lot(side + 9)) / sides * math.tau),
                 (0.72 + 0.2 * lot(side + 20)) * math.sin((side + 0.3 * lot(side + 9)) / sides * math.tau)) for side in range(sides)]
-    rings = ((-9.0, 0.7), (2.0, 1.0), (14.0 + 3 * lot(31), 1.04), (25.0, 0.82))
+    rings = ((-9.0, 0.7), (2.0, 1.0), (13.0 + 3 * lot(31), 0.88), (25.0, 0.5))
     for ring, (x, wide) in enumerate(rings):
         for side in range(sides + 1):
             y, z = outline[side % sides]
             # EACH EDGE RUNS A LITTLE ITS OWN WAY, and the last ring is the broken end.
             on = side % sides
-            x_here = x + (7.0 * lot(on + 40) if ring == 3 else 2.0 * lot(on + ring * 7) if ring else 0.0)
+            x_here = x + (8.0 * lot(on + 40) if ring == 3 else 2.0 * lot(on + ring * 7) if ring else 0.0)
             points.append(((x_here, 4.2 * wide * (y + 0.18 * lot(on + ring * 5)), 4.2 * wide * (z + 0.12 * lot(on + ring * 3))),
                            (number + WITHIN * side / sides, (x_here + 9) / 43)))
     faces = _grid(points, len(rings) - 1, sides, first)
-    for ring, x, up in ((3, 26.5, True), (0, -9.0, False)):
+    for ring, x, up in ((3, 1.0, True), (0, -9.0, False)):
         tip = len(points)
         at = first + ring * (sides + 1)
-        y, z = outline[number % sides]
-        points.append(((x, 4.2 * 0.3 * y if up else 0.0, 4.2 * 0.3 * z if up else 0.0), (number + WITHIN / 2, 1.0 if up else 0.0)))
+        if up:
+            # A LITTLE OVER THE MIDDLE OF THE SLANT, or the break folds back into the piece.
+            middle = [sum(points[at + side][0][axis] for side in range(sides)) / sides for axis in range(3)]
+            x += middle[0]
+        points.append(((x, middle[1] if up else 0.0, middle[2] if up else 0.0), (number + WITHIN / 2, 1.0 if up else 0.0)))
         order = [(at + side, at + side + 1, tip) if up else (at + side + 1, at + side, tip) for side in range(sides)]
         # A SHARE OF ITS OWN SIDE FOR EACH, so that its edges are found there too.
         faces += [tuple((points[i][0], (number + WITHIN * (side + (0.5 if i == tip else i - at - side)) / sides, points[i][1][1]), i) for i in face)

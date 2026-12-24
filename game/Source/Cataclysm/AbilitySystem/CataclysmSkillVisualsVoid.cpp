@@ -143,7 +143,9 @@ namespace CataclysmSkillVisualsVoidFile
 		const bool bLeft = FMath::RandBool();
 		const TCHAR* const Thigh = bLeft ? TEXT("thigh_l") : TEXT("thigh_r");
 		const TCHAR* const Shin = bLeft ? TEXT("calf_l") : TEXT("calf_r");
-		const USkeletalMeshComponent* Mesh = BodyWith(Held, {Thigh, Shin});
+		const TCHAR* const Hips = TEXT("pelvis");
+		const USkeletalMeshComponent* Mesh = BodyWith(Held, {Thigh, Shin, Hips});
+		const double Floor = Held->GetActorLocation().Z - 0.5 * HeightOf(Held);
 		const double Begins = FMath::FRand() * 360.0;
 		// BOTH ON THE ACTOR AND NOT ON ITS MESH, until the drawn body's slide has landed (`FCataclysmBodySlide`): the bones only say where a leg is.
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
@@ -160,7 +162,14 @@ namespace CataclysmSkillVisualsVoidFile
 			{
 				// A LITTLE OVER THE KNEE.
 				Middle = FMath::Lerp(Mesh->GetSocketLocation(Shin), Mesh->GetSocketLocation(Thigh), 0.3);
-				High = FMath::Clamp(Middle.Z - (Held->GetActorLocation().Z - 0.5 * HeightOf(Held)), 20.0, 0.38 * HeightOf(Held));
+				High = FMath::Clamp(Middle.Z - Floor, 20.0, 0.38 * HeightOf(Held));
+			}
+			else if (Mesh)
+			{
+				// ROUND THE HIPS THEMSELVES: a body leans, and round the middle of the shape it collides with the loop hung before it in the air
+				// (2026-12-24).
+				Middle = Mesh->GetSocketLocation(Hips);
+				High = FMath::Clamp(Middle.Z - Floor, 0.38 * HeightOf(Held), 0.49 * HeightOf(Held));
 			}
 			// A BODY IS THINNER than the shape it collides with, and a leg thinner still.
 			const float Thick = static_cast<float>(Round * (bLeg ? 0.22 : 0.42));

@@ -100,13 +100,13 @@ def wait_until_nobody_plays() -> None:
     print(f"{time.strftime('%H:%M:%S')} nobody plays: the pictures begin", flush=True)
 
 
-def play(name: str, root: pathlib.Path, folder: pathlib.Path) -> str:
+def play(name: str, root: pathlib.Path, folder: pathlib.Path, switched: str = "") -> str:
     log = folder / "looks.log"
     wait_until_nobody_plays()
     # WITHOUT A WINDOW, so that nothing comes up in front of whoever sits at this machine.
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -FixedSeed -LiveCoding=false "-abslog={log}" '
+        f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0{"," + switched if switched else ""} -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmModelLooks={folder.as_posix()}" -CataclysmLooksOf={name}')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
@@ -208,7 +208,7 @@ def read(name: str, folder: pathlib.Path) -> int:
     return whole
 
 
-def run(name: str, root: pathlib.Path, folder: pathlib.Path) -> int:
+def run(name: str, root: pathlib.Path, folder: pathlib.Path, switched: str = "") -> int:
     if not outside_the_repository(folder):
         print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
         return 2
@@ -216,7 +216,7 @@ def run(name: str, root: pathlib.Path, folder: pathlib.Path) -> int:
     if any(folder.iterdir()):
         print(f"{folder} is not empty; a run needs a folder of its own")
         return 2
-    log = play(name, root, folder)
+    log = play(name, root, folder, switched)
     for line in re.findall(rf"(?:Error: |Warning: )(.*(?:MODEL LOOKS|M_{name}|SM_{name}).*)", log):
         print(line)
     return 0 if "MODEL LOOKS: done" in log and read(name, folder) == len(KINDS[name].floors) else 1
@@ -229,13 +229,14 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("name", choices=KINDS)
     one.add_argument("root", type=pathlib.Path)
     one.add_argument("folder", type=pathlib.Path)
+    one.add_argument("--switched", default="", help="console variables for this run only, as r.MotionBlurQuality=0,r.Other=1")
     again = what.add_parser("read")
     again.add_argument("name", choices=KINDS)
     again.add_argument("folder", type=pathlib.Path)
     asked = parser.parse_args(argv)
     if asked.what == "read":
         return 0 if read(asked.name, asked.folder) == len(KINDS[asked.name].floors) else 1
-    return run(asked.name, asked.root.resolve(), asked.folder.resolve())
+    return run(asked.name, asked.root.resolve(), asked.folder.resolve(), asked.switched)
 
 
 if __name__ == "__main__":

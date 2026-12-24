@@ -119,7 +119,9 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksGripTest, "Cataclysm.VoidLooks.TwoU
 			continue;
 		}
 		TestTrue(*FString::Printf(TEXT("%s: NO TWO ALIKE"), Row->SkillRow), Said[0].LengthCm > Said[1].LengthCm * 1.2f && Said[0].SizeCm > Said[1].SizeCm * 1.2f);
-		TestTrue(*FString::Printf(TEXT("%s: the thick one lies round its middle"), Row->SkillRow), Said[0].Toward.Equals(Enemy->GetActorLocation(), 0.1));
+		const bool bHasHips = Enemy->GetMesh()->GetBoneIndex(TEXT("pelvis")) != INDEX_NONE && Enemy->GetMesh()->GetBoneIndex(TEXT("calf_l")) != INDEX_NONE;
+		const FVector Hips = bHasHips ? Enemy->GetMesh()->GetSocketLocation(TEXT("pelvis")) : Enemy->GetActorLocation();
+		TestTrue(*FString::Printf(TEXT("%s: the thick one lies round its hips"), Row->SkillRow), Said[0].Toward.Equals(Hips, 0.1));
 		if (Enemy->GetMesh()->GetBoneIndex(TEXT("calf_l")) != INDEX_NONE)
 		{
 			const auto Knee = [&](const TCHAR* Bone) { return FVector::Dist2D(Said[1].Toward, Enemy->GetMesh()->GetSocketLocation(Bone)); };

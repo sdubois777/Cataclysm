@@ -186,6 +186,20 @@ def test_the_slimes_folds_are_laid_on_from_two_sides():
     assert '"Own": carried(g, g.node(unreal.MaterialExpressionPreSkinnedNormal))' in SCRIPT
 
 
+def test_the_engine_is_told_of_no_faster_movement_than_it_can_blur_cleanly():
+    """The engine blurs with one lot for each pixel: a strand of three pixels was left as loose grains (2026-12-24). What moves slowly is told
+    exactly, so BOTH places come from the same text, one frame apart."""
+    assert float(re.search(r"^MOST_TOLD = ([\d.]+)$", SCRIPT, re.MULTILINE)[1]) <= 150
+    assert '"Here": moved(g.add(now, frame)), "Before": before' in SCRIPT and "return Here + Way * min(1, Most * Frame" in SCRIPT
+    # EVERY FORM goes that way: nothing else is handed to `ended` as its offset.
+    assert len(re.findall(r'told_of\(g, has\["Now"\]', SCRIPT)) == 2
+    assert re.findall(r"return ended\(made, g, (\w+)", SCRIPT) == ["told_of"] and re.findall(r"skin = ended\(made, g, (\w+)", SCRIPT) == ["offset"]
+
+
+def test_splinters_break_out_of_the_body():
+    assert "* Big * (Crater ? 1 : In) - (Crater ? 0 : 6 * (1 - In))" in SCRIPT
+
+
 def test_the_game_and_the_material_mean_the_same_bundle_of_shards():
     assert "Piece.Bend = static_cast<float>(Ask.OnlyBundle);" in PLACED and "Bundle.OnlyBundle = Index + 1;" in ROWS
     assert "abs(Shape.z - 1 - Bundle) > 0.5 ? 0 : 1" in SCRIPT

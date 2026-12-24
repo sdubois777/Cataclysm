@@ -283,7 +283,7 @@ if (!Crater)
     Beside = Rolled;
 }
 float Long = Crater ? 1 : Nth < 0.5 ? 1.25 + 0.4 * Lot.z : 0.5 + 0.45 * Lot.z, Wide = Crater ? 0.95 : Nth < 0.5 ? 1.75 + 0.4 * Lot.y : 1.15 + 0.5 * Lot.y;
-float3 To = Root + D * ((P.x * Long + (Crater ? 2.5 : 0)) * Big + (Crater ? 0 : 110 * (1 - In))) + (Beside * P.y + Above * P.z) * Wide * Big;
+float3 To = Root + D * ((P.x * Long + (Crater ? 2.5 : 0)) * Big * (Crater ? 1 : In) - (Crater ? 0 : 6 * (1 - In))) + (Beside * P.y + Above * P.z) * Wide * Big;
 // A LENGTH THAT IS STRETCHED turns its faces outward.
 Bent = normalize(D * N.x / Long + (Beside * N.y + Above * N.z) / Wide);
 On = float2((UV.x - k) / 0.96, UV.y);
@@ -453,7 +453,7 @@ return float3(0.006, 0.005, 0.007);
 #: there is lies in the crater the pieces stand in.
 SHARD_SKIN = WET + """
 bool Crater = Told.z > 8.5;
-Skin = normalize(lerp(Nn, Skin, Crater ? 0.7 : 0.06));
+Skin = normalize(lerp(Nn, Skin, Crater ? 0.7 : 0.16));
 if (Crater)
 {
     // TORN AND BLACK, and light only down in the crack.
@@ -464,11 +464,11 @@ if (Crater)
 }
 float Sides = 3 + fmod(Told.z, 3), Way = On.x * Sides, Face = floor(Way + 0.001), Beside = abs(frac(Way) - 0.5) * 2;
 float Own = frac(sin(Face * 12.9 + Told.z * 78.2) * 437.5453);
-Rough = 0.22;
-Spec = 0.35;
+Rough = 0.34;
+Spec = 0.2;
 float Light = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
-float Edges = smoothstep(1 - min((abs(DDX(Way)) + abs(DDY(Way))) * 1.6 + 0.04, 0.24), 1.0, Beside) * smoothstep(0.52, 0.66, HIGH(float2(Told.z * 0.13 + Face * 0.31, On.y * 0.7)) / 1.5 + 0.12);
-Glow = float3(0.80, 0.84, 0.95) * (0.45 * pow(Light, 24) + 0.03 * pow(Light, 3) + 0.012 * Own + 0.62 * Edges) * Sheen;
+float Edges = smoothstep(1 - min((abs(DDX(Way)) + abs(DDY(Way))) * 1.6 + 0.04, 0.24), 1.0, Beside) * smoothstep(0.60, 0.76, HIGH(float2(Told.z * 0.13 + Face * 0.31, On.y * 0.7)) / 1.5 + 0.12);
+Glow = float3(0.80, 0.84, 0.95) * (0.13 * pow(Light, 24) + 0.03 * pow(Light, 3) + 0.012 * Own + 0.40 * Edges) * Sheen;
 return float3(0.004, 0.004, 0.006) + 0.004 * Own;
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False),
@@ -508,14 +508,16 @@ float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleG
 Skins *= lerp(0.35, 1, smoothstep(0.12, 0.4, max(Skins.r, max(Skins.g, Skins.b))));
 // DARKER THE DEEPER it lies in a fold or a throat, as the model's own colour says.
 Skins *= 1 - 0.9 * saturate(Fold);
-float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
+// SHUT, ITS SKIN IS DRAWN LONG over the front, and the folds of its picture became pale stripes in the sun (2026-12-24): flatter then, and duller.
+float Wide = saturate(Open * 1.6);
+float2 Bump = (Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1) * lerp(0.45, 1, Wide);
 // THE PICTURE'S DIRECTIONS FROM THE SCREEN, because the corners have moved and the model's own no longer fit.
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), A = cross(Py, Nn), B = cross(Nn, Px);
 float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
 float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
 Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
-Rough = Of.r;
-Spec = 0.6;
+Rough = lerp(max(Of.r, 0.42), Of.r, Wide);
+Spec = lerp(0.3, 0.6, Wide);
 float Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
 float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough);
 Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * Of.g
@@ -612,6 +614,24 @@ def begun(name: str, both_sides: bool):
 LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE), ("Spec", ONE))
 
 
+#: THE ENGINE BLURS WHAT MOVES FAST with one lot for each pixel, and a strand of three pixels that moves by thirty was left as loose grains (seen on
+#: 2026-12-24 in `void-looks-6`). So it is told of at most this much, in cm a second. What moves slower is told exactly, or its picture would smear.
+MOST_TOLD = 120.0
+TOLD_OF = """
+float3 Way = Before - Here;
+return Here + Way * min(1, Most * Frame / max(length(Way), 0.001));
+"""
+
+
+def told_of(g, now, moved):
+    """`moved` works out how far the corners are moved at a time. In the frame before, `now` is that frame's time and one frame later is this one's."""
+    before, frame = moved(now), g.node(unreal.MaterialExpressionDeltaTime)
+    made = g.node(unreal.MaterialExpressionPreviousFrameSwitch)
+    g.wire(before, made, "Current Frame")
+    g.wire(code(g, TOLD_OF, {"Here": moved(g.add(now, frame)), "Before": before, "Frame": frame, "Most": g.number(MOST_TOLD)}, THREE), made, "Previous Frame")
+    return made
+
+
 def ended(made, g, offset, look):
     g.out(turned(g, offset, True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
@@ -648,7 +668,7 @@ def brought(name: str, word: str, words: str | None):
     return shape, [unreal.EditorAssetLibrary.load_asset(path) for path in found[1:]], text.read_text(encoding="utf-8") if words else ""
 
 
-def dressed(shape, made, g, has, facing, told, pictures, offset) -> bool:
+def dressed(shape, made, g, has, facing, timed, pictures, offset) -> bool:
     """The skin of every model made in Blender, all from the one set of pictures."""
     colour, normals, mask = pictures
     # WITHOUT COLOURS OF ITS OWN every corner reads as white, which would mean the deepest fold everywhere.
@@ -658,7 +678,7 @@ def dressed(shape, made, g, has, facing, told, pictures, offset) -> bool:
     if not coloured:
         unreal.log(f"{shape.get_name()} HAS NO COLOURS AT ITS CORNERS, so its folds are not darker")
     look = code(g, FLESH_SKIN, {"N": carried(g, turned(g, facing, True)), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
-                                "Told": carried(g, told), "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"],
+                                "Told": carried(g, (timed, "Told")), "Open": carried(g, (timed, "return")), "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"],
                                 "Where": has["Where"], "Fold": (g.node(unreal.MaterialExpressionVertexColor), "B") if coloured else g.number(0.0),
                                 "Colour": picture(g, colour, "COLOR"), "Normals": picture(g, normals, "NORMAL"),
                                 "Mask": picture(g, mask, "MASKS")}, THREE, LOOKS)
@@ -680,16 +700,20 @@ def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: d
     def row(at):
         return g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=at)
 
-    told = {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}
+    told = {key: has[key] for key in ("When", "See", "BornAt", "ClosesAt")}
     if "Shut" in timing:
         told["Shut"] = code(g, "return Shape.z;", {"Shape": has["Shape"]}, ONE)
-    timed = code(g, timing, told, ONE, (("Told", FOUR), *extra))
-    opened = code(g, text, {"P": has["P"], "N": has["N"], **{key: row(at) for key, at in rows.items()}, "Open": (timed, "return"),
-                            **{key: (timed, key) for key, _ in extra}}, THREE, (("Facing", THREE),))
-    # THE ONLY OUTPUT OF A NODE HAS NO NAME; beside others it is called "return".
-    offset = code(g, GROWN[name], {"P": has["P"], "Moved": (opened, "return"), "Told": (timed, "Told"), "Shape": has["Shape"],
-                                   "Feel": row(feelers), "Now": has["Now"]}, THREE)
-    return dressed(shape, made, g, has, (opened, "Facing"), (timed, "Told"), pictures, offset)
+
+    def moved(now):
+        timed = code(g, timing, told | {"Now": now}, ONE, (("Told", FOUR), *extra))
+        opened = code(g, text, {"P": has["P"], "N": has["N"], **{key: row(at) for key, at in rows.items()}, "Open": (timed, "return"),
+                                **{key: (timed, key) for key, _ in extra}}, THREE, (("Facing", THREE),))
+        # THE ONLY OUTPUT OF A NODE HAS NO NAME; beside others it is called "return".
+        return timed, opened, code(g, GROWN[name], {"P": has["P"], "Moved": (opened, "return"), "Told": (timed, "Told"), "Shape": has["Shape"],
+                                                    "Feel": row(feelers), "Now": now}, THREE)
+
+    timed, opened, _ = moved(has["Now"])
+    return dressed(shape, made, g, has, (opened, "Facing"), timed, pictures, told_of(g, has["Now"], lambda now: moved(now)[2]))
 
 
 def material(name: str, moves: str, skin: str, both_sides: bool, noise):
@@ -701,13 +725,17 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
         g.wire(up, its_own["Up"], "")
     else:
         its_own = {}
-    its = code(g, moves, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), **its_own,
-                          **{key: has[key] for key in ("P", "N", "When", "Shape", "See", "Now", "BornAt", "ClosesAt")}}, THREE,
-               (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
+
+    def moved(now):
+        return code(g, moves, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), **its_own, "Now": now,
+                               **{key: has[key] for key in ("P", "N", "When", "Shape", "See", "BornAt", "ClosesAt")}}, THREE,
+                    (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
+
+    its = moved(has["Now"])
     look = code(g, skin, {"N": carried(g, turned(g, (its, "Bent"), True)), "On": carried(g, (its, "On")), "Told": carried(g, (its, "Told")),
                           **{key: has[key] for key in ("V", "Now", "Violet", "Sheen", "Edge", "Where")},
                           "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
-    return ended(made, g, (its, "return"), look)
+    return ended(made, g, told_of(g, has["Now"], lambda now: (moved(now), "return")), look)
 
 
 def coat(noise) -> None:
