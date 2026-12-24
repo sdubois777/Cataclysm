@@ -333,7 +333,7 @@ namespace CataclysmBodyShots
 				{TEXT("cost_mages"), {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D::ZeroVector}}, 800.0f, false, /*bCost=*/true},
 				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
 				{.Name = TEXT("room_dark"), .Stands = Five, .Stone = EStone::DarkStone},
-				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
+				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::NewLight},
 				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				// THE MAGE ALONE, against an Imp that only stands. He throws from 9 m, so one farther away makes him walk first, and he comes toward
@@ -345,7 +345,9 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("mage_3m"), .Stands = {{EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(280, -300)}}, .bFilm = true, .bFight = true,
 				 .Stone = EStone::NewLight, .Casts = {{0.5f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(280, -300)}}, .bOneAlone = true,
 				 .Seconds = 6.0f, .EndsAt = 5.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(-330, -260), 0.0f}}},
-				// THE BARROW GUARD so near: he comes out of the ground, takes two steps and strikes.
+				// THE BARROW GUARD, as the game shows him and from near: he comes out of the ground, takes two steps and strikes.
+				{.Name = TEXT("guard"), .Stands = {Servants[0]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight, .Casts = {GuardRises}, .bOneAlone = true,
+				 .Seconds = 7.0f, .EndsAt = 6.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -300), 0.0f}}},
 				{.Name = TEXT("guard_3m"), .Stands = {Servants[0]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight, .Casts = {GuardRises}, .bOneAlone = true,
 				 .Seconds = 7.0f, .EndsAt = 6.0f, .NearCm = 300.0f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -300), 0.0f}}},
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
