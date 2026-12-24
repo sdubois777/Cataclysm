@@ -14,6 +14,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/MeshComponent.h"
 #include "Containers/Ticker.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -47,7 +50,8 @@
  *
  * `-CataclysmEnemyFilmScenes=soulfire,cost` films only those. A scene whose name ends in `_near` has the camera as near as the wheel brings
  * it and saves every frame of a ninetieth of a second, so its film runs at a third of the speed. `-CataclysmEnemyFilmGround=14110F` paints
- * the ground in the game's own stone in that colour: no ordinary floor is dark yet.
+ * the ground in the game's own stone in that colour: no ordinary floor is dark yet. Started on `L_Dungeon` instead of the test map, it
+ * films in the widest place of a dungeon floor, always the same one.
  *
  * `cost` SAVES NO PICTURE. It writes what a frame costs while ten attack, in turn with their own effects, with those not drawn, and as every
  * attack looked before. It has no automated test: it is a camera, and its films are its check.
@@ -314,6 +318,33 @@ namespace CataclysmEnemyFilm
 		GEngine->Exec(Run.World.Get(), TEXT("stat unit"));
 	}
 
+	/** The floor cell with the most open floor round it, or the entrance. */
+	FVector OpenGround(const ACataclysmDungeonFloor& Floor)
+	{
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		FVector Best = Floor.EntranceWorld();
+		int32 Most = -1;
+		for (int32 Index = 0; Index < Plan.Width * Plan.Height; ++Index)
+		{
+			const FVector Here = Floor.WorldOfCell(Plan.CellAt(Index));
+			int32 Open = Plan.IsFloor(Plan.CellAt(Index)) ? 0 : -1000;
+			for (int32 X = -500; X <= 500; X += 100)
+			{
+				for (int32 Y = -800; Y <= 800; Y += 100)
+				{
+					Open += Plan.IsFloor(Floor.CellOfWorld(Here + FVector(X, Y, 0.0))) ? 1 : 0;
+				}
+			}
+			if (Open > Most)
+			{
+				Most = Open;
+				Best = Here;
+			}
+		}
+		UE_LOG(LogCataclysm, Display, TEXT("ENEMY FILM: %d of 187 places round the middle of the dungeon's widest place are open floor"), Most);
+		return Best;
+	}
+
 	bool Begin(FRun& Run)
 	{
 		for (const FWorldContext& Context : GEngine->GetWorldContexts())
@@ -322,9 +353,17 @@ namespace CataclysmEnemyFilm
 			const APlayerController* const Controller = World && World->HasBegunPlay() ? World->GetFirstPlayerController() : nullptr;
 			if (ACataclysmPlayerCharacter* const Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr)
 			{
+				const bool bInADungeon = World->GetMapName().EndsWith(TEXT("L_Dungeon"));
+				const ACataclysmDungeonGameMode* const GameMode = World->GetAuthGameMode<ACataclysmDungeonGameMode>();
+				if (bInADungeon && !(GameMode && GameMode->CurrentFloor && GameMode->CurrentFloor->IsBuilt()))
+				{
+					return false;
+				}
 				Run.World = World;
 				Run.Player = Player;
-				Run.Middle = Player->GetActorLocation();
+				Run.Middle = bInADungeon
+					? OpenGround(*GameMode->CurrentFloor) + FVector(0.0, 0.0, Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0)
+					: Player->GetActorLocation();
 				PaintTheGround(*World);
 				return true;
 			}
@@ -434,6 +473,10 @@ namespace CataclysmEnemyFilm
 			Quit(false, TEXT("it needs -UserDir= naming a folder of its own; tools/enemy_film.py passes it"));
 			return;
 		}
+		// THE DUNGEON FLOOR THE PLAYER'S SKILLS ARE FILMED ON, so the two films can be laid side by side.
+		Set(TEXT("Cataclysm.DungeonSeed"), TEXT("547"));
+		Set(TEXT("Cataclysm.DungeonFloor"), TEXT("1"));
+		Set(TEXT("Cataclysm.DungeonLayout"), TEXT("0"));
 		Set(TEXT("t.MaxFPS"), TEXT("0"));
 		Set(TEXT("r.VSync"), TEXT("0"));
 		FApp::SetFixedDeltaTime(1.0 / 60.0);
