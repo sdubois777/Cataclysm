@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import skillpic_scenes as s
 import skillpic_shapes as shapes
-from field import _rotation, noise, ridges, spline, tube_mesh
+from field import Ball, Field, _rotation, noise, ridges, spline, tube_mesh
 from skillpic_demonic import BLOOD_RED, arc, drops, frame, imp, kit, light, only_near, person, stone_floor
 
 
@@ -157,11 +157,10 @@ def basic_greatsword():
     a = np.radians(-62)
     way = np.array((np.cos(a), -0.12, np.sin(a)))
     middle = np.array((-21.0, 0, 13.0))
-    blade(shapes.greatsword(), frame(way, (np.sin(a), 0.30, -np.cos(a))), middle, 0.60, bright=2.5)
-    for reach, thick, much in ((71, 1.0, 0.75), (68.6, 0.6, 0.35)):
-        arc(middle + (0, 3, 0), reach, 128, -60, (0.05, thick), line=much, back=0.12)
-    s.lights((0, 0, 0), 80, 0.35, key=1.5)
-    s.straight_view(126, (8, 0, 14))
+    blade(shapes.greatsword(), frame(way, (np.sin(a), 0.30, -np.cos(a))), middle, 0.61, bright=3.2)
+    arc(middle + (0, 3, 0), 72, 128, -60, (0.03, 0.62), line=0.75, back=0.10)
+    s.lights((0, 0, 0), 80, 0.35, key=1.9)
+    s.straight_view(112, (6, 0, 3))
 
 
 # the spear ------------------------------------------------------------------------------------------------------------------------------------
@@ -356,10 +355,11 @@ def summon_imp():
 
 def basic_staff():
     """A slow round ball of dark red fire that leaves the head of the staff, smoke behind it."""
-    rng = np.random.default_rng(6)
     middle = np.array((13.0, 0, 8.0))
-    corners, faces = s.rock(rng, 12.5, (1, 1, 1), 1.6)
-    corners = corners + middle
+    f = Field((-15, -15, -15), (15, 15, 15), 0.45)
+    f.add(Ball((0, 0, 0), 12.0), 0.1)
+    corners, faces = kit.quads_of(f)
+    corners = shapes.roughened(corners, corners / np.linalg.norm(corners, axis=1, keepdims=True), 7, 1.1, 2) + middle
     ball = kit.new_mesh("ball", corners, faces)
     ball.data.materials.append(s.charred(6.5, 7, 0.16, (0.030, 0.010, 0.007), (0.10, 0.03, 0.02), None, 0.7))
     s.known_there(ball, fuel_back=np.ones(len(corners)), fuel_front=np.full(len(corners), 0.75))
@@ -407,13 +407,15 @@ def quench():
     way /= np.linalg.norm(way)
     place = np.array((-50.0, -6, -17))
     blade(shapes.sword(), frame(way, (0.05, 0.60, 0.80)), place, 1.0, bright=2.5, glow=lambda c: np.clip((c[:, 2] - 12) / 40, 0, 1) * blade_edge(c, SWORD_AT, SWORD_WIDE, 1.6) * 0.9)
-    for k in range(9):
-        # EACH FLAME is broad at the enemy and ends as a thread in the steel, all of them bent the same way.
-        goal = place + way * (24 + 7.4 * k) + (0, 5, 1)
-        start = np.array((-6 + 6.2 * k, 9, 34 + 5 * np.sin(2.1 * k)))
+    rng = np.random.default_rng(6)
+    for k in range(46):
+        # MANY THIN THREADS of unequal length, all bent the same way: they lie close where the steel drinks them and loose above.
+        share = rng.uniform(0, 1)
+        goal = place + way * (24 + 60 * share) + (0, 5, 1)
+        start = np.array((-14 + 58 * share + rng.normal(0, 7), 9, rng.uniform(8, 40)))
         t = np.linspace(0, 1, 40)[:, None]
-        p = start + (goal - start) * t + np.array((13, 0, 0)) * np.sin(np.pi * t) * (1 - 0.4 * t)
-        s.fuel_tube(p, np.interp(t[:, 0], (0, 0.25, 0.7, 1), (0.6, 3.1, 1.2, 0.25)), back=0.75, line=0.06)
+        p = start + (goal - start) * t + np.array((12, 0, 0)) * np.sin(np.pi * t) * (1 - 0.4 * t) + 1.6 * np.sin(9 * t + k) * (1 - t) * np.array((1, 0, 0.3))
+        s.fuel_tube(p, rng.uniform(0.35, 1.0) * np.interp(t[:, 0], (0, 0.3, 0.8, 1), (0.1, 1.0, 0.8, 0.4)), back=rng.uniform(0.45, 1.0), line=0.05)
     s.lights((0, 0, 0), 65, 0.5, key=1.5)
     s.straight_view(92, (-2, 0, 0))
 
@@ -485,12 +487,12 @@ def basic_sword():
     a = np.radians(-38)
     middle = np.array((-14.0, 14, 0))
     way = np.array((np.cos(a), np.sin(a), 0.0))
-    blade(shapes.sword(), frame(way, (0.25, -0.30, 0.95)), middle - way * 8, 0.86, bright=2.7)
-    for reach, thick, much in ((70, 1.25, 0.85), (66, 0.7, 0.45)):
+    blade(shapes.sword(), frame(way, (0.25, -0.30, 0.95)), middle - way * 12, 1.0, bright=3.2)
+    for reach, thick, much in ((79, 0.95, 0.85), (75.5, 0.5, 0.45)):
         b = np.radians(np.linspace(-215, -40, 90))
         s.fuel_tube(middle + np.stack((reach * np.cos(b), reach * np.sin(b), 0 * b + 1), 1), thick * np.linspace(0.1, 1, 90), line=much, back=0.25)
     s.lights((0, 0, 0), 70, 0.35, key=1.5)
-    s.straight_view(128, (-2, -12, 0), 33)
+    s.straight_view(112, (6, -20, 0), 40)
 
 
 PICTURES = {k.__name__: k for k in (unbroken, backswing, the_whole_weight, inexorable, buried_fire, impale, nail_down, skewer, held_fast, thicket, quarry, compel, subjugate, vesselstep, summon_imp,
