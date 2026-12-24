@@ -537,7 +537,13 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartTwoPosesTest,
 }
 #endif // WITH_EDITOR
 
-/** No character has a body part in the physics scene: neither a creature nor a minion nor the player. That is the saving. */
+/**
+ * No character has a body part in the physics scene: neither a creature nor a minion nor the player. That is the saving.
+ *
+ * IN A WORLD LIKE THE GAME'S. `UWorld::CreateWorld` switches `bEnableTraceCollision` on, which gives a body to everything
+ * set to no collision, so that the editor can point at it. The game's worlds have it off, and the packaged game has not got
+ * it at all. Until 2026-12-23 this test left it on and found 22 parts of each model.
+ */
 CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartNotInTheSceneTest,
 	"Cataclysm.BodyParts.NoCharacterHasABodyPartInThePhysicsScene")
 {
@@ -549,30 +555,40 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartNotInTheSceneTest,
 		return false;
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+#if WITH_EDITOR
+	World->bEnableTraceCollision = false;
+#endif
 
 	const FDressed Dressed(World);
 	if (!Dressed.IsReady(*this))
 	{
 		return false;
 	}
-	const ACataclysmMinion* Minion = World->SpawnActor<ACataclysmMinion>(FVector(5000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	ACataclysmMinion* Minion = World->SpawnActor<ACataclysmMinion>(FVector(5000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
 	const ACataclysmPlayerCharacter* Player =
 		World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0f, 5000.0f, 0.0f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("set-up: a minion"), Minion) || !TestNotNull(TEXT("set-up: a player"), Player))
 	{
 		return false;
 	}
-	TestNotNull(TEXT("set-up: the player wears a model"), Player->GetMesh()->GetSkeletalMeshAsset());
+	Minion->GetMesh()->SetSkeletalMesh(Mannequin());
 	for (const ACataclysmCharacterBase* Each : {static_cast<const ACataclysmCharacterBase*>(Dressed.Creature),
 											   static_cast<const ACataclysmCharacterBase*>(Minion),
 											   static_cast<const ACataclysmCharacterBase*>(Player)})
 	{
+		const USkeletalMesh* Model = Each->GetMesh()->GetSkeletalMeshAsset();
+		TestTrue(FString::Printf(TEXT("set-up: %s wears a model with parts"), *Each->GetName()),
+				 Model && Model->GetPhysicsAsset() && Model->GetPhysicsAsset()->SkeletalBodySetups.Num() > 0);
 		TestEqual(FString::Printf(TEXT("%s has no part in the scene"), *Each->GetName()), Each->GetMesh()->Bodies.Num(), 0);
 		TestNotNull(FString::Printf(TEXT("and %s is signed in"), *Each->GetName()),
 					UCataclysmBodyParts::In(World)->ShapesOf(Each));
 		TestTrue(FString::Printf(TEXT("and %s keeps its capsule there"), *Each->GetName()),
 				 Each->GetCapsuleComponent()->IsQueryCollisionEnabled());
 	}
+
+	// SO THAT NOUGHT MEANS SOMETHING: the same model in the same world has its parts there once it is set to collide.
+	Dressed.Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	TestTrue(TEXT("set to collide, the creature's parts are in the scene"), Dressed.Body->Bodies.Num() > 0);
 	return true;
 }
 
