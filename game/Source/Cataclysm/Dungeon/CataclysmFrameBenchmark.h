@@ -53,7 +53,14 @@ namespace CataclysmFrameBenchmark
 	constexpr int32 GroupSize = 8;
 	constexpr int32 FramesPerGroup = FramesPerDeath * GroupSize;
 
-	/** A skill key goes down at the start of each beat and comes up `KeyHeldFrames` later. */
+	/**
+	 * A skill key goes down `FirstKeyFrame` frames into each beat and comes up `KeyHeldFrames` later.
+	 *
+	 * NOT ON THE BEAT ITSELF SINCE 2026-12-23. The aura goes on in the fight's first frame and strikes once a second, so keys
+	 * pressed on the beat fell into the aura's frame in every second of every run, which play does only by chance. A RUN
+	 * PLAYED BEFORE THAT DAY IS ANOTHER FIGHT and is compared with none played after it.
+	 */
+	constexpr int32 FirstKeyFrame = 30;
 	constexpr int32 FramesPerKeyBeat = 60;
 	constexpr int32 KeyHeldFrames = 45;
 

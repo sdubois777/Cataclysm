@@ -121,6 +121,16 @@ bool FCataclysmFrameBenchmarkKeys::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the aura key goes down once"), Presses(ECataclysmAbilitySlot::Aura), 1);
 	TestEqual(TEXT("the movement key never does"), Presses(ECataclysmAbilitySlot::Movement), 0);
 
+	// HALF A SECOND APART: the aura strikes once a second from the frame its key goes down in.
+	for (int32 Frame = 0; Frame < Beats * FramesPerKeyBeat; ++Frame)
+	{
+		if (IsKeyDown(ECataclysmAbilitySlot::Heavy, Frame) && !IsKeyDown(ECataclysmAbilitySlot::Heavy, Frame - 1))
+		{
+			TestEqual(TEXT("a key goes down half a second after the aura's beat"), Frame % FramesPerKeyBeat,
+					  FramesPerKeyBeat / 2);
+		}
+	}
+
 	TestEqual(TEXT("a weapon changes on a key beat"), ChangeFrame % FramesPerKeyBeat, 0);
 	TestTrue(TEXT("without a change the player always strikes"), StrikesOn(ChangeFrame, false, 240));
 	TestTrue(TEXT("and strikes before one"), StrikesOn(ChangeFrame - 1, true, 240));

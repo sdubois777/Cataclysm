@@ -78,7 +78,7 @@ bool CataclysmFrameBenchmark::IsKeyDown(ECataclysmAbilitySlot Slot, int32 Frame)
 	case ECataclysmAbilitySlot::Special:
 	case ECataclysmAbilitySlot::Support:
 	case ECataclysmAbilitySlot::Ultimate:
-		return Frame % FramesPerKeyBeat < KeyHeldFrames;
+		return Frame >= FirstKeyFrame && (Frame - FirstKeyFrame) % FramesPerKeyBeat < KeyHeldFrames;
 	case ECataclysmAbilitySlot::Aura:
 		return Frame < KeyHeldFrames;
 	default:
