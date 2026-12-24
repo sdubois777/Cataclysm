@@ -340,7 +340,10 @@ namespace CataclysmEnemyFilm
 		}
 	}
 
-	/** Two areas that strike one after the other, of 1.8 and of 5 metres, because the cracks have a picture for each size. */
+	/**
+	 * Two areas that strike one after the other, of 1.8 and of 5 metres, because the cracks have a picture for each size. Two bodies stand in the
+	 * small one and four in the large one, and a warning lies beside the small one and inside the large one: it must stay the first thing read.
+	 */
 	bool IsArea(const FScene& Scene)
 	{
 		return FString(Scene.Name).StartsWith(TEXT("area"));
@@ -405,18 +408,23 @@ namespace CataclysmEnemyFilm
 	constexpr float HurtsAt = 4.8f;
 	constexpr float SmallAreaAt = 0.5f;
 	constexpr float LargeAreaAt = 2.2f;
+	/** Where the bodies stand, from the middle of both areas, and the warning. */
+	const FVector InTheAreas[] = {{70.0, -110.0, 0.0}, {-50.0, 120.0, 0.0}, {260.0, -280.0, 0.0}, {190.0, 330.0, 0.0}};
+	const FVector WarningAt(-30.0, -330.0, 0.0);
+	constexpr float WarningCm = 130.0f;
 
 	/** One frame of a scene of `general`. */
 	void ShowTheGeneral(FRun& Run, const FScene& Scene, int32 ASecond)
 	{
 		UWorld& World = *Run.World.Get();
+		const bool bArea = IsArea(Scene);
 		const TArray<FName> Types = TypesOf(Scene);
 		const float Half = Run.Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		const float Apart = IsNear(Scene) ? 300.0f : 380.0f;
 		const auto Now = [&Run, ASecond](float Seconds) { return Run.Frame == FMath::RoundToInt(Seconds * ASecond); };
 		if (Run.Frame == 0)
 		{
-			for (int32 Index = 0; Index < Types.Num(); ++Index)
+			for (int32 Index = 0; Index < (bArea ? static_cast<int32>(UE_ARRAY_COUNT(InTheAreas)) : Types.Num()); ++Index)
 			{
 				AActor* const Body = World.SpawnActor<AActor>();
 				USceneComponent* const Root = NewObject<USceneComponent>(Body);
@@ -429,12 +437,27 @@ namespace CataclysmEnemyFilm
 				Mesh->SetRelativeTransform(Run.Player->GetMesh()->GetRelativeTransform());
 				Mesh->RegisterComponent();
 				// TOWARD THE CAMERA, which looks up along X, so that nothing they do is hidden behind them.
-				Body->SetActorLocationAndRotation(Run.Middle + FVector(40.0f, (Index - (Types.Num() - 1) * 0.5f) * Apart, 0.0f), FRotator(0.0f, 180.0f, 0.0f));
+				const FVector Stands = bArea ? InTheAreas[Index] : FVector(40.0f, (Index - (Types.Num() - 1) * 0.5f) * Apart, 0.0f);
+				Body->SetActorLocationAndRotation(Run.Middle + Stands, FRotator(0.0f, 180.0f, 0.0f));
 				PaintTheBody(*Body, World, IsOther(Scene) ? TEXT("B9B4AA") : TEXT("4A4B4E"));
 				Run.Bodies.Add(Body);
 			}
 		}
 		Run.Player->SetActorHiddenInGame(true);
+		if (bArea)
+		{
+			const FVector Floor = Run.Middle - FVector(0.0f, 0.0f, Half);
+			if (Run.Frame == 0 && Run.Bodies[0].IsValid())
+			{
+				Run.Hurting.Add(ACataclysmTelegraphMarker::ShowCircle(Run.Bodies[0].Get(), Floor + WarningAt, WarningCm, Scene.Seconds));
+			}
+			if (Now(SmallAreaAt) || Now(LargeAreaAt))
+			{
+				PlayGeneral(World, UCataclysmGroundEffect::SystemAssetPath, Floor, 0.0f,
+							UCataclysmGroundEffect::ScaleFor(Now(SmallAreaAt) ? 180.0f : 500.0f), FVector::UpVector, Types[0]);
+			}
+			return;
+		}
 		for (int32 Index = 0; Index < Run.Bodies.Num(); ++Index)
 		{
 			if (!Run.Bodies[Index].IsValid())
@@ -444,14 +467,6 @@ namespace CataclysmEnemyFilm
 			const FVector Middle = Run.Bodies[Index]->GetActorLocation();
 			const FVector Feet = Middle - FVector(0.0f, 0.0f, Half);
 			const FVector From = Middle - FVector(300.0f, 0.0f, 0.0f);
-			if (IsArea(Scene))
-			{
-				if (Now(SmallAreaAt) || Now(LargeAreaAt))
-				{
-					PlayGeneral(World, UCataclysmGroundEffect::SystemAssetPath, Feet, 0.0f, UCataclysmGroundEffect::ScaleFor(Now(SmallAreaAt) ? 180.0f : 500.0f), FVector::UpVector, Types[Index]);
-				}
-				continue;
-			}
 			if (Now(BlowAt))
 			{
 				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector(0.0, -1.0, 0.0), Types[Index]);
