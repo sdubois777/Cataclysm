@@ -10,8 +10,10 @@
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
+#include "AnimationRuntime.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/Character.h"
 
 namespace CataclysmWarSignFile
@@ -210,7 +212,39 @@ namespace CataclysmWarSignFile
 		 *  higher over the joints of the shoulders than a man's breast lies before them. */
 		FVector Middle = FVector::ZeroVector;
 		double Times = 1.0;
+		/** Of a level body: how far its back is over the line of its trunk, as a share of that. */
+		double Back = FCataclysmBodyTrunk::BackOverTheLine;
+		/** How far a cut lies before `Middle`, on the chest the models are made for. */
+		double CutAheadCm = 17.5;
 	};
+
+	/**
+	 * Whether its head hangs lower than its shoulders as it was made, as an Imp's does. ITS BREAST IS DRAWN IN THEN: 5 to 8 cm before the line from hips to
+	 * shoulders on all ten Imps, where a man's is 17 (measured 2026-12-24). As it was made and not as it stands now, so that nobody who bends down counts.
+	 */
+	bool HangsItsHead(const FBody& Body)
+	{
+		const USkeletalMeshComponent* const Skin = Cast<USkeletalMeshComponent>(Body.On);
+		const USkeletalMesh* const Model = Skin ? Skin->GetSkeletalMeshAsset() : nullptr;
+		if (!Model)
+		{
+			return false;
+		}
+		const FReferenceSkeleton& Bones = Model->GetRefSkeleton();
+		const int32 Head = Bones.FindBoneIndex(FCataclysmBodyBones::Find(Bones, EBone::Head));
+		const int32 Shoulder = Bones.FindBoneIndex(FCataclysmBodyBones::Find(Bones, EBone::LeftUpperArm));
+		return Head != INDEX_NONE && Shoulder != INDEX_NONE
+			&& FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Head).GetLocation().Z < FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Shoulder).GetLocation().Z;
+	}
+
+	/** THE STARVED HOUND'S BACK IS LOWER than those of the others: 0.34 where a cut lies, theirs 0.41 to 0.49, and none of its bones says so. */
+	double BackOf(const FBody& Body)
+	{
+		constexpr double StarvedBack = 0.30;
+		const USkeletalMeshComponent* const Skin = Cast<USkeletalMeshComponent>(Body.On);
+		const USkeletalMesh* const Model = Skin ? Skin->GetSkeletalMeshAsset() : nullptr;
+		return Model && Model->GetFName() == FName(TEXT("SK_Hound_Starved")) ? StarvedBack : FCataclysmBodyTrunk::BackOverTheLine;
+	}
 
 	FChest ChestOf(const FBody& Body)
 	{
@@ -225,7 +259,12 @@ namespace CataclysmWarSignFile
 		{
 			// A HOUND IS NARROW between its shoulders and large all the same.
 			Its.Times = FMath::Clamp(FMath::Max(Its.Times, Its.Trunk.LongCm / LevelLongCm), 0.5, 6.0);
-			Its.Middle += Its.Trunk.Front * (FCataclysmBodyTrunk::BackOverTheLine * Its.Trunk.LongCm - WornAheadCm * Its.Times);
+			Its.Back = BackOf(Body);
+			Its.Middle += Its.Trunk.Front * (Its.Back * Its.Trunk.LongCm - WornAheadCm * Its.Times);
+		}
+		else if (HangsItsHead(Body))
+		{
+			Its.CutAheadCm = 7.5;
 		}
 		return Its;
 	}
@@ -363,7 +402,7 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		const double Longs[] = {0.4, 0.67, 1.0, 1.0, 0.8};
 		const int32 Step = FMath::Clamp(Ask.Steps, 1, static_cast<int32>(UE_ARRAY_COUNT(Longs)));
 		const FVector Across = Spine ^ Side;
-		const FVector Here = Middle - Spine * (20.0 * ChestTimes) + Side * (17.5 * ChestTimes) + Across * (Step <= 3 ? 3.0 * ChestTimes : 0.0);
+		const FVector Here = Middle - Spine * (20.0 * ChestTimes) + Side * (Worn.CutAheadCm * ChestTimes) + Across * (Step <= 3 ? 3.0 * ChestTimes : 0.0);
 		// ALONG THE CHEST, LEVEL ACROSS IT, OR TWO THAT CROSS.
 		if (Step == CrossedCuts)
 		{
@@ -430,7 +469,7 @@ FCataclysmWarSigns::FPlace FCataclysmWarSigns::PlaceOf(const AActor& On, EPart P
 		{
 			// ROUND A TRUNK THAT IS HIGHER THAN WIDE, and not round a man's.
 			constexpr double RoundAheadCm = 17.0;
-			Place.Stands.SetScale3D(FVector(Trunk.BackOverTheLine * Trunk.LongCm / RoundAheadCm,
+			Place.Stands.SetScale3D(FVector(Worn.Back * Trunk.LongCm / RoundAheadCm,
 											FMath::Max(Trunk.HalfWideCm, Trunk.SideOfTheLine * Trunk.LongCm) / HalfShouldersCm, Worn.Times));
 		}
 		Holds = Body.Hold(EBone::Chest);

@@ -107,18 +107,29 @@ namespace CataclysmSignsOnOwnBodiesTest
 		return Its;
 	}
 
-	/** Of the corners of a model as it stands there: how far the nearest is from the skin, and how far they are on average. A few of them are enough. */
-	FVector2D FarFromTheSkin(const FWearer& Its, const UStaticMesh& Model, const FTransform& Stands)
+	/**
+	 * Of the corners of a model as it stands there: how far the nearest is from the skin, and how far they are on average. A few of them are enough. ONLY OF ITS
+	 * FIRST `Pieces`, whose numbers stand in the second set of texture coordinates: the material draws no more of them.
+	 */
+	FVector2D FarFromTheSkin(const FWearer& Its, const UStaticMesh& Model, const FTransform& Stands, int32 Pieces)
 	{
-		const FPositionVertexBuffer& Corners = Model.GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
-		const uint32 Many = Corners.GetNumVertices();
-		const uint32 Step = FMath::Max(Many / 60u, 1u);
+		const FStaticMeshVertexBuffers& Buffers = Model.GetRenderData()->LODResources[0].VertexBuffers;
+		TArray<FVector> Drawn;
+		const bool bNumbered = Buffers.StaticMeshVertexBuffer.GetNumTexCoords() > 1;
+		for (uint32 Index = 0; Index < Buffers.PositionVertexBuffer.GetNumVertices(); ++Index)
+		{
+			if (bNumbered && FMath::RoundToInt32(Buffers.StaticMeshVertexBuffer.GetVertexUV(Index, 1).X) < Pieces)
+			{
+				Drawn.Add(FVector(Buffers.PositionVertexBuffer.VertexPosition(Index)));
+			}
+		}
+		const int32 Step = FMath::Max(Drawn.Num() / 60, 1);
 		double Nearest = UE_BIG_NUMBER;
 		double Sum = 0.0;
 		int32 Asked = 0;
-		for (uint32 Index = 0; Index < Many; Index += Step, ++Asked)
+		for (int32 Index = 0; Index < Drawn.Num(); Index += Step, ++Asked)
 		{
-			const double Far = Its.FromTheSkin(Stands.TransformPosition(FVector(Corners.VertexPosition(Index))));
+			const double Far = Its.FromTheSkin(Stands.TransformPosition(Drawn[Index]));
 			Nearest = FMath::Min(Nearest, Far);
 			Sum += Far;
 		}
@@ -279,7 +290,7 @@ CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesWarTest, "Cataclysm.SignsOnOwnBodie
 				{
 					continue;
 				}
-				const FVector2D Far = FarFromTheSkin(Its, *Model, Piece.Piece.Stands);
+				const FVector2D Far = FarFromTheSkin(Its, *Model, Piece.Piece.Stands, One.Sign == ESign::OnePlate ? 1 : MAX_int32);
 				TestTrue(FString::Printf(TEXT("**%s: %s LIES ON THE BODY**: %.0f cm from it at the nearest, %.0f on average"), *Name, One.Name, Far.X, Far.Y),
 						 Far.X < 8.0 && Far.Y <= MostCm);
 				if (Kind.bLevel && One.Sign == ESign::OpenCut)
