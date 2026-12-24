@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmBodyPlaces.h"
+#include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
@@ -99,6 +100,9 @@ namespace CataclysmEnemyVisualsTest
 		return Answer.Asked.FilterByPredicate([Moment](const FVisuals::FAsked& One) { return One.Moment == Moment; });
 	}
 
+	/** What a creature strikes for here. A creature placed by a test strikes for nothing before it is told. */
+	constexpr float StrikesFor = 100.0f;
+
 	/** A Succubus six metres from something to shoot, half way through no attack yet. */
 	struct FFight
 	{
@@ -116,6 +120,7 @@ namespace CataclysmEnemyVisualsTest
 			{
 				return false;
 			}
+			Succubus->SetAttackDamage(StrikesFor);
 			Brain->Think();
 			World->TimeSeconds += Succubus_t::DesignedAttackIntervalSeconds + 0.1;
 			Brain->Think();
@@ -182,10 +187,12 @@ bool FCataclysmEnemyVisualsShotTest::RunTest(const FString&)
 	FVisuals::FScopedTestAnswer Answer(true);
 	Answer.InPlaceOfTheTable = Rows();
 	FFight Fight;
+	const int32 FlaresBefore = UCataclysmCastEffect::TimesAsked;
 	if (!TestTrue(TEXT("set-up: she begins Soulfire"), Fight.BeginsSoulfire()))
 	{
 		return false;
 	}
+	TestEqual(TEXT("without the flare every quick cast has"), UCataclysmCastEffect::TimesAsked, FlaresBefore);
 	const TArray<FVisuals::FAsked> Gathers = At(Answer, EMoment::WindUp);
 	if (!TestEqual(TEXT("one gathers as it begins"), Gathers.Num(), 1))
 	{
@@ -246,11 +253,13 @@ bool FCataclysmEnemyVisualsAsBeforeTest::RunTest(const FString&)
 		FFight Fight;
 		const int32 GlowsBefore = UCataclysmProjectileEffect::TimesAsked;
 		const int32 BurstsBefore = UCataclysmImpactEffect::TimesAsked;
+		const int32 FlaresBefore = UCataclysmCastEffect::TimesAsked;
 		if (!TestTrue(Which + TEXT("set-up: she begins Soulfire"), Fight.BeginsSoulfire()))
 		{
 			return false;
 		}
 		TestFalse(Which + TEXT("nothing gathers"), Fight.Succubus->WindUpLook.IsSeen());
+		TestEqual(Which + TEXT("she has the flare every quick cast has"), UCataclysmCastEffect::TimesAsked - FlaresBefore, 1);
 		ACataclysmProjectile* const Shot = Fight.LetsGo();
 		if (!TestNotNull(Which + TEXT("it is fired"), Shot))
 		{
@@ -408,6 +417,7 @@ bool FCataclysmEnemyVisualsSwingTest::RunTest(const FString&)
 	}
 	const int32 BurstsBefore = UCataclysmImpactEffect::TimesAsked;
 	const float HealthBefore = HealthOf(Target);
+	Imp->SetAttackDamage(StrikesFor);
 	Imp->AttackTarget(Target);
 	if (Imp->HasPendingBasicAttack())
 	{

@@ -97,7 +97,7 @@ namespace CataclysmEnemyFilm
 			{TEXT("crowd"), Crowd, 6.0f},
 			{TEXT("soulfire_near"), {{Succubus, FVector2D(60.0, -330.0)}}, 5.0f},
 			{TEXT("siege_near"), {{Sentinel, FVector2D(60.0, -380.0)}}, 5.0f},
-			{TEXT("cost"), Ten, 36.0f},
+			{TEXT("cost"), Ten, 72.0f},
 		};
 	}
 
@@ -286,6 +286,18 @@ namespace CataclysmEnemyFilm
 		return Of.IsEmpty() ? -1.0f : Of[Of.Num() / 2];
 	}
 
+	/** The middle of each stretch a phase was measured in, in turn: how far they lie apart says what the figure is worth. */
+	FString Each(const TArray<float>& Of, int32 Stretches)
+	{
+		TArray<FString> All;
+		for (int32 Index = 0; Index < Stretches; ++Index)
+		{
+			TArray<float> One(Of.GetData() + Of.Num() * Index / Stretches, Of.Num() * (Index + 1) / Stretches - Of.Num() * Index / Stretches);
+			All.Add(FString::Printf(TEXT("%.2f"), Middling(One)));
+		}
+		return FString::Join(All, TEXT(" "));
+	}
+
 	/** One frame of `cost`, whose clock is the game's own: a sixtieth of a second a frame, however long that takes. */
 	void Time(FRun& Run, float Seconds, bool bLast)
 	{
@@ -309,6 +321,9 @@ namespace CataclysmEnemyFilm
 		{
 			FTimes& Its = Run.Times[Index];
 			const int32 Frames = Its.Game.Num();
+			const int32 Stretches = FMath::Max(FMath::RoundToInt(Seconds / (PhaseSeconds * UE_ARRAY_COUNT(Phases))), 1);
+			UE_LOG(LogCataclysm, Display, TEXT("ENEMY FILM COST: %s: each stretch: game thread %s, graphics card %s"), Phases[Index],
+				   *Each(Its.Game, Stretches), *Each(Its.Graphics, Stretches));
 			UE_LOG(LogCataclysm, Display, TEXT("ENEMY FILM COST: %s: in the middle %.3f ms of the game thread and %.3f ms of the graphics card, %d frames, %s round"),
 				   Phases[Index], Middling(Its.Game), Middling(Its.Graphics), Frames, Run.bFilming ? TEXT("second") : TEXT("first"));
 			Its = FTimes();

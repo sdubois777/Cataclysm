@@ -1786,8 +1786,12 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	// Issue #2808; see `FCataclysmEnemyAbility::bDrawsNoMarker`.
 	if (Ability.bDrawsNoMarker)
 	{
-		UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
-			UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
+		// AN ATTACK WITH A WIND-UP OF ITS OWN SAYS SO ITSELF, begun beside this. 2026-12-23.
+		if (!FCataclysmEnemyVisuals::HasOwn(FCataclysmEnemyVisuals::OwnerOf(Driven), Ability.Name, ECataclysmEnemyMoment::WindUp))
+		{
+			UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
+				UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
+		}
 		return;
 	}
 
