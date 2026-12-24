@@ -72,8 +72,8 @@ def anchor_iron(p, cracked):
     bars(p, 116, 226, 19, 75, 12, bent={0: (52, 2.6, 5), 3: (-50, 2.4, 7)} if cracked else None)
     # RINGS hold the parted bars together above and below, and one lies loose over the stake's foot.
     for at, axis, radius in ((WAY[2] - (0, 0, 2), (0.1, 0.05, 1), 15.5), (WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14)):
-        p.hoop(at, axis, radius, 5, 8, 12)
-    p.ring((3, -5, 48), (0.35, -0.2, 1), 20, 3.0, 5, 12)
+        p.hoop(at, axis, radius, 5, 8, 20)
+    p.ring((3, -5, 48), (0.35, -0.2, 1), 20, 3.0, 5, 18)
     for k, (a, far) in enumerate(STAR):
         a = np.radians(a)
         out = np.array((np.cos(a), np.sin(a), 0))
@@ -82,10 +82,10 @@ def anchor_iron(p, cracked):
         if cracked and k in (0, 4):
             # TORN: a short end hangs from the ring, the rest lies on the floor at its stake.
             side = np.array((-out[1], out[0], 0)) * (30 if k == 0 else -34)
-            p.chain([root, root + out * 6 - (0, 0, 58)], 30, 2.9, bends=5)
-            p.chain([out * far + (0, 0, 9), out * far * 0.80 + side * 0.7 + (0, 0, 3), out * far * 0.58 + side * 1.5 + (0, 0, 3)], 30, 2.9, bends=5)
+            p.chain([root, root + out * 6 - (0, 0, 58)], 40, 3.5, 3, 10)
+            p.chain([out * far + (0, 0, 9), out * far * 0.80 + side * 0.7 + (0, 0, 3), out * far * 0.58 + side * 1.5 + (0, 0, 3)], 40, 3.5, 3, 10)
         else:
-            p.chain([root, foot], 30, 2.9, bends=5, sag=9 + 3 * (k % 3))
+            p.chain([root, foot], 40, 3.5, 3, 10, sag=9 + 3 * (k % 3))
         stake(p, foot[:2] + out[:2] * 4, out + (0, 0, 2.0), 20)
 
 
@@ -112,7 +112,7 @@ def soul(p, at=SOUL, burn=1.0):
 
 def anchor_whole():
     p = Dark(601)
-    mound(p, 61, 900)
+    mound(p, 61, 700)
     anchor_iron(p, False)
     soul(p)
     return {"whole": (p, NOWHERE, NOWHERE)}
@@ -120,7 +120,7 @@ def anchor_whole():
 
 def anchor_cracked():
     p = Dark(601)
-    mound(p, 61, 900)
+    mound(p, 61, 700)
     anchor_iron(p, True)
     soul(p)
     return {"cracked": (p, NOWHERE, NOWHERE)}
@@ -129,23 +129,23 @@ def anchor_cracked():
 def anchor_broken():
     """Snapped above its foot: the stump stands to the knee, the upper part lies beside it with its bars sprung open, empty."""
     p = Dark(603)
-    mound(p, 61, 900)
+    mound(p, 61, 700)
     p.iron([WAY[0], (2, -4, 26), (5, -7, 44)], (25, 24, 13), (22, 21, 9), AHEAD, 2.6, 22, 1.4)
     first = p.piece()
     shaft(p, WAY[4:], (17, 14, 7))
     bars(p, 116, 226, 24, 75, 12, (1, 3))
-    p.hoop(WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14, 5, 8, 12)
+    p.hoop(WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14, 5, 8, 20)
     p.iron([(2, 0, 74), (-6, 2, 118)], (12, 19), (9, 17), AHEAD, 2.6, 22, 1.4)
     p.lay(first, LEFT, 84)
     p.lay(first, UP, 38)
     p.lay(first, to=(-66, 26, 0))
     p.on_floor(first, 2)
-    p.ring((34, -44, 4), (0.1, 0.2, 1), 20, 3.0, 5, 12)
+    p.ring((34, -44, 4), (0.1, 0.2, 1), 20, 3.0, 5, 18)
     for a, far in STAR:
         a = np.radians(a)
         out, side = np.array((np.cos(a), np.sin(a), 0)), np.array((-np.sin(a), np.cos(a), 0)) * p.rng.uniform(-26, 26)
         stake(p, (out * (far + 4))[:2], out * 1.3 + (0, 0, 1.5), 18)
-        p.chain([out * far + (0, 0, 9), out * far * 0.82 + side + (0, 0, 3), out * far * 0.62 + side * 1.6 + (0, 0, 3)], 30, 2.9, bends=5)
+        p.chain([out * far + (0, 0, 9), out * far * 0.82 + side + (0, 0, 3), out * far * 0.62 + side * 1.6 + (0, 0, 3)], 40, 3.5, 3, 10)
     return {"broken": (p, NOWHERE, NOWHERE)}
 
 

@@ -196,19 +196,19 @@ def altar_iron(p, rock, loose=()):
     for k, (root, foot, sag) in enumerate(TIES):
         root, foot = np.array(root, float), np.array((*foot, 14.0))
         out = unit(root * (1, 1, 0))
-        p.ring(root + out * 3, np.cross(out, UP), 7, 1.9, 4, 8)
+        p.ring(root + out * 3, np.cross(out, UP), 7, 1.9, 4, 10)
         if k in loose:
             # THIS CHAIN HAS BROKEN: one end lies on the floor beside the altar.
-            p.chain([root + out * 9 - (0, 0, 5), root + out * 14 - (0, 0, root[2] - 6), root * (0.7, 0.7, 0) + foot * (0.36, 0.36, 0) + (0, 0, 2.5)], 18, 2.2)
+            p.chain([root + out * 9 - (0, 0, 5), root + out * 14 - (0, 0, root[2] - 6), root * (0.7, 0.7, 0) + foot * (0.36, 0.36, 0) + (0, 0, 2.5)], 25, 2.6)
         else:
-            p.chain([root + out * 9 - (0, 0, 4), foot], 18, 2.2, sag=sag)
+            p.chain([root + out * 9 - (0, 0, 4), foot], 25, 2.6, sag=sag)
         stake(p, foot[:2] + out[:2] * 3, out + (0, 0, 1.8))
 
 
 def rift_whole():
     p, rock = Dark(301), altar_stone()
     altar_iron(p, rock)
-    p.stone(rock, 1160, ash=0.12, shone=GLOW, pale=-0.08)
+    p.stone(rock, 1080, ash=0.12, shone=GLOW, pale=-0.08)
     claws(p)
     for head in heads():
         head.made(p)
@@ -230,7 +230,7 @@ def rift_cracked():
     p.lay(first, to=(6, -132, 0))
     p.on_floor(first, 2)
     p.sunk = True
-    p.stone(rock.crack(*altar_cracks()), 1000, ash=0.12, shone=GLOW, pale=-0.08)
+    p.stone(rock.crack(*altar_cracks()), 930, ash=0.12, shone=GLOW, pale=-0.08)
     claws(p, (0,))
     for head in heads():
         head.made(p)
@@ -381,7 +381,7 @@ def hands(closed):
             colour[:, 1] *= 0.3
         along = unit(wrist - elbow)
         p.turned(wrist - along * 15, along, [(0, 6.6 * size), (7, 6.0 * size), (18, 8.8 * size), (17, 8.0 * size), (7, 5.2 * size)], "iron", 9, 0.09, ends=False, wear=0.25)
-        p.ring(root + unit(elbow - root) * 7, elbow - root, 12.5, 2.6, 4, 8, "iron")
+        p.ring(root + unit(elbow - root) * 7, elbow - root, 12.5, 2.6, 4, 12, "iron")
         if not closed:
             # A HANDFUL OF EMBERS, one large piece in the middle of smaller ones.
             for a, off, size_, hot in ((0, 0, 5.4, 1.0), (0.4, 6.2, 3.5, 0.8), (2.0, 5.6, 4.0, 1.0), (3.4, 6.4, 3.2, 0.6), (4.9, 5.6, 3.7, 0.9)):
@@ -393,8 +393,8 @@ def pact_base():
     p, rock = Dark(401), pact_stone()
     p.girdle(rock, (-14, 2, 64), (-0.22, 0.05, 1), 8, 2.0, 11)
     # AN OLD CHAIN over its shoulder that holds nothing any more.
-    p.stone(rock, 1980, ash=0.5)
-    p.chain([(-2, -56, 66), (10, -66, 34), (30, -74, 3), (62, -78, 2.5)], 14, 1.9)
+    p.stone(rock, 1930, ash=0.5)
+    p.chain([(-2, -56, 66), (10, -66, 34), (30, -74, 3), (62, -78, 2.5)], 18, 2.2)
     return p
 
 
@@ -527,7 +527,7 @@ def overflow(p, rock):
 
 def blood_table():
     p, rock = Dark(501), blood_stone()
-    p.stone(rock, 3700)
+    p.stone(rock, 3560)
     # IRON FOR WRISTS AND ANKLES at the corners, worn bright inside, and a band that keeps the cracked end together.
     strap = [on_stone(rock, (sign * 100, -98, z), -AHEAD * sign) for sign, zs in ((-1, (74, 84, 92)), (1, (92, 84, 74))) for z in zs]
     over = [on_stone(rock, (x, -98, 130), -UP) for x in (-44, -20, 6, 30, 46)]
@@ -539,9 +539,9 @@ def blood_table():
         colour[:, 1] *= 0.3
     for at, foot in (((47, 100, 98), (74, 112, 60)), ((-49, 97, 98), (-72, 92, 52)), ((48, -84, 98), (75, -92, 44)), ((-50, -78, 98), (-73, -70, 66))):
         side = np.sign(at[0])
-        p.ring(np.array(at) + (side * 7, 0, 0.5), UP, 6.5, 1.8, 4, 8)
-        p.chain([np.array(at) + (side * 13, 0, -2), np.array(foot, float)], 12, 1.6)
-        p.ring(np.array(foot) - (0, 0, 9), (0.3, 1, 0.1), 8, 2.1, 5, 8)
+        p.ring(np.array(at) + (side * 7, 0, 0.5), UP, 6.5, 1.8, 4, 12)
+        p.chain([np.array(at) + (side * 13, 0, -2), np.array(foot, float)], 14.5, 1.8)
+        p.ring(np.array(foot) - (0, 0, 9), (0.3, 1, 0.1), 8, 2.1, 4, 12)
     return p, rock
 
 

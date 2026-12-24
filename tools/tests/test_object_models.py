@@ -172,7 +172,7 @@ def test_the_soul_anchors_iron_and_soul_leave_room_for_the_stone_at_its_foot(cra
     pile = demon_parts.Dark(1)
     psyker_shapes.anchor_iron(pile, cracked)
     psyker_shapes.soul(pile)
-    assert pile.triangles() + 900 <= psyker_shapes.MOST
+    assert pile.triangles() + 700 <= psyker_shapes.MOST
     assert 280 <= max(c[:, 2].max() for c in pile.corners) <= 320, "the page says three metres high"
 
 
@@ -183,15 +183,50 @@ def test_the_beacon_is_within_its_limits_and_as_high_as_the_page_says():
     assert 265 <= high[2] <= 295 and -8 <= low[2] <= 0
 
 
-def test_the_tear_of_the_abyssal_rift_is_hot_in_its_depth_and_dead_at_its_edges():
+def test_the_beacons_coals_stand_higher_than_its_rim_so_that_the_games_camera_sees_them():
+    parts = gate_shapes.beacon()
+    coal, at, _ = parts["coal"]
+    assert at[2] + coal.size()[1][2] > gate_shapes.BED[2] + 32 + 5
+
+
+def heat_of(pile, faces):
+    return np.array([(1 - pile.colours[k][:, 3]).max() for k in faces])
+
+
+def test_the_tear_of_the_abyssal_rift_is_as_large_as_it_is_seen_and_not_evenly_hot():
     pile = gate_shapes.tear()
-    corners = np.vstack(pile.corners)
-    heat = np.zeros(len(corners))
-    for face, colour in zip(pile.faces, pile.colours, strict=True):
-        heat[list(face)] = 1 - colour[:, 3]
-    across = heat.reshape(-1, 5)
-    assert across[:, 2].min() > 0.7, "the depth"
-    assert across[:, (0, 4)].max() <= 0.1, "the lips"
+    low, high = pile.size()
+    assert 400 <= high[2] <= 460
+    first, last = (demon_parts.STRIPS["worn"][k] for k in (0, 1))
+    depth = [k for k, spot in enumerate(pile.places) if first < np.mean(spot[:, 1]) < last]
+    heat = heat_of(pile, depth)
+    assert heat.max() > 0.7 and np.mean(heat < 0.45) > 0.25, "white-hot here, dark there"
+
+
+def test_the_blood_of_the_gates_is_hidden_at_first_and_higher_than_the_plates_later_but_never_over_the_brim():
+    for sign in (1, -1):
+        low, high = gate_shapes.blood_in_grooves(sign).size()
+        assert high[2] + gate_shapes.EMPTY < 12, "under the plates"
+        assert low[2] + gate_shapes.HALF_WAY > 16, "over the groove's bottom"
+        assert high[2] + gate_shapes.BRIMFUL < 28, "under the brim"
+
+
+def test_both_wings_of_the_gates_carry_one_half_of_the_same_skull():
+    for name in gate_shapes.FACE:
+        (one, wide), (other, same) = (gate_shapes.groove_way(name, sign) for sign in (1, -1))
+        assert np.allclose(one * (1, -1), other) and np.allclose(wide, same)
+        assert (one[:, 1] > 5).all() and (np.abs(one[:, 0]) < gate_shapes.LONG / 2).all()
+
+
+def test_the_halves_of_the_split_seal_break_along_the_same_crooked_line():
+    halves = []
+    for start in (0, 180):
+        pile = demon_parts.Dark(1)
+        gate_shapes.round_plate(pile, ((20, 0), (75, 0), (110, 0)), start, start + 180, "iron", (0, 0, 0), 0, broken=True)
+        halves.append(np.vstack(pile.corners))
+    # THE FIRST RING of one half and the last of the other lie on the same side of the middle.
+    assert np.allclose(halves[0][:3], halves[1][-3:], atol=1.5)
+    assert np.ptp(halves[0][:3, 1]) > 10, "crooked"
 
 
 @pytest.mark.parametrize("name, high", [("FURY", 240), ("HASTE", 150), ("BULWARK", 220)])

@@ -149,6 +149,11 @@ class Rock:
 
 
 class Dark(Pile):
+    def __init__(self, seed):
+        super().__init__(seed)
+        #: Which faces belong to round iron, links and rings: `object_models.py` lets the light run round them without an edge.
+        self.round = set()
+
     @staticmethod
     def strip(surface):
         low, high = STRIPS[surface]
@@ -184,8 +189,22 @@ class Dark(Pile):
 
     # iron -------------------------------------------------------------------------------------------------------
 
-    def chain(self, points, link=15.0, thick=1.5, around=4, bends=6, surface="iron", sag=0.0):
-        """Heavy links of 48 triangles each, along a way; `sag` lets it hang."""
+    def rope(self, *points, **more):
+        first = len(self.faces)
+        super().rope(*points, **more)
+        self.round.update(range(first, len(self.faces)))
+
+    def warm(self, first, *shone):
+        """The iron that was built since face `first` glows where the coals at `shone` (place, reach, strength) shine on it."""
+        corners = np.vstack(self.corners)
+        for k in range(first, len(self.faces)):
+            c = corners[list(self.faces[k])]
+            away = unit(np.cross(c[1] - c[0], c[2] - c[0]) + 1e-9)
+            light = self.light_on(c, np.repeat(away[None], len(c), 0), shone)
+            self.colours[k][:, 3] = np.minimum(self.colours[k][:, 3], 1 - light)
+
+    def chain(self, points, link=15.0, thick=1.5, around=4, bends=8, surface="iron", sag=0.0):
+        """Forged links along a way: straight sides, round ends of `bends` / 2 corners each. `sag` lets it hang."""
         way = np.asarray(points, float)
         if len(way) == 2 and sag:
             way = np.array((way[0], (way[0] + way[1]) / 2 - (0, 0, sag), way[1]))
@@ -196,16 +215,19 @@ class Dark(Pile):
         far = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(fine, axis=0), axis=1))))
         many = max(1, round(far[-1] / (link * 0.70)))
         ends = np.stack([np.interp(np.linspace(0, far[-1], many + 1), far, fine[:, k]) for k in range(3)], 1)
-        a = np.arange(bends) / bends * 2 * np.pi
+        half = bends // 2
+        a = np.radians(np.linspace(-90 + 90 / half, 90 - 90 / half, half))
+        a, end = np.concatenate((a, a + np.pi)), np.repeat((1, -1), half)
         for k in range(many):
             along, middle = unit(ends[k + 1] - ends[k]), (ends[k] + ends[k + 1]) / 2
             side = unit(np.cross(along, (0.2, 0.1, 1) if abs(along[2]) < 0.9 else (1, 0.2, 0)))
             other = turn(side, along, 90 * (k % 2) + self.rng.uniform(-16, 16))
-            long = link / 2 * self.rng.uniform(0.96, 1.05)
-            self.rope(middle + (np.cos(a) * long)[:, None] * along + (np.sin(a) * link * 0.30)[:, None] * other, thick, around, surface=surface, closed=True)
+            long, wide = link / 2 * self.rng.uniform(0.97, 1.04), link * 0.29
+            self.rope(middle + (end * (long - wide) + np.cos(a) * wide)[:, None] * along + (np.sin(a) * wide)[:, None] * other, thick, around, surface=surface, closed=True, soft=0.03)
 
-    def ring(self, middle, axis, radius, thick, around=4, bends=9, surface="worn"):
-        """A ring of round iron, bright where hands have held it."""
+    def ring(self, middle, axis, radius, thick, around=5, bends=None, surface="worn"):
+        """A ring of round iron, bright where hands have held it. As many corners as nobody can count from five metres away."""
+        bends = bends or int(np.clip(9 + radius * 0.4, 12, 28))
         axis = unit(axis)
         one = unit(np.cross(axis, (0.3, 0.2, 1)))
         a = np.arange(bends) / bends * 2 * np.pi

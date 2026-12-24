@@ -3,7 +3,7 @@
     python object_sheet.py <folder of pictures> <sheet.png or .jpg> <title> <thing>[=<words>] [<thing> ...] [--owner]
     python object_sheet.py <folder of pictures> <sheet.jpg> <title> <thing>:<state>[=<words>] [...] --phone
 
-For each thing: its states from the game's camera on the dark and on the light floor, both again in grey, and each state from near.
+For each thing: its states from the game's camera on the dark and on the light floor, both again in grey, each state from near, its form without colours, and what it is made of from 1.5 m.
 With `--owner` the sheet is for the project's owner: each state large from near, then all of them from the game's camera on the dark floor over the whole width.
 With `--phone` each `<thing>:<state>` is one row to be read on a phone: that state from near, and beside it the same one as the player sees it.
 """
@@ -38,12 +38,38 @@ def row(pictures, words):
     return out
 
 
+def in_play(folder, thing, floor, state=None):
+    """The thing before the game's camera: one picture of all its states, or, for a wide thing, one of each state (`state`), cut to where it stands."""
+    states, apart = json.loads((folder / f"{thing}_game.json").read_text(encoding="utf-8"))
+    if apart:
+        return Image.open(folder / f"{thing}_game_{floor}.png").convert("RGB")
+    each = [Image.open(folder / f"{thing}_game_{floor}_{one}.png").convert("RGB") for one in ([state] if state else states)]
+    if state:
+        return each[0]
+    each = [p.crop((round(0.18 * p.width), 0, round(0.82 * p.width), p.height)) for p in each]
+    out = Image.new("RGB", (sum(p.width for p in each) + GAP * (len(each) - 1), each[0].height), GROUND)
+    for k, p in enumerate(each):
+        out.paste(p, (k * (p.width + GAP), 0))
+    return out
+
+
+def by_age(folder, name):
+    return sorted(folder.glob(name), key=lambda p: p.stat().st_mtime)
+
+
 def rows_of(folder, thing):
-    dark, light = (Image.open(folder / f"{thing}_game_{floor}.png").convert("RGB") for floor in ("dark", "light"))
-    near = sorted(folder.glob(f"{thing}_near_*.png"), key=lambda p: p.stat().st_mtime)
+    dark, light = (in_play(folder, thing, floor) for floor in ("dark", "light"))
+    near = by_age(folder, f"{thing}_near_*.png")
     yield row([dark, light], [f"{thing}: from the game's camera, 8 m away, dark floor", "light floor"])
     yield row([ImageOps.grayscale(p).convert("RGB") for p in (dark, light)], ["the same in grey", "the same in grey"])
     yield row([Image.open(p).convert("RGB") for p in near], [p.stem.split("_near_")[1] for p in near])
+    # THE FORM ALONE, without its colours; then what it is made of from 1.5 m, in colour and without.
+    plain = by_age(folder, f"{thing}_grey_*.png")
+    if plain:
+        yield row([Image.open(p).convert("RGB") for p in plain], [p.stem.split("_grey_")[1] + ": the form without colours" for p in plain])
+    parts = [one for p in by_age(folder, f"{thing}_close[0-9]_*.png") for one in (p, p.with_name(p.name.replace("_close", "_grey")))]
+    if parts:
+        yield row([Image.open(p).convert("RGB") for p in parts], ["from 1.5 m", "without colours"] * (len(parts) // 2))
 
 
 def owners_rows(folder, thing):
@@ -52,7 +78,7 @@ def owners_rows(folder, thing):
     near = [Image.open(p).convert("RGB") for p in sorted(folder.glob(f"{thing}_near_*.png"), key=lambda p: p.stat().st_mtime)]
     states = [p.stem.split("_near_")[1] for p in sorted(folder.glob(f"{thing}_near_*.png"), key=lambda p: p.stat().st_mtime)]
     yield row(near, [f"{words}: {state}" for state in states])
-    seen = Image.open(folder / f"{thing}_game_dark.png").convert("RGB")
+    seen = in_play(folder, thing, "dark")
     # ONLY THE PART WITH THINGS IN IT, so that they are as large as the sheet allows.
     yield row([seen.crop((round(0.03 * seen.width), round(0.10 * seen.height), round(0.97 * seen.width), round(0.90 * seen.height)))], ["the same as the player sees it, 8 m away"])
 
@@ -66,10 +92,12 @@ def phone_row(folder, one):
     one, _, words = one.partition("=")
     thing, state = one.split(":")
     states, apart = json.loads((folder / f"{thing}_game.json").read_text(encoding="utf-8"))
-    near, seen = Image.open(folder / f"{thing}_near_{state}.png").convert("RGB"), Image.open(folder / f"{thing}_game_dark.png").convert("RGB")
+    near, seen = Image.open(folder / f"{thing}_near_{state}.png").convert("RGB"), in_play(folder, thing, "dark", state)
     middle = 0.5 + (states.index(state) - (len(states) - 1) / 2) * apart * ONE_CM - 0.02
-    half, high = 0.155, 0.155 * seen.width / near.width * near.height
-    top = 0.50 * seen.height - high
+    # A THING THAT STANDS ALONE is wide: more of the picture is shown.
+    half = 0.155 if apart else 0.30
+    high = half * seen.width / near.width * near.height
+    top = max(0, 0.50 * seen.height - high)
     seen = seen.crop((round((middle - half) * seen.width), round(top), round((middle + half) * seen.width), round(top + 2 * high)))
     each = (PHONE - 3 * GAP) // 2
     out = Image.new("RGB", (PHONE, 64 + round(each * near.height / near.width) + GAP), GROUND)

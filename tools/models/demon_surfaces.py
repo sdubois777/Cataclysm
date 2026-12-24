@@ -106,7 +106,7 @@ def forged(name):
     marks, grain = np.maximum(s.n(4.4, 1), s.n(3.3, 2)) - 0.25, s.rough(1.1, 3, 4)
     eaten = step(s.rough(9, 4, 4) + 0.35 * grain, 0.30 if not rubbed else 0.62, 0.75 if not rubbed else 1.0)
     low, light = ((0.020, 0.019, 0.020), (0.056, 0.053, 0.052)) if not rubbed else ((0.045, 0.041, 0.038), (0.135, 0.124, 0.114))
-    colour = mix(low, light, step(grain + 0.6 * marks, -0.7, 0.8))
+    colour = mix(low, light, step(0.75 * grain + 0.22 * marks + 0.55 * s.rough(24, 9, 3), -0.95, 1.15))
     colour = mix(colour, mix((0.022, 0.010, 0.006), (0.074, 0.030, 0.015), step(s.rough(2.4, 5, 4), -0.45, 0.6)), 0.9 * eaten)
     line = s.lines(70 if rubbed else 36, 9, 0.05, 6, tilt=0.8)
     colour = mix(colour, (0.30, 0.285, 0.27), 0.6 * line * (1 - eaten))
