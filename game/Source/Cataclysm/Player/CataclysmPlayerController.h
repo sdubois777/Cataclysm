@@ -10,6 +10,7 @@
 enum class ECataclysmAbilitySlot : uint8;
 
 class ACataclysmDroppedItem;
+class FCataclysmPressWatch;
 class ACataclysmPlayerCharacter;
 class UCataclysmAbilitySystemComponent;
 class UCataclysmCharacterCreationWidget;
@@ -537,6 +538,8 @@ public:
 	 */
 	int32 MoveToCursorStartsSeen() const { return MoveToCursorStartsCount; }
 	int32 AbilityPressesSeen() const { return AbilityPressesCount; }
+	/** The same for one slot, asked by `FCataclysmPressWatch` whether a press arrived. */
+	int32 AbilityPressesSeenOf(const FGameplayTag& SlotTag) const { return AbilityPressesBySlot.FindRef(SlotTag); }
 	int32 InventoryLeftPressesSeen() const { return InventoryLeftPressesCount; }
 	int32 InventoryRightPressesSeen() const { return InventoryRightPressesCount; }
 	/** Presses of a slot's mouse button that went to a screen and started no skill, each counted once. */
@@ -692,6 +695,9 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Input")
 	FKey KeyForAbilitySlot(FGameplayTag SlotTag) const;
+
+	/** The slot whose key `Key` is, or no tag. */
+	FGameplayTag SlotOfKey(const FKey& Key) const;
 
 	/**
 	 * Load the input configuration and hold it for as long as this controller lives.
@@ -1687,6 +1693,10 @@ private:
 	/** See `PressesToAScreenSeen`. */
 	int32 PressesToAScreen = 0;
 
+	/** Says which press of a skill's key never arrives. A local player's, and none while tests run. */
+	TSharedPtr<FCataclysmPressWatch> PressWatch;
+	void WatchThePresses();
+
 	/**
 	 * True while the stand-still modifier is held. Suppresses movement only.
 	 *
@@ -1734,6 +1744,7 @@ private:
 	/** See `MoveToCursorStartsSeen`. */
 	int32 MoveToCursorStartsCount = 0;
 	int32 AbilityPressesCount = 0;
+	TMap<FGameplayTag, int32> AbilityPressesBySlot;
 	int32 InventoryLeftPressesCount = 0;
 	int32 InventoryRightPressesCount = 0;
 	int32 PausedInputFramesCount = 0;
