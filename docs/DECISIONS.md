@@ -10,6 +10,9 @@ larger chance to die on a dungeon's last floor, so it can say little about how m
 **RULED by the owner**, 2026-12-24, verbatim: "By the way, the death boss is that abomination thing, and it should also be the boss that comes out during the
 death horde quest dungeons. Kinda feeds into the idea that for each one you kill the next gets stronger."
 
+**And about 13:34 the same day**, verbatim: "Yeah the abomination should replace the gatekeeper in that fight. You can change the fight itself to make more sense
+if needed". So Death's last boss is the Cursed Abomination, built once its body exists; until then the Gatekeeper of the graveyard keeps the place.
+
 **RULED by the coordinating session** the same day:
 - **10% for each one killed, in health, damage and gear drops alike, on top of the 10% for each fallen city**, which stays.
 - **Counted when the dungeon is entered**, so a lair that stands on the map already grows too. One counts as killed when its dungeon is cleared.
@@ -32,6 +35,7 @@ one that is met with no city fallen and none killed, and one in ten at least 1.4
 **JUDGEMENT, this session's:**
 - **The count is Death's cleared Quest dungeons**, which a run saves already, so nothing new is saved and a run that is under way counts what it has killed.
 - **Opening the last boss for practice raises that same count**, so lairs in such a run are as strong as if the needed number had been killed.
+  The coordinating session left it so.
 
 ---
 
