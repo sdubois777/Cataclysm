@@ -554,7 +554,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownWeaponFanAndRackTest,
 /**
  * The other two places a projectile skill fires. A FAN: Thrown Axe with one more projectile, from a row scoped to it,
  * throws two. A RACK: Butcher's Bill throws its first axe when used and a second on `ThrowOne`, at an enemy 4 m away.
- * With the art, every axe holds the axe the hand draws, laid as the single throw's is.
+ * With the art, every axe holds the axe the hand draws, laid as the single throw's is, and a spinning one centred.
  */
 bool FCataclysmThrownWeaponFanAndRackTest::RunTest(const FString&)
 {
@@ -622,7 +622,8 @@ bool FCataclysmThrownWeaponFanAndRackTest::RunTest(const FString&)
 			if (Hand)
 			{
 				CheckHoldsTheWeapon(*this, *Shots[Index], *Axe, Hand, HandScale,
-					FString::Printf(TEXT("the rack's axe %d"), Index + 1));
+					FString::Printf(TEXT("the rack's axe %d"), Index + 1),
+					UCataclysmProjectileSkill::SpinningThrowRows().Contains(FName(TEXT("Demonic_Axe_Ultimate"))));
 			}
 		}
 	}

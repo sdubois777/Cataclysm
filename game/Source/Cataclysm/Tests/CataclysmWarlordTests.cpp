@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
+#include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -25,6 +26,7 @@
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmArenaGate.h"
 #include "Dungeon/CataclysmArenaStands.h"
@@ -39,6 +41,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Interface/CataclysmBossBar.h"
+#include "Misc/App.h"
 #include "Misc/ScopeExit.h"
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -2246,7 +2249,11 @@ bool FCataclysmWarlordReforgedPlantsThreeStandards::RunTest(const FString&)
 	if (First && First->WearsTheBanner())
 	{
 		// "NO WIDER THAN 160 cm", twice what it is struck at: the bar of 2026-12-12 was drawn 64 m long (fix/warlord-play-1).
-		const FVector Drawn = First->GetComponentsBoundingBox(/*bNonColliding=*/true).GetSize();
+		// ITS MESHES ONLY: every character of an editor also has the engine's arrow, hidden in the game, whose box is 240 x 160 cm.
+		FBox Meshes(ForceInit);
+		First->ForEachComponent<UMeshComponent>(/*bIncludeFromChildActors=*/false, [&Meshes](const UMeshComponent* Mesh)
+			{ Meshes += Mesh->Bounds.GetBox(); });
+		const FVector Drawn = Meshes.GetSize();
 		TestTrue(FString::Printf(TEXT("**it wears CastleTown's flag pole no wider than 160 cm (drawn %.0f x %.0f x %.0f)**"),
 								 Drawn.X, Drawn.Y, Drawn.Z),
 				 Drawn.X <= 160.0 && Drawn.Y <= 160.0);
@@ -2845,7 +2852,17 @@ bool FCataclysmWarlordMakeWaySpins::RunTest(const FString&)
 	{
 		TestEqual(TEXT("**his spin is Greystone's Ability_Q**"), Boss->MakeWayClip()->GetName(),
 				  FString(Warlord_t::MakeWayClipName));
-		TestNotNull(TEXT("**and its effect is loaded**"), Boss->MakeWayEffect());
+		TestNotNull(TEXT("**and its effect is loaded**"), FCataclysmParticleEffect::Load(Warlord_t::MakeWaySpinEffectPath));
+		if (FApp::CanEverRender())
+		{
+			TestNotNull(TEXT("**and on him**"), Boss->MakeWayEffect());
+		}
+		else
+		{
+			// THE ENGINE MAKES NO SUCH COMPONENT IN A RUN THAT DRAWS NOTHING (`CreateParticleSystem`, 5.9).
+			CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("this run draws nothing, so whether Make Way's effect is on him "
+															  "was NOT checked, only that it loads"));
+		}
 	}
 	else
 	{

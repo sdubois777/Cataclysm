@@ -404,7 +404,11 @@ namespace CataclysmBodyPartTest
 			Tally.RaysThatMet += bOld ? 1 : 0;
 			const double ApartCm = bOld && bNew ? FVector::Dist(Old.ImpactPoint, Point) : 0.0;
 			const bool bSamePart = !bNew || Asset->SkeletalBodySetups[Index]->BoneName == Old.BoneName;
-			if (bOld == bNew && (!bNew || (bSamePart && ApartCm < 1.0)))
+			// TWO PARTS THAT LIE IN ONE PLACE ARE BOTH MET THERE, and either is a right answer: the scene itself says that the
+			// part named now is at that point too (two bones of the Psyker's wings, 2026-12-24).
+			const bool bBothAreThere =
+				bOld && bNew && !bSamePart && PartsTouchedInTheScene(Body, Point, 0.1f).Contains(Index);
+			if (bOld == bNew && (!bNew || ((bSamePart || bBothAreThere) && ApartCm < 1.0)))
 			{
 				Tally.FarthestApartCm = FMath::Max(Tally.FarthestApartCm, ApartCm);
 				continue;
