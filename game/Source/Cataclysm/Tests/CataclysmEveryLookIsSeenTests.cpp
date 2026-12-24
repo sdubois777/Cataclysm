@@ -377,7 +377,7 @@ namespace CataclysmEveryLookIsSeenTest
 	TArray<FName> EnchantmentsOf(const FString& Weapon, const FString& Type, const FCataclysmWeaponSkill& Skill, const FString& Key)
 	{
 		TArray<FName> Its;
-		if (const UDataTable* const Effects = UCataclysmItemValues::LoadEnchantmentEffectTable())
+		if (const UDataTable* const Effects = UCataclysmItemModifiers::LoadEnchantmentEffectTable())
 		{
 			for (const TPair<FName, uint8*>& Each : Effects->GetRowMap())
 			{
