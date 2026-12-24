@@ -518,8 +518,10 @@ def basic_axe():
     way = np.array((np.cos(a), -0.15, np.sin(a)))
     middle = np.array((-31.0, 0, 6))
     weapon(shapes.axe(), frame(way, (np.sin(a), 0.25, -np.cos(a))), middle, 1.0, bright=2.6)
-    for reach, wide in ((44, 2.6), (47.5, 3.2), (51, 2.4)):
-        arc(middle + (0, 4, 0), reach, 52, -12, (0.2, wide), back=0.65, line=0.16)
+    rng = np.random.default_rng(3)
+    for reach in np.linspace(41, 53, 11):
+        # MANY THIN STREAKS of unequal length lie side by side: one broad one would be a flat band.
+        arc(middle + (0, 4, 0), reach + rng.normal(0, 0.4), rng.uniform(34, 62), rng.uniform(-13, -6), (0.05, rng.uniform(0.35, 0.95)), back=rng.uniform(0.6, 1.0), line=rng.uniform(0.05, 0.40))
     s.lights((0, 0, 0), 65, 0.4, key=1.6)
     s.straight_view(78, (-1, 0, 0))
 

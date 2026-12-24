@@ -35,15 +35,15 @@ LOOKS = {
     "upthrust": {"back": ({"tall": 0.22, "tongue": 0.035},), "front": ({"tall": 0.12, "tongue": 0.026},), "sparks": 60},
     "conflagration": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.35},), "front": ({"tall": 0.26, "tongue": 0.045, "base": 0.3},), "light": 0.8, "at": (0.5, 0.62, 0.40)},
     # Axe, Fist, Greataxe
-    "carom": {"back": ({"tall": 0.10, "tongue": 0.022},), "line": 1.5, "sparks": 40, "spread": 0.4},
-    "harrower": {"back": (), "front": ({"tall": 0.11, "tongue": 0.02},), "sparks": 14, "spread": 0.35, "haze": (0.10, 0.018, 0.006)},
+    "carom": {"torn": 0.5, "back": ({"tall": 0.10, "tongue": 0.022},), "line": 1.5, "sparks": 40, "spread": 0.4},
+    "harrower": {"torn": 0.6, "back": (), "front": ({"tall": 0.11, "tongue": 0.02},), "sparks": 14, "spread": 0.35, "haze": (0.10, 0.018, 0.006)},
     "butchers_heat": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.3},), "ramp": fire.BLOOD, "smoke": {"tall": 0.55, "tongue": 0.10, "base": 0.4}, "sparks": 6, "haze": (0.10, 0.008, 0.004), "spread": 0.3},
-    "butchers_bill": {"back": ({"tall": 0.12, "tongue": 0.03},), "sparks": 70},
+    "butchers_bill": {"torn": 0.5, "back": ({"tall": 0.12, "tongue": 0.03},), "sparks": 70},
     "emberhaul": {"back": ({"tall": 0.09, "tongue": 0.018},), "line": 1.7, "sparks": 30, "spread": 0.45, "haze": (0.12, 0.022, 0.006)},
-    "searing_hook": {"back": ({"tall": 0.22, "tongue": 0.035}, {"tall": 0.12, "tongue": 0.02, "way": (-0.8, 0.5)}), "sparks": 60},
-    "blood_pyre": {"back": ({"tall": 0.13, "tongue": 0.022},), "line": 1.0, "sparks": 16, "spread": 0.35, "haze": (0.10, 0.010, 0.005)},
+    "searing_hook": {"torn": 0.5, "rough": 1.0, "line": 0.35, "back": ({"tall": 0.22, "tongue": 0.035}, {"tall": 0.12, "tongue": 0.02, "way": (-0.8, 0.5)}), "sparks": 60},
+    "blood_pyre": {"torn": 0.7, "back": ({"tall": 0.13, "tongue": 0.022},), "line": 1.0, "sparks": 16, "spread": 0.35, "haze": (0.10, 0.010, 0.005)},
     "martyrs_ember": {"back": (), "sparks": 10, "spread": 0.4, "haze": (0.05, 0.010, 0.004)},
-    "living_pyre": {"back": ({"tall": 0.55, "tongue": 0.055, "base": 0.35}, {"tall": 0.30, "tongue": 0.03}), "front": ({"tall": 0.22, "tongue": 0.03, "thin": 0.35},), "sparks": 90, "light": 0.9},
+    "living_pyre": {"torn": 0.7, "back": ({"tall": 0.55, "tongue": 0.055, "base": 0.35}, {"tall": 0.30, "tongue": 0.03}), "front": ({"tall": 0.22, "tongue": 0.03, "thin": 0.35},), "sparks": 90, "light": 0.9},
     "cinder_rush": {"back": ({"tall": 0.20, "tongue": 0.03, "way": (-1.0, 0.25)},), "smoke": {"tall": 0.45, "tongue": 0.08, "way": (-1.0, 0.35), "base": 0.4}, "line": 1.2, "sparks": 40, "spread": 0.4, "haze": (0.10, 0.018, 0.006)},
     "molten_cleave": {"back": (), "front": ({"tall": 0.05, "tongue": 0.016},), "sparks": 34, "spread": 0.35},
     "emberhurl": {"back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.7, -0.2)},), "line": 1.4, "sparks": 30, "spread": 0.35, "haze": (0.12, 0.022, 0.006)},
@@ -52,9 +52,9 @@ LOOKS = {
     "infernal_plunge": {"back": ({"tall": 0.32, "tongue": 0.045},), "front": ({"tall": 0.06, "tongue": 0.02},), "sparks": 50, "spread": 0.45},
     "basic_dagger": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 9, "spread": 0.25, "haze": (0.07, 0.020, 0.010)},
     "basic_warhammer": {"back": (), "smoke": {"tall": 0.20, "tongue": 0.07, "base": 0.4}, "sparks": 5, "spread": 0.2, "haze": (0.05, 0.022, 0.014)},
-    "basic_axe": {"back": ({"tall": 0.06, "tongue": 0.02, "way": (0.3, 1)},), "sparks": 26, "spread": 0.3, "haze": (0.08, 0.020, 0.008)},
+    "basic_axe": {"torn": 0.5, "back": ({"tall": 0.06, "tongue": 0.02, "way": (0.3, 1)},), "sparks": 26, "spread": 0.3, "haze": (0.08, 0.020, 0.008)},
     "basic_fist": {"back": (), "front": ({"tall": 0.04, "tongue": 0.014},), "sparks": 8, "spread": 0.35, "haze": (0.07, 0.020, 0.010)},
-    "basic_greataxe": {"back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.6, 0.6)},), "ramp": fire.BLOOD, "sparks": 24, "spread": 0.3, "haze": (0.07, 0.014, 0.008)},
+    "basic_greataxe": {"torn": 0.6, "back": ({"tall": 0.07, "tongue": 0.02, "way": (-0.6, 0.6)},), "ramp": fire.BLOOD, "sparks": 24, "spread": 0.3, "haze": (0.07, 0.014, 0.008)},
     # Greatsword, Spear, Staff, Sword
     "unbroken": {"back": (), "sparks": 10, "spread": 0.35, "haze": (0.08, 0.018, 0.008)},
     "backswing": {"back": ({"tall": 0.12, "tongue": 0.025, "way": (-0.6, 0.8)},), "sparks": 30, "spread": 0.6},
@@ -121,14 +121,18 @@ def resized(a):
     return np.stack([np.asarray(Image.fromarray(a[..., k]).resize((WORK, WORK), Image.BOX if a.shape[0] > WORK else Image.BILINEAR)) for k in range(a.shape[2])], -1)
 
 
+def gaps(shape, torn, seed):
+    """1 where a broad burning place burns, less where it is torn open."""
+    return np.clip(1 - torn * (0.55 - 1.25 * fire.layered(shape, shape[0] / 16, seed + 700, 4)), 0, 1)
+
+
 def fires(source, wants, wide, seed, ramp, torn=0.0):
     """`torn`: how much of a broad burning place is gaps, 0 to 1; without it a broad one looks like a ribbon."""
     total = np.zeros((*source.shape, 3), np.float32)
     if source.max() < 0.02:
         return total
     if torn:
-        gaps = fire.layered(source.shape, wide / 16, seed + 700, 4)
-        source = source * np.clip(1 - torn * (0.55 - 1.25 * gaps), 0, 1)
+        source = source * gaps(source.shape, torn, seed)
     source = fire.blurred(source, max(1, wide // 200))
     for k, want in enumerate(wants):
         # TWO SHEETS for each fire, the second finer and shorter, so that one sees tongues inside the flames.
@@ -201,7 +205,11 @@ def finish(name, folder):
         cloud = np.clip(cloud * thick, 0, 0.9)[..., None]
         light = light * (1 - cloud) + np.array(colour, np.float32) * cloud
     burning = fires(fuel[..., 1], look["front"], n, seed + 50, look["ramp"], look.get("torn", 0))
-    line = fire.blurred(fuel[..., 2], max(1, n // 260))[..., None] * np.array(look.get("lit", (3.6, 1.7, 0.5)), np.float32) * look["line"]
+    line = fire.blurred(fuel[..., 2], max(1, n // 260))
+    if look.get("rough"):
+        # A BROAD LINE is torn like the fire, and only its hottest places stay: otherwise it lies there as a flat band.
+        line = (line * gaps(line.shape, look["rough"], seed)) ** 1.6
+    line = line[..., None] * np.array(look.get("lit", (3.6, 1.7, 0.5)), np.float32) * look["line"]
     light = light + burning + line
     light = light + sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed)
     bright = np.minimum(np.maximum(light - 0.55, 0), 6)
