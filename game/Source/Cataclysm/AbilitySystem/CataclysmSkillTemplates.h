@@ -7531,6 +7531,8 @@ private:
 	void DrawWhoIsInside();
 	/** What each wears. EMPTY FOR AN ENEMY whose look ends by itself with what the aura laid on it. */
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnEnemies;
+	/** And the sign of its ailment (`Wound`), for a skill with a look for that beside `Cursed`. It ends with the ailment alone. */
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> WoundsOnEnemies;
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnItsSide;
 
 public:

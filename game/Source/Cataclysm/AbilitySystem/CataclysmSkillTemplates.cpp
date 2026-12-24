@@ -3159,8 +3159,11 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// A COPY CAST FROM ITS OWN PLACE MOVES NOBODY TOWARD WHAT IT STRUCK, so its blow keeps its pull.
 	const bool bPullsTheUser = !bFreeRepeatHasOrigin && PullsYouToTheFarthest();
 	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser || Params.bPullsToFarthest);
+	// AND FOR EVERY OTHER ROW THAT PULLS, for its picture: the blow moves an enemy at once, and what took hold of it reached where it stood.
 	TMap<AActor*, FVector> StoodAt;
-	if (Params.bPullsToFarthest)
+	const bool bPullsWhatItHits = UCataclysmShapeParamRows::ListHolds(Params.ForcedMovement, TEXT("Pull"))
+		|| UCataclysmShapeParamRows::ListHolds(Params.ForcedMovement, TEXT("Drag"));
+	if (Params.bPullsToFarthest || bPullsWhatItHits)
 	{
 		for (AActor* Target : Targets)
 		{
@@ -3435,7 +3438,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		const FVector Aimed = AimDirection();
 		const bool bAtOneEnemy = Widened <= 0.0f && !Targets.IsEmpty() && Targets[0]
 			&& (MostTargets == 1 || bOneInTurn || bDealtByMinion || StruckAlone.IsValid());
-		FVector Way = bAtOneEnemy ? Targets[0]->GetActorLocation() - Apex : Aimed;
+		const FVector* const OneStoodAt = bAtOneEnemy ? StoodAt.Find(Targets[0]) : nullptr;
+		FVector Way = OneStoodAt ? *OneStoodAt - Apex : bAtOneEnemy ? Targets[0]->GetActorLocation() - Apex : Aimed;
 		Way.Z = 0.0f;
 		// AT THE ENEMY ITSELF when each is struck in its turn: the stroke begins as far before it as a sword reaches, because
 		// an effect sized by its length would else be as wide as the search. And nothing for a swing that finds nobody.
@@ -3457,7 +3461,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		else if (Widened <= 0.0f || Params.AngleDegrees >= 90.0f)
 		{
 			DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
-							  Apex + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()),
+							  // TO WHERE IT STOOD for one that is pulled, which is where the blow took hold of it.
+							  OneStoodAt && !bAlongALine ? *OneStoodAt
+								  : Apex + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()),
 							  bAtOneEnemy ? Targets[0] : nullptr);
 		}
 		if (Widened > 0.0f)
@@ -3475,6 +3481,17 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		// GOES ON PAST THE ENEMY, away from the device, as the flicker's goes away from the user.
 		DrawOnTheStruck(Landed, Apex, bOneInTurn ? Way : FVector::ZeroVector);
 		DrawOnTheStruck(LandedElsewhere, Apex);
+		// AND WHOEVER THE BLOW ITSELF KILLED IS EATEN TOO, by a skill that eats (Swallow). One that what is left kills was shown already.
+		if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Eaten))
+		{
+			for (AActor* Struck : Landed)
+			{
+				if (IsValid(Struck) && UCataclysmSkillEffects::IsDead(Struck))
+				{
+					DrawAsEaten(*Struck);
+				}
+			}
+		}
 	}
 	else if (bOneInTurn)
 	{
@@ -18865,17 +18882,17 @@ void UCataclysmAuraSkill::DrawWhoIsInside()
 		return;
 	}
 	const FName Type = TypeItsEffectsAreDrawnAs();
-	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+	const auto ShowOnThem = [&](TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>>& Shown, ECataclysmVisualMoment Moment,
+								const TArray<FGameplayTag>& Laid)
 	{
 		// FOR AS LONG AS IT CARRIES WHAT THE AURA LAYS, outside as well and after the aura is over, and for as long as it is inside one that
 		// lays nothing. An enemy that wears it gets no second one, and one it could not be laid on gets none.
 		TArray<AActor*> Inside = EnemiesInsideAnyRing();
-		const TArray<FGameplayTag> Laid = WhatItsBlowsLeave();
 		const auto Carries = [&Laid](const AActor* One)
 		{
 			return Laid.ContainsByPredicate([One](const FGameplayTag& Each) { return UCataclysmSkillEffects::HasTag(One, Each); });
 		};
-		EndOnWhoeverLeft(ShownOnEnemies, [&](AActor* One) { return Laid.IsEmpty() ? Inside.Contains(One) : Carries(One); });
+		EndOnWhoeverLeft(Shown, [&](AActor* One) { return Laid.IsEmpty() ? Inside.Contains(One) : Carries(One); });
 		const FVector Centre = PulseCentre();
 		Inside.StableSort([&Centre](const AActor& One, const AActor& Other)
 		{
@@ -18883,25 +18900,38 @@ void UCataclysmAuraSkill::DrawWhoIsInside()
 		});
 		for (AActor* const One : Inside)
 		{
-			if (ShownOnEnemies.Num() >= CataclysmSkillVisualRows::StruckAtOnce)
+			if (Shown.Num() >= CataclysmSkillVisualRows::StruckAtOnce)
 			{
 				break;
 			}
-			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || ShownOnEnemies.Contains(One) || (!Laid.IsEmpty() && !Carries(One)))
+			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || Shown.Contains(One) || (!Laid.IsEmpty() && !Carries(One)))
 			{
 				continue;
 			}
 			if (Laid.IsEmpty())
 			{
-				ShownOnEnemies.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), Type, ECataclysmVisualMoment::Cursed));
+				Shown.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), Type, Moment));
 			}
 			else
 			{
 				// THIS ONE ENDS BY ITSELF with what it carries, after the aura as well (`EndItsRings`).
-				ShownOnEnemies.Add(One, FCataclysmSkillVisuals::BeginWound(*Self, *One, LooksAs(), Type, One->GetActorLocation(), Laid,
-																		   ECataclysmVisualMoment::Cursed));
+				Shown.Add(One, FCataclysmSkillVisuals::BeginWound(*Self, *One, LooksAs(), Type, One->GetActorLocation(), Laid, Moment));
 			}
 		}
+	};
+	// A SIGN ENDS WITH ITS OWN CONDITION AND NO OTHER: an aura that shows both an effect and an ailment (Grasping Dark: arms round the feet
+	// of a crippled enemy, shards in a splintered one) keeps each by its own. One with a single look keeps that by whatever it lays.
+	const TArray<FGameplayTag> Named = NamedEffectTags();
+	TArray<FGameplayTag> OfTheAilment = WhatItsBlowsLeave();
+	OfTheAilment.RemoveAll([&Named](const FGameplayTag& One) { return Named.Contains(One); });
+	const bool bShowsTheAilment = !OfTheAilment.IsEmpty() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Wound);
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+	{
+		ShowOnThem(ShownOnEnemies, ECataclysmVisualMoment::Cursed, bShowsTheAilment && !Named.IsEmpty() ? Named : WhatItsBlowsLeave());
+	}
+	if (bShowsTheAilment)
+	{
+		ShowOnThem(WoundsOnEnemies, ECataclysmVisualMoment::Wound, OfTheAilment);
 	}
 	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Sheltered))
 	{
@@ -19006,6 +19036,7 @@ void UCataclysmAuraSkill::EndItsRings()
 		EndOnWhoeverLeft(ShownOnEnemies, Nobody);
 	}
 	ShownOnEnemies.Reset();
+	WoundsOnEnemies.Reset();
 	EndOnWhoeverLeft(ShownOnItsSide, Nobody);
 }
 

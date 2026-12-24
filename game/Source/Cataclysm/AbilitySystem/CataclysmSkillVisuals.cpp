@@ -170,6 +170,7 @@ namespace CataclysmSkillVisualsFile
 				One.DamageType = DamageType;
 				One.Yaw = static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw);
 				One.bMirrored = Place.bMirrored;
+				One.bFromACopy = Place.bFromACopy;
 				One.Body = Place.Body;
 				One.Seconds = Place.Seconds;
 				if (TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
@@ -263,7 +264,7 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale, Visual.Size, Scale * Visual.MadeSizeCm,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength, Place.bFromACopy});
 		}
 	}
 

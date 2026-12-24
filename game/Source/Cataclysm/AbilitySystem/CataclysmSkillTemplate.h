@@ -185,6 +185,9 @@ public:
 	/** Whether this use holds its user's body in a movement of its own. See `HoldItsMovement`. */
 	bool bHoldsAMovement = false;
 
+	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
+	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
+
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
 
@@ -1544,6 +1547,11 @@ public:
 	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces = INDEX_NONE) const;
 	mutable double ShotsDrawnAtSeconds = -1.0;
 	mutable int32 ShotsDrawnThen = 0;
+
+	/** Shows that this skill's blow finished an enemy (`Eaten`), ONCE FOR EACH: a blow may finish it, and so may what the blow left it with. */
+	void DrawAsEaten(AActor& Finished) const;
+	mutable double EatenAtSeconds = -1.0;
+	mutable TArray<TWeakObjectPtr<AActor>> EatenThen;
 
 	/**
 	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's

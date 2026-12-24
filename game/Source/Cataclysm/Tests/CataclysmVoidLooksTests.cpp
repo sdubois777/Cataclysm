@@ -76,7 +76,8 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRowsTest, "Cataclysm.VoidLooks.Ever
 		TestTrue(*(What + TEXT(": it is a designed skill, or what any device or widened strike shows")), CataclysmTestLooks::IsADesignedName(Row.SkillRow));
 		const TArray<FCataclysmVoidFormAsk> Said = SaidBy(Row, *User, Enemy, 300.0f);
 		TestTrue(*(What + TEXT(": it says at least one form")), !Said.IsEmpty());
-		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound || Row.Moment == EMoment::Cursed;
+		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound || Row.Moment == EMoment::Cursed
+			|| Row.Moment == EMoment::Pinned;
 		for (const FCataclysmVoidFormAsk& Ask : Said)
 		{
 			TestTrue(*(What + TEXT(": a form whose files it names")), Ask.Form == Row.Form || Ask.Form == Row.AndForm);

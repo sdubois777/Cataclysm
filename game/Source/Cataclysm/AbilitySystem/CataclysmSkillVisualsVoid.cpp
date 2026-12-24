@@ -42,9 +42,6 @@ namespace CataclysmSkillVisualsVoidFile
 	constexpr float RippleRadiusCm = 1500.0f;
 	constexpr float HoldsRadiusCm = 800.0f;
 
-	/** How long the look of a hold on the feet lasts: as long as Pounce and Snatch hold. */
-	constexpr float HeldSeconds = 2.0f;
-
 	FCataclysmVoidFormAsk Form(EForm Which, const FVector& At, const FVector& Toward, float LengthCm, float SizeCm, float Seconds, float LateSeconds = 0.0f)
 	{
 		FCataclysmVoidFormAsk Ask;
@@ -71,7 +68,7 @@ namespace CataclysmSkillVisualsVoidFile
 		const ACharacter* Body = Cast<ACharacter>(&Scene.User);
 		USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
 		const FName Bone(bLeft ? TEXT("hand_l") : TEXT("hand_r"));
-		const bool bByTheUser = !Scene.Place.bFromADevice && FVector::DistSquared2D(Scene.Place.At, Scene.User.GetActorLocation()) < FMath::Square(AtTheUserCm);
+		const bool bByTheUser = !Scene.Place.bFromADevice && !Scene.Place.bFromACopy && FVector::DistSquared2D(Scene.Place.At, Scene.User.GetActorLocation()) < FMath::Square(AtTheUserCm);
 		if (!bByTheUser || !Mesh || !Mesh->DoesSocketExist(Bone))
 		{
 			return {Scene.Place.At, {}};
@@ -96,10 +93,10 @@ namespace CataclysmSkillVisualsVoidFile
 	}
 
 	/** One arm out of the hand. IT IS OUT ALREADY AS THE BLOW LANDS, because a moment is asked for only then; then it draws back. */
-	void ArmFromTheHand(const FScene& Scene, FParts& Parts, float ThickCm, float Bend, float TurnedDegrees = 0.0f)
+	void ArmFromTheHand(const FScene& Scene, FParts& Parts, const FVector& Goes, float ThickCm, float Bend, float TurnedDegrees = 0.0f)
 	{
 		const FHand Hand = HandOf(Scene, Scene.Place.bMirrored);
-		const FVector Way = (WhereItGoes(Scene) - Hand.At).RotateAngleAxis(TurnedDegrees, FVector::UpVector);
+		const FVector Way = (Goes - Hand.At).RotateAngleAxis(TurnedDegrees, FVector::UpVector);
 		FCataclysmVoidFormAsk Arm = Form(EForm::Arm, Hand.At, Hand.At + Way, static_cast<float>(Way.Size()), ThickCm, 0.75f, -0.2f);
 		Arm.Bend = Bend;
 		Arm.bOutOfABody = true;
@@ -111,8 +108,8 @@ namespace CataclysmSkillVisualsVoidFile
 
 	// ---------------------------------------------------------------- what several skills show
 
-	/** Three small arms round the feet of an enemy that is held. Nought seconds is until it is ended. */
-	void HoldTheFeetFor(const FScene& Scene, FParts& Parts, float Seconds)
+	/** Three small arms round the feet of an enemy that is held, until they are ended: with the pin of Pounce and Snatch, and with Grasping Dark's cripple. */
+	void HoldTheFeet(const FScene& Scene, FParts& Parts)
 	{
 		const AActor* Held = Scene.Place.Body;
 		if (!Held)
@@ -128,18 +125,9 @@ namespace CataclysmSkillVisualsVoidFile
 		{
 			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * 120.0, FVector::UpVector);
 			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, Held->GetActorLocation() + Out * (Round + 12.0), Held->GetActorLocation(),
-																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), Seconds, Index * 0.05f));
+																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), /*Seconds=*/0.0f, Index * 0.05f));
 			Arm.Bend = 2.4f;
 		}
-	}
-	void HoldTheFeet(const FScene& Scene, FParts& Parts)
-	{
-		HoldTheFeetFor(Scene, Parts, HeldSeconds);
-	}
-	/** Grasping Dark: for as long as the enemy is crippled and splintered by it. */
-	void HoldTheFeetUntilItEnds(const FScene& Scene, FParts& Parts)
-	{
-		HoldTheFeetFor(Scene, Parts, 0.0f);
 	}
 
 	/** Splinters in the body for as long as it carries the Void Splinter. */
@@ -195,7 +183,8 @@ namespace CataclysmSkillVisualsVoidFile
 	/** Beckon: the forearm becomes an arm that has hold of the enemy, and draws back with the elbow. */
 	void OneThickArm(const FScene& Scene, FParts& Parts)
 	{
-		ArmFromTheHand(Scene, Parts, /*ThickCm=*/24.0f, /*Bend=*/0.6f);
+		// TO WHERE IT STOOD, because the enemy has been pulled near by now.
+		ArmFromTheHand(Scene, Parts, Scene.Place.Toward, /*ThickCm=*/24.0f, /*Bend=*/0.6f);
 	}
 
 	/** Swallow: a mouth as high as the enemy, out of the fist and over it. It is wide open as the hands meet and shut a tenth of a second after. */
@@ -226,10 +215,10 @@ namespace CataclysmSkillVisualsVoidFile
 		{
 			return;
 		}
-		// TO THE USER'S OWN HAND ALSO FROM A TRAP, because it is the user it heals.
+		// TO THE USER'S OWN HAND ALSO FROM A TRAP OR A SHADOW, because it is the user it heals.
 		FCataclysmVisualPlace AtTheUser = Scene.Place;
 		AtTheUser.At = Scene.User.GetActorLocation();
-		AtTheUser.bFromADevice = false;
+		AtTheUser.bFromADevice = AtTheUser.bFromACopy = false;
 		const FHand Hand = HandOf({Scene.User, Scene.World, AtTheUser}, false);
 		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.Body->GetActorLocation() + FVector(0.0, 0.0, 15.0), Hand.At, 0.0f, 6.0f, 0.55f));
 	}
@@ -239,7 +228,7 @@ namespace CataclysmSkillVisualsVoidFile
 	/** The basic attack: one thin arm for the lash. */
 	void OneLash(const FScene& Scene, FParts& Parts)
 	{
-		ArmFromTheHand(Scene, Parts, /*ThickCm=*/9.0f, /*Bend=*/0.7f);
+		ArmFromTheHand(Scene, Parts, WhereItGoes(Scene), /*ThickCm=*/9.0f, /*Bend=*/0.7f);
 	}
 
 	/** Crack Together: the lash splits into three, spread over the cone. */
@@ -247,7 +236,7 @@ namespace CataclysmSkillVisualsVoidFile
 	{
 		for (const float Degrees : {-15.0f, 0.0f, 15.0f})
 		{
-			ArmFromTheHand(Scene, Parts, /*ThickCm=*/11.0f, /*Bend=*/0.8f, Degrees);
+			ArmFromTheHand(Scene, Parts, Scene.Place.Toward, /*ThickCm=*/11.0f, /*Bend=*/0.8f, Degrees);
 		}
 	}
 
@@ -472,12 +461,12 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Fist_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Fist_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Fist_Ultimate"), EMoment::Way, &MouthOverTheEnemy, EForm::Mouth},
-		{TEXT("Void_Fist_Movement"), EMoment::Hit, &HoldTheFeet, EForm::Arm},
+		{TEXT("Void_Fist_Movement"), EMoment::Pinned, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Fist_Special"), EMoment::Hit, &StripToTheHand, EForm::Threads},
 
 		{TEXT("Void_Whip_Basic"), EMoment::Way, &OneLash, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::While, &ArmsFeelingAround, EForm::Arm, EForm::Count, 0.5f},
-		{TEXT("Void_Whip_Support"), EMoment::Cursed, &HoldTheFeetUntilItEnds, EForm::Arm},
+		{TEXT("Void_Whip_Support"), EMoment::Cursed, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Whip_Heavy"), EMoment::Way, &ThreeLashes, EForm::Arm},
 		{TEXT("Void_Whip_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
@@ -488,7 +477,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Movement"), EMoment::Arrive, &SetDown, EForm::Hole, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Arrive, &RingClosing, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
-		{TEXT("Void_Whip_Special"), EMoment::Hit, &HoldTheFeet, EForm::Arm},
+		{TEXT("Void_Whip_Special"), EMoment::Pinned, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 
 		{TEXT("Void_All_Aura"), EMoment::While, &MouthsAlongTheEdge, EForm::Mouth},

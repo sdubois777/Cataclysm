@@ -137,6 +137,9 @@ enum class ECataclysmVisualMoment : uint8
 	ThrownInto,
 	/** On the user beside `While`, for as long as a buff that runs out for others is held as an aura. */
 	HeldOn,
+	// AND WHAT THE GREATSWORD AND THE SPEAR NEEDED, 2026-12-23.
+	/** On an enemy for as long as it is pinned, by whatever pinned it: what holds it there. */
+	Pinned,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -183,6 +186,8 @@ struct FCataclysmVisualPlace
 	float TimesAsLarge = 1.0f;
 	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
 	bool bFromADevice = false;
+	/** Whether a clone, a shadow or a figure makes this use, from a place of its own: the user's own body does nothing, so nothing is drawn on it. */
+	bool bFromACopy = false;
 	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. */
 	float Seconds = 0.0f;
 	/**
@@ -394,6 +399,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TWeakObjectPtr<const AActor> Body;
 		float Seconds = 0.0f;
 		float Strength = 1.0f;
+		bool bFromACopy = false;
 	};
 
 	/**

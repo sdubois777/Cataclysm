@@ -7,7 +7,6 @@
 #include "AbilitySystem/CataclysmModelRing.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
-#include "Algo/AnyOf.h"
 #include "Algo/Find.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -24,7 +23,7 @@ namespace CataclysmVoidLooksFile
 	bool IsOnAnEnemy(EMoment Moment)
 	{
 		return Moment == EMoment::Hit || Moment == EMoment::Wound || Moment == EMoment::Dragged || Moment == EMoment::Eaten
-			|| Moment == EMoment::Cursed;
+			|| Moment == EMoment::Cursed || Moment == EMoment::Pinned;
 	}
 
 	/** One that is shown, and since which frame. */
@@ -93,18 +92,21 @@ namespace CataclysmVoidLooksFile
 		return First;
 	}
 
-	/** WHAT A MOUTH HAS SWALLOWED IS GONE, and does not play its death to the end beside it: so long after the moment `Eaten` the teeth meet
-	 *  (`CataclysmSkillVisualsVoid.cpp` gives the mouths their times). */
+	/** WHAT A MOUTH HAS SWALLOWED IS GONE, and does not play its death to the end beside it: so long after the moment that shows the mouth the
+	 *  teeth meet (`CataclysmSkillVisualsVoid.cpp` gives the mouths their times). Swallow's closes over its enemy whether or not that dies. */
 	struct FSwallows
 	{
 		const TCHAR* SkillRow;
+		EMoment Moment;
 		float AfterSeconds;
 	};
-	constexpr FSwallows Swallows[] = {{TEXT("Void_Fist_Support"), 0.14f}, {TEXT("Void_Fist_Ultimate"), 0.14f}, {TEXT("Void_All_Aura"), 0.34f}};
+	constexpr FSwallows Swallows[] = {{TEXT("Void_Fist_Support"), EMoment::Eaten, 0.14f},
+									  {TEXT("Void_Fist_Ultimate"), EMoment::Way, 0.14f},
+									  {TEXT("Void_All_Aura"), EMoment::Eaten, 0.34f}};
 
-	void HideWhatIsSwallowed(const UWorld& World, FName SkillRow, const AActor* Body)
+	void HideWhatIsSwallowed(const UWorld& World, FName SkillRow, EMoment Moment, const AActor* Body)
 	{
-		const FSwallows* Its = Algo::FindByPredicate(Swallows, [SkillRow](const FSwallows& One) { return SkillRow == FName(One.SkillRow); });
+		const FSwallows* Its = Algo::FindByPredicate(Swallows, [&](const FSwallows& One) { return Moment == One.Moment && SkillRow == FName(One.SkillRow); });
 		if (!Its || !Body)
 		{
 			return;
@@ -112,7 +114,7 @@ namespace CataclysmVoidLooksFile
 		FTimerHandle Shut;
 		World.GetTimerManager().SetTimer(Shut, FTimerDelegate::CreateLambda([Whom = TWeakObjectPtr<AActor>(const_cast<AActor*>(Body))]
 		{
-			// A LIVING BOSS IS ONLY BITTEN by the aura.
+			// WHOEVER LIVES IS ONLY BITTEN: a boss by the aura, and one Swallow does not kill.
 			if (AActor* Eaten = Whom.Get(); Eaten && UCataclysmSkillEffects::IsDead(Eaten))
 			{
 				Eaten->SetActorHiddenInGame(true);
@@ -122,10 +124,6 @@ namespace CataclysmVoidLooksFile
 
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
 	{
-		if (Moment == EMoment::Eaten && Algo::AnyOf(Swallows, [SkillRow](const FSwallows& One) { return SkillRow == FName(One.SkillRow); }))
-		{
-			return true;
-		}
 		const bool bSlime = FCataclysmVoidSlime::Rows().ContainsByPredicate([&](const FCataclysmVoidSlimeRow& Row)
 		{ return SkillRow == FName(Row.SkillRow) && (!Moment.IsSet() || *Moment == Row.Moment); });
 		return bSlime || FCataclysmVoidLooks::Rows().ContainsByPredicate([&](const FCataclysmVoidLook& Row)
@@ -154,27 +152,17 @@ namespace CataclysmVoidLooksFile
 	void Play(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place)
 	{
 		const UWorld* World = User.GetWorld();
-		if (!Place.bFromADevice)
+		if (!Place.bFromADevice && !Place.bFromACopy)
 		{
 			FCataclysmVoidSlime::Cover(User, SkillRow, Moment, Place.bMirrored);
 		}
-		if (World && Moment == EMoment::Eaten)
-		{
-			HideWhatIsSwallowed(*World, SkillRow, Place.Body);
-		}
 		for (const FCataclysmVoidLook& Row : FCataclysmVoidLooks::Rows())
 		{
-			if (World && Row.Moment == Moment && SkillRow == FName(Row.SkillRow))
+			// ONLY WHOM A MOUTH WAS REALLY SHOWN FOR IS HIDDEN: with twelve in one frame the next keeps its ordinary death.
+			if (World && Row.Moment == Moment && SkillRow == FName(Row.SkillRow) && ShowOne(Row, {User, *World, Place}))
 			{
-				ShowOne(Row, {User, *World, Place});
+				HideWhatIsSwallowed(*World, SkillRow, Moment, Place.Body);
 			}
-		}
-		// AND THE EYE ON A TRAP OR A GADGET, whichever of these skills it casts. The game asks a device for its own look only for a skill that
-		// draws nothing on the way.
-		const FName Device = FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::Device, FName(TEXT("Void")));
-		if (Place.bFromADevice && Moment == EMoment::Way && SkillRow != Device)
-		{
-			Play(User, Device, EMoment::DeviceStrikes, FName(TEXT("Void")), Place);
 		}
 	}
 
@@ -184,14 +172,16 @@ namespace CataclysmVoidLooksFile
 		// ONE ROW FOR EACH MOMENT THAT LASTS, because one actor is answered.
 		const FCataclysmVoidLook* Row = FCataclysmVoidLooks::Rows().FindByPredicate(
 			[&](const FCataclysmVoidLook& One) { return One.Moment == Moment && SkillRow == FName(One.SkillRow); });
-		if (!World || !Row)
+		// ONE THAT CANNOT BE PINNED, or that the blow killed, is not held.
+		const bool bNotHeld = Moment == EMoment::Pinned && (!UCataclysmSkillEffects::IsPinned(Place.Body) || UCataclysmSkillEffects::IsDead(Place.Body));
+		if (!World || !Row || bNotHeld)
 		{
 			return nullptr;
 		}
 		if (Row->AgainEverySeconds <= 0.0f)
 		{
 			ACataclysmModelLook* Made = ShowOne(*Row, {User, *World, Place, On});
-			if (Made && !Place.bFromADevice && FCataclysmVoidSlime::Cover(User, SkillRow, Moment, Place.bMirrored))
+			if (Made && !Place.bFromADevice && !Place.bFromACopy && FCataclysmVoidSlime::Cover(User, SkillRow, Moment, Place.bMirrored))
 			{
 				Made->WhenItEnds([Whose = TWeakObjectPtr<const AActor>(&User), SkillRow]
 				{
