@@ -25634,9 +25634,9 @@ bool FCataclysmVoidFinalFloorTest::RunTest(const FString& Parameters)
 	bool bAGatekeeperStands = false;
 	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
 	{
-		bAGatekeeperStands |= IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>();
+		bAGatekeeperStands |= IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature);
 	}
-	TestTrue(TEXT("a Gatekeeper stands there"), bAGatekeeperStands);
+	TestTrue(TEXT("a floor's boss stands there"), bAGatekeeperStands);
 	TestNull(TEXT("and it is not fed: floor 1 is not the last"), Mode->NothingIsForgottenFinalBoss());
 
 	// FLOOR 2, THE LAST.
@@ -25649,8 +25649,8 @@ bool FCataclysmVoidFinalFloorTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("and it is the floor's Gatekeeper"),
-			 Fed->IsA<ACataclysmGatekeeperCharacter>() && Mode->FloorEnemies.Contains(Fed));
+	TestTrue(TEXT("and it is the floor's boss"),
+			 ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Fed) && Mode->FloorEnemies.Contains(Fed));
 	return true;
 }
 
@@ -38854,6 +38854,8 @@ namespace CataclysmDungeonModifierEffectsTest
 }
 
 // IT BEGINS FAR FROM THE WAY OUT, WHERE THE PLAYER ARRIVING CANNOT SEE IT, AND ITS WAY LEADS TO THE WAY OUT OVER OPEN GROUND.
+// SO DOES THE SUPPLY WAGON'S, from where the player arrives. ON THE VOID'S TOWN AND WAR'S FIELD TOO, where the ground beside a
+// street or a trench's way is open to a leap and not to a wheel; whether the player sees the beginning is asked under a roof.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionStartTest,
 	"Cataclysm.DungeonModifierEffects.AFunerealProcessionBeginsFarFromTheWayOutAndItsWayLeadsThere",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -38865,8 +38867,10 @@ bool FCataclysmProcessionStartTest::RunTest(const FString& Parameters)
 
 	int32 OutOfSight = 0;
 	int32 Floors = 0;
-	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns})
+	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns,
+											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
 	{
+		const bool bUnderARoof = Layout == ECataclysmFloorLayout::Halls || Layout == ECataclysmFloorLayout::Caverns;
 		for (int32 Seed = 1; Seed <= 12; ++Seed)
 		{
 			FCataclysmFloorRequest Request;
@@ -38876,33 +38880,38 @@ bool FCataclysmProcessionStartTest::RunTest(const FString& Parameters)
 			FRandomStream Stream(Seed);
 			const FIntPoint Start = Procession::StartCellFor(Plan, Stream);
 			const FString Which = FString::Printf(TEXT("layout %d seed %d"), static_cast<int32>(Layout), Seed);
+			TestTrue(Which + TEXT(": the floor is of the kind asked for"), Plan.Layout == Layout);
 			if (!TestTrue(Which + TEXT(": it begins on open ground"), Plan.IsFloor(Start)))
 			{
 				continue;
 			}
-			++Floors;
+			Floors += bUnderARoof ? 1 : 0;
 			const TArray<int32> ToTheExit = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
 			TestTrue(Which + TEXT(": at least half the longest walk from the way out"),
 					 ToTheExit[Plan.IndexOf(Start)] * 2 >= FMath::Max(ToTheExit));
-			OutOfSight += UCataclysmFloorMap::LineOfSight(Plan, Plan.Entrance, Start) ? 0 : 1;
+			OutOfSight += bUnderARoof && !UCataclysmFloorMap::LineOfSight(Plan, Plan.Entrance, Start) ? 1 : 0;
 
-			const TArray<FVector2D> Way = FCataclysmFloorWay::ToTheExit(Plan, Start);
-			if (!TestTrue(Which + TEXT(": and has a way to walk"), Way.Num() >= 2))
+			for (const FIntPoint& From : {Start, Plan.Entrance})
 			{
-				continue;
-			}
-			TestTrue(Which + TEXT(": beginning where it begins"), FVector2D::Distance(Way[0], FVector2D(Start)) < 1.0);
-			TestTrue(Which + TEXT(": and ending at the way out"), Way.Last().Equals(FVector2D(Plan.Exit), 0.001));
-			bool bOpen = true;
-			for (int32 Leg = 1; Leg < Way.Num(); ++Leg)
-			{
-				for (double Share = 0.0; Share <= 1.0; Share += 0.05)
+				const FString Whose = Which + (From == Start ? TEXT(", the coffin's") : TEXT(", the wagon's"));
+				const TArray<FVector2D> Way = FCataclysmFloorWay::ToTheExit(Plan, From);
+				if (!TestTrue(Whose + TEXT(": there is a way"), Way.Num() >= 2))
 				{
-					const FVector2D At = FMath::Lerp(Way[Leg - 1], Way[Leg], Share);
-					bOpen &= Plan.IsFloor(FIntPoint(FMath::RoundToInt(At.X), FMath::RoundToInt(At.Y)));
+					continue;
 				}
+				TestTrue(Whose + TEXT(": beginning where it begins"), FVector2D::Distance(Way[0], FVector2D(From)) < 1.0);
+				TestTrue(Whose + TEXT(": and ending at the way out"), Way.Last().Equals(FVector2D(Plan.Exit), 0.001));
+				bool bOpen = true;
+				for (int32 Leg = 1; Leg < Way.Num(); ++Leg)
+				{
+					for (double Share = 0.0; Share <= 1.0; Share += 0.05)
+					{
+						const FVector2D At = FMath::Lerp(Way[Leg - 1], Way[Leg], Share);
+						bOpen &= Plan.IsFloor(FIntPoint(FMath::RoundToInt(At.X), FMath::RoundToInt(At.Y)));
+					}
+				}
+				TestTrue(Whose + TEXT(": over open ground all the way"), bOpen);
 			}
-			TestTrue(Which + TEXT(": over open ground all the way"), bOpen);
 		}
 	}
 	TestTrue(FString::Printf(TEXT("the player arriving does not see it (%d of %d floors)"), OutOfSight, Floors),
@@ -44012,7 +44021,7 @@ bool FCataclysmShadowyExitTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Gatekeeper = nullptr;
 	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
 	{
-		if (IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>())
+		if (IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature))
 		{
 			Gatekeeper = Creature;
 		}
@@ -47870,8 +47879,10 @@ bool FCataclysmTithesAltarTest::RunTest(const FString& Parameters)
 		Objects += It->RuleKey == TithesRow ? 1 : 0;
 	}
 	TestEqual(TEXT("one altar on the floor"), Objects, 1);
-	TestEqual(TEXT("on the exit cell"),
-			  static_cast<float>(FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld())), 0.0f, 1.0f);
+	// BESIDE THE STAIRS AND NOT IN THEM, since 2026-12-23: one cell away, straight or across a corner.
+	const double FromTheStairs = FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld());
+	TestTrue(FString::Printf(TEXT("on a cell beside the exit: %.1f cm from it"), FromTheStairs),
+			 FromTheStairs > 399.0 && FromTheStairs < 567.0);
 	TestEqual(TEXT("named"), Altar->DisplayName, FString(TEXT("Tithe Altar")));
 	TestEqual(TEXT("placed by the row"), Altar->RuleKey, TithesRow);
 	if (TestEqual(TEXT("four choices"), Altar->Choices.Num(), 4))
@@ -48438,8 +48449,10 @@ bool FCataclysmPactAltarTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	ACataclysmFloorObject* Altar = Mode->PactAltarNow();
-	TestEqual(TEXT("on the exit cell"),
-			  static_cast<float>(FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld())), 0.0f, 1.0f);
+	// BESIDE THE STAIRS AND NOT IN THEM, since 2026-12-23: one cell away, straight or across a corner.
+	const double FromTheStairs = FVector::Dist2D(Altar->GetActorLocation(), Mode->CurrentFloor->ExitWorld());
+	TestTrue(FString::Printf(TEXT("on a cell beside the exit: %.1f cm from it"), FromTheStairs),
+			 FromTheStairs > 399.0 && FromTheStairs < 567.0);
 	TestEqual(TEXT("named"), Altar->DisplayName, FString(TEXT("Pact Altar")));
 	TestEqual(TEXT("placed by the row"), Altar->RuleKey, PactRow);
 	if (TestEqual(TEXT("three pacts offered"), Altar->Choices.Num(), 3))
@@ -50353,7 +50366,7 @@ bool FCataclysmPassageGateTest::RunTest(const FString& Parameters)
 
 	const ACataclysmDungeonFloor* Floor = Mode->CurrentFloor.Get();
 	const FVector At = Gate->GetActorLocation();
-	TestTrue(TEXT("not on the exit cell, the Tithe Altar's"), FVector::Dist2D(At, Floor->ExitWorld()) > 1.0f);
+	TestTrue(TEXT("not on the exit cell, the stairs'"), FVector::Dist2D(At, Floor->ExitWorld()) > 1.0f);
 	TestTrue(TEXT("nor on the altar"), FVector::Dist2D(At, Mode->TitheAltarNow()->GetActorLocation()) > 1.0f);
 	bool bOnACellBeside = false;
 	const FIntPoint Exit = Floor->GetPlan().Exit;
@@ -55160,7 +55173,7 @@ bool FCataclysmWallsSectionsBeginTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Boss = nullptr;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
 	{
-		if (IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>())
+		if (IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature))
 		{
 			Boss = Creature.Get();
 		}
@@ -60990,8 +61003,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("CONTROL: floor 6 of 6 reached without a fall is the last floor"), Mode->IsOnTheLastFloor());
 	TestTrue(TEXT("CONTROL: its brief puts a boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestTrue(TEXT("CONTROL: and its population holds a Gatekeeper"),
-			 Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper) > 0);
+	TestTrue(TEXT("CONTROL: and its population holds a boss"),
+			 Mode->FloorPopulationNow().Enemies.ContainsByPredicate(
+				 [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }));
 
 	// THE FALL FROM FLOOR 3 OF 6: TEN DEEPER IS PAST THE BOTTOM, SO THE DARK FLOOR CARRIES THE NUMBER 6.
 	int32 Seed = 0;
@@ -61009,8 +61023,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("the dark floor is not the last floor, though its number is the final floor's"),
 			  Mode->IsOnTheLastFloor());
 	TestFalse(TEXT("its brief puts no boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestEqual(TEXT("and its population holds no Gatekeeper"),
-			  Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper), 0);
+	TestEqual(TEXT("and its population holds no boss"),
+			  Mode->FloorPopulationNow().Enemies.FilterByPredicate(
+				  [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }).Num(), 0);
 	TestTrue(TEXT("set-up: the dark floor placed creatures that stand"), Mode->LightforgedWallsStanding() > 0);
 	TestTrue(TEXT("the dungeon still stands while the dark floor is walked"), DarkFloorDungeonStands(Run, DungeonId));
 
@@ -61024,8 +61039,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and spent no day"), Run->DaysOwed(), OwedBefore);
 	TestTrue(TEXT("the floor arrived on is the last floor"), Mode->IsOnTheLastFloor());
 	TestTrue(TEXT("its brief puts a boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestTrue(TEXT("and its population holds a Gatekeeper"),
-			 Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper) > 0);
+	TestTrue(TEXT("and its population holds a boss"),
+			 Mode->FloorPopulationNow().Enemies.ContainsByPredicate(
+				 [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }));
 	TestEqual(TEXT("the last floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
 
 	// THE CONTROL: THE FINAL FLOOR'S OWN STAIRS CLEAR THE DUNGEON.
@@ -63216,7 +63232,7 @@ bool FCataclysmFragmentedRealityLeavingTest::RunTest(const FString& Parameters)
 //
 // A QUEST DUNGEON, ON PURPOSE, ruled 2026-10-15. The dungeon's type was the run's roll, and since 2026-10-13 a death
 // makes an ordinary dungeon hit its city and leave the map, so "the dungeon is still on the map" held only on the
-// rolls that came out Quest. A Quest dungeon does not resolve on a death and stays on the map. What a death does to
+// rolls that came out Quest. A Quest dungeon stays on the map when a death resolves it. What a death does to
 // an ordinary dungeon is tested by `Cataclysm.EmpireRun.ADeathMakesAnOrdinaryDungeonHitItsCityOnceAndLeaveTheMap`.
 //
 // An empire dungeon thirty floors deep carrying Those in the Dark, in a Standard run. One character, the player,

@@ -9,12 +9,16 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmHeavenlyCoreCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmRiftAltarCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmEnemyScore.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -25,6 +29,7 @@
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Interface/CataclysmFloorModifierPanelLayout.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
@@ -159,12 +164,12 @@ namespace CataclysmRiftAltarsTest
 									   SubType);
 	}
 
-	/** The floor's Gatekeeper, the one the population placed at the exit, or null. */
+	/** The floor's boss, the one the population placed at the exit, or null: the Abyssal Warden since 2026-12-23. */
 	ACataclysmEnemyCharacter* RiftAltarsFloorGatekeeper(const ACataclysmDungeonGameMode* Mode)
 	{
 		for (ACataclysmEnemyCharacter* Enemy : Mode->FloorEnemies)
 		{
-			if (IsValid(Enemy) && Enemy->IsA<ACataclysmGatekeeperCharacter>() && !UCataclysmSkillEffects::IsDead(Enemy))
+			if (IsValid(Enemy) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
 			{
 				return Enemy;
 			}
@@ -929,6 +934,34 @@ bool FCataclysmRiftAltarsBossLoadTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+
+	// IT IS THE ABYSSAL WARDEN AS A BOSS, AND AS STRONG AS THE GATEKEEPER THAT STOOD HERE. CONTROL: its own row's figures
+	// at that rung are others.
+	TestTrue(TEXT("**the Rift's boss is the Abyssal Warden's boss class**"),
+			 Rebuilt->GetClass() == ACataclysmAbyssalWardenBossCharacter::StaticClass());
+	TestEqual(TEXT("**at the Boss rung**"), Rebuilt->RarityStep, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FCataclysmStartingFigures AsTheGatekeeper;
+	FCataclysmStartingFigures AsAWarden;
+	const auto BuiltFrom = [&](const TCHAR* Row, FCataclysmStartingFigures& Out)
+	{
+		return UCataclysmEnemyStrength::StartingFiguresFor(
+			UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(), Row,
+			UCataclysmEnemyScore::FloorFor(Mode, ACataclysmGameMode::DifficultyTierIn(Mode)), Rebuilt->RarityStep, Out);
+	};
+	if (!TestTrue(TEXT("set-up: the score builds both rows"),
+				  BuiltFrom(TEXT("Gatekeeper"), AsTheGatekeeper) && BuiltFrom(TEXT("Abyssal_Warden"), AsAWarden)))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("RIFT BOSS FIGURES: holds %.1f health and %.2f damage; a Gatekeeper's %.1f and %.2f, a "
+								 "Warden's %.1f and %.2f"),
+							Rebuilt->GetStartingMaxHealth(), Rebuilt->GetStartingAttackDamage(), AsTheGatekeeper.Health,
+							AsTheGatekeeper.AttackDamage, AsAWarden.Health, AsAWarden.AttackDamage));
+	TestEqual(TEXT("**its health is the Gatekeeper's**"), Rebuilt->GetStartingMaxHealth(), AsTheGatekeeper.Health,
+			  FMath::Max(0.01f, AsTheGatekeeper.Health * 1.0e-4f));
+	TestEqual(TEXT("**its damage is the Gatekeeper's**"), Rebuilt->GetStartingAttackDamage(), AsTheGatekeeper.AttackDamage,
+			  FMath::Max(0.001f, AsTheGatekeeper.AttackDamage * 1.0e-4f));
+	TestTrue(TEXT("CONTROL: an ordinary Warden's would be less"), AsAWarden.Health < AsTheGatekeeper.Health * 0.9f);
 	Rebuilt->Destroy();
 	if (!TestNull(TEXT("set-up: with the rebuilt boss destroyed no Rift boss stands"), Mode->RiftBossNow()))
 	{
@@ -967,6 +1000,35 @@ bool FCataclysmRiftAltarsBossLoadTest::RunTest(const FString& Parameters)
 	Mode->RestoreCreatureRoles(*Saved, FCataclysmSavedCreature());
 	TestTrue(TEXT("the saved Gatekeeper is the Rift's boss again"), Mode->RiftBossNow() == Saved);
 	TestTrue(TEXT("and it seals the way out again"), Mode->StairsSealedBy().Contains(BossSeal));
+
+	// AND THE BOSS A RIFT HAS SINCE 2026-12-23, an Abyssal Warden at the Boss rung. The Gatekeeper above is what a save
+	// from before that day holds. CONTROL: a Warden below the Boss rung is one of the floor's creatures.
+	Saved->Destroy();
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	for (const int32 Rung : {ACataclysmEnemyCharacter::FirstBossRarityStep - 1, ACataclysmEnemyCharacter::FirstBossRarityStep})
+	{
+		FCataclysmSavedCreature Record;
+		Record.ArchetypeRow = TEXT("Abyssal_Warden");
+		Record.RarityStep = Rung;
+		const TSubclassOf<ACataclysmEnemyCharacter> Own = Mode->ClassToRestore(Record);
+		const bool bTheBoss = Rung >= ACataclysmEnemyCharacter::FirstBossRarityStep;
+		TestEqual(FString::Printf(TEXT("**a Warden saved at rung %d comes back as %s**"), Rung,
+								  bTheBoss ? TEXT("the boss") : TEXT("its archetype's own class")),
+				  Own.Get(), bTheBoss ? ACataclysmAbyssalWardenBossCharacter::StaticClass() : nullptr);
+		ACataclysmEnemyCharacter* Warden = World->SpawnActor<ACataclysmEnemyCharacter>(
+			bTheBoss ? ACataclysmAbyssalWardenBossCharacter::StaticClass() : ACataclysmAbyssalWardenCharacter::StaticClass(),
+			FVector(800.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+		if (!TestNotNull(TEXT("set-up: a saved Abyssal Warden was put back"), Warden))
+		{
+			return false;
+		}
+		Warden->SetRarityStep(Rung);
+		Mode->RestoreCreatureRoles(*Warden, Record);
+		TestEqual(FString::Printf(TEXT("**at rung %d it is the Rift's boss or it is not**"), Rung),
+				  Mode->RiftBossNow() == Warden, bTheBoss);
+		Warden->Destroy();
+	}
 	return true;
 }
 

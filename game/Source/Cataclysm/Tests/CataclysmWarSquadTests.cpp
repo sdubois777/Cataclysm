@@ -580,8 +580,8 @@ bool FCataclysmWarSquadTheChampionsGuard::RunTest(const FString&)
 	TestEqual(TEXT("**on every one the Champion stands on the boss's spot with a whole squad in its room, untrimmed**"),
 			  Wrong, 0);
 
-	// THE CONTROLS: THE SAME FLOORS SENT BY DEMONIC AND BY DEATH keep the flagged Gatekeeper alone in its room, in no
-	// pack; and WAR'S FLOOR WITHOUT THE BOSS RULE places no boss and nothing in the room.
+	// THE CONTROLS: THE SAME FLOORS SENT BY DEMONIC AND BY DEATH keep their flagged boss alone in its room, in no pack,
+	// Demonic's an Abyssal Warden at the Boss rung since 2026-12-23 and Death's a Gatekeeper; and WAR'S FLOOR WITHOUT THE BOSS RULE places no boss and nothing in the room.
 	int32 ControlsWrong = 0;
 	for (const ECataclysmType Other : {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War})
 	{
@@ -598,7 +598,10 @@ bool FCataclysmWarSquadTheChampionsGuard::RunTest(const FString&)
 			const FCataclysmFloorPopulation Placed = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
 			const FWarBossFloorSeen Seen = ReadTheBossFloor(Plan, Placed);
 			const bool bRight = Brief.bBossAtTheExit
-				? (Seen.Flagged == 1 && Seen.Boss->Creature == ECataclysmDungeonCreature::Gatekeeper
+				? (Seen.Flagged == 1
+				   && Seen.Boss->Creature == (Other == ECataclysmType::Demonic ? ECataclysmDungeonCreature::AbyssalWarden
+																			   : ECataclysmDungeonCreature::Gatekeeper)
+				   && (Other != ECataclysmType::Demonic || Seen.Boss->Rung == ACataclysmEnemyCharacter::FirstBossRarityStep)
 				   && Seen.Boss->Pack == INDEX_NONE && Seen.Boss->Cell == Plan.BossSpot && Seen.Guard.IsEmpty()
 				   && Seen.OthersInTheRoom == 0)
 				: (Seen.Flagged == 0 && Seen.OthersInTheRoom == 0);
@@ -627,7 +630,7 @@ bool FCataclysmWarSquadTheChampionsGuard::RunTest(const FString&)
 			}
 		}
 	}
-	TestEqual(TEXT("CONTROL: Demonic's and Death's boss floors keep a lone Gatekeeper, and War's floor with no boss rule "
+	TestEqual(TEXT("CONTROL: Demonic's boss floors keep a lone Abyssal Warden and Death's a lone Gatekeeper, and War's floor with no boss rule "
 				   "has no boss and an empty room"),
 			  ControlsWrong, 0);
 	return true;

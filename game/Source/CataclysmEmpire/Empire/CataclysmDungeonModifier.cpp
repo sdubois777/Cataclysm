@@ -127,6 +127,17 @@ TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::RiftPoolFor(
 	return Pool.FilterByPredicate([&Guide](const FCataclysmDungeonModifier& Row) { return Row.RowKey != Guide; });
 }
 
+TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::HollowPoolFor(
+	const TArray<FCataclysmDungeonModifier>& Pool, int32 DifficultyTier)
+{
+	static const FName Never[] = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Void_Those_in_the_Dark")),
+								   FName(TEXT("War_Supply_Lines")) };
+	return RiftPoolFor(Pool, DifficultyTier).FilterByPredicate([](const FCataclysmDungeonModifier& Row)
+	{
+		return Row.RowKey != Never[0] && Row.RowKey != Never[1] && Row.RowKey != Never[2];
+	});
+}
+
 bool UCataclysmDungeonModifierRules::CarriesTheCorruptedStalker(int32 RunStalkerSeed, int32 WalkSeed)
 {
 	const float Pinned = CVarCorruptedStalkerRoll.GetValueOnAnyThread();

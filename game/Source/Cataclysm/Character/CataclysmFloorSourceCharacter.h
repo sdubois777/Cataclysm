@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmDressedCreatureCharacter.h"
 #include "CataclysmFloorSourceCharacter.generated.h"
 
 /**
@@ -18,8 +18,13 @@
  *
  * IT DOES NOTHING. No brain (`AutoPossessAI` is disabled and there is no controller class), so it never
  * moves, turns, attacks or uses an ability: `AttackTarget` and `UseEnemyAbility` are only ever called by
- * a brain, and `EnemyAbilities` is the base's empty list. It wears the base enemy's placeholder cylinder,
- * which is engine content and not art.
+ * a brain, and `EnemyAbilities` is the base's empty list. It wears the model of its row in
+ * `CataclysmPlacedThingRows.cpp`, and the base enemy's placeholder cylinder until that model is in the game, unless a
+ * class below names a body.
+ *
+ * ONE CLASS BELOW HAS A BRAIN: `ACataclysmDroppedEyeCharacter`, which burns lanes. It is one of these because every rule
+ * that leaves out what a rule set down -- bonds, sacrifices, a floor's blessing on its creatures -- must leave it out too.
+ * For its sake this class is a dressed creature since 2026-12-23; one that names no body and draws no warning is as it was.
  *
  * NO ARCHETYPE ROW. A class naming one must name a row of `game/Data/EnemyArchetypes.csv`, which is
  * generated from the design workbook, so this one names none, as the base class does. The save system
@@ -31,7 +36,7 @@
  * ABSTRACT: a rule places one of the classes below, which the health bar names.
  */
 UCLASS(Abstract)
-class CATACLYSM_API ACataclysmFloorSourceCharacter : public ACataclysmEnemyCharacter
+class CATACLYSM_API ACataclysmFloorSourceCharacter : public ACataclysmDressedCreatureCharacter
 {
 	GENERATED_BODY()
 
@@ -51,4 +56,42 @@ public:
 	static ACataclysmEnemyCharacter* RaiseFor(ACataclysmCharacterBase* Raiser,
 											  TSubclassOf<ACataclysmEnemyCharacter> SourceClass, const FVector& Wanted,
 											  float HealthFraction);
+
+	/**
+	 * What its rule says about its look: whether it has begun something at it, how far its count is from 0 to 1, and that
+	 * it is used up while it still stands. Below half its health it looks damaged by itself, and its death leaves a wreck.
+	 * Nothing without a model.
+	 */
+	void ShowAwake(bool bNow);
+	void ShowProgress(float Now);
+	void ShowUsedUp();
+
+	/** Used up and still seen, with a model: it is only a look then, as a wreck is, so it stops nobody and is no target. */
+	bool IsOnlyALook() const { return bLooksUsedUp && Look; }
+	virtual bool IsNeverATarget() const override { return IsOnlyALook() || Super::IsNeverATarget(); }
+
+	/** IT STAYS WHERE ITS RULE PUT IT, with a model or without: no push, pull, drag or exchange of places moves it. */
+	virtual bool NothingMovesIt() const override { return true; }
+
+	const class UCataclysmPlacedThingLook* GetLook() const { return Look; }
+
+	virtual void HandleDeath() override;
+	virtual void HealthChanged() override;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void ShowItsState();
+
+	/** Gives the capsule the size of the model, whatever the rung's size, and keeps the model on the floor under it. */
+	void FitTheBody();
+	void BodyMoved(USceneComponent* Root, EUpdateTransformFlags Flags, ETeleportType Teleport);
+	float FittedAtScale = 1.0f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UCataclysmPlacedThingLook> Look;
+
+	bool bLooksAwake = false;
+	bool bLooksUsedUp = false;
 };

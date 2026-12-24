@@ -38,7 +38,8 @@
 				"Demonic_Blood_Altar"
 			],
 			"ModifierScore": 25.0,
-			"bBonus": false
+			"bBonus": false,
+			"Place": "Carved"
 		}
 	],
 	"DungeonTimers": [

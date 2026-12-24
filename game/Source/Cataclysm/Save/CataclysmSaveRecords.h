@@ -310,6 +310,10 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsPanicked = false;
 
+	/** Whether it came in a wave of a Hollow's seal, which counts how many of those are alive. False in an older file. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bFromAHollowsWave = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bPlagueHarbinger = false;
 
@@ -1215,6 +1219,30 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<int32> RiftAltarsDestroyed;
+
+	/**
+	 * A Hollow's seals on this floor, by the order they were placed in: the seconds each had been held, how many of its waves
+	 * had come and how many of their creatures had risen, and whether it was shut. EMPTY, AS IN AN OLDER FILE, leaves the rebuilt floor's seals open. No version
+	 * change. 2026-12-23.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HollowSealSecondsHeld;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> HollowSealWaves;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> HollowSealRisen;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<bool> HollowSealShut;
+
+	/**
+	 * Whether this floor of a Rift or a Hollow was finished and dropped its item, so a load drops no second one. An older
+	 * file reads as not: a Rift's floor finished before it was written drops its item after the load. 2026-12-23.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bQuestFloorFinished = false;
 
 	/**
 	 * THE DEATH ARENA'S HEADSTONES, each by its place in `FCataclysmGraveyardHeadstones::Places`, which the rebuilt
@@ -3012,6 +3040,11 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TArray<int32> LastDeathFallenCityIds;
 
+	/** `UCataclysmEmpireRun::LastDeathCityTook`, since 2026-12-23. No version was raised: a file without it loads as empty,
+	 *  and the line then says that no city fell, as it did. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	FString LastDeathCityTook;
+
 	/**
 	 * The run's Cataclysm boss dungeon: whether it has opened, the day it opened, and the floors it rolled before any
 	 * ordinary dungeon's floor was added. `UCataclysmEmpireRun::bCataclysmDungeonOpened` and the two beside it; issue
@@ -3041,6 +3074,17 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TArray<FCataclysmContribution> CataclysmContributions;
+
+	/**
+	 * `UCataclysmEmpireRun::ContributionsTakenByQuests`, so the conversion above counts those as named. No version was
+	 * raised: a file without it was written before any were taken, and loads as 0.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 ContributionsTakenByQuests = 0;
+
+	/** `UCataclysmEmpireRun::ContributionsOwedToQuests`. No version was raised: a file without it loads as empty. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<ECataclysmType, int32> ContributionsOwedToQuests;
 
 	/**
 	 * The run before this one, when it was won: the day it was won, the tier it was played at, the Cataclysm whose boss
@@ -3123,6 +3167,10 @@ public:
 
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 LastClearWalkDays = 0;
+
+	/** `UCataclysmEmpireRun::LastClearWeakenedTheBossOf`. No version was raised: a file without it loads as `None`. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	ECataclysmType LastClearWeakenedTheBossOf = ECataclysmType::None;
 
 	/**
 	 * What the days of the last walk did while the player was away: `UCataclysmEmpireRun::LastDaysAway`, for the map's

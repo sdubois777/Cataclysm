@@ -5021,19 +5021,24 @@ FVector UCataclysmSkillTemplate::AimPoint() const
 	return FVector(Origin.X + Turned.X, Origin.Y + Turned.Y, Aimed.Z);
 }
 
-void UCataclysmSkillTemplate::DrawThisUsesAimOffset()
+float UCataclysmSkillTemplate::MostAimOffsetDegrees() const
 {
-	ThisUseAimOffsetDegrees = 0.0f;
 	if (GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack)
 	{
-		return;
+		return 0.0f;
 	}
 	const UCataclysmAbilitySystemComponent* Aiming =
 		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	const float Most = Aiming
+	return Aiming
 		? FMath::Clamp(Aiming->StatForSkill(FName(UCataclysmAbilitySystemComponent::AimOffsetDegreesStat), SkillTags, 0.0f),
 					   0.0f, 180.0f)
 		: 0.0f;
+}
+
+void UCataclysmSkillTemplate::DrawThisUsesAimOffset()
+{
+	ThisUseAimOffsetDegrees = 0.0f;
+	const float Most = MostAimOffsetDegrees();
 	if (Most <= 0.0f)
 	{
 		return;

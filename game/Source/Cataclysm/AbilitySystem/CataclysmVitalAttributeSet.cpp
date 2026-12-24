@@ -361,7 +361,7 @@ void UCataclysmVitalAttributeSet::PreAttributeChange(
 		{
 			NewValue = GetMaxHealth();
 		}
-		else if (Unhurt && (Unhurt->bShrouded || Unhurt->SpectralShiftSecondsLeft > 0.0f))
+		else if (Unhurt && Unhurt->TakesNoDamage())
 		{
 			// AND ONE DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE, HELD THE SAME WAY, 2026-11-24: "becoming immune to
 			// damage" while it is out, keeping whatever hurt it carried in.

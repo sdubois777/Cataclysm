@@ -523,6 +523,11 @@ class Ability:
     #: played faster to fit, which `docs/DECISIONS.md` lists under 2026-12-21.
     animation_seconds: float = 0.0
 
+    #: How far the player must walk to leave the marker, in metres, for one that
+    #: is never laid with them in its middle. Zero means its Radius. The Angler's
+    #: Pull alone has one, 2026-12-23.
+    way_out_metres: float = 0.0
+
     #: The first phase this ability is available from. 1 for every ability of
     #: every single-phase enemy, which is six of the seven.
     #:
@@ -654,8 +659,8 @@ def warning_seconds(ability: Ability) -> float:
     fast". Ruled on 2026-12-21, issue #416. The Attack Telegraphs subsection of
     `docs/Cataclysm_GDD_v2.md` states the rule.
     """
-    radius = float(ability.params.get("Radius", 0.0))
-    return max(wind_up_seconds(radius), ability.animation_seconds)
+    way_out = ability.way_out_metres or float(ability.params.get("Radius", 0.0))
+    return max(wind_up_seconds(way_out), ability.animation_seconds)
 
 
 def quick_cast_dodge_distance(ability: Ability) -> float:
@@ -989,6 +994,9 @@ ATTACK_REACH: dict[str, float] = {
     # creature, 2026-12-21. It clings to the player from 1.5 metres, further
     # than it bites, so its bite is mostly for the player's minions.
     "Voidling": 1.32,
+
+    # The Succubus's and the Lich's 8 metres. It pulls from 10. 2026-12-23.
+    "Angler": 8.0,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -2089,6 +2097,31 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             params={"Radius": 1.32, "Angle": 90, "MaxTargets": 1},
             note="A quick swipe at whatever it stands against. A voidling that comes within 1.5 metres of the player "
                  "clings instead, so this is mostly for the player's minions. Not telegraphed.",
+        ),
+    ),
+    "Angler": (
+        # IN THE ORDER THE GAME READS THEM: the pull first, the bolt whenever there is none.
+        Ability(
+            name="Pull",
+            shape="Strike",
+            slot="Special",
+            # Used from up to 10 metres, which a strike has no parameter for. The circle's middle lies 4 metres from the player towards the nearest group, so they stand 1 metre inside
+            # its edge. One pull at a time on a floor, and none a wall would stop; the game holds both rules.
+            params={"Radius": 5.0, "Angle": 360},
+            cooldown=10.0,
+            way_out_metres=1.0,
+            # NO CLIP IS MEASURED: 1.3 seconds is the warning that was agreed, more than the metre needs.
+            animation_seconds=1.3,
+            note="A circle between the player and the nearest group, for 1.3 seconds. Whoever still stands in it is "
+                 "struck and dragged to its middle.",
+        ),
+        Ability(
+            name="Bolt",
+            shape="Projectile",
+            slot="Basic",
+            params={"Range": 8, "Radius": 0.5, "Speed": 1200},
+            quick_cast=True,
+            note="A bolt, fired half a second after it decides to, with no marker on the ground.",
         ),
     ),
 }

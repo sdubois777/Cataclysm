@@ -171,6 +171,336 @@ bonus falls by 10% every second."
 
 ---
 
+## 2026-12-23 — War's battlefield as a floor, in grey: trenches that leaps and shots cross, three ways over each
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first of three
+steps; the next two give it its ground and its large things.
+
+**WHERE IT COMES FROM.** The owner approved three pictures of War's battlefield on 2026-12-23: "Yes, build it". The size, the number of trenches and
+of ways over them, and the rule for leaps and shots are the coordinating session's, of the same day. The other numbers are judgements of the
+session that built it.
+
+**THE CONSOLE LINE `Cataclysm.WarField [tier] [seed] yes`** walks a dungeon of War whose every floor is the field, with War's own squads and loot. It
+throws away the run in progress, as `Cataclysm.VoidTown` does. The dungeon carries the place as a town's does (`FCataclysmDungeon::Place`).
+
+**THE PLAN.** One size, 40 by 26 cells, which is 160 by 104 m. The player arrives at the bottom of the picture; the stairs and the city are at the
+top, because the camera never turns.
+- Four or five trenches lie right across it, one cell wide, with 20 to 32 m of ground between them.
+- **Three ways lead over each trench**, 8 m wide, at most 40 m from one to the next. No way lies straight behind one of the trench before it. Round a
+  trench to the ground straight behind it is at most 48 m.
+- A way has boards, or is filled up with earth. On half of the floors the great sword lies over a filled one, flat in the mud; one walks over it.
+- Four gun pits, whose places the plan keeps as a list, because the siege floors will mark them on the map and have them cleared one by one. A camp
+  of two or three tents. Rows of stakes with gaps of 8 m. In each strip of ground but the
+  first a place of 20 by 20 m stays free for a squad.
+- A palisade closes the field at the sides and behind the player. At the far end the ground ends above the plain with the city.
+- 850 to 1,000 cells to walk on, beside today's middle floor of 969.
+- **THE WALK TO THE STAIRS IS 220 TO 260 M**, over 1,000 seeds. 250 m or more was planned, and 9 of those 1,000 have it: with three ways over every
+  trench one of them nearly always leads straight on. A longer walk needs fewer ways or a longer field.
+- A field with a boss keeps its last strip for the boss.
+
+**BECAUSE IT IS ONE SIZE, its walk and its openness hardly change from floor to floor.** The test that asks both of every layout leaves it out; one of
+its own asks that the trenches, the ways and the sword change.
+
+**THE EDGE IS THE TOWN'S.** A trench and the drop at the far end stop every body and let shots over; leaps and blinks cross; nobody falls in; a leap
+that would end in one is not made and costs nothing. The rules are in the entry below, "The Void's town as a floor".
+**Creatures that strike walk round a trench, and those that shoot shoot over it.**
+
+**THE EDGE IS SEEN.** The camera looks from one side, so of a trench across the picture only the far wall shows. A light border, 30 cm wide, lies on the
+ground along every edge, and the ways over have none across them.
+
+**WHAT TOWN AND FIELD SHARE STANDS ONCE:** the check that everything is reached by a passage two cells wide, and everything about the edge and the grey
+pieces (`ACataclysmOpenGround`). A test holds that 200 towns are the same, cell for cell, as before.
+
+**NOT DONE.** Some dungeon modifiers work on the ordinary halls only, War's Siege Lines with its barricades among them. A dungeon of battlefields can
+draw one, and then it does nothing. The same holds for the town. This has to be settled before an ordinary dungeon uses either floor.
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a field costs in frame time and on the stairs, and whether one names every way over a trench at a glance.
+
+---
+
+## 2026-12-23 — The Void has its own floor boss, the Watcher, and its own caster, the Angler
+
+**NEITHER GOES INTO A BUILD FOR THE OWNER BEFORE ITS OWN BODY IS THERE AND SEEN.** The fights are written; the Watcher wears the Gatekeeper's body and the Angler
+the Succubus's, and nobody has played either. Everything that depends on a body stands in `CataclysmVoidBodies.cpp`, which the new bodies fill.
+
+**THE OWNER, 2026-12-23**, chose the Watcher out of three bosses for the Void's ordinary dungeons and agreed to the Angler, both by a yes to the coordinating
+session's page. The coordinating session accepted the numbers the same day. The fights are in `docs/Cataclysm_GDD_v2.md`: "The bosses of the last floors" and
+"The Angler".
+
+**THE WATCHER IS A GATEKEEPER BY ITS ROW.** A boss floor is as strong as it was, and every rule that asks for a floor's boss finds it. The dungeon game mode makes a
+Gatekeeper at the Boss rung the Watcher in a dungeon the Void sent, when it is placed and when a save is loaded. A Hollow's sleeps, as its boss did.
+
+**JUDGEMENTS OF THE WRITING SESSION**, accepted by the coordinating session the same day:
+- **Stare begins only at somebody an eye already sees**, within 22.5 degrees of its look. Waiting until it had turned, as a shot does, would stop every attack of its
+  while the player runs round it. **Running round it is a full answer to one eye, and at half health, with three eyes, no longer a full one: that is the idea of
+  the fight.**
+- **The Gatekeeper's 3 seconds between attacks in the first half, and 2 seconds from half health on**, when the two other eyes open; each blow's damage stays. The 2
+  seconds are the coordinating session's addition: the owner's boss fights last 22 to 56 seconds, which at one attack every 4.4 seconds is 5 to 12 attacks. Dropping an eye takes no attack's place. It walks until it is 5 m away, and Stamp reaches 6 m.
+- **An Angler does not pull where a wall would stop the drag**, and 4 seconds pass after a pull before the next on that floor.
+- **Nor when the group's middle is nearer to the player than 230 cm**, ruled by the coordinating session: 5 m and the player's 42 cm, less the 315 cm they walk in
+  the 0.9 seconds the warning leaves them, are 227 cm. It shoots.
+- **A dropped eye is a thing and not a creature**, ruled by the same session: it is one of the floor sources, which about twenty rules leave out, and Volatile
+  Evolution now raises none of them. Its hit is the Watcher's own, before the floor's rules: those that raise other creatures' damage leave the eye out,
+  and March of Progress, which raises everything hostile, would count twice. Its
+  health is 2% of the Watcher's own, without what a rule gave the Watcher alone; an illusion's eye is an illusion.
+- **What that makes of its damage**, worked out and not measured, for somebody within 5 m whom every blow hits, in shares of the ordinary hit a second. Watcher: 0.34
+  with one eye and 0.41 with three, an attack every 4.4 and 3.4 seconds; the dropped eyes add 0.13. Gatekeeper: 0.29 above 30% health, 0.40 below it, which is about
+  0.35 over his second half; his burning ground is not in it. So without its eyes the Watcher deals 18% more than he does in the first half and
+  16% more in the second, and with them about 62% and 51% more.
+- **The Angler is not counted yet in the share of heavily armoured creatures** the player's skills are weighed by: no build has it before its body. Counted, the share
+  is 5 of 17 instead of 5 of 16, and Sundering Arc goes from 309% to 310%; no other skill moves. **It is counted again
+  once, when the new creatures of Death and the Void are all in**, so that Sundering Arc does not change with each of them.
+
+**SPECIFIC TO THIS GAME, read off no other**: the wedge that burns where an eye looks with gaps between three of them, the dropped eyes, and a pull towards the nearest
+group. That one pull runs at a time is the fairness the owner's page promised.
+
+---
+
+## 2026-12-23 — The Void's Quest dungeon is four floors, and the player holds two seals on each
+
+**SAID FIRST.** Nobody has played it. The seals are plain shapes until their models are made, and nothing is drawn over the closed stairs. The console variable
+`Cataclysm.HollowSealSeconds` changes the 120 seconds for a try in play; every other number stands beside it in `FCataclysmHollowSeal`.
+
+**THE OWNER, 2026-12-23**, chose the seals over the light, on a page that offered carrying a light or holding seals and recommended the light, verbatim: "I think I
+like the idea of having to find and hold seals while waves of enemies come at you. The seals should be pretty small so you have to remain on them, like 4m and
+then your progress drains while you're off of it." Then: "Let's make it so you have to hold the seals for 2 minutes each and send a wave every 30 seconds that
+gets progressively stronger. If they step off and come back on below a previous wave threshold it doesn't trigger it again." On first sizes of 5 to 11 creatures:
+"lol you baby the player. Didn't you measure the number of enemies I kill in a minute around 40?" And: "also, dying causes the dungeon to resolve. You don't get
+progress points if you die", "and I agree, 2 seals". The light was not built into the game.
+
+**RULED by the coordinating session the same day**, where the owner stated no number:
+- Off a seal the progress falls as fast as it rises. Either order. A save in the middle of a walk keeps everything.
+- **The waves are 20, 30, 40 and 50 creatures**, the later three with at least 2, 4 and 4 Heralds and the last with one Boss, out of 4, 6, 8 and 10 cracks. The
+  sizes are what the owner kills: the "DIED" lines of the packaged game's log of 2026-12-23 hold 7,278 kills in 119 minutes with a kill, which is 61 a minute,
+  72 for each minute of fighting, and 31 in the middle one of all 30-second spans.
+- At most 60 of them alive at once, the rest waiting below and none lost. Voidlings, one a second and ten at most, only while no creature of a wave is left.
+- **Half of an ordinary floor's creatures on the floor, the waves on top**, with ordinary loot and experience.
+- **A shut seal is a light** like the floor's others, and each seal lies 10 to 16 m from one of them where the floor has the room.
+- On the last floor the boss sleeps until 2 seconds after the last seal.
+- The city takes nothing when the player steps off or leaves.
+- **The timer's hits are 1, 2, then 3 stacks**, by which hit it is. They grew with the floors lost until now, and the floors no longer shrink.
+- **A saved Hollow of 20 to 50 floors becomes one of four** when the save is loaded. Its days left stay, but at most those of four floors. A player inside one
+  goes on at the matching floor, built new; items that lay on the saved floor lie at its entrance, its creatures are gone.
+- **Each finished floor but the last pays one item, one rarity below the tier's best**, and so does each floor of a Rift: "ONE rule for every Quest dungeon with
+  floors that are finished one by one". A Rift entered again after a death has its altars again and pays for them again, as its floor bosses do.
+
+**HOW OTHER GAMES DO IT.** [Diablo IV's local events](https://maxroll.gg/d4/resources/local-events) have a circle to stay in for a minute while waves come from
+all sides, four plates to stand on while monsters attack, and one event that stops when the player leaves its circle. Two minutes are longer than anything found
+there and are the owner's. In [Team Fortress 2](https://wiki.teamfortress.com/wiki/Control_point_timing) a point's progress falls while nobody stands on it, on
+neutral points as fast as it is gained. Ours alone: the 4 meters, the two minutes and a stronger wave every 30 seconds, which are the owner's; the seal's lids as
+the progress, voidlings only between the waves, the shut seal as a light, and the sleeping boss.
+
+**JUDGEMENTS OF THE WRITING SESSION:**
+- **The 60 are counted over the whole floor**, not for each seal, because those one seal sent follow the player to the next. So are the ten voidlings, and none
+  rises while a creature of either seal's waves is left. No voidling rises while nobody stands on a seal.
+- A wave's kinds are read group by group from a second drawing of the floor. Its creatures belong to none of the floor's groups, as no creature does that a rule sends.
+- When a wave has fewer Heralds than the table asks, its highest creatures are raised, a voidling only when nothing else is left. The Boss is raised first.
+- **The Boss of a wave ends what a boss's death ends**: the stacks of Raw Sewage, Wasting Sickness and the other modifiers that name a boss. It is not the floor's
+  boss, holds no stairs and drops what a creature of its rung drops.
+- Creatures still under a mark when the game is saved climb out after the load.
+- **Under Shadowy Enemies what a rule sends is never shrouded**, so the waves can be hurt at an open seal, which gives no light; the floor's own half is shrouded.
+- A floor is counted as cleared, for its clear time and Trial of Endurance, when its own creatures and those of the waves then standing are dead, also before the
+  seals are shut.
+- Where a floor has no two places 8 cells apart with room round them, the lights are given up first, then the distance is halved, then the room; a test prints
+  how often on 200 floors of each kind.
+- **Four modifiers are never drawn for a Hollow**, chosen after reading every one of them: Lightforged Walls, Those in the Dark, Supply Lines and, at tier 1, the
+  Demonic Guide. Forced March and the Edict of Vigil, which punish standing still, stay: there is room to move inside 4 meters.
+
+---
+
+## 2026-12-23 — A death in a Quest dungeon resolves it, exactly as its timer does
+
+**SAID FIRST.** Nobody has played it. The figures are from the simulation, which plays by a simple plan, and a row of 4,000 campaigns varies by about 0.8 points
+by chance alone, so most of the differences below are too small to be told from chance.
+
+**THE OWNER, 2026-12-23**, about the Void's Quest dungeon, verbatim: "also, dying causes the dungeon to resolve. You don't get progress points if you die". What
+resolving is for a Quest dungeon the owner had said on 2026-10-08: "Quest dungeons will do their city/population damage, and either refresh their timer and stay
+on that city, or potentially move to an adjacent city." Until now a death left a Quest dungeon as it was, a judgement of 2026-10-09.
+
+**RULED by the coordinating session the same day:** it holds for the Quest dungeons of every Cataclysm, so that dying is one rule in the whole game.
+- **It is the timer's own function**, not a second one: the city takes the hit, a Hollow's as 1, 2, then 3 void stacks; the timer is full again; the dungeon may
+  move. Nothing done in it is kept. A city felled by it falls as by a timer.
+- **A Rift** does the same, and the surge that a death in one brings (the owner, 2026-11-24) comes as before.
+- **Not touched:** a Dungeon City, which has no timer, and the Cataclysm's own dungeon and the Last Stand, where a death ends the run. The days a death costs are
+  paid as before.
+- The line after a death names what the city took. War's siege of several floors, which is not built, will follow the rule too.
+
+**WHAT IT COSTS**, won in the simulation on commit `3fce41f03`, 4,000 campaigns a row, the rule on the last boss below in both columns, War's Quest dungeon at its
+planned eight floors, a single Cataclysm at tier 1 and all four at tier 4. The first figure is a player who clears the most urgent dungeon first, the second one who
+goes for the Quest dungeons first:
+
+| | A death leaves it | A death resolves it |
+|---|---|---|
+| Demonic alone | 50.4%, 49.6% | 50.6%, 49.8% |
+| Death alone | 57.6%, 58.4% | 57.7%, 57.7% |
+| War alone | 56.3%, 55.5% | 57.8%, 56.2% |
+| The Void alone | 54.1%, 54.0% | 54.5%, 54.4% |
+| All four at once | 25.6%, 27.2% | 25.1%, 26.6% |
+
+The cities lost change by at most 0.08 a campaign. The simulation's switch is `death_resolves_quest_dungeon`.
+
+**Why it changes so little:** the simulated player dies in a Quest dungeon less than once a campaign: 0.95 times against Demonic alone, 0.79 against War, 0.48
+against Death, 0.31 against the Void (1,000 campaigns each) and 0.76 against all four (300 campaigns). A player who dies there more often pays more, and the
+figures say nothing about that.
+
+**War's row needs its Quest dungeon of eight floors, which is not built.** With the siege as it is built today, the rule on the last boss, and a
+death leaving the dungeon as it was, War alone is won 13.5% and 20.4% of the time in the same two orders. With a death
+resolving it the second is 20.0%; the first was not measured.
+
+---
+
+## 2026-12-23 — Every Quest dungeon defeated takes the strength of one ordinary dungeon off the last boss
+
+**SAID FIRST.** Nobody has played it. The figures are from the simulation, which plays by a simple plan.
+
+**THE OWNER, 2026-12-23**, on a page with four picks, this rule among them, verbatim: "Your picks work". The page said: "every Quest dungeon you clear
+takes the strength of one ordinary dungeon off the last boss again. It would hold for all four Cataclysms, so there is no exception to learn."
+
+- **What is taken** is one contribution (issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037)): the newest one the same Cataclysm sent, with
+  its sub-type's strength, its part of the ability level and its 2% item quantity. The newest is what the simulation took; its fight does not read the
+  sub-type, so which one is taken is a judgement.
+- **The order of clearing does not matter.** A Quest dungeon that finds no contribution of its Cataclysm takes the next one, counted for each Cataclysm and
+  saved. The coordinating session, 2026-12-23: the owner read "every Quest dungeon you clear" and "no exception to learn", and a player who clears the Quest
+  dungeon first must not lose what it gives. Contributions without a sender, from saves older than issue #3037, are never taken.
+- **No floors are taken back**, because no boss dungeon has grown since 2026-12-09.
+- **The count of ordinary dungeons defeated stays as it is**: it says what the player cleared, and the empire tree reads it. The save holds how many were
+  taken, because a load gives an old file one contribution for each ordinary dungeon it does not name, and would have given back every one taken.
+- **The empire map says it** in the line after the clear, also when the next ordinary dungeon is the one taken. **The city screen says it before** the dungeon
+  is entered.
+- **"Void countermeasures" is struck from the design**: it was never described, and clearing the Void's dungeons already takes stacks off a city.
+
+**WHY.** The Void's Quest dungeon goes to four floors and War's to eight, neither of which is built. The days that saves go into ordinary dungeons, and each
+of those strengthens the last boss, so the Void was won less often than before. Won in the simulation on commit `79300d1d3`, 4,000 campaigns a row, with
+those lengths; the first figure is a player who clears the most urgent dungeon first, the second one who goes for the Quest dungeons first. The right column was measured again with the order of clearing not mattering, which
+adds 0.1 to 1.9 points to what it was without that:
+
+| | Without the rule | With it |
+|---|---|---|
+| Demonic alone | 35.8%, 35.1% | 50.4%, 49.6% |
+| Death alone | 51.8%, 56.8% | 57.6%, 58.4% |
+| War alone | 45.6%, 44.3% | 56.3%, 55.5% |
+| The Void alone | 47.8%, 47.8% | 54.0%, 54.1% |
+| All four at once | 23.3%, 25.1% | 26.3%, 26.9% |
+
+**War's row needs its Quest dungeon of eight floors, which is not built.** With the siege as it is built today, the rule on the last boss, and a
+death leaving the dungeon as it was, War alone is won 13.5% and 20.4% of the time in the same two orders. With a death
+resolving it the second is 20.0%; the first was not measured.
+
+**The price:** each Cataclysm alone is won more often. If play shows it is too easy, the last boss is made stronger for all of them alike. The rule is built
+before the shorter Quest dungeons, and until those are built the figures above do not hold.
+
+---
+
+## 2026-12-23 — In the Void Nexus's room the camera moves back by itself for the fight, and the mouse wheel still decides
+
+**THE OWNER, 2026-12-23**, on the picture of the Void Nexus and two proposals, one of them that the camera moves back to 12 meters by itself when its fight
+begins and returns afterwards while the wheel still works, verbatim: "Yes, both".
+
+**WHY.** The Nexus stands about 7.2 m tall in a room 36 m across. At the ordinary distance the camera shows neither its whole body nor the seals round it.
+**ANOTHER GAME DOES THE SAME**: Diablo IV's camera moves further back by itself in its fights against world bosses
+([mein-mmo](https://mein-mmo.de/en/diablo-4-restricts-what-you-can-see-from-the-world-but-there-is-a-good-reason-for-that-explains-someone-who-should-know,980265),
+[Game8](https://game8.co/games/Diablo-4/archives/409371); both read as a search's summary, not in full).
+
+**RULED by the coordinating session**, not by the owner:
+- **It begins** with the player's first action, and **ends** when the Nexus is dead, the player is dead or the player has left the room.
+- **It takes one second.** A wheel notch's own speed is too quick for four meters or more.
+- **The wheel wins.** One turn during the fight and nothing moves the camera by itself any more, at the end neither.
+- **A load in the middle of the fight** starts at 12 m at once, before the player's first action.
+- **The distance is one number at the creature**, 0 for every other one, so that another giant can be given one later.
+
+**A JUDGEMENT OF THE BUILDER**: a notch turned while the camera is still gliding counts from where the camera is, not from where it was going.
+
+---
+
+## 2026-12-23 — A thing a rule places on a floor shows what state it is in, stays there broken, is as wide as it looks, and closes no way
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. The models are not in the game yet: a thing without all of its
+files looks, stands and is walked through as before.
+
+**THE OWNER, 2026-12-23**: "All dungeon modifiers and enemy modifiers that rely on putting in an asset need to actually have an asset made for them. Like
+altars and the supply line wagon and that sort of thing." Their looks are on four pages which the owner approved the same day.
+
+**RULED by the coordinating session** on the same day, what the pages leave open. It is made for fifteen things first: the Rift's altar, the Abyssal Rift,
+the Psyker's anchors and conduits, the Pact Altar, the Infernal Beacon, the Grim Totem, the Necrotic Bloom, the Obsidian Sarcophagus, the bone pyre, the
+War Banner, the three Battlefield Relics and the Portal.
+- **What is broken or used up stays to be seen until the floor is left.** It stops nobody, is no target and has no name. A load lays it down again from
+  what a save already holds, so older saves have it too. The bone pyre's bones go after 6 seconds, because an enemy leaves a new pyre every 8. A new
+  thing on the same spot takes away only a wreck of its own kind.
+- **A thing below half its health looks damaged.** A blow wakes it, as its rule does.
+- **An altar at the way out stands beside the stairs and never in them**, on the cell furthest from the floor's entrance that is free. Until then the
+  first of them stood on the stairs. The Blood Altar, which is only a ring so far, stays there until it has a model.
+- **A thing is as wide as it looks**: whoever walks is stopped by it and is led round it. Shots and lines of sight pass a thing that has no health. A
+  rung does not enlarge a thing's model or its body.
+- **It never closes a way.** The widest creature at the highest rung, 3.5 metres, still gets from every cell to every other and to the stairs. Where it
+  would not, the thing goes to the next free place, and where there is none it is walked through. No obstacle raised later closes the way past it either.
+  A way past a thing never leads over a chasm of Those in the Dark, and one that a barrier of Lightforged Walls still closes counts as a way.
+- **Nothing moves what a modifier or a boss sets down**: no push, pull, drag, knockdown or exchange of places, whether it has its model yet or not, so
+  that a player need not know which has one. It does not count as a moved enemy. Exceptions are only things whose own words say that they walk or are
+  carried; none of the eighteen kinds that exist today does.
+- **A player whose save holds a place inside such a thing** is put beside it by the load.
+- **No creature of the floor is placed inside it**, and one that an enemy raises stands clear of a wall with its model's width.
+- **It is reached at its edge**: by the player's hand, by a click attack, and by a minion or a gadget.
+
+**NOT DONE.** A skill that strikes along a line still asks for the middle of a thing, so a line that crosses only its side misses. After a load the
+Psyker's broken anchors and conduits are not there, because its fight raises them anew.
+
+---
+
+## 2026-12-23 — Each Cataclysm has its own boss at the end of its ordinary dungeons, and War's Quest dungeon has eight floors
+
+**SAID FIRST.** Nobody has played any of it, and none of it is built when this is written. How long the fights last is an aim (about one minute) and has
+not been calculated. What eight floors do to a campaign of War is measured in the simulation (at the end of this entry), and the simulation knows nothing of the battlefield.
+
+**THE OWNER, 2026-12-23**, on the page that describes the five fights, War's siege dungeon and three picks, verbatim: "Yes, all six". The fights and their
+numbers are in `docs/Cataclysm_GDD_v2.md`, "The bosses of the last floors", and the siege's floors under "World War". The three picks:
+- **The Cursed Abomination is a creature of its own**, not a stronger Lich. A Lich is thin, slow and keeps away, and cannot show that it grows with every
+  fallen city.
+- **War's siege dungeon has three army floors**, so eight in all; two or five were the other choices. To be looked at again after the first battlefield
+  has been played.
+- **The Siege Commander wears the War Gunner's body** in other armour with a long coat; the Shieldbearer's was the other choice.
+
+**RULED by the coordinating session**, not by the owner:
+- **The order of building**: the Abyssal Warden, then the Champion, the Lich once the Unburied exist, the Abomination once it has a body, the Commander once
+  the battlefield exists. Until a boss is built the Gatekeeper keeps its place.
+- **At the Boss rung health and damage are the Gatekeeper's shares**, 5.0 and 2.1, and the ordinary creatures keep theirs (Warden 3.5 and 1.9, Centurion 2.5
+  and 1.6). So a boss floor is as strong as it was. Armour comes from the same row, and the Warden as boss has the Gatekeeper's 30% resistance.
+
+**JUDGED by the session that builds it:**
+- **An Abyssal Warden at the Boss rung is the boss, wherever it is placed**, and a Centurion at the Boss rung is the Champion. A saved floor therefore needs
+  no new field: the kind and the rung say it.
+- **The roar closes the cracks it broke open.** Were they to stay, four circles would lie on the floor at every roar after the first minute.
+- **"A way out is always left" is measured as a walk**: 5.6 metres, which is what the slowest class walks in the warning's 2 seconds after 0.4 seconds to
+  notice it. A crack that closes the last way is left out of that roar, the nearest to the player first, and stays open. Where the ring alone leaves
+  none, as in a corner of the room, it does not roar until there is one.
+- **After the phase change it roars only after the third charge**, and not on the 12 seconds as well. A row that cannot go on for 4 seconds ends.
+  **The next row begins 6 seconds after the last one ended at the earliest**, a figure of the coordinating session: without it the charge was ready again
+  before anything else, and from half health on the boss never split the floor and never used its fists.
+- **The Stampede's warning stays 0.83 seconds**, which the page gives as 0.8.
+- **It charges its 12 metres in the 0.7 seconds of its clip**, as the ordinary one its 8, so it runs faster.
+
+**Researched:** in Diablo II's siege quest the overseer stands among catapults with his horde (https://diablo.fandom.com/wiki/Siege_on_Harrogath_(Quest)).
+Nothing found settles the other fights; they are judgements.
+
+**THE SIEGE'S TIMER, ruled by the coordinating session on 2026-12-23** from the measurement below: that of any dungeon of eight floors, about 23 days
+(10 and 1.6 for each floor, before the empire tree's days), and nothing else changed for War. A timer as long as today's was the other choice; with it a
+siege almost never reaches its city.
+
+Simulation on commit `79300d1d3`, 4,000 campaigns a row on the same seeds. The first figure is a player who clears the most urgent dungeon first, the
+second one who goes for the Quest dungeons first.
+
+| | Today, 20 to 50 floors | Eight floors, 23 days | Eight floors, today's timer |
+|---|---|---|---|
+| Won, War alone | 13.1%, 19.8% | 45.6%, 44.3% | 45.8%, 43.2% |
+| Won, all four at once | 12.2%, 8.0% | 22.8%, 26.5% | 22.9%, 25.2% |
+| Times a siege's timer runs out on its city, War alone | 12.0, 11.0 | 2.1, 1.9 | 0.06, 0.04 |
+| Cities lost, War alone | 19.8, 18.8 | 2.6, 2.5 | 2.7, 2.5 |
+| Floors cleared, War alone | 275, 281 | 228, 227 | 228, 226 |
+
+Each of the others alone as it is today: Demonic 35.8% and 35.1%, Death 51.8% and 56.8%, the Void 54.0% and 55.2%. The two halves of a row lie at most
+3.5 points apart, and 5.3 for Demonic with the Quest dungeons first.
+
+---
+
 ## 2026-12-23 — A trap's cast comes down on the enemy that set it off
 
 **SAID FIRST.** Nobody has played it. What its Unreal tests said stands in the pull request.
@@ -1016,6 +1346,53 @@ of both skills.
 
 **CHECKED AND FOUND SETTLED, no change:** Withered Touch cuts the damage of an orbit and of an enemy moved against another since pull request
 3507; a timed aura makes the pulse that falls due as it ends (3507); Conflagration passes a burn on from a death in a follower's ring too (3499).
+
+---
+
+## 2026-12-23 — The Void's town as a floor, in grey: a floor over a depth, which leaps cross and nothing falls into
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first of four
+steps; the next three give it its look.
+
+**WHERE IT COMES FROM.** The owner approved three pictures of a Void town on 2026-12-23. The owner's words on dungeons, 2026-12-21: they are small
+worlds with natural edges and not halls with other textures.
+
+**THE CONSOLE LINE `Cataclysm.VoidTown [tier] [seed] yes`** walks a dungeon of the Void whose every floor is a town, with the creatures and the loot
+any Void dungeon has. It throws away the run in progress, as `Cataclysm.OpenDungeon` does. The dungeon carries the mark
+(`FCataclysmDungeon::Place`), so a walk saved in a town loads the same town. **No save version is raised:** an older file has no such dungeon and
+keeps the default.
+
+**THE PLAN.**
+- Four outlines: one piece, two pieces joined by bridges, a ring round a hole, a long ridge. Two following floors never share one.
+- Ten to fifteen places, joined by streets: a gate, squares, yards, gardens, rows of houses, broken ground, and a chapel that holds the stairs. No two
+  of one kind stand side by side, and no passage is under two cells, which is 8 m.
+- 600 cells or more to walk on, and at most 420 m to the stairs. Both limits are today's floors': over 200 floors of halls and caverns the middle
+  one had 969 cells and the longest walk was 420 m. Over the same 200 seeds the towns have 711 to 1,166 cells, middle 951, and 164 to 408 m,
+  middle 248.
+- **A TOWN'S GRID IS LARGER THAN 48 CELLS A SIDE**, up to 62. The number of creatures for each cell stays as it is, so a smaller town would have had
+  fewer. From corner to corner it has at most 75 cells, because three rules need a creature to see 300 m across a floor.
+
+**GROUPS.** A group stands where the cell and the eight round it are free, which is a circle of 12 m. A street holds three creatures at most.
+
+**THE EDGE. NOBODY FALLS.** An unseen edge stands where the ground ends, by the rule of the game's pits: it stops every body and lets shots over. A run, a
+dash, a push, a pull and a drag stop there, the player's and an enemy's.
+- **A leap and a blink cross it**, the player's and an enemy's, when they land on ground. Aimed at the depth, they land on the nearest ground in
+  their reach. With no ground in reach but where the user stands, the move does not happen and costs nothing. A move whose way is drawn only
+  after it is paid for, a random direction or a turned aim, is paid for and lands on the nearest ground in its reach.
+- **A house, a wall, a fountain, a column, a tomb and a ruin stop a leap as a wall does on every other floor**: a move aimed at one is paid for, is
+  stopped by it and strikes where it ends. One stopped over the depth is put on the nearest ground with nothing solid between, so never behind it.
+- **A short click over the depth walks to the ground nearest to it.** Steering with the button held stops at the edge.
+- **Every other instant move that ends over the depth ends on the nearest ground.** One place sees to it
+  (`UCataclysmMovement::NoteRelocatedInstantly`), so a move added later keeps the rule too. A move the player did not choose is not made toward the
+  depth, as with a chasm.
+- **What a player picks up, a summon, a trap, a gadget, a planted weapon and a creature called to a free point never lie over the depth**: they go to
+  the nearest ground.
+- The cursor over the depth finds a place at the ground's height, so a skill can be aimed there.
+
+**WHAT STANDS BETWEEN THE CAMERA AND GROUND ONE CAN WALK ON IS LOW**, 85 cm, so no house hides a fight. Shots pass over a low thing as over any
+low wall. A judgement of the session that built it.
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a town costs in frame time and on the stairs. The pull request holds the figures.
 
 ---
 

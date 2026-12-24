@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Components/SceneComponent.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -530,6 +531,17 @@ FVector UCataclysmDropSpawner::ScatterOffset(int32 Index, int32 Count)
 	return FVector(Radius * FMath::Cos(Angle), Radius * FMath::Sin(Angle), 0.0f);
 }
 
+namespace
+{
+	/** Where a drop asked for at `At` lies: there, or on the nearest ground when that is over a town's depth. */
+	FVector OnGroundForADrop(const UWorld* World, const FVector& At)
+	{
+		// FAR ENOUGH IN TO BE WALKED ONTO: a player's body keeps its own radius from the edge.
+		constexpr float InsideCm = 40.0f;
+		return UCataclysmMovement::NearestGround(World, At, InsideCm);
+	}
+}
+
 FVector UCataclysmDropSpawner::DropSpotInFrontOf(const AActor& Character)
 {
 	// THE FORWARD VECTOR AND NOT THE CAMERA'S, because what a player is looking
@@ -554,7 +566,7 @@ ACataclysmDroppedItem* UCataclysmDropSpawner::PutOnTheFloor(
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	ACataclysmDroppedItem* Drop = World->SpawnActor<ACataclysmDroppedItem>(
-		ACataclysmDroppedItem::StaticClass(), At, FRotator::ZeroRotator,
+		ACataclysmDroppedItem::StaticClass(), OnGroundForADrop(World, At), FRotator::ZeroRotator,
 		Parameters);
 	if (!Drop)
 	{
@@ -838,7 +850,7 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 
 		ACataclysmDroppedItem* Drop = World->SpawnActor<ACataclysmDroppedItem>(
 			ACataclysmDroppedItem::StaticClass(),
-			At + ScatterOffset(Index, Total), FRotator::ZeroRotator,
+			OnGroundForADrop(World, At + ScatterOffset(Index, Total)), FRotator::ZeroRotator,
 			Parameters);
 		if (!Drop)
 		{
@@ -1348,7 +1360,7 @@ int32 UCataclysmDropSpawner::SpawnMaterialsFor(UWorld* World, FName EnemyRarity,
 		// the total rather than letting this work one out.
 		ACataclysmDroppedItem* Drop = World->SpawnActor<ACataclysmDroppedItem>(
 			ACataclysmDroppedItem::StaticClass(),
-			At + ScatterOffset(AlreadyOnTheFloor + Index, TotalDrops),
+			OnGroundForADrop(World, At + ScatterOffset(AlreadyOnTheFloor + Index, TotalDrops)),
 			FRotator::ZeroRotator, Parameters);
 		if (!Drop)
 		{

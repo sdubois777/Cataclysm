@@ -17,6 +17,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmCenturionCharacter.h"
+#include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -148,12 +149,16 @@ namespace CataclysmBossFloorTest
 		return DungeonId;
 	}
 
-	/** The floor's Gatekeeper, the one the population placed at the exit, or null. */
+	/**
+	 * The floor's Gatekeeper, the one the population placed at the exit, or null: on a Demonic floor that is no arena the
+	 * Abyssal Warden, which stands in its place since 2026-12-23. Never War's Champion.
+	 */
 	ACataclysmEnemyCharacter* BossFloorGatekeeper(const ACataclysmDungeonGameMode* Mode)
 	{
 		for (ACataclysmEnemyCharacter* Enemy : Mode->FloorEnemies)
 		{
-			if (IsValid(Enemy) && Enemy->IsA<ACataclysmGatekeeperCharacter>())
+			if (IsValid(Enemy)
+				&& (Enemy->IsA<ACataclysmGatekeeperCharacter>() || Enemy->IsA<ACataclysmAbyssalWardenCharacter>()))
 			{
 				return Enemy;
 			}
@@ -3838,7 +3843,7 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 
 /**
  * A SAVE KEEPS THE IMPS A GATEKEEPER CALLED, AND THE LOADED GATEKEEPER COUNTS THEM. Issue #3051. The Gatekeeper on the
- * first floor of an Elite dungeon Demonic sent calls three; the floor is saved as a save gathers it, built again, and the
+ * first floor of an Elite dungeon Death sent (Demonic's boss is the Abyssal Warden since 2026-12-23) calls three; the floor is saved as a save gathers it, built again, and the
  * creatures put back as a load puts them back. The three come back on the floor's list, paying nothing. Then the loaded
  * Gatekeeper casts twice: six stand and not nine, because the three that came back count toward its six.
  *
@@ -3876,7 +3881,7 @@ bool FCataclysmBossFloorCalledImpsSavedTest::RunTest(const FString& Parameters)
 	Mode->StartPlay();
 	const int32 DungeonId = EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic,
 												  ECataclysmDungeonSubType::Elite, /*bWakeTheBoss=*/true,
-												  ECataclysmType::Demonic);
+												  ECataclysmType::Death);
 	if (DungeonId == INDEX_NONE)
 	{
 		return false;

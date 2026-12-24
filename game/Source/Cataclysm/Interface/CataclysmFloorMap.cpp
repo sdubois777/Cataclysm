@@ -403,6 +403,17 @@ FCataclysmFloorMapObjectives UCataclysmFloorMap::ObjectivesToMark(const ACatacly
 			Mark(Altar);
 		}
 	}
+	// A HOLLOW'S OPEN SEALS, all from the start; a shut one is no longer marked. 2026-12-23.
+	if (Seals(GameMode::HollowSealKey))
+	{
+		for (const GameMode::FHollowSealHere& Seal : Mode.HollowSealsNow())
+		{
+			if (!Seal.Rules.IsShut())
+			{
+				Mark(Seal.Body.Get());
+			}
+		}
+	}
 	if (Seals(GameMode::RiftBossSealKey))
 	{
 		Mark(Mode.RiftBossNow());

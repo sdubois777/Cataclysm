@@ -1691,7 +1691,7 @@ bool FCataclysmDeathFellsTheCityTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathResolvesNoQuestDungeonTest,
-	"Cataclysm.DungeonMode.ADeathInAQuestDungeonOrADungeonCityCostsTheDaysAndResolvesNothing",
+	"Cataclysm.DungeonMode.ADeathResolvesAQuestDungeonAndNothingInADungeonCityAndBothCostTheDays",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDeathResolvesNoQuestDungeonTest::RunTest(const FString& Parameters)
@@ -1699,8 +1699,8 @@ bool FCataclysmDeathResolvesNoQuestDungeonTest::RunTest(const FString& Parameter
 	using namespace CataclysmDeathEndsDungeonTest;
 
 	// EVERY CASE CARRIES THE SAME DAMAGE, 100 points of defence and 50 of
-	// population, on a city that is standing. So if a death resolved a Quest
-	// dungeon or a Dungeon City by mistake, the city would show it.
+	// population, on a city that is standing. So if a death resolved a
+	// Dungeon City by mistake, the city would show it.
 
 	// -- A Quest dungeon ---------------------------------------------------
 	//
@@ -1711,7 +1711,7 @@ bool FCataclysmDeathResolvesNoQuestDungeonTest::RunTest(const FString& Parameter
 	// inside the five days would take an ordinary hit from the host in both
 	// passes and make that control false. Until that date the timer had 3
 	// days left and ran out on the third. With 12 it runs the five days and
-	// reads 7. A death that touched the timer would leave some other figure.
+	// reads 7 without the death, and 20 with it: full again, less the five.
 	//
 	// THE 25 IS SET HERE AND NOT READ FROM THE GAME. The test needs a Quest
 	// timer with 12 days left, because it runs five; any timer longer than that
@@ -1742,17 +1742,16 @@ bool FCataclysmDeathResolvesNoQuestDungeonTest::RunTest(const FString& Parameter
 	}
 
 	TestEqual(TEXT("Quest: the death cost five days"), QuestDeath.DaysPassed, 5);
-	TestEqual(TEXT("Quest: no resolve cost a city"), QuestDeath.Detonated, 0);
-	TestEqual(TEXT("Quest: every city's defence is what the days alone make it"),
-			  QuestDeath.Defence, QuestControl.Defence, 0.01f);
-	TestEqual(TEXT("Quest: and every city's population"),
-			  QuestDeath.Population, QuestControl.Population, 0.01f);
-	TestEqual(TEXT("Quest: its timer is what the days alone make it"),
-			  QuestDeath.TimerLeft, QuestControl.TimerLeft, 0.001f);
-	TestEqual(TEXT("Quest: it has run out as many times as the days alone make it"),
-			  QuestDeath.TimesResolved, QuestControl.TimesResolved);
-	TestEqual(TEXT("Quest: it stands on the city the days alone leave it on"),
-			  QuestDeath.CityOfTheDungeon, QuestControl.CityOfTheDungeon);
+	// EXACTLY ITS TIMER RUNNING OUT, since 2026-12-23 (the owner: "also, dying causes the dungeon to resolve"): its city
+	// is hit by an ordinary dungeon's hit, and its timer is full from the death on. It is not counted among the ordinary
+	// dungeons' detonations, as its timer's hits are not.
+	TestEqual(TEXT("Quest: no ordinary dungeon detonated"), QuestDeath.Detonated, 0);
+	TestTrue(TEXT("**Quest: its city lost defence**"), QuestDeath.Defence < QuestControl.Defence - 1.0f);
+	TestTrue(TEXT("**Quest: and people**"), QuestDeath.Population < QuestControl.Population - 1.0f);
+	TestEqual(TEXT("**Quest: its timer was full at the death and ran the five days**"),
+			  QuestDeath.TimerLeft, QuestTimer - 5.0f, 0.001f);
+	TestEqual(TEXT("**Quest: it has resolved once**"), QuestDeath.TimesResolved, 1);
+	TestEqual(TEXT("CONTROL, Quest: and not at all without the death"), QuestControl.TimesResolved, 0);
 	TestEqual(TEXT("Quest: the player is out of the dungeon"),
 			  QuestDeath.BoundAfter, INDEX_NONE);
 
