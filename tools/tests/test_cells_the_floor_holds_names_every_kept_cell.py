@@ -38,6 +38,9 @@ HARMLESS = {
     "FloorSections": "ruled 2026-10-08: a closed section barrier's cells are Solid in the plan, which the placement "
                      "rule refuses before it asks what is held, and an opened barrier's cells are ordinary floor, so "
                      "they are not added to the cells the floor holds; nothing is placed from this list",
+    "SiegeLineStrips": "which strip between two trenches of a War field each cell lies in, read only to tell which side of an "
+                       "open way is the far one when the creatures are placed; the open ways and the barricades are "
+                       "SiegeLineGaps and SiegeLineCells, which are held",
     "AngelicStatues": "ruled 2026-10-08: a standing statue's cell is Solid in the plan, which the placement rule refuses "
                       "before it asks what is held; a woken statue's cell is ordinary floor, and the warden raised "
                       "on it is held as any living creature's cell is",
