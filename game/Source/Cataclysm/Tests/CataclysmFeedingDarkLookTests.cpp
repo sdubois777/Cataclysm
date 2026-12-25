@@ -268,6 +268,22 @@ CATACLYSM_FEEDING_DARK_LOOK_TEST(FCataclysmDarkFeastTest, "Cataclysm.FeedingDark
 	const int32 Fed = Answer.Asked.FilterByPredicate([&](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == EMoment::Fed && One.Body == User; }).Num();
 	TestEqual(TEXT("THE USER IS FED once for each pair of jaws"), Fed, FCataclysmFeedingDarkLook::MostBites);
 
+	// THE JAWS NEVER RISE ROUND THE USER, wherever the dead came to lie.
+	for (const FVector& Lies : {FVector(100.0, 200.0, 0.0), FVector(140.0, 200.0, 0.0), FVector(100.0, 80.0, 0.0), FVector(400.0, 200.0, 0.0), FVector(700.0, 200.0, 0.0)})
+	{
+		const FVector Stands(100.0, 200.0, 90.0);
+		FVector Middle = Lies;
+		const float Round = FCataclysmFeedingDarkLook::KeepOffTheUser(Middle, 150.0f, Stands);
+		const double Between = FVector::Dist2D(Middle, Stands);
+		TestTrue(*FString::Printf(TEXT("JAWS OF %.0f CM STAND %.0f CM FROM THE USER"), Round, Between), Between >= Round + FCataclysmFeedingDarkLook::OffTheUserCm - 0.1);
+		TestTrue(TEXT("as large as they can be there"), Round >= FCataclysmFeedingDarkLook::SmallestRoundCm && Round <= 150.0f);
+		TestEqual(TEXT("and at the floor's height"), Middle.Z, Lies.Z);
+		if (FVector::Dist2D(Lies, Stands) >= 200.0)
+		{
+			TestTrue(TEXT("CONTROL: far from the user nothing changes"), Middle.Equals(Lies) && Round == 150.0f);
+		}
+	}
+
 	// ONE THAT A SKILL DRAGS OFF AS IT DIES is eaten where it comes to lie.
 	ACataclysmImpCharacter* Dragged = World->SpawnActor<ACataclysmImpCharacter>(FVector(0.0, 1200.0, 96.0), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("set-up: one to drag"), Dragged))

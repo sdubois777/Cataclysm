@@ -428,6 +428,19 @@ bool ACataclysmDarkFeast::LiesStill(FDead& One, float DeltaSeconds)
 	return !Body || One.Rests >= 0.03f || One.Since >= WaitsAtMostSeconds;
 }
 
+float FCataclysmFeedingDarkLook::KeepOffTheUser(FVector& Middle, float RoundCm, const FVector& User)
+{
+	const float Off = static_cast<float>(FVector::Dist2D(Middle, User));
+	const float Round = FMath::Clamp(Off - OffTheUserCm, FMath::Min(RoundCm, SmallestRoundCm), RoundCm);
+	if (Off < Round + OffTheUserCm)
+	{
+		// UP IN THE PICTURE for one who died on the very spot, so that the jaws do not stand before the user.
+		const FVector Way = (Middle - User).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		Middle = FVector(User.X, User.Y, Middle.Z) + Way * (Round + OffTheUserCm);
+	}
+	return Round;
+}
+
 void ACataclysmDarkFeast::ShareOutTheDead(TArray<FDead> Dead)
 {
 	using namespace CataclysmFeedingDarkLookFile;
@@ -453,7 +466,7 @@ void ACataclysmDarkFeast::ShareOutTheDead(TArray<FDead> Dead)
 	}
 	TArray<FCataclysmDarkBite> Shared;
 	const TArray<int32> Left = FCataclysmFeedingDarkLook::ShareOut(Places, FCataclysmFeedingDarkLook::MostBites - BitesNow(), Shared);
-	for (const FCataclysmDarkBite& Its : Shared)
+	for (FCataclysmDarkBite& Its : Shared)
 	{
 		float Round = 100.0f;
 		for (const int32 One : Its.Takes)
@@ -461,6 +474,13 @@ void ACataclysmDarkFeast::ShareOutTheDead(TArray<FDead> Dead)
 			// 1 TO 1.5 METRES ROUND THE BODIES, and wider only for one that is larger than that itself.
 			const float Asks = static_cast<float>(FVector::Dist2D(Places[One], Its.Middle)) + Others[One].RoundCm * 1.6f;
 			Round = FMath::Max(Round, FMath::Min(Asks, FMath::Max(150.0f, FMath::Min(Others[One].RoundCm * 1.6f, 280.0f))));
+		}
+		if (const AActor* Whose = User.Get())
+		{
+			Round = FCataclysmFeedingDarkLook::KeepOffTheUser(Its.Middle, Round, Whose->GetActorLocation());
+		}
+		for (const int32 One : Its.Takes)
+		{
 			TakeDown(Others[One], Its.Middle, TakesFromSeconds, ShutsAfterSeconds - TakesFromSeconds);
 		}
 		Bite(Its.Middle, Round, /*LumpWideCm=*/100.0f);

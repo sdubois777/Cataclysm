@@ -116,7 +116,7 @@ namespace CataclysmVoidFilm
 			Add(TEXT("feeding_dark_many"), 6.2f, FAt(0.0, 0.0), FAt(0.0, 200.0),
 				{Weak(0.0, 330.0, -90.0f, 1.0f), Weak(300.0, 130.0, 180.0f, 1.0f), Weak(250.0, -260.0, 135.0f, 1.0f), Weak(-60.0, -380.0, 90.0f, 1.0f),
 				 Weak(-300.0, -60.0, 0.0f, 1.0f), Weak(-250.0, 270.0, -45.0f, 1.0f)},
-				{FAct{0.05f, ESlot::Aura, FAt(0.0, 330.0)}, FAct{1.2f, ESlot::Ultimate, FAt(0.0, 330.0)}, FAct{6.0f, ESlot::Aura, FAt(0.0, 330.0)}});
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 330.0)}, FAct{1.2f, ESlot::Ultimate, FAt(0.0, 330.0)}, FAct{6.0f, ESlot::Aura, FAt(0.0, 330.0)}});
 		}
 
 		/** And with each of its two skill enchantments: a first bite at half health, and a Support skill that lasts longer for each death. */

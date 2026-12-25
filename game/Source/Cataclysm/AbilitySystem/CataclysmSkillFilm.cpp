@@ -26,6 +26,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Components/CapsuleComponent.h"
@@ -996,6 +997,22 @@ namespace CataclysmSkillFilm
 			for (TActorIterator<ACataclysmRemainsMarker> Left(Run.World.Get()); Left; ++Left)
 			{
 				Left->Destroy();
+			}
+			// AND WITHOUT THE AURA OF THE SCENE BEFORE, or this scene's first press of its key would switch it off.
+			if (UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player))
+			{
+				TArray<FGameplayAbilitySpecHandle> StillOn;
+				for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+				{
+					if (Spec.IsActive() && Cast<UCataclysmAuraSkill>(Spec.Ability))
+					{
+						StillOn.Add(Spec.Handle);
+					}
+				}
+				for (const FGameplayAbilitySpecHandle& One : StillOn)
+				{
+					Abilities->CancelAbilityHandle(One);
+				}
 			}
 		}
 		const FVector Was = Player.GetActorLocation();

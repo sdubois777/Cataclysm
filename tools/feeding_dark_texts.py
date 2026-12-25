@@ -169,7 +169,7 @@ Bent = N;
 if (k < 0.5)
 {
     // THE DARK opens at once and shuts under the slabs that drop back.
-    To = float3(P.xy * Wide * 0.98 * smoothstep(0, 0.09, t) * smoothstep(0.70, 0.57, t), 1.0);
+    To = float3(P.xy * Wide * 0.98 * smoothstep(0, 0.09, t) * (1 - smoothstep(0.46, 0.59, t)), 1.0);
 }
 else if (k < 11.5)
 {
@@ -209,5 +209,5 @@ Spec = Told.z < 0.5 ? 0 : 0.25;
 Glow = 0;
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
-return Told.z < 0.5 ? float3(0, 0, 0) : float3(0.056, 0.054, 0.049) * (0.42 + Of) * (Told.w < 1.5 ? 0.5 : 1);
+return Told.z < 0.5 ? float3(0, 0, 0) : float3(0.031, 0.030, 0.027) * (0.42 + Of) * (Told.w < 1.5 ? 0.5 : 1);
 """

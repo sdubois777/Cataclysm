@@ -50,6 +50,12 @@ struct CATACLYSM_API FCataclysmFeedingDarkLook
 
 	/** Those who died together, shared out: as many as possible to each of the `Free` pairs, and the places of those that are left. */
 	static TArray<int32> ShareOut(TConstArrayView<FVector> Dead, int32 Free, TArray<FCataclysmDarkBite>& OutBites);
+
+	/** THE JAWS NEVER RISE ROUND THE USER, to whose feet some skills drag the dead: made smaller, and then moved off along the line from the user. How large they are now. */
+	static float KeepOffTheUser(FVector& Middle, float RoundCm, const FVector& User);
+	static constexpr float SmallestRoundCm = 100.0f;
+	/** From the user's middle to the edge of the jaws. */
+	static constexpr float OffTheUserCm = 45.0f;
 };
 
 /** THE LONG DARK BODY UNDER THE STONE: one decal, so the stone stays to be seen and every warning lies above it. */
