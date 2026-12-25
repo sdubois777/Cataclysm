@@ -105,6 +105,9 @@ struct CATACLYSM_API FCataclysmVoidForms
 	/** The way from the ground to the game's camera, level. Its usual one when there is no camera. */
 	static FVector TowardTheCamera(const UWorld& World);
 
+	/** Which way round an eye stands at this place that looks at that one, for one that turns while it lives. */
+	static FQuat EyeLooks(const UWorld& World, const FVector& At, const FVector& Toward);
+
 	/** How far from the middle of a body an arm of this thickness stands that grips it. `BEND` in `tools/generate_void_forms.py` counts on it. */
 	static float GripsFromCm(float GripsCm, float SizeCm)
 	{

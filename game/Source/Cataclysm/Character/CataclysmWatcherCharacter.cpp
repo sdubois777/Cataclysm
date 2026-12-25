@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmWatcherCharacter.h"
 
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -698,6 +699,8 @@ bool ACataclysmWatcherCharacter::ChooseItsLoop(bool bWalking, UAnimSequence*& Lo
 bool ACataclysmWatcherCharacter::ResolveBody(bool bIncludeAnimation)
 {
 	const FCataclysmVoidBody& Wears = FCataclysmVoidBodies::Watcher();
+	// ITS EYES' FILES TOO, so that the first one is an eye as it leaves the mouth.
+	FCataclysmReadyAssets::LoadAhead(ACataclysmDroppedEyeCharacter::Files(), /*bWait=*/false);
 	USkeletalMeshComponent* MeshComponent = GetMesh();
 	USkeletalMesh* Body = MeshComponent ? Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(Wears.MeshPath)) : nullptr;
 	if (!Body)

@@ -71,10 +71,7 @@ namespace CataclysmVoidFormFile
 		}
 		if (Ask.Form == ECataclysmVoidForm::Eye)
 		{
-			// AT WHAT IT WATCHES, BUT NEVER FAR FROM THE CAMERA: half way between them, only the lower rim of its iris was seen (2026-12-23).
-			const FVector Camera = -CameraLooks(World);
-			const FVector Looks = TowardCameraWithin((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, Camera), Camera, 35.0);
-			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
+			return FTransform(FCataclysmVoidForms::EyeLooks(World, At, Ask.Toward), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Mouth && Ask.bOutOfABody)
 		{
@@ -116,6 +113,14 @@ namespace CataclysmVoidFormFile
 FVector FCataclysmVoidForms::TowardTheCamera(const UWorld& World)
 {
 	return (-CataclysmVoidFormFile::CameraLooks(World)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+}
+
+FQuat FCataclysmVoidForms::EyeLooks(const UWorld& World, const FVector& At, const FVector& Toward)
+{
+	// AT WHAT IT WATCHES, BUT NEVER FAR FROM THE CAMERA: half way between them, only the lower rim of its iris was seen (2026-12-23).
+	const FVector Camera = -CataclysmVoidFormFile::CameraLooks(World);
+	const FVector Looks = CataclysmVoidFormFile::TowardCameraWithin((Toward - At).GetSafeNormal(UE_SMALL_NUMBER, Camera), Camera, 35.0);
+	return FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat();
 }
 
 const TCHAR* FCataclysmVoidForms::ModelOf(ECataclysmVoidForm Form)

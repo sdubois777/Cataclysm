@@ -4,6 +4,8 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
@@ -644,6 +646,62 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyeIsAThingTest, "Cataclysm.Watcher.AnEy
 	const FEye* Harmless = Boss->DropAnEye();
 	TestTrue(TEXT("**an illusion's eye is an illusion**"), Harmless && Harmless->IsAnIllusion());
 	TestFalse(TEXT("CONTROL: the other is none"), Eye->IsAnIllusion());
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyeLookTest, "Cataclysm.Watcher.ADroppedEyeIsDrawnAsTheVoidsEyeAndNothingOfItIsLeft")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	FEye* Eye = Boss ? Boss->DropAnEye() : nullptr;
+	if (!TestNotNull(TEXT("set-up: an eye"), Eye))
+	{
+		return false;
+	}
+	const auto BodiesDrawn = [Eye]
+	{
+		int32 Drawn = 0;
+		Eye->ForEachComponent<UMeshComponent>(/*bIncludeFromChildActors=*/false, [&Drawn, Eye](const UMeshComponent* Part)
+		{
+			// ITS BODY AND THE PLACEHOLDER'S CYLINDER. Its health bar is a mesh component too and stays.
+			const bool bIsABody = Part == Eye->GetMesh() || Part->GetFName() == FName(TEXT("PlaceholderBody"));
+			Drawn += bIsABody && Part->GetVisibleFlag() ? 1 : 0;
+		});
+		return Drawn;
+	};
+	const TWeakObjectPtr<const ACataclysmModelLook> Look = Eye->GetLook();
+	const TCHAR* Model = FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Eye);
+	if (!TestTrue(TEXT("**it is drawn as the Void's eye from its first moment**"), Look.IsValid() && Look->CountOf(Model) == 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**and as no body**"), BodiesDrawn(), 0);
+	const FVector Left = Look->GetActorLocation();
+	PassWithTheEyes(Fight, Boss, 1.0f);
+	TestTrue(TEXT("**it flies with it**"), Look.IsValid() && FVector::Dist2D(Left, Look->GetActorLocation()) > 100.0);
+	TestTrue(TEXT("and lies where it lies"), Look.IsValid() && FVector::Dist2D(Eye->GetActorLocation(), Look->GetActorLocation()) < 1.0);
+
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeEvaded = true;
+	Delivery.bCannotBeMitigated = true;
+	UCataclysmSkillEffects::ApplyDirectDamage(Fight.Player, Eye, 1.0e9f, Delivery);
+	TestTrue(TEXT("set-up: the eye died"), UCataclysmSkillEffects::IsDead(Eye));
+	TestTrue(TEXT("**its eye closes with its death**"), !Look.IsValid() || Look->IsEnding());
+	TestEqual(TEXT("and no body comes out from under it"), BodiesDrawn(), 0);
+	Fight.Pass(Boss, 1.0f);
+	TestFalse(TEXT("**and nothing of it is left**"), Look.IsValid());
+
+	// ONE THAT IS TAKEN AWAY and does not die, as after its 15 seconds.
+	FEye* Second = Boss->DropAnEye();
+	const TWeakObjectPtr<const ACataclysmModelLook> SecondLook = Second ? Second->GetLook() : nullptr;
+	if (!TestTrue(TEXT("set-up: a second eye"), SecondLook.IsValid()))
+	{
+		return false;
+	}
+	Second->Destroy();
+	TestTrue(TEXT("**taken away it closes too**"), !SecondLook.IsValid() || SecondLook->IsEnding());
 	return true;
 }
 
