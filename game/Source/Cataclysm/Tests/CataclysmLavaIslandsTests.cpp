@@ -83,7 +83,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsPlanTest,
  * to nine islands, the largest two and a half times the smallest or more, of three that follow each other never all in a line,
  * roads of 8 or 12 m by 12 to 32, more roads than a tree needs, two short cuts or more over 8 or 12 m of lava that save 80 m
  * of walking, and nowhere less than 8 m between two islands. The yard with its furnace on one island and not the first, burnt houses on the first alone, on three floors,
- * one at least and fewer each. Nothing high stands with walked ground straight behind it. Prints "ISLANDS".
+ * one at least and fewer each. THE BOSS'S ROOM IS ITS ISLAND: of the box round it no cell of another island counts, and every cell of
+ * its own and every road's does. Nothing high stands with walked ground straight behind it. Prints "ISLANDS".
  */
 bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 {
@@ -98,6 +99,7 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 	int32 HousesOnFloor[6] = {};
 	int32 IslandsOnAFloor[10] = {};
 	int32 Most = 0;
+	int32 BoxesWithANeighbour = 0;
 	TArray<int32> InSight;
 	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
 	{
@@ -118,9 +120,20 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 		TSet<int32> WithRoom;
 		TArray<int32> Land;
 		Land.Init(0, Islands.Islands.Num());
+		int32 OfANeighbour = 0;
+		int32 WrongInTheRoom = 0;
 		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 		{
 			const FIntPoint Cell = Plan.CellAt(Index);
+			if (Plan.HasBossRoom() && Plan.IsFloor(Cell))
+			{
+				const bool bInTheBox = Plan.BossRoom.Contains(Cell);
+				const int32 Island = Islands.IslandOf[Index];
+				const bool bANeighbours = Island != INDEX_NONE && Island != Islands.Islands.Num() - 1;
+				OfANeighbour += bInTheBox && bANeighbours ? 1 : 0;
+				WrongInTheRoom += Plan.IsInBossRoom(Cell) != (bInTheBox && !bANeighbours) ? 1 : 0;
+				WrongInTheRoom += bANeighbours && Plan.IsInBossRoomOrItsWall(Cell) ? 1 : 0;
+			}
 			NotAsTold += Plan.IsFloor(Cell) == FCataclysmIslandPlan::IsOpen(Islands.Cells[Index]) ? 0 : 1;
 			Longest = FMath::Max(Longest, Distance[Index]);
 			Unreached += Plan.IsFloor(Cell) && Distance[Index] == INDEX_NONE ? 1 : 0;
@@ -157,6 +170,8 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 		}
 		const int32 Walk = Distance[Plan.IndexOf(Plan.Exit)];
 		TestEqual(Which + TEXT(": walked cells not reached from the arrival"), Unreached, 0);
+		TestEqual(Which + TEXT(": **cells of another island that count as the boss's room, or its own that do not**"), WrongInTheRoom, 0);
+		BoxesWithANeighbour += OfANeighbour > 0 ? 1 : 0;
 		TestEqual(Which + TEXT(": places cut off by a passage under two cells"), TwoWideCutOff(Plan), 0);
 		TestEqual(Which + TEXT(": cells walked on that the islands say are not, or the other way"), NotAsTold, 0);
 		TestEqual(Which + TEXT(": cells of two islands less than 8 m apart"), TooNear, 0);
@@ -311,11 +326,13 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 	InSight.Sort();
 	AddInfo(FString::Printf(TEXT("ISLANDS: %d seeds; walked cells %d, middle %d, %d; to the stairs %d m, middle %d, %d; at most %d "
 								 "tries; chain %d, ring %d, star %d, rows %d; houses on floors 1 to 5: %d %d %d %d %d; lava "
-								 "within 8 m of %d in 100, middle %d; floors of 7, 8 and 9 islands: %d %d %d"),
+								 "within 8 m of %d in 100, middle %d; floors of 7, 8 and 9 islands: %d %d %d; of %d boxes round a boss's island %d held "
+								 "ground of another"),
 							Seeds, Cells[0], Cells[Seeds / 2], Cells.Last(), Walks[0], Walks[Seeds / 2], Walks.Last(), Most,
 							Outlines[0], Outlines[1], Outlines[2], Outlines[3], HousesOnFloor[1], HousesOnFloor[2],
 							HousesOnFloor[3], HousesOnFloor[4], HousesOnFloor[5], InSight[0], InSight[Seeds / 2],
-							IslandsOnAFloor[7], IslandsOnAFloor[8], IslandsOnAFloor[9]));
+							IslandsOnAFloor[7], IslandsOnAFloor[8], IslandsOnAFloor[9], Seeds / 4, BoxesWithANeighbour));
+	TestTrue(TEXT("CONTROL: some of those boxes do hold ground of another island"), BoxesWithANeighbour > 0);
 	TestTrue(TEXT("the middle of all ways to the stairs is 250 to 280 m"), Walks[Seeds / 2] >= 250 && Walks[Seeds / 2] <= 280);
 	TestTrue(TEXT("the player's own land shows on the first floors, less on each"),
 			 HousesOnFloor[1] > HousesOnFloor[2] && HousesOnFloor[2] > HousesOnFloor[3] && HousesOnFloor[3] > 0);

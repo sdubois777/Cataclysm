@@ -323,10 +323,21 @@ struct CATACLYSM_API FCataclysmFloorPlan
 		return BossRoom.Area() > 0;
 	}
 
+	/**
+	 * Whether a cell of the lava islands is ground of an island that is not the boss's. `BossRoom` is the box round the last
+	 * island, which is bent, so a corner of a neighbour across the lava can lie in it: a boss noticed a player who stood there.
+	 */
+	bool IsOnAnotherIslandThanTheBoss(FIntPoint Cell) const
+	{
+		const int32 Index = Layout == ECataclysmFloorLayout::LavaIslands ? IndexOf(Cell) : INDEX_NONE;
+		const int32 Island = Islands.IslandOf.IsValidIndex(Index) ? Islands.IslandOf[Index] : INDEX_NONE;
+		return Island != INDEX_NONE && Island != Islands.Islands.Num() - 1;
+	}
+
 	/** Whether a cell is inside the boss room. False on a floor with none. */
 	bool IsInBossRoom(FIntPoint Cell) const
 	{
-		return HasBossRoom() && Cell.X >= BossRoom.Min.X && Cell.Y >= BossRoom.Min.Y && Cell.X < BossRoom.Max.X
+		return HasBossRoom() && !IsOnAnotherIslandThanTheBoss(Cell) && Cell.X >= BossRoom.Min.X && Cell.Y >= BossRoom.Min.Y && Cell.X < BossRoom.Max.X
 			&& Cell.Y < BossRoom.Max.Y;
 	}
 
@@ -337,7 +348,7 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	 */
 	bool IsInBossRoomOrItsWall(FIntPoint Cell) const
 	{
-		return HasBossRoom() && Cell.X >= BossRoom.Min.X - 1 && Cell.Y >= BossRoom.Min.Y - 1
+		return HasBossRoom() && !IsOnAnotherIslandThanTheBoss(Cell) && Cell.X >= BossRoom.Min.X - 1 && Cell.Y >= BossRoom.Min.Y - 1
 			&& Cell.X <= BossRoom.Max.X && Cell.Y <= BossRoom.Max.Y;
 	}
 

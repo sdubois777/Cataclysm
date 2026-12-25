@@ -16,7 +16,7 @@ struct FCataclysmIslandSolid : FCataclysmGroundSolid
 	ECataclysmIslandCell Kind = ECataclysmIslandCell::Rubble;
 };
 
-/** A horn at the corner of an iron road. */
+/** A horn at the corner of an iron road. IT STOPS NOTHING, as the posts and chains do not: only what stands on a cell stops a shot. */
 struct FCataclysmIslandHorn
 {
 	/** Its foot, in centimetres from the middle of the floor. */

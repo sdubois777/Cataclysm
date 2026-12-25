@@ -29,6 +29,9 @@ not been seen in the game when this was written.
 cobbles that thin out to one side. Roads of the demons are of riveted iron plates on piles, with a rail of posts and chain along each side; roads of stone are of dressed
 blocks. All of it is made by our own scripts (`tools/models/lava_pictures.py`, `lava_road.py`, `tools/generate_lava_islands.py`); nothing comes from a bought pack.
 
+**WHAT STANDS AT A ROAD'S EDGE STOPS NOTHING:** horns, posts and chains let every shot through, and only what stands on a cell stops one. The coordinating
+session's ruling of the same day.
+
 **THE SHORE IS ONE SHAPE FOR EACH SHORE** (`FCataclysmIslandShore`), not pieces along the squares' sides. It follows the island's line, is smoothed, and is pushed outward: at
 most 2 m past the ground that can be walked on, and never short of it, so nobody stands in the air. Its level top wears the ground's look. **So a strip up to 2 m wide looks like
 ground and cannot be walked on.** Where two rocks touch only at a corner, the shore may end on the other rock, which goes on.
@@ -82,7 +85,10 @@ first island of a dungeon's first three floors: at most three houses, then two, 
 - 850 to 1,050 cells to walk on. Over 4,000 floors, made by the plan's code built by itself outside the engine: 850 to 955, middle 875 to 883.
 - **The walk to the stairs is 200 to 320 m, middle 272**, counted in cells and not across corners.
 - **No floor is longer than 300 m from corner to corner**, the town's rule: three floor modifiers need a creature that sees across a whole floor.
-- A floor with a boss keeps its last island for the boss.
+- A floor with a boss keeps its last island for the boss. **Its room is that island and the roads that reach into the box round it,** and no ground of another
+  island (`FCataclysmFloorPlan::IsInBossRoom`). An island is bent, so the box round it takes in a corner of a neighbour on 1,113 of 4,000 floors, by up to 47
+  cells, counted outside the engine. Until this was corrected the boss noticed a player who stood there, across the lava. The correction had passed the compiler
+  only when this was written.
 
 **NOTHING HIGH STANDS BEFORE GROUND ONE WALKS ON.** The camera looks along one direction and never turns. Furnace, cages, houses and crags stand at an island's
 upper shore, or have a row of low rubble behind them.
