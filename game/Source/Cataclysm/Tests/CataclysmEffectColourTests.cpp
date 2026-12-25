@@ -786,7 +786,7 @@ bool FCataclysmAnEnemysDeathIsPaleGreen::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoCasterButADemonHasSparks,
-	"Cataclysm.Effects.NoCasterOfTheVoidOfDeathOrOfWarBeginsWithFlamesAndSparks",
+	"Cataclysm.Effects.NoCasterOfDeathOrOfWarBeginsWithFlamesAndSparks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmNoCasterButADemonHasSparks::RunTest(const FString&)
@@ -805,7 +805,7 @@ bool FCataclysmNoCasterButADemonHasSparks::RunTest(const FString&)
 		const TCHAR* System;
 	};
 	const FCaster Casters[] = {
-		{ACataclysmAnglerCharacter::StaticClass(), TEXT("Void"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Void.NS_Cast_Void")},
+		{ACataclysmAnglerCharacter::StaticClass(), TEXT("Void"), UCataclysmCastEffect::SystemAssetPath},
 		{ACataclysmLichCharacter::StaticClass(), TEXT("Death"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death")},
 		{ACataclysmArcherCharacter::StaticClass(), TEXT("War"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War")},
 		{ACataclysmEnemyCharacter::StaticClass(), TEXT("Demonic"), UCataclysmCastEffect::SystemAssetPath},

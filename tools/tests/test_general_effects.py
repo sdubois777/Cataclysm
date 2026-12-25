@@ -34,7 +34,7 @@ def test_each_is_left_out_by_the_rule_of_its_kind():
     assert {name: kind for systems in GENERAL.SYSTEMS.values() for name, (kind, _) in systems.items()} == {
         "NS_Impact_Point": "FXT_Enemy", "NS_Impact_Ground": "FXT_Ambient", "NS_Proj_Body": "FXT_Enemy",
         "NS_Cast_Windup": "FXT_PlayerSkill", "NS_Strike_Arc": "FXT_Enemy",
-        "NS_Cast_Void": "FXT_Enemy", "NS_Cast_Death": "FXT_Enemy", "NS_Cast_War": "FXT_Enemy"}
+        "NS_Cast_Death": "FXT_Enemy", "NS_Cast_War": "FXT_Enemy"}
 
 
 def test_each_exposes_what_the_game_sets():
@@ -180,15 +180,15 @@ def test_a_beginning_is_seen_from_its_first_moment():
     assert max(spec["life"][1] for spec in begins.values()) <= 0.45
 
 
-def test_the_casters_of_the_void_of_death_and_of_war_have_neither_flames_nor_sparks():
-    """`docs/Enemy_Looks.md`, and the coordinating session on 2026-12-24: black drops with a little violet; cold breath and dust; earth and dull iron."""
-    begins = {name: emitters for name, emitters in EFFECTS.items() if name in ("NS_Cast_Void", "NS_Cast_Death", "NS_Cast_War")}
-    assert len(begins) == 3
+def test_the_casters_of_death_and_of_war_have_neither_flames_nor_sparks():
+    """`docs/Enemy_Looks.md`, and the coordinating session on 2026-12-24: cold breath and dust; earth and dull iron."""
+    begins = {name: emitters for name, emitters in EFFECTS.items() if name in ("NS_Cast_Death", "NS_Cast_War")}
+    assert len(begins) == 2
     for name, emitters in begins.items():
         assert not [part for part, spec in emitters.items() if re.search("Ember|Flame", spec["material"])], name
         # NOT THE DAMAGE TYPE'S COLOUR, which is the player's too.
         assert not [part for part, spec in emitters.items() if "ElementColour" in str(spec)], name
-        assert max(spec["life"][1] for spec in emitters.values()) <= 0.8 and 3 <= len(emitters) <= 5, name
+        assert max(spec["life"][1] for spec in emitters.values()) <= 0.8 and 3 <= len(emitters) <= 4, name
     assert not [part for part, spec in {**begins["NS_Cast_Death"], **begins["NS_Cast_War"]}.items() if "Glow" in spec["material"]], "nothing glows"
 
 
@@ -220,25 +220,6 @@ def test_deaths_dust_is_dark_and_what_a_soldiers_foot_throws_up_is_no_ring():
             on |= {degree % 360 for degree in range(int(side - half), int(side + half) + 1)}
         assert len(on) <= 120, (seconds, len(on))
     assert all(spec["follows"] and "14.0 - User.Floor" in spec["at"] for spec in war.values())
-
-
-def test_the_voids_cast_is_a_black_lump_and_its_violet_is_only_an_edge():
-    void = EFFECTS["NS_Cast_Void"]
-    # SOLID TO ITS EDGE. `MI_Void_Clot` has holes, and the light behind it came through them (the second pictures of 2026-12-24).
-    assert void["Lump"]["material"] == "M_FX_Drop" and void["Lump"]["wide"][0] >= 80 and void["Lump"]["alpha"] == "1.0 - 0.0 * {age}"
-    assert void["Edge"]["behind"] and void["Edge"]["life"][1] < void["Lump"]["life"][0], "the light goes before the lump goes"
-    assert void["Edge"]["colour"] == f"{GENERAL.VIOLET} * 0.8" and void["Edge"]["wide"][1] <= 1.9 * void["Lump"]["wide"][1]
-    many = range(void["Strings"]["burst"])
-    away, lit = ([at_number(one, n) for n in many] for one in (GENERAL.FAR, GENERAL.LIT))
-    assert sum(lit) == len(many) / 4, "every fourth is lit"
-    assert max(far for far, shines in zip(away, lit, strict=True) if not shines) >= 95.0
-    assert max(far for far, shines in zip(away, lit, strict=True) if shines) <= 65.0, "black reaches farther than violet"
-    # EACH COMES TO THE HAND before its time is up.
-    for n in many:
-        left = at_number(GENERAL.FAR_STILL, n, void["Strings"]["life"][0])
-        assert left <= 15.0, (n, left)
-    # NO SMALLER BEFORE A SMALL SHOT, and before the creature's own head.
-    assert all(spec["size"].endswith(GENERAL.WIDE) and spec["toward"] >= 120.0 for spec in void.values())
 
 
 def test_the_game_knows_where_the_effect_draws_the_hand():

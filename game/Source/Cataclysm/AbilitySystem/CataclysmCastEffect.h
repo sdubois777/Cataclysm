@@ -38,7 +38,7 @@ class UNiagaraComponent;
  * behaviour wanted -- a flash on a skill that did not fire would read as a bug.
  *
  * AND A CREATURE'S QUICK CAST, which draws no warning on the floor (issue
- * #2808). A creature of the Void, of Death or of War has a system of its own
+ * #2808). A creature of Death or of War has a system of its own
  * for it; see `SystemPathFor`.
  */
 UCLASS()
@@ -51,12 +51,13 @@ public:
 	static const TCHAR* SystemAssetPath;
 
 	/**
-	 * Which system this caster's is: an enemy of the Void, of Death and of War has one of its own (`docs/Enemy_Looks.md`: black drops,
-	 * cold breath and dust, earth and iron), and everybody else `SystemAssetPath`, which is flames and sparks. 2026-12-24.
+	 * Which system this caster's is: an enemy of Death and of War has one of its own (`docs/Enemy_Looks.md`: cold breath and
+	 * dust, earth and iron), and everybody else `SystemAssetPath`, which is flames and sparks. THE VOID'S WAS TAKEN OUT AGAIN on 2026-12-24: three
+	 * were tried, and none was the black lump that page asks for.
 	 */
 	static const TCHAR* SystemPathFor(const AActor* Caster, FName DamageType);
 
-	/** Those three, to be loaded before the first of them casts. */
+	/** Those two, to be loaded before the first of them casts. */
 	static TArray<FString> FilesForEnemies();
 
 	/** The damage type's primary hue, from `DT_ElementVisuals`. */

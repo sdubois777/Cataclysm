@@ -135,37 +135,9 @@ CAST_WINDUP = {
               "colour": f"{FIRE} * 6.0 + 0.3", "alpha": "1.0 - pow({age}, 10.0)", "grow": f"0.35 + 0.65 * {EASE}"},
 }
 
-#: A CREATURE OF THE VOID, OF DEATH OR OF WAR BEGINS A QUICK CAST, 2026-12-24. Until then theirs was the one above in another colour: violet
-#: sparks, pale blue ones as the player's own, and glowing ones for War, where nothing glows. Colours of `docs/Enemy_Looks.md` and written out,
+#: A CREATURE OF DEATH OR OF WAR BEGINS A QUICK CAST, 2026-12-24. Until then theirs was the one above in another colour: pale blue sparks as
+#: the player's own, and glowing ones for War, where nothing glows. Colours of `docs/Enemy_Looks.md` and written out,
 #: because the colour of a damage type is the player's too.
-SLIME = "lerp(float3(0.003, 0.0025, 0.005), float3(0.020, 0.016, 0.028), rand(1.0))"
-VIOLET = "float3(0.235, 0.036, 0.83)"
-#: Every fourth is wet with violet light.
-LIT = f"step(0.7, frac({NUMBER} * 0.25))"
-#: THE VOID: black strings run into a black lump before the chest, which drips. BLACK FIRST, `docs/Enemy_Looks.md`: a wide light behind the lump
-#: made a violet ball of it (2026-12-24, the second pictures). `MI_Void_Clot` lets through what is behind it, because its noise eats holes into it
-#: and its shape is solid in its middle only; `M_FX_Drop` is solid to its edge. The light is an edge round it and goes before it does. NEARER TO
-#: THE CAMERA than the creature's own head, which hid it. A SMALL SHOT'S IS NO SMALLER: most are 40 to 50 cm wide.
-WIDE = f"max(1.0, {THICK})"
-FAR, FAST = f"(2.0 * {AWAY} * (1.0 - 0.4 * {LIT}))", 340.0
-FAR_STILL = f"({FAR} - {FAST} * (Particles.Age - {STARTS}))"
-FAR_SEEN = f"step({STARTS}, Particles.Age) * saturate(({FAR_STILL} - 3.0) / 9.0)"
-CAST_VOID = {
-    "Edge": {"material": "MI_FX_Glow", "burst": 1, "life": (0.33, 0.33), "wide": (185, 185), "tall": (180, 180), "size": WIDE, "at": HAND, "follows": True, "toward": 120.0,
-             "colour": f"{VIOLET} * 0.8", "alpha": "1.0 - pow({age}, 3.0)", "grow": f"0.4 + 0.6 * {EASE}", "behind": True},
-    "Lump": {"material": "M_FX_Drop", "burst": 9, "life": (0.42, 0.44), "wide": (90, 108), "tall": (86, 104), "size": WIDE, "at": f"{HAND} + {AROUND} * rand(9.0) * {WIDE}",
-             "follows": True, "toward": 120.0, "tilt": 180, "spin": 60, "colour": SLIME, "alpha": "1.0 - 0.0 * {age}",
-             "grow": f"(0.5 + 0.5 * {EASE}) * (1.0 - pow({{age}}, 10.0))"},
-    "Wet": {"material": "MI_Void_Drop", "burst": 6, "life": (0.38, 0.42), "wide": (13, 20), "tall": (24, 40), "size": WIDE, "at": f"{HAND} + {AROUND} * 20.0 * {WIDE}",
-            "follows": True, "toward": 124.0, "tilt": 70, "colour": "float3(0.55, 0.50, 0.66) * 0.16", "alpha": "1.0 - pow({age}, 4.0)", "grow": f"0.4 + 0.6 * {EASE}"},
-    "Strings": TONGUE | {"material": "MI_Void_Drop", "burst": 16, "wide": (1, 1), "tall": (1, 1), "size": f"float2(24.0 + 0.9 * {LONG}, 2.2 * {LONG}) * {WIDE}",
-                         "at": f"{HAND} + {FROM} * ({FAR} + {FAST} * {STARTS}) * {WIDE}", "speed": f"{FROM} * -{FAST} * {WIDE}", "toward": 120.0,
-                         "grow": f"saturate(0.35 + {FAR_STILL} / 40.0) + 0.0 * {{age}}",
-                         "colour": f"lerp({SLIME}, {VIOLET} * 0.4, {LIT})", "alpha": f"{FAR_SEEN} * (1.0 - 0.1 * {{age}})"},
-    "Drips": {"material": "MI_Void_Drop", "burst": 12, "after": 0.06, "life": (0.3, 0.55), "wide": (26, 40), "tall": (26, 42), "size": WIDE, "toward": 120.0,
-              "at": f"{HAND} + {AROUND} * float3(34.0, 34.0, 8.0) * {WIDE}", "speed": f"{OUT} * rand(60.0) + float3(0.0, 0.0, rand(130.0) - 60.0)", "falls": f"-620.0 / {SIZE}",
-              "along": True, "follows": True, "colour": SLIME, "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - pow({age}, 4.0)"},
-}
 #: DEATH: cold breath, drawn in, and dry dust that sinks out of it.
 GRAVE = "float3(0.42, 0.72, 0.52)"
 CAST_DEATH = {
@@ -240,7 +212,7 @@ STRIKE_ARC = {
 SYSTEMS = {
     IMPACTS: {"NS_Impact_Point": ("FXT_Enemy", IMPACT_POINT), "NS_Impact_Ground": ("FXT_Ambient", IMPACT_GROUND)},
     SKILLS: {"NS_Proj_Body": ("FXT_Enemy", PROJ_BODY), "NS_Cast_Windup": ("FXT_PlayerSkill", CAST_WINDUP), "NS_Strike_Arc": ("FXT_Enemy", STRIKE_ARC),
-             "NS_Cast_Void": ("FXT_Enemy", CAST_VOID), "NS_Cast_Death": ("FXT_Enemy", CAST_DEATH), "NS_Cast_War": ("FXT_Enemy", CAST_WAR)},
+             "NS_Cast_Death": ("FXT_Enemy", CAST_DEATH), "NS_Cast_War": ("FXT_Enemy", CAST_WAR)},
 }
 #: The rest of the block that `docs/Niagara_Conventions.md`, section 2, asks of every effect the game starts by its damage type.
 POSITION = "/Script/Niagara.NiagaraPosition"

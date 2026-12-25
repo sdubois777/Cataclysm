@@ -110,7 +110,6 @@ bool FCataclysmGeneralEffectsDrawOurOwnMatter::RunTest(const FString& Parameters
 		{ UCataclysmProjectileEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Frayed"), TEXT("Core"), TEXT("Heart") } },
 		{ UCataclysmCastEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Flames"), TEXT("Splinters"), TEXT("Drawn"), TEXT("Heart") } },
 		{ UCataclysmStrikeEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Edge") } },
-		{ TEXT("/Game/Effects/Systems/Skills/NS_Cast_Void.NS_Cast_Void"), { TEXT("Edge"), TEXT("Clot"), TEXT("Strings"), TEXT("Drips") } },
 		{ TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death"), { TEXT("Dust"), TEXT("Breath"), TEXT("Mist"), TEXT("Flakes") } },
 		{ TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War"), { TEXT("Dust"), TEXT("Earth"), TEXT("Iron") } },
 	};

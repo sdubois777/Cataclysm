@@ -72,7 +72,6 @@ namespace
 		const TCHAR* Path;
 	};
 	constexpr FCataclysmEnemysCast CataclysmEnemysCasts[] = {
-		{TEXT("Void"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Void.NS_Cast_Void")},
 		{TEXT("Death"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death")},
 		{TEXT("War"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War")},
 	};

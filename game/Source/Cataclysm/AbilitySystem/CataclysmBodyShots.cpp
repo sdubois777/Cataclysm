@@ -1636,7 +1636,7 @@ namespace CataclysmBodyShots
 	void TakeTheGeneralEffectsAway(UWorld* World, ELevelTick, float)
 	{
 		static const TSet<FName> General = {TEXT("NS_Impact_Point"), TEXT("NS_Impact_Ground"), TEXT("NS_Proj_Body"), TEXT("NS_Cast_Windup"),
-											TEXT("NS_Strike_Arc"), TEXT("NS_Cast_Void"), TEXT("NS_Cast_Death"), TEXT("NS_Cast_War")};
+											TEXT("NS_Strike_Arc"), TEXT("NS_Cast_Death"), TEXT("NS_Cast_War")};
 		TArray<UNiagaraComponent*> Gone;
 		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
 		{
