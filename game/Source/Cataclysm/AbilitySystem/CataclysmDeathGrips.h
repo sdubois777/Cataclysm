@@ -7,6 +7,17 @@
 
 class ACharacter;
 
+/** What holds an enemy, and the rope or chain it is hauled in by. Both empty while their files are not here yet. */
+struct FCataclysmDeathHold
+{
+	TWeakObjectPtr<ACataclysmModelLook> Holds;
+	TWeakObjectPtr<ACataclysmModelLook> Tow;
+	/** Where on `Holds` the rope is tied, from its middle. It does not turn. */
+	FVector EndsOffIt = FVector::ZeroVector;
+	/** The way the rope went when it was made. */
+	FQuat Began = FQuat::Identity;
+};
+
 /**
  * WHAT DEATH'S FIST AND WHIP LAY ON A BODY AND PULL IT WITH: stalks, a hand's print, a lash of vertebrae, a bone hand, a collar, a noose and a hook
  * (`docs/Skill_Looks.md`, "Death"; approved by the owner on 2026-12-23). As `FCataclysmDeathBelow`: each function shows one, answers null while its files are not
@@ -41,13 +52,13 @@ struct CATACLYSM_API FCataclysmDeathGrips
 	static constexpr float LashSeconds = 0.62f;
 
 	/** A large bone hand shuts round an enemy from the side of `From`, a rope from its wrist to there. */
-	static ACataclysmModelLook* HandGrips(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
+	static FCataclysmDeathHold HandGrips(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
 
 	/** The same hand, small and open, hangs from the user's own on a short rope. It swings with that. Null for a body without it. */
 	static ACataclysmModelLook* HandHangsFrom(const AActor& User, const ACharacter& Body, bool bLeft);
 
 	/** An iron collar shuts on an enemy's neck, its hinge toward `From` and a chain from there. */
-	static ACataclysmModelLook* CollarOn(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
+	static FCataclysmDeathHold CollarOn(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
 
 	/** An open collar at the end of a chain which is as long as `TowIs` says. The collar stands at the look's own place, the chain runs back from it. */
 	static ACataclysmModelLook* CollarFlies(const AActor& User, const FVector& At, const FVector& Goes, float LongestCm);
@@ -57,8 +68,8 @@ struct CATACLYSM_API FCataclysmDeathGrips
 
 	/** A chain between two places, or a rope. */
 	static ACataclysmModelLook* TowBetween(const AActor& User, const FVector& From, const FVector& To, float Seconds, bool bRope);
-	/** What holds an enemy of the last three, WHOSE ROPE OR CHAIN IS AS LONG AS THE BODY IS SEEN TO BE AWAY from where it is pulled to. Asked in every frame. */
-	static void TowKeepsUp(ACataclysmModelLook& Look, const AActor& Enemy, const FVector& PulledTo);
+	/** THE ROPE GOES FROM `From` TO WHAT HOLDS THE BODY, wherever both are seen now. Asked in every frame. */
+	static void TowKeepsUp(const FCataclysmDeathHold& Hold, const FVector& From);
 	static void TowIs(ACataclysmModelLook& Look, float LongCm, float ArchCm, float TremblesCm);
 
 	/** A noose on the floor round a place draws shut from one width to another. */
@@ -67,7 +78,7 @@ struct CATACLYSM_API FCataclysmDeathGrips
 	static constexpr int32 NoosePieces = 24;
 
 	/** A bone hook as tall as the enemy falls over its far side and bites, its ring toward `From` and a rope from there. */
-	static ACataclysmModelLook* GreatHookIn(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
+	static FCataclysmDeathHold GreatHookIn(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
 
 	/** The parameter that `TowIs` sets. */
 	static const FName Tow;

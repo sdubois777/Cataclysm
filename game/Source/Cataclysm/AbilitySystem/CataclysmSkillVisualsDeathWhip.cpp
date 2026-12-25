@@ -67,20 +67,22 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		return Scene.Place.bFromADevice ? Scene.Place.Toward + (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D() * BeyondCm : HandOf(Scene.User);
 	}
 
-	/** Its rope or chain grows shorter as the body is seen to come. */
-	void KeepsUp(const FScene& Scene, ACataclysmModelLook* Look, const AActor& Enemy, const FVector& To)
+	/** Its rope or chain runs from the hand, wherever that is now, to the body as it is seen; or from `To` for a trap or a gadget. */
+	void KeepsUp(const FScene& Scene, const FCataclysmDeathHold& Hold, const FVector& To)
 	{
-		if (!Look)
+		if (!Hold.Holds.IsValid())
 		{
 			return;
 		}
-		Scene.Shown.Add(Look);
-		Scene.Shown.Every(EachFrameSeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Look), Who = TWeakObjectPtr<const AActor>(&Enemy), To](ACataclysmDeathShown&)
+		Scene.Shown.Add(Hold.Holds.Get());
+		if (!Hold.Tow.IsValid())
 		{
-			if (Its.IsValid() && Who.IsValid() && !Its->IsEnding())
-			{
-				FCataclysmDeathGrips::TowKeepsUp(*Its, *Who, To);
-			}
+			return;
+		}
+		Scene.Shown.Add(Hold.Tow.Get());
+		Scene.Shown.Every(EachFrameSeconds, [Hold, To, bDevice = Scene.Place.bFromADevice, Whose = TWeakObjectPtr<const AActor>(&Scene.User)](ACataclysmDeathShown&)
+		{
+			FCataclysmDeathGrips::TowKeepsUp(Hold, !bDevice && Whose.IsValid() ? HandOf(*Whose) : To);
 		});
 	}
 
@@ -179,7 +181,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		{
 			constexpr float GripsSeconds = 0.85f;
 			const FVector To = PulledTo(Scene);
-			KeepsUp(Scene, FCataclysmDeathGrips::HandGrips(Scene.User, *Enemy, To, GripsSeconds), *Enemy, To);
+			KeepsUp(Scene, FCataclysmDeathGrips::HandGrips(Scene.User, *Enemy, To, GripsSeconds), To);
 		}
 	}
 
@@ -268,7 +270,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		if (const AActor* Enemy = Scene.Place.Body)
 		{
 			const FVector To = PulledTo(Scene);
-			KeepsUp(Scene, FCataclysmDeathGrips::GreatHookIn(Scene.User, *Enemy, To, HoldsSeconds), *Enemy, To);
+			KeepsUp(Scene, FCataclysmDeathGrips::GreatHookIn(Scene.User, *Enemy, To, HoldsSeconds), To);
 		}
 	}
 
@@ -333,7 +335,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 			return;
 		}
 		const FVector To = Scene.Place.bFromADevice ? Scene.Place.At - (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D() * DeviceStandsCm : HandOf(Scene.User);
-		KeepsUp(Scene, FCataclysmDeathGrips::CollarOn(Scene.User, *Enemy, To, HoldsSeconds), *Enemy, To);
+		KeepsUp(Scene, FCataclysmDeathGrips::CollarOn(Scene.User, *Enemy, To, HoldsSeconds), To);
 		RimeWhileSlowed(Scene, *Enemy, SlowedByPercent);
 	}
 

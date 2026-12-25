@@ -198,7 +198,7 @@ namespace CataclysmSkillMovementsDeathFile
 		{TEXT("Death_Whip_Support"), EPart::Start, OURS("Whip_Knot"), EGoes::NotAcross},
 
 		// Soul Lash: the arm far back, one long lash, and hauled in with the whole back.
-		{TEXT("Death_Whip_Heavy"), EPart::Start, OURS("Whip_Rib"), EGoes::FromTheRight},
+		{TEXT("Death_Whip_Heavy"), EPart::Start, OURS("Whip_Rib"), EGoes::NotAcross},
 		{TEXT("Death_Whip_Heavy"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
 		{TEXT("Death_Whip_Heavy"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
 

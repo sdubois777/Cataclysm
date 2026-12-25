@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmBodyBones.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -128,7 +129,7 @@ FTransform ACataclysmDeathWorn::PlaceOf(const ACharacter& Body, EKind Kind, bool
 	const float Half = Body.GetSimpleCollisionHalfHeight();
 	if (Kind == EKind::Frost)
 	{
-		return FTransform(Body.GetActorLocation() - FVector(0.0, 0.0, Half));
+		return FTransform(FCataclysmBodySlide::SeenAt(Body) - FVector(0.0, 0.0, Half));
 	}
 	const USkeletalMeshComponent* Mesh = Body.GetMesh();
 	const FName Elbow = FCataclysmBodyBones::Find(Mesh, bLeft ? ECataclysmBodyPart::LeftForearm : ECataclysmBodyPart::RightForearm);
@@ -139,7 +140,7 @@ FTransform ACataclysmDeathWorn::PlaceOf(const ACharacter& Body, EKind Kind, bool
 		const FVector To = Mesh->GetBoneLocation(Hand);
 		return FTransform((To - From).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), (From + To) * 0.5);
 	}
-	return FTransform(Body.GetActorForwardVector().ToOrientationQuat(), Body.GetActorLocation() + FVector(0.0, 0.0, Half * 0.24)
+	return FTransform(Body.GetActorForwardVector().ToOrientationQuat(), FCataclysmBodySlide::SeenAt(Body) + FVector(0.0, 0.0, Half * 0.24)
 		+ Body.GetActorRightVector() * Body.GetSimpleCollisionRadius() * (bLeft ? -0.9 : 0.9));
 }
 

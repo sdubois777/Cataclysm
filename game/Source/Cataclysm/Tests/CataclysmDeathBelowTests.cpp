@@ -1235,8 +1235,15 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsHeldTest, "Cataclysm.DeathGrips.H
 		Place.Body = Enemy;
 		FCataclysmDeathLooks::Look.Play(*User, One.Row, One.Moment, TEXT("Death"), Place);
 		const TArray<ACataclysmModelLook*> Looks = LooksIn(World);
-		const UInstancedStaticMeshComponent* Drawn = Looks.Num() == 1 ? PiecesOf(Looks[0], One.Sign) : nullptr;
-		if (!TestNotNull(*FString::Printf(TEXT("%s"), One.Row), Drawn))
+		const UInstancedStaticMeshComponent* Drawn = nullptr;
+		const ACataclysmModelLook* Rope = nullptr;
+		for (const ACataclysmModelLook* Look : Looks)
+		{
+			const UInstancedStaticMeshComponent* Its = PiecesOf(Look, One.Sign);
+			Drawn = Its ? Its : Drawn;
+			Rope = Its ? Rope : Look;
+		}
+		if (!TestTrue(*FString::Printf(TEXT("%s: what holds it, and one rope"), One.Row), Drawn && Rope && Looks.Num() == 2))
 		{
 			return false;
 		}
@@ -1251,6 +1258,7 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsHeldTest, "Cataclysm.DeathGrips.H
 		TestTrue(TEXT("**AND PULLED FROM THE SIDE OF THE USER**, or round its neck"), AtFirst < 5.0);
 		CataclysmTestWorld::RunClock(World, 0.4f, 1.0f / 60.0f);
 		TestEqual(TEXT("**AND STILL WHEN THE BODY HAS ARRIVED**"), OffIt(), AtFirst, 6.0);
+		TestTrue(TEXT("**THE ROPE IS IN THE HAND** and not somewhere on the way"), FVector::Dist2D(Rope->GetActorLocation(), User->GetActorLocation()) < 90.0);
 		CataclysmTestWorld::RunClock(World, 2.5f);
 		TestEqual(TEXT("**NONE STAYS**"), LooksIn(World).Num(), 0);
 	}

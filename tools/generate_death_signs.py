@@ -623,7 +623,7 @@ return To - P;
 #: sags), and how much it trembles. `Shape` is a piece's length, nothing, and where it begins. One that is told nothing hangs 300 cm out.
 TOWED = AGE + """
 float Long = max(Tow.x, 1), At = Shape.z + P.x / 100 * Shape.x, u = saturate(At / Long), Arch = 4 * u * (1 - u), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
-float3 To = float3(At - Shape.z, P.y, P.z) + float3(0, sin(At * 0.031 - Now * 34), cos(At * 0.027 - Now * 41)) * Tow.z * Arch + float3(0, 0, Tow.y * Arch);
+float3 To = float3(At - Shape.z, P.yz * 1.45) + float3(0, sin(At * 0.031 - Now * 34), cos(At * 0.027 - Now * 41)) * Tow.z * Arch + float3(0, 0, Tow.y * Arch);
 To += Fall * 490 * pow(Gone * ClosingSeconds, 2);
 Bent = N;
 Told = float4(See, t, At < 0 || At > Long ? 1 : 0, Gone);
@@ -638,7 +638,7 @@ float A = (Seed + P.x / 100 / Pieces) * 6.28318, Ring = lerp(Shape.x, Shape.y, D
 // NO CIRCLE FROM A PAIR OF COMPASSES: it bulges and is dragged unevenly, less and less.
 Ring *= 1 + (0.035 * sin(A * 3 + 1) + 0.02 * sin(A * 7)) * (1 - 0.8 * Draws);
 Ring += 5 * exp(-13 * Tight) * sin(Tight * 60) * (u >= 1 ? 1 : 0);
-float Thick = lerp(clamp(Shape.x / 330, 1.2, 3.0), 1.5, Draws);
+float Thick = lerp(clamp(Shape.x / 200, 1.4, 5.5), clamp(Shape.y / 70, 1.4, 2.6), Draws);
 float3 Away = float3(cos(A), sin(A), 0), Along = float3(-Away.y, Away.x, 0);
 float3 To = Away * (Ring - P.y * Thick) + float3(0, 0, P.z * Thick + 3 * Thick + 4 * sin(A * 11 - Now * 23) * Draws * (1 - Draws));
 Bent = Along * N.x - Away * N.y + float3(0, 0, N.z);
@@ -699,6 +699,13 @@ return Skins;
 """
 #: BLACK-BROWN IRON that comes out of dust and goes back into it.
 IRON_SKIN = DRY + """
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: OLD BONE, yellow-grey and dirty in its pores: a hook as long as an arm in the pale colour of a small one looked like a tusk of ivory.
+OLD_BONE_SKIN = DRY + """
+Skins *= lerp(float3(0.26, 0.21, 0.14), float3(0.62, 0.53, 0.37), smoothstep(0.25, 0.75, Grain));
 Cover *= Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
@@ -1093,7 +1100,7 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Vial": ("SM_Death_vial", TUMBLES, IRON_SKIN, False), "Lash": ("SM_Death_lash", LASHES, IRON_SKIN, False),
          "Grasp": ("SM_Death_grip_hand", GRASPS_AT, IRON_SKIN, False), "Collar": ("SM_Death_collar", SHUTS, IRON_SKIN, False),
          "Tow": ("SM_Death_chain", TOWED, CHAIN_SKIN, False), "Noose": ("SM_Death_rope", NOOSE, IRON_SKIN, False),
-         "Great_Hook": ("SM_Death_hook", BITES, IRON_SKIN, False)}
+         "Great_Hook": ("SM_Death_hook", BITES, OLD_BONE_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
