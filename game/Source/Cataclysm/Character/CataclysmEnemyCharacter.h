@@ -2727,6 +2727,28 @@ public:
 	float StepRateAtItsSize(float RateAtCommonSize, float MinimumPlayRate, float MaximumPlayRate) const;
 
 	/**
+	 * Whether an animation Blueprint moves its legs, so that no clip of ours has a rate to set: the Brute's and the Corrupted
+	 * Stalker's. The whole mesh then plays at `StepRateAtItsSize` while it walks (`LetItsGraphStepAtItsSize`).
+	 */
+	virtual bool AGraphMovesItsLegs() const { return false; }
+
+	/**
+	 * Slows its mesh to its size while it walks and no blow, wind-up or flinch plays, and gives it back its own pace after. EVERYTHING
+	 * THE MESH PLAYS GOES AT THAT RATE, and a blow has to land when it is said to, so a blow is never slowed. Nothing for a creature
+	 * whose legs no graph moves. Called each frame from `Tick`. PUBLIC SO A TEST CAN CALL IT.
+	 */
+	void LetItsGraphStepAtItsSize();
+
+	/** Whether the mesh's pace is ours now: a stunned enemy's is stopped by another rule, which must not be undone. */
+	bool bItsGraphStepsAtItsSize = false;
+
+	/**
+	 * Where a shot of its leaves it when it is aimed there: the middle of its body, unless its class says otherwise. The class
+	 * fires from it, and what a quick cast begins with is drawn there (`UCataclysmCastEffect::PlaceFor`). 2026-12-24.
+	 */
+	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const { return GetActorLocation(); }
+
+	/**
 	 * A jog clip's play rate for the speed this creature walks at now. Untaken, `DesignedPlayRate` unchanged. While
 	 * something commands it, `DesignedPlayRate` scaled by its walking speed over `DesignedSpeedCmPerSecond` and clamped
 	 * to `MinimumPlayRate` and `MaximumPlayRate`. Issue #2793: a Hellhound thrall walking at 5.75 metres a second must

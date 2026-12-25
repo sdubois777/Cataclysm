@@ -89,6 +89,8 @@ def in_play_rows() -> dict[str, dict[str, str]]:
             "game/docs/enemy-source-assets.md has no 'What that means in play' "
             "section, so nothing records where the damage lands against where "
             "the animation strikes. Issue #526.")
+    # ONLY THIS SECTION: a later table may name the same creatures, as the one of their steps does.
+    section = re.split(r"^#{1,6} .*$", text[start:], maxsplit=2, flags=re.MULTILINE)[1]
 
     found = {}
     for match in re.finditer(
@@ -98,7 +100,7 @@ def in_play_rows() -> dict[str, dict[str, str]]:
             # and the tests that use them failed reading "no such row".
             r"\|\s*([A-Za-z ]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|"
             r"\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|",
-            text[start:]):
+            section):
         creature = match.group(1).strip()
         if creature in ("Creature", "---"):
             continue

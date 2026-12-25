@@ -13,8 +13,6 @@ CATACLYSM_SHOTS_SIZE=2560x1080 takes them at another size than 1920 x 1080.
 
 CATACLYSM_NO_GENERAL_EFFECTS=1 leaves out the general hit, shot, swing, cast and zone effects, for a checkout that lacks the files they are made of.
 
-A RUN OF NOTHING BUT COSTS (`cost_imps+cost_mages`) IS MEASURED AS A PACKAGED GAME PLAYS: see `measures_like_a_package`.
-
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public: the floor in the pictures may wear a bought pack.
 """
 from __future__ import annotations
@@ -51,15 +49,6 @@ def nobody_plays_for_a_minute(plays=somebody_plays, now=time.monotonic, sleep=ti
     return True
 
 
-def measures_like_a_package(scenes: str) -> bool:
-    """Whether the bodies play their packed clips in this run, as in a packaged game.
-
-    They do in a run of nothing but costs. In pictures they must not: a weapon would leave its place in the hand
-    (`CataclysmCreatureAnimInstance.cpp`), and the editor's unpacked clips, which keep it there, cost many times as much.
-    """
-    return bool(scenes) and all(scene.startswith("cost_") for scene in scenes.split("+"))
-
-
 def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "shots.log"
@@ -67,7 +56,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmBodyShots={folder.as_posix()}" {STONE}'
-        + (f" -Scenes={scenes}" if scenes else "") + (" -CataclysmMeasureLikeAPackage" if measures_like_a_package(scenes) else "")
+        + (f" -Scenes={scenes}" if scenes else "")
         + (" -NoGeneralEffects" if os.environ.get("CATACLYSM_NO_GENERAL_EFFECTS") else ""))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
@@ -89,8 +78,6 @@ def main(words: list[str]) -> int:
         return 2
     folder.mkdir(parents=True, exist_ok=True)
     scenes = words[2] if len(words) == 3 else ""
-    if (not scenes or "cost_" in scenes) and not measures_like_a_package(scenes):
-        print("COSTS BESIDE PICTURES ARE TOO HIGH: the bodies play the editor's unpacked clips. Measure them in a run of their own.")
     if not nobody_plays_for_a_minute():
         print("Somebody plays the game: no pictures were taken. Start this again when it has been closed.")
         return 3

@@ -80,6 +80,9 @@ def put_keys(clip, name, against, sizes=None):
         if not control.set_bone_track_keys(bone, places, turns, [unreal.Vector(*(sizes or {}).get(bone, (1.0, 1.0, 1.0)))] * (frames + 1), False):
             raise RuntimeError(f"{name}: {bone} took no keys")
     control.close_bracket(False)
+    # WITHOUT THIS THE GAME IS GIVEN EVERY SECOND PICTURE: the engine packs at 30 a second what a script writes at 60.
+    if not unreal.CataclysmAnimationAuthoring.pack_every_picture_of(clip):
+        raise RuntimeError(f"{name} is not packed at the {PER_SECOND} pictures a second it is made at")
 
 
 def write(name, wanted, base, parents, blade, skeleton, mesh):

@@ -65,6 +65,8 @@ public:
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
+	/** Its Black Shot, over the floor below its middle. */
+	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const override;
 	virtual float DesignedSecondsBetweenAttacks() const override { return FCataclysmVoidNexusFight::SecondsBetweenAttacks; }
 	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmVoidNexusFight::RoarSeconds; }
 

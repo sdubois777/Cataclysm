@@ -8,9 +8,8 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSyncScope.h"
 #include "Animation/AnimTypes.h"
+#include "Animation/Skeleton.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 
 const FName UCataclysmCreatureAnimInstance::SlotName(TEXT("DefaultSlot"));
 const FName UCataclysmCreatureAnimInstance::HandBone(TEXT("hand_r"));
@@ -179,7 +178,6 @@ protected:
 		}
 		bHeld = Instance->bHeld;
 		HeldBlendSeconds = Instance->HeldBlendSeconds;
-		bBonesLeaveTheirPlaces = Instance->bBonesLeaveTheirPlaces;
 		bHandKeepsItsWeapon = Instance->bHandKeepsItsWeapon;
 		if (Instance->LoopRequests != LoopRequestsSeen)
 		{
@@ -272,15 +270,6 @@ protected:
 
 	void MixWhatPlays(FPoseContext& Output)
 	{
-		// WHERE A CLIP PUTS THE WEAPON is a place and no turning, so it too needs the places out of the clip.
-		// THIS MAKES A BUILD WITH EDITOR CODE PLAY THE UNPACKED CLIP, which costs many times what the packed one of a packaged game
-		// does (`UAnimSequence::ShouldUseRawDataForPoseExtraction`): A BODY'S COST IS MEASURED WITH IT LEFT OFF, by this start word.
-		static const bool bMeasuredLikeAPackage = FParse::Param(FCommandLine::Get(), TEXT("CataclysmMeasureLikeAPackage"));
-		if ((bBonesLeaveTheirPlaces || bHandKeepsItsWeapon) && !bMeasuredLikeAPackage)
-		{
-			// EACH TIME: the engine clears this whenever it makes its list of bones anew, as at a change of detail.
-			GetRequiredBones().SetDisableRetargeting(true);
-		}
 		// NO MONTAGE IN THE SLOT: the loop alone, as the slot node passes its source through.
 		if (SlotNodeWeight <= ZERO_ANIMWEIGHT_THRESH)
 		{
@@ -489,7 +478,6 @@ private:
 	UAnimSequence* Loop = nullptr;
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
-	bool bBonesLeaveTheirPlaces = false;
 	bool bHandKeepsItsWeapon = false;
 	int32 BonesSeen = INDEX_NONE;
 	FCompactPoseBoneIndex Hand = FCompactPoseBoneIndex(INDEX_NONE);
@@ -544,14 +532,6 @@ void UCataclysmCreatureAnimInstance::LetTheHandKeepItsWeapon(USkeletalMeshCompon
 	if (UCataclysmCreatureAnimInstance* const Instance = On(Mesh))
 	{
 		Instance->bHandKeepsItsWeapon = true;
-	}
-}
-
-void UCataclysmCreatureAnimInstance::LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh)
-{
-	if (UCataclysmCreatureAnimInstance* const Instance = On(Mesh))
-	{
-		Instance->bBonesLeaveTheirPlaces = true;
 	}
 }
 

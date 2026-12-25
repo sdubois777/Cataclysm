@@ -25,18 +25,31 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmBruteCharacter.h"
+#include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
-#include "Character/CataclysmHellhoundCharacter.h"
-#include "Character/CataclysmLichCharacter.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmGraveRisenCharacter.h"
+#include "Character/CataclysmGunnerCharacter.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmLegionaryCharacter.h"
+#include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmRiftDuelistCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmVoidlingCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -172,6 +185,8 @@ namespace CataclysmBodyShots
 		Watcher,
 		Angler,
 		DroppedEye,
+		/** Whichever class the scene names. */
+		OfAClass,
 	};
 
 	/** An enemy of a scene. */
@@ -184,6 +199,9 @@ namespace CataclysmBodyShots
 		float Yaw = 180.0f;
 		/** When it claws its way out of the ground in a film; it stands there from the beginning when this is below nought. */
 		float ComesAt = -1.0f;
+		/** For `OfAClass`, and the rung of the ladder of rarities it stands on: 0 for Common, 2 for Legendary, 4 for Boss. */
+		UClass* Class = nullptr;
+		int32 Rung = 0;
 	};
 
 	enum class EDeed : uint8
@@ -280,6 +298,33 @@ namespace CataclysmBodyShots
 			}
 		}
 		return All;
+	}
+
+	/** Up to three enemies cross the picture side by side from the left, 2.6 m from each other. `bTwoSizes`: the second is a Legendary one. */
+	FScene Crossing(const TCHAR* Name, const TArray<UClass*>& Who, bool bTwoSizes = false)
+	{
+		FScene Its;
+		Its.Name = Name;
+		Its.bFilm = true;
+		Its.Stone = EStone::NewLight;
+		Its.Seconds = 2.5f;
+		Its.NearCm = 1200.0f;
+		Its.StillAt = FVector2D(40, 0);
+		Its.StillDegrees = 50.0f;
+		// OUT OF THE PICTURE, behind the camera.
+		Its.PlayerAt = FVector2D(-900, 0);
+		for (int32 Which = 0; Which < Who.Num(); ++Which)
+		{
+			FCreature One;
+			One.Kind = ECreature::OfAClass;
+			One.Class = Who[Which];
+			One.Rung = bTwoSizes && Which == 1 ? 2 : 0;
+			One.At = FVector2D(300.0 - 260.0 * Which, -520.0);
+			One.Yaw = 90.0f;
+			Its.Creatures.Add(One);
+			Its.Deeds.Add({EDeed::Runs, 0.2f, 2.3f, Which, FVector2D(0, 1)});
+		}
+		return Its;
 	}
 
 	TArray<FScene> AllScenes()
@@ -520,6 +565,25 @@ namespace CataclysmBodyShots
 				 .Creatures = {{ECreature::Angler, 0, FVector2D(60, -560), 90.0f}}, .bTheirOwnBrains = true},
 				{.Name = TEXT("angler_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 500.0f,
 				 .Creatures = {{ECreature::Angler, 0, FVector2D(300, -700), 90.0f}}, .Deeds = {{EDeed::Runs, 0.8f, 4.5f, 0, FVector2D(0, 1)}}},
+				// THE STEPS OF THOSE WHOSE CLIPS NOBODY HAD MEASURED: each crosses the picture at its own walking speed under a camera that
+				// stands still, so that the way of a standing foot over the floor can be read from the pictures.
+				Crossing(TEXT("steps_war_1"), {ACataclysmLegionaryCharacter::StaticClass(), ACataclysmShieldbearerCharacter::StaticClass(),
+											   ACataclysmArcherCharacter::StaticClass()}),
+				Crossing(TEXT("steps_war_2"), {ACataclysmGunnerCharacter::StaticClass(), ACataclysmDiverCharacter::StaticClass(),
+											   ACataclysmCenturionCharacter::StaticClass()}),
+				Crossing(TEXT("steps_tall"), {ACataclysmWarlordCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass(),
+											  ACataclysmGatekeeperCharacter::StaticClass()}),
+				Crossing(TEXT("steps_dead"), {ACataclysmLichCharacter::StaticClass(), ACataclysmGraveRisenCharacter::StaticClass(),
+											  ACataclysmCorruptedStalkerCharacter::StaticClass()}),
+				// TWO WHOSE STEP IS KNOWN, to see what this way of measuring is worth, and one more whose step is not.
+				Crossing(TEXT("steps_known"), {ACataclysmImpCharacter::StaticClass(), ACataclysmCorruptedSentinelCharacter::StaticClass(),
+											   ACataclysmRiftDuelistCharacter::StaticClass()}),
+				// THE PROOF: the same body twice, as a Common and as a Legendary one.
+				Crossing(TEXT("steps_size_1"), {ACataclysmLegionaryCharacter::StaticClass(), ACataclysmLegionaryCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_2"), {ACataclysmGunnerCharacter::StaticClass(), ACataclysmGunnerCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_3"), {ACataclysmLichCharacter::StaticClass(), ACataclysmLichCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_4"), {ACataclysmBruteCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_5"), {ACataclysmGraveRisenCharacter::StaticClass(), ACataclysmGraveRisenCharacter::StaticClass()}, true),
 				Watcher,
 				Angler,
 				AnglerNear,
@@ -821,6 +885,23 @@ namespace CataclysmBodyShots
 		return Thing;
 	}
 
+	/** The Cataclysm a creature belongs to. A dungeon gives its creatures its own (`GiveTheDungeonsCataclysm`); a film has none to give. */
+	FName TypeOf(ECreature Kind)
+	{
+		switch (Kind)
+		{
+		case ECreature::Voidling:
+		case ECreature::Watcher:
+		case ECreature::Angler:
+		case ECreature::DroppedEye:
+			return TEXT("Void");
+		case ECreature::Lich:
+			return TEXT("Death");
+		default:
+			return TEXT("Demonic");
+		}
+	}
+
 	/** An enemy of the scene. With its own brain it fights the player; without one it stands and does what the scene says. */
 	ACataclysmEnemyCharacter* MakeTheCreature(const FRun& Run, const FCreature& One, bool bItsOwnBrain)
 	{
@@ -833,6 +914,7 @@ namespace CataclysmBodyShots
 			if (Made)
 			{
 				Dress(*Made);
+				Made->DamageType = TypeOf(One.Kind);
 				Made->FinishSpawning(Place);
 			}
 			return static_cast<ACataclysmEnemyCharacter*>(Made);
@@ -882,6 +964,22 @@ namespace CataclysmBodyShots
 				Made->SetLifeSpan(0.0f);
 			}
 			break;
+		case ECreature::OfAClass:
+		{
+			const ACataclysmEnemyCharacter* const AsMade = One.Class ? Cast<ACataclysmEnemyCharacter>(One.Class->GetDefaultObject()) : nullptr;
+			const float HalfHeight = AsMade ? AsMade->GetSimpleCollisionHalfHeight() * UCataclysmEnemyRarity::BodyScaleForStep(
+												  UCataclysmEnemyRarity::LoadEnemyRarityTable(), One.Rung) : 0.0f;
+			const FTransform Place(FRotator(0.0, One.Yaw, 0.0), Run.Middle + FVector(One.At, HalfHeight));
+			Made = AsMade ? Run.World->SpawnActorDeferred<ACataclysmEnemyCharacter>(One.Class, Place, nullptr, nullptr,
+																					 ESpawnActorCollisionHandlingMethod::AlwaysSpawn)
+						  : nullptr;
+			if (Made)
+			{
+				Made->FinishSpawning(Place);
+				Made->SetRarityStep(One.Rung);
+			}
+			break;
+		}
 		}
 		// AN EYE IS DRAWN AS THE VOID'S EYE and needs no body.
 		UE_CLOG(One.Kind != ECreature::DroppedEye && (!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset()), LogCataclysm, Error,
@@ -1611,14 +1709,14 @@ namespace CataclysmBodyShots
 	}
 
 	/**
-	 * `-NoGeneralEffects`: the five effects every hit, shot, swing, cast and zone without a look of its own is drawn with are taken away as soon as
+	 * `-NoGeneralEffects`: the effects every hit, shot, swing, cast and zone without a look of its own is drawn with are taken away as soon as
 	 * they are made, after the actors have moved and before the picture is drawn. FOR A CHECKOUT WITHOUT THE FILES THEY ARE MADE OF, where
 	 * each would be a grey square.
 	 */
 	void TakeTheGeneralEffectsAway(UWorld* World, ELevelTick, float)
 	{
 		static const TSet<FName> General = {TEXT("NS_Impact_Point"), TEXT("NS_Impact_Ground"), TEXT("NS_Proj_Body"), TEXT("NS_Cast_Windup"),
-											TEXT("NS_Strike_Arc")};
+											TEXT("NS_Strike_Arc"), TEXT("NS_Cast_Death")};
 		TArray<UNiagaraComponent*> Gone;
 		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
 		{

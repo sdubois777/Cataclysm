@@ -5917,7 +5917,7 @@ bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
 /**
  * THE DEATH BOSS'S SOULFALL GROUND IS MARKED ON THE FLOOR FOR AS LONG AS IT LASTS. The owner on 2026-12-12: "The burning
  * ground doesn't have a visual indicator. There's no effect in place showing that I shouldn't stand somewhere." Each of
- * the three patches its Soulfall leaves carries a circle of its own 3 m at its own centre, in Death's pale blue, with no
+ * the three patches its Soulfall leaves carries a circle of its own 3 m at its own centre, in the pale green of Death's creatures, with no
  * life span of its own, and the circle is gone when the patch is. Prints "DEATH SOULFALL GROUND MARKED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathSoulfallGroundMarkedTest,
@@ -5986,9 +5986,9 @@ bool FCataclysmBossFloorDeathSoulfallGroundMarkedTest::RunTest(const FString& Pa
 		TestEqual(TEXT("**at the patch's centre**"),
 				  FVector::Dist2D(Circle->GetActorLocation(), Patch->GetActorLocation()), 0.0, 1.0);
 		TestEqual(TEXT("**with no life span of its own**"), Circle->GetLifeSpan(), 0.0f);
-		TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
-		TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
-		TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+		TestEqual(TEXT("**in the pale green of Death's creatures, red**"), Circle->HazardColour.R, 0.332f, 0.0001f);
+		TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.871f, 0.0001f);
+		TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.578f, 0.0001f);
 	}
 
 	// GONE WHEN THE PATCH IS. Destroyed here rather than waited out: a life span running out ends in the same
@@ -6005,7 +6005,7 @@ bool FCataclysmBossFloorDeathSoulfallGroundMarkedTest::RunTest(const FString& Pa
 
 /**
  * AN OPEN GRAVE IS MARKED ON THE FLOOR WHILE IT IS OPEN. The headstone's warning marker is taken away the moment its
- * grave opens; the grave's own floor marker, a circle of its 3 m at its centre in Death's pale blue with no life span,
+ * grave opens; the grave's own floor marker, a circle of its 3 m at its centre in the pale green of Death's creatures with no life span,
  * is what is left, and it is gone when the grave is. Prints "OPEN GRAVE MARKED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOpenGraveMarkedTest,
@@ -6061,9 +6061,9 @@ bool FCataclysmBossFloorOpenGraveMarkedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**at the grave's centre**"),
 			  FVector::Dist2D(Circle->GetActorLocation(), Open->GetActorLocation()), 0.0, 1.0);
 	TestEqual(TEXT("**with no life span of its own, so it lasts as long as the grave**"), Circle->GetLifeSpan(), 0.0f);
-	TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
-	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
-	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+	TestEqual(TEXT("**in the pale green of Death's creatures, red**"), Circle->HazardColour.R, 0.332f, 0.0001f);
+	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.871f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.578f, 0.0001f);
 
 	const TWeakObjectPtr<ACataclysmTelegraphMarker> CircleWas(Circle);
 	Open->Destroy();

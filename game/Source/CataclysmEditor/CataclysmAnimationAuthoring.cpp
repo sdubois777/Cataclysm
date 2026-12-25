@@ -3,6 +3,9 @@
 #include "CataclysmAnimationAuthoring.h"
 
 #include "Animation/AnimBlueprint.h"
+#include "Animation/AnimData/IAnimationDataController.h"
+#include "Animation/AnimData/IAnimationDataModel.h"
+#include "Animation/AnimSequence.h"
 #include "Animation/AnimationSettings.h"
 #include "Animation/MirrorDataTable.h"
 #include "Animation/Skeleton.h"
@@ -87,6 +90,30 @@ UMirrorDataTable* UCataclysmAnimationAuthoring::MakeMirrorTable(USkeleton* Skele
 	FAssetRegistryModule::AssetCreated(Table);
 	Package->MarkPackageDirty();
 	return Table;
+}
+
+bool UCataclysmAnimationAuthoring::PackEveryPictureOf(UAnimSequence* Clip)
+{
+	if (!Clip || !Clip->GetDataModel())
+	{
+		return false;
+	}
+	if (Clip->GetSamplingFrameRate() != Clip->GetDataModel()->GetFrameRate())
+	{
+		Clip->GetController().NotifyPopulated();
+		Clip->MarkPackageDirty();
+	}
+	return Clip->GetSamplingFrameRate() == Clip->GetDataModel()->GetFrameRate();
+}
+
+bool UCataclysmAnimationAuthoring::WaitUntilItIsPacked(UAnimSequence* Clip)
+{
+	if (!Clip)
+	{
+		return false;
+	}
+	Clip->CacheDerivedDataForCurrentPlatform();
+	return Clip->IsCompressedDataValid();
 }
 
 FString UCataclysmAnimationAuthoring::LetTheLegsWalkUnderTheSlot(UAnimBlueprint* Blueprint, UMirrorDataTable* Mirror)

@@ -47,11 +47,14 @@ void ACataclysmDeathShown::AtTheEnd(TFunction<void()> Do)
 void ACataclysmDeathShown::Every(float Seconds, TFunction<void(ACataclysmDeathShown&)> Do)
 {
 	FTimerHandle Again;
-	GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this, Do = MoveTemp(Do)]
+	const TSharedRef<TFunction<void(ACataclysmDeathShown&)>> Does = MakeShared<TFunction<void(ACataclysmDeathShown&)>>(MoveTemp(Do));
+	GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this, Does]
 	{
 		if (!bEnding)
 		{
-			Do(*this);
+			// HELD WHILE IT RUNS: what it does may end this look, which clears the timer and destroys this function.
+			const TSharedRef<TFunction<void(ACataclysmDeathShown&)>> Mine = Does;
+			(*Mine)(*this);
 		}
 	}), Seconds, /*bLoop=*/true);
 }

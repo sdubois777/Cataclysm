@@ -3535,19 +3535,26 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 	// taken are opposite events with different arguments -- one carries where it
 	// hit, the other carries who threw it -- and a shared entry point taking
 	// "which direction" would put the two one argument apart.
+	//
+	// THE RUNNING SKILLS ARE COPIED OUT FIRST, AND THE COPY IS WALKED (2026-12-24). What a skill told below does can give
+	// this character a further ability before it returns: a held Backswing cuts the striker, the cut is a hit, and the hit
+	// makes a gadget cast a skill (`UCataclysmTriggeredSkill::Trigger`). A list that is full moves to other memory when
+	// one is added, and a walk over the list itself would go on in memory already given back. One that has ended by its
+	// turn is not told, and one given meanwhile was not running when the blow landed.
 	int32 Told = 0;
-	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	const TArray<TWeakObjectPtr<UGameplayAbility>> Running(RunningSkillsOf(Defender, /*bARepeatingStrikeCounts=*/false));
+	for (const TWeakObjectPtr<UGameplayAbility>& Each : Running)
 	{
 		// WHICH SKILLS ARE RUNNING IS `IsRunning`'S RULE, and a repeating Strike is not told: no row asks one to hear a
 		// blow. The three kinds below are the three it counts, so a skill reaching them is one this loop told before
 		// the rule moved (2026-12-04).
-		if (!IsRunning(Spec, /*bARepeatingStrikeCounts=*/false))
+		UGameplayAbility* const Skill = Each.Get();
+		if (!Skill || !Skill->IsActive())
 		{
 			continue;
 		}
 
-		if (UCataclysmSelfBuffSkill* Buff =
-				Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
+		if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 		{
 			Buff->NoteBlowTaken(Striker, bWasMelee, bWasDamageOverTime,
 								DealtToHealth);
@@ -3572,8 +3579,7 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 		// `NoteBlowTakenWhileHolding` IS WHAT DECIDES, not this loop: a Strike
 		// that is not being held counts nothing, which is every Strike in the
 		// game but two.
-		if (UCataclysmStrikeSkill* Swing =
-				Cast<UCataclysmStrikeSkill>(Spec.GetPrimaryInstance()))
+		if (UCataclysmStrikeSkill* Swing = Cast<UCataclysmStrikeSkill>(Skill))
 		{
 			if (Swing->IsHoldingASwing() && !bWasDamageOverTime)
 			{
@@ -3595,8 +3601,7 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 		// HITS ONLY, NOT A TICK OF DAMAGE OVER TIME (ruled 2026-12-17): "every hit you take", read as the owner's
 		// consistency rule of 2026-12-16 reads Thorns, so a burn ticking on the caster neither grows the pyre nor gives
 		// health back. The same on the enemy a row sets it on, below.
-		if (UCataclysmAuraSkill* Ring =
-				Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()))
+		if (UCataclysmAuraSkill* Ring = Cast<UCataclysmAuraSkill>(Skill))
 		{
 			if (!bWasDamageOverTime)
 			{
@@ -3691,16 +3696,28 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 	// are different events -- one skill counts kills to grow its bonus and
 	// another cracks the ground under every blow -- and a shared entry point
 	// taking "which kind" would put the two one argument apart.
-	int32 Told = 0;
+	//
+	// AND THE ACTIVE ONES ARE COPIED OUT FIRST, as `NoteBlowTaken` copies them and for the reason written there: Martyr's
+	// Ember spends its store in a blow of its own, and that blow can give the attacker a further ability.
+	TArray<TWeakObjectPtr<UGameplayAbility>> Running;
 	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
 	{
-		if (!Spec.IsActive())
+		if (Spec.IsActive())
+		{
+			Running.Add(Spec.GetPrimaryInstance());
+		}
+	}
+
+	int32 Told = 0;
+	for (const TWeakObjectPtr<UGameplayAbility>& Each : Running)
+	{
+		UGameplayAbility* const Skill = Each.Get();
+		if (!Skill || !Skill->IsActive())
 		{
 			continue;
 		}
 
-		if (UCataclysmSelfBuffSkill* Buff =
-				Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
+		if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 		{
 			// WITH WHICH USE OF WHICH SKILL IT WAS, which Martyr's Ember's echo reads (DEM-FST-P-3, 2026-12-19).
 			Buff->NoteBlowLandedInUse(Target, Where, bFromBehind, bCritical, BySkill, ByUse);
@@ -3708,7 +3725,7 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 		}
 		// AND A SUMMON THAT LETS ITS MINIONS OUT BY ITS CASTER'S HITS (Grave Mouth, DTH-STF-S-6, 2026-12-19): one at the
 		// enemy struck. Not counted in what this returns, which is the self buffs told.
-		else if (UCataclysmSummonSkill* Summon = Cast<UCataclysmSummonSkill>(Spec.GetPrimaryInstance()))
+		else if (UCataclysmSummonSkill* Summon = Cast<UCataclysmSummonSkill>(Skill))
 		{
 			Summon->ReleaseAtTheStruck(Target);
 		}
