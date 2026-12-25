@@ -1,8 +1,10 @@
-"""The fallen statue on the last floor of Demonic's lava islands: it lies on its back in the lava, seen from above. Horned face, chest and one raised hand stand
-out, chains lie across it. HEWN STONE, NOT CLAY: it is built from blocks with flat faces, as a mason cuts them, and nothing of it is round.
+"""The fallen statue on the last floor of Demonic's lava islands: broken by its fall it lies on its back in the lava, seen from above. The roaring horned face, the
+chest and one claw stand out, a heavy chain runs from the claw's cuff over the chest into the lava. HEWN STONE, NOT CLAY: it is built from blocks with flat faces, as a
+mason cuts them. EVERY PART HAS BROKEN FROM THE NEXT and lies at an angle of its own, with lava in the gaps.
 
-The model is one field of distances. `x` is to the right on the screen, `y` up the screen (the camera's way, +X in the game), `z` up; the lava is at 0. Lengths are
-centimetres. Pure numpy, so `python tools/models/lava_statue.py <picture.png>` draws it in plain grey without Blender and without the graphics card.
+The model is one field of distances. `x` is to the right on the screen, `y` up the screen (the camera's way, +X in the game), `z` up; the lava is at 0. Its lengths are
+centimetres before `SCALE`. Pure numpy: `python tools/models/lava_statue.py <picture.png> [step]` draws it in plain grey from the game's camera without Blender and
+without the graphics card, with a man of 180 cm on the shore, and beside it the black outline and the face at 60 dots.
 """
 
 from __future__ import annotations
@@ -17,7 +19,15 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from field import noise, shards  # noqa: E402
 
-LOW, HIGH = np.array([-600.0, -640.0, -24.0]), np.array([680.0, 520.0, 470.0])
+LOW, HIGH = np.array([-960.0, -620.0, -24.0]), np.array([990.0, 600.0, 580.0])
+SCALE = 0.5
+
+
+def turned(x: float, y: float, z: float) -> np.ndarray:
+    """A turn by so many degrees round each axis, x first."""
+    a, b, c = np.radians((x, y, z))
+    return (np.array(((np.cos(c), -np.sin(c), 0), (np.sin(c), np.cos(c), 0), (0, 0, 1))) @ np.array(((np.cos(b), 0, np.sin(b)), (0, 1, 0), (-np.sin(b), 0, np.cos(b))))
+            @ np.array(((1, 0, 0), (0, np.cos(a), -np.sin(a)), (0, np.sin(a), np.cos(a)))))
 
 
 def planes(points: np.ndarray) -> np.ndarray:
@@ -48,10 +58,13 @@ class Stone:
         self.d = np.full([len(a) for a in self.axes], 60.0, np.float32)
         self.tint = np.zeros(self.d.shape, np.uint8)
 
+    def lie(self, about=(0, 0, 0), turn=(0, 0, 0), move=(0, 0, 0), grow=1.0):
+        """How the part that is built next lies: turned round a point, made larger there, and moved."""
+        self.now = (np.array(about, float), turned(*turn), np.array(move, float), grow)
+
     def put(self, p):
-        """Where a point of the part that is being built goes: `about`, `grow` and `move` make the head larger and shift what broke off."""
-        about, grow, move = getattr(self, "now", (0, 1, 0))
-        return (p - about) * grow + about + move
+        about, turn, move, grow = getattr(self, "now", (0, np.eye(3), 0, 1))
+        return (p - about) * grow @ turn.T + about + move
 
     def part(self, low, high, room=26.0):
         cut = tuple(slice(max(0, int((a - room - o) / self.step)), max(0, int((b + room - o) / self.step) + 2)) for a, b, o in zip(low, high, LOW, strict=True))
@@ -83,6 +96,8 @@ class Stone:
         tint = tint or getattr(self, "fine", 0)
         for side in (1, -1) if both else (1,):
             p = self.put(points * (side, 1, 1))
+            if (p.min(0) > HIGH).any() or (p.max(0) < LOW).any():
+                continue
             cut, grid = self.part(p.min(0), p.max(0))
             d = self.of(planes(p), grid, worn)
             if away:
@@ -131,249 +146,325 @@ class Stone:
 
 
 def head(s: Stone) -> None:
-    # THE SKULL, then what stands out of it: brow, cheeks, nose, muzzle, jaw.
-    s.block([(x, y, z) for x, y, z in ((92, 262, 0), (-92, 262, 0), (70, 330, 0), (-70, 330, 0), (60, 322, 118), (-60, 322, 118), (84, 250, 142), (-84, 250, 142), (44, 268, 176), (-44, 268, 176),
-                                      (98, 160, 0), (-98, 160, 0), (90, 160, 118), (-90, 160, 118), (60, 40, 0), (-60, 40, 0), (52, 46, 118), (-52, 46, 118))])
-    # Forehead in three planes with a ridge down the middle.
-    s.block([(0, 316, 158), (0, 206, 206), (24, 218, 186), (-24, 218, 186), (16, 316, 130), (-16, 316, 130), (26, 196, 140), (-26, 196, 140), (0, 192, 180)])
-    s.block([(20, 300, 160), (62, 296, 146), (76, 250, 160), (26, 250, 182), (20, 300, 110), (76, 250, 110)], both=True)
-    s.block([(4, 206, 206), (12, 186, 196), (112, 256, 172), (118, 232, 160), (104, 274, 134), (18, 240, 180), (100, 214, 120), (14, 194, 130)], both=True)
-    # Eyes: deep, slanted, cut under the brow; a dull stone ball in each.
-    s.block([(18, 186, 230), (84, 214, 230), (88, 194, 230), (28, 162, 230), (24, 184, 128), (78, 206, 128), (80, 192, 128), (34, 168, 128)], away=True, both=True)
+    """A face that roars: brow like a beam, deep pits under it, broad nose, the lip drawn up in folds, the jaw fallen open, few large teeth."""
+    s.block([(x, y, z) for a, y, z in ((104, 262, 0), (72, 336, 0), (62, 326, 116), (92, 256, 146), (48, 282, 174), (108, 150, 0), (104, 158, 122), (84, 20, 0), (76, 60, 116)) for x in (a, -a)], worn=4)
+    # THE PITS, cut before the brow is laid over them.
+    s.block([(12, 170, 240), (22, 214, 240), (100, 236, 240), (110, 200, 240), (60, 160, 240), (24, 176, -20), (30, 206, -20), (90, 222, -20), (96, 196, -20), (58, 170, -20)], away=True, both=True, worn=1.5)
+    # THE BROW: low at the nose, high outside, and it hangs over the pits.
+    s.block([(0, 176, 212), (0, 236, 212), (22, 172, 226), (30, 230, 224), (112, 226, 196), (118, 272, 180), (134, 236, 150), (128, 262, 130), (16, 190, 150), (100, 236, 128), (0, 250, 160), (60, 276, 178)], both=True, worn=4)
+    s.block([(-15, 168, 222), (15, 168, 222), (-20, 214, 224), (20, 214, 224), (0, 190, 238), (-22, 176, 170), (22, 176, 170), (0, 240, 190)], worn=2)
+    s.block([(0, 236, 206), (0, 330, 150), (30, 240, 198), (52, 316, 132), (74, 262, 176), (0, 330, 100), (70, 300, 100), (84, 256, 130)], both=True, worn=4)
+    s.block([(x, y, z) for a, y, z in ((30, 238, 208), (40, 332, 148), (18, 282, 206), (30, 238, 100), (40, 332, 90)) for x in (a, -a)], worn=3)
+    # Nose, short and broad, its wings drawn up.
+    s.block([(-14, 186, 206), (14, 186, 206), (-20, 134, 228), (20, 134, 228), (-46, 122, 190), (46, 122, 190), (-20, 116, 204), (20, 116, 204), (-26, 180, 150), (26, 180, 150), (-48, 122, 140), (48, 122, 140)], worn=3)
+    s.block([(12, 120, 210), (32, 126, 196), (28, 108, 200), (14, 108, 204), (18, 140, 176), (30, 136, 172)], away=True, both=True, worn=1.5)
+    # Cheekbones, and the folds from the nose past the mouth.
+    s.block([(48, 158, 180), (112, 196, 172), (134, 188, 138), (122, 130, 134), (84, 112, 150), (58, 128, 176), (92, 160, 190), (56, 150, 90), (128, 184, 90), (90, 108, 90)], both=True, worn=4)
+    s.block([(38, 146, 200), (54, 142, 194), (92, 84, 172), (106, 40, 150), (90, 34, 146), (66, 92, 178), (44, 120, 150), (110, 70, 120), (92, 30, 110)], both=True, worn=3)
+    # The upper lip, a thick arch, high under the nose.
+    s.block([(0, 118, 204), (0, 94, 206), (38, 124, 198), (44, 92, 196), (78, 84, 172), (72, 56, 160), (0, 112, 130), (76, 80, 120), (0, 92, 140), (70, 54, 120)], both=True, worn=3)
+    # THE JAW, fallen open: a square chin and two bars that go up to the cheeks.
+    s.block([(x, y, z) for a, y, z in ((38, -58, 186), (56, -18, 178), (36, -10, 184), (30, -84, 158), (64, -34, 130), (40, -88, 60), (66, -30, 60)) for x in (a, -a)], worn=4)
+    s.block([(48, -48, 172), (66, -20, 166), (62, -8, 160), (114, 74, 150), (126, 90, 128), (96, 96, 140), (60, -40, 60), (124, 96, 60), (84, 60, 60)], both=True, worn=3)
+    s.block([(x, y, z) for a, y, z in ((58, 84, 260), (72, 40, 260), (52, -8, 260), (30, -14, 260), (44, 80, -40), (56, 40, -40), (42, 0, -40), (24, -4, -40)) for x in (a, -a)], away=True, worn=2)
+    # TEETH: four like fingers, and two blunt ones between the upper pair.
     s.fine = 3
-    s.block([(30, 180, 141), (72, 204, 141), (74, 194, 141), (38, 170, 141), (50, 186, 153), (56, 190, 153), (30, 180, 110), (72, 204, 110), (74, 194, 110), (38, 170, 110)], both=True)
+    s.block([(38, 92, 184), (64, 82, 172), (62, 90, 150), (40, 96, 150), (46, 24, 196), (52, 26, 190)], both=True, worn=2)
+    s.block([(6, 98, 184), (28, 98, 182), (8, 96, 156), (27, 96, 154), (11, 66, 184), (22, 66, 183), (14, 68, 172)], both=True, worn=2)
+    s.block([(18, -16, 178), (42, -14, 174), (40, -8, 146), (20, -10, 146), (30, 44, 194), (34, 42, 188)], both=True, worn=2)
     s.fine = 0
-    # Cheekbones, sharp and high.
-    s.block([(30, 158, 166), (88, 188, 162), (104, 184, 132), (94, 140, 118), (58, 108, 126), (34, 128, 158), (40, 150, 90), (96, 176, 90), (60, 112, 90)], both=True)
-    # Nose: a wedge with cut nostrils.
-    s.block([(-9, 206, 178), (9, 206, 178), (-10, 128, 216), (10, 128, 216), (-26, 120, 168), (26, 120, 168), (-16, 200, 140), (16, 200, 140), (-7, 116, 196), (7, 116, 196), (-24, 126, 140), (24, 126, 140)])
-    s.block([(8, 122, 190), (20, 124, 172), (12, 108, 178), (10, 134, 168), (16, 120, 160)], away=True, both=True, worn=1.5)
-    # Muzzle: the lip drawn up over the teeth.
-    s.block([(0, 118, 176), (30, 122, 166), (60, 104, 146), (66, 74, 128), (0, 94, 180), (28, 96, 172), (54, 80, 150), (0, 120, 100), (60, 104, 100), (66, 74, 100), (0, 90, 100)], both=True)
-    # Jaw and chin, pushed forward, with hewn beard plates below.
-    s.block([(-26, 8, 170), (26, 8, 170), (-42, 30, 158), (42, 30, 158), (-22, -14, 142), (22, -14, 142), (-52, 34, 90), (52, 34, 90), (-24, -16, 80), (24, -16, 80)])
-    s.block([(36, 28, 158), (52, 34, 146), (92, 120, 138), (100, 132, 112), (78, 122, 142), (40, 40, 140), (58, 34, 90), (98, 130, 80), (38, 30, 90)], both=True)
-    # THE MOUTH, open in a snarl, and its teeth.
-    s.block([(-50, 82, 210), (50, 82, 210), (-60, 60, 210), (60, 60, 210), (-36, 40, 210), (36, 40, 210), (0, 90, 210), (-46, 80, 112), (46, 80, 112), (-54, 60, 112), (54, 60, 112), (-32, 42, 112), (32, 42, 112), (0, 86, 112)], away=True)
-    s.fine = 3
-    for x, big in ((9, 0.9), (26, 0.95), (45, 1.6)):
-        s.block([(x - 7 * big, 90, 168 - 0.45 * x), (x + 7 * big, 88, 164 - 0.45 * x), (x, 90, 142 - 0.45 * x), (x + 1, 88 - 30 * big, 158 - 0.5 * x)], both=True, worn=1.2)
-    for x, big in ((14, 0.6), (33, 1.75)):
-        s.block([(x - 7 * big, 36, 148), (x + 7 * big, 40, 144), (x, 40, 124), (x + 3, 38 + 27 * big, 160 + 8 * big)], both=True, worn=1.2)
-    s.fine = 0
-    for k, x in enumerate((0, 24, 46)):
-        s.block([(x - 11, 14 + 8 * k, 160 - 14 * k), (x + 11, 18 + 8 * k, 156 - 14 * k), (x - 9, -44 + 16 * k, 128 - 10 * k), (x + 7, -44 + 18 * k, 126 - 10 * k), (x, -58 + 18 * k, 112 - 8 * k), (x, 6 + 8 * k, 96)], both=True, worn=2)
-    # EARS, long and pointed, laid back.
-    s.fine = 3
-    s.block([(84, 166, 126), (88, 226, 116), (80, 196, 70), (170, 252, 96), (120, 226, 122), (118, 186, 138), (160, 232, 104)], both=True)
-    s.fine = 0
+    # A beard cut as three wedges below the chin.
+    for x, long in ((0, 74), (40, 52)):
+        s.block([(x - 17, -72, 168), (x + 17, -70, 164), (x, -78, 184), (x - 15, -80, 110), (x + 15, -78, 110), (x + 3, -78 - long, 128)], both=x > 0, worn=2)
 
 
 def horn(s: Stone, line, wide, seed) -> None:
-    """Six faces, cut in steps that stand over each other as a horn's rings do."""
+    """Six faces, cut in broad steps as a horn's rings are."""
     rng = np.random.default_rng(seed)
     line, wide = np.array(line, float), np.array(wide, float)
-    t = np.linspace(0, 1, len(line))
-    at = np.linspace(0, 1, 13)
-    points = np.c_[[np.interp(at, t, line[:, k]) for k in range(3)]].T
-    size = np.interp(at, t, wide)
-    s.beam(points, size * 0.94, 7, worn=3)
-    for k in range(len(at) - 1):
-        s.beam([points[k], points[k + 1]], [size[k] * 1.10, size[k + 1] * 0.98], 6, worn=2, turn=0.3 + rng.uniform(-0.1, 0.1))
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    at = np.linspace(0, run[-1], max(3, int(run[-1] / 62)))
+    points = np.stack([np.interp(at, run, line[:, k]) for k in range(3)], 1)
+    size = np.interp(at, run, wide)
+    s.beam(points, size * 0.93, 6, worn=3)
+    for a, b, big, small in zip(points[:-1], points[1:], size[:-1], size[1:], strict=True):
+        s.beam([a, b - 0.12 * (b - a)], [big * rng.uniform(1.06, 1.16), 0.5 * (big + small) * 0.98], 6, worn=3)
 
 
 def trunk(s: Stone) -> None:
-    # Neck and collar.
-    s.beam([(0, 60, 40), (0, -90, 44)], [78, 104], 8, worn=4)
-    # Shoulders: from the neck down to both sides.
-    s.block([(30, -20, 96), (60, -70, 122), (270, -96, 104), (300, -150, 92), (262, -80, 20), (40, -10, 20), (80, -130, 110), (300, -180, 10), (60, -140, 10)], both=True)
-    # The chest: two slabs, each in five planes, that meet in a cut a hand deep.
-    s.block([(3, -100, 128), (3, -268, 134), (34, -112, 152), (40, -262, 160), (120, -92, 148), (128, -282, 132), (232, -128, 112), (226, -262, 92), (84, -186, 176), (160, -190, 160), (0, -96, 0), (0, -290, 0),
-             (250, -140, 0), (228, -286, 0), (130, -300, 60), (10, -284, 80)], both=True, worn=4)
-    s.block([(196, -100, 96), (262, -140, 90), (252, -330, 40), (190, -310, 78), (216, -200, 116), (180, -110, -20), (276, -140, -20), (262, -350, -20), (180, -330, -20)], both=True, worn=4)
-    # THE FALL BROKE IT ACROSS below the chest: the belly lies a little lower, turned and shifted.
-    s.now = (np.array((0.0, -330.0, 0.0)), np.array(((0.995, 0.0, 0.0), (0.0, 0.995, 0.0), (0.0, 0.0, 1.0))).diagonal(), np.array((20.0, -14.0, -10.0)))
-    s.block([(-160, -290, 84), (160, -296, 82), (-120, -400, 62), (124, -410, 58), (-96, -560, -14), (92, -570, -14), (0, -296, 100), (0, -430, 66), (-190, -290, -20), (190, -300, -20), (-100, -600, -24), (100, -600, -24)], worn=4)
-    # Its muscles in two broad pairs, low, and a cut down the middle.
-    for y, z, wide, long, low in ((-300, 106, 82, 84, 20), (-392, 84, 72, 92, 30)):
-        s.block([(3, y, z - 6), (3, y - long, z - low), (30, y + 2, z + 4), (34, y - long + 8, z - low + 8), (wide, y + 6, z - 12), (wide - 8, y - long + 4, z - low - 8), (3, y, z - 60), (wide + 14, y + 6, z - 60), (3, y - long - 8, z - 80), (wide, y - long, z - 80)], both=True, worn=3)
-    for k in range(4):
-        y, z = -286 - 44 * k, 84 - 19 * k
-        s.block([(84 - 5 * k, y - 26, z + 8), (196 - 14 * k, y + 26, z - 14), (204 - 14 * k, y + 4, z - 26), (90 - 5 * k, y - 58, z - 4), (140 - 9 * k, y - 4, z + 8), (84, y - 20, z - 50), (206 - 14 * k, y + 28, z - 60), (90, y - 62, z - 50)], both=True, worn=3)
-    s.now = (0, 1, 0)
+    half = [(8, -70, 150), (14, -322, 138), (60, -92, 200), (74, -300, 196), (200, -66, 204), (232, -336, 172), (384, -110, 152), (394, -292, 112), (150, -190, 226), (286, -196, 206),
+            (8, -60, -20), (10, -344, -20), (404, -106, -20), (404, -314, -20), (228, -356, 30)]
+    side = [(34, -40, 158), (104, 44, 118), (366, -74, 176), (352, -30, 104), (200, -66, 196), (60, -84, 150), (30, 40, -20), (370, -20, -20), (380, -90, -20), (34, -90, -20)]
+    ribs = [(14, -352, 142), (250, -356, 116), (352, -330, 66), (330, -420, 24), (200, -486, 6), (70, -548, 0), (14, -520, 18), (120, -400, 132), (10, -350, -24), (360, -330, -24), (330, -440, -24), (70, -590, -24), (10, -560, -24)]
+    for way, about, turn, move in ((1, (200, -200, 60), (3, 4, -4), (12, 4, 4)), (-1, (-200, -200, 60), (-3, -11, 5), (-16, -22, -34))):
+        flip = np.array((way, 1, 1))
+        s.lie(about, turn, move)
+        s.block(np.array(half) * flip, worn=5)
+        s.lie(about, (0, turn[1] * 0.7, turn[2] - 3 * way), np.array(move) * 0.6 + (0, 16, -6))
+        s.block(np.array(side) * flip, worn=5)
+        # RIBS: three broad bands on a block that goes down into the lava.
+        s.lie((way * 160, -360, 40), (7, 5 * way - 3, -6 * way), (way * 6, -14, -20 + 10 * way))
+        s.block(np.array(ribs) * flip, worn=5)
+        for k in range(3):
+            y, z = -366 - 50 * k, 146 - 36 * k
+            s.block(np.array([(30, y - 22, z + 2), (130, y + 2, z + 12), (300 - 34 * k, y + 26, z - 34), (308 - 34 * k, y + 4, z - 48), (134, y - 30, z), (34, y - 50, z - 14), (40, y - 30, z - 60), (310 - 34 * k, y + 20, z - 90)]) * flip, worn=4)
+    s.lie((0, -20, 60), (0, -8, 3), (0, -6, -4))
+    s.beam([(0, -84, 66), (0, 66, 74)], [138, 132], 8, worn=6)
 
 
 def arms(s: Stone) -> None:
-    # THE LEFT one is pulled down: the shoulder in four planes, the upper arm with its muscle, and the elbow that goes under.
-    s.block([(-232, -66, 116), (-322, -76, 112), (-378, -150, 74), (-330, -232, 84), (-248, -214, 122), (-300, -146, 152), (-352, -110, 108), (-226, -60, 0), (-386, -100, 0), (-396, -200, 0), (-250, -240, 0)], worn=4)
-    s.beam([(-330, -176, 50), (-404, -336, 26), (-452, -402, 0)], [74, 60, 50], 6, worn=4, turn=0.25)
-    s.block([(-300, -190, 108), (-352, -180, 112), (-404, -262, 92), (-396, -330, 72), (-340, -320, 80), (-352, -236, 126), (-300, -190, 30), (-420, -270, 30), (-400, -340, 30), (-330, -330, 30)], worn=3)
-    s.beam([(-436, -392, 4), (-324, -516, -20)], [52, 42], 6, worn=4)
-    # THE RIGHT one is raised: out of the shoulder, the elbow in the lava, the forearm up, the hand open.
-    s.block([(232, -66, 116), (330, -76, 114), (384, -146, 80), (340, -232, 84), (248, -214, 122), (306, -142, 154), (356, -104, 112), (226, -60, 0), (392, -100, 0), (398, -196, 0), (250, -240, 0)], worn=4)
-    s.beam([(326, -164, 56), (446, -222, 22)], [72, 62], 6, worn=4, turn=0.25)
-    s.block([(330, -120, 112), (392, -140, 104), (452, -190, 70), (430, -250, 62), (352, -220, 96), (392, -178, 122), (330, -120, 20), (460, -190, 20), (430, -258, 20), (350, -230, 20)], worn=3)
-    s.block([(404, -250, 0), (486, -254, 0), (508, -160, 0), (412, -146, 0), (416, -238, 72), (480, -236, 76), (494, -166, 92), (420, -158, 88)], worn=4)
-    s.beam([(450, -200, 20), (462, -156, 120)], [62, 72], 6, worn=4, turn=0.2)
-    s.beam([(462, -158, 116), (468, -118, 224)], [72, 44], 6, worn=4, turn=0.2)
-    # THE HAND, half as large again as it should be, turned to the one who looks: a palm of three planes, four fingers and a thumb, each of three
-    # blocks with the knuckle standing out, bent as claws.
-    palm = np.array((472.0, -84.0, 274.0))
-    u, v = np.array((1.0, 0.10, -0.05)), np.array((-0.02, 0.72, 0.70))
-    u, v = u / np.linalg.norm(u), v / np.linalg.norm(v)
-    n = np.cross(u, v)
-    s.block([palm + a * u + b * v + c * n for a, b in ((-46, -48), (46, -48), (72, 22), (62, 60), (-58, 64), (-70, 14)) for c in (-24, 14)], worn=4)
-    s.block([palm + np.array((a, b)) @ np.stack((u, v)) + c * n for a, b, c in ((-66, -30, 14), (-20, -42, 14), (-12, 10, 14), (-62, 26, 14), (-44, -10, 34), (-30, -24, 32))], worn=3)
-    s.block([palm + np.array((a, b)) @ np.stack((u, v)) + c * n for a, b, c in ((-56, 34, 12), (60, 30, 12), (60, 60, 12), (-56, 62, 12), (-46, 46, 26), (50, 44, 26))], worn=3)
+    ball = [(-104, 74, 96), (20, 96, 110), (112, 20, 74), (84, -96, 70), (-96, -110, 104), (-10, -10, 152), (56, 40, 126), (-60, -40, 146), (-116, 84, -110), (120, 50, -110), (110, -110, -110), (-110, -120, -110)]
+    column = [(-70, 70, 80), (60, 90, 88), (-80, -96, 82), (54, -80, 86), (0, 0, 120), (-90, 80, -90), (80, 96, -90), (-90, -100, -90), (74, -90, -90)]
+    # THE RIGHT ARM: shoulder, upper arm like a column, and the elbow under the lava.
+    s.lie((0, 0, 0), (4, 6, -14), (526, -158, 72))
+    s.block(ball, worn=6)
+    s.lie((0, 0, 0), (0, 9, -44), (668, -282, 24))
+    s.block(np.array(column) * (1.35, 1.0, 1.0), worn=6)
+    # THE LEFT ONE lies deeper; behind the elbow it is gone.
+    s.lie((0, 0, 0), (-6, -14, 16), (-548, -176, 26))
+    s.block(ball, worn=6)
+    s.lie((0, 0, 0), (0, -11, 38), (-706, -312, -8))
+    s.block(np.array(column) * (1.45, 1.0, 1.0), worn=6)
+    # THE CLAW breaks out of the lava at a slant: forearm, cuff, and a hand as large as the face, half closed.
+    s.lie()
+    palm = np.array((716.0, 40.0, 206.0))
+    # As the camera sees it: right, up, toward it. The hand goes up and leans to the left, its fingers hook down and toward the shore.
+    seen = np.array(((1, 0, 0), (0, 0.866, 0.5), (0, -0.5, 0.866)))
+    v = np.array((-0.42, 0.78, 0.46)) @ seen
+    v /= np.linalg.norm(v)
+    n = np.array((-0.62, -0.74, 0.42)) @ seen
+    n -= v * (n @ v)
+    n /= np.linalg.norm(n)
+    u = np.cross(v, n)
+
+    def on(a, b, c):
+        return palm + 1.22 * (a * u + b * v + c * n)
+
+    foot, wrist = np.array((812.0, -250.0, -80.0)), on(0, -70, -6)
+    s.beam([foot, wrist], [112, 92], 6, worn=6, turn=0.2)
+    s.beam([foot + 0.60 * (wrist - foot), foot + 0.80 * (wrist - foot)], [122, 114], 8, worn=3, tint=1)
+    s.block([on(a, b, c) for a, b in ((-70, -84), (66, -84), (104, 20), (92, 84), (-88, 92), (-106, 20)) for c in (-42, 26)], worn=5)
+    s.block([on(*p) for p in ((-98, -50, 26), (-34, -70, 26), (-20, 10, 26), (-92, 30, 26), (-66, -24, 62), (-46, -36, 58))], worn=4)
+    s.block([on(*p) for p in ((96, -40, 26), (40, -66, 26), (24, 0, 26), (90, 30, 26), (66, -14, 52))], worn=4)
     s.fine = 3
-    for a, b, long, bend, out in ((-46, 58, 0.95, 0.50, -0.26), (-15, 66, 1.12, 0.36, -0.07), (17, 65, 1.05, 0.58, 0.10), (49, 56, 0.86, 0.46, 0.30)):
-        at, way = palm + a * u + b * v - 4 * n, v + out * u
-        for k, (size, r) in enumerate(((50, 23), (38, 20), (40, 17))):
+    for k, (a, b, long, out) in enumerate(((-80, 80, 1.10, -0.62), (-28, 94, 1.34, -0.20), (28, 92, 1.28, 0.18), (80, 76, 1.30, 0.50))):
+        at, way = on(a, b, -8), v + out * u + 0.15 * n
+        for size, r, end, bend in ((92, 41, 0.92, 1.05), (72, 36, 0.86, 0.85), (112, 30, 0.06, 0)):
             way = way / np.linalg.norm(way)
             to = at + way * size * long
-            s.beam([at - way * 4, to], [r * 1.06, r * (0.86 if k < 2 else 0.16)], 5 if k < 2 else 4, worn=2, turn=0.3)
+            # ONE FINGER BROKE OFF past its first joint.
+            if k == 2 and r == 36:
+                s.block([at + 30 * d / np.linalg.norm(d) for d in np.random.default_rng(3).normal(0, 1, (14, 3))], worn=2)
+                break
+            s.beam([at - way * 8, to], [r * 1.10, r * end], 5, worn=3, turn=0.3)
             at, way = to, way * np.cos(bend) + n * np.sin(bend)
-    s.beam([palm - 50 * u - 26 * v, palm - 104 * u + 8 * v + 14 * n, palm - 122 * u + 48 * v + 36 * n], [29, 24, 18], 5, worn=2)
-    s.beam([palm - 122 * u + 48 * v + 36 * n, palm - 112 * u + 86 * v + 62 * n], [18, 2.5], 4, worn=2)
+    s.beam([on(-92, -30, 10), on(-150, 22, 44), on(-150, 74, 96)], [46, 41, 33], 5, worn=3)
+    s.beam([on(-150, 70, 92), on(-84, 116, 150)], [33, 3], 5, worn=3)
     s.fine = 0
+    # The finger lies in the lava.
+    s.beam([(560, 150, 6), (612, 206, 22)], [31, 28], 5, worn=3)
+    s.beam([(612, 206, 22), (640, 280, 4)], [28, 4], 5, worn=3)
 
 
-def lay_chain(s: Stone, line, long, wide, r, hold=0.0) -> None:
-    """A chain that lies on whatever is under it, link after link, every second one on its edge."""
+def crust(s: Stone) -> None:
+    """Plates of cooled lava that lie over the edges where the stone goes under."""
+    rng = np.random.default_rng(17)
+    s.lie()
+    for x, y, wide in ((-60, -520, 92), (96, -546, 96), (230, -478, 88), (-226, -470, 90), (336, -408, 74), (-352, -400, 78), (20, -588, 80), (160, -570, 70), (-150, -560, 78), (-846, -396, 84), (-770, -430, 74),
+                       (838, -232, 74), (742, -196, 60), (860, -150, 58), (784, -390, 78), (-190, 330, 64), (-330, 90, 60), (470, 20, 66), (330, 60, 60), (-420, 0, 70)):
+        a = np.sort(rng.uniform(0, 2 * np.pi, 7))
+        r = wide * rng.uniform(0.65, 1.0, 7)
+        lean = rng.uniform(-0.16, 0.16, 2)
+        rim = np.c_[r * np.cos(a), r * np.sin(a)]
+        z = rim @ lean + rng.uniform(6, 14)
+        s.block(np.r_[np.c_[rim + (x, y), z], np.c_[rim * 0.92 + (x, y), z - 20]], worn=2, tint=4)
+
+
+def lay_chain(s: Stone, line, long, wide, r, sag) -> None:
+    """A heavy chain, link after link, every second one nearly on its edge. It hangs through between what holds it up, by `sag` a link, and lies half in the lava."""
     line = np.array(line, float)
     run = np.r_[0, np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))]
-    pitch = 2 * long - 2.6 * r
-    at = np.arange(0, run[-1], pitch)
+    at = np.arange(0, run[-1], 2 * long - 2.7 * r)
     xy = np.c_[np.interp(at, run, line[:, 0]), np.interp(at, run, line[:, 1])]
-    # IT HANGS OVER HOLLOWS: a link is never much lower than the ones beside it.
-    z = np.array([max(s.height(*(p + (dx, dy))) for dx in (-14, 0, 14) for dy in (-14, 0, 14)) for p in xy])
-    for _ in range(6):
-        z[1:-1] = np.maximum(z[1:-1], 0.5 * (z[:-2] + z[2:]) - 2)
-    z = z + r + 1.0 + hold
+    rng = np.random.default_rng(8)
+    xy[1:-1] += rng.normal(0, 5, xy[1:-1].shape)
+    z = np.array([max(s.height(*np.clip(p + (dx, dy), LOW[:2] + 9, HIGH[:2] - 9)) for dx in (-16, 0, 16) for dy in (-16, 0, 16)) for p in xy]) + 0.9 * r
+    z = np.where(z < 1.5 * r, -0.4 * r, z)
+    if line.shape[1] > 2:
+        z[0] = line[0, 2]
+    for _ in range(40):
+        z[1:-1] = np.maximum(z[1:-1], 0.5 * (z[:-2] + z[2:]) - sag)
     for k in range(len(xy)):
-        here = np.array((*xy[k], z[k]))
         a, b = max(k - 1, 0), min(k + 1, len(xy) - 1)
         way = np.array((*(xy[b] - xy[a]), z[b] - z[a]))
         side = np.cross(way, (0, 0, 1.0))
         side /= np.linalg.norm(side)
         up = np.cross(side, way)
         up /= np.linalg.norm(up)
-        turn = 0.35 if k % 2 else 1.25
-        s.ring(here + (0, 0, wide * 0.45 * (k % 2 == 0)), way, np.cos(turn) * side + np.sin(turn) * up, long, wide, r)
+        turn = (0.25 if k % 2 else 1.15) + rng.normal(0, 0.12)
+        s.ring(np.array((*xy[k], z[k] + wide * 0.35 * (k % 2 == 0))), way, np.cos(turn) * side + np.sin(turn) * up, long, wide, r)
 
 
 def breaks(s: Stone) -> None:
-    """What the fall broke: a piece out of the left shoulder, a crack across the chest, and chips from the edges."""
+    """What the fall broke off: pieces out of edges, and one crack through the chest's right half."""
     rng = np.random.default_rng(5)
-    for at, size, many in (((-352, -92, 128), 62, 5), ((40, 330, 176), 30, 3), ((196, -286, 124), 40, 3), ((-70, 330, 128), 30, 2)):
+    s.lie()
+    for at, size, many in (((-600, -90, 110), 92, 4), ((250, -330, 170), 70, 4), ((-60, -90, 160), 56, 3), ((-390, -290, 60), 80, 3), ((590, -90, 170), 60, 3), ((-150, 330, 120), 60, 3), ((400, -120, 170), 56, 2)):
         for _ in range(many):
             middle = np.array(at) + rng.normal(0, size * 0.32, 3)
-            s.block(middle + rng.normal(0, 1, (9, 3)) * size * 0.55, away=True, worn=1.5)
-    line = np.array([(-226, -150), (-160, -168), (-118, -214), (-52, -204), (-6, -248), (60, -232), (96, -296)], float)
+            s.block(middle + rng.normal(0, 1, (9, 3)) * size * 0.55, away=True, worn=2)
+    line = np.array([(96, -60), (130, -122), (104, -186), (182, -238), (168, -300), (214, -372)], float)
     for a, b in itertools.pairwise(line):
-        side = np.array((b - a)[::-1] * (1, -1)) / np.linalg.norm(b - a) * rng.uniform(3.5, 6)
-        s.block([(*(a - side), 260), (*(a + side), 260), (*(b - side), 260), (*(b + side), 260), (*a, 96), (*b, 96)], away=True, worn=1.0)
+        side = np.array((b - a)[::-1] * (1, -1)) / np.linalg.norm(b - a) * rng.uniform(5, 10)
+        s.block([(*(a - side), 290), (*(a + side), 290), (*(b - side), 290), (*(b + side), 290), (*a, 90), (*b, 90)], away=True, worn=1.0)
 
 
 def hew(s: Stone) -> None:
-    """The mason's tool and the years: rows of strokes across the faces, and flat chips broken out of them. Thin parts (tint 3) lose little."""
-    band = np.nonzero((np.abs(s.d) < 4 * s.step) & (s.tint != 1))
+    """Large faces broken out of the blocks, and the strokes of the mason's tool: single ones, a hand wide, on some of them. Thin parts (tint 3) lose little."""
+    band = np.nonzero((np.abs(s.d) < 4 * s.step) & (s.tint != 1) & (s.tint != 4))
     n = np.stack([g[band] for g in np.gradient(s.d, s.step)], -1)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
     p = np.stack([axis[i] for axis, i in zip(s.axes, band, strict=True)], -1).astype(float)
-    # A FACE'S OWN DIRECTION from the way it looks, in coarse steps, so that it is one for the whole face.
-    k = np.round(n * 2.2)
-    turn = 0.6 + (k[:, 0] * 0.5 + k[:, 1] * 0.7) % 1.2
+    k = np.round(n * 1.6)
+    turn = 0.5 + (k[:, 0] * 0.6 + k[:, 1] * 0.9) % 1.5
     along = p[:, 0] * np.cos(turn) + p[:, 1] * np.sin(turn) + 0.5 * p[:, 2]
-    wave = noise(p, 90, 3)
-    stroke = np.abs(((along + 9 * wave) / 15.0) % 1.0 - 0.5) * 2.0
-    large, _ = shards(p, 62, 11)
-    small, _ = shards(p, 20, 12)
+    across = -p[:, 0] * np.sin(turn) + p[:, 1] * np.cos(turn)
+    # EACH STROKE its own depth and its own end, so that no row is regular.
+    row = (along + 14 * noise(p, 120, 3)) / 27.0
+    each = np.floor(row)
+    luck = np.sin(each * 91.7 + np.floor(across / 95.0 + 0.37 * each) * 47.3) * 0.5 + 0.5
+    stroke = (1 - np.abs((row - each) * 2 - 1)) * np.clip(luck * 1.8 - 0.7, 0, 1)
+    large, _ = shards(p, 124, 11)
+    small, _ = shards(p, 46, 12)
     large, small = (v - np.median(v) for v in (large, small))
-    lost = 1.8 * stroke * np.clip(0.4 + 1.2 * noise(p, 150, 4), 0, 1) + 3.4 * large + 1.3 * small + 1.2
-    s.d[band] += (lost * np.where(s.tint[band] == 3, 0.3, 1.0)).astype(np.float32)
+    lost = 3.6 * stroke + 9.0 * large + 2.6 * small + 1.5
+    s.d[band] += (lost * np.where(s.tint[band] == 3, 0.22, 1.0)).astype(np.float32)
+    # THE GRID'S OWN STEPS are taken out: they looked like cuts of a machine.
+    for axis in range(3):
+        d = np.moveaxis(s.d, axis, 0)
+        d[1:-1] = 0.12 * d[:-2] + 0.76 * d[1:-1] + 0.12 * d[2:]
 
 
 def statue(step: float) -> Stone:
     s = Stone(step)
     trunk(s)
-    s.now = (np.array((0.0, 30.0, 0.0)), np.array((1.22, 1.16, 1.12)), np.array((0.0, -8.0, 0.0)))
+    # THE HEAD is rolled to one side and its back lies on broken stone, so that the face is turned to the camera.
+    s.lie((0, 20, 40), (20, -19, 17), (-6, -44, 34), 1.5)
+    s.face = s.put(np.array([(x, y, 170.0) for x in (-120, 120) for y in (-90, 290)]))
     head(s)
-    s.now = (0, 1, 0)
+    horn(s, [(84, 270, 120), (150, 326, 142), (214, 312, 166), (262, 270, 180), (276, 212, 200), (252, 160, 232)], [44, 42, 36, 30, 20, 4], 1)
+    horn(s, [(-84, 270, 120), (-146, 322, 150), (-196, 340, 168)], [44, 42, 38], 2)
     arms(s)
-    # THE RIGHT HORN whole, curled out and up; the left broken off short, its end beside it in the lava.
-    horn(s, [(78, 290, 142), (150, 352, 164), (250, 384, 164), (336, 350, 150), (376, 270, 156), (352, 196, 200)], [50, 46, 40, 32, 22, 5], 1)
-    horn(s, [(-78, 290, 142), (-150, 352, 164), (-216, 378, 160)], [50, 46, 41], 2)
-    horn(s, [(-330, 300, 4), (-396, 240, 26), (-420, 150, 36), (-392, 74, 22)], [40, 34, 22, 4], 3)
+    # The end of the broken horn.
+    horn(s, [(-470, 330, 4), (-560, 262, 30), (-592, 160, 34), (-556, 70, 10)], [54, 44, 28, 4], 3)
     breaks(s)
     hew(s)
-    # Chips at the broken horn.
-    s.block([(-250, 440, 240), (-190, 440, 240), (-204, 380, 240), (-184, 350, 240), (-206, 316, 240), (-270, 310, 240), (-250, 440, 60), (-196, 440, 60), (-212, 380, 60), (-196, 350, 60), (-214, 316, 60), (-270, 310, 60)], away=True, worn=1.5)
-    lay_chain(s, [(-520, -70), (-330, -210), (-120, -150), (90, -250), (270, -230), (400, -330), (520, -440)], 34, 19, 7.5)
-    lay_chain(s, [(-330, -560), (-190, -420), (-20, -340), (170, -330), (330, -420), (420, -560)], 34, 19, 7.5)
-    # Shackles on the raised wrist and round the neck.
-    s.beam([(466, -140, 178), (468, -124, 214)], [66, 60], 8, worn=2, tint=1)
-    lay = [(-126, 24, 0), (-112, -6, 78), (-62, -44, 134), (0, -62, 150), (62, -44, 134), (112, -6, 78), (126, 24, 0)]
-    s.beam(lay, [15] * 7, 4, worn=2, turn=0.78, tint=1)
+    crust(s)
+    lay_chain(s, [(742, -128, 128), (590, -226, 0), (360, -250, 0), (90, -268, 0), (-170, -312, 0), (-330, -400, 0), (-440, -500, 0), (-520, -610, 0)], 64, 36, 14.5, 9.0)
     return s
 
 
-def draw(s: Stone, file: str, wide: int = 1400) -> None:
-    """The statue from the game's angle, 60 degrees down, in plain grey under one sun with its shadow; what is iron is darker."""
+def draw(s: Stone, file: str, wide: int = 1500) -> None:
+    """One sheet: the statue from the game's camera, its black outline, and the face at 60 dots."""
     from PIL import Image
 
     d, step = s.d, s.step
+    size = np.array(d.shape)
     down = np.array((0.0, np.cos(np.pi / 3), -np.sin(np.pi / 3)))
     over = np.array((0.0, np.sin(np.pi / 3), np.cos(np.pi / 3)))
-    size = np.array(d.shape)
+    # A MAN OF 180 CM on the shore, which is 150 cm over the lava; the camera looks at him from 8 m, as in the game.
+    man = np.array((-400.0, -560.0, 150.0 / SCALE))
+    eye = man + (0, 0, 90 / SCALE) - down * 800 / SCALE
+    limbs = [((-10, 0, 0), (-9, 0, 86), 9), ((12, 6, 0), (9, 0, 86), 9), ((0, 0, 88), (0, 0, 142), 17), ((-24, 0, 142), (24, 0, 142), 9), ((-26, 0, 140), (-32, 10, 86), 6), ((26, 0, 140), (34, 14, 96), 6), ((0, 2, 166), (0, 2, 170), 11)]
 
-    def at(p):
-        q = (p - LOW) / step
-        i = np.floor(q).astype(int)
+    def shore(p):
+        rim = -480 + 26 * np.sin(p[..., 0] / 83) + 18 * np.sin(p[..., 0] / 31 + 1) + 40 * np.sin(p[..., 0] / 260)
+        return np.maximum(p[..., 1] - rim + 0.12 * (man[2] - p[..., 2]), p[..., 2] - man[2])
+
+    def figure(p):
+        best = 1e9
+        for a, b, r in limbs:
+            a, b = (man + np.array(v) / SCALE for v in (a, b))
+            t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
+            best = np.minimum(best, np.linalg.norm(p - a - t[..., None] * (b - a), axis=-1) - r / SCALE)
+        return best
+
+    def stone(p, beyond=6.0):
+        q = ((p - LOW) / step).astype(np.float32)
+        i = np.floor(q).astype(np.int32)
         inside = ((i >= 0) & (i < size - 1)).all(-1)
-        i = np.clip(i, 0, size - 2)
-        f = (q - i).astype(np.float32)
-        out = 0
+        out = np.maximum(np.maximum(LOW - p, p - HIGH), 0).max(-1).astype(np.float32) + beyond
+        i, f = i[inside], (q - i)[inside]
+        total = 0
         for c in itertools.product((0, 1), repeat=3):
-            w = np.prod(np.where(np.array(c), f, 1 - f), -1)
-            out = out + w * d[i[..., 0] + c[0], i[..., 1] + c[1], i[..., 2] + c[2]]
-        return np.where(inside, out, 60.0)
+            total = total + np.prod(np.where(np.array(c), f, 1 - f), -1) * d[i[:, 0] + c[0], i[:, 1] + c[1], i[:, 2] + c[2]]
+        out[inside] = total
+        return out
+
+    def all_of(p, beyond=6.0):
+        return np.minimum(np.minimum(stone(p, beyond), p[..., 2]), np.minimum(shore(p) * 0.8, figure(p)))
 
     def march(p, way, far):
-        t = np.zeros(p.shape[:-1], np.float32)
-        hit = np.zeros(t.shape, bool)
-        for _ in range(110):
-            here = p + way * t[..., None]
-            v = np.minimum(at(here), here[..., 2])
-            hit |= v < 0.35
-            t = np.where(hit | (t > far), t, t + np.maximum(0.7 * v, 0.5))
+        t = np.zeros(len(p), np.float32)
+        live = np.arange(len(p))
+        hit = np.zeros(len(p), bool)
+        for _ in range(420):
+            v = all_of(p[live] + (way[live] if way.ndim > 1 else way) * t[live, None])
+            hit[live] = v < 0.4
+            t[live] += np.where(v < 0.4, 0, np.maximum(0.75 * v, 0.6))
+            live = live[(v >= 0.4) & (t[live] < far)]
+            if not len(live):
+                break
         return t, hit
 
-    across = np.linspace(LOW[0], HIGH[0], wide)
-    high = int(wide * (HIGH[1] - LOW[1] + 120) * over[1] / (HIGH[0] - LOW[0]))
-    up = np.linspace((HIGH[1] + 90) * over[1], LOW[1] * over[1], high)
-    start = np.zeros((high, wide, 3))
-    start[..., 0] = across
-    start += up[:, None, None] * over - 800 * down
-    t, _ = march(start + 330 * down, down, 1100)
-    p = start + (330 + t[..., None]) * down
-    e = 0.7 * step
-    n = np.stack([at(p + e * a) - at(p - e * a) for a in np.eye(3)], -1)
-    ground = p[..., 2] < 0.6
-    n = np.where(ground[..., None], (0, 0, 1.0), n)
-    n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+    high = int(wide * 1080 / 2560)
+    a, b = np.meshgrid(np.linspace(-1, 1, wide), np.linspace(1, -1, high) * 1080 / 2560)
+    way = down + a[..., None] * np.array((1.0, 0, 0)) + b[..., None] * over
+    way = (way / np.linalg.norm(way, axis=-1, keepdims=True)).reshape(-1, 3)
+    start = eye + 420 * way
+    t, _ = march(start, way, 4200)
+    p = start + t[:, None] * way
+    parts = np.stack([stone(p), p[:, 2], shore(p) * 0.8, figure(p)])
+    what = parts.argmin(0)
+    e = 0.8 * step
+    n = np.stack([all_of(p + e * v) - all_of(p - e * v) for v in np.eye(3)], -1)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
     # THE GAME'S SUN throws shadows toward the camera and to the right.
     sun = np.array((-0.42, 0.55, 0.72))
     sun /= np.linalg.norm(sun)
-    _, dark = march(p + 2.5 * n + 2.0 * sun, sun, 500)
+    _, dark = march(p + 3 * n + 3 * sun, sun, 700)
     lit = np.clip(n @ sun, 0, 1) * ~dark
-    near = np.mean([np.clip(at(p + k * n) / k, 0, 1) for k in (8, 20, 45)], 0)
+    # HOW OPEN each point lies: along its normal, and slanting to four sides, so that pits and the mouth are dark.
+    aside = np.cross(n, (0.3, 0.9, 0.2))
+    aside /= np.maximum(np.linalg.norm(aside, axis=1, keepdims=True), 1e-6)
+    ahead = np.cross(n, aside)
+    near = np.mean([np.clip(all_of(p + 5 * n + k * v, 90.0) / (k * w), 0, 1) for v, w in ((n, 1.0), *((0.6 * n + 0.8 * u, 0.7) for u in (aside, -aside, ahead, -ahead))) for k in (15, 40, 95)], 0) ** 2.0
     i = np.clip(np.round((p - LOW) / step).astype(int), 0, size - 1)
-    tint = s.tint[i[..., 0], i[..., 1], i[..., 2]]
-    base = np.where(ground, 0.10, np.where(tint == 1, 0.20, 0.42))
-    light = base * (1.35 * lit + near * (0.26 + 0.16 * n[..., 2]) + 0.10 * np.clip(-n[..., 1], 0, 1) * near)
-    Image.fromarray((255 * np.clip(light, 0, 1) ** (1 / 2.2)).astype(np.uint8)).save(file)
+    tint = s.tint[i[:, 0], i[:, 1], i[:, 2]]
+    base = np.choose(what, (np.where(tint == 1, 0.16, np.where(tint == 4, 0.10, 0.42)), 0.075, 0.30, 0.22))
+    light = base * (1.35 * lit + near * (0.26 + 0.16 * n[:, 2]) + 0.10 * np.clip(-n[:, 1], 0, 1) * near)
+    grey = (255 * np.clip(light, 0, 1) ** (1 / 2.2)).astype(np.uint8).reshape(high, wide)
+    outline = np.where((what == 0) & (tint != 4), 0, 255).astype(np.uint8).reshape(high, wide)
+    # The face as it is on a small picture: 60 dots across, then made larger so that the dots are seen.
+    q = np.stack([s.face @ v for v in ((1, 0, 0), over, down)], 1) - np.array([eye @ v for v in ((1, 0, 0), over, down)])
+    x, y = (q[:, 0] / q[:, 2] + 1) / 2 * wide, (high - q[:, 1] / q[:, 2] * wide / 2 - high / 2)
+    r = 0.62 * max(np.ptp(x), np.ptp(y))
+    box = (int(x.mean() - r), int(y.mean() - r), int(x.mean() + r), int(y.mean() + r))
+    small = Image.fromarray(grey).crop(box).resize((60, 60), Image.LANCZOS)
+    third = wide // 2
+    lower = int(third * 1080 / 2560)
+    sheet = Image.new("L", (wide, high + lower + 10), 40)
+    sheet.paste(Image.fromarray(grey), (0, 0))
+    sheet.paste(Image.fromarray(outline).resize((third, lower), Image.LANCZOS), (0, high + 10))
+    sheet.paste(small, (third + 20, high + 10 + (lower - 60) // 2))
+    sheet.paste(small.resize((lower, lower), Image.NEAREST), (third + 100, high + 10))
+    sheet.save(file)
+    Image.fromarray(grey).crop(box).resize((900, 900), Image.LANCZOS).save(file.replace(".png", "_face.png"))
 
 
 if __name__ == "__main__":
-    draw(statue(float(sys.argv[2]) if len(sys.argv) > 2 else 5.0), sys.argv[1])
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # below everything the owner runs
+    draw(statue(float(sys.argv[2]) if len(sys.argv) > 2 else 6.0), sys.argv[1], int(sys.argv[3]) if len(sys.argv) > 3 else 1500)
