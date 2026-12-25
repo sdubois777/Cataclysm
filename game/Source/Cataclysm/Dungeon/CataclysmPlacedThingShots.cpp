@@ -14,6 +14,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Cataclysm.h"
+#include "Algo/IndexOf.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -29,6 +30,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmRuleModel.h"
@@ -67,7 +69,8 @@
  * `tools/placed_thing_shots.py` starts it. With `-CataclysmPlacedCost` it measures instead what thirty of them cost. With
  * `-CataclysmPlacedRules` it shows the three rules that count at the stairs of real floors, as the game mode shows them, and
  * two creatures that run with a quarter of the seal on their backs, and logs how the iron fits each of them; with
- * `-CataclysmPlacedBlood` beside it only the blood from four sides and one such creature. `-CataclysmPlacedOnly=<name>` shows
+ * `-CataclysmPlacedBlood` beside it only the blood from four sides and one such creature; with `-CataclysmPlacedStairs` beside it
+ * the stairs themselves, open, shut under their grate, as it falls, and under the open gates and the split seal. `-CataclysmPlacedOnly=<name>` shows
  * only the things whose name begins so.
  *
  * A THING THAT HAS A ROW IS SHOWN AS THE GAME SHOWS IT, by `UCataclysmPlacedThingLook`. One whose rule does not show its
@@ -1476,6 +1479,122 @@ namespace CataclysmPlacedThingShots
 		return Out;
 	}
 
+	/** The stairs from the game's camera, from as far as it goes back, 12 m, and from 5 m, the player beside them on the left. */
+	FStage ShowTheStairs(const FString& Name)
+	{
+		return [Name](FRun& Run, int32 Frame)
+		{
+			const ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+			if (!Mode || !IsValid(Mode->Stairs))
+			{
+				++Run.Missing;
+				return true;
+			}
+			constexpr int32 Each = FramesBefore + FramesAfter;
+			const TPair<const TCHAR*, double> Eyes[] = {{TEXT("game"), 800.0}, {TEXT("side"), 1200.0}, {TEXT("near"), 500.0}};
+			const int32 Eye = Frame / Each;
+			if (Eye >= UE_ARRAY_COUNT(Eyes))
+			{
+				LookFrom(Run, Run.Player.Get());
+				return true;
+			}
+			if (Frame % Each == 0)
+			{
+				const FRotator Looks(-60.0f, 0.0f, 0.0f);
+				const FVector Middle = Mode->Stairs->GetActorLocation();
+				PutThePlayer(Run, Middle + FVector(-60.0, -270.0, 0.0));
+				Run.Camera->SetActorLocationAndRotation(Middle + FVector(0.0, 0.0, 60.0) - Looks.Vector() * Eyes[Eye].Value, Looks);
+				LookFrom(Run, Run.Camera.Get());
+			}
+			if (Frame % Each == FramesBefore)
+			{
+				Save(Run, FString::Printf(TEXT("%s_stairs_%s"), *Name, Eyes[Eye].Key));
+			}
+			return false;
+		};
+	}
+
+	/** A rule holds the stairs shut that lays nothing on them, the one of the Rule of Chaos that opens them by time, or no longer. */
+	FStage HoldTheStairs(bool bShut)
+	{
+		return Do([bShut](FRun& Run)
+		{
+			ACataclysmDungeonGameMode* Mode = ModeOf(Run);
+			Mode->FloorBrief.RuleOfChaosChange = bShut ? FCataclysmDungeonFloorRules::RuleOfChaosStairsOpenByTime : 0;
+		});
+	}
+
+	/** Four pictures of the grate from 8 m: as it falls, and of its dust. */
+	FStage ShowTheGrateFall()
+	{
+		const TSharedRef<int32> Since = MakeShared<int32>(-1);
+		return [Since](FRun& Run, int32 Frame)
+		{
+			const ACataclysmDungeonStairs* Stairs = ModeOf(Run)->Stairs;
+			if (Frame == 0)
+			{
+				const FRotator Looks(-60.0f, 0.0f, 0.0f);
+				Run.Camera->SetActorLocationAndRotation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 60.0) - Looks.Vector() * 500.0, Looks);
+				LookFrom(Run, Run.Camera.Get());
+			}
+			if (*Since < 0 && Stairs->HowFarTheGrateFell() > 0.0f)
+			{
+				*Since = Frame;
+				UE_LOG(LogCataclysm, Display, TEXT("PLACED THING SHOTS: the grate began to fall %d frames after nothing held the stairs"), Frame);
+			}
+			const int32 At = *Since < 0 ? -1 : Frame - *Since;
+			const int32 Pictures[] = {8, 17, 28, 45};
+			const int32 Which = Algo::IndexOf(Pictures, At);
+			if (Which != INDEX_NONE)
+			{
+				Save(Run, FString::Printf(TEXT("DungeonStairs_3_falls_stairs_near_%d"), Which + 1));
+			}
+			if (Frame > 600 && *Since < 0)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: the grate did not fall"));
+				++Run.Missing;
+				return true;
+			}
+			return At > 60;
+		};
+	}
+
+	/** The stairs of 2026-12-24, on a floor without a rule and under what the two rules lay on them. */
+	TArray<FStage> TheStairs()
+	{
+		using Effects = UCataclysmDungeonModifierEffects;
+		UClass* const Imp = ACataclysmImpCharacter::StaticClass();
+		TArray<FStage> Out;
+		Out.Add(EnterAFloorOf(FString()));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowTheStairs(TEXT("DungeonStairs_1_open")));
+		Out.Add(HoldTheStairs(true));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowTheStairs(TEXT("DungeonStairs_2_shut")));
+		Out.Add(HoldTheStairs(false));
+		Out.Add(ShowTheGrateFall());
+
+		Out.Add(EnterAFloorOf(FString(Effects::BloodGatesKey)));
+		Out.Add(Do([Imp](FRun& Run) { PutCreatures(Run, {Imp, Imp, Imp, Imp}); }));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(ShowTheStairs(TEXT("DungeonStairs_4_under_gates")));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 1}); }));
+		Out.Add(Wait(2 * FramesForARule));
+		Out.Add(ShowTheStairs(TEXT("DungeonStairs_5_gates_open")));
+
+		Out.Add(EnterAFloorOf(FString(Effects::InfernalSealsKey)));
+		Out.Add(Do([Imp](FRun& Run)
+		{
+			PutCreatures(Run, {Imp, Imp, Imp, Imp});
+			ChooseTheBearers(Run);
+		}));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(Do([](FRun& Run) { Slay(Run, {0, 1, 2, 3}); }));
+		Out.Add(Wait(2 * FramesForARule));
+		Out.Add(ShowTheStairs(TEXT("DungeonStairs_6_seal_split")));
+		return Out;
+	}
+
 	/** Only what was corrected on 2026-12-24: the blood from every side, and one Sentinel with its quarter. */
 	TArray<FStage> TheBlood()
 	{
@@ -1576,6 +1695,7 @@ namespace CataclysmPlacedThingShots
 			Near->PostProcessSettings = Its->PostProcessSettings;
 			Run.Shows = Run.bRules ? TArray<FShow>() : EverythingToShow();
 			Run.Stages = !Run.bRules ? TArray<FStage>()
+				: FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlacedStairs")) ? TheStairs()
 				: FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlacedBlood")) ? TheBlood() : TheRules();
 			FString Only;
 			if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmPlacedOnly="), Only) && !Only.IsEmpty())
