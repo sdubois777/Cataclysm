@@ -335,6 +335,13 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 		return;
 	}
 
+	// WHAT ITS FLOORS ARE, before its rows, because some rows do nothing on some places. A PLACE THAT IS SET STAYS: the console
+	// lines mark a dungeon first and have its rows drawn again.
+	if (Dungeon.Place == ECataclysmDungeonPlace::Carved)
+	{
+		Dungeon.Place = Dungeon.PlaceItIsMadeAs(WalkSeedMask);
+	}
+
 	// THE CATACLYSMS STILL ACTIVE: a stopped one's modifiers leave the pool (the owner's ruling of 2026-12-06), as the
 	// model's `_stop_cataclysm` rebuilds `modifier_pool`.
 	TArray<FCataclysmDungeonModifier> Pool =

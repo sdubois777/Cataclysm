@@ -271,8 +271,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmWarField(
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmLavaIslands(
 	TEXT("Cataclysm.LavaIslands"),
-	TEXT("Walk a dungeon of Demonic whose floors are islands in lava, in plain grey blocks while their look is being "
-		 "made: Cataclysm.LavaIslands [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
+	TEXT("Walk a dungeon of Demonic whose floors are islands in lava, as two in three of its ordinary dungeons are: "
+		 "Cataclysm.LavaIslands [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
 		 "Cataclysm.OpenDungeon does it: IT THROWS AWAY THE RUN IN PROGRESS, and does nothing without the word yes while "
 		 "there is one."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(

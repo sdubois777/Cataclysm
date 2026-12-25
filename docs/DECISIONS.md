@@ -2,6 +2,23 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — Two in three of Demonic's ordinary dungeons are the lava islands
+
+**SAID FIRST.** Checked by the compiler only when this was written; its test had not run in the engine and nobody had played it.
+
+**THE RULE.** An ordinary dungeon that Demonic sent is made of islands in two cases of three, as the dungeon's own seed says. The other third stays a walled building or, as
+before, a cavern. Every floor of a dungeon is the same kind. The islands were chosen by the owner on 2026-12-25 from three pictures ("Yes, build it"); that a third stays walled is
+the coordinating session's rule, so that Demonic's dungeons do not all look alike.
+
+**WHAT KEEPS ITS OWN ROOMS:** Demonic's Quest dungeons (the Rifts), a Dungeon City, the Cataclysm's own dungeon and every Horde dungeon.
+
+**DECIDED ONCE, WHEN THE DUNGEON IS MADE,** before its modifiers are drawn, because five modifiers do nothing on islands and are left out there. It is kept with the dungeon, so a run
+that was saved before this rule keeps the dungeons it had, and only new ones can be islands (`FCataclysmDungeon::PlaceItIsMadeAs`).
+
+**THE FLOOR'S BOSS** stands at the stairs, on the last island. The Void's town and War's field are still reached by their console lines only.
+
+---
+
 ## 2026-12-25 — The lava islands have their ground: rock under ash, broken shores, one plane of lava, roads of iron and stone
 
 **SAID FIRST.** Nobody has played it. Furnace, cages, anvil, houses, crags and trees are still grey stand-ins; they are the next step. No ordinary dungeon uses

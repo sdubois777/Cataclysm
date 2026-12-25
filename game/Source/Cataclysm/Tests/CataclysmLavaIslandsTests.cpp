@@ -700,4 +700,103 @@ bool FCataclysmLavaIslandsLineTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsWhichTest,
+	"Cataclysm.LavaIslands.TwoInThreeOrdinaryDungeonsOfDemonicAreIslands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Which dungeons are islands. 3,000 ordinary ones of Demonic: about two in three, the same ones when asked again, and others in
+ * another run. No Quest dungeon, Dungeon City, Cataclysm's own dungeon or Horde, and none that another Cataclysm sent. The run gives
+ * a dungeon its place when it gives it its rows, leaves a place alone that is set, and every dungeon of a run that faces only
+ * Demonic has the place its seed says. THE FLOOR'S BOSS stands at the exit, which is on the last island. Prints "ISLANDS OF".
+ */
+bool FCataclysmLavaIslandsWhichTest::RunTest(const FString&)
+{
+	constexpr int32 Many = 3000;
+	constexpr int32 Mask = 0x2A5F31C7;
+	constexpr ECataclysmDungeonPlace Islands = ECataclysmDungeonPlace::LavaIslands;
+	FCataclysmDungeon Dungeon;
+	Dungeon.Cataclysm = ECataclysmType::Demonic;
+	int32 AreIslands = 0;
+	int32 OtherInAnotherRun = 0;
+	int32 Changed = 0;
+	int32 Wrong = 0;
+	for (int32 Id = 0; Id < Many; ++Id)
+	{
+		Dungeon.DungeonId = Id;
+		Dungeon.Type = ECataclysmDungeonType::Basic;
+		Dungeon.SubType = ECataclysmDungeonSubType::None;
+		const ECataclysmDungeonPlace Place = Dungeon.PlaceItIsMadeAs(Mask);
+		AreIslands += Place == Islands ? 1 : 0;
+		Changed += Dungeon.PlaceItIsMadeAs(Mask) != Place ? 1 : 0;
+		OtherInAnotherRun += Dungeon.PlaceItIsMadeAs(Mask ^ 0x11111111) != Place ? 1 : 0;
+		Dungeon.SubType = ECataclysmDungeonSubType::Horde;
+		Wrong += Dungeon.PlaceItIsMadeAs(Mask) == Islands ? 1 : 0;
+		Dungeon.SubType = ECataclysmDungeonSubType::None;
+		for (const ECataclysmDungeonType Type :
+			 {ECataclysmDungeonType::Quest, ECataclysmDungeonType::FallenCity, ECataclysmDungeonType::Cataclysm})
+		{
+			Dungeon.Type = Type;
+			Wrong += Dungeon.PlaceItIsMadeAs(Mask) == Islands ? 1 : 0;
+		}
+		Dungeon.Type = ECataclysmDungeonType::Basic;
+		for (const ECataclysmType Sender : {ECataclysmType::None, ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Void})
+		{
+			Dungeon.Cataclysm = Sender;
+			Wrong += Dungeon.PlaceItIsMadeAs(Mask) == Islands ? 1 : 0;
+		}
+		Dungeon.Cataclysm = ECataclysmType::Demonic;
+	}
+	AddInfo(FString::Printf(TEXT("ISLANDS OF %d ordinary dungeons of Demonic: %d; other in another run: %d"), Many, AreIslands, OtherInAnotherRun));
+	TestTrue(TEXT("**about two in three are islands**"), FMath::Abs(AreIslands - Many * 2 / 3) < Many / 25);
+	TestEqual(TEXT("the same when asked again"), Changed, 0);
+	TestTrue(TEXT("and not the same dungeons in another run"), OtherInAnotherRun > Many / 4);
+	TestEqual(TEXT("**none of another kind or another Cataclysm**"), Wrong, 0);
+
+	// WHAT A RUN DOES WITH IT.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	UCataclysmGameInstance* Instance = NewObject<UCataclysmGameInstance>();
+	World->SetGameInstance(Instance);
+	UCataclysmEmpireRun* Run = Instance->BeginEmpireRunFacing(77, {ECataclysmType::Demonic}, 2);
+	if (!TestTrue(TEXT("set-up: a run with dungeons"), Run && !Run->Dungeons.IsEmpty()))
+	{
+		return false;
+	}
+	for (const FCataclysmDungeon& Each : Run->Dungeons)
+	{
+		TestTrue(FString::Printf(TEXT("**dungeon %d of the run is what its seed says**"), Each.DungeonId),
+				 Each.Place == Each.PlaceItIsMadeAs(Run->WalkSeedMask));
+	}
+	FCataclysmDungeon Made = Run->Dungeons[0];
+	Made.Type = ECataclysmDungeonType::Basic;
+	Made.SubType = ECataclysmDungeonSubType::None;
+	int32 Given = 0;
+	int32 Kept = 0;
+	for (int32 Id = 1000; Id < 1060; ++Id)
+	{
+		Made.DungeonId = Id;
+		Made.Place = ECataclysmDungeonPlace::Carved;
+		Run->GiveModifiers(Made);
+		Given += Made.Place == Made.PlaceItIsMadeAs(Run->WalkSeedMask) ? 1 : 0;
+		Made.Place = ECataclysmDungeonPlace::VoidTown;
+		Run->GiveModifiers(Made);
+		Kept += Made.Place == ECataclysmDungeonPlace::VoidTown ? 1 : 0;
+	}
+	TestEqual(TEXT("**a dungeon has its place when it has its rows**"), Given, 60);
+	TestEqual(TEXT("**a place that is set stays**"), Kept, 60);
+
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = CataclysmLavaIslandsTest::IslandsOf(Seed, 3, /*bBossRoom=*/true);
+		TestEqual(FString::Printf(TEXT("**seed %d: the boss stands on the last island**"), Seed),
+				  Plan.Islands.IslandOf[Plan.IndexOf(Plan.Exit)], Plan.Islands.Islands.Num() - 1);
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

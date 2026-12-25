@@ -110,6 +110,19 @@ int32 FCataclysmDungeon::WalkSeed(int32 RunMask) const
 	return FMath::Max(1, (DungeonId + 1) ^ RunMask);
 }
 
+ECataclysmDungeonPlace FCataclysmDungeon::PlaceItIsMadeAs(int32 RunMask) const
+{
+	/** Keeps this answer apart from everything else that is drawn from the walk's seed. */
+	constexpr int32 PlaceSalt = 0x506C6163;
+	if (Type != ECataclysmDungeonType::Basic || Cataclysm != ECataclysmType::Demonic || SubType == ECataclysmDungeonSubType::Horde)
+	{
+		return ECataclysmDungeonPlace::Carved;
+	}
+	return static_cast<uint32>(CataclysmSeedMix::Mix(WalkSeed(RunMask), PlaceSalt, 0)) % DemonicStaysCarvedOneIn == 0
+		? ECataclysmDungeonPlace::Carved
+		: ECataclysmDungeonPlace::LavaIslands;
+}
+
 int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks, int32 Hit) const
 {
 	// ONE MORE EACH TIME, UP TO THREE.
