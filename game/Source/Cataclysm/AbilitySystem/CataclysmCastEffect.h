@@ -120,6 +120,22 @@ public:
 	static FRotator FacingFor(const FVector& Direction, const AActor* Caster);
 
 	/**
+	 * Where the effect is placed. An effect draws itself `HandAheadCm` + `HandAheadPerScaleCm` * `Scale` before its own place and
+	 * `HandAboveCm` over it, which is before the chest of whoever stands in that place.
+	 *
+	 * A CREATURE'S IS DRAWN WHERE ITS SHOT WILL LEAVE (`ACataclysmEnemyCharacter::ShotLeavesFrom`), the coordinating session,
+	 * 2026-12-24: the Angler carries its head before its chest, and its cast was hidden there. A shot that starts inside the body
+	 * comes out of it before the chest, and never nearer than the body is wide. A SOLDIER'S FOOT THROWS UP EARTH, so an enemy of
+	 * War's is placed at its middle; everybody but a creature likewise.
+	 */
+	static FVector PlaceFor(const AActor* Caster, const FVector& Direction, FName DamageType, float Scale);
+
+	/** As `HAND` in tools/generate_general_effects.py; `test_general_effects.py` compares them. */
+	static constexpr float HandAheadCm = 46.0f;
+	static constexpr float HandAheadPerScaleCm = 6.0f;
+	static constexpr float HandAboveCm = 22.0f;
+
+	/**
 	 * How many times a skill has asked for a cast burst since the editor
 	 * started.
 	 *
@@ -139,6 +155,9 @@ public:
 
 	/** The system the last burst was asked for with. */
 	static FString LastSystemAsked;
+
+	/** Where the last burst was placed (`PlaceFor`), even where no effect can be drawn. Read by tests. */
+	static FVector LastPlaceAsked;
 
 	/**
 	 * Draw the burst at the caster.

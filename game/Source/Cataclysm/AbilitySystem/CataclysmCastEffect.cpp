@@ -8,6 +8,8 @@
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -28,6 +30,7 @@ const FName UCataclysmCastEffect::ScaleParameter(
 int32 UCataclysmCastEffect::TimesAsked = 0;
 FName UCataclysmCastEffect::LastDamageTypeAsked = NAME_None;
 FString UCataclysmCastEffect::LastSystemAsked;
+FVector UCataclysmCastEffect::LastPlaceAsked = FVector::ZeroVector;
 
 namespace
 {
@@ -155,6 +158,26 @@ FRotator UCataclysmCastEffect::FacingFor(const FVector& Direction,
 	return Flat.Rotation();
 }
 
+FVector UCataclysmCastEffect::PlaceFor(const AActor* Caster, const FVector& Direction, FName DamageType, float Scale)
+{
+	if (!Caster)
+	{
+		return FVector::ZeroVector;
+	}
+	const FVector Middle = Caster->GetActorLocation();
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Caster);
+	if (!Creature || (DamageType == FName(TEXT("War")) && UCataclysmElementVisuals::IsOfAnEnemy(Caster)))
+	{
+		return Middle;
+	}
+	const FVector Way = FacingFor(Direction, Caster).Vector();
+	const FVector Leaves = Creature->ShotLeavesFrom(Middle + Direction) - Middle;
+	const double Hand = HandAheadCm + HandAheadPerScaleCm * Scale;
+	const double Ahead = FMath::Max3(Hand, FVector::DotProduct(Leaves, Way), static_cast<double>(Creature->GetCapsuleComponent()->GetScaledCapsuleRadius()));
+	const double Above = FMath::IsNearlyZero(Leaves.Z) ? HandAboveCm : Leaves.Z;
+	return Middle + Way * (Ahead - Hand) + FVector(0.0, 0.0, Above - HandAboveCm);
+}
+
 UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 												 const FVector& Direction,
 												 FName DamageType,
@@ -168,6 +191,9 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	LastDamageTypeAsked = DamageType;
 	const TCHAR* const Path = SystemPathFor(Caster, DamageType);
 	LastSystemAsked = Path;
+	const float Scale = ScaleFor(RadiusCm);
+	const FVector Place = PlaceFor(Caster, Direction, DamageType, Scale);
+	LastPlaceAsked = Place;
 
 	if (!Caster)
 	{
@@ -200,7 +226,7 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	const bool bMayBeCulled = UCataclysmProjectileEffect::MayBeCulled(Caster);
 	UNiagaraComponent* Component =
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			World, System, Caster->GetActorLocation(),
+			World, System, Place,
 			FacingFor(Direction, Caster), FVector::OneVector,
 			/*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None,
 			/*bPreCullCheck=*/bMayBeCulled);
@@ -226,11 +252,11 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	// designed row uses it. Every row of game/Data/WeaponSkills.csv that carries
 	// a shape names one, so nothing in the shipped data takes this path.
 
-	Component->SetVariableFloat(ScaleParameter, ScaleFor(RadiusCm));
+	Component->SetVariableFloat(ScaleParameter, Scale);
 	if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(World, Caster->GetActorLocation(), FloorZ))
 	{
 		// WHERE THE EARTH LIES THAT A SOLDIER'S FOOT THROWS UP.
-		Component->SetVariableFloat(TEXT("Floor"), static_cast<float>(Caster->GetActorLocation().Z) - FloorZ);
+		Component->SetVariableFloat(TEXT("Floor"), static_cast<float>(Place.Z) - FloorZ);
 	}
 
 	// NOTHING SETS Intensity, Duration, ImpactNormal OR TargetPosition, and the

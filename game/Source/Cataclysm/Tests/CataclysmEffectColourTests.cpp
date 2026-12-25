@@ -29,6 +29,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameplayAbilitySpec.h"
@@ -836,6 +837,68 @@ bool FCataclysmNoCasterButADemonHasSparks::RunTest(const FString&)
 		Begin();
 		TestEqual(TEXT("a thrall of theirs begins as the player does"), UCataclysmCastEffect::LastSystemAsked, FString(UCataclysmCastEffect::SystemAssetPath));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmACastBeginsWhereTheShotLeaves,
+	"Cataclysm.Effects.ACreaturesQuickCastBeginsWhereItsShotWillLeaveIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmACastBeginsWhereTheShotLeaves::RunTest(const FString&)
+{
+	// THE VOID'S ANGLER CARRIES ITS HEAD BEFORE ITS CHEST, and its cast, drawn before the chest, was hidden there. 2026-12-24.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Make = [World](TSubclassOf<ACataclysmEnemyCharacter> Class, float X, const TCHAR* Type)
+	{
+		ACataclysmEnemyCharacter* const Made = World->SpawnActor<ACataclysmEnemyCharacter>(Class, FVector(X, 0.0f, 0.0f), FRotator::ZeroRotator);
+		if (Made)
+		{
+			Made->DamageType = FName(Type);
+		}
+		return Made;
+	};
+	ACataclysmEnemyCharacter* const Angler = Make(ACataclysmAnglerCharacter::StaticClass(), 3'000.0f, TEXT("Void"));
+	ACataclysmEnemyCharacter* const Lich = Make(ACataclysmLichCharacter::StaticClass(), 6'000.0f, TEXT("Death"));
+	ACataclysmEnemyCharacter* const Archer = Make(ACataclysmArcherCharacter::StaticClass(), 9'000.0f, TEXT("War"));
+	if (!TestTrue(TEXT("set-up: one of the Void's, of Death's and of War's"), Angler && Lich && Archer))
+	{
+		return false;
+	}
+
+	const FVector Way(0.0, 800.0, 0.0);
+	const float Scale = UCataclysmCastEffect::ScaleFor(50.0f);
+	// WHERE THE EFFECT DRAWS ITSELF, from the place it is given (`HAND` in tools/generate_general_effects.py).
+	const FVector Hand = Way.GetSafeNormal() * (UCataclysmCastEffect::HandAheadCm + UCataclysmCastEffect::HandAheadPerScaleCm * Scale)
+		+ FVector(0.0, 0.0, UCataclysmCastEffect::HandAboveCm);
+	const auto DrawnAt = [&Way, &Hand](const ACataclysmEnemyCharacter* Creature)
+	{
+		UCataclysmCastEffect::LastPlaceAsked = FVector::ZeroVector;
+		UCataclysmCastEffect::PlayFor(Creature, Way, Creature->DamageType, /*RadiusCm=*/50.0f);
+		return UCataclysmCastEffect::LastPlaceAsked + Hand;
+	};
+	for (const double Size : {1.0, 1.44})
+	{
+		Angler->SetActorScale3D(FVector(Size));
+		const FVector Leaves = Angler->ShotLeavesFrom(Angler->GetActorLocation() + Way);
+		TestTrue(TEXT("CONTROL: its shot leaves it well before its middle"), FVector::Dist2D(Leaves, Angler->GetActorLocation()) > 80.0);
+		TestTrue(*FString::Printf(TEXT("**at %.2f times its size the cast is where the shot leaves**: %s against %s"), Size, *DrawnAt(Angler).ToString(),
+								  *Leaves.ToString()),
+				 DrawnAt(Angler).Equals(Leaves, 1.0));
+	}
+	// A SHOT THAT STARTS IN THE MIDDLE OF THE BODY comes out of it before the chest, as it was.
+	TestTrue(TEXT("**a Lich's stays before its chest**"), DrawnAt(Lich).Equals(Lich->GetActorLocation() + Hand, 1.0));
+	Lich->SetActorScale3D(FVector(2.48832));
+	const double Wide = Lich->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	TestTrue(TEXT("CONTROL: at a last boss's size its body is wider than that"), Wide > Hand.Size2D() + 20.0);
+	TestEqual(TEXT("**and then it is drawn at the body's edge, not inside it**"), FVector::Dist2D(DrawnAt(Lich), Lich->GetActorLocation()), Wide, 1.0);
+	// A SOLDIER'S FOOT THROWS UP EARTH ROUND HIM.
+	DrawnAt(Archer);
+	TestTrue(TEXT("**an enemy of War's is placed at its own middle**"), UCataclysmCastEffect::LastPlaceAsked.Equals(Archer->GetActorLocation(), 0.1));
 	return true;
 }
 

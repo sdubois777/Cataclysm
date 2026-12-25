@@ -2894,16 +2894,19 @@ ACataclysmBonePyreCharacter* UCataclysmEnemyModifiers::PyreWhenStruck(AActor* St
 	Enemy->FuneralPyreLastAt = Now;
 
 	// ITS BLAST IS DRAWN ON THE FLOOR FROM THE MOMENT IT IS PLACED: a circle of the blast's radius, centred where the
-	// blast is measured from, whose fill sweeps out over the fuse and reaches the edge as it explodes. In its damage
-	// type's colour where the type has one; a type with none keeps the telegraph's red. Every wearer, a player's pyre
-	// as well. The coordinating session's ruling of 2026-12-12, under the owner's rule that every boss attack is
-	// visible with time to get out, after the owner died to an explosion that had drawn nothing.
+	// blast is measured from, whose fill sweeps out over the fuse and reaches the edge as it explodes. Every wearer, a
+	// player's pyre as well. The coordinating session's ruling of 2026-12-12, under the owner's rule that every boss
+	// attack is visible with time to get out, after the owner died to an explosion that had drawn nothing.
+	//
+	// AN ENEMY'S IS THE TELEGRAPH'S RED, as every circle on the floor that says an enemy's blow lands there: the same
+	// session's ruling of 2026-12-24, which replaced the damage type's colour. Any other is in its type's colour.
 	Pyre->PyreWarning = ACataclysmTelegraphMarker::ShowCircle(Pyre, Pyre->GetActorLocation(), FuneralPyreRadiusCm,
 															  FuneralPyreFuseSeconds);
 	FLinearColor TypeColour;
 	FLinearColor TypeColourDark;
 	ACataclysmTelegraphMarker* Warning = Pyre->PyreWarning.Get();
-	if (Warning != nullptr && UCataclysmElementVisuals::ColoursFor(Pyre->DamageType, TypeColour, TypeColourDark))
+	if (Warning != nullptr && !UCataclysmElementVisuals::IsOfAnEnemy(Pyre)
+		&& UCataclysmElementVisuals::ColoursFor(Pyre->DamageType, TypeColour, TypeColourDark))
 	{
 		Warning->PaintWarningIn(TypeColour);
 	}

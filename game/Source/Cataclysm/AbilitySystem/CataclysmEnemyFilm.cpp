@@ -108,6 +108,13 @@ namespace CataclysmEnemyFilm
 		return All;
 	}
 
+	/** Two of each: the first facing the camera and the second turned away (`ShowTheCasters`). */
+	TArray<FStand> Casters(const TCHAR* One, const TCHAR* OnesType, const TCHAR* Other, const TCHAR* OthersType)
+	{
+		return {{One, FVector2D(60.0, -480.0), OnesType}, {One, FVector2D(60.0, -160.0), OnesType},
+				{Other, FVector2D(60.0, 160.0), OthersType}, {Other, FVector2D(60.0, 480.0), OthersType}};
+	}
+
 	TArray<FScene> Scenes()
 	{
 		const TCHAR* const Succubus = TEXT("Succubus");
@@ -130,9 +137,12 @@ namespace CataclysmEnemyFilm
 			{TEXT("general_other_near"), {}, 7.5f},
 			// DEATH'S FIVE TWICE: the player's own on the left, an enemy's on the right.
 			{TEXT("general_deaths_near"), {}, 7.5f},
-			// ONE CASTER OF EACH CATACLYSM. They only stand; what a quick cast begins with is drawn at each as it was until 2026-12-24, and as it is.
-			{TEXT("casters"), {{Succubus, FVector2D(60.0, -480.0)}, {TEXT("Lich"), FVector2D(60.0, -160.0), TEXT("Death")},
-							   {TEXT("Archer"), FVector2D(60.0, 160.0), TEXT("War")}, {TEXT("Angler"), FVector2D(60.0, 480.0), TEXT("Void")}}, 3.0f},
+			// WHAT A QUICK CAST BEGINS WITH, at an enemy of War's and at one of the Void's, each facing the camera and turned away; in
+			// `casters_other` where the first stood the second does. THEY STAND STILL, so that a picture before it and one with it differ in
+			// nothing else and it can be measured. `casters_live` is the same with their own movement.
+			{TEXT("casters"), Casters(TEXT("Archer"), TEXT("War"), TEXT("Angler"), TEXT("Void")), 2.0f},
+			{TEXT("casters_other"), Casters(TEXT("Angler"), TEXT("Void"), TEXT("Archer"), TEXT("War")), 2.0f},
+			{TEXT("casters_live"), Casters(TEXT("Archer"), TEXT("War"), TEXT("Angler"), TEXT("Void")), 2.0f},
 			{TEXT("area"), {}, 4.0f},
 			{TEXT("area_near"), {}, 4.0f},
 			{TEXT("cost"), Ten, 72.0f},
@@ -368,7 +378,7 @@ namespace CataclysmEnemyFilm
 
 	bool IsCasters(const FScene& Scene)
 	{
-		return FCString::Strcmp(Scene.Name, TEXT("casters")) == 0;
+		return FString(Scene.Name).StartsWith(TEXT("casters"));
 	}
 
 	bool IsOther(const FScene& Scene)
@@ -437,8 +447,7 @@ namespace CataclysmEnemyFilm
 	constexpr float WarningCm = 130.0f;
 
 	/** When `casters` begin, as they did and as they do. */
-	constexpr float BeginAsBeforeAt = 0.6f;
-	constexpr float BeginAt = 1.6f;
+	constexpr float BeginAt = 0.8f;
 
 	/** One frame of `casters`. */
 	void ShowTheCasters(FRun& Run, const FScene& Scene, int32 ASecond)
@@ -454,15 +463,31 @@ namespace CataclysmEnemyFilm
 			if (Run.Frame == 0)
 			{
 				One->DetachFromControllerPendingDestroy();
-				One->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f));
+				One->SetActorRotation(FRotator(0.0f, Index % 2 == 0 ? 180.0f : 0.0f, 0.0f));
 			}
-			if (Run.Frame == FMath::RoundToInt(BeginAsBeforeAt * ASecond))
+			const bool bLive = FString(Scene.Name).EndsWith(TEXT("_live"));
+			if (Run.Frame == FMath::RoundToInt(0.4f * ASecond) && !bLive)
 			{
-				PlayGeneral(*Run.World, UCataclysmCastEffect::SystemAssetPath, One->GetActorLocation(), 180.0f, 1.0f, FVector::UpVector, One->DamageType);
+				One->GetMesh()->bPauseAnims = true;
 			}
 			if (Run.Frame == FMath::RoundToInt(BeginAt * ASecond))
 			{
-				UCataclysmCastEffect::PlayFor(One, One->GetActorForwardVector(), One->DamageType, 100.0f);
+				// THE ONE IT CASTS QUICKLY, as its brain would begin it: at somebody eight metres before it.
+				const TArray<FCataclysmEnemyAbility> Abilities = One->EnemyAbilities();
+				const int32 Quick = Abilities.IndexOfByPredicate([](const FCataclysmEnemyAbility& Ability)
+				{
+					return Ability.bDrawsNoMarker && Ability.Shape == ECataclysmSkillShape::Projectile;
+				});
+				if (Quick == INDEX_NONE)
+				{
+					UE_LOG(LogCataclysm, Error, TEXT("ENEMY FILM: %s has no quick cast"), *One->GetName());
+					continue;
+				}
+				UCataclysmCastEffect::PlayFor(One, One->GetActorForwardVector() * 800.0, One->DamageType, Abilities[Quick].MarkerRadiusCm);
+				if (bLive)
+				{
+					One->BeginEnemyAbilityWindUp(Quick, Run.Player.Get());
+				}
 			}
 		}
 	}

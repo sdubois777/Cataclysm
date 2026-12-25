@@ -163,6 +163,16 @@ void ACataclysmAnglerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 		this, PullPlace, PullRadiusCm, PullWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
 
+FVector ACataclysmAnglerCharacter::ShotLeavesFrom(const FVector& AimedAt) const
+{
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Angler();
+	const FVector Way = FVector(AimedAt.X - GetActorLocation().X, AimedAt.Y - GetActorLocation().Y, 0.0);
+	// THE TABLE'S MEASURES are those of a body of its ordinary size; a higher rung is larger.
+	const double Size = GetActorScale3D().X;
+	const double Ahead = FMath::Clamp(Way.Size() - 100.0, 0.0, Body.ShotAheadCm * Size);
+	return GetActorLocation() + Way.GetSafeNormal() * Ahead + FVector(0.0, 0.0, Body.ShotAboveMiddleCm * Size);
+}
+
 void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
 	const UWorld* World = GetWorld();
@@ -172,14 +182,8 @@ void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, con
 	}
 	if (Index == BoltAbility)
 	{
-		// FROM ITS EYE, which hangs before it; never from beyond somebody who stands closer than that.
-		const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Angler();
-		const FVector Way = FVector(AimedAt.X - GetActorLocation().X, AimedAt.Y - GetActorLocation().Y, 0.0);
-		// THE TABLE'S MEASURES are those of a body of its ordinary size; a higher rung is larger.
-		const double Size = GetActorScale3D().X;
-		const double Ahead = FMath::Clamp(Way.Size() - 100.0, 0.0, Body.ShotAheadCm * Size);
 		LastShotFired = ACataclysmProjectile::Fire(
-			this, GetActorLocation() + Way.GetSafeNormal() * Ahead + FVector(0.0, 0.0, Body.ShotAboveMiddleCm * Size), AimedAt,
+			this, ShotLeavesFrom(AimedAt), AimedAt,
 			BoltRadiusCm, BoltSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, BoltDamagePercent,
 			UCataclysmSkillShapes::TagsFromCell(BoltTags), /*bInBurns=*/false, /*InBodyMesh=*/nullptr,
 			/*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f,

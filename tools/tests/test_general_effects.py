@@ -190,8 +190,43 @@ def test_the_casters_of_the_void_of_death_and_of_war_have_neither_flames_nor_spa
         assert not [part for part, spec in emitters.items() if "ElementColour" in str(spec)], name
         assert max(spec["life"][1] for spec in emitters.values()) <= 0.8 and 3 <= len(emitters) <= 4, name
     assert not [part for part, spec in {**begins["NS_Cast_Death"], **begins["NS_Cast_War"]}.items() if "Glow" in spec["material"]], "nothing glows"
-    # Dust at most 90 of 255 on the sunlit floor, as every other's.
-    for name in ("NS_Cast_Death", "NS_Cast_War"):
-        dust = begins[name]["Dust"]
-        lightest = max(max(map(float, one)) for one in re.findall(r"float3\((0\.\d+), (0\.\d+), (0\.\d+)\)", dust["colour"]))
-        assert dust["material"] == "MI_FX_Billow" and lightest * (0.5 + MATTER.INSTANCES["MI_FX_Billow"][2]["Heat"]) * 0.6 <= 0.06, name
+
+
+def numbers(colour):
+    """The brightest channel of each of a colour's two ends."""
+    return [max(map(float, one)) for one in re.findall(r"float3\((0\.\d+), (0\.\d+), (0\.\d+)\)", colour)]
+
+
+def test_deaths_dust_is_dark_and_what_a_soldiers_foot_throws_up_is_lighter_than_the_floor():
+    """Death's at most 90 of 255 on the sunlit floor, as every other's. WAR'S IS LIGHTER, the coordinating session on 2026-12-24: at the floor's own
+    darkness nobody saw it."""
+    dust = EFFECTS["NS_Cast_Death"]["Dust"]
+    assert dust["material"] == "MI_FX_Billow" and max(numbers(dust["colour"])) * (0.5 + MATTER.INSTANCES["MI_FX_Billow"][2]["Heat"]) * 0.6 <= 0.06
+    war = EFFECTS["NS_Cast_War"]
+    assert numbers(war["Dust"]["colour"]) == [0.16, 0.24]
+    # A FLAT RING that ends about 110 cm from the foot, in centimetres whatever the shot's size.
+    slowed = (1.0 - math.exp(-war["Dust"]["drag"] * war["Dust"]["life"][0])) / war["Dust"]["drag"]
+    near, more = map(float, re.search(r"\* \((\d+\.\d) \+ rand\((\d+\.\d)\)\)", war["Dust"]["speed"]).groups())
+    assert 60.0 <= 14.0 + near * slowed and 85.0 <= 26.0 + (near + more) * slowed <= 110.0
+    assert all(spec["follows"] and spec["size"] == "1.0" and "14.0 - User.Floor" in spec["at"] for spec in war.values())
+
+
+def test_the_voids_cast_is_a_large_lump_with_a_light_behind_it_and_strings_from_a_metre_away():
+    void = EFFECTS["NS_Cast_Void"]
+    assert void["Clot"]["wide"][1] == 66 and void["Edge"]["wide"][0] >= 2.5 * void["Clot"]["wide"][1] and void["Edge"]["behind"]
+    many = range(void["Strings"]["burst"])
+    away = [at_number(GENERAL.FAR, n) for n in many]
+    assert 60.0 <= min(away) and 95.0 <= max(away) <= 110.0
+    assert sum(at_number(GENERAL.LIT, n) for n in many) == len(many) / 2, "every second one is lit"
+    # EACH COMES TO THE HAND before its time is up.
+    for n in many:
+        left = at_number(GENERAL.FAR_STILL, n, void["Strings"]["life"][0])
+        assert left <= 15.0, (n, left)
+    # NO SMALLER BEFORE A SMALL SHOT, and before the creature's own head.
+    assert all(spec["size"].endswith(GENERAL.WIDE) and spec["toward"] == 120.0 for spec in void.values())
+
+
+def test_the_game_knows_where_the_effect_draws_the_hand():
+    said = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmCastEffect.h").read_text(encoding="utf-8")
+    ahead, by_scale, above = (float(re.search(rf"{name} = ([\d.]+)f;", said)[1]) for name in ("HandAheadCm", "HandAheadPerScaleCm", "HandAboveCm"))
+    assert f"float3({ahead} + {by_scale} * User.Scale, 0.0, {above})" == GENERAL.HAND

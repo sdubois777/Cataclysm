@@ -26,7 +26,7 @@ from PIL import Image, ImageDraw
 
 MAP, DUNGEON = "/Game/Maps/L_Sandbox", "/Game/Maps/L_Dungeon"
 SCENES = ("soulfire", "siege", "backfires", "both", "crowd", "soulfire_near", "siege_near", "general", "general_other", "general_near", "general_other_near",
-          "general_deaths_near", "casters", "area", "area_near")
+          "general_deaths_near", "casters", "casters_other", "casters_live", "area", "area_near")
 #: The general effects' scenes: a sheet by the moments that count, each a time after its beginning in `CataclysmEnemyFilm.cpp`.
 GENERAL = {"a blow from the left": 0.4 + 0.05, "a blow, later": 0.4 + 0.2, "a blow of no side": 0.9 + 0.1, "a cast begins": 1.5 + 0.07, "just before it is done": 1.5 + 0.38,
            "a swing": 2.3 + 0.08, "a swing, later": 2.3 + 0.17, "an area": 3.0 + 0.1, "an area, later": 3.0 + 0.3, "a shot": 3.8 + 0.27, "ground that hurts": 6.0,
