@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmDeathGrips.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
@@ -28,6 +29,7 @@ namespace CataclysmSkillVisualsDeathFistFile
 	using FLooks = TArray<TWeakObjectPtr<UObject>>;
 
 	constexpr const TCHAR* DeathKnuckles = TEXT("/Game/Effects/Systems/Skills/NS_Death_Knuckles.NS_Death_Knuckles");
+	constexpr const TCHAR* DeathStalkCrumbs = TEXT("/Game/Effects/Systems/Skills/NS_Death_Stalk_Crumbs.NS_Death_Stalk_Crumbs");
 	constexpr const TCHAR* DeathDrips = TEXT("/Game/Effects/Systems/Skills/NS_Death_Drips.NS_Death_Drips");
 	constexpr const TCHAR* DeathPoison = TEXT("/Game/Effects/Systems/Skills/NS_Death_Poison.NS_Death_Poison");
 	constexpr const TCHAR* DeathBlood = TEXT("/Game/Effects/Systems/Skills/NS_Death_Blood.NS_Death_Blood");
@@ -50,19 +52,64 @@ namespace CataclysmSkillVisualsDeathFistFile
 
 	// The game asks for none of these names of these skills: they are where this file keeps effects that it plays itself.
 	constexpr EMoment OutOfTheSkin = EMoment::Fester;
+	constexpr EMoment OffTheFists = EMoment::Under;
 	constexpr EMoment BleedsAsItWalks = EMoment::Fester;
 	constexpr EMoment EdgeAsItPasses = EMoment::Fester;
 	constexpr EMoment BleedsAfterTheRush = EMoment::Under;
 
 	// ---------------------------------------------------------------- Hemlock
 
-	/** Dead stalks round both fists, until the buff is over. */
+	/** Dead stalks round both fists, until the buff is over. THEY CRUMBLE WHERE AN ARM MOVES FAST, and once as they grow. */
 	void StalksRoundBothFists(const FScene& Scene)
 	{
-		if (const ACharacter* User = Cast<ACharacter>(&Scene.User))
+		constexpr float AsksEverySeconds = 0.05f;
+		/** No oftener than this for one fist. */
+		constexpr double CrumblesNoSoonerThanSeconds = 0.16;
+		/** Past the body: faster than an arm swings in a run, slower than a blow. */
+		constexpr double FastCmPerSecond = 260.0;
+		const ACharacter* User = Cast<ACharacter>(&Scene.User);
+		if (!User)
 		{
-			Scene.Shown.Add(FCataclysmDeathGrips::StalksRoundTheFist(Scene.User, *User, /*bLeft=*/false));
-			Scene.Shown.Add(FCataclysmDeathGrips::StalksRoundTheFist(Scene.User, *User, /*bLeft=*/true));
+			return;
+		}
+		for (const bool bLeft : {false, true})
+		{
+			ACataclysmModelLook* Look = FCataclysmDeathGrips::StalksRoundTheFist(Scene.User, *User, bLeft);
+			if (!Look)
+			{
+				continue;
+			}
+			Scene.Shown.Add(Look);
+			Scene.Shown.Every(AsksEverySeconds, [Its = TWeakObjectPtr<const ACataclysmModelLook>(Look), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow,
+												 Was = Look->GetActorLocation() - Scene.User.GetActorLocation(), LastAt = Scene.World.GetTimeSeconds(), CrumbledAt = -1.0](ACataclysmDeathShown&) mutable
+			{
+				if (!Its.IsValid() || !Whose.IsValid())
+				{
+					return;
+				}
+				const double Now = Its->GetWorld()->GetTimeSeconds();
+				const double Passed = Now - LastAt;
+				if (Passed <= 0.0)
+				{
+					return;
+				}
+				const FVector Fist = Its->GetActorLocation();
+				const FVector Is = Fist - Whose->GetActorLocation();
+				const FVector Went = Is - Was;
+				Was = Is;
+				LastAt = Now;
+				const bool bFirst = CrumbledAt < 0.0;
+				if (!bFirst && (Went.Size() < FastCmPerSecond * Passed || Now - CrumbledAt < CrumblesNoSoonerThanSeconds))
+				{
+					return;
+				}
+				CrumbledAt = Now;
+				FCataclysmVisualPlace Place;
+				Place.At = Fist;
+				Place.Toward = Fist + Went.GetSafeNormal(UE_SMALL_NUMBER, Whose->GetActorForwardVector()) * 100.0;
+				Place.Body = Whose.Get();
+				FCataclysmSkillVisuals::Play(Whose.Get(), Row, OffTheFists, Death, Place);
+			});
 		}
 	}
 
@@ -256,6 +303,7 @@ namespace CataclysmSkillVisualsDeathFistFile
 		{TEXT("Death_Fist_Basic"), EMoment::Hit, DeathKnuckles, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Hemlock.
+		{TEXT("Death_Fist_Support"), OffTheFists, DeathStalkCrumbs, ESize::Body, BodyCm, 6},
 		{TEXT("Death_Fist_Support"), OutOfTheSkin, DeathDrips, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Fist_Support"), EMoment::Wound, DeathPoison, ESize::Body, BodyCm, StruckAtOnce, WhileItIsPoisoned},
 		{TEXT("Death_Fist_Support"), EMoment::HandedOn, DeathHemlockGoes, ESize::Length, HemlockGoesCm, 3},

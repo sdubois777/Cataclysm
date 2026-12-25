@@ -30,6 +30,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 	constexpr const TCHAR* DeathGust = TEXT("/Game/Effects/Systems/Skills/NS_Death_Gust.NS_Death_Gust");
 	constexpr const TCHAR* DeathPlaster = TEXT("/Game/Effects/Systems/Skills/NS_Death_Plaster.NS_Death_Plaster");
 	constexpr const TCHAR* DeathJumps = TEXT("/Game/Effects/Systems/Skills/NS_Death_Jumps.NS_Death_Jumps");
+	constexpr const TCHAR* DeathSweeps = TEXT("/Game/Effects/Systems/Skills/NS_Death_Sweeps.NS_Death_Sweeps");
 	constexpr const TCHAR* DeathRag = TEXT("/Game/Effects/Systems/Skills/NS_Death_Rag.NS_Death_Rag");
 	constexpr const TCHAR* DeathShuts = TEXT("/Game/Effects/Systems/Skills/NS_Death_Shuts.NS_Death_Shuts");
 
@@ -41,6 +42,8 @@ namespace CataclysmSkillVisualsDeathWhipFile
 
 	/** The game asks for this name of none of these skills: it is where this file keeps the ring of dust that it plays itself. */
 	constexpr EMoment DustJumps = EMoment::Under;
+	/** And this one, where it keeps the dust along a rope or a chain on its way. */
+	constexpr EMoment DustOffTheRope = EMoment::Ploughed;
 
 	constexpr float EachFrameSeconds = 1.0f / 60.0f;
 	/** What holds an enemy lets go so soon after the longest slide is over (`FCataclysmBodySlide::MostSeconds`). */
@@ -88,6 +91,25 @@ namespace CataclysmSkillVisualsDeathWhipFile
 
 	// ---------------------------------------------------------------- the basic attack and Soul Lash
 
+	/** One low ring of dust jumps off the floor, once, after so long. */
+	void DustJumpsAfter(const FScene& Scene, float AfterSeconds, const FVector& At, float RadiusCm)
+	{
+		Scene.Shown.Every(FMath::Max(0.01f, AfterSeconds), [At, RadiusCm, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice,
+															bDone = false](ACataclysmDeathShown&) mutable
+		{
+			if (bDone || !Whose.IsValid())
+			{
+				return;
+			}
+			bDone = true;
+			FCataclysmVisualPlace Ring;
+			Ring.At = Ring.Toward = At;
+			Ring.RadiusCm = RadiusCm;
+			Ring.bFromADevice = bDevice;
+			FCataclysmSkillVisuals::Play(Whose.Get(), Row, DustJumps, Death, Ring);
+		});
+	}
+
 	/** The dry spine cracks to where it strikes: straight down over the head, from the right, or low from the left, as the arm does. */
 	void SpineCracks(const FScene& Scene)
 	{
@@ -112,6 +134,10 @@ namespace CataclysmSkillVisualsDeathWhipFile
 			Holds.bKeepsItsDirection = true;
 		}
 		Scene.Shown.Add(FCataclysmDeathGrips::Lash(Scene.User, From, To, Long, Sweeps, /*bHooks=*/false, Holds));
+		// DUST JUMPS WHERE THE TIP SNAPS, whether it struck somebody or not.
+		constexpr float SnapsAfterSeconds = 0.05f;
+		constexpr float SnapCm = 65.0f;
+		DustJumpsAfter(Scene, SnapsAfterSeconds, From + (To - From).GetSafeNormal2D() * Long, SnapCm);
 	}
 
 	/** Its ribs stand open as hooks. AS LONG AND AS WIDE AS IT STRIKES, and so from the middle of the user and not from the hand. */
@@ -191,25 +217,6 @@ namespace CataclysmSkillVisualsDeathWhipFile
 	constexpr float HeapCm = 170.0f;
 	constexpr float OneCm = 75.0f;
 
-	/** One low ring of dust jumps off the floor, once, after so long. */
-	void DustJumpsAfter(const FScene& Scene, float AfterSeconds, const FVector& At, float RadiusCm)
-	{
-		Scene.Shown.Every(FMath::Max(0.01f, AfterSeconds), [At, RadiusCm, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice,
-															bDone = false](ACataclysmDeathShown&) mutable
-		{
-			if (bDone || !Whose.IsValid())
-			{
-				return;
-			}
-			bDone = true;
-			FCataclysmVisualPlace Ring;
-			Ring.At = Ring.Toward = At;
-			Ring.RadiusCm = RadiusCm;
-			Ring.bFromADevice = bDevice;
-			FCataclysmSkillVisuals::Play(Whose.Get(), Row, DustJumps, Death, Ring);
-		});
-	}
-
 	/** A NOOSE AS WIDE AS IT STRIKES lies on the floor and draws shut as fast as the farthest body is seen to slide. As it is shut the dust jumps, and they fall. */
 	void NooseDrawsShut(const FScene& Scene)
 	{
@@ -217,6 +224,24 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		const float Shuts = FCataclysmBodySlide::MostSeconds;
 		Scene.Shown.Add(FCataclysmDeathGrips::NooseShuts(Scene.User, Scene.Place.At, Scene.Place.RadiusCm, FMath::Min(HeapCm, Scene.Place.RadiusCm), Shuts, Shuts + LiesOnSeconds));
 		DustJumpsAfter(Scene, Shuts, Scene.Place.At, FMath::Min(HeapCm, Scene.Place.RadiusCm));
+		// AND IT THROWS UP DUST ALONG ITS WHOLE LENGTH ON THE WAY, so many times: rings as wide as `NOOSE` in `tools/generate_death_signs.py` has it at that moment.
+		constexpr int32 Rings = 6;
+		Scene.Shown.Every(EachFrameSeconds, [At = Scene.Place.At, Wide = Scene.Place.RadiusCm, Shut = FMath::Min(HeapCm, Scene.Place.RadiusCm), Shuts, Began = Scene.World.GetTimeSeconds(),
+											 Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice, Done = 0](ACataclysmDeathShown& Shown) mutable
+		{
+			const float Share = static_cast<float>(Shown.GetWorld()->GetTimeSeconds() - Began) / Shuts;
+			if (Done >= Rings || !Whose.IsValid() || Share < static_cast<float>(Done) / Rings)
+			{
+				return;
+			}
+			++Done;
+			const float Draws = FMath::SmoothStep(0.1f, 1.0f, Share);
+			FCataclysmVisualPlace Ring;
+			Ring.At = Ring.Toward = At;
+			Ring.RadiusCm = FMath::Lerp(Wide, Shut, Draws * Draws);
+			Ring.bFromADevice = bDevice;
+			FCataclysmSkillVisuals::Play(Whose.Get(), Row, DustOffTheRope, Death, Ring);
+		});
 	}
 
 	/** Its enchantment: a noose for each, and its rope tightens until its turn comes. */
@@ -294,7 +319,8 @@ namespace CataclysmSkillVisualsDeathWhipFile
 			return;
 		}
 		Scene.Shown.Add(Look);
-		Scene.Shown.Every(EachFrameSeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Look), From, Was = From, Began = Goes.Rotation(), Hand = From](ACataclysmDeathShown& Shown) mutable
+		Scene.Shown.Every(EachFrameSeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Look), From, Was = From, Began = Goes.Rotation(), Hand = From, DustyTo = 0.0, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow,
+											 bDevice = Scene.Place.bFromADevice](ACataclysmDeathShown& Shown) mutable
 		{
 			const USceneComponent* Flies = Shown.On();
 			if (!Flies || !Its.IsValid() || Its->IsEnding())
@@ -309,6 +335,17 @@ namespace CataclysmSkillVisualsDeathWhipFile
 				const double Whole = FMath::Max(1.0, FVector::Dist2D(From, Only->GetActorLocation()));
 				const double Share = FMath::Clamp(FVector::Dist2D(From, Is) / Whole, 0.0, 1.0);
 				Is.Z += 4.0 * OverTheHeadsCm * Share * (1.0 - Share);
+			}
+			else if (Whose.IsValid() && FVector::Dist2D(From, Is) >= DustyTo + DragCm)
+			{
+				// DUST ON THE FLOOR ALONG ITS WAY, and none under one that goes high over all heads.
+				const FVector Along = (Is - From).GetSafeNormal2D();
+				FCataclysmVisualPlace Dust;
+				Dust.At = From + Along * DustyTo;
+				Dust.Toward = Dust.At + Along * DragCm;
+				Dust.bFromADevice = bDevice;
+				DustyTo += DragCm;
+				FCataclysmSkillVisuals::Play(Whose.Get(), Row, DustOffTheRope, Death, Dust);
 			}
 			const FVector Step = Is - Was;
 			Was = Is;
@@ -377,6 +414,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 
 	constexpr FCataclysmSkillVisual Effects[] = {
 		{TEXT("Death_Whip_Basic"), EMoment::Hit, DeathSnap, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Whip_Basic"), DustJumps, DeathJumps, ESize::Radius, JumpsCm, 3},
 
 		// Death Grip.
 		{TEXT("Death_Whip_Support"), EMoment::Dragged, DeathDrag, ESize::Length, DragCm, StruckAtOnce},
@@ -389,6 +427,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		{TEXT("Death_Whip_Heavy"), EMoment::HandedOn, DeathRag, ESize::Length, RagCm, StruckAtOnce},
 
 		// Last Toll.
+		{TEXT("Death_Whip_Ultimate"), DustOffTheRope, DeathSweeps, ESize::Radius, JumpsCm, 8},
 		{TEXT("Death_Whip_Ultimate"), DustJumps, DeathJumps, ESize::Radius, JumpsCm, StruckAtOnce},
 		{TEXT("Death_Whip_Ultimate"), EMoment::Dragged, DeathDrag, ESize::Length, DragCm, StruckAtOnce},
 		{TEXT("Death_Whip_Ultimate"), BreathToTheUser, DeathBreath, ESize::Length, BreathCm, 6},
@@ -398,6 +437,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		{TEXT("Death_Whip_Movement"), EMoment::Arrive, DeathCrumbs, ESize::Body, BodyCm, 3},
 
 		// Gallows Chain.
+		{TEXT("Death_Whip_Special"), DustOffTheRope, DeathDrag, ESize::Length, DragCm, 10},
 		{TEXT("Death_Whip_Special"), EMoment::Hit, DeathShuts, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Whip_Special"), EMoment::Dragged, DeathDrag, ESize::Length, DragCm, StruckAtOnce},
 		{TEXT("Death_Whip_Special"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},

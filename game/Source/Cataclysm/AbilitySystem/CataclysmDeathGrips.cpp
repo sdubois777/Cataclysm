@@ -16,8 +16,8 @@ namespace CataclysmDeathGripsFile
 
 	/** The body for which each model is as large as it was made. */
 	constexpr double ManCm = 180.0;
-	/** So much larger the stalks on an enemy are: 1.5 is as large as the plan has them, and the rest is for the game's own camera. */
-	constexpr float LargerOnABody = 1.7f;
+	/** So much larger the stalks on an enemy are: about 45 cm on a man, out of whose outline they have to stand. */
+	constexpr float LargerOnABody = 1.5f;
 
 	FCataclysmModelPiece PartOf(ESign Sign, float Seconds, int32 Which = 0)
 	{
@@ -57,7 +57,8 @@ namespace CataclysmDeathGripsFile
 	/** The pieces of one chain or rope along `Turned`'s X, as long as the longest it will be. */
 	void AddTow(TArray<FCataclysmModelPiece>& Pieces, const FVector& From, const FQuat& Turned, float LongestCm, float Seconds, bool bRope)
 	{
-		constexpr float PieceCm = 100.0f;
+		/** A piece of the model is 100 cm long. Its links are drawn as much longer as they are thicker: `TOWED` in `tools/generate_death_signs.py`. */
+		constexpr float PieceCm = 160.0f;
 		for (float Begins = 0.0f; Begins < LongestCm; Begins += PieceCm)
 		{
 			FCataclysmModelPiece& Piece = Pieces.Add_GetRef(PartOf(ESign::Tow, Seconds, bRope ? 1 : 0));
@@ -251,7 +252,9 @@ ACataclysmModelLook* FCataclysmDeathGrips::Lash(const AActor& User, const FVecto
 	const FVector Level = (Toward - From).GetSafeNormal2D(UE_KINDA_SMALL_NUMBER, User.GetActorForwardVector());
 	Spine.Stands = FTransform(Level.ToOrientationQuat(), From);
 	Spine.LengthCm = LongCm;
-	Spine.SizeCm = 100.0f * FMath::Clamp(LongCm / MadeAtCm, 0.6f, 1.6f);
+	/** Its ribs lie shut, so it is thicker, or it is a thread at the game's camera. */
+	const float Thicker = bHooks ? 1.0f : 1.8f;
+	Spine.SizeCm = 100.0f * Thicker * FMath::Clamp(LongCm / MadeAtCm, 0.75f, 1.6f);
 	Spine.Bend = FMath::DegreesToRadians(HalfDegrees);
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Spine, 1), Holds);
 }

@@ -536,6 +536,8 @@ float h = saturate(Piece.x), k = floor(Piece.y), Large = Shape.x / 100, Gone = s
 float Comes = saturate((t - 0.03 * k) / max(Shape.y, 0.05)), A = Now * 1.9 + k * 2.1 + Seed * 6.3;
 // THE TIPS STIR, and they jerk once as they stand.
 float3 To = (P + float3(1.1 * cos(A), 1.5 * sin(A * 0.8), 1.1 * sin(A * 1.1)) * h * h) * Large * (1 + 0.16 * sin(Comes * 3.14159));
+// THE BROKEN ENDS STAND OUT: the model leaves only a centimetre round a fist.
+To += normalize(P + 0.001) * 6 * Large * smoothstep(0.55, 1.0, h) * Comes;
 To += Fall * 22 * h * h * Gone * Gone;
 Bent = N;
 Told = float4(See, t, h - Comes * (2 - Comes) * 1.03, Gone);
@@ -623,7 +625,7 @@ return To - P;
 #: sags), and how much it trembles. `Shape` is a piece's length, nothing, and where it begins. One that is told nothing hangs 300 cm out.
 TOWED = AGE + """
 float Long = max(Tow.x, 1), At = Shape.z + P.x / 100 * Shape.x, u = saturate(At / Long), Arch = 4 * u * (1 - u), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
-float3 To = float3(At - Shape.z, P.yz * 1.45) + float3(0, sin(At * 0.031 - Now * 34), cos(At * 0.027 - Now * 41)) * Tow.z * Arch + float3(0, 0, Tow.y * Arch);
+float3 To = float3(At - Shape.z, P.yz * 1.6) + float3(0, sin(At * 0.031 - Now * 34), cos(At * 0.027 - Now * 41)) * Tow.z * Arch + float3(0, 0, Tow.y * Arch);
 To += Fall * 490 * pow(Gone * ClosingSeconds, 2);
 Bent = N;
 Told = float4(See, t, At < 0 || At > Long ? 1 : 0, Gone);
@@ -638,7 +640,8 @@ float A = (Seed + P.x / 100 / Pieces) * 6.28318, Ring = lerp(Shape.x, Shape.y, D
 // NO CIRCLE FROM A PAIR OF COMPASSES: it bulges and is dragged unevenly, less and less.
 Ring *= 1 + (0.035 * sin(A * 3 + 1) + 0.02 * sin(A * 7)) * (1 - 0.8 * Draws);
 Ring += 5 * exp(-13 * Tight) * sin(Tight * 60) * (u >= 1 ? 1 : 0);
-float Thick = lerp(clamp(Shape.x / 200, 1.4, 5.5), clamp(Shape.y / 70, 1.4, 2.6), Draws);
+// AS THICK AS AN ARM: the rope is about 3 cm through.
+float Thick = lerp(clamp(Shape.x / 230, 1.8, 5.2), clamp(Shape.y / 50, 1.8, 3.4), Draws);
 float3 Away = float3(cos(A), sin(A), 0), Along = float3(-Away.y, Away.x, 0);
 float3 To = Away * (Ring - P.y * Thick) + float3(0, 0, P.z * Thick + 3 * Thick + 4 * sin(A * 11 - Now * 23) * Draws * (1 - Draws));
 Bent = Along * N.x - Away * N.y + float3(0, 0, N.z);
@@ -811,9 +814,26 @@ Cover *= Told.z > 0.001 || Grain <= Told.w * 1.05 ? 0 : 1;
 Glow = Skins * Lift;
 return Skins;
 """
-#: DEAD STALKS, wet with their own dark juice in places. They are cut off as far as they have grown.
+#: WHAT IS THROWN AND HAULED: the same, but rubbed bright on its edges, which the picture's shade tells. A dark line on a dark floor is not seen.
+TOWED_SKIN = DRY + """
+float Edges = smoothstep(0.72, 0.97, Of.g) * smoothstep(0.30, 0.65, Grain);
+Skins = saturate(lerp(Skins * 1.5, lerp(Skins, dot(Skins, float3(0.33, 0.34, 0.33)), 0.5) * 4.0 + 0.05, Edges));
+Cover *= Told.z > 0.001 || Grain <= Told.w * 1.05 ? 0 : 1;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: The collar at its end is worn as bright.
+WORN_IRON_SKIN = DRY + TOWED_SKIN[len(DRY):].replace("Told.z > 0.001 || ", "")
+#: DRY BONE THAT IS SEEN AGAINST THE FLOOR: at least 30 of 255 lighter than the stone beside it, at the game's camera (measured 2026-12-25: the picture alone gave 12).
+PALE_BONE_SKIN = DRY + """
+Skins = saturate(Skins * lerp(float3(2.0, 1.9, 1.7), float3(3.4, 3.2, 2.7), Grain));
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: DEAD STALKS, pale straw and wet with their own dark juice in places. They are cut off as far as they have grown.
 STALK_SKIN = DRY + """
-Skins = lerp(Skins, float3(0.014, 0.026, 0.006), 0.7 * smoothstep(0.45, 0.62, Grain));
+Skins = lerp(saturate(Skins * float3(2.8, 2.6, 2.1)), float3(0.014, 0.026, 0.006), 0.6 * smoothstep(0.55, 0.72, Grain));
 Rough = lerp(Rough, 0.42, smoothstep(0.45, 0.62, Grain));
 Cover *= Told.z > 0 || Grain <= Told.w * 1.05 ? 0 : 1;
 Glow = Skins * Lift;
@@ -1097,9 +1117,9 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Skull": ("SM_Death_skull_half", COFFIN, BONE_SKIN, False),
          # THE FIST'S AND THE WHIP'S.
          "Stalks": ("SM_Death_hemlock_fist", STALKS, STALK_SKIN, False), "Print": ("SM_Death_handprint", SUNKEN, PRINT_SKIN, False),
-         "Vial": ("SM_Death_vial", TUMBLES, IRON_SKIN, False), "Lash": ("SM_Death_lash", LASHES, IRON_SKIN, False),
-         "Grasp": ("SM_Death_grip_hand", GRASPS_AT, IRON_SKIN, False), "Collar": ("SM_Death_collar", SHUTS, IRON_SKIN, False),
-         "Tow": ("SM_Death_chain", TOWED, CHAIN_SKIN, False), "Noose": ("SM_Death_rope", NOOSE, IRON_SKIN, False),
+         "Vial": ("SM_Death_vial", TUMBLES, IRON_SKIN, False), "Lash": ("SM_Death_lash", LASHES, PALE_BONE_SKIN, False),
+         "Grasp": ("SM_Death_grip_hand", GRASPS_AT, PALE_BONE_SKIN, False), "Collar": ("SM_Death_collar", SHUTS, WORN_IRON_SKIN, False),
+         "Tow": ("SM_Death_chain", TOWED, TOWED_SKIN, False), "Noose": ("SM_Death_rope", NOOSE, IRON_SKIN, False),
          "Great_Hook": ("SM_Death_hook", BITES, OLD_BONE_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),

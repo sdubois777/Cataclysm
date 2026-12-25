@@ -813,6 +813,11 @@ JUICE = "lerp(float3(0.008, 0.016, 0.005), float3(0.040, 0.072, 0.016), rand(1.0
 SYSTEMS |= {
     # THE FIST'S BASIC BLOW, X the way it went: grey dust jumps off the knuckles in a small fan, and one small cold glint.
     "NS_Death_Knuckles": {
+        # FOR EVERY BLOW a burst as wide as a chest, pale in its middle, and gone in a quarter of a second.
+        "Burst": dust(26, (0.2, 0.3), (40, 66), f"float3(-27.0, 0.0, 24.0) + {OUT} * rand(12.0)", f"float3(-40.0, 0.0, 0.0) + float3(0.0, cos({effects.ROUND}), sin({effects.ROUND})) * (110.0 + rand(130.0))",
+                      "0.95 * (1.0 - {age} * {age})", follows=True, drag=3.0),
+        "Pale": dust(9, (0.16, 0.24), (30, 46), f"float3(-31.0, 0.0, 24.0) + {OUT} * rand(7.0)", f"float3(-60.0, 0.0, 0.0) + float3(0.0, cos({effects.ROUND}), sin({effects.ROUND})) * 50.0",
+                     "0.9 * (1.0 - {age} * {age})", follows=True, drag=3.0, colour="float3(0.440, 0.425, 0.390)", behind=False),
         "Dust": dust(18, (0.28, 0.5), (34, 62), f"float3(-27.0, 0.0, 24.0) + {OUT} * 6.0", f"float3(-60.0 - rand(90.0), 0.0, 0.0) + float3(0.0, cos({effects.ROUND}), sin({effects.ROUND})) * (70.0 + rand(120.0))",
                      "0.95 * (1.0 - {age})", follows=True, drag=4.0, falls=-140),
         "Grit": {"material": CHIP, "burst": 20, "life": (0.25, 0.5), "wide": (4, 8), "tall": (6, 12), "at": f"float3(-27.0, 0.0, 24.0) + {OUT} * 5.0", "follows": True,
@@ -837,6 +842,19 @@ SYSTEMS |= {
                    "speed": "float3(800.0, 0.0, 0.0)", "follows": True, "tilt": 180, "spin": 600, "size": THICK, "colour": STRAW, "alpha": "min(1.0, {age} * 8.0)", "grow": "1.0 - 0.1 * {age}"},
         "Dust": {"material": DUSTY, "burst": 16, "life": (0.5, 0.6), "wide": (26, 46), "tall": (18, 30), "at": f"float3({ALONG} * -60.0, (rand(2.0) - 1.0) * 10.0 * {effects.BESIDE}, 0.0)",
                  "speed": "float3(760.0, 0.0, 0.0)", "follows": True, "tilt": 180, "size": THICK, "colour": f"{JUICE} * 1.5", "alpha": "0.6 * sin({age} * 3.14159)", "grow": "0.7 + 0.5 * {age}", "behind": True},
+    },
+    # WHAT FALLS OFF THE STALKS ROUND A FIST where the arm moves fast, along that way.
+    "NS_Death_Stalk_Crumbs": {
+        "Straw": {"material": CHIP, "burst": 14, "life": (0.4, 0.75), "wide": (3, 6), "tall": (10, 22), "at": f"{OUT} * 11.0 + float3(0.0, 0.0, rand(16.0) - 8.0)",
+                  "speed": f"float3(50.0 + rand(80.0), 0.0, 20.0) + {OUT} * (20.0 + rand(50.0))", "falls": -620, "drag": 0.8, "tilt": 180, "spin": 460, "colour": f"{STRAW} * 1.8",
+                  "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Dust": dust(5, (0.3, 0.5), (22, 38), f"{OUT} * 8.0", f"{OUT} * 40.0", "0.6 * (1.0 - {age})", drag=2.6, falls=-80),
+    },
+    # A NOOSE DRAGS OVER THE FLOOR, 100 cm: dust and grit along the whole rope, thrown up and a little inward. Played again for each width it passes.
+    "NS_Death_Sweeps": {
+        "Ring": dust(110, (0.3, 0.6), (50, 92), f"{OUT} * (94.0 + rand(10.0)) + " + effects.on_the_floor("9.0"), f"{OUT} * (-20.0 - rand(40.0)) + float3(0.0, 0.0, 50.0 + rand(90.0))",
+                     "0.8 * (1.0 - {age})", drag=2.8, falls=-300, size=THICK, tilt=40),
+        "Grit": earth(60, (0.25, 0.5), f"{OUT} * (94.0 + rand(8.0)) + " + effects.on_the_floor("3.0"), f"{OUT} * (-20.0 - rand(60.0)) + float3(0.0, 0.0, 80.0 + rand(150.0))", size=THICK, wide=(5, 11), tall=(5, 12)),
     },
     # GRAVETOUCH'S DEAD BURST, 100 cm: bone splinters as far as the burst strikes, low and flat, and they lie there a moment. NO DUST CLOUD hides who is struck.
     "NS_Death_Splinters": {
