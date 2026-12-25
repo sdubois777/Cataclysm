@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-25 — Demonic's lava islands as a floor, in grey: eight islands in a sea of lava, joined by roads
+## 2026-12-25 — Demonic's lava islands as a floor, in grey: seven to nine islands in a sea of lava, joined by roads
 
 **SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first step; the
 look, the light and the heat of the lava come after it.
@@ -17,21 +17,25 @@ throws away the run in progress, as `Cataclysm.VoidTown` and `Cataclysm.WarField
 (`FCataclysmDungeon::Place`), so no save version was raised.
 
 **A DUNGEON IS LAND THE CATACLYSM HAS ALREADY TAKEN**, entered where the player's own road ends. That road, burnt houses, a well and a cart stand on the
-first island of a dungeon's first three floors: at most three houses, then two, then one, then nothing of it.
+first island of a dungeon's first three floors: at most three houses, then two, then one, then nothing of it, and one at least while there are any.
 
 **THE PLAN.**
-- **Eight islands**, each 24 to 48 m long and wide. Five to eight were planned: with seven no try reached the 850 cells a floor has.
+- **LAVA IS IN SIGHT FROM THREE PLACES IN FOUR:** within 8 m, which is what the camera shows to each side of the player. The first plan of this day had eight islands of about
+  44 m on an even grid; on one of those the player in the middle saw no lava, and the floors were alike. The owner's word for older dungeons was "very... samey".
+- **Seven to nine islands, long, bent and with bays**, 16 to 64 m from end to end and about 24 m across. The large ones have a pool of lava within, of four to eleven cells, with
+  ground two cells wide or more round it. Six were allowed too; none of the outlines has so few, because they would not hold the 850 cells a floor has.
+- **They differ in size:** on every floor the largest has two and a half times the ground of the smallest or more. A small one holds one group.
+- **No grid:** of three islands that follow each other by roads, the middles never lie nearer than 12 m to one line.
 - **Roads of iron or stone** join them, 8 or 12 m wide and 12 to 32 m long, straight. There is always at least one ring, so more than one way.
 - **A road is for walking and an island for fighting.** Three creatures were allowed on a road at the start; none stands on one, which is simpler and keeps every
   group together. Every island has a free circle of 12 m, groups stand there first, and a place without one holds four creatures at most: the town's rule.
 - **Two or three short cuts:** two shores 8 or 12 m apart that no road joins, where a leap or a blink saves at least 80 m of walking.
-- **Four outlines:** a line that goes up in two steps to the side with three islands beside it; a ring round one more; a star round the yard; two rows with two
-  roads across. Two floors in a row never have the same.
+- **Four outlines:** a line that goes from side to side with three or four islands beside it; a ring round the yard with one or two small islands outside it; a star round the
+  yard; two rows that bend round one side, with two roads across. Two floors in a row never have the same.
 - **The yard**, on one island of every floor and never the first: the furnace, one or two cages, the anvil and spikes. The rows of spikes stand wherever there is room
   for them, so a yard may have fewer than two.
-- 850 to 1,050 cells to walk on. Over 1,000 first floors, made by the plan's code built by itself outside the engine: 850 to 977, middle 875.
-- **THE WALK TO THE STAIRS IS 236 TO 400 M, middle 316**, counted in cells and not across corners. A middle of 250 m was planned. With eight islands and three to five
-  of them on the way it does not get shorter unless the stairs lie nearer than seven tenths of the longest walk, which a town and a field do not allow either.
+- 850 to 1,050 cells to walk on. Over 4,000 floors, made by the plan's code built by itself outside the engine: 850 to 955, middle 875 to 883.
+- **The walk to the stairs is 200 to 320 m, middle 272**, counted in cells and not across corners.
 - **No floor is longer than 300 m from corner to corner**, the town's rule: three floor modifiers need a creature that sees across a whole floor.
 - A floor with a boss keeps its last island for the boss.
 

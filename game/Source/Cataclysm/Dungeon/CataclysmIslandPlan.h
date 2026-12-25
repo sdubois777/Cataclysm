@@ -145,25 +145,39 @@ struct FCataclysmFloorPlan;
 class CATACLYSM_API FCataclysmIslandMaker
 {
 public:
-	/**
-	 * ALWAYS EIGHT, where five to eight were planned: with fewer, islands of at most 48 metres do not hold the 850 cells a
-	 * floor has. No try with seven did.
-	 */
-	static constexpr int32 HowManyIslands = 8;
+	/** Islands on a floor, few large ones or more small ones: 850 cells need seven to nine of them. */
+	static constexpr int32 LeastIslands = 7;
+	static constexpr int32 MostIslands = 9;
 
-	/** An island's length and breadth in cells, without what juts out toward a short cut: 24 to 48 metres. */
-	static constexpr int32 LeastSide = 6;
-	static constexpr int32 MostSide = 12;
+	/** An island's length and breadth in cells, without what juts out toward a short cut: 16 to 64 metres. */
+	static constexpr int32 LeastSide = 4;
+	static constexpr int32 MostSide = 16;
+
+	/** On every floor the largest island has at least this many tenths of the smallest one's cells. */
+	static constexpr int32 LeastTenthsLargestToSmallest = 25;
+
+	/**
+	 * FROM THREE PLACES IN FOUR LAVA IS IN SIGHT: from the middle of a cell to the middle of one of lava at most two cells,
+	 * 8 metres, which is what the camera shows to each side of the player. `LeastHundredthsInSightOfLava` is what a floor
+	 * must keep and `WantedHundredths...` what the pools are laid for, because what is stood on it afterwards changes the share.
+	 */
+	static constexpr int32 SightOfLava = 2;
+	static constexpr int32 LeastHundredthsInSightOfLava = 75;
+	static constexpr int32 WantedHundredthsInSightOfLava = 77;
+
+	/** A pool of lava within an island: from 2 by 2 to 3 by 4 cells, with ground this wide all round it. */
+	static constexpr int32 LeastPoolSide = 2;
+	static constexpr int32 MostPoolSide = 4;
+	static constexpr int32 GroundRoundAPool = 2;
+
+	/** Of three islands that follow each other by roads, the middles lie this far off one line, along X and along Y. */
+	static constexpr int32 LeastOffTheLine = 3;
 
 	/**
 	 * The most cells from one corner of the grid to the other, as in a town: three rules need a creature that notices from
 	 * 10 m, times 30, to see across a whole floor. 300 m, which is 75 cells.
 	 */
 	static constexpr int32 MostDiagonalCells = 75;
-
-	/** From the middle of one island to the next. */
-	static constexpr int32 LeastSpacing = 15;
-	static constexpr int32 MostSpacing = 16;
 
 	/** A road: 8 or 12 metres wide, and 12 to 32 from shore to shore. */
 	static constexpr int32 LeastRoadWide = 2;
@@ -189,9 +203,9 @@ public:
 	static constexpr int32 LeastGroundCells = 850;
 	static constexpr int32 MostGroundCells = 1050;
 
-	/** The walk to the stairs, in cells: 200 to 400 metres. */
+	/** The walk to the stairs, in cells: 200 to 320 metres. */
 	static constexpr int32 LeastStepsToTheStairs = 50;
-	static constexpr int32 MostStepsToTheStairs = 100;
+	static constexpr int32 MostStepsToTheStairs = 80;
 
 	/** And at least this share, in tenths, of the longest walk on the floor. */
 	static constexpr int32 LeastTenthsOfLongestWalk = 7;

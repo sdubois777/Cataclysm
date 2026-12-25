@@ -75,11 +75,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsPlanTest,
 
 /**
  * The rules of the plan over 1,000 seeds, on a dungeon's first five floors, one floor in four with a boss room: every walked
- * cell reached from the arrival, no passage under two cells, 850 to 1,050 cells, 50 to 100 of them to the stairs, a grid no
- * creature is too short-sighted for. Eight islands of 24 to 48 m, roads of 8 or 12 m by 12 to 32, more roads than a tree
- * needs, two short cuts or more over 8 or 12 m of lava that save 80 m of walking, and nowhere less than 8 m between two
- * islands. The yard with its furnace on one island and not the first, burnt houses on the first alone, on three floors and
- * fewer each. Nothing high stands with walked ground straight behind it. Prints "ISLANDS".
+ * cell reached from the arrival, no passage under two cells, 850 to 1,050 cells, 50 to 80 of them to the stairs, a grid no
+ * creature is too short-sighted for. LAVA WITHIN 8 M OF THREE WALKED CELLS IN FOUR, and a pool of it within an island. Seven
+ * to nine islands, the largest two and a half times the smallest or more, of three that follow each other never all in a line,
+ * roads of 8 or 12 m by 12 to 32, more roads than a tree needs, two short cuts or more over 8 or 12 m of lava that save 80 m
+ * of walking, and nowhere less than 8 m between two islands. The yard with its furnace on one island and not the first, burnt houses on the first alone, on three floors,
+ * one at least and fewer each. Nothing high stands with walked ground straight behind it. Prints "ISLANDS".
  */
 bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 {
@@ -92,7 +93,9 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 	TArray<int32> Walks;
 	int32 Outlines[static_cast<int32>(ECataclysmIslandOutline::Count)] = {};
 	int32 HousesOnFloor[6] = {};
+	int32 IslandsOnAFloor[10] = {};
 	int32 Most = 0;
+	TArray<int32> InSight;
 	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
 	{
 		const int32 Floor = 1 + Seed % 5;
@@ -108,17 +111,33 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 		int32 NotAsTold = 0;
 		int32 TooNear = 0;
 		int32 Longest = 0;
+		int32 NearLava = 0;
 		TSet<int32> WithRoom;
+		TArray<int32> Land;
+		Land.Init(0, Islands.Islands.Num());
 		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 		{
 			const FIntPoint Cell = Plan.CellAt(Index);
 			NotAsTold += Plan.IsFloor(Cell) == FCataclysmIslandPlan::IsOpen(Islands.Cells[Index]) ? 0 : 1;
 			Longest = FMath::Max(Longest, Distance[Index]);
 			Unreached += Plan.IsFloor(Cell) && Distance[Index] == INDEX_NONE ? 1 : 0;
+			if (Plan.IsFloor(Cell))
+			{
+				bool bNear = false;
+				for (int32 Y = -2; Y <= 2; ++Y)
+				{
+					for (int32 X = -2; X <= 2; ++X)
+					{
+						bNear |= X * X + Y * Y <= 4 && Deep(Plan, Cell + FIntPoint(X, Y));
+					}
+				}
+				NearLava += bNear ? 1 : 0;
+			}
 			if (Islands.IslandOf[Index] == INDEX_NONE)
 			{
 				continue;
 			}
+			++Land[Islands.IslandOf[Index]];
 			if (HasRoomForAFight(Plan, Cell))
 			{
 				WithRoom.Add(Islands.IslandOf[Index]);
@@ -140,13 +159,44 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 		TestEqual(Which + TEXT(": cells of two islands less than 8 m apart"), TooNear, 0);
 		TestTrue(Which + FString::Printf(TEXT(": 850 to 1,050 walked cells (%d)"), Plan.FloorCount()),
 				 Plan.FloorCount() >= 850 && Plan.FloorCount() <= 1050);
-		TestTrue(Which + FString::Printf(TEXT(": 200 to 400 m to the stairs (%d cells)"), Walk), Walk >= 50 && Walk <= 100);
+		TestTrue(Which + FString::Printf(TEXT(": 200 to 320 m to the stairs (%d cells)"), Walk), Walk >= 50 && Walk <= 80);
 		TestTrue(Which + TEXT(": the stairs seven tenths of the longest walk away or more"), Walk * 10 >= Longest * 7);
 		TestTrue(Which + TEXT(": no longer than a creature sees, 300 m from corner to corner"),
 				 Plan.Width * Plan.Width + Plan.Height * Plan.Height <= 75 * 75);
 
+		// LAVA IN SIGHT, round the islands and within them.
+		TestTrue(Which + FString::Printf(TEXT(": lava within 8 m of three walked cells in four (%d of %d)"), NearLava, Plan.FloorCount()),
+				 NearLava * 4 >= Plan.FloorCount() * 3);
+		TArray<int32> Sea;
+		Sea.Add(0);
+		TSet<int32> Seen;
+		Seen.Add(0);
+		for (int32 Read = 0; Read < Sea.Num(); ++Read)
+		{
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				const int32 There = Plan.IndexOf(Plan.CellAt(Sea[Read]) + Step);
+				if (There != INDEX_NONE && !Seen.Contains(There)
+					&& (Islands.Cells[There] == ECell::Lava || Islands.Cells[There] == ECell::Road))
+				{
+					Seen.Add(There);
+					Sea.Add(There);
+				}
+			}
+		}
+		int32 InPools = 0;
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			InPools += Islands.Cells[Index] == ECell::Lava && !Seen.Contains(Index) ? 1 : 0;
+		}
+		TestTrue(Which + FString::Printf(TEXT(": a pool of four cells or more within an island (%d)"), InPools), InPools >= 4);
+
 		// THE ISLANDS AND THEIR ROADS.
-		TestEqual(Which + TEXT(": eight islands"), Islands.Islands.Num(), Maker::HowManyIslands);
+		TestTrue(Which + FString::Printf(TEXT(": seven to nine islands (%d)"), Islands.Islands.Num()),
+				 Islands.Islands.Num() >= Maker::LeastIslands && Islands.Islands.Num() <= Maker::MostIslands);
+		TestTrue(Which + FString::Printf(TEXT(": the largest two and a half times the smallest or more (%d and %d cells)"),
+										 FMath::Max(Land), FMath::Min(Land)),
+				 FMath::Max(Land) * 2 >= FMath::Min(Land) * 5);
 		TestEqual(Which + TEXT(": every one with room for a fight"), WithRoom.Num(), Islands.Islands.Num());
 		int32 WrongSize = 0;
 		for (const FIntRect& Island : Islands.Islands)
@@ -159,7 +209,7 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 		TestTrue(Which + TEXT(": the arrival on the first and the stairs on the last"),
 				 Islands.IslandOf[Plan.IndexOf(Plan.Entrance)] == 0
 					 && Islands.IslandOf[Plan.IndexOf(Plan.Exit)] == Islands.Islands.Num() - 1);
-		// A TREE OF EIGHT HAS SEVEN ROADS, and everything is reached, so an eighth road closes a ring.
+		// A TREE HAS ONE ROAD FEWER THAN ISLANDS, and everything is reached, so one more closes a ring.
 		TestTrue(Which + FString::Printf(TEXT(": a ring (%d roads)"), Islands.Roads.Num()),
 				 Islands.Roads.Num() >= Islands.Islands.Num());
 		int32 WrongRoad = 0;
@@ -173,6 +223,29 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 			WrongRoad += Wide < 2 || Wide > 3 || Long < 3 || Long > 8 || OnRoad < Wide * 2 ? 1 : 0;
 		}
 		TestEqual(Which + TEXT(": roads of another size"), WrongRoad, 0);
+		// OFF THE GRID: two roads that meet on an island join three whose middles lie 12 m off one line or more.
+		int32 InALine = 0;
+		for (int32 First = 0; First < Islands.Roads.Num(); ++First)
+		{
+			for (int32 Second = First + 1; Second < Islands.Roads.Num(); ++Second)
+			{
+				TSet<int32> Three = {Islands.Roads[First].From, Islands.Roads[First].To, Islands.Roads[Second].From,
+									 Islands.Roads[Second].To};
+				if (Three.Num() != 3)
+				{
+					continue;
+				}
+				FIntRect Middles(MAX_int32, MAX_int32, MIN_int32, MIN_int32);
+				for (const int32 Each : Three)
+				{
+					const FIntPoint Middle = Islands.Islands[Each].Min + Islands.Islands[Each].Max;
+					Middles.Min = FIntPoint(FMath::Min(Middles.Min.X, Middle.X), FMath::Min(Middles.Min.Y, Middle.Y));
+					Middles.Max = FIntPoint(FMath::Max(Middles.Max.X, Middle.X), FMath::Max(Middles.Max.Y, Middle.Y));
+				}
+				InALine += FMath::Min(Middles.Width(), Middles.Height()) < 2 * Maker::LeastOffTheLine ? 1 : 0;
+			}
+		}
+		TestEqual(Which + TEXT(": three islands in a line"), InALine, 0);
 		TestEqual(Which + TEXT(": road cells that belong to no road"),
 				  CellsOfKind(Plan, FIntRect(0, 0, Plan.Width, Plan.Height), ECell::Road), RoadCells);
 
@@ -203,7 +276,8 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 				  + ThingsOfKind(Plan, ECell::Cage, Islands.Yard, true) + ThingsOfKind(Plan, ECell::Anvil, Islands.Yard, true), 0);
 		TestEqual(Which + TEXT(": burnt houses off the first island"), ThingsOfKind(Plan, ECell::House, 0, true), 0);
 		const int32 Houses = ThingsOfKind(Plan, ECell::House, 0, false);
-		TestTrue(Which + TEXT(": at most three burnt houses, one fewer on each floor"), Houses <= FMath::Max(0, 4 - Floor));
+		TestTrue(Which + TEXT(": one to three burnt houses, one fewer on each floor"),
+				 Houses <= FMath::Max(0, 4 - Floor) && (Houses > 0 || Floor > 3));
 		HousesOnFloor[Floor] += Houses;
 		int32 HighBefore = 0;
 		int32 WrongUnder = 0;
@@ -220,6 +294,8 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 				  Plan.Cells.Num() - Plan.FloorCount() - CellsOfKind(Plan, FIntRect(0, 0, Plan.Width, Plan.Height), ECell::Lava));
 		Cells.Add(Plan.FloorCount());
 		Walks.Add(Walk * 4);
+		InSight.Add(NearLava * 100 / Plan.FloorCount());
+		++IslandsOnAFloor[FMath::Clamp(Islands.Islands.Num(), 0, 9)];
 		++Outlines[static_cast<int32>(Islands.Outline)];
 		Most = FMath::Max(Most, Plan.Attempts);
 		if (HasAnyErrors())
@@ -229,11 +305,15 @@ bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
 	}
 	Cells.Sort();
 	Walks.Sort();
+	InSight.Sort();
 	AddInfo(FString::Printf(TEXT("ISLANDS: %d seeds; walked cells %d, middle %d, %d; to the stairs %d m, middle %d, %d; at most %d "
-								 "tries; chain %d, ring %d, star %d, rows %d; houses on floors 1 to 5: %d %d %d %d %d"),
+								 "tries; chain %d, ring %d, star %d, rows %d; houses on floors 1 to 5: %d %d %d %d %d; lava "
+								 "within 8 m of %d in 100, middle %d; floors of 7, 8 and 9 islands: %d %d %d"),
 							Seeds, Cells[0], Cells[Seeds / 2], Cells.Last(), Walks[0], Walks[Seeds / 2], Walks.Last(), Most,
 							Outlines[0], Outlines[1], Outlines[2], Outlines[3], HousesOnFloor[1], HousesOnFloor[2],
-							HousesOnFloor[3], HousesOnFloor[4], HousesOnFloor[5]));
+							HousesOnFloor[3], HousesOnFloor[4], HousesOnFloor[5], InSight[0], InSight[Seeds / 2],
+							IslandsOnAFloor[7], IslandsOnAFloor[8], IslandsOnAFloor[9]));
+	TestTrue(TEXT("the middle of all ways to the stairs is 250 to 280 m"), Walks[Seeds / 2] >= 250 && Walks[Seeds / 2] <= 280);
 	TestTrue(TEXT("the player's own land shows on the first floors, less on each"),
 			 HousesOnFloor[1] > HousesOnFloor[2] && HousesOnFloor[2] > HousesOnFloor[3] && HousesOnFloor[3] > 0);
 	TestEqual(TEXT("and is gone after them"), HousesOnFloor[4] + HousesOnFloor[5], 0);

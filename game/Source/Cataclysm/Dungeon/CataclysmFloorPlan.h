@@ -130,7 +130,7 @@ enum class ECataclysmFloorLayout : uint8
 	WarField UMETA(DisplayName = "War Field"),
 
 	/**
-	 * Demonic's lava islands (`FCataclysmIslandMaker`): eight islands of rock in a sea of lava, joined by roads. The owner,
+	 * Demonic's lava islands (`FCataclysmIslandMaker`): seven to nine islands of rock in a sea of lava, joined by roads. The owner,
 	 * 2026-12-25, on the pictures of it: "Yes, build it".
 	 *
 	 * CARVED FROM THE SEED, and as in a town what is past its ground is not rock: `FCataclysmFloorPlan::Islands` says what
