@@ -16,7 +16,20 @@ struct FCataclysmIslandSolid : FCataclysmGroundSolid
 	ECataclysmIslandCell Kind = ECataclysmIslandCell::Rubble;
 };
 
-/** What a piece is. From the furnace on, all but the clods are still grey boxes: `docs/DECISIONS.md` 2026-12-25. */
+/** A horn at the corner of an iron road. */
+struct FCataclysmIslandHorn
+{
+	/** Its foot, in centimetres from the middle of the floor. */
+	FVector Foot = FVector::ZeroVector;
+
+	/** Turned so that the road lies at its own +Y. */
+	float YawDegrees = 0.0f;
+
+	/** The chain goes to its own -X rather than +X: always away from the shore. */
+	bool bChainBack = false;
+};
+
+/** What a piece is. */
 enum class ECataclysmIslandPiece : uint8
 {
 	/** Rock and ash, laid by the place in the world, so its squares are not seen. */
@@ -35,17 +48,21 @@ enum class ECataclysmIslandPiece : uint8
 	/** Broken basalt that lies in the lava. */
 	Block,
 	Furnace,
-	/** One bar of a cage, and its floor and roof. */
-	CageBar,
-	CagePlate,
+	/** Its door open, closed, leaning, and torn down to its foot. */
+	Cage,
 	Anvil,
-	Spike,
-	/** A wall of a burnt house. */
-	Wall,
+	Spikes,
+	/** At the corner of an iron road: it holds the chain that goes down to the lava. */
+	Horn,
+	/** Burnt out: 8 by 8 metres, 8 by 12, and a low one. */
+	House,
 	Well,
 	Cart,
+	Tree,
+	/** Two on one cell, and one on two. */
 	Crag,
-	Rubble,
+	/** Broken rock no higher than the knee, on one cell and on two. */
+	Heap,
 	Clod,
 	Count,
 };
@@ -65,11 +82,25 @@ public:
 	static constexpr int32 TornRail = 2;
 	static constexpr int32 LastRail = 3;
 
+	/** The cages that stand, and the torn one; the whole houses, and the low one. */
+	static constexpr int32 WholeCages = 3;
+	static constexpr int32 TornCage = 3;
+	static constexpr int32 LowHouse = 2;
+
+	/** The crag on two cells, after the two on one. */
+	static constexpr int32 LongCrag = 2;
+
 	/** The highest a drawn thing rises above ground that is walked on. */
 	static constexpr float MostOnWalkedGroundCm = 22.0f;
 
 	/** Every solid thing of the islands, in the order of `FCataclysmIslandPlan::Things`. No world is asked. */
 	static TArray<FCataclysmIslandSolid> SolidsOf(const FCataclysmFloorPlan& Plan);
+
+	/**
+	 * The horns of the iron roads: at a corner where the lava goes on behind them, as the camera looks, so that none of them
+	 * stands before ground that is walked on. No world is asked.
+	 */
+	static TArray<FCataclysmIslandHorn> HornsOf(const FCataclysmFloorPlan& Plan);
 
 	/** How many pieces of a kind stand. */
 	int32 PieceCount(ECataclysmIslandPiece Piece) const { return PiecesOfKind(static_cast<int32>(Piece)); }

@@ -22,15 +22,45 @@ namespace CataclysmIslandGround
 
 	const FIntPoint Steps[4] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)};
 
+	/** So many cells of lava lie behind a horn, as the camera looks. */
+	constexpr int32 ClearBehindAHorn = 2;
+
+	/** Where a horn's foot stands: past the road's beam, and before the road's corner. */
+	constexpr double HornOutCm = 32.0;
+	constexpr double HornFromTheCornerCm = 70.0;
+
+	/** WHICH WAY A SIDE'S PIECE IS TURNED: its models have their outer side at -Y, and then run on toward +X. */
+	double TurnedOut(const FIntPoint& Out)
+	{
+		return FMath::RadiansToDegrees(FMath::Atan2(static_cast<double>(Out.X), -static_cast<double>(Out.Y)));
+	}
+
+	/** Every cell of the roads of iron. */
+	TSet<FIntPoint> IronCellsOf(const FCataclysmIslandPlan& Islands)
+	{
+		TSet<FIntPoint> Iron;
+		for (const FCataclysmIslandRoad& Road : Islands.Roads)
+		{
+			for (int32 Y = Road.Cells.Min.Y; Road.bIron && Y < Road.Cells.Max.Y; ++Y)
+			{
+				for (int32 X = Road.Cells.Min.X; X < Road.Cells.Max.X; ++X)
+				{
+					Iron.Add(FIntPoint(X, Y));
+				}
+			}
+		}
+		return Iron;
+	}
+
 	/** How high a thing is. WHAT IS HIGH STANDS ONLY WHERE NO WALKED GROUND LIES STRAIGHT BEHIND IT: the plan sees to that. */
 	float HighOf(ECataclysmIslandCell Kind)
 	{
 		switch (Kind)
 		{
-		case ECataclysmIslandCell::Furnace: return 480.0f;
-		case ECataclysmIslandCell::Cage: return 270.0f;
-		case ECataclysmIslandCell::House: return 300.0f;
-		case ECataclysmIslandCell::Crag: return 420.0f;
+		case ECataclysmIslandCell::Furnace: return 470.0f;
+		case ECataclysmIslandCell::Cage: return 250.0f;
+		case ECataclysmIslandCell::House: return 287.0f;
+		case ECataclysmIslandCell::Crag: return 407.0f;
 		case ECataclysmIslandCell::Anvil: return 80.0f;
 		case ECataclysmIslandCell::Rubble: return 65.0f;
 		default: return ACataclysmOpenGround::LowCm;
@@ -50,16 +80,17 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 		{1, 2, false, 0.10f},	 // Pile: 48
 		{1, 1, false, 0.03f},	 // Lava: 12
 		{6, 3, false, 0.06f},	 // Block
-		{1, 30, true, 0.13f},	 // Furnace: 10,800, in three parts
-		{2, 4, true, 0.10f},	 // CageBar: 192
-		{1, 5, true, 0.12f},	 // CagePlate: 300
-		{1, 12, true, 0.08f},	 // Anvil: 1,728
-		{3, 5, true, 0.16f},	 // Spike: 300
-		{4, 10, true, 0.34f},	 // Wall: 1,200
-		{1, 14, true, 0.38f},	 // Well: 2,352
-		{1, 12, true, 0.30f},	 // Cart: 1,728
-		{4, 14, true, 0.12f},	 // Crag: 2,352, of broken rock
-		{4, 8, true, 0.15f},	 // Rubble: 768
+		{1, 1, true, 0.13f},	 // Furnace
+		{4, 1, true, 0.10f},	 // Cage
+		{1, 1, true, 0.08f},	 // Anvil
+		{2, 1, true, 0.16f},	 // Spikes
+		{2, 1, true, 0.10f},	 // Horn
+		{3, 1, true, 0.34f},	 // House
+		{1, 1, true, 0.38f},	 // Well
+		{1, 1, true, 0.30f},	 // Cart
+		{2, 1, true, 0.10f},	 // Tree
+		{3, 1, true, 0.12f},	 // Crag
+		{2, 1, true, 0.15f},	 // Heap
 		{3, 4, false, 0.15f},	 // Clod: a block, small and on the ground
 	};
 	static_assert(UE_ARRAY_COUNT(Pieces) == static_cast<int32>(ECataclysmIslandPiece::Count),
@@ -75,27 +106,6 @@ FVector ACataclysmIslandGround::Shaped(int32 Kind, int32 Form, const FVector& At
 	const double Up = At.Z + 0.5;
 	switch (static_cast<ECataclysmIslandPiece>(Kind))
 	{
-	case ECataclysmIslandPiece::Crag:
-		return FVector(At.X * (1.0 - 0.75 * Up) + 0.12 * Up * Rough, At.Y * (1.0 - 0.75 * Up) + 0.1 * Fine,
-					   At.Z * (1.0 + 0.1 * Rough));
-	case ECataclysmIslandPiece::Spike:
-		return FVector(At.X * (1.0 - 0.9 * Up), At.Y * (1.0 - 0.9 * Up), At.Z);
-	case ECataclysmIslandPiece::Well:
-	{
-		// THE SQUARE DRAWN IN TO A CIRCLE.
-		const double Square = FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
-		const double Round = FMath::Max(FMath::Sqrt(At.X * At.X + At.Y * At.Y), UE_DOUBLE_SMALL_NUMBER);
-		return FVector(At.X * Square / Round, At.Y * Square / Round, At.Z);
-	}
-	case ECataclysmIslandPiece::Furnace:
-		return FVector(At.X * (1.0 - 0.25 * Up), At.Y * (1.0 - 0.25 * Up), At.Z) * (1.0 + 0.05 * Fine);
-	case ECataclysmIslandPiece::Anvil:
-		// NARROW IN THE MIDDLE.
-		return FVector(At.X, At.Y * (At.Z < 0.1 && At.Z > -0.4 ? 0.5 : 1.0), At.Z);
-	case ECataclysmIslandPiece::Wall:
-		// ITS TOP IS BROKEN OFF.
-		return FVector(At.X, At.Y, At.Z - Up * 0.55 * FMath::Clamp(0.5 + 1.4 * Rough, 0.0, 1.0));
-	case ECataclysmIslandPiece::Rubble:
 	case ECataclysmIslandPiece::Clod:
 		return At * (0.85 + 0.45 * Rough + 0.15 * Fine) * FVector(1.0, 1.0, 1.0 - 0.1 * Up);
 	default:
@@ -123,6 +133,17 @@ UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
 		break;
 	case ECataclysmIslandPiece::Block:
 	case ECataclysmIslandPiece::Clod: Name = FString::Printf(TEXT("SM_Lava_block_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Furnace: Name = TEXT("SM_Lava_furnace"); break;
+	case ECataclysmIslandPiece::Cage: Name = Form == TornCage ? TEXT("SM_Lava_cage_low") : FString::Printf(TEXT("SM_Lava_cage_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Anvil: Name = TEXT("SM_Lava_anvil"); break;
+	case ECataclysmIslandPiece::Spikes: Name = FString::Printf(TEXT("SM_Lava_spikes_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Horn: Name = FString::Printf(TEXT("SM_Lava_horn_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::House: Name = Form == LowHouse ? TEXT("SM_Lava_house_low") : FString::Printf(TEXT("SM_Lava_house_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Well: Name = TEXT("SM_Lava_well"); break;
+	case ECataclysmIslandPiece::Cart: Name = TEXT("SM_Lava_cart"); break;
+	case ECataclysmIslandPiece::Tree: Name = FString::Printf(TEXT("SM_Lava_tree_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Crag: Name = FString::Printf(TEXT("SM_Lava_crag_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Heap: Name = FString::Printf(TEXT("SM_Lava_heap_%d"), Form + 1); break;
 	default: return nullptr;
 	}
 	return LoadObject<UStaticMesh>(nullptr, *AssetPath(Name));
@@ -156,7 +177,7 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::RoadStone: return BrokenRock(0.24f, 1.0f, 0.0f);
 	case ECataclysmIslandPiece::Clod: return BrokenRock(0.30f, 0.35f, 0.0f);
 	case ECataclysmIslandPiece::Block: return BrokenRock(0.16f, 0.8f, 1.0f);
-	case ECataclysmIslandPiece::Crag: return BrokenRock(0.55f, 2.0f, 1.0f);
+	// THE LARGE THINGS wear what they were imported with.
 	default: return nullptr;
 	}
 }
@@ -225,6 +246,56 @@ TArray<FCataclysmIslandSolid> ACataclysmIslandGround::SolidsOf(const FCataclysmF
 	return Found;
 }
 
+TArray<FCataclysmIslandHorn> ACataclysmIslandGround::HornsOf(const FCataclysmFloorPlan& Plan)
+{
+	using namespace CataclysmIslandGround;
+	TArray<FCataclysmIslandHorn> Found;
+	const TSet<FIntPoint> Iron = IronCellsOf(Plan.Islands);
+	const float Cell = FCataclysmFloorGenerator::CellSizeCm;
+	const auto IsLava = [&Plan](const FIntPoint& At)
+	{
+		const int32 Index = Plan.IndexOf(At);
+		return Index == INDEX_NONE || Plan.Islands.Cells[Index] == ECataclysmIslandCell::Lava;
+	};
+	for (int32 Index = 0; Index < Plan.Islands.Cells.Num(); ++Index)
+	{
+		const FIntPoint Here = Plan.CellAt(Index);
+		for (const FIntPoint& Step : Steps)
+		{
+			const FIntPoint Ahead(-Step.Y, Step.X);
+			const auto HasASide = [&](const FIntPoint& At)
+			{
+				const int32 Each = Plan.IndexOf(At);
+				return Each != INDEX_NONE && Plan.Islands.Cells[Each] == ECataclysmIslandCell::Road && Iron.Contains(At) && IsLava(At + Step);
+			};
+			const bool bBegins = !HasASide(Here - Ahead);
+			const bool bEnds = !HasASide(Here + Ahead);
+			// ONE CELL OF ROAD ALONE has no corner to hold.
+			if (!HasASide(Here) || bBegins == bEnds)
+			{
+				continue;
+			}
+			// THE CAMERA LOOKS ALONG +X, and a horn is almost three metres high: so far behind it must be lava.
+			bool bHidesNothing = true;
+			for (int32 Behind = 1; Behind <= ClearBehindAHorn; ++Behind)
+			{
+				bHidesNothing = bHidesNothing && IsLava(Here + Step + FIntPoint(Behind, 0));
+			}
+			if (!bHidesNothing)
+			{
+				continue;
+			}
+			FCataclysmIslandHorn Horn;
+			const FVector2D Off = FVector2D(Step) * (Cell * 0.5 + HornOutCm) + FVector2D(Ahead) * ((bEnds ? 1.0 : -1.0) * (Cell * 0.5 - HornFromTheCornerCm));
+			Horn.Foot = FromTheMiddle(Plan, Here.X + 0.5, Here.Y + 0.5) + FVector(Off, 0.0);
+			Horn.YawDegrees = static_cast<float>(TurnedOut(Step));
+			Horn.bChainBack = bEnds;
+			Found.Add(Horn);
+		}
+	}
+	return Found;
+}
+
 void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Places) const
 {
 	using namespace CataclysmIslandGround;
@@ -238,18 +309,7 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	};
 	const auto Up = [](double Cm) { return FVector(0.0, 0.0, Cm); };
 
-	// WHICH ROAD CELLS ARE OF IRON.
-	TSet<FIntPoint> Iron;
-	for (const FCataclysmIslandRoad& Road : Islands.Roads)
-	{
-		for (int32 Y = Road.Cells.Min.Y; Road.bIron && Y < Road.Cells.Max.Y; ++Y)
-		{
-			for (int32 X = Road.Cells.Min.X; X < Road.Cells.Max.X; ++X)
-			{
-				Iron.Add(FIntPoint(X, Y));
-			}
-		}
-	}
+	const TSet<FIntPoint> Iron = IronCellsOf(Islands);
 	const auto KindAt = [&Plan, &Islands](const FIntPoint& At)
 	{
 		const int32 Index = Plan.IndexOf(At);
@@ -271,8 +331,6 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		const bool bIron = IsIron(Here);
 		const FVector Whole(UnitCm);
 		const auto IsAt = [&](const FIntPoint& At, ECataclysmIslandCell Wanted) { return KindAt(At) == Wanted; };
-		// WHICH WAY A SIDE'S PIECE IS TURNED: its models have their outer side at -Y, and then run on toward `Ahead`.
-		const auto TurnedOut = [](const FIntPoint& Out) { return FMath::RadiansToDegrees(FMath::Atan2(static_cast<double>(Out.X), -static_cast<double>(Out.Y))); };
 		if (bIron)
 		{
 			Put(EPiece::Plate, Middle, Whole, 90.0 * Stream.RandRange(0, 3));
@@ -313,77 +371,93 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		}
 	}
 
-	// WHAT IS SOLID: a block that stops, and what is drawn of it.
+	// WHAT IS SOLID: a block that stops, and the model that is drawn there, in its own size. A model's front is -X, toward the camera.
+	const FVector AsItIs(UnitCm);
+	const auto Model = [&](EPiece Kind, int32 Form, const FVector& Foot, double Turned)
+	{
+		Places.PutForm(static_cast<int32>(Kind), Form, Foot, AsItIs, FPlaces::Yaw(Turned));
+	};
+	// STONES ALONG the longer side of what they fill: a long heap for every two cells, a short one for what is left.
+	const auto Fill = [&](const FVector& Foot, const FVector& Size)
+	{
+		const bool bAlongX = Size.X > Size.Y;
+		const FVector Way = bAlongX ? FVector(1.0, 0.0, 0.0) : FVector(0.0, 1.0, 0.0);
+		const int32 Cells = FMath::RoundToInt32((FMath::Max(Size.X, Size.Y) + 2.0 * InsetCm) / Cell);
+		for (int32 At = 0; At < Cells;)
+		{
+			const int32 Long = Cells - At >= 2 ? 2 : 1;
+			Model(EPiece::Heap, Long - 1, Foot + Way * ((At + Long * 0.5 - Cells * 0.5) * Cell), (bAlongX ? 90.0 : 0.0) + Stream.FRandRange(-5.0f, 5.0f));
+			At += Long;
+		}
+	};
 	for (const FCataclysmIslandSolid& Thing : SolidsOf(Plan))
 	{
 		Places.Stop(Thing);
 		const FVector& Foot = Thing.Foot;
 		const FVector& Size = Thing.Size;
-		const FVector Middle = Foot + Up(Size.Z * 0.5);
+		const bool bWide = Size.Y > 1.5f * Cell;
 		switch (Thing.Kind)
 		{
 		case ECataclysmIslandCell::Furnace:
-			// ITS BODY, its chimney at the back, and the lip of its mouth toward the player, -X.
-			Put(EPiece::Furnace, Foot + FVector(40.0, 0.0, Size.Z * 0.33), FVector(Size.X - 80.0, Size.Y, Size.Z * 0.66));
-			Put(EPiece::Furnace, Foot + FVector(Size.X * 0.2, 0.0, Size.Z * 0.5), FVector(Size.X * 0.45, Size.Y * 0.35, Size.Z));
-			Put(EPiece::Furnace, Foot + FVector(-Size.X * 0.5 + 60.0, 0.0, 45.0), FVector(120.0f, Size.Y * 0.45, 90.0f));
+			Model(EPiece::Furnace, 0, Foot, 0.0);
 			break;
 		case ECataclysmIslandCell::Cage:
 		{
-			Put(EPiece::CagePlate, Foot + Up(8.0), FVector(Size.X, Size.Y, 16.0f));
-			Put(EPiece::CagePlate, Foot + Up(Size.Z - 8.0), FVector(Size.X, Size.Y, 16.0f));
-			constexpr int32 AlongEach = 7;
-			for (int32 Bar = 0; Bar < AlongEach * 4; ++Bar)
+			// THREE IN A ROW, each another one.
+			const int32 First = Stream.RandRange(0, WholeCages - 1);
+			for (int32 Each = 0; Each < WholeCages; ++Each)
 			{
-				const double Part = (Bar % AlongEach) / static_cast<double>(AlongEach) - 0.5;
-				const int32 Side = Bar / AlongEach;
-				const double Sign = Side % 2 ? 1.0 : -1.0;
-				const FVector Off = Side < 2 ? FVector(Sign * 0.48, -Sign * Part * 0.96, 0.0) : FVector(Sign * Part * 0.96, Sign * 0.48, 0.0);
-				Put(EPiece::CageBar, Middle + FVector(Off.X * Size.X, Off.Y * Size.Y, 0.0), FVector(12.0f, 12.0f, Size.Z - 20.0f));
+				const int32 Form = Thing.bLow ? TornCage : (First + Each) % WholeCages;
+				Model(EPiece::Cage, Form, Foot + FVector(65.0 + Stream.FRandRange(-12.0f, 12.0f), (Each - 1) * 245.0, 0.0), Stream.FRandRange(-6.0f, 6.0f));
 			}
 			break;
 		}
 		case ECataclysmIslandCell::Anvil:
-			Put(EPiece::Anvil, Middle, FVector(110.0f, 200.0f, Size.Z));
+			Model(EPiece::Anvil, 0, Foot + FVector(40.0, 0.0, 0.0), 0.0);
 			break;
 		case ECataclysmIslandCell::Spikes:
-		{
-			// THEY LEAN TOWARD THE LAND THE PLAYER COMES FROM.
-			constexpr int32 Many = 10;
-			for (int32 Spike = 0; Spike < Many; ++Spike)
-			{
-				const double Along = ((Spike + 0.5) / Many - 0.5) * Size.Y;
-				Places.Put(static_cast<int32>(EPiece::Spike), Middle + FVector(Stream.FRandRange(-60.0f, 60.0f), Along, -6.0),
-						   FVector(34.0f, 34.0f, Size.Z), FRotator(Stream.FRandRange(18.0f, 30.0f), 0.0, 0.0));
-			}
+			Model(EPiece::Spikes, Stream.RandRange(0, 1), Foot, 0.0);
 			break;
-		}
 		case ECataclysmIslandCell::House:
-		{
-			// THREE WALLS: the back one, and two sides whose front ends have fallen.
-			constexpr float Thick = 45.0f;
-			Put(EPiece::Wall, Middle + FVector(Size.X * 0.5 - Thick * 0.5, 0.0, 0.0), FVector(Size.Y, Thick, Size.Z), 90.0);
-			for (const double Side : {-1.0, 1.0})
-			{
-				Put(EPiece::Wall, Foot + FVector(Size.X * 0.12, Side * (Size.Y * 0.5 - Thick * 0.5), Size.Z * 0.35),
-					FVector(Size.X * 0.76, Thick, Size.Z * 0.7));
-			}
-			Put(EPiece::Rubble, Foot + Up(20.0), FVector(Size.X * 0.6, Size.Y * 0.6, 40.0f), Stream.FRandRange(0.0f, 360.0f));
+			// THE LOW ONE has one size only, so on three cells it is drawn longer.
+			Places.PutForm(static_cast<int32>(EPiece::House), Thing.bLow ? LowHouse : Size.Y > 2.5f * Cell ? 1 : 0, Foot,
+						   AsItIs * FVector(1.0, Thing.bLow && Size.Y > 2.5f * Cell ? 1.5 : 1.0, 1.0), FPlaces::Yaw(0.0));
 			break;
-		}
 		case ECataclysmIslandCell::Well:
-			Put(EPiece::Well, Middle, FVector(210.0f, 210.0f, Size.Z));
+			Model(EPiece::Well, 0, Foot, 0.0);
 			break;
 		case ECataclysmIslandCell::Cart:
-			Put(EPiece::Cart, Middle + Up(10.0), FVector(Size.X * 0.7, Size.Y * 0.7, Size.Z - 25.0), Stream.FRandRange(-12.0f, 12.0f));
+			Model(EPiece::Cart, 0, Foot, (Size.X > Size.Y ? 90.0 : 0.0) + Stream.FRandRange(-8.0f, 8.0f));
 			break;
 		case ECataclysmIslandCell::Crag:
-			Put(EPiece::Crag, Middle, Size, Stream.FRandRange(-8.0f, 8.0f));
-			break;
-		default:
-			Put(EPiece::Rubble, Middle, Size);
+		{
+			// ON THE PLAYER'S OWN LAND dead trees stand, elsewhere mostly crags.
+			const FIntPoint Under(FMath::FloorToInt32(Foot.X / Cell + Plan.Width * 0.5), FMath::FloorToInt32(Foot.Y / Cell + Plan.Height * 0.5));
+			const int32 Index = Plan.IndexOf(Under);
+			const bool bHome = Index != INDEX_NONE && Islands.IslandOf[Index] == 0;
+			if (Thing.bLow)
+			{
+				Fill(Foot, Size);
+			}
+			else if (Stream.FRand() < (bHome ? 1.0f : 0.2f))
+			{
+				Fill(Foot, Size);
+				Model(EPiece::Tree, Stream.RandRange(0, 1), Foot + FVector(0.0, bWide ? 150.0 * (Stream.FRand() < 0.5f ? -1.0 : 1.0) : 0.0, 0.0), Stream.FRandRange(0.0f, 360.0f));
+			}
+			else
+			{
+				Model(EPiece::Crag, bWide ? LongCrag : Stream.RandRange(0, 1), Foot, Stream.FRandRange(-6.0f, 6.0f));
+			}
 			break;
 		}
+		default:
+			Fill(Foot, Size);
+			break;
+		}
+	}
+	for (const FCataclysmIslandHorn& Horn : HornsOf(Plan))
+	{
+		Model(EPiece::Horn, Horn.bChainBack ? 1 : 0, Horn.Foot, Horn.YawDegrees);
 	}
 
 	// CLODS on the ground.

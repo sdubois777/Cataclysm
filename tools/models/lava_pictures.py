@@ -1,6 +1,6 @@
 """The ground, the lava and the iron of Demonic's lava islands, in pictures that repeat without a seam, worked out in numbers, no Blender.
 
-    python tools/models/lava_pictures.py <folder> [rock] [ash] [fields] [crust] [net] [iron] [size]
+    python tools/models/lava_pictures.py <folder> [rock] [ash] [fields] [crust] [net] [iron] [wood] [size]
 
     lava_rock_*      16 x 16 m of dark rock, split into plates of one to three metres by open cracks
     lava_ash_*       5 x 5 m of ash and grit, blown into low ripples and trodden
@@ -8,6 +8,8 @@
     lava_crust_*     10 x 10 m of cooled skin on the lava, wrinkled into ropes
     lava_net         44 x 44 m: the seams in which the lava is open (red: a half at a seam's lip, one in its middle), the finer ones (green), and how bright each plate is (blue)
     lava_iron_*      5 x 5 m of forged plate, scratched and rusted, without a joint: the plates themselves are models (`lava_road.py`)
+
+    lava_wood_*      2 x 2 m of timber burnt to coal, its grain along the picture's first side
 
 `_colour.png` is meant for the eye (sRGB), `_normal.png` is Unreal's way round, `_rough_shade_height.png` is what `stone_pictures.py` makes of the same
 name. Broken faces wear that script's `stone_plain`.
@@ -23,8 +25,8 @@ from stone_pictures import blurred, grid, mix, no_longer_than, noise, pieces, ri
 
 SIZE = 2048
 #: How many centimetres a picture shows, and how many centimetres lie between its lowest and its highest place.
-LONG = {"rock": 1600.0, "crust": 1000.0, "iron": 500.0, "ash": 500.0}
-HEIGHTS = {"rock": 14.0, "crust": 12.0, "iron": 2.0, "ash": 4.0}
+LONG = {"rock": 1600.0, "crust": 1000.0, "iron": 500.0, "ash": 500.0, "wood": 200.0}
+HEIGHTS = {"rock": 14.0, "crust": 12.0, "iron": 2.0, "ash": 4.0, "wood": 2.2}
 NET_CM, FIELDS_CM = 4400.0, 6400.0
 
 
@@ -147,6 +149,27 @@ def ash(size=SIZE):
     return lift, colour, np.clip(0.93 + 0.05 * fine - 0.1 * stones, 0.3, 1)
 
 
+def wood(size=SIZE):
+    """Charred timber: split along its grain, and across it into short blocks, as coal is; brown where the bark has fallen late, grey with ash on its ridges."""
+    u, v = grid(size)
+    fine, grain = rough_noise(u, v, 40, 2871, 4), noise(u, v, 500, 500, 2872)
+    along = noise(u + 0.01 * fine, v, 5, 60, 2873) + 0.5 * noise(u, v, 11, 150, 2874)
+    bent = v + 0.012 * noise(u, v, 6, 9, 2875)
+    lane = np.abs(np.mod(bent * 22 + 0.35 * noise(u, v, 4, 22, 2876), 1) - 0.5) * 2
+    number = np.floor(np.mod(bent * 22 + 0.35 * noise(u, v, 4, 22, 2876), 22)).astype(int) % 22
+    step_of = np.random.default_rng(2877).uniform(0, 1, 22)[number]
+    across = np.abs(np.mod(u * 26 + step_of + 0.30 * noise(u, v, 30, 30, 2878), 1) - 0.5) * 2
+    burnt = step(rough_noise(u, v, 4, 2879, 3), -0.45, 0.10)
+    crack = np.maximum(step(lane, 0.80, 0.97), 0.85 * step(across, 0.84, 0.98)) * burnt
+    split = step(-along, 0.42, 0.75)
+    lift = 0.55 * along + 0.25 * fine + 0.05 * grain - 1.25 * crack - 1.0 * split * (1 - burnt) + 0.35 * burnt * (1 - lane**2)
+    colour = np.array((0.030, 0.027, 0.025)) * (1 + 0.4 * along + 0.3 * fine + 0.15 * grain)[..., None]
+    colour = mix(colour, np.array((0.070, 0.050, 0.037)) * (1 + 0.5 * along + 0.2 * fine)[..., None], 0.85 * (1 - burnt))
+    colour = mix(colour, (0.105, 0.098, 0.091), 0.55 * step(along + 0.5 * fine, 0.25, 0.8) * burnt)
+    colour = mix(colour, (0.006, 0.0055, 0.005), np.maximum(crack, split * (1 - burnt)))
+    return lift, np.clip(colour, 0.003, 1), np.clip(0.72 + 0.14 * fine - 0.18 * burnt, 0.3, 1)
+
+
 def fields(size=512):
     """What is larger than a plate: how bright the ground is, how much ash lies on it, and where it is burnt red."""
     u, v = grid(size)
@@ -160,7 +183,7 @@ def fields(size=512):
 
 def pictures(kind, size=SIZE):
     """The three pictures between 0 and 1, the first row at the bottom, the colour already as a file holds it."""
-    lift, colour, rough = {"rock": rock, "crust": crust, "iron": iron, "ash": ash}[kind](size)
+    lift, colour, rough = {"rock": rock, "crust": crust, "iron": iron, "ash": ash, "wood": wood}[kind](size)
     lift = lift.astype(np.float32)
     per_cm = size / LONG[kind]
     shade = 1.0
@@ -182,7 +205,7 @@ def main():
     if "net" in kinds:
         save(folder / "lava_net.png", net(size))
     for kind in [k for k in kinds if k in LONG]:
-        for name, picture in zip(("colour", "normal", "rough_shade_height"), pictures(kind, size // 2 if kind in ("iron", "ash") else size), strict=True):
+        for name, picture in zip(("colour", "normal", "rough_shade_height"), pictures(kind, size // 2 if kind in ("iron", "ash", "wood") else size), strict=True):
             save(folder / f"lava_{kind}_{name}.png", picture)
     print("LAVA pictures", *kinds, size)
 

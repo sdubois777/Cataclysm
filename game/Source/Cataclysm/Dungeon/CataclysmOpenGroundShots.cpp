@@ -282,6 +282,50 @@ namespace CataclysmOpenGroundShots
 		return NearestGroundTo(Plan, Wanted);
 	}
 
+	/**
+	 * Stands the nearest creature of each of two kinds in the furnace's shadow, so that a picture shows whether they are seen
+	 * there. THE SUN THROWS SHADOWS toward the camera and to the right, which is -X and +Y.
+	 */
+	void StandTwoInTheShade(UWorld* World, const ACataclysmDungeonFloor& Floor)
+	{
+		constexpr double BeforeItCm = 130.0;
+		constexpr double ApartCm = 330.0;
+		for (const FCataclysmIslandThing& Thing : Floor.GetPlan().Islands.Things)
+		{
+			if (Thing.Kind != ECataclysmIslandCell::Furnace)
+			{
+				continue;
+			}
+			const FVector Front = Floor.WorldOfCell(FIntPoint(Thing.Cells.Min.X - 1, Thing.Cells.Max.Y - 1));
+			TArray<ACataclysmEnemyCharacter*> Near;
+			for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
+			{
+				Near.Add(*Enemy);
+			}
+			Near.Sort([&Front](const ACataclysmEnemyCharacter& A, const ACataclysmEnemyCharacter& B)
+			{
+				return FVector::DistSquared2D(A.GetActorLocation(), Front) < FVector::DistSquared2D(B.GetActorLocation(), Front);
+			});
+			const UClass* First = nullptr;
+			for (ACataclysmEnemyCharacter* Enemy : Near)
+			{
+				if (Enemy->GetClass() == First)
+				{
+					continue;
+				}
+				const FVector At(Front.X + FCataclysmFloorGenerator::CellSizeCm * 0.5 - BeforeItCm, Front.Y - (First ? ApartCm : 0.0), Enemy->GetActorLocation().Z);
+				Enemy->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+				UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: %s stands in the furnace's shade"), *Enemy->GetClass()->GetName());
+				if (First)
+				{
+					break;
+				}
+				First = Enemy->GetClass();
+			}
+			return;
+		}
+	}
+
 	/** Puts the player, or a camera of its own, where the view is. */
 	void Stage(const FRun& Run, UWorld* World, const ACataclysmDungeonFloor& Floor, APlayerController& Controller)
 	{
@@ -302,6 +346,10 @@ namespace CataclysmOpenGroundShots
 				}
 			}
 			Pawn->TeleportTo(FVector(Ground.X, Ground.Y, Pawn->GetActorLocation().Z), FRotator::ZeroRotator);
+			if (Run.HasIslands() && Run.View == 2)
+			{
+				StandTwoInTheShade(World, Floor);
+			}
 			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: %s, seed %s, cell %d %d"), Run.ViewName(), *Run.Seed, Cell.X, Cell.Y);
 			return;
 		}

@@ -20,8 +20,10 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Tests/CataclysmOpenGroundFixture.h"
@@ -452,6 +454,7 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 	}
 	TSet<ECataclysmIslandOutline> Seen;
 	const ACataclysmOpenGround* Before = nullptr;
+	int32 HornsOnAll = 0;
 	for (int32 Seed = 1; Seed <= 40 && Seen.Num() < 4; ++Seed)
 	{
 		const FCataclysmFloorPlan Plan = IslandsOf(Seed);
@@ -513,7 +516,52 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 		TestEqual(TEXT("places where it reaches too far or the line is broken"), TooFarOut, 0);
 		TestEqual(TEXT("a model for every shore"), Pieces->Shores.Num(), Lines.Num());
 		TestEqual(TEXT("one plate of lava"), Pieces->PieceCount(EPiece::Lava), 1);
-		TestEqual(TEXT("the furnace's three parts"), Pieces->PieceCount(EPiece::Furnace), 3);
+		TestEqual(TEXT("one furnace"), Pieces->PieceCount(EPiece::Furnace), 1);
+		const auto Planned = [&Plan](ECataclysmIslandCell Kind)
+		{
+			int32 Many = 0;
+			for (const FCataclysmIslandThing& Thing : Plan.Islands.Things)
+			{
+				Many += Thing.Kind == Kind ? 1 : 0;
+			}
+			return Many;
+		};
+		TestEqual(TEXT("three cages for every row of them"), Pieces->PieceCount(EPiece::Cage), ACataclysmIslandGround::WholeCages * Planned(ECataclysmIslandCell::Cage));
+		TestEqual(TEXT("a model for every house"), Pieces->PieceCount(EPiece::House), Planned(ECataclysmIslandCell::House));
+		TestEqual(TEXT("a crag or a tree for every upper shore that has one"), Pieces->PieceCount(EPiece::Crag) + Pieces->PieceCount(EPiece::Tree), Planned(ECataclysmIslandCell::Crag));
+		// EVERY LARGE THING IS FINISHED: a model of its own, no slot of it empty.
+		int32 Unfinished = 0;
+		int32 Large = 0;
+		TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(Pieces);
+		for (const UInstancedStaticMeshComponent* Each : Parts)
+		{
+			// WHAT THROWS A SHADOW is large, or a rail.
+			const UStaticMesh* Shape = Each->GetStaticMesh();
+			const bool bLarge = Each->GetName().StartsWith(TEXT("Piece_")) && Each->CastShadow;
+			Large += bLarge ? 1 : 0;
+			Unfinished += bLarge && (!Shape || Shape->HasAnyFlags(RF_Transient)) ? 1 : 0;
+			for (int32 Slot = 0; bLarge && Slot < Each->GetNumMaterials(); ++Slot)
+			{
+				const UMaterialInterface* Wears = Each->GetMaterial(Slot);
+				Unfinished += !Wears || !Wears->GetPathName().StartsWith(TEXT("/Game/Models/LavaIslands/")) ? 1 : 0;
+			}
+		}
+		TestTrue(TEXT("set-up: large things were looked at"), Large > 20);
+		TestEqual(TEXT("**large things without a finished model or look**"), Unfinished, 0);
+
+		// NO HORN STANDS BEFORE WALKED GROUND, or on it.
+		const TArray<FCataclysmIslandHorn> Horns = ACataclysmIslandGround::HornsOf(Plan);
+		int32 HornsInTheWay = 0;
+		for (const FCataclysmIslandHorn& Horn : Horns)
+		{
+			for (int32 Behind = 0; Behind <= 2; ++Behind)
+			{
+				HornsInTheWay += Plan.IsFloor(Floor->CellOfWorld(Horn.Foot + FVector(Behind * FCataclysmFloorGenerator::CellSizeCm, 0.0, 0.0))) ? 1 : 0;
+			}
+		}
+		HornsOnAll += Horns.Num();
+		TestEqual(TEXT("**horns on walked ground or before it**"), HornsInTheWay, 0);
+		TestEqual(TEXT("every horn is drawn"), Pieces->PieceCount(EPiece::Horn), Horns.Num());
 
 		int32 OnWalkedGround = 0;
 		int32 HighBefore = 0;
@@ -537,6 +585,7 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 		TestEqual(TEXT("**high things with walked ground straight behind them**"), HighBefore, 0);
 	}
 	TestEqual(TEXT("set-up: all four outlines were built"), Seen.Num(), 4);
+	TestTrue(TEXT("set-up: there are horns"), HornsOnAll > 0);
 
 	TestTrue(TEXT("a field is built"), Floor->Build(Made(ECataclysmFloorLayout::WarField, 1)));
 	TestTrue(TEXT("**with a field's pieces and not the islands'**"),

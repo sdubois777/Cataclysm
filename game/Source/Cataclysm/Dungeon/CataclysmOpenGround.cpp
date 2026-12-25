@@ -279,7 +279,8 @@ void ACataclysmOpenGround::MakeTheForms(UMaterialInterface* Grey)
 			UStaticMesh* const Finer = OwnModel(Kind, Form);
 			UInstancedStaticMeshComponent* Pieces = AddPieces(FName(*FString::Printf(TEXT("Piece_%d_%d"), Kind, Form)),
 															  Finer ? Finer : MakeModel(Kind, Form, Models.Squares, Paint));
-			if (Finer)
+			// A FINISHED MODEL THAT IS TOLD NO LOOK keeps the ones it was imported with, one for each of its slots.
+			if (Finer && Finished)
 			{
 				Pieces->SetMaterial(0, Paint);
 			}

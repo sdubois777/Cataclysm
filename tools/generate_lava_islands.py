@@ -2,13 +2,14 @@
 
     python tools/models/lava_pictures.py <folder>
     blender --background --factory-startup --python tools/models/lava_road.py -- <folder>
+    blender --background --factory-startup --python tools/models/lava_things.py -- <folder>
     python tools/run_editor_python.py --allow-rendering tools/generate_lava_islands.py
 
 `CATACLYSM_LAVA_ISLANDS` names the folder that the first two filled. Everything is made again from scratch into `/Game/Models/LavaIslands`, which the
 packaged game takes in; `ACataclysmIslandGround` wears it. Broken faces wear the pictures of the dungeons' plain stone (`generate_dungeon_stone.py`).
 `CATACLYSM_LAVA_ONLY=materials` makes the materials alone, from the pictures already in the game.
 
-NOTHING GLOWS ON GROUND ONE CAN WALK ON. The lava glows in its seams, and the rock close above it; the ground, the roads and the old road have no light.
+NOTHING GLOWS ON GROUND ONE CAN WALK ON. The lava glows in its seams, and the rock close above it, and the coals inside the furnace's mouth.
 """
 from __future__ import annotations
 
@@ -26,9 +27,16 @@ HERE = "/Game/Models/LavaIslands"
 PLAIN = "/Game/Models/Dungeon/T_Dungeon_Plain_"
 KINDS = ("colour", "normal", "rough_shade_height")
 #: What is made in three pictures, and how many centimetres of the world each covers (`lava_pictures.LONG`).
-SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0}
+SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0, "wood": 200.0}
 NET_CM, FIELDS_CM = 4400.0, 6400.0
 MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("cobble", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
+#: The large things, as `lava_things.THINGS` names them. Each has a slot for every look it is made of, named `lava_<look>`.
+THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_1", "spikes_2", "horn_1", "horn_2", "house_1", "house_2", "house_low", "well", "cart", "tree_1", "tree_2",
+          "crag_1", "crag_2", "crag_3", "heap_1", "heap_2")
+#: What each look wears. The three stones are the broken rock's material, each with a brightness of its own and without a glow.
+LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock"}
+STONES = {"MI_Lava_Stone": 0.14, "MI_Lava_Wall": 0.30, "MI_Lava_Rock": 0.22}
+WOOD_BRIGHT = 0.35
 #: ON THE GROUND the sun gives about 72 of 255, as in the halls, so that enemies stand out.
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.29, 0.26
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
@@ -88,6 +96,15 @@ float3 Told = Mask.Sample(MaskSampler, UV).rgb;
 Rough = lerp(Told.r, 0.94, 0.65);
 Open = Told.g * Tone.g;
 return Colour.Sample(ColourSampler, UV).rgb * Tone.r * 2 * Tone.g * Bright;
+"""
+
+
+#: Coals inside the furnace. How hot each is, its corners say.
+COAL = """
+float Moves = Noise.Sample(NoiseSampler, Where.yz / 300 + Time * float2(0.010, 0.007)).r;
+float Hot = saturate(Tone.r * (0.6 + 0.8 * Moves));
+Glow = lerp(float3(0.10, 0.003, 0.0002), float3(1.0, 0.16, 0.010), Hot * Hot) * Fire * (0.5 + 0.7 * Moves);
+return float3(0.010, 0.008, 0.007);
 """
 
 
@@ -184,15 +201,31 @@ def materials() -> None:
     g.wire(wider, bent, "UVs")
     finish(g, made, seen, ("Rough", "Open", "Glow"), bent)
 
-    made, g = begun("Iron", True)
-    asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Bright": number(g, "Bright", IRON_BRIGHT)}
-    asked |= three(g, f"{HERE}/T_Lava_iron_", ("Colour", None, "Mask"))
-    seen = code(g, IRON, asked, THREE, outs("Rough", "Open"))
-    finish(g, made, seen, ("Rough", "Open"), g.node(unreal.MaterialExpressionTextureSample, texture=there(f"{HERE}/T_Lava_iron_normal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), shine=0.10)  # dull: the sun's reflection made one part of a road brighter than the rock
+    # DULL: the sun's reflection made one part of a road brighter than the rock.
+    for name, look, bright in (("Iron", "iron", IRON_BRIGHT), ("Wood", "wood", WOOD_BRIGHT)):
+        made, g = begun(name, True)
+        asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Bright": number(g, "Bright", bright)}
+        asked |= three(g, f"{HERE}/T_Lava_{look}_", ("Colour", None, "Mask"))
+        bent = g.node(unreal.MaterialExpressionTextureSample, texture=there(f"{HERE}/T_Lava_{look}_normal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        finish(g, made, code(g, IRON, asked, THREE, outs("Rough", "Open")), ("Rough", "Open"), bent, shine=0.10)
+
+    made, g = begun("Coal", True)
+    asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Time": g.node(unreal.MaterialExpressionTime), "Fire": number(g, "Fire", FIRE),
+             "Noise": picture(g, noise, "MASKS")}
+    finish(g, made, code(g, COAL, asked, THREE, outs("Glow")), ("Glow",))
+
+    for name, bright in STONES.items():
+        replace(f"{HERE}/{name}")
+        one = fx.create(name, HERE, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        fx.LIBRARY.set_material_instance_parent(one, there(f"{HERE}/M_Lava_Broken"))
+        fx.LIBRARY.set_material_instance_scalar_parameter_value(one, "Bright", bright)
+        if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, "Bright") - bright) > 1e-4:
+            fx.stop(f"{name}: Bright did not take {bright}")
+        fx.save(one)
 
 
 def models(folder: pathlib.Path) -> None:
-    for name in MODELS:
+    for name in MODELS + THINGS:
         ui = unreal.FbxImportUI()
         ui.import_as_skeletal = ui.import_materials = ui.import_textures = ui.import_animations = False
         ui.import_mesh, ui.automated_import_should_detect_type = True, False
@@ -202,7 +235,10 @@ def models(folder: pathlib.Path) -> None:
             ui.static_mesh_import_data.set_editor_property(key, value)
         import_file(folder / f"{name}.fbx", f"SM_Lava_{name}", ui)
         made = there(f"{HERE}/SM_Lava_{name}")
-        made.set_material(0, there(f"{HERE}/M_Lava_{'Iron' if name.startswith(('plates', 'rail')) else 'Broken'}"))
+        for slot, seen in enumerate(made.static_materials):
+            look = str(seen.imported_material_slot_name).removeprefix("lava_")
+            wears = LOOKS[look] if name in THINGS else "M_Lava_Iron" if name.startswith(("plates", "rail")) else "M_Lava_Broken"
+            made.set_material(slot, there(f"{HERE}/{wears}"))
         fx.save(made)
         size = made.get_bounding_box()
         unreal.log(f"LAVA MODEL {name}: {made.get_num_triangles(0)} triangles, from {size.min} to {size.max}")
@@ -213,7 +249,7 @@ def build() -> None:
         materials()
     else:
         folder = pathlib.Path(os.environ.get("CATACLYSM_LAVA_ISLANDS") or fx.stop("CATACLYSM_LAVA_ISLANDS does not name the folder of the pictures and models"))
-        wanted = [f"lava_{surface}_{kind}.png" for surface in SURFACES for kind in KINDS] + ["lava_net.png", "lava_fields.png"] + [f"{name}.fbx" for name in MODELS]
+        wanted = [f"lava_{surface}_{kind}.png" for surface in SURFACES for kind in KINDS] + ["lava_net.png", "lava_fields.png"] + [f"{name}.fbx" for name in MODELS + THINGS]
         missing = [name for name in wanted if not (folder / name).is_file()]
         if missing:
             fx.stop(f"not in {folder}: {', '.join(missing)}")

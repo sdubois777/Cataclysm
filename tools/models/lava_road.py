@@ -29,7 +29,7 @@ class Piece:
     """Corners, the way each looks, its place in the picture, its colour; and faces."""
 
     def __init__(self, seed, picture):
-        self.rng, self.picture = np.random.default_rng(seed), picture
+        self.rng, self.picture, self.grain = np.random.default_rng(seed), picture, False
         self.at, self.way, self.place, self.colour, self.faces, self.many = [], [], [], [], [], 0
 
     def ring(self, at, way, place, colour):
@@ -73,7 +73,7 @@ def stone(piece, edge, top, bottom, middle=(0, 0, 0), lean=(0, 0, 0), soft=1.2, 
     inner = edge - corner * soft
     lift = rng.uniform(-rough, rough, n)
     shift = rng.uniform(0, piece.picture, 2)
-    spin = rng.uniform(0, 2 * np.pi)
+    spin = 0.0 if piece.grain else rng.uniform(0, 2 * np.pi)
     tone, light = tone * rng.uniform(0.86, 1.14), 1.0
 
     def put(points, ways, places, colour):
