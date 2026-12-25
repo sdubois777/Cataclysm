@@ -266,12 +266,15 @@ namespace CataclysmSkillVisualsFile
 				if ((Latest && World.GetTimeSeconds() >= Latest->Until) || !Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get())
 					|| !StillCarries(*Enemy, Kept))
 				{
-					LatestEnds().Remove(Its);
-					End();
-					// A COPY OF THE HANDLE, AND NOTHING AFTER IT: clearing the timer destroys this function and with it `Asking`, and
-					// the engine writes to the handle it was given once more afterwards.
+					// COPIES FIRST, AND NOTHING IT HOLDS AFTER THEM: a look may clear its own timers as it ends (`ACataclysmDeathShown::End`),
+					// and clearing this one destroys this function, `End` and `Asking` with it. A packaged game overwrites what is freed and
+					// stopped here (2026-12-24); the editor does not.
+					const TFunction<void()> Ends = End;
 					FTimerHandle Mine = *Asking;
-					World.GetTimerManager().ClearTimer(Mine);
+					UWorld& Where = World;
+					LatestEnds().Remove(Its);
+					Ends();
+					Where.GetTimerManager().ClearTimer(Mine);
 				}
 			}),
 			0.2f, /*bLoop=*/true);
@@ -1070,12 +1073,13 @@ void FCataclysmSkillVisuals::BeginOnTheCommanded(const AActor& Commander, ACatac
 				}
 				return;
 			}
-			Taken.ShownAsCommandedBy.Reset();
+			// COPIES FIRST, AND NOTHING IT HOLDS AFTER THEM, as in `EndWithWhatKeepsIt`.
 			TArray<TWeakObjectPtr<UObject>> Its = Shown;
-			EndLasting(Its);
-			// A COPY OF THE HANDLE, AND NOTHING AFTER IT, as in `EndWithWhatKeepsIt`.
 			FTimerHandle Mine = *Asking;
-			World->GetTimerManager().ClearTimer(Mine);
+			UWorld* const Where = World;
+			Taken.ShownAsCommandedBy.Reset();
+			EndLasting(Its);
+			Where->GetTimerManager().ClearTimer(Mine);
 		}),
 		0.2f, /*bLoop=*/true);
 }
