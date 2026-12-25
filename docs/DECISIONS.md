@@ -2,6 +2,24 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The last six things that rules place have models: totem, bloom, sarcophagus, bone pyre, War Banner and the arch of Portal Unleashing
+
+**SAID FIRST.** Judged in Blender's pictures only. In the game nobody has seen them, and none of their movements has been watched.
+
+**The coordinating session's order, 2026-12-24**, on the looks approved in `docs/Enemy_Looks.md`. Until then the game drew a stand-in or nothing for them.
+
+- **Death's four** (`tools/models/death_placed_shapes.py`) are dry: yellow-grey bone, grey wood, black earth, grey linen, black glass, and a pale light only in
+  the totem's lantern and deep in the open bloom. No fire and no slime. **War's banner** (`banner_shapes.py`) is blue-grey cloth; the **Void's arch**
+  (`portal_shapes.py`) is of the floor's grey stone with the Void's one skin.
+- **They move by their rules' clocks** (`CataclysmPlacedThingRows.cpp`): the lantern falls; the bloom swells until its wave; the bone pyre draws together with
+  its fuse; the banner's cloth drops when it is planted and a second one unrolls when the ground was held; the arch shows an eye and then arms in
+  the last 2 seconds before its wave.
+- **Judgements:** the 12 small flags at the banner's edge stand only where there is floor. What was torn from a bloom stays on the floor. The sarcophagus's
+  bands break in no order one could foresee. There is no soot-black banner for the enemy, because only the player plants one.
+- **Not built:** the totem's light entering the weapon, linen hanging from enemies after it is dispelled, and enemies that turn glassy black.
+
+---
+
 ## 2026-12-24 — Grasping Tentacles are four arms out of one crack, and take hold only when they are out
 
 **SAID FIRST.** Nobody has seen them in the game yet, neither in a picture nor played. Their lines were judged in a plain drawing from the game's camera

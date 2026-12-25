@@ -11,7 +11,7 @@ import functools
 
 import numpy as np
 from cloth import looks
-from placed_parts import hung, limb, ragged
+from placed_parts import burst_floor, hung, limb, ragged
 from relic_shapes import Relic
 from war_parts import turn, unit
 
@@ -143,11 +143,11 @@ def pole():
             p.rope(across + (BEFORE / 2, sign * turned * 2.1 - sign * 2.1, YARD), 1.1, 5, closed=True)
         # TWO STAYS from the yard to the pole.
         p.rope([(BEFORE, sign * 64, YARD + 4), (4, sign * 30, YARD + 14), (1, sign * 5, 364)], 1.0, 5, 16)
-    # WEDGES and thrown up earth hold it.
+    # WEDGES hold it, in a hole that was broken into the floor.
     for degrees in (25, 150, 265):
         out = turn((1.0, 0, 0), (0, 0, 1), degrees)
         p.beam([out * 24 + (0, 0, -4), out * 7 + (0, 0, 30)], (9, 6), (6, 3), out, every=40)
-    p.heap(NOWHERE, (46, 42), 512, 17, 620, 6, 7, (np.zeros(2), 14))
+    burst_floor(p, 62, 512, 4, 13, 14)
     return p
 
 
@@ -161,7 +161,7 @@ def flag():
     p.beam([(0, 0, -12), (1, 1, 60), (-1, 2, 128)], (4.6, 3.6), (4.6, 3.6), (1, 0, 0), cut=0.7, every=34)
     limb(p, [(-1, 2, 126), (-1, 2, 139)], (2.2, 0.4), "iron", 6)
     p.rope([(3.0 * np.cos(a), 3.0 * np.sin(a) + 1.8, 116 + 0.5 * np.sin(2 * a)) for a in np.arange(9) / 9 * 2 * np.pi], 0.8, 5, closed=True)
-    p.heap(NOWHERE, (19, 17), 522, 7, 160, 2, 3, (np.zeros(2), 6))
+    burst_floor(p, 27, 522, 2, 6, 4)
     return p
 
 

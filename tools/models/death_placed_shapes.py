@@ -273,13 +273,16 @@ def claws(p, high):
 def stalk():
     """A stem of bone wound out of several, and its roots."""
     p = Dead(45)
-    p.trunk([(0, 0, -6), (3, 1, 16), (-2, 2, 33), (0, 0, 46)], (13, 9.5, 10, 15), 12, 6.5, 5, "bone", 0.16)
+    p.trunk([(0, 0, -6), (3, 1, 16), (-2, 2, 33), (0, 0, 46)], (13, 9.5, 11, 18), 12, 6.5, 5, None, 0.16, 0.35)
     in_bone(p)
-    # WHAT SHINES in the cup, under the skull: it is seen between the ribs only once they open.
+    # WHAT SHINES in the cup, round the skull and under it: it is seen between the ribs only once they open.
     first = len(p.faces)
-    p.turned((0, 0, 41), UP, [(0, 9), (5, 13), (10, 12.5), (15, 8), (17, 3)], "pale", 12, 0.16)
+    p.turned((0, 0, 36), UP, [(0, 12), (6, 15), (10, 14.5), (13, 9), (14, 3)], "pale", 12, 0.16)
+    corners = np.vstack(p.corners)
     for k in range(first, len(p.faces)):
-        p.colours[k][:, 3] = 0.0
+        # BRIGHTEST DEEP IN THE MIDDLE, so that its rim does not end like a lamp's.
+        out = np.linalg.norm(corners[list(p.faces[k])][:, :2], axis=1)
+        p.colours[k][:, 3] = np.interp(out, (3, 15), (0.25, 0.94))
     claws(p, 27)
     burst_floor(p, 60, 15, 3, 12)
     return p

@@ -73,7 +73,7 @@ def dark():
     """Nothing is behind the tear: a black that hardly gives the light back."""
     s = Own("dark")
     cloud = s.rough(16, 1, 4)
-    return mix((0.0020, 0.0018, 0.0026), (0.0052, 0.0044, 0.0064), step(cloud, -0.8, 0.8)), 0.04 * cloud, 0.90 + 0 * cloud, 0 * cloud
+    return mix((0.0003, 0.0003, 0.0005), (0.0012, 0.0010, 0.0016), step(cloud, -0.8, 0.8)), 0.04 * cloud, 0.90 + 0 * cloud, 0 * cloud
 
 
 SURFACES = {"stone": stone, "skin": skin, "slime": slime, "horn": horn, "dark": dark}

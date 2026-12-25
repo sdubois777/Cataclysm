@@ -4552,7 +4552,7 @@
       1,
       1
      ],
-     "triangles": 3244
+     "triangles": 3110
     },
     "cloth_rolled": {
      "at": [
@@ -4647,7 +4647,7 @@
       1,
       1
      ],
-     "triangles": 3244
+     "triangles": 3110
     },
     "cloth_planted": {
      "at": [
@@ -4724,7 +4724,7 @@
       1,
       1
      ],
-     "triangles": 3244
+     "triangles": 3110
     },
     "cloth_planted": {
      "at": [
@@ -4783,7 +4783,7 @@
       1,
       1
      ],
-     "triangles": 492
+     "triangles": 801
     },
     "flag_cloth": {
      "at": [

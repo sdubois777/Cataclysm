@@ -25,7 +25,7 @@ def bone():
     fibres, old, broad = s.rough(0.9, 1, 3, long=9), s.rough(6, 2, 5), s.rough(22, 3, 3)
     pores = step(s.n(0.7, 4) + 0.5 * s.rough(7, 5, 3), 0.75, 1.25)
     split = s.lines(64, 17, 0.07, 6, tilt=0.06)
-    colour = mix((0.105, 0.082, 0.056), (0.335, 0.290, 0.220), step(0.8 * old + 0.35 * fibres + 0.5 * broad, -0.95, 0.85))
+    colour = mix((0.100, 0.078, 0.053), (0.250, 0.216, 0.164), step(0.8 * old + 0.35 * fibres + 0.5 * broad, -0.95, 0.85))
     colour = mix(colour, (0.060, 0.042, 0.026), 0.75 * step(s.rough(9, 7, 5) - 0.3 * old, 0.25, 0.85))
     colour = mix(colour, (0.075, 0.083, 0.066), 0.35 * step(s.rough(14, 8, 3), 0.35, 0.9))
     colour = mix(colour, (0.018, 0.012, 0.008), np.maximum(split, 0.7 * pores))
@@ -73,7 +73,7 @@ def iron():
 
 
 def glass():
-    """Volcanic glass, black: struck into shells with sharp ridges between them, each with the fine rings of the blow. A little grey where it is thin."""
+    """Volcanic glass, black: struck into shells with sharp ridges between them, each with a few soft rings of the blow. A little grey where it is thin."""
     s = Grave("glass")
     high, tint = 0.0, 0.0
     for size, deep, seed in ((16.0, 1.0, 1), (6.0, 0.30, 5)):
@@ -81,16 +81,16 @@ def glass():
         way = luck * 2 * np.pi * 5
         lean = np.sin((s.u * np.round(np.cos(way) * 11) / 200 + 0.06 * s.v * np.sin(way)) * 2 * np.pi)
         shell = np.minimum(gap / (0.42 * size), 1)
-        # THE RINGS run out from one side of a shell and grow weaker.
-        rings = 0.035 * np.sin(gap * (9.0 if size > 10 else 16.0) + 9 * luck) * (1 - shell) ** 1.5
+        # THE RINGS run out from one side of a shell and grow weaker. WIDE AND SOFT: at a third of this width they were stripes in every light on it.
+        rings = 0.022 * np.sin(gap * 2.6 + 0.9 * s.rough(5, seed + 2, 3) + 9 * luck) * (1 - shell) ** 1.5
         high = high + deep * (0.55 * lean * step(gap, 0, 1.2) - 0.45 * (1 - (1 - shell) ** 2) + rings)
         tint = tint + 0.5 * luck
-    edge = 1 - step(s.lumps(16.0, 1)[0], 0.0, 0.28)
+    edge = 1 - step(s.lumps(16.0, 1)[0] + 0.10 * s.rough(3, 6, 4), 0.0, 0.17)
     colour = mix((0.0045, 0.0045, 0.0055), (0.016, 0.017, 0.019), step(tint, 0.2, 0.9))
-    colour = mix(colour, (0.085, 0.088, 0.090), 0.55 * edge)
+    colour = mix(colour, (0.042, 0.044, 0.047), 0.45 * edge * step(s.rough(11, 7, 3), -0.3, 0.6))
     dust = step(s.rough(9, 9, 5), 0.25, 0.9)
     colour = mix(colour, (0.070, 0.066, 0.060), 0.28 * dust)
-    return colour, 0.62 * high, 0.10 + 0.34 * dust + 0.10 * edge, 0 * dust
+    return colour, 0.62 * high, 0.15 + 0.32 * dust + 0.10 * edge, 0 * dust
 
 
 def earth():
