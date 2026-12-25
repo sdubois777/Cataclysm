@@ -726,6 +726,9 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 		{
 			Hung.SetUsingAbsoluteRotation(true);
 			Hung.SetWorldRotation(FRotator::ZeroRotator);
+			// AT ONCE. Its rotation was nought before too, only against the body, so the engine sees no change and leaves it turned with the body until that
+			// moves: the ring would lie askew and jump at the first step.
+			Hung.UpdateComponentToWorld();
 		}
 	};
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))

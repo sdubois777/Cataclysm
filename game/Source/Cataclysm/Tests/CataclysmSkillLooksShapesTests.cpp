@@ -4144,6 +4144,7 @@ bool FCataclysmLooksFloorKeepsDirectionTest::RunTest(const FString&)
 			{
 				Kept.Add(Visual.SkillRow);
 				TestEqual(*(TEXT("**IT KEEPS ITS DIRECTION AS THE BODY TURNS**: ") + Name), By, 0.0, 0.1);
+				TestEqual(*(TEXT("and it has that direction from the start: ") + Name), Yaws[Index], 0.0, 0.1);
 			}
 			else
 			{
