@@ -7,6 +7,8 @@
 #include "Dungeon/CataclysmOpenGround.h"
 #include "CataclysmIslandGround.generated.h"
 
+class UStaticMeshComponent;
+
 /** One solid thing of the lava islands. */
 struct FCataclysmIslandSolid : FCataclysmGroundSolid
 {
@@ -14,24 +16,24 @@ struct FCataclysmIslandSolid : FCataclysmGroundSolid
 	ECataclysmIslandCell Kind = ECataclysmIslandCell::Rubble;
 };
 
-/** What a grey piece stands for: the parts the finished islands will have, `docs/DECISIONS.md` 2026-12-25. */
+/** What a piece is. From the furnace on, all but the clods are still grey boxes: `docs/DECISIONS.md` 2026-12-25. */
 enum class ECataclysmIslandPiece : uint8
 {
+	/** Rock and ash, laid by the place in the world, so its squares are not seen. */
 	Ground,
+	/** The stones of the player's own road, on `Ground`. */
 	Cobble,
-	/** A LIGHT BORDER, 30 cm wide, on the ground along every side where it ends, as a War field has. */
-	Rim,
-	/** The rock from the ground down to the lava. */
-	Shore,
-	/** The ground of a stone road. */
+	/** The dressed blocks of a stone road. */
 	RoadStone,
-	/** One plate of an iron road, with a gap round it that the lava is seen through. */
+	/** The riveted plates on one cell of an iron road. */
 	Plate,
-	/** The beam under an iron road's plates. */
-	Beam,
+	/** The beam, the posts and the chain along the side of one cell of an iron road. */
+	Rail,
+	/** What holds an iron road up in the lava. */
+	Pile,
 	Lava,
-	/** A dark crust that lies on the lava. */
-	Crust,
+	/** Broken basalt that lies in the lava. */
+	Block,
 	Furnace,
 	/** One bar of a cage, and its floor and roof. */
 	CageBar,
@@ -58,10 +60,10 @@ public:
 	/** How far below the ground the lava lies. Nobody falls in: bodies stop at its edge. */
 	static constexpr float LavaBelowCm = 150.0f;
 
-	static constexpr float RimWideCm = 30.0f;
-
-	/** Plates on one cell of an iron road. */
-	static constexpr int32 PlatesOnACell = 4;
+	/** The forms of a rail: two whole ones, one whose second post is gone, and the last one of a road's side. */
+	static constexpr int32 WholeRails = 2;
+	static constexpr int32 TornRail = 2;
+	static constexpr int32 LastRail = 3;
 
 	/** The highest a drawn thing rises above ground that is walked on. */
 	static constexpr float MostOnWalkedGroundCm = 22.0f;
@@ -72,9 +74,24 @@ public:
 	/** How many pieces of a kind stand. */
 	int32 PieceCount(ECataclysmIslandPiece Piece) const { return PiecesOfKind(static_cast<int32>(Piece)); }
 
+	/** Where the finished models and materials lie (`tools/generate_lava_islands.py`). */
+	static FString AssetPath(const FString& Name);
+
+	/** The rock along the shores of the floor that stands, one component for each: `FCataclysmIslandShore`. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
+	TArray<TObjectPtr<UStaticMeshComponent>> Shores;
+
 protected:
 	virtual TConstArrayView<FCataclysmGroundPieceKind> Kinds() const override;
 	virtual FVector Shaped(int32 Kind, int32 Form, const FVector& At) const override;
+	virtual UStaticMesh* OwnModel(int32 Kind, int32 Form) override;
+	virtual UMaterialInterface* OwnLook(int32 Kind, int32 Form) override;
 	virtual void Place(const FCataclysmFloorPlan& Plan, FPlaces& Places) const override;
+	virtual void RaiseMore(const FCataclysmFloorPlan& Plan) override;
+	virtual int64 MoreTriangles() const override;
 	virtual const TCHAR* PlaceName() const override { return TEXT("Lava islands"); }
+
+private:
+	/** The broken rock's material, told how high the lava lies: near it the rock is black and glows. */
+	UMaterialInterface* BrokenRock(float Bright, float Tiles, float Glow);
 };

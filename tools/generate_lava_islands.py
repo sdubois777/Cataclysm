@@ -1,0 +1,233 @@
+"""The ground, the lava, the iron roads and the broken rock of Demonic's lava islands, all our own. Runs inside the editor:
+
+    python tools/models/lava_pictures.py <folder>
+    blender --background --factory-startup --python tools/models/lava_road.py -- <folder>
+    python tools/run_editor_python.py --allow-rendering tools/generate_lava_islands.py
+
+`CATACLYSM_LAVA_ISLANDS` names the folder that the first two filled. Everything is made again from scratch into `/Game/Models/LavaIslands`, which the
+packaged game takes in; `ACataclysmIslandGround` wears it. Broken faces wear the pictures of the dungeons' plain stone (`generate_dungeon_stone.py`).
+`CATACLYSM_LAVA_ONLY=materials` makes the materials alone, from the pictures already in the game.
+
+NOTHING GLOWS ON GROUND ONE CAN WALK ON. The lava glows in its seams, and the rock close above it; the ground, the roads and the old road have no light.
+"""
+from __future__ import annotations
+
+import os
+import pathlib
+import sys
+
+import unreal
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import generate_effect_materials as fx  # noqa: E402
+from generate_ground_looks import ONE, THREE, code, replace  # noqa: E402
+
+HERE = "/Game/Models/LavaIslands"
+PLAIN = "/Game/Models/Dungeon/T_Dungeon_Plain_"
+KINDS = ("colour", "normal", "rough_shade_height")
+#: What is made in three pictures, and how many centimetres of the world each covers (`lava_pictures.LONG`).
+SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0}
+NET_CM, FIELDS_CM = 4400.0, 6400.0
+MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("cobble", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
+#: ON THE GROUND the sun gives about 72 of 255, as in the halls, so that enemies stand out.
+GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.42, 0.55
+#: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
+FIRE = 1.0
+
+#: Rock under ash. How high a plate lies decides where the ash ends, as with the earth on the dungeons' floor.
+GROUND = """
+float2 At = Where.xy;
+float3 Field = Fields.Sample(FieldsSampler, At / FieldsCm).rgb;
+float3 Told = Mask.Sample(MaskSampler, At / RockCm).rgb;
+float3 Dust = AshMask.Sample(AshMaskSampler, At / AshCm).rgb;
+float Cover = smoothstep(-0.1, 0.1, 0.02 + 0.72 * Field.g + (Dust.b - 0.5) * 0.7 - Told.b);
+float2 Tilt = lerp((Normals.Sample(NormalsSampler, At / RockCm).rg * 2 - 1), (AshNormals.Sample(AshNormalsSampler, At / AshCm).rg * 2 - 1), 0.15 + 0.85 * Cover);
+Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
+Rough = lerp(Told.r, Dust.r, Cover);
+Open = lerp(Told.g, Dust.g, Cover);
+float3 Rock = Colour.Sample(ColourSampler, At / RockCm).rgb * (1 - 0.30 * Field.b * float3(-0.3, 0.5, 0.9));
+return lerp(Rock, AshColour.Sample(AshColourSampler, At / AshCm).rgb, Cover) * (0.8 + 0.4 * Field.r) * Bright;
+"""
+
+#: Plates of cooled skin, and one net of open seams between them. The whole drifts a hand's length in ten seconds; how hot a seam is comes and goes.
+LAVA = """
+float2 At = Where.xy + Time * float2(1.1, 0.7);
+float3 Net = Nets.Sample(NetsSampler, At / NetCm).rgb;
+float3 Told = Mask.Sample(MaskSampler, At / CrustCm).rgb;
+float Seam = max(Net.r, 0.86 * Net.g);
+Seam += (0.5 - Told.b) * 0.35 * smoothstep(0.05, 0.4, Seam);
+float Moves = Noise.Sample(NoiseSampler, Where.xy / 1900 + Time * float2(0.006, -0.004)).r;
+float Lip = smoothstep(0.42, 0.60, Seam), Hot = smoothstep(0.42, 0.95, Seam) * (0.45 + 0.75 * Moves);
+Glow = (lerp(float3(0.42, 0.018, 0.0008), float3(1.0, 0.17, 0.012), saturate(Hot)) * Lip + float3(0.05, 0.0022, 0.0001) * smoothstep(0.08, 0.5, Seam)) * Fire * (0.55 + 0.6 * Moves);
+float2 Tilt = (Normals.Sample(NormalsSampler, At / CrustCm).rg * 2 - 1) * (1 - Lip);
+Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
+Rough = Told.r;
+Open = Told.g;
+return Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.5 + 0.7 * Net.b) * (1 - Lip) * Bright;
+"""
+
+#: Broken stone by the place in the model. Tone holds what the models wrote on each corner: brightness, light, ash. NEAR THE LAVA it is burnt black, and its
+#: foot is lit by it; `Glow` is nothing for what stands on walked ground.
+BROKEN = """
+float2 Seen = Mask.Sample(MaskSampler, UV * Tiles).rg;
+float Above = Where.z - LavaAt;
+float Near = Shines * saturate(1 - Above / 95);
+float3 Stone = Colour.Sample(ColourSampler, UV * Tiles).rgb;
+float Ash = Tone.b * smoothstep(0.55, 0.95, N.z) * smoothstep(0.25, 0.6, Tone.b + dot(Stone, float3(2.2, 2.2, 2.2)) - 0.45);
+Rough = lerp(Seen.r, 0.95, Ash);
+Open = Seen.g * Tone.g;
+float Moves = Noise.Sample(NoiseSampler, Where.xy / 420 + Time * float2(0.008, 0.005)).r;
+float Lit = Near * Near * Near * saturate(1.3 - max(N.z, 0) * 1.5) * smoothstep(0.25, 0.75, Moves);
+Glow = lerp(float3(0.30, 0.010, 0.0004), float3(0.95, 0.10, 0.005), Lit) * Lit * Fire * (0.6 + 5 * Stone.r);
+Stone = lerp(Stone * float3(0.95, 0.90, 0.88) * Tone.r * 2, float3(0.128, 0.117, 0.106) * (0.8 + 1.4 * Stone.r), Ash);
+return Stone * Tone.g * Bright * lerp(1, 0.22, sqrt(Near));
+"""
+
+IRON = """
+float3 Told = Mask.Sample(MaskSampler, UV).rgb;
+Rough = Told.r;
+Open = Told.g * Tone.g;
+return Colour.Sample(ColourSampler, UV).rgb * Tone.r * 2 * Tone.g * Bright;
+"""
+
+
+def there(path: str):
+    return unreal.EditorAssetLibrary.load_asset(path) or fx.stop(f"{path} is not there")
+
+
+def import_file(file: pathlib.Path, name: str, options=None) -> None:
+    replace(f"{HERE}/{name}")
+    task = unreal.AssetImportTask()
+    values = {"filename": str(file), "destination_path": HERE, "destination_name": name, "automated": True, "save": False, "replace_existing": True}
+    if options:
+        values |= {"options": options, "factory": unreal.FbxFactory()}
+    for key, value in values.items():
+        task.set_editor_property(key, value)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+
+
+def pictures(folder: pathlib.Path) -> None:
+    kinds, wrap = unreal.TextureCompressionSettings, unreal.TextureAddress.TA_WRAP
+    for one in (*(f"{surface}_{kind}" for surface in SURFACES for kind in KINDS), "net", "fields"):
+        name = f"T_Lava_{one}"
+        import_file(folder / f"lava_{one}.png", name)
+        made = there(f"{HERE}/{name}")
+        squeezed = kinds.TC_NORMALMAP if one.endswith("_normal") else kinds.TC_VECTOR_DISPLACEMENTMAP if one == "fields" else kinds.TC_BC7
+        # NEVER STREAMED, for the reason `generate_dungeon_stone.py` gives.
+        for key, value in {"srgb": one.endswith("_colour"), "compression_settings": squeezed, "address_x": wrap, "address_y": wrap, "never_stream": True}.items():
+            fx.set_and_check(made, key, value)
+        fx.save(made)
+
+
+def begun(name: str, tangent: bool):
+    replace(f"{HERE}/M_Lava_{name}")
+    made = fx.create(f"M_Lava_{name}", HERE, unreal.Material, unreal.MaterialFactoryNew())
+    fx.set_and_check(made, "used_with_instanced_static_meshes", True)
+    fx.set_and_check(made, "tangent_space_normal", tangent)
+    return made, fx.Graph(made)
+
+
+def picture(g, path: str, sampler: str):
+    return g.node(unreal.MaterialExpressionTextureObject, texture=there(path), sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{sampler}"))
+
+
+def three(g, path: str, names=("Colour", "Normals", "Mask")) -> dict:
+    return {name: picture(g, path + kind, sampler) for name, kind, sampler in zip(names, KINDS, ("COLOR", "NORMAL", "LINEAR_COLOR"), strict=True) if name}
+
+
+def number(g, name: str, value: float):
+    return g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value)
+
+
+def finish(g, made, seen, more: tuple, skin=None) -> None:
+    where = {"return": "BASE_COLOR", "Skin": "NORMAL", "Rough": "ROUGHNESS", "Open": "AMBIENT_OCCLUSION", "Glow": "EMISSIVE_COLOR"}
+    for out in ("return", *more):
+        g.out((seen, out), getattr(unreal.MaterialProperty, f"MP_{where[out]}"))
+    if skin:
+        g.out(skin, unreal.MaterialProperty.MP_NORMAL)
+    g.out(g.number(0.3), unreal.MaterialProperty.MP_SPECULAR)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
+def materials() -> None:
+    kinds = {"Skin": THREE, "Rough": ONE, "Open": ONE, "Glow": THREE}
+
+    def outs(*names):
+        return tuple((name, kinds[name]) for name in names)
+
+    noise = f"{fx.TEXTURES}/T_FX_Noise"
+    made, g = begun("Ground", False)
+    asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Bright": number(g, "Bright", GROUND_BRIGHT), "Fields": picture(g, f"{HERE}/T_Lava_fields", "LINEAR_COLOR")}
+    asked |= three(g, f"{HERE}/T_Lava_rock_") | three(g, f"{HERE}/T_Lava_ash_", ("AshColour", "AshNormals", "AshMask"))
+    asked |= {"RockCm": g.number(SURFACES["rock"]), "AshCm": g.number(SURFACES["ash"]), "FieldsCm": g.number(FIELDS_CM)}
+    finish(g, made, code(g, GROUND, asked, THREE, outs("Skin", "Rough", "Open")), ("Skin", "Rough", "Open"))
+
+    made, g = begun("Lava", False)
+    asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", CRUST_BRIGHT), "Fire": number(g, "Fire", FIRE)}
+    asked |= three(g, f"{HERE}/T_Lava_crust_") | {"Nets": picture(g, f"{HERE}/T_Lava_net", "LINEAR_COLOR"), "Noise": picture(g, noise, "MASKS")}
+    asked |= {"NetCm": g.number(NET_CM), "CrustCm": g.number(SURFACES["crust"])}
+    finish(g, made, code(g, LAVA, asked, THREE, outs("Skin", "Rough", "Open", "Glow")), ("Skin", "Rough", "Open", "Glow"))
+
+    made, g = begun("Broken", True)
+    place = g.node(unreal.MaterialExpressionTextureCoordinate)
+    tiles = number(g, "Tiles", 1.0)
+    asked = {"UV": place, "Tiles": tiles, "Tone": g.node(unreal.MaterialExpressionVertexColor), "N": g.node(unreal.MaterialExpressionVertexNormalWS), "Where": g.node(unreal.MaterialExpressionWorldPosition),
+             "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", 0.5), "Shines": number(g, "Glow", 0.0), "LavaAt": number(g, "LavaAt", -150.0), "Fire": number(g, "Fire", FIRE),
+             "Noise": picture(g, noise, "MASKS")}
+    asked |= three(g, PLAIN, ("Colour", None, "Mask"))
+    seen = code(g, BROKEN, asked, THREE, outs("Rough", "Open", "Glow"))
+    bent = g.node(unreal.MaterialExpressionTextureSample, texture=there(f"{PLAIN}normal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    wider = g.node(unreal.MaterialExpressionMultiply)
+    g.wire(place, wider, "A")
+    g.wire(tiles, wider, "B")
+    g.wire(wider, bent, "UVs")
+    finish(g, made, seen, ("Rough", "Open", "Glow"), bent)
+
+    made, g = begun("Iron", True)
+    asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Bright": number(g, "Bright", IRON_BRIGHT)}
+    asked |= three(g, f"{HERE}/T_Lava_iron_", ("Colour", None, "Mask"))
+    seen = code(g, IRON, asked, THREE, outs("Rough", "Open"))
+    finish(g, made, seen, ("Rough", "Open"), g.node(unreal.MaterialExpressionTextureSample, texture=there(f"{HERE}/T_Lava_iron_normal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL))
+
+
+def models(folder: pathlib.Path) -> None:
+    for name in MODELS:
+        ui = unreal.FbxImportUI()
+        ui.import_as_skeletal = ui.import_materials = ui.import_textures = ui.import_animations = False
+        ui.import_mesh, ui.automated_import_should_detect_type = True, False
+        ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
+        for key, value in {"combine_meshes": True, "auto_generate_collision": False, "generate_lightmap_u_vs": False, "normal_import_method": unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS,
+                           "vertex_color_import_option": unreal.VertexColorImportOption.REPLACE}.items():
+            ui.static_mesh_import_data.set_editor_property(key, value)
+        import_file(folder / f"{name}.fbx", f"SM_Lava_{name}", ui)
+        made = there(f"{HERE}/SM_Lava_{name}")
+        made.set_material(0, there(f"{HERE}/M_Lava_{'Iron' if name.startswith(('plates', 'rail')) else 'Broken'}"))
+        fx.save(made)
+        size = made.get_bounding_box()
+        unreal.log(f"LAVA MODEL {name}: {made.get_num_triangles(0)} triangles, from {size.min} to {size.max}")
+
+
+def build() -> None:
+    if os.environ.get("CATACLYSM_LAVA_ONLY") == "materials":
+        materials()
+    else:
+        folder = pathlib.Path(os.environ.get("CATACLYSM_LAVA_ISLANDS") or fx.stop("CATACLYSM_LAVA_ISLANDS does not name the folder of the pictures and models"))
+        wanted = [f"lava_{surface}_{kind}.png" for surface in SURFACES for kind in KINDS] + ["lava_net.png", "lava_fields.png"] + [f"{name}.fbx" for name in MODELS]
+        missing = [name for name in wanted if not (folder / name).is_file()]
+        if missing:
+            fx.stop(f"not in {folder}: {', '.join(missing)}")
+        pictures(folder)
+        materials()
+        models(folder)
+    unreal.log("Made the lava islands' ground, lava, iron and broken rock.")
+
+
+if __name__ == "__main__":
+    try:
+        build()
+    except SystemExit:
+        raise
+    except Exception as error:  # noqa: BLE001 -- report and fail, do not hide
+        unreal.log_error(f"Building the lava islands raised {type(error).__name__}: {error}")
+        sys.exit(1)

@@ -14,6 +14,7 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmIslandGround.h"
+#include "Dungeon/CataclysmIslandShore.h"
 #include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -428,8 +429,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsPiecesTest,
 
 /**
  * A floor actor built as islands of each outline, then as a field and as Halls. The islands' actor is there for the islands,
- * the same one; the field takes its place with its own; the Halls have none. A rim lies along every side where walked ground
- * ends at the lava, plates on every cell of an iron road, one plate of lava under all of it. No solid thing stands on a
+ * the same one; the field takes its place with its own; the Halls have none. Plates lie on every cell of an iron road, a rail
+ * along each of its sides over the lava, one plate of lava under all of it. THE DRAWN ROCK NEVER ENDS BEFORE THE WALKED GROUND:
+ * a closed line runs past every open side of it, over the lava, and never further out than it may. No solid thing stands on a
  * walked cell, and none with walked ground straight behind it is high. Prints "ISLAND PIECES".
  */
 bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
@@ -485,9 +487,28 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			IronCells += Road.bIron ? CellsOfKind(Plan, Road.Cells, ECataclysmIslandCell::Road) : 0;
 		}
 		TestTrue(TEXT("set-up: there are open sides"), OpenSides > 200);
-		TestEqual(TEXT("**a rim along every side where walked ground ends at the lava**"), Pieces->PieceCount(EPiece::Rim), OpenSides);
-		TestEqual(TEXT("**plates on every cell of an iron road**"), Pieces->PieceCount(EPiece::Plate),
-				  IronCells * ACataclysmIslandGround::PlatesOnACell);
+		TestEqual(TEXT("**plates on every cell of an iron road**"), Pieces->PieceCount(EPiece::Plate), IronCells);
+		int32 Sides = Pieces->PieceCount(EPiece::Rail);
+		int32 InTheAir = 0;
+		int32 TooFarOut = 0;
+		const TArray<TArray<FCataclysmShorePoint>> Lines = FCataclysmIslandShore::LinesOf(Plan);
+		for (const TArray<FCataclysmShorePoint>& Line : Lines)
+		{
+			const int32 Many = Line.Num();
+			for (int32 At = 0; At < Many; ++At)
+			{
+				const FCataclysmShorePoint& Point = Line[At];
+				Sides += At % 16 == 0 && !Point.bUnderIron ? 1 : 0;
+				InTheAir += !Point.bUnderIron && Plan.IsFloor(Floor->CellOfWorld(FVector(Point.Brink, 0.0))) ? 1 : 0;
+				TooFarOut += FVector2D::Distance(Point.Brink, Point.Ground) > FCataclysmIslandShore::MostPastTheGroundCm ? 1 : 0;
+				TooFarOut += FVector2D::Distance(Point.Ground, Line[(At + 1) % Many].Ground) > FCataclysmIslandShore::StepCm + 1.0 ? 1 : 0;
+			}
+		}
+		// SOLID THINGS AT AN UPPER SHORE have open sides too, and no walked cell there.
+		TestTrue(TEXT("**a shore or a rail along every side where walked ground ends at the lava**"), Sides >= OpenSides);
+		TestEqual(TEXT("**places where the drawn rock ends before the walked ground**"), InTheAir, 0);
+		TestEqual(TEXT("places where it reaches too far or the line is broken"), TooFarOut, 0);
+		TestEqual(TEXT("a model for every shore"), Pieces->Shores.Num(), Lines.Num());
 		TestEqual(TEXT("one plate of lava"), Pieces->PieceCount(EPiece::Lava), 1);
 		TestEqual(TEXT("the furnace's three parts"), Pieces->PieceCount(EPiece::Furnace), 3);
 
@@ -505,9 +526,9 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			HighBefore +=
 				Solid.Size.Z > ACataclysmOpenGround::LowCm + 1.0f && Plan.IsFloor(Floor->CellOfWorld(Behind)) ? 1 : 0;
 		}
-		AddInfo(FString::Printf(TEXT("ISLAND PIECES: seed %d, %s: %d of the edge, %d solid, %lld triangles, %d of the rim"), Seed,
+		AddInfo(FString::Printf(TEXT("ISLAND PIECES: seed %d, %s: %d of the edge, %d solid, %lld triangles, %d shores"), Seed,
 								CataclysmIslandOutlineName(Plan.Islands.Outline), Pieces->Edge->GetInstanceCount(), Solids.Num(),
-								Pieces->TriangleCount(), OpenSides));
+								Pieces->TriangleCount(), Lines.Num()));
 		TestTrue(TEXT("set-up: solid things stand"), Solids.Num() > 15);
 		TestEqual(TEXT("**corners of solid things on walked ground**"), OnWalkedGround, 0);
 		TestEqual(TEXT("**high things with walked ground straight behind them**"), HighBefore, 0);

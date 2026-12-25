@@ -51,7 +51,7 @@ namespace CataclysmOpenGroundShots
 	/** The last view of each is `above`. */
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
-	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("above")};
+	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("above")};
 	/** A creature this near a gun pit's middle is in the picture of the pit. */
 	constexpr double NearAPitCm = 1200.0;
 	/** A creature this near the player would stand in or over them. */
@@ -222,7 +222,8 @@ namespace CataclysmOpenGroundShots
 		return NearestGroundTo(Plan, Wanted);
 	}
 
-	/** The walkable cell of the islands that shows the view best: on a road, at a short cut's shore, or before the furnace. */
+	/** The walkable cell of the islands that shows the view best: on a road, at a short cut's shore, before the furnace, or
+	 *  where the player's own road ends. */
 	FIntPoint IslandCellFor(const FCataclysmFloorPlan& Plan, int32 View)
 	{
 		const FCataclysmIslandPlan& Islands = Plan.Islands;
@@ -245,6 +246,17 @@ namespace CataclysmOpenGroundShots
 				if (Thing.Kind == ECataclysmIslandCell::Furnace)
 				{
 					Wanted = FIntPoint(Thing.Cells.Min.X - 2, Thing.Cells.Min.Y + 1);
+				}
+			}
+		}
+		else if (View == 3)
+		{
+			for (int32 Index = 0; Index < Islands.Cells.Num(); ++Index)
+			{
+				const FIntPoint At = Plan.CellAt(Index);
+				if (Islands.Cells[Index] == ECataclysmIslandCell::Cobble && At.X >= Wanted.X)
+				{
+					Wanted = At;
 				}
 			}
 		}

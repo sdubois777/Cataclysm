@@ -13,6 +13,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
 struct FCataclysmFloorPlan;
+struct FMeshDescription;
 
 /** One solid thing on such a floor: a turned box that stops bodies and shots. */
 struct FCataclysmGroundSolid
@@ -57,7 +58,8 @@ struct FCataclysmGroundPieceKind
  * that component works without knowing such a floor.
  *
  * GREY, AND WITH AS MANY PIECES AND TRIANGLES AS THE FINISHED PLACE IS EXPECTED TO HAVE, so its frame times say what the
- * finished one will cost. The shapes are boxes made here in code.
+ * finished one will cost. The shapes are boxes made here in code. A place that has its own look says so piece by piece
+ * (`OwnModel`, `OwnLook`), and what it says nothing of stays grey.
  *
  * EVERY COMPONENT IS FIXED IN PLACE (`PiecesMobility`), which is one word to change.
  */
@@ -84,6 +86,12 @@ public:
 
 	/** The profile of the edge, the one the game's pits have: it stops bodies, and a shot passes it. */
 	static const FName EdgeProfile;
+
+	/** The one material slot of a model made in code. */
+	static const FName MaterialSlot;
+
+	/** A model out of corners and triangles made in code, for as long as `Owner` lives. No collision. Null when it fails. */
+	static UStaticMesh* BuildModel(UObject* Owner, const FMeshDescription& Shape, UMaterialInterface* Material);
 
 	/**
 	 * The pieces' actor for `Floor`: `Standing` emptied, when the last floor was a place of the same kind, so the models
@@ -133,6 +141,9 @@ protected:
 		/** One piece of a kind, in a form drawn by chance. */
 		void Put(int32 Kind, const FVector& Middle, const FVector& Size, const FRotator& Turn);
 
+		/** One piece of a kind in the form named. */
+		void PutForm(int32 Kind, int32 Form, const FVector& Middle, const FVector& Size, const FRotator& Turn);
+
 		/** An unseen block that stops bodies and shots. */
 		void Stop(const FCataclysmGroundSolid& Solid);
 
@@ -151,6 +162,18 @@ protected:
 
 	/** A model's points are moved by this: 0 for a plain box. `At` is a point of the unit cube, -0.5 to 0.5. */
 	virtual FVector Shaped(int32 Kind, int32 Form, const FVector& At) const { return At; }
+
+	/** The finished model of a piece, 100 cm to a scale of one, or null for the box shaped by `Shaped`. */
+	virtual UStaticMesh* OwnModel(int32 Kind, int32 Form) { return nullptr; }
+
+	/** The finished material of a piece, or null for its grey. */
+	virtual UMaterialInterface* OwnLook(int32 Kind, int32 Form) { return nullptr; }
+
+	/** Called when the pieces stand: what a place draws beside them, made for this one floor. */
+	virtual void RaiseMore(const FCataclysmFloorPlan& Plan) {}
+
+	/** Triangles of what `RaiseMore` made. */
+	virtual int64 MoreTriangles() const { return 0; }
 
 	/** Says where every solid block and every drawn piece stands. */
 	virtual void Place(const FCataclysmFloorPlan& Plan, FPlaces& Places) const PURE_VIRTUAL(ACataclysmOpenGround::Place, );

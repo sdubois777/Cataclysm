@@ -2,7 +2,12 @@
 
 #include "Dungeon/CataclysmIslandGround.h"
 
+#include "Cataclysm.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmIslandShore.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace CataclysmIslandGround
 {
@@ -35,18 +40,16 @@ namespace CataclysmIslandGround
 
 TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 {
-	// THE GREYS SAY WHAT ONE CAN WALK ON: the lava is the darkest, the rim and an iron road are lighter than the ground.
-	// NOTHING GLOWS, and nothing on the ground will when it has its look.
+	// WHAT HAS NO MODEL OF ITS OWN is a box with this many squares, and grey where it has no material of its own either.
 	static const FCataclysmGroundPieceKind Pieces[] = {
-		{12, 11, false, 0.20f},	 // Ground: 1,452 triangles
-		{4, 10, false, 0.30f},	 // Cobble: 1,200
-		{3, 3, false, 0.50f},	 // Rim: 108
-		{6, 7, false, 0.09f},	 // Shore: 588
-		{3, 9, false, 0.26f},	 // RoadStone: 972
-		{4, 3, true, 0.42f},	 // Plate: 108
-		{2, 3, false, 0.10f},	 // Beam: 108
+		{1, 1, false, 0.20f},	 // Ground: 12 triangles
+		{3, 10, false, 0.30f},	 // Cobble
+		{3, 9, false, 0.26f},	 // RoadStone
+		{4, 3, false, 0.42f},	 // Plate
+		{4, 3, true, 0.42f},	 // Rail
+		{1, 2, false, 0.10f},	 // Pile: 48
 		{1, 1, false, 0.03f},	 // Lava: 12
-		{4, 5, false, 0.06f},	 // Crust: 300
+		{6, 3, false, 0.06f},	 // Block
 		{1, 30, true, 0.13f},	 // Furnace: 10,800, in three parts
 		{2, 4, true, 0.10f},	 // CageBar: 192
 		{1, 5, true, 0.12f},	 // CagePlate: 300
@@ -55,9 +58,9 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 		{4, 10, true, 0.34f},	 // Wall: 1,200
 		{1, 14, true, 0.38f},	 // Well: 2,352
 		{1, 12, true, 0.30f},	 // Cart: 1,728
-		{4, 14, true, 0.12f},	 // Crag: 2,352
+		{4, 14, true, 0.12f},	 // Crag: 2,352, of broken rock
 		{4, 8, true, 0.15f},	 // Rubble: 768
-		{6, 4, false, 0.15f},	 // Clod: 192
+		{3, 4, false, 0.15f},	 // Clod: a block, small and on the ground
 	};
 	static_assert(UE_ARRAY_COUNT(Pieces) == static_cast<int32>(ECataclysmIslandPiece::Count),
 				  "every kind of piece needs its models");
@@ -72,22 +75,17 @@ FVector ACataclysmIslandGround::Shaped(int32 Kind, int32 Form, const FVector& At
 	const double Up = At.Z + 0.5;
 	switch (static_cast<ECataclysmIslandPiece>(Kind))
 	{
-	case ECataclysmIslandPiece::Shore:
-		// ITS OPEN SIDE, +Y, IS ROUGH AND LEANS OUT TOWARD THE LAVA; its top is level and its ends meet the next.
-		return FVector(At.X, At.Y + (At.Y > 0.0 ? (1.0 - Up) * (0.9 + 0.8 * Rough) + 0.1 * Fine * (1.0 - Up) : 0.0), At.Z);
 	case ECataclysmIslandPiece::Crag:
 		return FVector(At.X * (1.0 - 0.75 * Up) + 0.12 * Up * Rough, At.Y * (1.0 - 0.75 * Up) + 0.1 * Fine,
 					   At.Z * (1.0 + 0.1 * Rough));
 	case ECataclysmIslandPiece::Spike:
 		return FVector(At.X * (1.0 - 0.9 * Up), At.Y * (1.0 - 0.9 * Up), At.Z);
 	case ECataclysmIslandPiece::Well:
-	case ECataclysmIslandPiece::Crust:
 	{
-		// THE SQUARE DRAWN IN TO A CIRCLE, and a crust's rim broken.
+		// THE SQUARE DRAWN IN TO A CIRCLE.
 		const double Square = FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
 		const double Round = FMath::Max(FMath::Sqrt(At.X * At.X + At.Y * At.Y), UE_DOUBLE_SMALL_NUMBER);
-		const double In = Square / Round * (static_cast<ECataclysmIslandPiece>(Kind) == ECataclysmIslandPiece::Crust ? 0.85 + 0.6 * Rough : 1.0);
-		return FVector(At.X * In, At.Y * In, At.Z);
+		return FVector(At.X * Square / Round, At.Y * Square / Round, At.Z);
 	}
 	case ECataclysmIslandPiece::Furnace:
 		return FVector(At.X * (1.0 - 0.25 * Up), At.Y * (1.0 - 0.25 * Up), At.Z) * (1.0 + 0.05 * Fine);
@@ -103,6 +101,108 @@ FVector ACataclysmIslandGround::Shaped(int32 Kind, int32 Form, const FVector& At
 	default:
 		return At;
 	}
+}
+
+FString ACataclysmIslandGround::AssetPath(const FString& Name)
+{
+	return FString::Printf(TEXT("/Game/Models/LavaIslands/%s.%s"), *Name, *Name);
+}
+
+UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
+{
+	FString Name;
+	switch (static_cast<ECataclysmIslandPiece>(Kind))
+	{
+	case ECataclysmIslandPiece::Cobble: Name = FString::Printf(TEXT("SM_Lava_cobble_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::RoadStone: Name = FString::Printf(TEXT("SM_Lava_slabs_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Plate: Name = FString::Printf(TEXT("SM_Lava_plates_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Rail:
+		Name = Form == LastRail ? TEXT("SM_Lava_rail_end")
+			: Form == TornRail	? TEXT("SM_Lava_rail_torn")
+								: FString::Printf(TEXT("SM_Lava_rail_%d"), Form + 1);
+		break;
+	case ECataclysmIslandPiece::Block:
+	case ECataclysmIslandPiece::Clod: Name = FString::Printf(TEXT("SM_Lava_block_%d"), Form + 1); break;
+	default: return nullptr;
+	}
+	return LoadObject<UStaticMesh>(nullptr, *AssetPath(Name));
+}
+
+UMaterialInterface* ACataclysmIslandGround::BrokenRock(float Bright, float Tiles, float Glow)
+{
+	UMaterialInterface* Rock = LoadObject<UMaterialInterface>(nullptr, *AssetPath(TEXT("M_Lava_Broken")));
+	UMaterialInstanceDynamic* Own = Rock ? UMaterialInstanceDynamic::Create(Rock, this) : nullptr;
+	if (Own)
+	{
+		Own->SetScalarParameterValue(TEXT("Bright"), Bright);
+		Own->SetScalarParameterValue(TEXT("Tiles"), Tiles);
+		Own->SetScalarParameterValue(TEXT("Glow"), Glow);
+		Own->SetScalarParameterValue(TEXT("LavaAt"), static_cast<float>(GetActorLocation().Z) - LavaBelowCm);
+	}
+	return Own;
+}
+
+UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
+{
+	const auto Look = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *AssetPath(Name)); };
+	switch (static_cast<ECataclysmIslandPiece>(Kind))
+	{
+	case ECataclysmIslandPiece::Ground: return Look(TEXT("M_Lava_Ground"));
+	case ECataclysmIslandPiece::Lava: return Look(TEXT("M_Lava_Lava"));
+	case ECataclysmIslandPiece::Plate:
+	case ECataclysmIslandPiece::Rail:
+	case ECataclysmIslandPiece::Pile: return Look(TEXT("M_Lava_Iron"));
+	case ECataclysmIslandPiece::Cobble: return BrokenRock(1.15f, 1.0f, 0.0f);
+	case ECataclysmIslandPiece::RoadStone: return BrokenRock(0.80f, 1.0f, 0.0f);
+	case ECataclysmIslandPiece::Clod: return BrokenRock(0.80f, 0.35f, 0.0f);
+	case ECataclysmIslandPiece::Block: return BrokenRock(0.30f, 0.8f, 1.0f);
+	case ECataclysmIslandPiece::Crag: return BrokenRock(0.55f, 2.0f, 1.0f);
+	default: return nullptr;
+	}
+}
+
+void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
+{
+	const double Began = FPlatformTime::Seconds();
+	for (UStaticMeshComponent* Shore : Shores)
+	{
+		if (Shore)
+		{
+			Shore->DestroyComponent();
+		}
+	}
+	Shores.Reset();
+	UMaterialInterface* const Rock = BrokenRock(0.85f, 1.0f, 1.0f);
+	const TArray<TArray<FCataclysmShorePoint>> Lines = FCataclysmIslandShore::LinesOf(Plan);
+	for (int32 Which = 0; Which < Lines.Num(); ++Which)
+	{
+		UStaticMesh* Model = FCataclysmIslandShore::MakeModel(this, Lines[Which], LavaBelowCm, Plan.Seed + Which, Rock);
+		if (!Model)
+		{
+			continue;
+		}
+		UStaticMeshComponent* Shore = NewObject<UStaticMeshComponent>(this);
+		Shore->SetMobility(PiecesMobility);
+		Shore->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Shore->SetCanEverAffectNavigation(false);
+		Shore->SetStaticMesh(Model);
+		Shore->SetupAttachment(GetRootComponent());
+		AddInstanceComponent(Shore);
+		Shore->RegisterComponent();
+		Shores.Add(Shore);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d shores of %lld triangles made in %.0f ms"), PlaceName(), Shores.Num(), MoreTriangles(),
+		   (FPlatformTime::Seconds() - Began) * 1000.0);
+}
+
+int64 ACataclysmIslandGround::MoreTriangles() const
+{
+	int64 Triangles = 0;
+	for (const UStaticMeshComponent* Shore : Shores)
+	{
+		Triangles += Shore && Shore->GetStaticMesh() ? Shore->GetStaticMesh()->GetNumTriangles(0) : 0;
+	}
+	return Triangles;
 }
 
 TArray<FCataclysmIslandSolid> ACataclysmIslandGround::SolidsOf(const FCataclysmFloorPlan& Plan)
@@ -168,49 +268,47 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		}
 		const FVector Middle = FromTheMiddle(Plan, Here.X + 0.5, Here.Y + 0.5);
 		const bool bIron = IsIron(Here);
+		const FVector Whole(UnitCm);
+		const auto IsAt = [&](const FIntPoint& At, ECataclysmIslandCell Wanted) { return KindAt(At) == Wanted; };
+		// WHICH WAY A SIDE'S PIECE IS TURNED: its models have their outer side at -Y, and then run on toward `Ahead`.
+		const auto TurnedOut = [](const FIntPoint& Out) { return FMath::RadiansToDegrees(FMath::Atan2(static_cast<double>(Out.X), -static_cast<double>(Out.Y))); };
 		if (bIron)
 		{
-			// FOUR PLATES WITH GAPS BETWEEN THEM on two beams.
-			const float Side = Cell * 0.5f;
-			for (int32 Plate = 0; Plate < PlatesOnACell; ++Plate)
+			Put(EPiece::Plate, Middle, Whole, 90.0 * Stream.RandRange(0, 3));
+			for (const FIntPoint& Step : Steps)
 			{
-				const FVector Off((Plate % 2 ? 0.5 : -0.5) * Side, (Plate / 2 ? 0.5 : -0.5) * Side, -6.0);
-				Put(EPiece::Plate, Middle + Off, FVector(Side - 14.0f, Side - 14.0f, 14.0f), Stream.FRandRange(-1.0f, 1.0f));
+				if (!IsAt(Here + Step, ECataclysmIslandCell::Lava))
+				{
+					continue;
+				}
+				const FIntPoint Ahead(-Step.Y, Step.X);
+				const bool bGoesOn = IsIron(Here + Ahead) && IsAt(Here + Ahead + Step, ECataclysmIslandCell::Lava);
+				const int32 Form = !bGoesOn ? LastRail : Stream.FRand() < 0.12f ? TornRail : Stream.RandRange(0, WholeRails - 1);
+				const FVector Side = Middle + FVector(Step.X, Step.Y, 0.0) * (Cell * 0.5);
+				Places.PutForm(static_cast<int32>(EPiece::Rail), Form, Side, Whole, FPlaces::Yaw(TurnedOut(Step)));
+				if ((Here.X + Here.Y) % 2 == 0)
+				{
+					Put(EPiece::Pile, Side - FVector(Step.X, Step.Y, 0.0) * 45.0 + Up(-LavaBelowCm * 0.5 - 20.0), FVector(46.0f, 46.0f, LavaBelowCm), 45.0);
+				}
 			}
-			for (const double Off : {-120.0, 120.0})
-			{
-				Put(EPiece::Beam, Middle + FVector(Off, 0.0, -30.0), FVector(26.0f, Cell, 30.0f));
-				Put(EPiece::Beam, Middle + FVector(0.0, Off, -31.0), FVector(Cell, 26.0f, 28.0f));
-			}
+			continue;
 		}
-		else
+		if (Kind == ECataclysmIslandCell::Road)
 		{
-			Put(Kind == ECataclysmIslandCell::Road ? EPiece::RoadStone
-					: Kind == ECataclysmIslandCell::Cobble ? EPiece::Cobble
-														   : EPiece::Ground,
-				Middle + Up(-SlabCm * 0.5), FVector(Cell, Cell, SlabCm));
-			if (Kind == ECataclysmIslandCell::Rock)
-			{
-				Rock.Add(Here);
-			}
+			Put(EPiece::RoadStone, Middle, Whole, 90.0 * Stream.RandRange(0, 3));
+			continue;
 		}
-		for (const FIntPoint& Step : Steps)
+		Put(EPiece::Ground, Middle + Up(-SlabCm * 0.5), FVector(Cell, Cell, SlabCm));
+		if (Kind == ECataclysmIslandCell::Rock)
 		{
-			const FVector Out(Step.X, Step.Y, 0.0);
-			const double Turned = Out.Rotation().Yaw - 90.0;
-			const bool bLavaBeside = KindAt(Here + Step) == ECataclysmIslandCell::Lava;
-			if (!bIron && (bLavaBeside || IsIron(Here + Step)))
-			{
-				constexpr float Thick = 40.0f;
-				Put(EPiece::Shore,
-					Middle + Out * (Cell * 0.5f - Thick * 0.5f) + Up(-(SlabCm + LavaBelowCm + 20.0) * 0.5),
-					FVector(Cell, Thick, LavaBelowCm + 20.0f - SlabCm), Turned);
-			}
-			if (Plan.IsFloor(Here) && bLavaBeside)
-			{
-				// THE RIM LIES ON THE GROUND ITSELF, 5 cm high, and ends where the ground does.
-				Put(EPiece::Rim, Middle + Out * ((Cell - RimWideCm) * 0.5f) + Up(1.0), FVector(Cell, RimWideCm, 8.0f), Turned);
-			}
+			Rock.Add(Here);
+		}
+		else if (Kind == ECataclysmIslandCell::Cobble)
+		{
+			// ITS STONES THIN OUT toward the side where the old road ends.
+			const bool bRight = IsAt(Here + FIntPoint(0, 1), ECataclysmIslandCell::Cobble);
+			const bool bLeft = IsAt(Here + FIntPoint(0, -1), ECataclysmIslandCell::Cobble);
+			Put(EPiece::Cobble, Middle, Whole, TurnedOut(FIntPoint(0, bRight == bLeft ? (Stream.FRand() < 0.5f ? 1 : -1) : bRight ? -1 : 1)));
 		}
 	}
 
@@ -288,25 +386,41 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	}
 
 	// CLODS on the ground.
-	constexpr int32 Clods = 350;
+	constexpr int32 Clods = 700;
 	for (int32 Clod = 0; Clod < Clods && !Rock.IsEmpty(); ++Clod)
 	{
 		const FIntPoint At = Rock[Stream.RandRange(0, Rock.Num() - 1)];
-		const float Wide = Stream.FRandRange(25.0f, 80.0f);
+		const float Wide = 12.0f + 55.0f * FMath::Square(Stream.FRand());
 		Put(EPiece::Clod,
 			FromTheMiddle(Plan, At.X + Stream.FRandRange(0.15f, 0.85f), At.Y + Stream.FRandRange(0.15f, 0.85f)),
-			FVector(Wide, Wide, FMath::Min(Wide * 0.5f, MostOnWalkedGroundCm)), Stream.FRandRange(0.0f, 360.0f));
+			FVector(Wide, Wide, FMath::Min(Wide * 0.8f, MostOnWalkedGroundCm)), Stream.FRandRange(0.0f, 360.0f));
 	}
 
-	// THE LAVA, ONE PLATE UNDER EVERYTHING, and crusts that lie on it.
+	// THE LAVA, ONE PLATE UNDER EVERYTHING, and broken rock in it: thick along the shores, thin farther out.
 	const FVector Whole(Plan.Width * Cell + 2.0f * LavaMarginCm, Plan.Height * Cell + 2.0f * LavaMarginCm, 10.0f);
 	Put(EPiece::Lava, Up(-LavaBelowCm - 5.0), Whole);
-	constexpr int32 Crusts = 700;
-	for (int32 Crust = 0; Crust < Crusts; ++Crust)
+	const auto Throw = [&](const FVector2D& At, float Wide)
 	{
-		const float Wide = Stream.FRandRange(250.0f, 900.0f);
-		Put(EPiece::Crust,
-			FVector(Stream.FRandRange(-0.5f, 0.5f) * Whole.X, Stream.FRandRange(-0.5f, 0.5f) * Whole.Y, -LavaBelowCm),
-			FVector(Wide, Wide * Stream.FRandRange(0.5f, 1.0f), 16.0f), Stream.FRandRange(0.0f, 360.0f));
+		Places.Put(static_cast<int32>(EPiece::Block), FVector(At, -LavaBelowCm - Wide * Stream.FRandRange(-0.05f, 0.22f)),
+				   FVector(Wide, Wide, Wide * Stream.FRandRange(0.6f, 1.0f)),
+				   FRotator(Stream.FRandRange(-14.0f, 14.0f), Stream.FRandRange(0.0f, 360.0f), Stream.FRandRange(-14.0f, 14.0f)));
+	};
+	for (const TArray<FCataclysmShorePoint>& Line : FCataclysmIslandShore::LinesOf(Plan))
+	{
+		for (int32 At = Stream.RandRange(0, 3); At < Line.Num(); At += Stream.RandRange(1, 6))
+		{
+			// IN HEAPS: at some places the shore has fallen, at others the lava comes up to it.
+			const FCataclysmShorePoint& Point = Line[At];
+			if (FMath::PerlinNoise2D(Point.Ground / 700.0) + Stream.FRandRange(-0.3f, 0.3f) > -0.12f)
+			{
+				const double Away = 25.0 + 330.0 * FMath::Square(Stream.FRand());
+				Throw(Point.Brink + Point.Out * Away, Stream.FRandRange(45.0f, 150.0f) * (Away > 200.0 ? 0.7f : 1.0f));
+			}
+		}
+	}
+	constexpr int32 FarBlocks = 260;
+	for (int32 Block = 0; Block < FarBlocks; ++Block)
+	{
+		Throw(FVector2D(Stream.FRandRange(-0.5f, 0.5f) * Whole.X, Stream.FRandRange(-0.5f, 0.5f) * Whole.Y), Stream.FRandRange(60.0f, 210.0f));
 	}
 }
