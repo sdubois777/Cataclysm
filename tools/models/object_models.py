@@ -40,6 +40,8 @@ THINGS = {
     "bulwark": ("War_RelicBulwark", "relic_shapes", "BULWARK", "war_things", 340, -75),
     "arms": ("Death", "death_arms_shapes", "STATES", "death_arms", 210, -60),
     "reach": ("Death", "death_reach_shapes", "STATES", "death_reach", 210, -50),
+    "fist": ("Death", "death_grips_shapes", "FIST", "death_grips", 210, -50),
+    "whip": ("Death", "death_grips_shapes", "WHIP", "death_grips", 260, -50),
     "totem": ("Death_GrimTotem", "death_placed_shapes", "TOTEM", "death_things", 330, -80),
     "bloom": ("Death_NecroticBloom", "death_placed_shapes", "BLOOM", "death_things", 340, -80),
     "coffin": ("Death_ObsidianSarcophagus", "death_placed_shapes", "SARCOPHAGUS", "death_things", 500, -78),
@@ -84,7 +86,7 @@ WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",), "arms": ("bell",
 #: Which pictures have a second set beside them: the word in a part's name that says it wears that one, and how its files begin.
 SECOND = {"war_things": ("cloth", "war_flags"), "wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye"), "void_things": ("eye", "void_eye"), "void_arch": ("eye", "void_eye")}
 #: Picture sets without metal, whose third picture's blue is their cover: 0 where cloth has a hole.
-COVERED = ("death_reach",)
+COVERED = ("death_reach", "death_grips")
 
 #: Fresh blood as `object_import.py` has it, which says why: rougher than its picture, wet blood smoother, how much of the light it
 #: takes in, and how much of that the wettest gives back.
