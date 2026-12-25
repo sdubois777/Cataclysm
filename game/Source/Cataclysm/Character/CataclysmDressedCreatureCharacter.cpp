@@ -226,10 +226,9 @@ float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
 	const float Stride = AuthoredJogSpeedCmPerSecond * BodyScale;
 	if (Stride <= 0.0f || DesignedSpeed <= 0.0f)
 	{
-		return 1.0f;
+		return StepRateAtItsSize(1.0f, MinimumPlayRate, MaximumPlayRate);
 	}
-	return JogPlayRateAtItsWalkingSpeed(FMath::Clamp(DesignedSpeed / Stride, MinimumPlayRate, MaximumPlayRate),
-										DesignedSpeed, MinimumPlayRate, MaximumPlayRate);
+	return JogPlayRateAtItsWalkingSpeed(DesignedSpeed / Stride, DesignedSpeed, MinimumPlayRate, MaximumPlayRate);
 }
 
 void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
@@ -273,7 +272,7 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 		}
 		return;
 	}
-	// ONLY ON A CHANGE, because a loop restarts its clip. AT ITS AUTHORED SPEED unless its stride was measured.
+	// ONLY ON A CHANGE, because a loop restarts its clip. AT ITS AUTHORED SPEED, for its size, unless its stride was measured.
 	CurrentLoopingAnimation = Wanted;
 	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, bMoving ? JogPlayRateNow() : 1.0f);
 }

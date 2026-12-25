@@ -380,7 +380,10 @@ UAnimSequence* ACataclysmHellhoundCharacter::LoopNow(float& PlayRate) const
 {
 	PlayRate = 1.0f;
 	const float Goes = GetVelocity().Size2D();
-	const auto At = [&PlayRate](float Speed, float MadeFor) { PlayRate = FMath::Clamp(Speed / MadeFor, MinimumPlayRate, MaximumPlayRate); };
+	const auto At = [this, &PlayRate](float Speed, float MadeFor)
+	{
+		PlayRate = StepRateAtItsSize(Speed / MadeFor, MinimumPlayRate, MaximumPlayRate);
+	};
 	if (IsCharging())
 	{
 		At(Goes, FCataclysmHellhoundBodies::RushCmPerSecond);

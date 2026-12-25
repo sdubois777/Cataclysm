@@ -1984,6 +1984,13 @@ float ACataclysmEnemyCharacter::WalkSpeedBaseCmPerSecond(float UncommandedCmPerS
 	return bWalkSpeedFollowsACommander ? Commanded : UncommandedCmPerSecond;
 }
 
+float ACataclysmEnemyCharacter::StepRateAtItsSize(float RateAtCommonSize, float MinimumPlayRate, float MaximumPlayRate) const
+{
+	// THE SIZE THE ACTOR REALLY HAS, which `SetRarityStep` gives it, and not the rung: whatever else grows a body grows its stride.
+	const float Size = FMath::Max(static_cast<float>(GetActorScale3D().X), UE_KINDA_SMALL_NUMBER);
+	return FMath::Clamp(RateAtCommonSize / Size, MinimumPlayRate, MaximumPlayRate);
+}
+
 float ACataclysmEnemyCharacter::JogPlayRateAtItsWalkingSpeed(float DesignedPlayRate, float DesignedSpeedCmPerSecond,
 															 float MinimumPlayRate, float MaximumPlayRate) const
 {
@@ -1992,17 +1999,17 @@ float ACataclysmEnemyCharacter::JogPlayRateAtItsWalkingSpeed(float DesignedPlayR
 	// jog at the ceiling, and the owner judges in play whether that still reads as sliding.
 	if (bCharging && DesignedSpeedCmPerSecond > 0.0f)
 	{
-		return FMath::Clamp(DesignedPlayRate * ChargeSpeedCmPerSecond / DesignedSpeedCmPerSecond,
-							MinimumPlayRate, MaximumPlayRate);
+		return StepRateAtItsSize(DesignedPlayRate * ChargeSpeedCmPerSecond / DesignedSpeedCmPerSecond, MinimumPlayRate,
+								 MaximumPlayRate);
 	}
 
 	const UCharacterMovementComponent* Movement = GetCharacterMovement();
 	if (!bWalkSpeedFollowsACommander || !Movement || DesignedSpeedCmPerSecond <= 0.0f)
 	{
-		return DesignedPlayRate;
+		return StepRateAtItsSize(DesignedPlayRate, MinimumPlayRate, MaximumPlayRate);
 	}
-	return FMath::Clamp(DesignedPlayRate * Movement->MaxWalkSpeed / DesignedSpeedCmPerSecond,
-						MinimumPlayRate, MaximumPlayRate);
+	return StepRateAtItsSize(DesignedPlayRate * Movement->MaxWalkSpeed / DesignedSpeedCmPerSecond, MinimumPlayRate,
+							 MaximumPlayRate);
 }
 
 void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,

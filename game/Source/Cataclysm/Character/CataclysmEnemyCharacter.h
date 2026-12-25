@@ -2718,6 +2718,15 @@ public:
 	virtual float DesignedSpeedNowCmPerSecond() const { return DesignedWalkSpeedCmPerSecond; }
 
 	/**
+	 * The play rate of a clip that goes over the floor, for the size this creature has: `RateAtCommonSize` divided by the
+	 * actor's scale, and only then held between the two limits. A rarer creature is larger (`BodyScale` in
+	 * game/Data/EnemyRarities.csv, up to 2.488) and its stride grows with it, while its speed does not.
+	 *
+	 * EVERY LOOP THAT MOVES THE FEET ASKS THIS: through `JogPlayRateAtItsWalkingSpeed`, or itself when it works its rate out.
+	 */
+	float StepRateAtItsSize(float RateAtCommonSize, float MinimumPlayRate, float MaximumPlayRate) const;
+
+	/**
 	 * A jog clip's play rate for the speed this creature walks at now. Untaken, `DesignedPlayRate` unchanged. While
 	 * something commands it, `DesignedPlayRate` scaled by its walking speed over `DesignedSpeedCmPerSecond` and clamped
 	 * to `MinimumPlayRate` and `MaximumPlayRate`. Issue #2793: a Hellhound thrall walking at 5.75 metres a second must
@@ -2728,6 +2737,8 @@ public:
 	 * to the speed.
 	 *
 	 * AND WHILE A CHARGE RUNS, scaled by the charge's speed instead, clamped the same way. Issue #2809.
+	 *
+	 * IN EACH CASE AT ITS SIZE (`StepRateAtItsSize`): "unchanged" is what a Common creature plays.
 	 */
 	float JogPlayRateAtItsWalkingSpeed(float DesignedPlayRate, float DesignedSpeedCmPerSecond,
 									   float MinimumPlayRate, float MaximumPlayRate) const;

@@ -676,9 +676,11 @@ bool ACataclysmWatcherCharacter::ChooseItsLoop(bool bWalking, UAnimSequence*& Lo
 	if (bWalking)
 	{
 		Loop = ClipNow(Body.Walk);
-		Rate = Body.WalkSpeedCmPerSecond > 0.0f
-			? FMath::Clamp(static_cast<float>(GetVelocity().Size2D()) / Body.WalkSpeedCmPerSecond, MinimumPlayRate, MaximumPlayRate)
-			: 1.0f;
+		// `WalkSpeedCmPerSecond` IS THE MADE BODY'S, which the mesh wears at `MeshScale` and its rarity grows: 1 on the Boss rung.
+		const float StrideCmPerSecond = Body.WalkSpeedCmPerSecond * Body.MeshScale;
+		Rate = StepRateAtItsSize(
+			StrideCmPerSecond > 0.0f ? static_cast<float>(GetVelocity().Size2D()) / StrideCmPerSecond : 1.0f, MinimumPlayRate,
+			MaximumPlayRate);
 		return true;
 	}
 	// ON THE SPOT IT STEPS ROUND. A turn once begun goes on until it nearly stands, or it would change its clip at every step.

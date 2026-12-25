@@ -837,11 +837,11 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	//
 	// SCALED BY A CHARGE'S SPEED WHILE ONE RUNS, and only then, capped at the
 	// ceiling: a Gatekeeper carrying Inferno Charge. Issue #2809. Walking, it
-	// keeps the placeholder as before.
+	// keeps the placeholder as before. Both at its size: its feet take a longer step on a larger body.
 	float Rate = !bWalking ? 1.0f
 		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
 													   MaximumPlayRate)
-		: JogPlayRate;
+		: StepRateAtItsSize(JogPlayRate, MinimumPlayRate, MaximumPlayRate);
 	const bool bRateFollows = ChooseItsLoop(bWalking, Wanted, Rate);
 
 	if (!Wanted)
