@@ -44,13 +44,13 @@
  * Demonic's lava islands on the first floor of that seed and quit the game when they are done.
  *
  * THE FILM saves 30 pictures for each second of the game: the player runs from the old road over an iron road to the yard,
- * fights there and goes on toward the stairs, seen by the game's own camera. STAGED IN TWO WAYS, and the log says so: the way
- * is cleared of creatures so that the run is not stopped, and in the fight the nearest creature dies on a beat, about one a
- * second, whatever the blows are worth on this floor.
+ * fights there and goes on toward the stairs, seen by the game's own camera. STAGED IN TWO WAYS: the way is cleared of creatures so
+ * that the run is not stopped, and a creature in the fight dies of the second blow that reaches it, whatever a blow is worth on this
+ * floor. NONE DIES WITHOUT ONE: what burns on takes much less at once than the blow before it and is not counted.
  *
  * THE COST says what the graphics card spends on a frame with everything drawn, without the ground, the shores, the roads and
- * the lava, and without the large things. The player stands still at the yard and then on the old road, with creatures without
- * a brain. The three take turns, so that a change in the machine's load falls on all of them. WHERE THE GROUND IS HIDDEN the
+ * the lava, without the large things, and without the smoke. The player stands still at the yard and then on the old road, with creatures without
+ * a brain. The four take turns, so that a change in the machine's load falls on all of them. WHERE THE GROUND IS HIDDEN the
  * picture behind it is empty, so the difference is all of what it costs and not what it costs beside another floor.
  *
  * THEY THROW AWAY THE RUN IN PROGRESS, so start the game with a `-UserDir` of its own. They have no automated test: one is a
@@ -64,7 +64,9 @@ namespace CataclysmIslandFilm
 	constexpr int32 FramesToSettle = 120;
 	constexpr int32 FightFrames = 8 * GameFramesASecond;
 	constexpr int32 FramesOnward = 7 * GameFramesASecond;
-	constexpr int32 FramesADeath = 50;
+	/** A creature dies of this many blows. A blow takes at least this share of what the first one took. */
+	constexpr int32 BlowsADeath = 2;
+	constexpr float LeastOfABlow = 0.5f;
 	constexpr int32 FramesASwing = 30;
 	/** Cells of the way from the old road to the yard. At a second a cell. */
 	constexpr int32 MostCellsToTheYard = 13;
@@ -76,11 +78,11 @@ namespace CataclysmIslandFilm
 	constexpr double ReachCm = 230.0;
 	constexpr float Unkillable = 100000000.0f;
 
-	/** Frames of one turn of the cost, the first of which are not counted, and how often each of the three has its turn. */
+	/** Frames of one turn of the cost, the first of which are not counted, and how often each has its turn. */
 	constexpr int32 FramesOfATurn = 240;
 	constexpr int32 FramesNotCounted = 60;
 	constexpr int32 TurnsEach = 6;
-	const TCHAR* const Shown[] = {TEXT("everything"), TEXT("no ground, shores, roads or lava"), TEXT("no large things")};
+	const TCHAR* const Shown[] = {TEXT("everything"), TEXT("no ground, shores, roads or lava"), TEXT("no large things"), TEXT("no smoke")};
 
 	struct FFilm
 	{
@@ -98,6 +100,9 @@ namespace CataclysmIslandFilm
 		TArray<FVector> Onward;
 		int32 Next = 0;
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Fighting;
+		/** Of each: its health a frame ago, what the first blow took, and how many have reached it. */
+		TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FVector3f> Struck;
+		int32 Killed = 0;
 		TMap<ECataclysmAbilitySlot, bool> Down;
 		int32 Place = 0;
 		double Milliseconds[2][UE_ARRAY_COUNT(Shown)] = {};
@@ -285,6 +290,34 @@ namespace CataclysmIslandFilm
 		return false;
 	}
 
+	/** Counts the blows that reached each creature since the last frame, and lets those die that have had enough. */
+	void LetTheStruckDie(FFilm& Film)
+	{
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Held : Film.Fighting)
+		{
+			ACataclysmEnemyCharacter* const Enemy = Held.Get();
+			const UAbilitySystemComponent* const Theirs = Enemy ? UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy) : nullptr;
+			if (!Theirs || UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				continue;
+			}
+			const float Now = Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+			FVector3f& Told = Film.Struck.FindOrAdd(Held, FVector3f(Now, 0.0f, 0.0f));
+			const float Taken = Told.X - Now;
+			Told.X = Now;
+			if (Taken > 0.0f && Taken >= Told.Y * LeastOfABlow)
+			{
+				Told.Y = FMath::Max(Told.Y, Taken);
+				Told.Z += 1.0f;
+				if (Told.Z >= BlowsADeath)
+				{
+					++Film.Killed;
+					Enemy->HandleDeath();
+				}
+			}
+		}
+	}
+
 	void FightAtTheYard(FFilm& Film, ACataclysmPlayerCharacter& Player, ACataclysmPlayerController& Controller,
 						UCataclysmAbilitySystemComponent& Abilities)
 	{
@@ -309,10 +342,6 @@ namespace CataclysmIslandFilm
 			else if (Since % FramesASwing == 0)
 			{
 				Controller.TrySwingAtForTest(Target);
-			}
-			if (Since % FramesADeath == FramesADeath - 1)
-			{
-				Target->HandleDeath();
 			}
 		}
 		// A SKILL A SECOND AND A HALF, one after the other, so that each is seen.
@@ -388,6 +417,7 @@ namespace CataclysmIslandFilm
 			}
 			return true;
 		}
+		LetTheStruckDie(Film);
 		const int32 Since = Film.Frame - Film.FightBegan;
 		if (Since < FightFrames)
 		{
@@ -398,8 +428,8 @@ namespace CataclysmIslandFilm
 		{
 			EndAllSkills(Film, *Abilities);
 			Controller.ForgetCursorForTest();
-			UE_LOG(LogCataclysm, Display, TEXT("ISLAND FILM: goes on at %.1f s, %d creatures left"), static_cast<float>(Seen) / GameFramesASecond,
-				   Film.Fighting.Num());
+			UE_LOG(LogCataclysm, Display, TEXT("ISLAND FILM: goes on at %.1f s, %d creatures dead of blows, %d left"),
+				   static_cast<float>(Seen) / GameFramesASecond, Film.Killed, Film.Fighting.Num());
 			// FROM WHERE THE FIGHT ENDED, not from where it began.
 			Film.Next = 0;
 			for (int32 Each = 0; Each < Film.Onward.Num(); ++Each)
@@ -428,9 +458,10 @@ namespace CataclysmIslandFilm
 			// `Piece_<kind>_<form>` is a drawn piece; a shore has no such name.
 			TArray<FString> Words;
 			Part->GetName().ParseIntoArray(Words, TEXT("_"));
-			const bool bThing = Words.Num() == 3 && Words[0] == TEXT("Piece")
-				&& FCString::Atoi(*Words[1]) >= static_cast<int32>(ECataclysmIslandPiece::Furnace);
-			Part->SetVisibility(Hidden == 0 || bThing != (Hidden == 2));
+			const int32 Kind = Words.Num() == 3 && Words[0] == TEXT("Piece") ? FCString::Atoi(*Words[1]) : 0;
+			const bool bSmoke = Kind == static_cast<int32>(ECataclysmIslandPiece::Smoke);
+			const bool bThing = !bSmoke && Kind >= static_cast<int32>(ECataclysmIslandPiece::Furnace);
+			Part->SetVisibility(Hidden == 0 || Hidden != (bSmoke ? 3 : bThing ? 2 : 1));
 		}
 	}
 
@@ -458,7 +489,7 @@ namespace CataclysmIslandFilm
 		{
 			ShowPart(*Floor.OpenGround(), Hidden);
 		}
-		// THE FIRST ROUND OF THE THREE IS NOT COUNTED either: what is drawn for the first time costs more.
+		// THE FIRST ROUND IS NOT COUNTED either: what is drawn for the first time costs more.
 		if (Turn >= Ways && At >= FramesNotCounted)
 		{
 			Film.Milliseconds[Film.Place][Hidden] += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
