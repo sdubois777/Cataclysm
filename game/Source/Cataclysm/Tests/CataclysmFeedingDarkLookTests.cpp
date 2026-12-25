@@ -268,6 +268,12 @@ CATACLYSM_FEEDING_DARK_LOOK_TEST(FCataclysmDarkFeastTest, "Cataclysm.FeedingDark
 	const int32 Fed = Answer.Asked.FilterByPredicate([&](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == EMoment::Fed && One.Body == User; }).Num();
 	TestEqual(TEXT("THE USER IS FED once for each pair of jaws"), Fed, FCataclysmFeedingDarkLook::MostBites);
 
+	// THE LIGHT THAT CLIMBS THE USER'S LEGS stays on whoever runs on.
+	TestTrue(TEXT("WHAT FEEDS THE USER GOES ALONG WITH IT"), FCataclysmSkillVisuals::GoesAlongWithTheBody(EMoment::Fed));
+	TestFalse(TEXT("CONTROL: a step's mark stays where it was made"), FCataclysmSkillVisuals::GoesAlongWithTheBody(EMoment::Step));
+	TestTrue(TEXT("and the light is told whose legs they are"), Answer.Asked.ContainsByPredicate([User](const FCataclysmSkillVisuals::FAsked& One)
+																				{ return One.Moment == EMoment::Fed && One.Body == User; }));
+
 	// THE JAWS NEVER RISE ROUND THE USER, wherever the dead came to lie.
 	for (const FVector& Lies : {FVector(100.0, 200.0, 0.0), FVector(140.0, 200.0, 0.0), FVector(100.0, 80.0, 0.0), FVector(400.0, 200.0, 0.0), FVector(700.0, 200.0, 0.0)})
 	{

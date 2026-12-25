@@ -426,6 +426,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static void Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
 					 const FCataclysmVisualPlace& Place);
 
+	/** Whether what `Play` draws at this moment moves on with `FCataclysmVisualPlace::Body`. All else stays where it happened. */
+	static bool GoesAlongWithTheBody(ECataclysmVisualMoment Moment);
+
 	/**
 	 * Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. On `On` instead when it is given, at its
 	 * `Socket` or at `Offset` in its own space, and then upright and in its own size however that part is turned and scaled.

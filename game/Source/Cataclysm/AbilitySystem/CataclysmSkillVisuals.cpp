@@ -638,6 +638,15 @@ namespace CataclysmSkillVisualsFile
 	}
 }
 
+bool FCataclysmSkillVisuals::GoesAlongWithTheBody(ECataclysmVisualMoment Moment)
+{
+	using EMoment = ECataclysmVisualMoment;
+	// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves, and a user who runs the light that climbs its legs. The other moments stay
+	// where they happened: the user has gone from the place it left.
+	return Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester || Moment == EMoment::Blocked || Moment == EMoment::Spent
+		|| Moment == EMoment::FireTaken || Moment == EMoment::Pushed || Moment == EMoment::Fed;
+}
+
 void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
 								  const FCataclysmVisualPlace& Place)
 {
@@ -667,12 +676,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		}
 		const FRotator Facing = FacingFor(Place, User->GetActorRotation().Yaw);
 		const FVector Size(Scale, Place.bMirrored ? -Scale : Scale, Scale);
-		// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves. The other moments stay where they happened: the user
-		// has gone from the place it left.
-		const bool bGoesAlong = (Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester
-								 || Moment == EMoment::Blocked || Moment == EMoment::Spent || Moment == EMoment::FireTaken
-								 || Moment == EMoment::Pushed)
-			&& Place.Body && Place.Body->GetRootComponent();
+		const bool bGoesAlong = GoesAlongWithTheBody(Moment) && Place.Body && Place.Body->GetRootComponent();
 		// WITH THE BODY AS IT IS SEEN, which slides after the enemy is there already (`FCataclysmBodySlide`). BUT THE BLOW THAT PUSHES IT STAYS WHERE IT
 		// LANDED: the body slides out of its burst.
 		USceneComponent* const GoesWith = !bGoesAlong ? nullptr
