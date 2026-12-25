@@ -38,6 +38,9 @@ namespace CataclysmIslandShore
 		double Tone = 0.5;
 		double Ash = 0.5;
 		double Push[4] = {};
+
+		/** How wide its pale rim is where it begins and where it ends. */
+		double RimCm[2] = {};
 	};
 
 	/** Every place moved to the middle of what lies within `Reach` places of it, the near ones counting more. */
@@ -268,7 +271,12 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		Stone.Start = Start;
 		Stone.Lift = Stream.FRandRange(-4.0f, 1.2f);
 		Stone.Tone = Stream.FRandRange(0.42f, 0.62f);
-		Stone.Ash = Stream.FRandRange(0.25f, 0.8f);
+		Stone.Ash = Stream.FRandRange(0.0f, 0.3f);
+		// AS WIDE AS A HAND OR AS AN ARM, and slanted.
+		for (double& Rim : Stone.RimCm)
+		{
+			Rim = 8.0 + 54.0 * FMath::Square(Stream.FRand());
+		}
 		for (double& Push : Stone.Push)
 		{
 			Push = Stream.FRandRange(-9.0f, 20.0f);
@@ -283,9 +291,11 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		int32 Push;
 	};
 	const double Deep = LavaBelowCm;
+	constexpr double BevelCm = 6.0;
 	const FRow Rows[] = {{0.0, 1.0, INDEX_NONE}, {0.0, 0.0, INDEX_NONE}, {3.0, -10.0, INDEX_NONE}, {4.0, -0.30 * Deep, 0},
 						 {8.0, -0.55 * Deep, 1}, {20.0, -0.80 * Deep, 2}, {48.0, -Deep - 12.0, 3}};
-	constexpr int32 Bands = UE_ARRAY_COUNT(Rows) + 1;
+	constexpr int32 Before = 3;
+	constexpr int32 Bands = UE_ARRAY_COUNT(Rows) + Before - 1;
 
 	TArray<FVector> Points[Bands + 1];
 	for (TArray<FVector>& Row : Points)
@@ -312,14 +322,20 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		const FVector Inner = Brink - Out * (FVector2D::Distance(Point.Brink, Point.Ground) + Inward);
 		Points[0][At] = Inner + FVector(0.0, 0.0, Point.bUnderIron ? -14.0 : -1.5);
 		Points[1][At] = Inner + Out * 5.0 + FVector(0.0, 0.0, Top);
+		// THE PALE RIM: rock from which the ash has gone, on what lies between the ground's look and the brink.
+		const double Ends = Stones.IsValidIndex(Stone + 1) ? Stones[Stone + 1].Start : Whole;
+		const double Part = FMath::Clamp((Point.Along - Own.Start) / FMath::Max(Ends - Own.Start, 1.0), 0.0, 1.0);
+		const double Widest = FVector2D::Distance(Point.Brink, Point.Ground) + Inward - 14.0;
+		const double Rim = Point.bUnderIron ? 3.0 : FMath::Clamp(FMath::Lerp(Own.RimCm[0], Own.RimCm[1], Part), 3.0, FMath::Max(3.0, Widest));
+		Points[2][At] = Brink - Out * (BevelCm + Rim) + FVector(0.0, 0.0, Top);
 		const double Chip = 3.0 * FMath::PerlinNoise1D(static_cast<float>(Point.Along / 31.0 + 0.5));
 		for (int32 Row = 0; Row < UE_ARRAY_COUNT(Rows); ++Row)
 		{
 			const FRow& Each = Rows[Row];
 			const double Push = Each.Push == INDEX_NONE ? Chip : Own.Push[Each.Push] + 3.0 * Chip;
 			// THE FIRST ROW LIES A LITTLE INSIDE THE BRINK: between it and the second the edge is worn round.
-			Points[Row + 2][At] = Row == 0
-				? Brink - Out * 6.0 + FVector(0.0, 0.0, AtTheBrink)
+			Points[Row + Before][At] = Row == 0
+				? Brink - Out * BevelCm + FVector(0.0, 0.0, AtTheBrink)
 				: Brink + Out * (Each.OutCm + Push) + FVector(0.0, 0.0, Each.Up + (Row < 3 ? AtTheBrink - 3.0 : 0.0));
 		}
 	}
@@ -368,8 +384,8 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 				Signs[Corner] = -1.0f;
 				UVs.Set(Corner, 0, FVector2f(static_cast<float>(Each * StepCm / PictureCm), static_cast<float>((Down + Row * High) / PictureCm)));
 				const FStoneOfAShore& Own = Stones[StoneAt[At]];
-				const float Light = Band < 3 ? 1.0f : Band == 3 ? 0.9f - 0.2f * Row : 0.7f - 0.1f * (Band - 4 + Row);
-				const float Ash = Band < 3 ? static_cast<float>(Own.Ash) : 0.0f;
+				const float Light = Band <= Before ? 1.0f : Band == Before + 1 ? 0.9f - 0.2f * Row : 0.7f - 0.1f * (Band - Before - 2 + Row);
+				const float Ash = Band <= Before ? static_cast<float>(Own.Ash) : 0.0f;
 				// THE ENGINE WRITES A CORNER'S COLOUR as a picture for the eye; the material reads the number as it is written.
 				Colors[Corner] = FVector4f(FLinearColor(FColor(FMath::RoundToInt32(Own.Tone * 255.0), FMath::RoundToInt32(Light * 255.0f),
 															   FMath::RoundToInt32(Ash * 255.0f), 255)));

@@ -488,6 +488,26 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 		}
 		TestTrue(TEXT("set-up: there are open sides"), OpenSides > 200);
 		TestEqual(TEXT("**plates on every cell of an iron road**"), Pieces->PieceCount(EPiece::Plate), IronCells);
+
+		// WHERE A STONE ROAD STOPS lies what has broken off it: one piece for each side of its cells that no road goes on from.
+		int32 RoadStops = 0;
+		for (const FCataclysmIslandRoad& Road : Plan.Islands.Roads)
+		{
+			for (int32 Index = 0; !Road.bIron && Index < Plan.Islands.Cells.Num(); ++Index)
+			{
+				const FIntPoint Cell = Plan.CellAt(Index);
+				if (!Road.Cells.Contains(Cell) || Plan.Islands.Cells[Index] != ECataclysmIslandCell::Road)
+				{
+					continue;
+				}
+				for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+				{
+					const int32 Next = Plan.IndexOf(Cell + Step);
+					RoadStops += Next == INDEX_NONE || Plan.Islands.Cells[Next] != ECataclysmIslandCell::Road ? 1 : 0;
+				}
+			}
+		}
+		TestEqual(TEXT("**broken slabs along every side of a stone road where it stops**"), Pieces->PieceCount(EPiece::RoadShard), RoadStops);
 		int32 Sides = Pieces->PieceCount(EPiece::Rail);
 		int32 InTheAir = 0;
 		int32 TooFarOut = 0;

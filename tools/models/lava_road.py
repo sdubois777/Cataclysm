@@ -3,8 +3,10 @@
     blender --background --factory-startup --python tools/models/lava_road.py -- <folder>
     python tools/models/lava_road.py              # only the numbers of each piece, no Blender
 
-A cell of the floor is 4 x 4 m. `plates_*`, `slabs_*` and `cobble_*` cover one, and lie on it in any quarter turn; the cobble's stones thin out toward its
-+Y side. `rail_*` lies along a cell's side: its length is X, its outer side +Y, and Y = 0 is where the ground ends; its last chain hangs over to the
+A cell of the floor is 4 x 4 m. `plates_*` and `slabs_*` cover one, and lie on it in any quarter turn. `cobble_*` covers one of the old road, whose rows lie across
+X and bend; it fits its neighbours as it is and turned half round. `cobble_side_*` thins out toward its +Y side, `cobble_end_*` toward +X, and `cobble_stray_*` is
+what lies loose on the next cell, most of it at -Y. `slabs_end_*` is what has broken off a stone road and lies on the ground beside it, from -Y on, and `slabs_edge_*`
+the same where the ground ends soon. `rail_*` lies along a cell's side: its length is X, its outer side +Y, and Y = 0 is where the ground ends; its last chain hangs over to the
 next cell's rail, and `rail_end` has none. `block_*` are broken basalt, 100 cm wide, their middle in the origin. Centimetres, up is up, 0 is the ground.
 
 EVERY CORNER HOLDS A COLOUR as in `dungeon_wall_tops.py`: red is how bright (a half is as bright as the picture), green how much light reaches it, blue how
@@ -177,25 +179,95 @@ def slabs(seed):
     return piece
 
 
-def cobble(seed):
-    """The player's own road: rounded stones in rows, sunk, tipped, and gone toward its +Y side."""
+def bend(y):
+    """How far the old road's rows lie forward at a place across it. THE SAME TURNED HALF ROUND, and at both sides of a cell, so that cells meet in any order."""
+    return 17 * np.sin(2 * np.pi * y / CELL) + 8 * np.sin(4 * np.pi * y / CELL)
+
+
+def rows():
+    """The old road's rows, for every cell the same: where each lies, how deep it is, and how far its stones are shifted. The last is the first turned round."""
+    rng = np.random.default_rng(2529)
+    half = rng.uniform(20, 31, 8)
+    half *= CELL / 2 / half.sum()
+    deep = np.r_[half, half[::-1]]
+    shift = rng.uniform(6, 17, 8) * rng.choice((-1, 1), 8)
+    return np.r_[0, np.cumsum(deep)[:-1]] + deep / 2 - CELL / 2, deep, np.r_[shift, -shift[::-1]]
+
+
+def pebble(piece, x, y, deep, wide, turn, worn):
+    """One stone of the old road. `worn`, 0 to 1: how far it has sunk, tipped and moved."""
+    rng = piece.rng
+    a, b = (deep - 2.6) / 2 * rng.uniform(0.86, 1.0), (wide - 2.6) / 2 * rng.uniform(0.9, 1.0)
+    r = min(a, b) * rng.uniform(0.42, 0.65)
+    edge = np.array(((-a + r, -b), (a - r, -b), (a, -b + r), (a, b - r), (a - r, b), (-a + r, b), (-a, b - r), (-a, -b + r))) + np.clip(rng.normal(0, 0.8, (8, 2)), -1.3, 1.3)
+    tip = 0.045 + 0.10 * worn
+    stone(piece, edge, 2.6, -8, (x + rng.normal(0, 1.0 + 4 * worn), y + rng.normal(0, 0.6 + 4 * worn), rng.normal(0.3 - 2.0 * worn, 0.9 + 0.5 * worn)),
+          (rng.normal(0, tip), rng.normal(0, tip), turn + rng.normal(0, 0.05 + 0.45 * worn)), 2.4, rng.uniform(0.50, 0.86) * (1 - 0.12 * worn), 0.10 + 0.35 * worn, 1.7)
+
+
+def cobble(seed, side=False, end=False):
+    """The player's own road on one cell: rounded stones in bent rows, sunk and tipped, with places where they are gone."""
     piece = Piece(seed, STONE_CM)
     rng = piece.rng
+    # WHERE THE STONES ARE GONE: a few round places, and past a line that wanders, back to one place at the cell's ends.
+    holes = [(*rng.uniform(-150, 150, 2), rng.uniform(22, 62)) for _ in range(rng.integers(2, 5))]
+    wander = rng.uniform(-75, 75, 3)
+
+    def line(t):
+        u = (t + CELL / 2) / CELL
+        return 35 + sum(w * np.sin(np.pi * (k + 1) * u) for k, w in enumerate(wander)) * 0.75
+
+    for x0, deep, shift in zip(*rows(), strict=True):
+        many = int(rng.integers(11, 15))
+        seams = np.linspace(0, CELL, many + 1) + np.r_[0, rng.uniform(-0.24, 0.24, many - 1) * CELL / many, 0] - CELL / 2 + shift
+        for y0, y1 in zip(seams, seams[1:], strict=False):
+            y = (y0 + y1) / 2
+            x = x0 + bend(y)
+            gone = 0.05 + max(np.clip(1.25 - np.hypot(x - hx, y - hy) / r, 0, 0.95) for hx, hy, r in holes)
+            worn = 0.12 + 0.5 * min(1, gone)
+            for wanted, across, along in ((side, y, x), (end, x, y)):
+                if wanted:
+                    past = (across - line(along)) / 105
+                    gone, worn = max(gone, np.clip(0.42 + 0.55 * past, 0, 0.985)), max(worn, np.clip(0.55 + 0.5 * past, 0, 1))
+            if rng.random() > gone:
+                pebble(piece, x, y, deep, y1 - y0, np.arctan2(bend(y - 6) - bend(y + 6), 12), worn)
+    return piece
+
+
+def stray(seed):
+    """Single stones of the old road that lie on the next cell: many beside the road, at -Y, few at the far side, some in twos and threes."""
+    piece = Piece(seed, STONE_CM)
+    rng = piece.rng
+    for _ in range(26):
+        x, y = rng.uniform(-195, 195), -200 + 330 * rng.random() ** 1.9
+        for _ in range(int(rng.choice((1, 1, 2, 3)))):
+            pebble(piece, x, y, rng.uniform(18, 27), rng.uniform(20, 36), rng.uniform(0, np.pi), rng.uniform(0.6, 1.0))
+            x, y = x + rng.uniform(-34, 34), y + rng.uniform(8, 34)
+            if y > 175 or abs(x) > 195:
+                break
+    return piece
+
+
+def fallen(seed, reach):
+    """What has broken off a stone road, on the ground beside it: slabs in halves and corners, tipped, half under the ash. `reach`: how far from the road, which
+    ends at Y = 0; X is along it. Most of it lies over the road's own last hand, so that no straight cut is seen."""
+    piece = Piece(seed, STONE_CM)
+    rng = piece.rng
+
+    def shard(x, y, size, z, tip):
+        n = int(rng.integers(5, 8))
+        turn = np.sort(2 * np.pi * (np.arange(n) + rng.uniform(-0.32, 0.32, n)) / n)
+        edge = np.stack((np.cos(turn) * rng.uniform(0.9, 1.5), np.sin(turn)), 1) * rng.uniform(0.75, 1.1, (n, 1)) * size
+        stone(piece, edge, 2.2, -9, (x, y, z), (rng.normal(0, tip), rng.normal(0, tip), rng.uniform(0, np.pi)), rng.uniform(1.6, 3.2), rng.uniform(0.40, 0.66), rng.uniform(0.2, 0.8), 0.5, 1.0, 0.6)
+
     x = -200.0
     while x < 196:
-        deep = min(rng.uniform(19, 28), 200 - x)
-        y = -200.0 + rng.uniform(-9, 3)
-        while y < 196:
-            wide = min(rng.uniform(22, 42), 200 - y)
-            gone = 0.07 + 0.30 * max(0.0, np.sin(x / 61.0 + seed) * np.sin(y / 53.0 + 2.0 * seed)) + 0.9 * np.clip((y + wide / 2 - 60) / 140, 0, 1) ** 1.3
-            if wide > 13 and rng.random() > gone:
-                a, b = (deep - 2.2) / 2, (wide - 2.2) / 2
-                r = min(a, b) * rng.uniform(0.35, 0.6)
-                edge = np.array(((-a + r, -b), (a - r, -b), (a, -b + r), (a, b - r), (a - r, b), (-a + r, b), (-a, b - r), (-a, -b + r))) + rng.normal(0, 0.9, (8, 2))
-                far = np.clip((y - 20) / 180, 0, 1)
-                stone(piece, edge, 2.2, -7, (x + deep / 2 + rng.normal(0, 3 * far), y + wide / 2 + rng.normal(0, 4 * far), rng.normal(0.6 - 1.2 * far, 0.7)), (rng.normal(0, 0.03 + 0.05 * far), rng.normal(0, 0.03 + 0.05 * far), rng.normal(0, 0.05 + 0.3 * far)), 2.4, rng.uniform(0.58, 0.86), 0.06, 1.5)
-            y += wide
-        x += deep
+        size = rng.uniform(16, 37)
+        shard(x + size, rng.uniform(-9, 11), size, rng.uniform(0.2, 1.8), 0.05)
+        x += size * rng.uniform(1.25, 2.1)
+    for _ in range(int(reach / 5)):
+        share = rng.random() ** 1.5
+        shard(rng.uniform(-190, 190), 10 + (reach - 24) * share, rng.uniform(9, 34) * (1 - 0.35 * share), rng.uniform(-2.4, 0.8) - 0.8 * share, 0.09)
     return piece
 
 
@@ -275,7 +347,10 @@ def block(seed):
     return piece
 
 
-PIECES = {f"plates_{k}": (plates, 2510 + k) for k in range(1, 5)} | {f"slabs_{k}": (slabs, 2520 + k) for k in range(1, 4)} | {f"cobble_{k}": (cobble, 2530 + k) for k in range(1, 4)}
+PIECES = {f"plates_{k}": (plates, 2510 + k) for k in range(1, 5)} | {f"slabs_{k}": (slabs, 2520 + k) for k in range(1, 4)}
+PIECES |= {f"cobble_{k}": (cobble, 2530 + k) for k in range(1, 4)} | {f"cobble_side_{k}": (lambda s: cobble(s, side=True), 2560 + k) for k in range(1, 4)}
+PIECES |= {f"cobble_end_{k}": (lambda s: cobble(s, end=True), 2570 + k) for k in range(1, 3)} | {f"cobble_stray_{k}": (stray, 2580 + k) for k in range(1, 4)}
+PIECES |= {f"slabs_end_{k}": (lambda s: fallen(s, 190.0), 2590 + k) for k in range(1, 4)} | {f"slabs_edge_{k}": (lambda s: fallen(s, 34.0), 2600 + k) for k in range(1, 4)}
 PIECES |= {"rail_1": (rail, 2541), "rail_2": (rail, 2542), "rail_end": (lambda s: rail(s, over=False), 2543), "rail_torn": (lambda s: rail(s, fallen=True), 2544)}
 PIECES |= {f"block_{k}": (block, 2550 + k) for k in range(1, 7)}
 

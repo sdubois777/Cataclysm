@@ -43,8 +43,9 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 	// WHAT HAS NO MODEL OF ITS OWN is a box with this many squares, and grey where it has no material of its own either.
 	static const FCataclysmGroundPieceKind Pieces[] = {
 		{1, 1, false, 0.20f},	 // Ground: 12 triangles
-		{3, 10, false, 0.30f},	 // Cobble
+		{WholeCobbles + SideCobbles + EndCobbles + StrayCobbles, 1, false, 0.30f},	 // Cobble
 		{3, 9, false, 0.26f},	 // RoadStone
+		{WideShards + NarrowShards, 1, false, 0.26f},	 // RoadShard
 		{4, 3, false, 0.42f},	 // Plate
 		{4, 3, true, 0.42f},	 // Rail
 		{1, 2, false, 0.10f},	 // Pile: 48
@@ -113,7 +114,26 @@ UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
 	FString Name;
 	switch (static_cast<ECataclysmIslandPiece>(Kind))
 	{
-	case ECataclysmIslandPiece::Cobble: Name = FString::Printf(TEXT("SM_Lava_cobble_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Cobble:
+	{
+		const TCHAR* const Names[] = {TEXT("SM_Lava_cobble_%d"), TEXT("SM_Lava_cobble_side_%d"), TEXT("SM_Lava_cobble_end_%d"), TEXT("SM_Lava_cobble_stray_%d")};
+		int32 Which = Form;
+		int32 Group = 0;
+		for (const int32 Many : {WholeCobbles, SideCobbles, EndCobbles})
+		{
+			if (Which < Many)
+			{
+				break;
+			}
+			Which -= Many;
+			++Group;
+		}
+		Name = FString(Names[Group]).Replace(TEXT("%d"), *FString::FromInt(Which + 1));
+		break;
+	}
+	case ECataclysmIslandPiece::RoadShard:
+		Name = Form < WideShards ? FString::Printf(TEXT("SM_Lava_slabs_end_%d"), Form + 1) : FString::Printf(TEXT("SM_Lava_slabs_edge_%d"), Form - WideShards + 1);
+		break;
 	case ECataclysmIslandPiece::RoadStone: Name = FString::Printf(TEXT("SM_Lava_slabs_%d"), Form + 1); break;
 	case ECataclysmIslandPiece::Plate: Name = FString::Printf(TEXT("SM_Lava_plates_%d"), Form + 1); break;
 	case ECataclysmIslandPiece::Rail:
@@ -153,7 +173,8 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::Rail:
 	case ECataclysmIslandPiece::Pile: return Look(TEXT("M_Lava_Iron"));
 	case ECataclysmIslandPiece::Cobble: return BrokenRock(0.40f, 1.0f, 0.0f);
-	case ECataclysmIslandPiece::RoadStone: return BrokenRock(0.24f, 1.0f, 0.0f);
+	case ECataclysmIslandPiece::RoadStone:
+	case ECataclysmIslandPiece::RoadShard: return BrokenRock(0.24f, 1.0f, 0.0f);
 	case ECataclysmIslandPiece::Clod: return BrokenRock(0.30f, 0.35f, 0.0f);
 	case ECataclysmIslandPiece::Block: return BrokenRock(0.16f, 0.8f, 1.0f);
 	case ECataclysmIslandPiece::Crag: return BrokenRock(0.55f, 2.0f, 1.0f);
@@ -172,7 +193,7 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 		}
 	}
 	Shores.Reset();
-	UMaterialInterface* const Rock = BrokenRock(0.34f, 1.0f, 1.0f);
+	UMaterialInterface* const Rock = BrokenRock(0.40f, 1.0f, 1.0f);
 	UMaterialInterface* const Level = LoadObject<UMaterialInterface>(nullptr, *AssetPath(TEXT("M_Lava_Ground")));
 	const TArray<TArray<FCataclysmShorePoint>> Lines = FCataclysmIslandShore::LinesOf(Plan);
 	for (int32 Which = 0; Which < Lines.Num(); ++Which)
@@ -297,6 +318,18 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		if (Kind == ECataclysmIslandCell::Road)
 		{
 			Put(EPiece::RoadStone, Middle, Whole, 90.0 * Stream.RandRange(0, 3));
+			// NO STRAIGHT CUT ends it: along every side where the road stops lies what has broken off, far out on the ground and
+			// close by where the lava is near.
+			for (const FIntPoint& Step : Steps)
+			{
+				const ECataclysmIslandCell Next = KindAt(Here + Step);
+				if (Next != ECataclysmIslandCell::Road)
+				{
+					const bool bGround = Next == ECataclysmIslandCell::Rock || Next == ECataclysmIslandCell::Cobble;
+					const int32 Form = bGround ? Stream.RandRange(0, WideShards - 1) : WideShards + Stream.RandRange(0, NarrowShards - 1);
+					Places.PutForm(static_cast<int32>(EPiece::RoadShard), Form, Middle + FVector(Step.X, Step.Y, 0.0) * (Cell * 0.5), Whole, FPlaces::Yaw(TurnedOut(Step)));
+				}
+			}
 			continue;
 		}
 		Put(EPiece::Ground, Middle + Up(-SlabCm * 0.5), FVector(Cell, Cell, SlabCm));
@@ -306,10 +339,34 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		}
 		else if (Kind == ECataclysmIslandCell::Cobble)
 		{
-			// ITS STONES THIN OUT toward the side where the old road ends.
-			const bool bRight = IsAt(Here + FIntPoint(0, 1), ECataclysmIslandCell::Cobble);
-			const bool bLeft = IsAt(Here + FIntPoint(0, -1), ECataclysmIslandCell::Cobble);
-			Put(EPiece::Cobble, Middle, Whole, TurnedOut(FIntPoint(0, bRight == bLeft ? (Stream.FRand() < 0.5f ? 1 : -1) : bRight ? -1 : 1)));
+			// ITS ROWS LIE ACROSS X and fit from cell to cell as they are or turned half round. They thin out to its sides and at
+			// its end, and single stones lie on the ground beyond.
+			const auto IsOld = [&](int32 X, int32 Y) { return IsAt(Here + FIntPoint(X, Y), ECataclysmIslandCell::Cobble); };
+			const auto Lay = [&](int32 First, int32 Many, const FVector& At, double Turned)
+			{
+				Places.PutForm(static_cast<int32>(EPiece::Cobble), First + Stream.RandRange(0, Many - 1), At, Whole, FPlaces::Yaw(Turned));
+			};
+			constexpr int32 Ends = WholeCobbles + SideCobbles;
+			const bool bRight = IsOld(0, 1);
+			if (!IsOld(1, 0))
+			{
+				Lay(Ends, EndCobbles, Middle, 0.0);
+			}
+			else if (bRight != IsOld(0, -1))
+			{
+				Lay(WholeCobbles, SideCobbles, Middle, TurnedOut(FIntPoint(0, bRight ? -1 : 1)));
+			}
+			else
+			{
+				Lay(0, WholeCobbles, Middle, Stream.FRand() < 0.5f ? 0.0 : 180.0);
+			}
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				if (IsAt(Here + Step, ECataclysmIslandCell::Rock))
+				{
+					Lay(Ends + EndCobbles, StrayCobbles, Middle + FVector(Step.X, Step.Y, 0.0) * Cell, TurnedOut(Step));
+				}
+			}
 		}
 	}
 
@@ -408,14 +465,20 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	};
 	for (const TArray<FCataclysmShorePoint>& Line : FCataclysmIslandShore::LinesOf(Plan))
 	{
-		for (int32 At = Stream.RandRange(0, 3); At < Line.Num(); At += Stream.RandRange(1, 6))
+		// IN GROUPS: where the shore has fallen a few large rocks lie with many small ones round them; elsewhere the lava comes up to
+		// it. The camera sees over an island's upper shore, so a group reaches farther out than the brink hides.
+		for (int32 At = Stream.RandRange(0, 8); At < Line.Num(); At += Stream.RandRange(7, 15))
 		{
-			// IN HEAPS: at some places the shore has fallen, at others the lava comes up to it.
 			const FCataclysmShorePoint& Point = Line[At];
-			if (FMath::PerlinNoise2D(Point.Ground / 700.0) + Stream.FRandRange(-0.3f, 0.3f) > -0.12f)
+			const float Fallen = FMath::PerlinNoise2D(Point.Ground / 700.0) + Stream.FRandRange(-0.25f, 0.25f);
+			const int32 Many = Fallen > 0.05f ? Stream.RandRange(6, 11) : Fallen > -0.2f ? Stream.RandRange(2, 4) : 0;
+			const FVector2D Along(-Point.Out.Y, Point.Out.X);
+			const FVector2D Heart = Point.Brink + Point.Out * Stream.FRandRange(60.0f, 210.0f);
+			for (int32 Each = 0; Each < Many; ++Each)
 			{
-				const double Away = 25.0 + 330.0 * FMath::Square(Stream.FRand());
-				Throw(Point.Brink + Point.Out * Away, Stream.FRandRange(45.0f, 150.0f) * (Away > 200.0 ? 0.7f : 1.0f));
+				const bool bLarge = Each < 1 + Many / 4;
+				const FVector2D Off = Along * Stream.FRandRange(-190.0f, 190.0f) + Point.Out * Stream.FRandRange(bLarge ? -40.0f : -30.0f, bLarge ? 110.0f : 220.0f);
+				Throw(Heart + Off, bLarge ? Stream.FRandRange(110.0f, 190.0f) : Stream.FRandRange(30.0f, 85.0f));
 			}
 		}
 	}

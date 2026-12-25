@@ -21,10 +21,12 @@ enum class ECataclysmIslandPiece : uint8
 {
 	/** Rock and ash, laid by the place in the world, so its squares are not seen. */
 	Ground,
-	/** The stones of the player's own road, on `Ground`. */
+	/** The stones of the player's own road, on `Ground`: whole cells, cells at its side, its end, and stones that lie loose beside it. */
 	Cobble,
 	/** The dressed blocks of a stone road. */
 	RoadStone,
+	/** What has broken off a stone road: on the ground beside it, and, narrower, where the lava is near. */
+	RoadShard,
 	/** The riveted plates on one cell of an iron road. */
 	Plate,
 	/** The beam, the posts and the chain along the side of one cell of an iron road. */
@@ -64,6 +66,16 @@ public:
 	static constexpr int32 WholeRails = 2;
 	static constexpr int32 TornRail = 2;
 	static constexpr int32 LastRail = 3;
+
+	/** The forms of the old road's cells: whole, thinning out to one side, at its end, and loose stones on the next cell. */
+	static constexpr int32 WholeCobbles = 3;
+	static constexpr int32 SideCobbles = 3;
+	static constexpr int32 EndCobbles = 2;
+	static constexpr int32 StrayCobbles = 3;
+
+	/** The forms of what broke off a stone road: on the ground, then the narrow ones. */
+	static constexpr int32 WideShards = 3;
+	static constexpr int32 NarrowShards = 3;
 
 	/** The highest a drawn thing rises above ground that is walked on. */
 	static constexpr float MostOnWalkedGroundCm = 22.0f;
