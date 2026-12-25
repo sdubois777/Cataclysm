@@ -31,7 +31,7 @@ struct FCataclysmGraspingArm
 	float LiesAtDegrees = 0.0f;
 	float LongCm = 250.0f;
 	/** At its root. */
-	float ThickCm = 16.0f;
+	float ThickCm = 20.0f;
 	/** From 0 to 1, by which it moves unlike the others. */
 	float Own = 0.0f;
 
@@ -39,6 +39,8 @@ struct FCataclysmGraspingArm
 	int32 Grips = INDEX_NONE;
 
 	FVector At[Points] = {};
+	/** How it lay in the picture before this one: the material needs it, or the engine's smoothing over several pictures tears it into dots. */
+	FVector Shown[Points] = {};
 	/** How it lay when it began to do something else. */
 	FVector Was[Points] = {};
 	/** How much it winds round legs instead of lying on the floor, 0 to 1. */
@@ -117,7 +119,8 @@ private:
 	void WindRound(const FCataclysmGraspingArm& One, const FVector& Feet, FVector (&Out)[FCataclysmGraspingArm::Points]) const;
 	bool FeetOfTheHeld(FVector& Out) const;
 	bool TryToShow();
-	void Tell();
+	/** Draws them as they lie now. Once a picture and not oftener: how far they went since the last time is told as well. */
+	void Show();
 	bool IsUnderAWarning() const;
 
 	FCataclysmGraspingArm Arms[HowMany];
@@ -138,6 +141,7 @@ private:
 	float Alive = 1.0f;
 	float SeeThrough = 0.0f;
 	float AskedForWarnings = 0.0f;
+	bool bShown = false;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Meshes;

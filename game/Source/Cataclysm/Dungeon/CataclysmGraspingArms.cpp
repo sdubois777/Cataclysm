@@ -30,7 +30,7 @@ namespace CataclysmGraspingArmsFile
 	/** Once and a third round. */
 	constexpr double RoundDegrees = 480.0;
 	/** Each that holds lies so much higher than the one before it. */
-	constexpr double ApartCm = 14.0;
+	constexpr double ApartCm = 16.0;
 	/** The points of the line that lead to the legs; the others wind. */
 	constexpr int32 LeadingPoints = 3;
 	/** What a slack arm's half thickness is over the floor. */
@@ -50,6 +50,23 @@ namespace CataclysmGraspingArmsFile
 	float Nearer(float Value, float To, float Seconds, float Whole)
 	{
 		return FMath::FInterpConstantTo(Value, To, Seconds, 1.0f / FMath::Max(Whole, 0.01f));
+	}
+
+	/** An arm's thickness is told as a share of this. */
+	constexpr double ThickestCm = 32.0;
+
+	/** Three shares from 0 to 1 in one number, each in 255 steps: a mesh takes 36 numbers and an arm needs more. */
+	float ThreeInOne(double A, double B, double C)
+	{
+		const auto Step = [](double Share) { return FMath::RoundToDouble(255.0 * FMath::Clamp(Share, 0.0, 1.0)); };
+		return static_cast<float>(Step(A) + 256.0 * Step(B) + 65536.0 * Step(C));
+	}
+
+	/** A place within 512 cm, in steps of a quarter centimetre. */
+	float TwoInOne(const FVector& Place)
+	{
+		const auto Step = [](double Cm) { return FMath::RoundToDouble(FMath::Clamp(4.0 * (Cm + 512.0), 0.0, 4095.0)); };
+		return static_cast<float>(Step(Place.X) + 4096.0 * Step(Place.Y));
 	}
 
 	/** How long each takes to become what it is. */
@@ -74,7 +91,7 @@ const TCHAR* const UCataclysmGraspingArms::MaterialPath = TEXT("/Game/Effects/Ma
 
 float FCataclysmGraspingArm::HalfThickAt(float Share) const
 {
-	return FMath::Max(0.5f * ThickCm * (0.9f * FMath::Pow(FMath::Clamp(1.0f - Share, 0.0f, 1.0f), 0.8f) + 0.1f), 2.0f);
+	return FMath::Max(0.5f * ThickCm * (0.9f * FMath::Pow(FMath::Clamp(1.0f - Share, 0.0f, 1.0f), 0.5f) + 0.1f), 2.0f);
 }
 
 UCataclysmGraspingArms::UCataclysmGraspingArms()
@@ -131,7 +148,7 @@ UCataclysmGraspingArms* UCataclysmGraspingArms::PutOn(AActor& Ground, const AAct
 		One.LiesAtDegrees = Turned + CataclysmGraspingArmsFile::LiesAt[Index] + Luck.FRandRange(-9.0f, 9.0f);
 		// ITS TIP SHOWS HOW FAR IT IS DANGEROUS: they take hold within three metres.
 		One.LongCm = Luck.FRandRange(220.0f, 280.0f);
-		One.ThickCm = Luck.FRandRange(14.0f, 18.0f);
+		One.ThickCm = Luck.FRandRange(18.0f, 23.0f);
 		One.Own = Luck.FRand();
 	}
 	Made->RegisterComponent();
@@ -362,10 +379,6 @@ void UCataclysmGraspingArms::Advance(float Seconds)
 		AskedForWarnings = 0.0f;
 		SeeThrough = IsUnderAWarning() ? SeenThroughAWarning : 0.0f;
 	}
-	if (TryToShow())
-	{
-		Tell();
-	}
 }
 
 bool UCataclysmGraspingArms::IsUnderAWarning() const
@@ -411,27 +424,45 @@ bool UCataclysmGraspingArms::TryToShow()
 	return true;
 }
 
-void UCataclysmGraspingArms::Tell()
+void UCataclysmGraspingArms::Show()
 {
-	// IN THIS ORDER, which `NUMBERS` in `tools/generate_grasping_arms.py` names: the root's two, then three for each other point; how thick,
-	// how alive, how far seen through, its own number, how much it winds, and the middle of what it winds round.
+	using namespace CataclysmGraspingArmsFile;
+	if (!TryToShow())
+	{
+		return;
+	}
+	// IN THIS ORDER, which `NUMBERS` in `tools/generate_grasping_arms.py` names: three for each point but the root, then what is packed: the
+	// root; the middle of what it winds round; how thick, how alive, how far seen through; its own number and how much it winds; and how far
+	// every second point went since the last picture.
 	FVector Feet = FVector::ZeroVector;
 	FeetOfTheHeld(Feet);
 	for (int32 Index = 0; Index < HowMany; ++Index)
 	{
-		const FCataclysmGraspingArm& One = Arms[Index];
-		TArray<float, TInlineAllocator<36>> Told = {static_cast<float>(One.At[0].X), static_cast<float>(One.At[0].Y)};
+		FCataclysmGraspingArm& One = Arms[Index];
+		TArray<float, TInlineAllocator<36>> Told;
 		for (int32 Point = 1; Point < FCataclysmGraspingArm::Points; ++Point)
 		{
 			Told.Append({static_cast<float>(One.At[Point].X), static_cast<float>(One.At[Point].Y), static_cast<float>(One.At[Point].Z)});
 		}
-		Told.Append({One.ThickCm, Alive, SeeThrough, One.Own, One.Winds, static_cast<float>(Feet.X), static_cast<float>(Feet.Y)});
-		static_assert(2 + 3 * (FCataclysmGraspingArm::Points - 1) + 7 == FCustomPrimitiveData::NumCustomPrimitiveDataFloats);
+		Told.Append({TwoInOne(One.At[0]), TwoInOne(Feet), ThreeInOne(One.ThickCm / ThickestCm, Alive, SeeThrough), ThreeInOne(One.Own, One.Winds, 0.0)});
+		for (int32 Point = 3; Point < FCataclysmGraspingArm::Points; Point += 2)
+		{
+			// IN QUARTERS OF A CENTIMETRE FROM 127, so that what lies still is told as exactly that.
+			const FVector Went = (FVector(127.0) + 4.0 * (bShown ? One.At[Point] - One.Shown[Point] : FVector::ZeroVector)) / 255.0;
+			Told.Add(ThreeInOne(Went.X, Went.Y, Went.Z));
+		}
+		Told.Add(0.0f);
+		check(Told.Num() == FCustomPrimitiveData::NumCustomPrimitiveDataFloats);
+		for (int32 Point = 0; Point < FCataclysmGraspingArm::Points; ++Point)
+		{
+			One.Shown[Point] = One.At[Point];
+		}
 		for (int32 At = 0; At < Told.Num(); At += 4)
 		{
 			Meshes[Index]->SetCustomPrimitiveDataVector4f(At, FVector4f(Told[At], Told[At + 1], Told[At + 2], Told[At + 3]));
 		}
 	}
+	bShown = true;
 }
 
 void UCataclysmGraspingArms::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -440,12 +471,18 @@ void UCataclysmGraspingArms::TickComponent(float DeltaTime, ELevelTick TickType,
 	const AActor* Who = Watches.Get();
 	const bool bNear = Who && FVector::Dist2D(Who->GetActorLocation(), GetComponentLocation()) <= WorksWithinCm;
 	const float Every = bNear ? 0.0f : CataclysmGraspingArmsFile::WorksSeldomSeconds;
-	if (GetComponentTickInterval() != Every)
+	const bool bChanges = GetComponentTickInterval() != Every;
+	if (bChanges)
 	{
 		SetComponentTickInterval(Every);
 	}
 	if (bNear)
 	{
 		Advance(DeltaTime);
+	}
+	if (bNear || bChanges)
+	{
+		// ALSO ONCE WHEN THEY STOP, so that the last thing told is that they do not move.
+		Show();
 	}
 }
