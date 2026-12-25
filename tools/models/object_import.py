@@ -53,9 +53,12 @@ GLOW, SWELL, SWELL_SECONDS = 3.0, 0.14, 4.5
 GLOWS = {"void_eye": 9.0}
 #: A set that wears another's pictures in a material of its own, and how many times lighter it is there, by the part of the picture (from, to, times), counted
 #: from the picture's top. THE PORTAL'S FRONT is always in the shade, because the sun stands behind it: it measured 14 to 17 of 255 in the game beside
-#: a floor of 70. Its teeth and the black of its tear stay as they are, and the crack of Grasping Tentacles wears the same pictures as they are.
+#: a floor of 70. Its teeth are lighter too, or they would be darker than the skin behind them. The
+#: black of its tear stays, and the crack of Grasping Tentacles wears the same pictures as they are.
 SAME_PICTURES = {"void_arch": "void_things"}
-LIGHTER = {"void_arch": ((0.28, 0.62, 3.6), (0.62, 1.0, 2.2))}
+LIGHTER = {"void_arch": ((0.08, 0.20, 1.8), (0.28, 0.62, 2.5), (0.62, 1.0, 1.8))}
+#: How much of their own colour these parts give off by themselves. LIGHTER COLOURS ALONE would need a skin so pale that it is pink wherever light falls on it.
+LIT = {"void_arch": 0.22}
 #: How much of a set's colour is taken out. War's cloth is blue-grey, and in the game it was blue.
 FADED = {"war_flags": 0.5}
 #: Fresh blood lies FLAT, and the game's camera looks at it where it mirrors the sun: as smooth as water it was light brown there, and
@@ -166,10 +169,10 @@ def material(first, place, made):
     if first in LIGHTER:
         down = m.node("ComponentMask", r=False, g=True, b=False, a=False)
         m.link(m.node("TextureCoordinate"), "", down, "")
-        times = m.number(1.0)
+        times, own = m.number(1.0), m.number(0.0)
         for top, bottom, more in LIGHTER[first]:
             inside = m.two("Multiply", m.share(down, top - 0.001, top + 0.001), m.less(m.share(down, bottom - 0.001, bottom + 0.001)) if bottom < 1 else m.number(1.0))
-            times = m.two("Add", times, m.times(inside, more - 1.0))
+            times, own = m.two("Add", times, m.times(inside, more - 1.0)), m.two("Add", own, inside)
         skin = m.two("Multiply", skin, times)
     if first in FADED:
         paler = m.node("Desaturation")
@@ -200,7 +203,11 @@ def material(first, place, made):
                  m.two("Add", m.number(1.0), m.two("Multiply", breath, m.node("ScalarParameter", parameter_name="Swell", default_value=SWELL))))
     weak, strong = LIGHTS.get(first.split("_")[0], EMBERS)
     burning = m.between(m.colour(*weak), m.colour(*strong), heat)
-    m.end(m.two("Multiply", burning, m.two("Multiply", strength, glow)), "", "EMISSIVE_COLOR")
+    shines = m.two("Multiply", burning, m.two("Multiply", strength, glow))
+    if first in LIT:
+        # LESS IN ITS HOLLOWS, as the light of the sky is.
+        shines = m.two("Add", shines, m.two("Multiply", skin, m.times(m.two("Multiply", rest, own, "R"), LIT[first])))
+    m.end(shines, "", "EMISSIVE_COLOR")
     if cloth:
         m.made.set_editor_property("two_sided", True)
         clock = m.node("Time")

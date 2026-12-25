@@ -423,12 +423,12 @@ def test_the_portal_is_lighter_and_the_banner_greyer_in_the_game_as_in_the_previ
 
     preview = {line.targets[0].id: line.value for line in ast.parse((MODELS / "object_models.py").read_text(encoding="utf-8")).body
                if isinstance(line, ast.Assign) and isinstance(line.targets[0], ast.Name)}
-    for name in ("GLOWS", "SAME_PICTURES", "LIGHTER", "FADED"):
+    for name in ("GLOWS", "SAME_PICTURES", "LIGHTER", "LIT", "FADED"):
         assert ast.literal_eval(preview[name]) == getattr(imports, name), name
-    # ONLY THE SKIN AND THE STONE: the teeth and the black of the tear lie above them in the picture. The strips are counted from its foot.
-    (skin, stone) = imports.LIGHTER["void_arch"]
-    assert [round(1 - edge, 6) for edge in (*skin[:2], *stone[:2])] == [STRIPS["skin"][1], STRIPS["skin"][0], STRIPS["stone"][1], STRIPS["stone"][0]]
-    assert skin[2] > 1 and stone[2] > 1
+    # NOT THE BLACK OF THE TEAR, and nothing that lies between two strips. They are counted from the picture's foot.
+    parts = dict(zip(("horn", "skin", "stone"), imports.LIGHTER["void_arch"], strict=True))
+    assert {word: (round(1 - bottom, 6), round(1 - top, 6)) for word, (top, bottom, _) in parts.items()} == {word: STRIPS[word] for word in parts}
+    assert all(more > 1 for *_, more in parts.values()) and 0 < imports.LIT["void_arch"] < 1
     assert imports.set_of("Void_Portal_arch") == "void_arch" != imports.set_of("Void_GraspingTentacles_slab1")
 
 

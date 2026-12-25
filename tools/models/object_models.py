@@ -94,10 +94,11 @@ BLOOD_ROUGHER, WET_SMOOTHER, BLOOD_TAKES, WET_GIVES_BACK = 0.13, 0.02, 0.46, 0.0
 COLD, PALE, EMBERS = ((0.075, 0.150, 0.100), (0.560, 0.760, 0.610)), ((0.78, 0.86, 1.0), (0.78, 0.86, 1.0)), ((0.55, 0.018, 0.002), (1.0, 0.26, 0.040))
 
 #: As `object_import.py` has them, which says why: how bright a set's full heat is, which set wears another's pictures, how much lighter parts of them are
-#: there, and how much of its colour is taken out.
+#: there, how much of their own colour these give off, and how much of its colour is taken out.
 GLOWS = {"void_eye": 9.0}
 SAME_PICTURES = {"void_arch": "void_things"}
-LIGHTER = {"void_arch": ((0.28, 0.62, 3.6), (0.62, 1.0, 2.2))}
+LIGHTER = {"void_arch": ((0.08, 0.20, 1.8), (0.28, 0.62, 2.5), (0.62, 1.0, 1.8))}
+LIT = {"void_arch": 0.22}
 FADED = {"war_flags": 0.5}
 
 #: What the player stands ON, and where: in the pictures the figure stands there and not beside it.
@@ -172,7 +173,7 @@ def wears(folder, first, both_sides=False, life=1.0):
     corner = n.tree.nodes.new("ShaderNodeVertexColor")
     corner.layer_name = "Color"
     old, worn, shade = split(corner.outputs[0])[:3]
-    _, rough, metal = split(shown("orm", True))[:3]
+    open_, rough, metal = split(shown("orm", True))[:3]
     if first in COVERED:
         # NOTHING OF THIS SET IS METAL: its blue says where there is cloth and where it has a hole.
         n.set(Alpha=n.math("GREATER_THAN", metal, 0.5))
@@ -196,6 +197,7 @@ def wears(folder, first, both_sides=False, life=1.0):
     bright = n.mix((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
     skin, dull = n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16)))
     if first in LIGHTER or first in FADED:
+        own = 0.0
         change = n.tree.nodes.new("ShaderNodeHueSaturation")
         n.put(change.inputs["Color"], skin)
         n.put(change.inputs["Saturation"], 1.0 - FADED.get(first, 0.0))
@@ -205,7 +207,7 @@ def wears(folder, first, both_sides=False, life=1.0):
             down, times = n.math("SUBTRACT", 1.0, place.outputs[1]), 1.0
             for top, bottom, more in LIGHTER[first]:
                 inside = n.math("MULTIPLY", n.math("GREATER_THAN", down, top), n.math("LESS_THAN", down, bottom))
-                times = n.math("ADD", times, n.math("MULTIPLY", inside, more - 1.0))
+                times, own = n.math("ADD", times, n.math("MULTIPLY", inside, more - 1.0)), n.math("ADD", own, inside)
             n.put(change.inputs["Value"], times)
         skin = change.outputs[0]
     if first == "demon":
@@ -216,8 +218,11 @@ def wears(folder, first, both_sides=False, life=1.0):
         # IT TAKES THE LIGHT IN: without this its own skin is lighter than its colour.
         # FRESH BLOOD reflects little of the sky too, and wet blood hardly more.
         n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", n.math("MAXIMUM", dried, fresh), n.math("MULTIPLY", wet, WET_GIVES_BACK)), BLOOD_TAKES)))
-    n.set(Base_Color=skin, Metallic=metal, Roughness=dull,
-          Emission_Color=n.mix(*{"death": COLD, "void": PALE}.get(first.split("_")[0], EMBERS), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), GLOWS.get(first, 3.0)))
+    shines, strong = n.mix(*{"death": COLD, "void": PALE}.get(first.split("_")[0], EMBERS), heat), n.math("MULTIPLY", n.math("POWER", heat, 1.3), GLOWS.get(first, 3.0))
+    if first in LIT:
+        # Nothing of these pictures is hot, so this is all the light they give.
+        shines, strong = skin, n.math("MULTIPLY", n.math("MULTIPLY", open_, own), LIT[first])
+    n.set(Base_Color=skin, Metallic=metal, Roughness=dull, Emission_Color=shines, Emission_Strength=strong)
     turned = split(shown("normal", True))
     back = n.tree.nodes.new("ShaderNodeCombineColor")
     for k, v in enumerate((turned[0], n.math("SUBTRACT", 1.0, turned[1]), turned[2])):

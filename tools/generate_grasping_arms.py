@@ -133,7 +133,7 @@ def build() -> None:
     laid = code(g, LAID, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "P": place, "N": facing, "Drawn": drawn, **told}, THREE,
                 (("Bent", THREE), ("Before", THREE), ("On", forms.TWO), ("Told", forms.FOUR)))
     # BOTH ARE THE ARM AS IT IS TOLD NOW; only this node lets the engine ask for the other one when it works out how far a pixel went.
-    place = g.two(unreal.MaterialExpressionPreviousFrameSwitch, (laid, "return"), (laid, "Before"), ("CurrentFrame", "PreviousFrame"))
+    place = g.two(unreal.MaterialExpressionPreviousFrameSwitch, (laid, "return"), (laid, "Before"), ("Current Frame", "Previous Frame"))
     violet = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Violet", default_value=unreal.LinearColor(*forms.VIOLET, 1.0))
     look = code(g, skin(), {"N": forms.carried(g, forms.turned(g, (laid, "Bent"), True)), "On": forms.carried(g, (laid, "On")),
                             "Told": forms.carried(g, (laid, "Told")), "V": g.node(unreal.MaterialExpressionCameraVectorWS), "Where": where,
