@@ -171,6 +171,7 @@ namespace CataclysmBodyShots
 		Lich,
 		Watcher,
 		Angler,
+		DroppedEye,
 	};
 
 	/** An enemy of a scene. */
@@ -507,6 +508,8 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("watcher_wait"), .Stone = EStone::NewLight, .Creatures = {{ECreature::Watcher, 0, FVector2D(170, -330), 160.0f}}},
 				{.Name = TEXT("angler_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
 				 .Creatures = {{ECreature::Angler, 0, FVector2D(110, -230), 160.0f}, {ECreature::Imp, 0, FVector2D(60, 170), 180.0f}}},
+				{.Name = TEXT("dropped_eye"), .Stone = EStone::NewLight,
+				 .Creatures = {{ECreature::DroppedEye, 0, FVector2D(150, -370), 112.0f}, {ECreature::Watcher, 0, FVector2D(330, -700), 115.0f}}},
 				{.Name = TEXT("watcher_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 900.0f,
 				 .Creatures = {{ECreature::Watcher, 0, FVector2D(300, -700), 90.0f}}, .Deeds = {{EDeed::Runs, 0.8f, 4.5f, 0, FVector2D(0, 1)}}},
 				{.Name = TEXT("angler_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 500.0f,
@@ -858,8 +861,18 @@ namespace CataclysmBodyShots
 			Made = Spawn(static_cast<ACataclysmAnglerCharacter*>(nullptr), FCataclysmVoidBodies::Angler().CapsuleHalfHeightCm,
 						 [](ACataclysmAnglerCharacter&) {});
 			break;
+		case ECreature::DroppedEye:
+			Made = Spawn(static_cast<ACataclysmDroppedEyeCharacter*>(nullptr), FCataclysmVoidBodies::DroppedEye().CapsuleHalfHeightCm,
+						 [](ACataclysmDroppedEyeCharacter&) {});
+			if (Made)
+			{
+				// FOR AS LONG AS THE SCENE STANDS, and not for its 15 seconds.
+				Made->SetLifeSpan(0.0f);
+			}
+			break;
 		}
-		UE_CLOG(!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset(), LogCataclysm, Error,
+		// AN EYE IS DRAWN AS THE VOID'S EYE and needs no body.
+		UE_CLOG(One.Kind != ECreature::DroppedEye && (!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset()), LogCataclysm, Error,
 				TEXT("BODY SHOTS: an enemy of the kind %d shows no body"), static_cast<int32>(One.Kind));
 		if (!Made)
 		{

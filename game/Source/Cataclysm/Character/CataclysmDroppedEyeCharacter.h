@@ -25,6 +25,8 @@ public:
 	ACataclysmDroppedEyeCharacter();
 
 	virtual void BeginPlay() override;
+	virtual void HandleDeath() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void AttackTarget(AActor* Target) override {}
 	virtual float DesignedSecondsBetweenAttacks() const override { return RestsBetweenLanesSeconds; }
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
@@ -43,6 +45,15 @@ public:
 
 	/** Shows it fly from `From` to where it lies. Drawing only: it lies there from the first moment. */
 	void ShowItFlyFrom(const FVector& From);
+
+	/** The Void's eye it is drawn as, or null while its files are not here: then it wears its stand-in body. Read by tests. */
+	const class ACataclysmModelLook* GetLook() const { return Look.Get(); }
+
+	/** The files it is drawn with, asked for early by the Watcher. */
+	static TArray<FString> Files();
+
+	/** How wide the eye is, as ordered on 2026-12-24. */
+	static constexpr float EyeWidthCm = 70.0f;
 
 	/** Which bone of the Watcher's mouth it left, for as long as it lives. */
 	FName FromBone;
@@ -68,6 +79,14 @@ protected:
 private:
 	/** The lane that is marked, which is the one that burns. */
 	void FindTheLane(const FVector& AimedAt);
+	/** Shows the eye where it is by now, turned to the player, or to the end of its lane while one is marked. */
+	void ShowTheEye(const FVector& Middle);
+	void CloseTheEye();
+	/** What it is drawn with. ITS BODY IS NOT DRAWN while this is; what strikes it, its health bar and its lane are the body's as before. */
+	TWeakObjectPtr<class ACataclysmModelLook> Look;
+	/** Which way round it was shown first. The look's own turn is counted from there. */
+	FQuat ShownAs = FQuat::Identity;
+
 	FVector LaneFrom = FVector::ZeroVector;
 	FVector LaneTo = FVector::ZeroVector;
 	FVector FlewFrom = FVector::ZeroVector;

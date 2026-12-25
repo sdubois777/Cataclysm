@@ -1279,7 +1279,7 @@ radius gives both creatures; nobody has measured the Dusk mesh's.
 ### The Watcher, the Angler and the dropped eye — bodies of our own (the Void)
 
 **The Watcher and the Angler are our own models (2026-12-24)**, made by the scripts in `tools/models` and brought in by
-`void_creature_import.py` into `game/Content/Creatures`. A dropped eye still wears the Voidling's body at half its size. One
+`void_creature_import.py` into `game/Content/Creatures`. A dropped eye is drawn as the Void's eye (`SM_Void_Eye`), and wears the Voidling's body at half its size only while that is not there. One
 table, `CataclysmVoidBodies.cpp`, names each body's mesh, clips, the moment each clip strikes, sizes and bones; no rule of the
 three names any of them. The moments and sizes were measured in Blender when the clips were written.
 
