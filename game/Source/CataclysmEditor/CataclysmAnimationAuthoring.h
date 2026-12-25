@@ -7,6 +7,7 @@
 #include "CataclysmAnimationAuthoring.generated.h"
 
 class UAnimBlueprint;
+class UAnimSequence;
 class UMirrorDataTable;
 class USkeleton;
 
@@ -45,6 +46,14 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Authoring")
 	static UMirrorDataTable* MakeMirrorTable(USkeleton* Skeleton, const FString& PackagePath);
+
+	/**
+	 * The game is given every picture of this clip. A clip a script writes is packed at the project's 30 pictures a second whatever it was made
+	 * at, and only an import tells the engine otherwise, by a call the Python layer does not have. The caller saves the clip.
+	 * @return whether it is packed at the rate it was made at now
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Authoring")
+	static bool PackEveryPictureOf(UAnimSequence* Clip);
 
 	/** The name `ACataclysmPlayerCharacter::LeftHandSlotName` plays into. A test compares the two. */
 	static const FName LeftHandSlot;
