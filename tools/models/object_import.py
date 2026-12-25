@@ -37,10 +37,10 @@ SETS = {
     "Void": ("void_things", "eye", "void_eye"),
 }
 #: Things with pictures of their own, by how their files begin.
-OWN = {"War_Relic": ("war_things", "cloth", "war_flags"), "War_WarBanner": ("war_things", "cloth", "war_flags")}
+OWN = {"War_Relic": ("war_things", "cloth", "war_flags"), "War_WarBanner": ("war_things", "cloth", "war_flags"), "Void_Portal": ("void_arch", "eye", "void_eye")}
 #: The material of each set of pictures.
 MATERIALS = {"war_things": "M_War_Relics", "war_flags": "M_War_Flags", "demon": "M_Demonic_Things", "rift": "M_Demonic_Heads", "wagon": "M_War_Things",
-             "wagon_cloth": "M_War_ThingsCloth", "death_things": "M_Death_Placed", "void_things": "M_Void_Things", "void_eye": "M_Void_Eye"}
+             "wagon_cloth": "M_War_ThingsCloth", "death_things": "M_Death_Placed", "void_things": "M_Void_Things", "void_arch": "M_Void_Arch", "void_eye": "M_Void_Eye"}
 #: What a set's light looks like where it is weakest and strongest, by how its name begins: Death's is pale, cold and a little green, the Void's nearly
 #: white. `object_models.py` has the same. Every other's is embers.
 COLD, PALE, EMBERS = ((0.075, 0.150, 0.100), (0.560, 0.760, 0.610)), ((0.78, 0.86, 1.0), (0.78, 0.86, 1.0)), ((0.55, 0.018, 0.002), (1.0, 0.26, 0.040))
@@ -49,6 +49,15 @@ LIGHTS = {"death": COLD, "void": PALE}
 LIFE_PARAMETER, LIFE_INDEX = "Life", 0
 #: How bright full heat is, how much of that comes and goes, and in how many seconds.
 GLOW, SWELL, SWELL_SECONDS = 3.0, 0.14, 4.5
+#: The eye is what one should see first of the portal.
+GLOWS = {"void_eye": 9.0}
+#: A set that wears another's pictures in a material of its own, and how many times lighter it is there, by the part of the picture (from, to, times), counted
+#: from the picture's top. THE PORTAL'S FRONT is always in the shade, because the sun stands behind it: it measured 14 to 17 of 255 in the game beside
+#: a floor of 70. Its teeth and the black of its tear stay as they are, and the crack of Grasping Tentacles wears the same pictures as they are.
+SAME_PICTURES = {"void_arch": "void_things"}
+LIGHTER = {"void_arch": ((0.28, 0.62, 3.6), (0.62, 1.0, 2.2))}
+#: How much of a set's colour is taken out. War's cloth is blue-grey, and in the game it was blue.
+FADED = {"war_flags": 0.5}
 #: Fresh blood lies FLAT, and the game's camera looks at it where it mirrors the sun: as smooth as water it was light brown there, and
 #: white where it was wettest. So it is rougher than its picture by the first, wet blood smoother by the second; the third is how much of
 #: the light it takes in and the fourth how much of that the wettest gives back. `object_models.py` has the same four.
@@ -82,7 +91,7 @@ def set_of(stem):
 
 def pictures(folder, first, place):
     """The three pictures of a set. Those that are in the game already are used as they are."""
-    made = {}
+    made, first = {}, SAME_PICTURES.get(first, first)
     for name in ("colour", "normal", "orm"):
         title = f"T_{MATERIALS[first].removeprefix('M_')}_{name}"
         if assets.does_asset_exist(f"{place}/{title}"):
@@ -153,6 +162,20 @@ def material(first, place, made):
     bright = m.between(m.colour(*((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074))), m.colour(0.27, 0.265, 0.26), metal)
     skin = m.between(skin, bright, m.times(worn, 0.62))
     rough = m.two("Subtract", rough, m.times(m.two("Multiply", worn, metal), 0.16))
+    # AFTER THE WORN EDGES, so that these stay lighter than what is beside them.
+    if first in LIGHTER:
+        down = m.node("ComponentMask", r=False, g=True, b=False, a=False)
+        m.link(m.node("TextureCoordinate"), "", down, "")
+        times = m.number(1.0)
+        for top, bottom, more in LIGHTER[first]:
+            inside = m.two("Multiply", m.share(down, top - 0.001, top + 0.001), m.less(m.share(down, bottom - 0.001, bottom + 0.001)) if bottom < 1 else m.number(1.0))
+            times = m.two("Add", times, m.times(inside, more - 1.0))
+        skin = m.two("Multiply", skin, times)
+    if first in FADED:
+        paler = m.node("Desaturation")
+        m.link(skin, "", paler, "")
+        m.link(m.number(FADED[first]), "", paler, "Fraction")
+        skin = paler
     if blood:
         # OLD BLOOD has dried into the stone: its edge is uneven, and it is as dull as the stone.
         dried = m.times(m.share(m.two("Add", m.times(corner, 1.0, "R"), m.times(m.two("Subtract", patches, m.number(0.5)), 0.6)), 0.30, 0.62), 0.90)
@@ -173,7 +196,7 @@ def material(first, place, made):
     m.link(m.node("Time"), "", breath, "")
     strength = m.node("Power", const_exponent=1.3)
     m.link(heat, "", strength, "Base")
-    glow = m.two("Multiply", m.node("ScalarParameter", parameter_name="Glow", default_value=GLOW),
+    glow = m.two("Multiply", m.node("ScalarParameter", parameter_name="Glow", default_value=GLOWS.get(first, GLOW)),
                  m.two("Add", m.number(1.0), m.two("Multiply", breath, m.node("ScalarParameter", parameter_name="Swell", default_value=SWELL))))
     weak, strong = LIGHTS.get(first.split("_")[0], EMBERS)
     burning = m.between(m.colour(*weak), m.colour(*strong), heat)
@@ -239,7 +262,7 @@ def main():
     if not files:
         raise RuntimeError(f"no .fbx file lies in {folder}")
     sets = {set_of(file.stem): place_of(file.stem) for file in files}
-    needed = [folder / f"{first}_{name}.png" for first, place in sets.items() for name in ("colour", "normal", "orm")
+    needed = [folder / f"{first}_{name}.png" for first, place in {SAME_PICTURES.get(first, first): place for first, place in sets.items()}.items() for name in ("colour", "normal", "orm")
               if not assets.does_asset_exist(f"{place}/T_{MATERIALS[first].removeprefix('M_')}_{name}")]
     if missing := [str(one) for one in needed if not one.is_file()]:
         raise RuntimeError(f"nothing was made, because these pictures are missing: {missing}")

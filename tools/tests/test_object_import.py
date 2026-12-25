@@ -417,6 +417,21 @@ def test_a_sets_light_has_one_colour_in_the_game_and_in_the_preview(imports):
         assert max(weak) != weak[0] and max(strong) != strong[0], "neither red nor orange"
 
 
+def test_the_portal_is_lighter_and_the_banner_greyer_in_the_game_as_in_the_preview(imports):
+    """In the game's first pictures the portal's front measured 14 to 17 of 255 and the cloth was blue."""
+    from void_arch_surfaces import STRIPS
+
+    preview = {line.targets[0].id: line.value for line in ast.parse((MODELS / "object_models.py").read_text(encoding="utf-8")).body
+               if isinstance(line, ast.Assign) and isinstance(line.targets[0], ast.Name)}
+    for name in ("GLOWS", "SAME_PICTURES", "LIGHTER", "FADED"):
+        assert ast.literal_eval(preview[name]) == getattr(imports, name), name
+    # ONLY THE SKIN AND THE STONE: the teeth and the black of the tear lie above them in the picture. The strips are counted from its foot.
+    (skin, stone) = imports.LIGHTER["void_arch"]
+    assert [round(1 - edge, 6) for edge in (*skin[:2], *stone[:2])] == [STRIPS["skin"][1], STRIPS["skin"][0], STRIPS["stone"][1], STRIPS["stone"][0]]
+    assert skin[2] > 1 and stone[2] > 1
+    assert imports.set_of("Void_Portal_arch") == "void_arch" != imports.set_of("Void_GraspingTentacles_slab1")
+
+
 def test_no_set_takes_pictures_that_another_script_made(imports):
     """`pictures` uses one that is in the game already: Death's own set had the name of the graves' pictures, and would have worn those."""
     content = ROOT / "game" / "Content" / "Models"
