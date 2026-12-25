@@ -2,6 +2,34 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — The lava islands have their ground: rock under ash, broken shores, one plane of lava, roads of iron and stone
+
+**SAID FIRST.** Nobody has played it. Furnace, cages, anvil, houses, crags and trees are still grey stand-ins; they are the next step. No ordinary dungeon uses
+the islands. Two late corrections, duller iron and a shore that breaks in slanted pieces, were checked by the compiler and by the shore's outline outside the engine, and had
+not been seen in the game when this was written.
+
+**WHAT ONE SEES.** Cracked rock under drifts of ash, laid by the place in the world, so that the floor's squares of 4 m do not show in it. The player's old road is of
+cobbles that thin out to one side. Roads of the demons are of riveted iron plates on piles, with a rail of posts and chain along each side; roads of stone are of dressed
+blocks. All of it is made by our own scripts (`tools/models/lava_pictures.py`, `lava_road.py`, `tools/generate_lava_islands.py`); nothing comes from a bought pack.
+
+**THE SHORE IS ONE SHAPE FOR EACH SHORE** (`FCataclysmIslandShore`), not pieces along the squares' sides. It follows the island's line, is smoothed, and is pushed outward: at
+most 2 m past the ground that can be walked on, and never short of it, so nobody stands in the air. Its level top wears the ground's look. **So a strip up to 2 m wide looks like
+ground and cannot be walked on.** Where two rocks touch only at a corner, the shore may end on the other rock, which goes on.
+
+**NOTHING GLOWS ON GROUND ONE CAN WALK ON.** The lava glows in its seams, and so do the feet of the shores and of the rocks that lie in it. That light is painted in the material:
+no light was added to the floor.
+
+**ENEMIES MUST STAND OUT.** The ash in the sun was measured at 72 to 75 of 255 in the game's pictures, near the 72 the halls were given. The bodies of four imps there were at 46 to
+60, one hound at 48 on ground of 58. The lava's cooled skin is at 22. Rust is brown and dark, because a road's orange could be taken for fire.
+
+**WHAT IT COSTS,** in the editor's game at 2560 x 1080, two runs each, before the shores were given their last form: the graphics card's median was 6.5 and 6.4 ms, against 7.2 ms
+twice for a floor of halls. The floors differ in more than their ground: 264 creatures stood in the halls and 213 on the islands. The ground, the lava and the light were
+not measured by themselves. The stairs take about 0.18 s longer: models 71 to 77 ms, shores and placing 87 to 94 ms, the plan 10 to 14 ms.
+
+**NOT MEASURED:** a creature that stands in shade, and any of this in the packaged game. No genre research was done for it.
+
+---
+
 ## 2026-12-25 — Demonic's lava islands as a floor, in grey: seven to nine islands in a sea of lava, joined by roads
 
 **SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first step; the
