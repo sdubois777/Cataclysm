@@ -2452,17 +2452,17 @@ HELL_RING = {
     **BURNT_STRIP,
     "Lit": {"material": "MI_FX_FlameDeep", "burst": 46, "life": (0.3, 0.5), "wide": (26, 44), "tall": (44, 68), "at": AT_THE_RIM + on_the_floor("18.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(24.0))",
             "tilt": 12, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
-    "Flames": BURNS | {"material": "MI_FX_FlameDeep", "wide": (24, 36), "tall": (40, 60), "at": AT_THE_RIM + on_the_floor("16.0"), "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))",
+    "Flames": BURNS | {"material": "MI_FX_FlameDeep", "wide": (18, 26), "tall": (28, 40), "at": AT_THE_RIM + on_the_floor("11.0"), "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))",
                        "tilt": 14, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.45 + 0.7 * {EASE}"},
-    "Tips": BURNS | {"material": "MI_FX_Smoke", "wide": (22, 34), "tall": (28, 44), "at": AT_THE_RIM + on_the_floor("36.0"), "speed": "float3(3.0, 2.0, 26.0 + rand(18.0))",
+    "Tips": BURNS | {"material": "MI_FX_Smoke", "wide": (18, 28), "tall": (22, 34), "at": AT_THE_RIM + on_the_floor("25.0"), "speed": "float3(3.0, 2.0, 26.0 + rand(18.0))",
                      "tilt": 180, "drag": 0.6, "size": THICK, "follows": True, "colour": SOOT, "alpha": "0.6 * sin({age} * 3.14159)", "grow": f"0.5 + 0.9 * {EASE}"},
 }
 #: AND AT THE FEET OF WHOEVER STANDS IN IT: the same dark fire, a few small flames, because thirty may stand there.
 AT_THE_FEET = f"{OUT} * (18.0 + rand(20.0)) + "
 INSIDE = {
-    "Flames": {"material": "MI_FX_FlameDeep", "rate": 9, "life": (0.3, 0.55), "wide": (22, 34), "tall": (36, 58), "at": AT_THE_FEET + on_the_floor("15.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(20.0))", "tilt": 12,
+    "Flames": {"material": "MI_FX_FlameDeep", "rate": 9, "life": (0.3, 0.55), "wide": (18, 26), "tall": (28, 44), "at": AT_THE_FEET + on_the_floor("12.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(20.0))", "tilt": 12,
                "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
-    "Tips": {"material": "MI_FX_Smoke", "rate": 4, "life": (0.4, 0.7), "wide": (22, 34), "tall": (28, 44), "at": AT_THE_FEET + on_the_floor("38.0"), "speed": "float3(3.0, 2.0, 30.0 + rand(20.0))", "tilt": 180, "drag": 0.6,
+    "Tips": {"material": "MI_FX_Smoke", "rate": 4, "life": (0.4, 0.7), "wide": (18, 28), "tall": (22, 34), "at": AT_THE_FEET + on_the_floor("28.0"), "speed": "float3(3.0, 2.0, 30.0 + rand(20.0))", "tilt": 180, "drag": 0.6,
              "follows": True, "colour": SOOT, "alpha": "0.5 * sin({age} * 3.14159)", "grow": f"0.5 + 0.9 * {EASE}", "behind": True},
 }
 
