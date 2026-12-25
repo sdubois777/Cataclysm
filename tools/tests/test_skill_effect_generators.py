@@ -258,6 +258,38 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
     assert lowest(twice, 1.0, 96.0) == pytest.approx(-94.0)
 
 
+def lies_on_the_floor(spec: dict) -> bool:
+    """Whether an emitter's particles move with the effect and are placed from the floor."""
+    return bool(spec.get("follows")) and (bool(spec.get("floor")) or "User.Floor" in spec["at"])
+
+
+def test_what_lies_on_the_floor_round_a_body_is_marked_so_that_it_does_not_turn_with_it():
+    """The owner on Conflagration's ring, 2026-12-24: "it spins with you when you turn which is super annoying"."""
+    marked = []
+    for played in TABLES:
+        system = dict(re.findall(r'constexpr const TCHAR\* (\w+) =\s*TEXT\("/Game/Effects/Systems/Skills/(\w+)\.', played))
+        # NOT `Carried` AND `Ploughs`: what goes ahead of a charge has a front, and turns with it.
+        for row, moment, effect, rest in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(While|HeldOn|Sheltered|Cursed|Commanded|DeviceHolds), (\w+), (ESize::[^}]*)\}', played):
+            if effect in system and any(lies_on_the_floor(spec) for spec in PLAYABLE[system[effect]].values()):
+                assert "ESize::Radius" in rest or "bOnTheFloor=*/true" in rest, (row, moment)
+                marked.append((row, moment))
+                assert not any("spin" in spec and spec.get("floor") for spec in PLAYABLE[system[effect]].values()), (row, moment, "it may not turn by itself either")
+    assert {("Demonic_All_Aura", "While"), ("Demonic_All_Aura", "Cursed"), ("Demonic_Greataxe_Support", "HeldOn"), ("War_All_Aura", "While")} <= set(marked)
+
+
+def test_conflagration_is_burnt_ground_with_a_few_flames_and_no_band_of_fire():
+    """The coordinator's order of 2026-12-24: 10 to 14 small flames at any moment, at least a metre apart, and no light."""
+    ring = EFFECTS.HELL_RING
+    assert not any("light" in spec for spec in ring.values())
+    flames = ring["Flames"]
+    assert [name for name, spec in ring.items() if "rate" in spec and "Flame" in spec["material"]] == ["Flames"]
+    assert 10 <= flames["rate"] * sum(flames["life"]) / 2 <= 14
+    together = math.ceil(flames["rate"] * flames["life"][1])
+    turned = sorted(index * 2.39996 % math.tau for index in range(together))
+    nearest = min(b - a for a, b in zip(turned, [*turned[1:], turned[0] + math.tau], strict=True))
+    assert 390.0 * nearest >= 100.0, "two that burn at once stand less than a metre apart"
+
+
 def test_the_game_plays_only_systems_the_script_builds():
     built = {f"{EFFECTS.FOLDER}/{name}" for name in PLAYABLE}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built

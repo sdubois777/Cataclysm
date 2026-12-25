@@ -256,6 +256,15 @@ struct FCataclysmSkillVisual
 	 * more, whatever else the skill has left on it. Null for one that stays as long as anything the skill leaves.
 	 */
 	const TCHAR* KeptByTag = nullptr;
+	/** FOR ONE SIZED BY A BODY that lies or stands on the floor round it: a ring of flame at its feet. */
+	bool bOnTheFloor = false;
+
+	/**
+	 * WHAT LIES OR STANDS ON THE FLOOR ROUND A BODY KEEPS ITS DIRECTION WHEN THE BODY TURNS. Only what is fastened to the body itself turns with it:
+	 * a glow, coils round the arms, a wedge before a charge. The owner on Conflagration's ring, 2026-12-24: "it spins with you when you turn which
+	 * is super annoying". What is sized by a radius always lies on the floor.
+	 */
+	bool KeepsItsDirection() const { return bOnTheFloor || Size == ECataclysmVisualSize::Radius; }
 };
 
 /** Where one moment of a use happens, and the figures its effects are sized by. All in centimetres. */
@@ -599,6 +608,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TArray<TPair<FVector, FVector>> Followed;
 		/** As if as many of everything were seen as may be at once. */
 		bool bNoRoom = false;
+		/** Whether `BeginLasting` hangs an empty component where it would hang an effect: no test has a renderer, and without one there are no effects. */
+		bool bHangsStandIns = false;
+		/** Those, each with the row it stands for. */
+		TArray<TPair<const FCataclysmSkillVisual*, TWeakObjectPtr<USceneComponent>>> StandIns;
 	};
 
 	/** Turns, moves and stretches looks that last so that they run from one point to another. For `FCataclysmLineBetween`. */

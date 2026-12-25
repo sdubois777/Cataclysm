@@ -4082,6 +4082,86 @@ bool FCataclysmLooksRingGrowsTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksFloorKeepsDirectionTest,
+							"Cataclysm.SkillLooksShapes.WhatLiesOnTheFloorRoundABodyKeepsItsDirectionWhenTheBodyTurns")
+
+/** The owner on Conflagration's ring, 2026-12-24: "it spins with you when you turn which is super annoying". */
+bool FCataclysmLooksFloorKeepsDirectionTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(/*bEveryEffectLoads=*/true);
+	Answer.bHangsStandIns = true;
+	UWorld* const World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRotator Before(0.0, 30.0, 0.0);
+	const FRotator Turned(0.0, 120.0, 0.0);
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* const Carriers[] = {World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, Before, Spawn),
+								World->SpawnActor<ACataclysmMinion>(FVector(10.0f * M, 0.0f, 0.0f), Before, Spawn), EnemyAt(World, FVector(20.0f * M, 0.0f, 0.0f))};
+	// EVERY MOMENT THAT LASTS ON A BODY as a whole and on no part of it.
+	const EMoment OnABody[] = {EMoment::While, EMoment::HeldOn, EMoment::Sheltered, EMoment::Cursed, EMoment::Carried, EMoment::Ploughs, EMoment::Commanded, EMoment::Stands,
+							   EMoment::DeviceHolds};
+	TSet<FString> Kept;
+	int32 Turns = 0;
+	for (AActor* const Carrier : Carriers)
+	{
+		if (!TestNotNull(TEXT("set-up: a player, a minion and an enemy"), Carrier))
+		{
+			return false;
+		}
+		Carrier->SetActorRotation(Before);
+		Answer.StandIns.Reset();
+		TSet<TPair<FName, uint8>> Begun;
+		for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+		{
+			const TPair<FName, uint8> One(FName(Visual.SkillRow), static_cast<uint8>(Visual.Moment));
+			if (MakeArrayView(OnABody).Contains(Visual.Moment) && !Begun.Contains(One))
+			{
+				Begun.Add(One);
+				FCataclysmSkillVisuals::BeginLasting(Carrier, One.Key, NAME_None, Visual.Moment, nullptr, NAME_None, FVector::ZeroVector, /*RadiusCm=*/4.0f * M);
+			}
+		}
+		TArray<double> Yaws;
+		for (const TPair<const FCataclysmSkillVisual*, TWeakObjectPtr<USceneComponent>>& One : Answer.StandIns)
+		{
+			Yaws.Add(One.Value.IsValid() ? One.Value->GetComponentRotation().Yaw : 0.0);
+		}
+		const FVector From = Carrier->GetActorLocation();
+		Carrier->SetActorLocationAndRotation(From + FVector(3.0f * M, 0.0f, 0.0f), Turned);
+		for (int32 Index = 0; Index < Answer.StandIns.Num(); ++Index)
+		{
+			const FCataclysmSkillVisual& Visual = *Answer.StandIns[Index].Key;
+			const USceneComponent* const Hung = Answer.StandIns[Index].Value.Get();
+			const FString Name = FString::Printf(TEXT("%s at moment %d on %s"), Visual.SkillRow, static_cast<int32>(Visual.Moment), *Carrier->GetClass()->GetName());
+			if (!TestNotNull(*(TEXT("set-up: it hangs there: ") + Name), Hung))
+			{
+				continue;
+			}
+			const double By = FMath::Abs(FRotator::NormalizeAxis(Hung->GetComponentRotation().Yaw - Yaws[Index]));
+			const bool bOnTheFloor = Visual.Size == ESize::Radius || Visual.bOnTheFloor;
+			if (bOnTheFloor)
+			{
+				Kept.Add(Visual.SkillRow);
+				TestEqual(*(TEXT("**IT KEEPS ITS DIRECTION AS THE BODY TURNS**: ") + Name), By, 0.0, 0.1);
+			}
+			else
+			{
+				++Turns;
+				TestEqual(*(TEXT("**AND WHAT IS FASTENED TO THE BODY TURNS WITH IT**: ") + Name), By, 90.0, 0.1);
+			}
+			TestEqual(*(TEXT("both go where it goes: ") + Name), FVector::Dist2D(Hung->GetComponentLocation(), Carrier->GetActorLocation()), 0.0, 1.0);
+		}
+	}
+	for (const TCHAR* const Row : {TEXT("Demonic_All_Aura"), TEXT("Demonic_Fist_Ultimate"), TEXT("Death_All_Aura"), TEXT("Death_Greatsword_Support"), TEXT("War_All_Aura"),
+								   TEXT("Demonic_Greataxe_Support")})
+	{
+		TestTrue(*FString::Printf(TEXT("%s has something on the floor"), Row), Kept.Contains(Row));
+	}
+	TestTrue(TEXT("CONTROL: some looks are fastened to the body"), Turns > 0);
+	return true;
+}
+
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksTetherRoomTest,
 							"Cataclysm.SkillLooksShapes.ATethersChainWaitsForRoomAndIsDrawnAgainWhenSomethingEndedIt")
 

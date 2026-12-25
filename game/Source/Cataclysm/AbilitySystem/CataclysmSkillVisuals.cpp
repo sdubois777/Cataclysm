@@ -719,6 +719,15 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
 	const bool bFlies = (Moment == ECataclysmVisualMoment::Flight || Moment == ECataclysmVisualMoment::FlightBack) && On;
 	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);
+	USceneComponent* const HangsOn = On ? On : FCataclysmBodySlide::HangsOn(*User);
+	const auto TurnAsItShould = [On](USceneComponent& Hung, const FCataclysmSkillVisual& Visual)
+	{
+		if (!On && Visual.KeepsItsDirection())
+		{
+			Hung.SetUsingAbsoluteRotation(true);
+			Hung.SetWorldRotation(FRotator::ZeroRotator);
+		}
+	};
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -728,6 +737,14 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 		}
 		const float Scale = ScaleFor(Visual, Place);
 		Note(Visual, Place, Scale, DamageType, Yaw);
+		if (TestAnswer && TestAnswer->bHangsStandIns)
+		{
+			USceneComponent* const StandIn = NewObject<USceneComponent>(User);
+			StandIn->SetupAttachment(HangsOn, Socket);
+			StandIn->RegisterComponent();
+			TurnAsItShould(*StandIn, Visual);
+			TestAnswer->StandIns.Emplace(&Visual, StandIn);
+		}
 		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
 		if (!System)
 		{
@@ -738,8 +755,12 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 			continue;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
-			System, On ? On : FCataclysmBodySlide::HangsOn(*User), Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
+			System, HangsOn, Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
 			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
+		if (Component)
+		{
+			TurnAsItShould(*Component, Visual);
+		}
 		if (Component && On)
 		{
 			// UPRIGHT, AND NOT AS LARGE AGAIN AS THE PART IS: a greataxe is drawn at 1.75 times its model.
@@ -765,7 +786,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, Yaw, [&](const FCataclysmOtherLook& Other)
 	{
-		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, On ? On : FCataclysmBodySlide::HangsOn(*User)));
+		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, HangsOn));
 	});
 	return Lasting;
 }

@@ -615,9 +615,9 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Whip_Special"), EMoment::Hit, DemonicWelt, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Whip_Special"), EMoment::Between, DemonicTether, ESize::Length, WayLengthCm, 24},
 
-		// THE AURA, Conflagration: a ring of hellfire as wide as it reaches, and small flames at the feet of whoever stands in it.
+		// THE AURA, Conflagration: a ring of burnt ground as wide as it reaches, and small dark flames at the feet of whoever stands in it.
 		{TEXT("Demonic_All_Aura"), EMoment::While, DemonicHellRing, ESize::Radius, AuraRadiusCm, 4},
-		{TEXT("Demonic_All_Aura"), EMoment::Cursed, DemonicInside, ESize::Body, GlowBodyCm, StruckAtOnce},
+		{TEXT("Demonic_All_Aura"), EMoment::Cursed, DemonicInside, ESize::Body, GlowBodyCm, StruckAtOnce, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/true},
 		{TEXT("Demonic_All_Aura"), EMoment::FireLeaps, DemonicLeap, ESize::Length, WayLengthCm, StruckAtOnce},
 
 		// THE LAST SEVEN SKILL ENCHANTMENTS of the Dagger, the Warhammer and the Greataxe that looked as the skill does without them, 2026-12-23:
@@ -627,7 +627,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Dagger_Support"), EMoment::Arrive, DemonicPrimed, ESize::Body, GlowBodyCm, 2},
 		{TEXT("Demonic_Greataxe_Special"), EMoment::Carried, DemonicSkid, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Greataxe_Support"), EMoment::HeldOn, DemonicHeldFire, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greataxe_Support"), EMoment::HeldOn, DemonicHeldFire, ESize::Body, GlowBodyCm, 2, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/true},
 		{TEXT("Demonic_Greataxe_Ultimate"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 3},
 		{TEXT("Demonic_Warhammer_Heavy"), EMoment::ThrownInto, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Warhammer_Movement"), EMoment::Carried, DemonicComet, ESize::Body, GlowBodyCm, 2},

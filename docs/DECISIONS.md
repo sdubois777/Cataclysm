@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — What lies on the floor round a body does not turn with it, and Conflagration is a ring of burnt ground
+
+**SAID FIRST.** The new ring has not been seen in the game yet: its picture and its settings are written, and its effect files are not made. Nobody has
+played it.
+
+**The owner while playing, 2026-12-24**, verbatim: "conflageration's circle is way too orange, and for some reason it spins with you when you turn which is
+super annoying". The rule and the look below are the coordinating session's order. No genre research was done.
+
+- **The rule for every effect that lasts on a body:** what lies or stands on the floor round it goes where the body goes and keeps its direction. Only what
+  is fastened to the body itself turns with it: a glow, coils round the arms, a wedge before a charge. It holds for a player, a minion and an enemy.
+- **Which those are:** every effect sized by a radius (Conflagration, Living Pyre, Pall of Ending, Grave Muster, Blood and Iron), and two sized by a body that
+  say so in their row (`FCataclysmSkillVisual::bOnTheFloor`): the flames at the feet of enemies inside Conflagration, and the ring of fire round one who
+  holds Burning Wrath. Looks made of models kept their direction already.
+- **Why it was too orange:** 170 flames a second stood on 25 m of edge and closed it to one even orange band, with an orange line under them that turned by
+  itself.
+- **Conflagration now:** a charred strip about 28 cm wide with ragged edges and nine gaps, ember light in some of its cracks (under a tenth of its area), and
+  about eleven dark flames at any moment, ankle high, each for half a second to 0.7 seconds, at least a metre apart, with a little black smoke over each. Knee
+  high for half a second as it is switched on. No light. The flames at the feet of enemies inside are the same fire, half as many as before.
+- **Not a plain red circle**, because a red circle on the floor means an enemy's blow.
+
+---
+
 ## 2026-12-24 — The stairs are seen as stairs of the dungeon's stone, and a rusted grate lies over them while they are shut
 
 **SAID FIRST.** Judged in still pictures taken in the game; nobody has played with them yet. The dust of the falling grate is faint: it stays
