@@ -282,7 +282,7 @@ def stalk():
     for k in range(first, len(p.faces)):
         # BRIGHTEST DEEP IN THE MIDDLE, so that its rim does not end like a lamp's.
         out = np.linalg.norm(corners[list(p.faces[k])][:, :2], axis=1)
-        p.colours[k][:, 3] = np.interp(out, (3, 15), (0.25, 0.94))
+        p.colours[k][:, 3] = np.interp(out, (3, 15), (0.00, 0.70))
     claws(p, 27)
     burst_floor(p, 60, 15, 3, 12)
     return p
