@@ -65,8 +65,8 @@ rule drew the ground every rule's zone is drawn as, and nothing else. The look b
 
 ## 2026-12-24 — What lies on the floor round a body does not turn with it, and Conflagration is a ring of burnt ground
 
-**SAID FIRST.** The strip was made anew on 2026-12-25 as one flat model and has been judged only as a picture laid over one of the game's; its files are not made yet.
-Nobody has played it.
+**SAID FIRST.** Nobody has played it. The strip was made anew on 2026-12-25 as one flat model and has been judged in films of the game, with one player standing, turning
+and running, and with twelve enemies inside.
 
 **The owner while playing, 2026-12-24**, verbatim: "conflageration's circle is way too orange, and for some reason it spins with you when you turn which is
 super annoying". The rule and the look below are the coordinating session's order. No genre research was done.
@@ -86,9 +86,13 @@ super annoying". The rule and the look below are the coordinating session's orde
 - **It glows only in places:** about five stretches of the cracks at a time, each for three and a half to five seconds, then it dies there and begins elsewhere. The
   rest is dead ground. Two to four flames up to the ankle stand together on a glowing place and nowhere else: orange in the core, dark red-brown from half their height,
   and only soot at the point. Over them the lowest smoke is a dull red-brown, as if lit from below, and above it thin and a little lighter than the floor, because darker
-  smoke cannot be seen on dark stone. It is gone at the height of a hip. Knee high in all sixteen places for half a second as it is switched on. No light.
+  smoke cannot be seen on dark stone. That smoke is faint. It is gone at the height of a hip. Knee high in all sixteen places for half a second as it is switched on. No light.
 - **Living Pyre's ring is the same strip**, because it was the same closed orange band (120 flames a second). It stays the stronger one: six to eight places glow, with
   flames up to the knee that grow a little with every hit taken. The fire on the body, its tongues to the edge and its light are as they were approved.
+- **Measured in the film's pictures**, on the strip's own area: 70 of 255 without the aura, 46 with Conflagration and 49 with Living Pyre; at most 0.2 and 1.1 of 100 dots
+  are lighter than 130, where 8 are allowed.
+- **Times**, the middle of three runs at 2560 x 1440, the most over the time before the key: game thread 0.36 ms for Conflagration, 0.43 ms with twelve enemies inside and
+  0.31 ms for Living Pyre, where 0.3 ms are asked for; graphics card 0.32, 0.21 and 0.39 ms, where 0.5 ms are. Somebody was at the machine during all of them.
 - **The first strip of 2026-12-24 was sent back** by the coordinating session: evenly wide and flat black with blunt ends, it looked like a dashed circle drawn with a
   marker, and its single flames were hardly found.
 - **Not a plain red circle**, because a red circle on the floor means an enemy's blow.

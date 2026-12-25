@@ -158,6 +158,8 @@ def import_pictures() -> dict[str, unreal.Texture2D]:
         # NUMBERS AND NOT COLOURS, so the middle grey of the picture is one half in the material.
         set_and_check(texture, "srgb", False)
         set_and_check(texture, "compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        # WHOLE FROM THE START: a mesh made in code tells the engine nothing of how sharp its picture has to be, and the strip's cracks were a blur.
+        set_and_check(texture, "never_stream", name == "T_FX_BurntRing")
         save(texture)
         found[name] = texture
     return found

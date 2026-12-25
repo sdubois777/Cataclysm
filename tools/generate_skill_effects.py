@@ -1230,7 +1230,7 @@ HOOK = {
 #: lets it glow in places: a stretch of the cracks lights up, and after about four seconds it dies there and another begins. HERE is what stands on those
 #: places: two to four flames, and a smoke that is lit from below where it leaves them. Darker than the stone it could not be seen (2026-12-25).
 UNDER_GLOW = f"({FIRE} * 0.05 + float3(0.035, 0.02, 0.014))"
-THIN_GREY = "float3(0.150, 0.140, 0.130)"
+THIN_GREY = "float3(0.078, 0.073, 0.068)"
 
 
 def on_a_glow(rate: float, glows: float, burning: int, apart: float, beside: float) -> str:
@@ -1249,7 +1249,7 @@ def low_smoke(rate: float, glows: float, burning: int, larger: float) -> dict:
 
 def thin_smoke(rate: float, glows: float, burning: int, larger: float) -> dict:
     """Above that thin and grey, a little lighter than the floor, and gone at the height of a hip."""
-    return {"material": "MI_FX_Dust", "rate": rate, "life": (0.9, 1.3), "wide": (26 * larger, 40 * larger), "tall": (34 * larger, 54 * larger),
+    return {"material": "MI_FX_Dust", "rate": rate, "life": (0.9, 1.3), "wide": (40 * larger, 62 * larger), "tall": (50 * larger, 80 * larger),
             "at": on_a_glow(rate, glows, burning, 12.0, 8.0) + on_the_floor("34.0"), "speed": "float3(5.0, 3.0, 34.0 + rand(16.0))", "tilt": 180, "drag": 0.5, "size": THICK, "follows": True,
             "colour": THIN_GREY, "alpha": "0.42 * sin(pow({age}, 0.7) * 3.14159)", "grow": f"0.5 + 0.8 * {EASE}", "behind": True}
 
@@ -1261,7 +1261,7 @@ HIGHER = f"(0.75 + 0.95 * {FULL})"
 BURNS_AWAY = "1.0 - pow({age}, 2.5)"
 #: SEVEN PLACES GLOW AT A TIME where Conflagration has five, with flames up to the knee on the six youngest.
 PYRE_GLOWS, PYRE_BURNING = burnt_places.LIVING_PYRE
-PYRE_FLAMES, PYRE_SMOKES = 30, 11
+PYRE_FLAMES, PYRE_SMOKES = 32, 12
 PYRE = {
     "Catch": {"material": "MI_FX_Flame", "burst": 26, "life": (0.35, 0.7), "wide": (50, 90), "tall": (100, 190), "at": f"{OUT} * 24.0 + " + on_the_floor("26.0 + rand(90.0)"),
               "speed": f"{OUT} * (120.0 + rand(320.0)) + float3(0, 0, 120.0 + rand(160.0))", "drag": 3.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.5))",
@@ -1274,7 +1274,7 @@ PYRE = {
                 "colour": f"{FIRE} * (0.35 + rand(0.45))", "alpha": "sin({age} * 3.14159)", "grow": f"{HIGHER} * (0.5 + 0.6 * {EASE})"},
     "RimFlames": {"material": "MI_FX_FlameLow", "rate": PYRE_FLAMES, "life": (0.5, 0.75), "wide": (30, 50), "tall": (44, 100), "at": on_a_glow(PYRE_FLAMES, PYRE_GLOWS, PYRE_BURNING, 24.0, 14.0) + on_the_floor("24.0"),
                   "speed": "float3(0.0, 0.0, 8.0 + rand(14.0))", "tilt": 14, "size": THICK, "follows": True, "colour": f"{DIM_FIRE} * (0.7 + rand(0.4)) + {FIRE} * 0.25", "alpha": BURNS_AWAY,
-                  "grow": f"(0.75 + 0.35 * {FULL}) * (0.45 + 0.7 * {EASE})"},
+                  "grow": f"(0.75 + 0.35 * {FULL}) * (0.7 + 0.4 * {EASE})"},
     "RimUnder": low_smoke(PYRE_SMOKES, PYRE_GLOWS, PYRE_BURNING, 1.3),
     "RimSmoke": thin_smoke(PYRE_SMOKES, PYRE_GLOWS, PYRE_BURNING, 1.3),
     "Embers": {"material": "MI_FX_Ember", "rate": 60, "life": (0.6, 1.4), "wide": (4, 8), "tall": (12, 28), "size": THICK, "follows": True, "along": True,
@@ -2461,12 +2461,12 @@ LASH_TIP = {
 #: four youngest and a thin smoke over them. NO LIGHT, and nothing spins. Knee high in all sixteen places for half a second as it is lit.
 SMALL_FIRE = f"({DIM_FIRE} * (0.6 + rand(0.35)) + {FIRE} * 0.14)"
 RING_GLOWS, RING_BURNING = burnt_places.CONFLAGRATION
-RING_FLAMES, RING_SMOKES = 20, 6
+RING_FLAMES, RING_SMOKES = 22, 7
 HELL_RING = {
     "Lit": {"material": "MI_FX_FlameLow", "burst": 48, "life": (0.3, 0.5), "wide": (24, 40), "tall": (34, 74), "at": burnt_places.at_in_hlsl(NUMBER, "rand(56.0) - 28.0") + " + " + on_the_floor("18.0"),
             "speed": "float3(0.0, 0.0, 14.0 + rand(24.0))", "tilt": 12, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
-    "Flames": {"material": "MI_FX_FlameLow", "rate": RING_FLAMES, "life": (0.5, 0.7), "wide": (16, 28), "tall": (20, 54), "at": on_a_glow(RING_FLAMES, RING_GLOWS, RING_BURNING, 20.0, 12.0) + on_the_floor("12.0"),
-               "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))", "tilt": 14, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.45 + 0.7 * {EASE}"},
+    "Flames": {"material": "MI_FX_FlameLow", "rate": RING_FLAMES, "life": (0.5, 0.7), "wide": (20, 32), "tall": (26, 56), "at": on_a_glow(RING_FLAMES, RING_GLOWS, RING_BURNING, 20.0, 12.0) + on_the_floor("12.0"),
+               "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))", "tilt": 14, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.7 + 0.4 * {EASE}"},
     "Under": low_smoke(RING_SMOKES, RING_GLOWS, RING_BURNING, 1.0),
     "Smoke": thin_smoke(RING_SMOKES, RING_GLOWS, RING_BURNING, 1.0),
 }
