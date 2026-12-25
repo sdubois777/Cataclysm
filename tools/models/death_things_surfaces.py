@@ -1,4 +1,4 @@
-"""The one set of pictures that everything Death places in a dungeon wears: old bone, grey wood, broken floor stone, rusted iron, black glass, grave earth, linen and pale light.
+"""The one set of pictures that everything Death places in a dungeon wears: old bone, grey wood, broken floor stone, rusted iron, black glass, grave earth, linen, pale light and dried skin.
 
     python death_things_surfaces.py <folder> [<surface> ...]
 
@@ -12,7 +12,7 @@ import numpy as np
 from demon_surfaces import Dark, main
 from war_surfaces import mix, step
 
-STRIPS = {"bone": (0.00, 0.20), "wood": (0.20, 0.35), "stone": (0.35, 0.50), "iron": (0.50, 0.61), "glass": (0.61, 0.75), "earth": (0.75, 0.86), "linen": (0.86, 0.96), "pale": (0.96, 1.00)}
+STRIPS = {"bone": (0.00, 0.20), "wood": (0.20, 0.35), "stone": (0.35, 0.46), "iron": (0.46, 0.57), "glass": (0.57, 0.71), "earth": (0.71, 0.81), "linen": (0.81, 0.91), "pale": (0.91, 0.95), "hide": (0.95, 1.00)}
 
 
 class Grave(Dark):
@@ -58,18 +58,18 @@ def stone():
 
 
 def iron():
-    """Iron out of a grave: rust has eaten nearly all of it, in scales of every size that lift; only here and there is it still black metal."""
+    """Dark grey iron out of a grave. Rust has eaten it in two or three LARGE patches, in scales that lift; the rest is dull and sound."""
     s = Grave("iron")
-    grain, broad, middle = s.rough(1.0, 2, 4), s.rough(10, 3, 4), s.rough(3.2, 4, 5)
-    # THE SCALES: where the noise passes a height a layer has come off, three layers deep. So their rims wander, and none is like the next.
-    layers = sum(step(middle + 0.45 * broad + 0.12 * grain, at, at + 0.05) for at in (-0.35, 0.05, 0.42)) / 3
-    pits = step(s.n(1.3, 6) + 0.4 * broad, 0.50, 0.85)
-    sound = step(broad - 0.3 * middle, 0.42, 0.62) * (1 - pits)
-    colour = mix((0.022, 0.012, 0.008), (0.088, 0.041, 0.021), step(0.5 * grain + 0.9 * layers + 0.4 * broad, -0.5, 1.4))
-    colour = mix(colour, (0.150, 0.092, 0.054), 0.40 * step(s.rough(2.2, 5, 4) + 0.3 * layers, 0.45, 1.0))
-    colour = mix(colour, (0.036, 0.034, 0.033), 0.85 * sound)
-    colour = mix(colour, (0.009, 0.006, 0.004), 0.75 * pits)
-    return colour, 0.20 * layers + 0.05 * grain - 0.16 * pits, 0.90 - 0.36 * sound + 0.06 * grain, 0.08 + 0.80 * sound
+    grain, broad, middle = s.rough(1.0, 2, 4), s.rough(30, 3, 3, long=1.4), s.rough(3.2, 4, 5)
+    layers = sum(step(middle + 0.12 * grain, at, at + 0.05) for at in (-0.35, 0.05, 0.42)) / 3
+    # ITS RIM is eaten in and out by the smaller noise, its inside is whole.
+    rust = step(broad + 0.16 * middle, 0.34, 0.50)
+    pits = step(s.n(1.3, 6) + 0.5 * broad, 0.72, 0.95)
+    marks = s.n(4.4, 7)
+    colour = mix((0.030, 0.0295, 0.030), (0.062, 0.060, 0.059), step(0.6 * grain + 0.4 * middle + 0.3 * marks, -0.9, 1.0))
+    colour = mix(colour, mix((0.024, 0.013, 0.009), (0.080, 0.038, 0.020), step(0.5 * grain + 0.9 * layers, -0.3, 1.3)), 0.92 * rust)
+    colour = mix(colour, (0.009, 0.007, 0.005), 0.7 * pits)
+    return colour, 0.20 * layers * rust + 0.05 * grain + 0.06 * marks * (1 - rust) - 0.14 * pits, 0.56 + 0.32 * rust + 0.06 * grain, 0.85 - 0.78 * rust
 
 
 def glass():
@@ -128,7 +128,17 @@ def pale():
     return colour, 0.04 * cloud + 0.05 * veins, 0.42 + 0.10 * cloud, np.clip(0.62 + 0.30 * cloud - 0.45 * veins, 0.05, 1)
 
 
-SURFACES = {"bone": bone, "wood": wood, "stone": stone, "iron": iron, "glass": glass, "earth": earth, "linen": linen, "pale": pale}
+def hide():
+    """Skin that dried on the bone: dark brown-grey, hard, drawn into long folds, cracked across."""
+    s = Grave("hide")
+    drawn, fine, broad = s.crests(2.6, 1, long=4.0), s.rough(0.8, 2, 4), s.rough(9, 3, 4, long=1.6)
+    deep, crack = step(drawn, 0.80, 0.98), s.lines(60, 7, 0.07, 4, tilt=2.2)
+    colour = mix((0.022, 0.017, 0.013), (0.076, 0.060, 0.045), step(0.8 * broad + 0.4 * fine, -0.9, 0.9))
+    colour = mix(colour, (0.007, 0.005, 0.004), np.maximum(0.8 * deep, crack))
+    return colour, 0.07 * broad - 0.16 * deep - 0.12 * crack + 0.03 * fine, 0.74 + 0.08 * fine, 0 * broad
+
+
+SURFACES = {"bone": bone, "wood": wood, "stone": stone, "iron": iron, "glass": glass, "earth": earth, "linen": linen, "pale": pale, "hide": hide}
 
 if __name__ == "__main__":
     main("death_things", SURFACES, STRIPS)

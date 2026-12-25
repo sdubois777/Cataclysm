@@ -12,8 +12,8 @@ import functools
 import numpy as np
 from demon_parts import AHEAD, LEFT, UP, Rock
 from field import Ball, noise
-from grave_parts import MIDDLE, NOWHERE, SKULL, Grave, curved
-from placed_parts import hung, limb, mound, ragged, rows_and_columns, sheet, strap, wrapped
+from grave_parts import MIDDLE, NOWHERE, SKULL, Grave, curved, shared
+from placed_parts import burst_floor, hung, limb, ragged, rows_and_columns, sheet, strap, wrapped
 from war_parts import turn, unit
 
 FEMUR, SHIN, ARM = "leg_femur.l", "leg_tibula.l", "arm_humerus.l"
@@ -27,46 +27,85 @@ class Dead(Grave):
         self.round.update(range(first, len(self.faces)))
         return made
 
+    def split_skull(self, at, looks, up, size, most, across):
+        """A skull that lost a part of its cap to a blow: what lies beyond the plane `across` (which way, how far from its middle) is gone, its rim jagged.
+        One looks into it, so it has an inner side."""
+        first = len(self.faces)
+        self.skull(at, looks, up, size, most)
+        corners, way, far = np.vstack(self.corners), unit(across[0]), across[1]
+        beyond = (corners - at) @ way + 2.2 * noise(corners, 5, 3) > far * size
+        gone = [k for k in range(first, len(self.faces)) if beyond[list(self.faces[k])].any()]
+        for k in reversed(gone):
+            del self.faces[k], self.places[k], self.colours[k]
+        kept = range(first, len(self.faces))
+        mine = np.unique(np.concatenate([np.array(self.faces[k]) for k in kept]))
+        new = dict(zip(mine.tolist(), range(len(mine)), strict=True))
+        inside = [k for k in kept if ((corners[list(self.faces[k])].mean(0) - at) @ way > -0.55 * far * size)]
+        faces, places = [tuple(new[j] for j in self.faces[k])[::-1] for k in inside], [self.places[k][::-1] for k in inside]
+        self.add(np.asarray(at, float) + 0.94 * (corners[mine] - at), faces, places, shade=np.full(len(mine), 0.10))
+        # UNREAL DROPS A CORNER THAT NO FACE USES, and its import refuses such a file.
+        used, renamed = np.unique(np.concatenate([np.array(f) for f in self.faces]), return_inverse=True)
+        ends = np.cumsum([len(f) for f in self.faces])
+        self.faces = [tuple(one.tolist()) for one in np.split(renamed, ends[:-1])]
+        self.corners, self.count = [np.vstack(self.corners)[used]], len(used)
+        self.round = {k for k in self.round if k < len(self.faces)} | set(range(first, len(self.faces)))
+
+    def nail(self, at, out, long=6.0):
+        out = unit(out)
+        self.turned(np.asarray(at, float) - out * 2, out, [(0, 0.7), (long, 0.7), (long, 1.9), (long + 1.0, 1.7)], "iron", 6, 0.05)
+
+    def hand(self, wrist, points, most=230, size=1.5, about=0.0):
+        """A dead hand whose fingers point along `points`, its wrist at `wrist`."""
+        names = ("hand_center.l", *(f"{one}.{finger}.l" for finger in ("thumb", "index", "middle", "ring", "little") for one in ("metacarpal", "proximal", "middle", "distal") if f"{one}.{finger}.l" in shared()))
+        root, tip = shared()["hand_center.l"][2], shared()["distal.middle.l"][0].mean(0)
+        own, way = unit(tip - root), unit(points)
+        one = unit(np.cross(own, AHEAD))
+        side = turn(unit(np.cross(way, (0.9, 0.2, 0.3))), way, about)
+        old, new = np.stack((own, one, np.cross(own, one))), np.stack((way, side, np.cross(way, side)))
+        self.bones(names, most, lambda c: np.asarray(wrist, float) + size * (c - root) @ old.T @ new, size=size)
+
 
 # the Grim Totem ------------------------------------------------------------------------------------------------------------
 
 #: Where the lantern hangs, and where it lies when the totem was dispelled.
-HOOK, FALLEN = (5.0, 66.0, 191.0), (34.0, 78.0, 15.0)
+HOOK, FALLEN = (8.0, 84.0, 193.0), (38.0, 92.0, 15.0)
 
 
 @functools.cache
 def post():
     p = Dead(41)
-    p.trunk([(0, -4, -10), (3, 12, 52), (-4, 15, 112), (3, -3, 176), (1, -8, 236)], (17, 14, 12, 10.5, 6.5), 13, 11, 3)
+    # IT LEANS AND TURNS as it grew, and split at the top under the rain.
+    p.trunk([(0, -6, -12), (7, 15, 46), (-7, 25, 100), (6, 0, 160), (2, -12, 206)], (17, 14.5, 12.5, 11.5, 10), 12, 12, 3)
+    p.trunk([(2, -15, 196), (5, -26, 228), (-2, -31, 262)], (7.5, 5.5, 2.2), 7, 12, 5)
+    p.trunk([(1, -7, 196), (-3, 4, 222), (2, 8, 243)], (7.0, 4.8, 2.0), 7, 12, 8)
     # THE LONG ARM holds the lantern, the short one a torn cloth.
-    p.trunk([(2, 0, 172), (6, 20, 196), (2, 46, 209), (5, 68, 203)], (8.5, 7, 5.5, 3.6), 9, 11, 7)
-    p.trunk([(-2, 8, 140), (-6, -20, 160), (-3, -52, 157)], (8, 6.5, 4.0), 9, 11, 11)
-    # THE SKULLS: a large one on the tip with its jaw hanging, two bound to the post under it.
-    p.skull((6, -8, 243), (1, -0.12, -0.30), size=1.85, most=700, jaw=24)
-    p.skull((16, -5, 168), (1, -0.35, -0.18), size=1.5, most=460)
-    p.skull((13, 20, 122), (0.9, 0.55, -0.15), up=(0.1, -0.25, 1), size=1.45, most=400, pale=-0.08)
-    p.skull((-18, 10, 138), (-1, 0.25, -0.2), size=1.35, most=360, pale=-0.12)
-    # TWO THIGH BONES crossed behind the large skull.
-    p.long_bone((-9, -46, 249), (-5, 26, 206), FEMUR, 1.5, 110)
-    p.long_bone((-12, 32, 252), (-8, -40, 203), FEMUR, 1.5, 110)
-    wrapped(p, (1, -6, 212), (0.05, -0.08, 1), 10.5, 13, loose=((-60, 34), (150, 26)))
-    wrapped(p, (3, 2, 152), (0.10, -0.25, 1), 13.0, 11, loose=((35, 30),))
+    p.trunk([(2, 0, 164), (5, 24, 192), (3, 54, 211), (8, 87, 205)], (8.5, 7, 5.5, 3.4), 8, 13, 7)
+    p.trunk([(-3, 12, 128), (-8, -22, 154), (-3, -56, 150)], (8, 6.5, 4.0), 8, 13, 11)
+    # THE SKULLS, each at its own height and its own slant, their faces turned up to who comes: one with its jaw hanging, one without, one split.
+    p.skull((19, -17, 214), (1, -0.32, 0.72), up=(-0.55, 0.45, 0.85), size=1.75, most=620, jaw=26)
+    p.nail((25, -15, 229), (0.7, 0.1, 0.6))
+    p.skull((20, 14, 158), (1, 0.50, 0.95), up=(-0.8, -0.55, 0.65), size=1.5, most=420, pale=-0.04)
+    p.nail((21, 11, 171), (0.4, -0.1, 0.9))
+    p.split_skull(np.array((16, 32, 106.0)), (0.95, 0.15, 0.55), (-0.45, 0.35, 0.85), 1.5, 440, ((-0.25, -0.75, 0.62), 2.6))
+    # WHAT HANGS on cords from the long arm: three ribs and a hand.
+    p.rope([(4, 40, 203), (6, 41, 186), (6, 40, 171)], 0.7, 5, every=12, surface="linen")
+    for k, z in enumerate((168, 159, 151)):
+        curved(p, f"ripcage_{(8, 10, 12)[k]:02d}", (7, 41 + k, z), (8 * k - 6, 12 - 9 * k, 60 + 25 * k), 40, 1.35 - 0.1 * k)
+    p.rope([(4, 60, 208), (6, 61, 192), (6, 60, 180)], 0.7, 5, every=12, surface="linen")
+    p.hand((6, 60, 181), (0.10, 0.05, -1), 210, 1.45, 70)
+    wrapped(p, (3, -12, 199), (0.05, -0.20, 1), 11.0, 9, turns=2)
     # ONE HEAVY TORN CLOTH on the short arm.
     columns = 28
-    y = np.linspace(-12, -50, columns)
-    top = np.column_stack((np.interp(y, (-50, -12), (-3, -3)), y, np.interp(y, (-50, -24, -12), (155, 156, 151))))
+    y = np.linspace(-14, -54, columns)
+    top = np.column_stack((np.interp(y, (-54, -14), (-3, -4)), y, np.interp(y, (-54, -26, -14), (149, 151, 146))))
     tears = ((15, 0.52),)
-    cloth = hung(top, 104 * ragged(columns, 6, 0.22, ((0.78, 0.34, 0.25), (0.05, 0.22, 0.2))), 1.5, 40, seed=3, tears=tears, waves=4)
+    cloth = hung(top, 100 * ragged(columns, 6, 0.22, ((0.78, 0.34, 0.25), (0.05, 0.22, 0.2))), 1.5, 40, seed=3, tears=tears, waves=4)
     sheet(p, cloth, "linen", (4, 3), tears)
     # THE CHAIN'S LAST LINKS stay on the arm when the lantern falls.
-    p.ring((5, 66, 203), (0.2, 1, 0), 5.4, 0.9, surface="iron")
-    p.chain([(5, 66, 199), (5, 66, 190)], 7.0, 0.8)
-    mound(p, 50, 21, 4, hole=9.0)
-    for at, size in (((38, -22, 3), 9.0), ((-30, 34, 3), 11.0), ((24, 36, 2), 7.0)):
-        p.clod(np.array(at, float), size, "stone")
-    curved(p, "ripcage_08", (40, 14, 5), (70, 10, 40), 60, 1.4)
-    p.long_bone((20, -46, 4), (54, -30, 3), ARM, 1.3, 80)
-    p.skull((33, 6, 7), (0.7, 0.5, 0.5), up=(-0.4, 0.3, 0.8), size=1.3, most=320, pale=-0.1)
+    p.ring((8, 84, 205), (0.2, 1, 0), 5.2, 0.9, surface="iron")
+    p.chain([(8, 84, 201), (8, 84, 192)], 7.0, 0.8)
+    burst_floor(p, 62, 4, 3, 15, hole=9.0)
+    curved(p, "ripcage_08", (52, 20, 4), (78, 10, 40), 44, 1.4)
     return p
 
 
@@ -113,73 +152,78 @@ TOTEM = {"stands": (totem(False), 1.0), "cleansed": (totem(True), 0.0)}
 # the Necrotic Bloom --------------------------------------------------------------------------------------------------------
 
 #: How far from the middle and how high the petals turn while the flower stands, and once it lies flat.
-HINGE, LYING = (15.0, 47.0), (25.0, 17.0)
-#: The petals: long or short, which way they look, how far they are open when the flower is open, how far when it lies flat.
-PETALS = tuple(("short" if k % 2 else "long", 60 * k + off, tilt, flat) for k, (off, tilt, flat) in enumerate(((4, 62, 98), (-5, 50, 95), (6, 68, 101), (-4, 55, 96), (3, 64, 99), (-6, 47, 94))))
+HINGE, LYING = (15.0, 47.0), (24.0, 17.0)
+#: The five petals, no two alike: how long and how wide each is, which way it looks, how far it is open when the flower is open, how far when it lies flat.
+PETALS = ((98, 28, 8, 58, 98), (74, 21, 77, 44, 94), (88, 25, 151, 63, 101), (66, 19, 222, 40, 96), (92, 24, 290, 54, 99))
 #: Which petals a damaged flower has lost: they lie on the floor (which way, how far from the middle, how turned).
-LOST = {0: (12, 74, 40), 4: (228, 82, -60)}
+LOST = {0: (12, 76, 40), 3: (228, 84, -60)}
+#: The bones of a real back, from the loins up to the neck, that a petal's keel is made of.
+BACKBONE = ("spine_lumbar_l2", "spine_lumbar_l1", "spine_thoracic_t12", "spine_thoracic_10", "spine_thoracic_8", "spine_thoracic_6", "spine_thoracic_4", "spine_cervical_c7", "spine_cervical_c5")
 
 
 @functools.cache
-def petal(kind, seed):
-    """One petal: a keel like a backbone with five ribs to each side that grip like fingers, and old skin of bone between them near the keel.
+def petal(k):
+    """One petal is half a rib cage: a backbone of real vertebrae, single round ribs that come round inward like fingers, and dried skin left beside the bone.
 
     It stands on its zero and looks inward, toward -x."""
-    p = Dead(50 + seed)
-    long, wide = (92.0, 27.0) if kind == "long" else (76.0, 24.0)
+    long, wide, *_ = PETALS[k]
+    p = Dead(50 + k)
+    rng = np.random.default_rng(510 + k)
     # IT BENDS outward at its foot and inward toward its tip.
-    angle = np.radians(np.interp(np.linspace(0, 1, 60), (0, 0.35, 1), (38, 4, -56)))
+    angle = np.radians(np.interp(np.linspace(0, 1, 60), (0, 0.35, 1), (38, 4, -50 - 3 * k)))
     way = np.cumsum(np.column_stack((np.sin(angle), 0 * angle, np.cos(angle))) * long / 60, axis=0)
 
     def on_keel(s):
-        at = np.column_stack([np.interp(s, np.linspace(0, 1, 60), way[:, k]) for k in range(3)])
+        """The place at the share `s` of its length, which way it runs on there, and which way is outward."""
+        at = np.array([np.interp(s, np.linspace(0, 1, 60), way[:, j]) for j in range(3)])
         lean = np.interp(s, np.linspace(0, 1, 60), angle)
-        ahead = np.column_stack((np.sin(lean), 0 * lean, np.cos(lean)))
-        return at, ahead, np.column_stack((np.cos(lean), 0 * lean, -np.sin(lean)))
+        return at, np.array((np.sin(lean), 0, np.cos(lean))), np.array((np.cos(lean), 0, -np.sin(lean)))
 
-    def along_rib(s, w, half):
-        """A place on the rib that leaves the keel at `s`, `w` of its length out: it climbs as it runs out and comes round inward."""
-        at, ahead, back = (one[0] for one in on_keel(np.array([s])))
-        q = abs(w)
-        return at + np.sign(w) * half * np.sin(1.15 * q) / np.sin(1.15) * LEFT + ahead * half * 0.50 * q**1.3 + back * half * (0.10 * q - 0.78 * q**2.1)
+    # THE BACKBONE, larger at its foot. Its spines look outward.
+    many = 7 if long > 80 else 6
+    for j, s in enumerate(np.linspace(0.05, 0.93, many)):
+        at, ahead, out = on_keel(s)
+        name = BACKBONE[round(j * (len(BACKBONE) - 1) / (many - 1))]
+        corners = shared()[name][0]
+        middle, size = corners.mean(0), long / many / np.ptp(corners[:, 2]) * 0.98
+        thick = min(size, 1.75) * rng.uniform(0.95, 1.08)
+        frame = np.stack((np.cross(out, ahead), out, ahead))
+        turned = turn(frame, ahead, rng.uniform(-9, 9))
+        p.bones((name,), 58, lambda c, at=at, middle=middle, size=size, thick=thick, turned=turned: at + ((c - middle) * (thick, thick, size)) @ turned, size=1.5)
+    # THE RIBS: each of its own length, with gaps between them, and one or two broken off.
+    ribs = 5 if long > 80 else 4
+    gone = set(rng.choice(2 * ribs, 2, replace=False).tolist())
 
-    ribs = 5
-    feet = np.linspace(0.14, 0.84, ribs)
-    halves = wide * np.interp(feet, (0, 0.35, 0.6, 1), (0.62, 1.0, 0.95, 0.42))
+    def on_rib(s, side, degrees, half, climbs):
+        at, ahead, out = on_keel(s)
+        a = np.radians(degrees)
+        return at + side * half * np.sin(a) * LEFT + out * half * (0.34 * np.sin(1.4 * a) - 0.98 * (1 - np.cos(a))) + ahead * half * climbs * (a / 2) ** 1.2
+
+    for j in range(ribs):
+        s = 0.15 + 0.68 * j / (ribs - 1)
+        for n, side in enumerate((-1, 1)):
+            half = wide * np.interp(s, (0.1, 0.4, 0.62, 0.9), (0.74, 1.0, 0.92, 0.52)) * rng.uniform(0.84, 1.10)
+            ends = rng.uniform(34, 52) if 2 * j + n in gone else rng.uniform(98, 132)
+            climbs, at = rng.uniform(0.30, 0.62), s + rng.uniform(-0.018, 0.018)
+            path = [on_rib(at, side, d, half, climbs) for d in np.linspace(3, ends, 5)]
+            thick = half * 0.085
+            long_way = np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
+            limb(p, path, (thick * 1.15, thick, thick * 0.95, thick * 0.80), "bone", every=long_way / (2.01 if ends < 60 else 4.01), squash=0.80, up=(1, 0, 0.2), soft=0.10, seed=10 * k + j, blunt=0.6, many=5)
+    # DRIED SKIN hangs only beside the backbone, torn off at a different width everywhere, with two places where nothing is left.
+    s = np.linspace(0.10, 0.90, 10)
     for side in (-1, 1):
-        for s, half in zip(feet, halves, strict=True):
-            # ONE OR TWO are broken off.
-            end = 0.55 if p.rng.uniform() < 0.10 else p.rng.uniform(0.92, 1.08)
-            path = [along_rib(s, side * w * end, half) for w in (0.0, 0.3, 0.62, 1.0)]
-            limb(p, path, (2.5, 2.1, 1.7, 0.7), "bone", every=np.linalg.norm(np.diff(path, axis=0), axis=1).sum() / 3.01, squash=0.62, up=(1, 0, 0.2), seed=seed, blunt=0.2, many=5)
-    # THE SKIN BETWEEN THEM, torn off in a hollow line between each two.
-    s = np.sort(np.concatenate((feet, (feet[:-1] + feet[1:]) / 2, (0.03, 0.93))))
-    whole = np.interp(s, feet, halves)
-    reach = np.where(np.isin(s, feet), 0.80, np.where(s > 0.9, 0.18, 0.42)) * p.rng.uniform(0.85, 1.12, len(s))
-    w = np.array((-1, -0.5, 0.0, 0.5, 1.0))
-    shape = np.array([[along_rib(a, b * c, d) for b in w] for a, c, d in zip(s, reach, whole, strict=True)])
-    flat = np.stack((np.broadcast_to((s * long)[:, None], shape.shape[:2]), w[None] * whole[:, None]), -1) + p.rng.uniform(0, 60, 2)
-    back = on_keel(s)[2]
-    dark = np.where(np.isin(s, feet), 0.55, 0.32)[:, None] * np.interp(np.abs(w), (0, 1), (0.8, 1.2))[None]
-    for off, over in ((0.5, False), (-0.5, True)):
-        first = len(p.faces)
-        rows_and_columns(p, shape + off * back[:, None] * np.interp(np.abs(w), (0.3, 1), (1, 0))[None, :, None], flat, "bone", shade=dark)
-        # THE FIRST looks away from the flower's middle, the other one toward it.
-        corners = np.vstack(p.corners)
-        a, b, c = (corners[k] for k in p.faces[first + 4 * (len(s) // 2) + 2][:3])
-        if (np.cross(b - a, c - a) @ back[len(s) // 2] < 0) != over:
-            turned_round(p, first)
-    # THE KEEL: knob after knob.
-    knobs = 8
-    t = np.linspace(0, 0.99, 2 * knobs + 1)
-    line, d, n = on_keel(t)
-    r = np.interp(t, (0, 0.5, 1), (5.4, 3.9, 1.3)) * np.where(np.arange(len(t)) % 2 == 1, 1.18, 0.72)
-    a = np.arange(6) / 6 * 2 * np.pi
-    rings = line[:, None] + (n * 1.0)[:, None] + (np.cos(a)[None, :, None] * LEFT + np.sin(a)[None, :, None] * n[:, None] * 1.15) * r[:, None, None]
-    first = len(p.faces)
-    p.loft(rings[:, ::-1], "bone", "bone")
-    outward(p, first, line.mean(0))
-    p.round.update(range(first, len(p.faces)))
+        reach = np.clip(26 + 24 * noise(np.column_stack((s * long, 0 * s + 40 * side, 0 * s + 90 * k)), 13, 5) + rng.uniform(-7, 7, 10), 3, 46)
+        reach[rng.integers(2, 8)] = 2.0
+        rows = np.array([[on_rib(one, side, 2 + (far - 2) * share, wide * np.interp(one, (0.1, 0.4, 0.62, 0.9), (0.74, 1.0, 0.92, 0.52)) * 0.97, 0.45) for share in (0, 0.55, 1)] for one, far in zip(s, reach, strict=True)])
+        flat = np.stack((np.broadcast_to((s * long)[:, None], rows.shape[:2]), side * reach[:, None] * np.array((0, 0.55, 1)) * wide / 57), -1) + rng.uniform(0, 60, 2)
+        out = np.array([on_keel(one)[2] for one in s])
+        for off, outer in ((0.35, True), (-0.35, False)):
+            first = len(p.faces)
+            rows_and_columns(p, rows + off * out[:, None] * np.array((1, 1, 0))[None, :, None], flat, "hide", shade=np.full(rows.shape[:2], 0.62 if outer else 0.40))
+            corners = np.vstack(p.corners)
+            a, b, c = (corners[j] for j in p.faces[first + 8][:3])
+            if (np.cross(b - a, c - a) @ out[4] > 0) != outer:
+                turned_round(p, first)
     return p
 
 
@@ -204,18 +248,7 @@ def outward(p, first, middle):
 def heart():
     """What the petals hide: a skull that looks up."""
     p = Dead(47)
-    p.skull(NOWHERE, (0.72, 0.05, 0.70), up=(-0.7, 0, 0.7), size=1.6, most=460, jaw=14)
-    return p
-
-
-@functools.cache
-def fingers():
-    """The bones of fingers that stand round the skull."""
-    p = Dead(48)
-    for k in range(7):
-        a = np.radians(360 / 7 * k + 20)
-        out = np.array((np.cos(a), np.sin(a), 0))
-        p.long_bone(out * 13 + (0, 0, -6), out * (21 + 3 * (k % 2)) + (0, 0, 15 + 4 * (k % 3)), "metacarpal.middle.l", 2.3, 40)
+    p.skull(NOWHERE, (0.72, 0.05, 0.70), up=(-0.7, 0, 0.7), size=1.6, most=400, jaw=14)
     return p
 
 
@@ -228,9 +261,9 @@ def in_bone(p):
 
 def claws(p, high):
     """Roots like the fingers of a hand: two bones each, bent at a knuckle, that hold on to the earth."""
-    for k in range(5):
-        a = np.radians(72 * k + (0, 14, -9, 11, -13)[k])
-        out, far = np.array((np.cos(a), np.sin(a), 0)), 50 + (0, 12, 5, 15, 8)[k]
+    for k in range(4):
+        a = np.radians(90 * k + (12, 34, -9, 21)[k])
+        out, far = np.array((np.cos(a), np.sin(a), 0)), 50 + (4, 14, 0, 17)[k]
         knuckle = out * far * 0.62 + (0, 0, high * (0.80 + 0.1 * (k % 2)))
         p.long_bone(out * 5 + (0, 0, high), knuckle, ARM, 1.25, 66, 40 * k)
         p.long_bone(knuckle, out * far + (0, 0, -8), "arm_radius.l", 2.0, 60, 70 * k)
@@ -242,8 +275,13 @@ def stalk():
     p = Dead(45)
     p.trunk([(0, 0, -6), (3, 1, 16), (-2, 2, 33), (0, 0, 46)], (13, 9.5, 10, 15), 12, 6.5, 5, "bone", 0.16)
     in_bone(p)
+    # WHAT SHINES in the cup, under the skull: it is seen between the ribs only once they open.
+    first = len(p.faces)
+    p.turned((0, 0, 41), UP, [(0, 9), (5, 13), (10, 12.5), (15, 8), (17, 3)], "pale", 12, 0.16)
+    for k in range(first, len(p.faces)):
+        p.colours[k][:, 3] = 0.0
     claws(p, 27)
-    mound(p, 50, 12, 5, hole=6.0)
+    burst_floor(p, 60, 15, 3, 12)
     return p
 
 
@@ -254,7 +292,7 @@ def stump():
     p.trunk([(0, 0, -6), (2, 1, 9)], (13, 10), 12, 6.5, 5, "bone", 0.22)
     in_bone(p)
     claws(p, 15)
-    mound(p, 50, 9, 5, hole=6.0, clods=9)
+    burst_floor(p, 60, 15, 3, 9)
     return p
 
 
@@ -270,14 +308,15 @@ def bloom(state):
         if flat:
             parts["heart"] = (heart(), (64, -40, 11), (40, 45, 20))
         else:
-            parts |= {"heart": (heart(), (0, 0, 60), NOWHERE), "fingers": (fingers(), (0, 0, 46), NOWHERE)}
-        for k, (kind, way, opened, lies) in enumerate(PETALS):
-            one = petal(kind, k)
-            if flat:
-                parts[f"petal{k + 1}"] = (one, hinge(way, *LYING), (0, lies, way))
-            elif state == "torn" and k in LOST:
+            parts["heart"] = (heart(), (0, 0, 64), NOWHERE)
+        for k, (*_, way, opened, lies) in enumerate(PETALS):
+            one = petal(k)
+            if state in ("torn", "flat") and k in LOST:
+                # WHAT WAS TORN OFF stays where it fell.
                 a, far, spun = LOST[k]
                 parts[f"petal{k + 1}"] = (one, hinge(a, far, 15), (0, 97, a + spun))
+            elif flat:
+                parts[f"petal{k + 1}"] = (one, hinge(way, *LYING), (0, lies, way))
             else:
                 parts[f"petal{k + 1}"] = (one, hinge(way, *HINGE), (0, {"closed": -2}.get(state, opened + (12 if state == "torn" else 0)), way))
         return parts
@@ -285,7 +324,7 @@ def bloom(state):
     return made
 
 
-BLOOM = {"closed": (bloom("closed"), 0.4), "open": (bloom("open"), 1.0), "torn": (bloom("torn"), 0.6), "flat": (bloom("flat"), 0.0)}
+BLOOM = {"closed": (bloom("closed"), 0.0), "open": (bloom("open"), 1.0), "torn": (bloom("torn"), 0.6), "flat": (bloom("flat"), 0.0)}
 
 
 # the Obsidian Sarcophagus --------------------------------------------------------------------------------------------------
@@ -425,15 +464,15 @@ def bundle(k):
     rng = np.random.default_rng(90 + k)
     way = lambda x, y, z: np.array((x - FOOT, y, z), float)  # noqa: E731
     j = lambda much=4.0: rng.uniform(-much, much, 3)  # noqa: E731
-    p.long_bone(way(48, -13, 1) + j(3), way(9, 4, 72) + j(), FEMUR, 1.9, 64, rng.uniform(0, 360))
-    p.long_bone(way(43, 13, 1) + j(3), way(13, -5, 66) + j(), SHIN, 1.9, 60, rng.uniform(0, 360))
+    p.long_bone(way(48, -13, 1) + j(3), way(8, 4, 95) + j(), FEMUR, 2.1, 64, rng.uniform(0, 360))
+    p.long_bone(way(43, 13, 1) + j(3), way(12, -5, 86) + j(), SHIN, 2.1, 60, rng.uniform(0, 360))
     p.long_bone(way(30, 20, 2) + j(3), way(20, -14, 50) + j(), "arm_ulna.l", 2.1, 48, rng.uniform(0, 360))
-    p.long_bone(way(24, 4 - 8 * (k % 2), 54) + j(), way(3, -4, 112 + 22 * (k % 3 == 0)) + j(), (FEMUR, ARM, SHIN)[k % 3], 1.8, 58, rng.uniform(0, 360))
+    p.long_bone(way(20, 4 - 8 * (k % 2), 74) + j(), way(2, -3, 148 + 32 * (k % 3 == 0)) + j(), (FEMUR, FEMUR, SHIN)[k % 3], 2.1, 58, rng.uniform(0, 360))
     if k % 2:
         curved(p, "ripcage_08", way(42, 2, 30), (rng.uniform(-30, 30), 20, 90 + rng.uniform(-30, 30)), 46, 1.7)
-        curved(p, "shoulder_scapula.l", way(31, -8, 52), (rng.uniform(-40, 40), -25, rng.uniform(40, 130)), 60, 1.7)
+        curved(p, "shoulder_scapula.l", way(25, -8, 84), (rng.uniform(-40, 40), -25, rng.uniform(40, 130)), 60, 1.7)
     else:
-        middle, ahead = way(35, 2, 48 + 7 * (k == 2)), unit((1, 0.25 * (k - 2), -0.12))
+        middle, ahead = way(*((35, 2, 46), (23, 2, 112), (30, 2, 78))[k // 2]), unit((1, 0.25 * (k - 2), 0.30))
         frame = np.stack((np.cross(UP, ahead), -ahead, np.cross(ahead, np.cross(UP, ahead))))
         # A SKULL WITHOUT TEETH: at this size they cost more than they show.
         p.bones((SKULL,), 280, lambda c: middle + 1.75 * (c - MIDDLE) @ frame, size=1.75, pale=0.05)

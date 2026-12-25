@@ -33,11 +33,18 @@ import import_machines as shared  # noqa: E402
 SETS = {
     "Demonic": ("demon", "head", "rift"),
     "War": ("wagon", "cloth", "wagon_cloth"),
+    "Death": ("death_things", None, None),
+    "Void": ("void_things", "eye", "void_eye"),
 }
 #: Things with pictures of their own, by how their files begin.
-OWN = {"War_Relic": "war_things"}
+OWN = {"War_Relic": ("war_things", "cloth", "war_flags"), "War_WarBanner": ("war_things", "cloth", "war_flags")}
 #: The material of each set of pictures.
-MATERIALS = {"war_things": "M_War_Relics", "demon": "M_Demonic_Things", "rift": "M_Demonic_Heads", "wagon": "M_War_Things", "wagon_cloth": "M_War_ThingsCloth"}
+MATERIALS = {"war_things": "M_War_Relics", "war_flags": "M_War_Flags", "demon": "M_Demonic_Things", "rift": "M_Demonic_Heads", "wagon": "M_War_Things",
+             "wagon_cloth": "M_War_ThingsCloth", "death_things": "M_Death_Placed", "void_things": "M_Void_Things", "void_eye": "M_Void_Eye"}
+#: What a set's light looks like where it is weakest and strongest, by how its name begins: Death's is pale, cold and a little green, the Void's nearly
+#: white. `object_models.py` has the same. Every other's is embers.
+COLD, PALE, EMBERS = ((0.075, 0.150, 0.100), (0.560, 0.760, 0.610)), ((0.78, 0.86, 1.0), (0.78, 0.86, 1.0)), ((0.55, 0.018, 0.002), (1.0, 0.26, 0.040))
+LIGHTS = {"death": COLD, "void": PALE}
 #: As `UCataclysmPlacedThingLook` names it and where it stands in the custom primitive data.
 LIFE_PARAMETER, LIFE_INDEX = "Life", 0
 #: How bright full heat is, how much of that comes and goes, and in how many seconds.
@@ -68,12 +75,9 @@ def place_of(stem):
 
 def set_of(stem):
     """Which pictures a file wears."""
-    for begins, own in OWN.items():
-        if stem.startswith(begins):
-            return own
     cataclysm, _, part = stem.split("_", 2)
-    plain, word, other = SETS[cataclysm]
-    return other if word in part else plain
+    plain, word, other = next((own for begins, own in OWN.items() if stem.startswith(begins)), None) or SETS[cataclysm]
+    return other if word and word in part else plain
 
 
 def pictures(folder, first, place):
@@ -129,7 +133,7 @@ class Material(shared.Material):
 
 def material(first, place, made):
     """As `object_models.wears` shows it. `blood`: this set has old and fresh blood on it."""
-    war, cloth, blood = first.startswith("wagon"), first.endswith("_cloth"), first == "demon"
+    war, cloth, blood = first.startswith("wagon") or first == "war_flags", first.endswith(("_cloth", "_flags")), first == "demon"
     m = Material(place, MATERIALS[first])
     corner, rest, patches = m.node("VertexColor"), m.picture(made["orm"], "MASKS"), m.clouds()
     colour = m.picture(made["colour"], "COLOR")
@@ -171,7 +175,8 @@ def material(first, place, made):
     m.link(heat, "", strength, "Base")
     glow = m.two("Multiply", m.node("ScalarParameter", parameter_name="Glow", default_value=GLOW),
                  m.two("Add", m.number(1.0), m.two("Multiply", breath, m.node("ScalarParameter", parameter_name="Swell", default_value=SWELL))))
-    burning = m.between(m.colour(0.55, 0.018, 0.002), m.colour(1.0, 0.26, 0.040), heat)
+    weak, strong = LIGHTS.get(first.split("_")[0], EMBERS)
+    burning = m.between(m.colour(*weak), m.colour(*strong), heat)
     m.end(m.two("Multiply", burning, m.two("Multiply", strength, glow)), "", "EMISSIVE_COLOR")
     if cloth:
         m.made.set_editor_property("two_sided", True)

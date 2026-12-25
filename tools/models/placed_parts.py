@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 from cloth import Cloth, Threads, looks, woven
 from field import noise, sides_for
-from war_parts import LONG_CM, smooth_way, unit
+from war_parts import LONG_CM, smooth_way, turn, unit
 
 
 def rows_and_columns(p, points, places, surface, inside_out=False, closed=False, shade=None, round_=True, alpha=None):
@@ -204,3 +204,67 @@ def wrapped(p, middle, axis, radius, high, surface="linen", turns=3, around=13, 
         out = np.array((np.cos(a), np.sin(a), 0))
         start = np.asarray(middle, float) + out * (radius + 1.6)
         limb(p, [start, start + out * 2.4 - (0, 0, long * 0.3), start + out * 1.0 - (0, 0, long * 0.7), start + out * 2.0 - (0, 0, long)], (2.6, 2.9, 2.6, 1.2), surface, long / 4, 6, squash=0.22, up=out)
+
+
+def slab(p, at, outline, thick, tilt, surface="stone"):
+    """A broken floor slab that something pushed up: its outline in cm round its own middle, how thick, and how it is tilted (x, y, z in degrees)."""
+    ring = np.asarray(outline, float)
+    n = len(ring)
+    inner = ring * (1 - 1.3 / np.linalg.norm(ring, axis=1, keepdims=True))
+    rough = p.rng.uniform(-0.5, 0.5, (2, n))
+    rows = [np.column_stack((ring * 0.95, np.full(n, -thick))), np.column_stack((ring, -1.4 + rough[0])), np.column_stack((inner, 0.3 * rough[1]))]
+    rows = np.array(rows)
+    for axis, degrees in zip(np.eye(3), tilt, strict=True):
+        rows = turn(rows.reshape(-1, 3), axis, degrees).reshape(rows.shape)
+    rows += np.asarray(at, float)
+    around = np.append(0, np.cumsum(np.linalg.norm(np.roll(ring, -1, 0) - ring, axis=1)))
+    low, tall = p.strip(surface)
+    corners, faces, places = rows.reshape(-1, 3), [], []
+    off = p.rng.uniform(0, 150)
+    for i in range(2):
+        for j in range(n):
+            k = (j + 1) % n
+            faces.append((i * n + j, i * n + k, (i + 1) * n + k, (i + 1) * n + j))
+            v = (0, min(thick, tall * 0.9), min(thick + 1.4, tall * 0.95))
+            places.append(np.array([((off + around[a]) / LONG_CM, low + v[b] / LONG_CM) for a, b in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))]))
+    top = tuple(2 * n + j for j in range(n))
+    size = min(1.0, tall / np.ptp(ring[:, 1]))
+    faces.append(top)
+    places.append(np.column_stack(((off + ring[:, 0] * size) / LONG_CM, low + (ring[:, 1] - ring[:, 1].min()) * size / LONG_CM)))
+    wear = np.concatenate((np.zeros(n), np.full(n, 0.75), (0.25,)))
+    p.add(corners, faces, places, wear=wear, shade=np.concatenate((np.full(n, 0.10), np.full(n, 0.38), np.full(n, 0.44))))
+
+
+def burst_floor(p, radius, seed, slabs=3, high=11.0, hole=6.0):
+    """Where something broke up through the floor: slabs of it lifted and leaning outward, black earth pressed out between them in tongues, crumbs that thin out."""
+    rng = np.random.default_rng(seed)
+    around = 30
+    a = np.arange(around) / around * 2 * np.pi
+    ring = np.column_stack((np.cos(a), np.sin(a), 0 * a))
+    # TONGUES of very different length, never a round edge.
+    reach = radius * np.clip(0.60 + 0.42 * noise(ring * 10, 6.5, seed) + 0.22 * noise(ring * 10, 3.0, seed + 1) + rng.uniform(-0.07, 0.07, around), 0.30, 1.15)
+    rings = []
+    for share, up in ((1.0, -0.12), (0.88, 0.05), (0.66, 0.34), (0.40, 0.78), (0.18, 1.0)):
+        spots = ring * np.maximum(reach * share, hole)[:, None]
+        spots[:, 2] = np.where(up > 0, high * up * (1 + 0.55 * noise(spots, 11, seed + 2) + 0.30 * noise(spots, 5, seed + 3)), -1.5)
+        rings.append(spots)
+    rings = np.array(rings)
+    first = len(p.faces)
+    rows_and_columns(p, rings, np.stack((rings[..., 0] + 100, rings[..., 1]), -1), "earth", closed=True, round_=False)
+    for k in range(first, len(p.faces)):
+        p.colours[k][:, 1] = 0
+    turned = rng.uniform(0, 360)
+    for k in range(slabs):
+        b = np.radians(turned + 360 / slabs * k + rng.uniform(-22, 22))
+        size = radius * (0.40, 0.25, 0.33, 0.22)[k % 4]
+        n = 5 + k % 2
+        c = np.sort(rng.uniform(0, 1, n) * 0.85 + np.arange(n)) / n * 2 * np.pi
+        outline = np.column_stack((np.cos(c) * size * rng.uniform(0.62, 1.20, n), np.sin(c) * size * rng.uniform(0.85, 1.55, n)))
+        lean = rng.uniform(15, 30)
+        far = radius * rng.uniform(0.62, 0.80)
+        # IT LEANS OUTWARD, its inner edge up.
+        slab(p, (np.cos(b) * far, np.sin(b) * far, size * np.sin(np.radians(lean)) * 0.72 + 1.0), outline, rng.uniform(5, 7.5), (rng.uniform(-6, 6), lean, np.degrees(b)))
+    for _ in range(11):
+        b, r = rng.uniform(0, 2 * np.pi), radius * rng.uniform(0.60, 1.25)
+        size = rng.uniform(1.6, 5.0) * (1.35 - 0.6 * r / radius)
+        p.clod((np.cos(b) * r, np.sin(b) * r, size * 0.3), size, "earth" if rng.uniform() < 0.7 else "stone")

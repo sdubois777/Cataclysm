@@ -13,15 +13,27 @@ import numpy as np
 from demon_parts import AHEAD, LEFT, Block, Dark, Rock
 from field import noise
 from placed_parts import limb, rows_and_columns
+from void_arch_surfaces import STRIPS
 from war_parts import turn, unit
 
 NOWHERE = (0, 0, 0)
+
+
+class Torn(Dark):
+    """Built as the Demonic stones are, in the Void's own pictures."""
+
+    strips = STRIPS
+
+
 #: The opening: half its width, where the arch begins, and where a curtain grows out of the stone.
 INNER, SPRING, ROOT = 98.0, 166.0, 100.0
-MIDDLE_HIGH = 150.0
+#: Where the hands hold: no two at the same height.
+HANDS = {1: 176.0, -1: 138.0}
+#: How far up the eye looks: to the camera, which stands at 60 degrees over the floor.
+LOOKS_UP = 47.0
 EYE_HIGH = 164.0
 #: Half the tear's width in each state: at its widest, how high that is, and how far up and down it stays open.
-TEAR = {"shut": (6.5, 130.0, 120.0), "eye": (25.0, EYE_HIGH, 62.0), "pushed": (60.0, 150.0, 118.0)}
+TEAR = {"shut": (6.5, 130.0, 120.0), "bulged": (27.0, EYE_HIGH, 66.0), "pushed": (60.0, 150.0, 118.0)}
 
 
 def outline(z):
@@ -46,7 +58,7 @@ def on_arch(s, more=0.0):
 
 @functools.cache
 def arch():
-    p = Dark(601)
+    p = Torn(601)
     rng = np.random.default_rng(601)
     rock = Rock((-50, -172, -4), (50, 172, 326), 2.1, 601)
     # THE PILLARS: a broad foot and four blocks each, no two in line.
@@ -62,7 +74,7 @@ def arch():
         loose = {5: (0, 6, -5, 9), 7: (6, 2, -9, -10)}.get(k, (0, 0, 0, 0))
         at = turn(np.array((rng.uniform(-3, 3), 129 + rng.uniform(-3, 3), 0)), AHEAD, a) + (loose[0], loose[1], SPRING + loose[2])
         rock.add(Block(at, (56 + rng.uniform(-4, 6), 58, 41), AHEAD, a + loose[3] + rng.uniform(-3, 3), taper=(1.0, 1.0), seed=640 + k, deep=0.14), soft=0.4)
-    p.stone(rock, 2050, rough=0.9, chips=9, ash=0.4)
+    p.stone(rock, 1720, rough=0.9, chips=9, ash=0.4)
     # WHAT FELL OUT lies before the left pillar.
     fallen = Rock((10, 60, -4), (90, 150, 50), 2.1, 602)
     fallen.add(Block((48, 104, 13), (50, 44, 40), (0.7, 0.4, 0.5), 38, seed=660, deep=0.16), soft=0.4)
@@ -106,7 +118,7 @@ def teeth(p):
 @functools.cache
 def curtain(side, state):
     """One half of the skin in the arch, from its root in the stone (its zero) to the tear's edge."""
-    p = Dark(620 + side)
+    p = Torn(620 + side)
     z = np.concatenate((np.linspace(-2, 240, 14), (252, 259)))
     t = np.linspace(0, 1, 7)
     wide, at, far = TEAR[state]
@@ -139,49 +151,59 @@ def curtain(side, state):
 @functools.cache
 def dark():
     """The blackness behind the tear, seen from both sides."""
-    p = Dark(630)
+    p = Torn(630)
     z = np.concatenate((np.linspace(-2, SPRING, 3), SPRING + INNER * np.sin(np.radians((18, 36, 54, 72, 86)))))
     wide = outline(z) + 6
     for x, over in ((-9.0, False), (-10.5, True)):
         points = np.array([[(x, -w, one), (x, w, one)] for one, w in zip(z, wide, strict=True)])
-        rows_and_columns(p, points, points[..., [2, 1]], "skin", inside_out=over, shade=np.zeros((len(z), 2)), round_=False)
+        rows_and_columns(p, points, points[..., [2, 1]], "dark", inside_out=over, shade=np.zeros((len(z), 2)))
     return p
 
 
 @functools.cache
 def eye():
-    """A bare eye as large as a head, that looks toward +x. Its zero is its middle."""
-    p = Dark(640)
-    turned = np.radians((2, 14, 26, 34, 42, 60, 82, 104))
-    r = 25.0
+    """A bare wet eye larger than a head, whose iris looks toward +x. Its zero is its middle, and its state says how far up it looks."""
+    p = Torn(640)
+    r = 27.0
     around = p.sides(r)
     a = np.arange(around) / around * 2 * np.pi
     rings = []
-    for one in turned:
-        far = r + 2.6 * np.clip(1 - one / np.radians(34), 0, 1) ** 0.7
+    for one in np.radians((1, 14, 26, 34, 42, 60, 82, 104)):
+        # THE HORNY SKIN stands out before the iris.
+        far = r + 2.8 * np.clip(1 - one / np.radians(34), 0, 1) ** 0.7
         rings.append(np.column_stack((np.full(around, far * np.cos(one)), np.cos(a) * far * np.sin(one), np.sin(a) * far * np.sin(one))))
     rings = np.array(rings)
-    flat = np.stack((rings[..., 1] + 60, rings[..., 2]), -1)
-    rows_and_columns(p, rings, flat, "skin", closed=True, inside_out=True, shade=np.full(rings.shape[:2], 0.9))
+    # ITS PICTURE is the one of the dark seal's eye, turned so that its hole stands upright. The iris is 38 cm wide.
+    places = 0.5 + np.stack((rings[..., 2], -rings[..., 1]), -1).reshape(-1, 2) * 2.35 / 160
+    n, faces = around, []
+    for i in range(len(rings) - 1):
+        faces += [(i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n) for j in range(n)]
+    p.round.update(range(len(faces)))
+    p.add(rings.reshape(-1, 3), faces, [places[list(f)] for f in faces], shade=np.full(len(places), 1.0))
     return p
 
 
 @functools.cache
 def arm(side):
-    """An arm that comes out of the dark and bends the tear's edge back: its fingers lie over the lip. Its zero is where the hand holds."""
-    p = Dark(650 + side)
+    """An arm as thick as a man's leg that comes out of the dark, its elbow before the tear, and bends the tear's edge back with all its fingers.
+
+    Its zero is where the hand holds the edge."""
+    p = Torn(650 + side)
     way = lambda x, y, z: np.array((x, side * y, z), float)  # noqa: E731
-    # THIN and long: elbow low, knuckles large, no more skin than the bones need.
-    limb(p, [way(-36, -46, 6), way(-22, -42, -20), way(-3, -26, -16), way(2, -9, -2)], (8.5, 8.0, 7.2, 4.6), "skin", 12, soft=0.14, seed=5, many=8)
-    limb(p, [way(1, -12, -4), way(5, -4, 0), way(7, 3, 3)], (5.0, 8.2, 7.6), "skin", 5, squash=0.52, soft=0.10, seed=6, up=(0, 0, 1), many=9)
-    for k, (spread, long) in enumerate(((-9.5, 25), (-3.5, 31), (3.0, 32), (9.0, 27))):
-        root = way(7, 3, 3 + spread * 0.72)
-        lean = spread * 0.075
-        limb(p, [root, root + way(6.5, long * 0.30, lean * 5), root + way(4.0, long * 0.62, lean * 9), root + way(-3.0, long * 0.88, lean * 11)], (2.9, 3.1, 2.4, 2.0), "skin", 8, soft=0.16, seed=k, many=6)
-        tip = root + way(-3.0, long * 0.88, lean * 11)
-        limb(p, [tip, tip + way(-3.4, 5, lean * 2), tip + way(-8, 7.5, lean * 3)], (2.0, 1.4, 0.3), "horn", 6, soft=0.02, seed=k, many=6, blunt=0.1)
-    limb(p, [way(3, -6, 7), way(9, -4, 15), way(9, 5, 20), way(4, 10, 22)], (3.2, 3.0, 2.3, 1.8), "skin", 8, soft=0.14, seed=11, many=6)
-    limb(p, [way(4, 10, 22), way(0, 13, 23), way(-5, 14, 23)], (1.8, 1.2, 0.3), "horn", 6, soft=0.02, seed=12, many=6, blunt=0.1)
+    elbow = way(44, -30, -34)
+    # FROM THE DARK to the elbow, from there to the wrist: bones show under the skin at both ends.
+    path = [way(-26, -37, 30), way(4, -39, 12), way(31, -38, -14), elbow + way(3, -5, -2), elbow + way(3, 3, 5), way(36, -18, -13), way(26, -11, -5), way(15, -3, 0)]
+    limb(p, path, (15.5, 14.5, 12.0, 14.0, 13.5, 13.0, 9.5, 8.5), "skin", 11, soft=0.13, seed=5, many=9)
+    limb(p, [way(18, -8, -3), way(17, 3, 1), way(15, 14, 4)], (8.6, 15.5, 14.0), "skin", 9, squash=0.50, soft=0.10, seed=6, up=(1, 0, 0.1), many=9)
+    # FOUR FINGERS over the rim, each with two joints, dug into the skin behind it.
+    for k, (spread, long) in enumerate(((-11.5, 40), (-4.0, 49), (4.0, 51), (11.5, 43))):
+        root, lean = way(16, 11, 4 + spread), spread * 0.05
+        joints = [root, root + way(7, long * 0.34, lean * 5), root + way(3, long * 0.68, lean * 9), root + way(-9, long * 0.92, lean * 11)]
+        limb(p, joints, (5.6, 6.0, 4.9, 4.0), "skin", 13, soft=0.16, seed=k, many=6)
+        limb(p, [joints[-1], joints[-1] + way(-6, 6, lean * 2), joints[-1] + way(-15, 8, lean * 3)], (4.1, 2.9, 0.4), "horn", 8, soft=0.02, seed=k, many=6, blunt=0.1)
+    # THE THUMB closes round it from the inner side.
+    limb(p, [way(17, -4, 10), way(24, -1, 26), way(16, 8, 37), way(6, 13, 40)], (6.6, 6.0, 4.7, 3.9), "skin", 13, soft=0.14, seed=11, many=6)
+    limb(p, [way(6, 13, 40), way(-1, 15, 41), way(-9, 14, 40)], (4.0, 2.7, 0.4), "horn", 8, soft=0.02, seed=12, many=6, blunt=0.1)
     return p
 
 
@@ -191,12 +213,12 @@ def portal(state):
         for name, side in (("left", 1), ("right", -1)):
             parts[f"skin_{state}_{name}"] = (curtain(side, state), (0, side * ROOT, 0), NOWHERE)
             if state == "pushed":
-                parts[f"arm_{name}"] = (arm(side), (9, side * (TEAR[state][0] - 1), MIDDLE_HIGH + 12 * side), NOWHERE)
-        if state == "eye":
-            parts["eye"] = (eye(), (-9, 0, EYE_HIGH), NOWHERE)
+                parts[f"arm_{name}"] = (arm(side), (9, side * (TEAR[state][0] + 1), HANDS[side]), NOWHERE)
+        if state == "bulged":
+            parts["eye"] = (eye(), (-9, 0, EYE_HIGH), (0, -LOOKS_UP, 0))
         return parts
 
     return made
 
 
-PORTAL = {"rests": (portal("shut"), 0.5), "eye": (portal("eye"), 1.0), "arms": (portal("pushed"), 1.0)}
+PORTAL = {"rests": (portal("shut"), 0.5), "eye": (portal("bulged"), 1.0), "arms": (portal("pushed"), 1.0)}

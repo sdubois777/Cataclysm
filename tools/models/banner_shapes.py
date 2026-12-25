@@ -194,4 +194,4 @@ def banner(state):
     return made
 
 
-BANNER = {name: (banner(name), 1.0) for name in ("rolled", "planted", "held", "flag")}
+BANNER = {name: (banner(name), 0.0) for name in ("rolled", "planted", "held", "flag")}

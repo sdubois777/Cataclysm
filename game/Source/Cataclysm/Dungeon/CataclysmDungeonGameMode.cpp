@@ -164,10 +164,27 @@
 namespace
 {
 	/** What stays of a floor object this choice used up. */
-	void DungeonGameModeLeaveTheUsed(const FCataclysmPlacedMemory& Was, FName ChoiceKey, bool bAtOnce)
+	void DungeonGameModeLeaveTheUsed(const FCataclysmPlacedMemory& Was, FName ChoiceKey, const ACataclysmDungeonFloor* Floor,
+									 bool bAtOnce)
 	{
 		const bool bOther = Was.IsSet() && !ChoiceKey.IsNone() && Was.Row->OtherChoice == ChoiceKey;
-		ACataclysmPlacedWreck::Leave(Was, bOther ? ECataclysmPlacedState::Other : ECataclysmPlacedState::Gone, bAtOnce);
+		const ACataclysmPlacedWreck* Left =
+			ACataclysmPlacedWreck::Leave(Was, bOther ? ECataclysmPlacedState::Other : ECataclysmPlacedState::Gone, bAtOnce);
+		if (!Left || !Floor || !Floor->IsBuilt())
+		{
+			return;
+		}
+		// WHAT IT SETS ROUND ITSELF, a planted banner's small flags, stands only where there is floor.
+		uint32 OnTheFloor = 0;
+		for (const FCataclysmPlacedPart& Part : Was.Row->Parts)
+		{
+			if (Part.Sign != INDEX_NONE
+				&& Floor->GetPlan().IsFloor(Floor->CellOfWorld(Left->Look->GetComponentTransform().TransformPositionNoScale(Part.Place))))
+			{
+				OnTheFloor |= 1u << Part.Sign;
+			}
+		}
+		Left->Look->SetSigns(OnTheFloor, bAtOnce);
 	}
 
 	/** The banner held long enough: a second cloth. */
@@ -7487,7 +7504,9 @@ void ACataclysmDungeonGameMode::StepNecroticBloom()
 			}
 			else
 			{
+				// IT SWELLS UNTIL ITS NEXT WAVE COMES.
 				Seen->ShowAwake(One.Waves > 0);
+				Seen->ShowProgress(One.SecondsSinceLastWave / Effects::NecroticBloomSecondsBetween);
 			}
 		}
 		if (!Effects::NecroticBloomWaveIsDue(One.SecondsSinceLastWave, One.Waves))
@@ -9878,10 +9897,14 @@ void ACataclysmDungeonGameMode::StepPortalUnleashing()
 
 		// THE CLOCK RUNS WHILE THE CAP IS FULL, so a creature killed after ten seconds is replaced on the next beat.
 		One.SecondsSinceLastSent += BeatSeconds;
-		// AN EYE LOOKS OUT TWO SECONDS BEFORE A CREATURE COMES, and until it has come.
+		// AN EYE LOOKS OUT TWO SECONDS BEFORE A CREATURE COMES, then two arms push the tear apart, until it has come.
 		if (ACataclysmFloorSourceCharacter* Seen = DungeonGameModeSource(One.Portal))
 		{
-			Seen->ShowAwake(Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent + 2.0f, One.Sent.Num()));
+			constexpr float ShownBefore = 2.0f;
+			const float Shown = One.SecondsSinceLastSent - (Effects::PortalUnleashingSecondsBetween - ShownBefore);
+			const bool bComes = Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent + ShownBefore, One.Sent.Num());
+			Seen->ShowAwake(bComes);
+			Seen->ShowProgress(bComes ? FMath::Max(0.02f, Shown / ShownBefore) : 0.0f);
 		}
 		if (!Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent, One.Sent.Num()))
 		{
@@ -18559,7 +18582,7 @@ bool ACataclysmDungeonGameMode::ChooseAtFloorObject(ACataclysmFloorObject* Objec
 	// AND WHAT IT LEAVES STAYS ON THE FLOOR, once its rule has taken the object away.
 	if (bActed && !IsValid(Object))
 	{
-		DungeonGameModeLeaveTheUsed(Was, ChoiceKey, /*bAtOnce=*/false);
+		DungeonGameModeLeaveTheUsed(Was, ChoiceKey, CurrentFloor, /*bAtOnce=*/false);
 	}
 	return bActed;
 }
@@ -18810,7 +18833,7 @@ bool ACataclysmDungeonGameMode::MarkFloorObjectUsed(FName Rule, int32 Index, FNa
 	{
 		return false;
 	}
-	DungeonGameModeLeaveTheUsed(ACataclysmPlacedWreck::Remember(Object), Choice, /*bAtOnce=*/true);
+	DungeonGameModeLeaveTheUsed(ACataclysmPlacedWreck::Remember(Object), Choice, CurrentFloor, /*bAtOnce=*/true);
 	Object->Destroy();
 	return true;
 }

@@ -119,12 +119,6 @@ namespace CataclysmPlacedThingRowsFile
 		return ModelAt(0.0, High * FMath::Sin(FMath::DegreesToRadians(Degrees)), High * (1.0 - FMath::Cos(FMath::DegreesToRadians(Degrees))));
 	}
 
-	/** Tipped over toward `Out`, a direction along the floor. */
-	FQuat Tipped(const FVector& Out, float Degrees)
-	{
-		return FQuat(FVector(-Out.Y, Out.X, 0.0f).GetSafeNormal(), FMath::DegreesToRadians(Degrees));
-	}
-
 	void Demonic(TArray<FCataclysmPlacedRow>& Out);
 	void Death(TArray<FCataclysmPlacedRow>& Out);
 	void War(TArray<FCataclysmPlacedRow>& Out);
@@ -329,56 +323,164 @@ void CataclysmPlacedThingRowsFile::Death(TArray<FCataclysmPlacedRow>& Out)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 	const TCHAR* const Of = TEXT("Death");
+	/** From one turn of the model to another. */
+	const auto Between = [](const FQuat& From, const FQuat& To) { return To * From.Inverse(); };
 	{
 		// EMBRACED IT IS BURNT OUT; CLEANSED, ITS LANTERN LIES ON THE FLOOR.
-		FRow Row(Of, TEXT("GrimTotem"), 80.0f, 260.0f);
+		FRow Row(Of, TEXT("GrimTotem"), 80.0f, 290.0f);
 		Row.Thing.Rule = FName(Effects::GrimTotemsKey);
 		Row.Thing.OtherChoice = FName(Effects::GrimTotemsCleanse);
+		const FVector Hangs = ModelAt(8.0, 84.0, 193.0);
+		const FQuat Turned = ModelTurned(3.0, -4.0, 0.0);
 		Row.Life(1.0f, 1.0f, 1.0f, 0.0f, 0.0f)
 			.Part(TEXT("post"), Always)
-			.Part(TEXT("lantern"), Always, FVector(0.0f, 40.0f, 190.0f),
-				  {Move(EBy::Other, 0.5f, FVector(25.0f, 15.0f, -180.0f), Tipped(FVector(1.0f, 0.0f, 0.0f), 80.0f))});
+			.Part(TEXT("lantern"), Always, Hangs,
+				  {Move(EBy::Other, 0.55f, ModelAt(38.0, 92.0, 15.0) - Hangs, Between(Turned, ModelTurned(96.0, 9.0, 24.0)))}, Turned);
 		Add(Out, Row);
 	}
 	{
-		FRow Row(Of, TEXT("NecroticBloom"), 160.0f, 130.0f);
+		// FIVE PETALS, EACH ON ITS HINGE. Closed it swells until its wave comes, then it opens and its light is seen between the ribs. Damaged
+		// it has lost two petals, which stay where they fell; used up or broken, the others and the skull lie flat too.
+		FRow Row(Of, TEXT("NecroticBloom"), 160.0f, 150.0f);
 		Row.Thing.Creature = TEXT("CataclysmBloomCharacter");
-		Row.Life(0.4f, 1.0f, 0.6f, 0.0f)
-			.Part(TEXT("closed"), Unused)
-			.Part(TEXT("open"), Awake)
-			.Part(TEXT("torn"), Damaged)
-			.Part(TEXT("flat"), Gone);
-		Add(Out, Row);
-	}
-	{
-		// EVERY COUNTED DEATH BREAKS A BAND, and the lid slides off as the lord comes.
-		FRow Row(Of, TEXT("ObsidianSarcophagus"), 260.0f, 110.0f);
-		Row.Thing.Creature = TEXT("CataclysmSarcophagusCharacter");
-		Row.Thing.ProgressWhenGone = 1.0f;
-		Row.Life(0.4f, 0.4f, 0.4f, 0.0f)
-			.Part(TEXT("box"), Always)
-			.Part(TEXT("lid"), Always, FVector(0.0f, 0.0f, 85.0f),
-				  {Move(EBy::Gone, 0.9f, FVector(-95.0f, 0.0f, -45.0f), Tipped(FVector(-1.0f, 0.0f, 0.0f), 50.0f))});
-		constexpr int32 Bands = Effects::ObsidianSarcophagiDeathsForTheLord;
-		for (int32 Index = 0; Index < Bands; ++Index)
+		Row.Life(0.0f, 1.0f, 0.6f, 0.0f).Part(TEXT("stalk"), Standing).Part(TEXT("stump"), Gone);
+		const FVector Heart = ModelAt(0.0, 0.0, 64.0);
+		Row.Part(TEXT("heart"), Always, Heart,
+				 {Move(EBy::Gone, 0.6f, ModelAt(64.0, -40.0, 11.0) - Heart, ModelTurned(40.0, 45.0, 20.0))});
+		constexpr double Closed = -2.0;
+		constexpr double TornOpensMore = 12.0;
+		struct FPetal
 		{
-			FMove Falls = Move(EBy::Progress, 0.4f, FVector(75.0f, 0.0f, -50.0f), Tipped(FVector(1.0f, 0.0f, 0.0f), 85.0f));
-			Falls.Starts = static_cast<float>(Index) / Bands;
-			Falls.Ends = static_cast<float>(Index + 1) / Bands;
-			Row.Part(*FString::Printf(TEXT("band%d"), Index + 1), Always,
-					 FVector(0.0f, (Index - 0.5f * (Bands - 1)) * 30.0f, 55.0f), {Falls});
+			const TCHAR* Name;
+			double Way;
+			bool bTornOff;
+			FVector Hinge;
+			double Opened;
+			FVector Lies;
+			double LiesTipped;
+			double LiesWay;
+		};
+		const FPetal Petals[] = {
+			{TEXT("petal1"), 8.0, true, ModelAt(14.9, 2.1, 47.0), 58.0, ModelAt(74.3, 15.8, 15.0), 97.0, 52.0},
+			{TEXT("petal2"), 77.0, false, ModelAt(3.4, 14.6, 47.0), 44.0, ModelAt(5.4, 23.4, 17.0), 94.0, 77.0},
+			{TEXT("petal3"), 151.0, false, ModelAt(-13.1, 7.3, 47.0), 63.0, ModelAt(-21.0, 11.6, 17.0), 101.0, 151.0},
+			{TEXT("petal4"), 222.0, true, ModelAt(-11.1, -10.0, 47.0), 40.0, ModelAt(-56.2, -62.4, 15.0), 97.0, 168.0},
+			{TEXT("petal5"), 290.0, false, ModelAt(5.1, -14.1, 47.0), 54.0, ModelAt(8.2, -22.6, 17.0), 99.0, 290.0},
+		};
+		for (const FPetal& Petal : Petals)
+		{
+			const auto Tilted = [&Petal](double Degrees) { return ModelTurned(0.0, Degrees, Petal.Way); };
+			const FQuat Lying = ModelTurned(0.0, Petal.LiesTipped, Petal.LiesWay);
+			const FVector Falls = Petal.Lies - Petal.Hinge;
+			const FQuat Torn = Tilted(Petal.Opened + TornOpensMore);
+			TArray<FMove> Moves = {Counted(0.0f, 1.0f, 0.5f, FVector::ZeroVector, FVector(1.10f, 1.10f, 1.06f)),
+								   Move(EBy::Awake, 0.9f, FVector::ZeroVector, Between(Tilted(Closed), Tilted(Petal.Opened)))};
+			if (Petal.bTornOff)
+			{
+				Moves.Add(Move(EBy::Broken, 0.5f, Falls, Between(Tilted(Closed), Lying)));
+			}
+			else
+			{
+				Moves.Add(Move(EBy::Broken, 0.4f, FVector::ZeroVector, Between(Tilted(Closed), Torn)));
+				Moves.Add(Move(EBy::Gone, 0.6f, Falls, Between(Torn, Lying)));
+			}
+			Row.Part(Petal.Name, Always, Petal.Hinge, MoveTemp(Moves), Tilted(Closed));
 		}
 		Add(Out, Row);
 	}
 	{
-		// THE HEAP PULLS TOGETHER WHILE ITS FUSE RUNS. An enemy makes a new one every eight seconds, so a scattered one goes.
-		FRow Row(Of, TEXT("BonePyre"), 120.0f, 140.0f);
+		// EVERY COUNTED DEATH BREAKS A BAND in the middle, and its halves fall to both sides; the lid slides off as the lord comes.
+		FRow Row(Of, TEXT("ObsidianSarcophagus"), 260.0f, 110.0f);
+		Row.Thing.Creature = TEXT("CataclysmSarcophagusCharacter");
+		Row.Thing.ProgressWhenGone = 1.0f;
+		const FVector LidLies = ModelAt(0.0, 0.0, 82.0);
+		Row.Life(0.4f, 0.4f, 0.4f, 0.0f)
+			.Part(TEXT("box"), Always)
+			.Part(TEXT("lid"), Always, LidLies,
+				  {Move(EBy::Gone, 0.9f, ModelAt(-104.0, 8.0, 38.0) - LidLies, ModelTurned(0.0, -52.0, 4.0))});
+		constexpr float Bands = Effects::ObsidianSarcophagiDeathsForTheLord;
+		struct FHalfBand
+		{
+			const TCHAR* Name;
+			/** After how many others it breaks. */
+			int32 After;
+			FVector Holds;
+			FVector Lies;
+			double LiesWay;
+		};
+		const FHalfBand Halves[] = {
+			{TEXT("band1_front"), 4, ModelAt(43.0, -105.0, 0.0), ModelAt(69.0, -118.3, 5.0), 172.0},
+			{TEXT("band1_back"), 4, ModelAt(-43.0, -105.0, 0.0), ModelAt(-62.0, -124.3, 5.0), 8.0},
+			{TEXT("band2_front"), 1, ModelAt(47.3, -75.0, 0.0), ModelAt(91.3, -112.5, 6.0), 200.0},
+			{TEXT("band2_back"), 1, ModelAt(-47.3, -75.0, 0.0), ModelAt(-62.3, -122.5, 13.0), 25.0},
+			{TEXT("band3_front"), 6, ModelAt(51.5, -45.0, 0.0), ModelAt(71.5, -58.7, 12.0), 158.0},
+			{TEXT("band3_back"), 6, ModelAt(-51.5, -45.0, 0.0), ModelAt(-77.5, -68.7, 6.0), -15.0},
+			{TEXT("band4_front"), 3, ModelAt(55.8, -15.0, 0.0), ModelAt(93.8, -46.9, 5.0), 188.0},
+			{TEXT("band4_back"), 3, ModelAt(-55.8, -15.0, 0.0), ModelAt(-67.8, -58.9, 12.0), 12.0},
+			{TEXT("band5_front"), 0, ModelAt(60.1, 15.0, 0.0), ModelAt(90.1, -45.1, 13.0), 205.0},
+			{TEXT("band5_back"), 0, ModelAt(-60.1, 15.0, 0.0), ModelAt(-80.1, -11.1, 5.0), -4.0},
+			{TEXT("band6_front"), 7, ModelAt(64.4, 45.0, 0.0), ModelAt(116.4, 8.7, 6.0), 165.0},
+			{TEXT("band6_back"), 7, ModelAt(-64.4, 45.0, 0.0), ModelAt(-77.4, 10.7, 5.0), -8.0},
+			{TEXT("band7_front"), 2, ModelAt(59.5, 75.0, 0.0), ModelAt(83.5, 18.5, 12.0), 192.0},
+			{TEXT("band7_back"), 2, ModelAt(-59.5, 75.0, 0.0), ModelAt(-81.5, 16.5, 6.0), 20.0},
+			{TEXT("band8_front"), 5, ModelAt(51.8, 105.0, 0.0), ModelAt(91.8, 66.3, 5.0), 176.0},
+			{TEXT("band8_back"), 5, ModelAt(-51.8, 105.0, 0.0), ModelAt(-61.8, 70.3, 12.0), -22.0},
+		};
+		static_assert(UE_ARRAY_COUNT(Halves) == 2 * Effects::ObsidianSarcophagiDeathsForTheLord, "A band breaks with each death.");
+		for (const FHalfBand& Half : Halves)
+		{
+			FMove Falls = Move(EBy::Progress, 0.45f, Half.Lies - Half.Holds, ModelTurned(90.0, 0.0, Half.LiesWay));
+			Falls.Starts = Half.After / Bands;
+			Falls.Ends = (Half.After + 1) / Bands;
+			Row.Part(Half.Name, Always, Half.Holds, {Falls});
+		}
+		Add(Out, Row);
+	}
+	{
+		// THE BONES PULL TOGETHER WHILE ITS FUSE RUNS and fly apart with it. An enemy makes a new one every eight seconds, so a
+		// scattered one goes.
+		FRow Row(Of, TEXT("BonePyre"), 120.0f, 180.0f);
 		Row.Thing.Creature = TEXT("CataclysmBonePyreCharacter");
 		Row.Thing.WreckSeconds = 6.0f;
-		Row.Life(1.0f, 1.0f, 1.0f, 0.0f)
-			.Part(TEXT("heap"), Standing, FVector::ZeroVector,
-				  {Move(EBy::Progress, 0.1f, FVector::ZeroVector, FQuat::Identity, FVector(0.75f, 0.75f, 1.1f))})
-			.Part(TEXT("scattered"), Gone);
+		Row.Thing.ProgressWhenGone = 1.0f;
+		Row.Life(1.0f, 1.0f, 1.0f, 0.0f);
+		struct FBundle
+		{
+			const TCHAR* Name;
+			FVector Lies;
+			FQuat LiesTurned;
+			FVector Stands;
+			FQuat StandsTurned;
+			FVector Flies;
+			FQuat FliesTurned;
+		};
+		const FBundle Bundles[] = {
+			{TEXT("bones1"), ModelAt(66.0, 0.0, 44.2), ModelTurned(0.0, 114.0, 52.0),
+			 ModelAt(40.0, 0.0, 0.0), ModelTurned(0.0, 0.0, 0.0),
+			 ModelAt(150.0, 0.0, 41.0), ModelTurned(0.0, 113.0, 70.0)},
+			{TEXT("bones2"), ModelAt(28.0, 72.8, 23.0), ModelTurned(0.0, 110.0, 5.0),
+			 ModelAt(14.3, 37.3, 0.0), ModelTurned(0.0, 0.0, 69.0),
+			 ModelAt(42.3, 110.2, 23.0), ModelTurned(0.0, 110.0, -51.0)},
+			{TEXT("bones3"), ModelAt(-23.4, 55.2, 49.5), ModelTurned(0.0, 116.0, 191.0),
+			 ModelAt(-15.6, 36.8, 0.0), ModelTurned(0.0, 0.0, 113.0),
+			 ModelAt(-67.2, 158.3, 47.6), ModelTurned(0.0, 115.0, 158.0)},
+			{TEXT("bones4"), ModelAt(-83.7, -7.3, 43.4), ModelTurned(0.0, 112.0, 147.0),
+			 ModelAt(-39.8, -3.5, 0.0), ModelTurned(0.0, 0.0, 185.0),
+			 ModelAt(-131.5, -11.5, 40.3), ModelTurned(0.0, 111.0, 325.0)},
+			{TEXT("bones5"), ModelAt(-45.0, -53.6, 37.6), ModelTurned(0.0, 115.0, 291.0),
+			 ModelAt(-25.7, -30.6, 0.0), ModelTurned(0.0, 0.0, 230.0),
+			 ModelAt(-102.8, -122.6, 33.5), ModelTurned(0.0, 112.0, 170.0)},
+			{TEXT("bones6"), ModelAt(44.7, -61.5, 25.1), ModelTurned(0.0, 109.0, 223.0),
+			 ModelAt(23.5, -32.4, 0.0), ModelTurned(0.0, 0.0, 306.0),
+			 ModelAt(72.9, -100.3, 32.9), ModelTurned(0.0, 114.0, 156.0)},
+		};
+		for (const FBundle& Bundle : Bundles)
+		{
+			Row.Part(Bundle.Name, Always, Bundle.Lies,
+					 {Move(EBy::Progress, 0.6f, Bundle.Stands - Bundle.Lies, Between(Bundle.LiesTurned, Bundle.StandsTurned)),
+					  Move(EBy::Gone, 0.35f, Bundle.Flies - Bundle.Stands, Between(Bundle.StandsTurned, Bundle.FliesTurned))},
+					 Bundle.LiesTurned);
+		}
 		Add(Out, Row);
 	}
 }
@@ -387,17 +489,42 @@ void CataclysmPlacedThingRowsFile::War(TArray<FCataclysmPlacedRow>& Out)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 	const TCHAR* const Of = TEXT("War");
-	// THE SIGN OF LIFE IS ONE SMALL OIL LAMP that goes out when the thing is used.
 	{
-		FRow Row(Of, TEXT("WarBanner"), 40.0f, 400.0f);
+		// PLANTED (`Gone`) its wide cloth drops, and once the ground was held (`Other`) the second one before it. Small flags stand
+		// where its reach ends, each a sign of its own: it is there where there is floor under it.
+		FRow Row(Of, TEXT("WarBanner"), 40.0f, 420.0f);
 		Row.Thing.Rule = FName(Effects::WarBannerKey);
-		Row.Life(1.0f, 1.0f, 1.0f, 0.0f, 0.0f)
+		const FVector Wide = ModelAt(12.0, 0.0, 332.0);
+		const FVector Second = ModelAt(22.0, 0.0, 333.0);
+		// A CLOTH DROPS FROM ITS YARD, where its zero is.
+		constexpr double Rolled = 0.10;
+		const FVector StillRolled(1.0, 1.0, Rolled);
+		const FVector Down(1.0, 1.0, 1.0 / Rolled);
+		Row.Life(0.0f, 0.0f, 0.0f, 0.0f, 0.0f)
 			.Part(TEXT("pole"), Always)
-			.Part(TEXT("cloth_rolled"), Standing)
-			.Part(TEXT("cloth_planted"), Gone | Other)
-			.Part(TEXT("cloth_held"), Other);
+			.Part(TEXT("cloth_rolled"), Standing, Wide)
+			.Part(TEXT("ties"), Standing, Wide)
+			.Part(TEXT("cloth_planted"), Gone | Other, Wide,
+				  {Move(EBy::Broken, 0.7f, FVector::ZeroVector, FQuat::Identity, Down)}, FQuat::Identity, StillRolled)
+			.Part(TEXT("cloth_second"), Standing | Gone, Second)
+			.Part(TEXT("ties_second"), Standing | Gone, Second)
+			.Part(TEXT("cloth_held"), Other, Second,
+				  {Move(EBy::Other, 0.8f, FVector::ZeroVector, FQuat::Identity, Down)}, FQuat::Identity, StillRolled);
+		constexpr int32 Flags = 12;
+		for (int32 Index = 0; Index < Flags; ++Index)
+		{
+			const double Way = 2.0 * UE_DOUBLE_PI * Index / Flags;
+			const FVector Foot(Effects::WarBannerRadiusCm * FMath::Cos(Way), Effects::WarBannerRadiusCm * FMath::Sin(Way), 0.0);
+			const FQuat Turned = ModelTurned(0.0, 0.0, 47.0 * Index);
+			// STUCK INTO THE FLOOR FROM ABOVE.
+			const FVector Above(0.0, 0.0, 150.0);
+			const TArray<FMove> Falls = {Move(EBy::Sign, 0.3f, -Above)};
+			Row.Part(TEXT("flag"), Gone | Other, Foot + Above, Falls, Turned).Once(Index);
+			Row.Part(TEXT("flag_cloth"), Gone | Other, Foot + ModelAt(0.0, 0.0, 120.0) + Above, Falls, Turned).Once(Index);
+		}
 		Add(Out, Row);
 	}
+	// THE SIGN OF LIFE IS ONE SMALL OIL LAMP that goes out when the thing is used.
 	const auto Relic = [&Out, Of](const TCHAR* Name, int32 Kind, float WidthCm, float HeightCm)
 	{
 		FRow Row(Of, Name, WidthCm, HeightCm);
@@ -415,14 +542,36 @@ void CataclysmPlacedThingRowsFile::War(TArray<FCataclysmPlacedRow>& Out)
 
 void CataclysmPlacedThingRowsFile::TheVoid(TArray<FCataclysmPlacedRow>& Out)
 {
-	// AN EYE LOOKS OUT OF THE TEAR BEFORE A CREATURE COMES. It is never destroyed.
+	// ITS COUNT IS THE LAST SECONDS BEFORE A CREATURE COMES: first an eye looks out of the tear, then two arms push it apart. Then its
+	// skin draws shut again. It is never destroyed.
 	FRow Row(TEXT("Void"), TEXT("Portal"), 300.0f, 300.0f);
 	Row.Thing.Creature = TEXT("CataclysmPortalCharacter");
 	Row.Life(0.5f, 1.0f, 0.5f, 0.0f)
 		.Part(TEXT("arch"), Always)
-		.Part(TEXT("tear"), Always)
-		.Part(TEXT("eye"), Awake, FVector(-30.0f, 0.0f, 150.0f),
-			  {Move(EBy::Awake, 1.2f, FVector(45.0f, 0.0f, 0.0f))});
+		.Part(TEXT("dark"), Always);
+	constexpr float Looks = 0.01f;
+	constexpr float Pushes = 0.55f;
+	constexpr float JustBefore = Pushes - 0.01f;
+	// EACH HALF OF THE SKIN hangs from its root in the stone and is drawn in toward it.
+	const auto Skin = [&Row](const TCHAR* Left, const TCHAR* Right, float From, float To, double Begins, const FMove& Draws)
+	{
+		Row.Part(Left, Always, ModelAt(0.0, 100.0, 0.0), {Draws}, FQuat::Identity, FVector(1.0, Begins, 1.0)).While(From, To);
+		Row.Part(Right, Always, ModelAt(0.0, -100.0, 0.0), {Draws}, FQuat::Identity, FVector(1.0, Begins, 1.0)).While(From, To);
+	};
+	const auto Drawn = [](float From, float To, float Seconds, double Share)
+	{
+		return Counted(From, To, Seconds, FVector::ZeroVector, FVector(1.0, Share, 1.0));
+	};
+	Skin(TEXT("skin_shut_left"), TEXT("skin_shut_right"), 0.0f, Looks, 1.0, Drawn(0.0f, Looks, 0.6f, 0.55));
+	Skin(TEXT("skin_bulged_left"), TEXT("skin_bulged_right"), Looks, Pushes, 1.25, Drawn(0.0f, Looks, 0.4f, 1.0 / 1.25));
+	Skin(TEXT("skin_pushed_left"), TEXT("skin_pushed_right"), Pushes, 2.0f, 1.8, Drawn(JustBefore, Pushes, 0.35f, 1.0 / 1.8));
+	const FVector OutOfTheDark = ModelAt(46.0, 0.0, 0.0);
+	Row.Part(TEXT("eye"), Always, ModelAt(-9.0, 0.0, 164.0) - OutOfTheDark,
+			 {Counted(0.0f, Looks, 0.5f, OutOfTheDark), Counted(JustBefore, Pushes, 0.2f, -OutOfTheDark)}, ModelTurned(0.0, -47.0, 0.0))
+		.While(Looks, 0.8f);
+	const FVector Reaches = ModelAt(70.0, 0.0, 0.0);
+	Row.Part(TEXT("arm_left"), Always, ModelAt(9.0, 61.0, 176.0) - Reaches, {Counted(JustBefore, Pushes, 0.35f, Reaches)}).While(Pushes);
+	Row.Part(TEXT("arm_right"), Always, ModelAt(9.0, -61.0, 138.0) - Reaches, {Counted(JustBefore, Pushes, 0.35f, Reaches)}).While(Pushes);
 	Add(Out, Row);
 }
 

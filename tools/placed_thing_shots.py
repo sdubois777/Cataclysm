@@ -10,7 +10,7 @@
 IT STARTS THE GAME, without a window and without sound, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build and
 after `tools/models/object_import.py`. The game quits by itself. Run `cost` while nothing else works on this machine.
 
-`--only SupplyWagon` after `run` shows only the things whose name begins so.
+`--only SupplyWagon` after `run` shows only the things whose name begins so, `--only BonePyre+Portal` two of them.
 
 WHAT COMES OUT: `<thing>_<state>_<sun or shade>_<game or near>.png`, from the game's own camera 8 m away and from 3 m, and in `<folder>/sheets`
 one sheet for each thing. Of the rules: `_stairs_` at the stairs of a real floor, and `_run_` for a creature that carries a quarter, also from its `side`. `CataclysmPlacedThingShots.cpp` says what is shown when.

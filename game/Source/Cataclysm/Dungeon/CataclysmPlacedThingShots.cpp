@@ -71,7 +71,7 @@
  * two creatures that run with a quarter of the seal on their backs, and logs how the iron fits each of them; with
  * `-CataclysmPlacedBlood` beside it only the blood from four sides and one such creature; with `-CataclysmPlacedStairs` beside it
  * the stairs themselves, open, shut under their grate, as it falls, and under the open gates and the split seal. `-CataclysmPlacedOnly=<name>` shows
- * only the things whose name begins so.
+ * only the things whose name begins so; several names have a + between them.
  *
  * A THING THAT HAS A ROW IS SHOWN AS THE GAME SHOWS IT, by `UCataclysmPlacedThingLook`. One whose rule does not show its
  * model yet is put together from `tools/models/object_places.json`, and the log says so.
@@ -116,6 +116,8 @@ namespace CataclysmPlacedThingShots
 		ECataclysmPlacedState State = ECataclysmPlacedState::Unused;
 		float Progress = 0.0f;
 		uint32 Signs = 0;
+		/** The pictures are of what it set round itself, not of the thing: a planted banner's flags stand 12 m away. */
+		bool bAtItsEdge = false;
 		/** Or put together from the places file. */
 		TArray<FPiece> Pieces;
 		float Life = 1.0f;
@@ -219,7 +221,14 @@ namespace CataclysmPlacedThingShots
 		const TCHAR* const Names[] = {TEXT("1_unused"), TEXT("2_awake"), TEXT("4_damaged"), TEXT("5_gone"), TEXT("6_other")};
 		TSet<FString> Seen;
 		bool bMovesWithProgress = false;
-		const bool bHasSigns = Row->Parts.ContainsByPredicate([](const FCataclysmPlacedPart& Part) { return Part.Sign != INDEX_NONE; });
+		const auto HasSignsIn = [&Row](uint8 States)
+		{
+			return Row->Parts.ContainsByPredicate([States](const FCataclysmPlacedPart& Part)
+			{
+				return Part.Sign != INDEX_NONE && (Part.SeenIn & States) != 0;
+			});
+		};
+		const bool bHasSigns = HasSignsIn(CataclysmSeenIn(EState::Awake));
 		for (int32 Index = 0; Index < static_cast<int32>(EState::Count); ++Index)
 		{
 			const EState State = static_cast<EState>(Index);
@@ -231,7 +240,7 @@ namespace CataclysmPlacedThingShots
 				{
 					bMovesWithProgress |= Move.By == EBy::Progress;
 					Looks += (Move.By == EBy::Awake && State == EState::Awake) || (Move.By == EBy::Gone && State == EState::Gone)
-							|| (Move.By == EBy::Other && State == EState::Other)
+							|| (Move.By == EBy::Other && State == EState::Other) || (Move.By == EBy::Broken && State >= EState::Damaged)
 						? TEXT("m")
 						: TEXT("");
 				}
@@ -244,7 +253,17 @@ namespace CataclysmPlacedThingShots
 				One.Row = Row;
 				One.State = State;
 				One.Name = FString::Printf(TEXT("%s_%s"), *Row->Name.ToString(), Names[Index]);
+				One.Signs = State >= EState::Gone ? ~0u : 0u;
 			}
+		}
+		if (HasSignsIn(CataclysmSeenIn(EState::Gone)))
+		{
+			FShow& One = Out.AddDefaulted_GetRef();
+			One.Row = Row;
+			One.State = EState::Gone;
+			One.Signs = ~0u;
+			One.bAtItsEdge = true;
+			One.Name = FString::Printf(TEXT("%s_7_edge"), *Row->Name.ToString());
 		}
 		// WHAT COMES BACK ONE BY ONE: two of them that are not neighbours, and all; otherwise what fills: half and full.
 		for (const bool bAll : {false, true})
@@ -529,9 +548,33 @@ namespace CataclysmPlacedThingShots
 		return Box.IsValid ? Box : FBox(Thing.GetActorLocation(), Thing.GetActorLocation() + FVector(0.0, 0.0, 100.0));
 	}
 
+	/** The box of what this picture is of. What a thing set far round itself has its own, one of those that stand on floor. */
+	FBox BoxShown(const FRun& Run)
+	{
+		constexpr double FarCm = 600.0;
+		const bool bAtItsEdge = Run.Shows.IsValidIndex(Run.Which) && Run.Shows[Run.Which].bAtItsEdge;
+		const FVector Middle = Run.Shown->GetActorLocation();
+		FBox Box(ForceInit);
+		for (const UActorComponent* One : Run.Shown->GetComponents())
+		{
+			const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(One);
+			if (!Mesh || !Mesh->IsVisible() || !Mesh->GetStaticMesh())
+			{
+				continue;
+			}
+			const FBox Its = Mesh->Bounds.GetBox();
+			const bool bFar = FVector::Dist2D(Its.GetCenter(), Middle) > FarCm;
+			if (bAtItsEdge ? bFar && !Box.IsValid && Run.Room->GetPlan().IsFloor(Run.Room->CellOfWorld(Its.GetCenter())) : !bFar)
+			{
+				Box += Its;
+			}
+		}
+		return Box.IsValid ? Box : BoxOf(*Run.Shown);
+	}
+
 	void AimTheNearCamera(const FRun& Run)
 	{
-		const FBox Box = BoxOf(*Run.Shown);
+		const FBox Box = BoxShown(Run);
 		const double Radius = 0.5 * FMath::Max(Box.GetSize().X, Box.GetSize().Y);
 		// A TALL THING needs as much room above it as a wide one beside it.
 		const FVector Aim(Box.GetCenter().X, Box.GetCenter().Y, Box.Min.Z + 0.5 * Box.GetSize().Z);
@@ -592,7 +635,7 @@ namespace CataclysmPlacedThingShots
 				return true;
 			}
 			// THE PLAYER BESIDE IT, on the side that has ground.
-			const FBox Box = BoxOf(*Run.Shown);
+			const FBox Box = BoxShown(Run);
 			const double Off = 0.5 * Box.GetSize().Y + 95.0;
 			const FVector Middle(Box.GetCenter().X, Box.GetCenter().Y, Spot.Z);
 			const bool bLeft = Run.Room->GetPlan().IsFloor(Run.Room->CellOfWorld(Middle - FVector(0.0, Off, 0.0)));
@@ -1704,7 +1747,12 @@ namespace CataclysmPlacedThingShots
 			FString Only;
 			if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmPlacedOnly="), Only) && !Only.IsEmpty())
 			{
-				Run.Shows.RemoveAll([&Only](const FShow& Show) { return !Show.Name.StartsWith(Only); });
+				TArray<FString> Names;
+				Only.ParseIntoArray(Names, TEXT("+"));
+				Run.Shows.RemoveAll([&Names](const FShow& Show)
+				{
+					return !Names.ContainsByPredicate([&Show](const FString& Name) { return Show.Name.StartsWith(Name); });
+				});
 			}
 			Run.bReady = true;
 			return true;
