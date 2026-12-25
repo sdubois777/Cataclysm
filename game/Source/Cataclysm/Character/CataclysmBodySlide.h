@@ -79,7 +79,21 @@ struct CATACLYSM_API FCataclysmBodySlide
 	static constexpr float HeavedNoFartherCm = 300.0f;
 	static constexpr float HangsLeaningShare = 0.3f;
 
-	/** How the drawn body is moved now by a slide and by falling over, in the space of the actor: for whoever leans it (`FCataclysmKneel`). */
+	/**
+	 * DRAGGED BY SOMETHING THAT HOLDS ITS CHEST (the Angler's pull, 2026-12-24): what is drawn of the player or of a minion tips over its feet toward
+	 * `Toward`, chest first, stays so for `Seconds` and stands up again. Its place, its capsule and the camera are not touched. NOT for an enemy, which has a
+	 * slide and a fall of its own.
+	 */
+	static void Lean(AActor* Dragged, const FVector& Toward, float Seconds);
+	/** It stands up from now on. Nothing for one that does not lean. */
+	static void EndLean(const AActor* Dragged);
+	static constexpr float LeansWithinSeconds = 0.08f;
+	static constexpr float StandsUpSeconds = 0.2f;
+	static constexpr float LeansDegrees = 35.0f;
+	/** Where its chest is SEEN now, leaning or not, in the world. */
+	static FVector ChestSeenAt(const AActor& One);
+
+	/** How the drawn body is moved now by a slide, by falling over and by leaning, in the space of the actor: for whoever leans it (`FCataclysmKneel`). */
 	static FTransform TransformNow(const AActor* Moved);
 
 	/**
