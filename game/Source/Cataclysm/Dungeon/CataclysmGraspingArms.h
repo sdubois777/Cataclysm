@@ -82,6 +82,8 @@ public:
 
 	static const TCHAR* const ModelPath;
 	static const TCHAR* const MaterialPath;
+	/** Whether both of these files are in this game. Without them the arms are never seen, and what laid them has to show itself otherwise. */
+	static bool CanBeShown(const FString& Model = ModelPath, const FString& Material = MaterialPath);
 	/** What it is drawn with, for `FCataclysmReadyAssets`. */
 	static TArray<FString> Files();
 

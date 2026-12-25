@@ -25874,7 +25874,16 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 
 	// WHAT IS SEEN OF IT IS A CRACK WITH FOUR ARMS and nothing of the ground every rule's zone is drawn as. The project owner,
 	// 2026-12-24: "isn't actually spawning tentacles, just some ground shatter effect".
-	Tentacle->LeaveUndrawn();
+	if (UCataclysmGraspingArms::CanBeShown())
+	{
+		Tentacle->LeaveUndrawn();
+	}
+	else if (GraspingTentacles.IsEmpty())
+	{
+		// WHAT TAKES HOLD IS NEVER UNSEEN: without the arms' files it keeps that ground.
+		UE_LOG(LogCataclysm, Warning, TEXT("Grasping Tentacles: the arms' model or material is missing (%s, %s); only their ground is drawn."),
+			   UCataclysmGraspingArms::ModelPath, UCataclysmGraspingArms::MaterialPath);
+	}
 
 	FCataclysmGraspingTentacle Placed;
 	Placed.Zone = Tentacle;

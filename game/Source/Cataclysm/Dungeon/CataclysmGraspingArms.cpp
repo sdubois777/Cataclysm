@@ -13,6 +13,7 @@
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
+#include "Misc/PackageName.h"
 
 namespace CataclysmGraspingArmsFile
 {
@@ -81,6 +82,12 @@ UCataclysmGraspingArms::UCataclysmGraspingArms()
 	PrimaryComponentTick.bCanEverTick = true;
 	// AFTER THE PLAYER HAS MOVED, so that an arm lies round the legs where they are and not where they were.
 	PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+bool UCataclysmGraspingArms::CanBeShown(const FString& Model, const FString& Material)
+{
+	return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Model))
+		&& FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Material));
 }
 
 TArray<FString> UCataclysmGraspingArms::Files()

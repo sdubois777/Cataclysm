@@ -5787,9 +5787,13 @@ bool FCataclysmTentacleArmsTest::RunTest(const FString& Parameters)
 	TWeakObjectPtr<UCataclysmGraspingArms> Arms;
 	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
 	{
-		TestFalse(TEXT("nothing is drawn of the ground itself"), It->bIsDrawn);
+		TestEqual(TEXT("the ground itself is drawn only where the arms' files are missing"), It->bIsDrawn, !UCataclysmGraspingArms::CanBeShown());
 		Arms = It->FindComponentByClass<UCataclysmGraspingArms>();
 	}
+	const FString NoFile(TEXT("/Game/Effects/Meshes/SM_NotThere.SM_NotThere"));
+	TestTrue(TEXT("the arms' files are in the game"), UCataclysmGraspingArms::CanBeShown());
+	TestFalse(TEXT("a missing model is noticed"), UCataclysmGraspingArms::CanBeShown(NoFile));
+	TestFalse(TEXT("and a missing material"), UCataclysmGraspingArms::CanBeShown(UCataclysmGraspingArms::ModelPath, NoFile));
 	if (!TestTrue(TEXT("a tentacle has its arms"), Arms.IsValid()))
 	{
 		return false;
