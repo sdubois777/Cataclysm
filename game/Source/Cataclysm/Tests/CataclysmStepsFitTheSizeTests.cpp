@@ -4,12 +4,18 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmChampionCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
@@ -19,6 +25,7 @@
 #include "Character/CataclysmHellhoundBodies.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmKneel.h"
 #include "Character/CataclysmLegionaryCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
@@ -31,6 +38,7 @@
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/ScopeExit.h"
@@ -42,8 +50,8 @@
  * and its stride with it; its speed stays. Until 2026-12-24 the walking clip kept the rate that fits a Common one, so that a Boss's
  * feet ran 2.07 times too fast over the floor.
  *
- * NOT HERE: the Brute and the Corrupted Stalker, whose animation Blueprints choose their own rate; the Wraith, which hovers; the
- * Angler, which another change works on; and every creature that stands still.
+ * The Brute and the Corrupted Stalker, whose legs an animation Blueprint moves, have a test of their own below. NOT HERE: the Wraith,
+ * which hovers; the Angler, which another change works on; and every creature that stands still.
  */
 namespace CataclysmStepsFitTheSizeTest
 {
@@ -221,6 +229,61 @@ bool FCataclysmStepsFitTheSizeChargeTest::RunTest(const FString&)
 	};
 	TestEqual(TEXT("a Common one is held at the limit"), RateOn(0), Highest, 0.001f);
 	TestEqual(TEXT("**a Boss's steps fit the charge, and no limit holds them**"), RateOn(4), ChargeSpeed / Designed / 2.0736f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStepsFitTheSizeGraphTest,
+	"Cataclysm.StepsFitTheSize.ABodyThatAGraphMovesStepsAtItsSizeAndNotWhileItIsStunned",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The Brute and the Corrupted Stalker. In the player's body under another name, which has no kneeling clip, so that no pack is needed. */
+bool FCataclysmStepsFitTheSizeGraphTest::RunTest(const FString&)
+{
+	using namespace CataclysmStepsFitTheSizeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	const USkeletalMesh* const Like = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+	if (!TestNotNull(TEXT("set-up: a world"), World) || !TestNotNull(TEXT("set-up: a body"), Like))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	USkeletalMesh* const Wears = DuplicateObject<USkeletalMesh>(Like, GetTransientPackage(), TEXT("ABodyThatStepsAndCannotKneel"));
+	ACataclysmEnemyCharacter* const By = Spawn(World, ACataclysmImpCharacter::StaticClass(), 0);
+	for (UClass* const Class : {ACataclysmBruteCharacter::StaticClass(), ACataclysmCorruptedStalkerCharacter::StaticClass()})
+	{
+		ACataclysmEnemyCharacter* const Creature = Spawn(World, Class, 4);
+		if (!TestNotNull(TEXT("set-up: a creature"), Creature) || !TestNotNull(TEXT("set-up: who stuns it"), By))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { Creature->Destroy(); };
+		By->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Creature->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		USkeletalMeshComponent* const Mesh = Creature->GetMesh();
+		Mesh->SetAnimInstanceClass(nullptr);
+		Mesh->SetSkeletalMesh(Wears);
+		const FString Who = Class->GetName();
+		const auto PaceAt = [Creature, Mesh](double SpeedCmPerSecond)
+		{
+			Creature->GetCharacterMovement()->Velocity = FVector(SpeedCmPerSecond, 0.0, 0.0);
+			Creature->LetItsGraphStepAtItsSize();
+			return Mesh->GlobalAnimRateScale;
+		};
+		TestEqual(FString::Printf(TEXT("**%s of a Boss's size walks at the rate for its size**"), *Who), PaceAt(250.0), 1.0f / 2.0736f, 0.001f);
+		TestEqual(FString::Printf(TEXT("%s stands at its own pace"), *Who), PaceAt(0.0), 1.0f, 0.001f);
+
+		PaceAt(250.0);
+		TestTrue(FString::Printf(TEXT("set-up: the stun lands on %s"), *Who),
+				 UCataclysmSkillEffects::ApplyStun(By, Creature, 1.5f, 1.0f, /*bStunIsDesigned=*/true));
+		CataclysmTestWorld::RunClock(World, FCataclysmKneel::StopsSeconds + 0.1f);
+		TestEqual(FString::Printf(TEXT("**%s, stunned and dragged, stands still**"), *Who), PaceAt(250.0), 0.0f, 0.001f);
+		FGameplayTagContainer Stun;
+		Stun.AddTag(UCataclysmSkillEffects::StunnedTag());
+		UCataclysmTargeting::AbilitySystemOf(Creature)->RemoveActiveEffectsWithGrantedTags(Stun);
+		CataclysmTestWorld::RunClock(World, FCataclysmKneel::UpSeconds + 0.1f);
+		TestEqual(FString::Printf(TEXT("%s walks on at the rate for its size"), *Who), PaceAt(250.0), 1.0f / 2.0736f, 0.001f);
+	}
 	return true;
 }
 

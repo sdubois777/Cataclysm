@@ -47,6 +47,9 @@ struct CATACLYSM_API FCataclysmKneel
 	/** Whether it should be on its knee now: stunned, alive and not knocked down. */
 	static bool Kneels(const ACharacter* Enemy);
 
+	/** Whether this rule sets how fast the body's mesh plays now: a body without a clip of its own, until it stands again. */
+	static bool HoldsItsPace(ACharacter* Enemy);
+
 	/** The paths under which a body's clip may lie: the one that git does not hold, and our own. */
 	static TArray<FString> PathsFor(const FString& BodyName);
 

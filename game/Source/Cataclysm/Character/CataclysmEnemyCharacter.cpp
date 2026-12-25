@@ -1999,6 +1999,12 @@ void ACataclysmEnemyCharacter::LetItsGraphStepAtItsSize()
 	{
 		return;
 	}
+	// A STUNNED ONE STANDS STILL, dragged or not: the rule that stops it sets the same number, and gives it back at 1.
+	if (FCataclysmKneel::HoldsItsPace(this))
+	{
+		bItsGraphStepsAtItsSize = false;
+		return;
+	}
 	const UAnimInstance* const Graph = Body->GetAnimInstance();
 	const bool bSteps = GetVelocity().Size2D() > 10.0f && !(Graph && Graph->IsAnyMontagePlaying());
 	if (bSteps)
