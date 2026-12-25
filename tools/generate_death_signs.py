@@ -549,7 +549,8 @@ Bent = normalize(float3(N.x, N.yz * max(In, 0.1)));
 Told = float4(See, t, saturate(Piece.x), Gone);
 return To - P;
 """
-#: A SMALL VIAL turns over and over about its own middle. `Shape` is how many hundredths of its size it has and how far it turns in a second.
+#: A SMALL VIAL turns over and over about its own middle. `Shape` is how many hundredths of its size it has, how far it turns in a second,
+#: and 1 for one that is broken: only its neck, piece 1, is left.
 TUMBLES = AGE + """
 float A = (t + Seed) * Shape.y, Large = Shape.x / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
 float2x2 Over = float2x2(cos(A), sin(A), -sin(A), cos(A));
@@ -558,6 +559,7 @@ To.xz = mul(Over, To.xz);
 Its.xz = mul(Over, Its.xz);
 Bent = Its;
 Told = float4(See, t, 0, Gone);
+Told.y = Shape.z > 0.5 && Piece.y < 1 ? -1 : t;
 return To - P;
 """
 #: A LASH THAT IS A DRY SPINE, from the hand along X. `Shape` is how far it reaches, how many hundredths of its thickness it has, and half the angle it sweeps, from
@@ -1086,7 +1088,7 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          # IT COMES UP AS A GRAVESTONE DOES, in the older pictures.
          "Skull": ("SM_Death_skull_half", COFFIN, BONE_SKIN, False),
          # THE FIST'S AND THE WHIP'S.
-         "Stalks": ("SM_Death_stalks_fist", STALKS, STALK_SKIN, False), "Print": ("SM_Death_handprint", SUNKEN, PRINT_SKIN, False),
+         "Stalks": ("SM_Death_hemlock_fist", STALKS, STALK_SKIN, False), "Print": ("SM_Death_handprint", SUNKEN, PRINT_SKIN, False),
          "Vial": ("SM_Death_vial", TUMBLES, IRON_SKIN, False), "Lash": ("SM_Death_lash", LASHES, IRON_SKIN, False),
          "Grasp": ("SM_Death_grip_hand", GRASPS_AT, IRON_SKIN, False), "Collar": ("SM_Death_collar", SHUTS, IRON_SKIN, False),
          "Tow": ("SM_Death_chain", TOWED, CHAIN_SKIN, False), "Noose": ("SM_Death_rope", NOOSE, IRON_SKIN, False),
@@ -1100,7 +1102,7 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
           "Stone_2": ("SM_Death_gravestone_2", "Stone"), "Stone_3": ("SM_Death_gravestone_3", "Stone"),
           # ONE PIECE OF SIX has the skull in it.
           "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge"),
-          "Stalks_Body": ("SM_Death_stalks_body", "Stalks"), "Vial_Neck": ("SM_Death_vial_neck", "Vial"), "Lash_Hooks": ("SM_Death_lash_hooks", "Lash"),
+          "Stalks_Body": ("SM_Death_hemlock_out", "Stalks"), "Lash_Hooks": ("SM_Death_lash_hooks", "Lash"),
           "Tow_Rope": ("SM_Death_rope", "Tow")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
 TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)},

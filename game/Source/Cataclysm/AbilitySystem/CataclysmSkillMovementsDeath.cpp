@@ -186,6 +186,31 @@ namespace CataclysmSkillMovementsDeathFile
 
 		// Nightshade: a vial flicked from the wrist.
 		{TEXT("Death_Fist_Special"), EPart::Start, OURS("Fist_Flick"), EGoes::NotAcross},
+
+		// THE WHIP. Three cracks: over the head, from the side, and War's low one back from the left.
+		{TEXT("Death_Whip_Basic"), EPart::Start, OURS("Whip_Over"), EGoes::NotAcross},
+		{TEXT("Death_Whip_Basic"), EPart::Start, OURS("Whip_Side"), EGoes::FromTheRight},
+		{TEXT("Death_Whip_Basic"), EPart::Start, OURS("Whip_Level"), EGoes::FromTheLeft},
+		{TEXT("Death_Whip_Basic"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
+		{TEXT("Death_Whip_Basic"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
+
+		// Death Grip: the rope is drawn through the hand and knotted.
+		{TEXT("Death_Whip_Support"), EPart::Start, OURS("Whip_Knot"), EGoes::NotAcross},
+
+		// Soul Lash: the arm far back, one long lash, and hauled in with the whole back.
+		{TEXT("Death_Whip_Heavy"), EPart::Start, OURS("Whip_Rib"), EGoes::FromTheRight},
+		{TEXT("Death_Whip_Heavy"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
+		{TEXT("Death_Whip_Heavy"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
+
+		// Last Toll: once round with the whole body, and drawn shut downward.
+		{TEXT("Death_Whip_Ultimate"), EPart::Start, OURS("Whip_Toll"), EGoes::NotAcross},
+
+		// Soul Herd: the whip over the head in the leap, and a crack as it lands.
+		{TEXT("Death_Whip_Movement"), EPart::Air, OURS("Whip_Herd"), EGoes::NotAcross},
+		{TEXT("Death_Whip_Movement"), EPart::End, OURS("Whip_Herd_End"), EGoes::NotAcross},
+
+		// Gallows Chain: heaved from below, and leaned back into.
+		{TEXT("Death_Whip_Special"), EPart::Start, OURS("Whip_Heave"), EGoes::NotAcross},
 	};
 #undef COUNTESS
 #undef OURS

@@ -98,7 +98,6 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_3.SM_Death_Stone_3")},
 		{ECataclysmDeathSign::Ridge, TEXT("/Game/Effects/Meshes/SM_Death_Ridge_Skull.SM_Death_Ridge_Skull")},
 		{ECataclysmDeathSign::Stalks, TEXT("/Game/Effects/Meshes/SM_Death_Stalks_Body.SM_Death_Stalks_Body")},
-		{ECataclysmDeathSign::Vial, TEXT("/Game/Effects/Meshes/SM_Death_Vial_Neck.SM_Death_Vial_Neck")},
 		{ECataclysmDeathSign::Lash, TEXT("/Game/Effects/Meshes/SM_Death_Lash_Hooks.SM_Death_Lash_Hooks")},
 		{ECataclysmDeathSign::Tow, TEXT("/Game/Effects/Meshes/SM_Death_Tow_Rope.SM_Death_Tow_Rope")},
 	};

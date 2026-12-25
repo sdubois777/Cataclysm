@@ -24,7 +24,7 @@ from generate_ground_looks import replace  # noqa: E402
 SETS = {ARMS: "death_arms", REACHES: "death_reach", GRASPS: "death_grips"}
 WHOSE = {"death_arms": ("bell", "gravestone_1", "gravestone_2", "gravestone_3", "slab", "slab_broken", "ridge", "ridge_skull"),
          "death_reach": ("dead_arm", "dead_arm_shut", "wraith", "icicles"),
-         "death_grips": ("stalks_fist", "stalks_body", "handprint", "vial", "vial_neck", "lash", "lash_hooks", "grip_hand", "collar")}
+         "death_grips": ("hemlock_fist", "hemlock_out", "handprint", "vial", "lash", "lash_hooks", "grip_hand", "collar")}
 NAMES = tuple(name for names in WHOSE.values() for name in names)
 MAY_DIFFER_CM = 1.0
 

@@ -43,7 +43,10 @@ struct CATACLYSM_API FCataclysmDeathGrips
 	/** A large bone hand shuts round an enemy from the side of `From`, a rope from its wrist to there. */
 	static ACataclysmModelLook* HandGrips(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
 
-	/** An iron collar shuts on an enemy's neck, its hinge toward `From`. */
+	/** The same hand, small and open, hangs from the user's own on a short rope. It swings with that. Null for a body without it. */
+	static ACataclysmModelLook* HandHangsFrom(const AActor& User, const ACharacter& Body, bool bLeft);
+
+	/** An iron collar shuts on an enemy's neck, its hinge toward `From` and a chain from there. */
 	static ACataclysmModelLook* CollarOn(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
 
 	/** An open collar at the end of a chain which is as long as `TowIs` says. The collar stands at the look's own place, the chain runs back from it. */
@@ -54,6 +57,8 @@ struct CATACLYSM_API FCataclysmDeathGrips
 
 	/** A chain between two places, or a rope. */
 	static ACataclysmModelLook* TowBetween(const AActor& User, const FVector& From, const FVector& To, float Seconds, bool bRope);
+	/** What holds an enemy of the last three, WHOSE ROPE OR CHAIN IS AS LONG AS THE BODY IS SEEN TO BE AWAY from where it is pulled to. Asked in every frame. */
+	static void TowKeepsUp(ACataclysmModelLook& Look, const AActor& Enemy, const FVector& PulledTo);
 	static void TowIs(ACataclysmModelLook& Look, float LongCm, float ArchCm, float TremblesCm);
 
 	/** A noose on the floor round a place draws shut from one width to another. */
@@ -61,7 +66,7 @@ struct CATACLYSM_API FCataclysmDeathGrips
 	/** Pieces of rope in one ring: `NOOSE_PIECES` in `tools/generate_death_signs.py`. */
 	static constexpr int32 NoosePieces = 24;
 
-	/** A bone hook as tall as the enemy falls over its far side and bites, its ring toward `From`. */
+	/** A bone hook as tall as the enemy falls over its far side and bites, its ring toward `From` and a rope from there. */
 	static ACataclysmModelLook* GreatHookIn(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
 
 	/** The parameter that `TowIs` sets. */

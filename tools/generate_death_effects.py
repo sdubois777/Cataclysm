@@ -895,6 +895,52 @@ SYSTEMS |= {
                   "speed": f"{OUT} * (60.0 + rand(160.0)) + float3(0.0, 0.0, 90.0 + rand(120.0))", "falls": -800, "tilt": 180, "spin": 700, "colour": "float3(0.170, 0.200, 0.165)",
                   "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
     },
+    # WHERE THE LASH OF VERTEBRAE SNAPS, on a body 180 cm high, X the way it came: bone dust and a few splinters off the tip.
+    "NS_Death_Snap": {
+        "Dust": dust(8, (0.2, 0.45), (18, 36), f"float3(-27.0, 0.0, 26.0) + {OUT} * 5.0", f"{OUT} * (60.0 + rand(120.0)) + float3(30.0, 0.0, 20.0)", "0.7 * (1.0 - {age})", follows=True, drag=3.6, falls=-150, colour=f"{BONE} * 0.7"),
+        "Splinters": {"material": CHIP, "burst": 13, "life": (0.25, 0.5), "wide": (2, 4), "tall": (7, 18), "at": f"float3(-27.0, 0.0, 26.0) + {OUT} * 4.0", "follows": True,
+                      "speed": f"{OUT} * (90.0 + rand(220.0)) + float3(-40.0, 0.0, 40.0 + rand(120.0))", "falls": -700, "drag": 1.2, "tilt": 180, "spin": 600, "colour": BONE,
+                      "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+    },
+    # DEATH GRIP THROWS instead of dragging: a dull gust from the user to the enemy, 400 cm along X and low.
+    "NS_Death_Gust": {
+        "Runs": {"material": DUSTY, "burst": 26, "life": (0.24, 0.42), "wide": (90, 150), "tall": (34, 58), "at": f"float3(20.0 + {ALONG} * 60.0, (rand(2.0) - 1.0) * 42.0 * {effects.BESIDE}, (rand(2.0) - 1.0) * 26.0)",
+                 "speed": "float3(900.0 + rand(500.0), 0.0, 0.0)", "drag": 1.4, "follows": True, "along": True, "size": THICK, "colour": f"{DUST} * 0.9", "alpha": "0.5 * sin({age} * 3.14159)", "grow": f"0.6 + 0.6 * {EASE}",
+                 "behind": True},
+        "Streaks": {"material": BREATH, "burst": 16, "life": (0.18, 0.3), "wide": (5, 10), "tall": (90, 170), "at": f"float3(20.0 + {ALONG} * 90.0, (rand(2.0) - 1.0) * 46.0 * {effects.BESIDE}, (rand(2.0) - 1.0) * 34.0)",
+                    "speed": "float3(1100.0 + rand(500.0), 0.0, 0.0)", "follows": True, "along": True, "size": THICK, "colour": "float3(0.170, 0.172, 0.170)", "alpha": "0.8 * sin({age} * 3.14159)",
+                    "grow": "1.0 - 0.1 * {age}"},
+    },
+    # AND A WALL STOPS IT, X into the wall: broken plaster falls off it. For a body 180 cm high.
+    "NS_Death_Plaster": {
+        "Plates": {"material": CHIP, "burst": 30, "life": (0.4, 0.75), "wide": (6, 17), "tall": (7, 20), "at": f"float3(-3.0, cos({effects.ROUND}) * rand(46.0), sin({effects.ROUND}) * rand(60.0))", "follows": True,
+                   "speed": f"float3(-60.0 - rand(160.0), cos({effects.ROUND}) * 90.0, 20.0 + rand(80.0))", "falls": -900, "tilt": 180, "spin": 360, "colour": f"{STONE} * 1.3", "alpha": "1.0 - {age} * {age} * {age} * {age}",
+                   "grow": "1.0 - 0.1 * {age}"},
+        "Dust": dust(14, (0.4, 0.8), (54, 92), f"float3(-8.0, cos({effects.ROUND}) * 40.0, sin({effects.ROUND}) * 50.0)", f"float3(-90.0, cos({effects.ROUND}) * 90.0, sin({effects.ROUND}) * 60.0)",
+                     "0.7 * (1.0 - {age})", follows=True, drag=2.8, falls=-60, colour=f"{STONE} * 0.8"),
+    },
+    # THE NOOSE HAS SHUT, 100 cm: ONE LOW RING OF DUST JUMPS OFF THE FLOOR in the beat in which they fall. Uneven, and nothing of it is a line.
+    "NS_Death_Jumps": {
+        "Ring": dust(46, (0.35, 0.7), (40, 70), f"{OUT} * (70.0 + rand(30.0)) + " + effects.on_the_floor("8.0"), f"{OUT} * {UNEVEN} * (70.0 + rand(90.0)) + float3(0.0, 0.0, 70.0 + rand(130.0))",
+                     "0.75 * (1.0 - {age})", drag=3.4, falls=-420, size=THICK, tilt=30),
+        "Grit": earth(44, (0.3, 0.6), f"{OUT} * (40.0 + rand(60.0)) + " + effects.on_the_floor("3.0"), f"{OUT} * (30.0 + rand(90.0)) + float3(0.0, 0.0, 90.0 + rand(190.0))", size=THICK, wide=(3, 8), tall=(3, 9)),
+    },
+    # THE ROT IS TORN OFF LIKE A RAG and slaps onto the next, 400 cm along X: grey shreds in one lump that turns over and over. A quarter of a second.
+    "NS_Death_Rag": {
+        "Rag": {"material": CHIP, "burst": 24, "life": (0.25, 0.25), "wide": (9, 20), "tall": (16, 38), "at": f"float3({ALONG} * -34.0, cos({effects.ROUND}) * 11.0 * {effects.BESIDE}, sin({effects.ROUND}) * 12.0)",
+                "speed": "float3(1600.0, 0.0, 0.0)", "follows": True, "tilt": 180, "spin": 700, "size": THICK, "colour": "lerp(float3(0.070, 0.072, 0.062), float3(0.200, 0.205, 0.180), rand(1.0))",
+                "alpha": "min(1.0, {age} * 12.0)", "grow": "1.0 - 0.1 * {age}"},
+        "Threads": {"material": DROP, "burst": 14, "life": (0.25, 0.32), "wide": (3, 6), "tall": (40, 90), "at": f"float3({ALONG} * -60.0, cos({effects.ROUND}) * 8.0 * {effects.BESIDE}, sin({effects.ROUND}) * 8.0)",
+                    "speed": "float3(1500.0, 0.0, 0.0)", "follows": True, "along": True, "size": THICK, "colour": "float3(0.036, 0.036, 0.031)", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+        "Slaps": dust(9, (0.25, 0.5), (30, 52), "float3(394.0, 0.0, 0.0)", f"{OUT} * (60.0 + rand(70.0)) + float3(-40.0, 0.0, 0.0)", "0.7 * (1.0 - {age})", after=0.24, follows=True, drag=3.0, size=THICK),
+    },
+    # RUST AND DUST OFF AN IRON COLLAR as it shuts on a neck, for a body 180 cm high.
+    "NS_Death_Shuts": {
+        "Flakes": {"material": CHIP, "burst": 18, "life": (0.3, 0.6), "wide": (2, 6), "tall": (3, 8), "at": f"{OUT} * 20.0", "speed": f"{OUT} * (70.0 + rand(150.0)) + float3(0.0, 0.0, 30.0 + rand(90.0))",
+                   "falls": -620, "drag": 1.0, "tilt": 180, "spin": 420, "colour": RUST, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Dust": dust(7, (0.25, 0.45), (22, 38), f"{OUT} * 20.0", f"{OUT} * 90.0", "0.6 * (1.0 - {age})", drag=3.0, colour=f"{RUST} * 1.6"),
+        "Glint": {"material": BREATH, "burst": 2, "life": (0.08, 0.08), "wide": (22, 26), "tall": (30, 38), "at": "float3(16.0, 0.0, 0.0)", "tilt": 90, "colour": f"{COLD} * 1.1", "alpha": "1.0 - {age}", "grow": "1.0 - 0.4 * {age}"},
+    },
 }
 
 

@@ -67,6 +67,22 @@ namespace CataclysmDeathGripsFile
 	}
 }
 
+namespace CataclysmDeathGripsFile
+{
+	/** `Pieces` on an enemy, and a rope or a chain from `Ends` to where it is pulled to. */
+	ACataclysmModelLook* HeldBy(const AActor& User, const AActor& Enemy, TArray<FCataclysmModelPiece>& Pieces, const FVector& Ends, const FVector& PulledTo, float Seconds, bool bRope)
+	{
+		const float Long = static_cast<float>(FVector::Dist(Ends, PulledTo));
+		AddTow(Pieces, Ends, (PulledTo - Ends).ToOrientationQuat(), Long, Seconds, bRope);
+		ACataclysmModelLook* Look = ACataclysmModelLook::Show(User, Pieces, With(Enemy));
+		if (Look)
+		{
+			FCataclysmDeathGrips::TowIs(*Look, Long, 0.0f, 4.0f);
+		}
+		return Look;
+	}
+}
+
 ACataclysmModelLook* FCataclysmDeathGrips::StalksRoundTheFist(const AActor& User, const ACharacter& Body, bool bLeft)
 {
 	using namespace CataclysmDeathGripsFile;
@@ -138,8 +154,10 @@ ACataclysmModelLook* FCataclysmDeathGrips::PrintOn(const AActor& User, const AAc
 {
 	using namespace CataclysmDeathGripsFile;
 	const FVector Out = SideToward(Enemy, From);
+	/** The model's deepest place lies so far behind the skin, and no body has a hole there. */
+	constexpr double DeepCm = 2.0;
 	FCataclysmModelPiece Print = PartOf(ESign::Print, 0.0f);
-	Print.Stands = FTransform(FRotationMatrix::MakeFromXZ(Out + FVector(0.0, 0.0, 0.25), FVector::UpVector).ToQuat(), FCataclysmBodySlide::ChestSeenAt(Enemy) + Out * ThickOf(Enemy) * 0.62);
+	Print.Stands = FTransform(FRotationMatrix::MakeFromXZ(Out + FVector(0.0, 0.0, 0.25), FVector::UpVector).ToQuat(), FCataclysmBodySlide::ChestSeenAt(Enemy) + Out * (ThickOf(Enemy) * 0.62 + DeepCm));
 	Print.LengthCm = LargeOn(Enemy);
 	// IT IS IN THE SKIN, so it turns with the body.
 	FCataclysmModelHold Holds;
@@ -153,10 +171,12 @@ ACataclysmModelLook* FCataclysmDeathGrips::VialOn(const AActor& User, USceneComp
 	/** ONE AND A HALF TIMES AS LARGE as it would be, or nobody sees it fly. */
 	constexpr float Hundredths = 150.0f;
 	constexpr float RadiansPerSecond = 17.0f;
-	FCataclysmModelPiece Vial = PartOf(ESign::Vial, 0.0f, bBroken ? 1 : 0);
+	FCataclysmModelPiece Vial = PartOf(ESign::Vial, 0.0f);
 	Vial.Stands = FTransform(FRotator(0.0, Flies.GetComponentRotation().Yaw, 0.0), Flies.GetComponentLocation());
 	Vial.LengthCm = Hundredths;
 	Vial.SizeCm = RadiansPerSecond;
+	// ONLY ITS NECK IS LEFT.
+	Vial.Bend = bBroken ? 1.0f : 0.0f;
 	FCataclysmModelHold Holds;
 	Holds.On = &Flies;
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Vial, 1), Holds);
@@ -189,12 +209,34 @@ ACataclysmModelLook* FCataclysmDeathGrips::HandGrips(const AActor& User, const A
 	FCataclysmModelPiece& Hand = Pieces.Add_GetRef(PartOf(ESign::Grasp, Seconds));
 	Hand.Stands = FTransform((-Out).ToOrientationQuat(), Wrist);
 	Hand.LengthCm = Large;
-	const double Far = FVector::Dist2D(Wrist, From);
-	AddTow(Pieces, Wrist, FVector(From - Wrist).ToOrientationQuat(), static_cast<float>(Far), Seconds, /*bRope=*/true);
-	ACataclysmModelLook* Look = ACataclysmModelLook::Show(User, Pieces, With(Enemy));
+	return HeldBy(User, Enemy, Pieces, Wrist, From, Seconds, /*bRope=*/true);
+}
+
+ACataclysmModelLook* FCataclysmDeathGrips::HandHangsFrom(const AActor& User, const ACharacter& Body, bool bLeft)
+{
+	using namespace CataclysmDeathGripsFile;
+	constexpr float Hundredths = 55.0f;
+	constexpr float RopeCm = 26.0f;
+	USkeletalMeshComponent* Mesh = Body.GetMesh();
+	const FName Hand = FCataclysmBodyBones::Find(Mesh, bLeft ? ECataclysmBodyPart::LeftHand : ECataclysmBodyPart::RightHand);
+	if (Hand.IsNone())
+	{
+		return nullptr;
+	}
+	const FQuat Down = FRotationMatrix::MakeFromXZ(FVector::DownVector, Body.GetActorForwardVector()).ToQuat();
+	const FVector From = Mesh->GetSocketLocation(Hand);
+	TArray<FCataclysmModelPiece> Pieces;
+	FCataclysmModelPiece& Bones = Pieces.Add_GetRef(PartOf(ESign::Grasp, 0.0f));
+	Bones.Stands = FTransform(Down, From + FVector::DownVector * RopeCm);
+	Bones.LengthCm = Hundredths;
+	AddTow(Pieces, From, Down, RopeCm, 0.0f, /*bRope=*/true);
+	FCataclysmModelHold Holds;
+	Holds.On = Mesh;
+	Holds.Bone = Hand;
+	ACataclysmModelLook* Look = ACataclysmModelLook::Show(User, Pieces, Holds);
 	if (Look)
 	{
-		TowIs(*Look, static_cast<float>(FVector::Dist(Wrist, From)), -8.0f, 4.0f);
+		TowIs(*Look, RopeCm, 0.0f, 0.0f);
 	}
 	return Look;
 }
@@ -205,8 +247,11 @@ ACataclysmModelLook* FCataclysmDeathGrips::CollarOn(const AActor& User, const AA
 	/** The model is 40 cm wide inside. A neck is narrower, and shoulders are not. */
 	constexpr float OfTheModel = 0.62f;
 	constexpr double NeckShare = 0.30;
+	/** From the middle of the collar to its hinge. */
+	constexpr double HingeCm = 24.0;
 	const FVector Out = SideToward(Enemy, From);
-	FCataclysmModelPiece Collar = PartOf(ESign::Collar, Seconds);
+	TArray<FCataclysmModelPiece> Pieces;
+	FCataclysmModelPiece& Collar = Pieces.Add_GetRef(PartOf(ESign::Collar, Seconds));
 	const USkeletalMeshComponent* Mesh = nullptr;
 	if (const ACharacter* Body = Cast<ACharacter>(&Enemy))
 	{
@@ -219,7 +264,8 @@ ACataclysmModelLook* FCataclysmDeathGrips::CollarOn(const AActor& User, const AA
 	}
 	Collar.Stands = FTransform((-Out).ToOrientationQuat(), Neck);
 	Collar.LengthCm = LargeOn(Enemy) * OfTheModel;
-	return ACataclysmModelLook::Show(User, MakeArrayView(&Collar, 1), With(Enemy));
+	const FVector Hinge = Neck + Out * HingeCm * Collar.LengthCm / 100.0;
+	return HeldBy(User, Enemy, Pieces, Hinge, From, Seconds, /*bRope=*/false);
 }
 
 ACataclysmModelLook* FCataclysmDeathGrips::CollarFlies(const AActor& User, const FVector& At, const FVector& Goes, float LongestCm)
@@ -274,6 +320,12 @@ ACataclysmModelLook* FCataclysmDeathGrips::TowBetween(const AActor& User, const 
 	return Look;
 }
 
+void FCataclysmDeathGrips::TowKeepsUp(ACataclysmModelLook& Look, const AActor& Enemy, const FVector& PulledTo)
+{
+	const double Away = FVector::Dist2D(FCataclysmBodySlide::SeenAt(Enemy), PulledTo) - CataclysmDeathGripsFile::ThickOf(Enemy);
+	TowIs(Look, static_cast<float>(FMath::Max(1.0, Away)), 0.0f, 4.0f);
+}
+
 void FCataclysmDeathGrips::TowIs(ACataclysmModelLook& Look, float LongCm, float ArchCm, float TremblesCm)
 {
 	Look.Paint(Tow, FLinearColor(LongCm, ArchCm, TremblesCm, 0.0f));
@@ -309,9 +361,10 @@ ACataclysmModelLook* FCataclysmDeathGrips::GreatHookIn(const AActor& User, const
 	const FVector Out = SideToward(Enemy, From);
 	const FVector Bend = FCataclysmBodySlide::ChestSeenAt(Enemy) - Out * ThickOf(Enemy) * 0.7;
 	const FVector Shank = (Out + FVector(0.0, 0.0, 0.55)).GetSafeNormal();
-	FCataclysmModelPiece Hook = PartOf(ESign::GreatHook, Seconds);
+	TArray<FCataclysmModelPiece> Pieces;
+	FCataclysmModelPiece& Hook = Pieces.Add_GetRef(PartOf(ESign::GreatHook, Seconds));
 	const FVector Ring = Bend + Shank * RingToBendCm * Larger;
 	Hook.Stands = FTransform((-Shank).ToOrientationQuat(), Ring);
 	Hook.LengthCm = static_cast<float>(100.0 * Larger);
-	return ACataclysmModelLook::Show(User, MakeArrayView(&Hook, 1), With(Enemy));
+	return HeldBy(User, Enemy, Pieces, Ring, From, Seconds, /*bRope=*/true);
 }

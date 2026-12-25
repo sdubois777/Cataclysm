@@ -420,6 +420,53 @@ namespace CataclysmDeathFilm
 		To.AddSizes(TEXT("nightshade"), 3.0f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, 0.0), FAt(0.0, 0.0));
 	}
 
+	void Whip(FScenes& To)
+	{
+		using EKind = FHappens::EKind;
+		To.Add(TEXT("basic"), 3.2f, FAt(0.0, -230.0), FAt(0.0, 100.0), {Dark(0.0, 40.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.8f, ESlot::BasicAttack}});
+		To.Add(TEXT("death_grip"), 6.0f, FAt(0.0, -260.0), FAt(0.0, 100.0), {Dark(-10.0, 30.0, -90.0f), FStand{FAt(130.0, 60.0), -110.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.8f, ESlot::BasicAttack}, FAct{2.8f, ESlot::BasicAttack}, FAct{3.8f, ESlot::BasicAttack}});
+		// WHAT HANGS FROM THE HAND TURNS WITH IT: it runs a curve with nobody near.
+		To.Add(TEXT("death_grip_turning"), 6.0f, FAt(-200.0, -100.0), FAt(0.0, 200.0), {Dark(0.0, 700.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::None, FAt(4000.0, 0.0), 0.6f}, FAct{2.2f, ESlot::None, FAt(3000.0, 3000.0), 0.5f},
+				FAct{2.7f, ESlot::None, FAt(0.0, 4000.0), 0.5f}, FAct{3.2f, ESlot::None, FAt(-4000.0, 0.0), 0.8f}, FAct{4.0f, ESlot::None, FAt(0.0, -4000.0), 0.8f}});
+		To.Add(TEXT("soul_lash"), 3.8f, FAt(0.0, -350.0), FAt(0.0, 100.0), {FStand{FAt(-60.0, -20.0), -90.0f}, Dark(70.0, 80.0, -90.0f), FStand{FAt(290.0, 60.0), 180.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 60.0)}});
+		// THE USER TURNS AND RUNS as the noose shuts, which lies still.
+		To.Add(TEXT("last_toll"), 5.0f, FAt(0.0, 0.0), FAt(0.0, 260.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(380.0, -160.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}, Dark(-220.0, -460.0, 90.0f), Weak(260.0, 330.0, -120.0f), Dark(80.0, 760.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}, FAct{2.4f, ESlot::None, FAt(4000.0, 0.0), 0.6f}});
+		To.Add(TEXT("soul_herd"), 4.0f, FAt(0.0, -560.0), FAt(0.0, 0.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(390.0, -40.0, 180.0f), FStand{FAt(-400.0, 130.0), 0.0f}, Dark(-230.0, -380.0, 60.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}});
+		To.Add(TEXT("gallows_chain"), 4.2f, FAt(0.0, -520.0), FAt(0.0, 0.0), {Dark(0.0, 330.0, -90.0f), FStand{FAt(240.0, 200.0), 180.0f}},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 330.0)}});
+		// WITH A SKILL ENCHANTMENT WORN. The wall is the arena's own.
+		To.Add(TEXT("worn_grip_throws"), 5.0f, FAt(0.0, -200.0), FAt(0.0, 100.0), {Dark(0.0, 40.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.8f, ESlot::BasicAttack}, FAct{2.8f, ESlot::BasicAttack}}, TEXT("Positive_While_Death_Grip_lasts_your_blows_throw_what_th"));
+		To.Add(TEXT("worn_slides_there"), 3.6f, FAt(0.0, -400.0), FAt(0.0, 100.0), {FStand{FAt(-60.0, -160.0), -90.0f}, Dark(50.0, 60.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 60.0)}}, TEXT("Positive_Your_Soul_Lash_drags_you_to_the_farthest_enemy_i"));
+		To.Add(TEXT("worn_rot_slaps_on"), 6.4f, FAt(0.0, -350.0), FAt(0.0, 100.0), {FStand{FAt(0.0, -140.0), -90.0f}, Dark(330.0, 60.0, 180.0f), FStand{FAt(-320.0, 80.0), 0.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 60.0)}, FAct{4.4f, ESlot::Heavy, FAt(0.0, 60.0)}}, TEXT("Positive_Your_Soul_Lash_tears_your_Necrosis_out_of_the_fi"));
+		To.Add(TEXT("worn_grave_cold"), 6.0f, FAt(0.0, 0.0), FAt(0.0, 260.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(380.0, -160.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}, FAct{2.2f, ESlot::None, FAt(4000.0, 0.0), 0.8f}}, TEXT("Positive_Your_Last_Toll_leaves_a_patch_of_grave_cold_3_me"));
+		To.Add(TEXT("worn_one_at_a_time"), 5.6f, FAt(0.0, 0.0), FAt(0.0, 260.0),
+			   {FStand{FAt(0.0, 260.0), -90.0f}, Dark(380.0, -160.0, 180.0f), FStand{FAt(-480.0, 160.0), 0.0f}, Dark(-220.0, -560.0, 90.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}}, TEXT("Positive_Your_Last_Toll_drags_the_enemies_it_catches_one"));
+		To.Add(TEXT("worn_herd_from_the_start"), 4.0f, FAt(0.0, -460.0), FAt(0.0, 100.0),
+			   {FStand{FAt(200.0, -560.0), 160.0f}, Dark(-220.0, -330.0, -45.0f), FStand{FAt(0.0, 480.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 160.0)}}, TEXT("Positive_Your_Soul_Herd_drags_every_enemy_within_6_meters"));
+		To.Add(TEXT("worn_over_all_heads"), 4.2f, FAt(0.0, -520.0), FAt(0.0, 0.0), {Dark(-20.0, -160.0, -90.0f), FStand{FAt(20.0, 60.0), -90.0f}, Dark(0.0, 420.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 420.0)}}, TEXT("Positive_Your_Gallows_Chain_hooks_the_farthest_enemy_with"));
+		To.Add(TEXT("worn_swung_round"), 4.0f, FAt(0.0, 0.0), FAt(0.0, 260.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(380.0, -160.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}, Dark(-120.0, -430.0, 90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 190.0)}}, TEXT("Positive_Your_Gallows_Chain_is_swung_once_around_you_inst"));
+		To.AddSizes(TEXT("soul_lash"), 2.8f, ESlot::Heavy, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
+		To.AddSizes(TEXT("last_toll"), 3.0f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
+	}
+
 	TArray<FTake> Takes(const FString& Weapon)
 	{
 		FScenes Scenes;
@@ -450,6 +497,10 @@ namespace CataclysmDeathFilm
 		else if (Weapon == TEXT("Fist"))
 		{
 			Fist(Scenes);
+		}
+		else if (Weapon == TEXT("Whip"))
+		{
+			Whip(Scenes);
 		}
 		else
 		{
