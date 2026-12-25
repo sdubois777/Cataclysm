@@ -28,16 +28,41 @@ namespace CataclysmSkillVisualsFile
 
 /**
  * WHAT A SERVANT PLAYS IN THE PACKAGED GAME. That holds each clip only packed. Until 2026-12-24 the servants' bodies asked for the unpacked
- * clip, which only an editor holds, and the packaged game stopped as soon as one put its body on. They play the packed clip everywhere now,
- * and here every bone is compared with the unpacked clip: the servant looks as the clip was made.
+ * clip, which only an editor holds, and the packaged game stopped as soon as one put its body on. They play the packed clip everywhere now.
+ * Here every bone of the body is compared with the packed clip, which it must show, and the packed clip with the unpacked one: how much of
+ * a movement is lost as the engine packs it.
  */
 namespace CataclysmServantsInAPackageTest
 {
-	constexpr double MostCm = 0.5;
-	constexpr double MostDegrees = 0.5;
+	/** How far a body may be from the packed clip, and that from the clip as it was made. */
+	constexpr double MostCm = 0.1;
+	constexpr double MostDegrees = 0.1;
+	constexpr double MostLostCm = 2.0;
+	constexpr double MostLostDegrees = 3.0;
 
-	/** Where the unpacked clip has each bone of the mesh's skeleton, in the space of the mesh. */
-	TArray<FTransform> AsMade(const USkeletalMesh& Mesh, const UAnimSequence& Clip, double Seconds)
+	/** The farthest two poses were from each other, and where. */
+	struct FOff
+	{
+		double Cm = 0.0;
+		double Degrees = 0.0;
+		FString Where;
+
+		void Look(const FTransform& One, const FTransform& Other, FName Bone, double Seconds)
+		{
+			const double Off = FVector::Dist(One.GetLocation(), Other.GetLocation());
+			const double Turned = FMath::RadiansToDegrees(One.GetRotation().AngularDistance(Other.GetRotation()));
+			if (Off > Cm || Turned > Degrees)
+			{
+				Where = FString::Printf(TEXT("%s at %.2f s"), *Bone.ToString(), Seconds);
+			}
+			Cm = FMath::Max(Cm, Off);
+			Degrees = FMath::Max(Degrees, Turned);
+		}
+		FString Said() const { return FString::Printf(TEXT("%.3f cm and %.3f degrees off at most (%s)"), Cm, Degrees, *Where); }
+	};
+
+	/** Where the clip, as it was made or packed, has each bone of the mesh's skeleton, in the space of the mesh. */
+	TArray<FTransform> InTheClip(const USkeletalMesh& Mesh, const UAnimSequence& Clip, double Seconds, bool bAsMade)
 	{
 		const FReferenceSkeleton& Bones = Mesh.GetRefSkeleton();
 		const FReferenceSkeleton& InClip = Clip.GetSkeleton()->GetReferenceSkeleton();
@@ -47,7 +72,7 @@ namespace CataclysmServantsInAPackageTest
 			const FName Name = Bones.GetBoneName(Bone);
 			if (const int32 Own = InClip.FindBoneIndex(Name); Own != INDEX_NONE && Clip.GetDataModel()->IsValidBoneTrackName(Name))
 			{
-				Clip.GetBoneTransform(There[Bone], FSkeletonPoseBoneIndex(Own), FAnimExtractContext(Seconds), /*bUseRawData=*/true);
+				Clip.GetBoneTransform(There[Bone], FSkeletonPoseBoneIndex(Own), FAnimExtractContext(Seconds), /*bUseRawData=*/bAsMade);
 			}
 			if (const int32 Above = Bones.GetParentIndex(Bone); Above != INDEX_NONE)
 			{
@@ -88,6 +113,7 @@ bool FCataclysmServantsInAPackageTest::RunTest(const FString&)
 	AActor* const Owner = World->SpawnActor<AActor>();
 
 	int32 Looked = 0;
+	int32 WithAWeaponsBone = 0;
 	TSet<FString> Seen;
 	for (const FCataclysmMinionBody* const Body : FCataclysmMinionBodies::All())
 	{
@@ -100,11 +126,10 @@ bool FCataclysmServantsInAPackageTest::RunTest(const FString&)
 		const FReferenceSkeleton& Bones = Mesh->GetRefSkeleton();
 		const int32 Hand = Bones.FindBoneIndex(Anim::HandBone);
 		const int32 Weapon = Bones.FindBoneIndex(Anim::WeaponBone);
-		if (!TestTrue(FString::Printf(TEXT("set-up: %s has a hand and the weapon's bone"), *Mesh->GetName()), Hand != INDEX_NONE && Weapon != INDEX_NONE))
-		{
-			continue;
-		}
-		for (int32 Bone = Weapon; Bone != INDEX_NONE; Bone = Bones.GetParentIndex(Bone))
+		// THE IMPS HAVE NONE: they carry nothing.
+		const bool bHasAWeaponsBone = Hand != INDEX_NONE && Weapon != INDEX_NONE;
+		WithAWeaponsBone += bHasAWeaponsBone ? 1 : 0;
+		for (int32 Bone = bHasAWeaponsBone ? Weapon : INDEX_NONE; Bone != INDEX_NONE; Bone = Bones.GetParentIndex(Bone))
 		{
 			const int32 InSkeleton = Mesh->GetSkeleton()->GetReferenceSkeleton().FindBoneIndex(Bones.GetBoneName(Bone));
 			TestTrue(FString::Printf(TEXT("**THE SKELETON OF %s TAKES THE PLACE OF %s OUT OF A CLIP**"), *Mesh->GetName(), *Bones.GetBoneName(Bone).ToString()),
@@ -138,46 +163,48 @@ bool FCataclysmServantsInAPackageTest::RunTest(const FString&)
 				}
 				Anim::PlayLoop(Shown, Clip, /*bLooping=*/false, /*PlayRate=*/1.0f);
 				double Seconds = 0.0;
-				double Farthest = 0.0;
-				double Most = 0.0;
-				FString Where;
+				FOff Shows;
+				FOff Lost;
 				for (const double Share : {0.0, 0.2, 0.4, 0.6, 0.8, 0.95})
 				{
 					const double Then = Share * Clip->GetPlayLength();
 					Shown->TickAnimation(static_cast<float>(Then - Seconds), /*bNeedsValidRootMotion=*/false);
 					Shown->RefreshBoneTransforms(nullptr);
 					Seconds = Then;
-					TArray<FTransform> Made = AsMade(*Mesh, *Clip, Seconds);
-					// THE WEAPON IS PUT INTO THE HAND: moved there as the clip moves it from its place at rest.
-					Made[Weapon] = Made[Weapon].GetRelativeTransform(Rest[Weapon]) * Rest[Weapon].GetRelativeTransform(Rest[Hand]) * Made[Hand];
+					const TArray<FTransform> Made = InTheClip(*Mesh, *Clip, Seconds, /*bAsMade=*/true);
+					TArray<FTransform> Packed = InTheClip(*Mesh, *Clip, Seconds, /*bAsMade=*/false);
 					for (const FBoneIndexType Bone : Shown->RequiredBones)
 					{
-						if (Bones.GetParentIndex(Bone) == Weapon)
+						Lost.Look(Packed[Bone], Made[Bone], Bones.GetBoneName(Bone), Seconds);
+					}
+					if (bHasAWeaponsBone)
+					{
+						// THE WEAPON IS PUT INTO THE HAND: moved there as the clip moves it from its place at rest.
+						Packed[Weapon] = Packed[Weapon].GetRelativeTransform(Rest[Weapon]) * Rest[Weapon].GetRelativeTransform(Rest[Hand]) * Packed[Hand];
+					}
+					for (const FBoneIndexType Bone : Shown->RequiredBones)
+					{
+						if (bHasAWeaponsBone && Bones.GetParentIndex(Bone) == Weapon)
 						{
 							// WHAT HANGS FROM THE WEAPON goes with it and carries nothing of the body.
 							continue;
 						}
-						const FTransform& Is = Shown->GetComponentSpaceTransforms()[Bone];
-						const double Off = FVector::Dist(Is.GetLocation(), Made[Bone].GetLocation());
-						const double Turned = FMath::RadiansToDegrees(Is.GetRotation().AngularDistance(Made[Bone].GetRotation()));
-						if (Off > Farthest || Turned > Most)
-						{
-							Where = FString::Printf(TEXT("%s at %.2f s"), *Bones.GetBoneName(Bone).ToString(), Seconds);
-						}
-						Farthest = FMath::Max(Farthest, Off);
-						Most = FMath::Max(Most, Turned);
+						Shows.Look(Shown->GetComponentSpaceTransforms()[Bone], Packed[Bone], Bones.GetBoneName(Bone), Seconds);
 						++Looked;
 					}
 				}
-				TestTrue(FString::Printf(TEXT("**%s, %s: seen as it was made**: %.3f cm and %.3f degrees off at most (%s)"), *Clip->GetName(),
-										 bRemains ? TEXT("the remains") : TEXT("the living"), Farthest, Most, *Where),
-						 Farthest < MostCm && Most < MostDegrees);
+				const TCHAR* const Whose = bRemains ? TEXT("the remains") : TEXT("the living");
+				TestTrue(FString::Printf(TEXT("**%s, %s: seen as the packed clip has it**: %s"), *Clip->GetName(), Whose, *Shows.Said()),
+						 Shows.Cm < MostCm && Shows.Degrees < MostDegrees);
+				TestTrue(FString::Printf(TEXT("**%s, %s: packed as it was made**: %s"), *Clip->GetName(), Whose, *Lost.Said()),
+						 Lost.Cm < MostLostCm && Lost.Degrees < MostLostDegrees);
+				AddInfo(FString::Printf(TEXT("%s, %s: shown %s; packed %s"), *Clip->GetName(), Whose, *Shows.Said(), *Lost.Said()));
 				Shown->DestroyComponent();
 			}
 		}
 	}
 	AddInfo(FString::Printf(TEXT("%d bodies, %d places of bones compared"), Seen.Num(), Looked));
-	TestTrue(TEXT("set-up: Death's four servants at least"), Seen.Num() >= 4 && Looked > 10000);
+	TestTrue(TEXT("set-up: Death's four servants at least"), WithAWeaponsBone >= 4 && Looked > 10000);
 	return true;
 }
 
