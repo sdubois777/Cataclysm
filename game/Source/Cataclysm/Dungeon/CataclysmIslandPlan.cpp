@@ -1224,11 +1224,19 @@ namespace
 			return false;
 		}
 
-		// ONLY WHAT SAVES A LONG WALK IS A SHORT CUT.
+		// ONLY WHAT SAVES A LONG WALK IS A SHORT CUT, and only with nothing but lava between its two shores: what one short
+		// cut lets jut out may lie in the gap of another.
 		int32 WorthIt = 0;
 		for (FCataclysmIslandShortCut& Cut : Plan.ShortCuts)
 		{
-			Cut.StepsRound = CataclysmFloorDistancesFrom(Floor, Cut.Here)[IslandIndexOf(Cut.There)];
+			const FIntPoint Over = Cut.There - Cut.Here;
+			const FIntPoint Step(FMath::Sign(Over.X), FMath::Sign(Over.Y));
+			bool bOverLava = Plan.IsOpen(KindAt(Cut.Here)) && Plan.IsOpen(KindAt(Cut.There));
+			for (FIntPoint Each = Cut.Here + Step; Each != Cut.There; Each += Step)
+			{
+				bOverLava = bOverLava && KindAt(Each) == EIslandCell::Lava;
+			}
+			Cut.StepsRound = bOverLava ? CataclysmFloorDistancesFrom(Floor, Cut.Here)[IslandIndexOf(Cut.There)] : 0;
 			WorthIt += Cut.StepsRound >= FIslandMaker::LeastStepsRound ? 1 : 0;
 		}
 		Plan.ShortCuts.RemoveAll([](const FCataclysmIslandShortCut& Cut)
