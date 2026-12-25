@@ -3166,7 +3166,7 @@ Reaper cannot be maddened**: it attacks the player and nobody else, so a madness
 
   
 
-**It does not always take the shortest way** (2026-12-24). On each floor up to three ways to the stairs are found: the shortest, the longest and one between them. The wagon takes one of them, each with the same chance, and the same floor always gives the same one. The longest is at most twice as long as the shortest. Two ways are different when at least a third of the longer one lies more than 12 meters from the other; a floor with only two different ways, or with one, chooses between those. The panel names the way and its length, and the floor map draws what is left of it.
+**It does not always take the shortest way** (2026-12-24). On each floor up to three ways to the stairs are found: the shortest, the longest and one between them. The wagon takes one of them, each with the same chance, and the same floor always gives the same one. The longest is at most twice as long as the shortest. Two ways are different when at least a quarter of the longer one lies more than 12 meters from the other; a floor with only two different ways, or with one, chooses between those. The panel names the way and its length, and the floor map draws what is left of it.
 
   
 

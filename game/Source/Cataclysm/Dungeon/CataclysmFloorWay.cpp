@@ -70,8 +70,12 @@ namespace
 
 namespace
 {
-/** The shortest way from `From` to `Plan`'s exit over the corners that are open in `Open`. Empty when they do not lead there. */
-TArray<FVector2D> FloorWayOverCorners(const FCataclysmFloorPlan& Plan, const FCataclysmFloorPlan& Open, FIntPoint From)
+/**
+ * The shortest way from `From` to `Plan`'s exit over the corners that are open in `Open`. Empty when they do not lead there.
+ * With `Prices`, one for each corner, a step onto a corner counts that many times and the cheapest way is found.
+ */
+TArray<FVector2D> FloorWayOverCorners(const FCataclysmFloorPlan& Plan, const FCataclysmFloorPlan& Open, FIntPoint From,
+									  const TArray<float>* Prices = nullptr)
 {
 	// IN EIGHT DIRECTIONS, searched from the way out.
 	struct FReached
@@ -115,7 +119,7 @@ TArray<FVector2D> FloorWayOverCorners(const FCataclysmFloorPlan& Plan, const FCa
 					continue;
 				}
 				const int32 Index = Plan.IndexOf(There);
-				const float Through = Now.Cost + (X != 0 && Y != 0 ? UE_SQRT_2 : 1.0f);
+				const float Through = Now.Cost + (X != 0 && Y != 0 ? UE_SQRT_2 : 1.0f) * (Prices ? (*Prices)[Index] : 1.0f);
 				if (Through < Cost[Index])
 				{
 					Cost[Index] = Through;
@@ -176,8 +180,9 @@ constexpr double FloorWayCloseEvery = 4.0;
 /** Nothing is closed within three cells of either end. */
 constexpr int32 FloorWayFromAnEnd = FloorWayClosedEachSide + 3;
 
-/** No more ways than this are searched for on one floor. */
+/** No more ways than this are searched for with a square closed on one floor, and by price. */
 constexpr int32 FloorWayMostSearches = 80;
+constexpr int32 FloorWayPriceRounds = 10;
 
 /** The place `Along` cells of a way in cell coordinates. */
 FVector2D FloorWayPlaceAt(const TArray<FVector2D>& Way, double Along)
@@ -273,8 +278,7 @@ double FCataclysmFloorWay::LengthOf(const TArray<FVector2D>& Way)
 	return Length;
 }
 
-bool FCataclysmFloorWay::AreDifferentWays(const TArray<FVector2D>& One, const TArray<FVector2D>& Other, double Share,
-										  double BeyondCells)
+bool FCataclysmFloorWay::AreDifferentWays(const TArray<FVector2D>& One, const TArray<FVector2D>& Other, double Share)
 {
 	const bool bOneIsLonger = LengthOf(One) >= LengthOf(Other);
 	const TArray<FVector2D>& Shorter = bOneIsLonger ? Other : One;
@@ -282,7 +286,7 @@ bool FCataclysmFloorWay::AreDifferentWays(const TArray<FVector2D>& One, const TA
 	int32 Apart = 0;
 	for (const FVector2D& Place : Places)
 	{
-		Apart += FloorWayDistanceTo(Shorter, Place) > BeyondCells ? 1 : 0;
+		Apart += FloorWayDistanceTo(Shorter, Place) > DiffersBeyondCells ? 1 : 0;
 	}
 	return !Places.IsEmpty() && Apart >= Share * Places.Num();
 }
@@ -306,7 +310,7 @@ bool FCataclysmFloorWay::PassesAPlaceTwice(const TArray<FVector2D>& Way)
 }
 
 TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFloorPlan& Plan, FIntPoint From, double Share,
-															 double BeyondCells)
+															 double AtMost, bool bByPrice)
 {
 	TArray<FCataclysmWayFound> Out;
 	const TArray<FVector2D> Shortest = ToTheExit(Plan, From);
@@ -322,8 +326,8 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 		return Out; // Not two cells wide, and no other is looked for.
 	}
 
-	// EVERY OTHER WAY IS THE SHORTEST OF THE SAME FLOOR WITH A FEW SQUARES CLOSED, so that none runs into a dead end or turns
-	// for nothing: first with one square on the shortest way, then with one more on each way that this gave.
+	// THE OTHERS ARE SHORTEST WAYS TOO, of the same floor with something about it changed, so that none runs into a dead end or
+	// turns for nothing. Each is judged by its real length.
 	struct FOther
 	{
 		TArray<FVector2D> Points;
@@ -332,6 +336,62 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 	};
 	TArray<FOther> Others;
 	TArray<TArray<FVector2D>> Looked;
+	const auto Consider = [&](const TArray<FVector2D>& Corners, const TArray<FIntPoint>& Closed)
+	{
+		// MADE STRAIGHT LAST, because that costs more than the search: not a way already looked at, nor one that is the shortest
+		// with a swerve in it.
+		if (Corners.IsEmpty() || Looked.Contains(Corners))
+		{
+			return;
+		}
+		Looked.Add(Corners);
+		if (!AreDifferentWays(Corners, Shortest, Share))
+		{
+			return;
+		}
+		FOther One;
+		One.Points = FloorWayMadeStraight(Plan, Corners);
+		One.Length = LengthOf(One.Points);
+		One.Closed = Closed;
+		if (One.Length <= AtMost * Least && AreDifferentWays(One.Points, Shortest, Share) && !PassesAPlaceTwice(One.Points))
+		{
+			Others.Add(MoveTemp(One));
+		}
+	};
+	const auto IsNearAnEnd = [&Plan, From](const FIntPoint& Cell)
+	{
+		const auto IsNear = [&Cell](const FIntPoint& End)
+		{
+			return FMath::Max(FMath::Abs(Cell.X - End.X), FMath::Abs(Cell.Y - End.Y)) < FloorWayFromAnEnd;
+		};
+		// NOR AT THE ROOM OF THE BOSS, which has one doorway.
+		return IsNear(From) || IsNear(Plan.Exit) || Plan.IsInBossRoomOrItsWall(Cell);
+	};
+
+	// BY PRICE: whatever lies within 12 m of a way found so far costs once more for each such way, so the next one keeps off the
+	// whole of them wherever the floor lets it, and not off one place alone. A way found again raises its price again.
+	if (bByPrice)
+	{
+		TArray<float> Prices;
+		Prices.Init(1.0f, Plan.Cells.Num());
+		TArray<FVector2D> Last = Shortest;
+		for (int32 Round = 0; Round < FloorWayPriceRounds && !Last.IsEmpty(); ++Round)
+		{
+			for (int32 Index = 0; Index < Prices.Num(); ++Index)
+			{
+				const FIntPoint Corner = Plan.CellAt(Index);
+				if (Open.IsFloor(Corner) && !IsNearAnEnd(Corner)
+					&& FloorWayDistanceTo(Last, FVector2D(Corner) + FVector2D(0.5, 0.5)) <= DiffersBeyondCells)
+				{
+					Prices[Index] += 1.0f;
+				}
+			}
+			Last = FloorWayOverCorners(Plan, Open, From, &Prices);
+			Consider(Last, {});
+		}
+	}
+
+	// WITH SQUARES CLOSED: one on the shortest way, then one more on each way that this gave.
 	int32 Searches = 0;
 	const auto SearchRound = [&](const TArray<FVector2D>& Way, const TArray<FIntPoint>& ClosedAlready)
 	{
@@ -340,20 +400,14 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 		{
 			const FVector2D Place = FloorWayPlaceAt(Way, Along);
 			const FIntPoint Middle(FMath::RoundToInt32(Place.X), FMath::RoundToInt32(Place.Y));
-			const auto IsNear = [&Middle](const FIntPoint& End)
-			{
-				return FMath::Max(FMath::Abs(Middle.X - End.X), FMath::Abs(Middle.Y - End.Y)) < FloorWayFromAnEnd;
-			};
-			// NOR AT THE ROOM OF THE BOSS, which has one doorway.
-			if (IsNear(From) || IsNear(Plan.Exit) || Plan.IsInBossRoomOrItsWall(Middle))
+			if (IsNearAnEnd(Middle))
 			{
 				continue;
 			}
-			FOther One;
-			One.Closed = ClosedAlready;
-			One.Closed.Add(Middle);
+			TArray<FIntPoint> Closed = ClosedAlready;
+			Closed.Add(Middle);
 			FCataclysmFloorPlan Left = Open;
-			for (const FIntPoint& Square : One.Closed)
+			for (const FIntPoint& Square : Closed)
 			{
 				// A CORNER LIES BETWEEN ITS CELL AND THE NEXT ONE, so the corners of the cell before the square go too.
 				for (int32 Y = -FloorWayClosedEachSide - 1; Y <= FloorWayClosedEachSide; ++Y)
@@ -365,25 +419,7 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 				}
 			}
 			++Searches;
-			// MADE STRAIGHT LAST, because that costs more than the search: not a way already looked at, nor one that is the
-			// shortest with a swerve in it.
-			const TArray<FVector2D> Corners = FloorWayOverCorners(Plan, Left, From);
-			if (Corners.IsEmpty() || Looked.Contains(Corners))
-			{
-				continue;
-			}
-			Looked.Add(Corners);
-			if (!AreDifferentWays(Corners, Shortest, Share, BeyondCells))
-			{
-				continue;
-			}
-			One.Points = FloorWayMadeStraight(Plan, Corners);
-			One.Length = LengthOf(One.Points);
-			if (One.Length <= LongestIsAtMost * Least && AreDifferentWays(One.Points, Shortest, Share, BeyondCells)
-				&& !PassesAPlaceTwice(One.Points))
-			{
-				Others.Add(MoveTemp(One));
-			}
+			Consider(FloorWayOverCorners(Plan, Left, From), Closed);
 		}
 	};
 	SearchRound(Shortest, {});
@@ -392,8 +428,8 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 	TArray<FOther> Seeds;
 	for (const FOther& One : Others)
 	{
-		if (!Seeds.ContainsByPredicate([&](const FOther& Seed)
-									   { return !AreDifferentWays(One.Points, Seed.Points, Share, BeyondCells); }))
+		if (!One.Closed.IsEmpty()
+			&& !Seeds.ContainsByPredicate([&](const FOther& Seed) { return !AreDifferentWays(One.Points, Seed.Points, Share); }))
 		{
 			Seeds.Add(One);
 		}
@@ -407,23 +443,30 @@ TArray<FCataclysmWayFound> FCataclysmFloorWay::WaysToTheExit(const FCataclysmFlo
 		return Out;
 	}
 	Others.StableSort(LongestFirst);
-	const FOther& Longest = Others[0];
 
-	const double Middle = (Least + Longest.Length) * 0.5;
-	const FOther* Between = nullptr;
-	for (const FOther& One : Others)
+	// THE LONGEST, and the one nearest to the middle between it and the shortest. Where no third one differs from the longest,
+	// the longest of those that leave room for a third.
+	for (int32 Long = 0; Long < Others.Num(); ++Long)
 	{
-		if ((!Between || FMath::Abs(One.Length - Middle) < FMath::Abs(Between->Length - Middle))
-			&& AreDifferentWays(One.Points, Longest.Points, Share, BeyondCells))
+		const double Middle = (Least + Others[Long].Length) * 0.5;
+		const FOther* Between = nullptr;
+		for (int32 Index = Long + 1; Index < Others.Num(); ++Index)
 		{
-			Between = &One;
+			const FOther& One = Others[Index];
+			if ((!Between || FMath::Abs(One.Length - Middle) < FMath::Abs(Between->Length - Middle))
+				&& AreDifferentWays(One.Points, Others[Long].Points, Share))
+			{
+				Between = &One;
+			}
+		}
+		if (Between)
+		{
+			Out.Add({ECataclysmWayLength::Middle, Between->Points, Between->Length});
+			Out.Add({ECataclysmWayLength::Longest, Others[Long].Points, Others[Long].Length});
+			return Out;
 		}
 	}
-	if (Between)
-	{
-		Out.Add({ECataclysmWayLength::Middle, Between->Points, Between->Length});
-	}
-	Out.Add({ECataclysmWayLength::Longest, Longest.Points, Longest.Length});
+	Out.Add({ECataclysmWayLength::Longest, Others[0].Points, Others[0].Length});
 	return Out;
 }
 

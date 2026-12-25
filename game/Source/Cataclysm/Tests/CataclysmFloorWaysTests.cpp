@@ -114,18 +114,18 @@ bool FCataclysmFloorWaysDrawnTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("set-up: more than twice as long"), LengthBy(TooFar) > 2.0 * LengthBy(Straight));
 	TestEqual(TEXT("**a corridor more than twice as long is no way for it**"), WaysOf({Straight, TooFar}).Num(), 1);
 
-	// A SWERVE ROUND A BLOCK OF 5 CELLS IN ONE CORRIDOR IS NO WAY OF ITS OWN.
+	// A SWERVE ROUND A BLOCK OF 5 BY 3 CELLS IN ONE CORRIDOR IS NO WAY OF ITS OWN.
 	FCataclysmFloorPlan Swerve = RoomsJoinedAt({Straight});
 	for (int32 X = 18; X <= 26; ++X)
 	{
-		for (int32 Y = Straight; Y <= Straight + 8; ++Y)
+		for (int32 Y = Straight; Y <= Straight + 6; ++Y)
 		{
 			Swerve.Carve(FIntPoint(X, Y));
 		}
 	}
 	for (int32 X = 20; X <= 24; ++X)
 	{
-		for (int32 Y = Straight + 2; Y <= Straight + 6; ++Y)
+		for (int32 Y = Straight + 2; Y <= Straight + 4; ++Y)
 		{
 			Swerve.Fill(FIntPoint(X, Y));
 		}
@@ -154,9 +154,20 @@ bool FCataclysmFloorWaysGeneratedTest::RunTest(const FString& Parameters)
 		int32 Counted[3] = {0, 0, 0};
 		double Seconds = 0.0;
 		double MostSeconds = 0.0;
-		// MEASURED ONLY: what a quarter in place of a third, and 8 m in place of 12, would give.
-		int32 ByAQuarter[4] = {0, 0, 0, 0};
-		int32 ByEightMetres[4] = {0, 0, 0, 0};
+		// MEASURED ONLY, to be read beside them: a third in place of a quarter and squares alone, which it was at first; squares
+		// alone; ways that differ by a tenth; and ways of any length.
+		struct FMeasured
+		{
+			const TCHAR* Name;
+			double Share;
+			double AtMost;
+			bool bByPrice;
+			int32 WithWays[4] = {0, 0, 0, 0};
+		};
+		FMeasured Measured[] = {{TEXT("a third, squares alone"), 1.0 / 3.0, FWays::LongestIsAtMost, false},
+								{TEXT("squares alone"), FWays::DiffersByShare, FWays::LongestIsAtMost, false},
+								{TEXT("differing by a tenth"), 0.1, FWays::LongestIsAtMost, true},
+								{TEXT("of any length"), FWays::DiffersByShare, 100.0, true}};
 		for (int32 Seed = 1; Seed <= Seeds; ++Seed)
 		{
 			FCataclysmFloorRequest Request;
@@ -177,8 +188,10 @@ bool FCataclysmFloorWaysGeneratedTest::RunTest(const FString& Parameters)
 				continue;
 			}
 			++WithWays[Ways.Num()];
-			++ByAQuarter[FWays::WaysToTheExit(Plan, Plan.Entrance, 0.25).Num()];
-			++ByEightMetres[FWays::WaysToTheExit(Plan, Plan.Entrance, FWays::DiffersByShare, 2.0).Num()];
+			for (FMeasured& One : Measured)
+			{
+				++One.WithWays[FWays::WaysToTheExit(Plan, Plan.Entrance, One.Share, One.AtMost, One.bByPrice).Num()];
+			}
 			TestTrue(Which + TEXT(": the first is the way it had"), Ways[0].Points == FWays::ToTheExit(Plan, Plan.Entrance));
 			for (int32 Index = 0; Index < Ways.Num(); ++Index)
 			{
@@ -224,11 +237,14 @@ bool FCataclysmFloorWaysGeneratedTest::RunTest(const FString& Parameters)
 		const auto Mean = [&Metres, &Counted](int32 Which) { return Counted[Which] ? Metres[Which] / Counted[Which] : 0.0; };
 		AddInfo(FString::Printf(
 			TEXT("WAYS OF LAYOUT %d over %d floors: %d with three, %d with two, %d with one; mean lengths %.0f m shortest, "
-				 "%.0f m middle, %.0f m longest; %.1f ms a floor, %.1f ms at most; three/two/one by a quarter %d/%d/%d, "
-				 "by 8 m %d/%d/%d"),
+				 "%.0f m middle, %.0f m longest; %.1f ms a floor, %.1f ms at most"),
 			static_cast<int32>(Layout), Seeds, WithWays[3], WithWays[2], WithWays[1], Mean(0), Mean(1), Mean(2),
-			Seconds * 1000.0 / Seeds, MostSeconds * 1000.0, ByAQuarter[3], ByAQuarter[2], ByAQuarter[1], ByEightMetres[3],
-			ByEightMetres[2], ByEightMetres[1]));
+			Seconds * 1000.0 / Seeds, MostSeconds * 1000.0));
+		for (const FMeasured& One : Measured)
+		{
+			AddInfo(FString::Printf(TEXT("WAYS OF LAYOUT %d, %s: %d with three, %d with two, %d with one"),
+									static_cast<int32>(Layout), One.Name, One.WithWays[3], One.WithWays[2], One.WithWays[1]));
+		}
 	}
 	return true;
 }
