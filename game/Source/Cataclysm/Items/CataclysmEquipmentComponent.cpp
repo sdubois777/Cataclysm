@@ -71,13 +71,20 @@ bool UCataclysmGearSlots::IsWeaponSlot(ECataclysmGearSlot Slot)
 
 FString UCataclysmGearSlots::DisplayName(ECataclysmGearSlot Slot)
 {
-	// READ OFF THE ENUM'S OWN DisplayName META rather than a second table, so
-	// the name on screen and the name in the editor's dropdown cannot disagree.
-	if (const UEnum* Enum = StaticEnum<ECataclysmGearSlot>())
+	// MADE FROM THE ENUM'S NAME, "Ring1" as "Ring 1", and not from its DisplayName: only an editor holds that, and the packaged game
+	// said "Ring1" (2026-12-24).
+	const UEnum* const Enum = StaticEnum<ECataclysmGearSlot>();
+	FString Name = Enum ? Enum->GetNameStringByValue(static_cast<int64>(Slot)) : FString();
+	int32 Number = Name.Len();
+	while (Number > 0 && FChar::IsDigit(Name[Number - 1]))
 	{
-		return Enum->GetDisplayNameTextByValue(static_cast<int64>(Slot)).ToString();
+		--Number;
 	}
-	return FString();
+	if (Number > 0 && Number < Name.Len())
+	{
+		Name.InsertAt(Number, TEXT(' '));
+	}
+	return Name;
 }
 
 FString UCataclysmGearSlots::BaseSlotFor(ECataclysmGearSlot Slot)

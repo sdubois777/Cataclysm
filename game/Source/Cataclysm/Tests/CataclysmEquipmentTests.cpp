@@ -224,6 +224,20 @@ bool FCataclysmGearSlotsMatchTheItemData::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGearSlotNamesTest,
+	"Cataclysm.Equipment.ASlotIsNamedInWordsWithItsNumberApart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** WRITTEN OUT HERE, because what the enumeration calls its entries for an editor is not in the packaged game. */
+bool FCataclysmGearSlotNamesTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("the head"), UCataclysmGearSlots::DisplayName(ECataclysmGearSlot::Head), FString(TEXT("Head")));
+	TestEqual(TEXT("**the first ring**"), UCataclysmGearSlots::DisplayName(ECataclysmGearSlot::Ring1), FString(TEXT("Ring 1")));
+	TestEqual(TEXT("**the eighth ring**"), UCataclysmGearSlots::DisplayName(ECataclysmGearSlot::Ring8), FString(TEXT("Ring 8")));
+	TestEqual(TEXT("**the second weapon**"), UCataclysmGearSlots::DisplayName(ECataclysmGearSlot::Weapon2), FString(TEXT("Weapon 2")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGearSlotBaseNamesAreReal,
 	"Cataclysm.Equipment.ItsBaseNamesAreRealRowsInTheItemBasesTable",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
