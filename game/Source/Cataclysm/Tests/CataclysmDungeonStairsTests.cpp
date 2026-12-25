@@ -220,6 +220,8 @@ bool FCataclysmStairsLookTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("the model stops nobody"), Stairs->Look->IsCollisionEnabled() || Stairs->Grate->IsCollisionEnabled());
 
 	// WHAT IS SEEN IS WHERE WHAT IS WALKED ON IS. Some broken stones lie up to 12 cm before the lowest step.
+	// THE BLOCKS ARE ASKED TO MEASURE THEMSELVES: the engine does it for such blocks only when it draws them, and these are never drawn.
+	Stairs->Steps->UpdateBounds();
 	const FBox Seen = Stairs->Look->Bounds.GetBox();
 	const FBox Walked = Stairs->Steps->Bounds.GetBox();
 	TestTrue(FString::Printf(TEXT("the model fits the blocks: %s against %s"), *Seen.ToString(), *Walked.ToString()),

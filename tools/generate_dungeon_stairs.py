@@ -20,7 +20,7 @@ import generate_dungeon_stone as stone  # noqa: E402
 import generate_effect_materials as fx  # noqa: E402
 
 #: What `M_Dungeon_WallTop` is multiplied by; the walls' tops have 0.5. In the pictures of 2026-12-24 the floor had 69 of 255, the steps 96.
-BRIGHT = 0.84
+BRIGHT = 1.15
 WAR = "/Game/Models/War"
 
 #: Rust all over. Where the picture has bare iron the crust is older and nearly black. Tone holds what `stairs_grate.py` wrote on each corner: green is an edge

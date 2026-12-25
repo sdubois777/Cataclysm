@@ -167,7 +167,9 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_SmokeShape_Demonic", "NS_WakeGround_Demonic", "NS_Prick_Demonic"), ("NS_Decoy_Demonic", "NS_Rupture_Demonic"),
             ("NS_Whisper_Demonic", "NS_Prick_Demonic"), ("NS_Coils_Demonic", "NS_CoilSnap_Demonic", "NS_CoilCatch_Demonic"), ("NS_HaulCord_Demonic", "NS_Heap_Demonic"),
             ("NS_Tether_Demonic", "NS_LashTip_Demonic", "NS_Welt_Demonic"), ("NS_HellRing_Demonic", "NS_Inside_Demonic", "NS_Taken_Demonic"))
-ALONE = [(name,) for name in SYSTEMS if not any(name in names for names in TOGETHER)]
+#: No skill and no blow: the dust where the grate over the dungeon's stairs has fallen. Iron on stone does not flash.
+NO_BLOW = {"NS_Grate_Dust"}
+ALONE = [(name,) for name in SYSTEMS if name not in NO_BLOW and not any(name in names for names in TOGETHER)]
 
 
 @pytest.mark.parametrize("names", [*TOGETHER, *ALONE], ids="+".join)

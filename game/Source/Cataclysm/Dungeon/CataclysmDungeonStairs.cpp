@@ -19,7 +19,7 @@
 const TCHAR* ACataclysmDungeonStairs::StepMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
 const TCHAR* ACataclysmDungeonStairs::LookMeshPath = TEXT("/Game/Models/Dungeon/SM_Dungeon_stairs.SM_Dungeon_stairs");
 const TCHAR* ACataclysmDungeonStairs::GrateMeshPath = TEXT("/Game/Models/Dungeon/SM_Dungeon_stairs_grate.SM_Dungeon_stairs_grate");
-const TCHAR* ACataclysmDungeonStairs::GrateDustPath = TEXT("/Game/Effects/Systems/Skills/NS_Settle_Demonic.NS_Settle_Demonic");
+const TCHAR* ACataclysmDungeonStairs::GrateDustPath = TEXT("/Game/Effects/Systems/Skills/NS_Grate_Dust.NS_Grate_Dust");
 
 namespace
 {
@@ -32,10 +32,6 @@ namespace
 	 * `tools/tests/test_no_two_files_share_an_anonymous_helper.py` holds it.
 	 */
 	constexpr float DungeonStairsUnitCubeSizeCm = 100.0f;
-
-	/** `NS_Settle_Demonic`'s dust covers a circle this wide at scale one; the grate's covers a metre. */
-	constexpr float DungeonStairsDustRadiusCm = 500.0f;
-	constexpr float DungeonStairsGrateDustCm = 100.0f;
 }
 
 ACataclysmDungeonStairs::ACataclysmDungeonStairs()
@@ -281,7 +277,7 @@ void ACataclysmDungeonStairs::RaiseTheGratesDust() const
 	UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(GrateDustPath);
 	UNiagaraComponent* Dust = System ? UNiagaraFunctionLibrary::SpawnSystemAtLocation(
 		GetWorld(), System, GetActorLocation() + FVector(0.0f, 0.0f, TierCount * TierRiseCm), FRotator::ZeroRotator,
-		FVector(DungeonStairsGrateDustCm / DungeonStairsDustRadiusCm), /*bAutoDestroy=*/true, /*bAutoActivate=*/false) : nullptr;
+		FVector::OneVector, /*bAutoDestroy=*/true, /*bAutoActivate=*/false) : nullptr;
 	if (Dust)
 	{
 		Dust->SetVariableFloat(TEXT("Floor"), 0.0f);
