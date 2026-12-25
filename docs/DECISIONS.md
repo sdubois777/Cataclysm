@@ -2,6 +2,30 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The stairs are seen as stairs of the dungeon's stone, and a rusted grate lies over them while they are shut
+
+**SAID FIRST.** Judged in still pictures taken in the game; nobody has played with them yet. The dust of the falling grate is faint: it stays
+inside the opening and almost nothing of it is left after 0.6 seconds.
+
+**The coordinating session's order, 2026-12-24.** Until then the way down was three grey blocks, a stand-in the owner approved on 2026-08-21.
+
+- **What is seen:** two worn steps up to a low rim, and inside it a flight down into the dark (`tools/models/dungeon_stairs.py`, 6,122 triangles). A corner of
+  the lowest step is broken off and a stone of the rim has sunk, so that left and right are not alike from 12 m. The steps are a little lighter than the
+  floor (their tops 91 to 99 of 255 in the sun beside a floor of 70 to 73, in the game's picture from 5 m), the opening is black. No glow marks it.
+- **What is walked on stays:** the three blocks, 400, 300 and 200 cm wide and 60 cm high together, now unseen. Place, size and reach have not changed, and
+  the Blood Gates and the Infernal Seal lie on them as before.
+- **There is no hole in the floor.** The flight goes down 40 cm inside the raised blocks and looks deeper, because each tread is shorter, narrower and
+  darker than the one before. This works from one side only: the game's camera never turns, and the model faces it on every floor.
+- **A grate over shut stairs** (`stairs_grate.py`, 1,500 triangles), of dark grey iron with three large patches of rust; all in one brown it read as wooden
+  slats from the game's camera. Most rules that shut the stairs lay nothing on them, a floor's boss among them, and
+  only the floor panel said so. The grate lies there as long as `ACataclysmDungeonGameMode::StairsSealedBy` names any rule but one whose own thing lies on
+  the stairs. When they open it falls into the dark in 0.4 seconds with dust, and nobody goes down before it is gone. A load shows it as it is.
+- **Judgements:** where the gates or the seal have opened and another rule still holds the stairs, the grate lies there after them. In the rooms of the
+  last bosses the stairs are seen from the boss's death on, without a grate. The same stairs stand there and in every dungeon until the four worlds have
+  their own.
+
+---
+
 ## 2026-12-24 — A larger body's feet go slower, so that they keep to the floor
 
 **SAID FIRST.** Nobody has played it. The Gatekeeper's and the Centurion's steps are not measured, because their clothes hide their feet.

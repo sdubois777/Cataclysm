@@ -151,29 +151,34 @@ def top_material(found) -> None:
     finish(g, made, {"return": (seen, "return"), "Rough": (seen, "Rough"), "Open": (seen, "Open"), "Skin": bent})
 
 
+def model(folder: pathlib.Path, name: str, wears) -> None:
+    """One model out of `folder` into the game's files, wearing the material it is given."""
+    replace(f"{HERE}/SM_Dungeon_{name}")
+    ui = unreal.FbxImportUI()
+    ui.import_as_skeletal = ui.import_materials = ui.import_textures = ui.import_animations = False
+    ui.import_mesh, ui.automated_import_should_detect_type = True, False
+    ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
+    data = ui.static_mesh_import_data
+    for key, value in {"combine_meshes": True, "auto_generate_collision": False, "generate_lightmap_u_vs": False,
+                       "normal_import_method": unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS,
+                       "vertex_color_import_option": unreal.VertexColorImportOption.REPLACE}.items():
+        data.set_editor_property(key, value)
+    task = unreal.AssetImportTask()
+    for key, value in {"filename": str(folder / f"{name}.fbx"), "destination_path": HERE, "destination_name": f"SM_Dungeon_{name}", "automated": True,
+                       "save": False, "replace_existing": True, "options": ui, "factory": unreal.FbxFactory()}.items():
+        task.set_editor_property(key, value)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    made = unreal.EditorAssetLibrary.load_asset(f"{HERE}/SM_Dungeon_{name}") or fx.stop(f"{name} was not imported")
+    made.set_material(0, wears)
+    fx.save(made)
+    size = made.get_bounding_box()
+    unreal.log(f"DUNGEON MODEL {name}: {made.get_num_triangles(0)} triangles, from {size.min} to {size.max}")
+
+
 def caps(folder: pathlib.Path) -> None:
     wears = unreal.EditorAssetLibrary.load_asset(f"{HERE}/M_Dungeon_WallTop") or fx.stop("M_Dungeon_WallTop is not there")
     for name in CAPS:
-        replace(f"{HERE}/SM_Dungeon_{name}")
-        ui = unreal.FbxImportUI()
-        ui.import_as_skeletal = ui.import_materials = ui.import_textures = ui.import_animations = False
-        ui.import_mesh, ui.automated_import_should_detect_type = True, False
-        ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
-        data = ui.static_mesh_import_data
-        for key, value in {"combine_meshes": True, "auto_generate_collision": False, "generate_lightmap_u_vs": False,
-                           "normal_import_method": unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS,
-                           "vertex_color_import_option": unreal.VertexColorImportOption.REPLACE}.items():
-            data.set_editor_property(key, value)
-        task = unreal.AssetImportTask()
-        for key, value in {"filename": str(folder / f"{name}.fbx"), "destination_path": HERE, "destination_name": f"SM_Dungeon_{name}", "automated": True,
-                           "save": False, "replace_existing": True, "options": ui, "factory": unreal.FbxFactory()}.items():
-            task.set_editor_property(key, value)
-        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-        made = unreal.EditorAssetLibrary.load_asset(f"{HERE}/SM_Dungeon_{name}") or fx.stop(f"{name} was not imported")
-        made.set_material(0, wears)
-        fx.save(made)
-        size = made.get_bounding_box()
-        unreal.log(f"WALL CAP {name}: {made.get_num_triangles(0)} triangles, from {size.min} to {size.max}")
+        model(folder, name, wears)
 
 
 def build() -> None:

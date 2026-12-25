@@ -7,6 +7,8 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
@@ -188,6 +190,100 @@ bool FCataclysmStairsShapeTest::RunTest(const FString& Parameters)
 				  Blocks->CanEverAffectNavigation());
 	}
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStairsLookTest,
+	"Cataclysm.DungeonStairs.TheyAreSeenAsStoneAndWalkedOnAsBlocks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStairsLookTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonStairs* Stairs = World->SpawnActor<ACataclysmDungeonStairs>();
+	if (!TestNotNull(TEXT("the stairs spawned"), Stairs)
+		|| !TestNotNull(TEXT("their model is there"), Stairs->Look->GetStaticMesh().Get())
+		|| !TestNotNull(TEXT("and their grate's"), Stairs->Grate->GetStaticMesh().Get()))
+	{
+		return false;
+	}
+	Stairs->PlaceAt(FVector(500.0f, 500.0f, 0.0f));
+
+	TestTrue(TEXT("the model is seen"), Stairs->AreSeen() && Stairs->Look->IsVisible());
+	TestFalse(TEXT("**and the blocks are not**"), Stairs->Steps->IsVisible());
+	TestEqual(TEXT("**which stop whoever walks into them, as before**"), Stairs->Steps->GetCollisionProfileName(), FName(TEXT("BlockAll")));
+	TestFalse(TEXT("the model stops nobody"), Stairs->Look->IsCollisionEnabled() || Stairs->Grate->IsCollisionEnabled());
+
+	// WHAT IS SEEN IS WHERE WHAT IS WALKED ON IS. Some broken stones lie up to 12 cm before the lowest step.
+	// THE BLOCKS ARE ASKED TO MEASURE THEMSELVES: the engine does it for such blocks only when it draws them, and these are never drawn.
+	Stairs->Steps->UpdateBounds();
+	const FBox Seen = Stairs->Look->Bounds.GetBox();
+	const FBox Walked = Stairs->Steps->Bounds.GetBox();
+	TestTrue(FString::Printf(TEXT("the model fits the blocks: %s against %s"), *Seen.ToString(), *Walked.ToString()),
+			 Seen.Min.Equals(Walked.Min, 12.0) && Seen.Max.Equals(Walked.Max, 12.0));
+
+	// THE FLIGHT GOES DOWN AWAY FROM THE CAMERA, which looks along +X: the broken corner is before it, on its right.
+	TestTrue(TEXT("the pieces of the broken corner lie before them and to the right"),
+			 Walked.Min.X - Seen.Min.X > 2.0 && Seen.Max.Y - Walked.Max.Y > 2.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStairsGrateTest,
+	"Cataclysm.DungeonStairs.AGrateLiesOverThemWhileTheyAreShutAndFallsAsTheyOpen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStairsGrateTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonStairs* Stairs = World->SpawnActor<ACataclysmDungeonStairs>();
+	if (!TestNotNull(TEXT("the stairs spawned"), Stairs))
+	{
+		return false;
+	}
+	Stairs->PlaceAt(FVector(500.0f, 500.0f, 0.0f));
+	TestFalse(TEXT("no grate where nothing shuts them"), Stairs->AreBarred() || Stairs->GrateIsSeen());
+
+	Stairs->Bar();
+	TestTrue(TEXT("shut, it lies there"), Stairs->AreBarred() && Stairs->GrateIsSeen());
+	TestEqual(TEXT("at rest"), static_cast<float>(Stairs->Grate->GetRelativeLocation().Z), 0.0f, 0.01f);
+
+	Stairs->Unbar(/*bAtOnce=*/false);
+	Stairs->AdvanceSteps(0.3f);
+	TestTrue(TEXT("0.3 s after they open it is still falling"), Stairs->AreBarred() && Stairs->GrateIsSeen());
+	TestTrue(TEXT("and has gone down"), Stairs->Grate->GetRelativeLocation().Z < -30.0);
+	Stairs->Unbar(/*bAtOnce=*/false);
+	Stairs->AdvanceSteps(0.15f);
+	TestFalse(TEXT("**after 0.45 s it is gone, though it was asked twice**"), Stairs->AreBarred() || Stairs->GrateIsSeen());
+
+	// SHUT AGAIN AS IT FALLS, and opened at once.
+	Stairs->Bar();
+	Stairs->Unbar(/*bAtOnce=*/false);
+	Stairs->AdvanceSteps(0.2f);
+	Stairs->Bar();
+	Stairs->AdvanceSteps(5.0f);
+	TestEqual(TEXT("shut again, it lies there whole"), Stairs->HowFarTheGrateFell(), 0.0f, 0.001f);
+	Stairs->Unbar(/*bAtOnce=*/true);
+	TestFalse(TEXT("a load's is gone without a fall"), Stairs->AreBarred());
+
+	// UNDER WINGS OR A SEAL IT IS NOT SEEN, and it comes up with the stairs where another rule still holds them.
+	Stairs->Bar();
+	Stairs->LieUnder(19.0f);
+	TestFalse(TEXT("**never seen under what lies on the stairs**"), Stairs->GrateIsSeen());
+	Stairs->Rise(0.0f, /*bAtOnce=*/true);
+	TestTrue(TEXT("seen once that is open and another rule still shuts them"), Stairs->GrateIsSeen());
+
+	Stairs->PlaceAt(FVector(9000.0f, 9000.0f, 0.0f));
+	TestFalse(TEXT("and it stays behind when they are placed anew"), Stairs->AreBarred());
 	return true;
 }
 
