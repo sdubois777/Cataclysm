@@ -1450,8 +1450,9 @@ def dull(noise) -> None:
 def pall(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Death_Pall")
     made = fx.create("M_Death_Pall", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
-    fx.set_and_check(made, "material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    # SEE-THROUGH FIRST: each setting compiles it at once, and an opaque decal is refused with an error in the log.
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    fx.set_and_check(made, "material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     g = fx.Graph(made)
     # THE PLACE IN THE WORLD IS CUT TO ONE TILE HERE: far from nought it is too large a number for the shader's own arithmetic.
     place = g.node(unreal.MaterialExpressionMultiply, const_b=1.0 / 700.0)
