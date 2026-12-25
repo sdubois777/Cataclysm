@@ -857,6 +857,7 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	// AFTER BOTH, which end the look of an attack that lands: what is left here was broken off.
 	WindUpLook.EndIfBrokenOff(*this);
 	StepTheClimb(DeltaSeconds);
+	LetItsGraphStepAtItsSize();
 }
 
 float ACataclysmEnemyCharacter::ClimbDepthNow() const
@@ -1989,6 +1990,26 @@ float ACataclysmEnemyCharacter::StepRateAtItsSize(float RateAtCommonSize, float 
 	// THE SIZE THE ACTOR REALLY HAS, which `SetRarityStep` gives it, and not the rung: whatever else grows a body grows its stride.
 	const float Size = FMath::Max(static_cast<float>(GetActorScale3D().X), UE_KINDA_SMALL_NUMBER);
 	return FMath::Clamp(RateAtCommonSize / Size, MinimumPlayRate, MaximumPlayRate);
+}
+
+void ACataclysmEnemyCharacter::LetItsGraphStepAtItsSize()
+{
+	USkeletalMeshComponent* const Body = GetMesh();
+	if (!Body || !AGraphMovesItsLegs())
+	{
+		return;
+	}
+	const UAnimInstance* const Graph = Body->GetAnimInstance();
+	const bool bSteps = GetVelocity().Size2D() > 10.0f && !(Graph && Graph->IsAnyMontagePlaying());
+	if (bSteps)
+	{
+		Body->GlobalAnimRateScale = StepRateAtItsSize(1.0f, 0.2f, 2.5f);
+	}
+	else if (bItsGraphStepsAtItsSize)
+	{
+		Body->GlobalAnimRateScale = 1.0f;
+	}
+	bItsGraphStepsAtItsSize = bSteps;
 }
 
 float ACataclysmEnemyCharacter::JogPlayRateAtItsWalkingSpeed(float DesignedPlayRate, float DesignedSpeedCmPerSecond,
