@@ -373,6 +373,16 @@ namespace CataclysmSkillFilm
 			Add({TEXT("conflagration"), 7.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InTheRing,
 				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}, FAct{2.4f, ESlot::None, FAt(0.0, 4000.0), 0.4f}, FAct{6.2f, ESlot::Aura, FAt(0.0, 200.0)}});
 			Happens({{4.0f, EHappens::Weakened, 0}});
+			// WHAT LIES ON THE FLOOR ROUND A BODY DOES NOT TURN WITH IT (the owner, 2026-12-24): the user stands, turns once round, and runs in a curve.
+			Add({TEXT("conflagration_turns"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 900.0), -90.0f}}, {FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}});
+			Happens({{2.2f, EHappens::TurnsOnce, INDEX_NONE, 2.0f}});
+			for (int32 Step = 0; Step < 13; ++Step)
+			{
+				const float Heads = FMath::DegreesToRadians(20.0f * Step);
+				All.Last().Acts.Add(FAct{4.6f + 0.2f * Step, ESlot::None, FAt(FMath::Cos(Heads), FMath::Sin(Heads)) * 100000.0, 0.2f});
+			}
+			All.Last().Acts.Add(FAct{7.6f, ESlot::Aura, FAt(0.0, 200.0)});
+			Add({TEXT("conflagration_twelve"), 5.0f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve, {FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}});
 			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
 			Add({TEXT("worn_splash"), 5.0f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 300.0)}},
 				TEXT("Positive_Each_burn_tick_on_a_hexed_enemy_splashes_20_of"));
@@ -1407,6 +1417,10 @@ namespace CataclysmSkillFilm
 		}
 		for (const FHappens& One : Take.Happens)
 		{
+			if (One.Kind == FHappens::EKind::TurnsOnce && Seconds >= One.At && Seconds < One.At + One.Much)
+			{
+				Player.AddActorWorldRotation(FRotator(0.0, 360.0 / (One.Much * FramesASecond(Run)), 0.0));
+			}
 			if (!Now(One.At))
 			{
 				continue;
