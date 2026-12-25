@@ -80,12 +80,14 @@ struct CATACLYSM_API FCataclysmDeathGrips
 	/** An open collar at the end of a chain which is as long as `TowIs` says. The collar stands at the look's own place, the chain runs back from it. */
 	static ACataclysmModelLook* CollarFlies(const AActor& User, const FVector& At, const FVector& Goes, float LongestCm);
 
+	/** So long that chain takes to go once round. Every enemy the swing landed on is seen to stand until then. */
+	static constexpr float SwingsRoundSeconds = 0.30f;
 	/** ONE chain from `Middle` along `Goes` with so many open collars along its length, the last at its end. It is told with `TowIs` how long it is. */
 	static ACataclysmModelLook* CollarsOnOneChain(const AActor& User, const FVector& Middle, const FVector& Goes, int32 HowMany, float LongestCm);
 
 	/** A chain between two places, or a rope. */
 	static ACataclysmModelLook* TowBetween(const AActor& User, const FVector& From, const FVector& To, float Seconds, bool bRope);
-	/** THE ROPE GOES FROM `From` TO WHAT HOLDS THE BODY, wherever both are seen now. Asked in every frame. */
+	/** THE ROPE GOES FROM `From` TO WHAT HOLDS THE BODY, wherever both are seen now, and ends as soon as that is gone or ending. Asked in every frame. */
 	static void TowKeepsUp(const FCataclysmDeathHold& Hold, const FVector& From);
 	static void TowIs(ACataclysmModelLook& Look, float LongCm, float ArchCm, float TremblesCm);
 

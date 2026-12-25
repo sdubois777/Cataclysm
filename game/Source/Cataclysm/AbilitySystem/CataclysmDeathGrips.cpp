@@ -486,8 +486,14 @@ ACataclysmModelLook* FCataclysmDeathGrips::TowBetween(const AActor& User, const 
 void FCataclysmDeathGrips::TowKeepsUp(const FCataclysmDeathHold& Hold, const FVector& From)
 {
 	ACataclysmModelLook* Rope = Hold.Tow.Get();
-	if (!Rope || Rope->IsEnding() || !Hold.Holds.IsValid())
+	if (!Rope || Rope->IsEnding())
 	{
+		return;
+	}
+	// WHAT HELD THE BODY LETS GO as that dies, and a rope that nothing holds would hang in the air until its own time is over.
+	if (!Hold.Holds.IsValid() || Hold.Holds->IsEnding())
+	{
+		Rope->Close();
 		return;
 	}
 	const FVector Way = Hold.Holds->GetActorLocation() + Hold.EndsOffIt - From;

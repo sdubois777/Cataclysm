@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmDeathGrips.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "Character/CataclysmBodyBones.h"
 #include "Character/CataclysmBodySlide.h"
@@ -137,7 +138,17 @@ namespace CataclysmSkillVisualsDeathWhipFile
 
 	// ---------------------------------------------------------------- the basic attack and Soul Lash
 
-	/** One low ring of dust jumps off the floor, once, after so long. */
+	/** One low ring of dust jumps off the floor. */
+	void DustJumpsNow(const AActor& User, FName Row, const FVector& At, float RadiusCm, bool bDevice)
+	{
+		FCataclysmVisualPlace Ring;
+		Ring.At = Ring.Toward = At;
+		Ring.RadiusCm = RadiusCm;
+		Ring.bFromADevice = bDevice;
+		FCataclysmSkillVisuals::Play(&User, Row, DustJumps, Death, Ring);
+	}
+
+	/** The same once, after so long. */
 	void DustJumpsAfter(const FScene& Scene, float AfterSeconds, const FVector& At, float RadiusCm)
 	{
 		Scene.Shown.Every(FMath::Max(0.01f, AfterSeconds), [At, RadiusCm, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice,
@@ -148,11 +159,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 				return;
 			}
 			bDone = true;
-			FCataclysmVisualPlace Ring;
-			Ring.At = Ring.Toward = At;
-			Ring.RadiusCm = RadiusCm;
-			Ring.bFromADevice = bDevice;
-			FCataclysmSkillVisuals::Play(Whose.Get(), Row, DustJumps, Death, Ring);
+			DustJumpsNow(*Whose, Row, At, RadiusCm, bDevice);
 		});
 	}
 
@@ -333,7 +340,17 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		});
 	}
 
-	/** Its enchantment: a noose for each, and its rope tightens until its turn comes. */
+	/** Where somebody's feet are SEEN, a little over the floor. */
+	FVector FeetOf(const AActor& One)
+	{
+		constexpr double OverTheFloorCm = 4.0;
+		return FCataclysmBodySlide::SeenAt(One) - FVector(0.0, 0.0, One.GetSimpleCollisionHalfHeight() - OverTheFloorCm);
+	}
+
+	/**
+	 * Its enchantment: a noose for each, and its rope tightens until its turn comes. AN ENEMY THAT WAITS IS HELD BY NOTHING AND WALKS ON: the noose and the rope's end go
+	 * with its feet, and the rope begins at the user's. One that dies before its turn is not hauled in: both end, and no dust jumps.
+	 */
 	void NooseForEach(const FScene& Scene)
 	{
 		constexpr float TightensSeconds = 0.25f;
@@ -345,30 +362,73 @@ namespace CataclysmSkillVisualsDeathWhipFile
 			return;
 		}
 		const float Stays = Waits + FCataclysmBodySlide::MostSeconds;
-		const FVector Feet = FCataclysmBodySlide::SeenAt(*Enemy) - FVector(0.0, 0.0, Enemy->GetSimpleCollisionHalfHeight() - 4.0);
-		const FVector To(Scene.Place.Toward.X, Scene.Place.Toward.Y, Feet.Z);
+		const FVector Feet = FeetOf(*Enemy);
+		const FVector To = Scene.Place.bFromADevice ? FVector(Scene.Place.Toward.X, Scene.Place.Toward.Y, Feet.Z) : FeetOf(Scene.User);
 		const float Shut = Enemy->GetSimpleCollisionRadius() + 6.0f;
-		Scene.Shown.Add(FCataclysmDeathGrips::NooseShuts(Scene.User, Feet, FMath::Max(OneCm, Shut * 1.8f), Shut, TightensSeconds, Waits + 0.05f));
+		ACataclysmModelLook* Noose = FCataclysmDeathGrips::NooseShuts(Scene.User, Feet, FMath::Max(OneCm, Shut * 1.8f), Shut, TightensSeconds, Waits + 0.05f);
 		ACataclysmModelLook* Rope = FCataclysmDeathGrips::TowBetween(Scene.User, To, Feet, Stays, /*bRope=*/true);
-		if (!Rope)
+		for (ACataclysmModelLook* Look : {Noose, Rope})
 		{
-			return;
+			if (Look)
+			{
+				Scene.Shown.Add(Look);
+			}
 		}
-		Scene.Shown.Add(Rope);
-		Scene.Shown.Every(EachFrameSeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Rope), Who = TWeakObjectPtr<const AActor>(Enemy), To, Waits, Shut,
-											 Began = Scene.World.GetTimeSeconds()](ACataclysmDeathShown&)
+		Scene.Shown.Every(EachFrameSeconds, [ItsNoose = TWeakObjectPtr<ACataclysmModelLook>(Noose), ItsRope = TWeakObjectPtr<ACataclysmModelLook>(Rope), Who = TWeakObjectPtr<const AActor>(Enemy),
+											 Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice, To, Waits, Stays, Shut,
+											 Began = (Feet - To).ToOrientationQuat(), BeganAt = Scene.World.GetTimeSeconds(), bOver = false](ACataclysmDeathShown& Shown) mutable
 		{
-			if (!Its.IsValid() || !Who.IsValid() || Its->IsEnding())
+			if (bOver)
 			{
 				return;
 			}
-			// SLACK WHILE IT WAITS, taut and trembling in the last quarter of a second, and then hauled in with the body.
-			const float Left = Waits - static_cast<float>(Its->GetWorld()->GetTimeSeconds() - Began);
-			const float Taut = 1.0f - FMath::Clamp(Left / TightensSeconds, 0.0f, 1.0f);
-			const float Long = FMath::Max(1.0f, static_cast<float>(FVector::Dist2D(FCataclysmBodySlide::SeenAt(*Who), To)) - Shut);
-			FCataclysmDeathGrips::TowIs(*Its, Long, 0.0f, FMath::Lerp(SlackCm * 0.1f, 5.0f, Taut));
+			const auto Ends = [](const TWeakObjectPtr<ACataclysmModelLook>& Look)
+			{
+				if (Look.IsValid() && !Look->IsEnding())
+				{
+					Look->Close();
+				}
+			};
+			const float Since = static_cast<float>(Shown.GetWorld()->GetTimeSeconds() - BeganAt);
+			const bool bGone = !Who.IsValid() || UCataclysmSkillEffects::IsDead(Who.Get());
+			if (bGone || !Whose.IsValid() || UCataclysmSkillEffects::IsDead(Whose.Get()))
+			{
+				Ends(ItsNoose);
+				Ends(ItsRope);
+				// NOBODY IS HAULED IN whose turn had not come.
+				bOver = Since < Waits || !Whose.IsValid();
+			}
+			if (bOver)
+			{
+				return;
+			}
+			const FVector From = bDevice ? To : FeetOf(*Whose);
+			if (!bGone)
+			{
+				const FVector Now = FeetOf(*Who);
+				if (Since < Waits && ItsNoose.IsValid() && !ItsNoose->IsEnding())
+				{
+					ItsNoose->MoveTo(Now);
+				}
+				if (ItsRope.IsValid() && !ItsRope->IsEnding())
+				{
+					const FVector Way = Now - From;
+					ItsRope->MoveTo(From);
+					if (Way.Size() > 5.0)
+					{
+						ItsRope->SetActorRotation(Way.ToOrientationQuat() * Began.Inverse());
+					}
+					// SLACK WHILE IT WAITS, taut and trembling in the last quarter of a second, and then hauled in with the body.
+					const float Taut = 1.0f - FMath::Clamp((Waits - Since) / TightensSeconds, 0.0f, 1.0f);
+					FCataclysmDeathGrips::TowIs(*ItsRope, FMath::Max(1.0f, static_cast<float>(Way.Size()) - Shut), 0.0f, FMath::Lerp(SlackCm * 0.1f, 5.0f, Taut));
+				}
+			}
+			if (Since >= Stays)
+			{
+				bOver = true;
+				DustJumpsNow(*Whose, Row, From, OneCm, bDevice);
+			}
 		});
-		DustJumpsAfter(Scene, Waits + FCataclysmBodySlide::MostSeconds, To, OneCm);
 	}
 
 	/** Its other one: ground frozen black, a pale light deep in its cracks. */
@@ -453,7 +513,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 	}
 
 	/** ONE CHAIN GOES ONCE ROUND in so long, like the hand of a clock, and then it winds up with everybody on it. */
-	constexpr float RoundSeconds = 0.30f;
+	constexpr float RoundSeconds = FCataclysmDeathGrips::SwingsRoundSeconds;
 	constexpr float WindsSeconds = 0.30f;
 
 	/** The chain that each user swings round, from which way and since when: the blows of the same moment ask when it comes past. IT LIVES AS LONG AS THE GAME. */
@@ -476,14 +536,13 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		{
 			return;
 		}
-		// CAUGHT BY THE ONE CHAIN THAT GOES ROUND: its collar shuts as that comes past, and all are hauled in together when it has been round.
+		// CAUGHT BY THE ONE CHAIN THAT GOES ROUND: its collar shuts as that comes past, and all are hauled in together when it has been round (`UCataclysmProjectileSkill::SwingAround`).
 		const FSwings* Swings = SwingsRound.Find(&Scene.User);
 		if (Swings && Swings->BeganAt == Scene.World.GetTimeSeconds())
 		{
 			const double Yaw = (FCataclysmBodySlide::SeenAt(*Enemy) - Swings->Middle).Rotation().Yaw;
 			const float Share = static_cast<float>(FMath::Fmod(Yaw - Swings->FromYaw + 720.0, 360.0) / 360.0);
 			Scene.Shown.Add(FCataclysmDeathGrips::CollarAlone(Scene.User, *Enemy, Swings->Middle, Share * RoundSeconds, RoundSeconds + WindsSeconds + 0.6f));
-			FCataclysmBodySlide::Wait(Enemy, RoundSeconds);
 			RimeWhileSlowed(Scene, *Enemy, SlowedByPercent);
 			return;
 		}

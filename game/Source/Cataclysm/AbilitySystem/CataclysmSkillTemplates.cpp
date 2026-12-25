@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For a buried axe's row, captured when it is thrown. Issue #2764, slice 2a.
+#include "AbilitySystem/CataclysmDeathGrips.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSkillLevels.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -6238,6 +6239,14 @@ int32 UCataclysmProjectileSkill::SwingAround(AActor* Caster)
 	{
 		DrawAsAnyStrike(ECataclysmVisualMoment::AllRound, Origin, Origin + AimDirection() * 100.0f, ReachCm);
 		DrawOnWhomItLanded(Targets, Origin);
+		// AND EACH IS SEEN TO STAND until the chain has been round, those too that are too many for a collar of their own. The rules have moved it already.
+		for (const AActor* Target : Targets)
+		{
+			if (IsValid(Target) && BlowLandedOn(Target))
+			{
+				FCataclysmBodySlide::Wait(Target, FCataclysmDeathGrips::SwingsRoundSeconds);
+			}
+		}
 	}
 	// NO CIRCLE IS DRAWN where it reached: the owner, 2026-12-14, chose no floor circle on any player skill.
 	EnemiesSwungAt = Targets.Num();
