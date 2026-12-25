@@ -373,8 +373,10 @@ namespace CataclysmSkillFilm
 			Add({TEXT("conflagration"), 7.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InTheRing,
 				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}, FAct{2.4f, ESlot::None, FAt(0.0, 4000.0), 0.4f}, FAct{6.2f, ESlot::Aura, FAt(0.0, 200.0)}});
 			Happens({{4.0f, EHappens::Weakened, 0}});
-			// WHAT LIES ON THE FLOOR ROUND A BODY DOES NOT TURN WITH IT (the owner, 2026-12-24): the user stands, turns once round, and runs in a curve.
-			Add({TEXT("conflagration_turns"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 900.0), -90.0f}}, {FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}});
+			// WHAT LIES ON THE FLOOR ROUND A BODY DOES NOT TURN WITH IT (the owner, 2026-12-24): the user stands askew, turns once round, and runs in a curve.
+			Add({TEXT("conflagration_turns"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 900.0), -90.0f}}, {FAct{PressSeconds, ESlot::Aura, FAt(160.0, 120.0)}});
+			// ALONG NO AXIS OF THE WORLD, toward its cursor: the ring once lay turned with the body until that first moved.
+			All.Last().StartsYaw = 36.87f;
 			Happens({{2.2f, EHappens::TurnsOnce, INDEX_NONE, 2.0f}});
 			for (int32 Step = 0; Step < 13; ++Step)
 			{
@@ -1008,7 +1010,7 @@ namespace CataclysmSkillFilm
 		}
 		const FVector Was = Player.GetActorLocation();
 		Player.TeleportTo(Spot(Run, Take.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
-						  FRotator(0.0f, 90.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
+						  FRotator(0.0f, Take.StartsYaw, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
 		UCataclysmMovement::NoteRelocatedInstantly(&Player, Was);
 		for (const FStand& One : Take.Enemies)
 		{
