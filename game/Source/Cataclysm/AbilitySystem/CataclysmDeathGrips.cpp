@@ -200,7 +200,7 @@ ACataclysmModelLook* FCataclysmDeathGrips::HandGrips(const AActor& User, const A
 {
 	using namespace CataclysmDeathGripsFile;
 	/** From the wrist to the middle of what it holds, on a man. */
-	constexpr double WristCm = 34.0;
+	constexpr double WristCm = 30.0;
 	const FVector Out = SideToward(Enemy, From);
 	const FVector Chest = FCataclysmBodySlide::ChestSeenAt(Enemy);
 	const float Large = LargeOn(Enemy) * 1.25f;

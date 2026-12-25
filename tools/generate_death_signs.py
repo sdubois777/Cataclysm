@@ -606,12 +606,13 @@ return To - P;
 SHUTS = AGE + """
 float k = floor(Piece.y), Large = Shape.x / 100, After = max(t - 0.06, 0), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
 float Open = Shape.y > 0.5 ? 0.85 + 0.12 * sin(Now * 31) : 1 - saturate(t / 0.06) + 0.13 * abs(sin(After * 62)) * exp(-15 * After);
-float A = (P.y < 0 ? -1 : 1) * Open;
+// THE FIRST HALF is the one at -Y here. The model's hinge is at nought and its inside is 24 cm wide; the game counts on 40, and on a middle 24 cm before the hinge.
+float A = (k < 0.5 ? -1 : 1) * Open;
 float2x2 Turns = float2x2(cos(A), -sin(A), sin(A), cos(A));
 float3 To = P, Its = N;
-To.xy = mul(Turns, To.xy + float2(24, 0)) - float2(24, 0);
+To.xy = mul(Turns, To.xy);
 Its.xy = mul(Turns, Its.xy);
-To *= Large;
+To = (To * 5 / 3 - float3(24, 0, 0)) * Large;
 To.x += Shape.z > 0.5 ? Tow.x : 0;
 To += Fall * 490 * pow(Gone * ClosingSeconds, 2) * (Shape.z > 0.5 ? 0 : 1);
 Bent = Its;
