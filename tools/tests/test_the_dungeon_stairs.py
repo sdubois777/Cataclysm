@@ -71,8 +71,8 @@ def test_a_falling_grate_ends_under_the_floor(grate):
     assert number("GrateFallsCm") > grate.size()[1][2]
 
 
-@pytest.mark.parametrize("name", ["SM_Dungeon_stairs", "SM_Dungeon_stairs_grate", "MI_Dungeon_Stairs"])
+@pytest.mark.parametrize("name", ["SM_Dungeon_stairs", "SM_Dungeon_stairs_grate", "MI_Dungeon_Stairs", "M_Dungeon_Rust"])
 def test_what_the_game_shows_is_there(name):
     code = (DUNGEON / "CataclysmDungeonStairs.cpp").read_text(encoding="utf-8")
-    assert name.startswith("MI_") or f'"/Game/Models/Dungeon/{name}.{name}"' in code
+    assert name.startswith("M") or f'"/Game/Models/Dungeon/{name}.{name}"' in code
     assert (REPO_ROOT / "game" / "Content" / "Models" / "Dungeon" / f"{name}.uasset").is_file()

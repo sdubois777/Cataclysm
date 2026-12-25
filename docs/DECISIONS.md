@@ -15,7 +15,7 @@ Decisions made outside the Google Drive documents, newest first.
   the Blood Gates and the Infernal Seal lie on them as before.
 - **There is no hole in the floor.** The flight goes down 40 cm inside the raised blocks and looks deeper, because each tread is shorter, narrower and
   darker than the one before. This works from one side only: the game's camera never turns, and the model faces it on every floor.
-- **A grate over shut stairs** (`stairs_grate.py`, 1,500 triangles). Most rules that shut the stairs lay nothing on them, a floor's boss among them, and
+- **A grate of dark brown rust over shut stairs** (`stairs_grate.py`, 1,500 triangles). Most rules that shut the stairs lay nothing on them, a floor's boss among them, and
   only the floor panel said so. The grate lies there as long as `ACataclysmDungeonGameMode::StairsSealedBy` names any rule but one whose own thing lies on
   the stairs. When they open it falls into the dark in 0.4 seconds with a little dust, and nobody goes down before it is gone. A load shows it as it is.
 - **Judgements:** where the gates or the seal have opened and another rule still holds the stairs, the grate lies there after them. In the rooms of the
