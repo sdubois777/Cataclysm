@@ -66,6 +66,8 @@ enum class ECataclysmIslandPiece : uint8
 	/** Broken rock no higher than the knee, on one cell and on two. */
 	Heap,
 	Clod,
+	/** A sheet of thin dark smoke with a few sparks in it, over the lava and never near ground one walks on. */
+	Smoke,
 	Count,
 };
 
@@ -101,6 +103,13 @@ public:
 
 	/** The crag on two cells, after the two on one. */
 	static constexpr int32 LongCrag = 2;
+
+	/** No sheet of smoke stands where walked ground is within so many cells, and how far a sheet leans back: the camera looks 60 degrees down. */
+	static constexpr int32 SmokeClear = 2;
+	static constexpr double SmokeLeansDegrees = 30.0;
+
+	/** Whether no ground one can walk on is within `Cells` of a cell, to every side. A cell past the grid is clear. */
+	static bool IsClearOfWalkedGround(const FCataclysmFloorPlan& Plan, FIntPoint Cell, int32 Cells);
 
 	/** The highest a drawn thing rises above ground that is walked on. */
 	static constexpr float MostOnWalkedGroundCm = 22.0f;

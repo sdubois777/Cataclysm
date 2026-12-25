@@ -93,6 +93,7 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 		{3, 1, true, 0.12f},	 // Crag
 		{2, 1, true, 0.15f},	 // Heap
 		{3, 4, false, 0.15f},	 // Clod: a block, small and on the ground
+		{1, 1, false, 0.05f},	 // Smoke: a sheet, which is a box of no thickness
 	};
 	static_assert(UE_ARRAY_COUNT(Pieces) == static_cast<int32>(ECataclysmIslandPiece::Count),
 				  "every kind of piece needs its models");
@@ -198,6 +199,7 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::RoadShard: return BrokenRock(0.24f, 1.0f, 0.0f);
 	case ECataclysmIslandPiece::Clod: return BrokenRock(0.30f, 0.35f, 0.0f);
 	case ECataclysmIslandPiece::Block: return BrokenRock(0.16f, 0.8f, 1.0f);
+	case ECataclysmIslandPiece::Smoke: return Look(TEXT("M_Lava_Smoke"));
 	// THE LARGE THINGS wear what they were imported with.
 	default: return nullptr;
 	}
@@ -561,4 +563,40 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	{
 		Throw(FVector2D(Stream.FRandRange(-0.5f, 0.5f) * Whole.X, Stream.FRandRange(-0.5f, 0.5f) * Whole.Y), Stream.FRandRange(60.0f, 210.0f));
 	}
+
+	// SMOKE OVER THE OPEN LAVA. Each sheet leans back as the camera looks, so it is seen from its face, and rises from the lava to about a
+	// metre over the ground. ONLY WHERE NO WALKED GROUND IS WITHIN `SmokeClear` CELLS, so none is ever before a creature or the player.
+	// It is the last thing drawn from the stream: what stands and lies elsewhere is what it was without it.
+	UMaterialInterface* const Smoking = LoadObject<UMaterialInterface>(nullptr, *AssetPath(TEXT("M_Lava_Smoke")));
+	constexpr int32 SmokeEvery = 4;
+	for (int32 Y = -SmokeEvery; Smoking && Y < Plan.Height + SmokeEvery; Y += SmokeEvery)
+	{
+		for (int32 X = -SmokeEvery; X < Plan.Width + SmokeEvery; X += SmokeEvery)
+		{
+			const FIntPoint At(X + Stream.RandRange(0, SmokeEvery - 1), Y + Stream.RandRange(0, SmokeEvery - 1));
+			const float Long = Stream.FRandRange(520.0f, 760.0f);
+			const float Wide = Stream.FRandRange(700.0f, 1100.0f);
+			if (IsClearOfWalkedGround(Plan, At, SmokeClear))
+			{
+				const double Middle = -LavaBelowCm + 0.5 * Long * FMath::Sin(FMath::DegreesToRadians(SmokeLeansDegrees));
+				Places.Put(static_cast<int32>(EPiece::Smoke), FromTheMiddle(Plan, At.X + 0.5, At.Y + 0.5) + FVector(0.0, 0.0, Middle), FVector(Long, Wide, 0.1),
+						   FRotator(SmokeLeansDegrees, 0.0, 0.0));
+			}
+		}
+	}
+}
+
+bool ACataclysmIslandGround::IsClearOfWalkedGround(const FCataclysmFloorPlan& Plan, FIntPoint Cell, int32 Cells)
+{
+	for (int32 Y = -Cells; Y <= Cells; ++Y)
+	{
+		for (int32 X = -Cells; X <= Cells; ++X)
+		{
+			if (Plan.IsFloor(Cell + FIntPoint(X, Y)))
+			{
+				return false;
+			}
+		}
+	}
+	return true;
 }

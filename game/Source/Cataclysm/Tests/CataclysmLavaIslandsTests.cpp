@@ -490,6 +490,26 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			IronCells += Road.bIron ? CellsOfKind(Plan, Road.Cells, ECataclysmIslandCell::Road) : 0;
 		}
 		TestTrue(TEXT("set-up: there are open sides"), OpenSides > 200);
+		// SMOKE IS NEVER BEFORE A CREATURE: every sheet stands over lava, with no walked ground within two cells of its middle.
+		if (LoadObject<UMaterialInterface>(nullptr, *ACataclysmIslandGround::AssetPath(TEXT("M_Lava_Smoke"))))
+		{
+			TInlineComponentArray<UInstancedStaticMeshComponent*> Sheets(Pieces);
+			const FString Kind = FString::Printf(TEXT("Piece_%d_"), static_cast<int32>(EPiece::Smoke));
+			int32 Sheet = 0;
+			int32 TooNear = 0;
+			for (const UInstancedStaticMeshComponent* Each : Sheets)
+			{
+				for (int32 Index = 0; Each->GetName().StartsWith(Kind) && Index < Each->GetInstanceCount(); ++Index)
+				{
+					FTransform Stands;
+					Each->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
+					++Sheet;
+					TooNear += ACataclysmIslandGround::IsClearOfWalkedGround(Plan, Floor->CellOfWorld(Stands.GetLocation()), ACataclysmIslandGround::SmokeClear) ? 0 : 1;
+				}
+			}
+			TestTrue(TEXT("smoke rises from the open lava"), Sheet > 5 && Sheet < 150);
+			TestEqual(TEXT("**no smoke near ground one can walk on**"), TooNear, 0);
+		}
 		TestEqual(TEXT("**plates on every cell of an iron road**"), Pieces->PieceCount(EPiece::Plate), IronCells);
 
 		// WHERE A STONE ROAD STOPS lies what has broken off it: one piece for each side of its cells that no road goes on from.

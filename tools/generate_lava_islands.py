@@ -43,6 +43,8 @@ GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.29, 0.26
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
 #: 1.26, the rock already had 1.33. About as bright as before.
 WARM = "float3(1.09, 0.985, 0.89)"
+#: How much of what lies behind it the smoke hides where it is thickest.
+SMOKE_MOST = 0.55
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
 FIRE = 0.8
 
@@ -109,6 +111,25 @@ float Moves = Noise.Sample(NoiseSampler, Where.yz / 300 + Time * float2(0.010, 0
 float Hot = saturate(Tone.r * (0.6 + 0.8 * Moves));
 Glow = lerp(float3(0.10, 0.003, 0.0002), float3(1.0, 0.16, 0.010), Hot * Hot) * Fire * (0.5 + 0.7 * Moves);
 return float3(0.010, 0.008, 0.007);
+"""
+
+
+#: Smoke over the open lava: two layers of the noise picture that rise at different speeds, dark, a little red near the lava, thin everywhere and gone at the
+#: sheet's edges. SPARKS are in the same sheet, a few at a time, each in a square of its own that rises: no particles, no second draw. UV.x runs up the sheet.
+SMOKE = """
+float Own = frac(dot(Middle.xy, float2(0.00137, 0.00291)));
+float2 At = Where.yx / float2(1500, 900) + Own;
+float One = Noise.Sample(NoiseSampler, At - Time * float2(0.004, 0.030)).r;
+float Two = Noise.Sample(NoiseSampler, At * 2.3 + One * 0.12 - Time * float2(-0.006, 0.052)).r;
+float Edge = smoothstep(0, 0.30, UV.x) * smoothstep(1, 0.35, UV.x) * smoothstep(0, 0.32, UV.y) * smoothstep(1, 0.68, UV.y);
+float Thick = smoothstep(0.38, 0.95, One * 0.62 + Two * 0.52) * Edge;
+float2 Net = float2(UV.y * 9, UV.x * 5 - Time * 0.23);
+float2 Cell = floor(Net), In = frac(Net);
+float3 Luck = frac(sin(float3(dot(Cell, float2(127.1, 311.7)), dot(Cell, float2(269.5, 183.3)), dot(Cell, float2(419.2, 371.9))) + Own * 6.0) * 43758.5);
+float2 Off = (In - 0.25 - 0.5 * Luck.xy - float2(0.10 * sin(Time * 1.7 + Luck.x * 40), 0)) * float2(100, 130);
+float Spark = step(0.90, Luck.z) * saturate(1.6 - length(Off * float2(1, 0.45))) * smoothstep(0.02, 0.12, UV.x) * smoothstep(0.95, 0.40, UV.x) * (0.5 + 0.5 * sin(Time * 7 + Luck.y * 50));
+Cover = saturate(Thick * Most + Spark);
+return lerp(float3(0.010, 0.0085, 0.0080) + float3(0.050, 0.0070, 0.0006) * smoothstep(0.55, 0, UV.x), float3(1.0, 0.20, 0.015) * Fire, saturate(Spark * 2));
 """
 
 
@@ -217,6 +238,17 @@ def materials() -> None:
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Time": g.node(unreal.MaterialExpressionTime), "Fire": number(g, "Fire", FIRE),
              "Noise": picture(g, noise, "MASKS")}
     finish(g, made, code(g, COAL, asked, THREE, outs("Glow")), ("Glow",))
+
+    made, g = begun("Smoke", True)
+    for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT}.items():
+        fx.set_and_check(made, key, value)
+    asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Where": g.node(unreal.MaterialExpressionWorldPosition), "Middle": g.node(unreal.MaterialExpressionObjectPositionWS),
+             "Time": g.node(unreal.MaterialExpressionTime), "Most": number(g, "Most", SMOKE_MOST), "Fire": number(g, "Fire", FIRE), "Noise": picture(g, noise, "MASKS")}
+    seen = code(g, SMOKE, asked, THREE, (("Cover", ONE),))
+    g.out((seen, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    g.out((seen, "Cover"), unreal.MaterialProperty.MP_OPACITY)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
 
     for name, (bright, fronts) in STONES.items():
         replace(f"{HERE}/{name}")
