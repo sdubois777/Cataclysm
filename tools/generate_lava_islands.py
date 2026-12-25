@@ -275,7 +275,7 @@ def models(folder: pathlib.Path) -> None:
         import_file(folder / f"{name}.fbx", f"SM_Lava_{name}", ui)
         made = there(f"{HERE}/SM_Lava_{name}")
         for slot, seen in enumerate(made.static_materials):
-            look = str(seen.imported_material_slot_name).removeprefix("lava_")
+            look = str(seen.material_slot_name).removeprefix("lava_")
             wears = LOOKS[look] if name in THINGS else "M_Lava_Iron" if name.startswith(("plates", "rail")) else "M_Lava_Broken"
             made.set_material(slot, there(f"{HERE}/{wears}"))
         fx.save(made)
