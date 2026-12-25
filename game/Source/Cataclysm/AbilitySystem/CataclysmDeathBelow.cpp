@@ -221,8 +221,6 @@ ACataclysmModelLook* FCataclysmDeathBelow::IciclesOn(const ACharacter& Holder, U
 	/** From the hand on: the guard lies before it. Less than the whole, so that the last hangs on the blade and not at its point. */
 	constexpr double BeginsShare = 0.17;
 	constexpr double EndsShare = 0.95;
-	/** The roots are in the steel. */
-	constexpr double OfTheHalfWidth = 0.75;
 	if (!Blade.GetStaticMesh())
 	{
 		return nullptr;
@@ -233,19 +231,18 @@ ACataclysmModelLook* FCataclysmDeathBelow::IciclesOn(const ACharacter& Holder, U
 	const double Striking = FCataclysmSkillBodies::StrikingEndCm(Blade);
 	const FTransform& In = Blade.GetComponentTransform();
 	const FVector Across = In.TransformVectorNoScale(bWideAlongX ? FVector::ForwardVector : FVector::RightVector);
-	// ON THE EDGE THAT IS THE LOWER ONE NOW. They are frozen there, and go round with the blade.
-	const double Down = Across.Z > 0.0 ? -1.0 : 1.0;
-	const auto OnTheEdge = [&](double Share)
+	// ON THE BLADE'S MIDDLE LINE, IN THE STEEL. The box is as wide as the guard, so it cannot say where the edge is: at three quarters of its half
+	// width they stood in the air beside the blade. The material turns them toward the floor in every pose, and they come out at whichever edge is lower.
+	const auto InTheSteel = [&](double Share)
 	{
 		FVector At = Whole.GetCenter();
 		At.Z = Hand + Striking * Share;
-		(bWideAlongX ? At.X : At.Y) += Down * OfTheHalfWidth * (bWideAlongX ? Whole.GetExtent().X : Whole.GetExtent().Y);
 		return In.TransformPosition(At);
 	};
-	const FVector Begins = OnTheEdge(BeginsShare);
-	const FVector Ends = OnTheEdge(EndsShare);
+	const FVector Begins = InTheSteel(BeginsShare);
+	const FVector Ends = InTheSteel(EndsShare);
 	FCataclysmModelPiece Row = PartOf(ESign::Icicles, 0.0f);
-	Row.Stands = FTransform(FRotationMatrix::MakeFromXZ(Ends - Begins, Across * -Down).ToQuat(), Begins);
+	Row.Stands = FTransform(FRotationMatrix::MakeFromXZ(Ends - Begins, Across).ToQuat(), Begins);
 	Row.LengthCm = static_cast<float>(FVector::Dist(Begins, Ends));
 	FCataclysmModelHold Holds;
 	Holds.On = &Blade;

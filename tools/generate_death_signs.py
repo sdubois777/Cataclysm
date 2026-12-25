@@ -505,14 +505,27 @@ return To - P;
 """
 #: BLOOD FROZEN IN BLACK ICICLES hangs along a blade. `Shape.x` is how long the row is. `More` says how many have been added to the first six, when the last of
 #: them came, and how many hundredths of their length they all have. They grow one after another from the hand to the point, and fall together.
-ICICLES = AGE + """
+#: Where each of the model's twelve hangs along the row, and how long it is there: `HANG` in `tools/models/death_reach_shapes.py`.
+ICE_AT = ((9.5, 12.4), (26.5, 7.2), (43.0, 14.0), (61.0, 8.6), (78.0, 11.2), (95.5, 6.0), (2.0, 5.2), (18.5, 9.6), (35.5, 5.6), (52.0, 10.4), (70.5, 6.6), (87.0, 8.0))
+#: So long are the shortest and the longest with all the Fervour, below a blade whose middle line is so far from its edge, in centimetres. And half as thick as the root is.
+ICE_LONG, IN_THE_STEEL, ICE_HALF = (12.0, 25.0), 3.0, 1.75
+ICICLES = AGE + f"""
+const float2 Hang[12] = {{ {", ".join(f"float2({at}, {long})" for at, long in ICE_AT)} }};
+""" + """
 float k = floor(Piece.y), Came = k < 5.5 ? t - 0.30 - 0.09 * k : k - 5 < More.x - 0.5 ? 9 : k - 5 < More.x + 0.5 ? Now - More.y : -1;
 float Grows = saturate(Came / 0.35), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds) * ClosingSeconds;
 Grows = Grows * (2 - Grows);
-float3 To = float3(P.x * Shape.x / 100, P.y * (0.4 + 0.6 * Grows), P.z * Grows * More.z / 100);
+float2 Mine = Hang[clamp((int)k, 0, 11)];
+// TOWARD THE FLOOR, however the blade is held: `Fall` is the world's down in the row's own axes. On an upright blade they stand off it a little.
+float3 Way = normalize(Fall), Down = normalize(float3(0.35 * Way.x, Way.y, Way.z - 0.25)), Aside = normalize(cross(Down, float3(1, 0, 0)) + float3(0, 0.0001, 0)), Along = cross(Aside, Down);
+""" + f"""
+float Long = {IN_THE_STEEL} + lerp({ICE_LONG[0]}, {ICE_LONG[1]}, saturate((Mine.y - 5.2) / 8.8)) * More.z / 100, Thick = {ICE_HALF} / (1.35 * (0.34 + 0.042 * Mine.y)) * lerp(0.65, 1, More.z / 100) * (0.4 + 0.6 * Grows);
+""" + """
+// THE ROOT IS ON THE BLADE'S MIDDLE LINE, in the steel, so that no pose shows a gap.
+float3 To = float3(Mine.x * Shape.x / 100, 0, 0) + (Along * (P.x - Mine.x) - Aside * P.y) * Thick - Down * P.z / Mine.y * Long * Grows;
 // EACH LETS GO A LITTLE LATER than the one before.
 To += Fall * 490 * pow(max(Gone - 0.012 * k, 0), 2);
-Bent = N;
+Bent = Along * N.x - Aside * N.y - Down * N.z;
 Told = float4(See, Came, Piece.x, Gone > 0.4 ? 1 : 0);
 return To - P;
 """
@@ -595,11 +608,11 @@ Cover *= Told.w > 0.5 || Of.b < Dots ? 0 : 1;
 // FROZEN BLOOD IS NEARLY BLACK, about 10 of 100 bright: the model's picture is pale ice and lies at 50. ITS WET EDGE catches the light, or nobody sees it on a dark blade.
 Skins *= 0.047;
 float Wet = pow(1 - saturate(dot(Skin, normalize(-Where))), 3);
-// A THIN PALE EDGE OF RIME runs along each on both sides, broken in places: from eight metres it is what shows the black ice on the dark blade.
-float Rime = smoothstep(0.42, 0.72, 1 - abs(dot(Nn, normalize(Where)))) * smoothstep(0.18, 0.40, Grain);
-Skins = lerp(Skins, float3(0.44, 0.50, 0.53), 0.9 * Rime);
+// FROST LIES ON THE SIDE THAT LOOKS UP, broken in places: from above a pale spine between two black edges, which shows on the dark blade and on the dark stone.
+float Rime = smoothstep(0.60, 0.84, dot(Nn, normalize(-Where))) * smoothstep(0.14, 0.34, Grain);
+Skins = lerp(Skins, float3(0.33, 0.37, 0.39), 0.9 * Rime);
 Rough = lerp(0.22, 0.85, Rime);
-Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.16 * Wet + float3(0.44, 0.50, 0.53) * 0.10 * Rime;
+Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.05 * Wet;
 return Skins;
 """
 KNIFE_SKIN = DRY + """
@@ -650,7 +663,8 @@ SHADE_SKIN = DRY + """
 float Strip = saturate(Told.z * 20), Down = saturate(Told.z - 1), Hole = smoothstep(0.22, 0.7, saturate(-Told.z)), Threads = 0.5 + 0.5 * sin(UV.x * 520);
 Cover *= (Strip < 0.5 || Of.b > 0.5) && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Skins = Strip > 0.5 ? Skins * lerp(float3(0.95, 0.93, 0.86), float3(0.38, 0.36, 0.32), saturate(Down + (Grain - 0.5) * 0.7)) : Skins * float3(1.18, 1.19, 1.15) * (1 - 0.97 * Hole);
-Skins *= Told.z > 2.5 ? 0.35 : 1;
+// A RESTLESS SPIRIT'S LINEN IS GREY, darker than its face; nearly black it looked like a hole in the dark stone.
+Skins = Told.z > 2.5 ? lerp(Skins, dot(Skins, float3(0.3, 0.6, 0.1)), 0.6) * 0.56 : Skins;
 // PALER THAN ANY BODY, or it is a dark patch from above.
 Glow = Skins * lerp(Lift + 0.24, Lift, Strip);
 return Skins;
@@ -718,12 +732,13 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
         // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
         float Turn = atan2(w.y, w.x), Far = length(w);
         float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
+        // NOT BRIGHTER THAN A WHITE SHIRT: at nearly twice this colour it was drawn at 141 of 255 and its lightest tenth at 169, a shirt beside it at 100 and 119.
         // A THIRD OF THE RING IS EMPTY, in three or four places, so that it is no star.
         float Gap = smoothstep(-0.38, 0.02, 0.60 * sin(Turn * 2 + Own * 7.1) + 0.55 * sin(Turn * 5 + Own * 13.7));
         float Reaches = (0.12 + 0.98 * smoothstep(0.34, 0.80, Needle) * Gap) * Opens * (1 - Gone);
         float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.44, 0.62, 0.55 * Branch + 0.45 * C + 0.22 * (1 - Far));
         High = 5 * White * (0.5 + C);
-        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.085, 0.088, 0.086), float3(0.200, 0.212, 0.216), C), White);
+        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.044, 0.046, 0.045), float3(0.104, 0.110, 0.112), C), White);
         Cover = max(saturate((White - 0.35) / 0.3 + 0.5), Far < 0.75 * Reaches && B > 0.52 ? 1 : 0);
     }
     else if (Kind > 1.5 && Kind < 2.5)

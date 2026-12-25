@@ -64,6 +64,18 @@ def test_no_text_of_the_script_is_written_over_by_a_later_one_of_its_name():
     assert not {name for name in names if names.count(name) > 1}
 
 
+def test_the_icicles_are_rooted_in_the_blade_and_hang_to_the_floor():
+    """2026-12-24: they stood ten centimetres beside the blade, one drawn point thick, and nobody saw them."""
+    signs = tables("generate_death_signs", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock())
+    assert len(signs.ICE_AT) == 12 and f"float2 Hang[{len(signs.ICE_AT)}]" in signs.ICICLES
+    # IN THE TABLE'S ORDER the first six are spread over the whole blade, and the others stand between them.
+    first, later = sorted(at for at, _ in signs.ICE_AT[:6]), [at for at, _ in signs.ICE_AT[6:]]
+    assert first[0] < 15 and first[-1] > 85 and all(min(abs(at - one) for one in first) > 6 for at in later)
+    assert signs.ICE_LONG == (12.0, 25.0) and 3 <= 2 * signs.ICE_HALF <= 5
+    assert "Way = normalize(Fall)" in signs.ICICLES, "the floor is asked for in every pose"
+    assert "float3 To = float3(Mine.x * Shape.x / 100, 0, 0) +" in signs.ICICLES, "a root lies on the row's own line"
+
+
 def test_the_twelve_models_wear_their_own_pictures_and_their_pieces_are_counted_the_right_way():
     signs = tables("generate_death_signs", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock())
     brought = tables("import_death_models", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock(), generate_death_signs=signs)

@@ -741,7 +741,8 @@ SYSTEMS |= {
     # THE SWORD'S BASIC CUT, 220 cm and level, turned half round by the game for the cut back: a narrow dull arc, its edge a thread, fine dust off it.
     "NS_Death_Sword_Cut": {
         "Shade": edge(182.0, 0.96, 0.07, 0.13, 46.0, "float3(0.044, 0.044, 0.047)", 32, behind=True),
-        "Edge": edge(208.0, 0.96, 0.07, 0.10, 6.0, f"{COLD} * 1.1", 38),
+        # WIDE IN ITS MIDDLE and thin at both ends: a thread alone is lost on the dark stone.
+        "Edge": edge(208.0, 0.96, 0.07, 0.10, 12.0, f"{COLD} * 1.1", 38) | {"size": f"float2({effects.S} * (0.12 + 0.88 * sin({effects.swept(38, 0.96)[0]} * 3.14159)), {effects.S})"},
         "Dust": effects.rising(effects.torn(16, 200.0, 0.9, 0.07, 20.0, 80.0, material=DUSTY, life=(0.3, 0.55), wide=(20, 36), tall=(16, 28), drag=2.4, falls=-120,
                                             colour=DUST, alpha="0.5 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True), "rand(30.0) - 5.0"),
     },
