@@ -19,7 +19,7 @@ stops nothing.
 
 ## 2026-12-25 — Two in three of Demonic's ordinary dungeons are the lava islands
 
-**SAID FIRST.** Checked by the compiler only when this was written; its test had not run in the engine and nobody had played it.
+**SAID FIRST.** Its test has run and passed in the engine. Nobody has played it.
 
 **THE RULE.** An ordinary dungeon that Demonic sent is made of islands in two cases of three, as the dungeon's own seed says. The other third stays a walled building or, as
 before, a cavern. Every floor of a dungeon is the same kind. The islands were chosen by the owner on 2026-12-25 from three pictures ("Yes, build it"); that a third stays walled is
@@ -36,9 +36,8 @@ that was saved before this rule keeps the dungeons it had, and only new ones can
 
 ## 2026-12-25 — The lava islands have their ground: rock under ash, broken shores, one plane of lava, roads of iron and stone
 
-**SAID FIRST.** Nobody has played it. Furnace, cages, anvil, houses, crags and trees are still grey stand-ins; they are the next step. No ordinary dungeon uses
-the islands. Two late corrections, duller iron and a shore that breaks in slanted pieces, were checked by the compiler and by the shore's outline outside the engine, and had
-not been seen in the game when this was written.
+**SAID FIRST.** Nobody has played it. By the one way it was measured, ground, shores, roads and lava cost more than the 0.4 ms they were given; see WHAT IT COSTS. The upright
+faces of furnace and crags that lie in shade are too dark (medians of 6 to 12 of 255, where at least 45 was asked), and the smoke cannot be made out in the pictures. Both are open.
 
 **WHAT ONE SEES.** Cracked rock under drifts of ash, laid by the place in the world, so that the floor's squares of 4 m do not show in it. The player's old road is of
 cobbles that thin out to one side. Roads of the demons are of riveted iron plates on piles, with a rail of posts and chain along each side; roads of stone are of dressed
@@ -58,10 +57,15 @@ no light was added to the floor.
 60, one hound at 48 on ground of 58. The lava's cooled skin is at 22. Rust is brown and dark, because a road's orange could be taken for fire.
 
 **WHAT IT COSTS,** in the editor's game at 2560 x 1080, two runs each, before the shores were given their last form: the graphics card's median was 6.5 and 6.4 ms, against 7.2 ms
-twice for a floor of halls. The floors differ in more than their ground: 264 creatures stood in the halls and 213 on the islands. The ground, the lava and the light were
-not measured by themselves. The stairs take about 0.18 s longer: models 71 to 77 ms, shores and placing 87 to 94 ms, the plan 10 to 14 ms.
+twice for a floor of halls. The floors differ in more than their ground: 264 creatures stood in the halls and 213 on the islands. Later the same day,
+with all models in place, parts were hidden in turn, 1,080 frames each at two places: everything 5.99 and 6.18 ms; without ground, shores, roads and lava 1.31 and 1.55 ms less;
+without the large things 0.17 and 0.16 ms less; without the smoke 0.04 and 0.11 ms less. Hiding the ground leaves the picture empty there, so the first difference is the cost
+against nothing at all and not against another floor's ground. The stairs take about 0.18 s longer: models 71 to 77 ms, shores and placing 87 to 94 ms, the plan 10 to 14 ms.
 
-**NOT MEASURED:** a creature that stands in shade, and any of this in the packaged game. No genre research was done for it.
+**IN SHADE:** measured on one picture of one hound that stood half in the furnace's shade: the ground there 28, the hound 34, its shaded flank 30, its embers above 80. It is told
+apart by its embers and lit edges, not by its shaded side.
+
+**NOT MEASURED:** any of this in the packaged game. No genre research was done for it.
 
 ---
 
@@ -102,8 +106,8 @@ first island of a dungeon's first three floors: at most three houses, then two, 
 - **No floor is longer than 300 m from corner to corner**, the town's rule: three floor modifiers need a creature that sees across a whole floor.
 - A floor with a boss keeps its last island for the boss. **Its room is that island and the roads that reach into the box round it,** and no ground of another
   island (`FCataclysmFloorPlan::IsInBossRoom`). An island is bent, so the box round it takes in a corner of a neighbour on 1,113 of 4,000 floors, by up to 47
-  cells, counted outside the engine. Until this was corrected the boss noticed a player who stood there, across the lava. The correction had passed the compiler
-  only when this was written.
+  cells, counted outside the engine. Until this was corrected the boss noticed a player who stood there, across the lava. Its test has run and passed in the
+  engine.
 
 **NOTHING HIGH STANDS BEFORE GROUND ONE WALKS ON.** The camera looks along one direction and never turns. Furnace, cages, houses and crags stand at an island's
 upper shore, or have a row of low rubble behind them.
