@@ -70,7 +70,8 @@ float Eyes = 0, Deep = 0;
 for (int k = 0; k < 4; k++)
 {
     float Own = frac(k * 0.618 + Seed * 7), Beat = frac(Now * 0.13 - k * 0.11 + Seed), Big = (k == 1 ? 16.0 : 4.6 + 3.2 * Own) * Wide / 52;
-    float Open = smoothstep(0.02, 0.07, Beat) * smoothstep(0.80, 0.74, Beat);
+    // THE LARGE ONE IS SHUT FOR 0.15 SECONDS in each 7.7: by it one sees that this is a body and no shadow of something above.
+    float Open = k == 1 ? smoothstep(0.006, 0.014, abs(Beat - 0.5)) : smoothstep(0.02, 0.07, Beat) * (1 - smoothstep(0.74, 0.80, Beat));
     float2 Off = float2(Along - (0.060 + 0.060 * k + 0.02 * Own) * Long, Aside - (k % 2 ? -1 : 1) * (0.17 + 0.20 * Own) * Wide);
     float2 Seen = float2(dot(Looks - At, Goes), Goes.x * (Looks.y - At.y) - Goes.y * (Looks.x - At.x)) + Off;
     float Lid = length(Off / float2(Big, max(0.70 * Big * Open, 0.05)));
