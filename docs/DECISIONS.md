@@ -4,8 +4,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — The stairs are seen as stairs of the dungeon's stone, and a rusted grate lies over them while they are shut
 
-**SAID FIRST.** Judged in still pictures taken in the game; the owner has not seen them yet. The dust of the falling grate is not good yet: over the dark opening
-it shows as torn white wisps.
+**SAID FIRST.** Judged in still pictures taken in the game; nobody has played with them yet. The dust of the falling grate is faint: it stays
+inside the opening and almost nothing of it is left after 0.6 seconds.
 
 **The coordinating session's order, 2026-12-24.** Until then the way down was three grey blocks, a stand-in the owner approved on 2026-08-21.
 
