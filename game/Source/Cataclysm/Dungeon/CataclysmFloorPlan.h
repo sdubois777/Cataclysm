@@ -136,7 +136,8 @@ enum class ECataclysmFloorLayout : uint8
 	 * CARVED FROM THE SEED, and as in a town what is past its ground is not rock: `FCataclysmFloorPlan::Islands` says what
 	 * each `Solid` cell is. Bodies stop at the lava's edge; shots and leaps pass over it.
 	 *
-	 * ORDINARY DEMONIC DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.LavaIslands` open one.
+	 * TWO IN THREE OF DEMONIC'S ORDINARY DUNGEONS ARE CARVED AS ONE (`FCataclysmDungeon::PlaceItIsMadeAs`). `Cataclysm.DungeonLayout`
+	 * and `Cataclysm.LavaIslands` open one too.
 	 */
 	LavaIslands UMETA(DisplayName = "Lava Islands"),
 
