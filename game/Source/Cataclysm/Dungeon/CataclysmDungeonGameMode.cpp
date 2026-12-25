@@ -4288,6 +4288,11 @@ void ACataclysmDungeonGameMode::StandTheStairsClearOfTheBoss()
 	const bool bItsRoom = CurrentFloor && CurrentFloor->IsACataclysmsRoom();
 	Stairs->SetActorHiddenInGame(bItsRoom && CataclysmBossNow() != nullptr);
 	Stairs->SetActorEnableCollision(!bItsRoom);
+	if (bItsRoom && !Stairs->IsHidden())
+	{
+		// SEEN FOR THE FIRST TIME AS THE BOSS DIES, so nobody has seen a grate on them that could fall.
+		ShowTheStairsGrate(/*bAtOnce=*/true);
+	}
 }
 
 FIntPoint ACataclysmDungeonGameMode::ClearedArenasStairwellCell() const
@@ -4432,8 +4437,8 @@ void ACataclysmDungeonGameMode::HandleStairsTaken()
 	// and #41. `ACataclysmDungeonStairs::ArriveAt` stops its watch before announcing, so
 	// a refusal that did not start it again would leave stairs that never answer, even
 	// once the gate had opened. A player standing on them goes down on the first look
-	// after it opens. THE STAIRS THEMSELVES SHOW NOTHING: no system in the interface
-	// shows the player a message, so the floor panel's line is this rule's interface.
+	// after it opens. NO SYSTEM IN THE INTERFACE SHOWS THE PLAYER A MESSAGE: the floor panel's
+	// line says it, and what lies on the stairs, the wings, the seal or the grate, shows it.
 	// AND EVERY OTHER ROW THAT SEALS THEM: the stairs open only when every one releases. Issues #1820 and #41.
 	if (!StairsSealedBy().IsEmpty())
 	{
@@ -20458,6 +20463,7 @@ void ACataclysmDungeonGameMode::ShowWhatTheRulesCount(bool bAtOnce)
 {
 	ShowTheBloodAltar(bAtOnce);
 	ShowWhatLiesOnTheStairs(bAtOnce);
+	ShowTheStairsGrate(bAtOnce);
 	ShowTheSealsQuartersOnTheirBearers();
 }
 
@@ -20650,6 +20656,31 @@ void ACataclysmDungeonGameMode::ShowWhatLiesOnTheStairs(bool bAtOnce)
 	{
 		Stairs->LieUnder(Gates && Seal ? BothLidCm : Gates ? GatesLidCm : SealLidCm);
 		Stairs->bWaitsForItsLid = bAllOpen;
+	}
+}
+
+void ACataclysmDungeonGameMode::ShowTheStairsGrate(bool bAtOnce)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	if (!IsValid(Stairs))
+	{
+		return;
+	}
+	// EVERY RULE THAT HOLDS THEM SHUT BUT THE TWO WHOSE OWN THING LIES ON THEM. Where that thing has no model, the grate lies there
+	// for it too. What lies on the stairs hides the grate with them, so the two are never seen together.
+	TArray<FName> Sealing = StairsSealedBy();
+	Sealing.RemoveAll([this](const FName& Rule)
+	{
+		return (Rule == FName(Effects::BloodGatesKey) || Rule == FName(Effects::InfernalSealsKey)) && RuleModelNow(Rule);
+	});
+	if (Sealing.IsEmpty())
+	{
+		Stairs->Unbar(bAtOnce);
+	}
+	else
+	{
+		Stairs->Bar();
 	}
 }
 

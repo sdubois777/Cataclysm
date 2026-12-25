@@ -28,6 +28,7 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -1847,6 +1848,73 @@ bool FCataclysmPlacedBossWarChampionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**its death drops floor 1's one guaranteed item**"),
 			  GuaranteedItemsInAll(GuaranteedItemsStanding(World)) - Before, 1);
 	TestTrue(TEXT("**and nothing seals the stairs once it is dead**"), Mode->StairsSealedBy().IsEmpty());
+	return true;
+}
+
+/**
+ * THE GRATE OVER THE STAIRS IS THERE WHILE A FLOOR'S BOSS HOLDS THEM SHUT, AND GONE AFTER IT. The coordinating session's order of
+ * 2026-12-24: it falls in 0.4 seconds, nobody goes down before it is gone, and a load finds it as it is.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossGrateTest,
+	"Cataclysm.PlacedBoss.AGrateShutsTheStairsWhileTheFloorsBossStands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossGrateTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode) || !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite)
+			== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = Mode->FloorBossNow();
+	ACataclysmDungeonStairs* Stairs = Mode->Stairs;
+	if (!TestNotNull(TEXT("set-up: floor 1 has a boss"), Boss) || !TestNotNull(TEXT("set-up: and stairs"), Stairs))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it stands the grate lies there**"), Stairs->AreBarred() && Stairs->GrateIsSeen());
+	Mode->ShowWhatTheRulesCount();
+	TestEqual(TEXT("and stays"), Stairs->HowFarTheGrateFell(), 0.0f, 0.001f);
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 160.0));
+	TestFalse(TEXT("who stands on it does not go down"), Stairs->LookForThePlayer());
+	Mode->RestoreFloorRuleState(Mode->FloorRuleStateNow());
+	TestTrue(TEXT("a load finds it there"), Stairs->AreBarred() && Stairs->GrateIsSeen());
+
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the boss was killed"), Mode->StairsSealedBy().IsEmpty()))
+	{
+		return false;
+	}
+	Mode->ShowWhatTheRulesCount();
+	Stairs->AdvanceSteps(0.3f);
+	TestTrue(TEXT("then it falls"), Stairs->AreBarred() && Stairs->HowFarTheGrateFell() > 0.5f);
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 160.0));
+	TestFalse(TEXT("**and nobody goes down before it is gone**"), Stairs->LookForThePlayer());
+	TestEqual(TEXT("so this is still floor 1"), Mode->FloorNumber, 1);
+	Mode->RestoreFloorRuleState(Mode->FloorRuleStateNow());
+	TestFalse(TEXT("**a load finds it gone, without a fall**"), Stairs->AreBarred() || Stairs->GrateIsSeen());
+
+	// OFF THEM AND ON AGAIN: a load asks a player who stands on open stairs to step off first.
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(ACataclysmDungeonStairs::ReachCm + 200.0, 0.0, 100.0));
+	TestFalse(TEXT("beside them nobody goes down"), Stairs->LookForThePlayer());
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 160.0));
+	TestTrue(TEXT("and one goes down"), Stairs->LookForThePlayer());
+	TestEqual(TEXT("to floor 2"), Mode->FloorNumber, 2);
+	TestTrue(TEXT("where the next boss's stairs are shut from the start"),
+			 Mode->FloorBossNow() != nullptr && Stairs->AreBarred() && Stairs->GrateIsSeen());
 	return true;
 }
 

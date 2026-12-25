@@ -7417,6 +7417,8 @@ private:
 	float YawOfWhatLiesOnTheStairs() const;
 	void ShowTheBloodAltar(bool bAtOnce);
 	void ShowWhatLiesOnTheStairs(bool bAtOnce);
+	/** The grate over the stairs while a rule holds them shut without a thing of its own on them. */
+	void ShowTheStairsGrate(bool bAtOnce);
 	void ShowTheSealsQuartersOnTheirBearers();
 
 	/**

@@ -1917,7 +1917,8 @@ bool FCataclysmPlacedThingsBloodGatesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("with four creatures they are shut"), SeenParts(Gates), Shut);
 	TestEqual(TEXT("and their groove is empty"), HeightOf(Gates, 3), 11.2f, 0.05f);
 	TestTrue(TEXT("the stairs lie under them"), Stairs->AreDown());
-	TestFalse(TEXT("and are hidden"), Stairs->Steps->IsVisible());
+	TestFalse(TEXT("and are hidden"), Stairs->AreSeen());
+	TestFalse(TEXT("**and no grate is seen with the wings, whose own rule holds the stairs**"), Stairs->AreBarred() || Stairs->GrateIsSeen());
 	TestEqual(TEXT("none of their blocks is higher than the wings"), Stairs->HeightOfStep(2),
 			  ACataclysmDungeonGameMode::GatesLidCm, 0.01f);
 
@@ -1978,7 +1979,7 @@ bool FCataclysmPlacedThingsBloodGatesTest::RunTest(const FString& Parameters)
 	}
 	Stairs->AdvanceSteps(5.0f);
 	TestFalse(TEXT("and the stairs are up"), Stairs->AreDown());
-	TestTrue(TEXT("and seen"), Stairs->Steps->IsVisible());
+	TestTrue(TEXT("and seen"), Stairs->AreSeen());
 	TestEqual(TEXT("as high as they were"), Stairs->HeightOfStep(2), 60.0f, 0.01f);
 	TestFalse(TEXT("and one goes down"), Stairs->bWaitsForItsLid);
 	OneBeat(Scene);
@@ -2038,6 +2039,7 @@ bool FCataclysmPlacedThingsInfernalSealTest::RunTest(const FString& Parameters)
 		// bed, four quarters, half, half
 		TestEqual(TEXT("without its quarters"), SeenParts(Seal), FString(TEXT("x------")));
 		TestEqual(TEXT("on the floor, or on the wings"), HeightOf(Seal, 0), bWithGates ? 28.0f : 0.0f, 0.05f);
+		TestFalse(TEXT("**no grate with it**"), Stairs->AreBarred() || Stairs->GrateIsSeen());
 		TestEqual(TEXT("the stairs lie under it"), Stairs->HeightOfStep(2),
 				  bWithGates ? ACataclysmDungeonGameMode::BothLidCm : ACataclysmDungeonGameMode::SealLidCm, 0.01f);
 		for (const ACataclysmEnemyCharacter* Bearer : Bearers)
