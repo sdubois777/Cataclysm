@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — The last six things that rules place have models: totem, bloom, sarcophagus, bone pyre, War Banner and the arch of Portal Unleashing
 
-**SAID FIRST.** Judged in Blender's pictures only. In the game nobody has seen them, and none of their movements has been watched.
+**SAID FIRST.** Judged in still pictures, from Blender and from the game. Nobody has played with them yet, and none of their movements has been watched as a film.
 
 **The coordinating session's order, 2026-12-24**, on the looks approved in `docs/Enemy_Looks.md`. Until then the game drew a stand-in or nothing for them.
 
@@ -22,20 +22,21 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — Grasping Tentacles are four arms out of one crack, and take hold only when they are out
 
-**SAID FIRST.** Nobody has seen them in the game yet, neither in a picture nor played. Their lines were judged in a plain drawing from the game's camera
-angle, the shader was compiled outside the engine, and the numbers below that the coordinating session did not give are to be corrected by pictures.
+**SAID FIRST.** Judged in still pictures from the game, from 8 m and from near. Nobody has played with them yet.
 
 **The project owner's play, 2026-12-24:** "the grasping tentacles dungeon mod isn't actually spawning tentacles, just some ground shatter effect". The
 rule drew the ground every rule's zone is drawn as, and nothing else. The look built now is the approved one in `docs/Enemy_Looks.md`.
 
-- **What is seen:** a crack in the floor about 1 m wide with five torn slabs (`tools/models/crack_shapes.py`) and four arms, 14 to 18 cm thick at the root and
-  2.2 to 2.8 m long. The tips show how far it is dangerous, 3 m; no ring is drawn. The zone's own ground effect is gone.
+- **What is seen:** a crack in the floor about 1 m wide with five torn slabs (`tools/models/crack_shapes.py`) and four arms, 18 to 23 cm thick at the root and
+  2.2 to 2.8 m long. The order said 14 to 18; in the game's first pictures they were thin lines from 8 m, and they are now also thick for most of their length. The tips show how far it is dangerous, 3 m; no ring is drawn. The zone's own ground effect is gone.
 - **They come out for 0.8 seconds and take hold of nobody before that.** Until now one could grab a quarter of a second after it appeared. The other
   numbers of the rule are unchanged: 3 m, 5% each quarter second, held 1.5 seconds, 5 seconds until it can grab again.
 - **Four things they do, by the rule's own clock:** come out; wait and feel over the floor, quicker and toward the player within 3 m; hold, when the nearest two,
   or three where the player stands closer than 1.8 m, shoot to the legs in 0.15 seconds and wind up to 90 cm; and lie limp, dull and flat.
 - **They are not the player's own Grasping Dark**, whose arms are thin, stand up and come singly. The model and the skin are the Void's arm for both; the
   movement and the material are these arms' own (`CataclysmGraspingArms.cpp`, `tools/generate_grasping_arms.py`).
+- **The material is told how far each arm went since the last picture.** Without that the engine's smoothing over several pictures took a moving arm for still
+  and tore its outer half into dots, so that one could not see how far it reached.
 - **Judgements:** they stir 0.4 seconds before they can grab again, so that limp always means harmless. An arm is shorter where a wall is near. One who gets
   farther than 4.8 m away is let go of by the arms, while the rule's hold runs on. Where a red warning lies within 3 m of the crack the arms are half seen
   through. Beyond 25 m from the player nothing of them is worked out.

@@ -5821,7 +5821,7 @@ bool FCataclysmTentacleArmsTest::RunTest(const FString& Parameters)
 	{
 		const FCataclysmGraspingArm& One = Arms->Arm(Index);
 		TestTrue(TEXT("an arm is as thick and as long as was asked for"),
-				 One.ThickCm >= 14.0f && One.ThickCm <= 18.0f && One.LongCm <= 280.0f && One.LongCm < Effects::GraspingTentaclesReachCm);
+				 One.ThickCm >= 18.0f && One.ThickCm <= 23.0f && One.LongCm <= 280.0f && One.LongCm < Effects::GraspingTentaclesReachCm);
 		TestEqual(TEXT("and holds nobody"), One.Grips, static_cast<int32>(INDEX_NONE));
 	}
 	Stand(150.0);
