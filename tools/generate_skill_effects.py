@@ -1241,6 +1241,8 @@ BURNT_STRIP = {
 #: LIVING PYRE, made for a radius of 400 cm: flames out of the whole body, tongues that run from it to the edge of the circle, and there a ring
 #: of burnt ground with dark flames up to the knee. All of it rises with every hit taken. THE FLOOR BETWEEN STAYS SEEN, so that enemies and their warnings are.
 HIGHER = f"(0.75 + 0.95 * {FULL})"
+#: HOW A SMALL FLAME GOES: whole for half its time, because only about half the height of its picture shows and less of a fading one.
+BURNS_AWAY = "1.0 - pow({age}, 2.5)"
 #: THREE TIMES AS MANY FLAMES AS ON CONFLAGRATION'S RING AND NO CLOSED BAND: any 34 that follow each other by the golden angle stand at least 52 cm
 #: apart from middle to middle on it, and none lives longer than 34 take to be made.
 PYRE_BURNS = {"rate": 42, "life": (0.6, 0.8)}
@@ -1255,10 +1257,10 @@ PYRE = {
     "Tongues": {"material": "MI_FX_FlameDeep", "rate": 46, "life": (0.45, 0.8), "wide": (30, 58), "tall": (80, 150), "size": THICK, "follows": True, "along": True,
                 "at": f"{OUT} * 60.0 + " + on_the_floor("24.0"), "speed": f"{OUT} * (520.0 + rand(260.0)) + float3(0, 0, 10.0 + rand(30.0))", "drag": 1.9,
                 "colour": f"{FIRE} * (0.35 + rand(0.45))", "alpha": "sin({age} * 3.14159)", "grow": f"{HIGHER} * (0.5 + 0.6 * {EASE})"},
-    "RimFlames": PYRE_BURNS | {"material": "MI_FX_FlameDeep", "wide": (16, 26), "tall": (30, 46), "at": AT_THE_RIM + on_the_floor("15.0"), "speed": "float3(0.0, 0.0, 8.0 + rand(14.0))",
-                               "tilt": 14, "size": THICK, "follows": True, "colour": f"{DIM_FIRE} * (0.55 + rand(0.4)) + {FIRE} * 0.14", "alpha": "1.0 - {age}",
+    "RimFlames": PYRE_BURNS | {"material": "MI_FX_FlameDeep", "wide": (32, 48), "tall": (68, 98), "at": AT_THE_RIM + on_the_floor("27.0"), "speed": "float3(0.0, 0.0, 8.0 + rand(14.0))",
+                               "tilt": 14, "size": THICK, "follows": True, "colour": f"{DIM_FIRE} * (0.7 + rand(0.4)) + {FIRE} * 0.25", "alpha": BURNS_AWAY,
                                "grow": f"(0.75 + 0.35 * {FULL}) * (0.45 + 0.7 * {EASE})"},
-    "RimTips": PYRE_BURNS | {"material": "MI_FX_Smoke", "wide": (15, 25), "tall": (20, 34), "at": AT_THE_RIM + on_the_floor("32.0"), "speed": "float3(4.0, 2.0, 34.0 + rand(24.0))",
+    "RimTips": PYRE_BURNS | {"material": "MI_FX_Smoke", "wide": (26, 42), "tall": (34, 54), "at": AT_THE_RIM + on_the_floor("56.0"), "speed": "float3(4.0, 2.0, 34.0 + rand(24.0))",
                              "tilt": 180, "drag": 0.6, "size": THICK, "follows": True, "colour": SOOT, "alpha": "0.6 * sin({age} * 3.14159)", "grow": f"0.5 + 0.9 * {EASE}"},
     "Embers": {"material": "MI_FX_Ember", "rate": 60, "life": (0.6, 1.4), "wide": (4, 8), "tall": (12, 28), "size": THICK, "follows": True, "along": True,
                "at": f"{OUT} * (30.0 + 350.0 * rand(1.0)) + " + on_the_floor("20.0"), "speed": f"{OUT} * rand(40.0) + float3(0, 0, 80.0 + rand(190.0))",
@@ -2445,22 +2447,22 @@ LASH_TIP = {
 #: THE FLAMES STAND AT LEAST A METRE APART: any thirteen that follow each other by the golden angle are 1.4 m apart on this ring, and none lives longer than
 #: thirteen take to be made. The smoke over a flame is made at the same moment and place, because both count alike.
 BURNS = {"rate": 18, "life": (0.5, 0.7)}
-SMALL_FIRE = f"({DIM_FIRE} * (0.45 + rand(0.35)) + {FIRE} * 0.08)"
+SMALL_FIRE = f"({DIM_FIRE} * (0.6 + rand(0.35)) + {FIRE} * 0.14)"
 HELL_RING = {
     **BURNT_STRIP,
     "Lit": {"material": "MI_FX_FlameDeep", "burst": 46, "life": (0.3, 0.5), "wide": (26, 44), "tall": (44, 68), "at": AT_THE_RIM + on_the_floor("18.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(24.0))",
             "tilt": 12, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
-    "Flames": BURNS | {"material": "MI_FX_FlameDeep", "wide": (13, 21), "tall": (18, 30), "at": AT_THE_RIM + on_the_floor("8.0"), "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))",
-                       "tilt": 14, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": "1.0 - {age}", "grow": f"0.45 + 0.7 * {EASE}"},
-    "Tips": BURNS | {"material": "MI_FX_Smoke", "wide": (12, 20), "tall": (16, 26), "at": AT_THE_RIM + on_the_floor("19.0"), "speed": "float3(3.0, 2.0, 26.0 + rand(18.0))",
+    "Flames": BURNS | {"material": "MI_FX_FlameDeep", "wide": (24, 36), "tall": (40, 60), "at": AT_THE_RIM + on_the_floor("16.0"), "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))",
+                       "tilt": 14, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.45 + 0.7 * {EASE}"},
+    "Tips": BURNS | {"material": "MI_FX_Smoke", "wide": (22, 34), "tall": (28, 44), "at": AT_THE_RIM + on_the_floor("36.0"), "speed": "float3(3.0, 2.0, 26.0 + rand(18.0))",
                      "tilt": 180, "drag": 0.6, "size": THICK, "follows": True, "colour": SOOT, "alpha": "0.6 * sin({age} * 3.14159)", "grow": f"0.5 + 0.9 * {EASE}"},
 }
 #: AND AT THE FEET OF WHOEVER STANDS IN IT: the same dark fire, a few small flames, because thirty may stand there.
 AT_THE_FEET = f"{OUT} * (18.0 + rand(20.0)) + "
 INSIDE = {
-    "Flames": {"material": "MI_FX_FlameDeep", "rate": 9, "life": (0.3, 0.55), "wide": (13, 21), "tall": (20, 36), "at": AT_THE_FEET + on_the_floor("9.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(20.0))", "tilt": 12,
-               "follows": True, "colour": SMALL_FIRE, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
-    "Tips": {"material": "MI_FX_Smoke", "rate": 4, "life": (0.4, 0.7), "wide": (12, 20), "tall": (16, 26), "at": AT_THE_FEET + on_the_floor("22.0"), "speed": "float3(3.0, 2.0, 30.0 + rand(20.0))", "tilt": 180, "drag": 0.6,
+    "Flames": {"material": "MI_FX_FlameDeep", "rate": 9, "life": (0.3, 0.55), "wide": (22, 34), "tall": (36, 58), "at": AT_THE_FEET + on_the_floor("15.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(20.0))", "tilt": 12,
+               "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
+    "Tips": {"material": "MI_FX_Smoke", "rate": 4, "life": (0.4, 0.7), "wide": (22, 34), "tall": (28, 44), "at": AT_THE_FEET + on_the_floor("38.0"), "speed": "float3(3.0, 2.0, 30.0 + rand(20.0))", "tilt": 180, "drag": 0.6,
              "follows": True, "colour": SOOT, "alpha": "0.5 * sin({age} * 3.14159)", "grow": f"0.5 + 0.9 * {EASE}", "behind": True},
 }
 
