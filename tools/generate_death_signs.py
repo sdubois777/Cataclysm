@@ -663,10 +663,12 @@ SHADE_SKIN = DRY + """
 float Strip = saturate(Told.z * 20), Down = saturate(Told.z - 1), Hole = smoothstep(0.22, 0.7, saturate(-Told.z)), Threads = 0.5 + 0.5 * sin(UV.x * 520);
 Cover *= (Strip < 0.5 || Of.b > 0.5) && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Skins = Strip > 0.5 ? Skins * lerp(float3(0.95, 0.93, 0.86), float3(0.38, 0.36, 0.32), saturate(Down + (Grain - 0.5) * 0.7)) : Skins * float3(1.18, 1.19, 1.15) * (1 - 0.97 * Hole);
+// THE ENGINE TURNS NO NORMAL ROUND that is given in the world's axes: seen from its back, a strip was lit as if it faced the floor, and was black.
+Skin *= Told.z > 2.5 ? Parameters.TwoSidedSign : 1;
 // A RESTLESS SPIRIT'S LINEN IS GREY, darker than its face; nearly black it looked like a hole in the dark stone.
-Skins = Told.z > 2.5 ? lerp(Skins, dot(Skins, float3(0.3, 0.6, 0.1)), 0.6) * 0.56 : Skins;
+Skins = Told.z > 2.5 ? lerp(Skins, dot(Skins, float3(0.3, 0.6, 0.1)), 0.6) * 0.10 : Skins;
 // PALER THAN ANY BODY, or it is a dark patch from above.
-Glow = Skins * lerp(Lift + 0.24, Lift, Strip);
+Glow = Skins * (Told.z > 2.5 ? Lift * 26 : lerp(Lift + 0.24, Lift, Strip));
 return Skins;
 """
 CHAIN_SKIN = DRY + """
