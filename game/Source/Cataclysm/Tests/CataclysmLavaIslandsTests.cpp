@@ -499,7 +499,10 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			{
 				const FCataclysmShorePoint& Point = Line[At];
 				Sides += At % 16 == 0 && !Point.bUnderIron ? 1 : 0;
-				InTheAir += !Point.bUnderIron && Plan.IsFloor(Floor->CellOfWorld(FVector(Point.Brink, 0.0))) ? 1 : 0;
+				// ON AN IRON ROAD the plates lie over the rock's end, so that is no gap.
+				const FIntPoint EndsAt = Floor->CellOfWorld(FVector(Point.Brink, 0.0));
+				const bool bOnARoad = Plan.IsFloor(EndsAt) && Plan.Islands.Cells[Plan.IndexOf(EndsAt)] == ECataclysmIslandCell::Road;
+				InTheAir += !Point.bUnderIron && !bOnARoad && Plan.IsFloor(EndsAt) ? 1 : 0;
 				TooFarOut += FVector2D::Distance(Point.Brink, Point.Ground) > FCataclysmIslandShore::MostPastTheGroundCm ? 1 : 0;
 				TooFarOut += FVector2D::Distance(Point.Ground, Line[(At + 1) % Many].Ground) > FCataclysmIslandShore::StepCm + 1.0 ? 1 : 0;
 			}
