@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — The wagon of Supply Lines takes the shortest, the middle or the longest way to the stairs
 
-**SAID FIRST.** Nobody has played it. Most floors of the Caverns and of the Void's towns have one way by these rules, so the wagon takes the shortest there.
+**SAID FIRST.** Nobody has played it. About three in ten floors of the Caverns and of the Void's towns have one way by these rules, and the wagon takes that one.
 
 **The owner, 2026-12-24**, verbatim: "Make it so that wagon doesn't always pick the shortest path to the stairs by the way. Like if it maps 3 routes at the
 start and randomly picks one that would be good. Shortest/mid/longest type of deal". The figures are the coordinating session's. No genre research was done.
@@ -29,12 +29,13 @@ start and randomly picks one that would be good. Shortest/mid/longest type of de
 
   | Layout | Three ways | Two | One | Mean length of the shortest, over all floors | Mean length of the longest, over the floors with two or three |
   | :-- | --: | --: | --: | --: | --: |
-  | Halls | 12 | 22 | 6 | 157 m | 210 m |
-  | Caverns | 3 | 11 | 26 | 135 m | 156 m |
-  | The Void's towns | 1 | 14 | 25 | 238 m | 298 m |
-  | War's fields | 39 | 1 | 0 | 192 m | 248 m |
+  | Halls | 15 | 21 | 4 | 157 m | 212 m |
+  | Caverns | 19 | 9 | 12 | 135 m | 185 m |
+  | The Void's towns | 13 | 15 | 12 | 238 m | 302 m |
+  | War's fields | 40 | 0 | 0 | 192 m | 252 m |
 
-  The search takes 2.7 ms on the slowest of these floors.
+  The search takes 7.1 ms on the slowest of these floors. With a third in place of a quarter and with closed squares alone, as it was first, the Caverns had
+  one way on 26 floors and the towns on 25. No floor gains a way when the longest may be of any length.
 - **Funereal Procession keeps the shortest way.**
 - **The two men who pull the wagon no longer wear Feng Mao's winter skin.** They are Greystone in the skin "Tough", hold no weapon, and each has a rope to his
   shoulder.
