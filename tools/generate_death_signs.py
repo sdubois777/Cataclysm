@@ -907,12 +907,14 @@ WING_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 float a = Told.z, b = UV.y * 4 - 1;
 float Streaks = Noise.Sample(NoiseSampler, float2(a * 0.9 - Told.y * 1.1, b * 0.45 + a * 0.5)).r, Fine = Noise.Sample(NoiseSampler, float2(a * 2.7 - Told.y * 2.3, b * 1.3 + a)).r;
-float Front = smoothstep(0.10, 0.80, b), Whole = lerp(0.25, 0.80, a) * smoothstep(-1.05, 0.35, b + (Streaks - 0.5) * 1.5) + 0.55 * Front * lerp(0.35, 1, a);
+float Front = smoothstep(0.10, 0.80, b), Whole = lerp(0.25, 0.80, a) * smoothstep(-1.05, 0.35, b + (Streaks - 0.5) * 1.5) + 0.40 * Front * lerp(0.35, 1, a);
+// THINNER TOWARD THE OUTSIDE, and torn there: it is dust and no feather.
+Whole *= lerp(1.0, 0.30, a * a) * lerp(1.0, smoothstep(0.42, 0.72, 0.5 * Streaks + 0.5 * Fine), 0.8 * a);
 Whole *= smoothstep(1.0, 0.90, b + (Fine - 0.5) * 0.16) * smoothstep(0.0, 0.14, a) * smoothstep(1.0, 0.93, a) * (0.65 + 0.7 * Fine);
 Cover = Told.y > 0 && Whole * (1 - Told.w) * (1 - Told.x) > Dots ? 1 : 0;
 Skin = normalize(N + 0.0001);
 Rough = 1;
-float3 Skins = float3(1.0, 0.985, 0.955) * lerp(0.085, 0.40, Front * lerp(0.45, 1, a)) * (0.65 + 0.7 * Streaks);
+float3 Skins = float3(1.0, 0.975, 0.93) * lerp(0.075, 0.19, Front) * (0.65 + 0.7 * Streaks);
 // DUST IN THE AIR IS LIT FROM ALL SIDES.
 Glow = Skins * max(Lift, 0.22);
 return Skins;
@@ -942,17 +944,18 @@ Rough = 1;
 {
     float2 w = Middle + (Step == 1 ? Right : Step == 2 ? Below : float2(0, 0)), At = w * 0.7 + Own * float2(0.37, 0.61);
     float A = Noise.Sample(NoiseSampler, At).r, B = Noise.Sample(NoiseSampler, At * 3.3 + 0.4).r, Far = length(w), Turn = atan2(w.y, w.x);
-    // THREE AND NINE TIMES ROUND, so that no seam is seen where the circle closes. Each tongue bends a little on its way.
+    // THREE AND FIFTEEN TIMES ROUND, so that no seam is seen where the circle closes: the fine one counts most, or the edge has broad lobes like leaves. Each tongue bends a little on its way.
     float Bent = Turn + (A - 0.5) * 0.7 * Far;
-    float Broad = Noise.SampleLevel(NoiseSampler, float2(Bent * 0.4775, Own * 0.137 + 0.11), 1).r, Narrow = Noise.SampleLevel(NoiseSampler, float2(Bent * 1.4324, Own * 0.237 + 0.57), 1).r;
-    float Reaches = lerp(0.40, 1.04, smoothstep(0.38, 0.62, 0.55 * Broad + 0.45 * Narrow)) * Opens * (1 - 0.5 * Gone);
+    float Broad = Noise.SampleLevel(NoiseSampler, float2(Bent * 0.4775, Own * 0.137 + 0.11), 1).r, Narrow = Noise.SampleLevel(NoiseSampler, float2(Bent * 2.3873, Own * 0.237 + 0.57), 1).r;
+    float Reaches = lerp(0.46, 1.04, smoothstep(0.44, 0.66, 0.34 * Broad + 0.66 * Narrow)) * Opens * (1 - 0.5 * Gone);
     float In = Reaches - Far + (B - 0.5) * 0.16;
     // SINGLE DROPS beyond the tongues.
     float Drop = Far < 1.02 * Opens ? smoothstep(0.66, 0.74, B) * smoothstep(-0.42, -0.10, In) - 0.5 : -1;
     // THICK AT ITS EDGE, as what is wet draws itself together.
     Highs[Step] = 2.6 * smoothstep(0.0, 0.10, max(In, Drop * 0.2)) + 1.1 * A;
-    float Dries = saturate((Told.y - 0.34) * 2.8 + (0.30 - In) * 0.7 * saturate((Told.y - 0.25) * 4));
-    Skins = lerp(float3(0.010, 0.050, 0.018) * (0.55 + 0.9 * A), float3(0.0050, 0.0056, 0.0050), Dries);
+    // BLACK AFTER A QUARTER OF A SECOND, its edge first.
+    float Dries = saturate((Told.y - 0.08) * 5.9 + (0.30 - In) * 0.7 * saturate((Told.y - 0.05) * 8));
+    Skins = lerp(float3(0.0035, 0.0120, 0.0062) * (0.55 + 0.9 * A), float3(0.0050, 0.0056, 0.0050), Dries);
     Rough = lerp(0.18, 0.78, Dries);
     Cover = max(saturate(In / Soft + 0.5), saturate(Drop / 0.1 + 0.5)) * (B > 1.15 * Gone - 0.15 ? 1 : 0);
 }

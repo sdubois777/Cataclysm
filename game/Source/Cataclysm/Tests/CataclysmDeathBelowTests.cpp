@@ -1239,6 +1239,44 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsWideTest, "Cataclysm.DeathGrips.L
 	return true;
 }
 
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsOneLashTest, "Cataclysm.DeathGrips.OneLashIsSeenWhenItDrawsTheUserInAndTheNextSwingHasItsOwn")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Whip_Heavy");
+	// THE RULES' ORDER, the pull before the swing is drawn, and the other one.
+	for (const bool bPullIsDrawnFirst : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+		const ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(3.0f * M, 0.0f, 0.0f), FRotator::ZeroRotator);
+		const ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(4.5f * M, 0.0f, 0.0f));
+		FCataclysmVisualPlace Swing, Pull;
+		Swing.Toward = FVector(5.0f * M, 0.0f, 0.0f);
+		Swing.RadiusCm = 5.0f * M;
+		Pull.Toward = User->GetActorLocation();
+		Pull.Body = Enemy;
+		const auto Lashes = [World]()
+		{
+			int32 Seen = 0;
+			for (const ACataclysmModelLook* Look : LooksIn(World))
+			{
+				Seen += PiecesOf(Look, ESign::Lash) ? 1 : 0;
+			}
+			return Seen;
+		};
+		FCataclysmDeathLooks::Look.Play(*User, Row, bPullIsDrawnFirst ? EMoment::Step : EMoment::Way, TEXT("Death"), bPullIsDrawnFirst ? Pull : Swing);
+		FCataclysmDeathLooks::Look.Play(*User, Row, bPullIsDrawnFirst ? EMoment::Way : EMoment::Step, TEXT("Death"), bPullIsDrawnFirst ? Swing : Pull);
+		TestEqual(TEXT("**ONE LASH, NEVER TWO**"), Lashes(), 1);
+		CataclysmTestWorld::RunClock(World, 3.0f);
+		TestEqual(TEXT("which goes"), Lashes(), 0);
+		FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Way, TEXT("Death"), Swing);
+		TestEqual(TEXT("**AND THE NEXT SWING HAS ITS OWN**"), Lashes(), 1);
+	}
+	return true;
+}
+
 CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsHeldTest, "Cataclysm.DeathGrips.HandHookAndCollarGoWithTheBodyAsItIsSeen")
 {
 	using namespace CataclysmDeathBelowTest;

@@ -136,6 +136,14 @@ namespace CataclysmSkillVisualsDeathWhipFile
 	/** Soul Lash's lashes that are out, and Gallows Chain's collars that fly. */
 	FFoundAgain LashesOut, CollarsFlying;
 
+	/** The lash that draws its user in, and the instant it began: THE RULES PULL THE USER BEFORE THE SWING IS DRAWN, so the swing's own lash is asked for after this one. */
+	struct FDrawsIn
+	{
+		TWeakObjectPtr<ACataclysmModelLook> Spine;
+		double At = 0.0;
+	};
+	TMap<TWeakObjectPtr<const AActor>, FDrawsIn> LashesThatDrawIn;
+
 	// ---------------------------------------------------------------- the basic attack and Soul Lash
 
 	/** One low ring of dust jumps off the floor. */
@@ -198,6 +206,12 @@ namespace CataclysmSkillVisualsDeathWhipFile
 	{
 		/** THE ROW STATES 45 degrees. */
 		constexpr float HalfDegrees = 22.5f;
+		// ONE LASH IS SEEN AND NEVER TWO: this same swing is already the lash that draws the user in, and it stands elsewhere now.
+		const FDrawsIn* const Already = IsTheUsersOwnSwing(Scene) ? LashesThatDrawIn.Find(&Scene.User) : nullptr;
+		if (Already && Already->Spine.IsValid() && Already->At == Scene.World.GetTimeSeconds())
+		{
+			return;
+		}
 		FVector From = Scene.Place.At;
 		From.Z = IsTheUsersOwnSwing(Scene) ? HandOf(Scene.User).Z : From.Z;
 		ACataclysmModelLook* Spine = FCataclysmDeathGrips::Lash(Scene.User, From, Scene.Place.Toward, Scene.Place.RadiusCm, HalfDegrees, /*bHooks=*/true);
@@ -238,6 +252,14 @@ namespace CataclysmSkillVisualsDeathWhipFile
 			return;
 		}
 		Scene.Shown.Add(Spine);
+		for (auto One = LashesThatDrawIn.CreateIterator(); One; ++One)
+		{
+			if (!One.Key().IsValid() || !One.Value().Spine.IsValid())
+			{
+				One.RemoveCurrent();
+			}
+		}
+		LashesThatDrawIn.Add(&Scene.User, {Spine, Scene.World.GetTimeSeconds()});
 		Scene.Shown.Every(EachFrameSeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Spine), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Who = TWeakObjectPtr<const AActor>(Scene.Place.Body),
 											 Began = (Chest - Hand).GetSafeNormal2D().ToOrientationQuat(), BeganAt = Scene.World.GetTimeSeconds()](ACataclysmDeathShown&)
 		{
