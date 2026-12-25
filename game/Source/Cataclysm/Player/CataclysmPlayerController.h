@@ -375,6 +375,9 @@ public:
 	 */
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
+	/** The engine's, with the frame noted for `FCataclysmPressWatch`. The game viewport calls it when it loses the focus. */
+	virtual void FlushPressedKeys() override;
+
 	/**
 	 * While a resumed walk is held, the view is the camera manager's, whatever its timestamp. Issue #2970's follow-up.
 	 *
@@ -540,6 +543,13 @@ public:
 	int32 AbilityPressesSeen() const { return AbilityPressesCount; }
 	/** The same for one slot, asked by `FCataclysmPressWatch` whether a press arrived. */
 	int32 AbilityPressesSeenOf(const FGameplayTag& SlotTag) const { return AbilityPressesBySlot.FindRef(SlotTag); }
+	/**
+	 * What its line says of the keys: how often a press of `Key` came to `InputKey`, and the frame, 0 for never, of the last
+	 * flush and of the last `ApplyPlayingInputMode`.
+	 */
+	int32 KeyPressesHandedIn(const FKey& Key) const { return PressesHandedInByKey.FindRef(Key); }
+	uint64 FrameOfTheLastFlush() const { return LastFlushFrame; }
+	uint64 FrameOfTheLastInputMode() const { return LastInputModeFrame; }
 	int32 InventoryLeftPressesSeen() const { return InventoryLeftPressesCount; }
 	int32 InventoryRightPressesSeen() const { return InventoryRightPressesCount; }
 	/** Presses of a slot's mouse button that went to a screen and started no skill, each counted once. */
@@ -1745,6 +1755,11 @@ private:
 	int32 MoveToCursorStartsCount = 0;
 	int32 AbilityPressesCount = 0;
 	TMap<FGameplayTag, int32> AbilityPressesBySlot;
+
+	/** See `KeyPressesHandedIn`. */
+	TMap<FKey, int32> PressesHandedInByKey;
+	uint64 LastFlushFrame = 0;
+	uint64 LastInputModeFrame = 0;
 	int32 InventoryLeftPressesCount = 0;
 	int32 InventoryRightPressesCount = 0;
 	int32 PausedInputFramesCount = 0;

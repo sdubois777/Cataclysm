@@ -269,6 +269,13 @@ void ACataclysmPlayerController::ApplyPlayingInputMode()
 {
 	// THIS CONTROLLER'S, through the one function above.
 	ApplyPlayingInputModeTo(*this);
+	LastInputModeFrame = GFrameCounter; // Read by `FCataclysmPressWatch`.
+}
+
+void ACataclysmPlayerController::FlushPressedKeys()
+{
+	LastFlushFrame = GFrameCounter; // Read by `FCataclysmPressWatch`.
+	Super::FlushPressedKeys();
 }
 
 UCataclysmAbilitySystemComponent* ACataclysmPlayerController::GetCataclysmAbilitySystem() const
@@ -925,6 +932,11 @@ void ACataclysmPlayerController::Pause()
 
 bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	if (Params.Event == IE_Pressed || Params.Event == IE_DoubleClick)
+	{
+		++PressesHandedInByKey.FindOrAdd(Params.Key); // Read by `FCataclysmPressWatch`.
+	}
+
 	// A RESUMED WALK WAITS FOR ONE PRESS, AND THAT PRESS DOES NOTHING ELSE. Issue #2970. Every event is taken while
 	// held, so the press that lets the walk run does not also cast a skill into whatever stands beside the player, and
 	// Esc does not also open the pause screen. That is a judgement; the ruling says only "until you press a button".
