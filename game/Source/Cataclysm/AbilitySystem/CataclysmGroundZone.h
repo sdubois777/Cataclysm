@@ -657,6 +657,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	FName DrawnAsType;
 
+	/** Draw nothing of this ground, now or later: what laid it shows it itself. A warning on ground that hurts stays. */
+	void LeaveUndrawn();
 	/** Draw this ground with this effect from now on, in place of the flames its damage type's ground is drawn with. */
 	void DrawWith(const TCHAR* SystemPath);
 	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */

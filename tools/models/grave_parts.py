@@ -123,8 +123,8 @@ class Grave(Dark):
         size = np.array((np.linalg.norm(b - a) / np.linalg.norm(foot - top), thick, thick))
         return self.bones((name,), most, lambda c: a + ((c - top) @ old.T * size) @ new, size=thick)
 
-    def trunk(self, points, thick, around=14, every=7.0, seed=0, ends="wood", ribs=0.13):
-        """A crooked trunk that rotted along its grain: ridges run up it and wander, so its outline is nowhere round."""
+    def trunk(self, points, thick, around=14, every=7.0, seed=0, ends="wood", ribs=0.13, torn=1.0):
+        """A crooked trunk that rotted along its grain: ridges run up it and wander, so its outline is nowhere round. `torn`: how long its splinters are."""
         long = np.linalg.norm(np.diff(np.asarray(points, float), axis=0), axis=1).sum()
         count = max(4, int(long / every))
         way = smooth_way(np.asarray(points, float), count)
@@ -142,7 +142,7 @@ class Grave(Dark):
         r = thick[:, None] * (1 + ribs * 1.9 * grain + 0.14 * knots[:, None])
         rings = way[:, None] + (np.cos(spin) * r)[..., None] * side[:, None] + (np.sin(spin) * r)[..., None] * np.cross(ahead, side)[:, None]
         # TORN, not sawn: the end stands up in splinters.
-        rings[-1] += ahead[-1] * (self.rng.uniform(-0.3, 1.0, around) * thick[-1] * 1.6)[:, None]
+        rings[-1] += ahead[-1] * (self.rng.uniform(-0.3, 1.0, around) * thick[-1] * 1.6 * torn)[:, None]
         self.loft(rings, "wood", ends)
 
     def bound(self, middle, axis, radius, turns=4, thick=0.9, surface="linen", seed=0):

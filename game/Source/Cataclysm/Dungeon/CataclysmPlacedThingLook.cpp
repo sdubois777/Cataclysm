@@ -251,6 +251,8 @@ float UCataclysmPlacedThingLook::Target(const FCataclysmPlacedPart& Part, const 
 								/ FMath::Max(KINDA_SMALL_NUMBER, Move.Ends - Move.Starts), 0.0f, 1.0f);
 	case EBy::Sign:
 		return Part.Sign != INDEX_NONE && (SignsThere & (1u << Part.Sign)) != 0 ? 1.0f : 0.0f;
+	case EBy::Broken:
+		return Shows >= ECataclysmPlacedState::Damaged ? 1.0f : 0.0f;
 	case EBy::Gone:
 		return Shows == ECataclysmPlacedState::Gone ? 1.0f : 0.0f;
 	default:
@@ -291,7 +293,8 @@ void UCataclysmPlacedThingLook::Place()
 		{
 			// WHAT BREAKS FALLS, faster and faster; what opens or grows begins and ends gently.
 			const float Done = Amounts[At++];
-			const float Amount = Move.By == EBy::Gone || Move.By == EBy::Other || Move.By == EBy::Sign ? Done * Done
+			const bool bFalls = Move.By == EBy::Broken || Move.By == EBy::Gone || Move.By == EBy::Other || Move.By == EBy::Sign;
+			const float Amount = bFalls ? Done * Done
 				: Move.By == EBy::Progress ? Done : FMath::SmoothStep(0.0f, 1.0f, Done);
 			Where += Move.Moved * Amount;
 			Turn = FQuat::Slerp(FQuat::Identity, Move.Turned, Amount) * Turn;

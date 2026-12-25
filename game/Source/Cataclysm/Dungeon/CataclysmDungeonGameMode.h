@@ -6489,6 +6489,9 @@ private:
 	{
 		TWeakObjectPtr<class ACataclysmGroundZone> Zone;
 
+		/** What is seen of it: told when it is this one that takes hold. */
+		TWeakObjectPtr<class UCataclysmGraspingArms> Arms;
+
 		/** World time before which this one will not grab. Negative is ready. */
 		float MayGrabAgainAtSeconds = -1.0f;
 	};
