@@ -273,6 +273,15 @@ namespace CataclysmWarSignFile
 	const FVector FirstPlateHangs(14.82, 6.60, 41.0);
 	constexpr double OnePlateTimes = 2.0;
 
+	/** ON THE STARVED HOUND AND THE LONG ONE it hung 9 cm over the skin at the nearest and lies so much lower there: their backs fall off beside the spine. */
+	double OnePlateLowerCm(const FBody& Body)
+	{
+		const USkeletalMeshComponent* const Skin = Cast<USkeletalMeshComponent>(Body.On);
+		const USkeletalMesh* const Model = Skin ? Skin->GetSkeletalMeshAsset() : nullptr;
+		const FName Name = Model ? Model->GetFName() : NAME_None;
+		return Name == FName(TEXT("SK_Hound_Starved")) || Name == FName(TEXT("SK_Hound_Long")) ? 5.0 : 0.0;
+	}
+
 	const FFiles& PlatesOf(const AActor& Of)
 	{
 		if (Of.IsA<ACataclysmWarCreatureCharacter>() || Of.IsA<ACataclysmWarlordCharacter>())
@@ -334,7 +343,7 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		FTransform Stands = Standing(Middle - Spine * (UnderTheShouldersCm * ChestTimes), Spine, Front, ChestTimes);
 		const FVector Hangs = Stands.TransformPosition(FirstPlateHangs);
 		Stands.SetScale3D(FVector(ChestTimes * OnePlateTimes));
-		Stands.AddToTranslation(Hangs - Stands.TransformPosition(FirstPlateHangs));
+		Stands.AddToTranslation(Hangs - Stands.TransformPosition(FirstPlateHangs) - Front * (OnePlateLowerCm(Body) * ChestTimes));
 		Put(PlatesOf(On), Stands, Body.Hold(EBone::Chest), 1.0, OverTheFloor(Stands), 0.0);
 		break;
 	}
