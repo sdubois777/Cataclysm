@@ -57,7 +57,7 @@ KINDS = {
     "Void": Kind((0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4, 5.07, 5.2, 5.8, 6.8, 7.1, 7.47,
                   8.1, 8.5, 9.4, 9.7, 9.8, 10.0, 10.5, 10.87, 11.0),
                  {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8,
-                  "mouth": 7.1, "eye": 7.1, "hands": 9.4, "hold": 9.4, "ring": 9.4, "swallowed": 9.8, "whole_body": 11.0}),
+                  "mouth": 7.1, "eye": 7.1, "hands": 9.4, "hold": 9.4, "swims": 9.4, "eaten": 9.8, "whole_body": 11.0}),
     # An arm at 0.2, one held and one slowed at 2.4, ropes at 5.2, glass at 6.6, a tear at 8.8, the slime at 10.2, a hole at 11.6, a mouth and an eye at 13.4.
     "VoidNear": Kind((0.27, 0.4, 1.2, 2.53, 2.8, 3.6, 5.27, 5.33, 5.8, 6.67, 6.8, 7.4, 8.87, 9.0, 9.2, 10.27, 10.4, 10.53, 11.67, 11.8, 12.4,
                       13.5, 13.8, 14.2),

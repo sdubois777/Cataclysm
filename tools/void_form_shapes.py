@@ -270,7 +270,7 @@ def corner_key(name: str, number: int, face, place):
     """What the editor keeps one corner for. ONE FOR ONE PLACE, or a seam shows where the picture's edges meet; one for each face where the edge
     between two is sharp: broken glass, teeth and pieces of the floor. The drops all lie at one place and stay apart."""
     first = face[0][1][0]
-    if name == "SM_Void_Shards" or name == "SM_Void_Arm" and (4 <= first < 6 or first >= 10):
+    if name in ("SM_Void_Shards", "SM_Void_Break") or name == "SM_Void_Arm" and (4 <= first < 6 or first >= 10):
         return place, number
     return place, int(first) if name == "SM_Void_Threads" else -1
 

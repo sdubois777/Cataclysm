@@ -258,7 +258,7 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAreaTest, "Cataclysm.VoidLooks.What
 	};
 	const TPair<const TCHAR*, EMoment> Rings[] = {{TEXT("Void_Whip_Ultimate"), EMoment::Way}, {TEXT("Void_Whip_Special"), EMoment::Arrive},
 												  {TEXT("Void_AnyStrike"), EMoment::HalfRound}, {TEXT("Void_AnyStrike"), EMoment::AllRound},
-												  {TEXT("Void_All_Aura"), EMoment::While}, {TEXT("Void_Whip_Special"), EMoment::HoldsAPlace}};
+												  {TEXT("Void_Whip_Special"), EMoment::HoldsAPlace}};
 	for (const TPair<const TCHAR*, EMoment>& Ring : Rings)
 	{
 		const FCataclysmVoidLook* Row = RowOf(Ring.Key, Ring.Value);
@@ -501,7 +501,7 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksSlimeTest, "Cataclysm.VoidLooks.Bla
 	return true;
 }
 
-CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAuraTest, "Cataclysm.VoidLooks.FeedingDarksRingDoesNotTurnAndWhatItSwallowsIsGone")
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksSwallowsTest, "Cataclysm.VoidLooks.WhatAMouthSwallowsIsGoneAndOneThatLivesIsNot")
 {
 	using namespace CataclysmVoidLooksTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -515,41 +515,21 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAuraTest, "Cataclysm.VoidLooks.Feed
 	{
 		return false;
 	}
-	const FName Aura(TEXT("Void_All_Aura"));
+	const FName Swallows(TEXT("Void_Fist_Support"));
 	const FCataclysmOtherLook& Look = FCataclysmVoidLooks::Look;
 	FCataclysmVisualPlace Place;
-	Place.At = Place.Toward = Stood;
-	Place.RadiusCm = 1000.0f;
-	Place.Body = User;
-	AActor* Ring = Look.Begin(*User, Aura, EMoment::While, TEXT("Void"), Place, User->GetRootComponent());
-	if (!TestNotNull(TEXT("the ring is shown"), Ring))
-	{
-		return false;
-	}
-	TestTrue(TEXT("its middle is in the user"), Ring->GetActorLocation().Equals(Stood, 0.5));
-	const FVector Went(300.0, 200.0, 96.0);
-	User->SetActorLocationAndRotation(Went, FRotator(0.0, 90.0, 0.0));
-	TestTrue(TEXT("IT GOES ALONG"), Ring->GetActorLocation().Equals(Went, 0.5));
-	TestTrue(TEXT("AND DOES NOT TURN"), Ring->GetActorRotation().Equals(FRotator::ZeroRotator, 0.1));
-
 	Its->AddLooseGameplayTag(UCataclysmSkillEffects::DeadTag());
 	for (ACataclysmImpCharacter* Enemy : {Dead, Lives})
 	{
 		Place.At = Enemy->GetActorLocation();
-		Place.Toward = Went;
+		Place.Toward = Stood;
 		Place.Body = Enemy;
-		Look.Play(*User, Aura, EMoment::Eaten, TEXT("Void"), Place);
+		Look.Play(*User, Swallows, EMoment::Eaten, TEXT("Void"), Place);
 	}
 	TestFalse(TEXT("CONTROL: it is seen until the teeth meet"), Dead->IsHidden());
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestTrue(TEXT("WHAT IS SWALLOWED IS GONE"), Dead->IsHidden());
-	TestFalse(TEXT("and one that lives, as a Boss that is bitten does, is not"), Lives->IsHidden());
-
-	const TArray<TWeakObjectPtr<UObject>> Lasting = {Ring};
-	TestTrue(TEXT("CONTROL: the ring is still seen"), FCataclysmSkillVisuals::IsAnySeen(Lasting));
-	FCataclysmSkillVisuals::Resize(Lasting, 1.5f);
-	CataclysmTestWorld::RunClock(World, 1.5f);
-	TestFalse(TEXT("WHEN THE AURA'S REACH CHANGES the ring goes, for the aura to begin it as large as it is then"), FCataclysmSkillVisuals::IsAnySeen(Lasting));
+	TestFalse(TEXT("and one that lives is not"), Lives->IsHidden());
 	return true;
 }
 

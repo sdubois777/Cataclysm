@@ -96,6 +96,21 @@ namespace CataclysmVoidFilm
 				 FAct{3.2f, ESlot::BasicAttack}, FAct{5.3f, ESlot::Aura, FAt(0.0, 100.0)}});
 		}
 
+		/** WHAT FEEDING DARK IS SEEN AS, in under eight seconds: standing, running a curve, one kill, then five in one blow of Crack Together. For the Whip. */
+		void AddAuraSwims()
+		{
+			Add(TEXT("feeding_dark_swims"), 8.2f, FAt(-300.0, -500.0), FAt(100.0, 100.0),
+				{Weak(200.0, 60.0, -90.0f, 1.0f), Dark(60.0, 160.0, -90.0f), FStand{FAt(170.0, 230.0), -90.0f}, FStand{FAt(10.0, 340.0), -90.0f},
+				 Dark(130.0, 390.0, -90.0f), FStand{FAt(250.0, 420.0), -90.0f}},
+				{FAct{0.05f, ESlot::Aura, FAt(-300.0, 0.0)}, FAct{2.4f, ESlot::None, FAt(4000.0, -500.0), 0.6f}, FAct{3.0f, ESlot::None, FAt(4000.0, 3560.0), 0.6f},
+				 FAct{3.6f, ESlot::None, FAt(110.0, 4000.0), 0.7f}, FAct{4.7f, ESlot::BasicAttack}, FAct{6.2f, ESlot::Heavy, FAt(110.0, 390.0)}});
+			// NOT BEFORE, or the blow that kills the first would take some of them with it.
+			for (int32 Index = 1; Index < 6; ++Index)
+			{
+				All.Last().Happens.Add({5.6f, FHappens::EKind::Weakened, Index});
+			}
+		}
+
 		/** And with each of its two skill enchantments: a first bite at half health, and a Support skill that lasts longer for each death. */
 		void AddAuraWorn()
 		{
@@ -229,6 +244,10 @@ namespace CataclysmVoidFilm
 		}
 		Scenes.AddDevices();
 		Scenes.AddAura();
+		if (Weapon == TEXT("Whip"))
+		{
+			Scenes.AddAuraSwims();
+		}
 		Scenes.AddAuraWorn();
 		Scenes.AddWalking();
 		return MoveTemp(Scenes.All);

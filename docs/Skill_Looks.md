@@ -931,8 +931,8 @@ phantom blade, and bone splinters and dust as far as it strikes for whatever exp
 **The Void's own:** a hit that strikes again shows a small splash of black slime; a phantom blade opens a small slanting tear in the enemy, which shuts
 again in half a second; an explosion is a burst of slime as wide as it strikes.
 
-**And round a gadget that holds a Void skill:** a wet black line in the floor where it ends, with a thin violet edge and small bubbles. No mouths, which are
-the ring of Feeding Dark.
+**And round a gadget that holds a Void skill:** a wet black line in the floor where it ends, with a thin violet edge and small bubbles. No mouths, which
+belong to what eats. A gadget that holds Feeding Dark has the body under the floor instead, 3 meters long.
 
 ## What grows, and what stays in an enemy
 
@@ -1414,7 +1414,7 @@ For every weapon.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
-| **Feeding Dark** | A ring of small, closed mouths in the floor, quiet and dark. When an enemy dies, the nearest mouth opens and swallows it; a violet light runs under the floor to you. | One hand down toward the floor; you keep walking. |
+| **Feeding Dark** | Something huge swims under the floor and follows you: one long dark body under the stone, 5.5 meters, seen as through dirty ice, with pale eyes that open and shut and long arms that trail behind it. It goes its own way round you and sometimes passes right beneath your feet. When an enemy dies, the floor breaks open under it, two black jaws full of teeth come up, shut over it and take it down; a lump runs under the floor to you, and a dull violet light climbs your legs. At most three pairs of jaws at once; whoever else dies with them sinks into the dark. At a living Boss the jaws snap once beside its foot. | One hand down toward the floor; you keep walking. |
 
 ### What the Void's skill enchantments change
 
@@ -1526,5 +1526,5 @@ and without blood, which shows which enemy is maddened; small eyes show that Fal
 
 | Enchantment | What you see that is different |
 |---|---|
-| ● Feeding Dark: pays at half health | At half health the nearest mouth takes a first bite, and the violet light already runs to you. |
-| Feeding Dark: a longer Support skill | At each death the light does not end at your feet. It climbs into your weapon. |
+| ● Feeding Dark: pays at half health | At half health the jaws snap once at the enemy's legs, and a smaller lump already runs to you. |
+| Feeding Dark: a longer Support skill | At each death the lump does not end at your feet. It goes on into your weapon. |

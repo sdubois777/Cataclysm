@@ -225,6 +225,8 @@ enum class ECataclysmVisualMoment : uint8
 	ReachesOut,
 	/** At the hole a trap's pot leaves as it hops over to the enemy it strikes round, facing that one. How full: 1 when there is one, 0 when it goes straight up. */
 	HopsOut,
+	/** On the user, as what its aura ate where an enemy died has run under the floor to it (Feeding Dark). */
+	Fed,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

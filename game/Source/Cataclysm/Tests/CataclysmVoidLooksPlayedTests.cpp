@@ -362,12 +362,13 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedShadowTest, "Cataclysm.VoidLooks.
 CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedRingTest, "Cataclysm.VoidLooks.AnAurasRingIsNeverGoneLongerThanOneBeatHoweverOftenItsReachChanges")
 {
 	using namespace CataclysmVoidLooksPlayedTest;
+	// FEEDING DARK HAS NO RING: `CataclysmFeedingDarkLookTests.cpp`.
 	struct FCase
 	{
 		const TCHAR* Weapon;
 		const TCHAR* Aura;
 	};
-	for (const FCase& Case : {FCase{TEXT("Fist"), TEXT("Void_All_Aura")}, FCase{TEXT("Whip"), TEXT("Void_Whip_Support")}})
+	for (const FCase& Case : {FCase{TEXT("Whip"), TEXT("Void_Whip_Support")}})
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
