@@ -7,15 +7,19 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemGlobals.h"
+#include "Algo/AnyOf.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmIslandGround.h"
@@ -43,16 +47,18 @@
 #endif
 
 /**
- * `Cataclysm.IslandFilm <folder> <floor seed>` and `Cataclysm.IslandCost <folder> <floor seed>`: DEVELOPMENT ONLY. Both open
- * Demonic's lava islands on the first floor of that seed and quit the game when they are done.
+ * `Cataclysm.IslandFilm <folder> <floor seed> <x> <y>` and `Cataclysm.IslandCost <folder> <floor seed>`: DEVELOPMENT ONLY. Both
+ * open Demonic's lava islands of that seed, the film its last floor and the cost its first, and quit the game when they are done.
  *
- * THE FILM saves 30 pictures for each second of the game: the player runs from the old road over an iron road to the yard,
- * fights there and goes on toward the stairs, seen by the game's own camera. STAGED IN TWO WAYS: the way is cleared of creatures so
- * that the run is not stopped, and a creature in the fight dies of the second blow that reaches it, whatever a blow is worth on this
- * floor. NONE DIES WITHOUT ONE: what burns on takes much less at once than the blow before it and is not counted.
+ * THE FILM saves 30 pictures for each second of the game: the player runs from the cell <x> <y> to the yard, fights
+ * there and goes on past the furnace to the shore with the fallen statue, seen by the game's own camera. STAGED IN THREE WAYS. The way
+ * is cleared of creatures and those of the fight are put at the yard. A small creature dies of the first blow that reaches it and a
+ * large one of the second, whatever a blow is worth on this floor. And a creature waits while two warnings lie on the ground.
+ * NONE DIES WITHOUT A BLOW: what burns on takes much less at once than the blow before it and is not counted.
  *
  * THE COST says what the graphics card spends on a frame with everything drawn, without the ground, the shores, the roads and
- * the lava, without the large things, without the smoke, and with the ground and the lava in the engine's plain grey, which says what their own look costs. The player stands still at the yard and then on the old road, with creatures without
+ * the lava, without the large things, without the smoke, and with the ground and the lava in the engine's plain grey, which says
+ * what their own look costs. The player stands still at the yard and then on the old road, with creatures without
  * a brain. The five take turns, so that a change in the machine's load falls on all of them. WHERE THE GROUND IS HIDDEN the
  * picture behind it is empty, so the difference is all of what it costs and not what it costs beside another floor.
  *
@@ -65,19 +71,28 @@ namespace CataclysmIslandFilm
 	constexpr int32 GameFramesASecond = 60;
 	constexpr int32 GameFramesAPicture = 2;
 	constexpr int32 FramesToSettle = 120;
-	constexpr int32 FightFrames = 8 * GameFramesASecond;
-	constexpr int32 FramesOnward = 7 * GameFramesASecond;
-	/** A creature dies of this many blows. A blow takes at least this share of what the first one took. */
-	constexpr int32 BlowsADeath = 2;
+	/** The fight ends when the last of them is dead, and after this long at the latest. */
+	constexpr int32 MostFightFrames = 10 * GameFramesASecond;
+	constexpr int32 MostFramesOnward = 16 * GameFramesASecond;
+	constexpr int32 FramesBeforeTheStatue = 5 * GameFramesASecond / 2;
+	/** A small creature dies of one blow and a large one of this many. A blow takes at least this share of what the first one took. */
+	constexpr int32 BlowsOfALargeOne = 2;
 	constexpr float LeastOfABlow = 0.5f;
 	constexpr int32 FramesASwing = 30;
-	/** Cells of the way from the old road to the yard. At a second a cell. */
-	constexpr int32 MostCellsToTheYard = 13;
-	constexpr int32 InTheFight = 12;
+	/** Cells of the way to the yard. At a second a cell. */
+	constexpr int32 MostCellsToTheYard = 16;
+	/** Who fights: of each kind so many. THE LARGE ONES FIRST, for they stand farthest from the camera, or they would hide the player. */
+	struct FKind
+	{
+		const TCHAR* Named;
+		int32 Many;
+		bool bLarge;
+	};
+	const FKind WhoFights[] = {{TEXT("AbyssalWarden"), 1, true}, {TEXT("Brute"), 1, true}, {TEXT("Succubus"), 1, true}, {TEXT("Hellhound"), 2, false}, {TEXT("Imp"), 5, false}};
+	/** No more warnings than this lie on the ground at a time: while they do, a creature that gives none waits. */
+	constexpr int32 MostWarnings = 2;
 	/** A creature is taken off the way when it is nearer than this. */
-	constexpr double OffTheWayCm = 1100.0;
-	/** What fights at the yard stands within this of it. */
-	constexpr double AtTheYardCm = 1400.0;
+	constexpr double OffTheWayCm = 1900.0;
 	constexpr double ReachCm = 230.0;
 	/** The fight begins where a creature that has come to meet the player is as near as this, wherever that is. */
 	constexpr double MetCm = 450.0;
@@ -96,12 +111,19 @@ namespace CataclysmIslandFilm
 		TWeakObjectPtr<UWorld> World;
 		FString Folder;
 		int32 Seed = 0;
+		FIntPoint Start = FIntPoint::ZeroValue;
 		bool bCost = false;
 		double Began = 0.0;
 		bool bOpened = false;
 		bool bStaged = false;
 		int32 Frame = 0;
 		int32 FightBegan = INDEX_NONE;
+		int32 FightEnded = INDEX_NONE;
+		int32 Arrived = INDEX_NONE;
+		/** What the log says of the fight: the most warnings at a time, how long a large creature stood between the camera and the player, the largest blow. */
+		int32 MostWarningsSeen = 0;
+		int32 FramesHidden = 0;
+		float LargestBlow = 0.0f;
 		int32 Pictures = 0;
 		TArray<FVector> Way;
 		TArray<FVector> Onward;
@@ -195,21 +217,29 @@ namespace CataclysmIslandFilm
 		return true;
 	}
 
-	/** Puts the player on the old road, the fight's creatures at the yard, and takes the others off the way. */
+	bool IsLarge(const ACataclysmEnemyCharacter& Enemy)
+	{
+		const FString Named = Enemy.GetClass()->GetName();
+		return Algo::AnyOf(WhoFights, [&Named](const FKind& Kind) { return Kind.bLarge && Named.Contains(Kind.Named); });
+	}
+
+	/** Puts the player at the start, the fight's creatures at the yard, and takes the others off the way. */
 	bool StageTheFilm(FFilm& Film, const ACataclysmDungeonFloor& Floor, ACataclysmPlayerCharacter& Player)
 	{
 		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		const FIntPoint Yard = YardOf(Plan);
-		const TArray<FIntPoint> Cells = WalkBetween(Plan, OldRoadOf(Plan), Yard);
-		const TArray<FIntPoint> After = WalkBetween(Plan, Yard, Plan.Exit);
-		int32 Iron = 0;
+		const FIntPoint Statue = FCataclysmIslandMaker::StatueShoreOf(Plan);
+		const TArray<FIntPoint> Cells = Plan.IsFloor(Film.Start) ? WalkBetween(Plan, Film.Start, Yard) : TArray<FIntPoint>();
+		const TArray<FIntPoint> After = Statue.X >= 0 ? WalkBetween(Plan, Yard, Statue) : TArray<FIntPoint>();
+		if (Cells.Num() < 4 || After.Num() < 2 || Cells.Num() > MostCellsToTheYard + 1)
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("ISLAND FILM: seed %d has no such run: %d cells to the yard, %d on to the statue"), Film.Seed, Cells.Num(),
+				   After.Num());
+			return false;
+		}
 		for (const FIntPoint& Cell : Cells)
 		{
 			Film.Way.Add(Floor.WorldOfCell(Cell));
-			for (const FCataclysmIslandRoad& Road : Plan.Islands.Roads)
-			{
-				Iron += Road.bIron && Road.Cells.Contains(Cell) ? 1 : 0;
-			}
 		}
 		// FROM THE BEGINNING, for the fight may end before the yard: the way on is taken up at its nearest place.
 		Film.Onward = Film.Way;
@@ -217,11 +247,9 @@ namespace CataclysmIslandFilm
 		{
 			Film.Onward.Add(Floor.WorldOfCell(Cell));
 		}
-		if (Cells.Num() < 2 || After.Num() < 2 || Cells.Num() > MostCellsToTheYard + 1 || Iron == 0)
-		{
-			UE_LOG(LogCataclysm, Error, TEXT("ISLAND FILM: seed %d has no such run: %d cells to the yard, %d on an iron road"), Film.Seed, Cells.Num(), Iron);
-			return false;
-		}
+		// AND TO THE EDGE, where one walks up to look at the statue.
+		constexpr double TowardTheEdgeCm = 110.0;
+		Film.Onward.Last().X += TowardTheEdgeCm;
 		Player.TeleportTo(FVector(Film.Way[0].X, Film.Way[0].Y, Player.GetActorLocation().Z), (Film.Way[1] - Film.Way[0]).Rotation());
 
 		const FVector Middle = Film.Way.Last();
@@ -230,11 +258,14 @@ namespace CataclysmIslandFilm
 		{
 			All.Add(*Enemy);
 		}
+		// COMMON ONES FIRST: a rarer one brings effects of its own into the picture.
 		All.Sort([&Middle](const ACataclysmEnemyCharacter& A, const ACataclysmEnemyCharacter& B)
 		{
-			return FVector::DistSquared2D(A.GetActorLocation(), Middle) < FVector::DistSquared2D(B.GetActorLocation(), Middle);
+			return A.RarityStep != B.RarityStep
+				? A.RarityStep < B.RarityStep
+				: FVector::DistSquared2D(A.GetActorLocation(), Middle) < FVector::DistSquared2D(B.GetActorLocation(), Middle);
 		});
-		// WHERE THOSE STAND WHO COME FROM FARTHER OFF: open cells two or three steps from the yard, the camera's side last.
+		// WHERE THEY STAND: open cells two or three steps from the yard, the camera's side last, and none where the player comes from.
 		TArray<FIntPoint> Room;
 		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 		{
@@ -247,42 +278,74 @@ namespace CataclysmIslandFilm
 			}
 		}
 		Room.StableSort([](const FIntPoint& A, const FIntPoint& B) { return A.X > B.X; });
-		int32 Moved = 0;
+		int32 Placed = 0;
+		FString Named;
+		for (const FKind& Kind : WhoFights)
+		{
+			int32 Found = 0;
+			for (ACataclysmEnemyCharacter* Enemy : All)
+			{
+				if (Found >= Kind.Many || Placed >= Room.Num())
+				{
+					break;
+				}
+				if (Enemy->IsBoss() || !Enemy->GetClass()->GetName().Contains(Kind.Named))
+				{
+					continue;
+				}
+				// EVERY THIRD PLACE, so that they do not stand in one row.
+				const FVector To = Floor.WorldOfCell(Room[(Placed * 3 + Placed * 3 / Room.Num()) % Room.Num()]);
+				Enemy->SetActorLocation(FVector(To.X, To.Y, Enemy->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+				FCataclysmSaveApply::MaximumsInto(*Enemy, Unkillable, 0.0f);
+				FCataclysmSaveApply::VitalsInto(*Enemy, Unkillable, 0.0f, 0.0f);
+				Film.Fighting.Add(Enemy);
+				++Placed;
+				++Found;
+			}
+			Named += FString::Printf(TEXT(" %s %d of %d"), Kind.Named, Found, Kind.Many);
+		}
 		int32 Taken = 0;
 		for (ACataclysmEnemyCharacter* Enemy : All)
 		{
 			const FVector At = Enemy->GetActorLocation();
-			if (Film.Fighting.Num() < InTheFight && (FVector::Dist2D(At, Middle) < AtTheYardCm || Moved < Room.Num()))
-			{
-				if (FVector::Dist2D(At, Middle) >= AtTheYardCm)
-				{
-					const FVector To = Floor.WorldOfCell(Room[Moved++]);
-					Enemy->SetActorLocation(FVector(To.X, To.Y, At.Z), false, nullptr, ETeleportType::TeleportPhysics);
-				}
-				FCataclysmSaveApply::MaximumsInto(*Enemy, Unkillable, 0.0f);
-				FCataclysmSaveApply::VitalsInto(*Enemy, Unkillable, 0.0f, 0.0f);
-				Film.Fighting.Add(Enemy);
-				continue;
-			}
-			double Nearest = FVector::Dist2D(At, Middle);
-			for (const TArray<FVector>* Path : {&Film.Way, &Film.Onward})
-			{
-				for (const FVector& Step : *Path)
-				{
-					Nearest = FMath::Min(Nearest, FVector::Dist2D(At, Step));
-				}
-			}
-			if (Nearest < OffTheWayCm)
+			const bool bNear = Film.Onward.ContainsByPredicate([&At](const FVector& Step) { return FVector::Dist2D(At, Step) < OffTheWayCm; });
+			if (bNear && !Film.Fighting.Contains(Enemy))
 			{
 				Enemy->Destroy();
 				++Taken;
 			}
 		}
-		UE_LOG(LogCataclysm, Display,
-			   TEXT("ISLAND FILM: seed %d, %d cells to the yard, %d of them on iron, %d cells on to the stairs; %d creatures in the fight, "
-					"%d of them moved there, %d taken off the way"),
-			   Film.Seed, Cells.Num(), Iron, After.Num(), Film.Fighting.Num(), Moved, Taken);
+		UE_LOG(LogCataclysm, Display, TEXT("ISLAND FILM: seed %d, %d cells to the yard, %d on to the statue; in the fight:%s; %d taken off the way"),
+			   Film.Seed, Cells.Num(), After.Num(), *Named, Taken);
 		return true;
+	}
+
+	/** Holds back who gives no warning while enough lie on the ground, and notes what the log says of the fight. */
+	void KeepTheFightReadable(FFilm& Film, const ACataclysmPlayerCharacter& Player)
+	{
+		int32 Warnings = 0;
+		for (TActorIterator<ACataclysmTelegraphMarker> Marker(Player.GetWorld()); Marker; ++Marker)
+		{
+			Warnings += Marker->IsHidden() ? 0 : 1;
+		}
+		Film.MostWarningsSeen = FMath::Max(Film.MostWarningsSeen, Warnings);
+		bool bHidden = false;
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Held : Film.Fighting)
+		{
+			ACataclysmEnemyCharacter* const Enemy = Held.Get();
+			if (!Enemy || UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				continue;
+			}
+			if (ACataclysmEnemyController* const Brain = Cast<ACataclysmEnemyController>(Enemy->GetController()))
+			{
+				Brain->SetActorTickEnabled(Warnings < MostWarnings || Brain->WindingUpAbility != INDEX_NONE);
+			}
+			// BETWEEN THE CAMERA AND THE PLAYER, as the camera looks along +X.
+			const FVector Off = Enemy->GetActorLocation() - Player.GetActorLocation();
+			bHidden = bHidden || (IsLarge(*Enemy) && Off.X < -20.0 && Off.X > -260.0 && FMath::Abs(Off.Y) < 110.0);
+		}
+		Film.FramesHidden += bHidden ? 1 : 0;
 	}
 
 	/** Walks along a line of places. Answers whether its end is reached. */
@@ -319,8 +382,9 @@ namespace CataclysmIslandFilm
 			if (Taken > 0.0f && Taken >= Told.Y * LeastOfABlow)
 			{
 				Told.Y = FMath::Max(Told.Y, Taken);
+				Film.LargestBlow = FMath::Max(Film.LargestBlow, Taken);
 				Told.Z += 1.0f;
-				if (Told.Z >= BlowsADeath)
+				if (Told.Z >= (IsLarge(*Enemy) ? BlowsOfALargeOne : 1))
 				{
 					++Film.Killed;
 					Enemy->HandleDeath();
@@ -435,17 +499,21 @@ namespace CataclysmIslandFilm
 		}
 		LetTheStruckDie(Film);
 		const int32 Since = Film.Frame - Film.FightBegan;
-		if (Since < FightFrames)
+		if (Film.FightEnded == INDEX_NONE)
 		{
+			KeepTheFightReadable(Film, Player);
 			FightAtTheYard(Film, Player, Controller, *Abilities);
-			return true;
-		}
-		if (Since == FightFrames)
-		{
+			if (!Film.Fighting.IsEmpty() && Since < MostFightFrames)
+			{
+				return true;
+			}
+			Film.FightEnded = Film.Frame;
 			EndAllSkills(Film, *Abilities);
 			Controller.ForgetCursorForTest();
-			UE_LOG(LogCataclysm, Display, TEXT("ISLAND FILM: goes on at %.1f s, %d creatures dead of blows, %d left"),
-				   static_cast<float>(Seen) / GameFramesASecond, Film.Killed, Film.Fighting.Num());
+			UE_LOG(LogCataclysm, Display,
+				   TEXT("ISLAND FILM: goes on at %.1f s, %d creatures dead of blows, %d left; at most %d warnings at a time, %d frames with a large one before "
+						"the player, the largest blow took %.0f"),
+				   static_cast<float>(Seen) / GameFramesASecond, Film.Killed, Film.Fighting.Num(), Film.MostWarningsSeen, Film.FramesHidden, Film.LargestBlow);
 			// FROM WHERE THE FIGHT ENDED, not from where it began.
 			Film.Next = 0;
 			for (int32 Each = 0; Each < Film.Onward.Num(); ++Each)
@@ -457,8 +525,15 @@ namespace CataclysmIslandFilm
 				}
 			}
 		}
-		WalkAlong(Film, Film.Onward, Player);
-		return Since < FightFrames + FramesOnward;
+		if (WalkAlong(Film, Film.Onward, Player) && Film.Arrived == INDEX_NONE)
+		{
+			Film.Arrived = Film.Frame;
+			UE_LOG(LogCataclysm, Display, TEXT("ISLAND FILM: before the statue at %.1f s"), static_cast<float>(Seen) / GameFramesASecond);
+		}
+		const bool bTooLong = Film.Arrived == INDEX_NONE && Film.Frame - Film.FightEnded > MostFramesOnward;
+		UE_CLOG(bTooLong, LogCataclysm, Error, TEXT("ISLAND FILM: the player is stuck before place %d of %d on the way to the statue"), Film.Next,
+				Film.Onward.Num());
+		return !bTooLong && (Film.Arrived == INDEX_NONE || Film.Frame - Film.Arrived < FramesBeforeTheStatue);
 	}
 
 	/** Shows everything, or hides one part of what the place draws, or takes the ground's own look away. */
@@ -583,6 +658,13 @@ namespace CataclysmIslandFilm
 		if (!Film.bStaged)
 		{
 			Film.bStaged = true;
+			// THE LAST FLOOR, where the statue lies. The same actor is that floor once the game mode has gone there.
+			ACataclysmDungeonGameMode* const Mode = Film.bCost ? nullptr : ACataclysmDungeonGameMode::InWorld(World);
+			if (!Film.bCost && (!Mode || !Mode->GoToFloor(Mode->EmpireDungeonFloors(), Player)))
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("ISLAND FILM: no last floor was built"));
+				return false;
+			}
 			if (!Film.bCost && (!ArmThePlayer(*Player) || !StageTheFilm(Film, *Floor, *Player)))
 			{
 				return false;
@@ -595,9 +677,9 @@ namespace CataclysmIslandFilm
 
 	void Begin(bool bCost, const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 	{
-		if (!World || Args.Num() != 2 || !Args[1].IsNumeric())
+		if (!World || Args.Num() != (bCost ? 2 : 4) || !Args[1].IsNumeric())
 		{
-			Ar.Log(TEXT("Cataclysm.IslandFilm|IslandCost <folder> <floor seed>. Nothing was started."));
+			Ar.Log(TEXT("Cataclysm.IslandFilm <folder> <floor seed> <x> <y of the cell it begins at>, Cataclysm.IslandCost <folder> <floor seed>. Nothing was started."));
 			return;
 		}
 		const TSharedRef<FFilm> Film = MakeShared<FFilm>();
@@ -605,6 +687,7 @@ namespace CataclysmIslandFilm
 		Film->Folder = Args[0];
 		Film->Seed = FCString::Atoi(*Args[1]);
 		Film->bCost = bCost;
+		Film->Start = bCost ? FIntPoint::ZeroValue : FIntPoint(FCString::Atoi(*Args[2]), FCString::Atoi(*Args[3]));
 		Film->Began = FPlatformTime::Seconds();
 		// THE FLOOR'S OWN SEED, so that the floor is the one drawn outside the engine.
 		SetControl(TEXT("Cataclysm.DungeonSeed"), Args[1]);
@@ -634,7 +717,7 @@ namespace CataclysmIslandFilm
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmIslandFilmCommand(
 	TEXT("Cataclysm.IslandFilm"),
-	TEXT("DEVELOPMENT ONLY. Film a run and a fight on Demonic's lava islands and quit the game: Cataclysm.IslandFilm <folder> <floor seed>. "
+	TEXT("DEVELOPMENT ONLY. Film a run and a fight on Demonic's lava islands and quit the game: Cataclysm.IslandFilm <folder> <floor seed> <x> <y>. "
 		 "IT THROWS AWAY THE RUN IN PROGRESS."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar) { CataclysmIslandFilm::Begin(false, Args, World, Ar); }));
