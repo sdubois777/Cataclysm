@@ -1656,7 +1656,9 @@ namespace
 			Shell.bCannotCriticallyStrike = true;
 			// AND NAMED, so the hit log does not call it "attack". Ruled by the coordinating session on 2026-12-05.
 			Shell.BlowName = FName(TEXT("Artillery Barrage shell"));
-			for (const FVector& Where : Caller->ArtilleryShellsAt)
+			// A COPY: a caller killed by what a blow gives back calls its barrage off, which empties the list.
+			const TArray<FVector> LandAt = Caller->ArtilleryShellsAt;
+			for (const FVector& Where : LandAt)
 			{
 				for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
 						 LandWorld, Caller, Where, UCataclysmEnemyModifiers::ArtilleryBarrageShellRadiusCm))
