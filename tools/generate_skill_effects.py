@@ -545,9 +545,11 @@ SETTLE = {
 }
 #: THE GRATE OVER THE DUNGEON'S STAIRS HAS FALLEN (`ACataclysmDungeonStairs`): dust comes up out of the opening, 90 cm from its middle, and rolls over the rim.
 GRATE_DUST = {
-    "Dust": {"material": "MI_FX_Dust", "burst": 24, "life": (0.9, 1.6), "wide": (70, 120), "tall": (60, 105), "at": f"{OUT} * rand(75.0) + float3(0.0, 0.0, -15.0 + rand(25.0))",
-             "speed": f"{OUT} * (15.0 + rand(60.0)) + float3(0.0, 0.0, 35.0 + rand(50.0))", "drag": 1.5, "tilt": 180, "colour": DUST_COLOUR,
-             "alpha": "0.65 * min(1.0, {age} * 9.0) * (1.0 - {age})", "grow": f"0.45 + 0.75 * {EASE}"},
+    # SOFT AND DARK: it hangs in the shade of the opening, where light torn dust looked like white flames (2026-12-24).
+    "Dust": {"material": "MI_FX_Billow", "burst": 10, "life": (0.95, 1.2), "wide": (90, 150), "tall": (90, 150), "at": f"{OUT} * rand(60.0) + float3(0.0, 0.0, -20.0 + rand(20.0))",
+             "speed": f"{OUT} * (50.0 + rand(80.0)) + float3(0.0, 0.0, 70.0 + rand(50.0))", "drag": 2.4, "tilt": 180,
+             "colour": "lerp(float3(0.050, 0.046, 0.041), float3(0.085, 0.078, 0.069), rand(1.0))",
+             "alpha": "0.35 * min(1.0, {age} * 7.0) * (1.0 - {age})", "grow": f"0.4 + 0.65 * {EASE}"},
     "Crumbs": {"material": "MI_FX_Chunk", "burst": 26, "size": THICK, "life": (0.4, 0.75), "wide": (3, 7), "tall": (4, 9),
                "at": f"{OUT} * (30.0 + rand(55.0)) + float3(0.0, 0.0, -10.0)", "speed": f"{OUT} * (10.0 + rand(50.0)) + float3(0.0, 0.0, 110.0 + rand(120.0))",
                "falls": -700, "tilt": 180, "spin": 400, "colour": DARK_STONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
