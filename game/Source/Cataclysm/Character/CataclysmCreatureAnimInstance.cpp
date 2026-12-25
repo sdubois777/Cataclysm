@@ -8,9 +8,8 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSyncScope.h"
 #include "Animation/AnimTypes.h"
+#include "Animation/Skeleton.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 
 const FName UCataclysmCreatureAnimInstance::SlotName(TEXT("DefaultSlot"));
 const FName UCataclysmCreatureAnimInstance::HandBone(TEXT("hand_r"));
@@ -272,15 +271,6 @@ protected:
 
 	void MixWhatPlays(FPoseContext& Output)
 	{
-		// WHERE A CLIP PUTS THE WEAPON is a place and no turning, so it too needs the places out of the clip.
-		// THIS MAKES A BUILD WITH EDITOR CODE PLAY THE UNPACKED CLIP, which costs many times what the packed one of a packaged game
-		// does (`UAnimSequence::ShouldUseRawDataForPoseExtraction`): A BODY'S COST IS MEASURED WITH IT LEFT OFF, by this start word.
-		static const bool bMeasuredLikeAPackage = FParse::Param(FCommandLine::Get(), TEXT("CataclysmMeasureLikeAPackage"));
-		if ((bBonesLeaveTheirPlaces || bHandKeepsItsWeapon) && !bMeasuredLikeAPackage)
-		{
-			// EACH TIME: the engine clears this whenever it makes its list of bones anew, as at a change of detail.
-			GetRequiredBones().SetDisableRetargeting(true);
-		}
 		// NO MONTAGE IN THE SLOT: the loop alone, as the slot node passes its source through.
 		if (SlotNodeWeight <= ZERO_ANIMWEIGHT_THRESH)
 		{
@@ -453,6 +443,34 @@ private:
 		Output.Pose[Weapon] = There;
 	}
 
+	/**
+	 * Puts each bone where the clip has it, whatever the skeleton is set to take out of a clip. FROM THE PACKED CLIP, the only one that a
+	 * packaged game holds: the bone container's switch against retargeting is for debugging, asks for the unpacked clip, and stopped the
+	 * packaged game (2026-12-24). A bone that is set to take its place from the clip has it already, and so has the root.
+	 */
+	static void TakeThePlacesOutOf(const UAnimSequence& Clip, const FAnimExtractContext& Extraction, FCompactPose& Pose)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		const USkeleton* const Skeleton = Clip.GetSkeleton();
+		if (!Skeleton || Skeleton != Bones.GetSkeletonAsset())
+		{
+			return;
+		}
+		for (const FCompactPoseBoneIndex Bone : Pose.ForEachBoneIndex())
+		{
+			const FSkeletonPoseBoneIndex InSkeleton = Bones.GetSkeletonPoseIndexFromCompactPoseIndex(Bone);
+			if (InSkeleton.GetInt() >= Skeleton->GetReferenceSkeleton().GetRawBoneNum()
+				|| Skeleton->GetBoneTranslationRetargetingMode(InSkeleton.GetInt()) == EBoneTranslationRetargetingMode::Animation)
+			{
+				continue;
+			}
+			// A BONE THE CLIP DOES NOT HOLD is left as it is.
+			FTransform InClip = Pose[Bone];
+			Clip.GetBoneTransform(InClip, InSkeleton, Extraction, /*bUseRawData=*/false);
+			Pose[Bone].SetTranslation(InClip.GetTranslation());
+		}
+	}
+
 	/** The loop's pose; the reference pose with none, as a creature with no clip stands. Never additive (refused). */
 	void EvaluateLoop(FPoseContext& Output)
 	{
@@ -465,6 +483,10 @@ private:
 		const FAnimExtractContext Extraction(static_cast<double>(LoopTime), Loop->bEnableRootMotion, DeltaTimeRecord,
 											 bLoopLooping);
 		Loop->GetAnimationPose(PoseData, Extraction);
+		if (bBonesLeaveTheirPlaces)
+		{
+			TakeThePlacesOutOf(*Loop, Extraction, Output.Pose);
+		}
 		if (BlendSeconds <= 0.0f)
 		{
 			return;

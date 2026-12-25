@@ -76,9 +76,9 @@ public:
 							 float StartSeconds = 0.0f, bool bThenItsBeginning = true);
 
 	/**
-	 * From now on a clip on `Mesh` moves its bones apart where it says so. A skeleton may be set to take only the turning of its
-	 * bones out of a clip, so that one clip fits bodies of other measures; what falls to pieces needs the places too. Nothing on a
-	 * mesh without this instance.
+	 * From now on the LOOP on `Mesh` moves its bones apart where it says so. A skeleton may be set to take only the turning of its
+	 * bones out of a clip, so that one clip fits bodies of other measures; what falls to pieces needs the places too. Not for what is
+	 * played over the loop. Nothing on a mesh without this instance.
 	 */
 	static void LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh);
 
@@ -87,7 +87,8 @@ public:
 	 * hand: between two clips the hand goes round in an arc and the bone straight, and the palm left a scythe's shaft by up to 32 cm
 	 * (worked out 2026-12-23; 1.1 cm this way). So a clip keeps there not where the weapon IS but HOW IT LIES IN THE HAND, as a movement
 	 * away from the bone's place at rest, and it is put into the hand after all blending. IN A CLIP THAT DOES NOT MOVE THE BONE the
-	 * weapon lies in the hand as at rest. NOT FOR A CLIP OF THE PLAYER'S (`PM_Own_*`), which holds the place itself. Nothing on a mesh
+	 * weapon lies in the hand as at rest. THE SKELETON HAS TO TAKE THE PLACES of that bone and of those it hangs from out of a clip
+	 * (`EBoneTranslationRetargetingMode::Animation`); the player's does. NOT FOR A CLIP OF THE PLAYER'S (`PM_Own_*`), which holds the place itself. Nothing on a mesh
 	 * without this instance or without that bone.
 	 */
 	static void LetTheHandKeepItsWeapon(USkeletalMeshComponent* Mesh);
