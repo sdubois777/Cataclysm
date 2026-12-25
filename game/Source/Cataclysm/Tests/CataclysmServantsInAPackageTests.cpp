@@ -240,9 +240,10 @@ bool FCataclysmLookEndsItselfTest::RunTest(const FString&)
 		const auto EndsIt = [Look, &Ran, &bStillThere](const TSharedRef<int32>& Held)
 		{
 			const TWeakPtr<int32> Watch = Held;
+			bool& Answer = bStillThere;
 			++Ran;
 			Look->End();
-			bStillThere = Watch.IsValid();
+			Answer = Watch.IsValid();
 		};
 		if (bByWhatKeepsIt)
 		{
