@@ -38,7 +38,7 @@ THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_
 LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock", "statue": "MI_Lava_Statue"}
 STONES = {"MI_Lava_Stone": (0.14, 3.6), "MI_Lava_Wall": (0.30, 1.6), "MI_Lava_Rock": (0.22, 2.4)}
 #: The fallen statue lies in the lava: the crags' stone, and its foot is lit from below as the rocks beside it. The lava's crust is at 22 of 255.
-IN_THE_LAVA = {"MI_Lava_Statue": (0.26, 2.0)}
+IN_THE_LAVA = {"MI_Lava_Statue": (0.31, 2.0)}
 WOOD_BRIGHT = 0.35
 #: ON THE GROUND the sun gives about 72 of 255, as in the halls, so that enemies stand out.
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.29, 0.26

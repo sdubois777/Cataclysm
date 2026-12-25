@@ -102,12 +102,15 @@ def made():
     p, f = p.reshape(-1, 3).astype(float), f.reshape(-1, 3)
     print(f"LAVA statue: {seen.sum()} triangles made {len(f)}")
 
-    # EACH FACE HAS CORNERS OF ITS OWN: its normal is the field's a third of the way to its middle, so edges stay sharp and faces are not flat.
+    # EACH FACE HAS CORNERS OF ITS OWN. Faces that meet at a corner share the field's normal there, taken over a hand's breadth, so that a round part does not
+    # look cut into triangles. WHERE A FACE TURNS FAR FROM IT there is an edge: it keeps its own, and the stone's broken edges stay sharp.
     here = p[f]
     middle = here.mean(1, keepdims=True)
     flat = unit(np.cross(here[:, 1] - here[:, 0], here[:, 2] - here[:, 0]))
     inside = here + (middle - here) / 3
-    way = unit(0.55 * normals(inside) + 0.45 * flat[:, None])
+    way = unit(sum(normals(here + 7 * np.array(off)) for off in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (0, 0, 0))))
+    alike = np.clip(((way * flat[:, None]).sum(-1, keepdims=True) - 0.62) / 0.16, 0, 1)
+    way = unit(alike * way + (1 - alike) * (0.55 * normals(inside) + 0.45 * flat[:, None]))
     tint = at(s.tint, middle[:, 0] - 1.5 * flat)
 
     # HOW OPEN each corner lies: along its normal, and slanting to four sides.
