@@ -68,6 +68,7 @@ THICK = f"pow({S}, 0.4)"
 BESIDE = f"pow({S}, -0.6)"
 FIRE = "User.ElementColour.rgb"
 ASH = "User.ElementColourDark.rgb"
+SOOT = f"{ASH} * 0.3"
 #: Fast at first and slowing down, 0 to 1 over a particle's life.
 EASE = "(1.0 - pow(1.0 - {age}, 3.0))"
 
@@ -1224,10 +1225,27 @@ HOOK = {
     "Smoke": rising(torn(8, 180.0, 1.3, 0.1, 40.0, 70.0, material="MI_FX_Smoke", after=0.08, life=(0.45, 0.9), wide=(80, 130), tall=(80, 130),
                          colour=f"{ASH} * 0.9", alpha="0.45 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True), "30.0 + rand(30.0)"),
 }
-#: LIVING PYRE, made for a radius of 400 cm: flames out of the whole body, tongues that run from it to the edge of the circle, and a low rim of
-#: fire there. All of it rises with every hit taken. THE FLOOR BETWEEN STAYS SEEN, so that enemies and their warnings are.
+#: A CHARRED STRIP ROUND A CIRCLE OF 400 cm, for as long as something burns there: `T_FX_BurntRing`, and ember light in some of its cracks.
+AT_THE_RIM = f"{OUT} * 390.0 + "
+STAYS_BURNT = "min(1.0, {age} * 5.0) * min(1.0, (1.0 - {age}) * 5.0)"
+BURNT_STRIP = {
+    # THE GROUND IS BURNT AT ONCE, while what lasts begins two thirds of a second later.
+    "First": {"material": "MI_FX_BurntGround", "burst": 1, "life": (1.4, 1.4), "wide": (1000, 1000), "tall": (1000, 1000), "at": "float3(0, 0, 1)", "follows": True, "floor": True,
+              "colour": "float3(0.012, 0.010, 0.009)", "alpha": "min(1.0, {age} * 9.0) * min(1.0, (1.0 - {age}) * 5.0)", "grow": "1.0 + 0.001 * {age}", "behind": True},
+    # ONE FADES IN OVER THE OTHER, and at least one of them is whole at any moment.
+    "Burnt": {"material": "MI_FX_BurntGround", "rate": 1.6, "life": (1.4, 1.4), "wide": (1000, 1000), "tall": (1000, 1000), "at": "float3(0, 0, 1)", "follows": True, "floor": True,
+              "colour": "float3(0.012, 0.010, 0.009)", "alpha": STAYS_BURNT, "grow": "1.0 + 0.001 * {age}", "behind": True},
+    "Cracks": {"material": "MI_FX_BurntGlow", "rate": 1.6, "life": (1.4, 1.4), "wide": (1000, 1000), "tall": (1000, 1000), "at": "float3(0, 0, 1)", "follows": True, "floor": True,
+               "colour": f"{DIM_FIRE} * 1.1", "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 + 0.001 * {age}"},
+}
+#: LIVING PYRE, made for a radius of 400 cm: flames out of the whole body, tongues that run from it to the edge of the circle, and there a ring
+#: of burnt ground with dark flames up to the knee. All of it rises with every hit taken. THE FLOOR BETWEEN STAYS SEEN, so that enemies and their warnings are.
 HIGHER = f"(0.75 + 0.95 * {FULL})"
+#: THREE TIMES AS MANY FLAMES AS ON CONFLAGRATION'S RING AND NO CLOSED BAND: any 34 that follow each other by the golden angle stand at least 52 cm
+#: apart from middle to middle on it, and none lives longer than 34 take to be made.
+PYRE_BURNS = {"rate": 42, "life": (0.6, 0.8)}
 PYRE = {
+    **BURNT_STRIP,
     "Catch": {"material": "MI_FX_Flame", "burst": 26, "life": (0.35, 0.7), "wide": (50, 90), "tall": (100, 190), "at": f"{OUT} * 24.0 + " + on_the_floor("26.0 + rand(90.0)"),
               "speed": f"{OUT} * (120.0 + rand(320.0)) + float3(0, 0, 120.0 + rand(160.0))", "drag": 3.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.5))",
               "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
@@ -1237,9 +1255,11 @@ PYRE = {
     "Tongues": {"material": "MI_FX_FlameDeep", "rate": 46, "life": (0.45, 0.8), "wide": (30, 58), "tall": (80, 150), "size": THICK, "follows": True, "along": True,
                 "at": f"{OUT} * 60.0 + " + on_the_floor("24.0"), "speed": f"{OUT} * (520.0 + rand(260.0)) + float3(0, 0, 10.0 + rand(30.0))", "drag": 1.9,
                 "colour": f"{FIRE} * (0.35 + rand(0.45))", "alpha": "sin({age} * 3.14159)", "grow": f"{HIGHER} * (0.5 + 0.6 * {EASE})"},
-    "Rim": {"material": "MI_FX_Flame", "rate": 120, "life": (0.4, 0.8), "wide": (20, 46), "tall": (36, 96), "size": THICK, "follows": True,
-            "at": f"{OUT} * (372.0 + rand(26.0)) + " + on_the_floor("18.0"), "speed": "float3(0.0, 0.0, 30.0 + rand(60.0))", "drag": 0.8, "tilt": 14,
-            "colour": f"{FIRE} * (0.4 + rand(0.5))", "alpha": "sin({age} * 3.14159)", "grow": f"{HIGHER} * (0.45 + 0.7 * {EASE})"},
+    "RimFlames": PYRE_BURNS | {"material": "MI_FX_FlameDeep", "wide": (16, 26), "tall": (30, 46), "at": AT_THE_RIM + on_the_floor("15.0"), "speed": "float3(0.0, 0.0, 8.0 + rand(14.0))",
+                               "tilt": 14, "size": THICK, "follows": True, "colour": f"{DIM_FIRE} * (0.55 + rand(0.4)) + {FIRE} * 0.14", "alpha": "1.0 - {age}",
+                               "grow": f"(0.75 + 0.35 * {FULL}) * (0.45 + 0.7 * {EASE})"},
+    "RimTips": PYRE_BURNS | {"material": "MI_FX_Smoke", "wide": (15, 25), "tall": (20, 34), "at": AT_THE_RIM + on_the_floor("32.0"), "speed": "float3(4.0, 2.0, 34.0 + rand(24.0))",
+                             "tilt": 180, "drag": 0.6, "size": THICK, "follows": True, "colour": SOOT, "alpha": "0.6 * sin({age} * 3.14159)", "grow": f"0.5 + 0.9 * {EASE}"},
     "Embers": {"material": "MI_FX_Ember", "rate": 60, "life": (0.6, 1.4), "wide": (4, 8), "tall": (12, 28), "size": THICK, "follows": True, "along": True,
                "at": f"{OUT} * (30.0 + 350.0 * rand(1.0)) + " + on_the_floor("20.0"), "speed": f"{OUT} * rand(40.0) + float3(0, 0, 80.0 + rand(190.0))",
                "drag": 0.7, "colour": f"{FIRE} * (4.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
@@ -1863,7 +1883,6 @@ LEAP = {
 }
 #: THE STAFF'S, 2026-12-23. "Curses and summons burn differently from weapons": darker, redder fire with black smoke.
 HELL = f"({DIM_FIRE} * (0.6 + rand(0.5)) + {FIRE} * 0.16)"
-SOOT = f"{ASH} * 0.3"
 
 
 def darker(emitters: dict) -> dict:
@@ -2426,18 +2445,9 @@ LASH_TIP = {
 #: THE FLAMES STAND AT LEAST A METRE APART: any thirteen that follow each other by the golden angle are 1.4 m apart on this ring, and none lives longer than
 #: thirteen take to be made. The smoke over a flame is made at the same moment and place, because both count alike.
 BURNS = {"rate": 18, "life": (0.5, 0.7)}
-AT_THE_RIM = f"{OUT} * 390.0 + "
-STAYS_BURNT = "min(1.0, {age} * 5.0) * min(1.0, (1.0 - {age}) * 5.0)"
 SMALL_FIRE = f"({DIM_FIRE} * (0.45 + rand(0.35)) + {FIRE} * 0.08)"
 HELL_RING = {
-    # THE GROUND IS BURNT AT ONCE, while what lasts begins two thirds of a second later.
-    "First": {"material": "MI_FX_BurntGround", "burst": 1, "life": (1.4, 1.4), "wide": (1000, 1000), "tall": (1000, 1000), "at": "float3(0, 0, 1)", "follows": True, "floor": True,
-              "colour": "float3(0.012, 0.010, 0.009)", "alpha": "min(1.0, {age} * 9.0) * min(1.0, (1.0 - {age}) * 5.0)", "grow": "1.0 + 0.001 * {age}", "behind": True},
-    # ONE FADES IN OVER THE OTHER, and at least one of them is whole at any moment.
-    "Burnt": {"material": "MI_FX_BurntGround", "rate": 1.6, "life": (1.4, 1.4), "wide": (1000, 1000), "tall": (1000, 1000), "at": "float3(0, 0, 1)", "follows": True, "floor": True,
-              "colour": "float3(0.012, 0.010, 0.009)", "alpha": STAYS_BURNT, "grow": "1.0 + 0.001 * {age}", "behind": True},
-    "Cracks": {"material": "MI_FX_BurntGlow", "rate": 1.6, "life": (1.4, 1.4), "wide": (1000, 1000), "tall": (1000, 1000), "at": "float3(0, 0, 1)", "follows": True, "floor": True,
-               "colour": f"{DIM_FIRE} * 1.1", "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 + 0.001 * {age}"},
+    **BURNT_STRIP,
     "Lit": {"material": "MI_FX_FlameDeep", "burst": 46, "life": (0.3, 0.5), "wide": (26, 44), "tall": (44, 68), "at": AT_THE_RIM + on_the_floor("18.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(24.0))",
             "tilt": 12, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
     "Flames": BURNS | {"material": "MI_FX_FlameDeep", "wide": (13, 21), "tall": (18, 30), "at": AT_THE_RIM + on_the_floor("8.0"), "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))",

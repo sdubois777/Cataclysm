@@ -290,6 +290,18 @@ def test_conflagration_is_burnt_ground_with_a_few_flames_and_no_band_of_fire():
     assert 390.0 * nearest >= 100.0, "two that burn at once stand less than a metre apart"
 
 
+def test_living_pyres_ring_is_the_same_burnt_strip_with_three_times_the_flames_and_no_closed_band():
+    """The coordinator's order of 2026-12-24: it stays the strong one, and its flames stand at least half a metre apart."""
+    assert all(EFFECTS.PYRE[name] == EFFECTS.HELL_RING[name] for name in ("First", "Burnt", "Cracks"))
+    flames, few = EFFECTS.PYRE["RimFlames"], EFFECTS.HELL_RING["Flames"]
+    assert flames["at"].startswith(EFFECTS.AT_THE_RIM)
+    assert [name for name, spec in EFFECTS.PYRE.items() if "390.0" in spec["at"]] == ["RimFlames", "RimTips"], "and nothing else stands on the ring"
+    assert flames["rate"] * sum(flames["life"]) == pytest.approx(3 * few["rate"] * sum(few["life"]), rel=0.15)
+    together = math.ceil(flames["rate"] * flames["life"][1])
+    turned = sorted(index * 2.39996 % math.tau for index in range(together))
+    assert 390.0 * min(b - a for a, b in zip(turned, [*turned[1:], turned[0] + math.tau], strict=True)) >= 50.0
+
+
 def test_the_game_plays_only_systems_the_script_builds():
     built = {f"{EFFECTS.FOLDER}/{name}" for name in PLAYABLE}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built

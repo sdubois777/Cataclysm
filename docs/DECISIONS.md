@@ -20,6 +20,9 @@ super annoying". The rule and the look below are the coordinating session's orde
 - **Conflagration now:** a charred strip about 28 cm wide with ragged edges and nine gaps, ember light in some of its cracks (under a tenth of its area), and
   about eleven dark flames at any moment, ankle high, each for half a second to 0.7 seconds, at least a metre apart, with a little black smoke over each. Knee
   high for half a second as it is switched on. No light. The flames at the feet of enemies inside are the same fire, half as many as before.
+- **Living Pyre's ring has the same strip**, because it was the same closed orange band (120 flames a second). It stays the stronger one: about 29 flames at any
+  moment, up to knee high, dark red-brown under black smoke and orange only in the core, their middles at least 52 cm apart. They grow a little with every hit
+  taken. The fire on the body, its tongues to the edge and its light are as they were approved.
 - **Not a plain red circle**, because a red circle on the floor means an enemy's blow.
 
 ---
