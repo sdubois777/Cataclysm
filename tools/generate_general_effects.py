@@ -140,28 +140,30 @@ CAST_WINDUP = {
 #: because the colour of a damage type is the player's too.
 SLIME = "lerp(float3(0.003, 0.0025, 0.005), float3(0.020, 0.016, 0.028), rand(1.0))"
 VIOLET = "float3(0.235, 0.036, 0.83)"
-#: Every second is wet with violet light.
-LIT = f"step(0.25, frac({NUMBER} * 0.5))"
-#: THE VOID: black strings run into a black lump before the chest, which drips.
-#: LARGER AND NEARER TO THE CAMERA, the coordinating session after the first pictures, 2026-12-24: the creature's own head hid it. The lump is
-#: 65 cm wide, the light behind it wide enough to outline it on dark earth, and the strings come from up to 108 cm away. A SMALL SHOT'S IS NO
-#: SMALLER: most are 40 to 50 cm wide, and `THICK` made all of it a fifth smaller.
+#: Every fourth is wet with violet light.
+LIT = f"step(0.7, frac({NUMBER} * 0.25))"
+#: THE VOID: black strings run into a black lump before the chest, which drips. BLACK FIRST, `docs/Enemy_Looks.md`: a wide light behind the lump
+#: made a violet ball of it (2026-12-24, the second pictures). `MI_Void_Clot` lets through what is behind it, because its noise eats holes into it
+#: and its shape is solid in its middle only; `M_FX_Drop` is solid to its edge. The light is an edge round it and goes before it does. NEARER TO
+#: THE CAMERA than the creature's own head, which hid it. A SMALL SHOT'S IS NO SMALLER: most are 40 to 50 cm wide.
 WIDE = f"max(1.0, {THICK})"
-FAR, FAST = f"(2.0 * {AWAY})", 340.0
+FAR, FAST = f"(2.0 * {AWAY} * (1.0 - 0.4 * {LIT}))", 340.0
 FAR_STILL = f"({FAR} - {FAST} * (Particles.Age - {STARTS}))"
 FAR_SEEN = f"step({STARTS}, Particles.Age) * saturate(({FAR_STILL} - 3.0) / 9.0)"
 CAST_VOID = {
-    "Edge": {"material": "MI_FX_Glow", "burst": 1, "life": (0.44, 0.44), "wide": (200, 200), "tall": (190, 190), "size": WIDE, "at": HAND, "follows": True, "toward": 120.0,
-             "colour": f"{VIOLET} * 1.8", "alpha": "1.0 - pow({age}, 6.0)", "grow": f"0.45 + 0.55 * {EASE}", "behind": True},
-    "Clot": {"material": "MI_Void_Clot", "burst": 6, "life": (0.4, 0.44), "wide": (50, 66), "tall": (46, 62), "size": WIDE, "at": f"{HAND} + {AROUND} * rand(8.0) * {WIDE}",
-             "follows": True, "toward": 120.0, "tilt": 180, "spin": 120, "colour": SLIME, "alpha": "1.0 - 0.1 * {age}",
-             "grow": f"(0.4 + 0.6 * {EASE}) * (1.0 - pow({{age}}, 8.0))"},
+    "Edge": {"material": "MI_FX_Glow", "burst": 1, "life": (0.33, 0.33), "wide": (185, 185), "tall": (180, 180), "size": WIDE, "at": HAND, "follows": True, "toward": 120.0,
+             "colour": f"{VIOLET} * 0.8", "alpha": "1.0 - pow({age}, 3.0)", "grow": f"0.4 + 0.6 * {EASE}", "behind": True},
+    "Lump": {"material": "M_FX_Drop", "burst": 9, "life": (0.42, 0.44), "wide": (90, 108), "tall": (86, 104), "size": WIDE, "at": f"{HAND} + {AROUND} * rand(9.0) * {WIDE}",
+             "follows": True, "toward": 120.0, "tilt": 180, "spin": 60, "colour": SLIME, "alpha": "1.0 - 0.0 * {age}",
+             "grow": f"(0.5 + 0.5 * {EASE}) * (1.0 - pow({{age}}, 10.0))"},
+    "Wet": {"material": "MI_Void_Drop", "burst": 6, "life": (0.38, 0.42), "wide": (13, 20), "tall": (24, 40), "size": WIDE, "at": f"{HAND} + {AROUND} * 20.0 * {WIDE}",
+            "follows": True, "toward": 124.0, "tilt": 70, "colour": "float3(0.55, 0.50, 0.66) * 0.16", "alpha": "1.0 - pow({age}, 4.0)", "grow": f"0.4 + 0.6 * {EASE}"},
     "Strings": TONGUE | {"material": "MI_Void_Drop", "burst": 16, "wide": (1, 1), "tall": (1, 1), "size": f"float2(24.0 + 0.9 * {LONG}, 2.2 * {LONG}) * {WIDE}",
                          "at": f"{HAND} + {FROM} * ({FAR} + {FAST} * {STARTS}) * {WIDE}", "speed": f"{FROM} * -{FAST} * {WIDE}", "toward": 120.0,
                          "grow": f"saturate(0.35 + {FAR_STILL} / 40.0) + 0.0 * {{age}}",
-                         "colour": f"lerp({SLIME}, {VIOLET} * 0.8, {LIT})", "alpha": f"{FAR_SEEN} * (1.0 - 0.1 * {{age}})"},
+                         "colour": f"lerp({SLIME}, {VIOLET} * 0.4, {LIT})", "alpha": f"{FAR_SEEN} * (1.0 - 0.1 * {{age}})"},
     "Drips": {"material": "MI_Void_Drop", "burst": 12, "after": 0.06, "life": (0.3, 0.55), "wide": (26, 40), "tall": (26, 42), "size": WIDE, "toward": 120.0,
-              "at": f"{HAND} + {AROUND} * float3(30.0, 30.0, 8.0) * {WIDE}", "speed": f"{OUT} * rand(60.0) + float3(0.0, 0.0, rand(130.0) - 60.0)", "falls": f"-620.0 / {SIZE}",
+              "at": f"{HAND} + {AROUND} * float3(34.0, 34.0, 8.0) * {WIDE}", "speed": f"{OUT} * rand(60.0) + float3(0.0, 0.0, rand(130.0) - 60.0)", "falls": f"-620.0 / {SIZE}",
               "along": True, "follows": True, "colour": SLIME, "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - pow({age}, 4.0)"},
 }
 #: DEATH: cold breath, drawn in, and dry dust that sinks out of it.
@@ -178,15 +180,21 @@ CAST_DEATH = {
                "speed": f"{AROUND} * 24.0", "falls": -260, "tilt": 180, "spin": 200, "colour": "lerp(float3(0.130, 0.128, 0.118), float3(0.360, 0.365, 0.350), rand(1.0))",
                "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - pow({age}, 5.0)"},
 }
-#: WAR: a man sets his foot. A flat ring of dust rolls out from under him to 110 cm, so that it comes out round his body on every side, and earth
-#: and a few chips of dull iron fly over it. THE DUST IS LIGHTER THAN THE FLOOR, dry and grey-brown, as dust in the sun is: at the floor's own
-#: darkness nobody saw it (the coordinating session, 2026-12-24). ALL OF IT IN CENTIMETRES, `follows`: a man's foot is no smaller before a small
-#: shot, and the builder would lift the floor with the size. DRAWN A LITTLE TOWARD THE CAMERA, or it fades where it lies on the floor.
+#: WAR: a man sets his foot. Eleven clouds of dry grey-brown dust roll out from under him, most of them the way he will shoot, and earth and a few
+#: chips of dull iron fly over them. NO RING, 2026-12-24: thirty even clouds that ran alike were a white circle drawn on the floor. So each has a
+#: side, a speed and a size of its own, and together they never lie on more than a third of the way round (`test_general_effects.py`). ALL OF IT
+#: IN CENTIMETRES, `follows`: a man's foot is no smaller before a small shot, and the builder would lift the floor with the size. DRAWN A LITTLE
+#: TOWARD THE CAMERA, or it fades where it lies on the floor.
 FOOT = f"{OUT} * (14.0 + rand(12.0)) + float3(0.0, 0.0, 14.0 - User.Floor)"
+DUST_SIDE = f"(0.9 * (frac({NUMBER} * 0.618034 + 0.35) - 0.55) + 3.0 * step(0.8, frac({NUMBER} * 0.4142136 + 0.22)))"
+DUST_WAY = f"float3(cos({DUST_SIDE}), sin({DUST_SIDE}), 0.0)"
+DUST_FAST = f"(110.0 + 260.0 * frac({NUMBER} * 0.7320508 + 0.35))"
+DUST_LARGE = f"(0.24 + 0.76 * frac({NUMBER} * 0.6457513 + 0.48))"
 CAST_WAR = {
-    "Dust": {"material": "MI_FX_Billow", "burst": 30, "life": (0.55, 0.75), "wide": (44, 60), "tall": (30, 42), "size": "1.0", "at": FOOT, "follows": True, "toward": 35.0,
-             "speed": f"{OUT} * (285.0 + rand(40.0)) + float3(0.0, 0.0, 6.0 + rand(26.0))", "drag": 3.8, "tilt": 30,
-             "colour": "lerp(float3(0.160, 0.142, 0.118), float3(0.240, 0.216, 0.182), rand(1.0))", "alpha": "1.0 - pow({age}, 2.0)", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+    "Dust": {"material": "MI_FX_Billow", "burst": 11, "life": (0.55, 0.75), "wide": (1, 1), "tall": (1, 1), "size": f"float2(110.0, 62.0) * {DUST_LARGE}",
+             "at": f"{DUST_WAY} * 20.0 + float3(0.0, 0.0, 14.0 - User.Floor)", "follows": True, "toward": 35.0,
+             "speed": f"{DUST_WAY} * {DUST_FAST} + float3(0.0, 0.0, 6.0 + rand(26.0))", "drag": 3.8, "tilt": 30,
+             "colour": "lerp(float3(0.080, 0.066, 0.049), float3(0.145, 0.122, 0.093), rand(1.0))", "alpha": "0.75 * (1.0 - {age})", "grow": f"0.35 + 0.65 * {EASE}", "behind": True},
     "Earth": {"material": "MI_FX_Chunk", "burst": 26, "life": (0.4, 0.62), "wide": (7, 16), "tall": (8, 19), "size": "1.0", "at": FOOT, "follows": True, "toward": 35.0,
               "speed": f"{OUT} * (60.0 + rand(170.0)) + float3(0.0, 0.0, 150.0 + rand(190.0))", "falls": f"-980.0 / {SIZE}", "drag": 0.3, "tilt": 180, "spin": 420,
               "colour": "lerp(float3(0.20, 0.145, 0.095), float3(0.50, 0.37, 0.25), rand(1.0))", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - pow({age}, 5.0)"},
