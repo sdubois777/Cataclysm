@@ -4,8 +4,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — What lies on the floor round a body does not turn with it, and Conflagration is a ring of burnt ground
 
-**SAID FIRST.** The new ring has not been seen in the game yet: its picture and its settings are written, and its effect files are not made. Nobody has
-played it.
+**SAID FIRST.** Judged in films taken in the game; nobody has played it. The black smoke over the flames is hardly seen on the dark stone, and Living Pyre's flames
+are orange up to their tips.
 
 **The owner while playing, 2026-12-24**, verbatim: "conflageration's circle is way too orange, and for some reason it spins with you when you turn which is
 super annoying". The rule and the look below are the coordinating session's order. No genre research was done.
@@ -23,6 +23,8 @@ super annoying". The rule and the look below are the coordinating session's orde
 - **Living Pyre's ring has the same strip**, because it was the same closed orange band (120 flames a second). It stays the stronger one: about 29 flames at any
   moment, up to knee high, dark red-brown under black smoke and orange only in the core, their middles at least 52 cm apart. They grow a little with every hit
   taken. The fire on the body, its tongues to the edge and its light are as they were approved.
+- **Measured in the game's own floor and light**, from its camera: the floor is 70 of 255, Conflagration's strip 23 to 26 (80 to 98 before), and 1 to 2 of 100 dots
+  in a band of 60 cm round the ring are orange (29 to 47 before). Living Pyre's strip is 28 to 33 (83 to 85), and 4 to 7 of 100 are orange (11 to 12).
 - **Not a plain red circle**, because a red circle on the floor means an enemy's blow.
 
 ---
