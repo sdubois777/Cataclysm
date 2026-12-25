@@ -35,6 +35,9 @@ struct CATACLYSM_API FCataclysmProjectileLook
 
 	/** Whether the effect type's scalability may refuse or kill it: distance, view, instance count, budget. */
 	bool bMayBeCulled = true;
+
+	/** Whether it is coloured as an enemy's; see `UCataclysmElementVisuals::IsOfAnEnemy`. */
+	bool bOfAnEnemy = false;
 };
 
 /**

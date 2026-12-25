@@ -1266,7 +1266,7 @@ bool FCataclysmHurtingGroundIsMarked::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// A ROUND ZONE: A CIRCLE OF ITS RADIUS AT ITS CENTRE, IN DEATH'S PALE BLUE.
+	// A ROUND ZONE: A CIRCLE OF ITS RADIUS AT ITS CENTRE, IN THE PALE GREEN OF DEATH'S CREATURES (2026-12-24; the player's is pale blue).
 	ACataclysmGroundZone* Round = ACataclysmGroundZone::Spawn(
 		Monster, FVector(3.0f * M, 0.0f, 0.0f), /*RadiusCm=*/4.0f * M, /*Duration=*/6.0f, /*DamagePerTick=*/10.0f,
 		TEXT("Death"));
@@ -1286,9 +1286,9 @@ bool FCataclysmHurtingGroundIsMarked::RunTest(const FString& Parameters)
 			  FVector::Dist2D(Circle->GetActorLocation(), FVector(300.0, 0.0, 0.0)), 0.0, 1.0);
 	TestTrue(TEXT("**belonging to the zone**"), Circle->GetOwner() == Round);
 	TestEqual(TEXT("**with no life span of its own**"), Circle->GetLifeSpan(), 0.0f);
-	TestEqual(TEXT("**in Death's primary colour, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
-	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
-	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+	TestEqual(TEXT("**in the pale green of Death's creatures, red**"), Circle->HazardColour.R, 0.332f, 0.0001f);
+	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.871f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.578f, 0.0001f);
 
 	// IT MOVES WITH A ZONE THAT TRAVELS: one second at 1 m a second along +X.
 	Round->TravelAt(FVector(1.0f * M, 0.0f, 0.0f));
@@ -1324,8 +1324,8 @@ bool FCataclysmHurtingGroundIsMarked::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**green**"), Lane->HazardColour.G, 0.029557f, 0.001f);
 	TestEqual(TEXT("**blue**"), Lane->HazardColour.B, 0.014444f, 0.001f);
 	AddInfo(FString::Printf(TEXT("GROUND HAZARD MARKED: circle %.0f cm, lane %.0f by %.0f cm, colours %s and %s"),
-							400.0f, Lane->LengthCm, Lane->RadiusCm * 2.0f, *FLinearColor(0.274677f, 0.686685f,
-							0.838799f).ToString(), *Lane->HazardColour.ToString()));
+							400.0f, Lane->LengthCm, Lane->RadiusCm * 2.0f, *FLinearColor(0.332f, 0.871f,
+							0.578f).ToString(), *Lane->HazardColour.ToString()));
 	return true;
 }
 
@@ -1426,9 +1426,9 @@ bool FCataclysmHurtingGroundHasItsOwnLook::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**its fill is an instance of M_HazardGround**"), ParentOf(Circle->GetPatch()),
 			  FString(TEXT("/Game/Effects/M_HazardGround.M_HazardGround")));
 	const FLinearColor Colour = VectorOf(Circle->GetPatch(), TEXT("Colour"));
-	TestEqual(TEXT("**in Death's primary colour, red**"), Colour.R, 0.274677f, 0.0001f);
-	TestEqual(TEXT("**green**"), Colour.G, 0.686685f, 0.0001f);
-	TestEqual(TEXT("**blue**"), Colour.B, 0.838799f, 0.0001f);
+	TestEqual(TEXT("**in the pale green of Death's creatures, red**"), Colour.R, 0.332f, 0.0001f);
+	TestEqual(TEXT("**green**"), Colour.G, 0.871f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Colour.B, 0.578f, 0.0001f);
 	TestEqual(TEXT("**pushed 1.5 times as far from its grey**"), ScalarOf(Circle->GetPatch(), TEXT("Saturation")), 1.5f,
 			  0.0001f);
 	TestEqual(TEXT("**driven to an intensity of 1.3 where brightest**"), ScalarOf(Circle->GetPatch(), TEXT("Intensity")),
@@ -1509,7 +1509,7 @@ bool FCataclysmHurtingGroundFallsBackToTheFlatMarker::RunTest(const FString& Par
 	TestFalse(TEXT("**it is not drawn with its own material**"), Circle->bHazardDrawnWithItsOwnMaterial);
 	TestEqual(TEXT("**its fill is the telegraph's material**"), ParentOf(Circle->GetPatch()),
 			  FString(TEXT("/Game/Effects/M_TelegraphMarker.M_TelegraphMarker")));
-	TestEqual(TEXT("**in Death's colour**"), VectorOf(Circle->GetPatch(), TEXT("Colour")).G, 0.686685f, 0.0001f);
+	TestEqual(TEXT("**in the pale green of Death's creatures**"), VectorOf(Circle->GetPatch(), TEXT("Colour")).G, 0.871f, 0.0001f);
 	TestEqual(TEXT("**at the telegraph's fill opacity, 0.35**"), ScalarOf(Circle->GetPatch(), TEXT("Opacity")), 0.35f,
 			  0.0001f);
 	TestTrue(TEXT("**the type's ring is shown**"), Circle->GetRing()->IsVisible());

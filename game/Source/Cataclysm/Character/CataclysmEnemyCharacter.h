@@ -2743,6 +2743,12 @@ public:
 	bool bItsGraphStepsAtItsSize = false;
 
 	/**
+	 * Where a shot of its leaves it when it is aimed there: the middle of its body, unless its class says otherwise. The class
+	 * fires from it, and what a quick cast begins with is drawn there (`UCataclysmCastEffect::PlaceFor`). 2026-12-24.
+	 */
+	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const { return GetActorLocation(); }
+
+	/**
 	 * A jog clip's play rate for the speed this creature walks at now. Untaken, `DesignedPlayRate` unchanged. While
 	 * something commands it, `DesignedPlayRate` scaled by its walking speed over `DesignedSpeedCmPerSecond` and clamped
 	 * to `MinimumPlayRate` and `MaximumPlayRate`. Issue #2793: a Hellhound thrall walking at 5.75 metres a second must

@@ -156,7 +156,7 @@ public:
 	static UNiagaraComponent* SpawnAt(const UObject* WorldContextObject,
 									  const FVector& Location,
 									  const FVector& ImpactNormal,
-									  FName DamageType);
+									  FName DamageType, bool bOfAnEnemy = false);
 
 	/**
 	 * How many times a landed blow has asked for a burst since the editor
@@ -183,6 +183,9 @@ public:
 	 * names, and the two cases are told apart only by this name.
 	 */
 	static FName LastDamageTypeAsked;
+
+	/** Whether the last burst was asked for as an enemy's; see `UCataclysmElementVisuals::IsOfAnEnemy`. */
+	static bool bLastAskedOfAnEnemy;
 
 	/**
 	 * While one of these lives, a blow ON THIS ONE asks for no burst: whoever deals it draws what it looks like itself (2026-12-23). A blow on

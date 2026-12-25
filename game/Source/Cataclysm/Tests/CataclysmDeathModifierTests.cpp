@@ -1203,12 +1203,12 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreTest,
 }
 
 CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
-	"Cataclysm.DeathModifiers.FuneralPyreDrawsItsBlastInItsTypesColourUntilItExplodesOrIsBroken")
+	"Cataclysm.DeathModifiers.AFuneralPyresBlastIsDrawnRedWhenItIsAnEnemysAndInItsTypesColourWhenItIsNot")
 {
 	// THE OWNER DIED TO A FUNERAL PYRE EXPLOSION, 2026-12-12, and asked whether it had gone off early. It had not; the
 	// log shows the three second fuse. But nothing had been drawn to say where it would land. The coordinating session
-	// ruled: the blast's three metres drawn on the floor as the warning circle, in the pyre's damage type's colour,
-	// its fill sweeping over the fuse, and taken away when it explodes or is destroyed first.
+	// ruled: the blast's three metres drawn on the floor as the warning circle, its fill sweeping over the fuse, and taken
+	// away when it explodes or is destroyed first. In red when the pyre is an enemy's, since 2026-12-24.
 	using namespace CataclysmDeathModifiersTest;
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -1258,7 +1258,8 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
 			  FVector::Dist2D(Warning->GetActorLocation(), Pyre->GetActorLocation()), 0.0, 1.0);
 	TestEqual(TEXT("drawn for the 3 second fuse"), Warning->GetLifeSpan(), 3.0f, 0.05f);
 
-	// IN DEATH'S COLOUR, the middle ring and the fill; the dark outline keeps the telegraph's near-black.
+	// IN THE TELEGRAPH'S RED, FF3020, the middle ring and the fill; the dark outline keeps the telegraph's near-black.
+	const FLinearColor Red(1.0f, 0.029557f, 0.014444f);
 	auto ColourOf = [](UStaticMeshComponent* Band, FLinearColor& Out) -> bool
 	{
 		const UMaterialInstanceDynamic* Paint = Band ? Cast<UMaterialInstanceDynamic>(Band->GetMaterial(0)) : nullptr;
@@ -1269,14 +1270,14 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
 	FLinearColor OutlineColour;
 	if (TestTrue(TEXT("the middle ring has a colour"), ColourOf(Warning->GetRing(), RingColour)))
 	{
-		TestTrue(*FString::Printf(TEXT("the middle ring is Death's colour: %s against %s"), *RingColour.ToString(),
-								  *DeathColour.ToString()),
-				 RingColour.Equals(DeathColour, 0.001f));
+		TestTrue(*FString::Printf(TEXT("**the middle ring of an enemy's is red**: %s against %s"), *RingColour.ToString(),
+								  *Red.ToString()),
+				 RingColour.Equals(Red, 0.001f));
 	}
 	if (TestTrue(TEXT("the fill has a colour"), ColourOf(Warning->GetPatch(), FillColour)))
 	{
-		TestTrue(*FString::Printf(TEXT("the fill is Death's colour: %s"), *FillColour.ToString()),
-				 FillColour.Equals(DeathColour, 0.001f));
+		TestTrue(*FString::Printf(TEXT("**and so is the fill**: %s"), *FillColour.ToString()),
+				 FillColour.Equals(Red, 0.001f));
 	}
 	if (TestTrue(TEXT("the outline has a colour"), ColourOf(Warning->GetEdge(), OutlineColour)))
 	{
@@ -1315,6 +1316,28 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
 	DeathBlowTook(Player.Character, Broken, 100000.0f);
 	TestTrue(TEXT("set-up: the player broke it"), UCataclysmSkillEffects::IsDead(Broken));
 	TestTrue(TEXT("and its circle was taken away"), !BrokenDrawn.IsValid() || BrokenDrawn->IsActorBeingDestroyed());
+
+	// ON THE PLAYER'S SIDE IT WARNS NOBODY OF AN ENEMY'S BLOW, and is Death's pale blue.
+	ACataclysmEnemyCharacter* const Friend = DeathCreatureAt(World, FVector(9'000.0f, 0.0f, 0.0f), UCataclysmEnemyModifiers::FuneralPyreRow);
+	ACataclysmEnemyCharacter* const Foe = DeathCreatureAt(World, FVector(9'500.0f, 0.0f, 0.0f), nullptr);
+	if (!TestTrue(TEXT("set-up: one on the player's side, and an enemy of it"), Friend && Foe))
+	{
+		return false;
+	}
+	Friend->DamageType = FName(TEXT("Death"));
+	Friend->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	DeathBlowTook(Foe, Friend, 100.0f);
+	Pyres = DeathPyres(World);
+	if (!TestEqual(TEXT("struck, it raises a pyre"), Pyres.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* const FriendsWarning = Pyres[0]->PyreWarning.Get();
+	FLinearColor FriendsColour;
+	if (TestTrue(TEXT("whose blast is drawn too"), FriendsWarning && ColourOf(FriendsWarning->GetPatch(), FriendsColour)))
+	{
+		TestTrue(*FString::Printf(TEXT("**in Death's own colour**: %s"), *FriendsColour.ToString()), FriendsColour.Equals(DeathColour, 0.001f));
+	}
 	return true;
 }
 

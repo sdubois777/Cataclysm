@@ -79,6 +79,8 @@ public:
 
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
+	/** Its Psychic Bolt, low enough to strike a player whatever size it stands at (`PsychicBoltHeightCm`). */
+	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 	virtual void PlayPhaseChangeClip(float Seconds) override;
 	virtual bool ResolveBody(bool bIncludeAnimation = true) override;

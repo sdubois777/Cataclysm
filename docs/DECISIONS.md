@@ -20490,6 +20490,8 @@ bone pyre draws its 3 m blast radius on the floor with the existing warning circ
 circle's fill sweeps out over the fuse and reaches the edge as the pyre explodes. The circle is taken away when the pyre
 explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included.
 
+**The colour was replaced on 2026-12-24 by the coordinating session:** a circle on the floor that says "an enemy's blow lands here" is red everywhere, so an enemy's pyre keeps the telegraph's red, and only a pyre that is not an enemy's is in its type's colour.
+
 **The owner's ruling on the pyre's strength on arena bosses, verbatim:** "No change (Recommended)". Its health and its
 blast are kept as they were, and only the floor warning is added.
 

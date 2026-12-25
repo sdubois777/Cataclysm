@@ -78,4 +78,18 @@ public:
 	 */
 	static bool ColoursFor(FName DamageType, FLinearColor& OutPrimary,
 						   FLinearColor& OutSecondary);
+
+	/**
+	 * The same, for one whose own look tells friend from foe: AN ENEMY'S DEATH IS PALE GREEN, because pale blue is the
+	 * player's own (`docs/Enemy_Looks.md`, pick 4). Every other type, and everybody else's Death, is what it was. 2026-12-24.
+	 *
+	 * @param bOfAnEnemy  see `IsOfAnEnemy`
+	 */
+	static bool ColoursFor(FName DamageType, bool bOfAnEnemy, FLinearColor& OutPrimary, FLinearColor& OutSecondary);
+
+	/**
+	 * Whether what this one does is drawn as an enemy's: it is on the monsters' side, through whoever owns it. Not for a
+	 * thrall or a minion of the player, who are on the player's; and not for the Reaper, who keeps his blue.
+	 */
+	static bool IsOfAnEnemy(const AActor* Whose);
 };

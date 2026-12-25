@@ -342,7 +342,8 @@ public:
 	 * Repaints a plain circle's middle ring and its sweeping fill in `Colour`. Its dark outline and light inner line
 	 * keep the telegraph's colours, so the circle keeps their contrast on every floor. Built for a bone pyre's blast,
 	 * drawn in its damage type's colour: the coordinating session's ruling of 2026-12-12, after the owner died to a
-	 * Funeral Pyre explosion that had drawn nothing.
+	 * Funeral Pyre explosion that had drawn nothing. SINCE 2026-12-24 ONLY FOR A PYRE THAT IS NOT AN ENEMY'S: a circle
+	 * that says an enemy's blow lands here is red everywhere.
 	 *
 	 * THE FILL'S SWEEP STARTS AGAIN FROM NOW and runs for the wind-up the circle was drawn with, so call it in the
 	 * frame `ShowCircle` drew the circle, or the fill will still be sweeping when the marker's lifespan ends.
