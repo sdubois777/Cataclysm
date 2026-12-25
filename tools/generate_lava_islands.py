@@ -85,7 +85,7 @@ return Stone * Tone.g * Bright * lerp(1, 0.22, sqrt(Near));
 
 IRON = """
 float3 Told = Mask.Sample(MaskSampler, UV).rgb;
-Rough = Told.r;
+Rough = lerp(Told.r, 0.94, 0.65);
 Open = Told.g * Tone.g;
 return Colour.Sample(ColourSampler, UV).rgb * Tone.r * 2 * Tone.g * Bright;
 """
@@ -188,7 +188,7 @@ def materials() -> None:
     asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Bright": number(g, "Bright", IRON_BRIGHT)}
     asked |= three(g, f"{HERE}/T_Lava_iron_", ("Colour", None, "Mask"))
     seen = code(g, IRON, asked, THREE, outs("Rough", "Open"))
-    finish(g, made, seen, ("Rough", "Open"), g.node(unreal.MaterialExpressionTextureSample, texture=there(f"{HERE}/T_Lava_iron_normal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL))
+    finish(g, made, seen, ("Rough", "Open"), g.node(unreal.MaterialExpressionTextureSample, texture=there(f"{HERE}/T_Lava_iron_normal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), shine=0.10)  # dull: the sun's reflection made one part of a road brighter than the rock
 
 
 def models(folder: pathlib.Path) -> None:

@@ -133,9 +133,14 @@ namespace CataclysmIslandShore
 			FCataclysmShorePoint& Point = Line[At];
 			if (!Point.bUnderIron && !Point.bAtATouch)
 			{
-				// WHERE ONE PIECE HAS BROKEN OFF and the next has not, the brink has a step.
-				const int32 Piece = FMath::FloorToInt32((At * FCataclysmIslandShore::StepCm + 45.0 * FMath::PerlinNoise2D(Soft[At] / 60.0)) / 90.0);
-				Past[At] += FRandomStream(Seed * 977 + Piece * 131 + 7).FRandRange(0.0f, 16.0f);
+				// WHERE ONE PIECE HAS BROKEN OFF and the next has not, the brink has a step, and each piece's own edge is slanted: a
+				// smooth wave does not look like broken rock.
+				const double Along = (At * FCataclysmIslandShore::StepCm + 70.0 * FMath::PerlinNoise2D(Soft[At] / 210.0)) / 135.0;
+				const int32 Piece = FMath::FloorToInt32(Along);
+				FRandomStream Broken(Seed * 977 + Piece * 131 + 7);
+				const double Begins = Broken.FRandRange(0.0f, 42.0f);
+				const double Ends = Broken.FRandRange(0.0f, 42.0f);
+				Past[At] += FMath::Lerp(Begins, Ends, Along - Piece);
 			}
 			while (Past[At] > Least[At] && FVector2D::Distance(Soft[At] + Point.Out * Past[At], Point.Ground) > FCataclysmIslandShore::MostPastTheGroundCm)
 			{
