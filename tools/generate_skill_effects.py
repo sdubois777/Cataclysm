@@ -543,6 +543,17 @@ SETTLE = {
                "at": f"{OUT} * (60.0 + rand(410.0)) + " + on_the_floor("12.0"), "speed": f"{OUT} * -60.0 + float3(0, 0, 60.0 + rand(120.0))",
                "falls": -700, "tilt": 180, "spin": 400, "colour": DARK_STONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
 }
+#: THE GRATE OVER THE DUNGEON'S STAIRS HAS FALLEN (`ACataclysmDungeonStairs`): dust comes up out of the opening, 90 cm from its middle, and rolls over the rim.
+GRATE_DUST = {
+    # SOFT AND DARK: it hangs in the shade of the opening, where light torn dust looked like white flames (2026-12-24).
+    "Dust": {"material": "MI_FX_Billow", "burst": 10, "life": (0.95, 1.2), "wide": (90, 150), "tall": (90, 150), "at": f"{OUT} * rand(60.0) + float3(0.0, 0.0, -20.0 + rand(20.0))",
+             "speed": f"{OUT} * (50.0 + rand(80.0)) + float3(0.0, 0.0, 70.0 + rand(50.0))", "drag": 2.4, "tilt": 180,
+             "colour": "lerp(float3(0.050, 0.046, 0.041), float3(0.085, 0.078, 0.069), rand(1.0))",
+             "alpha": "0.35 * min(1.0, {age} * 7.0) * (1.0 - {age})", "grow": f"0.4 + 0.65 * {EASE}"},
+    "Crumbs": {"material": "MI_FX_Chunk", "burst": 26, "size": THICK, "life": (0.4, 0.75), "wide": (3, 7), "tall": (4, 9),
+               "at": f"{OUT} * (30.0 + rand(55.0)) + float3(0.0, 0.0, -10.0)", "speed": f"{OUT} * (10.0 + rand(50.0)) + float3(0.0, 0.0, 110.0 + rand(120.0))",
+               "falls": -700, "tilt": 180, "spin": 400, "colour": DARK_STONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
+}
 #: UPTHRUST'S RIDGE runs 1000 cm along X in 0.35 seconds, and the dust bursts out with each rock (`CataclysmGroundLook.cpp`).
 RISEN = f"(Particles.Age < {ALONG} * 0.35 ? 0.0 : 1.0)"
 RIDGE = {
@@ -2440,7 +2451,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_Plunge_Demonic": PLUNGE, "NS_Flight_Demonic": FLIGHT, "NS_Blaze_Demonic": BLAZE, "NS_Lava_Demonic": LAVA,
            "NS_Blazing_Demonic": BLAZING, "NS_Trail_Demonic": TRAIL,
            "NS_AshCloud_Demonic": ASH_CLOUD, "NS_AshTrail_Demonic": ASH_TRAIL, "NS_Fester_Demonic": FESTER, "NS_Rupture_Demonic": RUPTURE,
-           "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE,
+           "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE, "NS_Grate_Dust": GRATE_DUST,
            "NS_Device_Strike": DEVICE_STRIKE, "NS_Device_Flare": DEVICE_FLARE, "NS_Device_Pull": DEVICE_PULL, "NS_Device_Wave": DEVICE_WAVE,
            "NS_Device_Given": DEVICE_GIVEN, "NS_Device_Holds": DEVICE_HOLDS, "NS_Sweep_Half": SWEEP_HALF, "NS_Sweep_Round": SWEEP_ROUND,
            "NS_Chop_Demonic": CHOP, "NS_Butcher_Demonic": BUTCHER, "NS_Whirl_Demonic": WHIRL, "NS_Rack_Demonic": RACK, "NS_Bite_Demonic": BITE,

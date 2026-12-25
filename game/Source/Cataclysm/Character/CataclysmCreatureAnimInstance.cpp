@@ -178,7 +178,6 @@ protected:
 		}
 		bHeld = Instance->bHeld;
 		HeldBlendSeconds = Instance->HeldBlendSeconds;
-		bBonesLeaveTheirPlaces = Instance->bBonesLeaveTheirPlaces;
 		bHandKeepsItsWeapon = Instance->bHandKeepsItsWeapon;
 		if (Instance->LoopRequests != LoopRequestsSeen)
 		{
@@ -443,34 +442,6 @@ private:
 		Output.Pose[Weapon] = There;
 	}
 
-	/**
-	 * Puts each bone where the clip has it, whatever the skeleton is set to take out of a clip. FROM THE PACKED CLIP, the only one that a
-	 * packaged game holds: the bone container's switch against retargeting is for debugging, asks for the unpacked clip, and stopped the
-	 * packaged game (2026-12-24). A bone that is set to take its place from the clip has it already, and so has the root.
-	 */
-	static void TakeThePlacesOutOf(const UAnimSequence& Clip, const FAnimExtractContext& Extraction, FCompactPose& Pose)
-	{
-		const FBoneContainer& Bones = Pose.GetBoneContainer();
-		const USkeleton* const Skeleton = Clip.GetSkeleton();
-		if (!Skeleton || Skeleton != Bones.GetSkeletonAsset())
-		{
-			return;
-		}
-		for (const FCompactPoseBoneIndex Bone : Pose.ForEachBoneIndex())
-		{
-			const FSkeletonPoseBoneIndex InSkeleton = Bones.GetSkeletonPoseIndexFromCompactPoseIndex(Bone);
-			if (InSkeleton.GetInt() >= Skeleton->GetReferenceSkeleton().GetRawBoneNum()
-				|| Skeleton->GetBoneTranslationRetargetingMode(InSkeleton.GetInt()) == EBoneTranslationRetargetingMode::Animation)
-			{
-				continue;
-			}
-			// A BONE THE CLIP DOES NOT HOLD is left as it is.
-			FTransform InClip = Pose[Bone];
-			Clip.GetBoneTransform(InClip, InSkeleton, Extraction, /*bUseRawData=*/false);
-			Pose[Bone].SetTranslation(InClip.GetTranslation());
-		}
-	}
-
 	/** The loop's pose; the reference pose with none, as a creature with no clip stands. Never additive (refused). */
 	void EvaluateLoop(FPoseContext& Output)
 	{
@@ -483,10 +454,6 @@ private:
 		const FAnimExtractContext Extraction(static_cast<double>(LoopTime), Loop->bEnableRootMotion, DeltaTimeRecord,
 											 bLoopLooping);
 		Loop->GetAnimationPose(PoseData, Extraction);
-		if (bBonesLeaveTheirPlaces)
-		{
-			TakeThePlacesOutOf(*Loop, Extraction, Output.Pose);
-		}
 		if (BlendSeconds <= 0.0f)
 		{
 			return;
@@ -511,7 +478,6 @@ private:
 	UAnimSequence* Loop = nullptr;
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
-	bool bBonesLeaveTheirPlaces = false;
 	bool bHandKeepsItsWeapon = false;
 	int32 BonesSeen = INDEX_NONE;
 	FCompactPoseBoneIndex Hand = FCompactPoseBoneIndex(INDEX_NONE);
@@ -566,14 +532,6 @@ void UCataclysmCreatureAnimInstance::LetTheHandKeepItsWeapon(USkeletalMeshCompon
 	if (UCataclysmCreatureAnimInstance* const Instance = On(Mesh))
 	{
 		Instance->bHandKeepsItsWeapon = true;
-	}
-}
-
-void UCataclysmCreatureAnimInstance::LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh)
-{
-	if (UCataclysmCreatureAnimInstance* const Instance = On(Mesh))
-	{
-		Instance->bBonesLeaveTheirPlaces = true;
 	}
 }
 

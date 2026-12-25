@@ -28,6 +28,7 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -1847,6 +1848,73 @@ bool FCataclysmPlacedBossWarChampionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**its death drops floor 1's one guaranteed item**"),
 			  GuaranteedItemsInAll(GuaranteedItemsStanding(World)) - Before, 1);
 	TestTrue(TEXT("**and nothing seals the stairs once it is dead**"), Mode->StairsSealedBy().IsEmpty());
+	return true;
+}
+
+/**
+ * THE GRATE OVER THE STAIRS IS THERE WHILE A FLOOR'S BOSS HOLDS THEM SHUT, AND GONE AFTER IT. The coordinating session's order of
+ * 2026-12-24: it falls in 0.4 seconds, nobody goes down before it is gone, and a load finds it as it is.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossGrateTest,
+	"Cataclysm.PlacedBoss.AGrateShutsTheStairsWhileTheFloorsBossStands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossGrateTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode) || !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite)
+			== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = Mode->FloorBossNow();
+	ACataclysmDungeonStairs* Stairs = Mode->Stairs;
+	if (!TestNotNull(TEXT("set-up: floor 1 has a boss"), Boss) || !TestNotNull(TEXT("set-up: and stairs"), Stairs))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it stands the grate lies there**"), Stairs->AreBarred() && Stairs->GrateIsSeen());
+	Mode->ShowWhatTheRulesCount();
+	TestEqual(TEXT("and stays"), Stairs->HowFarTheGrateFell(), 0.0f, 0.001f);
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 160.0));
+	TestFalse(TEXT("who stands on it does not go down"), Stairs->LookForThePlayer());
+	Mode->RestoreFloorRuleState(Mode->FloorRuleStateNow());
+	TestTrue(TEXT("a load finds it there"), Stairs->AreBarred() && Stairs->GrateIsSeen());
+
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the boss was killed"), Mode->StairsSealedBy().IsEmpty()))
+	{
+		return false;
+	}
+	Mode->ShowWhatTheRulesCount();
+	Stairs->AdvanceSteps(0.3f);
+	TestTrue(TEXT("then it falls"), Stairs->AreBarred() && Stairs->HowFarTheGrateFell() > 0.5f);
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 160.0));
+	TestFalse(TEXT("**and nobody goes down before it is gone**"), Stairs->LookForThePlayer());
+	TestEqual(TEXT("so this is still floor 1"), Mode->FloorNumber, 1);
+	Mode->RestoreFloorRuleState(Mode->FloorRuleStateNow());
+	TestFalse(TEXT("**a load finds it gone, without a fall**"), Stairs->AreBarred() || Stairs->GrateIsSeen());
+
+	// OFF THEM AND ON AGAIN: a load asks a player who stands on open stairs to step off first.
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(ACataclysmDungeonStairs::ReachCm + 200.0, 0.0, 100.0));
+	TestFalse(TEXT("beside them nobody goes down"), Stairs->LookForThePlayer());
+	Player.Character->SetActorLocation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 160.0));
+	TestTrue(TEXT("and one goes down"), Stairs->LookForThePlayer());
+	TestEqual(TEXT("to floor 2"), Mode->FloorNumber, 2);
+	TestTrue(TEXT("where the next boss's stairs are shut from the start"),
+			 Mode->FloorBossNow() != nullptr && Stairs->AreBarred() && Stairs->GrateIsSeen());
 	return true;
 }
 
@@ -5849,7 +5917,7 @@ bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
 /**
  * THE DEATH BOSS'S SOULFALL GROUND IS MARKED ON THE FLOOR FOR AS LONG AS IT LASTS. The owner on 2026-12-12: "The burning
  * ground doesn't have a visual indicator. There's no effect in place showing that I shouldn't stand somewhere." Each of
- * the three patches its Soulfall leaves carries a circle of its own 3 m at its own centre, in Death's pale blue, with no
+ * the three patches its Soulfall leaves carries a circle of its own 3 m at its own centre, in the pale green of Death's creatures, with no
  * life span of its own, and the circle is gone when the patch is. Prints "DEATH SOULFALL GROUND MARKED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathSoulfallGroundMarkedTest,
@@ -5918,9 +5986,9 @@ bool FCataclysmBossFloorDeathSoulfallGroundMarkedTest::RunTest(const FString& Pa
 		TestEqual(TEXT("**at the patch's centre**"),
 				  FVector::Dist2D(Circle->GetActorLocation(), Patch->GetActorLocation()), 0.0, 1.0);
 		TestEqual(TEXT("**with no life span of its own**"), Circle->GetLifeSpan(), 0.0f);
-		TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
-		TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
-		TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+		TestEqual(TEXT("**in the pale green of Death's creatures, red**"), Circle->HazardColour.R, 0.332f, 0.0001f);
+		TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.871f, 0.0001f);
+		TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.578f, 0.0001f);
 	}
 
 	// GONE WHEN THE PATCH IS. Destroyed here rather than waited out: a life span running out ends in the same
@@ -5937,7 +6005,7 @@ bool FCataclysmBossFloorDeathSoulfallGroundMarkedTest::RunTest(const FString& Pa
 
 /**
  * AN OPEN GRAVE IS MARKED ON THE FLOOR WHILE IT IS OPEN. The headstone's warning marker is taken away the moment its
- * grave opens; the grave's own floor marker, a circle of its 3 m at its centre in Death's pale blue with no life span,
+ * grave opens; the grave's own floor marker, a circle of its 3 m at its centre in the pale green of Death's creatures with no life span,
  * is what is left, and it is gone when the grave is. Prints "OPEN GRAVE MARKED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOpenGraveMarkedTest,
@@ -5993,9 +6061,9 @@ bool FCataclysmBossFloorOpenGraveMarkedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**at the grave's centre**"),
 			  FVector::Dist2D(Circle->GetActorLocation(), Open->GetActorLocation()), 0.0, 1.0);
 	TestEqual(TEXT("**with no life span of its own, so it lasts as long as the grave**"), Circle->GetLifeSpan(), 0.0f);
-	TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
-	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
-	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+	TestEqual(TEXT("**in the pale green of Death's creatures, red**"), Circle->HazardColour.R, 0.332f, 0.0001f);
+	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.871f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.578f, 0.0001f);
 
 	const TWeakObjectPtr<ACataclysmTelegraphMarker> CircleWas(Circle);
 	Open->Destroy();

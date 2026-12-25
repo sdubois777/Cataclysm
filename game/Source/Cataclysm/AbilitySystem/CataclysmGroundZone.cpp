@@ -380,7 +380,7 @@ void ACataclysmGroundZone::MarkTheHazard()
 	// with no row, so ground that hurts is never left unmarked for want of a colour.
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	if (!UCataclysmElementVisuals::ColoursFor(TypeItIsDrawnAs(), Primary, Secondary))
+	if (!UCataclysmElementVisuals::ColoursFor(TypeItIsDrawnAs(), UCataclysmElementVisuals::IsOfAnEnemy(GetOwner()), Primary, Secondary))
 	{
 		Primary = FLinearColor::FromSRGBColor(FColor::FromHex(ACataclysmTelegraphMarker::DesignedFillHex));
 	}

@@ -7,6 +7,7 @@
 #include "CataclysmDungeonStairs.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 
 /** Broadcast when the player has reached the stairs and is going down. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FCataclysmStairsTaken);
@@ -31,12 +32,16 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FCataclysmStairsTaken);
  * nothing but a navigation test noticed. A distance is one number and a test can
  * ask for it without a physics scene.
  *
- * A MARKER, NOT STAIRS. It is a low stepped platform of untextured blocks, which
- * is the blockout the project owner approved on 2026-08-21. Real stairs go
- * *down*, and down needs a hole in the floor: the floor is one ground block per
- * walkable cell with nothing under it, so cutting a hole would show the void.
- * Whatever the art turns out to be, the floor change itself is a teleport, so the
- * shape is what a player looks for and not what they travel through.
+ * WHAT IS SEEN AND WHAT IS WALKED ON ARE TWO THINGS. Real stairs go *down*, and
+ * down needs a hole in the floor: the floor is one ground block per walkable cell
+ * with nothing under it, so cutting a hole would show the void. So the model
+ * (`LookMeshPath`, `tools/models/dungeon_stairs.py`) has its flight inside a
+ * platform 60 cm high, where each tread is shorter, narrower and darker than the
+ * one before. That looks deep from the game's camera, which never turns, so the
+ * model faces that camera on every floor. The three blocks the owner approved as
+ * a stand-in on 2026-08-21 stay where they were, unseen, and are what is walked
+ * on; without the model they are seen as before. The floor change is a teleport,
+ * so the shape is what a player looks for and not what they travel through.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmDungeonStairs : public AActor
@@ -96,6 +101,16 @@ public:
 	/** The engine's unit cube, which the steps are drawn with. 100 cm a side. */
 	static const TCHAR* StepMeshPath;
 
+	/** The stairs as they are seen, and the grate that lies over them while they are shut. */
+	static const TCHAR* LookMeshPath;
+	static const TCHAR* GrateMeshPath;
+
+	/** The low dust that comes up where the grate has fallen. */
+	static const TCHAR* GrateDustPath;
+
+	/** Turns the two models so that the flight goes down away from the camera, which looks along the world's +X. */
+	static constexpr float LookYaw = 90.0f;
+
 	// ----------------------------------------------------------------------
 	// Where it is
 	// ----------------------------------------------------------------------
@@ -134,6 +149,36 @@ public:
 
 	/** Nobody goes down while what lies on them is open to the rule and has not opened to the eye. */
 	bool bWaitsForItsLid = false;
+
+	// ----------------------------------------------------------------------
+	// The grate over them while they are shut
+	// ----------------------------------------------------------------------
+
+	/**
+	 * A RULE HOLDS THEM SHUT, and nothing of that rule lies on them: a rusted grate lies over the opening. The coordinating
+	 * session, 2026-12-24. Until then nothing on the stairs of a floor with a boss showed that they were shut.
+	 */
+	void Bar();
+
+	/** Nothing holds them shut any more: the grate falls into the dark, or is gone at once, as after a load. */
+	void Unbar(bool bAtOnce);
+
+	static constexpr float GrateFallsInSeconds = 0.4f;
+	/** So far it falls, which is under the floor, and so far it tips on the way, its far end first. */
+	static constexpr float GrateFallsCm = 80.0f;
+	static constexpr float GrateTipsDegrees = 12.0f;
+
+	/** Whether the grate lies there or is still falling: nobody goes down before it is gone. */
+	bool AreBarred() const { return GrateFallen < 1.0f; }
+
+	/** How much of its way down the grate has fallen, 0 while it lies there and 1 when it is gone. */
+	float HowFarTheGrateFell() const { return GrateFallen; }
+
+	/** Whether the stairs themselves are seen, their model or, without it, their blocks. */
+	bool AreSeen() const;
+
+	/** Whether the grate is seen. Not while something lies on the stairs. */
+	bool GrateIsSeen() const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -207,7 +252,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	bool IsWatching() const;
 
-	/** The steps, drawn as instances of one block. */
+	/** The stairs as they are seen. Nothing collides with it. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> Look;
+
+	/** The grate over their opening. Nothing collides with it: who stands on it stands on the highest block. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> Grate;
+
+	/** The steps as they are walked on: instances of one block, seen only where the model is missing. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UInstancedStaticMeshComponent> Steps;
 
@@ -220,12 +273,17 @@ private:
 	void BuildSteps();
 	FTransform StepAt(int32 Tier) const;
 	void PlaceTheSteps();
+	void RaiseTheGratesDust() const;
 
 	/** How high what lies on them is, or nothing; how much of their own height they have; and how long until they rise. */
 	float LidCm = 0.0f;
 	float Up = 1.0f;
 	float RisesAfterSeconds = 0.0f;
 	bool bRises = false;
+
+	/** See `HowFarTheGrateFell`. */
+	float GrateFallen = 1.0f;
+	bool bGrateFalls = false;
 
 	/**
 	 * What the timer calls.

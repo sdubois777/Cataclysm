@@ -39,6 +39,8 @@ public:
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
+	/** From its eye, which hangs before it; never from beyond somebody who stands closer than that. */
+	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const override;
 	virtual void HandleDeath() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual float RoamRadiusCm() const override { return AnglerRoamRadiusCm; }

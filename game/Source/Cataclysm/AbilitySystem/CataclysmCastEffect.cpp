@@ -3,10 +3,13 @@
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -26,6 +29,8 @@ const FName UCataclysmCastEffect::ScaleParameter(
 
 int32 UCataclysmCastEffect::TimesAsked = 0;
 FName UCataclysmCastEffect::LastDamageTypeAsked = NAME_None;
+FString UCataclysmCastEffect::LastSystemAsked;
+FVector UCataclysmCastEffect::LastPlaceAsked = FVector::ZeroVector;
 
 namespace
 {
@@ -60,6 +65,40 @@ namespace
 		}
 		return System;
 	}
+
+	struct FCataclysmEnemysCast
+	{
+		const TCHAR* DamageType;
+		const TCHAR* Path;
+	};
+	constexpr FCataclysmEnemysCast CataclysmEnemysCasts[] = {
+		{TEXT("Death"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death")},
+	};
+}
+
+const TCHAR* UCataclysmCastEffect::SystemPathFor(const AActor* Caster, FName DamageType)
+{
+	if (UCataclysmElementVisuals::IsOfAnEnemy(Caster))
+	{
+		for (const FCataclysmEnemysCast& One : CataclysmEnemysCasts)
+		{
+			if (DamageType == FName(One.DamageType))
+			{
+				return One.Path;
+			}
+		}
+	}
+	return SystemAssetPath;
+}
+
+TArray<FString> UCataclysmCastEffect::FilesForEnemies()
+{
+	TArray<FString> Files;
+	for (const FCataclysmEnemysCast& One : CataclysmEnemysCasts)
+	{
+		Files.Add(One.Path);
+	}
+	return Files;
 }
 
 float UCataclysmCastEffect::ScaleFor(float RadiusCm)
@@ -73,9 +112,7 @@ float UCataclysmCastEffect::ScaleFor(float RadiusCm)
 FName UCataclysmCastEffect::DamageTypeFor(const AActor* Caster,
 										  const FGameplayTag& SkillElement)
 {
-	// THE CASTER FIRST. Nothing an enemy does reaches this shape today, because
-	// skill templates are granted only through the player's weapon slots, but
-	// the order is the same one the strike arc and the projectile body use and a
+	// THE CASTER FIRST, the same order the strike arc and the projectile body use: a
 	// third variation of it is how the three would come to disagree.
 	const FName FromCaster = UCataclysmSkillEffects::DamageTypeOf(Caster);
 	if (!FromCaster.IsNone())
@@ -119,6 +156,26 @@ FRotator UCataclysmCastEffect::FacingFor(const FVector& Direction,
 	return Flat.Rotation();
 }
 
+FVector UCataclysmCastEffect::PlaceFor(const AActor* Caster, const FVector& Direction, float Scale)
+{
+	if (!Caster)
+	{
+		return FVector::ZeroVector;
+	}
+	const FVector Middle = Caster->GetActorLocation();
+	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Caster);
+	if (!Creature)
+	{
+		return Middle;
+	}
+	const FVector Way = FacingFor(Direction, Caster).Vector();
+	const FVector Leaves = Creature->ShotLeavesFrom(Middle + Direction) - Middle;
+	const double Hand = HandAheadCm + HandAheadPerScaleCm * Scale;
+	const double Ahead = FMath::Max3(Hand, FVector::DotProduct(Leaves, Way), static_cast<double>(Creature->GetCapsuleComponent()->GetScaledCapsuleRadius()));
+	const double Above = FMath::IsNearlyZero(Leaves.Z) ? HandAboveCm : Leaves.Z;
+	return Middle + Way * (Ahead - Hand) + FVector(0.0, 0.0, Above - HandAboveCm);
+}
+
 UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 												 const FVector& Direction,
 												 FName DamageType,
@@ -130,6 +187,11 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	// appeared".
 	++TimesAsked;
 	LastDamageTypeAsked = DamageType;
+	const TCHAR* const Path = SystemPathFor(Caster, DamageType);
+	LastSystemAsked = Path;
+	const float Scale = ScaleFor(RadiusCm);
+	const FVector Place = PlaceFor(Caster, Direction, Scale);
+	LastPlaceAsked = Place;
 
 	if (!Caster)
 	{
@@ -143,7 +205,7 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 		return nullptr;
 	}
 
-	UNiagaraSystem* System = CataclysmLoadCastWindupSystem();
+	UNiagaraSystem* System = Path == SystemAssetPath ? CataclysmLoadCastWindupSystem() : FCataclysmReadyAssets::Get<UNiagaraSystem>(Path);
 	if (!System)
 	{
 		return nullptr;
@@ -162,7 +224,7 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	const bool bMayBeCulled = UCataclysmProjectileEffect::MayBeCulled(Caster);
 	UNiagaraComponent* Component =
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			World, System, Caster->GetActorLocation(),
+			World, System, Place,
 			FacingFor(Direction, Caster), FVector::OneVector,
 			/*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None,
 			/*bPreCullCheck=*/bMayBeCulled);
@@ -178,7 +240,7 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	if (UCataclysmElementVisuals::ColoursFor(DamageType, Primary, Secondary))
+	if (UCataclysmElementVisuals::ColoursFor(DamageType, UCataclysmElementVisuals::IsOfAnEnemy(Caster), Primary, Secondary))
 	{
 		Component->SetVariableLinearColor(ElementColourParameter, Primary);
 		Component->SetVariableLinearColor(ElementColourDarkParameter, Secondary);
@@ -188,7 +250,12 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	// designed row uses it. Every row of game/Data/WeaponSkills.csv that carries
 	// a shape names one, so nothing in the shipped data takes this path.
 
-	Component->SetVariableFloat(ScaleParameter, ScaleFor(RadiusCm));
+	Component->SetVariableFloat(ScaleParameter, Scale);
+	if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(World, Caster->GetActorLocation(), FloorZ))
+	{
+		// WHERE THE EARTH LIES THAT A SOLDIER'S FOOT THROWS UP.
+		Component->SetVariableFloat(TEXT("Floor"), static_cast<float>(Place.Z) - FloorZ);
+	}
 
 	// NOTHING SETS Intensity, Duration, ImpactNormal OR TargetPosition, and the
 	// system exposes all four anyway. docs/Niagara_Conventions.md section 2

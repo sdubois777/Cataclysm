@@ -3,6 +3,7 @@
     python tools/placed_thing_shots.py run <worktree root> <a new or empty folder>
     python tools/placed_thing_shots.py rules <worktree root> <a new or empty folder>       # the altar, the gates and the seal at the stairs, and two bearers
     python tools/placed_thing_shots.py blood <worktree root> <a new or empty folder>       # of the rules only the blood from four sides, and one bearer
+    python tools/placed_thing_shots.py stairs <worktree root> <a new or empty folder>      # the stairs open, shut and opening; `side` is from 12 m
     python tools/placed_thing_shots.py cost <worktree root> <a new or empty folder>
     python tools/placed_thing_shots.py read <a folder a run filled>        # the sheets again, without the game
 
@@ -35,7 +36,8 @@ SAYS = re.compile(r"(?:Display|Error|Warning): ((?:PLACED THING (?:SHOTS|COST)).
 
 
 #: What each kind of run adds to the command line, and the order of the lights and the eyes in the sheets.
-FLAGS = {"run": "", "rules": " -CataclysmPlacedRules", "blood": " -CataclysmPlacedRules -CataclysmPlacedBlood", "cost": " -CataclysmPlacedCost"}
+FLAGS = {"run": "", "rules": " -CataclysmPlacedRules", "blood": " -CataclysmPlacedRules -CataclysmPlacedBlood",
+         "stairs": " -CataclysmPlacedRules -CataclysmPlacedStairs", "cost": " -CataclysmPlacedCost"}
 LIGHTS, EYES = ("sun", "shade", "stairs", "run"), ("game", "near", "side")
 
 

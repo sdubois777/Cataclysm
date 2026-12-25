@@ -30,7 +30,7 @@ namespace CataclysmSkillVisualsFile
  * WHAT A SERVANT PLAYS IN THE PACKAGED GAME. That holds each clip only packed. Until 2026-12-24 the servants' bodies asked for the unpacked
  * clip, which only an editor holds, and the packaged game stopped as soon as one put its body on. They play the packed clip everywhere now.
  * Here every bone of the body is compared with the packed clip, which it must show. How far that is from the clip as it was made is only
- * reported: up to 6 cm in the Husk's quickest movements on 2026-12-24, 0.01 cm in the calm ones, and why is not known yet.
+ * reported: up to 7 cm in the Husk's quickest movements on 2026-12-24, because these clips are made at 60 pictures a second and packed at 30.
  */
 namespace CataclysmServantsInAPackageTest
 {
@@ -146,67 +146,55 @@ bool FCataclysmServantsInAPackageTest::RunTest(const FString&)
 			// THE EDITOR PACKS A CLIP WHEN IT IS FIRST NEEDED, and hands out the unpacked one until that is done.
 			Clip->CacheDerivedDataForCurrentPlatform();
 			TestTrue(FString::Printf(TEXT("set-up: %s is packed"), *Clip->GetName()), Clip->IsCompressedDataValid());
-			// THE LIVING, AND THE REMAINS OF A DEAD ONE (`ACataclysmBodyRemains`), which play the last clip or wait.
-			for (const bool bRemains : {false, true})
+			// THE LAST CLIP IS WHAT ITS REMAINS PLAY (`ACataclysmBodyRemains`): it takes the bones out of their places, and they have to go there.
+			USkeletalMeshComponent* const Shown = NewObject<USkeletalMeshComponent>(Owner);
+			Shown->SetSkeletalMeshAsset(const_cast<USkeletalMesh*>(Mesh));
+			Shown->RegisterComponentWithWorld(World);
+			Anim::UseOn(Shown);
+			Anim::LetTheHandKeepItsWeapon(Shown);
+			Anim::PlayLoop(Shown, Clip, /*bLooping=*/false, /*PlayRate=*/1.0f);
+			double Seconds = 0.0;
+			FOff Shows;
+			FOff Lost;
+			FOff Between;
+			const FFrameRate Pictures = Clip->GetDataModel()->GetFrameRate();
+			for (const double Share : {0.0, 0.2, 0.4, 0.6, 0.8, 0.95})
 			{
-				if (bRemains ? Path != Its.FallsApart && Path != Its.Waits : Path == Its.FallsApart)
+				const double Then = Share * Clip->GetPlayLength();
+				Shown->TickAnimation(static_cast<float>(Then - Seconds), /*bNeedsValidRootMotion=*/false);
+				Shown->RefreshBoneTransforms(nullptr);
+				Seconds = Then;
+				TArray<FTransform> Packed = InTheClip(*Mesh, *Clip, Seconds, /*bAsMade=*/false);
+				const TArray<FTransform> Made = InTheClip(*Mesh, *Clip, Seconds, /*bAsMade=*/true);
+				const double AtAPicture = Pictures.AsSeconds(FFrameTime(Pictures.AsFrameTime(Seconds).RoundToFrame()));
+				const TArray<FTransform> PackedThen = InTheClip(*Mesh, *Clip, AtAPicture, /*bAsMade=*/false);
+				const TArray<FTransform> MadeThen = InTheClip(*Mesh, *Clip, AtAPicture, /*bAsMade=*/true);
+				for (const FBoneIndexType Bone : Shown->RequiredBones)
 				{
-					continue;
+					Lost.Look(PackedThen[Bone], MadeThen[Bone], Bones.GetBoneName(Bone), AtAPicture);
+					Between.Look(Packed[Bone], Made[Bone], Bones.GetBoneName(Bone), Seconds);
 				}
-				USkeletalMeshComponent* const Shown = NewObject<USkeletalMeshComponent>(Owner);
-				Shown->SetSkeletalMeshAsset(const_cast<USkeletalMesh*>(Mesh));
-				Shown->RegisterComponentWithWorld(World);
-				Anim::UseOn(Shown);
-				Anim::LetTheHandKeepItsWeapon(Shown);
-				if (bRemains)
+				if (bHasAWeaponsBone)
 				{
-					Anim::LetBonesLeaveTheirPlaces(Shown);
+					// THE WEAPON IS PUT INTO THE HAND: moved there as the clip moves it from its place at rest.
+					Packed[Weapon] = Packed[Weapon].GetRelativeTransform(Rest[Weapon]) * Rest[Weapon].GetRelativeTransform(Rest[Hand]) * Packed[Hand];
 				}
-				Anim::PlayLoop(Shown, Clip, /*bLooping=*/false, /*PlayRate=*/1.0f);
-				double Seconds = 0.0;
-				FOff Shows;
-				FOff Lost;
-				FOff Between;
-				const FFrameRate Pictures = Clip->GetDataModel()->GetFrameRate();
-				for (const double Share : {0.0, 0.2, 0.4, 0.6, 0.8, 0.95})
+				for (const FBoneIndexType Bone : Shown->RequiredBones)
 				{
-					const double Then = Share * Clip->GetPlayLength();
-					Shown->TickAnimation(static_cast<float>(Then - Seconds), /*bNeedsValidRootMotion=*/false);
-					Shown->RefreshBoneTransforms(nullptr);
-					Seconds = Then;
-					TArray<FTransform> Packed = InTheClip(*Mesh, *Clip, Seconds, /*bAsMade=*/false);
-					const TArray<FTransform> Made = InTheClip(*Mesh, *Clip, Seconds, /*bAsMade=*/true);
-					const double AtAPicture = Pictures.AsSeconds(FFrameTime(Pictures.AsFrameTime(Seconds).RoundToFrame()));
-					const TArray<FTransform> PackedThen = InTheClip(*Mesh, *Clip, AtAPicture, /*bAsMade=*/false);
-					const TArray<FTransform> MadeThen = InTheClip(*Mesh, *Clip, AtAPicture, /*bAsMade=*/true);
-					for (const FBoneIndexType Bone : Shown->RequiredBones)
+					if (bHasAWeaponsBone && Bones.GetParentIndex(Bone) == Weapon)
 					{
-						Lost.Look(PackedThen[Bone], MadeThen[Bone], Bones.GetBoneName(Bone), AtAPicture);
-						Between.Look(Packed[Bone], Made[Bone], Bones.GetBoneName(Bone), Seconds);
+						// WHAT HANGS FROM THE WEAPON goes with it and carries nothing of the body.
+						continue;
 					}
-					if (bHasAWeaponsBone)
-					{
-						// THE WEAPON IS PUT INTO THE HAND: moved there as the clip moves it from its place at rest.
-						Packed[Weapon] = Packed[Weapon].GetRelativeTransform(Rest[Weapon]) * Rest[Weapon].GetRelativeTransform(Rest[Hand]) * Packed[Hand];
-					}
-					for (const FBoneIndexType Bone : Shown->RequiredBones)
-					{
-						if (bHasAWeaponsBone && Bones.GetParentIndex(Bone) == Weapon)
-						{
-							// WHAT HANGS FROM THE WEAPON goes with it and carries nothing of the body.
-							continue;
-						}
-						Shows.Look(Shown->GetComponentSpaceTransforms()[Bone], Packed[Bone], Bones.GetBoneName(Bone), Seconds);
-						++Looked;
-					}
+					Shows.Look(Shown->GetComponentSpaceTransforms()[Bone], Packed[Bone], Bones.GetBoneName(Bone), Seconds);
+					++Looked;
 				}
-				const TCHAR* const Whose = bRemains ? TEXT("the remains") : TEXT("the living");
-				TestTrue(FString::Printf(TEXT("**%s, %s: seen as the packed clip has it**: %s"), *Clip->GetName(), Whose, *Shows.Said()),
-						 Shows.Cm < MostCm && Shows.Degrees < MostDegrees);
-				AddInfo(FString::Printf(TEXT("%s, %s, %.0f pictures a second: shown %s; packed %s; between two pictures %s"), *Clip->GetName(), Whose,
-										Pictures.AsDecimal(), *Shows.Said(), *Lost.Said(), *Between.Said()));
-				Shown->DestroyComponent();
 			}
+			TestTrue(FString::Printf(TEXT("**%s: seen as the packed clip has it**: %s"), *Clip->GetName(), *Shows.Said()),
+					 Shows.Cm < MostCm && Shows.Degrees < MostDegrees);
+			AddInfo(FString::Printf(TEXT("%s, %.0f pictures a second: shown %s; packed %s; between two pictures %s"), *Clip->GetName(),
+									Pictures.AsDecimal(), *Shows.Said(), *Lost.Said(), *Between.Said()));
+			Shown->DestroyComponent();
 		}
 	}
 	AddInfo(FString::Printf(TEXT("%d bodies, %d places of bones compared"), Seen.Num(), Looked));

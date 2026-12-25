@@ -166,6 +166,11 @@ bool FCataclysmKneel::Kneels(const ACharacter* Enemy)
 		&& !UCataclysmSkillEffects::IsDead(Enemy);
 }
 
+bool FCataclysmKneel::HoldsItsPace(ACharacter* Enemy)
+{
+	return CataclysmKneelFile::Sagging().Contains(Enemy);
+}
+
 void FCataclysmKneel::Watch(ACharacter* Enemy)
 {
 	UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Enemy);

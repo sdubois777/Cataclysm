@@ -170,6 +170,7 @@ public:
 	 * BEFORE IT WEARS A BUILD IT WALKS AS IT DID, at the figure read off its movement component.
 	 */
 	virtual void RefreshWalkSpeed() override;
+	virtual bool AGraphMovesItsLegs() const override { return true; }
 
 	// ----------------------------------------------------------------------
 	// Its brain and its potions -- layer 2, 2026-10-25

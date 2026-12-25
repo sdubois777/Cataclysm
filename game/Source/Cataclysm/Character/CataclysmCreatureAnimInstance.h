@@ -76,13 +76,6 @@ public:
 							 float StartSeconds = 0.0f, bool bThenItsBeginning = true);
 
 	/**
-	 * From now on the LOOP on `Mesh` moves its bones apart where it says so. A skeleton may be set to take only the turning of its
-	 * bones out of a clip, so that one clip fits bodies of other measures; what falls to pieces needs the places too. Not for what is
-	 * played over the loop. Nothing on a mesh without this instance.
-	 */
-	static void LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh);
-
-	/**
 	 * From now on a weapon that hangs on `WeaponBone` stays in the hand, whatever plays. That bone hangs from the root and not from the
 	 * hand: between two clips the hand goes round in an arc and the bone straight, and the palm left a scythe's shaft by up to 32 cm
 	 * (worked out 2026-12-23; 1.1 cm this way). So a clip keeps there not where the weapon IS but HOW IT LIES IN THE HAND, as a movement
@@ -197,7 +190,6 @@ private:
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
 	float LoopStartSeconds = 0.0f;
-	bool bBonesLeaveTheirPlaces = false;
 	bool bHandKeepsItsWeapon = false;
 
 	/** Counts `PlayLoop` calls, so the proxy restarts the loop's time on each, the same clip included. */

@@ -2,9 +2,33 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The stairs are seen as stairs of the dungeon's stone, and a rusted grate lies over them while they are shut
+
+**SAID FIRST.** Judged in still pictures taken in the game; nobody has played with them yet. The dust of the falling grate is faint: it stays
+inside the opening and almost nothing of it is left after 0.6 seconds.
+
+**The coordinating session's order, 2026-12-24.** Until then the way down was three grey blocks, a stand-in the owner approved on 2026-08-21.
+
+- **What is seen:** two worn steps up to a low rim, and inside it a flight down into the dark (`tools/models/dungeon_stairs.py`, 6,122 triangles). A corner of
+  the lowest step is broken off and a stone of the rim has sunk, so that left and right are not alike from 12 m. The steps are a little lighter than the
+  floor (their tops 91 to 99 of 255 in the sun beside a floor of 70 to 73, in the game's picture from 5 m), the opening is black. No glow marks it.
+- **What is walked on stays:** the three blocks, 400, 300 and 200 cm wide and 60 cm high together, now unseen. Place, size and reach have not changed, and
+  the Blood Gates and the Infernal Seal lie on them as before.
+- **There is no hole in the floor.** The flight goes down 40 cm inside the raised blocks and looks deeper, because each tread is shorter, narrower and
+  darker than the one before. This works from one side only: the game's camera never turns, and the model faces it on every floor.
+- **A grate over shut stairs** (`stairs_grate.py`, 1,500 triangles), of dark grey iron with three large patches of rust; all in one brown it read as wooden
+  slats from the game's camera. Most rules that shut the stairs lay nothing on them, a floor's boss among them, and
+  only the floor panel said so. The grate lies there as long as `ACataclysmDungeonGameMode::StairsSealedBy` names any rule but one whose own thing lies on
+  the stairs. When they open it falls into the dark in 0.4 seconds with dust, and nobody goes down before it is gone. A load shows it as it is.
+- **Judgements:** where the gates or the seal have opened and another rule still holds the stairs, the grate lies there after them. In the rooms of the
+  last bosses the stairs are seen from the boss's death on, without a grate. The same stairs stand there and in every dungeon until the four worlds have
+  their own.
+
+---
+
 ## 2026-12-24 — A larger body's feet go slower, so that they keep to the floor
 
-**SAID FIRST.** Nobody has played it. The Brute and the Corrupted Stalker still step too fast when they are rare: their animation Blueprints choose the rate.
+**SAID FIRST.** Nobody has played it. The Gatekeeper's and the Centurion's steps are not measured, because their clothes hide their feet.
 
 **From the owner, 2026-12-24**, on a film of a boss: "The boss slides while walking". The film's fault was its own, but the game had one of the same kind.
 An enemy grows with its rarity (`BodyScale` in `game/Data/EnemyRarities.csv`: 1.2 for an Elite one, 2.0736 for a Boss, 2.48832 for a Cataclysm Boss), and
@@ -14,7 +38,11 @@ its stride with it. Its speed stays, and so did the rate of its walking clip: it
   (`ACataclysmEnemyCharacter::StepRateAtItsSize`). The coordinating session's ruling. No creature's speed changes.
 - **The limits of 0.2 and 2.5 hold the rate only after that.** So a large creature's charge fits its speed more often than a small one's.
 - **The Watcher** wears its body at 1/2.0736 of the size it was made in, so on the Boss rung it walks at exactly the rate it was made for.
-- **Where nobody has measured a clip's stride** it plays as made on a Common creature, and slower by its size on a rarer one.
+- **Where nobody has measured a clip's stride**, or its feet go within about 7% of its speed, it plays as made on a Common creature, and slower by its size on
+  a rarer one.
+- **The Brute and the Corrupted Stalker**, whose legs an animation Blueprint moves, play their whole body at the rate for their size while they walk.
+- **Measured from pictures** (`game/docs/enemy-source-assets.md`): the Legionary's feet went a fifth too slowly for his speed, the Gunner's a quarter too fast,
+  the Lich's a third and the Grave Risen's half too slowly. Each clip now plays at the rate that fits.
 - The Wraith hovers and keeps its rate.
 
 ---
@@ -20461,6 +20489,8 @@ three of the boss's hits, 11,093 sent and 2,961 landed on the owner.
 bone pyre draws its 3 m blast radius on the floor with the existing warning circle, in its damage type's colour. The
 circle's fill sweeps out over the fuse and reaches the edge as the pyre explodes. The circle is taken away when the pyre
 explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included.
+
+**The colour was replaced on 2026-12-24 by the coordinating session:** a circle on the floor that says "an enemy's blow lands here" is red everywhere, so an enemy's pyre keeps the telegraph's red, and only a pyre that is not an enemy's is in its type's colour.
 
 **The owner's ruling on the pyre's strength on arena bosses, verbatim:** "No change (Recommended)". Its health and its
 blast are kept as they were, and only the floor warning is added.
