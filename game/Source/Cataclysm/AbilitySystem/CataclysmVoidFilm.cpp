@@ -96,6 +96,32 @@ namespace CataclysmVoidFilm
 				 FAct{3.2f, ESlot::BasicAttack}, FAct{5.3f, ESlot::Aura, FAt(0.0, 100.0)}});
 		}
 
+		/** WHAT FEEDING DARK IS SEEN AS, in under eight seconds: the bare floor, standing and turning once, running a curve, one kill, then five in one blow of Crack
+		 * Together; and more dying at once under Many Arms than the jaws can take. For the Whip. */
+		void AddAuraSwims()
+		{
+			// THE KEY AGAIN AT THE END: each scene is played more than once, and the aura would still be on.
+			Add(TEXT("feeding_dark_swims"), 9.0f, FAt(-50.0, -450.0), FAt(350.0, 100.0),
+				{Weak(450.0, 60.0, -90.0f, 1.0f), FStand{FAt(310.0, 160.0), -90.0f}, FStand{FAt(420.0, 230.0), -90.0f}, FStand{FAt(260.0, 340.0), -90.0f},
+				 FStand{FAt(380.0, 390.0), -90.0f}, FStand{FAt(500.0, 420.0), -90.0f}},
+				{FAct{0.45f, ESlot::Aura, FAt(-50.0, 0.0)}, FAct{2.8f, ESlot::None, FAt(4000.0, -450.0), 0.6f}, FAct{3.4f, ESlot::None, FAt(4000.0, 3510.0), 0.6f},
+				 FAct{4.0f, ESlot::None, FAt(360.0, 4000.0), 0.6f}, FAct{5.0f, ESlot::BasicAttack}, FAct{6.3f, ESlot::Heavy, FAt(360.0, 390.0)},
+				 FAct{8.7f, ESlot::Aura, FAt(360.0, 390.0)}});
+			All.Last().Happens.Add({0.75f, FHappens::EKind::TurnsOnce, INDEX_NONE, 2.0f});
+			// NOT BEFORE, or the blow that kills the first would take some of them with it.
+			for (int32 Index = 1; Index < 6; ++Index)
+			{
+				All.Last().Happens.Add({5.8f, FHappens::EKind::Weakened, Index});
+			}
+			const FStands Six = {Weak(0.0, 330.0, -90.0f, 1.0f), Weak(300.0, 130.0, 180.0f, 1.0f), Weak(250.0, -260.0, 135.0f, 1.0f),
+										Weak(-60.0, -380.0, 90.0f, 1.0f), Weak(-300.0, -60.0, 0.0f, 1.0f), Weak(-250.0, 270.0, -45.0f, 1.0f)};
+			Add(TEXT("feeding_dark_many"), 6.2f, FAt(0.0, 0.0), FAt(0.0, 200.0), Six,
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 330.0)}, FAct{1.2f, ESlot::Ultimate, FAt(0.0, 330.0)}, FAct{5.4f, ESlot::Aura, FAt(0.0, 330.0)}});
+			// FOR ITS TIMES (`-CataclysmSkillFilmCost`): the body alone, and the same six killed without the aura.
+			Add(TEXT("feeding_dark_quiet"), 4.0f, FAt(0.0, 0.0), FAt(0.0, 200.0), {}, {FAct{PressSeconds, ESlot::Aura, FAt(0.0, 330.0)}});
+			Add(TEXT("feeding_dark_without"), 6.2f, FAt(0.0, 0.0), FAt(0.0, 200.0), Six, {FAct{1.2f, ESlot::Ultimate, FAt(0.0, 330.0)}});
+		}
+
 		/** And with each of its two skill enchantments: a first bite at half health, and a Support skill that lasts longer for each death. */
 		void AddAuraWorn()
 		{
@@ -229,6 +255,10 @@ namespace CataclysmVoidFilm
 		}
 		Scenes.AddDevices();
 		Scenes.AddAura();
+		if (Weapon == TEXT("Whip"))
+		{
+			Scenes.AddAuraSwims();
+		}
 		Scenes.AddAuraWorn();
 		Scenes.AddWalking();
 		return MoveTemp(Scenes.All);

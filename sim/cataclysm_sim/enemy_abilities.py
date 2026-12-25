@@ -992,7 +992,8 @@ ATTACK_REACH: dict[str, float] = {
 
     # The Imp's reach, as every figure of a voidling is. The Void's second
     # creature, 2026-12-21. It clings to the player from 1.5 metres, further
-    # than it bites, so its bite is mostly for the player's minions.
+    # than it bites, so the player is bitten while five cling already or in a
+    # light, and the player's minions always. The owner, 2026-12-25.
     "Voidling": 1.32,
 
     # The Succubus's and the Lich's 8 metres. It pulls from 10. 2026-12-23.
@@ -2096,7 +2097,7 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # unmarked, as every bite of a swarm is.
             params={"Radius": 1.32, "Angle": 90, "MaxTargets": 1},
             note="A quick swipe at whatever it stands against. A voidling that comes within 1.5 metres of the player "
-                 "clings instead, so this is mostly for the player's minions. Not telegraphed.",
+                 "clings instead, unless five cling already or the player stands in a light. Not telegraphed.",
         ),
     ),
     "Angler": (

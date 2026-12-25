@@ -167,6 +167,7 @@ def test_what_stops_it_clinging_is_asked():
     for question, why in (("IsHostileTo(", "a voidling that fights for the player would cling to them"),
                           ("!UCataclysmSkillEffects::CannotAct(this)", "a stunned one would cling"),
                           ("!UCataclysmFear::FleeSourceOf(", "one that flees in fear would cling"),
+                          ("!HasPendingBasicAttack()", "one in the middle of its blow would cling"),
                           ("VoidParasiteAttachCm", "it would cling from any distance")):
         assert question in body, f"MayClingTo no longer asks {question}, so {why}"
 
@@ -177,6 +178,17 @@ def test_the_dungeon_asks_every_voidling_in_the_world_on_any_floor():
         "only some voidlings cling, so which do depends on where one came from")
     assert "VoidParasiteKey" not in step, "voidlings cling only on a floor with Void Parasite"
     assert "StandsInALight(Player->GetActorLocation())" in step, "no light takes them off"
+
+
+def test_only_as_many_spring_as_can_hold_on_and_the_nearest_first():
+    """The project owner, 2026-12-25: "if you have 5 stacks they should stop jumping on you and just go to attacking"."""
+    step = body_of(DUNGEON_GAME_MODE, "void ACataclysmDungeonGameMode::StepVoidParasite")
+    steps = [step.index(part) for part in ("Ready.Reset();", "Ready.Sort(", "VoidParasiteStacks >= Effects::VoidParasiteMostStacks",
+                                           "++VoidParasiteStacks;", "Voidling->Destroy()")]
+    assert steps == sorted(steps), "a voidling leaves the floor though the player cannot carry it"
+    text = " ".join(section().split())
+    assert "while five do, every other voidling stays on the floor and attacks the player" in text
+    assert "No voidling clings to a player who stands in one" in text
 
 
 def test_every_light_does_both_jobs():
@@ -229,9 +241,9 @@ def test_a_figure_of_the_rule_is_what_the_document_says(words, name, scale):
 
 
 def test_the_counts_of_the_rule_are_what_the_document_says():
-    """Five count, a Void floor has three lights, and Void Parasite one. The counts are words in the document."""
+    """Five cling at most, a Void floor has three lights, and Void Parasite one. The counts are words in the document."""
     prose = " ".join(section().split())
-    assert constant("VoidParasiteMostStacks", EFFECTS_H) == 5 and "five at most count: a sixth is gone" in prose
+    assert constant("VoidParasiteMostStacks", EFFECTS_H) == 5 and "Five at most cling: while five do" in prose
     assert "VoidFloorLightZonesPerFloor = ShadowyEnemiesLightZonesPerFloor;" in source(EFFECTS_H)
     assert constant("ShadowyEnemiesLightZonesPerFloor", EFFECTS_H) == 3 and "A Void dungeon's floor has three" in prose
     assert constant("VoidParasiteLightZonesPerFloor", EFFECTS_H) == 1

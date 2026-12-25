@@ -40,6 +40,13 @@ THINGS = {
     "bulwark": ("War_RelicBulwark", "relic_shapes", "BULWARK", "war_things", 340, -75),
     "arms": ("Death", "death_arms_shapes", "STATES", "death_arms", 210, -60),
     "reach": ("Death", "death_reach_shapes", "STATES", "death_reach", 210, -50),
+    "totem": ("Death_GrimTotem", "death_placed_shapes", "TOTEM", "death_things", 330, -80),
+    "bloom": ("Death_NecroticBloom", "death_placed_shapes", "BLOOM", "death_things", 340, -80),
+    "coffin": ("Death_ObsidianSarcophagus", "death_placed_shapes", "SARCOPHAGUS", "death_things", 500, -78),
+    "pyre": ("Death_BonePyre", "death_placed_shapes", "PYRE", "death_things", 430, -80),
+    "banner": ("War_WarBanner", "banner_shapes", "BANNER", "war_things", 330, -80),
+    "portal": ("Void_Portal", "portal_shapes", "PORTAL", "void_arch", 460, -86),
+    "crack": ("Void_GraspingTentacles", "crack_shapes", "CRACK", "void_things", 300, 0),
     "anchor": ("Demonic_SoulAnchor", "psyker_shapes", "ANCHOR", "demon", 390, -80),
     "darkseal": ("Void_dark_seal", "dark_seal", "STATES", "void_seal", 480, -90),
     "threads": ("Void_stair_threads", "stair_threads", "STATES", "void_threads", 560, -70),
@@ -58,23 +65,42 @@ CLOSE = {
     "gates": {"full": (((8, 58, 28), (0.9, 0.2, 1)), ((-120, 10, 30), (0.8, 0.6, 1)))},
     "seal": {"four": (((95, 95, 24), (0.9, 0.5, 0.9)), ((30, 60, 24), (0.7, 0.2, 1)))},
     "abyss": {"wide": (((40, 130, 150), (1, -0.6, 0.5)),)},
+    "totem": {"stands": (((2, -4, 212), (1, -0.35, 0.45)),), "cleansed": (((20, 40, 20), (1, 0.2, 0.7)),)},
+    "bloom": {"closed": (((0, 0, 96), (1, -0.4, 0.6)),), "open": (((4, 0, 82), (1, -0.3, 0.9)),), "flat": (((30, 0, 10), (1, -0.4, 1)),)},
+    "coffin": {"sealed": (((40, 70, 78), (1, 0.7, 0.8)),), "three_broken": (((55, -20, 45), (1, -0.5, 0.8)),), "open": (((0, -50, 80), (0.8, -0.5, 1)),)},
+    "pyre": {"loose": (((60, 40, 10), (1, 0.3, 0.8)),), "gathered": (((5, 0, 62), (1, -0.3, 0.6)),)},
+    "banner": {"rolled": (((12, 0, 325), (1, -0.4, 0.3)),), "planted": (((12, 20, 170), (1, 0.4, 0.3)),), "held": (((20, 0, 210), (1, -0.4, 0.3)),), "flag": (((0, 20, 100), (1, -0.3, 0.5)),)},
+    "portal": {"rests": (((10, 60, 235), (1, -0.3, 0.3)),), "eye": (((10, 0, 164), (1, -0.25, 0.3)),), "arms": (((10, 48, 165), (1, -0.35, 0.35)),)},
+    "crack": {"there": (((10, 0, 4), (1, -0.4, 1.1)),)},
     "reach": {"dead_arm": (((2, 0, 48), (1, -0.35, 0.45)),), "dead_arm_shut": (((-12, 0, 25), (0.7, -0.8, 0.7)),), "wraith": (((8, 0, 132), (1, -0.4, 0.55)),), "icicles": (((-22, 0, 94), (0.2, -1, 0.35)),)},
 }
 
 #: What a thing may have in one state, all its parts together (the coordinator's limits of 2026-12-23, 18:02): one wagon walks through a dungeon, the others
-#: stand once or twice on a floor.
-MOST, MORE = 15000, {"wagon": 25000, "anchor": 20000}
+#: stand once or twice on a floor. The last six (2026-12-24, 21:08): 8,000, and 3,000 for the pyre, which stands there more often.
+MOST, MORE = 15000, {"wagon": 25000, "anchor": 20000, "pyre": 3000, "crack": 3000} | dict.fromkeys(("totem", "bloom", "coffin", "banner", "portal"), 8000)
 
 #: Of these things only these states are written to files; the others are for the pictures.
 WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",), "arms": ("bell", "stone1", "stone2", "stone3", "ridge", "ridge_skull", "slab", "slab_broken")}
 #: Which pictures have a second set beside them: the word in a part's name that says it wears that one, and how its files begin.
-SECOND = {"wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye")}
+SECOND = {"war_things": ("cloth", "war_flags"), "wagon": ("cloth", "wagon_cloth"), "demon": ("head", "rift"), "void_seal": ("eye", "void_eye"), "void_things": ("eye", "void_eye"), "void_arch": ("eye", "void_eye")}
 #: Picture sets without metal, whose third picture's blue is their cover: 0 where cloth has a hole.
 COVERED = ("death_reach",)
 
 #: Fresh blood as `object_import.py` has it, which says why: rougher than its picture, wet blood smoother, how much of the light it
 #: takes in, and how much of that the wettest gives back.
 BLOOD_ROUGHER, WET_SMOOTHER, BLOOD_TAKES, WET_GIVES_BACK = 0.13, 0.02, 0.46, 0.03
+
+#: What a set's light looks like where it is weakest and strongest, as `object_import.py` has it, which says why.
+COLD, PALE, EMBERS = ((0.075, 0.150, 0.100), (0.560, 0.760, 0.610)), ((0.78, 0.86, 1.0), (0.78, 0.86, 1.0)), ((0.55, 0.018, 0.002), (1.0, 0.26, 0.040))
+
+#: As `object_import.py` has them, which says why: how bright a set's full heat is, which set wears another's pictures, what is changed there, what
+#: is wet, the light out of the portal's tear, and how much of a set's colour is taken out.
+GLOWS = {"void_eye": 9.0}
+SAME_PICTURES = {"void_arch": "void_things"}
+LIGHTER = {"void_arch": ((0.08, 0.20, (1.8, 1.8, 1.8), 0.25), (0.28, 0.62, (0.48, 0.54, 0.68), 0.0), (0.62, 1.0, (1.8, 1.8, 1.8), 0.22))}
+WET = {"void_arch": (0.28, 0.62, 0.24, 0.38, 0.13, (0.46, 0.50, 0.60))}
+SEAM = {"void_arch": ((0.40, 0.20, 0.85), 2.4)}
+FADED = {"war_flags": 0.5}
 
 #: What the player stands ON, and where: in the pictures the figure stands there and not beside it.
 STOOD_ON = {"darkseal": (-62, -42, 3)}
@@ -120,6 +146,25 @@ def states_of(thing, only=()):
     return made
 
 
+def tinted(n, a, b, how="MULTIPLY"):
+    node = n.tree.nodes.new("ShaderNodeMix")
+    node.data_type, node.blend_type = "RGBA", how
+    for k, v in ((0, 1.0), (6, a), (7, b)):
+        n.put(node.inputs[k], v)
+    return node.outputs[2]
+
+
+def shone_on(n, colour, light, share):
+    """What a light that is stronger than 1 may be gives back from this colour."""
+    node, both = n.tree.nodes.new("ShaderNodeVectorMath"), n.tree.nodes.new("ShaderNodeVectorMath")
+    node.operation, both.operation = "MULTIPLY", "SCALE"
+    n.put(node.inputs[0], colour)
+    node.inputs[1].default_value = light
+    n.put(both.inputs[0], node.outputs[0])
+    n.put(both.inputs["Scale"], share)
+    return both.outputs[0]
+
+
 def wears(folder, first, both_sides=False, life=1.0):
     """The preview's material. In Unreal it is made anew from the same three pictures and the same corner colours.
 
@@ -134,7 +179,7 @@ def wears(folder, first, both_sides=False, life=1.0):
 
     def shown(name, plain):
         node = n.tree.nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(str(folder / f"{first}_{name}.png"), check_existing=True)
+        node.image = bpy.data.images.load(str(folder / f"{SAME_PICTURES.get(first, first)}_{name}.png"), check_existing=True)
         node.image.colorspace_settings.name = "Non-Color" if plain else "sRGB"
         if first == "void_eye":
             node.extension = "EXTEND"
@@ -148,7 +193,7 @@ def wears(folder, first, both_sides=False, life=1.0):
     corner = n.tree.nodes.new("ShaderNodeVertexColor")
     corner.layer_name = "Color"
     old, worn, shade = split(corner.outputs[0])[:3]
-    _, rough, metal = split(shown("orm", True))[:3]
+    open_, rough, metal = split(shown("orm", True))[:3]
     if first in COVERED:
         # NOTHING OF THIS SET IS METAL: its blue says where there is cloth and where it has a hole.
         n.set(Alpha=n.math("GREATER_THAN", metal, 0.5))
@@ -171,6 +216,20 @@ def wears(folder, first, both_sides=False, life=1.0):
     wear = n.math("MULTIPLY", worn, n.fit(n.noise(5, 4), 0.42, 0.62))
     bright = n.mix((0.165, 0.128, 0.092) if war else (0.085, 0.078, 0.074), (0.27, 0.265, 0.26), metal)
     skin, dull = n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16)))
+    if first in LIGHTER or first in FADED:
+        own = 0.0
+        change = n.tree.nodes.new("ShaderNodeHueSaturation")
+        n.put(change.inputs["Color"], skin)
+        n.put(change.inputs["Saturation"], 1.0 - FADED.get(first, 0.0))
+        if first in LIGHTER:
+            place = n.tree.nodes.new("ShaderNodeSeparateXYZ")
+            n.put(place.inputs[0], n.tree.nodes.new("ShaderNodeUVMap").outputs[0])
+            down = n.math("SUBTRACT", 1.0, place.outputs[1])
+            within = lambda top, bottom: n.math("MULTIPLY", n.math("GREATER_THAN", down, top), n.math("LESS_THAN", down, bottom))  # noqa: E731
+        skin = change.outputs[0]
+        for top, bottom, more, gives in LIGHTER.get(first, ()):
+            inside = within(top, bottom)
+            skin, own = tinted(n, skin, n.mix((1, 1, 1), more, inside)), n.math("ADD", own, n.math("MULTIPLY", inside, gives))
     if first == "demon":
         # OLD BLOOD has dried into the stone: its edge is uneven, and it is as dull as the stone.
         dried = n.math("MULTIPLY", n.fit(n.math("ADD", old, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(9, 5), 0.5), 0.9)), 0.30, 0.62), 0.90)
@@ -179,8 +238,12 @@ def wears(folder, first, both_sides=False, life=1.0):
         # IT TAKES THE LIGHT IN: without this its own skin is lighter than its colour.
         # FRESH BLOOD reflects little of the sky too, and wet blood hardly more.
         n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", n.math("MAXIMUM", dried, fresh), n.math("MULTIPLY", wet, WET_GIVES_BACK)), BLOOD_TAKES)))
-    n.set(Base_Color=skin, Metallic=metal, Roughness=dull,
-          Emission_Color=(0.78, 0.86, 1.0) if first.startswith("void") else n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), heat), Emission_Strength=n.math("MULTIPLY", n.math("POWER", heat, 1.3), 3.0))
+    shines, strong = n.mix(*{"death": COLD, "void": PALE}.get(first.split("_")[0], EMBERS), heat), n.math("MULTIPLY", n.math("POWER", heat, 1.3), GLOWS.get(first, 3.0))
+    if first in WET:
+        top, bottom, wettest, driest, *_ = WET[first]
+        dry = n.fit(rough, 0.50, 0.74)
+        dull = n.mix(dull, n.mix(wettest, driest, dry), within(top, bottom))
+    n.set(Base_Color=skin, Metallic=metal, Roughness=dull, Emission_Color=shines, Emission_Strength=strong)
     turned = split(shown("normal", True))
     back = n.tree.nodes.new("ShaderNodeCombineColor")
     for k, v in enumerate((turned[0], n.math("SUBTRACT", 1.0, turned[1]), turned[2])):
@@ -188,6 +251,24 @@ def wears(folder, first, both_sides=False, life=1.0):
     node = n.tree.nodes.new("ShaderNodeNormalMap")
     n.put(node.inputs["Color"], back.outputs[0])
     n.set(Normal=node.outputs[0])
+    if first in WET:
+        # Nothing of these pictures is hot, so this is all the light they give.
+        mirrored, facing = n.tree.nodes.new("ShaderNodeVectorMath"), n.tree.nodes.new("ShaderNodeNewGeometry")
+        mirrored.operation = "REFLECT"
+        away = n.tree.nodes.new("ShaderNodeVectorMath")
+        away.operation = "SCALE"
+        n.put(away.inputs[0], facing.outputs["Incoming"])
+        away.inputs["Scale"].default_value = -1.0
+        n.put(mirrored.inputs[0], away.outputs[0])
+        n.put(mirrored.inputs[1], node.outputs[0])
+        height = n.tree.nodes.new("ShaderNodeSeparateXYZ")
+        n.put(height.inputs[0], mirrored.outputs[0])
+        shine = n.math("POWER", n.fit(n.math("ADD", n.math("MULTIPLY", height.outputs[2], 0.5), 0.6), 0, 1), 7.0)
+        shine = n.math("MULTIPLY", n.math("MULTIPLY", shine, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", dry, 0.8))), n.math("MULTIPLY", open_, within(top, bottom)))
+        near = n.math("MULTIPLY", n.math("POWER", n.math("SUBTRACT", 1.0, cold), 2.0), n.math("MULTIPLY", open_, life))
+        lights = [tinted(n, skin, n.mix((0, 0, 0), (1, 1, 1), n.math("MULTIPLY", open_, own))),
+                  n.mix((0, 0, 0), WET[first][5], n.math("MULTIPLY", shine, WET[first][4])), shone_on(n, shown("colour", False), [one * SEAM[first][1] for one in SEAM[first][0]], near)]
+        n.set(Emission_Color=tinted(n, tinted(n, lights[0], lights[1], "ADD"), lights[2], "ADD"), Emission_Strength=n.math("ADD", 1.0, 0.0))  # a node, so that it takes the other's place
     return n.material
 
 
@@ -268,7 +349,7 @@ def grey(folder, first, cloth=False):
         n.put(blue.inputs[0], holes.outputs[0])
         n.set(Alpha=n.math("GREATER_THAN", blue.outputs[2], 0.5))
     node = n.tree.nodes.new("ShaderNodeTexImage")
-    node.image = bpy.data.images.load(str(folder / f"{first}_normal.png"), check_existing=True)
+    node.image = bpy.data.images.load(str(folder / f"{SAME_PICTURES.get(first, first)}_normal.png"), check_existing=True)
     node.image.colorspace_settings.name = "Non-Color"
     if first == "void_eye":
         node.extension = "EXTEND"

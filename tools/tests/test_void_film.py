@@ -34,7 +34,7 @@ def test_every_part_of_the_film_is_in_its_scene_and_the_film_is_short_enough(fil
     assert film["at_most"] <= 40
     assert sum(skill_film.seconds_shown(part) for part in film["parts"]) <= film["at_most"]
     for part in film["parts"]:
-        lasts = {**scenes_of(part["weapon"]), **scenes_of("AddAura"), **scenes_of("AddWalking")}
+        lasts = {**scenes_of(part["weapon"]), **scenes_of("AddAura"), **(scenes_of("AddAuraSwims") if part["weapon"] == "Whip" else {}), **scenes_of("AddWalking")}
         assert 0 <= part["from"] < part["to"] <= lasts[part["take"]], part
         assert part["mode"] in skill_film.SHOWN
 

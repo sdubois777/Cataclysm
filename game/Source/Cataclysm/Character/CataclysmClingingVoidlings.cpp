@@ -161,7 +161,7 @@ FTransform UCataclysmClingingVoidlings::HeldAt(int32 Place) const
 	return OnTheBone[Place] * PlayersBody()->GetSocketTransform(BoneOf(Place));
 }
 
-int32 UCataclysmClingingVoidlings::NextPlace()
+int32 UCataclysmClingingVoidlings::FreePlace() const
 {
 	for (int32 Place = 0; Place < Places; ++Place)
 	{
@@ -170,8 +170,8 @@ int32 UCataclysmClingingVoidlings::NextPlace()
 			return Place;
 		}
 	}
-	// ALL FIVE HOLD: each in turn is replaced.
-	return Turn++ % Places;
+	checkNoEntry();
+	return 0;
 }
 
 bool UCataclysmClingingVoidlings::Add(const FSpring* Spring)
@@ -204,7 +204,7 @@ bool UCataclysmClingingVoidlings::Add(const FSpring* Spring)
 
 	FOne One;
 	One.Body = Mesh;
-	One.Place = NextPlace();
+	One.Place = FreePlace();
 	if (Spring)
 	{
 		One.Does = EDoes::Springs;
@@ -224,18 +224,6 @@ bool UCataclysmClingingVoidlings::Add(const FSpring* Spring)
 
 void UCataclysmClingingVoidlings::Hold(FOne& One)
 {
-	// THE ONE WHOSE PLACE IT TAKES is gone only now, not while this one was still in the air.
-	for (int32 Index = All.Num() - 1; Index >= 0; --Index)
-	{
-		if (All[Index].Place == One.Place && All[Index].Does == EDoes::Holds && All[Index].Body != One.Body)
-		{
-			if (USkeletalMeshComponent* Old = All[Index].Body.Get())
-			{
-				Old->DestroyComponent();
-			}
-			All[Index].Body = nullptr;
-		}
-	}
 	One.Does = EDoes::Holds;
 	One.Seconds = 0.0f;
 	if (USkeletalMeshComponent* Mesh = One.Body.Get())
@@ -298,7 +286,10 @@ void UCataclysmClingingVoidlings::Follow(int32 Count, float DeltaSeconds)
 	// still on their way.
 	for (const FSpring& Spring : Waiting)
 	{
-		Add(&Spring);
+		if (Holding() < Wanted)
+		{
+			Add(&Spring);
+		}
 	}
 	Waiting.Reset();
 	while (Holding() < Wanted && Add(nullptr))

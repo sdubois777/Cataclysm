@@ -2,6 +2,112 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — A voidling clings only while the player can carry it, and otherwise it attacks
+
+**SAID FIRST.** Nobody has played it. How often a sixth voidling gets its blow in on a player who keeps moving is not measured.
+
+**The project owner, 2026-12-25, after playing:** "The voidlings are cool, but I think if you have 5 stacks they should stop jumping on you and just go to
+attacking. It's a waste of all those animations we built if they just jump on you no matter what."
+
+- **While five cling, every other voidling stays on the floor and attacks** like any other enemy: its Gnaw, 1.32 m, every 0.9 seconds, with its five
+  movements. Until then the sixth was gone as the others were and took nothing more, by a line of the entry of 2026-09-25 below. That line no longer holds.
+- **More are ready on one beat than places are free:** the nearest cling and the rest attack. The coordinating session's ruling.
+- **One that has begun a blow lands it first.** The coordinating session's ruling. It lasts until the blow lands, at most a third of a second, and not until
+  the movement ends: the movement is almost as long as the pause between two blows, so a voidling beside the player would hardly ever have clung.
+- **None clings to a player who stands in a light**, nor to one on a lit seal of the Void Nexus's room or a shut one of the Hollow's: it attacks. Until then it
+  sprang there and was gone for nothing. This is the coordinating session's and not the owner's, who may object. To take it out, remove the four
+  lines in `ACataclysmDungeonGameMode::StepVoidParasite` that empty the list of the ready ones.
+- **It holds for every voidling:** a Void floor's groups, Void Parasite's, the Hollow's and the Void Nexus's. What clinging takes, the reach of 1.5 m and
+  the most that may be alive at once stay.
+- **No other game was read for this.** The owner stated the rule.
+
+---
+
+## 2026-12-24 — The last six things that rules place have models: totem, bloom, sarcophagus, bone pyre, War Banner and the arch of Portal Unleashing
+
+**SAID FIRST.** Judged in still pictures, from Blender and from the game. Nobody has played with them yet, and none of their movements has been watched as a film.
+
+**The coordinating session's order, 2026-12-24**, on the looks approved in `docs/Enemy_Looks.md`. Until then the game drew a stand-in or nothing for them.
+
+- **Death's four** (`tools/models/death_placed_shapes.py`) are dry: yellow-grey bone, grey wood, black earth, grey linen, black glass, and a pale light only in
+  the totem's lantern and deep in the open bloom. No fire and no slime. **War's banner** (`banner_shapes.py`) is blue-grey cloth; the **Void's arch**
+  (`portal_shapes.py`) is of the floor's grey stone with the Void's one skin.
+- **They move by their rules' clocks** (`CataclysmPlacedThingRows.cpp`): the lantern falls; the bloom swells until its wave; the bone pyre draws together with
+  its fuse; the banner's cloth drops when it is planted and a second one unrolls when the ground was held; the arch shows an eye and then arms in
+  the last 2 seconds before its wave.
+- **Judgements:** the 12 small flags at the banner's edge stand only where there is floor. What was torn from a bloom stays on the floor. The sarcophagus's
+  bands break in no order one could foresee. There is no soot-black banner for the enemy, because only the player plants one.
+- **The portal's front stands in the shade**, because the sun is behind it: in the game it measured 13 of 255 beside a floor of 75. Its stone and its teeth are
+  lighter now and give off a little of their own colour, and a dull violet light lies 14 cm wide on the edge of the tear, twice as strong when the eye looks out or
+  the arms push. The front measures 24.5. **Its skin is the Voidling's**, black and wet: lightened until the front measured 44 it looked like pale plaster. The
+  inside of the tear stays black. For later: that light uneven, stronger along the veins, instead of one band of equal width.
+- **The banner's cloth has half the colour of War's other flags' picture**, because in the game it looked plainly blue and not blue-grey. That changed little there
+  (red 22, green 28, blue 31 instead of 21, 28, 32): the picture was already nearly grey, and most of the blue is the room's light.
+- **Not built:** the totem's light entering the weapon, linen hanging from enemies after it is dispelled, and enemies that turn glassy black.
+
+---
+
+## 2026-12-24 — Grasping Tentacles are four arms out of one crack, and take hold only when they are out
+
+**SAID FIRST.** Judged in still pictures from the game, from 8 m and from near. Nobody has played with them yet.
+
+**The project owner's play, 2026-12-24:** "the grasping tentacles dungeon mod isn't actually spawning tentacles, just some ground shatter effect". The
+rule drew the ground every rule's zone is drawn as, and nothing else. The look built now is the approved one in `docs/Enemy_Looks.md`.
+
+- **What is seen:** a crack in the floor about 1 m wide with five torn slabs (`tools/models/crack_shapes.py`) and four arms, 18 to 23 cm thick at the root and
+  2.2 to 2.8 m long. The order said 14 to 18; in the game's first pictures they were thin lines from 8 m, and they are now also thick for most of their length. The tips show how far it is dangerous, 3 m; no ring is drawn. The zone's own ground effect is gone;
+  if the arms' model or material is missing from the game's files, it is drawn as before and the log says so.
+- **They come out for 0.8 seconds and take hold of nobody before that.** Until now one could grab a quarter of a second after it appeared. The other
+  numbers of the rule are unchanged: 3 m, 5% each quarter second, held 1.5 seconds, 5 seconds until it can grab again.
+- **Four things they do, by the rule's own clock:** come out; wait and feel over the floor, quicker and toward the player within 3 m; hold, when the nearest two,
+  or three where the player stands closer than 1.8 m, shoot to the legs in 0.15 seconds and wind up to 90 cm; and lie limp, dull and flat.
+- **They are not the player's own Grasping Dark**, whose arms are thin, stand up and come singly. The model and the skin are the Void's arm for both; the
+  movement and the material are these arms' own (`CataclysmGraspingArms.cpp`, `tools/generate_grasping_arms.py`).
+- **The material is told how far each arm went since the last picture.** Without that the engine's smoothing over several pictures took a moving arm for still
+  and tore its outer half into dots, so that one could not see how far it reached. A few dots are left during the grab and at the ends of the two free arms.
+- **Judgements:** they stir 0.4 seconds before they can grab again, so that limp always means harmless. An arm is shorter where a wall is near. One who gets
+  farther than 4.8 m away is let go of by the arms, while the rule's hold runs on. Where a red warning lies within 3 m of the crack the arms are half seen
+  through. Beyond 25 m from the player nothing of them is worked out.
+
+---
+
+## 2026-12-24 — What lies on the floor round a body does not turn with it, and Conflagration is a ring of burnt ground
+
+**SAID FIRST.** Nobody has played it. The strip was made anew on 2026-12-25 as one flat model and has been judged in films of the game, with one player standing, turning
+and running, and with twelve enemies inside.
+
+**The owner while playing, 2026-12-24**, verbatim: "conflageration's circle is way too orange, and for some reason it spins with you when you turn which is
+super annoying". The rule and the look below are the coordinating session's order. No genre research was done.
+
+- **The rule for every effect that lasts on a body:** what lies or stands on the floor round it goes where the body goes and keeps its direction. Only what
+  is fastened to the body itself turns with it: a glow, coils round the arms, a wedge before a charge. It holds for a player, a minion and an enemy.
+- **Which those are:** every effect sized by a radius (Conflagration, Living Pyre, Pall of Ending, Grave Muster, Blood and Iron), and two sized by a body that
+  say so in their row (`FCataclysmSkillVisual::bOnTheFloor`): the flames at the feet of enemies inside Conflagration, and the ring of fire round one who
+  holds Burning Wrath. Looks made of models kept their direction already. **Whichever way it is hung there:** the flames at the feet of enemies came by
+  another function than the ring and still turned with the enemy until 2026-12-25; both ask one shared function now.
+- **Why it was too orange:** 170 flames a second stood on 25 m of edge and closed it to one even orange band, with an orange line under them that turned by
+  itself.
+- **Conflagration now:** a strip of burnt ground, 10 to 45 cm wide, in pieces of about 60 cm to 3 m that thin out toward both ends and break up into single spots. The
+  stones and their joints show through it, only its cracks are black, and a little soot lies beside it and in the gaps. Its outer edge lies where the aura ends.
+- **It is one flat ring, 106 cm wide, with one material** (`tools/generate_burnt_ring.py`, `CataclysmBurntRing.cpp`), for both skills. Before it was two pictures of
+  10 x 10 m over each other: some 200 square metres of see-through surface for a strip of a few.
+- **It glows only in places:** about five stretches of the cracks at a time, each for three and a half to five seconds, then it dies there and begins elsewhere. The
+  rest is dead ground. Two to four flames up to the ankle stand together on a glowing place and nowhere else: orange in the core, dark red-brown from half their height,
+  and only soot at the point. Over them the lowest smoke is a dull red-brown, as if lit from below, and above it thin and a little lighter than the floor, because darker
+  smoke cannot be seen on dark stone. That smoke is faint. It is gone at the height of a hip. Knee high in all sixteen places for half a second as it is switched on. No light.
+- **Living Pyre's ring is the same strip**, because it was the same closed orange band (120 flames a second). It stays the stronger one: six to eight places glow, with
+  flames up to the knee that grow a little with every hit taken. The fire on the body, its tongues to the edge and its light are as they were approved.
+- **Measured in the film's pictures**, on the strip's own area: 70 of 255 without the aura, 46 with Conflagration and 49 with Living Pyre; at most 0.2 and 1.1 of 100 dots
+  are lighter than 130, where 8 are allowed.
+- **Times**, the middle of three runs at 2560 x 1440, the most over the time before the key: game thread 0.36 ms for Conflagration, 0.43 ms with twelve enemies inside and
+  0.31 ms for Living Pyre, where 0.3 ms are asked for; graphics card 0.32, 0.21 and 0.39 ms, where 0.5 ms are. Somebody was at the machine during all of them.
+- **The first strip of 2026-12-24 was sent back** by the coordinating session: evenly wide and flat black with blunt ends, it looked like a dashed circle drawn with a
+  marker, and its single flames were hardly found.
+- **Not a plain red circle**, because a red circle on the floor means an enemy's blow.
+
+
+---
+
 ## 2026-12-24 — The stairs are seen as stairs of the dungeon's stone, and a rusted grate lies over them while they are shut
 
 **SAID FIRST.** Judged in still pictures taken in the game; nobody has played with them yet. The dust of the falling grate is faint: it stays

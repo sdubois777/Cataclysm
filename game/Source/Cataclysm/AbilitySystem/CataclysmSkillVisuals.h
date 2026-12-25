@@ -225,6 +225,8 @@ enum class ECataclysmVisualMoment : uint8
 	ReachesOut,
 	/** At the hole a trap's pot leaves as it hops over to the enemy it strikes round, facing that one. How full: 1 when there is one, 0 when it goes straight up. */
 	HopsOut,
+	/** On the user, as what its aura ate where an enemy died has run under the floor to it (Feeding Dark). */
+	Fed,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -256,6 +258,15 @@ struct FCataclysmSkillVisual
 	 * more, whatever else the skill has left on it. Null for one that stays as long as anything the skill leaves.
 	 */
 	const TCHAR* KeptByTag = nullptr;
+	/** FOR ONE SIZED BY A BODY that lies or stands on the floor round it: a ring of flame at its feet. */
+	bool bOnTheFloor = false;
+
+	/**
+	 * WHAT LIES OR STANDS ON THE FLOOR ROUND A BODY KEEPS ITS DIRECTION WHEN THE BODY TURNS. Only what is fastened to the body itself turns with it:
+	 * a glow, coils round the arms, a wedge before a charge. The owner on Conflagration's ring, 2026-12-24: "it spins with you when you turn which
+	 * is super annoying". What is sized by a radius always lies on the floor.
+	 */
+	bool KeepsItsDirection() const { return bOnTheFloor || Size == ECataclysmVisualSize::Radius; }
 };
 
 /** Where one moment of a use happens, and the figures its effects are sized by. All in centimetres. */
@@ -423,6 +434,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static void Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
 					 const FCataclysmVisualPlace& Place);
+
+	/** Whether what `Play` draws at this moment moves on with `FCataclysmVisualPlace::Body`. All else stays where it happened. */
+	static bool GoesAlongWithTheBody(ECataclysmVisualMoment Moment);
 
 	/**
 	 * Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. On `On` instead when it is given, at its
@@ -599,6 +613,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TArray<TPair<FVector, FVector>> Followed;
 		/** As if as many of everything were seen as may be at once. */
 		bool bNoRoom = false;
+		/** Whether `BeginLasting` and `BeginWound` hang an empty component where they would hang an effect: no test has a renderer, and without one there are no effects. */
+		bool bHangsStandIns = false;
+		/** Those, each with the row it stands for. */
+		TArray<TPair<const FCataclysmSkillVisual*, TWeakObjectPtr<USceneComponent>>> StandIns;
 	};
 
 	/** Turns, moves and stretches looks that last so that they run from one point to another. For `FCataclysmLineBetween`. */

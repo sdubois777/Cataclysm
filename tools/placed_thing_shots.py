@@ -4,13 +4,14 @@
     python tools/placed_thing_shots.py rules <worktree root> <a new or empty folder>       # the altar, the gates and the seal at the stairs, and two bearers
     python tools/placed_thing_shots.py blood <worktree root> <a new or empty folder>       # of the rules only the blood from four sides, and one bearer
     python tools/placed_thing_shots.py stairs <worktree root> <a new or empty folder>      # the stairs open, shut and opening; `side` is from 12 m
+    python tools/placed_thing_shots.py tentacles <worktree root> <a new or empty folder>   # the arms of Grasping Tentacles in all they do
     python tools/placed_thing_shots.py cost <worktree root> <a new or empty folder>
     python tools/placed_thing_shots.py read <a folder a run filled>        # the sheets again, without the game
 
 IT STARTS THE GAME, without a window and without sound, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build and
 after `tools/models/object_import.py`. The game quits by itself. Run `cost` while nothing else works on this machine.
 
-`--only SupplyWagon` after `run` shows only the things whose name begins so.
+`--only SupplyWagon` after `run` shows only the things whose name begins so, `--only BonePyre+Portal` two of them.
 
 WHAT COMES OUT: `<thing>_<state>_<sun or shade>_<game or near>.png`, from the game's own camera 8 m away and from 3 m, and in `<folder>/sheets`
 one sheet for each thing. Of the rules: `_stairs_` at the stairs of a real floor, and `_run_` for a creature that carries a quarter, also from its `side`. `CataclysmPlacedThingShots.cpp` says what is shown when.
@@ -37,7 +38,7 @@ SAYS = re.compile(r"(?:Display|Error|Warning): ((?:PLACED THING (?:SHOTS|COST)).
 
 #: What each kind of run adds to the command line, and the order of the lights and the eyes in the sheets.
 FLAGS = {"run": "", "rules": " -CataclysmPlacedRules", "blood": " -CataclysmPlacedRules -CataclysmPlacedBlood",
-         "stairs": " -CataclysmPlacedRules -CataclysmPlacedStairs", "cost": " -CataclysmPlacedCost"}
+         "stairs": " -CataclysmPlacedRules -CataclysmPlacedStairs", "tentacles": " -CataclysmPlacedRules -CataclysmPlacedTentacles", "cost": " -CataclysmPlacedCost"}
 LIGHTS, EYES = ("sun", "shade", "stairs", "run"), ("game", "near", "side")
 
 

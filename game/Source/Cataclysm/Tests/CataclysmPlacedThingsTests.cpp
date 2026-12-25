@@ -369,6 +369,151 @@ bool FCataclysmPlacedThingsStandsTurnedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and makes it so many times as large"), Mesh->GetRelativeScale3D().Y, 1.5, 0.001);
 	return true;
 }
+// WHAT FALLS OFF A DAMAGED THING STAYS WHERE IT FELL, however the thing ends: a flower's torn petals.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsBrokenOffTest,
+								 "Cataclysm.PlacedThings.WhatBreaksOffStaysWhereItFell",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsBrokenOffTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmPlacedThing Flower;
+	Flower.Name = TEXT("Flower");
+	FCataclysmPlacedMove Falls;
+	Falls.By = FCataclysmPlacedMove::EBy::Broken;
+	Falls.Moved = FVector(80.0f, 0.0f, 0.0f);
+	Flower.Parts.Add_GetRef(Shape(TEXT("Cube"), Always)).Moves.Add(Falls);
+	const FCataclysmPlacedThings::FScopedRows Rows({Flower});
+	AActor* Thing = World->SpawnActor<ACataclysmFloorObject>(FVector::ZeroVector, FRotator::ZeroRotator);
+	UCataclysmPlacedThingLook* Look = UCataclysmPlacedThingLook::PutOn(*Thing, FCataclysmPlacedThings::All()[0], 0.0f);
+	if (!TestNotNull(TEXT("it has a look"), Look) || !TestNotNull(TEXT("and its part is drawn"), Look->PartMesh(0)))
+	{
+		return false;
+	}
+	const TPair<EState, float> Lies[] = {{EState::Unused, 0.0f}, {EState::Awake, 0.0f}, {EState::Damaged, 80.0f},
+										 {EState::Gone, 80.0f}, {EState::Other, 80.0f}};
+	for (const TPair<EState, float>& One : Lies)
+	{
+		Look->SetState(One.Key, /*bAtOnce=*/true);
+		TestEqual(FString::Printf(TEXT("in state %d"), static_cast<int32>(One.Key)),
+				  static_cast<float>(Look->PartMesh(0)->GetRelativeLocation().X), One.Value, 0.1f);
+	}
+	return true;
+}
+
+// A PLANTED BANNER'S FLAGS STAND 12 M AWAY, AND ONLY WHERE THERE IS FLOOR. They stay when the ground was held, and a load stands
+// the same ones there again, at rest.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsFlagsTest,
+								 "Cataclysm.PlacedThings.APlantedBannersFlagsStandOnlyWhereThereIsFloor",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsFlagsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	const FName Rule(Effects::WarBannerKey);
+	constexpr int32 Flags = 12;
+	FCataclysmPlacedThing Row = AThing(TEXT("Banner"));
+	Row.Rule = Rule;
+	for (int32 Index = 0; Index < Flags; ++Index)
+	{
+		FCataclysmPlacedPart& Flag = Row.Parts.Add_GetRef(
+			Shape(TEXT("Cone"), CataclysmSeenIn(EState::Gone) | CataclysmSeenIn(EState::Other)));
+		Flag.Place = FRotator(0.0f, 360.0f * Index / Flags, 0.0f).Vector() * Effects::WarBannerRadiusCm;
+		Flag.Sign = Index;
+	}
+	const FCataclysmPlacedThings::FScopedRows Rows({Row});
+	FPlacedThingsScene Scene(*this, {Rule});
+	if (!Scene.bReady || !TestNotNull(TEXT("a banner stands"), Scene.Mode->WarBannerNow()))
+	{
+		return false;
+	}
+	const auto FlagsThere = [&](const TCHAR* When)
+	{
+		const ACataclysmPlacedWreck* Banner = ACataclysmPlacedWreck::Of(Scene.World, Rule, 0);
+		if (!TestNotNull(FString::Printf(TEXT("%s: the banner"), When), Banner))
+		{
+			return 0u;
+		}
+		int32 There = 0;
+		for (int32 Index = 0; Index < Flags; ++Index)
+		{
+			const int32 Part = Row.Parts.Num() - Flags + Index;
+			const FVector Foot = Banner->Look->GetComponentTransform().TransformPosition(Row.Parts[Part].Place);
+			const bool bFloor = Scene.Mode->CurrentFloor->GetPlan().IsFloor(Scene.Mode->CurrentFloor->CellOfWorld(Foot));
+			There += bFloor ? 1 : 0;
+			TestEqual(FString::Printf(TEXT("%s: flag %d stands where there is floor"), When, Index), Seen(Banner->Look, Part), bFloor);
+		}
+		TestTrue(FString::Printf(TEXT("%s: %d of %d stand, neither none nor all"), When, There, Flags), There > 0 && There < Flags);
+		return Banner->Look->Signs();
+	};
+	TestTrue(TEXT("it is planted"), Scene.Mode->ChooseAtFloorObject(Scene.Mode->WarBannerNow(), FName(Effects::WarBannerPlant)));
+	const uint32 Planted = FlagsThere(TEXT("planted"));
+
+	const FCataclysmSavedFloorChoices Choices = Scene.Mode->FloorChoicesNow();
+	const TArray<FCataclysmSavedUsedObject> Used = Scene.Mode->UsedFloorObjectsNow();
+	TestTrue(TEXT("the floor is built again"), Scene.Mode->GoToFloor(1));
+	FCataclysmSavedFloorChoices Held = Choices;
+	Held.bWarBannerHeld = true;
+	Scene.Mode->RestoreFloorChoices(Held, Used);
+	TestEqual(TEXT("loaded, the same flags stand"), FlagsThere(TEXT("held and loaded")), Planted);
+	if (const ACataclysmPlacedWreck* Banner = ACataclysmPlacedWreck::Of(Scene.World, Rule, 0))
+	{
+		TestEqual(TEXT("with the second cloth"), Banner->Look->State(), EState::Other);
+		TestFalse(TEXT("at rest"), Banner->Look->IsComponentTickEnabled());
+	}
+	return true;
+}
+
+// A PORTAL SHOWS THAT A CREATURE COMES: nothing until two seconds before, then its count rises, and it is shut again afterwards.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsPortalTest,
+								 "Cataclysm.PlacedThings.APortalOpensBeforeACreatureComesAndShutsAfterIt",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsPortalTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	FCataclysmPlacedThing Row = AThing(TEXT("Portal"));
+	Row.Creature = TEXT("CataclysmPortalCharacter");
+	const FCataclysmPlacedThings::FScopedRows Rows({Row});
+	FPlacedThingsScene Scene(*this, {FName(Effects::PortalUnleashingKey)}, 1, /*EnemyScale=*/1.0f);
+	const ACataclysmPortalCharacter* Portal = nullptr;
+	if (Scene.bReady)
+	{
+		for (TActorIterator<ACataclysmPortalCharacter> It(Scene.World); It; ++It)
+		{
+			Portal = *It;
+			break;
+		}
+	}
+	const UCataclysmPlacedThingLook* Look = Portal ? Portal->GetLook() : nullptr;
+	if (!TestNotNull(TEXT("a portal stands, with a look"), Look))
+	{
+		return false;
+	}
+	const float Beat = ACataclysmDungeonGameMode::SecondsBetweenWaveChecks;
+	const auto Beats = [&Scene, Beat](float Seconds)
+	{
+		for (float Passed = 0.0f; Passed < Seconds - KINDA_SMALL_NUMBER; Passed += Beat)
+		{
+			Scene.Mode->Tick(Beat);
+		}
+	};
+	Beats(Effects::PortalUnleashingSecondsBetween - 2.5f);
+	TestTrue(TEXT("long before, it is shut"), Look->State() == EState::Unused && Look->Progress() == 0.0f);
+	Beats(1.0f);
+	TestEqual(TEXT("1.5 s before, it is awake"), Look->State(), EState::Awake);
+	TestEqual(TEXT("and a quarter of its time is over"), Look->Progress(), 0.25f, 0.01f);
+	Beats(1.0f);
+	TestEqual(TEXT("half a second before, three quarters"), Look->Progress(), 0.75f, 0.01f);
+	Beats(1.0f);
+	TestTrue(TEXT("once the creature has come it is shut again"), Look->State() == EState::Unused && Look->Progress() == 0.0f);
+	return true;
+}
 
 // WITHOUT ITS FILES A THING IS AS IT WAS: the grey cylinder stays, no wreck is left, and an object's name is where it was.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsMissingTest,

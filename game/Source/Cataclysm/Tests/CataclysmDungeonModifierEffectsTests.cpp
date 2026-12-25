@@ -103,6 +103,7 @@
 #include "Save/CataclysmSaveWriter.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
+#include "Dungeon/CataclysmGraspingArms.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmGuideFootprints.h"
@@ -5418,6 +5419,8 @@ bool FCataclysmTentacleGrabTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// ITS ARMS ARE OUT, before which it takes hold of nobody.
+	CataclysmTestWorld::RunClock(World, Effects::GraspingTentaclesComeOutSeconds + 0.05f);
 	Player.Character->SetActorLocation(Reached->GetActorLocation());
 	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 
@@ -5513,6 +5516,8 @@ bool FCataclysmTentacleCooldownTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("exactly one, so this measures one tentacle's cooldown"),
 			  Placed, 1);
 
+	// ITS ARMS ARE OUT, before which it takes hold of nobody.
+	CataclysmTestWorld::RunClock(World, Effects::GraspingTentaclesComeOutSeconds + 0.05f);
 	Player.Character->SetActorLocation(Tentacle->GetActorLocation());
 	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	if (!TestNotNull(TEXT("it grabbed"),
@@ -5660,6 +5665,8 @@ bool FCataclysmTentacleStairsTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// ITS ARMS ARE OUT, before which it takes hold of nobody.
+	CataclysmTestWorld::RunClock(World, Effects::GraspingTentaclesComeOutSeconds + 0.05f);
 	Player.Character->SetActorLocation(Reached->GetActorLocation());
 	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 
@@ -5715,6 +5722,8 @@ bool FCataclysmTentacleStairsTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// ITS ARMS ARE OUT, before which it takes hold of nobody.
+	CataclysmTestWorld::RunClock(World, Effects::GraspingTentaclesComeOutSeconds + 0.05f);
 	Player.Character->SetActorLocation(OnTheNewFloor->GetActorLocation());
 	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 
@@ -5729,6 +5738,218 @@ bool FCataclysmTentacleStairsTest::RunTest(const FString& Parameters)
 			  Held->Value,
 			  -Effects::GraspingTentaclesGrabMovementLessPercent, 0.01f);
 
+	return true;
+}
+
+// WHAT IS SEEN OF A TENTACLE FOLLOWS ITS RULE. The project owner, 2026-12-24: "the grasping tentacles dungeon mod isn't actually
+// spawning tentacles, just some ground shatter effect".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTentacleArmsTest,
+	"Cataclysm.DungeonModifierEffects.ATentaclesArmsComeOutWaitHoldAndLieLimp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTentacleArmsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using EDo = ECataclysmGraspingArmsDo;
+	constexpr int32 Tip = FCataclysmGraspingArm::Points - 1;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	FScopedConsoleString Roll(TEXT("Cataclysm.GraspingTentaclesRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode) || !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| !TestNotNull(TEXT("the roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {GraspingTentacles};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	const auto Beat = [Mode](int32 Times)
+	{
+		for (int32 Each = 0; Each < Times; ++Each)
+		{
+			Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		}
+	};
+	const auto Pass = [World](float Seconds) { CataclysmTestWorld::RunClock(World, Seconds, 0.01f); };
+	Beat(FMath::CeilToInt(Effects::GraspingTentaclesSecondsBetween / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks) + 1);
+
+	TWeakObjectPtr<UCataclysmGraspingArms> Arms;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		TestEqual(TEXT("the ground itself is drawn only where the arms' files are missing"), It->bIsDrawn, !UCataclysmGraspingArms::CanBeShown());
+		Arms = It->FindComponentByClass<UCataclysmGraspingArms>();
+	}
+	const FString NoFile(TEXT("/Game/Effects/Meshes/SM_NotThere.SM_NotThere"));
+	TestTrue(TEXT("the arms' files are in the game"), UCataclysmGraspingArms::CanBeShown());
+	TestFalse(TEXT("a missing model is noticed"), UCataclysmGraspingArms::CanBeShown(NoFile));
+	TestFalse(TEXT("and a missing material"), UCataclysmGraspingArms::CanBeShown(UCataclysmGraspingArms::ModelPath, NoFile));
+	if (!TestTrue(TEXT("a tentacle has its arms"), Arms.IsValid()))
+	{
+		return false;
+	}
+	const auto Stand = [&Player, &Arms](double AsideCm)
+	{
+		const FVector Crack = Arms->GetComponentLocation();
+		Player.Character->SetActorLocation(FVector(Crack.X, Crack.Y + AsideCm, Player.Character->GetActorLocation().Z));
+	};
+	const auto IsHeld = [&Player]() { return DungeonRuleOn(Player.AbilitySystem, TEXT("movement_speed")) != nullptr; };
+
+	// IT HOLDS NOBODY BEFORE ITS ARMS ARE OUT, though the roll says so and the player stands among them.
+	Stand(150.0);
+	TestTrue(TEXT("they come out first"), Arms->Does() == EDo::ComeOut);
+	Pass(Effects::GraspingTentaclesComeOutSeconds - 0.1f);
+	Beat(1);
+	TestFalse(TEXT("nobody is held in the first 0.8 seconds"), IsHeld());
+	TestTrue(TEXT("and they are still on their way"), Arms->Does() == EDo::ComeOut);
+
+	Pass(0.15f);
+	TestTrue(TEXT("then they wait"), Arms->Does() == EDo::Wait);
+	Stand(500.0);
+	TestFalse(TEXT("they turn to nobody five metres off"), Arms->Feels());
+	for (int32 Index = 0; Index < UCataclysmGraspingArms::HowMany; ++Index)
+	{
+		const FCataclysmGraspingArm& One = Arms->Arm(Index);
+		TestTrue(TEXT("an arm is as thick and as long as was asked for"),
+				 One.ThickCm >= 18.0f && One.ThickCm <= 23.0f && One.LongCm <= 280.0f && One.LongCm < Effects::GraspingTentaclesReachCm);
+		TestEqual(TEXT("and holds nobody"), One.Grips, static_cast<int32>(INDEX_NONE));
+	}
+	Stand(150.0);
+	TestTrue(TEXT("they feel for one within three metres"), Arms->Feels());
+
+	Beat(1);
+	TestTrue(TEXT("the player is held"), IsHeld());
+	TestTrue(TEXT("and it is seen"), Arms->Does() == EDo::Hold);
+	Arms->Advance(UCataclysmGraspingArms::ShootsInSeconds + 0.01f);
+	const auto Winding = [&Arms, &Player]()
+	{
+		int32 Round = 0;
+		for (int32 Index = 0; Index < UCataclysmGraspingArms::HowMany; ++Index)
+		{
+			const FCataclysmGraspingArm& One = Arms->Arm(Index);
+			const FVector At = Arms->GetComponentLocation() + One.At[Tip];
+			const bool bRound = FVector::Dist2D(At, Player.Character->GetActorLocation()) < 40.0 && One.At[Tip].Z > 45.0
+				&& One.At[Tip].Z <= UCataclysmGraspingArms::WindsToCm + 1.0f;
+			Round += bRound && One.Grips != INDEX_NONE ? 1 : 0;
+		}
+		return Round;
+	};
+	// HEIGHTS ARE OVER THE FEET, so the player has to stand on the floor for them.
+	const double Feet = Player.Character->GetActorLocation().Z - Player.Character->GetSimpleCollisionHalfHeight() - Arms->GetComponentLocation().Z;
+	Player.Character->AddActorWorldOffset(FVector(0.0, 0.0, -Feet));
+	Arms->Advance(0.01f);
+	TestEqual(TEXT("three arms wind round legs that stand close, up to the hip"), Winding(), 3);
+	Player.Character->AddActorWorldOffset(FVector(60.0, 40.0, 0.0));
+	Arms->Advance(0.01f);
+	TestEqual(TEXT("and go along with them"), Winding(), 3);
+
+	Pass(Effects::GraspingTentaclesGrabSeconds + 0.05f);
+	Beat(1);
+	TestFalse(TEXT("the player is let go"), IsHeld());
+	TestTrue(TEXT("and they lie limp"), Arms->Does() == EDo::LieLimp);
+	Arms->Advance(0.01f);
+	Arms->Advance(1.0f);
+	const FVector Lay = Arms->Arm(0).At[Tip];
+	Arms->Advance(1.0f);
+	TestTrue(TEXT("still"), Lay.Equals(Arms->Arm(0).At[Tip], 0.01));
+	for (int32 Index = 0; Index < UCataclysmGraspingArms::HowMany; ++Index)
+	{
+		TestTrue(TEXT("flat on the floor"), Arms->Arm(Index).At[Tip].Z < 5.0 && Arms->Arm(Index).Grips == INDEX_NONE);
+	}
+	// THEY STIR BEFORE THEY CAN HOLD AGAIN AND NOT AFTER, so what lies limp is never dangerous.
+	Pass(Effects::GraspingTentaclesGrabCooldownSeconds - 0.6f);
+	TestTrue(TEXT("limp nearly as long as they are harmless"), Arms->Does() == EDo::LieLimp);
+	Pass(0.4f);
+	TestTrue(TEXT("and awake before they are not"), Arms->Does() == EDo::Wait);
+	Beat(1);
+	TestFalse(TEXT("which is a little later"), IsHeld());
+
+	// NOTHING IS WORKED OUT for one who is far away.
+	Stand(UCataclysmGraspingArms::WorksWithinCm + 100.0);
+	const FVector Before = Arms->Arm(0).At[Tip];
+	Arms->TickComponent(0.5f, LEVELTICK_All, nullptr);
+	TestTrue(TEXT("farther than 25 metres off they do not move"), Before.Equals(Arms->Arm(0).At[Tip], 0.001));
+	Stand(400.0);
+	Arms->TickComponent(0.5f, LEVELTICK_All, nullptr);
+	TestFalse(TEXT("nearer they do"), Before.Equals(Arms->Arm(0).At[Tip], 0.001));
+
+	TestTrue(TEXT("the second floor was reached"), Mode->GoToFloor(2));
+	TestFalse(TEXT("they are gone with their floor"), Arms.IsValid());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTentacleWhichHoldsTest,
+	"Cataclysm.DungeonModifierEffects.OnlyTheTentacleThatTookHoldIsSeenToHold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTentacleWhichHoldsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	FScopedConsoleString Roll(TEXT("Cataclysm.GraspingTentaclesRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode) || !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| !TestNotNull(TEXT("the roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {GraspingTentacles};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	const int32 Beats = FMath::CeilToInt(3.0f * Effects::GraspingTentaclesSecondsBetween / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks) + 3;
+	for (int32 Beat = 0; Beat < Beats; ++Beat)
+	{
+		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+	TArray<ACataclysmGroundZone*> Zones;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Zones.Add(*It);
+	}
+	if (!TestTrue(TEXT("there are several tentacles"), Zones.Num() > 1))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, Effects::GraspingTentaclesComeOutSeconds + 0.05f);
+	Player.Character->SetActorLocation(Zones.Last()->GetActorLocation());
+	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+
+	int32 Holding = 0;
+	for (const ACataclysmGroundZone* Zone : Zones)
+	{
+		const UCataclysmGraspingArms* Arms = Zone->FindComponentByClass<UCataclysmGraspingArms>();
+		if (!TestNotNull(TEXT("each has its arms"), Arms))
+		{
+			return false;
+		}
+		if (Arms->Does() == ECataclysmGraspingArmsDo::Hold)
+		{
+			++Holding;
+			TestTrue(TEXT("the one that holds reaches the player"), Zone->Covers(Player.Character->GetActorLocation()));
+		}
+	}
+	TestEqual(TEXT("one holds, the others wait"), Holding, 1);
 	return true;
 }
 
@@ -35024,9 +35245,6 @@ bool FCataclysmParasiteFiguresTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("a roll of 9.99 leaves a voidling"), Effects::VoidlingRises(9.99f));
 	TestFalse(TEXT("a roll of exactly 10 does not"), Effects::VoidlingRises(10.0f));
-	TestEqual(TEXT("the first attached is one stack"), Effects::VoidParasiteStacksAfterAttaching(0), 1);
-	TestEqual(TEXT("the fifth is five"), Effects::VoidParasiteStacksAfterAttaching(4), 5);
-	TestEqual(TEXT("a sixth is still five"), Effects::VoidParasiteStacksAfterAttaching(5), 5);
 	TestEqual(TEXT("none takes nothing"), Effects::VoidParasiteLessPercent(0), 0.0f, 0.001f);
 	TestEqual(TEXT("one takes 6%"), Effects::VoidParasiteLessPercent(1), 6.0f, 0.001f);
 	TestEqual(TEXT("five take 30%"), Effects::VoidParasiteLessPercent(5), 30.0f, 0.001f);
@@ -35118,7 +35336,7 @@ bool FCataclysmParasiteRisesTest::RunTest(const FString& Parameters)
 }
 
 // A VOIDLING WITHIN 150 CM ATTACHES ON THE BEAT AND ONE FURTHER OUT DOES NOT; EACH STACK TAKES 6% OFF ATTACK DAMAGE,
-// SPELL DAMAGE, MOVEMENT SPEED AND ALL EIGHT RESISTANCES AS MULTIPLIERS; FIVE AT MOST.
+// SPELL DAMAGE, MOVEMENT SPEED AND ALL EIGHT RESISTANCES AS MULTIPLIERS; FIVE AT MOST, AND A SIXTH STAYS ON THE FLOOR.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmParasiteAttachesTest,
 	"Cataclysm.DungeonModifierEffects.AVoidlingWithinReachAttachesAndEachStackTakesSixPercent",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -35184,14 +35402,23 @@ bool FCataclysmParasiteAttachesTest::RunTest(const FString& Parameters)
 			  FString(TEXT("void parasite: 1 attached (each 6% less damage, resistances and movement speed); a light "
 						   "zone clears them")));
 
-	// SIX MORE: FIVE AT MOST, 30%.
-	for (int32 Which = 0; Which < 6; ++Which)
+	// FOUR MORE ARE FIVE, 30%, AND THE SIXTH STAYS WHERE IT STANDS.
+	for (int32 Which = 0; Which < 4; ++Which)
 	{
 		if (!AttachAVoidling(*this, World, Mode, Player))
 		{
 			return false;
 		}
 	}
+	ACataclysmEnemyCharacter* Sixth = KillForAVoidling(*this, World, Mode, Player, Where);
+	if (!Sixth)
+	{
+		return false;
+	}
+	const FVector SixthAt = Sixth->GetActorLocation();
+	Player.Character->SetActorLocation(FVector(SixthAt.X + 100.0f, SixthAt.Y, Z));
+	Beat(Mode, 1);
+	TestTrue(TEXT("**a sixth 100 cm away stays**"), IsValid(Sixth) && Mode->VoidlingsNow().Contains(Sixth));
 	TestEqual(TEXT("five at most"), Mode->VoidParasiteStacksHeld(), Effects::VoidParasiteMostStacks);
 	TestEqual(TEXT("30% off attack damage"), ParasiteRuleOn(Player, TEXT("attack_damage")), 30.0f, 0.001f);
 	return true;

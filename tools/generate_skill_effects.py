@@ -37,7 +37,8 @@ import time
 import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import effect_settings  # noqa: E402 -- it lies beside this script
+import burnt_places  # noqa: E402 -- it lies beside this script
+import effect_settings  # noqa: E402 -- and so does this
 
 FOLDER = "/Game/Effects/Systems/Skills"
 EFFECT_TYPE = "/Game/Effects/EffectTypes/FXT_PlayerSkill.FXT_PlayerSkill"
@@ -68,6 +69,7 @@ THICK = f"pow({S}, 0.4)"
 BESIDE = f"pow({S}, -0.6)"
 FIRE = "User.ElementColour.rgb"
 ASH = "User.ElementColourDark.rgb"
+SOOT = f"{ASH} * 0.3"
 #: Fast at first and slowing down, 0 to 1 over a particle's life.
 EASE = "(1.0 - pow(1.0 - {age}, 3.0))"
 
@@ -1224,9 +1226,42 @@ HOOK = {
     "Smoke": rising(torn(8, 180.0, 1.3, 0.1, 40.0, 70.0, material="MI_FX_Smoke", after=0.08, life=(0.45, 0.9), wide=(80, 130), tall=(80, 130),
                          colour=f"{ASH} * 0.9", alpha="0.45 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True), "30.0 + rand(30.0)"),
 }
-#: LIVING PYRE, made for a radius of 400 cm: flames out of the whole body, tongues that run from it to the edge of the circle, and a low rim of
-#: fire there. All of it rises with every hit taken. THE FLOOR BETWEEN STAYS SEEN, so that enemies and their warnings are.
+#: THE BURNT STRIP ROUND A CIRCLE OF 400 cm IS NO EFFECT but one flat model (`tools/generate_burnt_ring.py`, `CataclysmBurntRing.cpp`), and its own material
+#: lets it glow in places: a stretch of the cracks lights up, and after about four seconds it dies there and another begins. HERE is what stands on those
+#: places: two to four flames, and a smoke that is lit from below where it leaves them. Darker than the stone it could not be seen (2026-12-25).
+UNDER_GLOW = f"({FIRE} * 0.05 + float3(0.035, 0.02, 0.014))"
+THIN_GREY = "float3(0.078, 0.073, 0.068)"
+
+
+def on_a_glow(rate: float, glows: float, burning: int, apart: float, beside: float) -> str:
+    """Where a particle of an emitter of so many a second stands: on one of the youngest `burning` glows by turns, and on each on one of three spots."""
+    glow = f"floor(({NUMBER} + 1.0) * {glows / rate:.6f}) - 1.0 - fmod({NUMBER}, {float(burning)})"
+    spot = f"(fmod(floor({NUMBER} / {float(burning)}), 3.0) - 1.0) * {apart} + rand({beside}) - {beside / 2.0}"
+    return burnt_places.at_in_hlsl(glow, spot) + " + "
+
+
+def low_smoke(rate: float, glows: float, burning: int, larger: float) -> dict:
+    """The lowest 20 to 30 cm of it, in the dull red-brown of the light under it."""
+    return {"material": "MI_FX_Dust", "rate": rate, "life": (0.6, 0.9), "wide": (30 * larger, 44 * larger), "tall": (26 * larger, 36 * larger),
+            "at": on_a_glow(rate, glows, burning, 14.0, 10.0) + on_the_floor("15.0"), "speed": "float3(2.0, 1.0, 9.0 + rand(8.0))", "tilt": 180, "size": THICK, "follows": True,
+            "colour": UNDER_GLOW, "alpha": "0.55 * sin({age} * 3.14159)", "grow": f"0.6 + 0.6 * {EASE}", "behind": True}
+
+
+def thin_smoke(rate: float, glows: float, burning: int, larger: float) -> dict:
+    """Above that thin and grey, a little lighter than the floor, and gone at the height of a hip."""
+    return {"material": "MI_FX_Dust", "rate": rate, "life": (0.9, 1.3), "wide": (40 * larger, 62 * larger), "tall": (50 * larger, 80 * larger),
+            "at": on_a_glow(rate, glows, burning, 12.0, 8.0) + on_the_floor("34.0"), "speed": "float3(5.0, 3.0, 34.0 + rand(16.0))", "tilt": 180, "drag": 0.5, "size": THICK, "follows": True,
+            "colour": THIN_GREY, "alpha": "0.42 * sin(pow({age}, 0.7) * 3.14159)", "grow": f"0.5 + 0.8 * {EASE}", "behind": True}
+
+
+#: LIVING PYRE, made for a radius of 400 cm: flames out of the whole body, tongues that run from it to the edge of the circle, and there a ring
+#: of burnt ground with dark flames up to the knee. All of it rises with every hit taken. THE FLOOR BETWEEN STAYS SEEN, so that enemies and their warnings are.
 HIGHER = f"(0.75 + 0.95 * {FULL})"
+#: HOW A SMALL FLAME GOES: whole for half its time, because only about half the height of its picture shows and less of a fading one.
+BURNS_AWAY = "1.0 - pow({age}, 2.5)"
+#: SEVEN PLACES GLOW AT A TIME where Conflagration has five, with flames up to the knee on the six youngest.
+PYRE_GLOWS, PYRE_BURNING = burnt_places.LIVING_PYRE
+PYRE_FLAMES, PYRE_SMOKES = 32, 12
 PYRE = {
     "Catch": {"material": "MI_FX_Flame", "burst": 26, "life": (0.35, 0.7), "wide": (50, 90), "tall": (100, 190), "at": f"{OUT} * 24.0 + " + on_the_floor("26.0 + rand(90.0)"),
               "speed": f"{OUT} * (120.0 + rand(320.0)) + float3(0, 0, 120.0 + rand(160.0))", "drag": 3.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.5))",
@@ -1237,9 +1272,11 @@ PYRE = {
     "Tongues": {"material": "MI_FX_FlameDeep", "rate": 46, "life": (0.45, 0.8), "wide": (30, 58), "tall": (80, 150), "size": THICK, "follows": True, "along": True,
                 "at": f"{OUT} * 60.0 + " + on_the_floor("24.0"), "speed": f"{OUT} * (520.0 + rand(260.0)) + float3(0, 0, 10.0 + rand(30.0))", "drag": 1.9,
                 "colour": f"{FIRE} * (0.35 + rand(0.45))", "alpha": "sin({age} * 3.14159)", "grow": f"{HIGHER} * (0.5 + 0.6 * {EASE})"},
-    "Rim": {"material": "MI_FX_Flame", "rate": 120, "life": (0.4, 0.8), "wide": (20, 46), "tall": (36, 96), "size": THICK, "follows": True,
-            "at": f"{OUT} * (372.0 + rand(26.0)) + " + on_the_floor("18.0"), "speed": "float3(0.0, 0.0, 30.0 + rand(60.0))", "drag": 0.8, "tilt": 14,
-            "colour": f"{FIRE} * (0.4 + rand(0.5))", "alpha": "sin({age} * 3.14159)", "grow": f"{HIGHER} * (0.45 + 0.7 * {EASE})"},
+    "RimFlames": {"material": "MI_FX_FlameLow", "rate": PYRE_FLAMES, "life": (0.5, 0.75), "wide": (30, 50), "tall": (44, 100), "at": on_a_glow(PYRE_FLAMES, PYRE_GLOWS, PYRE_BURNING, 24.0, 14.0) + on_the_floor("24.0"),
+                  "speed": "float3(0.0, 0.0, 8.0 + rand(14.0))", "tilt": 14, "size": THICK, "follows": True, "colour": f"{DIM_FIRE} * (0.7 + rand(0.4)) + {FIRE} * 0.25", "alpha": BURNS_AWAY,
+                  "grow": f"(0.75 + 0.35 * {FULL}) * (0.7 + 0.4 * {EASE})"},
+    "RimUnder": low_smoke(PYRE_SMOKES, PYRE_GLOWS, PYRE_BURNING, 1.3),
+    "RimSmoke": thin_smoke(PYRE_SMOKES, PYRE_GLOWS, PYRE_BURNING, 1.3),
     "Embers": {"material": "MI_FX_Ember", "rate": 60, "life": (0.6, 1.4), "wide": (4, 8), "tall": (12, 28), "size": THICK, "follows": True, "along": True,
                "at": f"{OUT} * (30.0 + 350.0 * rand(1.0)) + " + on_the_floor("20.0"), "speed": f"{OUT} * rand(40.0) + float3(0, 0, 80.0 + rand(190.0))",
                "drag": 0.7, "colour": f"{FIRE} * (4.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
@@ -1863,7 +1900,6 @@ LEAP = {
 }
 #: THE STAFF'S, 2026-12-23. "Curses and summons burn differently from weapons": darker, redder fire with black smoke.
 HELL = f"({DIM_FIRE} * (0.6 + rand(0.5)) + {FIRE} * 0.16)"
-SOOT = f"{ASH} * 0.3"
 
 
 def darker(emitters: dict) -> dict:
@@ -2420,25 +2456,27 @@ LASH_TIP = {
     "Sparks": {"material": "MI_FX_Ember", "rate": 50, "life": (0.2, 0.45), "wide": (3, 6), "tall": (12, 26), "along": True, "falls": -320, "at": f"{OUT} * rand(4.0)", "speed": f"{OUT} * rand(60.0) + float3(0, 0, rand(30.0))",
                "colour": f"{FIRE} * (4.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
 }
-#: CONFLAGRATION, made for 400 cm, for as long as the aura is on: a ring of hellfire at its edge. KNEE HIGH AS IT IS LIT, then no higher than the ankles, and nothing burns
-#: inside it, so that the floor and every enemy's warning stay clear. All of it is drawn behind.
+#: CONFLAGRATION, made for 400 cm, for as long as the aura is on: what stands on A RING OF BURNT GROUND AND NOT OF FLAME. The owner on the first one, 2026-12-24:
+#: "way too orange": 170 flames a second closed it to one even band. Five places glow at a time, with two to four dark flames up to the ankle on each of the
+#: four youngest and a thin smoke over them. NO LIGHT, and nothing spins. Knee high in all sixteen places for half a second as it is lit.
+SMALL_FIRE = f"({DIM_FIRE} * (0.6 + rand(0.35)) + {FIRE} * 0.14)"
+RING_GLOWS, RING_BURNING = burnt_places.CONFLAGRATION
+RING_FLAMES, RING_SMOKES = 22, 7
 HELL_RING = {
-    "Lit": {"material": "MI_FX_FlameDeep", "burst": 90, "life": (0.3, 0.6), "wide": (40, 68), "tall": (56, 104), "at": f"{OUT} * (388.0 + rand(18.0)) + " + on_the_floor("22.0"), "speed": f"{OUT} * 14.0 + float3(0, 0, 30.0 + rand(40.0))",
-            "tilt": 12, "size": THICK, "follows": True, "colour": HELL, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
-    "Flames": {"material": "MI_FX_FlameDeep", "rate": 170, "life": (0.35, 0.65), "wide": (32, 52), "tall": (24, 44), "at": f"{OUT} * (388.0 + rand(18.0)) + " + on_the_floor("9.0"), "speed": "float3(0.0, 0.0, 10.0 + rand(18.0))",
-               "tilt": 12, "size": THICK, "follows": True, "colour": f"{DIM_FIRE} * (0.6 + rand(0.4)) + {FIRE} * 0.16", "alpha": "1.0 - {age}", "grow": f"0.45 + 0.7 * {EASE}", "behind": True},
-    "Rim": {"material": "MI_FX_Ring", "rate": 2.5, "life": (1.0, 1.2), "wide": (1000, 1000), "tall": (1000, 1000), "at": "float3(0, 0, 1)", "follows": True, "floor": True, "spin": 6, "colour": f"{DIM_FIRE} * 0.8",
-            "alpha": "0.6 * sin({age} * 3.14159)", "grow": "0.995 + 0.01 * {age}", "behind": True},
-    "Embers": {"material": "MI_FX_Ember", "rate": 26, "life": (0.5, 1.1), "wide": (3, 6), "tall": (9, 20), "along": True, "at": f"{OUT} * 396.0 + " + on_the_floor("10.0"), "speed": f"{SPUN} * 20.0 + float3(0, 0, 24.0 + rand(50.0))",
-               "follows": True, "size": THICK, "drag": 0.8, "colour": f"({DIM_FIRE} * 0.6 + {FIRE} * 0.4) * (3.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
+    "Lit": {"material": "MI_FX_FlameLow", "burst": 48, "life": (0.3, 0.5), "wide": (24, 40), "tall": (34, 74), "at": burnt_places.at_in_hlsl(NUMBER, "rand(56.0) - 28.0") + " + " + on_the_floor("18.0"),
+            "speed": "float3(0.0, 0.0, 14.0 + rand(24.0))", "tilt": 12, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
+    "Flames": {"material": "MI_FX_FlameLow", "rate": RING_FLAMES, "life": (0.5, 0.7), "wide": (20, 32), "tall": (26, 56), "at": on_a_glow(RING_FLAMES, RING_GLOWS, RING_BURNING, 20.0, 12.0) + on_the_floor("12.0"),
+               "speed": "float3(0.0, 0.0, 6.0 + rand(10.0))", "tilt": 14, "size": THICK, "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.7 + 0.4 * {EASE}"},
+    "Under": low_smoke(RING_SMOKES, RING_GLOWS, RING_BURNING, 1.0),
+    "Smoke": thin_smoke(RING_SMOKES, RING_GLOWS, RING_BURNING, 1.0),
 }
-#: AND AT THE FEET OF WHOEVER STANDS IN IT, whose middle lies 20 cm under the place this is hung at: a few small flames.
-AT_THE_FEET = f"{OUT} * (18.0 + rand(20.0)) + float3(0, 0, -102.0 + rand(8.0))"
+#: AND AT THE FEET OF WHOEVER STANDS IN IT: the same dark fire, a few small flames, because thirty may stand there.
+AT_THE_FEET = f"{OUT} * (18.0 + rand(20.0)) + "
 INSIDE = {
-    "Flames": {"material": "MI_FX_FlameDeep", "rate": 18, "life": (0.3, 0.55), "wide": (14, 24), "tall": (24, 44), "at": AT_THE_FEET, "speed": "float3(0.0, 0.0, 22.0 + rand(30.0))", "tilt": 12, "follows": True, "colour": HELL,
-               "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
-    "Embers": {"material": "MI_FX_Ember", "rate": 7, "life": (0.4, 0.8), "wide": (3, 5), "tall": (8, 17), "at": AT_THE_FEET, "speed": f"{OUT} * rand(16.0) + float3(0, 0, 30.0 + rand(50.0))", "along": True, "follows": True,
-               "colour": f"({DIM_FIRE} * 0.6 + {FIRE} * 0.4) * (3.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Flames": {"material": "MI_FX_FlameLow", "rate": 9, "life": (0.3, 0.55), "wide": (18, 26), "tall": (28, 44), "at": AT_THE_FEET + on_the_floor("12.0"), "speed": "float3(0.0, 0.0, 14.0 + rand(20.0))", "tilt": 12,
+               "follows": True, "colour": SMALL_FIRE, "alpha": BURNS_AWAY, "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
+    "Tips": {"material": "MI_FX_Smoke", "rate": 4, "life": (0.4, 0.7), "wide": (18, 28), "tall": (22, 34), "at": AT_THE_FEET + on_the_floor("28.0"), "speed": "float3(3.0, 2.0, 30.0 + rand(20.0))", "tilt": 180, "drag": 0.6,
+             "follows": True, "colour": SOOT, "alpha": "0.5 * sin({age} * 3.14159)", "grow": f"0.5 + 0.9 * {EASE}", "behind": True},
 }
 
 

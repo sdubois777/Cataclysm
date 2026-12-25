@@ -12,15 +12,16 @@
  * Parasite floor modifier already does".
  *
  * WHAT IT DOES:
- * - **It runs at the player and clings.** Within 1.5 m of the player, on a beat, it is gone and the player carries one
- *   more voidling, five at most. Each that clings takes 6% of the player's damage, resistances and movement speed.
+ * - **It runs at the player and clings, while it can hold on there.** Within 1.5 m of the player, on a beat, it is gone and
+ *   the player carries one more voidling. Each that clings takes 6% of the player's damage, resistances and movement speed.
  *   Standing in a light zone takes all of them off. It pays nothing for clinging: it did not die.
- * - **Gnaw** (Basic): a quick swipe at 1.32 m, one target, unmarked. Clinging reaches further, so this is mostly for the
- *   player's minions.
+ * - **Gnaw** (Basic): a quick swipe at 1.32 m, one target, unmarked. At the player while five cling, or while the player
+ *   stands in a light, and at the player's minions. The project owner, 2026-12-25: "I think if you have 5 stacks they
+ *   should stop jumping on you and just go to attacking."
  *
  * WHAT STOPS IT CLINGING (`MayClingTo`): killing it first; a stun, a freeze or a knockdown, for as long as that lasts;
- * fear, while it flees; being the player's own (a thrall fights for the player); and climbing out of a seal of the Void
- * Nexus's room, until it stands.
+ * fear, while it flees; being the player's own (a thrall fights for the player); climbing out of a seal of the Void
+ * Nexus's room, until it stands; and a blow it has begun, until that lands.
  *
  * THE CLINGING IS NOT HERE. The dungeon game mode does it on its beat for every voidling that stands, wherever it came
  * from (`ACataclysmDungeonGameMode::StepVoidParasite`), because the count of those that cling is the player's and not any
@@ -51,8 +52,9 @@ public:
 
 	/**
 	 * Whether it clings to `Player` now: it stands and is not climbing out of the ground any more, so a player on the seal
-	 * it comes out of has that long to go; it is the player's enemy, nothing stops it acting, it is not fleeing, and it is
-	 * within `UCataclysmDungeonModifierEffects::VoidParasiteAttachCm` of the player, measured flat. The
+	 * it comes out of has that long to go; it is the player's enemy, nothing stops it acting, it is not fleeing, no blow of
+	 * its own is waiting to land, and it is within `UCataclysmDungeonModifierEffects::VoidParasiteAttachCm` of the player,
+	 * measured flat. WHETHER THERE IS ROOM ON THE PLAYER is the dungeon's to say (`StepVoidParasite`). The
 	 * coordinating session ruled the stun and the player's own on 2026-12-21; the fear is the writing session's judgement,
 	 * because every other thing a creature does to the player stops for both (`UCataclysmFear::FleeSourceOf`).
 	 */

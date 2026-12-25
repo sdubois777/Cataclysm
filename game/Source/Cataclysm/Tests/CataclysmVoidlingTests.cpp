@@ -16,6 +16,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmClingingVoidlings.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -238,6 +239,25 @@ namespace CataclysmVoidlingTest
 								  Before + HowMany);
 		}
 
+		/** The player struck by every blow and hurt by it: plenty of health, and nothing that turns a blow aside. */
+		void MakeThePlayerEasyToHurt() const
+		{
+			using Vital = UCataclysmVitalAttributeSet;
+			using Combat = UCataclysmCombatAttributeSet;
+			PlayerStats->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 0.0f);
+			PlayerStats->SetNumericAttributeBase(Combat::GetBlockChanceAttribute(), 0.0f);
+			PlayerStats->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 0.0f);
+			PlayerStats->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 100000.0f);
+			PlayerStats->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100000.0f);
+		}
+
+		/** The blow it has begun lands. False when none was waiting. */
+		bool LandItsBlow(Voidling_t* Voidling) const
+		{
+			World->TimeSeconds = FMath::Max<double>(World->TimeSeconds, Voidling->PendingBasicAttackLandsAtSeconds + 0.01);
+			return Voidling->LandPendingBasicAttack();
+		}
+
 		/** What the floor's rules take from a stat of the player's, in percent; nothing when no rule is on it. */
 		float TakenFrom(const TCHAR* Stat) const
 		{
@@ -344,9 +364,8 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingProfileTest, "Cataclysm.Voidling.ItCar
 }
 
 /**
- * ITS ORDINARY ATTACK, which is for the player's minions, since a player within its reach has it clinging: five swipes in
- * turn, each dealing its blow when that clip strikes, with or without the art, and to its target alone. Two of the five
- * were not measured and strike at the mean of the other three, as the Imp's do.
+ * ITS ORDINARY ATTACK: five swipes in turn, each dealing its blow when that clip strikes, with or without the art, and to
+ * its target alone. Two of the five were not measured and strike at the mean of the other three, as the Imp's do.
  */
 CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingGnawTest, "Cataclysm.Voidling.ItsSwipeStrikesItsTargetWhenEachSwingConnects")
 {
@@ -558,6 +577,156 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingStoppedTest,
 	Scene.Beat();
 	TestFalse(TEXT("**and once the stun is over it clings**"), IsValid(Stunned));
 	TestEqual(TEXT("so two do"), Scene.Mode->VoidParasiteStacksHeld(), 2);
+	return true;
+}
+
+/**
+ * WHILE FIVE CLING A SIXTH STAYS AND STRIKES. The project owner, 2026-12-25: "if you have 5 stacks they should stop jumping
+ * on you and just go to attacking". From 1.2 m, inside the 1.5 m it clings from, its own brain orders its swipe, and the
+ * swipe hurts the player. CONTROL: the fifth clung from there.
+ */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingSixthTest, "Cataclysm.Voidling.WhileFiveClingASixthStaysAndStrikesThePlayer")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}) || !Scene.LetThemCling(*this, 4))
+	{
+		return false;
+	}
+	const Voidling_t* Fifth = Scene.OneOfTheFloors(120.0f);
+	Scene.Beat();
+	TestTrue(TEXT("CONTROL: the fifth clings from 1.2 m"), !IsValid(Fifth) && Scene.Mode->VoidParasiteStacksHeld() == 5);
+
+	Voidling_t* Sixth = Scene.OneOfTheFloors(120.0f);
+	if (!TestNotNull(TEXT("a sixth"), Sixth))
+	{
+		return false;
+	}
+	Scene.Beat();
+	if (!TestTrue(TEXT("**from there a sixth does not: it still stands**"), IsValid(Sixth)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and five cling"), Scene.Mode->VoidParasiteStacksHeld(), 5);
+
+	if (!Sixth->GetController())
+	{
+		Sixth->SpawnDefaultController();
+	}
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Sixth->GetController());
+	if (!TestNotNull(TEXT("its brain"), Brain))
+	{
+		return false;
+	}
+	Sixth->SetAttackDamage(50.0f);
+	Scene.MakeThePlayerEasyToHurt();
+	const float Before = VoidlingTestHealthOf(Scene.Player);
+	TestTrue(TEXT("**its brain has it attack**"), Brain->Think() == ECataclysmBrainAction::Attacking);
+	TestTrue(TEXT("a swipe is begun and lands"), Scene.LandItsBlow(Sixth));
+	const float After = VoidlingTestHealthOf(Scene.Player);
+	TestTrue(FString::Printf(TEXT("**and hurts the player** (%.2f to %.2f)"), Before, After), After < Before);
+	Scene.Beat();
+	TestTrue(TEXT("and it stands there still"), IsValid(Sixth));
+	return true;
+}
+
+/**
+ * MORE ARE READY THAN PLACES ARE FREE: the nearest spring and the others stay. Three cling and four stand 1.4, 0.6, 1.1 and
+ * 0.9 m away, made in that order.
+ */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingNearestTest, "Cataclysm.Voidling.TheNearestSpringWhenFewerPlacesAreFreeThanAreReady")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}) || !Scene.LetThemCling(*this, 3))
+	{
+		return false;
+	}
+	const Voidling_t* Farthest = Scene.OneOfTheFloors(140.0f);
+	const Voidling_t* Nearest = Scene.OneOfTheFloors(60.0f);
+	const Voidling_t* Third = Scene.OneOfTheFloors(110.0f);
+	const Voidling_t* Second = Scene.OneOfTheFloors(90.0f);
+	if (!TestTrue(TEXT("four are ready"), Farthest && Nearest && Third && Second))
+	{
+		return false;
+	}
+	Scene.Beat();
+	TestEqual(TEXT("five cling"), Scene.Mode->VoidParasiteStacksHeld(), 5);
+	TestFalse(TEXT("**the nearest sprang**"), IsValid(Nearest));
+	TestFalse(TEXT("**and the second**"), IsValid(Second));
+	TestTrue(TEXT("**the third stays**"), IsValid(Third));
+	TestTrue(TEXT("**and so does the farthest**"), IsValid(Farthest));
+	return true;
+}
+
+/** A BLOW IT HAS BEGUN LANDS BEFORE IT SPRINGS, though the player could carry it. */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingMidBlowTest, "Cataclysm.Voidling.OneInTheMiddleOfItsBlowFinishesItAndThenClings")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
+	{
+		return false;
+	}
+	Voidling_t* Voidling = Scene.OneOfTheFloors(100.0f);
+	if (!TestNotNull(TEXT("a voidling"), Voidling))
+	{
+		return false;
+	}
+	Voidling->SetAttackDamage(50.0f);
+	Scene.MakeThePlayerEasyToHurt();
+	const float Before = VoidlingTestHealthOf(Scene.Player);
+	Voidling->AttackTarget(Scene.Player);
+	TestTrue(TEXT("set-up: its blow is on its way"), Voidling->HasPendingBasicAttack());
+	Scene.Beat();
+	if (!TestTrue(TEXT("**it does not cling meanwhile**"), IsValid(Voidling)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and none does"), Scene.Mode->VoidParasiteStacksHeld(), 0);
+	TestTrue(TEXT("the blow lands"), Scene.LandItsBlow(Voidling));
+	TestTrue(TEXT("and hurts the player"), VoidlingTestHealthOf(Scene.Player) < Before);
+	Scene.Beat();
+	TestFalse(TEXT("**and then it clings**"), IsValid(Voidling));
+	TestEqual(TEXT("so one does"), Scene.Mode->VoidParasiteStacksHeld(), 1);
+	return true;
+}
+
+/** NONE SPRINGS AT A PLAYER WHO STANDS IN A LIGHT, where it would be gone for nothing; out of the light the same one does. */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingNotInALightTest, "Cataclysm.Voidling.NoneSpringsAtAPlayerInALightAndOutOfItOneDoes")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
+	{
+		return false;
+	}
+	const TArray<FVector> Lights = Scene.Mode->LightsOfThisFloor();
+	if (!TestTrue(TEXT("set-up: the floor has lights"), !Lights.IsEmpty()))
+	{
+		return false;
+	}
+	Scene.PutThePlayerAt(Lights[0]);
+	Voidling_t* Voidling = Scene.OneOfTheFloors(100.0f);
+	if (!TestNotNull(TEXT("a voidling beside the player"), Voidling))
+	{
+		return false;
+	}
+	Scene.Beat();
+	if (!TestTrue(TEXT("**in a light it stays on the floor**"), IsValid(Voidling)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and none clings"), Scene.Mode->VoidParasiteStacksHeld(), 0);
+	Scene.PutThePlayerAt(Scene.Mode->CurrentFloor->EntranceWorld());
+	Voidling->SetActorLocation(Scene.Player->GetActorLocation() + FVector(100.0, 0.0, 0.0));
+	Scene.Beat();
+	TestFalse(TEXT("**out of it the same one clings**"), IsValid(Voidling));
+	TestEqual(TEXT("so one does"), Scene.Mode->VoidParasiteStacksHeld(), 1);
 	return true;
 }
 
@@ -1095,7 +1264,7 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingBodyTest, "Cataclysm.Voidling.ItWearsT
 
 /**
  * THOSE THAT CLING ARE SEEN ON THE PLAYER, as many as the dungeon counts and never more than five: one springs and then
- * holds; a sixth takes a place and the count stays five; a light makes all let go, and they are gone after they have fallen
+ * holds; a sixth stays on the floor; a light makes all let go, and they are gone after they have fallen
  * apart; and when the count goes to nought without a light, as when a floor ends, they are gone at once. A count that
  * nobody sprang for, a loaded save's, is shown at once.
  */
@@ -1154,9 +1323,10 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingSeenClingingTest, "Cataclysm.Voidling.
 	}
 	Follow(0.5f);
 	TestEqual(TEXT("**and five when five cling**"), Seen->Holding(), 5);
-	Scene.OneOfTheFloors(100.0f);
+	const Voidling_t* Sixth = Scene.OneOfTheFloors(100.0f);
 	Scene.Beat();
-	TestEqual(TEXT("a sixth leaves the count at five"), Scene.Mode->VoidParasiteStacksHeld(), 5);
+	TestTrue(TEXT("a sixth stays on the floor, and the count at five"),
+			 IsValid(Sixth) && Scene.Mode->VoidParasiteStacksHeld() == 5);
 	Follow(0.5f);
 	TestEqual(TEXT("**and five are seen**"), Seen->Holding(), 5);
 

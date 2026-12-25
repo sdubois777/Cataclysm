@@ -101,8 +101,7 @@ namespace CataclysmVoidLooksFile
 		float AfterSeconds;
 	};
 	constexpr FSwallows Swallows[] = {{TEXT("Void_Fist_Support"), EMoment::Eaten, 0.14f},
-									  {TEXT("Void_Fist_Ultimate"), EMoment::Way, 0.14f},
-									  {TEXT("Void_All_Aura"), EMoment::Eaten, 0.34f}};
+									  {TEXT("Void_Fist_Ultimate"), EMoment::Way, 0.14f}};
 
 	void HideWhatIsSwallowed(const UWorld& World, FName SkillRow, EMoment Moment, const AActor* Body)
 	{
@@ -114,7 +113,7 @@ namespace CataclysmVoidLooksFile
 		FTimerHandle Shut;
 		World.GetTimerManager().SetTimer(Shut, FTimerDelegate::CreateLambda([Whom = TWeakObjectPtr<AActor>(const_cast<AActor*>(Body))]
 		{
-			// WHOEVER LIVES IS ONLY BITTEN: a boss by the aura, and one Swallow does not kill.
+			// WHOEVER LIVES IS ONLY BITTEN: one that Swallow does not kill.
 			if (AActor* Eaten = Whom.Get(); Eaten && UCataclysmSkillEffects::IsDead(Eaten))
 			{
 				Eaten->SetActorHiddenInGame(true);

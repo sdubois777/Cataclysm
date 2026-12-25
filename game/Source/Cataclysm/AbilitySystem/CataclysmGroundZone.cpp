@@ -418,6 +418,13 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactD
 	return UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs(), DrawnWith);
 }
 
+void ACataclysmGroundZone::LeaveUndrawn()
+{
+	bIsDrawn = false;
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings.Reset();
+}
+
 void ACataclysmGroundZone::DrawWith(const TCHAR* SystemPath)
 {
 	DrawnWith = SystemPath;

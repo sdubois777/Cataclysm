@@ -44,6 +44,8 @@ struct FCataclysmPlacedMove
 		Progress,
 		/** Once its part's `Sign` is there: a seal's quarter falls into its place. */
 		Sign,
+		/** From the moment it is damaged, and in both ways of being used up too: what fell off stays where it fell. */
+		Broken,
 		Gone,
 		Other,
 	};

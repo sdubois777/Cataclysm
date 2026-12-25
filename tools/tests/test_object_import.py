@@ -33,7 +33,7 @@ THREE = rf"\({NUMBER}, {NUMBER}, {NUMBER}\)"
 
 
 def row(name):
-    text = re.search(rf'FRow Row\(Of, TEXT\("{name}"\).*?Add\(Out, Row\);', ROWS, re.S)
+    text = re.search(rf'FRow (\w+)\((?:Of|TEXT\("Void"\)), TEXT\("{name}"\).*?Add\(Out, \1\);', ROWS, re.S)
     assert text, f"the game has no row for {name}"
     return text[0]
 
@@ -97,8 +97,8 @@ def constant(thing, name):
     return float(re.search(rf"constexpr double {name} = {NUMBER};", row(thing))[1])
 
 
-def models_of(thing):
-    return {part for state in PLACES[f"Demonic_{thing}"].values() for part in state["parts"]}
+def models_of(thing, cataclysm="Demonic"):
+    return {part for state in PLACES[f"{cataclysm}_{thing}"].values() for part in state["parts"]}
 
 
 def test_the_blood_altars_basin_is_as_full_at_the_half_and_at_the_end_as_the_model_was_made():
@@ -198,6 +198,109 @@ def test_the_wagons_parts_are_where_the_model_has_them():
                 assert [ahead, -right, up] == wagon[state]["parts"][part]["at"], (part, state)
     pitch, yaw, roll = three(re.search(rf"WagonLeans{THREE}", WAGON))
     assert {tuple(one["turned"]) for part, one in wagon["damaged"]["parts"].items() if part.startswith("wheel")} == {(roll, -pitch, -yaw)}
+
+
+def parts_seen(name, places):
+    """The parts a row shows in each of these states of the model, given as the game's state, its count and its signs."""
+    states = ("Unused", "Awake", "Damaged", "Gone", "Other")
+    kinds = {"Always": states, "Standing": states[:3], **{state: (state,) for state in states}}
+    seen = {}
+    for model, state in places.items():
+        seen[model] = {part for part, when, _ in re.findall(r'\bPart\(TEXT\("(\w+)"\), ([\w |]+?)([,)])', row(name)) if any(state in kinds[one.strip()] for one in when.split("|"))}
+    return seen
+
+
+def test_the_totems_lantern_hangs_and_lies_where_the_model_has_it():
+    states, text = PLACES["Death_GrimTotem"], row("GrimTotem")
+    assert parts_seen("GrimTotem", {"stands": "Unused", "cleansed": "Other"}) == {state: set(one["parts"]) for state, one in states.items()}
+    hangs, lies = (states[state]["parts"]["lantern"] for state in ("stands", "cleansed"))
+    assert (three(re.search(rf"Hangs = ModelAt{THREE}", text)), three(re.search(rf"Turned = ModelTurned{THREE}", text))) == (hangs["at"], hangs["turned"])
+    assert (three(re.search(rf"ModelAt{THREE} - Hangs", text)), three(re.search(rf"Between\(Turned, ModelTurned{THREE}\)", text))) == (lies["at"], lies["turned"])
+
+
+def test_the_blooms_petals_open_tear_off_and_lie_as_the_model_does():
+    states, text = PLACES["Death_NecroticBloom"], row("NecroticBloom")
+    closed, opened, torn, flat = (states[state]["parts"] for state in ("closed", "open", "torn", "flat"))
+    assert three(re.search(rf"Heart = ModelAt{THREE}", text)) == closed["heart"]["at"] == opened["heart"]["at"] == torn["heart"]["at"]
+    assert three(re.search(rf"ModelAt{THREE} - Heart", text)) == flat["heart"]["at"]
+    assert three(re.search(rf"- Heart, ModelTurned{THREE}", text)) == flat["heart"]["turned"]
+    more = constant("NecroticBloom", "TornOpensMore")
+    petals = re.findall(rf'{{TEXT\("(petal\d)"\), {NUMBER}, (true|false), ModelAt{THREE}, {NUMBER}, ModelAt{THREE}, {NUMBER}, {NUMBER}}}', text)
+    assert {"stalk", "stump", "heart"} | {name for name, *_ in petals} == models_of("NecroticBloom", "Death")
+    for name, way, off, *numbers in petals:
+        way, x, y, z, opens, a, b, c, tipped, lies_way = map(float, (way, *numbers))
+        hinge, lying = {"at": [x, y, z]}, {"at": [a, b, c], "turned": [0, tipped, lies_way]}
+        assert closed[name] | hinge | {"turned": [0, constant("NecroticBloom", "Closed"), way]} == closed[name]
+        assert opened[name] | hinge | {"turned": [0, opens, way]} == opened[name]
+        assert flat[name] | lying == flat[name]
+        assert torn[name] | (lying if off == "true" else hinge | {"turned": [0, opens + more, way]}) == torn[name]
+
+
+def test_each_death_breaks_the_band_the_model_shows_broken():
+    states, text = PLACES["Death_ObsidianSarcophagus"], row("ObsidianSarcophagus")
+    sealed, three_broken, opened = (states[state]["parts"] for state in ("sealed", "three_broken", "open"))
+    halves = re.findall(rf'{{TEXT\("(band\d_\w+)"\), (\d), ModelAt{THREE}, ModelAt{THREE}, {NUMBER}}}', text)
+    assert {"box", "lid"} | {name for name, *_ in halves} == set(sealed) == set(opened)
+    assert sorted(int(after) for _, after, *_ in halves) == sorted([*range(8)] * 2)
+    for name, after, *numbers in halves:
+        x, y, z, a, b, c, way = map(float, numbers)
+        holds, lies = sealed[name] | {"at": [x, y, z], "turned": [0, 0, 0]}, sealed[name] | {"at": [a, b, c], "turned": [90, 0, way]}
+        assert (sealed[name], three_broken[name], opened[name]) == (holds, lies if int(after) < 3 else holds, lies), name
+    assert three(re.search(rf"LidLies = ModelAt{THREE}", text)) == sealed["lid"]["at"]
+    assert (three(re.search(rf"ModelAt{THREE} - LidLies", text)), three(re.search(rf"- LidLies, ModelTurned{THREE}", text))) == (opened["lid"]["at"], opened["lid"]["turned"])
+
+
+def test_the_pyres_bones_lie_stand_and_fly_where_the_model_has_them():
+    states, text = PLACES["Death_BonePyre"], row("BonePyre")
+    bundles = re.findall(r'{TEXT\("(bones\d)"\),\s+' + r",\s+".join([rf"ModelAt{THREE}, ModelTurned{THREE}"] * 3) + "}", text)
+    assert {name for name, *_ in bundles} == models_of("BonePyre", "Death")
+    for name, *numbers in bundles:
+        numbers = [float(number) for number in numbers]
+        for k, state in enumerate(("loose", "gathered", "scattered")):
+            assert [numbers[6 * k:6 * k + 3], numbers[6 * k + 3:6 * k + 6]] == [states[state]["parts"][name][what] for what in ("at", "turned")], (name, state)
+
+
+def test_the_banners_cloths_hang_where_the_model_has_them_and_its_flags_mark_its_reach():
+    states, text = PLACES["War_WarBanner"], row("WarBanner")
+    seen = parts_seen("WarBanner", {"rolled": "Unused", "planted": "Gone", "held": "Other"})
+    flags = set(states["flag"]["parts"])
+    assert seen == {"rolled": set(states["rolled"]["parts"]), **{state: set(states[state]["parts"]) | flags for state in ("planted", "held")}}
+    hang = {name: three(re.search(rf"{name} = ModelAt{THREE}", text)) for name in ("Wide", "Second")}
+    for state in ("rolled", "planted", "held"):
+        for part, one in states[state]["parts"].items():
+            where = re.search(rf'TEXT\("{part}"\), [\w |]+?(?:, (Wide|Second))?[,)]', text)[1]
+            assert one["at"] == (hang[where] if where else [0, 0, 0]), part
+    assert "Effects::WarBannerRadiusCm * FMath::Cos(Way)" in text
+    assert three(re.search(rf"Foot \+ ModelAt{THREE}", text)) == states["flag"]["parts"]["flag_cloth"]["at"]
+
+
+def test_the_portals_skin_eye_and_arms_are_where_the_model_has_them():
+    states, text = PLACES["Void_Portal"], row("Portal")
+    assert set(re.findall(r'TEXT\("(\w+)"\)', text)) - {"Portal", "Void", "CataclysmPortalCharacter"} == models_of("Portal", "Void")
+    parts = {part: one for state in states.values() for part, one in state["parts"].items()}
+    for side, name in (("Left", "left"), ("Right", "right")):
+        root = three(re.search(rf"Row.Part\({side}, Always, ModelAt{THREE}", text))
+        assert all(parts[f"skin_{state}_{name}"]["at"] == root for state in ("shut", "bulged", "pushed"))
+        assert three(re.search(rf'TEXT\("arm_{name}"\), Always, ModelAt{THREE} - Reaches', text)) == parts[f"arm_{name}"]["at"]
+    assert three(re.search(rf'TEXT\("eye"\), Always, ModelAt{THREE} - OutOfTheDark', text)) == parts["eye"]["at"]
+    assert three(re.search(rf"-OutOfTheDark\)}}, ModelTurned{THREE}", text)) == parts["eye"]["turned"]
+
+
+def test_the_cracks_slabs_come_to_lie_where_the_model_has_them():
+    parts, text = PLACES["Void_GraspingTentacles"]["there"]["parts"], row("GraspingTentacles")
+    assert set(parts) == {"inside", "slab1", "slab2", "slab3", "slab4", "slab5"} and 'TEXT("inside"), Always, FVector::ZeroVector' in text
+    slabs = re.findall(rf'Slab\(TEXT\("(slab\d)"\), ModelAt{THREE}, {NUMBER}, ', text)
+    assert {name: ([float(x), float(y), float(z)], float(turned)) for name, x, y, z, turned in slabs} == {
+        name: (one["at"], one["turned"][2]) for name, one in parts.items() if name != "inside"}
+
+
+@pytest.mark.parametrize(("thing", "states"), [
+    ("Death_GrimTotem", ("stands", "stands", "stands", "cleansed")), ("Death_NecroticBloom", ("closed", "open", "torn", "flat")),
+    ("Death_ObsidianSarcophagus", ("sealed", "sealed", "sealed", "open")), ("Death_BonePyre", ("loose", "loose", "loose", "scattered")),
+    ("War_WarBanner", ("rolled", "rolled", "rolled", "planted"))])
+def test_the_last_six_glow_as_much_as_they_were_judged_with(thing, states):
+    lives = re.search(rf"\.Life\({NUMBER}, {NUMBER}, {NUMBER}, {NUMBER}", row(thing.split("_")[1])).groups()
+    assert [float(life) for life in lives] == [PLACES[thing][state]["life"] for state in states]
 
 
 def test_a_part_with_the_same_name_is_the_same_model_in_every_state():
@@ -302,6 +405,66 @@ def test_a_file_wears_the_pictures_it_was_judged_in(imports):
         word, other = second.get(worn[thing], ("cloth", f"{worn[thing]}_cloth"))
         for part in {part for state in states.values() for part in state["parts"]}:
             assert imports.set_of(f"{thing}_{part}") == (other if word in part else worn[thing]), (thing, part)
+
+
+def test_a_sets_light_has_one_colour_in_the_game_and_in_the_preview(imports):
+    """An orange lantern hung on Death's totem in the first pictures: every set without colours of its own burns like embers."""
+    texts = [(MODELS / name).read_text(encoding="utf-8") for name in ("object_import.py", "object_models.py")]
+    found = [re.search(r"^COLD, PALE, EMBERS = (.+)$", text, re.M) for text in texts]
+    assert all(found) and found[0][1] == found[1][1]
+    assert imports.LIGHTS == {"death": imports.COLD, "void": imports.PALE}
+    for weak, strong in (imports.COLD, imports.PALE):
+        assert max(weak) != weak[0] and max(strong) != strong[0], "neither red nor orange"
+
+
+def test_the_portal_is_lighter_and_the_banner_greyer_in_the_game_as_in_the_preview(imports):
+    """In the game's first pictures the portal's front measured 14 to 17 of 255 and the cloth was blue."""
+    from void_arch_surfaces import STRIPS
+
+    preview = {line.targets[0].id: line.value for line in ast.parse((MODELS / "object_models.py").read_text(encoding="utf-8")).body
+               if isinstance(line, ast.Assign) and isinstance(line.targets[0], ast.Name)}
+    for name in ("GLOWS", "SAME_PICTURES", "LIGHTER", "WET", "SEAM", "FADED"):
+        assert ast.literal_eval(preview[name]) == getattr(imports, name), name
+    # NOT THE BLACK OF THE TEAR, and nothing that lies between two strips. They are counted from the picture's foot.
+    parts = dict(zip(("horn", "skin", "stone"), imports.LIGHTER["void_arch"], strict=True))
+    assert {word: (round(1 - bottom, 6), round(1 - top, 6)) for word, (top, bottom, *_) in parts.items()} == {word: STRIPS[word] for word in parts}
+    assert imports.WET["void_arch"][:2] == parts["skin"][:2]
+    assert min(*parts["stone"][2], *parts["horn"][2]) > 1 and min(parts["stone"][3], parts["horn"][3]) > 0
+    # ITS SKIN IS THE VOIDLING'S: dark, and bluer than it is red. As light as the stone it looked like plaster in the game.
+    red, green, blue = parts["skin"][2]
+    assert red < green < blue < 1 and parts["skin"][3] == 0
+    assert imports.set_of("Void_Portal_arch") == "void_arch" != imports.set_of("Void_GraspingTentacles_slab1")
+
+
+def test_the_light_out_of_the_tear_lies_on_its_edge_and_nowhere_else():
+    """A corner's alpha below 1 is where the material puts it."""
+    import portal_shapes
+
+    def lit(pile):
+        corners = np.vstack(pile.corners)
+        spots = [(corners[at], 1 - float(colour[3])) for face, colours in zip(pile.faces, pile.colours, strict=True) for at, colour in zip(face, colours, strict=True)]
+        return np.array([spot for spot, _ in spots]), np.array([light for _, light in spots])
+
+    for state in portal_shapes.TEAR:
+        for side in (-1, 1):
+            places, light = lit(portal_shapes.curtain(side, state))
+            off = side * places[:, 1] + portal_shapes.ROOT
+            assert light.max() > 0.8 and light.min() == 0 and np.all(light <= 1)
+            # THE STONE'S SIDE of the skin is dark, whatever the tear does.
+            assert np.all(light[off > 0.93 * portal_shapes.INNER] == 0)
+    # THE ARCH is thinned by Blender and cannot be asked here.
+    for pile in (portal_shapes.dark(), portal_shapes.arm(1)):
+        assert np.all(lit(pile)[1] == 0)
+
+
+def test_no_set_takes_pictures_that_another_script_made(imports):
+    """`pictures` uses one that is in the game already: Death's own set had the name of the graves' pictures, and would have worn those."""
+    content = ROOT / "game" / "Content" / "Models"
+    places = {"war": "WarThings", "wagon": "WarThings", "death": "DeathThings", "void": "VoidThings", "demon": "DemonicThings", "rift": "DemonicThings"}
+    for first, title in imports.MATERIALS.items():
+        begins = f"T_{title.removeprefix('M_')}_"
+        there = {file.stem.removeprefix(begins) for file in (content / places[first.split("_")[0]]).glob(f"{begins}*.uasset")}
+        assert there in (set(), {"colour", "normal", "orm"}), first
 
 
 def test_the_sign_of_life_has_the_name_and_the_place_the_code_sets(imports):

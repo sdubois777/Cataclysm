@@ -13,7 +13,7 @@ class USkeletalMeshComponent;
 
 /**
  * THE VOIDLINGS THE PLAYER CARRIES, DRAWN ON THE PLAYER'S BODY. Drawing only: the dungeon game mode counts them, takes the
- * creature off the floor and slows the player (`ACataclysmDungeonGameMode::StepVoidParasite`), exactly as before; this
+ * creature off the floor and slows the player (`ACataclysmDungeonGameMode::StepVoidParasite`); this
  * reads that count each frame and shows as many bodies. The coordinating session, 2026-12-23: "Make it seen, and change no
  * rule: the count goes up at the same moment as today, and from that moment a body that is only drawn springs at the
  * player".
@@ -23,8 +23,7 @@ class USkeletalMeshComponent;
  * off, all let go at once, curl up, turn grey and fall apart.
  *
  * IT FOLLOWS THE COUNT AND KEEPS NONE OF ITS OWN, so it is right after a loaded save, where nobody sprang (they hold at
- * once), and when a floor ends (they are gone at once, because nobody took them off). A sixth that clings while five hold
- * takes the oldest one's place, since the count stays five.
+ * once), and when a floor ends (they are gone at once, because nobody took them off).
  *
  * WITHOUT THE BODY'S FILES, and while `Cataclysm.OwnBodies` is 0, nothing is drawn.
  */
@@ -101,14 +100,14 @@ private:
 	/** The same on its bone in the pose the player's body was made in, worked out once for each body. */
 	bool FindThePlaces();
 	bool Add(const FSpring* Spring);
-	int32 NextPlace();
+	/** The first place nobody holds. Asked only while fewer than `Places` hold. */
+	int32 FreePlace() const;
 	void Hold(FOne& One);
 	void Remove(int32 Index);
 
 	TArray<FOne> All;
 	TArray<FSpring> Waiting;
 	bool bToldToLetGo = false;
-	int32 Turn = 0;
 	int32 BodiesMade = 0;
 
 	TStaticArray<FTransform, Places> OnTheBone{InPlace, FTransform::Identity};

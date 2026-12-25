@@ -8,6 +8,7 @@
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmGraspingArms.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmRuleModel.h"
@@ -57,6 +58,7 @@
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmFunerealProcession.h"
@@ -164,10 +166,27 @@
 namespace
 {
 	/** What stays of a floor object this choice used up. */
-	void DungeonGameModeLeaveTheUsed(const FCataclysmPlacedMemory& Was, FName ChoiceKey, bool bAtOnce)
+	void DungeonGameModeLeaveTheUsed(const FCataclysmPlacedMemory& Was, FName ChoiceKey, const ACataclysmDungeonFloor* Floor,
+									 bool bAtOnce)
 	{
 		const bool bOther = Was.IsSet() && !ChoiceKey.IsNone() && Was.Row->OtherChoice == ChoiceKey;
-		ACataclysmPlacedWreck::Leave(Was, bOther ? ECataclysmPlacedState::Other : ECataclysmPlacedState::Gone, bAtOnce);
+		const ACataclysmPlacedWreck* Left =
+			ACataclysmPlacedWreck::Leave(Was, bOther ? ECataclysmPlacedState::Other : ECataclysmPlacedState::Gone, bAtOnce);
+		if (!Left || !Floor || !Floor->IsBuilt())
+		{
+			return;
+		}
+		// WHAT IT SETS ROUND ITSELF, a planted banner's small flags, stands only where there is floor.
+		uint32 OnTheFloor = 0;
+		for (const FCataclysmPlacedPart& Part : Was.Row->Parts)
+		{
+			if (Part.Sign != INDEX_NONE
+				&& Floor->GetPlan().IsFloor(Floor->CellOfWorld(Left->Look->GetComponentTransform().TransformPositionNoScale(Part.Place))))
+			{
+				OnTheFloor |= 1u << Part.Sign;
+			}
+		}
+		Left->Look->SetSigns(OnTheFloor, bAtOnce);
 	}
 
 	/** The banner held long enough: a second cloth. */
@@ -7487,7 +7506,9 @@ void ACataclysmDungeonGameMode::StepNecroticBloom()
 			}
 			else
 			{
+				// IT SWELLS UNTIL ITS NEXT WAVE COMES.
 				Seen->ShowAwake(One.Waves > 0);
+				Seen->ShowProgress(One.SecondsSinceLastWave / Effects::NecroticBloomSecondsBetween);
 			}
 		}
 		if (!Effects::NecroticBloomWaveIsDue(One.SecondsSinceLastWave, One.Waves))
@@ -9878,10 +9899,14 @@ void ACataclysmDungeonGameMode::StepPortalUnleashing()
 
 		// THE CLOCK RUNS WHILE THE CAP IS FULL, so a creature killed after ten seconds is replaced on the next beat.
 		One.SecondsSinceLastSent += BeatSeconds;
-		// AN EYE LOOKS OUT TWO SECONDS BEFORE A CREATURE COMES, and until it has come.
+		// AN EYE LOOKS OUT TWO SECONDS BEFORE A CREATURE COMES, then two arms push the tear apart, until it has come.
 		if (ACataclysmFloorSourceCharacter* Seen = DungeonGameModeSource(One.Portal))
 		{
-			Seen->ShowAwake(Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent + 2.0f, One.Sent.Num()));
+			constexpr float ShownBefore = 2.0f;
+			const float Shown = One.SecondsSinceLastSent - (Effects::PortalUnleashingSecondsBetween - ShownBefore);
+			const bool bComes = Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent + ShownBefore, One.Sent.Num());
+			Seen->ShowAwake(bComes);
+			Seen->ShowProgress(bComes ? FMath::Max(0.02f, Shown / ShownBefore) : 0.0f);
 		}
 		if (!Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent, One.Sent.Num()))
 		{
@@ -18559,7 +18584,7 @@ bool ACataclysmDungeonGameMode::ChooseAtFloorObject(ACataclysmFloorObject* Objec
 	// AND WHAT IT LEAVES STAYS ON THE FLOOR, once its rule has taken the object away.
 	if (bActed && !IsValid(Object))
 	{
-		DungeonGameModeLeaveTheUsed(Was, ChoiceKey, /*bAtOnce=*/false);
+		DungeonGameModeLeaveTheUsed(Was, ChoiceKey, CurrentFloor, /*bAtOnce=*/false);
 	}
 	return bActed;
 }
@@ -18810,7 +18835,7 @@ bool ACataclysmDungeonGameMode::MarkFloorObjectUsed(FName Rule, int32 Index, FNa
 	{
 		return false;
 	}
-	DungeonGameModeLeaveTheUsed(ACataclysmPlacedWreck::Remember(Object), Choice, /*bAtOnce=*/true);
+	DungeonGameModeLeaveTheUsed(ACataclysmPlacedWreck::Remember(Object), Choice, CurrentFloor, /*bAtOnce=*/true);
 	Object->Destroy();
 	return true;
 }
@@ -19126,20 +19151,36 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 		}
 	}
 
-	// EVERY VOIDLING THAT MAY CLING NOW DOES, WHEREVER IT CAME FROM: a floor's own groups, Void Parasite's kills, a boss's
-	// room, or a rule that brought one back. The coordinating session, 2026-12-21: one rule for all of them, on any floor.
-	// It is gone, paying nothing because it did not die, and the player carries one more, never past the most.
-	TArray<ACataclysmVoidlingCharacter*> Clinging;
+	// THE VOIDLINGS THAT MAY CLING NOW, WHEREVER THEY CAME FROM: a floor's own groups, Void Parasite's kills, a boss's room,
+	// or a rule that brought one back. The coordinating session, 2026-12-21: one rule for all of them, on any floor.
+	TArray<ACataclysmVoidlingCharacter*> Ready;
 	for (TActorIterator<ACataclysmVoidlingCharacter> It(World); It; ++It)
 	{
 		if (It->MayClingTo(Player))
 		{
-			Clinging.Add(*It);
+			Ready.Add(*It);
 		}
 	}
-	for (ACataclysmVoidlingCharacter* Voidling : Clinging)
+	const FVector Here = Player->GetActorLocation();
+	// NONE SPRINGS AT A PLAYER WHO STANDS IN A LIGHT, where it could not hold on: it stays and strikes. The coordinating
+	// session, 2026-12-25, not the owner: these four lines are the whole of it.
+	if (StandsInALight(Here) || ACataclysmNexusSeal::IsSafe(World, Here))
 	{
-		VoidParasiteStacks = Effects::VoidParasiteStacksAfterAttaching(VoidParasiteStacks);
+		Ready.Reset();
+	}
+	// THE NEAREST FIRST, AND ONLY AS MANY AS CAN HOLD ON. The others stay on the floor and strike like any other enemy: the
+	// project owner, 2026-12-25. One that springs is gone, paying nothing because it did not die.
+	Ready.Sort([&Here](const ACataclysmVoidlingCharacter& One, const ACataclysmVoidlingCharacter& Other)
+	{
+		return FVector::DistSquared2D(One.GetActorLocation(), Here) < FVector::DistSquared2D(Other.GetActorLocation(), Here);
+	});
+	for (ACataclysmVoidlingCharacter* Voidling : Ready)
+	{
+		if (VoidParasiteStacks >= Effects::VoidParasiteMostStacks)
+		{
+			break;
+		}
+		++VoidParasiteStacks;
 		// SEEN TO SPRING FROM WHERE IT STOOD, by a body that is only drawn.
 		if (Player->ClingingVoidlings && Voidling->IsInItsOwnBody())
 		{
@@ -25765,6 +25806,10 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 			GraspedUntilSeconds = Now + Effects::GraspingTentaclesGrabSeconds;
 			Tentacle.MayGrabAgainAtSeconds =
 				GraspedUntilSeconds + Effects::GraspingTentaclesGrabCooldownSeconds;
+			if (UCataclysmGraspingArms* Arms = Tentacle.Arms.Get())
+			{
+				Arms->Hold(*Player, GraspedUntilSeconds, Tentacle.MayGrabAgainAtSeconds);
+			}
 			bGrabbed = true;
 			break;
 		}
@@ -25784,6 +25829,11 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// tentacle appear and grab on the same beat, which is not "careful of getting
 	// too close": the player had no chance to be careful of something that was
 	// not there.
+	if (GraspingTentaclesSecondsSinceLast <= 0.0f && GraspingTentacles.IsEmpty())
+	{
+		// ITS FILES BEFORE THE FIRST ONE COMES, seconds later: how it breaks out of the floor has to be seen.
+		FCataclysmReadyAssets::LoadAhead(UCataclysmGraspingArms::Files(), /*bWait=*/false);
+	}
 	GraspingTentaclesSecondsSinceLast += BeatSeconds;
 	if (!Effects::GraspingTentacleIsDue(GraspingTentaclesSecondsSinceLast,
 										GraspingTentacles.Num()))
@@ -25826,9 +25876,7 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// IT LASTS THE FLOOR, which "appear all over the dungeon" reads as: a feature
 	// of the place rather than something passing through it. The cap is what
 	// keeps that from becoming a floor the player cannot cross.
-	// DRAWN IN ITS ROW'S COLOURS, which it took from the shared source's type
-	// until issue #1924 removed that field. It deals nothing, so the row's type
-	// is its appearance and not a damage type.
+	// ITS ROW'S TYPE is its appearance and not a damage type, because it deals nothing.
 	ACataclysmGroundZone* Tentacle = ACataclysmGroundZone::SpawnForTheFloor(
 		Source, Where, Where, Effects::GraspingTentaclesReachCm, 0.0f,
 		/*bAffectsEveryone=*/false, FName(*Row->CataclysmType));
@@ -25841,8 +25889,24 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 
 	GraspingTentaclesSecondsSinceLast = 0.0f;
 
+	// WHAT IS SEEN OF IT IS A CRACK WITH FOUR ARMS and nothing of the ground every rule's zone is drawn as. The project owner,
+	// 2026-12-24: "isn't actually spawning tentacles, just some ground shatter effect".
+	if (UCataclysmGraspingArms::CanBeShown())
+	{
+		Tentacle->LeaveUndrawn();
+	}
+	else if (GraspingTentacles.IsEmpty())
+	{
+		// WHAT TAKES HOLD IS NEVER UNSEEN: without the arms' files it keeps that ground.
+		UE_LOG(LogCataclysm, Warning, TEXT("Grasping Tentacles: the arms' model or material is missing (%s, %s); only their ground is drawn."),
+			   UCataclysmGraspingArms::ModelPath, UCataclysmGraspingArms::MaterialPath);
+	}
+
 	FCataclysmGraspingTentacle Placed;
 	Placed.Zone = Tentacle;
+	Placed.Arms = UCataclysmGraspingArms::PutOn(*Tentacle, *Player, Effects::GraspingTentaclesReachCm);
+	// IT TAKES HOLD OF NOBODY BEFORE ITS ARMS ARE OUT.
+	Placed.MayGrabAgainAtSeconds = Now + Effects::GraspingTentaclesComeOutSeconds;
 	GraspingTentacles.Add(Placed);
 }
 
