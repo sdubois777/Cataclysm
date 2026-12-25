@@ -6993,6 +6993,7 @@ int32 UCataclysmSkillTemplate::CashInOwnAilmentsAround(const FVector& Centre)
 {
 	AilmentsCashedIn = 0;
 	DamageCashedIn = 0.0f;
+	CashedInAt.Reset();
 	AActor* Self = Avatar();
 	if (!Self || Params.CashInRadiusCm <= 0.0f)
 	{
@@ -7034,12 +7035,18 @@ int32 UCataclysmSkillTemplate::CashInOwnAilmentsAround(const FVector& Centre)
 																 Params.CashInRadiusCm * AreaOfEffectMultiplier()))
 	{
 		const float Had = HealthAndShieldOf(Ailing);
+		const FVector Stood = FCataclysmBodySlide::SeenAt(*Ailing);
+		const int32 Before = AilmentsCashedIn;
 		for (const FGameplayTag& Granting : CashedInTags)
 		{
 			AilmentsCashedIn += UCataclysmSkillEffects::DealRemainingDamageOverTime(
 				Self, Ailing, /*Percent=*/100.0f, Granting, /*bEndEach=*/true);
 		}
 		DamageCashedIn += FMath::Max(0.0f, Had - HealthAndShieldOf(Ailing));
+		if (AilmentsCashedIn > Before)
+		{
+			CashedInAt.Emplace(Ailing, Stood);
+		}
 	}
 
 	if (AilmentsCashedIn > 0)
