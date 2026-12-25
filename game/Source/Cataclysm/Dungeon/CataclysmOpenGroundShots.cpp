@@ -12,6 +12,7 @@
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFieldPlan.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
