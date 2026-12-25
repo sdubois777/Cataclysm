@@ -67,6 +67,15 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Wraith.SM_Death_Wraith"), TEXT("/Game/Effects/Materials/M_Death_Wraith.M_Death_Wraith")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Icicles.SM_Death_Icicles"), TEXT("/Game/Effects/Materials/M_Death_Icicles.M_Death_Icicles")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Skull.SM_Death_Skull"), TEXT("/Game/Effects/Materials/M_Death_Skull.M_Death_Skull")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Stalks.SM_Death_Stalks"), TEXT("/Game/Effects/Materials/M_Death_Stalks.M_Death_Stalks")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Print.SM_Death_Print"), TEXT("/Game/Effects/Materials/M_Death_Print.M_Death_Print")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Vial.SM_Death_Vial"), TEXT("/Game/Effects/Materials/M_Death_Vial.M_Death_Vial")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Lash.SM_Death_Lash"), TEXT("/Game/Effects/Materials/M_Death_Lash.M_Death_Lash")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Grasp.SM_Death_Grasp"), TEXT("/Game/Effects/Materials/M_Death_Grasp.M_Death_Grasp")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Collar.SM_Death_Collar"), TEXT("/Game/Effects/Materials/M_Death_Collar.M_Death_Collar")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Tow.SM_Death_Tow"), TEXT("/Game/Effects/Materials/M_Death_Tow.M_Death_Tow")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Noose.SM_Death_Noose"), TEXT("/Game/Effects/Materials/M_Death_Noose.M_Death_Noose")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Great_Hook.SM_Death_Great_Hook"), TEXT("/Game/Effects/Materials/M_Death_Great_Hook.M_Death_Great_Hook")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 
@@ -88,6 +97,10 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_2.SM_Death_Stone_2")},
 		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_3.SM_Death_Stone_3")},
 		{ECataclysmDeathSign::Ridge, TEXT("/Game/Effects/Meshes/SM_Death_Ridge_Skull.SM_Death_Ridge_Skull")},
+		{ECataclysmDeathSign::Stalks, TEXT("/Game/Effects/Meshes/SM_Death_Stalks_Body.SM_Death_Stalks_Body")},
+		{ECataclysmDeathSign::Vial, TEXT("/Game/Effects/Meshes/SM_Death_Vial_Neck.SM_Death_Vial_Neck")},
+		{ECataclysmDeathSign::Lash, TEXT("/Game/Effects/Meshes/SM_Death_Lash_Hooks.SM_Death_Lash_Hooks")},
+		{ECataclysmDeathSign::Tow, TEXT("/Game/Effects/Meshes/SM_Death_Tow_Rope.SM_Death_Tow_Rope")},
 	};
 
 	/** A time that never comes. */

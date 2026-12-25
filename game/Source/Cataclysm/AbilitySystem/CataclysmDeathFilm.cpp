@@ -375,6 +375,51 @@ namespace CataclysmDeathFilm
 		To.AddSizes(TEXT("mercy_stroke"), 2.8f, ESlot::Heavy, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 	}
 
+	void Fist(FScenes& To)
+	{
+		using EKind = FHappens::EKind;
+		To.Add(TEXT("basic"), 2.8f, FAt(0.0, -90.0), FAt(0.0, 100.0), {Dark(0.0, 30.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+		To.Add(TEXT("hemlock"), 7.4f, FAt(0.0, -90.0), FAt(0.0, 100.0), {Dark(-20.0, 30.0, -90.0f), FStand{FAt(60.0, 40.0), -110.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.8f, ESlot::BasicAttack}, FAct{2.6f, ESlot::BasicAttack},
+				FAct{3.6f, ESlot::None, FAt(0.0, -4000.0), 0.8f}});
+		// THE STALKS TURN WITH THE HANDS: it runs a curve with nobody near.
+		To.Add(TEXT("hemlock_turning"), 6.0f, FAt(-200.0, -100.0), FAt(0.0, 200.0), {Dark(0.0, 700.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::None, FAt(4000.0, 0.0), 0.6f}, FAct{2.2f, ESlot::None, FAt(3000.0, 3000.0), 0.5f},
+				FAct{2.7f, ESlot::None, FAt(0.0, 4000.0), 0.5f}, FAct{3.2f, ESlot::None, FAt(-4000.0, 0.0), 0.8f}, FAct{4.0f, ESlot::None, FAt(0.0, -4000.0), 0.8f}});
+		// ITS ENEMY WALKS FOR THE DROPS, and dies of the second blow while it bleeds.
+		To.Add(TEXT("gravetouch"), 5.2f, FAt(0.0, -90.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, 40.0), -90.0f}, Dark(170.0, 150.0, 180.0f), Dark(-190.0, 170.0, 0.0f), FStand{FAt(0.0, 330.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 40.0)}, FAct{1.6f, ESlot::None, FAt(0.0, -4000.0), 0.5f}, FAct{3.0f, ESlot::BasicAttack}})
+			.Happens = {FHappens{2.8f, EKind::Weakened, 0}};
+		To.Add(TEXT("quietus"), 5.0f, FAt(0.0, -90.0), FAt(0.0, 150.0),
+			   {FStand{FAt(0.0, 30.0), -90.0f}, Dark(110.0, 40.0, -140.0f), FStand{FAt(-120.0, 90.0), -60.0f}, Dark(60.0, 330.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.5f, ESlot::Special, FAt(0.0, 60.0)}, FAct{2.8f, ESlot::Ultimate, FAt(0.0, 30.0)}});
+		To.Add(TEXT("severing_rush"), 4.0f, FAt(0.0, -560.0), FAt(0.0, 0.0),
+			   {FStand{FAt(60.0, -220.0), -90.0f}, Dark(-70.0, 60.0, -90.0f), FStand{FAt(150.0, 260.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 640.0)}});
+		To.Add(TEXT("nightshade"), 4.4f, FAt(0.0, -420.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, 60.0), -90.0f}, Dark(130.0, 180.0, 180.0f), Dark(-260.0, 330.0, -45.0f)}, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 130.0)}});
+		// WITH A SKILL ENCHANTMENT WORN.
+		To.Add(TEXT("worn_hemlock_on_one"), 7.4f, FAt(0.0, -330.0), FAt(0.0, 100.0), {Dark(0.0, 60.0, -90.0f), FStand{FAt(230.0, 160.0), 180.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 60.0)}, FAct{1.6f, ESlot::BasicAttack}, FAct{3.0f, ESlot::BasicAttack}},
+			   TEXT("Positive_Hemlock_can_be_flicked_onto_an_enemy_within_8_me"));
+		To.Add(TEXT("worn_same_wound"), 5.6f, FAt(0.0, -90.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, 40.0), -90.0f}, Dark(170.0, 150.0, 180.0f), Dark(-190.0, 170.0, 0.0f), FStand{FAt(0.0, 330.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 40.0)}, FAct{2.4f, ESlot::BasicAttack}}, TEXT("Positive_Gravetouch_s_burst_opens_the_same_wound_on_every"))
+			.Happens = {FHappens{2.2f, EKind::Weakened, 0}};
+		To.Add(TEXT("worn_dust_runs"), 5.0f, FAt(0.0, -90.0), FAt(0.0, 150.0),
+			   {FStand{FAt(0.0, 30.0), -90.0f}, Dark(150.0, 160.0, -140.0f), FStand{FAt(-160.0, 190.0), -60.0f}, Dark(30.0, 260.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 170.0)}, FAct{2.2f, ESlot::Ultimate, FAt(0.0, 30.0)}}, TEXT("Positive_Quietus_s_strike_also_deals_the_enemy_you_strike"));
+		To.Add(TEXT("worn_three_rushes"), 4.6f, FAt(-250.0, -350.0), FAt(0.0, 0.0),
+			   {FStand{FAt(0.0, -260.0), -90.0f}, Dark(190.0, 20.0, -90.0f), FStand{FAt(-60.0, 200.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(300.0, -120.0), 0.0f, 1.6f}}, TEXT("Positive_Hold_Severing_Rush_to_rush_3_times_in_a_row_eac"));
+		To.Add(TEXT("worn_vial_hops_on"), 4.8f, FAt(0.0, -420.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, -40.0), -90.0f}, Dark(250.0, 230.0, 180.0f), Dark(-60.0, 480.0, -90.0f)}, {FAct{PressSeconds, ESlot::Special, FAt(0.0, -40.0)}},
+			   TEXT("Positive_Nightshade_s_vial_bounces_on_from_where_it_break"));
+		To.AddSizes(TEXT("nightshade"), 3.0f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, 0.0), FAt(0.0, 0.0));
+	}
+
 	TArray<FTake> Takes(const FString& Weapon)
 	{
 		FScenes Scenes;
@@ -401,6 +446,10 @@ namespace CataclysmDeathFilm
 		else if (Weapon == TEXT("Sword"))
 		{
 			Sword(Scenes);
+		}
+		else if (Weapon == TEXT("Fist"))
+		{
+			Fist(Scenes);
 		}
 		else
 		{

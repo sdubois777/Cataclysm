@@ -162,6 +162,30 @@ namespace CataclysmSkillMovementsDeathFile
 
 		// Death Warrant: one line scratched into the floor.
 		{TEXT("Death_Sword_Special"), EPart::Start, OURS("Sword_Scratch"), EGoes::NotAcross},
+
+		// THE FIST. A straight punch with the one hand and a short hook with the other.
+		{TEXT("Death_Fist_Basic"), EPart::Start, OURS("Fist_Punch"), EGoes::NotAcross},
+		{TEXT("Death_Fist_Basic"), EPart::Start, OURS("Fist_Hook"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Fist_Basic"), EPart::Wide, OURS("Fist_Sweep"), EGoes::FromTheRight},
+		{TEXT("Death_Fist_Basic"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Hemlock: the dry stalks are crushed between the hands.
+		{TEXT("Death_Fist_Support"), EPart::Start, OURS("Fist_Crush"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Gravetouch: the open hand is laid on the chest, slowly, and pressed once.
+		{TEXT("Death_Fist_Heavy"), EPart::Start, OURS("Fist_Lay"), EGoes::NotAcross},
+		{TEXT("Death_Fist_Heavy"), EPart::Wide, OURS("Fist_Sweep"), EGoes::FromTheRight},
+		{TEXT("Death_Fist_Heavy"), EPart::Round, OURS("Fist_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Quietus: the hand closes the enemy's eyes.
+		{TEXT("Death_Fist_Ultimate"), EPart::Start, OURS("Fist_Quiet"), EGoes::NotAcross},
+
+		// Severing Rush: low, both arms out as blades, and braced where it ends.
+		{TEXT("Death_Fist_Movement"), EPart::Held, OURS("Fist_Sever"), EGoes::NotAcross},
+		{TEXT("Death_Fist_Movement"), EPart::End, OURS("Fist_Sever_End"), EGoes::NotAcross},
+
+		// Nightshade: a vial flicked from the wrist.
+		{TEXT("Death_Fist_Special"), EPart::Start, OURS("Fist_Flick"), EGoes::NotAcross},
 	};
 #undef COUNTESS
 #undef OURS

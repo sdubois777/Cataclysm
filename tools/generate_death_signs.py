@@ -39,10 +39,11 @@ MODELS, PICTURES = "/Game/Models/DeathThings", "T_Death_Things_"
 #: THE TWELVE MODELS OF 2026-12-24 wear two sets of pictures of their own. Their third picture says it in another order: red is shade, green is roughness, blue is
 #: cover in the second set and metal, which is not read, in the first. AND THEIR SECOND ROW STANDS UPRIGHT IN THE FILE: the importer turns every row over, which the
 #: older models were written for and these were not.
-ARMS, REACHES = "T_Death_Arms_", "T_Death_Reach_"
-THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover"}
+ARMS, REACHES, GRASPS = "T_Death_Arms_", "T_Death_Reach_", "T_Death_Grips_"
+THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover", GRASPS: "shade_rough_cover"}
 WEARS = {"Toll": ARMS, "Stone": ARMS, "Slab": ARMS, "Slab_Broken": ARMS, "Ridge": ARMS,
-         "Dead_Arm": REACHES, "Dead_Hand": REACHES, "Wraith": REACHES, "Icicles": REACHES}
+         "Dead_Arm": REACHES, "Dead_Hand": REACHES, "Wraith": REACHES, "Icicles": REACHES,
+         "Stalks": GRASPS, "Print": GRASPS, "Vial": GRASPS, "Lash": GRASPS, "Grasp": GRASPS, "Collar": GRASPS}
 UPRIGHT = """
 Piece.y = 1 - Piece.y;
 """
@@ -529,6 +530,130 @@ Bent = Along * N.x - Aside * N.y - Down * N.z;
 Told = float4(See, Came, Piece.x, Gone > 0.4 ? 1 : 0);
 return To - P;
 """
+#: DEAD STALKS grow out of a root, one after another, and wither as they are closed. `Shape` is how many hundredths of their size they have and how long one grows.
+STALKS = AGE + """
+float h = saturate(Piece.x), k = floor(Piece.y), Large = Shape.x / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Comes = saturate((t - 0.03 * k) / max(Shape.y, 0.05)), A = Now * 1.9 + k * 2.1 + Seed * 6.3;
+// THE TIPS STIR, and they jerk once as they stand.
+float3 To = (P + float3(1.1 * cos(A), 1.5 * sin(A * 0.8), 1.1 * sin(A * 1.1)) * h * h) * Large * (1 + 0.16 * sin(Comes * 3.14159));
+To += Fall * 22 * h * h * Gone * Gone;
+Bent = N;
+Told = float4(See, t, h - Comes * (2 - Comes) * 1.03, Gone);
+return To - P;
+"""
+#: A HAND'S PRINT sinks into a chest, at once and deep. `Shape.x` is how many hundredths of its size it has.
+SUNKEN = AGE + """
+float In = smoothstep(0.0, 0.09, t), Large = Shape.x / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float3 To = float3(P.x * In, P.yz) * Large * (1 + 0.03 * sin(Now * 2.2 + Seed * 6.3) * In);
+Bent = normalize(float3(N.x, N.yz * max(In, 0.1)));
+Told = float4(See, t, saturate(Piece.x), Gone);
+return To - P;
+"""
+#: A SMALL VIAL turns over and over about its own middle. `Shape` is how many hundredths of its size it has and how far it turns in a second.
+TUMBLES = AGE + """
+float A = (t + Seed) * Shape.y, Large = Shape.x / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float2x2 Over = float2x2(cos(A), sin(A), -sin(A), cos(A));
+float3 To = P * Large, Its = N;
+To.xz = mul(Over, To.xz);
+Its.xz = mul(Over, Its.xz);
+Bent = Its;
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
+#: A LASH THAT IS A DRY SPINE, from the hand along X. `Shape` is how far it reaches, how many hundredths of its thickness it has, and half the angle it sweeps, from
+#: +Y to -Y; nought is a blow straight down. IT IS OUT ALREADY IN ITS FIRST MOMENT, because it is asked for as the blow lands. Then it is hauled back. Every
+#: vertebra stays stiff: its corners all have the same place along the lash.
+LASHES = AGE + """
+float u = saturate(Piece.x), Long = max(Shape.x, 1), Large = Shape.y / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Hauls = smoothstep(0.16, 0.42, t), Out = Long * (1 - 0.55 * Hauls), Straight = Shape.z == 0 ? 1 : 0;
+float3 Line[2];
+for (int i = 0; i < 2; ++i)
+{
+    float v = i ? u + 0.02 : u;
+    // THE TIP COMES LAST, and has passed as far as the hand 0.05 seconds after it.
+    float Swept = saturate((t + 0.02 - 0.05 * v) / 0.10), Turn = Shape.z * (1 - 2 * Swept) * (1 - 0.6 * Hauls), Arch = 4 * v * (1 - v);
+    float Runs = exp(-7 * t) * sin(v * 9 - t * 46), Snaps = 34 * pow(v, 4) * exp(-11 * t);
+    Line[i] = float3(cos(Turn), sin(Turn), 0) * v * Out;
+    Line[i].y += 16 * Runs * Arch * (1 - Straight) + 20 * Hauls * sin(v * 11) * v;
+    Line[i].z += (Straight ? 30 : 9) * Runs * Arch + Snaps - (0.05 * Long + 40 * Hauls) * Arch - 34 * Hauls * v * v;
+}
+float3 X = normalize(Line[1] - Line[0] + float3(0.001, 0, 0)), Y = normalize(cross(float3(0, 0, 1), X)), Z = cross(X, Y);
+float3 To = Line[0] + (X * (P.x - 400 * u) + Y * P.y + Z * P.z) * Large;
+To += normalize(Fall) * 490 * pow(Gone * ClosingSeconds, 2) * 0.35;
+Bent = X * N.x + Y * N.y + Z * N.z;
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
+#: A LARGE BONE HAND ON A ROPE shoots at a body from X's own beginning, open, and shuts round it; it opens as it is closed. `Shape.x` is how many hundredths of its
+#: size it has. Fingers are the pieces 0 to 3 and shut from the one side, 4 is the thumb and shuts from the other.
+GRASPS_AT = AGE + """
+float h = saturate(Piece.x), k = floor(Piece.y), Large = Shape.x / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Comes = 1 - saturate(t / 0.09), Shut = smoothstep(0.05, 0.14, t) * (1 - 0.8 * smoothstep(0.0, 0.4, Gone));
+float Side = k > 4.5 ? 0 : P.y < 0 ? -1 : 1, A = Side * 0.9 * (1 - Shut) * smoothstep(0.3, 0.75, h), Pulls = 2.4 * sin(Now * 47) * exp(-6 * max(t - 0.14, 0)) * Shut;
+float2x2 Opens = float2x2(cos(A), -sin(A), sin(A), cos(A));
+float3 To = P, Its = N;
+To.xy = mul(Opens, To.xy - float2(16, 0)) + float2(16, 0);
+Its.xy = mul(Opens, Its.xy);
+To = To * Large - float3(85 * Large * Comes * Comes + Pulls, 0, 0);
+Bent = Its;
+Told = float4(See, t, 0, smoothstep(0.3, 1.0, Gone));
+return To - P;
+"""
+#: AN IRON COLLAR in two halves whose hinge is at -X. `Shape` is how many hundredths of its size it has, 1 for one that flies open, and 1 for one at the end of a chain
+#: that swings round: that one lies as far out along X as `Tow` says.
+SHUTS = AGE + """
+float k = floor(Piece.y), Large = Shape.x / 100, After = max(t - 0.06, 0), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Open = Shape.y > 0.5 ? 0.85 + 0.12 * sin(Now * 31) : 1 - saturate(t / 0.06) + 0.13 * abs(sin(After * 62)) * exp(-15 * After);
+float A = (P.y < 0 ? -1 : 1) * Open;
+float2x2 Turns = float2x2(cos(A), -sin(A), sin(A), cos(A));
+float3 To = P, Its = N;
+To.xy = mul(Turns, To.xy + float2(24, 0)) - float2(24, 0);
+Its.xy = mul(Turns, Its.xy);
+To *= Large;
+To.x += Shape.z > 0.5 ? Tow.x : 0;
+To += Fall * 490 * pow(Gone * ClosingSeconds, 2) * (Shape.z > 0.5 ? 0 : 1);
+Bent = Its;
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
+#: A CHAIN OR A ROPE THAT IS AS LONG AS THE GAME SAYS, from one end along X. `Tow` is how long, how high its middle stands over the line between its ends (below nought it
+#: sags), and how much it trembles. `Shape` is a piece's length, nothing, and where it begins. One that is told nothing hangs 300 cm out.
+TOWED = AGE + """
+float Long = max(Tow.x, 1), At = Shape.z + P.x / 100 * Shape.x, u = saturate(At / Long), Arch = 4 * u * (1 - u), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float3 To = float3(At - Shape.z, P.y, P.z) + float3(0, sin(At * 0.031 - Now * 34), cos(At * 0.027 - Now * 41)) * Tow.z * Arch + float3(0, 0, Tow.y * Arch);
+To += Fall * 490 * pow(Gone * ClosingSeconds, 2);
+Bent = N;
+Told = float4(See, t, At < 0 || At > Long ? 1 : 0, Gone);
+return To - P;
+"""
+#: A NOOSE LIES ON THE FLOOR, a ring of so many pieces of rope, each of which is told its own share of the way round, and draws shut. `Shape` is how wide it is at first,
+#: how wide when it is shut, and how long that takes; it lies there wide for a tenth of that time first, and jerks as it is tight.
+NOOSE_PIECES = 24
+NOOSE = AGE + f"const float Pieces = {NOOSE_PIECES};" + """
+float u = saturate(t / max(Shape.z, 0.05)), Draws = smoothstep(0.1, 1.0, u), Tight = max(t - Shape.z, 0), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float A = (Seed + P.x / 100 / Pieces) * 6.28318, Ring = lerp(Shape.x, Shape.y, Draws * Draws);
+// NO CIRCLE FROM A PAIR OF COMPASSES: it bulges and is dragged unevenly, less and less.
+Ring *= 1 + (0.035 * sin(A * 3 + 1) + 0.02 * sin(A * 7)) * (1 - 0.8 * Draws);
+Ring += 5 * exp(-13 * Tight) * sin(Tight * 60) * (u >= 1 ? 1 : 0);
+float Thick = lerp(clamp(Shape.x / 330, 1.2, 3.0), 1.5, Draws);
+float3 Away = float3(cos(A), sin(A), 0), Along = float3(-Away.y, Away.x, 0);
+float3 To = Away * (Ring - P.y * Thick) + float3(0, 0, P.z * Thick + 3 * Thick + 4 * sin(A * 11 - Now * 23) * Draws * (1 - Draws));
+Bent = Along * N.x - Away * N.y + float3(0, 0, N.z);
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
+#: A BONE HOOK AS TALL AS A MAN falls over a body's far side and bites. Its ring is at nought, its bend at +X. `Shape` is how many hundredths of its size it has.
+BITES = AGE + """
+float u = saturate(t / 0.10), Large = Shape.x / 100, A = 1.25 * (1 - u * u), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float2x2 Falls = float2x2(cos(A), -sin(A), sin(A), cos(A));
+float3 To = P * Large, Its = N;
+To.xz = mul(Falls, To.xz);
+Its.xz = mul(Falls, Its.xz);
+To.x -= 14 * smoothstep(0.10, 0.2, t) + 2.5 * sin(Now * 51) * exp(-7 * max(t - 0.1, 0));
+Bent = Its;
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
 #: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
 DRY = """
@@ -673,6 +798,21 @@ return Skins;
 """
 CHAIN_SKIN = DRY + """
 Cover *= Told.z > 0.001 || Grain <= Told.w * 1.05 ? 0 : 1;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: DEAD STALKS, wet with their own dark juice in places. They are cut off as far as they have grown.
+STALK_SKIN = DRY + """
+Skins = lerp(Skins, float3(0.014, 0.026, 0.006), 0.7 * smoothstep(0.45, 0.62, Grain));
+Rough = lerp(Rough, 0.42, smoothstep(0.45, 0.62, Grain));
+Cover *= Told.z > 0 || Grain <= Told.w * 1.05 ? 0 : 1;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: A SUNKEN WOUND: black in its depth. Its own picture cuts its edge.
+PRINT_SKIN = DRY + """
+Skins *= lerp(0.25, 1, saturate(Of.g * 1.2)) * lerp(0.5, 1, Told.z);
+Cover *= Of.b > 0.33 && Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
@@ -944,7 +1084,13 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Dead_Arm": ("SM_Death_dead_arm", GROPES, BONE_SKIN, False), "Dead_Hand": ("SM_Death_dead_arm_shut", GRIPS, BONE_SKIN, False),
          "Wraith": ("SM_Death_wraith", WRAITH, SHROUD_SKIN, True), "Icicles": ("SM_Death_icicles", ICICLES, ICE_SKIN, False),
          # IT COMES UP AS A GRAVESTONE DOES, in the older pictures.
-         "Skull": ("SM_Death_skull_half", COFFIN, BONE_SKIN, False)}
+         "Skull": ("SM_Death_skull_half", COFFIN, BONE_SKIN, False),
+         # THE FIST'S AND THE WHIP'S.
+         "Stalks": ("SM_Death_stalks_fist", STALKS, STALK_SKIN, False), "Print": ("SM_Death_handprint", SUNKEN, PRINT_SKIN, False),
+         "Vial": ("SM_Death_vial", TUMBLES, IRON_SKIN, False), "Lash": ("SM_Death_lash", LASHES, IRON_SKIN, False),
+         "Grasp": ("SM_Death_grip_hand", GRASPS_AT, IRON_SKIN, False), "Collar": ("SM_Death_collar", SHUTS, IRON_SKIN, False),
+         "Tow": ("SM_Death_chain", TOWED, CHAIN_SKIN, False), "Noose": ("SM_Death_rope", NOOSE, IRON_SKIN, False),
+         "Great_Hook": ("SM_Death_hook", BITES, IRON_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
@@ -953,9 +1099,12 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
           "Rope": ("SM_Death_rope", "Chain"), "Hook": ("SM_Death_hook", "Chain"),
           "Stone_2": ("SM_Death_gravestone_2", "Stone"), "Stone_3": ("SM_Death_gravestone_3", "Stone"),
           # ONE PIECE OF SIX has the skull in it.
-          "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge")}
+          "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge"),
+          "Stalks_Body": ("SM_Death_stalks_body", "Stalks"), "Vial_Neck": ("SM_Death_vial_neck", "Vial"), "Lash_Hooks": ("SM_Death_lash_hooks", "Lash"),
+          "Tow_Rope": ("SM_Death_rope", "Tow")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
-TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)}}
+TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)},
+        "Collar": {"Tow": (0.0, 0.0, 0.0)}, "Tow": {"Tow": (300.0, 0.0, 0.0)}}
 #: Those whose moves read the corners' own colours.
 PAINTED = ("Shade",)
 #: What a soul and a pale edge are told, and what they are when nobody tells them.

@@ -42,7 +42,9 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
         ("String", "bone_necklace"), ("Grass", "grass_1"), ("Chain", "chain"), ("Coffin", "coffin_whole"), ("Bell", "husk_bell"), ("Earth", "burial_cloth"),
         ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
-        ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half")]
+        ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half"),
+        ("Stalks", "stalks_fist"), ("Print", "handprint"), ("Vial", "vial"), ("Lash", "lash"), ("Grasp", "grip_hand"), ("Collar", "collar"), ("Tow", "chain"),
+        ("Noose", "rope"), ("Great_Hook", "hook")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
@@ -76,7 +78,7 @@ def test_the_icicles_are_rooted_in_the_blade_and_hang_to_the_floor():
     assert "float3 To = float3(Mine.x * Shape.x / 100, 0, 0) +" in signs.ICICLES, "a root lies on the row's own line"
 
 
-def test_the_twelve_models_wear_their_own_pictures_and_their_pieces_are_counted_the_right_way():
+def test_the_models_of_later_sets_wear_their_own_pictures_and_their_pieces_are_counted_the_right_way():
     signs = tables("generate_death_signs", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock())
     brought = tables("import_death_models", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock(), generate_death_signs=signs)
     # EVERY MODEL THAT IS BROUGHT IN is one sign's or stands beside one, and just those signs wear the new pictures.
@@ -178,7 +180,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
-    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 11
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 15
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.

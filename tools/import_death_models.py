@@ -1,9 +1,9 @@
-"""Bring the twelve models of Death's Greatsword, Wand, Staff and Sword into the game's files, with their two sets of pictures. Runs inside the editor:
+"""Bring the models of Death's Greatsword, Wand, Staff, Sword, Fist and Whip into the game's files, with their three sets of pictures. Runs inside the editor:
 
     CATACLYSM_MODEL_FOLDER=<folder of the Death_*.fbx> python tools/run_editor_python.py --allow-rendering tools/import_death_models.py
 
-NOT RUN YET (2026-12-24). It makes NO MATERIAL: `tools/generate_death_signs.py` does that and has to run after it. The models come from `tools/models/death_arms_shapes.py`
-and `death_reach_shapes.py` of the branch `feat/object-models`, made in Blender by this project; nothing here comes from an art pack.
+ONE SET ALONE with CATACLYSM_MODEL_SETS=death_grips, and several with commas between; without it all of them. It makes NO MATERIAL: `tools/generate_death_signs.py` does that and has to run after it. The models come from `tools/models/death_arms_shapes.py`
+`death_reach_shapes.py` and `death_grips_shapes.py`, made in Blender by this project; nothing here comes from an art pack.
 
 IT BRINGS IN EVERYTHING OR ENDS WITH AN ERROR: it looks for every file first, and compares each model's size with its .fbx file's (`tools/fbx_size.py`).
 """
@@ -18,11 +18,14 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fbx_size  # noqa: E402
 import generate_effect_materials as fx  # noqa: E402
-from generate_death_signs import ARMS, MODELS, REACHES, ROOM_CM, THIRD, found  # noqa: E402
+from generate_death_signs import ARMS, GRASPS, MODELS, REACHES, ROOM_CM, THIRD, found  # noqa: E402
 from generate_ground_looks import replace  # noqa: E402
 
-NAMES = ("bell", "gravestone_1", "gravestone_2", "gravestone_3", "slab", "slab_broken", "ridge", "ridge_skull", "dead_arm", "dead_arm_shut", "wraith", "icicles")
-SETS = {ARMS: "death_arms", REACHES: "death_reach"}
+SETS = {ARMS: "death_arms", REACHES: "death_reach", GRASPS: "death_grips"}
+WHOSE = {"death_arms": ("bell", "gravestone_1", "gravestone_2", "gravestone_3", "slab", "slab_broken", "ridge", "ridge_skull"),
+         "death_reach": ("dead_arm", "dead_arm_shut", "wraith", "icicles"),
+         "death_grips": ("stalks_fist", "stalks_body", "handprint", "vial", "vial_neck", "lash", "lash_hooks", "grip_hand", "collar")}
+NAMES = tuple(name for names in WHOSE.values() for name in names)
 MAY_DIFFER_CM = 1.0
 
 
@@ -79,8 +82,11 @@ def model(source: pathlib.Path, name: str) -> None:
 
 def build() -> None:
     folder = pathlib.Path(os.environ.get("CATACLYSM_MODEL_FOLDER") or fx.stop("CATACLYSM_MODEL_FOLDER does not name the models' folder"))
-    models = {f"SM_Death_{name}": folder / f"Death_{name}.fbx" for name in NAMES}
-    pictures = {(f"{ours}{THIRD[ours] if kind == 'orm' else kind}", kind): folder / f"{theirs}_{kind}.png" for ours, theirs in SETS.items() for kind in ("colour", "normal", "orm")}
+    asked = os.environ.get("CATACLYSM_MODEL_SETS", "").split(",") if os.environ.get("CATACLYSM_MODEL_SETS") else list(WHOSE)
+    if unknown := set(asked) - set(WHOSE):
+        fx.stop(f"there is no set {sorted(unknown)}")
+    models = {f"SM_Death_{name}": folder / f"Death_{name}.fbx" for one in asked for name in WHOSE[one]}
+    pictures = {(f"{ours}{THIRD[ours] if kind == 'orm' else kind}", kind): folder / f"{theirs}_{kind}.png" for ours, theirs in SETS.items() if theirs in asked for kind in ("colour", "normal", "orm")}
     if missing := [str(one) for one in (*models.values(), *pictures.values()) if not one.is_file()]:
         fx.stop(f"nothing was made, {len(missing)} files are missing: {missing}")
     # `UPRIGHT` in `generate_death_signs.py` counts on it.
