@@ -48,8 +48,8 @@ struct FCataclysmGroundPieceKind
 /**
  * What a floor whose ground ends at an open edge (`FCataclysmFloorPlan::HasOpenEdge`) has beside its walked ground: the
  * edge no body passes, the surface the cursor finds past it, the solid things, and everything that is drawn. A town over
- * the Void's depth (`ACataclysmTownGround`) and War's field with its trenches (`ACataclysmFieldGround`) say which pieces
- * stand where; the rest is here.
+ * the Void's depth (`ACataclysmTownGround`), War's field with its trenches (`ACataclysmFieldGround`) and Demonic's islands in
+ * lava (`ACataclysmIslandGround`) say which pieces stand where; the rest is here.
  *
  * AN ACTOR OF ITS OWN, raised by `ACataclysmDungeonFloor::Build` for such a floor and destroyed for any other, so no other
  * floor carries an empty component of it. The ground one stands on is the floor's own `Ground`, one block a cell as on

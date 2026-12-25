@@ -30,11 +30,12 @@
 #endif
 
 /**
- * `Cataclysm.TownShots <folder> <seed>` and `Cataclysm.FieldShots <folder> <seed>`: DEVELOPMENT ONLY. Opens the Void's town
- * or War's field of that seed as `Cataclysm.VoidTown` and `Cataclysm.WarField` do, saves pictures of its first floor and
- * quits the game. All but the last are from the game's own camera with the player standing there: `square`, `street` and
- * `edge` of a town, `trench`, `passage`, `pit` and `end` of a field. `above` has the whole floor in view. No interface is in
- * them. A town is empty; a field keeps its creatures where the game placed them, without a brain, so they stand still.
+ * `Cataclysm.TownShots <folder> <seed>`, `Cataclysm.FieldShots <folder> <seed>` and `Cataclysm.IslandShots <folder> <seed>`:
+ * DEVELOPMENT ONLY. Opens the Void's town, War's field or Demonic's islands of that seed as `Cataclysm.VoidTown`,
+ * `Cataclysm.WarField` and `Cataclysm.LavaIslands` do, saves pictures of its first floor and quits the game. All but the last
+ * are from the game's own camera with the player standing there: `square`, `street` and `edge` of a town, `trench`,
+ * `passage`, `pit` and `end` of a field, `road`, `gap` and `yard` of the islands. `above` has the whole floor in view. No
+ * interface is in them. A town is empty; a field and the islands keep their creatures where the game placed them, without a brain, so they stand still.
  * IT THROWS AWAY THE RUN IN PROGRESS, so start the game with a `-UserDir` of its own.
  *
  * It has no automated test: it is a camera, and its pictures are its check.
@@ -48,6 +49,7 @@ namespace CataclysmOpenGroundShots
 	/** The last view of each is `above`. */
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
+	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("above")};
 	/** A creature this near a gun pit's middle is in the picture of the pit. */
 	constexpr double NearAPitCm = 1200.0;
 	/** A creature this near the player would stand in or over them. */
@@ -66,12 +68,22 @@ namespace CataclysmOpenGroundShots
 
 		const TCHAR* ViewName() const
 		{
-			return IsAField() ? FieldViews[View] : TownViews[View];
+			return Views()[View];
 		}
 
 		int32 ViewCount() const
 		{
-			return IsAField() ? UE_ARRAY_COUNT(FieldViews) : UE_ARRAY_COUNT(TownViews);
+			return Views().Num();
+		}
+
+		TConstArrayView<const TCHAR*> Views() const
+		{
+			return IsAField() ? MakeArrayView(FieldViews) : HasIslands() ? MakeArrayView(IslandViews) : MakeArrayView(TownViews);
+		}
+
+		bool HasIslands() const
+		{
+			return Place == ECataclysmDungeonPlace::LavaIslands;
 		}
 
 		bool IsAField() const
@@ -143,6 +155,24 @@ namespace CataclysmOpenGroundShots
 		return Best;
 	}
 
+	/** The walkable cell nearest to one that may not be. */
+	FIntPoint NearestGroundTo(const FCataclysmFloorPlan& Plan, FIntPoint Wanted)
+	{
+		FIntPoint Best = Plan.Entrance;
+		int32 Nearest = TNumericLimits<int32>::Max();
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			const int32 Off = (Cell - Wanted).SizeSquared();
+			if (Plan.IsFloor(Cell) && Off < Nearest)
+			{
+				Nearest = Off;
+				Best = Cell;
+			}
+		}
+		return Best;
+	}
+
 	/**
 	 * The walkable cell of a field that shows the view best. THE CAMERA LOOKS ALONG +X, so what is to be seen lies ahead of
 	 * the player: two cells before a trench with a way over it at each side, on a way, behind the gun pit with the most
@@ -187,19 +217,36 @@ namespace CataclysmOpenGroundShots
 		{
 			Wanted = FIntPoint(Field.Strips.Last().Max.X - 1, Plan.Height / 2);
 		}
-		FIntPoint Best = Plan.Entrance;
-		int32 Nearest = TNumericLimits<int32>::Max();
-		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		return NearestGroundTo(Plan, Wanted);
+	}
+
+	/** The walkable cell of the islands that shows the view best: on a road, at a short cut's shore, or before the furnace. */
+	FIntPoint IslandCellFor(const FCataclysmFloorPlan& Plan, int32 View)
+	{
+		const FCataclysmIslandPlan& Islands = Plan.Islands;
+		FIntPoint Wanted = Plan.Entrance;
+		if (View == 0 && !Islands.Roads.IsEmpty())
 		{
-			const FIntPoint Cell = Plan.CellAt(Index);
-			const int32 Off = (Cell - Wanted).SizeSquared();
-			if (Plan.IsFloor(Cell) && Off < Nearest)
+			const FIntRect& Road = Islands.Roads[0].Cells;
+			Wanted = FIntPoint((Road.Min.X + Road.Max.X) / 2, (Road.Min.Y + Road.Max.Y) / 2);
+		}
+		else if (View == 1 && !Islands.ShortCuts.IsEmpty())
+		{
+			// THE LOWER SHORE, so the other is ahead.
+			const FCataclysmIslandShortCut& Cut = Islands.ShortCuts[0];
+			Wanted = Cut.Here.X <= Cut.There.X ? Cut.Here : Cut.There;
+		}
+		else if (View == 2)
+		{
+			for (const FCataclysmIslandThing& Thing : Islands.Things)
 			{
-				Nearest = Off;
-				Best = Cell;
+				if (Thing.Kind == ECataclysmIslandCell::Furnace)
+				{
+					Wanted = FIntPoint(Thing.Cells.Min.X - 2, Thing.Cells.Min.Y + 1);
+				}
 			}
 		}
-		return Best;
+		return NearestGroundTo(Plan, Wanted);
 	}
 
 	/** Puts the player, or a camera of its own, where the view is. */
@@ -209,7 +256,9 @@ namespace CataclysmOpenGroundShots
 		APawn* Pawn = Controller.GetPawn();
 		if (Run.View < Run.ViewCount() - 1)
 		{
-			const FIntPoint Cell = Run.IsAField() ? FieldCellFor(Floor, Run.View) : TownCellFor(Plan, Run.View);
+			const FIntPoint Cell = Run.IsAField() ? FieldCellFor(Floor, Run.View)
+				: Run.HasIslands()						 ? IslandCellFor(Plan, Run.View)
+														 : TownCellFor(Plan, Run.View);
 			const FVector Ground = Floor.WorldOfCell(Cell);
 			// AT THE HEIGHT IT STANDS AT, which is the same everywhere on such a floor.
 			for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
@@ -241,12 +290,12 @@ namespace CataclysmOpenGroundShots
 			   Plan.Height, Up / 100.0);
 	}
 
-	/** No interface, and no creature that comes at the player: a town's are taken away, a field's lose their brain. */
+	/** No interface, and no creature that comes at the player: a town's are taken away, the others lose their brain. */
 	void ClearTheScene(const FRun& Run, UWorld* World)
 	{
 		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 		{
-			if (!Run.IsAField())
+			if (!Run.IsAField() && !Run.HasIslands())
 			{
 				Enemy->Destroy();
 			}
@@ -352,6 +401,16 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmFieldShotsComma
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
 			CataclysmOpenGroundShots::Start(ECataclysmDungeonPlace::WarField, TEXT("Cataclysm.FieldShots"), Args, World, Ar);
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmIslandShotsCommand(
+	TEXT("Cataclysm.IslandShots"),
+	TEXT("DEVELOPMENT ONLY. Open Demonic's lava islands of a seed, save four pictures of it into a folder and quit the game: "
+		 "Cataclysm.IslandShots <folder> <seed>. IT THROWS AWAY THE RUN IN PROGRESS."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			CataclysmOpenGroundShots::Start(ECataclysmDungeonPlace::LavaIslands, TEXT("Cataclysm.IslandShots"), Args, World, Ar);
 		}));
 
 #endif // !UE_BUILD_SHIPPING

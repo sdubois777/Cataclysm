@@ -338,7 +338,7 @@ namespace
 		GCataclysmDungeonLayoutOverride,
 		TEXT("Which layout family carves the floor. -1 uses the game mode's own "
 			 "setting, 0 Halls, 1 Caverns, 2 Arena. For the Void's town use Cataclysm.VoidTown, "
-			 "for War's field Cataclysm.WarField."),
+			 "for War's field Cataclysm.WarField, for Demonic's islands Cataclysm.LavaIslands."),
 		ECVF_Default);
 
 	/**

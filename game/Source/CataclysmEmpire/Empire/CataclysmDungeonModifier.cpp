@@ -155,6 +155,7 @@ const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeon
 	switch (Place)
 	{
 	case ECataclysmDungeonPlace::VoidTown:
+	case ECataclysmDungeonPlace::LavaIslands:
 		return RowsThatNeedHalls();
 	case ECataclysmDungeonPlace::WarField:
 		return Field;

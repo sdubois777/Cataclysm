@@ -128,6 +128,10 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 	{
 		return ECataclysmFloorLayout::WarField;
 	}
+	if (Dungeon.Place == ECataclysmDungeonPlace::LavaIslands)
+	{
+		return ECataclysmFloorLayout::LavaIslands;
+	}
 
 	// ONE DUNGEON IN THREE IS A CAVERN, from the dungeon's seed, unless the layout was chosen by hand, the dungeon
 	// needs Halls, or it was set to something other than Halls already. Issue #3036.

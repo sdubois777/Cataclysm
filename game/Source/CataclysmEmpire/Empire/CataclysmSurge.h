@@ -746,7 +746,7 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 
 	/**
 	 * WHICH PLACE ITS FLOORS ARE: carved halls and caverns, or a layout of its own (`docs/DECISIONS.md`, 2026-12-23). Only
-	 * the console lines `Cataclysm.VoidTown` and `Cataclysm.WarField` set another: no surge makes such a dungeon yet. On the
+	 * the console lines `Cataclysm.VoidTown`, `Cataclysm.WarField` and `Cataclysm.LavaIslands` set another: no surge makes such a dungeon yet. On the
 	 * dungeon and not on the game mode, so a walk saved in a town loads the same town. NO SAVE VERSION RAISED: a run saved
 	 * before 2026-12-23 has no such dungeon, and a field missing from a file keeps its default.
 	 */

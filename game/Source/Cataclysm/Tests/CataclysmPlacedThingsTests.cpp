@@ -1021,12 +1021,13 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 	int32 Placed = 0;
 	int32 OpenSolid = 0;
 	int32 OpenPlaced = 0;
-	for (int32 Number = 1; Number <= 16; ++Number)
+	for (int32 Number = 1; Number <= 19; ++Number)
 	{
 		const bool bOpenEdge = Number > 10;
-		const ECataclysmFloorLayout Layout = Number > 13 ? ECataclysmFloorLayout::WarField
+		const ECataclysmFloorLayout Layout = Number > 16 ? ECataclysmFloorLayout::LavaIslands
+			: Number > 13 ? ECataclysmFloorLayout::WarField
 			: bOpenEdge ? ECataclysmFloorLayout::VoidTown : ECataclysmFloorLayout::Halls;
-		const int32 Seed = Number > 13 ? Number - 13 : bOpenEdge ? Number - 10 : Number;
+		const int32 Seed = Number > 16 ? Number - 16 : Number > 13 ? Number - 13 : bOpenEdge ? Number - 10 : Number;
 		FPlacedThingsScene Scene(*this, Rules, Seed, /*EnemyScale=*/0.0f, Layout);
 		if (!Scene.bReady)
 		{
@@ -1094,9 +1095,9 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look, and %d of %d on towns and fields"), Solid, Placed,
+	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look, and %d of %d on towns, fields and islands"), Solid, Placed,
 							OpenSolid, OpenPlaced));
-	TestTrue(TEXT("on towns and fields too, most of them"), OpenPlaced > 0 && OpenSolid * 2 > OpenPlaced);
+	TestTrue(TEXT("on towns, fields and islands too, most of them"), OpenPlaced > 0 && OpenSolid * 2 > OpenPlaced);
 	TestTrue(TEXT("things were placed"), Placed >= 50);
 	TestTrue(TEXT("and chasms among them"), Chasms >= 50);
 	TestEqual(TEXT("and each found a place where it closes no way"), Solid, Placed);
@@ -1221,7 +1222,8 @@ bool FCataclysmPlacedThingsWaysOfOthersTest::RunTest(const FString& Parameters)
 	int32 Solid = 0;
 	int32 Placed = 0;
 	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns,
-											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
+											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField,
+											   ECataclysmFloorLayout::LavaIslands})
 	{
 		for (int32 Seed = 1; Seed <= 4; ++Seed)
 		{

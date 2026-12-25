@@ -1,0 +1,516 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmFieldGround.h"
+#include "Dungeon/CataclysmFloorBrief.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmIslandGround.h"
+#include "Dungeon/CataclysmIslandPlan.h"
+#include "Dungeon/CataclysmOpenDungeon.h"
+#include "Empire/CataclysmEmpireRun.h"
+#include "Empire/CataclysmRoster.h"
+#include "Empire/CataclysmSurge.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Misc/ScopeExit.h"
+#include "Player/CataclysmGameInstance.h"
+#include "Tests/CataclysmOpenGroundFixture.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * Demonic's lava islands in plain grey (`docs/DECISIONS.md`, 2026-12-25): the plan over 1,000 seeds, what is put up from it,
+ * who stands on it, the lava's edge, and the console line `Cataclysm.LavaIslands`.
+ *
+ * WHAT THESE CANNOT SAY. The harness draws nothing, so whether one sees where the ground ends is for the pictures of
+ * `Cataclysm.IslandShots` and for the owner's walk. That creatures walk round the lava is asked where there is a navigation
+ * mesh, in the editor module's `Cataclysm.LavaIslands.` test. That a walk saved on islands is loaded on them is asked beside
+ * the town, `Cataclysm.VoidTown.ASavedTownIsLoadedAsATownAndAnOlderFileHasNone`.
+ */
+namespace CataclysmLavaIslandsTest
+{
+	using namespace CataclysmOpenGroundFixture;
+
+	FCataclysmFloorPlan IslandsOf(int32 Seed, int32 FloorNumber = 1, bool bBossRoom = false)
+	{
+		return Made(ECataclysmFloorLayout::LavaIslands, Seed, FloorNumber, bBossRoom);
+	}
+
+	/** How many cells of a rectangle are of a kind. */
+	int32 CellsOfKind(const FCataclysmFloorPlan& Plan, const FIntRect& Rect, ECataclysmIslandCell Kind)
+	{
+		int32 Found = 0;
+		for (int32 Y = Rect.Min.Y; Y < Rect.Max.Y; ++Y)
+		{
+			for (int32 X = Rect.Min.X; X < Rect.Max.X; ++X)
+			{
+				const int32 Index = Plan.IndexOf(FIntPoint(X, Y));
+				Found += Index != INDEX_NONE && Plan.Islands.Cells[Index] == Kind ? 1 : 0;
+			}
+		}
+		return Found;
+	}
+
+	/** How many things of a kind stand on one island, or on every other when `bElsewhere`. */
+	int32 ThingsOfKind(const FCataclysmFloorPlan& Plan, ECataclysmIslandCell Kind, int32 Island, bool bElsewhere)
+	{
+		return Plan.Islands.Things.FilterByPredicate([&](const FCataclysmIslandThing& Thing)
+		{
+			return Thing.Kind == Kind && (Plan.Islands.IslandOf[Plan.IndexOf(Thing.Cells.Min)] == Island) != bElsewhere;
+		}).Num();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsPlanTest,
+	"Cataclysm.LavaIslands.AThousandSeedsGiveIslandsThatKeepEveryRule",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The rules of the plan over 1,000 seeds, on a dungeon's first five floors, one floor in four with a boss room: every walked
+ * cell reached from the arrival, no passage under two cells, 850 to 1,050 cells, 50 to 100 of them to the stairs, a grid no
+ * creature is too short-sighted for. Eight islands of 24 to 48 m, roads of 8 or 12 m by 12 to 32, more roads than a tree
+ * needs, two short cuts or more over 8 or 12 m of lava that save 80 m of walking, and nowhere less than 8 m between two
+ * islands. The yard with its furnace on one island and not the first, burnt houses on the first alone, on three floors and
+ * fewer each. Nothing high stands with walked ground straight behind it. Prints "ISLANDS".
+ */
+bool FCataclysmLavaIslandsPlanTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	using Maker = FCataclysmIslandMaker;
+	using ECell = ECataclysmIslandCell;
+
+	constexpr int32 Seeds = 1000;
+	TArray<int32> Cells;
+	TArray<int32> Walks;
+	int32 Outlines[static_cast<int32>(ECataclysmIslandOutline::Count)] = {};
+	int32 HousesOnFloor[6] = {};
+	int32 Most = 0;
+	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
+	{
+		const int32 Floor = 1 + Seed % 5;
+		const FCataclysmFloorPlan Plan = IslandsOf(Seed, Floor, Seed % 4 == 0);
+		const FCataclysmIslandPlan& Islands = Plan.Islands;
+		const FString Which = FString::Printf(TEXT("islands %d, floor %d"), Seed, Floor);
+		if (!TestTrue(Which + TEXT(" are made"), Plan.IsBuilt() && Islands.Cells.Num() == Plan.Cells.Num()))
+		{
+			return false;
+		}
+		const TArray<int32> Distance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+		int32 Unreached = 0;
+		int32 NotAsTold = 0;
+		int32 TooNear = 0;
+		int32 Longest = 0;
+		TSet<int32> WithRoom;
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			NotAsTold += Plan.IsFloor(Cell) == FCataclysmIslandPlan::IsOpen(Islands.Cells[Index]) ? 0 : 1;
+			Longest = FMath::Max(Longest, Distance[Index]);
+			Unreached += Plan.IsFloor(Cell) && Distance[Index] == INDEX_NONE ? 1 : 0;
+			if (Islands.IslandOf[Index] == INDEX_NONE)
+			{
+				continue;
+			}
+			if (HasRoomForAFight(Plan, Cell))
+			{
+				WithRoom.Add(Islands.IslandOf[Index]);
+			}
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(0, 1)})
+			{
+				for (int32 Far = 1; Far <= Maker::LeastGap; ++Far)
+				{
+					const int32 There = Plan.IndexOf(Cell + Step * Far);
+					TooNear += There != INDEX_NONE && Islands.IslandOf[There] != INDEX_NONE
+							&& Islands.IslandOf[There] != Islands.IslandOf[Index] ? 1 : 0;
+				}
+			}
+		}
+		const int32 Walk = Distance[Plan.IndexOf(Plan.Exit)];
+		TestEqual(Which + TEXT(": walked cells not reached from the arrival"), Unreached, 0);
+		TestEqual(Which + TEXT(": places cut off by a passage under two cells"), TwoWideCutOff(Plan), 0);
+		TestEqual(Which + TEXT(": cells walked on that the islands say are not, or the other way"), NotAsTold, 0);
+		TestEqual(Which + TEXT(": cells of two islands less than 8 m apart"), TooNear, 0);
+		TestTrue(Which + FString::Printf(TEXT(": 850 to 1,050 walked cells (%d)"), Plan.FloorCount()),
+				 Plan.FloorCount() >= 850 && Plan.FloorCount() <= 1050);
+		TestTrue(Which + FString::Printf(TEXT(": 200 to 400 m to the stairs (%d cells)"), Walk), Walk >= 50 && Walk <= 100);
+		TestTrue(Which + TEXT(": the stairs seven tenths of the longest walk away or more"), Walk * 10 >= Longest * 7);
+		TestTrue(Which + TEXT(": no longer than a creature sees, 300 m from corner to corner"),
+				 Plan.Width * Plan.Width + Plan.Height * Plan.Height <= 75 * 75);
+
+		// THE ISLANDS AND THEIR ROADS.
+		TestEqual(Which + TEXT(": eight islands"), Islands.Islands.Num(), Maker::HowManyIslands);
+		TestEqual(Which + TEXT(": every one with room for a fight"), WithRoom.Num(), Islands.Islands.Num());
+		int32 WrongSize = 0;
+		for (const FIntRect& Island : Islands.Islands)
+		{
+			// WITH WHAT JUTS OUT toward a short cut at each end.
+			WrongSize += FMath::Min(Island.Width(), Island.Height()) < Maker::LeastSide
+					|| FMath::Max(Island.Width(), Island.Height()) > Maker::MostSide + 2 * Maker::MostSpur ? 1 : 0;
+		}
+		TestEqual(Which + TEXT(": islands too small or too large"), WrongSize, 0);
+		TestTrue(Which + TEXT(": the arrival on the first and the stairs on the last"),
+				 Islands.IslandOf[Plan.IndexOf(Plan.Entrance)] == 0
+					 && Islands.IslandOf[Plan.IndexOf(Plan.Exit)] == Islands.Islands.Num() - 1);
+		// A TREE OF EIGHT HAS SEVEN ROADS, and everything is reached, so an eighth road closes a ring.
+		TestTrue(Which + FString::Printf(TEXT(": a ring (%d roads)"), Islands.Roads.Num()),
+				 Islands.Roads.Num() >= Islands.Islands.Num());
+		int32 WrongRoad = 0;
+		int32 RoadCells = 0;
+		for (const FCataclysmIslandRoad& Road : Islands.Roads)
+		{
+			const int32 Wide = FMath::Min(Road.Cells.Width(), Road.Cells.Height());
+			const int32 Long = FMath::Max(Road.Cells.Width(), Road.Cells.Height());
+			const int32 OnRoad = CellsOfKind(Plan, Road.Cells, ECell::Road);
+			RoadCells += OnRoad;
+			WrongRoad += Wide < 2 || Wide > 3 || Long < 3 || Long > 8 || OnRoad < Wide * 2 ? 1 : 0;
+		}
+		TestEqual(Which + TEXT(": roads of another size"), WrongRoad, 0);
+		TestEqual(Which + TEXT(": road cells that belong to no road"),
+				  CellsOfKind(Plan, FIntRect(0, 0, Plan.Width, Plan.Height), ECell::Road), RoadCells);
+
+		// THE SHORT CUTS, WALKED AGAIN.
+		TestTrue(Which + TEXT(": two short cuts or more"), Islands.ShortCuts.Num() >= 2);
+		int32 WrongCut = 0;
+		for (const FCataclysmIslandShortCut& Cut : Islands.ShortCuts)
+		{
+			const FIntPoint Way = Cut.There - Cut.Here;
+			const int32 Over = FMath::Abs(Way.X) + FMath::Abs(Way.Y) - 1;
+			const FIntPoint Step(FMath::Sign(Way.X), FMath::Sign(Way.Y));
+			bool bRight = (Way.X == 0 || Way.Y == 0) && (Over == 2 || Over == 3) && Plan.IsFloor(Cut.Here) && Plan.IsFloor(Cut.There)
+				&& CataclysmFloorDistancesFrom(Plan, Cut.Here)[Plan.IndexOf(Cut.There)] >= Maker::LeastStepsRound;
+			for (int32 Each = 1; Each <= Over; ++Each)
+			{
+				bRight &= Deep(Plan, Cut.Here + Step * Each);
+			}
+			WrongCut += bRight ? 0 : 1;
+		}
+		TestEqual(Which + TEXT(": short cuts that are none"), WrongCut, 0);
+
+		// WHAT STANDS ON THEM.
+		TestTrue(Which + TEXT(": the yard is not on the first island"), Islands.Yard > 0 && Islands.Yard < Islands.Islands.Num());
+		TestEqual(Which + TEXT(": the furnace stands in the yard"), ThingsOfKind(Plan, ECell::Furnace, Islands.Yard, false), 1);
+		TestTrue(Which + TEXT(": with a cage and an anvil"),
+				 ThingsOfKind(Plan, ECell::Cage, Islands.Yard, false) > 0 && ThingsOfKind(Plan, ECell::Anvil, Islands.Yard, false) == 1);
+		TestEqual(Which + TEXT(": and none of them elsewhere"), ThingsOfKind(Plan, ECell::Furnace, Islands.Yard, true)
+				  + ThingsOfKind(Plan, ECell::Cage, Islands.Yard, true) + ThingsOfKind(Plan, ECell::Anvil, Islands.Yard, true), 0);
+		TestEqual(Which + TEXT(": burnt houses off the first island"), ThingsOfKind(Plan, ECell::House, 0, true), 0);
+		const int32 Houses = ThingsOfKind(Plan, ECell::House, 0, false);
+		TestTrue(Which + TEXT(": at most three burnt houses, one fewer on each floor"), Houses <= FMath::Max(0, 4 - Floor));
+		HousesOnFloor[Floor] += Houses;
+		int32 HighBefore = 0;
+		int32 WrongUnder = 0;
+		int32 Solid = 0;
+		for (const FCataclysmIslandThing& Thing : Islands.Things)
+		{
+			HighBefore += !FCataclysmIslandPlan::IsLow(Thing.Kind) && ACataclysmOpenGround::HidesWalkedGround(Plan, Thing.Cells) ? 1 : 0;
+			WrongUnder += CellsOfKind(Plan, Thing.Cells, Thing.Kind) == Thing.Cells.Area() ? 0 : 1;
+			Solid += Thing.Cells.Area();
+		}
+		TestEqual(Which + TEXT(": high things with walked ground straight behind them"), HighBefore, 0);
+		TestEqual(Which + TEXT(": things whose cells are something else"), WrongUnder, 0);
+		TestEqual(Which + TEXT(": every solid cell belongs to a thing"), Solid,
+				  Plan.Cells.Num() - Plan.FloorCount() - CellsOfKind(Plan, FIntRect(0, 0, Plan.Width, Plan.Height), ECell::Lava));
+		Cells.Add(Plan.FloorCount());
+		Walks.Add(Walk * 4);
+		++Outlines[static_cast<int32>(Islands.Outline)];
+		Most = FMath::Max(Most, Plan.Attempts);
+		if (HasAnyErrors())
+		{
+			return false;
+		}
+	}
+	Cells.Sort();
+	Walks.Sort();
+	AddInfo(FString::Printf(TEXT("ISLANDS: %d seeds; walked cells %d, middle %d, %d; to the stairs %d m, middle %d, %d; at most %d "
+								 "tries; chain %d, ring %d, star %d, rows %d; houses on floors 1 to 5: %d %d %d %d %d"),
+							Seeds, Cells[0], Cells[Seeds / 2], Cells.Last(), Walks[0], Walks[Seeds / 2], Walks.Last(), Most,
+							Outlines[0], Outlines[1], Outlines[2], Outlines[3], HousesOnFloor[1], HousesOnFloor[2],
+							HousesOnFloor[3], HousesOnFloor[4], HousesOnFloor[5]));
+	TestTrue(TEXT("the player's own land shows on the first floors, less on each"),
+			 HousesOnFloor[1] > HousesOnFloor[2] && HousesOnFloor[2] > HousesOnFloor[3] && HousesOnFloor[3] > 0);
+	TestEqual(TEXT("and is gone after them"), HousesOnFloor[4] + HousesOnFloor[5], 0);
+	for (const int32 Seen : Outlines)
+	{
+		TestTrue(TEXT("every outline is used on a tenth of the floors or more"), Seen >= Seeds / 10);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsOutlineTest,
+	"Cataclysm.LavaIslands.NoTwoFloorsInARowHaveOneOutlineAndASeedGivesTheSameFloorAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Sixty floors of twenty dungeons: never the same outline twice in a row, and all four in each. And a floor made twice is one. */
+bool FCataclysmLavaIslandsOutlineTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+
+	int32 Twice = 0;
+	for (int32 Dungeon = 1; Dungeon <= 20; ++Dungeon)
+	{
+		TSet<ECataclysmIslandOutline> Seen;
+		for (int32 Floor = 1; Floor <= 60; ++Floor)
+		{
+			const ECataclysmIslandOutline Here = FCataclysmIslandMaker::OutlineOf(Dungeon, Floor);
+			Twice += Floor > 1 && Here == FCataclysmIslandMaker::OutlineOf(Dungeon, Floor - 1) ? 1 : 0;
+			Seen.Add(Here);
+		}
+		TestEqual(TEXT("all four outlines occur in a dungeon"), Seen.Num(), 4);
+	}
+	TestEqual(TEXT("**floors with the outline of the floor before**"), Twice, 0);
+	for (int32 Floor = 1; Floor <= 8; ++Floor)
+	{
+		const FCataclysmFloorPlan First = IslandsOf(5, Floor);
+		const FCataclysmFloorPlan Second = IslandsOf(5, Floor);
+		TestTrue(TEXT("**the same seed and floor give the same islands**"),
+				 First.Islands.Cells == Second.Islands.Cells && First.Entrance == Second.Entrance && First.Exit == Second.Exit);
+		TestTrue(TEXT("with the outline that was named"), First.Islands.Outline == FCataclysmIslandMaker::OutlineOf(5, Floor));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsGroupsTest,
+	"Cataclysm.LavaIslands.GroupsStandOnTheIslandsWithRoomAndNoneOnARoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Sixty floors with Demonic's own creatures, the last island kept for a boss: none on a road, none off the ground, at least
+ * nine groups in ten round a free circle of 12 m, and each floor holds three quarters of its number or more. Prints
+ * "ISLAND GROUPS".
+ */
+bool FCataclysmLavaIslandsGroupsTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+
+	FCataclysmFloorBrief Brief;
+	Brief.Cataclysm = ECataclysmType::Demonic;
+	int32 Groups = 0;
+	int32 WithNoRoom = 0;
+	int32 OffTheGround = 0;
+	int32 OnARoad = 0;
+	int32 Wanted = 0;
+	int32 Placed = 0;
+	float Worst = 1.0f;
+	for (int32 Seed = 1; Seed <= 60; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = IslandsOf(Seed, 1, /*bBossRoom=*/true);
+		const FCataclysmFloorPopulation People = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
+		for (const FIntPoint& Site : People.PackSites)
+		{
+			++Groups;
+			WithNoRoom += HasRoomForAFight(Plan, Site) ? 0 : 1;
+		}
+		for (const FCataclysmEnemyPlacement& Enemy : People.Enemies)
+		{
+			OffTheGround += Plan.IsFloor(Enemy.Cell) ? 0 : 1;
+			OnARoad += Plan.Islands.Cells[Plan.IndexOf(Enemy.Cell)] == ECataclysmIslandCell::Road ? 1 : 0;
+		}
+		Wanted += People.Wanted;
+		Placed += People.Enemies.Num();
+		Worst = FMath::Min(Worst, static_cast<float>(People.Enemies.Num()) / FMath::Max(1, People.Wanted));
+	}
+	AddInfo(FString::Printf(TEXT("ISLAND GROUPS: 60 floors, %d groups, %d with no free circle; wanted %d, placed %d, the emptiest "
+								 "%.2f of its number"),
+							Groups, WithNoRoom, Wanted, Placed, Worst));
+	TestTrue(TEXT("set-up: groups were placed"), Groups > 0);
+	TestEqual(TEXT("**creatures on ground nobody walks on**"), OffTheGround, 0);
+	TestEqual(TEXT("**creatures on a road**"), OnARoad, 0);
+	TestTrue(TEXT("**nine groups in ten have a free circle of 12 m**"), WithNoRoom * 10 <= Groups);
+	TestTrue(TEXT("**the emptiest holds three quarters of its number**"), Worst >= 0.75f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsPiecesTest,
+	"Cataclysm.LavaIslands.TheirPiecesStandOnlyOnAFloorOfIslands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A floor actor built as islands of each outline, then as a field and as Halls. The islands' actor is there for the islands,
+ * the same one; the field takes its place with its own; the Halls have none. A rim lies along every side where walked ground
+ * ends at the lava, plates on every cell of an iron road, one plate of lava under all of it. No solid thing stands on a
+ * walked cell, and none with walked ground straight behind it is high. Prints "ISLAND PIECES".
+ */
+bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	using EPiece = ECataclysmIslandPiece;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmDungeonFloor* Floor = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("a floor"), Floor))
+	{
+		return false;
+	}
+	TSet<ECataclysmIslandOutline> Seen;
+	const ACataclysmOpenGround* Before = nullptr;
+	for (int32 Seed = 1; Seed <= 40 && Seen.Num() < 4; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = IslandsOf(Seed);
+		if (Seen.Contains(Plan.Islands.Outline))
+		{
+			continue;
+		}
+		Seen.Add(Plan.Islands.Outline);
+		const ACataclysmIslandGround* Pieces = Floor->Build(Plan) ? Cast<ACataclysmIslandGround>(Floor->OpenGround()) : nullptr;
+		if (!TestNotNull(TEXT("islands are built with their own pieces"), Pieces))
+		{
+			return false;
+		}
+		TestTrue(TEXT("a following floor keeps the actor and its models"), Before == nullptr || Pieces == Before);
+		Before = Pieces;
+		FCataclysmFloorPlan AsHalls = Plan;
+		AsHalls.Layout = ECataclysmFloorLayout::Halls;
+		TestEqual(TEXT("**the edge has a piece for every side and corner where walked ground ends**"),
+				  Pieces->Edge->GetInstanceCount(), ACataclysmDungeonFloor::WallPiecesFor(AsHalls));
+
+		int32 OpenSides = 0;
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				OpenSides += Plan.IsFloor(Cell) && Deep(Plan, Cell + Step) ? 1 : 0;
+			}
+		}
+		int32 IronCells = 0;
+		for (const FCataclysmIslandRoad& Road : Plan.Islands.Roads)
+		{
+			IronCells += Road.bIron ? CellsOfKind(Plan, Road.Cells, ECataclysmIslandCell::Road) : 0;
+		}
+		TestTrue(TEXT("set-up: there are open sides"), OpenSides > 200);
+		TestEqual(TEXT("**a rim along every side where walked ground ends at the lava**"), Pieces->PieceCount(EPiece::Rim), OpenSides);
+		TestEqual(TEXT("**plates on every cell of an iron road**"), Pieces->PieceCount(EPiece::Plate),
+				  IronCells * ACataclysmIslandGround::PlatesOnACell);
+		TestEqual(TEXT("one plate of lava"), Pieces->PieceCount(EPiece::Lava), 1);
+		TestEqual(TEXT("the furnace's three parts"), Pieces->PieceCount(EPiece::Furnace), 3);
+
+		int32 OnWalkedGround = 0;
+		int32 HighBefore = 0;
+		const TArray<FCataclysmIslandSolid> Solids = ACataclysmIslandGround::SolidsOf(Plan);
+		for (const FCataclysmIslandSolid& Solid : Solids)
+		{
+			for (int32 Corner = 0; Corner < 4; ++Corner)
+			{
+				const FVector Off((Corner % 2 ? 0.5 : -0.5) * Solid.Size.X, (Corner / 2 ? 0.5 : -0.5) * Solid.Size.Y, 0.0);
+				OnWalkedGround += Plan.IsFloor(Floor->CellOfWorld(Solid.Foot + Off)) ? 1 : 0;
+			}
+			const FVector Behind = Solid.Foot + FVector((Solid.Size.X + FCataclysmFloorGenerator::CellSizeCm) * 0.5, 0.0, 0.0);
+			HighBefore +=
+				Solid.Size.Z > ACataclysmOpenGround::LowCm + 1.0f && Plan.IsFloor(Floor->CellOfWorld(Behind)) ? 1 : 0;
+		}
+		AddInfo(FString::Printf(TEXT("ISLAND PIECES: seed %d, %s: %d of the edge, %d solid, %lld triangles, %d of the rim"), Seed,
+								CataclysmIslandOutlineName(Plan.Islands.Outline), Pieces->Edge->GetInstanceCount(), Solids.Num(),
+								Pieces->TriangleCount(), OpenSides));
+		TestTrue(TEXT("set-up: solid things stand"), Solids.Num() > 15);
+		TestEqual(TEXT("**corners of solid things on walked ground**"), OnWalkedGround, 0);
+		TestEqual(TEXT("**high things with walked ground straight behind them**"), HighBefore, 0);
+	}
+	TestEqual(TEXT("set-up: all four outlines were built"), Seen.Num(), 4);
+
+	TestTrue(TEXT("a field is built"), Floor->Build(Made(ECataclysmFloorLayout::WarField, 1)));
+	TestTrue(TEXT("**with a field's pieces and not the islands'**"),
+			 Floor->OpenGround() != nullptr && Floor->OpenGround()->IsA<ACataclysmFieldGround>());
+	TestTrue(TEXT("Halls are built"), Floor->Build(Made(ECataclysmFloorLayout::Halls, 3)));
+	TestNull(TEXT("**Halls have neither**"), Floor->OpenGround());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsEdgeTest,
+	"Cataclysm.LavaIslands.TheLavaStopsAWalkAndAPushAndLetsAShotAndALeapOver",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Across two cells of lava, each on a floor of its own: everything `TheEdgeHolds`, `ALeapWithNoGroundCostsNothing` and
+ * `WhatIsDroppedLiesOnGround` of `CataclysmOpenGroundFixture` ask.
+ */
+bool FCataclysmLavaIslandsEdgeTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+
+	for (const auto Asks : {&TheEdgeHolds, &ALeapWithNoGroundCostsNothing, &WhatIsDroppedLiesOnGround})
+	{
+		const FBrokenGround Break(ECataclysmFloorLayout::LavaIslands);
+		if (!TestTrue(TEXT("set-up: islands with ground on both sides of the lava"), Break.bFound))
+		{
+			return false;
+		}
+		Asks(*this, Break);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsLineTest,
+	"Cataclysm.LavaIslands.TheConsoleLineWalksIslandsOfDemonic",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "2 77" begins a run that faces only Demonic and walks a dungeon of it whose every floor is islands, with creatures on them
+ * and none over the lava. A line that is not understood is answered with how this one is written. Prints "ISLAND LINE".
+ */
+bool FCataclysmLavaIslandsLineTest::RunTest(const FString&)
+{
+	constexpr ECataclysmDungeonPlace Place = ECataclysmDungeonPlace::LavaIslands;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	World->SetGameInstance(NewObject<UCataclysmGameInstance>());
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: a dungeon game mode"), Mode))
+	{
+		return false;
+	}
+	const FString Why = FCataclysmOpenDungeon::OpenAPlace(World, Place, {TEXT("nine")});
+	TestTrue(FString::Printf(TEXT("a word it does not know is named, and how the line is written: %s"), *Why),
+			 Why.Contains(TEXT("nine")) && Why.Contains(TEXT("Cataclysm.LavaIslands")));
+	const FString Said = FCataclysmOpenDungeon::OpenAPlace(World, Place, {TEXT("2"), TEXT("77")});
+	const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(World, /*bStartIfNone=*/false);
+	const FCataclysmDungeon* Walked = Run ? Run->FindDungeon(Mode->EmpireDungeonId) : nullptr;
+	if (!TestNotNull(TEXT("a dungeon is walked"), Walked))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Demonic sent it"), Walked->Cataclysm == ECataclysmType::Demonic);
+	TestTrue(TEXT("**the dungeon is marked as islands**"), Walked->Place == Place);
+	int32 OfIslands = 0;
+	for (int32 Floor = 1; Floor <= Walked->Floors; ++Floor)
+	{
+		OfIslands += FCataclysmDungeonFloorRules::BriefFor(Mode->DungeonIdentity(), Floor).Layout
+			== ECataclysmFloorLayout::LavaIslands ? 1 : 0;
+	}
+	TestEqual(TEXT("**every floor of it is islands**"), OfIslands, Walked->Floors);
+	const ACataclysmDungeonFloor* Built = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
+	if (!TestNotNull(TEXT("and so is the floor that was built"), Built))
+	{
+		return false;
+	}
+	TestTrue(TEXT("with their pieces"), Built->OpenGround() && Built->OpenGround()->IsA<ACataclysmIslandGround>());
+	int32 Creatures = 0;
+	int32 OffTheGround = 0;
+	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+	{
+		++Creatures;
+		OffTheGround += Built->HasGroundUnder(It->GetActorLocation()) ? 0 : 1;
+	}
+	AddInfo(FString::Printf(TEXT("ISLAND LINE: %s | %d creatures"), *Said, Creatures));
+	TestTrue(TEXT("with creatures on it"), Creatures > 0);
+	TestEqual(TEXT("**none of them over the lava**"), OffTheGround, 0);
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

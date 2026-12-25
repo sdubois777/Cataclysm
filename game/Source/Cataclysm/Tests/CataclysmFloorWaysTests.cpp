@@ -147,7 +147,8 @@ bool FCataclysmFloorWaysGeneratedTest::RunTest(const FString& Parameters)
 	using namespace CataclysmFloorWaysTest;
 	constexpr int32 Seeds = 40;
 	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns,
-											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
+											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField,
+											   ECataclysmFloorLayout::LavaIslands})
 	{
 		int32 WithWays[4] = {0, 0, 0, 0};
 		double Metres[3] = {0.0, 0.0, 0.0};

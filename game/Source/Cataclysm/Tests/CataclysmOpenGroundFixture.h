@@ -27,8 +27,8 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * What the tests of a floor with an open edge share: the Void's town (`CataclysmVoidTownTests.cpp`) and War's field
- * (`CataclysmWarFieldTests.cpp`).
+ * What the tests of a floor with an open edge share: the Void's town (`CataclysmVoidTownTests.cpp`), War's field
+ * (`CataclysmWarFieldTests.cpp`) and Demonic's islands (`CataclysmLavaIslandsTests.cpp`).
  */
 namespace CataclysmOpenGroundFixture
 {
@@ -106,7 +106,7 @@ namespace CataclysmOpenGroundFixture
 
 	/**
 	 * A floor with an open edge built in a world, and a break in its ground: walked ground, `DeepCells` cells with nothing
-	 * on them, walked ground. Two cells for a town, one for a War field, whose trenches are one cell wide.
+	 * on them, walked ground. Two cells for a town and for islands, one for a War field, whose trenches are one cell wide.
 	 */
 	struct FBrokenGround
 	{

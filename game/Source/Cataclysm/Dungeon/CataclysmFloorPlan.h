@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Dungeon/CataclysmFieldPlan.h"
+#include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmTownPlan.h"
 #include "CataclysmFloorPlan.generated.h"
 
@@ -127,6 +128,17 @@ enum class ECataclysmFloorLayout : uint8
 	 * ORDINARY WAR DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.WarField` open one.
 	 */
 	WarField UMETA(DisplayName = "War Field"),
+
+	/**
+	 * Demonic's lava islands (`FCataclysmIslandMaker`): eight islands of rock in a sea of lava, joined by roads. The owner,
+	 * 2026-12-25, on the pictures of it: "Yes, build it".
+	 *
+	 * CARVED FROM THE SEED, and as in a town what is past its ground is not rock: `FCataclysmFloorPlan::Islands` says what
+	 * each `Solid` cell is. Bodies stop at the lava's edge; shots and leaps pass over it.
+	 *
+	 * ORDINARY DEMONIC DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.LavaIslands` open one.
+	 */
+	LavaIslands UMETA(DisplayName = "Lava Islands"),
 
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
@@ -289,13 +301,17 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	/** What stands on each cell of a War field (`ECataclysmFloorLayout::WarField`). Empty on every other layout. */
 	FCataclysmFieldPlan Field;
 
+	/** What stands on each cell of the lava islands (`ECataclysmFloorLayout::LavaIslands`). Empty on every other layout. */
+	FCataclysmIslandPlan Islands;
+
 	/**
-	 * Whether the ground ends at an edge with nothing beyond it rather than at rock: a town over the Void's depth, or a War
-	 * field with its trenches. Bodies stop at such an edge, and shots and leaps pass over it.
+	 * Whether the ground ends at an edge with nothing beyond it rather than at rock: a town over the Void's depth, a War
+	 * field with its trenches, or islands in lava. Bodies stop at such an edge, and shots and leaps pass over it.
 	 */
 	bool HasOpenEdge() const
 	{
-		return Layout == ECataclysmFloorLayout::VoidTown || Layout == ECataclysmFloorLayout::WarField;
+		return Layout == ECataclysmFloorLayout::VoidTown || Layout == ECataclysmFloorLayout::WarField
+			|| Layout == ECataclysmFloorLayout::LavaIslands;
 	}
 
 	/** Whether something solid stands on a cell of a floor with an open edge: neither ground nor a drop. */

@@ -28,7 +28,8 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * The floor modifiers on open ground, the Void's town and War's field (`docs/DECISIONS.md`, 2026-12-23): which are drawn there,
+ * The floor modifiers on open ground, the Void's town, War's field and Demonic's islands (`docs/DECISIONS.md`, 2026-12-23
+ * and 2026-12-25): which are drawn there,
  * what falls near the player landing on ground, what needs a wall standing at one, and Siege Lines over the trenches.
  *
  * WHAT THESE CANNOT SAY: how any of it looks, and that a creature walks round a barricade, which needs a navigation mesh.
@@ -39,7 +40,8 @@ namespace CataclysmOpenGroundModifiersTest
 	using FRules = UCataclysmDungeonModifierRules;
 	using FEffects = UCataclysmDungeonModifierEffects;
 
-	const ECataclysmFloorLayout OpenLayouts[] = {ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField};
+	const ECataclysmFloorLayout OpenLayouts[] = {ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField,
+												 ECataclysmFloorLayout::LavaIslands};
 
 	/**
 	 * The rows that work on both open places, each read in the code on 2026-12-23. A ROW IS ADDED HERE ONLY AFTER SOMEBODY HAS
@@ -220,16 +222,16 @@ bool FCataclysmOpenGroundEveryRowTest::RunTest(const FString&)
 	// SIEGE LINES HAS A FORM OF ITS OWN ON THE FIELD ONLY.
 	TSet<FName> WorksOnTheField = Works;
 	WorksOnTheField.Add(FName(FEffects::SiegeLinesKey));
-	for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField})
+	for (const ECataclysmDungeonPlace Place :
+		 {ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField, ECataclysmDungeonPlace::LavaIslands})
 	{
-		const bool bTown = Place == ECataclysmDungeonPlace::VoidTown;
-		const TSet<FName>& Here = bTown ? Works : WorksOnTheField;
+		const TSet<FName>& Here = Place == ECataclysmDungeonPlace::WarField ? WorksOnTheField : Works;
 		const TArray<FName>& LeftOut = FRules::LeftOutOf(Place);
 		for (const FName& Row : Table->GetRowNames())
 		{
 			TestTrue(FString::Printf(TEXT("**%s on the %s: works there or is left out, and not both. A new row: read what it does on "
 										  "open ground, then put it on one of the two lists**"),
-									 *Row.ToString(), bTown ? TEXT("town") : TEXT("field")),
+									 *Row.ToString(), *UEnum::GetValueAsString(Place)),
 					 Here.Contains(Row) != LeftOut.Contains(Row));
 		}
 		for (const FName& Row : LeftOut)
@@ -249,7 +251,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenGroundDrawsTest,
 /**
  * 400 dungeons of each place drawn by a run that faces every Cataclysm: none carries a row its place leaves out, and carved
  * ones carry each of them. 400 Horde and 400 Cataclysm dungeons of each place: none carries one.
- * Then the game mode's own pools for a town, a field and a carved dungeon, and 600 floors drawn from
+ * Then the game mode's own pools for a town, a field, islands and a carved dungeon, and 600 floors drawn from
  * each, half by a Volatile dungeon's rule and half by Reality Twister's. Prints "PLACES".
  */
 bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
@@ -264,8 +266,8 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	for (const ECataclysmDungeonPlace Place :
-		 {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField})
+	for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown,
+											   ECataclysmDungeonPlace::WarField, ECataclysmDungeonPlace::LavaIslands})
 	{
 		TMap<FName, int32> Seen;
 		int32 Fewest = MAX_int32;
@@ -297,8 +299,8 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 	// A DUNGEON OF ARENAS CARRIES NONE OF THE FIVE, whatever its place; the carved ones above carried each.
 	for (const bool bHorde : {true, false})
 	{
-		for (const ECataclysmDungeonPlace Place :
-			 {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField})
+		for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown,
+												   ECataclysmDungeonPlace::WarField, ECataclysmDungeonPlace::LavaIslands})
 		{
 			int32 Carried = 0;
 			int32 Fewest = MAX_int32;
@@ -321,7 +323,8 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 	}
 
 	// WHAT THE GAME MODE DRAWS A FLOOR'S ROWS FROM.
-	for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField})
+	for (const ECataclysmDungeonPlace Place :
+		 {ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField, ECataclysmDungeonPlace::LavaIslands})
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!TestNotNull(TEXT("set-up: a world"), World))
@@ -533,7 +536,8 @@ bool FCataclysmOpenGroundWallsTest::RunTest(const FString&)
 		return false;
 	}
 	for (const ECataclysmFloorLayout Layout :
-		 {ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField, ECataclysmFloorLayout::Halls})
+		 {ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField, ECataclysmFloorLayout::LavaIslands,
+		  ECataclysmFloorLayout::Halls})
 	{
 		const FCataclysmFloorPlan Plan = Made(Layout, 3);
 		Floor->Build(Plan);

@@ -2,6 +2,55 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — Demonic's lava islands as a floor, in grey: eight islands in a sea of lava, joined by roads
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first step; the
+look, the light and the heat of the lava come after it.
+
+**WHERE IT COMES FROM.** The project owner, 2026-12-25, on three pictures (the shore, the yard and the view into the distance): "Yes, build it". A fourth
+picture, a fallen statue in chains, was not shown to the owner and is not decided. What the owner had asked of dungeons before: "I want dungeons to feel like actual
+environments and spaces you'd discover in some high fantasy world", and "miniature worlds the cataclysm is spawning as forward operating bases". The rules
+below are the coordinating session's of the same day; the numbers it gave as starting values are measured here.
+
+**THE CONSOLE LINE `Cataclysm.LavaIslands [tier] [seed] yes`** walks a dungeon of Demonic whose every floor is islands, with its own creatures and loot. It
+throws away the run in progress, as `Cataclysm.VoidTown` and `Cataclysm.WarField` do. The dungeon carries the place as theirs do
+(`FCataclysmDungeon::Place`), so no save version was raised.
+
+**A DUNGEON IS LAND THE CATACLYSM HAS ALREADY TAKEN**, entered where the player's own road ends. That road, burnt houses, a well and a cart stand on the
+first island of a dungeon's first three floors: at most three houses, then two, then one, then nothing of it.
+
+**THE PLAN.**
+- **Eight islands**, each 24 to 48 m long and wide. Five to eight were planned: with seven no try reached the 850 cells a floor has.
+- **Roads of iron or stone** join them, 8 or 12 m wide and 12 to 32 m long, straight. There is always at least one ring, so more than one way.
+- **A road is for walking and an island for fighting.** Three creatures were allowed on a road at the start; none stands on one, which is simpler and keeps every
+  group together. Every island has a free circle of 12 m, and groups stand there first.
+- **Two or three short cuts:** two shores 8 or 12 m apart that no road joins, where a leap or a blink saves at least 80 m of walking.
+- **Four outlines:** a line that goes up in two steps to the side with three islands beside it; a ring round one more; a star round the yard; two rows with two
+  roads across. Two floors in a row never have the same.
+- **The yard**, on one island of every floor and never the first: the furnace, one or two cages, the anvil and spikes. The rows of spikes stand wherever there is room
+  for them, so a yard may have fewer than two.
+- 850 to 1,050 cells to walk on. Over 1,000 first floors, made by the plan's code built by itself outside the engine: 850 to 977, middle 875.
+- **THE WALK TO THE STAIRS IS 236 TO 400 M, middle 316**, counted in cells and not across corners. A middle of 250 m was planned. With eight islands and three to five
+  of them on the way it does not get shorter unless the stairs lie nearer than seven tenths of the longest walk, which a town and a field do not allow either.
+- **No floor is longer than 300 m from corner to corner**, the town's rule: three floor modifiers need a creature that sees across a whole floor.
+- A floor with a boss keeps its last island for the boss.
+
+**NOTHING HIGH STANDS BEFORE GROUND ONE WALKS ON.** The camera looks along one direction and never turns. Furnace, cages, houses and crags stand at an island's
+upper shore, or have a row of low rubble behind them.
+
+**NOTHING WILL GLOW ON GROUND ONE CAN WALK ON:** the lava's light stays past the edge, in the furnace's mouth and under the gaps of the iron roads. Now nothing glows.
+
+**THE EDGE IS THE TOWN'S AND THE FIELD'S** (the two entries of 2026-12-23): the lava stops walks, dashes, pushes and pulls; leaps, blinks and shots cross it;
+nobody falls in and nobody is burnt; what is dropped, called or set down lies on the nearest ground. All of it is `ACataclysmOpenGround`; nothing was written twice.
+**The modifiers left out in the town are left out here:** the five that need halls, Siege Lines among them, are never drawn for such a dungeon.
+
+**NOT DECIDED HERE:** when ordinary Demonic dungeons use it. About every third dungeon is to stay a walled building. The Quest dungeon, the last boss's arena and
+its rifts keep their halls. Houses and cages do not break ([#182](https://github.com/sdubois777/Cataclysm/issues/182)).
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a floor costs in frame time and on the stairs. No genre research was done for the numbers.
+
+---
+
 ## 2026-12-25 — A voidling clings only while the player can carry it, and otherwise it attacks
 
 **SAID FIRST.** Nobody has played it. How often a sixth voidling gets its blow in on a player who keeps moving is not measured.

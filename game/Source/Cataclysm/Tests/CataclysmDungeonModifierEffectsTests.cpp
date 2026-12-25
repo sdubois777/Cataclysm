@@ -39273,7 +39273,8 @@ bool FCataclysmProcessionStartTest::RunTest(const FString& Parameters)
 	int32 OutOfSight = 0;
 	int32 Floors = 0;
 	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns,
-											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
+											   ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField,
+											   ECataclysmFloorLayout::LavaIslands})
 	{
 		const bool bUnderARoof = Layout == ECataclysmFloorLayout::Halls || Layout == ECataclysmFloorLayout::Caverns;
 		for (int32 Seed = 1; Seed <= 12; ++Seed)

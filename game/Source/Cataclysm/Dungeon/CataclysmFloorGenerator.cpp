@@ -2284,6 +2284,13 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 		FCataclysmFieldMaker::Make(Field, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
 		return Field;
 	}
+	// AND DEMONIC'S LAVA ISLANDS, whose outline comes from the dungeon's seed and the floor's number as a town's does.
+	if (Request.Layout == ECataclysmFloorLayout::LavaIslands)
+	{
+		FCataclysmFloorPlan Islands;
+		FCataclysmIslandMaker::Make(Islands, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
+		return Islands;
+	}
 
 	FCataclysmFloorPlan Plan;
 

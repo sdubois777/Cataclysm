@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFieldGround.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmIslandGround.h"
 #include "Dungeon/CataclysmTownGround.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -272,7 +273,8 @@ ACataclysmOpenGround* ACataclysmOpenGround::Raise(UWorld* World, const ACataclys
 	const ECataclysmFloorLayout Layout = Floor.GetPlan().Layout;
 	UClass* Wanted = Layout == ECataclysmFloorLayout::VoidTown	 ? ACataclysmTownGround::StaticClass()
 		: Layout == ECataclysmFloorLayout::WarField ? ACataclysmFieldGround::StaticClass()
-													: nullptr;
+		: Layout == ECataclysmFloorLayout::LavaIslands ? ACataclysmIslandGround::StaticClass()
+													   : nullptr;
 	ACataclysmOpenGround* Raised = IsValid(Standing) ? Standing : nullptr;
 	// ANOTHER KIND OF PLACE HAS OTHER MODELS. AND THE PIECES ARE FIXED, so a floor standing somewhere else is given new
 	// ones; a floor has always stood at one place.

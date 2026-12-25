@@ -493,6 +493,8 @@ bool FCataclysmFloorDeepDungeonTest::RunTest(const FString& Parameters)
 	// build the C++, which is issue #20 -- so it has to survive a slower one
 	// without becoming a false alarm.
 	//
+	// THE LAVA ISLANDS KEEP TO THE TWO: a stand-alone build took 5 ms a floor on average and 36 at most over 1,000 (2026-12-25).
+	//
 	// EIGHT SECONDS FOR A TOWN, which is made again until one keeps every rule: a stand-alone build of the same code took
 	// 10 to 11 ms a town on average and 131 ms at most over 200 (2026-12-23).
 	constexpr int32 Floors = 150;
