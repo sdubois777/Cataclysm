@@ -1524,17 +1524,17 @@ namespace CataclysmPlacedThingShots
 		});
 	}
 
-	/** Four pictures of the grate from 8 m: as it falls, and of its dust. */
-	FStage ShowTheGrateFall()
+	/** Six pictures of the grate: two as it falls, and of its dust 0.1, 0.3, 0.6 and 1 second after it is gone. */
+	FStage ShowTheGrateFall(const TCHAR* Eye, double EyeCm)
 	{
 		const TSharedRef<int32> Since = MakeShared<int32>(-1);
-		return [Since](FRun& Run, int32 Frame)
+		return [Since, Eye, EyeCm](FRun& Run, int32 Frame)
 		{
 			const ACataclysmDungeonStairs* Stairs = ModeOf(Run)->Stairs;
 			if (Frame == 0)
 			{
 				const FRotator Looks(-60.0f, 0.0f, 0.0f);
-				Run.Camera->SetActorLocationAndRotation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 60.0) - Looks.Vector() * 500.0, Looks);
+				Run.Camera->SetActorLocationAndRotation(Stairs->GetActorLocation() + FVector(0.0, 0.0, 60.0) - Looks.Vector() * EyeCm, Looks);
 				LookFrom(Run, Run.Camera.Get());
 			}
 			if (*Since < 0 && Stairs->HowFarTheGrateFell() > 0.0f)
@@ -1543,11 +1543,11 @@ namespace CataclysmPlacedThingShots
 				UE_LOG(LogCataclysm, Display, TEXT("PLACED THING SHOTS: the grate began to fall %d frames after nothing held the stairs"), Frame);
 			}
 			const int32 At = *Since < 0 ? -1 : Frame - *Since;
-			const int32 Pictures[] = {8, 17, 28, 45};
+			const int32 Pictures[] = {8, 17, 30, 42, 60, 84};
 			const int32 Which = Algo::IndexOf(Pictures, At);
 			if (Which != INDEX_NONE)
 			{
-				Save(Run, FString::Printf(TEXT("DungeonStairs_3_falls_stairs_near_%d"), Which + 1));
+				Save(Run, FString::Printf(TEXT("DungeonStairs_3_falls_stairs_%s_%d"), Eye, Which + 1));
 			}
 			if (Frame > 600 && *Since < 0)
 			{
@@ -1555,7 +1555,7 @@ namespace CataclysmPlacedThingShots
 				++Run.Missing;
 				return true;
 			}
-			return At > 60;
+			return At > 100;
 		};
 	}
 
@@ -1572,7 +1572,11 @@ namespace CataclysmPlacedThingShots
 		Out.Add(Wait(FramesForARule));
 		Out.Add(ShowTheStairs(TEXT("DungeonStairs_2_shut")));
 		Out.Add(HoldTheStairs(false));
-		Out.Add(ShowTheGrateFall());
+		Out.Add(ShowTheGrateFall(TEXT("near"), 500.0));
+		Out.Add(HoldTheStairs(true));
+		Out.Add(Wait(FramesForARule));
+		Out.Add(HoldTheStairs(false));
+		Out.Add(ShowTheGrateFall(TEXT("game"), 800.0));
 
 		Out.Add(EnterAFloorOf(FString(Effects::BloodGatesKey)));
 		Out.Add(Do([Imp](FRun& Run) { PutCreatures(Run, {Imp, Imp, Imp, Imp}); }));

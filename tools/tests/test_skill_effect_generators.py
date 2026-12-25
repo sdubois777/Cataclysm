@@ -69,7 +69,7 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    assert spec.get("material") in {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
+    assert spec.get("material") in {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
