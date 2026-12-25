@@ -29,16 +29,20 @@ KINDS = ("colour", "normal", "rough_shade_height")
 #: What is made in three pictures, and how many centimetres of the world each covers (`lava_pictures.LONG`).
 SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0, "wood": 200.0}
 NET_CM, FIELDS_CM = 4400.0, 6400.0
-MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("cobble", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
+MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("slabs_end", 3), ("slabs_edge", 3), ("cobble", 3), ("cobble_side", 3), ("cobble_end", 2), ("cobble_stray", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: The large things, as `lava_things.THINGS` names them. Each has a slot for every look it is made of, named `lava_<look>`.
 THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_1", "spikes_2", "horn_1", "horn_2", "house_1", "house_2", "house_low", "well", "cart", "tree_1", "tree_2",
           "crag_1", "crag_2", "crag_3", "heap_1", "heap_2")
-#: What each look wears. The three stones are the broken rock's material, each with a brightness of its own and without a glow.
+#: What each look wears. The three stones are the broken rock's material, each with a brightness of its own and without a glow. THE SECOND
+#: NUMBER lifts its upright faces, which no sun reaches: what stands in shade is to be seen, at 45 of 255 or more.
 LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock"}
-STONES = {"MI_Lava_Stone": 0.14, "MI_Lava_Wall": 0.30, "MI_Lava_Rock": 0.22}
+STONES = {"MI_Lava_Stone": (0.14, 3.6), "MI_Lava_Wall": (0.30, 1.6), "MI_Lava_Rock": (0.22, 2.4)}
 WOOD_BRIGHT = 0.35
 #: ON THE GROUND the sun gives about 72 of 255, as in the halls, so that enemies stand out.
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.29, 0.26
+#: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
+#: 1.26, the rock already had 1.33. About as bright as before.
+WARM = "float3(1.09, 0.985, 0.89)"
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
 FIRE = 0.8
 
@@ -54,7 +58,7 @@ Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
 Rough = lerp(Told.r, Dust.r, Cover);
 Open = lerp(Told.g, Dust.g, Cover);
 float3 Rock = Colour.Sample(ColourSampler, At / RockCm).rgb * (1 - 0.30 * Field.b * float3(-0.3, 0.5, 0.9));
-return lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64, Cover) * (0.8 + 0.4 * Field.r) * Bright;
+return lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64 * WARM, Cover) * (0.8 + 0.4 * Field.r) * Bright;
 """
 
 #: Plates of cooled skin, and one net of open seams between them. The whole drifts a hand's length in ten seconds; how hot a seam is comes and goes.
@@ -75,7 +79,7 @@ return Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.5 + 0.7 * Net.b) * (1
 """
 
 #: Broken stone by the place in the model. Tone holds what the models wrote on each corner: brightness, light, ash. NEAR THE LAVA it is burnt black, and its
-#: foot is lit by it; `Glow` is nothing for what stands on walked ground.
+#: foot is lit by it; `Glow` is nothing for what stands on walked ground. `Fronts` is how much brighter its upright faces are, which no sun reaches.
 BROKEN = """
 float2 Seen = Mask.Sample(MaskSampler, UV * Tiles).rg;
 float Above = Where.z - LavaAt;
@@ -88,14 +92,14 @@ float Moves = Noise.Sample(NoiseSampler, Where.xy / 420 + Time * float2(0.008, 0
 float Lit = Near * Near * Near * saturate(1.3 - max(N.z, 0) * 1.5) * smoothstep(0.25, 0.75, Moves);
 Glow = lerp(float3(0.30, 0.010, 0.0004), float3(0.95, 0.10, 0.005), Lit) * Lit * Fire * (0.6 + 5 * Stone.r);
 Stone = lerp(Stone * float3(0.95, 0.90, 0.88) * Tone.r * 2, float3(0.128, 0.117, 0.106) * (0.8 + 1.4 * Stone.r), Ash);
-return Stone * Tone.g * Bright * lerp(1, 0.22, sqrt(Near));
+return Stone * Tone.g * Bright * lerp(1, 0.22, sqrt(Near)) * lerp(Fronts, 1, saturate(N.z * 1.6));
 """
 
 IRON = """
 float3 Told = Mask.Sample(MaskSampler, UV).rgb;
 Rough = lerp(Told.r, 0.94, 0.65);
 Open = Told.g * Tone.g;
-return Colour.Sample(ColourSampler, UV).rgb * Tone.r * 2 * Tone.g * Bright;
+return Colour.Sample(ColourSampler, UV).rgb * WARM * Tone.r * 2 * Tone.g * Bright;
 """
 
 
@@ -178,7 +182,7 @@ def materials() -> None:
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Bright": number(g, "Bright", GROUND_BRIGHT), "Fields": picture(g, f"{HERE}/T_Lava_fields", "LINEAR_COLOR")}
     asked |= three(g, f"{HERE}/T_Lava_rock_") | three(g, f"{HERE}/T_Lava_ash_", ("AshColour", "AshNormals", "AshMask"))
     asked |= {"RockCm": g.number(SURFACES["rock"]), "AshCm": g.number(SURFACES["ash"]), "FieldsCm": g.number(FIELDS_CM)}
-    finish(g, made, code(g, GROUND, asked, THREE, outs("Skin", "Rough", "Open")), ("Skin", "Rough", "Open"))
+    finish(g, made, code(g, GROUND.replace("WARM", WARM), asked, THREE, outs("Skin", "Rough", "Open")), ("Skin", "Rough", "Open"))
 
     made, g = begun("Lava", False)
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", CRUST_BRIGHT), "Fire": number(g, "Fire", FIRE)}
@@ -190,7 +194,7 @@ def materials() -> None:
     place = g.node(unreal.MaterialExpressionTextureCoordinate)
     tiles = number(g, "Tiles", 1.0)
     asked = {"UV": place, "Tiles": tiles, "Tone": g.node(unreal.MaterialExpressionVertexColor), "N": g.node(unreal.MaterialExpressionVertexNormalWS), "Where": g.node(unreal.MaterialExpressionWorldPosition),
-             "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", 0.5), "Shines": number(g, "Glow", 0.0), "LavaAt": number(g, "LavaAt", -150.0), "Fire": number(g, "Fire", FIRE),
+             "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", 0.5), "Shines": number(g, "Glow", 0.0), "LavaAt": number(g, "LavaAt", -150.0), "Fronts": number(g, "Fronts", 1.0), "Fire": number(g, "Fire", FIRE),
              "Noise": picture(g, noise, "MASKS")}
     asked |= three(g, PLAIN, ("Colour", None, "Mask"))
     seen = code(g, BROKEN, asked, THREE, outs("Rough", "Open", "Glow"))
@@ -207,20 +211,21 @@ def materials() -> None:
         asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Bright": number(g, "Bright", bright)}
         asked |= three(g, f"{HERE}/T_Lava_{look}_", ("Colour", None, "Mask"))
         bent = g.node(unreal.MaterialExpressionTextureSample, texture=there(f"{HERE}/T_Lava_{look}_normal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-        finish(g, made, code(g, IRON, asked, THREE, outs("Rough", "Open")), ("Rough", "Open"), bent, shine=0.10)
+        finish(g, made, code(g, IRON.replace("WARM", WARM), asked, THREE, outs("Rough", "Open")), ("Rough", "Open"), bent, shine=0.10)
 
     made, g = begun("Coal", True)
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Time": g.node(unreal.MaterialExpressionTime), "Fire": number(g, "Fire", FIRE),
              "Noise": picture(g, noise, "MASKS")}
     finish(g, made, code(g, COAL, asked, THREE, outs("Glow")), ("Glow",))
 
-    for name, bright in STONES.items():
+    for name, (bright, fronts) in STONES.items():
         replace(f"{HERE}/{name}")
         one = fx.create(name, HERE, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         fx.LIBRARY.set_material_instance_parent(one, there(f"{HERE}/M_Lava_Broken"))
-        fx.LIBRARY.set_material_instance_scalar_parameter_value(one, "Bright", bright)
-        if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, "Bright") - bright) > 1e-4:
-            fx.stop(f"{name}: Bright did not take {bright}")
+        for key, value in {"Bright": bright, "Fronts": fronts}.items():
+            fx.LIBRARY.set_material_instance_scalar_parameter_value(one, key, value)
+            if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, key) - value) > 1e-4:
+                fx.stop(f"{name}: {key} did not take {value}")
         fx.save(one)
 
 
