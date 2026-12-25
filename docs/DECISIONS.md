@@ -16,6 +16,12 @@ Decisions made outside the Google Drive documents, newest first.
   the last 2 seconds before its wave.
 - **Judgements:** the 12 small flags at the banner's edge stand only where there is floor. What was torn from a bloom stays on the floor. The sarcophagus's
   bands break in no order one could foresee. There is no soot-black banner for the enemy, because only the player plants one.
+- **The portal's front stands in the shade**, because the sun is behind it: in the game it measured 13 of 255 beside a floor of 75. Its stone and its teeth are
+  lighter now and give off a little of their own colour, and a dull violet light lies 14 cm wide on the edge of the tear, twice as strong when the eye looks out or
+  the arms push. The front measures 24.5. **Its skin is the Voidling's**, black and wet: lightened until the front measured 44 it looked like pale plaster. The
+  inside of the tear stays black. For later: that light uneven, stronger along the veins, instead of one band of equal width.
+- **The banner's cloth has half the colour of War's other flags' picture**, because in the game it looked plainly blue and not blue-grey. That changed little there
+  (red 22, green 28, blue 31 instead of 21, 28, 32): the picture was already nearly grey, and most of the blue is the room's light.
 - **Not built:** the totem's light entering the weapon, linen hanging from enemies after it is dispelled, and enemies that turn glassy black.
 
 ---
@@ -28,7 +34,8 @@ Decisions made outside the Google Drive documents, newest first.
 rule drew the ground every rule's zone is drawn as, and nothing else. The look built now is the approved one in `docs/Enemy_Looks.md`.
 
 - **What is seen:** a crack in the floor about 1 m wide with five torn slabs (`tools/models/crack_shapes.py`) and four arms, 18 to 23 cm thick at the root and
-  2.2 to 2.8 m long. The order said 14 to 18; in the game's first pictures they were thin lines from 8 m, and they are now also thick for most of their length. The tips show how far it is dangerous, 3 m; no ring is drawn. The zone's own ground effect is gone.
+  2.2 to 2.8 m long. The order said 14 to 18; in the game's first pictures they were thin lines from 8 m, and they are now also thick for most of their length. The tips show how far it is dangerous, 3 m; no ring is drawn. The zone's own ground effect is gone;
+  if the arms' model or material is missing from the game's files, it is drawn as before and the log says so.
 - **They come out for 0.8 seconds and take hold of nobody before that.** Until now one could grab a quarter of a second after it appeared. The other
   numbers of the rule are unchanged: 3 m, 5% each quarter second, held 1.5 seconds, 5 seconds until it can grab again.
 - **Four things they do, by the rule's own clock:** come out; wait and feel over the floor, quicker and toward the player within 3 m; hold, when the nearest two,
@@ -36,7 +43,7 @@ rule drew the ground every rule's zone is drawn as, and nothing else. The look b
 - **They are not the player's own Grasping Dark**, whose arms are thin, stand up and come singly. The model and the skin are the Void's arm for both; the
   movement and the material are these arms' own (`CataclysmGraspingArms.cpp`, `tools/generate_grasping_arms.py`).
 - **The material is told how far each arm went since the last picture.** Without that the engine's smoothing over several pictures took a moving arm for still
-  and tore its outer half into dots, so that one could not see how far it reached.
+  and tore its outer half into dots, so that one could not see how far it reached. A few dots are left during the grab and at the ends of the two free arms.
 - **Judgements:** they stir 0.4 seconds before they can grab again, so that limp always means harmless. An arm is shorter where a wall is near. One who gets
   farther than 4.8 m away is let go of by the arms, while the rule's hold runs on. Where a red warning lies within 3 m of the crack the arms are half seen
   through. Beyond 25 m from the player nothing of them is worked out.
