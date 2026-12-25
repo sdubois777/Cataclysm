@@ -4,6 +4,7 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "Algo/AllOf.h"
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -334,6 +335,62 @@ namespace CataclysmOpenGroundShots
 		}
 	}
 
+	/**
+	 * Looks at the furnace and the player before it with a camera of its own, for the game's own camera cuts the furnace off at the picture's upper
+	 * edge. THE SAME ANGLE AS THE GAME'S, farther away: as far as both need to be in the picture whole.
+	 */
+	void LookAtTheFurnace(UWorld* World, const ACataclysmDungeonFloor& Floor, APlayerController& Controller)
+	{
+		constexpr double FurnaceHighCm = 480.0;
+		constexpr double DownDegrees = 60.0;
+		// OF THE PICTURE'S HALF WIDTH AND HALF HEIGHT, so that a margin is left. The height is that of a picture 2560 by 1080 at 90 degrees.
+		constexpr double Share = 0.88;
+		constexpr double TallAsWide = 1080.0 / 2560.0;
+		const APawn* const Pawn = Controller.GetPawn();
+		const FCataclysmIslandThing* const Furnace = Floor.GetPlan().Islands.Things.FindByPredicate(
+			[](const FCataclysmIslandThing& Thing) { return Thing.Kind == ECataclysmIslandCell::Furnace; });
+		if (!Pawn || !Furnace)
+		{
+			return;
+		}
+		const double Half = FCataclysmFloorGenerator::CellSizeCm * 0.5;
+		const FVector Low = Floor.WorldOfCell(Furnace->Cells.Min) - FVector(Half, Half, 0.0);
+		const FVector High = Floor.WorldOfCell(Furnace->Cells.Max - FIntPoint(1, 1)) + FVector(Half, Half, 0.0);
+		TArray<FVector> Seen = {Pawn->GetActorLocation() - FVector(150.0, 0.0, 90.0)};
+		for (int32 Each = 0; Each < 8; ++Each)
+		{
+			Seen.Add(FVector(Each & 1 ? High.X : Low.X, Each & 2 ? High.Y : Low.Y, Low.Z + (Each & 4 ? FurnaceHighCm : 0.0)));
+		}
+		const FBox Whole(Seen);
+		const FRotator Turned(-DownDegrees, 0.0, 0.0);
+		const FVector Ahead = Turned.Vector();
+		const FVector Up = FRotationMatrix(Turned).GetUnitAxis(EAxis::Z);
+		const FVector Middle(Whole.GetCenter().X, Whole.GetCenter().Y, Low.Z);
+		double Far = 800.0;
+		const auto SeesAll = [&]()
+		{
+			return Algo::AllOf(Seen, [&](const FVector& Point)
+			{
+				const FVector Off = Point - (Middle - Ahead * Far);
+				const double Deep = Off | Ahead;
+				return Deep > 0.0 && FMath::Abs(Off.Y) < Share * Deep && FMath::Abs(Off | Up) < Share * TallAsWide * Deep;
+			});
+		};
+		while (Far < 4000.0 && !SeesAll())
+		{
+			Far += 50.0;
+		}
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ACameraActor* const Camera = World->SpawnActor<ACameraActor>(Middle - Ahead * Far, Turned, Always))
+		{
+			Camera->GetCameraComponent()->SetFieldOfView(90.0f);
+			Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+			Controller.SetViewTarget(Camera);
+			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: the furnace is seen from %.0f cm"), Far);
+		}
+	}
+
 	/** Puts the player, or a camera of its own, where the view is. */
 	void Stage(const FRun& Run, UWorld* World, const ACataclysmDungeonFloor& Floor, APlayerController& Controller)
 	{
@@ -351,6 +408,10 @@ namespace CataclysmOpenGroundShots
 			}
 		}
 		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		if (Run.HasIslands())
+		{
+			Controller.SetViewTarget(Pawn);
+		}
 		if (View != TEXT("above"))
 		{
 			const FIntPoint Cell = Run.IsAField() ? FieldCellFor(Floor, Run.View)
@@ -371,6 +432,7 @@ namespace CataclysmOpenGroundShots
 			if (Run.HasIslands() && Run.View == 2)
 			{
 				StandTwoInTheShade(World, Floor);
+				LookAtTheFurnace(World, Floor, Controller);
 			}
 			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: %s, seed %s, cell %d %d"), Run.ViewName(), *Run.Seed, Cell.X, Cell.Y);
 			return;

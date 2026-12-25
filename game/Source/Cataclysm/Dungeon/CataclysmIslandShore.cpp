@@ -39,7 +39,7 @@ namespace CataclysmIslandShore
 		double Ash = 0.5;
 		double Push[4] = {};
 
-		/** How wide its pale rim is where it begins and where it ends. */
+		/** How wide its worn edge is where it begins and where it ends. */
 		double RimCm[2] = {};
 	};
 
@@ -272,10 +272,10 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		Stone.Lift = Stream.FRandRange(-4.0f, 1.2f);
 		Stone.Tone = Stream.FRandRange(0.42f, 0.62f);
 		Stone.Ash = Stream.FRandRange(0.0f, 0.3f);
-		// AS WIDE AS A HAND OR AS AN ARM, and slanted.
+		// AS WIDE AS A FINGER OR AS A FOOT, and slanted.
 		for (double& Rim : Stone.RimCm)
 		{
-			Rim = 8.0 + 54.0 * FMath::Square(Stream.FRand());
+			Rim = 3.0 + 27.0 * FMath::Square(Stream.FRand());
 		}
 		for (double& Push : Stone.Push)
 		{
@@ -291,7 +291,6 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		int32 Push;
 	};
 	const double Deep = LavaBelowCm;
-	constexpr double BevelCm = 6.0;
 	const FRow Rows[] = {{0.0, 1.0, INDEX_NONE}, {0.0, 0.0, INDEX_NONE}, {3.0, -10.0, INDEX_NONE}, {4.0, -0.30 * Deep, 0},
 						 {8.0, -0.55 * Deep, 1}, {20.0, -0.80 * Deep, 2}, {48.0, -Deep - 12.0, 3}};
 	constexpr int32 Before = 3;
@@ -322,12 +321,13 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		const FVector Inner = Brink - Out * (FVector2D::Distance(Point.Brink, Point.Ground) + Inward);
 		Points[0][At] = Inner + FVector(0.0, 0.0, Point.bUnderIron ? -14.0 : -1.5);
 		Points[1][At] = Inner + Out * 5.0 + FVector(0.0, 0.0, Top);
-		// THE PALE RIM: rock from which the ash has gone, on what lies between the ground's look and the brink.
+		// THE WORN EDGE: bare rock right at the brink, as wide as its stone says. All that lies behind it wears the ground's own look, so
+		// the ground's cracks and ash run on over it.
 		const double Ends = Stones.IsValidIndex(Stone + 1) ? Stones[Stone + 1].Start : Whole;
 		const double Part = FMath::Clamp((Point.Along - Own.Start) / FMath::Max(Ends - Own.Start, 1.0), 0.0, 1.0);
 		const double Widest = FVector2D::Distance(Point.Brink, Point.Ground) + Inward - 14.0;
 		const double Rim = Point.bUnderIron ? 3.0 : FMath::Clamp(FMath::Lerp(Own.RimCm[0], Own.RimCm[1], Part), 3.0, FMath::Max(3.0, Widest));
-		Points[2][At] = Brink - Out * (BevelCm + Rim) + FVector(0.0, 0.0, Top);
+		Points[2][At] = Brink - Out * (Rim + 6.0) + FVector(0.0, 0.0, Top);
 		const double Chip = 3.0 * FMath::PerlinNoise1D(static_cast<float>(Point.Along / 31.0 + 0.5));
 		for (int32 Row = 0; Row < UE_ARRAY_COUNT(Rows); ++Row)
 		{
@@ -335,7 +335,7 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 			const double Push = Each.Push == INDEX_NONE ? Chip : Own.Push[Each.Push] + 3.0 * Chip;
 			// THE FIRST ROW LIES A LITTLE INSIDE THE BRINK: between it and the second the edge is worn round.
 			Points[Row + Before][At] = Row == 0
-				? Brink - Out * BevelCm + FVector(0.0, 0.0, AtTheBrink)
+				? Brink - Out * Rim + FVector(0.0, 0.0, AtTheBrink)
 				: Brink + Out * (Each.OutCm + Push) + FVector(0.0, 0.0, Each.Up + (Row < 3 ? AtTheBrink - 3.0 : 0.0));
 		}
 	}
@@ -350,7 +350,7 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 	const FPolygonGroupID Group = Shape.CreatePolygonGroup();
 	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = ACataclysmOpenGround::MaterialSlot;
 	// ITS LEVEL TOP IS THE GROUND GOING ON: what lies inside the brink wears the ground's look.
-	constexpr int32 LevelBands = 2;
+	constexpr int32 LevelBands = 3;
 	const FPolygonGroupID Level = Shape.CreatePolygonGroup();
 	Attributes.GetPolygonGroupMaterialSlotNames()[Level] = ACataclysmOpenGround::UpperSlot;
 	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
@@ -361,8 +361,9 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 	TVertexInstanceAttributesRef<FVector4f> Colors = Attributes.GetVertexInstanceColors();
 
 	constexpr double PictureCm = 200.0;
-	// THE RIM IS ONLY A LITTLE LIGHTER THAN THE GROUND. At its stones' full tone it was at 103 of 255 beside ground at 67, and drew a line round every island.
-	constexpr double RimsShareOfTone = 0.55;
+	// THE EDGE IS ONLY A LITTLE LIGHTER THAN THE GROUND, and sooty in places. At its stones' full tone it was at 103 of 255 beside ground at 67, and
+	// drew a line round every island.
+	constexpr double EdgesShareOfTone = 0.55;
 	double Down = 0.0;
 	for (int32 Band = 0; Band < Bands; ++Band)
 	{
@@ -388,7 +389,8 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 				const FStoneOfAShore& Own = Stones[StoneAt[At]];
 				const float Light = Band <= Before ? 1.0f : Band == Before + 1 ? 0.9f - 0.2f * Row : 0.7f - 0.1f * (Band - Before - 2 + Row);
 				const float Ash = Band <= Before ? static_cast<float>(Own.Ash) : 0.0f;
-				const double Tone = Own.Tone * (Band <= Before ? RimsShareOfTone : 1.0);
+				const double Soot = 0.45 * FMath::Max(0.0f, FMath::PerlinNoise1D(static_cast<float>(Line[At].Along / 70.0 + 0.3 + Seed % 89)));
+				const double Tone = Own.Tone * (Band <= Before ? EdgesShareOfTone * (1.0 - Soot) : 1.0);
 				// THE ENGINE WRITES A CORNER'S COLOUR as a picture for the eye; the material reads the number as it is written.
 				Colors[Corner] = FVector4f(FLinearColor(FColor(FMath::RoundToInt32(Tone * 255.0), FMath::RoundToInt32(Light * 255.0f),
 															   FMath::RoundToInt32(Ash * 255.0f), 255)));

@@ -37,7 +37,8 @@ that was saved before this rule keeps the dungeons it had, and only new ones can
 ## 2026-12-25 — The lava islands have their ground: rock under ash, broken shores, one plane of lava, roads of iron and stone
 
 **SAID FIRST.** Nobody has played it. By the one way it was measured, ground, shores, roads and lava cost more than the 0.4 ms they were given; see WHAT IT COSTS. The upright
-faces of furnace and crags that lie in shade are too dark (medians of 6 to 12 of 255, where at least 45 was asked), and the smoke cannot be made out in the pictures. Both are open.
+faces of furnace and crags that lie in shade were too dark (medians of 6 to 12 of 255, where at least 45 was asked), the smoke could not be made out, and a pale band ran along
+every shore. All three were changed afterwards; the changes had passed the compiler only when this was written.
 
 **WHAT ONE SEES.** Cracked rock under drifts of ash, laid by the place in the world, so that the floor's squares of 4 m do not show in it. The player's old road is of
 cobbles that thin out to one side. Roads of the demons are of riveted iron plates on piles, with a rail of posts and chain along each side; roads of stone are of dressed

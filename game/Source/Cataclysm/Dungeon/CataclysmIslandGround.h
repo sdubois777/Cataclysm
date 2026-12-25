@@ -106,8 +106,9 @@ public:
 	/** The crag on two cells, after the two on one. */
 	static constexpr int32 LongCrag = 2;
 
-	/** No sheet of smoke stands where walked ground is within so many cells, and how far a sheet leans back: the camera looks 60 degrees down. */
-	static constexpr int32 SmokeClear = 2;
+	/** No sheet of smoke stands where walked ground is within so many cells: its ends, and what it hides beyond them, reach 5.5 m at most from its middle, and
+	 *  that ground begins 6 m from it. And how far a sheet leans back: the camera looks 60 degrees down. */
+	static constexpr int32 SmokeClear = 1;
 	static constexpr double SmokeLeansDegrees = 30.0;
 
 	/** Whether no ground one can walk on is within `Cells` of a cell, to every side. A cell past the grid is clear. */

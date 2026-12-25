@@ -578,18 +578,20 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	}
 
 	// SMOKE OVER THE OPEN LAVA. Each sheet leans back as the camera looks, so it is seen from its face, and rises from the lava to about a
-	// metre over the ground. ONLY WHERE NO WALKED GROUND IS WITHIN `SmokeClear` CELLS, so none is ever before a creature or the player.
+	// metre over the ground. ONLY WHERE NO WALKED GROUND IS WITHIN `SmokeClear` CELLS, so none is ever before a creature or the player,
+	// and never before the fallen statue.
 	// It is the last thing drawn from the stream: what stands and lies elsewhere is what it was without it.
 	UMaterialInterface* const Smoking = LoadObject<UMaterialInterface>(nullptr, *AssetPath(TEXT("M_Lava_Smoke")));
-	constexpr int32 SmokeEvery = 4;
+	constexpr int32 SmokeEvery = 3;
 	for (int32 Y = -SmokeEvery; Smoking && Y < Plan.Height + SmokeEvery; Y += SmokeEvery)
 	{
 		for (int32 X = -SmokeEvery; X < Plan.Width + SmokeEvery; X += SmokeEvery)
 		{
 			const FIntPoint At(X + Stream.RandRange(0, SmokeEvery - 1), Y + Stream.RandRange(0, SmokeEvery - 1));
-			const float Long = Stream.FRandRange(520.0f, 760.0f);
-			const float Wide = Stream.FRandRange(700.0f, 1100.0f);
-			if (IsClearOfWalkedGround(Plan, At, SmokeClear))
+			const float Long = Stream.FRandRange(420.0f, 620.0f);
+			const float Wide = Stream.FRandRange(560.0f, 960.0f);
+			const bool bAtTheStatue = StatueShore.X >= 0 && FMath::Abs(At.X - StatueShore.X - 1) <= 3 && FMath::Abs(At.Y - StatueShore.Y) <= 3;
+			if (!bAtTheStatue && IsClearOfWalkedGround(Plan, At, SmokeClear))
 			{
 				const double Middle = -LavaBelowCm + 0.5 * Long * FMath::Sin(FMath::DegreesToRadians(SmokeLeansDegrees));
 				Places.Put(static_cast<int32>(EPiece::Smoke), FromTheMiddle(Plan, At.X + 0.5, At.Y + 0.5) + FVector(0.0, 0.0, Middle), FVector(Long, Wide, 0.1),
