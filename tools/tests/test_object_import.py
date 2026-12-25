@@ -423,13 +423,38 @@ def test_the_portal_is_lighter_and_the_banner_greyer_in_the_game_as_in_the_previ
 
     preview = {line.targets[0].id: line.value for line in ast.parse((MODELS / "object_models.py").read_text(encoding="utf-8")).body
                if isinstance(line, ast.Assign) and isinstance(line.targets[0], ast.Name)}
-    for name in ("GLOWS", "SAME_PICTURES", "LIGHTER", "LIT", "FADED"):
+    for name in ("GLOWS", "SAME_PICTURES", "LIGHTER", "WET", "SEAM", "FADED"):
         assert ast.literal_eval(preview[name]) == getattr(imports, name), name
     # NOT THE BLACK OF THE TEAR, and nothing that lies between two strips. They are counted from the picture's foot.
     parts = dict(zip(("horn", "skin", "stone"), imports.LIGHTER["void_arch"], strict=True))
-    assert {word: (round(1 - bottom, 6), round(1 - top, 6)) for word, (top, bottom, _) in parts.items()} == {word: STRIPS[word] for word in parts}
-    assert all(more > 1 for *_, more in parts.values()) and 0 < imports.LIT["void_arch"] < 1
+    assert {word: (round(1 - bottom, 6), round(1 - top, 6)) for word, (top, bottom, *_) in parts.items()} == {word: STRIPS[word] for word in parts}
+    assert imports.WET["void_arch"][:2] == parts["skin"][:2]
+    assert min(*parts["stone"][2], *parts["horn"][2]) > 1 and min(parts["stone"][3], parts["horn"][3]) > 0
+    # ITS SKIN IS THE VOIDLING'S: dark, and bluer than it is red. As light as the stone it looked like plaster in the game.
+    red, green, blue = parts["skin"][2]
+    assert red < green < blue < 1 and parts["skin"][3] == 0
     assert imports.set_of("Void_Portal_arch") == "void_arch" != imports.set_of("Void_GraspingTentacles_slab1")
+
+
+def test_the_light_out_of_the_tear_lies_on_its_edge_and_nowhere_else():
+    """A corner's alpha below 1 is where the material puts it."""
+    import portal_shapes
+
+    def lit(pile):
+        corners = np.vstack(pile.corners)
+        spots = [(corners[at], 1 - float(colour[3])) for face, colours in zip(pile.faces, pile.colours, strict=True) for at, colour in zip(face, colours, strict=True)]
+        return np.array([spot for spot, _ in spots]), np.array([light for _, light in spots])
+
+    for state in portal_shapes.TEAR:
+        for side in (-1, 1):
+            places, light = lit(portal_shapes.curtain(side, state))
+            off = side * places[:, 1] + portal_shapes.ROOT
+            assert light.max() > 0.8 and light.min() == 0 and np.all(light <= 1)
+            # THE STONE'S SIDE of the skin is dark, whatever the tear does.
+            assert np.all(light[off > 0.93 * portal_shapes.INNER] == 0)
+    # THE ARCH is thinned by Blender and cannot be asked here.
+    for pile in (portal_shapes.dark(), portal_shapes.arm(1)):
+        assert np.all(lit(pile)[1] == 0)
 
 
 def test_no_set_takes_pictures_that_another_script_made(imports):

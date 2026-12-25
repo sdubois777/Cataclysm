@@ -51,14 +51,18 @@ LIFE_PARAMETER, LIFE_INDEX = "Life", 0
 GLOW, SWELL, SWELL_SECONDS = 3.0, 0.14, 4.5
 #: The eye is what one should see first of the portal.
 GLOWS = {"void_eye": 9.0}
-#: A set that wears another's pictures in a material of its own, and how many times lighter it is there, by the part of the picture (from, to, times), counted
-#: from the picture's top. THE PORTAL'S FRONT is always in the shade, because the sun stands behind it: it measured 14 to 17 of 255 in the game beside
-#: a floor of 70. Its teeth are lighter too, or they would be darker than the skin behind them. The
-#: black of its tear stays, and the crack of Grasping Tentacles wears the same pictures as they are.
+#: A set that wears another's pictures in a material of its own, and what is changed there by the part of the picture: from, to, counted from the picture's
+#: top; how many times lighter in red, green and blue; how much of its own colour it gives off. THE PORTAL'S FRONT is always in the shade, because the sun
+#: stands behind it: it measured 13 of 255 in the game beside a floor of 75. So its stone and its teeth are lighter. ITS SKIN IS THE VOIDLING'S, black and
+#: wet, with nothing of red: as light as the stone it looked like plaster. The black of the tear stays, and the crack of Grasping Tentacles wears the same
+#: pictures as they are.
 SAME_PICTURES = {"void_arch": "void_things"}
-LIGHTER = {"void_arch": ((0.08, 0.20, 1.8), (0.28, 0.62, 2.5), (0.62, 1.0, 1.8))}
-#: How much of their own colour these parts give off by themselves. LIGHTER COLOURS ALONE would need a skin so pale that it is pink wherever light falls on it.
-LIT = {"void_arch": 0.22}
+LIGHTER = {"void_arch": ((0.08, 0.20, (1.8, 1.8, 1.8), 0.25), (0.28, 0.62, (0.48, 0.54, 0.68), 0.0), (0.62, 1.0, (1.8, 1.8, 1.8), 0.22))}
+#: What is wet: from, to; how rough where it is wettest and where it is driest; how strong the light on the upper side of its folds is, and its colour.
+#: The front stands in the shade, where the engine finds hardly any light for them to mirror.
+WET = {"void_arch": (0.28, 0.62, 0.24, 0.38, 0.13, (0.46, 0.50, 0.60))}
+#: The light out of the portal's tear: its colour and how strong. A corner's alpha says how near the tear's edge is, 1 far from it, and `Life` how much is lit.
+SEAM = {"void_arch": ((0.40, 0.20, 0.85), 2.4)}
 #: How much of a set's colour is taken out. War's cloth is blue-grey, and in the game it was blue.
 FADED = {"war_flags": 0.5}
 #: Fresh blood lies FLAT, and the game's camera looks at it where it mirrors the sun: as smooth as water it was light brown there, and
@@ -169,11 +173,19 @@ def material(first, place, made):
     if first in LIGHTER:
         down = m.node("ComponentMask", r=False, g=True, b=False, a=False)
         m.link(m.node("TextureCoordinate"), "", down, "")
-        times, own = m.number(1.0), m.number(0.0)
-        for top, bottom, more in LIGHTER[first]:
-            inside = m.two("Multiply", m.share(down, top - 0.001, top + 0.001), m.less(m.share(down, bottom - 0.001, bottom + 0.001)) if bottom < 1 else m.number(1.0))
-            times, own = m.two("Add", times, m.times(inside, more - 1.0)), m.two("Add", own, inside)
+        times, own = m.colour(1.0, 1.0, 1.0), m.number(0.0)
+
+        def within(top, bottom):
+            return m.two("Multiply", m.share(down, top - 0.001, top + 0.001), m.less(m.share(down, bottom - 0.001, bottom + 0.001)) if bottom < 1 else m.number(1.0))
+
+        for top, bottom, more, gives in LIGHTER[first]:
+            inside = within(top, bottom)
+            times, own = m.two("Add", times, m.two("Multiply", m.colour(*(one - 1.0 for one in more)), inside)), m.two("Add", own, m.times(inside, gives))
         skin = m.two("Multiply", skin, times)
+    if first in WET:
+        top, bottom, wettest, driest, *_ = WET[first]
+        dry = m.share(m.times(rest, 1.0, "G"), 0.50, 0.74)
+        rough = m.between(rough, m.between(m.number(wettest), m.number(driest), dry), within(top, bottom))
     if first in FADED:
         paler = m.node("Desaturation")
         m.link(skin, "", paler, "")
@@ -204,9 +216,24 @@ def material(first, place, made):
     weak, strong = LIGHTS.get(first.split("_")[0], EMBERS)
     burning = m.between(m.colour(*weak), m.colour(*strong), heat)
     shines = m.two("Multiply", burning, m.two("Multiply", strength, glow))
-    if first in LIT:
+    if first in LIGHTER:
         # LESS IN ITS HOLLOWS, as the light of the sky is.
-        shines = m.two("Add", shines, m.two("Multiply", skin, m.times(m.two("Multiply", rest, own, "R"), LIT[first])))
+        shines = m.two("Add", shines, m.two("Multiply", skin, m.two("Multiply", rest, own, "R")))
+    if first in WET:
+        # HOW FAR UP what is mirrored lies: at the front only the upper side of a fold mirrors the sky. The dry streaks shine less.
+        top, bottom, wettest, driest, strong, light = WET[first]
+        up = m.node("ComponentMask", r=False, g=False, b=True, a=False)
+        m.link(m.node("ReflectionVectorWS"), "", up, "")
+        shine = m.node("Power", const_exponent=7.0)
+        m.link(m.held(m.two("Add", m.times(up, 0.5), m.number(0.6))), "", shine, "Base")
+        shine = m.two("Multiply", m.two("Multiply", shine, m.less(m.times(dry, 0.8))), m.two("Multiply", rest, within(top, bottom), "R"))
+        shines = m.two("Add", shines, m.two("Multiply", m.colour(*light), m.times(shine, strong)))
+    if first in SEAM:
+        light, strong = SEAM[first]
+        # IT FALLS ON THE SKIN, so its folds and veins stay dark in it; and it fades fast.
+        near = m.less(corner, "A")
+        near = m.two("Multiply", m.two("Multiply", near, near), m.two("Multiply", life, rest, "", "R"))
+        shines = m.two("Add", shines, m.two("Multiply", m.two("Multiply", colour, m.colour(*light), "RGB"), m.times(near, strong)))
     m.end(shines, "", "EMISSIVE_COLOR")
     if cloth:
         m.made.set_editor_property("two_sided", True)

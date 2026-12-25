@@ -93,12 +93,13 @@ BLOOD_ROUGHER, WET_SMOOTHER, BLOOD_TAKES, WET_GIVES_BACK = 0.13, 0.02, 0.46, 0.0
 #: What a set's light looks like where it is weakest and strongest, as `object_import.py` has it, which says why.
 COLD, PALE, EMBERS = ((0.075, 0.150, 0.100), (0.560, 0.760, 0.610)), ((0.78, 0.86, 1.0), (0.78, 0.86, 1.0)), ((0.55, 0.018, 0.002), (1.0, 0.26, 0.040))
 
-#: As `object_import.py` has them, which says why: how bright a set's full heat is, which set wears another's pictures, how much lighter parts of them are
-#: there, how much of their own colour these give off, and how much of its colour is taken out.
+#: As `object_import.py` has them, which says why: how bright a set's full heat is, which set wears another's pictures, what is changed there, what
+#: is wet, the light out of the portal's tear, and how much of a set's colour is taken out.
 GLOWS = {"void_eye": 9.0}
 SAME_PICTURES = {"void_arch": "void_things"}
-LIGHTER = {"void_arch": ((0.08, 0.20, 1.8), (0.28, 0.62, 2.5), (0.62, 1.0, 1.8))}
-LIT = {"void_arch": 0.22}
+LIGHTER = {"void_arch": ((0.08, 0.20, (1.8, 1.8, 1.8), 0.25), (0.28, 0.62, (0.48, 0.54, 0.68), 0.0), (0.62, 1.0, (1.8, 1.8, 1.8), 0.22))}
+WET = {"void_arch": (0.28, 0.62, 0.24, 0.38, 0.13, (0.46, 0.50, 0.60))}
+SEAM = {"void_arch": ((0.40, 0.20, 0.85), 2.4)}
 FADED = {"war_flags": 0.5}
 
 #: What the player stands ON, and where: in the pictures the figure stands there and not beside it.
@@ -143,6 +144,25 @@ def states_of(thing, only=()):
             each = {part: one[0].triangles() for part, one in made[name][0].items()}
             print("OM2 made", thing, name, sum(each.values()), each)
     return made
+
+
+def tinted(n, a, b, how="MULTIPLY"):
+    node = n.tree.nodes.new("ShaderNodeMix")
+    node.data_type, node.blend_type = "RGBA", how
+    for k, v in ((0, 1.0), (6, a), (7, b)):
+        n.put(node.inputs[k], v)
+    return node.outputs[2]
+
+
+def shone_on(n, colour, light, share):
+    """What a light that is stronger than 1 may be gives back from this colour."""
+    node, both = n.tree.nodes.new("ShaderNodeVectorMath"), n.tree.nodes.new("ShaderNodeVectorMath")
+    node.operation, both.operation = "MULTIPLY", "SCALE"
+    n.put(node.inputs[0], colour)
+    node.inputs[1].default_value = light
+    n.put(both.inputs[0], node.outputs[0])
+    n.put(both.inputs["Scale"], share)
+    return both.outputs[0]
 
 
 def wears(folder, first, both_sides=False, life=1.0):
@@ -204,12 +224,12 @@ def wears(folder, first, both_sides=False, life=1.0):
         if first in LIGHTER:
             place = n.tree.nodes.new("ShaderNodeSeparateXYZ")
             n.put(place.inputs[0], n.tree.nodes.new("ShaderNodeUVMap").outputs[0])
-            down, times = n.math("SUBTRACT", 1.0, place.outputs[1]), 1.0
-            for top, bottom, more in LIGHTER[first]:
-                inside = n.math("MULTIPLY", n.math("GREATER_THAN", down, top), n.math("LESS_THAN", down, bottom))
-                times, own = n.math("ADD", times, n.math("MULTIPLY", inside, more - 1.0)), n.math("ADD", own, inside)
-            n.put(change.inputs["Value"], times)
+            down = n.math("SUBTRACT", 1.0, place.outputs[1])
+            within = lambda top, bottom: n.math("MULTIPLY", n.math("GREATER_THAN", down, top), n.math("LESS_THAN", down, bottom))  # noqa: E731
         skin = change.outputs[0]
+        for top, bottom, more, gives in LIGHTER.get(first, ()):
+            inside = within(top, bottom)
+            skin, own = tinted(n, skin, n.mix((1, 1, 1), more, inside)), n.math("ADD", own, n.math("MULTIPLY", inside, gives))
     if first == "demon":
         # OLD BLOOD has dried into the stone: its edge is uneven, and it is as dull as the stone.
         dried = n.math("MULTIPLY", n.fit(n.math("ADD", old, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(9, 5), 0.5), 0.9)), 0.30, 0.62), 0.90)
@@ -219,9 +239,10 @@ def wears(folder, first, both_sides=False, life=1.0):
         # FRESH BLOOD reflects little of the sky too, and wet blood hardly more.
         n.set(Specular_IOR_Level=n.math("SUBTRACT", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", n.math("MAXIMUM", dried, fresh), n.math("MULTIPLY", wet, WET_GIVES_BACK)), BLOOD_TAKES)))
     shines, strong = n.mix(*{"death": COLD, "void": PALE}.get(first.split("_")[0], EMBERS), heat), n.math("MULTIPLY", n.math("POWER", heat, 1.3), GLOWS.get(first, 3.0))
-    if first in LIT:
-        # Nothing of these pictures is hot, so this is all the light they give.
-        shines, strong = skin, n.math("MULTIPLY", n.math("MULTIPLY", open_, own), LIT[first])
+    if first in WET:
+        top, bottom, wettest, driest, *_ = WET[first]
+        dry = n.fit(rough, 0.50, 0.74)
+        dull = n.mix(dull, n.mix(wettest, driest, dry), within(top, bottom))
     n.set(Base_Color=skin, Metallic=metal, Roughness=dull, Emission_Color=shines, Emission_Strength=strong)
     turned = split(shown("normal", True))
     back = n.tree.nodes.new("ShaderNodeCombineColor")
@@ -230,6 +251,24 @@ def wears(folder, first, both_sides=False, life=1.0):
     node = n.tree.nodes.new("ShaderNodeNormalMap")
     n.put(node.inputs["Color"], back.outputs[0])
     n.set(Normal=node.outputs[0])
+    if first in WET:
+        # Nothing of these pictures is hot, so this is all the light they give.
+        mirrored, facing = n.tree.nodes.new("ShaderNodeVectorMath"), n.tree.nodes.new("ShaderNodeNewGeometry")
+        mirrored.operation = "REFLECT"
+        away = n.tree.nodes.new("ShaderNodeVectorMath")
+        away.operation = "SCALE"
+        n.put(away.inputs[0], facing.outputs["Incoming"])
+        away.inputs["Scale"].default_value = -1.0
+        n.put(mirrored.inputs[0], away.outputs[0])
+        n.put(mirrored.inputs[1], node.outputs[0])
+        height = n.tree.nodes.new("ShaderNodeSeparateXYZ")
+        n.put(height.inputs[0], mirrored.outputs[0])
+        shine = n.math("POWER", n.fit(n.math("ADD", n.math("MULTIPLY", height.outputs[2], 0.5), 0.6), 0, 1), 7.0)
+        shine = n.math("MULTIPLY", n.math("MULTIPLY", shine, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", dry, 0.8))), n.math("MULTIPLY", open_, within(top, bottom)))
+        near = n.math("MULTIPLY", n.math("POWER", n.math("SUBTRACT", 1.0, cold), 2.0), n.math("MULTIPLY", open_, life))
+        lights = [tinted(n, skin, n.mix((0, 0, 0), (1, 1, 1), n.math("MULTIPLY", open_, own))),
+                  n.mix((0, 0, 0), WET[first][5], n.math("MULTIPLY", shine, WET[first][4])), shone_on(n, shown("colour", False), [one * SEAM[first][1] for one in SEAM[first][0]], near)]
+        n.set(Emission_Color=tinted(n, tinted(n, lights[0], lights[1], "ADD"), lights[2], "ADD"), Emission_Strength=n.math("ADD", 1.0, 0.0))  # a node, so that it takes the other's place
     return n.material
 
 

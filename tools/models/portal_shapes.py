@@ -32,6 +32,7 @@ HANDS = {1: 176.0, -1: 138.0}
 #: How far up the eye looks: to the camera, which stands at 60 degrees over the floor.
 LOOKS_UP = 47.0
 EYE_HIGH = 164.0
+LIT_CM = 14.0
 #: Half the tear's width in each state: at its widest, how high that is, and how far up and down it stays open.
 TEAR = {"shut": (6.5, 130.0, 120.0), "bulged": (27.0, EYE_HIGH, 66.0), "pushed": (60.0, 150.0, 118.0)}
 
@@ -144,7 +145,15 @@ def curtain(side, state):
         for k in range(first, len(p.faces)):
             p.faces[k], p.places[k], p.colours[k] = p.faces[k][::-1], p.places[k][::-1], p.colours[k][::-1]
     # THE TEAR'S EDGE is thick, as a lip is.
+    lip = len(p.faces)
     limb(p, points[1:-1, -1], (2.2, 4.6, 5.8, 5.4, 4.6, 2.0), "skin", 19, soft=0.20, seed=9 + side, many=6)
+    # THE LIGHT OUT OF THE TEAR lies on its edge and fades into the skin within `LIT_CM`: a corner's alpha is 1 where there is none of it. It is
+    # weaker at the tear's two ends.
+    corners = np.vstack(p.corners)
+    for k in range(first, len(p.faces)):
+        x, y, high = corners[list(p.faces[k])].T
+        off = np.maximum(side * y + ROOT - np.interp(high, z, gap), 0) if k < lip else 2.0
+        p.colours[k][:, 3] = 1 - np.clip(1 - off / LIT_CM, 0, 1) * (0.35 + 0.65 * np.clip(1 - ((high - at) / far) ** 2, 0, 1))
     return p
 
 
