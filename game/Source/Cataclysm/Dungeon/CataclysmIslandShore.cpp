@@ -39,6 +39,111 @@ namespace CataclysmIslandShore
 		double Ash = 0.5;
 		double Push[4] = {};
 	};
+
+	/** Every place moved to the middle of what lies within `Reach` places of it, the near ones counting more. */
+	TArray<FVector2D> Smoothed(const TArray<FVector2D>& Line, int32 Reach)
+	{
+		const int32 Many = Line.Num();
+		TArray<FVector2D> Soft;
+		Soft.SetNumZeroed(Many);
+		const double Whole = static_cast<double>(Reach + 1) * (Reach + 1);
+		for (int32 At = 0; At < Many; ++At)
+		{
+			for (int32 By = -Reach; By <= Reach; ++By)
+			{
+				Soft[At] += Line[(At + By + Many * 8) % Many] * ((Reach + 1 - FMath::Abs(By)) / Whole);
+			}
+		}
+		return Soft;
+	}
+
+	/**
+	 * Where the drawn rock ends along one shore. THE SQUARES OF THE FLOOR MUST NOT BE SEEN IN IT, and it must cover all walked
+	 * ground: so the line is smoothed again and again and pushed outward each time, never inside what must be covered and never
+	 * farther than its place allows. In the squares' inner corners that leaves rock nobody can walk on.
+	 */
+	void RoundOff(const FCataclysmFloorPlan& Plan, TFunctionRef<bool(const FIntPoint&)> IsRock, TArray<FCataclysmShorePoint>& Line, int32 Seed)
+	{
+		constexpr int32 GroundReach = 14;
+		constexpr int32 BrinkReach = 8;
+		constexpr int32 TouchReach = 8;
+		constexpr int32 Rounds = 6;
+		constexpr double PushCm = 17.0;
+		constexpr double MostCm = 150.0;
+		const double Cell = FCataclysmFloorGenerator::CellSizeCm;
+		const FVector Corner = ACataclysmOpenGround::FromTheMiddle(Plan, 0.0, 0.0);
+		const int32 Many = Line.Num();
+		TArray<FVector2D> Ground;
+		Ground.Reserve(Many);
+		for (const FCataclysmShorePoint& Point : Line)
+		{
+			Ground.Add(Point.Ground);
+		}
+		TArray<bool> Touches;
+		for (int32 At = 0; At < Many; ++At)
+		{
+			bool bNear = false;
+			for (int32 By = -TouchReach; By <= TouchReach; ++By)
+			{
+				bNear = bNear || Line[(At + By + Many * 8) % Many].bAtATouch;
+			}
+			Touches.Add(bNear);
+		}
+		const TArray<FVector2D> Soft = Smoothed(Ground, GroundReach);
+		TArray<double> Least, Most, Past;
+		for (int32 At = 0; At < Many; ++At)
+		{
+			FCataclysmShorePoint& Point = Line[At];
+			const FVector2D Ahead = (Soft[(At + 2) % Many] - Soft[(At + Many - 2) % Many]).GetSafeNormal();
+			Point.Out = FVector2D(Ahead.Y, -Ahead.X);
+			const auto Covers = [&](double By)
+			{
+				const FVector2D There = Soft[At] + Point.Out * (By - FCataclysmIslandShore::LeastPastTheGroundCm);
+				return !IsRock(FIntPoint(FMath::FloorToInt32((There.X - Corner.X) / Cell), FMath::FloorToInt32((There.Y - Corner.Y) / Cell)));
+			};
+			double Needed = 8.0;
+			while (!Point.bAtATouch && Needed < MostCm && !Covers(Needed))
+			{
+				Needed += 4.0;
+			}
+			Point.bAtATouch = Touches[At];
+			// THE SAME PLACE ALWAYS HAS THE SAME SHORE: the noise is asked by the place.
+			const double Wide = 88.0 + 150.0 * FMath::PerlinNoise2D(Soft[At] / 520.0) + 50.0 * FMath::PerlinNoise2D(Soft[At] / 190.0 + FVector2D(3.1, 5.7));
+			const double Allowed = Point.bUnderIron ? Needed : FMath::Max(Needed, Point.bAtATouch ? 12.0 : FMath::Clamp(Wide, 28.0, MostCm));
+			Least.Add(Needed);
+			Most.Add(Allowed);
+			Past.Add(FMath::Clamp(60.0, Needed, Allowed));
+		}
+		for (int32 Round = 0; Round < Rounds; ++Round)
+		{
+			TArray<FVector2D> Brink;
+			Brink.Reserve(Many);
+			for (int32 At = 0; At < Many; ++At)
+			{
+				Brink.Add(Soft[At] + Line[At].Out * Past[At]);
+			}
+			Brink = Smoothed(Brink, BrinkReach);
+			for (int32 At = 0; At < Many; ++At)
+			{
+				Past[At] = FMath::Clamp(FVector2D::DotProduct(Brink[At] - Soft[At], Line[At].Out) + PushCm, Least[At], Most[At]);
+			}
+		}
+		for (int32 At = 0; At < Many; ++At)
+		{
+			FCataclysmShorePoint& Point = Line[At];
+			if (!Point.bUnderIron && !Point.bAtATouch)
+			{
+				// WHERE ONE PIECE HAS BROKEN OFF and the next has not, the brink has a step.
+				const int32 Piece = FMath::FloorToInt32((At * FCataclysmIslandShore::StepCm + 45.0 * FMath::PerlinNoise2D(Soft[At] / 60.0)) / 90.0);
+				Past[At] += FRandomStream(Seed * 977 + Piece * 131 + 7).FRandRange(0.0f, 16.0f);
+			}
+			while (Past[At] > Least[At] && FVector2D::Distance(Soft[At] + Point.Out * Past[At], Point.Ground) > FCataclysmIslandShore::MostPastTheGroundCm)
+			{
+				Past[At] -= 4.0;
+			}
+			Point.Brink = Soft[At] + Point.Out * Past[At];
+		}
+	}
 }
 
 TArray<TArray<FCataclysmShorePoint>> FCataclysmIslandShore::LinesOf(const FCataclysmFloorPlan& Plan)
@@ -119,6 +224,8 @@ TArray<TArray<FCataclysmShorePoint>> FCataclysmIslandShore::LinesOf(const FCatac
 		Line.Reserve(Way.Num() * PerSide);
 		for (const int32 Each : Way)
 		{
+			TArray<int32> Here;
+			Starting.MultiFind(Bits[Each].From, Here);
 			const FVector From = ACataclysmOpenGround::FromTheMiddle(Plan, Bits[Each].From.X, Bits[Each].From.Y);
 			const FVector To = ACataclysmOpenGround::FromTheMiddle(Plan, Bits[Each].To.X, Bits[Each].To.Y);
 			for (int32 Part = 0; Part < PerSide; ++Part)
@@ -126,52 +233,18 @@ TArray<TArray<FCataclysmShorePoint>> FCataclysmIslandShore::LinesOf(const FCatac
 				FCataclysmShorePoint& Point = Line.AddDefaulted_GetRef();
 				Point.Ground = FVector2D(FMath::Lerp(From, To, static_cast<double>(Part) / PerSide));
 				Point.bUnderIron = Bits[Each].bUnderIron;
+				Point.bAtATouch = Part == 0 && Here.Num() > 1;
 				Point.Along = (Line.Num() - 1) * StepCm;
 			}
 		}
 
-		// ITS CORNERS ROUNDED: every place moves to the middle of what lies within 1.75 metres of it along the shore.
-		constexpr int32 Reach = 7;
-		const int32 Many = Line.Num();
-		TArray<FVector2D> Soft;
-		Soft.SetNumZeroed(Many);
-		for (int32 At = 0; At < Many; ++At)
-		{
-			double Whole = 0.0;
-			for (int32 By = -Reach; By <= Reach; ++By)
-			{
-				const double Weight = Reach + 1 - FMath::Abs(By);
-				Soft[At] += Line[(At + By + Many) % Many].Ground * Weight;
-				Whole += Weight;
-			}
-			Soft[At] /= Whole;
-		}
-		for (int32 At = 0; At < Many; ++At)
-		{
-			FCataclysmShorePoint& Point = Line[At];
-			const FVector2D Ahead = (Soft[(At + 2) % Many] - Soft[(At + Many - 2) % Many]).GetSafeNormal();
-			Point.Out = FVector2D(Ahead.Y, -Ahead.X);
-			// THE SAME PLACE ALWAYS HAS THE SAME SHORE: the noise is asked by the place.
-			const double Uneven = 26.0 * FMath::PerlinNoise2D(Soft[At] / 330.0) + 16.0 * FMath::PerlinNoise2D(Soft[At] / 90.0 + FVector2D(7.3, 1.9));
-			double Past = Point.bUnderIron ? 8.0 : FMath::Clamp(26.0 + Uneven, 6.0, 60.0);
-			const auto IsPastTheGround = [&](double By)
-			{
-				const FVector2D There = Soft[At] + Point.Out * (By - LeastPastTheGroundCm);
-				const FVector Corner = ACataclysmOpenGround::FromTheMiddle(Plan, 0.0, 0.0);
-				return !IsRock(FIntPoint(FMath::FloorToInt32((There.X - Corner.X) / Cell), FMath::FloorToInt32((There.Y - Corner.Y) / Cell)));
-			};
-			while (Past < MostPastTheGroundCm && !IsPastTheGround(Past))
-			{
-				Past += 4.0;
-			}
-			Point.Brink = Soft[At] + Point.Out * Past;
-		}
+		RoundOff(Plan, IsRock, Line, First);
 	}
 	return Lines;
 }
 
 UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCataclysmShorePoint>& Line, float LavaBelowCm,
-											  int32 Seed, UMaterialInterface* Material)
+											  int32 Seed, UMaterialInterface* Material, UMaterialInterface* Upper)
 {
 	using namespace CataclysmIslandShore;
 	const int32 Many = Line.Num();
@@ -188,7 +261,7 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 	{
 		FStoneOfAShore& Stone = Stones.AddDefaulted_GetRef();
 		Stone.Start = Start;
-		Stone.Lift = Stream.FRandRange(-1.4f, 2.2f);
+		Stone.Lift = Stream.FRandRange(-4.0f, 1.2f);
 		Stone.Tone = Stream.FRandRange(0.42f, 0.62f);
 		Stone.Ash = Stream.FRandRange(0.25f, 0.8f);
 		for (double& Push : Stone.Push)
@@ -228,7 +301,8 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		const FVector Out(Point.Out, 0.0);
 		const FVector Brink(Point.Brink, 0.0);
 		// UNDER AN IRON ROAD the rock keeps below the plates.
-		const double Top = Point.bUnderIron ? -9.0 : 3.0 + Own.Lift;
+		const double Top = Point.bUnderIron ? -9.0 : 0.6;
+		const double AtTheBrink = Point.bUnderIron ? -9.0 : 0.6 + Own.Lift;
 		const double Inward = 14.0 + 13.0 * (1.0 + FMath::PerlinNoise1D(static_cast<float>(Point.Along / 55.0 + Seed % 97)));
 		const FVector Inner = Brink - Out * (FVector2D::Distance(Point.Brink, Point.Ground) + Inward);
 		Points[0][At] = Inner + FVector(0.0, 0.0, Point.bUnderIron ? -14.0 : -1.5);
@@ -240,8 +314,8 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 			const double Push = Each.Push == INDEX_NONE ? Chip : Own.Push[Each.Push] + 3.0 * Chip;
 			// THE FIRST ROW LIES A LITTLE INSIDE THE BRINK: between it and the second the edge is worn round.
 			Points[Row + 2][At] = Row == 0
-				? Brink - Out * 6.0 + FVector(0.0, 0.0, Top)
-				: Brink + Out * (Each.OutCm + Push) + FVector(0.0, 0.0, Each.Up + (Row < 3 ? Top - 3.0 : 0.0));
+				? Brink - Out * 6.0 + FVector(0.0, 0.0, AtTheBrink)
+				: Brink + Out * (Each.OutCm + Push) + FVector(0.0, 0.0, Each.Up + (Row < 3 ? AtTheBrink - 3.0 : 0.0));
 		}
 	}
 
@@ -254,6 +328,10 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 	Shape.ReserveNewTriangles(Bands * 2 * Many);
 	const FPolygonGroupID Group = Shape.CreatePolygonGroup();
 	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = ACataclysmOpenGround::MaterialSlot;
+	// ITS LEVEL TOP IS THE GROUND GOING ON: what lies inside the brink wears the ground's look.
+	constexpr int32 LevelBands = 2;
+	const FPolygonGroupID Level = Shape.CreatePolygonGroup();
+	Attributes.GetPolygonGroupMaterialSlotNames()[Level] = ACataclysmOpenGround::UpperSlot;
 	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
 	TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
 	TVertexInstanceAttributesRef<FVector3f> Tangents = Attributes.GetVertexInstanceTangents();
@@ -295,10 +373,10 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 		}
 		for (int32 At = 0; At < Many; ++At)
 		{
-			Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Made[0][At], Made[0][At + 1], Made[1][At]}));
-			Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Made[0][At + 1], Made[1][At + 1], Made[1][At]}));
+			Shape.CreateTriangle(Band < LevelBands ? Level : Group, MakeArrayView<const FVertexInstanceID>({Made[0][At], Made[0][At + 1], Made[1][At]}));
+			Shape.CreateTriangle(Band < LevelBands ? Level : Group, MakeArrayView<const FVertexInstanceID>({Made[0][At + 1], Made[1][At + 1], Made[1][At]}));
 		}
 		Down += High;
 	}
-	return ACataclysmOpenGround::BuildModel(Owner, Shape, Material);
+	return ACataclysmOpenGround::BuildModel(Owner, Shape, Material, Upper ? Upper : Material);
 }

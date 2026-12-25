@@ -30,9 +30,9 @@ SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0}
 NET_CM, FIELDS_CM = 4400.0, 6400.0
 MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("cobble", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: ON THE GROUND the sun gives about 72 of 255, as in the halls, so that enemies stand out.
-GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.40, 0.55
+GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.29, 0.26
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
-FIRE = 1.0
+FIRE = 0.8
 
 #: Rock under ash. How high a plate lies decides where the ash ends, as with the earth on the dungeons' floor.
 GROUND = """
@@ -46,7 +46,7 @@ Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
 Rough = lerp(Told.r, Dust.r, Cover);
 Open = lerp(Told.g, Dust.g, Cover);
 float3 Rock = Colour.Sample(ColourSampler, At / RockCm).rgb * (1 - 0.30 * Field.b * float3(-0.3, 0.5, 0.9));
-return lerp(Rock, AshColour.Sample(AshColourSampler, At / AshCm).rgb, Cover) * (0.8 + 0.4 * Field.r) * Bright;
+return lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64, Cover) * (0.8 + 0.4 * Field.r) * Bright;
 """
 
 #: Plates of cooled skin, and one net of open seams between them. The whole drifts a hand's length in ten seconds; how hot a seam is comes and goes.
@@ -57,12 +57,12 @@ float3 Told = Mask.Sample(MaskSampler, At / CrustCm).rgb;
 float Seam = max(Net.r, 0.86 * Net.g);
 Seam += (0.5 - Told.b) * 0.35 * smoothstep(0.05, 0.4, Seam);
 float Moves = Noise.Sample(NoiseSampler, Where.xy / 1900 + Time * float2(0.006, -0.004)).r;
-float Lip = smoothstep(0.42, 0.60, Seam), Hot = smoothstep(0.42, 0.95, Seam) * (0.45 + 0.75 * Moves);
-Glow = (lerp(float3(0.42, 0.018, 0.0008), float3(1.0, 0.17, 0.012), saturate(Hot)) * Lip + float3(0.05, 0.0022, 0.0001) * smoothstep(0.08, 0.5, Seam)) * Fire * (0.55 + 0.6 * Moves);
+float Lip = smoothstep(0.42, 0.60, Seam), Hot = smoothstep(0.42, 0.95, Seam) * (0.40 + 0.70 * Moves) * (0.55 + 0.75 * Told.b);
+Glow = (lerp(float3(0.42, 0.018, 0.0008), float3(1.0, 0.135, 0.008), saturate(Hot)) * Lip + float3(0.05, 0.0022, 0.0001) * smoothstep(0.08, 0.5, Seam)) * Fire * (0.55 + 0.6 * Moves);
 float2 Tilt = (Normals.Sample(NormalsSampler, At / CrustCm).rg * 2 - 1) * (1 - Lip);
 Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
-Rough = Told.r;
-Open = Told.g;
+Rough = lerp(Told.r, 0.96, 0.75);
+Open = Told.g * 0.8;
 return Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.5 + 0.7 * Net.b) * (1 - Lip) * Bright;
 """
 
@@ -139,13 +139,13 @@ def number(g, name: str, value: float):
     return g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value)
 
 
-def finish(g, made, seen, more: tuple, skin=None) -> None:
+def finish(g, made, seen, more: tuple, skin=None, shine=0.3) -> None:
     where = {"return": "BASE_COLOR", "Skin": "NORMAL", "Rough": "ROUGHNESS", "Open": "AMBIENT_OCCLUSION", "Glow": "EMISSIVE_COLOR"}
     for out in ("return", *more):
         g.out((seen, out), getattr(unreal.MaterialProperty, f"MP_{where[out]}"))
     if skin:
         g.out(skin, unreal.MaterialProperty.MP_NORMAL)
-    g.out(g.number(0.3), unreal.MaterialProperty.MP_SPECULAR)
+    g.out(g.number(shine), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
 
@@ -167,7 +167,7 @@ def materials() -> None:
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", CRUST_BRIGHT), "Fire": number(g, "Fire", FIRE)}
     asked |= three(g, f"{HERE}/T_Lava_crust_") | {"Nets": picture(g, f"{HERE}/T_Lava_net", "LINEAR_COLOR"), "Noise": picture(g, noise, "MASKS")}
     asked |= {"NetCm": g.number(NET_CM), "CrustCm": g.number(SURFACES["crust"])}
-    finish(g, made, code(g, LAVA, asked, THREE, outs("Skin", "Rough", "Open", "Glow")), ("Skin", "Rough", "Open", "Glow"))
+    finish(g, made, code(g, LAVA, asked, THREE, outs("Skin", "Rough", "Open", "Glow")), ("Skin", "Rough", "Open", "Glow"), shine=0.08)
 
     made, g = begun("Broken", True)
     place = g.node(unreal.MaterialExpressionTextureCoordinate)

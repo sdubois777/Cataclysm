@@ -25,6 +25,9 @@ struct FCataclysmShorePoint
 
 	/** The plates of an iron road lie over it. */
 	bool bUnderIron = false;
+
+	/** Near a corner where two rocks touch: there the rock may end on the other one, which goes on. */
+	bool bAtATouch = false;
 };
 
 /**
@@ -40,12 +43,15 @@ struct CATACLYSM_API FCataclysmIslandShore
 	/** Between two places along a shore. */
 	static constexpr double StepCm = 25.0;
 	static constexpr double LeastPastTheGroundCm = 4.0;
-	static constexpr double MostPastTheGroundCm = 150.0;
+	static constexpr double MostPastTheGroundCm = 200.0;
 
 	/** Every shore of the floor, islands and pools, each a closed line with the lava on its right. No world is asked. */
 	static TArray<TArray<FCataclysmShorePoint>> LinesOf(const FCataclysmFloorPlan& Plan);
 
-	/** The rock along one shore, in centimetres from the middle of the floor; null when it could not be made. */
+	/**
+	 * The rock along one shore, in centimetres from the middle of the floor; null when it could not be made. `Upper` is what
+	 * its level top wears: the ground's own look, so that nobody sees where the walked ground ends and the shore begins.
+	 */
 	static UStaticMesh* MakeModel(UObject* Owner, const TArray<FCataclysmShorePoint>& Line, float LavaBelowCm, int32 Seed,
-								  UMaterialInterface* Material);
+								  UMaterialInterface* Material, UMaterialInterface* Upper);
 };

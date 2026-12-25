@@ -22,6 +22,7 @@
 
 const FName ACataclysmOpenGround::EdgeProfile(TEXT("InvisibleWall"));
 const FName ACataclysmOpenGround::MaterialSlot(TEXT("Grey"));
+const FName ACataclysmOpenGround::UpperSlot(TEXT("UpperGrey"));
 
 namespace CataclysmOpenGround
 {
@@ -214,16 +215,25 @@ UStaticMesh* ACataclysmOpenGround::MakeModel(int32 Kind, int32 Form, int32 Squar
 	return BuildModel(this, Shape, Material);
 }
 
-UStaticMesh* ACataclysmOpenGround::BuildModel(UObject* Owner, const FMeshDescription& Shape, UMaterialInterface* Material)
+UStaticMesh* ACataclysmOpenGround::BuildModel(UObject* Owner, const FMeshDescription& Shape, UMaterialInterface* Material,
+											   UMaterialInterface* Upper)
 {
 	UStaticMesh* Model = NewObject<UStaticMesh>(Owner, NAME_None, RF_Transient);
-	FStaticMaterial& Surface = Model->GetStaticMaterials().Emplace_GetRef(Material, MaterialSlot);
+	const auto Wear = [Model](UMaterialInterface* Look, const FName& Slot)
+	{
+		FStaticMaterial& Surface = Model->GetStaticMaterials().Emplace_GetRef(Look, Slot);
 #if WITH_EDITORONLY_DATA
-	// AN EDITOR BUILD LOOKS A TRIANGLE'S MATERIAL UP BY THIS NAME, which a packaged game does not have.
-	Surface.ImportedMaterialSlotName = MaterialSlot;
+		// AN EDITOR BUILD LOOKS A TRIANGLE'S MATERIAL UP BY THIS NAME, which a packaged game does not have.
+		Surface.ImportedMaterialSlotName = Slot;
 #else
-	(void)Surface;
+		(void)Surface;
 #endif
+	};
+	Wear(Material, MaterialSlot);
+	if (Upper)
+	{
+		Wear(Upper, UpperSlot);
+	}
 	// NO SECOND COPY OF ITS TRIANGLES FOR RAY TRACING, which the project does not draw with.
 	Model->bSupportRayTracing = false;
 	UStaticMesh::FBuildMeshDescriptionsParams Params;

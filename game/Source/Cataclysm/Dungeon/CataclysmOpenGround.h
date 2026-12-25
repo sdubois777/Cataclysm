@@ -90,8 +90,15 @@ public:
 	/** The one material slot of a model made in code. */
 	static const FName MaterialSlot;
 
-	/** A model out of corners and triangles made in code, for as long as `Owner` lives. No collision. Null when it fails. */
-	static UStaticMesh* BuildModel(UObject* Owner, const FMeshDescription& Shape, UMaterialInterface* Material);
+	/** The slot of its level top, where that has a look of its own. */
+	static const FName UpperSlot;
+
+	/**
+	 * A model out of corners and triangles made in code, for as long as `Owner` lives. No collision. Null when it fails. With `Upper`
+	 * the shape's second group of triangles, of the slot `UpperSlot`, wears that.
+	 */
+	static UStaticMesh* BuildModel(UObject* Owner, const FMeshDescription& Shape, UMaterialInterface* Material,
+									UMaterialInterface* Upper = nullptr);
 
 	/**
 	 * The pieces' actor for `Floor`: `Standing` emptied, when the last floor was a place of the same kind, so the models

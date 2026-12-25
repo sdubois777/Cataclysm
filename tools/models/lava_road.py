@@ -184,10 +184,10 @@ def cobble(seed):
     x = -200.0
     while x < 196:
         deep = min(rng.uniform(19, 28), 200 - x)
-        y = -200.0 + rng.uniform(0, 9)
+        y = -200.0 + rng.uniform(-9, 3)
         while y < 196:
             wide = min(rng.uniform(22, 42), 200 - y)
-            gone = 0.05 + 0.9 * np.clip((y + wide / 2 - 60) / 140, 0, 1) ** 1.3
+            gone = 0.07 + 0.30 * max(0.0, np.sin(x / 61.0 + seed) * np.sin(y / 53.0 + 2.0 * seed)) + 0.9 * np.clip((y + wide / 2 - 60) / 140, 0, 1) ** 1.3
             if wide > 13 and rng.random() > gone:
                 a, b = (deep - 2.2) / 2, (wide - 2.2) / 2
                 r = min(a, b) * rng.uniform(0.35, 0.6)

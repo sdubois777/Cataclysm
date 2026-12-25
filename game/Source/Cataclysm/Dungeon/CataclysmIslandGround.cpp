@@ -152,10 +152,10 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::Plate:
 	case ECataclysmIslandPiece::Rail:
 	case ECataclysmIslandPiece::Pile: return Look(TEXT("M_Lava_Iron"));
-	case ECataclysmIslandPiece::Cobble: return BrokenRock(1.15f, 1.0f, 0.0f);
-	case ECataclysmIslandPiece::RoadStone: return BrokenRock(0.80f, 1.0f, 0.0f);
-	case ECataclysmIslandPiece::Clod: return BrokenRock(0.80f, 0.35f, 0.0f);
-	case ECataclysmIslandPiece::Block: return BrokenRock(0.30f, 0.8f, 1.0f);
+	case ECataclysmIslandPiece::Cobble: return BrokenRock(0.40f, 1.0f, 0.0f);
+	case ECataclysmIslandPiece::RoadStone: return BrokenRock(0.24f, 1.0f, 0.0f);
+	case ECataclysmIslandPiece::Clod: return BrokenRock(0.30f, 0.35f, 0.0f);
+	case ECataclysmIslandPiece::Block: return BrokenRock(0.16f, 0.8f, 1.0f);
 	case ECataclysmIslandPiece::Crag: return BrokenRock(0.55f, 2.0f, 1.0f);
 	default: return nullptr;
 	}
@@ -172,11 +172,12 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 		}
 	}
 	Shores.Reset();
-	UMaterialInterface* const Rock = BrokenRock(0.85f, 1.0f, 1.0f);
+	UMaterialInterface* const Rock = BrokenRock(0.34f, 1.0f, 1.0f);
+	UMaterialInterface* const Level = LoadObject<UMaterialInterface>(nullptr, *AssetPath(TEXT("M_Lava_Ground")));
 	const TArray<TArray<FCataclysmShorePoint>> Lines = FCataclysmIslandShore::LinesOf(Plan);
 	for (int32 Which = 0; Which < Lines.Num(); ++Which)
 	{
-		UStaticMesh* Model = FCataclysmIslandShore::MakeModel(this, Lines[Which], LavaBelowCm, Plan.Seed + Which, Rock);
+		UStaticMesh* Model = FCataclysmIslandShore::MakeModel(this, Lines[Which], LavaBelowCm, Plan.Seed + Which, Rock, Level);
 		if (!Model)
 		{
 			continue;
