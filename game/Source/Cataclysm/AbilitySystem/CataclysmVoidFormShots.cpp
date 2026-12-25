@@ -84,7 +84,7 @@ namespace CataclysmVoidFormShots
 			Ask.Form = ECataclysmVoidForm::Threads;
 			Ask.At = Stage.Spot(EnemiesAt[Index], 70.0f);
 			Ask.Toward = Stage.Spot(FVector2D(30.0, 0.0), 25.0f);
-			Ask.SizeCm = 4.5f;
+			Ask.SizeCm = 8.0f;
 			Ask.Seconds = 1.1f;
 		}
 		FCataclysmVoidFormAsk& Shards = Asks.AddDefaulted_GetRef();
@@ -155,13 +155,14 @@ namespace CataclysmVoidFormShots
 		const FVector Feet = Stage.Spot(EnemiesAt[0]);
 		if (const TWeakObjectPtr<AActor> Held = Stage.Staged[0]; Held.IsValid())
 		{
-			Lasting.Append(FCataclysmSkillVisuals::BeginWound(*Stage.Player, *Held, GraspingDark, Type, Held->GetActorLocation(), {},
-															  ECataclysmVisualMoment::Cursed));
+			// NOT AS A WOUND, which ends by itself on an enemy that carries no condition, and nobody has cursed this one.
+			Lasting.Append(FCataclysmSkillVisuals::BeginLasting(Held.Get(), GraspingDark, Type, ECataclysmVisualMoment::Cursed));
 		}
 		UE_LOG(LogTemp, Display, TEXT("MODEL LOOKS: %d of what lasts are shown"), Lasting.Num());
 		Stage.SayWhere(TEXT("hands"), Stage.Spot(FVector2D(-20.0, -50.0), 70.0f), Stage.Spot(FVector2D(30.0, 50.0), 130.0f));
 		Stage.SayWhere(TEXT("hold"), Feet - FVector(60.0, 60.0, 0.0), Feet + FVector(60.0, 60.0, 60.0));
-		Stage.SayWhere(TEXT("ring"), Stage.Spot(FVector2D(-120.0, 910.0)), Stage.Spot(FVector2D(120.0, 1030.0)));
+		// WHERE THE MOUTHS OF THE FAR LEFT OF THE RING ARE IN THE PICTURE: the ring is wider than that to both sides.
+		Stage.SayWhere(TEXT("ring"), Stage.Spot(FVector2D(740.0, -720.0)), Stage.Spot(FVector2D(500.0, -960.0)));
 	}
 
 	void OneIsSwallowed(FStage& Stage)

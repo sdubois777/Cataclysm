@@ -22,8 +22,20 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** Echo: `On` shows a copy of `Of` made of embers, in the pose it has now. Null when the body has no mesh. */
 	static UPoseableMeshComponent* StandIn(AActor& On, const ACharacter& Of, FName DamageType);
 
+	/** Whether this skill's own look of the mark it leaves (`Mark`) shows the user itself, so that no copy of embers stands there. */
+	static bool LeavesItsOwnFigure(FName SkillRow);
+
+	/** Whether what lodges in an enemy is a figure of this skill's own (`Buried`), so that no copy of the weapon is drawn in the body. */
+	static bool BuriesItsOwnFigure(FName SkillRow);
+
+	/** Whether the user leaves their own body for as long as this skill's walk lasts: it is not drawn, and the skill's own rows show what goes in its place. */
+	static bool LeavesTheBody(FName SkillRow);
+
 	/** Whether the user of this skill falls to ash where it leaves. */
 	static bool FallsToAsh(FName SkillRow);
+
+	/** Whether whom a row of this skill's pushes is knocked over backward and slides on its back (`FCataclysmBodySlide::Tip`): Whip Swing's boots. */
+	static bool KicksOffTheirFeet(FName SkillRow);
 
 	/** A copy of `Of` that stands with its middle at `At` and falls to ash within `AshSeconds`. Null as `StandIn`. */
 	static AActor* FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType);

@@ -4,6 +4,9 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -11,7 +14,9 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Animation/AnimSequence.h"
 #include "Character/CataclysmBloomCharacter.h"
+#include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -23,10 +28,13 @@
 #include "Character/CataclysmRiftCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorObject.h"
@@ -35,7 +43,9 @@
 #include "Dungeon/CataclysmFunerealProcession.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
+#include "Dungeon/CataclysmRuleModel.h"
 #include "Dungeon/CataclysmSupplyWagon.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Engine/DataTable.h"
@@ -48,8 +58,10 @@
 #include "NavAreas/NavArea_Obstacle.h"
 #include "NavModifierComponent.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveRecords.h"
+#include "Tests/CataclysmPlacedShapes.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "UObject/UObjectIterator.h"
@@ -317,6 +329,44 @@ bool FCataclysmPlacedThingsProgressTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the second has not"), Fallen(1), 0.0f, 0.1f);
 	Look->SetState(EState::Gone, /*bAtOnce=*/true);
 	TestEqual(TEXT("gone, the second has too"), Fallen(1), 80.0f, 0.1f);
+	return true;
+}
+
+// A PART CAN STAND TURNED AND SIZED BEFORE IT MOVES, as the fangs of the Abyssal Rift lean in over a narrow tear, and what a
+// movement turns and sizes is added to that.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsStandsTurnedTest,
+								 "Cataclysm.PlacedThings.APartStandsTurnedAndSizedBeforeItMoves",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsStandsTurnedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmPlacedThing Rift;
+	Rift.Name = TEXT("Rift");
+	FCataclysmPlacedPart& Fang = Rift.Parts.Add_GetRef(Shape(TEXT("Cube"), Always));
+	Fang.Turned = FRotator(0.0f, 30.0f, 0.0f).Quaternion();
+	Fang.Scaled = FVector(1.0f, 0.5f, 1.0f);
+	FCataclysmPlacedMove Opens;
+	Opens.By = FCataclysmPlacedMove::EBy::Progress;
+	Opens.Turned = FRotator(0.0f, 20.0f, 0.0f).Quaternion();
+	Opens.Scaled = FVector(1.0f, 3.0f, 1.0f);
+	Fang.Moves.Add(Opens);
+	const FCataclysmPlacedThings::FScopedRows Rows({Rift});
+	AActor* Thing = World->SpawnActor<ACataclysmFloorObject>(FVector::ZeroVector, FRotator::ZeroRotator);
+	UCataclysmPlacedThingLook* Look = UCataclysmPlacedThingLook::PutOn(*Thing, FCataclysmPlacedThings::All()[0], 0.0f);
+	if (!TestNotNull(TEXT("it has a look"), Look) || !TestNotNull(TEXT("and its part is drawn"), Look->PartMesh(0)))
+	{
+		return false;
+	}
+	const UStaticMeshComponent* Mesh = Look->PartMesh(0);
+	TestEqual(TEXT("before it moves it is turned"), Mesh->GetRelativeRotation().Yaw, 30.0, 0.01);
+	TestEqual(TEXT("and sized"), Mesh->GetRelativeScale3D().Y, 0.5, 0.001);
+	Look->SetProgress(1.0f, /*bAtOnce=*/true);
+	TestEqual(TEXT("a movement turns it further"), Mesh->GetRelativeRotation().Yaw, 50.0, 0.01);
+	TestEqual(TEXT("and makes it so many times as large"), Mesh->GetRelativeScale3D().Y, 1.5, 0.001);
 	return true;
 }
 
@@ -1700,6 +1750,418 @@ bool FCataclysmPlacedThingsSavedInsideTest::RunTest(const FString& Parameters)
 	Saved.Location = Floor.EntranceWorld() + Up;
 	FCataclysmSaveApply::PlacementInto(*Player, Saved);
 	TestTrue(TEXT("saved elsewhere, it stands there"), Player->GetActorLocation().Equals(Saved.Location, 0.1));
+	return true;
+}
+
+namespace CataclysmPlacedThingsTest
+{
+	/** A creature of the floor's own, which one blow of the player kills. */
+	ACataclysmEnemyCharacter* OneToSlay(FPlacedThingsScene& Scene, int32 Index)
+	{
+		ACataclysmEnemyCharacter* One = Scene.World->SpawnActor<ACataclysmImpCharacter>(
+			FVector(400.0f * (Index + 1), 0.0f, 0.0f), FRotator::ZeroRotator);
+		if (One)
+		{
+			Scene.Mode->FloorEnemies.Add(One);
+		}
+		return One;
+	}
+
+	bool Slay(FAutomationTestBase& Test, FPlacedThingsScene& Scene, ACataclysmEnemyCharacter* Victim)
+	{
+		APlayerController* Controller = Scene.World->GetFirstPlayerController();
+		UAbilitySystemComponent* Abilities = Victim ? Victim->GetAbilitySystemComponent() : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a creature to slay"), Abilities) || !Controller)
+		{
+			return false;
+		}
+		Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+		Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute(), 0.0f);
+		Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		FCataclysmHitDelivery NoRetaliation;
+		NoRetaliation.bCannotBeRetaliatedAgainst = true;
+		UCataclysmSkillEffects::ApplyHit(Controller->GetPawn(), Victim, 100000.0f, FGameplayTagContainer(), NoRetaliation);
+		return Test.TestTrue(TEXT("set-up: it is slain"), UCataclysmSkillEffects::IsDead(Victim));
+	}
+
+	void OneBeat(FPlacedThingsScene& Scene) { Scene.Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks); }
+
+	/** Which parts are seen, a letter for each: x seen, - not. */
+	FString SeenParts(const ACataclysmRuleModel* Model)
+	{
+		FString Out;
+		for (int32 Part = 0; Model && Model->Look && Part < Model->Look->Row()->Parts.Num(); ++Part)
+		{
+			Out += Seen(Model->Look, Part) ? TEXT("x") : TEXT("-");
+		}
+		return Out;
+	}
+
+	float HeightOf(const ACataclysmRuleModel* Model, int32 Part)
+	{
+		const UStaticMeshComponent* Mesh = Model && Model->Look ? Model->Look->PartMesh(Part) : nullptr;
+		return Mesh ? static_cast<float>(Mesh->GetRelativeLocation().Z) : -1.0f;
+	}
+}
+
+// THE BLOOD ALTAR STANDS BESIDE THE STAIRS, its basin dry, and fills with the deaths the rule counts: some of it runs over from
+// near the half, and at the most the rule counts it is full. No ring is drawn then. The next floor's is dry again.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsBloodAltarTest,
+								 "Cataclysm.PlacedThings.TheBloodAltarStandsBesideTheStairsAndFillsWithTheDeaths",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsBloodAltarTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	const FName Rule(Effects::BloodAltarKey);
+	const FCataclysmPlacedThings::FScopedRows Rows(CataclysmPlacedShapes::OfRules({Rule}));
+	FPlacedThingsScene Scene(*this, {Rule});
+	const ACataclysmRuleModel* Altar = Scene.bReady ? Scene.Mode->RuleModelNow(Rule) : nullptr;
+	if (!TestNotNull(TEXT("the altar stands as the floor is entered"), Altar))
+	{
+		return false;
+	}
+	const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+	TestTrue(TEXT("on the cell beside the stairs that is the altar's"),
+			 Altar->GetActorLocation().Equals(Scene.Mode->ExitAltarWorld(Rule), 0.1));
+	TestTrue(TEXT("and not on theirs"), Floor.CellOfWorld(Altar->GetActorLocation()) != Floor.GetPlan().Exit);
+	TestNotNull(TEXT("it stops whoever walks into it"), Altar->Body.Get());
+	TestEqual(TEXT("its basin is dry"), SeenParts(Altar), FString(TEXT("x----")));
+
+	OneBeat(Scene);
+	int32 Rings = 0;
+	for (TActorIterator<ACataclysmGroundZone> It(Scene.World); It; ++It)
+	{
+		Rings += IsValid(*It) ? 1 : 0;
+	}
+	TestEqual(TEXT("and no ring is drawn"), Rings, 0);
+
+	ACataclysmEnemyCharacter* Dead = OneToSlay(Scene, 0);
+	if (!Slay(*this, Scene, Dead))
+	{
+		return false;
+	}
+	OneBeat(Scene);
+	Altar->Look->Advance(5.0f);
+	TestEqual(TEXT("one death, and some blood is in it"), SeenParts(Altar), FString(TEXT("xx---")));
+	TestEqual(TEXT("a little of it"), HeightOf(Altar, 1), 71.0f + 18.0f / 30.0f, 0.1f);
+
+	FCataclysmDeathNotice Notice;
+	Notice.Victim = Dead;
+	const auto FeedTo = [&](int32 Deaths)
+	{
+		while (Scene.Mode->BloodAltarDeathsNow() < Deaths)
+		{
+			UCataclysmCombatEvents::In(Scene.World)->OnDeath.Broadcast(Notice);
+		}
+		OneBeat(Scene);
+	};
+	FeedTo(30);
+	TestTrue(TEXT("the blood rises and does not jump"), Altar->Look->IsComponentTickEnabled());
+	Altar->Look->Advance(5.0f);
+	TestEqual(TEXT("half: some has run over"), SeenParts(Altar), FString(TEXT("xx-x-")));
+	TestEqual(TEXT("and it is as high as the half"), HeightOf(Altar, 1), 89.0f, 0.1f);
+	FeedTo(Effects::BloodAltarDeathsToCeiling);
+	Altar->Look->Advance(5.0f);
+	TestEqual(TEXT("full"), SeenParts(Altar), FString(TEXT("x-x-x")));
+	TestEqual(TEXT("to the brim"), HeightOf(Altar, 2), 96.0f, 0.1f);
+
+	TestTrue(TEXT("the next floor"), Scene.Mode->GoToFloor(2));
+	const ACataclysmRuleModel* Next = Scene.Mode->RuleModelNow(Rule);
+	int32 Altars = 0;
+	for (TActorIterator<ACataclysmRuleModel> It(Scene.World); It; ++It)
+	{
+		Altars += IsValid(*It) ? 1 : 0;
+	}
+	TestEqual(TEXT("has one altar"), Altars, 1);
+	TestTrue(TEXT("a dry one"), Next && SeenParts(Next) == TEXT("x----"));
+	return true;
+}
+
+// THE WINGS OF THE BLOOD GATES LIE ON THE STAIRS, whose blocks are down under them. The groove fills with each death that
+// counts; at the number that opens the stairs it is seen full first; then the bolts burst, the wings open, the blocks come up
+// and nobody can go down before.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsBloodGatesTest,
+								 "Cataclysm.PlacedThings.TheBloodGatesFillAndOpenAndTheStairsRiseThen",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsBloodGatesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	const FName Rule(Effects::BloodGatesKey);
+	const FCataclysmPlacedThings::FScopedRows Rows(CataclysmPlacedShapes::OfRules({Rule}));
+	FPlacedThingsScene Scene(*this, {Rule});
+	const ACataclysmRuleModel* Gates = Scene.bReady ? Scene.Mode->RuleModelNow(Rule) : nullptr;
+	if (!TestNotNull(TEXT("the wings lie there as the floor is entered"), Gates))
+	{
+		return false;
+	}
+	ACataclysmDungeonStairs* Stairs = Scene.Mode->Stairs;
+	TestTrue(TEXT("on the stairs"), Gates->GetActorLocation().Equals(Stairs->GetActorLocation(), 0.1));
+	TestNull(TEXT("and stop nobody"), Gates->Body.Get());
+	// sill, wing, wing, blood, blood, bolts, burst bolts
+	const FString Shut = TEXT("xxxxxx-");
+	const FString Open = TEXT("xxx---x");
+	TestEqual(TEXT("a floor with nothing to slay has them open"), SeenParts(Gates), Open);
+	TestFalse(TEXT("and its stairs stand"), Stairs->AreDown());
+
+	TArray<ACataclysmEnemyCharacter*> Placed;
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		Placed.Add(OneToSlay(Scene, Index));
+	}
+	OneBeat(Scene);
+	Gates->Look->Advance(5.0f);
+	TestEqual(TEXT("with four creatures they are shut"), SeenParts(Gates), Shut);
+	TestEqual(TEXT("and their groove is empty"), HeightOf(Gates, 3), 11.2f, 0.05f);
+	TestTrue(TEXT("the stairs lie under them"), Stairs->AreDown());
+	TestFalse(TEXT("and are hidden"), Stairs->Steps->IsVisible());
+	TestEqual(TEXT("none of their blocks is higher than the wings"), Stairs->HeightOfStep(2),
+			  ACataclysmDungeonGameMode::GatesLidCm, 0.01f);
+
+	if (!Slay(*this, Scene, Placed[0]))
+	{
+		return false;
+	}
+	OneBeat(Scene);
+	Gates->Look->Advance(5.0f);
+	TestEqual(TEXT("one of two: half full"), HeightOf(Gates, 3), 13.1f, 0.05f);
+	TestEqual(TEXT("and shut"), SeenParts(Gates), Shut);
+
+	if (!Slay(*this, Scene, Placed[1]))
+	{
+		return false;
+	}
+	OneBeat(Scene);
+	TestFalse(TEXT("two of two: the rule lets one down"), Scene.Mode->BloodGatesSealTheStairs());
+	TestEqual(TEXT("but the groove is seen full first"), SeenParts(Gates), Shut);
+	TestTrue(TEXT("and until then nobody goes down"), Stairs->bWaitsForItsLid);
+	Gates->Look->Advance(5.0f);
+	TestEqual(TEXT("it is full"), HeightOf(Gates, 3), 15.0f, 0.05f);
+	OneBeat(Scene);
+	TestEqual(TEXT("then they open"), SeenParts(Gates), Open);
+	TestTrue(TEXT("the stairs are down as the wings begin"), Stairs->AreDown() && Stairs->bWaitsForItsLid);
+	// WHERE THE FAR EDGE OF A WING IS FROM ITS HINGES: shut toward the seam, which is +Y for the left one.
+	const auto FarEdge = [Gates](int32 Wing)
+	{
+		return Gates->Look->PartMesh(Wing)->GetRelativeRotation().RotateVector(FVector(0.0, Wing == 1 ? 1.0 : -1.0, 0.0))
+			* FVector(1.0, Wing == 1 ? 1.0 : -1.0, 1.0);
+	};
+	Gates->Look->SetSigns(3);
+	Gates->Look->Advance(0.85f);
+	for (const int32 Wing : {1, 2})
+	{
+		TestTrue(TEXT("a wing goes over the top and not through the floor"), FarEdge(Wing).Z > 0.6);
+	}
+	Gates->Look->Advance(5.0f);
+	for (const int32 Wing : {1, 2})
+	{
+		TestTrue(TEXT("a wing with ground beside it lies open on the floor"), FarEdge(Wing).Y < -0.99 && FarEdge(Wing).Z < 0.0);
+		TestEqual(TEXT("21 cm of it in the floor"), HeightOf(Gates, Wing), 15.0f, 0.1f);
+	}
+	Gates->Look->SetSigns(1);
+	Gates->Look->Advance(5.0f);
+	TestTrue(TEXT("the left one alone has ground"), FarEdge(1).Y < -0.99);
+	TestTrue(TEXT("the right one stands upright"), FarEdge(2).Z > 0.999);
+	TestEqual(TEXT("on its hinges"), HeightOf(Gates, 2), 18.0f, 0.1f);
+
+	// WHICH HAS GROUND is asked of the floor beside the hinges, and of what stands there.
+	const FCataclysmFloorPlan& Plan = Scene.Mode->CurrentFloor->GetPlan();
+	const uint32 Has = Scene.Mode->WingsWithGround(*Gates);
+	for (const int32 Wing : {1, 2})
+	{
+		const FVector To = Gates->Look->GetComponentTransform().TransformVectorNoScale(FVector(0.0, Wing == 1 ? -1.0 : 1.0, 0.0));
+		const FIntPoint Cell = Plan.Exit + FIntPoint(FMath::RoundToInt32(To.X), FMath::RoundToInt32(To.Y));
+		TestEqual(TEXT("a wing has ground where the floor goes on"), (Has & (1u << (Wing - 1))) != 0, Plan.IsFloor(Cell));
+	}
+	Stairs->AdvanceSteps(5.0f);
+	TestFalse(TEXT("and the stairs are up"), Stairs->AreDown());
+	TestTrue(TEXT("and seen"), Stairs->Steps->IsVisible());
+	TestEqual(TEXT("as high as they were"), Stairs->HeightOfStep(2), 60.0f, 0.01f);
+	TestFalse(TEXT("and one goes down"), Stairs->bWaitsForItsLid);
+	OneBeat(Scene);
+	TestTrue(TEXT("which stays so"), !Stairs->AreDown() && !Stairs->bWaitsForItsLid && SeenParts(Gates) == Open);
+	return true;
+}
+
+// THE INFERNAL SEAL LACKS ITS FOUR QUARTERS, and each bearer carries its own on its back. Its death brings that one back, in any
+// order. With the last the seal breaks and its halves slide off the rising stairs. WITH THE BLOOD GATES ON THE SAME FLOOR it
+// lies on their wings, and the stairs rise only when both are open.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsInfernalSealTest,
+								 "Cataclysm.PlacedThings.TheInfernalSealGetsEachBearersQuarterBackAndSplits",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsInfernalSealTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+
+	const FName Rule(Effects::InfernalSealsKey);
+	const FName GatesRule(Effects::BloodGatesKey);
+	const FCataclysmPlacedThings::FScopedRows Rows(CataclysmPlacedShapes::OfRules({Rule, GatesRule}));
+	for (const bool bWithGates : {false, true})
+	{
+		const TArray<FName> Rules = bWithGates ? TArray<FName>{GatesRule, Rule} : TArray<FName>{Rule};
+		FPlacedThingsScene Scene(*this, Rules);
+		if (!Scene.bReady)
+		{
+			return false;
+		}
+		TestNull(TEXT("no creature, no seal"), Scene.Mode->RuleModelNow(Rule));
+		TArray<ACataclysmEnemyCharacter*> Placed;
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			Placed.Add(OneToSlay(Scene, Index));
+		}
+		Scene.Mode->ChooseTheSealBearers();
+		const TArray<ACataclysmEnemyCharacter*> Bearers = Scene.Mode->InfernalSealBearersNow();
+		OneBeat(Scene);
+		const ACataclysmRuleModel* Seal = Scene.Mode->RuleModelNow(Rule);
+		const ACataclysmRuleModel* Gates = Scene.Mode->RuleModelNow(GatesRule);
+		ACataclysmDungeonStairs* Stairs = Scene.Mode->Stairs;
+		if (!TestNotNull(TEXT("the seal lies there"), Seal) || !TestEqual(TEXT("set-up: four bearers"), Bearers.Num(), 4)
+			|| !TestEqual(TEXT("the gates with it, where they are"), Gates != nullptr, bWithGates))
+		{
+			return false;
+		}
+		const auto SettleAll = [&]()
+		{
+			Seal->Look->Advance(5.0f);
+			if (Gates)
+			{
+				Gates->Look->Advance(5.0f);
+			}
+		};
+		SettleAll();
+		TestTrue(TEXT("on the stairs"), Seal->GetActorLocation().Equals(Stairs->GetActorLocation(), 0.1));
+		// bed, four quarters, half, half
+		TestEqual(TEXT("without its quarters"), SeenParts(Seal), FString(TEXT("x------")));
+		TestEqual(TEXT("on the floor, or on the wings"), HeightOf(Seal, 0), bWithGates ? 28.0f : 0.0f, 0.05f);
+		TestEqual(TEXT("the stairs lie under it"), Stairs->HeightOfStep(2),
+				  bWithGates ? ACataclysmDungeonGameMode::BothLidCm : ACataclysmDungeonGameMode::SealLidCm, 0.01f);
+		for (const ACataclysmEnemyCharacter* Bearer : Bearers)
+		{
+			const UStaticMeshComponent* Quarter = ACataclysmRuleModel::OnTheBackOf(*Bearer);
+			if (TestNotNull(TEXT("each bearer has a quarter on its back"), Quarter))
+			{
+				TestEqual(TEXT("which moves with an Imp's chest"), Quarter->GetAttachSocketName(), FName(TEXT("spine_3")));
+			}
+		}
+
+		// THE THIRD FIRST, and its own quarter comes back and no other.
+		const TCHAR* const Then[] = {TEXT("x--x---"), TEXT("xx-x---"), TEXT("xx-xx--"), TEXT("xxxxx--")};
+		int32 Fallen = 0;
+		for (const int32 Index : {2, 0, 3, 1})
+		{
+			if (!Slay(*this, Scene, Bearers[Index]))
+			{
+				return false;
+			}
+			OneBeat(Scene);
+			TestEqual(TEXT("its quarter is back"), SeenParts(Seal), FString(Then[Fallen]));
+			TestTrue(TEXT("and still falls"), HeightOf(Seal, 1 + Index) > 100.0f);
+			TestTrue(TEXT("nobody goes down yet"), Stairs->AreDown());
+			if (++Fallen < 4)
+			{
+				SettleAll();
+				TestEqual(TEXT("then it lies in its place"), HeightOf(Seal, 1 + Index), HeightOf(Seal, 0), 0.05f);
+				TestTrue(TEXT("and the rule holds the stairs"), Scene.Mode->InfernalSealsSealTheStairs());
+			}
+		}
+		TestFalse(TEXT("the rule is open with the fourth"), Scene.Mode->InfernalSealsSealTheStairs());
+		TestTrue(TEXT("but nobody goes down before it splits"), Stairs->bWaitsForItsLid);
+		SettleAll();
+		OneBeat(Scene);
+		const FString Halves = TEXT("-----xx");
+		TestTrue(TEXT("then it breaks"), Seal->Look->State() == EState::Other && SeenParts(Seal) == Halves);
+		TestTrue(TEXT("and the gates under it are shut"), !Gates || Gates->Look->State() == EState::Damaged);
+		SettleAll();
+		OneBeat(Scene);
+		TestTrue(TEXT("and slides off"), Seal->Look->State() == EState::Gone && SeenParts(Seal) == Halves);
+		TestTrue(TEXT("as the gates open"), !Gates || Gates->Look->State() == EState::Gone);
+		SettleAll();
+		TestEqual(TEXT("a half leans on the blocks"), HeightOf(Seal, 5), 58.0f, 0.1f);
+		Stairs->AdvanceSteps(5.0f);
+		TestTrue(TEXT("and the stairs are up and free"), !Stairs->AreDown() && !Stairs->bWaitsForItsLid);
+	}
+	return true;
+}
+
+// ON THE SENTINEL'S BACK IT WAS INSIDE THE ROCK, 25 cm deep, and his tail and his gun were over it: nobody saw it. It lies on the
+// gun, and as he waits, walks and fires no rock beside it reaches higher than two thirds of its thickness.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsSentinelBearsTest,
+								 "Cataclysm.PlacedThings.TheQuarterOnASentinelLiesOverHisRockWhateverHeDoes",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsSentinelBearsTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* const Quarter = TEXT("/Game/Models/DemonicThings/SM_Demonic_InfernalSeal_quarter1.SM_Demonic_InfernalSeal_quarter1");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedSentinelCharacter* Sentinel =
+		World->SpawnActor<ACataclysmCorruptedSentinelCharacter>(FVector::ZeroVector, FRotator::ZeroRotator, Always);
+	USkeletalMeshComponent* Skin = Sentinel ? Sentinel->GetMesh() : nullptr;
+	const UStaticMesh* Iron = LoadObject<UStaticMesh>(nullptr, Quarter, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!TestNotNull(TEXT("a Sentinel"), Skin))
+	{
+		return false;
+	}
+	if (!Iron || !Skin->GetSkeletalMeshAsset() || !Sentinel->IdleAnimation || !Sentinel->JogAnimation || !Sentinel->BoltAnimation)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Sentinel's or the seal's files are not present: whether the quarter is seen on him"));
+		return true;
+	}
+	ACataclysmRuleModel::PutOnTheBack(*Sentinel, Quarter, ACataclysmRuleModel::SealQuartersMiddle);
+	const UStaticMeshComponent* Borne = ACataclysmRuleModel::OnTheBackOf(*Sentinel);
+	if (!TestNotNull(TEXT("he bears it"), Borne))
+	{
+		return false;
+	}
+	TestEqual(TEXT("which moves with his gun"), Borne->GetAttachSocketName(), FName(TEXT("gun")));
+
+	const FBox Size = Iron->GetBoundingBox();
+	const FSkeletalMeshLODRenderData& Render = Skin->GetSkeletalMeshRenderData()->LODRenderData[0];
+	// THE NEAREST DETAIL, whichever would be drawn.
+	Skin->SetForcedLOD(1);
+	for (UAnimSequence* Clip : {Sentinel->IdleAnimation.Get(), Sentinel->JogAnimation.Get(), Sentinel->BoltAnimation.Get()})
+	{
+		Skin->PlayAnimation(Clip, /*bLooping=*/true);
+		double Highest = -UE_BIG_NUMBER;
+		double LeastUp = 1.0;
+		for (int32 Moment = 0; Moment < 8; ++Moment)
+		{
+			Skin->SetPosition(Clip->GetPlayLength() * Moment / 8.0f, /*bFireNotifies=*/false);
+			Skin->TickAnimation(0.0f, /*bNeedsValidRootMotion=*/false);
+			Skin->RefreshBoneTransforms(nullptr);
+			TArray<FMatrix44f> Bones;
+			TArray<FVector3f> Bent;
+			Skin->CacheRefToLocalMatrices(Bones);
+			USkinnedMeshComponent::ComputeSkinnedPositions(Skin, Bent, Bones, Render, *Skin->GetSkinWeightBuffer(0));
+			const FTransform Lies = Borne->GetSocketTransform(NAME_None);
+			LeastUp = FMath::Min(LeastUp, Lies.GetUnitAxis(EAxis::Z).Z);
+			for (const FVector3f& Corner : Bent)
+			{
+				const FVector Spot = Lies.InverseTransformPosition(Skin->GetComponentTransform().TransformPosition(FVector(Corner)));
+				// WITHIN ITS OUTLINE, a quarter of a disc, and not what is far under it.
+				if (Spot.X > 4.0 && Spot.Y < -4.0 && Spot.Size2D() < 118.0 && Spot.Z > -60.0)
+				{
+					Highest = FMath::Max(Highest, Spot.Z);
+				}
+			}
+		}
+		const double Third = Size.GetSize().Z / 3.0;
+		TestTrue(*FString::Printf(TEXT("%s: its top is %.1f cm over the highest rock beside it, wanted %.1f (in its file's size)"),
+								  *Clip->GetName(), Size.Max.Z - Highest, Third),
+				 Highest > -60.0 && Size.Max.Z - Highest >= Third);
+		TestTrue(*FString::Printf(TEXT("%s: its face looks up, %.2f"), *Clip->GetName(), LeastUp), LeastUp > 0.9);
+	}
 	return true;
 }
 

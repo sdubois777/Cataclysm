@@ -21,9 +21,9 @@
 #include "UObject/SoftObjectPath.h"
 
 static TAutoConsoleVariable<int32> CVarCataclysmOwnBodies(
-	TEXT("Cataclysm.OwnBodies"), 0,
-	TEXT("1: a Voidling made from now on wears a body of our own instead of the art pack's, where its files are installed. "
-		 "0, today's: the art pack's. The project owner has not judged the new body's movements yet."),
+	TEXT("Cataclysm.OwnBodies"), 1,
+	TEXT("1, today's: a Voidling made from now on wears a body of our own, where its files are installed. "
+		 "0: the art pack's, which it wore before."),
 	ECVF_Default);
 
 const TCHAR* ACataclysmVoidlingCharacter::BodyMeshPathInUse =

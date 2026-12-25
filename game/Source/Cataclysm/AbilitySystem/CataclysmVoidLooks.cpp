@@ -23,7 +23,7 @@ namespace CataclysmVoidLooksFile
 	bool IsOnAnEnemy(EMoment Moment)
 	{
 		return Moment == EMoment::Hit || Moment == EMoment::Wound || Moment == EMoment::Dragged || Moment == EMoment::Eaten
-			|| Moment == EMoment::Cursed || Moment == EMoment::Pinned;
+			|| Moment == EMoment::Cursed || Moment == EMoment::Pinned || Moment == EMoment::HandedOn || Moment == EMoment::ThrownOut || Moment == EMoment::Mad;
 	}
 
 	/** One that is shown, and since which frame. */

@@ -197,7 +197,7 @@ FTransform FCataclysmBodyPose::OwnPlaceOf(const FCataclysmBodyPart& Part, double
 	{
 		const float Gone = SetOffShare(Part, SinceOff);
 		// DEGREES ARE SHARED OUT, NOT A TURN, so a part may go round more than once.
-		Place.AddToTranslation(Part.SetOffMoved * Gone);
+		Place.AddToTranslation((Part.SetOffMoved + (Part.bSetOffToTheEnemy ? EnemyAt : FVector::ZeroVector)) * Gone);
 		Place.SetRotation((Part.SetOffTurned * Gone).Quaternion() * Place.GetRotation());
 	}
 	return Place;
@@ -399,7 +399,7 @@ TArray<FString> FCataclysmMinionBodies::FilesOf(const FCataclysmMinionBody& Body
 	}
 	AddFile(Files, Body.Skeletal);
 	for (const TCHAR* Clip :
-		 {Body.Clips.Rises, Body.Clips.Waits, Body.Clips.Walks, Body.Clips.Strikes, Body.Clips.FallsApart})
+		 {Body.Clips.Rises, Body.Clips.Waits, Body.Clips.Walks, Body.Clips.Strikes, Body.Clips.FallsApart, Body.Clips.Flinches})
 	{
 		AddFile(Files, Clip);
 	}

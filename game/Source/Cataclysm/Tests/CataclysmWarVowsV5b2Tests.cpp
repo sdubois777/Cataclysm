@@ -256,6 +256,42 @@ CATACLYSM_WAR_VOWS_V5B2_TEST(FCataclysmWarVowsV5b2WiresTest,
 	return true;
 }
 
+CATACLYSM_WAR_VOWS_V5B2_TEST(FCataclysmWarVowsV5b2WireGoesAlongTest,
+	"Cataclysm.WarVowsV5b2.AWireGoesWithItsTwoDevicesInEveryFrame")
+{
+	using namespace CataclysmWarVowsV5b2Test;
+	// TWO BOLT TURRETS 8 m APART AND THE WIRE BETWEEN THEM. One is moved a metre away, as a following gadget moves between
+	// two steps: the wire's own frame draws it 9 m long, halfway between them, with no step of Cat's Cradle.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FWarVowsV5b2Player Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FVector East(WarVowsV5b2Metre, 0.0f, 0.0f);
+	ACataclysmMinion* First = WarVowsV5b2MachineAt(Player.Character, East * 20.0f, TEXT("BoltTurret"));
+	ACataclysmMinion* Second = WarVowsV5b2MachineAt(Player.Character, East * 28.0f, TEXT("BoltTurret"));
+	Player.HoldsTheCradle(true);
+	Player.System->StepCatsCradle();
+	if (!TestTrue(TEXT("set-up: two turrets and one wire"), First && Second && Player.System->GetDeviceWires().Num() == 1))
+	{
+		return false;
+	}
+	ACataclysmDeviceWire* Wire = Player.System->GetDeviceWires()[0];
+	TestTrue(TEXT("it ticks"), Wire->IsActorTickEnabled());
+	Second->SetActorLocation(Second->GetActorLocation() + East);
+	TestEqual(TEXT("control: before its frame it is still 8 m long"), Wire->GetLengthCm(), 8.0f * WarVowsV5b2Metre, 1.0f);
+	Wire->Tick(1.0f / 60.0f);
+	TestEqual(TEXT("after it, 9 m"), Wire->GetLengthCm(), 9.0f * WarVowsV5b2Metre, 1.0f);
+	TestTrue(TEXT("and halfway between them"), FVector::Dist2D(Wire->GetActorLocation(), East * 24.5f) < 1.0f);
+	return true;
+}
+
 CATACLYSM_WAR_VOWS_V5B2_TEST(FCataclysmWarVowsV5b2HandedOverTest,
 	"Cataclysm.WarVowsV5b2.AWarPlayerTakingCatsCradleIsHandedItsThreeFigures")
 {

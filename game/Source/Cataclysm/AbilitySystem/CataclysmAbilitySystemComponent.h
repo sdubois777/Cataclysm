@@ -316,6 +316,19 @@ public:
 	 */
 	void ForgetHeldSlotKeys();
 
+	/**
+	 * End every use that nothing is left to end (`EndAUseNothingWillEnd`): the skill of `Asked`, when that is valid, and every
+	 * skill whose whole run keeps others waiting. Asked as a key asks for a skill, the basic attack's included, so no player has
+	 * to take a weapon off to have a key back, whatever left the use open. 2026-12-24.
+	 */
+	void EndUsesNothingWillEnd(FGameplayAbilitySpecHandle Asked = FGameplayAbilitySpecHandle());
+
+	/** How many "PRESS UNANSWERED" lines this component has written. Read by tests. */
+	int32 PressesUnansweredCount() const
+	{
+		return PressesUnanswered;
+	}
+
 	/** How many "PRESS REFUSED" lines this component has written. Read by tests. */
 	int32 PressRefusalsSaidCount() const
 	{
@@ -5760,13 +5773,28 @@ public:
 		float Percent = 0.0f;
 		/** What the hit log calls the damage passed on. */
 		FName Named;
+		/** The skill that bound them and its damage type, for what shows the bond. */
+		FName LooksAs;
+		FName DrawnAsType;
+		/** What each wears of it, until it is bound no longer (`ShowTheBonds`). */
+		TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> Shown;
+		/** When damage passed on to each was last shown. */
+		TMap<TWeakObjectPtr<AActor>, double> LitAtSeconds;
 	};
 
 	/**
 	 * Bind `Members` to one another for `Seconds`: Crack Together's skill enchantment, VOI-WHP-H-1, approved by the owner
 	 * 2026-12-23 (`UCataclysmStrikeSkill::StrikeBindsSecondsStat`). ONE BOND AN ENEMY, the newest. Nothing for fewer than two.
+	 * EACH WEARS THE LOOK `LooksAs` HAS FOR `ECataclysmVisualMoment::Cursed` for as long as it is bound to another that lives.
 	 */
-	void BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent, FName Named);
+	void BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent, FName Named, FName LooksAs, FName DrawnAsType);
+
+	/** Ends what shows the bonds that hold no longer, and forgets those. Asked five times a second while any is shown. */
+	void ShowTheBonds();
+	FTimerHandle BondsShownTimer;
+
+	/** How often at most damage passed on to one enemy is shown (`ECataclysmVisualMoment::HandedOn`), in seconds: a fast weapon strikes oftener. */
+	static constexpr double PassedOnIsShownEverySeconds = 0.2;
 
 	/**
 	 * Deal those bound to `Struck` their share of a hit of this character's that dealt it `Damage`, a critical strike's
@@ -8459,6 +8487,16 @@ protected:
 	 * `ForgetHeldSlotKeys`. Not replicated; local input only.
 	 */
 	TSet<FGameplayTag> SlotKeysRefusalSaid;
+
+	/**
+	 * End a use that nothing is left to end (`UCataclysmSkillTemplate::NothingWillEndThisUse`), or put right a skill counted
+	 * as running that does not run, and say so in the log. True when it did. AN ERROR IN A TEST, so the run fails and names the
+	 * skill; a warning in play, where the press that found it then starts the skill.
+	 */
+	bool EndAUseNothingWillEnd(FGameplayAbilitySpecHandle Handle);
+
+	/** Every "PRESS UNANSWERED" line written. See `PressesUnansweredCount`. */
+	int32 PressesUnanswered = 0;
 
 	/** Every "PRESS REFUSED" line written. See `PressRefusalsSaidCount`. */
 	int32 PressRefusalsSaid = 0;

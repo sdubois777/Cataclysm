@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmDetonation.h"
 // For the walking surface under an aim point. Issue #2878.
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
@@ -77,6 +78,9 @@ namespace
 {
 	/** Spreads the first thinking passes of each world's creatures. See `FirstThinkDelaySeconds` in the header. */
 	FCataclysmTimerSpread GCataclysmFirstThinks;
+
+	/** How far a boss's search for somebody in its own room reaches, in centimetres: past the corner of every floor. */
+	constexpr float BossRoomSearchCm = 100000.0f;
 }
 
 // A DETOUR CROWD AGENT RATHER THAN A PLAIN PATH FOLLOWER. Issue #761; see the
@@ -372,6 +376,117 @@ bool ACataclysmEnemyController::HasNoticedSomebody() const
 	return World && World->GetTimeSeconds() < ForgetsAtSeconds;
 }
 
+bool ACataclysmEnemyController::NoticesByEye() const
+{
+	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Body());
+	return Enemy && KeepsWhomItNoticed() && !Enemy->NoticesAllRound() && Enemy->SightRadiusMultiplier <= 1.0f
+		&& !UCataclysmTeams::IsMaddened(Enemy)
+		&& UCataclysmTeams::TeamOf(Enemy) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters);
+}
+
+bool ACataclysmEnemyController::HasAClearLineTo(const ACataclysmCharacterBase& Whom) const
+{
+	const ACataclysmCharacterBase* Driven = Body();
+	const UWorld* World = GetWorld();
+	if (!Driven || !World)
+	{
+		return false;
+	}
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmEnemySight), /*bInTraceComplex=*/false, Driven);
+	Query.AddIgnoredActor(&Whom);
+	FHitResult Blocked;
+	return !World->LineTraceSingleByChannel(Blocked, Driven->GetActorLocation(), Whom.GetActorLocation(), ECC_Visibility,
+											Query);
+}
+
+bool ACataclysmEnemyController::SeesFromHere(const ACataclysmCharacterBase& Whom) const
+{
+	const ACataclysmCharacterBase* Driven = Body();
+	if (!Driven)
+	{
+		return false;
+	}
+	if (UCataclysmTargetCandidates::CapsuleReachesInto(&Whom, Driven->GetActorLocation(), SensesWithinCm))
+	{
+		return true;
+	}
+	// ON THE GROUND PLANE, so a step up or down narrows nothing. The line is traced only for one inside the cone.
+	const FVector Toward = (Whom.GetActorLocation() - Driven->GetActorLocation()).GetSafeNormal2D();
+	static const double LeastCosine = FMath::Cos(FMath::DegreesToRadians(SeesWithinDegrees * 0.5));
+	return (Toward | Driven->GetActorForwardVector().GetSafeNormal2D()) >= LeastCosine - UE_KINDA_SMALL_NUMBER
+		&& HasAClearLineTo(Whom);
+}
+
+bool ACataclysmEnemyController::SharesItsRoomWith(const ACataclysmCharacterBase& Whom) const
+{
+	const ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Body());
+	const UWorld* World = GetWorld();
+	if (!World || !Boss || !Boss->IsBoss())
+	{
+		return false;
+	}
+	const TActorIterator<ACataclysmDungeonFloor> Found(World);
+	const ACataclysmDungeonFloor* Floor = Found ? *Found : nullptr;
+	if (!Floor || !Floor->IsBuilt())
+	{
+		return false;
+	}
+	const FCataclysmFloorPlan& Plan = Floor->GetPlan();
+	const FIntPoint Its = Floor->CellOfWorld(Boss->GetActorLocation());
+	const FIntPoint Theirs = Floor->CellOfWorld(Whom.GetActorLocation());
+	if (Plan.IsInBossRoom(Its))
+	{
+		return Plan.IsInBossRoom(Theirs);
+	}
+	// A FLOOR THAT IS ONE OPEN SPACE IS ONE ROOM. On the others a boss outside a boss room has its own notice distance.
+	switch (Plan.Layout)
+	{
+	case ECataclysmFloorLayout::Arena:
+	case ECataclysmFloorLayout::CataclysmBossRoom:
+	case ECataclysmFloorLayout::CataclysmGraveyard:
+	case ECataclysmFloorLayout::CataclysmColosseum:
+	case ECataclysmFloorLayout::CataclysmNexusRoom:
+		return Plan.Contains(Its) && Plan.Contains(Theirs);
+	default:
+		return false;
+	}
+}
+
+bool ACataclysmEnemyController::IsWithinItsNotice(const ACataclysmCharacterBase& Whom) const
+{
+	const ACataclysmCharacterBase* Driven = Body();
+	return Driven
+		&& (UCataclysmTargetCandidates::CapsuleReachesInto(&Whom, Driven->GetActorLocation(), Driven->NoticesFromCm())
+			|| SharesItsRoomWith(Whom));
+}
+
+bool ACataclysmEnemyController::KeepsFromForgetting(const ACataclysmCharacterBase& Whom) const
+{
+	if (!KeepsWhomItNoticed() || !IsWithinItsNotice(Whom))
+	{
+		return false;
+	}
+	if (!NoticesByEye())
+	{
+		return true;
+	}
+	if (!HasNoticedSomebody())
+	{
+		return SeesFromHere(Whom);
+	}
+	if (UCataclysmTargetCandidates::CapsuleReachesInto(&Whom, Body()->GetActorLocation(), SensesWithinCm)
+		|| HasAClearLineTo(Whom))
+	{
+		return true;
+	}
+	// ANYBODY HOSTILE IN ITS LINE OF SIGHT KEEPS IT AWAKE, not only the nearest, which a wall may hide. Asked only then.
+	const ACataclysmCharacterBase* Driven = Body();
+	UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(GetWorld());
+	return Candidates
+		&& Candidates->NearestHostile(Driven, Driven->GetActorLocation(), Driven->NoticesFromCm(),
+									  [this](const ACataclysmCharacterBase& Other) { return HasAClearLineTo(Other); });
+}
+
 bool ACataclysmEnemyController::MayGoAfter(ACataclysmCharacterBase* Whom) const
 {
 	if (!Whom || !KeepsWhomItNoticed() || UCataclysmSkillEffects::IsDead(Whom))
@@ -448,6 +563,35 @@ void ACataclysmEnemyController::NoteDamage(const AActor* Struck, AActor* DealtBy
 	}
 }
 
+void ACataclysmEnemyController::TellOfItsMakersNotice(const APawn* Maker, const ACataclysmCharacterBase* Brought)
+{
+	// NOT ASKED WHETHER THE MAKER LIVES: a body that gets up again is told what it knew when it fell.
+	const ACataclysmEnemyController* Its = Maker ? Cast<ACataclysmEnemyController>(Maker->GetController()) : nullptr;
+	ACataclysmEnemyController* Brain = Brought ? Cast<ACataclysmEnemyController>(Brought->GetController()) : nullptr;
+	if (!Its || !Brain || !Brain->KeepsWhomItNoticed())
+	{
+		return;
+	}
+	// THE TARGET FIRST, because a boss of an arena remembers nobody: it sees everyone.
+	AActor* Whom = Its->CurrentTarget.Get();
+	if (!Whom && Its->HasNoticedSomebody())
+	{
+		Whom = Its->NoticedLast.Get();
+	}
+	if (Cast<ACataclysmCharacterBase>(Whom) && UCataclysmTargeting::IsHostileTo(Whom, Brought))
+	{
+		Brain->Notice(Whom, /*bByItself=*/false);
+	}
+}
+
+bool ACataclysmEnemyController::CannotLook(const ACataclysmCharacterBase& Driven)
+{
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(&Driven);
+	FVector From;
+	return UCataclysmSkillEffects::CannotAct(&Driven) || UCataclysmSkillEffects::IsPinned(&Driven)
+		|| (Creature && Creature->IsHeld()) || UCataclysmFear::FleeSourceOf(&Driven, From);
+}
+
 void ACataclysmEnemyController::Notice(AActor* Whom, bool bByItself)
 {
 	const UWorld* World = GetWorld();
@@ -488,11 +632,8 @@ void ACataclysmEnemyController::CallThoseNear(AActor* Whom) const
 		{
 			continue;
 		}
-		// A CLEAR LINE, middle to middle, as the Corrupted Sentinel asks for its shot: a wall stops the call.
-		FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmEnemyCall), /*bInTraceComplex=*/false, Driven);
-		Query.AddIgnoredActor(Near);
-		FHitResult Blocked;
-		if (!World->LineTraceSingleByChannel(Blocked, From, Near->GetActorLocation(), ECC_Visibility, Query))
+		// A CLEAR LINE: a wall stops the call.
+		if (HasAClearLineTo(*Near))
 		{
 			Brain->Notice(Whom, /*bByItself=*/false);
 		}
@@ -729,6 +870,13 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 	// commander within that distance, as the search measures it. From the follower, as far as it notices, otherwise.
 	const FVector SearchFrom = TravellingCommander ? TravellingCommander->GetActorLocation() : Driven->GetActorLocation();
 	const float SearchCm = TravellingCommander ? LeashResumeCm() : Sight;
+	// ONE THAT HAS NOTICED NOBODY SEES IN A CONE, AND NOT THROUGH WALLS; one that has chooses the nearest all round. The
+	// owner's ruling of 2026-12-06, issue #3188.
+	TFunction<bool(const ACataclysmCharacterBase&)> IsSeen;
+	if (NoticesByEye() && !HasNoticedSomebody())
+	{
+		IsSeen = [this](const ACataclysmCharacterBase& Whom) { return SeesFromHere(Whom); };
+	}
 	AActor* Nearest = nullptr;
 	if (UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(GetWorld()))
 	{
@@ -742,7 +890,14 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 		}
 		if (!Nearest)
 		{
-			Nearest = Candidates->NearestHostile(Driven, SearchFrom, SearchCm);
+			Nearest = Candidates->NearestHostile(Driven, SearchFrom, SearchCm, IsSeen);
+		}
+		// A BOSS NOTICES ITS WHOLE ROOM OR ARENA, however far that reaches. The same ruling.
+		if (const ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Driven);
+			!Nearest && Boss && Boss->IsBoss() && !TravellingCommander)
+		{
+			Nearest = Candidates->NearestHostile(Driven, SearchFrom, BossRoomSearchCm,
+				[this](const ACataclysmCharacterBase& Whom) { return SharesItsRoomWith(Whom); });
 		}
 	}
 	else
@@ -779,7 +934,14 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 				}
 				if (Candidates)
 				{
-					Nearest = Candidates->NearestHostile(Driven, Seer->GetActorLocation(), Seer->NoticesFromCm());
+					// AS THE SQUADMATE SEES: in its cone while it has noticed nobody, all round once it has. Issue #3188.
+					const ACataclysmEnemyController* Eyes = Cast<ACataclysmEnemyController>(Seer->GetController());
+					TFunction<bool(const ACataclysmCharacterBase&)> IsSeenByIt;
+					if (Eyes && Eyes->NoticesByEye() && !Eyes->HasNoticedSomebody())
+					{
+						IsSeenByIt = [Eyes](const ACataclysmCharacterBase& Whom) { return Eyes->SeesFromHere(Whom); };
+					}
+					Nearest = Candidates->NearestHostile(Driven, Seer->GetActorLocation(), Seer->NoticesFromCm(), IsSeenByIt);
 				}
 				else
 				{
@@ -1004,6 +1166,15 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		CurrentTarget = nullptr;
 		LastAction = ECataclysmBrainAction::Idle;
 		return LastAction;
+	}
+
+	// THE FIVE SECONDS DO NOT RUN WHILE IT CANNOT LOOK: one that had noticed somebody when it began to flee, was stunned or was
+	// held still knows them when that ends, however long it lasted. The coordinating session, 2026-12-24: after eight seconds
+	// of flight a creature stood with its back to the player and did nothing. A push, a pull and a throw move their target
+	// within one frame, so there is nothing to wait out.
+	if (HasNoticedSomebody() && CannotLook(*Driven))
+	{
+		ForgetsAtSeconds = GetWorld()->GetTimeSeconds() + ForgetsAfterSeconds;
 	}
 
 	// A STUN OUTRANKS EVEN A COMMITTED WIND-UP, and it is the only thing that
@@ -1423,12 +1594,11 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	}
 
 	// WHAT IS THERE NOW, AND WITH NOTHING THERE WHOM IT NOTICED IN THE LAST FIVE SECONDS: `ChooseTarget`'s two halves, taken
-	// apart because only somebody within its own notice distance is noticed anew, keeps it from forgetting and makes it
+	// apart because only somebody within its own notice and seen is noticed anew, keeps it from forgetting and makes it
 	// call. Not a taunter, an order's target or what a squadmate sees, from further off. 2026-12-23.
 	AActor* const There = ChooseFromWhatIsThere();
 	if (const ACataclysmCharacterBase* Seen = Cast<ACataclysmCharacterBase>(There);
-		Seen && KeepsWhomItNoticed()
-		&& UCataclysmTargetCandidates::CapsuleReachesInto(Seen, Driven->GetActorLocation(), Driven->NoticesFromCm()))
+		Seen && KeepsFromForgetting(*Seen))
 	{
 		Notice(There, /*bByItself=*/true);
 	}
@@ -2059,8 +2229,12 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	// Issue #2808; see `FCataclysmEnemyAbility::bDrawsNoMarker`.
 	if (Ability.bDrawsNoMarker)
 	{
-		UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
-			UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
+		// AN ATTACK WITH A WIND-UP OF ITS OWN SAYS SO ITSELF, begun beside this. 2026-12-23.
+		if (!FCataclysmEnemyVisuals::HasOwn(FCataclysmEnemyVisuals::OwnerOf(Driven), Ability.Name, ECataclysmEnemyMoment::WindUp))
+		{
+			UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
+				UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
+		}
 		return;
 	}
 
@@ -2341,6 +2515,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	}
 	else
 	{
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Landing, WindUpAimedAt);
 		Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
 	}
 	if (LobWarning)
@@ -2825,8 +3000,11 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target, /*WindUpSeconds=*/0.0f));
 	// IT BEGINS AND LANDS AT ONCE. See the wind-up above.
 	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
-	Driven->UseEnemyAbility(Chosen, Target,
-							AimPointFor(Driven, Target, Abilities[Chosen]));
+	{
+		const FVector AimedAt = AimPointFor(Driven, Target, Abilities[Chosen]);
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Chosen, AimedAt);
+		Driven->UseEnemyAbility(Chosen, Target, AimedAt);
+	}
 	++AbilitiesUsed;
 	// Announced as a skill used. See `ContinueWindUp`. Issue #41, slice 4.
 	UCataclysmCombatEvents::NoteCreatureAbility(Driven, Chosen);
@@ -2870,6 +3048,10 @@ void ACataclysmEnemyController::BeginTheWindUp(ACataclysmCharacterBase* Driven, 
 	const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
 	const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
 	Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+	if (ACataclysmEnemyCharacter* const Seen = Cast<ACataclysmEnemyCharacter>(Driven))
+	{
+		Seen->WindUpLook.Begin(*Seen, Ability.Name, Chosen);
+	}
 	if (Events && Ability.bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
 	{
 		UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);

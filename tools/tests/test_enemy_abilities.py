@@ -1103,7 +1103,7 @@ def test_the_charge_goes_further_than_walking_would(hellhound,
 
     charge = next(a for a in hellhound_abilities if a.shape == "Movement")
     wind_up = REACTION_ALLOWANCE + float(charge.params["Radius"]) / WALK_OUT_SPEED
-    walked = hellhound.move_speed * wind_up
+    walked = hellhound.chase_speed * wind_up
     assert float(charge.params["Range"]) > walked, (
         f"the charge covers {charge.params['Range']} m but the Hellhound could "
         f"walk {walked:.2f} m during the {wind_up:.2f} s it spends winding up. "

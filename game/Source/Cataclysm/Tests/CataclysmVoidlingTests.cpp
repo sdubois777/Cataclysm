@@ -305,8 +305,20 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingProfileTest, "Cataclysm.Voidling.ItCar
 	TestEqual(TEXT("it notices a player at 10 m"), Voidling->SightRadiusCm(), 1000.0f, 0.01f);
 	TestEqual(TEXT("and roams 6 m"), Voidling->RoamRadiusCm(), 600.0f, 0.01f);
 	TestEqual(TEXT("it has no ability beside its swipe"), Voidling->EnemyAbilities().Num(), 0);
-	TestEqual(TEXT("its walk plays as fast as a body at 0.7 of its size needs: 650 cm a second over 382.6 at that size"),
-			  Voidling->JogPlayRateNow(), 2.427f, 0.001f);
+	TestEqual(TEXT("its own body's run is made for its speed and plays as made"), Voidling->JogPlayRateNow(), 1.0f, 0.001f);
+	{
+		IConsoleVariable* const OwnBodies = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.OwnBodies"));
+		if (!TestNotNull(TEXT("set-up: the switch of the own bodies"), OwnBodies))
+		{
+			return false;
+		}
+		const int32 WasSet = OwnBodies->GetInt();
+		ON_SCOPE_EXIT { OwnBodies->SetWithCurrentPriority(WasSet); };
+		OwnBodies->SetWithCurrentPriority(0);
+		const Voidling_t* InThePacksBody = SpawnVoidlingAt(World, FVector(0.0f, 1000.0f, 0.0f));
+		TestTrue(TEXT("the pack's walk plays as fast as a body at 0.7 of its size needs: 650 cm a second over 382.6 at that size"),
+				 InThePacksBody && FMath::IsNearlyEqual(InThePacksBody->JogPlayRateNow(), 2.427f, 0.001f));
+	}
 
 	TestEqual(TEXT("a floor's Voidling is this class"),
 			  ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Voidling).Get(), Voidling_t::StaticClass());

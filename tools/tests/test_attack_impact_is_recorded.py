@@ -19,7 +19,7 @@ WHAT IT CHECKS, and each can fail:
     the play rates are the ones the C++ constants produce
     every strike an ordinary attack's damage waits on is the measured one,
     the Imp's unmeasured swipes wait for the mean, and the Hellhound's bite
-    waits for nothing while it is unmeasured (issue #783)
+    waits for its own movement's teeth to meet (issue #783)
 
 THE ARITHMETIC IS RECOMPUTED RATHER THAN COMPARED TO A COPY, which is the same
 shape as `tools/tests/test_enemy_telegraphs.py`. A figure in the table that
@@ -149,7 +149,6 @@ BASIC_ATTACK_CLIPS = {
     "Attack_C_SetA": "CataclysmVoidlingCharacter.cpp",
     "Attack_D_SetA": "CataclysmVoidlingCharacter.cpp",
     "Attack_E_SetA": "CataclysmVoidlingCharacter.cpp",
-    "Scorch_Primary_Fire_Med": "CataclysmHellhoundCharacter.cpp",
     "PrimaryAttack_LA_Fast": "CataclysmAbyssalWardenCharacter.cpp",
     "PrimaryAttack_RA_Fast": "CataclysmAbyssalWardenCharacter.cpp",
     "Primary_Attack_Normal": "CataclysmSuccubusCharacter.cpp",
@@ -166,11 +165,9 @@ def test_every_basic_attack_clip_is_still_the_one_the_code_plays(clip, file_name
         pytest.fail(f"{file_name} does not exist")
 
     # TWO SHAPES, BECAUSE THE SEVEN FILES USE BOTH. Five name the clip on
-    # its own, `TEXT("Swing1_Medium")`; the Hellhound and the Brute write the
-    # whole asset path with the name doubled, `.../Scorch_Primary_Fire_Med.
-    # Scorch_Primary_Fire_Med`, split across two string literals so the name
-    # is preceded by a slash rather than by a quote. Checking only the first
-    # shape failed on the Hellhound.
+    # its own, `TEXT("Swing1_Medium")`; the Brute writes the
+    # whole asset path with the name doubled, split across two string literals
+    # so the name is preceded by a slash rather than by a quote.
     source = path.read_text(encoding="utf-8")
     assert f'"{clip}' in source or f"{clip}.{clip}" in source, (
         f"{file_name} no longer names {clip}, and "
@@ -361,7 +358,7 @@ def test_the_notes_say_these_five_have_no_gap_left(creature):
 #: creature's ordinary attack times its damage from, each pinned to the figure
 #: the notes record for its clip. The Imp's B and C swipes and the Hellhound's
 #: bite are not here because nothing was measured for them; the two tests after
-#: this one hold what is done about each instead.
+#: this one hold what is done about each.
 DELAYED = [
     ("CataclysmBruteCharacter.h", "SwingStrikeSeconds", "Attack_Biped_Melee_A"),
     ("CataclysmImpCharacter.h", "RendAStrikeSeconds", "Attack_A_SetA"),
@@ -467,24 +464,15 @@ def test_the_imps_unmeasured_swipes_wait_for_the_mean_of_the_measured_three():
         "swipes land at 0.276 s.")
 
 
-def test_the_hellhounds_bite_still_lands_at_once_because_it_is_unmeasured():
-    """**ZERO, AND ONLY WHILE THE NOTES SAY NOT MEASURED.** Ruled 2026-11-02:
-    no figure is invented for a clip that could not be read, so the bite deals
-    its damage at once as it did before issue #783. The day the notes record a
-    time for it, this fails and says which constant to set."""
-    written = constant("MaulStrikeSeconds", "CataclysmHellhoundCharacter.h")
-    cell = strike_rows().get("Scorch_Primary_Fire_Med")
-    if cell == "not measured":
-        assert written == 0.0, (
-            f"CataclysmHellhoundCharacter.h gives MaulStrikeSeconds {written}, "
-            f"and the notes record Scorch_Primary_Fire_Med as not measured. "
-            f"Where did the figure come from?")
-    else:
-        recorded = seconds_in(cell or "")
-        assert recorded is not None and written == pytest.approx(
-            recorded, abs=CLOSE_ENOUGH), (
-            f"the notes now record {cell!r} for Scorch_Primary_Fire_Med and "
-            f"MaulStrikeSeconds is {written}. Set it to the measured figure.")
+def test_the_hellhounds_bite_lands_as_its_teeth_meet():
+    """0.30 seconds into its movement, ruled by the coordinating session on
+    2026-12-23. It was nought until then, because the moment could not be measured
+    on the art pack's clip."""
+    bodies = (CHARACTER_DIR / "CataclysmHellhoundBodies.h").read_text(encoding="utf-8")
+    hound = (CHARACTER_DIR / "CataclysmHellhoundCharacter.h").read_text(encoding="utf-8")
+    assert "MaulStrikeSeconds = FCataclysmHellhoundBodies::BiteMeetsSeconds;" in hound
+    meets = re.search(r"BiteMeetsSeconds\s*=\s*([\d.]+)f", without_comments(bodies))
+    assert meets and float(meets.group(1)) == pytest.approx(0.30)
 
 
 #: The four ordinary attacks and the strike their AttackTarget times the damage

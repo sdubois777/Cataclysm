@@ -2263,14 +2263,15 @@ public:
 	 * `GadgetFollowWithinCmFor` starts walking, by the speed its summoner's other followers walk
 	 * (`UCataclysmCommand::CommandedWalkSpeedShareOfCommander` of the summoner's walking speed now) times `Seconds`, and
 	 * walks until it is within `GadgetRingArriveWithinCm` of its own place on a ring round the summoner
-	 * (`GadgetRingPlaceFor`). Moved in steps, as Creeping Mines moves a trap.
+	 * (`GadgetRingPlaceFor`). In every frame, by `Tick`; its step of a quarter of a second only chooses whether it sets off
+	 * (`ChooseWhetherToFollow`).
 	 *
 	 * TO ITS OWN PLACE, AND NOT STRAIGHT AT THE SUMMONER, since 2026-12-03, on the owner's report that with Walking Arsenal
 	 * and Cat's Cradle "there's never enough space inbetween the gadgets for the tripwire to actually matter". Walking
 	 * straight at the summoner and stopping at the reach, every follower ended at one point behind it, and every wire
 	 * between them had next to no length. A gadget within the reach and not walking stays where it was put, so a player
 	 * standing still keeps the gadgets where they were placed. It is still not bolted while it walks: only a move
-	 * (`MoveEveryGadgetOf`, `PullOtherGadgetsTo`) calls `BoltAfterMove`. Each step ends with it stood on the floor under
+	 * (`MoveEveryGadgetOf`, `PullOtherGadgetsTo`) calls `BoltAfterMove`. Each frame's way ends with it stood on the floor under
 	 * it (`StandGadgetOnTheFloor`), searched for from the summoner's height.
 	 *
 	 * IT KEEPS FIRING AS IT MOVES BECAUSE NOTHING ABOUT ITS FIRING CHANGES. It still `StaysWhereItIsPut`, so its brain
@@ -2278,6 +2279,7 @@ public:
 	 * casts from its own step. A gadget that cannot act does not walk. Returns whether it moved.
 	 */
 	bool WalkAfterSummoner(float Seconds);
+	void ChooseWhetherToFollow();
 
 	/** Whether this gadget is walking to its ring place: set when it is found beyond the reach, cleared on arriving. */
 	bool bWalkingToRingPlace = false;
@@ -2317,25 +2319,34 @@ public:
 	 * Stands `Gadget` on the walking surface under it (`CataclysmEffectPlacement::FloorSurfaceUnder`), searched for from
 	 * `SearchFromZ`: its capsule's bottom is put at the surface. Nothing for a minion that is not a gadget, so a trap and a
 	 * walking summon are never moved by it, and nothing where no surface is found (every test world that builds no
-	 * geometry). Called at a gadget's placing (`Spawn`), from the height it was placed at, and after every Walking Arsenal
-	 * step, from its summoner's height. Returns whether it moved it.
+	 * geometry). Called at a gadget's placing (`Spawn`), from the height it was placed at, and with `bWalking` in every
+	 * frame of Walking Arsenal's walk, from its summoner's height: then it goes on without a jump. Returns whether it moved it.
 	 *
 	 * 2026-12-03, the owner's report "My gadgets are now floating below the floor". Read from the code and not reproduced
 	 * on the owner's floor: a placing is held at the caster's height (`UCataclysmSkillTemplate::AimedPointWithin`), which
 	 * is inside ground raised above the caster's feet; and a following gadget never changed its height as it walked.
 	 */
-	static bool StandGadgetOnTheFloor(ACataclysmMinion* Gadget, float SearchFromZ);
+	static bool StandGadgetOnTheFloor(ACataclysmMinion* Gadget, float SearchFromZ, bool bWalking = false);
 
 	/** The seconds between two device steps: `ACataclysmCharacterBase` steps every device every quarter second. */
 	static constexpr float DeviceStepSeconds = 0.25f;
 
 	/**
-	 * One step of Creeping Mines for this trap, `Seconds` long: an armed trap (a War trap is always armed) with no enemy
-	 * inside its trigger radius moves toward the nearest enemy within the reach, by the speed times `Seconds`, no
-	 * further than that enemy. Moved as a skill gadget is moved, in steps (ruled CM2, a play-test point). Returns
-	 * whether it moved. Nothing for a trap whose player holds no speed.
+	 * Creeping Mines for this trap: an armed trap (a War trap is always armed) with no enemy inside its trigger radius moves
+	 * toward the nearest enemy within the reach, no further than that enemy. `ChooseWhatToCreepTo` says which, on its step
+	 * of a quarter of a second, and `CreepTowardNearestEnemy` moves it by the speed times `Seconds`, in every frame, and
+	 * returns whether it moved. Nothing for a trap whose player holds no speed, nor for a worn one.
 	 */
+	void ChooseWhatToCreepTo();
 	bool CreepTowardNearestEnemy(float Seconds);
+
+	/** What this trap creeps to until its next step: an enemy, or with none left the ground beside a depth it stands over. */
+	TWeakObjectPtr<AActor> CreepsTo;
+	TOptional<FVector> CreepsToGround;
+	float CreepCmPerSecond = 0.0f;
+
+	/** Ticks while it has somewhere to go: a minion that walks, a worn trap, a gadget that follows, a trap that creeps. */
+	void TickWhileItMoves();
 
 	/**
 	 * Scrap Mines, the War vow options' fifth slice, second half, first part, V5b1, 2026-11-25: "When one of your gadgets
@@ -3001,7 +3012,7 @@ public:
 	 */
 	void RefreshWalkSpeed();
 
-	/** `RefreshWalkSpeed`, every frame. Only a minion that walks ticks at all: `Spawn` enables it. Issue #2793. */
+	/** What moves or changes with every frame. Only a minion with somewhere to go ticks at all (`TickWhileItMoves`). Issue #2793. */
 	virtual void Tick(float DeltaSeconds) override;
 
 	/**
@@ -3478,6 +3489,9 @@ protected:
 	double WireLastLookedAtSeconds = -1.0;
 
 	bool bMinionCharging = false;
+
+	/** What it shows while it charges, from the skill that raised it (`UCataclysmSummonSkill::ShowACharge`). */
+	TArray<TWeakObjectPtr<UObject>> ChargeLooks;
 	bool bMakesPasses = false;
 	bool bMinionChargeThroughBodies = false;
 	ECataclysmMinionChargeLays MinionChargeLays = ECataclysmMinionChargeLays::TheSummonsEffects;

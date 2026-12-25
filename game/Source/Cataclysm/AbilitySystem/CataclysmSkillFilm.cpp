@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -28,14 +29,18 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "DrawDebugHelpers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "UnrealClient.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -82,7 +87,8 @@
  * `close` GOES A NINETIETH and saves every frame, so that its film runs at a third of it.
  *
  * THE GAME'S FLOOR IS STILL BLOCKS WITHOUT A LOOK, bright grey, 2026-12-22. `-CataclysmSkillFilmFloor=` and
- * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone.
+ * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone. `-CataclysmSkillFilmSun=yaw,pitch,intensity,red,green,blue`
+ * and `-CataclysmSkillFilmSky=intensity,red,green,blue` give the level's two lights other numbers (`tools/dungeon_light.py`), also for the film alone.
  * The enemies stand still and do not die unless a scene says so, and the interface is taken away. The rest is the game: its floor, its light, its
  * camera and its own use of each skill. It has no automated test: it is a camera, and its films are its check.
  */
@@ -223,8 +229,9 @@ namespace CataclysmSkillFilm
 			Happens({{1.0f, EHappens::StrikesThePlayer, 1, 0.02f}, {1.7f, EHappens::StrikesThePlayer, 2, 0.02f}});
 			Add({TEXT("worn_whole_circle"), 5.6f, FAt(0.0, 0.0), FAt(0.0, 300.0)}, AllRound, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
 				TEXT("Positive_The_Whole_Weight_strikes_a_full_circle"));
-			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -1400.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -500.0), -90.0f}, FStand{FAt(80.0, 700.0), -90.0f}},
-				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 1400.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
+			// FROM THE EDGE OF THE OPEN FLOOR and no farther: from 1400 cm the player stood outside the room and fell (the film of 2026-12-24).
+			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -800.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -100.0), -90.0f}, FStand{FAt(80.0, 600.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 2000.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
 			Add({TEXT("worn_called_back"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
 				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 1.0f}, FAct{6.2f, ESlot::Special, FAt(0.0, 230.0)}},
 				TEXT("Positive_Pulling_Buried_Fire_free_throws_the_greatsword_b"));
@@ -814,6 +821,51 @@ namespace CataclysmSkillFilm
 		}
 	}
 
+	/** The numbers after an option, or none. Another count than `Many` is said and not used. */
+	TArray<float> Numbers(const TCHAR* Option, int32 Many)
+	{
+		FString Said;
+		TArray<float> All;
+		if (FParse::Value(FCommandLine::Get(), Option, Said, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Parts;
+			Said.ParseIntoArray(Parts, TEXT(","));
+			for (const FString& Part : Parts)
+			{
+				All.Add(FCString::Atof(*Part));
+			}
+			if (All.Num() != Many)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: %s takes %d numbers and not %d"), Option, Many, All.Num());
+				All.Reset();
+			}
+		}
+		return All;
+	}
+
+	void LightAsAsked(UWorld& World)
+	{
+		if (const TArray<float> Sun = Numbers(TEXT("-CataclysmSkillFilmSun="), 6); !Sun.IsEmpty())
+		{
+			for (TActorIterator<ADirectionalLight> One(&World); One; ++One)
+			{
+				One->SetActorRotation(FRotator(Sun[1], Sun[0], 0.0f));
+				One->GetLightComponent()->SetIntensity(Sun[2]);
+				One->GetLightComponent()->SetLightColor(FLinearColor(Sun[3], Sun[4], Sun[5]));
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the sun is as asked"));
+			}
+		}
+		if (const TArray<float> Sky = Numbers(TEXT("-CataclysmSkillFilmSky="), 4); !Sky.IsEmpty())
+		{
+			for (TActorIterator<ASkyLight> One(&World); One; ++One)
+			{
+				One->GetLightComponent()->SetIntensity(Sky[0]);
+				One->GetLightComponent()->SetLightColor(FLinearColor(Sky[1], Sky[2], Sky[3]));
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the sky is as asked"));
+			}
+		}
+	}
+
 	void Quit(bool bDone, const FString& Why)
 	{
 		if (bDone)
@@ -1048,6 +1100,11 @@ namespace CataclysmSkillFilm
 			Abilities->SetNumericAttributeBase(
 				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
+			if (Take.HuskAt && !UCataclysmDetonation::RaiseHuskAt(&Player, Spot(Run, *Take.HuskAt, 90.0f), Take.Seconds + 1.0f))
+			{
+				// THE OTHER SCENES GO ON without it.
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: no husk rose for %s"), Take.Name);
+			}
 		}
 		const TCHAR* const Own = static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1");
 		Set(TEXT("Cataclysm.SkillEffects"), Own);
@@ -1392,6 +1449,13 @@ namespace CataclysmSkillFilm
 		{
 			const float Every = Take.Enemies[Index].StrikesEvery;
 			ACataclysmEnemyCharacter* const Striker = Run.Staged[Index].Get();
+			// WHERE IT STOOD IS WHAT ITS WALK IS MEASURED FROM, so one that a trap drags off does not set out again.
+			const FStand& Stood = Take.Enemies[Index];
+			if (Striker && Stood.Walks > 0.0f && Seconds >= Stood.WalksFrom
+				&& FVector::Dist2D(Striker->GetActorLocation(), Spot(Run, Stood.At, 0.0f)) < Stood.Walks)
+			{
+				Striker->AddMovementInput(FRotator(0.0f, Stood.Yaw, 0.0f).Vector(), 1.0f, /*bForce=*/true);
+			}
 			if (Every <= 0.0f || !Striker)
 			{
 				continue;
@@ -1546,6 +1610,7 @@ namespace CataclysmSkillFilm
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
 		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
 		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
+		LightAsAsked(*Floor.GetWorld());
 		FString Wanted;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
 		{

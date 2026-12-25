@@ -279,7 +279,10 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 
 		// AND, LAST ON THE LINE, WHAT CLEARING IT TAKES OFF THE CITY'S VOID STACKS, when it takes any.
 		// AND THEN WHAT A QUEST DUNGEON'S CLEAR TAKES OFF THE LAST BOSS.
-		const FString Removes = CityScreenStacksAClearRemoves(*City, *Dungeon) + CityScreenWeakensTheBoss(*Dungeon);
+		// BEFORE BOTH, A LAIR SAYS HOW STRONG ITS ABOMINATION IS, in the empire map's words.
+		const FString Abomination = UCataclysmEmpireMapLayout::AbominationPartFor(Run, DungeonId);
+		const FString Removes = (Abomination.IsEmpty() ? FString() : TEXT(", ") + Abomination)
+			+ CityScreenStacksAClearRemoves(*City, *Dungeon) + CityScreenWeakensTheBoss(*Dungeon);
 
 		// A HOLLOW SAYS WHAT ITS NEXT HIT ADDS TO ITS CITY, since 2026-12-23: each adds more than the last. Every other
 		// dungeon's line is as it was.

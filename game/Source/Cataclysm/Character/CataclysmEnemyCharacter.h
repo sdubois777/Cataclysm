@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "AbilitySystem/CataclysmAbilitySet.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmMadness.h"
 // For the flinch's direction and refusal, which are reflected fields below. Issue #745.
 #include "Character/CataclysmHitReaction.h"
@@ -858,8 +859,8 @@ public:
 	void SetPactOfTemptationDamageMultiplier(float NewMultiplier);
 
 	/**
-	 * Multiplies a lair's Cursed Abomination's attack damage: the lair's `AbominationMultiplier`, the step to the power
-	 * of the cities fallen when it appeared. Issue #51 slice B5, moved off the placed multiplier in bundle 4.
+	 * Multiplies a lair's Cursed Abomination's attack damage: `UCataclysmEmpireRun::AbominationMultiplierFor`, by the
+	 * cities fallen when the lair appeared and the Abominations killed in this run. Issue #51 slice B5, moved off the placed multiplier in bundle 4.
 	 *
 	 * A KEY OF `DamageMultipliersBySource` OF ITS OWN, AND NOT THE PLACED ONE, BECAUSE THE FLOOR'S RULES RESET THE PLACED
 	 * ONE. `GoToFloor` populates the lair's last floor, which makes the Abomination, and then applies the floor's rules,
@@ -2183,6 +2184,12 @@ public:
 	virtual bool HuntsOnlyThePlayer() const { return false; }
 
 	/**
+	 * Whether it notices whoever is within its notice distance, behind it and behind a wall too, and not only what it sees
+	 * (issue #3188): a boss, and what is a part of a boss's fight and cannot turn or walk to look. 2026-12-24.
+	 */
+	virtual bool NoticesAllRound() const { return IsBoss(); }
+
+	/**
 	 * Whether this creature is an arena boss of a Cataclysm boss dungeon, or one of the bodies such a boss splits into.
 	 * Set by `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`, which marks every arena's boss when the population
 	 * places it and again when a load puts it back, and copied to the Psyker's Mirror Split bodies. While it is set,
@@ -2230,8 +2237,8 @@ public:
 	bool bIsTheCursedAbomination = false;
 
 	/**
-	 * What the Cursed Abomination's random gear drops are multiplied by: its lair's `AbominationMultiplier`, the step
-	 * its health and damage took (L6). 1 for every other creature. Gold is not multiplied. Set with the flag, again on
+	 * What the Cursed Abomination's random gear drops are multiplied by, as its health and damage are
+	 * (`UCataclysmEmpireRun::AbominationMultiplierFor`, L6). 1 for every other creature. Gold is not multiplied. Set with the flag, again on
 	 * a load from the bound dungeon, so it is not saved. Issue #51 slice B5.
 	 */
 	float AbominationGearMore = 1.0f;
@@ -2462,6 +2469,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bAsleepForTheFloorRule = false;
 
+	/** Its rule will let it wake within moments: it still sleeps by the rules and may begin to rise. Asked again each beat. */
+	virtual void BeginsToWake() {}
+
 	/** Whether it came in a wave of a Hollow's seal. Written as it rises and by a load; the game mode counts them. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bFromAHollowsWave = false;
@@ -2523,6 +2533,9 @@ public:
 	 * "Seal Bearer". Cleared when its piece is given.
 	 */
 	bool bIsASealBearer = false;
+
+	/** Which quarter of the Infernal Seal it carries, 0 to 3; read only while it is a bearer. */
+	int32 SealQuarter = 0;
 
 	/**
 	 * Whether this creature's death pays the player loot and experience. False for a
@@ -2699,6 +2712,21 @@ public:
 	float WalkSpeedBaseCmPerSecond(float UncommandedCmPerSecond);
 
 	/**
+	 * The speed it was designed for in what it does now, in centimetres a second, before anything hastens or slows it. One speed for
+	 * most; a Hellhound prowls until it has noticed somebody.
+	 */
+	virtual float DesignedSpeedNowCmPerSecond() const { return DesignedWalkSpeedCmPerSecond; }
+
+	/**
+	 * The play rate of a clip that goes over the floor, for the size this creature has: `RateAtCommonSize` divided by the
+	 * actor's scale, and only then held between the two limits. A rarer creature is larger (`BodyScale` in
+	 * game/Data/EnemyRarities.csv, up to 2.488) and its stride grows with it, while its speed does not.
+	 *
+	 * EVERY LOOP THAT MOVES THE FEET ASKS THIS: through `JogPlayRateAtItsWalkingSpeed`, or itself when it works its rate out.
+	 */
+	float StepRateAtItsSize(float RateAtCommonSize, float MinimumPlayRate, float MaximumPlayRate) const;
+
+	/**
 	 * A jog clip's play rate for the speed this creature walks at now. Untaken, `DesignedPlayRate` unchanged. While
 	 * something commands it, `DesignedPlayRate` scaled by its walking speed over `DesignedSpeedCmPerSecond` and clamped
 	 * to `MinimumPlayRate` and `MaximumPlayRate`. Issue #2793: a Hellhound thrall walking at 5.75 metres a second must
@@ -2709,6 +2737,8 @@ public:
 	 * to the speed.
 	 *
 	 * AND WHILE A CHARGE RUNS, scaled by the charge's speed instead, clamped the same way. Issue #2809.
+	 *
+	 * IN EACH CASE AT ITS SIZE (`StepRateAtItsSize`): "unchanged" is what a Common creature plays.
 	 */
 	float JogPlayRateAtItsWalkingSpeed(float DesignedPlayRate, float DesignedSpeedCmPerSecond,
 									   float MinimumPlayRate, float MaximumPlayRate) const;
@@ -3071,6 +3101,12 @@ public:
 
 	/** Whether an ordinary attack's blow is waiting to land. */
 	bool HasPendingBasicAttack() const { return PendingBasicAttackLandsAtSeconds >= 0.0f; }
+
+	/** What the attack it is winding up shows on its body. `Tick` ends it once that attack is broken off. */
+	FCataclysmWindUpLook WindUpLook;
+
+	/** The attack whose charge it runs, for what its blows show. */
+	FName ChargeAttack;
 
 	/** Forgets the waiting blow without dealing it. PUBLIC FOR `UCataclysmCommand::Subjugate`: a creature taken in the
 	 *  middle of its swing does not strike the player it now fights for. */

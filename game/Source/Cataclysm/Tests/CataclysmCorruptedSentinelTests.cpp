@@ -731,6 +731,8 @@ bool FCataclysmSentinelWalksWhenSightBreaksTest::RunTest(const FString&)
 		return false;
 	}
 
+	// THE PLAYER HAS STRUCK IT, so it knows of one it cannot see (issue #3188).
+	ACataclysmEnemyController::NoteDamage(Sentinel, Target);
 	TestFalse(TEXT("ten metres off behind a wall, it has no clear shot"), Sentinel->HasAClearShotAt(Target));
 	TestEqual(TEXT("so it walks toward the player"), SentinelThinks(Brain), SentinelChasing);
 	TestEqual(TEXT("and begins no ability"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));

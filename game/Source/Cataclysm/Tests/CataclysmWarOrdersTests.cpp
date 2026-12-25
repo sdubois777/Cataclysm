@@ -1174,6 +1174,7 @@ bool FCataclysmWarOrdersAMemberWithItsOwnTarget::RunTest(const FString&)
 		return false;
 	}
 	Thrall->SetOwner(Player);
+	Squad.Diver->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f)); // It looks at the thrall (issue #3188).
 	AskAt(World, Squad, Player, 10.0);
 	if (!TestTrue(TEXT("set-up: the squad forms on the player"), Squad.Leader->FormationTarget.Get() == Player))
 	{
@@ -1225,6 +1226,14 @@ bool FCataclysmWarOrdersTheFormationsTargetDies::RunTest(const FString&)
 		return false;
 	}
 	Thrall->SetOwner(Player);
+	// THE SIX AT THE BACK LOOK AT THE THRALL, the leader and its Shieldbearers at the player (issue #3188).
+	for (ACataclysmWarCreatureCharacter* Member : Squad.All())
+	{
+		if (Member != Squad.Leader && !Squad.Shields.Contains(Member))
+		{
+			Member->SetActorRotation((Thrall->GetActorLocation() - Member->GetActorLocation()).GetSafeNormal2D().Rotation());
+		}
+	}
 	World->TimeSeconds = 10.0;
 	int32 ChooseThePlayer = 0;
 	int32 ChooseTheThrall = 0;

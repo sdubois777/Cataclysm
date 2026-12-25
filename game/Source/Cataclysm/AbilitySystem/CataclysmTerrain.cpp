@@ -9,6 +9,7 @@
 // For `DrawWhole`, which every mesh drawn with the marker material needs.
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -804,6 +805,7 @@ int32 ACataclysmTerrain::SetBesideTheWall(TConstArrayView<TWeakObjectPtr<AActor>
 			To = High;
 		}
 		Body->SetActorLocation(To, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		FCataclysmBodySlide::From(Body, From);
 		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Body))
 		{
 			// NOT ITS OWN MOVEMENT, as the throw was not (issue #1515).

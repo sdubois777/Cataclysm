@@ -52,7 +52,7 @@ It also told the owner this costs more than the first version: squad movement an
 simulation needs War archetypes of its own.
 
 **Sight.** The owner has ruled that ordinary enemies see in a cone (issue
-[#3188](https://github.com/sdubois777/Cataclysm/issues/3188)). It is not built.
+[#3188](https://github.com/sdubois777/Cataclysm/issues/3188)). Built on 2026-12-24.
 
 **The owner's second answers, the same day**, verbatim from the question dialog, after the coordinating session told
 the owner that two of its precedents for rarity per squad were wrong and one was unconfirmed:

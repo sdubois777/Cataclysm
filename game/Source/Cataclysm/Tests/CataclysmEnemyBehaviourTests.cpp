@@ -3252,6 +3252,8 @@ bool FCataclysmBruteTurnsBeforeThrowingTest::RunTest(const FString&)
 	// is the one that has to be aimed.
 	FScopedFighter Player(World, FVector(-5 * M, 0, 0), ECataclysmTeam::Players,
 						  /*Health=*/100000.0f, /*AttackDamage=*/0.0f);
+	// AND IT HAS BEEN STRUCK BY THEM, or it would not know that somebody stands behind it (issue #3188).
+	ACataclysmEnemyController::NoteDamage(Brute.Actor, Player.Actor);
 
 	TestTrue(TEXT("it starts pointed away from the player"),
 		ACataclysmEnemyController::DegreesOffTarget(Brute.Actor, Player.Actor)
@@ -3447,6 +3449,8 @@ bool FCataclysmChasingRestoresTravelFacingTest::RunTest(const FString&)
 	// Behind it and in throwing range, so it turns rather than throws.
 	FScopedFighter Player(World, FVector(-5 * M, 0, 0), ECataclysmTeam::Players,
 						  /*Health=*/100000.0f, /*AttackDamage=*/0.0f);
+	// Struck by them, so that it knows of somebody behind it (issue #3188).
+	ACataclysmEnemyController::NoteDamage(Brute.Actor, Player.Actor);
 	Brain->Think();
 
 	TestFalse(TEXT("aiming turns off facing where it walks"),

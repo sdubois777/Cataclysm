@@ -7,6 +7,8 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "Character/CataclysmBodyBones.h"
+#include "Character/CataclysmBodySlide.h"
 #include "AnimationRuntime.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -54,6 +56,17 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Earth.SM_Death_Earth"), TEXT("/Game/Effects/Materials/M_Death_Earth.M_Death_Earth")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Banner.SM_Death_Banner"), TEXT("/Game/Effects/Materials/M_Death_Banner.M_Death_Banner")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Soul_Flies.SM_Death_Soul_Flies"), TEXT("/Game/Effects/Materials/M_Death_Soul_Flies.M_Death_Soul_Flies")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Toll.SM_Death_Toll"), TEXT("/Game/Effects/Materials/M_Death_Toll.M_Death_Toll")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Stone.SM_Death_Stone"), TEXT("/Game/Effects/Materials/M_Death_Stone.M_Death_Stone")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Slab.SM_Death_Slab"), TEXT("/Game/Effects/Materials/M_Death_Slab.M_Death_Slab")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Slab_Broken.SM_Death_Slab_Broken"), TEXT("/Game/Effects/Materials/M_Death_Slab_Broken.M_Death_Slab_Broken")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Ridge.SM_Death_Ridge"), TEXT("/Game/Effects/Materials/M_Death_Ridge.M_Death_Ridge")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Shade.SM_Death_Shade"), TEXT("/Game/Effects/Materials/M_Death_Shade.M_Death_Shade")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Dead_Arm.SM_Death_Dead_Arm"), TEXT("/Game/Effects/Materials/M_Death_Dead_Arm.M_Death_Dead_Arm")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Dead_Hand.SM_Death_Dead_Hand"), TEXT("/Game/Effects/Materials/M_Death_Dead_Hand.M_Death_Dead_Hand")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Wraith.SM_Death_Wraith"), TEXT("/Game/Effects/Materials/M_Death_Wraith.M_Death_Wraith")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Icicles.SM_Death_Icicles"), TEXT("/Game/Effects/Materials/M_Death_Icicles.M_Death_Icicles")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Skull.SM_Death_Skull"), TEXT("/Game/Effects/Materials/M_Death_Skull.M_Death_Skull")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 
@@ -72,6 +85,9 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid_2.SM_Death_Coffin_Lid_2")},
 		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Rope.SM_Death_Rope")},
 		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Hook.SM_Death_Hook")},
+		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_2.SM_Death_Stone_2")},
+		{ECataclysmDeathSign::Stone, TEXT("/Game/Effects/Meshes/SM_Death_Stone_3.SM_Death_Stone_3")},
+		{ECataclysmDeathSign::Ridge, TEXT("/Game/Effects/Meshes/SM_Death_Ridge_Skull.SM_Death_Ridge_Skull")},
 	};
 
 	/** A time that never comes. */
@@ -325,10 +341,10 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenOnTheArmsOf(const AActor
 	USkeletalMeshComponent* Body = Enemy.GetMesh();
 	for (const bool bLeft : {true, false})
 	{
-		const FName Elbow(bLeft ? TEXT("lowerarm_l") : TEXT("lowerarm_r"));
-		const FName Hand(bLeft ? TEXT("hand_l") : TEXT("hand_r"));
+		const FName Elbow = FCataclysmBodyBones::Find(Body, bLeft ? ECataclysmBodyPart::LeftForearm : ECataclysmBodyPart::RightForearm);
+		const FName Hand = FCataclysmBodyBones::Find(Body, bLeft ? ECataclysmBodyPart::LeftHand : ECataclysmBodyPart::RightHand);
 		FCataclysmModelHold Holds;
-		if (Body && Body->GetBoneIndex(Elbow) != INDEX_NONE && Body->GetBoneIndex(Hand) != INDEX_NONE)
+		if (!Elbow.IsNone() && !Hand.IsNone())
 		{
 			Ask.Toward = Body->GetBoneLocation(Hand);
 			Ask.At = (Body->GetBoneLocation(Elbow) + Ask.Toward) * 0.5;
@@ -336,10 +352,10 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenOnTheArmsOf(const AActor
 		}
 		else
 		{
-			Ask.At = Enemy.GetActorLocation() + FVector(0.0, 0.0, High * 0.12)
+			Ask.At = FCataclysmBodySlide::SeenAt(Enemy) + FVector(0.0, 0.0, High * 0.12)
 				+ Enemy.GetActorRightVector() * Enemy.GetSimpleCollisionRadius() * (bLeft ? -0.9 : 0.9);
 			Ask.Toward = Ask.At + Enemy.GetActorForwardVector();
-			Holds = {Enemy.GetRootComponent()};
+			Holds = {FCataclysmBodySlide::HangsOn(Enemy)};
 		}
 		// IT LETS GO OF THE ARM as it ends, and falls where it hung.
 		Holds.bStaysWhereItEnds = true;
@@ -362,16 +378,24 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenRound(const AActor& User
 	const double Half = FMath::Max(40.0, static_cast<double>(Wearer.GetSimpleCollisionHalfHeight()));
 	const double Round = FMath::Max(15.0, static_cast<double>(Wearer.GetSimpleCollisionRadius())) * 0.62;
 	USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
-	/** One wrap: the bone it moves with, how high over the middle it hangs, how far from it, how long it is, and how many hang round it. */
+	const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(Wearer);
+	/**
+	 * One wrap: the part it moves with, how far from the hips to the shoulders it hangs, how far from the middle, how long it is, and how many hang round it.
+	 * On a level body how far over its line, as a share of the trunk. WITHOUT SHOULDERS AND HIPS how high over the middle.
+	 */
 	struct FWrap
 	{
-		FName Bone;
-		double Up;
+		ECataclysmBodyPart Part;
+		double Share;
 		double Out;
 		float Long;
 		int32 Many;
+		double Back;
+		double Up;
 	};
-	const FWrap Wraps[] = {{FName(TEXT("spine_03")), 0.52, 1.0, 0.42f, 4}, {FName(TEXT("spine_01")), 0.16, 0.95, 0.40f, 4}, {FName(TEXT("pelvis")), -0.06, 1.05, 0.62f, 5}};
+	constexpr FWrap Wraps[] = {{ECataclysmBodyPart::Chest, 0.87, 1.0, 0.42f, 4, 0.38, 0.52},
+							   {ECataclysmBodyPart::Waist, 0.21, 0.95, 0.40f, 4, 0.30, 0.16},
+							   {ECataclysmBodyPart::Hips, -0.17, 1.05, 0.62f, 5, 0.24, -0.06}};
 	for (int32 Which = 0; Which < UE_ARRAY_COUNT(Wraps); ++Which)
 	{
 		const FWrap& Wrap = Wraps[Which];
@@ -379,19 +403,34 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenRound(const AActor& User
 		for (int32 Index = 0; Index < Wrap.Many; ++Index)
 		{
 			// NONE STRAIGHT OVER ANOTHER.
-			const FVector Out = Wearer.GetActorForwardVector().RotateAngleAxis((Index + 0.37 * Which) * 360.0 / Wrap.Many, FVector::UpVector);
+			const double Degrees = (Index + 0.37 * Which) * 360.0 / Wrap.Many;
+			// ROUND THE LINE ITS TRUNK LIES ALONG: round an upright one an Imp's hung in the air over its head, and a Hellhound's beside it.
+			const FVector Along = Trunk ? Trunk->Along : FVector::UpVector;
+			const FVector Out = (Trunk ? Trunk->Front : Wearer.GetActorForwardVector()).RotateAngleAxis(Degrees, Along);
+			FVector At = Out * Round * Wrap.Out;
+			if (Trunk && Trunk->bLevel)
+			{
+				// NONE UNDER ITS BELLY, where there is no room for a strip over the floor and nobody sees it.
+				if (Out.Z < -0.35)
+				{
+					continue;
+				}
+				const double Over = (Out | Trunk->Front) * Wrap.Back * Trunk->LongCm;
+				const FVector Beside = Out - Trunk->Front * (Out | Trunk->Front);
+				At = Trunk->Front * Over + Beside * FMath::Max(1.3 * Trunk->HalfWideCm, FCataclysmBodyTrunk::SideOfTheLine * Trunk->LongCm);
+			}
 			FCataclysmDeathSignAsk& Ask = Asks.AddDefaulted_GetRef();
 			Ask.Sign = ECataclysmDeathSign::Linen;
-			Ask.At = Wearer.GetActorLocation() + Out * Round * Wrap.Out + FVector(0.0, 0.0, Half * Wrap.Up);
+			Ask.At = At + (Trunk ? FMath::Lerp(Trunk->Hips, Trunk->Shoulders, Wrap.Share) : FCataclysmBodySlide::SeenAt(Wearer) + FVector(0.0, 0.0, Half * Wrap.Up));
 			// ROUND THE BODY, so that the strips of one wrap hang side by side.
-			Ask.Toward = Ask.At + FVector::CrossProduct(FVector::UpVector, Out);
+			Ask.Toward = Ask.At + FVector::CrossProduct(Along, Out);
 			Ask.LengthCm = static_cast<float>(Half) * Wrap.Long;
 			Ask.SizeCm = static_cast<float>(Half) / 6.5f;
 			Ask.LateSeconds = 0.05f * Index;
 		}
 		FCataclysmModelHold Holds;
-		Holds.On = Mesh && Mesh->GetBoneIndex(Wrap.Bone) != INDEX_NONE ? Mesh : Wearer.GetRootComponent();
-		Holds.Bone = Holds.On == Mesh ? Wrap.Bone : NAME_None;
+		Holds.Bone = FCataclysmBodyBones::Find(Mesh, Wrap.Part);
+		Holds.On = Holds.Bone.IsNone() ? FCataclysmBodySlide::HangsOn(Wearer) : Mesh;
 		Holds.bStaysWhereItEnds = true;
 		if (ACataclysmModelLook* One = Show(User, Asks, Holds))
 		{
@@ -501,16 +540,16 @@ ACataclysmModelLook* FCataclysmDeathSigns::HandsAtTheAnkles(const AActor& User, 
 	constexpr float SecondLateSeconds = 0.07f;
 	const UCapsuleComponent* Capsule = Enemy.GetCapsuleComponent();
 	const USkeletalMeshComponent* Body = Enemy.GetMesh();
-	const FVector Floor = Enemy.GetActorLocation() - FVector(0.0, 0.0, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f);
+	const FVector Floor = FCataclysmBodySlide::SeenAt(Enemy) - FVector(0.0, 0.0, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f);
 	const FVector Along = Lies.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
 	TArray<FCataclysmModelPiece> Pieces;
 	for (int32 Which = 0; Which < 2; ++Which)
 	{
 		// AT ITS OWN FEET, and at the sides of a body that has none of that name.
-		const FName Foot(Which == 0 ? TEXT("foot_l") : TEXT("foot_r"));
+		const FName Foot = FCataclysmBodyBones::Find(Body, Which == 0 ? ECataclysmBodyPart::LeftFoot : ECataclysmBodyPart::RightFoot);
 		const FVector Side = Enemy.GetActorRightVector() * (Which == 0 ? -0.4 : 0.4) * (Capsule ? Capsule->GetScaledCapsuleRadius() : 35.0f);
-		FVector At = Body && Body->GetBoneIndex(Foot) != INDEX_NONE ? Body->GetBoneLocation(Foot) : Floor + Side;
+		FVector At = Foot.IsNone() ? Floor + Side : Body->GetBoneLocation(Foot);
 		At.Z = Floor.Z + AnkleCm;
 		FCataclysmModelPiece& Arm = Pieces.AddDefaulted_GetRef();
 		Arm.Model = Its.Model;
@@ -522,7 +561,7 @@ ACataclysmModelLook* FCataclysmDeathSigns::HandsAtTheAnkles(const AActor& User, 
 		Arm.Bend = KindHolds;
 	}
 	FCataclysmModelHold Holds;
-	Holds.On = Enemy.GetRootComponent();
+	Holds.On = FCataclysmBodySlide::HangsOn(Enemy);
 	return ACataclysmModelLook::Show(User, Pieces, Holds);
 }
 

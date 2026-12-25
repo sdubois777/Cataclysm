@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmFloorWay.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmHollowSeals.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
@@ -2815,6 +2816,9 @@ public:
 	 * right now, which is false on a floor without the row and on the last floor.
 	 */
 	int32 BloodGatesSlainCount() const { return BloodGatesSlain; }
+
+	/** How many deaths this floor's Blood Altar was fed, for tests. */
+	int32 BloodAltarDeathsNow() const { return BloodAltarDeaths; }
 	int32 BloodGatesPlacedCount() const;
 	bool BloodGatesSealTheStairs() const;
 
@@ -3130,6 +3134,29 @@ public:
 	int32 InfernalSealPiecesHeld() const { return InfernalSealPieces; }
 	int32 InfernalSealPiecesNeeded() const;
 	bool InfernalSealsSealTheStairs() const;
+
+	/**
+	 * WHAT IS SEEN OF THE THREE RULES THAT COUNT DEATHS, where their models are in the game: the Blood Altar beside the stairs,
+	 * whose basin fills; the wings of the Blood Gates on the stairs, whose groove fills and which swing open; the Infernal Seal
+	 * on the stairs, whose quarters its bearers carry on their backs. The coordinating session, 2026-12-24.
+	 *
+	 * IT READS THE RULES' OWN COUNTS AND CHANGES NONE. Asked on every beat; and `bAtOnce` when a floor is entered or loaded, so
+	 * that what stands there is as far as the count at once. WITHOUT A MODEL NOTHING IS PLACED and the rule looks as before.
+	 *
+	 * WHILE SOMETHING LIES ON THE STAIRS THEIR BLOCKS ARE DOWN (`ACataclysmDungeonStairs::LieUnder`). With both rules on a floor
+	 * the seal lies on the wings, and the blocks come up when both are open.
+	 */
+	void ShowWhatTheRulesCount(bool bAtOnce = false);
+
+	/** The model of one of those three on this floor, or null. */
+	class ACataclysmRuleModel* RuleModelNow(FName Rule) const;
+	/** The open wings that have ground to lie on, with nothing solid there: the signs of `Gates`' row. */
+	uint32 WingsWithGround(const class ACataclysmRuleModel& Gates) const;
+
+	/** How high the stairs are to walk on under the wings, under the seal, and under both. */
+	static constexpr float GatesLidCm = 19.0f;
+	static constexpr float SealLidCm = 24.0f;
+	static constexpr float BothLidCm = 45.0f;
 
 	/**
 	 * EVERY ROW SEALING THE STAIRS NOW, by its key; empty when they are open. `HandleStairsTaken` refuses while any
@@ -4569,6 +4596,16 @@ public:
 	class ACataclysmSupplyWagon* SupplyWagonNow() const;
 
 	/**
+	 * Supply Lines: which of a floor's `Ways` ways its wagon takes, each with the same chance, by the floor's seed: a load
+	 * finds the same one and the save needs no field for it.
+	 */
+	static int32 SupplyWagonWayIndex(int32 FloorSeed, int32 Ways);
+	static constexpr int32 SupplyWagonWaySalt = 0x77617933;
+
+	/** Whether that is the shortest way of this floor, the middle one or the longest. */
+	ECataclysmWayLength SupplyWagonWayNow() const { return SupplyWagonWay; }
+
+	/**
 	 * Whether this floor's things are being placed and Funereal Procession or Supply Lines will plan its way round them: a
 	 * thing then leaves the wide ways as they are (`FCataclysmFloorWay::StaysWide`).
 	 */
@@ -5018,7 +5055,7 @@ private:
 
 	/**
 	 * Makes `Boss`, the Gatekeeper on a lair's last wave, its Cursed Abomination: the flag, its gear's step, and, when
-	 * `bScale`, its health and damage times the lair's `AbominationMultiplier` -- through its starting health and its
+	 * `bScale`, its health and damage times `UCataclysmEmpireRun::AbominationMultiplierFor` -- through its starting health and its
 	 * placed damage multiplier, which a save keeps, as an Abyssal Rift's hunter is made stronger. A load passes false,
 	 * since the record already carries both. Issue #51 slice B5.
 	 */
@@ -7373,6 +7410,15 @@ private:
 	TArray<bool> InfernalSealBearerGave;
 	int32 InfernalSealPieces = 0;
 
+	/** The models of the rules that count, by their rule. See `ShowWhatTheRulesCount`. */
+	TMap<FName, TWeakObjectPtr<class ACataclysmRuleModel>> RuleModels;
+
+	/** Which way the wings of the Blood Gates are hinged: not on the side the player comes from. In degrees. */
+	float YawOfWhatLiesOnTheStairs() const;
+	void ShowTheBloodAltar(bool bAtOnce);
+	void ShowWhatLiesOnTheStairs(bool bAtOnce);
+	void ShowTheSealsQuartersOnTheirBearers();
+
 	/**
 	 * Sanctioned Passage: this floor's gate; whether its channel has begun and the seconds channelled; each creature the
 	 * channel called, with the sight it had; and what the panel last showed. Issues #1820 and #41.
@@ -7854,6 +7900,9 @@ private:
 	bool bSupplyWagonLossTold = false;
 	FTimerHandle SupplyWagonLossTimer;
 	int32 SupplyWagonPanelKey = -1;
+
+	/** Supply Lines: which of this floor's ways the wagon takes. */
+	ECataclysmWayLength SupplyWagonWay = ECataclysmWayLength::Shortest;
 
 	/**
 	 * Blood Debt: the kills paid in this dungeon, and the blessings and curse last written on the player. Issues
@@ -8497,6 +8546,14 @@ private:
 	 * in finishes with the figure it began with.
 	 */
 	float ArrivingSightRadiusMultiplier = 1.0f;
+
+	/** Whether `PopulateFloor` is putting down the floor's own creatures, which face the entrance. One that arrives while
+	 *  the floor is played faces the player instead (`SpawnPlacedCreature`). */
+	bool bFillingTheFloor = false;
+
+	/** The way to the nearest player within `WithinCm` of `From`, level, or `Otherwise` with none there. For a creature that
+	 *  is raised or sent during a fight, which would otherwise not see the player: issue #3188. */
+	FRotator FacingAPlayerWithin(const FVector& From, float WithinCm, const FRotator& Otherwise) const;
 
 	/**
 	 * Puts up to `WaveCreaturesPerFrame` more of the arriving wave on the floor,

@@ -727,6 +727,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float OneShotEndsAtSeconds = 0.0f;
 
+	/** From when on that clip hides the loop under it: once it has blended in. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	float OneShotCoversAtSeconds = 0.0f;
+
 	/** Whether the clip playing is an attack's whose rest ends once the creature walks after the blow: a wind-up's, and the
 	 *  Warlord's later swings. False for every other clip: a phase change, a call, a hit reaction, the Psyker's Dive. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -782,6 +786,18 @@ public:
 
 protected:
 	// PROTECTED RATHER THAN PRIVATE SINCE ISSUE #3037, SLICE S4, so the Psyker plays its clips the same way.
+
+	/**
+	 * The loop it plays standing or walking and at what rate, given those every creature of this class plays. True when the
+	 * rate follows what the creature does, so it is set again while the loop runs. The Watcher alone chooses its own.
+	 */
+	virtual bool ChooseItsLoop(bool bWalking, class UAnimSequence*& Loop, float& Rate) const { return false; }
+
+	/**
+	 * Whether its loop is chosen under a clip that hides it too, so that the clip ends in what follows it and not in what went
+	 * before. The Watcher's alone: it gets up out of its sleep, and would lie down again for the last moment of getting up.
+	 */
+	virtual bool ChangesItsLoopUnderAClip() const { return false; }
 
 	/** Plays one clip once and records it. Returns how long it will take.
 	 *

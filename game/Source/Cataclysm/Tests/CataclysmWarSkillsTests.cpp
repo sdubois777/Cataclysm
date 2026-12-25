@@ -1058,9 +1058,10 @@ bool FCataclysmWarSkillsCavalryChargeTest::RunTest(const FString&)
 	const FVector Landed = Rider.Actor->GetActorLocation();
 	TestTrue(FString::Printf(TEXT("it charged about 8 m (to x %.0f)"), Landed.X), Landed.X > 7.5f * WarSkillsMetre);
 	const FVector CarriedTo = Impaled.Actor->GetActorLocation();
-	TestTrue(FString::Printf(TEXT("the impaled enemy was carried to within a metre of where it stopped (%.0f cm)"),
-							 FVector::Dist2D(CarriedTo, Landed)),
-			 FVector::Dist2D(CarriedTo, Landed) < WarSkillsMetre);
+	// AHEAD, at the spear's point, since the ruling of 2026-12-24. Until then it lay at the runner's feet, on the side it came from.
+	TestTrue(FString::Printf(TEXT("the impaled enemy was laid ahead of where it stopped, inside the blow's 1.5 m (%.0f cm)"),
+							 CarriedTo.X - Landed.X),
+			 CarriedTo.X > Landed.X && FVector::Dist2D(CarriedTo, Landed) < 1.5f * WarSkillsMetre);
 	TestEqual(TEXT("control: the enemy beside it, past the cap of one, stayed where it stood"),
 			  Beside.Actor->GetActorLocation(), BesideWas, 1.0f);
 	TestEqual(TEXT("the set-off is centred on the slammed enemy"), Charge->TrapSetOffCentre, CarriedTo, 1.0f);

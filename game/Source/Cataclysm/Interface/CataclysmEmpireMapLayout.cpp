@@ -268,15 +268,13 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	}
 
 	// AN ABOMINATION LAIR IS NAMED AS ONE, WITH HOW STRONG ITS ABOMINATION IS, since issue #51 slice B5: "Abomination
-	// lair of 12 floors, walk 12 days, 9 days left, its Abomination 1.45 times as strong". Its sub-type is not named:
-	// every lair is a Horde. Nought cities fallen, or a step of one, says "of its base strength".
+	// lair of 12 floors, walk 12 days, 9 days left, its Abomination 1.61 times as strong (3 cities lost, 2 Abominations
+	// killed)". Its sub-type is not named: every lair is a Horde.
 	if (Dungeon->IsALair())
 	{
-		const float Stronger = Dungeon->AbominationMultiplier();
-		return FString::Printf(TEXT("Abomination lair of %d floors, %s, %.0f days left, its Abomination %s"),
+		return FString::Printf(TEXT("Abomination lair of %d floors, %s, %.0f days left, %s"),
 							   Dungeon->Floors, *Walk, Run->Clock->DaysUntilResolveFor(DungeonId),
-							   Stronger > 1.0f ? *FString::Printf(TEXT("%.2f times as strong"), Stronger)
-											   : TEXT("of its base strength"));
+							   *AbominationPartFor(Run, DungeonId));
 	}
 
 	// THE SUB-TYPE FOR EVERY DUNGEON, AND THE KIND AFTER IT FOR A QUEST DUNGEON ONLY. Issue #2800, ruled 2026-11-21.
@@ -303,6 +301,31 @@ FString UCataclysmEmpireMapLayout::WalkDaysShown(float Days)
 	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`); this rounds the same way, so no caller can put a fraction on screen.
 	const int64 Whole = FMath::RoundToInt64(static_cast<double>(UCataclysmDayClock::WholeDays(Days)));
 	return FString::Printf(TEXT("walk %lld day%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
+}
+
+FString UCataclysmEmpireMapLayout::AbominationPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)
+{
+	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
+	if (Dungeon == nullptr || !Dungeon->IsALair())
+	{
+		return FString();
+	}
+	const float Stronger = Run->AbominationMultiplierFor(DungeonId);
+	if (Stronger <= 1.0f)
+	{
+		return TEXT("its Abomination of its base strength");
+	}
+	TArray<FString> Because;
+	if (const int32 Lost = Dungeon->CitiesFallenBefore; Lost > 0)
+	{
+		Because.Add(FString::Printf(TEXT("%d %s lost"), Lost, Lost == 1 ? TEXT("city") : TEXT("cities")));
+	}
+	if (const int32 Killed = Run->AbominationsKilled(); Killed > 0)
+	{
+		Because.Add(FString::Printf(TEXT("%d %s killed"), Killed, Killed == 1 ? TEXT("Abomination") : TEXT("Abominations")));
+	}
+	return FString::Printf(TEXT("its Abomination %.2f times as strong (%s)"), Stronger,
+						   *FString::Join(Because, TEXT(", ")));
 }
 
 FString UCataclysmEmpireMapLayout::WalkPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)

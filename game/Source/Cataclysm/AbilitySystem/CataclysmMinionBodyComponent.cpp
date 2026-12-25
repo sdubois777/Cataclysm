@@ -41,6 +41,7 @@ namespace CataclysmMinionBodyComponentFile
 }
 
 const FName UCataclysmMinionBodyComponent::WornOnBone(TEXT("pelvis"));
+const FName UCataclysmMinionBodyComponent::FlinchesFromBone(TEXT("spine_01"));
 
 UCataclysmMinionBodyComponent::UCataclysmMinionBodyComponent()
 {
@@ -120,6 +121,24 @@ void UCataclysmMinionBodyComponent::Strikes(const ACataclysmMinion& Minion, cons
 	{
 		Shown->StrikeWithParts(Target);
 	}
+}
+
+bool UCataclysmMinionBodyComponent::Flinches(const ACataclysmMinion& Minion)
+{
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (!Shown || !Shown->Body || !Shown->Skeletal || Shown->bEnded || Shown->Now() - Shown->FlinchedAt < FlinchesEverySeconds
+		|| UCataclysmSkillEffects::IsDead(&Minion) || UCataclysmSkillEffects::CannotAct(&Minion)
+		// IT RISES OR IT STRIKES: both are the only one-shots a minion plays.
+		|| UCataclysmCreatureAnimInstance::PlaysAOneShot(Shown->Skeletal))
+	{
+		return false;
+	}
+	if (UCataclysmCreatureAnimInstance::JoltOver(Shown->Skeletal, Shown->Clip(Shown->Body->Clips.Flinches), FlinchesFromBone) <= 0.0f)
+	{
+		return false;
+	}
+	Shown->FlinchedAt = Shown->Now();
+	return true;
 }
 
 void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt)
@@ -665,6 +684,7 @@ void UCataclysmMinionBodyComponent::StrikeWithAClip(const AActor* Target)
 	HowItSwings(*Swing, Target, Rate, Strike);
 	if (FMath::Abs(Time - ClipStrikesAt) > CataclysmMinionBodyComponentFile::MeetsTheBlowWithinSeconds)
 	{
+		UCataclysmCreatureAnimInstance::StopJolt(Skeletal);
 		// NOBODY KNEW OF THIS BLOW BEFORE IT LANDED: the first one, or one its commander's skill called for.
 		UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Swing, Rate, FirstStrikeBlendSeconds,
 													UCataclysmCreatureAnimInstance::DefaultBlendSeconds, Strike,
@@ -696,6 +716,7 @@ void UCataclysmMinionBodyComponent::BeginTheNextStrike(TWeakObjectPtr<const AAct
 	float Rate = 1.0f;
 	float Strike = 0.0f;
 	HowItSwings(*Swing, Enemy, Rate, Strike);
+	UCataclysmCreatureAnimInstance::StopJolt(Skeletal);
 	if (UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Swing, Rate) > 0.0f)
 	{
 		ClipStrikesAt = Now() + Strike / Rate;

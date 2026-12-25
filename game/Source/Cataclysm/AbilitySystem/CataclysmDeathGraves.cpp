@@ -4,6 +4,8 @@
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "Character/CataclysmBodyBones.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -19,8 +21,6 @@ const FName FCataclysmDeathGraves::Mown(TEXT("Mown"));
 namespace CataclysmDeathGravesFile
 {
 	using ESign = ECataclysmDeathSign;
-
-	const FName Neck(TEXT("neck_01"));
 
 	FCataclysmModelPiece PieceOf(ESign Sign, float Seconds, int32 Which = 0)
 	{
@@ -90,17 +90,30 @@ ACataclysmModelLook* FCataclysmDeathGraves::StringRound(const AActor& User, cons
 	const double High = FMath::Max(80.0, 2.0 * static_cast<double>(Wearer.GetSimpleCollisionHalfHeight()));
 	const ACharacter* Character = Cast<ACharacter>(&Wearer);
 	USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
-	const bool bNeck = Body && Body->GetBoneIndex(Neck) != INDEX_NONE;
+	const FName Neck = FCataclysmBodyBones::Find(Body, ECataclysmBodyPart::Neck);
+	const bool bNeck = !Neck.IsNone();
 	FCataclysmModelPiece Bones = PieceOf(ESign::String, Seconds);
 	// A BODY WITHOUT A NECK wears it as high as a man's shoulders are.
-	const FVector At = bNeck ? Body->GetBoneLocation(Neck) : Wearer.GetActorLocation() + FVector(0.0, 0.0, High * 0.28);
+	const FVector At = bNeck ? Body->GetBoneLocation(Neck) : FCataclysmBodySlide::SeenAt(Wearer) + FVector(0.0, 0.0, High * 0.28);
 	const FVector Ahead = PulledTo ? LevelWay(At, *PulledTo) : Wearer.GetActorForwardVector().GetSafeNormal2D();
 	Bones.Stands = FTransform(Ahead.ToOrientationQuat(), At);
 	Bones.LengthCm = static_cast<float>(FMath::Clamp(High * (bNeck ? 0.27 : 0.38), 26.0, 220.0));
 	Bones.SizeCm = static_cast<float>(FMath::Clamp(High / 1.8, 55.0, 260.0));
 	Bones.Bend = PulledTo ? 1.0f : 0.0f;
+	const FName Head = FCataclysmBodyBones::Find(Body, ECataclysmBodyPart::Head);
+	if (const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(Wearer); Trunk && Trunk->bLevel && bNeck && !Head.IsNone())
+	{
+		// AS A COLLAR on one that goes on four legs, round a neck that runs ahead: it drops over the head from there. A level ring lay beside that neck in the
+		// air. ITS BODY IS LOWER than the shape it collides with, so it is as large as the trunk says.
+		const double AsHigh = FMath::Min(High, 1.75 * Trunk->LongCm);
+		const FVector Way = (Body->GetBoneLocation(Head) - At).GetSafeNormal(UE_SMALL_NUMBER, Trunk->Along);
+		Bones.Stands = FTransform(FRotationMatrix::MakeFromZX(Way, PulledTo ? Ahead : FVector::DownVector).ToQuat(),
+								  FMath::Lerp(At, Body->GetBoneLocation(Head), 0.35));
+		Bones.LengthCm = static_cast<float>(FMath::Clamp(AsHigh * 0.27, 26.0, 220.0));
+		Bones.SizeCm = static_cast<float>(FMath::Clamp(AsHigh / 1.8, 55.0, 260.0));
+	}
 	FCataclysmModelHold Holds;
-	Holds.On = bNeck ? static_cast<USceneComponent*>(Body) : Wearer.GetRootComponent();
+	Holds.On = bNeck ? static_cast<USceneComponent*>(Body) : FCataclysmBodySlide::HangsOn(Wearer);
 	Holds.Bone = bNeck ? Neck : NAME_None;
 	Holds.bStaysWhereItEnds = true;
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Bones, 1), Holds);
@@ -229,7 +242,8 @@ ACataclysmModelLook* FCataclysmDeathGraves::CoffinsRound(const AActor& User, con
 ACataclysmModelLook* FCataclysmDeathGraves::BellOn(const AActor& User, USkeletalMeshComponent& Body, float Seconds)
 {
 	using namespace CataclysmDeathGravesFile;
-	if (Body.GetBoneIndex(Neck) == INDEX_NONE)
+	const FName Neck = FCataclysmBodyBones::Find(&Body, ECataclysmBodyPart::Neck);
+	if (Neck.IsNone())
 	{
 		return nullptr;
 	}
@@ -259,6 +273,34 @@ ACataclysmModelLook* FCataclysmDeathGraves::Earth(const AActor& User, const FVec
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Torn, 1), Holds);
 }
 
+ACataclysmModelLook* FCataclysmDeathGraves::DeadEarth(const AActor& User, const FVector& At, float WideCm, float Seconds)
+{
+	using namespace CataclysmDeathGravesFile;
+	/** The kind of ground its material draws (`EARTH_SKIN` in `tools/generate_death_signs.py`). */
+	constexpr float HasALightInItsCracks = 4.0f;
+	FCataclysmModelPiece Dead = PieceOf(ESign::Earth, Seconds);
+	Dead.Stands = FTransform(At);
+	Dead.OverTheFloorCm = 0.0f;
+	Dead.LengthCm = Dead.SizeCm = WideCm;
+	Dead.Bend = HasALightInItsCracks;
+	return ACataclysmModelLook::Show(User, MakeArrayView(&Dead, 1));
+}
+
+ACataclysmModelLook* FCataclysmDeathGraves::BrokenRim(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, float WideCm, float Seconds,
+													  const FCataclysmModelHold& Holds)
+{
+	using namespace CataclysmDeathGravesFile;
+	/** The kind of ground its material draws (`EARTH_SKIN` in `tools/generate_death_signs.py`). */
+	constexpr float IsTheRimAlone = 5.0f;
+	FCataclysmModelPiece Rim = PieceOf(ESign::Earth, Seconds);
+	Rim.Stands = FTransform(LevelWay(At, Toward).ToOrientationQuat(), At);
+	Rim.OverTheFloorCm = 0.0f;
+	Rim.LengthCm = LongCm;
+	Rim.SizeCm = WideCm;
+	Rim.Bend = IsTheRimAlone;
+	return ACataclysmModelLook::Show(User, MakeArrayView(&Rim, 1), Holds);
+}
+
 ACataclysmModelLook* FCataclysmDeathGraves::Heap(const AActor& User, const FVector& At, float WideCm, float Seconds, const FCataclysmModelHold& Holds)
 {
 	using namespace CataclysmDeathGravesFile;
@@ -279,7 +321,7 @@ ACataclysmModelLook* FCataclysmDeathGraves::BannerOn(const AActor& User, const A
 	const double Behind = FMath::Max(14.0, static_cast<double>(Carrier.GetSimpleCollisionRadius())) * 0.75;
 	const FVector Ahead = Carrier.GetActorForwardVector().GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, Ahead);
-	const FVector Back = Carrier.GetActorLocation() - Ahead * Behind;
+	const FVector Back = FCataclysmBodySlide::SeenAt(Carrier) - Ahead * Behind;
 	/** From the hips to well over the head, so that it is seen over a crowd. */
 	const double TopCm = High * 0.98;
 	const double LowestCm = -High * 0.12;
@@ -313,7 +355,7 @@ ACataclysmModelLook* FCataclysmDeathGraves::BannerOn(const AActor& User, const A
 	Cloth.SizeCm = static_cast<float>(High * 0.12);
 	FCataclysmModelHold Holds;
 	// UPRIGHT, so on the body as a whole and not on a bone.
-	Holds.On = Carrier.GetRootComponent();
+	Holds.On = FCataclysmBodySlide::HangsOn(Carrier);
 	Holds.bStaysWhereItEnds = true;
 	return ACataclysmModelLook::Show(User, Pieces, Holds);
 }

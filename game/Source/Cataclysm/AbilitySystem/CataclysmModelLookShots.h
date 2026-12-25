@@ -78,6 +78,11 @@ namespace CataclysmModelLookShots
 		const TCHAR* OnOneBodyIs = TEXT("");
 		/** Which creature stands at each place of `EnemiesAt`, for looks that must be seen on a dark body too. Without it all three are Imps. */
 		UClass* (*WhoStandsAt)(int32 Which) = nullptr;
+		/**
+		 * TO JUDGE THE LOOKS THEMSELVES (the coordinator, 2026-12-23): one floor instead of five, the dungeon's own stone in the light chosen for the
+		 * dungeons that day, dark grey bodies, and no warning on the floor.
+		 */
+		bool bInTheDungeonsLight = false;
 	};
 
 	/** Adds a list as the program starts: one `const FAdds` in the list's own file. */

@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCurveBend.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
@@ -166,6 +167,16 @@ protected:
 			HeldTime = 0.0f;
 			HeldShare = 0.0f;
 		}
+		Jolt = Instance->JoltClip;
+		bJoltStops = Instance->bJoltStops;
+		if (Instance->JoltRequests != JoltRequestsSeen)
+		{
+			JoltRequestsSeen = Instance->JoltRequests;
+			JoltFromBone = Instance->JoltFromBone;
+			JoltTime = 0.0f;
+			JoltShare = 1.0f;
+			JoltBonesOf = INDEX_NONE;
+		}
 		bHeld = Instance->bHeld;
 		HeldBlendSeconds = Instance->HeldBlendSeconds;
 		bBonesLeaveTheirPlaces = Instance->bBonesLeaveTheirPlaces;
@@ -185,6 +196,10 @@ protected:
 		{
 			Tentacles.Watch(InAnimInstance->GetSkelMeshComponent()->GetComponentTransform(), DeltaSeconds);
 		}
+		if ((Instance->bBendsIntoCurves || Bend.IsSeen()) && InAnimInstance->GetSkelMeshComponent())
+		{
+			Bend.Watch(InAnimInstance->GetSkelMeshComponent()->GetComponentRotation().Yaw, DeltaSeconds, Instance->bBendsIntoCurves);
+		}
 	}
 
 	virtual void UpdateAnimationNode(const FAnimationUpdateContext& InContext) override
@@ -203,6 +218,14 @@ protected:
 		if (bTentaclesTrail)
 		{
 			Tentacles.Step(InContext.GetDeltaTime());
+		}
+
+		if (Jolt && JoltShare > 0.0f)
+		{
+			const float Step = InContext.GetDeltaTime();
+			JoltTime += Step;
+			JoltShare = JoltTime >= Jolt->GetPlayLength() ? 0.0f
+				: bJoltStops ? FMath::Max(0.0f, JoltShare - Step / UCataclysmCreatureAnimInstance::JoltStopsInSeconds) : JoltShare;
 		}
 
 		// THE CLIP HELD OVER ALL, on a clock of its own. It carries no notifies, so it needs no tick record.
@@ -230,9 +253,14 @@ protected:
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
 		MixWhatPlays(Output);
+		LayJoltOver(Output);
 		if (bTentaclesTrail)
 		{
 			Tentacles.Turn(Output.Pose);
+		}
+		if (Bend.IsSeen())
+		{
+			BendIntoTheCurve(Output.Pose);
 		}
 		if (bHandKeepsItsWeapon)
 		{
@@ -285,6 +313,41 @@ protected:
 	}
 
 private:
+	/** Turns the bones of `FCataclysmCurveBend` to the side it runs to, and leans all of it over the floor. */
+	void BendIntoTheCurve(FCompactPose& Pose)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		if (BendBonesOf != Bones.GetSerialNumber())
+		{
+			BendBonesOf = Bones.GetSerialNumber();
+			for (int32 Part = 0; Part < FCataclysmCurveBend::Count; ++Part)
+			{
+				const int32 Index = Bones.GetPoseBoneIndexForBoneName(FName(FCataclysmCurveBend::Parts[Part].Bone));
+				BendBones[Part] = Index == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE)
+													  : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+			}
+		}
+		for (int32 Part = 0; Part < FCataclysmCurveBend::Count; ++Part)
+		{
+			const FCompactPoseBoneIndex Bone = BendBones[Part];
+			if (Bone == INDEX_NONE)
+			{
+				continue;
+			}
+			FQuat Above = FQuat::Identity;
+			for (FCompactPoseBoneIndex Over = Pose.GetParentBoneIndex(Bone); Over != INDEX_NONE; Over = Pose.GetParentBoneIndex(Over))
+			{
+				Above = Pose[Over].GetRotation() * Above;
+			}
+			// ROUND WHAT STANDS UPRIGHT IN THE MESH, whose front is +Y: above nought is to its right, as the game's yaw.
+			const FQuat More(FVector::ZAxisVector, FMath::DegreesToRadians(Bend.Degrees(Part)));
+			Pose[Bone].SetRotation((Above.Inverse() * More * Above * Pose[Bone].GetRotation()).GetNormalized());
+		}
+		// THE LEAN IS ROUND THE LINE ALONG THE FLOOR UNDER IT, so the paws stay down. Its right is the mesh's -X.
+		const FCompactPoseBoneIndex Root(0);
+		Pose[Root] = Pose[Root] * FTransform(FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-Bend.LeanDegrees())));
+	}
+
 	/** Blends the held clip over what the loop and the slot made. */
 	void LayHeldOver(FPoseContext& Output) const
 	{
@@ -300,6 +363,47 @@ private:
 		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 		{
 			Output.Pose[Bone].BlendWith(Over.Pose[Bone], Share);
+		}
+	}
+
+	/** See `JoltOver`: each bone is turned on by as much as the clip has turned it since its first moment. */
+	void LayJoltOver(FPoseContext& Output)
+	{
+		if (!Jolt || JoltShare <= 0.0f)
+		{
+			return;
+		}
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		if (JoltBonesOf != Bones.GetSerialNumber())
+		{
+			// A BONE STANDS AFTER THE ONE IT HANGS FROM, so one pass finds all that hang from the first.
+			JoltBonesOf = Bones.GetSerialNumber();
+			JoltBones.Reset();
+			TSet<int32> Below;
+			for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+			{
+				const FCompactPoseBoneIndex Above = Bones.GetParentBoneIndex(Bone);
+				if ((Above.IsValid() && Below.Contains(Above.GetInt()))
+					|| Bones.GetReferenceSkeleton().GetBoneName(Bones.MakeMeshPoseIndex(Bone).GetInt()) == JoltFromBone)
+				{
+					Below.Add(Bone.GetInt());
+					JoltBones.Add(Bone);
+				}
+			}
+		}
+		const auto At = [this](FPoseContext& Into, float Seconds)
+		{
+			FAnimationPoseData Data(Into);
+			Jolt->GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(Seconds)));
+		};
+		FPoseContext First(Output);
+		FPoseContext Then(Output);
+		At(First, 0.0f);
+		At(Then, JoltTime);
+		for (const FCompactPoseBoneIndex Bone : JoltBones)
+		{
+			const FQuat Turns = Then.Pose[Bone].GetRotation() * First.Pose[Bone].GetRotation().Inverse();
+			Output.Pose[Bone].SetRotation((FQuat::Slerp(FQuat::Identity, Turns, JoltShare) * Output.Pose[Bone].GetRotation()).GetNormalized());
 		}
 	}
 
@@ -405,12 +509,24 @@ private:
 
 	bool bTentaclesTrail = false;
 	FCataclysmTrailingBones Tentacles;
+	FCataclysmCurveBend Bend;
+	int32 BendBonesOf = INDEX_NONE;
+	TStaticArray<FCompactPoseBoneIndex, FCataclysmCurveBend::Count> BendBones{InPlace, FCompactPoseBoneIndex(INDEX_NONE)};
 
 	UAnimSequence* Held = nullptr;
 	bool bHeld = false;
 	float HeldBlendSeconds = 0.0f;
 	float HeldTime = 0.0f;
 	float HeldShare = 0.0f;
+
+	UAnimSequence* Jolt = nullptr;
+	FName JoltFromBone;
+	bool bJoltStops = false;
+	int32 JoltRequestsSeen = 0;
+	float JoltTime = 0.0f;
+	float JoltShare = 0.0f;
+	int32 JoltBonesOf = INDEX_NONE;
+	TArray<FCompactPoseBoneIndex> JoltBones;
 
 	FGraphTraversalCounter SlotRegistration;
 	float SlotNodeWeight = 0.0f;
@@ -594,6 +710,34 @@ void UCataclysmCreatureAnimInstance::LetGo(USkeletalMeshComponent* Mesh, float B
 		Instance->HeldBlendSeconds = BlendSeconds;
 		Instance->bHeld = false;
 	}
+}
+
+float UCataclysmCreatureAnimInstance::JoltOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, FName FromBone)
+{
+	UCataclysmCreatureAnimInstance* Instance = On(Mesh);
+	if (!Instance || !Clip || Clip->IsValidAdditive())
+	{
+		return 0.0f;
+	}
+	Instance->JoltClip = Clip;
+	Instance->JoltFromBone = FromBone;
+	Instance->bJoltStops = false;
+	++Instance->JoltRequests;
+	return Clip->GetPlayLength();
+}
+
+void UCataclysmCreatureAnimInstance::StopJolt(USkeletalMeshComponent* Mesh)
+{
+	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))
+	{
+		Instance->bJoltStops = true;
+	}
+}
+
+bool UCataclysmCreatureAnimInstance::PlaysAOneShot(const USkeletalMeshComponent* Mesh)
+{
+	const UCataclysmCreatureAnimInstance* Instance = On(Mesh);
+	return Instance && Instance->IsAnyMontagePlaying();
 }
 
 void UCataclysmCreatureAnimInstance::SetLoopPlayRate(USkeletalMeshComponent* Mesh, float PlayRate)

@@ -62,7 +62,7 @@ namespace CataclysmChargeGaitTest
 
 	FString NoArtReason(const TCHAR* Creature)
 	{
-		return FString::Printf(TEXT("%s's Paragon pack is not on this machine, so it has no clips: WHICH CLIP IT PLAYS "
+		return FString::Printf(TEXT("%s's art is not on this machine, so it has no clips: WHICH CLIP IT PLAYS "
 									"AND AT WHAT RATE ARE NOT CHECKED. That it reports the charge's speed is"),
 							   Creature);
 	}
@@ -73,7 +73,7 @@ namespace CataclysmChargeGaitTest
 	 */
 	template <typename TCreature>
 	void JogsThroughACharge(FAutomationTestBase& Test, UWorld* World, const TCHAR* Name, float ChargeSpeed,
-							float ExpectedRate)
+							float ExpectedRate, TObjectPtr<UAnimSequence> TCreature::*Gait = &TCreature::JogAnimation)
 	{
 		TCreature* Creature = Spawn<TCreature>(World, FVector::ZeroVector);
 		if (!Test.TestNotNull(TEXT("set-up: the creature was spawned"), Creature))
@@ -104,7 +104,7 @@ namespace CataclysmChargeGaitTest
 		Creature->UpdateLoopingAnimation();
 		if (bHasArt)
 		{
-			Test.TestTrue(TEXT("and plays its jog"), Creature->CurrentLoopingAnimation == Creature->JogAnimation);
+			Test.TestTrue(TEXT("and plays its jog, or the gait it has for a charge"), Creature->CurrentLoopingAnimation == Creature->*Gait);
 			// THE LOOP'S RATE ON EITHER PLAYBACK: `GetPlayRate` answers only in single-node mode, and the Imp plays on
 			// `UCataclysmCreatureAnimInstance` since issue #2976 (window additive-w1 measured 0.0 here with the art).
 			Test.TestEqual(TEXT("at the rate the charge's speed asks, capped"),
@@ -194,7 +194,7 @@ bool FCataclysmImpChargeGaitTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHellhoundChargeGaitTest,
-	"Cataclysm.ChargeGait.AHellhoundJogsAtItsCeilingThroughHellrush",
+	"Cataclysm.ChargeGait.AHellhoundRunsItsChargesOwnGaitThroughHellrush",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmHellhoundChargeGaitTest::RunTest(const FString&)
@@ -209,10 +209,8 @@ bool FCataclysmHellhoundChargeGaitTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	const float Speed = Hound_t::HellrushSpeedCmPerSecond;
-	const float Rate = CappedRate(Hound_t::JogPlayRate(), Speed, Hound_t::DesignedWalkSpeedCmPerSecond,
-								  Hound_t::MinimumPlayRate, Hound_t::MaximumPlayRate);
-	TestEqual(TEXT("set-up: the ceiling binds, ruling J1"), Rate, Hound_t::MaximumPlayRate, 0.0001f);
-	JogsThroughACharge<Hound_t>(*this, World, TEXT("The Hellhound"), Speed, Rate);
+	// ITS OWN GAIT FOR IT, made for that speed, since 2026-12-24; it jogged at its ceiling until then.
+	JogsThroughACharge<Hound_t>(*this, World, TEXT("The Hellhound"), Speed, 1.0f, &Hound_t::RushAnimation);
 	return true;
 }
 

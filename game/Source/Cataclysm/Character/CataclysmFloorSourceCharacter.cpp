@@ -39,15 +39,15 @@ ACataclysmEnemyCharacter* ACataclysmFloorSourceCharacter::RaiseFor(ACataclysmCha
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	// HOW WIDE A SOURCE IS, WITH ITS MODEL, so it is stopped clear of a wall rather than inside it. No wider than half the
-	// raiser's own half height, so the sweep below, at the height of its middle, never grazes the floor.
+	// HOW WIDE A SOURCE IS, WITH ITS MODEL, so it is stopped clear of a wall rather than inside it. The sweep below is no
+	// wider than half the raiser's own half height, so that at the height of its middle it never grazes the floor.
 	const ACharacter* SourceDefaults = SourceClass->GetDefaultObject<ACharacter>();
 	const FCataclysmPlacedRow Row = FCataclysmPlacedThings::OfCreature(SourceClass);
-	const float SourceRadiusCm = FMath::Min(
+	const float SourceRadiusCm =
 		FMath::Max(SourceDefaults && SourceDefaults->GetCapsuleComponent()
 					   ? SourceDefaults->GetCapsuleComponent()->GetScaledCapsuleRadius() : 50.0f,
-				   Row.IsValid() && Row->HasItsModels() ? FCataclysmPlacedThingRoom::RadiusOf(*Row) : 0.0f),
-		0.5f * (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 100.0f));
+				   Row.IsValid() && Row->HasItsModels() ? FCataclysmPlacedThingRoom::RadiusOf(*Row) : 0.0f);
+	const float SweptRadiusCm = FMath::Min(SourceRadiusCm, 0.5f * (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 100.0f));
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmFloorSourceRaise), /*bInTraceComplex=*/false, Raiser);
 
 	// IN THE ROOM IT STANDS IN: a spot past the room's wall is moved back to the last point on the line out from the
@@ -58,9 +58,14 @@ ACataclysmEnemyCharacter* ACataclysmFloorSourceCharacter::RaiseFor(ACataclysmCha
 	FVector Out(Wanted.X, Wanted.Y, Middle.Z);
 	FHitResult Wall;
 	if (World->SweepSingleByObjectType(Wall, Middle, Out, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
-									   FCollisionShape::MakeSphere(SourceRadiusCm), Params))
+									   FCollisionShape::MakeSphere(SweptRadiusCm), Params))
 	{
-		Out = Wall.Location;
+		// A SOURCE WIDER THAN WHAT WAS SWEPT GOES BACK BY WHAT IT IS WIDER, counted across the wall: a Psychic Conduit is
+		// 200 cm wide with its model and stood 28 cm deep in the wall (2026-12-24). Never past the raiser.
+		const FVector Way = (Out - Middle).GetSafeNormal();
+		const double Across = FMath::Max(FMath::Abs(FVector::DotProduct(Way, Wall.ImpactNormal)), 0.1);
+		const double Back = (SourceRadiusCm - SweptRadiusCm) / Across;
+		Out = Middle + Way * FMath::Max(FVector::Dist(Middle, Wall.Location) - Back, 0.0);
 	}
 
 	// AND ONTO THE NAVIGATION MESH WHERE THERE IS ONE, so a source stands on walkable ground.

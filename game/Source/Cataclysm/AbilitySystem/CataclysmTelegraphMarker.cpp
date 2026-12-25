@@ -868,7 +868,15 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 	AActor* Caster, const FVector& Start, const FVector& End,
 	float HalfWidthCm, float Seconds, const bool bWarnsOfAnAttack)
 {
-	if (HalfWidthCm < SmallestUsefulRadiusCm)
+	return HalfWidthCm < SmallestUsefulRadiusCm ? nullptr
+												: ShowNarrowLine(Caster, Start, End, HalfWidthCm, Seconds, bWarnsOfAnAttack);
+}
+
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowNarrowLine(
+	AActor* Caster, const FVector& Start, const FVector& End,
+	float HalfWidthCm, float Seconds, const bool bWarnsOfAnAttack)
+{
+	if (HalfWidthCm < SmallestLaneHalfWidthCm)
 	{
 		return nullptr;
 	}
@@ -1228,11 +1236,11 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 	Fill->SetScalarParameterValue(TEXT("Gain"), HazardGain);
 	Fill->SetScalarParameterValue(TEXT("PanSpeed"), HazardPanSpeed);
 	Fill->SetScalarParameterValue(TEXT("TileCm"), HazardTileCm);
-	Fill->SetScalarParameterValue(TEXT("FadeStart"), HazardFadeStart);
+	Fill->SetScalarParameterValue(TEXT("UnevenCm"), HazardUnevenCm);
 
 	// MEASURED IN THE MESH'S OWN SPACE, as the telegraph's sweep is: 50 units from the middle to the edge, before the
-	// mesh is scaled. A circle fades toward its rim; a lane across its width only, so its two long sides are the edge.
-	// A WEDGE DOES NOT FADE, which nought on both axes says. The last tenth of the Void Nexus's, 1.8 m before the wall,
+	// mesh is scaled. A circle is broken off at its rim; a lane across its width only, so its two long sides are the edge.
+	// A WEDGE IS NOT, which nought on both axes says. The last tenth of the Void Nexus's, 1.8 m before the wall,
 	// burns as the rest does, and faded it looked like the dark floor beside it (pictures of 2026-12-21).
 	const float Across = IsCone() ? 0.0f : 1.0f / (ACataclysmCharacterBase::BasicShapeSize * 0.5f);
 	Fill->SetVectorParameterValue(TEXT("EdgeScale"), FLinearColor(FVector(IsLane() ? 0.0f : Across, Across, 0.0f)));

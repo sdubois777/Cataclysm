@@ -4,7 +4,11 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmEnemyController.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -15,70 +19,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/SoftObjectPath.h"
-
-// THE ONE MESH IN THE PACK, AND IT IS TWO CREATURES. Iggy is a goblin who rides
-// Scorch, and there is no separate Scorch mesh to load: the pack holds one
-// skeletal mesh and one skeleton for the pair. The header says what follows from
-// that; in short, this creature currently wears its rider.
-const TCHAR* ACataclysmHellhoundCharacter::BodyMeshPath =
-	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Meshes/IggyScorch.IggyScorch");
-
-// `Scorch_Primary_Fire_Med`, NOT `Scorch_Primary_Fire_Fast`. Measured at 0.9667
-// and 0.5333 seconds by tools/probe_hellhound_animation.py on 2026-08-20. The
-// designed interval between bites is 1.1 seconds, so the medium one fills it
-// with 0.13 seconds of rest and the fast one would leave 0.57 seconds of the
-// creature standing still between every bite.
-//
-// THEY ARE THE ONLY TWO ANIMATIONS SCORCH HAS OF ITS OWN. Of the pack's 144,
-// exactly two carry the `Scorch_` prefix and are not aim offsets; every other
-// clip this creature plays drives the rider as well.
-const TCHAR* ACataclysmHellhoundCharacter::MaulAnimationPath =
-	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Animations/Scorch_Primary_Fire_Med.Scorch_Primary_Fire_Med");
-
-// THE FULL-POSE IDLE, `IggyScorch_Idle_HS`, NOT `IggyScorch_Idle`. Issue #2976. `IggyScorch_Idle` is an ADDITIVE clip
-// (its .uasset names AAT_LocalSpaceBase, and `Idle_Pose` as its base), and a loop needs a pose of its own: single-node
-// play showed it on the reference pose, and `UCataclysmCreatureAnimInstance` refuses it as a loop. `_HS` is a full pose
-// (AAT_None) of the same skeleton and almost the same size, 771,769 bytes against 771,858, which is why it is read as
-// the source that additive was made from. A judgement of the session that moved this creature; its length is not
-// measured here.
-const TCHAR* ACataclysmHellhoundCharacter::IdleAnimationPath =
-	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Animations/IggyScorch_Idle_HS.IggyScorch_Idle_HS");
-
-// `Jog_Fwd`, WHICH IS THE FASTEST WALKING CLIP THE PACK HAS. `Travelmode_Fwd`
-// was measured as the alternative and is slower -- 268.1 cm/s against 302.6 --
-// so there is nothing to switch to if the play rate this creature needs turns
-// out to look wrong. See AuthoredJogSpeedCmPerSecond in the header.
-const TCHAR* ACataclysmHellhoundCharacter::JogAnimationPath =
-	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Animations/Jog_Fwd.Jog_Fwd");
-
-// TWO DEATHS, DRAWN PER DEATH, the same arrangement the Abyssal Warden has.
-// Both measured at 1.6667 seconds, which is inside
-// UCataclysmEnemyDeath::LongestCorpseSeconds with 2.3 seconds to spare.
-// WHAT PLAYS WHILE THE LANE IS ON THE FLOOR. Nothing in the pack is a charge,
-// so this is the closest motion it has: the creature rearing to breathe fire.
-// `game/docs/enemy-source-assets.md` already said so before this creature was
-// built -- "the closest existing motion to the fire trail the design gives this
-// enemy".
-//
-// 1.1333 SECONDS INSIDE AN 0.83 SECOND WIND-UP, so it is compressed to a play
-// rate of 1.366. That is the only clip on this creature that is compressed at
-// all, and it is inside the 2.5 ceiling with room to spare.
-const TCHAR* ACataclysmHellhoundCharacter::HellrushAnimationPath =
-	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Animations/R_Ability_FireBreath_Start.R_Ability_FireBreath_Start");
-
-const TCHAR* ACataclysmHellhoundCharacter::FirstDeathAnimationPath =
-	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Animations/Death_Front.Death_Front");
-
-const TCHAR* ACataclysmHellhoundCharacter::SecondDeathAnimationPath =
-	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Animations/Death_Back.Death_Back");
 
 /**
  * Seconds between bites, for tuning one while playing.
@@ -90,9 +32,8 @@ static TAutoConsoleVariable<float> CVarHellhoundAttackInterval(
 	TEXT("Cataclysm.Hellhound.AttackInterval"),
 	0.0f,
 	TEXT("Seconds between the Hellhound's bites. 0 uses its designed 1.1. Do "
-		 "NOT go below 0.97: Scorch_Primary_Fire_Med is 0.9667 s and is not "
-		 "rate-scaled, so a shorter interval starts a bite that has not "
-		 "finished."),
+		 "NOT go below 0.9: a bite is 0.9 s long, so a shorter interval starts "
+		 "one before the last has finished."),
 	ECVF_Default);
 
 /**
@@ -115,7 +56,7 @@ static TAutoConsoleVariable<float> CVarHellhoundHellrushSpeed(
 	0.0f,
 	TEXT("Centimetres per second the Hellhound charges at. 0 uses its designed "
 		 "1428.57, which crosses its 10 metre range in 0.7 seconds. Below 750 it "
-		 "charges slower than it walks, which is worse than not charging."),
+		 "charges slower than it runs, which is worse than not charging."),
 	ECVF_Default);
 
 ACataclysmHellhoundCharacter::ACataclysmHellhoundCharacter()
@@ -134,11 +75,9 @@ ACataclysmHellhoundCharacter::ACataclysmHellhoundCharacter()
 	// Hellhound. Nothing reads its stats out of that row yet.
 	ArchetypeRow = TEXT("Hellhound");
 
-	// ITS FOUR HIT REACTIONS, front, back, left and right. Like every clip this creature plays but its bite, they
-	// drive the rider as well as the mount: the pack has one skeleton for the pair. Issue #745.
-	SetHitReactionClipsIn(TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations"),
-		TEXT("IggyScorch_HitReact_Front"), TEXT("IggyScorch_HitReact_Back"), TEXT("IggyScorch_HitReact_Left"),
-		TEXT("IggyScorch_HitReact_Right"));
+	// ITS FOUR HIT REACTIONS, front, back, left and right, are named here for the first body and again for the one it wears, so
+	// that which of them a blow chooses can be asked without the files. Issue #745.
+	NameItsHitReactions(0);
 
 	MeleeReachCm = DesignedMeleeReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -153,9 +92,8 @@ ACataclysmHellhoundCharacter::ACataclysmHellhoundCharacter()
 										   HellhoundCapsuleHalfHeight);
 
 	// NEITHER OF THESE IS SET BY ACataclysmEnemyCharacter. An enemy that does
-	// not set MaxWalkSpeed here moves at Unreal's default 600 cm/s -- which for
-	// this creature would be a silent SLOWING, since it is designed at 750, and
-	// would quietly undo the one thing that makes it what it is.
+	// not set MaxWalkSpeed here moves at Unreal's default 600 cm/s. THE PROWL,
+	// for it begins having noticed nobody; `DesignedSpeedNowCmPerSecond` says the rest.
 	GetCharacterMovement()->MaxWalkSpeed = DesignedWalkSpeedCmPerSecond;
 	GetCharacterMovement()->RotationRate =
 		FRotator(0.0f, DesignedTurnRateDegreesPerSecond, 0.0f);
@@ -165,6 +103,8 @@ void ACataclysmHellhoundCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	ResolveBody(/*bIncludeAnimation=*/true);
+	// THE OTHER THREE TOO, for the next hound wears the next body.
+	FCataclysmReadyAssets::LoadAhead(FCataclysmHellhoundBodies::Files(), /*bWait=*/false);
 
 	// STANDING RATHER THAN THE REFERENCE POSE, from the first frame. Without
 	// this the creature holds its bind pose until it first moves or bites.
@@ -177,8 +117,100 @@ void ACataclysmHellhoundCharacter::Tick(float DeltaSeconds)
 	// class owns the charge and this creature only starts one, so a Tick that
 	// did its own work before calling up would read a position the charge had
 	// not moved yet.
+	//
+	// BUT WHETHER IT HAS NOTICED SOMEBODY BEFORE IT, because `Super` writes how fast it goes in this frame.
+	SeeWhetherItHasNoticedSomebody();
 	Super::Tick(DeltaSeconds);
+	LetTheFireGrow(DeltaSeconds);
 	UpdateLoopingAnimation();
+}
+
+float ACataclysmHellhoundCharacter::SecondsIntoItsStart() const
+{
+	const UWorld* const World = GetWorld();
+	const ACataclysmEnemyController* const Brain = Cast<ACataclysmEnemyController>(GetController());
+	const float Since = World ? static_cast<float>(World->GetTimeSeconds()) - NoticedAtSeconds : -1.0f;
+	// ONLY WHILE IT STILL RUNS AT SOMEBODY. One that is stunned or begins its charge in that moment has nothing left to start into.
+	return Brain && Brain->LastAction == ECataclysmBrainAction::Chasing && Since >= 0.0f
+			&& Since < FCataclysmHellhoundBodies::NoticesSeconds ? Since : -1.0f;
+}
+
+float ACataclysmHellhoundCharacter::DesignedSpeedNowCmPerSecond() const
+{
+	const ACataclysmEnemyController* const Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (!Brain || Brain->LastAction == ECataclysmBrainAction::Idle || Brain->LastAction == ECataclysmBrainAction::Roaming)
+	{
+		return DesignedWalkSpeedCmPerSecond;
+	}
+	const float Into = SecondsIntoItsStart();
+	if (Into < 0.0f)
+	{
+		return DesignedChaseSpeedCmPerSecond;
+	}
+	// AS ITS MOVEMENT SHOWS IT: it freezes, and then throws itself forward. NEVER QUITE NOUGHT, for a creature designed at nought is
+	// one that never walks.
+	const float Thrown = (Into - FCataclysmHellhoundBodies::NoticesStandsSeconds)
+		/ (FCataclysmHellhoundBodies::NoticesSeconds - FCataclysmHellhoundBodies::NoticesStandsSeconds);
+	return FMath::Max(1.0f, DesignedChaseSpeedCmPerSecond * FMath::SmoothStep(0.0f, 1.0f, Thrown));
+}
+
+void ACataclysmHellhoundCharacter::SeeWhetherItHasNoticedSomebody()
+{
+	const ACataclysmEnemyController* const Brain = Cast<ACataclysmEnemyController>(GetController());
+	const UWorld* const World = GetWorld();
+	if (!Brain || !World)
+	{
+		return;
+	}
+	const ECataclysmBrainAction Does = Brain->LastAction;
+	if (Does == ECataclysmBrainAction::Idle || Does == ECataclysmBrainAction::Roaming)
+	{
+		bHasNoticedNobody = true;
+	}
+	else if (bHasNoticedNobody && Does != ECataclysmBrainAction::Turning)
+	{
+		// TURNING TO SOMEBODY COMES BEFORE and is not yet the start. Anything else but the chase, such as its charge's warning, has a
+		// beginning of its own.
+		bHasNoticedNobody = false;
+		if (Does == ECataclysmBrainAction::Chasing && !bWalkSpeedFollowsACommander)
+		{
+			NoticedAtSeconds = static_cast<float>(World->GetTimeSeconds());
+			if (JogAnimation)
+			{
+				// THE GALLOP RUNS UNDER IT and comes to its beginning as this ends, where the two have one pose.
+				const float Round = JogAnimation->GetPlayLength();
+				PlayOneShot(NoticesAnimation, 0.0f, JogAnimation,
+							Round - FMath::Fmod(FCataclysmHellhoundBodies::NoticesSeconds, Round), /*BlendOutSeconds=*/0.0f);
+			}
+		}
+	}
+
+	// AN ORDINARY WALKER GAINS SPEED TOO SLOWLY to be in its gallop when the movement is.
+	if (UCharacterMovementComponent* const Movement = GetCharacterMovement())
+	{
+		constexpr float ThrowsItselfCmPerSecondSquared = 8000.0f;
+		const UCharacterMovementComponent* const AsBuilt = GetDefault<ACataclysmHellhoundCharacter>()->GetCharacterMovement();
+		Movement->MaxAcceleration = SecondsIntoItsStart() >= 0.0f ? ThrowsItselfCmPerSecondSquared : AsBuilt->MaxAcceleration;
+	}
+}
+
+void ACataclysmHellhoundCharacter::LetTheFireGrow(float Seconds)
+{
+	const ACataclysmEnemyController* const Brain = Cast<ACataclysmEnemyController>(GetController());
+	const float Before = FireGrownShare;
+	if (Brain && Brain->WindingUpAbility == HellrushAbility)
+	{
+		FireGrownShare += Seconds / HellrushWindUpSeconds;
+	}
+	else
+	{
+		FireGrownShare += IsCharging() ? Seconds / FireLeapsUpSeconds : -Seconds / FireGoesBackSeconds;
+	}
+	FireGrownShare = FMath::Clamp(FireGrownShare, 0.0f, 1.0f);
+	if (FireGrownShare != Before && bDressed && GetMesh())
+	{
+		FCataclysmMinionBodies::TellTheMaterials(*GetMesh(), FName(FCataclysmHellhoundBodies::GlowNumber), GlowAtRest * (1.0f + FireGrownShare));
+	}
 }
 
 float ACataclysmHellhoundCharacter::AttackIntervalSecondsInUse()
@@ -309,15 +341,11 @@ void ACataclysmHellhoundCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*)
 		return;
 	}
 
-	// THE CLIP RUNS DURING THE WIND-UP, NOT DURING THE TRAVEL, and that is worth
-	// stating because it reads backwards at first. Every ability in this project
-	// plays its animation across the telegraph and resolves at the end of it, and
-	// a charge is no exception: the creature rears and gathers itself while the
-	// lane is on the floor, then sets off.
-	//
-	// 1.1333 SECONDS COMPRESSED INTO 0.83, a play rate of 1.366. This is the only
-	// clip on this creature that is compressed at all.
-	PlayOneShot(HellrushAnimation.Get(), HellrushWindUpSeconds);
+	// IT GATHERS ITSELF WHILE THE LANE IS ON THE FLOOR and leaves at the end of it, and the movement was made as long as that. Under it
+	// the charge's own runs already, begun so that it comes to its beginning then: nothing else is seen between the two.
+	const float Round = RushAnimation ? RushAnimation->GetPlayLength() : 0.0f;
+	PlayOneShot(HellrushAnimation.Get(), HellrushWindUpSeconds, RushAnimation,
+				Round > 0.0f ? Round - FMath::Fmod(HellrushWindUpSeconds, Round) : 0.0f, /*BlendOutSeconds=*/0.0f);
 }
 
 float ACataclysmHellhoundCharacter::DesignedSecondsBetweenAttacks() const
@@ -327,11 +355,8 @@ float ACataclysmHellhoundCharacter::DesignedSecondsBetweenAttacks() const
 
 void ACataclysmHellhoundCharacter::AttackTarget(AActor* Target)
 {
-	// THE SAME SHAPE AS THE OTHER THREE, AND IT STILL LANDS AT ONCE. Issue #783.
-	// The bite's strike could not be measured, so `MaulStrikeSeconds` is zero
-	// and the delay is zero: the blow is dealt in this call, as it was before.
-	// The clip now starts a line earlier than the damage rather than a line
-	// later, inside the same frame.
+	// THE BITE STARTS NOW AND ITS DAMAGE WAITS FOR THE TEETH TO MEET. Issue #783. Without the files it waits as long.
+	LastPlayedRate = 0.0f;
 	PlayMaulAnimation();
 	StrikeWhenTheSwingConnects(
 		Target, BasicAttackStrikeDelaySeconds(MaulStrikeSeconds, LastPlayedRate));
@@ -339,31 +364,66 @@ void ACataclysmHellhoundCharacter::AttackTarget(AActor* Target)
 
 void ACataclysmHellhoundCharacter::PlayMaulAnimation()
 {
-	// ONE CLIP, NOT THREE. The Abyssal Warden's basic attack is a left swing, a
-	// right swing and a recovery, because its swing clips end 151 cm away from
-	// its idle and cutting straight back is visible. This creature's bite is one
-	// clip that fits inside its interval, so there is nothing to queue.
-	PlayOneShot(MaulAnimation.Get(), AttackIntervalSecondsInUse());
+	// LEFT AND RIGHT IN TURN. Each is a whole bite that ends where it began, and it stands as it does it.
+	const int32 Side = bBitesLeft ? 0 : 1;
+	bBitesLeft = !bBitesLeft;
+	PlayOneShot(MaulAnimations.IsValidIndex(Side) ? MaulAnimations[Side].Get() : nullptr, AttackIntervalSecondsInUse(), IdleAnimation);
 }
 
 float ACataclysmHellhoundCharacter::JogPlayRate()
 {
-	if (AuthoredJogSpeedCmPerSecond <= 0.0f)
-	{
-		return 1.0f;
-	}
+	// THE RATIO OF WHAT IT MOVES AT TO WHAT THE CLIP WAS MADE FOR, which is 1: its gallop was made for its speed.
+	return FMath::Clamp(DesignedChaseSpeedCmPerSecond / AuthoredJogSpeedCmPerSecond, MinimumPlayRate, MaximumPlayRate);
+}
 
-	// THE RATIO OF WHAT IT MOVES AT TO WHAT THE CLIP WAS AUTHORED FOR. A planted
-	// foot travels backwards at the clip's authored speed; the body travels
-	// forwards at the designed speed; playing at the ratio makes the two cancel
-	// and the foot stay put.
-	//
-	// FOR THIS CREATURE THAT IS 750 / 302.6 = 2.478, which is the highest rate
-	// anything in this project uses and is 0.022 below the ceiling. The header
-	// says what that means and why there is no faster clip to use instead.
-	return FMath::Clamp(
-		DesignedWalkSpeedCmPerSecond / AuthoredJogSpeedCmPerSecond,
-		MinimumPlayRate, MaximumPlayRate);
+UAnimSequence* ACataclysmHellhoundCharacter::LoopNow(float& PlayRate) const
+{
+	PlayRate = 1.0f;
+	const float Goes = GetVelocity().Size2D();
+	const auto At = [this, &PlayRate](float Speed, float MadeFor)
+	{
+		PlayRate = StepRateAtItsSize(Speed / MadeFor, MinimumPlayRate, MaximumPlayRate);
+	};
+	if (IsCharging())
+	{
+		At(Goes, FCataclysmHellhoundBodies::RushCmPerSecond);
+		return RushAnimation;
+	}
+	if (Goes <= WalkingThresholdCmPerSecond)
+	{
+		return IdleAnimation;
+	}
+	// BY THE SPEED IT MAY GO and not by how fast it goes in this frame, or it would change its gait at every start and stop.
+	const float May = GetCharacterMovement() ? GetCharacterMovement()->MaxWalkSpeed : DesignedChaseSpeedCmPerSecond;
+	FVector FledFrom;
+	if (AfraidAnimation && UCataclysmFear::FleeSourceOf(this, FledFrom))
+	{
+		At(May, FCataclysmHellhoundBodies::RunCmPerSecond);
+		return AfraidAnimation;
+	}
+	if (May <= ProwlsUpToCmPerSecond)
+	{
+		At(May, FCataclysmHellhoundBodies::ProwlCmPerSecond);
+		return ProwlAnimation;
+	}
+	At(May, FCataclysmHellhoundBodies::RunCmPerSecond);
+	return JogAnimation;
+}
+
+bool ACataclysmHellhoundCharacter::ShowItHeld()
+{
+	if (!bDressed)
+	{
+		return false;
+	}
+	const bool bWas = Held.IsShown();
+	const bool bIs = Held.Show(*this, IdleAnimation, IsPlayingAOneShot(),
+		[this](UAnimSequence* Once, UAnimSequence* Loop, float WithinSeconds) { PlayOneShot(Once, WithinSeconds, Loop); });
+	if (bWas && !bIs)
+	{
+		CurrentLoopingAnimation = nullptr;
+	}
+	return bIs;
 }
 
 void ACataclysmHellhoundCharacter::UpdateLoopingAnimation()
@@ -384,51 +444,73 @@ void ACataclysmHellhoundCharacter::UpdateLoopingAnimation()
 		return;
 	}
 
-	// A ONE-SHOT KEEPS THE MESH UNTIL IT ENDS. Its end is recorded rather than
-	// asked of the component, because a single-node instance reports its own
-	// position and not whether the caller considers it finished.
-	if (World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::On(MeshComponent);
+	const bool bCharges = IsCharging();
+	const bool bChargeEnded = bWasCharging && !bCharges;
+	bWasCharging = bCharges;
+
+	if (ShowItHeld())
 	{
+		if (Plays)
+		{
+			Plays->bBendsIntoCurves = false;
+		}
 		return;
 	}
 
-	const bool bWalking = GetVelocity().Size2D() > WalkingThresholdCmPerSecond;
-	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
+	float PlayRate = 1.0f;
+	UAnimSequence* const Wanted = LoopNow(PlayRate);
+
+	// AT THE END OF ITS LANE IT BRAKES, and shakes itself, unless it has something else to do at once.
+	if (bChargeEnded && RushEndAnimation)
+	{
+		PlayOneShot(RushEndAnimation, 0.0f, IdleAnimation);
+	}
+	else if (IsPlayingAOneShot() && RushEndAnimation && LastPlayedAnimation == RushEndAnimation && Wanted != IdleAnimation)
+	{
+		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+		OneShotEndsAtSeconds = 0.0f;
+	}
+
+	// A ONE-SHOT KEEPS THE MESH UNTIL IT ENDS. Its end is recorded rather than
+	// asked of the component, because a single-node instance reports its own
+	// position and not whether the caller considers it finished. A CHARGE THAT HAS BEGUN is not kept waiting by its warning.
+	if (World->GetTimeSeconds() < OneShotEndsAtSeconds && !bCharges)
+	{
+		if (Plays)
+		{
+			Plays->bBendsIntoCurves = false;
+		}
+		return;
+	}
 
 	if (!Wanted)
 	{
 		return;
 	}
+	if (Plays)
+	{
+		Plays->bBendsIntoCurves = Wanted != IdleAnimation;
+	}
 
-	// ONLY ON A CHANGE. PlayAnimation restarts the clip from the beginning, so
+	// ONLY ON A CHANGE. PlayLoop starts the clip from its beginning, so
 	// calling it every frame would freeze the creature on the first pose of
-	// whichever loop it is in -- which looks exactly like the held final frame
-	// this function exists to stop.
+	// whichever loop it is in. The rate follows whatever hastens or slows it.
 	if (Wanted == CurrentLoopingAnimation)
 	{
-		// A COMMANDED CREATURE'S SPEED FOLLOWS ITS COMMANDER'S WHILE IT JOGS, so the rate is put right on the clip
-		// already playing; `SetPlayRate` does not restart it. A creature nobody commands is left alone, as before.
-		// Issue #2793. AND A CHARGE'S SPEED WHILE ONE RUNS, issue #2809.
-		if (bWalking && (bWalkSpeedFollowsACommander || IsCharging()))
+		if (!FMath::IsNearlyEqual(UCataclysmCreatureAnimInstance::LoopPlayRate(MeshComponent), PlayRate, 0.001f))
 		{
-			UCataclysmCreatureAnimInstance::SetLoopPlayRate(
-				MeshComponent, JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
-															MaximumPlayRate));
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(MeshComponent, PlayRate);
 		}
 		return;
 	}
-
 	CurrentLoopingAnimation = Wanted;
-	// AT THE RATE FOR THE SPEED IT WALKS AT, which is its designed speed unless something commands it. Issue #2793.
-	UCataclysmCreatureAnimInstance::PlayLoop(
-		MeshComponent, Wanted, /*bLooping=*/true,
-		bWalking ? JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
-												MaximumPlayRate)
-				 : 1.0f);
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, PlayRate);
 }
 
 float ACataclysmHellhoundCharacter::PlayOneShot(UAnimSequence* Animation,
-											   float HoldSeconds)
+											   float HoldSeconds, UAnimSequence* Under,
+											   float UnderStartsAt, float BlendOutSeconds)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH, so the flinch is over. Issue #745, ruled 2026-11-02 (a).
 	ForgetFlinch();
@@ -453,18 +535,24 @@ float ACataclysmHellhoundCharacter::PlayOneShot(UAnimSequence* Animation,
 	// there: stretching a short clip across a long window was tried and read as
 	// slow motion. A clip shorter than its window holds its last pose instead.
 	//
-	// NOTHING HERE NEEDS IT TODAY. The bite is 0.9667 seconds inside a 1.1
-	// second interval, so the rate is 1. This exists so that replacing the clip
-	// cannot silently start a movement the creature does not finish.
+	// NOTHING HERE NEEDS IT TODAY but falling and getting up again within a short knockdown (`FCataclysmHeldMovements`).
 	// No window asked for means play it at its authored speed for as long as it
 	// is.
 	const float Hold = HoldSeconds > 0.0f ? HoldSeconds : Length;
 	const float Rate = FMath::Clamp(FMath::Max(1.0f, Length / Hold),
 									MinimumPlayRate, MaximumPlayRate);
 
-	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive
-	// clips, which single-node play showed on the reference pose. Without the art nothing plays.
-	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	// WHAT IS SEEN AS IT ENDS runs under it from now on: the loop of before would be a gallop under the bite of a hound that has stopped.
+	if (Under)
+	{
+		UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Under, /*bLooping=*/true, 1.0f, UnderStartsAt);
+	}
+
+	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976. Without the files nothing plays. A head that is
+	// still thrown aside by a blow as it ran is let go.
+	UCataclysmCreatureAnimInstance::StopJolt(MeshComponent);
+	constexpr float BlendInSeconds = 0.1f;
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate, BlendInSeconds, BlendOutSeconds);
 	if (Seconds <= 0.0f)
 	{
 		return 0.0f;
@@ -480,9 +568,8 @@ float ACataclysmHellhoundCharacter::PlayOneShot(UAnimSequence* Animation,
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
 	}
 
-	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts
-	// on a change.
-	CurrentLoopingAnimation = nullptr;
+	// THE LOOP UNDER IT IS THE ONE THAT PLAYS NOW, or it is chosen again afterwards. UpdateLoopingAnimation only acts on a change.
+	CurrentLoopingAnimation = Under;
 
 	return Seconds;
 }
@@ -496,85 +583,142 @@ bool ACataclysmHellhoundCharacter::IsPlayingAOneShot() const
 
 float ACataclysmHellhoundCharacter::PlayFlinchClip(UAnimSequence* Clip)
 {
-	// AT ITS AUTHORED SPEED, and `UpdateLoopingAnimation` puts the walk or the idle back when it ends. Issue #745.
+	// ONE THAT RUNS RUNS ON: only its neck and head are thrown aside, or its legs would stand still over the floor for as long.
+	if (GetVelocity().Size2D() > WalkingThresholdCmPerSecond)
+	{
+		LastPlayedAnimation = Clip;
+		return UCataclysmCreatureAnimInstance::JoltOver(GetMesh(), Clip, FName(TEXT("neck_1")));
+	}
 	return PlayOneShot(Clip);
+}
+
+void ACataclysmHellhoundCharacter::NameItsHitReactions(int32 ForBody)
+{
+	const auto Named = [ForBody](const TCHAR* Movement) { return FCataclysmHellhoundBodies::ClipName(Movement, ForBody); };
+	SetHitReactionClipsIn(FCataclysmHellhoundBodies::ClipFolder, *Named(TEXT("Struck_Front")), *Named(TEXT("Struck_Back")),
+						  *Named(TEXT("Struck_Left")), *Named(TEXT("Struck_Right")));
+}
+
+void ACataclysmHellhoundCharacter::ChooseItsBody(int32 Which)
+{
+	WhichBody = FCataclysmHellhoundBodies::BodyFor(Which);
+	NameItsHitReactions(WhichBody);
+}
+
+void ACataclysmHellhoundCharacter::LoadItsClips()
+{
+	const auto Load = [this](const TCHAR* Movement)
+	{
+		return Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(FCataclysmHellhoundBodies::ClipFolder,
+															 *FCataclysmHellhoundBodies::ClipName(Movement, WhichBody))).TryLoad());
+	};
+	IdleAnimation = Load(TEXT("Wait"));
+	JogAnimation = Load(TEXT("Run"));
+	ProwlAnimation = Load(TEXT("Prowl"));
+	NoticesAnimation = Load(TEXT("Notices"));
+	AfraidAnimation = Load(TEXT("Afraid"));
+	MaulAnimations = {Load(TEXT("Bite_Left")), Load(TEXT("Bite_Right"))};
+	HellrushAnimation = Load(TEXT("Rush_WindUp"));
+	RushAnimation = Load(TEXT("Rush"));
+	RushEndAnimation = Load(TEXT("Rush_End"));
+	Held.Stun = Load(TEXT("Stun"));
+	Held.Stunned = Load(TEXT("Stunned"));
+	Held.Fall = Load(TEXT("Fall"));
+	Held.Down = Load(TEXT("Down"));
+	Held.GetUp = Load(TEXT("GetUp"));
+	DeathGoesOn = Load(TEXT("Death_GoesOn"));
+	DeathThrown = Load(TEXT("Death_Thrown"));
+	DeathBurnsOut = Load(TEXT("Death_BurnsOut"));
+	DeathAnimations = {DeathGoesOn, DeathThrown, DeathBurnsOut};
+	LoadHitReactionClips();
+}
+
+float ACataclysmHellhoundCharacter::SeenHeightCm() const
+{
+	return bDressed ? FCataclysmHellhoundBodies::TallCm : 0.0f;
+}
+
+void ACataclysmHellhoundCharacter::HandleDeath()
+{
+	// ONE KILLED AS IT RUNS falls in the run, over its forelegs; one that stood is thrown or burns out. Asked before the death stops it.
+	if (GetVelocity().Size2D() > ProwlsUpToCmPerSecond)
+	{
+		DeathAnimations = {DeathGoesOn};
+	}
+	else
+	{
+		DeathAnimations = {DeathThrown, DeathBurnsOut};
+	}
+	Super::HandleDeath();
+	if (!bDressed || !GetMesh() || !UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::On(GetMesh()))
+	{
+		Plays->bBendsIntoCurves = false;
+	}
+	// ITS FIRE GOES OUT over the movement it dies with. The material counts from this moment, for nothing of a dead creature runs.
+	if (DiedWith)
+	{
+		FCataclysmMinionBodies::ItsGlowGoesOut(*GetMesh(), DiedWith == DeathBurnsOut ? FCataclysmHellhoundBodies::BurnsOutInSeconds
+																					 : FCataclysmHellhoundBodies::GoesDarkInSeconds);
+	}
 }
 
 bool ACataclysmHellhoundCharacter::ResolveBody(bool bIncludeAnimation)
 {
+	// EACH HOUND THE NEXT OF THE FOUR, so that a pack is of different ones. One that has its body, after a load too, keeps it.
+	static int32 Number = 0;
+	ChooseItsBody(WhichBody == INDEX_NONE ? Number++ : WhichBody);
+
 	USkeletalMeshComponent* MeshComponent = GetMesh();
 	if (!MeshComponent)
 	{
 		return false;
 	}
 
-	USkeletalMesh* Body =
-		Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(BodyMeshPath));
-	if (!Body)
+	const FString Path = FCataclysmHellhoundBodies::MeshPath(WhichBody);
+	USkeletalMesh* const Worn = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(*Path));
+	if (!Worn)
 	{
-		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
-			TEXT("Hellhound art not found at %s, so it is keeping the "
-				 "placeholder cylinder. This is expected without the Paragon "
-				 "Iggy and Scorch pack; see game/docs/enemy-source-assets.md."),
-			BodyMeshPath);
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(FCataclysmHellhoundBodies::Folder), LogCataclysm, Warning,
+			TEXT("Hellhound body not found at %s, so it is keeping the placeholder cylinder. Its files are made by "
+				 "tools/models/hound_models.py and brought in by tools/models/hound_import.py."),
+			*Path);
 		return false;
 	}
+	bDressed = true;
 
-	MeshComponent->SetSkeletalMesh(Body);
+	MeshComponent->SetSkeletalMesh(Worn);
 
-	// FEET ON THE CAPSULE BOTTOM, AND THE ENGINE'S YAW. A skeletal mesh is
-	// authored with its origin at the feet and the capsule's origin is its
-	// centre, so the mesh drops by the half-height. The -90 degree yaw is the
-	// engine's convention for character meshes, which face -Y while the actor
-	// faces +X -- and the stride measurement found this rig's forward axis to be
-	// -Y, which is what says the convention holds for it.
+	// PAWS ON THE CAPSULE'S BOTTOM, AND SET BACK. The mesh's origin is on the floor between the paws and the capsule's is its centre, so
+	// the mesh drops by the half-height; the body faces +Y in its file while the actor faces +X.
 	MeshComponent->SetRelativeLocationAndRotation(
-		FVector(0.0f, 0.0f, -HellhoundCapsuleHalfHeight),
+		FVector(-FCataclysmHellhoundBodies::SetBackCm, 0.0f, -HellhoundCapsuleHalfHeight),
 		FRotator(0.0f, -90.0f, 0.0f));
+
+	if (UMaterialInterface* const Paint = MeshComponent->GetMaterial(0))
+	{
+		Paint->GetScalarParameterValue(FName(FCataclysmHellhoundBodies::GlowNumber), GlowAtRest);
+	}
 
 	if (bIncludeAnimation)
 	{
-		MaulAnimation = Cast<UAnimSequence>(
-			FSoftObjectPath(MaulAnimationPath).TryLoad());
-		HellrushAnimation = Cast<UAnimSequence>(
-			FSoftObjectPath(HellrushAnimationPath).TryLoad());
-		IdleAnimation = Cast<UAnimSequence>(
-			FSoftObjectPath(IdleAnimationPath).TryLoad());
-		JogAnimation = Cast<UAnimSequence>(
-			FSoftObjectPath(JogAnimationPath).TryLoad());
-
-		// BOTH DEATH CLIPS, AND A NULL ENTRY IS KEPT rather than skipped. See
-		// ACataclysmEnemyCharacter::PlayDeathAnimation: dropping one would
-		// change how many clips there are and therefore which one is drawn.
-		DeathAnimations.Reset();
-		DeathAnimations.Add(Cast<UAnimSequence>(
-			FSoftObjectPath(FirstDeathAnimationPath).TryLoad()));
-		DeathAnimations.Add(Cast<UAnimSequence>(
-			FSoftObjectPath(SecondDeathAnimationPath).TryLoad()));
-
-		// AND THE FOUR HIT REACTIONS, the same way. Issue #745.
-		LoadHitReactionClips();
-
-		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: its hit reactions are additive. Issue #2976.
-		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
-
-		if (!MaulAnimation || !IdleAnimation || !JogAnimation)
+		LoadItsClips();
+		if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
+		{
+			Plays->LoopBlendSeconds = FCataclysmHellhoundBodies::BlendSeconds;
+		}
+		if (!IdleAnimation || !JogAnimation || !ProwlAnimation || !RushAnimation || !MaulAnimations[0] || !MaulAnimations[1])
 		{
 			UE_LOG(LogCataclysm, Warning,
-				TEXT("Hellhound animations missing: bite %s, idle %s, walk %s, "
-				 "charge %s. "
-					 "It will fight with nothing to show for it. This is "
-					 "expected without the Paragon Iggy and Scorch pack."),
-				MaulAnimation ? TEXT("found") : TEXT("MISSING"),
-				IdleAnimation ? TEXT("found") : TEXT("MISSING"),
-				JogAnimation ? TEXT("found") : TEXT("MISSING"),
-			HellrushAnimation ? TEXT("found") : TEXT("MISSING"));
+				TEXT("Hellhound movements missing for the %s body: it will fight with nothing to show for it."),
+				FCataclysmHellhoundBodies::Kinds[WhichBody]);
 		}
 	}
 
 	// OTHERWISE THE CYLINDER SITS INSIDE THE CREATURE.
-	// `ACataclysmEnemyCharacter` creates PlaceholderBody in its constructor and
-	// nothing about assigning a skeletal mesh removes it.
 	// `test_every_dressed_enemy_hides_its_placeholder_cylinder` refuses a
 	// dressed enemy that does not do this.
 	if (PlaceholderBody)
@@ -582,6 +726,6 @@ bool ACataclysmHellhoundCharacter::ResolveBody(bool bIncludeAnimation)
 		PlaceholderBody->SetVisibility(false);
 	}
 
-	UE_LOG(LogCataclysm, Verbose, TEXT("Hellhound is wearing %s."), BodyMeshPath);
+	UE_LOG(LogCataclysm, Verbose, TEXT("Hellhound is wearing %s."), *Path);
 	return true;
 }

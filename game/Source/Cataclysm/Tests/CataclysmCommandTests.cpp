@@ -3369,6 +3369,7 @@ bool FCataclysmVeilDrawsAnEnemyOffTest::RunTest(const FString&)
 	FScopedCreature Summoner(World, FVector::ZeroVector,
 							 ECataclysmTeam::Players);
 	FScopedCreature Hunting(World, FVector(4 * M, 0, 0));
+	Hunting.Actor->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f)); // It looks at the summoner (issue #3188).
 
 	ACataclysmEnemyController* Brain =
 		Cast<ACataclysmEnemyController>(Hunting.Actor->GetController());
@@ -3763,6 +3764,7 @@ bool FCataclysmVeilReadsItsOwnRowsTest::RunTest(const FString&)
 	// PLACED BY THE ROWS' OWN FIGURES. Inside the reach, and nearer the creature
 	// than any minion is, so the search alone would answer the summoner.
 	FScopedCreature Hunting(World, FVector((Metres - 2.0f) * M, 0, 0));
+	Hunting.Actor->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f)); // It looks at the summoner (issue #3188).
 
 	// THE MINIONS GO ACROSS THE SUMMONER, on the other axis, for the reason the
 	// behaviour test above gives: along this one they would stand nearer the

@@ -24,6 +24,10 @@ struct CATACLYSM_API FCataclysmRiseFigures
 	float RadiusCm = 0.0f;
 	bool bTaunts = false;
 	bool bBurns = false;
+
+	/** The skill that laid the curse, whose looks the risen one arrives with, and the damage type they are drawn as. None for none. */
+	FName LooksAs;
+	FName DrawnAs;
 };
 
 /**
@@ -136,6 +140,10 @@ public:
 	/** Whether the risen one sets alight what it strikes, the row's `Burn=1`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Rising Curse")
 	bool bBurns = false;
+
+	/** The cursing skill's looks and the damage type they are drawn as (`UCataclysmSkillTemplate::LooksAs`), for what rises. */
+	FName LooksAs;
+	FName DrawnAs;
 
 	/** The curses the cursing row laid, which "while it rattles" asks about. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Rising Curse")

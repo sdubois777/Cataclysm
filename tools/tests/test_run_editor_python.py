@@ -475,6 +475,12 @@ def test_the_editor_gets_a_renderer_only_when_the_run_asks(monkeypatch, tmp_path
     assert run_editor_python.ALLOW_RENDERING in _editor_command(monkeypatch, tmp_path, allow_rendering=True)
 
 
+def test_every_editor_brings_fbx_files_in_through_the_older_importer(monkeypatch, tmp_path):
+    """Over a file that is there Unreal 5.9 would take its newer importer, which does not read the settings our scripts give (2026-12-24)."""
+    for allow_rendering in (False, True):
+        assert "-dpcvars=Interchange.FeatureFlags.Import.FBX=0" in _editor_command(monkeypatch, tmp_path, allow_rendering=allow_rendering)
+
+
 def test_the_command_line_flag_reaches_the_run(monkeypatch):
     """`--allow-rendering` on the command line is what turns it on."""
     import run_editor_python

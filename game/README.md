@@ -135,9 +135,9 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Fifteen characters have art. Everything else is an engine primitive.** The
+- **Fourteen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
-  from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
+  from the Paragon Grux pack, the Succubus
   wears SM_Countess from the Paragon Countess pack, and the Gatekeeper wears
   Sevarog. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
   Sparrow and Feng Mao, each in a skin the owner has still to confirm (slice 1a
@@ -148,22 +148,19 @@ by `git add` with no error and no warning. Guarded by
   wears Paragon's Greystone in the White Tiger skin with its tiger helm
   (slice L1a, 2026-12-11; the helm is provisional). The Void Nexus, the Void
   Cataclysm's boss, wears the Paragon Minions pack's golem, Prime Helix, in
-  black and purple, and the Void's Voidling wears that pack's melee lane minion
-  in its Dusk colours (steps 6 and 5b of the Void plan,
-  2026-12-21). Until their own bodies are made, the Void's Watcher wears the
-  Gatekeeper's, its dropped eyes the Voidling's and its Angler the Succubus's;
-  `CataclysmVoidBodies.cpp` alone says so (2026-12-23). The count is of character classes
+  black and purple (step 6 of the Void plan, 2026-12-21). The Void's Voidling
+  wears bodies of our own and names that pack's melee lane minion in its Dusk
+  colours only for `Cataclysm.OwnBodies` 0, and for when their files are absent. The Void's Watcher and its Angler wear bodies of
+  our own from `game/Content/Creatures`, and the Watcher's dropped eyes the Voidling's;
+  `CataclysmVoidBodies.cpp` alone says so (2026-12-24). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
   wear packs of their own, and the Imp and the Corrupted Sentinel, whose bodies
   are our own since 2026-12-23, are not in it, and nor are the graveyard's arch,
-  steps and bier or the soul ember, which are not characters. The
+  steps and bier or the soul ember, which are not characters. The Hellhound
+  wears four bodies of our own since 2026-12-24 and is not in it either. The
   training dummies are still primitive meshes from
-  `/Engine/BasicShapes/`. **The Hellhound's mesh is two creatures**, a goblin
-  riding a fire-breathing mount, because the pack holds one skeletal mesh for
-  the pair and there is no separate mount to load; whether the rider should be
-  hidden is issue
-  [#756](https://github.com/sdubois777/Cataclysm/issues/756). **The Imp stands
+  `/Engine/BasicShapes/`. **The Imp stands
   1.04 to 1.12 metres high** since 2026-12-23, which answers issue
   [#760](https://github.com/sdubois777/Cataclysm/issues/760): the person-sized
   minion it wore before is gone. The six free

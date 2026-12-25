@@ -6,6 +6,10 @@ ART PACK: the bodies, their skeleton and every movement are made by the scripts 
 
 WHAT IT MAKES: the three pictures; two materials, the second for one that has let go of the player and falls apart; the bodies
 with two simpler levels for the distance, on one skeleton with one set of physics parts; and the movements in `Clips`.
+
+`CATACLYSM_MODEL_MOVEMENTS`, names with spaces between, brings in those movements alone, for the skeleton that is there.
+Move their old files away before the editor starts: over a movement that exists, Unreal 5.9 uses its other importer and none of the
+settings below (measured on 2026-12-24).
 """
 
 import json
@@ -64,13 +68,14 @@ def pictures(thing="voidling", title="Voidling", third="rough_shade_glow"):
     return out
 
 
-def material(made, title="Voidling", moves=5.0, tones=True, dries=False):
-    """With `dries` it is the skin of one that let go of the player: from the moment `DriedAt` it turns grey and falls apart."""
+def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=False):
+    """With `dries` it is the skin of one that let go of the player: from the moment `DriedAt` it turns grey and falls apart.
+    With `moves` 0 nothing sways: corners without a colour are white for Unreal, and the whole body would wave."""
     path = f"{HERE}/M_{title}"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
     m = tools.create_asset(f"M_{title}", HERE, unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property("used_with_skeletal_mesh", title.startswith("Voidling"))
+    m.set_editor_property("used_with_skeletal_mesh", bones or title.startswith("Voidling"))
     if dries:
         m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
 
@@ -158,26 +163,27 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False):
     out(two("Multiply", two("Multiply", violet, glow), rest, "", "B"), "", into.MP_EMISSIVE_COLOR)
 
     # THE TENTACLES SWAY WITHOUT BONES: the red of a corner's colour says how far it may go, the green when it begins.
-    corner = node("VertexColor")
-    sway = node("ScalarParameter", parameter_name="Sway", default_value=moves)
-    if title.startswith("Voidling"):
-        sway = two("Multiply", sway, less(since("DriedAt" if dries else "DiedAt", 0.3 if dries else 1.6)))
+    if moves:
+        corner = node("VertexColor")
+        sway = node("ScalarParameter", parameter_name="Sway", default_value=moves)
+        if title.startswith("Voidling"):
+            sway = two("Multiply", sway, less(since("DriedAt" if dries else "DiedAt", 0.3 if dries else 1.6)))
 
-    def wave(speed, share):
-        begins = two("Multiply", corner, number(share), "G")
-        turn = node("Sine", period=1.0)
-        link(two("Add", two("Multiply", clock, number(speed)), begins), "", turn, "")
-        return turn
+        def wave(speed, share):
+            begins = two("Multiply", corner, number(share), "G")
+            turn = node("Sine", period=1.0)
+            link(two("Add", two("Multiply", clock, number(speed)), begins), "", turn, "")
+            return turn
 
-    flat = two("AppendVector", wave(0.55, 1.0), wave(0.41, 3.0))
-    whole = two("AppendVector", flat, wave(0.73, 2.0))
-    out(two("Multiply", two("Multiply", whole, sway), corner, "", "R"), "", into.MP_WORLD_POSITION_OFFSET)
+        flat = two("AppendVector", wave(0.55, 1.0), wave(0.41, 3.0))
+        whole = two("AppendVector", flat, wave(0.73, 2.0))
+        out(two("Multiply", two("Multiply", whole, sway), corner, "", "R"), "", into.MP_WORLD_POSITION_OFFSET)
     edit.recompile_material(m)
     assets.save_loaded_asset(m)
     return m
 
 
-def body(seed, wears, skeleton, parts):
+def body(seed, wears, skeleton, parts, source="voidling_{}", title="SK_Voidling_{}"):
     """One body. The first makes the skeleton and the physics parts, and the others are given them."""
     ui = unreal.FbxImportUI()
     ui.import_as_skeletal = ui.import_mesh = True
@@ -190,7 +196,7 @@ def body(seed, wears, skeleton, parts):
     data.set_editor_property("update_skeleton_reference_pose", False)
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
-    made = bring(f"{FOLDER}/voidling_{seed}.fbx", f"SK_Voidling_{seed}", ui, unreal.FbxFactory())
+    made = bring(f"{FOLDER}/{source.format(seed)}.fbx", title.format(seed), ui, unreal.FbxFactory())
     slot = made.get_editor_property("materials")[0]
     slot.set_editor_property("material_interface", wears)
     made.set_editor_property("materials", [slot])
@@ -204,7 +210,7 @@ def body(seed, wears, skeleton, parts):
     return made, [meshes.get_num_verts(made, level) for level in range(meshes.get_lod_count(made))]
 
 
-def movement(name, rate, seconds, skeleton):
+def movement(name, rate, seconds, skeleton, who="Voidling"):
     ui = unreal.FbxImportUI()
     ui.import_mesh = ui.import_materials = ui.import_textures = ui.create_physics_asset = False
     ui.import_as_skeletal = ui.import_animations = True
@@ -215,14 +221,27 @@ def movement(name, rate, seconds, skeleton):
     data.set_editor_property("use_default_sample_rate", False)
     data.set_editor_property("custom_sample_rate", rate)
     data.set_editor_property("remove_redundant_keys", False)
-    made = bring(f"{FOLDER}/Voidling_{name}.fbx", name, ui, unreal.FbxFactory(), HERE + "/Clips")
+    made = bring(f"{FOLDER}/{who}_{name}.fbx", name, ui, unreal.FbxFactory(), HERE + "/Clips")
     long = made.get_play_length()
     if abs(long - seconds) > 0.51 / rate:
         raise RuntimeError(f"{name} is {long} seconds long and not {seconds}")
     return long
 
 
+def some_movements(names):
+    """These movements again and nothing else: the bodies, their skeleton and the pictures stay as they are."""
+    skeleton = assets.load_asset(f"{HERE}/SK_Voidling_{SEEDS[0]}").skeleton
+    clips = json.loads(pathlib.Path(FOLDER, "clips.json").read_text())
+    if there := [name for name in names if assets.does_asset_exist(f"{HERE}/Clips/{name}")]:
+        raise RuntimeError(f"move the old files of {there} away first: Unreal would bring them in with its other importer")
+    for name in names:
+        say(f"movement {name}: {movement(name, clips[name]['rate'], clips[name]['seconds'], skeleton):.3f} seconds")
+    say("done")
+
+
 def main():
+    if names := os.environ.get("CATACLYSM_MODEL_MOVEMENTS", "").split():
+        return some_movements(names)
     made = pictures()
     wears = material(made)
     material(made, "Voidling_Dries", dries=True)
@@ -234,6 +253,10 @@ def main():
         say(f"body {seed}: corners at each distance {corners}")
     for name, clip in json.loads(pathlib.Path(FOLDER, "clips.json").read_text()).items():
         say(f"movement {name}: {movement(name, clip['rate'], clip['seconds'], skeleton):.3f} seconds")
+    finish(skeleton, parts)
+
+
+def finish(skeleton, parts):
     # THE SKELETON AND THE PHYSICS PARTS come out of the first body's import and are not saved with it. A body without its
     # skeleton on the disk is loaded without a word and never moves.
     for one in (skeleton, parts):

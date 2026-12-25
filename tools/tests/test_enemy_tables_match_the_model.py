@@ -178,8 +178,8 @@ def test_the_brutes_chase_speed_survives_into_the_table(archetype_rows) -> None:
     """One creature checked by name, because a loop over a model compared
     against itself can pass while carrying nothing anyone recognises.
 
-    The Brute is the one enemy in the slice with a second speed, so it is the
-    one whose ChaseSpeedMetresPerSecond is not the sentinel zero. If this
+    The Brute and the Hellhound are the two enemies with a second speed, so
+    theirs are not the sentinel zero. If this
     column ever became a copy of MoveSpeed, or were dropped, every other
     assertion in this file would still pass on six of the seven creatures.
     """
@@ -195,6 +195,15 @@ def test_the_brutes_chase_speed_survives_into_the_table(archetype_rows) -> None:
                                   abs=TOLERANCE)
 
 
+def test_the_hellhounds_two_speeds_survive_into_the_table(archetype_rows) -> None:
+    """It prowls until it has noticed somebody and runs from then on."""
+    row = archetype_rows["Hellhound"]
+    kind = model().ARCHETYPES["Hellhound"]
+    assert float(row["MoveSpeedMetresPerSecond"]) == pytest.approx(kind.move_speed, abs=TOLERANCE)
+    assert float(row["ChaseSpeedMetresPerSecond"]) == pytest.approx(kind.chase_speed, abs=TOLERANCE)
+    assert kind.chase_speed > kind.move_speed > 0.0
+
+
 def test_every_other_creature_uses_the_sentinel_chase_speed(archetype_rows) -> None:
     """Zero means "the same as MoveSpeed", so it must not be read as a speed.
 
@@ -204,12 +213,12 @@ def test_every_other_creature_uses_the_sentinel_chase_speed(archetype_rows) -> N
     it is still a sentinel and not an accident.
     """
     for name, kind in model().ARCHETYPES.items():
-        if name == "Brute":
+        if name in ("Brute", "Hellhound"):
             continue
         written = float(archetype_rows[name]["ChaseSpeedMetresPerSecond"])
         assert written == 0.0, (
-            f"{name} writes a chase speed of {written}. Only the Brute has a "
-            "second speed today; every other creature carries the zero "
+            f"{name} writes a chase speed of {written}. Only the Brute and "
+            "the Hellhound have a second speed today; every other creature carries the zero "
             "sentinel meaning it uses MoveSpeed in both states.")
         assert kind.chase_speed == 0.0
 

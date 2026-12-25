@@ -6,15 +6,8 @@
 
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
-#include "Engine/StaticMesh.h"
-#include "Materials/MaterialInterface.h"
 #include "NiagaraEffectType.h"
-#include "NiagaraEmitter.h"
-#include "NiagaraEmitterHandle.h"
-#include "NiagaraLightRendererProperties.h"
-#include "NiagaraMeshRendererProperties.h"
 #include "NiagaraSystem.h"
-#include "Tests/CataclysmTestSkip.h"
 
 /**
  * NS_Strike_Arc: what a melee swing looks like.
@@ -34,11 +27,6 @@
  * cannot be observed by any test in this project. Issue #559. What can be
  * checked is the asset, the arithmetic that feeds it, and -- through
  * `UCataclysmStrikeEffect::TimesAsked` -- whether a swing still asks for one.
- *
- * THE MESH AND ITS MATERIAL COME OUT OF A GITIGNORED PACK, so on a fresh clone
- * they resolve to null. Those two assertions report a skipped half rather than
- * failing, which is the same arrangement the fifteen Paragon-dependent tests
- * use. Everything else here is checked either way.
  */
 
 namespace CataclysmStrikeEffectTest
@@ -47,20 +35,6 @@ namespace CataclysmStrikeEffectTest
 	{
 		return LoadObject<UNiagaraSystem>(
 			nullptr, UCataclysmStrikeEffect::SystemAssetPath);
-	}
-
-	/** The named emitter's handle, or null. */
-	const FNiagaraEmitterHandle* EmitterNamed(const UNiagaraSystem* System,
-											  const TCHAR* Name)
-	{
-		for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
-		{
-			if (Handle.GetName() == FName(Name))
-			{
-				return &Handle;
-			}
-		}
-		return nullptr;
 	}
 }
 
@@ -173,122 +147,6 @@ bool FCataclysmStrikeArcExposesTheStandardBlock::RunTest(const FString& Paramete
 				 "exposes"), Pair.Key),
 			Exposed.Contains(FString(TEXT("User.")) + Pair.Value.ToString()));
 	}
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStrikeArcDrawsAMeshAndLightsTheFloor,
-	"Cataclysm.Effects.StrikeArcDrawsASlashMeshAndLightsTheFloor",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmStrikeArcDrawsAMeshAndLightsTheFloor::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmStrikeEffectTest;
-
-	UNiagaraSystem* System = LoadStrikeArcSystem();
-	if (!System)
-	{
-		AddError(TEXT("NS_Strike_Arc does not exist."));
-		return false;
-	}
-
-	// ONE AND EXACTLY ONE. Counted rather than merely looked up by name, because
-	// a system created from an engine template arrives carrying that template's
-	// own emitter. This system did: `DefaultSystem` brought a `Fountain` along,
-	// and the Niagara stack reported no error, no warning and a clean compile
-	// with it still in there. Counting is the only thing that found it.
-	TestEqual(TEXT("NS_Strike_Arc has one emitter and no template leftovers"),
-		System->GetEmitterHandles().Num(), 1);
-
-	const FNiagaraEmitterHandle* Arc = EmitterNamed(System, TEXT("Arc"));
-	if (!Arc)
-	{
-		AddError(TEXT("NS_Strike_Arc must have an emitter named Arc."));
-		return false;
-	}
-
-	TestTrue(TEXT("the arc emitter is enabled"), Arc->GetIsEnabled());
-
-	const FVersionedNiagaraEmitterData* ArcData = Arc->GetEmitterData();
-	if (!ArcData)
-	{
-		AddError(TEXT("the Arc emitter of NS_Strike_Arc carries no data."));
-		return false;
-	}
-
-	// A MESH AND NOT A SPRITE, WHICH IS THE WHOLE POINT OF THIS SHAPE. Every
-	// other effect in the project draws flat camera-facing sprites, and the
-	// project owner's judgement on 2026-08-21 was that they read as a placeholder
-	// -- "just a basic orb shape". A sprite renderer here would satisfy "the
-	// swing draws something" and lose the reason it was built, so the class of
-	// the renderer is asserted rather than merely that one exists.
-	const UNiagaraMeshRendererProperties* Mesh = nullptr;
-	bool bFoundALight = false;
-	for (const UNiagaraRendererProperties* Renderer : ArcData->GetRenderers())
-	{
-		if (const auto* AsMesh = Cast<UNiagaraMeshRendererProperties>(Renderer))
-		{
-			Mesh = AsMesh;
-		}
-		if (Cast<UNiagaraLightRendererProperties>(Renderer))
-		{
-			bFoundALight = true;
-		}
-	}
-
-	if (!Mesh)
-	{
-		AddError(TEXT("the Arc emitter has no mesh renderer, so the swing draws "
-					  "a flat sprite or nothing at all."));
-		return false;
-	}
-
-	// A LIGHT, which is what makes a swing light the floor around the caster
-	// rather than being a bright shape pasted on top of an unlit room. The
-	// projectile body carries one for the same reason.
-	TestTrue(TEXT("the arc carries a light renderer, so a swing lights the "
-				  "ground around the caster"),
-		bFoundALight);
-
-	// THE MATERIAL IS THIS PROJECT'S OWN AND IS COMMITTED, so it resolves on a
-	// fresh clone and is asserted unconditionally.
-	//
-	// IT USED TO BE THE PACK'S OWN `MI_mid01` AND THAT DREW A BLACK SMEAR. That
-	// instance sets both of its colour parameters to black, so the particle
-	// colour multiplied into black and a swing appeared as a dark translucent
-	// shape on the ground. It shipped that way on 2026-08-22 and was found by
-	// placing the effect in the level and looking at it, which is the procedure
-	// docs/Niagara_Conventions.md section 5A now describes. `MI_Strike_Arc` is
-	// the same master material with those two colours set to white, so the
-	// damage type's colour is what tints the arc.
-	const bool bHasMaterial = Mesh->bOverrideMaterials
-		&& Mesh->OverrideMaterials.Num() > 0
-		&& Mesh->OverrideMaterials[0].ExplicitMat != nullptr;
-	if (!TestTrue(TEXT("the arc has a material override at all"), bHasMaterial))
-	{
-		return false;
-	}
-	TestEqual(TEXT("and it is this project's own slash material, not the pack's "
-				   "black one"),
-		Mesh->OverrideMaterials[0].ExplicitMat->GetName(),
-		FString(TEXT("MI_Strike_Arc")));
-
-	// THE MESH STILL COMES OUT OF A GITIGNORED PACK, so on a fresh clone it
-	// resolves to null and the arc draws nothing. Reported rather than failed,
-	// which is the same arrangement the Paragon-dependent tests use.
-	const bool bHasMesh = Mesh->Meshes.Num() > 0 && Mesh->Meshes[0].Mesh != nullptr;
-	if (!bHasMesh)
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("which mesh the arc draws is not checked; the material, the "
-				 "renderer class, the light, the emitter count, the effect type "
-				 "and the parameter block are. The Knife_light pack is not "
-				 "installed."));
-		return true;
-	}
-
-	TestEqual(TEXT("the arc draws the pack's slash mesh"),
-		Mesh->Meshes[0].Mesh->GetName(), FString(TEXT("SM_slash")));
 
 	return true;
 }

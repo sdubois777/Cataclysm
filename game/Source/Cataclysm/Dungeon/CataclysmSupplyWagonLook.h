@@ -34,6 +34,9 @@ struct FCataclysmWagonPart
 
 	/** How large a wheel is that turns as the wagon rolls, or nought. */
 	float WheelRadiusCm;
+
+	/** Which soldier pulls it, if it is a rope: it runs from its place to his shoulder. */
+	int32 PulledBy = INDEX_NONE;
 };
 
 /**
@@ -41,7 +44,7 @@ struct FCataclysmWagonPart
  * owner approved both on 2026-12-23. ONLY A PICTURE: nothing here collides, has health or can be a target, and it knows no
  * rule. `ACataclysmSupplyWagon` tells it what to show.
  *
- * WITHOUT THE MODEL'S FILES it is a plain box, and without the soldiers' pack nobody is seen at the ropes.
+ * WITHOUT THE MODEL'S FILES it is a plain box, and without the soldiers' pack it rolls alone, with no ropes.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmSupplyWagonLook : public USceneComponent
@@ -52,6 +55,12 @@ public:
 	UCataclysmSupplyWagonLook();
 
 	static constexpr int32 Soldiers = 2;
+
+	/** Whether a bone or a material of the soldiers' body, by its name, belongs to the sword or the shield. Neither is drawn. */
+	static bool IsHeld(const FString& Name);
+
+	/** How long a rope's file is, along +X from its knot. It is stretched to the shoulder. */
+	static constexpr float RopeLongCm = 120.0f;
 
 	/** It looks damaged below this share of its health, as every placed thing does. */
 	static constexpr float DamagedBelow = 0.5f;
@@ -65,6 +74,12 @@ public:
 
 	/** Where a soldier stands: in the loop at the end of a rope. */
 	static FVector PlaceOfSoldier(int32 Which);
+
+	/** Where the rope of this soldier ends, in the world: his outer shoulder. Without him the rope is not drawn. */
+	FVector ShoulderOf(int32 Which) const;
+
+	/** Draws the ropes to where the shoulders are in this frame. */
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	/** Loads what is there and shows it whole. */
 	void Begin();
@@ -92,6 +107,7 @@ public:
 
 private:
 	void Draw();
+	void DrawTheRopes();
 	void PlaySoldiersClip();
 
 	UPROPERTY()

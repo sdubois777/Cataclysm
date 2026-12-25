@@ -4,6 +4,10 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
+#include "Animation/AnimSequence.h"
+#include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
@@ -12,6 +16,7 @@
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Engine/SkeletalMesh.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/IConsoleManager.h"
@@ -260,9 +265,258 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherThreeEyesTest, "Cataclysm.Watcher.FromHa
 		TestEqual(FString::Printf(TEXT("**none burns at %.0f degrees**"), Bearing + 60.0),
 				  WatcherTakes(Fight, Boss, FWatcher::StareAbility, Bearing + 60.0, 800.0), 0.0f);
 	}
-	const float Once = WatcherTakes(Fight, Boss, FWatcher::StareAbility, 0.0, 800.0);
-	TestTrue(TEXT("somebody at its body, where the wedges meet, is struck once"),
-			 IsSameLoss(WatcherTakes(Fight, Boss, FWatcher::StareAbility, 60.0, 20.0), Once));
+	// EACH WEDGE BEGINS AT ITS OWN EYE, on another side of the body, so between them nothing burns close by it either.
+	TestEqual(TEXT("**beside its body, between two of its eyes, nothing burns**"),
+			  WatcherTakes(Fight, Boss, FWatcher::StareAbility, 60.0, 250.0), 0.0f);
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherWedgesTest, "Cataclysm.Watcher.AWedgeLeavesItsEyeGoesThroughWhomItSeesAndEndsTwelveMetresFromItsMiddle")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss)
+	{
+		return false;
+	}
+	const FVector Middle = Fight.Room.At(0.0, 0.0, 0.0);
+	WoundTo(Boss, 0.49f);
+	for (const double Bearing : {0.0, 20.0, 110.0, 130.0, 235.0, 250.0})
+	{
+		const FVector Target = Fight.Room.At(Bearing, 700.0, 0.0);
+		FVector Facing;
+		const TArray<FWatcher::FStare> Stares = Boss->StaresAt(Target, Facing);
+		if (!TestEqual(TEXT("set-up: three wedges"), Stares.Num(), 3))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("at %.0f degrees it turns less than a sixth of a circle"), Bearing),
+				 FMath::Abs(FMath::FindDeltaAngleDegrees(0.0, Facing.Rotation().Yaw)) < 60.0);
+		double NearestMiss = 1.0e6;
+		double Farthest = 0.0;
+		for (const FWatcher::FStare& One : Stares)
+		{
+			TestTrue(TEXT("a wedge begins at an eye and not in its middle"), FVector::Dist2D(One.From, Middle) > 100.0);
+			const FVector To = Target - One.From;
+			if (FVector::DotProduct(To, One.Way) > 0.0)
+			{
+				NearestMiss = FMath::Min(NearestMiss, FMath::Abs(FVector::CrossProduct(One.Way, To).Z));
+			}
+			for (double Off = -FWatcher::StareAngleDegrees * 0.5; Off <= FWatcher::StareAngleDegrees * 0.5; Off += 2.5)
+			{
+				Farthest = FMath::Max(
+					Farthest, FVector::Dist2D(One.From + One.Way.RotateAngleAxis(Off, FVector::UpVector) * One.ReachCm, Middle));
+			}
+		}
+		TestTrue(FString::Printf(TEXT("**one goes straight through somebody at %.0f degrees**: %.1f cm beside them"), Bearing, NearestMiss),
+				 NearestMiss < 2.0);
+		TestTrue(FString::Printf(TEXT("**none reaches beyond 12 m from its middle**: %.1f"), Farthest),
+				 Farthest <= FWatcher::StareReachCm + 1.0 && Farthest > FWatcher::StareReachCm - 30.0);
+	}
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherLimbsTest, "Cataclysm.Watcher.ItStampsWithTheLimbNearestToTheMarkAndTurnsThatLimbOntoIt")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss)
+	{
+		return false;
+	}
+	struct FCase
+	{
+		double Bearing;
+		const TCHAR* Clip;
+		double Faces;
+	};
+	for (const FCase& One : {FCase{10.0, TEXT("Stamp_Ahead"), 10.0}, FCase{80.0, TEXT("Stamp_Right"), -10.0},
+							 FCase{130.0, TEXT("Stamp_Right"), 40.0}, FCase{200.0, TEXT("Stamp_Behind"), 20.0},
+							 FCase{270.0, TEXT("Stamp_Left"), 0.0}, FCase{320.0, TEXT("Stamp_Ahead"), -40.0}})
+	{
+		Fight.PutThePlayer(One.Bearing, 450.0);
+		Boss->BeginEnemyAbilityWindUp(FWatcher::StampAbility, Fight.Player);
+		const FCataclysmVoidClip* Clip = Boss->GetPendingClip();
+		TestEqual(FString::Printf(TEXT("**the limb for a mark at %.0f degrees**"), One.Bearing),
+				  FString(Clip ? Clip->Clip : TEXT("none")), FString(One.Clip));
+		TestEqual(TEXT("**and the way it turns meanwhile**"),
+				  FMath::FindDeltaAngleDegrees(One.Faces, Boss->GetFacingForTheBlow().Rotation().Yaw), 0.0, 0.5);
+		Boss->UseEnemyAbility(FWatcher::StampAbility, Fight.Player, Fight.Player->GetActorLocation());
+		TestTrue(TEXT("and once it has struck it faces as it likes"), Boss->GetFacingForTheBlow().IsZero());
+	}
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherSpitsTest, "Cataclysm.Watcher.ItSpitsAnEyeBetweenTwoAttacksOutOfItsMouth")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/true);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: it has its brain"), Brain))
+	{
+		return false;
+	}
+	Fight.PutThePlayer(180.0, 450.0);
+	TArray<FName> Left;
+	bool bAttacked = false;
+	float Spat = 0.0f;
+	for (int32 Steps = 0; Steps < 500 && Left.Num() < 2; ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+		if (Boss->IsChannellingItsOwnAttack())
+		{
+			Spat += 0.05f;
+			bAttacked |= Brain->WindingUpAbility != INDEX_NONE;
+		}
+		for (const FEye* Eye : Boss->EyesLying())
+		{
+			Left.AddUnique(Eye->FromBone);
+		}
+	}
+	if (!TestEqual(TEXT("**two eyes left two places of its mouth**"), Left.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first is the one its movement was made for"), Left[0] == FCataclysmVoidBodies::Watcher().SpitBones[0]);
+	TestFalse(TEXT("**while it spits it begins no attack**"), bAttacked);
+	TestEqual(TEXT("**and each leaves 0.95 seconds after it begins**"), Spat, 1.9f, 0.16f);
+	TestTrue(TEXT("nor does an eye lie on another"),
+			 FVector::Dist2D(Boss->EyesLying()[0]->GetActorLocation(), Boss->EyesLying().Last()->GetActorLocation()) > 150.0);
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherWalksOutTest, "Cataclysm.Watcher.ItWalksOutOfASpitOnceTheEyeHasLeftAndItsEyesGrowBrighterForAStare")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/true);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: it has its brain"), Brain))
+	{
+		return false;
+	}
+	// STRAIGHT AHEAD AND 8 M OFF, out of the reach of its limbs: a Stare.
+	Fight.PutThePlayer(0.0, 800.0);
+	for (int32 Steps = 0; Steps < 100 && Brain->WindingUpAbility != FWatcher::StareAbility; ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	if (!TestEqual(TEXT("set-up: it begins a stare"), Brain->WindingUpAbility, static_cast<int32>(FWatcher::StareAbility)))
+	{
+		return false;
+	}
+	PassWithTheEyes(Fight, Boss, 1.0f);
+	TestTrue(FString::Printf(TEXT("**its eyes grow brighter meanwhile: %.2f times**"), Boss->GetLight().Times),
+			 Boss->GetLight().Times > 1.6f);
+
+	for (int32 Steps = 0; Steps < 400 && !Boss->IsChannellingItsOwnAttack(); ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	if (!TestTrue(TEXT("set-up: it begins to spit an eye"), Boss->IsChannellingItsOwnAttack()))
+	{
+		return false;
+	}
+	const auto WalksOut = [&]
+	{
+		Boss->OneShotEndsAtSeconds = static_cast<float>(Fight.Room.World->GetTimeSeconds()) + 5.0f;
+		const FVector Before = Boss->GetCharacterMovement()->Velocity;
+		Boss->GetCharacterMovement()->Velocity = FVector(100.0, 0.0, 0.0);
+		Boss->UpdateLoopingAnimation();
+		Boss->GetCharacterMovement()->Velocity = Before;
+		return Boss->OneShotEndsAtSeconds <= 0.0f;
+	};
+	TestFalse(TEXT("CONTROL: with the eye still in its mouth it does not"), WalksOut());
+	for (int32 Steps = 0; Steps < 40 && Boss->IsChannellingItsOwnAttack(); ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	TestEqual(TEXT("set-up: the eye has left"), Boss->EyesLying().Num(), 1);
+	TestEqual(TEXT("set-up: and no attack has begun"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("**once the eye has left it walks out of the rest of the clip**"), WalksOut());
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherRisesTest, "Cataclysm.Watcher.ItGetsUpOnceAndNotAgainAsTheClipEnds")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss || !TestTrue(TEXT("its body is in the project"), Boss->ResolveBody()))
+	{
+		return false;
+	}
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Watcher();
+	const auto Loop = [Boss] { return Boss->CurrentLoopingAnimation ? Boss->CurrentLoopingAnimation->GetName() : FString(); };
+	Boss->bAsleepForTheFloorRule = true;
+	Boss->Tick(0.05f);
+	TestEqual(TEXT("set-up: it sleeps"), Loop(), FString(Body.Asleep));
+	Boss->BeginsToWake();
+	Fight.Pass(Boss, 0.3f);
+	TestTrue(TEXT("set-up: it is getting up"), Boss->IsPlayingAOneShot());
+	TestEqual(TEXT("**what lies under the clip by then is standing, not sleeping**"), Loop(), FString(Body.Idle));
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAndTheAnglersHaveEveryBoneAndClipTheTableNames")
+{
+	// THE LIGHT OF THEIR EYES needs no body.
+	FCataclysmVoidLight Light;
+	Light.Grow(1.0f, 0.4f);
+	Light.Step(nullptr, 0.5f);
+	TestEqual(TEXT("half way through a warning it is half as bright as it gets"), Light.Times, 1.75f, 0.001f);
+	Light.Step(nullptr, 0.6f);
+	TestEqual(TEXT("**at its end it is two and a half times as bright**"), Light.Times, 2.5f, 0.001f);
+	Light.Fall();
+	Light.Step(nullptr, 0.2f);
+	TestEqual(TEXT("**and falls back within 0.4 seconds**"), Light.Times, 1.75f, 0.001f);
+	Light.Step(nullptr, 0.3f);
+	TestEqual(TEXT("to what it was"), Light.Times, 1.0f, 0.001f);
+
+	TestTrue(TEXT("**the Watcher does not flinch**"),
+			 GetDefault<ACataclysmWatcherCharacter>()->HitReactionClipPaths.IsEmpty());
+	for (const FCataclysmVoidBody* Body : {&FCataclysmVoidBodies::Watcher(), &FCataclysmVoidBodies::Angler()})
+	{
+		const USkeletalMesh* Mesh = Cast<USkeletalMesh>(FSoftObjectPath(Body->MeshPath).TryLoad());
+		if (!TestNotNull(*FString::Printf(TEXT("the body %s is in the project"), Body->MeshPath), Mesh))
+		{
+			continue;
+		}
+		TArray<FName> Bones = Body->EyeBones;
+		Bones.Append(Body->FeetBones);
+		Bones.Append(Body->SpitBones);
+		if (!Body->PullingHandBone.IsNone())
+		{
+			Bones.Add(Body->PullingHandBone);
+		}
+		for (const FName& Bone : Bones)
+		{
+			TestTrue(FString::Printf(TEXT("%s has the bone %s"), *Mesh->GetName(), *Bone.ToString()),
+					 Mesh->GetRefSkeleton().FindBoneIndex(Bone) != INDEX_NONE);
+		}
+		const auto Length = [Body](const FString& Name)
+		{
+			const FString Path = FString::Printf(TEXT("%s/%s.%s"), Body->AnimationFolder, *Name, *Name);
+			const UAnimSequence* Clip = Cast<UAnimSequence>(FSoftObjectPath(Path).TryLoad());
+			return Clip ? Clip->GetPlayLength() : -1.0f;
+		};
+		for (const TCHAR* Name : Body->EveryClip())
+		{
+			TestTrue(FString::Printf(TEXT("**the clip %s is there**"), Name), Length(Name) > 0.0f);
+			if (Body->OpenedEnding && !Body->HasNoOpenedClip(Name))
+			{
+				TestTrue(FString::Printf(TEXT("**and %s with open shoulders**"), Name),
+						 Length(FString(Name) + Body->OpenedEnding) > 0.0f);
+			}
+		}
+		for (const FCataclysmVoidClip& One : Body->Attacks)
+		{
+			TestTrue(FString::Printf(TEXT("%s strikes before it ends"), One.Clip), Length(One.Clip) > One.StrikeSeconds);
+		}
+	}
 	return true;
 }
 
@@ -315,8 +569,8 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyesTest, "Cataclysm.Watcher.TheEyesItDr
 	TestEqual(TEXT("it has 2% of the Watcher's health"),
 			  Eye->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetMaxHealthAttribute()),
 			  Boss->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * 0.02f, 1.0f);
-	TestEqual(TEXT("and lies 3 m from the Watcher's middle"),
-			  FVector::Dist2D(Eye->GetActorLocation(), Boss->GetActorLocation()), 300.0, 5.0);
+	TestEqual(TEXT("**and lies 4.5 m from the Watcher's middle, clear of its arms**"),
+			  FVector::Dist2D(Eye->GetActorLocation(), Boss->GetActorLocation()), 450.0, 5.0);
 
 	FCataclysmHitDelivery Delivery;
 	Delivery.bCannotCriticallyStrike = true;
@@ -395,6 +649,62 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyeIsAThingTest, "Cataclysm.Watcher.AnEy
 	return true;
 }
 
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyeLookTest, "Cataclysm.Watcher.ADroppedEyeIsDrawnAsTheVoidsEyeAndNothingOfItIsLeft")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	FEye* Eye = Boss ? Boss->DropAnEye() : nullptr;
+	if (!TestNotNull(TEXT("set-up: an eye"), Eye))
+	{
+		return false;
+	}
+	const auto BodiesDrawn = [Eye]
+	{
+		int32 Drawn = 0;
+		Eye->ForEachComponent<UMeshComponent>(/*bIncludeFromChildActors=*/false, [&Drawn, Eye](const UMeshComponent* Part)
+		{
+			// ITS BODY AND THE PLACEHOLDER'S CYLINDER. Its health bar is a mesh component too and stays.
+			const bool bIsABody = Part == Eye->GetMesh() || Part->GetFName() == FName(TEXT("PlaceholderBody"));
+			Drawn += bIsABody && Part->GetVisibleFlag() ? 1 : 0;
+		});
+		return Drawn;
+	};
+	const TWeakObjectPtr<const ACataclysmModelLook> Look = Eye->GetLook();
+	const TCHAR* Model = FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Eye);
+	if (!TestTrue(TEXT("**it is drawn as the Void's eye from its first moment**"), Look.IsValid() && Look->CountOf(Model) == 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**and as no body**"), BodiesDrawn(), 0);
+	const FVector Left = Look->GetActorLocation();
+	PassWithTheEyes(Fight, Boss, 1.0f);
+	TestTrue(TEXT("**it flies with it**"), Look.IsValid() && FVector::Dist2D(Left, Look->GetActorLocation()) > 100.0);
+	TestTrue(TEXT("and lies where it lies"), Look.IsValid() && FVector::Dist2D(Eye->GetActorLocation(), Look->GetActorLocation()) < 1.0);
+
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeEvaded = true;
+	Delivery.bCannotBeMitigated = true;
+	UCataclysmSkillEffects::ApplyDirectDamage(Fight.Player, Eye, 1.0e9f, Delivery);
+	TestTrue(TEXT("set-up: the eye died"), UCataclysmSkillEffects::IsDead(Eye));
+	TestTrue(TEXT("**its eye closes with its death**"), !Look.IsValid() || Look->IsEnding());
+	TestEqual(TEXT("and no body comes out from under it"), BodiesDrawn(), 0);
+	Fight.Pass(Boss, 1.0f);
+	TestFalse(TEXT("**and nothing of it is left**"), Look.IsValid());
+
+	// ONE THAT IS TAKEN AWAY and does not die, as after its 15 seconds.
+	FEye* Second = Boss->DropAnEye();
+	const TWeakObjectPtr<const ACataclysmModelLook> SecondLook = Second ? Second->GetLook() : nullptr;
+	if (!TestTrue(TEXT("set-up: a second eye"), SecondLook.IsValid()))
+	{
+		return false;
+	}
+	Second->Destroy();
+	TestTrue(TEXT("**taken away it closes too**"), !SecondLook.IsValid() || SecondLook->IsEnding());
+	return true;
+}
+
 CATACLYSM_WATCHER_TEST(FCataclysmWatcherLaneTest, "Cataclysm.Watcher.ADroppedEyeBurnsThreeLanesInItsFifteenSeconds")
 {
 	using namespace CataclysmWatcherTest;
@@ -405,12 +715,15 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherLaneTest, "Cataclysm.Watcher.ADroppedEye
 	{
 		return false;
 	}
-	Fight.PutThePlayer(90.0, 1000.0);
-	const float Stamp = WatcherTakes(Fight, Boss, FWatcher::StampAbility, 90.0, 1000.0);
+	// ON THE EYE'S SIDE: from the other the lane would end before them.
+	Fight.PutThePlayer(270.0, 1000.0);
+	const float Stamp = WatcherTakes(Fight, Boss, FWatcher::StampAbility, 270.0, 1000.0);
 	const FVector At = Eye->GetActorLocation();
 	int32 Lanes = 0;
 	float Before = Fight.PlayersHealth();
 	float LastLoss = 0.0f;
+	int32 Marked = 0;
+	bool bWasMarked = false;
 	PassWithTheEyes(Fight, Boss, 14.9f, [&]
 	{
 		Fight.HealThePlayerNoMore();
@@ -420,10 +733,13 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherLaneTest, "Cataclysm.Watcher.ADroppedEye
 		{
 			++Lanes;
 			LastLoss = Before - Now;
+			Marked += bWasMarked ? 1 : 0;
 		}
 		Before = Now;
+		bWasMarked = Warnings(Fight.Room.World).Num() > 0;
 	});
 	TestEqual(TEXT("**three lanes strike one who stands still**"), Lanes, 3);
+	TestEqual(TEXT("**and the floor was marked before each**"), Marked, 3);
 	// WITHIN ONE PER CENT, because a refresh of the player's stats lets one step's healing through in the lane's own step.
 	TestTrue(FString::Printf(TEXT("each half of a stamp: %.3f of %.3f"), LastLoss, Stamp),
 			 FMath::Abs(LastLoss - Stamp * 0.5f) <= Stamp * 0.01f);

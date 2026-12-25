@@ -1,0 +1,134 @@
+"""The one set of pictures that everything Death places in a dungeon wears: old bone, grey wood, broken floor stone, rusted iron, black glass, grave earth, linen and pale light.
+
+    python death_things_surfaces.py <folder> [<surface> ...]
+
+It writes `death_things_colour.png`, `death_things_normal.png` and `death_things_orm.png` in the way of `demon_surfaces.py`, whose strips and lines it uses:
+blue of the third picture is metal where a corner's alpha is 1 and light where it is 0. DEATH HAS NO FIRE: its light is pale and cold, and little of it.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from demon_surfaces import Dark, main
+from war_surfaces import mix, step
+
+STRIPS = {"bone": (0.00, 0.20), "wood": (0.20, 0.35), "stone": (0.35, 0.50), "iron": (0.50, 0.61), "glass": (0.61, 0.75), "earth": (0.75, 0.86), "linen": (0.86, 0.96), "pale": (0.96, 1.00)}
+
+
+class Grave(Dark):
+    strips, luck = STRIPS, 9000
+
+
+def bone():
+    """Bare bone that has lain in the earth: yellow-grey, brown in its pores, polished where it stands out, split along its length."""
+    s = Grave("bone")
+    fibres, old, broad = s.rough(0.9, 1, 3, long=9), s.rough(6, 2, 5), s.rough(22, 3, 3)
+    pores = step(s.n(0.7, 4) + 0.5 * s.rough(7, 5, 3), 0.75, 1.25)
+    split = s.lines(64, 17, 0.07, 6, tilt=0.06)
+    colour = mix((0.105, 0.082, 0.056), (0.335, 0.290, 0.220), step(0.8 * old + 0.35 * fibres + 0.5 * broad, -0.95, 0.85))
+    colour = mix(colour, (0.060, 0.042, 0.026), 0.75 * step(s.rough(9, 7, 5) - 0.3 * old, 0.25, 0.85))
+    colour = mix(colour, (0.075, 0.083, 0.066), 0.35 * step(s.rough(14, 8, 3), 0.35, 0.9))
+    colour = mix(colour, (0.018, 0.012, 0.008), np.maximum(split, 0.7 * pores))
+    return colour, 0.035 * fibres + 0.05 * old - 0.10 * pores - 0.20 * split, 0.56 + 0.10 * old + 0.16 * step(broad, 0, 0.8), 0 * old
+
+
+def wood():
+    """A post that has stood in the rain for a hundred years: silver-grey, deep splits along it, black with rot in patches."""
+    s = Grave("wood")
+    fibres, wide, broad = s.rough(0.55, 1, 3, long=30), s.rough(2.4, 2, 4, long=14), s.rough(19, 3, 3, long=1.6)
+    split = np.maximum(s.lines(48, 62, 0.28, 4, tilt=0.015), 0.7 * s.lines(80, 22, 0.10, 5, tilt=0.02))
+    rot = step(broad + 0.35 * wide, 0.20, 0.75)
+    colour = mix((0.050, 0.046, 0.042), (0.190, 0.180, 0.165), step(0.7 * fibres + 0.7 * wide, -1.0, 1.0))
+    colour = mix(colour, (0.020, 0.017, 0.014), 0.80 * rot)
+    colour = mix(colour, (0.060, 0.070, 0.050), 0.45 * step(s.rough(5, 6, 4) + 0.5 * broad, 0.45, 0.95))
+    colour = mix(colour, (0.006, 0.005, 0.004), split)
+    return colour, 0.10 * fibres + 0.16 * wide - 0.55 * split - 0.10 * rot, 0.84 + 0.08 * fibres - 0.10 * rot, 0 * broad
+
+
+def stone():
+    """The floor's grey slabs, broken: worn on top, with fine cracks, grave earth trodden into every hollow."""
+    s = Grave("stone")
+    grain, broad, middle = s.rough(1.1, 1, 4), s.rough(24, 2, 4), s.rough(6, 3, 5)
+    crack = s.lines(22, 26, 0.16, 4, tilt=1.4)
+    chips = step(s.rough(4.5, 5, 4) + 0.3 * broad, 0.42, 0.62)
+    colour = mix((0.060, 0.058, 0.056), (0.175, 0.170, 0.162), step(0.5 * grain + 0.7 * broad + 0.5 * middle, -1.0, 1.0))
+    colour = mix(colour, (0.030, 0.026, 0.021), 0.75 * step(middle - 0.4 * grain, 0.20, 0.75))
+    colour = mix(colour, (0.012, 0.010, 0.009), crack)
+    return colour, 0.07 * grain + 0.10 * middle - 0.30 * chips - 0.35 * crack, 0.86 + 0.06 * grain, 0 * broad
+
+
+def iron():
+    """Iron out of a grave: rust has eaten nearly all of it, in scales of every size that lift; only here and there is it still black metal."""
+    s = Grave("iron")
+    grain, broad, middle = s.rough(1.0, 2, 4), s.rough(10, 3, 4), s.rough(3.2, 4, 5)
+    # THE SCALES: where the noise passes a height a layer has come off, three layers deep. So their rims wander, and none is like the next.
+    layers = sum(step(middle + 0.45 * broad + 0.12 * grain, at, at + 0.05) for at in (-0.35, 0.05, 0.42)) / 3
+    pits = step(s.n(1.3, 6) + 0.4 * broad, 0.50, 0.85)
+    sound = step(broad - 0.3 * middle, 0.42, 0.62) * (1 - pits)
+    colour = mix((0.022, 0.012, 0.008), (0.088, 0.041, 0.021), step(0.5 * grain + 0.9 * layers + 0.4 * broad, -0.5, 1.4))
+    colour = mix(colour, (0.150, 0.092, 0.054), 0.40 * step(s.rough(2.2, 5, 4) + 0.3 * layers, 0.45, 1.0))
+    colour = mix(colour, (0.036, 0.034, 0.033), 0.85 * sound)
+    colour = mix(colour, (0.009, 0.006, 0.004), 0.75 * pits)
+    return colour, 0.20 * layers + 0.05 * grain - 0.16 * pits, 0.90 - 0.36 * sound + 0.06 * grain, 0.08 + 0.80 * sound
+
+
+def glass():
+    """Volcanic glass, black: struck into shells with sharp ridges between them, each with the fine rings of the blow. A little grey where it is thin."""
+    s = Grave("glass")
+    high, tint = 0.0, 0.0
+    for size, deep, seed in ((16.0, 1.0, 1), (6.0, 0.30, 5)):
+        gap, luck = s.lumps(size, seed)
+        way = luck * 2 * np.pi * 5
+        lean = np.sin((s.u * np.round(np.cos(way) * 11) / 200 + 0.06 * s.v * np.sin(way)) * 2 * np.pi)
+        shell = np.minimum(gap / (0.42 * size), 1)
+        # THE RINGS run out from one side of a shell and grow weaker.
+        rings = 0.035 * np.sin(gap * (9.0 if size > 10 else 16.0) + 9 * luck) * (1 - shell) ** 1.5
+        high = high + deep * (0.55 * lean * step(gap, 0, 1.2) - 0.45 * (1 - (1 - shell) ** 2) + rings)
+        tint = tint + 0.5 * luck
+    edge = 1 - step(s.lumps(16.0, 1)[0], 0.0, 0.28)
+    colour = mix((0.0045, 0.0045, 0.0055), (0.016, 0.017, 0.019), step(tint, 0.2, 0.9))
+    colour = mix(colour, (0.085, 0.088, 0.090), 0.55 * edge)
+    dust = step(s.rough(9, 9, 5), 0.25, 0.9)
+    colour = mix(colour, (0.070, 0.066, 0.060), 0.28 * dust)
+    return colour, 0.62 * high, 0.10 + 0.34 * dust + 0.10 * edge, 0 * dust
+
+
+def earth():
+    """Black earth of a grave: crumbs, small stones, threads of root."""
+    s = Grave("earth")
+    gap, luck = s.lumps(2.6, 1)
+    crumbs, broad = s.rough(0.9, 2, 5), s.rough(13, 3, 4)
+    pebble = step(luck, 0.86, 0.90) * step(gap, 0.1, 0.5)
+    root = np.maximum(s.lines(34, 30, 0.10, 4, tilt=0.7), s.lines(30, 16, 0.06, 5, tilt=1.2))
+    colour = mix((0.012, 0.0095, 0.0075), (0.046, 0.036, 0.028), step(0.6 * crumbs + 0.5 * broad + 0.6 * luck, -0.6, 1.0))
+    colour = mix(colour, (0.110, 0.104, 0.095), 0.8 * pebble)
+    colour = mix(colour, (0.090, 0.070, 0.048), 0.7 * root)
+    return colour, 0.35 * step(gap, 0, 0.7) * (0.4 + luck) + 0.16 * crumbs + 0.12 * root, 0.95 - 0.1 * pebble, 0 * broad
+
+
+def linen():
+    """Burial linen: a coarse weave gone grey, brown where water dried in it, with threads pulled out."""
+    s = Grave("linen")
+    along, across = np.sin(s.u * 2 * np.pi * 640 / 200), np.sin(s.v * 2 * np.pi * 3.2)
+    weave = 0.5 * np.maximum(along, across) + 0.2 * s.rough(0.7, 1, 2)
+    fold, water = s.rough(9, 2, 4, long=2.2), s.crests(16, 3)
+    stain = step(s.rough(18, 4, 4), 0.0, 0.7)
+    colour = mix((0.105, 0.100, 0.090), (0.265, 0.255, 0.230), step(0.5 * weave + 0.7 * fold, -0.8, 0.9))
+    colour = mix(colour, (0.088, 0.066, 0.044), 0.6 * stain)
+    colour = mix(colour, (0.060, 0.044, 0.030), 0.5 * step(water, 0.90, 0.99) * step(s.rough(20, 5, 3), 0, 0.5))
+    return colour, 0.035 * weave + 0.10 * fold, 0.92 + 0.05 * weave, 0 * fold
+
+
+def pale():
+    """What gives Death's cold light: milky horn, brighter where it is thin. It shines only as far as a corner's alpha allows it."""
+    s = Grave("pale")
+    veins, cloud = step(s.crests(5, 1, long=1.6), 0.86, 0.99), s.rough(6, 2, 4, long=1.5)
+    colour = mix((0.190, 0.185, 0.165), (0.420, 0.415, 0.380), step(cloud, -0.8, 0.8))
+    colour = mix(colour, (0.075, 0.065, 0.050), 0.6 * veins)
+    return colour, 0.04 * cloud + 0.05 * veins, 0.42 + 0.10 * cloud, np.clip(0.62 + 0.30 * cloud - 0.45 * veins, 0.05, 1)
+
+
+SURFACES = {"bone": bone, "wood": wood, "stone": stone, "iron": iron, "glass": glass, "earth": earth, "linen": linen, "pale": pale}
+
+if __name__ == "__main__":
+    main("death_things", SURFACES, STRIPS)

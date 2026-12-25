@@ -4,12 +4,22 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
+#include "Animation/AnimSequence.h"
 #include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmBodySlide.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
 /** The Angler, the Void's escort, in the Void Nexus's round room, 18 m to its wall. 2026-12-23. */
@@ -175,6 +185,73 @@ CATACLYSM_ANGLER_TEST(FCataclysmAnglerPullTest, "Cataclysm.Angler.WhoeverStandsI
 	return true;
 }
 
+CATACLYSM_ANGLER_TEST(FCataclysmAnglerThreadsTest, "Cataclysm.Angler.WhoIsCaughtHangsOnThreadsFromItsHandAndLeansUntilItLetsGo")
+{
+	using namespace CataclysmAnglerTest;
+	FNexusFight Fight(*this);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	FAngler* Angler = StandTheAngler(*this, Fight, Mode, /*bWithItsBrain=*/false);
+	const USkeletalMeshComponent* Body = Angler ? Fight.Player->GetMesh() : nullptr;
+	if (!TestNotNull(TEXT("set-up: an Angler, and a player with a body"), Body))
+	{
+		return false;
+	}
+	const FTransform Stood = Body->GetRelativeTransform();
+	const TCHAR* Model = FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Threads);
+	const auto LengthOf = [Model](const ACataclysmModelLook& Look)
+	{
+		const UInstancedStaticMeshComponent* Drawn = Look.DrawnWith(Model);
+		// THE FOURTH OF ITS NUMBERS (`ACataclysmModelLook::NumbersEach`).
+		return Drawn && Drawn->PerInstanceSMCustomData.IsValidIndex(3) ? Drawn->PerInstanceSMCustomData[3] : -1.0f;
+	};
+	const auto Degrees = [Body] { return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Body->GetUpVector().Z, -1.0, 1.0))); };
+
+	Angler->BeginEnemyAbilityWindUp(FAngler::PullAbility, Fight.Player);
+	Angler->UseEnemyAbility(FAngler::PullAbility, Fight.Player, Fight.Player->GetActorLocation());
+	const TWeakObjectPtr<ACataclysmModelLook> Look = Angler->HangsThemOn().Num() == 1 ? Angler->HangsThemOn()[0].Look : nullptr;
+	if (!TestTrue(TEXT("**at the strike threads run to whom it caught**"), Look.IsValid() && Look->CountOf(Model) == 1))
+	{
+		return false;
+	}
+	const FVector Began = Look->GetActorLocation();
+	const float Long = LengthOf(*Look);
+	TestTrue(TEXT("they stick to the player"), FVector::Dist2D(Began, Fight.Player->GetActorLocation()) < 60.0);
+	TestEqual(TEXT("**and reach to its hand**"), static_cast<double>(Long), FVector::Dist(Began, Angler->PullingHandAt()), 1.0);
+
+	Fight.Pass(Angler, 0.25f);
+	if (!TestTrue(TEXT("they hold during the drag"), Look.IsValid() && !Look->IsEnding()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**their end goes along with the body**"), FVector::Dist2D(Began, Look->GetActorLocation()) > 100.0
+			 && FVector::Dist2D(Look->GetActorLocation(), Fight.Player->GetActorLocation()) < 120.0);
+	TestEqual(TEXT("**the other stays at the hand**"), static_cast<double>(LengthOf(*Look)),
+			  FVector::Dist(Look->GetActorLocation(), Angler->PullingHandAt()), 5.0);
+	TestTrue(TEXT("and they are shorter"), LengthOf(*Look) < Long - 50.0f);
+	TestEqual(TEXT("**the body leans**"), Degrees(), static_cast<double>(FCataclysmBodySlide::LeansDegrees), 1.0);
+	const FVector Hand = Angler->PullingHandAt() - Fight.Player->GetActorLocation();
+	TestTrue(TEXT("**toward the hand**"), FVector::DotProduct(Body->GetUpVector(), Hand.GetSafeNormal2D()) > 0.4);
+
+	Fight.Pass(Angler, FAngler::DragSeconds - 0.25f + 0.5f);
+	TestFalse(TEXT("**half a second after it none is left**"), Look.IsValid());
+	TestEqual(TEXT("and it holds nobody"), Angler->HangsThemOn().Num(), 0);
+	TestTrue(TEXT("**and the body stands as it stood**"), Body->GetRelativeTransform().Equals(Stood, 0.1));
+
+	// ITS DEATH LETS GO TOO.
+	Fight.PutThePlayer(0.0, 0.0);
+	Angler->BeginEnemyAbilityWindUp(FAngler::PullAbility, Fight.Player);
+	Angler->UseEnemyAbility(FAngler::PullAbility, Fight.Player, Fight.Player->GetActorLocation());
+	const TWeakObjectPtr<ACataclysmModelLook> Second = Angler->HangsThemOn().Num() == 1 ? Angler->HangsThemOn()[0].Look : nullptr;
+	TestTrue(TEXT("set-up: it holds them again"), Second.IsValid());
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeEvaded = true;
+	Delivery.bCannotBeMitigated = true;
+	UCataclysmSkillEffects::ApplyDirectDamage(Fight.Player, Angler, 1.0e9f, Delivery);
+	TestTrue(TEXT("**dead, it lets go**"), !Second.IsValid() || Second->IsEnding());
+	return true;
+}
+
 CATACLYSM_ANGLER_TEST(FCataclysmAnglerOneAtATimeTest, "Cataclysm.Angler.OnePullAtATimeOnAFloorAndTheOthersShootOn")
 {
 	using namespace CataclysmAnglerTest;
@@ -186,6 +263,7 @@ CATACLYSM_ANGLER_TEST(FCataclysmAnglerOneAtATimeTest, "Cataclysm.Angler.OnePullA
 	{
 		return false;
 	}
+	Second->SetActorRotation(FRotator(0.0f, -90.0f, 0.0f)); // It looks at the player (issue #3188).
 	int32 MostAtOnce = 0;
 	int32 Pulls = 0;
 	int32 Shots = 0;
@@ -265,7 +343,22 @@ CATACLYSM_ANGLER_TEST(FCataclysmAnglerBoltTest, "Cataclysm.Angler.ItsBoltStrikes
 		Fight.Pass(Angler, 1.5f);
 	});
 	TestTrue(TEXT("**its bolt flies 7 m and strikes**"), Lost > 1.0f);
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Angler();
+	for (const double Size : {1.0, 1.44})
+	{
+		Angler->SetActorScale3D(FVector(Size));
+		Angler->UseEnemyAbility(FAngler::BoltAbility, Fight.Player, Fight.Player->GetActorLocation());
+		if (TestNotNull(TEXT("set-up: it has shot"), Angler->LastShotFired.Get()))
+		{
+			const FVector From = Angler->LastShotFired->GetActorLocation() - Angler->GetActorLocation();
+			TestEqual(FString::Printf(TEXT("**at %.2f times its size the bolt leaves before it at its eye**"), Size),
+					  From.Size2D(), Body.ShotAheadCm * Size, 1.0);
+			TestEqual(TEXT("**and as high**"), From.Z, Body.ShotAboveMiddleCm * Size, 1.0);
+		}
+	}
+	Angler->SetActorScale3D(FVector::OneVector);
 
+	TestEqual(TEXT("CONTROL: its eye shines as it does at rest"), Angler->GetLight().Times, 1.0f, 0.001f);
 	Angler->BeginEnemyAbilityWindUp(FAngler::PullAbility, Fight.Player);
 	FCataclysmHitDelivery Delivery;
 	Delivery.bCannotCriticallyStrike = true;
@@ -275,6 +368,72 @@ CATACLYSM_ANGLER_TEST(FCataclysmAnglerBoltTest, "Cataclysm.Angler.ItsBoltStrikes
 	TestTrue(TEXT("set-up: it died"), UCataclysmSkillEffects::IsDead(Angler));
 	TestEqual(TEXT("**its circle goes with it**"), Angler->OwnMarkers.Num(), 0);
 	TestFalse(TEXT("and the floor's rest runs on"), Mode->APullMayBegin());
+	return true;
+}
+
+CATACLYSM_ANGLER_TEST(FCataclysmAnglerLightTest, "Cataclysm.Angler.ItsEyeGrowsBrighterWhileItPullsAndNotAfterAPullIsBrokenOff")
+{
+	using namespace CataclysmAnglerTest;
+	FNexusFight Fight(*this);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	FAngler* Angler = StandTheAngler(*this, Fight, Mode, /*bWithItsBrain=*/true);
+	ACataclysmEnemyController* Brain = Angler ? Cast<ACataclysmEnemyController>(Angler->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: it has its brain"), Brain))
+	{
+		return false;
+	}
+	for (int32 Steps = 0; Steps < 240 && Brain->WindingUpAbility != FAngler::PullAbility; ++Steps)
+	{
+		Fight.Pass(Angler, 0.05f);
+	}
+	if (!TestEqual(TEXT("set-up: it begins a pull"), Brain->WindingUpAbility, static_cast<int32>(FAngler::PullAbility)))
+	{
+		return false;
+	}
+	Fight.Pass(Angler, 0.8f);
+	TestEqual(TEXT("set-up: it still pulls"), Brain->WindingUpAbility, static_cast<int32>(FAngler::PullAbility));
+	TestTrue(FString::Printf(TEXT("**while it pulls its eye grows brighter: %.2f times**"), Angler->GetLight().Times),
+			 Angler->GetLight().Times > 1.6f);
+	Brain->CancelWindUp();
+	// HELD, so that it begins nothing new meanwhile.
+	Angler->DetachFromControllerPendingDestroy();
+	Fight.Pass(Angler, 0.6f);
+	TestEqual(TEXT("**broken off, it shines as at rest again**"), Angler->GetLight().Times, 1.0f, 0.001f);
+	return true;
+}
+
+CATACLYSM_ANGLER_TEST(FCataclysmAnglerArmTest, "Cataclysm.Angler.ItsClipsBlendInAsSlowlyAsItsLoopsAndEndInWhatItDoesByThen")
+{
+	using namespace CataclysmAnglerTest;
+	const float Own = FCataclysmVoidBodies::Angler().LoopBlendSeconds;
+	const FAngler* Angler = GetDefault<FAngler>();
+	TestTrue(TEXT("set-up: its body has a blend time of its own"), Own > UCataclysmCreatureAnimInstance::DefaultBlendSeconds);
+	TestEqual(TEXT("**an attack's clip comes up as slowly as a loop**"), Angler->BlendInSecondsOf(1.1f, /*bStands=*/true), Own);
+	TestEqual(TEXT("**and a flinch out of its walk**"), Angler->BlendInSecondsOf(0.53f, /*bStands=*/false), Own);
+	TestEqual(TEXT("a flinch while it stands comes at once"), Angler->BlendInSecondsOf(0.53f, /*bStands=*/true),
+			  UCataclysmCreatureAnimInstance::DefaultBlendSeconds);
+	TestEqual(TEXT("CONTROL: a body with no such time keeps the usual one"),
+			  GetDefault<ACataclysmShieldbearerCharacter>()->BlendInSecondsOf(1.1f, /*bStands=*/false),
+			  UCataclysmCreatureAnimInstance::DefaultBlendSeconds);
+
+	FNexusFight Fight(*this);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	FAngler* One = StandTheAngler(*this, Fight, Mode, /*bWithItsBrain=*/false);
+	if (!One || !TestTrue(TEXT("its body is in the project"), One->ResolveBody()))
+	{
+		return false;
+	}
+	One->GetCharacterMovement()->Velocity = FVector(300.0, 0.0, 0.0);
+	One->Tick(0.05f);
+	TestTrue(TEXT("set-up: it walks"), One->CurrentLoopingAnimation && One->CurrentLoopingAnimation == One->JogAnimation);
+	One->BeginEnemyAbilityWindUp(FAngler::BoltAbility, Fight.Player);
+	One->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+	Fight.Pass(One, 0.2f);
+	TestTrue(TEXT("while the clip comes up the loop under it stays"), !One->CurrentLoopingAnimation);
+	Fight.Pass(One, 0.3f);
+	TestTrue(TEXT("set-up: the clip still plays"), One->IsPlayingAOneShot());
+	TestTrue(TEXT("**once it hides the walk, standing lies under it**"),
+			 One->CurrentLoopingAnimation && One->CurrentLoopingAnimation == One->IdleAnimation);
 	return true;
 }
 

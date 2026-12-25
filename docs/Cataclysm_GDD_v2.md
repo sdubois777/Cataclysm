@@ -719,7 +719,7 @@ A player carrying several damage types will have far more skills available than 
 
   
 
-**A CHANGE OF WEAPONS NEVER TAKES A SKILL OFF A KEY WHILE IT IS STILL IN THE POOL.** Ruled by the project owner on 2026-11-24 (issue #837). Putting a second weapon on adds its skills to the pool and leaves every key as it was, so the keys never change because of which hand a weapon went into; taking a weapon off changes only the keys whose skills it took with it, each taking the next skill in the pool made for it. A key the player has not chosen for holds a skill that does something before one that is not built yet, and the skills the game put on keys by itself are remembered and saved with the character, as the player's own choices are. A choice whose weapon is off is kept and returns with the weapon, across a save and a load as in play.
+**A CHANGE OF WEAPONS NEVER TAKES A SKILL OFF A KEY WHILE IT IS STILL IN THE POOL, except to give the key back to the skill a weapon took from it.** Ruled by the project owner on 2026-11-24 (issue #837); the exception by the coordinating session on 2026-12-24. Putting a second weapon on adds its skills to the pool and leaves every key as it was, so the keys never change because of which hand a weapon went into; taking a weapon off changes only the keys whose skills it took with it, each taking the next skill in the pool made for it. A key the player has not chosen for holds a skill that does something before one that is not built yet, and the skills the game put on keys by itself are remembered and saved with the character, as the player's own choices are. A choice whose weapon is off is kept and returns with the weapon, across a save and a load as in play. A skill the game put on a key by itself returns with its weapon too, when what took its place came from a weapon that was already worn then, or is gone itself. A skill of a weapon put on later keeps its key as long as that weapon is worn, and so does one the player has chosen for the key meanwhile. A load forgets what left, so then the weapon brings nothing back.
 
   
 
@@ -729,7 +729,7 @@ A player carrying several damage types will have far more skills available than 
 | Heavy Attack (RMB) | No cooldown: each use takes 1.2 to 2.2 swings at the weapon's own attack speed, so attack speed shortens it. More impactful hits with slower or longer animations. Often the primary damage button. |
 | Special (Q) | Highly varied — traps, deployables, grenades, pets, terrain effects. Defines playstyle more than any other slot. |
 | Support (W) | Buffs, shields, stances, curses, banners. Shorter to medium duration utility. |
-| Aura (E) | Persistent AOE effect centered on the player. Reserves a percentage of maximum mana (of maximum health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
+| Aura (E) | Persistent AOE effect centered on the player. Reserves a percentage of maximum mana (of maximum health under Water to Blood) while active, and costs nothing per second. Toggled on and off, by a key that has just gone down and never by one that is held. While it is on, its box on the skill bar has a border in its damage type's colour; so has a buff's that is held as an aura. |
 | Ultimate (R) | High-impact, long cooldown. Reserved for critical moments or boss phases. |
 | Movement (Space) | Gap closers, escapes, repositioning tools. Some also deal damage or deploy effects on use. |
 
@@ -3163,6 +3163,10 @@ Reaper cannot be maddened**: it attacks the player and nobody else, so a madness
 **It is limited instead by diminishing distance.** Each displacement applied to a target that has already been displaced within the last 5 seconds moves it **half as far as the one before** — the full distance, then half, then a quarter, and so on. The count resets once 5 seconds pass in which that target is not displaced at all. There is no damage threshold, no immunity flag and no boss exemption: a boss is pushed under the same halving as anything else, because a boss pushed four meters is still fighting, while a boss held still is not a fight. That is the whole difference between this rule and the one above it. **One boss is not pushed: the Void Nexus**, which stands in the middle of its room for the whole of its fight (2026-12-21). A shove on it still lands and staggers it, and moves it nowhere. It has hit no wall, so a skill that hurts a target for being knocked into one, such as Haymaker, does not. **Nor does anything move what a floor's or an enemy's modifier or a boss sets down**, such as an altar, a portal or a bone pyre (2026-12-23): no push, pull, drag, knockdown or exchange of places, and it does not count as a moved enemy. The only exceptions are things whose own words say that they walk or are carried.
 
 **The wagon of Supply Lines moves only by its own walk** (2026-12-23). It rolls to the way out while the player is within 12 meters of it, and no push, pull, drag, knockdown or exchange of places moves it, from the player or from an enemy. It does not count as a moved enemy.
+
+  
+
+**It does not always take the shortest way** (2026-12-24). On each floor up to three ways to the stairs are found: the shortest, the longest and one between them. The wagon takes one of them, each with the same chance, and the same floor always gives the same one. The longest is at most twice as long as the shortest. Two ways are different when at least a quarter of the longer one lies more than 12 meters from the other; a floor with only two different ways, or with one, chooses between those. The panel names the way and its length, and the floor map draws what is left of it.
 
   
 
@@ -6134,7 +6138,7 @@ A walk-out wind-up has to last long enough for the slowest class to notice the m
 
   
 
-**One attack is excepted, by the project owner's own choice: the Hellhound's charge.** Its warning stays at 0.83 seconds, and its animation of 1.13 seconds is played faster to fit. The owner, asked about the area attacks, both charges included, answered on 2026-11-21: "Keep them as they are" (issue #2808).
+**The Hellhound's charge was the one exception until 2026-12-24.** The project owner kept its warning at 0.83 seconds (2026-11-21, "Keep them as they are", issue #2808), and its animation of 1.13 seconds was played faster to fit. Its own body has a movement of exactly 0.83.
 
   
 
@@ -6555,6 +6559,11 @@ finishes each one.
 **A creature that is dead, stunned or knocked down does not flinch.** It is
 already showing what happened to it.
 
+**The player's own dead flinch too**, the same blows shaking a Barrow Guard, a
+Husk, a Bone Reaper or a Skeletal Mage for 0.27 seconds, at most once in 1.5
+seconds and never while it rises or strikes. Only its trunk, skull and arms move,
+so one that walks walks on, and nothing it does is delayed. Ruled 2026-12-24.
+
 
 
 ## **Enemy Score Formula**
@@ -6803,7 +6812,7 @@ The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.p
 
   
 
-**Ruled 2026-12-06, built in part on 2026-12-23.** BUILT, with the ranged weapons' longer reach: being hit, the call and the five seconds before it forgets. NOT YET BUILT: the cone, the 3 metre ring and walls; until then every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+**Ruled 2026-12-06, built on 2026-12-23** (being hit, the call and the five seconds before it forgets) **and on 2026-12-24** (the cone, the 3 metre ring, walls and who keeps the radius). Until then every enemy noticed the nearest hostile within its notice distance, whichever way it faced and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
 
   
 
@@ -6814,8 +6823,9 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **An ordinary enemy that has noticed nobody sees in a cone.** The cone is 120° wide, centred on the way the enemy faces, and reaches as far as its notice distance. A wall between the enemy and a target blocks it. The enemy also notices anything hostile within 3 metres of it, whichever way it faces.
 - **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
 - **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
+- **What an enemy raises, calls, splits off or leaves behind when it dies knows at once whom that enemy has noticed**, and forgets them as every enemy does. What belongs to a boss, as a Psyker's three bodies and a Watcher's dropped eyes do, notices to every side as the boss does.
 - **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
-- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Until sight is built, the line of sight has no part in it.
+- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had, through walls too.
 - **What the ruling left open, decided by the coordinating session on 2026-12-23:**
   - any damage somebody hostile deals counts as being hit, a tick of burning or poison too, and every further damage starts the 5 seconds anew;
   - the attacker is the minion or thrall that dealt the damage; for a trap, a gadget, burning ground and every other device it is the player;
@@ -6825,8 +6835,10 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **Who keeps the radius, whichever way it faces:**
   - an enemy at the Boss or Cataclysm Boss rung notices anything hostile in the whole room or arena it stands in;
   - the creatures of a Horde wave, whose notice distance the arena multiplies so that the wave rushes the player;
-  - a rift's hunters, which notice the player from anywhere on the floor;
+  - a rift's hunters, which notice the player from anywhere on the floor, and every other enemy whose notice distance a rule makes larger;
+  - an enemy that Madness holds, which attacks whoever is nearest;
   - the player's minions and thralls.
+- **An enemy that arrives while the floor is played faces the nearest player within its notice distance**, so that what a rule sends at the player sees them. The floor's own enemies face the entrance until they walk about.
 - **Nothing is shown to the player**: no mark above an enemy's head and no cone on the ground. **This is the owner's exception, for this system, to the practice that every system needs a basic UI.**
 - **The plugin is not used.** The cone and the wall test are built in the game's own code, on top of the target search issue #1547 made cheap. The plugin stays installed in the engine and is not enabled in the project.
 - **Every number here is a placeholder to tune in play:** the 120° cone, the 3 metre ring, the 6 metre call and the 5 seconds to forget. The coordinating session ruled the first three under the owner's delegation of numbers the owner has not stated. The 5 seconds were proposed with the ruling, not derived from a source.
@@ -7134,6 +7146,14 @@ The owner's Lich pack has five attack clips named only `Attack1` to `Attack5`. T
 
   
 
+**It prowls until it notices somebody, and then it runs.** It roams at 2.0 metres per second, its head low. When it notices the player it freezes for a moment and throws itself forward, and 0.4 seconds later it is at its full 7.5, the fastest of all creatures. It flees at that speed too. When it has lost whom it chased it prowls again. Until 2026-12-24 it moved at 7.5 while it roamed too.
+
+  
+
+**Its bite lands 0.3 seconds after it begins**, as its teeth meet, and misses whoever has left its reach by then. It snaps to its left and to its right in turn.
+
+  
+
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
 | Maul | Basic | Strike | `Radius=0.9; Angle=90; MaxTargets=1; Burn=1` | its 1.1 s attack interval | No |
@@ -7165,7 +7185,7 @@ The Attack Telegraphs subsection calls the Imp and the Hellhound "the two swarm 
 
   
 
-**Ten metres long, and that length is what makes it a charge rather than running.** During a 0.83 second wind-up the Hellhound could simply walk 6.2 metres at its own 7.5 metres per second. A charge shorter than that would be strictly worse than not winding up at all. Ten is also the range three of the four player Charge-mode skills use.
+**Ten metres long, and that length is what makes it a charge rather than running.** During a 0.83 second wind-up the Hellhound could simply run 6.2 metres at its own 7.5 metres per second. A charge shorter than that would be strictly worse than not winding up at all. Ten is also the range three of the four player Charge-mode skills use.
 
   
 
@@ -7984,7 +8004,7 @@ Between its Twin Cuts it cuts with one sword and kicks low, in turn, at 1.2 metr
 
   
 
-**The Voidling is the Void's second creature of its own: small, fast, and it clings.** It wears the melee lane minion of the owned Paragon Minions pack in its Dusk colours, which no other creature wears, at seven tenths of its size. The Void plan the project owner approved on 2026-12-21 names it ("a small voidling"), and since that day a Void dungeon's floors place voidlings three together, as often as any other kind of group and in no other kind's place. Until then the only voidlings were those the dungeon modifier Void Parasite leaves where the player kills, and each of them was an Imp with a mark on it. They are this creature now, and what follows holds for every voidling, wherever it came from. It has the Imp's health, damage, speed and evasion, as a voidling has had since 2026-09-25. `docs/DECISIONS.md`, 2026-12-21, says which of the rules here are the coordinating session's rulings, which are judgements, and what was read about shipped games. Every figure is there to be moved by play.
+**The Voidling is the Void's second creature of its own: small, fast, and it clings.** It wears eight bodies of our own, black, wet and full of teeth and tentacles, each Voidling the next. The Void plan the project owner approved on 2026-12-21 names it ("a small voidling"), and since that day a Void dungeon's floors place voidlings three together, as often as any other kind of group and in no other kind's place. Until then the only voidlings were those the dungeon modifier Void Parasite leaves where the player kills, and each of them was an Imp with a mark on it. They are this creature now, and what follows holds for every voidling, wherever it came from. It has the Imp's health, damage, speed and evasion, as a voidling has had since 2026-09-25. `docs/DECISIONS.md`, 2026-12-21, says which of the rules here are the coordinating session's rulings, which are judgements, and what was read about shipped games. Every figure is there to be moved by play.
 
   
 
@@ -8014,7 +8034,7 @@ It clings from further off than it bites, so what it bites is mostly the player'
 
 ### **The Angler**
 
-**The Angler is the Void's caster, and it pulls the player into company.** The project owner agreed to it on 2026-12-23. It is tall, thin and bent, black and wet, with one closed eye for a face and one arm far too long, from which threads hang. **It escorts one group in four on every floor of a Void dungeon, in the Succubus's place.** It wears the Succubus's body until its own is made. Its damage each second is a third below the Succubus's, which is the price of its pull; every figure here is a judgement, to be moved by play.
+**The Angler is the Void's caster, and it pulls the player into company.** The project owner agreed to it on 2026-12-23. It is tall, thin and bent, black and wet, with one closed eye for a face and one arm far too long, from which threads hang. **It escorts one group in four on every floor of a Void dungeon, in the Succubus's place.** It has had a body of its own since 2026-12-24. Its damage each second is a third below the Succubus's, which is the price of its pull; every figure here is a judgement, to be moved by play.
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -8023,9 +8043,9 @@ It clings from further off than it bites, so what it bites is mostly the player'
 
 #### **It drags the player to the nearest group**
 
-It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. With no group on the floor it pulls towards itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
+It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. **Black threads as thick as a wrist run from its raised hand to the chest of everybody it drags**, both ends go along, and the player and their minions are drawn leaning after them, chest first; when the drag ends the threads snap and they stand up again. With no group on the floor it pulls to 1.5 metres in front of itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
 
-**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, because nobody could walk out of that circle in time.
+**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, or with no group within 2.3 metres of the place in front of itself, because nobody could walk out of that circle in time.
 
 # **XI. Cataclysm Quest Mechanics**
 
@@ -8125,17 +8145,17 @@ Four Unburied come with him, and four more at the phase change. **At 40% health*
 
 **At half health** it rises and walks upright; from then on it throws, and Feed takes five.
 
-**The Watcher: ordinary Void dungeons.** One wet violet eye, taller than the player, between rings of teeth of bone, on six thick black arms. The player stands where it does not look. It turns only 50 degrees a second, so somebody close to it can run round it faster than it turns. It wears the Gatekeeper's body until its own is made.
+**The Watcher: ordinary Void dungeons.** A heavy black crawler on two huge front arms, with three violet eyes side by side in one wide mouth of teeth. The player stands where it does not look. It turns only 50 degrees a second, so somebody close to it can run round it faster than it turns.
 
 | Attack | Warning and numbers |
 | :-- | :-- |
-| Stamp | A circle of 3 metres where the player stands, 1.26 seconds, its ordinary attack, 100% |
-| Stare | A wedge of 45 degrees and 12 metres, 1.5 seconds, every 6 seconds at most, 150%. It begins one only at somebody an eye of its already sees |
+| Stamp | A circle of 3 metres where the player stands, 1.26 seconds, its ordinary attack, 100%. It strikes with an arm ahead, to the left or to the right, or kicks behind it, whichever is nearest, and its body turns until that limb comes down on the circle |
+| Stare | A wedge of 45 degrees from its eye, ending 12 metres from its middle, 1.5 seconds, every 6 seconds at most, 150%. It begins one only at somebody an eye of its already sees |
 | Snap | A circle of 5 metres round itself, 1.5 seconds, every 10 seconds, when the player is that near, 200% |
-| Dropped Eye | Every 12 seconds an eye falls beside it, two at most. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing. It is a thing and not a creature: no rule binds, sacrifices or raises it |
+| Dropped Eye | Every 12 seconds, between two attacks, it spits one of the mouth's eyes to 4.5 metres from its middle, two at most; that takes 0.95 seconds, and its place in the mouth stays empty while the eye lies. Each lies for 15 seconds and burns a lane 12 metres long and 1.2 wide toward the player every 4 seconds, after 1.2 seconds, 50%. It has 2% of the boss's health, can be killed and pays nothing. It is a thing and not a creature: no rule binds, sacrifices or raises it |
 
-- **At half health it opens two more eyes**, a third of a circle apart. All three wedges warn and strike at the same moment; the player stands in one of the gaps between them. From then on 2 seconds pass between its attacks instead of 3.
-- **Its eyes die with it**, and dropping one takes no attack's place. The fight is seen from 12 metres.
+- **At half health an eye opens on the back of each shoulder**, so it looks three ways, a third of a circle apart, and each wedge begins at its own eye. All three wedges warn and strike at the same moment; the player stands in one of the gaps between them. From then on 2 seconds pass between its attacks instead of 3.
+- **Its eyes die with it.** The fight is seen from 12 metres.
 - **In a Hollow it sleeps** until the last seal is shut.
 
 **The Champion: ordinary War dungeons.** He keeps the Centurion's greatsword, throw and return, and his guard. His swords in the ground say where he will be next.
@@ -8341,6 +8361,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 ## **Dead Rising (Death)**
 
 Cursed Abominations spawn as cities fall, growing stronger with each subsequent loss. Players must defeat Abominations in their quest dungeon lairs to collect 5 Seeds of Undeath and unlock the enemy capital. Each fallen city adds a more powerful Abomination.
+
+**Each Cursed Abomination the player kills makes every later one in that run 10% stronger**, in health, damage and gear drops alike, on top of the 10% for each city that had fallen when its lair appeared. It is counted when a lair is entered, so a lair that stands on the map already grows too, and the empire map and the city screen say the strength and why. The project owner, 2026-12-24, verbatim: "By the way, the death boss is that abomination thing, and it should also be the boss that comes out during the death horde quest dungeons. Kinda feeds into the idea that for each one you kill the next gets stronger." The 10% is the coordinating session's number, for tuning after play.
 
   
 
@@ -8682,8 +8704,10 @@ add are about one in fifteen of its depth.
   [#3034](https://github.com/sdubois777/Cataclysm/issues/3034)), so no rule here sets how many days the arenas take.
 - **Every Cataclysm boss has at least one phase change, after which it adds an attack**, as Path of Exile 2's Xesht
   does at half its health. A phase adds and never takes away.
-- **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Gatekeeper of the graveyard and War's is the
-  Warlord. Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
+- **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Cursed Abomination and War's is the
+  Warlord. The Abomination's fight is built once its body exists; until then the Gatekeeper of the graveyard keeps that
+  place. The project owner, 2026-12-24, verbatim: "Yeah the abomination should replace the gatekeeper in that fight. You
+  can change the fight itself to make more sense if needed". Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
   stands in for. The Void's is the Void Nexus, in a campaign too since 2026-12-22.
 
 ### **What the player's clearing gives the bosses**
@@ -9002,6 +9026,7 @@ Top to bottom, it shows:
   - Player resource bars — HP, Mana, Fervour. **A bar says when a rule counts another figure than the pool holds**, as ", counts as N" behind it. Health owed counts as missing under the Masochist's Deficit: the bar draws the owed part in a shade of its own and reads "350 / 500, counts as 225". Fervour counts for more than the pool holds with Low Life, Chained Souls or Full Lantern
   - **The energy shield bar and its absorb.** A temporary absorb is drawn as a second segment at the bar's right-hand end. Its figures name where it came from: the part leech overheal put there reads "overleech" and the rest "absorb", as "85 / 85  +1084 overleech  +200 absorb". A character whose critical strikes (the Berserker's Thick Skin) or whose healing without room (the Masochist's Glutton) also fill that part sees "barrier" in place of "overleech", and the pop-up says how long after a critical strike or after such healing it is kept. With the cursor on the bar, a pop-up gives each part, the leech part's cap and decay, and that damage takes the absorb first, before energy shield and health. The leech part is named by the passive node or capstone option granting its cap, such as Open Wounds. The rest is named as coming from your enchantments; the overheal part and a timed shield's part are not told apart, because nothing records which added what. Issue #3035, from the owner's report of 2026-12-02; the word "overleech" is a judgement.
   - Active skill slots with cooldown indicators. A skill that health may pay for, in part or whole, is shown as usable while the health is there, and its pop-up says what it takes
+  - Each slot shows its skill's picture, and the skills page shows the same picture on the skill's button. A locked skill's picture is grey and dark with a small lock; one that cannot be paid for is half as bright and dark blue; the cooldown sweeps over it. The name stands in the pop-up, and under the box only for a skill without a picture and for a slot turned into a trap or a gadget
   - Minimap with dungeon overlay. **The dungeon overlay is built** (below); the minimap in a corner is not.
 
   

@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "Character/CataclysmBodyBones.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -130,9 +131,9 @@ FTransform ACataclysmDeathWorn::PlaceOf(const ACharacter& Body, EKind Kind, bool
 		return FTransform(Body.GetActorLocation() - FVector(0.0, 0.0, Half));
 	}
 	const USkeletalMeshComponent* Mesh = Body.GetMesh();
-	const FName Elbow(bLeft ? TEXT("lowerarm_l") : TEXT("lowerarm_r"));
-	const FName Hand(bLeft ? TEXT("hand_l") : TEXT("hand_r"));
-	if (Mesh && Mesh->GetBoneIndex(Elbow) != INDEX_NONE && Mesh->GetBoneIndex(Hand) != INDEX_NONE)
+	const FName Elbow = FCataclysmBodyBones::Find(Mesh, bLeft ? ECataclysmBodyPart::LeftForearm : ECataclysmBodyPart::RightForearm);
+	const FName Hand = FCataclysmBodyBones::Find(Mesh, bLeft ? ECataclysmBodyPart::LeftHand : ECataclysmBodyPart::RightHand);
+	if (!Elbow.IsNone() && !Hand.IsNone())
 	{
 		const FVector From = Mesh->GetBoneLocation(Elbow);
 		const FVector To = Mesh->GetBoneLocation(Hand);

@@ -43,6 +43,10 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarMobRuleTest,
 	ACataclysmEnemyCharacter* Boss =
 		SingularityCreatureAt(Scene.World, 5.0f, 0.0f, ACataclysmEnemyCharacter::FirstBossRarityStep);
 	const auto AttacksThePlayer = [&](ACataclysmEnemyCharacter* Creature) { return ChoiceOf(Creature) == Player.Character; };
+	for (ACataclysmEnemyCharacter* Each : {Struck, Near, Far, Boss})
+	{
+		LooksAt(Player, Each);
+	}
 
 	Player.Take({});
 	Madden(Player, Mad);

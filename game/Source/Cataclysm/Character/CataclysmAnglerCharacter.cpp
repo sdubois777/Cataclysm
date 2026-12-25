@@ -2,14 +2,19 @@
 
 #include "Character/CataclysmAnglerCharacter.h"
 
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/World.h"
@@ -38,6 +43,8 @@ ACataclysmAnglerCharacter::ACataclysmAnglerCharacter()
 	}
 	AbilitiesItStandsFor = {PullAbility, BoltAbility};
 	BodyScale = Body.MeshScale;
+	AuthoredJogSpeedCmPerSecond = Body.WalkSpeedCmPerSecond;
+	LoopBlendSeconds = Body.LoopBlendSeconds;
 	CapsuleHalfHeightCm = Body.CapsuleHalfHeightCm;
 	SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
 
@@ -100,7 +107,8 @@ bool ACataclysmAnglerCharacter::FindsAPlaceFor(const AActor& Target, FVector& Ou
 {
 	// THE GROUP NEAREST TO WHOM IT PULLS, by the middle of those of it that live. ITSELF WHEN THERE IS NONE.
 	const FVector From = FeetOf(&Target);
-	FVector To = FeetOf(this);
+	const FVector Own = FeetOf(this);
+	FVector To = Own + FVector(From.X - Own.X, From.Y - Own.Y, 0.0).GetClampedToMaxSize(PullBeforeItselfCm);
 	if (const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld()))
 	{
 		TMap<int32, TPair<FVector, int32>> Groups;
@@ -141,6 +149,9 @@ void ACataclysmAnglerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 	{
 		return;
 	}
+	Light.Grow(PullWindUpSeconds, DragSeconds);
+	// THE THREADS' FILES, over the warning.
+	FCataclysmReadyAssets::LoadAhead(FCataclysmVoidForms::FilesOf({ECataclysmVoidForm::Threads}), /*bWait=*/false);
 	FindsAPlaceFor(*Target, PullPlace);
 	PullPlace = ACataclysmEnemyController::FloorUnder(this, PullPlace);
 	if (ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld()))
@@ -161,8 +172,14 @@ void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, con
 	}
 	if (Index == BoltAbility)
 	{
+		// FROM ITS EYE, which hangs before it; never from beyond somebody who stands closer than that.
+		const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Angler();
+		const FVector Way = FVector(AimedAt.X - GetActorLocation().X, AimedAt.Y - GetActorLocation().Y, 0.0);
+		// THE TABLE'S MEASURES are those of a body of its ordinary size; a higher rung is larger.
+		const double Size = GetActorScale3D().X;
+		const double Ahead = FMath::Clamp(Way.Size() - 100.0, 0.0, Body.ShotAheadCm * Size);
 		LastShotFired = ACataclysmProjectile::Fire(
-			this, GetActorLocation() + FVector(0.0, 0.0, FCataclysmVoidBodies::Angler().ShotAboveMiddleCm), AimedAt,
+			this, GetActorLocation() + Way.GetSafeNormal() * Ahead + FVector(0.0, 0.0, Body.ShotAboveMiddleCm * Size), AimedAt,
 			BoltRadiusCm, BoltSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, BoltDamagePercent,
 			UCataclysmSkillShapes::TagsFromCell(BoltTags), /*bInBurns=*/false, /*InBodyMesh=*/nullptr,
 			/*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f,
@@ -180,7 +197,7 @@ void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, con
 	}
 	DismissOwnMarkers();
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(PullTags);
-	BeingDragged.Reset();
+	LetGoOfThem();
 	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(World, this, PullPlace + FVector(0.0, 0.0, 90.0),
 																PullRadiusCm))
 	{
@@ -188,12 +205,114 @@ void ACataclysmAnglerCharacter::UseEnemyAbility(int32 Index, AActor* Target, con
 		BeingDragged.Add(One);
 	}
 	DragBeganAtSeconds = DraggedLastAtSeconds = World->GetTimeSeconds();
+	ShowTheThreads();
+}
+
+FVector ACataclysmAnglerCharacter::PullingHandAt() const
+{
+	const USkeletalMeshComponent* Body = GetMesh();
+	const FName Hand = FCataclysmVoidBodies::Angler().PullingHandBone;
+	return Body && Body->DoesSocketExist(Hand) ? Body->GetSocketLocation(Hand) : GetActorLocation();
+}
+
+namespace CataclysmAnglerFile
+{
+	/** Where threads stick: on the side of the chest that is turned to the hand, and not in the middle of the body. */
+	FVector StickTo(const AActor& One, const FVector& Hand)
+	{
+		const FVector Chest = FCataclysmBodySlide::ChestSeenAt(One);
+		return Chest + (Hand - Chest).GetSafeNormal() * One.GetSimpleCollisionRadius() * 0.4;
+	}
+}
+
+void ACataclysmAnglerCharacter::ShowTheThreads()
+{
+	const FVector Hand = PullingHandAt();
+	for (const TWeakObjectPtr<AActor>& One : BeingDragged)
+	{
+		FThreads& Its = Threads.AddDefaulted_GetRef();
+		// WHO DIED OF THE BLOW OR CANNOT BE MOVED IS NOT DRAGGED.
+		if (!One.IsValid() || UCataclysmSkillEffects::IsDead(One.Get()) || UCataclysmSkillEffects::RefusesToBeMoved(this, One.Get()))
+		{
+			continue;
+		}
+		FCataclysmBodySlide::Lean(One.Get(), Hand, DragSeconds);
+		FCataclysmVoidFormAsk Ask;
+		Ask.Form = ECataclysmVoidForm::Threads;
+		Ask.At = CataclysmAnglerFile::StickTo(*One, Hand);
+		Ask.Toward = Hand;
+		Ask.SizeCm = ThreadsSizeCm;
+		// THEY STAY UNTIL IT LETS GO. With a time of their own they would slide along their way by themselves.
+		Ask.Seconds = 0.0f;
+		// THERE AT ONCE, IN FULL LENGTH: they shoot out of the body they hold, and here they come from the hand.
+		Ask.LateSeconds = -0.13f;
+		Its.Look = FCataclysmVoidForms::Show(*this, {Ask});
+		Its.ShownAs = (Ask.Toward - Ask.At).ToOrientationQuat();
+	}
+}
+
+void ACataclysmAnglerCharacter::MoveTheThreads()
+{
+	const FVector Hand = PullingHandAt();
+	for (int32 Index = 0; Index < Threads.Num(); ++Index)
+	{
+		ACataclysmModelLook* Look = Threads[Index].Look.Get();
+		const AActor* One = BeingDragged.IsValidIndex(Index) ? BeingDragged[Index].Get() : nullptr;
+		if (!Look)
+		{
+			continue;
+		}
+		if (!One || UCataclysmSkillEffects::IsDead(One))
+		{
+			Look->BreakIntoDots(ThreadsSnapSeconds);
+			continue;
+		}
+		const FVector At = CataclysmAnglerFile::StickTo(*One, Hand);
+		const FVector Way = Hand - At;
+		Look->SetActorLocationAndRotation(At, Way.ToOrientationQuat() * Threads[Index].ShownAs.Inverse());
+		Look->SetLength(static_cast<float>(Way.Size()));
+	}
+}
+
+void ACataclysmAnglerCharacter::LetGoOfThem()
+{
+	for (const FThreads& One : Threads)
+	{
+		if (ACataclysmModelLook* Look = One.Look.Get())
+		{
+			Look->BreakIntoDots(ThreadsSnapSeconds);
+		}
+	}
+	Threads.Reset();
+	for (const TWeakObjectPtr<AActor>& One : BeingDragged)
+	{
+		FCataclysmBodySlide::EndLean(One.Get());
+	}
+	BeingDragged.Reset();
+}
+
+void ACataclysmAnglerCharacter::EndPlay(const EEndPlayReason::Type Reason)
+{
+	LetGoOfThem();
+	Super::EndPlay(Reason);
 }
 
 void ACataclysmAnglerCharacter::StepItsOwnRules()
 {
 	const UWorld* World = GetWorld();
-	if (!World || BeingDragged.IsEmpty())
+	if (!World)
+	{
+		return;
+	}
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (BeingDragged.IsEmpty() && (!Brain || Brain->WindingUpAbility != PullAbility))
+	{
+		// NO PULL ANY MORE, or one that caught nobody or was broken off.
+		Light.Fall();
+	}
+	Light.Step(GetMesh(), static_cast<float>(World->GetTimeSeconds() - LightSteppedAtSeconds));
+	LightSteppedAtSeconds = World->GetTimeSeconds();
+	if (BeingDragged.IsEmpty())
 	{
 		return;
 	}
@@ -208,9 +327,10 @@ void ACataclysmAnglerCharacter::StepItsOwnRules()
 			UCataclysmSkillEffects::DrawSteadily(this, One.Get(), PullPlace, Step);
 		}
 	}
+	MoveTheThreads();
 	if (World->GetTimeSeconds() >= DragBeganAtSeconds + DragSeconds)
 	{
-		BeingDragged.Reset();
+		LetGoOfThem();
 	}
 }
 
@@ -219,6 +339,7 @@ void ACataclysmAnglerCharacter::HandleDeath()
 	Super::HandleDeath();
 	if (UCataclysmSkillEffects::IsDead(this))
 	{
-		BeingDragged.Reset();
+		LetGoOfThem();
+		FCataclysmVoidLight::GoOut(GetMesh());
 	}
 }

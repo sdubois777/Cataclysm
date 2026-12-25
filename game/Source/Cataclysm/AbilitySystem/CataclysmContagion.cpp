@@ -25,6 +25,7 @@
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
 // For the four debuffs a creature's modifier lays in code.
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Engine/World.h"
 
@@ -628,7 +629,7 @@ int32 UCataclysmContagion::BlastAt(AActor* Wearer, const FCataclysmBlastRead& Re
 		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (UCataclysmSkillEffects::ApplyDirectDamage(Wearer, Target, Damage, Delivery))
 		{
-			FCataclysmSkillVisuals::PlayForAnyStrike(Wearer, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), Read.Position,
+			FCataclysmSkillVisuals::PlayForAnyStrike(Wearer, ECataclysmVisualMoment::StruckAgain, FCataclysmBodySlide::SeenAt(*Target), Read.Position,
 													 0.0f, Target);
 		}
 	}

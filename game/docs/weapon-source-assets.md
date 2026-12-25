@@ -87,19 +87,20 @@ becomes `game/Data/WeaponMeshes.csv` and then `DT_WeaponMeshes`.
 | Greatsword | 2 | `SM_Sword_3` | 1.75 | 163 cm | the longest sword, scaled |
 | Greataxe | 2 | `SM_Axe` | 1.75 | 159 cm | the one-handed axe, scaled |
 | Warhammer | 2 | `SM_Mace` | 1.75 | 145 cm | the mace, scaled |
-| Two-Handed Crossbow | 2 | `SM_Crossbow` | 1.75 | 156 cm wide | the same crossbow, larger |
+| Two-Handed Crossbow | 2 | `SM_Crossbow` | 1.40 | 125 cm wide | the same crossbow, larger |
 | Fist | 1 | none | — | — | **unarmed draws nothing, by design** |
 | Wand | 1 | `SM_Weapon_Wand` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
 | Whip | 1 | `SM_Weapon_Whip` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
 
 ### Why the scale figures are what they are
 
-**The four scaled two-handed bases share one scale of 1.75, the owner's ruling
-recorded on issue #1130 on 2026-09-14.** The owner played the game on 2026-09-01
+**The Greatsword, the Greataxe and the Warhammer are drawn at 1.75, ruled on issue
+#1130 on 2026-09-14 under the owner's delegation. The Two-Handed Crossbow was too, and
+is at 1.40 since 2026-12-24, chosen from pictures.** The owner played the game on 2026-09-01
 and reported the two-handed weapons too small at 1.45 (and 1.25 for the
 crossbow). The scales are in the data rather than in C++ so that changing one
 costs no rebuild, and `tools/tests/test_a_weapon_is_drawn_in_the_hand.py` pins
-the four at 1.75 and the Spear and the Staff at 1.
+each of the four, and the Spear and the Staff at 1.
 
 At 1.75 the drawn lengths sit inside what real two-handed weapons measure: a
 zweihänder is 150 to 180 cm, a Dane axe 120 to 170. The lengths in the table
@@ -206,8 +207,8 @@ running with a weapon in many placements at once, and `tools/reapply_bug_batch_1
 
 The Axe, the Greataxe and the Staff were looked at in the same pictures and stay as they were. A staff laid upright would run
 along the forearm and not through the fist. In the left hand a crossbow points forward and inward, as every blade there does.
-**Not looked at:** the Two-Handed Crossbow at its size of 1.75 (its pictures show it at 1 and 1.15), and any of them during an
-attack. Correcting one is a change to six cells of the sheet and no rebuild.
+The Two-Handed Crossbow was looked at again on 2026-12-24 at 1.15, 1.40 and 1.75, standing, running and attacking, and 1.40
+was chosen. Correcting one is a change to six cells of the sheet and no rebuild.
 
 ## Where it attaches
 

@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
+#include "AbilitySystem/CataclysmWarCunningLooks.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 // For ON_SCOPE_EXIT, which drains the queued deaths after the depth guard ends.
 #include "Misc/ScopeExit.h"
@@ -421,13 +422,76 @@ void UCataclysmAbilitySystemComponent::KeepThePress(const FGameplayAbilitySpecHa
 	SavedPlacing.Reset();
 }
 
+bool UCataclysmAbilitySystemComponent::EndAUseNothingWillEnd(const FGameplayAbilitySpecHandle Handle)
+{
+	const FGameplayAbilitySpec* const Spec = FindAbilitySpecFromHandle(Handle);
+	const UCataclysmSkillTemplate* const Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!Skill || !Spec->IsActive())
+	{
+		return false;
+	}
+	const bool bOnlyCounted = !Skill->IsActive();
+	if (!bOnlyCounted && !Skill->NothingWillEndThisUse())
+	{
+		return false;
+	}
+
+	++PressesUnanswered;
+	const FString Line = bOnlyCounted
+		? FString::Printf(TEXT("PRESS UNANSWERED: %s in %s is counted as running and does not run"), *Skill->SkillName,
+						  *CataclysmAbilitySlots::Tag(Skill->Slot).ToString())
+		: TEXT("PRESS UNANSWERED: ") + Skill->PressUnansweredLine();
+	if (GIsAutomationTesting)
+	{
+		UE_LOG(LogCataclysm, Error, TEXT("%s"), *Line);
+	}
+	else
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("%s"), *Line);
+	}
+
+	if (!bOnlyCounted)
+	{
+		CancelAbilityHandle(Handle);
+	}
+	if (FGameplayAbilitySpec* const Left = FindAbilitySpecFromHandle(Handle); Left && Left->IsActive())
+	{
+		const UGameplayAbility* const Instance = Left->GetPrimaryInstance();
+		if (Instance && !Instance->IsActive())
+		{
+			Left->ActiveCount = 0;
+			MarkAbilitySpecDirty(*Left);
+		}
+	}
+	return true;
+}
+
+void UCataclysmAbilitySystemComponent::EndUsesNothingWillEnd(const FGameplayAbilitySpecHandle Asked)
+{
+	EndAUseNothingWillEnd(Asked);
+	if (!WholeRunsInUse.IsEmpty())
+	{
+		for (const FGameplayAbilitySpecHandle& Running : WholeRunsInUse.Array())
+		{
+			EndAUseNothingWillEnd(Running);
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 {
 	TArray<FGameplayAbilitySpecHandle> ToActivate;
 	ToActivate.Reserve(InputPressedSpecHandles.Num());
 
+	// A USE THAT NOTHING IS LEFT TO END ENDS AS A KEY ASKS FOR IT, or for a skill that waits for it.
+	if (!InputPressedSpecHandles.IsEmpty() || SavedPress.IsValid())
+	{
+		EndUsesNothingWillEnd();
+	}
+
 	for (const FGameplayAbilitySpecHandle& Handle : InputPressedSpecHandles)
 	{
+		EndAUseNothingWillEnd(Handle);
 		FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(Handle);
 		if (!Spec || !Spec->Ability)
 		{
@@ -435,6 +499,14 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		}
 
 		Spec->InputPressed = true;
+
+		// A HELD KEY IS NO PRESS OF AN AURA, neither to switch it on nor off (`AnswersOnlyAFreshPress`). A press kept for a
+		// leap's landing is one, whether or not its key is still down.
+		if (const UCataclysmSkillTemplate* const Switched = Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance());
+			Switched && !KeysJustDown.Contains(Handle) && SavedPress != Handle && Switched->AnswersOnlyAFreshPress(this))
+		{
+			continue;
+		}
 
 		if (Spec->IsActive())
 		{
@@ -534,6 +606,19 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		{
 			KeepThePress(Handle, Pressed->SkillName);
 			continue;
+		}
+		// NOR DOES A HELD KEY BEGIN ITS SKILL AGAIN INSIDE THAT SKILL'S OWN SWING WHILE ANOTHER SKILL'S PRESS WAITS FOR IT. A cooldown no
+		// longer than the swing let it, each time before the swing was over, and the other key stayed without an answer: Thrown Axe
+		// beside a Heavy, three uses in a row (2026-12-24). When nobody waits it begins as its cooldown ends, as before.
+		if (Pressed && SavedPress.IsValid() && SavedPress != Handle && !KeysJustDown.Contains(Handle)
+			&& !Pressed->NeverWaitsForAnotherSkill())
+		{
+			const UWorld* const World = GetWorld();
+			const float* const ItsOwnEnds = SwingsInUse.Find(Handle);
+			if (World && ItsOwnEnds && World->GetTimeSeconds() < *ItsOwnEnds)
+			{
+				continue;
+			}
 		}
 
 		// Remote activation is left on, which is what makes this work off the
@@ -5154,6 +5239,12 @@ void UCataclysmAbilitySystemComponent::NoteEvaded(const AActor* Attacker, bool b
 		KindOfBlow.AddTag(MeleeOrRanged);
 	}
 
+	// AND SEEN, for one who stands in smoke of its own: the blow tears a hole in that.
+	if (const AActor* const Self = GetAvatarActor(); Self && Attacker)
+	{
+		FCataclysmWarCunningLooks::TearTheSmoke(*Self, *Attacker);
+	}
+
 	ActOnEvent(FName(TEXT("dodge")), &KindOfBlow, /*EventAmount=*/0.0f, /*bLanded=*/true, Attacker);
 }
 
@@ -9022,7 +9113,7 @@ void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, 
 }
 
 void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent,
-													FName Named)
+													FName Named, FName LooksAs, FName DrawnAsType)
 {
 	const UWorld* World = GetWorld();
 	if (!World || Members.Num() < 2 || Seconds <= 0.0f || Percent <= 0.0f)
@@ -9030,11 +9121,12 @@ void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Membe
 		return;
 	}
 	const double Now = World->GetTimeSeconds();
-	Bonds.RemoveAll([Now](const FBoundTogether& Each) { return Each.EndsAtSeconds <= Now; });
 	FBoundTogether Bond;
 	Bond.EndsAtSeconds = Now + Seconds;
 	Bond.Percent = Percent;
 	Bond.Named = Named;
+	Bond.LooksAs = LooksAs;
+	Bond.DrawnAsType = DrawnAsType;
 	for (AActor* Each : Members)
 	{
 		// OUT OF ANY EARLIER BOND, which goes on between those left in it.
@@ -9044,7 +9136,55 @@ void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Membe
 		}
 		Bond.Members.Add(Each);
 	}
+	// WHAT SHOWED THE EARLIER ONES GOES FIRST, so that nobody wears two.
+	ShowTheBonds();
+	for (AActor* Each : Members)
+	{
+		if (TArray<TWeakObjectPtr<UObject>> Its = FCataclysmSkillVisuals::BeginLasting(Each, LooksAs, DrawnAsType, ECataclysmVisualMoment::Cursed);
+			!Its.IsEmpty())
+		{
+			Bond.Shown.Add(Each, MoveTemp(Its));
+		}
+	}
+	if (!Bond.Shown.IsEmpty())
+	{
+		World->GetTimerManager().SetTimer(BondsShownTimer, this, &UCataclysmAbilitySystemComponent::ShowTheBonds, 0.2f, /*bLoop=*/true);
+	}
 	Bonds.Add(MoveTemp(Bond));
+}
+
+void UCataclysmAbilitySystemComponent::ShowTheBonds()
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	bool bAnyShown = false;
+	for (FBoundTogether& Bond : Bonds)
+	{
+		int32 Living = 0;
+		for (const TWeakObjectPtr<AActor>& Each : Bond.Members)
+		{
+			Living += Each.IsValid() && !UCataclysmSkillEffects::IsDead(Each.Get()) ? 1 : 0;
+		}
+		const bool bHolds = Bond.EndsAtSeconds > Now && Living > 1;
+		for (auto It = Bond.Shown.CreateIterator(); It; ++It)
+		{
+			if (!bHolds || !It.Key().IsValid() || !Bond.Members.Contains(It.Key()) || UCataclysmSkillEffects::IsDead(It.Key().Get()))
+			{
+				FCataclysmSkillVisuals::EndLasting(It.Value());
+				It.RemoveCurrent();
+			}
+		}
+		bAnyShown |= !Bond.Shown.IsEmpty();
+	}
+	Bonds.RemoveAll([Now](const FBoundTogether& Each) { return Each.EndsAtSeconds <= Now; });
+	if (!bAnyShown)
+	{
+		World->GetTimerManager().ClearTimer(BondsShownTimer);
+	}
 }
 
 void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, float Damage)
@@ -9056,7 +9196,7 @@ void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, fl
 		return;
 	}
 	const double Now = World->GetTimeSeconds();
-	const FBoundTogether* const Found = Bonds.FindByPredicate([Struck, Now](const FBoundTogether& Each)
+	FBoundTogether* const Found = Bonds.FindByPredicate([Struck, Now](const FBoundTogether& Each)
 	{
 		return Each.EndsAtSeconds > Now
 			&& Each.Members.ContainsByPredicate([Struck](const TWeakObjectPtr<AActor>& Who) { return Who.Get() == Struck; });
@@ -9064,6 +9204,26 @@ void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, fl
 	if (!Found)
 	{
 		return;
+	}
+	// WHERE IT GOES IS SEEN FIRST, while everybody is still there, and at most so often on each.
+	for (const TWeakObjectPtr<AActor>& Each : Found->Members)
+	{
+		const AActor* const Other = Each.Get();
+		if (!Other || Other == Struck || UCataclysmSkillEffects::IsDead(Other))
+		{
+			continue;
+		}
+		double* const Lit = Found->LitAtSeconds.Find(Each);
+		if (Lit && Now - *Lit < PassedOnIsShownEverySeconds)
+		{
+			continue;
+		}
+		Found->LitAtSeconds.Add(Each, Now);
+		FCataclysmVisualPlace Place;
+		Place.At = Struck->GetActorLocation();
+		Place.Toward = Other->GetActorLocation();
+		Place.Body = Other;
+		FCataclysmSkillVisuals::Play(Self, Found->LooksAs, ECataclysmVisualMoment::HandedOn, Found->DrawnAsType, Place);
 	}
 	// A COPY: a death below may set off what binds others.
 	const FBoundTogether Bond = *Found;
@@ -10790,7 +10950,7 @@ int32 UCataclysmAbilitySystemComponent::StepCatsCradle()
 		}
 	}
 
-	// SEEN (ruled C2): one wire for each pair, re-stretched at this step; what is left over taken down.
+	// SEEN (ruled C2): one wire for each pair, which goes with its two devices; what is left over taken down.
 	DeviceWires.RemoveAll([](const TObjectPtr<ACataclysmDeviceWire>& Wire) { return !IsValid(Wire); });
 	while (DeviceWires.Num() > Pairs.Num())
 	{
@@ -10802,10 +10962,11 @@ int32 UCataclysmAbilitySystemComponent::StepCatsCradle()
 		const FVector To = Pairs[Index].Value->GetActorLocation();
 		if (DeviceWires.IsValidIndex(Index))
 		{
-			DeviceWires[Index]->Span(From, To);
+			DeviceWires[Index]->HangBetween(Pairs[Index].Key, Pairs[Index].Value);
 		}
 		else if (ACataclysmDeviceWire* Made = ACataclysmDeviceWire::Stretch(World, Player, From, To))
 		{
+			Made->HangBetween(Pairs[Index].Key, Pairs[Index].Value);
 			DeviceWires.Add(Made);
 		}
 	}
@@ -12651,7 +12812,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					if (UCataclysmSkillEffects::DealRemainingDamageOverTime(
 							Self, const_cast<AActor*>(EventTarget), Action.Percent, Action.Ailment, /*bEndEach=*/false) > 0)
 					{
-						FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						const UCataclysmSkillTemplate* const Its = SkillARowNames(Action);
+						if (!Its || !Its->DrawWhatBurstOut(*EventTarget, Stood))
+						{
+							FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+						}
 					}
 				}
 				NoteTriggerFired(Action);
@@ -13191,7 +13356,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				NoteTriggerFired(Action);
 				if (Action.bKnockBackTarget)
 				{
+					const FVector Stood = Other->GetActorLocation();
 					UCataclysmSkillEffects::ApplyKnockback(Self, Other, Action.Percent * 100.0f);
+					if (const UCataclysmSkillTemplate* const Its = SkillARowNames(Action))
+					{
+						Its->ShowWhomARowPushed(*Other, Stood);
+					}
 				}
 				else if (const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Other))
 				{
@@ -13829,6 +13999,18 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (bRolledOnAny)
 				{
 					NoteTriggerFired(Action);
+				}
+				// AND IT IS SEEN ON THEM AS THE SKILL'S OWN WOUND, where a use of a skill the row names rolled it (Blood Frenzy's).
+				if (const FCataclysmAilmentKind* const Kind = !EventTarget && !Action.RequiredTags.IsEmpty() ? UCataclysmAilments::KindWithTag(Action.Ailment) : nullptr)
+				{
+					for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+					{
+						if (const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+							Skill && Skill->IsActive() && Skill->SkillTags.HasAll(Action.RequiredTags))
+						{
+							Skill->DrawWhatARowLaid(Rolled, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+						}
+					}
 				}
 			}
 			continue;

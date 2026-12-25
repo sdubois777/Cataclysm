@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmWatcherCharacter.h"
 
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -50,7 +51,12 @@ ACataclysmWatcherCharacter::ACataclysmWatcherCharacter()
 	PhaseHealthFractions = {ThreeEyesHealthFraction};
 	MeleeReachCm = WalksUpToCm;
 	GetCapsuleComponent()->InitCapsuleSize(Body.CapsuleRadiusCm, Body.CapsuleHalfHeightCm);
-	SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
+	// IT DOES NOT FLINCH, and must not keep the Gatekeeper's four clips either.
+	HitReactionClipPaths.Reset();
+	if (Body.Struck[0])
+	{
+		SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
+	}
 	GetCharacterMovement()->RotationRate = FRotator(0.0f, TurnsDegreesPerSecond, 0.0f);
 }
 
@@ -68,6 +74,74 @@ TArray<FVector> ACataclysmWatcherCharacter::WaysItLooks(const FVector& Facing, b
 		return {Ahead};
 	}
 	return {Ahead, Ahead.RotateAngleAxis(120.0, FVector::UpVector), Ahead.RotateAngleAxis(240.0, FVector::UpVector)};
+}
+
+FVector ACataclysmWatcherCharacter::FromItsMiddle(const FCataclysmVoidEye& Eye, const FVector& Facing) const
+{
+	// THE TABLE'S MEASURES are those at the Boss rung, whose size is one over the size the mesh is worn at.
+	const double Size = GetActorScale3D().X * FCataclysmVoidBodies::Watcher().MeshScale;
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Facing);
+	return (Facing * Eye.AheadCm + Right * Eye.RightCm) * Size;
+}
+
+TArray<ACataclysmWatcherCharacter::FStare> ACataclysmWatcherCharacter::StaresAt(const FVector& AimedAt, FVector& OutFacing) const
+{
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Watcher();
+	const FVector Feet = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+	const FVector Way = WatcherWayTo(Feet, AimedAt, Forward);
+	const double Away = FVector::Dist2D(Feet, AimedAt);
+	const auto EyeAt = [&Body](int32 Index) { return Body.Eyes.IsValidIndex(Index) ? Body.Eyes[Index] : FCataclysmVoidEye(); };
+
+	// WHICH EYE LOOKS AT THEM: the one for which it turns least. An eye beside its middle looks past it, so its body faces a
+	// little further round for the wedge's middle to go through that place.
+	OutFacing = Forward;
+	double Least = TNumericLimits<double>::Max();
+	const TArray<FVector> Looks = WaysItLooks(FVector::ForwardVector, HasThreeEyes());
+	for (int32 Index = 0; Index < Looks.Num(); ++Index)
+	{
+		const FVector From = FromItsMiddle(EyeAt(Index), FVector::ForwardVector);
+		const double Beside = Looks[Index].X * From.Y - Looks[Index].Y * From.X;
+		const double Bearing = Looks[Index].Rotation().Yaw
+			+ FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Beside / FMath::Max(Away, 1.0), -1.0, 1.0)));
+		const FVector Facing = Way.RotateAngleAxis(-Bearing, FVector::UpVector);
+		const double Turns = FMath::Abs(FMath::FindDeltaAngleDegrees(Forward.Rotation().Yaw, Facing.Rotation().Yaw));
+		if (Turns < Least)
+		{
+			Least = Turns;
+			OutFacing = Facing;
+		}
+	}
+
+	TArray<FStare> Made;
+	const TArray<FVector> Ways = WaysItLooks(OutFacing, HasThreeEyes());
+	for (int32 Index = 0; Index < Ways.Num(); ++Index)
+	{
+		const FVector Out = FromItsMiddle(EyeAt(Index), OutFacing);
+		// THE WEDGE'S FARTHEST CORNER is the one whose way lies nearest to the way from its middle to the eye.
+		const double Between = Out.IsNearlyZero()
+			? 0.0
+			: FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Out.GetSafeNormal2D(), Ways[Index]), -1.0, 1.0)));
+		const double Along = Out.Size2D() * FMath::Cos(FMath::DegreesToRadians(FMath::Max(0.0, Between - StareAngleDegrees * 0.5)));
+		FStare& One = Made.AddDefaulted_GetRef();
+		One.From = Feet + Out;
+		One.Way = Ways[Index];
+		One.ReachCm = static_cast<float>(
+			-Along + FMath::Sqrt(Along * Along - Out.SizeSquared2D() + FMath::Square(static_cast<double>(StareReachCm))));
+	}
+	return Made;
+}
+
+void ACataclysmWatcherCharacter::FaceForTheBlow(const FVector& Way)
+{
+	FacingForTheBlow = Way.GetSafeNormal2D();
+	if (AController* Its = GetController(); Its && !FacingForTheBlow.IsZero())
+	{
+		// ITS BRAIN HAS JUST FACED THE PLAYER and turns it no more until the blow has fallen.
+		GetCharacterMovement()->bOrientRotationToMovement = false;
+		GetCharacterMovement()->bUseControllerDesiredRotation = true;
+		Its->SetControlRotation(FacingForTheBlow.Rotation());
+	}
 }
 
 bool ACataclysmWatcherCharacter::AnEyeSees(const FVector& Where) const
@@ -124,13 +198,16 @@ void ACataclysmWatcherCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Ta
 {
 	DismissItsMarkers();
 	PendingWindUpAbility = INDEX_NONE;
+	FacingForTheBlow = FVector::ZeroVector;
 	const UWorld* World = GetWorld();
-	if (!World)
+	const TArray<FCataclysmEnemyAbility> Abilities = EnemyAbilities();
+	if (!World || !Abilities.IsValidIndex(Index))
 	{
 		return;
 	}
 	WindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
 	PendingWindUpAbility = Index;
+	PendingClip = FCataclysmVoidBodies::Watcher().ClipOf(Abilities[Index].Name);
 
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	const FVector AimedAt = Brain && Brain->WindingUpAbility == Index
@@ -140,12 +217,13 @@ void ACataclysmWatcherCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Ta
 	constexpr float Beyond = ACataclysmEnemyController::ThinkIntervalSeconds;
 	if (Index == StareAbility)
 	{
-		// FROM WHERE IT AIMED, so the wedge lies on whom it sees and the others a third of a circle from it.
-		StareFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
-		StareWays = WaysItLooks(WatcherWayTo(StareFrom, AimedAt, GetActorForwardVector()), HasThreeEyes());
-		for (const FVector& Way : StareWays)
+		FVector Facing;
+		Stares = StaresAt(AimedAt, Facing);
+		FaceForTheBlow(Facing);
+		Light.Grow(StareWarningSeconds, /*ThenStaysSeconds=*/0.0f);
+		for (const FStare& One : Stares)
 		{
-			AttackMarkers.Add(ACataclysmTelegraphMarker::ShowCone(this, StareFrom, Way, StareReachCm, StareAngleDegrees,
+			AttackMarkers.Add(ACataclysmTelegraphMarker::ShowCone(this, One.From, One.Way, One.ReachCm, StareAngleDegrees,
 																  StareWarningSeconds + Beyond));
 		}
 	}
@@ -153,6 +231,12 @@ void ACataclysmWatcherCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Ta
 	{
 		AttackMarkers.Add(
 			ACataclysmTelegraphMarker::ShowCircle(this, AimedAt, StampRadiusCm, StampWarningSeconds + Beyond));
+		// WITH THE LIMB OF THE QUARTER THE MARK LIES IN, and its body turns until that limb comes down on it: an eighth of a
+		// circle at most, 0.9 s at its speed.
+		const FVector Way = WatcherWayTo(GetActorLocation(), AimedAt, GetActorForwardVector());
+		const float Bearing = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Way.Rotation().Yaw);
+		PendingClip = FCataclysmVoidBodies::Watcher().ClipToward(Abilities[Index].Name, Bearing);
+		FaceForTheBlow(PendingClip ? Way.RotateAngleAxis(-PendingClip->TowardDegrees, FVector::UpVector) : Way);
 	}
 }
 
@@ -161,6 +245,7 @@ void ACataclysmWatcherCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 	UWorld* World = GetWorld();
 	DismissItsMarkers();
 	PendingWindUpAbility = INDEX_NONE;
+	FacingForTheBlow = FVector::ZeroVector;
 	if (!World)
 	{
 		return;
@@ -173,23 +258,23 @@ void ACataclysmWatcherCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 	}
 	else if (Index == StareAbility)
 	{
-		if (StareWays.IsEmpty())
+		if (Stares.IsEmpty())
 		{
 			// BEGUN WITH NO WARNING OF ITS OWN: an echo of the past makes its one attack so.
-			StareFrom = Feet;
-			StareWays = WaysItLooks(WatcherWayTo(Feet, AimedAt, GetActorForwardVector()), HasThreeEyes());
+			FVector Facing;
+			Stares = StaresAt(AimedAt, Facing);
 		}
 		TArray<AActor*> Caught;
-		for (const FVector& Way : StareWays)
+		for (const FStare& Stare : Stares)
 		{
-			// ONCE EACH: where the wedges begin, inside its body, one stands in more than one of them.
-			for (AActor* One : UCataclysmTargeting::FindEnemiesInCone(World, this, StareFrom, Way, StareReachCm,
+			// ONCE EACH, though the wedges lie apart: a wide body beside it can reach into two.
+			for (AActor* One : UCataclysmTargeting::FindEnemiesInCone(World, this, Stare.From, Stare.Way, Stare.ReachCm,
 																	  StareAngleDegrees))
 			{
 				Caught.AddUnique(One);
 			}
 		}
-		StareWays.Reset();
+		Stares.Reset();
 		StrikeThese(Caught, StareDamagePercent, StareTags, TEXT("Stare"));
 	}
 	else if (Index == StampAbility)
@@ -201,8 +286,8 @@ void ACataclysmWatcherCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 
 void ACataclysmWatcherCharacter::Tick(float DeltaSeconds)
 {
-	// BEFORE THE LOOP IS CHOSEN, which takes whatever its idle is.
-	IdleAnimation = bAsleepForTheFloorRule && AsleepIdle ? AsleepIdle : AwakeIdle;
+	// BEFORE THE LOOP IS CHOSEN, which asks both.
+	StepItsShoulders(DeltaSeconds);
 	Super::Tick(DeltaSeconds);
 	if (UCataclysmSkillEffects::IsDead(this))
 	{
@@ -213,9 +298,13 @@ void ACataclysmWatcherCharacter::Tick(float DeltaSeconds)
 	{
 		// A WARNING GIVEN UP, by a stun or by fear. A blow that lands takes its own away.
 		DismissItsMarkers();
-		StareWays.Reset();
+		Stares.Reset();
+		FacingForTheBlow = FVector::ZeroVector;
+		Light.Fall();
 	}
+	Light.Step(GetMesh(), DeltaSeconds);
 	StepTheEyes(DeltaSeconds);
+	ShowItsMouth();
 	StepTheCamera();
 }
 
@@ -226,7 +315,7 @@ bool ACataclysmWatcherCharacter::FightsSomebody() const
 }
 
 // ----------------------------------------------------------------------
-// The eyes it drops. Beside its attacks: dropping one takes no attack's place.
+// The eyes it drops. Between two attacks: it spits one while no attack of its runs, and begins none until the eye has left.
 // ----------------------------------------------------------------------
 
 TArray<ACataclysmDroppedEyeCharacter*> ACataclysmWatcherCharacter::EyesLying() const
@@ -247,12 +336,108 @@ void ACataclysmWatcherCharacter::StepTheEyes(float DeltaSeconds)
 	// THE CLOCK STANDS while it sleeps, has nobody to fight or cannot act.
 	if (!FightsSomebody() || UCataclysmSkillEffects::CannotAct(this))
 	{
+		if (SpitSecondsLeft > 0.0f)
+		{
+			// STOPPED BEFORE IT LEFT ITS MOUTH: it spits it as soon as it can.
+			SpitSecondsLeft = 0.0f;
+			SecondsToTheNextEye = 0.0f;
+		}
 		return;
 	}
 	SecondsToTheNextEye -= DeltaSeconds;
-	if (SecondsToTheNextEye <= 0.0f && EyesLying().Num() < MostEyes && DropAnEye())
+	if (SpitSecondsLeft > 0.0f)
 	{
-		SecondsToTheNextEye = SecondsBetweenEyes;
+		SpitSecondsLeft -= DeltaSeconds;
+		if (SpitSecondsLeft <= 0.0f)
+		{
+			SpitSecondsLeft = 0.0f;
+			DropAnEye();
+		}
+		return;
+	}
+	// BETWEEN TWO ATTACKS, because it has one mouth and one body: an attack it has begun is finished first.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	FVector Place;
+	if (SecondsToTheNextEye > 0.0f || EyesLying().Num() >= MostEyes || IsChangingPhase()
+		|| (Brain && Brain->WindingUpAbility != INDEX_NONE) || !FindsAPlaceForAnEye(Place))
+	{
+		return;
+	}
+	SecondsToTheNextEye = SecondsBetweenEyes;
+	const FCataclysmVoidClip& Spit = FCataclysmVoidBodies::Watcher().Spit;
+	SpitSecondsLeft = Spit.StrikeSeconds;
+	PlayOneShotAtRate(ClipNow(Spit.Clip), 1.0f);
+	// ONCE THE EYE HAS LEFT it may walk out of the rest, as out of an attack's; until then it counts as attacking.
+	bWindUpsClipPlays = true;
+	if (SpitSecondsLeft <= 0.0f)
+	{
+		DropAnEye();
+	}
+}
+
+int32 ACataclysmWatcherCharacter::NextSpitBone() const
+{
+	const TArray<FName>& Bones = FCataclysmVoidBodies::Watcher().SpitBones;
+	const TArray<ACataclysmDroppedEyeCharacter*> Lying = EyesLying();
+	return FMath::Max(0, Bones.IndexOfByPredicate([&Lying](FName Bone)
+	{
+		return !Lying.ContainsByPredicate([Bone](const ACataclysmDroppedEyeCharacter* Eye) { return Eye->FromBone == Bone; });
+	}));
+}
+
+bool ACataclysmWatcherCharacter::FindsAPlaceForAnEye(FVector& OutPlace) const
+{
+	const UWorld* World = GetWorld();
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Watcher();
+	const int32 Bone = NextSpitBone();
+	// TO THE SIDE OF THE MOUTH IT LEAVES, and from there on round it to either hand; nearer to it only when nothing is free.
+	const double Side = Body.SpitFrom.IsValidIndex(Bone) && Body.SpitFrom[Bone].RightCm < 0.0f ? -90.0 : 90.0;
+	const FVector Feet = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	const TArray<ACataclysmDroppedEyeCharacter*> Lying = EyesLying();
+	constexpr int32 Ways = 16;
+	for (float Out = EyeLiesFromItsMiddleCm; Out >= EyeLiesAtLeastCm; Out -= EyeLiesNearerByCm)
+	{
+		for (int32 Step = 0; Step < Ways; ++Step)
+		{
+			const double Turn = 360.0 / Ways * ((Step + 1) / 2) * (Step % 2 ? 1.0 : -1.0);
+			const FVector Way = GetActorForwardVector().GetSafeNormal2D().RotateAngleAxis(Side + Turn, FVector::UpVector);
+			const FVector Where = Feet + Way * Out;
+			if (ACataclysmDungeonFloor::FloorAlong(World, Feet, Way, Out) >= Out
+				&& !Lying.ContainsByPredicate([&Where](const ACataclysmDroppedEyeCharacter* Eye)
+				   { return FVector::Dist2D(Eye->GetActorLocation(), Where) < BetweenItsEyesCm; }))
+			{
+				OutPlace = ACataclysmEnemyController::FloorUnder(this, Where);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void ACataclysmWatcherCharacter::ShowItsMouth()
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	if (!Body)
+	{
+		return;
+	}
+	TArray<FName> Gone;
+	for (const ACataclysmDroppedEyeCharacter* Eye : EyesLying())
+	{
+		Gone.Add(Eye->FromBone);
+	}
+	for (const FName& Bone : FCataclysmVoidBodies::Watcher().SpitBones)
+	{
+		const bool bGone = Gone.Contains(Bone);
+		if (bGone && !HiddenBones.Contains(Bone))
+		{
+			Body->HideBoneByName(Bone, EPhysBodyOp::PBO_None);
+			HiddenBones.Add(Bone);
+		}
+		else if (!bGone && HiddenBones.Remove(Bone) > 0)
+		{
+			Body->UnHideBoneByName(Bone);
+		}
 	}
 }
 
@@ -263,49 +448,51 @@ ACataclysmDroppedEyeCharacter* ACataclysmWatcherCharacter::DropAnEye()
 	{
 		return nullptr;
 	}
-	// ON ITS ONE SIDE AND THEN ON THE OTHER, and where a wall is too near, behind it or before it.
-	const FVector Side = GetActorRightVector().GetSafeNormal2D() * (EyesDropped % 2 == 0 ? 1.0 : -1.0);
-	const FVector Ahead = GetActorForwardVector().GetSafeNormal2D();
-	const FVector Feet = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
-	for (const FVector& Way : {Side, -Side, -Ahead, Ahead})
+	FVector Place;
+	if (!FindsAPlaceForAnEye(Place))
 	{
-		if (ACataclysmDungeonFloor::FloorAlong(World, Feet, Way, EyeLiesFromItsMiddleCm) < EyeLiesFromItsMiddleCm)
-		{
-			continue;
-		}
-		const FVector Where = ACataclysmEnemyController::FloorUnder(this, Feet + Way * EyeLiesFromItsMiddleCm)
-			+ FVector(0.0, 0.0, FCataclysmVoidBodies::DroppedEye().CapsuleHalfHeightCm + 2.0);
-		FActorSpawnParameters Spawn;
-		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		ACataclysmDroppedEyeCharacter* Eye = World->SpawnActor<ACataclysmDroppedEyeCharacter>(
-			ACataclysmDroppedEyeCharacter::StaticClass(), Where, GetActorRotation(), Spawn);
-		if (!Eye)
-		{
-			return nullptr;
-		}
-		// OF ITS SIDE AND ITS CATACLYSM, WORTH NOTHING, and marked as a rule's, so no save keeps it: it lies 15 seconds.
-		Eye->SetGenericTeamId(GetGenericTeamId());
-		Eye->DamageType = DamageType;
-		Eye->bDiesUnpaid = true;
-		Eye->bRaisedByARule = true;
-		// ITS OWN FIGURES AND NOT WHAT THE FLOOR'S RULES MADE OF THEM. The rules that raise other creatures' damage leave out
-		// what a rule set down (`ACataclysmFloorSourceCharacter`), so the eye burns with the Watcher's own damage: ruled by the
-		// coordinating session, 2026-12-23. March of Progress alone raises everything hostile, the eye too, and would count
-		// twice. Health a rule gave the Watcher is the Watcher's alone. An illusion's eye is one too, or a harmless Watcher's
-		// eyes would burn.
-		float HealthScale = 1.0f;
-		float DamageScale = 1.0f;
-		float ArmourScale = 1.0f;
-		RarityScaling(HealthScale, DamageScale, ArmourScale);
-		Eye->SetHealth(GetStartingMaxHealth() * HealthScale * EyeHealthShare);
-		Eye->SetAttackDamage(OwnAttackDamage());
-		Eye->SetIsAnIllusion(IsAnIllusion());
-		Eyes.RemoveAll([](const TWeakObjectPtr<ACataclysmDroppedEyeCharacter>& One) { return !One.IsValid(); });
-		Eyes.Add(Eye);
-		++EyesDropped;
-		return Eye;
+		return nullptr;
 	}
-	return nullptr;
+	const FCataclysmVoidBody& Wears = FCataclysmVoidBodies::Watcher();
+	const int32 Bone = NextSpitBone();
+	const FVector Where = Place + FVector(0.0, 0.0, FCataclysmVoidBodies::DroppedEye().CapsuleHalfHeightCm + 2.0);
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmDroppedEyeCharacter* Eye = World->SpawnActor<ACataclysmDroppedEyeCharacter>(
+		ACataclysmDroppedEyeCharacter::StaticClass(), Where, GetActorRotation(), Spawn);
+	if (!Eye)
+	{
+		return nullptr;
+	}
+	// OF ITS SIDE AND ITS CATACLYSM, WORTH NOTHING, and marked as a rule's, so no save keeps it: it lies 15 seconds.
+	Eye->SetGenericTeamId(GetGenericTeamId());
+	Eye->DamageType = DamageType;
+	Eye->bDiesUnpaid = true;
+	Eye->bRaisedByARule = true;
+	// ITS OWN FIGURES AND NOT WHAT THE FLOOR'S RULES MADE OF THEM. The rules that raise other creatures' damage leave out
+	// what a rule set down (`ACataclysmFloorSourceCharacter`), so the eye burns with the Watcher's own damage: ruled by the
+	// coordinating session, 2026-12-23. March of Progress alone raises everything hostile, the eye too, and would count
+	// twice. Health a rule gave the Watcher is the Watcher's alone. An illusion's eye is one too, or a harmless Watcher's
+	// eyes would burn.
+	float HealthScale = 1.0f;
+	float DamageScale = 1.0f;
+	float ArmourScale = 1.0f;
+	RarityScaling(HealthScale, DamageScale, ArmourScale);
+	Eye->SetHealth(GetStartingMaxHealth() * HealthScale * EyeHealthShare);
+	Eye->SetAttackDamage(OwnAttackDamage());
+	Eye->SetIsAnIllusion(IsAnIllusion());
+	Eyes.RemoveAll([](const TWeakObjectPtr<ACataclysmDroppedEyeCharacter>& One) { return !One.IsValid(); });
+	Eyes.Add(Eye);
+	// OUT OF THE MOUTH, whose place for it stays empty until it is gone.
+	if (Wears.SpitBones.IsValidIndex(Bone))
+	{
+		Eye->FromBone = Wears.SpitBones[Bone];
+		const FVector Feet = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+		Eye->ShowItFlyFrom(Feet + FromItsMiddle(Wears.SpitFrom[Bone], GetActorForwardVector().GetSafeNormal2D())
+						   + FVector(0.0, 0.0, Wears.SpitFrom[Bone].HighCm * GetActorScale3D().X * Wears.MeshScale));
+	}
+	ShowItsMouth();
+	return Eye;
 }
 
 void ACataclysmWatcherCharacter::EndItsEyes()
@@ -318,6 +505,7 @@ void ACataclysmWatcherCharacter::EndItsEyes()
 		}
 	}
 	Eyes.Reset();
+	ShowItsMouth();
 }
 
 // ----------------------------------------------------------------------
@@ -356,7 +544,9 @@ void ACataclysmWatcherCharacter::HandleDeath()
 		return;
 	}
 	DismissItsMarkers();
+	SpitSecondsLeft = 0.0f;
 	EndItsEyes();
+	FCataclysmVoidLight::GoOut(GetMesh());
 	// AND SNAP'S WARNING, which its brain draws and not it.
 	if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController()))
 	{
@@ -381,29 +571,138 @@ void ACataclysmWatcherCharacter::StartPendingWindUpClip()
 	}
 	const UWorld* World = GetWorld();
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-	const TArray<FCataclysmEnemyAbility> Abilities = EnemyAbilities();
-	if (!World || !Brain || Brain->WindingUpAbility != PendingWindUpAbility || !Abilities.IsValidIndex(PendingWindUpAbility))
+	if (!World || !Brain || Brain->WindingUpAbility != PendingWindUpAbility)
 	{
 		PendingWindUpAbility = INDEX_NONE;
 		return;
 	}
-	const FCataclysmVoidClip* Clip = FCataclysmVoidBodies::Watcher().ClipOf(Abilities[PendingWindUpAbility].Name);
-	const float Strike = Clip ? Clip->StrikeSeconds : 0.0f;
+	const float Strike = PendingClip ? PendingClip->StrikeSeconds : 0.0f;
 	const float LandsAfter = Brain->WindUpLandsAt - WindUpBeganAtSeconds;
 	if (World->GetTimeSeconds() - WindUpBeganAtSeconds + UE_KINDA_SMALL_NUMBER
 		< StrikeAlignedDelaySeconds(Strike, LandsAfter, MinimumPlayRate, MaximumPlayRate))
 	{
 		return;
 	}
-	UAnimSequence* Animation = AttackClips.IsValidIndex(PendingWindUpAbility) ? AttackClips[PendingWindUpAbility].Get() : nullptr;
 	PendingWindUpAbility = INDEX_NONE;
-	PlayOneShotAtRate(Animation, StrikeAlignedPlayRate(Strike, LandsAfter, MinimumPlayRate, MaximumPlayRate));
+	PlayOneShotAtRate(PendingClip ? ClipNow(PendingClip->Clip) : nullptr,
+					  StrikeAlignedPlayRate(Strike, LandsAfter, MinimumPlayRate, MaximumPlayRate));
 	bWindUpsClipPlays = true;
+}
+
+UAnimSequence* ACataclysmWatcherCharacter::ClipNow(const TCHAR* Name) const
+{
+	if (!Name)
+	{
+		return nullptr;
+	}
+	const TCHAR* Ending = FCataclysmVoidBodies::Watcher().OpenedEnding;
+	const TObjectPtr<UAnimSequence>* Opened =
+		bShouldersOpen && Ending ? Clips.Find(FName(FString(Name) + Ending)) : nullptr;
+	// ONE THAT DID NOT LOAD is an empty entry: the clip with shut shoulders is better than none.
+	const TObjectPtr<UAnimSequence>* Found = Opened && *Opened ? Opened : Clips.Find(FName(Name));
+	return Found ? Found->Get() : nullptr;
+}
+
+void ACataclysmWatcherCharacter::PlayPhaseChangeClip(float Seconds)
+{
+	// NOT OVER AN ATTACK IT HAS BEGUN, whose clip shows the player when it lands. `StepItsShoulders` opens them after it.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (PendingWindUpAbility == INDEX_NONE && (!Brain || Brain->WindingUpAbility == INDEX_NONE))
+	{
+		OpenItsShoulders(Seconds);
+	}
+}
+
+void ACataclysmWatcherCharacter::OpenItsShoulders(float WithinSeconds)
+{
+	if (bShouldersOpen)
+	{
+		return;
+	}
+	PlayOneShot(ClipNow(FCataclysmVoidBodies::Watcher().PhaseChange), WithinSeconds);
+	bShouldersOpen = true;
+	if (SpitSecondsLeft > 0.0f)
+	{
+		// ONE MOVEMENT AT A TIME: the eye it was about to spit comes after this.
+		SpitSecondsLeft = 0.0f;
+		SecondsToTheNextEye = 0.0f;
+	}
+	DeathAnimations = {ClipNow(FCataclysmVoidBodies::Watcher().Death)};
+}
+
+void ACataclysmWatcherCharacter::StepItsShoulders(float DeltaSeconds)
+{
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (HasThreeEyes() && !bShouldersOpen && !bAsleepForTheFloorRule && !UCataclysmSkillEffects::IsDead(this)
+		&& PendingWindUpAbility == INDEX_NONE && (!Brain || Brain->WindingUpAbility == INDEX_NONE))
+	{
+		OpenItsShoulders(PhaseChangeLengthSeconds());
+		// BEGUN LATE, it can last beyond the phase change that holds it in its place: then it walks out of the rest.
+		bWindUpsClipPlays = true;
+	}
+	// HOW FAST IT TURNS, evened out over a tenth of a second.
+	const float Yaw = static_cast<float>(GetActorRotation().Yaw);
+	if (DeltaSeconds > UE_SMALL_NUMBER)
+	{
+		// ONE PUT ANOTHER WAY ROUND, as it is when it is set down, has not turned there.
+		const float Turned = FMath::FindDeltaAngleDegrees(FacedYaw, Yaw) / DeltaSeconds;
+		TurnsNow = FMath::Lerp(TurnsNow, FMath::Abs(Turned) > TurnsDegreesPerSecond * 4.0f ? 0.0f : Turned,
+							   FMath::Min(1.0f, DeltaSeconds * 10.0f));
+	}
+	FacedYaw = Yaw;
+}
+
+void ACataclysmWatcherCharacter::BeginsToWake()
+{
+	if (bRises)
+	{
+		return;
+	}
+	bRises = true;
+	PlayOneShotAtRate(ClipNow(FCataclysmVoidBodies::Watcher().Rise), 1.0f);
+}
+
+bool ACataclysmWatcherCharacter::ChooseItsLoop(bool bWalking, UAnimSequence*& Loop, float& Rate) const
+{
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Watcher();
+	const bool bPlayedATurn = bPlaysATurn;
+	bPlaysATurn = false;
+	Rate = 1.0f;
+	if (bAsleepForTheFloorRule && !bRises && Body.Asleep)
+	{
+		Loop = ClipNow(Body.Asleep);
+		return false;
+	}
+	if (bWalking)
+	{
+		Loop = ClipNow(Body.Walk);
+		// `WalkSpeedCmPerSecond` IS THE MADE BODY'S, which the mesh wears at `MeshScale` and its rarity grows: 1 on the Boss rung.
+		const float StrideCmPerSecond = Body.WalkSpeedCmPerSecond * Body.MeshScale;
+		Rate = StepRateAtItsSize(
+			StrideCmPerSecond > 0.0f ? static_cast<float>(GetVelocity().Size2D()) / StrideCmPerSecond : 1.0f, MinimumPlayRate,
+			MaximumPlayRate);
+		return true;
+	}
+	// ON THE SPOT IT STEPS ROUND. A turn once begun goes on until it nearly stands, or it would change its clip at every step.
+	if (FMath::Abs(TurnsNow) > (bPlayedATurn ? 5.0f : 15.0f))
+	{
+		if (UAnimSequence* Turn = ClipNow(TurnsNow > 0.0f ? Body.TurnRight : Body.TurnLeft))
+		{
+			bPlaysATurn = true;
+			Loop = Turn;
+			Rate = FMath::Clamp(FMath::Abs(TurnsNow) / TurnsDegreesPerSecond, 0.4f, 1.5f);
+			return true;
+		}
+	}
+	Loop = ClipNow(Body.Idle);
+	return false;
 }
 
 bool ACataclysmWatcherCharacter::ResolveBody(bool bIncludeAnimation)
 {
 	const FCataclysmVoidBody& Wears = FCataclysmVoidBodies::Watcher();
+	// ITS EYES' FILES TOO, so that the first one is an eye as it leaves the mouth.
+	FCataclysmReadyAssets::LoadAhead(ACataclysmDroppedEyeCharacter::Files(), /*bWait=*/false);
 	USkeletalMeshComponent* MeshComponent = GetMesh();
 	USkeletalMesh* Body = MeshComponent ? Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(Wears.MeshPath)) : nullptr;
 	if (!Body)
@@ -420,29 +719,31 @@ bool ACataclysmWatcherCharacter::ResolveBody(bool bIncludeAnimation)
 	MeshComponent->SetRelativeScale3D(FVector(Wears.MeshScale));
 	if (bIncludeAnimation)
 	{
-		const auto Load = [&Wears](const TCHAR* Name) -> UAnimSequence*
+		Clips.Reset();
+		int32 Missing = 0;
+		for (const TCHAR* Name : Wears.EveryClip())
 		{
-			return Name ? Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(Wears.AnimationFolder, Name)).TryLoad()) : nullptr;
-		};
-		AwakeIdle = Load(Wears.Idle);
-		AsleepIdle = Load(Wears.Asleep);
-		IdleAnimation = AwakeIdle;
-		JogAnimation = Load(Wears.Walk);
-		DeathAnimations.Reset();
-		DeathAnimations.Add(Load(Wears.Death));
-		// WHAT THE GATEKEEPER PLAYS IN A PHASE CHANGE, which this keeps (`PlayPhaseChangeClip`), is its Soulfall's clip.
-		SoulfallAnimation = Load(Wears.PhaseChange);
-		AttackClips.Reset();
-		for (const FCataclysmEnemyAbility& Attack : EnemyAbilities())
-		{
-			const FCataclysmVoidClip* Clip = Wears.ClipOf(Attack.Name);
-			AttackClips.Add(Load(Clip ? Clip->Clip : nullptr));
+			Clips.Add(FName(Name), Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(Wears.AnimationFolder, Name)).TryLoad()));
+			Missing += Clips[FName(Name)] ? 0 : 1;
+			// NOT EVERY MOVEMENT IS MADE WITH OPEN SHOULDERS: it never sleeps or wakes with them.
+			if (Wears.OpenedEnding && !Wears.HasNoOpenedClip(Name))
+			{
+				const FString Opened = FString(Name) + Wears.OpenedEnding;
+				Clips.Add(FName(Opened), Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(Wears.AnimationFolder, *Opened)).TryLoad()));
+				Missing += Clips[FName(Opened)] ? 0 : 1;
+			}
 		}
+		IdleAnimation = ClipNow(Wears.Idle);
+		JogAnimation = ClipNow(Wears.Walk);
+		DeathAnimations = {ClipNow(Wears.Death)};
 		LoadHitReactionClips();
-		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
-		if (!AwakeIdle || !JogAnimation || AttackClips.Contains(nullptr))
+		if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
 		{
-			UE_LOG(LogCataclysm, Warning, TEXT("The Watcher: at least one of its clips did not load from %s."),
+			Plays->LoopBlendSeconds = Wears.LoopBlendSeconds;
+		}
+		if (Missing > 0)
+		{
+			UE_LOG(LogCataclysm, Warning, TEXT("The Watcher: %d of its clips did not load from %s."), Missing,
 				   Wears.AnimationFolder);
 		}
 	}

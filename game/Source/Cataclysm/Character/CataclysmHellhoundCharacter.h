@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHellhoundBodies.h"
+#include "Character/CataclysmHeldMovements.h"
 #include "CataclysmHellhoundCharacter.generated.h"
 
 /**
@@ -40,16 +42,11 @@
  * #417 records the Brute doing it by accident and treats it as a defect; here it
  * is the design.
  *
- * ITS ART IS THE ONE PACK IN THIS PROJECT THAT IS TWO CREATURES. Iggy is a
- * goblin who rides Scorch, and the pack holds one skeletal mesh and one skeleton
- * for both of them. `game/docs/enemy-source-assets.md` assigns "the Scorch half"
- * to this enemy, and there is no Scorch half to assign: only 2 of the pack's 144
- * animations are Scorch's own and the rest drive the pair. **So this creature
- * currently wears the rider as well**, and whether that is acceptable is a
- * judgement nobody can make from a test, because the automation command runs
- * with `-nullrhi`. The mesh's material slots are named `Mount_` and `Pilot_`
- * separately, so hiding the rider is possible; it is not done here because
- * nobody has looked at it yet.
+ * IT WEARS ONE OF FOUR BODIES OF OUR OWN since 2026-12-24 (`FCataclysmHellhoundBodies`), rolled once and kept over a save. Which of
+ * them it is changes how it looks and nothing else. Until then it wore the Paragon pack of a goblin that rides a beast, rider and all.
+ *
+ * IT PROWLS UNTIL IT HAS NOTICED SOMEBODY, at 2.0 metres per second, and is in its gallop 0.40 seconds after it has. Ruled by the
+ * coordinating session on 2026-12-24; until then it ran at its full speed while it roamed too.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmHellhoundCharacter : public ACataclysmEnemyCharacter
@@ -61,6 +58,9 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void HandleDeath() override;
+	virtual float SeenHeightCm() const override;
+	virtual float DesignedSpeedNowCmPerSecond() const override;
 
 	virtual void AttackTarget(AActor* Target) override;
 
@@ -144,23 +144,22 @@ public:
 	static constexpr float DesignedEnergyShieldFraction = 0.0f;
 
 	/**
-	 * How fast it moves. `move_speed` is 7.5 metres per second.
+	 * How fast it prowls while it has noticed nobody, on its way back after losing somebody too. `move_speed` is 2.0 metres per second.
+	 *
+	 * THE BASE CLASS DOES NOT SET MaxWalkSpeed AT ALL, so the constructor does, to this.
+	 */
+	static constexpr float DesignedWalkSpeedCmPerSecond = 200.0f;
+
+	/**
+	 * How fast it runs in everything else: chasing and fleeing above all. `chase_speed` is 7.5 metres per second.
 	 *
 	 * **THE FASTEST THING IN THE GAME.** Player classes run at 3.5, 4.0 and 4.6
 	 * metres per second, so this creature closes on all of them and none of them
 	 * outruns it. That is its design rather than an oversight: the roster calls
 	 * it "an aggressive charger", and a charger that can be walked away from is
 	 * not one.
-	 *
-	 * IT HAS NO SEPARATE CHASE SPEED. `chase_speed` is 0.0, so it moves at this
-	 * one figure whether or not it has seen anything, the same arrangement the
-	 * Abyssal Warden has and the opposite of the Brute's.
-	 *
-	 * THE BASE CLASS DOES NOT SET MaxWalkSpeed AT ALL. An enemy that forgets to
-	 * set it moves at Unreal's default 600 cm/s, which for this creature would
-	 * be a silent slowing rather than a silent speeding.
 	 */
-	static constexpr float DesignedWalkSpeedCmPerSecond = 750.0f;
+	static constexpr float DesignedChaseSpeedCmPerSecond = 750.0f;
 
 	/** How fast it turns. `turn_rate_degrees` is the archetype default of 480,
 	 *  which is what `ACataclysmEnemyCharacter` constructs every enemy with. */
@@ -173,22 +172,16 @@ public:
 	/**
 	 * The capsule's radius, in centimetres.
 	 *
-	 * 48 IS THE ARCHETYPE DEFAULT AND IT IS NOT MEASURED. `body_radius` is 0.48
-	 * for this creature, which is the figure `enemy_stats.py` gives anything
-	 * nobody has measured. Issue #366 is that gap: only the Imp has a measured
-	 * radius and six enemies silently use this default. **The mesh is a
-	 * quadruped with a rider on it and is unlikely to be 96 cm wide**, so this
-	 * figure should be expected to move once somebody measures it.
+	 * 48 IS THE ARCHETYPE DEFAULT (`body_radius` 0.48). The four bodies are 50 to 86 cm wide and far longer than that; they
+	 * are set back over it (`FCataclysmHellhoundBodies::SetBackCm`) and no rule changed with them.
 	 */
 	static constexpr float HellhoundCapsuleRadius = 48.0f;
 
 	/**
 	 * Half the capsule's height, in centimetres.
 	 *
-	 * FROM THE MESH. `game/docs/enemy-source-assets.md` records the IggyScorch
-	 * mesh at 212.5 cm tall, measured from the asset, so half of it is 106.25
-	 * and that is what the capsule uses. The mesh is dropped by exactly this in
-	 * `ResolveBody`, which is what puts its feet on the capsule's bottom.
+	 * Taller than the bodies it wears, which stand 104 to 133 cm high: half the height of the pack's beast with its rider, and kept,
+	 * because what strikes it is worked out with it. The health bar hangs at the body (`SeenHeightCm`).
 	 */
 	static constexpr float HellhoundCapsuleHalfHeight = 106.25f;
 
@@ -230,11 +223,7 @@ public:
 	 * round to 0.83. The same figure the Abyssal Warden's charge uses, because
 	 * it draws a lane of the same width.
 	 *
-	 * SHORTER THAN ITS CLIP, WHICH IS 1.1333 SECONDS, AND MEANT TO BE. It is the
-	 * one exception to that subsection's rule that a wind-up is at least as long
-	 * as the animation that shows it: the owner answered "Keep them as they are"
-	 * on 2026-11-21 when asked about the area attacks, both charges included,
-	 * issue #2808. Ruled 2026-12-21.
+	 * ITS MOVEMENT, `Rush_WindUp`, WAS MADE FOR IT and is as long.
 	 */
 	static constexpr float HellrushWindUpSeconds = 0.83f;
 
@@ -250,17 +239,15 @@ public:
 	 *
 	 * **CHOSEN, NOT DERIVED, AND IT IS THE ONE NUMBER ON THIS CREATURE THAT IS.**
 	 * The Abyssal Warden's charge speed falls out of its clip: 800 cm over the
-	 * 0.700 seconds `Stampede` runs for. This creature has no charge clip at all
-	 * -- of the Paragon Iggy and Scorch pack's 144 animations none is a charge --
-	 * so there is no length to divide by and the number has to come from
-	 * somewhere else.
+	 * 0.700 seconds `Stampede` runs for. This creature's own `Rush` was made
+	 * after the number and for it: two rounds in 0.700 seconds.
 	 *
 	 * WHERE IT COMES FROM: the charge takes the same 0.700 seconds the Abyssal
 	 * Warden's does, over this creature's longer 10 metres. A charge's DURATION
 	 * is what a player reads once the marker has gone, so two charges that last
 	 * the same time read the same, and 1000 / 0.7 is 1428.57.
 	 *
-	 * IT IS 1.9 TIMES THIS CREATURE'S OWN WALK, against the Abyssal Warden's
+	 * IT IS 1.9 TIMES THIS CREATURE'S OWN RUN, against the Abyssal Warden's
 	 * 4.08. That is right rather than inconsistent: this creature already moves
 	 * at 7.5 metres per second, so a charge does not have to be what makes it
 	 * fast. **Only playing settles whether it is enough**, and the console
@@ -287,10 +274,10 @@ public:
 
 	static_assert(
 		HellrushMinimumRangeCm
-			> DesignedWalkSpeedCmPerSecond * HellrushWindUpSeconds - 0.01f
+			> DesignedChaseSpeedCmPerSecond * HellrushWindUpSeconds - 0.01f
 		&& HellrushMinimumRangeCm
-			< DesignedWalkSpeedCmPerSecond * HellrushWindUpSeconds + 0.01f,
-		"Hellrush's minimum range has drifted from the walk speed and wind-up it "
+			< DesignedChaseSpeedCmPerSecond * HellrushWindUpSeconds + 0.01f,
+		"Hellrush's minimum range has drifted from the running speed and wind-up it "
 		"is derived from. A charge shorter than the creature could walk during "
 		"its own telegraph is worse than no charge.");
 
@@ -338,75 +325,27 @@ public:
 	TObjectPtr<class ACataclysmGroundZone> LastLaneLeftBurning;
 
 	// ----------------------------------------------------------------------
-	// Where its art lives
+	// Its movements
 	// ----------------------------------------------------------------------
 
-	static const TCHAR* BodyMeshPath;
-	static const TCHAR* MaulAnimationPath;
-	static const TCHAR* IdleAnimationPath;
-	static const TCHAR* JogAnimationPath;
-	static const TCHAR* HellrushAnimationPath;
-	static const TCHAR* FirstDeathAnimationPath;
-	static const TCHAR* SecondDeathAnimationPath;
-
-	/**
-	 * How long `Scorch_Primary_Fire_Med` runs, in seconds.
-	 *
-	 * MEASURED, NOT CHOSEN. `tools/probe_hellhound_animation.py` read 0.9667
-	 * from the asset on 2026-08-20, and `game/docs/enemy-source-assets.md`
-	 * records the same figure. It is the reason this clip was chosen over
-	 * `Scorch_Primary_Fire_Fast` at 0.5333: it fills the 1.1 second interval
-	 * without being compressed, leaving 0.13 seconds of rest rather than 0.57.
-	 */
-	static constexpr float MaulAnimationSeconds = 0.9667f;
+	/** How long a bite is, in seconds: `Bite_Left` and `Bite_Right`. */
+	static constexpr float MaulAnimationSeconds = FCataclysmHellhoundBodies::BiteSeconds;
 
 	static_assert(MaulAnimationSeconds < DesignedAttackIntervalSeconds,
 		"The Hellhound's bite is longer than the interval between bites, so one "
-		"swing would still be playing when the next began. Either the clip "
-		"changed or the designed interval did; see "
-		"tools/probe_hellhound_animation.py and sim/cataclysm_sim/enemy_stats.py.");
+		"bite would still be playing when the next began.");
 
 	/**
-	 * When the bite connects, in seconds into `Scorch_Primary_Fire_Med`, and it
-	 * is ZERO BECAUSE NOBODY COULD MEASURE IT. Issue #783.
-	 *
-	 * `tools/measure_attack_impact.py` could not read this clip on 2026-08-21:
-	 * its three rules disagree by 0.338 seconds and it beats its control clip
-	 * only 3.7 times, and it is a firing animation worn by a melee bite, so its
-	 * hands travel 114 cm against 600 to 1200 for the creatures that really
-	 * swing. `game/docs/enemy-source-assets.md` records it as not measured.
-	 *
-	 * **ZERO LANDS THE BITE AT ONCE, EXACTLY AS BEFORE.** A JUDGEMENT, ruled
-	 * 2026-11-02 by the coordinating session: no figure is invented for a clip
-	 * that could not be read. Measure it, or replace the clip with one that can
-	 * be, and this is the one number to change -- `AttackTarget` already passes
-	 * it through the same delay the other three creatures use.
+	 * When the bite connects, in seconds into its movement: where the teeth meet. Ruled by the coordinating session, 2026-12-23. It was
+	 * nought until then, because the moment could not be measured on the art pack's clip. Issue #783.
 	 */
-	static constexpr float MaulStrikeSeconds = 0.0f;
+	static constexpr float MaulStrikeSeconds = FCataclysmHellhoundBodies::BiteMeetsSeconds;
 
-	/**
-	 * The ground speed `Jog_Fwd` was authored for, in centimetres per second.
-	 *
-	 * MEASURED, NOT GUESSED. `tools/measure_animation_stride.py` samples the two
-	 * IK foot bones every frame, takes whichever is lower as the planted one,
-	 * and averages how fast it travels backwards over the gait cycle. Run
-	 * 2026-08-20 it reports **302.6 cm/s** on the -Y axis for this clip, with
-	 * `IggyScorch_Idle` reading 0.0 as the control that shows the method is on
-	 * the right axis for this rig -- which mattered more here than anywhere else,
-	 * because this is the first rig measured that is two creatures.
-	 *
-	 * **SO THE PLAY RATE IS 750 / 302.6 = 2.478, WHICH IS ALMOST THE CEILING.**
-	 * Nothing else in the project comes near it: the Abyssal Warden needs 0.994
-	 * and the Brute 1.11 to walk and 0.94 to chase. This creature is designed to
-	 * move at two and a half times the speed its only walking clip was drawn
-	 * for, so it will read as a sped-up film rather than as a running animal.
-	 *
-	 * `Travelmode_Fwd` WAS MEASURED AS THE ALTERNATIVE AND IS SLOWER, at 268.1
-	 * cm/s, so there is no faster clip in the pack to switch to. **Only the
-	 * project owner can judge whether this looks acceptable**, and the automation
-	 * command cannot: it runs with `-nullrhi`.
-	 */
-	static constexpr float AuthoredJogSpeedCmPerSecond = 302.6f;
+	/** The speed its gallop was made for. */
+	static constexpr float AuthoredJogSpeedCmPerSecond = FCataclysmHellhoundBodies::RunCmPerSecond;
+
+	/** Slower than this it is seen to prowl and faster to gallop, whatever makes it so slow or so fast. */
+	static constexpr float ProwlsUpToCmPerSecond = 300.0f;
 
 	/** Above this the creature is walking, below it is standing. A threshold
 	 *  rather than zero, because a character's velocity is rarely exactly zero
@@ -416,20 +355,12 @@ public:
 
 	/** Play rate floor and ceiling, the same two figures the Abyssal Warden and
 	 *  the Brute clamp to. Below the floor an animation reads as frozen; above
-	 *  the ceiling it reads as a blur. **This creature's walk sits at 2.478,
-	 *  which is inside the ceiling by 0.022.** */
+	 *  the ceiling it reads as a blur. Its three gaits were made for its three
+	 *  speeds, so nothing but a haste or a slow moves the rate off 1. */
 	static constexpr float MinimumPlayRate = 0.2f;
 	static constexpr float MaximumPlayRate = 2.5f;
 
-	static_assert(
-		DesignedWalkSpeedCmPerSecond / AuthoredJogSpeedCmPerSecond <= MaximumPlayRate,
-		"The Hellhound's designed speed now needs a play rate above the ceiling, "
-		"so its walk would be clamped and its feet would slide. Either measure a "
-		"faster clip in the Paragon Iggy and Scorch pack, give the creature an "
-		"animation Blueprint, or change the designed speed in "
-		"sim/cataclysm_sim/enemy_stats.py.");
-
-	/** The play rate the walk needs so its planted foot does not slide. */
+	/** The rate its gallop plays at while it runs at its designed speed, so that a paw that carries does not slide. */
 	static float JogPlayRate();
 
 	/** The seconds between bites really in use, which is the console override
@@ -441,7 +372,7 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * Puts the real mesh and its animations on, if the art pack is installed.
+	 * Puts one of the four bodies and its movements on, if their files are there.
 	 *
 	 * PUBLIC SO A TEST CAN CALL IT, the same reason
 	 * `ACataclysmAbyssalWardenCharacter::ResolveBody` is public: whether
@@ -459,21 +390,66 @@ public:
 	 */
 	void UpdateLoopingAnimation();
 
-	/** Standing and walking, once loaded. */
+	/** Names the body it wears and its movements; `ResolveBody` puts it on. Public for the tests. */
+	void ChooseItsBody(int32 Which);
+
+	/** The next bite's movement, to the left and to the right in turn. Public for the tests. */
+	void PlayMaulAnimation();
+
+	/** Asked at the beginning of each frame: whether it has just noticed somebody and starts into its gallop. Public for the tests. */
+	void SeeWhetherItHasNoticedSomebody();
+
+	/** How bright its fire is, from 0 at rest to 1 as it charges, when it is twice as bright. */
+	float FireGrownShare = 0.0f;
+
+	/** Lets the fire grow over the warning of its charge and go back after it. Asked each frame; public for the tests. */
+	void LetTheFireGrow(float Seconds);
+
+	/** In how many seconds the fire goes back after a charge, or after a warning that was broken off. */
+	static constexpr float FireGoesBackSeconds = 0.4f;
+	/** And in how many it is up if it charges without a warning of its own, as with a modifier's charge. */
+	static constexpr float FireLeapsUpSeconds = 0.1f;
+
+	/** Standing, galloping, prowling, charging and fleeing, once loaded: what repeats. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> IdleAnimation;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> JogAnimation;
 
-	/** The bite. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TObjectPtr<class UAnimSequence> MaulAnimation;
+	TObjectPtr<class UAnimSequence> ProwlAnimation;
 
-	/** What plays while the lane is on the floor and the creature gathers
-	 *  itself. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> RushAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> AfraidAnimation;
+
+	/** The bite to its left and the one to its right, which it does in turn. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TArray<TObjectPtr<class UAnimSequence>> MaulAnimations;
+
+	/** The start from the prowl into the gallop, once. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> NoticesAnimation;
+
+	/** What plays while the lane is on the floor and the creature gathers itself, and how it brakes at the lane's end. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> HellrushAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> RushEndAnimation;
+
+	/** How it dies: in the run, thrown on its side, or burning out. `HandleDeath` leaves of them what fits. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> DeathGoesOn;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> DeathThrown;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> DeathBurnsOut;
 
 	/** Which looping clip is on now, or null while a one-shot has the mesh.
 	 *  Read by tests, which cannot otherwise see what is playing. */
@@ -505,11 +481,45 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bAnimationBlueprintBound = false;
 
-private:
-	/** Plays one clip once and records it. Returns how long it will take, which
-	 *  is its length divided by whatever rate it needed. A window of zero means
-	 *  play it at its authored speed for as long as it is. */
-	float PlayOneShot(class UAnimSequence* Animation, float HoldSeconds = 0.0f);
+protected:
+	virtual bool ShowsItsOwnStun() const override { return bDressed && Held.Stunned; }
 
-	void PlayMaulAnimation();
+private:
+	/**
+	 * Plays one clip once and records it. Returns how long it will take, which
+	 * is its length divided by whatever rate it needed. A window of zero means
+	 * play it at its authored speed for as long as it is.
+	 *
+	 * `Under` is the loop that is seen as it ends, begun `UnderStartsAt` seconds into itself; without one the loop of before runs on. With
+	 * `BlendOutSeconds` of nought it is seen to its last picture.
+	 */
+	float PlayOneShot(class UAnimSequence* Animation, float HoldSeconds = 0.0f, class UAnimSequence* Under = nullptr,
+					  float UnderStartsAt = 0.0f, float BlendOutSeconds = 0.15f);
+
+	/** The loop for what it does now, and how fast it goes. */
+	class UAnimSequence* LoopNow(float& PlayRate) const;
+
+	/** Shows it stunned or knocked down; whether it is. */
+	bool ShowItHeld();
+
+	void NameItsHitReactions(int32 ForBody);
+	void LoadItsClips();
+
+	/** Seconds since it noticed somebody while it starts into its gallop, and below nought when it does not. */
+	float SecondsIntoItsStart() const;
+
+	UPROPERTY(Transient)
+	FCataclysmHeldMovements Held;
+
+	/** Whether it wears a body and not the placeholder. */
+	bool bDressed = false;
+	/** Whether the next bite goes to its left. */
+	bool bBitesLeft = true;
+	/** Whether it had noticed nobody when it last looked. */
+	bool bHasNoticedNobody = true;
+	bool bWasCharging = false;
+	/** When it noticed somebody, in world seconds. */
+	float NoticedAtSeconds = -1000.0f;
+	/** The number of its material at rest, which is set by eye there. */
+	float GlowAtRest = 0.0f;
 };

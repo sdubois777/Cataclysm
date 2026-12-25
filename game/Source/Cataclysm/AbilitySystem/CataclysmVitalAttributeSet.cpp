@@ -74,6 +74,7 @@
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 // For the shelter a raised Shield Wall gives what stands behind it. The War weapon skills' slice WS4d, issue #2972.
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Soul a minion's death leaves, Reaper's Embrace's six-piece.
@@ -3914,6 +3915,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				{
 					Flinching->FlinchFrom(UCataclysmHitReaction::WhereTheBlowCameFrom(Data.EffectSpec, Flinching));
 				}
+				// THE SAME BLOWS SHAKE A MINION whose body has a movement for it: a picture only, it stops nothing the minion does.
+				else if (const ACataclysmMinion* const Struck = Cast<ACataclysmMinion>(CataclysmDefendingBody(*this)))
+				{
+					UCataclysmMinionBodyComponent::Flinches(*Struck);
+				}
 			}
 
 			PlayImpactEffect(Data, Hit, Outcome);
@@ -4026,6 +4032,11 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	{
 		return;
 	}
+	// AND SO DOES A CREATURE'S ATTACK THAT HAS A STRIKE OF ITS OWN (2026-12-23).
+	if (FCataclysmEnemyVisuals::DrawsTheBlowLanding(Data.EffectSpec.GetContext().GetInstigator()))
+	{
+		return;
+	}
 	if (Skill && Skill->ShowsWhomItStrikes())
 	{
 		Skill->DrawAMarkOn(*Struck);
@@ -4037,8 +4048,9 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	// way any of this is covered -- see issue #559.
 	const FHitResult* Landed = Data.EffectSpec.GetContext().GetHitResult();
 	FVector Normal = FVector::UpVector;
+	const FVector CameFrom = UCataclysmHitReaction::WhereTheBlowCameFrom(Data.EffectSpec, Struck);
 	const FVector Location =
-		UCataclysmImpactEffect::ImpactLocationFor(Landed, Struck, Normal);
+		UCataclysmImpactEffect::ImpactLocationFor(Landed, Struck, Normal, &CameFrom);
 
 	// DRAWN AS THE SKILL'S TYPE, NOT AS THE RESISTED TYPE. For an enemy's hit
 	// the two are the same. For a player's they differ on purpose: the hit
@@ -4343,11 +4355,8 @@ void UCataclysmVitalAttributeSet::NotifyHealthChanged() const
 		return;
 	}
 
-	// NOT SKIPPED FOR A DEAD CHARACTER, unlike the death notice, and it costs
-	// nothing: a creature at zero health is already in its last phase and
-	// RefreshPhase only moves forward, so a burn ticking on a corpse changes
-	// nothing. Adding a check here would be a second place that has to agree
-	// with what counts as dead.
+	// NOT SKIPPED HERE FOR A DEAD CHARACTER, unlike the death notice:
+	// `ACataclysmEnemyCharacter::RefreshPhase` refuses the dead itself.
 	Character->HealthChanged();
 }
 

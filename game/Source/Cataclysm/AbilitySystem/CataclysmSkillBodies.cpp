@@ -96,9 +96,29 @@ UPoseableMeshComponent* FCataclysmSkillBodies::StandIn(AActor& On, const ACharac
 	return CataclysmSkillBodiesFile::Copy(On, Of, DamageType, /*FallsIn=*/0.0f);
 }
 
+bool FCataclysmSkillBodies::LeavesItsOwnFigure(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Wand_Movement");
+}
+
+bool FCataclysmSkillBodies::BuriesItsOwnFigure(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Wand_Heavy");
+}
+
+bool FCataclysmSkillBodies::LeavesTheBody(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Staff_Movement");
+}
+
 bool FCataclysmSkillBodies::FallsToAsh(FName SkillRow)
 {
 	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate") || SkillRow == TEXT("Demonic_Wand_Movement");
+}
+
+bool FCataclysmSkillBodies::KicksOffTheirFeet(FName SkillRow)
+{
+	return SkillRow == TEXT("War_Whip_Movement");
 }
 
 AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType)

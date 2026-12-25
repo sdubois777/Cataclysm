@@ -864,6 +864,13 @@ public:
 	static void NoteDamage(const AActor* Struck, AActor* DealtBy);
 
 	/**
+	 * What an enemy brings into the fight -- raises, calls, splits off, or leaves behind when it dies -- knows at once whom
+	 * that enemy goes after or noticed last, wherever they stand, and forgets by the ordinary rule. Nothing when the maker
+	 * had noticed nobody. The coordinating session, 2026-12-24 (issue #3188). Told where each is made, once it has its side.
+	 */
+	static void TellOfItsMakersNotice(const APawn* Maker, const ACataclysmCharacterBase* Brought);
+
+	/**
 	 * Whom it noticed within the last `ForgetsAfterSeconds` and may still choose, or null: not one that has died, has
 	 * vanished or is hostile no longer. `ChooseTarget` answers this when nothing hostile is within its notice distance.
 	 */
@@ -871,6 +878,23 @@ public:
 
 	/** Whether it has noticed somebody and has not forgotten it. One that has calls nobody again. */
 	bool HasNoticedSomebody() const;
+
+	/** How wide the cone is in which an enemy that has noticed nobody sees, in degrees. 2026-12-06, to be tuned in play. */
+	static constexpr float SeesWithinDegrees = 120.0f;
+
+	/** How near somebody is noticed whichever way the enemy faces, in centimetres. 2026-12-06, to be tuned in play. */
+	static constexpr float SensesWithinCm = 300.0f;
+
+	/**
+	 * Whether this creature notices with its eyes: an ordinary enemy. FALSE, SO IT NOTICES ALL ROUND AND THROUGH WALLS, for
+	 * an enemy at the Boss rung or above, one whose notice distance a rule multiplies (a Horde's wave, a rift's hunter and
+	 * the others that notice from across the floor), one that Madness holds, and whatever stands on the player's side.
+	 */
+	bool NoticesByEye() const;
+
+	/** Whether it sees `Whom` now while it has noticed nobody: within `SensesWithinCm`, or in its cone with no wall between.
+	 *  It does not ask how far its notice reaches. */
+	bool SeesFromHere(const ACataclysmCharacterBase& Whom) const;
 
 	/** What the last pass of Think decided. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
@@ -1388,12 +1412,27 @@ private:
 	 *  arena's boss, which choose the player by rules of their own, nor anything a player commands or a gadget. */
 	bool KeepsWhomItNoticed() const;
 
+	/** Whether no wall stands between it and `Whom`, middle to middle, as the Corrupted Sentinel asks for its shot. */
+	bool HasAClearLineTo(const ACataclysmCharacterBase& Whom) const;
+
+	/** Whether `Whom` is within what it notices from where it stands: its notice distance, or for a boss its whole room. */
+	bool IsWithinItsNotice(const ACataclysmCharacterBase& Whom) const;
+
+	/** Whether what it chose keeps it from forgetting: `Whom`, or anybody else hostile, within its notice and seen. */
+	bool KeepsFromForgetting(const ACataclysmCharacterBase& Whom) const;
+
+	/** Whether it is a boss in a room or an arena and `Whom` stands in the same one (`docs/Cataclysm_GDD_v2.md`). */
+	bool SharesItsRoomWith(const ACataclysmCharacterBase& Whom) const;
+
 	/**
 	 * Keep `Whom` for `ForgetsAfterSeconds`. With `bByItself`, because this enemy saw it or was struck by it, and only
 	 * when it had noticed nobody, it calls the enemies near it, once. One that was called calls nobody, so one arrow
 	 * cannot bring a whole floor (the coordinating session, 2026-12-23).
 	 */
 	void Notice(AActor* Whom, bool bByItself);
+
+	/** Whether it flees, is stunned, knocked down, pinned or held, and so cannot look round for whom it noticed. */
+	static bool CannotLook(const ACataclysmCharacterBase& Driven);
 
 	/** Every enemy within `CallsWithinCm` with a clear line to this one, and hostile to `Whom`, notices `Whom` too. */
 	void CallThoseNear(AActor* Whom) const;

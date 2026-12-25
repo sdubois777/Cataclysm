@@ -29,19 +29,7 @@ void ACataclysmFloorObject::PutOnItsLook()
 	{
 		return;
 	}
-	// IT STOPS BODIES AND NOTHING ELSE: a shot, a line of sight and the cursor pass it, as they passed the thing without one.
-	Body = NewObject<UCapsuleComponent>(this);
-	Body->InitCapsuleSize(FRoom::RadiusOf(*Look->Row()), FRoom::HalfHeightOf(*Look->Row()));
-	Body->SetRelativeLocation(FVector(0.0f, 0.0f, FRoom::HalfHeightOf(*Look->Row())));
-	Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Body->SetCollisionObjectType(ECC_WorldDynamic);
-	Body->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-	Body->SetGenerateOverlapEvents(false);
-	Body->CanCharacterStepUpOn = ECB_No;
-	Body->SetCanEverAffectNavigation(false);
-	Body->SetupAttachment(RootComponent);
-	Body->RegisterComponent();
+	Body = FRoom::GiveBody(*this, *Look->Row());
 }
 
 bool ACataclysmFloorObject::IsWithinReachOf(const FVector& Standing) const

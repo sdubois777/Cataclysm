@@ -3,7 +3,8 @@
     python tools/run_editor_python.py --allow-rendering tools/generate_death_signs.py
 
 NOT RUN YET (2026-12-23). `--allow-rendering` is required from 5.9: without a renderer it refuses to compile a material. THE MODELS COME FIRST:
-`tools/models/skill_import.py` brings them and their one set of pictures into `MODELS`; without them this stops and says which is missing. It
+`tools/models/skill_import.py` brought the first ones and their one set of pictures into `MODELS`, `tools/import_death_models.py` the twelve after them with two sets
+more; without them this stops and says which is missing. It
 puts its materials on copies of them in `/Game/Effects/Meshes`, so run this again after every such import.
 
 It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, `M_Death_Soul`, the same model once more, pale and pulled half out of its body,
@@ -35,6 +36,16 @@ from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # no
 FOUR, TWO = unreal.CustomMaterialOutputType.CMOT_FLOAT4, unreal.CustomMaterialOutputType.CMOT_FLOAT2
 SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Lift": 0.10}
 MODELS, PICTURES = "/Game/Models/DeathThings", "T_Death_Things_"
+#: THE TWELVE MODELS OF 2026-12-24 wear two sets of pictures of their own. Their third picture says it in another order: red is shade, green is roughness, blue is
+#: cover in the second set and metal, which is not read, in the first. AND THEIR SECOND ROW STANDS UPRIGHT IN THE FILE: the importer turns every row over, which the
+#: older models were written for and these were not.
+ARMS, REACHES = "T_Death_Arms_", "T_Death_Reach_"
+THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover"}
+WEARS = {"Toll": ARMS, "Stone": ARMS, "Slab": ARMS, "Slab_Broken": ARMS, "Ridge": ARMS,
+         "Dead_Arm": REACHES, "Dead_Hand": REACHES, "Wraith": REACHES, "Icicles": REACHES}
+UPRIGHT = """
+Piece.y = 1 - Piece.y;
+"""
 
 #: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
 AGE = """
@@ -326,7 +337,8 @@ Told = float4(See, t, 0, Gone);
 return To - P;
 """
 #: TORN EARTH ON THE FLOOR, without depth: the burial cloth laid flat. `Shape` is its length and width in cm and what it is: 0 a grave, black in its
-#: middle with a rim of crumbs, 1 ground frozen black, 2 a heap, 3 hoarfrost round the feet of one that rime slows. WHAT IT COVERS is as long and as wide as it is asked for; the cloth is a quarter larger.
+#: middle with a rim of broken earth, 1 ground frozen black, 2 a heap, 3 hoarfrost round the feet of one that rime slows, 4 dead ground (Gravebell's),
+#: 5 the broken earth alone, round a pit that has depth. WHAT IT COVERS is as long and as wide as it is asked for; the cloth is a quarter larger.
 EARTH = AGE + """
 float2 q = P.xy / 100;
 Bent = float3(0, 0, N.z < 0 ? -1 : 1);
@@ -342,6 +354,180 @@ if (Shape.z > 1.5 && Shape.z < 2.5)
 // WHAT THE PIXELS NEED: which kind and how narrow in one number, how far it has closed and its own number in another.
 Told = float4(See, t, floor(Shape.z + 0.5) + 0.98 * saturate(Shape.y / max(Shape.x, 1)), floor(Seed * 15) + 0.98 * saturate((ClosingSeconds - Left) / ClosingSeconds));
 return float3(q * Shape.xy * 0.5 * 1.25, High) - P;
+"""
+#: GRAVEBELL: a cracked iron bell, tall as a man, that hangs from its ring. `Shape` is how far the blow reaches and how many hundredths of its size the
+#: bell has. `Tolls.x` is the moment of the blow: until then it hangs at the user's right and sways back once, and then it goes through the arc from the
+#: right to the left, its mouth outward and a little behind its ring. `RUNS` is `FCataclysmDeathStones::TollsInSeconds`, as in `NS_Death_Rust`.
+TOLL = AGE + """
+const float Half = 1.2217, Runs = 0.2;
+float Since = Now - Tolls.x, u = saturate(Since / Runs), After = max(Since - Runs, 0), Large = Shape.y / 100, Waits = 1 - smoothstep(0.0, 0.3, u);
+float Turn = Half * (1 - 2 * u) + 0.32 * Waits * sin(saturate(t / 0.5) * 1.5708) - 0.34 * (1 - exp(-7 * After));
+float Lifted = lerp(1.08, 0.14, Waits), Lags = (1 - Waits) * (After > 0 ? 0.55 * cos(After * 9) * exp(-3 * After) : 0.55) - 0.30 * Waits * sin(t * 3.1);
+float3 Dir = float3(cos(Turn), sin(Turn), 0), Side = float3(-Dir.y, Dir.x, 0);
+float2x2 Tips = float2x2(cos(Lifted), -sin(Lifted), sin(Lifted), cos(Lifted)), Leans = float2x2(cos(Lags), -sin(Lags), sin(Lags), cos(Lags));
+float3 Own = P * Large, Its = N;
+Own.xz = mul(Tips, Own.xz);
+Its.xz = mul(Tips, Its.xz);
+Own.yz = mul(Leans, Own.yz);
+Its.yz = mul(Leans, Its.yz);
+// ITS MOUTH REACHES AS FAR AS THE BLOW DOES, whichever size that has.
+float Ring = max(Shape.x - 160 * Large, 20) * lerp(1, 0.62, Waits);
+float3 To = Dir * (Ring + Own.x) + Side * Own.y + float3(0, 0, Own.z + lerp(150, 208, Waits) * Large);
+Bent = Dir * Its.x + Side * Its.y + float3(0, 0, Its.z);
+// OUT OF DUST AND BACK INTO IT. One that nobody saw hanging there is there with the blow.
+float Comes = 1 - saturate(t / (Tolls.x - BornAt < 0.06 ? 0.04 : 0.24));
+Told = float4(See, t, 0, max(Comes, saturate((ClosingSeconds - Left) / ClosingSeconds)));
+return To - P;
+"""
+#: A GRAVE SLAB CLOSES OVER THE USER and trembles, the more the nearer it is to breaking. `Shape` is how long that is, in seconds, and how many hundredths of
+#: its size it has. IT IS GONE AT ONCE: its broken pieces take its place in the same moment.
+LID = AGE + """
+float r = 1 - saturate(t / 0.26), Large = Shape.y / 100, Shakes = 0.4 + 2.6 * pow(saturate(t / max(Shape.x, 0.1)), 2);
+float3 To = P * Large;
+To.x -= 170 * Large * r * r;
+To.z += 20 * Large * r;
+To += Shakes * float3(sin(Now * 91), sin(Now * 107 + 1), 0.8 * abs(sin(Now * 63)));
+Bent = N;
+Told = float4(See, t, 0, Left < ClosingSeconds ? -1 : To.z);
+return To - P;
+"""
+#: THE SAME SLAB IN TEN PIECES, each thrown outward from the slab's middle. `Shape` is how fast outward, in cm a second, how many hundredths of its size it has, and
+#: how fast upward: slowly it only cracks under a weight, fast it bursts open from below. Each piece says where its own middle is: `Piece.x` along the
+#: slab, the rest of `Piece.y` across it, from the side that was at -Y in Blender and is at +Y here.
+CRACKS = AGE + """
+float k = floor(Piece.y), Large = Shape.y / 100, Lot = frac(sin(k * 12.9 + Seed * 78.2) * 43758.5453);
+float3 Middle = float3((Piece.x - 0.5) * 85.5, (0.5 - frac(Piece.y) / 0.95) * 65.6, 4) * Large;
+float3 Out = normalize(float3(Middle.xy + 0.01, 0)), About = float3(-Out.y, Out.x, 0);
+float Up = Shape.z * (0.75 + 0.5 * Lot), Air = 2 * Up / 980, At = clamp(t - 0.05, 0, Air), Share = At / max(Air, 0.01);
+// IT COMES TO REST A LITTLE ASLANT, and one that was thrown high has gone round once before.
+float Angle = Share * (0.10 + 0.30 * frac(Lot * 7.3) + (Shape.z > 240 ? 6.28318 : 0));
+float3 Own = P * Large - Middle, Its = N;
+Own = Own * cos(Angle) + cross(About, Own) * sin(Angle) + About * dot(About, Own) * (1 - cos(Angle));
+Its = Its * cos(Angle) + cross(About, Its) * sin(Angle) + About * dot(About, Its) * (1 - cos(Angle));
+float Sinks = saturate((ClosingSeconds - Left) / ClosingSeconds), Comes = 1 - saturate(t / 0.05);
+float3 To = Middle + Own + Out * Shape.x * (0.6 + 0.8 * frac(Lot * 3.7)) * At;
+To.z += Up * At - 490 * At * At - Large * (24 * Sinks * Sinks + 14 * Comes);
+Bent = Its;
+Told = float4(See, t, 0, To.z);
+return To - P;
+"""
+#: REQUIEM: one ridge of black earth full of old bones rolls out from the user's feet. Twenty-four pieces of one model lie in a ring, and each is moved outward along X
+#: and widened, so that the ring stays shut. `Shape` is how far it goes, how high it is, and in how many seconds it is there. Then the floor closes over it.
+#: THE JOINTS ARE 240 CM APART in the model, where all four ends have one shape; it reaches 9 cm past each, and that closes the ring's outer side.
+#: BELOW NOUGHT its height says that this piece lies the other way round in the ring, front to back and side to side.
+RIDGE = AGE + """
+float Lies = Shape.y < 0 ? -1 : 1;
+float3 Is = float3(P.xy * Lies, P.z);
+float u = saturate(t / max(Shape.z, 0.05)), Deep = (Shape.z > 0.6 ? 0.6 : 1) * lerp(0.4, 1, u), At = lerp(50, Shape.x - 45 * Deep, u);
+float Wide = 6.28318 * At / 24 / 240, Ends = saturate((t - Shape.z) / 0.32), Around = (Seed + Is.y / 240 / 24) * 6.28318;
+// NOT EQUALLY HIGH ALL ROUND, and the same on both sides of every joint.
+float High = abs(Shape.y) / 60 * (0.90 + 0.10 * sin(Around * 7 + 1) + 0.08 * sin(Around * 17)) * smoothstep(0.0, 0.18, u) * (1 - Ends * Ends);
+float3 To = Is * float3(Deep, Wide, High);
+To.x += At;
+To.z += 1.5 * sin(Now * 57 + Around * 40) * (1 - Ends);
+Bent = normalize(float3(N.xy * Lies, N.z) / max(float3(Deep, Wide, High), 0.05));
+Told = float4(See, t, Ends, To.z);
+return To - P;
+"""
+#: A STARVED FACE THAT SCREAMS. Its lower jaw hangs open and trembles; the corner's green says how far it goes with the jaw, blue how deep it lies in an eye. `Shape` is
+#: its length, which half of it is torn away (0 none, 1 or 2; it grows whole again), and what it does: 0 floats, its linen hanging down, 1 flies, its linen behind it,
+#: 2 bites, over and over. A minion's body tells it nothing, and it then is one and a half times the model.
+SHADE = AGE + """
+float k = floor(Piece.y), Down = k > 0.5 ? Piece.x : 0, Large = Shape.x > 0 ? Shape.x / 100 : 1.5, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Flies = Shape.z > 0.5 && Shape.z < 1.5 ? 1 : 0, Bites = Shape.z > 1.5 ? 1 : 0, Spirit = Shape.y < -0.5 ? 1 : 0;
+float Beat = frac(Now * 1.7 + Seed), Jaw = radians(lerp(31 + 5 * sin(Now * 23 + Seed * 9) * (0.5 + 0.5 * sin(Now * 2.3)), 36 * (1 - smoothstep(0.55, 0.68, Beat)) * smoothstep(0.0, 0.35, Beat), Bites));
+Jaw *= k < 0.5 ? Paint.g : 0;
+float3 To = P, Its = N;
+// THE JAW TURNS about the line from ear to ear.
+To.xz = float2((P.x + 3) * cos(Jaw) + (P.z + 3) * sin(Jaw), (P.z + 3) * cos(Jaw) - (P.x + 3) * sin(Jaw)) - 3;
+Its.xz = float2(N.x * cos(Jaw) + N.z * sin(Jaw), N.z * cos(Jaw) - N.x * sin(Jaw));
+// A RESTLESS SPIRIT'S LINEN is short, about one face long, and dark: the pale face is what is seen.
+To.x = Spirit > 0.5 && k > 0.5 ? lerp(2.5, To.x, 0.62) : To.x;
+float A = Now * lerp(3.4, 8.0, Flies) - Down * 5.0 + k * 1.7 + Seed * 6.3;
+To += float3(lerp(16, -26, Flies) * Down, (5 + 4 * Flies) * sin(A), (4 + 3 * Flies) * cos(A * 0.83 + k) - 34 * (1 - Flies) * Down) * Down;
+float Turns = 0.13 * sin(Now * 2.1 + Seed * 9) * (1 - Bites), c = cos(Turns), s = sin(Turns);
+To = float3(To.x * c - To.y * s, To.x * s + To.y * c, To.z) * Large;
+To.z += 4 * sin(Now * 2.7 + Seed * 5) * (1 - Bites);
+Bent = float3(Its.x * c - Its.y * s, Its.x * s + Its.y * c, Its.z);
+// HOW DEEP IN THE DARK: the sockets, and what lies behind the lips.
+float Inside = abs(P.y) < 7.4 && abs(P.z + 12) < 3.6 ? smoothstep(10.6, 7.0, P.x) : 0;
+float Torn = Shape.y > 0.5 && (Shape.y > 1.5 ? P.y : -P.y) > 17 * saturate((t - 0.08) / 0.5) ? 1 : 0;
+Told = float4(See, t, k > 0.5 ? (Spirit > 0.5 ? 3 : 1 + Down) : -max(Paint.b, Inside), Gone);
+Told.x = max(See, Torn);
+return To - P;
+"""
+#: A DRY ARM OF THE DEAD shoots up out of the floor and gropes. `Shape` is how high it reaches, in cm, how far it leans toward X, in degrees, and 1 for one that
+#: passes what it holds on: it swings over from behind to before it, once.
+GROPES = AGE + """
+float r = saturate(t / 0.20) - 1, Up = 1 + 2.2 * r * r * r + 1.2 * r * r, Sinks = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Large = Shape.x / 75, h = saturate(Piece.x);
+// IT BENDS AS A WHOLE, the more the higher, and its fingers close and open.
+float A = h * (radians(Shape.y) + 0.20 * sin(Now * 2.7 + Seed * 6.3) + 0.11 * sin(Now * 6.1 + Seed * 17)), B = 0.18 * h * sin(Now * 2.1 + Seed * 11);
+A += Shape.z > 0.5 ? h * lerp(-0.55, 0.95, smoothstep(0.10, 0.30, t)) : 0;
+A += 0.55 * smoothstep(0.72, 1.0, h) * (0.5 + 0.5 * sin(Now * 3.3 + Seed * 9));
+float ca = cos(A), sa = sin(A), cb = cos(B), sb = sin(B);
+float3 To = P * Large, Its = N;
+To = float3(To.x * ca + To.z * sa, To.y, To.z * ca - To.x * sa);
+Its = float3(Its.x * ca + Its.z * sa, Its.y, Its.z * ca - Its.x * sa);
+To = float3(To.x, To.y * cb + To.z * sb, To.z * cb - To.y * sb);
+Bent = float3(Its.x, Its.y * cb + Its.z * sb, Its.z * cb - Its.y * sb);
+To.z -= 100 * Large * (1 - Up + Sinks * Sinks);
+Told = float4(See, t, 0, To.z);
+return To - P;
+"""
+#: THE SAME ARM WITH ITS HAND CLOSED round a leg, which stands where the model has its nought. It comes from its own elbow's side, out of the floor, pulls at
+#: the leg, and slips back down. `Shape.x` is how many hundredths of its size it has.
+GRIPS = AGE + """
+float Large = Shape.x / 100, r = 1 - saturate(t / 0.18), Sinks = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float Pulls = 2.2 * sin(Now * 7.3 + Seed * 6.3) * sin(Now * 1.9 + Seed * 11);
+float3 To = P * Large + float3(-0.62, 0, -0.79) * (110 * Large * (r * r + Sinks * Sinks) + Pulls);
+Bent = N;
+Told = float4(See, t, 0, 30);
+return To - P;
+"""
+#: THE WRAITH: black burial cloth in the shape of a wearer, and nobody in it. It hangs in the air, blows back from the way it goes (X), and falls empty as it is
+#: closed. `Shape.x` is how high it is, `Shape.y` how fast it goes, from 0 to 1.
+WRAITH = AGE + """
+float h = saturate(Piece.x), k = floor(Piece.y), Large = Shape.x / 170, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float A = Now * 6.4 - h * 4.6 + k * 1.7 + Seed * 6.3, Comes = smoothstep(0.0, 0.16, t);
+float3 To = P;
+// ITS HEM STREAMS BEHIND IT, its strips the farthest; its shoulders lean forward.
+To.x += Shape.y * (18 * (1 - h) - (k > 0.5 ? 74 : 46) * h * h);
+To += float3(5 * cos(A * 0.7 + k), 8 * sin(A), 5 * cos(A)) * h;
+To.z += 7 + 5 * sin(Now * 3.1 + Seed * 5);
+To = float3(To.xy * lerp(0.55, 1, Comes), To.z) * Large;
+// IT DROPS LIKE A COAT that nobody wears: down, a little wider, and it lies.
+To.xy *= 1 + 0.30 * Gone;
+To.z = lerp(To.z, 3 + 5 * frac(sin(P.x * 3.7 + P.y * 5.1) * 43.7), Gone * Gone);
+Bent = normalize(N + float3(0.25 * Shape.y * h, 0.22 * cos(A) * h, 0));
+Told = float4(See, t, h, smoothstep(0.72, 1.0, Gone));
+return To - P;
+"""
+#: BLOOD FROZEN IN BLACK ICICLES hangs along a blade. `Shape.x` is how long the row is. `More` says how many have been added to the first six, when the last of
+#: them came, and how many hundredths of their length they all have. They grow one after another from the hand to the point, and fall together.
+#: Where each of the model's twelve hangs along the row, and how long it is there: `HANG` in `tools/models/death_reach_shapes.py`.
+ICE_AT = ((9.5, 12.4), (26.5, 7.2), (43.0, 14.0), (61.0, 8.6), (78.0, 11.2), (95.5, 6.0), (2.0, 5.2), (18.5, 9.6), (35.5, 5.6), (52.0, 10.4), (70.5, 6.6), (87.0, 8.0))
+#: So long are the shortest and the longest with all the Fervour, below a blade whose middle line is so far from its edge, in centimetres. And half as thick as the root is.
+ICE_LONG, IN_THE_STEEL, ICE_HALF = (12.0, 25.0), 3.0, 1.75
+ICICLES = AGE + f"""
+const float2 Hang[12] = {{ {", ".join(f"float2({at}, {long})" for at, long in ICE_AT)} }};
+""" + """
+float k = floor(Piece.y), Came = k < 5.5 ? t - 0.30 - 0.09 * k : k - 5 < More.x - 0.5 ? 9 : k - 5 < More.x + 0.5 ? Now - More.y : -1;
+float Grows = saturate(Came / 0.35), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds) * ClosingSeconds;
+Grows = Grows * (2 - Grows);
+float2 Mine = Hang[clamp((int)k, 0, 11)];
+// TOWARD THE FLOOR, however the blade is held: `Fall` is the world's down in the row's own axes. On an upright blade they stand off it a little.
+float3 Way = normalize(Fall), Down = normalize(float3(0.35 * Way.x, Way.y, Way.z - 0.25)), Aside = normalize(cross(Down, float3(1, 0, 0)) + float3(0, 0.0001, 0)), Along = cross(Aside, Down);
+""" + f"""
+float Long = {IN_THE_STEEL} + lerp({ICE_LONG[0]}, {ICE_LONG[1]}, saturate((Mine.y - 5.2) / 8.8)) * More.z / 100, Thick = {ICE_HALF} / (1.35 * (0.34 + 0.042 * Mine.y)) * lerp(0.65, 1, More.z / 100) * (0.4 + 0.6 * Grows);
+""" + """
+// THE ROOT IS ON THE BLADE'S MIDDLE LINE, in the steel, so that no pose shows a gap.
+float3 To = float3(Mine.x * Shape.x / 100, 0, 0) + (Along * (P.x - Mine.x) - Aside * P.y) * Thick - Down * P.z / Mine.y * Long * Grows;
+// EACH LETS GO A LITTLE LATER than the one before.
+To += Fall * 490 * pow(max(Gone - 0.012 * k, 0), 2);
+Bent = Along * N.x - Aside * N.y - Down * N.z;
+Told = float4(See, Came, Piece.x, Gone > 0.4 ? 1 : 0);
+return To - P;
 """
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
 #: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
@@ -372,6 +558,23 @@ Skins = lerp(Skins, float3(0.018, 0.014, 0.011), saturate(1.1 - Told.w / 22) * s
 Glow = Skins * Lift;
 return Skins;
 """
+#: STONE AND IRON THAT ARE DIRTY ENOUGH in their own picture. A slab and its ten pieces look the same, or it would change colour as it breaks.
+PLAIN_SKIN = DRY + """
+Glow = Skins * Lift;
+return Skins;
+"""
+#: A whole slab, which is gone at once when it is told so.
+LID_SKIN = DRY + """
+Cover *= Told.w < 0 ? 0 : 1;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: BLACK-BROWN IRON that comes out of dust and goes back into it.
+IRON_SKIN = DRY + """
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
 LINEN_SKIN = DRY + """
 // THE PICTURE TEARS IT. As it falls it goes to threads: the gaps between them widen until nothing is left.
 float Threads = 0.5 + 0.5 * sin(UV.x * 520);
@@ -388,6 +591,28 @@ Skins = lerp(Skins * 0.30, Skins * 0.95, saturate(0.75 * Hem + 0.25 * smoothstep
 float Threads = 0.5 + 0.5 * sin(UV.x * 900);
 Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
+return Skins;
+"""
+#: THE WEARER NOBODY IS IN. Its picture is black cloth already; only the dust along its hem is lighter.
+SHROUD_SKIN = DRY + """
+Skins *= lerp(0.9, 1.9, smoothstep(0.78, 0.98, Told.z + (Grain - 0.5) * 0.2));
+float Threads = 0.5 + 0.5 * sin(UV.x * 900);
+Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: BLACK, as the owner approved it (`docs/Skill_Looks.md`); the model's own picture is of pale ice. Its picture's cover says how much is seen through toward the
+#: points.
+ICE_SKIN = DRY + """
+Cover *= Told.w > 0.5 || Of.b < Dots ? 0 : 1;
+// FROZEN BLOOD IS NEARLY BLACK, about 10 of 100 bright: the model's picture is pale ice and lies at 50. ITS WET EDGE catches the light, or nobody sees it on a dark blade.
+Skins *= 0.047;
+float Wet = pow(1 - saturate(dot(Skin, normalize(-Where))), 3);
+// FROST LIES ON THE SIDE THAT LOOKS UP, broken in places: from above a pale spine between two black edges, which shows on the dark blade and on the dark stone.
+float Rime = smoothstep(0.60, 0.84, dot(Nn, normalize(-Where))) * smoothstep(0.14, 0.34, Grain);
+Skins = lerp(Skins, float3(0.33, 0.37, 0.39), 0.9 * Rime);
+Rough = lerp(0.22, 0.85, Rime);
+Glow = Skins * Lift + float3(0.30, 0.36, 0.40) * 0.05 * Wet;
 return Skins;
 """
 KNIFE_SKIN = DRY + """
@@ -433,6 +658,19 @@ Skins = Strip > 0.5 ? Skins * lerp(float3(0.95, 0.93, 0.86), float3(0.38, 0.36, 
 Glow = Skins * lerp(Lift + 0.16, Lift, Strip) + float3(0.42, 0.68, 0.80) * Deep * 1.6;
 return Skins;
 """
+#: THE SAME FACE WHERE IT SCREAMS: two holes and an open mouth, black, so that it reads as a face from eight metres. No light in it.
+SHADE_SKIN = DRY + """
+float Strip = saturate(Told.z * 20), Down = saturate(Told.z - 1), Hole = smoothstep(0.22, 0.7, saturate(-Told.z)), Threads = 0.5 + 0.5 * sin(UV.x * 520);
+Cover *= (Strip < 0.5 || Of.b > 0.5) && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
+Skins = Strip > 0.5 ? Skins * lerp(float3(0.95, 0.93, 0.86), float3(0.38, 0.36, 0.32), saturate(Down + (Grain - 0.5) * 0.7)) : Skins * float3(1.18, 1.19, 1.15) * (1 - 0.97 * Hole);
+// THE ENGINE TURNS NO NORMAL ROUND that is given in the world's axes: seen from its back, a strip was lit as if it faced the floor, and was black.
+Skin *= Told.z > 2.5 ? Parameters.TwoSidedSign : 1;
+// A RESTLESS SPIRIT'S LINEN IS GREY, darker than its face; nearly black it looked like a hole in the dark stone.
+Skins = Told.z > 2.5 ? lerp(Skins, dot(Skins, float3(0.3, 0.6, 0.1)), 0.6) * 0.067 : Skins;
+// PALER THAN ANY BODY, or it is a dark patch from above.
+Glow = Skins * (Told.z > 2.5 ? Lift * 26 : lerp(Lift + 0.24, Lift, Strip));
+return Skins;
+"""
 CHAIN_SKIN = DRY + """
 Cover *= Told.z > 0.001 || Grain <= Told.w * 1.05 ? 0 : 1;
 Glow = Skins * Lift;
@@ -442,61 +680,98 @@ return Skins;
 #: where on the sheet a point is.
 EARTH_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
-float Kind = floor(Told.z + 0.005), Narrow = frac(Told.z + 0.005) / 0.98, Own = floor(Told.w + 0.005), Gone = frac(Told.w + 0.005) / 0.98;
+float Kind = floor(Told.z + 0.005), Narrow = max(frac(Told.z + 0.005) / 0.98, 0.05), Own = floor(Told.w + 0.005), Gone = frac(Told.w + 0.005) / 0.98;
 // FROM -1 TO 1 where it is as long and as wide as it was asked for; `w` in the same measure both ways.
-float2 q = (UV * 4 - 1) * 1.25, w = q * float2(1, max(Narrow, 0.05));
-float2 At = w * 0.55 + Own * float2(0.37, 0.61);
-float A = Noise.Sample(NoiseSampler, At).r, B = Noise.Sample(NoiseSampler, At * 3.1 + 0.4).r, C = Noise.Sample(NoiseSampler, At * 8.3 + 0.7).r;
-// HOW FAR INSIDE ITS EDGE: a grave has long straight sides and torn corners, frozen ground is round.
-float2 s = q * q * q * q;
-float In = Kind < 0.5 ? 1 - pow(s.x + s.y, 0.25) : 1 - length(q);
+float2 Middle = (UV * 4 - 1) * 1.25, Right = DDX(Middle), Below = DDY(Middle);
 float Opens = 1 - pow(1 - saturate(Told.y / 0.24), 2);
-In += (A - 0.5) * 0.34 + (B - 0.5) * 0.16 - (1 - Opens) * 1.1 - Gone * 1.25;
-float High = 0;
-float3 Skins = 0;
-if (Kind < 0.5)
+// THE BROKEN EARTH ROUND A REAL PIT: long as a grave or round as Open Grave's, and nothing in its middle, which is most of it.
+bool Alone = Kind > 4.5, Long = Kind < 0.5 || (Alone && Narrow < 0.9);
+// AN EDGE IS AS SOFT AS ONE DOT IS WIDE, which `Dots` spreads over eight pictures.
+float Soft = 1.5 * max(length(Right * float2(1, Narrow)), length(Below * float2(1, Narrow)));
+float3 Skins = 0, Lit = 0, Highs = 0;
+Cover = 0;
+if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
 {
-    // THE HOLE IS BLACK; its rim is heaped up; crumbs lie round it.
-    float Hole = smoothstep(0.16, 0.24, In), Rim = smoothstep(-0.02, 0.07, In) * (1 - Hole);
-    High = 7 * Rim * (0.6 + 0.8 * C) - 16 * Hole;
-    Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B)) * lerp(1, 0.10, Hole);
-    Cover = In > 0 || (In > -0.24 && C > 0.60 - 0.5 * In) ? 1 : 0;
+    Skin = N;
+    Rough = 1;
+    Glow = 0;
+    return Skins;
 }
-else if (Kind > 2.5)
+// THE SLOPE IS MEASURED ANEW FOR EVERY DOT: how high it is one dot to the right and one dot below is worked out as well. The graphics card's own way
+// (DDX of the height) measures once for two by two dots, and the edge of a grave had steps as wide as that.
+[unroll] for (int Step = 2; Step >= 0; --Step)
 {
-    // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
-    float Turn = atan2(w.y, w.x), Far = length(w);
-    float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
-    float Reaches = (0.25 + 0.95 * smoothstep(0.30, 0.75, Needle)) * Opens * (1 - Gone);
-    float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.36, 0.54, 0.6 * Branch + 0.4 * C + 0.30 * (1 - Far));
-    High = 5 * White * (0.5 + C);
-    Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.16, 0.165, 0.16), float3(0.42, 0.44, 0.44), C), White);
-    Cover = White > 0.35 || (Far < 0.75 * Reaches && B > 0.52) ? 1 : 0;
+    float2 q = Middle + (Step == 1 ? Right : Step == 2 ? Below : float2(0, 0)), w = q * float2(1, Narrow);
+    // CLODS AS LARGE AS THOSE OF A SMALL GRAVE round one of ten metres.
+    float2 At = w * (Alone && !Long ? 1.25 : 0.55) + Own * float2(0.37, 0.61);
+    float A = Noise.Sample(NoiseSampler, At).r, B = Noise.Sample(NoiseSampler, At * 3.1 + 0.4).r, C = Noise.Sample(NoiseSampler, At * 8.3 + 0.7).r;
+    // HOW FAR INSIDE ITS EDGE: a grave has long straight sides, torn corners and a rim as wide at its ends as at its sides; frozen ground is round.
+    float2 s = max(float2(1 - (1 - abs(q.x)) / Narrow, abs(q.y)), 0);
+    s *= s;
+    float In = Long ? 1 - pow(dot(s, s), 0.25) : 1 - length(q), Bends = (A - 0.5) * 0.34 + (B - 0.5) * 0.16;
+    In += Alone ? Bends * (Long ? 0.5 : 0.22) : Bends - (1 - Opens) * 1.1 - Gone * 1.25;
+    float High = 0;
+    if (Alone)
+    {
+        // OVER THE RIM of the pictures in `tools/death_ground_pictures.py`: closed along it, single clods farther out and out over the pit.
+        float D = Noise.Sample(NoiseSampler, At * 5.3 + 0.2).r;
+        float Near = saturate(1 - abs(In - 0.09) / ((Long ? 0.34 : 0.15) * (0.45 + 0.9 * A))) * Opens * (1 - Gone), Over = 0.9 * Near + 0.7 * D + 0.3 * C - 1.02;
+        High = 7 * smoothstep(0, 0.35, Over) + 3 * C;
+        Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.040, 0.031), saturate(0.7 * C + 0.5 * B)) * lerp(0.6, 1.1, smoothstep(0, 0.3, Over));
+        Cover = Near > 0 ? saturate(Over / (Soft * (Long ? 1 / Narrow : 3)) + 0.5) : 0;
+    }
+    else if (Kind < 0.5)
+    {
+        // THE HOLE IS BLACK. Broken earth lies heaped round it: clods, some of them out over the hole, and crumbs on the floor.
+        float D = Noise.Sample(NoiseSampler, At * 5.3 + 0.2).r, Clod = smoothstep(0.50, 0.68, D) * smoothstep(-0.26, -0.02, In);
+        float Hole = smoothstep(0.15, 0.31, In - 0.13 * Clod + (C - 0.5) * 0.10), Rim = smoothstep(-0.10, 0.12, In) * (1 - Hole), Dot = Soft / Narrow;
+        High = Rim * (4 + 3 * C) + 4.5 * Clod * (1 - 0.6 * Hole) - 9 * Hole;
+        Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.040, 0.031), saturate(0.7 * C + 0.5 * B)) * lerp(1, 0.05, Hole) * lerp(0.72, 1.12, max(Clod, 0.5 * Rim));
+        Cover = max(saturate((In + (C - 0.5) * 0.16) / Dot + 0.5), In > -0.24 ? saturate((0.7 * D + 0.3 * C - 0.57 + 0.9 * In) / (0.6 * Dot) + 0.5) : 0);
+    }
+    else if (Kind > 2.5 && Kind < 3.5)
+    {
+        // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
+        float Turn = atan2(w.y, w.x), Far = length(w);
+        float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
+        // NOT BRIGHTER THAN A WHITE SHIRT: at nearly twice this colour it was drawn at 141 of 255 and its lightest tenth at 169, a shirt beside it at 100 and 119.
+        // A THIRD OF THE RING IS EMPTY, in three or four places, so that it is no star.
+        float Gap = smoothstep(-0.38, 0.02, 0.60 * sin(Turn * 2 + Own * 7.1) + 0.55 * sin(Turn * 5 + Own * 13.7));
+        float Reaches = (0.12 + 0.98 * smoothstep(0.34, 0.80, Needle) * Gap) * Opens * (1 - Gone);
+        float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.44, 0.62, 0.55 * Branch + 0.45 * C + 0.22 * (1 - Far));
+        High = 5 * White * (0.5 + C);
+        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.044, 0.046, 0.045), float3(0.104, 0.110, 0.112), C), White);
+        Cover = max(saturate((White - 0.35) / 0.3 + 0.5), Far < 0.75 * Reaches && B > 0.52 ? 1 : 0);
+    }
+    else if (Kind > 1.5 && Kind < 2.5)
+    {
+        // A HEAP: crumbs all over it, its foot torn. It falls flat first and is gone after that.
+        In += Gone * 1.25 - 2.5 * saturate(Gone - 0.55);
+        High = 9 * C + 5 * B;
+        Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B));
+        Cover = max(saturate((In - 0.06) / Soft + 0.5), In > -0.16 && C > 0.58 ? 1 : 0);
+    }
+    else
+    {
+        float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, At * 1.7 + (B - 0.5) * 0.16).r - 1), Crack = smoothstep(0.93, 0.985, Vein), Frost = smoothstep(0.80, 0.95, Vein) * (1 - Crack);
+        Frost = saturate(Frost * 0.8 + 0.7 * smoothstep(0.16, 0.0, In) * smoothstep(0.35, 0.6, C));
+        // THE FOURTH KIND IS GRAVEBELL'S: no rime on it, because it slows nobody, and a cold light deep in its cracks.
+        Frost *= Kind > 3.5 ? 0 : 1;
+        Lit = Kind > 3.5 ? float3(0.42, 0.60, 0.70) * Crack * (0.50 + 0.16 * sin(Told.y * 1.7 + At.x * 5 + At.y * 3)) : 0;
+        High = 2.5 * C + 1.5 * Frost - 5 * Crack;
+        Skins = lerp(float3(0.014, 0.013, 0.013), float3(0.046, 0.044, 0.042), C) * (1 - 0.9 * Crack);
+        Skins = lerp(Skins, float3(0.21, 0.215, 0.21), 0.55 * Frost);
+        Cover = max(saturate(In / Soft + 0.5), In > -0.10 && C > 0.62 ? 1 : 0);
+    }
+    Highs[Step] = High;
 }
-else if (Kind > 1.5)
-{
-    // A HEAP: crumbs all over it, its foot torn. It falls flat first and is gone after that.
-    In += Gone * 1.25 - 2.5 * saturate(Gone - 0.55);
-    High = 9 * C + 5 * B;
-    Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B));
-    Cover = In > 0.06 || (In > -0.16 && C > 0.58) ? 1 : 0;
-}
-else
-{
-    float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, At * 1.7 + (B - 0.5) * 0.16).r - 1), Crack = smoothstep(0.93, 0.985, Vein), Frost = smoothstep(0.80, 0.95, Vein) * (1 - Crack);
-    Frost = saturate(Frost * 0.8 + 0.7 * smoothstep(0.16, 0.0, In) * smoothstep(0.35, 0.6, C));
-    High = 2.5 * C + 1.5 * Frost - 5 * Crack;
-    Skins = lerp(float3(0.014, 0.013, 0.013), float3(0.046, 0.044, 0.042), C) * (1 - 0.9 * Crack);
-    Skins = lerp(Skins, float3(0.21, 0.215, 0.21), 0.55 * Frost);
-    Cover = In > 0 || (In > -0.10 && C > 0.62) ? 1 : 0;
-}
-Cover = Told.y > 0 && Dots > Told.x ? Cover : 0;
+Cover = Told.y > 0 && Cover * (1 - Told.x) > Dots ? 1 : 0;
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N);
 float3 Ax = cross(Py, Nn), Bx = cross(Nn, Px);
 float Area = dot(Px, Ax);
-Skin = normalize(abs(Area) * Nn - sign(Area) * (DDX(High) * Ax + DDY(High) * Bx) + Nn * 0.0000001);
+Skin = normalize(abs(Area) * Nn - sign(Area) * ((Highs.y - Highs.x) * Ax + (Highs.z - Highs.x) * Bx) + Nn * 0.0000001);
 Rough = Kind < 0.5 || Kind > 1.5 ? 0.97 : 0.75;
-Glow = Skins * Lift;
+Glow = Skins * Lift + Lit;
 return Skins;
 """
 #: A SHADOW, so nothing is lit: black, the floor seen through a third of it, and a thin pale rim, without which it is not seen on a black floor.
@@ -660,15 +935,29 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "String": ("SM_Death_bone_necklace", STRING, ARM_SKIN, False), "Grass": ("SM_Death_grass_1", GRASS, GRASS_SKIN, True),
          "Chain": ("SM_Death_chain", CHAIN, CHAIN_SKIN, False), "Coffin": ("SM_Death_coffin_whole", COFFIN, BONE_SKIN, False),
          "Bell": ("SM_Death_husk_bell", BELL, ARM_SKIN, False), "Earth": ("SM_Death_burial_cloth", EARTH, EARTH_SKIN, True),
-         "Banner": ("SM_Death_linen", BANNER, LINEN_SKIN, True), "Soul_Flies": ("SM_Death_face", SOUL_FLIES, FACE_SKIN, True)}
+         "Banner": ("SM_Death_linen", BANNER, LINEN_SKIN, True), "Soul_Flies": ("SM_Death_face", SOUL_FLIES, FACE_SKIN, True),
+         # THE GREATSWORD'S AND THE WAND'S.
+         "Toll": ("SM_Death_bell", TOLL, IRON_SKIN, False), "Stone": ("SM_Death_gravestone_1", COFFIN, BONE_SKIN, False),
+         "Slab": ("SM_Death_slab", LID, LID_SKIN, False), "Slab_Broken": ("SM_Death_slab_broken", CRACKS, PLAIN_SKIN, False),
+         "Ridge": ("SM_Death_ridge", RIDGE, SPINE_SKIN, False), "Shade": ("SM_Death_face", SHADE, SHADE_SKIN, True),
+         # THE STAFF'S AND THE SWORD'S.
+         "Dead_Arm": ("SM_Death_dead_arm", GROPES, BONE_SKIN, False), "Dead_Hand": ("SM_Death_dead_arm_shut", GRIPS, BONE_SKIN, False),
+         "Wraith": ("SM_Death_wraith", WRAITH, SHROUD_SKIN, True), "Icicles": ("SM_Death_icicles", ICICLES, ICE_SKIN, False),
+         # IT COMES UP AS A GRAVESTONE DOES, in the older pictures.
+         "Skull": ("SM_Death_skull_half", COFFIN, BONE_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
           "Coffin_Lid_2": ("SM_Death_coffin_lid_2", "Coffin"),
           # A ROPE AND A BONE HOOK hang and are hauled as the chain is: each runs along X from its fixed end.
-          "Rope": ("SM_Death_rope", "Chain"), "Hook": ("SM_Death_hook", "Chain")}
+          "Rope": ("SM_Death_rope", "Chain"), "Hook": ("SM_Death_hook", "Chain"),
+          "Stone_2": ("SM_Death_gravestone_2", "Stone"), "Stone_3": ("SM_Death_gravestone_3", "Stone"),
+          # ONE PIECE OF SIX has the skull in it.
+          "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
-TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}}
+TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)}}
+#: Those whose moves read the corners' own colours.
+PAINTED = ("Shade",)
 #: What a soul and a pale edge are told, and what they are when nobody tells them.
 SOUL_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Bottom": 0.0, "Tall": 180.0, "World": 180.0}
 EDGE_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Hand": 0.0, "Ends": 60.0, "Half": 3.0}
@@ -704,6 +993,9 @@ def picture(g, texture, kind: str):
 
 def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     replace(f"{fx.MATERIALS}/M_Death_{name}")
+    wears = WEARS.get(name, PICTURES)
+    if wears != PICTURES:
+        moves, skin = UPRIGHT + moves, skin.replace("float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb", "float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).grb")
     made = fx.create(f"M_Death_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
     fx.set_and_check(made, "tangent_space_normal", False)
@@ -722,13 +1014,14 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
                     local_origin=unreal.LocalPositionOrigin.INSTANCE),
         "Fall": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0.0, 0.0, -1.0, 0.0)), False),
         "East": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 0.0, 0.0, 0.0)), False),
-        "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False)} | {key: direction(g, key, value) for key, value in TOLD.get(name, {}).items()},
+        "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False)} | {key: direction(g, key, value) for key, value in TOLD.get(name, {}).items()}
+        | ({"Paint": g.node(unreal.MaterialExpressionVertexColor)} if name in PAINTED else {}),
         THREE, (("Bent", THREE), ("Told", FOUR)))
     look = code(g, skin, {
         "N": carried(g, turned(g, (its, "Bent"), True)), "Told": carried(g, (its, "Told")), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
-        "Lift": numbers["Lift"], "Colour": picture(g, found(f"{MODELS}/{PICTURES}colour"), "COLOR"),
-        "Normals": picture(g, found(f"{MODELS}/{PICTURES}normal"), "NORMAL"),
-        "Mask": picture(g, found(f"{MODELS}/{PICTURES}rough_shade_cover"), "MASKS"),
+        "Lift": numbers["Lift"], "Colour": picture(g, found(f"{MODELS}/{wears}colour"), "COLOR"),
+        "Normals": picture(g, found(f"{MODELS}/{wears}normal"), "NORMAL"),
+        "Mask": picture(g, found(f"{MODELS}/{wears}{THIRD[wears]}"), "MASKS"),
         "Where": g.node(unreal.MaterialExpressionWorldPosition,
                         world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
         "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
@@ -747,6 +1040,8 @@ def body(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Death_Body")
     made = fx.create("M_Death_Body", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # AN ENEMY WHOSE COAT IS SIMULATED CLOTH shows the engine's own grey without this.
+    fx.set_and_check(made, "used_with_clothing", True)
     fx.set_and_check(made, "tangent_space_normal", False)
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     # LIT BY THE ROOM, or white frost would shine in the dark. The cheaper of the two ways to light it; what it costs has to be measured.
@@ -800,6 +1095,7 @@ def scalars(g, asked: dict) -> dict:
 
 def soul(noise) -> None:
     made, g = unlit("Soul", "used_with_skeletal_mesh")
+    fx.set_and_check(made, "used_with_clothing", True)
     told, now = scalars(g, SOUL_SCALARS), g.node(unreal.MaterialExpressionTime)
     place = g.node(unreal.MaterialExpressionPreSkinnedPosition)
     moved = code(g, SOUL_MOVES, told | {"P": place, "Now": now, "Away": direction(g, "Away", (1.0, 0.0, 0.0))}, THREE, (("Told", TWO),))

@@ -340,6 +340,13 @@ public:
 	 */
 	static FString WalkPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
+	/**
+	 * How strong a lair's Cursed Abomination is and why: "its Abomination 1.61 times as strong (3 cities lost, 2
+	 * Abominations killed)", or "its Abomination of its base strength". Empty for a dungeon that is no lair. The empire
+	 * map and the city screen both say it. The owner's rule of 2026-12-24.
+	 */
+	static FString AbominationPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
+
 	/** How a Timed dungeon's clock works, for the screens that list a dungeon before it is walked. Empty for any other. */
 	static FString ClockPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
 

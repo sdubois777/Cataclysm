@@ -53,7 +53,8 @@ struct FCataclysmModelHold
 	 *  destruction, or `ClosingSeconds` before its own time is over. */
 	bool bStaysWhereItEnds = false;
 
-	/** It goes along with the middle of what it hangs on and DOES NOT TURN WITH IT, for a ring round one that turns all the time. Not for a bone. */
+	/** It goes along with the middle of what it hangs on, or with the bone, and DOES NOT TURN WITH IT: a ring round one that turns all the
+	 *  time, and what hangs straight down from a hand. */
 	bool bKeepsItsDirection = false;
 };
 
@@ -123,6 +124,9 @@ public:
 
 	/** The first piece goes here and all others with it, over the floor under the new place if it stands on one. Nothing opens again. */
 	void MoveTo(const FVector& At);
+
+	/** Every piece is so long from now on, and as wide as it was: for threads whose two ends come nearer. Nothing opens again. */
+	void SetLength(float Cm);
 
 	/** Every piece becomes so many times as long and as wide as it was asked for, within so many seconds. Nothing opens again. */
 	void GrowTo(float TimesAsLarge, float OverSeconds = 0.25f);

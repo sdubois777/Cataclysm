@@ -38,15 +38,17 @@ def pictures(name, rate=60):
         yield frame / rate, dead.pose(BASE, PARENTS, name, frame / rate)
 
 
-@pytest.mark.parametrize(("servant", "clips"), [("BarrowGuard", {"Rises", "Waits", "Runs", "Strikes", "FallsApart"}), ("Husk", {"Rises", "Waits", "Lurches", "Strikes", "FallsApart"}),
-                                              ("SkeletalMage", {"Rises", "Waits", "Walks", "Throws", "FallsApart"}),
-                                              ("BoneReaper", {"Rises", "Waits", "Strides", "Strikes", "FallsApart"})])
-def test_a_servant_has_its_five(servant, clips):
+@pytest.mark.parametrize(("servant", "clips"), [("BarrowGuard", {"Rises", "Waits", "Runs", "Strikes", "FallsApart", "Flinches"}),
+                                              ("Husk", {"Rises", "Waits", "Lurches", "Strikes", "FallsApart", "Flinches"}),
+                                              ("SkeletalMage", {"Rises", "Waits", "Walks", "Throws", "FallsApart", "Flinches"}),
+                                              ("BoneReaper", {"Rises", "Waits", "Strides", "Strikes", "FallsApart", "Flinches"})])
+def test_a_servant_has_its_six(servant, clips):
     assert {name.rsplit("_", 1)[1] for name in dead.CLIPS if f"_{servant}_" in name} == clips
 
 
 @pytest.mark.parametrize("name", dead.CLIPS)
 def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
+    """Unreal packs a clip in thirtieths and breaks off at any other end (`AnimCompressionTypes.cpp`, 2026-12-24, a clip of 0.25 seconds)."""
     frames = dead.CLIPS[name]["seconds"] * 30
     assert frames == pytest.approx(round(frames), abs=1e-6)
 
@@ -99,6 +101,58 @@ def test_what_is_not_a_walk_goes_out_from_the_stance_and_back_to_it(servant):
     for second in (0.0, dead.CLIPS[strikes]["seconds"]):
         same(stance, dead.pose(BASE, PARENTS, strikes, second), 0.1)
     same(stance, dead.pose(BASE, PARENTS, f"AS_{servant}_FallsApart", 0.0), 0.1)
+    for second in (0.0, dead.CLIPS[f"AS_{servant}_Flinches"]["seconds"]):
+        same(stance, dead.pose(BASE, PARENTS, f"AS_{servant}_Flinches", second), 0.1)
+
+
+@pytest.mark.parametrize("servant", sorted(dead.HEIGHTS))
+def test_a_flinch_throws_head_and_shoulders_aside_and_leaves_hips_and_legs(servant):
+    """The game lays it over the trunk alone (`UCataclysmMinionBodyComponent::FlinchesFromBone`), so what moves below it would never be seen."""
+    name, big = f"AS_{servant}_Flinches", dead.HEIGHTS[servant] / 180.0
+    assert dead.CLIPS[name]["seconds"] == pytest.approx(8 / 30)
+    first, struck, held, later = (dead.pose(BASE, PARENTS, name, second) for second in (0.0, 2 / 30, 0.11, 0.12))
+
+    def went(bone):
+        return [big * one for one in own.less(struck[bone][0], first[bone][0])]
+
+    def shoulders(at):
+        across = own.less(at["upperarm_l"][0], at["upperarm_r"][0])
+        return math.degrees(math.atan2(across[1], across[0]))
+
+    low, high = (32.0, 38.0) if servant == "BoneReaper" else (22.0, 28.0)
+    assert low <= own.size(went("head")) <= high
+    assert abs(went("head")[0]) > 2.0 * abs(went("head")[1]), "it goes back more than aside"
+    assert dead.far(struck["head"][0], held["head"][0]) < 0.05
+    assert 25.0 <= abs(shoulders(struck) - shoulders(first)) <= 31.0
+    # THE FAR SHOULDER is the one on the side the head goes to.
+    aside, other = ("l", "r") if went("head")[0] > 0.0 else ("r", "l")
+    assert went(f"upperarm_{aside}")[2] < -5.0 < 2.0 < went(f"upperarm_{other}")[2]
+    # ON ALL FOUR THAT ARM IS THE FREE ONE, or the one with the stone, and it comes after.
+    assert dead.far(struck[f"hand_{aside}"][0], later[f"hand_{aside}"][0]) * big > 14.0
+    for bone in ("pelvis", *(f"{part}_{side}" for part in ("thigh", "calf", "foot", "ball") for side in "lr")):
+        assert dead.far(first[bone][0], struck[bone][0]) < 0.05, bone
+
+
+@pytest.mark.parametrize("servant", sorted(dead.HEIGHTS))
+def test_no_arm_jumps_in_a_flinch(servant):
+    """AN ELBOW MAY LIE ON EITHER SIDE OF ITS LINE, and a hand that holds a thing goes over from one to the other at once. The game lays the turnings over a walk, and what the
+    hand holds goes with them: the Bone Reaper's scythe jumped by a third of a right angle between two pictures (seen in a drawing of 2026-12-24)."""
+    pictures = [own.local(dead.pose(BASE, PARENTS, f"AS_{servant}_Flinches", frame / 60.0), PARENTS) for frame in range(17)]
+    for bone in (f"{part}_{side}" for part in ("upperarm", "lowerarm", "hand") for side in "lr"):
+        for frame, (was, now) in enumerate(zip(pictures, pictures[1:], strict=False)):
+            turns = math.degrees(2.0 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(was[bone][1], now[bone][1], strict=True))))))
+            assert turns < (22.0 if frame < 7 else 10.5), f"{bone} at {frame / 60.0:.2f}: {turns:.0f} degrees"
+
+
+def test_the_mages_staff_stands_still_while_he_is_shaken_and_his_hand_stays_on_it():
+    def grip(at, bone):
+        return own.add(at[bone][0], own.turned(at[bone][1], dead.STAFF_GRIP))
+
+    first = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Flinches", 0.0)
+    for frame in range(17):
+        at = dead.pose(BASE, PARENTS, "AS_SkeletalMage_Flinches", frame / 60.0)
+        assert dead.far(at[dead.WEAPON_BONE][0], first[dead.WEAPON_BONE][0]) < 0.05
+        assert dead.far(grip(at, "hand_r"), grip(at, dead.WEAPON_BONE)) < 1.0
 
 
 @pytest.mark.parametrize("name", WALKS)
@@ -220,7 +274,11 @@ def test_the_lid_is_the_first_thing_out_of_the_floor_and_lies_flat():
 @pytest.mark.parametrize("name", FALLS)
 def test_a_body_comes_to_pieces_that_part_and_are_all_in_the_floor_at_the_end(name):
     clip = dead.CLIPS[name]
-    lies = dead.pose(BASE, PARENTS, name, clip["sinks_from"])
+    # IT LIES FOR A SECOND, and is in the floor half a second later (the coordinating session, 2026-12-24).
+    assert clip["seconds"] - clip["sinks_from"] == pytest.approx(0.5)
+    lies = dead.pose(BASE, PARENTS, name, clip["sinks_from"] - 1.0)
+    still = dead.pose(BASE, PARENTS, name, clip["sinks_from"])
+    assert all(dead.far(lies[first][0], still[first][0]) < 6.0 for first in clip["pieces"])
     for first, piece in clip["pieces"].items():
         # THE STONE MAY STILL BE FALLING FLAT.
         assert lies[first][0][2] < piece["lies"] + 6.0, first
@@ -479,7 +537,7 @@ def test_the_games_row_says_what_the_clips_were_made_for(servant):
     named = dict(re.findall(r"\.(\w+) = CATACLYSM_SERVANT_CLIP\(\"(\w+)\"\)", row))
     strikes = "Throws" if servant == "SkeletalMage" else "Strikes"
     assert named == {"Rises": f"{servant}_Rises", "Waits": f"{servant}_Waits", "Walks": f"{servant}_{WALKING[servant]}",
-                     "Strikes": f"{servant}_{strikes}", "FallsApart": f"{servant}_FallsApart"}
+                     "Strikes": f"{servant}_{strikes}", "FallsApart": f"{servant}_FallsApart", "Flinches": f"{servant}_Flinches"}
     assert all(f"AS_{name}" in dead.CLIPS for name in named.values())
     assert f'.Skeletal = CATACLYSM_SERVANT("{servant}")' in row
     assert number(row, "SkeletalSize") == dead.HEIGHTS[servant]

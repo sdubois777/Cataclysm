@@ -605,7 +605,8 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			ACataclysmImpCharacter* Imp =
 				World->SpawnActor<ACataclysmImpCharacter>(
 					ACataclysmImpCharacter::StaticClass(), Where,
-					FRotator::ZeroRotator, SpawnParams);
+					// THE WAY THE GATEKEEPER FACES, which is towards whom it fights: an imp sees in a cone. Issue #3188.
+					GetActorRotation(), SpawnParams);
 			if (!Imp)
 			{
 				continue;
@@ -682,6 +683,7 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			}
 
 			CalledImps.Add(Imp);
+			ACataclysmEnemyController::TellOfItsMakersNotice(this, Imp);
 
 			// IT CLAWS ITS WAY OUT OF THE GROUND, as the design says, and does nothing until it stands. Ruled 2026-12-23. LAST,
 			// because its size is settled. THE FLOOR IS UNDER THE GATEKEEPER'S OWN FEET, and it was put at the height of its middle.
@@ -814,15 +816,33 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE) || IsChannellingItsOwnAttack())
 		{
-			return;
+			if (!ChangesItsLoopUnderAClip() || World->GetTimeSeconds() < OneShotCoversAtSeconds)
+			{
+				return;
+			}
 		}
-		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
-		// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
-		OneShotEndsAtSeconds = 0.0f;
-		bWindUpsClipPlays = false;
+		else
+		{
+			UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+			// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
+			OneShotEndsAtSeconds = 0.0f;
+			bWindUpsClipPlays = false;
+		}
 	}
 
 	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
+
+	// **THE WALK RATE IS A PLACEHOLDER AND NOT A DERIVATION.** See JogPlayRate
+	// in the header: the stride measurement cannot read this rig. Issue #778.
+	//
+	// SCALED BY A CHARGE'S SPEED WHILE ONE RUNS, and only then, capped at the
+	// ceiling: a Gatekeeper carrying Inferno Charge. Issue #2809. Walking, it
+	// keeps the placeholder as before. Both at its size: its feet take a longer step on a larger body.
+	float Rate = !bWalking ? 1.0f
+		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+													   MaximumPlayRate)
+		: StepRateAtItsSize(JogPlayRate, MinimumPlayRate, MaximumPlayRate);
+	const bool bRateFollows = ChooseItsLoop(bWalking, Wanted, Rate);
 
 	if (!Wanted)
 	{
@@ -834,23 +854,17 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	// whichever loop it is in.
 	if (Wanted == CurrentLoopingAnimation)
 	{
+		if (bRateFollows)
+		{
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(MeshComponent, Rate);
+		}
 		return;
 	}
 
 	CurrentLoopingAnimation = Wanted;
 
-	// **THE WALK RATE IS A PLACEHOLDER AND NOT A DERIVATION.** See JogPlayRate
-	// in the header: the stride measurement cannot read this rig. Issue #778.
-	//
-	// SCALED BY A CHARGE'S SPEED WHILE ONE RUNS, and only then, capped at the
-	// ceiling: a Gatekeeper carrying Inferno Charge. Issue #2809. Walking, it
-	// keeps the placeholder as before. Through `UCataclysmCreatureAnimInstance`, issue #2976.
-	UCataclysmCreatureAnimInstance::PlayLoop(
-		MeshComponent, Wanted, /*bLooping=*/true,
-		!bWalking ? 1.0f
-		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
-													   MaximumPlayRate)
-		: JogPlayRate);
+	// Through `UCataclysmCreatureAnimInstance`, issue #2976.
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, Rate);
 }
 
 float ACataclysmGatekeeperCharacter::PlayOneShot(UAnimSequence* Animation,
@@ -925,6 +939,7 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 	if (const UWorld* World = GetWorld())
 	{
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+		OneShotCoversAtSeconds = World->GetTimeSeconds() + UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
 	}
 
 	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts

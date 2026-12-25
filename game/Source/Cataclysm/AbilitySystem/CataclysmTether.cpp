@@ -9,6 +9,7 @@
 // For the tags of the skill that bound the line, kept for when it has gone. Issue #2683.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 // For the binding skill's row, captured when the line is bound. Issue #2764, slice 2a.
 #include "Character/CataclysmSkillLevels.h"
@@ -216,7 +217,7 @@ void ACataclysmTether::DrawItself()
 	// AT THE CHEST, a little above the middle of the body.
 	const auto ChestOf = [](const AActor& End)
 	{
-		return End.GetActorLocation() + FVector(0.0, 0.0, End.GetSimpleCollisionHalfHeight() * 0.25);
+		return FCataclysmBodySlide::SeenAt(End) + FVector(0.0, 0.0, End.GetSimpleCollisionHalfHeight() * 0.25);
 	};
 	const FVector From = ChestOf(*First);
 	const FVector To = ChestOf(*Second);
@@ -322,8 +323,12 @@ void ACataclysmTether::Check()
 		//
 		// SWEPT, so a creature dragged into a wall stops at the wall rather than
 		// being put inside it, and not refused for starting on the floor. Issue #2203.
+		const FVector AWas = A->GetActorLocation();
+		const FVector BWas = B->GetActorLocation();
 		UCataclysmMovement::MoveWithoutSticking(A, Half);
 		UCataclysmMovement::MoveWithoutSticking(B, -Half);
+		FCataclysmBodySlide::From(A, AWas);
+		FCataclysmBodySlide::From(B, BWas);
 
 		// A DRAG IS DISPLACEMENT, NOT THE CREATURE'S OWN MOVEMENT, so Nowhere to
 		// Run measures from where each end landed. Issue #1515.
@@ -351,6 +356,8 @@ void ACataclysmTether::Check()
 		return;
 	}
 
+	const TArray<TWeakObjectPtr<const AActor>> WereOnTheLine = MoveTemp(OnTheLine);
+	OnTheLine.Reset();
 	for (AActor* Touching : UCataclysmTargeting::FindEnemiesInLine(
 			GetWorld(), Caster.Get(), A->GetActorLocation(),
 			B->GetActorLocation(), LineHalfWidthCm))
@@ -374,6 +381,16 @@ void ACataclysmTether::Check()
 														 CrippleSeconds, CripplePercent, CrippleDamageType))
 			{
 				++LastCheckCrippled;
+			}
+			// SEEN AS IT STEPS ONTO THE LINE, not at each check while it stands there.
+			OnTheLine.Add(Touching);
+			if (!WereOnTheLine.Contains(Touching))
+			{
+				FCataclysmVisualPlace Place;
+				Place.At = Touching->GetActorLocation();
+				Place.Toward = Place.At + FVector::CrossProduct(B->GetActorLocation() - A->GetActorLocation(), FVector::UpVector).GetSafeNormal2D() * 100.0;
+				Place.Body = Touching;
+				FCataclysmSkillVisuals::Play(Caster.Get(), LooksAs, ECataclysmVisualMoment::Crossed, LooksDamageType, Place);
 			}
 			continue;
 		}

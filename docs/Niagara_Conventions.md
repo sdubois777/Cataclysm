@@ -659,6 +659,9 @@ Microseconds per frame, from `fx.ParticlePerfStats.RunTest 600 1 1 0`.
 | `NS_Impact_Ground` | did not play | | | |
 | **everything** | **906** | **468** | **15.4** | **2373** |
 
+**These are the effects of that day.** All five were built anew on 2026-12-23 from our own materials
+(`tools/generate_general_effects.py`), and are to cost no more; their own measurement is not made when this is written.
+
 **One system is 80 per cent of the game-thread cost and 92 per cent of the
 render-thread cost of every effect in the game.** Issue #822 is the work on it.
 
@@ -921,6 +924,10 @@ and each does a different job:
 **This project had one of the four when this was written.** Every emitter drew a
 sprite, which is the core flash and the sparks and nothing else.
 
+**Since 2026-12-23 the five general effects are matter first**: dust, chips and smoke, with the damage type's colour thin
+and in the heart, no light and no distortion, because one of them serves every damage type and many play at once. What
+follows is about the ones before them.
+
 **Two systems have all four as of 2026-08-22.** `NS_Cast_Windup` was built with
 them, and `NS_Impact_Point` gained a lingering glow and a heat distortion layer
 the same day. There is still no camera shake anywhere.
@@ -992,8 +999,14 @@ transparency.
 that rises through the shape, so the thin parts go first and the brightest last. A flame that fades looks like a picture of
 a flame being turned down.
 
-**How the project's own effects are built.** Three scripts, each of which only builds from nothing:
-`tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials, and
+**Smoke and dust are the exception, since 2026-12-24.** Eaten away, a soft cloud gets a hard, grainy edge, and from eight metres it
+looked like splashed paint. `MI_FX_Billow` thins out instead: its edge is as wide as the whole shape (`Softness` 1).
+`M_FX_Puff` is for the one ball of smoke that is meant to be dense: how much of it is there and how much light falls on it are two
+numbers of its picture, so its dark side does not become transparent.
+
+**How the project's own effects are built.** Four scripts, each of which only builds from nothing:
+`tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials,
+`tools/generate_matter_materials.py` eight more pictures and six materials (soft smoke, lit smoke, slag, drops in the air and on the floor, cracks), and
 `tools/generate_skill_effects.py` the systems, whose numbers can be read and changed there. The last one runs the
 engine's own Niagara tools from a script, without the open editor. `tools/run_editor_shares.py` runs a script that makes
 many things in up to three editors at once, as many as fit into the memory.

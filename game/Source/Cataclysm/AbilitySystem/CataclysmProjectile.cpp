@@ -4,6 +4,8 @@
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -22,8 +24,10 @@
 #include "Character/CataclysmEnemyModifiers.h"
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
@@ -315,7 +319,27 @@ void ACataclysmProjectile::TurnTheSpinningBody(float DeltaSeconds)
 	{
 		return;
 	}
-	SpinTurnedDegrees = FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	// THE LAID BODY'S HEAD GOES AHEAD, so half a turn from there the handle does.
+	SpinTurnedDegrees = bReturning && bBackHandleFirst ? 180.0f : FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	if (OnItsEdge > 0.0f)
+	{
+		if (bReturning)
+		{
+			OnItsEdge = FMath::Max(0.0f, OnItsEdge - DeltaSeconds / TipsOverInSeconds);
+		}
+		// THE FLAT TURN, STOOD UP ABOUT THE WAY IT FLIES: about its own middle it then turns as a wheel that rolls forward. AND SO LOW THAT ITS
+		// LONGEST PART CUTS A LITTLE INTO THE FLOOR.
+		constexpr float CutsInCm = 6.0f;
+		float FloorZ = static_cast<float>(GetActorLocation().Z);
+		CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), GetActorLocation(), FloorZ);
+		const UStaticMesh* const Mesh = PlaceholderBody->GetStaticMesh();
+		const float LongestCm = Mesh ? static_cast<float>((Mesh->GetBounds().BoxExtent * SpinLaid.GetScale3D().GetAbs()).GetMax()) : 0.0f;
+		const float DropCm = bTurnsOverInTheAir ? 0.0f : FMath::Max(0.0f, static_cast<float>(GetActorLocation().Z) - FloorZ - LongestCm + CutsInCm);
+		const FTransform Rolled(FQuat(FVector::UpVector, FMath::DegreesToRadians(-SpinTurnedDegrees)));
+		const FTransform Stood(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(90.0f * OnItsEdge)), FVector(0.0, 0.0, -DropCm * OnItsEdge));
+		PlaceholderBody->SetRelativeTransform(SpinLaid * Rolled * Stood);
+		return;
+	}
 	// THE LAID BODY FIRST, THEN THE TURN about the actor's vertical, which passes through the shot's centre.
 	const FTransform Turned(FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinTurnedDegrees)));
 	PlaceholderBody->SetRelativeTransform(SpinLaid * Turned);
@@ -551,7 +575,11 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	// NOT FOR A SHOT `FallOnto` WAS ASKED TO DRAW WITHOUT ONE: a massed volley's arrow, the model alone.
 	if (!bNextShotDrawsNoGlow)
 	{
-		UCataclysmProjectileEffect::AttachTo(Projectile);
+		// AN ATTACK OF A CREATURE THAT HAS A LOOK OF ITS OWN IS DRAWN WITH THAT INSTEAD.
+		if (!FCataclysmEnemyVisuals::BeginShot(*Projectile))
+		{
+			UCataclysmProjectileEffect::AttachTo(Projectile);
+		}
 		Projectile->bAskedForAGlow = true;
 	}
 
@@ -591,10 +619,11 @@ void ACataclysmProjectile::DrawBesideItsLine()
 	const FVector Beside = DrawnBesideBy();
 	// AS THE SHOT SEES IT, which turns towards its target as it flies.
 	const FVector Now = Anchor->GetComponentTransform().InverseTransformVector(Beside);
-	// WHATEVER HANGS ON IT, what was hung there later included.
+	// WHATEVER HANGS ON IT, what was hung there later included. NOT A CREATURE'S OWN LOOK, which begins in the hand or at the barrel
+	// itself and joins the shot's line itself: it would stand twice as far away.
 	for (USceneComponent* const Each : Anchor->GetAttachChildren())
 	{
-		if (Each)
+		if (Each && !Each->IsA<UCataclysmEnemyShotLook>())
 		{
 			FVector& Moved = MovedBeside.FindOrAdd(Each, FVector::ZeroVector);
 			Each->SetRelativeLocation(Each->GetRelativeLocation() + Now - Moved);
@@ -1413,7 +1442,17 @@ void ACataclysmProjectile::StrikeAsAMachinesBolt(AActor* Target)
 	Figures.OwnBlow = MachineOwnBlow;
 	Figures.CritChancePercent = MachineCritChancePercent;
 	Figures.CritMultiplierPercent = MachineCritMultiplierPercent;
-	Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
+	const TWeakObjectPtr<const ACataclysmMinion> Thrower(Machine);
+	const TWeakObjectPtr<const AActor> Struck(Target);
+	{
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmDeathLooks::BreaksABolt(*Machine), Target);
+		Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
+	}
+	// EITHER MAY HAVE GONE WITH THE BLOW.
+	if (Thrower.IsValid() && Struck.IsValid())
+	{
+		FCataclysmDeathLooks::ShowABoltBreak(*Thrower, *Struck, Direction);
+	}
 }
 
 void ACataclysmProjectile::HitOne(AActor* Target)
@@ -1423,6 +1462,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		return;
 	}
+	const FCataclysmEnemyVisuals::FScopedAttack ItsAttack(*this);
 
 	// WHETHER THIS CAN BE EVADED COMES FROM SkillTags, which is carried from the
 	// skill that fired it. Emberhurl is `Type.Projectile` and nothing else, so it
@@ -1863,8 +1903,9 @@ bool ACataclysmProjectile::LandAndSkipOn()
 		}
 		LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
 		// NO CIRCLE IS DRAWN WHERE IT STRUCK. One was, for 0.4 seconds; the owner, 2026-12-14: "probably doesn't need to
-		// be there".
+		// be there". A SKILL MAY HAVE A LOOK FOR IT (2026-12-24).
 	}
+	OnSkipLanded.Broadcast(this, SkipStrikeRadiusCm * (bHalfAsWide ? UCataclysmAreaStrikes::HalfWidth : 1.0f));
 
 	if (SkipLandingsLeft <= 0)
 	{
@@ -2406,6 +2447,7 @@ void ACataclysmProjectile::BeginReturn()
 	// of the glance: Carom came back several metres to the side of the thrower. `TurnTowardWhereItReturns` sets the
 	// heading and the range, and `Step` asks it again every sub-step, so the shot follows a thrower who moves.
 	TurnTowardWhereItReturns(GetActorLocation());
+	OnTurnedBack.Broadcast(this);
 }
 
 FVector ACataclysmProjectile::WhereItReturnsTo() const
@@ -2465,6 +2507,11 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
 	// (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
+	// AND WHOEVER WAITS FOR IT IS TOLD IT WILL NOT COME DOWN. Not as the world itself goes. See `OnRemoved`.
+	if (!bFinishedAndSettled && EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		OnRemoved.Broadcast(this);
+	}
 	Super::EndPlay(EndPlayReason);
 }
 

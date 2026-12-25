@@ -24,10 +24,14 @@ namespace CataclysmVoidFormFile
 		{TEXT("/Game/Effects/Meshes/SM_Void_Eye.SM_Void_Eye"), TEXT("/Game/Effects/Materials/M_Void_Eye.M_Void_Eye")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Mouth.SM_Void_Mouth"), TEXT("/Game/Effects/Materials/M_Void_Mouth.M_Void_Mouth")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_Shards.M_Void_Shards")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Drips.SM_Void_Drips"), TEXT("/Game/Effects/Materials/M_Void_Drips.M_Void_Drips")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
 
 	const FName Violet(TEXT("Violet"));
+
+	/** Added to how thick the gripped body is, for an arm that goes along with it: `BEND` in `tools/generate_void_forms.py` knows it by that. */
+	constexpr float GoesAlong = 1000.0f;
 
 	/** Which way the game's camera looks, or its usual way when there is none. */
 	FVector CameraLooks(const UWorld& World)
@@ -67,10 +71,7 @@ namespace CataclysmVoidFormFile
 		}
 		if (Ask.Form == ECataclysmVoidForm::Eye)
 		{
-			// AT WHAT IT WATCHES, BUT NEVER FAR FROM THE CAMERA: half way between them, only the lower rim of its iris was seen (2026-12-23).
-			const FVector Camera = -CameraLooks(World);
-			const FVector Looks = TowardCameraWithin((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, Camera), Camera, 35.0);
-			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
+			return FTransform(FCataclysmVoidForms::EyeLooks(World, At, Ask.Toward), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Mouth && Ask.bOutOfABody)
 		{
@@ -84,9 +85,13 @@ namespace CataclysmVoidFormFile
 			const FVector Looks = TowardCameraWithin(Ahead, -CameraLooks(World), 50.0);
 			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
 		}
-		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole)
+		if (Ask.Form == ECataclysmVoidForm::Shards && Ask.OnlyBundle > 0)
 		{
-			// UNTURNED: a hole's material takes the world's directions for its own.
+			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Drips)
+		{
+			// UNTURNED: a hole's material takes the world's directions for its own, and what hangs hangs down.
 			return FTransform(At);
 		}
 		if (Ask.bOutOfABody)
@@ -108,6 +113,14 @@ namespace CataclysmVoidFormFile
 FVector FCataclysmVoidForms::TowardTheCamera(const UWorld& World)
 {
 	return (-CataclysmVoidFormFile::CameraLooks(World)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+}
+
+FQuat FCataclysmVoidForms::EyeLooks(const UWorld& World, const FVector& At, const FVector& Toward)
+{
+	// AT WHAT IT WATCHES, BUT NEVER FAR FROM THE CAMERA: half way between them, only the lower rim of its iris was seen (2026-12-23).
+	const FVector Camera = -CataclysmVoidFormFile::CameraLooks(World);
+	const FVector Looks = CataclysmVoidFormFile::TowardCameraWithin((Toward - At).GetSafeNormal(UE_SMALL_NUMBER, Camera), Camera, 35.0);
+	return FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat();
 }
 
 const TCHAR* FCataclysmVoidForms::ModelOf(ECataclysmVoidForm Form)
@@ -165,6 +178,14 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		if (Ask.Form == ECataclysmVoidForm::Mouth)
 		{
 			Piece.Bend = Ask.Shut;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Shards)
+		{
+			Piece.Bend = static_cast<float>(Ask.OnlyBundle);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Arm && Ask.GripsCm > 0.0f)
+		{
+			Piece.Bend = -Ask.GripsCm - (Ask.bGoesAlong ? GoesAlong : 0.0f);
 		}
 		Piece.SeeThrough = Ask.SeeThrough;
 	}

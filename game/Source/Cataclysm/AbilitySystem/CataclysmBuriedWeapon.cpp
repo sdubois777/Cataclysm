@@ -6,6 +6,8 @@
 // For the colour of what the throwing skill shows on it, and those looks. 2026-12-23.
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
@@ -20,6 +22,7 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmBodySlide.h"
 // For drawing the weapon in the creature it is buried in. Issue #2872.
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -105,14 +108,14 @@ namespace CataclysmBuriedWeaponLeap
 		const FName Type = TypeDrawnAs(Thrower, SkillTags);
 		FCataclysmVisualPlace Place;
 		Place.At = From;
-		Place.Toward = Next.GetActorLocation();
+		Place.Toward = FCataclysmBodySlide::SeenAt(Next);
 		Place.Body = &Next;
 		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::TornFree, Type, Place);
 		if (!bLanded)
 		{
 			return;
 		}
-		Place.At = Next.GetActorLocation();
+		Place.At = FCataclysmBodySlide::SeenAt(Next);
 		Place.Toward = Place.At + (Place.At - From).GetSafeNormal2D() * 100.0;
 		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::Hit, Type, Place);
 	}
@@ -186,7 +189,15 @@ FName UCataclysmBuriedWeapon::WeaponBaseFor(const FGameplayTagContainer& InSkill
 
 bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 {
-	const bool bDrawn = DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
+	// A SKILL WHOSE OWN FIGURE IS WHAT LODGES has no weapon in the body beside it (Hungering Soul's starved face).
+	const bool bOwnFigure = FCataclysmSkillBodies::BuriesItsOwnFigure(SkillRow);
+	if (bOwnFigure && DrawnWeapon)
+	{
+		// ONE THAT ANOTHER SKILL LODGED HERE BEFORE IT.
+		DrawnWeapon->DestroyComponent();
+		DrawnWeapon = nullptr;
+	}
+	const bool bDrawn = !bOwnFigure && DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
 
 	// WHAT THE THROWING SKILL SHOWS ON IT, begun again where it now is. The looks are the thrower's, so nothing without one.
 	FCataclysmSkillVisuals::EndLasting(Looks);
@@ -224,7 +235,7 @@ USceneComponent* UCataclysmBuriedWeapon::PartNearest(const AActor& Host, const F
 		}
 		return Drawn;
 	}
-	return Host.GetRootComponent();
+	return FCataclysmBodySlide::HangsOn(Host);
 }
 
 bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags,
@@ -768,6 +779,7 @@ UCataclysmWaitingWeapon* UCataclysmWaitingWeapon::ReturnTo(AActor* Thrower, cons
 		TEXT("%s%s weapon returns to %s from %.1f m away, back in %.2f s and waiting %.0f s for the next blow it lands."),
 		UCataclysmBuriedWeapon::LogPrefix, *CataclysmBuriedWeaponLeap::WhoseWeapon(Carried.SkillName), *GetNameSafe(Thrower),
 		DistanceCm / 100.0f, Waiting->ArrivesAtSeconds - Now, WaitsSeconds);
+	FCataclysmDeathLooks::SoulComesBackTo(*Thrower, Carried.SkillRow);
 	return Waiting;
 }
 

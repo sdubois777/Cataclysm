@@ -4,12 +4,16 @@
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmWarPaint.h"
+#include "Character/CataclysmBodyBones.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
+#include "AnimationRuntime.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/Character.h"
 
 namespace CataclysmWarSignFile
@@ -47,6 +51,8 @@ namespace CataclysmWarSignFile
 	constexpr double HalfShouldersCm = 19.0;
 	constexpr double AnkleCm = 8.0;
 
+	using EBone = ECataclysmBodyPart;
+
 	/** A body's parts, in the world. Left first, then right. */
 	struct FBody
 	{
@@ -62,34 +68,37 @@ namespace CataclysmWarSignFile
 		FVector Feet[2];
 
 		/** What a part hangs on: its bone, or the whole body when that has none. */
-		FCataclysmModelHold Hold(const TCHAR* Bone) const { return {On, bBones ? FName(Bone) : NAME_None}; }
+		FCataclysmModelHold Hold(EBone Part) const
+		{
+			return {On, bBones ? FCataclysmBodyBones::Find(Cast<USkinnedMeshComponent>(On), Part) : NAME_None};
+		}
 	};
 
-	constexpr const TCHAR* Chest = TEXT("spine_03");
-	constexpr const TCHAR* Forearms[] = {TEXT("lowerarm_l"), TEXT("lowerarm_r")};
-	constexpr const TCHAR* Shins[] = {TEXT("calf_l"), TEXT("calf_r")};
-	constexpr const TCHAR* Thighs[] = {TEXT("thigh_l"), TEXT("thigh_r")};
+	constexpr EBone Forearms[] = {EBone::LeftForearm, EBone::RightForearm};
+	constexpr EBone Shins[] = {EBone::LeftShin, EBone::RightShin};
+	constexpr EBone Thighs[] = {EBone::LeftThigh, EBone::RightThigh};
 
-	/** From its bones, which have the same names in every kind of enemy that was looked at. False when one of them is missing. */
+	/** From its bones, whatever its maker calls them (`FCataclysmBodyBones`). False when one of them is missing. */
 	bool FromBones(const AActor& Of, FBody& Body)
 	{
 		const ACharacter* Character = Cast<ACharacter>(&Of);
 		USkeletalMeshComponent* Mesh = Character ? Character->GetMesh() : nullptr;
-		if (!Mesh || !Mesh->GetSkeletalMeshAsset() || Mesh->GetBoneIndex(Chest) == INDEX_NONE)
+		if (!Mesh || FCataclysmBodyBones::Find(Mesh, EBone::Chest).IsNone())
 		{
 			return false;
 		}
-		const auto Find = [Mesh](const TCHAR* Bone, FVector& Out)
+		const auto Find = [Mesh](EBone Part, FVector& Out)
 		{
+			const FName Bone = FCataclysmBodyBones::Find(Mesh, Part);
 			Out = Mesh->GetSocketLocation(Bone);
-			return Mesh->GetBoneIndex(Bone) != INDEX_NONE;
+			return !Bone.IsNone();
 		};
 		bool bAll = true;
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
-			bAll &= Find(Side ? TEXT("upperarm_r") : TEXT("upperarm_l"), Body.Shoulders[Side]) && Find(Forearms[Side], Body.Elbows[Side])
-				&& Find(Side ? TEXT("hand_r") : TEXT("hand_l"), Body.Hands[Side]) && Find(Thighs[Side], Body.Hips[Side])
-				&& Find(Shins[Side], Body.Knees[Side]) && Find(Side ? TEXT("foot_r") : TEXT("foot_l"), Body.Feet[Side]);
+			bAll &= Find(Side ? EBone::RightUpperArm : EBone::LeftUpperArm, Body.Shoulders[Side]) && Find(Forearms[Side], Body.Elbows[Side])
+				&& Find(Side ? EBone::RightHand : EBone::LeftHand, Body.Hands[Side]) && Find(Thighs[Side], Body.Hips[Side])
+				&& Find(Shins[Side], Body.Knees[Side]) && Find(Side ? EBone::RightFoot : EBone::LeftFoot, Body.Feet[Side]);
 		}
 		Body.On = Mesh;
 		return bAll;
@@ -103,7 +112,7 @@ namespace CataclysmWarSignFile
 		Of.GetSimpleCollisionCylinder(RadiusCm, HalfCm);
 		const double High = FMath::Max(2.0 * HalfCm, 60.0);
 		const double Wide = FMath::Max<double>(RadiusCm, 0.15 * High);
-		const FVector Base = Of.GetActorLocation() - FVector(0.0, 0.0, HalfCm);
+		const FVector Base = FCataclysmBodySlide::SeenAt(Of) - FVector(0.0, 0.0, HalfCm);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const auto At = [&](double OutShare, double UpShare)
@@ -117,7 +126,7 @@ namespace CataclysmWarSignFile
 			Body.Knees[Side] = At(0.35, 0.28);
 			Body.Feet[Side] = At(0.35, 0.05);
 		}
-		Body.On = Of.GetRootComponent();
+		Body.On = FCataclysmBodySlide::HangsOn(Of);
 	}
 
 	FBody Measure(const AActor& Of)
@@ -150,7 +159,8 @@ namespace CataclysmWarSignFile
 	{
 		switch (Sign)
 		{
-		case ECataclysmWarSign::Plates: return 1.5f;
+		case ECataclysmWarSign::Plates:
+		case ECataclysmWarSign::OnePlate: return 1.5f;
 		case ECataclysmWarSign::Earth: return 0.7f;
 		case ECataclysmWarSign::Bolt:
 		case ECataclysmWarSign::Stake:
@@ -178,6 +188,98 @@ namespace CataclysmWarSignFile
 		const FVector Middle = Body.Elbows[0] + Arm * (0.55 * ForearmCm * ArmTimes) + Beside * (9.0 * ArmTimes);
 		return FTransform(FRotationMatrix::MakeFromXZ(Beside, FVector::UpVector + 0.3 * Body.Ahead).ToQuat(),
 						  Middle - Beside * (RoundShieldAheadCm * ArmTimes), FVector(ArmTimes));
+	}
+
+	/** How far down the floor is, as a material counts: before the model was made larger. */
+	float HighOverTheFloor(const AActor& On, const FTransform& Stands)
+	{
+		float FloorZ = 0.0f;
+		if (!CataclysmEffectPlacement::FloorSurfaceUnder(On.GetWorld(), Stands.GetLocation(), FloorZ))
+		{
+			FloorZ = static_cast<float>(On.GetActorLocation().Z - On.GetSimpleCollisionHalfHeight());
+		}
+		return static_cast<float>(FMath::Max(Stands.GetLocation().Z - FloorZ, 0.0) / Stands.GetScale3D().Z);
+	}
+
+	/** Round the chest: the zero of what is made for one is so far under the shoulders. */
+	constexpr double UnderTheShouldersCm = 46.0;
+
+	/** The chest that the models are made for, laid onto this body's. */
+	struct FChest
+	{
+		FCataclysmBodyTrunk Trunk;
+		/** Between the shoulders. ON ONE THAT GOES ON FOUR LEGS so far over them that the front of what is worn comes to lie on its back: that lies far
+		 *  higher over the joints of the shoulders than a man's breast lies before them. */
+		FVector Middle = FVector::ZeroVector;
+		double Times = 1.0;
+		/** Of a level body: how far its back is over the line of its trunk, as a share of that. */
+		double Back = FCataclysmBodyTrunk::BackOverTheLine;
+		/** How far a cut lies before `Middle`, on the chest the models are made for. */
+		double CutAheadCm = 17.5;
+	};
+
+	/**
+	 * Whether its head hangs lower than its shoulders as it was made, as an Imp's does. ITS BREAST IS DRAWN IN THEN: 5 to 8 cm before the line from hips to
+	 * shoulders on all ten Imps, where a man's is 17 (measured 2026-12-24). As it was made and not as it stands now, so that nobody who bends down counts.
+	 */
+	bool HangsItsHead(const FBody& Body)
+	{
+		const USkeletalMeshComponent* const Skin = Cast<USkeletalMeshComponent>(Body.On);
+		const USkeletalMesh* const Model = Skin ? Skin->GetSkeletalMeshAsset() : nullptr;
+		if (!Model)
+		{
+			return false;
+		}
+		const FReferenceSkeleton& Bones = Model->GetRefSkeleton();
+		const int32 Head = Bones.FindBoneIndex(FCataclysmBodyBones::Find(Bones, EBone::Head));
+		const int32 Shoulder = Bones.FindBoneIndex(FCataclysmBodyBones::Find(Bones, EBone::LeftUpperArm));
+		return Head != INDEX_NONE && Shoulder != INDEX_NONE
+			&& FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Head).GetLocation().Z < FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Shoulder).GetLocation().Z;
+	}
+
+	/** THE STARVED HOUND'S BACK IS LOWER than those of the others: 0.34 where a cut lies, theirs 0.41 to 0.49, and none of its bones says so. */
+	double BackOf(const FBody& Body)
+	{
+		constexpr double StarvedBack = 0.30;
+		const USkeletalMeshComponent* const Skin = Cast<USkeletalMeshComponent>(Body.On);
+		const USkeletalMesh* const Model = Skin ? Skin->GetSkeletalMeshAsset() : nullptr;
+		return Model && Model->GetFName() == FName(TEXT("SK_Hound_Starved")) ? StarvedBack : FCataclysmBodyTrunk::BackOverTheLine;
+	}
+
+	FChest ChestOf(const FBody& Body)
+	{
+		/** The way from hips to shoulders for which what is worn on the chest is as large on a level body as it was made, and how far it lies before its middle. */
+		constexpr double LevelLongCm = 110.0;
+		constexpr double WornAheadCm = 13.0;
+		FChest Its;
+		Its.Trunk = FCataclysmBodyTrunk::Between(Body.Shoulders, Body.Hips, Body.Ahead);
+		Its.Middle = Its.Trunk.Shoulders;
+		Its.Times = Times(Body.Shoulders[0], Body.Shoulders[1], 2.0 * HalfShouldersCm);
+		if (Its.Trunk.bLevel)
+		{
+			// A HOUND IS NARROW between its shoulders and large all the same.
+			Its.Times = FMath::Clamp(FMath::Max(Its.Times, Its.Trunk.LongCm / LevelLongCm), 0.5, 6.0);
+			Its.Back = BackOf(Body);
+			Its.Middle += Its.Trunk.Front * (Its.Back * Its.Trunk.LongCm - WornAheadCm * Its.Times);
+		}
+		else if (HangsItsHead(Body))
+		{
+			Its.CutAheadCm = 7.5;
+		}
+		return Its;
+	}
+
+	/** WHERE THE FIRST PLATE HANGS, on the chest the plates are made for: `plates()` in `tools/models/war_signs.py`. */
+	const FVector FirstPlateHangs(14.82, 6.60, 41.0);
+	constexpr double OnePlateTimes = 2.0;
+
+	/** ON THE STARVED HOUND AND THE LONG ONE it hung 9 cm over the skin at the nearest and lies so much lower there: their backs fall off beside the spine. */
+	double OnePlateLowerCm(const FBody& Body)
+	{
+		const USkeletalMeshComponent* const Skin = Cast<USkeletalMeshComponent>(Body.On);
+		const USkeletalMesh* const Model = Skin ? Skin->GetSkeletalMeshAsset() : nullptr;
+		const FName Name = Model ? Model->GetFName() : NAME_None;
+		return Name == FName(TEXT("SK_Hound_Starved")) || Name == FName(TEXT("SK_Hound_Long")) ? 5.0 : 0.0;
 	}
 
 	const FFiles& PlatesOf(const AActor& Of)
@@ -214,33 +316,35 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		One.Piece.Bend = static_cast<float>(Third);
 		One.Holds = Holds;
 	};
-	// HOW FAR DOWN THE FLOOR IS, as the material counts: before the model was made larger.
-	const auto OverTheFloor = [&On](const FTransform& Stands)
-	{
-		float FloorZ = 0.0f;
-		if (!CataclysmEffectPlacement::FloorSurfaceUnder(On.GetWorld(), Stands.GetLocation(), FloorZ))
-		{
-			FloorZ = static_cast<float>(On.GetActorLocation().Z - On.GetSimpleCollisionHalfHeight());
-		}
-		return FMath::Max(Stands.GetLocation().Z - FloorZ, 0.0) / Stands.GetScale3D().Z;
-	};
-	const FVector Middle = 0.5 * (Body.Shoulders[0] + Body.Shoulders[1]);
-	const FVector Spine = (Middle - 0.5 * (Body.Hips[0] + Body.Hips[1])).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	const auto OverTheFloor = [&On](const FTransform& Stands) { return static_cast<double>(HighOverTheFloor(On, Stands)); };
+	const FChest Worn = ChestOf(Body);
+	const FVector Middle = Worn.Middle;
+	const FVector Spine = Worn.Trunk.Along;
 	// OF ONE THAT GOES ON FOUR LEGS the back is what the camera sees, so that is its front here.
-	const bool bOnFourLegs = FMath::Abs(Spine | Body.Ahead) > 0.8;
-	const FVector Front = bOnFourLegs ? FVector::UpVector : Body.Ahead;
-	const double ChestTimes = Times(Body.Shoulders[0], Body.Shoulders[1], 2.0 * HalfShouldersCm);
+	const bool bOnFourLegs = Worn.Trunk.bLevel;
+	const FVector Front = Worn.Trunk.Front;
+	const double ChestTimes = Worn.Times;
 	const FVector From = Ask.From ? *Ask.From : Middle + Body.Ahead * 300.0;
 
 	switch (Ask.Sign)
 	{
 	case ECataclysmWarSign::Plates:
 	{
-		const FTransform Stands = Standing(Middle - Spine * (46.0 * ChestTimes), Spine, Front, ChestTimes);
+		const FTransform Stands = Standing(Middle - Spine * (UnderTheShouldersCm * ChestTimes), Spine, Front, ChestTimes);
 		if (Ask.Had < AllPlates)
 		{
-			Put(PlatesOf(On), Stands, Body.Hold(Chest), FMath::Min(Ask.Steps, AllPlates), OverTheFloor(Stands), FMath::Max(Ask.Had, 0));
+			Put(PlatesOf(On), Stands, Body.Hold(EBone::Chest), FMath::Min(Ask.Steps, AllPlates), OverTheFloor(Stands), FMath::Max(Ask.Had, 0));
 		}
+		break;
+	}
+	case ECataclysmWarSign::OnePlate:
+	{
+		// IT GROWS ABOUT WHERE IT HANGS, so that it hangs from the same shoulder.
+		FTransform Stands = Standing(Middle - Spine * (UnderTheShouldersCm * ChestTimes), Spine, Front, ChestTimes);
+		const FVector Hangs = Stands.TransformPosition(FirstPlateHangs);
+		Stands.SetScale3D(FVector(ChestTimes * OnePlateTimes));
+		Stands.AddToTranslation(Hangs - Stands.TransformPosition(FirstPlateHangs) - Front * (OnePlateLowerCm(Body) * ChestTimes));
+		Put(PlatesOf(On), Stands, Body.Hold(EBone::Chest), 1.0, OverTheFloor(Stands), 0.0);
 		break;
 	}
 	case ECataclysmWarSign::Earth:
@@ -276,7 +380,7 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		const double Leans[] = {0.1, 0.0, -0.1};
 		const FVector Floor(Foot.X, Foot.Y, On.GetActorLocation().Z - On.GetSimpleCollisionHalfHeight());
 		Put(*Irons[Kind], Standing(Floor, FVector::UpVector, (From - Foot).GetSafeNormal2D(UE_SMALL_NUMBER, Body.Ahead), IronTimes),
-			{On.GetRootComponent()}, 160.0 / IronTimes, Leans[Kind], 0.0);
+			{FCataclysmBodySlide::HangsOn(On)}, 160.0 / IronTimes, Leans[Kind], 0.0);
 		Made.Last().Piece.OverTheFloorCm = 0.0f;
 		Made.Last().Piece.bCastsShadow = true;
 		break;
@@ -304,9 +408,20 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 	{
 		// NEVER ON THE BELLY of one that goes on four legs, however low the blow came from: the camera would not see it.
 		const FVector Side = !bOnFourLegs && ((From - Middle) | Front) < 0.0 ? -Front : Front;
-		const double Longs[] = {0.4, 0.67, 1.0};
-		Put(Cut, Standing(Middle - Spine * (20.0 * ChestTimes) + Side * (17.5 * ChestTimes) + (Spine ^ Side) * (3.0 * ChestTimes), Spine, Side, ChestTimes),
-			Body.Hold(Chest), Longs[FMath::Min(Ask.Steps, 3) - 1], 0.0, 0.0);
+		const double Longs[] = {0.4, 0.67, 1.0, 1.0, 0.8};
+		const int32 Step = FMath::Clamp(Ask.Steps, 1, static_cast<int32>(UE_ARRAY_COUNT(Longs)));
+		const FVector Across = Spine ^ Side;
+		const FVector Here = Middle - Spine * (20.0 * ChestTimes) + Side * (Worn.CutAheadCm * ChestTimes) + Across * (Step <= 3 ? 3.0 * ChestTimes : 0.0);
+		// ALONG THE CHEST, LEVEL ACROSS IT, OR TWO THAT CROSS.
+		if (Step == CrossedCuts)
+		{
+			for (const double Leans : {-1.0, 1.0})
+			{
+				Put(Cut, Standing(Here, (Spine + Across * Leans).GetSafeNormal(), Side, ChestTimes), Body.Hold(EBone::Chest), Longs[Step - 1], 0.0, 0.0);
+			}
+			break;
+		}
+		Put(Cut, Standing(Here, Step == LevelCut ? Across : Spine, Side, ChestTimes), Body.Hold(EBone::Chest), Longs[Step - 1], 0.0, 0.0);
 		break;
 	}
 	case ECataclysmWarSign::RoundShield:
@@ -346,6 +461,50 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		One.Holds.ClosingSeconds = ClosingSecondsOf(Ask.Sign);
 	}
 	return Made;
+}
+
+FCataclysmWarSigns::FPlace FCataclysmWarSigns::PlaceOf(const AActor& On, EPart Part)
+{
+	using namespace CataclysmWarSignFile;
+	const FBody Body = Measure(On);
+	FPlace Place;
+	FCataclysmModelHold Holds;
+	if (Part == EPart::Chest)
+	{
+		const FChest Worn = ChestOf(Body);
+		const FCataclysmBodyTrunk& Trunk = Worn.Trunk;
+		Place.Stands = Standing(Trunk.Shoulders - Trunk.Along * (UnderTheShouldersCm * Worn.Times), Trunk.Along, Trunk.Front, Worn.Times);
+		if (Trunk.bLevel)
+		{
+			// ROUND A TRUNK THAT IS HIGHER THAN WIDE, and not round a man's.
+			constexpr double RoundAheadCm = 17.0;
+			Place.Stands.SetScale3D(FVector(Worn.Back * Trunk.LongCm / RoundAheadCm,
+											FMath::Max(Trunk.HalfWideCm, Trunk.SideOfTheLine * Trunk.LongCm) / HalfShouldersCm, Worn.Times));
+		}
+		Holds = Body.Hold(EBone::Chest);
+	}
+	else if (Part == EPart::Feet)
+	{
+		// ACROSS THE TWO FEET AS THEY STAND NOW, one of which may be far ahead.
+		const FVector Across = (Body.Feet[1] - Body.Feet[0]).GetSafeNormal2D(UE_SMALL_NUMBER, Body.Right);
+		const FVector Between = 0.5 * (Body.Feet[0] + Body.Feet[1]);
+		const FVector Floor(Between.X, Between.Y, On.GetActorLocation().Z - On.GetSimpleCollisionHalfHeight());
+		Place.Stands = Standing(Floor, FVector::UpVector, FVector::UpVector ^ -Across, FMath::Clamp(Times(Body.Knees[0], Body.Feet[0], ShinCm), 0.8, 2.5));
+		Holds.On = FCataclysmBodySlide::HangsOn(On);
+	}
+	else
+	{
+		const int32 Side = Part == EPart::RightForearm ? 1 : 0;
+		const FVector Arm = (Body.Hands[Side] - Body.Elbows[Side]).GetSafeNormal(UE_SMALL_NUMBER, -FVector::UpVector);
+		const double ArmTimes = Times(Body.Hands[Side], Body.Elbows[Side], ForearmCm);
+		Place.Stands = FTransform(FRotationMatrix::MakeFromXZ(Arm, FVector::UpVector + 0.3 * Body.Ahead).ToQuat(),
+								  Body.Elbows[Side] + Arm * (0.1 * ForearmCm * ArmTimes), FVector(ArmTimes));
+		Holds = Body.Hold(Forearms[Side]);
+	}
+	Place.On = Holds.On;
+	Place.Bone = Holds.Bone;
+	Place.HighCm = HighOverTheFloor(On, Place.Stands);
+	return Place;
 }
 
 FCataclysmWarSigns::FRim FCataclysmWarSigns::RimOfTheStance(const AActor& Bearer, float Round)
@@ -405,7 +564,8 @@ TArray<FString> FCataclysmWarSigns::FilesOf(TConstArrayView<ECataclysmWarSign> S
 	{
 		switch (Sign)
 		{
-		case ECataclysmWarSign::Plates: Add({PlatesIron, PlatesHide, PlatesShell}); break;
+		case ECataclysmWarSign::Plates:
+		case ECataclysmWarSign::OnePlate: Add({PlatesIron, PlatesHide, PlatesShell}); break;
 		case ECataclysmWarSign::Earth: Add({EarthShin, EarthThigh}); break;
 		case ECataclysmWarSign::Bolt: Add({IronBolt}); break;
 		case ECataclysmWarSign::Stake: Add({IronStake}); break;

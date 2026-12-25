@@ -280,7 +280,10 @@ def test_an_enemy_is_named_by_its_rarity_and_its_archetype():
 ])
 def test_the_design_documents_movement_descriptions_hold(faster, slower):
     """The design calls the Imp and the Hellhound fast and the Brute slow."""
-    assert es.archetype(faster).move_speed > es.archetype(slower).move_speed
+    def at_most(name):
+        return max(es.archetype(name).move_speed, es.archetype(name).chase_speed)
+
+    assert at_most(faster) > at_most(slower)
 
 
 def test_the_corrupted_sentinel_walks_slowly():

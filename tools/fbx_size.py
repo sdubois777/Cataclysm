@@ -55,13 +55,27 @@ def _nodes(data, at, end, long):
         at = stop
 
 
-def corners(path):
-    """The lowest and the highest corner of the model, as (x, y, z) each."""
+def _all(path, wanted):
+    """What every node of this name in the file holds first."""
     data = pathlib.Path(path).read_bytes()
     if not data.startswith(BEGINS):
         raise ValueError(f"{path} is no binary .fbx file")
     (version,) = struct.unpack_from("<I", data, 23)
-    points = [holds[0] for name, holds in _nodes(data, 27, len(data), version >= LONG_FROM) if name == "Vertices"]
+    return [holds[0] for name, holds in _nodes(data, 27, len(data), version >= LONG_FROM) if name == wanted]
+
+
+def lowest_piece(path):
+    """The lowest upward number in the model's second row of picture places, where Death's models say which piece a corner belongs to. As it stands in the
+    file: Unreal's importer makes 1 minus this number of it."""
+    rows = _all(path, "UV")
+    if len(rows) != 2:
+        raise ValueError(f"{path} has {len(rows)} rows of picture places and not 2")
+    return min(rows[1][1::2])
+
+
+def corners(path):
+    """The lowest and the highest corner of the model, as (x, y, z) each."""
+    points = _all(path, "Vertices")
     if not points:
         raise ValueError(f"{path} holds no mesh")
     return tuple(tuple(pick(pick(one[axis::3]) for one in points) for axis in range(3)) for pick in (min, max))

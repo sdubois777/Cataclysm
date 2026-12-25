@@ -10,6 +10,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -515,6 +516,8 @@ bool UCataclysmMovement::LeapWithoutSticking(AActor* Actor, const FVector& Delta
 
 void UCataclysmMovement::NoteRelocatedInstantly(AActor* Character, const FVector& From)
 {
+	// WHOEVER EXCHANGES PLACES, TELEPORTS OR BLINKS IS SEEN THERE AT ONCE, also in the middle of a slide.
+	FCataclysmBodySlide::End(Character);
 	// WHATEVER PUT IT THERE, IT NEVER STAYS PAST AN OPEN EDGE. Nearly every instant move is noted here once it has
 	// ended, so a move nobody thought of, and one added later, ends on the nearest ground.
 	if (Character && !IsOnGround(Character->GetWorld(), Character->GetActorLocation()))

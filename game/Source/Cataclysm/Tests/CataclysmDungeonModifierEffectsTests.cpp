@@ -42,6 +42,7 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Camera/CameraComponent.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -90,6 +91,7 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFunerealProcession.h"
@@ -11246,6 +11248,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodAltarPulseTest,
 
 bool FCataclysmBloodAltarPulseTest::RunTest(const FString& Parameters)
 {
+	// WITHOUT THE ALTAR'S MODEL, which stands beside the stairs and has no ring: `Cataclysm.PlacedThings.` looks at that.
+	const FCataclysmPlacedThings::FScopedRows NoModels({});
+
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
@@ -11485,6 +11490,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodAltarUnfedTest,
 
 bool FCataclysmBloodAltarUnfedTest::RunTest(const FString& Parameters)
 {
+	// WITHOUT THE ALTAR'S MODEL, which stands beside the stairs and has no ring: `Cataclysm.PlacedThings.` looks at that.
+	const FCataclysmPlacedThings::FScopedRows NoModels({});
+
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
@@ -11636,6 +11644,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodAltarPlayCaseTest,
 
 bool FCataclysmBloodAltarPlayCaseTest::RunTest(const FString& Parameters)
 {
+	// WITHOUT THE ALTAR'S MODEL, which stands beside the stairs and has no ring: `Cataclysm.PlacedThings.` looks at that.
+	const FCataclysmPlacedThings::FScopedRows NoModels({});
+
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
@@ -43549,6 +43560,14 @@ bool FCataclysmFogHidesTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("the player sees 10 m"), Mode->PlayerSightRadiusCm(), 1000.0f, 0.001f);
 	TestEqual(TEXT("and the camera is darkened for it"), Player.Character->SightDarknessRadiusCm(), 1000.0f, 0.001f);
+	// THE LEVEL'S EXPOSURE IS 1. More than a stop below it, a dark creature within the sight cannot be told from the
+	// ground in the dungeons' own light: measured in pictures of 2026-12-24, which no test here can take.
+	const UCameraComponent* Camera = Player.Character->FindComponentByClass<UCameraComponent>();
+	if (TestNotNull(TEXT("the player has a camera"), Camera))
+	{
+		TestTrue(TEXT("**the picture is darker, by at most a stop**"), Camera->PostProcessSettings.bOverride_AutoExposureBias
+			&& Camera->PostProcessSettings.AutoExposureBias < 1.0f && Camera->PostProcessSettings.AutoExposureBias >= 0.0f);
+	}
 	TestFalse(TEXT("the Imp 9 m away is seen"), Near->IsHidden());
 	TestTrue(TEXT("the Imp 11 m away is hidden"), Far->IsHidden());
 	TestTrue(TEXT("the one seen may have a bar"),

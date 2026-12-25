@@ -40,6 +40,11 @@ GROUND_ZONE_INITIALISER = f"Cast<ACataclysmFloorHazardSource>(Source)?{HELPER_CA
 # that deals a blow raises the count here, and the check then says which file moved.
 LEDGER = {GAME_MODE: 18, GROUND_ZONE: 1}
 
+# A FILE THAT NAMES A FLOOR RULE AND WHOSE DELIVERY IS NO FLOOR RULE'S, with how many it declares. The scene that films the
+# placed things asks the floor for the Blood Altar and the Blood Gates, and kills its own creatures with a hit of the PLAYER,
+# so that the altar and the gates have deaths to count. A second delivery in it is reported again.
+NO_RULES_BLOW = {"Cataclysm/Dungeon/CataclysmPlacedThingShots.cpp": 1}
+
 FLAGS = (
     "bCannotCriticallyStrike",
     "bCannotBeRetaliatedAgainst",
@@ -189,9 +194,12 @@ def test_no_other_file_declares_a_delivery_beside_a_floor_rule() -> None:
     """P1: the sweep covers every file under game/Source, and names the ones it would have to add."""
     files = source_files()
     assert len(files) > 100, f"only {len(files)} source files were read under {SOURCE}; the sweep found too little"
+    for name, count in NO_RULES_BLOW.items():
+        assert len(declarations(files[name])) == count, f"NO_RULES_BLOW no longer describes {name}: correct it or take it out"
     unlisted = sorted(
         name for name, code in files.items()
-        if name not in LEDGER and name != HELPER_FILE and declarations(code) and FLOOR_RULE_MARK.search(code))
+        if name not in LEDGER and name != HELPER_FILE and len(declarations(code)) > NO_RULES_BLOW.get(name, 0)
+        and FLOOR_RULE_MARK.search(code))
     assert not unlisted, (
         f"Of {len(files)} source files, these declare a delivery and name a floor rule's hazard source or row key, but "
         "are not in this check's ledger. If a floor rule deals a blow there, start it from "

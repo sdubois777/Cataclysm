@@ -92,9 +92,11 @@ bool FCataclysmDungeon::IsALair() const
 		&& Cataclysm == ECataclysmType::Death;
 }
 
-float FCataclysmDungeon::AbominationMultiplier() const
+float FCataclysmDungeon::AbominationMultiplier(int32 KilledBefore) const
 {
 	return IsALair() ? FMath::Pow(UCataclysmSurgeScheduler::AbominationStep, static_cast<float>(CitiesFallenBefore))
+						   * FMath::Pow(UCataclysmSurgeScheduler::AbominationStepPerKill,
+										static_cast<float>(FMath::Max(0, KilledBefore)))
 					 : 1.0f;
 }
 

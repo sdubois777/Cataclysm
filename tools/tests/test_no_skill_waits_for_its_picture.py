@@ -23,6 +23,7 @@ MAY_WAIT = {
     "CataclysmEffectShots.cpp": "takes pictures of effects; nobody plays it",
     "CataclysmBodyShots.cpp": "takes pictures of the player's own machines and servants; nobody plays it",
     "CataclysmSkillFilm.cpp": "takes the films; nobody plays it",
+    "CataclysmEnemyFilm.cpp": "takes the films of the enemies, and does nothing without its own argument; nobody plays it",
     "CataclysmModelLookShots.cpp": "takes pictures of looks made of models; nobody plays it",
     "CataclysmKneelShots.cpp": "takes pictures of the kneeling soldiers; nobody plays it",
     "CataclysmParticleEffect.cpp": "what creatures and the floor wear, as they are made",

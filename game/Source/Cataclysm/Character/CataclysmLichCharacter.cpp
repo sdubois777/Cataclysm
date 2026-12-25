@@ -297,8 +297,9 @@ void ACataclysmLichCharacter::UpdateLoopingAnimation()
 		return;
 	}
 	CurrentLoopingAnimation = Wanted;
-	// THROUGH THE ONE HELPER, issue #2976: a full-pose clip, so in single-node mode as before.
-	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, /*PlayRate=*/1.0f);
+	// THROUGH THE ONE HELPER, issue #2976: a full-pose clip, so in single-node mode as before. Walking, at its size.
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true,
+		bWalking ? StepRateAtItsSize(1.0f, MinimumPlayRate, MaximumPlayRate) : 1.0f);
 }
 
 float ACataclysmLichCharacter::PlayOneShot(UAnimSequence* Animation)

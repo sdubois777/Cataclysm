@@ -30,10 +30,13 @@ from effect_shots import EDITOR, outside_the_repository
 from PIL import Image, ImageChops, ImageDraw
 
 MAP = "/Game/Maps/L_Dungeon"
-WIDTH, HEIGHT = 1920, 1080
+#: The owner's screen. The engine keeps the height of the view, so a wider picture shows more at both sides and nothing larger.
+WIDTH, HEIGHT = 2560, 1080
 #: The film shows the first four.
 FLOORS = ("today", "light", "dark", "mirror", "black")
 PICTURES_A_SECOND = 30
+#: What a list that judges the forms themselves is filmed on instead: `bInTheDungeonsLight` in `CataclysmModelLookShots.h`.
+DUNGEON = ("dungeon",)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -45,6 +48,7 @@ class Kind:
     measured: dict[str, float]
     #: Before any of them is there. The warning is there already.
     before: float = 0.13
+    floors: tuple[str, ...] = FLOORS
 
 
 KINDS = {
@@ -54,6 +58,12 @@ KINDS = {
                   8.1, 8.5, 9.4, 9.7, 9.8, 10.0, 10.5, 10.87, 11.0),
                  {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8,
                   "mouth": 7.1, "eye": 7.1, "hands": 9.4, "hold": 9.4, "ring": 9.4, "swallowed": 9.8, "whole_body": 11.0}),
+    # An arm at 0.2, one held and one slowed at 2.4, ropes at 5.2, glass at 6.6, a tear at 8.8, the slime at 10.2, a hole at 11.6, a mouth and an eye at 13.4.
+    "VoidNear": Kind((0.27, 0.4, 1.2, 2.53, 2.8, 3.6, 5.27, 5.33, 5.8, 6.67, 6.8, 7.4, 8.87, 9.0, 9.2, 10.27, 10.4, 10.53, 11.67, 11.8, 12.4,
+                      13.5, 13.8, 14.2),
+                     {"arm": 1.2, "held": 3.6, "slowed": 3.6, "threads": 5.4, "shards": 7.4, "shards_other": 7.4, "tear": 9.2, "whole_body": 10.53,
+                      "hole": 12.4, "mouth": 13.8, "eye": 13.8},
+                     floors=DUNGEON),
     # THE SAME TIMES AS THE LIST `Moments` in `CataclysmDeathSignShots.cpp`: each sign alone, on the pale and the dark body at once.
     "Death": Kind((0.4, 0.5, 0.7, 1.4, 1.7, 1.8, 2.4, 3.2, 3.9, 4.8, 5.6, 6.4, 7.0, 7.8, 8.6, 9.6, 10.2, 10.8, 12.1, 12.7, 13.3, 14.2, 14.4, 14.6,
                    15.07, 15.2, 15.4, 16.2, 17.3, 18.2, 19.5, 19.8, 20.1, 21.0, 21.4, 22.0, 22.9, 23.1, 23.5),
@@ -91,13 +101,13 @@ def wait_until_nobody_plays() -> None:
     print(f"{time.strftime('%H:%M:%S')} nobody plays: the pictures begin", flush=True)
 
 
-def play(name: str, root: pathlib.Path, folder: pathlib.Path) -> str:
+def play(name: str, root: pathlib.Path, folder: pathlib.Path, switched: str = "") -> str:
     log = folder / "looks.log"
     wait_until_nobody_plays()
     # WITHOUT A WINDOW, so that nothing comes up in front of whoever sits at this machine.
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -FixedSeed -LiveCoding=false "-abslog={log}" '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={HEIGHT} '
+        f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0{"," + switched if switched else ""} -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmModelLooks={folder.as_posix()}" -CataclysmLooksOf={name}')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
@@ -152,7 +162,11 @@ def boxes(log: str) -> dict[tuple[str, str], tuple[int, int, int, int]]:
     found = {}
     for floor, name, *ends in re.findall(r"MODEL LOOK AT: (\w+) (\w+) (-?\d+) (-?\d+) (-?\d+) (-?\d+)", log):
         x, y, u, v = map(int, ends)
-        found[floor, name] = (max(min(x, u) - 40, 0), max(min(y, v) - 30, 0), min(max(x, u) + 40, WIDTH), min(max(y, v) + 30, HEIGHT))
+        box = (max(min(x, u) - 40, 0), max(min(y, v) - 30, 0), min(max(x, u) + 40, WIDTH), min(max(y, v) + 30, HEIGHT))
+        if box[0] >= box[2] or box[1] >= box[3]:
+            print(f"{floor}: {name} stands outside the picture, so it is not measured")
+            continue
+        found[floor, name] = box
     return found
 
 
@@ -170,7 +184,7 @@ def read(name: str, folder: pathlib.Path) -> int:
     log = (folder / "looks.log").read_text(encoding="utf-8", errors="replace") if (folder / "looks.log").is_file() else ""
     where, whole = boxes(log), 0
     rows = ["| Floor | Look | Part of its place that changed | Darker by | Lighter by |", "|---|---|---|---|---|"]
-    for floor in FLOORS:
+    for floor in kind.floors:
         if not sheets(folder, floor, kind.moments):
             print(f"{floor}: pictures are missing")
             continue
@@ -186,16 +200,16 @@ def read(name: str, folder: pathlib.Path) -> int:
     rows += [""] + [f"- {one}" for one in re.findall(r"MODEL LOOKS COST: (.+)", log)]
     (folder / "figures.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
     print("\n".join(rows))
-    if whole == len(FLOORS):
+    if whole == len(FLOORS) and kind.floors == FLOORS:
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error"]
                        + [word for floor in FLOORS for word in ("-framerate", str(PICTURES_A_SECOND), "-i", str(folder / floor / "%04d.png"))]
-                       + ["-filter_complex", "".join(f"[{n}]scale=960:540[v{n}];" for n in range(4))
+                       + ["-filter_complex", "".join(f"[{n}]scale=-2:540[v{n}];" for n in range(4))
                           + "[v0][v1]hstack[a];[v2][v3]hstack[b];[a][b]vstack", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                           str(folder / "sheets" / "four_floors.mp4")], check=True)
     return whole
 
 
-def run(name: str, root: pathlib.Path, folder: pathlib.Path) -> int:
+def run(name: str, root: pathlib.Path, folder: pathlib.Path, switched: str = "") -> int:
     if not outside_the_repository(folder):
         print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
         return 2
@@ -203,10 +217,10 @@ def run(name: str, root: pathlib.Path, folder: pathlib.Path) -> int:
     if any(folder.iterdir()):
         print(f"{folder} is not empty; a run needs a folder of its own")
         return 2
-    log = play(name, root, folder)
+    log = play(name, root, folder, switched)
     for line in re.findall(rf"(?:Error: |Warning: )(.*(?:MODEL LOOKS|M_{name}|SM_{name}).*)", log):
         print(line)
-    return 0 if "MODEL LOOKS: done" in log and read(name, folder) == len(FLOORS) else 1
+    return 0 if "MODEL LOOKS: done" in log and read(name, folder) == len(KINDS[name].floors) else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -216,13 +230,14 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("name", choices=KINDS)
     one.add_argument("root", type=pathlib.Path)
     one.add_argument("folder", type=pathlib.Path)
+    one.add_argument("--switched", default="", help="console variables for this run only, as r.MotionBlurQuality=0,r.Other=1")
     again = what.add_parser("read")
     again.add_argument("name", choices=KINDS)
     again.add_argument("folder", type=pathlib.Path)
     asked = parser.parse_args(argv)
     if asked.what == "read":
-        return 0 if read(asked.name, asked.folder) == len(FLOORS) else 1
-    return run(asked.name, asked.root.resolve(), asked.folder.resolve())
+        return 0 if read(asked.name, asked.folder) == len(KINDS[asked.name].floors) else 1
+    return run(asked.name, asked.root.resolve(), asked.folder.resolve(), asked.switched)
 
 
 if __name__ == "__main__":

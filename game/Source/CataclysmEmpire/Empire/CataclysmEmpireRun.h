@@ -1692,6 +1692,19 @@ public:
 	int32 QuestObjectivesFor(ECataclysmType Cataclysm) const;
 
 	/**
+	 * How many Cursed Abominations the player has killed in this run: Death's cleared Quest dungeons, since each is a lair
+	 * and none is cleared while its Abomination lives. NO COUNT OF ITS OWN: it is `QuestObjectivesFor` Death, which is
+	 * saved. `OpenTheBossForPractice` raises that count too, so after a practice boss the lairs answer as if five were dead.
+	 */
+	int32 AbominationsKilled() const { return QuestObjectivesFor(ECataclysmType::Death); }
+
+	/**
+	 * What the health, damage and gear drops of the Cursed Abomination of the lair `DungeonId` are multiplied by NOW: a
+	 * lair that stands already grows with every kill. 1 for a dungeon that is no lair or is not there.
+	 */
+	float AbominationMultiplierFor(int32 DungeonId) const;
+
+	/**
 	 * How many quest objectives finish this Cataclysm in this run: its design count shrunk by the number of
 	 * Cataclysms the run faces. `UCataclysmRoster::QuestObjectivesNeededFor` with `ActiveCataclysms.Num()`.
 	 */

@@ -62,6 +62,8 @@ namespace CataclysmDeathLooksTest
 	}
 
 	/** Where a piece is told these, among the seven numbers of its material (`ACataclysmModelLook::NumbersEach`). */
+	constexpr int32 LengthAt = 3;
+	constexpr int32 SizeAt = 4;
 	constexpr int32 BendAt = 5;
 
 	/** A player who holds one weapon with its skills of Death, and only Death's signs are made: its effects are noted, because no test draws any. */
@@ -326,6 +328,20 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGrassTest, "Cataclysm.DeathLooks.
 	TestEqual(TEXT("the user's blow mows what stood there and grows no more"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 2);
 	CataclysmTestWorld::RunClock(World, 2.8f);
 	TestEqual(TEXT("and all of it goes"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
+	// AN AFTERIMAGE THAT REPEATS IT while the user swings.
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), ToCome);
+	FCataclysmVisualPlace Copied = ToCome;
+	Copied.bFromACopy = true;
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), Copied);
+	TestEqual(TEXT("AN AFTERIMAGE'S SWING grows none before the user"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 1);
+	Copied = FromATrap;
+	Copied.bFromADevice = false;
+	Copied.bFromACopy = true;
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Way, TEXT("Death"), Copied);
+	TestEqual(TEXT("and its blow leaves the user's standing"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 2);
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Way, TEXT("Death"), Place);
+	CataclysmTestWorld::RunClock(World, 2.8f);
+	TestEqual(TEXT("and none of it stays"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
 	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), ToCome);
 	CataclysmTestWorld::RunClock(World, 2.8f);
 	TestEqual(TEXT("GRASS THAT NO BLOW COMES FOR goes too"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
@@ -515,6 +531,100 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksRimeTest, "Cataclysm.DeathLooks.R
 	Enemy->GetAbilitySystemComponent()->RemoveLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
 	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::RimeGoesSeconds + 0.4f);
 	TestFalse(TEXT("AND GOES WHEN IT IS NOT"), HasRot(*Enemy));
+	return true;
+}
+
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGraveLengthTest, "Cataclysm.DeathLooks.AServantsGraveIsAsLongAsItsBodyAndNotAsItsCapsule")
+{
+	using namespace CataclysmDeathLooksTest;
+	struct FServant
+	{
+		const TCHAR* Type;
+		float TallCm;
+	};
+	for (const FServant& One : {FServant{TEXT("Husk"), 165.0f}, FServant{TEXT("BarrowGuard"), 205.0f}, FServant{TEXT("BoneReaper"), 290.0f}})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+		ACataclysmMinion* Servant = User ? ACataclysmMinion::Spawn(User, FVector(400.0, 0.0, 0.0), /*Lifetime=*/60.0f, /*bBurns=*/false, One.Type) : nullptr;
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: a %s"), One.Type), Servant))
+		{
+			return false;
+		}
+		TestTrue(TEXT("set-up: its capsule is lower than its body"), Servant->GetSimpleCollisionHalfHeight() * 2.0f < One.TallCm);
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = Servant->GetActorLocation();
+		Place.Body = Servant;
+		FCataclysmDeathLooks::Look.Play(*User, TEXT("Death_Greataxe_Special"), EMoment::Rises, TEXT("Death"), Place);
+		const TArray<const UInstancedStaticMeshComponent*> Graves = Drawn(*World, ECataclysmDeathSign::Earth);
+		if (!TestEqual(TEXT("one grave"), Graves.Num(), 1))
+		{
+			return false;
+		}
+		TestTrue(*FString::Printf(TEXT("**a %s FITS INTO IT**, and it is no longer than a quarter more"), One.Type),
+				 Graves[0]->PerInstanceSMCustomData[LengthAt] >= One.TallCm && Graves[0]->PerInstanceSMCustomData[LengthAt] <= One.TallCm * 1.25f);
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksRimTest, "Cataclysm.DeathLooks.BrokenEarthLiesAlongTheEdgeOfOpenGravesPitAtAnySize")
+{
+	using namespace CataclysmDeathLooksTest;
+	for (const float RadiusCm : {250.0f, 500.0f, 1000.0f})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+		if (!TestNotNull(TEXT("set-up: a player"), User))
+		{
+			return false;
+		}
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = FVector(600.0, 0.0, 0.0);
+		Place.RadiusCm = RadiusCm;
+		FCataclysmDeathLooks::Look.Play(*User, TEXT("Death_Greataxe_Movement"), EMoment::Ground, TEXT("Death"), Place);
+		const TArray<const UInstancedStaticMeshComponent*> Rims = Drawn(*World, ECataclysmDeathSign::Earth);
+		if (!TestEqual(TEXT("one rim"), Rims.Num(), 1))
+		{
+			return false;
+		}
+		TestEqual(TEXT("**AS WIDE AS THE PIT**"), Rims[0]->PerInstanceSMCustomData[LengthAt], RadiusCm * 2.0f, 0.1f);
+		TestEqual(TEXT("and round"), Rims[0]->PerInstanceSMCustomData[SizeAt], RadiusCm * 2.0f, 0.1f);
+		TestTrue(TEXT("with nothing in its middle, or no pit is seen"), Rims[0]->PerInstanceSMCustomData[BendAt] > 4.5f);
+		CataclysmTestWorld::RunClock(World, 3.0f);
+		TestEqual(TEXT("and it goes with the pit"), Drawn(*World, ECataclysmDeathSign::Earth).Num(), 0);
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGuardsRimeTest, "Cataclysm.DeathLooks.RimeLiesOnWhomABarrowGuardStrikesAndOnWhomItRunsThrough")
+{
+	using namespace CataclysmDeathLooksTest;
+	for (const EMoment Moment : {EMoment::Hit, EMoment::Crossed})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+		ACataclysmImpCharacter* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(300.0, 0.0, 96.0), FRotator::ZeroRotator);
+		if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: an enemy"), Enemy)
+			|| !TestNotNull(TEXT("set-up: with a model"), Enemy->GetMesh()->GetSkeletalMeshAsset()))
+		{
+			return false;
+		}
+		FCataclysmVisualPlace Place;
+		Place.At = Enemy->GetActorLocation();
+		Place.Toward = Place.At + FVector(100.0, 0.0, 0.0);
+		Place.Body = Enemy;
+		FCataclysmDeathLooks::Look.Play(*User, TEXT("Death_Greatsword_Ultimate"), Moment, TEXT("Death"), Place);
+		// THE SLOW IS LAID JUST AFTER ITS BLOW IS DRAWN (`ACataclysmMinion`).
+		Enemy->GetAbilitySystemComponent()->AddLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestTrue(TEXT("**RIME LIES ON IT WHILE IT IS SLOWED**"), HasRot(*Enemy));
+		Enemy->GetAbilitySystemComponent()->RemoveLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
+		CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::RimeGoesSeconds + 0.4f);
+		TestFalse(TEXT("and no longer"), HasRot(*Enemy));
+	}
 	return true;
 }
 

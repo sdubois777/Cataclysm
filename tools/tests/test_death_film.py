@@ -40,14 +40,16 @@ def test_what_the_player_wears_in_a_scene_is_a_row():
     with (ROOT / "game" / "Data" / "EnchantmentsPositive.csv").open(encoding="utf-8-sig") as rows:
         there = {next(iter(row.values())) for row in csv.DictReader(rows)}
     worn = re.findall(r'TEXT\("(Positive_\w+)"\)', SCENES)
-    assert len(worn) == 22
+    assert len(worn) == 45
     assert set(worn) <= there
 
 
-def test_the_film_shows_every_skill_of_both_weapons_and_the_aura():
-    film = json.loads((ROOT / "tools" / "skill_films" / "death_dagger_and_greataxe.json").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("weapons, more", [(("Dagger", "Greataxe"), ("Death_All_Aura",)), (("Greatsword", "Wand"), ()), (("Staff", "Sword"), ())])
+def test_the_film_shows_every_skill_of_both_weapons_and_the_aura(weapons, more):
+    file = "death_" + "_and_".join(weapons).lower() + ".json"
+    film = json.loads((ROOT / "tools" / "skill_films" / file).read_text(encoding="utf-8"))
     with (ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8-sig") as rows:
         named = {row["SkillName"] for row in csv.DictReader(rows)
-                 if next(iter(row.values())).startswith(("Death_Dagger_", "Death_Greataxe_", "Death_All_Aura"))}
+                 if next(iter(row.values())).startswith((*(f"Death_{one}_" for one in weapons), *more))}
     said = {part["says"].removesuffix(", near") for part in film["parts"]}
-    assert said == named | {"Dagger: basic attack", "Greataxe: basic attack"}
+    assert said == named | {f"{one}: basic attack" for one in weapons}

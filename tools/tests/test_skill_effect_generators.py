@@ -18,7 +18,9 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 #: ONE TEXT FOR EACH DAMAGE TYPE'S FILE: two of them may give the same name to different effects.
-TABLES = [path.read_text(encoding="utf-8") for path in
+#: What Death's three files share, among it paths and sizes of effects. Read with each of them.
+SHARED = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathLookParts.h").read_text(encoding="utf-8")
+TABLES = [(SHARED if "Death" in path.name else "") + path.read_text(encoding="utf-8") for path in
           sorted((ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem").glob("CataclysmSkillVisuals*.cpp"))]
 PLAYED = "".join(TABLES)
 
@@ -40,8 +42,13 @@ with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "gene
     VOID = tables("generate_void_effects")
     DEATH = tables("generate_death_effects")
     WAR = tables("generate_war_effects")
+    with mock.patch.dict(sys.modules, {"generate_war_effects": WAR}):
+        WAR_HEAVY = tables("generate_war_heavy")
+        with mock.patch.dict(sys.modules, {"generate_war_heavy": WAR_HEAVY}):
+            WAR_CLOSE = tables("generate_war_close")
+            WAR_CUNNING = tables("generate_war_cunning")
 #: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
-SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS}
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS}
 #: Every system that skills play.
 PLAYABLE = {**SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
@@ -94,7 +101,7 @@ def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, DEATH)), "two scripts would build the same file"
+    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, DEATH)), "two scripts would build the same file"
     lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
@@ -103,7 +110,7 @@ def test_what_ends_by_itself_and_what_lasts():
                                                          "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
                                                          "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
-                     "NS_War_Device_Holds"}
+                     "NS_War_Device_Holds", "NS_War_Grinds", "NS_War_Crumbles", "NS_War_Saw", "NS_War_Furrow", "NS_War_Slides", "NS_War_Taut"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -144,6 +151,12 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_War_Cut", "NS_War_Nick"), ("NS_War_Thrust", "NS_War_Torn", "NS_War_Drops"), ("NS_War_Flies", "NS_War_Nick", "NS_War_Drags"),
             # Its Shield ploughs until the heap bursts, and the aura begins with a stamp and goes on as a beat.
             ("NS_War_Ploughs", "NS_War_Heaped"), ("NS_War_Jump", "NS_War_Beat"),
+            # Its Warhammer: grit trembles or jumps until the floor slams up, and the boulder crumbles until it bursts. Its Greataxe saws until it turns.
+            ("NS_War_Grinds", "NS_War_World"), ("NS_War_Crumbles", "NS_War_Boulder"), ("NS_War_Saw", "NS_War_Heaped"),
+            # Its Axe is quiet in the air: the spark and the drops are the enemy's.
+            ("NS_War_Chop", "NS_War_Nick"),
+            # Its Dagger: prints and smoke carry no spark, for nobody is struck there. Its Whip: a tie begins as the lash that is thrown strikes.
+            ("NS_War_Prints", "NS_War_Round"), ("NS_War_Clay", "NS_War_Nick"), ("NS_War_Taut", "NS_War_Leather"),
             # The edge of a gadget's aura lies there quietly; what flashes is the buff that arrives in it.
             ("NS_War_Device_Holds", "NS_War_Device_Given"),
             # A blow blocked by Fortress stops dead and is thrown back.
@@ -192,7 +205,7 @@ class Place(tuple):
 def lowest(spec: dict, scale: float, floor: float) -> float:
     """How far above the floor a particle begins at the least."""
     said = EFFECTS.place_of(spec)
-    for name, number in ((EFFECTS.NUMBER, "7.0"), (EFFECTS.S, str(scale)), ("User.Floor", str(floor))):
+    for name, number in ((EFFECTS.NUMBER, "7.0"), (EFFECTS.S, str(scale)), ("User.Floor", str(floor)), ("User.Strength", "1.0")):
         said = said.replace(name, number)
     heights = []
     for most in (False, True):
@@ -219,7 +232,7 @@ def drawn_by_radius_in(played: str):
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=", 1) for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
-        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 
@@ -280,9 +293,13 @@ def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_le
 
     monkeypatch.setattr(EFFECTS, "SYSTEMS", systems)
     monkeypatch.setattr(EFFECTS, "System", Made)
+    # THE MARKS OF WHAT IS MADE HERE stay out of the repository.
+    marks, real = tmp_path / "made.json", EFFECTS.effect_settings
+    monkeypatch.setattr(EFFECTS, "effect_settings", types.SimpleNamespace(
+        mark=real.mark, is_older=lambda name, emitters: real.is_older(name, emitters, marks), record=lambda made: real.record(made, marks)))
     monkeypatch.setattr(EFFECTS, "tool", lambda *_, **__: None)
     monkeypatch.setattr(EFFECTS, "unreal", types.SimpleNamespace(
-        log=said.append, SystemLibrary=types.SimpleNamespace(execute_console_command=lambda _, said: swept.append(said)),
+        log=said.append, log_error=said.append, SystemLibrary=types.SimpleNamespace(execute_console_command=lambda _, said: swept.append(said)),
         EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda path: path.rsplit("/", 1)[1] in there)))
     counts, more = [], []
     for _ in range(4):
@@ -293,6 +310,15 @@ def test_one_editor_makes_four_effects_or_one_large_one_and_says_how_many_are_le
         more.append([line.removeprefix(EFFECTS.GOES_ON) for line in said if line.startswith(EFFECTS.GOES_ON)])
     assert counts == [4, 4, 1, 1] and more == [["6"], ["2"], ["1"], []]
     assert swept == ["obj gc"] * 10
+    assert set(real.recorded(marks)) == {f"NS_{number}" for number in range(10)}
+
+    # A FILE THAT WAS MADE FROM OTHER SETTINGS is not taken for current: nothing is made, and it is named.
+    systems["NS_3"] = {"Another": None}
+    if claims:
+        (tmp_path / "NS_3").unlink()
+    with pytest.raises(SystemExit):
+        EFFECTS.build()
+    assert "NS_3." in said[-1] and len(there) == 12
 
 
 def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():
