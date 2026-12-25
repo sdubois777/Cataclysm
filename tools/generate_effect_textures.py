@@ -3,7 +3,7 @@
     python tools/generate_effect_textures.py            # write them
     python tools/generate_effect_textures.py --check    # compare the files with what this makes
 
-FOURTEEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
+FIFTEEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
 slide over each other and are multiplied never seem to repeat, and a soft shape decides where they show.
 
     T_FX_Noise      clouds, repeats at its edges. Mostly middle greys: black in a noise makes holes that visibly slide.
@@ -19,7 +19,8 @@ slide over each other and are multiplied never seem to repeat, and a soft shape 
     T_FX_Chain      a link seen from the front between two seen from the side: laid end to end they are a chain.
     T_FX_Sign       one burning letter, which brands an enemy. OF NO ALPHABET: our own strokes, and no known symbol.
     T_FX_SignRing   twelve such letters round a circle, which closes on a hexed enemy.
-    T_FX_BurntRing  a strip of burnt ground in a ring, uneven and with gaps: dark at a fifth, and bright only where a crack glows in it.
+    T_FX_BurntRing  a strip of burnt ground in a ring, in pieces that thin out: how much of the floor it hides, all of it only along a crack.
+    T_FX_BurntGlow  the light in the cracks of one place of that strip.
 
 EVERYTHING IS CALCULATED HERE from a fixed seed; nothing is copied or taken from an art pack. Only Pillow and the
 standard library are used, because those are what `tools/requirements.txt` has.
@@ -33,6 +34,10 @@ import random
 import sys
 
 from PIL import Image
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import burnt_places  # noqa: E402 -- it lies beside this script
 
 FOLDER = pathlib.Path(__file__).resolve().parents[1] / "game" / "SourceArt" / "Effects"
 SIZE = 256
@@ -238,21 +243,37 @@ def sign_ring(x: float, y: float) -> float:
     return strokes(SIGNS[which], -side / 0.165, (out - 0.76) / 0.165)
 
 
-#: THE STRIP OF BURNT GROUND at the edge of Conflagration, for a sprite of 1000 cm: its middle line lies 390 cm out, so that it ends where the aura does.
+#: THE STRIP OF BURNT GROUND at the edge of Conflagration, for a sprite of 1000 cm. Nothing of it but a little soot lies further out than the aura reaches.
 BURNT_SIZE = 2048
 BURNT_CM = 500.0
-BURNT_OUT_CM = 390.0
-#: What is burnt is this bright, and a crack 1. `MI_FX_BurntGround` hides the floor from there on, and `MI_FX_BurntGlow` shows the cracks alone.
-BURNT = 0.2
+BURNT_REACH_CM = 399.0
+#: How much of the floor is hidden: in the middle of the strip, at its rim, and 1 along a crack. The stones and their joints show through the rest, and a screen
+#: shows a tenth of the light as about a third of the brightness.
+BURNT_MIDDLE, BURNT_RIM = 0.92, 0.62
+#: How far soot lies beside the strip, inward and outward.
+SOOT_IN_CM, SOOT_OUT_CM = 30.0, 22.0
+#: WHERE IT IS BROKEN: after which of the sixteen places of `burnt_places`, how far from the middle between the two, and how wide, in cm. So a piece holds
+#: one place or two, and is about 60 cm to 3 m long.
+BURNT_GAPS = ((1, 6.0, 8.0), (2, -14.0, 26.0), (4, 10.0, 4.0), (5, -8.0, 34.0), (7, 0.0, 10.0), (8, 12.0, 20.0), (10, -10.0, 6.0), (11, 5.0, 30.0),
+              (13, -6.0, 12.0), (14, 8.0, 4.0), (15, 0.0, 22.0))
+#: The glow's picture is a square of so many cm round one place: across it runs along the strip, and its upper side is the outer one.
+GLOW_CM = 120.0
 
 
-def burnt_ring() -> list[float]:
-    """Uneven: 25 to 35 cm wide, its middle line and both edges wander, and it is broken in several places. The cracks are thin and few."""
-    wide, torn, fine, lit = clouds(97, 6, 6, 2), clouds(101, 8, 8, 5), clouds(103, 16, 16, 4), clouds(109, 6, 6, 2)
-    dark = random.Random(113)
-    #: Where it is broken: a direction and half a width, in degrees. No two alike, and not opposite each other.
-    gaps = [(index * 360.0 / 9 + dark.uniform(-13.0, 13.0), dark.uniform(0.0, 1.4)) for index in range(9)]
+class Burnt:
+    """The noises, the cracks and the pieces, shared by the strip and by the light in its cracks."""
+    PIECE_CM = 13.0
 
+    def __init__(self) -> None:
+        self.wide, self.torn, self.fine = clouds(97, 6, 6, 2), clouds(101, 8, 8, 5), clouds(103, 16, 16, 4)
+        self.points: dict[tuple[int, int], tuple[float, float]] = {}
+        self.gaps = []
+        for after, aside, wide in BURNT_GAPS:
+            here, there = burnt_places.direction(after), burnt_places.direction(after + 1) + (math.tau if after == burnt_places.PLACES - 1 else 0.0)
+            self.gaps.append((((here + there) / 2 + aside / 380.0) % math.tau, wide / 2.0))
+        self.places = [burnt_places.direction(place) % math.tau for place in range(burnt_places.PLACES)]
+
+    @staticmethod
     def read(noise: list[float], x_cm: float, y_cm: float, repeats_cm: float) -> float:
         """The noise as it repeats every so many cm, read between its points."""
         across, down = (x_cm / repeats_cm) % 1.0 * SIZE, (y_cm / repeats_cm) % 1.0 * SIZE
@@ -262,45 +283,83 @@ def burnt_ring() -> list[float]:
         under = noise[lower * SIZE + left] * (1.0 - s) + noise[lower * SIZE + right] * s
         return upper * (1.0 - t) + under * t
 
-    #: The crust breaks into pieces of about this many cm, each round a point of its own.
-    piece_cm = 13.0
-    points: dict[tuple[int, int], tuple[float, float]] = {}
-
-    def point(column: int, row: int) -> tuple[float, float]:
-        if (column, row) not in points:
+    def point(self, column: int, row: int) -> tuple[float, float]:
+        if (column, row) not in self.points:
             own = random.Random(column * 7919 + row * 104729)
-            points[column, row] = (column + 0.1 + 0.8 * own.random()) * piece_cm, (row + 0.1 + 0.8 * own.random()) * piece_cm
-        return points[column, row]
+            self.points[column, row] = (column + 0.1 + 0.8 * own.random()) * self.PIECE_CM, (row + 0.1 + 0.8 * own.random()) * self.PIECE_CM
+        return self.points[column, row]
 
-    def beside_a_crack(x_cm: float, y_cm: float) -> float:
-        """How many cm the nearest edge between two pieces is away, about."""
-        column, row = math.floor(x_cm / piece_cm), math.floor(y_cm / piece_cm)
-        nearest = sorted(math.hypot(px - x_cm, py - y_cm) for px, py in (point(column + i, row + j) for i in (-1, 0, 1) for j in (-1, 0, 1)))
+    def beside_a_crack(self, along: float, outward: float) -> float:
+        """How many cm the nearest crack is away, about, from a point so many cm along the strip and outward from a place's middle."""
+        x = along + 7.0 * (self.read(self.fine, along, outward, 150.0) - 0.55)
+        y = outward + 7.0 * (self.read(self.fine, outward, along, 150.0) - 0.55)
+        column, row = math.floor(x / self.PIECE_CM), math.floor(y / self.PIECE_CM)
+        nearest = sorted(math.hypot(px - x, py - y) for px, py in (self.point(column + i, row + j) for i in (-1, 0, 1) for j in (-1, 0, 1)))
         return (nearest[1] - nearest[0]) * 0.5
 
+    def from_a_place(self, turned: float) -> float:
+        """How many cm along the strip a direction lies from the nearest place."""
+        return min(((turned - place + math.pi) % math.tau - math.pi for place in self.places), key=abs) * burnt_places.OUT_CM
+
+    def to_an_end(self, turned: float) -> float:
+        """How many cm of the piece are left to its nearer end; below nought in a gap."""
+        return min(abs((turned - middle + math.pi) % math.tau - math.pi) * 380.0 - half for middle, half in self.gaps)
+
+
+def burnt_ring() -> list[float]:
+    """HOW MUCH OF THE FLOOR IS HIDDEN. Pieces of unequal length, 10 to 45 cm wide, that thin out toward both ends and break up into single spots."""
+    burnt = Burnt()
+
     def at(x: float, y: float) -> float:
-        x_cm, y_cm = x * BURNT_CM, y * BURNT_CM
-        out = math.hypot(x_cm, y_cm)
-        if abs(out - BURNT_OUT_CM) > 40.0:
+        # THE PICTURE'S UPPER SIDE LIES TOWARD THE WORLD'S X and its right one toward Y (checked against a film, 2026-12-25).
+        ahead, right = y * BURNT_CM, x * BURNT_CM
+        out = math.hypot(ahead, right)
+        if not 318.0 < out < 424.0:
             return 0.0
-        half = 14.5 + 6.0 * (read(wide, x_cm, y_cm, 420.0) - 0.15) / 0.85
-        ragged = 13.0 * (read(torn, x_cm, y_cm, 190.0) - 0.55) + 13.0 * (read(fine, y_cm, x_cm, 140.0) - 0.55)
-        aside = abs(out - BURNT_OUT_CM - 9.0 * (read(wide, y_cm, x_cm, 610.0) - 0.55)) + ragged
-        turned = math.degrees(math.atan2(y_cm, x_cm))
-        for middle, half_wide in gaps:
-            # THE STRIP RUNS OUT TOWARD A GAP and is not cut off there.
-            along = abs((turned - middle + 180.0) % 360.0 - 180.0) + 2.0 * (read(torn, y_cm, x_cm, 90.0) - 0.55)
-            aside += 22.0 * max(0.0, 1.0 - max(0.0, along - half_wide) / 3.0)
-        inside = min(1.0, max(0.0, (half - aside) / 7.0))
+        turned = math.atan2(right, ahead) % math.tau
+        along = burnt.from_a_place(turned)
+        left = burnt.to_an_end(turned)
+        half = 14.5 + 4.5 * math.sin(9.0 * turned + 0.7) + 3.0 * math.sin(23.0 * turned) + 6.0 * math.exp(-(along / 34.0) ** 2)
+        half = min(22.5, max(7.0, half))
+        middle = min(burnt_places.middle_line(turned, along), BURNT_REACH_CM - half)
+        whole = smooth(min(1.0, max(0.0, left / 42.0)))
+        rough, small = burnt.read(burnt.torn, ahead, right, 190.0) - 0.55, burnt.read(burnt.fine, right, ahead, 140.0) - 0.55
+        # TOWARD AN END IT GETS THIN, and the noise gets stronger than what is left of it: single spots.
+        inside = half * whole - 2.0 * (1.0 - whole) - abs(out - middle) + (9.0 + 8.0 * (1.0 - whole)) * rough + (8.0 + 22.0 * (1.0 - whole)) * small
+        if left < -14.0:
+            inside = min(inside, -1.0)
+        inside = min(inside, (BURNT_REACH_CM - out) * 1.5)
+        uneven = 0.85 + 0.5 * (burnt.read(burnt.fine, ahead, right, 120.0) - 0.4)
+        soot = 0.0
+        far = SOOT_OUT_CM if out > middle else SOOT_IN_CM
+        if inside < 3.0:
+            # SOOT LIES IN THE GAPS TOO, so that the circle is read as one while the burnt pieces are far from each other.
+            beside = max(0.0, abs(out - middle) - half * (0.35 + 0.65 * whole)) / far
+            soot = 0.58 * max(0.0, 1.0 - beside) ** 2 * uneven * (0.6 + 0.4 * whole)
         if inside <= 0.0:
-            return 0.0
-        # ONLY SOME STRETCHES OF THE CRACKS STILL GLOW, and none at the very edge.
-        lit_here = min(1.0, max(0.0, (read(lit, x_cm, y_cm, 270.0) - 0.42) / 0.20)) * min(1.0, max(0.0, (half - aside - 4.0) / 4.0))
-        bent = 7.0 * (read(fine, x_cm, y_cm, 150.0) - 0.55), 7.0 * (read(fine, y_cm, x_cm, 150.0) - 0.55)
-        glows = lit_here * max(0.0, 1.0 - beside_a_crack(x_cm + bent[0], y_cm + bent[1]) / (0.5 + 1.2 * read(torn, y_cm, x_cm, 210.0))) if lit_here > 0.0 else 0.0
-        crust = BURNT * (0.9 + 0.35 * (read(fine, x_cm, y_cm, 120.0) - 0.55))
-        return max(inside * crust, glows)
+            return soot
+        hidden = min(1.0, (BURNT_RIM + (BURNT_MIDDLE - BURNT_RIM) * smooth(min(1.0, inside / 13.0))) * uneven)
+        crack = min(1.0, max(0.0, (inside - 2.0) / 4.0))
+        if crack > 0.0:
+            crack *= min(1.0, max(0.0, 1.9 - burnt.beside_a_crack(along, out - burnt_places.OUT_CM) / 0.75))
+        return max(soot, min(1.0, inside / 2.0) * (hidden + (1.0 - hidden) * crack))
     return drawn(at, BURNT_SIZE)
+
+
+def burnt_glow() -> list[float]:
+    """THE LIGHT IN THE CRACKS OF ONE PLACE, brightest at its middle, so that a dying one shrinks toward it. The same cracks as the strip has there."""
+    burnt = Burnt()
+
+    def at(x: float, y: float) -> float:
+        along, outward = x * GLOW_CM / 2.0, y * GLOW_CM / 2.0
+        near = max(0.0, 1.0 - math.hypot(along / 50.0, outward / 21.0) ** 2)
+        if near <= 0.0:
+            return 0.0
+        beside = burnt.beside_a_crack(along, outward)
+        # NOT EVERY CRACK IS HOT: the noise leaves some of them dark, and a hot one lights the stone beside it a little.
+        hot = min(1.0, max(0.0, (burnt.read(burnt.torn, outward, along, 110.0) - 0.36) / 0.34))
+        return near ** 0.7 * hot * max(max(0.0, 1.0 - beside / 1.6), 0.13 * max(0.0, 1.0 - beside / 6.0))
+    return drawn(at)
 
 
 PICTURES = {
@@ -318,6 +377,7 @@ PICTURES = {
     "T_FX_Sign": lambda: drawn(sign),
     "T_FX_SignRing": lambda: drawn(sign_ring, 512),
     "T_FX_BurntRing": burnt_ring,
+    "T_FX_BurntGlow": burnt_glow,
 }
 
 

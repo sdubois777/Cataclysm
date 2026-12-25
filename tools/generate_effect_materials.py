@@ -9,7 +9,7 @@ This runs inside the editor's interpreter, not the system Python. See `tools/run
 and leaves the rest as it is (2026-12-23, when two pictures were added): to build one again, remove its file from
 `game/Content/Effects/Materials/` (`M_FX_*`, `MI_FX_*`) or `game/Content/Effects/Textures/` (`T_FX_*`) first.
 
-FOURTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+FIFTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -43,7 +43,8 @@ MATERIALS = "/Game/Effects/Materials"
 #: Each picture, and whether it repeats at its edges.
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
             "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
-            "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False, "T_FX_BurntRing": False}
+            "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False, "T_FX_BurntRing": False,
+            "T_FX_BurntGlow": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -98,12 +99,16 @@ INSTANCES = {
     "MI_FX_SignRing": ("T_FX_SignRing", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 0.8, "NoiseAmount": 0.35, "Wobble": 0.005,
                                                        "Softness": 0.2, "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55,
                                                        "FadeNear": 0.5}),
-    # CONFLAGRATION'S, 2026-12-24: one picture worn twice. What is burnt is black and hides the floor, and the other shows the cracks alone: `Falloff`
-    # leaves nothing of the crust, which is a fifth as bright. NO WOBBLE, because ground stands still; the noise lets the cracks glow and dim slowly.
-    "MI_FX_BurntGround": ("T_FX_BurntRing", "T_FX_Noise", {"NoiseAmount": 0.0, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.25, "Heat": 1.0,
-                                                           "Cover": 0.94, "Ramp": 1.0, "MainAt": 2.0, "FadeNear": 0.5}),
-    "MI_FX_BurntGlow": ("T_FX_BurntRing", "T_FX_Noise", {"NoiseScale": 5.0, "NoiseSpeed": 0.1, "NoiseAmount": 0.75, "Wobble": 0.0, "Softness": 1.0,
-                                                         "Heat": 2.0, "Cover": 0.5, "Falloff": 3.0, "FadeNear": 0.5}),
+    # CONFLAGRATION'S, 2026-12-25. What is burnt hides as much of the floor as its picture is bright, and the stones show through the rest. NO WOBBLE, because
+    # ground stands still. `Softness` is the one two layers fade over each other with (`HOLDS_EVEN` in `tools/generate_skill_effects.py`).
+    "MI_FX_BurntGround": ("T_FX_BurntRing", "T_FX_Noise", {"NoiseAmount": 0.0, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 2.2, "Heat": 0.0,
+                                                           "Cover": 1.0, "FadeNear": 0.5}),
+    # The light in the cracks of one place. The noise lets it glow and dim, and what dies shrinks toward the middle.
+    "MI_FX_BurntGlow": ("T_FX_BurntGlow", "T_FX_Noise", {"NoiseScale": 0.8, "NoiseSpeed": 0.15, "NoiseAmount": 0.5, "Wobble": 0.0, "Softness": 1.0,
+                                                         "Heat": 3.0, "Cover": 0.5, "FadeNear": 0.5}),
+    # A LOW, DARK FLAME: its own colour only low in its core, and dark red-brown above.
+    "MI_FX_FlameLow": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
+                                                    "Heat": 2.0, "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.7, "Chars": 1.0}),
 }
 
 LIBRARY = unreal.MaterialEditingLibrary

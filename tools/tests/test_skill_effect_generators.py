@@ -212,7 +212,7 @@ def lowest(spec: dict, scale: float, floor: float) -> float:
     heights = []
     for most in (False, True):
         names = {"float3": lambda *of: Place(map(float, of)), "rand": lambda of, most=most: of if most else 0.0, "cos": math.cos, "sin": math.sin,
-                 "frac": lambda of: of % 1.0, "pow": pow, "sqrt": math.sqrt}
+                 "frac": lambda of: of % 1.0, "fmod": math.fmod, "floor": math.floor, "pow": pow, "sqrt": math.sqrt}
         heights.append(eval(said, {"__builtins__": {}}, names)[2] + floor)
     return min(heights)
 
@@ -277,29 +277,75 @@ def test_what_lies_on_the_floor_round_a_body_is_marked_so_that_it_does_not_turn_
     assert {("Demonic_All_Aura", "While"), ("Demonic_All_Aura", "Cursed"), ("Demonic_Greataxe_Support", "HeldOn"), ("War_All_Aura", "While")} <= set(marked)
 
 
-def test_conflagration_is_burnt_ground_with_a_few_flames_and_no_band_of_fire():
-    """The coordinator's order of 2026-12-24: 10 to 14 small flames at any moment, at least a metre apart, and no light."""
-    ring = EFFECTS.HELL_RING
+def worked_out(expression: str, number: int, rand=lambda most: most / 2.0):
+    """What an expression of a particle's number gives, for the few functions the burnt ring uses. A place on the floor is one complex number."""
+    names = {"cos": math.cos, "sin": math.sin, "fmod": math.fmod, "floor": math.floor, "rand": rand, "float3": lambda x, y, z: complex(x, y)}
+    return eval(expression.replace("(float)Particles.UniqueID", f"{number}.0"), {"__builtins__": {}}, names)  # noqa: S307 -- our own expressions
+
+
+def stands(spec: dict, number: int) -> complex:
+    return worked_out(spec["at"].split(" + float3(0.0, 0.0,")[0], number)
+
+
+def the_glows(ring: dict) -> list[tuple]:
+    """Each glow as the time it begins, the shortest time it lasts and its place. Particle 0 of a rate of 2 a second is made after half a second."""
+    first, later = ring["FirstGlow"], ring["Glow"]
+    glows = [(0.0, first["life"][0] - number / later["rate"], stands(first, number)) for number in range(first["burst"])]
+    return glows + [((number + 1) / later["rate"], (number + 1) / later["rate"] + later["life"][0], stands(later, number)) for number in range(60)]
+
+
+RINGS = (("HELL_RING", ("Flames", "Smoke"), (4, 5)), ("PYRE", ("RimFlames", "RimSmoke"), (6, 8)))
+
+
+@pytest.mark.parametrize(("ring", "over", "places"), RINGS)
+def test_a_burnt_ring_glows_in_a_few_places_and_every_flame_stands_on_one(ring, over, places):
+    """The coordinator's order of 2026-12-25: four or five stretches glow at a time (six to eight on Living Pyre), and flames and smoke stand there."""
+    ring = getattr(EFFECTS, ring)
+    glows = the_glows(ring)
+    assert all(abs(at) == pytest.approx(379.0) for _, _, at in glows)
+    for moment in (0.3, 1.0, 2.0, 5.0, 11.3, 20.0, 29.0):
+        burning = [at for begins, ends, at in glows if begins <= moment < ends]
+        assert places[0] - 1 <= len(burning) <= places[1], moment
+        assert min(abs(one - other) for index, one in enumerate(burning) for other in burning[:index]) > 60.0, "two glow side by side"
+    for name in over:
+        spec = ring[name]
+        for number in range(int(spec["rate"] * 30)):
+            made, at = (number + 1.01) / spec["rate"], stands(spec, number)
+            assert min(abs(at - there) for begins, ends, there in glows if begins <= made < ends) <= 30.0, (name, number)
+
+
+@pytest.mark.parametrize(("ring", "over", "places"), RINGS)
+def test_no_flame_of_a_burnt_ring_stands_alone(ring, over, places):
+    """Two to four at each place at a time, side by side and not over one another."""
+    ring = getattr(EFFECTS, ring)
+    flames, burning = ring[over[0]], ring["FirstGlow"]["burst"]
+    together = [life * flames["rate"] / burning for life in flames["life"]]
+    assert 2.0 <= together[0] and together[1] <= 4.0
+    spots = [stands(flames, number) for number in (0, burning, 2 * burning)]
+    assert all(abs(one - other) > 15.0 for index, one in enumerate(spots) for other in spots[:index])
+    assert flames["tall"][1] > 2.0 * flames["tall"][0], "of unequal height"
+
+
+def test_living_pyres_ring_is_the_same_burnt_strip_and_the_stronger_one():
+    pyre, ring = EFFECTS.PYRE, EFFECTS.HELL_RING
+    assert all(pyre[name] == ring[name] for name in ("First", "Burnt"))
+    assert pyre["RimFlames"]["tall"][1] > 1.7 * ring["Flames"]["tall"][1]
     assert not any("light" in spec for spec in ring.values())
-    flames = ring["Flames"]
-    assert [name for name, spec in ring.items() if "rate" in spec and "Flame" in spec["material"]] == ["Flames"]
-    assert 10 <= flames["rate"] * sum(flames["life"]) / 2 <= 14
-    together = math.ceil(flames["rate"] * flames["life"][1])
-    turned = sorted(index * 2.39996 % math.tau for index in range(together))
-    nearest = min(b - a for a, b in zip(turned, [*turned[1:], turned[0] + math.tau], strict=True))
-    assert 390.0 * nearest >= 100.0, "two that burn at once stand less than a metre apart"
 
 
-def test_living_pyres_ring_is_the_same_burnt_strip_with_three_times_the_flames_and_no_closed_band():
-    """The coordinator's order of 2026-12-24: it stays the strong one, and its flames stand at least half a metre apart."""
-    assert all(EFFECTS.PYRE[name] == EFFECTS.HELL_RING[name] for name in ("First", "Burnt", "Cracks"))
-    flames, few = EFFECTS.PYRE["RimFlames"], EFFECTS.HELL_RING["Flames"]
-    assert flames["at"].startswith(EFFECTS.AT_THE_RIM)
-    assert [name for name, spec in EFFECTS.PYRE.items() if "390.0" in spec["at"]] == ["RimFlames", "RimTips"], "and nothing else stands on the ring"
-    assert flames["rate"] * sum(flames["life"]) == pytest.approx(3 * few["rate"] * sum(few["life"]), rel=0.15)
-    together = math.ceil(flames["rate"] * flames["life"][1])
-    turned = sorted(index * 2.39996 % math.tau for index in range(together))
-    assert 390.0 * min(b - a for a, b in zip(turned, [*turned[1:], turned[0] + math.tau], strict=True)) >= 50.0
+def test_two_layers_of_burnt_ground_are_as_dark_together_as_one():
+    """What lies on the floor is half seen through, so without its curve the ring would get darker and lighter 86 times a minute."""
+    burnt = EFFECTS.HELL_RING["Burnt"]
+    softness = MATERIALS.INSTANCES["MI_FX_BurntGround"][2]["Softness"]
+    assert burnt["life"][0] == burnt["life"][1] == pytest.approx(2.0 / burnt["rate"]), "exactly two at any moment"
+
+    def hides(age: float, picture: float) -> float:
+        alpha = eval(burnt["alpha"].format(age=f"({age})"), {"__builtins__": {}}, {"sin": math.sin, "pow": pow})  # noqa: S307 -- our own expression
+        return picture * min(1.0, max(0.0, (picture + softness - (1.0 - alpha) * (1.0 + softness)) / softness))
+
+    for picture in (0.2, 0.42, 0.62, 0.92):
+        seen = [((1.0 - hides(step / 100.0, picture)) * (1.0 - hides(step / 100.0 + 0.5, picture))) ** (1 / 2.2) for step in range(51)]
+        assert max(abs(one - (1.0 - picture) ** (1 / 2.2)) for one in seen) <= 0.06, picture
 
 
 def test_the_game_plays_only_systems_the_script_builds():

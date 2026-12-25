@@ -4,8 +4,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — What lies on the floor round a body does not turn with it, and Conflagration is a ring of burnt ground
 
-**SAID FIRST.** Judged in films taken in the game; nobody has played it. The black smoke over the flames is hardly seen on the dark stone, and Living Pyre's flames
-are orange up to their tips.
+**SAID FIRST.** The strip was drawn once more on 2026-12-25 and has been judged only as a picture laid over one of the game's; its effect files are not made yet. Nobody
+has played it.
 
 **The owner while playing, 2026-12-24**, verbatim: "conflageration's circle is way too orange, and for some reason it spins with you when you turn which is
 super annoying". The rule and the look below are the coordinating session's order. No genre research was done.
@@ -17,14 +17,15 @@ super annoying". The rule and the look below are the coordinating session's orde
   holds Burning Wrath. Looks made of models kept their direction already.
 - **Why it was too orange:** 170 flames a second stood on 25 m of edge and closed it to one even orange band, with an orange line under them that turned by
   itself.
-- **Conflagration now:** a charred strip about 28 cm wide with ragged edges and nine gaps, ember light in some of its cracks (under a tenth of its area), and
-  about eleven dark flames at any moment, ankle high, each for half a second to 0.7 seconds, at least a metre apart, with a little black smoke over each. Knee
-  high for half a second as it is switched on. No light. The flames at the feet of enemies inside are the same fire, half as many as before.
-- **Living Pyre's ring has the same strip**, because it was the same closed orange band (120 flames a second). It stays the stronger one: about 29 flames at any
-  moment, up to knee high, dark red-brown under black smoke and orange only in the core, their middles at least 52 cm apart. They grow a little with every hit
-  taken. The fire on the body, its tongues to the edge and its light are as they were approved.
-- **Measured in the game's own floor and light**, from its camera: the floor is 70 of 255, Conflagration's strip 23 to 26 (80 to 98 before), and 1 to 2 of 100 dots
-  in a band of 60 cm round the ring are orange (29 to 47 before). Living Pyre's strip is 28 to 33 (83 to 85), and 4 to 7 of 100 are orange (11 to 12).
+- **Conflagration now:** a strip of burnt ground, 10 to 45 cm wide, in pieces of about 60 cm to 3 m that thin out toward both ends and break up into single spots. The
+  stones and their joints show through it, only its cracks are black, and a little soot lies beside it and in the gaps. Its outer edge lies where the aura ends.
+- **It glows only in places:** four or five stretches of the cracks at a time, each for three and a half to five seconds, then it dies there and begins elsewhere. The
+  rest is dead ground. Two to four dark flames up to the ankle stand together on a glowing place, with a thin dark smoke over them, and none stands anywhere else. Knee
+  high in all sixteen places for half a second as it is switched on. No light. The flames at the feet of enemies inside are half as many as before.
+- **Living Pyre's ring is the same strip**, because it was the same closed orange band (120 flames a second). It stays the stronger one: six to eight places glow, with
+  flames up to the knee that grow a little with every hit taken. The fire on the body, its tongues to the edge and its light are as they were approved.
+- **The first strip of 2026-12-24 was sent back** by the coordinating session: evenly wide and flat black with blunt ends, it looked like a dashed circle drawn with a
+  marker, and its single flames were hardly found.
 - **Not a plain red circle**, because a red circle on the floor means an enemy's blow.
 
 ---
