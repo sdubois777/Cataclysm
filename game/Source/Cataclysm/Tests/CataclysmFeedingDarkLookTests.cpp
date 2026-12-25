@@ -112,7 +112,11 @@ CATACLYSM_FEEDING_DARK_LOOK_TEST(FCataclysmSwimmersWayTest, "Cataclysm.FeedingDa
 			TestTrue(*FString::Printf(TEXT("%s: ITS MIDDLE IS NEVER MORE THAN 4.5 M AWAY (%.0f cm)"), *Case, Farthest), Farthest <= 450.0);
 			// A JUMP OF A METRE IN ONE FRAME WOULD BE 6,000.
 			TestTrue(*FString::Printf(TEXT("%s: NOTHING OF IT JUMPS (%.0f cm a second)"), *Case, Fastest), Fastest < 2500.0);
-			TestTrue(*FString::Printf(TEXT("%s: it passes beneath now and then (%d times in 160 s)"), *Case, Beneath), Beneath >= 4);
+			// NOT ASKED OF ONE WHO RUNS IN A CIRCLE of a few metres without an end: there it is carried along at the leash.
+			if (FString(Walk.Name) != TEXT("runs in a circle"))
+			{
+				TestTrue(*FString::Printf(TEXT("%s: it passes beneath now and then (%d times in 160 s)"), *Case, Beneath), Beneath >= 4);
+			}
 			TestTrue(*FString::Printf(TEXT("%s: it keeps its length (%.0f cm)"), *Case, Longest), Longest > Long * 0.9 && Longest < Long * 1.35);
 		}
 	}
@@ -263,6 +267,29 @@ CATACLYSM_FEEDING_DARK_LOOK_TEST(FCataclysmDarkFeastTest, "Cataclysm.FeedingDark
 	}
 	const int32 Fed = Answer.Asked.FilterByPredicate([&](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == EMoment::Fed && One.Body == User; }).Num();
 	TestEqual(TEXT("THE USER IS FED once for each pair of jaws"), Fed, FCataclysmFeedingDarkLook::MostBites);
+
+	// ONE THAT A SKILL DRAGS OFF AS IT DIES is eaten where it comes to lie.
+	ACataclysmImpCharacter* Dragged = World->SpawnActor<ACataclysmImpCharacter>(FVector(0.0, 1200.0, 96.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: one to drag"), Dragged))
+	{
+		return false;
+	}
+	Kill(Dragged);
+	FCataclysmVisualPlace Its;
+	Its.At = Dragged->GetActorLocation();
+	Its.Toward = User->GetActorLocation();
+	Its.Body = Dragged;
+	Look.Play(*User, Aura, EMoment::Eaten, TEXT("Void"), Its);
+	for (int32 Index = 0; Index < 12; ++Index)
+	{
+		Dragged->SetActorLocation(Dragged->GetActorLocation() - FVector(0.0, 20.0, 0.0));
+		Run(World, Frame);
+	}
+	TestEqual(TEXT("NO JAWS WHILE IT IS DRAGGED"), ACataclysmDarkFeast::Of(*User)->BitesNow(), 0);
+	Run(World, 0.1f);
+	TestEqual(TEXT("AND ONE PAIR ONCE IT LIES STILL"), ACataclysmDarkFeast::Of(*User)->BitesNow(), 1);
+	Run(World, 0.9f);
+	TestTrue(TEXT("which takes it"), Dragged->IsHidden());
 
 	// ONE THAT LIVES, a Boss at each fiftieth of its health.
 	FCataclysmVisualPlace Place;

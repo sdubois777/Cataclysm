@@ -100,25 +100,23 @@ namespace CataclysmVoidFilm
 		 * Together; and more dying at once under Many Arms than the jaws can take. For the Whip. */
 		void AddAuraSwims()
 		{
-			Add(TEXT("feeding_dark_swims"), 8.2f, FAt(-300.0, -500.0), FAt(100.0, 100.0),
-				{Weak(200.0, 60.0, -90.0f, 1.0f), Dark(60.0, 160.0, -90.0f), FStand{FAt(170.0, 230.0), -90.0f}, FStand{FAt(10.0, 340.0), -90.0f},
-				 Dark(130.0, 390.0, -90.0f), FStand{FAt(250.0, 420.0), -90.0f}},
-				{FAct{0.45f, ESlot::Aura, FAt(-300.0, 0.0)}, FAct{2.8f, ESlot::None, FAt(4000.0, -500.0), 0.6f}, FAct{3.4f, ESlot::None, FAt(4000.0, 3560.0), 0.6f},
-				 FAct{4.0f, ESlot::None, FAt(110.0, 4000.0), 0.7f}, FAct{5.0f, ESlot::BasicAttack}, FAct{6.3f, ESlot::Heavy, FAt(110.0, 390.0)}});
+			// THE KEY AGAIN AT THE END: each scene is played more than once, and the aura would still be on.
+			Add(TEXT("feeding_dark_swims"), 8.4f, FAt(-50.0, -450.0), FAt(350.0, 100.0),
+				{Weak(450.0, 60.0, -90.0f, 1.0f), FStand{FAt(310.0, 160.0), -90.0f}, FStand{FAt(420.0, 230.0), -90.0f}, FStand{FAt(260.0, 340.0), -90.0f},
+				 FStand{FAt(380.0, 390.0), -90.0f}, FStand{FAt(500.0, 420.0), -90.0f}},
+				{FAct{0.45f, ESlot::Aura, FAt(-50.0, 0.0)}, FAct{2.8f, ESlot::None, FAt(4000.0, -450.0), 0.6f}, FAct{3.4f, ESlot::None, FAt(4000.0, 3510.0), 0.6f},
+				 FAct{4.0f, ESlot::None, FAt(360.0, 4000.0), 0.6f}, FAct{5.0f, ESlot::BasicAttack}, FAct{6.3f, ESlot::Heavy, FAt(360.0, 390.0)},
+				 FAct{8.2f, ESlot::Aura, FAt(360.0, 390.0)}});
 			All.Last().Happens.Add({0.75f, FHappens::EKind::PlayerTurnsRound, INDEX_NONE, 2.0f});
 			// NOT BEFORE, or the blow that kills the first would take some of them with it.
 			for (int32 Index = 1; Index < 6; ++Index)
 			{
 				All.Last().Happens.Add({5.8f, FHappens::EKind::Weakened, Index});
 			}
-			Add(TEXT("feeding_dark_many"), 3.4f, FAt(0.0, 0.0), FAt(0.0, 200.0),
-				{Weak(0.0, 330.0, -90.0f, 1.0f), Dark(300.0, 130.0, 180.0f), Weak(250.0, -260.0, 135.0f, 1.0f), Dark(-60.0, -380.0, 90.0f), Weak(-300.0, -60.0, 0.0f, 1.0f),
-				 Dark(-250.0, 270.0, -45.0f)},
-				{FAct{0.05f, ESlot::Aura, FAt(0.0, 330.0)}, FAct{1.2f, ESlot::Ultimate, FAt(0.0, 330.0)}});
-			for (int32 Index = 0; Index < 6; ++Index)
-			{
-				All.Last().Happens.Add({1.0f, FHappens::EKind::Weakened, Index});
-			}
+			Add(TEXT("feeding_dark_many"), 6.2f, FAt(0.0, 0.0), FAt(0.0, 200.0),
+				{Weak(0.0, 330.0, -90.0f, 1.0f), Weak(300.0, 130.0, 180.0f, 1.0f), Weak(250.0, -260.0, 135.0f, 1.0f), Weak(-60.0, -380.0, 90.0f, 1.0f),
+				 Weak(-300.0, -60.0, 0.0f, 1.0f), Weak(-250.0, 270.0, -45.0f, 1.0f)},
+				{FAct{0.05f, ESlot::Aura, FAt(0.0, 330.0)}, FAct{1.2f, ESlot::Ultimate, FAt(0.0, 330.0)}, FAct{6.0f, ESlot::Aura, FAt(0.0, 330.0)}});
 		}
 
 		/** And with each of its two skill enchantments: a first bite at half health, and a Support skill that lasts longer for each death. */

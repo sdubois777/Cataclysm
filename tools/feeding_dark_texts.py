@@ -64,12 +64,12 @@ In = smoothstep(0, 1, In);
 float Bends = Along + 46 * Broad - Far * 0.55, Mid = saturate(1 - Far / max(Half, 1)), Skin = smoothstep(0.02, 0.10, s) * smoothstep(0.72, 0.5, s);
 float Knob = pow(0.5 + 0.5 * sin(Bends * 0.21), 3) * exp(-pow(Aside / (0.17 * Wide), 2));
 float Fold = smoothstep(0.45, 0.95, 0.5 + 0.5 * sin(Bends * 0.21 + 1.6 + 2.2 * Fine)) * smoothstep(0, 0.4, Mid) * smoothstep(1, 0.7, Mid) * saturate(0.6 + 2 * Broad);
-Cover = In * (0.72 + 0.10 * Mid - Skin * (0.30 * Knob + 0.17 * Fold) + 0.05 * Fine);
+Cover = In * (0.86 + 0.06 * Mid - Skin * (0.20 * Knob + 0.16 * Fold) + 0.05 * Fine);
 // EYES, one large and three small, on no line. They shut and open one after another, lie deeper than the skin round them, and all LOOK AT THE USER.
 float Eyes = 0, Deep = 0;
 for (int k = 0; k < 4; k++)
 {
-    float Own = frac(k * 0.618 + Seed * 7), Beat = frac(Now * 0.13 - k * 0.11 + Seed), Big = (k == 1 ? 13.5 : 4.6 + 3.2 * Own) * Wide / 52;
+    float Own = frac(k * 0.618 + Seed * 7), Beat = frac(Now * 0.13 - k * 0.11 + Seed), Big = (k == 1 ? 16.0 : 4.6 + 3.2 * Own) * Wide / 52;
     float Open = smoothstep(0.02, 0.07, Beat) * smoothstep(0.80, 0.74, Beat);
     float2 Off = float2(Along - (0.060 + 0.060 * k + 0.02 * Own) * Long, Aside - (k % 2 ? -1 : 1) * (0.17 + 0.20 * Own) * Wide);
     float2 Seen = float2(dot(Looks - At, Goes), Goes.x * (Looks.y - At.y) - Goes.y * (Looks.x - At.x)) + Off;
@@ -77,7 +77,7 @@ for (int k = 0; k < 4; k++)
     // THE HOLLOW IT LIES IN is darker than the back, and stays when it is shut.
     Deep = max(Deep, smoothstep(1.55, 0.95, length(Off / float2(Big, 0.80 * Big))));
     float Ball = Open > 0.03 ? smoothstep(1.0, 0.45, Lid) : 0;
-    float Black = smoothstep(0.30, 0.46, length(Off - normalize(Seen + 0.01) * 0.34 * Big) / Big);
+    float Black = smoothstep(0.36, 0.50, length(Off - normalize(Seen + 0.01) * 0.34 * Big) / Big);
     Eyes = max(Eyes, Ball * (0.10 + 0.90 * Black) * (k == 1 ? 1 : 0.75));
 }
 Eyes *= smoothstep(0.45, 0.95, In) * saturate(0.75 + 1.1 * Fine + 0.9 * Broad);
@@ -169,7 +169,7 @@ Bent = N;
 if (k < 0.5)
 {
     // THE DARK opens at once and shuts under the slabs that drop back.
-    To = float3(P.xy * Wide * 0.98 * smoothstep(0, 0.09, t) * smoothstep(0.80, 0.55, t), 1.0);
+    To = float3(P.xy * Wide * 0.98 * smoothstep(0, 0.09, t) * smoothstep(0.70, 0.57, t), 1.0);
 }
 else if (k < 11.5)
 {
@@ -196,7 +196,7 @@ else
     To.z += 6 + (110 + 70 * Lot.x) * Flies * (1 - Flies) * 1.6;
 }
 On = P.xy + k * 37;
-Told = float4(max(See, 1 - saturate(Left / 0.22)), t, k, UV.y);
+Told = float4(max(See, 1 - saturate(Left / 0.14)), t, k, UV.y);
 return To - P;
 """
 

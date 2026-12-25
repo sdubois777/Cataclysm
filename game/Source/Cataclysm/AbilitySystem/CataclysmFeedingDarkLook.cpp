@@ -417,13 +417,22 @@ void ACataclysmDarkFeast::TakeDown(const FDead& One, const FVector& Toward, floa
 	Its.Until = Its.From + Within;
 }
 
-void ACataclysmDarkFeast::ShareOutTheDead()
+bool ACataclysmDarkFeast::LiesStill(FDead& One, float DeltaSeconds)
+{
+	const AActor* Body = One.Body.Get();
+	const FVector Now = Body ? Body->GetActorLocation() : One.At;
+	One.Since += DeltaSeconds;
+	// UNDER 60 CM A SECOND is still. For 0.03 seconds, because a pull begins a frame after the blow that killed.
+	One.Rests = FVector::Dist2D(Now, One.At) > 60.0f * DeltaSeconds ? 0.0f : One.Rests + DeltaSeconds;
+	One.At = Now;
+	return !Body || One.Rests >= 0.03f || One.Since >= WaitsAtMostSeconds;
+}
+
+void ACataclysmDarkFeast::ShareOutTheDead(TArray<FDead> Dead)
 {
 	using namespace CataclysmFeedingDarkLookFile;
 	UWorld* World = GetWorld();
 	const double Now = World->GetTimeSeconds();
-	const TArray<FDead> Dead = MoveTemp(JustDied);
-	JustDied.Reset();
 	TArray<FDead> Others;
 	for (const FDead& One : Dead)
 	{
@@ -499,7 +508,19 @@ void ACataclysmDarkFeast::Tick(float DeltaSeconds)
 	const double Now = World->GetTimeSeconds();
 	if (!JustDied.IsEmpty())
 	{
-		ShareOutTheDead();
+		TArray<FDead> Still;
+		for (auto It = JustDied.CreateIterator(); It; ++It)
+		{
+			if (LiesStill(*It, DeltaSeconds))
+			{
+				Still.Add(*It);
+				It.RemoveCurrent();
+			}
+		}
+		if (!Still.IsEmpty())
+		{
+			ShareOutTheDead(MoveTemp(Still));
+		}
 	}
 	for (auto It = Bodies.CreateIterator(); It; ++It)
 	{

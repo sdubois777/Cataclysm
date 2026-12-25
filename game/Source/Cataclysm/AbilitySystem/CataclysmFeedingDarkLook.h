@@ -129,6 +129,8 @@ public:
 	static constexpr float LumpSeconds = 0.3f;
 	static constexpr float SinksSeconds = 0.35f;
 	static constexpr float SnapWideCm = 80.0f;
+	/** One that is dragged on without an end is eaten all the same after so long. */
+	static constexpr float WaitsAtMostSeconds = 0.4f;
 
 	/** Pairs of jaws that are up now. Read by tests, as the next. */
 	int32 BitesNow() const;
@@ -145,6 +147,9 @@ private:
 		FVector At;
 		TWeakObjectPtr<AActor> Body;
 		float RoundCm = 45.0f;
+		/** Seconds since it died, and since it last moved. */
+		float Since = 0.0f;
+		float Rests = 0.0f;
 	};
 	struct FBite
 	{
@@ -170,7 +175,7 @@ private:
 		float WideCm = 0.0f;
 	};
 
-	void ShareOutTheDead();
+	void ShareOutTheDead(TArray<FDead> Dead);
 	void Bite(const FVector& Middle, float RoundCm, float LumpWideCm);
 	void TakeDown(const FDead& One, const FVector& Toward, float After, float Within);
 	void Lay(FLump& Lump, const FVector& To);
@@ -179,6 +184,8 @@ private:
 
 	TWeakObjectPtr<const AActor> User;
 	TArray<FDead> JustDied;
+	/** Whether one that just died lies still, or has been waited for long enough: what a skill drags off is eaten where it comes to lie. */
+	static bool LiesStill(FDead& One, float DeltaSeconds);
 	TArray<FBite> Bites;
 	TArray<FGoesDown> Bodies;
 	TArray<FLump> Lumps;
