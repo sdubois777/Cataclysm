@@ -127,7 +127,9 @@ def iron(size=SIZE):
     colour = np.array((0.100, 0.098, 0.097)) * (1 + 0.35 * wide + 0.40 * fine + 0.10 * grain)[..., None]
     colour = mix(colour, (0.150, 0.140, 0.128), 0.55 * step(rough_noise(u, v, 11, 2809, 4) + 0.3 * fine, -0.02, 0.45))
     colour = mix(colour, (0.175, 0.172, 0.168), 0.5 * scratch * (1 - rust))
-    colour = mix(colour, mix((0.115, 0.050, 0.026), (0.060, 0.030, 0.019), step(fine, -0.3, 0.4)), 0.82 * rust)
+    # BROWN AND DARK, from nearly black to earth: orange on a road reads as fire (2026-12-25).
+    brown = mix((0.074, 0.047, 0.032), (0.034, 0.024, 0.019), step(0.7 * rough_noise(u, v, 17, 2810, 4) + 0.5 * fine, -0.25, 0.35))
+    colour = mix(colour, mix(brown, (0.092, 0.056, 0.036), 0.6 * step(noise(u, v, 60, 60, 2811) + 0.5 * grain, 0.35, 0.8)), (0.55 + 0.30 * step(rough_noise(u, v, 7, 2812, 3), -0.3, 0.3)) * rust)
     return lift, colour, np.clip(0.60 + 0.30 * rust + 0.10 * fine - 0.14 * scratch, 0.3, 1)
 
 

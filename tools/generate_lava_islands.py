@@ -30,7 +30,7 @@ SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0}
 NET_CM, FIELDS_CM = 4400.0, 6400.0
 MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("cobble", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: ON THE GROUND the sun gives about 72 of 255, as in the halls, so that enemies stand out.
-GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.42, 0.55
+GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.40, 0.55
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
 FIRE = 1.0
 

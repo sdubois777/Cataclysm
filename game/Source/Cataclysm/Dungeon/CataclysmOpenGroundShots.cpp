@@ -51,7 +51,7 @@ namespace CataclysmOpenGroundShots
 	/** The last view of each is `above`. */
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
-	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("above")};
+	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above")};
 	/** A creature this near a gun pit's middle is in the picture of the pit. */
 	constexpr double NearAPitCm = 1200.0;
 	/** A creature this near the player would stand in or over them. */
@@ -222,8 +222,8 @@ namespace CataclysmOpenGroundShots
 		return NearestGroundTo(Plan, Wanted);
 	}
 
-	/** The walkable cell of the islands that shows the view best: on a road, at a short cut's shore, before the furnace, or
-	 *  where the player's own road ends. */
+	/** The walkable cell of the islands that shows the view best: on a road, at a short cut's shore, before the furnace,
+	 *  where the player's own road ends, or in the middle of the largest island. */
 	FIntPoint IslandCellFor(const FCataclysmFloorPlan& Plan, int32 View)
 	{
 		const FCataclysmIslandPlan& Islands = Plan.Islands;
@@ -259,6 +259,25 @@ namespace CataclysmOpenGroundShots
 					Wanted = At;
 				}
 			}
+		}
+		else if (View == 4)
+		{
+			TArray<FIntVector> Of;
+			Of.Init(FIntVector::ZeroValue, Islands.Islands.Num());
+			for (int32 Index = 0; Index < Islands.Cells.Num(); ++Index)
+			{
+				if (Of.IsValidIndex(Islands.IslandOf[Index]))
+				{
+					const FIntPoint At = Plan.CellAt(Index);
+					Of[Islands.IslandOf[Index]] += FIntVector(At.X, At.Y, 1);
+				}
+			}
+			FIntVector Largest(Wanted.X, Wanted.Y, 1);
+			for (const FIntVector& Each : Of)
+			{
+				Largest = Each.Z > Largest.Z ? Each : Largest;
+			}
+			Wanted = FIntPoint(Largest.X / Largest.Z, Largest.Y / Largest.Z);
 		}
 		return NearestGroundTo(Plan, Wanted);
 	}
