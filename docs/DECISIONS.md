@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — A voidling clings only while the player can carry it, and otherwise it attacks
+
+**SAID FIRST.** Nobody has played it. How often a sixth voidling gets its blow in on a player who keeps moving is not measured.
+
+**The project owner, 2026-12-25, after playing:** "The voidlings are cool, but I think if you have 5 stacks they should stop jumping on you and just go to
+attacking. It's a waste of all those animations we built if they just jump on you no matter what."
+
+- **While five cling, every other voidling stays on the floor and attacks** like any other enemy: its Gnaw, 1.32 m, every 0.9 seconds, with its five
+  movements. Until then the sixth was gone as the others were and took nothing more, by a line of the entry of 2026-09-25 below. That line no longer holds.
+- **More are ready on one beat than places are free:** the nearest cling and the rest attack. The coordinating session's ruling.
+- **One that has begun a blow lands it first.** The coordinating session's ruling. It lasts until the blow lands, at most a third of a second, and not until
+  the movement ends: the movement is almost as long as the pause between two blows, so a voidling beside the player would hardly ever have clung.
+- **None clings to a player who stands in a light**, nor to one on a lit seal of the Void Nexus's room or a shut one of the Hollow's: it attacks. Until then it
+  sprang there and was gone for nothing. This is the coordinating session's and not the owner's, who may object. To take it out, remove the four
+  lines in `ACataclysmDungeonGameMode::StepVoidParasite` that empty the list of the ready ones.
+- **It holds for every voidling:** a Void floor's groups, Void Parasite's, the Hollow's and the Void Nexus's. What clinging takes, the reach of 1.5 m and
+  the most that may be alive at once stay.
+- **No other game was read for this.** The owner stated the rule.
+
+---
+
 ## 2026-12-24 — The stairs are seen as stairs of the dungeon's stone, and a rusted grate lies over them while they are shut
 
 **SAID FIRST.** Judged in still pictures taken in the game; nobody has played with them yet. The dust of the falling grate is faint: it stays

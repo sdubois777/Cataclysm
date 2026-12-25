@@ -5941,10 +5941,10 @@ private:
 	ACataclysmEnemyCharacter* LayACarcassAt(const FVector& At);
 
 	/**
-	 * The voidlings, on the beat, on any floor: their light zones kept drawn, every one in the world that may cling to
-	 * the player clinging (`ACataclysmVoidlingCharacter::MayClingTo`), all of them taken off in any light, and the
-	 * player's stats written again when how many cling changed. Void Parasite's rule since 2026-09-25, and every
-	 * voidling's since step 5b of the Void plan.
+	 * The voidlings, on the beat, on any floor: their light zones kept drawn; of all in the world that may cling to the
+	 * player (`ACataclysmVoidlingCharacter::MayClingTo`), the nearest cling until five do, and none in a light, where all
+	 * are taken off; and the player's stats written again when how many cling changed. Void Parasite's rule since
+	 * 2026-09-25, and every voidling's since step 5b of the Void plan.
 	 */
 	void StepVoidParasite(class ACataclysmPlayerCharacter* Player,
 						  class UCataclysmAbilitySystemComponent* AbilitySystem);

@@ -2909,11 +2909,6 @@ bool UCataclysmDungeonModifierEffects::VoidlingRises(float Roll)
 	return Roll < VoidParasiteChancePercent;
 }
 
-int32 UCataclysmDungeonModifierEffects::VoidParasiteStacksAfterAttaching(int32 Stacks)
-{
-	return FMath::Clamp(Stacks + 1, 0, VoidParasiteMostStacks);
-}
-
 float UCataclysmDungeonModifierEffects::VoidParasiteLessPercent(int32 Stacks)
 {
 	return FMath::Clamp(Stacks, 0, VoidParasiteMostStacks) * VoidParasitePercentPerStack;

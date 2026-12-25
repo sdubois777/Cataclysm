@@ -3900,9 +3900,11 @@ public:
 	 *   figures (an Imp with a mark on it until 2026-12-21). One this rule leaves pays nothing and is not
 	 *   one of the floor's creatures. Killed first, it attaches nothing.
 	 * - WITHIN `VoidParasiteAttachCm` OF THE PLAYER ON A BEAT IT ATTACHES, unless something stops it acting,
-	 *   it flees or it fights for the player (`ACataclysmVoidlingCharacter::MayClingTo`): it is gone, and the
-	 *   player carries one more stack, at most `VoidParasiteMostStacks`. EVERY VOIDLING DOES THIS, on any
-	 *   floor and wherever it came from, since step 5b of the Void plan.
+	 *   it flees, it fights for the player or it is in the middle of a blow
+	 *   (`ACataclysmVoidlingCharacter::MayClingTo`): it is gone, and the player carries one more stack. WHILE
+	 *   `VoidParasiteMostStacks` CLING, AND WHILE THE PLAYER STANDS IN A LIGHT, NONE ATTACHES: it stays and
+	 *   strikes, since 2026-12-25. EVERY VOIDLING DOES THIS, on any floor and wherever it came from, since
+	 *   step 5b of the Void plan.
 	 * - EACH STACK TAKES `VoidParasitePercentPerStack` OFF ATTACK DAMAGE AND SPELL DAMAGE, as "more"
 	 *   multipliers as the enchantment "You deal 20%-35% less damage" writes them; OFF ALL EIGHT
 	 *   RESISTANCES in the form The Nihil's Embrace and Chaos Touched use, a More-bucket multiplier, so
@@ -8258,9 +8260,6 @@ public:
 
 	/** Whether a kill of the player's leaves a voidling on this roll, 0 to 100: under the chance, not on it. */
 	static bool VoidlingRises(float Roll);
-
-	/** The player's stacks after one more voidling attaches: one more, never past the most. */
-	static int32 VoidParasiteStacksAfterAttaching(int32 Stacks);
 
 	/** What this many stacks take, in percent, off each stat the row names; nothing for none. */
 	static float VoidParasiteLessPercent(int32 Stacks);

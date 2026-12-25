@@ -142,7 +142,7 @@ bool FCataclysmNexusRaisesVoidlingsTest::RunTest(const FString&)
 
 /**
  * Voidlings that cling stay on a player who stands on no seal and on a dark one, and come off as soon as the player stands
- * on a lit one. The panel says so in this room: "a lit seal takes them off".
+ * on a lit one. None springs at a player on a lit one. The panel says so in this room: "a lit seal takes them off".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusSealTakesThemOffTest,
 	"Cataclysm.VoidNexusVoidlings.ALitSealTakesThemOffThePlayerAndADarkOneDoesNot",
@@ -183,6 +183,16 @@ bool FCataclysmNexusSealTakesThemOffTest::RunTest(const FString&)
 	PutThePlayerOnSeal(Fight, 1);
 	Fight.Pass(Boss, 0.05f);
 	TestEqual(TEXT("**on a lit one they come off**"), Mode->VoidParasiteStacksHeld(), 0);
+
+	ACataclysmEnemyCharacter* Beside = Mode->RaiseAVoidling(Fight.Player->GetActorLocation());
+	if (!TestNotNull(TEXT("set-up: one more"), Beside))
+	{
+		return false;
+	}
+	Beside->SetActorLocation(Fight.Player->GetActorLocation() + FVector(100.0, 0.0, 0.0));
+	Beat(Mode);
+	TestTrue(TEXT("**beside a player on a lit seal it stays on the floor**"),
+			 IsValid(Beside) && Mode->VoidParasiteStacksHeld() == 0);
 	return true;
 }
 

@@ -57,6 +57,7 @@
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmFunerealProcession.h"
@@ -19126,20 +19127,36 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 		}
 	}
 
-	// EVERY VOIDLING THAT MAY CLING NOW DOES, WHEREVER IT CAME FROM: a floor's own groups, Void Parasite's kills, a boss's
-	// room, or a rule that brought one back. The coordinating session, 2026-12-21: one rule for all of them, on any floor.
-	// It is gone, paying nothing because it did not die, and the player carries one more, never past the most.
-	TArray<ACataclysmVoidlingCharacter*> Clinging;
+	// THE VOIDLINGS THAT MAY CLING NOW, WHEREVER THEY CAME FROM: a floor's own groups, Void Parasite's kills, a boss's room,
+	// or a rule that brought one back. The coordinating session, 2026-12-21: one rule for all of them, on any floor.
+	TArray<ACataclysmVoidlingCharacter*> Ready;
 	for (TActorIterator<ACataclysmVoidlingCharacter> It(World); It; ++It)
 	{
 		if (It->MayClingTo(Player))
 		{
-			Clinging.Add(*It);
+			Ready.Add(*It);
 		}
 	}
-	for (ACataclysmVoidlingCharacter* Voidling : Clinging)
+	const FVector Here = Player->GetActorLocation();
+	// NONE SPRINGS AT A PLAYER WHO STANDS IN A LIGHT, where it could not hold on: it stays and strikes. The coordinating
+	// session, 2026-12-25, not the owner: these four lines are the whole of it.
+	if (StandsInALight(Here) || ACataclysmNexusSeal::IsSafe(World, Here))
 	{
-		VoidParasiteStacks = Effects::VoidParasiteStacksAfterAttaching(VoidParasiteStacks);
+		Ready.Reset();
+	}
+	// THE NEAREST FIRST, AND ONLY AS MANY AS CAN HOLD ON. The others stay on the floor and strike like any other enemy: the
+	// project owner, 2026-12-25. One that springs is gone, paying nothing because it did not die.
+	Ready.Sort([&Here](const ACataclysmVoidlingCharacter& One, const ACataclysmVoidlingCharacter& Other)
+	{
+		return FVector::DistSquared2D(One.GetActorLocation(), Here) < FVector::DistSquared2D(Other.GetActorLocation(), Here);
+	});
+	for (ACataclysmVoidlingCharacter* Voidling : Ready)
+	{
+		if (VoidParasiteStacks >= Effects::VoidParasiteMostStacks)
+		{
+			break;
+		}
+		++VoidParasiteStacks;
 		// SEEN TO SPRING FROM WHERE IT STOOD, by a body that is only drawn.
 		if (Player->ClingingVoidlings && Voidling->IsInItsOwnBody())
 		{

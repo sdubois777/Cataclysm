@@ -35024,9 +35024,6 @@ bool FCataclysmParasiteFiguresTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("a roll of 9.99 leaves a voidling"), Effects::VoidlingRises(9.99f));
 	TestFalse(TEXT("a roll of exactly 10 does not"), Effects::VoidlingRises(10.0f));
-	TestEqual(TEXT("the first attached is one stack"), Effects::VoidParasiteStacksAfterAttaching(0), 1);
-	TestEqual(TEXT("the fifth is five"), Effects::VoidParasiteStacksAfterAttaching(4), 5);
-	TestEqual(TEXT("a sixth is still five"), Effects::VoidParasiteStacksAfterAttaching(5), 5);
 	TestEqual(TEXT("none takes nothing"), Effects::VoidParasiteLessPercent(0), 0.0f, 0.001f);
 	TestEqual(TEXT("one takes 6%"), Effects::VoidParasiteLessPercent(1), 6.0f, 0.001f);
 	TestEqual(TEXT("five take 30%"), Effects::VoidParasiteLessPercent(5), 30.0f, 0.001f);
@@ -35118,7 +35115,7 @@ bool FCataclysmParasiteRisesTest::RunTest(const FString& Parameters)
 }
 
 // A VOIDLING WITHIN 150 CM ATTACHES ON THE BEAT AND ONE FURTHER OUT DOES NOT; EACH STACK TAKES 6% OFF ATTACK DAMAGE,
-// SPELL DAMAGE, MOVEMENT SPEED AND ALL EIGHT RESISTANCES AS MULTIPLIERS; FIVE AT MOST.
+// SPELL DAMAGE, MOVEMENT SPEED AND ALL EIGHT RESISTANCES AS MULTIPLIERS; FIVE AT MOST, AND A SIXTH STAYS ON THE FLOOR.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmParasiteAttachesTest,
 	"Cataclysm.DungeonModifierEffects.AVoidlingWithinReachAttachesAndEachStackTakesSixPercent",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -35184,14 +35181,23 @@ bool FCataclysmParasiteAttachesTest::RunTest(const FString& Parameters)
 			  FString(TEXT("void parasite: 1 attached (each 6% less damage, resistances and movement speed); a light "
 						   "zone clears them")));
 
-	// SIX MORE: FIVE AT MOST, 30%.
-	for (int32 Which = 0; Which < 6; ++Which)
+	// FOUR MORE ARE FIVE, 30%, AND THE SIXTH STAYS WHERE IT STANDS.
+	for (int32 Which = 0; Which < 4; ++Which)
 	{
 		if (!AttachAVoidling(*this, World, Mode, Player))
 		{
 			return false;
 		}
 	}
+	ACataclysmEnemyCharacter* Sixth = KillForAVoidling(*this, World, Mode, Player, Where);
+	if (!Sixth)
+	{
+		return false;
+	}
+	const FVector SixthAt = Sixth->GetActorLocation();
+	Player.Character->SetActorLocation(FVector(SixthAt.X + 100.0f, SixthAt.Y, Z));
+	Beat(Mode, 1);
+	TestTrue(TEXT("**a sixth 100 cm away stays**"), IsValid(Sixth) && Mode->VoidlingsNow().Contains(Sixth));
 	TestEqual(TEXT("five at most"), Mode->VoidParasiteStacksHeld(), Effects::VoidParasiteMostStacks);
 	TestEqual(TEXT("30% off attack damage"), ParasiteRuleOn(Player, TEXT("attack_damage")), 30.0f, 0.001f);
 	return true;

@@ -267,6 +267,8 @@ bool ACataclysmVoidlingCharacter::MayClingTo(const AActor* Player) const
 	return IsValid(Player) && !IsClimbing() && UCataclysmTargeting::IsHostileTo(this, Player)
 		&& !UCataclysmSkillEffects::CannotAct(this)
 		&& !UCataclysmFear::FleeSourceOf(this, FledFrom)
+		// A BLOW IT HAS BEGUN LANDS FIRST, for its body is seen striking.
+		&& !HasPendingBasicAttack()
 		&& FVector::Dist2D(GetActorLocation(), Player->GetActorLocation())
 			<= UCataclysmDungeonModifierEffects::VoidParasiteAttachCm;
 }
