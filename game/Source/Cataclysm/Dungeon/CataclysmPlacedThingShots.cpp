@@ -32,6 +32,7 @@
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmGraspingArms.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmRuleModel.h"
 #include "Dungeon/CataclysmSupplyWagonLook.h"
@@ -70,7 +71,8 @@
  * `-CataclysmPlacedRules` it shows the three rules that count at the stairs of real floors, as the game mode shows them, and
  * two creatures that run with a quarter of the seal on their backs, and logs how the iron fits each of them; with
  * `-CataclysmPlacedBlood` beside it only the blood from four sides and one such creature; with `-CataclysmPlacedStairs` beside it
- * the stairs themselves, open, shut under their grate, as it falls, and under the open gates and the split seal. `-CataclysmPlacedOnly=<name>` shows
+ * the stairs themselves, open, shut under their grate, as it falls, and under the open gates and the split seal. with `-CataclysmPlacedTentacles` the arms of
+ * Grasping Tentacles in all they do. `-CataclysmPlacedOnly=<name>` shows
  * only the things whose name begins so; several names have a + between them.
  *
  * A THING THAT HAS A ROW IS SHOWN AS THE GAME SHOWS IT, by `UCataclysmPlacedThingLook`. One whose rule does not show its
@@ -1642,6 +1644,138 @@ namespace CataclysmPlacedThingShots
 		return Out;
 	}
 
+	/**
+	 * THE ARMS OF GRASPING TENTACLES through one round of all they do, by the rule itself: they come out, wait, turn to a player who comes near,
+	 * grab, hold and lie limp. `EyeCm` is how far off the camera stands.
+	 */
+	FStage ShowTheTentacles(const TCHAR* Eye, double EyeCm)
+	{
+		struct FSeen
+		{
+			TWeakObjectPtr<UCataclysmGraspingArms> Arms;
+			int32 Came = -1;
+			int32 Held = -1;
+		};
+		const TSharedRef<FSeen> Seen = MakeShared<FSeen>();
+		return [Seen, Eye, EyeCm](FRun& Run, int32 Frame)
+		{
+			if (Frame == 0)
+			{
+				*Seen = FSeen();
+				Set(TEXT("Cataclysm.GraspingTentaclesRoll"), TEXT("100"));
+			}
+			if (Seen->Came < 0)
+			{
+				for (TObjectIterator<UCataclysmGraspingArms> It; It && !Seen->Arms.IsValid(); ++It)
+				{
+					if (It->GetWorld() == Run.World.Get() && It->IsRegistered())
+					{
+						Seen->Arms = *It;
+					}
+				}
+				if (!Seen->Arms.IsValid())
+				{
+					if (Frame <= 1200)
+					{
+						return false;
+					}
+					UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: no tentacles came"));
+					++Run.Missing;
+					return true;
+				}
+				Seen->Came = Frame;
+				const FRotator Looks(-60.0f, 0.0f, 0.0f);
+				const FVector Aim = Seen->Arms->GetComponentLocation() + FVector(0.0, 0.0, 30.0);
+				Run.Camera->SetActorLocationAndRotation(Aim - Looks.Vector() * EyeCm, Looks);
+				LookFrom(Run, Run.Camera.Get());
+				if (IsBarred(Run, Aim, Aim - Looks.Vector() * EyeCm))
+				{
+					UE_LOG(LogCataclysm, Display, TEXT("PLACED THING SHOTS: A WALL IS BEFORE THE CAMERA of the tentacles"));
+				}
+			}
+			const UCataclysmGraspingArms* Arms = Seen->Arms.Get();
+			if (!Arms)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: the tentacles went before their pictures were done"));
+				++Run.Missing;
+				return true;
+			}
+			const auto Take = [&Run, Eye](const TCHAR* State, int32 Number)
+			{
+				Save(Run, FString::Printf(TEXT("GraspingTentacles_%s_run_%s_%d"), State, Eye, Number));
+			};
+			const int32 At = Frame - Seen->Came;
+			const int32 OutAt = Algo::IndexOf(TArray<int32>{8, 20, 34, 48}, At);
+			const int32 WaitsAt = Algo::IndexOf(TArray<int32>{120, 200}, At);
+			if (OutAt != INDEX_NONE)
+			{
+				Take(TEXT("1_out"), OutAt + 1);
+			}
+			if (WaitsAt != INDEX_NONE)
+			{
+				Take(TEXT("2_waits"), WaitsAt + 1);
+			}
+			if (At == 210)
+			{
+				// TWO METRES OFF, on the first side that has ground.
+				const ACataclysmDungeonFloor* Floor = ModeOf(Run)->CurrentFloor;
+				const FVector Crack = Arms->GetComponentLocation();
+				for (const float Way : {250.0f, 110.0f, 180.0f, 0.0f})
+				{
+					const FVector There = Crack + FRotator(0.0f, Way, 0.0f).Vector() * 200.0;
+					if (Floor->GetPlan().IsFloor(Floor->CellOfWorld(There)))
+					{
+						Run.Player->SetActorLocation(FVector(There.X, There.Y, Run.Player->GetActorLocation().Z), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+						break;
+					}
+				}
+			}
+			if (At == 270)
+			{
+				Take(TEXT("3_eager"), 1);
+				Set(TEXT("Cataclysm.GraspingTentaclesRoll"), TEXT("0"));
+			}
+			if (Seen->Held < 0 && Arms->Does() == ECataclysmGraspingArmsDo::Hold)
+			{
+				Seen->Held = Frame;
+				Set(TEXT("Cataclysm.GraspingTentaclesRoll"), TEXT("100"));
+			}
+			if (Seen->Held < 0)
+			{
+				if (At > 600)
+				{
+					UE_LOG(LogCataclysm, Error, TEXT("PLACED THING SHOTS: the tentacles took hold of nobody"));
+					++Run.Missing;
+				}
+				return At > 600;
+			}
+			const int32 Holds = Frame - Seen->Held;
+			const int32 HoldsAt = Algo::IndexOf(TArray<int32>{3, 9, 30, 80}, Holds);
+			const int32 LimpAt = Algo::IndexOf(TArray<int32>{105, 240}, Holds);
+			if (HoldsAt != INDEX_NONE)
+			{
+				Take(TEXT("4_holds"), HoldsAt + 1);
+			}
+			if (LimpAt != INDEX_NONE)
+			{
+				Take(TEXT("5_limp"), LimpAt + 1);
+			}
+			return Holds > 250;
+		};
+	}
+
+	TArray<FStage> TheTentacles()
+	{
+		TArray<FStage> Out;
+		for (const TPair<const TCHAR*, double>& Eye : {TPair<const TCHAR*, double>(TEXT("game"), 800.0), TPair<const TCHAR*, double>(TEXT("near"), 450.0)})
+		{
+			Out.Add(EnterAFloorOf(FString(UCataclysmDungeonModifierEffects::GraspingTentaclesKey)));
+			Out.Add(Wait(FramesForARule));
+			Out.Add(ShowTheTentacles(Eye.Key, Eye.Value));
+		}
+		return Out;
+	}
+
 	/** Only what was corrected on 2026-12-24: the blood from every side, and one Sentinel with its quarter. */
 	TArray<FStage> TheBlood()
 	{
@@ -1743,6 +1877,7 @@ namespace CataclysmPlacedThingShots
 			Run.Shows = Run.bRules ? TArray<FShow>() : EverythingToShow();
 			Run.Stages = !Run.bRules ? TArray<FStage>()
 				: FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlacedStairs")) ? TheStairs()
+				: FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlacedTentacles")) ? TheTentacles()
 				: FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlacedBlood")) ? TheBlood() : TheRules();
 			FString Only;
 			if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmPlacedOnly="), Only) && !Only.IsEmpty())

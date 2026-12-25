@@ -1,4 +1,4 @@
-"""What the arch of Portal Unleashing wears: the floor's grey stone, the Void's one skin (that of the Voidling), its teeth, and the dark behind the tear.
+"""What the arch of Portal Unleashing and the crack of Grasping Tentacles wear: the floor's grey stone, the Void's one skin (that of the Voidling), its teeth, and the dark behind the tear.
 
     python void_arch_surfaces.py <folder> [<surface> ...]
 
@@ -12,7 +12,7 @@ import numpy as np
 from demon_surfaces import Dark, main
 from war_surfaces import mix, step
 
-STRIPS = {"stone": (0.00, 0.38), "skin": (0.38, 0.80), "horn": (0.80, 0.92), "dark": (0.92, 1.00)}
+STRIPS = {"stone": (0.00, 0.38), "skin": (0.38, 0.72), "slime": (0.72, 0.80), "horn": (0.80, 0.92), "dark": (0.92, 1.00)}
 
 
 class Own(Dark):
@@ -51,6 +51,14 @@ def skin():
     return colour, 0.10 * broad - 0.34 * deep + 0.16 * knots + 0.12 * vein + 0.03 * fine, 0.60 + 0.12 * step(broad, -0.3, 0.6) - 0.14 * deep + 0.03 * fine, 0 * broad
 
 
+def slime():
+    """What stands in the Void's cracks: black and wet, so that it is seen by what it gives back and by nothing else."""
+    s = Own("slime")
+    runs, broad = s.rough(5, 1, 4, long=2.0), s.rough(14, 2, 3)
+    colour = mix((0.0030, 0.0026, 0.0040), (0.0105, 0.0092, 0.0125), step(runs + 0.5 * broad, -0.9, 0.9))
+    return colour, 0.16 * runs + 0.08 * broad, 0.13 + 0.10 * step(runs, 0.1, 0.9), 0 * runs
+
+
 def horn():
     """The Void's teeth: brown-yellow bone, darker toward the root, with long splits."""
     s = Own("horn")
@@ -68,7 +76,7 @@ def dark():
     return mix((0.0020, 0.0018, 0.0026), (0.0052, 0.0044, 0.0064), step(cloud, -0.8, 0.8)), 0.04 * cloud, 0.90 + 0 * cloud, 0 * cloud
 
 
-SURFACES = {"stone": stone, "skin": skin, "horn": horn, "dark": dark}
+SURFACES = {"stone": stone, "skin": skin, "slime": slime, "horn": horn, "dark": dark}
 
 if __name__ == "__main__":
     main("void_things", SURFACES, STRIPS)

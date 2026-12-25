@@ -8,6 +8,7 @@
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmGraspingArms.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmRuleModel.h"
@@ -25788,6 +25789,10 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 			GraspedUntilSeconds = Now + Effects::GraspingTentaclesGrabSeconds;
 			Tentacle.MayGrabAgainAtSeconds =
 				GraspedUntilSeconds + Effects::GraspingTentaclesGrabCooldownSeconds;
+			if (UCataclysmGraspingArms* Arms = Tentacle.Arms.Get())
+			{
+				Arms->Hold(*Player, GraspedUntilSeconds, Tentacle.MayGrabAgainAtSeconds);
+			}
 			bGrabbed = true;
 			break;
 		}
@@ -25807,6 +25812,11 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// tentacle appear and grab on the same beat, which is not "careful of getting
 	// too close": the player had no chance to be careful of something that was
 	// not there.
+	if (GraspingTentaclesSecondsSinceLast <= 0.0f && GraspingTentacles.IsEmpty())
+	{
+		// ITS FILES BEFORE THE FIRST ONE COMES, seconds later: how it breaks out of the floor has to be seen.
+		FCataclysmReadyAssets::LoadAhead(UCataclysmGraspingArms::Files(), /*bWait=*/false);
+	}
 	GraspingTentaclesSecondsSinceLast += BeatSeconds;
 	if (!Effects::GraspingTentacleIsDue(GraspingTentaclesSecondsSinceLast,
 										GraspingTentacles.Num()))
@@ -25849,9 +25859,7 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// IT LASTS THE FLOOR, which "appear all over the dungeon" reads as: a feature
 	// of the place rather than something passing through it. The cap is what
 	// keeps that from becoming a floor the player cannot cross.
-	// DRAWN IN ITS ROW'S COLOURS, which it took from the shared source's type
-	// until issue #1924 removed that field. It deals nothing, so the row's type
-	// is its appearance and not a damage type.
+	// ITS ROW'S TYPE is its appearance and not a damage type, because it deals nothing.
 	ACataclysmGroundZone* Tentacle = ACataclysmGroundZone::SpawnForTheFloor(
 		Source, Where, Where, Effects::GraspingTentaclesReachCm, 0.0f,
 		/*bAffectsEveryone=*/false, FName(*Row->CataclysmType));
@@ -25864,8 +25872,15 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 
 	GraspingTentaclesSecondsSinceLast = 0.0f;
 
+	// WHAT IS SEEN OF IT IS A CRACK WITH FOUR ARMS and nothing of the ground every rule's zone is drawn as. The project owner,
+	// 2026-12-24: "isn't actually spawning tentacles, just some ground shatter effect".
+	Tentacle->LeaveUndrawn();
+
 	FCataclysmGraspingTentacle Placed;
 	Placed.Zone = Tentacle;
+	Placed.Arms = UCataclysmGraspingArms::PutOn(*Tentacle, *Player, Effects::GraspingTentaclesReachCm);
+	// IT TAKES HOLD OF NOBODY BEFORE ITS ARMS ARE OUT.
+	Placed.MayGrabAgainAtSeconds = Now + Effects::GraspingTentaclesComeOutSeconds;
 	GraspingTentacles.Add(Placed);
 }
 

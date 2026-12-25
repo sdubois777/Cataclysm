@@ -33,7 +33,7 @@ THREE = rf"\({NUMBER}, {NUMBER}, {NUMBER}\)"
 
 
 def row(name):
-    text = re.search(rf'FRow Row\((?:Of|TEXT\("Void"\)), TEXT\("{name}"\).*?Add\(Out, Row\);', ROWS, re.S)
+    text = re.search(rf'FRow (\w+)\((?:Of|TEXT\("Void"\)), TEXT\("{name}"\).*?Add\(Out, \1\);', ROWS, re.S)
     assert text, f"the game has no row for {name}"
     return text[0]
 
@@ -284,6 +284,14 @@ def test_the_portals_skin_eye_and_arms_are_where_the_model_has_them():
         assert three(re.search(rf'TEXT\("arm_{name}"\), Always, ModelAt{THREE} - Reaches', text)) == parts[f"arm_{name}"]["at"]
     assert three(re.search(rf'TEXT\("eye"\), Always, ModelAt{THREE} - OutOfTheDark', text)) == parts["eye"]["at"]
     assert three(re.search(rf"-OutOfTheDark\)}}, ModelTurned{THREE}", text)) == parts["eye"]["turned"]
+
+
+def test_the_cracks_slabs_come_to_lie_where_the_model_has_them():
+    parts, text = PLACES["Void_GraspingTentacles"]["there"]["parts"], row("GraspingTentacles")
+    assert set(parts) == {"inside", "slab1", "slab2", "slab3", "slab4", "slab5"} and 'TEXT("inside"), Always, FVector::ZeroVector' in text
+    slabs = re.findall(rf'Slab\(TEXT\("(slab\d)"\), ModelAt{THREE}, {NUMBER}, ', text)
+    assert {name: ([float(x), float(y), float(z)], float(turned)) for name, x, y, z, turned in slabs} == {
+        name: (one["at"], one["turned"][2]) for name, one in parts.items() if name != "inside"}
 
 
 @pytest.mark.parametrize(("thing", "states"), [

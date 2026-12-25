@@ -46,6 +46,7 @@ THINGS = {
     "pyre": ("Death_BonePyre", "death_placed_shapes", "PYRE", "death_things", 430, -80),
     "banner": ("War_WarBanner", "banner_shapes", "BANNER", "war_things", 330, -80),
     "portal": ("Void_Portal", "portal_shapes", "PORTAL", "void_things", 460, -86),
+    "crack": ("Void_GraspingTentacles", "crack_shapes", "CRACK", "void_things", 300, 0),
     "anchor": ("Demonic_SoulAnchor", "psyker_shapes", "ANCHOR", "demon", 390, -80),
     "darkseal": ("Void_dark_seal", "dark_seal", "STATES", "void_seal", 480, -90),
     "threads": ("Void_stair_threads", "stair_threads", "STATES", "void_threads", 560, -70),
@@ -70,12 +71,13 @@ CLOSE = {
     "pyre": {"loose": (((60, 40, 10), (1, 0.3, 0.8)),), "gathered": (((5, 0, 62), (1, -0.3, 0.6)),)},
     "banner": {"rolled": (((12, 0, 325), (1, -0.4, 0.3)),), "planted": (((12, 20, 170), (1, 0.4, 0.3)),), "held": (((20, 0, 210), (1, -0.4, 0.3)),), "flag": (((0, 20, 100), (1, -0.3, 0.5)),)},
     "portal": {"rests": (((10, 60, 235), (1, -0.3, 0.3)),), "eye": (((10, 0, 164), (1, -0.25, 0.3)),), "arms": (((10, 48, 165), (1, -0.35, 0.35)),)},
+    "crack": {"there": (((10, 0, 4), (1, -0.4, 1.1)),)},
     "reach": {"dead_arm": (((2, 0, 48), (1, -0.35, 0.45)),), "dead_arm_shut": (((-12, 0, 25), (0.7, -0.8, 0.7)),), "wraith": (((8, 0, 132), (1, -0.4, 0.55)),), "icicles": (((-22, 0, 94), (0.2, -1, 0.35)),)},
 }
 
 #: What a thing may have in one state, all its parts together (the coordinator's limits of 2026-12-23, 18:02): one wagon walks through a dungeon, the others
 #: stand once or twice on a floor. The last six (2026-12-24, 21:08): 8,000, and 3,000 for the pyre, which stands there more often.
-MOST, MORE = 15000, {"wagon": 25000, "anchor": 20000, "pyre": 3000} | dict.fromkeys(("totem", "bloom", "coffin", "banner", "portal"), 8000)
+MOST, MORE = 15000, {"wagon": 25000, "anchor": 20000, "pyre": 3000, "crack": 3000} | dict.fromkeys(("totem", "bloom", "coffin", "banner", "portal"), 8000)
 
 #: Of these things only these states are written to files; the others are for the pictures.
 WRITTEN = {"threads": ("whole", "torn"), "darkseal": ("shut",), "arms": ("bell", "stone1", "stone2", "stone3", "ridge", "ridge_skull", "slab", "slab_broken")}

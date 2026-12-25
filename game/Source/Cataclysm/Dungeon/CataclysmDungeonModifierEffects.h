@@ -6110,6 +6110,8 @@ public:
 	static constexpr float GraspingTentaclesGrabSeconds = 1.5f;
 	static constexpr float GraspingTentaclesGrabCooldownSeconds = 5.0f;
 	static constexpr float GraspingTentaclesGrabMovementLessPercent = 99.0f;
+	/** Its arms push out of the floor for so long before it can take hold. The coordinating session's order of 2026-12-24. */
+	static constexpr float GraspingTentaclesComeOutSeconds = 0.8f;
 
 	static_assert(
 		GraspingTentaclesGrabMovementLessPercent

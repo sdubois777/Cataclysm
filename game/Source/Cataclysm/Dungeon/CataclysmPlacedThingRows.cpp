@@ -573,6 +573,24 @@ void CataclysmPlacedThingRowsFile::TheVoid(TArray<FCataclysmPlacedRow>& Out)
 	Row.Part(TEXT("arm_left"), Always, ModelAt(9.0, 61.0, 176.0) - Reaches, {Counted(JustBefore, Pushes, 0.35f, Reaches)}).While(Pushes);
 	Row.Part(TEXT("arm_right"), Always, ModelAt(9.0, -61.0, 138.0) - Reaches, {Counted(JustBefore, Pushes, 0.35f, Reaches)}).While(Pushes);
 	Add(Out, Row);
+
+	// THE CRACK of Grasping Tentacles bursts: its slabs are thrown up one after the other. The arms that come out of it are
+	// `CataclysmGraspingArms.cpp`'s.
+	FRow Crack(TEXT("Void"), TEXT("GraspingTentacles"), 120.0f, 16.0f);
+	Crack.Thing.Rule = FName(UCataclysmDungeonModifierEffects::GraspingTentaclesKey);
+	Crack.Part(TEXT("inside"), Always, FVector::ZeroVector, {Move(EBy::Arriving, 0.12f, FVector::ZeroVector, FQuat::Identity, FVector(20.0, 20.0, 1.0))},
+			   FQuat::Identity, FVector(0.05, 0.05, 1.0));
+	const auto Slab = [&Crack](const TCHAR* Name, const FVector& At, double Degrees, float Seconds)
+	{
+		const FVector Below(0.0, 0.0, -At.Z - 6.0);
+		Crack.Part(Name, Always, At + Below, {Move(EBy::Arriving, Seconds, -Below)}, ModelTurned(0.0, 0.0, Degrees));
+	};
+	Slab(TEXT("slab1"), ModelAt(47.0, -21.0, 8.0), -24.1, 0.14f);
+	Slab(TEXT("slab2"), ModelAt(8.0, 40.0, 9.0), 78.7, 0.20f);
+	Slab(TEXT("slab3"), ModelAt(-43.0, 27.0, 5.0), 147.9, 0.11f);
+	Slab(TEXT("slab4"), ModelAt(-49.0, -20.0, 9.0), -157.8, 0.26f);
+	Slab(TEXT("slab5"), ModelAt(9.0, -40.0, 6.0), -77.3, 0.17f);
+	Add(Out, Crack);
 }
 
 const TArray<FCataclysmPlacedRow>& CataclysmPlacedThingRows()
