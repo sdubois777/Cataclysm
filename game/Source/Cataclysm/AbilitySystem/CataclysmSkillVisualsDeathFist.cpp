@@ -12,6 +12,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmBodySlide.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 
@@ -236,7 +238,7 @@ namespace CataclysmSkillVisualsDeathFistFile
 		DropsAsItWalks(Scene, BleedsAfterTheRush);
 	}
 
-	/** A flat grey edge to both sides of the way, AS FAR AS THE RUSH STRIKES, laid down as the body passes. */
+	/** A blade of grey dust off each hip, AS FAR AS THE RUSH STRIKES, that runs with the body, and the line each cuts into the dust of the floor as it passes. */
 	void EdgeAlongTheWay(const FScene& Scene)
 	{
 		constexpr float AgainEverySeconds = 0.02f;
@@ -249,14 +251,42 @@ namespace CataclysmSkillVisualsDeathFistFile
 		{
 			return;
 		}
-		Scene.Shown.Every(AgainEverySeconds, [From, Long, Along = Way / Long, Radius = Scene.Place.RadiusCm, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow,
+		// AT THE HIP of the body, which is what `At` has the middle of.
+		constexpr double HipCm = 12.0;
+		ACataclysmModelLook* Wings = FCataclysmDeathGrips::WingsOf(Scene.User, From + FVector(0.0, 0.0, HipCm), Way, Scene.Place.RadiusCm);
+		if (Wings)
+		{
+			Scene.Shown.Add(Wings);
+		}
+		Scene.Shown.Every(AgainEverySeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Wings), bOwn = IsTheUsersOwnSwing(Scene), bFlew = false, Share = 0.0, From, Long, Along = Way / Long, Radius = Scene.Place.RadiusCm, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow,
 											  bDevice = Scene.Place.bFromADevice, Began = Scene.World.GetTimeSeconds(), Laid = 0.0](ACataclysmDeathShown& Shown) mutable
 		{
 			if (!Whose.IsValid())
 			{
 				return;
 			}
-			const double Passed = FMath::Min(1.0, (Shown.GetWorld()->GetTimeSeconds() - Began) / RushIsSeenSeconds) * Long;
+			// WHERE THE BODY IS SEEN NOW, which attacks that are faster make sooner; by the clock for what a trap or a gadget does.
+			const ACataclysmPlayerCharacter* Runner = bOwn ? Cast<ACataclysmPlayerCharacter>(Whose.Get()) : nullptr;
+			double Now = (Shown.GetWorld()->GetTimeSeconds() - Began) / RushIsSeenSeconds;
+			if (Runner && Runner->IsTheBodyFlying() && Share < 1.0)
+			{
+				bFlew = true;
+				Now = FVector::DotProduct(Runner->GetMesh()->GetComponentLocation() - From, Along) / Long;
+			}
+			else if (bFlew)
+			{
+				Now = 1.0;
+			}
+			Share = FMath::Clamp(Now, Share, 1.0);
+			if (Its.IsValid() && !Its->IsEnding())
+			{
+				Its->MoveTo(From + FVector(0.0, 0.0, HipCm) + Along * Long * Share);
+				if (Share >= 0.98)
+				{
+					Its->Close();
+				}
+			}
+			const double Passed = Share * Long;
 			for (; Laid <= Passed; Laid += EachCm)
 			{
 				FCataclysmVisualPlace Edge;
@@ -269,7 +299,20 @@ namespace CataclysmSkillVisualsDeathFistFile
 		});
 	}
 
+	/** Its burst: solid splinters of bone, as far as it strikes. */
+	void SplintersFly(const FScene& Scene)
+	{
+		Scene.Shown.Add(FCataclysmDeathGrips::SplintersFrom(Scene.User, Scene.Place.At, Scene.Place.RadiusCm));
+	}
+
 	// ---------------------------------------------------------------- Nightshade
+
+	/** The juice runs out over the floor, as far as it strikes, and dries. */
+	void JuiceRunsOut(const FScene& Scene)
+	{
+		constexpr float LiesSeconds = 2.4f;
+		Scene.Shown.Add(FCataclysmDeathGrips::Spill(Scene.User, Scene.Place.At, Scene.Place.RadiusCm, LiesSeconds));
+	}
 
 	/** The vial turns over in the air. ITS ENCHANTMENT: what hops on from where it broke is its broken neck. */
 	void VialFlies(const FScene& Scene)
@@ -333,7 +376,9 @@ namespace CataclysmSkillVisualsDeathFistFile
 		{TEXT("Death_Fist_Support"), EMoment::Wound, &StalksBreakOut, ESign::Stalks},
 		{TEXT("Death_Fist_Support"), EMoment::Cursed, &StalksWindRoundIt, ESign::Stalks},
 		{TEXT("Death_Fist_Heavy"), EMoment::Wound, &HandSinksIn, ESign::Print},
-		{TEXT("Death_Fist_Movement"), EMoment::Leave, &EdgeAlongTheWay, ESign::Count, nullptr, nullptr, 0.5f},
+		{TEXT("Death_Fist_Movement"), EMoment::Leave, &EdgeAlongTheWay, ESign::Wing, nullptr, nullptr, 0.5f},
+		{TEXT("Death_Fist_Heavy"), EMoment::Rupture, &SplintersFly, ESign::Splinter, nullptr, nullptr, 1.8f},
+		{TEXT("Death_Fist_Special"), EMoment::Arrive, &JuiceRunsOut, ESign::Spill, nullptr, nullptr, 2.5f},
 		{TEXT("Death_Fist_Movement"), EMoment::Wound, &BleedsFromTheRush, ESign::Count},
 		{TEXT("Death_Fist_Special"), EMoment::Flight, &VialFlies, ESign::Vial},
 		{TEXT("Death_Fist_Special"), EMoment::Hit, &RimeAtTheFeet, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},

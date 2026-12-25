@@ -2732,6 +2732,11 @@ void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& La
 	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
 	if (FVector::Dist2D(Here, Self->GetActorLocation()) > SeenAsAStepCm)
 	{
+		// AND THE BODY IS SEEN TO SLIDE THERE on its feet, as fast as an enemy that is pulled as far, while the character stands there already.
+		if (ACataclysmPlayerCharacter* const Pulled = Cast<ACataclysmPlayerCharacter>(Self))
+		{
+			Pulled->FlyTheBodyHereFrom(Here, FCataclysmBodySlide::SecondsFor(FVector::Dist2D(Here, Self->GetActorLocation())), /*HighestCm=*/0.0f);
+		}
 		// ON THE ENEMY IT IS PULLED TO, and not on the user as other steps are: what pulls is fastened there.
 		DrawItsOwnEffects(ECataclysmVisualMoment::Step, Here, Self->GetActorLocation(), Farthest);
 	}

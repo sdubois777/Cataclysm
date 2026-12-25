@@ -987,7 +987,17 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsRushTest, "Cataclysm.DeathGrips.T
 		Place.Toward = FVector(12.0f * M, 0.0f, 0.0f);
 		Place.RadiusCm = 2.0f * M * Area;
 		FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Leave, TEXT("Death"), Place);
-		CataclysmTestWorld::RunClock(World, 0.6f, 1.0f / 60.0f);
+		const TArray<ACataclysmModelLook*> Wings = LooksIn(World);
+		const UInstancedStaticMeshComponent* Blades = Wings.Num() == 1 ? PiecesOf(Wings[0], ESign::Wing) : nullptr;
+		if (!TestTrue(TEXT("**A BLADE OF DUST TO EACH SIDE**"), Blades && Blades->GetInstanceCount() == 2))
+		{
+			return false;
+		}
+		TestEqual(TEXT("**WHICH REACHES AS FAR AS IT STRIKES**"), Blades->PerInstanceSMCustomData[LengthAt], Place.RadiusCm, 0.5f);
+		CataclysmTestWorld::RunClock(World, 0.2f, 1.0f / 60.0f);
+		const double Ran = Wings[0]->GetActorLocation().X;
+		TestTrue(*FString::Printf(TEXT("**AND RUNS WITH THE BODY**: %.0f cm"), Ran), Ran > 4.0 * M && Ran < 11.0 * M);
+		CataclysmTestWorld::RunClock(World, 0.4f, 1.0f / 60.0f);
 		double Nearest = 1.0e9, Farthest = 0.0, Gap = 0.0;
 		const TArray<FAsked> Edges = AskedAt(Answer, Row, EMoment::Fester, TEXT("NS_Death_Edges"));
 		for (const FAsked& Edge : Edges)
@@ -1025,6 +1035,27 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsSizesTest, "Cataclysm.DeathGrips.
 			FCataclysmSkillVisuals::Play(User, One.Row, One.Moment, TEXT("Death"), Place);
 			const TArray<FAsked> Asked = AskedAt(Answer, One.Row, One.Moment, One.Path);
 			TestTrue(*FString::Printf(TEXT("**%s AS WIDE AS %.0f cm**"), One.Path, Cm), Asked.Num() == 1 && FMath::IsNearlyEqual(Asked[0].DrawnCm, Cm, 0.5f));
+			// AND WHAT IS A MODEL, or a sheet on the floor, reaches as far.
+			Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+			FCataclysmDeathLooks::Look.Play(*User, One.Row, One.Moment, TEXT("Death"), Place);
+			const bool bBones = One.Moment == EMoment::Rupture;
+			int32 Pieces = 0;
+			float Farthest = 0.0f;
+			for (ACataclysmModelLook* Look : LooksIn(World))
+			{
+				for (int32 Which = 0; Which < (bBones ? 4 : 1); ++Which)
+				{
+					const UInstancedStaticMeshComponent* Drawn = Look->DrawnWith(FCataclysmDeathSigns::ModelOf(bBones ? ESign::Splinter : ESign::Spill, Which));
+					for (int32 Index = 0; Drawn && Index < Drawn->GetInstanceCount(); ++Index)
+					{
+						++Pieces;
+						Farthest = FMath::Max(Farthest, Drawn->PerInstanceSMCustomData[Index * Drawn->NumCustomDataFloats + LengthAt]);
+					}
+				}
+				Look->Destroy();
+			}
+			TestEqual(TEXT("so many splinters, or one pool"), Pieces, bBones ? FCataclysmDeathGrips::Splinters : 1);
+			TestEqual(*FString::Printf(TEXT("**AND AS FAR AS %.0f cm**"), Cm), Farthest, bBones ? Cm : Cm * 2.0f, 0.5f);
 		}
 	}
 	return true;
@@ -1289,6 +1320,60 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsTurnsTest, "Cataclysm.DeathGrips.
 	TestEqual(TEXT("**AND NOT THE LARGE ONE ROUND ALL OF THEM**"), AskedAt(Answer, Row, EMoment::Way).Num(), 0);
 	CataclysmTestWorld::RunClock(World, 4.5f, 1.0f / 60.0f);
 	TestEqual(TEXT("**A RING OF DUST FOR EACH**"), AskedAt(Answer, Row, EMoment::Under, TEXT("NS_Death_Jumps")).Num(), 2);
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsRoundTest, "Cataclysm.DeathGrips.OneChainGoesOnceRoundAndThenWindsUpWithEverybodyItCaught")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Whip_Special");
+	constexpr float Far = 6.0f * M;
+	constexpr int32 LateAt = 0;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+	const ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(0.0f, 4.0f * M, 0.0f));
+	const FVector Stood = Enemy->GetActorLocation();
+	// AS THE RULES DO IT: hauled in first, then the chain is drawn, and then what it does to each.
+	Enemy->SetActorLocation(FVector(0.0f, 1.0f * M, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
+	FCataclysmBodySlide::From(Enemy, Stood);
+	FCataclysmVisualPlace Place;
+	Place.Toward = FVector(100.0, 0.0, 0.0);
+	Place.RadiusCm = Far;
+	FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::AllRound, TEXT("Death"), Place);
+	const TArray<ACataclysmModelLook*> Chains = LooksIn(World);
+	const UInstancedStaticMeshComponent* Collars = Chains.Num() == 1 ? PiecesOf(Chains[0], ESign::Collar) : nullptr;
+	if (!TestTrue(TEXT("**ONE CHAIN**, with collars on it"), Collars && PiecesOf(Chains[0], ESign::Tow)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("several"), Collars->GetInstanceCount(), 4);
+	FTransform First, Last;
+	Collars->GetInstanceTransform(0, First, /*bWorldSpace=*/true);
+	Collars->GetInstanceTransform(3, Last, /*bWorldSpace=*/true);
+	TestTrue(TEXT("**ALL THE SAME WAY** and not like spokes"), First.GetUnitAxis(EAxis::X).Equals(Last.GetUnitAxis(EAxis::X), 0.001));
+	TestEqual(TEXT("the last at its end"), Collars->PerInstanceSMCustomData[3 * Collars->NumCustomDataFloats + LengthAt + 2], 1.0f, 0.001f);
+	Place.At = Stood;
+	Place.Body = Enemy;
+	FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Hit, TEXT("Death"), Place);
+	const ACataclysmModelLook* OnIt = nullptr;
+	for (const ACataclysmModelLook* Look : LooksIn(World))
+	{
+		OnIt = Look != Chains[0] ? Look : OnIt;
+	}
+	if (!TestTrue(TEXT("**A COLLAR ON ITS NECK AND NO CHAIN OF ITS OWN**"), OnIt && LooksIn(World).Num() == 2 && PiecesOf(OnIt, ESign::Collar) && !PiecesOf(OnIt, ESign::Tow)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**WHICH SHUTS AS THE CHAIN COMES PAST**, a quarter of the way round"), PiecesOf(OnIt, ESign::Collar)->PerInstanceSMCustomData[LateAt], 0.3f * 0.25f, 0.01f);
+	CataclysmTestWorld::RunClock(World, 0.25f, 1.0f / 60.0f);
+	TestTrue(TEXT("**IT STANDS WHERE IT WAS CAUGHT** until the chain has been round"), FVector::Dist2D(FCataclysmBodySlide::SeenAt(*Enemy), Stood) < 20.0);
+	CataclysmTestWorld::RunClock(World, 0.5f, 1.0f / 60.0f);
+	TestTrue(TEXT("**AND THEN IT IS HAULED IN**"), FVector::Dist2D(FCataclysmBodySlide::SeenAt(*Enemy), Enemy->GetActorLocation()) < 5.0);
+	CataclysmTestWorld::RunClock(World, 2.5f);
+	TestEqual(TEXT("**NONE STAYS**"), LooksIn(World).Num(), 0);
 	return true;
 }
 

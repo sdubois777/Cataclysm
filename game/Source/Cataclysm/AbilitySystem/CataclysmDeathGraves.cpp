@@ -273,16 +273,17 @@ ACataclysmModelLook* FCataclysmDeathGraves::Earth(const AActor& User, const FVec
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Torn, 1), Holds);
 }
 
-ACataclysmModelLook* FCataclysmDeathGraves::DeadEarth(const AActor& User, const FVector& At, float WideCm, float Seconds)
+ACataclysmModelLook* FCataclysmDeathGraves::DeadEarth(const AActor& User, const FVector& At, float WideCm, float Seconds, bool bWide)
 {
 	using namespace CataclysmDeathGravesFile;
 	/** The kind of ground its material draws (`EARTH_SKIN` in `tools/generate_death_signs.py`). */
 	constexpr float HasALightInItsCracks = 4.0f;
+	constexpr float AndIsWide = 6.0f;
 	FCataclysmModelPiece Dead = PieceOf(ESign::Earth, Seconds);
 	Dead.Stands = FTransform(At);
 	Dead.OverTheFloorCm = 0.0f;
 	Dead.LengthCm = Dead.SizeCm = WideCm;
-	Dead.Bend = HasALightInItsCracks;
+	Dead.Bend = bWide ? AndIsWide : HasALightInItsCracks;
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Dead, 1));
 }
 

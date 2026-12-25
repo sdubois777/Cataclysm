@@ -89,6 +89,52 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		});
 	}
 
+	/** What a later moment of the same use has to find again. Those that are gone are dropped as the next is put in. IT LIVES AS LONG AS THE GAME. */
+	using FFoundAgain = TMap<TWeakObjectPtr<const AActor>, TArray<TWeakObjectPtr<ACataclysmModelLook>>>;
+
+	void Remember(FFoundAgain& All, const AActor& User, ACataclysmModelLook* Look)
+	{
+		for (auto One = All.CreateIterator(); One; ++One)
+		{
+			One.Value().RemoveAll([](const TWeakObjectPtr<ACataclysmModelLook>& Its) { return !Its.IsValid(); });
+			if (!One.Key().IsValid() || One.Value().IsEmpty())
+			{
+				One.RemoveCurrent();
+			}
+		}
+		if (Look)
+		{
+			All.FindOrAdd(&User).Add(Look);
+		}
+	}
+
+	/** The one of this user's that is nearest to a place, and no longer among them. Null for none within so far. */
+	ACataclysmModelLook* TakeTheNearest(FFoundAgain& All, const AActor& User, const FVector& To, double WithinCm)
+	{
+		TArray<TWeakObjectPtr<ACataclysmModelLook>>* Its = All.Find(&User);
+		int32 Nearest = INDEX_NONE;
+		double Least = WithinCm;
+		for (int32 Index = 0; Its && Index < Its->Num(); ++Index)
+		{
+			const double Far = (*Its)[Index].IsValid() ? FVector::Dist2D((*Its)[Index]->GetActorLocation(), To) : TNumericLimits<double>::Max();
+			if (Far <= Least)
+			{
+				Least = Far;
+				Nearest = Index;
+			}
+		}
+		if (Nearest == INDEX_NONE)
+		{
+			return nullptr;
+		}
+		ACataclysmModelLook* Found = (*Its)[Nearest].Get();
+		Its->RemoveAtSwap(Nearest);
+		return Found;
+	}
+
+	/** Soul Lash's lashes that are out, and Gallows Chain's collars that fly. */
+	FFoundAgain LashesOut, CollarsFlying;
+
 	// ---------------------------------------------------------------- the basic attack and Soul Lash
 
 	/** One low ring of dust jumps off the floor, once, after so long. */
@@ -147,7 +193,12 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		constexpr float HalfDegrees = 22.5f;
 		FVector From = Scene.Place.At;
 		From.Z = IsTheUsersOwnSwing(Scene) ? HandOf(Scene.User).Z : From.Z;
-		Scene.Shown.Add(FCataclysmDeathGrips::Lash(Scene.User, From, Scene.Place.Toward, Scene.Place.RadiusCm, HalfDegrees, /*bHooks=*/true));
+		ACataclysmModelLook* Spine = FCataclysmDeathGrips::Lash(Scene.User, From, Scene.Place.Toward, Scene.Place.RadiusCm, HalfDegrees, /*bHooks=*/true);
+		Scene.Shown.Add(Spine);
+		if (IsTheUsersOwnSwing(Scene))
+		{
+			Remember(LashesOut, Scene.User, Spine);
+		}
 	}
 
 	void RotsWhereItCaught(const FScene& Scene)
@@ -155,24 +206,62 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		RotTheWound(Scene);
 	}
 
-	/** Its enchantment: a hook sits in the farthest enemy, and the user slides along the rope to it. */
+	/** Its enchantment: the last hook of the lash sits in the farthest enemy, and THE LASH ITSELF, from the hand to there, draws the user in as it grows shorter. */
 	void HookAndSlidesThere(const FScene& Scene)
 	{
 		if (!Scene.Place.Body || Scene.Place.bFromADevice)
 		{
 			return;
 		}
-		constexpr float LiesSeconds = 0.8f;
+		/** Not nought, which is a blow from above. */
+		constexpr float HardlySweepsDegrees = 0.05f;
+		constexpr float ShortestCm = 60.0f;
+		constexpr double WhereverItIsCm = 1000.0;
+		// IN THE PLACE OF THE ONE THAT STRUCK, or two would lie side by side.
+		if (ACataclysmModelLook* Struck = TakeTheNearest(LashesOut, Scene.User, Scene.Place.At, WhereverItIsCm))
+		{
+			Struck->Destroy();
+		}
+		const FVector Hand = HandOf(Scene.User);
 		const FVector Chest = FCataclysmBodySlide::ChestSeenAt(*Scene.Place.Body);
-		const FVector From(Scene.Place.At.X, Scene.Place.At.Y, Chest.Z);
-		Scene.Shown.Add(FCataclysmDeathGraves::HookedOn(Scene.User, Chest, From, LiesSeconds, /*bRope=*/true));
+		ACataclysmModelLook* Spine = FCataclysmDeathGrips::Lash(Scene.User, Hand, Chest, FMath::Max(ShortestCm, static_cast<float>(FVector::Dist(Hand, Chest))), HardlySweepsDegrees, /*bHooks=*/true, {},
+																 HoldsSeconds);
+		if (!Spine)
+		{
+			return;
+		}
+		Scene.Shown.Add(Spine);
+		Scene.Shown.Every(EachFrameSeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Spine), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Who = TWeakObjectPtr<const AActor>(Scene.Place.Body),
+											 Began = (Chest - Hand).GetSafeNormal2D().ToOrientationQuat(), BeganAt = Scene.World.GetTimeSeconds()](ACataclysmDeathShown&)
+		{
+			if (!Its.IsValid() || !Whose.IsValid() || !Who.IsValid() || Its->IsEnding())
+			{
+				return;
+			}
+			const FVector From = HandOf(*Whose);
+			const FVector Way = FCataclysmBodySlide::ChestSeenAt(*Who) - From;
+			Its->MoveTo(From);
+			if (Way.Size() > 5.0)
+			{
+				Its->SetActorRotation(Way.ToOrientationQuat() * Began.Inverse());
+			}
+			// ITS LAST HOOK STAYS IN THE ENEMY, though the material hauls it back.
+			const float Out = FCataclysmDeathGrips::LashIsOut(static_cast<float>(Its->GetWorld()->GetTimeSeconds() - BeganAt));
+			Its->SetLength(FMath::Max(ShortestCm, static_cast<float>(Way.Size())) / Out);
+		});
 	}
 
 	/** Its other one: the rot is torn off one enemy and slaps onto this one. */
 	void RotSlapsOn(const FScene& Scene)
 	{
 		/** `NS_Death_Rag` arrives after so long. */
-		constexpr float ArrivesSeconds = 0.24f;
+		constexpr float ArrivesSeconds = 0.36f;
+		constexpr float RagCmWide = 95.0f;
+		if (Scene.Place.Body)
+		{
+			const FVector Chest = FCataclysmBodySlide::ChestSeenAt(*Scene.Place.Body);
+			Scene.Shown.Add(FCataclysmDeathGrips::RagFlies(Scene.User, FVector(Scene.Place.At.X, Scene.Place.At.Y, FMath::Max(Scene.Place.At.Z, Chest.Z)), Chest, RagCmWide, ArrivesSeconds));
+		}
 		Scene.Shown.Every(ArrivesSeconds, [Who = TWeakObjectPtr<const AActor>(Scene.Place.Body), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow,
 										   From = Scene.Place.At, bThere = false](ACataclysmDeathShown& Shown) mutable
 		{
@@ -285,7 +374,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 	/** Its other one: ground frozen black, a pale light deep in its cracks. */
 	void GraveCold(const FScene& Scene)
 	{
-		Scene.Shown.Add(FCataclysmDeathGraves::DeadEarth(Scene.User, Scene.Place.At, Scene.Place.RadiusCm * 2.0f, 0.0f));
+		Scene.Shown.Add(FCataclysmDeathGraves::DeadEarth(Scene.User, Scene.Place.At, Scene.Place.RadiusCm * 2.0f, 0.0f, /*bWide=*/true));
 	}
 
 	// ---------------------------------------------------------------- Soul Herd
@@ -306,6 +395,8 @@ namespace CataclysmSkillVisualsDeathWhipFile
 	{
 		constexpr float LongestCm = 1600.0f;
 		constexpr double OverTheHeadsCm = 260.0;
+		/** Half as long as one piece of that dust is, so that everywhere two lie over each other: one alone was hardly seen. */
+		constexpr double EachDustCm = DragCm * 0.5;
 		USceneComponent* On = Scene.Shown.On();
 		if (!On)
 		{
@@ -319,6 +410,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 			return;
 		}
 		Scene.Shown.Add(Look);
+		Remember(CollarsFlying, Scene.User, Look);
 		Scene.Shown.Every(EachFrameSeconds, [Its = TWeakObjectPtr<ACataclysmModelLook>(Look), From, Was = From, Began = Goes.Rotation(), Hand = From, DustyTo = 0.0, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow,
 											 bDevice = Scene.Place.bFromADevice](ACataclysmDeathShown& Shown) mutable
 		{
@@ -336,7 +428,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 				const double Share = FMath::Clamp(FVector::Dist2D(From, Is) / Whole, 0.0, 1.0);
 				Is.Z += 4.0 * OverTheHeadsCm * Share * (1.0 - Share);
 			}
-			else if (Whose.IsValid() && FVector::Dist2D(From, Is) >= DustyTo + DragCm)
+			else if (Whose.IsValid() && FVector::Dist2D(From, Is) >= DustyTo + EachDustCm)
 			{
 				// DUST ON THE FLOOR ALONG ITS WAY, and none under one that goes high over all heads.
 				const FVector Along = (Is - From).GetSafeNormal2D();
@@ -344,7 +436,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 				Dust.At = From + Along * DustyTo;
 				Dust.Toward = Dust.At + Along * DragCm;
 				Dust.bFromADevice = bDevice;
-				DustyTo += DragCm;
+				DustyTo += EachDustCm;
 				FCataclysmSkillVisuals::Play(Whose.Get(), Row, DustOffTheRope, Death, Dust);
 			}
 			const FVector Step = Is - Was;
@@ -360,6 +452,19 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		});
 	}
 
+	/** ONE CHAIN GOES ONCE ROUND in so long, like the hand of a clock, and then it winds up with everybody on it. */
+	constexpr float RoundSeconds = 0.30f;
+	constexpr float WindsSeconds = 0.30f;
+
+	/** The chain that each user swings round, from which way and since when: the blows of the same moment ask when it comes past. IT LIVES AS LONG AS THE GAME. */
+	struct FSwings
+	{
+		double BeganAt = -1.0;
+		double FromYaw = 0.0;
+		FVector Middle = FVector::ZeroVector;
+	};
+	TMap<TWeakObjectPtr<const AActor>, FSwings> SwingsRound;
+
 	/** It shuts on the neck and hauls. */
 	void CollarShuts(const FScene& Scene)
 	{
@@ -371,22 +476,49 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		{
 			return;
 		}
+		// CAUGHT BY THE ONE CHAIN THAT GOES ROUND: its collar shuts as that comes past, and all are hauled in together when it has been round.
+		const FSwings* Swings = SwingsRound.Find(&Scene.User);
+		if (Swings && Swings->BeganAt == Scene.World.GetTimeSeconds())
+		{
+			const double Yaw = (FCataclysmBodySlide::SeenAt(*Enemy) - Swings->Middle).Rotation().Yaw;
+			const float Share = static_cast<float>(FMath::Fmod(Yaw - Swings->FromYaw + 720.0, 360.0) / 360.0);
+			Scene.Shown.Add(FCataclysmDeathGrips::CollarAlone(Scene.User, *Enemy, Swings->Middle, Share * RoundSeconds, RoundSeconds + WindsSeconds + 0.6f));
+			FCataclysmBodySlide::Wait(Enemy, RoundSeconds);
+			RimeWhileSlowed(Scene, *Enemy, SlowedByPercent);
+			return;
+		}
+		// THE ONE THAT FLEW HERE IS GONE AT ONCE, or two chains are seen for as long as the shot's own look takes to end.
+		constexpr double FlewHereCm = 500.0;
+		if (ACataclysmModelLook* Flew = TakeTheNearest(CollarsFlying, Scene.User, Scene.Place.At, FlewHereCm))
+		{
+			Flew->Destroy();
+		}
 		const FVector To = Scene.Place.bFromADevice ? Scene.Place.At - (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D() * DeviceStandsCm : HandOf(Scene.User);
 		KeepsUp(Scene, FCataclysmDeathGrips::CollarOn(Scene.User, *Enemy, To, HoldsSeconds), To);
 		RimeWhileSlowed(Scene, *Enemy, SlowedByPercent);
 	}
 
-	/** Its other one: swung once round with many collars, AS FAR AS IT STRIKES, and wound up with everybody on it. */
+	/** Its other one: ONE chain with several collars along it goes once round, AS FAR AS IT STRIKES, and is wound up with everybody it caught. */
 	void CollarsGoRound(const FScene& Scene)
 	{
-		constexpr int32 Collars = 8;
-		constexpr float OutSeconds = 0.08f;
-		constexpr float RoundSeconds = 0.42f;
+		constexpr int32 Collars = 4;
+		constexpr float OutSeconds = 0.05f;
+		/** It goes on round while it is wound up, by so many degrees. */
+		constexpr float WindsDegrees = 300.0f;
 		constexpr float ShortestCm = 45.0f;
 		FVector Middle = Scene.Place.At;
 		Middle.Z += 15.0;
 		const float Far = Scene.Place.RadiusCm;
-		ACataclysmModelLook* Look = FCataclysmDeathGrips::CollarsAllRound(Scene.User, Middle, Collars, Far);
+		const FVector Goes = (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D(UE_SMALL_NUMBER, Scene.User.GetActorForwardVector());
+		for (auto One = SwingsRound.CreateIterator(); One; ++One)
+		{
+			if (!One.Key().IsValid())
+			{
+				One.RemoveCurrent();
+			}
+		}
+		SwingsRound.Add(&Scene.User, {Scene.World.GetTimeSeconds(), Goes.Rotation().Yaw, Middle});
+		ACataclysmModelLook* Look = FCataclysmDeathGrips::CollarsOnOneChain(Scene.User, Middle, Goes, Collars, Far);
 		if (!Look)
 		{
 			return;
@@ -400,15 +532,17 @@ namespace CataclysmSkillVisualsDeathWhipFile
 				return;
 			}
 			const float Since = static_cast<float>(Its->GetWorld()->GetTimeSeconds() - Began);
-			if (Since >= RoundSeconds)
+			if (Since >= RoundSeconds + WindsSeconds)
 			{
 				Its->Close();
 				return;
 			}
 			const float Out = FMath::Clamp(Since / OutSeconds, 0.0f, 1.0f);
-			const float In = FMath::SmoothStep(OutSeconds + 0.04f, RoundSeconds, Since);
+			const float Winds = FMath::Clamp((Since - RoundSeconds) / WindsSeconds, 0.0f, 1.0f);
+			// AS FAST AS THE BODIES SLIDE, fast at first (`FCataclysmBodySlide`).
+			const float In = Winds * (2.0f - Winds);
 			FCataclysmDeathGrips::TowIs(*Its, FMath::Lerp(ShortestCm, FMath::Lerp(Far, ShortestCm, In), Out), 0.0f, 4.0f);
-			Its->SetActorRotation(FRotator(0.0, -360.0 * Since / RoundSeconds, 0.0));
+			Its->SetActorRotation(FRotator(0.0, 360.0 * FMath::Min(Since / RoundSeconds, 1.0f) + WindsDegrees * Winds, 0.0));
 		});
 	}
 
@@ -437,7 +571,7 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		{TEXT("Death_Whip_Movement"), EMoment::Arrive, DeathCrumbs, ESize::Body, BodyCm, 3},
 
 		// Gallows Chain.
-		{TEXT("Death_Whip_Special"), DustOffTheRope, DeathDrag, ESize::Length, DragCm, 10},
+		{TEXT("Death_Whip_Special"), DustOffTheRope, DeathDrag, ESize::Length, DragCm, 18},
 		{TEXT("Death_Whip_Special"), EMoment::Hit, DeathShuts, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Whip_Special"), EMoment::Dragged, DeathDrag, ESize::Length, DragCm, StruckAtOnce},
 		{TEXT("Death_Whip_Special"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},
@@ -449,8 +583,8 @@ namespace CataclysmSkillVisualsDeathWhipFile
 		{TEXT("Death_Whip_Support"), EMoment::Dragged, &HandGripsAndHauls, ESign::Grasp, nullptr, nullptr, 1.0f, ESign::Tow},
 		{TEXT("Death_Whip_Heavy"), EMoment::Way, &RibsLash, ESign::Lash, nullptr, nullptr, 0.8f},
 		{TEXT("Death_Whip_Heavy"), EMoment::Wound, &RotsWhereItCaught, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
-		{TEXT("Death_Whip_Heavy"), EMoment::Step, &HookAndSlidesThere, ESign::Chain, nullptr, nullptr, 1.0f},
-		{TEXT("Death_Whip_Heavy"), EMoment::HandedOn, &RotSlapsOn, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.4f},
+		{TEXT("Death_Whip_Heavy"), EMoment::Step, &HookAndSlidesThere, ESign::Lash, nullptr, nullptr, 0.45f},
+		{TEXT("Death_Whip_Heavy"), EMoment::HandedOn, &RotSlapsOn, ESign::Rag, FCataclysmDeathSigns::BodyMaterial, nullptr, 1.2f},
 		{TEXT("Death_Whip_Ultimate"), EMoment::Way, &NooseDrawsShut, ESign::Noose, nullptr, nullptr, 1.5f},
 		{TEXT("Death_Whip_Ultimate"), EMoment::Fester, &NooseForEach, ESign::Noose, nullptr, nullptr, 3.0f, ESign::Tow},
 		{TEXT("Death_Whip_Ultimate"), EMoment::Wound, &RotsWhereItCaught, ESign::Count, FCataclysmDeathSigns::BodyMaterial},

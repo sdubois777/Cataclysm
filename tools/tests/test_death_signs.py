@@ -44,7 +44,7 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
         ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half"),
         ("Stalks", "hemlock_fist"), ("Print", "handprint"), ("Vial", "vial"), ("Lash", "lash"), ("Grasp", "grip_hand"), ("Collar", "collar"), ("Tow", "chain"),
-        ("Noose", "rope"), ("Great_Hook", "hook")]
+        ("Noose", "rope"), ("Great_Hook", "hook"), ("Splinter", "splinter_3"), ("Wing", "burial_cloth"), ("Rag", "burial_cloth"), ("Spill", "burial_cloth")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
@@ -54,8 +54,9 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         if name in ("Bones", "Linen"):
             assert "min(floor(Piece.y), 2)" in text
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
-        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith"))
-        assert f"{skin} = " + ('"""' if name in ("Hour", "Earth") else "DRY") in SCRIPT
+        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith", "Wing", "Rag", "Spill"))
+        # A SHADOW, EARTH, DUST, ROT AND JUICE have no picture of their own on the cloth's flat sheet.
+        assert f"{skin} = " + ('"""' if name in ("Hour", "Earth", "Wing", "Rag", "Spill") else "DRY") in SCRIPT
     assert SCRIPT.count("Of.b > 0.5") == 6, "linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
 
 
@@ -180,7 +181,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
-    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 14
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 17
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.

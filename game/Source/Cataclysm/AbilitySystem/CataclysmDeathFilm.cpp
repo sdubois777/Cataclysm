@@ -463,6 +463,22 @@ namespace CataclysmDeathFilm
 		To.Add(TEXT("worn_swung_round"), 4.0f, FAt(0.0, 0.0), FAt(0.0, 260.0),
 			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(380.0, -160.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}, Dark(-120.0, -430.0, 90.0f)},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 190.0)}}, TEXT("Positive_Your_Gallows_Chain_is_swung_once_around_you_inst"));
+		// WHAT THE TWO DEAREST COST: as many as are ever drawn with a rope or a hook of their own.
+		To.Add(TEXT("last_toll_twelve"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 260.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(210.0, 364.0, -120.0f), FStand{FAt(364.0, 210.0), -150.0f}, Dark(420.0, 0.0, 180.0f),
+				FStand{FAt(364.0, -210.0), 150.0f}, Dark(210.0, -364.0, 120.0f), FStand{FAt(0.0, -420.0), 90.0f}, Dark(-210.0, -364.0, 60.0f),
+				FStand{FAt(-364.0, -210.0), 30.0f}, Dark(-420.0, 0.0, 0.0f), FStand{FAt(-364.0, 210.0), -30.0f}, Dark(-210.0, 364.0, -60.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}}, TEXT("Positive_Your_Last_Toll_drags_the_enemies_it_catches_one"));
+		To.Add(TEXT("last_toll_shuts_on_twelve"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 260.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(210.0, 364.0, -120.0f), FStand{FAt(364.0, 210.0), -150.0f}, Dark(420.0, 0.0, 180.0f),
+				FStand{FAt(364.0, -210.0), 150.0f}, Dark(210.0, -364.0, 120.0f), FStand{FAt(0.0, -420.0), 90.0f}, Dark(-210.0, -364.0, 60.0f),
+				FStand{FAt(-364.0, -210.0), 30.0f}, Dark(-420.0, 0.0, 0.0f), FStand{FAt(-364.0, 210.0), -30.0f}, Dark(-210.0, 364.0, -60.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
+		To.Add(TEXT("soul_herd_twelve"), 3.0f, FAt(0.0, -560.0), FAt(0.0, 0.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(210.0, 364.0, -120.0f), FStand{FAt(364.0, 210.0), -150.0f}, Dark(420.0, 0.0, 180.0f),
+				FStand{FAt(364.0, -210.0), 150.0f}, Dark(210.0, -364.0, 120.0f), FStand{FAt(0.0, -420.0), 90.0f}, Dark(-210.0, -364.0, 60.0f),
+				FStand{FAt(-364.0, -210.0), 30.0f}, Dark(-420.0, 0.0, 0.0f), FStand{FAt(-364.0, 210.0), -30.0f}, Dark(-210.0, 364.0, -60.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}});
 		To.AddSizes(TEXT("soul_lash"), 2.8f, ESlot::Heavy, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 		To.AddSizes(TEXT("last_toll"), 3.0f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 	}

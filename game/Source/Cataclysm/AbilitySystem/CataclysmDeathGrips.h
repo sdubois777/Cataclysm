@@ -36,6 +36,19 @@ struct CATACLYSM_API FCataclysmDeathGrips
 	static ACataclysmModelLook* StalksRound(const AActor& User, const AActor& Enemy);
 	static constexpr int32 StalksRoundIt = 5;
 
+	/** BONE SPLINTERS fly out of a burst at `At` as far as `RadiusCm`, the farthest of them just so far, and lie there. */
+	static ACataclysmModelLook* SplintersFrom(const AActor& User, const FVector& At, float RadiusCm);
+	static constexpr int32 Splinters = 16;
+
+	/** A blade of dust to each side of one who runs along `Goes`, `ReachCm` to each. It stays with its place until it is closed: `MoveTo` takes it along. */
+	static ACataclysmModelLook* WingsOf(const AActor& User, const FVector& At, const FVector& Goes, float ReachCm);
+
+	/** A rag of rot flies from one place to another within `Seconds` and hangs there for a moment. */
+	static ACataclysmModelLook* RagFlies(const AActor& User, const FVector& From, const FVector& To, float LargeCm, float Seconds);
+
+	/** Nightshade runs out over the floor from a place, as far as `RadiusCm`. */
+	static ACataclysmModelLook* Spill(const AActor& User, const FVector& At, float RadiusCm, float Seconds);
+
 	/** The print of an open hand in an enemy's chest, on the side of `From`. NOT WIDER THAN THE CHEST. */
 	static ACataclysmModelLook* PrintOn(const AActor& User, const AActor& Enemy, const FVector& From);
 
@@ -48,8 +61,10 @@ struct CATACLYSM_API FCataclysmDeathGrips
 	 * @param HalfDegrees  half the angle it sweeps, from the right to the left; below nought from the left; nought is a blow straight down
 	 * @param bHooks       its ribs stand open as hooks
 	 */
-	static ACataclysmModelLook* Lash(const AActor& User, const FVector& From, const FVector& Toward, float LongCm, float HalfDegrees, bool bHooks, const FCataclysmModelHold& Holds = {});
+	static ACataclysmModelLook* Lash(const AActor& User, const FVector& From, const FVector& Toward, float LongCm, float HalfDegrees, bool bHooks, const FCataclysmModelHold& Holds = {}, float Seconds = LashSeconds);
 	static constexpr float LashSeconds = 0.62f;
+	/** How much of its length it still has so long after it was shown: it is hauled back from the first (`LASHES` in `tools/generate_death_signs.py`). */
+	static float LashIsOut(float AfterSeconds);
 
 	/** A large bone hand shuts round an enemy from the side of `From`, a rope from its wrist to there. */
 	static FCataclysmDeathHold HandGrips(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
@@ -59,12 +74,14 @@ struct CATACLYSM_API FCataclysmDeathGrips
 
 	/** An iron collar shuts on an enemy's neck, its hinge toward `From` and a chain from there. */
 	static FCataclysmDeathHold CollarOn(const AActor& User, const AActor& Enemy, const FVector& From, float Seconds);
+	/** The same without a chain, after so long. */
+	static ACataclysmModelLook* CollarAlone(const AActor& User, const AActor& Enemy, const FVector& From, float LateSeconds, float Seconds);
 
 	/** An open collar at the end of a chain which is as long as `TowIs` says. The collar stands at the look's own place, the chain runs back from it. */
 	static ACataclysmModelLook* CollarFlies(const AActor& User, const FVector& At, const FVector& Goes, float LongestCm);
 
-	/** So many open collars on chains, all round one place. They are told with `TowIs` how far out they are. */
-	static ACataclysmModelLook* CollarsAllRound(const AActor& User, const FVector& Middle, int32 HowMany, float LongestCm);
+	/** ONE chain from `Middle` along `Goes` with so many open collars along its length, the last at its end. It is told with `TowIs` how long it is. */
+	static ACataclysmModelLook* CollarsOnOneChain(const AActor& User, const FVector& Middle, const FVector& Goes, int32 HowMany, float LongestCm);
 
 	/** A chain between two places, or a rope. */
 	static ACataclysmModelLook* TowBetween(const AActor& User, const FVector& From, const FVector& To, float Seconds, bool bRope);

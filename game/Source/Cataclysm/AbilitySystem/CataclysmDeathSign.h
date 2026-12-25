@@ -86,6 +86,14 @@ enum class ECataclysmDeathSign : uint8
 	Noose,
 	/** A bone hook as tall as a man. */
 	GreatHook,
+	/** Solid bone splinters that fly out of a burst and lie there. Four kinds. */
+	Splinter,
+	/** A curved blade of grey dust off a runner's hip, swept back like a wing. */
+	Wing,
+	/** Grey rot that is torn off one body and slaps onto another. */
+	Rag,
+	/** Juice of nightshade in ragged tongues on the floor. It dries black. */
+	Spill,
 	Count
 };
 
