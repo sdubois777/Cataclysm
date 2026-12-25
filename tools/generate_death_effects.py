@@ -887,8 +887,11 @@ SYSTEMS |= {
                   "speed": f"{OUT} * {UNEVEN} * (230.0 + rand(120.0)) + float3(0.0, 0.0, 50.0 + rand(130.0))", "drag": 1.6, "falls": -760, "colour": f"{JUICE} * 1.6",
                   "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
         "Lies": {"material": TORN, "burst": 15, "life": (1.8, 2.6), "wide": (62, 100), "tall": (50, 84), "floor": True, "tilt": 180, "at": f"{OUT} * (56.0 * sqrt({ALONG})) + float3(0.0, 0.0, 1.0)",
-                 "colour": "lerp(float3(0.030, 0.062, 0.012), float3(0.005, 0.006, 0.005), min(1.0, {age} * 3.0))", "alpha": "1.0 - {age} * {age} * {age} * {age}",
+                 "colour": "float3(0.005, 0.006, 0.005)", "alpha": "1.0 - {age} * {age} * {age} * {age}",
                  "grow": "0.35 + 0.65 * (1.0 - pow(1.0 - min(1.0, {age} * 9.0), 2.0))", "behind": True},
+        # STILL WET AND GREEN for less than a second, over what dries black: a grain's colour is told once, at its birth, and does not know its age.
+        "Wet": {"material": TORN, "burst": 13, "life": (0.6, 0.95), "wide": (56, 92), "tall": (44, 76), "floor": True, "tilt": 180, "at": f"{OUT} * (54.0 * sqrt({ALONG})) + float3(0.0, 0.0, 1.6)",
+                "colour": "float3(0.030, 0.062, 0.012)", "alpha": "1.0 - {age} * {age}", "grow": "0.35 + 0.65 * (1.0 - pow(1.0 - min(1.0, {age} * 4.0), 2.0))"},
         "Rim": {"material": CHIP, "burst": 60, "after": 0.12, "life": (1.0, 1.7), "wide": (4, 9), "tall": (7, 17), "size": THICK, "floor": True, "tilt": 180,
                 "at": f"{OUT} * {UNEVEN} * (90.0 + rand(9.0)) + float3(0.0, 0.0, 2.0)", "colour": RIME, "alpha": "min(1.0, {age} * 8.0) * (1.0 - {age} * {age} * {age})", "grow": "0.6 + 0.4 * min(1.0, {age} * 5.0)"},
         "Glass": {"material": CHIP, "burst": 12, "life": (0.3, 0.55), "wide": (2, 5), "tall": (4, 9), "size": THICK, "at": effects.on_the_floor("8.0"),
