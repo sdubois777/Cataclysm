@@ -86,8 +86,8 @@
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
  * `close` GOES A NINETIETH and saves every frame, so that its film runs at a third of it.
  *
- * THE GAME'S FLOOR IS STILL BLOCKS WITHOUT A LOOK, bright grey, 2026-12-22. `-CataclysmSkillFilmFloor=` and
- * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone. `-CataclysmSkillFilmSun=yaw,pitch,intensity,red,green,blue`
+ * IT STANDS ON THE GAME'S OWN FLOOR. `-CataclysmSkillFilmFloor=` and `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone,
+ * as the older films were taken. `-CataclysmSkillFilmSun=yaw,pitch,intensity,red,green,blue`
  * and `-CataclysmSkillFilmSky=intensity,red,green,blue` give the level's two lights other numbers (`tools/dungeon_light.py`), also for the film alone.
  * The enemies stand still and do not die unless a scene says so, and the interface is taken away. The rest is the game: its floor, its light, its
  * camera and its own use of each skill. It has no automated test: it is a camera, and its films are its check.
