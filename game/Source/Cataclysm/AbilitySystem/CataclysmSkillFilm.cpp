@@ -384,7 +384,9 @@ namespace CataclysmSkillFilm
 				All.Last().Acts.Add(FAct{4.6f + 0.2f * Step, ESlot::None, FAt(FMath::Cos(Heads), FMath::Sin(Heads)) * 100000.0, 0.2f});
 			}
 			All.Last().Acts.Add(FAct{7.6f, ESlot::Aura, FAt(0.0, 200.0)});
-			Add({TEXT("conflagration_twelve"), 5.0f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve, {FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}});
+			// SWITCHED OFF AGAIN before it ends: an aura outlasts its scene, and the next one's first press would end it.
+			Add({TEXT("conflagration_twelve"), 5.0f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve,
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}, FAct{4.4f, ESlot::Aura, FAt(0.0, 200.0)}});
 			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
 			Add({TEXT("worn_splash"), 5.0f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 300.0)}},
 				TEXT("Positive_Each_burn_tick_on_a_hexed_enemy_splashes_20_of"));
