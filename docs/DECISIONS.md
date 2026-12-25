@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-25 — A fallen demon of stone lies in the lava beside the stairs of the lava islands' last floor
 
-**SAID FIRST.** The owner has not seen it yet and has not decided on it. When this was written it had been drawn outside the engine only, and its test had not run.
+**SAID FIRST.** The owner has not seen it yet and has not decided on it. Its test has run and passed in the engine, where it has 14,292 triangles.
 
 **WHAT IT IS.** A horned demon of broken stone, about 9 m wide, chained at its wrist and sunk to the chest in the lava. It roars, one horn is broken off, and one hand reaches up.
 It is made by our own scripts from a field of distances (`tools/models/lava_statue.py`, `lava_statue_model.py`) and has 14,296 triangles. Its stone is that of the crags, with soot in
