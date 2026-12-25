@@ -44,7 +44,7 @@ def test_every_rotation_written_is_of_length_1(monkeypatch):
 
 def test_the_game_is_given_every_picture_of_our_clips():
     """The files say at which rate a clip was made and at which it is packed. 268 of ours were packed at half of it until 2026-12-24, so what the game
-    showed was up to 7 cm from the clip as it was made."""
+    showed was up to 26 cm off at a hand and 2.5 m at the tip of an axe, for one picture."""
     rate = re.compile(rb"(Source|Target) Frame Rate\x00.{4}([\d.]+)\x00", re.DOTALL)
     listed = subprocess.run(["git", "ls-files", "game/Content"], cwd=TOOLS.parent, capture_output=True, text=True, check=True).stdout.splitlines()
     read, halved = 0, []
