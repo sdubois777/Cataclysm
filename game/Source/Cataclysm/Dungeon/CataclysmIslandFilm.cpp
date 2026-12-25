@@ -22,6 +22,8 @@
 #include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Empire/CataclysmDungeonKind.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
@@ -31,7 +33,6 @@
 #include "Misc/App.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
-#include "RHI.h"
 #include "Save/CataclysmSaveApply.h"
 #include "UnrealClient.h"
 
@@ -484,15 +485,21 @@ namespace CataclysmIslandFilm
 		{
 			const FVector To = Floor.WorldOfCell(Film.Place == 0 ? YardOf(Plan) : OldRoadOf(Plan));
 			Player.TeleportTo(FVector(To.X, To.Y, Player.GetActorLocation().Z), FRotator::ZeroRotator);
+			// THE TIMES ARE FILLED ONLY WHILE THE LINE THAT SHOWS THEM IS ON; this word turns it on once and off again.
+			if (Film.Place == 0)
+			{
+				GEngine->Exec(Floor.GetWorld(), TEXT("stat unit"));
+			}
 		}
 		if (At == 0 && Floor.OpenGround())
 		{
 			ShowPart(*Floor.OpenGround(), Hidden);
 		}
 		// THE FIRST ROUND IS NOT COUNTED either: what is drawn for the first time costs more.
-		if (Turn >= Ways && At >= FramesNotCounted)
+		const FStatUnitData* Times = GEngine->GameViewport ? GEngine->GameViewport->GetStatUnitData() : nullptr;
+		if (Turn >= Ways && At >= FramesNotCounted && Times)
 		{
-			Film.Milliseconds[Film.Place][Hidden] += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+			Film.Milliseconds[Film.Place][Hidden] += Times->RawGPUFrameTime[0];
 			++Film.Counted[Film.Place][Hidden];
 		}
 		if (Film.Frame + 1 < FramesOfATurn * Ways * (TurnsEach + 1))
