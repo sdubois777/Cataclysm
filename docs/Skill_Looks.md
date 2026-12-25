@@ -471,7 +471,7 @@ Greataxe that day, and said of it: "Looks right now".
 
 | Skill | How it looks | What the character does |
 |---|---|---|
-| **Conflagration** | A low ring of hellfire burns around you; a burning enemy that dies in it passes its flame on. | A short gesture of the free hand; you keep walking. |
+| **Conflagration** | The ground around you is burnt black in a ring, embers glow in its cracks and small dark flames lick up here and there; a burning enemy that dies in it passes its flame on. | A short gesture of the free hand; you keep walking. |
 
 ## War
 

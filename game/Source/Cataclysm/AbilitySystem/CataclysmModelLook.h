@@ -146,6 +146,9 @@ public:
 	/** A colour of the materials: every one that has a parameter of this name takes it. */
 	void Paint(FName Parameter, const FLinearColor& Colour);
 
+	/** FOR ONE WITH A SEE-THROUGH MATERIAL: the lower the number, the sooner it is drawn, and all of a higher one lie over it. 0 when nobody says. */
+	void SortAt(int32 Priority);
+
 	/**
 	 * The floor is left: every look goes at once, because the next one is built at the same place. ONE ON A BODY THAT GOES ALONG STAYS, for
 	 * the aura a player wears down the stairs. Called when everything else of the floor is gone, because a look may hang on any of it. Answers
@@ -208,6 +211,7 @@ private:
 	TArray<FToDraw> ToDraw;
 	float Born = 0.0f;
 	TArray<TPair<FName, FLinearColor>> Colours;
+	int32 SortsAt = 0;
 	TFunction<void()> AlsoEnds;
 
 	/** A number that goes from one value to another. */

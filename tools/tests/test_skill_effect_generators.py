@@ -37,6 +37,7 @@ def tables(name: str):
 
 MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
+BURNT_PLACES = EFFECTS.burnt_places
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
     VOID = tables("generate_void_effects")
@@ -64,6 +65,8 @@ def test_each_picture_a_material_uses_is_committed():
         assert set(numbers) <= set(MATERIALS.SCALARS), name
         assert MATERIALS.PICTURES[noise], f"{name}: a noise has to repeat at its edges, or its sliding shows a seam"
         used |= {shape, noise}
+    # THE BURNT STRIP'S PICTURE is on a material of its own, which is no instance.
+    used |= set(re.findall(r'"(T_FX_\w+)"', (ROOT / "tools/generate_burnt_ring.py").read_text(encoding="utf-8")))
     assert used == set(MATERIALS.PICTURES)
 
 
@@ -212,7 +215,7 @@ def lowest(spec: dict, scale: float, floor: float) -> float:
     heights = []
     for most in (False, True):
         names = {"float3": lambda *of: Place(map(float, of)), "rand": lambda of, most=most: of if most else 0.0, "cos": math.cos, "sin": math.sin,
-                 "frac": lambda of: of % 1.0, "pow": pow, "sqrt": math.sqrt}
+                 "frac": lambda of: of % 1.0, "fmod": math.fmod, "floor": math.floor, "pow": pow, "sqrt": math.sqrt}
         heights.append(eval(said, {"__builtins__": {}}, names)[2] + floor)
     return min(heights)
 
@@ -256,6 +259,102 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
     assert lowest({"at": "float3(0, 0, -62.0)"}, 2.31, 96.0) == pytest.approx(-47.2, abs=0.1)
     twice = {"at": EFFECTS.on_the_floor("2.0"), "floor": True}
     assert lowest(twice, 1.0, 96.0) == pytest.approx(-94.0)
+
+
+def lies_on_the_floor(spec: dict) -> bool:
+    """Whether an emitter's particles move with the effect and are placed from the floor."""
+    return bool(spec.get("follows")) and (bool(spec.get("floor")) or "User.Floor" in spec["at"])
+
+
+def test_what_lies_on_the_floor_round_a_body_is_marked_so_that_it_does_not_turn_with_it():
+    """The owner on Conflagration's ring, 2026-12-24: "it spins with you when you turn which is super annoying"."""
+    marked = []
+    for played in TABLES:
+        system = dict(re.findall(r'constexpr const TCHAR\* (\w+) =\s*TEXT\("/Game/Effects/Systems/Skills/(\w+)\.', played))
+        # NOT `Carried` AND `Ploughs`: what goes ahead of a charge has a front, and turns with it.
+        for row, moment, effect, rest in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(While|HeldOn|Sheltered|Cursed|Commanded|DeviceHolds), (\w+), (ESize::[^}]*)\}', played):
+            if effect in system and any(lies_on_the_floor(spec) for spec in PLAYABLE[system[effect]].values()):
+                assert "ESize::Radius" in rest or "bOnTheFloor=*/true" in rest, (row, moment)
+                marked.append((row, moment))
+                assert not any("spin" in spec and spec.get("floor") for spec in PLAYABLE[system[effect]].values()), (row, moment, "it may not turn by itself either")
+    assert {("Demonic_All_Aura", "While"), ("Demonic_All_Aura", "Cursed"), ("Demonic_Greataxe_Support", "HeldOn"), ("War_All_Aura", "While")} <= set(marked)
+
+
+def worked_out(expression: str, number: int, rand=lambda most: most / 2.0):
+    """What an expression of a particle's number gives, for the few functions the burnt ring uses. A place on the floor is one complex number."""
+    names = {"cos": math.cos, "sin": math.sin, "fmod": math.fmod, "floor": math.floor, "rand": rand, "float3": lambda x, y, z: complex(x, y)}
+    return eval(expression.replace("(float)Particles.UniqueID", f"{number}.0"), {"__builtins__": {}}, names)  # noqa: S307 -- our own expressions
+
+
+def stands(spec: dict, number: int) -> complex:
+    return worked_out(spec["at"].split(" + float3(0.0, 0.0,")[0], number)
+
+
+def the_glows(glows: tuple[float, int]) -> list[tuple]:
+    """Each glow as the time it begins, the shortest time it lasts and its place. Those below nought burn as the aura begins."""
+    rate, burning = glows
+    lasts = BURNT_PLACES.shortest(rate, burning)
+    return [((number + 1) / rate, (number + 1) / rate + lasts, worked_out(BURNT_PLACES.at_in_hlsl(EFFECTS.NUMBER, "0.0"), number)) for number in range(-burning, 60)]
+
+
+RINGS = (("HELL_RING", ("Flames", "Under", "Smoke"), BURNT_PLACES.CONFLAGRATION, (4, 5)), ("PYRE", ("RimFlames", "RimUnder", "RimSmoke"), BURNT_PLACES.LIVING_PYRE, (6, 8)))
+
+
+@pytest.mark.parametrize(("ring", "over", "glows", "places"), RINGS)
+def test_a_burnt_ring_glows_in_a_few_places_and_every_flame_stands_on_one(ring, over, glows, places):
+    """The coordinator's order of 2026-12-25: four or five stretches glow at a time (six to eight on Living Pyre), and flames and smoke stand there."""
+    ring, begun = getattr(EFFECTS, ring), the_glows(glows)
+    assert all(abs(at) == pytest.approx(379.0) for _, _, at in begun)
+    for moment in (0.3, 1.0, 2.0, 5.0, 11.3, 20.0, 29.0):
+        burning = [at for begins, ends, at in begun if begins <= moment < ends]
+        assert places[0] <= len(burning) <= places[1], moment
+        assert min(abs(one - other) for index, one in enumerate(burning) for other in burning[:index]) > 60.0, "two glow side by side"
+    assert 3.0 <= BURNT_PLACES.shortest(*glows) <= BURNT_PLACES.shortest(*glows) + BURNT_PLACES.LONGER <= 5.0
+    for name in over:
+        spec = ring[name]
+        for number in range(int(spec["rate"] * 30)):
+            made, at = (number + 1.01) / spec["rate"], stands(spec, number)
+            assert min(abs(at - there) for begins, ends, there in begun if begins <= made < ends) <= 30.0, (name, number)
+
+
+@pytest.mark.parametrize(("ring", "over", "glows", "places"), RINGS)
+def test_no_flame_of_a_burnt_ring_stands_alone(ring, over, glows, places):
+    """Two to four at each place at a time, side by side and not over one another."""
+    flames, burning = getattr(EFFECTS, ring)[over[0]], glows[1]
+    together = [life * flames["rate"] / burning for life in flames["life"]]
+    assert 2.0 <= together[0] and together[1] <= 4.0
+    spots = [stands(flames, number) for number in (0, burning, 2 * burning)]
+    assert all(abs(one - other) > 15.0 for index, one in enumerate(spots) for other in spots[:index])
+    assert flames["tall"][1] > 2.0 * flames["tall"][0], "of unequal height"
+
+
+def test_living_pyres_flames_are_the_larger_ones_and_the_strip_is_no_effect_of_either():
+    pyre, ring = EFFECTS.PYRE, EFFECTS.HELL_RING
+    assert pyre["RimFlames"]["tall"][1] > 1.7 * ring["Flames"]["tall"][1]
+    assert not any("light" in spec for spec in ring.values())
+    assert not any(spec.get("floor") for one in (pyre, ring) for spec in one.values()), "the strip is one flat model"
+
+
+with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_ground_looks": mock.MagicMock()}):
+    RING = tables("generate_burnt_ring")
+BURNT_RING_SHOWN = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmBurntRing.cpp").read_text(encoding="utf-8")
+
+
+def test_the_game_tells_the_burnt_strip_the_glows_its_flames_count():
+    told = {row: (float(rate), int(float(burning))) for row, rate, burning in re.findall(r'\{TEXT\("(\w+)"\), ([\d.]+)f, ([\d.]+)f\}', BURNT_RING_SHOWN)}
+    assert told == {"Demonic_All_Aura": BURNT_PLACES.CONFLAGRATION, "Demonic_Fist_Ultimate": BURNT_PLACES.LIVING_PYRE}
+    assert f"ClosingSeconds = {RING.CLOSING}f;" in BURNT_RING_SHOWN, "how long it takes to end"
+
+
+def test_the_burnt_strips_material_finds_the_place_and_the_glow_the_flames_stand_on():
+    """The material asks from a place which glow began there last; the effects ask from a glow where it lies. Both have to mean the same one."""
+    back = pow(BURNT_PLACES.NEXT, -1, BURNT_PLACES.PLACES)
+    assert f"fmod(Youngest - Place * {back}.0 + 1600.0, {BURNT_PLACES.PLACES}.0)" in RING.LOOK
+    for youngest in range(-1, 200):
+        for place in range(BURNT_PLACES.PLACES):
+            number = youngest - math.fmod(youngest - place * back + 1600.0, BURNT_PLACES.PLACES)
+            assert youngest - BURNT_PLACES.PLACES < number <= youngest
+            assert worked_out(f"float3({BURNT_PLACES.place_in_hlsl(EFFECTS.NUMBER)}, 0.0, 0.0)", int(number)) == place
 
 
 def test_the_game_plays_only_systems_the_script_builds():

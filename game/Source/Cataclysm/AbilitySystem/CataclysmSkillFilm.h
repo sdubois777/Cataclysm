@@ -53,8 +53,8 @@ namespace CataclysmSkillFilm
 			IsCursed,
 			/** This enemy shoots at the player. */
 			Shoots,
-			/** The player turns once round on the spot, in this many seconds. */
-			PlayerTurnsRound,
+			/** The player turns once round where it stands, in this many seconds. */
+			TurnsOnce,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;
@@ -103,6 +103,8 @@ namespace CataclysmSkillFilm
 		bool bStartsEmpty = false;
 		/** A husk of the user's stands here as it begins, for a skill that a servant deals. */
 		TOptional<FVector2D> HuskAt;
+		/** Which way the player faces as it begins. */
+		float StartsYaw = 90.0f;
 	};
 
 	/** The same scene at 100, 150 and 200 percent area of effect, named `area_<what>_<percent>`, with the skill's reach as a ring. */

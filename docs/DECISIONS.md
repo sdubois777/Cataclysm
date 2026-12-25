@@ -61,6 +61,38 @@ rule drew the ground every rule's zone is drawn as, and nothing else. The look b
   farther than 4.8 m away is let go of by the arms, while the rule's hold runs on. Where a red warning lies within 3 m of the crack the arms are half seen
   through. Beyond 25 m from the player nothing of them is worked out.
 
+---
+
+## 2026-12-24 — What lies on the floor round a body does not turn with it, and Conflagration is a ring of burnt ground
+
+**SAID FIRST.** The strip was made anew on 2026-12-25 as one flat model and has been judged only as a picture laid over one of the game's; its files are not made yet.
+Nobody has played it.
+
+**The owner while playing, 2026-12-24**, verbatim: "conflageration's circle is way too orange, and for some reason it spins with you when you turn which is
+super annoying". The rule and the look below are the coordinating session's order. No genre research was done.
+
+- **The rule for every effect that lasts on a body:** what lies or stands on the floor round it goes where the body goes and keeps its direction. Only what
+  is fastened to the body itself turns with it: a glow, coils round the arms, a wedge before a charge. It holds for a player, a minion and an enemy.
+- **Which those are:** every effect sized by a radius (Conflagration, Living Pyre, Pall of Ending, Grave Muster, Blood and Iron), and two sized by a body that
+  say so in their row (`FCataclysmSkillVisual::bOnTheFloor`): the flames at the feet of enemies inside Conflagration, and the ring of fire round one who
+  holds Burning Wrath. Looks made of models kept their direction already. **Whichever way it is hung there:** the flames at the feet of enemies came by
+  another function than the ring and still turned with the enemy until 2026-12-25; both ask one shared function now.
+- **Why it was too orange:** 170 flames a second stood on 25 m of edge and closed it to one even orange band, with an orange line under them that turned by
+  itself.
+- **Conflagration now:** a strip of burnt ground, 10 to 45 cm wide, in pieces of about 60 cm to 3 m that thin out toward both ends and break up into single spots. The
+  stones and their joints show through it, only its cracks are black, and a little soot lies beside it and in the gaps. Its outer edge lies where the aura ends.
+- **It is one flat ring, 106 cm wide, with one material** (`tools/generate_burnt_ring.py`, `CataclysmBurntRing.cpp`), for both skills. Before it was two pictures of
+  10 x 10 m over each other: some 200 square metres of see-through surface for a strip of a few.
+- **It glows only in places:** about five stretches of the cracks at a time, each for three and a half to five seconds, then it dies there and begins elsewhere. The
+  rest is dead ground. Two to four flames up to the ankle stand together on a glowing place and nowhere else: orange in the core, dark red-brown from half their height,
+  and only soot at the point. Over them the lowest smoke is a dull red-brown, as if lit from below, and above it thin and a little lighter than the floor, because darker
+  smoke cannot be seen on dark stone. It is gone at the height of a hip. Knee high in all sixteen places for half a second as it is switched on. No light.
+- **Living Pyre's ring is the same strip**, because it was the same closed orange band (120 flames a second). It stays the stronger one: six to eight places glow, with
+  flames up to the knee that grow a little with every hit taken. The fire on the body, its tongues to the edge and its light are as they were approved.
+- **The first strip of 2026-12-24 was sent back** by the coordinating session: evenly wide and flat black with blunt ends, it looked like a dashed circle drawn with a
+  marker, and its single flames were hardly found.
+- **Not a plain red circle**, because a red circle on the floor means an enemy's blow.
+
 
 ---
 

@@ -313,6 +313,39 @@ namespace CataclysmSkillVisualsFile
 	}
 
 	/** Coloured before it starts, because an effect takes its colours as its first particles are made. */
+	/**
+	 * WHAT LIES ON THE FLOOR ROUND A BODY goes along with it and does not turn (`FCataclysmSkillVisual::KeepsItsDirection`). For every look that is hung on
+	 * a body as a whole, whoever hangs it there; what hangs on a part of one is not asked.
+	 */
+	void TurnAsItShould(USceneComponent& Hung, const FCataclysmSkillVisual& Visual)
+	{
+		if (Visual.KeepsItsDirection())
+		{
+			Hung.SetUsingAbsoluteRotation(true);
+			Hung.SetWorldRotation(FRotator::ZeroRotator);
+			// AT ONCE. Its rotation was nought before too, only against the body, so the engine sees no change and leaves it turned with the body until that
+			// moves: the ring would lie askew and jump at the first step.
+			Hung.UpdateComponentToWorld();
+		}
+	}
+
+	/** In a test that asks for it: an empty component where the effect would hang (`FScopedTestAnswer::bHangsStandIns`). */
+	void HangAStandIn(AActor& Owner, USceneComponent* HangsOn, FName Part, const FCataclysmSkillVisual& Visual, bool bOnTheWholeBody)
+	{
+		if (!TestAnswer || !TestAnswer->bHangsStandIns)
+		{
+			return;
+		}
+		USceneComponent* const StandIn = NewObject<USceneComponent>(&Owner);
+		StandIn->SetupAttachment(HangsOn, Part);
+		StandIn->RegisterComponent();
+		if (bOnTheWholeBody)
+		{
+			TurnAsItShould(*StandIn, Visual);
+		}
+		TestAnswer->StandIns.Emplace(&Visual, StandIn);
+	}
+
 	void Start(UNiagaraComponent* Component, const FCataclysmSkillVisual& Visual, FName DamageType, const AActor& User,
 			   const FCataclysmVisualPlace& Place)
 	{
@@ -723,6 +756,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	// WHAT FLIES POINTS THE WAY IT FLIES, upright, because some of these have a front (Cinder Rush's wedge).
 	const bool bFlies = (Moment == ECataclysmVisualMoment::Flight || Moment == ECataclysmVisualMoment::FlightBack) && On;
 	const float Yaw = static_cast<float>(bFlies ? On->GetComponentRotation().Yaw : User->GetActorRotation().Yaw);
+	USceneComponent* const HangsOn = On ? On : FCataclysmBodySlide::HangsOn(*User);
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -732,6 +766,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 		}
 		const float Scale = ScaleFor(Visual, Place);
 		Note(Visual, Place, Scale, DamageType, Yaw);
+		HangAStandIn(*User, HangsOn, Socket, Visual, /*bOnTheWholeBody=*/!On);
 		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
 		if (!System)
 		{
@@ -742,8 +777,12 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 			continue;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
-			System, On ? On : FCataclysmBodySlide::HangsOn(*User), Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
+			System, HangsOn, Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
 			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
+		if (Component && !On)
+		{
+			TurnAsItShould(*Component, Visual);
+		}
 		if (Component && On)
 		{
 			// UPRIGHT, AND NOT AS LARGE AGAIN AS THE PART IS: a greataxe is drawn at 1.75 times its model.
@@ -769,7 +808,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, Yaw, [&](const FCataclysmOtherLook& Other)
 	{
-		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, On ? On : FCataclysmBodySlide::HangsOn(*User)));
+		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, HangsOn));
 	});
 	return Lasting;
 }
@@ -946,6 +985,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 			: FCataclysmBodySlide::SeenAt(Struck) + FVector(0.0, 0.0, Struck.GetSimpleCollisionHalfHeight() * 0.8);
 		Place.Toward = Place.At + Struck.GetActorForwardVector();
 	}
+	const bool bOnTheWholeBody = Bone.IsNone();
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -955,6 +995,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 		}
 		const float Scale = ScaleFor(Visual, Place);
 		Note(Visual, Place, Scale, DamageType, User.GetActorRotation().Yaw);
+		HangAStandIn(Struck, On, Bone, Visual, bOnTheWholeBody);
 		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
 		if (!System)
 		{
@@ -974,6 +1015,11 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
 			System, On, Bone, Place.At, FacingFor(Place, 0.0f), FVector(Scale),
 			EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
+		if (Component && bOnTheWholeBody)
+		{
+			// CONFLAGRATION'S FLAMES AT THE FEET come this way and not by `BeginLasting`, because the aura sets alight.
+			TurnAsItShould(*Component, Visual);
+		}
 		Start(Component, Visual, DamageType, User, Place);
 		if (!Component)
 		{

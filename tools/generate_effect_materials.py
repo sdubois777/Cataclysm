@@ -9,7 +9,7 @@ This runs inside the editor's interpreter, not the system Python. See `tools/run
 and leaves the rest as it is (2026-12-23, when two pictures were added): to build one again, remove its file from
 `game/Content/Effects/Materials/` (`M_FX_*`, `MI_FX_*`) or `game/Content/Effects/Textures/` (`T_FX_*`) first.
 
-THIRTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+FIFTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -43,7 +43,8 @@ MATERIALS = "/Game/Effects/Materials"
 #: Each picture, and whether it repeats at its edges.
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
             "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
-            "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False}
+            "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False, "T_FX_BurntRing": True,
+            "T_FX_FlameLow": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -98,6 +99,9 @@ INSTANCES = {
     "MI_FX_SignRing": ("T_FX_SignRing", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 0.8, "NoiseAmount": 0.35, "Wobble": 0.005,
                                                        "Softness": 0.2, "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55,
                                                        "FadeNear": 0.5}),
+    # CONFLAGRATION'S, 2026-12-25. A LOW, DARK FLAME: orange in its core, dark red-brown from half its height, and its point is soot. The picture says so.
+    "MI_FX_FlameLow": ("T_FX_FlameLow", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
+                                                       "Heat": 2.0, "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.15, "Chars": 1.0}),
 }
 
 LIBRARY = unreal.MaterialEditingLibrary
