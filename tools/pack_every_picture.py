@@ -9,12 +9,14 @@ is written anew needs it no more: `put_keys` in `tools/generate_own_movements.py
 """
 import unreal
 
-FOLDERS = ("/Game/Characters/Mannequins/Anims/Skills", "/Game/Models/DeathServants/Clips")
+FOLDERS = ("/Game/Characters/Mannequins/Anims/Skills", "/Game/Models/DeathServants/Clips",
+           # MADE FROM ART PACKS, so not in git and only where the packs are.
+           "/Game/EnemyMovementsFromPacks", "/Game/PlayerMovementsFromPacks")
 
 
 def main():
     changed = seen = 0
-    for folder in FOLDERS:
+    for folder in filter(unreal.EditorAssetLibrary.does_directory_exist, FOLDERS):
         for path in unreal.EditorAssetLibrary.list_assets(folder, recursive=True):
             clip = unreal.load_asset(path)
             if not isinstance(clip, unreal.AnimSequence):
@@ -26,7 +28,7 @@ def main():
             if abs(clip.get_play_length() - before) > 0.0001:
                 raise RuntimeError(f"{path} is {clip.get_play_length()} s long and was {before} s")
             changed += unreal.EditorAssetLibrary.save_loaded_asset(clip, only_if_is_dirty=True)
-    unreal.log(f"EVERY PICTURE| DONE: {seen} clips, {changed} saved.")
+    unreal.log(f"EVERY PICTURE| DONE: {seen} clips, {changed} saved. Not here: {[f for f in FOLDERS if not unreal.EditorAssetLibrary.does_directory_exist(f)]}")
     if not seen:
         raise RuntimeError("no clip was found")
 

@@ -42,6 +42,27 @@ def test_every_rotation_written_is_of_length_1(monkeypatch):
         assert turn == pytest.approx(FIN, abs=1e-4)
 
 
+@pytest.mark.parametrize("missing", [("/Game/EnemyMovementsFromPacks", "/Game/PlayerMovementsFromPacks"), ()])
+def test_the_packing_script_takes_every_folder_that_is_there(monkeypatch, missing):
+    """Two of its folders are made from art packs and are not in git: one that is missing is no error, and one that is there is taken."""
+    class Clip:
+        def get_play_length(self):
+            return 1.0
+    looked, packed = [], []
+    library = types.SimpleNamespace(
+        does_directory_exist=lambda folder: folder not in missing, list_assets=lambda folder, recursive: looked.append(folder) or [folder + "/A"],
+        save_loaded_asset=lambda clip, only_if_is_dirty: True)
+    monkeypatch.setitem(sys.modules, "unreal", types.SimpleNamespace(
+        AnimSequence=Clip, EditorAssetLibrary=library, load_asset=lambda path: Clip(), log=lambda text: None,
+        CataclysmAnimationAuthoring=types.SimpleNamespace(pack_every_picture_of=lambda one: packed.append(one) or True)))
+    monkeypatch.delitem(sys.modules, "pack_every_picture", raising=False)
+    import pack_every_picture
+    monkeypatch.delitem(sys.modules, "pack_every_picture")
+    pack_every_picture.main()
+    assert looked == [folder for folder in pack_every_picture.FOLDERS if folder not in missing]
+    assert len(packed) == len(looked) == 4 - len(missing)
+
+
 def test_the_game_is_given_every_picture_of_our_clips():
     """The files say at which rate a clip was made and at which it is packed. 268 of ours were packed at half of it until 2026-12-24, so what the game
     showed was up to 26 cm off at a hand and 2.5 m at the tip of an axe, for one picture."""
