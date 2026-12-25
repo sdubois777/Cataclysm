@@ -15,15 +15,21 @@ struct FCataclysmVisualPlace;
  * animate the whips and just let them drag on the ground. Right now it looks crazy lol".
  *
  * NO PHYSICS SCENE AND NO CLOTH, so it costs a few hundredths of a millisecond and does the same on every computer. It moves in steps of one
- * length, whatever the length of a picture. A piece is never longer than it is made; a point on the floor slides only while its piece is
- * pulled, and the floor brakes it. Every length is a centimetre and every place one of the world.
+ * length, whatever the length of a picture. A piece is never longer than it is made, but in a blow that reaches further than the lash is long;
+ * a point on the floor slides only while its piece is pulled, and the floor brakes it. Every length is a centimetre and every place one of the world.
  */
 struct CATACLYSM_API FCataclysmWhipRope
 {
 	static constexpr int32 Pieces = 28;
 	static constexpr double PieceCm = 12.5;
 	static constexpr double LengthCm = Pieces * PieceCm;
+	/** "The whip's lash is as long as it strikes at any attack range" (docs/DECISIONS.md): in a blow it is drawn out so many times at most. */
+	static constexpr double DrawnOutAtMost = 1.5;
 	static constexpr double StepSeconds = 1.0 / 120.0;
+	/** How many steps it settles where it is laid. All, and it lies in its first picture as it will lie: 0.4 ms, after a stair, a leap or a load.
+	 *  Few after a blow, because that is every attack: it comes to rest where one sees it. */
+	static constexpr int32 SettlesAll = 120;
+	static constexpr int32 SettlesAfterABlow = 12;
 	/** A longer picture than this is taken as one of this length: what a stop of the game missed is not caught up with. */
 	static constexpr double LongestPictureSeconds = 0.1;
 
@@ -39,12 +45,12 @@ struct CATACLYSM_API FCataclysmWhipRope
 	static double HalfThickAt(int32 Point);
 
 	/** Lays it down anew: from the hand to the floor and away behind the holder. */
-	void Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ);
+	void Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ, int32 Settles = SettlesAll);
 
 	/** One picture of the game: the hand is there now, its handle points that way, and the floor is that high. */
 	void Advance(const FVector& Hand, const FVector& HandleWay, double FloorZ, double Seconds);
 
-	/** Throws it out straight, `ReachCm` far or as far as it is long, and lets it fall along that line. */
+	/** Throws it out straight, `ReachCm` far, and lets it fall along that line. On the floor it has its own length again. */
 	void Shoot(const FVector& Toward, double ReachCm);
 	bool IsShooting() const { return ShotSeconds >= 0.0; }
 
@@ -56,8 +62,8 @@ private:
 
 	void Step(const FVector& Hand, const FVector& HandleWay, double FloorZ);
 	void StepOfAShot(const FVector& Hand, const FVector& HandleWay, double FloorZ);
-	/** From the hand outward: no piece longer than it is made, and no point under the floor. */
-	static void Hold(FPoints& Points, double FloorZ);
+	/** From the hand outward: no piece longer than it may be now, and no point under the floor. */
+	void Hold(FPoints& Points, double FloorZ) const;
 	/** From the hand to the floor and straight away. */
 	static void LayDown(FPoints& Points, const FVector& Hand, const FVector& Along, double FloorZ);
 
@@ -69,6 +75,8 @@ private:
 	/** The blow it makes: below nought for none. */
 	double ShotSeconds = -1.0;
 	double ShotCm = 0.0;
+	/** So many times as long as it is made it may be now: 1 but in a blow. */
+	double DrawnOut = 1.0;
 	FVector ShotToward = FVector::ZeroVector;
 	FPoints ShotFrom{InPlace, FVector::ZeroVector};
 };
@@ -139,6 +147,8 @@ private:
 	bool bLashSeen = true;
 
 	bool bLaid = false;
+	/** Its holder is somewhere else since it was laid, so the next time it settles all its steps. */
+	bool bElsewhere = true;
 	int32 Laid = 0;
 	FVector HandBefore = FVector::ZeroVector;
 	TOptional<double> KnownFloor;

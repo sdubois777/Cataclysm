@@ -19,6 +19,7 @@
 #include "AbilitySystemGlobals.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -1043,7 +1044,9 @@ namespace CataclysmSkillFilm
 		{
 			FActorSpawnParameters Parameters;
 			Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-			UClass* const Kind = One.Kind ? One.Kind() : ACataclysmImpCharacter::StaticClass();
+			// `-CataclysmSkillFilmOwnBodies`: A FOLDER WITHOUT THE BOUGHT BODIES WOULD SHOW GREY CYLINDERS, so a hound stands where one of those would.
+			static const bool bOwnBodies = FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmOwnBodies"));
+			UClass* const Kind = !One.Kind ? ACataclysmImpCharacter::StaticClass() : bOwnBodies ? ACataclysmHellhoundCharacter::StaticClass() : One.Kind();
 			const float HalfHeight =
 				GetDefault<ACataclysmEnemyCharacter>(Kind)->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 			ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmEnemyCharacter>(

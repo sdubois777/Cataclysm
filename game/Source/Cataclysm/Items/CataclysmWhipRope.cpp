@@ -133,7 +133,7 @@ namespace CataclysmWhipRopeFile
 
 double FCataclysmWhipRope::HalfThickAt(int32 Point)
 {
-	// AS `whip_shapes.py` MAKES IT: 4.5 cm at the handle and 1.2 cm at the end.
+	// AS `tools/models/whip_model.py` MAKES IT: 4.5 cm at the handle and 1.2 cm at the end.
 	return FMath::Lerp(2.25, 0.6, static_cast<double>(Point) / Pieces);
 }
 
@@ -155,35 +155,36 @@ void FCataclysmWhipRope::LayDown(FPoints& Points, const FVector& Hand, const FVe
 	}
 }
 
-void FCataclysmWhipRope::Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ)
+void FCataclysmWhipRope::Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ, int32 Settles)
 {
 	LayDown(At, Hand, CataclysmWhipRopeFile::Level(Behind, FVector::BackwardVector), FloorZ);
 	Speed = FPoints(InPlace, FVector::ZeroVector);
 	LastHand = Hand;
 	LeftSeconds = 0.0;
 	ShotSeconds = -1.0;
-	// SO THAT IT LIES IN THE FIRST PICTURE AS IT WILL LIE: after 15 of these steps it moved 46 cm more in the next two seconds, after 120 it moves 0.3.
-	for (int32 Settling = 0; Settling < 120; ++Settling)
+	DrawnOut = 1.0;
+	for (int32 Settling = 0; Settling < Settles; ++Settling)
 	{
 		Step(Hand, HandleWay, FloorZ);
 	}
 }
 
-void FCataclysmWhipRope::Hold(FPoints& Points, double FloorZ)
+void FCataclysmWhipRope::Hold(FPoints& Points, double FloorZ) const
 {
+	const double Longest = PieceCm * DrawnOut;
 	for (int32 Index = 1; Index <= Pieces; ++Index)
 	{
 		FVector& Point = Points[Index];
 		const FVector& Before = Points[Index - 1];
 		const FVector Along = Point - Before;
-		if (const double Long = Along.Size(); Long > PieceCm)
+		if (const double Long = Along.Size(); Long > Longest)
 		{
-			Point = Before + Along * (PieceCm / Long);
+			Point = Before + Along * (Longest / Long);
 		}
 		if (const double Floor = FloorZ + HalfThickAt(Index); Point.Z < Floor)
 		{
 			const double Up = FMath::Max(Before.Z - Floor, 0.0);
-			const double Far = FMath::Sqrt(FMath::Max(FMath::Square(PieceCm) - FMath::Square(Up), 0.0));
+			const double Far = FMath::Sqrt(FMath::Max(FMath::Square(Longest) - FMath::Square(Up), 0.0));
 			const FVector Flat(Point.X - Before.X, Point.Y - Before.Y, 0.0);
 			const double Is = Flat.Size();
 			const double Share = Is > Far ? Far / Is : 1.0;
@@ -280,7 +281,8 @@ void FCataclysmWhipRope::Shoot(const FVector& Toward, double ReachCm)
 {
 	ShotToward = Toward.IsNearlyZero() ? FVector::ForwardVector : Toward.GetSafeNormal();
 	// SHORTER THAN SO IT CANNOT LIE STRAIGHT.
-	ShotCm = FMath::Clamp(ReachCm, LengthCm * CataclysmWhipRopeFile::ShortestShare, LengthCm);
+	ShotCm = FMath::Clamp(ReachCm, LengthCm * CataclysmWhipRopeFile::ShortestShare, LengthCm * DrawnOutAtMost);
+	DrawnOut = FMath::Max(ShotCm / LengthCm, 1.0);
 	ShotFrom = At;
 	ShotSeconds = 0.0;
 }
@@ -295,6 +297,7 @@ void FCataclysmWhipRope::StepOfAShot(const FVector& Hand, const FVector& HandleW
 	{
 		LayDown(Fallen, Hand, CataclysmWhipRopeFile::Level(ShotToward, FVector::ForwardVector), FloorZ);
 		Share = FMath::Pow(FMath::Min(Falling / FallsSeconds, 1.0), 1.5);
+		DrawnOut = FMath::Lerp(FMath::Max(ShotCm / LengthCm, 1.0), 1.0, Share);
 	}
 	for (int32 Index = 0; Index <= Pieces; ++Index)
 	{
@@ -316,6 +319,7 @@ void FCataclysmWhipRope::StepOfAShot(const FVector& Hand, const FVector& HandleW
 	if (Falling >= FallsSeconds)
 	{
 		ShotSeconds = -1.0;
+		DrawnOut = 1.0;
 		Speed = FPoints(InPlace, FVector::ZeroVector);
 	}
 }
@@ -459,6 +463,7 @@ void UCataclysmWhipRopeComponent::OnMoment(const AActor& User, FName SkillRow, E
 		break;
 	case EDoes::LaidAnew:
 		Whip->bLaid = false;
+		Whip->bElsewhere = true;
 		Whip->LastBlow = FVector::ZeroVector;
 		break;
 	case EDoes::AwayWhileSeen:
@@ -564,6 +569,9 @@ void UCataclysmWhipRopeComponent::TickComponent(float DeltaTime, ELevelTick Tick
 			InTheAirSeconds = 0.0;
 		}
 
+		const bool bJumped = (Laid > 0 && FVector::DistSquared(HandBefore, Hand) > FMath::Square(JumpCm)) || bLeapt
+			|| (FloorBefore && FMath::Abs(*FloorBefore - Floor) > OtherFloorCm);
+		bElsewhere |= bJumped;
 		const double Now = GetWorld()->GetTimeSeconds();
 		if (!bLashSeen)
 		{
@@ -578,16 +586,17 @@ void UCataclysmWhipRopeComponent::TickComponent(float DeltaTime, ELevelTick Tick
 				bLaid = false;
 			}
 		}
-		else if (bLaid && (FVector::DistSquared(HandBefore, Hand) > FMath::Square(JumpCm) || bLeapt
-						   || (FloorBefore && FMath::Abs(*FloorBefore - Floor) > OtherFloorCm)))
+		else if (bLaid && bJumped)
 		{
 			bLaid = false;
 			LastBlow = FVector::ZeroVector;
 		}
 		if (!bLaid)
 		{
-			Lash.Lay(Hand, HandleWay, LastBlow.IsNearlyZero() ? -Holder->GetActorForwardVector() : LastBlow, Floor);
+			Lash.Lay(Hand, HandleWay, LastBlow.IsNearlyZero() ? -Holder->GetActorForwardVector() : LastBlow, Floor,
+					 bElsewhere ? FCataclysmWhipRope::SettlesAll : FCataclysmWhipRope::SettlesAfterABlow);
 			bLaid = true;
+			bElsewhere = false;
 			++Laid;
 		}
 		else if (bLashSeen)

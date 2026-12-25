@@ -12,7 +12,8 @@ looks crazy lol". Until then the whip in the hand was a stiff coil that turned w
 - **The lash is a rope of 3.5 m that begins at the end of the handle.** At rest 2 m or more of it lie on the floor behind the holder. It follows the way
   that was walked, the floor brakes it, and what lies there stays when the holder turns on the spot.
 - **In a blow one lash is seen and never two.** Where a skill draws a lash of its own, the hand's is not drawn for that time and lies along the blow
-  afterwards. Where a blow draws none, the hand's lash goes out straight to the blow's reach, or to its own 3.5 m when the blow reaches further.
+  afterwards. Where a blow draws none, the hand's lash goes out straight to the blow's reach, as the rule of 2026-12-23 on attack range asks: it is drawn
+  out up to 1.5 times its length, 5.25 m, and has its own length again when it falls to the floor.
 - **After a leap, a blink, a stair or a load it is laid down anew behind the holder.**
 - **Everybody who holds the weapon has it,** the player's double too. Two whips are two ropes. A whip that is planted, buried or thrown is the coil.
 - **It is seen only.** It strikes nobody and changes no number.

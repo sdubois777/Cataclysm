@@ -261,6 +261,13 @@ CATACLYSM_TEST(FCataclysmWhipLongPictureTest, "Cataclysm.WhipDrags.AfterAPicture
 		Rope.Advance(Hand + FVector(200.0 + 5.0 * Picture, 0.0, 0.0), HandleWay, Floor, 1.0 / 60.0);
 	}
 	AddInfo(FString::Printf(TEXT("one picture of the rope at 60 a second takes %.4f ms"), (FPlatformTime::Seconds() - Began) * 1000.0 / 600.0));
+	FRope Laid;
+	const double LaidAt = FPlatformTime::Seconds();
+	for (int32 Blow = 0; Blow < 100; ++Blow)
+	{
+		Laid.Lay(Hand, HandleWay, FVector::BackwardVector, Floor, FRope::SettlesAfterABlow);
+	}
+	AddInfo(FString::Printf(TEXT("laid after a blow it takes %.4f ms, of at most 0.1"), (FPlatformTime::Seconds() - LaidAt) * 1000.0 / 100.0));
 	TestTrue(TEXT("and its end is where a rope of 3.5 m can be"), FVector::Distance(Rope.At[0], Rope.At[FRope::Pieces]) <= 1.03 * FRope::LengthCm);
 	return true;
 }
@@ -308,6 +315,25 @@ CATACLYSM_TEST(FCataclysmWhipShootsTest, "Cataclysm.WhipDrags.ABlowGoesOutStraig
 	TestTrue(*FString::Printf(TEXT("and no piece was longer: %.4f"), Most / FRope::PieceCm), Most <= 1.03 * FRope::PieceCm);
 	TestTrue(*FString::Printf(TEXT("and it lies stretched along the blow: %s"), *Rope.At[FRope::Pieces].ToCompactString()),
 		Rope.At[FRope::Pieces].Y > Hand.Y + 230.0 && OnTheFloorCm(Rope) >= 200.0);
+
+	// FURTHER THAN IT IS LONG IT IS DRAWN OUT, 1.5 times at most, and on the floor it has its own length again.
+	for (const TPair<double, double>& Far : {TPair<double, double>{480.0, 480.0}, TPair<double, double>{900.0, 525.0}})
+	{
+		FRope Long = Lying();
+		Long.Shoot(FVector(0.0, 1.0, 0.0), Far.Key);
+		for (double Passed = 0.0; Passed < UntilHeld; Passed += 1.0 / 120.0)
+		{
+			Long.Advance(Hand, HandleWay, Floor, 1.0 / 120.0);
+		}
+		TestTrue(*FString::Printf(TEXT("a blow of %.0f cm: its end is %.0f cm from the hand, %.1f"), Far.Key, Far.Value,
+			FVector::Distance(Long.At[FRope::Pieces], Hand)), FVector::Distance(Long.At[FRope::Pieces], Hand + FVector(0.0, Far.Value, 0.0)) < 3.0);
+		for (int32 Picture = 0; Picture < 60; ++Picture)
+		{
+			Long.Advance(Hand, HandleWay, Floor, 1.0 / 60.0);
+		}
+		TestTrue(*FString::Printf(TEXT("a blow of %.0f cm: fallen no piece is longer than it is made: %.4f"), Far.Key, Longest(Long) / FRope::PieceCm),
+			!Long.IsShooting() && Longest(Long) <= 1.03 * FRope::PieceCm && Lowest(Long, Floor) >= -0.01);
+	}
 	return true;
 }
 
@@ -401,6 +427,18 @@ CATACLYSM_TEST(FCataclysmWhipTwoHandsTest, "Cataclysm.WhipDrags.OfTwoWhipsOnlyTh
 	Rig.Shows(TEXT("War_Whip_Basic"), ECataclysmVisualMoment::Way, /*bLeft=*/true);
 	TestFalse(TEXT("the left one strikes"), Rig.Left->IsLashSeen());
 	TestTrue(TEXT("and the right one is drawn on"), Rig.Right->IsLashSeen());
+
+	// SAID AND NOT DEMANDED, because a busy machine is slow: what a whip costs the game in one picture, its bones included. 0.05 ms is the limit.
+	const FVector From = Rig.Player->GetActorLocation();
+	double Took = 0.0;
+	for (int32 Picture = 0; Picture < 600; ++Picture)
+	{
+		Rig.Player->SetActorLocation(From + FVector(5.0 * Picture, 0.0, 0.0));
+		const double Began = FPlatformTime::Seconds();
+		Rig.Right->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
+		Took += FPlatformTime::Seconds() - Began;
+	}
+	AddInfo(FString::Printf(TEXT("a whip that is dragged takes %.4f ms a picture"), Took * 1000.0 / 600.0));
 	return true;
 }
 
