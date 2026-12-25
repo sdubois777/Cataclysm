@@ -1,7 +1,7 @@
-"""Seven things that Death's Fist and Whip hold and leave: stalks round a fist, stalks out of a wound, the print of a hand, a vial; a lash that is a spine, a hand of bone, a collar.
+"""Eight things that Death's Fist and Whip hold and leave: stalks round a fist, stalks out of a wound, the print of a hand, a vial; a lash that is a spine, shut and with its ribs out as hooks, a hand of bone, a collar.
 
 Lengths are centimetres, +x is the front, z is up. What a corner knows is the same as in `death_arms_shapes.py`: red and the second picture place say how far it lies from
-the thing's fixed end, and that place also the number of its piece. ON THE LASH red is another number: 0 on the spine, and on a rib how far out along it the corner lies.
+the thing's fixed end, and that place also the number of its piece. ON THE LASH red is another number: 0 on the spine, and on a rib how far from its root the corner lies.
 Bones are the shared real ones (`grave_parts.light`), and those three things need Blender; the others do not. The print is thinned by Blender too.
 """
 
@@ -18,7 +18,7 @@ from grave_parts import NOWHERE, shared
 from war_parts import LONG_CM, turn, unit
 
 #: So many triangles at most.
-MOST = {"hemlock_fist": 1200, "hemlock_out": 500, "handprint": 600, "vial": 900, "spine_lash": 6000, "grip_hand": 2500, "collar": 900}
+MOST = {"hemlock_fist": 1200, "hemlock_out": 500, "handprint": 600, "vial": 900, "lash": 8000, "lash_hooks": 8000, "grip_hand": 3000, "collar": 900}
 X, Y, Z = np.eye(3)
 
 
@@ -246,92 +246,122 @@ def vial():
 
 # the lash --------------------------------------------------------------------------------------------------------------------
 
-BEADS, LASH = 24, 100.0
+BEADS, LASH = 40, 400.0
 #: Real vertebrae from the small of the back upward; toward its end the lash has the small ones of the chest again and again.
 KINDS = ("spine_lumbar_l3", "spine_lumbar_l2", "spine_lumbar_l1", "spine_thoracic_t12", "spine_thoracic_t11", "spine_thoracic_10", "spine_thoracic_9")
+#: How far a rib is turned out from the spine, in degrees, and how much of its own bend it keeps: shut and as a hook.
+TURNED = {"lash": (0.0, 0.27), "lash_hooks": (64.0, 0.80)}
 
 
 @functools.cache
 def beads():
     """How thick each vertebra of the lash is, and where it begins and ends. The last piece is one thin bone."""
-    thick = np.linspace(6.0, 1.75, BEADS - 1)
-    long = np.r_[thick / thick.sum() * (LASH - 9.0), 9.0]
+    thick = np.linspace(12.0, 4.0, BEADS - 1)
+    long = np.r_[thick / thick.sum() * (LASH - 22.0), 22.0]
     return thick, np.concatenate(([0], np.cumsum(long)))
 
 
-def spine_lash():
-    p = Grips(1205)
-    thick, at = beads()
-    for k in range(BEADS - 1):
-        p.number = k
-        name = KINDS[min(k // 2, len(KINDS) - 1)]
-        c = shared()[name][0]
-        mid = (c[:, 0].min() + c[:, 0].max()) / 2
-        # ITS BODY is the thick part before the hole: what lies nearest to the front.
-        front = c[:, 1].min()
-        body = c[c[:, 1] < front + 2.6]
-        size = thick[k] / np.ptp(c[:, 0])
-        low, high = body[:, 2].min(), body[:, 2].max()
-        long = (at[k + 1] - at[k]) * 0.93
-        heart = body[:, 1].mean()
+def lash(kind):
+    degrees, bow = TURNED[kind]
+    out, back = np.sin(np.radians(degrees)), np.cos(np.radians(degrees))
 
-        def how(q, k=k, mid=mid, low=low, high=high, long=long, heart=heart, size=size):
-            # LONGER than a man's, as an animal's tail is; what stands out behind the body leans toward the handle and keeps its own shape.
-            along = (q[:, 2] - low) / (high - low)
-            along = np.clip(along, 0, 1) + 0.35 * (along - np.clip(along, 0, 1))
-            return np.stack((at[k] + 0.03 * long + along * long, (q[:, 0] - mid) * size, (q[:, 1] - heart) * size), 1)
+    def made():
+        p = Grips(1205)
+        thick, at = beads()
+        for k in range(BEADS - 1):
+            p.number, stiff = k, (at[k] + at[k + 1]) / 2 / LASH
+            name = KINDS[min(k // 3, len(KINDS) - 1)]
+            c = shared()[name][0]
+            mid = (c[:, 0].min() + c[:, 0].max()) / 2
+            # ITS BODY is the thick part before the hole: what lies nearest to the front.
+            body = c[c[:, 1] < c[:, 1].min() + 2.6]
+            size = thick[k] / np.ptp(c[:, 0])
+            low, high = body[:, 2].min(), body[:, 2].max()
+            long, heart = (at[k + 1] - at[k]) * 0.93, body[:, 1].mean()
 
-        first = p.bones((name,), 126, how, size=size, pale=0.18)
-        p.goes(first, lambda q: q[:, 0] / LASH, 0.0)
-        # DRIED SINEW from one body to the next.
-        first = stalk(p, [(at[k] - 0.4 * (k > 0), 0, 0), (at[k + 1] + 0.4, 0, 0)], 0.17 * thick[k], 4)
-        for face, colour in zip(p.faces[-4:], p.colours[-4:], strict=True):
-            colour[:, 2] = 0.22 if face else 0
-        p.goes(first, lambda q: q[:, 0] / LASH, 0.0)
-        if k < 2:
-            continue
-        for side, rib in ((1, "ripcage_07"), (-1, "ripcage_09")):
-            q = shared()[rib][0]
-            head, tip = q[q[:, 1].argmax()], q[q[:, 1].argmin()]
-            middle = q.mean(0)
-            way, flat = unit(tip - head), np.linalg.svd(q - middle)[2][2]
-            bulge = unit(np.cross(flat, way))
-            bulge = bulge * np.sign((middle - head) @ bulge)
-            third = np.cross(way, bulge)
-            reach = np.linalg.norm(tip - head)
-            line = np.polyfit((q - head) @ way / reach, (q - head) @ bulge / reach, 4)
-            long = min(2.15 * thick[k], at[k] + 0.5 * (at[k + 1] - at[k]) - 0.3)
-            root = at[k] + 0.55 * (at[k + 1] - at[k])
+            def how(q, k=k, mid=mid, low=low, high=high, long=long, heart=heart, size=size):
+                # LONGER than a man's, as an animal's tail is; what stands out behind the body leans toward the handle and keeps its own shape.
+                along = (q[:, 2] - low) / (high - low)
+                along = np.clip(along, 0, 1) + 0.35 * (along - np.clip(along, 0, 1))
+                return np.stack((at[k] + 0.03 * long + along * long, (q[:, 0] - mid) * size, (q[:, 1] - heart) * size), 1)
 
-            def bent(q, head=head, way=way, bulge=bulge, third=third, long=long, root=root, side=side, reach=reach, k=k, line=line):
-                # IT LIES BACK along the spine, toward the handle, its point turned in: turned out about its root it is a hook against the pull.
-                a, b, c = (q - head) @ way / reach, (q - head) @ bulge / reach, (q - head) @ third / reach
-                # THICKER than a man's against its length, or one would not see it from above.
-                arc = np.polyval(line, a)
-                b = 0.27 * arc + 2.0 * (b - arc)
-                # A RIB IS NOT TURNED INSIDE OUT: its third way goes down on the left and up on the right.
-                return np.stack((root - a * long, side * (0.16 * thick[k] * np.clip(a * 6, 0, 1) + b * long), -side * c * long * 2.1), 1)
+            # A PIECE IS STIFF: all its corners say the same place along the lash.
+            first = p.bones((name,), 108, how, size=size, pale=0.18)
+            p.goes(first, stiff, 0.0)
+            # DRIED SINEW from one body to the next.
+            first = stalk(p, [(at[k] - 0.8 * (k > 0), 0, 0), (at[k + 1] + 0.8, 0, 0)], 0.17 * thick[k], 4)
+            for colour in p.colours[-4:]:
+                colour[:, 2] = 0.22
+            p.goes(first, stiff, 0.0)
+            if k < 2:
+                continue
+            for side, rib in ((1, "ripcage_07"), (-1, "ripcage_09")):
+                q = shared()[rib][0]
+                head, tip = q[q[:, 1].argmax()], q[q[:, 1].argmin()]
+                middle = q.mean(0)
+                way, flat = unit(tip - head), np.linalg.svd(q - middle)[2][2]
+                bulge = unit(np.cross(flat, way))
+                bulge = bulge * np.sign((middle - head) @ bulge)
+                reach = np.linalg.norm(tip - head)
+                line = np.polyfit((q - head) @ way / reach, (q - head) @ bulge / reach, 4)
+                root = at[k] + 0.55 * (at[k + 1] - at[k])
+                long = min(2.15 * thick[k], root - 0.3)
 
-            first = p.bones((rib,), 58, bent, size=long / reach, pale=0.22)
-            p.goes(first, lambda q: q[:, 0] / LASH, lambda q, root=root, long=long: (root - q[:, 0]) / long)
-    p.number = BEADS - 1
-    first = p.long_bone((at[-2] - 0.5, 0, 0), (LASH, 0, 0), "leg_fibula.l", thick=0.62, most=90)
-    p.goes(first, lambda q: q[:, 0] / LASH, 0.0)
-    return {"spine_lash": (p.ended("spine_lash"), (-50, 0, 100), (0, 0, 0))}
+                # ITS BEND is a real rib's, its skin is drawn round it anew: thinned out so far, the real one had corners in place of its bend.
+                # SHUT it lies back along the spine, toward the handle, its point turned in; turned out about its root it is a hook against the pull.
+                a = np.linspace(0, 1, 6)
+                arc = np.polyval(line, a) - np.polyval(line, 0) * (1 - a)
+                b = bow * arc + 0.16 * thick[k] / long * np.clip(a * 6, 0, 1) * back
+                run = np.stack((root - (a * back - b * out) * long, side * (a * out + b * back) * long, 0.03 * long * np.sin(np.pi * a)), 1)
+                ahead = unit(np.gradient(run, axis=0))
+                across = unit(np.cross((0, 0, 1.0), ahead))
+                # FLAT and thicker than a man's against its length, or one would not see it from above; its end is a point.
+                full = thick[k] * np.interp(a, (0, 0.2, 0.75, 1), (0.17, 0.135, 0.12, 0.015))[:, None, None]
+                turned = np.arange(4) / 4 * 2 * np.pi + 0.5
+                skin = np.cos(turned)[None, :, None] * across[:, None] + 0.75 * np.sin(turned)[None, :, None] * np.cross(ahead, across)[:, None]
+                first, faces = p.piece(), len(p.faces)
+                p.loft(run[:, None] + full * skin, "bone")
+                p.round.update(range(faces, len(p.faces)))
+                for colour in p.colours[faces:]:
+                    colour[:, 2] = 0.62
+                p.goes(first, stiff, lambda q, root=root, long=long: np.hypot(q[:, 0] - root, q[:, 1]) / long)
+        p.number = BEADS - 1
+        first = p.long_bone((at[-2] - 1.0, 0, 0), (LASH, 0, 0), "leg_fibula.l", thick=1.4, most=90)
+        p.goes(first, (at[-2] + LASH) / 2 / LASH, 0.0)
+        return {kind: (p.ended(kind), (-LASH / 2, 0, 70), NOWHERE)}
+
+    return made
 
 
 # the hand --------------------------------------------------------------------------------------------------------------------
 
-#: How far each finger is spread from the hand's own direction, and how far its three bones bend down after one another, in degrees.
-SPREAD = {"index": 13, "middle": 3, "ring": -8, "little": -20}
-BENT = {"index": (6, 30, 26), "middle": (10, 34, 28), "ring": (14, 36, 28), "little": (16, 34, 26)}
-#: The hand is wider across the knuckles than a man's, so that one sees between its bones from above.
-WIDER, HAND = 1.28, 55.0
+#: The body it holds stands upright: how far its middle is from the wrist, and half as thick.
+HELD, BODY = 30.0, 20.0
+#: From the wrist to the longest finger's tip along the bones; how far each finger is spread from the hand's own direction, in degrees.
+HAND, SPREAD = 60.0, {"index": 9, "middle": 2, "ring": -6, "little": -14}
+#: The hand is wider across the knuckles than a man's, so that one sees between its bones.
+WIDER = 1.28
+WAY = np.linspace(-70, 90, 641)
+#: How far from the body's middle the bones run: at the wrist as far as the wrist is, then close round the body.
+AWAY = np.interp(np.abs(WAY), (0, 20, 45), (HELD, BODY + 5.6, BODY + 4.2))
+ROUND = np.concatenate(([0], np.cumsum(np.diff(WAY) / ((AWAY[1:] + AWAY[:-1]) / 2))))
+ROUND = ROUND - np.interp(0, WAY, ROUND)
 
 
-@functools.cache
+def wound(q):
+    """A flat hand (along it, toward its thumb, out of its back) laid round the body: its palm looks along +x at the wrist and its fingers go to -y and round."""
+    q = np.asarray(q, float)
+    turned, r = np.interp(q[..., 0], WAY, ROUND), np.interp(q[..., 0], WAY, AWAY) + q[..., 2]
+    return np.stack((HELD - r * np.cos(turned), -r * np.sin(turned), q[..., 1]), -1)
+
+
+def unwound(q):
+    """How far along the flat hand a place lies."""
+    return np.interp(np.arctan2(-q[:, 1], HELD - q[:, 0]), ROUND, WAY)
+
+
 def hand_plan(size):
-    """For each bone of a right hand, its back up and its fingers along +x: from where to where it lies now."""
+    """For each bone of a flat right hand: from where to where it lies, and which way its side looks."""
     b = shared()
     at = lambda name: b[f"{name}.r"][2]  # noqa: E731
     wrist = at("hand_center")
@@ -343,67 +373,65 @@ def hand_plan(size):
         out[..., 1] *= np.interp(out[..., 0], (0, 0.42 * HAND), (0.78, WIDER))
         return out
 
+    def long(name, after):
+        c, a = b[f"{name}.r"][0], at(name)
+        return np.linalg.norm((at(after) if after else c[np.linalg.norm(c - a, axis=1).argmax()]) - a) * size
+
     plan = {}
     for finger in FINGERS:
         names = [f"{part}.{finger}" for part in ("metacarpal", "proximal", "middle", "distal")]
-        q = put(at(names[1]))
-        q[2] = -0.35 * abs(q[1])
+        q = put(at(names[1])) * (1, 1, 0)
         plan[names[0]] = (put(at(names[0])), q, Y)
-        down = 0.0
-        for name, bend in zip(names[1:], BENT[finger], strict=True):
-            down += bend
-            yaw = np.radians(SPREAD[finger])
-            way = np.array((np.cos(np.radians(down)) * np.cos(yaw), np.cos(np.radians(down)) * np.sin(yaw), -np.sin(np.radians(down))))
-            after = {"proximal": "middle", "middle": "distal"}.get(name.split(".")[0])
-            c = b[f"{name}.r"][0]
-            a = at(name)
-            long = np.linalg.norm((at(f"{after}.{finger}") if after else c[np.linalg.norm(c - a, axis=1).argmax()]) - a) * size
-            plan[name] = (q, q + way * long, np.array((-np.sin(yaw), np.cos(yaw), 0)))
-            q = q + way * long
+        yaw = np.radians(SPREAD[finger])
+        for name, after in zip(names[1:], (*names[2:], None), strict=True):
+            end = q + np.array((np.cos(yaw), np.sin(yaw), 0)) * long(name, after)
+            plan[name], q = (q, end, np.array((-np.sin(yaw), np.cos(yaw), 0))), end
     q = put(at("metacarpal.thumb"))
-    for name, way in (("metacarpal", (0.50, 0.85, -0.12)), ("proximal", (0.74, 0.62, -0.26)), ("distal", (0.90, 0.18, -0.42))):
-        c, a = b[f"{name}.thumb.r"][0], at(f"{name}.thumb")
-        after = {"metacarpal": "proximal", "proximal": "distal"}.get(name)
-        long = np.linalg.norm((at(f"{after}.thumb") if after else c[np.linalg.norm(c - a, axis=1).argmax()]) - a) * size
-        plan[f"{name}.thumb"] = (q, q + unit(way) * long, unit((-0.4, 0.55, 0.75)))
-        q = q + unit(way) * long
+    # THE THUMB goes round the body the other way.
+    for name, after, way in (("metacarpal", "proximal", (-0.42, 0.90, -0.10)), ("proximal", "distal", (-0.88, 0.47, 0)), ("distal", None, (-0.99, -0.10, 0))):
+        end = q + unit(way) * long(f"{name}.thumb", after and f"{after}.thumb")
+        plan[f"{name}.thumb"], q = (q, end, unit((0.35, 0.45, 0.80))), end
     return plan, put, max(q[0] for _, q, _ in plan.values())
 
 
 def grip_hand():
     p = Grips(1206)
-    reach = hand_plan(1.0)[2]
-    size = (HAND - 0.4) / reach
+    size = 3.2
+    for _ in range(6):
+        size *= HAND / hand_plan(size)[2]
     plan, put, _ = hand_plan(size)
     b = shared()
-    first = p.bones(("hand_center.r",), 430, put, size=size, pale=0.10)
-    numbers = {"thumb": 1, "index": 2, "middle": 3, "ring": 4, "little": 5}
+    p.number = 5
+    first = p.bones(("hand_center.r",), 480, lambda q: wound(put(q)), size=size, pale=0.10)
+    # THE ROPE'S LOOP lies twice round the wrist and is knotted on its back; its torn end hangs on toward where it was pulled from.
+    a = np.linspace(0, 4 * np.pi, 31)
+    p.rope(wound(np.stack((-2.8 + 0.17 * a + 0.2 * np.sin(1.3 * a), -0.4 + 8.2 * np.sin(a), -0.7 + 6.9 * np.cos(a)), 1)), 1.15, 6, count=31, surface="rope")
+    p.rope(wound([(-3.6, -2.4, 6.4), (-1.9, 0.0, 8.4), (0.0, 2.4, 6.4), (-1.8, 0.2, 5.9)]), 1.15, 6, count=8, surface="rope")
+    end = wound((-1.8, 0.2, 6.6))
+    p.rope([end, end + (-7, 0.6, 0.4), end + (-13, -0.4, -1.2), end + (-19, 0.5, -3.0)], 1.15, 6, count=6, surface="rope")
+    for face, colour, spots in zip(p.faces, p.colours, p.places, strict=True):
+        if STRIPS["rope"][0] < spots[:, 1].mean() < STRIPS["rope"][1]:
+            colour[:, 2] = 0.80 if len(face) else 0
+    p.goes(first, lambda q: np.where(q[:, 0] < -8, 0, unwound(q) / HAND))
+    numbers = {"index": 0, "middle": 1, "ring": 2, "little": 3, "thumb": 4}
     side_was = b["proximal.index.r"][2] - b["proximal.little.r"][2]
+    was = frame(b["proximal.middle.r"][2] - b["hand_center.r"][2], side_was)
     after = {"metacarpal": "proximal", "proximal": "middle", "middle": "distal"}
-    for name, (q0, q1, side) in plan.items():
+    root, tip = (wound(plan[name][n]) for name, n in (("metacarpal.thumb", 0), ("distal.thumb", 1)))
+    for name, (flat0, flat1, side) in plan.items():
         part, finger = name.split(".")
         c, _, a = b[f"{name}.r"]
         follows = "distal" if finger == "thumb" and part == "proximal" else after.get(part)
         end = b[f"{follows}.{finger}.r"][2] if follows else c[np.linalg.norm(c - a, axis=1).argmax()]
-        was = frame(b["proximal.middle.r"][2] - b["hand_center.r"][2], side_was)
         beside = was @ unit((0.2, 0.5, 0.85)) if finger == "thumb" else side_was
-        p.number = numbers[finger] if part != "metacarpal" or finger == "thumb" else 0
+        half = (flat0 + flat1) / 2
+        q0, q1, goal = wound(flat0), wound(flat1), wound(half + 0.5 * side) - wound(half - 0.5 * side)
+        p.number = numbers[finger] if part != "metacarpal" or finger == "thumb" else 5
         # ITS JOINTS stand a little apart: there the dark shows.
         gap = 0.035 * (q1 - q0)
-        p.bones((f"{name}.r",), {"metacarpal": 92, "proximal": 92, "middle": 84, "distal": 56}[part],
-                lambda q, c=c, a=a, end=end, q0=q0, q1=q1, gap=gap, beside=beside, side=side: bone_laid(q, (a, end, beside), (q0 + gap, q1 - gap, side), size * 1.12), size=size, pale=0.16)
-    p.number = 0
-    # THE ROPE'S LOOP lies twice round the wrist and is knotted on top, its end toward the rope that pulls.
-    a = np.linspace(0, 4 * np.pi, 31)
-    wrist = np.array((-1.4, 0, -1.0))
-    r = np.array((9.0, 7.7))
-    way = wrist + np.stack((-1.1 + 0.19 * a + 0.3 * np.sin(1.3 * a), r[0] * np.sin(a), r[1] * np.cos(a)), 1)
-    p.rope(way, 1.1, 6, count=len(way), surface="rope")
-    p.rope([(-3.0, -2.2, 7.0), (-1.2, 0.2, 9.0), (0.6, 2.2, 7.2), (-1.0, 0.3, 6.6), (-5.0, 0, 7.4), (-9.5, 0.5, 4.6)], 1.1, 6, count=11, surface="rope")
-    for face, colour, spots in zip(p.faces, p.colours, p.places, strict=True):
-        if STRIPS["rope"][0] < spots[:, 1].mean() < STRIPS["rope"][1]:
-            colour[:, 2] = 0.80 if len(face) else 0
-    p.goes(first, lambda q: q[:, 0] / HAND)
+        first = p.bones((f"{name}.r",), {"metacarpal": 104, "proximal": 110, "middle": 96, "distal": 64}[part],
+                        lambda q, a=a, end=end, q0=q0, q1=q1, gap=gap, beside=beside, goal=goal: bone_laid(q, (a, end, beside), (q0 + gap, q1 - gap, goal), size * 1.12), size=size, pale=0.16)
+        p.goes(first, (lambda q: 0.1 + 0.9 * np.linalg.norm(q - root, axis=1) / np.linalg.norm(tip - root)) if finger == "thumb" else lambda q: unwound(q) / HAND)
     return {"grip_hand": (p.ended("grip_hand"), (-25, 0, 110), NOWHERE)}
 
 
@@ -462,13 +490,19 @@ def collar():
     # THE RING FOR THE CHAIN behind the hinge, on a staple.
     p.rope([(-0.4, 0, 0.0), (-1.9, 0, 0.9), (-2.7, 0, 0.0), (-1.9, 0, -0.9), (-0.4, 0, -0.1)], 0.42, 5, count=7, surface="iron")
     p.ring((-4.3, 0, -0.3), (0.05, 1, 0.12), 2.3, 0.48, 6, 11, surface="iron")
+    # WHERE THE CHAIN PULLS the ring is rubbed bare.
+    rubbed, points = STRIPS["bright"], np.vstack(p.corners)
+    for face, spots in zip(p.faces, p.places, strict=True):
+        if points[list(face), 0].mean() < -5.6:
+            spots[:, 1] = rubbed[0] + 0.008 + (spots[:, 1] - spots[:, 1].min())
     p.goes(first, lambda q: q[:, 0] / (2 * middle[0]))
     return {"collar": (p.ended("collar"), (-14, 0, 110), NOWHERE)}
 
 
 FIST = {name: (make, 0.0) for name, make in (("hemlock_fist", hemlock_fist), ("hemlock_out", hemlock_out), ("handprint", handprint), ("vial", vial))}
-WHIP = {name: (make, 0.0) for name, make in (("spine_lash", spine_lash), ("grip_hand", grip_hand), ("collar", collar))}
+WHIP = {name: (make, 0.0) for name, make in (("lash", lash("lash")), ("lash_hooks", lash("lash_hooks")), ("grip_hand", grip_hand), ("collar", collar))}
 #: What is looked at from 1.5 m by itself: which place, from which side.
 PIECES = {"hemlock_fist": (hemlock_fist, (0, 0, 100), (0.8, -0.9, 0.7)), "hemlock_out": (hemlock_out, (11, 0, 110), (0.5, -1, 0.6)), "handprint": (handprint, (0, 0, 122), (1, -0.25, 0.35)),
-          "vial": (vial, (0, 0, 110), (1, -0.6, 0.5)), "spine_lash": (spine_lash, (-22, 0, 100), (0.1, -0.7, 1)), "grip_hand": (grip_hand, (2, 0, 106), (0.35, -0.6, 1)), "collar": (collar, (0, 0, 110), (0.6, -0.8, 0.9))}
+          "vial": (vial, (0, 0, 110), (1, -0.6, 0.5)), "lash": (WHIP["lash"][0], (-150, 0, 70), (0.1, -0.7, 1)), "lash_hooks": (WHIP["lash_hooks"][0], (-150, 0, 70), (0.1, -0.7, 1)),
+          "grip_hand": (grip_hand, (2, 0, 110), (-0.5, -0.9, 0.7)), "collar": (collar, (0, 0, 110), (0.6, -0.8, 0.9))}
 

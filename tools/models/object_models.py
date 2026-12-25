@@ -41,7 +41,7 @@ THINGS = {
     "arms": ("Death", "death_arms_shapes", "STATES", "death_arms", 210, -60),
     "reach": ("Death", "death_reach_shapes", "STATES", "death_reach", 210, -50),
     "fist": ("Death", "death_grips_shapes", "FIST", "death_grips", 210, -50),
-    "whip": ("Death", "death_grips_shapes", "WHIP", "death_grips", 260, -50),
+    "whip": ("Death", "death_grips_shapes", "WHIP", "death_grips", 400, -50),
     "totem": ("Death_GrimTotem", "death_placed_shapes", "TOTEM", "death_things", 330, -80),
     "bloom": ("Death_NecroticBloom", "death_placed_shapes", "BLOOM", "death_things", 340, -80),
     "coffin": ("Death_ObsidianSarcophagus", "death_placed_shapes", "SARCOPHAGUS", "death_things", 500, -78),

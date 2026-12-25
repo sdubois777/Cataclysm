@@ -51,12 +51,15 @@ def iron():
     """A collar's iron: dark grey and hammered, and in a few places as large as a hand thick rust that lifts in scales."""
     s = Grips("iron")
     grain, broad, middle, hammered = s.rough(0.7, 2, 4), s.rough(15, 3, 3), s.rough(3.0, 4, 5), s.rough(2.4, 9, 2)
-    rust = step(broad + 0.30 * middle + 0.08 * grain, 0.09, 0.22)
+    # A THIRD of it is rust, in patches as large as a hand.
+    field = broad + 0.22 * middle + 0.06 * grain
+    line = np.quantile(field, 0.66)
+    rust = step(field, line - 0.05, line + 0.06)
     scale = step(s.rough(1.6, 5, 4) + 0.3 * middle, 0.05, 0.12) * rust
     pits = step(s.n(0.9, 6) + 0.4 * middle, 0.55, 0.9)
-    colour = mix((0.066, 0.066, 0.068), (0.158, 0.158, 0.160), step(0.4 * grain + 0.6 * hammered + 0.3 * middle, -0.9, 0.9))
-    colour = mix(colour, mix((0.066, 0.036, 0.021), (0.150, 0.088, 0.053), step(0.6 * grain + 0.8 * scale, -0.4, 1.0)), rust)
-    colour = mix(colour, (0.022, 0.015, 0.011), 0.75 * pits)
+    colour = mix((0.026, 0.026, 0.027), (0.066, 0.066, 0.068), step(0.4 * grain + 0.6 * hammered + 0.3 * middle, -0.9, 0.9))
+    colour = mix(colour, mix((0.036, 0.018, 0.010), (0.084, 0.043, 0.023), step(0.6 * grain + 0.8 * scale, -0.4, 1.0)), rust)
+    colour = mix(colour, (0.012, 0.008, 0.006), 0.75 * pits)
     return colour, 0.05 * hammered + 0.10 * scale + 0.04 * rust - 0.10 * pits + 0.02 * grain, 0.55 + 0.36 * rust + 0.05 * grain, 1 + 0 * rust
 
 

@@ -1,4 +1,4 @@
-"""The seven things of Death's Fist and Whip: limits, sizes, pieces and the second row. Bones and the print need Blender; `object_models.py` counts them when it writes them."""
+"""The eight things of Death's Fist and Whip: limits, sizes, pieces and the second row. Bones and the print need Blender; `object_models.py` counts them when it writes them."""
 
 from __future__ import annotations
 
@@ -63,4 +63,18 @@ def test_the_print_is_a_hand_with_five_fingers_apart_two_centimetres_deep():
 
 def test_the_lash_is_as_long_as_was_asked_and_grows_thinner():
     thick, at = shapes.beads()
-    assert len(at) == shapes.BEADS + 1 and at[-1] == pytest.approx(100) and thick[0] == 6 and np.all(np.diff(thick) < 0) and thick[-1] < 2
+    assert len(at) == shapes.BEADS + 1 and at[-1] == pytest.approx(400) and np.all(np.diff(thick) < 0) and thick[-1] < 0.4 * thick[0]
+
+
+def test_the_hand_lies_round_a_body_forty_centimetres_thick_and_its_thumb_on_the_other_side():
+    plan, _, reach = shapes.hand_plan(3.2)
+    assert reach > 40
+    for name, (start, end, _) in plan.items():
+        places = shapes.wound([start, (start + end) / 2, end])
+        # NO BONE'S LINE runs through the body that stands 30 cm before the wrist.
+        assert np.hypot(places[:, 0] - shapes.HELD, places[:, 1]).min() > shapes.BODY, name
+    tips = {name.split(".")[1]: shapes.wound(end) for name, (_, end, _) in plan.items() if name.startswith("distal")}
+    assert tips["thumb"][1] > 5 and max(tips[one][1] for one in ("index", "middle", "ring", "little")) < 0
+    # ONE ABOVE ANOTHER, the first finger on top.
+    assert np.all(np.diff([tips[one][2] for one in ("index", "middle", "ring", "little")]) < -4)
+    assert np.allclose(shapes.unwound(shapes.wound([(s, 3.0, 1.0) for s in (0.0, 20.0, 55.0)])), (0, 20, 55), atol=0.5)
