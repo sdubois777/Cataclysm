@@ -244,6 +244,8 @@ void ACataclysmAnglerCharacter::ShowTheThreads()
 		Ask.SizeCm = ThreadsSizeCm;
 		// THEY STAY UNTIL IT LETS GO. With a time of their own they would slide along their way by themselves.
 		Ask.Seconds = 0.0f;
+		// THERE AT ONCE, IN FULL LENGTH: they shoot out of the body they hold, and here they come from the hand.
+		Ask.LateSeconds = -0.13f;
 		Its.Look = FCataclysmVoidForms::Show(*this, {Ask});
 		Its.ShownAs = (Ask.Toward - Ask.At).ToOrientationQuat();
 	}
