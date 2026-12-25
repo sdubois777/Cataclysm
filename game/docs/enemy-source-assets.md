@@ -662,6 +662,28 @@ side-to-side axis looks like.
 The same script and reasoning apply to the other six enemies when their
 locomotion is built.
 
+## How far a step carries: measured from pictures, 2026-12-24
+
+Common creatures crossed the picture at their own speed under a camera that stood still (the scenes `steps_*` of `tools/body_shots.py`), with their
+walking clip at the rate it was made for. A foot that stands should not move over the floor; what it does move is the slide, and **a clip carries the walking
+speed less the slide**. A pixel is 0.54 to 0.66 cm there. No clip was opened.
+
+| Creature | Walks at | Its standing foot slides | The clip carries | Since then |
+|---|:-:|:-:|:-:|---|
+| Legionary | 500 | 90 forwards; one foot 35, the other 105 | 410 | plays at 1.22 |
+| Gunner | 300 | 75 backwards | 375 | plays at 0.80 |
+| Lich | 300 | about 100 forwards | about 200 | plays at 1.5 |
+| Grave Risen, in his body | 400 | about 190 forwards | about 200 | plays at 2.0 |
+| Shieldbearer | 460 | 20 to 30 forwards | 435 | as made |
+| Archer | 400 | 10 to 15 forwards | 385 | as made |
+| Diver | 500 | 10 forwards | 490 | as made |
+| Warlord | 300 | 20 backwards on one foot, 20 forwards on the other | 300 | as made |
+| Brute | 250 | 20 forwards | 230; 225 was set by eye, above | by its animation Blueprint |
+| Corrupted Stalker | about 600 | none that is seen | as it walks | by its animation Blueprint |
+| Corrupted Sentinel | 250 | 5 to 18 forwards | made for 250 | the check of this way of measuring |
+
+All in cm a second, at the size of a Common one. **Not measured: the Gatekeeper and the Centurion**, whose robe and coat hide their feet, and the Champion.
+
 ## Per-enemy animation inventory
 
 Durations in seconds. Only attack-relevant animations are listed; each character

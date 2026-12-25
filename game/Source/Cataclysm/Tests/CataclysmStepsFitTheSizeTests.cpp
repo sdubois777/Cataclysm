@@ -84,16 +84,16 @@ namespace CataclysmStepsFitTheSizeTest
 			{ACataclysmCenturionCharacter::StaticClass()},
 			{ACataclysmChampionCharacter::StaticClass()},
 			{ACataclysmDiverCharacter::StaticClass()},
-			{ACataclysmGunnerCharacter::StaticClass()},
-			{ACataclysmLegionaryCharacter::StaticClass()},
+			{ACataclysmGunnerCharacter::StaticClass(), ACataclysmGunnerCharacter::MeasuredJogCmPerSecond},
+			{ACataclysmLegionaryCharacter::StaticClass(), ACataclysmLegionaryCharacter::MeasuredJogCmPerSecond},
 			{ACataclysmShieldbearerCharacter::StaticClass()},
 			{ACataclysmGatekeeperCharacter::StaticClass()},
 			{ACataclysmGraveGatekeeperCharacter::StaticClass()},
 			{ACataclysmPsykerCharacter::StaticClass()},
 			{ACataclysmPsykerBodyCharacter::StaticClass()},
 			{ACataclysmWarlordCharacter::StaticClass()},
-			{ACataclysmGraveRisenCharacter::StaticClass()},
-			{ACataclysmLichCharacter::StaticClass()},
+			{ACataclysmGraveRisenCharacter::StaticClass(), ACataclysmLichCharacter::AuthoredJogSpeedCmPerSecond},
+			{ACataclysmLichCharacter::StaticClass(), ACataclysmLichCharacter::AuthoredJogSpeedCmPerSecond},
 		};
 	}
 
@@ -236,7 +236,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStepsFitTheSizeGraphTest,
 	"Cataclysm.StepsFitTheSize.ABodyThatAGraphMovesStepsAtItsSizeAndNotWhileItIsStunned",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** The Brute and the Corrupted Stalker. In the player's body under another name, which has no kneeling clip, so that no pack is needed. */
+/** The Brute and the Corrupted Stalker. In the player's body under another name, which has no kneeling clip, so that no pack is needed.
+ * A LEGENDARY ONE: no Boss can be stunned. */
 bool FCataclysmStepsFitTheSizeGraphTest::RunTest(const FString&)
 {
 	using namespace CataclysmStepsFitTheSizeTest;
@@ -252,7 +253,7 @@ bool FCataclysmStepsFitTheSizeGraphTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* const By = Spawn(World, ACataclysmImpCharacter::StaticClass(), 0);
 	for (UClass* const Class : {ACataclysmBruteCharacter::StaticClass(), ACataclysmCorruptedStalkerCharacter::StaticClass()})
 	{
-		ACataclysmEnemyCharacter* const Creature = Spawn(World, Class, 4);
+		ACataclysmEnemyCharacter* const Creature = Spawn(World, Class, 2);
 		if (!TestNotNull(TEXT("set-up: a creature"), Creature) || !TestNotNull(TEXT("set-up: who stuns it"), By))
 		{
 			return false;
@@ -270,7 +271,7 @@ bool FCataclysmStepsFitTheSizeGraphTest::RunTest(const FString&)
 			Creature->LetItsGraphStepAtItsSize();
 			return Mesh->GlobalAnimRateScale;
 		};
-		TestEqual(FString::Printf(TEXT("**%s of a Boss's size walks at the rate for its size**"), *Who), PaceAt(250.0), 1.0f / 2.0736f, 0.001f);
+		TestEqual(FString::Printf(TEXT("**%s of a Legendary one's size walks at the rate for its size**"), *Who), PaceAt(250.0), 1.0f / 1.44f, 0.001f);
 		TestEqual(FString::Printf(TEXT("%s stands at its own pace"), *Who), PaceAt(0.0), 1.0f, 0.001f);
 
 		PaceAt(250.0);
@@ -282,7 +283,7 @@ bool FCataclysmStepsFitTheSizeGraphTest::RunTest(const FString&)
 		Stun.AddTag(UCataclysmSkillEffects::StunnedTag());
 		UCataclysmTargeting::AbilitySystemOf(Creature)->RemoveActiveEffectsWithGrantedTags(Stun);
 		CataclysmTestWorld::RunClock(World, FCataclysmKneel::UpSeconds + 0.1f);
-		TestEqual(FString::Printf(TEXT("%s walks on at the rate for its size"), *Who), PaceAt(250.0), 1.0f / 2.0736f, 0.001f);
+		TestEqual(FString::Printf(TEXT("%s walks on at the rate for its size"), *Who), PaceAt(250.0), 1.0f / 1.44f, 0.001f);
 	}
 	return true;
 }

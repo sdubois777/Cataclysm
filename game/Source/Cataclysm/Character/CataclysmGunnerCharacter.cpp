@@ -30,6 +30,7 @@ ACataclysmGunnerCharacter::ACataclysmGunnerCharacter()
 	// 3.000 s; `Jog_Fwd` is 0.733 s. Lengths read from each clip's SequenceLength, 2026-12-10.
 	IdleClipName = TEXT("Idle");
 	JogClipName = TEXT("Jog_Fwd");
+	AuthoredJogSpeedCmPerSecond = MeasuredJogCmPerSecond;
 	// 2.000 s each.
 	DeathClipNames = {TEXT("Death_Fwd"), TEXT("Death_Bwd")};
 	// IN THE ORDER OF `EnemyAbilities`: `TheEleven` (3.433 s) and `SpreadShot` (1.233 s, inside the 1.5 s interval).

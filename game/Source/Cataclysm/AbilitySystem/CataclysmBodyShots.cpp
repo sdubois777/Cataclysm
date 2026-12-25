@@ -580,9 +580,10 @@ namespace CataclysmBodyShots
 											   ACataclysmRiftDuelistCharacter::StaticClass()}),
 				// THE PROOF: the same body twice, as a Common and as a Legendary one.
 				Crossing(TEXT("steps_size_1"), {ACataclysmLegionaryCharacter::StaticClass(), ACataclysmLegionaryCharacter::StaticClass()}, true),
-				Crossing(TEXT("steps_size_2"), {ACataclysmArcherCharacter::StaticClass(), ACataclysmArcherCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_2"), {ACataclysmGunnerCharacter::StaticClass(), ACataclysmGunnerCharacter::StaticClass()}, true),
 				Crossing(TEXT("steps_size_3"), {ACataclysmLichCharacter::StaticClass(), ACataclysmLichCharacter::StaticClass()}, true),
 				Crossing(TEXT("steps_size_4"), {ACataclysmBruteCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_5"), {ACataclysmGraveRisenCharacter::StaticClass(), ACataclysmGraveRisenCharacter::StaticClass()}, true),
 				Watcher,
 				Angler,
 				AnglerNear,

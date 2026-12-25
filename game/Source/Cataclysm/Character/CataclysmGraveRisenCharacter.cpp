@@ -88,7 +88,7 @@ void ACataclysmGraveRisenCharacter::UpdateLoopingAnimation()
 	CurrentLoopingAnimation = Wanted;
 	// ITS STEPS AT ITS SIZE, held to what every other creature's are.
 	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true,
-											 bWalking ? StepRateAtItsSize(1.0f, 0.2f, 2.5f) : 1.0f);
+		bWalking ? StepRateAtItsSize(FCataclysmGraveRisen::WalkCmPerSecond / ACataclysmLichCharacter::AuthoredJogSpeedCmPerSecond, 0.2f, 2.5f) : 1.0f);
 }
 
 float ACataclysmGraveRisenCharacter::PlayOneShot(UAnimSequence* Animation)

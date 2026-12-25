@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-24 — A larger body's feet go slower, so that they keep to the floor
 
-**SAID FIRST.** Nobody has played it. The Brute and the Corrupted Stalker still step too fast when they are rare: their animation Blueprints choose the rate.
+**SAID FIRST.** Nobody has played it. The Gatekeeper's and the Centurion's steps are not measured, because their clothes hide their feet.
 
 **From the owner, 2026-12-24**, on a film of a boss: "The boss slides while walking". The film's fault was its own, but the game had one of the same kind.
 An enemy grows with its rarity (`BodyScale` in `game/Data/EnemyRarities.csv`: 1.2 for an Elite one, 2.0736 for a Boss, 2.48832 for a Cataclysm Boss), and
@@ -14,7 +14,11 @@ its stride with it. Its speed stays, and so did the rate of its walking clip: it
   (`ACataclysmEnemyCharacter::StepRateAtItsSize`). The coordinating session's ruling. No creature's speed changes.
 - **The limits of 0.2 and 2.5 hold the rate only after that.** So a large creature's charge fits its speed more often than a small one's.
 - **The Watcher** wears its body at 1/2.0736 of the size it was made in, so on the Boss rung it walks at exactly the rate it was made for.
-- **Where nobody has measured a clip's stride** it plays as made on a Common creature, and slower by its size on a rarer one.
+- **Where nobody has measured a clip's stride**, or its feet go within about 7% of its speed, it plays as made on a Common creature, and slower by its size on
+  a rarer one.
+- **The Brute and the Corrupted Stalker**, whose legs an animation Blueprint moves, play their whole body at the rate for their size while they walk.
+- **Measured from pictures** (`game/docs/enemy-source-assets.md`): the Legionary's feet went a fifth too slowly for his speed, the Gunner's a quarter too fast,
+  the Lich's a third and the Grave Risen's half too slowly. Each clip now plays at the rate that fits.
 - The Wraith hovers and keeps its rate.
 
 ---
