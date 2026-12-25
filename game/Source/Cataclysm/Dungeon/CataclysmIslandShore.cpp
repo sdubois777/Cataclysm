@@ -361,6 +361,8 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 	TVertexInstanceAttributesRef<FVector4f> Colors = Attributes.GetVertexInstanceColors();
 
 	constexpr double PictureCm = 200.0;
+	// THE RIM IS ONLY A LITTLE LIGHTER THAN THE GROUND. At its stones' full tone it was at 103 of 255 beside ground at 67, and drew a line round every island.
+	constexpr double RimsShareOfTone = 0.55;
 	double Down = 0.0;
 	for (int32 Band = 0; Band < Bands; ++Band)
 	{
@@ -386,8 +388,9 @@ UStaticMesh* FCataclysmIslandShore::MakeModel(UObject* Owner, const TArray<FCata
 				const FStoneOfAShore& Own = Stones[StoneAt[At]];
 				const float Light = Band <= Before ? 1.0f : Band == Before + 1 ? 0.9f - 0.2f * Row : 0.7f - 0.1f * (Band - Before - 2 + Row);
 				const float Ash = Band <= Before ? static_cast<float>(Own.Ash) : 0.0f;
+				const double Tone = Own.Tone * (Band <= Before ? RimsShareOfTone : 1.0);
 				// THE ENGINE WRITES A CORNER'S COLOUR as a picture for the eye; the material reads the number as it is written.
-				Colors[Corner] = FVector4f(FLinearColor(FColor(FMath::RoundToInt32(Own.Tone * 255.0), FMath::RoundToInt32(Light * 255.0f),
+				Colors[Corner] = FVector4f(FLinearColor(FColor(FMath::RoundToInt32(Tone * 255.0), FMath::RoundToInt32(Light * 255.0f),
 															   FMath::RoundToInt32(Ash * 255.0f), 255)));
 				Made[Row].Add(Corner);
 			}
