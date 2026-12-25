@@ -7,6 +7,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
 #include "TimerManager.h"
 
 namespace CataclysmBodySlideFile
@@ -53,6 +54,61 @@ namespace CataclysmBodySlideFile
 	{
 		static TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FTipped> Now;
 		return Now;
+	}
+
+	/** One of the player's side that is dragged by its chest. */
+	struct FLeans
+	{
+		/** The way it leans, in the world. */
+		FVector Way = FVector::ForwardVector;
+		double BeganAt = 0.0;
+		double UpAt = 0.0;
+		/** How far over it is, from nought to one, and how far it was as this drag began. */
+		float Share = 0.0f;
+		float From = 0.0f;
+		/** And how it is turned so far, in the space of the actor. */
+		FTransform Turned;
+		bool bStepping = false;
+	};
+	TMap<TWeakObjectPtr<ACharacter>, FLeans>& Leaning()
+	{
+		static TMap<TWeakObjectPtr<ACharacter>, FLeans> Now;
+		return Now;
+	}
+	const FLeans* LeanOf(const AActor* One)
+	{
+		const ACharacter* const Body = Leaning().IsEmpty() ? nullptr : Cast<ACharacter>(One);
+		return Body ? Leaning().Find(const_cast<ACharacter*>(Body)) : nullptr;
+	}
+
+	void StepLeaning(ACharacter& Body)
+	{
+		FLeans* const Its = Leaning().Find(&Body);
+		UWorld* const World = Body.GetWorld();
+		USkeletalMeshComponent* const Mesh = Body.GetMesh();
+		if (!Its || !World || !Mesh || Mesh->IsSimulatingPhysics())
+		{
+			Leaning().Remove(&Body);
+			return;
+		}
+		Its->bStepping = false;
+		const double Now = World->GetTimeSeconds();
+		const float Over = FMath::Clamp(static_cast<float>(Now - Its->BeganAt) / FCataclysmBodySlide::LeansWithinSeconds, 0.0f, 1.0f);
+		const float Up = FMath::Clamp(static_cast<float>(Now - Its->UpAt) / FCataclysmBodySlide::StandsUpSeconds, 0.0f, 1.0f);
+		Its->Share = FMath::Lerp(Its->From, 1.0f, Over) * (1.0f - FMath::SmoothStep(0.0f, 1.0f, Up));
+		const FVector Feet(0.0, 0.0, -Body.GetSimpleCollisionHalfHeight() / FMath::Max(Body.GetActorScale3D().Z, 0.01));
+		const FVector Local = Body.GetActorTransform().InverseTransformVectorNoScale(Its->Way).GetSafeNormal2D();
+		const FQuat Tips(FVector::CrossProduct(FVector::UpVector, Local).GetSafeNormal(), FMath::DegreesToRadians(FCataclysmBodySlide::LeansDegrees * Its->Share));
+		const FTransform Turned = Up >= 1.0f ? FTransform::Identity : FTransform(-Feet) * FTransform(Tips) * FTransform(Feet);
+		Mesh->SetRelativeTransform(Mesh->GetRelativeTransform() * Its->Turned.Inverse() * Turned);
+		Its->Turned = Turned;
+		if (Up >= 1.0f)
+		{
+			Leaning().Remove(&Body);
+			return;
+		}
+		Its->bStepping = true;
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(&Body, [&Body]() { StepLeaning(Body); }));
 	}
 
 	const FName HookName(TEXT("HangsOnTheSeenBody"));
@@ -358,9 +414,59 @@ float FCataclysmBodySlide::Tip(AActor* Moved, const FVector& Stood)
 	return static_cast<float>(Its->BeganAt + Its->Seconds + LiesOnSeconds + GetsUpSeconds - Enemy->GetWorld()->GetTimeSeconds());
 }
 
+void FCataclysmBodySlide::Lean(AActor* Dragged, const FVector& Toward, float Seconds)
+{
+	using namespace CataclysmBodySlideFile;
+	ACharacter* const Body = Cast<ACharacter>(Dragged);
+	UWorld* const World = Body ? Body->GetWorld() : nullptr;
+	const FVector Way = Body ? (Toward - Body->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	if (!World || !Body->GetMesh() || Body->IsA<ACataclysmEnemyCharacter>() || Way.IsNearlyZero())
+	{
+		return;
+	}
+	for (auto It = Leaning().CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+	FLeans& Its = Leaning().FindOrAdd(Body);
+	Its.Way = Way;
+	Its.From = Its.Share;
+	Its.BeganAt = World->GetTimeSeconds();
+	Its.UpAt = Its.BeganAt + Seconds;
+	if (!Its.bStepping)
+	{
+		StepLeaning(*Body);
+	}
+}
+
+void FCataclysmBodySlide::EndLean(const AActor* Dragged)
+{
+	using namespace CataclysmBodySlideFile;
+	FLeans* const Its = const_cast<FLeans*>(LeanOf(Dragged));
+	if (Its && Dragged->GetWorld())
+	{
+		Its->UpAt = FMath::Min(Its->UpAt, Dragged->GetWorld()->GetTimeSeconds());
+	}
+}
+
+FVector FCataclysmBodySlide::ChestSeenAt(const AActor& One)
+{
+	// A THIRD OF THE WAY FROM THE MIDDLE TO THE TOP OF ITS HEAD.
+	const double Size = FMath::Max(One.GetActorScale3D().Z, 0.01);
+	const FVector Chest(0.0, 0.0, One.GetSimpleCollisionHalfHeight() / Size * 0.35);
+	return One.GetActorTransform().TransformPosition(TransformNow(&One).TransformPosition(Chest));
+}
+
 FTransform FCataclysmBodySlide::TransformNow(const AActor* Moved)
 {
 	using namespace CataclysmBodySlideFile;
+	if (const FLeans* const Leans = LeanOf(Moved))
+	{
+		return Leans->Turned;
+	}
 	const ACataclysmEnemyCharacter* const Enemy = Tipped().IsEmpty() ? nullptr : Cast<ACataclysmEnemyCharacter>(Moved);
 	const FTipped* const Its = Enemy ? Tipped().Find(const_cast<ACataclysmEnemyCharacter*>(Enemy)) : nullptr;
 	const FTransform Slid(OffsetNow(Moved));
@@ -373,7 +479,7 @@ FTransform FCataclysmBodySlide::StandsByTheRules(const USceneComponent& Body)
 	const FTransform& Drawn = Body.GetComponentTransform();
 	const AActor* const Whose = Body.GetOwner();
 	// ASKED FOR EVERY CREATURE IN EVERY SEARCH, and nearly always nothing slides.
-	if (!Whose || (Sliding().IsEmpty() && Tipped().IsEmpty()))
+	if (!Whose || (Sliding().IsEmpty() && Tipped().IsEmpty() && Leaning().IsEmpty()))
 	{
 		return Drawn;
 	}

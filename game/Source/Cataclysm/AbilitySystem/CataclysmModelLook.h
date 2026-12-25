@@ -125,6 +125,9 @@ public:
 	/** The first piece goes here and all others with it, over the floor under the new place if it stands on one. Nothing opens again. */
 	void MoveTo(const FVector& At);
 
+	/** Every piece is so long from now on, and as wide as it was: for threads whose two ends come nearer. Nothing opens again. */
+	void SetLength(float Cm);
+
 	/** Every piece becomes so many times as long and as wide as it was asked for, within so many seconds. Nothing opens again. */
 	void GrowTo(float TimesAsLarge, float OverSeconds = 0.25f);
 

@@ -246,6 +246,9 @@ namespace CataclysmBodyShots
 		float EndsAt = FightEndsAtSeconds;
 		/** Above nought: seen from so near, at the game's angle, with the first of the raised in the middle. The game's own camera stops at 5 m. */
 		float NearCm = 0.0f;
+		/** Seen from there in `NearCm`, but THE CAMERA STANDS STILL and looks at this place from the scene's middle, so wide in degrees. */
+		TOptional<FVector2D> StillAt;
+		float StillDegrees = 90.0f;
 		/** The enemies of the scene, who fight the player by their own brains if `bTheirOwnBrains`, and what else happens to them. */
 		TArray<FCreature> Creatures;
 		bool bTheirOwnBrains = false;
@@ -509,9 +512,12 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("angler_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
 				 .Creatures = {{ECreature::Angler, 0, FVector2D(110, -230), 160.0f}, {ECreature::Imp, 0, FVector2D(60, 170), 180.0f}}},
 				{.Name = TEXT("dropped_eye"), .Stone = EStone::NewLight,
-				 .Creatures = {{ECreature::DroppedEye, 0, FVector2D(150, -370), 112.0f}, {ECreature::Watcher, 0, FVector2D(330, -700), 115.0f}}},
-				{.Name = TEXT("watcher_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 900.0f,
-				 .Creatures = {{ECreature::Watcher, 0, FVector2D(300, -700), 90.0f}}, .Deeds = {{EDeed::Runs, 0.8f, 4.5f, 0, FVector2D(0, 1)}}},
+				 .Creatures = {{ECreature::DroppedEye, 0, FVector2D(150, -370), 112.0f}, {ECreature::Watcher, 0, FVector2D(370, -765), 115.0f}}},
+				{.Name = TEXT("watcher_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 4.0f, .NearCm = 900.0f, .StillAt = FVector2D(300, 0), .StillDegrees = 70.0f,
+				 .Creatures = {{ECreature::Watcher, 0, FVector2D(300, -450), 90.0f}}, .Deeds = {{EDeed::Runs, 0.4f, 3.0f, 0, FVector2D(0, 1)}}},
+				// IT PULLS AT ONCE, and strikes after 1.3 seconds.
+				{.Name = TEXT("angler_pulls"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 2.8f, .NearCm = 500.0f, .StillAt = FVector2D(30, -280),
+				 .Creatures = {{ECreature::Angler, 0, FVector2D(60, -560), 90.0f}}, .bTheirOwnBrains = true},
 				{.Name = TEXT("angler_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 500.0f,
 				 .Creatures = {{ECreature::Angler, 0, FVector2D(300, -700), 90.0f}}, .Deeds = {{EDeed::Runs, 0.8f, 4.5f, 0, FVector2D(0, 1)}}},
 				Watcher,
@@ -856,6 +862,12 @@ namespace CataclysmBodyShots
 		case ECreature::Watcher:
 			Made = Spawn(static_cast<ACataclysmWatcherCharacter*>(nullptr), FCataclysmVoidBodies::Watcher().CapsuleHalfHeightCm,
 						 [](ACataclysmWatcherCharacter&) {});
+			if (Made)
+			{
+				// AS LARGE AS THE GAME MAKES IT: half as large, its steps were too short for how fast it walks, and it slid (2026-12-24).
+				Made->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+				Made->SetActorLocation(Run.Middle + FVector(One.At, Made->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+			}
 			break;
 		case ECreature::Angler:
 			Made = Spawn(static_cast<ACataclysmAnglerCharacter*>(nullptr), FCataclysmVoidBodies::Angler().CapsuleHalfHeightCm,
@@ -1287,6 +1299,14 @@ namespace CataclysmBodyShots
 			}
 			Run.NearEye->GetCameraComponent()->SetConstraintAspectRatio(false);
 			Controller->SetViewTarget(Run.NearEye.Get());
+		}
+		if (Scene.StillAt)
+		{
+			const FRotator Down(-60.0, 0.0, 0.0);
+			Run.bNearEyeHasFound = true;
+			Run.NearEye->GetCameraComponent()->SetFieldOfView(Scene.StillDegrees);
+			Run.NearEye->SetActorLocationAndRotation(Run.Middle + FVector(*Scene.StillAt, 45.0) - Down.Vector() * Scene.NearCm, Down);
+			return;
 		}
 		const AActor* const Seen = Run.Staged.IsEmpty() ? nullptr : Run.Staged[0].Get();
 		Run.bNearEyeHasFound = Seen != nullptr;

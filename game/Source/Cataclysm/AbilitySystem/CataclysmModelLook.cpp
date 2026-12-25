@@ -316,6 +316,22 @@ void ACataclysmModelLook::MoveTo(const FVector& At)
 	SetActorLocation(CataclysmModelLookFile::Over(GetWorld(), At, OverTheFloorCm, OverTheFloorCm ? GetActorLocation().Z : At.Z));
 }
 
+void ACataclysmModelLook::SetLength(float Cm)
+{
+	using namespace CataclysmModelLookFile;
+	for (FToDraw& One : ToDraw)
+	{
+		One.Told[LengthAt] = Cm;
+	}
+	for (UInstancedStaticMeshComponent* Part : Parts)
+	{
+		for (int32 Index = 0; Index < Part->GetInstanceCount(); ++Index)
+		{
+			Part->SetCustomDataValue(Index, LengthAt, Cm, /*bMarkRenderStateDirty=*/false);
+		}
+	}
+}
+
 void ACataclysmModelLook::GrowTo(float TimesAsLarge, float OverSeconds)
 {
 	// WHAT IS GOING goes as large as it is.

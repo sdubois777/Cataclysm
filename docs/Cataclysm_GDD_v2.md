@@ -8034,7 +8034,7 @@ It clings from further off than it bites, so what it bites is mostly the player'
 
 ### **The Angler**
 
-**The Angler is the Void's caster, and it pulls the player into company.** The project owner agreed to it on 2026-12-23. It is tall, thin and bent, black and wet, with one closed eye for a face and one arm far too long, from which threads hang. **It escorts one group in four on every floor of a Void dungeon, in the Succubus's place.** It wears the Succubus's body until its own is made. Its damage each second is a third below the Succubus's, which is the price of its pull; every figure here is a judgement, to be moved by play.
+**The Angler is the Void's caster, and it pulls the player into company.** The project owner agreed to it on 2026-12-23. It is tall, thin and bent, black and wet, with one closed eye for a face and one arm far too long, from which threads hang. **It escorts one group in four on every floor of a Void dungeon, in the Succubus's place.** It has had a body of its own since 2026-12-24. Its damage each second is a third below the Succubus's, which is the price of its pull; every figure here is a judgement, to be moved by play.
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -8043,9 +8043,9 @@ It clings from further off than it bites, so what it bites is mostly the player'
 
 #### **It drags the player to the nearest group**
 
-It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. With no group on the floor it pulls towards itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
+It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. **Black threads as thick as a wrist run from its raised hand to the chest of everybody it drags**, both ends go along, and the player and their minions are drawn leaning after them, chest first; when the drag ends the threads snap and they stand up again. With no group on the floor it pulls to 1.5 metres in front of itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
 
-**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, because nobody could walk out of that circle in time.
+**One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, or with no group within 2.3 metres of the place in front of itself, because nobody could walk out of that circle in time.
 
 # **XI. Cataclysm Quest Mechanics**
 
