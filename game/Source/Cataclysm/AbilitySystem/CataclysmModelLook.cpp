@@ -261,6 +261,8 @@ bool ACataclysmModelLook::TakeParts()
 	{
 		UInstancedStaticMeshComponent* Part = Store ? Store->Take(Kind) : UCataclysmModelLookStore::Make(*this, Kind);
 		Part->SetHiddenInGame(IsHidden());
+		// SAID EACH TIME, because the last look that was drawn with it may have said another.
+		Part->SetTranslucentSortPriority(SortsAt);
 		if (Part->IsRegistered())
 		{
 			Part->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::SnapToTargetIncludingScale);
@@ -461,6 +463,15 @@ void ACataclysmModelLook::Paint(FName Parameter, const FLinearColor& Colour)
 	for (UMaterialInstanceDynamic* Its : Paints)
 	{
 		Its->SetVectorParameterValue(Parameter, Colour);
+	}
+}
+
+void ACataclysmModelLook::SortAt(int32 Priority)
+{
+	SortsAt = Priority;
+	for (UInstancedStaticMeshComponent* Part : Parts)
+	{
+		Part->SetTranslucentSortPriority(Priority);
 	}
 }
 

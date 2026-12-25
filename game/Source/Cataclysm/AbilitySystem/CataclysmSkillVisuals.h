@@ -608,7 +608,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TArray<TPair<FVector, FVector>> Followed;
 		/** As if as many of everything were seen as may be at once. */
 		bool bNoRoom = false;
-		/** Whether `BeginLasting` hangs an empty component where it would hang an effect: no test has a renderer, and without one there are no effects. */
+		/** Whether `BeginLasting` and `BeginWound` hang an empty component where they would hang an effect: no test has a renderer, and without one there are no effects. */
 		bool bHangsStandIns = false;
 		/** Those, each with the row it stands for. */
 		TArray<TPair<const FCataclysmSkillVisual*, TWeakObjectPtr<USceneComponent>>> StandIns;

@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
+#include "AbilitySystem/CataclysmBurntRing.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCurseSpread.h"
@@ -16,6 +17,7 @@
 #include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
@@ -38,6 +40,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -4122,6 +4125,24 @@ bool FCataclysmLooksFloorKeepsDirectionTest::RunTest(const FString&)
 				FCataclysmSkillVisuals::BeginLasting(Carrier, One.Key, NAME_None, Visual.Moment, nullptr, NAME_None, FVector::ZeroVector, /*RadiusCm=*/4.0f * M);
 			}
 		}
+		// AND WHAT A BLOW OR A CURSE LEAVES ON ONE, which begins by another way: an aura that sets alight lays its flames at the feet by this one.
+		const int32 FirstWound = Answer.StandIns.Num();
+		Begun.Reset();
+		for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+		{
+			const TPair<FName, uint8> One(FName(Visual.SkillRow), static_cast<uint8>(Visual.Moment));
+			if ((Visual.Moment == EMoment::Cursed || Visual.Moment == EMoment::HeldOn || Visual.Moment == EMoment::Wound) && !Begun.Contains(One))
+			{
+				Begun.Add(One);
+				FCataclysmSkillVisuals::BeginWound(*Carriers[0], *Carrier, One.Key, NAME_None, Carrier->GetActorLocation(), {}, Visual.Moment);
+			}
+		}
+		for (const TCHAR* const Row : {TEXT("Demonic_All_Aura"), TEXT("Demonic_Greataxe_Support")})
+		{
+			TestTrue(*FString::Printf(TEXT("set-up: %s leaves one of its own on %s"), Row, *Carrier->GetClass()->GetName()),
+					 MakeArrayView(Answer.StandIns).RightChop(FirstWound).ContainsByPredicate([Row](const auto& One)
+			{ return One.Key->KeepsItsDirection() && FName(One.Key->SkillRow) == FName(Row); }));
+		}
 		TArray<double> Yaws;
 		for (const TPair<const FCataclysmSkillVisual*, TWeakObjectPtr<USceneComponent>>& One : Answer.StandIns)
 		{
@@ -4160,6 +4181,55 @@ bool FCataclysmLooksFloorKeepsDirectionTest::RunTest(const FString&)
 		TestTrue(*FString::Printf(TEXT("%s has something on the floor"), Row), Kept.Contains(Row));
 	}
 	TestTrue(TEXT("CONTROL: some looks are fastened to the body"), Turns > 0);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksBurntRingTest,
+							"Cataclysm.SkillLooksShapes.TheBurntStripIsAsWideAsItsAuraAndGoesWithItsBearerWithoutTurning")
+
+/** One flat model for Conflagration and Living Pyre, 2026-12-25. How it glows is its material's, and is judged in pictures. */
+bool FCataclysmLooksBurntRingTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const FCataclysmOtherLook& Look = FCataclysmBurntRing::Look();
+	UWorld* const World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* const Bearer = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(300.0, 0.0, 0.0), FRotator(0.0, 30.0, 0.0), Spawn);
+	if (!TestNotNull(TEXT("set-up: somebody bears it"), Bearer))
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Bearer->GetActorLocation();
+	Place.RadiusCm = 6.0f * M;
+	TestNull(TEXT("CONTROL: no other skill has it"), Look.Begin(*Bearer, TEXT("Demonic_Fist_Support"), EMoment::While, TEXT("Demonic"), Place, Bearer->GetRootComponent()));
+	TestFalse(TEXT("nor another moment of the same"), Look.Has(TEXT("Demonic_All_Aura"), EMoment::Cursed));
+	TArray<float> Glows;
+	for (const TCHAR* const Row : {TEXT("Demonic_All_Aura"), TEXT("Demonic_Fist_Ultimate")})
+	{
+		Bearer->SetActorLocationAndRotation(Place.At, FRotator(0.0, 30.0, 0.0));
+		ACataclysmModelLook* const Ring = Cast<ACataclysmModelLook>(Look.Begin(*Bearer, Row, EMoment::While, TEXT("Demonic"), Place, Bearer->GetRootComponent()));
+		const UInstancedStaticMeshComponent* const Drawn = Ring ? Ring->DrawnWith(FCataclysmBurntRing::Model) : nullptr;
+		FTransform Stands;
+		if (!TestTrue(*FString::Printf(TEXT("**%s HAS ITS STRIP**"), Row), Drawn && Drawn->GetInstanceCount() == 1 && Drawn->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true)))
+		{
+			return false;
+		}
+		TestEqual(TEXT("**AS WIDE AS THE AURA REACHES**, of a model made for four metres"), static_cast<float>(Stands.GetScale3D().X), 1.5f, 0.001f);
+		TestEqual(TEXT("the reach it is made for lies inside its model"), FMath::Clamp(FCataclysmBurntRing::MadeForCm, 0.0f, static_cast<float>(Drawn->GetStaticMesh()->GetBounds().BoxExtent.X)),
+				  FCataclysmBurntRing::MadeForCm);
+		TestTrue(TEXT("under the skill's own flames and under every warning"), Drawn->TranslucencySortPriority < FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+		Glows.Add(Drawn->PerInstanceSMCustomData[3]);
+		Bearer->SetActorLocationAndRotation(Place.At + FVector(0.0, 250.0, 0.0), FRotator(0.0, 140.0, 0.0));
+		Drawn->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true);
+		TestEqual(TEXT("**IT GOES WHERE ITS BEARER GOES**"), FVector::Dist2D(Stands.GetLocation(), Bearer->GetActorLocation()), 0.0, 0.5);
+		TestEqual(TEXT("**AND DOES NOT TURN WITH THEM**"), static_cast<double>(Stands.Rotator().Yaw), 0.0, 0.1);
+		TestTrue(TEXT("it is ended as what it is"), Look.End(*Ring) && Ring->IsEnding());
+	}
+	TestTrue(TEXT("Living Pyre's glows in more places"), Glows[1] > Glows[0]);
+	TestFalse(TEXT("CONTROL: another actor is not one"), Look.End(*Bearer));
 	return true;
 }
 

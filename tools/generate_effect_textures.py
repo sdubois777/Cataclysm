@@ -19,8 +19,9 @@ slide over each other and are multiplied never seem to repeat, and a soft shape 
     T_FX_Chain      a link seen from the front between two seen from the side: laid end to end they are a chain.
     T_FX_Sign       one burning letter, which brands an enemy. OF NO ALPHABET: our own strokes, and no known symbol.
     T_FX_SignRing   twelve such letters round a circle, which closes on a hexed enemy.
-    T_FX_BurntRing  a strip of burnt ground in a ring, in pieces that thin out: how much of the floor it hides, all of it only along a crack.
-    T_FX_BurntGlow  the light in the cracks of one place of that strip.
+    T_FX_BurntRing  a strip of burnt ground in a ring, in pieces that thin out, unrolled: across is once round it, the upper side is the outer one. Its red says
+                    how much of the floor is hidden, all of it only along a crack, and its green how hot the cracks are where it may glow.
+    T_FX_FlameLow   the tongue of flame again, bright only in its lower half: its brightness is its temperature, so its point is dark.
 
 EVERYTHING IS CALCULATED HERE from a fixed seed; nothing is copied or taken from an art pack. Only Pillow and the
 standard library are used, because those are what `tools/requirements.txt` has.
@@ -106,6 +107,12 @@ def flame(x: float, y: float) -> float:
     width = 0.75 * up ** 0.5 * (1.0 - up) ** 0.9 / 0.40
     across = max(0.0, 1.0 - (abs(x) / max(width, 1e-6)) ** 2) ** 2.0
     return across * min(1.0, up / 0.2) * min(1.0, (1.0 - up) / 0.5)
+
+
+def flame_low(x: float, y: float) -> float:
+    """Hot up to half its height, dark red-brown above, and in the last quarter as good as black: there only smoke is left of it."""
+    up = (y + 0.96) / 1.92
+    return flame(x, y) * (1.0 - 0.6 * smooth(min(1.0, max(0.0, (up - 0.4) / 0.2)))) * (1.0 - 0.8 * smooth(min(1.0, max(0.0, (up - 0.68) / 0.16))))
 
 
 def ember(x: float, y: float) -> float:
@@ -243,9 +250,9 @@ def sign_ring(x: float, y: float) -> float:
     return strokes(SIGNS[which], -side / 0.165, (out - 0.76) / 0.165)
 
 
-#: THE STRIP OF BURNT GROUND at the edge of Conflagration, for a sprite of 1000 cm. Nothing of it but a little soot lies further out than the aura reaches.
-BURNT_SIZE = 2048
-BURNT_CM = 500.0
+#: THE STRIP OF BURNT GROUND at the edge of Conflagration, unrolled for the flat ring `tools/generate_burnt_ring.py` makes: 1.7 points to a cm along it and
+#: 2.4 across. Nothing of it but a little soot lies further out than the aura reaches.
+BURNT_SIZE = (4096, 256)
 BURNT_REACH_CM = 399.0
 #: How much of the floor is hidden: in the middle of the strip, at its rim, and 1 along a crack. The stones and their joints show through the rest, and a screen
 #: shows a tenth of the light as about a third of the brightness.
@@ -256,12 +263,10 @@ SOOT_IN_CM, SOOT_OUT_CM = 30.0, 22.0
 #: one place or two, and is about 60 cm to 3 m long.
 BURNT_GAPS = ((1, 6.0, 8.0), (2, -14.0, 26.0), (4, 10.0, 4.0), (5, -8.0, 34.0), (7, 0.0, 10.0), (8, 12.0, 20.0), (10, -10.0, 6.0), (11, 5.0, 30.0),
               (13, -6.0, 12.0), (14, 8.0, 4.0), (15, 0.0, 22.0))
-#: The glow's picture is a square of so many cm round one place: across it runs along the strip, and its upper side is the outer one.
-GLOW_CM = 120.0
 
 
 class Burnt:
-    """The noises, the cracks and the pieces, shared by the strip and by the light in its cracks."""
+    """The noises, the cracks and the pieces, of the strip and of the light in it."""
     PIECE_CM = 13.0
 
     def __init__(self) -> None:
@@ -306,19 +311,14 @@ class Burnt:
         return min(abs((turned - middle + math.pi) % math.tau - math.pi) * 380.0 - half for middle, half in self.gaps)
 
 
-def burnt_ring() -> list[float]:
-    """HOW MUCH OF THE FLOOR IS HIDDEN. Pieces of unequal length, 10 to 45 cm wide, that thin out toward both ends and break up into single spots."""
+def burnt_ring() -> Image.Image:
+    """HOW MUCH OF THE FLOOR IS HIDDEN, in red. Pieces of unequal length, 10 to 45 cm wide, that thin out toward both ends and break up into single spots. AND THE
+    LIGHT IN THE CRACKS, in green: brightest at the middle of each place, so that a dying glow shrinks toward it."""
     burnt = Burnt()
+    wide, tall = BURNT_SIZE
 
-    def at(x: float, y: float) -> float:
-        # THE PICTURE'S UPPER SIDE LIES TOWARD THE WORLD'S X and its right one toward Y (checked against a film, 2026-12-25).
-        ahead, right = y * BURNT_CM, x * BURNT_CM
-        out = math.hypot(ahead, right)
-        if not 318.0 < out < 424.0:
-            return 0.0
-        turned = math.atan2(right, ahead) % math.tau
-        along = burnt.from_a_place(turned)
-        left = burnt.to_an_end(turned)
+    def at(turned: float, out: float, along: float, left: float) -> tuple[float, float]:
+        ahead, right = out * math.cos(turned), out * math.sin(turned)
         half = 14.5 + 4.5 * math.sin(9.0 * turned + 0.7) + 3.0 * math.sin(23.0 * turned) + 6.0 * math.exp(-(along / 34.0) ** 2)
         half = min(22.5, max(7.0, half))
         middle = min(burnt_places.middle_line(turned, along), BURNT_REACH_CM - half)
@@ -337,29 +337,30 @@ def burnt_ring() -> list[float]:
             beside = max(0.0, abs(out - middle) - half * (0.35 + 0.65 * whole)) / far
             soot = 0.58 * max(0.0, 1.0 - beside) ** 2 * uneven * (0.6 + 0.4 * whole)
         if inside <= 0.0:
-            return soot
+            return soot, 0.0
         hidden = min(1.0, (BURNT_RIM + (BURNT_MIDDLE - BURNT_RIM) * smooth(min(1.0, inside / 13.0))) * uneven)
-        crack = min(1.0, max(0.0, (inside - 2.0) / 4.0))
-        if crack > 0.0:
-            crack *= min(1.0, max(0.0, 1.9 - burnt.beside_a_crack(along, out - burnt_places.OUT_CM) / 0.75))
-        return max(soot, min(1.0, inside / 2.0) * (hidden + (1.0 - hidden) * crack))
-    return drawn(at, BURNT_SIZE)
-
-
-def burnt_glow() -> list[float]:
-    """THE LIGHT IN THE CRACKS OF ONE PLACE, brightest at its middle, so that a dying one shrinks toward it. The same cracks as the strip has there."""
-    burnt = Burnt()
-
-    def at(x: float, y: float) -> float:
-        along, outward = x * GLOW_CM / 2.0, y * GLOW_CM / 2.0
-        near = max(0.0, 1.0 - math.hypot(along / 50.0, outward / 21.0) ** 2)
-        if near <= 0.0:
-            return 0.0
+        outward = out - burnt_places.OUT_CM
         beside = burnt.beside_a_crack(along, outward)
+        crack = min(1.0, max(0.0, (inside - 2.0) / 4.0)) * min(1.0, max(0.0, 1.9 - beside / 0.75))
+        near = max(0.0, 1.0 - math.hypot(along / 50.0, outward / 21.0) ** 2)
         # NOT EVERY CRACK IS HOT: the noise leaves some of them dark, and a hot one lights the stone beside it a little.
         hot = min(1.0, max(0.0, (burnt.read(burnt.torn, outward, along, 110.0) - 0.36) / 0.34))
-        return near ** 0.7 * hot * max(max(0.0, 1.0 - beside / 1.6), 0.13 * max(0.0, 1.0 - beside / 6.0))
-    return drawn(at)
+        light = near ** 0.7 * hot * max(max(0.0, 1.0 - beside / 1.6), 0.13 * max(0.0, 1.0 - beside / 6.0)) * min(1.0, inside / 3.0)
+        return max(soot, min(1.0, inside / 2.0) * (hidden + (1.0 - hidden) * crack)), light
+
+    columns = []
+    for column in range(wide):
+        turned = (column + 0.5) / wide * math.tau
+        columns.append((turned, burnt.from_a_place(turned), burnt.to_an_end(turned)))
+    dots = []
+    for row in range(tall):
+        out = burnt_places.OUTER_CM - (row + 0.5) / tall * (burnt_places.OUTER_CM - burnt_places.INNER_CM)
+        for turned, along, left in columns:
+            hidden, light = at(turned, out, along, left)
+            dots.append((round(min(1.0, hidden) * 255.0), round(min(1.0, light) * 255.0), 0))
+    made = Image.new("RGB", BURNT_SIZE)
+    made.putdata(dots)
+    return made
 
 
 PICTURES = {
@@ -377,12 +378,14 @@ PICTURES = {
     "T_FX_Sign": lambda: drawn(sign),
     "T_FX_SignRing": lambda: drawn(sign_ring, 512),
     "T_FX_BurntRing": burnt_ring,
-    "T_FX_BurntGlow": burnt_glow,
+    "T_FX_FlameLow": lambda: drawn(flame_low),
 }
 
 
 def picture(name: str) -> Image.Image:
     values = PICTURES[name]()
+    if isinstance(values, Image.Image):
+        return values
     size = math.isqrt(len(values))
     made = Image.new("L", (size, size))
     made.putdata([round(value * 255.0) for value in values])

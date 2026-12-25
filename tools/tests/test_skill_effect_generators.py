@@ -37,6 +37,7 @@ def tables(name: str):
 
 MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
+BURNT_PLACES = EFFECTS.burnt_places
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
     VOID = tables("generate_void_effects")
@@ -64,6 +65,8 @@ def test_each_picture_a_material_uses_is_committed():
         assert set(numbers) <= set(MATERIALS.SCALARS), name
         assert MATERIALS.PICTURES[noise], f"{name}: a noise has to repeat at its edges, or its sliding shows a seam"
         used |= {shape, noise}
+    # THE BURNT STRIP'S PICTURE is on a material of its own, which is no instance.
+    used |= set(re.findall(r'"(T_FX_\w+)"', (ROOT / "tools/generate_burnt_ring.py").read_text(encoding="utf-8")))
     assert used == set(MATERIALS.PICTURES)
 
 
@@ -287,38 +290,37 @@ def stands(spec: dict, number: int) -> complex:
     return worked_out(spec["at"].split(" + float3(0.0, 0.0,")[0], number)
 
 
-def the_glows(ring: dict) -> list[tuple]:
-    """Each glow as the time it begins, the shortest time it lasts and its place. Particle 0 of a rate of 2 a second is made after half a second."""
-    first, later = ring["FirstGlow"], ring["Glow"]
-    glows = [(0.0, first["life"][0] - number / later["rate"], stands(first, number)) for number in range(first["burst"])]
-    return glows + [((number + 1) / later["rate"], (number + 1) / later["rate"] + later["life"][0], stands(later, number)) for number in range(60)]
+def the_glows(glows: tuple[float, int]) -> list[tuple]:
+    """Each glow as the time it begins, the shortest time it lasts and its place. Those below nought burn as the aura begins."""
+    rate, burning = glows
+    lasts = BURNT_PLACES.shortest(rate, burning)
+    return [((number + 1) / rate, (number + 1) / rate + lasts, worked_out(BURNT_PLACES.at_in_hlsl(EFFECTS.NUMBER, "0.0"), number)) for number in range(-burning, 60)]
 
 
-RINGS = (("HELL_RING", ("Flames", "Smoke"), (4, 5)), ("PYRE", ("RimFlames", "RimSmoke"), (6, 8)))
+RINGS = (("HELL_RING", ("Flames", "Under", "Smoke"), BURNT_PLACES.CONFLAGRATION, (4, 5)), ("PYRE", ("RimFlames", "RimUnder", "RimSmoke"), BURNT_PLACES.LIVING_PYRE, (6, 8)))
 
 
-@pytest.mark.parametrize(("ring", "over", "places"), RINGS)
-def test_a_burnt_ring_glows_in_a_few_places_and_every_flame_stands_on_one(ring, over, places):
+@pytest.mark.parametrize(("ring", "over", "glows", "places"), RINGS)
+def test_a_burnt_ring_glows_in_a_few_places_and_every_flame_stands_on_one(ring, over, glows, places):
     """The coordinator's order of 2026-12-25: four or five stretches glow at a time (six to eight on Living Pyre), and flames and smoke stand there."""
-    ring = getattr(EFFECTS, ring)
-    glows = the_glows(ring)
-    assert all(abs(at) == pytest.approx(379.0) for _, _, at in glows)
+    ring, begun = getattr(EFFECTS, ring), the_glows(glows)
+    assert all(abs(at) == pytest.approx(379.0) for _, _, at in begun)
     for moment in (0.3, 1.0, 2.0, 5.0, 11.3, 20.0, 29.0):
-        burning = [at for begins, ends, at in glows if begins <= moment < ends]
-        assert places[0] - 1 <= len(burning) <= places[1], moment
+        burning = [at for begins, ends, at in begun if begins <= moment < ends]
+        assert places[0] <= len(burning) <= places[1], moment
         assert min(abs(one - other) for index, one in enumerate(burning) for other in burning[:index]) > 60.0, "two glow side by side"
+    assert 3.0 <= BURNT_PLACES.shortest(*glows) <= BURNT_PLACES.shortest(*glows) + BURNT_PLACES.LONGER <= 5.0
     for name in over:
         spec = ring[name]
         for number in range(int(spec["rate"] * 30)):
             made, at = (number + 1.01) / spec["rate"], stands(spec, number)
-            assert min(abs(at - there) for begins, ends, there in glows if begins <= made < ends) <= 30.0, (name, number)
+            assert min(abs(at - there) for begins, ends, there in begun if begins <= made < ends) <= 30.0, (name, number)
 
 
-@pytest.mark.parametrize(("ring", "over", "places"), RINGS)
-def test_no_flame_of_a_burnt_ring_stands_alone(ring, over, places):
+@pytest.mark.parametrize(("ring", "over", "glows", "places"), RINGS)
+def test_no_flame_of_a_burnt_ring_stands_alone(ring, over, glows, places):
     """Two to four at each place at a time, side by side and not over one another."""
-    ring = getattr(EFFECTS, ring)
-    flames, burning = ring[over[0]], ring["FirstGlow"]["burst"]
+    flames, burning = getattr(EFFECTS, ring)[over[0]], glows[1]
     together = [life * flames["rate"] / burning for life in flames["life"]]
     assert 2.0 <= together[0] and together[1] <= 4.0
     spots = [stands(flames, number) for number in (0, burning, 2 * burning)]
@@ -326,26 +328,33 @@ def test_no_flame_of_a_burnt_ring_stands_alone(ring, over, places):
     assert flames["tall"][1] > 2.0 * flames["tall"][0], "of unequal height"
 
 
-def test_living_pyres_ring_is_the_same_burnt_strip_and_the_stronger_one():
+def test_living_pyres_flames_are_the_larger_ones_and_the_strip_is_no_effect_of_either():
     pyre, ring = EFFECTS.PYRE, EFFECTS.HELL_RING
-    assert all(pyre[name] == ring[name] for name in ("First", "Burnt"))
     assert pyre["RimFlames"]["tall"][1] > 1.7 * ring["Flames"]["tall"][1]
     assert not any("light" in spec for spec in ring.values())
+    assert not any(spec.get("floor") for one in (pyre, ring) for spec in one.values()), "the strip is one flat model"
 
 
-def test_two_layers_of_burnt_ground_are_as_dark_together_as_one():
-    """What lies on the floor is half seen through, so without its curve the ring would get darker and lighter 86 times a minute."""
-    burnt = EFFECTS.HELL_RING["Burnt"]
-    softness = MATERIALS.INSTANCES["MI_FX_BurntGround"][2]["Softness"]
-    assert burnt["life"][0] == burnt["life"][1] == pytest.approx(2.0 / burnt["rate"]), "exactly two at any moment"
+with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_ground_looks": mock.MagicMock()}):
+    RING = tables("generate_burnt_ring")
+BURNT_RING_SHOWN = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmBurntRing.cpp").read_text(encoding="utf-8")
 
-    def hides(age: float, picture: float) -> float:
-        alpha = eval(burnt["alpha"].format(age=f"({age})"), {"__builtins__": {}}, {"sin": math.sin, "pow": pow})  # noqa: S307 -- our own expression
-        return picture * min(1.0, max(0.0, (picture + softness - (1.0 - alpha) * (1.0 + softness)) / softness))
 
-    for picture in (0.2, 0.42, 0.62, 0.92):
-        seen = [((1.0 - hides(step / 100.0, picture)) * (1.0 - hides(step / 100.0 + 0.5, picture))) ** (1 / 2.2) for step in range(51)]
-        assert max(abs(one - (1.0 - picture) ** (1 / 2.2)) for one in seen) <= 0.06, picture
+def test_the_game_tells_the_burnt_strip_the_glows_its_flames_count():
+    told = {row: (float(rate), int(float(burning))) for row, rate, burning in re.findall(r'\{TEXT\("(\w+)"\), ([\d.]+)f, ([\d.]+)f\}', BURNT_RING_SHOWN)}
+    assert told == {"Demonic_All_Aura": BURNT_PLACES.CONFLAGRATION, "Demonic_Fist_Ultimate": BURNT_PLACES.LIVING_PYRE}
+    assert f"ClosingSeconds = {RING.CLOSING}f;" in BURNT_RING_SHOWN, "how long it takes to end"
+
+
+def test_the_burnt_strips_material_finds_the_place_and_the_glow_the_flames_stand_on():
+    """The material asks from a place which glow began there last; the effects ask from a glow where it lies. Both have to mean the same one."""
+    back = pow(BURNT_PLACES.NEXT, -1, BURNT_PLACES.PLACES)
+    assert f"fmod(Youngest - Place * {back}.0 + 1600.0, {BURNT_PLACES.PLACES}.0)" in RING.LOOK
+    for youngest in range(-1, 200):
+        for place in range(BURNT_PLACES.PLACES):
+            number = youngest - math.fmod(youngest - place * back + 1600.0, BURNT_PLACES.PLACES)
+            assert youngest - BURNT_PLACES.PLACES < number <= youngest
+            assert worked_out(f"float3({BURNT_PLACES.place_in_hlsl(EFFECTS.NUMBER)}, 0.0, 0.0)", int(number)) == place
 
 
 def test_the_game_plays_only_systems_the_script_builds():
