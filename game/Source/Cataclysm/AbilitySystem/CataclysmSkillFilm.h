@@ -53,6 +53,8 @@ namespace CataclysmSkillFilm
 			IsCursed,
 			/** This enemy shoots at the player. */
 			Shoots,
+			/** The player turns once round on the spot, in this many seconds. */
+			PlayerTurnsRound,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;

@@ -96,6 +96,7 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Staff_Heavy"), Ordered, TEXT("a creature that obeys has to stand where it can strike whom the lance hits")),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Sword_Support"), FireTaken, TEXT("it takes three blows on one that burns")),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Warhammer_Heavy"), ThrownInto, TEXT("whoever is knocked back has to be thrown into another")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_All_Aura"), Fed, TEXT("the look of the bite asks for it once the lump has run to the user, and here it is only noted")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Way, TEXT("the buff is ended by a key pressed anew beside an enemy")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Spent, TEXT("the buff is ended by a key pressed anew beside an enemy")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Greataxe_Heavy"), Recalled, TEXT("another skill, the thrown axe, has to be in the air")),
@@ -109,7 +110,7 @@ namespace CataclysmEveryLookIsSeenTest
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::HopsOut;
+	constexpr EMoment LastMoment = EMoment::Fed;
 
 	enum class EUse { OnEnemies, OnNobody, Kills, AgainstAWall, OutOfATrap, OutOfAGadget };
 

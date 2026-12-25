@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmDeathLooks.h"
+#include "AbilitySystem/CataclysmFeedingDarkLook.h"
 #include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
@@ -13,6 +14,7 @@
 TConstArrayView<const FCataclysmOtherLook*> FCataclysmOtherLook::All()
 {
 	static const TArray<const FCataclysmOtherLook*> Kinds = {&ACataclysmSkillModel::Look, &FCataclysmVoidLooks::Look, &FCataclysmDeathLooks::Look, &FCataclysmWarLooks::Look(),
-														   &FCataclysmWarHeavyLooks::Look(), &FCataclysmWarCloseLooks::Look(), &FCataclysmWarCunningLooks::Look()};
+														   &FCataclysmWarHeavyLooks::Look(), &FCataclysmWarCloseLooks::Look(), &FCataclysmWarCunningLooks::Look(),
+														   &FCataclysmFeedingDarkLook::Look};
 	return Kinds;
 }

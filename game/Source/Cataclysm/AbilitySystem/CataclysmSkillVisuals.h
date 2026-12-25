@@ -225,6 +225,8 @@ enum class ECataclysmVisualMoment : uint8
 	ReachesOut,
 	/** At the hole a trap's pot leaves as it hops over to the enemy it strikes round, facing that one. How full: 1 when there is one, 0 when it goes straight up. */
 	HopsOut,
+	/** On the user, as what its aura ate where an enemy died has run under the floor to it (Feeding Dark). */
+	Fed,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -423,6 +425,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static void Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
 					 const FCataclysmVisualPlace& Place);
+
+	/** Whether what `Play` draws at this moment moves on with `FCataclysmVisualPlace::Body`. All else stays where it happened. */
+	static bool GoesAlongWithTheBody(ECataclysmVisualMoment Moment);
 
 	/**
 	 * Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. On `On` instead when it is given, at its

@@ -16,8 +16,9 @@ A part of the mode `close` shows at a third of the speed. A list that is longer 
 starts. The game is started once for each weapon. With `"right_hand": "Sword"` in every part of a weapon, that one is worn in the right hand
 and the part's own in the left.
 
-THE GAME'S OWN FLOOR HAS NO LOOK YET, 2026-12-22: it is bright grey blocks. `STONE` is laid on floor and walls for the film: our own
-pictures, made into materials by `tools/generate_film_stone.py`. Without its files the film shows the bright grey blocks.
+THE FILM STANDS ON THE GAME'S OWN FLOOR, whose dark stone is `Content/Models/Dungeon`. `STONE` is the older, paler one of our own pictures
+(`tools/generate_film_stone.py`), from the days when the game's floor was bright grey blocks. It is laid only when `CATACLYSM_FILMS_ON_PALE_STONE` is set,
+to compare with a film from before 2026-12-25: on it a floor's darkening looks far stronger than a player sees it.
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. The game is started
 once with `-CataclysmSkillFilm=<folder>` (`CataclysmSkillFilm.cpp` says what is in each scene) and quits by itself. Only a game
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -58,8 +60,9 @@ WALKING = "walking"
 NEAR_PICTURES_A_SECOND = 90
 NEAR = {"emberpierce": ((0.25, 1.35),), "ashwalk": ((0.25, 1.25),), "echo": ((0.25, 0.85), (1.7, 2.5)),
         "everywhere_at_once": ((0.25, 2.2),), "slipstream": ((0.25, 0.85), (1.85, 2.75)), "walking": ((0.1, 1.5),)}
-#: Floor and walls of our own (`tools/generate_film_stone.py`).
+#: The older films' floor and walls, and what must be set for them to be laid.
 STONE = ("Film/M_Film_Floor", "Film/M_Film_Wall")
+ON_PALE_STONE = "CATACLYSM_FILMS_ON_PALE_STONE"
 #: Each film's name in the game's command, and what the owner reads on it.
 TAKES = {"emberpierce": "Emberpierce", "ashwalk": "Ashwalk", "echo": "Echo", "everywhere_at_once": "Everywhere at Once",
          "slipstream": "Slipstream"}
@@ -74,8 +77,8 @@ GIF_SIZES = ((1200, 25), (1200, 20), (960, 20), (960, 15), (800, 15), (640, 12))
 
 
 def stone(root: pathlib.Path) -> str:
-    """The words that lay the stone, or none when its files are not here."""
-    if not all((root / "game" / "Content" / f"{one}.uasset").is_file() for one in STONE):
+    """The words that lay the older stone. None, so that the film stands on the game's own floor, unless it is asked for and its files are here."""
+    if not os.environ.get(ON_PALE_STONE) or not all((root / "game" / "Content" / f"{one}.uasset").is_file() for one in STONE):
         return ""
     floor, walls = (f"/Game/{one}.{one.rsplit('/', 1)[1]}" for one in STONE)
     return f"-CataclysmSkillFilmFloor={floor} -CataclysmSkillFilmWalls={walls} "
