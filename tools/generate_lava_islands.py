@@ -45,8 +45,11 @@ GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.29, 0.26
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
 #: 1.26, the rock already had 1.33. About as bright as before.
 WARM = "float3(1.09, 0.985, 0.89)"
-#: How much of what lies behind it the smoke hides where it is thickest.
-SMOKE_MOST = 0.55
+#: How much of what lies behind it the smoke hides where it is thickest. ITS OWN GREY IS LIGHTER THAN THE LAVA'S CRUST, which is at 22 of 255: smoke as dark as
+#: the crust could not be seen in the first pictures.
+SMOKE_MOST = 0.60
+#: The sky's light on upright faces of what stands on walked ground, painted in the material. Without it they were at 6 to 12 of 255 in the sun's shade.
+FILL = 0.65
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
 FIRE = 0.8
 
@@ -96,6 +99,7 @@ float Moves = Noise.Sample(NoiseSampler, Where.xy / 420 + Time * float2(0.008, 0
 float Lit = Near * Near * Near * saturate(1.3 - max(N.z, 0) * 1.5) * smoothstep(0.25, 0.75, Moves);
 Glow = lerp(float3(0.30, 0.010, 0.0004), float3(0.95, 0.10, 0.005), Lit) * Lit * Fire * (0.6 + 5 * Stone.r);
 Stone = lerp(Stone * float3(0.95, 0.90, 0.88) * Tone.r * 2, float3(0.128, 0.117, 0.106) * (0.8 + 1.4 * Stone.r), Ash);
+Glow += Stone * Tone.g * Fill * saturate(1 - N.z * 1.6);
 return Stone * Tone.g * Bright * lerp(1, 0.22, sqrt(Near)) * lerp(Fronts, 1, saturate(N.z * 1.6));
 """
 
@@ -131,7 +135,7 @@ float3 Luck = frac(sin(float3(dot(Cell, float2(127.1, 311.7)), dot(Cell, float2(
 float2 Off = (In - 0.25 - 0.5 * Luck.xy - float2(0.10 * sin(Time * 1.7 + Luck.x * 40), 0)) * float2(100, 130);
 float Spark = step(0.90, Luck.z) * saturate(1.6 - length(Off * float2(1, 0.45))) * smoothstep(0.02, 0.12, UV.x) * smoothstep(0.95, 0.40, UV.x) * (0.5 + 0.5 * sin(Time * 7 + Luck.y * 50));
 Cover = saturate(Thick * Most + Spark);
-return lerp(float3(0.010, 0.0085, 0.0080) + float3(0.050, 0.0070, 0.0006) * smoothstep(0.55, 0, UV.x), float3(1.0, 0.20, 0.015) * Fire, saturate(Spark * 2));
+return lerp(float3(0.040, 0.034, 0.031) + float3(0.050, 0.0070, 0.0006) * smoothstep(0.55, 0, UV.x), float3(1.0, 0.20, 0.015) * Fire, saturate(Spark * 2));
 """
 
 
@@ -217,7 +221,7 @@ def materials() -> None:
     place = g.node(unreal.MaterialExpressionTextureCoordinate)
     tiles = number(g, "Tiles", 1.0)
     asked = {"UV": place, "Tiles": tiles, "Tone": g.node(unreal.MaterialExpressionVertexColor), "N": g.node(unreal.MaterialExpressionVertexNormalWS), "Where": g.node(unreal.MaterialExpressionWorldPosition),
-             "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", 0.5), "Shines": number(g, "Glow", 0.0), "LavaAt": number(g, "LavaAt", -150.0), "Fronts": number(g, "Fronts", 1.0), "Fire": number(g, "Fire", FIRE),
+             "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", 0.5), "Shines": number(g, "Glow", 0.0), "LavaAt": number(g, "LavaAt", -150.0), "Fronts": number(g, "Fronts", 1.0), "Fill": number(g, "Fill", 0.0), "Fire": number(g, "Fire", FIRE),
              "Noise": picture(g, noise, "MASKS")}
     asked |= three(g, PLAIN, ("Colour", None, "Mask"))
     seen = code(g, BROKEN, asked, THREE, outs("Rough", "Open", "Glow"))
@@ -256,7 +260,7 @@ def materials() -> None:
         replace(f"{HERE}/{name}")
         one = fx.create(name, HERE, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         fx.LIBRARY.set_material_instance_parent(one, there(f"{HERE}/M_Lava_Broken"))
-        for key, value in {"Bright": bright, "Fronts": fronts, "Glow": float(name in IN_THE_LAVA)}.items():
+        for key, value in {"Bright": bright, "Fronts": fronts, "Glow": float(name in IN_THE_LAVA), "Fill": FILL * (name in STONES)}.items():
             fx.LIBRARY.set_material_instance_scalar_parameter_value(one, key, value)
             if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, key) - value) > 1e-4:
                 fx.stop(f"{name}: {key} did not take {value}")

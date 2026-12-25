@@ -30,11 +30,13 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Items/CataclysmItem.h"
+#include "Materials/Material.h"
 #include "Misc/App.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
 #include "UnrealClient.h"
+#include "UObject/StrongObjectPtr.h"
 
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
@@ -50,8 +52,8 @@
  * floor. NONE DIES WITHOUT ONE: what burns on takes much less at once than the blow before it and is not counted.
  *
  * THE COST says what the graphics card spends on a frame with everything drawn, without the ground, the shores, the roads and
- * the lava, without the large things, and without the smoke. The player stands still at the yard and then on the old road, with creatures without
- * a brain. The four take turns, so that a change in the machine's load falls on all of them. WHERE THE GROUND IS HIDDEN the
+ * the lava, without the large things, without the smoke, and with the ground and the lava in the engine's plain grey, which says what their own look costs. The player stands still at the yard and then on the old road, with creatures without
+ * a brain. The five take turns, so that a change in the machine's load falls on all of them. WHERE THE GROUND IS HIDDEN the
  * picture behind it is empty, so the difference is all of what it costs and not what it costs beside another floor.
  *
  * THEY THROW AWAY THE RUN IN PROGRESS, so start the game with a `-UserDir` of its own. They have no automated test: one is a
@@ -77,13 +79,17 @@ namespace CataclysmIslandFilm
 	/** What fights at the yard stands within this of it. */
 	constexpr double AtTheYardCm = 1400.0;
 	constexpr double ReachCm = 230.0;
+	/** The fight begins where a creature that has come to meet the player is as near as this, wherever that is. */
+	constexpr double MetCm = 450.0;
 	constexpr float Unkillable = 100000000.0f;
 
 	/** Frames of one turn of the cost, the first of which are not counted, and how often each has its turn. */
 	constexpr int32 FramesOfATurn = 240;
 	constexpr int32 FramesNotCounted = 60;
 	constexpr int32 TurnsEach = 6;
-	const TCHAR* const Shown[] = {TEXT("everything"), TEXT("no ground, shores, roads or lava"), TEXT("no large things"), TEXT("no smoke")};
+	const TCHAR* const Shown[] = {TEXT("everything"), TEXT("no ground, shores, roads or lava"), TEXT("no large things"), TEXT("no smoke"),
+								   TEXT("ground, shores, roads and lava in the engine's plain grey")};
+	constexpr int32 InPlainGrey = 4;
 
 	struct FFilm
 	{
@@ -106,6 +112,8 @@ namespace CataclysmIslandFilm
 		int32 Killed = 0;
 		TMap<ECataclysmAbilitySlot, bool> Down;
 		int32 Place = 0;
+		/** What each part of the ground wears, while the cost shows it in plain grey. HELD, or the engine might clear a look away meanwhile. */
+		TMap<TWeakObjectPtr<UStaticMeshComponent>, TArray<TStrongObjectPtr<UMaterialInterface>>> Worn;
 		double Milliseconds[2][UE_ARRAY_COUNT(Shown)] = {};
 		int32 Counted[2][UE_ARRAY_COUNT(Shown)] = {};
 	};
@@ -203,6 +211,8 @@ namespace CataclysmIslandFilm
 				Iron += Road.bIron && Road.Cells.Contains(Cell) ? 1 : 0;
 			}
 		}
+		// FROM THE BEGINNING, for the fight may end before the yard: the way on is taken up at its nearest place.
+		Film.Onward = Film.Way;
 		for (const FIntPoint& Cell : After)
 		{
 			Film.Onward.Add(Floor.WorldOfCell(Cell));
@@ -406,7 +416,12 @@ namespace CataclysmIslandFilm
 		{
 			// THE LAST TWO CELLS ARE LEFT TO THE FIGHT: the creatures come to meet the player.
 			WalkAlong(Film, Film.Way, Player);
-			if (Film.Next >= Film.Way.Num() - 2)
+			const FVector Here = Player.GetActorLocation();
+			const bool bMet = Film.Fighting.ContainsByPredicate([&Here](const TWeakObjectPtr<ACataclysmEnemyCharacter>& Held)
+			{
+				return Held.IsValid() && FVector::Dist2D(Held->GetActorLocation(), Here) < MetCm;
+			});
+			if (bMet || Film.Next >= Film.Way.Num() - 2)
 			{
 				Film.FightBegan = Film.Frame;
 				UE_LOG(LogCataclysm, Display, TEXT("ISLAND FILM: the fight begins at %.1f s"), static_cast<float>(Seen) / GameFramesASecond);
@@ -446,9 +461,17 @@ namespace CataclysmIslandFilm
 		return Since < FightFrames + FramesOnward;
 	}
 
-	/** Shows everything, or hides one part of what the place draws. */
-	void ShowPart(const ACataclysmOpenGround& Ground, int32 Hidden)
+	/** Shows everything, or hides one part of what the place draws, or takes the ground's own look away. */
+	void ShowPart(FFilm& Film, const ACataclysmOpenGround& Ground, int32 Hidden)
 	{
+		for (const auto& [Part, Looks] : Film.Worn)
+		{
+			for (int32 Slot = 0; Part.IsValid() && Slot < Looks.Num(); ++Slot)
+			{
+				Part->SetMaterial(Slot, Looks[Slot].Get());
+			}
+		}
+		Film.Worn.Reset();
 		TInlineComponentArray<UStaticMeshComponent*> Parts(&Ground);
 		for (UStaticMeshComponent* Part : Parts)
 		{
@@ -463,6 +486,15 @@ namespace CataclysmIslandFilm
 			const bool bSmoke = Kind == static_cast<int32>(ECataclysmIslandPiece::Smoke);
 			const bool bThing = !bSmoke && Kind >= static_cast<int32>(ECataclysmIslandPiece::Furnace);
 			Part->SetVisibility(Hidden == 0 || Hidden != (bSmoke ? 3 : bThing ? 2 : 1));
+			if (Hidden == InPlainGrey && !bSmoke && !bThing)
+			{
+				TArray<TStrongObjectPtr<UMaterialInterface>>& Looks = Film.Worn.Add(Part);
+				for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+				{
+					Looks.Emplace(Part->GetMaterial(Slot));
+					Part->SetMaterial(Slot, UMaterial::GetDefaultMaterial(MD_Surface));
+				}
+			}
 		}
 	}
 
@@ -493,7 +525,7 @@ namespace CataclysmIslandFilm
 		}
 		if (At == 0 && Floor.OpenGround())
 		{
-			ShowPart(*Floor.OpenGround(), Hidden);
+			ShowPart(Film, *Floor.OpenGround(), Hidden);
 		}
 		// THE FIRST ROUND IS NOT COUNTED either: what is drawn for the first time costs more.
 		const FStatUnitData* Times = GEngine->GameViewport ? GEngine->GameViewport->GetStatUnitData() : nullptr;
