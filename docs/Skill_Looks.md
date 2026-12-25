@@ -1414,7 +1414,7 @@ For every weapon.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
-| **Feeding Dark** | Something huge swims under the floor and follows you: one long dark body under the stone, 5.5 meters, seen as through dirty ice, with pale eyes that open and shut and long arms that trail behind it. It goes its own way round you and sometimes passes right beneath your feet. When an enemy dies, the floor breaks open under it, two black jaws full of teeth come up, shut over it and take it down; a lump runs under the floor to you, and a dull violet light climbs your legs. At most three pairs of jaws at once; whoever else dies with them sinks into the dark. At a living Boss the jaws snap once beside its foot. | One hand down toward the floor; you keep walking. |
+| **Feeding Dark** | Something huge swims under the floor and follows you: one long dark body under the stone, 5.5 meters, seen as through dirty ice, with long arms that trail behind it and dull eyes, one large and three small, that look at you and shut one after another. It goes its own way round you and sometimes passes right beneath your feet. When an enemy dies, the floor breaks open under it, two black jaws full of teeth come up, shut over it and take it down; a lump runs under the floor to you, and a dull violet light climbs your legs. At most three pairs of jaws at once; whoever else dies with them goes down where slabs of the floor crack and tip in. At a living Boss the jaws snap once beside its foot. | One hand down toward the floor; you keep walking. |
 
 ### What the Void's skill enchantments change
 

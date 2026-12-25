@@ -2,7 +2,7 @@
 check and a drawing outside the editor can read them.
 
 THE BODY UNDER THE STONE and what runs there are DECALS: they darken the floor and leave its pattern to be seen, they lie under every enemy's warning,
-and they give no light. Only their colour is laid on, so the stone stays as dry as it is.
+and they give no light. The stone stays as dry as it is but where slabs tip in.
 """
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ from __future__ import annotations
 PLACES = 16
 
 #: THE BODY. `At` is the floor's place from the middle of the decal, `P0` to `P7` its back from the snout to the tail from there, `Long` its length,
-#: `Wide` half its width at the widest, `Shown` how much of it is there.
+#: `Wide` half its width at the widest, `Shown` how much of it is there,
+#: `Looks` where the user is, for its eyes.
 SWIMS = """
 float2 Q[16] = {P0.xy, P0.zw, P1.xy, P1.zw, P2.xy, P2.zw, P3.xy, P3.zw, P4.xy, P4.zw, P5.xy, P5.zw, P6.xy, P6.zw, P7.xy, P7.zw};
 float Best = 1e9, s = 0, Aside = 0, Past = 0;
+float2 Goes = float2(1, 0);
 for (int i = 0; i < 15; i++)
 {
     float2 Next = Q[i + 1] - Q[i], From = At - Q[i];
@@ -25,10 +27,12 @@ for (int i = 0; i < 15; i++)
         s = (i + In) / 15;
         Aside = Next.x * From.y - Next.y * From.x > 0 ? sqrt(Best) : -sqrt(Best);
         Past = i < 0.5 ? max(-u, 0) * length(Next) : 0;
+        Goes = normalize(Next + float2(0.001, 0));
     }
 }
 float Far = abs(Aside);
 Cover = 0;
+Rough = 0.8;
 if (Far > Wide * 2.4)
 {
     return 0;
@@ -50,9 +54,9 @@ for (int f = 0; f < 2; f++)
 // AND ITS TAIL IS FIVE LONG ARMS that stream behind it, each by its own beat.
 for (int a = 0; a < 5; a++)
 {
-    float Own = frac(a * 0.618 + Seed), Ends = 0.80 + 0.19 * Own, Goes = saturate((s - 0.46) / (Ends - 0.46));
-    float Middle = Wide * Goes * ((a - 2) * 0.42 + 0.34 * sin(s * 17 - Now * (2.0 + Own) + Own * 6.28));
-    float Thick = Wide * 0.21 * pow(1 - Goes, 0.7) * step(0.46, s);
+    float Own = frac(a * 0.618 + Seed), Ends = 0.80 + 0.19 * Own, Streams = saturate((s - 0.46) / (Ends - 0.46));
+    float Middle = Wide * Streams * ((a - 2) * 0.42 + 0.34 * sin(s * 17 - Now * (2.0 + Own) + Own * 6.28));
+    float Thick = Wide * 0.21 * pow(1 - Streams, 0.7) * step(0.46, s);
     In = max(In, saturate((Thick - abs(Aside - Middle)) / 6 + 0.45 + 0.3 * Fine) * step(s, Ends) * step(0.5, Thick) * 0.94);
 }
 In = smoothstep(0, 1, In);
@@ -61,28 +65,35 @@ float Bends = Along + 46 * Broad - Far * 0.55, Mid = saturate(1 - Far / max(Half
 float Knob = pow(0.5 + 0.5 * sin(Bends * 0.21), 3) * exp(-pow(Aside / (0.17 * Wide), 2));
 float Fold = smoothstep(0.45, 0.95, 0.5 + 0.5 * sin(Bends * 0.21 + 1.6 + 2.2 * Fine)) * smoothstep(0, 0.4, Mid) * smoothstep(1, 0.7, Mid) * saturate(0.6 + 2 * Broad);
 Cover = In * (0.72 + 0.10 * Mid - Skin * (0.30 * Knob + 0.17 * Fold) + 0.05 * Fine);
-// PALE EYES of four sizes on the head and behind it, on no line; each opens and shuts by itself.
-float Eyes = 0, Size = 0;
+// EYES, one large and three small, on no line. They shut and open one after another, lie deeper than the skin round them, and all LOOK AT THE USER.
+float Eyes = 0, Deep = 0;
 for (int k = 0; k < 4; k++)
 {
-    float Own = frac(k * 0.618 + Seed * 7), Beat = frac(Now * (0.16 + 0.05 * Own) + Own * 3.7);
-    float Open = smoothstep(0.02, 0.07, Beat) * smoothstep(0.80, 0.74, Beat), Big = (8.5 + 5 * frac(Own * 5.3)) * Wide / 52;
-    float2 Off = float2(Along - (0.055 + 0.075 * k + 0.02 * Own) * Long, Aside - (k % 2 ? -1 : 1) * (0.30 + 0.22 * Own) * Wide);
-    float Lid = length(Off / float2(Big, max(0.62 * Big * Open, 0.05)));
-    float Its = Open > 0.03 ? smoothstep(1.10, 0.72, Lid) * lerp(0.06, 1, smoothstep(0.07, 0.15, length(Off / float2(3.6, 0.6)) / Big)) * lerp(1, 0.6, saturate(Lid)) : 0;
-    Eyes = max(Eyes, Its);
+    float Own = frac(k * 0.618 + Seed * 7), Beat = frac(Now * 0.13 - k * 0.11 + Seed), Big = (k == 1 ? 13.5 : 4.6 + 3.2 * Own) * Wide / 52;
+    float Open = smoothstep(0.02, 0.07, Beat) * smoothstep(0.80, 0.74, Beat);
+    float2 Off = float2(Along - (0.060 + 0.060 * k + 0.02 * Own) * Long, Aside - (k % 2 ? -1 : 1) * (0.17 + 0.20 * Own) * Wide);
+    float2 Seen = float2(dot(Looks - At, Goes), Goes.x * (Looks.y - At.y) - Goes.y * (Looks.x - At.x)) + Off;
+    float Lid = length(Off / float2(Big, max(0.70 * Big * Open, 0.05)));
+    // THE HOLLOW IT LIES IN is darker than the back, and stays when it is shut.
+    Deep = max(Deep, smoothstep(1.55, 0.95, length(Off / float2(Big, 0.80 * Big))));
+    float Ball = Open > 0.03 ? smoothstep(1.0, 0.45, Lid) : 0;
+    float Black = smoothstep(0.30, 0.46, length(Off - normalize(Seen + 0.01) * 0.34 * Big) / Big);
+    Eyes = max(Eyes, Ball * (0.10 + 0.90 * Black) * (k == 1 ? 1 : 0.75));
 }
-Eyes *= step(0.5, In);
-Cover = saturate(lerp(Cover, 0.80, Eyes)) * Shown;
-return lerp(float3(0.0040, 0.0038, 0.0048), float3(0.34, 0.33, 0.27), Eyes);
+Eyes *= smoothstep(0.45, 0.95, In) * saturate(0.75 + 1.1 * Fine + 0.9 * Broad);
+Cover = lerp(Cover, 0.90, Deep * smoothstep(0.45, 0.95, In));
+Cover = saturate(lerp(Cover, 0.66, Eyes)) * Shown;
+Rough = 0.8;
+return lerp(float3(0.0040, 0.0038, 0.0048), float3(0.105, 0.098, 0.074), Eyes);
 """
 
-#: WHAT RUNS OR OPENS IN THE FLOOR FOR A MOMENT. `Kind` 0 is the lump that runs along `Way` from where one was taken to the user, 1 the dark place one
-#: sinks into, 2 the floor that sags. `At` is the floor's place from the decal's middle, `Long` and `Wide` are its sides, `Lasts` its seconds.
+#: WHAT RUNS OR OPENS IN THE FLOOR FOR A MOMENT. `Kind` 0 is the lump that runs along `Way` from where one was taken to the user, 1 the slabs that tip in
+#: under one that sinks, 2 the floor that sags. `At` is the floor's place from the decal's middle, `Long` and `Wide` are its sides, `Lasts` its seconds.
 RUNS = """
 float t = saturate((Now - BornAt) / Lasts), Came = step(BornAt, Now) * step(Now, BornAt + Lasts);
 float2 Mid = float2(dot(At, Way), Way.x * At.y - Way.y * At.x), On = float2(Mid.x + 0.5 * Long, Mid.y);
 float Fine = Noise.SampleLevel(NoiseSampler, On / 260 + BornAt, 1).r - 0.5;
+Rough = 0.8;
 if (Kind < 0.5)
 {
     // THICK IN FRONT, and thinner behind it for as far as it came in a tenth of a second.
@@ -92,8 +103,33 @@ if (Kind < 0.5)
 }
 else if (Kind < 1.5)
 {
-    float Half = 0.40 * Wide * smoothstep(0, 0.22, t) * smoothstep(1, 0.62, t);
-    Cover = Came * smoothstep(0, 1, saturate((Half * (1 + 0.5 * Fine) - length(Mid)) / 9 + 0.5)) * step(1, Half) * 0.93;
+    // THE FLOOR CRACKS INTO SLABS, the middle first; each tips in, dark and wet between them, and comes up again. Its edge is that of the slabs.
+    float Slab = 0.185 * Wide;
+    float2 In = Mid / Slab + 40 + 9 * frac(BornAt * 3.7), Which = 0, To = 0;
+    float Best = 1e9, Gap = 1e9;
+    for (int a = 0; a < 25; a++)
+    {
+        float2 Cell = floor(In) + float2(a % 5, a / 5) - 2, Lot = frac(sin(float2(dot(Cell, float2(12.99, 78.23)), dot(Cell, float2(39.35, 11.14)))) * 43758.5453);
+        float2 Off = Cell + 0.12 + 0.76 * Lot - In;
+        if (dot(Off, Off) < Best) { Best = dot(Off, Off); To = Off; Which = Cell; }
+    }
+    for (int b = 0; b < 25; b++)
+    {
+        float2 Cell = floor(In) + float2(b % 5, b / 5) - 2, Lot = frac(sin(float2(dot(Cell, float2(12.99, 78.23)), dot(Cell, float2(39.35, 11.14)))) * 43758.5453);
+        float2 Off = Cell + 0.12 + 0.76 * Lot - In;
+        if (dot(Off - To, Off - To) > 0.001) { Gap = min(Gap, dot(0.5 * (Off + To), normalize(Off - To))); }
+    }
+    // HOW FAR OUT THIS SLAB LIES says when it goes and whether it goes at all; those beyond only crack.
+    float2 Lies = Mid + To * Slab;
+    float Lot = frac(sin(dot(Which, float2(26.7, 61.3))) * 43758.5453), Out = length(Lies) / (0.5 * Wide), Goes = step(Out, 0.46 + 0.26 * Lot);
+    float Tips = Goes * smoothstep(0.02 + 0.20 * Out, 0.20 + 0.20 * Out, t) * smoothstep(0.98 - 0.12 * Lot, 0.70 - 0.12 * Lot, t);
+    float Cracks = step(Out, 0.42 + 0.34 * frac(Lot * 7.3)) * saturate(1.15 - 0.9 * length(Mid) / (0.5 * Wide)) * smoothstep(0.0, 0.10, t) * smoothstep(1, 0.80, t);
+    // ITS SIDE TOWARD THE MIDDLE GOES DOWN: of that side less and less is seen, and the rest lies in its own shade.
+    float Side = dot(-To, -normalize(Lies + 0.01)), Line = Gap * Slab + 1.6 * Fine;
+    float Gone = smoothstep(-0.10, 0.10, Side - lerp(0.75, -0.50 + 0.28 * Lot, Tips)) * step(0.01, Tips);
+    float Dark = max(Gone, smoothstep(1.7, 0.5, Line) * max(Tips * saturate(0.4 + 2 * Side), 0.75 * Cracks));
+    Cover = Came * max(0.94 * Dark, Tips * saturate(0.55 + 0.70 * Side + 0.5 * Fine));
+    Rough = lerp(0.8, 0.22, Dark * Tips);
 }
 else
 {

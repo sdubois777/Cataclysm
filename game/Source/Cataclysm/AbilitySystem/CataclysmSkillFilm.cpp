@@ -773,6 +773,8 @@ namespace CataclysmSkillFilm
 		FVector Middle = FVector::ZeroVector;
 		double StartedAt = 0.0;
 		bool bFilming = false;
+		/** Those whose death is in the log. */
+		TSet<TWeakObjectPtr<const AActor>> SaidDead;
 		int32 Take = 0;
 		int32 Mode = 0;
 		int32 Frame = 0;
@@ -1407,6 +1409,10 @@ namespace CataclysmSkillFilm
 		}
 		for (const FHappens& One : Take.Happens)
 		{
+			if (One.Kind == FHappens::EKind::PlayerTurnsRound && Seconds >= One.At && Seconds < One.At + One.Much)
+			{
+				Player.AddActorWorldRotation(FRotator(0.0f, 360.0f / (One.Much * FramesASecond(Run)), 0.0f));
+			}
 			if (!Now(One.At))
 			{
 				continue;
@@ -1829,6 +1835,16 @@ namespace CataclysmSkillFilm
 				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM BODY: %s, %s, %.2f s: faces %.0f, walks %.0f at %.0f cm/s"), Take.Name,
 					   ModeNames[Run.Mode], static_cast<float>(Frame) / ASecond, Filmed.GetActorRotation().Yaw,
 					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
+			}
+			// WHO DIED, AND WHEN, so that a picture can be held against it.
+			for (int32 Index = 0; Run.bFilming && Index < Run.Staged.Num(); ++Index)
+			{
+				if (const ACataclysmEnemyCharacter* const One = Run.Staged[Index].Get(); One && UCataclysmSkillEffects::IsDead(One) && !Run.SaidDead.Contains(One))
+				{
+					Run.SaidDead.Add(One);
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM DEAD: %s, %s, enemy %d at %.3f s"), Take.Name, ModeNames[Run.Mode], Index,
+						   static_cast<float>(Frame) / ASecond);
+				}
 			}
 			const int32 APicture = IsNear(Run) ? 1 : FramesPerPicture;
 			const TArray<FVector2f>* const Parts = Run.PartsShown.Find(FString(Take.Name));

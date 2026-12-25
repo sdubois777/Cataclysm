@@ -38,7 +38,7 @@ namespace CataclysmFeedingDarkLookFile
 	enum class ERuns : uint8
 	{
 		Lump = 0,
-		Dark = 1,
+		Slabs = 1,
 		Sags = 2,
 	};
 
@@ -310,6 +310,8 @@ void ACataclysmDarkSwimmer::Tick(float DeltaSeconds)
 		Paint->SetVectorParameterValue(Pairs[Index], FLinearColor(One.X, One.Y, Next.X, Next.Y));
 	}
 	Paint->SetVectorParameterValue(TEXT("Middle"), FLinearColor(Lies));
+	// ITS EYES ARE ON WHOEVER CARRIES IT.
+	Paint->SetVectorParameterValue(TEXT("Looks"), FLinearColor(Now.X - Among.X, Now.Y - Among.Y, 0.0));
 	Paint->SetScalarParameterValue(TEXT("Shown"), ShownShare);
 	// THINNER THE DEEPER IT IS.
 	Paint->SetScalarParameterValue(TEXT("Wide"), Its->LongCm() * 0.095f * FMath::Lerp(bGoes ? 0.45f : 0.7f, 1.0f, ShownShare));
@@ -458,7 +460,7 @@ void ACataclysmDarkFeast::ShareOutTheDead()
 	{
 		TakeDown(Others[One], Others[One].At, 0.05f, SinksSeconds);
 		const float Wide = FMath::Clamp(Others[One].RoundCm * 3.6f, 130.0f, 500.0f);
-		RunsInTheFloor(*World, ERuns::Dark, OnTheFloor(*World, Others[One].At), FVector::ForwardVector, Wide, Wide, SinksSeconds + 0.2f);
+		RunsInTheFloor(*World, ERuns::Slabs, OnTheFloor(*World, Others[One].At), FVector::ForwardVector, Wide, Wide, SinksSeconds + 0.2f);
 	}
 }
 

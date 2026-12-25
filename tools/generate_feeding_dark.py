@@ -70,12 +70,12 @@ def decal(name: str, text: str, numbers: dict, colours: tuple, noise) -> None:
     asks = {name_: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name_, default_value=value) for name_, value in numbers.items()}
     for one in colours:
         # ALL FOUR NUMBERS of a pair of places, and only two of a way.
-        asks[one] = (told(one), "RGBA") if one != "Way" else flat(told(one))
+        asks[one] = flat(told(one)) if one in ("Way", "Looks") else (told(one), "RGBA")
     look = code(g, text, asks | {"At": flat(near), "Now": g.node(unreal.MaterialExpressionTime), "Noise": forms.picture(g, noise, "MASKS")}, THREE,
-                (("Cover", ONE),))
+                (("Cover", ONE), ("Rough", ONE)))
     g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
     g.out((look, "Cover"), unreal.MaterialProperty.MP_OPACITY)
-    g.out(g.number(0.8), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out((look, "Rough"), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.number(0.2), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
@@ -86,7 +86,7 @@ def build() -> None:
     jaws()
     forms.model("SM_Void_Break", feeding_dark_shapes.broken(),
                 forms.material("Break", forms.AGE + texts.BREAK, texts.BREAK_SKIN, False, noise))
-    decal("Swims", texts.SWIMS, {"Long": 550.0, "Wide": 52.0, "Shown": 0.0, "Seed": 0.0}, tuple(f"P{one}" for one in range(texts.PLACES // 2)), noise)
+    decal("Swims", texts.SWIMS, {"Long": 550.0, "Wide": 52.0, "Shown": 0.0, "Seed": 0.0}, ("Looks", *(f"P{one}" for one in range(texts.PLACES // 2))), noise)
     decal("Runs", texts.RUNS, {"Long": 100.0, "Wide": 100.0, "Lasts": 0.3, "Kind": 0.0, "BornAt": -NEVER}, ("Way",), noise)
     unreal.log("Built the body under the stone, the jaws, the broken floor and what runs beneath it.")
 

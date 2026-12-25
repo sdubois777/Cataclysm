@@ -39,11 +39,11 @@ def test_the_game_loads_what_the_script_makes():
 def test_every_number_the_game_sets_is_one_a_decal_reads():
     told = set(re.findall(r'ParameterValue\(TEXT\("(\w+)"\)', PLACED)) | {"BornAt"}
     numbers = set(re.findall(r'"(\w+)": -?[\dN]', SCRIPT))
-    assert told == numbers | {"Middle", "Way"}
+    assert told == numbers | {"Middle", "Way", "Looks"}
     pairs = re.findall(r'TEXT\("(P\d)"\)', PLACED)
     assert pairs == [f"P{one}" for one in range(texts.PLACES // 2)]
     assert texts.PLACES == number("Places", WAY)
-    for name in sorted(numbers - {"Shown"}) + ["Shown", "Way", *pairs]:
+    for name in sorted(numbers - {"Shown"}) + ["Shown", "Way", "Looks", *pairs]:
         assert re.search(rf"\b{name}\b", texts.SWIMS + texts.RUNS), name
 
 
