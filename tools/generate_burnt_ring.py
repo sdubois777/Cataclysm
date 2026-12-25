@@ -44,13 +44,13 @@ for (int i = -1; i <= 1; ++i)
 float Youngest = floor(t * Told.x) - 1, Number = Youngest - fmod(Youngest - Place * {pow(burnt_places.NEXT, -1, burnt_places.PLACES)}.0 + 1600.0, {burnt_places.PLACES}.0);
 float Age = t - (Number + 1) / Told.x, Lasts = 0.2 + Told.y / Told.x + {burnt_places.LONGER} * frac((Number + 1600.0) * 0.618034);
 float Burns = saturate(Age * 1.6) * saturate((Lasts - Age) * 0.8) * saturate((Left - 0.45) * 2.5);
-float4 Of = Strip.Sample(StripSampler, UV);
+float4 Of = Strip.SampleBias(StripSampler, UV, -0.7);
 float Drift = Noise.SampleLevel(NoiseSampler, float2(UV.x * 16.0, UV.y * 0.7 + Now * 0.06), 0).r, Grain = Noise.Sample(NoiseSampler, float2(UV.x * 24.0, UV.y)).r;
 // A DYING ONE SHRINKS toward the middle of its place, where the picture is brightest.
 float Hot = saturate(Of.g - 0.75 * (1 - Burns)) * Burns * saturate(0.35 + 1.1 * Drift);
 float Lies = saturate(t * 7.0) * saturate((Left / 0.6 - Grain) * 3.0 + 1.0) * saturate(Left * 6.0);
 Cover = saturate(Of.r) * Lies * (1 - See);
-return float3(0.012, 0.010, 0.009) + lerp(Fire * float3(0.75, 0.6, 0.6), Fire * 2.4, Hot) * Hot;
+return float3(0.012, 0.010, 0.009) + lerp(Fire * float3(0.6, 0.45, 0.45), Fire * 1.8, Hot) * Hot * (0.55 + 0.6 * Drift);
 """
 
 
@@ -88,6 +88,8 @@ def ring(look) -> None:
     made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(f"SM_FX_{NAME}", MESHES, unreal.StaticMesh, None) or fx.stop(f"no SM_FX_{NAME}")
     told = unreal.StaticMesh.create_static_mesh_description(made)
     group = told.create_polygon_group()
+    # THE SLOT FIRST. A mesh made in code has none, `set_material` says nothing about it, and the game then draws nothing at all.
+    told.set_polygon_group_material_slot_name(group, made.add_material(look))
     corners = {}
     for side in range(SIDES + 1):
         turned = side / SIDES * math.tau
@@ -105,7 +107,8 @@ def ring(look) -> None:
                 built.append(one)
             told.create_triangle(group, built)
     made.build_from_static_mesh_descriptions([told], False, False)
-    made.set_material(0, look)
+    if [one.get_editor_property("material_interface") for one in made.static_materials] != [look]:
+        fx.stop(f"SM_FX_{NAME} does not wear its material")
     if made.get_num_triangles(0) != 2 * SIDES:
         fx.stop(f"SM_FX_{NAME}: {made.get_num_triangles(0)} faces instead of {2 * SIDES}")
     fx.save(made)
