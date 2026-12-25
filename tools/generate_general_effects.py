@@ -135,9 +135,8 @@ CAST_WINDUP = {
               "colour": f"{FIRE} * 6.0 + 0.3", "alpha": "1.0 - pow({age}, 10.0)", "grow": f"0.35 + 0.65 * {EASE}"},
 }
 
-#: A CREATURE OF DEATH OR OF WAR BEGINS A QUICK CAST, 2026-12-24. Until then theirs was the one above in another colour: pale blue sparks as
-#: the player's own, and glowing ones for War, where nothing glows. Colours of `docs/Enemy_Looks.md` and written out,
-#: because the colour of a damage type is the player's too.
+#: A CREATURE OF DEATH BEGINS A QUICK CAST, 2026-12-24. Until then its was the one above in pale blue, as the player's own. Colours of
+#: `docs/Enemy_Looks.md` and written out, because the colour of a damage type is the player's too.
 #: DEATH: cold breath, drawn in, and dry dust that sinks out of it.
 GRAVE = "float3(0.42, 0.72, 0.52)"
 CAST_DEATH = {
@@ -151,28 +150,6 @@ CAST_DEATH = {
     "Flakes": {"material": "MI_Death_Chip", "burst": 9, "life": (0.4, 0.65), "wide": (5, 9), "tall": (6, 12), "size": THICK, "at": f"{HAND} + {AROUND} * (8.0 + rand(16.0)) * {THICK}",
                "speed": f"{AROUND} * 24.0", "falls": -260, "tilt": 180, "spin": 200, "colour": "lerp(float3(0.130, 0.128, 0.118), float3(0.360, 0.365, 0.350), rand(1.0))",
                "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - pow({age}, 5.0)"},
-}
-#: WAR: a man sets his foot. Eleven clouds of dry grey-brown dust roll out from under him, most of them the way he will shoot, and earth and a few
-#: chips of dull iron fly over them. NO RING, 2026-12-24: thirty even clouds that ran alike were a white circle drawn on the floor. So each has a
-#: side, a speed and a size of its own, and together they never lie on more than a third of the way round (`test_general_effects.py`). ALL OF IT
-#: IN CENTIMETRES, `follows`: a man's foot is no smaller before a small shot, and the builder would lift the floor with the size. DRAWN A LITTLE
-#: TOWARD THE CAMERA, or it fades where it lies on the floor.
-FOOT = f"{OUT} * (14.0 + rand(12.0)) + float3(0.0, 0.0, 14.0 - User.Floor)"
-DUST_SIDE = f"(0.9 * (frac({NUMBER} * 0.618034 + 0.35) - 0.55) + 3.0 * step(0.8, frac({NUMBER} * 0.4142136 + 0.22)))"
-DUST_WAY = f"float3(cos({DUST_SIDE}), sin({DUST_SIDE}), 0.0)"
-DUST_FAST = f"(110.0 + 260.0 * frac({NUMBER} * 0.7320508 + 0.35))"
-DUST_LARGE = f"(0.24 + 0.76 * frac({NUMBER} * 0.6457513 + 0.48))"
-CAST_WAR = {
-    "Dust": {"material": "MI_FX_Billow", "burst": 11, "life": (0.55, 0.75), "wide": (1, 1), "tall": (1, 1), "size": f"float2(110.0, 62.0) * {DUST_LARGE}",
-             "at": f"{DUST_WAY} * 20.0 + float3(0.0, 0.0, 14.0 - User.Floor)", "follows": True, "toward": 35.0,
-             "speed": f"{DUST_WAY} * {DUST_FAST} + float3(0.0, 0.0, 6.0 + rand(26.0))", "drag": 3.8, "tilt": 30,
-             "colour": "lerp(float3(0.080, 0.066, 0.049), float3(0.145, 0.122, 0.093), rand(1.0))", "alpha": "0.75 * (1.0 - {age})", "grow": f"0.35 + 0.65 * {EASE}", "behind": True},
-    "Earth": {"material": "MI_FX_Chunk", "burst": 26, "life": (0.4, 0.62), "wide": (7, 16), "tall": (8, 19), "size": "1.0", "at": FOOT, "follows": True, "toward": 35.0,
-              "speed": f"{OUT} * (60.0 + rand(170.0)) + float3(0.0, 0.0, 150.0 + rand(190.0))", "falls": f"-980.0 / {SIZE}", "drag": 0.3, "tilt": 180, "spin": 420,
-              "colour": "lerp(float3(0.20, 0.145, 0.095), float3(0.50, 0.37, 0.25), rand(1.0))", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - pow({age}, 5.0)"},
-    "Iron": {"material": "MI_FX_Chunk", "burst": 9, "life": (0.4, 0.6), "wide": (8, 13), "tall": (18, 28), "size": "1.0", "at": FOOT, "follows": True, "toward": 35.0,
-             "speed": f"{OUT} * (70.0 + rand(150.0)) + float3(0.0, 0.0, 200.0 + rand(170.0))", "falls": f"-980.0 / {SIZE}", "tilt": 180, "spin": 540,
-             "colour": "lerp(float3(0.34, 0.35, 0.37), float3(0.58, 0.60, 0.63), rand(1.0))", "alpha": "1.0 - 0.1 * {age}", "grow": "1.0 - pow({age}, 5.0)"},
 }
 #: A WEAPON SWEEPS. 120 degrees, as wide as one of the three turns in which `DirectionOfSwing` draws a blow all round.
 STROKES, HALF, RUN = 36, 1.05, 0.04
@@ -212,7 +189,7 @@ STRIKE_ARC = {
 SYSTEMS = {
     IMPACTS: {"NS_Impact_Point": ("FXT_Enemy", IMPACT_POINT), "NS_Impact_Ground": ("FXT_Ambient", IMPACT_GROUND)},
     SKILLS: {"NS_Proj_Body": ("FXT_Enemy", PROJ_BODY), "NS_Cast_Windup": ("FXT_PlayerSkill", CAST_WINDUP), "NS_Strike_Arc": ("FXT_Enemy", STRIKE_ARC),
-             "NS_Cast_Death": ("FXT_Enemy", CAST_DEATH), "NS_Cast_War": ("FXT_Enemy", CAST_WAR)},
+             "NS_Cast_Death": ("FXT_Enemy", CAST_DEATH)},
 }
 #: The rest of the block that `docs/Niagara_Conventions.md`, section 2, asks of every effect the game starts by its damage type.
 POSITION = "/Script/Niagara.NiagaraPosition"

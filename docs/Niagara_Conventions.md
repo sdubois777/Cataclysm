@@ -759,7 +759,7 @@ The shapes:
 | `NS_Beam` | a continuous line from caster to target | no |
 | `NS_Aura_Persistent` | a looping field around a caster | no |
 | `NS_Cast_Windup` | the caster's own build-up | yes |
-| `NS_Cast_Death`, `NS_Cast_War` | the same for an enemy of these two, who have neither flames nor sparks | yes |
+| `NS_Cast_Death` | the same for an enemy of Death, who has neither flames nor sparks | yes |
 | `NS_Death_Dissolve` | an enemy's death | no |
 | `NS_Status_Applied` | an ailment landing | no |
 

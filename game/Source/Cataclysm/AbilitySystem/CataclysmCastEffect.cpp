@@ -73,7 +73,6 @@ namespace
 	};
 	constexpr FCataclysmEnemysCast CataclysmEnemysCasts[] = {
 		{TEXT("Death"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death")},
-		{TEXT("War"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War")},
 	};
 }
 
@@ -157,7 +156,7 @@ FRotator UCataclysmCastEffect::FacingFor(const FVector& Direction,
 	return Flat.Rotation();
 }
 
-FVector UCataclysmCastEffect::PlaceFor(const AActor* Caster, const FVector& Direction, FName DamageType, float Scale)
+FVector UCataclysmCastEffect::PlaceFor(const AActor* Caster, const FVector& Direction, float Scale)
 {
 	if (!Caster)
 	{
@@ -165,7 +164,7 @@ FVector UCataclysmCastEffect::PlaceFor(const AActor* Caster, const FVector& Dire
 	}
 	const FVector Middle = Caster->GetActorLocation();
 	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Caster);
-	if (!Creature || (DamageType == FName(TEXT("War")) && UCataclysmElementVisuals::IsOfAnEnemy(Caster)))
+	if (!Creature)
 	{
 		return Middle;
 	}
@@ -191,7 +190,7 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	const TCHAR* const Path = SystemPathFor(Caster, DamageType);
 	LastSystemAsked = Path;
 	const float Scale = ScaleFor(RadiusCm);
-	const FVector Place = PlaceFor(Caster, Direction, DamageType, Scale);
+	const FVector Place = PlaceFor(Caster, Direction, Scale);
 	LastPlaceAsked = Place;
 
 	if (!Caster)

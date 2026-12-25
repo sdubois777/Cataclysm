@@ -38,7 +38,7 @@ class UNiagaraComponent;
  * behaviour wanted -- a flash on a skill that did not fire would read as a bug.
  *
  * AND A CREATURE'S QUICK CAST, which draws no warning on the floor (issue
- * #2808). A creature of Death or of War has a system of its own
+ * #2808). A creature of Death has a system of its own
  * for it; see `SystemPathFor`.
  */
 UCLASS()
@@ -51,13 +51,13 @@ public:
 	static const TCHAR* SystemAssetPath;
 
 	/**
-	 * Which system this caster's is: an enemy of Death and of War has one of its own (`docs/Enemy_Looks.md`: cold breath and
-	 * dust, earth and iron), and everybody else `SystemAssetPath`, which is flames and sparks. THE VOID'S WAS TAKEN OUT AGAIN on 2026-12-24: three
-	 * were tried, and none was the black lump that page asks for.
+	 * Which system this caster's is: an enemy of Death has one of its own (`docs/Enemy_Looks.md`: cold breath and
+	 * dust), and everybody else `SystemAssetPath`, which is flames and sparks. THE VOID'S AND WAR'S WERE TAKEN OUT AGAIN on 2026-12-24:
+	 * three of each were tried, and the Void's was never the black lump that page asks for.
 	 */
 	static const TCHAR* SystemPathFor(const AActor* Caster, FName DamageType);
 
-	/** Those two, to be loaded before the first of them casts. */
+	/** That one, to be loaded before the first of them casts. */
 	static TArray<FString> FilesForEnemies();
 
 	/** The damage type's primary hue, from `DT_ElementVisuals`. */
@@ -126,10 +126,9 @@ public:
 	 *
 	 * A CREATURE'S IS DRAWN WHERE ITS SHOT WILL LEAVE (`ACataclysmEnemyCharacter::ShotLeavesFrom`), the coordinating session,
 	 * 2026-12-24: the Angler carries its head before its chest, and its cast was hidden there. A shot that starts inside the body
-	 * comes out of it before the chest, and never nearer than the body is wide. A SOLDIER'S FOOT THROWS UP EARTH, so an enemy of
-	 * War's is placed at its middle; everybody but a creature likewise.
+	 * comes out of it before the chest, and never nearer than the body is wide. Everybody but a creature begins at their middle.
 	 */
-	static FVector PlaceFor(const AActor* Caster, const FVector& Direction, FName DamageType, float Scale);
+	static FVector PlaceFor(const AActor* Caster, const FVector& Direction, float Scale);
 
 	/** As `HAND` in tools/generate_general_effects.py; `test_general_effects.py` compares them. */
 	static constexpr float HandAheadCm = 46.0f;

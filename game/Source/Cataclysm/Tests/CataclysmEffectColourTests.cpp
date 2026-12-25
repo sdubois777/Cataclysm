@@ -786,7 +786,7 @@ bool FCataclysmAnEnemysDeathIsPaleGreen::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoCasterButADemonHasSparks,
-	"Cataclysm.Effects.NoCasterOfDeathOrOfWarBeginsWithFlamesAndSparks",
+	"Cataclysm.Effects.NoCasterOfDeathBeginsWithFlamesAndSparks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmNoCasterButADemonHasSparks::RunTest(const FString&)
@@ -807,7 +807,7 @@ bool FCataclysmNoCasterButADemonHasSparks::RunTest(const FString&)
 	const FCaster Casters[] = {
 		{ACataclysmAnglerCharacter::StaticClass(), TEXT("Void"), UCataclysmCastEffect::SystemAssetPath},
 		{ACataclysmLichCharacter::StaticClass(), TEXT("Death"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death")},
-		{ACataclysmArcherCharacter::StaticClass(), TEXT("War"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War")},
+		{ACataclysmArcherCharacter::StaticClass(), TEXT("War"), UCataclysmCastEffect::SystemAssetPath},
 		{ACataclysmEnemyCharacter::StaticClass(), TEXT("Demonic"), UCataclysmCastEffect::SystemAssetPath},
 	};
 	const TArray<FString> LoadedAhead = UCataclysmCastEffect::FilesForEnemies();
@@ -896,9 +896,8 @@ bool FCataclysmACastBeginsWhereTheShotLeaves::RunTest(const FString&)
 	const double Wide = Lich->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	TestTrue(TEXT("CONTROL: at a last boss's size its body is wider than that"), Wide > Hand.Size2D() + 20.0);
 	TestEqual(TEXT("**and then it is drawn at the body's edge, not inside it**"), FVector::Dist2D(DrawnAt(Lich), Lich->GetActorLocation()), Wide, 1.0);
-	// A SOLDIER'S FOOT THROWS UP EARTH ROUND HIM.
-	DrawnAt(Archer);
-	TestTrue(TEXT("**an enemy of War's is placed at its own middle**"), UCataclysmCastEffect::LastPlaceAsked.Equals(Archer->GetActorLocation(), 0.1));
+	// A SOLDIER'S TOO, whose arrow starts in the middle of his body.
+	TestTrue(TEXT("**an Archer's is before its chest**"), DrawnAt(Archer).Equals(Archer->GetActorLocation() + Hand, 1.0));
 	return true;
 }
 

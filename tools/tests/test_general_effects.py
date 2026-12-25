@@ -34,7 +34,7 @@ def test_each_is_left_out_by_the_rule_of_its_kind():
     assert {name: kind for systems in GENERAL.SYSTEMS.values() for name, (kind, _) in systems.items()} == {
         "NS_Impact_Point": "FXT_Enemy", "NS_Impact_Ground": "FXT_Ambient", "NS_Proj_Body": "FXT_Enemy",
         "NS_Cast_Windup": "FXT_PlayerSkill", "NS_Strike_Arc": "FXT_Enemy",
-        "NS_Cast_Death": "FXT_Enemy", "NS_Cast_War": "FXT_Enemy"}
+        "NS_Cast_Death": "FXT_Enemy"}
 
 
 def test_each_exposes_what_the_game_sets():
@@ -180,16 +180,13 @@ def test_a_beginning_is_seen_from_its_first_moment():
     assert max(spec["life"][1] for spec in begins.values()) <= 0.45
 
 
-def test_the_casters_of_death_and_of_war_have_neither_flames_nor_sparks():
-    """`docs/Enemy_Looks.md`, and the coordinating session on 2026-12-24: cold breath and dust; earth and dull iron."""
-    begins = {name: emitters for name, emitters in EFFECTS.items() if name in ("NS_Cast_Death", "NS_Cast_War")}
-    assert len(begins) == 2
-    for name, emitters in begins.items():
-        assert not [part for part, spec in emitters.items() if re.search("Ember|Flame", spec["material"])], name
-        # NOT THE DAMAGE TYPE'S COLOUR, which is the player's too.
-        assert not [part for part, spec in emitters.items() if "ElementColour" in str(spec)], name
-        assert max(spec["life"][1] for spec in emitters.values()) <= 0.8 and 3 <= len(emitters) <= 4, name
-    assert not [part for part, spec in {**begins["NS_Cast_Death"], **begins["NS_Cast_War"]}.items() if "Glow" in spec["material"]], "nothing glows"
+def test_the_casters_of_death_have_neither_flames_nor_sparks():
+    """`docs/Enemy_Looks.md`, and the coordinating session on 2026-12-24: cold breath and dust."""
+    emitters = EFFECTS["NS_Cast_Death"]
+    assert not [part for part, spec in emitters.items() if re.search("Ember|Flame|Glow", spec["material"])]
+    # NOT THE DAMAGE TYPE'S COLOUR, which is the player's too.
+    assert not [part for part, spec in emitters.items() if "ElementColour" in str(spec)]
+    assert max(spec["life"][1] for spec in emitters.values()) <= 0.8 and 3 <= len(emitters) <= 4
 
 
 def numbers(colour):
@@ -197,29 +194,10 @@ def numbers(colour):
     return [max(map(float, one)) for one in re.findall(r"float3\((0\.\d+), (0\.\d+), (0\.\d+)\)", colour)]
 
 
-def test_deaths_dust_is_dark_and_what_a_soldiers_foot_throws_up_is_no_ring():
-    """Death's at most 90 of 255 on the sunlit floor, as every other's. War's is lighter than the floor, the coordinating session on 2026-12-24: at the
-    floor's own darkness nobody saw it. And thirty even clouds that ran alike were a circle drawn on the floor, which only a warning may be."""
+def test_deaths_dust_is_dark():
+    """At most 90 of 255 on the sunlit floor, as every other's."""
     dust = EFFECTS["NS_Cast_Death"]["Dust"]
     assert dust["material"] == "MI_FX_Billow" and max(numbers(dust["colour"])) * (0.5 + MATTER.INSTANCES["MI_FX_Billow"][2]["Heat"]) * 0.6 <= 0.06
-    war = EFFECTS["NS_Cast_War"]
-    dust, many = war["Dust"], range(war["Dust"]["burst"])
-    assert numbers(dust["colour"]) == [0.08, 0.145] and dust["alpha"].startswith("0.75 *") and len(many) == 11
-    sides = [math.degrees(at_number(GENERAL.DUST_SIDE, n)) for n in many]
-    speeds, larges = ([at_number(one, n) for n in many] for one in (GENERAL.DUST_FAST, GENERAL.DUST_LARGE))
-    assert 110.0 <= min(speeds) <= 140.0 and 340.0 <= max(speeds) <= 370.0 and 110.0 * max(larges) >= 100.0 and 26.0 <= 110.0 * min(larges) <= 34.0
-    before = [abs((side + 180.0) % 360.0 - 180.0) < 90.0 for side in sides]
-    assert len(many) > sum(before) >= 8, "most of it lies the way he will shoot, and some behind him"
-    # AT NO MOMENT ON MORE THAN A THIRD OF THE WAY ROUND: a cloud is seen to 0.35 of its width on each side of its middle.
-    for seconds in (0.017, 0.033, 0.067, 0.1, 0.2, 0.3, 0.45, 0.6):
-        gone = (1.0 - math.exp(-dust["drag"] * seconds)) / dust["drag"]
-        grown = 0.35 + 0.65 * (1.0 - (1.0 - seconds / dust["life"][1]) ** 3)
-        on = set()
-        for side, speed, large in zip(sides, speeds, larges, strict=True):
-            half = math.degrees(math.asin(min(1.0, 0.35 * 110.0 * large * grown / (20.0 + speed * gone))))
-            on |= {degree % 360 for degree in range(int(side - half), int(side + half) + 1)}
-        assert len(on) <= 120, (seconds, len(on))
-    assert all(spec["follows"] and "14.0 - User.Floor" in spec["at"] for spec in war.values())
 
 
 def test_the_game_knows_where_the_effect_draws_the_hand():
