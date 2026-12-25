@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — A whip's lash falls to the floor and drags behind its holder
+
+**SAID FIRST.** Built and compiled, not yet seen in the game: neither a test of it in Unreal nor its film has run.
+
+**The project owner, 2026-12-25, while playing a Void whip:** "btw, we should really animate the whips and just let them drag on the ground. Right now it
+looks crazy lol". Until then the whip in the hand was a stiff coil that turned with the hand.
+
+- **The lash is a rope of 3.5 m that begins at the end of the handle.** At rest 2 m or more of it lie on the floor behind the holder. It follows the way
+  that was walked, the floor brakes it, and what lies there stays when the holder turns on the spot.
+- **In a blow one lash is seen and never two.** Where a skill draws a lash of its own, the hand's is not drawn for that time and lies along the blow
+  afterwards. Where a blow draws none, the hand's lash goes out straight to the blow's reach, or to its own 3.5 m when the blow reaches further.
+- **After a leap, a blink, a stair or a load it is laid down anew behind the holder.**
+- **Everybody who holds the weapon has it,** the player's double too. Two whips are two ropes. A whip that is planted, buried or thrown is the coil.
+- **It is seen only.** It strikes nobody and changes no number.
+
+The lengths, the friction and the times are this session's own choices: `game/Source/Cataclysm/Items/CataclysmWhipRope.cpp` lists them, and the
+list of blows that draw a lash. **A rope of our own rather than Unreal's cloth or physics,** so that it cannot tremble, costs little and does the same
+at 30 and at 144 pictures a second.
+
+---
+
 ## 2026-12-25 — A voidling clings only while the player can carry it, and otherwise it attacks
 
 **SAID FIRST.** Nobody has played it. How often a sixth voidling gets its blow in on a player who keeps moving is not measured.

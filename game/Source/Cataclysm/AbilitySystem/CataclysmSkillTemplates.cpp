@@ -139,6 +139,7 @@
 // For which weapon type a planted sword records as being in the ground.
 // Issue #1141.
 #include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Items/CataclysmWhipRope.h"
 #include "Items/CataclysmWeaponMeshes.h"
 // For telling a player's own flicker from anybody else's (`NoteNobodyLeftToStrike`).
 #include "Player/CataclysmPlayerState.h"
@@ -4276,6 +4277,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 								   UCataclysmStrikeEffect::DamageTypeFor(
 									   Self, ElementTag()),
 								   ScaledRadiusCm());
+	}
+
+	// AND A WHIP'S BLOW THAT DRAWS NO LASH OF ITS OWN IS MADE BY THE LASH IN THE HAND, 2026-12-25. Not for one that a device, a minion or a copy makes.
+	if (!DrawsItsOwnEffects() && !bDealtByMinion && !CastingDevice() && !bFreeRepeatHasOrigin)
+	{
+		const ACataclysmCharacterBase* const Swings = Cast<ACataclysmCharacterBase>(Self);
+		UCataclysmWhipRopeComponent::OnPlainBlow(*Self, AimDirection(), SwingReachCm(), Swings && Swings->StruckWithTheLeft(LooksAs()));
 	}
 
 	// AND BEHIND, FOR A SWING A ROW CRACKS THERE AS WELL (Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21).

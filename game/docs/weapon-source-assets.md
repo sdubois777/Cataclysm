@@ -92,6 +92,11 @@ becomes `game/Data/WeaponMeshes.csv` and then `DT_WeaponMeshes`.
 | Wand | 1 | `SM_Weapon_Wand` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
 | Whip | 1 | `SM_Weapon_Whip` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
 
+**In the hand the Whip is drawn with a model that moves, since 2026-12-25.** `SK_Weapon_Whip` has a row of 29 bones, and
+`game/Source/Cataclysm/Items/CataclysmWhipRope.cpp` moves its lash as a rope that drags on the floor. `tools/models/whip_model.py` makes the model and
+its pictures from nothing and `tools/import_whip.py` brings them in. `SM_Weapon_Whip`, the coil, stays the hand's own mesh and is not drawn there;
+skills that plant, bury or throw the weapon draw it. Without `SK_Weapon_Whip` the coil is drawn in the hand too.
+
 ### Why the scale figures are what they are
 
 **The Greatsword, the Greataxe and the Warhammer are drawn at 1.75, ruled on issue

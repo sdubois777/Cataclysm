@@ -28,6 +28,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmWeaponMeshes.h"
+#include "Items/CataclysmWhipRope.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -519,6 +520,7 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			UCataclysmDropRoll::EnemyDropTableAssetPath,
 			UCataclysmDropRoll::GoldTableAssetPath};
 	Files.Append(UCataclysmWeaponMeshes::AllAssetPaths(UCataclysmWeaponMeshes::LoadTable()));
+	Files.Add(UCataclysmWhipRopeComponent::MeshPath);
 	// AND HOW A BODY SETS ONE DOWN, the same movement whatever the damage type, so its row is under `Device` alone.
 	const FName SetsDown[] = {FName(Device)};
 	Files.Append(FilesOf(SetsDown));
@@ -689,6 +691,8 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 	{
 		return;
 	}
+	// ONE LASH IS SEEN IN A BLOW: the skill's own, or that of the whip in the hand.
+	UCataclysmWhipRopeComponent::OnMoment(*User, SkillRow, Moment, Place);
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -810,6 +814,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
 	{
 		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, HangsOn));
 	});
+	UCataclysmWhipRopeComponent::OnLasting(*User, SkillRow, Moment, Lasting, bFromADevice);
 	return Lasting;
 }
 
@@ -922,6 +927,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	{
 		Lasting.Add(Other.Begin(User, SkillRow, Moment, DamageType, Place, /*On=*/nullptr));
 	});
+	UCataclysmWhipRopeComponent::OnLasting(User, SkillRow, Moment, Lasting, Place.bFromADevice || Place.bFromACopy);
 	return Lasting;
 }
 
