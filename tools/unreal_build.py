@@ -130,6 +130,11 @@ EDITOR_CMD = ENGINE_ROOT / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.e
 MCP_SERVER_OFF = ("-ini:EditorPerProjectUserSettings:"
                   "[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False")
 
+#: Makes the test editor write over memory as it is freed, as a packaged Development game always does. Without it an
+#: editor leaves such memory as it was, and code that reads it seems to work: the package of 2026-12-24 stopped a second
+#: into a fight, after every test had passed.
+FREED_MEMORY_IS_OVERWRITTEN = "-poisonmallocproxy"
+
 #: The console command every test editor runs before its tests. The engine holds an editor to 120 frames a second
 #: (`BaseEngine.ini`), and a test ends only as a frame ends, so a quick one waited longer than it worked. MEASURED
 #: 2026-12-21 on `Cataclysm.Skills.`, 285 tests: 7.3 s at 120 frames a second and 3.6 s at 1000. No test of this project
@@ -1109,7 +1114,7 @@ def test_editor_command(prefix: str, *, before: str = "") -> list[str]:
             "-unattended", "-nopause", "-nosplash", "-nullrhi",
             "-testexit=Automation Test Queue Empty", "-log",
             # NO MCP SERVER IN THE TEST EDITOR, so no Claude session can connect to it and fail a test. Issue #2745.
-            MCP_SERVER_OFF]
+            MCP_SERVER_OFF, FREED_MEMORY_IS_OVERWRITTEN]
 
 
 #: Not a test, though pytest collects a function a test file imports under a name that starts with `test_`.

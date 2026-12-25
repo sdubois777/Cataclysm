@@ -4,7 +4,9 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
@@ -13,8 +15,16 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
+
+/** In CataclysmSkillVisuals.cpp, for no other caller. */
+namespace CataclysmSkillVisualsFile
+{
+	void EndWithWhatKeepsIt(UObject& Shown, UWorld& World, const AActor& User, AActor& Struck, FName SkillRow, TConstArrayView<FGameplayTag> KeptBy,
+							float AtMostSeconds, TFunction<void()> End);
+}
 
 /**
  * WHAT A SERVANT PLAYS IN THE PACKAGED GAME. That holds each clip only packed. Until 2026-12-24 the servants' bodies asked for the unpacked
@@ -168,6 +178,60 @@ bool FCataclysmServantsInAPackageTest::RunTest(const FString&)
 	}
 	AddInfo(FString::Printf(TEXT("%d bodies, %d places of bones compared"), Seen.Num(), Looked));
 	TestTrue(TEXT("set-up: Death's four servants at least"), Seen.Num() >= 4 && Looked > 10000);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLookEndsItselfTest,
+	"Cataclysm.ServantsInAPackage.WhatEndsALookIsThereUntilItHasDoneSo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Death look clears its own timers as it ends, and with a timer the function it calls. One that ends the look from inside such a function has
+ * to be held by somebody else until it has returned: the packaged game overwrites what is freed, and stopped a second into a fight (2026-12-24).
+ */
+bool FCataclysmLookEndsItselfTest::RunTest(const FString&)
+{
+	UWorld* const World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	AActor* const User = World->SpawnActor<AActor>();
+	AActor* const Struck = World->SpawnActor<AActor>();
+	for (const bool bByWhatKeepsIt : {true, false})
+	{
+		const FString Who = bByWhatKeepsIt ? TEXT("the function that asks what keeps it") : TEXT("a function it calls again and again");
+		ACataclysmDeathShown* const Look = ACataclysmDeathShown::Begin(*World, /*On=*/nullptr, FVector::ZeroVector);
+		if (!TestNotNull(TEXT("set-up: a look"), Look))
+		{
+			return false;
+		}
+		int32 Ran = 0;
+		bool bStillThere = false;
+		// `Held` IS HELD BY THE FUNCTION ALONE, so it goes with the last copy of that. What is read after the end is a local.
+		const auto EndsIt = [Look, &Ran, &bStillThere](const TSharedRef<int32>& Held)
+		{
+			const TWeakPtr<int32> Watch = Held;
+			++Ran;
+			Look->End();
+			bStillThere = Watch.IsValid();
+		};
+		if (bByWhatKeepsIt)
+		{
+			// IT CARRIES NOTHING THAT WOULD KEEP IT, so the first question ends it.
+			const TArray<FGameplayTag> KeptBy = {UCataclysmSkillEffects::StunnedTag()};
+			CataclysmSkillVisualsFile::EndWithWhatKeepsIt(*Look, *World, *User, *Struck, NAME_None, KeptBy, /*AtMostSeconds=*/0.0f,
+														  [EndsIt, Held = MakeShared<int32>(0)]() { EndsIt(Held); });
+		}
+		else
+		{
+			Look->Every(0.1f, [EndsIt, Held = MakeShared<int32>(0)](ACataclysmDeathShown&) { EndsIt(Held); });
+		}
+		CataclysmTestWorld::RunClock(World, 0.7f);
+		TestEqual(FString::Printf(TEXT("%s ended it, once"), *Who), Ran, 1);
+		TestTrue(FString::Printf(TEXT("**%s is still there when the look has ended**"), *Who), bStillThere);
+	}
 	return true;
 }
 
