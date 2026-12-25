@@ -94,6 +94,7 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 		{2, 1, true, 0.15f},	 // Heap
 		{3, 4, false, 0.15f},	 // Clod: a block, small and on the ground
 		{1, 1, false, 0.05f},	 // Smoke: a sheet, which is a box of no thickness
+		{1, 1, true, 0.12f},	 // Statue
 	};
 	static_assert(UE_ARRAY_COUNT(Pieces) == static_cast<int32>(ECataclysmIslandPiece::Count),
 				  "every kind of piece needs its models");
@@ -165,6 +166,7 @@ UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::Tree: Name = FString::Printf(TEXT("SM_Lava_tree_%d"), Form + 1); break;
 	case ECataclysmIslandPiece::Crag: Name = FString::Printf(TEXT("SM_Lava_crag_%d"), Form + 1); break;
 	case ECataclysmIslandPiece::Heap: Name = FString::Printf(TEXT("SM_Lava_heap_%d"), Form + 1); break;
+	case ECataclysmIslandPiece::Statue: Name = TEXT("SM_Lava_statue"); break;
 	default: return nullptr;
 	}
 	return LoadObject<UStaticMesh>(nullptr, *AssetPath(Name));
@@ -533,8 +535,19 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	// THE LAVA, ONE PLATE UNDER EVERYTHING, and broken rock in it: thick along the shores, thin farther out.
 	const FVector Whole(Plan.Width * Cell + 2.0f * LavaMarginCm, Plan.Height * Cell + 2.0f * LavaMarginCm, 10.0f);
 	Put(EPiece::Lava, Up(-LavaBelowCm - 5.0), Whole);
+	// THE FALLEN STATUE of a dungeon's last floor lies where no other rock is thrown.
+	const FIntPoint StatueShore = FCataclysmIslandMaker::StatueShoreOf(Plan);
+	const FVector Statue = FromTheMiddle(Plan, StatueShore.X + 0.5, StatueShore.Y + 0.5) + FVector(StatuePastItsShoreCm, 0.0, -LavaBelowCm);
+	if (StatueShore.X >= 0)
+	{
+		Model(EPiece::Statue, 0, Statue, 0.0);
+	}
 	const auto Throw = [&](const FVector2D& At, float Wide)
 	{
+		if (StatueShore.X >= 0 && FMath::Abs(At.X - Statue.X) < StatueHalfDeepCm + Wide * 0.5 && FMath::Abs(At.Y - Statue.Y) < StatueHalfWideCm + Wide * 0.5)
+		{
+			return;
+		}
 		Places.Put(static_cast<int32>(EPiece::Block), FVector(At, -LavaBelowCm - Wide * Stream.FRandRange(-0.05f, 0.22f)),
 				   FVector(Wide, Wide, Wide * Stream.FRandRange(0.6f, 1.0f)),
 				   FRotator(Stream.FRandRange(-14.0f, 14.0f), Stream.FRandRange(0.0f, 360.0f), Stream.FRandRange(-14.0f, 14.0f)));

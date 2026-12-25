@@ -734,6 +734,136 @@ bool FCataclysmLavaIslandsLineTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("ISLAND LINE: %s | %d creatures"), *Said, Creatures));
 	TestTrue(TEXT("with creatures on it"), Creatures > 0);
 	TestEqual(TEXT("**none of them over the lava**"), OffTheGround, 0);
+
+	// ONLY THE LAST FLOOR IS TOLD THAT IT IS THE LAST, and the fallen statue lies only there.
+	TestTrue(TEXT("set-up: the dungeon has more than one floor"), Walked->Floors > 1);
+	TestFalse(TEXT("**the first floor is not the last**"), Built->GetPlan().Islands.bLastFloor);
+	const int32 Last = Walked->Floors;
+	TestTrue(TEXT("the last floor is built"), Mode->GoToFloor(Last));
+	const ACataclysmDungeonFloor* AtTheEnd = ACataclysmDungeonFloor::FindWithAnOpenEdge(World);
+	TestTrue(TEXT("**the last floor is**"), AtTheEnd && AtTheEnd->GetPlan().Islands.bLastFloor);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsStatueTest,
+	"Cataclysm.LavaIslands.AFallenStatueLiesInTheLavaBesideTheLastIslandOfTheLastFloorOnly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The fallen statue. Over 300 seeds a floor has a shore for it only when it is the last one, and then nearly always; that shore is
+ * on the last island, near a shortest way to the stairs, and no walked ground is under the statue or hidden behind it. On ONE floor
+ * that is built: one statue on the last floor and none on the same floor when it is not the last; it is finished, it has at most
+ * 15,000 triangles, it stops nothing, and no other broken rock lies in it. Prints "THE STATUE".
+ */
+bool FCataclysmLavaIslandsStatueTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	using EPiece = ECataclysmIslandPiece;
+	constexpr int32 Seeds = 300;
+	constexpr int32 MostTriangles = 15000;
+	int32 WithAStatue = 0;
+	int32 OnAnotherFloor = 0;
+	int32 ElsewhereThanTheLastIsland = 0;
+	int32 FarFromTheWay = 0;
+	int32 HidesGround = 0;
+	int32 SeedToBuild = 0;
+	const auto FootOf = [](const FCataclysmFloorPlan& Plan, const FIntPoint& Shore)
+	{
+		return ACataclysmOpenGround::FromTheMiddle(Plan, Shore.X + 0.5, Shore.Y + 0.5) + FVector(ACataclysmIslandGround::StatuePastItsShoreCm, 0.0, 0.0);
+	};
+	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
+	{
+		FCataclysmFloorPlan Plan = IslandsOf(Seed, 1 + Seed % 5, true);
+		OnAnotherFloor += FCataclysmIslandMaker::StatueShoreOf(Plan).X >= 0 ? 1 : 0;
+		Plan.Islands.bLastFloor = true;
+		const FIntPoint Shore = FCataclysmIslandMaker::StatueShoreOf(Plan);
+		if (Shore.X < 0)
+		{
+			continue;
+		}
+		++WithAStatue;
+		SeedToBuild = SeedToBuild == 0 ? Seed : SeedToBuild;
+		const int32 On = Plan.IndexOf(Shore);
+		ElsewhereThanTheLastIsland += Plan.IsFloor(Shore) && Plan.Islands.IslandOf[On] == Plan.Islands.Islands.Num() - 1 ? 0 : 1;
+		const TArray<int32> From = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+		const TArray<int32> To = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
+		bool bNear = false;
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Off = Plan.CellAt(Index) - Shore;
+			bNear = bNear || (From[Index] >= 0 && From[Index] + To[Index] == From[Plan.IndexOf(Plan.Exit)] && FMath::Abs(Off.X) <= 1 && FMath::Abs(Off.Y) <= 2);
+		}
+		FarFromTheWay += bNear ? 0 : 1;
+		// WHAT IT COVERS AND HIDES, from the edge of its own shore on, asked every half metre.
+		const FVector Foot = FootOf(Plan, Shore);
+		const double Cell = FCataclysmFloorGenerator::CellSizeCm;
+		bool bHides = false;
+		for (double X = Cell * 0.5 + 1.0 - ACataclysmIslandGround::StatuePastItsShoreCm; X <= ACataclysmIslandGround::StatueHidesCm; X += 50.0)
+		{
+			for (double Y = -ACataclysmIslandGround::StatueHalfWideCm; Y <= ACataclysmIslandGround::StatueHalfWideCm; Y += 46.0)
+			{
+				const FIntPoint At(FMath::FloorToInt32((Foot.X + X) / Cell + Plan.Width * 0.5), FMath::FloorToInt32((Foot.Y + Y) / Cell + Plan.Height * 0.5));
+				bHides = bHides || Plan.IsFloor(At);
+			}
+		}
+		HidesGround += bHides ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("THE STATUE: %d of %d last floors have room for it"), WithAStatue, Seeds));
+	TestEqual(TEXT("**none on a floor that is not the last**"), OnAnotherFloor, 0);
+	TestTrue(TEXT("nearly every last floor has one"), WithAStatue > Seeds * 9 / 10);
+	TestEqual(TEXT("its shore is on the last island"), ElsewhereThanTheLastIsland, 0);
+	TestEqual(TEXT("**beside a shortest way to the stairs**"), FarFromTheWay, 0);
+	TestEqual(TEXT("**no walked ground under it or hidden by it**"), HidesGround, 0);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmDungeonFloor* Floor = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	FCataclysmFloorPlan Plan = IslandsOf(SeedToBuild, 1 + SeedToBuild % 5, true);
+	const ACataclysmIslandGround* Pieces = Floor && Floor->Build(Plan) ? Cast<ACataclysmIslandGround>(Floor->OpenGround()) : nullptr;
+	if (!TestNotNull(TEXT("islands are built"), Pieces))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**no statue on a floor that is not the last**"), Pieces->PieceCount(EPiece::Statue), 0);
+	const int32 SolidsBefore = ACataclysmIslandGround::SolidsOf(Plan).Num();
+	Plan.Islands.bLastFloor = true;
+	TestTrue(TEXT("the same floor as the last one"), Floor->Build(Plan));
+	Pieces = Cast<ACataclysmIslandGround>(Floor->OpenGround());
+	if (!TestNotNull(TEXT("islands are built again"), Pieces))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**one statue on the last floor**"), Pieces->PieceCount(EPiece::Statue), 1);
+	TestEqual(TEXT("and nothing more that is solid"), ACataclysmIslandGround::SolidsOf(Plan).Num(), SolidsBefore);
+	const FVector Foot = Floor->GetActorLocation() + FootOf(Plan, FCataclysmIslandMaker::StatueShoreOf(Plan));
+	const FString StatueName = FString::Printf(TEXT("Piece_%d_"), static_cast<int32>(EPiece::Statue));
+	const FString BlockName = FString::Printf(TEXT("Piece_%d_"), static_cast<int32>(EPiece::Block));
+	int32 RocksInIt = 0;
+	bool bFinished = false;
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(Pieces);
+	for (const UInstancedStaticMeshComponent* Each : Parts)
+	{
+		for (int32 Index = 0; Index < Each->GetInstanceCount(); ++Index)
+		{
+			FTransform Stands;
+			Each->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
+			const FVector Off = Stands.GetLocation() - Foot;
+			if (Each->GetName().StartsWith(StatueName))
+			{
+				const UStaticMesh* Shape = Each->GetStaticMesh();
+				bFinished = Shape && !Shape->HasAnyFlags(RF_Transient) && Shape->GetNumTriangles(0) <= MostTriangles;
+				TestTrue(TEXT("it lies in the lava, before its shore"), Off.Size2D() < 1.0 && FMath::IsNearlyEqual(Off.Z, -static_cast<double>(ACataclysmIslandGround::LavaBelowCm), 1.0));
+				TestTrue(TEXT("**it stops nothing**"), Each->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+			}
+			RocksInIt += Each->GetName().StartsWith(BlockName) && FMath::Abs(Off.X) < ACataclysmIslandGround::StatueHalfDeepCm && FMath::Abs(Off.Y) < ACataclysmIslandGround::StatueHalfWideCm ? 1 : 0;
+		}
+	}
+	TestTrue(TEXT("**it is a finished model of at most 15,000 triangles**"), bFinished);
+	TestEqual(TEXT("no other broken rock lies in it"), RocksInIt, 0);
 	return true;
 }
 

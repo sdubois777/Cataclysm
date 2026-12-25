@@ -1341,3 +1341,79 @@ bool FCataclysmIslandMaker::Make(FCataclysmFloorPlan& OutPlan, int32 DungeonSeed
 	}
 	return false;
 }
+
+FIntPoint FCataclysmIslandMaker::StatueShoreOf(const FCataclysmFloorPlan& Plan)
+{
+	FIntPoint Best(-1, -1);
+	const FCataclysmIslandPlan& Islands = Plan.Islands;
+	const int32 Exit = Plan.IndexOf(Plan.Exit);
+	if (!Islands.bLastFloor || Islands.IsEmpty() || Exit == INDEX_NONE)
+	{
+		return Best;
+	}
+
+	// EVERY CELL OF A SHORTEST WAY TO THE STAIRS: the steps to it and the steps from it on are the whole walk together.
+	const TArray<int32> FromTheStart = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+	const TArray<int32> FromTheStairs = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
+	const int32 Last = Islands.Islands.Num() - 1;
+	TArray<FIntPoint> Way;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (FromTheStart[Index] >= 0 && FromTheStart[Index] + FromTheStairs[Index] == FromTheStart[Exit])
+		{
+			Way.Add(Plan.CellAt(Index));
+		}
+	}
+
+	const auto HasRoom = [&](const FIntPoint& Shore)
+	{
+		for (int32 X = 1; X <= StatueAhead; ++X)
+		{
+			for (int32 Y = -StatueAside; Y <= StatueAside; ++Y)
+			{
+				const FIntPoint At = Shore + FIntPoint(X, Y);
+				const int32 Here = Plan.IndexOf(At);
+				if (Here != INDEX_NONE && Islands.Cells[Here] != ECataclysmIslandCell::Lava)
+				{
+					return false;
+				}
+				for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+				{
+					const int32 Beside = Plan.IndexOf(At + Step);
+					if (Beside != INDEX_NONE && Islands.Cells[Beside] == ECataclysmIslandCell::Road)
+					{
+						return false;
+					}
+				}
+				for (const FCataclysmIslandShortCut& Cut : Islands.ShortCuts)
+				{
+					if (At.X >= FMath::Min(Cut.Here.X, Cut.There.X) && At.X <= FMath::Max(Cut.Here.X, Cut.There.X)
+						&& At.Y >= FMath::Min(Cut.Here.Y, Cut.There.Y) && At.Y <= FMath::Max(Cut.Here.Y, Cut.There.Y))
+					{
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	};
+	int32 Nearest = TNumericLimits<int32>::Max();
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		const FIntPoint Shore = Plan.CellAt(Index);
+		if (Islands.IslandOf[Index] != Last || !Plan.IsFloor(Shore) || !HasRoom(Shore))
+		{
+			continue;
+		}
+		for (const FIntPoint& Walked : Way)
+		{
+			const FIntPoint Off = Shore - Walked;
+			if (FMath::Abs(Off.X) <= MostStatueAhead && FMath::Abs(Off.Y) <= MostStatueAside && Off.SizeSquared() < Nearest)
+			{
+				Nearest = Off.SizeSquared();
+				Best = Shore;
+			}
+		}
+	}
+	return Best;
+}

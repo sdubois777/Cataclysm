@@ -114,6 +114,12 @@ struct CATACLYSM_API FCataclysmIslandPlan
 	/** The island with the furnace, the cages and the anvil. Never the first. */
 	int32 Yard = INDEX_NONE;
 
+	/**
+	 * Whether this is the last floor of its dungeon, whose stairs end it. The generator copies it from the request; it
+	 * changes no cell. Only there does the fallen statue lie in the lava: `FCataclysmIslandMaker::StatueShoreOf`.
+	 */
+	bool bLastFloor = false;
+
 	bool IsEmpty() const
 	{
 		return Cells.IsEmpty();
@@ -224,4 +230,21 @@ public:
 	 * `Islands`. False when no attempt gave one that keeps every rule, and then `OutPlan` holds none.
 	 */
 	static bool Make(FCataclysmFloorPlan& OutPlan, int32 DungeonSeed, int32 FloorNumber, bool bBossRoom);
+
+	/** The lava the fallen statue needs before its shore, in cells: so far ahead, and so far to each side. */
+	static constexpr int32 StatueAhead = 2;
+	static constexpr int32 StatueAside = 1;
+
+	/** From the way to the stairs to the statue's shore: at most so many cells back and ahead, and so many to a side. */
+	static constexpr int32 MostStatueAhead = 1;
+	static constexpr int32 MostStatueAside = 2;
+
+	/**
+	 * The shore cell of the last island before which the fallen statue lies in the lava, on a dungeon's last floor; (-1, -1)
+	 * where no shore has room, and on every other floor. THE CAMERA LOOKS ALONG +X, so the statue lies on that side of the
+	 * shore: all of `StatueAhead` by the cells to each side is lava, so nothing one can walk on is under it or hidden behind
+	 * it, no road runs beside it and no short cut leads over it. Of such shores it is the one nearest to a shortest way to
+	 * the stairs. No random number is asked, so nothing else on the floor moves.
+	 */
+	static FIntPoint StatueShoreOf(const FCataclysmFloorPlan& Plan);
 };

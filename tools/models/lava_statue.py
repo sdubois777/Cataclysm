@@ -102,7 +102,7 @@ class Stone:
             d = self.of(planes(p), grid, worn)
             if away:
                 old = self.d[cut]
-                self.tint[cut] = np.where(-d > old, 2, self.tint[cut])
+                self.tint[cut] = np.where(-d > old - 1.5 * self.step, tint if tint == 5 else 2, self.tint[cut])
                 self.d[cut] = np.maximum(old, -d)
             else:
                 self.join(cut, d, soft, tint)
@@ -148,13 +148,13 @@ class Stone:
 def head(s: Stone) -> None:
     """A face that roars: brow like a beam, deep pits under it, broad nose, the lip drawn up in folds, the jaw fallen open, few large teeth."""
     s.block([(x, y, z) for a, y, z in ((104, 262, 0), (72, 336, 0), (62, 326, 116), (92, 256, 146), (48, 282, 174), (108, 150, 0), (104, 158, 122), (84, 20, 0), (76, 60, 116)) for x in (a, -a)], worn=4)
-    # THE PITS, cut before the brow is laid over them.
-    s.block([(12, 170, 240), (22, 214, 240), (100, 236, 240), (110, 200, 240), (60, 160, 240), (24, 176, -20), (30, 206, -20), (90, 222, -20), (96, 196, -20), (58, 170, -20)], away=True, both=True, worn=1.5)
+    # THE PITS, black with soot, cut before the brow is laid over them.
+    s.block([(12, 170, 240), (22, 214, 240), (100, 236, 240), (110, 200, 240), (60, 160, 240), (24, 176, -20), (30, 206, -20), (90, 222, -20), (96, 196, -20), (58, 170, -20)], away=True, both=True, tint=5, worn=1.5)
     # THE BROW: low at the nose, high outside, and it hangs over the pits.
-    s.block([(0, 176, 212), (0, 236, 212), (22, 172, 226), (30, 230, 224), (112, 226, 196), (118, 272, 180), (134, 236, 150), (128, 262, 130), (16, 190, 150), (100, 236, 128), (0, 250, 160), (60, 276, 178)], both=True, worn=4)
-    s.block([(-15, 168, 222), (15, 168, 222), (-20, 214, 224), (20, 214, 224), (0, 190, 238), (-22, 176, 170), (22, 176, 170), (0, 240, 190)], worn=2)
-    s.block([(0, 236, 206), (0, 330, 150), (30, 240, 198), (52, 316, 132), (74, 262, 176), (0, 330, 100), (70, 300, 100), (84, 256, 130)], both=True, worn=4)
-    s.block([(x, y, z) for a, y, z in ((30, 238, 208), (40, 332, 148), (18, 282, 206), (30, 238, 100), (40, 332, 90)) for x in (a, -a)], worn=3)
+    s.block([(0, 196, 212), (0, 256, 212), (22, 192, 226), (30, 250, 224), (112, 246, 196), (118, 292, 180), (134, 256, 150), (128, 282, 130), (16, 210, 150), (100, 256, 128), (0, 270, 160), (60, 296, 178)], both=True, worn=4)
+    s.block([(-15, 188, 222), (15, 188, 222), (-20, 234, 224), (20, 234, 224), (0, 210, 238), (-22, 196, 170), (22, 196, 170), (0, 260, 190)], worn=2)
+    s.block([(0, 256, 206), (0, 336, 150), (30, 260, 198), (52, 322, 132), (74, 282, 176), (0, 336, 100), (70, 306, 100), (84, 276, 130)], both=True, worn=4)
+    s.block([(x, y, z) for a, y, z in ((30, 258, 208), (40, 338, 148), (18, 302, 206), (30, 258, 100), (40, 338, 90)) for x in (a, -a)], worn=3)
     # Nose, short and broad, its wings drawn up.
     s.block([(-14, 186, 206), (14, 186, 206), (-20, 134, 228), (20, 134, 228), (-46, 122, 190), (46, 122, 190), (-20, 116, 204), (20, 116, 204), (-26, 180, 150), (26, 180, 150), (-48, 122, 140), (48, 122, 140)], worn=3)
     s.block([(12, 120, 210), (32, 126, 196), (28, 108, 200), (14, 108, 204), (18, 140, 176), (30, 136, 172)], away=True, both=True, worn=1.5)
@@ -166,7 +166,7 @@ def head(s: Stone) -> None:
     # THE JAW, fallen open: a square chin and two bars that go up to the cheeks.
     s.block([(x, y, z) for a, y, z in ((38, -58, 186), (56, -18, 178), (36, -10, 184), (30, -84, 158), (64, -34, 130), (40, -88, 60), (66, -30, 60)) for x in (a, -a)], worn=4)
     s.block([(48, -48, 172), (66, -20, 166), (62, -8, 160), (114, 74, 150), (126, 90, 128), (96, 96, 140), (60, -40, 60), (124, 96, 60), (84, 60, 60)], both=True, worn=3)
-    s.block([(x, y, z) for a, y, z in ((58, 84, 260), (72, 40, 260), (52, -8, 260), (30, -14, 260), (44, 80, -40), (56, 40, -40), (42, 0, -40), (24, -4, -40)) for x in (a, -a)], away=True, worn=2)
+    s.block([(x, y, z) for a, y, z in ((58, 84, 260), (72, 40, 260), (52, -8, 260), (30, -14, 260), (44, 80, -40), (56, 40, -40), (42, 0, -40), (24, -4, -40)) for x in (a, -a)], away=True, tint=5, worn=2)
     # TEETH: four like fingers, and two blunt ones between the upper pair.
     s.fine = 3
     s.block([(38, 92, 184), (64, 82, 172), (62, 90, 150), (40, 96, 150), (46, 24, 196), (52, 26, 190)], both=True, worn=2)
@@ -254,7 +254,12 @@ def arms(s: Stone) -> None:
             to = at + way * size * long
             # ONE FINGER BROKE OFF past its first joint.
             if k == 2 and r == 36:
-                s.block([at + 30 * d / np.linalg.norm(d) for d in np.random.default_rng(3).normal(0, 1, (14, 3))], worn=2)
+                # Solid, and torn off at a slant: a stump whose rim stands at five heights.
+                side = np.cross(way, n)
+                side /= np.linalg.norm(side)
+                over = np.cross(side, way)
+                rim = [np.cos(q) * side + np.sin(q) * over for q in np.arange(5) * 2 * np.pi / 5 + 0.3]
+                s.block([at - 30 * way + 39 * r for r in rim] + [at + high * way + 33 * r for r, high in zip(rim, (6, 44, 58, 26, 2), strict=True)], worn=2)
                 break
             s.beam([at - way * 8, to], [r * 1.10, r * end], 5, worn=3, turn=0.3)
             at, way = to, way * np.cos(bend) + n * np.sin(bend)
@@ -280,7 +285,7 @@ def crust(s: Stone) -> None:
         s.block(np.r_[np.c_[rim + (x, y), z], np.c_[rim * 0.92 + (x, y), z - 20]], worn=2, tint=4)
 
 
-def lay_chain(s: Stone, line, long, wide, r, sag) -> None:
+def lay_chain(s: Stone, line, long, wide, r, sag, drawn) -> None:
     """A heavy chain, link after link, every second one nearly on its edge. It hangs through between what holds it up, by `sag` a link, and lies half in the lava."""
     line = np.array(line, float)
     run = np.r_[0, np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))]
@@ -302,7 +307,10 @@ def lay_chain(s: Stone, line, long, wide, r, sag) -> None:
         up = np.cross(side, way)
         up /= np.linalg.norm(up)
         turn = (0.25 if k % 2 else 1.15) + rng.normal(0, 0.12)
-        s.ring(np.array((*xy[k], z[k] + wide * 0.35 * (k % 2 == 0))), way, np.cos(turn) * side + np.sin(turn) * up, long, wide, r)
+        link = (np.array((*xy[k], z[k] + wide * 0.35 * (k % 2 == 0))), way, np.cos(turn) * side + np.sin(turn) * up, long, wide, r)
+        s.links.append(link)
+        if drawn:
+            s.ring(*link)
 
 
 def breaks(s: Stone) -> None:
@@ -345,11 +353,13 @@ def hew(s: Stone) -> None:
         d[1:-1] = 0.12 * d[:-2] + 0.76 * d[1:-1] + 0.12 * d[2:]
 
 
-def statue(step: float) -> Stone:
+def statue(step: float, chain: bool = True) -> Stone:
+    """`chain` false leaves its links out of the field; where they lie is in `links` either way."""
     s = Stone(step)
+    s.links = []
     trunk(s)
     # THE HEAD is rolled to one side and its back lies on broken stone, so that the face is turned to the camera.
-    s.lie((0, 20, 40), (20, -19, 17), (-6, -44, 34), 1.5)
+    s.lie((0, 20, 40), (12, -8, 16), (-6, -44, 30), 1.5)
     s.face = s.put(np.array([(x, y, 170.0) for x in (-120, 120) for y in (-90, 290)]))
     head(s)
     horn(s, [(84, 270, 120), (150, 326, 142), (214, 312, 166), (262, 270, 180), (276, 212, 200), (252, 160, 232)], [44, 42, 36, 30, 20, 4], 1)
@@ -360,7 +370,7 @@ def statue(step: float) -> Stone:
     breaks(s)
     hew(s)
     crust(s)
-    lay_chain(s, [(742, -128, 128), (590, -226, 0), (360, -250, 0), (90, -268, 0), (-170, -312, 0), (-330, -400, 0), (-440, -500, 0), (-520, -610, 0)], 64, 36, 14.5, 9.0)
+    lay_chain(s, [(742, -128, 128), (590, -226, 0), (360, -250, 0), (90, -268, 0), (-170, -312, 0), (-330, -400, 0), (-440, -500, 0), (-520, -610, 0)], 64, 36, 14.5, 9.0, chain)
     return s
 
 
@@ -441,7 +451,7 @@ def draw(s: Stone, file: str, wide: int = 1500) -> None:
     near = np.mean([np.clip(all_of(p + 5 * n + k * v, 90.0) / (k * w), 0, 1) for v, w in ((n, 1.0), *((0.6 * n + 0.8 * u, 0.7) for u in (aside, -aside, ahead, -ahead))) for k in (15, 40, 95)], 0) ** 2.0
     i = np.clip(np.round((p - LOW) / step).astype(int), 0, size - 1)
     tint = s.tint[i[:, 0], i[:, 1], i[:, 2]]
-    base = np.choose(what, (np.where(tint == 1, 0.16, np.where(tint == 4, 0.10, 0.42)), 0.075, 0.30, 0.22))
+    base = np.choose(what, (np.where(tint == 1, 0.16, np.where(tint == 4, 0.10, np.where(tint == 5, 0.035, 0.42))), 0.075, 0.30, 0.22))
     light = base * (1.35 * lit + near * (0.26 + 0.16 * n[:, 2]) + 0.10 * np.clip(-n[:, 1], 0, 1) * near)
     grey = (255 * np.clip(light, 0, 1) ** (1 / 2.2)).astype(np.uint8).reshape(high, wide)
     outline = np.where((what == 0) & (tint != 4), 0, 255).astype(np.uint8).reshape(high, wide)

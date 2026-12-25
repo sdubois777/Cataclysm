@@ -32,11 +32,13 @@ NET_CM, FIELDS_CM = 4400.0, 6400.0
 MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("slabs_end", 3), ("slabs_edge", 3), ("cobble", 3), ("cobble_side", 3), ("cobble_end", 2), ("cobble_stray", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: The large things, as `lava_things.THINGS` names them. Each has a slot for every look it is made of, named `lava_<look>`.
 THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_1", "spikes_2", "horn_1", "horn_2", "house_1", "house_2", "house_low", "well", "cart", "tree_1", "tree_2",
-          "crag_1", "crag_2", "crag_3", "heap_1", "heap_2")
+          "crag_1", "crag_2", "crag_3", "heap_1", "heap_2", "statue")
 #: What each look wears. The three stones are the broken rock's material, each with a brightness of its own and without a glow. THE SECOND
 #: NUMBER lifts its upright faces, which no sun reaches: what stands in shade is to be seen, at 45 of 255 or more.
-LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock"}
+LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock", "statue": "MI_Lava_Statue"}
 STONES = {"MI_Lava_Stone": (0.14, 3.6), "MI_Lava_Wall": (0.30, 1.6), "MI_Lava_Rock": (0.22, 2.4)}
+#: The fallen statue lies in the lava: the crags' stone, and its foot is lit from below as the rocks beside it. The lava's crust is at 22 of 255.
+IN_THE_LAVA = {"MI_Lava_Statue": (0.26, 2.0)}
 WOOD_BRIGHT = 0.35
 #: ON THE GROUND the sun gives about 72 of 255, as in the halls, so that enemies stand out.
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 0.42, 0.29, 0.26
@@ -250,11 +252,11 @@ def materials() -> None:
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
 
-    for name, (bright, fronts) in STONES.items():
+    for name, (bright, fronts) in (STONES | IN_THE_LAVA).items():
         replace(f"{HERE}/{name}")
         one = fx.create(name, HERE, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         fx.LIBRARY.set_material_instance_parent(one, there(f"{HERE}/M_Lava_Broken"))
-        for key, value in {"Bright": bright, "Fronts": fronts}.items():
+        for key, value in {"Bright": bright, "Fronts": fronts, "Glow": float(name in IN_THE_LAVA)}.items():
             fx.LIBRARY.set_material_instance_scalar_parameter_value(one, key, value)
             if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, key) - value) > 1e-4:
                 fx.stop(f"{name}: {key} did not take {value}")

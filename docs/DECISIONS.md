@@ -2,6 +2,21 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — A fallen demon of stone lies in the lava beside the stairs of the lava islands' last floor
+
+**SAID FIRST.** The owner has not seen it yet and has not decided on it. When this was written it had been drawn outside the engine only, and its test had not run.
+
+**WHAT IT IS.** A horned demon of broken stone, about 9 m wide, chained at its wrist and sunk to the chest in the lava. It roars, one horn is broken off, and one hand reaches up.
+It is made by our own scripts from a field of distances (`tools/models/lava_statue.py`, `lava_statue_model.py`) and has 14,296 triangles. Its stone is that of the crags, with soot in
+its grooves, its eyes and its mouth. **None of its parts glows:** only its foot is lit, by the lava, as the rocks beside it are.
+
+**WHERE IT LIES.** Only on the last floor of a dungeon, beside its last island, at the shore nearest to a shortest way to the stairs (`FCataclysmIslandMaker::StatueShoreOf`). All of
+the lava it needs, two cells ahead by three across, is free: no walked ground is under it or hidden behind it as the camera looks, no road runs beside it, and no short cut leads over
+it. Where no shore has such room there is none: 80 of 4,000 floors, counted outside the engine. It asks no random number, so nothing else on the floor moves. It is drawn only and
+stops nothing.
+
+---
+
 ## 2026-12-25 — Two in three of Demonic's ordinary dungeons are the lava islands
 
 **SAID FIRST.** Checked by the compiler only when this was written; its test had not run in the engine and nobody had played it.

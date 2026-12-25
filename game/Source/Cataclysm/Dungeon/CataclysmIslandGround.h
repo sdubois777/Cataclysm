@@ -68,6 +68,8 @@ enum class ECataclysmIslandPiece : uint8
 	Clod,
 	/** A sheet of thin dark smoke with a few sparks in it, over the lava and never near ground one walks on. */
 	Smoke,
+	/** The demon of stone that has fallen into the lava beside the last island of a dungeon. One, or none. */
+	Statue,
 	Count,
 };
 
@@ -122,6 +124,18 @@ public:
 	 * stands before ground that is walked on. No world is asked.
 	 */
 	static TArray<FCataclysmIslandHorn> HornsOf(const FCataclysmFloorPlan& Plan);
+
+	/**
+	 * How far the middle of the fallen statue lies past the middle of its shore cell, as the camera looks: its hand and its chain
+	 * then lie just off the rock. IT IS DRAWN AND STOPS NOTHING. Its highest point is 124 cm over the ground, so on the ground the
+	 * camera sees nothing hidden more than `StatueHidesCm` behind that middle, not even at the picture's upper edge.
+	 */
+	static constexpr double StatuePastItsShoreCm = 480.0;
+	static constexpr double StatueHidesCm = 340.0;
+
+	/** Half of the lava's rectangle under the statue, along X and along Y: no other broken rock is thrown there. */
+	static constexpr double StatueHalfDeepCm = 320.0;
+	static constexpr double StatueHalfWideCm = 460.0;
 
 	/** How many pieces of a kind stand. */
 	int32 PieceCount(ECataclysmIslandPiece Piece) const { return PiecesOfKind(static_cast<int32>(Piece)); }

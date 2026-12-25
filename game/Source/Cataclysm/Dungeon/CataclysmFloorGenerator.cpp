@@ -2289,6 +2289,7 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	{
 		FCataclysmFloorPlan Islands;
 		FCataclysmIslandMaker::Make(Islands, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
+		Islands.Islands.bLastFloor = Request.bLastFloor;
 		return Islands;
 	}
 

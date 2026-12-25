@@ -11,6 +11,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFieldPlan.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
@@ -38,7 +39,7 @@
  * `Cataclysm.WarField` and `Cataclysm.LavaIslands` do, saves pictures of its first floor and quits the game. All but the last
  * are from the game's own camera with the player standing there: `square`, `street` and `edge` of a town, `trench`,
  * `passage`, `pit` and `end` of a field, `road`, `gap` and `yard` of the islands. `above` has the whole floor in view. No
- * interface is in them. A town is empty; a field and the islands keep their creatures where the game placed them, without a brain, so they stand still.
+ * interface is in them. `statue` is taken on the last floor of the islands, at the shore where the fallen statue lies. A town is empty; a field and the islands keep their creatures where the game placed them, without a brain, so they stand still.
  * IT THROWS AWAY THE RUN IN PROGRESS, so start the game with a `-UserDir` of its own.
  *
  * It has no automated test: it is a camera, and its pictures are its check.
@@ -49,10 +50,10 @@ namespace CataclysmOpenGroundShots
 	/** Frames a view stands before its picture, and after it: the picture is taken at the end of a frame. */
 	constexpr int32 FramesBefore = 90;
 	constexpr int32 FramesAfter = 5;
-	/** The last view of each is `above`. */
+	/** `statue` goes to the last floor of the dungeon, so it comes after every view of the first. */
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
-	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above")};
+	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("statue")};
 	/** A creature this near a gun pit's middle is in the picture of the pit. */
 	constexpr double NearAPitCm = 1200.0;
 	/** A creature this near the player would stand in or over them. */
@@ -280,6 +281,12 @@ namespace CataclysmOpenGroundShots
 			}
 			Wanted = FIntPoint(Largest.X / Largest.Z, Largest.Y / Largest.Z);
 		}
+		else if (View == 6)
+		{
+			const FIntPoint Shore = FCataclysmIslandMaker::StatueShoreOf(Plan);
+			UE_CLOG(Shore.X < 0, LogCataclysm, Warning, TEXT("OPEN GROUND SHOTS: this floor has no room for the statue"));
+			Wanted = Shore.X < 0 ? Plan.Exit : Shore;
+		}
 		return NearestGroundTo(Plan, Wanted);
 	}
 
@@ -330,14 +337,28 @@ namespace CataclysmOpenGroundShots
 	/** Puts the player, or a camera of its own, where the view is. */
 	void Stage(const FRun& Run, UWorld* World, const ACataclysmDungeonFloor& Floor, APlayerController& Controller)
 	{
-		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		APawn* Pawn = Controller.GetPawn();
-		if (Run.View < Run.ViewCount() - 1)
+		const FString View = Run.ViewName();
+		const bool bStatue = View == TEXT("statue");
+		if (bStatue)
+		{
+			// THE SAME ACTOR IS THE LAST FLOOR, once the game mode has gone there.
+			Controller.SetViewTarget(Pawn);
+			ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(World);
+			if (!Mode || !Mode->GoToFloor(Mode->EmpireDungeonFloors(), Pawn))
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("OPEN GROUND SHOTS: no last floor was built"));
+			}
+		}
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		if (View != TEXT("above"))
 		{
 			const FIntPoint Cell = Run.IsAField() ? FieldCellFor(Floor, Run.View)
 				: Run.HasIslands()						 ? IslandCellFor(Plan, Run.View)
 														 : TownCellFor(Plan, Run.View);
-			const FVector Ground = Floor.WorldOfCell(Cell);
+			// BEFORE THE STATUE they stand near the edge, where one walks up to look at it.
+			constexpr double TowardTheEdgeCm = 110.0;
+			const FVector Ground = Floor.WorldOfCell(Cell) + FVector(bStatue ? TowardTheEdgeCm : 0.0, 0.0, 0.0);
 			// AT THE HEIGHT IT STANDS AT, which is the same everywhere on such a floor.
 			for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 			{
