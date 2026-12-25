@@ -45,6 +45,7 @@
 #include "Character/CataclysmLegionaryCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmVoidlingCharacter.h"
@@ -574,8 +575,9 @@ namespace CataclysmBodyShots
 											  ACataclysmGatekeeperCharacter::StaticClass()}),
 				Crossing(TEXT("steps_dead"), {ACataclysmLichCharacter::StaticClass(), ACataclysmGraveRisenCharacter::StaticClass(),
 											  ACataclysmCorruptedStalkerCharacter::StaticClass()}),
-				// TWO WHOSE STEP IS KNOWN, to see what this way of measuring is worth.
-				Crossing(TEXT("steps_known"), {ACataclysmImpCharacter::StaticClass(), ACataclysmCorruptedSentinelCharacter::StaticClass()}),
+				// TWO WHOSE STEP IS KNOWN, to see what this way of measuring is worth, and one more whose step is not.
+				Crossing(TEXT("steps_known"), {ACataclysmImpCharacter::StaticClass(), ACataclysmCorruptedSentinelCharacter::StaticClass(),
+											   ACataclysmRiftDuelistCharacter::StaticClass()}),
 				// THE PROOF: the same body twice, as a Common and as a Legendary one.
 				Crossing(TEXT("steps_size_1"), {ACataclysmLegionaryCharacter::StaticClass(), ACataclysmLegionaryCharacter::StaticClass()}, true),
 				Crossing(TEXT("steps_size_2"), {ACataclysmArcherCharacter::StaticClass(), ACataclysmArcherCharacter::StaticClass()}, true),
