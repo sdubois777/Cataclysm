@@ -37,10 +37,9 @@ class UNiagaraComponent;
  * cooldown refused it. A skill that was refused draws nothing, which is the
  * behaviour wanted -- a flash on a skill that did not fire would read as a bug.
  *
- * A PLAYER'S SHAPE. Skill templates are granted only through the player's
- * weapon slots, in `UCataclysmWeaponSlotsComponent`, so nothing an enemy does
- * reaches here. That is why the system carries `FXT_PlayerSkill` rather than
- * `FXT_Enemy`, and it is the first system in the project to use it.
+ * AND A CREATURE'S QUICK CAST, which draws no warning on the floor (issue
+ * #2808). A creature of the Void, of Death or of War has a system of its own
+ * for it; see `SystemPathFor`.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmCastEffect : public UObject
@@ -50,6 +49,15 @@ class CATACLYSM_API UCataclysmCastEffect : public UObject
 public:
 	/** The system this plays. `/Game/Effects/Systems/Skills/NS_Cast_Windup`. */
 	static const TCHAR* SystemAssetPath;
+
+	/**
+	 * Which system this caster's is: an enemy of the Void, of Death and of War has one of its own (`docs/Enemy_Looks.md`: black drops,
+	 * cold breath and dust, earth and iron), and everybody else `SystemAssetPath`, which is flames and sparks. 2026-12-24.
+	 */
+	static const TCHAR* SystemPathFor(const AActor* Caster, FName DamageType);
+
+	/** Those three, to be loaded before the first of them casts. */
+	static TArray<FString> FilesForEnemies();
 
 	/** The damage type's primary hue, from `DT_ElementVisuals`. */
 	static const FName ElementColourParameter;
@@ -128,6 +136,9 @@ public:
 
 	/** The damage type the last burst was asked for, or None. */
 	static FName LastDamageTypeAsked;
+
+	/** The system the last burst was asked for with. */
+	static FString LastSystemAsked;
 
 	/**
 	 * Draw the burst at the caster.

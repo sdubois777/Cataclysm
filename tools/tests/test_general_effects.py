@@ -1,9 +1,10 @@
-"""The script that builds the five general effects. The editor is not started: what they look like is judged in pictures."""
+"""The script that builds the general effects. The editor is not started: what they look like is judged in pictures."""
 import math
 import re
 
 import pytest
 from test_enemy_effects import MATTER, ROOT, SKILLS, SOURCE, WORN, at_number, tables
+from test_skill_effect_generators import DEATH, VOID
 
 GENERAL = tables("generate_general_effects", generate_skill_effects=SKILLS)
 EFFECTS = {name: emitters for systems in GENERAL.SYSTEMS.values() for name, (_, emitters) in systems.items()}
@@ -12,7 +13,7 @@ EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in EF
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_is_one_the_builder_can_make(spec):
-    assert spec["material"] in WORN
+    assert spec["material"] in {**WORN, **VOID.INSTANCES, **DEATH.INSTANCES}
     assert ("burst" in spec) != ("rate" in spec)
     assert "{age}" in spec["alpha"]
     words = [text for text in spec.values() if isinstance(text, str)]
@@ -25,13 +26,15 @@ def test_the_game_loads_each_of_them():
     for shape in ("Impact", "Ground", "Projectile", "Cast", "Strike"):
         text = (SOURCE / f"Cataclysm{shape}Effect.cpp").read_text(encoding="utf-8")
         loaded[shape] = re.search(r'SystemAssetPath\s*=\s*TEXT\(\s*"(/Game/[\w/]+)\.\w+"', text)[1]
-    assert sorted(loaded.values()) == sorted(f"{folder}/{name}" for folder, systems in GENERAL.SYSTEMS.items() for name in systems)
+    enemies = re.findall(r'\{TEXT\("\w+"\), TEXT\("(/Game/[\w/]+)\.\w+"\)\}', (SOURCE / "CataclysmCastEffect.cpp").read_text(encoding="utf-8"))
+    assert sorted([*loaded.values(), *enemies]) == sorted(f"{folder}/{name}" for folder, systems in GENERAL.SYSTEMS.items() for name in systems)
 
 
 def test_each_is_left_out_by_the_rule_of_its_kind():
     assert {name: kind for systems in GENERAL.SYSTEMS.values() for name, (kind, _) in systems.items()} == {
         "NS_Impact_Point": "FXT_Enemy", "NS_Impact_Ground": "FXT_Ambient", "NS_Proj_Body": "FXT_Enemy",
-        "NS_Cast_Windup": "FXT_PlayerSkill", "NS_Strike_Arc": "FXT_Enemy"}
+        "NS_Cast_Windup": "FXT_PlayerSkill", "NS_Strike_Arc": "FXT_Enemy",
+        "NS_Cast_Void": "FXT_Enemy", "NS_Cast_Death": "FXT_Enemy", "NS_Cast_War": "FXT_Enemy"}
 
 
 def test_each_exposes_what_the_game_sets():
@@ -115,7 +118,7 @@ def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
 
 def test_dust_is_never_lighter_than_the_sunlit_floor():
     """At most 90 of 255 (2026-12-24): twice this colour was measured at 130 in the first moment of a swing. One colour for all of it, and no ring of dust."""
-    dust = {name: emitters["Dust"] for name, emitters in EFFECTS.items() if "Dust" in emitters}
+    dust = {name: emitters["Dust"] for name, emitters in EFFECTS.items() if "Dust" in emitters and not name.startswith("NS_Cast_")}
     assert {name: spec["burst"] for name, spec in dust.items()} == {"NS_Impact_Point": 3, "NS_Strike_Arc": 11, "NS_Impact_Ground": 20}
     assert {spec["colour"] for spec in dust.values()} == {MATTER.DUST} and {spec["material"] for spec in dust.values()} == {"MI_FX_Billow"}
     lightest = max(at_number(MATTER.DUST.replace("rand(0.4)", "0.4"), 0))
@@ -175,3 +178,20 @@ def test_a_beginning_is_seen_from_its_first_moment():
             assert not any(seen[:int(starts[number] * 100.0)]) and max(seen) > 0.9 and seen[-1] == 0.0
     assert begins["Smoke"]["alpha"].startswith("min(1.0, 0.5 +") and begins["Heart"]["grow"].startswith("0.35 +")
     assert max(spec["life"][1] for spec in begins.values()) <= 0.45
+
+
+def test_the_casters_of_the_void_of_death_and_of_war_have_neither_flames_nor_sparks():
+    """`docs/Enemy_Looks.md`, and the coordinating session on 2026-12-24: black drops with a little violet; cold breath and dust; earth and dull iron."""
+    begins = {name: emitters for name, emitters in EFFECTS.items() if name in ("NS_Cast_Void", "NS_Cast_Death", "NS_Cast_War")}
+    assert len(begins) == 3
+    for name, emitters in begins.items():
+        assert not [part for part, spec in emitters.items() if re.search("Ember|Flame", spec["material"])], name
+        # NOT THE DAMAGE TYPE'S COLOUR, which is the player's too.
+        assert not [part for part, spec in emitters.items() if "ElementColour" in str(spec)], name
+        assert max(spec["life"][1] for spec in emitters.values()) <= 0.8 and 3 <= len(emitters) <= 4, name
+    assert not [part for part, spec in {**begins["NS_Cast_Death"], **begins["NS_Cast_War"]}.items() if "Glow" in spec["material"]], "nothing glows"
+    # Dust at most 90 of 255 on the sunlit floor, as every other's.
+    for name in ("NS_Cast_Death", "NS_Cast_War"):
+        dust = begins[name]["Dust"]
+        lightest = max(max(map(float, one)) for one in re.findall(r"float3\((0\.\d+), (0\.\d+), (0\.\d+)\)", dust["colour"]))
+        assert dust["material"] == "MI_FX_Billow" and lightest * (0.5 + MATTER.INSTANCES["MI_FX_Billow"][2]["Heat"]) * 0.6 <= 0.06, name

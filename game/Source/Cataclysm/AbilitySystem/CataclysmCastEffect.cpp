@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
@@ -26,6 +27,7 @@ const FName UCataclysmCastEffect::ScaleParameter(
 
 int32 UCataclysmCastEffect::TimesAsked = 0;
 FName UCataclysmCastEffect::LastDamageTypeAsked = NAME_None;
+FString UCataclysmCastEffect::LastSystemAsked;
 
 namespace
 {
@@ -60,6 +62,42 @@ namespace
 		}
 		return System;
 	}
+
+	struct FCataclysmEnemysCast
+	{
+		const TCHAR* DamageType;
+		const TCHAR* Path;
+	};
+	constexpr FCataclysmEnemysCast CataclysmEnemysCasts[] = {
+		{TEXT("Void"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Void.NS_Cast_Void")},
+		{TEXT("Death"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death")},
+		{TEXT("War"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War")},
+	};
+}
+
+const TCHAR* UCataclysmCastEffect::SystemPathFor(const AActor* Caster, FName DamageType)
+{
+	if (UCataclysmElementVisuals::IsOfAnEnemy(Caster))
+	{
+		for (const FCataclysmEnemysCast& One : CataclysmEnemysCasts)
+		{
+			if (DamageType == FName(One.DamageType))
+			{
+				return One.Path;
+			}
+		}
+	}
+	return SystemAssetPath;
+}
+
+TArray<FString> UCataclysmCastEffect::FilesForEnemies()
+{
+	TArray<FString> Files;
+	for (const FCataclysmEnemysCast& One : CataclysmEnemysCasts)
+	{
+		Files.Add(One.Path);
+	}
+	return Files;
 }
 
 float UCataclysmCastEffect::ScaleFor(float RadiusCm)
@@ -73,9 +111,7 @@ float UCataclysmCastEffect::ScaleFor(float RadiusCm)
 FName UCataclysmCastEffect::DamageTypeFor(const AActor* Caster,
 										  const FGameplayTag& SkillElement)
 {
-	// THE CASTER FIRST. Nothing an enemy does reaches this shape today, because
-	// skill templates are granted only through the player's weapon slots, but
-	// the order is the same one the strike arc and the projectile body use and a
+	// THE CASTER FIRST, the same order the strike arc and the projectile body use: a
 	// third variation of it is how the three would come to disagree.
 	const FName FromCaster = UCataclysmSkillEffects::DamageTypeOf(Caster);
 	if (!FromCaster.IsNone())
@@ -130,6 +166,8 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	// appeared".
 	++TimesAsked;
 	LastDamageTypeAsked = DamageType;
+	const TCHAR* const Path = SystemPathFor(Caster, DamageType);
+	LastSystemAsked = Path;
 
 	if (!Caster)
 	{
@@ -143,7 +181,7 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 		return nullptr;
 	}
 
-	UNiagaraSystem* System = CataclysmLoadCastWindupSystem();
+	UNiagaraSystem* System = Path == SystemAssetPath ? CataclysmLoadCastWindupSystem() : FCataclysmReadyAssets::Get<UNiagaraSystem>(Path);
 	if (!System)
 	{
 		return nullptr;
@@ -178,7 +216,7 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	if (UCataclysmElementVisuals::ColoursFor(DamageType, Primary, Secondary))
+	if (UCataclysmElementVisuals::ColoursFor(DamageType, UCataclysmElementVisuals::IsOfAnEnemy(Caster), Primary, Secondary))
 	{
 		Component->SetVariableLinearColor(ElementColourParameter, Primary);
 		Component->SetVariableLinearColor(ElementColourDarkParameter, Secondary);
@@ -189,6 +227,11 @@ UNiagaraComponent* UCataclysmCastEffect::PlayFor(const AActor* Caster,
 	// a shape names one, so nothing in the shipped data takes this path.
 
 	Component->SetVariableFloat(ScaleParameter, ScaleFor(RadiusCm));
+	if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(World, Caster->GetActorLocation(), FloorZ))
+	{
+		// WHERE THE EARTH LIES THAT A SOLDIER'S FOOT THROWS UP.
+		Component->SetVariableFloat(TEXT("Floor"), static_cast<float>(Caster->GetActorLocation().Z) - FloorZ);
+	}
 
 	// NOTHING SETS Intensity, Duration, ImpactNormal OR TargetPosition, and the
 	// system exposes all four anyway. docs/Niagara_Conventions.md section 2

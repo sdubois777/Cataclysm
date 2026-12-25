@@ -119,18 +119,20 @@ FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 
 int32 UCataclysmImpactEffect::TimesAsked = 0;
 FName UCataclysmImpactEffect::LastDamageTypeAsked = NAME_None;
+bool UCataclysmImpactEffect::bLastAskedOfAnEnemy = false;
 
 UNiagaraComponent* UCataclysmImpactEffect::SpawnAt(
 	const UObject* WorldContextObject,
 	const FVector& Location,
 	const FVector& ImpactNormal,
-	FName DamageType)
+	FName DamageType, bool bOfAnEnemy)
 {
 	// RECORDED FIRST, BEFORE ANYTHING CAN REFUSE. See the declarations: these
 	// two are the only things an automation test can observe about this
 	// function.
 	++TimesAsked;
 	LastDamageTypeAsked = DamageType;
+	bLastAskedOfAnEnemy = bOfAnEnemy;
 
 	if (!WorldContextObject)
 	{
@@ -170,7 +172,7 @@ UNiagaraComponent* UCataclysmImpactEffect::SpawnAt(
 
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	if (UCataclysmElementVisuals::ColoursFor(DamageType, Primary, Secondary))
+	if (UCataclysmElementVisuals::ColoursFor(DamageType, bOfAnEnemy, Primary, Secondary))
 	{
 		Component->SetVariableLinearColor(ElementColourParameter, Primary);
 		Component->SetVariableLinearColor(ElementColourDarkParameter, Secondary);

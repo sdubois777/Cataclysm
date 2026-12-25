@@ -87,6 +87,8 @@ namespace CataclysmEnemyFilm
 		const TCHAR* Creature;
 		/** From the player, up and to the right as the camera sees it, in centimetres. */
 		FVector2D At;
+		/** The Cataclysm it belongs to, which a dungeon would give it. */
+		const TCHAR* Type = TEXT("Demonic");
 	};
 	struct FScene
 	{
@@ -126,6 +128,11 @@ namespace CataclysmEnemyFilm
 			{TEXT("general_other"), {}, 7.5f},
 			{TEXT("general_near"), {}, 7.5f},
 			{TEXT("general_other_near"), {}, 7.5f},
+			// DEATH'S FIVE TWICE: the player's own on the left, an enemy's on the right.
+			{TEXT("general_deaths_near"), {}, 7.5f},
+			// ONE CASTER OF EACH CATACLYSM. They only stand; what a quick cast begins with is drawn at each as it was until 2026-12-24, and as it is.
+			{TEXT("casters"), {{Succubus, FVector2D(60.0, -480.0)}, {TEXT("Lich"), FVector2D(60.0, -160.0), TEXT("Death")},
+							   {TEXT("Archer"), FVector2D(60.0, 160.0), TEXT("War")}, {TEXT("Angler"), FVector2D(60.0, 480.0), TEXT("Void")}}, 3.0f},
 			{TEXT("area"), {}, 4.0f},
 			{TEXT("area_near"), {}, 4.0f},
 			{TEXT("cost"), Ten, 72.0f},
@@ -354,6 +361,16 @@ namespace CataclysmEnemyFilm
 		return FString(Scene.Name).StartsWith(TEXT("general")) || IsArea(Scene);
 	}
 
+	bool IsDeaths(const FScene& Scene)
+	{
+		return FString(Scene.Name).Contains(TEXT("deaths"));
+	}
+
+	bool IsCasters(const FScene& Scene)
+	{
+		return FCString::Strcmp(Scene.Name, TEXT("casters")) == 0;
+	}
+
 	bool IsOther(const FScene& Scene)
 	{
 		return FString(Scene.Name).Contains(TEXT("other"));
@@ -366,6 +383,10 @@ namespace CataclysmEnemyFilm
 		{
 			return {TEXT("Demonic")};
 		}
+		if (IsDeaths(Scene))
+		{
+			return {TEXT("Death"), TEXT("Death")};
+		}
 		if (!IsNear(Scene))
 		{
 			return IsOther(Scene) ? TArray<FName>{TEXT("Famine"), TEXT("Pestilence"), TEXT("Celestial"), TEXT("Chaos")}
@@ -375,7 +396,8 @@ namespace CataclysmEnemyFilm
 	}
 
 	/** Plays one of the five as the game does. */
-	UNiagaraComponent* PlayGeneral(UWorld& World, const TCHAR* Path, const FVector& At, float Yaw, float Scale, const FVector& Normal, FName Type)
+	UNiagaraComponent* PlayGeneral(UWorld& World, const TCHAR* Path, const FVector& At, float Yaw, float Scale, const FVector& Normal, FName Type,
+								   bool bOfAnEnemy = false)
 	{
 		UNiagaraSystem* const System = LoadObject<UNiagaraSystem>(nullptr, Path);
 		UNiagaraComponent* const Drawn = !System ? nullptr : UNiagaraFunctionLibrary::SpawnSystemAtLocation(
@@ -383,7 +405,7 @@ namespace CataclysmEnemyFilm
 			/*bPreCullCheck=*/false);
 		FLinearColor Bright;
 		FLinearColor Dark;
-		if (!Drawn || !UCataclysmElementVisuals::ColoursFor(Type, Bright, Dark))
+		if (!Drawn || !UCataclysmElementVisuals::ColoursFor(Type, bOfAnEnemy, Bright, Dark))
 		{
 			UE_LOG(LogCataclysm, Error, TEXT("ENEMY FILM: %s was not drawn"), Path);
 			return nullptr;
@@ -413,6 +435,37 @@ namespace CataclysmEnemyFilm
 	const FVector InTheAreas[] = {{70.0, -110.0, 0.0}, {-50.0, 120.0, 0.0}, {260.0, -280.0, 0.0}, {190.0, 330.0, 0.0}};
 	const FVector WarningAt(-30.0, -330.0, 0.0);
 	constexpr float WarningCm = 130.0f;
+
+	/** When `casters` begin, as they did and as they do. */
+	constexpr float BeginAsBeforeAt = 0.6f;
+	constexpr float BeginAt = 1.6f;
+
+	/** One frame of `casters`. */
+	void ShowTheCasters(FRun& Run, const FScene& Scene, int32 ASecond)
+	{
+		Run.Player->SetActorHiddenInGame(true);
+		for (int32 Index = 0; Index < Run.Staged.Num(); ++Index)
+		{
+			ACataclysmEnemyCharacter* const One = Run.Staged[Index].Get();
+			if (!One)
+			{
+				continue;
+			}
+			if (Run.Frame == 0)
+			{
+				One->DetachFromControllerPendingDestroy();
+				One->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f));
+			}
+			if (Run.Frame == FMath::RoundToInt(BeginAsBeforeAt * ASecond))
+			{
+				PlayGeneral(*Run.World, UCataclysmCastEffect::SystemAssetPath, One->GetActorLocation(), 180.0f, 1.0f, FVector::UpVector, One->DamageType);
+			}
+			if (Run.Frame == FMath::RoundToInt(BeginAt * ASecond))
+			{
+				UCataclysmCastEffect::PlayFor(One, One->GetActorForwardVector(), One->DamageType, 100.0f);
+			}
+		}
+	}
 
 	/** One frame of a scene of `general`. */
 	void ShowTheGeneral(FRun& Run, const FScene& Scene, int32 ASecond)
@@ -468,13 +521,14 @@ namespace CataclysmEnemyFilm
 			const FVector Middle = Run.Bodies[Index]->GetActorLocation();
 			const FVector Feet = Middle - FVector(0.0f, 0.0f, Half);
 			const FVector From = Middle - FVector(300.0f, 0.0f, 0.0f);
+			const bool bFoe = IsDeaths(Scene) && Index == 1;
 			if (Now(BlowAt))
 			{
-				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector(0.0, -1.0, 0.0), Types[Index]);
+				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector(0.0, -1.0, 0.0), Types[Index], bFoe);
 			}
 			if (Now(BlowOfNoSideAt) || Now(ShotAt + ShotSeconds))
 			{
-				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector::UpVector, Types[Index]);
+				PlayGeneral(World, UCataclysmImpactEffect::SystemAssetPath, Middle, 0.0f, 1.0f, FVector::UpVector, Types[Index], bFoe);
 			}
 			if (Now(CastAt))
 			{
@@ -486,17 +540,17 @@ namespace CataclysmEnemyFilm
 			}
 			if (Now(AreaAt))
 			{
-				PlayGeneral(World, UCataclysmGroundEffect::SystemAssetPath, Feet, 0.0f, UCataclysmGroundEffect::ScaleFor(140.0f), FVector::UpVector, Types[Index]);
+				PlayGeneral(World, UCataclysmGroundEffect::SystemAssetPath, Feet, 0.0f, UCataclysmGroundEffect::ScaleFor(140.0f), FVector::UpVector, Types[Index], bFoe);
 			}
 			if (Now(ShotAt))
 			{
-				Run.Shots.Add(PlayGeneral(World, UCataclysmProjectileEffect::SystemAssetPath, From, 0.0f, 0.35f, FVector::UpVector, Types[Index]));
+				Run.Shots.Add(PlayGeneral(World, UCataclysmProjectileEffect::SystemAssetPath, From, 0.0f, 0.35f, FVector::UpVector, Types[Index], bFoe));
 			}
 			if (Now(HurtsAt))
 			{
 				FLinearColor Bright;
 				FLinearColor Dark;
-				UCataclysmElementVisuals::ColoursFor(Types[Index], Bright, Dark);
+				UCataclysmElementVisuals::ColoursFor(Types[Index], bFoe, Bright, Dark);
 				Run.Hurting.Add(ACataclysmTelegraphMarker::ShowGroundHazard(Run.Bodies[Index].Get(), Feet, Feet, 140.0f, Bright));
 				// BESIDE IT GROUND THAT IS ONLY BURNT, as a skill leaves it: the two must be told apart at a glance.
 				Run.Hurting.Add(ACataclysmGroundLook::Open(*Run.Bodies[Index], TEXT("Demonic_Greataxe_Special"), Feet - FVector(270.0f, 0.0f, 0.0f), 110.0f, Types[Index]));
@@ -560,6 +614,7 @@ namespace CataclysmEnemyFilm
 				return false;
 			}
 			Creature->SetHealth(100000000.0f);
+			Creature->DamageType = FName(One.Type);
 			Run.Staged.Add(Creature);
 		}
 		if (USpringArmComponent* const Arm = Player.FindComponentByClass<USpringArmComponent>())
@@ -761,6 +816,10 @@ namespace CataclysmEnemyFilm
 		if (Run.Frame < Last && IsGeneral(Scene))
 		{
 			ShowTheGeneral(Run, Scene, ASecond);
+		}
+		if (Run.Frame < Last && IsCasters(Scene))
+		{
+			ShowTheCasters(Run, Scene, ASecond);
 		}
 		if (Run.Frame < Last)
 		{

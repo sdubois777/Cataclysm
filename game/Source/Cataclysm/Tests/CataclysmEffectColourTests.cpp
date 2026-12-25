@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
@@ -23,7 +24,11 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmLichCharacter.h"
+#include "Character/CataclysmWraithCharacter.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameplayAbilitySpec.h"
@@ -671,6 +676,166 @@ bool FCataclysmEnemysGroundKeepsTheEnemysColour::RunTest(const FString&)
 	TestTrue(TEXT("and is given no colour of its own"), Zone->DrawnAsType.IsNone());
 	TestEqual(TEXT("so it is drawn in its owner's type"), Zone->TypeItIsDrawnAs(), FName(TEXT("Void")));
 
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Friend and foe, by docs/Enemy_Looks.md. 2026-12-24.
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAnEnemysDeathIsPaleGreen,
+	"Cataclysm.Effects.AnEnemysDeathIsPaleGreenAndThePlayersOwnAndAThrallsStaysPaleBlue",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAnEnemysDeathIsPaleGreen::RunTest(const FString&)
+{
+	using namespace CataclysmEffectColourTest;
+
+	const FScopedNoCriticalStrikes NoCrits;
+	const FName Death(TEXT("Death"));
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FLinearColor Blue;
+	FLinearColor Green;
+	FLinearColor Dark;
+	if (!TestTrue(TEXT("set-up: Death has a colour row"), UCataclysmElementVisuals::ColoursFor(Death, Blue, Dark))
+		|| !TestTrue(TEXT("and for an enemy too"), UCataclysmElementVisuals::ColoursFor(Death, /*bOfAnEnemy=*/true, Green, Dark)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the player's is more blue than green**"), Blue.B > Blue.G);
+	TestTrue(TEXT("**and an enemy's plainly more green than blue**"), Green.G > 1.3f * Green.B);
+	for (const TCHAR* const Other : {TEXT("Demonic"), TEXT("War"), TEXT("Void")})
+	{
+		FLinearColor Its;
+		FLinearColor AnEnemys;
+		UCataclysmElementVisuals::ColoursFor(FName(Other), Its, Dark);
+		UCataclysmElementVisuals::ColoursFor(FName(Other), true, AnEnemys, Dark);
+		TestTrue(FString::Printf(TEXT("%s is the same for both"), Other), Its.Equals(AnEnemys));
+	}
+
+	const auto Spawn = [World, Death](float X, ECataclysmTeam Team)
+	{
+		ACataclysmEnemyCharacter* const Made = World->SpawnActor<ACataclysmEnemyCharacter>(FVector(X, 0.0f, 0.0f), FRotator::ZeroRotator);
+		if (Made)
+		{
+			Made->SetGenericTeamId(UCataclysmTeams::IdFor(Team));
+			Made->SetAttackDamage(100.0f);
+			Made->DamageType = Death;
+		}
+		return Made;
+	};
+	ACataclysmEnemyCharacter* const Enemy = Spawn(0.0f, ECataclysmTeam::Monsters);
+	ACataclysmEnemyCharacter* const Thrall = Spawn(3'000.0f, ECataclysmTeam::Players);
+	if (!TestNotNull(TEXT("an enemy"), Enemy) || !TestNotNull(TEXT("a thrall"), Thrall))
+	{
+		return false;
+	}
+	FScopedFighter Player(World, 1'000.0f);
+	FScopedFighter Struck(World, 0.0f);
+
+	// THE BLOW, through the whole of the game's own way.
+	const auto BlowOf = [&](AActor* Whose, const FGameplayTagContainer& Tags)
+	{
+		UCataclysmImpactEffect::LastDamageTypeAsked = NAME_None;
+		UCataclysmSkillEffects::ApplyHit(Whose, Struck.Actor, 100.0f, Tags);
+		TestEqual(TEXT("the blow is drawn as Death's"), UCataclysmImpactEffect::LastDamageTypeAsked, Death);
+		return UCataclysmImpactEffect::bLastAskedOfAnEnemy;
+	};
+	TestTrue(TEXT("**an enemy's blow is an enemy's**"), BlowOf(Enemy, FGameplayTagContainer()));
+	TestFalse(TEXT("**the player's is not**"), BlowOf(Player.Actor, TagsForElement(TEXT("Element.Death"))));
+	TestFalse(TEXT("**and a thrall's is not**"), BlowOf(Thrall, FGameplayTagContainer()));
+
+	// THE SHOT.
+	const auto ShotOf = [this](AActor* Whose)
+	{
+		const ACataclysmProjectile* const Shot = ACataclysmProjectile::Fire(
+			Whose, Whose->GetActorLocation(), Whose->GetActorLocation() + FVector(1'000.0f, 0.0f, 0.0f), /*InRadiusCm=*/50.0f, /*InSpeed=*/1'200.0f,
+			/*InPierce=*/0, /*bInReturns=*/false, /*InDamagePercent=*/100.0f, FGameplayTagContainer(), /*bInBurns=*/false);
+		return TestNotNull(TEXT("a shot is fired"), Shot) && UCataclysmProjectileEffect::LookFor(Shot).bOfAnEnemy;
+	};
+	TestTrue(TEXT("**an enemy's shot is an enemy's**"), ShotOf(Enemy));
+	TestFalse(TEXT("**the player's is not**"), ShotOf(Player.Actor));
+	TestFalse(TEXT("**and a thrall's is not**"), ShotOf(Thrall));
+
+	// THE GROUND. The player's own and a thrall's have no mark on the floor, because they hurt no player.
+	const ACataclysmGroundZone* const Ground = ACataclysmGroundZone::Spawn(
+		Enemy, FVector(0.0f, 2'000.0f, 0.0f), /*RadiusCm=*/150.0f, /*Duration=*/4.0f, /*DamagePerTick=*/10.0f);
+	const ACataclysmTelegraphMarker* const Mark = Ground ? Ground->GetHazardMarker() : nullptr;
+	if (TestNotNull(TEXT("an enemy's ground is marked"), Mark))
+	{
+		TestTrue(TEXT("**in pale green**"), Mark->HazardColour.Equals(Green, 0.0001f));
+	}
+
+	// AND THE REAPER KEEPS HIS BLUE.
+	ACataclysmWraithCharacter* const Wraith = World->SpawnActor<ACataclysmWraithCharacter>(FVector(6'000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (TestNotNull(TEXT("a Wraith"), Wraith))
+	{
+		TestTrue(TEXT("a Wraith's is an enemy's"), UCataclysmElementVisuals::IsOfAnEnemy(Wraith));
+		Wraith->bIsTheReaper = true;
+		TestFalse(TEXT("**and the Reaper's his own**"), UCataclysmElementVisuals::IsOfAnEnemy(Wraith));
+	}
+	TestFalse(TEXT("nobody's is no enemy's"), UCataclysmElementVisuals::IsOfAnEnemy(nullptr));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoCasterButADemonHasSparks,
+	"Cataclysm.Effects.NoCasterOfTheVoidOfDeathOrOfWarBeginsWithFlamesAndSparks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNoCasterButADemonHasSparks::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	struct FCaster
+	{
+		TSubclassOf<ACataclysmEnemyCharacter> Class;
+		const TCHAR* Type;
+		const TCHAR* System;
+	};
+	const FCaster Casters[] = {
+		{ACataclysmAnglerCharacter::StaticClass(), TEXT("Void"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Void.NS_Cast_Void")},
+		{ACataclysmLichCharacter::StaticClass(), TEXT("Death"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death")},
+		{ACataclysmArcherCharacter::StaticClass(), TEXT("War"), TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War")},
+		{ACataclysmEnemyCharacter::StaticClass(), TEXT("Demonic"), UCataclysmCastEffect::SystemAssetPath},
+	};
+	const TArray<FString> LoadedAhead = UCataclysmCastEffect::FilesForEnemies();
+	float X = 0.0f;
+	for (const FCaster& One : Casters)
+	{
+		ACataclysmEnemyCharacter* const Creature = World->SpawnActor<ACataclysmEnemyCharacter>(One.Class, FVector(X += 3'000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+		if (!TestNotNull(FString::Printf(TEXT("a caster of %s"), One.Type), Creature))
+		{
+			continue;
+		}
+		Creature->DamageType = FName(One.Type);
+
+		// AS ITS BRAIN ASKS (`ACataclysmEnemyController::ShowWindUpMarker`). That it asks at all, and in the creature's own type, is
+		// `Cataclysm.QuickCast.AQuickCastAsksForTheCastFlareAndAMarkedAttackDoesNot`.
+		const auto Begin = [Creature]()
+		{
+			UCataclysmCastEffect::LastSystemAsked.Reset();
+			UCataclysmCastEffect::PlayFor(Creature, FVector::ForwardVector, UCataclysmSkillEffects::DamageTypeOf(Creature), /*RadiusCm=*/50.0f);
+		};
+		Begin();
+		TestEqual(FString::Printf(TEXT("**what a caster of %s begins with**"), One.Type), UCataclysmCastEffect::LastSystemAsked, FString(One.System));
+		TestTrue(TEXT("and an enemy's own is loaded before it"), One.System == UCataclysmCastEffect::SystemAssetPath || LoadedAhead.Contains(One.System));
+
+		// ON THE PLAYER'S SIDE it begins as the player's skills do.
+		Creature->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Begin();
+		TestEqual(TEXT("a thrall of theirs begins as the player does"), UCataclysmCastEffect::LastSystemAsked, FString(UCataclysmCastEffect::SystemAssetPath));
+	}
 	return true;
 }
 

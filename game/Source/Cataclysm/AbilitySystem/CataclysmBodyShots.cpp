@@ -821,6 +821,23 @@ namespace CataclysmBodyShots
 		return Thing;
 	}
 
+	/** The Cataclysm a creature belongs to. A dungeon gives its creatures its own (`GiveTheDungeonsCataclysm`); a film has none to give. */
+	FName TypeOf(ECreature Kind)
+	{
+		switch (Kind)
+		{
+		case ECreature::Voidling:
+		case ECreature::Watcher:
+		case ECreature::Angler:
+		case ECreature::DroppedEye:
+			return TEXT("Void");
+		case ECreature::Lich:
+			return TEXT("Death");
+		default:
+			return TEXT("Demonic");
+		}
+	}
+
 	/** An enemy of the scene. With its own brain it fights the player; without one it stands and does what the scene says. */
 	ACataclysmEnemyCharacter* MakeTheCreature(const FRun& Run, const FCreature& One, bool bItsOwnBrain)
 	{
@@ -833,6 +850,7 @@ namespace CataclysmBodyShots
 			if (Made)
 			{
 				Dress(*Made);
+				Made->DamageType = TypeOf(One.Kind);
 				Made->FinishSpawning(Place);
 			}
 			return static_cast<ACataclysmEnemyCharacter*>(Made);
@@ -1611,14 +1629,14 @@ namespace CataclysmBodyShots
 	}
 
 	/**
-	 * `-NoGeneralEffects`: the five effects every hit, shot, swing, cast and zone without a look of its own is drawn with are taken away as soon as
+	 * `-NoGeneralEffects`: the effects every hit, shot, swing, cast and zone without a look of its own is drawn with are taken away as soon as
 	 * they are made, after the actors have moved and before the picture is drawn. FOR A CHECKOUT WITHOUT THE FILES THEY ARE MADE OF, where
 	 * each would be a grey square.
 	 */
 	void TakeTheGeneralEffectsAway(UWorld* World, ELevelTick, float)
 	{
 		static const TSet<FName> General = {TEXT("NS_Impact_Point"), TEXT("NS_Impact_Ground"), TEXT("NS_Proj_Body"), TEXT("NS_Cast_Windup"),
-											TEXT("NS_Strike_Arc")};
+											TEXT("NS_Strike_Arc"), TEXT("NS_Cast_Void"), TEXT("NS_Cast_Death"), TEXT("NS_Cast_War")};
 		TArray<UNiagaraComponent*> Gone;
 		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
 		{

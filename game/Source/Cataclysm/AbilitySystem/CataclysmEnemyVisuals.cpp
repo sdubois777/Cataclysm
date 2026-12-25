@@ -215,7 +215,8 @@ namespace CataclysmEnemyVisualsFile
 		// COLOURED BEFORE IT STARTS, because its first particles take their colours as they are made.
 		FLinearColor Primary;
 		FLinearColor Secondary;
-		if (UCataclysmElementVisuals::ColoursFor(UCataclysmSkillEffects::DamageTypeOf(&Creature), Primary, Secondary))
+		if (UCataclysmElementVisuals::ColoursFor(UCataclysmSkillEffects::DamageTypeOf(&Creature), UCataclysmElementVisuals::IsOfAnEnemy(&Creature),
+												 Primary, Secondary))
 		{
 			Made->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColour, Primary);
 			Made->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColourDark, Secondary);
@@ -395,10 +396,10 @@ TArray<FString> FCataclysmEnemyVisuals::FilesOf(FName Owner)
 
 void FCataclysmEnemyVisuals::LoadAhead(FName Owner)
 {
-	if (const TArray<FString> Files = FilesOf(Owner); !Files.IsEmpty())
-	{
-		FCataclysmReadyAssets::LoadAhead(Files, /*bWait=*/false);
-	}
+	TArray<FString> Files = FilesOf(Owner);
+	// AND WHAT EVERY CASTER OF THE VOID, OF DEATH AND OF WAR BEGINS WITH: which of them it is, is written after it has come into the world.
+	Files.Append(UCataclysmCastEffect::FilesForEnemies());
+	FCataclysmReadyAssets::LoadAhead(Files, /*bWait=*/false);
 }
 
 FName FCataclysmEnemyVisuals::OwnerOf(const AActor* Attacker)

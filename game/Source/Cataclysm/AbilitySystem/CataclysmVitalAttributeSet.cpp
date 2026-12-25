@@ -27,6 +27,7 @@
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDoublesDamage.h"
 #include "AbilitySystem/CataclysmEating.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 // For the share of a blow on an ally that each wearer beside it takes. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAllyDamageShare.h"
@@ -4055,8 +4056,11 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	// DRAWN AS THE SKILL'S TYPE, NOT AS THE RESISTED TYPE. For an enemy's hit
 	// the two are the same. For a player's they differ on purpose: the hit
 	// resists as nothing and draws as the skill's own element. Issue #803.
-	UCataclysmImpactEffect::SpawnAt(Struck, Location, Normal,
-									Hit.EffectDamageType);
+	//
+	// AND AS AN ENEMY'S WHEN AN ENEMY STRUCK. One that is gone by now is known by its typed hit: only an enemy's has a type.
+	const AActor* const Striker = Data.EffectSpec.GetContext().GetInstigator();
+	UCataclysmImpactEffect::SpawnAt(Struck, Location, Normal, Hit.EffectDamageType,
+									Striker ? UCataclysmElementVisuals::IsOfAnEnemy(Striker) : !Hit.DamageType.IsNone());
 }
 
 void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const

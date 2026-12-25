@@ -110,6 +110,9 @@ bool FCataclysmGeneralEffectsDrawOurOwnMatter::RunTest(const FString& Parameters
 		{ UCataclysmProjectileEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Frayed"), TEXT("Core"), TEXT("Heart") } },
 		{ UCataclysmCastEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Flames"), TEXT("Splinters"), TEXT("Drawn"), TEXT("Heart") } },
 		{ UCataclysmStrikeEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Edge") } },
+		{ TEXT("/Game/Effects/Systems/Skills/NS_Cast_Void.NS_Cast_Void"), { TEXT("Edge"), TEXT("Clot"), TEXT("Strings"), TEXT("Drips") } },
+		{ TEXT("/Game/Effects/Systems/Skills/NS_Cast_Death.NS_Cast_Death"), { TEXT("Dust"), TEXT("Breath"), TEXT("Mist"), TEXT("Flakes") } },
+		{ TEXT("/Game/Effects/Systems/Skills/NS_Cast_War.NS_Cast_War"), { TEXT("Dust"), TEXT("Earth"), TEXT("Iron") } },
 	};
 	for (const FParts& One : Expected)
 	{
@@ -136,10 +139,12 @@ bool FCataclysmGeneralEffectsDrawOurOwnMatter::RunTest(const FString& Parameters
 				if (TestNotNull(Which + TEXT(" draws sprites and nothing else"), Sprite))
 				{
 					++Drawn;
-					// `MI_FX_` is one of the settings of our common material, `M_FX_` one with a shader of its own, as the cracks have.
+					// `MI_FX_` is one of the settings of our common material, as the Void's and Death's own are, `M_FX_` one with a shader
+					// of its own, as the cracks have.
 					const FString Wears = Sprite->Material ? Sprite->Material->GetPathName() : FString();
 					TestTrue(Which + TEXT(" draws a material of our own"), Wears.StartsWith(TEXT("/Game/Effects/Materials/MI_FX_"))
-						|| Wears.StartsWith(TEXT("/Game/Effects/Materials/M_FX_")));
+						|| Wears.StartsWith(TEXT("/Game/Effects/Materials/M_FX_"))
+						|| Wears.StartsWith(TEXT("/Game/Effects/Materials/MI_Void_")) || Wears.StartsWith(TEXT("/Game/Effects/Materials/MI_Death_")));
 				}
 			}
 			TestEqual(Which + TEXT(" is drawn once"), Drawn, 1);
