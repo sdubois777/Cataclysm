@@ -23,7 +23,7 @@ first island of a dungeon's first three floors: at most three houses, then two, 
 - **Eight islands**, each 24 to 48 m long and wide. Five to eight were planned: with seven no try reached the 850 cells a floor has.
 - **Roads of iron or stone** join them, 8 or 12 m wide and 12 to 32 m long, straight. There is always at least one ring, so more than one way.
 - **A road is for walking and an island for fighting.** Three creatures were allowed on a road at the start; none stands on one, which is simpler and keeps every
-  group together. Every island has a free circle of 12 m, and groups stand there first.
+  group together. Every island has a free circle of 12 m, groups stand there first, and a place without one holds four creatures at most: the town's rule.
 - **Two or three short cuts:** two shores 8 or 12 m apart that no road joins, where a leap or a blink saves at least 80 m of walking.
 - **Four outlines:** a line that goes up in two steps to the side with three islands beside it; a ring round one more; a star round the yard; two rows with two
   roads across. Two floors in a row never have the same.

@@ -13,11 +13,13 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFieldPlan.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Dungeon/CataclysmTownPlan.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -286,8 +288,9 @@ namespace CataclysmOpenGroundShots
 			Camera->GetCameraComponent()->SetFieldOfView(90.0f);
 			Controller.SetViewTarget(Camera);
 		}
-		UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: above, seed %s, %d by %d cells from %.0f m"), *Run.Seed, Plan.Width,
-			   Plan.Height, Up / 100.0);
+		UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: above, seed %s, %d by %d cells from %.0f m%s"), *Run.Seed, Plan.Width,
+			   Plan.Height, Up / 100.0,
+			   *(Run.HasIslands() ? FString(TEXT(", ")) + CataclysmIslandOutlineName(Plan.Islands.Outline) : FString()));
 	}
 
 	/** No interface, and no creature that comes at the player: a town's are taken away, the others lose their brain. */
@@ -310,6 +313,11 @@ namespace CataclysmOpenGroundShots
 			{
 				Widget->RemoveFromParent();
 			}
+		}
+		const APlayerController* Controller = World->GetFirstPlayerController();
+		if (AHUD* Painted = Controller ? Controller->GetHUD() : nullptr)
+		{
+			Painted->bShowHUD = false;
 		}
 	}
 

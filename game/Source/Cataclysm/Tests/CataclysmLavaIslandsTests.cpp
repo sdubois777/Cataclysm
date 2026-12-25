@@ -278,13 +278,14 @@ bool FCataclysmLavaIslandsOutlineTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsGroupsTest,
-	"Cataclysm.LavaIslands.GroupsStandOnTheIslandsWithRoomAndNoneOnARoad",
+	"Cataclysm.LavaIslands.LargeGroupsStandWhereThereIsRoomAndNoCreatureOnARoad",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Sixty floors with Demonic's own creatures, the last island kept for a boss: none on a road, none off the ground, at least
- * nine groups in ten round a free circle of 12 m, and each floor holds three quarters of its number or more. Prints
- * "ISLAND GROUPS".
+ * Sixty floors with Demonic's own creatures, the last island kept for a boss: none on a road, none off the ground, every
+ * group of more than four round a free circle of 12 m, and each floor holds three quarters of its number or more. SMALLER ONES
+ * STAND NEAR THE SHORE TOO, about a third of all: a floor of Demonic asks for more than sixty groups, and the places with a
+ * free circle are used up before that. It is the town's rule. Prints "ISLAND GROUPS".
  */
 bool FCataclysmLavaIslandsGroupsTest::RunTest(const FString&)
 {
@@ -294,6 +295,8 @@ bool FCataclysmLavaIslandsGroupsTest::RunTest(const FString&)
 	Brief.Cataclysm = ECataclysmType::Demonic;
 	int32 Groups = 0;
 	int32 WithNoRoom = 0;
+	int32 Large = 0;
+	int32 LargeWithNoRoom = 0;
 	int32 OffTheGround = 0;
 	int32 OnARoad = 0;
 	int32 Wanted = 0;
@@ -303,27 +306,38 @@ bool FCataclysmLavaIslandsGroupsTest::RunTest(const FString&)
 	{
 		const FCataclysmFloorPlan Plan = IslandsOf(Seed, 1, /*bBossRoom=*/true);
 		const FCataclysmFloorPopulation People = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
-		for (const FIntPoint& Site : People.PackSites)
-		{
-			++Groups;
-			WithNoRoom += HasRoomForAFight(Plan, Site) ? 0 : 1;
-		}
+		TArray<int32> InGroup;
+		InGroup.SetNumZeroed(People.PackSites.Num());
 		for (const FCataclysmEnemyPlacement& Enemy : People.Enemies)
 		{
+			if (InGroup.IsValidIndex(Enemy.Pack))
+			{
+				++InGroup[Enemy.Pack];
+			}
 			OffTheGround += Plan.IsFloor(Enemy.Cell) ? 0 : 1;
 			OnARoad += Plan.Islands.Cells[Plan.IndexOf(Enemy.Cell)] == ECataclysmIslandCell::Road ? 1 : 0;
+		}
+		for (int32 Group = 0; Group < InGroup.Num(); ++Group)
+		{
+			const bool bHasRoom = HasRoomForAFight(Plan, People.PackSites[Group]);
+			++Groups;
+			WithNoRoom += bHasRoom ? 0 : 1;
+			Large += InGroup[Group] > 4 ? 1 : 0;
+			LargeWithNoRoom += InGroup[Group] > 4 && !bHasRoom ? 1 : 0;
 		}
 		Wanted += People.Wanted;
 		Placed += People.Enemies.Num();
 		Worst = FMath::Min(Worst, static_cast<float>(People.Enemies.Num()) / FMath::Max(1, People.Wanted));
 	}
-	AddInfo(FString::Printf(TEXT("ISLAND GROUPS: 60 floors, %d groups, %d with no free circle; wanted %d, placed %d, the emptiest "
+	AddInfo(FString::Printf(TEXT("ISLAND GROUPS: 60 floors, %d groups, %d with no free circle, %d of more than four; wanted %d, placed %d, the emptiest "
 								 "%.2f of its number"),
-							Groups, WithNoRoom, Wanted, Placed, Worst));
+							Groups, WithNoRoom, Large, Wanted, Placed, Worst));
 	TestTrue(TEXT("set-up: groups were placed"), Groups > 0);
 	TestEqual(TEXT("**creatures on ground nobody walks on**"), OffTheGround, 0);
 	TestEqual(TEXT("**creatures on a road**"), OnARoad, 0);
-	TestTrue(TEXT("**nine groups in ten have a free circle of 12 m**"), WithNoRoom * 10 <= Groups);
+	TestTrue(TEXT("CONTROL: groups of more than four were placed"), Large > 60);
+	TestEqual(TEXT("**groups of more than four where there is no free circle of 12 m**"), LargeWithNoRoom, 0);
+	TestTrue(TEXT("and more than half of all groups have one"), WithNoRoom * 2 < Groups);
 	TestTrue(TEXT("**the emptiest holds three quarters of its number**"), Worst >= 0.75f);
 	return true;
 }

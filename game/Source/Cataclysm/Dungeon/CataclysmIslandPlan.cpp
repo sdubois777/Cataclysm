@@ -135,6 +135,29 @@ namespace
 			return Open == FCataclysmPlanChecks::ReachedTwoWide(Open, Width, Height, Entrance);
 		}
 
+		/** Whether no two islands come nearer to each other than the least gap, along X or Y. A shore that was grown toward a
+		 *  short cut may pass a corner of the other island beside it. */
+		bool AreIslandsApart() const
+		{
+			for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+			{
+				const FIntPoint Here(Index % Width, Index / Width);
+				const int32 Island = OwnerAt(Here);
+				for (int32 Far = 1; Island != INDEX_NONE && Far <= FIslandMaker::LeastGap; ++Far)
+				{
+					for (const FIntPoint& There : {Here + FIntPoint(Far, 0), Here + FIntPoint(0, Far)})
+					{
+						const int32 Other = OwnerAt(There);
+						if (Other != INDEX_NONE && Other != Island)
+						{
+							return false;
+						}
+					}
+				}
+			}
+			return true;
+		}
+
 		void Join(int32 From, int32 To)
 		{
 			Links.Add(FIntPoint(From, To));
@@ -649,7 +672,7 @@ namespace
 		Exit = LowestOf(Middles.Num() - 1, -1);
 		KeepFree(Round(Entrance, 1));
 		KeepFree(Round(Exit, 1));
-		return Entrance.X >= 0 && Exit.X >= 0 && AreIslandsAllReached();
+		return Entrance.X >= 0 && Exit.X >= 0 && AreIslandsApart() && AreIslandsAllReached();
 	}
 
 	/**
